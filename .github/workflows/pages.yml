@@ -59,6 +59,10 @@ jobs:
           node qa/review-mobile.cjs
           node qa/guild-mobile.cjs
           node qa/combination-mobile.cjs
+          node qa/cept-ps2-progress.cjs
+          node qa/cept-ps2-audit-route.cjs
+          node qa/cept-ps2-progress-browser.cjs
+          node qa/cept-ps2-audit-mobile.cjs
           node qa/cept-mobile.cjs
           node qa/cept-campaign-mobile.cjs
           node qa/cept-hotseat.cjs

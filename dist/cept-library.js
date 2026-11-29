@@ -261,7 +261,14 @@ function showEntry(){
     const grid=el('div',null,'archive-cards');grid.append(...paths.map(path=>archiveCard(path)));detail.append(grid,sourceLink('https://culdceptcentral.com/ii/culdcept-ii-ps2-dc/culdcept-ps2dc-card-combos/culdcept-ps2dc-all-combos','원문 조합 설명'));
   }else if(kind==='music'){
     detail.append(btn('재생 · '+row[1],()=>{$('stageMusic').checked=false;saveAudioSettings();playTrack(index);}));
-  }else if(kind==='medals'){detail.append(el('p',row[1]));}
+  }else if(kind==='medals'){
+    detail.append(el('p',row[1]));
+    if(C.edition==='ps2'&&typeof CepterPS2Progress!=='undefined'){
+      const medal=index+1;
+      detail.append(el('p',ps2Profile.medals.includes(medal)?'획득 완료':
+        CepterPS2Progress.supportedMedals.includes(medal)?'PS2 스토리에서 획득 가능':'이 메달은 획득 판정 준비 중'));
+    }
+  }
   else detail.append(sourceLink(row[1],row[0]));
 }
 function showHandCombos(container,hand){

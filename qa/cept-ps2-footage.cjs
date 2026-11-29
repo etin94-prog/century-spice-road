@@ -9,7 +9,7 @@ function id(name) {
 
 const gold = 5000;
 const at = 1;
-function battle({ attacker, defender, attackGear, defendGear, terrain = 0, level = 1, base = 80, enchant, support = false, cash = [gold, gold], recordReplay = false }) {
+function battle({ attacker, defender, attackGear, defendGear, terrain = 0, level = 1, base = 80, enchant, support = false, cash = [gold, gold], recordReplay = false, boardCard, attackerEnchant }) {
   const state = C.start(2, 2, 12000, 'classic');
   for (const [seat, player] of state.players.entries()) {
     player.cash = cash[seat];
@@ -23,11 +23,16 @@ function battle({ attacker, defender, attackGear, defendGear, terrain = 0, level
     const neighbor = C.board(state).links[at].find(index => index !== 0);
     Object.assign(state.tiles[neighbor], { owner: 0, type: 0, unit: { id: id('goblin'), hp: 20 } });
   }
+  if(boardCard){
+    const index=state.tiles.findIndex((tile,index)=>index!==at&&!C.board(state).links[at].includes(index)&&typeof tile.type==='number'&&!tile.unit);
+    Object.assign(state.tiles[index],{owner:1,unit:{id:id(boardCard),hp:C.cards[id(boardCard)].hp}});
+  }
   state.players[0].pos = at;
   state.players[0].hand.push(id(attacker));
   state.phase = 'land';
   if (recordReplay) C.configureMatch(state, { recordReplay });
   assert.ok(C.play(state, ['invade', 0]), `${attacker} can invade this land`);
+  if(attackerEnchant)state.battle.invUnit={id:id(attacker),hp:C.cards[id(attacker)].hp,enchant:attackerEnchant};
   const ground = C.battleGround(state, state.battle);
   for (const [seat, gear] of [attackGear, defendGear].entries()) {
     if (gear) state.players[seat].hand.push(id(gear));
@@ -105,4 +110,35 @@ for (const [gear, form] of Object.entries(eggs)) {
   assert.equal(destruction.result.forms[0], id('mysticegg'));
 }
 
-console.log('PS2 footage: 2 battle fixtures; Culdscience §3.3: 11 item samples and 2 order tests');
+// Experimental extensions from Culdscience §§2 and 3.3. These are fixed web cases, distinct from the two video fixtures.
+{
+  const {result}=battle({attacker:'fighter',defender:'skeleton',attackGear:'longsword',
+    defendGear:'leatherarmor',boardCard:'ares'});
+  assert.deepEqual([result.attackST,result.defendST],[90,30]);
+  assert.deepEqual(result.startHP,[40,60]);
+  assert.deepEqual(strikes(result),[[0,[40,0]]]);
+}
+{
+  const {result,state}=battle({attacker:'mysticegg',defender:'goblin',attackGear:'thehand',
+    defendGear:'longsword',boardCard:'ares',recordReplay:true});
+  assert.equal(result.forms[0],id('firegiant'));
+  assert.equal(result.attackST,70,'the stolen weapon is consumed before Ares applies');
+  assert.equal(result.strikes[0].item,null);
+  assert.equal(state.players[0].hand.includes(id('longsword')),false);
+}
+{
+  const {result}=battle({attacker:'goblin',defender:'goblin',defendGear:'leatherarmor',
+    boardCard:'nue',attackerEnchant:'disease'});
+  assert.equal(result.attackST,0);
+  assert.deepEqual(result.startHP,[10,50]);
+  assert.deepEqual(strikes(result),[[1,[0,50]]],'zero ST without gear does not cause an attack');
+}
+{
+  const {result,land}=battle({attacker:'fighter',attackGear:'longsword',defender:'mummy',
+    defendGear:'necroscarab',boardCard:'ares'});
+  assert.equal(result.strikes[0].hp[1],0);
+  assert.equal(land.unit.id,id('zombie'));
+  assert.equal(land.owner,1);
+  // This records the current web result. The original cash/revival priority still needs a matching recording.
+}
+console.log('PS2 footage: 2 battle fixtures; Culdscience §3.3: 11 item samples and 2 order tests; 4 composite cases');

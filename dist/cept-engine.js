@@ -228,8 +228,10 @@ function createCepter(edition="ps2"){
     return storyDecks.get(name);
   }
   const teamLayouts={teams:[0,1,0,1],'teams-12':[0,0,1,1],'teams-14':[0,1,1,0]};
-  function start(count,humans,target=4000,mapId=handheld?'3ds-original-bend':editions?edition+'-1':'classic',template=presets.intro,aiBook=template,aiLevel=0,alliance='auto',roundLimit=0){
+  function start(count,humans,target=4000,mapId=handheld?'3ds-original-bend':editions?edition+'-1':'classic',template=presets.intro,aiBook=template,aiLevel=0,alliance='auto',roundLimit=0,roster=null){
     const storyNames=storyAlliances[mapId];
+    if(roster&&(edition!=='ps2'||humans!==1||!Array.isArray(roster)||roster.length!==count-1||!maps[mapId]?.storyGoal))
+      throw Error('스토리 좌석을 확인하세요.');
     const storyCast=!!storyNames&&['story','story-leo'].includes(aiBook)&&count===4&&(alliance==='teams'||alliance==='auto'&&target===0);
     if(aiBook==='story-leo'&&mapId!=='ps2-14')throw Error('레오 동맹은 콴제에서 선택할 수 있습니다.');
     const mapGoal=target===0;
@@ -241,9 +243,10 @@ function createCepter(edition="ps2"){
     const teams=layout?.slice()||null;
     const map=maps[mapId],symbolKinds=(map.areaCount||2)*4;
     const players=Array.from({length:count},(_,i)=>{
-      const npc=storyCast&&i>=humans?(aiBook==='story-leo'&&i===2?'Leo · Revenge':storyNames[i]):null;
+      const named=roster?.[i-1];
+      const npc=named?.book??(storyCast&&i>=humans?(aiBook==='story-leo'&&i===2?'Leo · Revenge':storyNames[i]):null);
       const seatBook=npc?storyBook(npc):i>=humans&&!storyCast?aiBook:template;
-      const p={ai:i>=humans,name:npc||((i>=humans?'AI ':'셉터 ')+(i+1)),cash:maps[mapId].startCash??200,pos:0,dir:0,lap:0,flags:[],hand:[],book:shuffledBook(seatBook),template:seatBook.slice(),symbols:Array(symbolKinds).fill(0),previous:null};
+      const p={ai:i>=humans,name:named?.name||npc||((i>=humans?'AI ':'셉터 ')+(i+1)),cash:maps[mapId].startCash??200,pos:0,dir:0,lap:0,flags:[],hand:[],book:shuffledBook(seatBook),template:seatBook.slice(),symbols:Array(symbolKinds).fill(0),previous:null};
       for(let j=0;j<openingHandSize;j++)draw(p);return p;
     });
     const s={edition,version:1,layoutRevision:maps[mapId].regionalRevision||1,storyCast,alliance,teams,mapId,mapGoal,aiLevel,roundLimit,prices:map.initialSymbolPrices?.slice()||Array(symbolKinds).fill(map.gemStore?50:10),players,target,turn:0,round:1,phase:'spell',tiles:maps[mapId].types.map((type,i)=>({type,area:maps[mapId].areas[i],base:maps[mapId].baseValues?.[i]??maps[mapId].base,owner:-1,level:1,unit:null})),log:[],die:0,visited:[],winner:-1};
@@ -340,9 +343,9 @@ function createCepter(edition="ps2"){
     const factor=card?.randomToll?randomRate/10:card?.tollFactor||{boggart:2,gnome:1.5,steamgear:.5}[key(card)]||1;
     const enchant={sleep:0,peace:0,barricade:1.3,greed:1.5,fog:.5}[t.unit?.enchant]??1;
     if(status==='uniformity')return enchant?200:0;
-    return Math.floor(value(s,t)*tollRates[t.level]*factor*enchant*({sagaTollUp:1.3,sagaTollDown:.7}[status]??1));
+    return Math.floor(value(s,t)*tollRates[t.level]*factor*enchant*({ps2Wall:1.3,sagaTollUp:1.3,sagaTollDown:.7}[status]??1));
   }
-  const owedToll=(s,t,seat=s.turn,randomRate=15)=>s.players[seat].status==='goodluck'||s.players[seat].status==='innocence'||s.players[seat].status==='sagaStrut'||s.players[seat].sagaClemency?0:toll(s,t,randomRate);
+  const owedToll=(s,t,seat=s.turn,randomRate=15)=>s.players[seat].status==='goodluck'||s.players[seat].status==='innocence'||s.players[seat].status==='sagaStrut'||s.players[seat].sagaClemency?0:Math.floor(toll(s,t,randomRate)*(s.players[seat].status==='ps2Misfortune'?1.3:1));
   function tollRange(s,t,seat){
     if(!tollAbility(t)?.randomToll)return null;
     const low=seat==null?toll(s,t,5):owedToll(s,t,seat,5),high=seat==null?toll(s,t,25):owedToll(s,t,seat,25);
@@ -422,6 +425,7 @@ function createCepter(edition="ps2"){
   }
   const revivalLabel=(before,after)=>(begins||handheld)&&fx.name(before)==='jackalope'&&fx.name(after)==='humbaba'?cards[after.id].name+' 부활':null;
   const extra=extraSpells?.rules(cards,{fx,combo,board,draw,note,refillBook,returnToBook,vacate,territoryType,advance,arrived,total,personalTotal,value,chain,canOccupy,deployable,claim,claimFromHand,canInvade});
+  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note}):null;
   const shrineModule=edition==='saga'?(typeof module==='undefined'?CepterSagaShrines:require('./cept-saga-shrines')):null;
   const shrine=shrineModule?.rules(cards,{fx,combo,board,draw,note});
   const beginsShrineModule=begins?(typeof module==='undefined'?CepterBeginsShrines:require('./cept-begins-shrines')):null;
@@ -438,6 +442,7 @@ function createCepter(edition="ps2"){
   function finish(s){
     if(settleDebts(s,'endTurn'))return;
     if(discardAtEnd&&s.players[s.turn].hand.length>6){s.discardReturn='endTurn';s.phase='discard';return;}
+    ps2Shrine?.endTurn(s);
     if(s.shrineClemencyUsed){delete s.players[s.turn].sagaClemency;delete s.shrineClemencyUsed;}
     if(s.players[s.turn].status==='magicbooster')fx.clearCepter(s.players[s.turn]);
     delete s.spellArrival;
@@ -469,6 +474,10 @@ function createCepter(edition="ps2"){
     s.turn=s.turnOrder?.[slot]??slot;
     if(newRound&&board(s).pathSwitches&&s.round>=(s.switchRound??5))flipPaths(s,'자동 전환');
     const p=s.players[s.turn];
+    if(ps2Shrine&&p.status==='ps2Wall')fx.clearCepter(p);
+    if(ps2Shrine&&p.status==='ps2Prison'){
+      s.phase='detained';s.fixed=0;s.die=0;s.visited=[];note(s,p.name+' · 투옥으로 행동할 수 없습니다.');return;
+    }
     if(revolt){
       p.cash+=roundGain(s);
       const now=combo.turnTick(s);
@@ -616,12 +625,14 @@ function createCepter(edition="ps2"){
       note(s,s.shrineNotice);
       return;
     }
-    if(tile.type==='점술관'&&p.status!=='babble'&&p.book.length&&(!revolt||hasHandSpace(p))){s.phase='fortune';return;}
+    if(tile.type==='점술관'&&p.status!=='babble'&&(ps2Shrine||p.book.length)&&(!revolt||hasHandSpace(p))){s.phase='fortune';return;}
     if(tile.type!=='성소')return;
     if(beginsShrine){beginsShrine.arrive(s);return;}
     if(shrine){shrine.arrive(s,board(s).shrineKinds[p.pos]||'elemental');return;}
+    const legacyEvent=ps2Shrine?.arrive(s);
+    if(legacyEvent===null)return;
     const area=s.tiles.filter(t=>t.area===tile.area&&t.unit);
-    const event=Math.floor(Math.random()*3),element=Math.floor(Math.random()*4);
+    const event=legacyEvent??Math.floor(Math.random()*3),element=Math.floor(Math.random()*4);
     for(const t of area){
       const hp=fx.max(t.unit);
       if(t.unit.enchant==='phantasm')continue;
@@ -716,7 +727,9 @@ function createCepter(edition="ps2"){
       }
       if((revolt?m.gates[next]!=null:t.type==='성')&&total(s,s.turn)>=s.target){s.winner=s.turn;s.phase='over';
         if(m.reward&&!preview){
-          s.reward=m.reward.counts.flatMap((count,k)=>{
+          const counts=m.reward.counts.slice();
+          if(s.ps2Story&&!s.ps2Story.trial){if(m.stage===1)counts[0]++;if(m.stage===16)counts[0]+=2;}
+          s.reward=counts.flatMap((count,k)=>{
             const pool=cards.flatMap((card,id)=>card.catalog?.rarity===['N','S','R'][k]&&m.reward.categories.includes(card.catalog.category)?[id]:[]);
             return Array.from({length:count},()=>pool[Math.floor(Math.random()*pool.length)]);
           });
@@ -758,21 +771,31 @@ function createCepter(edition="ps2"){
     else if(p.previous==null)advance(s,dir===1?board(s).links[p.pos][0]:board(s).links[p.pos].at(-1),preview);
     else resumeMove(s,preview);
   }
-  function armBeginsSuddenDeath(s){
-    if(s.beginsSuddenDeath&&!s.suddenDeathArmed&&s.players.some((_,seat)=>total(s,seat)>=s.target/2)){
+  function armInsolvencySuddenDeath(s){
+    if((s.beginsSuddenDeath||s.ps2Story?.trial==='sudden')&&!s.suddenDeathArmed&&s.players.some((_,seat)=>total(s,seat)>=s.target/2)){
       s.suddenDeathArmed=true;
       note(s,'서든데스 · 목표 총마력의 절반 도달. 이제 마력 고갈 시 대국을 종료합니다.');
     }
   }
   function settleDebts(s,resume){
-    armBeginsSuddenDeath(s);
+    armInsolvencySuddenDeath(s);
     const firstSlot=combo.turnSlot(s);
     for(let offset=0;offset<s.players.length;offset++){
       const slot=(firstSlot+offset)%s.players.length;
       const seat=s.turnOrder?.[slot]??slot,p=s.players[seat];
-      if(p.cash>=0)continue;
+      const tollDebt=s.ps2Story?.stats.tollDebt;
+      if(p.cash>=0){
+        if(tollDebt?.payer===seat)delete s.ps2Story.stats.tollDebt;
+        continue;
+      }
       if(p.symbols.some(Boolean)||s.tiles.some(t=>t.owner===seat)){
         s.debtor=seat;s.debtResume=resume;s.phase='sell';return true;
+      }
+      if(tollDebt?.payer===seat){
+        const stats=s.ps2Story.stats;
+        if(seat===0)stats.tollBankruptedPlayer=true;
+        if(seat!==0&&tollDebt.owner===0)stats.tollBankruptedRival=true;
+        delete stats.tollDebt;
       }
       if(s.suddenDeathArmed){
         s.phase='over';s.endReason='suddenDeath';
@@ -797,6 +820,16 @@ function createCepter(edition="ps2"){
     // Draw once when the toll is due, so route previews and shared room views do not consume randomness.
     const variable=tollRange(s,t,s.turn),rate=variable?5+Math.floor(Math.random()*21):15;
     const n=owedToll(s,t,s.turn,rate);
+    const medals=s.ps2Story?.stats;
+    if(medals&&n>0){
+      if(s.turn!==0&&allied(s,s.turn,0))medals.allyPaid=true;
+      if(p.cash<n)medals.tollDebt={payer:s.turn,owner:t.owner};
+      if(s.turn===0){medals.paid=(medals.paid||0)+n;medals.payments=(medals.payments||0)+1;}
+      if(t.owner===0){
+        medals.received=(medals.received||0)+n;medals.receipts=(medals.receipts||0)+1;
+        medals.largestToll=Math.max(medals.largestToll||0,n);
+      }
+    }
     if(variable)s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'요위 통행료 '+n+'G · ×'+(rate/10).toFixed(1),tile:p.pos,source:p.pos};
     if(revolt&&n>0&&t.unit?.enchant==='greed')s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'탐욕 · 통행료 '+n+'G',tile:p.pos,source:p.pos,battleCue:'greed'};
     p.cash-=n;s.players[t.owner].cash+=n;for(const q of s.players)if(q.dream&&q!==s.players[t.owner])q.cash+=Math.floor(n/2);note(s,p.name+' · 통행료 '+n+'G');debt(s);
@@ -908,7 +941,9 @@ function createCepter(edition="ps2"){
       case 'direction':return [['direction',1],['direction',-1]];
       case 'fork':return onward(s).map(n=>['route',n]);
       case 'shop':return [...shopStock(s).filter(id=>shopCost(id)<=p.cash&&(!revolt||hasHandSpace(p))).map(id=>['buyCard',id]),['leaveShop']];
-      case 'fortune':return revolt&&!hasHandSpace(p)?[['pass']]:[...new Set(p.book.map(id=>cards[id].kind))].map(kind=>['fortuneDraw',kind]);
+      case 'detained':return [['endDetentionTurn']];
+      case 'fortune':if(ps2Shrine)return [...['creature','item','spell'].filter(kind=>p.book.some(id=>cards[id].kind===kind)).map(kind=>['fortuneDraw',kind]),['leaveFortune']];
+        return revolt&&!hasHandSpace(p)?[['pass']]:[...new Set(p.book.map(id=>cards[id].kind))].map(kind=>['fortuneDraw',kind]);
       case 'gemStore':
         s.prices.forEach((price,e)=>{
           const room=20-p.symbols[e];
@@ -959,7 +994,7 @@ function createCepter(edition="ps2"){
         if(tile.unit.enchant==='dullness'||fighter?.enchant==='paralysis')return [['bare']];
         const unit=cards[s.phase==='attack'?s.battle.inv:tile.unit.id];
         p.hand.forEach((id,j)=>{const gear=cards[id];
-          if((p.status!=='sagaBreak'||gear.kind!=='item')&&(!begins||p.status!=='silence'||gear.kind!=='creature')&&
+          if((p.status!=='sagaBreak'||gear.kind!=='item')&&(!(begins||ps2Shrine)||p.status!=='silence'||gear.kind!=='creature')&&
             price(p,gear,s,false)<=p.cash&&canEquip(unit,gear,fighter,p.status==='release',s)&&
             !(p.status==='mesozoicsong'&&fighter?.enchant!=='paralysis'&&gear.category==='scroll'))options.push(['equip',j]);
         });options.push(['bare']);break;
@@ -1477,6 +1512,11 @@ function createCepter(edition="ps2"){
       a.hp=0;lines.push('미러 월드 · '+a.c.name+' 격파');
     }
     const priority=(a,d)=>muted?0:a.g==='hourglass'||d.g!=='hourglass'&&(a.c.first||a.gear?.first||a.u.enchant==='wing'||['earthamulet','wingedboots','sling','swordofthefalcon'].includes(a.g)||!firstEdition&&['ringofthesuccubus','ringofthevampire'].includes(a.g)||a.defending&&active('silveridol'))?1:a.c.last||a.gear?.last?-1:0;
+    const medals=s.ps2Story?.stats,human=sides.find(side=>side.seat===0);
+    if(medals&&human&&!s.predict){
+      medals.peakST=Math.max(medals.peakST||0,human.st);
+      medals.peakHP=Math.max(medals.peakHP||0,human.hp);
+    }
     const priorities=[priority(A,D),priority(D,A)];
     const order=priorities[1]>priorities[0]?[D,A]:[A,D];
     b.presentation.priorities=priorities;
@@ -1486,6 +1526,7 @@ function createCepter(edition="ps2"){
       for(let j=0;j<attacks&&a.hp>0&&d.hp>0&&a.away==null&&d.away==null&&!a.stolen&&!d.stolen&&!a.returned&&!d.returned;j++){
         const start=lines.length;
         if(!muted&&a.u.enchant==='paralysis'){lines.push('마비 · 공격 불가');break;}
+        if(edition==='ps2'&&a.st===0&&!a.gear)break;
         const bounty=revolt&&d.u.enchant==='bountyhunt'&&a.gear?.category==='weapon';
         const appearance={form:a.u.id,item:a.item??null};
         const effect=hit(a,d)||'hit';
@@ -1750,7 +1791,11 @@ function createCepter(edition="ps2"){
           enemy.hand=enemy.hand.filter(card=>card!==id);
           lines.push(victor.c.name+' · '+cards[id].name+'을 상대 손패와 북에서 제거');
         }
-        if(edition==='ps2')enemy.bannedCards=[...new Set([...(enemy.bannedCards||[]),id])];
+        if(edition==='ps2'){
+          enemy.bannedCards=[...new Set([...(enemy.bannedCards||[]),id])];
+          if(medals&&victor.seat===0&&enemy.template.filter(card=>!enemy.bannedCards.includes(card)).length<40)
+            medals.exiled=true;
+        }
         for(const player of s.players)if(player.peek?.seat===a.seat)delete player.peek;
       }
       if(edition!=='ps2'&&!handheld&&!revolt)revive(a);
@@ -1928,6 +1973,13 @@ function createCepter(edition="ps2"){
     }
     const onLand=a=>a.hp>0&&a.away==null&&!a.stolen&&!a.returned;
     const won=!onLand(D)&&onLand(A),empty=!onLand(D)&&!onLand(A);
+    if(medals&&!s.predict){
+      if(won&&A.seat===0)medals.captures=(medals.captures||0)+1;
+      if(onLand(D)&&D.seat===0)medals.defenses=(medals.defenses||0)+1;
+      for(const [fighter,rival] of [[A,D],[D,A]])if(fighter.seat===0&&fighter.n==='powdereater'&&rival.n==='dragon'&&
+        fighter.hp>0&&rival.hp<=0&&b.strikes.some(hit=>hit.side===+fighter.defending&&hit.effect==='hit'&&hit.hp[+rival.defending]===0))
+        medals.powderDragon=true;
+    }
     if(creatureEnd)for(const a of sides){
       const curse=a.c.battleCepterCurse,d=a===A?D:A;
       if(!curse||a.hp<=0||a.u.enchant==='paralysis'||allied(s,a.seat,d.seat))continue;
@@ -2028,17 +2080,42 @@ function createCepter(edition="ps2"){
   function expire(s,now=Date.now()){
     if(!s.deadlineAt||now<s.deadlineAt||s.phase==='over'||isComputer(s,actor(s)))return false;
     const moves=choices(s);
-    const action=moves.find(([kind])=>['roll','bare','pass','pay','leaveShop','leaveTemple','continue','fizzle','towerCancel','switchKeep','leaveGem','circleSkip'].includes(kind))||moves[0];
+    const action=moves.find(([kind])=>['roll','bare','pass','pay','leaveShop','leaveTemple','leaveFortune','continue','fizzle','towerCancel','switchKeep','leaveGem','circleSkip'].includes(kind))||moves[0];
     if(!action)return false;
     return recordAction(s,action,now,true);
   }
   function recordAction(s,a,now,timedOut){
-    const prior=record.before(s),seat=actor(s);
+    const prior=record.before(s),seat=actor(s),stats=s.ps2Story?.stats;
+    const effect=stats&&seat===0&&Array.isArray(a)?{
+      units:s.tiles.map(tile=>[tile.unit?.id,tile.level]),
+      quake:['ability','abilityLand','abilityPlayer'].includes(a[0])&&fx.name(s.tiles[a[0]==='ability'?a[1]:s.abilityFrom]?.unit)==='quakebeast'
+    }:null;
     if(!applyAction(s,a))return false;
+    if(stats)observeStoryMedals(s,stats,effect);
     if(evo&&s.teams)for(const p of s.players){delete p.evoOpeningBook;delete p.explicitOpening;}
     armClock(s,now,true);
     record.append(s,prior,a[0],seat,timedOut,total);
     return true;
+  }
+  const medalIdols=new Set(['basaltidol','brassidol','crayidol','ebonyidol','goldidol','graniteidol',
+    'ironidol','ivoryidol','jadeidol','marbleidol','silveridol']);
+  function observeStoryMedals(s,stats,effect){
+    stats.usedSymbols||=s.players[0].symbols.some(Boolean);
+    const lands=s.tiles.filter(tile=>territoryType(tile.type)),names=lands.map(tile=>fx.name(tile.unit));
+    if(!stats.allIdols){
+      const onBoard=new Set(names);
+      stats.allIdols=[...medalIdols].every(key=>onBoard.has(key));
+    }
+    stats.bundleGears=Math.max(stats.bundleGears||0,lands.filter(tile=>tile.owner===0&&fx.name(tile.unit)==='bundlegear').length);
+    stats.allGooba||=names.length>0&&names.every(key=>key==='gooba');
+    stats.allPowder||=names.length>0&&names.every(key=>key==='powdereater');
+    if(!effect)return;
+    const removed=effect.units.filter(([id],index)=>id!=null&&!s.tiles[index].unit).length;
+    stats.massDefeat=Math.max(stats.massDefeat||0,removed);
+    if(effect.quake){
+      const dropped=effect.units.filter(([,level],index)=>s.tiles[index].level<level).length;
+      stats.quakeLevels=Math.max(stats.quakeLevels||0,dropped);
+    }
   }
   function matchesSynthesis(card,sacrifice){
     if(!card?.synthesis||!sacrifice)return false;
@@ -2084,7 +2161,7 @@ function createCepter(edition="ps2"){
     const earlierCurse=sourceUnit?curseFields.map(field=>sourceUnit[field]):null;
     const trackChains=['lemuresCard','runeCard','summon','element','transfer','sell','equip','bare','roll','route','direction','leaveTemple','buySymbol','sellSymbol','cast','targetLand','targetPlayer','comboArea','secretArt','secretLand','ability','abilityLand','abilityPlayer','totem','teleTo','mesmerCard','soltisPower','zeromnPower','replaceCard'].includes(k);
     const previousChains=trackChains||combo.activeWorld(s)==='jointworld'||(handheld||revolt)&&k==='exchange'?chainCounts(s):null;
-    armBeginsSuddenDeath(s);
+    armInsolvencySuddenDeath(s);
     if(k==='roll'){delete s.doublecast;delete s.chainNotice;delete s.shrineNotice;if(p.sagaClemency)s.shrineClemencyUsed=true;}
     const gemTerrain=board(s).gemStore?s.tiles.map(t=>[t.type,t.level]):null;
     const before=!gemTerrain&&(handheld||begins||edition==='ps2'||edition==='saga'||s.mapId==='market'||board(s).special?.includes('Temple'))?landValues(s):null;
@@ -2187,10 +2264,13 @@ function createCepter(edition="ps2"){
         moveWithAbility(from,x,territoryMove,label);
         break;
       }
+      case 'endDetentionTurn':finish(s);break;
+      case 'leaveFortune':note(s,'점술관 · 뽑지 않음');s.phase='land';break;
       case 'fortuneDraw':{
         const indices=p.book.flatMap((id,j)=>cards[id].kind===x?[j]:[]);
         const j=indices[Math.floor(Math.random()*indices.length)],id=p.book.splice(j,1)[0];p.hand.push(id);
-        note(s,'점술관 · '+cards[id].name);s.phase='land';break;
+        note(s,'점술관 · '+cards[id].name);s.phase='land';
+        if(ps2Shrine&&p.hand.length>6){s.discardReturn='land';s.phase='discard';}break;
       }
       case 'route':advance(s,x);break;
       case 'buyCard':{
@@ -2397,7 +2477,14 @@ function createCepter(edition="ps2"){
       }
       case 'breakCard':if(s.phase==='squeeze')s.players[s.spellTarget].cash+=150;mapEffect('shatter','카드 파괴',s.players[s.spellTarget].pos,{title:s.players[s.spellTarget].name});s.players[s.spellTarget].hand.splice(x,1);s.phase='roll';break;
       case 'fizzle':delete s.reliefFrom;mapEffect('cast','대상 없음');s.phase='roll';break;
-      case 'roll':{const {faces,total,sides,zeroBased,haste,charging,limited}=movementRoll(s,p);if(charging){p.hasteRolls--;p.cash+=50;note(s,p.name+' · 마력 보행 +50G');}if((haste&&!--p.hasteRolls)||(limited&&!--p.diceLimitRolls))fx.clearCepter(p);s.die=total;if(revolt){s.rollSum=faces.reduce((sum,face)=>sum+face,0);if(total>0&&total<=3&&combo.activeWorld(s)!=='naturalworld')growDoomDevourers(s);}if(s.die>=5&&s.die<=7)for(const q of s.players)if(q.status==='mistletoe'){const magic=s.edition==='dc'?100:50;q.cash+=magic;note(s,q.name+' · 미스틀토 +'+magic+'G');}mapEffect('roll',String(s.die),p.pos,{faces,sides,...(zeroBased?{zeroBased}:{})});if(p.word!=null){delete p.word;if(p.status==='die')delete p.status;}s.fly=false;}note(s,p.name+' · 주사위 '+s.die);if(!s.die){
+      case 'roll':{const {faces,total,sides,zeroBased,haste,charging,limited}=movementRoll(s,p);
+        ps2Shrine?.afterRoll(s,total);
+        if(i===0&&s.ps2Story?.stats){
+          const stats=s.ps2Story.stats,ordinary=s.phase==='spell'&&!p.status&&p.word==null&&!s.fixed&&!s.fly&&!fx.idol(s,'ironidol');
+          stats.ones=ordinary&&total===1?(stats.ones||0)+1:0;
+          if(stats.ones===3)stats.threeOnes=true;
+        }
+        if(charging){p.hasteRolls--;p.cash+=50;note(s,p.name+' · 마력 보행 +50G');}if((haste&&!--p.hasteRolls)||(limited&&!--p.diceLimitRolls))fx.clearCepter(p);s.die=total;if(revolt){s.rollSum=faces.reduce((sum,face)=>sum+face,0);if(total>0&&total<=3&&combo.activeWorld(s)!=='naturalworld')growDoomDevourers(s);}if(s.die>=5&&s.die<=7)for(const q of s.players)if(q.status==='mistletoe'){const magic=s.edition==='dc'?100:50;q.cash+=magic;note(s,q.name+' · 미스틀토 +'+magic+'G');}mapEffect('roll',String(s.die),p.pos,{faces,sides,...(zeroBased?{zeroBased}:{})});if(p.word!=null){delete p.word;if(p.status==='die')delete p.status;}s.fly=false;}note(s,p.name+' · 주사위 '+s.die);if(!s.die){
         s.remaining=0;
         if(p.status==='bind'){
           if(edition==='saturn')fx.clearCepter(p);
@@ -2504,7 +2591,7 @@ function createCepter(edition="ps2"){
     if(gemTerrain)updateGemTerrain(s,gemTerrain);else updatePrices(s,before);
     if(previousChains)reportChains(s,previousChains);
     if(!['over','sell','result'].includes(s.phase)&&s.players.some(q=>q.cash<0))settleDebts(s,s.phase);
-    if(s.phase!=='over')armBeginsSuddenDeath(s);
+    if(s.phase!=='over')armInsolvencySuddenDeath(s);
     if(s.endReason==='roundLimit'||s.endReason==='suddenDeath'){
       const entries=s.players.flatMap((_,i)=>!s.teams||s.teams.indexOf(s.teams[i])===i?[[i,total(s,i)]]:[]);
       const top=Math.max(...entries.map(([,g])=>g));
@@ -2800,6 +2887,8 @@ function createCepter(edition="ps2"){
       return gain/22-reserve/18+deny/24+(kind==='buyGem'?owned*count*.28:kind==='sellGem'&&p.cash<90?-quote.cost/14:0);
     }
     function score(action){
+      if(ps2Shrine&&action[0]==='fortuneDraw')return 8-p.hand.filter(id=>cards[id].kind===action[1]).length;
+      if(action[0]==='leaveFortune')return -1;
       const [k,x,y]=action;
       const c=cards[p.hand[x]];
       const n=key(c);

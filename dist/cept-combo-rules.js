@@ -853,7 +853,7 @@ const CepterCombos = (() => {
       return utility-(borrowed?0:spec.cost*.25+(card.vigorous?0:4));
     }
     function clearCepter(q){
-      for(const field of ['word','status','statusUntil','enchantDeadline','antiMagic','reverse','dream','invisible','chooseDirection','hasteRolls','diceLimitRolls','sagaClemency','sagaService','sagaFeast'])delete q[field];
+      for(const field of ['word','status','statusUntil','enchantDeadline','antiMagic','reverse','dream','invisible','chooseDirection','hasteRolls','diceLimitRolls','shrineTurn','sagaClemency','sagaService','sagaFeast'])delete q[field];
     }
     return {targets,targetable,apply,max,strength,name,destroy,returnToHand,death,harm:damage,spellHarm,spellDestroy,damageAmount,immuneHP,shrinkHealth,isDefensive,idol,territoryCosts,territoryCost,levelLocked:landLevelLocked,
       blockedLevel,terrainLocked,clearCepter,telekinesisExits,quicksilverForms,standardFormChoices,canUseAbility,territoryTargets,territoryEffect,territoryMoveExits,secretArt,secretTargets,secretMoveExits,secretHandChoices,applySecret,secretValue};

@@ -134,6 +134,7 @@ function storyScene(info,lines,done){
   document.querySelector('.story-scene')?.remove();
   const cast=info.cast;
   const scene=el('div',null,'story-scene');scene.setAttribute('role','dialog');scene.setAttribute('aria-label',info.title+' 대화');scene.tabIndex=0;
+  if(info.backdrop){scene.classList.add('ps2-cutscene');scene.style.setProperty('--scene-map','url("'+info.backdrop+'")');}
   const head=el('header');head.append(el('small',info.sub),el('b',info.title));
   const stage=el('div',null,'story-cast');
   const actors=cast.map((name,seat)=>{
@@ -211,6 +212,7 @@ const storyReplies=['한 수 배우겠습니다.','길은 걸어 봐야 알죠.'
 // The story of a match on a story map, or null where there is none: the page's own edition, the map's own goal,
 // and one player at the first seat.
 function storyStageTalk(game){
+  if(game?.ps2Story)return null;
   if(C.edition!=='ps2'||!game?.mapGoal||game.campaign||typeof room!=='undefined'&&room)return null;
   const board=C.board(game),stage=board.stage,lines=storyStages[stage];
   if(!board.storyGoal||!lines||game.players[0].ai||game.players.filter(p=>!p.ai).length!==1)return null;
@@ -313,4 +315,127 @@ function campaignTalk(){
   if(holds(0))say(1,'mine');
   if(s.players[0].lap>=1)say(1,'lap');
   if(C.total(s,0)>=s.target*.7)say(1,'worry');
+}
+
+const ps2ProfileKey='cept-ps2-route-v1';
+let ps2Profile;
+function loadPS2Profile(){
+  try{
+    const stored=JSON.parse(localStorage.getItem(ps2ProfileKey));
+    if(Array.isArray(stored?.cleared)&&stored.played&&Array.isArray(stored.medals))
+      ps2Profile={...ps2Profile,...stored};
+  }catch{/* The active tab can still track progress. */}
+}
+function paintPS2Story(){
+  const panel=$('ps2StoryPanel');
+  panel.hidden=false;
+  const heading=el('summary','PS2 스토리 진행 · '+ps2Profile.cleared.length+'/16장 완료 · 메달 '+ps2Profile.medals.length+'/'+CepterPS2Progress.supportedMedals.length);
+  const choices=el('div',null,'campaign-chapters');
+  if(ps2Profile.awaitingCompanion)choices.append(btn('여행 동료 선택',()=>choosePS2Ally(11),'primary'));
+  for(const stage of CepterPS2Scenes.order){
+    const available=CepterPS2Progress.canStart(ps2Profile,stage),cleared=ps2Profile.cleared.includes(stage);
+    const article=el('article'),name=CepterPS2Scenes.chapters[stage][0];
+    const label=CepterPS2Scenes.number(stage)+'장 · '+name+(available?cleared?' · 재도전':'':' · 잠김');
+    const launch=btn(label,()=>openPS2Story(stage),available&&!cleared?'primary':null);
+    launch.disabled=!available;launch.dataset.ps2Chapter=stage;
+    article.append(launch);choices.append(article);
+  }
+  const earned=el('details'),list=el('ul');
+  earned.append(el('summary','보유 메달 · 해금 E 카드 '+ps2Profile.extra.length+'장'),list);
+  for(const id of ps2Profile.medals)list.append(el('li',CepterArchive.medals[id-1][0]));
+  if(!ps2Profile.medals.length)list.append(el('li','획득한 메달이 없습니다.'));
+  const collection=Object.values(ps2Profile.cards).reduce((sum,n)=>sum+n,ps2Profile.extra.length);
+  earned.append(el('p','수집 '+collection+'장'));
+  if(ps2Profile.extra.length){
+    const names=ps2Profile.extra.map(key=>C.cards.find(card=>C.combo.key(card)===key)?.name||key);
+    earned.append(el('p','해금한 E 카드 · '+names.join(' · ')));
+  }
+  const challenges=el('details'),challengeButtons=el('div',null,'campaign-chapters');
+  challenges.append(el('summary','메달 도전 대전'),challengeButtons);
+  for(const [key,trial] of Object.entries(CepterPS2Progress.trials)){
+    const challenge=btn(trial.title,()=>startPS2Trial(key));
+    challenge.disabled=!CepterPS2Progress.canStart(ps2Profile,trial.stage);
+    challengeButtons.append(challenge);
+  }
+  panel.replaceChildren(heading,choices,earned,challenges);
+}
+function openPS2Story(stage){
+  if(room||!CepterPS2Progress.canStart(ps2Profile,stage))return;
+  if(s&&s.phase!=='over'&&!confirm('진행 중인 대국을 스토리 대국으로 바꿀까요?'))return;
+  if(stage!==14){startPS2Story(stage);return;}
+  choosePS2Ally(stage);
+}
+function choosePS2Ally(stage){
+  const dialog=$('ps2StoryAlly');
+  document.body.append(dialog);
+  $('ps2StoryAllyTitle').textContent=stage===11?'크레이토스 우승 · 여행 동료 선택':'콴제 · 함께 싸울 동료 선택';
+  for(const button of dialog.querySelectorAll('[data-ally]'))button.onclick=()=>{
+    dialog.close();
+    const ally=button.dataset.ally;
+    if(stage===14){startPS2Story(stage,ally);return;}
+    const profile=CepterPS2Progress.chooseCompanion(ps2Profile,ally);
+    if(profile){savePS2Profile(profile);if(s&&!$('game').hidden)render();}
+  };
+  dialog.showModal();
+  if(stage===14)dialog.querySelector('[data-ally="'+(ps2Profile.companion==='leo'?'leo':'selena')+'"]').focus();
+}
+function startPS2Story(stage,ally,previous=null){
+  const book=previous?.players[0].template||chosenBook(),options=previous?{...previous,recordReplay:true}:matchOptions();
+  try{s=CepterPS2Progress.start(C,ps2Profile,stage,book,options,ally,previous?.ps2Story);}
+  catch(error){$('notice').textContent=error.message;return;}
+  save();enter();
+}
+function startPS2Trial(key,previous=null){
+  if(room||s&&s.phase!=='over'&&!confirm('진행 중인 대국을 메달 도전으로 바꿀까요?'))return;
+  try{s=CepterPS2Progress.startTrial(C,ps2Profile,key,previous?.players[0].template||chosenBook(),matchOptions());}
+  catch(error){$('notice').textContent=error.message;return;}
+  save();enter();
+}
+function ps2Scene(game,phase,done){
+  const scene=CepterPS2Scenes.scene(game,phase,C.board(game));
+  storyScene(scene.info,scene.lines,done);
+}
+function savePS2Profile(profile){
+  ps2Profile=profile;
+  try{localStorage.setItem(ps2ProfileKey,JSON.stringify(profile));}
+  catch{$('notice').textContent='스토리 진행을 저장할 수 없어 이 창에서만 유지됩니다.';}
+  paintPS2Story();
+}
+function ps2StoryResult(controls,game){
+  const story=game.ps2Story;
+  const updated=CepterPS2Progress.finish(C,ps2Profile,game);
+  if(updated)savePS2Profile(updated);
+  const won=C.outcome(game).winners.includes(0),next=CepterPS2Progress.next(ps2Profile);
+  const message=story.trial?(won?'메달 도전 승리':'메달 도전 종료'):won?(story.stage===16?'PS2 스토리 여정 완료':CepterPS2Scenes.number(story.stage)+'장 클리어'):'같은 편성으로 다시 도전할 수 있습니다.';
+  controls.append(el('p',message,'campaign-notice'));
+  const recent=ps2Profile.recent?.id===story.id?ps2Profile.recent:null;
+  for(const id of recent?.medals||[])controls.append(el('p','메달 획득 · '+CepterArchive.medals[id-1][0],'chain-notice'));
+  for(const key of recent?.extra||[]){
+    const card=C.cards.find(card=>C.combo.key(card)===key);
+    if(card)controls.append(el('p','E 카드 해금 · '+card.name,'chain-notice'));
+  }
+  if(story.trial){
+    controls.append(btn('메달 도전 다시 하기',()=>startPS2Trial(story.trial,game)));
+    return;
+  }
+  if(!story.closed&&!document.querySelector('.ps2-cutscene'))ps2Scene(game,won?'win':'loss',()=>{
+    story.closed=true;save();
+    if(ps2Profile.awaitingCompanion)choosePS2Ally(11);
+  });
+  if(ps2Profile.awaitingCompanion)controls.append(btn('여행 동료 선택',()=>choosePS2Ally(11),'primary'));
+  if(won&&story.stage===1&&recent?.first){
+    const guide=el('details'),openBook=btn('북 편집 열기',()=>{
+      lobby();const editor=$('editor');editor.open=true;editor.scrollIntoView({block:'center'});
+    });
+    guide.append(el('summary','고리건의 북 편집 설명 듣기'),el('p','사용할 북은 50장입니다. 크리처로 영지를 확보하고, 아이템으로 전투를 보강하세요. 주문은 이동과 마력을 조절합니다. 편집을 저장한 뒤 다음 장을 고르세요.'),openBook);
+    controls.append(guide);
+  }
+  if(won&&story.stage===16)controls.append(btn('에필로그 마치고 타이틀로',lobby));
+  if(won)for(const stage of next)
+    controls.append(btn('다음 스토리 · '+CepterPS2Scenes.chapters[stage][0],()=>openPS2Story(stage),'primary'));
+  if(!won)controls.append(btn('같은 편성으로 다시 도전',()=>startPS2Story(story.stage,story.ally,game),'primary'));
+}
+if(typeof document!=='undefined'&&C.edition==='ps2'){
+  ps2Profile=CepterPS2Progress.initial();
+  loadPS2Profile();paintPS2Story();
 }

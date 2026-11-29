@@ -676,6 +676,7 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
    line is read in a box at the foot of the screen. */
 .story-scene{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
   background:radial-gradient(ellipse at 50% 62%,#2a3550 0,#141a28 55%,#07090f 100%);color:#f7edd5;cursor:pointer;outline:none;animation:story-in .35s ease-out}
+.story-scene.ps2-cutscene{background:linear-gradient(180deg,#080b14cc 0%,#10162293 55%,#080a13ee 100%),var(--scene-map) center/cover no-repeat;background-color:#121622}.ps2-cutscene .story-box{z-index:1}
 .story-scene header{display:grid;justify-content:center;justify-items:center;gap:2px;margin:0;padding-top:6px;text-align:center}
 .story-scene header small{font-size:11px;letter-spacing:.2em;color:#d8bd7c}
 .story-scene header b{font:700 clamp(20px,6vw,30px)/1.2 Georgia,"Nanum Myeongjo",serif;color:#ffe9b0;text-shadow:0 2px 10px #000}
