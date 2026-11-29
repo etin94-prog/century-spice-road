@@ -1,4 +1,4 @@
-import { games, runTable } from './ww-core.js';
+import { games, runTable, sfx, buzz } from './ww-core.js';
 import { title, group } from './ww-data.js';
 const id = Number(new URLSearchParams(location.search).get('game'));
 const modules = [
@@ -45,7 +45,16 @@ if (!entry) {
   document.querySelector('#guide').onclick = () => open(false);
   document.querySelector('#restart').onclick = () => open(true);
   dialog.onclose = () => {
-    if (dialog.returnValue === 'restart') start();
+    if (dialog.returnValue !== 'restart') return;
+    start();
+    sfx('confirm');
   };
+  // The frame's own keys (header, dock, dialogs) answer a tap like everything on the table does.
+  document.addEventListener('click', (e) => {
+    const key = e.target.closest?.('main > header :is(button, a), .dock button, dialog button');
+    if (!key || key.value === 'restart' || key.matches('[data-audio-preview]')) return;
+    sfx('tick', { gain: 0.7 });
+    buzz('tap');
+  });
   start();
 }

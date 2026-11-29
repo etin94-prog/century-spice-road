@@ -1,4 +1,4 @@
-import { register, element } from './ww-core.js';
+import { register, element, sfx, buzz } from './ww-core.js';
 import { material } from './ww-scenery.js';
 const surfaces = {31:'grass',32:'walnut',33:'walnut',34:'walnut',35:'walnut',36:'felt',37:'grass',38:'ice',39:'felt',40:'grass',41:'ice',42:'grass',43:'water',44:'terrain',45:'terrain',46:'walnut'};
 export const W = 600,
@@ -106,7 +106,13 @@ export function shoot(o, to, speed) {
   o.vx = Math.cos(angle) * speed;
   o.vy = Math.sin(angle) * speed;
 }
-export function sport(id, rules, setup) {
+// Tables whose taps steer or aim all the time: a tick on every release would only be noise.
+const quietTaps = new Set([31, 36, 40]);
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+const asked = () => (typeof cardAudio === 'undefined' ? 0 : cardAudio.count || 0);
+// feel (optional): { tap, key } names the cue for a canvas tap and for a pad key that made no
+// sound of its own; null turns that default off.
+export function sport(id, rules, setup, feel) {
   register(id, rules, (ui) => {
     let mounted = false;
     return () => {
@@ -125,10 +131,54 @@ export function sport(id, rules, setup) {
         last = 0,
         elapsed = 0,
         pressed = null,
-        scheduled = null;
+        scheduled = null,
+        sparks = [],
+        quake = null,
+        glare = null,
+        freeze = 0,
+        gesture = 0,
+        buzzed = false;
+      const tone = { tap: quietTaps.has(id) ? null : 'tick', key: 'tick', ...feel };
       const A = {
         g,
         canvas,
+        ui,
+        feel: tone,
+        sfx,
+        seq(kind, count, opts) {
+          if (kind && typeof cardAudio !== 'undefined') cardAudio.seq?.(kind, count, opts);
+        },
+        buzz(name) {
+          buzzed = true;
+          if (name) buzz(name);
+        },
+        // Screen shake, in table units, fading out over the given time.
+        shake(strength = 4, seconds = 0.18) {
+          if (!calm.matches && seconds > 0) quake = { size: clamp(strength, 0, 14), time: seconds, left: seconds };
+        },
+        // A small spray of particles at a table point.
+        burst(x, y, o = {}) {
+          if (calm.matches) return;
+          const colors = [].concat(o.color || '#fff6dc'),
+            count = clamp(o.count ?? 10, 1, 40),
+            speed = o.speed ?? 140,
+            life = o.life ?? 0.4,
+            spread = o.spread ?? Math.PI * 2;
+          for (let i = 0; i < count && sparks.length < 160; i++) {
+            const angle = (o.angle || 0) + (Math.random() - 0.5) * spread,
+              v = speed * (0.4 + Math.random() * 0.6);
+            sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0, life: life * (0.6 + Math.random() * 0.4),
+              size: o.size ?? 3, gravity: o.gravity || 0, color: colors[i % colors.length] });
+          }
+        },
+        // Hold the simulation for a moment on a big impact; drawing and input go on.
+        hitStop(seconds = 0.06) {
+          freeze = Math.max(freeze, clamp(seconds, 0, 0.2));
+        },
+        // A full-field colour flash that fades out.
+        flash(color = '#fff', seconds = 0.12) {
+          if (!calm.matches && seconds > 0) glare = { color, time: seconds, left: seconds };
+        },
         aim: { x: 405, y: 180 },
         power: 0.7,
         get time() {
@@ -140,7 +190,12 @@ export function sport(id, rules, setup) {
         button(name, fn) {
           const b = element('button', 'studio-key', name);
           b.onclick = () => {
-            if (!ui.ended) fn();
+            if (ui.ended) return;
+            const before = asked();
+            buzzed = false;
+            fn();
+            if (asked() === before) sfx(tone.key);
+            if (!buzzed) buzz('tap');
           };
           controls.append(b);
           return b;
@@ -176,6 +231,8 @@ export function sport(id, rules, setup) {
       canvas.onpointerdown = (e) => {
         if (ui.ended || e.isPrimary === false) return;
         canvas.setPointerCapture(e.pointerId);
+        gesture = asked();
+        buzzed = false;
         pressed = point(e);
         A.aim = pressed;
         game.down?.(pressed);
@@ -189,8 +246,10 @@ export function sport(id, rules, setup) {
         if (!pressed || ui.ended || e.isPrimary === false) return;
         const end = point(e);
         A.aim = end;
-        if (![31, 36, 40].includes(id) && typeof cardAudio !== 'undefined') cardAudio.cue('chip');
         game.tap?.(end, pressed);
+        // A press that made no sound of its own still answers the finger.
+        if (asked() === gesture) sfx(tone.tap, { gain: 0.8 });
+        if (!buzzed && tone.tap) buzz('tap');
         pressed = null;
       };
       canvas.onpointercancel = (e) => {
@@ -214,7 +273,9 @@ export function sport(id, rules, setup) {
         }
         if (e.key === ' ' || e.key === 'Enter') {
           e.preventDefault();
+          const before = asked();
           game.tap?.(A.aim, A.aim);
+          if (asked() === before) sfx(tone.tap, { gain: 0.8 });
         }
       };
       function draw(now) {
@@ -232,16 +293,50 @@ export function sport(id, rules, setup) {
           scheduled = null;
           cb();
         }
-        if (!ui.ended) game.step?.(dt);
+        // Effects live at the start of this frame; after the end one more clean frame follows them.
+        const busy = sparks.length || quake || glare;
+        if (freeze > 0) freeze -= dt;
+        else if (!ui.ended) game.step?.(dt);
         g.setTransform(1.5, 0, 0, 1.5, 0, 0);
         g.clearRect(0, 0, W, H);
         g.save();
+        if (quake) {
+          const reach = (quake.size * quake.left) / quake.time;
+          g.translate((Math.random() * 2 - 1) * reach, (Math.random() * 2 - 1) * reach);
+          if ((quake.left -= dt) <= 0) quake = null;
+        }
         game.draw(g);
         g.restore();
-        if (!ui.ended) frame = requestAnimationFrame(draw);
+        if (sparks.length) {
+          g.save();
+          for (const p of sparks) {
+            p.age += dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += p.gravity * dt;
+            const k = 1 - p.age / p.life;
+            if (k <= 0) continue;
+            g.globalAlpha = k;
+            g.fillStyle = p.color;
+            g.beginPath();
+            g.arc(p.x, p.y, p.size * (0.5 + 0.5 * k), 0, Math.PI * 2);
+            g.fill();
+          }
+          g.restore();
+          sparks = sparks.filter((p) => p.age < p.life);
+        }
+        if (glare) {
+          g.save();
+          g.globalAlpha = (0.45 * glare.left) / glare.time;
+          g.fillStyle = glare.color;
+          g.fillRect(0, 0, W, H);
+          g.restore();
+          if ((glare.left -= dt) <= 0) glare = null;
+        }
+        if (!ui.ended || busy || sparks.length || quake || glare) frame = requestAnimationFrame(draw);
       }
       frame = requestAnimationFrame(draw);
       ui.signal.addEventListener('abort', () => cancelAnimationFrame(frame), { once: true });
     };
-  });
+  }, feel);
 }

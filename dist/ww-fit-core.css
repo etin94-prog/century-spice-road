@@ -264,6 +264,90 @@ html[data-table="world"] #dialog form {
   html.card-landscape[data-table="world"] dialog[open] { max-height: 88dvw; }
 }
 
+/* One-shot motion: ui.fx(el, name) adds .fx-<name> and takes it off again; the automatic
+   last-move landing uses .fx-land. Only translate, scale and opacity move (the individual
+   transform properties, so a piece that already has a transform keeps it), nothing lasts longer
+   than 240 ms, and neither layout nor input waits for it. The keyframes name no end state: each
+   element settles back into whatever it already was. */
+html[data-table="world"] .fx-land { animation: ww-fx-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-pop { animation: ww-fx-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-flip { animation: ww-fx-flip 0.22s ease-out var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-slide { animation: ww-fx-slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-shake { animation: ww-fx-shake 0.22s ease-out var(--fx-delay, 0s); }
+html[data-table="world"] .fx-bump { animation: ww-fx-bump 0.22s ease-out var(--fx-delay, 0s); }
+html[data-table="world"] .fx-reveal { animation: ww-fx-reveal 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+/* On a board the square stays where it is; only the piece, drawn by ::before, moves. */
+html[data-table="world"] .board-grid .cell:is(.fx-land, .fx-pop, .fx-flip, .fx-slide) { animation: none; }
+html[data-table="world"] .board-grid .cell.fx-land::before { animation: ww-fx-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-pop::before { animation: ww-fx-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-flip::before { animation: ww-fx-flip 0.22s ease-out var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-slide::before { animation: ww-fx-slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+/* capture and glow are drawn over the target, so they also show on a square a piece has left. */
+html[data-table="world"] .fx-ghost {
+  position: fixed;
+  z-index: 40;
+  translate: -50% -50%;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-table="world"] .fx-ghost.fx-capture {
+  background: radial-gradient(circle, #fff6dce6 0 26%, #0000 30% 50%, var(--fx-color, #ff9a5c) 54% 62%, #0000 66%);
+  animation: ww-fx-burst 0.23s ease-out var(--fx-delay, 0s) both;
+}
+html[data-table="world"] .fx-ghost.fx-glow {
+  background: radial-gradient(circle, var(--fx-color, #ffe08a) 0, #0000 68%);
+  animation: ww-fx-glow 0.24s ease-out var(--fx-delay, 0s) both;
+}
+/* A refused tap shakes whatever was tapped (ui.reject sets .refused); group files may restyle it. */
+html[data-table="world"] .piece.refused { animation: ww-nudge 0.3s ease-out; }
+
+/* 진동 on/off in the sound dialog: a full-width row with a 44 px target. */
+html[data-table="world"] #cardAudioDialog .card-audio-switch { align-items: center; min-height: 44px; }
+html[data-table="world"] #cardAudioDialog .card-audio-switch input {
+  grid-column: auto;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  accent-color: #e4c98c;
+}
+
+@keyframes ww-fx-land {
+  0% { scale: 1.2; opacity: 0.55; }
+  55% { scale: 0.95; opacity: 1; }
+}
+@keyframes ww-fx-pop {
+  0% { scale: 0.6; opacity: 0; }
+  60% { scale: 1.1; opacity: 1; }
+}
+@keyframes ww-fx-flip {
+  0% { scale: 0.06 1; }
+  70% { scale: 1.06 1; }
+}
+@keyframes ww-fx-slide {
+  0% { translate: var(--fx-x, 0px) var(--fx-y, -16px); opacity: 0.3; }
+}
+@keyframes ww-fx-shake {
+  20% { translate: -4px 0; }
+  45% { translate: 4px 0; }
+  70% { translate: -2px 0; }
+  88% { translate: 2px 0; }
+}
+@keyframes ww-fx-bump {
+  40% { scale: 1.18; }
+}
+@keyframes ww-fx-reveal {
+  0% { scale: 0.92; translate: 0 8px; opacity: 0; }
+}
+@keyframes ww-fx-burst {
+  0% { scale: 0.5; opacity: 0.95; }
+  100% { scale: 1.5; opacity: 0; }
+}
+@keyframes ww-fx-glow {
+  0% { scale: 0.7; opacity: 0; }
+  40% { opacity: 0.85; }
+  100% { scale: 1.3; opacity: 0; }
+}
 @keyframes ww-nudge {
   0% { translate: 0 0; }
   30% { translate: -3px 0; }

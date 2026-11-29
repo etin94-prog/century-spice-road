@@ -1,7 +1,56 @@
 export const games = new Map();
-export function register(id, rules, start) {
+// feel (optional) names the game's default sounds: { move, select, deselect } for the tables
+// built with ui.button, { tap, key } for the canvas tables. A missing name keeps the default.
+export function register(id, rules, start, feel) {
   if (games.has(id)) throw Error('Duplicate game ' + id);
-  games.set(id, { rules, start });
+  games.set(id, { id, rules, start, feel });
+}
+// What a committed move sounds like when a module has not said otherwise.
+const moveCues = {
+  1: 'seed', 2: 'peg', 3: 'die', 4: 'drop', 5: 'peg', 6: 'stone', 7: 'stone', 8: 'knock', 9: 'knock',
+  10: 'stone', 11: 'snap', 12: 'bead', 13: 'knock', 14: 'knock', 15: 'stone', 16: 'knock', 17: 'snap',
+  18: 'snap', 19: 'slap', 20: 'clack', 47: 'bead', 48: 'lock', 49: 'clack',
+};
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+const audio = () => (typeof cardAudio === 'undefined' ? null : cardAudio);
+export function sfx(kind, opts) {
+  if (kind) audio()?.cue(kind, opts);
+}
+export function buzz(name) {
+  audio()?.buzz?.(name);
+}
+// One-shot motion. target is an element, a selector or a list of elements; name is one of
+// land, pop, flip, slide, shake, bump, reveal (a class on the element) or capture, glow (a ring
+// drawn over the element, so it also works on a square whose piece has just left).
+// opts: { delay (ms), color, x, y (px, where a slide starts from) }.
+const overlays = new Set(['capture', 'glow']);
+export function fx(target, name, opts = {}) {
+  if (calm.matches || !target || !name || typeof document === 'undefined') return;
+  const list = typeof target === 'string' ? document.querySelectorAll(target) : target instanceof Element ? [target] : target;
+  const delay = Math.max(0, opts.delay || 0);
+  for (const el of list) {
+    if (!(el instanceof Element) || !el.isConnected) continue;
+    if (overlays.has(name)) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const ring = element('i', 'fx-ghost fx-' + name);
+      const size = Math.max(r.width, r.height);
+      ring.style.cssText = 'left:' + (r.left + r.width / 2) + 'px;top:' + (r.top + r.height / 2) + 'px;width:' + size + 'px;height:' + size + 'px';
+      if (opts.color) ring.style.setProperty('--fx-color', opts.color);
+      if (delay) ring.style.setProperty('--fx-delay', delay + 'ms');
+      document.body.append(ring);
+      setTimeout(() => ring.remove(), delay + 280);
+      continue;
+    }
+    const cls = 'fx-' + name;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.style.setProperty('--fx-delay', delay + 'ms');
+    if (opts.x !== undefined) el.style.setProperty('--fx-x', opts.x + 'px');
+    if (opts.y !== undefined) el.style.setProperty('--fx-y', opts.y + 'px');
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), delay + 300);
+  }
 }
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const random = (n) => Math.floor(Math.random() * n);
@@ -50,6 +99,8 @@ if (typeof document !== 'undefined' && !('wwPress' in document.documentElement.d
 }
 // Classes that describe interaction state, not the piece standing on a cell.
 const stateClasses = /^(selected|target|legal|movable|last-move|refused|hint)$/;
+// For telling a tap that only picks something up from a move: these never count as a change.
+const pickClasses = /^(selected|target|legal|movable|last-move|refused|hint|picked|chosen|held|lifted|armed|fx-.+)$/;
 function signature(cell) {
   return cell.textContent + '|' + [...cell.classList].filter((c) => !stateClasses.test(c)).sort().join(' ');
 }
@@ -73,6 +124,51 @@ export function runTable(def, signal) {
     rejectTimer = 0,
     previous = null,
     lastMove = [];
+  // Sounds and haptics. feel holds this game's default cues; a module may change it while it runs.
+  const feel = { move: moveCues[def.id] || 'land', select: 'tick', deselect: 'untick', ...def.feel };
+  let acting = null,
+    lastAct = 0,
+    lastPing = 0,
+    pingTimer = 0,
+    linger = 0;
+  // The opponent's moves are heard too, a little softer than the player's own.
+  const soft = () => (acting ? acting.ai : turn !== 0 && !ended);
+  function cue(kind, opts) {
+    if (acting) acting.sounded = true;
+    if (!kind || signal.aborted) return;
+    const o = typeof opts === 'number' ? { count: opts } : { ...opts };
+    if (soft()) o.gain = (o.gain ?? 1) * 0.7;
+    sfx(kind, o);
+  }
+  function tremor(name) {
+    if (acting) acting.buzzed = true;
+    if (name && !signal.aborted) buzz(name);
+  }
+  // Everything a move can change, with the interaction marks left out.
+  function sketch() {
+    let pieces = '',
+      held = 0;
+    for (const piece of board.querySelectorAll('.piece')) {
+      pieces += piece.textContent + '|';
+      for (const c of piece.classList) {
+        if (!pickClasses.test(c)) pieces += c + ' ';
+        else if (/^(selected|picked|chosen|held|lifted)$/.test(c)) held++;
+      }
+    }
+    return { pieces, held, turn };
+  }
+  // The sound and the haptic an action gets when it asked for none itself.
+  function respond(scope, el, before, mine) {
+    if (signal.aborted) return;
+    const now = sketch(),
+      picking = !ended && now.turn === before.turn && now.pieces === before.pieces;
+    if (!scope.sounded) {
+      const own = el.dataset.sfx,
+        kind = own || (picking ? (now.held || !before.held ? feel.select : feel.deselect) : feel.move);
+      if (kind && kind !== 'none') sfx(kind, { gain: mine ? 1 : 0.7 });
+    }
+    if (mine && !scope.buzzed) buzz(picking ? 'tap' : 'commit');
+  }
   function setStatus(message) {
     clearTimeout(rejectTimer);
     status.classList.remove('is-rejected');
@@ -82,6 +178,9 @@ export function runTable(def, signal) {
   // Rejected input always explains itself in #status, then the turn line comes back.
   function reject(message, el) {
     if (!message || signal.aborted) return;
+    if (acting) acting.sounded = acting.buzzed = true;
+    sfx('deny');
+    buzz('refuse');
     clearTimeout(rejectTimer);
     status.textContent = message;
     status.classList.remove('is-rejected');
@@ -100,6 +199,7 @@ export function runTable(def, signal) {
   }
   signal.addEventListener('abort', () => {
     clearTimeout(rejectTimer);
+    clearTimeout(pingTimer);
     status.classList.remove('is-rejected');
   }, { once: true });
   // A tap on something that cannot act right now (span pieces, disabled buttons) gets a reason.
@@ -142,6 +242,14 @@ export function runTable(def, signal) {
         if (diff.length && diff.length <= Math.max(4, cells.length * 0.3)) changed.push([g, diff]);
       });
       if (changed.length) lastMove = changed;
+      // The piece that has just arrived settles onto its square, once. A wider change (a line of
+      // flips, a sowing) is left to the module, which knows the order.
+      const arrived = changed.flatMap(([g, list]) => (grids[g].classList.contains('no-land') ? [] : list.map((i) => now[g][i])))
+        .filter((cell) => !cell.classList.contains('empty') && (cell.textContent.trim() || cell.children.length));
+      if (arrived.length && arrived.length <= 2 && !calm.matches) {
+        for (const cell of arrived) cell.classList.add('fx-land');
+        setTimeout(() => arrived.forEach((cell) => cell.classList.remove('fx-land')), 300);
+      }
     } else lastMove = [];
     previous = snap;
     grids.forEach((grid, g) => {
@@ -253,6 +361,28 @@ export function runTable(def, signal) {
     },
     // Explain why a move was refused: the reason shows in #status for 2.6 s, then the turn line returns.
     reject,
+    // Play a cue (softer while an opponent acts). Called inside an action it replaces that action's
+    // automatic sound; ui.sfx(null) there makes the action silent.
+    sfx: cue,
+    seq(kind, count, opts) {
+      if (acting) acting.sounded = true;
+      if (!kind || signal.aborted) return;
+      audio()?.seq?.(kind, count, soft() ? { ...opts, gain: (opts?.gain ?? 1) * 0.7 } : opts);
+    },
+    // A named haptic pattern: tap, commit, heavy, capture, refuse, win, lose. ui.buzz(null) inside
+    // an action keeps that action's automatic haptic off.
+    buzz: tremor,
+    fx,
+    feel,
+    // The i-th cell of the g-th .board-grid as it stands after the last paint.
+    cell(i, g = 0) {
+      return board.querySelectorAll('.board-grid')[g]?.querySelectorAll('.cell')[i] || null;
+    },
+    // Room for a cascade: the opponent's next move waits this much longer (ms, at most 900).
+    // Call it inside the action, before ui.paint(); it applies to that paint only.
+    hold(ms) {
+      linger = Math.max(0, Math.min(900, Number(ms) || 0));
+    },
     // Attach a reason to a piece that cannot act now; tapping it shows the reason through reject().
     why(el, message) {
       if (el) el.dataset.why = message;
@@ -280,18 +410,26 @@ export function runTable(def, signal) {
       if (description) el.setAttribute('aria-label', description);
       if (act && !ended) {
         const ticket = generation;
-        const play = () => {
+        const play = (mine) => {
           if (ended || signal.aborted || ticket !== generation) return;
-          if (typeof cardAudio !== 'undefined') cardAudio.cue('land');
-          act();
+          const before = sketch(),
+            heard = audio()?.count,
+            outer = acting,
+            scope = (acting = { ai: mine !== true, sounded: false, buzzed: false });
+          if (mine === true) lastAct = performance.now();
+          try {
+            act();
+          } finally {
+            acting = outer;
+          }
+          // A module that calls cardAudio directly has also chosen its own sound.
+          if (audio()?.count !== heard) scope.sounded = true;
+          respond(scope, el, before, mine === true);
         };
         options.push({ play, weight });
         el.disabled = turn !== 0;
-        el.onclick = (event) => {
-          if (turn === 0) {
-            if (typeof confirmCardTouch === 'function') confirmCardTouch(event);
-            play();
-          }
+        el.onclick = () => {
+          if (turn === 0) play(true);
         };
       } else if (act) el.disabled = true;
       parent.append(el);
@@ -301,8 +439,10 @@ export function runTable(def, signal) {
       const oldFrame = board.querySelector('.zoom-frame'),
         left = oldFrame?.scrollLeft || 0,
         top = oldFrame?.scrollTop || 0;
+      const back = turn !== 0 && next === 0;
       generation++;
       clearTimeout(pending);
+      clearTimeout(pingTimer);
       turn = next;
       options = [];
       board.replaceChildren();
@@ -314,8 +454,18 @@ export function runTable(def, signal) {
       if (turn && !ended && options.length) {
         const best = Math.max(...options.map((o) => o.weight));
         const candidates = options.filter((o) => o.weight === best);
-        later(candidates[random(candidates.length)].play, 480);
+        later(candidates[random(candidates.length)].play, 480 + linger);
       }
+      linger = 0;
+      // A soft ping when the turn comes back after a long wait (several opponents, a chain of
+      // moves). A quick reply needs none: the opponent's own move is the signal.
+      if (back && !ended && options.length && performance.now() - lastAct > 1400)
+        pingTimer = setTimeout(() => {
+          const t = performance.now();
+          if (signal.aborted || ended || turn !== 0 || t - lastPing < 3000) return;
+          lastPing = t;
+          sfx('turn');
+        }, 320);
     },
     later,
     finish(message) {
@@ -325,13 +475,16 @@ export function runTable(def, signal) {
       clearTimeout(pending);
       board.querySelectorAll('button').forEach((b) => (b.disabled = true));
       board.querySelectorAll('.movable').forEach((b) => b.classList.remove('movable'));
+      clearTimeout(pingTimer);
       setStatus(message);
-      document.querySelector('#result').textContent = message;
-      document.querySelector('#result').hidden = false;
+      const result = document.querySelector('#result');
+      result.textContent = message;
+      result.hidden = false;
+      fx(result, 'reveal');
     },
     victor(p) {
-      if (typeof cardAudio !== 'undefined')
-        cardAudio.result(p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
+      audio()?.result(p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
+      tremor(p < 0 ? 'commit' : p === 0 ? 'win' : 'lose');
       ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리');
     },
   };

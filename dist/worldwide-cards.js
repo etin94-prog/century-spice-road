@@ -39,7 +39,9 @@ function redrawHandSelection(button, paint) {
 }
 
 function confirmCardTouch(event) {
+  // The 진동 switch in the sound dialog (card-audio.js) also silences this pulse.
   if (event?.isTrusted && event.pointerType === 'touch' &&
+      !(typeof cardAudio !== 'undefined' && cardAudio.haptics === false) &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     navigator.vibrate?.(10);
   }

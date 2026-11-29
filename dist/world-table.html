@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="ww-table.css?v=2" />
     <link rel="stylesheet" href="card-display.css" />
     <script defer src="card-display.js"></script>
-    <script type="module" src="ww-table.js"></script>
-  <link rel="stylesheet" href="ww-materials.css?v=2" /><link rel="stylesheet" href="ww-tabletop.css?v=2" /><link rel="stylesheet" href="ww-fit-core.css?v=2" /><link rel="stylesheet" href="ww-fit-boards.css?v=1" /><link rel="stylesheet" href="ww-fit-paths.css?v=1" /><link rel="stylesheet" href="ww-fit-chess.css?v=1" /><link rel="stylesheet" href="ww-fit-cards.css?v=1" /><link rel="stylesheet" href="ww-fit-precision.css?v=1" /><link rel="stylesheet" href="ww-fit-arcade.css?v=2" /><link rel="stylesheet" href="ww-fit-puzzles.css?v=1" /><script defer src="board-press.js"></script><script defer src="card-tilt.js?v=1"></script><link rel="stylesheet" href="ww-play-surfaces.css"><link rel="stylesheet" href="table-header.css?v=1"><script defer src="table-header.js?v=1"></script></head>
+    <script type="module" src="ww-table.js?v=2"></script>
+  <link rel="stylesheet" href="ww-materials.css?v=2" /><link rel="stylesheet" href="ww-tabletop.css?v=2" /><link rel="stylesheet" href="ww-fit-core.css?v=3" /><link rel="stylesheet" href="ww-fit-boards.css?v=1" /><link rel="stylesheet" href="ww-fit-paths.css?v=1" /><link rel="stylesheet" href="ww-fit-chess.css?v=1" /><link rel="stylesheet" href="ww-fit-cards.css?v=1" /><link rel="stylesheet" href="ww-fit-precision.css?v=1" /><link rel="stylesheet" href="ww-fit-arcade.css?v=2" /><link rel="stylesheet" href="ww-fit-puzzles.css?v=1" /><script defer src="board-press.js"></script><script defer src="card-tilt.js?v=1"></script><link rel="stylesheet" href="ww-play-surfaces.css"><link rel="stylesheet" href="table-header.css?v=1"><script defer src="table-header.js?v=1"></script></head>
   <body>
     <main>
       <header>
@@ -55,14 +55,17 @@
         ><label for="card-voice"
           ><span>결과 음성</span><output id="card-voice-value" for="card-voice"></output
           ><input name="voice" id="card-voice" type="range" min="0" max="100"
+        /></label
+        ><label for="card-haptic" class="card-audio-switch"
+          ><span>진동</span><input name="haptic" id="card-haptic" type="checkbox"
         /></label>
         <div class="card-audio-actions">
           <button type="button" data-audio-preview>결과음 듣기</button>
           <form method="dialog"><button>닫기</button></form>
         </div>
       </dialog>
-      <script src="worldwide-cards.js"></script>
-      <script src="ww-music.js"></script><script src="card-audio.js?v=sports-1"></script>
+      <script src="worldwide-cards.js?v=cards-world-3"></script>
+      <script src="ww-music.js"></script><script src="card-audio.js?v=feel-1"></script>
     </main>
   </body>
 </html>
