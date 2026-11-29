@@ -78,7 +78,7 @@ const {chromium}=require('playwright');
       await effectsSwitch.tap();
       await page.waitForFunction(()=>window.testEffectCues.includes('card')&&window.testEffectStarts>0);
       assert.ok(await effectsSwitch.isChecked());
-      assert.ok(await page.evaluate(()=>effectBus.gain.value>0));
+      await page.waitForFunction(()=>Math.abs(effectBus.gain.value-(Number($('effectVolume').value)/100)**1.4)<.001);
       const effectSlider=await sound.locator('#effectVolume').boundingBox();
       await page.touchscreen.tap(effectSlider.x+effectSlider.width*.3,effectSlider.y+effectSlider.height/2);
       await page.waitForFunction(()=>Math.abs(effectBus.gain.value-(Number($('effectVolume').value)/100)**1.4)<.001);
