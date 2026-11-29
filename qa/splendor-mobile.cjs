@@ -23,12 +23,14 @@ async function perform(p,a){
       const player=g.players[mySeat()];
       const rows=[...document.querySelectorAll('.gemInventory tbody tr')];
       return {
-        shown:rows.slice(0,2).map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)),
+        shown:rows.map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)),
         expected:[player.tokens.map(String),[...player.bonus.slice(0,5).map(String),'—']]
       };
     });
     assert.deepEqual(inventory.shown,inventory.expected,'Use this seat’s current tokens and permanent discounts');
     for(const color of a.take.slice(1))await tap('[data-pick="'+color+'"]');
+    const picked=await p.locator('.gemSelection .gem').evaluateAll(chips=>chips.map(chip=>chip.title));
+    assert.deepEqual(picked,await p.evaluate(colors=>colors.map(i=>gemNames[i]),a.take));
     await tap('#take');
   }else{
     if(a.kind==='held')await tap('#reserved');

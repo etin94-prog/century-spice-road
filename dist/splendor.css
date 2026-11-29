@@ -310,7 +310,7 @@ body:has(#modal.withMarket[open]){
   --table-bottom:max(8px,env(safe-area-inset-bottom));
   --table-left:max(8px,env(safe-area-inset-left));
   --tray-width:clamp(174px,29vw,320px);
-  --tray-height:clamp(250px,30dvh,268px);
+  --tray-height:clamp(258px,30dvh,272px);
   overflow:hidden;
 }
 body:has(#modal.withMarket[open]) header{display:none}
@@ -336,7 +336,7 @@ body:has(#modal.withMarket[open]) #market .card{min-height:0;min-width:0}
 #modal.withMarket .heading h2{font-size:clamp(16px,2vw,21px);margin:0}
 #modal.withMarket button{min-height:44px}
 #modal.withMarket #close{min-width:44px}
-.gemOrder{display:grid;gap:4px}
+.gemOrder{display:grid;gap:3px}
 #modal .gemOrder p,#modal .gemOrder .choices{margin:0}
 .gemHint{font-size:13px;line-height:1.4}
 #modal .gemOptions{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:3px}
@@ -349,10 +349,11 @@ body:has(#modal.withMarket[open]) #market .card{min-height:0;min-width:0}
 .gemInventory th[scope="row"]{font-weight:500;color:#e3e5d6}
 .gemInventory .gem{display:inline-grid;place-items:center;width:17px;min-width:0;height:17px;box-sizing:border-box;padding:0;border-radius:50%;font:700 11px/1 system-ui}
 .gemInventory .zero{color:#a2b7ae}
-.gemInventory tbody tr:last-child{border-top:1px solid #547064;color:#ffe2a0}
-.gemAnnounce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gemSelection{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;color:#ffe2a0}
 @media (orientation:landscape) and (max-height:360px){
-  #modal.withMarket[open]{padding:5px 8px}
+  #modal.withMarket[open]{padding:4px 8px}
+  #modal .gemOrder{row-gap:1px}
+  #modal .gemSelection{min-height:26px}
   #modal.withMarket .heading{margin:0}
   #modal .gemHint{font-size:12px;line-height:1.15}
 }
