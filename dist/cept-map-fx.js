@@ -1,4 +1,4 @@
-let seenMapEffect=0,mapPlayback=null;
+let seenMapEffect=0,mapPlayback=null,freshSummon=null;
 
 function cancelMapEffect(){
   if(!mapPlayback)return;
@@ -79,6 +79,7 @@ function presentMapEffect(event){
   }else{
     anchor.append(fx);layer.append(anchor);
     const summoned=event.type==='summon'?s.tiles[event.tile]?.unit?.id:null;
+    if(summoned!=null)freshSummon={tile:event.tile,id:summoned};
     if(summoned!=null&&!quiet){
       const card=cardSeal(summoned),model=creatureFigure(summoned);
       card.alt='';model.alt='';
@@ -106,8 +107,36 @@ function presentMapEffect(event){
       spark.animate([{left:sx+'px',top:sy+'px',opacity:1},{left:x+'px',top:y+'px',opacity:1}],{duration:320,easing:'ease-in'});
     }
   }
+  // The card played leaves its place in the hand and flies to the land, where the card of the effect takes over.
+  const played=quiet||typeof handSlotOf!=='function'||tableTurned()?null:event.type==='summon'?[s.tiles[event.tile]?.unit?.id,s.tiles[event.tile]?.owner]:
+    event.type==='invade'&&s.battle?[s.battle.inv,s.battle.attackerSeat??s.turn]:null;
+  const slot=played&&played[0]!=null?handSlotOf(...played):null;
   if(rolling)$('mapViewport').append(layer);
   else{focusMapTile(event.tile);map.append(layer);}
+  if(slot){
+    const view=$('mapViewport'),frame=view.getBoundingClientRect(),camera=new DOMMatrixReadOnly(map.style.transform||'none');
+    const landing=layer.querySelector('.map-fx-card'),zoom=camera.a,width=(landing?.offsetWidth||target.offsetWidth*.5)*zoom,height=width*1.25;
+    // Where the land will be once the camera has come to rest on it.
+    const px=map.offsetLeft+camera.e+x*zoom,py=map.offsetTop+camera.f+y*zoom;
+    const flight=el('i',null,'card-flight'),from=slot.box,ms=(typeof fastPlay!=='undefined'&&fastPlay?360:460);
+    Object.assign(flight.style,{left:from.left-frame.left+'px',top:from.top-frame.top+'px',width:from.width+'px',height:from.height+'px'});
+    if(slot.src)flight.style.backgroundImage='url("'+slot.src+'")';
+    // Its place in the hand is empty from the moment it leaves.
+    view.append(flight);handFlown.add(slot.key);slot.node.style.visibility='hidden';
+    const dx=px-(from.left-frame.left+from.width/2),dy=py-height/2-(from.top-frame.top+from.height/2),scale=width/from.width;
+    const lift=Math.min(90,40+Math.abs(dx)*.15);
+    const motion=flight.animate([
+      {transform:'translate(0,0) scale(1) rotate(0deg)',opacity:1},
+      {transform:'translate('+dx*.4+'px,'+(dy*.45-lift)+'px) scale('+(1+(scale-1)*.5)*1.12+') rotate('+(dx<0?-10:10)+'deg)',opacity:1,offset:.45},
+      {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+') rotate(0deg)',opacity:1}
+    ],{duration:ms,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'});
+    motion.onfinish=motion.oncancel=()=>flight.remove();
+    // The card of the effect is already at the land when the flight ends, and settles into it from there.
+    if(landing){landing.classList.add('flown');landing.style.animationDelay=ms+'ms';}
+    // The creature rises out of the card once the card has landed.
+    const rising=layer.querySelector('.map-fx-figure');if(rising)rising.style.animationDelay=(ms+120)+'ms';
+    layer.dataset.flight=String(ms);
+  }
   $('game').classList.add('showing-map-effect');$('game').inert=true;
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
   const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));

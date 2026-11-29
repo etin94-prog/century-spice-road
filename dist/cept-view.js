@@ -112,6 +112,9 @@ setupMatchInfo();
 const actionMenu=$('buttons').closest('aside'),actionToggle=$('matchActionsToggle');
 const handPeek=el('div',null,'hand-peek');handPeek.id='handPeek';handPeek.setAttribute('aria-label','손패 미리보기');
 $('mapViewport').append(handPeek);
+// The open hand has its own way out.
+const handClose=btn('✕',()=>{handPanel.open=false;});handClose.id='handClose';handClose.setAttribute('aria-label','손패 닫기');
+$('handSeatInfo').before(handClose);
 let menuState={game:null,key:'',open:false};
 // Commands a cepter gives a land, read from the map: the lands that can take one glow, a tap on one lists its
 // commands, and a creature's move is aimed by tapping where it should go.
@@ -618,6 +621,9 @@ document.addEventListener('click',e=>{
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)target.close();
   }
   for(const menu of [$('matchMenu'),$('mapViews')])if(menu.open&&!menu.contains(target))menu.open=false;
+  // The open hand closes on a tap outside it, as a sheet does. In battle it stays, since an item is chosen from it.
+  if(handPanel.open&&handPanel.parentElement===viewport&&e.isTrusted&&s&&!s.battle&&target.closest?.('#mapViewport')&&
+    !target.closest('#handPanel,#detail,#handPeek,#handRail,.draw-show,#matchActionsToggle,.match-actions,.pick-banner,#mapRoll,#mapViews'))handPanel.open=false;
   const bubble=$('detail');
   if(bubble.classList.contains('card-popup')&&bubble.childElementCount&&!target.closest?.('#detail,#hand .card,.peek-card,dialog'))closeCardPopup();
 });
@@ -639,11 +645,60 @@ let seenDraw={game:null,sequence:0};
 // ends there; the others slide to make room, and a card that leaves the hand lifts away.
 const calmMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let drawFlight=null,handMotion={seat:null,battle:false,phase:''};
-const drawnPlaces=count=>{
+// Every hand lies open. The hand at the foot of the screen is the reader's own; the others are listed down the
+// right side, each row a cepter, and a row folds to its name.
+const handRail=el('div',null,'hand-rail');handRail.id='handRail';handRail.setAttribute('aria-label','모든 셉터의 손패');
+viewport.append(handRail);
+let handStripSeat=null,railFolded={};
+const handFlown=new Set();
+function paintHandRail(mine,openSeat){
+  handRail.replaceChildren();
+  handRail.hidden=!s||!!s.battle||pending||s.phase==='over';
+  if(handRail.hidden)return;
+  const order=[...(s.turnOrder||s.players.keys())],seats=mine==null?order:[mine,...order.filter(seat=>seat!==mine)];
+  const narrow=viewport.clientWidth<560;
+  for(const seat of seats){
+    const p=s.players[seat];
+    // Left to itself the reader's own row is folded, since that hand is at the foot of the screen, and on a narrow
+    // screen only the cepter whose turn it is shows its cards.
+    const folded=railFolded[seat]??(seat===mine||narrow&&seat!==s.turn);
+    const row=el('section',null,'rail-row'+(seat===s.turn?' turn':'')+(folded?' folded':'')+(seat===mine?' mine':''));
+    row.dataset.seat=seat;row.style.setProperty('--seat',colors[seat]);
+    const head=btn('',()=>{railFolded[seat]=!folded;render();},'rail-head'),name=seat===mine?'내 손패':p.name.split(' · ')[0];
+    head.append(el('i'),el('b',name),el('span',p.hand.length+'장'));
+    head.setAttribute('aria-expanded',String(!folded));head.setAttribute('aria-label',name+' 손패 '+p.hand.length+'장 '+(folded?'펼치기':'접기'));
+    row.append(head);
+    if(!folded){
+      const cards=el('div',null,'rail-cards'),count=new Map();
+      p.hand.forEach((id,index)=>{
+        const card=btn('',()=>{if(seat===mine){focusCard=index;handPanel.open=true;render();}else openSeat(seat);},'rail-card'),face=cardSeal(id);
+        const nth=count.get(id)||0;count.set(id,nth+1);card.dataset.place=id+':'+nth;
+        face.alt='';card.append(face);card.setAttribute('aria-label',name+' · '+C.cards[id].name);cards.append(card);
+      });
+      row.append(cards);
+    }
+    handRail.append(row);
+  }
+}
+const drawnPlaces=(count,seat)=>{
+  if(seat!==handStripSeat){
+    const row=handRail.querySelector('.rail-row[data-seat="'+seat+'"]'),cards=row?[...row.querySelectorAll('.rail-card')].slice(-count):[];
+    return [cards,cards,row?.querySelector('.rail-head')||handRail];
+  }
   const tray=handPanel.open?[...$('hand').querySelectorAll('.card')]:[],strip=[...handPeek.querySelectorAll('.peek-card')];
-  return [(strip.length&&handPeek.offsetWidth?strip:tray).slice(-count),[...tray.slice(-count),...strip.slice(-count)]];
+  return [(strip.length&&handPeek.offsetWidth?strip:tray).slice(-count),[...tray.slice(-count),...strip.slice(-count)],handPeek.offsetWidth?handPeek:handPanel];
 };
-function holdDrawnCards(count){for(const node of drawnPlaces(count)[1])node.classList.add('arriving');}
+function holdDrawnCards(count,seat){for(const node of drawnPlaces(count,seat)[1])node.classList.add('arriving');}
+// Where a card of a hand lies on the screen, for a card that flies from there to the board.
+function handSlotOf(id,seat){
+  const roots=seat===handStripSeat?[handPanel.open?$('hand'):null,handPeek]:[handRail.querySelector('.rail-row[data-seat="'+seat+'"]')];
+  for(const root of roots){
+    if(!root?.offsetWidth)continue;
+    const node=[...root.querySelectorAll('[data-place]')].find(n=>n.dataset.place.startsWith(id+':')),box=(node?.querySelector('img')||node)?.getBoundingClientRect();
+    if(box?.width>4)return {box,key:node.dataset.place,src:node.querySelector('img')?.src,node};
+  }
+  return null;
+}
 function handPlaces(root,selector){
   const places=new Map();
   if(root.offsetWidth)for(const node of root.querySelectorAll(selector))if(node.dataset.place)places.set(node.dataset.place,{node,box:node.getBoundingClientRect()});
@@ -661,7 +716,7 @@ function settleHand(root,selector,before,steady,discarding){
       node.animate([{transform:'translateY(70%) scale(.8)',opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.3,1)'});
     }
   }
-  const gone=[...before].filter(([key])=>!now.has(key));
+  const gone=[...before].filter(([key])=>!now.has(key)&&!handFlown.delete(key));
   if(!gone.length||gone.length>2)return;
   // The card that left is shown once more where it lay: played, it rises and brightens; discarded, it falls away.
   const frame=viewport.getBoundingClientRect();
@@ -677,17 +732,18 @@ function settleHand(root,selector,before,steady,discarding){
     motion.onfinish=motion.oncancel=()=>ghost.remove();
   }
 }
-function presentDraw(owner,handSeat){
-  const draw=s.drawEvent;
+function presentDraw(mine){
+  const draw=s.drawEvent,owner=draw&&s.players[draw.seat];
   if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence){
     // A redraw of the hand while the card is still on show keeps its place empty.
-    if(drawFlight&&!drawFlight.landed&&drawFlight.show.isConnected&&handSeat===drawFlight.seat)holdDrawnCards(drawFlight.count);
+    if(drawFlight&&!drawFlight.landed&&drawFlight.show.isConnected)holdDrawnCards(drawFlight.count,drawFlight.seat);
     return;
   }
   seenDraw={game:s,sequence:draw.sequence};
   document.querySelector('.draw-show')?.remove();drawFlight=null;
-  if(!owner||handSeat!==draw.seat||s.turn!==draw.seat||owner.hand.length!==draw.hand||!['spell','discard'].includes(s.phase)||s.battle)return;
-  const ids=owner.hand.slice(-draw.count),computer=room?room.seat!==draw.seat:C.isComputer(s,draw.seat),show=el('div',null,'draw-show'+(computer?' other':''));
+  if(!owner||s.turn!==draw.seat||owner.hand.length!==draw.hand||!['spell','discard'].includes(s.phase)||s.battle)return;
+  // Another cepter's draw is shown smaller and for a shorter time, and goes to that cepter's row on the right.
+  const ids=owner.hand.slice(-draw.count),computer=draw.seat!==mine,show=el('div',null,'draw-show'+(computer?' other':''));
   show.setAttribute('role','status');
   const row=el('div',null,'draw-cards');
   for(const id of ids){
@@ -704,7 +760,7 @@ function presentDraw(owner,handSeat){
   stage.append(row,cardInfo(C.cards[ids.at(-1)],owner));
   show.append(stage,note);viewport.append(show);
   const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
-  holdDrawnCards(ids.length);
+  holdDrawnCards(ids.length,draw.seat);
   // The card comes out of the cepter's own plate at the top of the screen.
   const plate=document.querySelector('#seats [data-hud-seat="'+draw.seat+'"]')?.getBoundingClientRect(),stand=row.getBoundingClientRect();
   if(plate?.width&&stand.width){
@@ -716,18 +772,18 @@ function presentDraw(owner,handSeat){
   const leave=()=>{
     if(left)return;left=true;
     removeEventListener('pointerdown',leave,true);
-    const [places]=drawnPlaces(ids.length);
+    const [places,,home]=drawnPlaces(ids.length,draw.seat);
     const land=()=>{
       // The hand may have been redrawn during the flight, so the places are found again.
       flight.landed=true;show.remove();
       // An earlier draw that was replaced on screen leaves the newer one's place alone.
       if(drawFlight!==flight)return;
-      for(const node of document.querySelectorAll('#handPeek .arriving,#hand .arriving')){node.classList.remove('arriving');node.classList.add('landed');}
+      for(const node of document.querySelectorAll('#handPeek .arriving,#hand .arriving,#handRail .arriving')){node.classList.remove('arriving');node.classList.add('landed');}
     };
     if(!show.isConnected||calmMotion()){land();return;}
     // Each card flies in an arc to its own place in the hand and shrinks to fit it.
     show.classList.add('leaving');
-    const rest=(handPeek.offsetWidth?handPeek:handPanel).getBoundingClientRect();
+    const rest=home.getBoundingClientRect();
     [...row.children].forEach((card,n)=>{
       // A card touched while it is still turning over starts its flight from where it is, measured from where it would rest.
       const turned=getComputedStyle(card).transform;card.style.animation='none';
@@ -852,7 +908,7 @@ viewport.addEventListener('pointermove',e=>{
   let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(!drag.started&&Math.hypot(dx,dy)<7)return;
   if(!drag.started){viewport.setPointerCapture(e.pointerId);drag.started=true;viewport.classList.add('dragging');}
-  if(document.documentElement.classList.contains('cept-wide')&&matchMedia('(orientation:portrait)').matches)[dx,dy]=[dy,-dx];
+  if(tableTurned())[dx,dy]=[dy,-dx];
   const map=$('map'),zoom=drag.zoom;
   const x=mapOffset(drag.tx+dx,mapFree.left,mapFree.right,map.clientWidth*zoom,(mapFree.right-mapFree.left)*.45);
   const y=mapOffset(drag.ty+dy,mapFree.top,mapFree.bottom,map.clientHeight*zoom,(mapFree.bottom-mapFree.top)*.45);
@@ -861,12 +917,15 @@ viewport.addEventListener('pointermove',e=>{
 function endDrag(e){if(drag?.id===e.pointerId){ignoreMapClick=drag.started;drag=null;viewport.classList.remove('dragging');}}
 // Two fingers zoom the board around the point between them.
 const touches=new Map();let pinch=null;
+// Where the page is turned on its side to give an upright phone a wide table, a point on the screen is read in
+// the turned table's own directions.
+const tableTurned=()=>document.documentElement.classList.contains('cept-wide')&&matchMedia('(orientation:portrait)').matches;
 function pinchState(){
-  const [a,b]=[...touches.values()],box=viewport.getBoundingClientRect();
-  return {d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2-box.left,y:(a.y+b.y)/2-box.top};
+  const [a,b]=[...touches.values()],box=viewport.getBoundingClientRect(),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  return {d:Math.hypot(a.x-b.x,a.y-b.y),x:tableTurned()?y-box.top:x-box.left,y:tableTurned()?box.right-x:y-box.top};
 }
 $('game').addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'||!e.target.closest('.table')||s?.battle||activeWalk||mapPlayback||document.documentElement.classList.contains('cept-wide')||e.target.closest('#mapViews,#handPanel,#detail'))return;
+  if(e.pointerType!=='touch'||!e.target.closest('.table')||s?.battle||activeWalk||mapPlayback||e.target.closest('#mapViews,#handPanel,#detail'))return;
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size!==2)return;
   const matrix=new DOMMatrixReadOnly(getComputedStyle($('map')).transform);
@@ -1006,7 +1065,14 @@ function map(){
     }
     if(n===standing)b.classList.add('current-step');
     if(exits.has(n))b.classList.add('exit');
-    if(t.unit){const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');b.append(miniature);}
+    if(t.unit){
+      const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');b.append(miniature);
+      // The creature a card has just become rose out of the card during the effect; a ring of light marks its land once.
+      if(typeof freshSummon!=='undefined'&&freshSummon?.tile===n&&freshSummon.id===t.unit.id){
+        freshSummon=null;
+        const glow=el('i',null,'summon-glow');glow.setAttribute('aria-hidden','true');b.append(glow);
+      }
+    }
     if(t.unit){
       const toll=tollLabel(t),status=t.unit.fatigued?' · 피로':'';
       b.style.setProperty('--tile-owner',colors[t.owner]);
@@ -1417,7 +1483,8 @@ function render(){
     commandGroup(group,p,controls);
   }
   // During another cepter's turn that hand lies open on the table, as every hand does in the original.
-  const watchSeat=!pending&&!over&&!s.battle&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=watchSeat??handSeat;
+  const watchSeat=handSeat==null&&!pending&&!over&&!s.battle&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=handSeat??watchSeat;
+  handStripSeat=shownSeat;
   const owner=shownSeat==null?null:s.players[shownSeat];
   for(const part of [handPanel,handPeek]){
     part.classList.toggle('watching',watchSeat!=null);
@@ -1467,7 +1534,8 @@ function render(){
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);handPeek.append(card);
   });
-  presentDraw(owner,shownSeat);
+  paintHandRail(shownSeat,openSeat);
+  presentDraw(shownSeat);
   settleHand(hand,'.card',trayPlaces,steadyHand,discarding);settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
   // Another cepter's hand slides up into view when the strip changes hands.
   if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
