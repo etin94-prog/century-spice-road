@@ -103,6 +103,16 @@ function cardMenu(id,held){
   if(el('buy'))el('buy').onclick=()=>prepare({kind:held?'held':'buy',i:id,pay:bill});
   if(el('reserve'))el('reserve').onclick=()=>prepare({kind:'reserve',i:id});
 }
+function gemInventory(player,selected){
+  const headings=gemNames.map((name,i)=>'<th scope="col" aria-label="'+name+'">'+gem(i)+'</th>').join('');
+  function row(label,values){
+    const cells=values.map(value=>'<td'+(value===0?' class="zero"':'')+'>'+value+'</td>').join('');
+    return '<tr><th scope="row">'+label+'</th>'+cells+'</tr>';
+  }
+  const picked=gemNames.map((_,i)=>selected.filter(color=>color===i).length);
+  return '<table class="gemInventory" aria-label="내 보석과 영구 할인"><thead><tr><td></td>'+headings+'</tr></thead><tbody>'+
+    row('내 보석',player.tokens)+row('영구 할인',[...player.bonus.slice(0,5),'—'])+row('선택',picked)+'</tbody></table>';
+}
 function takeMenu(selected){
   const options=takeOptions(g.bank);
   const fits=(arr,opt)=>arr.every((v,j)=>arr.slice(0,j+1).filter(k=>k===v).length<=opt.filter(k=>k===v).length);
@@ -111,9 +121,9 @@ function takeMenu(selected){
     const available=options.some(option=>fits([...selected,i],option));
     return '<button data-pick="'+i+'" aria-label="'+gemNames[i]+' · 은행 '+stock+'개" '+(available?'':'disabled')+'>'+gem(i,stock)+'</button>';
   }).join('');
-  const picked=selected.length?selected.map(i=>gem(i)).join(' '):'없음';
   modal('보석 가져오기','<div class="gemOrder"><p class="gemHint">다른 색 3개 · 같은 색은 4개 이상일 때 2개</p>'+
-    '<div class="choices gemOptions">'+buttons+'</div><p class="gemSelection" role="status">선택 <span class="picked">'+picked+'</span></p>'+
+    '<div class="choices gemOptions">'+buttons+'</div>'+gemInventory(g.players[mySeat()],selected)+
+    '<span class="gemAnnounce" role="status">선택 '+(selected.map(i=>gemNames[i]).join(', ')||'없음')+'</span>'+
     '<div class="gemActions"><button id="reset">다시 선택</button><button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button></div></div>',true);
   bind('pick',i=>takeMenu([...selected,i]));el('reset').onclick=()=>takeMenu([]);el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
 }

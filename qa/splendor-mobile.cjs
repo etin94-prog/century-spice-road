@@ -19,6 +19,15 @@ async function perform(p,a){
       );
     });
     assert(visible,'All market tiers and card costs must remain visible while choosing gems');
+    const inventory=await p.evaluate(()=>{
+      const player=g.players[mySeat()];
+      const rows=[...document.querySelectorAll('.gemInventory tbody tr')];
+      return {
+        shown:rows.slice(0,2).map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)),
+        expected:[player.tokens.map(String),[...player.bonus.slice(0,5).map(String),'—']]
+      };
+    });
+    assert.deepEqual(inventory.shown,inventory.expected,'Use this seat’s current tokens and permanent discounts');
     for(const color of a.take.slice(1))await tap('[data-pick="'+color+'"]');
     await tap('#take');
   }else{
