@@ -46,6 +46,32 @@ function yaku(cards) {
   if (all([28, 32])) n += 5;
   return n;
 }
+// The same terms as yaku(), named for display: [name, points].
+function yakuList(cards) {
+  const count = (k) => cards.filter((c) => kinds[c] === k).length,
+    all = (a) => a.every((c) => cards.includes(c));
+  const lights = count('L'),
+    rain = cards.includes(40),
+    list = [];
+  if (lights === 5) list.push(['오광', 10]);
+  else if (lights === 4) list.push([rain ? '비사광' : '사광', rain ? 7 : 8]);
+  else if (lights === 3 && !rain) list.push(['삼광', 5]);
+  if (all([20, 24, 36])) list.push(['멧돼지·사슴·나비', 5]);
+  if (all([1, 5, 9])) list.push(['홍단', 5]);
+  if (all([21, 33, 37])) list.push(['청단', 5]);
+  const extra = [
+    ['열끗', count('A') - 4],
+    ['띠', count('R') - 4],
+    ['피', count('C') + Number(cards.includes(32)) - 9],
+  ];
+  for (const [name, n] of extra) if (n > 0) list.push([name, n]);
+  if (all([8, 32])) list.push(['꽃구경 술잔', 5]);
+  if (all([28, 32])) list.push(['달구경 술잔', 5]);
+  return list;
+}
+const yakuText = (cards) => yakuList(cards).map(([n, v]) => n + ' ' + v).join(' · ');
+// A smack of one card onto another: the capture, heavier than a plain throw.
+if (typeof cardAudio !== 'undefined') cardAudio.define?.('hanaHit', { use: 'slap', pitch: -3, gain: 1.3 });
 register(
   19,
   '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 3월전입니다.',
@@ -63,7 +89,10 @@ register(
     // Display only: the card picked up from my hand, what the last turn did, cards that just landed.
     let chosen = null,
       lastTurn = null,
-      note = '';
+      note = '',
+      // The card most recently turned up from the stock, shown beside it; the round summary.
+      flipped = null,
+      summary = null;
     const fresh = new Set();
     function deal() {
       round++;
@@ -78,6 +107,7 @@ register(
       prompt = false;
       chosen = null;
       lastTurn = null;
+      flipped = null;
       fresh.clear();
     }
     deal();
@@ -95,6 +125,7 @@ register(
         label(c),
       );
       button.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
+      button.dataset.card = c;
       button.append(
         element('span', 'hana-kind', kindNames[kinds[c]]),
         element('span', 'hana-month', months[c >> 2]),
@@ -107,24 +138,47 @@ register(
         opener = p;
       }
       note = p >= 0 ? round + '월 · ' + seats[p] + ' ' + points + '점' : round + '월 · 무승부';
+      prompt = false;
+      pending = null;
+      summary = { p, points, yaku: p >= 0 ? yakuText(won[p]) : '' };
       if (round === 3) {
-        prompt = false;
-        pending = null;
         ui.score('나 ' + total[0] + ' : ' + total[1] + ' AI');
+        if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
         ui.paint(0);
         ui.victor(total[0] === total[1] ? -1 : total[0] > total[1] ? 0 : 1);
         const result = document.querySelector('#result');
         result.textContent = '3월 합계 ' + total[0] + ' : ' + total[1] + ' · ' + result.textContent;
       } else {
-        deal();
-        ui.paint(opener);
+        // Points count up as coin ticks; a won round rings, a lost one falls, a draw is a buzzer.
+        if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
+        ui.sfx(p < 0 ? 'buzzer' : p === 0 ? 'line' : 'miss', { delay: p < 0 ? 0 : 0.36, gain: p < 0 ? 0.6 : 1 });
+        ui.buzz(p < 0 ? 'commit' : p === 0 ? 'win' : 'lose');
+        ui.paint(0);
       }
     }
+    function nextRound() {
+      summary = null;
+      deal();
+      ui.seq('deal', 8, { step: 0.04, fall: 0.94, gain: 0.8 });
+      ui.paint(opener);
+      // The new deal lands card by card.
+      ui.fx(ui.board.querySelectorAll('.hana-card'), 'land');
+    }
+    const beat = 0.3;
     function resolve(p, c, fromDeck) {
       const matches = field.filter((v) => v >> 2 === c >> 2);
+      if (fromDeck) {
+        flipped = c;
+        if (lastTurn) lastTurn.flip = true;
+        ui.sfx('flick', { delay: beat - 0.06 });
+        ui.hold(320);
+      }
       if (matches.length === 2) {
         pending = { c, matches, fromDeck };
+        // Two cards of the month lie on the field: a soft prompt, then the player picks one.
+        if (fromDeck && !p) ui.sfx('turn', { delay: beat + 0.1, gain: 0.7 });
         ui.paint();
+        motion();
         return;
       }
       capture(p, c, matches, fromDeck);
@@ -137,6 +191,13 @@ register(
       );
       fresh.add(c);
       matches.forEach((m) => fresh.add(m));
+      // Picking one of two already happened on screen, so it sounds at once.
+      const at = fromDeck && !lastTurn?.picked ? beat : 0;
+      if (lastTurn) lastTurn.picked = false;
+      ui.sfx(matches.length ? 'hanaHit' : 'slap', { delay: at, gain: fromDeck ? 0.85 : 1 });
+      if (matches.length) ui.sfx('slide', { delay: at + 0.12, gain: 0.6 });
+      if (lastTurn) (lastTurn.steps ||= []).push({ c, matches, at });
+      if (!p && matches.length && !fromDeck) ui.buzz('capture');
       if (matches.length) {
         won[p].push(c, ...matches);
         field = field.filter((v) => !matches.includes(v));
@@ -148,7 +209,11 @@ register(
       }
       if (yaku(won[p]) > previous[p]) {
         prompt = true;
+        // A yaku: a rising chime, longer for more points.
+        ui.seq('spark', Math.min(2 + yaku(won[p]), 7), { step: 0.06, rise: 2, delay: at + 0.2 });
+        ui.buzz(p ? null : 'heavy');
         ui.paint();
+        motion();
         return;
       }
       if (!hand[1 - p].length) {
@@ -156,11 +221,29 @@ register(
         return;
       }
       ui.paint(1 - p);
+      motion();
+    }
+    // What the turn did lands in order: the hand card, then the stock card, then the cards taken
+    // (they pop into the pile).
+    function motion() {
+      for (const { c, matches, at } of lastTurn?.steps || []) {
+        const delay = Math.round(at * 1000);
+        if (matches.length)
+          for (const v of [c, ...matches]) ui.fx(ui.board.querySelector('.hana-won i[data-card="' + v + '"]'), 'pop', { delay: delay + 60 });
+        else ui.fx(ui.board.querySelector('.hana-field [data-card="' + c + '"]'), 'land', { delay });
+      }
+      if (lastTurn?.flip) ui.fx(ui.board.querySelector('.hana-flip'), 'flip', { delay: Math.round(beat * 1000) - 60 });
+      if (lastTurn) {
+        lastTurn.steps = [];
+        lastTurn.flip = false;
+      }
+      ui.fx(ui.board.querySelectorAll('.hana-pile-bump'), 'bump', { delay: 120 });
     }
     // Playing a hand card. With two same-month cards on the field, a field card the player
     // already tapped is the one taken (the same choice the pending step asks for).
     function playHand(p, c, pick) {
       lastTurn = { p, log: [] };
+      flipped = null;
       note = '';
       fresh.clear();
       chosen = null;
@@ -180,6 +263,8 @@ register(
         element('b', '', owner ? seats[1] : seats[0]),
         element('span', 'hana-points', '역 ' + yaku(won[owner]) + '점'),
       );
+      // Koi-koi is running for this seat until its next stop.
+      if (previous[owner] > 0) head.append(element('span', 'hana-koikoi', '코이코이'));
       strip.append(head);
       if (owner) {
         const backs = element('div', 'hana-backs');
@@ -198,10 +283,11 @@ register(
         group.setAttribute('aria-label', kindNames[k] + ' ' + cards.length + '장');
         for (const c of cards.slice(-5)) {
           const mini = element('i', fresh.has(c) ? 'fresh' : '');
+          mini.dataset.card = c;
           mini.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
           group.append(mini);
         }
-        group.append(element('small', '', kindNames[k] + ' ' + cards.length));
+        group.append(element('small', cards.some((c) => fresh.has(c)) ? 'hana-pile-bump' : '', kindNames[k] + ' ' + cards.length));
         pile.append(group);
       }
       strip.append(pile);
@@ -213,6 +299,13 @@ register(
       seat(1, p);
       const head = element('div', 'hana-head');
       head.append(element('b', 'hana-title', '바닥패'), element('span', 'hana-stock', '더미 ' + stock.length));
+      const up = pending?.fromDeck ? pending.c : flipped;
+      if (up !== null && up !== undefined && !summary) {
+        const card = element('i', 'hana-flip');
+        card.style.backgroundImage = 'url(art/worldwide/hana-' + up + '.svg)';
+        card.setAttribute('aria-label', '더미에서 뒤집은 패 ' + label(up));
+        head.append(card);
+      }
       const log = lastTurn && lastTurn.p !== p ? seats[lastTurn.p] + ': ' + lastTurn.log.join(' · ') : note;
       if (log) head.append(element('span', 'hana-log', log));
       ui.board.append(head);
@@ -222,7 +315,17 @@ register(
       for (const c of field) {
         let card;
         if (pending?.matches.includes(c))
-          card = picture(ui, table, c, () => capture(p, pending.c, [c], pending.fromDeck), kinds[c] === 'L' ? 4 : 0, ' match');
+          card = picture(
+            ui,
+            table,
+            c,
+            () => {
+              if (lastTurn) lastTurn.picked = true;
+              capture(p, pending.c, [c], pending.fromDeck);
+            },
+            kinds[c] === 'L' ? 4 : 0,
+            ' match',
+          );
         else if (pickable.includes(c))
           card = picture(ui, table, c, () => playHand(0, chosen, c), 0, ' match');
         else card = picture(ui, table, c, null);
@@ -254,14 +357,34 @@ register(
           row = element('div', 'row hana-prompt');
         ui.board.append(row);
         row.append(element('p', 'hana-prompt-title', (p ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점'));
+        row.append(element('p', 'hana-prompt-yaku', yakuText(won[p])));
         ui.button(row, v + '점으로 멈추기', () => endRound(p, v), 'primary', 2);
         if (hand[p].length)
           ui.button(row, '코이코이 · 계속', () => {
+            // A short assertive call: two wood hits and a slap.
+            ui.seq('knock', 2, { step: 0.07, rise: 3 });
+            ui.sfx('slap', { delay: 0.16, gain: 1.2 });
+            ui.buzz(p ? null : 'heavy');
             previous[p] = v;
             prompt = false;
             ui.paint(1 - p);
           });
         if (!p) ui.status('역 완성! 멈출지 코이코이할지 고르세요');
+      }
+      if (summary) {
+        const row = element('div', 'row hana-prompt hana-summary'),
+          s = summary;
+        ui.board.append(row);
+        row.append(
+          element('p', 'hana-prompt-title', round + '월 · ' + (s.p < 0 ? '무승부' : seats[s.p] + ' ' + s.points + '점')),
+        );
+        if (s.yaku) row.append(element('p', 'hana-prompt-yaku', s.yaku));
+        row.append(element('p', 'hana-prompt-yaku', '합계 나 ' + total[0] + ' : ' + total[1] + ' AI'));
+        if (round < 3) {
+          ui.button(row, '다음 판 · ' + (round + 1) + '월', nextRound, 'primary', 2);
+          ui.status(round + '월 끝 · 다음 판을 누르세요');
+        }
+        ui.fx(row, 'reveal');
       }
       // My hand lies on its own wooden rail with a small header, so it never reads as field.
       const rail = element('div', 'hana-rail');
@@ -270,7 +393,7 @@ register(
       const mine = element('div', 'row hana-hand');
       rail.append(mine);
       for (const c of hand[0]) {
-        const open = p === 0 && !pending && !prompt && !ui.ended;
+        const open = p === 0 && !pending && !prompt && !summary && !ui.ended;
         const card = picture(
           ui,
           mine,
@@ -279,6 +402,10 @@ register(
             ? () => {
                 if (chosen === c) playHand(0, c);
                 else {
+                  // Picking up (or switching) a card is a light tick, even though the field's
+                  // match halos change with it.
+                  ui.sfx('tick');
+                  ui.buzz('tap');
                   chosen = c;
                   ui.paint();
                 }
@@ -290,7 +417,15 @@ register(
         if (!open)
           ui.why(
             card,
-            prompt ? '멈출지 코이코이할지 먼저 고르세요.' : pending ? '가져올 바닥패를 먼저 고르세요.' : 'AI 차례예요.',
+            summary
+              ? round < 3
+                ? '이번 판은 끝났어요. 다음 판을 누르세요.'
+                : '이번 대국은 끝났어요.'
+              : prompt
+                ? '멈출지 코이코이할지 먼저 고르세요.'
+                : pending
+                  ? '가져올 바닥패를 먼저 고르세요.'
+                  : 'AI 차례예요.',
           );
       }
       seat(0, p);

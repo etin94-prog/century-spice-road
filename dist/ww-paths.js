@@ -127,6 +127,76 @@ export function snapTaps(root, occupied = () => false, reach = 22) {
   return root;
 }
 const figure = (el) => el.matches('.black-stone, .white-stone, .black-king, .white-king, .hare');
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+// The centre of an element in layout pixels. Offsets ignore transforms, so a translate by the
+// difference of two centres moves a piece between them in the quarter-turned view and the zoom frame too.
+export function centre(el) {
+  if (!el?.offsetParent) return null;
+  let x = el.offsetWidth / 2,
+    y = el.offsetHeight / 2;
+  for (let at = el; at; at = at.offsetParent) {
+    x += at.offsetLeft;
+    y += at.offsetTop;
+  }
+  return { x, y };
+}
+// Lift a moving piece over its neighbours for the length of its motion.
+function raise(el, ms) {
+  el.style.zIndex = '5';
+  setTimeout(() => el.style.removeProperty('z-index'), ms + 40);
+}
+// After a repaint: `el` now stands in its new place; it slides in from `from`, a centre taken before.
+export function slideIn(ui, el, from, delay = 0) {
+  const to = el && from && centre(el);
+  if (!to || calm.matches) return;
+  raise(el, delay + 220);
+  ui.fx(el, 'slide', { x: from.x - to.x, y: from.y - to.y, delay });
+}
+// The piece on board cell `to` slides in from cell `from` (cells of the board as it stands now).
+function glide(ui, from, to) {
+  const grid = ui.board.querySelector('.board-grid');
+  slideIn(ui, grid?.children[to], centre(grid?.children[from]));
+}
+// A piece that travels several spots in a row (a hop chain, a pawn's steps): one small arc per spot.
+// `points` are the centres it passes, first to last; `el` already stands on the last one.
+export function hop(el, points, step = 90, pseudoElement) {
+  if (calm.matches || !el?.animate || points.length < 2 || points.some((p) => !p)) return 0;
+  const end = points.at(-1),
+    n = points.length - 1,
+    at = (x, y) => x - end.x + 'px ' + (y - end.y) + 'px',
+    frames = [];
+  points.forEach((p, k) => {
+    const q = points[k - 1];
+    if (q) frames.push({ translate: at((p.x + q.x) / 2, (p.y + q.y) / 2), scale: '1.2', offset: (k - 0.5) / n });
+    frames.push({ translate: at(p.x, p.y), scale: '1', offset: k / n });
+  });
+  el.classList.remove('fx-land');
+  raise(el, step * n);
+  try {
+    el.animate(frames, { duration: step * n, easing: 'linear', ...(pseudoElement ? { pseudoElement } : {}) });
+  } catch {
+    el.animate(frames, { duration: step * n, easing: 'linear' });
+  }
+  return step * n;
+}
+// The result line says why the game ended; the jingle and the haptic stay ui.victor's.
+export function verdict(ui, p, why) {
+  ui.victor(p);
+  if (!why) return;
+  const result = document.querySelector('#result');
+  result.textContent += ' · ' + why;
+  ui.status(result.textContent);
+}
+// Hold-to-zoom is for spots too small to hit. On a board whose cells are already a fair thumb
+// (36px and up) a slow tap must stay a tap, so the press never reaches the zoom gesture.
+function plainTaps(grid) {
+  grid.addEventListener('pointerdown', (e) => {
+    const cell = e.target.closest?.('.cell');
+    if (!cell) return;
+    const r = cell.getBoundingClientRect();
+    if (Math.min(r.width, r.height) >= 36) e.stopPropagation();
+  });
+}
 // Score text that only breaks between its parts, so "나 8 · 상대 9" never splits inside a part.
 export function scoreParts(ui, ...parts) {
   ui.score(parts.join(' · '));
@@ -144,12 +214,12 @@ function explain(ui, grid, owned, why) {
   });
 }
 // Off-board reserve: the stones still waiting to be placed, laid out on a wooden rail.
-function reserveTray(label, count, tone) {
+function reserveTray(label, count, tone, long = ' 남은 말') {
   const tray = element('div', 'stone-tray ' + tone);
-  tray.setAttribute('aria-label', label + ' 남은 말 ' + count);
+  tray.setAttribute('aria-label', label + long + ' ' + count);
   // "상대 남은 말" in portrait; the narrow landscape rail keeps only "상대" / "나".
   const name = element('span', 'tray-label', label);
-  name.append(element('span', 'tray-long', ' 남은 말'));
+  name.append(element('span', 'tray-long', long));
   tray.append(name);
   const rail = element('span', 'tray-rail');
   for (let k = 0; k < count; k++) rail.append(element('i', 'tray-stone'));
@@ -165,7 +235,8 @@ register(
     );
     let selected = null,
       chain = null,
-      quiet = 0;
+      quiet = 0,
+      streak = 0;
     function moves(p, only) {
       let jumps = [],
         steps = [];
@@ -198,11 +269,15 @@ register(
             : selected !== null
               ? forced
                 ? '점이 찍힌 칸으로 뛰어넘어 잡으세요.'
-                : '갈 칸(점 표시)을 고르세요.'
+                : '점 찍힌 칸으로 옮기세요'
               : forced
                 ? '잡을 수 있는 말이 있어요. 잡기는 의무예요.'
                 : '움직일 말을 고르세요',
         );
+      // The checkers a forced jump would take wear a red ring, so the capture is visible before it happens.
+      const victims = new Set(
+        opts.filter((m) => m.cap !== undefined && (selected === null || m.from === selected)).map((m) => m.cap),
+      );
       const grid = moveBoard(
         ui,
         b.map((x) => ({ 1: '●', '-1': '○', 2: '♛', '-2': '♕' })[x] || ''),
@@ -211,29 +286,51 @@ register(
         selected,
         (v) => (selected = v),
         (m) => {
-          const v = b[m.from];
+          const v = b[m.from],
+            taken = m.cap !== undefined;
+          streak = taken && chain !== null ? streak + 1 : 0;
           b[m.from] = 0;
           b[m.to] = v;
-          if (m.cap !== undefined) b[m.cap] = 0;
+          if (taken) b[m.cap] = 0;
           const promoted = Math.abs(v) === 1 && (m.to < 8 || m.to >= 56);
           if (promoted) b[m.to] = 2 * p;
-          quiet = m.cap !== undefined || Math.abs(v) === 1 ? 0 : quiet + 1;
+          quiet = taken || Math.abs(v) === 1 ? 0 : quiet + 1;
+          // A jump: hop off, the taken disc swept away, land; each further jump of a chain sounds higher.
+          if (taken) {
+            const pitch = Math.min(streak, 4) * 2;
+            ui.sfx('knock', { pitch });
+            ui.sfx('flick', { delay: 0.05, pitch });
+            ui.sfx('thock', { delay: 0.1, pitch, gain: 0.8 });
+            ui.buzz(ui.turn ? 'heavy' : 'capture');
+            ui.hold(180);
+          }
+          if (promoted) {
+            if (!taken) ui.sfx('knock');
+            ui.sfx('crown', { delay: 0.16 });
+            if (!ui.turn) ui.buzz('heavy');
+          }
           selected = chain = null;
-          if (!promoted && m.cap !== undefined && moves(p, m.to).length) {
+          const mover = ui.turn;
+          if (!promoted && taken && moves(p, m.to).length) {
             selected = chain = m.to;
             ui.paint();
-          } else {
-            ui.paint(1 - ui.turn);
-            if (quiet >= 80) ui.victor(-1);
-          }
+          } else ui.paint(1 - ui.turn);
+          glide(ui, m.from, m.to);
+          const cells = ui.board.querySelector('.board-grid')?.children;
+          if (taken) ui.fx(cells?.[m.cap], 'capture', { delay: 60, color: mover ? '#ff6b4a' : undefined });
+          if (promoted) ui.fx(cells?.[m.to], 'pop', { delay: 160 });
+          if (quiet >= 80 && chain === null) verdict(ui, -1, '80수 동안 잡기도 전진도 없었어요');
         },
         'checker',
         (i) => (((i % 8) + Math.floor(i / 8)) % 2 ? 'dark' : 'light'),
       );
+      // A data mark, not a class: cell classes are what the core compares to find the last move.
+      for (const i of victims) grid.children[i].dataset.victim = '';
       if (over) {
-        ui.victor(1 - ui.turn);
+        verdict(ui, 1 - ui.turn, (ui.turn ? '상대' : '내') + ' 말이 더 움직일 수 없어요');
         return;
       }
+      plainTaps(grid);
       snapTaps(grid, figure);
       explain(
         ui,
@@ -274,7 +371,13 @@ register(
       const over = !opts.length;
       ui.score('옆걸음 ' + stalls + '/10');
       if (!ui.turn && !over)
-        ui.status(selected === null ? '사냥개로 토끼를 가두세요' : '갈 자리(점 표시)를 고르세요');
+        ui.status(
+          selected !== null
+            ? '점 찍힌 자리로 옮기세요'
+            : stalls >= 7
+              ? '옆걸음 ' + stalls + '/10 · 10번이면 토끼 승리'
+              : '사냥개로 토끼를 가두세요',
+        );
       const grid = moveBoard(
         ui,
         b.map((v, i) => (nodes.includes(i) ? ['', '●', '♘'][v] : null)),
@@ -286,20 +389,32 @@ register(
           b[m.to] = p;
           b[m.from] = 0;
           selected = null;
+          const before = stalls;
           if (p === 1) stalls = m.from % 5 === m.to % 5 ? stalls + 1 : 0;
+          // The hare is lighter and quicker than a hound: two short taps of a hop.
+          if (p === 2) ui.seq('peg', 2, { step: 0.07, gain: 0.8, rise: 2 });
+          else if (stalls >= 7) {
+            ui.sfx('knock');
+            ui.sfx('beep', { delay: 0.12, gain: 0.7 });
+          }
           ui.paint(1 - ui.turn);
-          if (
-            stalls >= 10 ||
-            nodes.filter((i) => b[i] === 1).every((i) => i % 5 >= b.indexOf(2) % 5)
-          )
-            ui.victor(1);
+          glide(ui, m.from, m.to);
+          if (stalls !== before) ui.fx('#score', 'bump');
+          const escaped = nodes.filter((i) => b[i] === 1).every((i) => i % 5 >= b.indexOf(2) % 5);
+          if (stalls >= 10 || escaped) {
+            verdict(ui, 1, escaped ? '토끼가 사냥개를 모두 지나쳤어요' : '사냥개가 옆으로만 10번 움직였어요');
+            ui.fx(ui.board.querySelector('.board-grid .hare'), 'glow', { color: '#ff9a5c' });
+          }
         },
         'hound',
       );
       if (over) {
-        ui.victor(1 - ui.turn);
+        const hareStuck = ui.turn === 1;
+        verdict(ui, 1 - ui.turn, hareStuck ? '토끼를 가뒀어요' : '사냥개가 갈 곳이 없어요');
+        ui.fx(grid.querySelectorAll(hareStuck ? '.black-stone' : '.hare'), 'glow');
         return;
       }
+      plainTaps(grid);
       snapTaps(grid, figure);
       explain(
         ui,
@@ -378,27 +493,50 @@ register(
             if (own.length === 3 || adj.get(i).has(j)) moves.push({ from: i, to: j });
       const over = !capture && !remaining[p - 1] && (own.length < 3 || !moves.length);
       function place(j, i) {
+        const flying = i !== undefined && own.length === 3;
         if (i !== undefined) b[i] = 0;
         else remaining[p - 1]--;
         b[j] = p;
         selected = null;
         quiet++;
         capture = mill(j) && enemy.length > 0;
+        // A slide along a line drags the stone over the wood; a flight lifts it and sets it down.
+        if (flying) ui.sfx('swoosh', { gain: 0.6 });
+        else if (i !== undefined) ui.sfx('glide', { gain: 0.55 });
+        if (i !== undefined || capture) ui.sfx('stone', { delay: i !== undefined ? 0.1 : 0 });
+        if (capture) {
+          ui.sfx('line', { delay: 0.14 });
+          if (!ui.turn) ui.buzz('heavy');
+          // The AI's mill stays on the table a moment before it takes one of my stones.
+          if (ui.turn) ui.hold(520);
+        }
         ui.paint(capture ? p - 1 : 2 - p);
-        if (quiet >= 100) ui.victor(-1);
+        if (i !== undefined) glide(ui, i, j);
+        if (capture) {
+          const cells = ui.board.querySelector('.board-grid')?.children,
+            line = lines.find((l) => l.includes(j) && l.every((k) => b[k] === b[j]));
+          ui.fx(line.map((k) => cells?.[k]), 'glow', { delay: 120 });
+        }
+        if (quiet >= 100) verdict(ui, -1, '100수 동안 제거가 없었어요');
       }
       const display = b.map((v, i) => (nodes.includes(i) ? ['·', '●', '○'][v] : null));
-      // Stones still to be placed wait on rails above (AI) and below (me) the board.
+      // Stones still to be placed wait on rails above (AI) and below (me) the board. Once all are
+      // placed the rails stay (the board never jumps) and collect the stones each side has lost.
       const trays = (grid) => {
-        if (!remaining[0] && !remaining[1]) return;
-        grid.before(reserveTray('상대', remaining[1], 'white'));
-        grid.after(reserveTray('내', remaining[0], 'black'));
+        const lost = (q) => 9 - remaining[q - 1] - nodes.filter((i) => b[i] === q).length;
+        if (remaining[0] || remaining[1]) {
+          grid.before(reserveTray('상대', remaining[1], 'white'));
+          grid.after(reserveTray('내', remaining[0], 'black'));
+          return;
+        }
+        grid.before(reserveTray('상대', lost(2), 'white lost', ' 잡힌 말'));
+        grid.after(reserveTray('내', lost(1), 'black lost', ' 잡힌 말'));
       };
       if (!capture && !remaining[p - 1]) {
         if (!ui.turn && !over)
           ui.status(
             selected !== null
-              ? '옮길 자리(점 표시)를 고르세요.'
+              ? '점 찍힌 자리로 옮기세요'
               : own.length === 3
                 ? '말이 셋뿐이라 빈 자리 어디로든 날 수 있어요.'
                 : '옮길 말을 고르세요',
@@ -416,9 +554,11 @@ register(
         );
         trays(grid);
         if (over) {
-          ui.victor(2 - p);
+          const who = p === 1 ? '내' : '상대';
+          verdict(ui, 2 - p, own.length < 3 ? who + ' 말이 둘만 남았어요' : who + ' 말이 더 움직일 수 없어요');
           return;
         }
+        plainTaps(grid);
         snapTaps(grid, figure);
         explain(ui, grid, (i) => b[i] === p, () => '이 말은 옮길 수 있는 빈 자리가 없어요.');
         return;
@@ -451,7 +591,12 @@ register(
                 b[i] = 0;
                 quiet = 0;
                 capture = false;
+                // The stone is flicked off the board and drops onto its owner's rail.
+                ui.sfx('flick');
+                ui.sfx('thock', { delay: 0.09, gain: 0.8 });
+                ui.buzz(ui.turn ? 'heavy' : 'capture');
                 ui.paint(2 - p);
+                ui.fx(ui.board.querySelector('.board-grid')?.children[i], 'capture', ui.turn ? { color: '#ff6b4a' } : {});
               }
             : null,
           v === null
@@ -471,6 +616,7 @@ register(
           );
         else ui.why(cell, '빈 자리에만 놓을 수 있어요.');
       });
+      plainTaps(grid);
       snapTaps(grid, figure);
     };
   },
@@ -518,10 +664,16 @@ register(
         if (b[i] !== p) continue;
         const dest = new Set(),
           stack = [i],
-          visited = new Set([i]);
+          visited = new Set([i]),
+          steps = new Set(),
+          // Where each hop landed from, so a chain can be shown hop by hop (view only).
+          came = new Map();
         for (const [dx, dy] of dirs) {
           const j = next(i, dx, dy);
-          if (j >= 0 && !b[j]) dest.add(j);
+          if (j >= 0 && !b[j]) {
+            dest.add(j);
+            steps.add(j);
+          }
         }
         while (stack.length) {
           const at = stack.pop();
@@ -532,9 +684,15 @@ register(
               visited.add(k);
               dest.add(k);
               stack.push(k);
+              came.set(k, at);
             }
           }
         }
+        const trail = (j) => {
+          const path = [j];
+          while (path[0] !== i) path.unshift(came.get(path[0]));
+          return path;
+        };
         for (const j of dest)
           moves.push({
             from: i,
@@ -542,6 +700,7 @@ register(
             weight:
               (p === 1 ? -1 : 1) * (Math.floor(j / 25) - Math.floor(i / 25)) +
               (!goals[p - 1].includes(i) && goals[p - 1].includes(j) ? 2 : 0),
+            path: steps.has(j) ? null : trail(j),
           });
       }
       const home = (q) => goals[q - 1].filter((i) => b[i] === q).length;
@@ -555,11 +714,30 @@ register(
         selected,
         (v) => (selected = v),
         (m) => {
+          const arrived = !goals[p - 1].includes(m.from) && goals[p - 1].includes(m.to),
+            hops = m.path ? m.path.length - 1 : 0,
+            land = hops * 0.09;
           b[m.from] = 0;
           b[m.to] = p;
           selected = null;
+          // A chain clicks once per hop, a little higher each time; the AI waits for it to finish.
+          if (hops) {
+            ui.seq('bead', hops, { step: 0.09, rise: 1, delay: 0.09 });
+            ui.hold(hops * 90);
+          } else if (arrived) ui.sfx('bead');
+          if (arrived) ui.sfx('tink', { delay: land + 0.06, gain: 0.8 });
           ui.paint(2 - p);
-          if (goals[p - 1].every((i) => b[i] === p)) ui.victor(p - 1);
+          const cells = ui.board.querySelector('.board-grid')?.children;
+          if (hops) hop(cells?.[m.to], m.path.map((k) => centre(cells?.[k])), 90, '::before');
+          else glide(ui, m.from, m.to);
+          if (arrived) {
+            ui.fx(cells?.[m.to], 'glow', { delay: land * 1000 });
+            ui.fx(document.querySelectorAll('#score .score-part')[p - 1], 'bump', { delay: land * 1000 });
+          }
+          if (goals[p - 1].every((i) => b[i] === p)) {
+            verdict(ui, p - 1, '구슬 열 개가 모두 건너갔어요');
+            ui.fx(goals[p - 1].map((k) => cells?.[k]), 'glow', { delay: 120 });
+          }
         },
         'star',
         (i) =>
@@ -616,7 +794,15 @@ register(
     let passes = 0,
       picked = null,
       placed = null,
-      drawn = null;
+      drawn = null,
+      dealt = false;
+    const pips = (h) => h.flat().reduce((s, n) => s + n, 0);
+    // At the end the opponent's tiles turn face up, so a blocked game's pip count can be checked.
+    function reveal() {
+      const rack = ui.board.querySelector('.domino-rack.theirs');
+      rack?.replaceChildren(...hands[1].map((t) => element('i', 'domino open face-' + t[0] + ' end-' + t[1])));
+      ui.fx(rack?.children, 'flip');
+    }
     return () => {
       const p = ui.turn,
         hand = hands[p],
@@ -624,6 +810,8 @@ register(
       scoreParts(ui, '나 ' + hands[0].length + '장', '상대 ' + hands[1].length + '장', '더미 ' + bag.length);
       const tileClass = (t) => 'domino face-' + t[0] + ' end-' + t[1];
       function play(i, side) {
+        // The tile slides from the hand (or the opponent's rack) to the end of the line.
+        const from = centre(ui.board.querySelector(p ? '.domino-rack.theirs' : '.domino-rack.mine')?.children[i]);
         const t = hand.splice(i, 1)[0];
         if (t[side ? 0 : 1] !== ends[side]) t.reverse();
         if (side) chain.push(t);
@@ -631,8 +819,19 @@ register(
         passes = 0;
         picked = drawn = null;
         placed = side;
+        // A double or the last tile lands with a heavier slap.
+        if (t[0] === t[1] || !hand.length) {
+          ui.sfx('snap');
+          ui.sfx('thock', { delay: 0.02, gain: 0.7 });
+          if (!p) ui.buzz('heavy');
+        }
         ui.paint(1 - p);
-        if (!hand.length) ui.victor(p);
+        const line = ui.board.querySelector('.domino-line');
+        slideIn(ui, line?.children[side ? chain.length - 1 : 0], from);
+        if (!hand.length) {
+          verdict(ui, p, (p ? '상대가' : '내가') + ' 도미노를 모두 내려놓았어요');
+          reveal();
+        }
       }
       const fits = (t) => [0, 1].filter((side) => t.includes(ends[side]));
       // The opponent's tiles lie face down at the far edge of the table.
@@ -692,30 +891,50 @@ register(
         if (!act && !p)
           ui.why(el, '이 도미노는 양 끝(' + ends[0] + ', ' + ends[1] + ')에 맞지 않아요.');
       });
+      // The deal: seven tiles clicked down onto the rack one after another.
+      if (!dealt) {
+        dealt = true;
+        ui.seq('clack', 7, { step: 0.045, gain: 0.45 });
+        [...mine.children].forEach((tile, k) => ui.fx(tile, 'pop', { delay: k * 45 }));
+      }
       if (p)
         hand.forEach((tile, i) => {
           for (const side of fits(tile))
             ui.button(offTable, '', () => play(i, side), 'domino', tile[0] + tile[1]);
         });
       if (!p) ui.status(picked !== null ? '어느 쪽 끝에 놓을까요? 끝 버튼을 누르세요.' : '테두리가 빛나는 도미노를 눌러 놓으세요');
-      if (!count) {
-        if (!p) ui.status('맞는 도미노가 없어요. ' + (bag.length ? '한 장 뽑으세요.' : '패스하세요.'));
-        const drawRow = ui.row();
-        drawRow.classList.add('domino-draw');
+      // The draw row is always there, so the hand and the end buttons never jump when it is needed.
+      const drawRow = ui.row();
+      drawRow.classList.add('domino-draw');
+      if (count) {
+        const idle = ui.button(drawRow, bag.length ? '한 장 뽑기' : '패스', null, 'primary idle');
+        if (!p) ui.why(idle, '놓을 수 있는 도미노가 있어요. 빛나는 도미노를 누르세요.');
+      } else {
+        if (!p) ui.status('맞는 도미노가 없어요 · ' + (bag.length ? '한 장 뽑으세요' : '패스하세요'));
         ui.button(drawRow, bag.length ? '한 장 뽑기' : '패스', () => {
           if (bag.length) {
             hand.push(bag.pop());
             drawn = p ? null : hand.length - 1;
             picked = null;
+            // Pulled out of the boneyard across the table, then set on the rack.
+            ui.sfx('slide', { gain: 0.8 });
+            ui.sfx('clack', { delay: 0.11, gain: 0.55 });
+            if (!p) ui.buzz('tap');
             ui.paint();
+            const rack = ui.board.querySelector(p ? '.domino-rack.theirs' : '.domino-rack.mine');
+            ui.fx(rack?.lastElementChild, 'pop', { delay: 60 });
             return;
           }
           passes++;
           picked = drawn = null;
+          // A pass at a real table: two knocks of the knuckles.
+          ui.seq('thock', 2, { step: 0.11, gain: 0.5 });
+          if (!p) ui.buzz('tap');
           ui.paint(1 - p);
           if (passes === 2) {
-            const a = hands.map((h) => h.flat().reduce((s, n) => s + n, 0));
-            ui.victor(a[0] === a[1] ? -1 : a[0] < a[1] ? 0 : 1);
+            const a = hands.map(pips);
+            verdict(ui, a[0] === a[1] ? -1 : a[0] < a[1] ? 0 : 1, '막힘 · 남은 눈 나 ' + a[0] + ' : 상대 ' + a[1]);
+            reveal();
           }
         }, 'primary');
       }

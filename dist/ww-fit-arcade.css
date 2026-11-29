@@ -454,3 +454,22 @@ html[data-table="world"] #surface.arcade .studio-key[hidden] { display: none; }
   .tennis-steer input { width: 100%; min-height: 44px; margin: 0; accent-color: #e8b879; }
   html:not(.card-landscape) body[data-game="36"] #surface.arcade > .arcade-pads { margin-top: 0; }
 }
+/* Hit feedback in the HTML scoreboards: a health bar jolts and flashes when its boxer is hit, and
+   the gallery total bumps when a shot scores. Short, translate/scale only, off under reduced motion. */
+html[data-table="world"] .fight .hp.hurt b { animation: arcade-hurt 0.24s ease-out; }
+html[data-table="world"] .shots .tally b.bump { display: inline-block; animation: arcade-bump 0.22s ease-out; }
+@keyframes arcade-hurt {
+  0% { translate: 0; filter: brightness(1.9); }
+  30% { translate: -4px 0; }
+  60% { translate: 3px 0; }
+  100% { translate: 0; filter: none; }
+}
+@keyframes arcade-bump {
+  0% { scale: 1; }
+  40% { scale: 1.22; color: #fff6dc; }
+  100% { scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-table="world"] .fight .hp.hurt b,
+  html[data-table="world"] .shots .tally b.bump { animation: none; }
+}

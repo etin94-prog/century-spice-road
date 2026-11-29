@@ -16,6 +16,8 @@ const names = {
   l: '杏',
   p: 'と',
 };
+// The light tick of a captured piece laid on the stand.
+if (typeof cardAudio !== 'undefined') cardAudio.define?.('komaStand', { use: 'knock', pitch: 7, gain: 0.5 });
 const ko = { K: '왕', R: '비차', B: '각', G: '금', S: '은', N: '계마', L: '향차', P: '보' };
 for (const [id, w] of [
   [17, 9],
@@ -130,10 +132,28 @@ for (const [id, w] of [
           }
         return moves;
       }
+      // A moved or dropped piece starts from where it stood. The delta goes into the cell's own
+      // frame: the 가로 view turns the page a quarter, the AI's wedges are turned half way.
+      function travel(cell, from) {
+        if (!cell || !from) return;
+        const to = cell.getBoundingClientRect();
+        let x = from.left + from.width / 2 - to.left - to.width / 2,
+          y = from.top + from.height / 2 - to.top - to.height / 2;
+        if (document.documentElement.classList.contains('card-landscape') && matchMedia('(orientation: portrait)').matches)
+          [x, y] = [y, -x];
+        if (cell.classList.contains('rotated')) [x, y] = [-x, -y];
+        if (Math.abs(x) + Math.abs(y) > 2) ui.fx(cell, 'slide', { x: Math.round(x), y: Math.round(y) });
+      }
       function play(m) {
-        const p = ui.turn;
-        if (board[m.to]) hands[p].push(board[m.to].r.toUpperCase());
-        if (typeof m.from === 'number') board[m.from] = null;
+        const p = ui.turn,
+          drop = typeof m.from !== 'number',
+          taken = board[m.to]?.r.toUpperCase(),
+          source = (drop
+            ? ui.board.querySelector('.komadai.' + (p ? 'theirs' : 'mine') + ' .koma-hand.koma-' + m.from)
+            : ui.cell(m.from)
+          )?.getBoundingClientRect();
+        if (taken) hands[p].push(taken);
+        if (!drop) board[m.from] = null;
         else hands[p].splice(hands[p].indexOf(m.from), 1);
         board[m.to] = { r: m.promote ? m.r.toLowerCase() : m.r, p };
         last = { from: m.from, to: m.to };
@@ -141,8 +161,37 @@ for (const [id, w] of [
         promos = null;
         const key = JSON.stringify([board, hands.map((h) => h.slice().sort()), 1 - p]);
         seen.set(key, (seen.get(key) || 0) + 1);
+        const check = inCheck(board, 1 - p);
+        // The sharp 'pachi' of a wedge struck on the board, after its short slide. A drop is
+        // struck harder; a capture adds the light tick of the piece laid on the stand; a
+        // promotion turns the wedge over to its red face.
+        ui.sfx('snap', drop ? { pitch: 2, gain: 1.25, delay: 0.05 } : { delay: 0.06 });
+        if (taken) ui.sfx('komaStand', { delay: 0.17 });
+        if (m.promote) {
+          ui.sfx('flip', { delay: 0.14 });
+          ui.sfx('crown', { gain: 0.7, delay: 0.2 });
+        }
+        if (check) ui.sfx('check', { delay: 0.24 });
+        if (!p) {
+          if (m.promote || check) ui.buzz('heavy');
+          else if (taken) ui.buzz('capture');
+        } else if (check) ui.buzz('heavy');
         ui.paint(1 - p);
-        if (seen.get(key) >= 4) ui.finish('동일 국면 네 번 · 무승부');
+        const cell = ui.cell(m.to);
+        travel(cell, source);
+        if (taken) {
+          ui.fx(cell, 'capture', { delay: 90 });
+          const stand = ui.board.querySelector('.komadai.' + (p ? 'theirs' : 'mine') + ' .koma-hand.koma-' + taken);
+          ui.fx(stand, 'pop', { delay: 150 });
+        }
+        if (m.promote) ui.fx(cell, 'glow', { color: '#ff7a5c', delay: 140 });
+        if (check) ui.fx(ui.board.querySelector('.board-grid .cell.in-check'), 'glow', { color: '#ff5a3a', delay: 200 });
+        if (seen.get(key) >= 4) {
+          // A draw by repetition gets the draw jingle like any other result.
+          ui.victor(-1);
+          document.querySelector('#result').textContent = '동일 국면 네 번 · 무승부';
+          ui.status('동일 국면 네 번 · 무승부');
+        }
       }
       // Each player's captured pieces sit on a stand (komadai) on their own side of the board.
       // Only the side to move gets buttons, so the AI still chooses from the same options.
@@ -202,7 +251,7 @@ for (const [id, w] of [
         const p = ui.turn,
           moves = generate(board, hands, p),
           check = inCheck(board, p);
-        ui.score(check ? '왕수!' : (w === 5 ? '5 × 5' : '9 × 9') + ' · ' + (p ? '후수' : '선수'));
+        ui.score(check && moves.length ? '왕수!' : (w === 5 ? '5 × 5' : '9 × 9') + ' · ' + (p ? '후수' : '선수'));
         komadai(1, p, moves);
         moveBoard(
           ui,
@@ -215,6 +264,9 @@ for (const [id, w] of [
             const choices = moves.filter((a) => a.from === m.from && a.to === m.to);
             if (!p && choices.length > 1) {
               promos = choices;
+              // A short rising call: the choice opens over the board, the board stays put.
+              ui.seq('tick', 2, { step: 0.07, rise: 5 });
+              ui.buzz('tap');
               ui.paint();
             } else play(m);
           },
@@ -230,6 +282,8 @@ for (const [id, w] of [
         const grid = [...ui.board.querySelectorAll('.board-grid.shogi')].pop(),
           cells = [...grid.children],
           sources = new Set(moves.map((m) => m.from));
+        // Drop mode marks most empty squares, so its dots are lighter (see ww-fit-chess.css).
+        if (typeof selected === 'string') grid.classList.add('dropping');
         if (last) {
           if (typeof last.from === 'number') cells[last.from]?.classList.add('last-move');
           cells[last.to]?.classList.add('last-move');
@@ -243,7 +297,9 @@ for (const [id, w] of [
               (v ? ' ' + (v.p ? '상대 ' : '내 ') + kind + (v.r === v.r.toLowerCase() ? '(승격)' : '') : ''),
           );
           if (v?.r === 'K' && v.p === p && check) cell.classList.add('in-check');
-          if (promos) return void ui.why(cell, '승격 여부를 아래에서 먼저 고르세요.');
+          // The kanji rides in its own box so it can slide with the wedge (::before).
+          if (v) cell.replaceChildren(element('span', 'koma-face', cell.textContent));
+          if (promos) return void ui.why(cell, '판 위에 뜬 승격 버튼을 먼저 고르세요.');
           if (cell.matches('button')) return;
           if (v && v.p !== p)
             ui.why(
@@ -270,8 +326,9 @@ for (const [id, w] of [
           // The square the piece lands on stays marked while the choice is open.
           cells[promos[0].to]?.classList.add('target');
           ui.status('승격할까요?');
+          // The choice floats over the board's lower part, so nothing moves under the thumb.
           const row = element('div', 'row shogi-promo');
-          ui.board.append(row);
+          grid.append(row);
           for (const m of promos)
             ui.button(
               row,
@@ -279,6 +336,9 @@ for (const [id, w] of [
               () => play(m),
               m.promote ? 'primary' : '',
             );
+        } else if (!p && typeof selected === 'number' && board[selected]) {
+          const r = board[selected].r;
+          ui.status((check ? '왕수! ' : '') + names[r] + '(' + (ko[r] || ko[r.toUpperCase()] + '·승격') + ') · 표시된 칸으로 이동');
         } else if (!p && check && typeof selected !== 'string') ui.status('왕수! 왕을 지키세요');
         if (!moves.length) {
           ui.victor(1 - p);

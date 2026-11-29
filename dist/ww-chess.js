@@ -14,11 +14,52 @@ register(
     const square = (i) => files[i % 8] + (8 - Math.floor(i / 8));
     let selected = null,
       promos = null;
+    const rect = (sq) => ui.cell(index(sq))?.getBoundingClientRect();
+    // A moved man starts from where it stood. The delta goes into the board's own frame, which
+    // the quarter-turned 가로 view rotates by 90 degrees.
+    function travel(cell, from) {
+      if (!cell || !from) return;
+      const to = cell.getBoundingClientRect();
+      let x = from.left - to.left,
+        y = from.top - to.top;
+      if (document.documentElement.classList.contains('card-landscape') && matchMedia('(orientation: portrait)').matches)
+        [x, y] = [y, -x];
+      if (Math.abs(x) + Math.abs(y) > 2) ui.fx(cell, 'slide', { x: Math.round(x), y: Math.round(y) });
+    }
     function play(m) {
-      game.move(m);
+      const mover = ui.turn,
+        from = rect(m.from),
+        done = game.move(m),
+        side = done.flags.includes('k') ? 'hf' : done.flags.includes('q') ? 'ad' : '',
+        rook = side && { from: side[0] + done.from[1], to: side[1] + done.from[1] },
+        rookFrom = rook && rect(rook.from),
+        check = game.isCheck(),
+        mate = game.isCheckmate();
       selected = null;
       promos = null;
+      // A weighted wooden man set down; a capture is a heavier hit, castling two knocks.
+      // The knock waits for the slide to land; check and promotion follow it.
+      if (rook) ui.seq('knock', 2, { step: 0.1, rise: -2, delay: 0.06 });
+      else ui.sfx(done.captured ? 'thock' : 'knock', { delay: 0.06 });
+      if (done.promotion) ui.sfx('crown', { delay: 0.16 });
+      if (check && !mate) ui.sfx('check', { delay: 0.2 });
+      if (!mover) {
+        if (done.promotion || check) ui.buzz('heavy');
+        else if (done.captured) ui.buzz('capture');
+      } else if (check) ui.buzz('heavy');
       ui.paint(game.turn() === 'w' ? 0 : 1);
+      const to = ui.cell(index(done.to));
+      travel(to, from);
+      if (rook) travel(ui.cell(index(rook.to)), rookFrom);
+      if (done.captured) {
+        const taken = done.flags.includes('e') ? done.to[0] + done.from[1] : done.to,
+          tray = ui.board.querySelector('.chess-tray.' + (mover ? 'theirs' : 'mine'));
+        ui.fx(ui.cell(index(taken)), 'capture', { delay: 90 });
+        ui.fx([...(tray?.querySelectorAll('.man-' + done.captured) || [])].pop(), 'pop', { delay: 120 });
+        ui.fx(tray?.querySelector('.tray-balance'), 'bump', { delay: 120 });
+      }
+      if (done.promotion) ui.fx(to, 'glow', { delay: 140 });
+      if (check) ui.fx(ui.board.querySelector('.board-grid .cell.in-check'), 'glow', { color: '#ff5a3a', delay: 180 });
     }
     // Captured men sit in a tray beside the side that took them, with the material balance.
     function tray(side, taken, balance) {
@@ -59,7 +100,7 @@ register(
         worth = (list) => list.reduce((a, t) => a + values[t], 0),
         balance = worth(byWhite) - worth(byBlack);
       ui.score(
-        check
+        check && !game.isGameOver()
           ? '체크!'
           : past.length
             ? Math.ceil(past.length / 2) + '수 · ' + game.history().slice(-2).join(' ')
@@ -76,6 +117,9 @@ register(
         (m) => {
           if (m.m.promotion && !ui.turn) {
             promos = moves.filter((o) => o.from === m.from && o.to === m.to);
+            // A short rising call: the choice opens over the board, the board stays put.
+            ui.seq('tick', 2, { step: 0.07, rise: 5 });
+            ui.buzz('tap');
             ui.paint();
           } else play(m.m);
         },
@@ -111,7 +155,7 @@ register(
           square(i) + (pc ? ' ' + (pc.color === 'w' ? '백 ' : '흑 ') + names[pc.type] : ''),
         );
         if (pc?.type === 'k' && pc.color === game.turn() && check) cell.classList.add('in-check');
-        if (promos) return void ui.why(cell, '승격할 말을 아래에서 먼저 고르세요.');
+        if (promos) return void ui.why(cell, '판 위에 뜬 승격 말을 먼저 고르세요.');
         if (cell.matches('button')) return;
         if (pc && pc.color === 'b')
           ui.why(
@@ -134,8 +178,9 @@ register(
       if (promos) {
         ui.status('승격할 말을 고르세요');
         cells[promos[0].to]?.classList.add('target');
+        // The four choices float over the board's lower half, so nothing moves under the thumb.
         const row = element('div', 'row chess chess-promo');
-        ui.board.append(row);
+        grid.append(row);
         for (const c of promos.slice().sort((x, y) => values[y.m.promotion] - values[x.m.promotion]))
           ui.button(
             row,
@@ -145,7 +190,9 @@ register(
             0,
             names[c.m.promotion] + '(으)로 승격',
           );
-      } else if (!ui.turn && check) ui.status('체크! 킹을 지키세요');
+      } else if (!ui.turn && selected !== null && board[selected])
+        ui.status((check ? '체크! ' : '') + names[board[selected].type] + ' · 표시된 칸으로 이동');
+      else if (!ui.turn && check) ui.status('체크! 킹을 지키세요');
       if (game.isGameOver()) {
         const why = game.isCheckmate()
           ? '체크메이트'

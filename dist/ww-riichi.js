@@ -25,6 +25,36 @@ function parseHand(str) {
   }
   return { tiles, melds: melds.filter(Boolean) };
 }
+// Yaku and draw names in Korean for display; the engine's names stay the keys.
+const koNames = {
+  立直: '리치', ダブル立直: '더블 리치', 一発: '일발', 海底摸月: '해저로월', 河底撈魚: '하저로어',
+  嶺上開花: '영상개화', 槍槓: '창깡', 天和: '천화', 地和: '지화', 門前清自摸和: '멘젠쯔모',
+  場風: '장풍', 自風: '자풍', 翻牌: '역패', 東: '동', 南: '남', 西: '서', 北: '북', 白: '백', 發: '발', 中: '중',
+  平和: '핑후', 断幺九: '탕야오', 一盃口: '이페코', 三色同順: '삼색동순', 一気通貫: '일기통관',
+  混全帯幺九: '찬타', 七対子: '치또이츠', 対々和: '또이또이', 三暗刻: '산안커', 三槓子: '산깡쯔',
+  三色同刻: '삼색동각', 混老頭: '혼노두', 小三元: '소삼원', 混一色: '혼일색', 純全帯幺九: '준찬타',
+  二盃口: '량페코', 清一色: '청일색', 国士無双十三面: '국사무쌍 13면', 国士無双: '국사무쌍',
+  四暗刻単騎: '스안커 단기', 四暗刻: '스안커', 大三元: '대삼원', 大四喜: '대사희', 小四喜: '소사희',
+  字一色: '자일색', 緑一色: '녹일색', 清老頭: '청노두', 四槓子: '스깡쯔', 純正九蓮宝燈: '순정구련보등',
+  九蓮宝燈: '구련보등', ドラ: '도라', 赤ドラ: '적도라', 裏ドラ: '뒷도라', 流し満貫: '유국만관',
+  荒牌平局: '황패유국', 九種九牌: '구종구패', 三家和: '삼가화', 四家立直: '사가리치', 四風連打: '사풍연타',
+  四開槓: '사개깡',
+};
+const ko = (name) =>
+  String(name)
+    .trim()
+    .split(/\s+/)
+    .map((w) => koNames[w] || w)
+    .join(' ');
+// A thin riichi stick dropped on the table: a light wooden rattle.
+if (typeof cardAudio !== 'undefined')
+  cardAudio.define?.('riichiStick', {
+    gain: 1,
+    layers: [
+      { src: 'noise', cut: 3800, dur: 0.012, gain: 0.14, rep: 3, gap: 0.055, gapMul: 0.7, fall: 0.55 },
+      { f: 1900, dur: 0.035, gain: 0.1, rep: 3, gap: 0.055, gapMul: 0.7, fall: 0.55 },
+    ],
+  });
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 register(
   20,
@@ -42,6 +72,15 @@ register(
       start = null,
       final = null,
       rank = null;
+    const me = () => human._menfeng,
+      // Where a seat sits relative to me: 1 right, 2 across, 3 left; others are heard from there.
+      rel = (l) => (4 + l - me()) % 4,
+      pan = (l) => [0, 0.45, 0, -0.45][rel(l)];
+    // After a paint: the newest river tile settles, a new meld pops in.
+    function settle(l, meld) {
+      ui.fx(ui.board.querySelector('.mj-river .latest'), 'land');
+      if (meld) ui.fx(ui.board.querySelector('.mj-seat.seat-' + places[rel(l)] + ' .mj-melds .mj-meld:last-child'), 'pop');
+    }
     function ask(player, opts, text) {
       choices = opts;
       message = text;
@@ -64,13 +103,25 @@ register(
         for (const m of this.get_gang_mianzi(this.shoupai) || [])
           opts.push(['깡 ' + m, { gang: m }]);
         if (this.allow_pingju(this.shoupai)) opts.push(['구종구패', { daopai: '-' }]);
+        // My draw: one light tick as the tile stands up.
+        ui.sfx('tick', { gain: 0.5, pitch: 4 });
         ask(this, opts, '내 차례 · 버릴 패를 누르세요');
+        ui.fx(ui.board.querySelector('.mj-hand .drawn'), 'pop');
       }
       action_dapai(data) {
         // Every discard redraws the table so the rivers stay current between my turns.
         lastDiscard = data.l;
         if (!ui.signal.aborted && !choices.length) ui.paint();
+        settle(data.l);
         if (data.l === this._menfeng) return super.action_dapai(data);
+        // Others' discards: the same clack, softer and from their side of the table. A riichi
+        // declaration drops its stick with a darker accent.
+        ui.sfx('clack', { gain: 0.55, pan: pan(data.l), pitch: rel(data.l) - 2 });
+        if (data.p.includes('*')) {
+          ui.sfx('riichiStick', { delay: 0.1, pan: pan(data.l) });
+          ui.sfx('bell', { delay: 0.18, pitch: -7, gain: 0.6 });
+          ui.fx(ui.board.querySelector('.mj-seat.seat-' + places[rel(data.l)]), 'glow', { color: '#ff7a5c' });
+        }
         const d = ['', '+', '=', '-'][(4 + data.l - this._menfeng) % 4],
           p = data.p.slice(0, 2) + d,
           opts = [];
@@ -85,9 +136,22 @@ register(
         if (!opts.length) return this._callback(this.select_daopai() ? { daopai: '-' } : undefined);
         opts.push(['넘기기', {}]);
         const calls = [...new Set(opts.slice(0, -1).map(([label]) => label.split(' ')[0]))].join('·');
+        // A call on offer: a soft ping, brighter and doubled when 론 is possible.
+        const ron = opts[0][0] === '론';
+        if (ron) ui.seq('bell', 2, { step: 0.09, rise: 5, delay: 0.12, gain: 0.8 });
+        else ui.sfx('turn', { delay: 0.12 });
+        ui.buzz(ron ? 'heavy' : 'tap');
         ask(this, opts, seats[this.model.player_id[data.l]] + '의 ' + tile(p) + ' — ' + calls + ' 할까요? (넘기기 가능)');
+        ui.fx(ui.board.querySelector('.mj-river .latest'), 'glow');
       }
       action_fulou(data) {
+        if (data.l !== this._menfeng) {
+          // An opponent's pon/chi/kan: the call stinger from their side, the meld pops in.
+          ui.seq('clack', 2, { step: 0.06, rise: 2, gain: 0.7, pan: pan(data.l) });
+          ui.sfx('thock', { delay: 0.14, gain: 0.55, pan: pan(data.l) });
+          if (!ui.signal.aborted && !choices.length) ui.paint();
+          settle(data.l, true);
+        }
         if (data.l !== this._menfeng || /^[mpsz]\d{4}/.test(data.m)) return this._callback();
         ask(this, this.discardOptions(), '내 차례 · 버릴 패를 누르세요');
       }
@@ -108,6 +172,9 @@ register(
         outcome = null;
         start = null;
         lastDiscard = -1;
+        // The tile wash, then the dice.
+        ui.seq('clack', 8, { step: 0.045, fall: 0.92, gain: 0.55 });
+        ui.sfx('die', { delay: 0.45, gain: 0.7 });
         this._callback();
       }
       action_hule(data) {
@@ -122,18 +189,39 @@ register(
           from: data.baojia == null ? '' : seats[m.player_id[data.baojia]] + '에게서',
           points: data.defen,
           size: data.damanguan ? '역만' : (han ? han + '판' : '') + (data.fu ? ' ' + data.fu + '부' : ''),
-          yaku: (data.hupai || []).map((h) => h.name + (h.fanshu > 0 ? ' ' + h.fanshu : ' 역만')),
+          yaku: (data.hupai || []).map((h) => ko(h.name) + (h.fanshu > 0 ? ' ' + h.fanshu : ' 역만')),
           win: hand.tiles.pop(),
           tiles: hand.tiles,
           melds: hand.melds,
         };
+        // The tiles slam open; my win gets a fanfare that grows with the hand, dealing in a fall.
+        const mine = data.l === this._menfeng,
+          dealtIn = data.baojia === this._menfeng,
+          size = data.damanguan ? 8 : Math.min(8, Math.max(2, han));
+        ui.seq('clack', 3, { step: 0.035, gain: mine ? 1.1 : 0.75, pan: mine ? 0 : pan(data.l) });
+        if (mine) ui.seq('spark', size, { step: 0.07, rise: 2, delay: 0.18 });
+        else if (dealtIn) ui.sfx('miss', { delay: 0.2 });
+        else ui.sfx('chime', { delay: 0.18, gain: 0.6 });
+        ui.sfx('coins', { delay: 0.3 + size * 0.07, gain: 0.8 });
+        ui.buzz(mine ? 'win' : dealtIn ? 'lose' : null);
         ask(this, [['계속', {}]], who + ' 화료 · ' + data.defen + '점');
+        reveal();
       }
       action_pingju(data) {
         if (!start) start = this.model.defen.slice();
-        outcome = { title: '유국', yaku: data?.name ? [data.name] : [], size: '', points: 0 };
-        ask(this, [['계속', {}]], '유국 · ' + (data?.name || '패가 다 떨어졌어요'));
+        outcome = { title: '유국', yaku: data?.name ? [ko(data.name)] : [], size: '', points: 0 };
+        ui.sfx('buzzer', { gain: 0.55 });
+        ask(this, [['계속', {}]], '유국 · ' + (data?.name ? ko(data.name) : '패가 다 떨어졌어요'));
+        reveal();
       }
+    }
+    // The result panel opens and the winning hand turns up tile by tile, the winning tile last.
+    function reveal() {
+      ui.fx(ui.board.querySelector('.mj-outcome'), 'reveal');
+      const tiles = [...ui.board.querySelectorAll('.mj-win-hand .win-tile')];
+      tiles.forEach((t, k) => ui.fx(t, 'pop', { delay: 60 + k * 18 }));
+      ui.fx(ui.board.querySelector('.mj-win-hand .winning'), 'glow', { delay: 80 + tiles.length * 18 });
+      ui.fx(ui.board.querySelectorAll('.mj-delta'), 'bump', { delay: 200 });
     }
     human = new Human();
     const engine = new Mahjong.Game(
@@ -145,7 +233,11 @@ register(
         rank = result.rank.slice();
         choices = [];
         ui.paint();
-        ui.finish('내 순위 ' + result.rank[0] + '위 · ' + result.defen[0] + '점');
+        // The end jingle by rank: first wins, last loses, the middle places are a draw.
+        const place = result.rank[0];
+        if (typeof cardAudio !== 'undefined') cardAudio.result(place === 1 ? 'win' : place === 4 ? 'loss' : 'draw');
+        ui.buzz(place === 1 ? 'win' : place === 4 ? 'lose' : 'commit');
+        ui.finish('내 순위 ' + place + '위 · ' + result.defen[0] + '점');
       },
       Mahjong.rule({ 場数: 1 }),
     );
@@ -290,8 +382,26 @@ register(
         others = choices.filter(([, r]) => !r.dapai),
         canRiichi = discards.some(([, r]) => r.dapai.endsWith('*'));
       if (!canRiichi) riichiArmed = false;
-      const answer = (reply) => () => {
+      const answer = (reply, word) => () => {
         const callback = human._callback;
+        if (reply.dapai?.endsWith('*')) {
+          // Riichi: the discard, the stick on the table and a tense accent.
+          ui.sfx('clack');
+          ui.sfx('riichiStick', { delay: 0.1 });
+          ui.sfx('bell', { delay: 0.2, pitch: -2, gain: 0.8 });
+          ui.buzz('heavy');
+        } else if (reply.fulou || reply.gang) {
+          ui.seq('clack', 2, { step: 0.06, rise: 2 });
+          ui.sfx('thock', { delay: 0.14, gain: reply.gang ? 1 : 0.8 });
+          ui.buzz('heavy');
+        } else if (reply.hule) ui.sfx(null);
+        else if (!reply.dapai) ui.sfx(word === '넘기기' ? 'untick' : 'confirm');
+        // A discard: the tile leaves only after the engine answers, so the table cannot tell
+        // this from a pick; say it is the clack.
+        else {
+          ui.sfx('clack');
+          ui.buzz('commit');
+        }
         choices = [];
         riichiArmed = false;
         message = '다른 사람 차례';
@@ -351,7 +461,7 @@ register(
         const el = ui.button(
           row,
           word,
-          answer(reply),
+          answer(reply, word),
           'mj-call' + (/^(론|쯔모)$/.test(word) ? ' primary win' : word === '계속' ? ' primary' : ''),
           0,
           label,

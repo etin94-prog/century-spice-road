@@ -92,7 +92,11 @@ function enhance(a, ui, turnable, crop) {
     const half = Math.min(300, (300 * board.clientWidth) / canvas.clientWidth);
     return [300 - half, 300 + half];
   };
-  a.reject = (message, el) => ui?.reject?.(message, el);
+  // ui.reject already gives the refuse haptic; the studio's default tap haptic must not follow it.
+  a.reject = (message, el) => {
+    ui?.reject?.(message, el);
+    a.buzz(null);
+  };
   a.keys = () => [...(pads?.querySelectorAll('.studio-key') || [])];
   a.hud = (cls) => {
     const el = document.createElement('div');
@@ -276,6 +280,8 @@ for (const id of [37, 41])
       const path = [],
         hint = hockey ? '끌어서 말렛 이동' : '끌어서 선수 줄 이동';
       a.aim = { ...me };
+      // Steering releases stay silent: the hits, boards and goals carry the sound.
+      a.feel.tap = null;
       a.status('터치해서 시작하세요');
       function info() {
         a.score('나 ' + score[0] + ' · 상대 ' + score[1]);
@@ -290,6 +296,10 @@ for (const id of [37, 41])
         if (!started) {
           started = true;
           serve(-1);
+          // Kick-off: the referee's whistle, or the puck dropped on the ice.
+          if (hockey) a.sfx('puck', { pitch: -5, gain: 0.8 });
+          else a.sfx('whistle', { gain: 0.7 });
+          a.buzz('commit');
           a.status(hint);
           key.textContent = '경기 중';
           key.classList.add('is-idle');
@@ -305,6 +315,25 @@ for (const id of [37, 41])
         score[p]++;
         flash = { p, t: a.time };
         info();
+        // The net bulges: spray at the goal mouth, a freeze-frame and a shake, heavier for mine.
+        const gx = p ? 4 : 596,
+          y = clamp(b.y, 130, 230);
+        a.burst(gx, y, { color: p ? ['#ff9a80', '#d9553f', '#fff6dc'] : [gold, '#fff6dc', '#ffd76a'], count: p ? 14 : 26,
+          speed: p ? 150 : 230, life: 0.55, size: 3.5, angle: p ? 0 : Math.PI, spread: 2.4 });
+        a.hitStop(p ? 0.08 : 0.14);
+        a.shake(p ? 5 : 8, p ? 0.2 : 0.3);
+        if (!p) a.flash('#ffe7a3', 0.22);
+        a.buzz(p ? 'heavy' : 'capture');
+        // The final goal is followed by the result jingle instead.
+        if (score[p] < 5) {
+          if (hockey) a.sfx('buzzer', { gain: p ? 0.6 : 0.9, pitch: p ? -3 : 0 });
+          else a.sfx('whistle', { gain: 0.75, pitch: p ? -2 : 0 });
+          if (p) a.sfx('miss', { gain: 0.7, delay: 0.12 });
+          else {
+            a.sfx('net', { gain: 0.8 });
+            a.sfx('cheer', { gain: 1, delay: 0.06 });
+          }
+        } else a.sfx('net', { gain: 0.8 });
         if (score[p] >= 5) {
           a.finish((p ? '상대' : '나') + ' 승리 · ' + score.join(' : '));
           return;
@@ -337,9 +366,16 @@ for (const id of [37, 41])
           }
           advance(b, dt);
           remember(path, b);
+          // Side boards: a hard clack on the rink, a dull knock on the table's wooden rail.
+          const rail = () => {
+            const pace = clamp(Math.hypot(b.vx, b.vy) / 460, 0.25, 1);
+            if (hockey) a.sfx('puck', { pitch: -4, gain: 0.35 + 0.35 * pace });
+            else a.sfx('thud', { gain: 0.3 + 0.3 * pace });
+          };
           if (b.y < b.r || b.y > 360 - b.r) {
             b.y = clamp(b.y, b.r, 360 - b.r);
             b.vy *= -1;
+            rail();
           }
           for (const p of [0, 1])
             for (const o of players(p)) {
@@ -351,6 +387,13 @@ for (const id of [37, 41])
                 b.x = o.x + direction * 24;
                 b.vx = direction * clamp(Math.abs(b.vx) * 1.08 + 12, 200, 460);
                 b.vy = clamp(dy * 13, -240, 240);
+                // Harder hits ring louder and higher; the far side is a little quieter.
+                const pace = (Math.abs(b.vx) - 200) / 260;
+                a.sfx(hockey ? 'puck' : 'kick', { gain: (p ? 0.7 : 1) * (0.7 + 0.45 * pace), pitch: pace * 3 });
+                a.burst(b.x, b.y, { color: hockey ? ['#e9fbff', '#9fd0e0'] : ['#fff6dc', '#cfe8b0'], count: 3 + Math.round(pace * 7),
+                  speed: 60 + pace * 120, life: 0.25, size: 2, angle: direction > 0 ? 0 : Math.PI, spread: 1.6 });
+                if (pace > 0.8) a.shake(2, 0.1);
+                if (!p) a.buzz(pace > 0.8 ? 'heavy' : 'commit');
               }
             }
           if (b.x < 0 || b.x > 600) {
@@ -358,6 +401,7 @@ for (const id of [37, 41])
             else {
               b.vx *= -1;
               b.x = clamp(b.x, 1, 599);
+              rail();
             }
           }
         },
@@ -504,17 +548,40 @@ arcade(
       last = a.time;
       mySwing = a.time + 0.25;
       cool(a.keys()[n]);
+      // The glove lands as the arm reaches out (about 60 ms into the swing).
+      const gy = n ? 218 : 188;
       if (n !== aiGuard) {
         hp[1] -= 2;
         a.status(gloves[n] + ' 적중');
-      } else a.status('상대 가드');
+        const ko = hp[1] <= 0;
+        a.sfx('punch', { gain: ko ? 1.3 : 1, pitch: n ? -2 : 0, delay: 0.05 });
+        a.burst(345, gy, { color: ['#fff6dc', '#ffd27a', red], count: ko ? 30 : 12, speed: ko ? 240 : 150, life: 0.35, angle: 0, spread: 2 });
+        a.shake(ko ? 10 : 4, ko ? 0.35 : 0.14);
+        a.hitStop(ko ? 0.2 : 0.05);
+        a.buzz(ko ? 'capture' : 'heavy');
+        theirs.classList.remove('hurt');
+        void theirs.offsetWidth;
+        theirs.classList.add('hurt');
+      } else {
+        a.status('상대 가드');
+        a.sfx('block', { delay: 0.05 });
+        a.burst(335, gy, { color: '#cfe2d6', count: 5, speed: 80, life: 0.22, angle: Math.PI, spread: 1.6 });
+        a.buzz('commit');
+      }
       aiGuard = n;
       info();
       if (hp[1] <= 0) {
         done = true;
         sync();
+        knockout();
         a.finish('나 · KO 승리');
       }
+    }
+    // KO: the bell rings the fight off before the result jingle.
+    function knockout() {
+      a.sfx('thud', { gain: 1.2, pitch: -4, delay: 0.12 });
+      a.seq('bell', 3, { step: 0.16, gain: 0.8, fall: 0.85, delay: 0.25 });
+      a.flash('#fff6dc', 0.25);
     }
     function cool(el) {
       if (!el) return;
@@ -528,6 +595,8 @@ arcade(
       start();
       guard = 1 - guard;
       a.status(gloves[guard] + ' 가드');
+      // Gloves shift height: a short cloth rustle, higher when they go up.
+      a.sfx('swoosh', { gain: 0.45, pitch: guard ? -3 : 3, rate: 1.4 });
       sync();
     });
     guardKey.setAttribute('aria-label', '가드 높이 전환');
@@ -541,14 +610,33 @@ arcade(
           tell = random(2);
           strike = a.time + 0.65;
           a.status('상대 ' + gloves[tell] + ' 펀치 준비');
+          // The wind-up is heard as well as seen: a soft rising cue, low or high.
+          a.sfx('swoosh', { gain: 0.4, pitch: tell ? -5 : 2 });
           sync();
         }
         if (strike && a.time >= strike) {
           aiSwing = a.time + 0.27;
+          const gy = tell ? 218 : 188;
           if (guard !== tell || a.time - last < 0.22) {
             hp[0] -= 2;
             a.status('상대 펀치 적중');
-          } else a.status('가드 성공');
+            const ko = hp[0] <= 0;
+            a.sfx('punch', { gain: ko ? 1.2 : 0.85, pitch: -3, delay: 0.05 });
+            a.burst(255, gy, { color: ['#ff9a80', '#fff6dc'], count: ko ? 26 : 10, speed: ko ? 220 : 140, life: 0.35, angle: Math.PI, spread: 2 });
+            a.shake(ko ? 12 : 6, ko ? 0.4 : 0.2);
+            a.hitStop(ko ? 0.2 : 0.06);
+            a.flash('#c4513d', 0.16);
+            a.buzz('heavy');
+            mine.classList.remove('hurt');
+            void mine.offsetWidth;
+            mine.classList.add('hurt');
+          } else {
+            a.status('가드 성공');
+            a.sfx('block', { gain: 1.1, delay: 0.05 });
+            a.burst(268, gy, { color: ['#8fe0b0', '#fff6dc'], count: 7, speed: 100, life: 0.25, angle: 0, spread: 1.6 });
+            a.shake(2, 0.1);
+            a.buzz('commit');
+          }
           info();
           strike = 0;
           ready = a.time + 0.55 + Math.random() * 0.55;
@@ -557,6 +645,7 @@ arcade(
           if (hp[0] <= 0) {
             done = true;
             sync();
+            knockout();
             a.finish('상대 · KO 승리');
           }
         }
@@ -708,9 +797,13 @@ arcade(
       speed = batting ? (fast ? 1.45 : 0.78) : 0.75 + Math.random() * 0.55;
       cpuSwing = plateTime + (Math.random() - 0.5) * (fast ? 0.58 : 0.45);
       note = batting ? '상대 타석' : '공을 보고 스윙하세요';
+      // The pitcher's arm: a faster ball cuts the air higher and louder.
+      a.sfx('swoosh', { gain: batting ? 0.55 + 0.25 * (speed - 0.78) : 0.45, pitch: (speed - 1) * 6 });
+      if (batting) a.buzz('commit');
       info();
     }
-    function swing() {
+    // looked: the batter let the ball go by without swinging.
+    function swing(looked = false) {
       if (pitch < 0) {
         if (!batting) start();
         return;
@@ -718,16 +811,24 @@ arcade(
       const timing = pitch - plateTime;
       const accuracy = Math.abs(timing * 355);
       contactAt = a.time;
-      if (accuracy <= 43 && typeof cardAudio !== 'undefined') cardAudio.cue('bat');
       pitch = -1;
+      // The batting side's events are mine at full level; the opponent's are softer.
+      const level = batting ? 0.75 : 1;
       if (accuracy > 43) {
         strikes++;
         note = '스트라이크';
+        // Bat through empty air, then the ball pops into the catcher's mitt.
+        if (!looked) a.sfx('swoosh', { gain: 0.7 * level, pitch: -2 });
+        a.sfx('thud', { gain: 0.9 * level, pitch: 3, delay: looked ? 0 : 0.08 });
         if (strikes === 3) {
           outs++;
           strikes = 0;
           note = '삼진 아웃';
+          // A strikeout of mine is a groan; striking out the opponent is a small cheer.
+          if (batting) a.seq('spark', 3, { step: 0.07, rise: 4, gain: 0.6, delay: 0.16 });
+          else a.sfx('miss', { gain: 0.7, delay: 0.16 });
         }
+        if (!batting && !looked) a.buzz('tap');
       } else {
         const steps = accuracy < 6 ? 4 : accuracy < 15 ? 2 : 1;
         note = steps === 4 ? '홈런' : steps === 2 ? '2루타' : '안타';
@@ -736,11 +837,31 @@ arcade(
         play = { start: a.time, duration: .78 + steps*.17, steps, runners,
           x: clamp(300 - timing * 1540, 60, 540), y: 172 - steps*25 };
         bases = [0, 0, 0];
+        let scored = 0;
         runners.forEach((v, i) => {
           if (!v) return;
-          if (i + steps >= 4) runs[batting]++;
-          else bases[i + steps - 1] = 1;
+          if (i + steps >= 4) {
+            runs[batting]++;
+            scored++;
+          } else bases[i + steps - 1] = 1;
         });
+        // Crack of the bat, louder for a longer hit; a home run freezes the frame and shakes it.
+        const homer = steps === 4;
+        a.sfx('bat', { gain: level * (homer ? 1.3 : steps === 2 ? 1.1 : 0.95), pitch: homer ? 2 : 0 });
+        a.burst(300, 268, { color: ['#fff6dc', '#f9eac9', '#c19a6e'], count: homer ? 24 : 8 + steps * 3, speed: homer ? 220 : 140,
+          life: 0.35, angle: -Math.PI / 2, spread: 2.2 });
+        a.shake(homer ? 7 : steps * 1.5, homer ? 0.3 : 0.14);
+        if (homer) {
+          a.hitStop(0.14);
+          a.flash('#fff6dc', 0.18);
+        }
+        if (!batting) {
+          a.buzz(homer ? 'capture' : 'heavy');
+          a.sfx('cheer', { gain: homer ? 1.1 : 0.6, delay: 0.12 });
+        } else if (homer) a.sfx('miss', { gain: 0.6, delay: 0.25 });
+        // Each run crosses the plate as the runners arrive: a rising chime per run.
+        if (scored)
+          a.seq('chime', scored, { step: 0.14, rise: 3, gain: batting ? 0.5 : 0.8, delay: play.duration * 0.9 });
       }
       shout = { text: note, good: (note === '홈런' || note === '2루타' || note === '안타') !== !!batting, t: a.time };
       if (outs === 3) {
@@ -757,6 +878,8 @@ arcade(
         batting = 1 - batting;
         outs = strikes = 0;
         bases = [0, 0, 0];
+        // Side retired.
+        a.sfx('buzzer', { gain: 0.6, delay: 0.35 });
         note = batting ? '공수 교대 · 구속을 선택하세요' : '공수 교대 · 공격 차례';
       }
       info();
@@ -790,7 +913,7 @@ arcade(
       step(dt) {
         if (pitch >= 0) {
           pitch += dt * speed;
-          if ((batting && pitch >= cpuSwing) || pitch > 1.48) swing();
+          if ((batting && pitch >= cpuSwing) || pitch > 1.48) swing(!batting);
         }
         if (play && a.time - play.start >= play.duration) play = null;
       },
@@ -815,8 +938,16 @@ arcade(
       v = 0.03,
       skid = 0,
       recover = false;
+    // The motor purrs faster and higher with speed; hum is the time to the next purr.
+    let hum = 0;
+    const lap = () => Math.min(3, Math.floor(s) + 1),
+      rival = () => Math.min(3, Math.floor(cpu) + 1);
     function toggle() {
       fast = !fast;
+      // Lights out on the first press; afterwards the throttle revs up or winds down.
+      if (!go) a.sfx('go', { gain: 0.8 });
+      a.sfx('engine', fast ? { gain: 0.85, pitch: 5 } : { gain: 0.5, pitch: -5 });
+      a.buzz('commit');
       go = true;
       recover = false;
       a.status(fast ? '가속 중 · 커브 전에 감속' : '감속 중');
@@ -848,11 +979,35 @@ arcade(
             fast = false;
             recover = true;
             a.status('미끄러짐 · 다시 가속하세요');
+            // Tyres hiss off the slot, then the car knocks against the rail.
+            const angle = s * Math.PI * 2,
+              cx = 300 + 225 * Math.cos(angle),
+              cy = 180 + 100 * Math.sin(angle);
+            a.sfx('ice', { gain: 0.9, rate: 1.6 });
+            a.sfx('thud', { gain: 1.1, pitch: -2, delay: 0.14 });
+            a.burst(cx, cy, { color: ['#ff8a6b', '#fff6dc', '#c8c2b0'], count: 16, speed: 170, life: 0.4 });
+            a.shake(7, 0.28);
+            a.hitStop(0.08);
+            a.buzz('heavy');
             sync();
           }
         }
+        const laps = [lap(), rival()];
         s += v * dt;
         cpu += (0.103 - 0.018 * Math.cos(cpu * 4 * Math.PI)) * dt;
+        if (skid <= 0 && (hum -= dt) <= 0) {
+          const k = (v - 0.052) / 0.148;
+          a.sfx('engine', { gain: 0.16 + 0.22 * k, pitch: -4 + 9 * k });
+          hum = 0.46 - 0.2 * k;
+        }
+        // A lap of mine rings the bell at the line (twice for the last lap); the rival's is a quiet beep.
+        if (lap() > laps[0]) {
+          if (lap() === 3) a.seq('bell', 2, { step: 0.14, gain: 0.85 });
+          else a.sfx('bell', { gain: 0.75 });
+          a.burst(535, 185, { color: [gold, '#fff6dc', '#22262a'], count: 14, speed: 150, life: 0.45 });
+          a.buzz('commit');
+        }
+        if (rival() > laps[1]) a.sfx('beep', { gain: 0.4, pitch: -3 });
         a.score(
           '나 ' +
             Math.min(3, Math.floor(s) + 1) +
@@ -965,7 +1120,12 @@ arcade(
       bite = 0,
       note = '수면을 터치해 던지세요',
       catchFx = null,
-      late = false;
+      late = false,
+      nibbled = false;
+    // Water drops thrown up at the float.
+    const spray = (n, speed) =>
+      a.burst(...a.above(at.x, at.y, 4), { color: ['#e9fbff', '#9fd6e0', '#fff6dc'], count: n, speed, life: 0.4, size: 2.2,
+        angle: a.turned() ? 0 : -Math.PI / 2, spread: 2.4 });
     function cast(pt) {
       if (phase === 'idle') {
         at = pt;
@@ -973,10 +1133,35 @@ arcade(
         count++;
         bite = a.time + 1.3 + Math.random() * 3;
         note = '찌를 지켜보세요';
+        nibbled = false;
+        // The line whips out, then the float plops onto the water.
+        a.sfx('swoosh', { gain: 0.8 });
+        a.sfx('plop', { gain: 0.8, delay: 0.12 });
+        spray(5, 70);
+        a.buzz('commit');
       } else {
         const ok = phase === 'bite';
         const fish = ok ? 300 + random(1700) : 0;
         weight += fish;
+        if (ok) {
+          // Reel clicks, then the fish breaks the surface: bigger fish, more clicks and a bigger splash.
+          const big = fish / 2000;
+          a.seq('reel', 3 + Math.round(big * 4), { step: 0.06, rise: 1, gain: 0.7 });
+          a.sfx('splash', { gain: 0.7 + 0.5 * big, delay: 0.28 });
+          a.sfx(fish >= 1500 ? 'crown' : 'chime', { gain: 0.8, delay: 0.42 });
+          spray(10 + Math.round(big * 16), 120 + big * 100);
+          a.shake(2 + big * 4, 0.2);
+          if (fish >= 1500) a.hitStop(0.08);
+          a.buzz(fish >= 1500 ? 'capture' : 'heavy');
+        } else if (late) {
+          // The fish got away: a flick of the tail.
+          a.sfx('splash', { gain: 0.4, pitch: 3 });
+          a.sfx('miss', { gain: 0.6, delay: 0.1 });
+        } else {
+          // An early strike jerks an empty line.
+          a.sfx('swoosh', { gain: 0.6, pitch: 3 });
+          a.sfx('miss', { gain: 0.6, delay: 0.1 });
+        }
         // A miss says whether the strike came too early or too late.
         note = ok
           ? fish + 'g 낚았습니다'
@@ -986,7 +1171,11 @@ arcade(
         catchFx = { ...at, text: ok ? '+' + fish + 'g' : late ? '놓침' : '너무 일찍!', ok, t: a.time };
         phase = 'idle';
         late = false;
-        if (count === 8) a.finish('낚시 종료 · 총 ' + (weight / 1000).toFixed(2) + 'kg');
+        if (count === 8) {
+          a.finish('낚시 종료 · 총 ' + (weight / 1000).toFixed(2) + 'kg');
+          // No winner here: a closing flourish instead of the result jingle.
+          a.seq('chime', 4, { step: 0.09, rise: 4, gain: 0.7, delay: 0.6 });
+        }
       }
       a.status(note);
       a.score(count + ' / 8회　' + (weight / 1000).toFixed(2) + 'kg');
@@ -1004,9 +1193,20 @@ arcade(
     return {
       tap: cast,
       step() {
+        // A fish noses the float just before it bites.
+        if (phase === 'wait' && !nibbled && a.time >= bite - 0.55) {
+          nibbled = true;
+          a.sfx('plop', { gain: 0.3, pitch: 6 });
+        }
         if (phase === 'wait' && a.time >= bite) {
           phase = 'bite';
           a.status('지금 챔질!');
+          // The float is pulled under: a deep plop and a jolt in the hand.
+          a.sfx('plop', { gain: 1, pitch: -5 });
+          a.sfx('splash', { gain: 0.45, delay: 0.05 });
+          spray(8, 90);
+          a.shake(2, 0.12);
+          a.buzz('heavy');
           sync();
         }
         if (phase === 'bite' && a.time > bite + 0.92) {
@@ -1119,6 +1319,11 @@ for (const [id, team] of [
         shoot(b, pt, 265);
         u.angle = Math.atan2(b.vy, b.vx);
         shots.push(b);
+        // Muzzle pop: mine loudest, a teammate's softer, the opponents' softer still.
+        a.sfx('shot', { gain: u === me ? 1 : u.p ? 0.5 : 0.65, pitch: u.p ? -2 : 0 });
+        a.burst(u.x + Math.cos(u.angle) * 24, u.y + Math.sin(u.angle) * 24, { color: ['#fff6dc', b.color], count: 4, speed: 90,
+          life: 0.18, size: 2, angle: u.angle, spread: 0.9 });
+        if (u === me) a.buzz('commit');
       }
       const reloading = () => a.reject('재장전 중 · 잠깐 뒤에 쏘세요');
       function tap(pt) {
@@ -1132,6 +1337,8 @@ for (const [id, team] of [
           target = pt;
           if (blocks.some((b) => dist(b, pt) < b.r + 13))
             a.reject('바위·타이어 위로는 못 가요 · 앞에서 멈춰요');
+          // Move order: the little motor revs.
+          else a.sfx('engine', { gain: 0.55, pitch: -2 });
         }
       }
       a.button('가까운 상대에 발사', () => {
@@ -1182,18 +1389,31 @@ for (const [id, team] of [
               if (splats.length > 24) splats.shift();
               scores[b.p]++;
               a.score(scores.join(' : '));
+              // Paint bursts on the hit tank; being hit myself shakes the table and the hand.
+              a.burst(hit.x, hit.y, { color: [b.color, '#fff6dc'], count: hit === me ? 22 : 16, speed: 170, life: 0.4, size: 3 });
+              if (hit === me) {
+                a.sfx('splat', { gain: 1.1, pitch: -2 });
+                a.shake(6, 0.24);
+                a.flash(red, 0.14);
+                a.buzz('heavy');
+              } else if (!b.p) {
+                a.sfx('splat', { gain: 1 });
+                a.seq('spark', 2, { step: 0.07, rise: 5, gain: 0.55, delay: 0.08 });
+                a.shake(3, 0.14);
+              } else {
+                a.sfx('splat', { gain: 0.75, pitch: -1 });
+                a.shake(2, 0.1);
+              }
               Object.assign(hit, { x: hit.p ? 520 : 70, y: 70 + random(220) });
               if (hit === me) target = { ...me };
             }
-            if (
-              hit ||
-              b.x < 0 ||
-              b.x > 600 ||
-              b.y < 0 ||
-              b.y > 360 ||
-              blocks.some((t) => dist(t, b) < t.r)
-            )
-              shots.splice(i, 1);
+            const cover = !hit && blocks.some((t) => dist(t, b) < t.r);
+            // A shot stopped by a rock or tyre: a dull knock and a small smear.
+            if (cover) {
+              a.sfx('thud', { gain: 0.4, pitch: 2 });
+              a.burst(b.x, b.y, { color: b.color, count: 5, speed: 70, life: 0.25, size: 2 });
+            }
+            if (hit || cover || b.x < 0 || b.x > 600 || b.y < 0 || b.y > 360) shots.splice(i, 1);
             if (Math.max(...scores) >= (team ? 8 : 5)) {
               a.finish((scores[0] > scores[1] ? '우리 팀' : '상대 팀') + ' 승리');
               break;
@@ -1288,7 +1508,8 @@ arcade(
   (a) => {
     let n = 0,
       points = 0,
-      hit = null;
+      hit = null,
+      streak = 0;
     const hud = a.hud('shots');
     hud.innerHTML =
       '<p class="tally"><b>0</b><span>점</span><small>남은 20발</small></p>' +
@@ -1324,6 +1545,26 @@ arcade(
       const got = d < 9 ? 5 : d < 20 ? 3 : d < 30 ? 1 : 0;
       points += got;
       hit = { ...pt, t: a.time, got };
+      // Crack of the gun, then the target answers. A run of hits climbs in pitch.
+      streak = got ? streak + 1 : 0;
+      const climb = Math.min(6, streak - 1);
+      a.sfx('shot', { gain: 0.9 });
+      if (got === 5) {
+        a.sfx('tink', { gain: 1, pitch: climb, delay: 0.04 });
+        a.sfx('pop', { gain: 1, pitch: climb, delay: 0.05 });
+        a.burst(near.x, near.y, { color: [gold, '#fff6dc', red], count: 20, speed: 180, life: 0.45 });
+        a.hitStop(0.05);
+        a.shake(3, 0.14);
+        a.buzz('capture');
+      } else if (got) {
+        a.sfx('pop', { gain: got === 3 ? 0.95 : 0.75, pitch: climb + (got === 3 ? 0 : -3), delay: 0.04 });
+        a.burst(pt.x, pt.y, { color: [cream, red], count: got === 3 ? 10 : 6, speed: 120, life: 0.3 });
+        a.buzz(got === 3 ? 'heavy' : 'commit');
+      } else {
+        // Into the backboard.
+        a.sfx('thud', { gain: 0.45, pitch: 2, delay: 0.04 });
+        a.burst(pt.x, pt.y, { color: '#c8b08a', count: 4, speed: 60, life: 0.25, size: 1.8 });
+      }
       const pip = pips.children[n - 1];
       if (pip) pip.className = 'p' + got;
       tally.textContent = points;
@@ -1337,7 +1578,14 @@ arcade(
       lastText.textContent = got === 5 ? '정중앙 +5' : got ? '+' + got : '빗나감';
       a.status(got === 5 ? '정중앙! +5' : got ? '명중 +' + got : '빗나감 · 가운데를 노려요');
       a.score(points + '점 · 남은 ' + (20 - n) + '발');
-      if (n === 20) a.finish('사격 종료 · ' + points + '점');
+      tally.classList.remove('bump');
+      void tally.offsetWidth;
+      if (got) tally.classList.add('bump');
+      if (n === 20) {
+        a.finish('사격 종료 · ' + points + '점');
+        // No winner here: a closing flourish instead of the result jingle.
+        a.seq('chime', 4, { step: 0.09, rise: 4, gain: 0.7, delay: 0.5 });
+      }
     }
     a.button('조준점에 발사', () => fire(a.aim));
     a.status('움직이는 과녁을 터치하세요');

@@ -181,11 +181,31 @@ html[data-table="world"] #surface .piece.refused:not(.board-grid .cell) {
 html[data-table="world"] #surface .piece.movable[data-table-pressed] { translate: 0 -3px; }
 /* An AI is playing: my cards stay visible but step back a little. */
 html[data-table="world"] #surface :is(.hand, .ring-pen).waiting > .piece { filter: saturate(0.8) brightness(0.84); }
-/* A card that just arrived on a pile drops in from above (none under reduced motion). */
-html[data-table="world"] .landed { animation: ww-card-land 0.32s ease-out; }
+/* A card that just arrived on a pile comes in from the side that played it (--land-y: mine
+   from the hand below, the opponents' from the seats above), lands a touch large and settles.
+   Nothing here runs under reduced motion (the shared rule in ww-fit-core.css stops it). */
+html[data-table="world"] .landed { animation: ww-card-land 0.22s cubic-bezier(0.2, 0.8, 0.3, 1); }
 @keyframes ww-card-land {
-  from { translate: 0 -16px; opacity: 0.35; }
-  to { translate: 0 0; opacity: 1; }
+  0% { translate: 0 var(--land-y, -16px); scale: 1.12; opacity: 0.4; }
+  70% { translate: 0 0; scale: 0.97; opacity: 1; }
+}
+/* The fan of a multi-card play arrives card by card. */
+html[data-table="world"] .trick-fan.landed { animation: none; }
+html[data-table="world"] .trick-fan.landed > .piece { animation: ww-card-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+html[data-table="world"] .trick-fan.landed > .piece:nth-child(2) { animation-delay: 50ms; }
+html[data-table="world"] .trick-fan.landed > .piece:nth-child(3) { animation-delay: 100ms; }
+html[data-table="world"] .trick-fan.landed > .piece:nth-child(4) { animation-delay: 150ms; }
+html[data-table="world"] .sevens-run .run-card.recent { animation: ww-card-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); }
+/* The opening deal: each card slides up from the deck, 45 ms after the one before. */
+html[data-table="world"] #surface .dealt { animation: ww-card-deal 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) calc(300ms + var(--deal-i, 0) * 45ms) backwards; }
+@keyframes ww-card-deal {
+  0% { translate: 0 -34px; scale: 0.8; opacity: 0; }
+}
+/* A card just drawn into my hand slides in from the deck above it. */
+html[data-table="world"] #surface .drawn { animation: ww-card-drawn 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) var(--draw-delay, 0ms) backwards; }
+@keyframes ww-card-drawn {
+  0% { translate: 0 -40px; scale: 0.85; opacity: 0; }
+  70% { opacity: 1; }
 }
 
 /* ---------- Primary action, under the thumb ---------- */
@@ -307,6 +327,30 @@ html[data-table="world"] .lane-range {
   white-space: nowrap;
 }
 
+@media (orientation: portrait) {
+  /* Portrait: one lane per row across the full width, on a 13-slot rail (A at the left, the 7
+     in the middle, K at the right), so a full lane stays readable and a card always lands in
+     the same place. The free height of the table pays for it. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-table .suit-lanes { grid-template-columns: minmax(0, 1fr); gap: 5px; width: 100%; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-table .suit-lane {
+    flex-direction: row;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    background: #0a1c1633;
+    box-shadow: inset 0 0 0 1px #f3dfae26;
+  }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-table .lane-cards { flex: 1 1 auto; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-run { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 1px; min-height: 38px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface .sevens-run .run-card { grid-column: var(--r); grid-row: 1; height: 38px; font-size: 13px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-run .run-empty { grid-column: 5 / 10; grid-row: 1; text-align: center; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-table .lane-range { flex: none; width: 3.4em; text-align: right; }
+  /* A long hand takes two rows of smaller cards instead of three, so the lanes keep their room. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface > .sevens-hand:has(> :nth-child(11)) { --hand-card: clamp(42px, 12.2vw, 56px); gap: 6px 5px; }
+}
+/* Run cards never drop under 12 px (the shared clamp reaches 11 px on narrow views). */
+html[data-table="world"] #surface .sevens-run .run-card { font-size: clamp(12px, 1.8vw, 16px); }
+
 /* ---------- 26 Speed ---------- */
 html[data-table="world"] .speed-table { flex-direction: row; align-items: center; gap: clamp(16px, 7vw, 40px); }
 /* Piles keep their place: one-line captions, tops aligned, only the landing card moves. */
@@ -364,6 +408,13 @@ html[data-table="world"] .war-slot .won { filter: drop-shadow(0 0 9px #ffd25ecc)
 html[data-table="world"] .war-slot .lost { filter: saturate(0.6) brightness(0.78); }
 html[data-table="world"] .war-slot .tie { outline: 3px dashed #f0c27a; outline-offset: 2px; border-radius: 7px; }
 html[data-table="world"] .war-table .pot { color: #ffd6a0; font: 700 14px/1.3 system-ui, sans-serif; }
+
+@media (orientation: portrait) {
+  /* Portrait has height to spare: larger battle cards, and the one action is a wide bar
+     under the thumb. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="28"] .war-table { --pile-card: clamp(80px, 28vw, 120px); gap: 22px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="28"] .card-actions button { width: min(100%, 300px); min-height: 56px; }
+}
 
 /* ---------- 29 Takoyaki ---------- */
 html[data-table="world"] body[data-game="29"] #surface { gap: 6px; }
@@ -693,7 +744,12 @@ html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game=
   background: linear-gradient(#24584b, #143c33);
   box-shadow: inset 0 1px #fff3c86b, 0 3px 0 #5d4528, 0 8px 18px #000a;
   font-weight: 700;
-  animation: ww-card-land 0.32s ease-out;
+  /* Scale and opacity only: the plaque's own translate centres it and must not be animated. */
+  animation: ww-card-result 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@keyframes ww-card-result {
+  0% { scale: 0.9; opacity: 0; }
+  65% { scale: 1.04; opacity: 1; }
 }
 /* The status pill (and its red refusal state) stays inside the felt's rounded edge. */
 html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game="25"], [data-game="26"], [data-game="27"], [data-game="28"], [data-game="29"], [data-game="30"]) #status { margin-left: 0; }

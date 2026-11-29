@@ -175,6 +175,16 @@ html[data-table="world"] body[data-game="47"] .ballwell .cell.ghost {
   border-radius: 50%;
 }
 
+/* The glass is the cell's own background here (no ::before), so the shared one-shot motion runs
+   on the cell: dropped and sent balls fall in from above the well. */
+html[data-table="world"] body[data-game="47"] .board-grid.ballwell .cell.fx-slide {
+  animation: ww-fx-slide 0.2s cubic-bezier(0.3, 0, 0.6, 1) var(--fx-delay, 0s) backwards;
+}
+html[data-table="world"] body[data-game="47"] .board-grid.ballwell .cell.fx-land {
+  animation: ww-fx-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards;
+}
+html[data-table="world"] body[data-game="47"] .sixball-next .ball.fx-flip { animation: ww-fx-flip 0.2s ease-out backwards; }
+
 /* Drop row: one chip under each column gap. The chip is the visual cue; the button's ::before
    is the real target, a strip over the whole well, one column pitch wide. The chip stays
    unpositioned (no transform, filter or translate) so the strip always measures from the frame. */

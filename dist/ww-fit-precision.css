@@ -289,3 +289,39 @@ html[data-table="world"] #surface:has(> .arena.pv-square) > .pv-tally {
 }
 /* the scoreboard carries the numbers, so the rail gives the turn line its full width */
 html[data-table="world"] .desk:has(#surface > .arena.pv-square) #score { display: none; }
+
+/* Bowling and curling on a portrait phone (.pv-lane): the lane stays 5:3, so it sits low with its
+   keys under the thumb, and the felt above carries a scoreboard: the bowling sheet, the curling tally. */
+.pv-sheet { display: none; }
+html[data-table="world"] #surface:has(> .arena.pv-lane) { justify-content: flex-end; }
+html[data-table="world"] #surface:has(> .arena.pv-lane) > :is(.pv-tally, .pv-sheet) {
+  display: grid;
+  width: min(100%, 380px);
+  align-self: center;
+  margin-block: auto;
+  padding: 8px;
+  border-radius: 12px;
+  border: 3px solid #7a5534;
+  background:
+    radial-gradient(ellipse at 30% 20%, #ffffff12, #0000 60%),
+    linear-gradient(#2b3a35, #1d2a27);
+  box-shadow: inset 0 0 0 1px #0007, inset 0 2px 6px #0008, 0 1px #e9c99a33, 0 4px 8px #0006;
+}
+html[data-table="world"] #surface:has(> .arena.pv-lane) > .pv-tally { grid-template-columns: 1fr 1fr; gap: 8px; }
+html[data-table="world"] #surface:has(> .arena.pv-lane) > .pv-sheet { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.pv-frame {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px 5px;
+  border-radius: 7px;
+  border: 1px solid #f3e6c626;
+  color: #efe9da;
+  font-variant-numeric: tabular-nums;
+}
+.pv-frame small { font: 700 12px/1.1 system-ui, sans-serif; color: #cbbf9f; }
+.pv-frame span { font: 800 16px/1.2 system-ui, sans-serif; color: #ffe3a4; white-space: pre; letter-spacing: 0.04em; }
+.pv-frame b { font: 800 17px/1.2 system-ui, sans-serif; }
+.pv-frame.is-now { border: 1px dashed #f3cf7a99; background: #f3cf7a14; }
+.pv-frame.is-now small::before { content: "● "; color: #f3cf7a; }
+html[data-table="world"] .desk:has(#surface > .arena.pv-lane) #score { display: none; }

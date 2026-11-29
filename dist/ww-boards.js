@@ -11,6 +11,27 @@ import {
   element,
 } from './ww-core.js';
 const hexDirections = [...orth, [1, -1], [-1, 1]];
+// Sounds this group needs that the shared palette lacks.
+if (typeof cardAudio !== 'undefined' && cardAudio.define) {
+  // A pencil stroke on paper: graphite drag with a soft attack and a short tail.
+  cardAudio.define('scratch', {
+    gain: 1.9,
+    layers: [
+      { src: 'noise', cut: 2800, cutTo: 3800, dur: 0.1, a: 0.02, gain: 0.2, q: 1.6 },
+      { src: 'noise', cut: 1300, dur: 0.07, a: 0.01, gain: 0.07, q: 0.9 },
+    ],
+  });
+  // A handful of glass seeds lifted out of a wooden pit.
+  cardAudio.define('scoop', {
+    gain: 1,
+    layers: [
+      { src: 'noise', cut: 2000, dur: 0.012, gain: 0.12, q: 1.2, rand: 3, rep: 4, gap: 0.019, gapRand: 0.5, fall: 0.85 },
+      { f: 900, to: 700, dur: 0.03, gain: 0.13, rand: 3, rep: 4, gap: 0.019, gapRand: 0.5, fall: 0.85 },
+    ],
+  });
+}
+// Cascades: CSS reads each step's start from --d.
+const stagger = (el, ms) => (el?.style.setProperty('--d', Math.round(ms) + 'ms'), el);
 function connected(board, start, w, h, directions, player) {
   const seen = new Set(start.filter((i) => board[i] === player)),
     queue = [...seen];
@@ -26,7 +47,7 @@ function connected(board, start, w, h, directions, player) {
 // Display helpers. They only dress the cells that stones() drew; the rules stay in the
 // closures below.
 // A finger tap on a cell narrower than this (CSS px) only aims; a second tap places the stone.
-const AIM_BELOW = 32;
+const AIM_BELOW = 40;
 function aimTracker(ui) {
   const state = { touch: false };
   ui.board.addEventListener(
@@ -65,6 +86,7 @@ for (const [id, w, h, k] of [
       // Display state only: the last stone, the winning line and the aimed cell.
       let last = -1,
         winCells = [],
+        winFrom = 0,
         aim = -1;
       const pointer = id === 4 ? null : aimTracker(ui);
       function line(i, p) {
@@ -128,7 +150,12 @@ for (const [id, w, h, k] of [
           cells[last].classList.add('last-move');
           cells[last].style.setProperty('--row', Math.floor(last / w));
         } else grid.classList.add('no-last-move');
-        for (const j of winCells) cells[j]?.classList.add('win');
+        // The winning stones light in order once the last one has landed.
+        winCells.forEach((j, n) => {
+          cells[j]?.classList.add('win');
+          stagger(cells[j], winFrom + n * (id === 7 ? Math.min(40, 500 / winCells.length) : 80));
+        });
+        if (id === 4) grid.classList.add('no-land');
         cells.forEach((cell, i) => {
           const x = i % w,
             y = Math.floor(i / w);
@@ -181,7 +208,7 @@ for (const [id, w, h, k] of [
           grid.classList.add('aiming');
           grid.style.setProperty('--aim-x', aim % w);
           grid.style.setProperty('--aim-y', Math.floor(aim / w));
-          ui.status(where(aim, w) + ' · 한 번 더 누르면 둡니다');
+          ui.status(id === 7 ? '같은 칸을 한 번 더 누르면 둡니다' : where(aim, w) + ' · 한 번 더 누르면 둡니다');
         } else if (mine)
           ui.status(
             id === 4
@@ -204,9 +231,26 @@ for (const [id, w, h, k] of [
             last = landing;
             aim = -1;
             winCells = win ? winning(landing, p) : [];
-            ui.paint(win ? ui.turn : 1 - ui.turn);
-            if (win) ui.victor(p - 1);
-            else if (board.every(Boolean)) ui.victor(-1);
+            if (k) winCells.sort((a, b) => a - b);
+            // A disc slides into the slot, then clacks onto the stack when the fall ends.
+            const fall = id === 4 ? (0.2 + Math.floor(landing / w) * 0.05) * 780 : 0;
+            if (id === 4) {
+              ui.sfx('glide', { gain: 0.45 });
+              ui.sfx('drop', { delay: fall / 1000, gain: 1 + Math.floor(landing / w) * 0.04 });
+            } else ui.sfx('stone');
+            if (!win) {
+              ui.paint(1 - ui.turn);
+              if (board.every(Boolean)) ui.victor(-1);
+              return;
+            }
+            // The line lights up and is heard first; the result follows. The opponent's
+            // reply that paint() schedules is replaced by the result.
+            winFrom = fall + 90;
+            const lit = winFrom + winCells.length * (id === 7 ? Math.min(40, 500 / winCells.length) : 80);
+            ui.sfx('line', { delay: winFrom / 1000 });
+            ui.paint(1);
+            ui.status(p === 1 ? (id === 7 ? '두 변을 이었어요!' : k + '개를 이었어요!') : seats[1] + '이 이었어요');
+            ui.later(() => ui.victor(p - 1), Math.min(1100, lit + 120));
           };
           actions.set(i, {
             weight:
@@ -220,6 +264,9 @@ for (const [id, w, h, k] of [
               if (pointer?.touch && ui.turn === 0 && aim !== i) {
                 pointer.touch = false;
                 aim = i;
+                // Aiming places nothing: a light tick, not the stone.
+                ui.sfx('tick');
+                ui.buzz('tap');
                 ui.paint();
                 return;
               }
@@ -247,6 +294,38 @@ register(
     let last = -1,
       turned = [],
       skipped = 0;
+    // How far each turned disc lies from the placed one: the flips run outward in that order.
+    let rank = new Map();
+    const STEP = 70,
+      FIRST = 110;
+    // Pressing a legal square marks the discs it would turn; lifting or sliding away clears them.
+    let preview = null;
+    const unpreview = () => {
+      preview?.forEach((el) => el.classList.remove('would-flip'));
+      preview = null;
+    };
+    ui.board.addEventListener(
+      'pointerdown',
+      (e) => {
+        unpreview();
+        const cell = e.target.closest?.('.reversi .cell[data-flips]');
+        if (!cell || cell.disabled) return;
+        const cells = cell.parentElement.children;
+        preview = cell.dataset.flips.split(' ').map((j) => cells[j]);
+        preview.forEach((el) => el.classList.add('would-flip'));
+        preview.x = e.clientX;
+        preview.y = e.clientY;
+      },
+      { signal: ui.signal },
+    );
+    ui.board.addEventListener(
+      'pointermove',
+      (e) => {
+        if (preview && Math.hypot(e.clientX - preview.x, e.clientY - preview.y) > 10) unpreview();
+      },
+      { signal: ui.signal },
+    );
+    for (const type of ['pointerup', 'pointercancel']) ui.board.addEventListener(type, unpreview, { signal: ui.signal });
     function moves(p) {
       const result = new Map();
       for (const i of range(64)) {
@@ -273,7 +352,8 @@ register(
     return () => {
       const p = ui.turn + 1,
         actions = new Map();
-      for (const [i, flips] of moves(p))
+      const legal = moves(p);
+      for (const [i, flips] of legal)
         actions.set(i, {
           weight: flips.length + ([0, 7, 56, 63].includes(i) ? 30 : 0),
           play: () => {
@@ -282,11 +362,25 @@ register(
             last = i;
             turned = flips;
             skipped = next === p ? 3 - p : 0;
+            rank = new Map(
+              flips.map((j) => [j, Math.max(Math.abs((j % 8) - (i % 8)), Math.abs((j >> 3) - (i >> 3)))]),
+            );
+            const far = Math.max(...rank.values()),
+              done = FIRST + far * STEP + 200;
+            // The disc goes down, then one flip click per ring outward, climbing in pitch.
+            ui.sfx('stone');
+            ui.seq('flip', far, { step: STEP / 1000, rise: 0.7, delay: FIRST / 1000, gain: Math.min(1.3, 0.8 + flips.length * 0.06) });
+            if (!ui.turn) ui.buzz(flips.length >= 5 ? 'heavy' : 'commit');
+            if (skipped) ui.sfx('check', { delay: (done + 60) / 1000 });
+            ui.hold(done - 380 + (skipped ? 450 : 0));
             ui.paint(next - 1);
+            ui.fx(ui.cell(i), 'land');
+            ui.fx('#score', 'bump', { delay: done - 200 });
             if (!moves(next).size) {
               const a = b.filter((v) => v === 1).length,
                 c = b.filter((v) => v === 2).length;
-              ui.victor(a === c ? -1 : a > c ? 0 : 1);
+              // Nobody can move, so nothing can be tapped while the last flips finish.
+              ui.later(() => ui.victor(a === c ? -1 : a > c ? 0 : 1), done);
             }
           },
         });
@@ -296,9 +390,14 @@ register(
       stones(ui, b, 8, actions, 'reversi');
       const grid = ui.board.querySelector('.board-grid'),
         cells = [...grid.children];
+      grid.classList.add('no-land');
       if (cells[last]) cells[last].classList.add('last-move');
       else grid.classList.add('no-last-move');
-      for (const j of turned) cells[j].classList.add('flipped');
+      for (const j of turned) {
+        cells[j].classList.add('flipped');
+        stagger(cells[j], FIRST - 80 + (rank.get(j) - 1) * STEP);
+      }
+      if (!ui.turn && !ui.ended) for (const [j, flips] of legal) cells[j].dataset.flips = flips.join(' ');
       cells.forEach((cell, i) => {
         if (actions.has(i)) return;
         ui.why(
@@ -327,13 +426,17 @@ register(
     let changed = new Map(),
       note = '',
       noteByAi = false;
+    // The last sowing as a sequence, played once on the next paint: when each seed lands.
+    let sow = null;
     const gems = ['amber', 'emerald', 'sapphire', 'turquoise'];
     return () => {
       const p = ui.turn,
         offset = p * 7,
         store = offset + 6;
       ui.score('나 ' + pits[6] + '  ·  상대 ' + pits[13]);
-      const grid = ui.grid(6, 'mancala');
+      const grid = ui.grid(6, 'mancala'),
+        sowed = sow;
+      sow = null;
       for (const i of [13, ...range(6).map((n) => 12 - n), 6, ...range(6)]) {
         const isStore = i === 6 || i === 13;
         const legal = !isStore && i >= offset && i < store && pits[i] > 0;
@@ -342,7 +445,8 @@ register(
           pits[i],
           legal
             ? () => {
-                const before = pits.slice();
+                const before = pits.slice(),
+                  path = [];
                 let n = pits[i],
                   at = i;
                 pits[i] = 0;
@@ -350,6 +454,7 @@ register(
                   at = (at + 1) % 14;
                   if (at === (store + 7) % 14) continue;
                   pits[at]++;
+                  path.push(at);
                   n--;
                 }
                 let caught = 0;
@@ -359,6 +464,7 @@ register(
                   pits[12 - at] = pits[at] = 0;
                 }
                 const over = [0, 7].some((o) => pits.slice(o, o + 6).every((v) => !v));
+                const swept = over ? pits.reduce((a, v, j) => (j === 6 || j === 13 ? a : a + v), 0) : 0;
                 if (over)
                   for (const o of [0, 7])
                     for (let j = o; j < o + 6; j++) {
@@ -379,8 +485,23 @@ register(
                         ? seats[1] + '이 창고에서 끝나 한 번 더 둡니다'
                         : '창고에서 끝났어요 · 한 번 더 두세요'
                       : '';
+                // One seed after another, as a hand sows them; a long sowing plays faster.
+                const step = Math.min(75, 760 / path.length),
+                  end = 70 + path.length * step;
+                sow = { path, step, end, store, caught, opp: 12 - at, extra: at === store && !over, over };
+                ui.sfx('scoop', { gain: 0.8 });
+                const beats = Math.min(24, path.length);
+                ui.seq('seed', beats, { step: (path.length * step) / beats / 1000, rise: Math.min(0.35, 6 / beats), delay: 0.07 });
+                if (caught) {
+                  ui.sfx('thock', { delay: (end + 40) / 1000 });
+                  ui.seq('seed', Math.min(6, caught + 1), { step: 0.03, rise: 1, delay: (end + 90) / 1000, gain: 0.8 });
+                  if (!p) ui.buzz('capture');
+                } else if (sow.extra) ui.sfx('chime', { delay: (end + 30) / 1000 });
+                if (swept) ui.seq('seed', Math.min(8, swept), { step: 0.035, delay: (end + 80) / 1000, gain: 0.7 });
+                ui.hold(end + (caught ? 300 : 180));
                 ui.paint(at === store ? p : 1 - p);
-                if (over) ui.victor(pits[6] === pits[13] ? -1 : pits[6] > pits[13] ? 0 : 1);
+                // Nobody can sow once the rows are swept, so the result waits for the seeds.
+                if (over) ui.later(() => ui.victor(pits[6] === pits[13] ? -1 : pits[6] > pits[13] ? 0 : 1), Math.min(1100, end + 300));
               }
             : null,
           isStore ? 'pit mancala-store ' + (i === 6 ? 'mine' : 'theirs') : 'pit ' + (i < 6 ? 'mine' : 'theirs'),
@@ -409,6 +530,20 @@ register(
         const bed = isStore ? element('span', 'seeds') : el;
         if (isStore) el.append(bed);
         const seeds = Math.min(isStore ? 18 : 9, pits[i]);
+        // When this pit's seeds of the last sowing land (ms), the newest seed last.
+        const lands = [];
+        if (sowed) {
+          sowed.path.forEach((j, n) => j === i && lands.push(70 + n * sowed.step));
+          if (i === sowed.store) for (let c = 0; c <= sowed.caught && sowed.caught; c++) lands.push(sowed.end + 90 + c * 30);
+          if (sowed.over && isStore) for (let c = 0; c < 4; c++) lands.push(sowed.end + 80 + c * 35);
+          if (pits[i] === 0 || (!isStore && sowed.over)) lands.length = 0;
+          if (lands.length) {
+            count.classList.add('arrive');
+            stagger(count, lands.at(-1) - 60);
+          }
+          if (i === sowed.opp && sowed.caught) ui.fx(el, 'capture', { delay: sowed.end, color: '#e0604a' });
+          if (i === sowed.store && (sowed.extra || sowed.caught)) ui.fx(el, 'glow', { delay: sowed.end + 40 });
+        }
         for (let n = 0; n < seeds; n++) {
           const seed = document.createElement('i'),
             angle = n * 2.4;
@@ -416,6 +551,11 @@ register(
           seed.style.left = (isStore ? 50 : 48) + Math.cos(angle) * radius + '%';
           seed.style.top = (isStore ? 50 : 52) + Math.sin(angle) * radius + '%';
           seed.className = gems[(n + i) % gems.length];
+          const arrival = seeds - 1 - n < lands.length ? lands[lands.length - (seeds - n)] : -1;
+          if (arrival >= 0) {
+            seed.classList.add('arrive');
+            stagger(seed, Math.max(0, arrival - 90));
+          }
           bed.append(seed);
         }
       }
@@ -439,7 +579,8 @@ register(
     // Display state only: who drew each line, the latest line and a line about it.
     const drawnBy = new Map();
     let lastEdge = -1,
-      note = '';
+      note = '',
+      fresh = [];
     const edgesOf = (i) => [i - 1, i + 1, i - side, i + side];
     return () => {
       ui.score('나 ' + scores[0] + '  ·  상대 ' + scores[1]);
@@ -453,11 +594,12 @@ register(
             grid,
             x % 2 ? (owners.has(i) ? (owner ? 'AI' : '나') : '') : '•',
             null,
-            x % 2 ? 'box' + (owners.has(i) ? ' own' + owner : '') : 'dot',
+            x % 2 ? 'box' + (owners.has(i) ? ' own' + owner : '') + (fresh.includes(i) ? ' fresh' : '') : 'dot',
             0,
             x % 2 ? (owners.has(i) ? (owner ? '상대 상자' : '내 상자') : '빈 상자') : '점',
           );
           ui.why(el, '두 점 사이의 점선을 누르세요.');
+          if (fresh.includes(i)) stagger(el, 120 + fresh.indexOf(i) * 90);
           continue;
         }
         const boxes = (x % 2 ? [i - side, i + side] : [i - 1, i + 1]).filter(
@@ -475,18 +617,29 @@ register(
                 drawnBy.set(i, p);
                 lastEdge = i;
                 let got = 0;
+                fresh = [];
                 for (const j of boxes)
                   if (edgesOf(j).every((k) => edges.has(k))) {
                     owners.set(j, p);
                     scores[p]++;
                     got++;
+                    fresh.push(j);
                   }
+                // Graphite on paper; a closed box rings, two at once sparkle.
+                ui.sfx('scratch');
+                if (got) {
+                  ui.sfx(got > 1 ? 'spark' : 'chime', { delay: 0.13 });
+                  if (!p) ui.buzz(got > 1 ? 'heavy' : 'capture');
+                  ui.hold(260);
+                }
                 note =
                   got && owners.size < 9
                     ? (p ? seats[1] + ': 상자를 닫아 한 번 더 긋습니다' : '상자를 닫았어요 · 한 번 더 그으세요')
                     : '';
                 ui.paint(got ? p : 1 - p);
-                if (owners.size === 9) ui.victor(scores[0] > scores[1] ? 0 : 1);
+                if (got) ui.fx('#score', 'bump', { delay: 140 });
+                // Every line is drawn, so nothing can be tapped while the last box rings.
+                if (owners.size === 9) ui.later(() => ui.victor(scores[0] > scores[1] ? 0 : 1), 520);
               },
           (edges.has(i) ? 'ink by' + drawnBy.get(i) + (i === lastEdge ? ' last' : '') : 'guide') +
             (x % 2 ? ' h' : ' v'),
@@ -495,6 +648,7 @@ register(
         );
         if (edges.has(i)) ui.why(el, '이미 그은 선이에요. 점선을 고르세요.');
       }
+      fresh = [];
       if (note && !ui.ended) ui.status(note);
       else if (!ui.turn && !ui.ended) ui.status('내 차례 · 두 점 사이의 점선을 누르세요');
       holdTaps(ui);
@@ -524,6 +678,10 @@ register(
     let rolls = 0,
       values = [],
       hold = new Set();
+    // Display state only: the row armed for writing, the dice in the air, the mark just written.
+    let armed = -1,
+      tumble = new Set(),
+      fresh = null;
     function value(i) {
       const counts = range(6).map((n) => values.filter((v) => v === n + 1).length),
         sum = values.reduce((a, b) => a + b, 0);
@@ -549,6 +707,42 @@ register(
     return () => {
       const p = ui.turn;
       ui.score('나 ' + total(sheets[0]) + '  ·  상대 ' + total(sheets[1]));
+      const rolling = tumble,
+        written = fresh;
+      tumble = new Set();
+      fresh = null;
+      if (p || !rolls) armed = -1;
+      // Writing a score is final, so my first tap only arms the row; a second tap (or the
+      // button under the thumb) writes it. The AI writes at once.
+      const record = (i) => {
+        if (!p && armed !== i) {
+          armed = i;
+          ui.sfx('tick');
+          ui.buzz('tap');
+          ui.paint();
+          return;
+        }
+        const v = value(i),
+          before = upper(sheets[p]);
+        sheets[p][i] = value(i);
+        rolls = 0;
+        values = [];
+        hold = new Set();
+        armed = -1;
+        fresh = { s: p, i, v };
+        // A pencil mark, then how good it was: a Yacht crowns, straights and a full house sparkle.
+        ui.sfx('scratch');
+        ui.sfx(i === 11 && v ? 'crown' : !v ? 'miss' : [8, 9, 10].includes(i) ? 'spark' : 'chime', { delay: 0.1, gain: v ? 1 : 0.8 });
+        if (before < 63 && upper(sheets[p]) >= 63) ui.sfx('coins', { delay: 0.4 });
+        if (!p) ui.buzz(i === 11 && v ? 'heavy' : 'commit');
+        ui.paint(1 - p);
+        ui.fx('#score', 'bump', { delay: 100 });
+        if (Object.keys(sheets[1]).length === names.length) {
+          const a = total(sheets[0]),
+            b = total(sheets[1]);
+          ui.victor(a === b ? -1 : a > b ? 0 : 1);
+        }
+      };
       // Score sheet: both players' columns, the open potential of the player to move.
       const grid = ui.grid(2, 'yacht-sheet');
       names.forEach((n, i) => {
@@ -556,21 +750,8 @@ register(
         const el = ui.button(
           grid,
           n,
-          open
-            ? () => {
-                sheets[p][i] = value(i);
-                rolls = 0;
-                values = [];
-                hold = new Set();
-                ui.paint(1 - p);
-                if (Object.keys(sheets[1]).length === names.length) {
-                  const a = total(sheets[0]),
-                    b = total(sheets[1]);
-                  ui.victor(a === b ? -1 : a > b ? 0 : 1);
-                }
-              }
-            : null,
-          'score-cell' + (open ? ' open' : '') + (open && !value(i) ? ' zero' : ''),
+          open ? () => record(i) : null,
+          'score-cell' + (open ? ' open' : '') + (open && !value(i) ? ' zero' : '') + (open && armed === i ? ' armed' : ''),
           rolls ? value(i) : 0,
           n +
             ' · 나 ' +
@@ -583,7 +764,8 @@ register(
           const live = !recorded && open && p === s;
           return element(
             'span',
-            'mark ' + (s ? 'ai' : 'me') + (recorded ? ' done' : live ? ' potential' : ''),
+            'mark ' + (s ? 'ai' : 'me') + (recorded ? ' done' : live ? ' potential' : '') +
+              (written?.s === s && written.i === i ? ' fresh' : ''),
             recorded ? sheets[s][i] : live ? value(i) : '–',
           );
         };
@@ -616,13 +798,17 @@ register(
           rolls < 3 && !p
             ? () => {
                 hold.has(i) ? hold.delete(i) : hold.add(i);
+                // Setting a die aside is a selection, not a roll.
+                ui.sfx(hold.has(i) ? 'tick' : 'untick');
+                ui.buzz('tap');
                 ui.paint();
               }
             : null,
-          'die face-' + v + (hold.has(i) ? ' selected held' : ''),
+          'die face-' + v + (hold.has(i) ? ' selected held' : '') + (rolling.has(i) ? ' tumble' : ''),
           0,
           '주사위 ' + v + (hold.has(i) ? ' 보관 중' : ''),
         );
+        if (rolling.has(i)) stagger(el, 110 + [...rolling].indexOf(i) * 45);
         if (rolls >= 3 && !p) ui.why(el, '세 번 다 굴렸어요. 점수 칸을 골라 기록하세요.');
       });
       const bar = ui.row();
@@ -630,27 +816,38 @@ register(
       if (rolls < 3)
         ui.button(
           bar,
-          '굴리기 ' + (3 - rolls) + '회',
+          armed >= 0 ? '다시 ' + (3 - rolls) + '회' : '굴리기 ' + (3 - rolls) + '회',
           () => {
             values = range(5).map((i) => (hold.has(i) ? values[i] : 1 + random(6)));
             rolls++;
+            // The cup rattles, then the dice tumble out and knock onto the felt.
+            tumble = new Set(range(5).filter((i) => !hold.has(i)));
+            armed = -1;
+            ui.sfx('shake', { gain: 0.8 });
+            ui.seq('die', Math.min(3, tumble.size), { step: 0.07, delay: 0.3 });
+            // Leave the AI's dice on the felt long enough to read.
+            if (p) ui.hold(450);
             ui.paint();
           },
-          'primary roll',
+          'primary roll' + (armed >= 0 ? ' again' : ''),
           rolls ? 1 : 100,
         );
-      else
+      if (armed >= 0)
+        ui.button(bar, names[armed] + ' ' + value(armed) + '점 기록', () => record(armed), 'primary record');
+      else if (rolls >= 3)
         ui.why(
           ui.button(bar, '점수 칸을 고르세요', null, 'primary roll spent'),
           '굴리기 세 번을 다 썼어요. 점수 칸을 고르세요.',
         );
       if (!p && !ui.ended)
         ui.status(
-          !rolls
-            ? '내 차례 · 굴리기를 누르세요'
-            : rolls < 3
-              ? '보관할 주사위나 점수 칸을 고르세요'
-              : '내 차례 · 점수 칸을 고르세요',
+          armed >= 0
+            ? names[armed] + ' ' + value(armed) + '점 · 한 번 더 누르면 기록합니다'
+            : !rolls
+              ? (written?.s ? seats[1] + ' ' + names[written.i] + ' ' + written.v + '점 · ' : '내 차례 · ') + '굴리기를 누르세요'
+              : rolls < 3
+                ? '보관할 주사위나 점수 칸을 고르세요'
+                : '내 차례 · 점수 칸을 고르세요',
         );
       holdTaps(ui);
     };
@@ -669,7 +866,12 @@ register(
     const filled = () => guess.filter((x) => x !== null).length;
     // Display state only: every guess with its pins, and whether the code is shown.
     const log = [];
-    let open = false;
+    let open = false,
+      dropped = -1,
+      checked = false;
+    // When the pins of a guess go in (ms): after the gems are set, one every 120 ms.
+    const PIN = 180,
+      PIN_STEP = 120;
     const peg = (x, cls = '') => element('i', 'peg ' + (x === undefined ? 'hole' : 'gem' + x) + cls);
     return () => {
       ui.score(Math.min(10, history.length + 1) + ' / 10');
@@ -679,16 +881,25 @@ register(
       code.setAttribute('aria-label', open ? '정답 ' + answer.map((x) => colors[x]).join(' · ') : '숨겨진 암호');
       code.append(element('b', '', open ? '정답' : '암호'));
       const codePegs = element('span', 'pegs');
-      for (const x of answer) codePegs.append(open ? peg(x) : element('i', 'peg cover', '?'));
+      answer.forEach((x, j) => {
+        const el = open ? peg(x) : element('i', 'peg cover', '?');
+        if (open) stagger(el, PIN + 4 * PIN_STEP + j * 90);
+        codePegs.append(el);
+      });
       code.append(codePegs, element('span', 'keys'));
       record.append(code);
       for (const n of range(10)) {
         const row = log[n],
           now = !row && n === log.length && !open;
-        const line = element('div', 'peg-line' + (now ? ' now' : '') + (row ? ' done' : ''));
+        const newest = checked && row && n === log.length - 1;
+        const line = element('div', 'peg-line' + (now ? ' now' : '') + (row ? ' done' : '') + (newest ? ' fresh' : ''));
         line.append(element('b', '', n + 1));
         const pegs = element('span', 'pegs');
-        for (const j of range(4)) pegs.append(peg(row ? row.guess[j] : now ? (guess[j] ?? undefined) : undefined));
+        for (const j of range(4)) {
+          const el = peg(row ? row.guess[j] : now ? (guess[j] ?? undefined) : undefined);
+          if (newest) stagger(el, j * 35);
+          pegs.append(el);
+        }
         const keys = element('span', 'keys');
         if (row) {
           line.setAttribute(
@@ -696,12 +907,14 @@ register(
             row.guess.map((x) => colors[x]).join(' · ') + ' ' + row.hit + '히트 ' + row.blow + '블로',
           );
           for (const j of range(4))
-            keys.append(element('i', 'pin' + (j < row.hit ? ' hit' : j < row.hit + row.blow ? ' blow' : '')));
+            keys.append(stagger(element('i', 'pin' + (j < row.hit ? ' hit' : j < row.hit + row.blow ? ' blow' : '')), PIN + j * PIN_STEP));
           keys.append(element('small', '', row.hit + 'H ' + row.blow + 'B'));
+          if (newest) stagger(keys.lastChild, PIN + (row.hit + row.blow) * PIN_STEP);
         }
         line.append(pegs, keys);
         record.append(line);
       }
+      checked = false;
       ui.board.append(record);
       const entry = ui.grid(4, 'peg-rack'),
         next = guess.indexOf(null);
@@ -713,6 +926,8 @@ register(
           has
             ? () => {
                 guess[i] = null;
+                ui.sfx('untick');
+                ui.buzz('tap');
                 ui.paint();
               }
             : null,
@@ -721,17 +936,25 @@ register(
           i + 1 + '번 자리 ' + (has ? colors[guess[i]] + ' · 눌러서 빼기' : '비어 있음'),
         );
         if (!has) ui.why(el, '아래 보석을 누르면 ' + (next + 1) + '번 자리부터 채워져요.');
+        if (i === dropped) ui.fx(el, 'land');
       }
       const palette = ui.grid(6, 'peg-palette');
       colors.forEach((c, i) => {
-        const free = filled() < 4 && !guess.includes(i);
+        // Once the code is out nothing is picked while the pins and the code are sowed.
+        const free = filled() < 4 && !guess.includes(i) && !open;
         const el = ui.button(
           palette,
           c,
           free
             ? () => {
-                guess[guess.indexOf(null)] = i;
+                dropped = guess.indexOf(null);
+                guess[dropped] = i;
+                // A glass gem dropped into a drilled hole, a little higher for each place.
+                ui.sfx('bead', { pitch: dropped * 2 });
+                ui.buzz('tap');
                 ui.paint();
+                dropped = -1;
+                if (filled() === 4) ui.fx('.peg-bar .primary', 'pop', { delay: 60 });
               }
             : null,
           'gem gem' + i + (guess.includes(i) ? ' used' : ''),
@@ -739,7 +962,9 @@ register(
         if (!free)
           ui.why(
             el,
-            guess.includes(i)
+            open
+              ? '암호를 여는 중이에요.'
+              : guess.includes(i)
               ? '이미 고른 색이에요. 위 자리를 누르면 뺄 수 있어요.'
               : '네 자리가 찼어요. 정답 확인을 누르세요.',
           );
@@ -759,10 +984,23 @@ register(
             log.push({ guess: guess.slice(), hit, blow });
             open = hit === 4 || history.length === 10;
             guess = empty();
+            checked = true;
+            // The gems are set, then each pin is pushed in: a bright ting for a hit, a dull click for a blow.
+            ui.sfx('peg', { gain: 0.8 });
+            for (let j = 0; j < hit + blow; j++)
+              ui.sfx(j < hit ? 'tink' : 'peg', { delay: (PIN + j * PIN_STEP) / 1000, pitch: j < hit ? j : 4 });
             ui.paint();
-            if (hit === 4) ui.finish('암호 해독 성공');
-            else if (history.length === 10)
-              ui.finish('정답　' + answer.map((x) => colors[x]).join(' · '));
+            ui.fx('#score', 'bump');
+            // The code opens after the pins; then the result. Nothing is tappable meanwhile.
+            const reveal = PIN + 4 * PIN_STEP + 4 * 90 + 150;
+            if (open) {
+              ui.status(hit === 4 ? '네 개 모두 히트!' : '열 번을 다 썼어요');
+              ui.later(() => {
+                ui.finish(hit === 4 ? '암호 해독 성공' : '정답　' + answer.map((x) => colors[x]).join(' · '));
+                if (typeof cardAudio !== 'undefined') cardAudio.result(hit === 4 ? 'win' : 'loss');
+                ui.buzz(hit === 4 ? 'win' : 'lose');
+              }, reveal);
+            }
           },
           'primary',
         );
@@ -771,7 +1009,7 @@ register(
           ui.button(bar, '보석 ' + filled() + ' / 4', null, 'primary pending'),
           '보석 네 개를 먼저 고르세요.',
         );
-      if (!ui.ended)
+      if (!ui.ended && !open)
         ui.status(
           filled() < 4
             ? '보석을 골라 네 자리를 채우세요'

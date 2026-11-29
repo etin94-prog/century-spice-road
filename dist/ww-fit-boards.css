@@ -607,15 +607,19 @@ body[data-game="15"] .reversi .cell.flipped::before { animation: ww-disc-flip 0.
   /* Stores stand the full height of both rows, as on a real board. */
   body[data-game="1"] .mancala .mancala-store { grid-row: 1 / span 2; height: auto; max-height: none; }
 
-  body[data-game="2"] .dots.tiles { width: min(100% - 24px, var(--play-height)); padding: 8px; }
+  /* The paper keeps its border inside the play height, so the desk never scrolls. */
+  body[data-game="2"] .dots.tiles,
+  body[data-game="2"] #surface > .dots.tiles { width: min(100% - 24px, var(--play-height) - 10px); padding: 8px; }
   body[data-game="2"] .dots .piece { min-height: 0; }
 
   /* Gomoku: a thinner frame gives every intersection a little more room. */
   body[data-game="10"] .board-grid.goban { padding: 3px; }
   body[data-game="10"] .goban.aiming::before { inset: 3px; }
+  /* Zoomed, the goban window takes the empty desk beside it, so only vertical panning remains. */
+  body[data-game="10"] #surface:has(> .zoom-frame) { width: calc(100cqw - 176px); }
   body[data-game="3"] #surface {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
     gap: 6px 10px;
@@ -645,8 +649,8 @@ body[data-game="15"] .reversi .cell.flipped::before { animation: ww-disc-flip 0.
   body[data-game="3"] .score-cell .mark.ai { grid-area: ai; justify-self: end; min-width: 0; padding: 1px 4px; }
   body[data-game="3"] .score-cell .mark.potential { padding: 1px 4px; }
   /* All five dice in one row. */
-  body[data-game="3"] .dice-tray { grid-column: 2; flex-wrap: nowrap; justify-content: center; gap: 6px; min-height: 0; padding: 8px 6px 24px; }
-  body[data-game="3"] .dice-tray .die { width: 40px; height: 40px; }
+  body[data-game="3"] .dice-tray { grid-column: 2; flex-wrap: nowrap; justify-content: center; gap: 8px; min-height: 0; padding: 8px 6px 24px; }
+  body[data-game="3"] .dice-tray .die { width: 44px; height: 44px; }
   body[data-game="3"] .dice-tray .die.held,
   body[data-game="3"] .dice-tray .die.held:active { translate: 0 -5px; }
   body[data-game="3"] .dice-tray .die.held::after { bottom: -22px; }
@@ -677,4 +681,140 @@ body:is([data-game="1"], [data-game="2"], [data-game="3"], [data-game="4"], [dat
 /* ---------- Portrait: square boards rest toward the thumb ---------- */
 @media (orientation: portrait) and (max-width: 599px) {
   html:not(.card-landscape) body:is([data-game="4"], [data-game="10"], [data-game="15"]) #surface { justify-content: safe flex-end; padding-bottom: 14px; }
+}
+
+/* ---------- Game feel: cascades timed to the sounds (ww-boards.js sets --d per step) ---------- */
+/* Korean status lines wrap between words, never inside one. */
+body:is([data-game="1"], [data-game="2"], [data-game="3"], [data-game="4"], [data-game="5"], [data-game="7"], [data-game="10"], [data-game="15"]) #status { word-break: keep-all; }
+
+/* 1 Mancala: each sown seed drops into its pit in turn; a pit's count dims until its last seed lands. */
+body[data-game="1"] .mancala .pit i.arrive { animation: ww-seed-in 0.16s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) backwards; }
+body[data-game="1"] .mancala .pit b.arrive { animation: ww-count-tick 0.2s ease-out var(--d, 0ms) backwards; }
+@keyframes ww-seed-in {
+  0% { translate: 0 -9px; scale: 1.25; opacity: 0; }
+  60% { translate: 0 1px; scale: 0.95; opacity: 1; }
+}
+@keyframes ww-count-tick {
+  0% { opacity: 0.35; scale: 1; }
+  45% { opacity: 1; scale: 1.25; }
+}
+@media (orientation: portrait) and (max-width: 599px) {
+  /* Larger seeds fill the tall portrait wells. */
+  html:not(.card-landscape) body[data-game="1"] .mancala.tiles { --seed: calc((100cqw - 30px) / 6 * 0.36); }
+}
+
+/* 2 Dots and Boxes: the newest line is drawn from dot to dot; a closed box is stamped. */
+body[data-game="2"] .dots .ink.last.h::before { transform-origin: left center; animation: ww-pencil-h 0.13s ease-out backwards; }
+body[data-game="2"] .dots .ink.last.v::before { transform-origin: center top; animation: ww-pencil-v 0.13s ease-out backwards; }
+@keyframes ww-pencil-h { 0% { scale: 0 1; } }
+@keyframes ww-pencil-v { 0% { scale: 1 0; } }
+body[data-game="2"] .dots .box.fresh,
+body[data-game="2"] .dots .box.fresh::before { animation: ww-stamp 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) backwards; }
+@keyframes ww-stamp {
+  0% { scale: 1.6; opacity: 0; }
+  60% { scale: 0.92; opacity: 1; }
+}
+
+/* 3 Yacht: rolled dice tumble onto the felt, held dice lift smoothly, a row is armed before it is written. */
+body[data-game="3"] .dice-tray .die { transition: translate 0.09s ease-out; }
+body[data-game="3"] .dice-tray .die.tumble { animation: ww-die-tumble 0.4s cubic-bezier(0.25, 0.7, 0.35, 1) var(--d, 0ms) backwards; }
+@keyframes ww-die-tumble {
+  0% { translate: -26px -30px; rotate: -200deg; scale: 0.8; opacity: 0.3; }
+  45% { translate: 6px 4px; rotate: 25deg; scale: 1.04; opacity: 1; }
+  70% { translate: -2px -3px; rotate: -8deg; }
+  100% { translate: 0 0; rotate: 0deg; scale: 1; }
+}
+body[data-game="3"] .score-cell.armed:enabled {
+  box-shadow: inset 0 0 0 3px #2f7a4d, 0 0 0 2px #f6c64f;
+  background-color: #e6f4d8;
+}
+body[data-game="3"] .score-cell.armed .mark.potential { color: #fff; background: #2f7a4d; border-color: #2f7a4d; }
+body[data-game="3"] .score-cell .mark.fresh { animation: ww-mark-in 0.5s ease-out 0.08s backwards; }
+@keyframes ww-mark-in {
+  0% { scale: 1.6; background-color: #f6c64f; }
+  35% { scale: 0.95; }
+}
+body[data-game="3"] .score-cell .mark.ai { font-size: 13px; font-variant-numeric: lining-nums tabular-nums; }
+body[data-game="3"] .roll-bar { flex-wrap: nowrap; gap: 8px; }
+body[data-game="3"] .roll-bar .primary.record { min-width: 0; flex: 1 1 auto; max-width: 300px; background: linear-gradient(#3d8a5a, #2a6b44); color: #fff; }
+body[data-game="3"] .roll-bar .primary.roll.again { min-width: 0; flex: 0 0 auto; padding-inline: 14px; font-size: 15px; }
+/* Empty places in the tray are flat felt outlines, not dark dice. */
+body[data-game="3"] #surface .dice-tray .die-empty { box-shadow: none; background-image: none; filter: none; }
+
+/* 4 Four-in-a-Row: the winning four light one by one once the disc has landed. */
+body[data-game="4"] .drop .cell.win::after { animation: ww-win-ring 0.3s ease-out var(--d, 0ms) backwards; }
+@keyframes ww-win-ring { 0% { scale: 1.5; opacity: 0; } }
+
+/* 5 Hit and Blow: the guess is set into the row, then the pins go in one at a time. */
+body[data-game="5"] .peg-line.fresh .pegs .peg { animation: ww-fx-pop 0.18s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) backwards; }
+body[data-game="5"] .peg-line.fresh .pin:is(.hit, .blow) { animation: ww-pin-in 0.16s cubic-bezier(0.2, 0.8, 0.3, 1) var(--d, 0ms) backwards; }
+body[data-game="5"] .peg-line.fresh .keys small { animation: ww-pin-in 0.2s ease-out var(--d, 0ms) backwards; }
+@keyframes ww-pin-in {
+  0% { scale: 2; opacity: 0; }
+  60% { scale: 0.9; opacity: 1; }
+}
+body[data-game="5"] .peg-line.code.open .peg { animation: ww-code-lift 0.24s ease-out var(--d, 0ms) backwards; }
+@keyframes ww-code-lift {
+  0% { translate: 0 -8px; scale: 0.5; opacity: 0; }
+  70% { scale: 1.12; opacity: 1; }
+}
+/* A second channel besides colour: each gem carries its own small mark. */
+body[data-game="5"] .peg[class*="gem"]::after,
+body[data-game="5"] :is(.peg-rack, .peg-palette) .gem[class*="gem"]:not(.slot)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 46%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1px #000c);
+  --m: #fffd;
+}
+body[data-game="5"] :is(.peg-rack, .peg-palette) .gem[class*="gem"]:not(.slot)::after { width: 15px; }
+body[data-game="5"] .peg { position: relative; }
+body[data-game="5"] :is(.peg, .gem).gem0::after { background: radial-gradient(circle, #2b1e15d0 0 28%, #0000 32%); filter: drop-shadow(0 0 1px #fff); }
+body[data-game="5"] :is(.peg, .gem).gem1::after { border-radius: 50%; box-shadow: inset 0 0 0 2px var(--m); }
+body[data-game="5"] :is(.peg, .gem).gem2::after { background: linear-gradient(#0000 38%, var(--m) 38% 62%, #0000 62%); }
+body[data-game="5"] :is(.peg, .gem).gem3::after { background: linear-gradient(90deg, #0000 38%, var(--m) 38% 62%, #0000 62%); }
+body[data-game="5"] :is(.peg, .gem).gem4::after { background: linear-gradient(#0000 40%, var(--m) 40% 60%, #0000 60%), linear-gradient(90deg, #0000 40%, var(--m) 40% 60%, #0000 60%); }
+body[data-game="5"] :is(.peg, .gem).gem5::after { background: conic-gradient(from 45deg, var(--m) 0 25%, #0000 0 50%, var(--m) 0 75%, #0000 0); border-radius: 2px; rotate: 45deg; width: 34%; }
+body[data-game="5"] :is(.peg-rack, .peg-palette) .gem.gem5:not(.slot)::after { width: 11px; }
+
+/* 7 Hex, 10 Gomoku: the winning chain lights stone by stone. */
+body:is([data-game="7"], [data-game="10"]) .board-grid .cell.win::before { animation: ww-win-stone 0.3s ease-out var(--d, 0ms) backwards; }
+@keyframes ww-win-stone {
+  0% { filter: none; scale: 1; }
+  40% { scale: 1.18; }
+}
+/* Every empty hex is legal, so the board carries no legal-move dots. */
+body[data-game="7"] .hex .cell.legal.empty:not(.aim)::before { content: none; }
+/* Gomoku stones nearly touch, as on a real board, so rows read as lines. */
+body[data-game="10"] .goban .cell.occupied::before { width: 92%; }
+body[data-game="10"] .goban .cell.aim::before { width: 92%; }
+
+/* 15 Reversi: each turned disc shows its old face going over, outward from the placed disc. */
+body[data-game="15"] .reversi .cell.flipped.tone1::before { animation: ww-rev-to-black 0.26s ease-in-out var(--d, 0ms) both; }
+body[data-game="15"] .reversi .cell.flipped.tone2::before { animation: ww-rev-to-white 0.26s ease-in-out var(--d, 0ms) both; }
+@keyframes ww-rev-to-black {
+  0% { scale: 1 1; background-image: url('art/worldwide/table/white-stone.webp'); }
+  48% { scale: 0.06 1; background-image: url('art/worldwide/table/white-stone.webp'); }
+  52% { scale: 0.06 1; background-image: url('art/worldwide/table/black-stone.webp'); }
+  100% { scale: 1 1; background-image: url('art/worldwide/table/black-stone.webp'); }
+}
+@keyframes ww-rev-to-white {
+  0% { scale: 1 1; background-image: url('art/worldwide/table/black-stone.webp'); }
+  48% { scale: 0.06 1; background-image: url('art/worldwide/table/black-stone.webp'); }
+  52% { scale: 0.06 1; background-image: url('art/worldwide/table/white-stone.webp'); }
+  100% { scale: 1 1; background-image: url('art/worldwide/table/white-stone.webp'); }
+}
+/* Pressing a legal square shows the discs it would turn, before the finger lifts. */
+body[data-game="15"] .reversi .cell.would-flip::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #f6c64f, inset 0 0 0 999px #f6c64f40;
+  pointer-events: none;
 }

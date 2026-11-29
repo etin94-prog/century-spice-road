@@ -1,5 +1,32 @@
 import { register, range, random, seats, element } from './ww-core.js';
-import { snapTaps, scoreParts } from './ww-paths.js';
+import { snapTaps, scoreParts, centre, slideIn, hop, verdict } from './ww-paths.js';
+const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+// Dice rattle in the cup, then are thrown and land at `land` ms, when the 'die' cue plays.
+const land = 330;
+function tumble(dice) {
+  if (calm.matches) return;
+  [...dice].forEach((el, k) =>
+    el.animate?.(
+      [
+        { rotate: '0deg', translate: '0 0', scale: '0.84', opacity: 0.55 },
+        { rotate: '-16deg', translate: '-3px 1px', scale: '0.84', opacity: 0.55, offset: 0.18 },
+        { rotate: '14deg', translate: '3px -1px', scale: '0.84', opacity: 0.55, offset: 0.36 },
+        { rotate: '-10deg', translate: '-2px 0', scale: '0.86', opacity: 0.6, offset: 0.5 },
+        { rotate: (k % 2 ? 280 : -300) + 'deg', translate: '0 -16px', scale: '1.12', opacity: 1, offset: 0.66 },
+        { rotate: '0deg', translate: '0 0', scale: '1.04', opacity: 1, offset: 0.8 },
+        { rotate: '0deg', translate: '0 0', scale: '1', opacity: 1 },
+      ],
+      { duration: land / 0.8 + k * 40, easing: 'ease-out' },
+    ),
+  );
+}
+// A pass button appears where the roll button was; a quick second tap on roll must not pass.
+function guard(el, since) {
+  const wait = 450 - (performance.now() - since);
+  if (!(wait > 0) || el.disabled) return;
+  el.disabled = true;
+  setTimeout(() => (el.disabled = false), wait);
+}
 register(
   13,
   '6을 굴려 말을 출발시킵니다. 상대 말을 잡으면 시작점으로 돌려보냅니다. 정확한 눈으로 네 말을 모두 완주시키세요. 6이 나오면 한 번 더 굴립니다.',
@@ -8,7 +35,11 @@ register(
       safe = [0, 8, 13, 21, 26, 34, 39, 47];
     const ring = (p, n) => (n + p * 26) % 52;
     let die = 0,
-      moved = null;
+      moved = null,
+      rolledAt = 0,
+      again = false,
+      // What the AI did since my last roll, read back in the status when my turn comes.
+      recap = [];
     return () => {
       const p = ui.turn;
       // Every pawn's move for the current roll; the pawn list and the board share it.
@@ -18,7 +49,9 @@ register(
       });
       const count = plans.filter((m) => m.legal).length;
       function advance(i, dest) {
-        const d = die;
+        const d = die,
+          n = pos[p][i],
+          rivals = pos[1 - p].slice();
         die = 0;
         pos[p][i] = dest;
         moved = { s: p, i };
@@ -26,8 +59,39 @@ register(
           pos[1 - p] = pos[1 - p].map((o) =>
             o >= 0 && o < 52 && ring(1 - p, o) === ring(p, dest) ? -1 : o,
           );
+        const hit = rivals.flatMap((o, k) => (pos[1 - p][k] !== o ? [k] : []));
+        // Out of the yard with a pop, or square by square, a tap per square a little higher each time.
+        const path = n < 0 ? [-1, 0] : range(dest - n + 1).map((k) => n + k),
+          arrive = n < 0 ? 0.12 : (path.length - 1) * 0.07;
+        if (n < 0) {
+          ui.sfx('pop');
+          ui.sfx('peg', { delay: 0.12 });
+        } else ui.seq('peg', path.length - 1, { step: 0.07, rise: 1, delay: 0.07 });
+        if (hit.length) {
+          ui.sfx('punch', { delay: arrive });
+          ui.buzz(p ? 'heavy' : 'capture');
+        } else if (dest === 57) {
+          ui.sfx('chime', { delay: arrive });
+          if (!p) ui.buzz('heavy');
+        } else if (n >= 0 && dest < 52 && safe.includes(ring(p, dest))) ui.sfx('lock', { delay: arrive, gain: 0.5 });
+        again = d === 6;
+        if (p) recap.push(d + ' → ' + (i + 1) + '번 말' + (n < 0 ? ' 출발' : dest === 57 ? ' 완주' : '') + (hit.length ? ', 내 말을 잡음' : ''));
+        ui.hold(arrive * 1000 + (hit.length ? 300 : 80));
         ui.paint(d === 6 ? p : 1 - p);
-        if (pos[p].every((v) => v === 57)) ui.victor(p);
+        const track = ui.board.querySelector('.ludo-board'),
+          cell = (s, at, k) => track?.children[where(s, at, k)],
+          pawn = (s, at, k) => cell(s, at, k)?.querySelector(s ? '.red-pawn' : '.jade-pawn');
+        hop(pawn(p, dest, i), path.map((at) => centre(cell(p, at, i))), n < 0 ? 120 : 70);
+        for (const k of hit) slideIn(ui, pawn(1 - p, -1, k), centre(cell(p, dest, i)), arrive * 1000);
+        if (hit.length) {
+          ui.fx(cell(p, dest, i), 'capture', { delay: arrive * 1000, color: p ? '#ff6b4a' : undefined });
+          ui.status(p ? '내 ' + (hit[0] + 1) + '번 말이 잡혀 집으로 돌아갔어요' : '상대 말을 잡아 집으로 보냈어요!');
+        }
+        if (dest === 57) {
+          ui.fx(cell(p, dest, i), 'glow', { delay: arrive * 1000 });
+          ui.fx(document.querySelectorAll('#score .score-part')[p], 'bump', { delay: arrive * 1000 });
+        }
+        if (pos[p].every((v) => v === 57)) verdict(ui, p, '네 말이 모두 완주했어요');
       }
       scoreParts(
         ui,
@@ -67,7 +131,9 @@ register(
         for (const x of [2,4]) for (const y of [2,4]) cells[rotate(x,y,side)].home = true;
       }
       const route = range(4).flatMap((i) => quarter.map(([x, y]) => rotate(x, y, i)));
-      route.forEach((i, k) => (cells[i] = { cls: 'road', text: safe.includes(k) ? '◇' : '' }));
+      route.forEach((i, k) => (cells[i] = { cls: 'road' + (k % 13 ? '' : ' start'), text: safe.includes(k) ? '★' : '' }));
+      cells[route[0]].cls += ' jade-start';
+      cells[route[26]].cls += ' coral-start';
       // The middle 3x3 is the shared home: four coloured triangles, one per arm.
       for (let dy = 0; dy < 3; dy++)
         for (let dx = 0; dx < 3; dx++)
@@ -172,23 +238,41 @@ register(
         die ? '주사위 ' + die : '주사위 굴리기 전',
       );
       if (!die) {
-        if (!ui.turn) ui.status('주사위를 굴리세요');
+        if (!ui.turn)
+          ui.status(
+            recap.length
+              ? seats[1] + ': ' + recap.join(', ') + ' · 주사위를 굴리세요'
+              : again
+                ? '6이 나와서 한 번 더 굴려요'
+                : '주사위를 굴리세요',
+          );
         ui.button(
           tray,
           '주사위 굴리기',
           () => {
             die = 1 + random(6);
+            if (!ui.turn) recap = [];
+            rolledAt = performance.now();
+            // Rattle in the cup, then the throw; a six earns a bright flourish.
+            ui.sfx('shake');
+            ui.sfx('die', { delay: land / 1000 });
+            if (die === 6) ui.sfx('spark', { delay: land / 1000 + 0.1, gain: 0.7 });
+            ui.hold(land + 120);
             ui.paint();
+            tumble(ui.board.querySelectorAll('.ludo-tray .die'));
           },
           'primary',
         );
-      } else
+      } else {
         ui.status(
           (ui.turn ? seats[p] + ' · ' : '') +
             '주사위 ' +
             die +
-            (ui.turn ? '' : count ? ' · 빛나는 말을 누르세요' : ' · 움직일 말이 없어요'),
+            (ui.turn ? '' : count ? (die === 6 ? '! 빛나는 말을 누르세요' : ' · 빛나는 말을 누르세요') : ' · 움직일 말이 없어요'),
         );
+        // The roll button's place stays taken, so the die never shifts sideways under the thumb.
+        if (count) ui.why(ui.button(tray, '말을 고르세요', null, 'primary idle'), ui.turn ? undefined : '빛나는 말이나 금색 점이 찍힌 칸을 누르세요.');
+      }
       // The four pawn buttons are always on the table (dimmed before the roll), so rolling never
       // moves the board under the finger. They are the tap equivalent of the board pawns.
       const row = ui.row();
@@ -217,16 +301,22 @@ register(
                   : '정확한 눈으로만 완주할 수 있어요.',
           );
       }
-      if (die && !count)
-        ui.button(
+      if (die && !count) {
+        const pass = ui.button(
           tray,
           '차례 넘기기',
           () => {
+            if (p) recap.push(die + ', 움직일 말 없음');
             die = 0;
+            again = false;
+            ui.sfx('miss', { gain: 0.45 });
+            if (!p) ui.buzz('tap');
             ui.paint(1 - p);
           },
           'primary',
         );
+        if (!ui.turn) guard(pass, rolledAt);
+      }
     };
   },
 );
@@ -301,7 +391,11 @@ register(
     // other side's first move, so the AI's whole move stays readable when my turn starts.
     let pick = null,
       trail = [],
-      trailBy = -1;
+      trailBy = -1,
+      // The dice as thrown this turn; spent ones stay in their slot, dimmed.
+      rolled = [],
+      rolledAt = 0,
+      opener = '';
     const spot = (k) => (k === 'bar' ? '바' : k === 'off' ? '완주' : k + 1);
     return () => {
       const p = ui.turn,
@@ -321,15 +415,52 @@ register(
           moves = moves.filter((m) => m.d === high);
         }
       }
+      // The checker that moves is the outermost of its stack (or of its colour on the bar).
+      const topChip = (k, s) => {
+        const el = ui.board.querySelector(k === 'bar' ? '.bar-slot' : '.point[data-place="' + (k + 1) + '"]'),
+          list = [...(el?.querySelectorAll(k === 'bar' ? (s ? '.dark-chip' : '.light-chip') : 'i:not(.ghost-chip)') || [])];
+        return k === 'bar' || k >= 12 ? list.at(-1) : list[0];
+      };
       function play(m) {
+        const s = p ? -1 : 1,
+          onBoard = m.to >= 0 && m.to <= 23,
+          hit = onBoard && points[m.to] === -s,
+          stack = onBoard && points[m.to] * s > 0,
+          entering = m.from < 0 || m.from > 23,
+          from = centre(topChip(fromKey(m), p)),
+          struck = hit && centre(topChip(m.to, 1 - p));
         apply(points, bar, off, p, m);
         dice.splice(dice.indexOf(m.d), 1);
         if (trailBy !== p) trail = [];
         trailBy = p;
         trail.push({ from: fromKey(m), to: toKey(m) });
         pick = null;
+        opener = '';
+        // A hit knocks the blot onto the bar; a checker set on its own stack clacks, on bare wood it knocks;
+        // entering slides off the rail first; bearing off drops it into the tray.
+        if (hit) {
+          ui.sfx('clack');
+          ui.sfx('thock', { delay: 0.1 });
+          ui.buzz(p ? 'heavy' : 'capture');
+        } else if (!onBoard) ui.sfx('drop', { gain: 0.9 });
+        else if (entering) {
+          ui.sfx('glide', { gain: 0.55 });
+          ui.sfx(stack ? 'clack' : 'knock', { delay: 0.12, gain: stack ? 0.85 : 1 });
+        } else ui.sfx(stack ? 'clack' : 'knock', { gain: stack ? 0.85 : 1 });
+        if (!dice.length) rolled = [];
+        ui.hold(hit ? 380 : 160);
         ui.paint(dice.length ? p : 1 - p);
-        if (off[p] === 15) ui.victor(p);
+        const to = onBoard
+          ? ui.board.querySelector('.point[data-place="' + (m.to + 1) + '"] i.moved')
+          : ui.board.querySelector('.bear-off.' + (p ? 'dark' : 'light'))?.lastElementChild;
+        slideIn(ui, to, from);
+        if (hit) {
+          const bench = [...ui.board.querySelectorAll('.bar-slot ' + (p ? '.light-chip' : '.dark-chip'))].at(-1);
+          ui.fx(to?.parentElement, 'capture', { delay: 60, color: p ? '#ff6b4a' : undefined });
+          slideIn(ui, bench, struck, 90);
+        }
+        if (!onBoard) ui.fx(document.querySelectorAll('#score .score-part')[p], 'bump');
+        if (off[p] === 15) verdict(ui, p, '열다섯 개를 모두 빼냈어요');
       }
       const fromKey = (m) => (m.from < 0 || m.from > 23 ? 'bar' : m.from),
         toKey = (m) => (m.to < 0 || m.to > 23 ? 'off' : m.to);
@@ -434,7 +565,12 @@ register(
       snapTaps(grid, (el) => el.matches('.point, .bar-slot') && !!el.querySelector('i:not(.ghost-chip)'));
       const tray = ui.row();
       tray.classList.add('dice-tray');
-      for (const d of dice) ui.button(tray, String(d), null, 'die face-' + d, 0, '남은 눈 ' + d);
+      const unused = dice.slice();
+      for (const d of rolled.length ? rolled : dice) {
+        const k = unused.indexOf(d);
+        if (k >= 0) unused.splice(k, 1);
+        ui.button(tray, String(d), null, 'die face-' + d + (k < 0 ? ' used' : ''), 0, (k < 0 ? '쓴 눈 ' : '남은 눈 ') + d);
+      }
       // The move chips sit in a box of fixed height that is always there, so the board never
       // moves when the dice are rolled or the chips change.
       const row = ui.row();
@@ -454,26 +590,37 @@ register(
             let a = 1 + random(6),
               b = 1 + random(6);
             if (trailBy === p) trail = [];
+            rolledAt = performance.now();
+            // Two dice rattle in the cup, then land one after the other; doubles ring a pair.
+            ui.sfx('shake');
+            ui.seq('die', 2, { step: 0.07, delay: land / 1000 });
+            const first = opening;
             if (opening) {
               while (a === b) b = 1 + random(6);
               opening = false;
               dice = [a, b];
-              ui.paint(a > b ? 0 : 1);
+              opener = '선공 굴림 나 ' + a + ' : AI ' + b + (a > b ? ' → 내가 먼저' : ' → AI 먼저');
             } else {
               dice = a === b ? [a, a, a, a] : [a, b];
-              ui.paint();
+              if (a === b) ui.sfx('pair', { delay: land / 1000 + 0.16, gain: 0.8 });
             }
+            rolled = dice.slice();
+            ui.hold(land + 150);
+            ui.paint(first ? (a > b ? 0 : 1) : p);
+            tumble(ui.board.querySelectorAll('.dice-tray .die'));
           },
           'primary',
         );
         return;
       }
+      const eyes = (dice.length === 4 ? '더블! ' : '') + '눈 ' + dice.join(' ');
       ui.status(
-        me
-          ? !moves.length
-            ? '움직일 말이 없어요 · 눈 ' + dice.join(' ')
-            : (pick === null ? '말을 고르세요' : '갈 곳을 고르세요') + ' · 눈 ' + dice.join(' ')
-          : seats[p] + ' · 눈 ' + dice.join(' '),
+        (opener ? opener + ' · ' : '') +
+          (me
+            ? !moves.length
+              ? '움직일 말이 없어요 · ' + eyes
+              : (pick === null ? '말을 고르세요' : '갈 곳을 고르세요') + ' · ' + eyes
+            : seats[p] + ' · ' + eyes),
       );
       // Every legal move as a one-tap chip, too: the tap equivalent of the two-step board move.
       const seen = new Set();
@@ -491,17 +638,23 @@ register(
           m.to < 0 || m.to > 23 ? 8 : Math.abs(points[m.to]) === 1 ? 3 : 0,
         );
       }
-      if (!moves.length)
-        ui.button(
+      if (!moves.length) {
+        const pass = ui.button(
           tray,
           '차례 넘기기',
           () => {
             dice = [];
+            rolled = [];
             pick = null;
+            opener = '';
+            ui.sfx('miss', { gain: 0.45 });
+            if (!p) ui.buzz('tap');
             ui.paint(1 - p);
           },
           'primary',
         );
+        if (me) guard(pass, rolledAt);
+      }
     };
   },
 );

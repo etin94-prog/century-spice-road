@@ -1,5 +1,5 @@
 import { miniature, material } from './ww-scenery.js';
-import { range, random } from './ww-core.js';
+import { range, random, buzz } from './ww-core.js';
 import {
   sport,
   ball,
@@ -18,6 +18,28 @@ const cream = '#fff0cc',
   blue = '#349eab',
   red = '#d36247',
   gold = '#f3cf7a';
+// Table sounds the shared palette lacks.
+if (typeof cardAudio !== 'undefined' && cardAudio.define) {
+  // golf: the ball lands on turf, or thumps into a bunker; a wedge blasts sand; the cup lip rattles
+  cardAudio.define('pv-turf', { use: 'thud', pitch: -7, gain: 0.55 });
+  cardAudio.define('pv-sand', { gain: 1, layers: [{ src: 'noise', cut: 1100, cutTo: 450, dur: 0.2, gain: 0.2, q: 0.6, a: 0.005 }, { f: 210, to: 130, dur: 0.07, gain: 0.12 }] });
+  cardAudio.define('pv-wedge', { gain: 1, layers: [{ src: 'noise', cut: 1500, cutTo: 600, dur: 0.26, gain: 0.22, q: 0.6, a: 0.004 }, { f: 620, to: 320, dur: 0.05, gain: 0.14 }] });
+  cardAudio.define('pv-lip', { use: 'tink', pitch: -4, gain: 0.7 });
+  // carrom: a fingernail flick on the striker, wooden coins, the wooden frame, the net pocket
+  cardAudio.define('pv-flick', { gain: 1, layers: [{ src: 'noise', cut: 4200, dur: 0.006, gain: 0.2, filter: 'highpass' }, { f: 1500, to: 1100, dur: 0.02, gain: 0.12 }, { f: 430, to: 300, dur: 0.05, gain: 0.15 }] });
+  cardAudio.define('pv-coin', { use: 'clack', pitch: 3, gain: 0.85 });
+  cardAudio.define('pv-frame', { use: 'knock', pitch: -4, gain: 0.85 });
+  cardAudio.define('pv-net', { use: 'pocket', pitch: 4, gain: 0.85 });
+  // billiards: the cue ball set down by hand
+  cardAudio.define('pv-set', { use: 'ball', pitch: -9, gain: 0.45 });
+  // bowling: the ball set down on the lane, pins knocking pins, the gutter, the pinsetter
+  cardAudio.define('pv-release', { gain: 1, layers: [{ f: 120, to: 55, dur: 0.16, gain: 0.28 }, { src: 'noise', cut: 380, dur: 0.07, gain: 0.2, filter: 'lowpass' }] });
+  cardAudio.define('pv-clatter', { use: 'knock', pitch: 8, gain: 0.6 });
+  cardAudio.define('pv-gutter', { use: 'thud', pitch: -9, gain: 0.8 });
+  cardAudio.define('pv-rack', { use: 'clack', pitch: -4, gain: 0.45 });
+  // darts: a dart that misses the board and hits the cabinet
+  cardAudio.define('pv-wall', { use: 'thud', pitch: -3, gain: 0.7 });
+}
 
 /* ---------------------------------------------------------------------------------------------
    Phone table helpers. Game geometry always stays in the 600x360 table space; only the view
@@ -49,6 +71,20 @@ function table(a, kind, fire, opts = {}) {
     timer = 0,
     start = null,
     travel = 0;
+  // Impact feedback lives in table space so it follows the turned and cropped views (the studio's
+  // burst/shake/flash paint in the wide frame). A private generator leaves Math.random alone: the
+  // replay QA seeds it. Particles are squares and rings ellipses: the arcade QA reads arc radii.
+  let seed = 7,
+    sparks = [],
+    rings = [],
+    quake = null,
+    glare = null,
+    clock = 0,
+    quiet = 0;
+  const jitter = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296,
+    jolt = { x: 0, y: 0 },
+    // the studio stops drawing once a game ends; a clear flash keeps it going while effects play out
+    linger = (s) => a.flash('#0000', s);
   const v = {
     ended: false,
     pressing: false,
@@ -64,7 +100,10 @@ function table(a, kind, fire, opts = {}) {
       return views[mode].right;
     },
     sync() {
-      const next = kind && phone.matches && !root.classList.contains('card-landscape') ? kind : 'wide';
+      const upright = phone.matches && !root.classList.contains('card-landscape');
+      // a lane seen from the foul line stays 5:3; on a portrait phone CSS sets it low, under the thumb
+      if (!kind && canvas.classList.contains('pv-lane') !== upright) canvas.classList.toggle('pv-lane', upright);
+      const next = kind && upright ? kind : 'wide';
       if (next === mode) return;
       mode = next;
       [canvas.width, canvas.height] = views[mode].size;
@@ -73,7 +112,8 @@ function table(a, kind, fire, opts = {}) {
     },
     begin(g) {
       v.sync();
-      g.setTransform(...views[mode].m);
+      const m = views[mode].m;
+      g.setTransform(m[0], m[1], m[2], m[3], m[4] + jolt.x, m[5] + jolt.y);
       // shot keys rest while the table is busy; a tap on a resting key says why (core data-why)
       if (v.ended) return;
       const why = opts.wait?.() || '';
@@ -113,10 +153,115 @@ function table(a, kind, fire, opts = {}) {
         if (status.textContent === message) status.textContent = glue(base);
       }, 2600);
     },
+    // a refused shot: deny cue and refuse haptic from the core, and no tap tick or tap buzz after it
     reject(message, pt) {
       if (pt) v.flash = { x: pt.x, y: pt.y, t: a.time };
-      if (typeof a.reject === 'function') return a.reject(message);
+      a.buzz(null);
+      if (typeof a.ui.reject === 'function') {
+        clearTimeout(timer);
+        return a.ui.reject(glue(message));
+      }
       v.note(message, true);
+    },
+    // screen pan of a table point, so a pocket on the left sounds from the left
+    pan(x, y) {
+      const [rx, ry] = views[mode].right;
+      return clamp(((x - 300) * rx + (y - 180) * ry) / 300, -0.6, 0.6);
+    },
+    sound(kind, o = {}) {
+      a.sfx(kind, {
+        gain: o.gain ?? 1,
+        pitch: o.pitch || 0,
+        delay: o.delay || 0,
+        pan: o.x == null ? 0 : v.pan(o.x, o.y),
+      });
+    },
+    // Contact sounds (ball clicks, cushions, rock knocks) share one budget of about 9 a second, so a
+    // break never rattles like a machine gun; force 0..1 sets the gain, soft touches stay silent.
+    knock(kind, force, x, y, o = {}) {
+      if (force < (o.min ?? 0.08) || (!o.always && a.time < quiet)) return false;
+      quiet = a.time + (o.gap ?? 0.11);
+      v.sound(kind, { gain: clamp(force, 0.15, 1) * (o.gain ?? 1), pitch: (o.pitch || 0) + (jitter() - 0.5) * 1.6, x, y });
+      return true;
+    },
+    shake(size, s = 0.18) {
+      if (calm.matches || size <= 0) return;
+      if (!quake || size >= quake.size * (quake.left / quake.s)) quake = { size: Math.min(size, 8), s, left: s };
+      linger(s);
+    },
+    // a spray of chips or confetti at a table point
+    spray(x, y, o = {}) {
+      if (calm.matches) return;
+      const colors = [].concat(o.color || '#fff6dc'),
+        life = o.life ?? 0.45,
+        speed = o.speed ?? 120,
+        spread = o.spread ?? Math.PI * 2;
+      for (let i = 0; i < Math.min(o.count ?? 10, 30) && sparks.length < 120; i++) {
+        const angle = (o.angle || 0) + (jitter() - 0.5) * spread,
+          pace = speed * (0.35 + jitter() * 0.65);
+        sparks.push({ x, y, vx: Math.cos(angle) * pace, vy: Math.sin(angle) * pace, age: 0,
+          life: life * (0.6 + jitter() * 0.4), size: o.size ?? 3, fall: o.gravity || 0, color: colors[i % colors.length] });
+      }
+      linger(life);
+    },
+    // an expanding ring: a pocket swallowing a ball, a dart landing, the shot rock
+    pulse(x, y, o = {}) {
+      if (calm.matches) return;
+      rings.push({ x, y, from: o.from ?? 6, to: o.to ?? 26, life: o.life ?? 0.36, age: 0, color: o.color || gold, width: o.width ?? 3, sy: o.sy ?? 1 });
+      linger(o.life ?? 0.36);
+    },
+    glow(color, s = 0.16) {
+      if (calm.matches) return;
+      glare = { color, s, left: s };
+      linger(s);
+    },
+    stop(s) {
+      if (!calm.matches) a.hitStop(s);
+    },
+    // drawn last in every table (from flash()), in table space
+    paint(g) {
+      const dt = clamp(a.time - clock, 0, 0.05);
+      clock = a.time;
+      if (quake) {
+        const reach = (quake.size * quake.left) / quake.s;
+        jolt.x = (jitter() * 2 - 1) * reach * 1.5;
+        jolt.y = (jitter() * 2 - 1) * reach * 1.5;
+        if ((quake.left -= dt) <= 0) quake = null;
+      } else jolt.x = jolt.y = 0;
+      if (!sparks.length && !rings.length && !glare) return;
+      g.save();
+      for (const p of sparks) {
+        p.age += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += p.fall * dt;
+        const k = 1 - p.age / p.life;
+        if (k <= 0) continue;
+        const size = p.size * (0.5 + 0.5 * k);
+        g.globalAlpha = k;
+        g.fillStyle = p.color;
+        g.fillRect(p.x - size / 2, p.y - size / 2, size, size);
+      }
+      sparks = sparks.filter((p) => p.age < p.life);
+      for (const r of rings) {
+        r.age += dt;
+        const k = Math.min(1, r.age / r.life),
+          size = r.from + (r.to - r.from) * (1 - (1 - k) ** 2);
+        g.globalAlpha = 1 - k;
+        g.strokeStyle = r.color;
+        g.lineWidth = r.width * (1 - k * 0.6);
+        g.beginPath();
+        g.ellipse(r.x, r.y, size, size * r.sy, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+      rings = rings.filter((r) => r.age < r.life);
+      if (glare) {
+        g.globalAlpha = (0.35 * glare.left) / glare.s;
+        g.fillStyle = glare.color;
+        g.fillRect(0, 0, 600, 360);
+        if ((glare.left -= dt) <= 0) glare = null;
+      }
+      g.restore();
     },
     // a shot left the hand: drop any pending aim note and say what the table is doing
     fired(message = opts.rolling) {
@@ -408,6 +553,7 @@ function aimLens(g, a, v) {
   g.save();g.setTransform(1,0,0,1,0,0);ring(g,x,y,radius,'#f2d69a',3);g.restore();
 }
 function flash(g, a, v) {
+  v.paint(g);
   const f = v.flash;
   if (!f) return;
   const age = a.time - f.t;
@@ -462,7 +608,7 @@ sport(
       { x: 469, y: 240, tee: [72, 82], art: 'alpine', wind: [-9, 4], par: 4, name: '알프스 호반', bunkers: [[542, 197, 23], [544, 316, 31]], naturalSand: true },
       { x: 500, y: 145, tee: [64, 312], art: 'orchard', wind: [5, -8], par: 3, name: '단풍 골짜기', bunkers: [[362, 206, 34]] },
     ];
-    let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0;
+    let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0, lipped = false;
     const cards = [];
     const b = ball(...holes[0].tee, 6, cream);
     const cup = () => holes[hole];
@@ -491,10 +637,27 @@ sport(
     function hit(pt) {
       if (moving) return '공이 멈추면 칠 수 있어요';
       if (dist(b,pt)<1) return '공을 보낼 지점을 눌러 주세요';
-      if (typeof cardAudio !== 'undefined') cardAudio.cue(club() === '퍼터' ? 'putt' : 'iron');
+      // putter tap, iron crack or a sand blast, louder with power
+      const kind = club() === '퍼터' ? 'putt' : inSand() ? 'pv-wedge' : 'iron';
+      v.sound(kind, { gain: 0.6 + a.power * 0.55, x: b.x, y: b.y });
+      a.buzz(a.power > 0.85 && kind !== 'putt' ? 'heavy' : 'commit');
+      if (kind === 'iron') v.spray(b.x, b.y, { color: ['#5d7d3a', '#8a6a3c', '#a9c46b'], count: 7, speed: 70, life: 0.4, size: 2.4 });
+      if (kind === 'pv-wedge') v.spray(b.x, b.y, { color: ['#e2c891', '#c9a86f'], count: 14, speed: 90, life: 0.5, size: 2.4 });
       flight = plan(pt);
-      moving = true; count++; score();
+      moving = true; lipped = false; count++; score();
       if (!flight.duration) { roll(flight); flight=null; }
+    }
+    // the ball drops: cup cue, a gold ring and confetti, and a chime for par or better
+    function holed() {
+      const strokes = count - teed, under = strokes - cup().par;
+      v.sound('cup', { x: cup().x, y: cup().y });
+      v.pulse(cup().x, cup().y, { from: 4, to: 30, color: gold, width: 3, life: 0.5 });
+      v.spray(cup().x, cup().y, { color: [gold, '#fff6dc', '#b73437'], count: strokes === 1 ? 26 : 14, speed: 110, life: 0.6, size: 3 });
+      v.shake(strokes === 1 ? 4 : 1.5, 0.2);
+      buzz(under < 0 ? 'win' : 'capture');
+      if (strokes === 1) a.seq('spark', 5, { step: 0.07, rise: 3, delay: 0.3 });
+      else if (under < 0) a.seq('spark', 3, { step: 0.08, rise: 3, delay: 0.3 });
+      else if (!under) v.sound('chime', { gain: 0.55, delay: 0.3 });
     }
     key(a, '샷', v.shoot, v);
     return {
@@ -508,15 +671,31 @@ sport(
           height = 4*t*(1-t)*f.peak;
           if (t<1) return;
           flight=null; roll(f);
+          // touchdown: a soft turf thump (heavier from higher up) or a dull bunker plop
+          const sand=inSand();
+          v.sound(sand ? 'pv-sand' : 'pv-turf', { gain: .45 + f.peak/110, x: b.x, y: b.y });
+          v.pulse(b.x,b.y,{ from:3, to:13, color: sand ? '#f4dfae' : '#e9f3c8', width:2, life:.3 });
+          if (sand) v.spray(b.x,b.y,{ color:['#e2c891','#c9a86f'], count:9, speed:55, life:.4, size:2.2 });
         }
         advance(b,dt,inSand() ? .915 : .965);
+        const wall=(b.x<4+b.r&&b.vx<0)||(b.x>596-b.r&&b.vx>0)||(b.y<4+b.r&&b.vy<0)||(b.y>356-b.r&&b.vy>0);
+        if (wall) v.knock('pv-turf', Math.hypot(b.vx,b.vy)/400, b.x, b.y);
         bounds(b,4,4,596,356,.28);
-        if (dist(b,cup()) < 10 && Math.hypot(b.vx,b.vy)<112) {
+        const near=dist(b,cup()), pace=Math.hypot(b.vx,b.vy);
+        // too fast over the hole: it rattles the lip once and runs on
+        if (near < 12 && pace >= 112 && !lipped) {
+          lipped=true;
+          v.sound('pv-lip',{ gain:.8, x:cup().x, y:cup().y });
+          v.pulse(cup().x,cup().y,{ from:6, to:16, color:'#fff6dc', width:2, life:.25 });
+        }
+        if (near < 10 && pace<112) {
           moving=false;
-          if (typeof cardAudio !== 'undefined') cardAudio.cue('cup');
+          holed();
           cards.push(count-teed);
           if (hole === holes.length-1) {
             a.finish('3홀 완료 · 총 '+count+'타',cards.map((s,i)=>(i+1)+'번 '+s+'타').join(' · '));
+            // round over: a flourish at par or better, a plain close otherwise
+            v.sound(count <= holes.reduce((s,h)=>s+h.par,0) ? 'crown' : 'line', { gain:.8, delay:.55 });
             return;
           }
           teed=count; hole++;
@@ -691,6 +870,30 @@ for (const id of [32, 35])
         freeCue = placing = false;
         moving = true;
         shoot(cue, pt, 130 + power * 600);
+        // cue tip on the ball, or a fingernail on the striker: louder with power, softer for the opponent
+        v.sound(carrom ? 'pv-flick' : 'cue', { gain: (0.5 + power * 0.6) * (turn ? 0.7 : 1), x: cue.x, y: cue.y });
+        if (!carrom) v.spray(cue.x, cue.y, { color: '#7fb4d6', count: 4, speed: 40, life: 0.3, size: 2 });
+        if (!turn) a.buzz(power > 0.85 ? 'heavy' : 'commit');
+      }
+      // closing speed of two overlapping bodies, read before collide() separates them
+      function closing(p, q) {
+        const dx = q.x - p.x,
+          dy = q.y - p.y,
+          d = Math.hypot(dx, dy) || 0.001;
+        return d < p.r + q.r ? ((p.vx - q.vx) * dx + (p.vy - q.vy) * dy) / d : 0;
+      }
+      // a ball or disc drops: rattle in the pocket (rising with each one this shot), a ring, chips
+      function dropped(b, p) {
+        const big = !carrom ? b.n === 9 : b.side === 2;
+        v.sound(carrom ? 'pv-net' : 'pocket', { gain: big ? 1.1 : 0.9, pitch: b === cue ? -3 : Math.min(down.length, 4) * 2, x: p.x, y: p.y });
+        v.pulse(p.x, p.y, { from: 10, to: big ? 34 : 24, color: b === cue ? '#ff6a52' : big ? gold : '#fff6dc', width: big ? 4 : 3, life: big ? 0.5 : 0.36 });
+        if (b !== cue) v.spray(p.x, p.y, { color: [b.color, '#fff6dc'], count: big ? 18 : 9, speed: big ? 120 : 80, life: 0.45, size: 2.6 });
+        v.shake(big ? 3 : 1.4, big ? 0.24 : 0.14);
+        if (big) {
+          v.stop(0.08);
+          v.glow(gold, 0.18);
+        }
+        if (!turn && b !== cue) buzz(big ? 'heavy' : 'capture');
       }
       function ai() {
         const obj = carrom
@@ -721,13 +924,24 @@ for (const id of [32, 35])
           b.y = 120 + ((i * 19) % 110);
         }
       }
+      // the game is decided: result jingle and haptic, confetti over the table
+      function won(mine) {
+        if (typeof cardAudio !== 'undefined') cardAudio.result?.(mine ? 'win' : 'loss');
+        buzz(mine ? 'win' : 'lose');
+        if (mine) v.spray(300, 150, { color: [gold, '#fff6dc', red, blue], count: 30, speed: 170, life: 0.9, size: 3.4, gravity: 160 });
+      }
       function settle() {
         moving = false;
         let keeps = false,
-          foul = scratch;
+          foul = scratch,
+          crowned = false;
+        const mover = turn;
         if (carrom) {
           const own = down.some((b) => b.side === turn),
-            queen = pieces[0];
+            queen = pieces[0],
+            owner = queenOwner,
+            pending = cover === turn,
+            queenIn = down.includes(queen);
           if (scratch) {
             const penalty = pieces.find((v) => !v.live && v.side === turn);
             if (penalty) restore(penalty);
@@ -744,6 +958,13 @@ for (const id of [32, 35])
             }
           }
           keeps = !scratch && (own || cover === turn);
+          // queen covered: a crown; queen in and waiting for its cover: a chime; cover missed: it goes back
+          if (queenOwner !== owner) {
+            crowned = true;
+            v.sound('crown', { gain: mover ? 0.6 : 0.85, delay: 0.12 });
+            v.glow(gold, 0.2);
+          } else if (cover === turn && !pending) v.sound('chime', { gain: 0.8, delay: 0.1 });
+          else if ((queenIn || pending) && !scratch) v.sound('miss', { gain: 0.7, delay: 0.1 });
           for (const side of [0, 1])
             if (!pieces.some((v) => v.live && v.side === side)) {
               if (queenOwner !== null) {
@@ -752,6 +973,7 @@ for (const id of [32, 35])
                   (side ? '상대' : '나') + ' 승리',
                   '남은 원반 나 ' + left(0) + ' · 상대 ' + left(1) + ' · 퀸은 ' + (queenOwner ? '상대' : '나'),
                 );
+                won(!side);
                 return;
               }
               restore(pieces.find((v) => v.side === side));
@@ -769,6 +991,7 @@ for (const id of [32, 35])
                 (turn ? '상대' : '나') + ' · 9번 포켓 승리',
                 '넣은 공 나 ' + sunk[0] + ' · 상대 ' + sunk[1],
               );
+              won(!turn);
               return;
             }
             restore(nine);
@@ -786,6 +1009,12 @@ for (const id of [32, 35])
         if (!keeps) turn = 1 - turn;
         if (carrom || scratch) resetCue();
         info();
+        // a foul or scratch is called out; the turn coming back gets the gentle ping
+        if (foul) {
+          v.sound('miss', { gain: mover ? 0.6 : 0.85, delay: 0.08 });
+          if (!mover) buzz('refuse');
+        } else if (turn === 0 && mover === 1 && !crowned) v.sound('turn', { gain: 0.6, delay: 0.15 });
+        if (down.length && !foul) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-tally-side b'), 'bump');
         if (turn) a.after(0.65, ai);
       }
       if (carrom) resetCue();
@@ -821,6 +1050,9 @@ for (const id of [32, 35])
           )
             return '공·포켓과 떨어진 곳을 고르세요';
           Object.assign(cue, pos);
+          v.sound('pv-set', { x: pos.x, y: pos.y });
+          v.pulse(pos.x, pos.y, { from: cue.r, to: cue.r + 10, color: '#7fe0a0', width: 2, life: 0.3 });
+          a.buzz('commit');
           placing = false;
           recap = '';
           info();
@@ -965,7 +1197,9 @@ for (const id of [32, 35])
             const bodies = [...(scratch ? [] : [cue]), ...pieces.filter((v) => v.live)];
             for (const b of bodies) {
               advance(b, dt / 3, 0.976);
-              if (pockets.some((p) => dist(p, b) < 16)) {
+              const hole = pockets.find((p) => dist(p, b) < 16);
+              if (hole) {
+                dropped(b, hole);
                 b.vx = b.vy = 0;
                 if (b === cue) scratch = true;
                 else {
@@ -979,13 +1213,33 @@ for (const id of [32, 35])
                 (b.x - b.r <= 19 || b.x + b.r >= 581 || b.y - b.r <= 19 || b.y + b.r >= 341)
               )
                 rail = true;
-              bounds(b, carrom ? 138 : 19, 19, carrom ? 462 : 581, 341, 0.85);
+              const x0 = carrom ? 138 : 19,
+                x1 = carrom ? 462 : 581,
+                bank = Math.max(
+                  (b.x < x0 + b.r && b.vx < 0) || (b.x > x1 - b.r && b.vx > 0) ? Math.abs(b.vx) : 0,
+                  (b.y < 19 + b.r && b.vy < 0) || (b.y > 341 - b.r && b.vy > 0) ? Math.abs(b.vy) : 0,
+                );
+              if (bank) v.knock(carrom ? 'pv-frame' : 'cushion', bank / 480, b.x, b.y, { min: 0.12 });
+              bounds(b, x0, 19, x1, 341, 0.85);
             }
             const live = bodies.filter((b) => (b === cue ? !scratch : b.live));
             for (let i = 0; i < live.length; i++)
-              for (let j = i + 1; j < live.length; j++)
-                if (collide(live[i], live[j]) && live[i] === cue && first === null)
-                  first = live[j].n;
+              for (let j = i + 1; j < live.length; j++) {
+                const speed = closing(live[i], live[j]);
+                if (!collide(live[i], live[j])) continue;
+                const opening = live[i] === cue && first === null;
+                if (opening) first = live[j].n;
+                if (speed <= 0) continue;
+                // click scaled by impact speed; the cue ball's first contact always sounds
+                const mx = (live[i].x + live[j].x) / 2,
+                  my = (live[i].y + live[j].y) / 2;
+                v.knock(carrom ? 'pv-coin' : 'ball', speed / 420, mx, my, { min: carrom ? 0.1 : 0.06, always: opening, pitch: carrom && live[i] !== cue ? 2 : 0 });
+                // a hard break or a hard hit on the first ball shakes the table a little
+                if (opening && speed > 380) {
+                  v.shake(Math.min(3.5, speed / 170), 0.18);
+                  v.spray(mx, my, { color: '#fff6dc', count: 6, speed: 90, life: 0.25, size: 2 });
+                }
+              }
           }
           if (![cue, ...pieces].some((b) => b.vx || b.vy)) settle();
         },
@@ -1097,6 +1351,7 @@ sport(
     let n = 1,
       frame = [],
       flight = false,
+      struck = false,
       b,
       pins;
     function rack() {
@@ -1130,10 +1385,57 @@ sport(
     a.aim = camera.project(480,180);
     a.force();
     meter(a);
+    // A bowling score sheet in the felt above the lane on a portrait phone (CSS shows it only there):
+    // X and / marks per frame and the running total once a frame's bonus balls are known.
+    const sheetEl = document.createElement('div');
+    sheetEl.className = 'pv-sheet';
+    sheetEl.setAttribute('aria-hidden', 'true');
+    a.canvas.before(sheetEl);
+    function sheet() {
+      const all = [...frames, ...(frame.length || n <= 10 ? [frame] : [])].slice(0, 10);
+      let sum = 0,
+        at = 0,
+        known = true;
+      sheetEl.replaceChildren(
+        ...range(10).map((i) => {
+          const f = all[i] || [],
+            cell = document.createElement('div'),
+            no = document.createElement('small'),
+            mark = document.createElement('span'),
+            run = document.createElement('b');
+          cell.className = 'pv-frame' + (i === n - 1 && !v.ended ? ' is-now' : '');
+          no.textContent = i + 1;
+          mark.textContent =
+            f
+              .map((t, k) => {
+                const prev = f[k - 1];
+                if (t === 10 && (i === 9 ? k === 0 || prev === 10 || (k === 2 && prev + f[0] === 10) : k === 0)) return 'X';
+                if (k && prev !== 10 && prev + t === 10 && (i < 9 || k === 1 || f[0] === 10)) return '/';
+                return t ? String(t) : '-';
+              })
+              .join(' ') || ' ';
+          if (i < frames.length && known) {
+            const own = f.reduce((q, t) => q + t, 0),
+              need = i < 9 && own === 10 ? (f.length === 1 ? 2 : 1) : 0,
+              extra = rolls.slice(at + f.length, at + f.length + need);
+            if (extra.length < need) known = false;
+            else {
+              sum += own + extra.reduce((q, t) => q + t, 0);
+              run.textContent = sum;
+            }
+          }
+          if (i < frames.length) at += f.length;
+          if (!run.textContent) run.textContent = ' ';
+          cell.append(no, mark, run);
+          return cell;
+        }),
+      );
+    }
     // score: frame, pins of the open frame, and the running total of finished frames
     function tally() {
       const open = frame.reduce((s, t) => s + t, 0);
       a.score([n + ' / 10 프레임', (frame.length ? '이번 ' + open + '핀 · ' : '') + '합계 ' + total() + '점']);
+      sheet();
     }
     function info(note = '') {
       tally();
@@ -1145,7 +1447,16 @@ sport(
       if (pt.x <= b.x) return '공보다 핀 쪽을 누르세요';
       flight = true;
       shoot(b, pt, 300 + 500 * a.power);
+      // the ball set down, then a rumble that lasts until it reaches the pins
+      const speed = 300 + 500 * a.power,
+        to = Math.max(1, Math.ceil((440 - b.x) / speed / 0.3));
+      v.sound('pv-release', { gain: 0.7 + a.power * 0.4 });
+      a.seq('roll', Math.min(5, to + 1), { step: 0.3, fall: 0.92, gain: 0.6 + a.power * 0.4, delay: 0.04 });
+      a.buzz(a.power > 0.85 ? 'heavy' : 'commit');
+      struck = false;
     }
+    // where a lane point is painted, for effects
+    const seen = (o) => camera.project(o.x, o.y);
     key(a, '굴리기', v.shoot, v);
     function settle() {
       flight = false;
@@ -1169,6 +1480,19 @@ sport(
                 : '거터';
       if (spare) marks.spare++;
       else if (knocked.length === 10) marks.strike++;
+      // strike: crowd, rising sparks and confetti on the deck; spare: sparks; nothing down: a miss
+      const deck = camera.project(485, 180);
+      if (knocked.length === 10 && !spare) {
+        v.sound('cheer', { gain: 0.75 });
+        a.seq('spark', 4, { step: 0.07, rise: 3, delay: 0.08 });
+        v.glow(gold, 0.2);
+        v.spray(deck.x, deck.y - 30, { color: [gold, '#fff6dc', red], count: 26, speed: 150, life: 0.8, size: 3, gravity: 140 });
+        buzz('win');
+      } else if (spare) {
+        a.seq('spark', 3, { step: 0.08, rise: 3 });
+        v.spray(deck.x, deck.y - 30, { color: [gold, '#fff6dc'], count: 14, speed: 110, life: 0.6, size: 3, gravity: 120 });
+        buzz('heavy');
+      } else if (!knocked.length) v.sound('miss', { gain: 0.7 });
       const sum = frame.reduce((s, t) => s + t, 0),
         done =
           n < 10
@@ -1184,13 +1508,20 @@ sport(
             '10프레임 · ' + final + '점' + (final === 300 ? ' 퍼펙트!' : ''),
             '스트라이크 ' + marks.strike + ' · 스페어 ' + marks.spare,
           );
+          sheet();
+          v.sound(final >= 100 ? 'crown' : 'line', { gain: 0.8, delay: 0.6 });
           return;
         }
         n++;
         rack();
-      } else if (pins.every((v) => !v.live)) rack();
+        v.sound('pv-rack', { delay: 0.45 });
+      } else if (pins.every((v) => !v.live)) {
+        rack();
+        v.sound('pv-rack', { delay: 0.45 });
+      }
       reset();
       info(note);
+      if (knocked.length) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-sheet .is-now'), 'bump');
     }
     return {
       tap: v.tap,
@@ -1199,20 +1530,34 @@ sport(
       step(dt) {
         if (!flight) return;
         advance(b, dt);
-        for (const v of pins.filter((v) => v.live)) {
-          if (!v.hit && dist(b, v) < b.r + v.r) {
-            v.hit = true;
-            shoot(v, { x: v.x + 50, y: v.y + (v.y - b.y) * 3 }, 260);
+        for (const pin of pins.filter((v) => v.live)) {
+          if (!pin.hit && dist(b, pin) < b.r + pin.r) {
+            pin.hit = true;
+            shoot(pin, { x: pin.x + 50, y: pin.y + (pin.y - b.y) * 3 }, 260);
+            const at = seen(pin);
+            if (!struck) {
+              // the ball meets the rack: a crash scaled by its speed, a jolt and flying chips
+              struck = true;
+              const force = Math.hypot(b.vx, b.vy) / 800;
+              v.sound('pins', { gain: 0.6 + force * 0.6 });
+              v.shake(2 + force * 3, 0.22);
+              if (force > 0.75) v.stop(0.05);
+              v.spray(at.x, at.y - 14, { color: ['#fff6ea', '#d9483f'], count: 12, speed: 120, life: 0.4, size: 2.4, angle: -Math.PI / 2, spread: 2.6 });
+              buzz('capture');
+            } else v.knock('pv-clatter', 0.7, at.x, at.y, { gap: 0.06 });
           }
-          if (v.hit) {
-            advance(v, dt, 0.982);
+          if (pin.hit) {
+            advance(pin, dt, 0.982);
             for (const j of pins.filter((j) => j.live && !j.hit))
-              if (dist(v, j) < 19) {
+              if (dist(pin, j) < 19) {
                 j.hit = true;
-                shoot(j, { x: j.x + 45, y: j.y + (j.y - v.y) * 2 }, 195);
+                shoot(j, { x: j.x + 45, y: j.y + (j.y - pin.y) * 2 }, 195);
+                const at = seen(j);
+                v.knock('pv-clatter', 0.55, at.x, at.y, { gap: 0.06 });
               }
           }
         }
+        if (!struck && (b.y < 40 || b.y > 320)) v.sound('pv-gutter', { gain: 0.8 });
         if (b.x > 625 || b.y < 40 || b.y > 320) settle();
       },
       draw(g) {
@@ -1293,6 +1638,59 @@ sport(
       const mul = r > 136 ? 2 : r > 83 && r < 94 ? 3 : 1;
       return { val: order[idx] * mul, tag: (mul === 2 ? 'D' : mul === 3 ? 'T' : '') + order[idx] };
     }
+    // The dart lands: a thunk into sisal (a duller knock on the cabinet), then a ring for the bed it
+    // hit, and the bed itself lights for a moment. Bull and treble get their own sparkle.
+    let lit = null;
+    function landed(point, r, idx, val) {
+      const soft = p ? 0.7 : 1,
+        bull = r < 13,
+        mul = bull || r > 146 ? 0 : r > 136 ? 2 : r > 83 && r < 94 ? 3 : 1;
+      lit = val ? { idx, bull: r < 6 ? 6 : bull ? 13 : 0, band: mul === 2 ? [136, 146] : mul === 3 ? [83, 94] : r > 94 ? [94, 136] : [13, 83], t: a.time } : null;
+      if (!val) {
+        v.sound(r > 174 ? 'pv-wall' : 'dart', { gain: 0.6 * soft, pitch: -3, x: point.x, y: point.y });
+        v.pulse(point.x, point.y, { from: 3, to: 12, color: '#c9cfcf', width: 2, life: 0.25 });
+        if (!p) a.buzz('tap');
+        return;
+      }
+      v.sound('dart', { gain: (bull || mul === 3 ? 1.05 : 0.9) * soft, x: point.x, y: point.y });
+      if (bull) {
+        v.sound('bell', { gain: (r < 6 ? 0.8 : 0.55) * soft, delay: 0.05 });
+        v.pulse(300, 180, { from: 8, to: 40, color: gold, width: 4, life: 0.5 });
+        v.spray(300, 180, { color: [gold, red, '#fff6dc'], count: r < 6 ? 20 : 10, speed: 120, life: 0.5, size: 2.8 });
+        v.shake(r < 6 ? 2.5 : 1.4, 0.18);
+        if (r < 6) {
+          v.stop(0.06);
+          v.glow(gold, 0.16);
+        }
+      } else if (mul === 3) {
+        a.seq('spark', 2, { step: 0.07, rise: 4, gain: 0.8 * soft, delay: 0.05 });
+        v.pulse(point.x, point.y, { from: 4, to: 24, color: gold, width: 3, life: 0.42 });
+        v.spray(point.x, point.y, { color: [gold, '#fff6dc'], count: 10, speed: 90, life: 0.4, size: 2.4 });
+        v.shake(1.2, 0.14);
+      } else if (mul === 2) {
+        v.sound('tink', { gain: 0.6 * soft, delay: 0.05 });
+        v.pulse(point.x, point.y, { from: 4, to: 20, color: '#fff6dc', width: 3, life: 0.36 });
+      } else v.pulse(point.x, point.y, { from: 3, to: 14, color: '#fff6dc', width: 2, life: 0.28 });
+      if (!p) a.buzz(bull || mul === 3 ? 'heavy' : 'commit');
+    }
+    function litBed(g) {
+      if (!lit) return;
+      const age = a.time - lit.t;
+      if (age > 0.7 || age < 0) return void (lit = null);
+      g.save();
+      g.globalAlpha = (calm.matches ? 0.5 : 0.55 * (1 - age / 0.7));
+      g.fillStyle = '#fff3c4';
+      g.beginPath();
+      if (lit.bull) g.arc(300, 180, lit.bull, 0, Math.PI * 2);
+      else {
+        const mid = ((lit.idx - 5) * Math.PI) / 10;
+        g.arc(300, 180, lit.band[1], mid - Math.PI / 20, mid + Math.PI / 20);
+        g.arc(300, 180, lit.band[0], mid + Math.PI / 20, mid - Math.PI / 20, true);
+        g.closePath();
+      }
+      g.fill();
+      g.restore();
+    }
     function toss(point) {
       last = point;
       const dx = point.x - 300,
@@ -1314,6 +1712,7 @@ sport(
         recent[p] = [];
       }
       const tag = worth(point).tag;
+      landed(point, r, idx, val);
       marks.push({ ...point, p, tag, val });
       recent[p].push(val ? tag : '0');
       left[p] -= val;
@@ -1327,19 +1726,28 @@ sport(
           (p ? '상대' : '나') + ' 승리 · 301 체크아웃',
           '마지막 ' + hitText + ' · 남은 점수 ' + (p ? '나 ' + left[0] : '상대 ' + left[1]),
         );
+        if (typeof cardAudio !== 'undefined') cardAudio.result?.(p ? 'loss' : 'win');
+        buzz(p ? 'lose' : 'win');
+        if (!p) v.spray(300, 150, { color: [gold, '#fff6dc', red, '#37745c'], count: 30, speed: 170, life: 0.9, size: 3.4, gravity: 160 });
         return;
       }
+      const thrower = p;
       if (left[p] < 0 || n === 3) {
         if (left[p] < 0) {
           left[p] = start;
           note = (p ? '상대' : '내') + ' 버스트 · 점수 취소';
           recent[p].bust = true;
+          // bust: the turn's points are struck off
+          v.sound('buzzer', { gain: 0.55, delay: 0.25 });
+          if (!p) buzz('refuse');
         }
         p = 1 - p;
         n = 0;
         start = left[p];
+        if (!p && !recent[thrower].bust) v.sound('turn', { gain: 0.6, delay: 0.35 });
       }
       info();
+      a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-tally-side b'), 'bump');
       if (p)
         a.after(0.55, () => {
           const goal = left[1] <= 20 ? left[1] : 20,
@@ -1415,6 +1823,7 @@ sport(
         ring(g, 300, 180, 94, '#c9cfcf66', 0.8);
         circle(g, 300, 180, 13, '#397655');
         circle(g, 300, 180, 6, red);
+        litBed(g);
         // this turn's darts with their scores
         for (const m of marks) {
           if (m !== marks[marks.length - 1] || !miniature(g, 'dart', m.x + 14, m.y - 16, 34, 36)) {
@@ -1467,15 +1876,31 @@ sport(
       shoot(b, pt, 100 + power * 650);
       stones.push(b);
       busy = true;
+      // the rock set down on the ice, then a slide hiss that fades as it slows
+      const soft = turn ? 0.7 : 1;
+      v.sound('rock', { gain: 0.35 * soft, pitch: -6 });
+      a.seq('ice', clamp(Math.round(2 + power * 6), 3, 8), { step: 0.42, fall: 0.8, gain: (0.55 + power * 0.45) * soft, delay: 0.05 });
+      if (!turn) a.buzz(power > 0.85 ? 'heavy' : 'commit');
     }
     const shotRock = () =>
       stones
         .filter((b) => dist(b, target) <= 86)
         .sort((x, y) => dist(x, target) - dist(y, target))[0];
+    const board = scoreboard(a);
     function tally() {
       const mine = stones.filter((b) => !b.p).length,
         theirs = stones.length - mine;
       a.score(['투구 ' + stones.length + '/8', '남은 스톤 나 ' + (4 - mine) + ' · 상대 ' + (4 - theirs)]);
+      // portrait scoreboard: stones still to throw, how many sit in the house, who holds shot rock
+      const lead = shotRock();
+      board(
+        [0, 1].map((q) => ({
+          name: q ? '상대 · 파랑' : '나 · 빨강',
+          big: String(4 - (q ? theirs : mine)),
+          sub: '하우스 ' + stones.filter((b) => b.p === q && dist(b, target) <= 86).length + (lead && lead.p === q ? ' · 샷 스톤' : ''),
+          on: stones.length < 8 && turn === q,
+        })),
+      );
     }
     a.force();
     meter(a);
@@ -1495,15 +1920,46 @@ sport(
         if (!busy) return;
         stones.forEach((b) => {
           advance(b, dt, 0.98);
+          const edge = Math.max(
+            (b.x < b.r && b.vx < 0) || (b.x > 600 - b.r && b.vx > 0) ? Math.abs(b.vx) : 0,
+            (b.y < b.r && b.vy < 0) || (b.y > 360 - b.r && b.vy > 0) ? Math.abs(b.vy) : 0,
+          );
+          if (edge) {
+            const at = camera.project(b.x, b.y);
+            v.knock('pv-frame', edge / 450, at.x, at.y, { min: 0.1 });
+          }
           bounds(b);
         });
         for (let i = 0; i < stones.length; i++)
-          for (let j = i + 1; j < stones.length; j++) collide(stones[i], stones[j]);
+          for (let j = i + 1; j < stones.length; j++) {
+            const p = stones[i],
+              q = stones[j],
+              dx = q.x - p.x,
+              dy = q.y - p.y,
+              d = Math.hypot(dx, dy) || 0.001,
+              speed = d < p.r + q.r ? ((p.vx - q.vx) * dx + (p.vy - q.vy) * dy) / d : 0;
+            if (!collide(p, q) || speed <= 0) continue;
+            // granite on granite: a knock scaled by the impact, ice chips, a jolt on a hard takeout
+            const at = camera.project((p.x + q.x) / 2, (p.y + q.y) / 2);
+            if (v.knock('rock', speed / 380, at.x, at.y, { min: 0.05 })) {
+              v.spray(at.x, at.y, { color: ['#eaf7fa', '#bfe0e8'], count: Math.min(12, 3 + speed / 40), speed: 70 + speed / 4, life: 0.4, size: 2.2 });
+              v.shake(Math.min(3, speed / 140), 0.16);
+              if (speed > 320) v.stop(0.05);
+              if (!turn && speed > 160) buzz('capture');
+            }
+          }
         if (stones.every((b) => !b.vx && !b.vy)) {
           busy = false;
+          const before = leader;
           turn = 1 - turn;
           leader = shotRock() || null;
           tally();
+          // a new shot rock: a ring on it, and a chime when it is mine
+          if (leader && leader !== before) {
+            const at = camera.project(leader.x, leader.y);
+            v.pulse(at.x, at.y, { from: 8, to: 26, color: gold, width: 3, life: 0.45, sy: 0.5 });
+            if (!leader.p) v.sound('chime', { gain: 0.6 });
+          }
           if (stones.length === 8) {
             const all = stones
               .filter((b) => dist(b, target) <= 86)
@@ -1512,24 +1968,28 @@ sport(
               house = '하우스 안 스톤 나 ' + inHouse(0) + ' · 상대 ' + inHouse(1);
             if (!all.length) {
               a.finish('무승부', house);
+              if (typeof cardAudio !== 'undefined') cardAudio.result?.('draw');
               return;
             }
             const p = all[0].p,
-              other = all.find((b) => b.p !== p);
-            a.finish(
-              (p ? '상대' : '나') +
-                ' ' +
-                all.filter((b) => b.p === p && (!other || dist(b, target) < dist(other, target)))
-                  .length +
-                '점 승리',
-              house,
-            );
+              other = all.find((b) => b.p !== p),
+              points = all.filter((b) => b.p === p && (!other || dist(b, target) < dist(other, target))).length;
+            a.finish((p ? '상대' : '나') + ' ' + points + '점 승리', house);
+            // the counting stones light up one by one, then the result
+            all.filter((b) => b.p === p).slice(0, points).forEach((b, k) => {
+              const at = camera.project(b.x, b.y);
+              v.pulse(at.x, at.y, { from: 8, to: 24, color: p ? '#8fd0f0' : gold, width: 3, life: 0.5 + k * 0.12, sy: 0.5 });
+            });
+            a.seq('spark', points, { step: 0.12, rise: 2, gain: 0.7 });
+            if (typeof cardAudio !== 'undefined') cardAudio.result?.(p ? 'loss' : 'win');
+            buzz(p ? 'lose' : 'win');
           } else {
             const lead = leader;
             a.status(
               (turn ? '상대가 던져요' : '내 차례 · 하우스로 던지세요') +
                 (lead ? ' · ' + (lead.p ? '상대' : '내') + ' 스톤이 가장 가까워요' : ''),
             );
+            if (!turn) v.sound('turn', { gain: 0.6, delay: 0.15 });
             if (turn)
               a.after(0.5, () =>
                 launch({ x: 460, y: 155 + random(50) }, 0.59 + Math.random() * 0.12),

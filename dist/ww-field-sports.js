@@ -68,7 +68,12 @@ export function tennis(a) {
     const z = from ? 1 : 0;
     flight = { from, x: players[from], z, to, age: 0,
       duration: high ? 1.36 : Math.max(.78, 1.09 - rallies * .025), high };
-    if (typeof cardAudio !== 'undefined') cardAudio.cue('racket');
+    // A faster rally rings harder off the strings; a lob is a softer, lower pop. The far player is quieter.
+    const pace = clamp(1.09 - flight.duration, 0, .31) / .31;
+    a.sfx('racket', { gain: (from ? .7 : 1) * (high ? .75 : .85 + .35 * pace), pitch: high ? -3 : pace * 3 });
+    const at = court(players[from], z, 30);
+    a.burst(at.x, at.y, { color: ['#eaf644', '#fff8dd'], count: 4 + Math.round(pace * 6), speed: 70 + pace * 80, life: .25, size: 2 * at.scale + 1 });
+    if (!from) a.buzz(pace > .6 ? 'heavy' : 'commit');
     receiver = 1 - from;
     swingAt[from] = a.time;
     rallies++;
@@ -79,8 +84,17 @@ export function tennis(a) {
     lastPoint = winner ? '상대 득점' : '내 득점';
     flight = null;
     if (score[winner] >= 7 && score[winner] - score[1 - winner] >= 2) {
+      // The result jingle speaks for the last point.
       a.finish((winner ? '상대' : '나') + ' 승리 · ' + score.join(' : '));
       return;
+    }
+    if (winner) {
+      a.sfx('miss', { gain: .7 });
+      a.shake(3, .16);
+    } else {
+      a.sfx('cheer', { gain: .5 });
+      a.seq('spark', 3, { step: .07, rise: 4, gain: .6, delay: .08 });
+      a.burst(300, 64, { color: ['#ffe3a4', '#eaf644', '#fff8dd'], count: 14, speed: 160, life: .5 });
     }
     wait = .9;
     a.status(lastPoint + ' · 다음 서브');
@@ -88,7 +102,8 @@ export function tennis(a) {
   function start() {
     if (active) return;
     active = true;
-    serveKey.hidden = true;
+    // Disabled as well as hidden, so it never reads as an enabled key once play has begun.
+    serveKey.hidden = serveKey.disabled = true;
     a.status('좌우로 끌어 공을 받고, 라켓 가장자리로 방향을 바꾸세요');
   }
   const serveKey = a.button('서브 · 시작', start);
@@ -159,9 +174,11 @@ export function tennis(a) {
       if (receiver === 1 && t > .23)
         players[1] = move(players[1], f.to + .13 * Math.sin(a.time*3), 1.32);
       if (prev < .71 && t >= .71) {
-        if (typeof cardAudio !== 'undefined') cardAudio.cue('bounce');
         bounce = sample(.71);
         bounceAt = a.time;
+        // The far court is further from the listener.
+        a.sfx('bounce', { gain: f.from ? .9 : .65 });
+        a.burst(bounce.x, bounce.y, { color: '#e9c9a0', count: 5, speed: 40, life: .3, size: 1.6, angle: -Math.PI / 2, spread: 2.2 });
       }
       if (t < 1) return;
       const offset = f.to - players[receiver];

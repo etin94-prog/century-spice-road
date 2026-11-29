@@ -530,7 +530,7 @@ html[data-table="world"] body[data-game="14"] #surface .piece:is(.point, .bar-sl
   outline: 2px dashed #fff1c4;
   outline-offset: -2px;
 }
-body[data-game="14"] .point.selected i:not(.ghost-chip):last-of-type,
+body[data-game="14"] .point:nth-child(-n+12).selected i:not(.ghost-chip):last-of-type,
 body[data-game="14"] .point:nth-child(n+13).selected i:not(.ghost-chip):first-of-type { box-shadow: 0 0 0 2px #ffd25e, 0 3px 4px #2a1a0e99; }
 /* The last turn, in a colour nothing else uses (cool white): the checker that arrived wears a ring,
    the point it left shows a dashed ghost checker, and the point itself a faint cool wash. */
@@ -597,8 +597,8 @@ body[data-game="14"] .move-list {
   /* Dominoes: line of play on top, then the hand flanked by the two open ends. */
   body[data-game="11"] #surface {
     display: grid;
-    grid-template-columns: minmax(84px, auto) minmax(0, 1fr) minmax(84px, auto) auto;
-    grid-template-areas: "theirs theirs theirs theirs" "line line line line" "left mine right draw";
+    grid-template-columns: minmax(84px, auto) minmax(0, 1fr) minmax(84px, auto);
+    grid-template-areas: "theirs theirs draw" "line line line" "left mine right";
     align-items: center;
     gap: 5px 8px;
   }
@@ -656,4 +656,116 @@ body[data-game="14"] .move-list {
     margin-top: 4px;
     padding-block: 4px;
   }
+}
+
+/* ---------- Game feel pass: selection, press, capture marks, status copy ---------- */
+/* Status lines break between words, never inside a Korean word. */
+html[data-table="world"] body:is([data-game="6"], [data-game="8"], [data-game="9"], [data-game="11"], [data-game="12"], [data-game="13"], [data-game="14"]) #status { word-break: keep-all; }
+/* Once a piece is picked up, the other movable rings fade so the picked one is the only bright ring. */
+html[data-table="world"] body:is([data-game="6"], [data-game="8"], [data-game="9"]) .board-grid:has(.selected) .cell.movable:not(.selected) {
+  outline-color: #ffcf4a4d;
+  box-shadow: var(--tint);
+}
+/* The picked piece lifts off the board: higher, a little larger, a deeper shadow. */
+html[data-table="world"] body:is([data-game="6"], [data-game="9"]) .board-grid .cell.selected::before {
+  translate: 0 -9%;
+  scale: 1.1;
+  filter: drop-shadow(2px 9px 4px #1d120c90);
+}
+html[data-table="world"] body[data-game="8"] .checker .cell.selected::before {
+  translate: 0 -11%;
+  scale: 1.07;
+  filter: drop-shadow(2px 10px 4px #1d120c90);
+}
+body[data-game="8"] .checker .cell.selected:is(.black-king, .white-king)::after { translate: 0 -11%; scale: 1.07; }
+/* A checker a forced jump would take: a red ring, the same language as Morris's removable stones. */
+body[data-game="8"] .checker .cell[data-victim]::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 3px solid #d2482fe6;
+  box-shadow: 0 0 0 2px #fff0c870;
+  pointer-events: none;
+  animation: paths-breathe 1.2s ease-in-out infinite alternate;
+}
+body[data-game="8"] .checker .cell[data-victim]:is(.black-king, .white-king)::after { display: none; }
+body[data-game="8"] .checker .cell[data-victim]:is(.black-king, .white-king) { outline: 3px solid #d2482fe6; outline-offset: -3px; }
+/* A board piece sinks under the thumb (brightness alone is hidden by the finger). */
+html[data-table="world"] body:is([data-game="6"], [data-game="8"], [data-game="9"], [data-game="12"]) .board-grid .cell[data-table-pressed]::before { scale: 0.92; }
+html[data-table="world"] body:is([data-game="13"], [data-game="14"]) #surface .piece:is(.ludo-cell, .point, .bar-slot)[data-table-pressed] i { scale: 0.9; }
+/* Morris: once every stone is placed the rails show the stones each side has lost. */
+.stone-tray.lost .tray-stone { opacity: 0.8; filter: grayscale(0.3) drop-shadow(1px 2px 1px #000a); }
+.stone-tray.lost .tray-label { color: #e5c99a; }
+/* Chinese checkers: nearly every front marble can move, so no movable rings; the picked marble lifts. */
+html[data-table="world"] body[data-game="12"] .star .cell.movable:not(.selected) { outline: 0; }
+html[data-table="world"] body[data-game="12"] .star .cell.selected { outline: 0; box-shadow: none; }
+html[data-table="world"] body[data-game="12"] .star .cell.selected::before {
+  scale: 1.22;
+  filter: drop-shadow(0 0 3px #ffd25e) drop-shadow(1px 4px 2px #24170fb0);
+}
+html[data-table="world"] body[data-game="12"] .star .cell.selected { z-index: 3; }
+
+/* Dominoes: the draw row is always reserved; idle it reads as unavailable. */
+body[data-game="11"] .domino-draw span.primary.idle {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px dashed #d8c49a88;
+  background: #0f2b2440;
+  color: #f2dcac;
+  font-size: 15px;
+  opacity: 0.55;
+}
+/* The last tile played (and the tile just drawn) wear a cool ring, so gold means only "can play". */
+body[data-game="11"] .domino.last-move,
+body[data-game="11"] .domino-rack.mine .domino.last-move:not(.selected) {
+  outline: 2px solid #eaf7ff;
+  outline-offset: 2px;
+  box-shadow: inset 1px 1px white, 0 2px #c8b892, 1px 4px #8c7859, 0 0 10px 3px #8fd0ffb0;
+}
+/* A short line of play gets big tiles; they step down as the snake grows. */
+body[data-game="11"] .domino-line:not(:has(> :nth-child(9))) .domino[class*="face-"] { width: 76px; height: 42px; border-radius: 6px; }
+body[data-game="11"] .domino-line:has(> :nth-child(9)):not(:has(> :nth-child(15))) .domino[class*="face-"] { width: 66px; height: 36px; }
+/* The opponent's tiles turned face up at the end of the game. */
+body[data-game="11"] .domino-rack.theirs { gap: 3px; flex-wrap: wrap; justify-content: center; }
+body[data-game="11"] .domino-rack.theirs .domino.open { width: 38px; height: 21px; border-radius: 4px; }
+
+/* Ludo: safe squares carry a readable star; each side's start square wears its colour. */
+body[data-game="13"] span.ludo-cell.road:not(.ludo-men) { font: 700 12px/1 system-ui, sans-serif; color: #9a7a3c; display: grid; place-items: center; }
+body[data-game="13"] .ludo-cell.jade-start { background: linear-gradient(#ffffff30, #0000), #5aa57d; }
+body[data-game="13"] .ludo-cell.coral-start { background: linear-gradient(#ffffff30, #0000), #d77a5f; }
+body[data-game="13"] .ludo-men i { z-index: 1; }
+/* The roll button's place, kept while a pawn is chosen. */
+.ludo-tray span.primary.idle,
+.dice-tray span.primary.idle {
+  display: grid;
+  place-items: center;
+  min-width: 136px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px dashed #d8c49a88;
+  background: #0f2b2440;
+  color: #f2dcac;
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+/* Backgammon: a spent die stays in its slot, dimmed and sunk. */
+body[data-game="14"] .dice-tray .die.used { opacity: 0.32; filter: grayscale(0.6); scale: 0.86; }
+body[data-game="14"] .desk:has(#result:not([hidden])) .dice-tray .die { visibility: hidden; }
+
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  /* Dominoes: a hand tile is a full thumb wide in landscape too. */
+  body[data-game="11"] .domino-rack.mine { gap: 8px; }
+  body[data-game="11"] .domino-rack.mine .domino[class*="face-"] { width: 44px; height: 64px; }
+  body[data-game="11"] .domino-draw { justify-content: flex-end; }
+  body[data-game="11"] .domino-draw :is(button, span).primary { min-height: 44px; }
+  body[data-game="11"] .domino-line:not(:has(> :nth-child(9))) .domino[class*="face-"] { width: 58px; height: 32px; }
+  body[data-game="11"] .domino-line:has(> :nth-child(9)):not(:has(> :nth-child(15))) .domino[class*="face-"] { width: 48px; height: 26px; }
+  /* Backgammon: chips in an even three-column grid, so up to twelve fit without scrolling. */
+  body[data-game="14"] .move-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 44px; gap: 6px; align-content: start; }
+  body[data-game="14"] .move-chip { min-width: 0; padding-inline: 2px; font-size: 14px; }
 }
