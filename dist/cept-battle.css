@@ -322,6 +322,14 @@
   background:conic-gradient(var(--dual-a),transparent 27%,var(--dual-b) 50%,transparent 77%,var(--dual-a));
   mask-image:radial-gradient(transparent 40%,#000 68%,transparent 73%);animation:duel-resonate 3s linear infinite}
 @keyframes duel-resonate{to{rotate:1turn}}
+.arena .duel-embodied{position:absolute;z-index:7;translate:-50% -55%;transform-origin:50% 78%;
+  object-fit:contain;pointer-events:none;filter:drop-shadow(1px 7px 5px #000d) drop-shadow(0 0 7px var(--creature-edge))}
+.arena .duel-embodied[data-attack="cast"]{filter:drop-shadow(0 3px 10px var(--creature-edge)) drop-shadow(0 4px 2px #000d)}
+.arena .duel-critical-badge{position:absolute;z-index:9;translate:-50% -50%;pointer-events:none;
+  padding:.2em .58em;border:1px solid #ffc255;border-radius:4px;
+  background:linear-gradient(135deg,#3a151bdd,#60240ced);color:#fff2aa;
+  font-size:clamp(14px,4vw,30px);font-weight:900;white-space:nowrap;text-shadow:0 1px 1px #45130f,0 0 12px #f28a21;
+  box-shadow:0 0 24px #ff9c3b88}
 .arena .duel-clash{position:absolute;top:50%;left:50%;translate:-50% -50%;z-index:3;display:grid;gap:4px;
   padding:4px;border:1px solid #c99262aa;border-radius:9px;background:#23131eea;color:#ffe7bd;pointer-events:none;font-variant-numeric:tabular-nums}
 .arena .duel-clash-row{display:grid;justify-items:center;grid-template-columns:1.6em 1.25em 1.6em;

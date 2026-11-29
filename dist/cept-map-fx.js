@@ -4,6 +4,7 @@ function cancelMapEffect(){
   if(!mapPlayback)return;
   clearTimeout(mapPlayback.end);
   clearInterval(mapPlayback.spin);
+  mapPlayback.layer.summonTarget?.classList.remove('summon-reveal');
   mapPlayback.layer.remove();
   $('game').classList.remove('showing-map-effect');
   $('game').inert=false;
@@ -77,9 +78,15 @@ function presentMapEffect(event){
     }else layer.classList.add('settled');
   }else{
     anchor.append(fx);layer.append(anchor);
-    // The summoned card spins down onto its land.
     const summoned=event.type==='summon'?s.tiles[event.tile]?.unit?.id:null;
-    if(summoned!=null&&!quiet){const card=cardSeal(summoned);card.alt='';card.classList.add('map-fx-card');anchor.append(card);}
+    if(summoned!=null&&!quiet){
+      const card=cardSeal(summoned),model=creatureFigure(summoned);
+      card.alt='';model.alt='';
+      card.classList.add('map-fx-card');model.classList.add('map-fx-figure');
+      anchor.append(card,model);
+      target.classList.add('summon-reveal');
+      layer.summonTarget=target;
+    }
     for(const hit of event.hits||[]){
       if(!tiles[hit.at])continue;
       const [hx,hy]=point(tiles[hit.at]),marker=el('strong','−'+hit.damage,'map-damage');

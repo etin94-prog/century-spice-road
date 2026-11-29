@@ -21,14 +21,35 @@ function figure(index,label){
   else node.setAttribute('aria-hidden','true');
   return node;
 }
+const redrawnCreatures=new Set([
+  'fighter','goblin','wolf','minotaur','wallofstone','woodfolk','pillarofflame','dragonfly','gascloud',
+  'kobold','dwarf','pan','tigerbeetle','giantrat','blueogre','redogre','greenogre','yellowogre',
+  'skeleton','zombie','gargoyle','hydra','barometz','mermecoleo','golem','cerberus','creepingflame',
+  'firegiant','dragon','phoenix','behemoth','kraken','lizardman','ninja','banshee','wallofice',
+  'medusa','salamander','yeti','efreet','darkelf','valkyria','bandit','werewolf','pegasus'
+]);
+const practiceMiniatures={
+  '잿빛 사냥개':'ash-hound','화로 파수꾼':'furnace','안개 수달':'otter','조수의 거인':'tide',
+  '뿌리 병사':'root','산등성이 곰':'bear','바람 송골매':'falcon','구름 사자':'lion'
+};
+function creatureMiniature(card){
+  const key=cardArtKey(card);
+  if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
+  const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
+  return model?{key,src:'art/cept-standing-'+model+'.webp',source:'practice'}:{key,source:'procedural'};
+}
 function creatureFigure(id){
-  const card=Cepter.cards[id];
-  if(id<8)return figure(18+id,card.name);
-  if(id>=13&&id<=26)return figure(4+id-13,card.name);
+  const card=Cepter.cards[id],model=creatureMiniature(card);
   const image=document.createElement('img');
-  image.className='cept-figure standing-model generated-model';
-  image.src=originalCreatureImage(Cepter.combo.key(card)||card.name,card.element);
-  image.alt=card.name;
+  image.className='cept-figure standing-model';
+  image.dataset.creature=model.key;image.dataset.model=model.source;
+  image.decoding='async';image.alt=card.name;
+  const fallback=()=>{
+    image.onerror=null;image.dataset.model='procedural';image.classList.add('generated-model');
+    image.src=originalCreatureImage(model.key,card);
+  };
+  if(model.src){image.onerror=fallback;image.src=model.src;}
+  else fallback();
   return image;
 }
 const cardFrameCache=new Map(),cardPortraits=new Map();
@@ -47,8 +68,8 @@ function cardAppearance(card){
 }
 // A card without a painted face gets one drawn here: the edition's own printed values in an original frame,
 // around a picture of the card. The picture is painted art when the card has some, and is drawn otherwise.
-function cardFrame(id,appearance,painting){
-  const cacheKey=id+(painting?':painted':'');
+function cardFrame(id,appearance,painting,miniature){
+  const cacheKey=id+(miniature?':miniature':painting?':painted':'');
   if(cardFrameCache.has(cacheKey))return cardFrameCache.get(cacheKey);
   const {name,type,stats,colors:[dark,tone,trim]}=appearance,card=Cepter.cards[id];
   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=400;
@@ -63,7 +84,7 @@ function cardFrame(id,appearance,painting){
     const pw=painting.naturalWidth*scale,ph=painting.naturalHeight*scale;
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
     ctx.drawImage(painting,x+(w-pw)/2,y+(h-ph)/2,pw,ph);ctx.restore();
-  }else CepterCardPaint.paint(ctx,card,cardArtKey(card),x,y,w,h);
+  }else CepterCardPaint.paint(ctx,card,cardArtKey(card),x,y,w,h,miniature);
   ctx.strokeStyle='#0b0a12';ctx.lineWidth=5;ctx.strokeRect(x,y,w,h);
   ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.strokeRect(x-1,y-1,w+2,h+2);
   ctx.lineWidth=3;ctx.strokeRect(5,5,310,390);
@@ -129,16 +150,23 @@ function cardSeal(id){
   const fallback=()=>{
     img.onerror=null;img.dataset.cardArt='frame';
     const key=cardArtKey(card);
-    if(cardFrameCache.has(id+':painted')){img.dataset.cardArt='painted';img.src=cardFrameCache.get(id+':painted');return;}
+    const model=card.kind==='creature'?creatureMiniature(card):null;
+    const localPortrait=typeof CepterCardArt!=='undefined'&&CepterCardArt.has(key);
+    // File URLs can display the sprites, but drawing one into a canvas would block export.
+    const miniatureSrc=localPortrait||location.protocol==='file:'?null:model?.src;
+    const style=miniatureSrc?'miniature':'painted',cached=cardFrameCache.get(id+':'+style);
+    if(cached){img.dataset.cardArt=style;img.src=cached;return;}
     drawCardFace(img,id,appearance);
-    // Painted art made for the card replaces the drawn picture once it has loaded.
-    if(typeof CepterCardArt==='undefined'||!CepterCardArt.has(key))return;
-    if(!cardPortraits.has(key)){
-      const painting=new Image();painting.src='art/cept-cards/'+key+'.webp';
-      cardPortraits.set(key,painting.decode().then(()=>painting).catch(()=>null));
+    if(!miniatureSrc&&!localPortrait)return;
+    const portraitKey=miniatureSrc||key;
+    if(!cardPortraits.has(portraitKey)){
+      const painting=new Image();painting.src=miniatureSrc||'art/cept-cards/'+key+'.webp';
+      cardPortraits.set(portraitKey,painting.decode().then(()=>painting).catch(()=>null));
     }
-    cardPortraits.get(key).then(painting=>{
-      if(painting){img.dataset.cardArt='painted';img.src=cardFrame(id,appearance,painting);}
+    cardPortraits.get(portraitKey).then(painting=>{
+      if(!painting)return;
+      img.dataset.cardArt=style;
+      img.src=miniatureSrc?cardFrame(id,appearance,null,painting):cardFrame(id,appearance,painting);
     });
   };
   // Modern faces use the edition's own printed values in an original local frame.

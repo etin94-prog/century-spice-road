@@ -252,6 +252,48 @@ function previewBattleEquipment(gear){
   if(panel&&s?.battle&&['attack','defend'].includes(s.phase))paintBattleForecast(panel,s,gear);
 }
 
+function ps2StrikeStyle(strike,choreo,projectile){
+  const movement=choreo.motionName;
+  if(strike.scroll||projectile||choreo.motion.ranged&&!['defensive_guard','swarm_buzz'].includes(movement))return 'cast';
+  if(/chomp|pounce|leap|dive|ram|stomp|smash|swarm/.test(movement))return 'pounce';
+  return 'lunge';
+}
+function animatePs2Creature(stage,id,style,from,to,strike,choreo,speed){
+  const model=creatureFigure(id),direction=to.x>=from.x?1:-1;
+  model.classList.add('duel-embodied');model.dataset.attack=style;model.alt='';
+  const size=Math.min(from.h*.85,stage.clientHeight*.42,stage.clientWidth*.34);
+  if(size<=0)return;
+  model.style.setProperty('--creature-edge',(choreo.palette||CepterBattleMotion.palette(choreo.fx,choreo.signature))[1]);
+  Object.assign(model.style,{width:size+'px',height:size+'px',left:from.x+'px',top:from.y+'px'});
+  stage.append(model);
+  const dx=to.x-from.x,dy=to.y-from.y,reach=strike.effect==='miss'?.46:.84;
+  const pose=(t,lift,angle,scale)=>'translate('+dx*t+'px,'+(dy*t+lift*size)+'px) rotate('+direction*angle+'deg) scale('+direction*scale+','+scale+')';
+  const rise={transform:pose(0,.17,0,.32),opacity:0};
+  const close={transform:pose(0,.08,0,.48),opacity:0};
+  const hit=400/740;
+  const styles={
+    lunge:[rise,{transform:pose(-.06,-.06,-14,.89),opacity:1,offset:.26},
+      {transform:pose(reach,-.02,12,1.08),opacity:1,offset:hit},{transform:pose(reach*.66,.04,3,.93),opacity:.79,offset:.76},close],
+    pounce:[rise,{transform:pose(.20,-.44,-10,.95),opacity:1,offset:.30},
+      {transform:pose(reach,.07,17,1.2),opacity:1,offset:hit},{transform:pose(reach*.77,.13,-8,.86),opacity:.76,offset:.79},close],
+    cast:[rise,{transform:pose(.06,-.20,-8,.88),opacity:1,offset:.29},
+      {transform:pose(.19,-.26,9,1.13),opacity:1,offset:hit},{transform:pose(.12,-.17,2,.93),opacity:.8,offset:.78},close]
+  };
+  const animation=model.animate(styles[style],{duration:740*speed,fill:'both'});
+  animation.oncancel=animation.onfinish=()=>model.remove();
+  return animation;
+}
+function ps2CriticalBadge(stage,at,speed){
+  const badge=el('span','크리티컬','duel-critical-badge');
+  badge.setAttribute('aria-hidden','true');
+  badge.style.left=100*at.x/stage.clientWidth+'%';
+  badge.style.top=Math.min(70,Math.max(18,100*at.y/stage.clientHeight-15))+'%';
+  stage.append(badge);
+  const animation=badge.animate([{opacity:0,transform:'translateY(8px) scale(1.32)'},
+    {opacity:1,transform:'translateY(0) scale(1)',offset:.19},{opacity:1,offset:.70},{opacity:0,transform:'translateY(-12px)'}],
+    {duration:720*speed,fill:'both'});
+  animation.oncancel=animation.onfinish=()=>badge.remove();
+}
 function battleEntryFrames(motion,style,from){
   const rest='perspective(920px) rotateY(var(--tarot-angle))';
   const poses={
@@ -585,7 +627,7 @@ function renderBattle(center,state){
     if(stage.dataset.phase!=='replay')return;
     stage.dataset.skipped='1';skip.remove();fx.clear();fx.setRate(1);
     for(const animation of stage.getAnimations({subtree:true}))animation.cancel();
-    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art'))node.remove();
+    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
     for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated');f.settle();}
     stage.classList.remove('finisher');
     reveal(true);settle(true);finish();
@@ -615,13 +657,16 @@ function renderBattle(center,state){
     const strikeForm=strike.form??ids[strike.side],strikeItem=Object.hasOwn(strike,'item')?strike.item:items[strike.side];
     const choreo=motion.resolve(C,strikeForm,strikeItem,strike,fatal);
     const kind=choreo.fx,ranged=choreo.motion.ranged,stopped=['block','reflect','heal','miss'].includes(strike.effect);
+    const projectile=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
+    const embodiment=edition==='ps2'?ps2StrikeStyle(strike,choreo,projectile):null;
     const actionLabel=!previous?'선공':previous.side===strike.side?'연속 공격':'반격';
     later(beat.start,()=>{
       attacker.show(strikeForm);
       status.textContent=actionLabel+' · '+C.cards[strikeForm].name;
       if(choreo){
         stage.dataset.motion=choreo.motionName;
-        stage.dataset.strikeCard=C.combo.key(C.cards[strikeForm]);
+        stage.dataset.strikeCard=cardArtKey(C.cards[strikeForm]);
+        if(embodiment)stage.dataset.attack=embodiment;
         motion.cues(fx,attacker,choreo,'pre_strike',{first:index===0&&record?.priorities?.[strike.side]>0,
           last:b.strikes[0]?.side!==strike.side&&record?.priorities?.[strike.side]===-1});
         motion.cues(fx,attacker,choreo,'strike',{scroll:strike.scroll});
@@ -637,6 +682,10 @@ function renderBattle(center,state){
       attacker.say(actionLabel,'turn');
       const at=fx.spot(attacker.face);
       fx.charge(at,kind,.34*speed);
+      if(embodiment&&strike.critical){
+        fx.star(at.x,at.y,at.w*.72,['#fff9d8','#ffc355','#fb713b'],{rays:4,life:.28*speed,front:false});
+        fx.ring(at.x,at.y,at.w*.58,'#ffc355',{width:3,life:.32*speed,front:false,from:1.5});
+      }
       if(edition==='begins'&&strike.innateScroll&&choreo.triggers.some(trigger=>trigger.type==='forbidden_art')){
         const seal=el('i',null,'duel-forbidden-art');seal.setAttribute('aria-hidden','true');
         const sigil=el('span','금술 발동');sigil.style.left=at.x+'px';sigil.style.top=at.y+'px';seal.append(sigil);stage.append(seal);
@@ -648,13 +697,16 @@ function renderBattle(center,state){
     });
     later(beat.start+220*speed,()=>{
       const from=fx.spot(attacker.face),to=fx.spot(defender.face);
-      beat.animation=motion.runCardMotion(stage,attacker,choreo,from,to,speed);
+      beat.animation=embodiment?animatePs2Creature(stage,strikeForm,embodiment,from,to,strike,choreo,speed):null;
+      const cardMotion=motion.runCardMotion(stage,attacker,choreo,from,to,speed,!!beat.animation);
+      if(!beat.animation)beat.animation=cardMotion;
       playEffect(choreo.sound.cast||'slash');
-      animateBattleProp(stage,choreo,from,to,speed);
-      const shot=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
+      if(!embodiment||choreo.item?.overrideMotion)animateBattleProp(stage,choreo,from,to,speed);
+      const shot=projectile||(embodiment==='cast'?{type:'orb',arc:.06,speedMs:245}:null);
       if(shot||choreo.propStyle==='shoot'){
         const duration=shot?.speedMs||260;
-        later((400-duration)*speed,()=>fx.shot(from,to,kind,duration*speed/1000,shot,choreo.palette));
+        const origin=embodiment==='cast'?{...from,x:from.x+(to.x-from.x)*.12,y:from.y+(to.y-from.y)*.12-from.h*.10}:from;
+        later((400-duration)*speed,()=>fx.shot(origin,to,kind,duration*speed/1000,shot,choreo.palette));
       }else if(!ranged)later(150*speed,()=>fx.rush(from,to,kind));
       if(flair&&!ranged)later(120*speed,()=>flair.rush(stage,from,to,(choreo.palette||motion.palette(kind,choreo.signature))[1],speed));
     });
@@ -685,7 +737,11 @@ function renderBattle(center,state){
       }
       if(strike.effect!=='miss')motion.applyCameraBeat(stage,field,choreo.camera,direction,speed,strike.critical);
       const finisherMs=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0)?motion.slowFinisher(stage,fx,speed,later,theme?.finisherSlowMo):0;
-      if(strike.critical){fx.critical(at);attacker.say('강타!','critical');}
+      if(strike.critical){
+        fx.critical(at,embodiment,direction);
+        if(embodiment)ps2CriticalBadge(stage,at,speed);
+        attacker.say('강타!','critical');
+      }
       if(fatal)attacker.say('즉사','fatal');
       if(strike.notes.some(note=>note.includes('관통')))attacker.say('관통','pierce');
       fighters.forEach((f,i)=>{

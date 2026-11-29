@@ -6,10 +6,11 @@ const creaturePalettes=[
   ['#4c5268','#9195a6','#f0dfbc']
 ];
 const creatureShapes=[
+  ['insect',/dragonfly/],
   ['drake',/dragon|drake|wyvern|hydra|pyrallis|quetzalcoatl|lung|nessie/],
-  ['serpent',/worm|wurm|snake|cobra|eel|rattler|leviathan|basilisk|leech|drainroper|angostura/],
+  ['serpent',/worm|wurm|snake|cobra|eel|rattler|leviathan|basilisk|leech|drainroper|angostura|medusa/],
   ['raptor',/phoenix|owl|griffon|cockatrice|harpy|garuda|siren|simurgh|thunderbeak|roadrunner|chonchon|pegasus/],
-  ['insect',/mosquito|spider|beetle|hornet|weevil|larvae|mothman|carbunfly|myrmecoleo|mermecoleo/],
+  ['insect',/mosquito|spider|beetle|hornet|weevil|larvae|mothman|carbunfly|myrmecoleo|mermecoleo|dragonfly|mantis|scorpion/],
   ['plant',/willow|woodfolk|mold|weed|mandrake|flower|fung|dryad|leshy|barometz|vine|odradek|mantrap|cornfolk/],
   ['totem',/idol|totem|statue|wall|colossus|golem|stone|gargoyle/],
   ['gear',/gear|juggernaut|living(?:shield|spear|sword)|trojanhorse|ormechead/],
@@ -25,20 +26,35 @@ const creatureShapes=[
   ['mystic',/wizard|mage|bard|queen|conjurer|sorcerer|witch|prophet|bishop|cleric|fate|healer|sage|monk|druid|sharazad|master/]
 ];
 
-function originalCreatureImage(key,element){
-  const cacheKey=key+':'+element;
-  if(!creatureModelCache.has(cacheKey))creatureModelCache.set(cacheKey,originalCreatureCanvas(key,element).toDataURL('image/png'));
+const creatureRaceShapes={rb:'beast',rp:'plant',rd:'drake'};
+const creatureMotionShapes={
+  jaw_chomp:'beast',beast_pounce:'beast',ram_charge:'beast',dive_bomb:'raptor',swarm_buzz:'insect',
+  quake_stomp:'giant',heavy_smash:'giant',spectral_grasp:'wisp',curse_gaze:'mystic',
+  cast_pillar:'mystic',orbital_barrage:'mystic',defensive_guard:'totem'
+};
+function creatureShape(key,card){
+  const named=creatureShapes.find(([,pattern])=>pattern.test(key))?.[0];
+  if(named)return named;
+  const race=card?.catalog?.race;
+  const script=CepterBattleRouter.getScript(Cepter.edition)?.CREATURE_SCRIPTS?.[key];
+  const movement=script?.motion;
+  if(race==='rh')return creatureMotionShapes[movement]==='mystic'?'mystic':'guard';
+  return creatureRaceShapes[race]||creatureMotionShapes[movement]||(race==='ru'?'wisp':'guard');
+}
+function originalCreatureImage(key,card){
+  const cacheKey=key+':'+card.element;
+  if(!creatureModelCache.has(cacheKey))creatureModelCache.set(cacheKey,originalCreatureCanvas(key,card).toDataURL('image/png'));
   return creatureModelCache.get(cacheKey);
 }
-// The same figure drawn at any size, for a picture that shows it large.
-function originalCreatureCanvas(key,element,scale=1){
-  const palette=creaturePalettes[element]||creaturePalettes[4];
+// Cards with drawn portraits and their map miniatures use the same underlying figure.
+function originalCreatureCanvas(key,card,scale=1){
+  const palette=creaturePalettes[card.element]||creaturePalettes[4];
   let hash=2166136261;
   for(const letter of key)hash=Math.imul(hash^letter.codePointAt(0),16777619);
   hash>>>=0;
   const [dark,base,light]=palette;
   const accent='hsl('+((hash%3600000)/10000)+' 72% 77%)';
-  const shape=creatureShapes.find(([,pattern])=>pattern.test(key))?.[0]||'guard';
+  const shape=creatureShape(key,card);
   const crest=hash>>>7&3,build=hash>>>2&3,mark=hash>>>12&7;
   const canvas=document.createElement('canvas');canvas.width=96*scale;canvas.height=104*scale;
   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);

@@ -23,7 +23,8 @@ const {chromium}=require('playwright');
           seen.set(src,(seen.get(src)||0)+1);
         }
         // A face taken through the hand's own path is an image of the drawn frame.
-        const img=drawn.length?cardSeal(drawn[0]):null;
+        const framed=drawn.find(id=>C.cards[id].kind!=='creature'||creatureMiniature(C.cards[id]).source==='procedural');
+        const img=framed==null?null:cardSeal(framed);
         if(img)await img.decode();
         return {listed:listed.length,drawn:drawn.length,distinct:seen.size,wrong,shapes:shapes.size,
           width:img?.naturalWidth,art:img?.dataset.cardArt,queued:cardFaceQueue.length};
@@ -31,7 +32,7 @@ const {chromium}=require('playwright');
       assert.equal(faces.wrong,0,edition);
       // No two drawn cards share a face: each prints its own name and values over its own picture.
       assert.equal(faces.distinct,faces.drawn,edition);
-      if(faces.drawn){assert.equal(faces.width,320,edition);assert.equal(faces.art,'frame',edition);}
+      if(faces.width){assert.equal(faces.width,320,edition);assert.equal(faces.art,'frame',edition);}
       if(faces.drawn>90)assert.ok(faces.shapes>=20,edition+' item and spell shapes '+faces.shapes);
       // A long list is drawn over the following frames, behind plain faces of each card's colour.
       const lazy=await page.evaluate(async()=>{

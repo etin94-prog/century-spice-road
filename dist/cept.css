@@ -44,9 +44,9 @@
 #map .tile>b,#map .tile>small{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(8px,1.65cqw,13px);line-height:1.1}
 #map .tile>b{top:63%;z-index:0}#map .tile>small{top:85%;z-index:2}
 #map .tile .summoned{inset:auto;left:35%;top:55%;translate:-50% -100%;width:auto;max-width:72%;height:var(--pawn-height);object-fit:contain;object-position:center bottom}
-#map .current-step .generated-model{transform-origin:center bottom;animation:cept-model-idle 1.8s steps(4,end) infinite alternate}
+#map .current-step .summoned.standing-model{transform-origin:center bottom;animation:cept-model-idle 1.8s steps(4,end) infinite alternate}
 @keyframes cept-model-idle{to{scale:1.025 .96}}
-@media(prefers-reduced-motion:reduce){#map .current-step .generated-model{animation:none}}
+@media(prefers-reduced-motion:reduce){#map .current-step .summoned.standing-model{animation:none}}
 #map .pawns{position:absolute;inset:0;pointer-events:none}
 #map .pawn{position:absolute;display:block;translate:-50% -100%;height:var(--pawn-height);width:max-content}
 #map .pawn .standing-model,#map .walking-cepter{display:block;height:var(--pawn-height);width:auto;max-width:none;object-fit:contain}

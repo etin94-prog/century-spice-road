@@ -479,10 +479,21 @@ const CepterBattleFx=(()=>{
       particles(at.x,at.y,{count:Math.round(10+weight*10),speed:[120,300+weight*160],colors,shape:'streak',life:[.25,.55]});
       if(weight>1.2)ring(at.x,at.y,r*2.2,colors[1],{width:6,life:.45});
     }
-    function critical(at){
-      const r=at.w/2;
-      star(at.x,at.y,r*2.6,palettes.gold,{rays:16,life:.5});ring(at.x,at.y,r*3,palettes.gold[1],{width:9,life:.6});ring(at.x,at.y,r*2,palettes.gold[0],{width:4,life:.45,delay:.06});
-      particles(at.x,at.y,{count:34,speed:[200,640],colors:palettes.gold,shape:'streak',life:[.3,.75],size:[1.5,3.4]});
+    function critical(at,style,direction=1){
+      const {x,y,h}=at,r=at.w/2,gold=palettes.gold;
+      star(x,y,r*2.6,gold,{rays:style==='lunge'?9:16,life:.5});
+      ring(x,y,r*2,gold[0],{width:4,life:.45,delay:.06});
+      particles(x,y,{count:34,speed:[200,640],colors:gold,shape:'streak',life:[.3,.75],size:[1.5,3.4]});
+      if(style==='lunge'){
+        crescent(x,y,r*1.65,{angle:-.65*direction,colors:gold,life:.43,flip:direction});
+        crescent(x,y,r*1.32,{angle:.70*direction,colors:gold,life:.36,delay:.05,flip:-direction});
+      }else if(style==='pounce'){
+        ring(x,y+h*.28,r*2.5,gold[1],{squash:.33,width:9,life:.55,front:false});
+        particles(x,y+h*.28,{count:13,speed:[90,310],gravity:360,colors:gold,shape:'shard',life:[.3,.53]});
+      }else if(style==='cast'){
+        ring(x,y,r*2.7,gold[1],{width:6,life:.57,front:false});
+        star(x,y,r*1.75,gold,{rays:6,life:.39,delay:.10});
+      }else ring(x,y,r*3,gold[1],{width:9,life:.6});
     }
     // The card breaks: shards, embers and a ring where it stood.
     function shatter(at,colors=palettes.ash){

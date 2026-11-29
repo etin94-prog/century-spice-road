@@ -1,0 +1,116 @@
+const assert=require('node:assert/strict');
+const {join}=require('node:path');
+const {tmpdir}=require('node:os');
+const {mkdtempSync,rmSync}=require('node:fs');
+const {chromium}=require('playwright');
+const {createServer}=require('../cept-server.cjs');
+
+async function verify(){
+  const dir=mkdtempSync(join(tmpdir(),'cept-creature-figures-'));
+  const server=createServer(dir);
+  await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  let browser;
+  try{
+    browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
+    for(const edition of ['ps2','saturn','ps1','dc','saga','3ds','revolt','begins']){
+      const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      await page.route('https://**',route=>route.abort());
+      await page.goto(base+'/cept.html?edition='+edition);
+      const coverage=await page.evaluate(async()=>{
+        const catalog=C.cards.flatMap((card,id)=>card.kind==='creature'&&card.catalog&&!card.unlisted?[id]:[]);
+        const dedicated=catalog.filter(id=>creatureMiniature(C.cards[id]).source==='redrawn');
+        const figures=await Promise.all(dedicated.map(async id=>{
+          const image=creatureFigure(id);
+          await image.decode();
+          if(image.dataset.creature!==C.combo.key(C.cards[id])||image.dataset.model!=='redrawn'||image.naturalWidth<80)return false;
+          const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+          const ctx=canvas.getContext('2d');
+          ctx.drawImage(image,0,0);
+          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+          let opaque=0,clear=0;
+          for(let k=3;k<pixels.length;k+=4){if(pixels[k]===0)clear++;else if(pixels[k]>=220)opaque++;}
+          return opaque>pixels.length/28&&clear>pixels.length/100;
+        }));
+        const drawn=dedicated.find(id=>C.cards[id].editionArt||C.cards[id].hasArt===false);
+        if(drawn!=null){
+          const face=cardSeal(drawn),src=creatureMiniature(C.cards[drawn]).src;
+          await cardPortraits.get(src);
+          if(face.dataset.cardArt!=='miniature'||!face.src.startsWith('data:image/jpeg'))throw Error('Card portrait did not use the standing model');
+        }
+        return {catalog:catalog.length,redrawn:dedicated.length,figures:figures.every(Boolean)};
+      });
+      assert.ok(coverage.figures&&coverage.redrawn>0,edition);
+      console.log(edition,coverage.redrawn+'/'+coverage.catalog,'dedicated transparent figures decoded');
+      if(edition!=='ps2'){
+        assert.deepEqual(errors,[],edition);
+        await page.close();
+        continue;
+      }
+      await page.locator('#config .match-start .primary').tap();
+      await page.locator('#map .tile').first().waitFor({state:'attached'});
+      const summon=await page.evaluate(()=>{
+        clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
+        s=C.start(2,2,5000,Object.keys(C.maps)[0]);
+        const at=s.tiles.findIndex(t=>t.type===2),fighter=C.cards.findIndex(c=>C.combo.key(c)==='fighter');
+        Object.assign(s.players[0],{pos:at,cash:1500,hand:[fighter]});
+        s.phase='land';
+        if(!C.play(s,['summon',0]))throw Error('Summon unavailable');
+        seenMapEffect=0;render();
+        const rise=document.querySelector('.map-fx-figure[data-creature=fighter]');
+        return {at,reveal:rise?.getAttribute('src'),source:rise?.dataset.model};
+      });
+      const summoned=page.locator('#map .tile').nth(summon.at).locator('img.summoned[data-creature=fighter]');
+      assert.equal(summon.source,'redrawn');
+      await page.locator('.map-effect').waitFor({state:'detached'});
+      await summoned.waitFor({state:'visible'});
+      assert.equal(await summoned.getAttribute('src'),summon.reveal);
+      for(const [name,style,critical] of [['fighter','lunge',false],['wolf','pounce',false],['hydra','cast',false],['firegiant','lunge',true]]){
+        if(name==='hydra')await page.setViewportSize({width:844,height:390});
+        const declared=await page.evaluate(({name,critical})=>{
+          clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
+          const id=key=>C.cards.findIndex(c=>C.combo.key(c)===key&&!c.unlisted);
+          s=C.start(2,2,5000,Object.keys(C.maps)[0]);
+          const at=s.tiles.findIndex(t=>t.type===2),attack=id(name),defense=id(critical?'lizardman':'wallofstone');
+          s.players[0].pos=at;
+          Object.assign(s.tiles[at],{owner:1,level:1,unit:{id:defense,hp:12}});
+          s.phase='attack';s.battle={at,inv:attack,atkItem:null,defItem:null};
+          if(!C.play(s,['bare'])||!C.play(s,['bare']))throw Error('Battle unavailable');
+          const seen={sprite:null,critical:false};
+          window.figuresSeen=seen;
+          const observer=new MutationObserver(records=>{
+            for(const record of records)for(const node of record.addedNodes){
+              if(node.matches?.('.duel-embodied')&&!seen.sprite&&node.dataset.creature===name)seen.sprite={style:node.dataset.attack,src:node.getAttribute('src')};
+              if(node.matches?.('.duel-critical-badge'))seen.critical=true;
+            }
+          });
+          observer.observe(document.getElementById('center'),{childList:true,subtree:true});
+          s.mapEffect=null;battlePaceControl.value='normal';render();
+          return !!s.battle.strikes.find(strike=>strike.side===0)?.critical;
+        },{name,critical});
+        assert.equal(declared,critical,name+' engine critical result');
+        await page.waitForFunction(()=>window.figuresSeen.sprite);
+        const motion=await page.evaluate(()=>window.figuresSeen.sprite);
+        if(name==='firegiant')assert.ok(['lunge','pounce'].includes(motion.style));
+        else assert.equal(motion.style,style,name);
+        assert.equal(motion.src,'art/cept-standing-'+name+'-sd.webp');
+        await page.locator('.battle-stage[data-phase=complete]').waitFor();
+        assert.equal(await page.evaluate(()=>window.figuresSeen.critical),critical,name);
+      }
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.evaluate(()=>{const stage=document.querySelector('.battle-stage');stage.remove();render();});
+      await page.locator('.battle-stage[data-phase=complete]').waitFor();
+      assert.equal(await page.locator('.duel-embodied,.duel-critical-badge').count(),0);
+      assert.deepEqual(errors,[]);
+      console.log('PS2 summon, three strike styles, engine-proven critical and reduced motion passed');
+      await page.close();
+    }
+  }finally{
+    await browser?.close();
+    await new Promise(resolve=>server.close(resolve));
+    rmSync(dir,{recursive:true,force:true});
+  }
+}
+verify().catch(error=>{console.error(error);process.exitCode=1;});

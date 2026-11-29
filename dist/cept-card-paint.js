@@ -250,14 +250,15 @@ const CepterCardPaint=(()=>{
     }
   }
   // Draws the picture of a card into the given box of a canvas.
-  function paint(ctx,card,key,x,y,w,h){
+  function paint(ctx,card,key,x,y,w,h,miniature){
     const hash=hashOf(key),random=seeded(hash);
     ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);
     if(card.kind==='creature'){
       const element=typeof card.element==='number'&&card.element>=0&&card.element<4?card.element:4;
       scenery(ctx,w,h,element,random);
-      const scale=h*.86/104,figure=originalCreatureCanvas(key,card.element,Math.max(1,Math.round(scale*2)/2));
-      const fw=96*scale,fh=104*scale,left=(w-fw)/2,top=h*.97-fh;
+      const scale=h*.86/104,figure=miniature||originalCreatureCanvas(key,card,Math.max(1,Math.round(scale*2)/2));
+      const sw=figure.naturalWidth||figure.width,sh=figure.naturalHeight||figure.height;
+      const fit=Math.min(w*.83/sw,h*.86/sh),fw=sw*fit,fh=sh*fit,left=(w-fw)/2,top=h*.97-fh;
       ctx.fillStyle='#0000006b';ctx.beginPath();ctx.ellipse(w/2,h*.93,fw*.36,h*.035,0,0,7);ctx.fill();
       ctx.save();ctx.shadowColor=(skies[element]||skies[4])[3];ctx.shadowBlur=18;ctx.drawImage(figure,left,top,fw,fh);ctx.restore();
       ctx.drawImage(figure,left,top,fw,fh);

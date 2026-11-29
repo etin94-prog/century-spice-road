@@ -425,7 +425,17 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 /* The summoned card spins down onto its land. */
 .map-fx-anchor .map-fx-card{position:absolute;left:0;top:0;width:clamp(54px,17cqw,118px);height:auto;aspect-ratio:4/5;translate:-50% -100%;border-radius:5px;pointer-events:none;
   box-shadow:0 0 0 2px #d6b874,0 8px 16px #000a;transform-origin:50% 100%;animation:map-card .92s cubic-bezier(.3,.7,.3,1) both}
-@media(prefers-reduced-motion:no-preference){.map-effect.summon .map-fx-badge{translate:-50% 80%}}
+@media(prefers-reduced-motion:no-preference){
+  .map-effect.summon .map-fx-badge{translate:-50% 80%}
+  #map .tile.summon-reveal>.summoned{visibility:hidden}
+  .map-fx-anchor .map-fx-figure{position:absolute;inset:auto;width:clamp(58px,14cqw,94px);height:clamp(56px,14cqw,94px);left:0;top:0;
+    translate:-50% -96%;object-position:center bottom;transform-origin:center bottom;animation:map-creature-rise .52s .43s both;pointer-events:none}
+  @keyframes map-creature-rise{
+    0%{opacity:0;transform:perspective(250px) translateY(10%) rotateX(35deg) scale(.42)}
+    42%{opacity:1;transform:translateY(-13%) scale(1.11)}
+    100%{opacity:1;transform:translateY(0) scale(.77)}
+  }
+}
 @keyframes map-card{0%{transform:translateY(-130%) rotateY(540deg) scale(1.5);opacity:0}22%{opacity:1}68%{transform:translateY(0) rotateY(0) scale(1);opacity:1}100%{transform:translateY(8%) rotateY(0) scale(.16);opacity:0}}
 
 /* Whose turn it is: the round above the name; another cepter's turn is a smaller plate in its colour. */

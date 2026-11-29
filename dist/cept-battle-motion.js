@@ -48,15 +48,16 @@ const CepterBattleMotion=(()=>{
       fx:key==='iksear'?'wave':'heal',durationMs:680,category:card.category};
     return null;
   }
-  function runCardMotion(stage,fighter,choreo,from,to,speed){
+  function runCardMotion(stage,fighter,choreo,from,to,speed,releasingCreature=false){
     const {motion}=choreo,dx=to.x-from.x,dy=to.y-from.y,lean=Math.sign(dx||1);
+    const travel=releasingCreature?.23:1,tilt=releasingCreature?.54:1;
     const frames=motion.keyframes.map(k=>({
       offset:k.offset,
-      transform:'perspective(900px) translate('+(dx*k.dx)+'px,'+(dy*k.dy)+'px) translate('+(lean*(k.txPct??0))+'%,'+(k.tyPct??0)+'%) rotate('+lean*k.rot+'deg) rotateY('+lean*k.rotY+'deg) scale('+k.sx+','+k.sy+')'
+      transform:'perspective(900px) translate('+(dx*k.dx*travel)+'px,'+(dy*k.dy*travel)+'px) translate('+(lean*(k.txPct??0)*travel)+'%,'+((k.tyPct??0)*travel)+'%) rotate('+lean*k.rot*tilt+'deg) rotateY('+lean*k.rotY*tilt+'deg) scale('+(1+(k.sx-1)*tilt)+','+(1+(k.sy-1)*tilt)+')'
     }));
     const animation=fighter.face.animate(frames,{duration:motion.durationMs*speed,easing:motion.easing});
     const trail=motion.spiritTrail;
-    if(!trail?.count)return animation;
+    if(releasingCreature||!trail?.count)return animation;
     const box=stage.getBoundingClientRect(),own=fighter.art.getBoundingClientRect();
     for(let i=0;i<trail.count;i++){
       const ghost=fighter.art.cloneNode(true);
