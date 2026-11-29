@@ -60,7 +60,7 @@ const {chromium}=require('playwright');
       await soundButton.tap();
       assert.ok(await sound.isVisible());
       for(const slider of await sound.locator('input[type=range]').all())assert.ok((await slider.boundingBox()).height>=44);
-      await page.waitForFunction(()=>audio.currentTime>0&&!audio.paused&&/cept-field-[1-3]\.mp3$/.test(audio.src));
+      await page.waitForFunction(()=>audio.currentTime>0&&!audio.paused&&(C.edition==='ps2'?/\/cept-ps2-field-[1-3]\.mp3$/:/\/cept-field-[1-3]\.mp3$/).test(audio.currentSrc));
       await page.evaluate(()=>{
         const play=playEffect,create=soundContext.createOscillator.bind(soundContext);
         window.testEffectCues=[];
@@ -74,19 +74,20 @@ const {chromium}=require('playwright');
       });
       const effectsSwitch=sound.locator('#effectsOn');
       await effectsSwitch.tap();
-      assert.equal(await page.evaluate(()=>effectBus.gain.value),0);
+      await page.waitForFunction(()=>effectBus.gain.value<.001);
       await effectsSwitch.tap();
       await page.waitForFunction(()=>window.testEffectCues.includes('card')&&window.testEffectStarts>0);
       assert.ok(await effectsSwitch.isChecked());
       assert.ok(await page.evaluate(()=>effectBus.gain.value>0));
       const effectSlider=await sound.locator('#effectVolume').boundingBox();
       await page.touchscreen.tap(effectSlider.x+effectSlider.width*.3,effectSlider.y+effectSlider.height/2);
+      await page.waitForFunction(()=>Math.abs(effectBus.gain.value-(Number($('effectVolume').value)/100)**1.4)<.001);
       const volume=await page.evaluate(()=>({
         input:Number($('effectVolume').value),gain:effectBus.gain.value,
         saved:JSON.parse(localStorage.getItem(audioKey)).effectVolume
       }));
       assert.ok(volume.input>10&&volume.input<45);
-      assert.ok(Math.abs(volume.gain-volume.input/100)<.001);
+      assert.ok(Math.abs(volume.gain-(volume.input/100)**1.4)<.001);
       assert.equal(volume.saved,volume.input);
       await sound.getByText('배경음악',{exact:true}).tap();
       assert.equal(await page.evaluate(()=>audio.paused&&audio.muted),true);
@@ -220,7 +221,7 @@ const {chromium}=require('playwright');
         s=game;pending=false;render();
       });
       assert.match(await page.locator('.battle-caption').innerText(),/지형 HP \+20/);
-      await page.waitForFunction(()=>audio.currentTime>0&&!audio.paused&&/cept-battle-[1-3]\.mp3$/.test(audio.src));
+      await page.waitForFunction(()=>audio.currentTime>0&&!audio.paused&&(C.edition==='ps2'?/\/cept-ps2-battle-[1-3]\.mp3$/:/\/cept-battle-[1-3]\.mp3$/).test(audio.currentSrc));
       await page.locator('[data-action=bare]').tap();
       await page.getByRole('button',{name:'내 차례 확인'}).tap();
       await page.locator('[data-action=bare]').tap();await page.locator('.battle-log summary').tap();

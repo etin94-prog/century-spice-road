@@ -55,8 +55,14 @@ function setLevels(){
   if(effectBus){
     const level=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
     const now=soundContext.currentTime;
-    effectBus.gain.cancelScheduledValues(now);
-    effectBus.gain.setTargetAtTime(level**1.4,now,.015);
+    const gain=effectBus.gain;
+    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+    else{
+      const current=gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current,now);
+    }
+    gain.linearRampToValueAtTime(level**1.4,now+.035);
   }
 }
 function startMusic(){
