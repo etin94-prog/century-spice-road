@@ -6,6 +6,9 @@
 //   props      the weapon or limb that strikes the card, drawn upright with the grip at the bottom and the point at
 //              the top, on a transparent ground: sword, greatsword, dagger, axe, club, mace, hammer, spear, fist, hand, claw.
 //   itemBack   the back of an item card while it waits face down.
+//   flair      pictures for the flourishes of cept-battle-flair.js: fronts, near scenery along the foot of the stage by
+//              tile type; cutin, the ground of the band that cuts in for a critical or finishing blow; sheets, frame
+//              sheets {src, frames, cols, fps, scale, blend} named shock, dust, victory and finish0 to finish3.
 const CepterBattleArt={
   backdrops:{
     0:'art/cept-battle/land-fire.webp',
@@ -42,6 +45,7 @@ const CepterBattleArt={
     hand:'art/cept-battle/prop-hand.webp',
     claw:'art/cept-battle/prop-claw.webp'
   },
-  itemBack:'art/cept-battle/item-back.webp'
+  itemBack:'art/cept-battle/item-back.webp',
+  flair:{fronts:{},cutin:null,sheets:{}}
 };
 if(typeof module!=='undefined')module.exports=CepterBattleArt;

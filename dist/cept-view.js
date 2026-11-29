@@ -113,6 +113,10 @@ const actionMenu=$('buttons').closest('aside'),actionToggle=$('matchActionsToggl
 const handPeek=el('div',null,'hand-peek');handPeek.id='handPeek';handPeek.setAttribute('aria-label','손패 미리보기');
 $('mapViewport').append(handPeek);
 let menuState={game:null,key:'',open:false};
+// Commands a cepter gives a land, read from the map: the lands that can take one glow, a tap on one lists its
+// commands, and a creature's move is aimed by tapping where it should go.
+const territoryKinds=['level','element','exchange','transfer','ability','totem'];
+let landCommands=new Map(),landMoves=new Map(),moveSource=-1;
 function setActionMenu(open){
   menuState.open=open;
   actionToggle.setAttribute('aria-expanded',String(open));
@@ -391,9 +395,24 @@ function pawnFoot(tileId,seat,occupants){
   return [s.tiles[tileId].unit ? .60+x*.32 : x,y];
 }
 const viewport=$('mapViewport'),mapRoll=$('mapRoll'),matchHud=$('matchHud');
+// While a land is being picked on the map, a line says what for, with the list and the way back beside it.
+const pickBanner=el('div',null,'pick-banner');pickBanner.hidden=true;pickBanner.setAttribute('role','status');
+function showPickBanner(choices,local){
+  const lands=choices.filter(([kind])=>['targetLand','secretLand','abilityLand','teleTo','towerTo'].includes(kind));
+  if(!local||s.battle||pending||!lands.length&&!landMoves.size){pickBanner.hidden=true;pickBanner.replaceChildren();return;}
+  const cast=s.players[C.actor(s)]?.lastCast?.name,card=s.phase==='spellTarget'&&cast?C.cards.find(c=>c&&!c.unlisted&&C.combo.key(c)===cast):null;
+  const what=landMoves.size?(moveSource+1)+'번 크리처':card?card.name:s.phase==='secretTarget'?'비술':s.phase==='territoryTarget'?'영지 능력':s.phase==='teleMove'?'이동':s.phase==='towerTarget'?'사령탑':'대상';
+  const count=landMoves.size||lands.length,text=el('span');
+  text.append(el('b',what),' · 빛나는 칸 '+count+'곳 중 '+(landMoves.size||s.phase==='teleMove'?'옮길 곳':'대상')+'을 누르세요');
+  pickBanner.hidden=false;pickBanner.replaceChildren(text);
+  if(lands.length){const list=btn('목록',()=>setActionMenu(true));list.dataset.pick='list';pickBanner.append(list);}
+  const back=choices.find(([kind])=>/cancel$/i.test(kind));
+  if(landMoves.size)pickBanner.append(btn('그만',()=>{inspect=-1;render();}));
+  else if(back){const cancel=btn(labels[back[0]]||'취소',()=>act(back));cancel.dataset.pick='cancel';pickBanner.append(cancel);}
+}
 const symbolMapReturn=btn('호부 거래로 돌아가기',()=>currentSymbolMapTrade()?.resume(),'primary');
 symbolMapReturn.id='symbolMapReturn';symbolMapReturn.hidden=true;
-viewport.append(symbolMapReturn);
+viewport.append(symbolMapReturn,pickBanner);
 function placeHandPanel(){
   if(!s?.battle){
     if(handPanel.parentElement!==viewport)viewport.append(handPanel);
@@ -434,6 +453,8 @@ function measureMapFree(){
     else if(panel.offsetLeft<width*.3)free.left=Math.max(free.left,panel.offsetLeft+panel.offsetWidth);
     else free.right=Math.min(free.right,panel.offsetLeft);
   }
+  // The line that asks for a land keeps clear of the lands it asks about.
+  if(!pickBanner.hidden&&pickBanner.offsetHeight)free.bottom=Math.min(free.bottom,pickBanner.offsetTop-4);
   if(free.bottom-free.top<96)free.bottom=height;
   if(free.right-free.left<140){free.left=0;free.right=width;}
   return mapFree=free;
@@ -916,6 +937,17 @@ function map(){
   const targets=new Map(canTarget&&['spellTarget','secretTarget','territoryTarget','teleMove','towerTarget'].includes(s.phase)?
     (room?room.choices:C.choices(s)).filter(a=>['targetLand','secretLand','abilityLand','teleTo','towerTo'].includes(a[0])).map(a=>[a[1],a]):[]);
   root.classList.toggle('spell-targeting',canTarget&&selectingSpellMapTarget());
+  landCommands=new Map();
+  if(canTarget&&s.phase==='land'&&!s.battle&&!reviewingSymbols)for(const a of room?room.choices:C.choices(s))if(territoryKinds.includes(a[0])){
+    if(!landCommands.has(a[1]))landCommands.set(a[1],[]);
+    landCommands.get(a[1]).push(a);
+  }
+  // The land whose creature is being sent somewhere stays the source while its destinations are looked at.
+  const transfers=n=>landCommands.get(n)?.filter(a=>a[0]==='transfer')||[];
+  if(inspect<0||moveSource>=0&&inspect!==moveSource&&!transfers(moveSource).some(a=>a[2]===inspect))moveSource=-1;
+  if(!transfers(moveSource).length)moveSource=inspect>=0&&transfers(inspect).length?inspect:-1;
+  landMoves=new Map(transfers(moveSource).map(a=>[a[2],a]));
+  root.classList.toggle('picking',targets.size>0||landMoves.size>0);
   const exits=new Set(s.phase==='fork'?(room?room.choices:C.choices(s)).filter(a=>a[0]==='route').map(a=>a[1]):[]);
   s.tiles.forEach((t,n)=>{
     const name=m.gateNames?.[m.gates[n]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[n]])||C.elements[t.type]||t.type,owner=t.owner>=0?s.players[t.owner].name:'미점유';
@@ -991,6 +1023,16 @@ function map(){
     if(targets.has(n)){
       b.classList.add('targetable');
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+labels[targets.get(n)[0]]);
+    }
+    // A land that can be picked carries a marker above it, so it is found at a glance on a busy board.
+    if(targets.has(n)||landMoves.has(n)){
+      const pick=el('i',null,'pick-mark');pick.setAttribute('aria-hidden','true');b.append(pick);
+      if(landMoves.has(n)){b.classList.add('targetable','move-target');b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 크리처 이동 가능');}
+    }
+    if(landCommands.has(n)&&!targets.size){
+      b.classList.add('commandable');b.classList.toggle('command-source',n===moveSource);
+      const mark=el('i','명령','command-mark');mark.setAttribute('aria-hidden','true');b.append(mark);
+      b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 영지 명령 가능');
     }
     title.append(el('span',bombRounds?bombRounds+'R':compactLabel,'tile-compact'));
     const pawns=el('div',null,'pawns');
@@ -1087,6 +1129,28 @@ function map(){
       const when=t.type==='강제 전송진'?'통과하거나 멈추면 ':'정지 시 ';
       center.append(el('span',destination==null?'목적지 미설정 · 이동 효과 없음':when+(destination+1)+'번으로 이동'));
     }else center.append(el('span',m.transit?.[shown]!=null?(m.transit[shown]+1)+'번으로 이동':'점유 크리처 없음'));
+    const giver=s.players[C.actor(s)];
+    if(landMoves.has(shown)){
+      // The destination of a move, picked on the map.
+      const action=landMoves.get(shown),fight=t.unit&&t.owner!==C.actor(s);
+      center.append(btn((action[1]+1)+'번 → '+(shown+1)+'번 '+(fight?'이동 침략':'이동')+' 확정',()=>act(action),'primary'));
+    }else if(landCommands.has(shown)&&giver){
+      // What can be commanded of this land, each with what it costs.
+      const row=el('div',null,'land-commands'),mine=landCommands.get(shown);
+      for(const kind of territoryKinds){
+        const group=mine.filter(a=>a[0]===kind);
+        if(!group.length)continue;
+        const note=kind==='level'?'Lv.'+group[0][2]+' · '+C.levelCost(t,group[0][2],giver)+'G'+(group.length>1?'부터':''):
+          kind==='element'?C.elementCost(t)+'G':kind==='exchange'?group.length+'장':kind==='transfer'?'지도에서 '+group.length+'곳':'';
+        const go=kind==='transfer'?()=>{moveSource=shown;render();}:group.length===1&&['ability','totem'].includes(kind)?()=>act(group[0]):
+          ()=>openTurnPicker(group.map(action=>({action,id:actionCard(action,giver),label:opts(action,giver)})),labels[kind]+' · '+(shown+1)+'번 칸');
+        const b=btn('',go,kind==='level'?'primary':'');b.dataset.command=kind;
+        b.append(el('span',labels[kind]));if(note)b.append(el('small',note));
+        row.append(b);
+      }
+      center.append(row);
+      if(moveSource===shown&&landMoves.size)center.append(el('span','빛나는 칸을 누르면 그곳으로 크리처를 옮깁니다.','land-commands-hint'));
+    }
     if(targets.has(shown)){
       const action=targets.get(shown);
       if(action[0]==='targetLand'&&C.hasLandDamage(s.spellEffect)){
@@ -1326,13 +1390,17 @@ function render(){
     const towerOnMap=s.phase==='towerTarget'||s.phase==='towerDeploy';
     const secretOnMap=s.phase==='secretTarget'&&choices.some(([kind])=>kind==='secretLand');
     const routeOnMap=choices.some(([kind])=>kind==='route'||kind==='direction');
-    menuState={game:s,key:menuKey,open:!optional&&!specialOnMap&&!spellOnMap&&!towerOnMap&&!secretOnMap&&!routeOnMap&&!selectingTerritoryMove()};
+    // Any choice of a land is made on the map; the list stays one tap away.
+    const landOnMap=choices.some(([kind])=>['targetLand','secretLand','abilityLand','teleTo'].includes(kind));
+    menuState={game:s,key:menuKey,open:!optional&&!specialOnMap&&!spellOnMap&&!towerOnMap&&!secretOnMap&&!routeOnMap&&!landOnMap&&!selectingTerritoryMove()};
+    if(landOnMap)handPanel.open=false;
     if(routeOnMap)handPanel.open=false;
     if(towerOnMap&&choices.length)handPanel.open=s.phase==='towerDeploy';
     if(spellOnMap||specialOnMap)handPanel.open=false;
     // A card bubble left open from reading the hand must not cover a new decision.
     if(choices.length&&$('detail').classList.contains('card-popup'))focusCard=-1;
   }
+  showPickBanner(choices,local);
   actionToggle.setAttribute('aria-expanded',String(anchored&&menuState.open));
   actionToggle.setAttribute('aria-label',anchored&&menuState.open?'행동 메뉴 접기':'행동 메뉴 열기');
   if(roll){
@@ -1429,6 +1497,8 @@ function render(){
     }
   }
   presentIntro();presentVictory();
+  // Seats that took a story name during this drawing are drawn again with it.
+  if(typeof campaignTalk==='function'&&campaignTalk()===true)queueMicrotask(()=>{if(talkGame===s)render();});
   if(fastPlay&&local&&!room&&choices.length===1&&['pass','pay','continue'].includes(choices[0][0])){
     const forced=choices[0];
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);

@@ -406,6 +406,10 @@ function renderBattle(center,state){
   stage.append(land,field);
   if(fx)stage.append(fx.layers[1]);
   stage.append(banners,status);center.replaceChildren(stage);
+  // Flourishes over the stage: they add to what is shown and decide nothing.
+  const flair=animated&&typeof CepterBattleFlair!=='undefined'?CepterBattleFlair:null;
+  const seatTint=i=>typeof colors==='undefined'?'#e0b454':colors[seats[i]]||'#e0b454';
+  flair?.mount(stage,tile.type);
   if(fx){
     fx.fit();fx.ambient(tile.type);
     if(entering&&phases){
@@ -437,6 +441,7 @@ function renderBattle(center,state){
             if(edition!=='saturn')f.face.append(back);
             const flip=f.face.animate(battleEntryFrames(motion,theme?.entryStyle,from),{duration:entry.durationMs*speed,delay:i*entry.staggerMs*speed,fill:'backwards',easing:'ease-out'});
             flip.onfinish=flip.oncancel=()=>back.remove();
+            if(flair&&fx)setTimeout(()=>{if(stage.isConnected)flair.land(stage,fx.spot(f.face),seatTint(i));},(entry.durationMs+i*entry.staggerMs)*speed*.82);
           }else f.side.animate([{transform:'translate('+from*90+'%,'+from*-14+'%) rotate('+from*16+'deg) scale(.6)',opacity:0},
             {transform:'translate('+from*-5+'%,0) rotate('+from*-3+'deg) scale(1.05)',opacity:1,offset:.68},{transform:'translate('+from*2+'%,0) rotate('+from*1+'deg)',offset:.84},{transform:'none',opacity:1}],
             {duration:680,delay:i*140,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
@@ -556,6 +561,7 @@ function renderBattle(center,state){
       f.side.prepend(el('span',draw?'격파':sideWon?'승리':'패배','duel-verdict '+(sideWon&&!draw?'won':'')));
       if(edition==='begins'&&sideWon&&!draw)f.face.append(el('span','WIN','duel-win-emblem'));
       f.side.classList.toggle('victor',sideWon&&!draw);f.side.classList.toggle('vanquished',draw||!sideWon);
+      if(sideWon&&!draw)flair?.victory(stage,f.face,seatTint(i));
       f.side.classList.remove('striking');
     });
     if(fx){
@@ -623,6 +629,11 @@ function renderBattle(center,state){
         fx.ring(at.x,at.y,at.w*.65,motion.palette(kind,choreo.signature)[2],{width:2,life:.38,front:false});
       }
       attacker.side.classList.add('striking');later(beat.length-80,()=>attacker.side.classList.remove('striking'));
+      if(flair&&strike.effect==='hit'){
+        const ends=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0),tint=(choreo.palette||motion.palette(kind,choreo.signature))[1];
+        if(strike.critical||fatal)flair.cutIn(stage,{src:attacker.art.currentSrc||attacker.art.src,name:C.cards[strikeForm].name,label:fatal?'즉사':'강타',right:strike.side===1,color:tint},speed);
+        else if(ends)flair.cutIn(stage,{name:C.cards[strikeForm].name,label:'마무리 일격',right:strike.side===1,color:tint,finish:true},speed);
+      }
       attacker.say(actionLabel,'turn');
       const at=fx.spot(attacker.face);
       fx.charge(at,kind,.34*speed);
@@ -645,6 +656,7 @@ function renderBattle(center,state){
         const duration=shot?.speedMs||260;
         later((400-duration)*speed,()=>fx.shot(from,to,kind,duration*speed/1000,shot,choreo.palette));
       }else if(!ranged)later(150*speed,()=>fx.rush(from,to,kind));
+      if(flair&&!ranged)later(120*speed,()=>flair.rush(stage,from,to,(choreo.palette||motion.palette(kind,choreo.signature))[1],speed));
     });
     later(beat.impact,()=>{
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
@@ -686,6 +698,7 @@ function renderBattle(center,state){
           f.face.animate([{filter:'brightness(3) saturate(.3)',transform:'none'},{filter:'brightness(1.6)',transform:'translate('+push*(6+weight*5)+'%,'+-weight*2+'%) rotate('+push*(3+weight*3)+'deg)',offset:.22},
             {filter:'none',transform:'translate('+push*-3+'%,0) rotate('+push*-2+'deg)',offset:.55},{filter:'none',transform:'none'}],{duration:(360+weight*90)*speed,easing:'ease-out'});
           fx.impact(spot,target&&!stopped?kind:'reflect',weight);
+          flair?.impact(stage,spot,{heavy,critical:!!strike.critical&&target,direction:push,color:(choreo.palette||motion.palette(kind,choreo.signature))[1]},speed);
           flash(heavy);
           number(f,'−'+lost,(heavy?'heavy ':'')+(strike.critical&&target?'critical':''));
           if(!dies){f.scar.classList.add('shown');battleScar(f.scar,target&&!stopped?kind:'crush',Math.min(1,weight));}
@@ -700,6 +713,7 @@ function renderBattle(center,state){
             const spot=fx.spot(f.face),palettes=CepterBattleFx.palettes;
             f.face.animate(motion.frames({keyframes:phases.defeat_or_retreat.ps2TumbleKeyframes},{away:i?1:-1}),{duration:phases.defeat_or_retreat.durationMs*speed,easing:'ease-in'});
             battleDestroy(f,ending,i?1:-1,speed);
+            if(target)flair?.finisher(stage,spot,C.cards[strikeForm].element,speed);
             if(edition==='ps1')fx.particles(spot.x,spot.y,{count:24,shape:'shard',colors:['#fff','#8cfbff','#b797ff'],gravity:540,speed:[90,340],size:[3,8]});
             fx.shatter(spot,ending==='burn'?palettes.ember:ending==='void'?palettes.death:ending==='fade'?palettes.magic:palettes.ash);
             playEffect('shatter');shake(11,420);flash(true);

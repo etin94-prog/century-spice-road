@@ -62,8 +62,9 @@ function paintCampaign(){
 function startCampaignChapter(index,retryBook){
   if(room||index>campaignProgress)return;
   if(s?.phase!=='over'&&s&&!confirm('진행 중인 대국을 캠페인으로 바꿀까요?'))return;
-  s=CepterCampaign.start(C,index,retryBook||chosenBook(),matchOptions());
-  save();enter();
+  const begin=()=>{s=CepterCampaign.start(C,index,retryBook||chosenBook(),matchOptions());save();enter();};
+  // A chapter opens with its scene; playing the same chapter again goes straight to the board.
+  if(retryBook||!campaignTalkLines[index])begin();else campaignScene(index,campaignTalkLines[index].open,begin);
 }
 function campaignResult(controls,game){
   const index=game.campaign.chapter,chapter=CepterCampaign.chapters[index];
@@ -81,4 +82,235 @@ function campaignResult(controls,game){
   if(won&&chapter.map.startsWith('campaign-'))controls.append(el('p',C.maps[chapter.map].name+' 자유 대전 해금'));
   if(won&&!final)controls.append(btn('다음 장',()=>startCampaignChapter(index+1),'primary'));
   controls.append(btn('이 장 다시 하기',()=>startCampaignChapter(index,game.players[0].template)));
+}
+
+// The campaign's own story is told in three places: a scene before a chapter begins, a line from a rival when
+// something happens on the board, and a scene when the chapter is decided. A speaker is a seat (0 is the
+// player), or null for narration.
+const campaignTalkLines=[
+  {open:[[null,'봉인된 항로의 첫 섬. 두 요새 사이로 낡은 순환로가 이어져 있다.'],[1,'처음 보는 얼굴이네. 등불 항로를 다시 열겠다는 사람이 너야?'],
+      [0,'열쇠가 두 요새에 흩어져 있다고 들었습니다.'],[1,'맞아. 다만 길은 걸어 본 사람에게만 열려. 요새 둘을 돌아 성으로 돌아오는 것, 그게 한 바퀴야.'],
+      [1,'내가 길잡이 삼아 같이 돌아 줄게. 봐주지는 않을 거야.']],
+    win:[[1,'좋은 걸음이었어. 길이 널 기억할 거야.'],[0,'다음 섬으로 가는 물길은 어디입니까?'],[1,'유리여울. 그곳을 지키는 렌은 나보다 훨씬 깐깐해.']],
+    lose:[[1,'서두르지 마. 길은 도망가지 않아.'],[null,'순환로를 다시 익히고 재도전하자.']],
+    say:[{land:'영지는 먼저 밟은 사람의 것이야. 통행료 잊지 마.',took:'미안, 이 땅은 내가 맡을게.',lost:'어라, 제법인데? 그 땅은 네 거야.',held:'그 정도로는 안 넘어가.',failed:'쳇, 단단하네.',
+      near:'목표가 코앞이야. 성까지만 가면 돼.',mine:'첫 영지구나. 레벨을 올리면 통행료도 오른다는 것만 기억해.',lap:'한 바퀴 완주. 성에 닿으면 보너스가 들어와.',worry:'벌써 그만큼 모았어? 서둘러야겠네.'}]},
+  {open:[[null,'물이 유리처럼 맑은 여울. 양쪽 기슭에 초소가 서 있다.'],[1,'모린이 보낸 사람인가. 여울은 약속을 지키는 자만 건넌다.'],[0,'어떤 약속입니까?'],
+      [1,'물길을 어지럽히지 않겠다는 약속. 말로는 누구나 하지. 판 위에서 증명해.'],[1,'물의 땅을 먼저 잇는 쪽이 귀환도 빠르다. 시작하지.']],
+    win:[[1,'…약속을 지켰군. 여울을 건너도 좋다.'],[1,'다음은 쌍문 신전이다. 거긴 칼보다 장부가 무섭다.']],
+    lose:[[1,'물길은 서두르는 자를 삼킨다.'],[null,'같은 속성의 땅을 먼저 이어 연쇄를 만들어 보자.']],
+    say:[{land:'이 기슭은 내가 지킨다.',took:'여울은 주인을 가린다.',lost:'…받아들이지. 지금은.',held:'물은 밀어도 제자리로 돌아온다.',failed:'단단한 둑이군.',
+      near:'귀환만 남았다.',mine:'발을 디뎠군. 같은 속성을 이으면 가치가 오른다.',lap:'한 바퀴. 호흡이 나쁘지 않다.',worry:'생각보다 빠르군.'}]},
+  {open:[[null,'쌍문 신전. 두 상단의 깃발이 같은 문 앞에 걸려 있다.'],[1,'어머, 손님이 한 분 더. 호부 시세는 보고 오셨나요?'],[2,'영지 값은 제가 매깁니다. 감정은 틀린 적이 없어요.'],
+      [0,'호부와 영지, 어느 쪽이 이깁니까?'],[1,'그걸 알면 장사가 아니죠.'],[2,'장부는 끝에 가서 맞춰 보면 압니다.']],
+    win:[[1,'장부가 깔끔하네요. 졌어요.'],[2,'감정 결과, 당신 쪽이 더 무겁습니다.'],[1,'감시령으로 가신다고요? 거긴 흥정이 안 통해요.']],
+    lose:[[2,'숫자는 거짓말을 하지 않습니다.'],[null,'호부와 영지에 마력을 어떻게 나눌지 다시 생각해 보자.']],
+    say:[{land:'좋은 자리는 먼저 사는 거예요.',took:'매입 완료. 감사합니다.',lost:'어머, 비싸게 가져가셨네요.',held:'그 값으로는 못 팔아요.',failed:'흥정 실패네요.',
+      near:'결산이 가까워요.',mine:'첫 매입이군요. 호부도 잊지 마세요.',lap:'한 바퀴 도셨네요. 배당은 받으셨나요?',worry:'시세가 당신 쪽으로 기울었어요.'},
+      {land:'감정가대로 받겠습니다.',took:'저평가된 땅이었습니다.',lost:'…재감정이 필요하군요.',held:'감정가 미달입니다.',failed:'계산이 어긋났습니다.',near:'결산서를 준비하지요.'}]},
+  {open:[[null,'감시령. 갈림길마다 등불 대신 감시탑이 서 있다.'],[1,'허가 없이 넘은 자인가. 이 길의 판결은 내가 내린다.'],[2,'말이 길어, 에다! 먼저 달려서 먼저 차지하면 그만이지.'],
+      [3,'…갈림길이 많아요. 길을 잘못 들면 돌아오기 어렵습니다.'],[0,'등불 봉인을 받으러 왔습니다.'],[1,'세 사람을 모두 제치면, 봉인은 네 것이다.']],
+    win:[[1,'판결한다. 등불 봉인은 이 자의 것이다.'],[2,'하, 다음엔 내가 앞선다!'],[3,'…군도 중심 신전까지, 길이 열렸어요.']],
+    lose:[[1,'판결은 내려졌다. 다시 오너라.'],[null,'갈림길에서 어느 쪽으로 돌지 먼저 정해 두자.']],
+    say:[{land:'이 구역은 감시 대상이다.',took:'압류한다.',lost:'…기록해 두겠다.',held:'기각.',failed:'증거가 모자랐나.',
+      near:'판결이 임박했다.',mine:'영지를 얻었군. 지키지 못하면 의미 없다.',lap:'한 바퀴. 기록에 남겼다.',worry:'예상보다 빠르다. 경계를 높여라.'},
+      {land:'여긴 내 자리!',took:'뚫었다!',lost:'크윽, 다음엔 안 진다!',held:'그걸로 뚫릴 줄 알았어?',failed:'젠장, 벽이네!',near:'이제 달리기만 하면 돼!'},
+      {land:'…자리를 잡았어요.',took:'…틈이 보였어요.',lost:'…다시 지킬게요.',held:'…지켰어요.',failed:'…단단하네요.',near:'…거의 다 왔어요.'}]},
+  {open:[[null,'군도 중심 신전. 모든 항로가 이곳의 꺼진 등불 아래로 모인다.'],[1,'항로관 라온이다. 여기까지 온 이는 오랜만이군.'],[2,'봉인을 다 모았다고? 재밌네, 나도 끼워 줘!'],
+      [3,'불씨는 아직 살아 있어요. 다만 아무에게나 건넬 수는 없습니다.'],[0,'등불을 다시 밝히러 왔습니다.'],[1,'그렇다면 마지막 대전이다. 항로 전체를 걸고.']],
+    win:[[3,'불씨를 받으세요. 당신 걸음이 길을 이었습니다.'],[1,'등불 항로, 재개를 선언한다.'],[null,'꺼졌던 등불이 하나씩 켜지고, 군도의 밤바다에 길이 다시 떠올랐다.']],
+    lose:[[1,'항로는 아직 닫혀 있다.'],[null,'여기까지 온 길을 믿고 다시 도전하자.']],
+    say:[{land:'항로의 거점을 확보했다.',took:'이 거점은 접수한다.',lost:'좋은 판단이군.',held:'항로는 쉽게 넘겨주지 않는다.',failed:'방비가 훌륭하군.',
+      near:'귀항 준비.',mine:'거점을 얻었군. 항로는 이어야 힘이 된다.',lap:'한 바퀴 완주. 마지막까지 그 호흡으로.',worry:'등불이 그대를 향하고 있군.'},
+      {land:'새 땅 발견!',took:'여긴 이제 내 지도에 올릴게!',lost:'아야, 내 땅!',held:'개척지는 못 내줘!',failed:'이 길은 막혔네!',near:'목적지가 보인다!'},
+      {land:'이곳에 불씨를 둘게요.',took:'불씨가 옮겨 붙었네요.',lost:'…따뜻하게 써 주세요.',held:'불씨는 꺼지지 않아요.',failed:'바람이 거세네요.',near:'곧 등불에 닿아요.'}]}
+];
+// A scene: the speakers stand in a row, the one speaking steps forward, and a touch moves to the next line.
+function campaignScene(index,lines,done){
+  const chapter=CepterCampaign.chapters[index];
+  storyScene({sub:'등불 항로 · '+(index+1)+'장',title:chapter.title,cast:['나',...chapter.rivals]},lines,done);
+}
+function storyScene(info,lines,done){
+  document.querySelector('.story-scene')?.remove();
+  const cast=info.cast;
+  const scene=el('div',null,'story-scene');scene.setAttribute('role','dialog');scene.setAttribute('aria-label',info.title+' 대화');scene.tabIndex=0;
+  const head=el('header');head.append(el('small',info.sub),el('b',info.title));
+  const stage=el('div',null,'story-cast');
+  const actors=cast.map((name,seat)=>{
+    const actor=el('figure');actor.style.setProperty('--seat',colors[seat]);
+    actor.append(figure(seat,name),el('figcaption',name));stage.append(actor);return actor;
+  });
+  const box=el('div',null,'story-box'),who=el('b'),text=el('p'),more=el('i','▼');box.setAttribute('aria-live','polite');more.setAttribute('aria-hidden','true');
+  box.append(who,text,more);
+  let at=-1,typing=0,whole='',closed=false;
+  const finish=()=>{if(closed)return;closed=true;clearInterval(typing);scene.remove();done?.();};
+  const skip=btn('건너뛰기',finish,'story-skip');
+  scene.append(head,stage,box,skip);
+  const next=()=>{
+    if(typing){clearInterval(typing);typing=0;text.textContent=whole;return;}
+    if(++at>=lines.length){finish();return;}
+    const [speaker,line]=lines[at];whole=line;
+    actors.forEach((actor,seat)=>actor.classList.toggle('speaking',seat===speaker));
+    who.textContent=speaker==null?'':cast[speaker];who.style.color=speaker==null?'':colors[speaker];
+    box.classList.toggle('narration',speaker==null);box.classList.toggle('last',at===lines.length-1);
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){text.textContent=line;return;}
+    // The line is written out a few letters at a time; a touch shows the rest at once.
+    let shown=0;text.textContent='';
+    typing=setInterval(()=>{shown+=2;text.textContent=line.slice(0,shown);if(shown>=line.length){clearInterval(typing);typing=0;}},30);
+  };
+  scene.onclick=e=>{if(!e.target.closest('.story-skip'))next();};
+  scene.onkeydown=e=>{if(e.key==='Escape')finish();else if(e.key==='Enter'||e.key===' '){e.preventDefault();next();}};
+  document.body.append(scene);scene.focus();next();
+}
+// The sixteen story maps are told with a cast and lines of this game's own: six cepters who travel the same
+// road as the player and meet again from land to land. Their lines go by as plates that never stop the play.
+const storyRivals=[
+  {name:'하란',hello:'어이, 순례자! 이 땅은 내가 먼저 찜했어. 따라올 수 있으면 따라와 봐.',win:'쳇, 오늘은 네가 빨랐어. 다음 땅에서 보자고!',lose:'하하, 순례는 아직 멀었네!',
+    say:{land:'좋아, 여기부터 내 구역!',took:'비켜, 이 땅은 내 거다!',lost:'으악, 내 땅! 두고 봐!',held:'어림없지!',failed:'단단하잖아, 젠장!',near:'골이 코앞이다, 전력 질주!',
+      mine:'오, 첫 영지? 지키는 게 진짜 실력이야.',lap:'한 바퀴 돌았다고 우쭐하지 마!',worry:'야, 너무 빨리 모으는 거 아냐?'}},
+  {name:'미렐',hello:'기록관 미렐입니다. 이 땅의 대전을 기록하러 왔어요. 물론, 이기는 쪽으로요.',win:'훌륭한 운영이었습니다. 기록에 남기겠어요.',lose:'기록에 따르면, 준비가 조금 부족했군요.',
+    say:{land:'거점 확보. 기록합니다.',took:'이 영지는 제가 관리하겠습니다.',lost:'…예상 밖이군요. 수정하겠습니다.',held:'계산대로입니다.',failed:'변수가 있었네요.',near:'목표치에 근접했습니다.',
+      mine:'첫 영지군요. 연쇄를 노려 보세요.',lap:'한 바퀴 완주, 확인했습니다.',worry:'당신의 총마력이 위험 수위네요.'}},
+  {name:'도르크',hello:'크하하! 용병 도르크다. 통행료는 넉넉히 준비했겠지?',win:'졌다, 졌어! 다음 땅에서 다시 붙자!',lose:'크하하, 수업료라고 생각해라!',
+    say:{land:'여기에 진을 친다!',took:'이 땅은 접수했다!',lost:'허, 제법이군!',held:'이 정도론 안 뚫려!',failed:'어이쿠, 튼튼하구먼!',near:'거의 다 왔다, 밀어붙여!',
+      mine:'영지를 얻었군. 좋은 크리처를 세워 둬라!',lap:'한 바퀴라, 다리는 괜찮나?',worry:'이런, 네 주머니가 너무 무거워졌는데?'}},
+  {name:'세린',hello:'세린이라고 해요. 당신의 북, 세 수 앞까지는 읽었어요.',win:'…네 수 앞을 두셨군요. 인정해요.',lose:'읽은 대로였어요.',
+    say:{land:'포석 하나.',took:'비어 있던 수였어요.',lost:'…그 수는 못 읽었네요.',held:'읽고 있었어요.',failed:'한 수 모자랐군요.',near:'마무리 수순이에요.',
+      mine:'첫 수를 두셨네요. 다음 수도 생각하셨나요?',lap:'한 바퀴. 흐름은 나쁘지 않네요.',worry:'판이 당신 쪽으로 기울고 있어요.'}},
+  {name:'카일',hello:'안녕하세요! 신참 카일이에요. 잘 부탁… 아니, 안 봐줄 거예요!',win:'우와, 역시 대단해요! 다음엔 꼭 이길게요!',lose:'이, 이겼다! 정말 이겼어요!',
+    say:{land:'해냈다, 내 영지!',took:'죄송해요, 이 땅 가져갈게요!',lost:'앗, 제 영지가…!',held:'지켰어요! 봤죠?',failed:'으, 안 통하네요…',near:'조금만 더 가면 돼요!',
+      mine:'첫 영지 축하해요! 저도 질 수 없죠!',lap:'벌써 한 바퀴예요? 빠르다!',worry:'어, 어느새 그렇게 모았어요?'}},
+  {name:'베스',hello:'행상 베스야. 땅도 물건이지, 싸게 사서 비싸게 받는 거야.',win:'손해 보는 장사였네. 다음 거래를 기대하지.',lose:'이문이 쏠쏠하군. 고마워.',
+    say:{land:'좋은 매물이군.',took:'이 땅, 내가 인수하지.',lost:'비싼 값을 치렀네…',held:'그 값엔 안 팔아.',failed:'흥정이 깨졌군.',near:'결산이 눈앞이야.',
+      mine:'첫 매입인가. 통행료 장사는 입지가 전부야.',lap:'한 바퀴 돌았으면 수금도 했겠지?',worry:'자네 장부가 너무 두꺼워졌어.'}}
+];
+// A cepter the map itself seats keeps its name and speaks plainly; one on the player's side speaks as an ally.
+const storyKeeper={hello:'이 땅의 대전은 우리가 맡는다. 각오는 되었나.',win:'…훌륭했다. 길을 내주지.',lose:'아직 이르다. 다시 오라.',
+  say:{land:'거점을 세운다.',took:'이 영지는 우리가 거둔다.',lost:'…받아 두지.',held:'물러서지 않는다.',failed:'견고하군.',near:'끝이 보인다.',mine:'영지를 얻었군. 지킬 수 있겠나.',lap:'한 바퀴. 아직 갈 길이 멀다.',worry:'빠르군. 막아야겠다.'}};
+const storyAllyVoice={hello:'이번 대전은 같은 편이에요. 제 영지에서는 통행료 걱정 마세요.',say:{land:'이 땅은 제가 맡을게요.',near:'우리 편이 앞서고 있어요. 조금만 더!'}};
+// What each land is like, from what stands on its board.
+const storyStages=[null,
+  ['순례의 첫 땅. 성과 남쪽 요새 하나를 잇는 짧은 길이다.','네 속성의 땅이 고르게 놓였다. 요새를 찍고 성으로 돌아오는 법부터 익히자.'],
+  ['숲이 깊은 땅. 동서 두 요새 사이, 길목마다 성소가 서 있다.','길이 길어진 만큼 어느 땅을 먼저 잡을지가 중요하다.'],
+  ['성벽에 둘러싸인 도시. 남북 요새 사이에 점술관이 둘 있다.','점술관에 멈추면 북에서 원하는 종류의 카드를 뽑는다.'],
+  ['높은 산의 땅. 다리 둘이 두 지역을 잇는다.','다리를 건너야 다른 지역으로 간다. 어느 지역에 영지를 모을지 정하자.'],
+  ['요새가 넷, 다리가 넷, 그리고 신전이 하나.','신전에서는 호부를 사고판다. 영지와 호부, 마력을 어디에 묶을지 고르자.'],
+  ['다리 넷이 길을 가르고, 무속성 땅이 군데군데 섞여 있다.','무속성 땅은 속성을 바꾸는 값이 싸다. 원하는 속성으로 바꿔 연쇄에 넣자.'],
+  ['전송진 여섯과 복합 영지 열둘이 얽힌 땅.','전송진은 밟는 순간 다른 곳으로 보낸다. 어디로 이어지는지 먼저 봐 두자.'],
+  ['다시 신전의 땅. 신전이 둘, 전송진이 둘이다.','길이 복잡해졌다. 호부 시세와 귀환 길을 함께 살피자.'],
+  ['첫째 관문. 성이 둘이고 무속성 땅이 열둘이다.','성이 둘이라 귀환이 빠르다. 목표를 먼저 채운 쪽이 유리하다.'],
+  ['둘째 관문. 속성마다 여덟 땅씩 넉넉하다.','연쇄를 길게 잇기 좋다. 신전의 호부도 잊지 말자.'],
+  ['셋째 관문. 세 지역이 다리 넷으로 이어진다.','지역마다 호부가 따로 있다. 어느 지역에 힘을 실을지 먼저 정하자.'],
+  ['연구소의 땅. 영지 스물넷이 모두 무속성이다.','지형의 도움이 없으니 크리처와 아이템의 힘이 그대로 드러난다.'],
+  ['쉰여덟 칸의 긴 길.','한 바퀴가 길다. 요새를 도는 순서와 레벨업할 때를 아끼자.'],
+  ['화와 수의 땅이 열넷씩, 세 지역에 걸쳐 있다.','많은 속성을 먼저 잇는 쪽이 판을 쥔다.'],
+  ['전송진과 다리가 두 지역을 오간다. 목표는 일만.','긴 대전이다. 초반 영지보다 후반 통행료를 준비하자.'],
+  ['순례의 끝. 네 지역, 예순네 칸.','지금까지 익힌 모든 것을 여기서 쓴다. 목표는 일만이천.']
+];
+const storyReplies=['한 수 배우겠습니다.','길은 걸어 봐야 알죠.','끝까지 가 보겠습니다.'];
+// The story of a match on a story map, or null where there is none: the page's own edition, the map's own goal,
+// and one player at the first seat.
+function storyStageTalk(game){
+  if(C.edition!=='ps2'||!game?.mapGoal||game.campaign||typeof room!=='undefined'&&room)return null;
+  const board=C.board(game),stage=board.stage,lines=storyStages[stage];
+  if(!board.storyGoal||!lines||game.players[0].ai||game.players.filter(p=>!p.ai).length!==1)return null;
+  const voice=seat=>game.teams&&game.teams[seat]===game.teams[0]?storyAllyVoice:game.storyCast?storyKeeper:storyRivals[(stage-1+(seat-1)*2)%storyRivals.length];
+  const seats=game.players.map((_,seat)=>seat).slice(1),lead=seats.find(seat=>voice(seat)!==storyAllyVoice)??1,ally=seats.find(seat=>voice(seat)===storyAllyVoice);
+  const next=C.maps['ps2-'+(stage+1)];
+  return {
+    said:game.storyTalk||(game.storyTalk={}),
+    info:{sub:'스토리 · '+stage+' / 16',title:board.name,cast:game.players.map((p,seat)=>seat?p.name.split(' · ')[0]:'나')},
+    // The six travellers take the seats the map leaves unnamed.
+    seat(){for(const seat of seats)if(/^AI \d+$/.test(game.players[seat].name)&&voice(seat).name)game.players[seat].name=voice(seat).name;},
+    script:{
+      open:[[null,lines[0]],[null,game.teams?'둘씩 편을 갈라 싸운다. 같은 편의 영지에서는 통행료를 내지 않는다.':lines[1]],[lead,voice(lead).hello],
+        ...(ally!=null?[[ally,storyAllyVoice.hello]]:[]),[0,storyReplies[stage%storyReplies.length]]],
+      win:[[lead,voice(lead).win],[null,next&&stage<16?'다음 땅은 '+next.name+'. 길이 열렸다.':'열여섯 땅의 순례가 끝났다. 북은 두꺼워졌고, 길은 모두 이어졌다.']],
+      lose:[[lead,voice(lead).lose],[null,'북을 다듬고 다시 도전하자.']],
+      say:seats.map(seat=>voice(seat).say)
+    }
+  };
+}
+// The lines of the match being played: a campaign chapter's, or a story map's.
+function matchTalk(game){
+  if(game.campaign){
+    const index=game.campaign.chapter,script=campaignTalkLines[index],chapter=CepterCampaign.chapters[index];
+    return script?{said:game.campaign.said||(game.campaign.said={}),script,scenes:true,
+      info:{sub:'등불 항로 · '+(index+1)+'장',title:chapter.title,cast:['나',...chapter.rivals]}}:null;
+  }
+  return storyStageTalk(game);
+}
+// A line during play: a small plate under the status line that goes by itself and never takes a touch meant
+// for the board. A line with no speaker is narration.
+const storyBarks=[];let storyBarkTimer=0,talkGame=null,talkAfterBattle=null;
+function queueStoryBark(seat,line){
+  storyBarks.push([seat,line]);
+  if(!storyBarkTimer&&!document.querySelector('.story-bark'))nextStoryBark();
+}
+function nextStoryBark(){
+  clearTimeout(storyBarkTimer);storyBarkTimer=0;
+  document.querySelector('.story-bark')?.remove();
+  if(!storyBarks.length||typeof s!=='object'||!s||talkGame!==s)return;
+  // A plate waits its turn while the opening notice or a drawn card holds the screen.
+  if(document.querySelector('.match-intro,.draw-show,.story-scene')||pending){storyBarkTimer=setTimeout(nextStoryBark,500);return;}
+  const [seat,line]=storyBarks.shift(),bark=el('div',null,'story-bark'+(seat==null?' narration':'')),words=el('span');bark.setAttribute('role','status');
+  if(seat==null)words.append(el('span',line));
+  else{
+    bark.style.setProperty('--seat',colors[seat]);
+    words.append(el('b',seat?s.players[seat].name.split(' · ')[0]:'나'),el('span',line));bark.append(figure(seat,''));
+  }
+  bark.append(words);viewport.append(bark);
+  storyBarkTimer=setTimeout(nextStoryBark,Math.max(2600,1500+line.length*75)*(typeof paceFactor==='number'?Math.max(1,paceFactor):1));
+}
+function campaignTalk(){
+  const talk=typeof s==='object'&&s&&!room?matchTalk(s):null;
+  if(!talk||talkGame!==s){
+    storyBarks.length=0;talkAfterBattle=null;clearTimeout(storyBarkTimer);storyBarkTimer=0;
+    document.querySelector('.story-bark')?.remove();
+    talkGame=talk?s:null;
+  }
+  if(!talk)return;
+  const {said,script}=talk;
+  // Each kind of line is said once by each rival in a match.
+  const say=(seat,kind)=>{
+    const line=script.say[seat-1]?.[kind],key=kind+':'+seat;
+    if(!line||said[key])return;
+    said[key]=1;queueStoryBark(seat,line);
+  };
+  if(s.phase==='over'){
+    if(!said.end){
+      said.end=1;storyBarks.length=0;clearTimeout(storyBarkTimer);storyBarkTimer=0;document.querySelector('.story-bark')?.remove();
+      const verdict=C.outcome(s),lines=verdict.winners.includes(0)&&!verdict.tie?script.win:script.lose;
+      // A chapter closes with a scene; a story map with the same lines going by.
+      if(talk.scenes)storyScene(talk.info,lines);else for(const [seat,line] of lines)queueStoryBark(seat,line);
+    }
+    return;
+  }
+  if(pending)return;
+  // A story map opens with its lines once the match is on the board, and its unnamed seats take their names.
+  if(!talk.scenes&&!said.open){
+    said.open=1;
+    if(s.round===1&&!s.lastMove&&!s.log.length&&!s.battle){
+      talk.seat();
+      for(const [seat,line] of storyStageTalk(s).script.open)queueStoryBark(seat,line);
+      return true;
+    }
+  }
+  if(s.battle){
+    // What a rival says about a battle waits until the battle has been watched.
+    if(s.phase==='result'){
+      const attacker=s.battle.attackerSeat??s.turn,defender=s.battle.defenderSeat,taken=(s.battle.lines||[]).some(line=>line.includes('침략 성공'));
+      talkAfterBattle=attacker===0&&defender>0?[defender,taken?'lost':'held']:attacker>0&&defender===0?[attacker,taken?'took':'failed']:null;
+    }
+    return;
+  }
+  if(talkAfterBattle){say(...talkAfterBattle);talkAfterBattle=null;}
+  const holds=seat=>s.tiles.some(t=>t.owner===seat&&t.unit);
+  for(let seat=1;seat<s.players.length;seat++){
+    if(holds(seat))say(seat,'land');
+    if(C.total(s,seat)>=s.target*.7)say(seat,'near');
+  }
+  if(holds(0))say(1,'mine');
+  if(s.players[0].lap>=1)say(1,'lap');
+  if(C.total(s,0)>=s.target*.7)say(1,'worry');
 }

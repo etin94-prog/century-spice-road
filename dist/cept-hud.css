@@ -633,3 +633,71 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .hand-ghost{position:absolute;z-index:17;pointer-events:none;transform-origin:50% 60%}
 .hand-ghost img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:6px;box-shadow:0 0 0 2px #ffe9a8,0 0 18px 4px #ffd98a99}
 @media(prefers-reduced-motion:reduce){#game :is(#hand .card,.hand-peek .peek-card).landed{animation:none}}
+/* Picking on the map. A land that can be picked carries a marker and stands out against the darkened board;
+   a land that can take a command wears a pulsing ring and a small plate. */
+#map.picking::after{content:"";position:absolute;inset:-40%;z-index:1;background:#05070cb0;pointer-events:none}
+#map.picking .tile:not(.targetable,.chosen,.command-source){filter:brightness(.62) saturate(.7)}
+#map .tile .pick-mark{position:absolute;z-index:9;left:50%;top:-58%;width:calc(var(--label) * 20);height:calc(var(--label) * 16);translate:-50% 0;pointer-events:none;
+  background:linear-gradient(#fff6c8,#ffc94a);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 3px #000c);animation:pick-bob .7s ease-in-out infinite alternate}
+#map .tile.move-target .pick-mark{background:linear-gradient(#d9f6ff,#57c2ef)}
+#map .tile.targetable .tile-surface{animation:pick-glow 1.1s ease-in-out infinite alternate}
+#map .tile.commandable .owner-ring{animation:command-pulse 1.3s ease-in-out infinite alternate}
+#map .tile .command-mark{position:absolute;z-index:8;right:6%;top:-34%;padding:calc(var(--label) * 1) calc(var(--label) * 5);border:1px solid #ffe7a6;border-radius:99px;
+  background:#2b2110ee;font:800 calc(var(--label) * 10)/1.3 system-ui;font-style:normal;color:#ffe7a6;white-space:nowrap;pointer-events:none;box-shadow:0 2px 5px #000a}
+#map .tile.command-source .command-mark{background:#ffe7a6;color:#2b2110}
+#map.picking .tile .command-mark{display:none}
+@keyframes pick-bob{to{transform:translateY(-34%)}}
+@keyframes pick-glow{from{filter:brightness(1)}to{filter:brightness(1.55)}}
+@keyframes command-pulse{from{filter:brightness(.95)}to{filter:brightness(1.7) drop-shadow(0 0 4px #ffe7a6)}}
+#game #center .land-commands{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+#game #center .land-commands button{flex:1 1 7.5rem;display:grid;gap:1px;min-height:44px;padding:5px 8px;border-radius:9px;text-align:center;line-height:1.2}
+#game #center .land-commands button span{font-weight:800;font-size:13px}
+#game #center .land-commands button small{font-size:10.5px;letter-spacing:0;opacity:.85;color:inherit}
+#game #center .land-commands-hint{flex:1 1 100%;font-size:11.5px;color:#bfe6f7}
+.pick-banner{position:absolute;z-index:6;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));translate:-50% 0;box-sizing:border-box;width:max-content;max-width:calc(100% - 16px);display:flex;align-items:center;gap:6px;
+  padding:6px 8px 6px 12px;border:1px solid #d6b874;border-radius:12px;background:#151a24f2;box-shadow:0 4px 14px #000a;font-size:12.5px;line-height:1.3;color:#f7edd5}
+/* Only its buttons take a touch; one that lands on its words goes through to the board. */
+.pick-banner{pointer-events:none}.pick-banner button{pointer-events:auto}
+.pick-banner span{min-width:0}.pick-banner b{color:#ffe08a}
+.pick-banner button{flex:none;min-width:44px;min-height:36px;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:800}
+#game #mapViewport:has(#handPanel[open]) .pick-banner{bottom:auto;top:calc(var(--hud-height) + 56px)}
+@media(prefers-reduced-motion:reduce){#map .tile .pick-mark,#map .tile.targetable .tile-surface,#map .tile.commandable .owner-ring{animation:none}}
+/* The campaign's scenes. The speakers stand in a row over a dark stage, the one speaking steps forward, and the
+   line is read in a box at the foot of the screen. */
+.story-scene{position:fixed;inset:0;z-index:60;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 62%,#2a3550 0,#141a28 55%,#07090f 100%);color:#f7edd5;cursor:pointer;outline:none;animation:story-in .35s ease-out}
+.story-scene header{display:grid;justify-content:center;justify-items:center;gap:2px;margin:0;padding-top:6px;text-align:center}
+.story-scene header small{font-size:11px;letter-spacing:.2em;color:#d8bd7c}
+.story-scene header b{font:700 clamp(20px,6vw,30px)/1.2 Georgia,"Nanum Myeongjo",serif;color:#ffe9b0;text-shadow:0 2px 10px #000}
+.story-cast{align-self:end;display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,3vw,26px);min-height:0;padding:0 4px}
+.story-cast figure{flex:1 1 0;min-width:0;max-width:9.5rem;display:grid;justify-items:center;gap:4px;margin:0;opacity:.42;filter:saturate(.5);transform:translateY(8px) scale(.9);transition:transform .25s ease-out,opacity .25s,filter .25s}
+.story-cast figure.speaking{opacity:1;filter:none;transform:none}
+.story-scene .story-cast figure .cept-figure{width:100%;height:min(34vh,11rem);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 6px 10px #000c)}
+.story-cast figcaption{max-width:100%;padding:1px 8px;border:1px solid var(--seat);border-radius:99px;background:#10141be6;font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-box{position:relative;justify-self:center;box-sizing:border-box;width:min(100%,34rem);min-height:6.4rem;padding:12px 16px 20px;border:2px solid #d6b874;border-radius:14px;
+  background:linear-gradient(170deg,#1c2334f5,#10141df5);box-shadow:0 8px 24px #000a}
+.story-box b{display:block;min-height:1.2em;margin-bottom:4px;font-size:13px;letter-spacing:.04em}
+.story-box p{margin:0;font-size:16px;line-height:1.55}
+.story-box.narration p{font-style:italic;color:#cfd8e6;text-align:center}
+.story-box i{position:absolute;right:14px;bottom:5px;font-style:normal;font-size:11px;color:#d6b874;animation:story-more .8s ease-in-out infinite alternate}
+.story-box.last i{display:none}
+.story-skip{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));min-width:64px;min-height:40px;padding:4px 12px;border-radius:10px;background:#1b2130d9;font-size:12px;font-weight:800}
+/* A lantern's light hangs over the speakers. */
+.story-scene::before{content:"";position:absolute;left:50%;top:36%;width:min(46vw,26vh);aspect-ratio:1;translate:-50% -50%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#fff3c866 0,#ffd98a2e 30%,#ffd98a0d 55%,#0000 72%);box-shadow:0 0 0 1px #d6b87430,0 0 0 16px #d6b8740d,0 0 60px 20px #ffd98a14}
+@media(orientation:landscape) and (max-height:520px){.story-scene::before{display:none}}
+@keyframes story-in{from{opacity:0}}@keyframes story-more{to{transform:translateY(3px)}}
+@media(orientation:landscape) and (max-height:520px){
+  .story-scene{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-rows:auto 1fr;column-gap:14px}
+  .story-scene header{grid-column:1/-1}.story-cast{align-self:center}.story-box{align-self:center}
+}
+/* A rival's line during play. */
+.story-bark{position:absolute;z-index:6;left:8px;top:calc(var(--hud-height) + 50px);box-sizing:border-box;max-width:min(calc(100% - 72px),21rem);display:flex;align-items:center;gap:8px;
+  padding:6px 12px 6px 6px;border:1px solid var(--seat);border-radius:26px 14px 14px 26px;background:#131824f2;box-shadow:0 4px 12px #0009;pointer-events:none;animation:story-bark .3s ease-out}
+.story-bark .cept-figure{flex:none;width:44px;height:44px;object-fit:contain;border-radius:50%;background:#0b0e15}
+.story-bark span{display:grid;min-width:0;font-size:13px;line-height:1.35;color:#f7edd5}
+.story-bark b{font-size:11px;color:var(--seat)}
+#game:has(.draw-show) .story-bark,.atlas.in-battle .story-bark,.atlas:has(#center:not(.turn-status)) .story-bark{display:none}
+.story-bark.narration{padding:7px 14px;border-color:#d6b874;border-radius:12px;font-style:italic}.story-bark.narration span{color:#e9dcc0}
+@keyframes story-bark{from{opacity:0;transform:translateX(-14px)}}
+@media(prefers-reduced-motion:reduce){.story-scene,.story-bark,.story-box i{animation:none}.story-cast figure{transition:none}}

@@ -14,6 +14,8 @@ const {chromium}=require('playwright');
       await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
       await page.locator('#config .match-start .primary').tap();
       await page.clock.fastForward(3000);
+      // An installed clock still runs; it is stopped here, and from now on moves only when the test moves it.
+      await page.clock.pauseAt(await page.evaluate(()=>Date.now()+60000));
       const gone=async selector=>{
         for(let i=0;i<80&&await page.evaluate(q=>!!document.querySelector(q),selector);i++)await new Promise(r=>setTimeout(r,100));
         return page.evaluate(q=>!document.querySelector(q),selector);
