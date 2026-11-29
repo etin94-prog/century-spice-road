@@ -67,7 +67,7 @@ async function verify(){
       await page.locator('.map-effect').waitFor({state:'detached'});
       await summoned.waitFor({state:'visible'});
       assert.equal(await summoned.getAttribute('src'),summon.reveal);
-      for(const [name,style,critical] of [['fighter','lunge',false],['wolf','pounce',false],['hydra','cast',false],['firegiant','lunge',true]]){
+      for(const [name,style,critical] of [['fighter','lunge',false],['wolf','bite',false],['phoenix','pounce',false],['hydra','cast',false],['firegiant','slam',true]]){
         if(name==='hydra')await page.setViewportSize({width:844,height:390});
         const declared=await page.evaluate(({name,critical})=>{
           clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
@@ -93,8 +93,7 @@ async function verify(){
         assert.equal(declared,critical,name+' engine critical result');
         await page.waitForFunction(()=>window.figuresSeen.sprite);
         const motion=await page.evaluate(()=>window.figuresSeen.sprite);
-        if(name==='firegiant')assert.ok(['lunge','pounce'].includes(motion.style));
-        else assert.equal(motion.style,style,name);
+        assert.equal(motion.style,style,name);
         assert.equal(motion.src,'art/cept-standing-'+name+'-sd.webp');
         await page.locator('.battle-stage[data-phase=complete]').waitFor();
         assert.equal(await page.evaluate(()=>window.figuresSeen.critical),critical,name);
@@ -104,7 +103,7 @@ async function verify(){
       await page.locator('.battle-stage[data-phase=complete]').waitFor();
       assert.equal(await page.locator('.duel-embodied,.duel-critical-badge').count(),0);
       assert.deepEqual(errors,[]);
-      console.log('PS2 summon, three strike styles, engine-proven critical and reduced motion passed');
+      console.log('PS2 summon, five strike styles, engine-proven critical and reduced motion passed');
       await page.close();
     }
   }finally{

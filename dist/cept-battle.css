@@ -366,3 +366,13 @@
   #game .arena .battle-versus{display:none}
   .arena .duel-win-emblem{rotate:-8deg}
 }
+
+.arena .duel-callouts{position:absolute;z-index:8;top:22%;left:50%;translate:-50% 0;display:grid;justify-items:center;gap:4px;width:max-content;max-width:98%;pointer-events:none}
+.arena .duel-callouts>.duel-callout{position:static;translate:none;max-width:100%;animation-name:duel-stacked-callout}
+@keyframes duel-stacked-callout{0%{opacity:0;transform:translateY(5px) scale(.91)}18%,76%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-3px)}}
+.arena .duel-embodied[data-attack="bite"]{filter:drop-shadow(0 4px 4px #000c) drop-shadow(0 0 7px var(--creature-edge))}
+.arena .duel-embodied[data-attack="slam"]{filter:drop-shadow(0 8px 6px #000e) drop-shadow(0 0 10px var(--creature-edge))}
+.map-hit-pulse{position:absolute;z-index:1;width:46px;height:32px;border:2px solid #ffcd85;border-radius:50%;box-shadow:0 0 13px #ff935a99;pointer-events:none;animation:cept-map-hit .64s ease-out both}
+.map-hit-pulse.defeated{border-color:#ff6870;box-shadow:0 0 20px #ff4856aa}
+.map-damage.defeated small{display:block;color:#ffded7;font-size:.62em;line-height:1}
+@keyframes cept-map-hit{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.72);opacity:0}}

@@ -300,12 +300,13 @@ function setMusicTrack(key,url,title,fade){
   const swap=++trackSwap;
   const begin=()=>{
     if(swap!==trackSwap)return;
+    cancelAnimationFrame(fadeFrame);fadeFrame=0;
     audio.src=url;audio.title=title;audio.loop=false;
     musicFade=fade?0:1;updateMusicLevel();startMusic();
-    if(fade)fadeMusic(1,900);
+    if(fade)fadeMusic(1,720);
   };
   // A playing track fades out before the next one starts.
-  if(fade&&audio.src&&!audio.paused)fadeMusic(0,420,begin);else begin();
+  if(fade&&audio.src&&!audio.paused&&!audio.ended)fadeMusic(0,420,begin);else begin();
 }
 function playTrack(index){
   const [title,,url]=archive.music[index];
@@ -316,17 +317,17 @@ function nextTrack(fade){
   const pool=(musicScenes[musicScene]||fieldMusic).filter(key=>!missingTracks.has(key));
   const available=pool.length>1?pool.filter(key=>key!==currentTrack):pool;
   const key=available[Math.floor(Math.random()*available.length)];
-  if(key)setMusicTrack(key,'art/cept-'+key+'.mp3',key.startsWith('battle')?'전투 배경음악':'지도 배경음악',fade);
+  const directory=C.edition==='ps2'?'art/cept-ps2-':'art/cept-';
+  if(key)setMusicTrack(key,directory+key+'.mp3',key.startsWith('battle')?'전투 배경음악':'지도 배경음악',fade);
 }
 function syncStageMusic(){
   if(!$('musicOn').checked||!$('stageMusic').checked||!s)return;
   const scene=s.phase==='over'?'over':s.battle?'battle':'field';
   if(musicScene===scene&&audio.src)return;
   const previous=musicScene;musicScene=scene;
-  if(scene==='battle'&&previous)playEffect('battleStart');
   nextTrack(!!previous);
 }
-audio.addEventListener('ended',()=>nextTrack(false));
+audio.addEventListener('ended',()=>nextTrack(true));
 audio.addEventListener('error',()=>{
   if(typeof currentTrack!=='string'||missingTracks.has(currentTrack))return;
   missingTracks.add(currentTrack);nextTrack(false);

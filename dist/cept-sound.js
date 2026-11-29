@@ -15,12 +15,10 @@ function saveAudioSettings(){
   const values=Object.fromEntries(soundFields.map(id=>[id,$(id).type==='checkbox'?$(id).checked:Number($(id).value)]));
   try{localStorage.setItem(audioKey,JSON.stringify(values));}catch{}
 }
-let duckUntil=-Infinity,duckFrame=0,musicFade=1,fadeFrame=0;
+let duckUntil=-Infinity,duckFrame=0,musicFade=1,fadeFrame=0,duckLevel=0,lastDuckFrame=0;
 function updateMusicLevel(){
-  const release=Math.min(1,Math.max(0,(performance.now()-duckUntil)/360));
-  const effects=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
-  const depth=Math.min(.7,effects*1.2);
-  audio.volume=Math.max(0,Math.min(1,Number($('musicVolume').value)/100*(1-depth*(1-release))*musicFade));
+  const level=Number($('musicVolume').value)/100;
+  audio.volume=Math.max(0,Math.min(1,level**1.18*(1-duckLevel)*musicFade));
 }
 // Scene changes cross through silence: the old track fades out, the new one fades in.
 function fadeMusic(target,ms,done){
@@ -35,11 +33,17 @@ function fadeMusic(target,ms,done){
 }
 function duckMusic(seconds){
   duckUntil=Math.max(duckUntil,performance.now()+seconds*1000);
-  updateMusicLevel();
   if(duckFrame)return;
-  function refresh(){
+  lastDuckFrame=performance.now();
+  function refresh(now){
+    const level=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
+    const target=now<duckUntil?Math.min(.66,level*.9):0;
+    const elapsed=now-lastDuckFrame;
+    lastDuckFrame=now;
+    duckLevel=target+(duckLevel-target)*Math.exp(-elapsed/(target>duckLevel?44:150));
+    if(target===0&&duckLevel<.004)duckLevel=0;
     updateMusicLevel();
-    duckFrame=performance.now()<duckUntil+360?requestAnimationFrame(refresh):0;
+    duckFrame=(target||duckLevel)?requestAnimationFrame(refresh):0;
   }
   duckFrame=requestAnimationFrame(refresh);
 }
@@ -48,7 +52,12 @@ function setLevels(){
   audio.muted=!$('musicOn').checked;
   $('musicLevel').value=$('musicVolume').value+'%';
   $('effectLevel').value=$('effectVolume').value+'%';
-  if(effectBus)effectBus.gain.value=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
+  if(effectBus){
+    const level=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
+    const now=soundContext.currentTime;
+    effectBus.gain.cancelScheduledValues(now);
+    effectBus.gain.setTargetAtTime(level**1.4,now,.015);
+  }
 }
 function startMusic(){
   if(!$('musicOn').checked||!audio.src)return;
@@ -63,7 +72,18 @@ function unlockSound(){
   let resume;
   const Context=window.AudioContext||window.webkitAudioContext;
   if(Context&&$('effectsOn').checked){
-    if(!soundContext){soundContext=new Context();effectBus=soundContext.createGain();effectBus.connect(soundContext.destination);setLevels();}
+    if(!soundContext){
+      soundContext=new Context();
+      effectBus=soundContext.createGain();
+      const limiter=soundContext.createDynamicsCompressor();
+      limiter.threshold.value=-14;
+      limiter.knee.value=10;
+      limiter.ratio.value=8;
+      limiter.attack.value=.004;
+      limiter.release.value=.14;
+      effectBus.connect(limiter).connect(soundContext.destination);
+      setLevels();
+    }
     if(soundContext.state!=='running')resume=soundContext.resume().catch(()=>{});
   }
   if(retryMusic)startMusic();
@@ -109,7 +129,9 @@ const cues={
   battleWin:['triangle',[[0,392,494,.16],[.16,523,659,.16],[.32,784,784,.27]]],
   battleLoss:['triangle',[[0,440,350,.17],[.15,330,247,.18],[.31,220,165,.25]]],
   battleDraw:['sine',[[0,330,311,.23],[.21,349,330,.27]]],
-  hit:['triangle',[[0,120,35,.14]]],block:['square',[[0,660,410,.09]]],
+  hit:['triangle',[[0,120,35,.14]]],block:['triangle',[[0,516,332,.13],[.025,1010,730,.13]]],
+  revive:['sine',[[0,392,494,.19],[.095,587,784,.28],[.24,784,1046,.22]]],
+  bite:['triangle',[[0,245,92,.085],[.045,140,63,.13]]],
   charge:['sine',[[0,160,520,.3]]],gale:['sine',[[0,620,1500,.14],[.08,1300,360,.2]]],
   critical:['sawtooth',[[0,90,28,.3],[.02,1400,220,.16],[.06,180,40,.26]]],death:['sawtooth',[[0,70,48,.5],[.1,330,82,.45],[.42,1100,60,.22]]],
   reflect:['sine',[[0,495,990,.12],[.07,740,1480,.15]]],
@@ -122,14 +144,39 @@ function playEffect(name){
   const cue=cues[name]||cues[({word:'cast',fly:'warp',gain:'coin',magic:'cast'})[name]];
   if(!cue)return;
   duckMusic(Math.max(...cue[1].map(([delay,,,duration])=>delay+duration)));
-  for(const [delay,from,to,duration] of cue[1])effectTone(cue[0],soundContext.currentTime+delay,from,to,duration,.16);
+  const start=soundContext.currentTime+.006;
+  for(const [delay,from,to,duration] of cue[1]){
+    effectTone(cue[0],start+delay,from,to,duration,.15);
+    if(cue[0]!=='sine')effectTone('sine',start+delay,Math.max(44,from*.5),Math.max(32,to*.5),duration,.075);
+  }
 }
 function effectTone(wave,start,from,to,duration,volume,ended){
   const osc=soundContext.createOscillator(),gain=soundContext.createGain();
-  osc.type=wave;osc.frequency.setValueAtTime(from,start);osc.frequency.exponentialRampToValueAtTime(to,start+duration);
-  gain.gain.setValueAtTime(.001,start);gain.gain.exponentialRampToValueAtTime(volume,start+.008);gain.gain.exponentialRampToValueAtTime(.001,start+duration);
-  osc.connect(gain);gain.connect(effectBus);osc.start(start);osc.stop(start+duration+.01);
-  osc.onended=()=>{osc.disconnect();gain.disconnect();ended?.(osc);};
+  const filter=soundContext.createBiquadFilter();
+  const bright=wave==='square'||wave==='sawtooth';
+  // Keep a resonant upper layer without the brittle high harmonics of a raw oscillator.
+  osc.type=bright?'triangle':wave;
+  osc.frequency.setValueAtTime(from,start);
+  osc.frequency.exponentialRampToValueAtTime(to,start+duration);
+  filter.type='lowpass';
+  filter.Q.value=bright?1.1:.55;
+  filter.frequency.setValueAtTime(Math.min(4200,Math.max(640,from*2.9)),start);
+  filter.frequency.exponentialRampToValueAtTime(Math.min(3400,Math.max(450,to*2.2)),start+duration);
+  gain.gain.setValueAtTime(0,start);
+  gain.gain.linearRampToValueAtTime(volume,start+Math.min(.014,duration*.2));
+  gain.gain.exponentialRampToValueAtTime(.0001,start+duration-.004);
+  gain.gain.linearRampToValueAtTime(0,start+duration);
+  osc.connect(filter).connect(gain).connect(effectBus);
+  osc.start(start);
+  osc.stop(start+duration+.006);
+  if(ended)osc.fadeOut=()=>{
+    const now=soundContext.currentTime;
+    if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
+    else gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0,now,.008);
+    osc.stop(now+.04);
+  };
+  osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect();ended?.(osc);};
   return osc;
 }
 function syncActionSound(state){
@@ -175,7 +222,7 @@ function creatureCue(card,start){
 }
 function cancelCreatureVoice(){
   voiceRequest++;
-  for(const source of playingVoices)source.stop();
+  for(const source of playingVoices)source.fadeOut?source.fadeOut():source.stop();
   playingVoices=[];
 }
 async function announceCreatures(ids){
@@ -188,9 +235,23 @@ async function announceCreatures(ids){
   let start=soundContext.currentTime+.07;
   for(const [i,clip] of clips.entries()){
     if(!clip){start+=creatureCue(C.cards[creatures[i]],start);continue;}
-    const source=soundContext.createBufferSource();source.buffer=clip;source.connect(effectBus);
+    const source=soundContext.createBufferSource(),gain=soundContext.createGain();
+    source.buffer=clip;
+    const fade=Math.min(.025,clip.duration/4);
+    gain.gain.setValueAtTime(0,start);
+    gain.gain.linearRampToValueAtTime(.66,start+fade);
+    gain.gain.setValueAtTime(.66,start+clip.duration-fade);
+    gain.gain.linearRampToValueAtTime(0,start+clip.duration);
+    source.connect(gain).connect(effectBus);
+    source.fadeOut=()=>{
+      const now=soundContext.currentTime;
+      if(gain.gain.cancelAndHoldAtTime)gain.gain.cancelAndHoldAtTime(now);
+      else gain.gain.cancelScheduledValues(now);
+      gain.gain.setTargetAtTime(0,now,.008);
+      source.stop(now+.04);
+    };
     playingVoices.push(source);source.start(start);start+=clip.duration+.12;
-    source.onended=()=>{source.disconnect();forgetVoice(source);};
+    source.onended=()=>{source.disconnect();gain.disconnect();forgetVoice(source);};
   }
   if(playingVoices.length)duckMusic(start-soundContext.currentTime);
 }

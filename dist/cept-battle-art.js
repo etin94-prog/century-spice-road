@@ -10,6 +10,7 @@
 //              tile type; cutin, the ground of the band that cuts in for a critical or finishing blow; sheets, frame
 //              sheets {src, frames, cols, fps, scale, blend} named shock, dust, victory and finish0 to finish3.
 const CepterBattleArt={
+  ps2Backdrops:{0:'art/cept-battle/land-fire-ps2.webp',1:'art/cept-battle/land-water-ps2.webp',2:'art/cept-battle/land-earth-ps2.webp'},
   backdrops:{
     0:'art/cept-battle/land-fire.webp',
     1:'art/cept-battle/land-water.webp',

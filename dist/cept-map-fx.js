@@ -3,7 +3,7 @@ let seenMapEffect=0,mapPlayback=null,freshSummon=null;
 function cancelMapEffect(){
   if(!mapPlayback)return;
   clearTimeout(mapPlayback.end);
-  clearInterval(mapPlayback.spin);
+  cancelAnimationFrame(mapPlayback.spin);
   mapPlayback.layer.summonTarget?.classList.remove('summon-reveal');
   mapPlayback.layer.remove();
   $('game').classList.remove('showing-map-effect','rolling');
@@ -69,12 +69,18 @@ function presentMapEffect(event){
     dice.setAttribute('aria-hidden','true');
     layer.append(dice,el('span','이동 '+event.label+'칸','roll-result'));
     if(!quiet){
-      let tick=0;
-      spin=setInterval(()=>{
-        tick++;
-        faces.forEach((face,i)=>{face.textContent=tick<9?(event.zeroBased?0:1)+(tick+i)%event.sides:event.faces[i];});
-        if(tick===9){clearInterval(spin);layer.classList.add('settled');}
-      },65);
+      const started=performance.now(),length=585;
+      let previous=-1;
+      const rollFrame=now=>{
+        const tick=Math.min(9,Math.floor((now-started)/length*9));
+        if(tick!==previous){
+          faces.forEach((face,i)=>{face.textContent=tick<9?(event.zeroBased?0:1)+(tick+i)%event.sides:event.faces[i];});
+          previous=tick;
+        }
+        if(tick===9){layer.classList.add('settled');return;}
+        mapPlayback.spin=requestAnimationFrame(rollFrame);
+      };
+      spin=requestAnimationFrame(rollFrame);
     }else layer.classList.add('settled');
   }else{
     anchor.append(fx);layer.append(anchor);
@@ -93,7 +99,15 @@ function presentMapEffect(event){
       const [hx,hy]=point(tiles[hit.at]),marker=el('strong','−'+hit.damage,'map-damage');
       marker.style.left=hx+'px';marker.style.top=hy+'px';
       marker.setAttribute('aria-label',(hit.at+1)+'번 영지 '+hit.damage+' 피해'+(hit.defeated?' · 격파':''));
+      if(C.edition==='ps2'&&hit.defeated){marker.classList.add('defeated');marker.append(el('small','격파'));}
       layer.append(marker);
+      if(C.edition==='ps2'&&!quiet){
+        const pulse=el('i',null,'map-hit-pulse');
+        Object.assign(pulse.style,{left:hx+'px',top:hy+'px'});
+        pulse.classList.toggle('defeated',!!hit.defeated);
+        pulse.setAttribute('aria-hidden','true');
+        layer.append(pulse);
+      }
     }
     if(event.type==='invade'||event.type==='heal'||event.type==='word'){
       const sigil=el('i',event.type==='invade'?'⚔':event.type==='heal'?'+':event.label.split(' ').at(-1),'map-sigil');

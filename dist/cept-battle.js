@@ -110,7 +110,8 @@ function battlePlan(b){
   const retreat=!!phases&&(b.presentation?.retreat??(!b.won&&b.finalHP?.[0]>0));
   plan.hasRetreat=retreat;
   plan.endEffects=t;
-  plan.retreat=t+(hasEnd?480*k:0);
+  const revives=C.edition==='ps2'&&strikes.at(-1)?.hp.some((hp,i)=>hp===0&&b.finalHP[i]>0);
+  plan.retreat=t+((revives?740:hasEnd?480:0)*k);
   plan.end=plan.retreat+(retreat?phases.defeat_or_retreat.durationMs*k:260*k);
   return plan;
 }
@@ -255,7 +256,9 @@ function previewBattleEquipment(gear){
 function ps2StrikeStyle(strike,choreo,projectile){
   const movement=choreo.motionName;
   if(strike.scroll||projectile||choreo.motion.ranged&&!['defensive_guard','swarm_buzz'].includes(movement))return 'cast';
-  if(/chomp|pounce|leap|dive|ram|stomp|smash|swarm/.test(movement))return 'pounce';
+  if(/chomp|bite|fang/.test(movement))return 'bite';
+  if(/stomp|smash|press/.test(movement))return 'slam';
+  if(/pounce|leap|dive|ram|swarm/.test(movement))return 'pounce';
   return 'lunge';
 }
 function animatePs2Creature(stage,id,style,from,to,strike,choreo,speed){
@@ -269,17 +272,23 @@ function animatePs2Creature(stage,id,style,from,to,strike,choreo,speed){
   const dx=to.x-from.x,dy=to.y-from.y,reach=strike.effect==='miss'?.46:.84;
   const pose=(t,lift,angle,scale)=>'translate('+dx*t+'px,'+(dy*t+lift*size)+'px) rotate('+direction*angle+'deg) scale('+direction*scale+','+scale+')';
   const rise={transform:pose(0,.17,0,.32),opacity:0};
-  const close={transform:pose(0,.08,0,.48),opacity:0};
-  const hit=400/740;
-  const styles={
-    lunge:[rise,{transform:pose(-.06,-.06,-14,.89),opacity:1,offset:.26},
-      {transform:pose(reach,-.02,12,1.08),opacity:1,offset:hit},{transform:pose(reach*.66,.04,3,.93),opacity:.79,offset:.76},close],
-    pounce:[rise,{transform:pose(.20,-.44,-10,.95),opacity:1,offset:.30},
-      {transform:pose(reach,.07,17,1.2),opacity:1,offset:hit},{transform:pose(reach*.77,.13,-8,.86),opacity:.76,offset:.79},close],
-    cast:[rise,{transform:pose(.06,-.20,-8,.88),opacity:1,offset:.29},
-      {transform:pose(.19,-.26,9,1.13),opacity:1,offset:hit},{transform:pose(.12,-.17,2,.93),opacity:.8,offset:.78},close]
+  const duration=840,hit=400/duration;
+  const frame=(offset,t,lift,angle,scale,opacity=1,easing='ease-in-out')=>({offset,transform:pose(t,lift,angle,scale),opacity,easing});
+  const close=frame(1,0,.10,0,.47,0);
+  const contact=(lift,angle,scale)=>frame(hit,reach,lift,angle,scale,1,'ease-out');
+  const poses={
+    lunge:[frame(.14,0,.03,-6,.78),frame(.28,-.07,-.03,-18,.96),frame(.40,reach*.27,-.045,-5,1,1,'ease-in'),contact(-.02,12,1.08),
+      frame(.62,reach*.81,-.025,8,1.02),frame(.77,reach*.39,.02,-4,.86,.8)],
+    pounce:[frame(.14,.02,.07,-15,.79),frame(.29,.21,-.53,-10,.98),frame(.38,reach*.56,-.41,5,1.07),contact(.065,19,1.18),
+      frame(.58,reach*.86,.12,-7,.98),frame(.76,reach*.50,-.10,-8,.89,.82)],
+    bite:[frame(.13,-.015,.07,9,.82),frame(.29,reach*.16,-.05,-24,1.02),frame(.41,reach*.62,-.07,-13,1.17,1,'ease-in'),contact(.02,10,1.22),
+      frame(.59,reach*.93,.06,-4,1.05),frame(.76,reach*.47,.08,8,.87,.78)],
+    slam:[frame(.13,.02,.08,3,.83),frame(.29,reach*.30,-.49,-17,1.08),frame(.39,reach*.71,-.64,-8,1.18,1,'ease-in'),contact(.08,15,1.31),
+      frame(.61,reach*.92,.14,2,1.07),frame(.78,reach*.52,.08,-6,.88,.80)],
+    cast:[frame(.13,0,.06,-6,.80),frame(.27,.06,-.21,-12,.93),frame(.40,.12,-.27,-4,1.06),frame(hit,.19,-.23,11,1.17),
+      frame(.62,.11,-.20,4,1.02),frame(.79,.06,-.05,-2,.84,.78)]
   };
-  const animation=model.animate(styles[style],{duration:740*speed,fill:'both'});
+  const animation=model.animate([{...rise,offset:0},...poses[style],close],{duration:duration*speed,fill:'both'});
   animation.oncancel=animation.onfinish=()=>model.remove();
   return animation;
 }
@@ -341,10 +350,12 @@ function renderBattle(center,state){
   }
   const entering=state.phase==='attack',animated=motionOK(),speed=battleSpeed();
   stage.classList.toggle('battle-entry',entering);
+  if(entering)playEffect('battleStart');
   const art=typeof CepterBattleArt==='undefined'?null:CepterBattleArt;
   const backdrop=el('div',null,'duel-backdrop');
   if(theme?.backdropTint)backdrop.style.filter=theme.backdropTint;
-  if(art?.backdrops?.[tile.type])backdrop.style.backgroundImage='url("'+art.backdrops[tile.type]+'")';
+  const terrainArt=(edition==='ps2'?art?.ps2Backdrops?.[tile.type]:null)||art?.backdrops?.[tile.type];
+  if(terrainArt)backdrop.style.backgroundImage='url("'+terrainArt+'")';
   backdrop.append(el('i',null,'duel-horizon'),el('i',null,'duel-ground'));
   const land=el('small',(b.at+1)+'번 영지 · '+(C.elements[tile.type]||tile.type)+' Lv.'+tile.level,'duel-land');
   const field=el('div',null,'duel-field'),status=el('div',null,'battle-caption');
@@ -421,8 +432,17 @@ function renderBattle(center,state){
       chip(text,kind){const chip=el('span',text,'duel-chip '+(kind||''));chips.append(chip);return chip;},
       say(text,kind){
         if(!animated)return;
-        side.querySelector(':scope > .duel-callout')?.remove();
-        const word=el('b',text,'duel-callout '+(kind||''));side.append(word);
+        const word=el('b',text,'duel-callout '+(kind||''));
+        if(edition==='ps2'){
+          let callouts=side.querySelector(':scope > .duel-callouts');
+          if(!callouts){callouts=el('div',null,'duel-callouts');side.append(callouts);}
+          if(callouts.lastElementChild?.textContent===text)return;
+          if(callouts.childElementCount===2)callouts.firstElementChild.remove();
+          callouts.append(word);
+        }else{
+          side.querySelector(':scope > .duel-callout')?.remove();
+          side.append(word);
+        }
         setTimeout(()=>word.remove(),1150);
       }};
     fighter.setST(power.value());fighter.setHP(base[i]);
@@ -627,8 +647,8 @@ function renderBattle(center,state){
     if(stage.dataset.phase!=='replay')return;
     stage.dataset.skipped='1';skip.remove();fx.clear();fx.setRate(1);
     for(const animation of stage.getAnimations({subtree:true}))animation.cancel();
-    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
-    for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated');f.settle();}
+    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-callouts,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
+    for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated','defeated');f.settle();}
     stage.classList.remove('finisher');
     reveal(true);settle(true);finish();
     // Whoever acts next, a computer or fast play, no longer waits for the replay.
@@ -713,8 +733,12 @@ function renderBattle(center,state){
     later(beat.impact,()=>{
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
       if(strike.notes.length)status.textContent=strike.notes.join(' · ');
-      playEffect(strike.effect==='hit'?(strike.critical?'critical':choreo.sound.impact||'hit'):strike.effect==='miss'?'step':strike.effect||'hit');
-      if(strike.effect==='block'){fx.ward(at);defender.say('무효','ward');}
+      const impactCue=embodiment==='bite'?'bite':embodiment==='slam'?'crush':choreo.sound.impact||'hit';
+      playEffect(strike.effect==='hit'?(strike.critical?'critical':impactCue):strike.effect==='miss'?'step':strike.effect||'hit');
+      if(strike.effect==='block'){
+        fx.ward(at);defender.say('무효화','ward');
+        if(edition==='ps2')fx.ring(at.x,at.y,at.w*.75,'#a0eaff',{life:.40*speed,width:3,from:.64});
+      }
       else if(strike.effect==='reflect'){fx.reflect(at,source);defender.say('반사','ward');}
       else if(strike.effect==='heal'){fx.mend(at);defender.say('흡수','mend');}
       else if(strike.effect==='miss')attacker.say('빗나감','miss');
@@ -759,6 +783,12 @@ function renderBattle(center,state){
           number(f,'−'+lost,(heavy?'heavy ':'')+(strike.critical&&target?'critical':''));
           if(!dies){f.scar.classList.add('shown');battleScar(f.scar,target&&!stopped?kind:'crush',Math.min(1,weight));}
         }else if(lost<0){number(f,'+'+-lost,'heal');fx.mend(fx.spot(f.face));f.setHP(strike.hp[i],420*speed);}
+        if(edition==='ps2'&&beat.kills[i]&&b.finalHP[i]>0){
+          f.face.classList.add('defeated');
+          fx.shatter(fx.spot(f.face),CepterBattleFx.palettes.ash);
+          playEffect('shatter');
+          f.say('격파','fallen');
+        }
         if(beat.kills[i]&&(!choreo||b.finalHP[i]===0)){
           // The stage holds its breath on the blow that ends the fight.
           const ending=target&&!stopped?choreo.ending||'shatter':strike.notes.some(note=>note.includes('독'))?'ripple':'shatter';
@@ -790,6 +820,14 @@ function renderBattle(center,state){
       motion.cues(fx,fighter,styles[i],'battle_end',event,later,speed);
       motion.cues(fx,fighter,styles[i],'on_death',event,later,speed);
       const prior=b.strikes.at(-1)?.hp[i]??b.startHP[i];
+      if(edition==='ps2'&&prior===0&&b.finalHP[i]>0){
+        fighter.show(b.settled?.forms?.[i]??b.finalForms?.[i]);
+        fighter.face.classList.remove('defeated');
+        fighter.setHP(b.finalHP[i],340*speed);
+        fx.mend(fx.spot(fighter.face));
+        fighter.say('부활','mend');
+        playEffect('revive');
+      }
       if(prior>0&&b.finalHP[i]===0){
         const at=fx.spot(fighter.face);
         battleDestroy(fighter,personal.some(note=>/자괴|자폭|폭발/.test(note))?'burn':'shatter',i?1:-1,speed);
@@ -798,7 +836,8 @@ function renderBattle(center,state){
     });
   });
   if(plan.hasRetreat)later(plan.retreat,()=>{
-    const f=fighters[0];f.say('후퇴','stat');
+    const f=fighters[0];
+    f.say(edition==='ps2'?(b.from==null?'손패로 복귀':'출발 영지로 복귀'):'후퇴','stat');
     const retreat=f.face.animate(phases.defeat_or_retreat.retreatKeyframes,{duration:phases.defeat_or_retreat.durationMs*speed,easing:'ease-in',fill:'forwards'});
     retreat.onfinish=()=>{f.face.classList.add('retreated');retreat.cancel();};
   });
