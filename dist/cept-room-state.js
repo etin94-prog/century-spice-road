@@ -11,8 +11,10 @@ const CepterRoomState = (() => {
       delete player.evoOpeningBook;delete player.explicitOpening;
       if(i===seat)continue;
       delete player.peek;delete player.evoOpeningLimited;
-      const choosingCard=state.turn===seat&&state.spellTarget===i&&['shatter','suppression','squeeze','bookWorm'].includes(state.phase);
-      if(!choosingCard)player.hand=[];
+      // Hands lie open on the table, as they do in the original: every cepter may read every hand.
+      // Only a card played face down stays unseen. While the defender chooses an item the invader's hand is not shown,
+      // so the item already chosen cannot be read from what is missing.
+      if(state.phase==='defend'&&i===(state.battle.attackerSeat??state.turn))player.hand=[];
     }
     if(seat!==state.turn)delete state.clairvoyance;
     if(state.phase==='defend'&&seat!==(state.battle.attackerSeat??state.turn))state.battle.atkItem=null;

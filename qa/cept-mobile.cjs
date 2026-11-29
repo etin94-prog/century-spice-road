@@ -98,7 +98,11 @@ const {chromium}=require('playwright');
       assert.ok(await page.locator('#handPanel').evaluate(panel=>panel.open));
       await page.locator('#handSeatInfo').tap();
       assert.match(await page.locator('#seatStats').innerText(),/이번 주회 남은 요새/);
-      await page.locator('#seatDialog button').tap();
+      // The dialog also lays that cepter's hand open; one card's panel can be read before closing.
+      assert.ok(await page.locator('#seatHand .seat-card').count()>0);
+      await page.locator('#seatHand .seat-card').first().tap();
+      assert.match(await page.locator('#seatHand .card-info').innerText(),/G/);
+      await page.locator('#seatDialog form button').tap();
       await page.locator('#seats .seat').first().tap();
       assert.equal(await page.locator('#handPanel').evaluate(panel=>panel.open),false);
       const hand=page.locator('#handPanel summary');
@@ -263,9 +267,11 @@ const {chromium}=require('playwright');
         assert.ok(await bubble.getByRole('button',{name:'영지 침략',exact:true}).isVisible());
         assert.ok(await page.evaluate(()=>{
           const box=document.querySelector('#detail').getBoundingClientRect(),tray=document.querySelector('#handPanel').getBoundingClientRect();
-          return box.top>=0&&box.bottom<=tray.top&&box.left>=0&&box.right<=innerWidth;
-        }),'card bubble sits above the tray');
-        await page.touchscreen.tap(30,150);
+          // On this wide, short screen the bubble holds the whole card panel, so it stands beside the tray.
+          return box.top>=0&&box.bottom<=innerHeight&&box.left>=0&&box.right<=innerWidth&&(box.bottom<=tray.top||box.right<=tray.left);
+        }),'card bubble stays on screen and clear of the tray');
+        assert.match(await bubble.locator('.card-info').innerText(),/ST[\s\S]*HP[\s\S]*G/);
+        await page.touchscreen.tap(330,110);
         await page.waitForFunction(()=>!document.querySelector('#detail').childElementCount);
         await page.locator('#seats .seat').first().tap();
         assert.equal(await page.locator('#handPanel').evaluate(panel=>panel.open),false);

@@ -401,21 +401,6 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game .hand-peek .peek-card.unusable img{filter:brightness(.45) saturate(.5)}
 #game .hand-peek .peek-card.ready{translate:0 -6px}
 
-/* The drawn card turns face up over the board and drops into the hand. */
-.draw-show{position:absolute;z-index:18;left:50%;top:calc(var(--hud-height) + 54px);translate:-50% 0;display:grid;justify-items:center;gap:8px;pointer-events:none;
-  animation:draw-leave 2.5s cubic-bezier(.5,0,.6,1) both}
-.draw-cards{display:flex;gap:10px;perspective:700px}
-.draw-card{position:relative;width:min(38cqw,150px);aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn 2.5s cubic-bezier(.3,.7,.3,1) both;filter:drop-shadow(0 10px 18px #000c)}
-.draw-card>*{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.draw-card>.card-face{object-fit:contain;box-shadow:0 0 0 2px #d6b874,0 0 22px 4px #ffd98a88}
-.draw-back{box-sizing:border-box;transform:rotateY(180deg);border:2px solid #d6b874;background:var(--card-back,radial-gradient(circle at 50% 50%,#e6c47a 0 10%,#0000 11%),radial-gradient(circle at 50% 50%,#0000 0 21%,#d6b87488 22% 24%,#0000 25%),repeating-conic-gradient(from 45deg,#5a3d5c 0 25%,#3d2a44 0 50%) 50%/18px 18px)}
-.draw-show>p{display:grid;justify-items:center;gap:1px;margin:0;padding:5px 16px;border:1px solid #c9a96a;border-radius:10px;background:#10141bf0;text-align:center;animation:draw-note 2.5s both}
-.draw-show>p strong{font-size:14px;color:#ffe9b8}.draw-show>p span{font-size:12px;color:#e8e2d2}.draw-show>p em{font-style:normal;font-size:12px;font-weight:700;color:#ffb0a0}
-@keyframes draw-turn{0%{transform:translateY(-70%) rotateY(180deg) scale(.5);opacity:0}16%{transform:rotateY(180deg) scale(1.05);opacity:1}34%{transform:rotateY(0) scale(1.08);opacity:1}42%,76%{transform:rotateY(0) scale(1);opacity:1}100%{transform:translate(var(--to-x,0),var(--to-y,60vh)) rotateY(0) scale(.2);opacity:.5}}
-@keyframes draw-note{0%,30%{opacity:0;transform:translateY(8px)}40%,72%{opacity:1;transform:none}82%,100%{opacity:0}}
-@keyframes draw-leave{0%,99%{visibility:visible}100%{visibility:hidden}}
-@media(prefers-reduced-motion:reduce){.draw-card,.draw-show>p{animation:none}.draw-show{animation-timing-function:step-end}}
-
 /* Each command carries a small picture of what it does. */
 #game #buttons .command>button:is([data-action=roll],[data-open=roll]),#game #buttons .command>button:is([data-action=cast],[data-open=cast]),#game #buttons .command>button:is([data-action=summon],[data-open=summon]),#game #buttons .command>button:is([data-action=invade],[data-open=invade]),#game #buttons .command>button:is([data-action=pay],[data-open=pay]),#game #buttons .command>button:is([data-action=level],[data-open=level]),#game #buttons .command>button:is([data-action=element],[data-open=element]),#game #buttons .command>button:is([data-action=exchange],[data-open=exchange]),#game #buttons .command>button:is([data-action=transfer],[data-open=transfer]),#game #buttons .command>button:is([data-action=pass],[data-open=pass]),#game #buttons .command>button:is([data-action=discard],[data-open=discard]),#game #buttons .command>button:is([data-action=equip],[data-open=equip]),#game #buttons .command>button:is([data-action=bare],[data-open=bare]),#game #buttons .command>button:is([data-action=continue],[data-open=continue]),#game #buttons .command>button:is([data-action=sell],[data-open=sell]){grid-template-columns:20px minmax(0,1fr);column-gap:8px}
 #game #buttons .command>button:is([data-action=roll],[data-open=roll])>*,#game #buttons .command>button:is([data-action=cast],[data-open=cast])>*,#game #buttons .command>button:is([data-action=summon],[data-open=summon])>*,#game #buttons .command>button:is([data-action=invade],[data-open=invade])>*,#game #buttons .command>button:is([data-action=pay],[data-open=pay])>*,#game #buttons .command>button:is([data-action=level],[data-open=level])>*,#game #buttons .command>button:is([data-action=element],[data-open=element])>*,#game #buttons .command>button:is([data-action=exchange],[data-open=exchange])>*,#game #buttons .command>button:is([data-action=transfer],[data-open=transfer])>*,#game #buttons .command>button:is([data-action=pass],[data-open=pass])>*,#game #buttons .command>button:is([data-action=discard],[data-open=discard])>*,#game #buttons .command>button:is([data-action=equip],[data-open=equip])>*,#game #buttons .command>button:is([data-action=bare],[data-open=bare])>*,#game #buttons .command>button:is([data-action=continue],[data-open=continue])>*,#game #buttons .command>button:is([data-action=sell],[data-open=sell])>*{grid-column:2}
@@ -482,6 +467,127 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 @media(prefers-reduced-motion:reduce){.victory-rays,.victory-cast span.champion{animation:none}.match-intro,.victory-show{animation-timing-function:step-end}}
 
 /* The hand bubble and the draw note say what kind of card it is and what it costs. */
-#game #detail .card-facts{display:block;font-size:11.5px;font-weight:700;color:#ffe2a0}
-.draw-show>p small{font-size:11.5px;font-weight:700;color:#ffe2a0}
-.draw-show>p small.draw-text{max-width:17rem;font-weight:500;line-height:1.35;color:#e8e2d2}
+
+/* The card panel: a sheet of parchment that says what the card is, as the original lays it out. */
+.card-info{box-sizing:border-box;display:grid;align-content:start;gap:3px;min-width:0;padding:6px 9px 8px;border:2px solid #5d7480;border-radius:6px;
+  background:linear-gradient(160deg,#efe2b4,#d9c68c 60%,#c9b577);color:#2a2114;font-size:12px;line-height:1.3;text-align:left;text-shadow:none;box-shadow:inset 0 0 0 1px #fff6,0 3px 8px #0008}
+.card-info .info-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-2px 0 0}
+.card-info .info-head small{font:italic 700 11px/1.2 Georgia,serif;letter-spacing:.06em;color:#3a4a54}
+.card-info .info-rarity{min-width:1.3em;font:800 11px/1.3 Georgia,serif;font-style:normal;text-align:center;color:#3a2a10}
+.card-info .info-name{font-size:15px;font-weight:800;color:#1c160c}
+.card-info .info-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;min-width:0}
+.card-info .info-label{font-weight:800;color:#2a2114}
+.card-info .info-gem{display:inline-grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;font:800 10px/1 system-ui;font-style:normal;color:#fff;background:#8a8478;box-shadow:inset 0 0 0 1px #0006}
+.card-info .info-gem[data-element="0"]{background:#d2472e}.card-info .info-gem[data-element="1"]{background:#2f6fd0}
+.card-info .info-gem[data-element="2"]{background:#3f9a44}.card-info .info-gem[data-element="3"]{background:#c9a21a}
+.card-info .info-numbers{gap:2px 10px;font-variant-numeric:tabular-nums}
+.card-info .info-number{display:inline-flex;align-items:baseline;gap:4px}
+.card-info .info-number i{font:800 10.5px/1 system-ui;font-style:normal;color:#2a3fa8}
+.card-info .info-number b{font:800 15px/1.1 system-ui;color:#1c160c}
+.card-info .info-numbers small{font-size:11px;color:#4a3f2a}
+.card-info em{padding:0 6px;border-radius:4px;font-style:normal;font-weight:800;font-size:11px;line-height:1.55;color:#fff;background:#6a5a3a}
+.card-info .limit em{background:#a8402e}
+.card-info .limit .info-gem{box-shadow:inset 0 0 0 1px #0006,0 0 0 1.5px #a8402e}
+.card-info .info-traits em{background:#2f5f8a}
+.card-info p{margin:2px 0 0;font-size:12px;line-height:1.4;color:#2a2114}
+/* In the hand bubble the panel sits between the name and the text. */
+#game #detail .card-info{font-size:11.5px}
+#game #mapViewport #detail.card-popup{width:min(19rem,100% - 12px)}
+
+/* The open hand is spread so that every card shows at once; the chosen card's panel says the rest. */
+#game #handPanel[open] #hand{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,5rem);justify-content:center;gap:5px;overflow:visible}
+#game #mapViewport #handPanel[open] #hand{padding:6px 8px 8px}
+#game #handPanel #hand .card{position:relative;flex:none;min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;font-size:0;line-height:0}
+#game #handPanel #hand .card .card-face{display:block;width:100%;height:auto;max-height:none;aspect-ratio:4/5;margin:0;object-fit:cover;border-radius:6px;box-shadow:0 0 0 1.5px #cdb07a}
+#game #handPanel #hand .card>:is(b,.card-type,span:nth-last-child(2)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#game #handPanel #hand .card>span:last-child{position:absolute;right:2px;bottom:2px;padding:0 4px;border-radius:4px;background:#10141be6;font:800 10px/1.5 system-ui;color:#ffe2a0}
+#game #handPanel #hand .card.ready .card-face{box-shadow:0 0 0 2px #a6dd83,0 0 10px #a6dd8399}
+#game #mapViewport #handPanel .card.ready{box-shadow:none}
+#game #handPanel #hand .card.active{outline:0;translate:0 -7px}
+#game #handPanel #hand .card.active .card-face{box-shadow:0 0 0 3px #ffc95c,0 0 14px #ffc95caa}
+#game #handPanel #hand .card.unusable>span:last-child{filter:none;opacity:.7}
+
+/* A computer's hand lies open during its turn, marked with its name and colour. */
+#game #handPanel.watching{border-color:var(--seat);box-shadow:0 0 0 1px var(--seat)}
+#game .hand-peek.watching .peek-card img{box-shadow:0 0 0 1.5px var(--seat)}
+#game .hand-peek .peek-owner{align-self:center;margin-right:16px;padding:1px 8px;border-radius:99px;border:1px solid var(--seat);background:#10141be6;font-size:11px;font-weight:800;color:#fff;white-space:nowrap;pointer-events:none}
+
+/* In battle the hand is spread in the dock: an item is picked by its card, and its panel opens over the row. */
+#game .table:has(.atlas.in-battle) aside #handPanel{display:block;flex:1 1 100%;min-width:0;margin:0;padding:0;border:0;background:none}
+#game .table:has(.atlas.in-battle) aside #handPanel:not([open]){display:none}
+#game .table:has(.atlas.in-battle) aside #handPanel>summary,#game .table:has(.atlas.in-battle) aside #handSeatInfo{display:none}
+#game .table:has(.atlas.in-battle) aside #hand{grid-auto-columns:minmax(0,4.2rem);padding:2px 0 0}
+#game .table:has(.atlas.in-battle) aside #detail:not(:empty){display:grid;gap:4px;margin-top:6px;padding:0}
+#game .table:has(.atlas.in-battle) aside #detail>strong{font-size:13.5px;color:#ffe2a4}
+#game .table:has(.atlas.in-battle) aside #detail>span{font-size:12px;line-height:1.35;color:#e6dcc6}
+#game .table:has(.atlas.in-battle) aside.match-actions{max-height:62%;overflow:auto}
+
+/* The drawn card stands beside its panel until the player has read it, then drops into the hand. */
+.draw-show{position:absolute;z-index:18;left:50%;top:calc(var(--hud-height) + 50px);translate:-50% 0;box-sizing:border-box;width:min(96%,25rem);display:grid;gap:6px;pointer-events:none;animation:draw-enter .5s cubic-bezier(.2,.8,.3,1) both}
+.draw-stage{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start;gap:8px}
+.draw-cards{display:flex;gap:6px;perspective:700px;min-width:0}
+.draw-card{position:relative;flex:1 1 0;min-width:0;aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn .75s cubic-bezier(.3,.7,.3,1) both;filter:drop-shadow(0 10px 18px #000c);transition:transform .45s cubic-bezier(.5,0,.7,.4),opacity .45s}
+.draw-card>*{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.draw-card>.card-face{object-fit:contain;box-shadow:0 0 0 2px #d6b874,0 0 22px 4px #ffd98a88}
+.draw-back{box-sizing:border-box;transform:rotateY(180deg);border:2px solid #d6b874;background:radial-gradient(circle at 50% 50%,#e6c47a 0 10%,#0000 11%),radial-gradient(circle at 50% 50%,#0000 0 21%,#d6b87488 22% 24%,#0000 25%),repeating-conic-gradient(from 45deg,#5a3d5c 0 25%,#3d2a44 0 50%) 50%/18px 18px}
+.draw-show .card-info{animation:draw-panel .5s .45s both}
+.draw-show>p{justify-self:center;display:grid;justify-items:center;gap:1px;margin:0;padding:5px 16px;border:2px solid #5d7480;border-radius:8px;background:linear-gradient(160deg,#efe2b4,#d9c68c);text-align:center;box-shadow:0 3px 8px #0008;animation:draw-panel .5s .45s both}
+.draw-show>p strong{font-size:14px;color:#1c160c}.draw-show>p em{font-style:normal;font-size:12px;font-weight:800;color:#a8281c}.draw-show>p small{font-size:10.5px;color:#4a3f2a}
+.draw-show.other{width:min(84%,21rem)}
+.draw-show.leaving .draw-card{transform:translate(var(--to-x,0),var(--to-y,60vh)) scale(.18);opacity:.4}
+.draw-show.leaving :is(.card-info,p){opacity:0;transition:opacity .25s}
+@keyframes draw-enter{from{opacity:0}}
+@keyframes draw-turn{0%{transform:translateY(-60%) rotateY(180deg) scale(.5);opacity:0}45%{transform:rotateY(180deg) scale(1.04);opacity:1}100%{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes draw-panel{from{opacity:0;transform:translateX(12px)}}
+@media(prefers-reduced-motion:reduce){.draw-show,.draw-card,.draw-show .card-info,.draw-show>p{animation:none}.draw-card{transition:none}}
+
+/* On a wide, short screen the card bubble stands beside the hand instead of above it, and in battle the dock
+   may take the height it needs: the stat table gives way to the chosen item's panel. */
+@container(min-width:620px){
+  #game #mapViewport #detail.card-popup{left:var(--side-left)!important;bottom:var(--foot)!important;width:min(19rem,40%);max-height:calc(var(--play-height) - var(--hud-height) - var(--foot) - 46px);overflow:auto}
+  #game #detail.card-popup::after{display:none}
+  #game .table:has(.atlas.in-battle) aside.match-actions{max-height:calc(var(--play-height) - var(--hud-height) - var(--foot) - 30px)}
+  #game .table:has(.atlas.in-battle) aside.match-actions:has(#detail:not(:empty)){width:min(21rem,40%)}
+  #game .table:has(.atlas.in-battle) aside.match-actions:has(#detail:not(:empty)) #hint{display:none}
+  #game .table:has(.atlas.in-battle) aside.match-actions:has(#detail:not(:empty)) #buttons{flex-direction:row}
+  #game .table:has(aside #detail:not(:empty)) .atlas.in-battle .battle-caption{visibility:hidden}
+  #game .table:has(.atlas.in-battle) aside #hand{grid-auto-columns:minmax(0,3.4rem)}
+}
+
+/* A card that can be played now carries the original's down-arrow bubble above it. */
+#game #handPanel #hand .card.ready::before,#game .hand-peek .peek-card.ready::before{content:"";position:absolute;z-index:2;left:50%;top:-9px;width:18px;height:16px;translate:-50% 0;border-radius:6px 6px 6px 2px;
+  background:#f4f7fb;box-shadow:0 0 0 1.5px #3a4a54,0 2px 4px #0008;pointer-events:none}
+#game #handPanel #hand .card.ready::after,#game .hand-peek .peek-card.ready::after{content:"";position:absolute;z-index:3;left:50%;top:-6px;width:10px;height:10px;translate:-50% 0;background:#2f7fd8;clip-path:polygon(30% 0,70% 0,70% 45%,100% 45%,50% 100%,0 45%,30% 45%);pointer-events:none}
+#game .hand-peek .peek-card{position:relative}
+#game #handPanel[open] #hand{padding-top:12px}
+#game #mapViewport #handPanel[open] #hand{padding-top:14px}
+
+/* The land panel: owner, value, toll and level set out as in the original, with the creature that stands there. */
+#game #center .land-summary{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#game #center .land-info{flex:1 1 100%;display:grid;gap:3px;box-sizing:border-box;min-width:0;padding:5px 9px 7px;border:2px solid #5d7480;border-radius:6px;
+  background:linear-gradient(160deg,#efe2b4,#d9c68c 60%,#c9b577);color:#2a2114;font-size:12px;line-height:1.3;text-align:left;text-shadow:none;box-shadow:inset 0 0 0 1px #fff6}
+#game #center .land-info>small{font:italic 700 11px/1.2 Georgia,serif;letter-spacing:.06em;color:#3a4a54}
+#game #center .land-info .info-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px}
+#game #center .land-info .info-label{min-width:3.2em;font-weight:800;color:#2a2114}
+#game #center .land-info b{font:800 13.5px/1.2 system-ui;color:#1c160c}
+#game #center .land-info em{padding:0 7px;border-radius:4px;font-style:normal;font-weight:800;font-size:11px;line-height:1.6;color:#fff;background:#6a5a3a;text-shadow:0 1px 1px #0008}
+#game #center .land-info .land-key{font:800 10px/1 system-ui;color:#2a3fa8}
+#game #center .land-level{display:inline-flex;gap:2px;align-self:center}
+#game #center .land-level i{width:9px;height:9px;border-radius:50%;background:#0003;box-shadow:inset 0 0 0 1px #0005}
+#game #center .land-level i.on{background:#e2532f;box-shadow:inset 0 0 0 1px #7a2412}
+
+/* The turn plate reads as the original's TurnStart box. */
+.turn-cue{border:2px solid #5d7480!important;border-radius:8px!important;background:linear-gradient(160deg,#efe2b4,#d9c68c 60%,#c9b577)!important;color:#1c160c!important;text-shadow:none!important;box-shadow:inset 0 0 0 1px #fff6,0 6px 16px #000a!important}
+.turn-cue small{justify-self:start;font:italic 700 10.5px/1.2 Georgia,serif;letter-spacing:.06em;color:#3a4a54;opacity:1}
+.turn-cue i{font:800 12px/1.3 system-ui;font-style:normal;color:#4a3f2a}
+.turn-cue b{font-weight:800}
+.turn-cue.other{border-left:6px solid var(--seat)!important}
+
+/* A cepter's open hand in the seat dialog. */
+#seatHand{display:grid;gap:6px;margin-top:8px}
+#seatHand h3{margin:0;font-size:13px;font-weight:700;color:#ffe2a4}
+#seatHand .seat-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.4rem,1fr));gap:5px}
+#seatHand .seat-card{min-width:0;min-height:0;padding:0;border:0;border-radius:6px;background:none;line-height:0}
+#seatHand .seat-card .card-face{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:6px;box-shadow:0 0 0 1.5px #cdb07a}
+#seatHand .seat-card[aria-pressed=true] .card-face{box-shadow:0 0 0 3px #ffc95c,0 0 12px #ffc95caa}
+#seatHand .seat-card-panel:empty{display:none}

@@ -269,14 +269,16 @@ function renderBattle(center,state){
     status.append(el('small','인접 지원 ST · 침략 +'+ground.attack+' / 수비 +'+ground.defense,'battle-support'));
     // Ability, what the neighbours and the land add, and the total, as the original lays it out.
     const plus=[[ground.attack,0],[ground.defense,ground.hp]],sheet=el('div',null,'duel-table'),strength=fighters.map((f,i)=>f.strength()-plus[i][0]);
+    const cell=parts=>{const box=el('span');for(const [key,value] of parts)box.append(...(key?[el('i',key)]:[]),el('b',value));return box;};
     const row=(label,cells,kind)=>{
       const line=el('div',null,'duel-row '+(kind||''));
-      line.append(el('span',cells[0]),el('b',label),el('span',cells[1]));sheet.append(line);
+      line.append(cells[0],el('b',label),cells[1]);sheet.append(line);
     };
-    row('침략 / 수비',seats.map(seat=>state.players[seat]?.name||''),'head');
-    row('능력치',[0,1].map(i=>'ST '+strength[i]+' · HP '+base[i]));
-    row('지원 / 지형',[0,1].map(i=>'+'+plus[i][0]+' · +'+plus[i][1]),'plus');
-    row('합계',[0,1].map(i=>'ST '+(strength[i]+plus[i][0])+' · HP '+(base[i]+plus[i][1])),'total');
+    row('침략 / 방어',seats.map(seat=>el('span',state.players[seat]?.name||'')),'head');
+    row('',ids.map(id=>el('span',C.cards[id].name)),'who');
+    row('능력치',[0,1].map(i=>cell([['ST',strength[i]],['HP',base[i]]])));
+    row('지원 / 지형',[0,1].map(i=>cell([['+',plus[i][0]],['+',plus[i][1]]])),'plus');
+    row('합계',[0,1].map(i=>cell([['ST',strength[i]+plus[i][0]],['HP',base[i]+plus[i][1]]])),'total');
     status.append(sheet);
     fighters[0].setST(fighters[0].strength()+ground.attack);fighters[1].setST(fighters[1].strength()+ground.defense);fighters[1].setHP(base[1]+ground.hp);
     if(ground.hp)fighters[1].chip('지형 HP +'+ground.hp,'land');

@@ -109,6 +109,40 @@ function actionCard(action,p){
   if(['breakCard','wormDiscard','suppressCard'].includes(kind))return s.players[s.spellTarget]?.hand[x];
 }
 
+// What a card is, laid out as the original's card panel: its kind and rarity, its numbers and cost, where it may
+// not stand, what it may not carry, its standing traits, and what it does. `brief` leaves out the name and the
+// text for a place that already shows them.
+function cardInfo(c,holder,brief){
+  const info=el('div',null,'card-info '+c.kind),entry=c.catalog||c;
+  const titles={creature:'CreatureCard',item:'ItemCard',spell:'SpellCard'},gear={weapon:'무기',armor:'방어구',tool:'도구',scroll:'두루마리'};
+  const gem=e=>{const mark=el('i',C.elements[e]||'무','info-gem');mark.dataset.element=C.elements[e]?e:'none';return mark;};
+  const row=(label,nodes,kind)=>{
+    const line=el('div',null,'info-row '+(kind||''));
+    if(label)line.append(el('span',label,'info-label'));
+    line.append(...nodes);info.append(line);
+  };
+  const head=el('div',null,'info-head');
+  head.append(el('small',titles[c.kind]));
+  if(entry.rarity)head.append(el('i',entry.rarity,'info-rarity'));
+  info.append(head);
+  if(!brief)info.append(el('b',c.name,'info-name'));
+  const sort=c.kind==='creature'?'크리처':c.kind==='item'?'아이템'+(gear[c.category]?' · '+gear[c.category]:''):'주문'+(catalogTypes[entry.category]?' · '+catalogTypes[entry.category]:'');
+  row(null,[el('span',sort),...(c.kind==='creature'?(c.elements||[c.element]).map(gem):[])],'info-kind');
+  const figure=(label,value,kind)=>{const cell=el('span',null,'info-number '+kind);cell.append(el('i',label),el('b',String(value)));return cell;};
+  const numbers=c.kind==='creature'?[figure('ST',c.st,'st'),figure('HP',c.hp,'hp'),el('small','(MHP '+c.hp+')')]:[];
+  row(null,[...numbers,figure('G',holder?C.price(holder,c,s,!s.battle):c.cost,'cost')],'info-numbers');
+  const lands={R:0,B:1,G:2,Y:3},list=text=>(text||'').split(',').filter(Boolean);
+  const toll=list(entry.additionalCost).map(x=>x in lands?gem(lands[x]):el('em',x==='+[]'?'손패 1장':x));
+  if(toll.length)row('소환조건',toll);
+  const banned=list(entry.placement).filter(x=>x in lands).map(x=>lands[x]);
+  if(!banned.length&&c.landBan!=null)banned.push(c.landBan);
+  if(banned.length)row('배치제한',banned.map(gem),'limit');
+  if(c.ban?.length)row('아이템제한',c.ban.filter(x=>gear[x]).map(x=>el('em',gear[x])),'limit');
+  const traits=[c.stationary&&'방어형',c.first&&'선제',c.last&&'후공',c.support&&'응원',c.regenerate&&'재생'].filter(Boolean);
+  if(traits.length)row(null,traits.map(text=>el('em',text)),'info-traits');
+  if(!brief)info.append(el('p',localAbility(c)||entry.ability||''));
+  return info;
+}
 function cardSummary(card){
   const base=stats(card);
   if(card.kind!=='creature')return base;
@@ -321,7 +355,7 @@ function showHandSelection(p,choices){
   const id=p.hand[focusCard],c=C.cards[id];if(!c||floating&&!handPanel.open)return;
   const actions=choices.filter(([k,x])=>['cast','summon','invade','equip','discard','sacrifice'].includes(k)&&x===focusCard);
   const name=el('strong',c.name),buttons=el('div',null,'hand-actions');
-  panel.append(name,el('small',cardFacts(c,p),'card-facts'),el('span',cardSummary(c)));
+  panel.append(name,cardInfo(c,p,true),el('span',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
   if(!actions.length&&C.price(p,c,s,!s.battle)>p.cash){
     panel.append(el('small','현재 마력 '+p.cash+'G · 사용 비용까지 '+(C.price(p,c,s,!s.battle)-p.cash)+'G 부족'));
   }
@@ -365,4 +399,19 @@ function seatSummary(seat){
     rows.push(['셉터 인챈트',effect+remaining]);
   }
   $('seatStats').replaceChildren(...rows.flatMap(([label,value])=>[el('dt',label),el('dd',value)]));
+  // Every hand lies open, as in the original: any cepter's cards can be read here, one card's panel at a time.
+  // Only the invader's hand is kept from view while the defender chooses, so the item played face down stays unknown.
+  let open=$('seatHand');
+  if(!open){open=el('div');open.id='seatHand';$('seatStats').after(open);}
+  const sealed=s.phase==='defend'&&seat===(s.battle.attackerSeat??s.turn);
+  const strip=el('div',null,'seat-cards'),panel=el('div',null,'seat-card-panel');
+  open.replaceChildren(el('h3',sealed?'손패 · 아이템을 고르는 동안에는 볼 수 없습니다':'손패 · '+p.hand.length+'장'),strip,panel);
+  if(!sealed)p.hand.forEach(id=>{
+    const card=btn('',()=>{
+      for(const other of strip.children)other.setAttribute('aria-pressed',String(other===card));
+      panel.replaceChildren(cardInfo(C.cards[id],p));
+    },'seat-card');
+    const face=cardSeal(id);face.alt='';card.append(face);card.setAttribute('aria-label',C.cards[id].name);card.setAttribute('aria-pressed','false');
+    strip.append(card);
+  });
 }

@@ -37,7 +37,7 @@ async function main(){
   assert.notDeepEqual(saved.game.players[0].template,saved.game.players[1].template);
   const tokens=await Promise.all(pages.map(p=>p.evaluate(id=>localStorage.getItem('cept-room-seat-'+id),id)));
   const request=async(seat,action)=>{const response=await fetch(url+(action?'/action':''),{method:action?'POST':'GET',headers:{Authorization:'Bearer '+tokens[seat],'Content-Type':'application/json'},body:action?JSON.stringify(action):undefined});return {status:response.status,data:await response.json()};};
-  let snap=(await request(0)).data;if(process.argv.includes('--alliance'))assert.deepEqual(snap.game.teams,[0,1,0,1]);assert.equal(snap.game.players[1].hand.length,0);assert.equal(snap.game.players[0].book,undefined);
+  let snap=(await request(0)).data;if(process.argv.includes('--alliance'))assert.deepEqual(snap.game.teams,[0,1,0,1]);assert.ok(snap.game.players[1].hand.length>0);assert.equal(snap.game.players[0].book,undefined);
   if(humans===4){
    const roomPath=path.join(dir,id+'.json');
    const trade=JSON.parse(fs.readFileSync(roomPath,'utf8'));

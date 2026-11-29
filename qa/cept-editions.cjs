@@ -702,7 +702,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
   const room=require('../dist/cept-room-state');
   assert.deepEqual(room.view(C,replace,0).choices,[['replaceCard',1,id('dwarf')]]);
   assert.deepEqual(room.view(C,replace,1).choices,[]);
-  assert.deepEqual(room.view(C,replace,0).game.players[1].hand,[]);
+  assert.deepEqual(room.view(C,replace,0).game.players[1].hand,replace.players[1].hand);
   assert.ok(C.play(replace,['replaceCard',1,id('dwarf')]));
   assert.deepEqual([replace.tiles[2].owner,replace.tiles[2].level,replace.tiles[2].unit.id],[1,3,id('dwarf')]);
   assert.deepEqual(replace.players[1].hand,[id('manna'),id('goblin')]);
@@ -905,7 +905,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     assert.deepEqual(C.choices(remote),[['intrusionCard',0,id('leshy')]]);
     const loaded=structuredClone(remote);
     assert.deepEqual(room.view(C,loaded,1).choices,[]);
-    assert.deepEqual(room.view(C,loaded,1).game.players[0].hand,[]);
+    assert.deepEqual(room.view(C,loaded,1).game.players[0].hand,loaded.players[0].hand);
     assert.ok(C.play(loaded,['intrusionCard',0,id('leshy')]));
     assert.equal(loaded.players[0].cash,420);
     assert.equal(loaded.players[0].pos,1);
@@ -1004,7 +1004,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
   gizmo.phase='land';
   assert.ok(C.play(gizmo,['ability',2])&&C.play(gizmo,['abilityPlayer',1]));
   for(const seat of [0,1,2,3]){
-    assert.deepEqual(room.view(C,gizmo,seat).game.players[1].hand,seat<2?gizmo.players[1].hand:[]);
+    assert.deepEqual(room.view(C,gizmo,seat).game.players[1].hand,gizmo.players[1].hand);
     assert.deepEqual(room.view(C,gizmo,seat).choices,seat===0?[['wormDiscard',0],['wormDiscard',1]]:[]);
     assert.equal(room.view(C,gizmo,seat).game.players[1].book,undefined);
   }
@@ -2349,7 +2349,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     assert.ok(R.play(lemures,['secretPlayer',1]));
     const privateExchange=engineRoom.view(R,lemures,0),opponentExchange=engineRoom.view(R,lemures,1);
     assert.deepEqual(privateExchange.choices,[['lemuresCard',1,bySlug.get('goblin')]]);
-    assert.deepEqual(privateExchange.game.players[1].hand,[]);
+    assert.deepEqual(privateExchange.game.players[1].hand,lemures.players[1].hand);
     assert.deepEqual(opponentExchange.choices,[]);
     assert.ok(R.play(lemures,privateExchange.choices[0]));
     assert.deepEqual([lemures.phase,lemures.players[0].cash,lemures.tiles[1].unit,lemures.players[0].hand,lemures.players[1].hand],
@@ -4507,16 +4507,16 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     assert.ok(C.play(s,['targetPlayer',1]));
     const saved=structuredClone(s),action=['stealCard',slot,id(choice)];
     assert.deepEqual(C.choices(saved),[action]);
-    assert.deepEqual(viewRoom(C,saved,0).game.players[1].hand,[]);
+    assert.deepEqual(viewRoom(C,saved,0).game.players[1].hand,saved.players[1].hand);
     assert.deepEqual(viewRoom(C,saved,0).choices,[action]);
     assert.deepEqual(viewRoom(C,saved,2).choices,[]);
-    assert.deepEqual(viewRoom(C,saved,2).game.players[1].hand,[]);
+    assert.deepEqual(viewRoom(C,saved,2).game.players[1].hand,saved.players[1].hand);
     assert.equal(C.play(saved,['stealCard',0,id('goblin')]),false);
     assert.ok(C.play(saved,action));
     assert.deepEqual(saved.players[0].hand,[id(choice)]);
     assert.equal(saved.players[1].hand.length,2);
     assert.equal(saved.spellTarget,undefined);
-    assert.deepEqual(viewRoom(C,saved,1).game.players[0].hand,[]);
+    assert.deepEqual(viewRoom(C,saved,1).game.players[0].hand,saved.players[0].hand);
   }
   const reportedSagaBooks={
     sagaRilaraPlunder:'bandit:4 fighter:2 goblin:4 thief:4 gascloud:2 redogre:2 blueogre:2 giantamoeba:2 dwarf:2 greenogre:2 harpy:2 yellowogre:2 chainmail:2 leatherarmor:2 longsword:3 mace:2 ringofthesuccubus:2 drainmagic:1 holyword1:2 holyword6:2 manna:2 slow:2',
@@ -4870,7 +4870,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
   const priorCash=guest.cash;
   affinity.phase='spell';assert.ok(C.play(affinity,['cast',0])&&C.play(affinity,['targetPlayer',1]));
   assert.deepEqual([affinity.turn,C.actor(affinity),affinity.phase,guest.hand.length,guest.cash],[0,1,'discard',7,priorCash+100]);
-  assert.equal(roomState.view(C,affinity,0).game.players[1].hand.length,0);
+  assert.equal(roomState.view(C,affinity,0).game.players[1].hand.length,guest.hand.length);
   assert.equal(roomState.view(C,affinity,0).choices.length,0);
   assert.equal(roomState.view(C,affinity,1).choices.length,7);
   assert.ok(C.play(affinity,['discard',6]));
@@ -5503,7 +5503,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     assert.ok(C.play(theft,['targetPlayer',1]));
     assert.deepEqual(C.choices(theft),[['stealCard',1,giftId]]);
     const visible=require('../dist/cept-room-state').view(C,theft,0);
-    assert.deepEqual([visible.game.players[1].hand,visible.choices],[[],[['stealCard',1,giftId]]]);
+    assert.deepEqual([visible.game.players[1].hand,visible.choices],[[goblin,giftId],[['stealCard',1,giftId]]]);
     assert.ok(C.play(theft,['stealCard',1,giftId]));
     assert.deepEqual([theft.players[0].hand,theft.players[1].hand],[[giftId],[goblin]]);
   }
@@ -5813,7 +5813,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     assert.ok(!C.choices(smith).some(([,seat])=>seat===2));
     assert.ok(C.play(smith,['targetPlayer',1]));
     assert.deepEqual(roomView(C,smith,0).choices,[['forgeCard',0,goblin],['forgeCard',1,fay]]);
-    assert.deepEqual(roomView(C,smith,0).game.players[1].hand,[]);
+    assert.deepEqual(roomView(C,smith,0).game.players[1].hand,smith.players[1].hand);
     assert.deepEqual(roomView(C,smith,1).choices,[]);
     assert.ok(C.play(smith,['forgeCard',1,fay]));
     assert.equal(smith.players[1].hand[0],goblin);
@@ -8186,7 +8186,7 @@ console.log('Dreamcast item effects and five Wall Transform forms, plus first-ed
     finally{Math.random=random;}
     assert.equal(s.players[0].cash,970);
     assert.deepEqual(s.players[1].hand,[id('fighter'),id('dwarf')]);
-    assert.equal(roomState.view(C,s,0).game.players[1].hand.length,0);
+    assert.equal(roomState.view(C,s,0).game.players[1].hand.length,2);
   }
   {
     const {s}=command('witch');
@@ -9246,7 +9246,7 @@ for(const edition of ['ps1','saturn']){
     assert.deepEqual(roomView(C,s,0).choices,[['forgeCard',0,goblin],['forgeCard',1,fighter]]);
     for(const seat of [1,2,3]){
       assert.deepEqual(roomView(C,s,seat).choices,[]);
-      assert.deepEqual(roomView(C,s,seat).game.players[0].hand,[]);
+      assert.deepEqual(roomView(C,s,seat).game.players[0].hand,s.players[0].hand);
     }
     assert.ok(!C.play(s,['forgeCard',9,goblin]));
     for(const [index,random] of [[0,0],[pool.length-1,.999999]]){

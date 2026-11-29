@@ -190,14 +190,30 @@ const map='classic',deck=C.presets.intro;
   assert.deepEqual([legacy.round,legacy.overtime],[26,true]);
 }
 {
-  // The table shows the card drawn at the start of a turn. The record says whose it was and how many, never which card.
+  // The table shows the card drawn at the start of a turn. The record says whose it was and how many;
+  // the card itself is read from the hand, which lies open to every seat as in the original.
   const s=C.start(2,2,5000,map,deck,deck);
   s.phase='land';s.die=3;
   const before=s.players[1].hand.length;
   assert.ok(C.play(s,['pass']));
   assert.deepEqual(s.drawEvent,{seat:1,count:1,hand:before+1,sequence:1});
   assert.deepEqual(room.view(C,s,0).game.drawEvent,s.drawEvent);
-  assert.deepEqual(room.view(C,s,0).game.players[1].hand,[]);
+  assert.deepEqual(room.view(C,s,0).game.players[1].hand,s.players[1].hand);
+  assert.equal(room.view(C,s,0).game.players[1].book,undefined);
+  {
+    // A card played face down stays unseen: while the defender chooses, the invader's hand is not shown to others.
+    const fight=C.start(2,2,5000,map,deck,deck),item=C.cards.findIndex(c=>c&&c.kind==='item'&&c.category==='weapon'&&!c.catalogOnly);
+    const beast=deck.find(id=>C.cards[id].kind==='creature');
+    Object.assign(fight.tiles[1],{owner:1,level:1,unit:{id:beast,hp:C.cards[beast].hp}});
+    fight.players[0].pos=1;fight.players[0].cash=5000;fight.players[0].hand=[item,beast];fight.players[1].hand=[beast];
+    fight.battle={at:1,inv:beast,atkItem:null,defItem:null};fight.phase='attack';
+    assert.deepEqual(room.view(C,fight,1).game.players[0].hand,fight.players[0].hand);
+    assert.ok(C.play(fight,['equip',0]));assert.equal(fight.phase,'defend');
+    assert.deepEqual(room.view(C,fight,1).game.players[0].hand,[]);
+    assert.equal(room.view(C,fight,1).game.battle.atkItem,null);
+    assert.deepEqual(room.view(C,fight,0).game.players[0].hand,fight.players[0].hand);
+    assert.deepEqual(room.view(C,fight,0).game.players[1].hand,fight.players[1].hand);
+  }
   s.phase='land';
   assert.ok(C.play(s,['pass']));
   assert.equal(s.drawEvent.seat,0);assert.equal(s.drawEvent.sequence,2);

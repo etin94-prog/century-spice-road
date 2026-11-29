@@ -26,7 +26,7 @@ function ability(s,kind,at){
   victim.hand=[id('hydra'),id('manna')];ability(s,'abilityPlayer',1);
   assert.equal(s.phase,'bookWorm');assert.equal(s.players[0].cash,1960);
   assert.deepEqual(room.view(C,s,0).game.players[1].hand,victim.hand);
-  assert.deepEqual(room.view(C,s,2).game.players[1].hand,[]);
+  assert.deepEqual(room.view(C,s,2).game.players[1].hand,victim.hand);
   victim.book.push(id('goblin'));
   play(s,'wormDiscard',0);assert.deepEqual(victim.hand,[id('manna'),id('goblin')]);assert.equal(s.turn,1);
 }
