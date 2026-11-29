@@ -7,7 +7,14 @@ const gem=(i,n='')=>'<span class="gem g'+i+'" title="'+gemNames[i]+'" aria-label
 const chips=vs=>vs.map((v,i)=>v?gem(i,v):'').join(' ');
 let g=newGame(),timer,flightActor=null,flight=null,flightTimer;
 const movingTokens=new Set();
-function modal(title,body){if(!online)stopAI();el('title').textContent=title;el('body').innerHTML=body;if(!el('modal').open)el('modal').showModal();}
+function modal(title,body,withMarket=false){
+  if(!online)stopAI();
+  const dialog=el('modal');
+  dialog.classList.toggle('withMarket',withMarket);
+  el('title').textContent=title;
+  el('body').innerHTML=body;
+  if(!dialog.open)dialog.showModal();
+}
 function close(){el('modal').close();}
 function stopAI(){clearTimeout(timer);}
 function schedule(){stopAI();if(online){scheduleRoomAI();return;}if(!g.over&&g.turn&&flightActor===null&&!el('modal').open)timer=setTimeout(()=>advance(chooseMove(g)),pace(650));}
@@ -100,7 +107,14 @@ function takeMenu(selected){
   const options=takeOptions(g.bank);
   const fits=(arr,opt)=>arr.every((v,j)=>arr.slice(0,j+1).filter(k=>k===v).length<=opt.filter(k=>k===v).length);
   const complete=options.find(opt=>opt.length===selected.length&&fits(selected,opt));
-  modal('보석 가져오기','<p>서로 다른 세 색 또는 은행에 4개 이상 있는 한 색에서 2개를 고르세요.</p><div class="choices">'+g.bank.slice(0,5).map((v,i)=>'<button data-pick="'+i+'" '+(options.some(o=>fits([...selected,i],o))?'':'disabled')+'>'+gem(i,v)+'</button>').join('')+'</div><p>선택　'+(selected.length?'<span class="picked">'+selected.map(i=>gem(i)).join(' ')+'</span>':'없음')+'</p><button id="reset">다시 선택</button> <button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button>');
+  const buttons=g.bank.slice(0,5).map((stock,i)=>{
+    const available=options.some(option=>fits([...selected,i],option));
+    return '<button data-pick="'+i+'" aria-label="'+gemNames[i]+' · 은행 '+stock+'개" '+(available?'':'disabled')+'>'+gem(i,stock)+'</button>';
+  }).join('');
+  const picked=selected.length?selected.map(i=>gem(i)).join(' '):'없음';
+  modal('보석 가져오기','<div class="gemOrder"><p class="gemHint">다른 색 3개 · 같은 색은 4개 이상일 때 2개</p>'+
+    '<div class="choices gemOptions">'+buttons+'</div><p class="gemSelection" role="status">선택 <span class="picked">'+picked+'</span></p>'+
+    '<div class="gemActions"><button id="reset">다시 선택</button><button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button></div></div>',true);
   bind('pick',i=>takeMenu([...selected,i]));el('reset').onclick=()=>takeMenu([]);el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
 }
 // Say why a tap did nothing instead of failing silently; the line returns to the turn status.
@@ -111,10 +125,10 @@ function prepare(a){
   if(g.mode){
     const result=guildTurn(g,a);if(!myTurn())return;if(!result){refuse(refusal(a));return;}
     if(result.prompt){
-      modal(result.prompt.title,'<div class="choices">'+result.prompt.labels.map((s,i)=>'<button data-choice="'+i+'">'+s+'</button>').join('')+'</div>');
+      modal(result.prompt.title,'<div class="choices">'+result.prompt.labels.map((s,i)=>'<button data-choice="'+i+'">'+s+'</button>').join('')+'</div>',a.kind==='take');
       bind('choice',i=>prepare({...a,choices:[...a.choices||[],i]}));
     }else{
-      modal('행동 확인','<p>'+result.board.log[0].msg+'</p><button class="primary" id="confirm">확정</button>');
+      modal('행동 확인','<p>'+result.board.log[0].msg+'</p><button class="primary" id="confirm">확정</button>',a.kind==='take');
       el('confirm').onclick=()=>{if(myTurn()){close();if(online)submitOnline(a);else advance(a);}};
     }
     return;
@@ -129,7 +143,7 @@ function prepare(a){
     (canSwap?'<p>지불　'+chips(bill)+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
     (v.excess?'<p>반납할 보석 '+(v.excess-sum(drop))+'개　<span class="picked">'+chips(drop)+'</span></p><div class="choices">'+v.tokens.map((n,i)=>'<button data-drop="'+i+'" '+(n<=drop[i]||sum(drop)>=v.excess?'disabled':'')+'>'+gem(i,n-drop[i])+'</button>').join('')+'<button id="reset">초기화</button></div>':'')+
     (v.visits.length>1?'<p>방문할 귀족을 고르세요.</p>'+v.visits.map(n=>'<button data-noble="'+n+'" aria-pressed="'+(a.noble===n)+'">'+chips(patrons[n])+'</button>').join(''):'')+
-    '<p><button class="primary" id="confirm" '+(sum(drop)!==v.excess||v.visits.length>1&&a.noble==null?'disabled':'')+'>확정</button></p>');
+    '<p><button class="primary" id="confirm" '+(sum(drop)!==v.excess||v.visits.length>1&&a.noble==null?'disabled':'')+'>확정</button></p>',a.kind==='take');
   bind('drop',i=>{drop[i]++;prepare({...a,drop});});bind('noble',n=>prepare({...a,noble:n}));
   bind('gold',i=>{bill[i]--;bill[5]++;prepare(a);});bind('color',i=>{bill[i]++;bill[5]--;prepare(a);});
   if(el('reset'))el('reset').onclick=()=>prepare({...a,drop:zeros()});el('confirm').onclick=submit;

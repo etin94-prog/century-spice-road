@@ -6,6 +6,19 @@ async function perform(p,a){
   const tap=s=>p.locator(s).tap();
   if(a.kind==='take'){
     await tap('[data-bank="'+a.take[0]+'"]');
+    const visible=await p.evaluate(()=>{
+      const picker=document.querySelector('#modal').getBoundingClientRect();
+      const viewport=document.documentElement;
+      return [...document.querySelectorAll('#market .row')].every(row=>
+        [...row.querySelectorAll('.card, .cost .gem')].every(element=>{
+          const box=element.getBoundingClientRect();
+          const onScreen=box.width>0&&box.height>0&&box.left>=-1&&box.top>=-1&&
+            box.right<=viewport.clientWidth+1&&box.bottom<=viewport.clientHeight+1;
+          return onScreen&&(box.right<=picker.left||box.bottom<=picker.top);
+        })
+      );
+    });
+    assert(visible,'All market tiers and card costs must remain visible while choosing gems');
     for(const color of a.take.slice(1))await tap('[data-pick="'+color+'"]');
     await tap('#take');
   }else{
