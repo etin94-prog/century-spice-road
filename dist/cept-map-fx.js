@@ -71,7 +71,7 @@ function presentMapEffect(event){
   else{focusMapTile(event.tile);map.append(layer);}
   $('game').classList.add('showing-map-effect');$('game').inert=true;
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
-  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:rolling?1190:960);
+  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
   mapPlayback={layer,end,spin};
   return true;
 }

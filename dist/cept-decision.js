@@ -174,7 +174,7 @@ function turnPicker(title){
 
 // Entries are {action,id,label} plus optional blocked (why it cannot be chosen), confirm (button text) and note.
 function openTurnPicker(entries,title,preferred=-1){
-  const {dialog,commit,show}=turnPicker(title);
+  const {dialog,commit,show,current:sheetCurrent}=turnPicker(title);
   const list=el('div',null,'turn-picker-cards');
   if(!entries.some(entry=>C.cards[entry.id]))list.classList.add('turn-picker-options');
   const detail=el('p',null,'turn-picker-detail');
@@ -213,7 +213,22 @@ function openTurnPicker(entries,title,preferred=-1){
     list.append(option);
     return choose;
   });
-  dialog.append(list,detail,confirm);show();
+  // An invasion sheet names the creature to be fought; its card panel opens on a tap.
+  if(entries.some(entry=>entry.action[0]==='invade')&&actorSeat){
+    const land=s.tiles[actorSeat.pos],unit=land?.unit;
+    if(unit){
+      const foe=C.cards[unit.id],target=el('details',null,'picker-target');
+      target.append(el('summary','수비 · '+foe.name+' · ST '+(unit.st??foe.st)+' · HP '+unit.hp+' · Lv.'+land.level+' · 통행료 '+tollLabel(land)),cardInfo(foe,null));
+      dialog.append(target);
+    }
+  }
+  dialog.append(list,detail,confirm);
+  // The sheet can be set aside to read the map, tiles and creatures included, and taken up again.
+  dialog.querySelector('h2').after(btn('지도 보기',()=>{
+    if(!sheetCurrent()){dialog.close();return;}
+    symbolMapTrade={label:'선택으로 돌아가기',current:sheetCurrent,resume:()=>{symbolMapTrade=null;render();if(sheetCurrent())openTurnPicker(entries,title,entries.indexOf(selected));}};
+    dialog.close();handPanel.open=false;render();$('symbolMapReturn')?.focus({preventScroll:true});
+  },'picker-map-button'));show();
   options[entries.length===1?0:preferred]?.();
 }
 

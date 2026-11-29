@@ -58,4 +58,21 @@ for(let stage=1;stage<=40;stage++){
   const marks=layouts.map(layout=>layout.fit).join('');
   assert.ok(marks.split('2').length-1>marks.length*.9,'Most tiles stand on their painted tile');
 }
+{
+  // Built-in PS2 maps carry their own land value, starting magic, fort bonus and lap growth.
+  const economy=id=>{const s=C.start(4,1,0,id),m=C.board(s);return [s.players[0].cash,m.bonus,m.lapIncrement,m.fortBonus,[...new Set(s.tiles.filter(t=>typeof t.type==='number').map(t=>t.base))].sort((a,b)=>a-b)];};
+  assert.deepEqual(economy('ps2-1'),[200,200,20,100,[80]]);
+  assert.deepEqual(economy('ps2-3'),[250,250,25,100,[100]]);
+  assert.deepEqual(economy('ps2-4'),[250,250,25,200,[100]]);
+  assert.deepEqual(economy('ps2-6'),[200,200,20,150,[80,100]]);
+  assert.deepEqual(economy('ps2-16'),[250,250,25,120,[100,120]]);
+  // Cratos 2 opens its symbols at 16 and Cratos 3 at 10, as the original does.
+  assert.deepEqual(C.start(4,1,0,'ps2-10').prices,[16,16,16,16]);
+  assert.ok(C.start(4,1,0,'ps2-11').prices.every(price=>price===10));
+  // Changing a land's element costs 100G more for each level; a card of E rarity goes into a book once.
+  const land=C.start(2,2,0,'ps2-1'),tile=land.tiles.find(t=>typeof t.type==='number');
+  assert.deepEqual([1,2,3,4,5].map(level=>C.elementCost({...tile,level})),[300,400,500,600,700]);
+  assert.equal(C.copyLimit(C.cards.find(c=>c?.catalog?.rarity==='E')),1);
+  assert.equal(C.copyLimit(C.cards.find(c=>c?.catalog?.rarity==='N')),4);
+}
 console.log('All published bridge/warp destinations, legacy layouts, fitted stage tiles and Plague area targeting OK');

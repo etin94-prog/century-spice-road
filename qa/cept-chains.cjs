@@ -19,7 +19,9 @@ for(let element=0;element<4;element++){
  const t=s.tiles[at],symbol=t.area*4+t.type,p=s.players[0];
  Object.assign(t,{base:80,owner:0,unit:{id:0,hp:30}});
  p.pos=at;p.cash=3000;
- s.phase='land';assert.ok(C.play(s,['level',at,2]));assert.equal(s.prices[symbol],10);
- s.turn=0;s.phase='land';assert.ok(C.play(s,['level',at,3]));assert.equal(s.prices[symbol],12);
+ // A symbol opens at a fortieth of its element's land in the area, never below 10, and moves by whole hundreds.
+ const opening=s.prices[symbol];assert.ok(opening>=10);
+ s.phase='land';assert.ok(C.play(s,['level',at,2]));assert.equal(s.prices[symbol],opening);
+ s.turn=0;s.phase='land';assert.ok(C.play(s,['level',at,3]));assert.equal(s.prices[symbol],opening+2);
 }
 console.log('Four elements: ownership, area boundaries, multipliers, capture/release notices and non-element lands OK');

@@ -99,7 +99,7 @@ function createCepter(edition="ps2"){
   const presets={intro:starter,fire:fireBook};
   const bookSize=edition==='begins'?40:50;
   const openingHandSize=edition==='begins'?5:4;
-  const copyLimit=card=>(edition==='begins'&&card?.catalog?.rarity==='E'||handheld&&key(card)==='rainbowpiece')?1:4;
+  const copyLimit=card=>((edition==='begins'||edition==='ps2')&&card?.catalog?.rarity==='E'||handheld&&key(card)==='rainbowpiece')?1:4;
   if(editions)editions.configure(edition,cards,presets,bookSize,copyLimit);
   const evo=revolt?(typeof module==='undefined'?CepterEvo:require('./cept-evo')):null;
   if(evo)cards=evo.catalog(cards);
@@ -247,6 +247,8 @@ function createCepter(edition="ps2"){
       for(let j=0;j<openingHandSize;j++)draw(p);return p;
     });
     const s={edition,version:1,layoutRevision:maps[mapId].regionalRevision||1,storyCast,alliance,teams,mapId,mapGoal,aiLevel,roundLimit,prices:map.initialSymbolPrices?.slice()||Array(symbolKinds).fill(map.gemStore?50:10),players,target,turn:0,round:1,phase:'spell',tiles:maps[mapId].types.map((type,i)=>({type,area:maps[mapId].areas[i],base:maps[mapId].baseValues?.[i]??maps[mapId].base,owner:-1,level:1,unit:null})),log:[],die:0,visited:[],winner:-1};
+    // Culdcept Second: a symbol opens at a fortieth of the value of its element's lands in its area, and never below 10.
+    if(edition==='ps2'&&!map.initialSymbolPrices&&!map.gemStore)s.prices=landValues(s).map(total=>Math.max(10,Math.floor(total/40)));
     if(edition==='begins')s.openingHandSize=openingHandSize;
     if(revolt){
       players[0].cash+=roundGain(s);
@@ -274,6 +276,8 @@ function createCepter(edition="ps2"){
   const elementCost=t=>{
     if(revolt&&t.unit?.enchant!=='paralysis'&&cards[t.unit?.id]?.changeElementCost)return cards[t.unit.id].changeElementCost;
     if(edition==='saga')return t.level*100+(typeof t.type==='number'?200:0);
+    // Culdcept Second: 300G on a level 1 elemental land and 100G on a neutral or multi-element one, 100G more per level.
+    if(edition==='ps2'||edition==='dc')return (typeof t.type==='number'?300:100)+100*(t.level-1);
     return begins&&t.type==='복합'?100:300;
   };
   const worth=t=>(t.base||80)*2**(t.level-1);
@@ -365,7 +369,7 @@ function createCepter(edition="ps2"){
     landValues(s).forEach((v,k)=>{
       const change=v-before[k]+s.priceRemainder[k],whole=Math.trunc(change/100);
       const price=Math.max(1,s.prices[k]+whole);
-      s.prices[k]=begins?Math.min(99,price):price;s.priceRemainder[k]=change-whole*100;
+      s.prices[k]=begins||edition==='ps2'?Math.min(99,price):price;s.priceRemainder[k]=change-whole*100;
     });
   }
   const opposingGem=[1,0,3,2],alliedGem=[2,3,0,1];

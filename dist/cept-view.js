@@ -236,7 +236,7 @@ try{
   if(C.validBook(data)){customBook=data;$('bookChoice').lastElementChild.disabled=false;}
   else if(C.validLegacyBook(data))legacyBook=data;
 }catch{}
-$('bookHelp').textContent='카드를 합계 '+C.bookSize+'장, 종류별 최대 4장까지 담으세요.'+(C.edition==='begins'?' E 등급은 같은 카드 한 장까지 담을 수 있습니다.':'');
+$('bookHelp').textContent='카드를 합계 '+C.bookSize+'장, 종류별 최대 4장까지 담으세요.'+(['begins','ps2'].includes(C.edition)?' E 등급은 같은 카드 한 장까지 담을 수 있습니다.':'');
 const cardElements=c=>c.elements?.map(e=>C.elements[e]).join('·')||C.elements[c.element]||'무';
 const catalogTypes={dual:'복합 속성',neutral:'무속성',fire:'화속성',water:'수속성',earth:'지속성',air:'풍속성',weapon:'무기',armor:'방어구',scroll:'두루마리',tool:'도구',sflash:'단일 즉시 주문',mflash:'복수 즉시 주문',senchant:'단일 지속 주문',menchant:'복수 지속 주문'};
 function showCatalogCard(c,id){
@@ -539,18 +539,19 @@ function focusMapTile(index){
     }
   }
   const zoom=custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
-  viewport.classList.toggle('pannable',!overview||reach);
+  viewport.classList.toggle('pannable',!overview||reach||mapScale>1);
   for(const b of mapViewButtons)b.setAttribute('aria-pressed',String(!custom&&b.dataset.zoom===preferred));
-  root.style.setProperty('--camera-zoom',zoom);
+  const drawn=Math.max(fit*.5,Math.min(maxMapZoom*1.5,zoom*mapScale));
+  root.style.setProperty('--camera-zoom',drawn);
   // The pawn stands above its tile, so the tile sits a little below the middle of the free area.
   // An open action menu takes the right half on a wide screen and the lower part on a tall one.
   const wide=freeWidth>freeHeight*1.1;
-  const whole=overview&&!reach,slackX=whole||w*zoom<=freeWidth?0:freeWidth*.45,slackY=whole||h*zoom<=freeHeight?0:freeHeight*.45;
+  const whole=overview&&!reach&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*.45,slackY=whole||h*drawn<=freeHeight?0:freeHeight*.45;
   // The camera does not move when the menu opens or closes, so nothing slides under the finger.
   // A wide screen keeps the cepter left of centre and a tall one keeps it high, leaving room for the menu.
-  const x=mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*zoom,free.left,free.right,w*zoom,slackX);
-  const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*zoom,free.top,free.bottom,h*zoom,slackY);
-  setMapCamera(root,x,y,zoom);
+  const x=mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX);
+  const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,slackY);
+  setMapCamera(root,x,y,drawn);
 }
 for(const button of mapViewButtons){
   button.setAttribute('aria-pressed',String(button.dataset.zoom===mapZoom));
@@ -634,7 +635,7 @@ function presentDraw(owner,handSeat){
     show.classList.add('leaving');setTimeout(()=>show.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:460);
   };
   addEventListener('pointerdown',leave,true);
-  setTimeout(leave,computer?(fastPlay?900:1900):fastPlay?3200:6500);
+  setTimeout(leave,computer?(fastPlay?900:paced(1500)):fastPlay?3200:6500);
 }
 // Whose turn it is. The player's own turn is announced large and felt; another cepter's is a small plate in its colour.
 function turnCue(label,seat){
@@ -643,7 +644,8 @@ function turnCue(label,seat){
   const other=seat!=null,cue=el('div',null,'turn-cue'+(other?' other':''));cue.setAttribute('aria-hidden','true');
   cue.append(el('small','TurnStart'),el('i',s.round+'라운드'),el('b',label));
   if(other)cue.style.setProperty('--seat',colors[seat]);
-  $('game').append(cue);setTimeout(()=>cue.remove(),1500);
+  const stay=fastPlay?1200:paced(1300);cue.style.animationDuration=stay+'ms';
+  $('game').append(cue);setTimeout(()=>cue.remove(),stay);
   if(!other&&$('effectsOn')?.checked)navigator.vibrate?.([18,50,18]);
 }
 // A new match opens with what has to be done to win it, as the guide explains it in the original.
@@ -690,12 +692,36 @@ function presentVictory(){
 }
 // Fast play shortens AI turns and walking; a tap on the board during an AI walk skips to the end of it.
 // It also takes the steps that leave no choice: ending a turn with nothing to do, paying a toll, leaving a battle result.
-let fastPlay=false;
-try{fastPlay=localStorage.getItem('cept-fast-play')==='1';}catch{}
+// The pace has three steps. Slow and normal stretch every wait by paceFactor; fast uses its own short waits.
+let gamePace='normal',fastPlay=false,paceFactor=1;
+try{
+  const saved=localStorage.getItem('cept-pace');
+  gamePace=['slow','normal','fast'].includes(saved)?saved:localStorage.getItem('cept-fast-play')==='1'?'fast':'normal';
+}catch{}
+const paced=ms=>Math.round(ms*paceFactor);
 const speedButton=el('button',null,'match-speed');speedButton.type='button';
-function paintSpeed(){speedButton.textContent=fastPlay?'▶▶':'▶';speedButton.setAttribute('aria-pressed',String(fastPlay));speedButton.setAttribute('aria-label',fastPlay?'빠른 진행 끄기':'빠른 진행 켜기');speedButton.title=fastPlay?'빠른 진행':'보통 속도';}
-speedButton.onclick=()=>{fastPlay=!fastPlay;try{localStorage.setItem('cept-fast-play',fastPlay?'1':'0');}catch{}paintSpeed();};
-paintSpeed();$('matchSound').before(speedButton);
+function setPace(pace){
+  gamePace=pace;fastPlay=pace==='fast';paceFactor=pace==='slow'?2:pace==='normal'?1.4:1;
+  if(typeof battlePace!=='undefined')battlePace=pace==='slow'?1.6:pace==='normal'?1.15:1;
+  try{localStorage.setItem('cept-pace',pace);localStorage.setItem('cept-fast-play',fastPlay?'1':'0');}catch{}
+  const names={slow:'느리게',normal:'보통',fast:'빠르게'};
+  speedButton.textContent={slow:'▷',normal:'▶',fast:'▶▶'}[pace];speedButton.dataset.pace=pace;
+  speedButton.setAttribute('aria-pressed',String(fastPlay));
+  speedButton.setAttribute('aria-label','진행 속도 · '+names[pace]+' · 누르면 바뀝니다');speedButton.title='진행 속도 · '+names[pace];
+  $('paceChoice').value=pace;
+}
+speedButton.onclick=()=>setPace({slow:'normal',normal:'fast',fast:'slow'}[gamePace]);
+$('paceChoice').onchange=e=>setPace(e.target.value);
+setPace(gamePace);$('matchSound').before(speedButton);
+// The whole map can be drawn larger or smaller than the view chosen for it.
+let mapScale=1;
+try{const saved=Number(localStorage.getItem('cept-map-scale'));if(saved>=.6&&saved<=2)mapScale=saved;}catch{}
+$('mapScale').value=Math.round(mapScale*100);$('mapScaleLevel').value=Math.round(mapScale*100)+'%';
+$('mapScale').oninput=e=>{
+  mapScale=Number(e.target.value)/100;$('mapScaleLevel').value=e.target.value+'%';
+  try{localStorage.setItem('cept-map-scale',String(mapScale));}catch{}
+  if(s&&!$('game').hidden)focusMapTile(cameraTile);
+};
 document.addEventListener('pointerdown',e=>{
   // The game is inert while a cepter walks, so the tap is located by its position.
   const box=viewport.getBoundingClientRect();
@@ -892,7 +918,12 @@ function map(){
   });
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
-  center.classList.toggle('turn-status',!s.battle&&inspect<0);
+  // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
+  // a tap opens the whole land panel.
+  const stoppedOn=s.players[C.actor(s)]?.pos;
+  const shown=inspect>=0?inspect:!s.battle&&!pending&&s.phase==='land'&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s))&&
+    s.tiles[stoppedOn]?.unit&&s.tiles[stoppedOn].owner!==C.actor(s)?stoppedOn:-1;
+  center.classList.toggle('turn-status',!s.battle&&shown<0);
   if(s.battle){
     renderBattle(center,s);return;
   }
@@ -904,10 +935,18 @@ function map(){
     const chip=el('span',world.name+' · '+(s.world.until-s.round)+'라운드','chain-notice');
     chip.setAttribute('aria-label',chip.textContent+' · '+world.description);chip.title=world.description;center.append(chip);
   }
-  if(inspect>=0){
-    const t=s.tiles[inspect],u=t.unit;
+  if(shown>=0&&inspect<0){
+    // Opened by itself it is one line, so it never covers the choice; a tap opens the whole panel.
+    const t=s.tiles[shown],u=t.unit,c=C.cards[u.id],peek=btn('',()=>{inspect=shown;render();},'land-peek');
+    const holder=el('i',s.players[t.owner]?.name||'');holder.style.background=colors[t.owner];
+    peek.append(holder,el('b',c.name),el('span','ST '+(u.st??c.st)+' · HP '+u.hp+' · Lv.'+t.level+' · 통행료 '+tollLabel(t)),el('em','정보'));
+    peek.setAttribute('aria-label',(shown+1)+'번 영지 '+c.name+' 정보 열기');
+    center.append(peek);return;
+  }
+  if(shown>=0){
+    const t=s.tiles[shown],u=t.unit;
     const closeInspect=btn('✕',()=>{inspect=-1;render();},'inspect-close');closeInspect.setAttribute('aria-label','칸 정보 닫기');
-    center.append(closeInspect,el('small',(inspect+1)+'번 칸'+(m.areaCount>1?' · '+(t.area+1)+'지역':'')),el('b',m.gateNames?.[m.gates[inspect]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[inspect]])||C.elements[t.type]||t.type));
+    center.append(closeInspect,el('small',(shown+1)+'번 칸'+(m.areaCount>1?' · '+(t.area+1)+'지역':'')),el('b',m.gateNames?.[m.gates[shown]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[shown]])||C.elements[t.type]||t.type));
     const bombRounds=C.timeBombRounds(s,t);
     if(bombRounds)center.append(el('span','시한폭탄 · '+bombRounds+'라운드 뒤 이 칸과 인접 칸의 셉터는 마력 절반을 잃습니다.','chain-notice'));
     if(u){
@@ -917,7 +956,6 @@ function map(){
       const summary=el('span',[c.name,s.players[t.owner]?.name,'Lv.'+t.level,status,u.fatigued?'피로 · 영지 명령 불가':null,'ST '+(u.st??c.st),'HP '+u.hp+'/'+(u.mhp??c.hp),typeof t.type==='number'?(t.area+1)+'지역 '+C.chainName(s,t)+' · '+(C.chain(s,t)>1?C.chain(s,t)+'연쇄':'단독 영지')+' ×'+C.chainRate(s,t):'연쇄 제외','통행료 '+tollLabel(t),'가치 '+C.value(s,t)+'G'].filter(Boolean).join(' · '),'land-summary');
       // The same facts laid out as the original's land panel, with the creature that stands there.
       const sheet=el('div',null,'land-info'),line=(label,...nodes)=>{const row=el('div',null,'info-row');row.append(el('span',label,'info-label'),...nodes);sheet.append(row);};
-      sheet.setAttribute('aria-hidden','true');
       const holder=el('em',s.players[t.owner]?.name||'');holder.style.background=colors[t.owner];
       const pips=el('span',null,'land-level');for(let k=1;k<=5;k++)pips.append(el('i',null,k<=t.level?'on':''));
       sheet.append(el('small','LandInfo'));
@@ -925,9 +963,11 @@ function map(){
       line('가치',el('b',C.value(s,t)+'G'),el('span','통행료','info-label'),el('b',tollLabel(t)));
       line('레벨',pips,el('b',String(t.level)),...(typeof t.type==='number'&&C.chain(s,t)>1?[el('em',C.chain(s,t)+'연쇄 ×'+C.chainRate(s,t))]:[]));
       line(c.name,el('span','ST','land-key'),el('b',String(u.st??c.st)),el('span','HP','land-key'),el('b',u.hp+'/'+(u.mhp??c.hp)),...[status,u.fatigued?'피로':null].filter(Boolean).map(text=>el('em',text)));
+      const more=el('details',null,'land-card');more.append(el('summary','카드 정보'),cardInfo(c,null));
+      sheet.append(more);summary.setAttribute('aria-hidden','true');
       center.append(summary,sheet);
     }else if(t.type==='카드 상점'){
-      const stock=C.shopStock(s,inspect);
+      const stock=C.shopStock(s,shown);
       center.append(el('span',stock.length?stock.map(id=>C.cards[id].name+' '+C.shopCost(id)+'G').join(' · '):'이 맵의 상품 정보 없음'));
     }else if(t.type==='모프'){
       center.append(el('span','처음 배치한 크리처의 속성을 얻습니다. '+(['revolt','begins'].includes(C.edition)?'무속성 크리처를 배치하면 복합 영지가 됩니다. ':'')+'변한 속성은 영지가 비어도 유지됩니다.'));
@@ -936,8 +976,8 @@ function map(){
     }else if(t.type==='보석 상점'){
       center.append(el('span',s.prices.map((price,e)=>C.elements[e]+' '+price+'G').join(' · ')));
     }else if(t.type==='분기 스위치'){
-      const entry=s.players[s.turn].pos===inspect?s.players[s.turn].previous:null;
-      const current=C.pathSwitch(s,inspect,entry),alternate=C.pathSwitch(s,inspect,entry,true);
+      const entry=s.players[s.turn].pos===shown?s.players[s.turn].previous:null;
+      const current=C.pathSwitch(s,shown,entry),alternate=C.pathSwitch(s,shown,entry,true);
       center.append(el('span',(current.to+1)+'번 진행 · 전환 시 '+(alternate.to+1)+'번 · 자동 전환까지 '+current.rounds+'라운드'));
     }else if(t.type==='사령탑'){
       center.append(el('span','멈추면 빈 영지에 소환하거나 적 영지를 원격으로 침략할 수 있습니다.'));
@@ -948,12 +988,12 @@ function map(){
     }else if(t.type==='분수'){
       center.append(el('span','멈추면 손패를 모두 버리고 남은 북에서 같은 수만큼 뽑습니다.'));
     }else if(['전송진','강제 전송진'].includes(t.type)){
-      const destination=m.transit?.[inspect];
+      const destination=m.transit?.[shown];
       const when=t.type==='강제 전송진'?'통과하거나 멈추면 ':'정지 시 ';
       center.append(el('span',destination==null?'목적지 미설정 · 이동 효과 없음':when+(destination+1)+'번으로 이동'));
-    }else center.append(el('span',m.transit?.[inspect]!=null?(m.transit[inspect]+1)+'번으로 이동':'점유 크리처 없음'));
-    if(targets.has(inspect)){
-      const action=targets.get(inspect);
+    }else center.append(el('span',m.transit?.[shown]!=null?(m.transit[shown]+1)+'번으로 이동':'점유 크리처 없음'));
+    if(targets.has(shown)){
+      const action=targets.get(shown);
       if(action[0]==='targetLand'&&C.hasLandDamage(s.spellEffect)){
         const next=C.spellHP(s,t,s.spellEffect);
         const revival=C.spellRevival(s,t,s.spellEffect);
@@ -961,7 +1001,7 @@ function map(){
       }
       const label=s.phase==='spellTarget'&&s.spellEffect==='trade'?(s.tradeFrom==null?'교환할 내 영지':'교환할 적 영지'):
         s.phase==='spellTarget'&&['magicalleap','shadowleap'].includes(s.spellEffect)?'이동':labels[action[0]];
-      center.append(btn((inspect+1)+'번 · '+label+' 확정',()=>act(action),'primary'));
+      center.append(btn((shown+1)+'번 · '+label+' 확정',()=>act(action),'primary'));
     }
     return;
   }
@@ -1033,7 +1073,7 @@ async function walkPath(move){
       playEffect(jumping?'warp':'step');
       const frames=jumping?[{left:x+'px',top:y+'px',opacity:1},{left:x+'px',top:y+'px',opacity:0,offset:.49},{left:endX+'px',top:endY+'px',opacity:0,offset:.5},{left:endX+'px',top:endY+'px',opacity:1}]:[{left:x+'px',top:y+'px'},{left:endX+'px',top:endY+'px'}];
       if(walk.skip)continue;
-      walk.animation=sprite.animate(frames,{duration:fastPlay?190:C.isComputer(s,move.seat)?360:440,fill:'forwards'});
+      walk.animation=sprite.animate(frames,{duration:fastPlay?190:paced(C.isComputer(s,move.seat)?360:440),fill:'forwards'});
       await walk.animation.finished;
       from.classList.remove('current-step');
       to.classList.add('current-step');
@@ -1053,6 +1093,7 @@ function render(){
   mapRoll.hidden=true;
   const symbolPreview=currentSymbolMapTrade();
   symbolMapReturn.hidden=!symbolPreview;
+  if(symbolPreview)symbolMapReturn.textContent=symbolPreview.label||'호부 거래로 돌아가기';
   // Only a dedicated screen can keep its own hand visible during another seat's turn.
   const reader=room?room.seat:s.players.filter(q=>!q.ai).length===1?s.players.findIndex(q=>!q.ai):null;
   if(pending||C.isComputer(s,C.actor(s))||room&&room.seat!==C.actor(s)){
@@ -1281,5 +1322,5 @@ function render(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:420)+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:1700):0));
+  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0));
 }

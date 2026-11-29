@@ -196,12 +196,36 @@ const CepterMaps=(()=>{
   const layouts=typeof module==='undefined'?CepterLayouts:require('./cept-layouts.js');
   // PS2 story battle goals, in archive map order. Other maps use the free-match goal.
   const storyGoals=[5000,6000,6000,8000,8000,8000,9000,9000,9000,8000,9000,9000,9000,9000,10000,12000];
+  // [land value, starting magic, fort bonus] of the built-in and extra maps, from the Culdcept Second map tables.
+  // Maps 31 to 40 have no table there and keep the common values. Temple of the Medium 2, Promsdale and Twister
+  // value their inner and outer lands differently (120/100, 100/80, 100/80); the areas here do not follow that
+  // split, so their lands keep 80.
+  const economy={1:[80,200,100],2:[80,200,100],3:[100,250,100],4:[100,250,200],5:[100,200,80],6:[['ns',80,100],200,150],7:[80,250,100],
+    8:[80,200,100],9:[80,200,100],10:[80,200,100],11:[80,250,150],12:[100,250,120],13:[['ns',100,80],200,150],
+    14:[['io',100,80],250,150],15:[80,250,100],16:[['south',120,100],250,120],17:[100,200,100],18:[100,250,150],
+    19:[100,250,150],20:[80,250,100],21:[80,200,150],22:[80,200,100],23:[80,250,150],24:[80,200,120],25:[80,200,100],
+    26:[80,200,100],27:[80,250,100],28:[80,250,150],29:[80,200,150],30:[['ns',80,100],200,150]};
   function playable(stage){
     const links=stage.position.map(()=>[]);
     for(const [a,b] of stage.edges){links[a].push(b);links[b].push(a);}
     const checkpoints=stage.forts.filter((n,i,forts)=>forts.findIndex(k=>stage.types[k]===stage.types[n])===i);
     const castles=stage.types.flatMap((type,i)=>type==='성'?[i]:[]);
-    return {...stage,storyGoal:storyGoals[stage.stage-1],links,checkpoints,castles,base:80,bonus:200,fortBonus:stage.stage===1?100:50};
+    // Land value, starting magic and fort bonus differ by map. The lap bonus starts from the starting magic and
+    // grows by a tenth of it each lap.
+    const [land,startCash,fortBonus]=economy[stage.stage]||[80,200,50];
+    const flat=typeof land==='number';
+    return {...stage,storyGoal:storyGoals[stage.stage-1],links,checkpoints,castles,base:flat?land:80,
+      ...(flat?{}:{baseValues:areaValues(stage,land)}),startCash,bonus:startCash,lapIncrement:startCash/10,fortBonus};
+  }
+  // A land value given by area. 'ns': the northern area, then the others. 'io': the inner area, then the others.
+  // 'south': the southern area, then the others. Neutral and multi-element lands are 80 on these maps.
+  function areaValues(stage,[rule,first,rest]){
+    const areas=[...new Set(stage.areas)],centre=[0,1].map(k=>stage.position.reduce((sum,p)=>sum+p[k],0)/stage.position.length);
+    const mean=(area,measure)=>{const own=stage.position.filter((_,i)=>stage.areas[i]===area);return own.reduce((sum,p)=>sum+measure(p),0)/own.length;};
+    const height=p=>p[1],reach=p=>Math.hypot(p[0]-centre[0],(p[1]-centre[1])*2/3);
+    const chosen=rule==='io'?areas.slice().sort((a,b)=>mean(a,reach)-mean(b,reach))[0]:
+      areas.slice().sort((a,b)=>mean(a,height)-mean(b,height)).at(rule==='south'?-1:0);
+    return stage.types.map((type,i)=>typeof type!=='number'?80:stage.areas[i]===chosen?first:rest);
   }
   for(const stage of stages){
     maps['legacy-ps2-'+stage.stage]=playable(stage);
