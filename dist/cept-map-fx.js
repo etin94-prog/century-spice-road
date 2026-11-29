@@ -29,6 +29,38 @@ function presentMapEffect(event){
   const anchor=el('div',null,'map-fx-anchor');
   anchor.style.left=x+'px';anchor.style.top=y+'px';
   const title=el('small',event.title||''),label=el('strong',event.label,'map-fx-label');
+  const artCard=C.cards[event.abilityId];
+  const signatures=[event.synthesis?'synthesis':null,artCard?'secret-art':null,event.battleCue].filter(Boolean);
+  for(const signature of signatures){
+    const mark=el('i',null,'map-edition-cue');mark.dataset.cue=signature;mark.setAttribute('aria-hidden','true');
+    if(!quiet)anchor.append(mark);
+    layer.dataset.editionCue=(layer.dataset.editionCue||'')+' '+signature;
+  }
+  const cueLabels={synthesis:'합성',evo:'에보',vigorous:'불굴'};
+  const caption=signatures.map(signature=>cueLabels[signature]).filter(word=>word&&!event.label.includes(word)).join(' · ');
+  if(caption)label.append(el('small',' · '+caption,'map-cue-text'));
+  const spell=event.spellId!=null?CepterBattleMotion.spellFor(C,event.spellId):artCard?{
+    key:C.combo.key(artCard),number:artCard.catalog?.number??event.abilityId,pattern:'sigil_pillar',fx:'magic',category:'sflash',durationMs:680
+  }:null;
+  if(spell){
+    title.textContent=artCard?artCard.name+' · 비술':C.cards[event.spellId].name;
+    layer.dataset.spell=spell.key;
+    const damage=event.hits?.some(h=>h.damage>0)||/^[−-]\d+ HP/.test(event.label);
+    const [pattern,light]=CepterBattleMotion.spellVisual(spell,event,damage);
+    if(!quiet){
+      const seal=el('i',null,'map-spell-seal');seal.dataset.pattern=pattern;seal.setAttribute('aria-hidden','true');
+      seal.style.setProperty('--spell-hue',((spell.number*137)%360)+'deg');
+      seal.style.setProperty('--spell-duration',spell.durationMs+'ms');
+      seal.style.setProperty('--spell-angle',((spell.number*29)%90-45)+'deg');
+      const colors=light===spell.fx&&spell.palette?spell.palette:CepterBattleFx.palettes[light]||CepterBattleFx.palettes.magic;
+      seal.style.setProperty('--spell-light',colors[1]);
+      for(let i=0;i<5;i++){
+        const spark=el('i');spark.style.setProperty('--spell-ray',((spell.number*17+i*72)%360)+'deg');
+        spark.style.setProperty('--spell-step',i);seal.append(spark);
+      }
+      anchor.append(seal);
+    }
+  }
   let spin;
   if(rolling){
     const dice=el('div',null,'map-dice');

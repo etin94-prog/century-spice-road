@@ -1379,6 +1379,11 @@ function render(){
     },'card'+(j===focusCard?' active':''));const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const type=c.kind==='creature'?cardElements(c)+' · 크리처':c.kind==='item'?'아이템':'주문';
     const availability={cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'};
+    if(ready?.[0]==='equip'){
+      const preview=()=>previewBattleEquipment(p.hand[j]);
+      b.addEventListener('focus',preview);b.addEventListener('pointerenter',preview);
+      b.addEventListener('click',preview);
+    }
     b.classList.toggle('ready',!!ready);b.classList.toggle('unusable',judging&&!usable.has(j));b.setAttribute('aria-pressed',String(j===focusCard));
     b.dataset.place=placeOf(id);
     b.append(cardSeal(id),el('span',ready?availability[ready[0]]:type,'card-type'),el('b',c.name),el('span',stats(c)),el('span',C.price(owner,c,s,!s.battle)+' G'));hand.append(b);});

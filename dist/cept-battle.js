@@ -3,27 +3,16 @@
 // Fast play shortens every beat.
 // battlePace stretches or tightens the whole replay; 1 is the normal pace.
 let battlePace=1;
-const battleSpeed=()=>battlePace*(typeof fastPlay!=='undefined'&&fastPlay?.6:1);
-const attackVariants={
-  leap:'ninja samurai knight griffon pegasus wyvern dragonfly paladin gladiator valkyrie',
-  crush:'colossus cyclops golem stonegolem giantmole firegiant stormgiant steamgear ogre troll minotaur behemoth',
-  volley:'archer amazon darkelf elf lilith centaur',
-  fang:'evodragon dragon hydra cerberus hellhound tyrannosaurus grendel manticore wereboar seaserpent kraken',
-  claw:'wolf giantrat ghoul zombie harpy werewolf tigerbeetle sabertooth panther bear giantbat caitsith lion sphinx',
-  gale:'hurricane sprite sylph thunderbeak roc',
-  magic:'sorcerer wizard lich mage witch necromancer'
-};
-const weaponMotions={bow:'volley',crossbow:'volley',sling:'volley',shuriken:'volley',morningstar:'crush',mace:'crush',batteringram:'crush',goldenhammer:'crush',
-  lanceofodin:'leap',spear:'leap',trident:'leap',livingspear:'leap',claymore:'leap',swordofthefalcon:'leap',clawoftheghoul:'claw',flametongue:'ember',rockbiter:'crush',airslasher:'gale'};
-function attackMotion(id,item){
-  const card=C.cards[id],gear=C.cards[item],key=C.combo.key(card);
-  if(gear?.category==='scroll'||!gear&&card.innateScroll)return 'magic';
-  if(gear?.category==='weapon')return weaponMotions[C.combo.key(gear)]||'slash';
-  const style=Object.entries(attackVariants).find(([,names])=>names.split(' ').includes(key))?.[0];
-  if(style)return style;
-  if(card.stationary||card.st===0)return 'magic';
-  return ['ember','wave','crush','gale'][card.element]||'slash';
-}
+const battleVisualPaces=CepterBattleMotion.systems.pacePresets;
+const battlePaceControl=document.getElementById('battlePaceChoice');
+try{
+  const stored=localStorage.getItem('cept-battle-pace');
+  if(Object.hasOwn(battleVisualPaces,stored))battlePaceControl.value=stored;
+}catch{/* Storage is optional in embed mode. */}
+battlePaceControl.addEventListener('change',()=>{
+  try{localStorage.setItem('cept-battle-pace',battlePaceControl.value);}catch{}
+});
+const battleSpeed=()=>battlePace*(battleVisualPaces[battlePaceControl.value]??1)*(typeof fastPlay!=='undefined'&&fastPlay?.6:1);
 // What strikes the card: a weapon or a limb drawn upright, grip at the bottom and point at the top.
 // A picture listed in CepterBattleArt.props under the same name replaces the drawn one.
 const battlePropShapes={
@@ -39,26 +28,62 @@ const battlePropShapes={
   hand:'<path d="M34 120h36v76H34z" fill="#f0cdb2"/><path d="M58 120h12v76H58z" fill="#cfa98c"/><path d="M26 72V34a6 6 0 0 1 12 0v30h3V18a6 6 0 0 1 12 0v46h3V22a6 6 0 0 1 12 0v44h3V38a6 6 0 0 1 12 0v52c0 22-12 36-32 36-12 0-21-6-27-18L10 82a7 7 0 0 1 12-7Z" fill="#f6d9c2"/><path d="M71 66h3V38a6 6 0 0 1 9-5v57c0 22-12 36-32 36 14-8 20-22 20-38Z" fill="#d7b196"/>',
   claw:'<path d="M32 110h40v86H32z" fill="#6f5a48"/><path d="M58 110h14v86H58z" fill="#4f3f32"/><path d="M22 60c0-14 12-22 28-22s30 8 30 22v34c0 14-12 24-30 24S22 108 22 94Z" fill="#8a705a"/><path d="M50 38c16 0 30 8 30 22v34c0 14-12 24-30 24Z" fill="#6a5544"/><g fill="#f2efe4"><path d="M26 56 20 8 40 46Z"/><path d="M43 44 46 0 58 42Z"/><path d="M62 46 78 6 76 56Z"/></g>'
 };
-const weaponProps={longsword:'sword',swordofthefalcon:'sword',aurablade:'sword',flametongue:'sword',rockbiter:'sword',airslasher:'sword',vorpalsword:'sword',masamune:'sword',
-  claymore:'greatsword',battleaxe:'axe',mace:'mace',morningstar:'mace',batteringram:'hammer',goldenhammer:'hammer',glaive:'spear',spear:'spear',trident:'spear',
-  lanceofodin:'spear',livingspear:'spear',icicle:'spear',daggerofmite:'dagger',kris:'dagger',clawoftheghoul:'claw'};
-const creatureProps={
-  club:'goblin kobold ogre troll cyclops hobgoblin orc gnoll',
-  axe:'minotaur dwarf viking berserker barbarian',
-  sword:'fighter knight skeleton paladin gladiator samurai amazon lizardman pirate hero swordsman',
-  spear:'marfolk merfolk centaur valkyrie valkyria dragoon lancer pegasus',
-  dagger:'ninja thief assassin',
-  fist:'colossus golem stonegolem firegiant stormgiant steamgear titan giant',
-  hand:'sprite nymph sylph succubus lilith dryad fairy mermaid siren banshee witch',
-  claw:'wolf ghoul zombie werewolf bear lion sabertooth panther harpy giantbat tigerbeetle giantrat caitsith sphinx mummy'
-};
-const kindProps={slash:'sword',leap:'spear',crush:'club',claw:'claw'};
-function battlePropName(id,item,kind){
-  const gear=C.cards[item];
-  if(gear?.category==='scroll')return null;
-  if(gear?.category==='weapon')return weaponProps[C.combo.key(gear)]??kindProps[kind]??null;
-  const key=C.combo.key(C.cards[id]);
-  return Object.entries(creatureProps).find(([,names])=>names.split(' ').includes(key))?.[0]??kindProps[kind]??null;
+Object.assign(battlePropShapes,{
+  spectral_hand:'<path d="M21 199 17 128 9 95q-4-19 9-13l19 29L27 48q-3-15 10-13l16 58-3-72q1-14 12-10l8 83 10-60q4-13 14-8l-5 79q-1 25-11 43L70 199Z" fill="#593283" stroke="#ecb7fa" stroke-width="4"/><path d="M30 164Q56 127 88 121M28 187Q57 149 77 151" fill="none" stroke="#ff8bdf" opacity=".65" stroke-width="5"/>',
+  katana:'<path d="M75 4Q74 41 55 133l-15 1Q61 49 61 20Z" fill="#e6f2f5" stroke="#5b6b94" stroke-width="3"/><path d="M32 132h39v10H32z" fill="#c8a35a"/><path d="M43 142h13v48H43z" fill="#25303f"/><path d="m43 146 13 10-13 10 13 10-13 10" fill="none" stroke="#b68e59" stroke-width="4"/>',
+  trident:'<path d="M50 193V45m0 39q29 0 29-32m-29 32q-29 0-29-32M50 14 42 52h16ZM21 21l-8 34h16zM79 21l-8 34h16z" fill="#b9edfb" stroke="#447984" stroke-width="5" stroke-linejoin="round"/>',
+  jaws:'<path fill="#540f23" stroke="#ffa374" stroke-width="4" d="M9 68 Q50 19 91 68 L84 105 Q50 79 16 105Z"/><path fill="#fff4cc" stroke="#932a2e" stroke-width="2" d="M15 88l11 0-4 31-9-15zm20-9 12-2-7 24zm18-2 12 2-6 22zm21 11h11l2 16-9 15z"/>',
+  bow:'<path d="M62 14Q0 100 62 188" fill="none" stroke="#301a16" stroke-width="11"/><path d="M62 14Q0 100 62 188" fill="none" stroke="#eab56d" stroke-width="5"/><path d="M62 14 58 101 62 188M18 101h76m-13-8 13 8-13 8" fill="none" stroke="#f6e9bb" stroke-width="2"/>',
+  staff:'<path d="M49 187 53 62" stroke="#6d4426" stroke-width="12"/><path d="M41 69 24 39 42 12h23l15 28-15 26z" fill="#522f8c" stroke="#e3c582" stroke-width="5"/><path d="M53 19 43 46l10 14 11-14z" fill="#dec7ff"/>',
+  tentacle:'<path d="M45 189Q83 149 52 109T63 18Q18 57 33 98T22 164Z" fill="#36617e" stroke="#87e6dc" stroke-width="3"/><path d="M36 161Q65 139 44 109T53 48" fill="none" stroke="#d8f8d7" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>',
+  shield:'<path d="M15 52 50 27 85 52v52q0 28-35 60-35-32-35-60Z" fill="#28455f" stroke="#ebcb87" stroke-width="6"/><path d="M50 46v100m-22-43 22-34 22 34-22 20Z" fill="none" stroke="#a9eaff" stroke-width="3"/>',
+  scythe:'<path d="M46 187 62 49" stroke="#483456" stroke-width="12"/><path d="M62 53Q29 7 5 59Q28 42 52 72Z" fill="#d9b3f6" stroke="#652b8f" stroke-width="4"/>',
+  bomb:'<path d="M58 62q-4-24 16-32" fill="none" stroke="#cfab65" stroke-width="7"/><circle cx="50" cy="105" r="36" fill="#2d2027" stroke="#f78b55" stroke-width="4"/><path d="m76 14 2 10 11-1-9 6 5 10-10-6-8 8 3-10-10-4 11-2Z" fill="#ffe7a8"/>',
+  scroll:'<path d="M25 55q9-15 22-5l22 10q13 5 8 16L74 144 27 141Z" fill="#e8d6a4" stroke="#b3804c" stroke-width="4"/><path d="M24 56q5-10 17-6h29q9 1 8 10-1 7-9 7H39q2-9-5-11zm-4 80q6-9 17-7h40q10 2 7 10-1 7-12 8H29q4-9-6-11z" fill="#f6e4bb" stroke="#b3804c" stroke-width="3"/><path d="m50 78 14 20-14 19-14-19z" fill="none" stroke="#7858aa" stroke-width="3"/>'
+});
+function animateBattleProp(stage,choreo,from,to,speed){
+  const {prop:name,propStyle:style}=choreo;
+  if(!name||!battlePropShapes[name])return;
+  const lean=Math.sign(to.x-from.x||1),tall=Math.min(to.h*1.18,stage.clientHeight*.78);
+  const launch=['shoot','cast'].includes(style);
+  function place(part,spot,w,h,x=0,y=0){
+    const prop=battleProp(name);
+    part&&prop.classList.add(part);
+    Object.assign(prop.style,{width:w+'px',height:h+'px',left:spot.x+x-w/2+'px',top:spot.y+y-h/2+'px'});
+    prop.style.setProperty('--duel-aura',CepterBattleMotion.palette(choreo.fx,choreo.signature)[2]);
+    stage.append(prop);return prop;
+  }
+  function play(prop,keyframes,ms){
+    const animation=prop.animate(keyframes,{duration:ms*speed,easing:'cubic-bezier(.3,.1,.3,1)'});
+    animation.onfinish=animation.oncancel=()=>prop.remove();
+  }
+  if(style==='chomp'){
+    for(const jaw of [-1,1]){
+      const prop=place(jaw<0?'upper':'lower',to,to.w*.98,to.w*1.4);
+      const pose=(open,tilt)=>'perspective(480px) translateY('+jaw*open+'%) rotateX('+jaw*tilt+'deg) scaleY('+(-jaw)+')';
+      play(prop,[{transform:pose(38,44),opacity:0},{transform:pose(26,24),opacity:1,offset:.28},{transform:pose(7,0),opacity:1,offset:.58},{transform:pose(8,0),opacity:0}],670);
+    }
+    return;
+  }
+  if(name==='spectral_hand'){
+    const prop=place('choreographed',to,to.w*1.2,to.h*1.15);
+    play(prop,[{transform:'translateY(55%) scale(.62)',opacity:0},{transform:'translateY(-8%) scale(1.12)',opacity:1,offset:.48},
+      {transform:'translateY(3%) scale(.9)',opacity:1,offset:.7},{transform:'translateY(12%) scale(.65)',opacity:0}],760);
+    return;
+  }
+  const spot=launch?from:to;
+  if(style==='guard'){
+    const shield=place('choreographed',spot,spot.w,spot.h);
+    play(shield,[{transform:'rotateY(72deg) scale(.6)',opacity:0},{transform:'rotateY(0) scale(1.08)',opacity:1,offset:.35},{transform:'scale(.88)',opacity:0}],560);
+    return;
+  }
+  const thrust=style==='thrust',swing=style==='swing';
+  const prop=place('choreographed',spot,tall/2,tall,lean*(launch?.40:-.72)*spot.w,launch?-spot.h*.05:-tall*.26);
+  const turn=(angle,x=0,scale=1)=>'translateX('+lean*x+'px) rotate('+lean*angle+'deg) scale('+scale+')';
+  const poses=thrust?[turn(85,-to.w*.45,.76),turn(92,0),turn(86,to.w*.7,1.12),turn(100,to.w*.18,.62)]:
+    swing?[turn(-75,0,.72),turn(-110),turn(40,to.w*.16,1.06),turn(67,0,.63)]:
+    [turn(-28,0,.72),turn(0,0,1),turn(20,0,1.12),turn(34,0,.75)];
+  play(prop,poses.map((transform,i)=>({transform,opacity:i===0||i===3?0:1,offset:[0,.27,.61,1][i]})),700);
 }
 function battleProp(name){
   const prop=el('div',null,'duel-prop '+name),listed=typeof CepterBattleArt==='undefined'?null:CepterBattleArt.props?.[name];
@@ -67,12 +92,6 @@ function battleProp(name){
   else prop.innerHTML='<svg viewBox="0 0 100 200" xmlns="http://www.w3.org/2000/svg">'+battlePropShapes[name]+'</svg>';
   return prop;
 }
-// How a card goes when this kind of blow finishes it.
-const battleEndings={slash:'halves',leap:'split',claw:'strips',fang:'strips',crush:'launch',volley:'topple',ember:'burn',wave:'wilt',gale:'launch',magic:'fade',bolt:'fade',death:'void'};
-const battleRanged=['volley','ember','wave','gale','magic','bolt','death'];
-// A scroll's light takes the colour of what it calls down.
-const scrollTints={firebolt:'ember',hellblaze:'ember',nuclearfusion:'bolt',freeze:'wave',stonehail:'crush',windcutter:'gale',tearinghalo:'bolt',death:'death'};
-const battleSounds={slash:'slash',leap:'leap',claw:'fang',fang:'fang',crush:'crush',volley:'volley',ember:'ember',wave:'wave',gale:'gale',magic:'cast',bolt:'bolt',death:'death'};
 const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
 // When each beat of the replay happens, in milliseconds from the start.
 function battlePlan(b){
@@ -86,7 +105,13 @@ function battlePlan(b){
     const length=(1320+(strike.critical?260:0)+(kills.some(Boolean)?600:0))*k;
     plan.strikes.push({start:t,impact:t+620*k,length,kills,before});t+=length;
   });
-  plan.end=t+260*k;
+  const phases=CepterBattleMotion.phases;
+  const hasEnd=!!b.presentation&&b.lines.length>b.presentation.endLines+1;
+  const retreat=!!phases&&(b.presentation?.retreat??(!b.won&&b.finalHP?.[0]>0));
+  plan.hasRetreat=retreat;
+  plan.endEffects=t;
+  plan.retreat=t+(hasEnd?480*k:0);
+  plan.end=plan.retreat+(retreat?phases.defeat_or_retreat.durationMs*k:260*k);
   return plan;
 }
 // Nothing is left to wait for once the replay on screen has been skipped or has finished.
@@ -177,18 +202,106 @@ function battleDestroy(fighter,ending,away,speed){
   face.append(pieces);art.classList.add('broken');
   setTimeout(()=>{pieces.remove();art.classList.remove('broken');face.classList.add('defeated');},ms*1.08+40);
 }
+function battleForecastPanel(state,gear=null){
+  const panel=el('section',null,'duel-forecast');
+  panel.setAttribute('aria-live','polite');
+  paintBattleForecast(panel,state,gear);
+  return panel;
+}
+function paintBattleForecast(panel,state,gear=null){
+  const estimate=C.battleForecast(state,gear);
+  if(!estimate){panel.hidden=true;return;}
+  panel.hidden=false;
+  panel.dataset.gear=gear==null?'bare':C.combo.key(C.cards[gear]);
+  const title=el('small',gear==null?'전술 예측 · 기본':'전술 예측 · '+C.cards[gear].name,'forecast-title');
+  const sides=el('div',null,'forecast-sides');
+  for(let side=0;side<2;side++){
+    const entry=el('div',null,'forecast-side '+(side?'defense':'offense'));
+    const outcome=estimate.finalHP[side]>0?'생존 예상':'격파 위험';
+    entry.append(el('strong',C.cards[estimate.forms[side]].name),
+      el('span',outcome,'forecast-badge '+(estimate.finalHP[side]>0?'safe':'lethal')));
+    sides.append(entry);
+  }
+  const st=el('div',null,'forecast-row'),hp=el('div',null,'forecast-row');
+  const draw=(row,a,label,b)=>row.append(el('b',a),el('span',label),el('b',b));
+  draw(st,estimate.attackST,'ST',estimate.defendST);
+  draw(hp,estimate.startHP[0]+' → '+estimate.finalHP[0],'HP',estimate.startHP[1]+' → '+estimate.finalHP[1]);
+  const badges=el('div',null,'forecast-flags');
+  const notes=estimate.lines.join(' ');
+  const flags=new Set();
+  if(estimate.strikes[0])flags.add(estimate.strikes[0].side?'수비 선공':'침략 선공');
+  if(estimate.strikes.some(strike=>strike.effect==='block'))flags.add('공격 무효');
+  if(estimate.strikes.some(strike=>strike.effect==='reflect'))flags.add('공격 반사');
+  for(const [rule,name] of [[/즉사/,'즉사'],[/관통/,'지형 관통'],[/장비 파괴/,'장비 파괴'],[/장비 탈취/,'장비 탈취'],[/변신|합체/,'형태 변경']])
+    if(rule.test(notes))flags.add(name);
+  const warning={instant_death:'즉사 가능',penetrate:'관통 가능',reflect:'반사 가능',neutralize:'무효화 가능',
+    destroy_item:'장비 파괴 가능',steal_item:'장비 탈취 가능',transform:'변신 가능'};
+  const own=state.phase==='defend'?1:0;
+  (estimate.presentation?.initialForms??estimate.forms).forEach((form,side)=>{
+    const item=side===own?gear:null;
+    for(const trigger of CepterBattleMotion.resolve(C,form,item).triggers){
+      const label=warning[trigger.type];
+      if(label&&!flags.has(trigger.callout)&&!flags.has(label.replace(' 가능','')))flags.add(label);
+    }
+  });
+  for(const flag of flags)badges.append(el('span',flag));
+  panel.replaceChildren(title,sides,st,hp,badges,el('small','공개 정보 기준 · 상대 장비와 난수에 따라 달라집니다.','forecast-note'));
+}
+function previewBattleEquipment(gear){
+  const panel=document.querySelector('.battle-stage .duel-forecast');
+  if(panel&&s?.battle&&['attack','defend'].includes(s.phase))paintBattleForecast(panel,s,gear);
+}
+
+function battleEntryFrames(motion,style,from){
+  const rest='perspective(920px) rotateY(var(--tarot-angle))';
+  const poses={
+    slide_fade_snap:['translateX('+from*65+'%)','translateX('+from*-4+'%)'],
+    flip_slide_ps1:['perspective(500px) translateX('+from*55+'%) rotateY('+from*85+'deg)','perspective(650px) rotateY('+from*-12+'deg)'],
+    stereo_pop_flip:['perspective(600px) translateX('+from*29+'%) translateZ(-180px) rotateY('+from*120+'deg)','perspective(650px) translateZ(58px)'],
+    arcane_portal_flip:['perspective(550px) rotateY('+from*196+'deg) rotateZ('+from*20+'deg) scale(.2)','perspective(650px) rotateZ('+from*-7+'deg) scale(1.15)'],
+    tarot_float_tilt:['perspective(650px) translateY(-55%) rotateX(44deg) rotateY('+from*65+'deg) scale(.68)','perspective(680px) translateY(5%) rotateX(-12deg) scale(1.06)']
+  }[style];
+  const flip=motion.frames(motion.phases.card_entry,{from});
+  if(style==='rotateY_3d_flip_bloom')return flip.map((frame,i)=>({...frame,filter:i===2?'brightness(2.2) saturate(1.18)':'none'}));
+  if(!poses)return flip;
+  return [{transform:poses[0],opacity:0},{transform:poses[1],opacity:1,offset:.68},{transform:rest,opacity:1}];
+}
+function battleVersusFrames(phase,style){
+  const open={
+    parchment_banner:'translateX(-26%) scale(.9)',
+    metallic_frame_fold:'perspective(500px) rotateY(-88deg)',
+    hd_crest_unfold:'perspective(500px) translateY(-24px) rotateX(-65deg) scale(.75)',
+    clean_slide_cutin:'translateY(25px)',
+    diagonal_slash_cutin:'translateX(-30%) skewX(-24deg)',
+    center_mirror_clash:'perspective(650px) translateZ(110px) rotateX(24deg)'
+  }[style];
+  return open?[{transform:open,opacity:0},{transform:'none',opacity:1,offset:.18},{transform:'none',opacity:1,offset:.78},{transform:'scale(1.04)',opacity:0}]:phase.keyframes;
+}
 function renderBattle(center,state){
   const b=state.battle,tile=state.tiles[b.at],result=state.phase==='result';
+  const motion=CepterBattleMotion,phases=motion.phases,record=result?b.presentation:null;
+  const edition=CepterBattleRouter.normalizeEdition(state.edition||C.edition);
+  const theme=motion.profile(edition)?.visualTheme;
   const guard=b.guard??tile.unit.id,ids=result&&b.forms?b.forms:[b.inv,guard],items=[b.atkItem,b.defItem];
+  const initialIds=record?.initialForms??ids;
+  const styles=motion?initialIds.map((id,i)=>motion.resolve(C,id,items[i])):[];
   const key=[state.round,state.turn,b.at,...ids,state.phase,result?b.finalHP.join():null].join('/');
   if(center.firstElementChild?.dataset.battleKey===key)return;
   center.firstElementChild?.battleFx?.stop();
   const stage=el('section',null,'battle-stage arena');
   stage.dataset.battleKey=key;stage.dataset.terrain=tile.type;
+  stage.classList.add('card-choreography');
+  stage.dataset.edition=edition;
+  if(theme){
+    stage.dataset.theme=theme.paletteMode;
+    stage.dataset.hud=theme.hudStyle;
+    stage.dataset.versus=theme.vsPlateStyle;
+  }
   const entering=state.phase==='attack',animated=motionOK(),speed=battleSpeed();
   stage.classList.toggle('battle-entry',entering);
   const art=typeof CepterBattleArt==='undefined'?null:CepterBattleArt;
   const backdrop=el('div',null,'duel-backdrop');
+  if(theme?.backdropTint)backdrop.style.filter=theme.backdropTint;
   if(art?.backdrops?.[tile.type])backdrop.style.backgroundImage='url("'+art.backdrops[tile.type]+'")';
   backdrop.append(el('i',null,'duel-horizon'),el('i',null,'duel-ground'));
   const land=el('small',(b.at+1)+'번 영지 · '+(C.elements[tile.type]||tile.type)+' Lv.'+tile.level,'duel-land');
@@ -198,8 +311,9 @@ function renderBattle(center,state){
   stage.battleFx=fx;
   const seats=[b.attackerSeat??state.turn,b.defenderSeat??tile.owner];
   const base=[b.invHP??b.invUnit?.hp??C.cards[b.inv].hp,b.guardHP??tile.unit.hp];
-  const fighters=ids.map((id,i)=>{
+  const fighters=initialIds.map((id,i)=>{
     const side=el('div',null,'duel-side '+(i?'defender':'attacker')),face=el('div',null,'duel-card');
+    face.style.setProperty('--tarot-angle',(i?-1:1)*(theme?.cardIdleAngleDeg??motion.systems.cameraRig.idleTarotAngleDeg)+'deg');
     side.style.setProperty('--seat',typeof colors==='undefined'?'#e0b454':colors[seats[i]]||'#e0b454');
     const illustration=cardSeal(id);
     const scar=el('canvas',null,'duel-scar');scar.width=200;scar.height=250;scar.setAttribute('aria-hidden','true');
@@ -239,7 +353,24 @@ function renderBattle(center,state){
         }};
     };
     const power=gauge('st',result?C.cards[id].st:unit?.st??C.cards[id].st),life=gauge('hp',base[i]);
+    const dualShades=['#ff8458','#53ddff','#d8b553','#8dee8b'];
+    const syncElements=card=>{
+      const a=face.querySelector('.duel-resonance');
+      const colors=edition==='saga'?(card.elements||[]).map(n=>dualShades[n]).filter(Boolean):[];
+      if(colors.length!==2){a?.remove();return;}
+      const aura=a||el('i',null,'duel-resonance');
+      aura.setAttribute('aria-hidden','true');
+      aura.style.setProperty('--dual-a',colors[0]);aura.style.setProperty('--dual-b',colors[1]);
+      if(!a)face.prepend(aura);
+    };
+    syncElements(C.cards[id]);
     const fighter={side,face,pocket,name,chips,art:illustration,scar,
+      form:id,
+      show(next){
+        if(next==null||next===this.form)return;
+        const art=cardSeal(next);this.art.replaceWith(art);this.art=art;this.form=next;
+        name.textContent=C.cards[next].name;syncElements(C.cards[next]);
+      },
       strength:power.value,vitality:life.value,
       setST(next,ms=0){power.set(next,ms);},
       setHP(next,ms=0){meter.max=Math.max(meter.max,next);meter.value=next;life.set(next,ms);},
@@ -248,6 +379,7 @@ function renderBattle(center,state){
       chip(text,kind){const chip=el('span',text,'duel-chip '+(kind||''));chips.append(chip);return chip;},
       say(text,kind){
         if(!animated)return;
+        side.querySelector(':scope > .duel-callout')?.remove();
         const word=el('b',text,'duel-callout '+(kind||''));side.append(word);
         setTimeout(()=>word.remove(),1150);
       }};
@@ -256,33 +388,39 @@ function renderBattle(center,state){
     side.append(face,pocket,plate,meter);field.append(side);
     return fighter;
   });
+  const mirror=edition==='begins'?el('div',null,'duel-clash'):null;
+  const updateClash=()=>{
+    if(!mirror)return;
+    mirror.replaceChildren(...[['ST','⚔','strength'],['HP','♥','vitality']].map(([stat,icon,read])=>{
+      const row=el('div',null,'duel-clash-row');
+      const [left,right]=fighters.map(f=>f[read]());
+      row.setAttribute('aria-label',stat+' 침략 '+left+' 수비 '+right);
+      row.append(el('b',left),el('span',icon),el('b',right));
+      return row;
+    }));
+  };
+  if(mirror){mirror.setAttribute('aria-label','전투 능력치');field.append(mirror);updateClash();}
   const banners=el('div',null,'duel-banners');banners.setAttribute('aria-hidden','true');
   stage.append(backdrop);
   if(fx)stage.append(fx.layers[0]);
   stage.append(land,field);
   if(fx)stage.append(fx.layers[1]);
   stage.append(banners,status);center.replaceChildren(stage);
-  if(fx){fx.fit();fx.ambient(tile.type);}
+  if(fx){
+    fx.fit();fx.ambient(tile.type);
+    if(entering&&phases){
+      const camera=phases.backdrop_cut.camera;
+      backdrop.animate([{transform:'scale('+camera.zoom+')'},{transform:'scale('+camera.toZoom+')'}],{duration:phases.backdrop_cut.durationMs*speed,easing:camera.easing});
+    }
+  }
   if(!result){
     const ground=C.battleGround(state,b);
     status.textContent='장비 선택 전 · 수비 지형 HP +'+ground.hp;
     status.append(el('small','인접 지원 ST · 침략 +'+ground.attack+' / 수비 +'+ground.defense,'battle-support'));
-    // Ability, what the neighbours and the land add, and the total, as the original lays it out.
-    const plus=[[ground.attack,0],[ground.defense,ground.hp]],sheet=el('div',null,'duel-table'),strength=fighters.map((f,i)=>f.strength()-plus[i][0]);
-    const cell=parts=>{const box=el('span');for(const [key,value] of parts)box.append(...(key?[el('i',key)]:[]),el('b',value));return box;};
-    const row=(label,cells,kind)=>{
-      const line=el('div',null,'duel-row '+(kind||''));
-      line.append(cells[0],el('b',label),cells[1]);sheet.append(line);
-    };
-    row('침략 / 방어',seats.map(seat=>el('span',state.players[seat]?.name||'')),'head');
-    row('',ids.map(id=>el('span',C.cards[id].name)),'who');
-    row('능력치',[0,1].map(i=>cell([['ST',strength[i]],['HP',base[i]]])));
-    row('지원 / 지형',[0,1].map(i=>cell([['+',plus[i][0]],['+',plus[i][1]]])),'plus');
-    row('합계',[0,1].map(i=>cell([['ST',strength[i]+plus[i][0]],['HP',base[i]+plus[i][1]]])),'total');
-    status.append(sheet);
     fighters[0].setST(fighters[0].strength()+ground.attack);fighters[1].setST(fighters[1].strength()+ground.defense);fighters[1].setHP(base[1]+ground.hp);
     if(ground.hp)fighters[1].chip('지형 HP +'+ground.hp,'land');
     if(ground.attack)fighters[0].chip('지원 ST +'+ground.attack,'support');
+    status.append(battleForecastPanel(state));updateClash();
     if(ground.defense)fighters[1].chip('지원 ST +'+ground.defense,'support');
     if(state.phase==='defend')fighters[0].pocket.classList.add('set');
     if(entering){
@@ -293,24 +431,33 @@ function renderBattle(center,state){
       if(fx){
         fighters.forEach((f,i)=>{
           const from=i?1:-1;
-          f.side.animate([{transform:'translate('+from*90+'%,'+from*-14+'%) rotate('+from*16+'deg) scale(.6)',opacity:0},
+          if(phases){
+            const entry=phases.card_entry,back=el('i',null,'duel-entry-back');
+            if(art?.itemBack)back.style.backgroundImage='url("'+art.itemBack+'")';
+            if(edition!=='saturn')f.face.append(back);
+            const flip=f.face.animate(battleEntryFrames(motion,theme?.entryStyle,from),{duration:entry.durationMs*speed,delay:i*entry.staggerMs*speed,fill:'backwards',easing:'ease-out'});
+            flip.onfinish=flip.oncancel=()=>back.remove();
+          }else f.side.animate([{transform:'translate('+from*90+'%,'+from*-14+'%) rotate('+from*16+'deg) scale(.6)',opacity:0},
             {transform:'translate('+from*-5+'%,0) rotate('+from*-3+'deg) scale(1.05)',opacity:1,offset:.68},{transform:'translate('+from*2+'%,0) rotate('+from*1+'deg)',offset:.84},{transform:'none',opacity:1}],
             {duration:680,delay:i*140,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
           setTimeout(()=>{
             if(!stage.isConnected)return;
             const at=fx.spot(f.face);
-            fx.ring(at.x,at.y+at.h*.42,at.w*.9,'#fff1c8',{squash:.3,width:5,life:.5,front:false});
+            const colors=styles[i]?.palette||CepterBattleFx.palettes.gold;
+            fx.ring(at.x,at.y+at.h*.42,at.w*.9,colors[0],{squash:.3,width:5,life:.5,front:false});
+            if(edition==='revolt')fx.ring(at.x,at.y,at.w*.83,colors[1],{width:5,life:.4});
             fx.particles(at.x,at.y+at.h*.45,{count:14,speed:[60,220],angle:[Math.PI,Math.PI*2],gravity:300,colors:['#fff1c8','#d8b878','#8a7450'],life:[.3,.7],front:false});
             field.animate([{transform:'none'},{transform:'translateY(3px)'},{transform:'translateY(-2px)'},{transform:'none'}],{duration:200});
-          },470+i*140);
+          },(470+i*140)*speed);
         });
+        if(phases)versus.animate(battleVersusFrames(phases.versus_plate,theme?.vsPlateStyle),{duration:phases.versus_plate.durationMs*speed,delay:520*speed,fill:'both'});
         setTimeout(()=>{
           if(!stage.isConnected)return;
           const middle=fx.spot(versus);
           fx.star(middle.x,middle.y,stage.clientWidth*.42,['#ffffff','#ffd98a'],{rays:14,life:.5,front:false});
           fx.ring(middle.x,middle.y,stage.clientWidth*.55,'#ffe2a0',{width:8,life:.6});
           fx.particles(middle.x,middle.y,{count:30,speed:[160,520],shape:'streak',colors:['#ffffff','#ffe2a0','#ff9440'],life:[.3,.7]});
-        },840);
+        },840*speed);
       }
     }
     return;
@@ -327,7 +474,15 @@ function renderBattle(center,state){
         const from=fx.spot(f.pocket),big=Math.min(2.6,stage.clientWidth*.3/from.w),dx=stage.clientWidth*(i?.66:.34)-from.x,dy=stage.clientHeight*.42-from.y;
         const held='translate('+dx+'px,'+dy+'px) scale('+big+')',wait=i*170*speed;
         f.side.classList.add('revealing');setTimeout(()=>f.side.classList.remove('revealing'),1100*speed+wait);
-        f.pocket.animate([{transform:'rotateY(180deg)'},{transform:held+' rotateY(180deg)',offset:.26},{transform:held+' rotateY(0)',offset:.42},{transform:held+' rotateY(0)',offset:.76},{transform:'none'}],
+        if(phases){
+          const back=el('i',null,'duel-item-back gear-flip-back');
+          if(art?.itemBack)back.style.backgroundImage='url("'+art.itemBack+'")';
+          f.pocket.append(back);f.pocket.classList.add('duel-gear-flip');
+          const reveal=motion.frames(phases.item_reveal,{dx:dx+'px',dy:dy+'px'}).map(frame=>({...frame,transform:frame.transform.replace(/scale\(2\.[45]\d*\)/g,value=>'scale('+Math.min(big,Number(value.slice(6,-1)))+')')}));
+          const flip=f.pocket.animate(reveal,{duration:phases.item_reveal.durationMs*speed,delay:wait,easing:'ease-in-out',fill:'backwards'});
+          const cleanup=()=>{back.remove();f.pocket.classList.remove('duel-gear-flip');};
+          flip.onfinish=flip.oncancel=cleanup;
+        }else f.pocket.animate([{transform:'rotateY(180deg)'},{transform:held+' rotateY(180deg)',offset:.26},{transform:held+' rotateY(0)',offset:.42},{transform:held+' rotateY(0)',offset:.76},{transform:'none'}],
           {duration:1000*speed,delay:wait,easing:'cubic-bezier(.3,.7,.3,1)',fill:'backwards'});
         later(wait+400*speed,()=>{
           const x=stage.clientWidth*(i?.66:.34),y=stage.clientHeight*.42;
@@ -341,27 +496,51 @@ function renderBattle(center,state){
   });
   const settle=instant=>fighters.forEach((f,i)=>{
     const st=[b.attackST,b.defendST][i],hp=(b.startHP||base)[i],change=[[st-f.strength(),'ST'],[hp-f.vitality(),'HP']].filter(([delta])=>delta);
+    const formChanged=f.form!==ids[i];
+    f.show(ids[i]);
+    const wave=styles[i]?.equipWave;
+    const startNotes=b.lines.slice(0,record?.startLines??0).filter(line=>line.startsWith(C.cards[initialIds[i]].name)||line.startsWith(C.cards[items[i]]?.name??'\0'));
+    if(!instant&&phases&&(change.length||wave||formChanged||startNotes.length)){
+      const sweep=el('i',null,'duel-stat-wave');
+      sweep.dataset.wave=wave||'terrain';f.face.append(sweep);
+      const pass=sweep.animate([{transform:'translateY(-105%) skewY(-8deg)',opacity:0},{opacity:.95,offset:.25},{transform:'translateY(110%) skewY(-8deg)',opacity:0}],{duration:phases.battle_start_triggers.statWave.durationMs*speed});
+      pass.onfinish=pass.oncancel=()=>sweep.remove();
+      if(formChanged){
+        f.say('변신','stat');
+        if(edition==='saga'){
+          const at=fx.spot(f.face);
+          for(let n=0;n<3;n++)fx.ring(at.x,at.y,at.w*(.6+n*.18),n%2?'#a88cfa':'#ffe9aa',{squash:.44,width:4,life:.48,delay:n*.08});
+        }
+      }
+      motion.cues(fx,f,styles[i],'battle_start',{stats:change.length>0,support:C.cards[items[i]]?.kind==='creature',notes:startNotes});
+    }
     if(!instant&&change.length){
-      f.say(change.map(([delta,name])=>name+' '+(delta>0?'+':'−')+Math.abs(delta)).join(' · '),'stat');
+      const labels=change.map(([delta,name])=>name+' '+(delta>0?'+':'−')+Math.abs(delta));
+      if(edition==='saga')labels.forEach((label,n)=>later(((formChanged?170:0)+n*190)*speed,()=>f.say(label,'stat')));
+      else f.say(labels.join(' · '),'stat');
       f.face.classList.add('changing');setTimeout(()=>f.face.classList.remove('changing'),900*speed);
     }
     f.setST(st,instant?0:520*speed);f.setHP(hp,instant?0:520*speed);
     if(i&&b.landHP)f.chip('지형 HP +'+b.landHP,'land');
+    const support=record?.ground?.[i?'defense':'attack']??0;
+    if(support)f.chip('인접 지원 ST +'+support,'support');
+    if(!instant&&(support||i&&b.landHP||C.cards[items[i]]?.kind==='creature')){
+      const from=fx.spot(C.cards[items[i]]?.kind==='creature'?f.pocket:f.chips),to=fx.spot(f.face);
+      const colors=CepterBattleFx.palettes.gold;
+      fx.lightning([from.x,from.y],[to.x,to.y],colors,{life:.52,width:2,branches:2});
+      fx.ring(to.x,to.y,to.w*.68,colors[1],{life:.48,width:3,front:false});
+    }
   });
   const finish=()=>{
     if(stage.dataset.phase==='complete')return;
     fighters.forEach((f,i)=>{
       const final=b.settled?.forms?.[i]??b.finalForms?.[i];
-      if(final!=null&&final!==ids[i]){
-        const next=cardSeal(final);f.art.replaceWith(next);f.art=next;
-        f.name.textContent=C.cards[final].name;
-        f.setST(C.cards[final].st);
-      }
+      if(final!=null&&final!==f.form){f.show(final);f.setST(C.cards[final].st);}
       if(b.settled?.st?.[i]!=null)f.setST(b.settled.st[i]);
       f.setHP(b.settled?.hp?.[i]??b.finalHP[i]);f.settle();
       if(b.finalHP[i]===0&&!f.face.querySelector('.duel-pieces'))f.face.classList.add('defeated');
     });
-    status.textContent=b.lines.at(-1);stage.dataset.phase='complete';stage.querySelector('.battle-skip')?.remove();
+    updateClash();status.textContent=b.lines.at(-1);stage.dataset.phase='complete';stage.querySelector('.battle-skip')?.remove();
     const draw=b.finalHP.every(hp=>hp===0);
     const empty=!b.won&&!draw&&b.finalHP[1]===0;
     const outcome=draw?'양측 격파':b.won?'침략 승리':empty?'영지 비움':'수비 성공';
@@ -375,6 +554,7 @@ function renderBattle(center,state){
     fighters.forEach((f,i)=>{
       const sideWon=i===(b.won||empty?0:1);
       f.side.prepend(el('span',draw?'격파':sideWon?'승리':'패배','duel-verdict '+(sideWon&&!draw?'won':'')));
+      if(edition==='begins'&&sideWon&&!draw)f.face.append(el('span','WIN','duel-win-emblem'));
       f.side.classList.toggle('victor',sideWon&&!draw);f.side.classList.toggle('vanquished',draw||!sideWon);
       f.side.classList.remove('striking');
     });
@@ -382,6 +562,7 @@ function renderBattle(center,state){
       const banner=el('div',null,'duel-result '+kind+(involved&&!victory&&!draw?' lost':''));
       banner.append(el('b',outcome),el('span',draw?'영지가 비었습니다':b.won?'영지 점령':empty?'수비 크리처 격파':'영지를 지켜냈습니다'));
       banners.append(banner);setTimeout(()=>banner.remove(),2300);
+      if(phases)banner.animate([{transform:'perspective(700px) rotateX(-78deg) translateY(22px)',opacity:0},{transform:'perspective(700px) rotateX(8deg)',opacity:1,offset:.58},{transform:'none',opacity:1}],{duration:phases.result_plate.durationMs*speed,easing:'ease-out'});
       const winner=fighters.find(f=>f.side.classList.contains('victor'));
       if(winner)requestAnimationFrame(()=>{if(stage.isConnected)fx.triumph(fx.spot(winner.face),involved&&!victory?'#9ad0ff':'#ffd45c');});
     }
@@ -393,13 +574,13 @@ function renderBattle(center,state){
   if(!fx||!battleReplayDuration(b)){playEffect(b.strikes?.at(-1)?.effect||'hit');reveal(true);settle(true);finish();return;}
   stage.dataset.phase='replay';status.textContent='전투 준비';
   // A tap on the stage jumps to the result.
-  const skip=el('small','탭하면 결과로','battle-skip');stage.append(skip);
+  const skip=el('button','결과 보기','battle-skip');skip.type='button';stage.append(skip);
   stage.addEventListener('click',()=>{
     if(stage.dataset.phase!=='replay')return;
-    stage.dataset.skipped='1';skip.remove();fx.clear();
+    stage.dataset.skipped='1';skip.remove();fx.clear();fx.setRate(1);
     for(const animation of stage.getAnimations({subtree:true}))animation.cancel();
-    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit'))node.remove();
-    for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.settle();}
+    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art'))node.remove();
+    for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated');f.settle();}
     stage.classList.remove('finisher');
     reveal(true);settle(true);finish();
     // Whoever acts next, a computer or fast play, no longer waits for the replay.
@@ -410,9 +591,12 @@ function renderBattle(center,state){
     status.textContent=[...items.map(id=>C.cards[id]?.name),b.landHP?'지형 보너스 +'+b.landHP+' HP':''].filter(Boolean).join(' · ')||'아이템 없이 전투';
   });
   later(plan.stats,()=>{
-    settle(false);playEffect('gain');
+    settle(false);updateClash();playEffect('gain');
     for(const f of fighters){const at=fx.spot(f.face);fx.ring(at.x,at.y+at.h*.5,at.w*.7,'#ffe2a0',{squash:.3,width:3,life:.5,front:false});}
-    if(b.strikes[0]?.side===1)later(260*speed,()=>fighters[1].say('선제 공격','first'));
+    const first=b.strikes[0]?.side;
+    if(first!=null&&(record?.priorities?.[first]>0||!record?.priorities&&first===1)){
+      later((edition==='saga'?410:260)*speed,()=>fighters[first].say('선제 공격','first'));
+    }
   });
   const shake=(strength,ms)=>field.animate([{transform:'none'},{transform:'translate('+strength+'px,'+-strength*.7+'px)'},{transform:'translate('+-strength*.9+'px,'+strength*.6+'px)'},
     {transform:'translate('+strength*.5+'px,'+strength*.3+'px)'},{transform:'none'}],{duration:ms,easing:'ease-out'});
@@ -422,94 +606,131 @@ function renderBattle(center,state){
     const beat=plan.strikes[index],attacker=fighters[strike.side],defender=fighters[1-strike.side];
     const previous=b.strikes[index-1],before=beat.before;
     const fatal=strike.notes.some(note=>note.includes('즉사'));
-    const kind=fatal?'death':strike.scroll?'magic':attackMotion(ids[strike.side],items[strike.side]);
-    const ranged=battleRanged.includes(kind),stopped=['block','reflect','heal','miss'].includes(strike.effect);
+    const strikeForm=strike.form??ids[strike.side],strikeItem=Object.hasOwn(strike,'item')?strike.item:items[strike.side];
+    const choreo=motion.resolve(C,strikeForm,strikeItem,strike,fatal);
+    const kind=choreo.fx,ranged=choreo.motion.ranged,stopped=['block','reflect','heal','miss'].includes(strike.effect);
     const actionLabel=!previous?'선공':previous.side===strike.side?'연속 공격':'반격';
     later(beat.start,()=>{
-      status.textContent=actionLabel+' · '+C.cards[ids[strike.side]].name;
+      attacker.show(strikeForm);
+      status.textContent=actionLabel+' · '+C.cards[strikeForm].name;
+      if(choreo){
+        stage.dataset.motion=choreo.motionName;
+        stage.dataset.strikeCard=C.combo.key(C.cards[strikeForm]);
+        motion.cues(fx,attacker,choreo,'pre_strike',{first:index===0&&record?.priorities?.[strike.side]>0,
+          last:b.strikes[0]?.side!==strike.side&&record?.priorities?.[strike.side]===-1});
+        motion.cues(fx,attacker,choreo,'strike',{scroll:strike.scroll});
+        const at=fx.spot(attacker.face);
+        fx.ring(at.x,at.y,at.w*.65,motion.palette(kind,choreo.signature)[2],{width:2,life:.38,front:false});
+      }
       attacker.side.classList.add('striking');later(beat.length-80,()=>attacker.side.classList.remove('striking'));
       attacker.say(actionLabel,'turn');
-      fx.charge(fx.spot(attacker.face),kind,.34*speed);
-      playEffect('charge');
+      const at=fx.spot(attacker.face);
+      fx.charge(at,kind,.34*speed);
+      if(edition==='begins'&&strike.innateScroll&&choreo.triggers.some(trigger=>trigger.type==='forbidden_art')){
+        const seal=el('i',null,'duel-forbidden-art');seal.setAttribute('aria-hidden','true');
+        const sigil=el('span','금술 발동');sigil.style.left=at.x+'px';sigil.style.top=at.y+'px';seal.append(sigil);stage.append(seal);
+        const flash=seal.animate([{opacity:0},{opacity:1,offset:.24},{opacity:0}],{duration:690*speed});
+        flash.onfinish=flash.oncancel=()=>seal.remove();
+        playEffect('cast');
+      }
+      playEffect(choreo.sound.charge);
     });
     later(beat.start+220*speed,()=>{
-      const from=fx.spot(attacker.face),to=fx.spot(defender.face),dx=to.x-from.x,dy=to.y-from.y,lean=Math.sign(dx||1);
-      const move=(share,extra)=>'translate('+dx*share+'px,'+dy*share+'px) '+extra;
-      attacker.face.animate(ranged?[{transform:'none'},{transform:move(-.06,'scale(1.08) rotate('+lean*-6+'deg)'),offset:.3},{transform:move(.05,'scale(1.12) rotate('+lean*4+'deg)'),offset:.5},{transform:move(.02,'scale(1.04)'),offset:.7},{transform:'none'}]:
-        kind==='leap'?[{transform:'none'},{transform:move(-.05,'translateY(6%) scale(.94)'),offset:.2},{transform:move(.3,'translateY(-34%) scale(1.14) rotate('+lean*-8+'deg)'),offset:.4},{transform:move(.56,'scale(1.1) rotate('+lean*10+'deg)'),offset:.5},{transform:move(.5,'rotate('+lean*6+'deg)'),offset:.64},{transform:'none'}]:
-        kind==='crush'?[{transform:'none'},{transform:move(.1,'translateY(-20%) scale(1.2,.92)'),offset:.3},{transform:move(.52,'translateY(4%) scale(.94,1.14)'),offset:.5},{transform:move(.46,'scale(1.04)'),offset:.64},{transform:'none'}]:
-        [{transform:'none'},{transform:move(-.1,'rotate('+lean*-9+'deg) scale(1.03)'),offset:.24},{transform:move(.6,'rotate('+lean*11+'deg) scale(1.1)'),offset:.5},{transform:move(.52,'rotate('+lean*6+'deg) scale(1.06)'),offset:.64},{transform:'none'}],
-        {duration:800*speed,easing:'cubic-bezier(.3,.1,.3,1)'});
-      playEffect(battleSounds[kind]||'slash');
-      // The picture on the card springs at its opponent ahead of the card itself.
-      const spirit=attacker.art.cloneNode(true);spirit.alt='';spirit.className='duel-spirit';
-      const box=stage.getBoundingClientRect(),own=attacker.art.getBoundingClientRect();
-      Object.assign(spirit.style,{left:own.left-box.left+'px',top:own.top-box.top+'px',width:own.width+'px',height:own.height+'px'});
-      stage.append(spirit);
-      spirit.animate([{transform:'none',opacity:0},{transform:move(.25,'scale(1.12)'),opacity:.75,offset:.3},{transform:move(.92,'scale(1.3)'),opacity:.5,offset:.8},{transform:move(1,'scale(1.45)'),opacity:0}],
-        {duration:480*speed,easing:'cubic-bezier(.4,0,.8,.6)'}).onfinish=()=>spirit.remove();
-      const name=battlePropName(ids[strike.side],items[strike.side],kind);
-      if(name){
-        // Its weapon, or its limb, is swung across the struck card and lands on the beat of the blow.
-        const prop=battleProp(name),tall=to.h*1.2,thrust=['spear','fist','dagger'].includes(name);
-        Object.assign(prop.style,{height:tall+'px',width:tall/2+'px',left:to.x-lean*to.w*(thrust?1.25:.8)-tall/4+'px',top:to.y+to.h*(thrust?.05:.42)-tall*.95+'px'});
-        stage.append(prop);
-        const turn=degrees=>'rotate('+lean*degrees+'deg)',push=distance=>'translateX('+lean*distance*to.w+'px) ';
-        prop.animate(thrust?[{transform:push(-.5)+turn(90)+' scale(.8)',opacity:0},{transform:push(-.35)+turn(90),opacity:1,offset:.3},{transform:push(.75)+turn(90)+' scale(1.08)',opacity:1,offset:.55},
-            {transform:push(.6)+turn(90),opacity:1,offset:.72},{transform:push(.1)+turn(90),opacity:0}]:
-          [{transform:turn(-70)+' scale(.7)',opacity:0},{transform:turn(-100),opacity:1,offset:.28},{transform:turn(48)+' scale(1.06)',opacity:1,offset:.55},
-            {transform:turn(60),opacity:1,offset:.72},{transform:turn(66),opacity:0}],
-          {duration:727*speed,easing:'cubic-bezier(.5,0,.3,1)'}).onfinish=()=>prop.remove();
-      }
-      if(!ranged)later(160*speed,()=>fx.rush(from,to,kind));
-      else if(['ember','wave','gale'].includes(kind))later(140*speed,()=>fx.shot(from,to,kind,.26*speed));
+      const from=fx.spot(attacker.face),to=fx.spot(defender.face);
+      beat.animation=motion.runCardMotion(stage,attacker,choreo,from,to,speed);
+      playEffect(choreo.sound.cast||'slash');
+      animateBattleProp(stage,choreo,from,to,speed);
+      const shot=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
+      if(shot||choreo.propStyle==='shoot'){
+        const duration=shot?.speedMs||260;
+        later((400-duration)*speed,()=>fx.shot(from,to,kind,duration*speed/1000,shot,choreo.palette));
+      }else if(!ranged)later(150*speed,()=>fx.rush(from,to,kind));
     });
     later(beat.impact,()=>{
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
       if(strike.notes.length)status.textContent=strike.notes.join(' · ');
-      playEffect(strike.effect==='hit'?(strike.critical?'critical':'hit'):strike.effect==='miss'?'step':strike.effect||'hit');
+      playEffect(strike.effect==='hit'?(strike.critical?'critical':choreo.sound.impact||'hit'):strike.effect==='miss'?'step':strike.effect||'hit');
       if(strike.effect==='block'){fx.ward(at);defender.say('무효','ward');}
       else if(strike.effect==='reflect'){fx.reflect(at,source);defender.say('반사','ward');}
       else if(strike.effect==='heal'){fx.mend(at);defender.say('흡수','mend');}
       else if(strike.effect==='miss')attacker.say('빗나감','miss');
-      else fx.strike(kind,at,direction,kind==='magic'?CepterBattleFx.palettes[scrollTints[C.combo.key(C.cards[items[strike.side]]||{})]]:undefined);
+      else fx.strike(kind,at,direction,{palette:choreo.palette,secondaryFx:choreo.secondaryFx});
+      if(!stopped||edition==='ps1'&&strike.effect==='reflect'||edition==='revolt'&&strike.scroll&&strike.effect!=='miss'){
+        fx.editionImpact(edition,source,at,direction,strike);
+      }
+      if(choreo){
+        if(beat.animation?.playState==='running'&&strike.effect!=='miss'){
+          beat.animation.pause();
+          later(Math.min(160,(choreo.hitStopMs??choreo.motion.hitStopMs)+(beat.kills.some(Boolean)?35:0))*speed,()=>beat.animation.play());
+        }
+        motion.cues(fx,attacker,choreo,'on_hit',strike,later,speed);
+        motion.cues(fx,defender,styles[1-strike.side],'on_defend',strike,later,speed);
+        if(!stopped)for(const [n,delay] of choreo.hitRhythmMs.entries())if(delay>0)later(delay*speed,()=>{
+          const target=fx.spot(defender.face);
+          fx.star(target.x+(n%2-.5)*target.w*.42,target.y+(n-1)*9,target.w*.27,choreo.palette||motion.palette(kind,choreo.signature),{rays:7,life:.20});
+          playEffect(choreo.sound.impact||'hit');
+        });
+      }
+      if(strike.effect!=='miss')motion.applyCameraBeat(stage,field,choreo.camera,direction,speed,strike.critical);
+      const finisherMs=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0)?motion.slowFinisher(stage,fx,speed,later,theme?.finisherSlowMo):0;
       if(strike.critical){fx.critical(at);attacker.say('강타!','critical');}
       if(fatal)attacker.say('즉사','fatal');
       if(strike.notes.some(note=>note.includes('관통')))attacker.say('관통','pierce');
       fighters.forEach((f,i)=>{
         const lost=before[i]-strike.hp[i],target=i===1-strike.side;
         if(lost>0){
-          const dies=beat.kills[i],weight=Math.min(2,lost/30)+(strike.critical?.5:0)+(dies?.4:0),heavy=weight>=1||dies,spot=fx.spot(f.face);
+          const dies=beat.kills[i],mass={light:-.14,medium:0,heavy:.18}[choreo?.weight]||0;
+          const weight=Math.max(.15,Math.min(2,lost/30)+mass)+(strike.critical?.5:0)+(dies?.4:0),heavy=weight>=1||dies,spot=fx.spot(f.face);
           f.setHP(strike.hp[i],(dies?240:420)*speed);
           const push=target?direction:-direction;
           f.face.animate([{filter:'brightness(3) saturate(.3)',transform:'none'},{filter:'brightness(1.6)',transform:'translate('+push*(6+weight*5)+'%,'+-weight*2+'%) rotate('+push*(3+weight*3)+'deg)',offset:.22},
             {filter:'none',transform:'translate('+push*-3+'%,0) rotate('+push*-2+'deg)',offset:.55},{filter:'none',transform:'none'}],{duration:(360+weight*90)*speed,easing:'ease-out'});
           fx.impact(spot,target&&!stopped?kind:'reflect',weight);
-          // Lighter blows land once for every ten points of damage.
-          if(target&&!stopped&&['volley','ember','wave','magic'].includes(kind)){
-            const hits=Math.min(7,Math.ceil(lost/10));
-            for(let n=1;n<hits;n++)later(n*70*speed,()=>fx.star(spot.x+(Math.random()-.5)*spot.w*.7,spot.y+(Math.random()-.5)*spot.h*.7,spot.w*.3,CepterBattleFx.palettes[kind],{rays:6,life:.2}));
-          }
-          shake(heavy?9:5,heavy?340:230);flash(heavy);
+          flash(heavy);
           number(f,'−'+lost,(heavy?'heavy ':'')+(strike.critical&&target?'critical':''));
           if(!dies){f.scar.classList.add('shown');battleScar(f.scar,target&&!stopped?kind:'crush',Math.min(1,weight));}
         }else if(lost<0){number(f,'+'+-lost,'heal');fx.mend(fx.spot(f.face));f.setHP(strike.hp[i],420*speed);}
-        if(beat.kills[i]){
+        if(beat.kills[i]&&(!choreo||b.finalHP[i]===0)){
           // The stage holds its breath on the blow that ends the fight.
-          const ending=target&&!stopped?battleEndings[kind]||'shatter':strike.notes.some(note=>note.includes('독'))?'ripple':'shatter';
+          const ending=target&&!stopped?choreo.ending||'shatter':strike.notes.some(note=>note.includes('독'))?'ripple':'shatter';
           stage.classList.add('finisher');
           const focus=el('i',null,'duel-focus');stage.append(focus);
-          later(300*speed,()=>{
+          later(finisherMs*speed,()=>{
             stage.classList.remove('finisher');focus.remove();
             const spot=fx.spot(f.face),palettes=CepterBattleFx.palettes;
+            f.face.animate(motion.frames({keyframes:phases.defeat_or_retreat.ps2TumbleKeyframes},{away:i?1:-1}),{duration:phases.defeat_or_retreat.durationMs*speed,easing:'ease-in'});
             battleDestroy(f,ending,i?1:-1,speed);
+            if(edition==='ps1')fx.particles(spot.x,spot.y,{count:24,shape:'shard',colors:['#fff','#8cfbff','#b797ff'],gravity:540,speed:[90,340],size:[3,8]});
             fx.shatter(spot,ending==='burn'?palettes.ember:ending==='void'?palettes.death:ending==='fade'?palettes.magic:palettes.ash);
             playEffect('shatter');shake(11,420);flash(true);
             f.say('격파','fallen');
           });
         }
       });
+      updateClash();
     });
+  });
+  if(motion&&record)later(plan.endEffects,()=>{
+    const notes=b.lines.slice(record.endLines,-1);
+    if(notes.length)status.textContent=notes.join(' · ');
+    fighters.forEach((fighter,i)=>{
+      const name=C.cards[initialIds[i]].name, gear=C.cards[items[i]]?.name;
+      const personal=notes.filter(note=>note.startsWith(name)||gear&&note.startsWith(gear)||note.startsWith('재생')&&b.finalHP[i]>(b.strikes.at(-1)?.hp[i]??b.startHP[i]));
+      const event={notes:personal};
+      motion.cues(fx,fighter,styles[i],'battle_end',event,later,speed);
+      motion.cues(fx,fighter,styles[i],'on_death',event,later,speed);
+      const prior=b.strikes.at(-1)?.hp[i]??b.startHP[i];
+      if(prior>0&&b.finalHP[i]===0){
+        const at=fx.spot(fighter.face);
+        battleDestroy(fighter,personal.some(note=>/자괴|자폭|폭발/.test(note))?'burn':'shatter',i?1:-1,speed);
+        fx.shatter(at,CepterBattleFx.palettes.ash);
+      }
+    });
+  });
+  if(plan.hasRetreat)later(plan.retreat,()=>{
+    const f=fighters[0];f.say('후퇴','stat');
+    const retreat=f.face.animate(phases.defeat_or_retreat.retreatKeyframes,{duration:phases.defeat_or_retreat.durationMs*speed,easing:'ease-in',fill:'forwards'});
+    retreat.onfinish=()=>{f.face.classList.add('retreated');retreat.cancel();};
   });
   later(plan.end,finish);
 }

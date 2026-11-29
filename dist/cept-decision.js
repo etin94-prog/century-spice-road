@@ -178,6 +178,8 @@ function openTurnPicker(entries,title,preferred=-1){
   const list=el('div',null,'turn-picker-cards');
   if(!entries.some(entry=>C.cards[entry.id]))list.classList.add('turn-picker-options');
   const detail=el('p',null,'turn-picker-detail');
+  const equipped=entries.some(entry=>entry.action[0]==='equip');
+  const forecast=equipped?battleForecastPanel(s):null;
   let selected;
   const actorSeat=s.players[C.actor(s)];
   const confirm=btn('확정',()=>commit(selected?.blocked?null:selected?.action),'primary');
@@ -185,7 +187,9 @@ function openTurnPicker(entries,title,preferred=-1){
   const options=entries.map(entry=>{
     const card=C.cards[entry.id];
     const choose=()=>{
-      selected=entry;for(const item of list.children)item.setAttribute('aria-pressed',String(item===option));
+      selected=entry;
+      if(forecast&&sheetCurrent())paintBattleForecast(forecast,s,entry.blocked?null:entry.id);
+      for(const item of list.children)item.setAttribute('aria-pressed',String(item===option));
       const outcome=actorSeat?decisionText(entry.action,actorSeat):'';
       detail.replaceChildren();
       if(card||!outcome)detail.append(el('span',card?cardSummary(card):entry.label));
@@ -202,6 +206,10 @@ function openTurnPicker(entries,title,preferred=-1){
       choose();
     },card?'turn-picker-card':'turn-picker-action');
     option.setAttribute('aria-pressed','false');
+    if(forecast&&!entry.blocked){
+      const peek=()=>{if(sheetCurrent())paintBattleForecast(forecast,s,entry.id);};
+      option.addEventListener('focus',peek);option.addEventListener('pointerenter',peek);
+    }
     if(card){
       const art=cardSeal(entry.id);art.alt='';option.prepend(art);
       const kind=entry.action[0],noExtraCost=['runeCard','lemuresCard','circleCast','replaceCard','intrusionCard','metamorphCard','forgeCard'].includes(kind)||['begins','3ds'].includes(C.edition)&&['stealCard','reformCard','poisonBookCard'].includes(kind);
@@ -222,7 +230,7 @@ function openTurnPicker(entries,title,preferred=-1){
       dialog.append(target);
     }
   }
-  dialog.append(list,detail,confirm);
+  dialog.append(list,...(forecast?[forecast]:[]),detail,confirm);
   // The sheet can be set aside to read the map, tiles and creatures included, and taken up again.
   dialog.querySelector('h2').after(btn('지도 보기',()=>{
     if(!sheetCurrent()){dialog.close();return;}
@@ -329,6 +337,10 @@ function commandGroup(group,p,controls){
     for(const action of group){
       const button=btn('',()=>act(action),['roll','continue'].includes(kind)?'primary':'');
       button.dataset.action=kind;
+      if(kind==='equip'||kind==='bare'){
+        const preview=()=>previewBattleEquipment(kind==='equip'?p.hand[action[1]]:null);
+        button.addEventListener('focus',preview);button.addEventListener('pointerenter',preview);
+      }
       button.append(el('span',single?(action.length>1?label+' · '+opts(action,p):label):opts(action,p)));
       const outcome=decisionText(action,p);
       if(outcome)button.append(el('small',outcome,'decision-preview'));
