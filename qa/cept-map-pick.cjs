@@ -20,7 +20,9 @@ const {chromium}=require('playwright');
         const p=s.players[0],lands=s.tiles.flatMap((t,i)=>typeof t.type==='number'?[i]:[]);
         const beasts=C.cards.flatMap((c,i)=>c&&!c.unlisted&&!c.catalogOnly&&c.kind==='creature'&&!c.stationary&&!c.ban?.length?[i]:[]);
         lands.slice(0,6).forEach((n,k)=>Object.assign(s.tiles[n],{owner:k<4?0:1,level:1,unit:{id:beasts[k],hp:C.cards[beasts[k]].hp}}));
-        p.pos=s.tiles.findIndex(t=>t.type==='성');p.cash=5000;s.turn=0;s.phase='land';s.die=3;pending=false;inspect=-1;render();setActionMenu(false);
+        p.pos=s.tiles.findIndex(t=>t.type==='성');p.cash=5000;
+        // A creature in hand, so the land can also be exchanged; a random opening hand may have none.
+        p.hand=[beasts[6],...p.hand.filter(id=>C.cards[id].kind!=='creature')].slice(0,6);s.turn=0;s.phase='land';s.die=3;pending=false;inspect=-1;render();setActionMenu(false);
         const root=document.getElementById('map'),marked=[...root.children].flatMap((n,i)=>n.classList.contains('commandable')?[i]:[]);
         const moving=C.choices(s).filter(a=>a[0]==='transfer');
         return {mine:lands.slice(0,4),marked,plates:root.querySelectorAll('.command-mark').length,from:moving[0]?.[1],to:moving[0]?.[2],picking:root.classList.contains('picking')};

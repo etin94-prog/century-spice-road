@@ -120,6 +120,17 @@ let menuState={game:null,key:'',open:false};
 // commands, and a creature's move is aimed by tapping where it should go.
 const territoryKinds=['level','element','exchange','transfer','ability','totem'];
 let landCommands=new Map(),landMoves=new Map(),moveSource=-1;
+// Letters for the forts or gates of the board, lit once the cepter has passed them this lap.
+function checkpointMarks(seat){
+  const m=C.board(s),points=m.checkpoints||m.forts||[];
+  if(!points.length)return null;
+  const row=el('span',null,'seat-forts'),p=s.players[seat];
+  const letter=at=>{const name=String(m.gateNames?.[m.gates?.[at]]||s.tiles[at]?.type||'');
+    return /북/.test(name)?'N':/남/.test(name)?'S':/동/.test(name)?'E':/서/.test(name)?'W':/해/.test(name)?'☀':/달/.test(name)?'☾':/별/.test(name)?'★':/산/.test(name)?'▲':'◆';};
+  for(const at of points){const mark=el('i',letter(at));if(p.flags.includes(at))mark.className='on';row.append(mark);}
+  row.setAttribute('aria-label','요새 '+p.flags.filter(at=>points.includes(at)).length+'/'+points.length);
+  return row;
+}
 function setActionMenu(open){
   menuState.open=open;
   actionToggle.setAttribute('aria-expanded',String(open));
@@ -716,7 +727,10 @@ function settleHand(root,selector,before,steady,discarding){
       node.animate([{transform:'translateY(70%) scale(.8)',opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.3,1)'});
     }
   }
-  const gone=[...before].filter(([key])=>!now.has(key)&&!handFlown.delete(key));
+  // A card that flew to the board is not shown leaving again. With two copies of a card in hand the one that stays
+  // takes the first place key, so the flown card is matched by its card rather than by its exact key.
+  const flownCard=key=>{const card=key.split(':')[0];for(const flown of handFlown)if(flown.split(':')[0]===card){handFlown.delete(flown);return true;}return false;};
+  const gone=[...before].filter(([key])=>!now.has(key)&&!flownCard(key));
   if(!gone.length||gone.length>2)return;
   // The card that left is shown once more where it lay: played, it rises and brightens; discarded, it falls away.
   const frame=viewport.getBoundingClientRect();
@@ -732,6 +746,92 @@ function settleHand(root,selector,before,steady,discarding){
     motion.onfinish=motion.oncancel=()=>ghost.remove();
   }
 }
+// The remaining steps of a move, in the top-left corner: it comes there from the middle where the dice stopped,
+// and counts down as the cepter walks.
+function stepCounter(total){
+  if(total<1)return null;
+  document.querySelector('.step-counter')?.remove();
+  const box=el('div',null,'step-counter'),value=el('b',String(total));box.setAttribute('role','status');box.setAttribute('aria-label','남은 이동 '+total+'칸');
+  box.append(el('i','남은 이동'),value);viewport.append(box);
+  if(!calmMotion()){
+    const frame=viewport.getBoundingClientRect(),own=box.getBoundingClientRect();
+    box.animate([{transform:'translate('+(frame.width/2-own.left+frame.left-own.width/2)+'px,'+(frame.height*.42-own.top+frame.top)+'px) scale(2.2)',opacity:.2},
+      {transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.8,.3,1)'});
+  }
+  return {
+    set(n){value.textContent=String(n);box.setAttribute('aria-label','남은 이동 '+n+'칸');if(!calmMotion())value.animate([{transform:'scale(1.5)',color:'#fff'},{transform:'none'}],{duration:260,easing:'ease-out'});},
+    done(){if(calmMotion()){box.remove();return;}const fade=box.animate([{opacity:1},{opacity:0,transform:'translateY(-30%)'}],{duration:320,delay:180,fill:'forwards'});fade.onfinish=fade.oncancel=()=>box.remove();}
+  };
+}
+// The hand of the cepter whose turn it is rises into view as the turn begins: the reader's own at the foot of the
+// screen, another cepter's in its row on the right.
+let turnRaised={game:null,key:''};
+function raiseTurnHand(mine){
+  if(!s||pending||s.battle||s.phase==='over')return;
+  const key=s.round+':'+s.turn;
+  if(turnRaised.game===s&&turnRaised.key===key)return;
+  const fresh=turnRaised.game===s;turnRaised={game:s,key};
+  if(!fresh||calmMotion())return;
+  // A card on its way in from a draw is left to its flight.
+  const rows=(s.turn===mine?[...handPeek.querySelectorAll('.peek-card')]:[...handRail.querySelectorAll('.rail-row[data-seat="'+s.turn+'"] .rail-card')]).filter(card=>!card.classList.contains('arriving'));
+  rows.forEach((card,n)=>card.animate([{transform:'translateY(110%)',opacity:0},{transform:'translateY(-8%)',opacity:1,offset:.7},{transform:'none',opacity:1}],
+    {duration:420,delay:n*45,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'}));
+  if(s.turn!==mine)handRail.querySelector('.rail-row[data-seat="'+s.turn+'"]')?.animate([{transform:'translateX(30%)',opacity:.3},{transform:'none',opacity:1}],{duration:360,easing:'cubic-bezier(.2,.8,.3,1)'});
+}
+// The discard step, as on the original: the hand is raised, a tap lifts a card, and a second button discards it.
+let discardPick=-1;
+const discardBar=el('div',null,'discard-bar');discardBar.hidden=true;discardBar.setAttribute('role','status');viewport.append(discardBar);
+function paintDiscardBar(owner,choices){
+  discardBar.replaceChildren();discardBar.hidden=!owner;
+  if(!owner)return;
+  const over=owner.hand.length-6,picked=discardPick>=0?C.cards[owner.hand[discardPick]]:null;
+  const text=el('span');text.append(el('b','손패 '+owner.hand.length+'장'),' · '+(picked?picked.name:'버릴 카드를 고르세요')+(over>1&&!picked?' ('+over+'장)':''));
+  discardBar.append(text);
+  if(picked){
+    const action=choices.find(a=>a[0]==='discard'&&a[1]===discardPick);
+    const go=btn('버리기',()=>{const pick=discardPick;discardPick=-1;act(action||['discard',pick]);},'primary');go.dataset.discard='confirm';
+    discardBar.append(go);
+  }
+}
+// When a creature is set on a land and a chain of lands grows, an Info panel says so beside that land, as on the original.
+let chainSeen={game:null,counts:new Map()};
+function chainCountsNow(){
+  const counts=new Map();
+  s.tiles.forEach((t,n)=>{if(t.owner<0||typeof t.type!=='number')return;const links=C.chain(s,t);if(links<2)return;
+    const key=[s.teams?.[t.owner]??t.owner,t.area??0,C.chainName(s,t)].join('/');
+    if(!counts.has(key)||counts.get(key).links<links)counts.set(key,{links,tiles:[]});counts.get(key).tiles.push(n);});
+  return counts;
+}
+function areaName(area){
+  const m=C.board(s);if((m.areaCount||1)<2)return '';
+  const spot=n=>{const [r,c]=m.position[n];return m.stage?[r,c]:[c-r,r+c];};
+  const all=s.tiles.map((_,n)=>spot(n)),mine=all.filter((_,n)=>s.tiles[n].area===area);
+  const mid=list=>[list.reduce((a,p)=>a+p[0],0)/list.length,list.reduce((a,p)=>a+p[1],0)/list.length];
+  const [cx,cy]=mid(all),[ax,ay]=mid(mine),dx=ax-cx,dy=ay-cy;
+  return (Math.abs(dx)>Math.abs(dy)?(dx>0?'동쪽':'서쪽'):(dy>0?'남쪽':'북쪽'))+'영역';
+}
+function presentChainInfo(){
+  if(!s||s.battle||pending||mapPlayback||activeWalk)return;
+  const now=chainCountsNow(),before=chainSeen.game===s?chainSeen.counts:null;
+  chainSeen={game:s,counts:now};
+  if(!before)return;
+  let grown=null;
+  for(const [key,group] of now)if(group.links>(before.get(key)?.links||0)&&(!grown||group.links>grown.links))grown={key,...group};
+  if(!grown)return;
+  document.querySelector('.chain-info')?.remove();
+  const at=grown.tiles.includes(s.players[s.turn].pos)?s.players[s.turn].pos:grown.tiles.at(-1),tile=$('map').children[at],t=s.tiles[at];
+  if(!tile)return;
+  const owner=s.teams?String.fromCharCode(65+s.teams[t.owner])+'팀':s.players[t.owner].name.split(' · ')[0];
+  const glyph={0:'🔥',1:'💧',2:'🌿',3:'🌪'}[t.type]||'◆';
+  const info=el('div',null,'chain-info');info.setAttribute('role','status');info.style.setProperty('--seat',colors[t.owner]);
+  info.append(el('small','Info.'),el('b',owner),el('span',(areaName(t.area)||C.chainName(s,t)+' 속성')+' '+glyph),el('strong',grown.links+'연쇄입니다'));
+  info.style.left=(tile.offsetLeft)+'px';info.style.top=(tile.offsetTop)+'px';
+  $('map').append(info);
+  for(const n of grown.tiles){const lit=$('map').children[n];lit?.classList.remove('chain-lit');void lit?.offsetWidth;lit?.classList.add('chain-lit');}
+  playEffect('gain');
+  const game=s;
+  setTimeout(()=>{info.remove();if(s===game&&!mapPlayback&&!activeWalk)render();},calmMotion()?1800:Math.round(2400*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)));
+}
 function presentDraw(mine){
   const draw=s.drawEvent,owner=draw&&s.players[draw.seat];
   if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence){
@@ -739,6 +839,8 @@ function presentDraw(mine){
     if(drawFlight&&!drawFlight.landed&&drawFlight.show.isConnected)holdDrawnCards(drawFlight.count,drawFlight.seat);
     return;
   }
+  // The Info panel of a chain that has just grown is read first; the draw follows when it closes.
+  if(document.querySelector('.chain-info'))return;
   seenDraw={game:s,sequence:draw.sequence};
   document.querySelector('.draw-show')?.remove();drawFlight=null;
   if(!owner||s.turn!==draw.seat||owner.hand.length!==draw.hand||!['spell','discard'].includes(s.phase)||s.battle)return;
@@ -761,12 +863,9 @@ function presentDraw(mine){
   show.append(stage,note);viewport.append(show);
   const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
   holdDrawnCards(ids.length,draw.seat);
-  // The card comes out of the cepter's own plate at the top of the screen.
-  const plate=document.querySelector('#seats [data-hud-seat="'+draw.seat+'"]')?.getBoundingClientRect(),stand=row.getBoundingClientRect();
-  if(plate?.width&&stand.width){
-    show.style.setProperty('--from-x',(plate.left+plate.width/2-stand.left-stand.width/2)+'px');
-    show.style.setProperty('--from-y',(plate.top+plate.height/2-stand.top-stand.height/2)+'px');
-  }
+  // The card slides in from the left edge of the screen, as it is dealt in the original.
+  const stand=row.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
+  if(stand.width){show.style.setProperty('--from-x',(frame.left-stand.right-12)+'px');show.style.setProperty('--from-y','0px');}
   playEffect('card');
   let left=false;
   const leave=()=>{
@@ -1256,10 +1355,12 @@ function map(){
 }
 function stopWalk(){
   if(!activeWalk)return;
-  const {sprite,pawn,animation}=activeWalk;
+  const {sprite,pawn,animation,counter}=activeWalk;
+  counter?.done();
   activeWalk=null;
   animation?.cancel();
   sprite.remove();
+  $('game').classList.remove('walking');
   if(pawn)pawn.style.visibility='';
   $('game').inert=false;
 }
@@ -1271,7 +1372,8 @@ async function walkPath(move){
   sprite.alt='';sprite.src='art/cept-walk-'+move.seat+'.webp';
   const walk={sprite,pawn,animation:null,seat:move.seat};
   activeWalk=walk;
-  $('game').inert=true;
+  $('game').inert=true;$('game').classList.add('walking');
+  const counter=stepCounter(move.path.length-1);walk.counter=counter;
   try{
     await sprite.decode();
     if(activeWalk!==walk)return;
@@ -1303,6 +1405,7 @@ async function walkPath(move){
       from.classList.remove('current-step');
       to.classList.add('current-step');
       walk.animation.cancel();
+      counter?.set(move.path.length-1-step);
     }
   }catch{/* A cancelled walk or missing sprite falls back to the current board. */}
   finally{if(activeWalk===walk){stopWalk();render();}}
@@ -1369,6 +1472,9 @@ function render(){
     box.append(figure(j,v.name),name,cash,el('span',(s.teams?'팀 총 ':'총 ')+wealth+'G','seat-wealth'));
     if(wealth>=s.target)box.append(el('small','성 귀환 시 승리','castle-goal'));
     const symbols=v.symbols.reduce((a,b)=>a+b,0);if(symbols)box.append(el('small',(C.board(s).gemStore?'속성석 ':'호부 ')+symbols));
+    // The original's score panel: a rank in the cepter's colour and a letter for every fort or gate passed this lap.
+    const rank=el('i',String(1+s.players.filter((_,k)=>C.total(s,k)>wealth).length),'seat-rank');box.prepend(rank);
+    const marks=checkpointMarks(j);if(marks)box.append(marks);
     return box;
   }));
   if($('seatDialog').open)seatSummary(Number($('seatDialog').dataset.seat));
@@ -1458,8 +1564,9 @@ function render(){
     const routeOnMap=choices.some(([kind])=>kind==='route'||kind==='direction');
     // Any choice of a land is made on the map; the list stays one tap away.
     const landOnMap=choices.some(([kind])=>['targetLand','secretLand','abilityLand','teleTo'].includes(kind));
-    menuState={game:s,key:menuKey,open:!optional&&!specialOnMap&&!spellOnMap&&!towerOnMap&&!secretOnMap&&!routeOnMap&&!landOnMap&&!selectingTerritoryMove()};
-    if(landOnMap)handPanel.open=false;
+    const discardOnHand=s.phase==='discard'&&choices.some(([kind])=>kind==='discard');
+    menuState={game:s,key:menuKey,open:!optional&&!specialOnMap&&!spellOnMap&&!towerOnMap&&!secretOnMap&&!routeOnMap&&!landOnMap&&!discardOnHand&&!selectingTerritoryMove()};
+    if(landOnMap||discardOnHand)handPanel.open=false;
     if(routeOnMap)handPanel.open=false;
     if(towerOnMap&&choices.length)handPanel.open=s.phase==='towerDeploy';
     if(spellOnMap||specialOnMap)handPanel.open=false;
@@ -1527,15 +1634,25 @@ function render(){
   if(owner&&typeof showHandCombos==='function')showHandCombos(hand,owner.hand);
   // The closed hand still shows the top of every card along the bottom edge; a tap opens the tray on that card.
   handPeek.replaceChildren();placeCount.clear();
+  // Over the limit, the card to discard is chosen in the hand itself, as on the original.
+  const discardHere=local&&s.phase==='discard'&&owner&&shownSeat===C.actor(s)&&!pending&&choices.some(a=>a[0]==='discard');
+  if(!discardHere)discardPick=-1;else if(discardPick>=owner.hand.length)discardPick=-1;
+  handPeek.classList.toggle('discarding',!!discardHere);
+  paintDiscardBar(discardHere?owner:null,choices);
   if(owner&&watchSeat!=null&&!s.battle)handPeek.append(el('span',owner.name,'peek-owner'));
   if(owner&&!s.battle)owner.hand.forEach((id,j)=>{
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
-    const card=btn('',()=>{focusCard=j;handPanel.open=true;render();},'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)?' unusable':''));
+    const card=btn('',()=>{
+      if(discardHere){discardPick=discardPick===j?-1:j;render();return;}
+      focusCard=j;handPanel.open=true;render();
+    },'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)&&!discardHere?' unusable':'')+(discardHere&&discardPick===j?' picked':''));
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);handPeek.append(card);
   });
   paintHandRail(shownSeat,openSeat);
+  presentChainInfo();
   presentDraw(shownSeat);
+  raiseTurnHand(shownSeat);
   settleHand(hand,'.card',trayPlaces,steadyHand,discarding);settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
   // Another cepter's hand slides up into view when the strip changes hands.
   if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
@@ -1572,5 +1689,5 @@ function render(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0));
+  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(document.querySelector('.chain-info')?(fastPlay?1200:paced(2200)):0));
 }

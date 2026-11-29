@@ -536,7 +536,7 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .draw-show{position:absolute;z-index:18;left:50%;top:calc(var(--hud-height) + 50px);translate:-50% 0;box-sizing:border-box;width:min(96%,25rem);display:grid;gap:6px;pointer-events:none;animation:draw-enter .5s cubic-bezier(.2,.8,.3,1) both}
 .draw-stage{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start;gap:8px}
 .draw-cards{display:flex;gap:6px;perspective:700px;min-width:0;filter:drop-shadow(0 10px 18px #000c)}
-.draw-card{position:relative;flex:1 1 0;min-width:0;aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn .75s cubic-bezier(.3,.7,.3,1) both}
+.draw-card{position:relative;flex:1 1 0;min-width:0;aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn .9s cubic-bezier(.25,.75,.3,1) both}
 .draw-card>*{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .draw-card>.card-face{object-fit:contain;box-shadow:0 0 0 2px #d6b874,0 0 22px 4px #ffd98a88}
 .draw-back{box-sizing:border-box;transform:rotateY(180deg);border:2px solid #d6b874;background:radial-gradient(circle at 50% 50%,#e6c47a 0 10%,#0000 11%),radial-gradient(circle at 50% 50%,#0000 0 21%,#d6b87488 22% 24%,#0000 25%),repeating-conic-gradient(from 45deg,#5a3d5c 0 25%,#3d2a44 0 50%) 50%/18px 18px}
@@ -546,9 +546,9 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .draw-show.other{width:min(84%,21rem);top:calc(var(--hud-height) + 118px)}
 .draw-show.leaving :is(.card-info,p){opacity:0;transition:opacity .25s}
 @keyframes draw-enter{from{opacity:0}}
-@keyframes draw-turn{0%{transform:translate(var(--from-x,0),var(--from-y,-60%)) rotateY(180deg) scale(.16);opacity:0}12%{opacity:1}48%{transform:translate(0,-4%) rotateY(180deg) scale(1.05);opacity:1;animation-timing-function:cubic-bezier(.45,0,.55,1)}100%{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes draw-turn{0%{transform:translate(var(--from-x,-120vw),var(--from-y,0)) rotateY(180deg) rotate(-7deg) scale(.94);opacity:1}52%{transform:translate(0,-3%) rotateY(180deg) rotate(1deg) scale(1.04);opacity:1;animation-timing-function:cubic-bezier(.45,0,.55,1)}100%{transform:rotateY(0) scale(1);opacity:1}}
 /* The card is flat while it fades in, so its two sides are swapped by hand as it passes edge-on. */
-.draw-card>.card-face{animation:draw-face .75s cubic-bezier(.3,.7,.3,1) both}.draw-card>.draw-back{backface-visibility:visible;-webkit-backface-visibility:visible;animation:draw-backside .75s cubic-bezier(.3,.7,.3,1) both}
+.draw-card>.card-face{animation:draw-face .9s cubic-bezier(.25,.75,.3,1) both}.draw-card>.draw-back{backface-visibility:visible;-webkit-backface-visibility:visible;animation:draw-backside .9s cubic-bezier(.25,.75,.3,1) both}
 @keyframes draw-face{0%,73.9%{opacity:0}74%,100%{opacity:1}}@keyframes draw-backside{0%,73.9%{opacity:1}74%,100%{opacity:0}}
 @keyframes draw-panel{from{opacity:0;transform:translateX(12px)}}
 @media(prefers-reduced-motion:reduce){.draw-show,.draw-card,.draw-card>*,.draw-show .card-info,.draw-show>p{animation:none}.draw-card>.draw-back{display:none}}
@@ -738,3 +738,40 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #map .tile .summon-glow{position:absolute;left:50%;top:50%;z-index:1;width:150%;aspect-ratio:2;translate:-50% -50%;border-radius:50%;pointer-events:none;border:2px solid #fff0b8;box-shadow:0 0 14px 3px #ffd98a;animation:summon-glow .7s ease-out both}
 @keyframes summon-glow{from{transform:scale(.15);opacity:1}to{transform:scale(1);opacity:0}}
 @media(prefers-reduced-motion:reduce){#map .tile .summon-glow{display:none}}
+/* The score panel: a rank in each cepter's colour and the forts or gates passed this lap. */
+#game #seats .seat{position:relative}
+#game #seats .seat-rank{position:absolute;right:3px;bottom:4px;z-index:1;display:grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--color);color:#111;font:900 11px/1 system-ui;font-style:normal;box-shadow:0 0 0 1.5px #0009,inset 0 -2px 0 #0003}
+#game #seats .seat-forts{position:absolute;right:3px;top:3px;display:flex;gap:1px}
+#game #seats .seat-forts i{font:800 8.5px/1.2 system-ui;font-style:normal;padding:0 2px;border-radius:2px;color:#ffffff40;background:#0005}
+#game #seats .seat-forts i.on{color:#1b1406;background:#ffe39e}
+/* The hand at the foot of the screen shows whole cards, larger, as on the original. */
+#game .hand-peek{left:6px;height:auto;max-height:calc(var(--peek-card-height,94px) + 14px + env(safe-area-inset-bottom));align-items:flex-end;padding:10px 4px calc(4px + env(safe-area-inset-bottom)) 14px;overflow:visible;justify-content:center}
+#game .hand-peek .peek-card{flex:0 1 86px;width:auto;min-width:22px;max-width:86px;height:auto;aspect-ratio:4/5;margin-left:-10px;transition:translate .18s ease-out}
+#game .hand-peek .peek-card img{object-fit:cover;object-position:center;border-radius:6px;box-shadow:0 0 0 1px #cdb07a,0 4px 8px #000b}
+@container(max-width:400px){#game .hand-peek{height:auto}#game .hand-peek .peek-card{width:auto;height:auto;flex-basis:76px;max-width:76px;margin-left:-12px}}
+@media(orientation:landscape) and (max-height:520px){#game .hand-peek .peek-card{flex-basis:62px;max-width:62px}}
+/* Choosing the card to discard: the hand is raised, the chosen card lifts, and the bar above it discards it. */
+#game .hand-peek.discarding{z-index:8;padding-top:26px;background:linear-gradient(transparent,#0b0e15cc 40%)}
+#game .hand-peek.discarding .peek-card{flex-basis:80px;max-width:80px}
+#game .hand-peek.discarding .peek-card.picked{translate:0 -18px}
+#game .hand-peek.discarding .peek-card.picked img{box-shadow:0 0 0 3px #ff8f6a,0 0 16px #ff8f6aaa}
+#game .hand-peek.discarding .peek-card:not(.picked) img{filter:none}
+.discard-bar{position:absolute;z-index:9;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));translate:-50% 0;box-sizing:border-box;width:max-content;max-width:calc(100% - 16px);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border:2px solid #5d7480;border-radius:10px;background:linear-gradient(160deg,#efe2b4,#d9c68c);color:#1c160c;font-size:13px;box-shadow:0 4px 12px #000a}
+.discard-bar b{color:#a8281c}.discard-bar button{min-height:40px;min-width:64px;font-weight:800}
+.discard-bar[hidden]{display:none}
+/* While the dice turn and the cepter walks, the panels step aside; the steps left count down in the corner. */
+#game:is(.rolling,.walking) :is(.atlas #center,.story-bark,.hand-rail,.pick-banner,.chain-info,.match-actions.action-menu,#matchActionsToggle,#mapRoll,.land-peek){visibility:hidden}
+.step-counter{position:absolute;z-index:7;left:8px;top:calc(var(--hud-height) + 44px);display:grid;justify-items:center;gap:0;min-width:58px;padding:4px 8px 6px;border:2px solid #e0bc76;border-radius:12px;background:linear-gradient(#2a2233f2,#151019f2);box-shadow:0 4px 12px #000a;pointer-events:none}
+.step-counter i{font:800 9.5px/1.2 system-ui;font-style:normal;letter-spacing:.08em;color:#e0c78e}
+.step-counter b{font:900 30px/1 Georgia,serif;color:#fff2c4;text-shadow:0 2px 0 #6b3510,0 0 12px #ffcf7a}
+/* The Info panel that names a chain of lands as it grows. */
+.chain-info{position:absolute;z-index:30;display:grid;justify-items:center;gap:1px;min-width:9.5em;padding:4px 14px 7px;translate:-50% calc(-100% - 18px);border:3px solid #6a7e84;border-radius:6px;
+  background:linear-gradient(160deg,#f1e4bc,#d8c48e);color:#22180c;box-shadow:0 6px 14px #000a;pointer-events:none;font-size:calc(var(--label,1px) * 13);animation:chain-info .42s cubic-bezier(.2,.9,.3,1.3) both}
+.chain-info small{justify-self:start;font:italic 700 calc(var(--label,1px) * 10)/1.2 Georgia,serif;color:#3a4a54}
+.chain-info b{font:800 calc(var(--label,1px) * 14)/1.3 system-ui;color:#1b130a}
+.chain-info span{font-weight:700}
+.chain-info strong{font:900 calc(var(--label,1px) * 15)/1.3 system-ui;color:#7a1d0f}
+@keyframes chain-info{0%{opacity:0;transform:translateY(12px) scale(.7)}100%{opacity:1;transform:none}}
+#map .tile.chain-lit .tile-surface{animation:chain-lit .9s ease-out 2}
+@keyframes chain-lit{0%,100%{filter:none}40%{filter:brightness(1.9) drop-shadow(0 0 6px #ffe39e)}}
+@media(prefers-reduced-motion:reduce){.chain-info,#map .tile.chain-lit .tile-surface{animation:none}}

@@ -682,9 +682,9 @@ const {chromium}=require('playwright');
     });
     await sagaPage.locator('#matchActionsToggle').tap();
     await sagaPage.locator('#buttons button[data-action=cast]').tap();
-    await sagaPage.locator('#buttons [data-open=discard]').tap();
-    await sagaPicker.locator('.turn-picker-card').first().tap();
-    await sagaPicker.locator('.primary').tap();
+    // Over the limit the card is discarded from the hand itself: a tap lifts it and the bar above discards it.
+    await sagaPage.locator('#handPeek.discarding .peek-card').first().tap();
+    await sagaPage.locator('.discard-bar [data-discard=confirm]').tap();
     assert.deepEqual(await sagaPage.evaluate(()=>[s.phase,s.players[0].hand.length,s.players[0].book.length]),['roll',6,48]);
     await sagaPage.evaluate(()=>{
       cancelMapEffect();stopWalk();clearTimeout(timer);pending=false;
@@ -697,9 +697,9 @@ const {chromium}=require('playwright');
     await sagaPage.locator('#buttons [data-action=cast]').tap();
     await sagaPage.locator('#buttons [data-action=targetPlayer]').nth(1).tap();
     await sagaPage.getByRole('button',{name:'셉터 2 · 내 차례 확인'}).tap();
-    await sagaPage.locator('#buttons [data-open=discard]').tap();
-    await sagaPicker.locator('.turn-picker-card').first().tap();
-    await sagaPicker.locator('.primary').tap();
+    // Over the limit the card is discarded from the hand itself: a tap lifts it and the bar above discards it.
+    await sagaPage.locator('#handPeek.discarding .peek-card').first().tap();
+    await sagaPage.locator('.discard-bar [data-discard=confirm]').tap();
     await sagaPage.getByRole('button',{name:'셉터 1 · 내 차례 확인'}).tap();
     assert.deepEqual(await sagaPage.evaluate(()=>[s.phase,s.turn,s.players[1].hand.length]),['roll',0,6]);
     const immediateTile=await sagaPage.evaluate(()=>{
