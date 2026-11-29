@@ -134,7 +134,7 @@ const CepterEditions=(()=>{
       forestleap:'forestleap',lakeleap:'lakeleap',mountainleap:'mountainleap',plainleap:'plainleap',
       locust:'locust',parasite:'parasite',phantasm:'phantasm',quintessence:'quintessence',
       removecurse:'removecurse',replace:'replace',revival:'revival',rust:'rust',
-      soulsteal:'soulsteal',spiritwalk:'spiritwalk',teleport:'teleport',triumph:'triumph',
+      soulsteal:'soulsteal',soltis:'soltis',spiritwalk:'spiritwalk',teleport:'teleport',triumph:'triumph',
       darkcraft:'darkcraft',dullness:'dullness',eclipse:'eclipse',elementalrage:'elementalrage',escape:'escape',grace:'grace',
       incineration:'incineration',influence:'influence',lifeforce:'lifeforce',massgrowth:'massgrowth',meteor:'meteor',mistletoe:'mistletoe',
       pressure:'pressure',raisedead:'raisedead',reincarnation:'reincarnation',revelation:'revelation',ruin:'ruin',
@@ -1187,9 +1187,16 @@ const CepterEditions=(()=>{
       }
       if(first&&slug==='nymph')Object.assign(c,{catalogOnly:false,basicBattle:true,neutralizes:[0],hitCharm:{races:['rh'],rate:.6}});
       if(edition==='ps1'&&slug==='werewolf')Object.assign(c,{catalogOnly:false,basicBattle:false});
+      // The same rules text as the edition beside it: the creature struck becomes a Wolf six times in ten.
+      if(edition==='saturn'&&slug==='werewolf')Object.assign(c,{catalogOnly:false,basicBattle:false});
+      // Random transformation reads the same in every edition that prints it.
+      if((first||edition==='revolt')&&slug==='baldanders')Object.assign(c,{catalogOnly:false,basicBattle:false});
+      // Culdcept Second and its expansion share the egg's forms.
+      if(edition==='dc'&&slug==='mysticegg')Object.assign(c,{catalogOnly:false,basicBattle:false});
+      if(first&&slug==='proteanring')Object.assign(c,{catalogOnly:false,st:0,hp:0});
       if(edition==='saturn'&&slug==='mimic')Object.assign(c,{catalogOnly:false,basicBattle:true,givesHandCardOnDefeat:true});
       if(edition==='saturn'&&slug==='bandersnatch')Object.assign(c,{catalogOnly:false,basicBattle:true,hitReturnChance:.3});
-      if(edition==='ps1'&&slug==='ashura')Object.assign(c,{catalogOnly:false,basicBattle:true,battleCepterCurse:'reverse'});
+      if(first&&slug==='ashura')Object.assign(c,{catalogOnly:false,basicBattle:true,battleCepterCurse:'reverse'});
       if(first&&['knight','darkelf','elf'].includes(slug))c.criticalRace={knight:'rd',darkelf:'rh',elf:'ru'}[slug];
       if(first&&['pan','hornet'].includes(slug))c.statusRaces=['rh','rb','rd'];
       if(id===undefined)cards.push(c);else cards[id]=c;

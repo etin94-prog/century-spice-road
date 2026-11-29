@@ -45,69 +45,100 @@ function cardAppearance(card){
   const stats=card.kind==='creature'?'ST '+card.st+'  /  HP '+card.hp:'';
   return {name:card.name,type,stats,colors:cardColors[category]||cardColors.neutral};
 }
-function cardFrame(id,appearance,portrait){
-  if(!portrait&&cardFrameCache.has(id))return cardFrameCache.get(id);
+// A card without a painted face gets one drawn here: the edition's own printed values in an original frame,
+// around a picture of the card. The picture is painted art when the card has some, and is drawn otherwise.
+function cardFrame(id,appearance,painting){
+  const cacheKey=id+(painting?':painted':'');
+  if(cardFrameCache.has(cacheKey))return cardFrameCache.get(cacheKey);
   const {name,type,stats,colors:[dark,tone,trim]}=appearance,card=Cepter.cards[id];
-  const canvas=document.createElement('canvas');canvas.width=240;canvas.height=300;
+  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=400;
   const ctx=canvas.getContext('2d');
-  const fill=ctx.createLinearGradient(0,0,240,300);
+  const fill=ctx.createLinearGradient(0,0,320,400);
   fill.addColorStop(0,tone);fill.addColorStop(.65,dark);
-  ctx.fillStyle=fill;ctx.fillRect(0,0,240,300);
-  ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.strokeRect(7,7,226,286);
-  ctx.globalAlpha=.35;ctx.strokeRect(13,13,214,274);ctx.globalAlpha=1;
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  function text(label,y,size,width,color){
-    ctx.font='700 '+size+'px system-ui,sans-serif';
+  ctx.fillStyle=fill;ctx.fillRect(0,0,320,400);
+  const [x,y,w,h]=[14,40,292,254];
+  if(painting){
+    // Painted art fills the window and is cropped evenly where its shape differs.
+    const scale=Math.max(w/painting.naturalWidth,h/painting.naturalHeight);
+    const pw=painting.naturalWidth*scale,ph=painting.naturalHeight*scale;
+    ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+    ctx.drawImage(painting,x+(w-pw)/2,y+(h-ph)/2,pw,ph);ctx.restore();
+  }else CepterCardPaint.paint(ctx,card,cardArtKey(card),x,y,w,h);
+  ctx.strokeStyle='#0b0a12';ctx.lineWidth=5;ctx.strokeRect(x,y,w,h);
+  ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.strokeRect(x-1,y-1,w+2,h+2);
+  ctx.lineWidth=3;ctx.strokeRect(5,5,310,390);
+  ctx.globalAlpha=.4;ctx.lineWidth=1.5;ctx.strokeRect(10,10,300,380);ctx.globalAlpha=1;
+  // A small stud at each corner of the picture.
+  ctx.fillStyle=trim;
+  for(const [cx,cy] of [[x,y],[x+w,y],[x,y+h],[x+w,y+h]]){
+    ctx.beginPath();ctx.moveTo(cx,cy-7);ctx.lineTo(cx+7,cy);ctx.lineTo(cx,cy+7);ctx.lineTo(cx-7,cy);ctx.closePath();ctx.fill();
+  }
+  ctx.textBaseline='middle';
+  function text(label,at,line,size,width,color,align='center'){
+    ctx.textAlign=align;ctx.font='700 '+size+'px system-ui,sans-serif';
     while(ctx.measureText(label).width>width&&size>14){size--;ctx.font='700 '+size+'px system-ui,sans-serif';}
-    ctx.fillStyle=color;ctx.fillText(label,120,y,width);
+    ctx.fillStyle=color;ctx.fillText(label,at,line,width);
   }
-  function shape(points,color,weight=0){
-    ctx.beginPath();ctx.moveTo(...points[0]);for(const point of points.slice(1))ctx.lineTo(...point);
-    ctx.closePath();ctx.fillStyle=color;ctx.fill();
-    if(weight){ctx.lineWidth=weight;ctx.strokeStyle=trim;ctx.stroke();}
+  text(type,160,23,21,190,trim);
+  const rarity=card.catalog?.rarity;
+  if(rarity)text(rarity,298,23,19,26,'#fff4dc','right');
+  ctx.fillStyle='#0b0a12b8';ctx.fillRect(x,y+h+8,w,40);
+  text(name,160,y+h+29,27,w-12,'#fff4dc');
+  text(stats||type,160,361,23,w,trim);
+  text(card.cost+' G',160,384,19,w,'#fff4dc');
+  const src=canvas.toDataURL('image/jpeg',.84);cardFrameCache.set(cacheKey,src);return src;
+}
+const cardArtKey=card=>Cepter.combo.key(card)||card.name;
+// A plain face of the card's colour stands in while its picture waits to be drawn.
+const cardBlanks=new Map();
+function cardBlank([dark,tone,trim]){
+  if(!cardBlanks.has(tone)){
+    const canvas=document.createElement('canvas');canvas.width=32;canvas.height=40;
+    const ctx=canvas.getContext('2d'),fill=ctx.createLinearGradient(0,0,32,40);
+    fill.addColorStop(0,tone);fill.addColorStop(.65,dark);ctx.fillStyle=fill;ctx.fillRect(0,0,32,40);
+    ctx.strokeStyle=trim;ctx.strokeRect(.5,.5,31,39);
+    cardBlanks.set(tone,canvas.toDataURL());
   }
-  text(type,32,21,192,trim);
-  ctx.fillStyle='#111725';ctx.fillRect(17,53,206,147);
-  ctx.strokeStyle=tone;ctx.lineWidth=2;ctx.strokeRect(17,53,206,147);
-  ctx.save();ctx.translate(120,126);
-  ctx.globalAlpha=.65;ctx.beginPath();ctx.arc(0,0,58,0,Math.PI*2);ctx.stroke();
-  ctx.globalAlpha=1;
-  if(portrait){
-    const scale=Math.min(158/portrait.naturalWidth,130/portrait.naturalHeight);
-    const w=portrait.naturalWidth*scale,h=portrait.naturalHeight*scale;
-    ctx.drawImage(portrait,-w/2,64-h,w,h);
-  }else if(card.kind==='creature'){
-    shape([[-42,-18],[-34,-45],[-15,-30],[15,-30],[34,-45],[42,-18],[34,22],[0,44],[-34,22]],tone,2);
-    shape([[-29,-9],[-8,-5],[-17,5]],trim);
-    shape([[29,-9],[8,-5],[17,5]],trim);
-    shape([[-11,18],[11,18],[0,28]],trim);
-  }else if(card.kind==='item'){
-    shape([[-32,-40],[0,-47],[32,-40],[30,20],[0,46],[-30,20]],tone,2);
-    shape([[0,-30],[10,-8],[27,0],[10,9],[0,30],[-10,9],[-27,0],[-10,-8]],trim);
+  return cardBlanks.get(tone);
+}
+// A few faces are drawn at once; a long list, such as the card library, is drawn over the following frames.
+const cardFaceQueue=[];let cardFaceTime=16,cardFaceFrame=0;
+function drawQueuedCardFaces(){
+  cardFaceFrame=0;cardFaceTime=16;
+  const until=performance.now()+8;
+  while(cardFaceQueue.length&&performance.now()<until){
+    const [img,id,appearance]=cardFaceQueue.shift();
+    if(img.dataset.cardArt==='frame')img.src=cardFrame(id,appearance);
+  }
+  if(cardFaceQueue.length)cardFaceFrame=requestAnimationFrame(drawQueuedCardFaces);
+}
+function drawCardFace(img,id,appearance){
+  if(cardFrameCache.has(String(id))||cardFaceTime>0&&!cardFaceQueue.length){
+    const began=performance.now();
+    img.src=cardFrame(id,appearance);
+    cardFaceTime-=performance.now()-began;
   }else{
-    shape([[0,-48],[14,-14],[48,0],[14,14],[0,48],[-14,14],[-48,0],[-14,-14]],tone,2);
-    shape([[0,-23],[8,-8],[23,0],[8,8],[0,23],[-8,8],[-23,0],[-8,-8]],trim);
+    img.src=cardBlank(appearance.colors);cardFaceQueue.push([img,id,appearance]);
   }
-  ctx.restore();
-  text(name,222,22,198,'#fff4dc');
-  text(stats||type,251,19,195,trim);
-  text(card.cost+' G',274,17,192,'#fff4dc');
-  const src=canvas.toDataURL();cardFrameCache.set(id,src);return src;
+  if(!cardFaceFrame)cardFaceFrame=requestAnimationFrame(drawQueuedCardFaces);
 }
 function cardSeal(id){
   const card=Cepter.cards[id],appearance=cardAppearance(card);
   const img=document.createElement('img');img.className='card-face';img.width=400;img.height=500;img.decoding='async';
   img.alt=[appearance.name,appearance.type,appearance.stats].filter(Boolean).join(' · ');
   const fallback=()=>{
-    img.onerror=null;img.dataset.cardArt='frame';img.src=cardFrame(id,appearance);
-    if(card.kind!=='creature')return;
-    if(!cardPortraits.has(id)){
-      const portrait=new Image();
-      portrait.src=originalCreatureImage(Cepter.combo.key(card)||card.name,card.element);
-      cardPortraits.set(id,portrait.decode().then(()=>cardFrame(id,appearance,portrait)).catch(()=>null));
+    img.onerror=null;img.dataset.cardArt='frame';
+    const key=cardArtKey(card);
+    if(cardFrameCache.has(id+':painted')){img.dataset.cardArt='painted';img.src=cardFrameCache.get(id+':painted');return;}
+    drawCardFace(img,id,appearance);
+    // Painted art made for the card replaces the drawn picture once it has loaded.
+    if(typeof CepterCardArt==='undefined'||!CepterCardArt.has(key))return;
+    if(!cardPortraits.has(key)){
+      const painting=new Image();painting.src='art/cept-cards/'+key+'.webp';
+      cardPortraits.set(key,painting.decode().then(()=>painting).catch(()=>null));
     }
-    cardPortraits.get(id).then(src=>{
-      if(src){img.src=src;img.dataset.cardPortrait='ready';}
+    cardPortraits.get(key).then(painting=>{
+      if(painting){img.dataset.cardArt='painted';img.src=cardFrame(id,appearance,painting);}
     });
   };
   // Modern faces use the edition's own printed values in an original local frame.

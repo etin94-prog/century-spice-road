@@ -25,7 +25,8 @@ const CepterExtraBattle=(()=>{
       cards.forEach((c,i)=>{
         if(!c.catalog||c.unlisted)return;
         const name=key(c);ids.set(name,i);
-        if(c.kind==='creature'&&!c.generatedOnly)creatures.push(i);
+        // A random form is a creature that can be played here: not one bred or one whose rules are not in yet.
+        if(c.kind==='creature'&&!c.generatedOnly&&!c.catalogOnly)creatures.push(i);
       });
       indices.set(cards,{ids,creatures});
     }

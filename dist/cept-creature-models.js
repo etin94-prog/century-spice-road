@@ -26,9 +26,13 @@ const creatureShapes=[
 ];
 
 function originalCreatureImage(key,element){
-  const palette=creaturePalettes[element]||creaturePalettes[4];
   const cacheKey=key+':'+element;
-  if(creatureModelCache.has(cacheKey))return creatureModelCache.get(cacheKey);
+  if(!creatureModelCache.has(cacheKey))creatureModelCache.set(cacheKey,originalCreatureCanvas(key,element).toDataURL('image/png'));
+  return creatureModelCache.get(cacheKey);
+}
+// The same figure drawn at any size, for a picture that shows it large.
+function originalCreatureCanvas(key,element,scale=1){
+  const palette=creaturePalettes[element]||creaturePalettes[4];
   let hash=2166136261;
   for(const letter of key)hash=Math.imul(hash^letter.codePointAt(0),16777619);
   hash>>>=0;
@@ -36,8 +40,8 @@ function originalCreatureImage(key,element){
   const accent='hsl('+((hash%3600000)/10000)+' 72% 77%)';
   const shape=creatureShapes.find(([,pattern])=>pattern.test(key))?.[0]||'guard';
   const crest=hash>>>7&3,build=hash>>>2&3,mark=hash>>>12&7;
-  const canvas=document.createElement('canvas');canvas.width=96;canvas.height=104;
-  const ctx=canvas.getContext('2d');
+  const canvas=document.createElement('canvas');canvas.width=96*scale;canvas.height=104*scale;
+  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
   const ink='#231d30';
   ctx.lineJoin='round';ctx.lineCap='round';
   const shade=ctx.createLinearGradient(16,10,77,95);
@@ -165,6 +169,5 @@ function originalCreatureImage(key,element){
     else{eye(48,40);eye(62,39);}
     emblem(48,65);
   }
-  const image=canvas.toDataURL('image/png');creatureModelCache.set(cacheKey,image);
-  return image;
+  return canvas;
 }

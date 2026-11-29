@@ -1909,7 +1909,8 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
     }
   }
   assert.deepEqual(uneven.sort(),[48,49,49,49,51,51,52]);
-  assert.equal(ready.length,63);
+  // Two more archived books are whole now that Baldanders can be played.
+  assert.equal(ready.length,65);
   assert.equal(archive.filter(([, , ,recipe])=>recipe.livinghelmet).length,3);
   {
     const shot=mode=>revolt('battleaxe',null,'goblin',mode).s.battle.strikes[0].effect;
@@ -9910,3 +9911,46 @@ for(const edition of ['ps1','saturn']){
   assert.deepEqual(C.ai(ai),gear);
 }
 console.log('PS1 and Saturn Nymph and Charm: race restrictions, exact odds, fire ward, hand size, full-hand reflection, AI and native book checked.');
+{
+  // Cards whose rules read the same as an edition that already plays them are played here too.
+  const battle=(C,attacker,defender,item)=>{
+    const id=key=>C.cards.findIndex(c=>c&&!c.unlisted&&C.combo.key(c)===key);
+    const s=C.start(2,2,7000,Object.keys(C.maps)[0],C.presets.fire,C.presets.fire);
+    const at=s.tiles.findIndex(t=>typeof t.type==='number');
+    Object.assign(s.tiles[at],{owner:1,level:1,unit:{id:id(defender),hp:C.cards[id(defender)].hp}});
+    const p=s.players[0];p.pos=at;p.cash=9000;p.hand=item?[id(item),id(attacker)]:[id(attacker)];s.players[1].hand=[];
+    s.battle={at,inv:id(attacker),atkItem:null,defItem:null};s.phase='attack';
+    assert.ok(C.play(s,C.choices(s).find(a=>a[0]===(item?'equip':'bare'))));
+    while(s.phase==='defend')assert.ok(C.play(s,C.choices(s).find(a=>a[0]!=='equip')));
+    return s;
+  };
+  const card=(C,key)=>C.cards.find(c=>c&&!c.unlisted&&C.combo.key(c)===key);
+  for(const edition of ['saturn','ps1','revolt']){
+    const C=ps2.createEdition(edition);
+    assert.equal(card(C,'baldanders').catalogOnly,false,edition);
+    for(let i=0;i<40;i++){
+      // The random form is always a creature that can itself be played in this edition.
+      const form=C.cards[battle(C,'baldanders','goblin').battle.forms[0]];
+      assert.equal(form.kind,'creature');assert.ok(!form.unlisted&&!form.catalogOnly&&!form.generatedOnly,edition+' '+form.name);
+    }
+  }
+  for(const edition of ['saturn','ps1']){
+    const C=ps2.createEdition(edition);
+    for(const key of ['werewolf','ashura','proteanring'])assert.equal(card(C,key).catalogOnly,false,edition+' '+key);
+    const ring=battle(C,'goblin','wolf','proteanring');
+    assert.notEqual(C.combo.key(C.cards[ring.battle.forms[0]]),'goblin');
+    assert.ok(battle(C,'ashura','goblin').battle.lines.some(line=>line.includes('역전')));
+  }
+  {
+    const C=ps2.createEdition('dc');
+    assert.ok(C.cards.every(c=>!c||c.unlisted||!c.catalogOnly));
+    assert.equal(C.combo.key(C.cards[battle(C,'mysticegg','goblin','longsword').battle.forms[0]]),'firegiant');
+    assert.equal(C.combo.key(C.cards[battle(ps2,'mysticegg','goblin','longsword').battle.forms[0]]),'firegiant');
+    const soltis=C.cards.findIndex(c=>c&&!c.unlisted&&C.combo.key(c)==='soltis');
+    const s=C.start(2,2,7000,Object.keys(C.maps)[0],C.presets.fire,C.presets.fire);
+    s.players[0].hand=[soltis];s.players[0].cash=5000;
+    assert.ok(C.play(s,C.choices(s).find(a=>a[0]==='cast')));assert.equal(s.phase,'soltisPower');
+    assert.deepEqual(C.choices(s).map(a=>a[1]),Object.keys(ps2.soltisOptions));
+  }
+  console.log('Baldanders, Werewolf, Ashura, Protean Ring, Mystic Egg and Soltis: played in the editions that print the same rules.');
+}

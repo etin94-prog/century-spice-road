@@ -311,7 +311,21 @@ $('storeBook').onclick=()=>{
   customBook=book;$('bookChoice').lastElementChild.disabled=false;$('bookChoice').value='custom';
   try{localStorage.setItem(bookKey,JSON.stringify(book));legacyBookButton?.remove();$('bookCount').textContent=C.bookSize+'장 · 북 저장 완료';}catch{$('bookCount').textContent='이번 창에서 사용할 북으로 설정했습니다.';}
 };
+// A card whose rules are not in yet says in Korean what the card prints.
+const pendingAbility={
+  livinglegend:'방어형. 인접한 빈 영지를 지배합니다.',
+  blastsphere:'HP 20 이하로 파괴되면 상대 크리처와 인접 영지의 크리처를 함께 파괴합니다.',
+  genie:'전투 중 HP가 줄지 않습니다. 전투를 세 번 치르면 스스로 파괴됩니다.',
+  blasthorn:'60% 확률로 상대 크리처를 다른 영지로 강제 이동시킵니다.',
+  bloodblade:'ST +10. 장착한 크리처의 HP가 절반이 되고 강타합니다.',
+  omnipotent:'일곱 가지 효과 중 하나를 골라 발동합니다.',
+  mysticegg:'전투에 쓴 아이템에 따라 다른 크리처로 변신합니다.',
+  soltis:'일곱 가지 효과 중 하나를 골라 발동합니다.',
+  angrymob:'전투 중 버튼을 빠르게 눌러 ST를 올립니다. 100을 넘기면 10이 됩니다.',
+  vigilante:'전투 중 버튼을 빠르게 눌러 HP를 올립니다. 100을 넘기면 10이 됩니다.'
+};
 function localAbility(c){
+  if(c.catalogOnly&&pendingAbility[C.combo.key(c)])return pendingAbility[C.combo.key(c)]+' (규칙 준비 중)';
   if(c.kind==='spell')return describeCepterSpell(C,c);
   if(c.kind==='item')return describeCepterItem(C,c);
   return CepterCreatureText.describe(C,c);
@@ -600,11 +614,57 @@ let cueSeen='',turnSeen={game:null,key:''};
 // The card drawn at the start of a turn turns face up over the board and drops into the hand.
 // Only the seat that may see that hand is shown it; a hand-over prompt is answered first.
 let seenDraw={game:null,sequence:0};
+// The hand moves rather than jumps. A card just drawn waits unseen in its place until its flight from the draw
+// ends there; the others slide to make room, and a card that leaves the hand lifts away.
+const calmMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let drawFlight=null,handMotion={seat:null,battle:false,phase:''};
+const drawnPlaces=count=>{
+  const tray=handPanel.open?[...$('hand').querySelectorAll('.card')]:[],strip=[...handPeek.querySelectorAll('.peek-card')];
+  return [(strip.length&&handPeek.offsetWidth?strip:tray).slice(-count),[...tray.slice(-count),...strip.slice(-count)]];
+};
+function holdDrawnCards(count){for(const node of drawnPlaces(count)[1])node.classList.add('arriving');}
+function handPlaces(root,selector){
+  const places=new Map();
+  if(root.offsetWidth)for(const node of root.querySelectorAll(selector))if(node.dataset.place)places.set(node.dataset.place,{node,box:node.getBoundingClientRect()});
+  return places;
+}
+function settleHand(root,selector,before,steady,discarding){
+  if(calmMotion()||!steady||!before.size||!root.offsetWidth)return;
+  const now=new Set();let entered=0;
+  for(const node of root.querySelectorAll(selector)){
+    const key=node.dataset.place,was=before.get(key),box=node.getBoundingClientRect();now.add(key);
+    if(was){
+      const dx=was.box.left-box.left,dy=was.box.top-box.top;
+      if(Math.abs(dx)+Math.abs(dy)>1.5)node.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.3,1)'});
+    }else if(!node.classList.contains('arriving')&&entered++<2){
+      node.animate([{transform:'translateY(70%) scale(.8)',opacity:0},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.3,1)'});
+    }
+  }
+  const gone=[...before].filter(([key])=>!now.has(key));
+  if(!gone.length||gone.length>2)return;
+  // The card that left is shown once more where it lay: played, it rises and brightens; discarded, it falls away.
+  const frame=viewport.getBoundingClientRect();
+  for(const [,{node,box}] of gone){
+    const ghost=el('div',null,'hand-ghost'),face=node.querySelector('img')?.cloneNode();
+    if(!face||box.width<4)continue;
+    Object.assign(ghost.style,{left:box.left-frame.left+'px',top:box.top-frame.top+'px',width:box.width+'px',height:box.height+'px'});
+    ghost.append(face);viewport.append(ghost);
+    const motion=ghost.animate(discarding?
+      [{transform:'none',opacity:1},{transform:'translateY(90%) rotate(9deg) scale(.86)',opacity:0}]:
+      [{transform:'none',opacity:1,filter:'brightness(1)'},{transform:'translateY(-64px) scale(1.5)',opacity:1,filter:'brightness(1.45)',offset:.55},{transform:'translateY(-92px) scale(1.72)',opacity:0,filter:'brightness(1.8)'}],
+      {duration:discarding?380:520,easing:'cubic-bezier(.3,.7,.3,1)',fill:'forwards'});
+    motion.onfinish=motion.oncancel=()=>ghost.remove();
+  }
+}
 function presentDraw(owner,handSeat){
   const draw=s.drawEvent;
-  if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence)return;
+  if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence){
+    // A redraw of the hand while the card is still on show keeps its place empty.
+    if(drawFlight&&!drawFlight.landed&&drawFlight.show.isConnected&&handSeat===drawFlight.seat)holdDrawnCards(drawFlight.count);
+    return;
+  }
   seenDraw={game:s,sequence:draw.sequence};
-  document.querySelector('.draw-show')?.remove();
+  document.querySelector('.draw-show')?.remove();drawFlight=null;
   if(!owner||handSeat!==draw.seat||s.turn!==draw.seat||owner.hand.length!==draw.hand||!['spell','discard'].includes(s.phase)||s.battle)return;
   const ids=owner.hand.slice(-draw.count),computer=room?room.seat!==draw.seat:C.isComputer(s,draw.seat),show=el('div',null,'draw-show'+(computer?' other':''));
   show.setAttribute('role','status');
@@ -622,17 +682,46 @@ function presentDraw(owner,handSeat){
   // The card stands beside its panel, as in the original, until the player has read it.
   stage.append(row,cardInfo(C.cards[ids.at(-1)],owner));
   show.append(stage,note);viewport.append(show);
+  const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
+  holdDrawnCards(ids.length);
+  // The card comes out of the cepter's own plate at the top of the screen.
+  const plate=document.querySelector('#seats [data-hud-seat="'+draw.seat+'"]')?.getBoundingClientRect(),stand=row.getBoundingClientRect();
+  if(plate?.width&&stand.width){
+    show.style.setProperty('--from-x',(plate.left+plate.width/2-stand.left-stand.width/2)+'px');
+    show.style.setProperty('--from-y',(plate.top+plate.height/2-stand.top-stand.height/2)+'px');
+  }
   playEffect('card');
   let left=false;
   const leave=()=>{
     if(left)return;left=true;
     removeEventListener('pointerdown',leave,true);
-    if(!show.isConnected)return;
-    // The card ends its flight on the hand strip.
-    const from=row.getBoundingClientRect(),to=(handPeek.offsetWidth?handPeek:handPanel).getBoundingClientRect();
-    show.style.setProperty('--to-x',(to.left+to.width/2-from.left-from.width/2)+'px');
-    show.style.setProperty('--to-y',(to.top+to.height/2-from.top-from.height/2)+'px');
-    show.classList.add('leaving');setTimeout(()=>show.remove(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:460);
+    const [places]=drawnPlaces(ids.length);
+    const land=()=>{
+      // The hand may have been redrawn during the flight, so the places are found again.
+      flight.landed=true;show.remove();
+      // An earlier draw that was replaced on screen leaves the newer one's place alone.
+      if(drawFlight!==flight)return;
+      for(const node of document.querySelectorAll('#handPeek .arriving,#hand .arriving')){node.classList.remove('arriving');node.classList.add('landed');}
+    };
+    if(!show.isConnected||calmMotion()){land();return;}
+    // Each card flies in an arc to its own place in the hand and shrinks to fit it.
+    show.classList.add('leaving');
+    const rest=(handPeek.offsetWidth?handPeek:handPanel).getBoundingClientRect();
+    [...row.children].forEach((card,n)=>{
+      // A card touched while it is still turning over starts its flight from where it is, measured from where it would rest.
+      const turned=getComputedStyle(card).transform;card.style.animation='none';
+      for(const side of card.children){side.style.animation='none';if(side.classList.contains('draw-back'))side.hidden=true;}
+      const from=card.getBoundingClientRect(),to=(places[n]?.querySelector('img')||places[n])?.getBoundingClientRect();
+      const target=to?.width?to:{left:rest.left+rest.width/2-20,top:rest.top+rest.height/2-25,width:40,height:50};
+      const dx=target.left+target.width/2-from.left-from.width/2,dy=target.top+target.height/2-from.top-from.height/2;
+      const scale=Math.max(.1,target.width/from.width),lift=Math.min(72,26+Math.abs(dx)*.2);
+      card.animate([
+        {transform:turned&&turned!=='none'?turned:'translate(0,0) scale(1) rotate(0deg)'},
+        {transform:'translate('+dx*.42+'px,'+(dy*.3-lift)+'px) scale('+(1+(scale-1)*.38)+') rotate('+(dx<0?-9:9)+'deg)',offset:.42},
+        {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+') rotate(0deg)'}
+      ],{duration:540,delay:n*90,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'});
+    });
+    setTimeout(()=>{land();playEffect('card');},540+(ids.length-1)*90);
   };
   addEventListener('pointerdown',leave,true);
   setTimeout(leave,computer?(fastPlay?900:paced(1500)):fastPlay?3200:6500);
@@ -817,6 +906,10 @@ function map(){
   root.style.backgroundImage='var(--board-art)';
   root.style.setProperty('--half-tile',half+'cqw');
   root.style.aspectRatio=m.stage?'3 / 2':'100 / '+(18+.5*(m.rows+m.cols)*half);
+  // A board without a picture of its own lies on painted scenery.
+  const scenery=!m.stage&&typeof CepterScenery!=='undefined'?CepterScenery.forBoard(m,s.tiles.map(t=>t.type),C.edition,s.mapId):null;
+  root.classList.toggle('has-scenery',!!scenery);
+  if(scenery)root.closest('#mapViewport').style.setProperty('--scenery-around',scenery.dataset.around);
   root.closest('.atlas').classList.toggle('in-battle',!!s.battle);root.inert=!!s.battle;
   const standing=s.phase==='over'?-1:s.players[s.turn].pos,reviewingSymbols=!!currentSymbolMapTrade();
   const canTarget=!pending&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s)&&!room.busy);
@@ -916,6 +1009,8 @@ function map(){
     });
     b.append(pawns);root.append(b);
   });
+  // The scenery follows the tiles, which are found by their place among the board's children.
+  if(scenery)root.append(scenery);
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
@@ -1131,6 +1226,7 @@ function render(){
   $('seats').replaceChildren(...Array.from(s.turnOrder||s.players.keys(),j=>{
     const v=s.players[j],ownHand=j===handSeat;
     const box=btn('',()=>{if(ownHand)handPanel.open=!handPanel.open;else openSeat(j);},'seat'+(i===j?' active':'')),wealth=C.total(s,j);
+    box.dataset.hudSeat=j;
     if(ownHand){
       box.setAttribute('aria-controls','handPanel');
       box.setAttribute('aria-expanded',String(handPanel.open));
@@ -1259,6 +1355,10 @@ function render(){
     part.classList.toggle('watching',watchSeat!=null);
     if(watchSeat==null)part.style.removeProperty('--seat');else part.style.setProperty('--seat',colors[watchSeat]);
   }
+  // Where each card of the hand lay before this redraw, so that it can slide from there.
+  const steadyHand=handMotion.seat===shownSeat&&!handMotion.battle&&!s.battle&&!pending,discarding=handMotion.phase==='discard';
+  const trayPlaces=handPanel.open?handPlaces($('hand'),'.card'):new Map(),stripPlaces=handPlaces(handPeek,'.peek-card'),placeCount=new Map();
+  const placeOf=id=>{const n=placeCount.get(id)||0;placeCount.set(id,n+1);return id+':'+n;};
   const hand=$('hand'),handScroll=hand.scrollLeft;hand.replaceChildren();$('handTitle').textContent=owner?owner.name+'의 손패 · '+owner.hand.length+'장':'손패';
   $('handCount').textContent=owner?String(owner.hand.length):'';
   $('detail').textContent='';
@@ -1280,20 +1380,27 @@ function render(){
     const type=c.kind==='creature'?cardElements(c)+' · 크리처':c.kind==='item'?'아이템':'주문';
     const availability={cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'};
     b.classList.toggle('ready',!!ready);b.classList.toggle('unusable',judging&&!usable.has(j));b.setAttribute('aria-pressed',String(j===focusCard));
+    b.dataset.place=placeOf(id);
     b.append(cardSeal(id),el('span',ready?availability[ready[0]]:type,'card-type'),el('b',c.name),el('span',stats(c)),el('span',C.price(owner,c,s,!s.battle)+' G'));hand.append(b);});
     showHandSelection(owner,choices);hand.scrollLeft=handScroll;
   }else hand.append(el('span',over?'대국이 끝났습니다.':'본인 차례에 표시됩니다.','muted'));
   if(owner&&typeof showHandCombos==='function')showHandCombos(hand,owner.hand);
   // The closed hand still shows the top of every card along the bottom edge; a tap opens the tray on that card.
-  handPeek.replaceChildren();
+  handPeek.replaceChildren();placeCount.clear();
   if(owner&&watchSeat!=null&&!s.battle)handPeek.append(el('span',owner.name,'peek-owner'));
   if(owner&&!s.battle)owner.hand.forEach((id,j)=>{
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const card=btn('',()=>{focusCard=j;handPanel.open=true;render();},'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)?' unusable':''));
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
-    const face=cardSeal(id);face.alt='';card.append(face);handPeek.append(card);
+    const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);handPeek.append(card);
   });
   presentDraw(owner,shownSeat);
+  settleHand(hand,'.card',trayPlaces,steadyHand,discarding);settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
+  // Another cepter's hand slides up into view when the strip changes hands.
+  if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
+    handPeek.animate([{transform:'translateY(70%)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.3,1)'});
+  }
+  handMotion={seat:pending?null:shownSeat,battle:!!s.battle,phase:s.phase};
   // In battle the hand is spread in the dock, and the stage keeps clear of it.
   if(s.battle){
     if(handPanel.dataset.before==null){handPanel.dataset.before=handPanel.open?'1':'0';}
