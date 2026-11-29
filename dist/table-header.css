@@ -1,0 +1,21 @@
+header button.tableHeaderToggle{
+  flex:0 0 auto;display:inline-grid;place-items:center;vertical-align:middle;
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border:1px solid #92aaa278;border-radius:8px;background:#21453f;color:#fff5d9;cursor:pointer;
+}
+.tableHeaderToggle::before{content:"";width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateY(2px) rotate(-45deg)}
+header .tableHeaderToggle[hidden],html.tableHeaderFolded header > :not(.tableHeaderToggle){display:none!important}
+html.tableHeaderFolded header::after{display:none}
+html.tableHeaderFolded body header:has(.tableHeaderToggle){
+  display:flex;align-items:center;justify-content:flex-start;min-height:0;height:auto;
+  padding:0 4px;margin:0;border:0;
+}
+html.tableHeaderFolded body header button.tableHeaderToggle{width:52px;height:28px;min-height:28px}
+.tableHeaderFolded .tableHeaderToggle::before{transform:translateY(-2px) rotate(135deg)}
+/* Leave the portrait bottom dock available. In landscape it occupies the header row. */
+@media (min-width:700px), (orientation:landscape) and (max-height:560px){
+  html.tableHeaderFolded[data-table="world"] main > .dock{display:none}
+}
+html.card-landscape.tableHeaderFolded[data-table="world"] main > .dock{display:none}
+html[data-table="index"] header:has(.tableHeaderToggle:not([hidden])){position:relative;padding-inline-end:52px}
+html[data-table="index"]:not(.tableHeaderFolded) header .tableHeaderToggle{position:absolute;right:0;top:0}
