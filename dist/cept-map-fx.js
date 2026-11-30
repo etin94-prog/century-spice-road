@@ -1,5 +1,12 @@
 let seenMapEffect=0,mapPlayback=null,freshSummon=null;
 
+function paintMapAccent(layer,name,x,y,size){
+  const src=CepterBattleArt.accents[name];
+  if(!src||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const image=el('img',null,'map-painted-fx');image.alt='';image.src=src;image.dataset.accent=name;
+  Object.assign(image.style,{left:x+'px',top:y+'px',width:size+'px'});
+  image.addEventListener('animationend',()=>image.remove(),{once:true});layer.append(image);
+}
 function cancelMapEffect(){
   if(!mapPlayback)return;
   clearTimeout(mapPlayback.end);
@@ -43,11 +50,14 @@ function presentMapEffect(event){
   const spell=event.spellId!=null?CepterBattleMotion.spellFor(C,event.spellId):artCard?{
     key:C.combo.key(artCard),number:artCard.catalog?.number??event.abilityId,pattern:'sigil_pillar',fx:'magic',category:'sflash',durationMs:680
   }:null;
+  const radius=Math.max(66,Math.min(138,target.offsetWidth*1.45));
+  let accent={summon:'portal',invade:'arc',heal:'renew',bolt:'ice',shatter:'impact',cast:'burst'}[event.type];
   if(spell){
     title.textContent=artCard?artCard.name+' · 비술':C.cards[event.spellId].name;
     layer.dataset.spell=spell.key;
     const damage=event.hits?.some(h=>h.damage>0)||/^[−-]\d+ HP/.test(event.label);
     const [pattern,light]=CepterBattleMotion.spellVisual(spell,event,damage);
+    accent={heal:'renew',ember:'impact',bolt:'ice',wave:'ice',ash:'impact',gale:'portal'}[light]||'burst';
     if(!quiet){
       const seal=el('i',null,'map-spell-seal');seal.dataset.pattern=pattern;seal.setAttribute('aria-hidden','true');
       seal.style.setProperty('--spell-hue',((spell.number*137)%360)+'deg');
@@ -84,6 +94,7 @@ function presentMapEffect(event){
     }else layer.classList.add('settled');
   }else{
     anchor.append(fx);layer.append(anchor);
+    if(!event.hits?.length)paintMapAccent(layer,accent,x,y,radius);
     const summoned=event.type==='summon'?s.tiles[event.tile]?.unit?.id:null;
     if(summoned!=null)freshSummon={tile:event.tile,id:summoned};
     if(summoned!=null&&!quiet){
@@ -94,14 +105,15 @@ function presentMapEffect(event){
       target.classList.add('summon-reveal');
       layer.summonTarget=target;
     }
-    for(const hit of event.hits||[]){
+    for(const [index,hit] of (event.hits||[]).entries()){
       if(!tiles[hit.at])continue;
       const [hx,hy]=point(tiles[hit.at]),marker=el('strong','−'+hit.damage,'map-damage');
       marker.style.left=hx+'px';marker.style.top=hy+'px';
       marker.setAttribute('aria-label',(hit.at+1)+'번 영지 '+hit.damage+' 피해'+(hit.defeated?' · 격파':''));
-      if(C.edition==='ps2'&&hit.defeated){marker.classList.add('defeated');marker.append(el('small','격파'));}
+      if(hit.defeated){marker.classList.add('defeated');marker.append(el('small','격파'));}
       layer.append(marker);
-      if(C.edition==='ps2'&&!quiet){
+      if(index<8)paintMapAccent(layer,accent||'impact',hx,hy,radius*.82);
+      if(!quiet){
         const pulse=el('i',null,'map-hit-pulse');
         Object.assign(pulse.style,{left:hx+'px',top:hy+'px'});
         pulse.classList.toggle('defeated',!!hit.defeated);

@@ -377,3 +377,9 @@
 .map-damage.defeated small{display:block;color:#ffded7;font-size:.62em;line-height:1}
 @keyframes cept-map-hit{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.72);opacity:0}}/* A judgement on a strike: what did not work, and why the blow landed anyway. */
 .arena .duel-callout.verdict{top:58%;font-size:clamp(13px,4cqw,18px);color:#e8f0ff;text-shadow:0 2px 0 #1d2a4a,0 0 14px #7fa8ff;letter-spacing:.02em}
+
+.map-painted-fx{position:absolute;z-index:1;height:auto;translate:-50% -62%;pointer-events:none;object-fit:contain;animation:cept-painted-flash .64s ease-out both}
+#map>.map-painted-fx{z-index:91}
+@keyframes cept-painted-flash{0%{opacity:0;transform:scale(.48)}24%{opacity:.94;transform:scale(.9)}100%{opacity:0;transform:scale(1.21) translateY(-12%)}}
+.map-effect .map-fx-anchor,.map-effect .map-damage{z-index:2}
+.map-effect .map-fx-badge{z-index:3}

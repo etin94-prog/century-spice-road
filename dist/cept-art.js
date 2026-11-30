@@ -36,6 +36,24 @@ function creatureMiniature(card){
   const key=cardArtKey(card);
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
+  if(!model){
+    const shape=creatureShape(key,card);
+    const painted={
+      drake:card.element===1?'tide-drake':null,
+      plant:/tree|willow|wood|treant|forest|stump/.test(key)?'grove':null,
+      totem:/golem|colossus|sentinel|statue/.test(key)?'basalt':null,
+      guard:/knight|soldier|guard|samurai/.test(key)?'skirmisher':null,
+      mire:/pudding|ooze|amoeba|slime/.test(key)?'ooze':null,
+      insect:/moth/.test(key)?'moth':null,
+      raptor:/eagle|falcon|hawk|raptor|griffon/.test(key)?'raptor':null,
+      beast:/wolf|hound|jackal|fox/.test(key)?'jackal':null,
+      serpent:/snake|cobra|basilisk|serpent/.test(key)?'serpent':null,
+      mystic:/wizard|mage|conjurer|sorcerer|druid|prophet/.test(key)?'lantern-mage':null,
+      bone:/skeleton|lich|barrowwight/.test(key)?'bone-sentry':null,
+      gear:/gear|juggernaut/.test(key)?'diver':null
+    }[shape];
+    if(painted)return {key,src:'art/cept-standing-'+painted+'-painted.webp',source:'painted'};
+  }
   return model?{key,src:'art/cept-standing-'+model+'.webp',source:'practice'}:{key,source:'procedural'};
 }
 function creatureFigure(id){

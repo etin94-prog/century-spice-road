@@ -1726,7 +1726,11 @@ async function walkPath(move){
       if(!base){base=[x,y];sprite.style.left=x+'px';sprite.style.top=y+'px';}
       if(endX!==x)facing=endX<x?' scaleX(-1)':'';
       const at=(px,py)=>'translate('+(px-base[0])+'px,'+(py-base[1])+'px)'+facing;
-      const jumping=C.board(s).transit?.[move.path[step-1]]===destination;
+      const jumping=C.board(s).transit?.[move.path[step-1]]===destination||move.shrineWarp&&step===move.path.length-1;
+      if(jumping&&!walk.skip){
+        paintMapAccent(root,'portal',x,y,Math.max(66,from.offsetWidth));
+        paintMapAccent(root,'portal',endX,endY,Math.max(66,to.offsetWidth));
+      }
       playEffect(jumping?'warp':'step');
       const frames=jumping?[{transform:at(x,y),opacity:1},{transform:at(x,y),opacity:0,offset:.49},{transform:at(endX,endY),opacity:0,offset:.5},{transform:at(endX,endY),opacity:1}]:[{transform:at(x,y)},{transform:at(endX,endY)}];
       if(walk.skip)continue;

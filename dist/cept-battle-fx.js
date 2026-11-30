@@ -21,7 +21,9 @@ const CepterBattleFx=(()=>{
   };
   const sheets=new Map();
   function sheet(name){
-    const spec=typeof CepterBattleArt==='undefined'?null:CepterBattleArt.sprites?.[name];
+    const source=typeof CepterBattleArt==='undefined'?null:CepterBattleArt;
+    const accent=source?.accents?.[name];
+    const spec=accent?{src:accent,frames:1,cols:1,scale:1.5,pulse:true}:source?.sprites?.[name];
     if(!spec)return null;
     if(!sheets.has(name)){
       const image=new Image(),entry={image,spec,ready:false};
@@ -34,7 +36,7 @@ const CepterBattleFx=(()=>{
   // Loads the listed sheets ahead of the first strike.
   function preload(){
     if(typeof CepterBattleArt==='undefined')return;
-    for(const name of Object.keys(CepterBattleArt.sprites||{}))sheet(name);
+    for(const name of Object.keys({...CepterBattleArt.sprites,...CepterBattleArt.accents}))sheet(name);
   }
 
   function mount(stage){
@@ -192,9 +194,11 @@ const CepterBattleFx=(()=>{
       const scale=(spec.scale||1)*size/Math.max(fw,fh)*2.2;
       add((ctx,p)=>{
         const index=Math.min(spec.frames-1,Math.floor(p*spec.frames));
-        ctx.translate(x,y);ctx.rotate(angle);ctx.scale(direction<0&&spec.mirror!==false?-scale:scale,scale);
+        const size=spec.pulse?scale*(.6+ease(p)*.6):scale;
+        if(spec.pulse)ctx.globalAlpha=Math.min(1,p*9)*(1-p)*.7;
+        ctx.translate(x,y);ctx.rotate(angle);ctx.scale(direction<0&&spec.mirror!==false?-size:size,size);
         ctx.drawImage(image,index%cols*fw,Math.floor(index/cols)*fh,fw,fh,-fw/2,-fh/2,fw,fh);
-      },{life:spec.frames/(spec.fps||24),delay,front,blend:spec.blend||'lighter'});
+      },{life:spec.pulse ? .48 : spec.frames/(spec.fps||24),delay,front,blend:spec.blend||'lighter'});
       return true;
     }
 
@@ -344,6 +348,8 @@ const CepterBattleFx=(()=>{
         ring(at.x,at.y,r*1.8,colors[2],{life:.48,width:4,front:false});
         particles(at.x,at.y,{count:12,colors,life:[.28,.65],front:false,shape:'streak'});
       }
+      const accent={slash:'arc',claw:'arc',crush:'impact',ember:'impact',bolt:'ice',wave:'ice',magic:'burst',death:'burst'}[kind];
+      if(accent)drawSheet(accent,at.x,at.y,r,dir,{delay:.035});
       if(drawSheet(kind,at.x,at.y,r,dir)){
         star(at.x,at.y,r*.9,colors,{rays:7,life:.24});
         glow(at.x,at.y,r*1.65,colors[1],{life:.24});return;
@@ -468,6 +474,7 @@ const CepterBattleFx=(()=>{
       star(back.x,back.y,back.w*.6,palettes.reflect,{rays:8,delay:.36});
     }
     function mend(at,kind='heal'){
+      if(kind==='heal')drawSheet('renew',at.x,at.y,at.w/2,1,{front:false});
       const colors=palettes[kind]||palettes.heal;
       ring(at.x,at.y+at.h*.3,at.w*.8,colors[1],{squash:.35,life:.7,width:4,front:false});
       particles(at.x,at.y+at.h*.3,{count:16,speed:[40,130],angle:[Math.PI*1.3,Math.PI*1.7],gravity:-90,drag:.6,shape:kind==='heal'?'plus':'ring',colors,life:[.6,1.1],size:[3,6],spread:at.w*.35});

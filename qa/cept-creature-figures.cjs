@@ -40,9 +40,19 @@ async function verify(){
           await cardPortraits.get(src);
           if(face.dataset.cardArt!=='miniature'||!face.src.startsWith('data:image/jpeg'))throw Error('Card portrait did not use the standing model');
         }
-        return {catalog:catalog.length,redrawn:dedicated.length,figures:figures.every(Boolean)};
+        const painted=catalog.filter(id=>creatureMiniature(C.cards[id]).source==='painted');
+        const images=await Promise.all(painted.map(async id=>{
+          const image=creatureFigure(id);
+          await image.decode();
+          return image.dataset.model==='painted'&&image.naturalWidth>=100&&image.src.endsWith('-painted.webp');
+        }));
+        const stages=await Promise.all(Object.values(CepterBattleArt.backdrops).map(async src=>{
+          const image=new Image();image.src=src;await image.decode();return image.naturalWidth;
+        }));
+        return {catalog:catalog.length,redrawn:dedicated.length,figures:figures.every(Boolean),
+          painted:painted.length,ready:images.every(Boolean)&&stages.every(width=>width===1440)};
       });
-      assert.ok(coverage.figures&&coverage.redrawn>0,edition);
+      assert.ok(coverage.figures&&coverage.redrawn>0&&coverage.painted>0&&coverage.ready,edition);
       console.log(edition,coverage.redrawn+'/'+coverage.catalog,'dedicated transparent figures decoded');
       if(edition!=='ps2'){
         assert.deepEqual(errors,[],edition);

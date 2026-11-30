@@ -11,13 +11,14 @@
 //              sheets {src, frames, cols, fps, scale, blend} named shock, dust, victory and finish0 to finish3.
 const CepterBattleArt={
   ps2Backdrops:{0:'art/cept-battle/land-fire-ps2.webp',1:'art/cept-battle/land-water-ps2.webp',2:'art/cept-battle/land-earth-ps2.webp'},
+  accents:Object.fromEntries(['arc','burst','ice','impact','renew','portal'].map(name=>[name,'art/cept-battle/painted-'+name+'.webp'])),
   backdrops:{
-    0:'art/cept-battle/land-fire.webp',
-    1:'art/cept-battle/land-water.webp',
-    2:'art/cept-battle/land-earth.webp',
-    3:'art/cept-battle/land-wind.webp',
-    '무속성':'art/cept-battle/land-neutral.webp',
-    '복합':'art/cept-battle/land-multi.webp'
+    0:'art/cept-battle/land-fire-ps2.webp',
+    1:'art/cept-battle/land-water-ps2.webp',
+    2:'art/cept-battle/land-earth-ps2.webp',
+    3:'art/cept-battle/land-wind-painted.webp',
+    '무속성':'art/cept-battle/land-neutral-painted.webp',
+    '복합':'art/cept-battle/land-multi-painted.webp'
   },
   sprites:{
     slash:{src:'art/cept-battle/fx-slash.webp',frames:12,cols:4,fps:24,blend:'lighter'},
