@@ -53,6 +53,14 @@ const C=require('../dist/cept-engine');
         const r=show.getBoundingClientRect();return {phase:s.phase,other:show.classList.contains('other'),top:r.top,bottom:r.bottom,height:innerHeight};});
       assert.ok(shown,label+' the draw is shown after the plate');assert.equal(after.phase,'spell');assert.ok(after.other);
       assert.ok(after.top>=0&&after.bottom<=after.height,label+' the draw stays on the screen '+JSON.stringify(after));
+      // The drawn card's window keeps clear of the hand rows on the right and of the hand at the foot with its name,
+      // with its Info on the left of the card; the roll and action buttons wait until it has gone into the hand.
+      const clear=await page.evaluate(()=>{const show=document.querySelector('.draw-show'),R=n=>n&&n.offsetHeight?n.getBoundingClientRect():null;
+        const d=R(show),hit=(a,b)=>!!(a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2);
+        const info=show.querySelector('.card-info').getBoundingClientRect(),card=show.querySelector('.draw-card').getBoundingClientRect();
+        const lb=R(handPeek.querySelector('.peek-owner')),hb=R(handPeek);window.fitGeometry={draw:d&&[d.left,d.top,d.right,d.bottom].map(Math.round),label:lb&&[lb.left,lb.top,lb.right,lb.bottom].map(Math.round),hand:hb&&[hb.top,hb.bottom].map(Math.round),scale:show.style.scale,hud:getComputedStyle(document.getElementById('game')).getPropertyValue('--hud-height')};return {rail:hit(d,R(handRail)),hand:hit(d,R(handPeek)),label:hit(d,R(handPeek.querySelector('.peek-owner'))),infoLeft:info.right<=card.left+2,
+          buttons:[mapRoll,document.getElementById('matchActionsToggle')].every(b=>getComputedStyle(b).visibility==='hidden'||b.hidden)};});
+      assert.deepEqual(clear,{rail:false,hand:false,label:false,infoLeft:true,buttons:true},label+' '+JSON.stringify(clear)+' '+JSON.stringify(await page.evaluate(()=>window.fitGeometry)));
       if(width===390){
         // Windows from one move are read one at a time: the lap bonus, then the goal banner the lap may have reached, then the price notice.
         // A tap closes the one showing and brings the next; a waiting draw enters only when the last has closed.
@@ -86,6 +94,47 @@ const C=require('../dist/cept-engine');
           return {bottom:r.bottom,foot:frame.bottom,scaled:show.style.scale};});
         assert.ok(fit.bottom<=fit.foot,label+' the draw fits '+JSON.stringify(fit));assert.ok(+fit.scaled<1,'it was shrunk to fit');
         console.log(label+': with taller text the draw window shrinks to stay on the screen (×'+(+fit.scaled).toFixed(2)+')');
+      }
+      if(width===390){
+        // The reader's turn begins with its plate and then its draw; until the card has been seen, the roll and the
+        // commands are held back, so the turn cannot move on and leave the draw to appear later over another step.
+        const state=()=>page.evaluate(()=>({roll:!mapRoll.hidden&&getComputedStyle(mapRoll).visibility==='visible',
+          menu:getComputedStyle(document.getElementById('matchActionsToggle')).visibility==='visible',draw:!!document.querySelector('.draw-show:not(.leaving)'),
+          pendingClass:document.getElementById('game').classList.contains('draw-pending'),phase:s.phase}));
+        await page.evaluate(()=>{document.querySelectorAll('.draw-show,.turn-cue,.chain-info').forEach(n=>n.remove());clearReading();drawFlight=null;clearTimeout(timer);
+          cueSeen=null;const p=s.players[0];while(p.hand.length>4)p.hand.pop();p.hand.push(p.book.pop());s.turn=0;s.phase='spell';
+          s.drawEvent={seat:0,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};render();clearTimeout(timer);});
+        const waiting=await state();
+        assert.deepEqual(waiting,{roll:false,menu:false,draw:false,pendingClass:true,phase:'spell'},'while the plate is up '+JSON.stringify(waiting));
+        // A tap where the roll button stands does nothing while the draw waits.
+        const box=await page.evaluate(()=>{const r=mapRoll.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
+        await page.touchscreen.tap(box[0],box[1]);
+        assert.equal(await page.evaluate(()=>s.phase),'spell');
+        await page.clock.runFor(2000);await page.evaluate(()=>clearTimeout(timer));
+        const shown=await state();assert.equal(shown.draw,true);assert.equal(shown.pendingClass,false);assert.equal(shown.roll,false);
+        await page.evaluate(()=>{for(const a of document.querySelector('.draw-show').getAnimations({subtree:true}))a.finish();document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));});
+        await page.clock.runFor(1500);await page.evaluate(()=>{clearTimeout(timer);render();clearTimeout(timer);});
+        const after=await state();assert.deepEqual({roll:after.roll,pendingClass:after.pendingClass,draw:after.draw},{roll:true,pendingClass:false,draw:false},JSON.stringify(after));
+        console.log(label+': the roll and the commands wait until the turn\'s card has been seen');
+      }
+      if(width===390){
+        // A walk is drawn by the compositor: the walker moves by transform from where it starts, never by left and top,
+        // and the camera glides linearly at the walker's pace, so neither stops and starts.
+        await page.clock.resume();
+        await page.evaluate(()=>{document.querySelectorAll('.draw-show,.turn-cue,.chain-info').forEach(n=>n.remove());clearReading();drawFlight=null;clearTimeout(timer);
+          s.turn=0;s.phase='roll';s.fixed=4;turnSeen={game:s,key:s.round+':0'};render();clearTimeout(timer);act(['roll']);
+          window.walkSeen={props:new Set(),lefts:new Set(),camera:false,transition:''};
+          const look=()=>{if(!pending&&!mapPlayback&&!activeWalk&&['direction','fork'].includes(s.phase))act(C.ai(s));
+            const sprite=document.querySelector('#map .walking-cepter');
+            if(sprite){for(const a of sprite.getAnimations())for(const k of a.effect.getKeyframes())for(const p of Object.keys(k))if(!['offset','easing','composite','computedOffset'].includes(p))walkSeen.props.add(p);
+              walkSeen.lefts.add(sprite.style.left);const map=document.getElementById('map');
+              if(map.classList.contains('walk-camera')){walkSeen.camera=true;walkSeen.transition=getComputedStyle(map).transitionTimingFunction;}}
+            if(!walkSeen.done)requestAnimationFrame(look);};look();});
+        await page.waitForFunction(()=>activeWalk,null,{timeout:10000});
+        await page.waitForFunction(()=>!activeWalk,null,{timeout:15000});
+        const walked=await page.evaluate(()=>{walkSeen.done=true;return {props:[...walkSeen.props].sort(),lefts:walkSeen.lefts.size,camera:walkSeen.camera,linear:walkSeen.transition.includes('linear'),after:document.getElementById('map').classList.contains('walk-camera')};});
+        assert.deepEqual(walked,{props:['transform'],lefts:1,camera:true,linear:true,after:false},JSON.stringify(walked));
+        console.log(label+': the walker moves by transform from where it starts, and the camera glides linearly with it');
       }
       assert.deepEqual(errors,[]);
       console.log(label+': the turn is named, then the draw enters; the last turn\'s window gives way; the draw stays on the screen');

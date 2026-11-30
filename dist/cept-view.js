@@ -666,8 +666,12 @@ function selectingBeginsAbility(){
   return C.edition==='begins'&&s?.phase==='territoryTarget'&&(room?room.choices:C.choices(s)).some(([kind])=>kind==='abilityLand');
 }
 function selectingMapTarget(){return selectingSpellMapTarget()||s?.phase==='secretTarget'&&!selectingSecretPlayer()||s?.phase==='towerTarget'||selectingTerritoryMove()||selectingBeginsAbility();}
+// During a redraw the camera is placed once, at its end, when everything is on the board; asking for it in the middle
+// would make the browser lay the page out again after every change made so far.
+let cameraDeferred=false;
 function focusMapTile(index){
   cameraTile=index;
+  if(cameraDeferred)return;
   const root=$('map'),tile=root.children[index];
   if(!tile?.classList.contains('tile')||!root.clientWidth||!viewport.clientHeight)return;
   const w=root.clientWidth,h=root.clientHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
@@ -767,12 +771,23 @@ const handRail=el('div',null,'hand-rail');handRail.id='handRail';handRail.setAtt
 viewport.append(handRail);
 let handStripSeat=null,railFolded={};
 const handFlown=new Set();
+// Children built aside replace a part of the screen only when they differ from what it shows, so a redraw that
+// changes nothing there leaves the browser nothing to lay out or paint.
+function swapChildren(parent,nodes){
+  let next='',now='';
+  for(const node of nodes)next+=node.outerHTML;
+  for(const node of parent.children)now+=node.outerHTML;
+  if(next!==now)parent.replaceChildren(...nodes);
+}
+// The width of the board's frame, kept by a resize observer so a redraw does not have to ask for a layout to learn it.
+let viewportWidth=viewport.clientWidth;
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(([entry])=>{viewportWidth=entry.contentRect.width;}).observe(viewport);
 function paintHandRail(mine,openSeat,reader=mine){
-  handRail.replaceChildren();
   handRail.hidden=!s||!!s.battle||pending||s.phase==='over';
-  if(handRail.hidden)return;
+  if(handRail.hidden){handRail.replaceChildren();return;}
+  const rows=[];
   const order=[...(s.turnOrder||s.players.keys())],seats=mine==null?order:[mine,...order.filter(seat=>seat!==mine)];
-  const narrow=viewport.clientWidth<560;
+  const narrow=(viewportWidth||viewport.clientWidth)<560;
   for(const seat of seats){
     const p=s.players[seat];
     // Left to itself the reader's own row is folded, since that hand is at the foot of the screen, and on a narrow
@@ -793,8 +808,9 @@ function paintHandRail(mine,openSeat,reader=mine){
       });
       row.append(cards);
     }
-    handRail.append(row);
+    rows.push(row);
   }
+  swapChildren(handRail,rows);
 }
 const drawnPlaces=(count,seat)=>{
   if(seat!==handStripSeat){
@@ -1078,6 +1094,35 @@ function presentSymbolPrices(){
   readWindow(box,calmMotion()?2000:2600,()=>viewport.append(box));
 }
 let turnCueUntil=0,drawWaitFor=null;
+// The drawn card's window keeps clear of the hands: of the rows on the right and of the hand at the foot with its name.
+// It takes the free width between the left edge and the rows, its Info on the left and the card just right of the
+// middle, and is shrunk from its top when the free height is short; fonts differ from device to device, so it is
+// measured where it stands.
+function fitDrawShow(show){
+  const frame=viewport.getBoundingClientRect(),rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
+  // The hand and its name are measured where they stand in the layout, not where an animation (the hand rising as a
+  // turn begins) carries them at this moment.
+  const pageTop=node=>{let y=0;for(let e=node;e;e=e.offsetParent)y+=e.offsetTop;return y;};
+  const foot=[handPeek,handPeek.querySelector('.peek-owner')].filter(n=>n&&n.offsetHeight).map(n=>frame.top+pageTop(n)-pageTop(viewport));
+  const left=frame.left+8,right=Math.max(left+200,rail&&rail.width?Math.min(frame.right-8,rail.left-8):frame.right-8);
+  const width=Math.min(show.offsetWidth,right-left);
+  show.style.width=width+'px';show.style.left=((left+right)/2-frame.left)+'px';
+  show.style.transformOrigin='50% 0';show.style.scale='';
+  const box=show.getBoundingClientRect(),bottom=Math.min(frame.bottom-6,...foot.map(top=>top-6)),room=bottom-box.top;
+  if(box.height>room&&room>0)show.style.scale=String(Math.max(.5,room/box.height));
+  // Checked where it ends: a window still reaching the hand is shrunk a little more.
+  const reach=show.getBoundingClientRect().bottom-bottom;
+  if(reach>0.5)show.style.scale=String(Math.max(.45,(+show.style.scale||1)*(room/(room+reach))));
+  // What is inside may still settle (a picture, a font), so the window is fitted again whenever its size changes.
+  if(!show.fitWatch&&typeof ResizeObserver!=='undefined'){
+    let last=box.height;
+    show.fitWatch=new ResizeObserver(()=>{
+      if(!show.isConnected){show.fitWatch.disconnect();return;}
+      const height=show.offsetHeight;if(Math.abs(height-last)<1)return;last=height;fitDrawShow(show);
+    });
+    show.fitWatch.observe(show);
+  }
+}
 function presentDraw(mine){
   const draw=s.drawEvent,owner=draw&&s.players[draw.seat];
   if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence){
@@ -1115,17 +1160,14 @@ function presentDraw(mine){
   // The card stands beside its panel, as in the original, until the player has read it.
   stage.append(row,cardInfo(C.cards[ids.at(-1)],owner));
   show.append(stage,note);viewport.append(show);
-  // Fonts differ from device to device; on a short screen the window is measured once placed and shrunk, from its
-  // top, until it fits above the foot of the screen.
-  {
-    const box=show.getBoundingClientRect(),frame=viewport.getBoundingClientRect(),room=frame.bottom-6-box.top;
-    if(box.height>room&&room>90){show.style.transformOrigin='50% 0';show.style.scale=String(Math.max(.55,room/box.height));}
-  }
+  fitDrawShow(show);
   const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
   holdDrawnCards(ids.length,draw.seat);
   // The card spins in from the lower left corner of the screen, face down, and turns over where it stops.
   const stand=row.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
-  if(stand.width){show.style.setProperty('--from-x',(frame.left-stand.right-12)+'px');show.style.setProperty('--from-y',(frame.bottom-stand.top-stand.height*.2)+'px');}
+  // The start is measured on the screen; a window shrunk to fit draws its card smaller, so the start is scaled back.
+  const shrink=+show.style.scale||1;
+  if(stand.width){show.style.setProperty('--from-x',(frame.left-stand.right-12)/shrink+'px');show.style.setProperty('--from-y',(frame.bottom-stand.top-stand.height*.2)/shrink+'px');}
   playEffect('card');
   let left=false;
   const leave=()=>{
@@ -1342,7 +1384,9 @@ function drawRouteArrows(actions){
   }
 }
 function map(){
-  const root=$('map'),m=C.board(s);root.replaceChildren();const span=m.stage?1:m.rows+m.cols+.6;
+  // The tiles are built aside and put on the board only when they differ from what is there: most redraws during a
+  // computer's turn leave the board as it was, and an unchanged board then costs the browser no layout or paint.
+  const root=$('map'),m=C.board(s),built=document.createDocumentFragment();const span=m.stage?1:m.rows+m.cols+.6;
   const half=m.stage?m.half:100/span;
   root.classList.toggle('source-map',!!m.stage);
   // A fitted board has every tile lined up with the tile painted in its picture.
@@ -1485,10 +1529,13 @@ function map(){
       mark.dataset.seat=i;mark.style.setProperty('--color',colors[i]);
       mark.append(figure(i,p.name),el('i',(i+1)+'P'));pawns.append(mark);
     });
-    b.append(pawns);root.append(b);
+    b.append(pawns);built.append(b);
   });
   // The scenery follows the tiles, which are found by their place among the board's children.
-  if(scenery)root.append(scenery);
+  if(scenery)built.append(scenery);
+  // Anything else on the board (an Info, an arrow, a class left by an effect) makes it differ, and it is rebuilt as before.
+  const html=nodes=>{let text='';for(const node of nodes)text+=node.outerHTML;return text;};
+  if(html(built.children)!==html(root.children))root.replaceChildren(built);
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
@@ -1634,6 +1681,7 @@ function stopWalk(){
   const {sprite,pawn,animation,counter}=activeWalk;
   counter?.done();
   activeWalk=null;
+  $('map').classList.remove('walk-camera');
   animation?.cancel();
   sprite.remove();
   $('game').classList.remove('walking');
@@ -1657,6 +1705,11 @@ async function walkPath(move){
     if(pawn)pawn.style.visibility='hidden';
     root.querySelector('.current-step')?.classList.remove('current-step');
     tiles[move.path[0]].classList.add('current-step');
+    // The walker stands where it starts and is carried by a transform from there, which the compositor draws without
+    // laying out or repainting the board; the camera glides at the walker's pace, step for step.
+    let base=null,facing='';
+    const stepMs=fastPlay?190:paced(C.isComputer(s,move.seat)?360:440);
+    root.classList.add('walk-camera');root.style.setProperty('--walk-step',stepMs+'ms');
     for(let step=1;step<move.path.length;step++){
       const from=tiles[move.path[step-1]],to=tiles[move.path[step]];
       const point=(tile,[fx,fy])=>[
@@ -1670,16 +1723,19 @@ async function walkPath(move){
       const end=step===move.path.length-1?pawnFoot(destination,move.seat,occupants):[.5,.58];
       const [x,y]=point(from,start),[endX,endY]=point(to,end);
       sprite.style.zIndex=String(Math.max(+from.style.zIndex,+to.style.zIndex)+1);
-      sprite.style.left=x+'px';sprite.style.top=y+'px';
-      if(endX!==x)sprite.style.scale=endX<x?'-1 1':'1 1';
+      if(!base){base=[x,y];sprite.style.left=x+'px';sprite.style.top=y+'px';}
+      if(endX!==x)facing=endX<x?' scaleX(-1)':'';
+      const at=(px,py)=>'translate('+(px-base[0])+'px,'+(py-base[1])+'px)'+facing;
       const jumping=C.board(s).transit?.[move.path[step-1]]===destination;
       playEffect(jumping?'warp':'step');
-      const frames=jumping?[{left:x+'px',top:y+'px',opacity:1},{left:x+'px',top:y+'px',opacity:0,offset:.49},{left:endX+'px',top:endY+'px',opacity:0,offset:.5},{left:endX+'px',top:endY+'px',opacity:1}]:[{left:x+'px',top:y+'px'},{left:endX+'px',top:endY+'px'}];
+      const frames=jumping?[{transform:at(x,y),opacity:1},{transform:at(x,y),opacity:0,offset:.49},{transform:at(endX,endY),opacity:0,offset:.5},{transform:at(endX,endY),opacity:1}]:[{transform:at(x,y)},{transform:at(endX,endY)}];
       if(walk.skip)continue;
-      walk.animation=sprite.animate(frames,{duration:fastPlay?190:paced(C.isComputer(s,move.seat)?360:440),fill:'forwards'});
+      walk.animation=sprite.animate(frames,{duration:stepMs,fill:'forwards'});
       await walk.animation.finished;
       from.classList.remove('current-step');
       to.classList.add('current-step');
+      // The walker keeps its place between steps, so nothing jumps back for a frame.
+      sprite.style.transform=at(endX,endY);
       walk.animation.cancel();
       counter?.set(move.path.length-1-step);
     }
@@ -1694,6 +1750,9 @@ function winLabel(){
 }
 function render(){
   clearTimeout(timer);
+  cameraDeferred=true;
+  // A redraw that ends early still places the camera.
+  queueMicrotask(()=>{if(cameraDeferred){cameraDeferred=false;focusMapTile(cameraTile);}});
   mapRoll.hidden=true;
   const symbolPreview=currentSymbolMapTrade();
   symbolMapReturn.hidden=!symbolPreview;
@@ -1732,7 +1791,7 @@ function render(){
   const openSeat=j=>{seatSummary(j);$('seatDialog').dataset.seat=j;$('seatDialog').showModal();};
   $('handSeatInfo').hidden=handSeat==null;
   $('handSeatInfo').onclick=()=>openSeat(handSeat);
-  $('seats').replaceChildren(...Array.from(s.turnOrder||s.players.keys(),j=>{
+  swapChildren($('seats'),Array.from(s.turnOrder||s.players.keys(),j=>{
     const v=s.players[j],ownHand=j===handSeat;
     const box=btn('',()=>{if(ownHand)handPanel.open=!handPanel.open;else openSeat(j);},'seat'+(i===j?' active':'')),wealth=C.total(s,j);
     box.dataset.hudSeat=j;
@@ -1889,7 +1948,9 @@ function render(){
   }
   // Where each card of the hand lay before this redraw, so that it can slide from there.
   const steadyHand=handMotion.seat===shownSeat&&!handMotion.battle&&!s.battle&&!pending,discarding=handMotion.phase==='discard';
-  const trayPlaces=handPanel.open?handPlaces($('hand'),'.card'):new Map(),stripPlaces=handPlaces(handPeek,'.peek-card'),placeCount=new Map();
+  // The hand at the foot is measured only when it is about to change, so an unchanged hand costs no layout.
+  const trayPlaces=handPanel.open?handPlaces($('hand'),'.card'):new Map(),placeCount=new Map();
+  let stripPlaces=new Map(),stripChanged=false;
   const placeOf=id=>{const n=placeCount.get(id)||0;placeCount.set(id,n+1);return id+':'+n;};
   const hand=$('hand'),handScroll=hand.scrollLeft;hand.replaceChildren();$('handTitle').textContent=owner?owner.name+'의 손패 · '+owner.hand.length+'장':'손패';
   $('handCount').textContent=owner?String(owner.hand.length):'';
@@ -1923,13 +1984,13 @@ function render(){
   }else hand.append(el('span',over?'대국이 끝났습니다.':'본인 차례에 표시됩니다.','muted'));
   if(owner&&typeof showHandCombos==='function')showHandCombos(hand,owner.hand);
   // The closed hand still shows the top of every card along the bottom edge; a tap opens the tray on that card.
-  handPeek.replaceChildren();placeCount.clear();
+  const strip=[];placeCount.clear();
   // Over the limit, the card to discard is chosen in the hand itself, as on the original.
   const discardHere=local&&s.phase==='discard'&&owner&&shownSeat===C.actor(s)&&!pending&&choices.some(a=>a[0]==='discard');
   if(!discardHere)discardPick=-1;else if(discardPick>=owner.hand.length)discardPick=-1;
   handPeek.classList.toggle('discarding',!!discardHere);
   paintDiscardBar(discardHere?owner:null,choices);
-  if(owner&&watchSeat!=null&&!s.battle)handPeek.append(el('span',owner.name.split(' · ')[0]+'의 손패','peek-owner'));
+  if(owner&&watchSeat!=null&&!s.battle)strip.push(el('span',owner.name.split(' · ')[0]+'의 손패','peek-owner'));
   if(owner&&!s.battle)owner.hand.forEach((id,j)=>{
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const card=btn('',()=>{
@@ -1937,8 +1998,12 @@ function render(){
       focusCard=j;handPanel.open=true;render();
     },'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)&&!discardHere?' unusable':'')+(discardHere&&discardPick===j?' picked':''));
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
-    const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);handPeek.append(card);
+    const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);strip.push(card);
   });
+  {
+    let next='',now='';for(const node of strip)next+=node.outerHTML;for(const node of handPeek.children)now+=node.outerHTML;
+    if(next!==now){stripPlaces=handPlaces(handPeek,'.peek-card');handPeek.replaceChildren(...strip);stripChanged=true;}
+  }
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
     if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
@@ -1954,8 +2019,15 @@ function render(){
   paintHandRail(shownSeat,openSeat,handSeat);
   presentChainInfo();presentLapBonus();presentGoalReached();presentSymbolPrices();
   presentDraw(handSeat);
+  // A draw still waiting to be shown (behind the plate naming the turn, or windows being read) holds the roll and
+  // the commands back, so the turn cannot move on before its card is seen.
+  {
+    const d=s.drawEvent;
+    $('game').classList.toggle('draw-pending',!!d&&!(seenDraw.game===s&&seenDraw.sequence===d.sequence)&&s.turn===d.seat&&
+      ['spell','discard'].includes(s.phase)&&!s.battle&&!pending&&s.players[d.seat]?.hand.length===d.hand);
+  }
   raiseTurnHand(shownSeat);
-  settleHand(hand,'.card',trayPlaces,steadyHand,discarding);settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
+  settleHand(hand,'.card',trayPlaces,steadyHand,discarding);if(stripChanged)settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
   // Another cepter's hand slides up into view when the strip changes hands.
   if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
     handPeek.animate([{transform:'translateY(70%)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.3,1)'});
@@ -1970,6 +2042,7 @@ function render(){
     document.querySelector('.atlas')?.style.removeProperty('--battle-bar');
   }
   $('log').replaceChildren(...(s.log.length?s.log:['아직 진행 기록이 없습니다.']).map(t=>el('li',t)));
+  cameraDeferred=false;
   if(!s.battle)focusMapTile(cameraTile);
   presentIntro();presentVictory();
   // Seats that took a story name during this drawing are drawn again with it.

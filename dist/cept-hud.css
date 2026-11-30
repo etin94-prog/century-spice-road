@@ -877,3 +877,24 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .local-match-options label{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .local-match-options input:not([type=checkbox]),.local-match-options select{min-width:0;max-width:100%}
 #ps2StoryPanel img{max-width:100%;height:auto;display:block;margin:.5rem 0}
+/* A walk is drawn by the compositor: the walker moves by transform, and the camera glides at its pace. */
+#map .walking-cepter{will-change:transform}
+#game #mapViewport #map.walk-camera{transition:transform var(--walk-step,400ms) linear}
+/* The drawn card's window: its Info on the left, the card just right of the middle. */
+.draw-show .draw-stage{grid-template-columns:minmax(0,11fr) minmax(0,9fr)}
+.draw-show .draw-stage>.card-info{order:-1}
+/* While a drawn card is shown, the roll and action buttons wait until it has gone into the hand, as in the original. */
+#game:has(.draw-show:not(.leaving)) :is(#mapRoll,#matchActionsToggle){visibility:hidden}
+#game.draw-pending :is(#mapRoll,#matchActionsToggle,.match-actions){visibility:hidden}
+/* Animations that run until the player acts are drawn by the compositor (transform and opacity only), so waiting on
+   a choice repaints nothing: the roll button's ring, the light on a land that can be picked, the pulse of a land
+   that takes a command. They look as before. */
+#game #mapRoll:not([hidden]){animation:none}
+#game #mapRoll:not([hidden])::after{content:'';position:absolute;inset:-2px;border-radius:inherit;border:2px solid #ffd98a;pointer-events:none;will-change:transform,opacity;animation:roll-ring 1.7s ease-out infinite}
+@keyframes roll-ring{from{transform:scale(1);opacity:.85}70%,to{transform:scale(1.12,1.4);opacity:0}}
+#map .tile.targetable .tile-surface{animation:none}
+#map .tile.targetable .tile-surface::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;will-change:opacity;animation:pick-light 1.1s ease-in-out infinite alternate}
+@keyframes pick-light{to{opacity:.32}}
+#map .tile.commandable .owner-ring{animation:command-glow 1.3s ease-in-out infinite alternate;will-change:opacity}
+@keyframes command-glow{from{opacity:.6}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#game #mapRoll:not([hidden])::after,#map .tile.targetable .tile-surface::after,#map .tile.commandable .owner-ring{animation:none}}

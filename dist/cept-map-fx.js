@@ -118,7 +118,9 @@ function presentMapEffect(event){
     badge.style.top='max(36px,'+(y-12)+'px)';layer.append(badge);
     if(!quiet&&(sx!==x||sy!==y)){
       const spark=el('i',null,'map-projectile');layer.append(spark);
-      spark.animate([{left:sx+'px',top:sy+'px',opacity:1},{left:x+'px',top:y+'px',opacity:1}],{duration:320,easing:'ease-in'});
+      // Carried by a transform from where it is thrown, so the board is not repainted while it flies.
+      spark.style.left=sx+'px';spark.style.top=sy+'px';
+      spark.animate([{transform:'translate(0,0)',opacity:1},{transform:'translate('+(x-sx)+'px,'+(y-sy)+'px)',opacity:1}],{duration:320,easing:'ease-in'});
     }
   }
   // The card played leaves its place in the hand and flies to the land, where the card of the effect takes over.
