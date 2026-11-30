@@ -33,7 +33,8 @@ const {chromium}=require('playwright');
       assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#seats .seat b')].map(b=>b.textContent).slice(1)),first.names.slice(1));
       // Once the notice and the drawn card are gone the plates go by one at a time, and a touch passes through them.
       await page.evaluate(()=>document.querySelectorAll('.match-intro,.draw-show').forEach(n=>n.remove()));
-      await page.clock.fastForward(600);
+      // The waiting plate is let through on its next look, within half a second; the clock steps until it shows.
+      for(let step=0;step<12&&!await page.evaluate(()=>!!document.querySelector('.story-bark'));step++)await page.clock.runFor(100);
       const plate=await page.evaluate(()=>{const b=document.querySelector('.story-bark');return b&&[b.classList.contains('narration'),getComputedStyle(b).pointerEvents,b.textContent,storyBarks.length];});
       assert.deepEqual(plate,[true,'none',first.lines[0][1],3]);
       await page.clock.runFor(60000);

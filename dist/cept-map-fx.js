@@ -128,6 +128,22 @@ function presentMapEffect(event){
     const badge=el('div',null,'map-fx-badge');badge.append(title,label);
     badge.style.left='clamp(59px,'+x+'px,calc(100% - 59px))';
     badge.style.top='max(36px,'+(y-12)+'px)';layer.append(badge);
+    // The badge stays above the hand at the foot of the screen, frame by frame while the camera may still be gliding.
+    {
+      const hand=document.getElementById('handPeek');let seen=false,waited=0,checks=0;
+      const keep=()=>{
+        // The effect's layer is put on the board after the badge is made; wait for it, and stop once it has gone.
+        if(!badge.isConnected){if(!seen&&waited++<30)requestAnimationFrame(keep);return;}
+        seen=true;
+        const foot=hand?.offsetHeight?hand.getBoundingClientRect().top-6:Infinity;
+        const was=parseFloat(badge.style.marginTop)||0,box=badge.getBoundingClientRect(),scale=box.height/(badge.offsetHeight||box.height)||1;
+        const natural=box.bottom-was*scale;
+        badge.style.marginTop=natural>foot?(-(natural-foot)/scale)+'px':'';
+        // Looked at again once the camera has settled, not on every frame: each look asks for a layout.
+        if(checks++<2)setTimeout(()=>requestAnimationFrame(keep),340);
+      };
+      keep();
+    }
     if(!quiet&&(sx!==x||sy!==y)){
       const spark=el('i',null,'map-projectile');layer.append(spark);
       // Carried by a transform from where it is thrown, so the board is not repainted while it flies.

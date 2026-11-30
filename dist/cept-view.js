@@ -524,6 +524,8 @@ function showPickBanner(choices,local){
   const count=landMoves.size||lands.length,text=el('span');
   text.append(el('b',what),' · 빛나는 칸 '+count+'곳 중 '+(landMoves.size||s.phase==='teleMove'?'옮길 곳':'대상')+'을 누르세요');
   pickBanner.hidden=false;pickBanner.replaceChildren(text);
+  // Above the hand at the foot, measured where the hand stands in the layout.
+  pickBanner.style.bottom=handPeek.offsetHeight?Math.max(8,viewport.clientHeight-handPeek.offsetTop+8)+'px':'';
   if(lands.length){const list=btn('목록',()=>setActionMenu(true));list.dataset.pick='list';pickBanner.append(list);}
   const back=choices.find(([kind])=>/cancel$/i.test(kind));
   if(landMoves.size)pickBanner.append(btn('그만',()=>{inspect=-1;render();}));
@@ -583,11 +585,20 @@ function actionMenuShown(){
 }
 // The roll button and the action menu form one stack: beside the figures when a side has room,
 // otherwise under their feet, never over them.
+// The roll button and the menu glide with the camera while they are on screen, but appear where they belong: a button
+// that slides into place after it shows is missed by the first tap.
+let stackShown={roll:false,menu:false};
 function placeMapRoll(root,x,y,zoom){
   const pawn=root.querySelector('.pawn-action');
   actionMenu.style.maxHeight='';
   const rollShown=!mapRoll.hidden,menuShown=actionMenuShown();
+  const appearing=rollShown&&!stackShown.roll||menuShown&&!stackShown.menu;
+  stackShown={roll:rollShown&&!!pawn,menu:menuShown&&!!pawn};
   if(!pawn||!rollShown&&!menuShown)return;
+  if(appearing){
+    for(const node of [mapRoll,actionMenu])node.classList.add('no-slide');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const node of [mapRoll,actionMenu])node.classList.remove('no-slide');}));
+  }
   const tile=pawn.closest('.tile');
   const tileLeft=tile.offsetLeft-tile.offsetWidth/2;
   const feetY=y+(tile.offsetTop+pawn.offsetTop)*zoom,pawnHeight=pawn.offsetHeight*zoom;
@@ -607,14 +618,17 @@ function placeMapRoll(root,x,y,zoom){
   // While another tile is inspected, or route arrows surround the cepter, the stack waits at the edge.
   const routeOnMap=['fork','direction'].includes(s.phase);
   const away=cameraTile!==s.players[s.turn].pos||routeOnMap||!!tile.querySelector('.time-bomb-mark'),wideView=width>height*1.1;
-  const side=away?0:right+stackWidth+4<=width?1:before>=4?-1:0;
+  // The stack keeps left of the hand rows on the right.
+  const railBox=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null,frameLeft=viewport.getBoundingClientRect().left;
+  const usable=railBox&&railBox.width?Math.min(width,railBox.left-frameLeft-6):width;
+  const side=away?0:right+stackWidth+4<=usable?1:before>=4?-1:0;
   const tools=$('mapViews'),toolsHeight=tools.querySelector('summary').offsetHeight;
   const overviewControls=rollShown&&actionToggle.getAttribute('aria-expanded')!=='true'&&!viewport.classList.contains('pannable');
   const boardRight=x+root.clientWidth*zoom,boardBottom=y+root.clientHeight*zoom;
   const rightGutter=boardRight+8,leftGutter=x-stackWidth-8;
-  const gutter=!overviewControls?null:rightGutter+stackWidth<=width-4?rightGutter:leftGutter>=4?leftGutter:null;
+  const gutter=!overviewControls?null:rightGutter+stackWidth<=usable-4?rightGutter:leftGutter>=4?leftGutter:null;
   const anchor=away?(wideView?tools.offsetLeft-stackWidth-6:(width-stackWidth)/2):side>0?right:side<0?before:(groupStart+groupEnd-stackWidth)/2;
-  const left=Math.max(4,Math.min(width-stackWidth-4,gutter??anchor));
+  const left=Math.max(4,Math.min(usable-stackWidth-4,gutter??anchor));
   const status=$('center'),underStatus=status.offsetHeight&&left<status.offsetLeft+status.offsetWidth+4?status.offsetTop+status.offsetHeight+4:0;
   const minTop=Math.max(underStatus,left+stackWidth+4>tools.offsetLeft?tools.offsetTop+toolsHeight+4:matchHud.offsetHeight+5);
   const peekTop=handPeek.offsetHeight&&left+stackWidth+4>handPeek.offsetLeft?handPeek.offsetTop-6:height-4;
@@ -672,20 +686,22 @@ let cameraDeferred=false;
 function focusMapTile(index){
   cameraTile=index;
   if(cameraDeferred)return;
+  // Any land being picked counts, so the camera shows where the targets are and not only where the cepter stands.
+  const picking=selectingMapTarget()||$('map').classList.contains('picking');
   const root=$('map'),tile=root.children[index];
   if(!tile?.classList.contains('tile')||!root.clientWidth||!viewport.clientHeight)return;
   const w=root.clientWidth,h=root.clientHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
   const free=measureMapFree(),freeWidth=free.right-free.left,freeHeight=free.bottom-free.top;
-  if(!selectingMapTarget())targetZoom=null;
-  const preferred=selectingMapTarget()?(targetZoom??(selectingTerritoryMove()||inspect<0?'1':mapZoom)):mapZoom;
+  if(!picking)targetZoom=null;
+  const preferred=picking?(targetZoom??(selectingTerritoryMove()||inspect<0?'1':mapZoom)):mapZoom;
   const cover=Math.max(viewWidth/w,viewHeight/h),fit=Math.min(1,freeWidth/w,freeHeight/h);
   // A pinch sets any zoom. Until the player chooses one, a wide screen opens on a broad view of the board.
   const free0=pinchZoom??(presetChosen||freeWidth<=freeHeight*1.1?null:1.45);
-  const custom=!selectingMapTarget()&&free0?Math.max(fit,Math.min(maxMapZoom,free0)):0;
+  const custom=!picking&&free0?Math.max(fit,Math.min(maxMapZoom,free0)):0;
   const overview=!custom&&preferred==='1';
   // While a land is being picked, the whole board is shown unless that would leave its tiles too small to tap;
   // then it is drawn large enough for a finger and can be dragged. Choosing the whole-board view still shows it all.
-  const tapWidth=overview&&selectingMapTarget()&&targetZoom==null?Math.min(cover*1.2,40/Math.max(1,tile.offsetWidth)):0;
+  const tapWidth=overview&&picking&&targetZoom==null?Math.min(cover*1.2,40/Math.max(1,tile.offsetWidth)):0;
   const reach=tapWidth>fit*1.04;
   // The enlarged board opens on the nearest land that can be picked.
   let anchor=tile;
@@ -857,6 +873,8 @@ function settleHand(root,selector,before,steady,discarding){
   const frame=viewport.getBoundingClientRect();
   for(const [,{node,box}] of gone){
     const ghost=el('div',null,'hand-ghost'),face=node.querySelector('img')?.cloneNode();
+    // A card at the edge of the screen grows from that edge, so it does not leave the screen as it rises.
+    ghost.style.transformOrigin=box.left<frame.left+40?'0% 100%':box.right>frame.right-40?'100% 100%':'50% 100%';
     if(!face||box.width<4)continue;
     Object.assign(ghost.style,{left:box.left-frame.left+'px',top:box.top-frame.top+'px',width:box.width+'px',height:box.height+'px'});
     ghost.append(face);viewport.append(ghost);
@@ -881,7 +899,7 @@ function stepCounter(total){
   }
   return {
     set(n){value.textContent=String(n);box.setAttribute('aria-label','남은 이동 '+n+'칸');if(!calmMotion())value.animate([{transform:'scale(1.5)',color:'#fff'},{transform:'none'}],{duration:260,easing:'ease-out'});},
-    done(){if(calmMotion()){box.remove();return;}const fade=box.animate([{opacity:1},{opacity:0,transform:'translateY(-30%)'}],{duration:320,delay:180,fill:'forwards'});fade.onfinish=fade.oncancel=()=>box.remove();}
+    done(){if(calmMotion()){box.remove();return;}const fade=box.animate([{opacity:1},{opacity:0,transform:'translateY(-30%)'}],{duration:200,fill:'forwards'});fade.onfinish=fade.oncancel=()=>box.remove();}
   };
 }
 // The hand of the cepter whose turn it is rises into view as the turn begins: the reader's own at the foot of the
@@ -1003,16 +1021,18 @@ function presentChainInfo(){
   // A land near the edge of the screen keeps its Info inside it: the panel slides along, or drops below the land.
   // It is kept there frame by frame, since the camera may still be gliding to the land.
   {
-    const hud=parseFloat(getComputedStyle(viewport).getPropertyValue('--hud-height'))||0;
+    const hud=parseFloat(getComputedStyle(viewport).getPropertyValue('--hud-height'))||0;let looks=0;
     const keep=()=>{
       if(!info.isConnected)return;
       const frame=viewport.getBoundingClientRect(),zoom=info.getBoundingClientRect().width/(info.offsetWidth||1)||1;
       const was=parseFloat(info.style.marginLeft)||0;info.style.marginLeft='0px';info.classList.remove('below');
       const box=info.getBoundingClientRect();
-      const shift=box.left<frame.left+6?frame.left+6-box.left:box.right>frame.right-6?frame.right-6-box.right:0;
+      const rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
+      const edge=rail&&box.bottom>rail.top&&box.top<rail.bottom?Math.min(frame.right-6,rail.left-6):frame.right-6;
+      const shift=box.left<frame.left+6?frame.left+6-box.left:box.right>edge?edge-box.right:0;
       if(shift)info.style.marginLeft=(shift/zoom)+'px';else if(was)info.style.marginLeft='0px';
       if(box.top<frame.top+hud+4)info.classList.add('below');
-      requestAnimationFrame(keep);
+      if(looks++<2)setTimeout(()=>requestAnimationFrame(keep),340);
     };
     keep();
   }
@@ -1098,6 +1118,11 @@ let turnCueUntil=0,drawWaitFor=null;
 // It takes the free width between the left edge and the rows, its Info on the left and the card just right of the
 // middle, and is shrunk from its top when the free height is short; fonts differ from device to device, so it is
 // measured where it stands.
+// A turned or resized screen puts the windows placed for the old one back to their own sizes, and fits again.
+addEventListener('resize',()=>{
+  const intro=document.querySelector('.match-intro');if(intro){intro.style.maxWidth='';intro.style.left='';}
+  const show=document.querySelector('.draw-show:not(.leaving)');if(show){show.style.width='';show.style.left='';fitDrawShow(show);}
+});
 function fitDrawShow(show){
   const frame=viewport.getBoundingClientRect(),rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
   // The hand and its name are measured where they stand in the layout, not where an animation (the hand rising as a
@@ -1211,6 +1236,8 @@ function presentDraw(mine){
 // Whose turn it is. The player's own turn is announced large and felt; another cepter's is a small plate in its colour.
 function turnCue(label,seat){
   if(!label)return;
+  // The plate of the first turn waits for the match's opening words to be read.
+  if(document.querySelector('.match-intro')&&seat==null)return;
   document.querySelector('.turn-cue')?.remove();
   // Windows read during the last turn give way to the new one.
   clearReading();
@@ -1226,11 +1253,14 @@ function turnCue(label,seat){
 // A new match opens with what has to be done to win it, as the guide explains it in the original.
 let introSeen=null;
 function presentIntro(){
-  if(s.battle||s.phase==='over')document.querySelector('.match-intro')?.remove();
+  // The opening words give way once the player has rolled (a computer's roll leaves them to be read).
+  if(s.battle||s.phase==='over'||!C.isComputer(s,s.turn)&&(s.lastMove?.seat===s.turn||!['spell','roll'].includes(s.phase)))document.querySelector('.match-intro')?.remove();
   if(introSeen===s||pending)return;
   introSeen=s;
   document.querySelector('.match-intro')?.remove();
   if(s.round!==1||s.lastMove||s.log.length||s.phase==='over'||s.battle)return;
+  // Read first: a plate already up for the first turn steps aside.
+  document.querySelector('.turn-cue:not(.other)')?.remove();turnCueUntil=0;
   const intro=el('div',null,'match-intro');intro.setAttribute('role','status');
   const seats=el('div',null,'intro-seats');
   for(const j of s.turnOrder||s.players.keys()){
@@ -1240,6 +1270,16 @@ function presentIntro(){
   intro.append(el('small',C.board(s).name||'대국 시작'),el('strong','목표 총마력 '+s.target+'G'),
     el('p','총마력을 '+s.target+'G 이상 모아 가장 먼저 성으로 돌아오면 승리합니다.'+(s.roundLimit?' '+s.roundLimit+'라운드가 끝나면 총마력으로 순위를 가립니다.':'')),seats);
   $('game').append(intro);
+  // It keeps clear of the hand rows on the right, and a tap puts it away.
+  {
+    const rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null,box=intro.getBoundingClientRect(),home=intro.offsetParent?.getBoundingClientRect();
+    if(rail&&home&&box.right>rail.left-8&&box.bottom>rail.top&&box.top<rail.bottom){
+      const left=home.left+8,right=rail.left-8;
+      if(right-left>200){intro.style.maxWidth=(right-left)+'px';intro.style.left=((left+right)/2-home.left)+'px';}
+    }
+    intro.style.pointerEvents='none';    const away=()=>{intro.remove();removeEventListener('pointerdown',away,true);};
+    addEventListener('pointerdown',away,true);
+  }
   setTimeout(()=>intro.remove(),fastPlay?2600:4200);
 }
 // The match ends on a lit stage: the winner's name, then every cepter's standing.
@@ -1710,6 +1750,9 @@ async function walkPath(move){
     let base=null,facing='';
     const stepMs=fastPlay?190:paced(C.isComputer(s,move.seat)?360:440);
     root.classList.add('walk-camera');root.style.setProperty('--walk-step',stepMs+'ms');
+    // What a step changes on the board is written at the start of the next one, after the camera has read the
+    // layout, so each step costs one layout instead of two.
+    let settled=null;
     for(let step=1;step<move.path.length;step++){
       const from=tiles[move.path[step-1]],to=tiles[move.path[step]];
       const point=(tile,[fx,fy])=>[
@@ -1719,6 +1762,7 @@ async function walkPath(move){
       const start=step===1&&pawn?[parseFloat(pawn.style.left)/100,parseFloat(pawn.style.top)/100]:[.5,.58];
       const destination=move.path[step];
       focusMapTile(destination);
+      settled?.();settled=null;
       const occupants=s.players.flatMap((p,i)=>p.pos===destination?[i]:[]);
       const end=step===move.path.length-1?pawnFoot(destination,move.seat,occupants):[.5,.58];
       const [x,y]=point(from,start),[endX,endY]=point(to,end);
@@ -1736,13 +1780,13 @@ async function walkPath(move){
       if(walk.skip)continue;
       walk.animation=sprite.animate(frames,{duration:stepMs,fill:'forwards'});
       await walk.animation.finished;
-      from.classList.remove('current-step');
-      to.classList.add('current-step');
       // The walker keeps its place between steps, so nothing jumps back for a frame.
       sprite.style.transform=at(endX,endY);
       walk.animation.cancel();
-      counter?.set(move.path.length-1-step);
+      const left=move.path.length-1-step;
+      settled=()=>{from.classList.remove('current-step');to.classList.add('current-step');counter?.set(left);};
     }
+    settled?.();
   }catch{/* A cancelled walk or missing sprite falls back to the current board. */}
   finally{if(activeWalk===walk){stopWalk();render();}}
 }
@@ -2010,7 +2054,7 @@ function render(){
   }
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
-    if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
+    if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.battle?'':s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
   }
   // Another cepter's turn is named as it begins.
   if(!pending&&!over&&!s.battle){

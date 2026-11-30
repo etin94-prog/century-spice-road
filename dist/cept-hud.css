@@ -898,3 +898,23 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #map .tile.commandable .owner-ring{animation:command-glow 1.3s ease-in-out infinite alternate;will-change:opacity}
 @keyframes command-glow{from{opacity:.6}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#game #mapRoll:not([hidden])::after,#map .tile.targetable .tile-surface::after,#map .tile.commandable .owner-ring{animation:none}}
+#game :is(#mapRoll,aside.match-actions).no-slide{transition:none!important}
+/* The roll button and the menu stand still where they are placed: a target that moves is missed, and sliding by
+   left and top would lay the page out on every frame. */
+#game #mapRoll,#game .table aside.match-actions.action-menu,#game #mapRoll:not([hidden]){transition:none}
+/* Overlaps found by playing by touch (report U11-U16, C6). */
+#game #mapViewport:has(#map.picking) #matchActionsToggle{visibility:hidden}
+#seats .seat:has(.seat-forts)>b{padding-right:26px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game #center .land-peek span{white-space:normal;overflow:visible;text-overflow:clip}
+#game:has(.lap-bonus) .story-bark{visibility:hidden}
+#game:has(.dice-spin) :is(#mapRoll,#matchActionsToggle,aside.match-actions){visibility:hidden}
+#game:has(.chain-info) .story-bark{visibility:hidden}
+/* The frame watch panel (?perf=1). */
+.perf-panel{position:fixed;z-index:9999;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:calc(100vw - 12px);padding:4px 8px;border-radius:8px;background:#000c;color:#fff;font:600 11px/1.3 system-ui;pointer-events:auto}
+.perf-panel b{font-size:13px;color:#ffd98a}.perf-panel button{min-height:30px;padding:2px 8px;font-size:11px}
+/* Light mode, for a device that keeps dropping frames: the decoration that repaints the screen is left out. */
+.cept-lite :is(.draw-cards,.walking-cepter,.map-effect *,.battle-stage *,.card-flight,.hand-ghost){filter:none!important}
+.cept-lite *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.cept-lite #map .tile :is(.summon-glow,.pick-mark){animation:none!important}
+.cept-lite #map .tile.chain-lit .tile-surface,.cept-lite :is(#hand .card,.hand-peek .peek-card,.hand-rail .rail-card).landed{animation:none!important}
+.cept-lite :is(.turn-cue,.lap-bonus,.goal-reached,.chain-info,.draw-show>p){box-shadow:none!important}
