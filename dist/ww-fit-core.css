@@ -409,6 +409,70 @@ html[data-table="world"] .fx-ghost.fx-glow {
 /* A refused tap shakes whatever was tapped (ui.reject sets .refused); group files may restyle it. */
 html[data-table="world"] .piece.refused { animation: ww-nudge 0.3s ease-out; }
 
+/* 난이도 and the record in the 규칙 dialog (ww-table.js fills them). */
+html[data-table="world"] #dialog .ww-options { display: grid; gap: 8px; margin: 0 0 6px; }
+html[data-table="world"] #dialog .ww-options[hidden] { display: none; }
+html[data-table="world"] #dialog .ww-level {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px;
+}
+html[data-table="world"] #dialog .ww-level > span { padding-right: 4px; font-weight: 700; color: #f0e2c0; }
+html[data-table="world"] #dialog .ww-level button {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: 15px;
+  white-space: nowrap;
+  border: 1px solid #8f7b55;
+  border-radius: 9px;
+  color: #f0e2c0;
+  background: #133631;
+}
+html[data-table="world"] #dialog .ww-level button[aria-checked="true"] {
+  color: #252e22;
+  border-color: #fff1c4;
+  background: #edd29c;
+  font-weight: 800;
+}
+html[data-table="world"] #dialog .ww-stats { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 14px; line-height: 1.3; }
+html[data-table="world"] #dialog .ww-stats > span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #0f2e2a;
+  color: #e8dcbc;
+}
+
+/* 무르기 and 힌트 (ui.undo, ui.hint) lead the dock, under the thumb; they show only when the
+   game registered them. With them the portrait dock gets a little tighter. */
+html[data-table="world"] .dock .assist-key { color: #fff1c4; border-color: #c9ad74; }
+html[data-table="world"] .dock .assist-key[aria-disabled="true"] { opacity: 0.5; }
+html[data-table="world"] .dock:has(> .assist-key:not([hidden])) { gap: 5px; }
+html[data-table="world"] .dock:has(> .assist-key:not([hidden])) button { padding-inline: 2px; font-size: 13px; }
+html[data-table="world"] .ww-hint { outline: 3px solid #8fe3ff !important; outline-offset: -3px; }
+
+/* The result's record line ('3연승 · 승률 60%') and 신기록 badge, drawn from data attributes
+   so the result text modules read stays the message alone. */
+html[data-table="world"] #result > .result-text[data-record]::before {
+  content: attr(data-record);
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  vertical-align: 1px;
+  font: 800 12px/1.4 system-ui, sans-serif;
+  color: #3a1d06;
+  background: #ffd35c;
+  box-shadow: 0 0 0 1px #8a5a12;
+}
+html[data-table="world"] #result > .result-text[data-meta]::after {
+  content: attr(data-meta);
+  display: block;
+  font: 650 13px/1.3 system-ui, sans-serif;
+  opacity: 0.85;
+}
+
 /* 진동 on/off in the sound dialog: a full-width row with a 44 px target. */
 html[data-table="world"] #cardAudioDialog .card-audio-switch { align-items: center; min-height: 44px; }
 html[data-table="world"] #cardAudioDialog .card-audio-switch input {

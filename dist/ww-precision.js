@@ -39,6 +39,10 @@ if (typeof cardAudio !== 'undefined' && cardAudio.define) {
   cardAudio.define('pv-rack', { use: 'clack', pitch: -4, gain: 0.45 });
   // darts: a dart that misses the board and hits the cabinet
   cardAudio.define('pv-wall', { use: 'thud', pitch: -3, gain: 0.7 });
+  // darts: a held breath (a soft inhale)
+  cardAudio.define('pv-breath', { gain: 1, layers: [{ src: 'noise', cut: 700, cutTo: 1300, dur: 0.32, a: 0.12, gain: 0.07, filter: 'lowpass' }] });
+  // bowling: the ball's spin bites into the lane at the break point
+  cardAudio.define('pv-hook', { use: 'roll', pitch: 4, gain: 0.5 });
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -51,17 +55,23 @@ const root = document.documentElement,
   phone = matchMedia('(orientation: portrait) and (max-width: 699px)'),
   calm = matchMedia('(prefers-reduced-motion: reduce)');
 const views = {
-  // matrix maps table units to bitmap pixels; down/right are table vectors that point down/right on screen
-  wide: { size: [900, 540], m: [1.5, 0, 0, 1.5, 0, 0], down: [0, 1], right: [1, 0] },
-  turn: { size: [540, 900], m: [0, -1.5, 1.5, 0, 0, 900], down: [-1, 0], right: [0, 1] },
-  square: { size: [540, 540], m: [1.5, 0, 0, 1.5, -180, 0], down: [0, 1], right: [1, 0] },
+  // matrix maps table units to bitmap pixels; down/right are table vectors that point down/right on screen;
+  // span is the drawn space (the keyboard aim stays inside it)
+  wide: { size: [900, 540], m: [1.5, 0, 0, 1.5, 0, 0], down: [0, 1], right: [1, 0], span: [600, 360] },
+  turn: { size: [540, 900], m: [0, -1.5, 1.5, 0, 0, 900], down: [-1, 0], right: [0, 1], span: [600, 360] },
+  square: { size: [540, 540], m: [1.5, 0, 0, 1.5, -180, 0], down: [0, 1], right: [1, 0], span: [600, 360] },
+  // bowling seen from the foul line, cropped to the lane (x 140..460 of the 600 x 360 picture), 8:9
+  alley: { size: [540, 608], m: [1.6875, 0, 0, 1.6875, -236.25, 0], down: [0, 1], right: [1, 0], span: [600, 360] },
+  // curling on a tall 600 x 750 picture with its own camera, 4:5
+  rink: { size: [540, 675], m: [0.9, 0, 0, 0.9, 0, 0], down: [0, 1], right: [1, 0], span: [600, 750] },
 };
 
 // table(a, kind, fire, opts): view + input + feedback for one precision table.
 // fire(pt) shoots at a table point and returns a reason string when the shot is refused.
 // A short tap fires; a drag only aims (release does not shoot) and the shot key fires.
 // opts: aimed (drag note), rolling (status while the shot travels), wait() (why the shot keys rest
-// right now, or ''), dragPlaces() (a drag-release also fires, e.g. while placing the cue ball).
+// right now, or ''), dragPlaces() (a drag-release also fires, e.g. while placing the cue ball),
+// tapAims (a tap never fires; only the shot key or Space does).
 function table(a, kind, fire, opts = {}) {
   const canvas = a.canvas,
     status = document.querySelector('#status'),
@@ -103,8 +113,11 @@ function table(a, kind, fire, opts = {}) {
       if (next === mode) return;
       mode = next;
       [canvas.width, canvas.height] = views[mode].size;
-      canvas.classList.toggle('pv-turn', mode === 'turn');
-      canvas.classList.toggle('pv-square', mode === 'square');
+      for (const name of ['turn', 'square', 'alley', 'rink']) canvas.classList.toggle('pv-' + name, mode === name);
+      opts.view?.(mode);
+    },
+    get mode() {
+      return mode;
     },
     begin(g) {
       v.sync();
@@ -123,10 +136,20 @@ function table(a, kind, fire, opts = {}) {
       }
     },
     // studio reports pointer points as fractions of the 5:3 box; convert them for the active view
+    // (the bitmap point, through the inverse of the view matrix)
     map(p) {
-      if (mode === 'turn') return { x: 600 * (1 - p.y / 360), y: (p.x / 600) * 360 };
-      if (mode === 'square') return { x: 120 + p.x * 0.6, y: p.y };
-      return { x: p.x, y: p.y };
+      const [w, h] = views[mode].size,
+        [ma, mb, mc, md, me, mf] = views[mode].m,
+        X = (p.x / 600) * w - me,
+        Y = (p.y / 360) * h - mf,
+        det = ma * md - mb * mc;
+      return { x: (md * X - mc * Y) / det, y: (ma * Y - mb * X) / det };
+    },
+    // table units for n CSS pixels on screen in the active view
+    px(n) {
+      const m = views[mode].m,
+        unit = ((canvas.clientWidth || canvas.width) / canvas.width) * (Math.abs(m[0]) + Math.abs(m[1]));
+      return n / (unit || 1);
     },
     // draw fn() around (x, y) so it stays upright on screen (sprites, numbers, flags)
     upright(g, x, y, fn) {
@@ -242,7 +265,8 @@ function table(a, kind, fire, opts = {}) {
     },
     tap(p) {
       const pt = (a.aim = v.map(p));
-      if (!fire) return;
+      // tapAims: a tap or drag only aims; the shot key (or Space) fires
+      if (!fire || opts.tapAims) return;
       if (travel > 8 && !opts.dragPlaces?.()) {
         v.note(opts.aimed || '조준했어요 · 샷 버튼으로 쳐요');
         return;
@@ -345,10 +369,11 @@ function table(a, kind, fire, opts = {}) {
     e.stopImmediatePropagation();
     if (!step) return v.shoot();
     const [rx, ry] = v.across,
-      [dx, dy] = v.below;
+      [dx, dy] = v.below,
+      [sw, sh] = views[mode].span;
     a.aim = {
-      x: clamp(a.aim.x + step[0] * rx + step[1] * dx, 0, 600),
-      y: clamp(a.aim.y + step[0] * ry + step[1] * dy, 0, 360),
+      x: clamp(a.aim.x + step[0] * rx + step[1] * dx, 0, sw),
+      y: clamp(a.aim.y + step[0] * ry + step[1] * dy, 0, sh),
     };
   });
   v.sync();
@@ -501,7 +526,8 @@ function aimLens(g, a, v) {
   const sy=transform.b*a.aim.x + transform.d*a.aim.y + transform.f;
   const pixelRatio=canvas.width/Math.max(1,canvas.clientWidth);
   const radius=Math.min(42*pixelRatio,canvas.width*.15,canvas.height*.19);
-  const x=sx>canvas.width/2 ? radius+9 : canvas.width-radius-9, y=radius+9;
+  // the corner diagonally away from the finger, so the lens never sits under the hand
+  const x=sx>canvas.width/2 ? radius+9 : canvas.width-radius-9, y=sy<canvas.height/2 ? canvas.height-radius-9 : radius+9;
   g.save();
   g.setTransform(1,0,0,1,0,0);
   g.beginPath();g.arc(x,y,radius,0,Math.PI*2);g.clip();
@@ -510,6 +536,23 @@ function aimLens(g, a, v) {
   line(g,x,y-7,x,y+7,'#ffe6a9',2);
   g.restore();
   g.save();g.setTransform(1,0,0,1,0,0);ring(g,x,y,radius,'#f2d69a',3);g.restore();
+}
+// A short label on a soft pill, centred on (x, y) in the current (upright) frame; size in CSS px.
+function tagPill(g, v, text, x, y, back = '#10241ecc', size = 14) {
+  const s = v.px(size);
+  g.save();
+  g.font = '700 ' + s + 'px system-ui, sans-serif';
+  const w = (g.measureText(text)?.width || text.length * s * 0.6) + s * 0.9,
+    h = s * 1.45;
+  g.fillStyle = back;
+  g.beginPath();
+  g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
+  g.fill();
+  g.fillStyle = '#fff8dd';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, x, y + s * 0.06);
+  g.restore();
 }
 function flash(g, a, v) {
   v.paint(g);
@@ -555,59 +598,104 @@ function heading(from, to) {
 
 sport(
   31,
-  '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비 후 원하는 힘에서 스윙해 세 홀을 가능한 한 적은 타수로 홀아웃하세요.',
+  '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비를 누르면 힘 게이지가 움직입니다. 스윙으로 힘을 멈추고, 바늘이 가운데 홈에 올 때 임팩트로 멈추세요. 어긋난 만큼 공이 휘고 짧아집니다. 세 홀을 가능한 한 적은 타수로 홀아웃하세요.',
   (a) => {
-    const v = table(a, 'turn', (pt) => swing(pt), {
+    const v = table(a, 'turn', () => swing(), {
       aimed: '조준했어요 · 스윙 준비를 누르세요',
       rolling: '샷 진행 중 · 착지 후 다음 샷',
       wait: () => (moving ? '공이 멈추면 칠 수 있어요' : ''),
+      tapAims: true,
     });
     const holes = [
       { x: 518, y: 46, tee: [66, 314], art: 'course', wind: [8, 3], par: 4, name: '해안 링크스', bunkers: [[332, 125, 29]] },
       { x: 469, y: 240, tee: [72, 82], art: 'alpine', wind: [-9, 4], par: 4, name: '알프스 호반', bunkers: [[542, 197, 23], [544, 316, 31]], naturalSand: true },
       { x: 500, y: 145, tee: [64, 312], art: 'orchard', wind: [5, -8], par: 3, name: '단풍 골짜기', bunkers: [[362, 206, 34]] },
     ];
+    // Difficulty (ui.level): a solo course, so the wind sets the challenge: half strength on
+    // 쉬움, as printed on 보통, half again as strong on 어려움 (the dial shows the scaled number).
+    const windScale = { easy: 0.5, hard: 1.5 }[a.ui?.level] || 1;
+    if (windScale !== 1) for (const h of holes) h.wind = h.wind.map((w) => w * windScale);
     let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0, lipped = false;
     const cards = [];
     const b = ball(...holes[0].tee, 6, cream);
     const cup = () => holes[hole];
     const inSand = () => cup().bunkers.some(([x,y,r]) => ((b.x-x)/r)**2 + ((b.y-y)/(r*.47))**2 < 1);
     const clubs = ['드라이버','아이언','퍼터'];
-    let clubIndex = 0, chargeAt = null, target;
+    // Two-stage swing: stage 'power' (the needle climbs and falls; 스윙 stops it), then 'impact'
+    // (the needle runs back past the notch at 0; 임팩트 stops it). Missing the notch bends and
+    // shortens the shot; running out the gauge is the worst miss.
+    let clubIndex = 0, stage = null, stageAt = 0, locked = 0, target, needle = 0, verdict = null;
     const club = () => clubs[clubIndex];
+    const speed = () => (calm.matches ? 0.8 : 1.25),
+      LOW = -0.22;
     a.aim = { x: cup().x, y: cup().y };
     function score() { a.score([hole + 1 + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타']); }
-    function prompt() { a.status(club() + ' · 바람 ' + (cup().wind[0] < 0 ? '↙' : cup().wind[1] < 0 ? '↗' : '↘') + ' · 조준 후 스윙 준비'); }
+    const windText = () => {
+      const [wx, wy] = cup().wind;
+      return (wx < 0 ? '↙' : wy < 0 ? '↗' : '↘') + ' ' + Math.round(Math.hypot(wx, wy));
+    };
+    function prompt() { a.status(club() + ' · 바람 ' + windText() + ' · 조준 후 스윙 준비'); }
     score(); prompt();
-    const gauge = document.createElement('progress');
-    gauge.max = 1; gauge.value = 0; gauge.setAttribute('aria-label','스윙 힘');
+    // The swing gauge: the notch at 0 (impact), the locked power mark and the needle.
+    const gauge = document.createElement('div');
+    gauge.className = 'pv-swing';
+    gauge.setAttribute('aria-hidden', 'true');
+    gauge.innerHTML = '<i class="pv-swing-fill"></i><i class="pv-swing-notch"></i><b class="pv-swing-lock"></b><i class="pv-swing-needle"></i>';
+    const at = (x) => ((clamp(x, LOW, 1) - LOW) / (1 - LOW)).toFixed(4);
+    gauge.style.setProperty('--notch', at(0));
+    function paintGauge() {
+      gauge.style.setProperty('--needle', at(needle));
+      gauge.style.setProperty('--lock', at(locked));
+      gauge.dataset.stage = stage || '';
+    }
+    paintGauge();
     const clubKey = a.button('클럽 · '+club(), () => {
-      if (moving || chargeAt !== null) return;
+      if (moving || stage) return v.reject(stage ? '스윙 중에는 클럽을 바꿀 수 없어요' : '공이 멈추면 바꿀 수 있어요');
       clubIndex = (clubIndex+1)%clubs.length;
       clubKey.textContent = '클럽 · '+club(); prompt();
     });
     clubKey.before(gauge);
-    function swing(pt) {
+    function swing() {
       if (moving) return '공이 움직이고 있어요';
-      if (chargeAt === null) {
-        target = {...pt}; chargeAt = a.time; gauge.value = a.power = 0;
+      if (!stage) {
+        if (dist(b, a.aim) < 1) return '공을 보낼 지점을 눌러 주세요';
+        target = { ...a.aim }; stage = 'power'; stageAt = a.time; needle = locked = a.power = 0; verdict = null;
         shotKey.textContent = '스윙'; clubKey.disabled = true;
-        a.status('조준점은 75% 힘 · 더 세게 치면 지나갑니다'); return false;
+        v.sound('tick', { gain: 0.6 });
+        a.status('힘 게이지 · 조준점은 75% 힘 · 스윙으로 멈춰요'); paintGauge(); return false;
       }
-      chargeAt = null; shotKey.textContent = '스윙 준비'; clubKey.disabled = false;
-      return hit(target);
+      if (stage === 'power') {
+        locked = a.power = needle; stage = 'impact'; stageAt = a.time;
+        shotKey.textContent = '임팩트';
+        v.sound('tick', { gain: 0.8, pitch: 5 });
+        a.buzz('tap');
+        a.status('힘 ' + Math.round(locked * 100) + '% · 바늘이 가운데 홈에 오면 임팩트'); paintGauge(); return false;
+      }
+      return impact(needle);
     }
-    function plan(pt) {
-      const dx = pt.x-b.x, dy = pt.y-b.y, distance = Math.hypot(dx,dy);
-      const putt = club() === '퍼터';
+    function impact(err) {
+      stage = null; shotKey.textContent = '스윙 준비'; clubKey.disabled = false;
+      verdict = { err, t: a.time };
+      paintGauge();
+      // hit() leaves its own verdict in the status line; false keeps the rolling note off it
+      return hit(target, err) || false;
+    }
+    // o.err: impact error (bends and shortens the shot); o.wind: false for the aiming guide, which
+    // shows the windless three-quarter carry, never the exact landing.
+    function plan(pt, o = {}) {
+      const err = o.err || 0, wind = o.wind !== false ? cup().wind : [0, 0], power = o.power ?? a.power;
+      const putt = club() === '퍼터', bend = (putt ? 0.5 : 1) * err;
+      const turn = bend * 0.55, cos = Math.cos(turn), sin = Math.sin(turn);
+      const ax = pt.x-b.x, ay = pt.y-b.y, distance = Math.hypot(ax,ay);
+      const dx = ax*cos - ay*sin, dy = ax*sin + ay*cos;
       // The aim mark denotes a three-quarter shot; a harder stroke can run past it.
       const limit = putt ? 110 : inSand() ? 295 : clubIndex === 0 ? 615 : 410;
-      const reach = Math.min(limit, distance / .75) * a.power;
+      const reach = Math.min(limit, distance / .75) * power * (1 - Math.abs(bend) * 0.8);
       const carry = putt ? 0 : .86;
       const duration = putt ? 0 : .47 + reach/690;
       const ratio = reach / Math.max(1,distance);
-      const x = clamp(b.x + dx*ratio + cup().wind[0]*duration*duration, 10, 590);
-      const y = clamp(b.y + dy*ratio + cup().wind[1]*duration*duration, 10, 350);
+      const x = clamp(b.x + dx*ratio + wind[0]*duration*duration, 10, 590);
+      const y = clamp(b.y + dy*ratio + wind[1]*duration*duration, 10, 350);
       return { x, y, landX:b.x+(x-b.x)*carry, landY:b.y+(y-b.y)*carry, duration,
         peak: putt ? 0 : Math.min(68, 15 + reach*.115), originX:b.x, originY:b.y, age:0 };
     }
@@ -615,18 +703,21 @@ sport(
       b.vx = (f.x-b.x)*2.15;
       b.vy = (f.y-b.y)*2.15;
     }
-    function hit(pt) {
+    function hit(pt, err = 0) {
       if (moving) return '공이 멈추면 칠 수 있어요';
       if (dist(b,pt)<1) return '공을 보낼 지점을 눌러 주세요';
-      // putter tap, iron crack or a sand blast, louder with power
-      const kind = club() === '퍼터' ? 'putt' : inSand() ? 'pv-wedge' : 'iron';
-      v.sound(kind, { gain: 0.6 + a.power * 0.55, x: b.x, y: b.y });
+      // putter tap, iron crack or a sand blast, louder with power; a mishit sounds thinner
+      const kind = club() === '퍼터' ? 'putt' : inSand() ? 'pv-wedge' : 'iron',
+        miss = Math.abs(err);
+      v.sound(kind, { gain: (0.6 + a.power * 0.55) * (1 - miss), pitch: miss > 0.06 ? -2 : 0, x: b.x, y: b.y });
+      if (miss <= 0.03 && kind !== 'putt') v.sound('chime', { gain: 0.4, delay: 0.06 });
       a.buzz(a.power > 0.85 && kind !== 'putt' ? 'heavy' : 'commit');
       if (kind === 'iron') v.spray(b.x, b.y, { color: ['#5d7d3a', '#8a6a3c', '#a9c46b'], count: 7, speed: 70, life: 0.4, size: 2.4 });
       if (kind === 'pv-wedge') v.spray(b.x, b.y, { color: ['#e2c891', '#c9a86f'], count: 14, speed: 90, life: 0.5, size: 2.4 });
-      flight = plan(pt);
+      flight = plan(pt, { err });
       moving = true; lipped = false; count++; score();
       if (!flight.duration) { roll(flight); flight=null; }
+      a.status(miss <= 0.03 ? '나이스 샷!' : (err > 0 ? '일찍 쳤어요 · 오른쪽으로 휘어요' : '늦게 쳤어요 · 왼쪽으로 휘어요'));
     }
     // the ball drops: cup cue, a gold ring and confetti, and a chime for par or better
     function holed() {
@@ -641,14 +732,55 @@ sport(
       else if (!under) v.sound('chime', { gain: 0.55, delay: 0.3 });
     }
     function aim(p) {
-      if (chargeAt === null) v.move(p);
+      if (!stage) v.move(p);
       else a.aim = { ...target };
     }
+    // A wind dial in the corner furthest from the ball and the cup: the arrow points where the
+    // wind blows (in course space, so it turns with the course), the number is its strength.
+    const corners = [[64, 64], [536, 64], [64, 296], [536, 296]];
+    function windFlag(g) {
+      const h = cup(), [wx, wy] = h.wind, s = Math.hypot(wx, wy) || 1, ux = wx / s, uy = wy / s;
+      let x = 40, y = 40, far = -1;
+      for (const [cx, cy] of corners) {
+        const d = Math.min(Math.hypot(cx - h.x, cy - h.y), Math.hypot(cx - b.x, cy - b.y));
+        if (d > far) [x, y, far] = [cx, cy, d];
+      }
+      const r = v.px(20);
+      g.save();
+      g.fillStyle = '#10201cd0';
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      ring(g, x, y, r, '#f3cf7a99', 1.5);
+      // a pointer on the rim, its tip outside the dial
+      const tx = x + ux * r * 1.5, ty = y + uy * r * 1.5, nx = -uy, ny = ux, k = r * 0.6;
+      g.fillStyle = '#cfe7ff';
+      g.beginPath(); g.moveTo(tx, ty);
+      g.lineTo(tx - ux * k + nx * k * 0.6, ty - uy * k + ny * k * 0.6);
+      g.lineTo(tx - ux * k - nx * k * 0.6, ty - uy * k - ny * k * 0.6);
+      g.closePath(); g.fill();
+      g.restore();
+      v.upright(g, x, y, () => tagPill(g, v, String(Math.round(s)), 0, 0, '#10201c00', 15));
+    }
     const shotKey = key(a, '스윙 준비', v.shoot, v);
+    // The best round, kept by the table's record book when it has one.
+    function keepBest() {
+      const record = a.ui?.record;
+      if (typeof record === 'function') try { record.call(a.ui, '최소 타수', count, { better: 'low', text: count + '타' }); } catch {}
+    }
     return {
-      tap: aim, down: aim, move: aim,
+      tap(p) {
+        if (stage && !v.ended) v.note('스윙 중이에요 · ' + shotKey.textContent + ' 키로 멈춰요');
+        aim(p);
+      },
+      down: aim, move: aim,
       step(dt) {
-        if (chargeAt !== null) gauge.value = a.power = 1 - Math.abs(((a.time-chargeAt)*1.25)%2 - 1);
+        if (stage === 'power') {
+          needle = a.power = 1 - Math.abs(((a.time-stageAt)*speed())%2 - 1);
+          paintGauge();
+        } else if (stage === 'impact') {
+          needle = locked - (a.time-stageAt)*speed();
+          if (needle <= LOW) impact(LOW);
+          else paintGauge();
+        }
         if (!moving) return;
         if (flight) {
           const f = flight, t = Math.min(1,(f.age+=dt)/f.duration);
@@ -679,6 +811,7 @@ sport(
           holed();
           cards.push(count-teed);
           if (hole === holes.length-1) {
+            keepBest();
             a.finish('3홀 완료 · 총 '+count+'타',cards.map((s,i)=>(i+1)+'번 '+s+'타').join(' · '));
             // round over: a flourish at par or better, a plain close otherwise
             v.sound(count <= holes.reduce((s,h)=>s+h.par,0) ? 'crown' : 'line', { gain:.8, delay:.55 });
@@ -715,9 +848,16 @@ sport(
           g.lineTo(0,-19); g.fill(); label(g,hole+1,6,-23,7,'#fff');
         });
         if (!moving && !v.ended) {
-          const f=plan(a.aim);
+          // the guide is windless: where a clean shot would go in still air, never the true landing
+          const f=plan(stage ? target : a.aim,{ wind:false, power: stage ? Math.max(.05,needle) : .75 });
           dash(g,b.x,b.y,f.landX,f.landY,'#fff6cdbb',1.6,[2,6]);
           reticle(g,f.x,f.y);
+        }
+        windFlag(g);
+        if (verdict && a.time-verdict.t < 1 && !v.ended) {
+          const miss=Math.abs(verdict.err);
+          v.upright(g,b.x,b.y,()=>tagPill(g,v,miss<=.03 ? '나이스!' : verdict.err>0 ? '일찍 → 휨' : '늦게 ← 휨',0,-v.px(26),
+            miss<=.03 ? '#7a5a18e6' : '#3b4752e6'));
         }
         if (flight && flight.age > 0) {
           const t = flight.age/flight.duration;
@@ -881,19 +1021,37 @@ for (const id of [32, 35])
         }
         if (!turn && b !== cue) buzz(big ? 'heavy' : 'capture');
       }
+      // Difficulty (ui.level). 보통: the nearest pocket for the first ball (carrom: the first own
+      // piece), aim off by up to ±3, power 0.77. 쉬움: the aim error is four times as wide on both
+      // axes and the power wanders (0.6–0.92). 어려움: the straightest cut over every pocket (and
+      // every own piece at carrom), aim error a third as wide, power from the distance.
       function ai() {
-        const obj = carrom
+        const level = a.ui?.level;
+        let obj = carrom
           ? pieces.find((b) => b.live && b.side === turn)
           : pieces.find((b) => b.live);
         if (!obj) return;
-        const pocket = pockets.reduce((b, p) => (dist(obj, b) < dist(obj, p) ? b : p)),
-          len = dist(obj, pocket);
+        let pocket = pockets.reduce((b, p) => (dist(obj, b) < dist(obj, p) ? b : p));
+        if (level === 'hard') {
+          let bestCut = -Infinity;
+          for (const o of carrom ? pieces.filter((b) => b.live && b.side === turn) : [obj])
+            for (const p of pockets) {
+              const l = dist(o, p),
+                gx = o.x + ((o.x - p.x) * 16) / l,
+                gy = o.y + ((o.y - p.y) * 16) / l,
+                cut = ((gx - cue.x) * (p.x - o.x) + (gy - cue.y) * (p.y - o.y)) / ((Math.hypot(gx - cue.x, gy - cue.y) || 1) * l) - l / 1500;
+              if (cut > bestCut) { bestCut = cut; obj = o; pocket = p; }
+            }
+        }
+        const len = dist(obj, pocket),
+          spread = level === 'easy' ? 4 : level === 'hard' ? 0.33 : 1,
+          power = level === 'easy' ? 0.6 + Math.random() * 0.32 : level === 'hard' ? clamp(0.6 + (dist(cue, obj) + len) / 1400, 0.62, 0.92) : 0.77;
         shot(
           {
-            x: obj.x + ((obj.x - pocket.x) * 16) / len + (random(7) - 3),
-            y: obj.y + ((obj.y - pocket.y) * 16) / len,
+            x: obj.x + ((obj.x - pocket.x) * 16) / len + (random(7) - 3) * spread,
+            y: obj.y + ((obj.y - pocket.y) * 16) / len + (level === 'easy' ? (random(7) - 3) * 4 : 0),
           },
-          0.77,
+          power,
         );
       }
       function restore(b) {
@@ -1167,9 +1325,17 @@ for (const id of [32, 35])
         dash(g, cue.x, cue.y, gx, gy, '#fff7dfd9', 1.6, [4, 5]);
         ring(g, gx, gy, cue.r - 0.4, '#fff7dfd9', 1.5);
         if (hitAt.ball) {
+          // where the object ball goes: along the line of centres at contact, a short arrow
           const o = hitAt.ball,
-            od = heading({ x: gx, y: gy }, o);
-          line(g, o.x, o.y, o.x + od.x * 42, o.y + od.y * 42, '#fff7dfaa', 1.5);
+            od = heading({ x: gx, y: gy }, o),
+            reach = 30 + 40 * a.power,
+            ex = o.x + od.x * (o.r + reach),
+            ey = o.y + od.y * (o.r + reach);
+          dash(g, o.x + od.x * o.r, o.y + od.y * o.r, ex, ey, '#0b1a14aa', 4, [6, 4]);
+          dash(g, o.x + od.x * o.r, o.y + od.y * o.r, ex, ey, carrom ? '#ffe7a6' : '#ffd98a', 2, [6, 4]);
+          const nx = -od.y, ny = od.x;
+          line(g, ex, ey, ex - od.x * 7 + nx * 4.5, ey - od.y * 7 + ny * 4.5, '#ffd98a', 2);
+          line(g, ex, ey, ex - od.x * 7 - nx * 4.5, ey - od.y * 7 - ny * 4.5, '#ffd98a', 2);
         }
         reticle(g, a.aim.x, a.aim.y, '#fff2c4');
       }
@@ -1348,10 +1514,11 @@ function laneCamera(front, back, width, perspective) {
 
 sport(
   33,
-  '레인 아래에서 공을 좌우로 놓고 핀을 향해 위로 밀어 굴리세요. 프레임마다 두 번 굴리고 스트라이크·스페어에는 다음 투구 점수가 더해집니다. 열 번째 프레임의 보너스 투구까지 진행합니다.',
+  '레인 아래에서 공을 좌우로 놓고 핀을 향해 위로 밀어 굴리세요. 손가락을 휘며 밀면 공이 그쪽으로 휘는 훅이 걸립니다. 프레임마다 두 번 굴리고 스트라이크·스페어에는 다음 투구 점수가 더해집니다. 열 번째 프레임의 보너스 투구까지 진행합니다.',
   (a) => {
     const camera = laneCamera(357,140,2.1,1.85);
-    const v = table(a, null, (pt) => hit(camera.unproject(pt)), {
+    // portrait: the alley view, cropped to the lane; elsewhere the full 5:3 picture
+    const v = table(a, 'alley', (pt) => hit(camera.unproject(pt)), {
       aimed: '방향을 정했어요 · 굴리기로 굴려요',
       rolling: '공이 레인을 굴러가는 중…',
       wait: () => (flight ? '공이 굴러가는 중이에요' : ''),
@@ -1453,11 +1620,14 @@ sport(
       a.status((note ? note + ' · ' : '') + (frame.length ? frame.length + 1 + '구째 · ' : '') + '핀 쪽을 누르세요');
     }
     info();
-    function hit(pt) {
+    function hit(pt, hook = 0) {
       if (flight) return '공이 굴러가는 중이에요';
       if (pt.x <= b.x) return '공보다 핀 쪽을 누르세요';
       flight = true;
       shoot(b, pt, 300 + 500 * a.power);
+      // A curved swipe puts side spin on the ball: it skids straight, then hooks after the break point.
+      b.hook = hook;
+      b.broke = false;
       // the ball set down, then a rumble that lasts until it reaches the pins
       const speed = 300 + 500 * a.power,
         to = Math.max(1, Math.ceil((440 - b.x) / speed / 0.3));
@@ -1494,6 +1664,8 @@ sport(
       // strike: crowd, rising sparks and confetti on the deck; spare: sparks; nothing down: a miss
       const deck = camera.project(485, 180);
       if (knocked.length === 10 && !spare) {
+        strikeAt = a.time;
+        v.stop(0.06);
         v.sound('cheer', { gain: 0.75 });
         a.seq('spark', 4, { step: 0.07, rise: 3, delay: 0.08 });
         v.glow(gold, 0.2);
@@ -1515,6 +1687,8 @@ sport(
         if (n === 10) {
           const final = total();
           a.score(['10 / 10 프레임', '합계 ' + final + '점']);
+          const record = a.ui?.record;
+          if (typeof record === 'function') try { record.call(a.ui, '최고 점수', final, { better: 'high', text: final + '점' }); } catch {}
           a.finish(
             '10프레임 · ' + final + '점' + (final === 300 ? ' 퍼펙트!' : ''),
             '스트라이크 ' + marks.strike + ' · 스페어 ' + marks.spare,
@@ -1534,31 +1708,55 @@ sport(
       info(note);
       if (knocked.length) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-sheet .is-now'), 'bump');
     }
-    let grip = null;
+    let grip = null, strikeAt = -10;
+    // The swipe's turn: the heading of its last third against its first third, once it has left
+    // the ball. A left turn hooks left. Under 0.1 rad it rolls straight.
+    function curl(path) {
+      const n = path.length;
+      if (n < 6) return 0;
+      const k = Math.max(2, Math.floor(n / 3)),
+        d1 = { x: path[k].x - path[0].x, y: path[k].y - path[0].y },
+        d2 = { x: path[n - 1].x - path[n - 1 - k].x, y: path[n - 1].y - path[n - 1 - k].y },
+        turn = Math.atan2(d1.x * d2.y - d1.y * d2.x, d1.x * d2.x + d1.y * d2.y);
+      return Math.abs(turn) < 0.1 ? 0 : clamp(turn / 0.6, -1, 1);
+    }
     return {
       down(p) {
         v.down(p);
-        grip = !flight && p.y >= seen(b).y-26 ? { ...p, time:a.time } : null;
+        const at = v.map(p);
+        grip = !flight && at.y >= seen(b).y-26 ? { ...at, time:a.time, path: [] } : null;
       },
       move(p) {
         v.move(p);
-        if (grip && Math.abs(grip.y-p.y)<14)
-          b.y = clamp(camera.unproject(p).y,90,270);
+        const at = v.map(p);
+        if (grip && Math.abs(grip.y-at.y)<14)
+          b.y = clamp(camera.unproject(at).y,90,270);
+        else if (grip) grip.path.push(at);
       },
       cancel() { grip = null; },
       tap(end) {
         const start = grip; grip = null;
         if (!start) return v.tap(end);
-        const travel = start.y-end.y;
+        const tip = v.map(end), travel = start.y-tip.y;
         if (travel < 15) return;
         a.power = clamp(travel / Math.max(.12,a.time-start.time)/700,.1,1);
-        const to = camera.unproject(end);
+        const to = camera.unproject(tip), hook = curl(start.path);
         v.move(end);
-        const why = hit(to);
-        if (why) v.reject(why,end); else v.fired();
+        const why = hit(to, hook);
+        if (why) v.reject(why,tip);
+        else v.fired(hook ? '훅 ' + (hook < 0 ? '← ' : '→ ') + '· 공이 휘어 들어가요' : undefined);
       },
       step(dt) {
         if (!flight) return;
+        if (b.hook && b.x > 230) {
+          // past the break point the spin bites: a soft grip sound once, then the curve
+          if (!b.broke) {
+            b.broke = true;
+            const at = seen(b);
+            v.sound('pv-hook', { gain: 0.4 + 0.4 * Math.abs(b.hook), x: at.x, y: at.y });
+          }
+          b.vy += b.hook * 260 * dt;
+        }
         advance(b, dt);
         for (const pin of pins.filter((v) => v.live)) {
           if (!pin.hit && dist(b, pin) < b.r + pin.r) {
@@ -1611,6 +1809,22 @@ sport(
         const diameter=b.r*2*start.scale;
         if (!miniature(g,'bowling-ball',start.x,start.y-diameter*.36,diameter,diameter))
           orb(g,v,{...b,x:start.x,y:start.y-diameter*.36,r:diameter/2});
+        // the swipe being drawn, so a curve in it reads as the hook it will give
+        if (grip?.path.length > 1) {
+          g.save();
+          g.globalAlpha = .75;
+          g.strokeStyle = '#ffe3a4';
+          g.lineWidth = 3;
+          g.lineCap = 'round';
+          g.beginPath();
+          grip.path.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+          g.stroke();
+          g.restore();
+        }
+        if (a.time - strikeAt < 0.9) {
+          const deck = camera.project(470, 180);
+          tagPill(g, v, 'STRIKE!', deck.x, deck.y - v.px(40), '#b0412be6', 20);
+        }
         flash(g,a,v);
       },
     };
@@ -1650,10 +1864,24 @@ sport(
       a.status((note ? note + ' · ' : '') + (p ? '상대 ' : '내 ') + (n + 1) + '번째 다트');
     }
     info();
-    const wobble = () => ({
-      x: a.aim.x + Math.sin(a.time * 3) * 5,
-      y: a.aim.y + Math.cos(a.time * 4) * 5,
-    });
+    // The hand sways by a varying amount (3.5 to 7 units). 숨 참기 steadies it for 1.4 s; right
+    // after, the hand shakes harder for a moment and the breath needs 2 s to come back.
+    let breathEnd = -10;
+    const BREATH = 1.4, SHAKY = 0.9, REST = 2;
+    function sway() {
+      const t = a.time;
+      let k = 3.5 + 3.5 * (0.5 + 0.5 * Math.sin(t * 0.83) * Math.sin(t * 0.31 + 1.2));
+      if (t < breathEnd) k *= 0.18;
+      else if (t < breathEnd + SHAKY) k *= 1.5;
+      return k;
+    }
+    const wobble = () => {
+      const k = sway(), t = a.time;
+      return {
+        x: a.aim.x + ((Math.sin(t * 3) + 0.35 * Math.sin(t * 7.7)) / 1.35) * k,
+        y: a.aim.y + ((Math.cos(t * 4) + 0.3 * Math.sin(t * 6.1 + 2)) / 1.3) * k,
+      };
+    };
     // same scoring as toss(), returned with a short ring name for the board
     function worth(point) {
       const dx = point.x - 300,
@@ -1780,10 +2008,26 @@ sport(
       a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-tally-side b'), 'bump');
       if (p)
         a.after(0.55, () => {
-          const goal = left[1] <= 20 ? left[1] : 20,
-            i = order.indexOf(goal),
-            ang = (i * Math.PI) / 10 + Math.random() * 0.23 - 0.115,
-            r = left[1] <= 20 ? 107 + random(20) : 80 + random(26);
+          // Difficulty (ui.level). 보통: the 20 (or the checkout number) with ±0.115 rad of drift,
+          // anywhere from the inner single to the outer single, trebles by chance. 쉬움: three times
+          // the drift, and the outer single only (no trebles). 어려움: a third of the drift, the
+          // treble ring of the 20 (hit 10 times in 16) while far out, then a treble, double or single that finishes or sets up.
+          const level = a.ui?.level, need = left[1];
+          let goal = need <= 20 ? need : 20,
+            r = need <= 20 ? 107 + random(20) : 80 + random(26),
+            drift = 0.115;
+          if (level === 'easy') {
+            drift = 0.345;
+            if (need > 20) r = 95 + random(35);
+          } else if (level === 'hard') {
+            drift = 0.04;
+            if (need > 60) r = 80 + random(16);
+            else if (need % 3 === 0 && need / 3 <= 20) { goal = need / 3; r = 85 + random(8); }
+            else if (need % 2 === 0 && need / 2 <= 20) { goal = need / 2; r = 138 + random(7); }
+            else if (need > 20) { goal = Math.min(20, need - 20); r = 100 + random(30); }
+          }
+          const i = order.indexOf(goal),
+            ang = (i * Math.PI) / 10 + Math.random() * drift * 2 - drift;
           toss({ x: 300 + Math.sin(ang) * r, y: 180 - Math.cos(ang) * r });
         });
     }
@@ -1797,6 +2041,19 @@ sport(
       },
       v,
     );
+    // 숨 참기: one press (or a press held) steadies the hand for a moment.
+    const breath = a.button('숨 참기', () => {
+      if (v.ended) return;
+      if (p) return v.reject('상대가 던지는 중이에요');
+      if (a.time < breathEnd) return v.reject('이미 숨을 참는 중이에요');
+      if (a.time < breathEnd + SHAKY + REST) return v.reject('숨 고르는 중 · 잠시 뒤에');
+      breathEnd = a.time + BREATH;
+      v.sound('pv-breath', { gain: 0.8 });
+      a.buzz('tap');
+      v.note('숨 참는 중 · 흔들림이 줄어요');
+    });
+    // left of 던지기 on screen (CSS order), so 던지기 keeps the thumb's edge and its place first in the row
+    breath.classList.add('pv-breath');
     return {
       down: v.down,
       move: v.move,
@@ -1873,7 +2130,24 @@ sport(
         }
         if (!p && !v.ended) {
           const q = wobble(),
-            preview = worth(a.aim);
+            preview = worth(a.aim),
+            k = sway(),
+            held = a.time < breathEnd;
+          // how far the hand sways right now: green while the breath is held, red while it shakes
+          g.save();
+          g.setLineDash([3, 4]);
+          ring(g, a.aim.x, a.aim.y, k * 1.4 + 3, held ? '#8fe0b0cc' : k > 7 ? '#ff8a6bcc' : '#fff6dc88', 1.5);
+          g.restore();
+          if (held) {
+            // the breath left: an arc that drains
+            g.save();
+            g.strokeStyle = '#8fe0b0';
+            g.lineWidth = 3;
+            g.beginPath();
+            g.arc(a.aim.x, a.aim.y, 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ((breathEnd - a.time) / BREATH));
+            g.stroke();
+            g.restore();
+          }
           circle(g, q.x, q.y, 8, '#efd676', true);
           line(g, q.x - 11, q.y, q.x + 11, q.y, '#fff');
           line(g, q.x, q.y - 11, q.x, q.y + 11, '#fff');
@@ -1891,13 +2165,22 @@ sport(
 );
 sport(
   38,
-  '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 마지막에 중앙에 가장 가까운 스톤의 팀이 승리합니다.',
+  '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 인턴(오른쪽)·아웃턴(왼쪽) 회전을 고르면 스톤이 멈출 즈음 그쪽으로 휩니다. 내 스톤이 미끄러지는 동안 화면을 빠르게 문지르거나 스위핑 키를 누르면 덜 감속하고 덜 휩니다. 마지막에 중앙에 가장 가까운 스톤의 팀이 승리합니다.',
   (a) => {
-    const camera = laneCamera(341,39,1.55,.98);
-    const v = table(a, null, (pt) => hit(camera.unproject(pt)), {
+    // Two cameras: the 5:3 sheet, and on a portrait phone a tall 4:5 sheet seen from closer, so the
+    // house and the stones are drawn about half again as large.
+    const flat = laneCamera(341,39,1.55,.98),
+      tall = laneCamera(735,40,1.75,.35);
+    let camera = flat;
+    const v = table(a, 'rink', (pt) => hit(camera.unproject(pt)), {
       aimed: '방향을 정했어요 · 던지기로 던져요',
       rolling: '스톤이 미끄러지는 중…',
-      wait: () => (turn ? '상대가 던지는 중이에요' : busy ? '스톤이 멈추면 던질 수 있어요' : ''),
+      // while my stone slides the key sweeps, so it stays awake
+      wait: () => (turn ? '상대가 던지는 중이에요' : busy && !sweepable() ? '스톤이 멈추면 던질 수 있어요' : ''),
+      view(mode) {
+        camera = mode === 'rink' ? tall : flat;
+        a.aim = camera.project(300, 180);
+      },
     });
     const stones = [],
       target = { x: 300, y: 180 };
@@ -1906,10 +2189,15 @@ sport(
       leader = null;
     const team = [red, blue];
     a.aim = camera.project(target.x,target.y);
+    // spin: +1 in-turn (curls right as seen by the thrower), -1 out-turn; the opponent throws straight
+    let spin = 1, sweepUntil = -1, rub = [], brushAt = -1, slider = null;
+    const sweepable = () => !turn && busy && slider && (slider.vx || slider.vy);
     function launch(pt, power) {
-      const b = ball(turn ? 535 : 65, 180, 12, team[turn], { p: turn });
+      const b = ball(turn ? 535 : 65, 180, 12, team[turn], { p: turn, spin: turn ? 0 : spin });
       shoot(b, pt, 100 + power * 650);
+      b.v0 = Math.hypot(b.vx, b.vy);
       stones.push(b);
+      slider = turn ? null : b;
       busy = true;
       // the rock set down on the ice, then a slide hiss that fades as it slows
       const soft = turn ? 0.7 : 1;
@@ -1922,6 +2210,30 @@ sport(
       assist=!assist; assistKey.setAttribute('aria-pressed',String(assist));
     });
     assistKey.setAttribute('aria-pressed','false');
+    // the turn put on my next stone: one key, its label says which
+    const spinKey=a.button('인턴 ↻',()=>{
+      if (busy && !turn) return v.reject('다음 스톤부터 바뀌어요');
+      spin=-spin; paintSpin();
+      a.sfx('tick',{ pitch: spin > 0 ? 3 : -3 });
+    });
+    spinKey.classList.add('pv-spin');
+    function paintSpin() {
+      spinKey.textContent = spin > 0 ? '인턴 ↻' : '아웃턴 ↺';
+      spinKey.setAttribute('aria-label', spin > 0 ? '회전: 인턴, 오른쪽으로 휨' : '회전: 아웃턴, 왼쪽으로 휨');
+    }
+    paintSpin();
+    // Sweeping: a quick rub on the screen, or a press of the key, polishes the ice for a moment.
+    function sweep(from) {
+      if (!sweepable()) return false;
+      sweepUntil = a.time + (from === 'key' ? 0.4 : 0.25);
+      if (a.time - brushAt > 0.12) {
+        brushAt = a.time;
+        const at = camera.project(slider.x + 30, slider.y);
+        v.sound('sweep', { gain: 0.7, x: at.x, y: at.y });
+        a.buzz('tap');
+      }
+      return true;
+    }
     const shotRock = () =>
       stones
         .slice()
@@ -1951,24 +2263,52 @@ sport(
       if (busy) return '스톤이 멈추면 던질 수 있어요';
       launch(pt, a.power);
     };
-    key(a, '던지기', v.shoot, v);
+    const throwKey = key(a, '던지기', () => (sweepable() ? sweep('key') : v.shoot()), v);
     let grip = null;
     return {
-      down(p) { grip = { ...p }; v.down(p); },
-      move: v.move,
+      down(p) {
+        grip = sweepable() ? null : { ...v.map(p) };
+        rub = [{ ...p, t: a.time }];
+        v.down(p);
+      },
+      move(p) {
+        if (sweepable()) {
+          // a rub: about 90 table units of finger travel inside a quarter second
+          rub.push({ ...p, t: a.time });
+          rub = rub.filter((q) => a.time - q.t < 0.25);
+          let length = 0;
+          for (let i = 1; i < rub.length; i++) length += Math.hypot(rub[i].x - rub[i - 1].x, rub[i].y - rub[i - 1].y);
+          if (length > 90) sweep('rub');
+          return;
+        }
+        v.move(p);
+      },
       cancel() { grip = null; },
       tap(p) {
-        const start = grip; grip = null;
-        if (!start || p.y-start.y < 12) return v.tap(p);
-        const dy = p.y-start.y;
-        a.power = clamp(Math.hypot(p.x-start.x,dy)/100,.08,1);
-        a.aim = camera.project(target.x,clamp(180+(start.x-p.x)*200/dy,20,340));
+        // a release while sweeping is part of the rub, never a refused throw
+        if (sweepable() || (busy && !turn)) { grip = null; return; }
+        // pull distances in CSS pixels, so every view gives the same power for the same pull
+        const start = grip, end = v.map(p), unit = v.px(1); grip = null;
+        if (!start || (end.y-start.y)/unit < 8) return v.tap(p);
+        const dy = end.y-start.y;
+        a.power = clamp(Math.hypot(end.x-start.x,dy)/unit/62,.08,1);
+        a.aim = camera.project(target.x,clamp(180+(start.x-end.x)*200/dy,20,340));
         v.shoot();
       },
       step(dt) {
         if (!busy) return;
+        const swept = a.time < sweepUntil;
         stones.forEach((b) => {
-          advance(b, dt, 0.98);
+          // the curl grows as the stone slows; a swept stone runs further and curls less
+          const pace = Math.hypot(b.vx, b.vy);
+          if (b.spin && pace > 2) {
+            // the sideways pull turns the velocity without speeding it up, and fades at a crawl
+            const pull = b.spin * 36 * clamp(1 - pace / b.v0, 0.15, 1) * Math.min(1, pace / 40) * (swept && b === slider ? 0.5 : 1),
+              turn = (pull * dt) / pace, cos = Math.cos(turn), sin = Math.sin(turn), vx = b.vx;
+            b.vx = vx * cos - b.vy * sin;
+            b.vy = vx * sin + b.vy * cos;
+          }
+          advance(b, dt, swept && b === slider ? 0.986 : 0.98);
           const edge = Math.max(
             (b.x < b.r && b.vx < 0) || (b.x > 600 - b.r && b.vx > 0) ? Math.abs(b.vx) : 0,
             (b.y < b.r && b.vy < 0) || (b.y > 360 - b.r && b.vy > 0) ? Math.abs(b.vy) : 0,
@@ -1999,6 +2339,7 @@ sport(
           }
         if (stones.every((b) => !b.vx && !b.vy)) {
           busy = false;
+          slider = null;
           const before = leader;
           turn = 1 - turn;
           leader = shotRock() || null;
@@ -2040,22 +2381,30 @@ sport(
             );
             if (!turn) v.sound('turn', { gain: 0.6, delay: 0.15 });
             if (turn)
-              a.after(0.5, () =>
-                launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13),
-              );
+              // Difficulty (ui.level): 보통 aims within ±25 of the button with a weight from 0.23 to
+              // 0.36; 쉬움 ±50 and 0.19 to 0.41; 어려움 ±10 and 0.268 to 0.298 (a draw to the button).
+              a.after(0.5, () => {
+                const level = a.ui?.level;
+                if (level === 'easy') launch({ x: target.x, y: 130 + random(100) }, 0.19 + Math.random() * 0.22);
+                else if (level === 'hard') launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
+                else launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13);
+              });
           }
         }
       },
       draw(g) {
         v.begin(g);
+        const deep = v.mode === 'rink' ? 750 : 360;
         surface(g,'#875c39','#472f21');
-        material(g,'walnut',.88);
+        g.fillStyle = '#5e4129';
+        if (deep > 360) g.fillRect(0, 360, 600, deep - 360);
+        material(g,'walnut',.88,0,0,600,deep);
         const corners=[[0,4],[600,4],[600,356],[0,356]].map(([x,y])=>camera.project(x,y));
         g.beginPath();corners.forEach((p,i)=>i ? g.lineTo(p.x,p.y) : g.moveTo(p.x,p.y));g.closePath();
         g.save();g.shadowColor='#24190bcc';g.shadowBlur=8;g.shadowOffsetY=5;
         g.fillStyle='#bedbdf';g.fill();g.restore();
         g.strokeStyle='#5f4442';g.lineWidth=8;g.stroke();
-        g.save();g.clip(); material(g,'ice',.65);
+        g.save();g.clip(); material(g,'ice',.65,0,0,600,deep);
         for(const x of [140,380,565]) camera.segment(g,x,0,x,360,'#b0524c',2);
         camera.segment(g,0,180,600,180,'#718e9566',1.2);
         for(const [r,c] of [[86,'#426c97'],[63,'#e9eff0'],[43,'#b5574d'],[19,'#e5e4cf']]){
@@ -2082,8 +2431,25 @@ sport(
         }
         const shown=[...stones];
         if(!turn && !busy && !v.ended) shown.push({x:65,y:180,p:0});
+        // the throw key sweeps while my stone slides
+        const label = sweepable() ? '스위핑' : '던지기';
+        if (throwKey.textContent !== label) {
+          throwKey.textContent = label;
+          throwKey.classList.toggle('is-sweep', label === '스위핑');
+        }
+        if(!turn && !busy && !v.ended) {
+          // the chosen turn, next to the aim mark
+          tagPill(g,v,spin > 0 ? '↻ →' : '← ↺',a.aim.x + v.px(spin > 0 ? 24 : -24),a.aim.y - v.px(14),'#10241ecc',15);
+        }
+        const swept = slider && a.time < sweepUntil;
         for(const stone of shown.sort((p,q)=>q.x-p.x)){
-          const p=camera.project(stone.x,stone.y), size=31*p.scale;
+          const p=camera.project(stone.x,stone.y), size=34*p.scale;
+          if (swept && stone === slider) {
+            // two brushes working the ice just ahead of the stone
+            const ahead=camera.project(stone.x + 26*Math.sign(stone.vx || 1),stone.y), wag=calm.matches ? 0 : Math.sin(a.time*40)*size*.25;
+            line(g,ahead.x-size*.45+wag,ahead.y-size*.1,ahead.x-size*.05+wag,ahead.y+size*.1,'#f6e7c8',4);
+            line(g,ahead.x+size*.05-wag,ahead.y-size*.1,ahead.x+size*.45-wag,ahead.y+size*.1,'#f6e7c8',4);
+          }
           contact(g,v,p.x,p.y,size*.46);
           if(stone===leader) ring(g,p.x,p.y,size*.56,gold,2);
           if(!miniature(g,stone.p?'blue-curling':'red-curling',p.x,p.y-size*.2,size,size))

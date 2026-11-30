@@ -100,6 +100,40 @@ html[data-table="world"] .board-grid.chess { container-type: inline-size; }
 }
 .chess-tray .tray-group i:first-child { margin-left: 0; }
 .chess-tray .tray-balance { flex: none; font: 700 13px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #ffe09a; }
+/* 백 / 흑 before my first move: a two-key switch at the end of my tray. */
+.chess-tray.mine { min-height: 44px; }
+.chess-side { flex: none; display: inline-flex; margin-left: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px #c9ad7499; }
+.chess-side .side-key {
+  min-width: 48px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: #ead7b0; font: 700 14px/1 system-ui, sans-serif;
+}
+.chess-side .side-key.on { background: linear-gradient(#f0d9a4, #d9b878); color: #2b1c12; box-shadow: inset 0 1px #fff8; }
+/* The move list: the last two moves on one line, the whole game when opened. */
+.chess-log {
+  width: min(100%, 540px, 66dvh); align-self: center; border-radius: 9px; color: #ead7b0;
+  background: #1d130cb3; box-shadow: inset 0 1px #ffe6b226; font: 13px/1.35 system-ui, sans-serif;
+}
+.chess-log summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer;
+  font-weight: 700; color: #ffe09a; list-style: none; white-space: nowrap;
+}
+.chess-log summary::-webkit-details-marker { display: none; }
+.chess-log summary::after { content: '▾'; margin-left: auto; color: #c9ad74; }
+.chess-log[open] summary::after { content: '▴'; }
+.chess-log-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: #ead7b0; font-variant-numeric: tabular-nums; }
+.chess-log-all { max-height: 96px; overflow-y: auto; margin: 0; padding: 0 12px 10px; word-spacing: 2px; font-variant-numeric: tabular-nums; }
+/* Mate: the king's square pulses red once and the king falls on his side. */
+html[data-table="world"] .board-grid.chess .cell.mated::before { rotate: 78deg; translate: 8% 10%; }
+html[data-table="world"] .board-grid.chess .cell.mated { outline: 3px solid #e0321e; outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-table="world"] .board-grid.chess .cell.mated::before { animation: chess-fall 0.24s cubic-bezier(0.5, 0, 0.7, 0.4) backwards; }
+  html[data-table="world"] .board-grid.chess .cell.mated::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; background: #ff3a1e66; opacity: 0;
+    animation: chess-pulse 0.24s ease-out 0.12s;
+  }
+}
+@keyframes chess-fall { from { rotate: 0deg; translate: 0 0; } }
+@keyframes chess-pulse { 40% { opacity: 1; } to { opacity: 0; } }
 
 /* Portrait: the board reaches into the desk padding and its frame slims down, so an 8×8
    board gets 44px squares on a 375px phone (9×9 shogi gets 39px). Zoomed boards are left alone. */
@@ -260,12 +294,40 @@ html[data-table="world"] :is(.board-grid.shogi .cell, .komadai .koma-hand) {
   font-family: "Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", serif;
   font-weight: 800;
 }
+/* 한글 표기: two-syllable promoted names sit smaller on the wedge. */
+html[data-table="world"] .board-grid.shogi.hangul .cell { font-family: system-ui, sans-serif; }
+html[data-table="world"] .board-grid.shogi.hangul .cell.two { --koma: 0.3; letter-spacing: -0.04em; }
+/* Hangul is read upright on both sides; the wedge still points at its owner's opponent. */
+html[data-table="world"] .board-grid.shogi.hangul .cell.rotated .koma-face { rotate: 180deg; }
+html[data-table="world"] .komadai .koma-hand.hangul { font-family: system-ui, sans-serif; font-size: 17px; }
+.komadai .koma-lang {
+  flex: none; margin-left: auto; min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid #c9ad7499; background: #2b1c12b3; color: #ead7b0; font: 700 14px/1 system-ui, sans-serif;
+}
+.komadai .koma-lang[aria-pressed="true"] { background: linear-gradient(#f0d9a4, #d9b878); color: #2b1c12; }
+/* Long press: where the piece can go (cyan dots) and its Korean name on a small card. */
+html[data-table="world"] .board-grid.shogi .cell.peek { position: relative; }
+html[data-table="world"] .board-grid.shogi .cell.peek::after {
+  content: ''; position: absolute; left: 50%; top: 50%; z-index: 4; width: 30%; aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; background: #19b4c4; box-shadow: 0 0 0 2px #fff, 0 1px 3px #000a; pointer-events: none;
+}
+html[data-table="world"] .board-grid.shogi .cell.peeking { outline: 3px solid #19b4c4; outline-offset: -3px; }
+.board-grid.shogi .koma-peek {
+  position: absolute; left: 50%; top: 6px; z-index: 6; translate: -50% 0; display: grid; gap: 2px; justify-items: center;
+  max-width: calc(100% - 16px); padding: 7px 14px; border-radius: 10px; background: #0c241df0; color: #ead7b0;
+  box-shadow: inset 0 0 0 1px #19b4c4aa, 0 4px 12px #000a; font: 13px/1.3 system-ui, sans-serif; pointer-events: none; white-space: nowrap;
+}
+.board-grid.shogi .koma-peek.low { top: auto; bottom: 6px; }
+.board-grid.shogi .koma-peek b { font-size: 15px; color: #fff1c4; }
 /* An empty stand is a slim strip, so it does not hold a tall bar of felt. */
 .komadai:has(> .komadai-empty) { min-height: 36px; padding-block: 3px; }
 /* Portrait: an empty stand keeps the filled stand's height, so the board does not hop when the
    first piece is taken. */
 @media (orientation: portrait) {
   html[data-table="world"] body:is([data-game="17"], [data-game="18"]) .komadai { min-height: 60px; }
+  /* The board and its stands sit down by the dock, near the thumb; the free room goes up top,
+     where a result banner floats. */
+  html[data-table="world"] body:is([data-game="17"], [data-game="18"]) #surface { justify-content: flex-end; }
 }
 /* The kanji rides in its own box so it slides with the wedge. */
 html[data-table="world"] .board-grid.shogi .koma-face { display: inline-block; pointer-events: none; }
@@ -341,6 +403,8 @@ html[data-table="world"] .shogi-promo button { min-height: 48px; min-width: 112p
   html[data-table="world"] body[data-game="16"] .chess-tray { width: 100%; flex-wrap: wrap; align-content: flex-start; padding: 6px 8px; }
   html[data-table="world"] body[data-game="16"] .chess-tray .tray-seat { flex-basis: 100%; }
   html[data-table="world"] body[data-game="16"] .chess-tray .tray-balance { margin-left: auto; }
+  html[data-table="world"] body[data-game="16"] #surface > .chess-log { grid-area: 2 / 1; align-self: end; width: 100%; }
+  html[data-table="world"] body[data-game="16"] .chess-log-all { max-height: 70px; }
   html[data-table="world"] body:is([data-game="17"], [data-game="18"]) .komadai { width: 100%; align-content: flex-start; padding: 6px 8px; }
   html[data-table="world"] body:is([data-game="17"], [data-game="18"]) .komadai .komadai-seat { flex-basis: 100%; }
   html[data-table="world"] .chess-promo .promo-choice { width: 52px; height: 52px; }
@@ -375,6 +439,8 @@ html[data-table="world"] .shogi-promo button { min-height: 48px; min-width: 112p
   /* Side content starts under the header (two button rows and the title) and the dock (two rows). */
   html[data-table="world"] body:is([data-game="16"], [data-game="17"], [data-game="18"]) .rail { margin-top: 128px; }
   html[data-table="world"] body:is([data-game="16"], [data-game="17"], [data-game="18"]) #result { margin-top: 100px; }
+  /* 무르기 and 힌트 add a third dock row. */
+  html[data-table="world"] body:is([data-game="16"], [data-game="17"], [data-game="18"]) main:has(> .dock > .assist-key:not([hidden])) #result { margin-top: 152px; }
   html.tableHeaderFolded[data-table="world"] body:is([data-game="16"], [data-game="17"], [data-game="18"]) .rail { margin-top: 36px; }
   html.tableHeaderFolded[data-table="world"] body:is([data-game="16"], [data-game="17"], [data-game="18"]) #result { margin-top: 0; }
 }
@@ -518,6 +584,41 @@ html[data-table="world"] body[data-game="19"] #score { flex: none; white-space: 
   overflow: hidden;
 }
 
+/* 도감: a small key standing at the right end of my seat. */
+.hana-seat.mine { position: relative; padding-right: 64px; }
+html[data-table="world"] .hana-seat .hana-guide-key {
+  position: absolute; right: 6px; top: 50%; translate: 0 -50%; margin: 0; min-width: 52px; min-height: 44px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid #c9ad7499; background: #2b1c12b3; color: #ffe09a; font: 700 14px/1 system-ui, sans-serif;
+}
+/* The opponent's turn: a short toast over the field that fades after two seconds. */
+.hana-field { position: relative; }
+.hana-toast {
+  position: absolute; left: 6px; right: 6px; top: 0; z-index: 4;
+  padding: 6px 12px; border-radius: 9px; background: #0c241df0; color: #fff4da; box-shadow: inset 0 0 0 1px #c9ad7488, 0 4px 10px #000a;
+  font: 600 13px/1.35 system-ui, sans-serif; text-align: center; word-break: keep-all; pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hana-toast { animation: ww-fx-reveal 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) backwards, hana-toast-out 0.24s ease-in 2.3s forwards; }
+}
+@keyframes hana-toast-out { to { opacity: 0; } }
+/* The 도감 sheet over the table. */
+.hana-guide { position: fixed; inset: 0; z-index: 60; display: grid; place-items: end center; background: #000a; }
+.hana-guide-panel {
+  width: min(100%, 520px); max-height: min(86dvh, 720px); overflow-y: auto; padding: 0 12px 14px; border-radius: 14px 14px 0 0;
+  background: linear-gradient(#2b1c12, #1d130c); color: #ead7b0; box-shadow: 0 -4px 18px #000c; font: 13px/1.35 system-ui, sans-serif;
+}
+@media (orientation: landscape) { .hana-guide { place-items: center; } .hana-guide-panel { border-radius: 14px; max-height: 92dvh; } }
+.hana-guide-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 0; background: #2b1c12; font-size: 16px; color: #ffe09a; }
+.hana-guide-close { min-width: 64px; min-height: 44px; border-radius: 8px; border: 1px solid #c9ad74; background: #3a2617; color: #fff1c4; font: 700 14px/1 system-ui, sans-serif; }
+.hana-guide-title { display: block; margin: 12px 0 4px; font-size: 16px; color: #ffe09a; }
+.hana-guide-row { display: flex; align-items: center; gap: 5px; padding: 4px 0; border-bottom: 1px solid #ffe6b21a; }
+.hana-guide-name { flex: 1 1 auto; min-width: 0; display: grid; word-break: keep-all; }
+.hana-guide-name small { color: #c9b48e; font-size: 12px; }
+.hana-guide-row i {
+  position: relative; flex: none; width: 30px; height: 47px; border: 1px solid #3a2417; border-radius: 3px; background: #efe2c4 center / cover; box-shadow: 1px 1px 2px #0008;
+}
+.hana-guide-row i span { position: absolute; inset: auto 0 0; background: #1d130ccc; color: #fff; font: 600 10px/1.4 system-ui, sans-serif; text-align: center; }
+.hana-guide-note { margin: 10px 0 0; color: #c9b48e; }
 /* Seats: name and points, the AI's hidden hand, and captured cards grouped by kind. */
 .hana-seat {
   display: flex;
@@ -799,23 +900,60 @@ html[data-table="world"] body[data-game="20"] .red-five::after {
 html[data-table="world"] body[data-game="20"] .win-tile.engraved-tile { width: 21px; height: 28px; min-height: 0; padding: 0; border-radius: 2px; box-shadow: inset 1px 1px #fff, 0 1px #c1ab83, 1px 2px 2px #0009; }
 html[data-table="world"] body[data-game="20"] .win-tile.winning { margin-left: 4px; outline: 2px solid #ffd25e; outline-offset: 1px; }
 
-/* My hand: two rows of seven on a phone held upright, the drawn tile in the last slot. */
+/* My hand: one row, in order, the drawn tile set a little apart. On a phone held upright the
+   14 tiles narrow to about 24px and stand 56px tall (the face sits at the top, the rest is the
+   tile's body), so every tile keeps a tall target without a second row. */
 html[data-table="world"] body[data-game="20"] .mj-hand {
-  display: grid;
-  grid-template-columns: repeat(6, 44px) 52px;
+  display: flex;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 4px 3px;
-  padding-top: 6px;
+  gap: 0;
+  padding-top: 8px;
 }
 html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.engraved-tile {
-  width: 44px;
-  height: 60px;
+  flex: 0 1 44px;
+  min-width: 0;
+  width: auto;
+  height: 56px;
   min-height: 0;
   padding: 0;
   border-radius: 5px;
   box-shadow: inset 1px 1px 1px #fff, inset -1px -3px #bda680, 0 3px #c1ab83, 0 5px #39716a, 1px 7px 5px #102e269c;
 }
-html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.drawn { grid-column: 7; justify-self: end; }
+html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.drawn { margin-left: 6px; }
+html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.engraved-tile::before { inset: 4% 7% auto; aspect-ratio: 0.74; max-height: 80%; }
+/* Assists: shanten and waits on the left, the danger switch and the game length on the right. */
+.mj-assist { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 2px; color: #ead7b0; font: 600 13px/1.2 system-ui, sans-serif; }
+.mj-assist-info { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.mj-shanten { color: #ffe09a; white-space: nowrap; }
+.mj-shanten.ready { padding: 1px 6px; border-radius: 6px; background: #2f7a4a; color: #eaffef; }
+.mj-waits { display: inline-flex; align-items: center; gap: 2px; }
+.mj-waits small { margin-right: 2px; font-size: 12px; color: #c9b48e; }
+html[data-table="world"] body[data-game="20"] .wait-tile.engraved-tile { width: 18px; height: 24px; min-height: 0; padding: 0; border-radius: 2px; box-shadow: 0 1px #c1ab83, 1px 2px 2px #0009; }
+.mj-furiten { padding: 1px 6px; border-radius: 6px; background: #b3362b; color: #fff; white-space: nowrap; }
+html[data-table="world"] body[data-game="20"] .mj-assist-key,
+html[data-table="world"] body[data-game="20"] .mj-mode {
+  flex: none; min-width: 0; min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid #c9ad7499;
+  background: #0c241dcc; color: #ead7b0; font: 700 13px/1 system-ui, sans-serif;
+}
+html[data-table="world"] body[data-game="20"] .mj-assist-key[aria-pressed="true"] { background: linear-gradient(#f0d9a4, #d9b878); color: #2b1c12; }
+/* Danger marks on my tiles: 현 (thrown by the riichi seat), 스 (suji), ! (not safe). */
+.mj-hand .mj-mark { position: absolute; left: 50%; bottom: 3px; translate: -50% 0; z-index: 2; min-width: 15px; height: 15px; padding: 0 2px; border-radius: 8px; font: 700 10px/15px system-ui, sans-serif; font-style: normal; text-align: center; pointer-events: none; }
+.mj-hand .mj-mark.genbutsu { background: #2f7a4a; color: #fff; }
+.mj-hand .mj-mark.genbutsu::before { content: '현'; }
+.mj-hand .mj-mark.suji { background: #d9a43a; color: #2b1c12; }
+.mj-hand .mj-mark.suji::before { content: '스'; }
+.mj-hand .mj-mark.danger { background: #b3362b; color: #fff; }
+.mj-hand .mj-mark.danger::before { content: '!'; }
+/* Easy: a discard that keeps the hand tenpai. */
+html[data-table="world"] body[data-game="20"] .mj-hand .keeps-tenpai { box-shadow: inset 0 0 0 2px #19b4c4, inset 1px 1px 1px #fff, 0 3px #c1ab83, 0 5px #39716a, 1px 7px 5px #102e269c; }
+/* The newest discard stands larger, and a long press shows any table tile large. */
+html[data-table="world"] body[data-game="20"] .mj-river .latest { position: relative; z-index: 2; scale: 1.3; }
+.mj-zoom {
+  position: fixed; z-index: 70; translate: -50% 0; display: grid; justify-items: center; gap: 4px; padding: 8px 10px; border-radius: 12px;
+  background: #0c241df2; box-shadow: inset 0 0 0 1px #c9ad7499, 0 6px 16px #000c; color: #fff4da; font: 700 13px/1.2 system-ui, sans-serif; pointer-events: none;
+}
+html[data-table="world"] .mj-zoom .zoom-tile.engraved-tile { position: relative; width: 56px; height: 76px; min-height: 0; padding: 0; border-radius: 6px; rotate: none; opacity: 1; outline: 0; box-shadow: inset 1px 1px 1px #fff, inset -1px -3px #bda680, 0 3px #c1ab83, 1px 5px 6px #0009; }
 html[data-table="world"] body[data-game="20"] .mj-hand button.hand-tile[data-table-pressed] { translate: 0 -6px; filter: brightness(1.05); }
 html[data-table="world"] body[data-game="20"] .mj-hand:has(button.hand-tile) span.hand-tile { filter: brightness(0.78) saturate(0.7); }
 html[data-table="world"] body[data-game="20"] .mj-hand .riichi-ok { translate: 0 -5px; outline: 2px solid #ffd25e; outline-offset: 1px; }
@@ -833,8 +971,8 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
   html[data-table="world"] body[data-game="20"] #surface {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 108px;
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas: "table actions" "hand hand";
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "table assist" "table actions" "hand hand";
     gap: 5px 8px;
     min-height: 0;
     align-content: stretch;
@@ -911,6 +1049,7 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
   }
   /* 14 tiles on one row: 44px tiles that touch, like a real hand on its rack. */
   html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.engraved-tile { width: 44px; height: 54px; flex: none; }
+  html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.engraved-tile::before { inset: 7% 10% 12%; aspect-ratio: auto; max-height: none; }
   html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.drawn { margin-left: 8px; }
   html[data-table="world"] body[data-game="20"] .mj-actions {
     grid-area: actions;
@@ -924,4 +1063,8 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
     overflow-y: auto;
   }
   html[data-table="world"] body[data-game="20"] .mj-call { min-height: 44px; min-width: 0; padding: 4px 6px; justify-content: center; }
+  /* Assists head the declarations column: shanten and waits, then the switches. */
+  html[data-table="world"] body[data-game="20"] .mj-assist { grid-area: assist; flex-direction: column; align-items: stretch; gap: 4px; min-height: 0; }
+  html[data-table="world"] body[data-game="20"] .mj-assist-info { justify-content: center; text-align: center; }
+  html[data-table="world"] body[data-game="20"] :is(.mj-assist-key, .mj-mode) { width: 100%; }
 }

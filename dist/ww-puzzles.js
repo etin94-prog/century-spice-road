@@ -14,6 +14,7 @@ import {
   orth,
   element,
 } from './ww-core.js';
+import { setting, remember as store } from './ww-paths.js';
 // Balls sent into the other field land heavier and lower than a dropped disc.
 // card-audio.js declares cardAudio with const, so it is a global binding, not a window property.
 const audio = () => (typeof cardAudio === 'undefined' ? null : cardAudio);
@@ -199,23 +200,57 @@ register(
       }
       pieces[p] = nextPiece(p);
       if (!p) { balls = pieces[0]; inverted = false; humanTime = 0; }
+      if (!p) endTour();
       hearDrop(p,chains,sent); ui.paint(0); showDrop(p,dropped,chains,sent);
+      if (!p && sent.length) {
+        // Balls sent across: the opponent's field swells for a moment so the attack is seen.
+        const opp = document.querySelector('#surface .sixball-opp');
+        ui.fx(opp?.querySelector('.mini-well'), 'pop', { delay: 200 + chains.length * 220 });
+        ui.fx(opp?.querySelector('.mini-well'), 'glow', { delay: 200 + chains.length * 220, color: '#ff8a5c' });
+        opp?.classList.add('is-hit');
+        setTimeout(() => opp?.classList.remove('is-hit'), 900 + chains.length * 220);
+      }
       if (chains.length) ui.fx('#score','bump',{delay:170});
     }
     let cpuTime=0, humanTime=0, lastFrame, frame, dropTimer;
+    // The opponent by difficulty: how often it drops, and how it picks a place. Hard tries each
+    // place on a copy of its field and counts what would clear and what would be sent.
+    const pace = { easy: 3.6, normal: 2.8, hard: 2.2 }[ui.level] || 2.8;
+    function worth(x, flip, l, r) {
+      const b = fields[1], piece = pieces[1];
+      const fit = Number(b[l + w] === piece[0]) + Number(b[r + w] === piece[1]);
+      if (ui.level === 'easy') return fit + Math.random() * 3;
+      if (ui.level !== 'hard') return fit * 2 + Math.min(l, r) / w + Math.random();
+      const copy = b.slice(), top = flip ? r : l;
+      copy[l] = piece[0]; copy[r] = piece[1]; copy[top - w] = piece[2];
+      let gone = 0, sent = 0;
+      for (;;) {
+        const [n, atk] = clear(copy);
+        if (!n) break;
+        gone += n; sent += atk;
+      }
+      return sent * 20 + gone * 2 + fit * 2 + Math.min(l, r) / w + Math.random() * 0.5;
+    }
+    // The first game shows the three bonus shapes once, over the top of my well (taps pass through).
+    let tour = !setting('sixball-tour', false);
+    const endTour = () => {
+      if (!tour) return;
+      tour = false;
+      store('sixball-tour', true);
+      document.querySelector('#surface .sixball-tour')?.remove();
+    };
     function tick(now) {
       if (ui.ended || ui.signal.aborted) return;
       const dt=lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
       lastFrame=now; cpuTime+=dt; humanTime+=dt;
       if(dropTimer) dropTimer.value=4.2-humanTime;
-      if (cpuTime>=2.8) {
+      if (cpuTime>=pace) {
         cpuTime=0;
         const choices=[];
         for(let x=0;x<w-1;x++) for(const flip of [false,true]) {
           const l=slot(fields[1],x),r=slot(fields[1],x+1);
           if(l<0 || r<0 || (flip?r:l)<w) continue;
-          const fit=Number(fields[1][l+w]===pieces[1][0])+Number(fields[1][r+w]===pieces[1][1]);
-          choices.push({x,flip,value:fit*2+Math.min(l,r)/w+Math.random()});
+          choices.push({x,flip,value:worth(x,flip,l,r)});
         }
         if(!choices.length) {ui.victor(0);return;}
         const best=choices.sort((a,b)=>b.value-a.value)[0];commit(1,best.x,best.flip);
@@ -357,6 +392,80 @@ register(
           for (const type of ['pointerup', 'pointercancel', 'pointerleave']) drop.addEventListener(type, unghost);
         }
       }
+      // The finger lights the two columns it would fill, all the way down the well; sliding along
+      // the drop row moves the light, and letting go after a slide drops there.
+      let lit = [], slide = null, swallow = 0;
+      const light = (x) => {
+        lit.forEach((el) => el.classList.remove('lane'));
+        lit = x < 0 ? [] : holes.filter((_, i) => i % w === x || i % w === x + 1);
+        lit.forEach((el) => el.classList.add('lane'));
+        const it = placements.find((q) => q.x === x);
+        if (it) ghost(it.land);
+        else unghost();
+      };
+      const under = (e) => {
+        const drop = document.elementFromPoint(e.clientX, e.clientY)?.closest('.sixball-aim .drop');
+        return drop ? [...aim.children].indexOf(drop) : -1;
+      };
+      play.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || ui.ended) return;
+        const x = under(e);
+        slide = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x };
+        light(x);
+      });
+      play.addEventListener('pointermove', (e) => {
+        if (!slide || slide.id !== e.pointerId) return;
+        const x = under(e);
+        if (x >= 0 && x !== slide.x) {
+          slide.x = x;
+          light(x);
+        }
+      });
+      const release = (e) => {
+        if (!slide || slide.id !== e.pointerId) return;
+        const { x, x0, y0 } = slide;
+        slide = null;
+        light(-1);
+        if (e.type !== 'pointerup' || Math.hypot(e.clientX - x0, e.clientY - y0) < 12) return;
+        const it = placements.find((q) => q.x === x);
+        if (!it) return;
+        swallow = performance.now();
+        it.drop.click();
+      };
+      play.addEventListener('pointerup', release);
+      play.addEventListener('pointercancel', release);
+      play.addEventListener('click', (e) => {
+        if (e.isTrusted && performance.now() - swallow < 400) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+        }
+      }, true);
+      if (tour && !ui.ended) {
+        const card = element('div', 'sixball-tour');
+        card.append(element('b', '', '같은 색 6개로 모양을 만들면 공격!'));
+        const shapes = element('div', 'tour-shapes');
+        for (const [name, bonus, dots] of [
+          ['직선', '+3', [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]]],
+          ['삼각형', '+4', [[0,0],[1,0],[2,0],[0.5,1],[1.5,1],[1,2]]],
+          ['고리', '+6', [[0.5,0],[1.5,0],[0,1],[2,1],[0.5,2],[1.5,2]]],
+        ]) {
+          const fig = element('span', 'tour-shape');
+          const pic = element('i', 'tour-pic');
+          for (const [dx, dy] of dots) {
+            const dot = element('i', 'tour-dot');
+            dot.style.left = dx * 11 + 'px';
+            dot.style.top = dy * 10 + 'px';
+            pic.append(dot);
+          }
+          fig.append(pic, element('small', '', name + ' ' + bonus));
+          shapes.append(fig);
+        }
+        const close = element('button', 'tour-close', '알겠어요');
+        close.type = 'button';
+        close.onclick = endTour;
+        card.append(shapes, close);
+        play.append(card);
+      }
       if (!p && placements.length && !ui.ended) {
         const controls=element('div','sixball-precise');
         const select=element('select','');select.setAttribute('aria-label','구슬을 떨어뜨릴 열');
@@ -393,7 +502,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
   tiles[0].type = 0;
   tiles.splice(11,0,null);
   let hole = 11, animal = 0, entry = 3, progress = .5, stalled = 0;
-  let elapsed = 0, lastGem = -100, combo = 0, score = 0, running = false, fast = false, ended = false;
+  let elapsed = 0, lastGem = -100, combo = 0, score = 0, gems = 0, running = false, fast = false, ended = false;
   let frame, previous, grip, holdTimer, holdingAnimal=false;
   const grid = ui.grid(4,'animal-board');
   const cells = tiles.map((_,i) => {
@@ -494,7 +603,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
     let refill=false;
     progress=Math.min(1,progress+dt*(fast||holdingAnimal?1.4:.52)*(1+Math.floor(score/500)*.12));
     if(old<=.5 && progress>=.5 && tiles[animal].gem) {
-      tiles[animal].gem=false; combo=elapsed-lastGem<=10?combo+1:1; lastGem=elapsed;score+=10*combo;
+      tiles[animal].gem=false; gems++; combo=elapsed-lastGem<=10?combo+1:1; lastGem=elapsed;score+=10*combo;
       ui.score(score+'점 · '+combo+'연속');ui.sfx('bead');
       if(!tiles.some(t=>t?.gem)) {
         refill=true;
@@ -508,7 +617,14 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
       else {
         if(!stalled) ui.status('길이 끊겼어요 · 거북이나 빈칸 옆 타일을 옮기세요');
         stalled+=dt;
-        if(stalled>=2) {ended=true;speed.disabled=true;ui.finish('거북이 산책 종료 · '+score+'점');}
+        if(stalled>=2) {
+          ended=true;speed.disabled=true;ui.finish('거북이 산책 종료 · '+score+'점');
+          // Records of this walk: points, gems picked up and how long the turtle kept going.
+          const secs=Math.round(elapsed);
+          ui.record('점수',score,{text:score+'점'});
+          ui.record('보석',gems,{text:gems+'개'});
+          ui.record('산책 시간',secs,{text:secs+'초'});
+        }
       }
     }
     if(dt) render(refill ? null : [oldCell,animal]);
@@ -519,7 +635,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
 });
 register(
   49,
-  '위에 다른 패가 없고 왼쪽이나 오른쪽 한쪽이 열린 같은 패 두 개를 제거하세요. 모든 패를 제거하면 성공합니다.',
+  '위에 다른 패가 없고 왼쪽이나 오른쪽 한쪽이 열린 같은 패 두 개를 제거하세요. 모든 패를 제거하면 성공합니다. 짝이 없으면 섞기(한 판에 두 번)나 무르기를 쓸 수 있습니다. 배치마다 가장 빠른 시간이 기록됩니다.',
   (ui) => {
     const tiles = [];
     const patterns = [
@@ -527,6 +643,7 @@ register(
       [[8,8,8,8],[6,6]],
       [[8,8,8,8],[4,6,6,4],[2,2]]
     ];
+    const layoutNames = ['초급', '중급', '상급'];
     let pattern=1;
     function free(t) {
       const touch = (x, y, z) => tiles.some((v) => v.live && v.x === x && v.y === y && v.z === z);
@@ -553,15 +670,74 @@ register(
       tiles.forEach(t=>t.live=true);
     }
     deal();
+    // Shuffle the faces left on the table, again in an order that can be cleared to the end.
+    function reshuffle() {
+      const live = tiles.filter((t) => t.live),
+        sorted = live.map((t) => t.f).sort((a, b) => a - b),
+        pairs = shuffle(range(sorted.length / 2).map((k) => sorted[k * 2]));
+      for (let attempt = 0; attempt < 40; attempt++) {
+        const order = [];
+        while (live.some((t) => t.live)) {
+          const options = shuffle(live.filter(free));
+          if (options.length < 2) break;
+          options[0].live = options[1].live = false;
+          order.push(options.slice(0, 2));
+        }
+        live.forEach((t) => (t.live = true));
+        if (order.length * 2 !== live.length) continue;
+        order.forEach(([a, b], k) => (a.f = b.f = pairs[k]));
+        return;
+      }
+      const faces = shuffle(live.map((t) => t.f));
+      live.forEach((t, k) => (t.f = faces[k]));
+    }
     let selected = null,
       gone = [],
       streak = 0,
       lastPair = 0,
-      over = false;
+      shuffles = 2,
+      mixed = false,
+      began = 0;
+    // Undo through the dock key: the faces and the tiles still on the table, kept before each pair.
+    ui.undo(
+      () => ({ live: tiles.map((t) => t.live), f: tiles.map((t) => t.f), shuffles }),
+      (s) => {
+        tiles.forEach((t, k) => {
+          t.live = s.live[k];
+          t.f = s.f[k];
+        });
+        shuffles = s.shuffles;
+        selected = null;
+        gone = [];
+      },
+      { auto: false },
+    );
     // The element each live tile was drawn as in the last paint (for the removal flash).
     const drawn = new Map();
     const at = (x, y, z) => tiles.some((v) => v.live && v.x === x && v.y === y && v.z === z);
     const names = ['萬', '筒', '索'];
+    const openPair = () => {
+      const open = tiles.filter(free);
+      for (const a of open) {
+        const b = open.find((t) => t !== a && t.f === a.f);
+        if (b) return [a, b];
+      }
+      return null;
+    };
+    ui.hint(() => {
+      const pair = openPair();
+      return pair ? { el: pair.map((t) => drawn.get(t)), message: '같은 그림 두 장이에요' } : { message: '열린 짝이 없어요 · 섞기를 써 보세요' };
+    });
+    function mix() {
+      ui.checkpoint();
+      shuffles--;
+      selected = null;
+      gone = [];
+      reshuffle();
+      ui.sfx('riffle', { gain: 0.8 });
+      ui.paint();
+      ui.fx('#surface .mah-tile', 'flip');
+    }
     return () => {
       const left = tiles.filter((t) => t.live),
         options = left.filter(free),
@@ -577,7 +753,7 @@ register(
         layout.setAttribute('aria-label','마작 솔리테어 패 배치');
         ['초급 · 마름모 32패','중급 · 단상 44패','상급 · 삼층 56패'].forEach((name,i)=>layout.add(new Option(name,String(i))));
         layout.value=String(pattern);layout.disabled=left.length!==tiles.length || !!selected;
-        layout.onchange=()=>{pattern=Number(layout.value);deal();selected=null;gone=[];ui.paint();};
+        layout.onchange=()=>{pattern=Number(layout.value);deal();selected=null;gone=[];shuffles=2;ui.paint();};
         ui.board.append(layout);
       }
       const grid = ui.grid(8, 'mahjong-stack' + (left.length ? '' : ' cleared'));
@@ -617,12 +793,21 @@ register(
                   const now = performance.now();
                   streak = now - lastPair < 4000 ? Math.min(streak + 1, 6) : 0;
                   lastPair = now;
+                  if (!began) began = now;
+                  ui.checkpoint();
                   ui.sfx('pair', { pitch: streak * 1.5 });
                   ui.buzz('capture');
                   ui.fx([drawn.get(selected), el], 'capture', { color: '#ffd25e' });
                   gone = [selected, t];
                   selected.live = t.live = false;
                   selected = null;
+                  // No open pair left: a shuffle is spent at once while there is one.
+                  if (tiles.some((v) => v.live) && !openPair() && shuffles) {
+                    shuffles--;
+                    reshuffle();
+                    mixed = true;
+                    ui.sfx('riffle', { delay: 0.2, gain: 0.7 });
+                  }
                   ui.paint();
                 } else if (selected && selected !== t) {
                   selected = t;
@@ -634,8 +819,8 @@ register(
                 }
               }
             : null,
-          'mah-tile layer-' + t.z + (t === selected ? ' selected' : '') + (partner ? ' target' : ''),
-          0, (t.z ? '윗단 ' : '아랫단 ') + label,
+          'mah-tile layer-' + t.z + (open ? ' is-free' : ' is-blocked') + (t === selected ? ' selected' : '') + (partner ? ' target' : ''),
+          0, (t.z ? '윗단 ' : '아랫단 ') + label + (open ? '' : ' · 막힘'),
         );
         drawn.set(t, el);
         el.style.gridColumn = t.x + 1;
@@ -644,13 +829,24 @@ register(
         if (!open)
           why(ui, el, at(t.x, t.y, t.z + 1) ? '위에 다른 패가 얹혀 있어서 뺄 수 없어요.' : '왼쪽이나 오른쪽이 비어야 뺄 수 있어요.');
       });
-      if (!over && (!left.length || !pairs)) {
-        over = true;
-        audio()?.result?.(left.length ? 'loss' : 'win');
-        ui.buzz(left.length ? 'lose' : 'win');
+      if (!left.length) {
+        const secs = Math.max(1, Math.round((performance.now() - began) / 1000)),
+          text = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+        ui.finish('모든 짝을 찾았습니다 · ' + text, 'win');
+        ui.record('시간 · ' + layoutNames[pattern], secs, { better: 'low', text });
+        return;
       }
-      if (!left.length) ui.finish('모든 짝을 찾았습니다');
-      else if (!pairs) ui.finish('열린 패에 짝이 없습니다 · 남은 ' + left.length + '패');
+      if (!pairs) return ui.finish('열린 패에 짝이 없습니다 · 남은 ' + left.length + '패', 'loss');
+      if (mixed) {
+        ui.status('짝이 없어 섞었어요 · 섞기 ' + shuffles + '번 남음');
+        mixed = false;
+      }
+      // Shuffle: twice a game (a dead end spends one by itself).
+      const row = ui.row();
+      row.classList.add('mah-keys');
+      const mixKey = ui.button(row, '섞기 · ' + shuffles, shuffles ? mix : null, 'mah-key');
+      mixKey.setAttribute('aria-label', '패 섞기 · 남은 ' + shuffles + '번');
+      if (!shuffles) why(ui, mixKey, '이번 판의 섞기를 모두 썼어요.');
     };
   },
 );
@@ -661,44 +857,66 @@ for (const [id, spider] of [
   register(
     id,
     spider
-      ? '스페이드 한 무늬 104장입니다. 한 칸 낮은 숫자를 이어 놓거나 내림차순 묶음을 빈 열로 옮기세요. K부터 A까지 여덟 묶음을 완성하면 성공합니다. 빈 열이 없을 때 새 줄을 받습니다.'
-      : '열의 노출된 카드를 선택한 뒤 색이 다르고 한 단계 높은 카드 위에 쌓습니다. 빈 열에는 K만 놓을 수 있습니다. A부터 무늬별 기초 더미를 완성하세요.',
+      ? '104장으로 합니다(기본은 스페이드 한 무늬, 첫 수 전에 2·4무늬 선택). 한 칸 낮은 숫자를 이어 놓고, 같은 무늬로 내려가는 묶음은 함께 옮깁니다. K부터 A까지 같은 무늬 여덟 묶음을 완성하면 성공합니다. 빈 열이 없을 때 새 줄을 받습니다. 카드를 누르면 가장 좋은 자리로 옮겨지고, 띠를 길게 누르면 크게 보입니다.'
+      : '열의 노출된 카드를 선택한 뒤 색이 다르고 한 단계 높은 카드 위에 쌓습니다. 빈 열에는 K만 놓을 수 있습니다. A부터 무늬별 기초 더미를 완성하세요. 카드를 누르면 기초 더미, 그다음 열 순서로 가장 좋은 자리로 옮겨집니다. 첫 수 전에 1장·3장 넘기기를 고릅니다.',
     (ui) => {
-      const stock = spider ? shuffle(range(104).map((i) => i % 13)) : deck(),
-        cols = range(spider ? 10 : 7).map((_, i) =>
-          stock
-            .splice(0, spider ? (i < 4 ? 6 : 5) : i + 1)
-            .map((c, j, a) => ({ c, up: j === a.length - 1 })),
+      // Options before the first move: draw one or three (Klondike), one, two or four suits (Spider).
+      let draw3 = !spider && setting('klondike-draw', 1, [1, 3]) === 3,
+        suitCount = spider ? setting('spider-suits', 1, [1, 2, 4]) : 4;
+      const stock = [],
+        cols = [];
+      function dealCards() {
+        const fresh = spider
+          ? shuffle(range(104).map((i) => (i % 13) + 13 * (suitCount === 1 ? 0 : suitCount === 2 ? Math.floor(i / 13) % 2 : Math.floor(i / 13) % 4)))
+          : deck();
+        stock.splice(0, stock.length, ...fresh);
+        cols.splice(
+          0,
+          cols.length,
+          ...range(spider ? 10 : 7).map((_, i) =>
+            stock.splice(0, spider ? (i < 4 ? 6 : 5) : i + 1).map((c, j, a) => ({ c, up: j === a.length - 1 })),
+          ),
         );
+      }
+      dealCards();
       const foundation = [0, 0, 0, 0],
         waste = [];
       let selected = null,
         sets = 0,
         landed = null,
         turned = false,
-        over = false;
-      const history = [];
-      function remember() {
-        history.push(JSON.stringify({ cols, stock, waste, foundation, sets }));
-        if (history.length > 48) history.shift();
-      }
-      function undo() {
-        const prior = JSON.parse(history.pop());
-        cols.splice(0, cols.length, ...prior.cols);
-        stock.splice(0, stock.length, ...prior.stock);
-        waste.splice(0, waste.length, ...prior.waste);
-        foundation.splice(0, 4, ...prior.foundation);
-        sets = prior.sets;
-        selected = null;
-        landed = null;
-        // Cards drawn back across the felt: a soft low slide, a light tap.
-        ui.sfx('slide', { gain: 0.45, pitch: -5 });
-        ui.buzz('tap');
-        ui.paint();
+        moves = 0,
+        began = 0,
+        // A real tap (click detail ≥ 1) moves a card at once; keyboard activation and scripted
+        // clicks keep the two-step pick-then-place, so the exact replays stay the same.
+        tapped = 0,
+        forceAuto = false;
+      ui.board.addEventListener('click', (e) => (tapped = e.detail), { capture: true, signal: ui.signal });
+      // Undo goes through the dock key: the position is kept just before each move.
+      ui.undo(
+        () => JSON.stringify({ cols, stock, waste, foundation, sets }),
+        (snap) => {
+          const prior = JSON.parse(snap);
+          cols.splice(0, cols.length, ...prior.cols);
+          stock.splice(0, stock.length, ...prior.stock);
+          waste.splice(0, waste.length, ...prior.waste);
+          foundation.splice(0, 4, ...prior.foundation);
+          sets = prior.sets;
+          selected = null;
+          landed = null;
+        },
+        { auto: false },
+      );
+      function keep() {
+        ui.checkpoint();
+        moves++;
+        if (!began) began = performance.now();
       }
       const value = (o) => rank(o.c);
       const builds = (a, b) =>
         value(a) === value(b) + 1 && (spider || suit(a.c) % 2 !== suit(b.c) % 2);
+      // Cards that move together: a descending run (alternating colours, or one suit in Spider).
+      const chain = (a, b) => builds(a, b) && (!spider || suit(a.c) === suit(b.c));
       function cards() {
         if (!selected) return [];
         return selected.col < 0
@@ -722,7 +940,7 @@ for (const [id, spider] of [
         const before = sets;
         for (const col of cols) {
           const tail = col.slice(-13);
-          if (tail.length === 13 && tail.every((o, i) => o.up && rank(o.c) === 13 - i)) {
+          if (tail.length === 13 && tail.every((o, i) => o.up && rank(o.c) === 13 - i && suit(o.c) === suit(tail[0].c))) {
             col.splice(-13);
             sets++;
             if (col.length) col.at(-1).up = true;
@@ -750,6 +968,116 @@ for (const [id, spider] of [
         if (turned && src >= 0) ui.fx(stackEl(src)?.lastElementChild, 'flip', { delay: 110 });
         turned = false;
       }
+      // The selected card (or run) onto a foundation or a column: the two moves of the game.
+      function toFoundation(s) {
+        keep();
+        const src = selected.col;
+        remove();
+        foundation[s]++;
+        landed = { found: s };
+        // Each card up the pile chimes a little higher; the king closes the suit.
+        if (foundation[s] === 13) ui.sfx('line');
+        else ui.sfx('chime', { pitch: (foundation[s] - 1) * 0.75 });
+        hearTurn();
+        ui.paint();
+        ui.fx(document.querySelectorAll('#surface .sol-found')[s], 'pop');
+        ui.fx('#score', 'bump');
+        showTurn(src);
+      }
+      function toColumn(i) {
+        keep();
+        const moving = cards(),
+          col = cols[i],
+          at = col.length,
+          src = selected.col;
+        remove();
+        col.push(...moving);
+        const made = sweep();
+        landed = { col: i, at };
+        // One card is laid down; a run slides over as a block.
+        ui.sfx(moving.length > 1 ? 'slide' : 'land');
+        hearTurn();
+        if (made) hearSet(0.15);
+        ui.paint();
+        if (!made)
+          [...(stackEl(i)?.children || [])].slice(at).forEach((el, k) => ui.fx(el, 'land', { delay: k * 25 }));
+        else showSet(150);
+        showTurn(src);
+      }
+      // The best place for the cards from (col, at): a foundation first, then a column (a same-suit
+      // card in Spider, any card before an empty column). null when nothing takes them.
+      function bestPlace(col, at) {
+        const run = col < 0 ? [{ c: waste.at(-1), up: true }] : cols[col].slice(at),
+          first = run[0];
+        if (!spider && run.length === 1 && rank(first.c) === foundation[suit(first.c)] + 1) return { found: suit(first.c) };
+        let best = null,
+          score = 0;
+        cols.forEach((dst, i) => {
+          if (i === col) return;
+          let v;
+          if (dst.length) {
+            if (!builds(dst.at(-1), first)) return;
+            v = 3 + (spider && suit(dst.at(-1).c) === suit(first.c) ? 2 : 0);
+          } else {
+            if ((!spider && rank(first.c) !== 13) || (col >= 0 && at === 0)) return;
+            v = 1;
+          }
+          if (v > score) [best, score] = [{ col: i }, v];
+        });
+        return best;
+      }
+      // Every move worth making now, best first: to a foundation, one that turns a card over,
+      // from the waste, a same-suit join, then other column moves. Moves that only shuffle a run
+      // from one fitting card to another are left out.
+      function usefulMoves() {
+        const list = [];
+        const consider = (col, at) => {
+          const place = bestPlace(col, at);
+          if (!place) return;
+          const under = col >= 0 && at > 0 ? cols[col][at - 1] : null;
+          let v = place.found !== undefined ? 10 : col < 0 ? 6 : under && !under.up ? 8 : at === 0 ? 2 : 3;
+          if (place.col !== undefined && under?.up && chain(under, cols[col][at])) {
+            // Already on a fitting card: only worth it to complete a suit in Spider.
+            if (!(spider && suit(cols[place.col].at(-1).c) === suit(cols[col][at].c) && suit(under.c) !== suit(cols[col][at].c))) return;
+            v = 4;
+          }
+          if (place.col !== undefined && !cols[place.col].length && at === 0) return;
+          list.push({ col, at, place, v });
+        };
+        if (!spider && waste.length) consider(-1, 0);
+        cols.forEach((col, i) => {
+          for (let j = col.length - 1; j >= 0; j--) {
+            if (!col[j].up) break;
+            consider(i, j);
+            if (j > 0 && !(col[j - 1].up && chain(col[j - 1], col[j]))) break;
+          }
+        });
+        return list.sort((a, b) => b.v - a.v);
+      }
+      const canDeal = () => (spider ? stock.length > 0 && cols.every((c) => c.length) : stock.length + waste.length > 0);
+      // No move left: in Klondike none of the cards still in the stock or waste fits anywhere either.
+      function stuck() {
+        if (usefulMoves().length) return false;
+        if (spider) return !stock.length;
+        const tops = cols.map((c) => c.at(-1));
+        return ![...stock, ...waste].some(
+          (c) => rank(c) === foundation[suit(c)] + 1 || tops.some((t) => (t ? builds(t, { c }) : rank(c) === 13)),
+        );
+      }
+      ui.hint(() => {
+        const [m] = usefulMoves();
+        if (!m) {
+          if (canDeal()) return { el: '.sol-stock', message: spider ? '새 줄을 받아 보세요' : '더미를 넘겨 보세요' };
+          return { message: '둘 수 있는 수가 없어요 · 무르기를 써 보세요' };
+        }
+        const src = m.col < 0 ? document.querySelector('#surface .sol-waste') : stackEl(m.col)?.children[m.at];
+        const dst = m.place.found !== undefined ? document.querySelectorAll('#surface .sol-found')[m.place.found] : stackEl(m.place.col)?.lastElementChild;
+        return { el: [src, dst].filter(Boolean), message: '반짝이는 카드를 옮겨 보세요' };
+      });
+      const clock = () => {
+        const s = Math.max(0, Math.round((performance.now() - began) / 1000));
+        return [s, Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')];
+      };
       const rankName = (r) => ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][r - 1];
       // Why the picked card cannot go onto a column's top card (display text only).
       function reason(onto) {
@@ -772,31 +1100,62 @@ for (const [id, spider] of [
         );
         return el;
       }
+      // A tap on a movable card: with a real tap it goes straight to its best place; otherwise
+      // (or with no place for it) it is picked up, and the legal places light up.
+      function tapCard(col, at) {
+        const auto = forceAuto || tapped > 0;
+        forceAuto = false;
+        if (auto && !selected) {
+          const place = bestPlace(col, at);
+          if (place) {
+            selected = { col, at };
+            return place.found !== undefined ? toFoundation(place.found) : toColumn(place.col);
+          }
+        }
+        const again = selected?.col === col && (col < 0 || selected.at === at);
+        const first = cards()[0];
+        // Picking a card elsewhere switches the selection; say why it did not move there.
+        const refused =
+          first && !again && col >= 0 && selected.col !== col && cols[col].length
+            ? '새로 골랐어요 · ' + reason(cols[col].at(-1))
+            : '';
+        selected = again ? null : col < 0 ? { col: -1 } : { col, at };
+        ui.paint();
+        if (refused) ui.reject(refused);
+        else if (auto && selected && !again) ui.status('옮길 자리가 없어요 · 다른 카드를 고르세요');
+      }
+      // Klondike, every card face up and nothing left to draw: one key plays them all home.
+      function autoFinish() {
+        const k = cols.findIndex((c) => c.length && rank(c.at(-1).c) === foundation[suit(c.at(-1).c)] + 1);
+        if (k < 0 || ui.ended) return;
+        selected = { col: k, at: cols[k].length - 1 };
+        toFoundation(suit(cols[k].at(-1).c));
+        if (!ui.ended) ui.later(autoFinish, 90);
+      }
       return () => {
         const pick = cards(),
           first = pick[0];
         ui.score(
-          spider
+          (spider
             ? '완성 ' + sets + ' / 8'
-            : '기초 더미 ' + foundation.reduce((a, b) => a + b, 0) + ' / 52',
+            : '기초 더미 ' + foundation.reduce((a, b) => a + b, 0) + ' / 52') + (moves ? ' · ' + moves + '수' : ''),
         );
         if (!ui.ended)
           ui.status(spider ? '같은 무늬로 K부터 A까지 한 줄을 완성하세요' : '무늬별로 A부터 K까지 기초 더미에 쌓으세요');
-        // Tray: stock, waste, undo and foundations (completed sets in spider), one slot per column.
+        // Tray: stock, waste and foundations (completed sets in spider), one slot per column.
         const tray = ui.grid(cols.length, 'sol-tray' + (spider ? ' spider' : ''));
-        let stockEl = null;
-        const canDeal = stock.length || (!spider && waste.length);
-        stockEl = ui.button(
+        const dealable = stock.length || (!spider && waste.length);
+        const stockEl = ui.button(
           tray,
-          stock.length ? String(spider ? stock.length / 10 : stock.length) : canDeal ? '↻' : '',
-          canDeal
+          stock.length ? String(spider ? stock.length / 10 : stock.length) : dealable ? '↻' : spider ? '0' : '',
+          dealable
             ? () => {
                 if (spider && cols.some((c) => !c.length)) {
                   ui.reject('빈 열을 모두 채워야 새 줄을 받을 수 있어요.', stockEl);
                   return;
                 }
                 selected = null;
-                remember();
+                keep();
                 let made = 0;
                 if (spider) {
                   cols.forEach((col) => col.push({ c: stock.pop(), up: true }));
@@ -806,7 +1165,7 @@ for (const [id, spider] of [
                   ui.seq('deal', 10, { step: 0.045 });
                   if (made) hearSet(0.5);
                 } else if (stock.length) {
-                  waste.push(stock.pop());
+                  for (let k = draw3 ? 3 : 1; k > 0 && stock.length; k--) waste.push(stock.pop());
                   landed = { waste: true };
                   ui.sfx('flick');
                 } else {
@@ -822,25 +1181,22 @@ for (const [id, spider] of [
                 if (made) showSet(500);
               }
             : null,
-          (stock.length ? 'card-back' : 'sol-slot') + ' sol-stock' + (stock.length || !canDeal ? '' : ' sol-recycle'),
+          (stock.length ? 'card-back' : 'sol-slot') + ' sol-stock' + (stock.length || !dealable ? '' : ' sol-recycle'),
           0,
           spider
             ? '새 줄 받기 · 남은 ' + stock.length / 10 + '번'
             : stock.length
-              ? '더미에서 한 장 넘기기 · ' + stock.length + '장'
+              ? '더미에서 ' + (draw3 ? '세 장' : '한 장') + ' 넘기기 · ' + stock.length + '장'
               : '넘긴 카드를 다시 더미로',
         );
-        if (!canDeal) why(ui, stockEl, spider ? '남은 더미가 없어요.' : '더미와 넘긴 카드가 모두 비었어요.');
+        if (!dealable) why(ui, stockEl, spider ? '새 줄을 모두 받았어요 · 남은 0번' : '더미와 넘긴 카드가 모두 비었어요.');
         if (!spider) {
           if (waste.length) {
             const top = waste.at(-1);
             const el = ui.button(
               tray,
               face(top),
-              () => {
-                selected = selected?.col === -1 ? null : { col: -1 };
-                ui.paint();
-              },
+              () => tapCard(-1, 0),
               cardStyle(top) + ' sol-waste' +
                 (selected?.col === -1 ? ' selected' : '') +
                 (landed?.waste ? ' last-move' : ''),
@@ -848,10 +1204,11 @@ for (const [id, spider] of [
               face(top),
             );
             show(el, top);
+            if (draw3 && waste.length > 1) el.dataset.under = waste.length - 1;
           } else why(ui, ui.button(tray, '', null, 'sol-slot sol-waste'), '더미를 누르면 카드가 여기로 넘어와요.');
+          // The classic gap between the waste and the foundations.
+          tray.append(element('span', 'sol-gap'));
         }
-        const undoEl = ui.button(tray, '↶', history.length ? undo : null, 'sol-undo', 0, '한 수 되돌리기');
-        if (!history.length) why(ui, undoEl, '아직 되돌릴 수가 없어요.');
         if (spider) {
           const done = element('div', 'sol-sets');
           done.setAttribute('aria-label', '완성한 묶음 ' + sets + ' / 8');
@@ -864,23 +1221,7 @@ for (const [id, spider] of [
             const el = ui.button(
               tray,
               n ? '' : suits[s],
-              legal
-                ? () => {
-                    remember();
-                    const src = selected.col;
-                    remove();
-                    foundation[s]++;
-                    landed = { found: s };
-                    // Each card up the pile chimes a little higher; the king closes the suit.
-                    if (foundation[s] === 13) ui.sfx('line');
-                    else ui.sfx('chime', { pitch: (foundation[s] - 1) * 0.75 });
-                    hearTurn();
-                    ui.paint();
-                    ui.fx(document.querySelectorAll('#surface .sol-found')[s], 'pop');
-                    ui.fx('#score', 'bump');
-                    showTurn(src);
-                  }
-                : null,
+              legal ? () => toFoundation(s) : null,
               'foundation sol-found' + (s % 2 ? ' red' : '') +
                 (legal ? ' target' : '') +
                 (landed?.found === s ? ' last-move' : ''),
@@ -889,7 +1230,7 @@ for (const [id, spider] of [
             );
             if (n) show(el, s * 13 + n - 1);
             if (!legal)
-              why(ui, 
+              why(ui,
                 el,
                 n === 13
                   ? '완성된 기초 더미예요.'
@@ -926,29 +1267,11 @@ for (const [id, spider] of [
               true,
             );
           }
-          function move() {
-            remember();
-            const moving = pick.slice(),
-              at = col.length,
-              src = selected.col;
-            remove();
-            col.push(...moving);
-            const made = sweep();
-            landed = { col: i, at };
-            // One card is laid down; a run slides over as a block.
-            ui.sfx(moving.length > 1 ? 'slide' : 'land');
-            hearTurn();
-            if (made) hearSet(0.15);
-            ui.paint();
-            if (!made)
-              [...(stackEl(i)?.children || [])].slice(at).forEach((el, k) => ui.fx(el, 'land', { delay: k * 25 }));
-            else showSet(150);
-            showTurn(src);
-          }
+          const move = () => toColumn(i);
           if (!col.length) {
             const el = ui.button(stack, '', dest ? move : null, 'sol-empty' + (dest ? ' target' : ''), 0, '빈 열');
             if (!dest)
-              why(ui, 
+              why(ui,
                 el,
                 spider
                   ? '옮길 카드를 먼저 고르세요.'
@@ -960,26 +1283,12 @@ for (const [id, spider] of [
           col.forEach((o, j) => {
             const last = j === col.length - 1,
               target = dest && last,
-              movable = o.up && col.slice(j + 1).every((v, k) => builds(col[j + k], v)),
+              movable = o.up && col.slice(j + 1).every((v, k) => chain(col[j + k], v)),
               fresh = (landed?.col === i && j >= landed.at) || (landed?.deal && last);
             const el = ui.button(
               stack,
               o.up ? face(o.c) : '◆',
-              target
-                ? move
-                : movable
-                  ? () => {
-                      const again = selected?.col === i && selected.at === j;
-                      // Picking a card elsewhere switches the selection; say why it did not move there.
-                      const refused =
-                        first && !again && selected.col !== i
-                          ? '새로 골랐어요 · ' + reason(col.at(-1))
-                          : '';
-                      selected = again ? null : { col: i, at: j };
-                      ui.paint();
-                      if (refused) ui.reject(refused);
-                    }
-                  : null,
+              target ? move : movable ? () => tapCard(i, j) : null,
               (o.up ? cardStyle(o.c) : 'card-back') +
                 (selected?.col === i && j >= selected.at ? ' selected' : '') +
                 (target ? ' target' : '') +
@@ -990,22 +1299,138 @@ for (const [id, spider] of [
             if (dest) return;
             if (!o.up) why(ui, el, '뒤집힌 카드예요. 위 카드를 옮기면 열려요.');
             else if (!movable)
-              why(ui, 
+              why(ui,
                 el,
                 spider
-                  ? '아래 카드가 한 칸씩 내려가야 함께 옮길 수 있어요.'
+                  ? '아래 카드가 같은 무늬로 한 칸씩 내려가야 함께 옮길 수 있어요.'
                   : '아래 카드가 색을 번갈아 한 칸씩 내려가야 함께 옮겨요.',
               );
           });
         });
+        if (spider) loupe(grid);
         if (sets === 8 || foundation.every((n) => n === 13)) {
-          if (!over) {
-            over = true;
-            audio()?.result?.('win');
-            ui.buzz('win');
+          const [secs, text] = clock();
+          ui.finish('모든 카드를 정리했습니다 · ' + text + ' · ' + moves + '수', 'win');
+          const tag = spider ? ' ' + suitCount + '무늬' : draw3 ? ' 3장' : ' 1장';
+          ui.record('시간' + tag, secs, { better: 'low', text });
+          ui.record('이동' + tag, moves, { better: 'low', text: moves + '수' });
+          return;
+        }
+        // Before the first move: how many cards to turn (Klondike) or how many suits (Spider).
+        if (!moves) {
+          const row = ui.row();
+          row.classList.add('ww-optrow', 'sol-opts');
+          row.append(element('span', 'optrow-label', spider ? '무늬' : '넘기기'));
+          for (const [v, text] of spider ? [[1, '1'], [2, '2'], [4, '4']] : [[1, '1장'], [3, '3장']]) {
+            const on = spider ? v === suitCount : (v === 3) === draw3;
+            const key = ui.button(row, text, on ? null : () => {
+              if (spider) store('spider-suits', (suitCount = v));
+              else store('klondike-draw', v), (draw3 = v === 3);
+              dealCards();
+              waste.length = 0;
+              selected = null;
+              landed = null;
+              ui.paint();
+            }, 'opt-key' + (on ? ' on' : ''), -1e9);
+            key.setAttribute('aria-pressed', String(on));
+            if (on) ui.why(key, '지금 고른 설정이에요.');
           }
-          ui.finish('모든 카드를 정리했습니다');
+        }
+        const allUp = cols.every((c) => c.every((o) => o.up));
+        const dead = stuck();
+        if (dead || (!spider && allUp && !stock.length && !waste.length)) {
+          // Stuck: offer a step back or a new deal. Klondike with every card open: play them home.
+          const row = ui.row();
+          row.classList.add('sol-stuck');
+          if (dead) {
+            row.append(element('span', 'sol-stuck-note', '더 옮길 수 있는 카드가 없어요'));
+            ui.button(row, '무르기', () => ui.undo(), 'sol-stuck-key');
+            ui.button(row, '포기', () => ui.finish('막혔어요 · ' + (spider ? '완성 ' + sets + ' / 8' : '기초 더미 ' + foundation.reduce((a, b) => a + b, 0) + ' / 52'), 'loss'), 'sol-stuck-key');
+            ui.status('막혔어요 · 무르거나 포기하고 새 판');
+          } else ui.button(row, '자동 정리', autoFinish, 'sol-stuck-key primary');
         }
       };
+      // Spider: a long press on a column opens a loupe with its open cards at full size; sliding
+      // the finger along the column moves the starting card, and letting go plays that run.
+      function loupe(grid) {
+        let hold = null;
+        const lens = () => document.querySelector('.sol-loupe');
+        const close = () => {
+          clearTimeout(hold?.timer);
+          lens()?.remove();
+          hold?.el?.classList.remove('loupe-from');
+        };
+        const aim = (x, y) => {
+          const el = document.elementFromPoint(x, y)?.closest('.stack > .piece');
+          if (!el || el.parentElement !== hold.stack) return;
+          hold.el?.classList.remove('loupe-from');
+          hold.el = el;
+          el.classList.add('loupe-from');
+          const box = lens();
+          if (!box) return;
+          const list = [...hold.stack.children],
+            at = list.indexOf(el),
+            col = cols[hold.i];
+          box.replaceChildren(
+            ...col.slice(at).map((o, k) => element('span', 'loupe-card' + (suit(o.c) % 2 ? ' red' : '') + (k ? '' : ' first') + (o.up ? '' : ' down'), o.up ? face(o.c) : '◆')),
+          );
+          box.style.left = Math.min(innerWidth - box.offsetWidth - 6, Math.max(6, x - box.offsetWidth / 2)) + 'px';
+          box.style.top = Math.max(6, y - box.offsetHeight - 70) + 'px';
+        };
+        grid.addEventListener('pointerdown', (e) => {
+          close();
+          const el = e.target.closest('.stack > .piece'),
+            stack = el?.parentElement;
+          if (!el || e.pointerType !== 'touch' || !e.isPrimary || ui.ended || el.matches('.sol-empty')) return;
+          const i = [...grid.children].indexOf(stack);
+          hold = { id: e.pointerId, x: e.clientX, y: e.clientY, stack, i, el: null, open: false };
+          hold.timer = setTimeout(() => {
+            if (!hold) return;
+            hold.open = true;
+            document.body.append(element('div', 'sol-loupe'));
+            aim(hold.x, hold.y);
+            ui.buzz('tap');
+          }, 380);
+        });
+        grid.addEventListener('pointermove', (e) => {
+          if (!hold || hold.id !== e.pointerId) return;
+          if (!hold.open) {
+            if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) {
+              close();
+              hold = null;
+            }
+            return;
+          }
+          e.preventDefault();
+          aim(e.clientX, e.clientY);
+        });
+        const end = (e) => {
+          if (!hold || hold.id !== e.pointerId) return;
+          const { open, el } = hold;
+          close();
+          hold = null;
+          if (!open) return;
+          // The release is the move: swallow the click that follows it.
+          grid.addEventListener('click', (c) => {
+            c.stopImmediatePropagation();
+            c.preventDefault();
+          }, { capture: true, once: true });
+          setTimeout(() => {
+            if (el?.isConnected && el.matches('button:enabled')) {
+              forceAuto = !el.classList.contains('target');
+              el.click();
+              forceAuto = false;
+            }
+          }, 0);
+        };
+        grid.addEventListener('pointerup', end);
+        grid.addEventListener('pointercancel', (e) => {
+          if (hold?.id === e.pointerId) {
+            close();
+            hold = null;
+          }
+        });
+        ui.signal.addEventListener('abort', close, { once: true });
+      }
     },
   );

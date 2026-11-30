@@ -1,4 +1,90 @@
 import { register, range, neighbors, diag, random, shuffle, seats, element } from './ww-core.js';
+// The table AIs' search: alpha-beta minimax, deepened one ply at a time until `depth` or the time
+// cap (ms) runs out; an unfinished ply is thrown away. rules: moves(s) -> list (empty when over),
+// next(s, m) -> new state, value(s, left) -> score for the searching side, mine(s) -> true when
+// the searching side is to move (root must be). Among moves within `slack` of the best one a
+// random one is played, so a weak level makes small mistakes. Returns { move, score, depth }.
+export function deepen(root, rules, { depth = 4, ms = 200, slack = 0 } = {}) {
+  const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now()),
+    start = now(),
+    stop = start + ms;
+  let nodes = 0,
+    out = false;
+  function search(s, d, a, b) {
+    if ((++nodes & 63) === 0 && now() > stop) out = true;
+    if (out) return 0;
+    const list = d > 0 ? rules.moves(s) : null;
+    if (!list || !list.length) return rules.value(s, d);
+    const max = rules.mine(s);
+    let best = max ? -Infinity : Infinity;
+    for (const m of list) {
+      const v = search(rules.next(s, m), d - 1, a, b);
+      if (out) return 0;
+      if (max ? v > best : v < best) best = v;
+      if (max) a = Math.max(a, best);
+      else b = Math.min(b, best);
+      if (a >= b) break;
+    }
+    return best;
+  }
+  let order = rules.moves(root).map((move) => ({ move, v: 0 }));
+  const result = { move: order[0]?.move ?? null, score: 0, depth: 0 };
+  if (order.length < 2) return result;
+  for (let d = 1; d <= depth; d++) {
+    let best = -Infinity;
+    for (const o of order) {
+      o.v = search(rules.next(root, o.move), d - 1, best - slack - 1e-6, Infinity);
+      if (out) break;
+      best = Math.max(best, o.v);
+    }
+    if (out) break;
+    order.sort((x, y) => y.v - x.v);
+    const near = order.filter((o) => o.v >= order[0].v - slack - 1e-9);
+    const pick = near[random(near.length)];
+    Object.assign(result, { move: pick.move, score: pick.v, depth: d });
+    // Decided (a forced win or loss), or the next ply would not finish in time.
+    if (Math.abs(order[0].v) >= 1e6 || now() - start > ms * 0.45) break;
+  }
+  return result;
+}
+// Search depth and time by difficulty: easy, normal, hard.
+export function effort(level, depths, ms = [60, 150, 250]) {
+  const k = level === 'easy' ? 0 : level === 'hard' ? 2 : 1;
+  return { depth: depths[k], ms: ms[k] };
+}
+// A small per-game setting kept on this device (side, board size, rule options).
+export function setting(key, fallback, allowed) {
+  try {
+    const v = JSON.parse(localStorage.getItem('ww-opt-' + key));
+    return allowed ? (allowed.includes(v) ? v : fallback) : v ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+export function remember(key, value) {
+  try {
+    localStorage.setItem('ww-opt-' + key, JSON.stringify(value));
+  } catch {}
+}
+// A row of option keys shown before the first move (side, board size, a rule): one is pressed.
+export function optionRow(ui, label, list, current, choose) {
+  const row = ui.row();
+  row.classList.add('ww-optrow');
+  row.append(element('span', 'optrow-label', label));
+  for (const [value, text] of list) {
+    const key = ui.button(row, text, value === current ? null : () => choose(value), 'opt-key' + (value === current ? ' on' : ''), -1e9);
+    key.setAttribute('aria-pressed', String(value === current));
+    if (value === current) ui.why(key, '지금 고른 설정이에요.');
+  }
+  return row;
+}
+// After the first move the option row's place stays taken, so the board never shifts under the finger.
+export function optionGap(ui) {
+  const gap = element('div', 'ww-optrow spent');
+  gap.setAttribute('aria-hidden', 'true');
+  ui.board.append(gap);
+  return gap;
+}
 // Source/destination selection is shared by movement games. The AI chooses a complete move.
 const lineImages = new Map();
 function pathsBehind(grid, cols, rows, edges, key) {
@@ -256,7 +342,7 @@ register(
       chain = null,
       quiet = 0,
       streak = 0;
-    function moves(p, only) {
+    function movesOn(b, p, only) {
       let jumps = [],
         steps = [];
       b.forEach((v, i) => {
@@ -274,6 +360,60 @@ register(
       });
       return jumps.length || only !== null ? jumps : steps;
     }
+    const moves = (p, only) => movesOn(b, p, only);
+    // One step of a move on a copy: a jump that can go on keeps the same side to move.
+    function stepOn(s, m) {
+      const c = s.b.slice(),
+        v = c[m.from];
+      c[m.from] = 0;
+      c[m.to] = v;
+      if (m.cap !== undefined) c[m.cap] = 0;
+      const promoted = Math.abs(v) === 1 && (m.to < 8 || m.to >= 56);
+      if (promoted) c[m.to] = 2 * s.p;
+      const more = !promoted && m.cap !== undefined && movesOn(c, s.p, m.to).length;
+      return { b: c, p: more ? s.p : -s.p, chain: more ? m.to : null };
+    }
+    // Search: men 100, kings 160, a little for advancing and for the back row.
+    function best(side) {
+      const rules = {
+        moves: (s) => movesOn(s.b, s.p, s.chain),
+        next: stepOn,
+        value: (s, left) => {
+          if (!movesOn(s.b, s.p, s.chain).length) return s.p === side ? -1e6 - left : 1e6 + left;
+          let v = 0;
+          s.b.forEach((x, i) => {
+            if (!x) return;
+            const row = Math.floor(i / 8),
+              ahead = x > 0 ? 7 - row : row;
+            v += Math.sign(x) * side * (Math.abs(x) === 2 ? 160 : 100 + ahead * 3 + (ahead === 0 ? 6 : 0));
+          });
+          return v;
+        },
+        mine: (s) => s.p === side,
+      };
+      return deepen({ b: b.slice(), p: side, chain }, rules, { ...effort(ui.level, [2, 4, 9]), slack: ui.level === 'easy' ? 40 : 0 }).move;
+    }
+    let act = null;
+    ui.ai(() => {
+      const m = best(-1);
+      return m && act ? () => act(m) : null;
+    });
+    ui.hint(() => {
+      const m = best(1),
+        cells = ui.board.querySelector('.board-grid')?.children;
+      return m && cells ? { el: [cells[m.from], cells[m.to]], message: '빛나는 말을 빛나는 칸으로 옮겨 보세요' } : null;
+    });
+    const keep = () => ({ b: b.slice(), chain, quiet });
+    const put = (s) => {
+      s.b.forEach((v, i) => (b[i] = v));
+      chain = s.chain;
+      selected = s.chain;
+      quiet = s.quiet;
+      streak = 0;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
     return () => {
       const p = ui.turn ? -1 : 1,
         opts = moves(p, chain),
@@ -304,7 +444,7 @@ register(
         over ? [] : opts,
         selected,
         (v) => (selected = v),
-        (m) => {
+        (act = (m) => {
           const v = b[m.from],
             taken = m.cap !== undefined;
           streak = taken && chain !== null ? streak + 1 : 0;
@@ -339,7 +479,7 @@ register(
           if (taken) ui.fx(cells?.[m.cap], 'capture', { delay: 60, color: mover ? '#ff6b4a' : undefined });
           if (promoted) ui.fx(cells?.[m.to], 'pop', { delay: 160 });
           if (quiet >= 80 && chain === null) verdict(ui, -1, '80수 동안 잡기도 전진도 없었어요');
-        },
+        }),
         'checker',
         (i) => (((i % 8) + Math.floor(i / 8)) % 2 ? 'dark' : 'light'),
       );
@@ -367,35 +507,124 @@ register(
 );
 register(
   9,
-  '사냥개 세 마리는 뒤로 갈 수 없습니다. 토끼를 가두면 승리하며, 토끼는 모든 개를 앞질러 왼쪽으로 탈출하면 이깁니다. 개가 열 번 연속 옆으로 움직여도 토끼가 이깁니다.',
+  '사냥개 세 마리는 뒤로 갈 수 없습니다. 토끼를 가두면 사냥개가 이기고, 토끼가 모든 개를 앞질러 왼쪽으로 빠져나가면 토끼가 이깁니다. 개가 열 번 연속 옆으로 움직여도 토끼가 이깁니다. 사냥개가 먼저 두며, 첫 수 전에 진영을 고를 수 있습니다.',
   (ui) => {
     const nodes = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13],
       b = Array(15).fill(0);
-    for (const i of [1, 5, 11]) b[i] = 1;
-    b[9] = 2;
-    let selected = null,
+    // My side: 1 hounds (they move first) or 2 hare. The AI plays the other.
+    let me = setting('hare-side', 1, [1, 2]),
+      selected = null,
+      stalls = 0,
+      played = 0;
+    function setup() {
+      b.fill(0);
+      for (const i of [1, 5, 11]) b[i] = 1;
+      b[9] = 2;
+      selected = null;
       stalls = 0;
-    return () => {
-      const p = ui.turn + 1,
-        opts = [];
-      for (const i of nodes.filter((j) => b[j] === p))
+      played = 0;
+    }
+    setup();
+    const side = (turn) => (turn ? 3 - me : me);
+    // Every move of piece kind p on board bd (hounds never step back, diagonals only on odd nodes).
+    function movesOn(bd, p) {
+      const list = [];
+      for (const i of nodes) {
+        if (bd[i] !== p) continue;
         for (const j of nodes) {
-          if (b[j]) continue;
+          if (bd[j]) continue;
           const dx = (j % 5) - (i % 5),
             dy = Math.floor(j / 5) - Math.floor(i / 5);
           if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (!dx && !dy) || (p === 1 && dx < 0)) continue;
           if (dx && dy && (i % 2 === 0 || j % 2 === 0)) continue;
-          opts.push({ from: i, to: j, weight: p === 2 ? -dx : dx });
+          list.push({ from: i, to: j, weight: p === 2 ? -dx : dx });
         }
-      const over = !opts.length;
+      }
+      return list;
+    }
+    const escapedOn = (bd) => nodes.filter((i) => bd[i] === 1).every((i) => i % 5 >= bd.indexOf(2) % 5);
+    // Search: the hare's free room (a breadth-first count of the nodes it can still reach) and
+    // how many hounds it has passed; the hounds want both small.
+    function best(who) {
+      const room = (bd) => {
+        const start = bd.indexOf(2),
+          seen = new Set([start]),
+          queue = [start];
+        for (let n = 0; n < queue.length; n++)
+          for (const m of movesOn(bd.map((v, k) => (k === queue[n] ? 2 : v === 2 ? 0 : v)), 2))
+            if (!seen.has(m.to)) {
+              seen.add(m.to);
+              queue.push(m.to);
+            }
+        return seen.size;
+      };
+      const rules = {
+        moves: (s) => (s.done ? [] : movesOn(s.b, s.p)),
+        next: (s, m) => {
+          const c = s.b.slice();
+          c[m.to] = s.p;
+          c[m.from] = 0;
+          const stall = s.p === 1 ? (m.from % 5 === m.to % 5 ? s.stalls + 1 : 0) : s.stalls;
+          return { b: c, p: 3 - s.p, stalls: stall, done: stall >= 10 || escapedOn(c) };
+        },
+        value: (s, left) => {
+          // From the hare's side; the hounds take the negative.
+          let v;
+          if (s.done) v = 1e6 + left;
+          else if (!movesOn(s.b, s.p).length) v = s.p === 2 ? -1e6 - left : 1e6 + left;
+          else {
+            const x = s.b.indexOf(2) % 5;
+            v = room(s.b) * 4 + nodes.filter((i) => s.b[i] === 1 && i % 5 >= x).length * 9 - x * 3 + s.stalls * 3;
+          }
+          return who === 2 ? v : -v;
+        },
+        mine: (s) => s.p === who,
+      };
+      return deepen({ b: b.slice(), p: who, stalls, done: false }, rules, { ...effort(ui.level, [2, 4, 10]), slack: ui.level === 'easy' ? 8 : 0 }).move;
+    }
+    let act = null;
+    ui.ai(() => {
+      const m = best(side(1));
+      return m && act ? () => act(m) : null;
+    });
+    const keep = () => ({ b: b.slice(), stalls, me, played });
+    const put = (s) => {
+      s.b.forEach((v, i) => (b[i] = v));
+      stalls = s.stalls;
+      me = s.me === 2 ? 2 : 1;
+      played = s.played || 0;
+      selected = null;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
+    let opened = false;
+    return () => {
+      const p = side(ui.turn),
+        // The hounds open: as the hare I wait for the AI's first move.
+        waiting = !ui.turn && !ui.ended && me === 2 && !played,
+        opts = waiting ? [] : movesOn(b, p);
+      if (waiting) {
+        opened = true;
+        ui.later(() => ui.paint(1), 520);
+      } else if (opened && !ui.turn) {
+        // The hounds' opening move is made: 무르기 now steps back to here.
+        opened = false;
+        ui.undo(keep, put);
+      }
+      const over = !waiting && !opts.length;
       ui.score('옆걸음 ' + stalls + '/10');
       if (!ui.turn && !over)
         ui.status(
-          selected !== null
-            ? '점 찍힌 자리로 옮기세요'
-            : stalls >= 7
-              ? '옆걸음 ' + stalls + '/10 · 10번이면 토끼 승리'
-              : '사냥개로 토끼를 가두세요',
+          waiting
+            ? '사냥개(AI)가 먼저 둡니다'
+            : selected !== null
+              ? '점 찍힌 자리로 옮기세요'
+              : me === 2
+                ? '토끼로 개를 모두 지나쳐 왼쪽으로'
+                : stalls >= 7
+                  ? '옆걸음 ' + stalls + '/10 · 10번이면 토끼 승리'
+                  : '사냥개로 토끼를 가두세요',
         );
       const grid = moveBoard(
         ui,
@@ -404,10 +633,11 @@ register(
         over ? [] : opts,
         selected,
         (v) => (selected = v),
-        (m) => {
+        (act = (m) => {
           b[m.to] = p;
           b[m.from] = 0;
           selected = null;
+          played++;
           const before = stalls;
           if (p === 1) stalls = m.from % 5 === m.to % 5 ? stalls + 1 : 0;
           // The hare is lighter and quicker than a hound: two short taps of a hop.
@@ -419,16 +649,16 @@ register(
           ui.paint(1 - ui.turn);
           glide(ui, m.from, m.to);
           if (stalls !== before) ui.fx('#score', 'bump');
-          const escaped = nodes.filter((i) => b[i] === 1).every((i) => i % 5 >= b.indexOf(2) % 5);
+          const escaped = escapedOn(b);
           if (stalls >= 10 || escaped) {
-            verdict(ui, 1, escaped ? '토끼가 사냥개를 모두 지나쳤어요' : '사냥개가 옆으로만 10번 움직였어요');
+            verdict(ui, me === 2 ? 0 : 1, escaped ? '토끼가 사냥개를 모두 지나쳤어요' : '사냥개가 옆으로만 10번 움직였어요');
             ui.fx(ui.board.querySelector('.board-grid .hare'), 'glow', { color: '#ff9a5c' });
           }
-        },
+        }),
         'hound',
       );
       if (over) {
-        const hareStuck = ui.turn === 1;
+        const hareStuck = p === 2;
         verdict(ui, 1 - ui.turn, hareStuck ? '토끼를 가뒀어요' : '사냥개가 갈 곳이 없어요');
         ui.fx(grid.querySelectorAll(hareStuck ? '.black-stone' : '.hare'), 'glow');
         return;
@@ -440,10 +670,23 @@ register(
         grid,
         (i) => b[i] > 0,
         (i) =>
-          b[i] === 2
-            ? '토끼는 AI가 움직여요. 사냥개로 토끼를 가두세요.'
-            : '이 사냥개는 갈 수 있는 빈 자리가 없어요. 뒤로는 못 가요.',
+          waiting
+            ? '사냥개(AI)가 먼저 둡니다. 잠시 기다려 주세요.'
+            : b[i] !== me
+              ? (me === 1 ? '토끼는 AI가 움직여요. 사냥개로 토끼를 가두세요.' : '사냥개는 AI가 움직여요. 토끼를 움직이세요.')
+              : me === 2
+                ? '토끼가 갈 수 있는 빈 자리가 없어요.'
+                : '이 사냥개는 갈 수 있는 빈 자리가 없어요. 뒤로는 못 가요.',
       );
+      // The side is chosen before my first move.
+      if (!ui.turn && !ui.ended && !played && (me === 1 || waiting))
+        optionRow(ui, '내 진영', [[1, '사냥개'], [2, '토끼']], me, (v) => {
+          me = v;
+          remember('hare-side', v);
+          setup();
+          ui.paint(0);
+        }).classList.add('hare-side');
+      else optionGap(ui);
     };
   },
 );
@@ -519,6 +762,94 @@ register(
     let capture = false,
       selected = null,
       quiet = 0;
+    // Search, a few plies on top of the weights above: s = { b, rem, cap, p }.
+    const millOn = (bd, i) => lines.some((l) => l.includes(i) && l.every((j) => bd[j] === bd[i]));
+    function movesOf(s) {
+      const own = nodes.filter((i) => s.b[i] === s.p),
+        enemy = nodes.filter((i) => s.b[i] === 3 - s.p),
+        free = nodes.filter((i) => !s.b[i]);
+      if (s.cap) {
+        const outside = enemy.filter((i) => !millOn(s.b, i));
+        return (outside.length ? outside : enemy).map((x) => ({ x }));
+      }
+      if (s.rem[s.p - 1]) return free.map((to) => ({ to }));
+      if (own.length < 3) return [];
+      const list = [];
+      for (const i of own) for (const j of free) if (own.length === 3 || adj.get(i).has(j)) list.push({ from: i, to: j });
+      return list;
+    }
+    function stepOf(s, m) {
+      const c = s.b.slice(),
+        rem = s.rem.slice();
+      if (m.x !== undefined) {
+        c[m.x] = 0;
+        return { b: c, rem, cap: false, p: 3 - s.p };
+      }
+      if (m.from !== undefined) c[m.from] = 0;
+      else rem[s.p - 1]--;
+      c[m.to] = s.p;
+      const cap = millOn(c, m.to) && nodes.some((i) => c[i] === 3 - s.p);
+      return { b: c, rem, cap, p: cap ? s.p : 3 - s.p };
+    }
+    function best(side) {
+      const rules = {
+        moves: (s) => {
+          const list = movesOf(s);
+          // Closing a mill, then blocking one, first: the weights order the search.
+          const at = (m) => (m.x !== undefined ? 0 : prospectOn(s.b, m.to, s.p, m.from));
+          return list.length > 12 ? list.map((m) => ({ m, w: at(m) })).sort((a, c) => c.w - a.w).map((o) => o.m) : list;
+        },
+        next: stepOf,
+        value: (s, left) => {
+          const count = (q) => nodes.filter((i) => s.b[i] === q).length + s.rem[q - 1];
+          if (!s.cap && !s.rem[s.p - 1] && !movesOf(s).length) return s.p === side ? -1e6 - left : 1e6 + left;
+          let v = (count(side) - count(3 - side)) * 100 + (s.cap ? (s.p === side ? 60 : -60) : 0);
+          for (const l of lines) {
+            const a = l.filter((j) => s.b[j] === side).length,
+              c = l.filter((j) => s.b[j] === 3 - side).length;
+            if (a === 2 && !c) v += 12;
+            if (c === 2 && !a) v -= 12;
+          }
+          return v;
+        },
+        mine: (s) => s.p === side,
+      };
+      return deepen({ b: b.slice(), rem: remaining.slice(), cap: capture, p: side }, rules, { ...effort(ui.level, [1, 2, 4]), slack: ui.level === 'easy' ? 30 : 0 }).move;
+    }
+    // prospect() on any board.
+    function prospectOn(bd, i, q, from) {
+      const at = (j) => (j === from ? 0 : bd[j]);
+      let w = 0;
+      for (const l of lines) {
+        if (!l.includes(i)) continue;
+        const rest = l.filter((j) => j !== i),
+          mine = rest.filter((j) => at(j) === q).length,
+          theirs = rest.filter((j) => at(j) === 3 - q).length;
+        if (mine === 2) w += 20;
+        else if (theirs === 2) w += 12;
+        else if (!theirs) w += mine * 2 + 1;
+      }
+      return w;
+    }
+    let act = null;
+    ui.ai(() => {
+      const m = best(2);
+      if (!m || !act) return null;
+      if (m.x !== undefined) return ui.board.querySelector('.board-grid')?.children[m.x] || null;
+      return () => act(m.to, m.from);
+    });
+    const keep = () => ({ b: b.slice(), remaining: remaining.slice(), capture, quiet });
+    const put = (s) => {
+      s.b.forEach((v, i) => (b[i] = v));
+      remaining[0] = s.remaining[0];
+      remaining[1] = s.remaining[1];
+      capture = s.capture;
+      quiet = s.quiet;
+      selected = null;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
     return () => {
       const p = ui.turn + 1,
         own = nodes.filter((i) => b[i] === p),
@@ -536,6 +867,7 @@ register(
             if (own.length === 3 || adj.get(i).has(j)) moves.push({ from: i, to: j, weight: prospect(j, p, i) });
       const over = !capture && !remaining[p - 1] && (own.length < 3 || !moves.length);
       function place(j, i) {
+        if (capture) return;
         const flying = i !== undefined && own.length === 3;
         if (i !== undefined) b[i] = 0;
         else remaining[p - 1]--;
@@ -562,6 +894,7 @@ register(
         }
         if (quiet >= 100) verdict(ui, -1, '100수 동안 제거가 없었어요');
       }
+      act = place;
       const display = b.map((v, i) => (nodes.includes(i) ? ['·', '●', '○'][v] : null));
       // Stones still to be placed wait on rails above (AI) and below (me) the board. Once all are
       // placed the rails stay (the board never jumps) and collect the stones each side has lost.
@@ -694,14 +1027,22 @@ register(
         y = Math.floor(i / 19) + dy;
       return x >= 0 && x < 19 && nodes.has(y * 19 + x) ? y * 19 + x : -1;
     }
+    // Steps on the star lattice between two holes (half-columns across, rows down).
+    const apart = (a, c) => {
+      const dy = Math.abs(Math.floor(a / 19) - Math.floor(c / 19)),
+        dx = Math.abs((a % 19) - (c % 19));
+      return dy + Math.max(0, (dx - dy) / 2);
+    };
+    // The deepest hole of each goal: marbles are drawn toward it, so the far end fills first.
+    const apex = goals.map((g) => g.reduce((a, c) => (apart(c, b.length - 1 - c) > apart(a, b.length - 1 - a) ? c : a)));
     let selected = null;
-    return () => {
-      const p = ui.turn + 1,
-        moves = [];
-      const distanceToGoal = i => Math.min(...goals[p-1].filter(g=>b[g]!==p).map(g=>
+    // Every move of colour p on board bd: one step, or a chain of jumps (with its hops).
+    function movesOn(bd, p) {
+      const moves = [];
+      const distanceToGoal = i => Math.min(...goals[p-1].filter(g=>bd[g]!==p).map(g=>
         Math.hypot((g%19-i%19)/2,(Math.floor(g/19)-Math.floor(i/19))*.866)));
       for (const i of nodes) {
-        if (b[i] !== p) continue;
+        if (bd[i] !== p) continue;
         const dest = new Set(),
           stack = [i],
           visited = new Set([i]),
@@ -710,7 +1051,7 @@ register(
           came = new Map();
         for (const [dx, dy] of dirs) {
           const j = next(i, dx, dy);
-          if (j >= 0 && !b[j]) {
+          if (j >= 0 && !bd[j]) {
             dest.add(j);
             steps.add(j);
           }
@@ -720,7 +1061,7 @@ register(
           for (const [dx, dy] of dirs) {
             const j = next(at, dx, dy),
               k = next(at, 2 * dx, 2 * dy);
-            if (j >= 0 && b[j] && j !== i && k >= 0 && !b[k] && !visited.has(k)) {
+            if (j >= 0 && bd[j] && j !== i && k >= 0 && !bd[k] && !visited.has(k)) {
               visited.add(k);
               dest.add(k);
               stack.push(k);
@@ -743,6 +1084,72 @@ register(
             path: steps.has(j) ? null : trail(j),
           });
       }
+      return moves;
+    }
+    // How far colour p still has to go: every marble toward its goal's apex, a straggler counting double.
+    function spread(bd, p) {
+      let sum = 0,
+        worst = 0;
+      for (const i of nodes)
+        if (bd[i] === p) {
+          const d = goals[p - 1].includes(i) ? Math.max(0, apart(i, apex[p - 1]) - 2) : apart(i, apex[p - 1]);
+          sum += d;
+          worst = Math.max(worst, d);
+        }
+      return sum + worst * 0.6;
+    }
+    // AI and hint. Normal: the longest single move. Hard: also the best move that follows it,
+    // so jump ladders are built and used. Easy: often a shorter move.
+    function best(p) {
+      const before = spread(b, p),
+        list = movesOn(b, p);
+      if (!list.length) return null;
+      const deep = ui.level === 'hard',
+        scored = list.map((m) => {
+          const c = b.slice();
+          c[m.from] = 0;
+          c[m.to] = p;
+          let v = before - spread(c, p);
+          if (deep) {
+            let follow = 0;
+            const now = spread(c, p);
+            for (const n of movesOn(c, p)) {
+              c[n.from] = 0;
+              c[n.to] = p;
+              follow = Math.max(follow, now - spread(c, p));
+              c[n.to] = 0;
+              c[n.from] = p;
+            }
+            v += follow * 0.7;
+          }
+          return { m, v: v + Math.random() * 0.01 };
+        });
+      scored.sort((a, c) => c.v - a.v);
+      if (ui.level === 'easy' && Math.random() < 0.4) return scored[random(Math.min(4, scored.length))].m;
+      return scored[0].m;
+    }
+    let act = null;
+    ui.ai(() => {
+      const m = best(ui.turn + 1);
+      return m && act ? () => act(m) : null;
+    });
+    ui.hint(() => {
+      const m = best(1),
+        cells = ui.board.querySelector('.star')?.children;
+      if (!m || !cells) return null;
+      return { el: [cells[m.from], cells[m.to]], message: '빛나는 구슬을 빛나는 자리로 옮겨 보세요' };
+    });
+    const keep = () => ({ b: b.slice() });
+    const put = (s) => {
+      s.b.forEach((v, i) => (b[i] = v));
+      selected = null;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
+    return () => {
+      const p = ui.turn + 1,
+        moves = movesOn(b, p);
       const home = (q) => goals[q - 1].filter((i) => b[i] === q).length;
       if (!ui.turn) ui.status(selected === null ? '파란 구슬을 골라 위쪽 별끝으로' : '금색 고리로 옮기세요');
       scoreParts(ui, ...[1,2,3].map(q=>seats[q-1]+' '+home(q)+'/6'));
@@ -753,7 +1160,7 @@ register(
         moves,
         selected,
         (v) => (selected = v),
-        (m) => {
+        (act = (m) => {
           const arrived = !goals[p - 1].includes(m.from) && goals[p - 1].includes(m.to),
             hops = m.path ? m.path.length - 1 : 0,
             land = hops * 0.09;
@@ -778,7 +1185,7 @@ register(
             verdict(ui, p - 1, '구슬 여섯 개가 모두 건너갔어요');
             ui.fx(goals[p - 1].map((k) => cells?.[k]), 'glow', { delay: 120 });
           }
-        },
+        }),
         'star',
         (i) =>
           (b[i] === 3 ? 'third-marble ' : b[i] ? '' : 'empty ') +
@@ -786,9 +1193,50 @@ register(
       );
       snapTaps(grid, figure);
       explain(ui, grid, (i) => b[i] === p, () => '이 구슬은 지금 갈 수 있는 자리가 없어요.');
+      if (!ui.turn && selected !== null) ghostTargets(ui, grid, selected);
     };
   },
 );
+// Holes far smaller than a finger: once a marble is picked up, each of its destinations gets a
+// 44px ring of its own, pushed outward from the marble when the true spots crowd together.
+// A ring forwards its tap to the destination hole, so the move is the same as tapping the hole.
+function ghostTargets(ui, grid, from) {
+  const origin = centre(grid.children[from]),
+    holes = [...grid.querySelectorAll('.cell.target')];
+  if (!origin || !holes.length) return;
+  const base = centre(grid),
+    half = { x: grid.offsetWidth / 2, y: grid.offsetHeight / 2 },
+    placed = [];
+  const layer = element('div', 'ghost-layer');
+  for (const hole of holes) {
+    const at = centre(hole);
+    if (!at) continue;
+    let dx = at.x - origin.x,
+      dy = at.y - origin.y;
+    const far = Math.hypot(dx, dy) || 1,
+      reach = Math.max(far, 50);
+    let x = origin.x + (dx / far) * reach,
+      y = origin.y + (dy / far) * reach;
+    // Inside the board's frame.
+    x = Math.min(Math.max(x, base.x - half.x + 22), base.x + half.x - 22);
+    y = Math.min(Math.max(y, base.y - half.y + 22), base.y + half.y - 22);
+    if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < 40)) continue;
+    placed.push({ x, y });
+    const ring = element('button', 'ghost-target');
+    ring.type = 'button';
+    ring.setAttribute('aria-label', hole.getAttribute('aria-label') + '(으)로 옮기기');
+    ring.style.left = x - (base.x - half.x) - grid.clientLeft + 'px';
+    ring.style.top = y - (base.y - half.y) - grid.clientTop + 'px';
+    // The ring and its hole are joined by a faint thread when the ring had to move out.
+    if (reach > far + 2) ring.dataset.moved = '';
+    ring.onclick = (e) => {
+      e.stopPropagation();
+      hole.click();
+    };
+    layer.append(ring);
+  }
+  grid.append(layer);
+}
 // The line of play runs like a snake: left to right, then right to left on the next row, so
 // every tile touches the one it matches. Odd rows show their tiles mirrored to keep pips joined.
 let snakeWatch = null;
@@ -853,6 +1301,34 @@ register(
       deal(); passes=0; picked=drawn=placed=null; dealt=false;
       ui.paint(winner); ui.status(seats[winner]+' +'+gained+'점 · '+round+'라운드 선공');
     }
+    // AI: how much it likes laying tile t at one end. Normal sheds the heaviest tile. Hard also
+    // lays doubles while they still fit and keeps ends it holds more tiles for (blocking the rest).
+    function liking(hand, t, side, ends) {
+      const heavy = t[0] + t[1];
+      if (ui.level !== 'hard' || !chain.length) return heavy + (ui.level === 'hard' && t[0] === t[1] ? 6 : 0);
+      const open = t[0] === ends[side] ? t[1] : t[0],
+        other = ends[1 - side],
+        rest = hand.filter((x) => x !== t);
+      const hold = rest.filter((x) => x.includes(open) || x.includes(other)).length;
+      const seen = chain.flat().filter((n) => n === open).length + rest.flat().filter((n) => n === open).length;
+      return heavy + (t[0] === t[1] ? 6 : 0) + hold * 3 + seen * 1.5;
+    }
+    const keep = () => ({ scores: scores.slice(), chain: chain.map((t) => t.slice()), bag: bag.map((t) => t.slice()), hands: hands.map((h) => h.map((t) => t.slice())), round, lastSeat, passes });
+    const put = (s) => {
+      s.scores.forEach((v, i) => (scores[i] = v));
+      chain.length = 0;
+      chain.push(...s.chain);
+      bag = s.bag;
+      hands = s.hands;
+      round = s.round;
+      lastSeat = s.lastSeat;
+      passes = s.passes;
+      picked = placed = drawn = null;
+      dealt = true;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
     return () => {
       const p = ui.turn,
         hand = hands[p],
@@ -950,7 +1426,7 @@ register(
       if (p)
         hand.forEach((tile, i) => {
           for (const side of fits(tile))
-            ui.button(offTable, '', () => play(i, side), 'domino', tile[0] + tile[1]);
+            ui.button(offTable, '', () => play(i, side), 'domino', liking(hand, tile, side, ends));
         });
       if (!p) ui.status(picked !== null ? '어느 쪽 끝에 놓을까요? 끝 버튼을 누르세요.' : '테두리가 빛나는 도미노를 눌러 놓으세요');
       // The draw row is always there, so the hand and the end buttons never jump when it is needed.

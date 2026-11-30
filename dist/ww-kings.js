@@ -16,22 +16,228 @@ const names = {
   l: '杏',
   p: 'と',
 };
+// 한글 표기: the same pieces in Korean, one or two syllables on the wedge.
+const hangul = { K: '왕', R: '비', B: '각', G: '금', S: '은', N: '계', L: '향', P: '보', r: '룡', b: '마', s: '성은', n: '성계', l: '성향', p: '토' };
 // The light tick of a captured piece laid on the stand.
 if (typeof cardAudio !== 'undefined') cardAudio.define?.('komaStand', { use: 'knock', pitch: 7, gain: 0.5 });
 const ko = { K: '왕', R: '비차', B: '각', G: '금', S: '은', N: '계마', L: '향차', P: '보' };
+// What a long press says about a piece: its Korean name and how it moves.
+const told = {
+  K: ['왕', '사방 1칸'], R: ['비차', '가로·세로 직선'], B: ['각', '대각선 직선'], G: ['금', '앞·옆·뒤 1칸, 앞 대각 1칸'],
+  S: ['은', '앞 1칸과 대각 1칸'], N: ['계마', '앞으로 두 칸 건너 좌우'], L: ['향차', '앞으로 직선'], P: ['보', '앞으로 1칸'],
+  r: ['룡(승격 비차)', '직선과 대각 1칸'], b: ['마(승격 각)', '대각 직선과 사방 1칸'], s: ['성은(승격 은)', '금처럼 이동'],
+  n: ['성계(승격 계마)', '금처럼 이동'], l: ['성향(승격 향차)', '금처럼 이동'], p: ['토(승격 보)', '금처럼 이동'],
+};
+const labelKey = 'ww-shogi-hangul-v1';
+function readLabels() {
+  try {
+    return localStorage.getItem(labelKey) === '1';
+  } catch {
+    return false;
+  }
+}
+// ---------- Search ----------
+// Codes 1..14 for ' KRBGSNLPrbsnlp'; the first player's pieces are positive, the second's negative.
+// Pseudo-legal moves; a move that leaves the king en prise is answered by its capture (MATE).
+const letters = ' KRBGSNLPrbsnlp',
+  value = [0, 0, 1000, 800, 550, 500, 350, 300, 100, 1250, 1050, 550, 550, 550, 550],
+  inHand = [0, 0, 1100, 900, 620, 570, 400, 350, 115],
+  unpromote = [0, 1, 2, 3, 4, 5, 6, 7, 8, 2, 3, 5, 6, 7, 8],
+  promoteTo = [0, 0, 9, 10, 0, 11, 12, 13, 14],
+  MATE = 1e6,
+  clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
+const golds = [[0, -1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1]],
+  stepsUp = [[], [...orth, ...diag], [], [], golds, [[0, -1], ...diag], [[1, -2], [-1, -2]], [], [[0, -1]], diag, orth, golds, golds, golds, golds],
+  raysUp = [[], [], orth, diag, [], [], [], [[0, -1]], [], orth, diag, [], [], [], []];
+const turn = (list) => list.map(([x, y]) => [x, -y]),
+  steps = [stepsUp, stepsUp.map(turn)],
+  rays = [raysUp, raysUp.map(turn)];
+// board: [{ r, p } | null], hands: [[letters], [letters]], p: side to move, roots: its legal moves.
+// Returns { move (one of roots), score, depth, ms } or null.
+function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0 } = {}) {
+  if (!roots.length) return null;
+  const n = w * w,
+    zone = w === 5 ? 1 : 3,
+    B = new Int8Array(n),
+    H = [new Int8Array(9), new Int8Array(9)],
+    started = clock(),
+    stop = started + ms;
+  cells.forEach((v, i) => v && (B[i] = (v.p ? -1 : 1) * letters.indexOf(v.r)));
+  hands.forEach((h, q) => h.forEach((r) => H[q][letters.indexOf(r)]++));
+  let nodes = 0,
+    out = false;
+  const depthOf = (j, q) => (q ? w - 1 - Math.floor(j / w) : Math.floor(j / w)),
+    dead = (c, d) => (d === 0 && (c === 7 || c === 8)) || (c === 6 && d < 2),
+    mine = (v, q) => (q ? v < 0 : v > 0);
+  function gen(q, capturesOnly) {
+    const list = [];
+    const add = (i, j, c, t) => {
+      const d = depthOf(j, q);
+      if (!dead(c, d)) list.push({ from: i, to: j, code: c, promote: false, cap: t });
+      if (promoteTo[c] && (depthOf(i, q) < zone || d < zone)) list.push({ from: i, to: j, code: c, promote: true, cap: t });
+    };
+    for (let i = 0; i < n; i++) {
+      const v = B[i];
+      if (!v || !mine(v, q)) continue;
+      const c = q ? -v : v,
+        x = i % w,
+        y = (i - x) / w;
+      for (const [dx, dy] of steps[q][c]) {
+        const X = x + dx,
+          Y = y + dy;
+        if (X < 0 || Y < 0 || X >= w || Y >= w) continue;
+        const j = Y * w + X,
+          t = B[j];
+        if ((t && mine(t, q)) || (capturesOnly && !t)) continue;
+        add(i, j, c, t);
+      }
+      for (const [dx, dy] of rays[q][c])
+        for (let X = x + dx, Y = y + dy; X >= 0 && Y >= 0 && X < w && Y < w; X += dx, Y += dy) {
+          const j = Y * w + X,
+            t = B[j];
+          if (t && mine(t, q)) break;
+          if (t || !capturesOnly) add(i, j, c, t);
+          if (t) break;
+        }
+    }
+    if (capturesOnly) return list;
+    const files = new Uint8Array(w);
+    for (let i = 0; i < n; i++) if (B[i] === (q ? -8 : 8)) files[i % w] = 1;
+    for (let c = 2; c <= 8; c++) {
+      if (!H[q][c]) continue;
+      for (let j = 0; j < n; j++)
+        if (!B[j] && !dead(c, depthOf(j, q)) && !(c === 8 && files[j % w])) list.push({ from: -1, to: j, code: c, promote: false, cap: 0 });
+    }
+    return list;
+  }
+  function make(m, q) {
+    if (m.from >= 0) B[m.from] = 0;
+    else H[q][m.code]--;
+    if (m.cap) H[q][unpromote[Math.abs(m.cap)]]++;
+    const c = m.promote ? promoteTo[m.code] : m.code;
+    B[m.to] = q ? -c : c;
+  }
+  function unmake(m, q) {
+    B[m.to] = m.cap;
+    if (m.cap) H[q][unpromote[Math.abs(m.cap)]]--;
+    if (m.from >= 0) B[m.from] = q ? -m.code : m.code;
+    else H[q][m.code]++;
+  }
+  function evaluate(q) {
+    let s = 0;
+    for (let i = 0; i < n; i++) {
+      const v = B[i];
+      if (v > 0) s += value[v];
+      else if (v < 0) s -= value[-v];
+    }
+    for (let c = 2; c <= 8; c++) s += (H[0][c] - H[1][c]) * inHand[c];
+    return q ? -s : s;
+  }
+  const rank = (m) =>
+    (m.cap ? 10000 + value[Math.abs(m.cap)] * 4 - value[m.code] : 0) + (m.promote ? 3000 : 0) + (m.from < 0 ? -500 : 0);
+  function order(list) {
+    for (const m of list) m.order = rank(m);
+    return list.sort((a, b) => b.order - a.order);
+  }
+  const takesKing = (list) => list.some((m) => Math.abs(m.cap) === 1);
+  function quiesce(alpha, beta, q, qd, ply) {
+    if ((++nodes & 511) === 0 && clock() > stop) out = true;
+    if (out) return 0;
+    const list = gen(q, true);
+    if (takesKing(list)) return MATE - ply;
+    const stand = evaluate(q);
+    if (stand >= beta || qd > 4) return stand;
+    if (stand > alpha) alpha = stand;
+    for (const m of order(list)) {
+      make(m, q);
+      const v = -quiesce(-beta, -alpha, 1 - q, qd + 1, ply + 1);
+      unmake(m, q);
+      if (out) return 0;
+      if (v >= beta) return v;
+      if (v > alpha) alpha = v;
+    }
+    return alpha;
+  }
+  function search(d, alpha, beta, q, ply) {
+    if ((++nodes & 511) === 0 && clock() > stop) out = true;
+    if (out) return 0;
+    if (d <= 0) return quiesce(alpha, beta, q, 0, ply);
+    const list = gen(q, false);
+    if (takesKing(list)) return MATE - ply;
+    let best = -MATE;
+    for (const m of order(list)) {
+      make(m, q);
+      const v = -search(d - 1, -beta, -alpha, 1 - q, ply + 1);
+      unmake(m, q);
+      if (out) return 0;
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  const root = roots.map((m) => ({
+    m,
+    from: typeof m.from === 'number' ? m.from : -1,
+    to: m.to,
+    code: letters.indexOf(m.r),
+    promote: m.promote,
+    cap: B[m.to],
+  }));
+  const pack = (r, score, d) => ({ move: r.m, score, depth: d, ms: Math.round(clock() - started) });
+  if (noise) {
+    let best = root[0],
+      top = -Infinity;
+    for (const r of root) {
+      make(r, p);
+      const v = -quiesce(-MATE, MATE, 1 - p, 0, 1) + (Math.random() - 0.5) * noise;
+      unmake(r, p);
+      if (v > top) [best, top] = [r, v];
+    }
+    return pack(best, Math.round(top), 1);
+  }
+  order(root);
+  let best = root[0],
+    score = 0,
+    reached = 0;
+  for (let d = 1; d <= depth; d++) {
+    let alpha = -MATE - 1,
+      found = null;
+    for (const r of root) {
+      make(r, p);
+      const v = -search(d - 1, -MATE - 1, -alpha, 1 - p, 1);
+      unmake(r, p);
+      if (out) break;
+      if (v > alpha) [alpha, found] = [v, r];
+    }
+    if (found) [best, score] = [found, alpha];
+    if (out) break;
+    reached = d;
+    root.splice(root.indexOf(best), 1);
+    root.unshift(best);
+    if (Math.abs(score) > MATE - 100) break;
+  }
+  return pack(best, score, reached);
+}
+// Mini shogi is small enough to look deeper in the same time.
+const levels = {
+  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 6, ms: 270 } },
+  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 8, ms: 270 } },
+};
 for (const [id, w] of [
   [17, 9],
   [18, 5],
 ])
   register(
     id,
-    '기물을 선택한 뒤 목적지를 누릅니다. 잡은 기물은 자기 차례에 빈칸에 놓을 수 있습니다. 적진에 들어가거나 나올 때 승격할 수 있고, 상대 왕을 외통수로 만들면 승리합니다.',
+    '기물을 선택한 뒤 목적지를 누릅니다. 잡은 기물은 자기 차례에 빈칸에 놓을 수 있습니다. 적진에 들어가거나 나올 때 승격할 수 있고, 상대 왕을 외통수로 만들면 승리합니다. 기물을 길게 누르면 이름과 움직임이 보입니다.',
     (ui) => {
       let board = Array(w * w).fill(null),
         hands = [[], []],
         selected = null,
         promos = null,
-        last = null;
+        last = null,
+        korean = readLabels();
       const init = w === 5 ? ['RBSGK', '....P'] : ['LNSGKGSNL', '.R.....B.', 'PPPPPPPPP'];
       init.forEach((line, y) =>
         [...line].forEach((r, x) => {
@@ -41,7 +247,22 @@ for (const [id, w] of [
           board[w * w - 1 - j] = { r, p: 0 };
         }),
       );
-      const seen = new Map();
+      let seen = new Map();
+      const face = (r) => (korean ? hangul[r] : names[r]);
+      // Undo and resume keep the whole position: board, stands, the last move and the repetition count.
+      const snapshot = () => JSON.parse(JSON.stringify({ board, hands, last, seen: [...seen] }));
+      const restore = (s) => {
+        if (!Array.isArray(s.board) || s.board.length !== w * w) throw Error('board');
+        board = s.board;
+        hands = s.hands;
+        last = s.last;
+        seen = new Map(s.seen);
+        selected = null;
+        promos = null;
+      };
+      ui.undo(snapshot, restore, { auto: false });
+      ui.save(snapshot);
+      ui.restore(restore);
       function targets(b, i) {
         const { r, p } = b[i],
           f = p ? 1 : -1,
@@ -132,6 +353,24 @@ for (const [id, w] of [
           }
         return moves;
       }
+      const think = (p, moves, level) => searchShogi(w, board, hands, p, moves, levels[w][level] || levels[w].normal);
+      ui.ai((level) => {
+        const found = think(1, generate(board, hands, 1), level);
+        if (found && typeof window !== 'undefined') window.wwShogiLast = { ...found, move: undefined };
+        return found ? () => play(found.move) : null;
+      });
+      ui.hint(() => {
+        if (promos) return { el: ui.board.querySelector('.shogi-promo .primary'), message: '승격하면 대개 더 강해져요' };
+        const found = think(0, generate(board, hands, 0), 'normal');
+        if (!found) return null;
+        const m = found.move,
+          drop = typeof m.from !== 'number',
+          from = drop ? ui.board.querySelector('.komadai.mine .koma-hand.koma-' + m.from) : ui.cell(m.from);
+        return {
+          el: [from, ui.cell(m.to)],
+          message: (told[m.r]?.[0] || ko[m.r]) + (drop ? ' 놓기' : ' 이동') + (m.promote ? ' · 승격' : '') + ' 추천',
+        };
+      });
       // A moved or dropped piece starts from where it stood. The delta goes into the cell's own
       // frame: the 가로 view turns the page a quarter, the AI's wedges are turned half way.
       function travel(cell, from) {
@@ -145,8 +384,9 @@ for (const [id, w] of [
         if (Math.abs(x) + Math.abs(y) > 2) ui.fx(cell, 'slide', { x: Math.round(x), y: Math.round(y) });
       }
       function play(m) {
-        const p = ui.turn,
-          drop = typeof m.from !== 'number',
+        const p = ui.turn;
+        if (!p) ui.checkpoint();
+        const drop = typeof m.from !== 'number',
           taken = board[m.to]?.r.toUpperCase(),
           source = (drop
             ? ui.board.querySelector('.komadai.' + (p ? 'theirs' : 'mine') + ' .koma-hand.koma-' + m.from)
@@ -193,6 +433,29 @@ for (const [id, w] of [
           ui.status('동일 국면 네 번 · 무승부');
         }
       }
+      // 한글 표기: a small switch on the opponent's stand, kept for next time.
+      function labelSwitch(stand) {
+        const key = element('button', 'koma-lang', korean ? '한글' : '漢字');
+        key.type = 'button';
+        key.setAttribute('aria-pressed', String(korean));
+        key.setAttribute('aria-label', '한글 표기 ' + (korean ? '끄기' : '켜기'));
+        key.onclick = () => {
+          korean = !korean;
+          try {
+            localStorage.setItem(labelKey, korean ? '1' : '0');
+          } catch {}
+          ui.sfx('tick');
+          ui.buzz('tap');
+          if (!ui.ended) return ui.paint();
+          [...(ui.board.querySelector('.board-grid.shogi')?.children || [])].forEach((cell, i) => {
+            const f = cell.querySelector('.koma-face');
+            if (f && board[i]) f.textContent = face(board[i].r);
+          });
+          key.textContent = korean ? '한글' : '漢字';
+          key.setAttribute('aria-pressed', String(korean));
+        };
+        stand.append(key);
+      }
       // Each player's captured pieces sit on a stand (komadai) on their own side of the board.
       // Only the side to move gets buttons, so the AI still chooses from the same options.
       function komadai(owner, p, moves) {
@@ -208,8 +471,8 @@ for (const [id, w] of [
         if (!kinds.length) stand.append(element('span', 'komadai-empty', '잡은 기물 없음'));
         for (const r of kinds) {
           const count = hands[owner].filter((x) => x === r).length,
-            look = 'koma-hand koma-' + r + (owner ? ' rotated' : ''),
-            label = names[r];
+            look = 'koma-hand koma-' + r + (owner ? ' rotated' : '') + (korean ? ' hangul' : ''),
+            label = face(r);
           // How many of a kind: a small round badge at the wedge's corner, not under the kanji.
           const badge = () =>
             count > 1 && stand.lastElementChild.append(element('span', 'koma-count', '×' + count));
@@ -246,6 +509,73 @@ for (const [id, w] of [
               promos ? '승격 여부를 먼저 고르세요.' : ko[r] + '을(를) 놓을 수 있는 칸이 없어요.',
             );
         }
+        if (owner) labelSwitch(stand);
+      }
+      // A long press on a piece: its Korean name and the squares it reaches (dots), until release.
+      // It stops the board's long-press zoom for that square; an empty square still zooms.
+      function peekable(grid, cells) {
+        let hold = null;
+        const clear = () => {
+          clearTimeout(hold?.timer);
+          hold = null;
+        };
+        const hide = () => {
+          grid.querySelectorAll('.peek, .peeking').forEach((c) => c.classList.remove('peek', 'peeking'));
+          grid.querySelector('.koma-peek')?.remove();
+        };
+        function show(i) {
+          const v = board[i];
+          if (!v || !grid.isConnected) return;
+          hide();
+          cells[i].classList.add('peeking');
+          for (const j of targets(board, i)) cells[j]?.classList.add('peek');
+          const [name, how] = told[v.r],
+            card = element('div', 'koma-peek' + (Math.floor(i / w) < w / 2 ? ' low' : ''));
+          card.append(element('b', '', (v.p ? '상대 ' : '내 ') + name), element('span', '', how));
+          grid.append(card);
+          ui.sfx('tick', { gain: 0.5 });
+          ui.buzz('tap');
+        }
+        grid.addEventListener('pointerdown', (e) => {
+          clear();
+          hide();
+          const cell = e.target.closest?.('.cell'),
+            i = cells.indexOf(cell);
+          if (!e.isPrimary || i < 0 || !board[i]) return;
+          e.stopPropagation();
+          hold = { id: e.pointerId, x: e.clientX, y: e.clientY, i, fired: false };
+          hold.timer = setTimeout(() => {
+            hold.fired = true;
+            show(i);
+          }, 420);
+        });
+        grid.addEventListener('pointermove', (e) => {
+          if (hold?.id === e.pointerId && !hold.fired && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) clear();
+        });
+        grid.addEventListener('pointercancel', () => {
+          clear();
+          hide();
+        });
+        grid.addEventListener(
+          'pointerup',
+          (e) => {
+            if (hold?.id !== e.pointerId) return;
+            const fired = hold.fired;
+            clear();
+            if (!fired) return;
+            // The press was a look, not a move: no tap, no refusal, no snap.
+            e.stopPropagation();
+            setTimeout(hide, 1600);
+            const swallow = (c) => {
+              c.preventDefault();
+              c.stopPropagation();
+            };
+            grid.addEventListener('click', swallow, { capture: true, once: true });
+            setTimeout(() => grid.removeEventListener('click', swallow, { capture: true }), 600);
+          },
+          { capture: true },
+        );
+        grid.addEventListener('contextmenu', (e) => e.preventDefault());
       }
       return () => {
         const p = ui.turn,
@@ -255,7 +585,7 @@ for (const [id, w] of [
         komadai(1, p, moves);
         moveBoard(
           ui,
-          board.map((v) => (v ? names[v.r] : '')),
+          board.map((v) => (v ? face(v.r) : '')),
           w,
           promos ? [] : moves,
           selected,
@@ -270,13 +600,14 @@ for (const [id, w] of [
               ui.paint();
             } else play(m);
           },
-          'shogi',
+          'shogi' + (korean ? ' hangul' : ''),
           (i) =>
             board[i]
               ? 'engraved koma-' +
                 board[i].r.toUpperCase() +
                 (board[i].r === board[i].r.toLowerCase() ? ' promoted' : '') +
-                (board[i].p === 1 ? ' rotated' : '')
+                (board[i].p === 1 ? ' rotated' : '') +
+                (korean && hangul[board[i].r].length > 1 ? ' two' : '')
               : 'empty',
         );
         const grid = [...ui.board.querySelectorAll('.board-grid.shogi')].pop(),
@@ -284,6 +615,7 @@ for (const [id, w] of [
           sources = new Set(moves.map((m) => m.from));
         // Small squares: a tap that just misses a marked square, on a square that cannot act, still lands.
         snapTaps(grid, () => false, 22, true);
+        peekable(grid, cells);
         // Drop mode marks most empty squares, so its dots are lighter (see ww-fit-chess.css).
         if (typeof selected === 'string') grid.classList.add('dropping');
         if (last) {
@@ -323,7 +655,7 @@ for (const [id, w] of [
         });
         komadai(0, p, moves);
         if (typeof selected === 'string' && !promos && !p)
-          ui.status((check ? '왕수! ' : '') + names[selected] + '(' + ko[selected] + ') · 놓을 빈칸을 고르세요');
+          ui.status((check ? '왕수! ' : '') + face(selected) + '(' + ko[selected] + ') · 놓을 빈칸을 고르세요');
         if (promos) {
           // The square the piece lands on stays marked while the choice is open.
           cells[promos[0].to]?.classList.add('target');
@@ -334,13 +666,13 @@ for (const [id, w] of [
           for (const m of promos)
             ui.button(
               row,
-              (m.promote ? '승격 · ' : '그대로 · ') + names[m.promote ? m.r.toLowerCase() : m.r],
+              (m.promote ? '승격 · ' : '그대로 · ') + face(m.promote ? m.r.toLowerCase() : m.r),
               () => play(m),
               m.promote ? 'primary' : '',
             );
         } else if (!p && typeof selected === 'number' && board[selected]) {
           const r = board[selected].r;
-          ui.status((check ? '왕수! ' : '') + names[r] + '(' + (ko[r] || ko[r.toUpperCase()] + '·승격') + ') · 표시된 칸으로 이동');
+          ui.status((check ? '왕수! ' : '') + face(r) + '(' + (ko[r] || ko[r.toUpperCase()] + '·승격') + ') · 표시된 칸으로 이동');
         } else if (!p && check && typeof selected !== 'string') ui.status('왕수! 왕을 지키세요');
         if (!moves.length) {
           ui.victor(1 - p);
@@ -351,3 +683,4 @@ for (const [id, w] of [
       };
     },
   );
+export { searchShogi };

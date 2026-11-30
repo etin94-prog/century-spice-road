@@ -10,6 +10,7 @@ import {
   seats,
   element,
 } from './ww-core.js';
+import { deepen, effort, setting, remember, optionRow, optionGap } from './ww-paths.js';
 const hexDirections = [...orth, [1, -1], [-1, 1]];
 // Sounds this group needs that the shared palette lacks.
 if (typeof cardAudio !== 'undefined' && cardAudio.define) {
@@ -69,6 +70,25 @@ function holdTaps(ui) {
   for (const el of ui.board.querySelectorAll('span.piece')) el.addEventListener('click', stay);
 }
 const where = (i, w) => Math.floor(i / w) + 1 + '행 ' + ((i % w) + 1) + '열';
+const lineDirs = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [1, -1],
+];
+// Swallow the browser's own click that follows a pointer gesture the module has already acted on.
+function eatClick() {
+  const until = performance.now() + 500,
+    eat = (ev) => {
+      document.removeEventListener('click', eat, true);
+      if (ev.isTrusted && performance.now() < until) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    };
+  document.addEventListener('click', eat, true);
+  setTimeout(() => document.removeEventListener('click', eat, true), 500);
+}
 for (const [id, w, h, k] of [
   [4, 7, 6, 4],
   [7, 11, 11, 0],
@@ -80,85 +100,84 @@ for (const [id, w, h, k] of [
       ? (id === 4 ? '열을 눌러 아래로 돌을 떨어뜨리세요. ' : '빈 교차점에 돌을 놓으세요. ') +
           k +
           '개를 가로·세로·대각선으로 이으면 승리합니다.'
-      : '나는 빨간 두 변을, 상대는 파란 두 변을 연속된 돌로 먼저 연결하면 승리합니다.',
+      : '나는 빨간 두 변을, 상대는 파란 두 변을 연속된 돌로 먼저 연결하면 승리합니다. 스왑 규칙을 켜면 상대가 내 첫 돌을 가져갈 수 있습니다.',
     (ui) => {
       const board = Array(w * h).fill(0);
       // Display state only: the last stone, the winning line and the aimed cell.
       let last = -1,
         winCells = [],
         winFrom = 0,
-        aim = -1;
+        aim = -1,
+        note = '';
+      // Hex: the swap (pie) rule. After my first stone the AI may take it over as its own.
+      let swap = id === 7 && setting('hex-swap', false, [true, false]),
+        swapped = false;
       const pointer = id === 4 ? null : aimTracker(ui);
-      function line(i, p) {
-        return Math.max(
-          ...[
-            [1, 0],
-            [0, 1],
-            [1, 1],
-            [1, -1],
-          ].map(([dx, dy]) => {
-            let length = 1;
-            for (const sign of [-1, 1]) {
-              let at = i;
-              while (true) {
-                const [j] = neighbors(at, w, h, [[dx * sign, dy * sign]]);
-                if (j === undefined || board[j] !== p) break;
-                length++;
-                at = j;
-              }
+      // How many stones of p run through cell i in its longest line (bd defaults to the table).
+      function lineOn(bd, i, p) {
+        const x0 = i % w,
+          y0 = Math.floor(i / w);
+        let most = 0;
+        for (const [dx, dy] of lineDirs) {
+          let length = 1;
+          for (const sign of [-1, 1]) {
+            let x = x0 + dx * sign,
+              y = y0 + dy * sign;
+            while (x >= 0 && y >= 0 && x < w && y < h && bd[y * w + x] === p) {
+              length++;
+              x += dx * sign;
+              y += dy * sign;
             }
-            return length;
-          }),
-        );
-      }
-      // A path through own stones costs zero; every vacant cell costs one more move.
-      function connectionCost(player) {
-        const costs = Array(board.length).fill(board.length);
-        const buckets = Array.from({length:board.length+1},()=>[]);
-        for (let n=0;n<w;n++) {
-          const i=player===1?n:n*w;
-          if(board[i] && board[i]!==player) continue;
-          const cost=board[i]?0:1; costs[i]=cost; buckets[cost].push(i);
+          }
+          most = Math.max(most, length);
         }
-        for (let cost=0;cost<board.length;cost++) {
-          const bucket=buckets[cost];
-          for(let n=0;n<bucket.length;n++) {
-            const i=bucket[n];
-            if(cost!==costs[i]) continue;
-            if(player===1 ? i>=board.length-w : i%w===w-1) return cost;
-            for(const j of neighbors(i,w,h,hexDirections)) {
-              if(board[j] && board[j]!==player) continue;
-              const next=cost+(board[j]?0:1);
-              if(next>=costs[j]) continue;
-              costs[j]=next;buckets[next].push(j);
+        return most;
+      }
+      const line = (i, p) => lineOn(board, i, p);
+      // Hex: a path through own stones costs zero; every vacant cell costs one more move.
+      function connectionCost(bd, player) {
+        const costs = Array(bd.length).fill(bd.length);
+        const buckets = Array.from({ length: bd.length + 1 }, () => []);
+        for (let n = 0; n < w; n++) {
+          const i = player === 1 ? n : n * w;
+          if (bd[i] && bd[i] !== player) continue;
+          const cost = bd[i] ? 0 : 1;
+          costs[i] = cost;
+          buckets[cost].push(i);
+        }
+        for (let cost = 0; cost < bd.length; cost++) {
+          const bucket = buckets[cost];
+          for (let n = 0; n < bucket.length; n++) {
+            const i = bucket[n];
+            if (cost !== costs[i]) continue;
+            if (player === 1 ? i >= bd.length - w : i % w === w - 1) return cost;
+            for (const j of neighbors(i, w, h, hexDirections)) {
+              if (bd[j] && bd[j] !== player) continue;
+              const next = cost + (bd[j] ? 0 : 1);
+              if (next >= costs[j]) continue;
+              costs[j] = next;
+              buckets[next].push(j);
             }
           }
         }
-        return board.length;
+        return bd.length;
       }
-      function hexWeight(i,p) {
-        board[i]=p;
-        const attack=connectionCost(p),defense=connectionCost(3-p);
-        board[i]=0;
-        return (attack===0?1000:0)+defense*2-attack*3-
-          (Math.abs(i%w-w/2)+Math.abs(Math.floor(i/w)-h/2))*.03;
+      // Hex, from p's side: the race of shortest paths (my cells to go against the opponent's).
+      function hexValue(bd, p) {
+        const mine = connectionCost(bd, p),
+          theirs = connectionCost(bd, 3 - p);
+        if (!mine) return 1e6;
+        if (!theirs) return -1e6;
+        return theirs * 2 - mine * 3;
       }
       function wins(i, p) {
         if (k) return line(i, p) >= k;
-        const start = range(w).map((n) => (p === 1 ? n : n * w));
-        return connected(board, start, w, h, hexDirections, p).some((j) =>
-          p === 1 ? j >= w * (h - 1) : j % w === w - 1,
-        );
+        return !connectionCost(board, p);
       }
       // The stones to light up after a win: the line through the last stone, or its chain.
       function winning(i, p) {
         if (!k) return connected(board, [i], w, h, hexDirections, p);
-        for (const [dx, dy] of [
-          [1, 0],
-          [0, 1],
-          [1, 1],
-          [1, -1],
-        ]) {
+        for (const [dx, dy] of lineDirs) {
           const cells = [i];
           for (const sign of [-1, 1]) {
             let at = i;
@@ -173,6 +192,206 @@ for (const [id, w, h, k] of [
         }
         return [i];
       }
+      // ---- AI and hint: the best cell for side p (1 = me, 2 = AI), by difficulty ----
+      // Four-in-a-row: alpha-beta over the columns, every window of four scored.
+      const windows = [];
+      if (id === 4)
+        for (let y = 0; y < h; y++)
+          for (let x = 0; x < w; x++)
+            for (const [dx, dy] of lineDirs) {
+              const ex = x + dx * 3,
+                ey = y + dy * 3;
+              if (ex < 0 || ex >= w || ey >= h) continue;
+              windows.push([0, 1, 2, 3].map((n) => (y + dy * n) * w + x + dx * n));
+            }
+      const landingOf = (bd, x) => {
+        for (let y = h - 1; y >= 0; y--) if (!bd[y * w + x]) return y * w + x;
+        return -1;
+      };
+      function dropValue(bd, side) {
+        let v = 0;
+        for (const win of windows) {
+          let a = 0,
+            b = 0;
+          for (const j of win) bd[j] === side ? a++ : bd[j] && b++;
+          if (!b) v += [0, 1, 8, 60][a] || 0;
+          else if (!a) v -= [0, 1, 9, 75][b] || 0;
+        }
+        for (let y = 0; y < h; y++) v += (bd[y * w + 3] === side) * 3 - (bd[y * w + 3] === 3 - side) * 3;
+        return v;
+      }
+      // Gomoku: what a stone of p at i makes in each direction (runs of p and their open ends).
+      function pattern(bd, i, p) {
+        const x0 = i % w,
+          y0 = Math.floor(i / w);
+        let score = 0;
+        for (const [dx, dy] of lineDirs) {
+          let run = 1,
+            open = 0;
+          for (const sign of [-1, 1]) {
+            let x = x0 + dx * sign,
+              y = y0 + dy * sign;
+            while (x >= 0 && y >= 0 && x < w && y < h && bd[y * w + x] === p) {
+              run++;
+              x += dx * sign;
+              y += dy * sign;
+            }
+            if (x >= 0 && y >= 0 && x < w && y < h && !bd[y * w + x]) open++;
+          }
+          score += run >= 5 ? 1e6 : !open ? 0 : run === 4 ? (open === 2 ? 1e5 : 1.2e4) : run === 3 ? (open === 2 ? 6e3 : 400) : run === 2 ? (open === 2 ? 200 : 30) : open === 2 ? 10 : 2;
+        }
+        return score;
+      }
+      // Gomoku: empty points near the stones, best first for the side to move.
+      function candidates(bd, p, limit) {
+        const near = [];
+        for (let i = 0; i < bd.length; i++) {
+          if (bd[i]) continue;
+          const x = i % w,
+            y = Math.floor(i / w);
+          let close = false;
+          for (let dy = -2; dy <= 2 && !close; dy++)
+            for (let dx = -2; dx <= 2 && !close; dx++) {
+              const a = x + dx,
+                b = y + dy;
+              if (a >= 0 && b >= 0 && a < w && b < h && bd[b * w + a]) close = true;
+            }
+          if (close) near.push({ i, v: pattern(bd, i, p) + pattern(bd, i, 3 - p) * 0.9 - (Math.abs(x - 7) + Math.abs(y - 7)) * 0.5 });
+        }
+        if (!near.length) return [Math.floor(bd.length / 2)];
+        near.sort((a, b) => b.v - a.v);
+        return near.slice(0, limit).map((c) => c.i);
+      }
+      // Gomoku: every run on the board, scored for side against the other.
+      function goValue(bd, side) {
+        let v = 0;
+        for (let i = 0; i < bd.length; i++) {
+          const p = bd[i];
+          if (!p) continue;
+          const x0 = i % w,
+            y0 = Math.floor(i / w);
+          for (const [dx, dy] of lineDirs) {
+            const px = x0 - dx,
+              py = y0 - dy;
+            if (px >= 0 && py >= 0 && px < w && py < h && bd[py * w + px] === p) continue;
+            let run = 0,
+              x = x0,
+              y = y0;
+            while (x >= 0 && y >= 0 && x < w && y < h && bd[y * w + x] === p) {
+              run++;
+              x += dx;
+              y += dy;
+            }
+            const open = (px >= 0 && py >= 0 && px < w && py < h && !bd[py * w + px]) + (x >= 0 && y >= 0 && x < w && y < h && !bd[y * w + x]);
+            const s = run >= 5 ? 1e6 : !open ? 0 : run === 4 ? (open === 2 ? 2e4 : 3e3) : run === 3 ? (open === 2 ? 2e3 : 150) : run === 2 ? (open === 2 ? 60 : 10) : 1;
+            v += p === side ? s : -s * 1.2;
+          }
+        }
+        return v;
+      }
+      function bestCell(p) {
+        const stones = board.filter(Boolean).length;
+        if (id === 4) {
+          const rules = {
+            moves: (s) => (s.won || s.n === w * h ? [] : [3, 2, 4, 1, 5, 0, 6].map((x) => landingOf(s.b, x)).filter((i) => i >= 0)),
+            next: (s, i) => {
+              const b = s.b.slice();
+              b[i] = s.p;
+              return { b, p: 3 - s.p, n: s.n + 1, won: lineOn(b, i, s.p) >= 4 ? s.p : 0 };
+            },
+            value: (s, left) => (s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : dropValue(s.b, p)),
+            mine: (s) => s.p === p,
+          };
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 25 : 0 }).move;
+        }
+        if (id === 10) {
+          // Easy and normal read one move ahead with the threat patterns; hard searches three plies.
+          const wide = ui.level === 'hard' ? 9 : 40;
+          const rules = {
+            moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide)),
+            next: (s, i) => {
+              const b = s.b.slice();
+              b[i] = s.p;
+              return { b, p: 3 - s.p, n: s.n + 1, won: lineOn(b, i, s.p) >= 5 ? s.p : 0, i };
+            },
+            value: (s, left) =>
+              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : ui.level === 'hard' ? goValue(s.b, p) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
+            mine: (s) => s.p === p,
+          };
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 3]), slack: ui.level === 'easy' ? 2500 : 0 }).move;
+        }
+        // Hex: the shortest-path race; hard looks at the reply to its ten best cells.
+        const rules = {
+          moves: (s) => {
+            if (s.won) return [];
+            const free = [];
+            for (let i = 0; i < s.b.length; i++) if (!s.b[i]) free.push(i);
+            if (s.top >= free.length) return free;
+            return free
+              .map((i) => {
+                s.b[i] = s.p;
+                const v = hexValue(s.b, s.p);
+                s.b[i] = 0;
+                return { i, v };
+              })
+              .sort((a, b) => b.v - a.v)
+              .slice(0, s.top)
+              .map((c) => c.i);
+          },
+          next: (s, i) => {
+            const b = s.b.slice();
+            b[i] = s.p;
+            return { b, p: 3 - s.p, top: 8, won: connectionCost(b, s.p) ? 0 : s.p, i };
+          },
+          value: (s, left) =>
+            s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : hexValue(s.b, p) - (Math.abs((s.i % w) - w / 2) + Math.abs(Math.floor(s.i / w) - h / 2)) * 0.03,
+          mine: (s) => s.p === p,
+        };
+        return deepen({ b: board.slice(), p, top: ui.level === 'hard' ? 10 : 200, won: 0 }, rules, { ...effort(ui.level, [1, 1, 2]), slack: ui.level === 'easy' ? 2.5 : 0 }).move;
+      }
+      // Hex swap: the AI takes my first stone (mirrored onto its own axis) when it sits well inside.
+      function swapNow() {
+        const i = board.indexOf(1),
+          x = i % w,
+          y = Math.floor(i / w);
+        board[i] = 0;
+        board[x * w + y] = 2;
+        last = x * w + y;
+        swapped = true;
+        note = seats[1] + '이 스왑했어요 · 내 첫 돌이 파란 돌이 됐어요';
+        ui.sfx('flip');
+        ui.paint(0);
+      }
+      ui.ai(() => {
+        if (id === 7 && swap && !swapped && board.filter(Boolean).length === 1) {
+          const i = board.indexOf(1),
+            x = i % w,
+            y = Math.floor(i / w);
+          // Hex distance from the centre: the central stones are worth taking.
+          const far = Math.max(Math.abs(x - 5), Math.abs(y - 5), Math.abs(x + y - 10));
+          if (far <= (ui.level === 'easy' ? 1 : 3)) return swapNow;
+        }
+        const i = bestCell(2);
+        return i == null ? null : ui.cell(i);
+      });
+      ui.hint(() => {
+        const i = bestCell(1);
+        if (i == null) return null;
+        aim = -1;
+        return { el: ui.cell(i), message: id === 4 ? (i % w) + 1 + '번째 열이 좋아 보여요' : where(i, w) + '이 좋아 보여요' };
+      });
+      const keep = () => ({ board: board.slice(), last, swapped });
+      const put = (s) => {
+        s.board.forEach((v, i) => (board[i] = v));
+        last = s.last;
+        swapped = !!s.swapped;
+        winCells = [];
+        aim = -1;
+        note = '';
+      };
+      ui.undo(keep, put);
+      ui.save(keep);
+      ui.restore(put);
       function dress() {
         const grid = ui.board.querySelector('.board-grid');
         if (!grid) return;
@@ -212,10 +431,12 @@ for (const [id, w, h, k] of [
                 : '이미 돌이 있는 자리예요. 빈 교차점을 고르세요.',
             );
         });
+        const landings = [];
         if (id === 4)
           for (let x = 0; x < w; x++) {
             let land = -1;
             for (let y = h - 1; y >= 0 && land < 0; y--) if (!board[y * w + x]) land = y * w + x;
+            landings[x] = land;
             if (land >= 0 && mine) cells[land].classList.add('landing');
             for (let y = 0; y < h; y++) {
               const cell = cells[y * w + x];
@@ -235,6 +456,53 @@ for (const [id, w, h, k] of [
               });
             }
           }
+        // Four-in-a-row: a ghost disc follows the finger over the columns; lifting it drops there.
+        if (id === 4 && mine) {
+          let held = null;
+          const colAt = (e) => {
+            const cell = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cell');
+            const n = cell?.parentElement === grid ? cells.indexOf(cell) : -1;
+            return n < 0 ? -1 : n % w;
+          };
+          const show = (x) => {
+            for (const cell of cells) delete cell.dataset.ghost;
+            if (x >= 0 && landings[x] >= 0) cells[landings[x]].dataset.ghost = '';
+          };
+          grid.addEventListener('pointerdown', (e) => {
+            if (!e.isPrimary || ui.turn || ui.ended) return;
+            const x = colAt(e);
+            held = { id: e.pointerId, x, at: x, moved: false };
+            show(x);
+          });
+          grid.addEventListener('pointermove', (e) => {
+            if (held?.id !== e.pointerId) return;
+            const x = colAt(e);
+            if (x < 0 || x === held.at) return;
+            held.at = x;
+            held.moved = true;
+            show(x);
+          });
+          grid.addEventListener('pointercancel', () => {
+            held = null;
+            show(-1);
+          });
+          grid.addEventListener(
+            'pointerup',
+            (e) => {
+              if (held?.id !== e.pointerId) return;
+              const was = held;
+              held = null;
+              show(-1);
+              if (!was.moved) return;
+              const x = colAt(e) >= 0 ? colAt(e) : was.at;
+              if (landings[x] < 0 || ui.turn || ui.ended) return;
+              e.stopPropagation();
+              eatClick();
+              cells[landings[x]].click();
+            },
+            { capture: true },
+          );
+        }
         if (cells[aim] && mine) {
           cells[aim].classList.add('selected', 'aim');
           grid.classList.add('aiming');
@@ -243,12 +511,14 @@ for (const [id, w, h, k] of [
           ui.status(id === 7 ? '같은 칸을 한 번 더 누르면 둡니다' : where(aim, w) + ' · 한 번 더 누르면 둡니다');
         } else if (mine)
           ui.status(
-            id === 4
-              ? '내 차례 · 누른 열로 떨어집니다'
-              : id === 7
-                ? '내 차례 · 빨간 두 변을 이으세요'
-                : '내 차례 · 빈 교차점을 고르세요',
+            note ||
+              (id === 4
+                ? '내 차례 · 누른 열로 떨어집니다'
+                : id === 7
+                  ? '내 차례 · 빨간 두 변을 이으세요'
+                  : '내 차례 · 빈 교차점을 고르세요'),
           );
+        note = '';
       }
       return () => {
         const p = ui.turn + 1,
@@ -285,12 +555,8 @@ for (const [id, w, h, k] of [
             ui.later(() => ui.victor(p - 1), Math.min(1100, lit + 120));
           };
           actions.set(i, {
-            weight: id === 7 ? (ui.turn ? hexWeight(i,p) : 0) :
-              line(landing, p) * 2 +
-              line(landing, 3 - p) +
-              (line(landing, 3 - p) >= k && k ? 80 : 0) +
-              (line(landing, p) >= k && k ? 100 : 0) -
-              Math.abs((landing % w) - (w - 1) / 2) * 0.1,
+            // The generic pick only plays when the AI's own search finds nothing.
+            weight: id === 7 ? 0 : line(landing, p) * 2 + line(landing, 3 - p) - Math.abs((landing % w) - (w - 1) / 2) * 0.1,
             play: () => {
               // A finger on a tiny intersection first aims (ghost stone and cross hairs).
               if (pointer?.touch && ui.turn === 0 && aim !== i) {
@@ -310,18 +576,66 @@ for (const [id, w, h, k] of [
         stones(ui, board, w, actions, id === 7 ? 'hex' : id === 4 ? 'drop' : 'goban');
         ui.score(id === 4 ? '나 빨강 · AI 노랑' : id === 7 ? '나 빨강 · AI 파랑' : '나 흑 · AI 백');
         dress();
+        // Hex: the swap rule is chosen before the first stone.
+        if (id === 7 && !ui.turn && !ui.ended && !board.some(Boolean))
+          optionRow(ui, '스왑 규칙', [[false, '끔'], [true, '켬']], swap, (v) => {
+            swap = v;
+            remember('hex-swap', v);
+            ui.paint();
+          }).classList.add('hex-swap');
+        else if (id === 7) optionGap(ui);
         holdTaps(ui);
       };
     },
   );
 }
+
+// Reversi: corners are gold, the squares beside an empty corner give it away.
+const squareWorth = [
+  100, -20, 10, 5, 5, 10, -20, 100,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+  10, -2, 1, 1, 1, 1, -2, 10,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  10, -2, 1, 1, 1, 1, -2, 10,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+  100, -20, 10, 5, 5, 10, -20, 100,
+];
+const rays = [...orth, ...diag];
+// Every legal square for p on board b, with the discs it turns.
+function reversiMoves(b, p) {
+  const result = new Map();
+  for (let i = 0; i < 64; i++) {
+    if (b[i]) continue;
+    const flips = [],
+      x0 = i % 8,
+      y0 = i >> 3;
+    for (const [dx, dy] of rays) {
+      let x = x0 + dx,
+        y = y0 + dy;
+      const ray = [];
+      while (x >= 0 && y >= 0 && x < 8 && y < 8 && b[y * 8 + x] === 3 - p) {
+        ray.push(y * 8 + x);
+        x += dx;
+        y += dy;
+      }
+      if (ray.length && x >= 0 && y >= 0 && x < 8 && y < 8 && b[y * 8 + x] === p) flips.push(...ray);
+    }
+    if (flips.length) result.set(i, flips);
+  }
+  return result;
+}
 register(
   15,
-  '자신의 돌 사이에 상대 돌이 끼도록 놓으면 그 줄을 뒤집습니다. 양쪽 모두 둘 수 없으면 돌이 많은 쪽이 승리합니다.',
+  '자신의 돌 사이에 상대 돌이 끼도록 놓으면 그 줄을 뒤집습니다. 양쪽 모두 둘 수 없으면 돌이 많은 쪽이 승리합니다. 흑이 먼저 두며, 첫 수 전에 백을 고를 수 있습니다.',
   (ui) => {
     const b = Array(64).fill(0);
     b[27] = b[36] = 2;
     b[28] = b[35] = 1;
+    // My colour: 1 black (first) or 2 white. The AI plays the other.
+    let me = setting('reversi-side', 1, [1, 2]);
+    const colour = (turn) => (turn ? 3 - me : me),
+      seatOf = (c) => (c === me ? 0 : 1);
     // Display state only: the disc just placed, the discs it turned and a skipped turn.
     let last = -1,
       turned = [],
@@ -358,33 +672,77 @@ register(
       { signal: ui.signal },
     );
     for (const type of ['pointerup', 'pointercancel']) ui.board.addEventListener(type, unpreview, { signal: ui.signal });
-    function moves(p) {
-      const result = new Map();
-      for (const i of range(64)) {
-        if (b[i]) continue;
-        const flips = [];
-        for (const d of [...orth, ...diag]) {
-          let at = i,
-            ray = [];
-          while (true) {
-            const [j] = neighbors(at, 8, 8, [d]);
-            if (j === undefined || !b[j]) break;
-            if (b[j] === p) {
-              flips.push(...ray);
-              break;
-            }
-            ray.push(j);
-            at = j;
+    const moves = (p) => reversiMoves(b, p);
+    const fresh = () => b.filter(Boolean).length === 4;
+    // Search: alpha-beta over the square table, mobility and, at the end, the disc count.
+    function best(side) {
+      const rules = {
+        moves: (s) => {
+          const list = [...reversiMoves(s.b, s.p).keys()].sort((x, y) => squareWorth[y] - squareWorth[x]);
+          if (list.length) return list;
+          return reversiMoves(s.b, 3 - s.p).size ? [-1] : [];
+        },
+        next: (s, i) => {
+          const c = s.b.slice();
+          if (i >= 0) for (const j of [i, ...reversiMoves(s.b, s.p).get(i)]) c[j] = s.p;
+          return { b: c, p: 3 - s.p };
+        },
+        value: (s) => {
+          const mine = reversiMoves(s.b, side).size,
+            theirs = reversiMoves(s.b, 3 - side).size;
+          let discs = 0,
+            place = 0;
+          for (let i = 0; i < 64; i++) {
+            if (!s.b[i]) continue;
+            const sign = s.b[i] === side ? 1 : -1;
+            discs += sign;
+            // A square beside a corner only hurts while the corner is empty.
+            const w = squareWorth[i] < 0 && s.b[[0, 7, 56, 63].find((c) => Math.abs((c % 8) - (i % 8)) <= 1 && Math.abs((c >> 3) - (i >> 3)) <= 1)] ? 0 : squareWorth[i];
+            place += sign * w;
           }
-        }
-        if (flips.length) result.set(i, flips);
-      }
-      return result;
+          if (!mine && !theirs) return discs > 0 ? 1e6 + discs : discs < 0 ? -1e6 + discs : 0;
+          const filled = s.b.filter(Boolean).length;
+          return place + (mine - theirs) * 6 + (filled > 52 ? discs * 4 : 0);
+        },
+        mine: (s) => s.p === side,
+      };
+      return deepen({ b: b.slice(), p: side }, rules, { ...effort(ui.level, [1, 3, 6]), slack: ui.level === 'easy' ? 25 : 0 }).move;
     }
+    ui.ai(() => {
+      if (!moves(colour(1)).size) return null;
+      const i = best(colour(1));
+      return i == null || i < 0 ? null : ui.cell(i);
+    });
+    ui.hint(() => {
+      const i = best(me);
+      return i == null || i < 0 ? null : { el: ui.cell(i), message: '반짝이는 칸이 좋아 보여요' };
+    });
+    const keep = () => ({ b: b.slice(), me });
+    const put = (s) => {
+      s.b.forEach((v, i) => (b[i] = v));
+      me = s.me === 2 ? 2 : 1;
+      last = -1;
+      turned = [];
+      skipped = 0;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
+    let opened = false;
     return () => {
-      const p = ui.turn + 1,
+      const p = colour(ui.turn),
         actions = new Map();
-      const legal = moves(p);
+      // White chosen: black (the AI) opens, a moment after the board is shown.
+      const waiting = !ui.turn && !ui.ended && p !== 1 && fresh();
+      const legal = waiting ? new Map() : moves(p);
+      if (waiting) {
+        opened = true;
+        ui.later(() => ui.paint(1), 520);
+      } else if (opened && !ui.turn) {
+        // The AI's opening disc is down: 무르기 now steps back to here, not to the empty board.
+        opened = false;
+        ui.undo(keep, put);
+      }
       for (const [i, flips] of legal)
         actions.set(i, {
           weight: flips.length + ([0, 7, 56, 63].includes(i) ? 30 : 0),
@@ -393,7 +751,7 @@ register(
             const next = moves(3 - p).size ? 3 - p : p;
             last = i;
             turned = flips;
-            skipped = next === p ? 3 - p : 0;
+            skipped = next === p ? seatOf(3 - p) + 1 : 0;
             rank = new Map(
               flips.map((j) => [j, Math.max(Math.abs((j % 8) - (i % 8)), Math.abs((j >> 3) - (i >> 3)))]),
             );
@@ -405,19 +763,20 @@ register(
             if (!ui.turn) ui.buzz(flips.length >= 5 ? 'heavy' : 'commit');
             if (skipped) ui.sfx('check', { delay: (done + 60) / 1000 });
             ui.hold(done - 380 + (skipped ? 450 : 0));
-            ui.paint(next - 1);
+            ui.paint(seatOf(next));
             ui.fx(ui.cell(i), 'land');
             ui.fx('#score', 'bump', { delay: done - 200 });
             if (!moves(next).size) {
-              const a = b.filter((v) => v === 1).length,
-                c = b.filter((v) => v === 2).length;
+              const a = b.filter((v) => v === me).length,
+                c = b.filter((v) => v === 3 - me).length;
               // Nobody can move, so nothing can be tapped while the last flips finish.
               ui.later(() => ui.victor(a === c ? -1 : a > c ? 0 : 1), done);
             }
           },
         });
+      const name = (c) => (c === 1 ? '흑' : '백');
       ui.score(
-        '나(흑) ' + b.filter((v) => v === 1).length + ' · AI(백) ' + b.filter((v) => v === 2).length,
+        '나(' + name(me) + ') ' + b.filter((v) => v === me).length + ' · AI(' + name(3 - me) + ') ' + b.filter((v) => v === 3 - me).length,
       );
       stones(ui, b, 8, actions, 'reversi');
       const grid = ui.board.querySelector('.board-grid'),
@@ -434,16 +793,27 @@ register(
         if (actions.has(i)) return;
         ui.why(
           cell,
-          b[i]
-            ? '이미 돌이 있는 칸이에요. 점이 찍힌 칸에 두세요.'
-            : '여기에 두면 뒤집을 돌이 없어요. 점이 찍힌 칸에 두세요.',
+          waiting
+            ? '흑(AI)이 먼저 둡니다. 잠시 기다려 주세요.'
+            : b[i]
+              ? '이미 돌이 있는 칸이에요. 점이 찍힌 칸에 두세요.'
+              : '여기에 두면 뒤집을 돌이 없어요. 점이 찍힌 칸에 두세요.',
         );
       });
-      if (skipped && !ui.ended)
+      if (waiting) ui.status('흑(AI)이 먼저 둡니다');
+      else if (skipped && !ui.ended)
         ui.status(
           skipped === 2 ? 'AI 1은 둘 곳이 없어 건너뜁니다 · 내 차례' : '둘 곳이 없어 건너뜁니다 · AI 1의 차례',
         );
       else if (!ui.turn && !ui.ended) ui.status('내 차례 · 점 찍힌 칸에 두세요');
+      // The colour is chosen before the first disc: black opens, white answers.
+      if (!ui.turn && !ui.ended && fresh())
+        optionRow(ui, '내 돌', [[1, '흑 · 먼저'], [2, '백 · 나중']], me, (v) => {
+          me = v;
+          remember('reversi-side', v);
+          ui.paint(0);
+        });
+      else optionGap(ui);
       holdTaps(ui);
     };
   },
@@ -461,6 +831,114 @@ register(
     // The last sowing as a sequence, played once on the next paint: when each seed lands.
     let sow = null;
     const gems = ['amber', 'emerald', 'sapphire', 'turquoise'];
+    // One sowing from pit i on a copy of the pits: the rules, shared by play, the AI, the hint
+    // and the preview under the finger. The side to move owns pit i.
+    function sowing(from, i) {
+      const pits = from.slice(),
+        p = i > 6 ? 1 : 0,
+        offset = p * 7,
+        store = offset + 6,
+        path = [];
+      let n = pits[i],
+        at = i;
+      pits[i] = 0;
+      while (n) {
+        at = (at + 1) % 14;
+        if (at === (store + 7) % 14) continue;
+        pits[at]++;
+        path.push(at);
+        n--;
+      }
+      let caught = 0;
+      if (at >= offset && at < store && pits[at] === 1 && pits[12 - at]) {
+        caught = pits[12 - at];
+        pits[store] += 1 + pits[12 - at];
+        pits[12 - at] = pits[at] = 0;
+      }
+      const over = [0, 7].some((o) => pits.slice(o, o + 6).every((v) => !v));
+      const swept = over ? pits.reduce((a, v, j) => (j === 6 || j === 13 ? a : a + v), 0) : 0;
+      if (over)
+        for (const o of [0, 7])
+          for (let j = o; j < o + 6; j++) {
+            pits[o + 6] += pits[j];
+            pits[j] = 0;
+          }
+      return { pits, path, at, caught, over, swept, store, again: at === store && !over, p };
+    }
+    // Search: minimax 2/4/6 plies by difficulty; an extra turn keeps the same side to move.
+    function best(side) {
+      const extra = (s, i) => (i + s.pits[i]) % 14 === s.p * 7 + 6;
+      const rules = {
+        moves: (s) => (s.over ? [] : range(6).map((n) => n + s.p * 7).filter((i) => s.pits[i]).sort((a, b) => extra(s, b) - extra(s, a))),
+        next: (s, i) => {
+          const r = sowing(s.pits, i);
+          return { pits: r.pits, p: r.again ? s.p : 1 - s.p, over: r.over };
+        },
+        value: (s) => {
+          const own = s.pits[side * 7 + 6] - s.pits[13 - side * 7];
+          if (s.over) return own > 0 ? 1e6 + own : own < 0 ? -1e6 + own : 0;
+          let row = 0;
+          for (let n = 0; n < 6; n++) row += s.pits[side * 7 + n] - s.pits[7 - side * 7 + n];
+          return own + row * 0.15;
+        },
+        mine: (s) => s.p === side,
+      };
+      return deepen({ pits: pits.slice(), p: side, over: false }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 3 : 0 }).move;
+    }
+    const pitEl = (i) => ui.board.querySelector('.mancala [data-pit="' + i + '"]');
+    ui.ai(() => {
+      const i = best(1);
+      return i == null ? null : pitEl(i);
+    });
+    ui.hint(() => {
+      const i = best(0);
+      return i == null ? null : { el: pitEl(i), message: '빛나는 구덩이가 좋아 보여요' };
+    });
+    const keep = () => ({ pits: pits.slice() });
+    const put = (s) => {
+      s.pits.forEach((v, j) => (pits[j] = v));
+      changed = new Map();
+      note = '';
+      sow = null;
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
+    // Pressing a pit of mine shows where its seeds run and where the last one lands.
+    let shown = [];
+    const unshow = () => {
+      for (const el of shown) {
+        delete el.dataset.seed;
+        delete el.dataset.badge;
+      }
+      shown = [];
+    };
+    ui.board.addEventListener('pointerdown', (e) => {
+      unshow();
+      const pit = e.target.closest?.('.mancala .pit.movable[data-pit]');
+      if (!pit || pit.disabled || ui.turn || ui.ended) return;
+      const r = sowing(pits, Number(pit.dataset.pit));
+      r.path.forEach((j, n) => {
+        const el = pitEl(j);
+        if (!el) return;
+        if (n < r.path.length - 1) {
+          if (!el.dataset.seed) {
+            el.dataset.seed = 'path';
+            shown.push(el);
+          }
+          return;
+        }
+        el.dataset.seed = 'end';
+        el.dataset.badge = r.caught ? '잡기 +' + (r.caught + 1) : r.again ? '+1턴' : '';
+        shown.push(el);
+      });
+      shown.x = e.clientX;
+      shown.y = e.clientY;
+    }, { signal: ui.signal });
+    ui.board.addEventListener('pointermove', (e) => {
+      if (shown.length && Math.hypot(e.clientX - shown.x, e.clientY - shown.y) > 10) unshow();
+    }, { signal: ui.signal });
+    for (const type of ['pointerup', 'pointercancel']) ui.board.addEventListener(type, unshow, { signal: ui.signal });
     return () => {
       const p = ui.turn,
         offset = p * 7,
@@ -478,31 +956,8 @@ register(
           legal
             ? () => {
                 const before = pits.slice(),
-                  path = [];
-                let n = pits[i],
-                  at = i;
-                pits[i] = 0;
-                while (n) {
-                  at = (at + 1) % 14;
-                  if (at === (store + 7) % 14) continue;
-                  pits[at]++;
-                  path.push(at);
-                  n--;
-                }
-                let caught = 0;
-                if (at >= offset && at < store && pits[at] === 1 && pits[12 - at]) {
-                  caught = pits[12 - at];
-                  pits[store] += 1 + pits[12 - at];
-                  pits[12 - at] = pits[at] = 0;
-                }
-                const over = [0, 7].some((o) => pits.slice(o, o + 6).every((v) => !v));
-                const swept = over ? pits.reduce((a, v, j) => (j === 6 || j === 13 ? a : a + v), 0) : 0;
-                if (over)
-                  for (const o of [0, 7])
-                    for (let j = o; j < o + 6; j++) {
-                      pits[o + 6] += pits[j];
-                      pits[j] = 0;
-                    }
+                  { pits: after, path, at, caught, over, swept } = sowing(pits, i);
+                after.forEach((v, j) => (pits[j] = v));
                 changed = new Map();
                 pits.forEach((v, j) =>
                   changed.set(j, j === i ? 'origin' : v > before[j] ? 'sown' : v < before[j] ? 'taken' : ''),
@@ -542,6 +997,7 @@ register(
             pits[i] +
             '개',
         );
+        el.dataset.pit = i;
         const mark = changed.get(i);
         if (mark) el.classList.add(mark);
         if (legal && !p && !ui.ended) el.classList.add('movable');
@@ -602,10 +1058,13 @@ register(
 );
 register(
   2,
-  '점 사이에 선을 그으세요. 상자의 네 번째 변을 그은 사람이 한 점을 얻고 다시 둡니다.',
+  '점 사이에 선을 그으세요. 상자의 네 번째 변을 그은 사람이 한 점을 얻고 다시 둡니다. 첫 선을 긋기 전에 판 크기를 고를 수 있습니다.',
   (ui) => {
-    const side = 13, rows = 9, totalBoxes = 24,
-      edges = new Set(),
+    // Board size in boxes (wide × tall); the grid holds dots, lines and boxes on alternate cells.
+    const sizes = ['3x3', '4x4', '5x5', '6x4'];
+    let size = setting('dots-size', '6x4', sizes),
+      side, rows, totalBoxes;
+    const edges = new Set(),
       owners = new Map(),
       scores = [0, 0];
     // Display state only: who drew each line, the latest line and a line about it.
@@ -613,10 +1072,121 @@ register(
     let firstDot = null, lastEdge = -1,
       note = '',
       fresh = [];
+    function setup(value) {
+      size = value;
+      const [bw, bh] = size.split('x').map(Number);
+      side = bw * 2 + 1;
+      rows = bh * 2 + 1;
+      totalBoxes = bw * bh;
+    }
+    setup(size);
     const edgesOf = (i) => [i - 1, i + 1, i - side, i + side];
+    // ---- AI and hint ----
+    const isBox = (j) => j >= 0 && j < side * rows && (j % side) % 2 === 1 && Math.floor(j / side) % 2 === 1;
+    const boxesBy = (i) => (Math.floor(i / side) % 2 ? [i - 1, i + 1] : [i - side, i + side]).filter(isBox);
+    const allEdges = () => range(side * rows).filter((i) => (i % side) % 2 !== Math.floor(i / side) % 2);
+    const sides = (set, j) => edgesOf(j).filter((e) => set.has(e)).length;
+    // Taking: a line that closes a box. Safe: a line that gives no box a third side.
+    const closes = (set, e) => boxesBy(e).some((j) => sides(set, j) === 3);
+    const safe = (set, e) => boxesBy(e).every((j) => sides(set, j) < 2);
+    // Safe lines still to be drawn, played out greedily: its parity says who must open a chain.
+    function safeLeft(set) {
+      const copy = new Set(set);
+      let n = 0;
+      for (const e of allEdges())
+        if (!copy.has(e) && safe(copy, e)) {
+          copy.add(e);
+          n++;
+        }
+      return n;
+    }
+    // How many boxes a line hands to the player who answers it (they take every box they can).
+    function giveaway(set, e) {
+      const copy = new Set(set);
+      copy.add(e);
+      let got = 0,
+        more = true;
+      while (more) {
+        more = false;
+        for (const f of allEdges())
+          if (!copy.has(f) && closes(copy, f)) {
+            got += boxesBy(f).filter((j) => sides(copy, j) === 3).length;
+            copy.add(f);
+            more = true;
+          }
+      }
+      return got;
+    }
+    // The chain rule (hard, and the hint): take what is free unless the last two boxes of a chain
+    // are better left to the opponent; with safe lines left, keep their parity; else open the
+    // smallest chain.
+    function smart() {
+      const open = allEdges().filter((e) => !edges.has(e)),
+        taking = open.filter((e) => closes(edges, e)),
+        quiet = open.filter((e) => safe(edges, e));
+      if (taking.length) {
+        const left = totalBoxes - owners.size;
+        if (!quiet.length && taking.length === 1 && left > 4) {
+          // A 2-box chain end: box A has three sides, its open side leads into box B with two.
+          // Drawing B's far side instead leaves both boxes to the opponent, who must then open the next chain.
+          const e = taking[0],
+            a = boxesBy(e).find((j) => sides(edges, j) === 3),
+            b = boxesBy(e).find((j) => j !== a);
+          if (b !== undefined && sides(edges, b) === 2) {
+            const far = edgesOf(b).find((f) => f !== e && !edges.has(f));
+            const beyond = boxesBy(far).filter((j) => j !== b);
+            if (beyond.every((j) => sides(edges, j) < 2) && giveaway(edges, e) === 2) return far;
+          }
+        }
+        return taking[random(taking.length)];
+      }
+      if (quiet.length) {
+        const even = quiet.filter((e) => {
+          const copy = new Set(edges);
+          copy.add(e);
+          return safeLeft(copy) % 2 === 0;
+        });
+        const list = even.length ? even : quiet;
+        return list[random(list.length)];
+      }
+      let least = Infinity,
+        pick = null;
+      for (const e of open) {
+        const n = giveaway(edges, e);
+        if (n < least) (least = n), (pick = e);
+      }
+      return pick;
+    }
+    const lineEl = (e) => ui.board.querySelector('.dots')?.children[e] || null;
+    ui.choose(() => (ui.level === 'hard' ? lineEl(smart()) : null));
+    ui.hint(() => {
+      const e = smart();
+      return e == null ? null : { el: lineEl(e), message: '빛나는 선이 좋아 보여요' };
+    });
+    const keep = () => ({ size, edges: [...edges], owners: [...owners], scores: scores.slice(), drawnBy: [...drawnBy] });
+    const put = (s) => {
+      setup(sizes.includes(s.size) ? s.size : '6x4');
+      edges.clear();
+      s.edges.forEach((e) => edges.add(e));
+      owners.clear();
+      s.owners.forEach(([j, p]) => owners.set(j, p));
+      drawnBy.clear();
+      s.drawnBy.forEach(([j, p]) => drawnBy.set(j, p));
+      scores[0] = s.scores[0];
+      scores[1] = s.scores[1];
+      firstDot = null;
+      lastEdge = -1;
+      note = '';
+      fresh = [];
+    };
+    ui.undo(keep, put);
+    ui.save(keep);
+    ui.restore(put);
     return () => {
       ui.score('나 ' + scores[0] + '  ·  상대 ' + scores[1]);
       const grid = ui.grid(side, 'dots');
+      grid.style.setProperty('--dots-aspect', (side / rows).toFixed(3));
+      grid.dataset.size = size;
       for (const i of range(side * rows)) {
         const x = i % side,
           y = Math.floor(i / side);
@@ -695,6 +1265,15 @@ register(
       fresh = [];
       if (note && !ui.ended) ui.status(note);
       else if (!ui.turn && !ui.ended) ui.status(firstDot===null?'점선을 누르거나 두 점을 차례로 누르세요':'이웃한 점을 눌러 선을 완성하세요');
+      // The size of the paper is chosen before the first line.
+      if (!edges.size && !ui.turn && !ui.ended)
+        optionRow(ui, '판', sizes.map((v) => [v, v.replace('x', '×')]), size, (v) => {
+          setup(v);
+          remember('dots-size', v);
+          firstDot = null;
+          ui.paint();
+        }).classList.add('dots-size');
+      else optionGap(ui);
       holdTaps(ui);
     };
   },
@@ -726,9 +1305,13 @@ register(
     let armed = -1,
       tumble = new Set(),
       fresh = null;
-    function value(i) {
-      const counts = range(6).map((n) => values.filter((v) => v === n + 1).length),
-        sum = values.reduce((a, b) => a + b, 0);
+    function value(i, vals = values) {
+      const counts = [0, 0, 0, 0, 0, 0];
+      let sum = 0;
+      for (const v of vals) {
+        counts[v - 1]++;
+        sum += v;
+      }
       if (i < 6) return counts[i] * (i + 1);
       if (i === 6) return sum;
       if (i === 7) return Math.max(...counts) >= 4 ? sum : 0;
@@ -751,27 +1334,79 @@ register(
     // AI: how much it likes writing row i now. An upper row pays off with three of a kind or
     // better (the bonus); a zero is written where it costs least.
     const waste = [1, 2, 3, 4, 5, 6, 20, 15, 18, 12, 25, 40];
-    function liking(i) {
-      const v = value(i);
+    function liking(i, vals = values) {
+      const v = value(i, vals);
       if (!v) return -waste[i];
       return i < 6 ? v + (v >= 3 * (i + 1) ? 12 : -4) : v;
     }
-    // AI: the dice it keeps before rolling again: a run toward a straight, else its largest set.
-    function keep() {
-      const open = (i) => sheets[1][i] === undefined;
-      for (const run of [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
-        if ((open(10) || (run.length === 4 && open(9))) && run.filter((n) => values.includes(n)).length >= 4) {
-          const kept = new Set();
-          for (const n of run) {
-            const i = values.indexOf(n);
-            if (i >= 0) kept.add(i);
-          }
-          return kept;
+    const bestLiking = (vals = values) => Math.max(...names.map((_, i) => (sheets[1][i] === undefined ? liking(i, vals) : -99)));
+    // Every throw of k dice as a sorted set of faces with its chance (k!/∏c! / 6^k).
+    const throws = [];
+    function throwsOf(k) {
+      if (throws[k]) return throws[k];
+      const list = [],
+        fact = (n) => (n < 2 ? 1 : n * fact(n - 1));
+      (function grow(faces, low) {
+        if (faces.length === k) {
+          const counts = range(6).map((n) => faces.filter((f) => f === n + 1).length);
+          list.push({ faces, w: fact(k) / counts.reduce((a, c) => a * fact(c), 1) / 6 ** k });
+          return;
         }
+        for (let f = low; f <= 6; f++) grow([...faces, f], f);
+      })([], 1);
+      return (throws[k] = list);
+    }
+    // Hard: the dice to keep that promise the best row after one more throw, and what they promise.
+    function plan() {
+      let best = { hold: new Set(), ev: -Infinity };
+      const seen = new Set();
+      for (let mask = 0; mask < 32; mask++) {
+        const kept = range(5).filter((i) => (mask >> i) & 1),
+          faces = kept.map((i) => values[i]),
+          key = faces.slice().sort().join('');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        let ev = 0;
+        for (const t of throwsOf(5 - kept.length)) ev += t.w * bestLiking([...faces, ...t.faces]);
+        if (ev > best.ev) best = { hold: new Set(kept), ev };
+      }
+      return best;
+    }
+    // AI: the dice it keeps before rolling again. Normal: a run toward a straight, else its
+    // largest set. Easy: only its largest set. Hard: the best expected hold.
+    function keep() {
+      if (ui.level === 'hard') return plan().hold;
+      const open = (i) => sheets[1][i] === undefined;
+      if (ui.level !== 'easy')
+        for (const run of [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
+          if ((open(10) || (run.length === 4 && open(9))) && run.filter((n) => values.includes(n)).length >= 4) {
+            const kept = new Set();
+            for (const n of run) {
+              const i = values.indexOf(n);
+              if (i >= 0) kept.add(i);
+            }
+            return kept;
+          }
       const counts = range(6).map((n) => values.filter((v) => v === n + 1).length);
       const face = range(6).reduce((best, n) => (counts[n] > counts[best] || (counts[n] === counts[best] && n > best) ? n : best), 0);
       return new Set(range(5).filter((i) => values[i] === face + 1));
     }
+    // AI: throw again rather than write now?
+    function again() {
+      if (ui.level === 'hard') return plan().ev > bestLiking() + 0.5;
+      return bestLiking() < (ui.level === 'easy' ? 18 : 28);
+    }
+    const keepState = () => ({ sheets, rolls, values, hold: [...hold] });
+    ui.save(keepState);
+    ui.restore((s) => {
+      for (const q of [0, 1]) {
+        for (const k of Object.keys(sheets[q])) delete sheets[q][k];
+        Object.assign(sheets[q], s.sheets[q]);
+      }
+      rolls = s.rolls;
+      values = s.values;
+      hold = new Set(s.hold);
+    });
     return () => {
       const p = ui.turn;
       ui.score('나 ' + total(sheets[0]) + '  ·  상대 ' + total(sheets[1]));
@@ -809,6 +1444,7 @@ register(
           const a = total(sheets[0]),
             b = total(sheets[1]);
           ui.victor(a === b ? -1 : a > b ? 0 : 1);
+          ui.record('최고 점수', a, { better: 'high', text: a + '점' });
         }
       };
       // Score sheet: both players' columns, the open potential of the player to move.
@@ -900,7 +1536,7 @@ register(
           },
           'primary roll' + (armed >= 0 ? ' again' : ''),
           // AI: always the first roll; after that roll again unless the best row is already good.
-          !rolls ? 100 : Math.max(...names.map((_, i) => (sheets[1][i] === undefined ? liking(i) : -99))) >= 28 ? -100 : 1000,
+          !rolls ? 100 : again() ? 1000 : -100,
         );
       if (armed >= 0)
         ui.button(bar, names[armed] + ' ' + value(armed) + '점 기록', () => record(armed), 'primary record');
@@ -925,25 +1561,74 @@ register(
 );
 register(
   5,
-  '서로 다른 네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 기회는 여덟 번입니다.',
+  '네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 보통은 서로 다른 여섯 색 중 넷, 기회 여덟 번입니다. 쉬움은 다섯 색에 기회 열 번, 어려움은 같은 색이 겹칠 수 있습니다. 보석을 길게 누르면 "없음" 메모를 붙입니다.',
   (ui) => {
-    const colors = ['진주', '산호', '호박', '비취', '청옥', '자수정'],
-      answer = shuffle(range(6)).slice(0, 4),
+    // Difficulty: easy has five colours and ten tries, hard lets a colour repeat.
+    const all = ['진주', '산호', '호박', '비취', '청옥', '자수정'],
+      colors = ui.level === 'easy' ? all.slice(0, 5) : all,
+      repeats = ui.level === 'hard',
+      attempts = ui.level === 'easy' ? 10 : 8,
       history = [];
+    let answer = repeats ? range(4).map(() => random(colors.length)) : shuffle(range(colors.length)).slice(0, 4);
     // Four fixed places; removing a gem leaves its place empty instead of shifting the rest.
     const empty = () => [null, null, null, null];
     let guess = empty(), selectedSlot = 0;
-    const attempts = 8;
     const filled = () => guess.filter((x) => x !== null).length;
     // Display state only: every guess with its pins, and whether the code is shown.
     const log = [];
     let open = false,
       dropped = -1,
       checked = false;
+    // The player's memo: colours marked as not in the code (a long press on a palette gem).
+    let memo = new Set();
     // When the pins of a guess go in (ms): after the gems are set, one every 120 ms.
     const PIN = 180,
       PIN_STEP = 120;
     const peg = (x, cls = '') => element('i', 'peg ' + (x === undefined ? 'hole' : 'gem' + x) + cls);
+    const keep = () => ({ answer, log, history, guess, memo: [...memo] });
+    ui.save(keep);
+    ui.restore((s) => {
+      answer = s.answer;
+      log.push(...s.log);
+      history.push(...s.history);
+      guess = s.guess;
+      selectedSlot = Math.max(0, guess.indexOf(null));
+      memo = new Set(s.memo);
+    });
+    // Long press on a palette gem: toggle its memo mark; the tap that follows does not pick it.
+    let press = null;
+    ui.board.addEventListener('pointerdown', (e) => {
+      const gem = e.target.closest?.('.peg-palette .gem');
+      clearTimeout(press?.timer);
+      if (!gem || !e.isPrimary || open || ui.ended) return (press = null);
+      press = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      press.timer = setTimeout(() => {
+        const n = Number(gem.dataset.color);
+        memo.has(n) ? memo.delete(n) : memo.add(n);
+        gem.classList.toggle('memo-out', memo.has(n));
+        gem.setAttribute('aria-label', colors[n] + (memo.has(n) ? ' · 메모: 없음' : ''));
+        ui.sfx(memo.has(n) ? 'tick' : 'untick');
+        ui.buzz('tap');
+        ui.status(colors[n] + (memo.has(n) ? ' · 없음으로 메모했어요' : ' · 메모를 지웠어요'));
+        press.done = performance.now();
+        ui.save();
+      }, 480);
+    }, { signal: ui.signal });
+    ui.board.addEventListener('pointermove', (e) => {
+      if (press?.id === e.pointerId && !press.done && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) clearTimeout(press.timer);
+    }, { signal: ui.signal });
+    for (const type of ['pointerup', 'pointercancel'])
+      ui.board.addEventListener(type, () => press && !press.done && clearTimeout(press.timer), { signal: ui.signal });
+    ui.board.addEventListener('click', (e) => {
+      if (press?.done && performance.now() - press.done < 900 && e.target.closest?.('.peg-palette .gem')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      if (press?.done) press = null;
+    }, { capture: true, signal: ui.signal });
+    ui.board.addEventListener('contextmenu', (e) => {
+      if (e.target.closest?.('.peg-palette')) e.preventDefault();
+    }, { signal: ui.signal });
     return () => {
       ui.score(Math.min(attempts, history.length + 1) + ' / ' + attempts);
       // The decoding board: the hidden code, then ten rows of guesses with hit/blow pins.
@@ -1010,10 +1695,10 @@ register(
         el.setAttribute('aria-pressed',String(i === next));
         if (i === dropped) ui.fx(el, 'land');
       }
-      const palette = ui.grid(6, 'peg-palette');
+      const palette = ui.grid(colors.length, 'peg-palette');
       colors.forEach((c, i) => {
         // Once the code is out nothing is picked while the pins and the code are sowed.
-        const free = filled() < 4 && !guess.includes(i) && !open;
+        const free = filled() < 4 && (repeats || !guess.includes(i)) && !open;
         const el = ui.button(
           palette,
           c,
@@ -1030,8 +1715,11 @@ register(
                 if (filled() === 4) ui.fx('.peg-bar .primary', 'pop', { delay: 60 });
               }
             : null,
-          'gem gem' + i + (guess.includes(i) ? ' used' : ''),
+          'gem gem' + i + (guess.includes(i) && !repeats ? ' used' : '') + (memo.has(i) ? ' memo-out' : ''),
+          0,
+          c + (memo.has(i) ? ' · 메모: 없음' : ''),
         );
+        el.dataset.color = i;
         if (!free)
           ui.why(
             el,
@@ -1050,7 +1738,7 @@ register(
           '정답 확인',
           () => {
             const hit = guess.filter((x, i) => answer[i] === x).length,
-              blow = guess.filter((x) => answer.includes(x)).length - hit;
+              blow = range(colors.length).reduce((n, c) => n + Math.min(guess.filter((x) => x === c).length, answer.filter((x) => x === c).length), 0) - hit;
             history.unshift(
               guess.map((x) => colors[x]).join(' · ') + '　 ' + hit + 'H ' + blow + 'B',
             );
@@ -1070,7 +1758,8 @@ register(
               ui.status(hit === 4 ? '네 개 모두 히트!' : '여덟 번을 다 썼어요');
               ui.later(() => {
                 // The outcome sets the result badge and plays the result sound and haptic.
-                ui.finish(hit === 4 ? '암호 해독 성공' : '정답　' + answer.map((x) => colors[x]).join(' · '), hit === 4 ? 'win' : 'loss');
+                ui.finish(hit === 4 ? '암호 해독 성공 · ' + log.length + '번 만에' : '정답　' + answer.map((x) => colors[x]).join(' · '), hit === 4 ? 'win' : 'loss');
+                if (hit === 4) ui.record('최소 시도', log.length, { better: 'low', text: log.length + '번' });
               }, reveal);
             }
           },
@@ -1084,7 +1773,7 @@ register(
       if (!ui.ended && !open)
         ui.status(
           filled() < 4
-            ? '보석을 골라 네 자리를 채우세요'
+            ? '보석을 골라 네 자리를 채우세요' + (repeats ? ' · 같은 색 가능' : '')
             : '정답 확인을 누르세요',
         );
       holdTaps(ui);

@@ -11,26 +11,29 @@ const ids = process.argv.slice(2).length
     const page = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true });
     // Drive the same animation loop one simulated frame at a time without waiting for wall time.
     await page.addInitScript(() => {
-      let queued = null,
+      // A queue, not a single slot: other page scripts (the title fitter, card tilt) also ask for
+      // frames, and must not replace the table's own loop.
+      let queued = [],
         now = 0,
         seed = 9837;
       Math.random = () => {
         seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
         return seed / 4294967296;
       };
+      let ids = 0;
       window.requestAnimationFrame = (fn) => {
-        queued = fn;
-        return 1;
+        queued.push({ fn, id: ++ids });
+        return ids;
       };
-      window.cancelAnimationFrame = () => {
-        queued = null;
+      window.cancelAnimationFrame = (id) => {
+        queued = queued.filter((q) => q.id !== id);
       };
       window.advanceFrames = (n) => {
-        while (n-- && queued) {
-          const fn = queued;
-          queued = null;
+        while (n-- && queued.length) {
+          const batch = queued;
+          queued = [];
           now += 1000 / 60;
-          fn(now);
+          for (const q of batch) q.fn(now);
         }
       };
       // Rendering is covered by the mobile smoke test. Retain geometry for the simulation.
@@ -93,7 +96,8 @@ const ids = process.argv.slice(2).length
                 n = Number(score()[0]) || 1;
               tap(...goals[n - 1]);
               const shot = buttons.find(b => b.textContent === '스윙 준비');
-              shot?.click(); window.advanceFrames(45); shot?.click();
+              // two-stage swing: 스윙 stops the power near 94%, 임팩트 stops the needle at the notch
+              shot?.click(); window.advanceFrames(45); shot?.click(); window.advanceFrames(45); shot?.click();
             }
             if (id === 33) tap(300, 158); // Head pin in the lane camera.
             if (id === 32 || id === 35) {

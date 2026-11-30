@@ -57,7 +57,7 @@ body[data-game="49"] #surface .mahjong-stack .piece {filter:drop-shadow(1px 2px 
     height:min(100%,calc(var(--play-height) - 20px));width:min(100%,max(232px,calc(var(--play-height)*.93)));min-height:0;gap:3px;
   }
   html[data-table="world"] body[data-game="27"] #surface > .memory-grid > .piece {height:100%;min-height:0;width:100%;max-width:100%;aspect-ratio:auto;}
-  /* 30: the backs keep the two-ring 12x5 grid of ww-fit-cards.css here too. On a 52-card oval each back
+  /* 30: the backs keep the two-ring 12x6 grid of ww-fit-cards.css here too. On a 52-card oval each back
      was 23x58px with no gap; a grid cell is about 50px square with a 3px gutter, a full thumb. */
   html[data-table="world"] body[data-game="30"] .ring-draw {padding:3px 6px;min-width:68px;}
 }

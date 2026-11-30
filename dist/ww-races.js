@@ -40,6 +40,34 @@ register(
       again = false,
       // What the AI did since my last roll, read back in the status when my turn comes.
       recap = [];
+    // The chance that a rival pawn lands on side p's square `at` with its next throw.
+    function danger(p, at) {
+      if (at < 0 || at >= 52) return 0;
+      const spot = ring(p, at);
+      if (safe.includes(spot)) return 0;
+      let risk = 0;
+      for (const o of pos[1 - p]) {
+        if (o < 0 || o >= 52) continue;
+        const d = (spot - ring(1 - p, o) + 52) % 52;
+        if (d >= 1 && d <= 6 && o + d < 52) risk += 1 / 6;
+      }
+      return Math.min(1, risk);
+    }
+    // AI: how much it likes moving a pawn from n to dest. Easy: the furthest run. Normal: captures,
+    // safe squares, the home column and finishing. Hard: also the risk of being hit where it lands
+    // and the risk it leaves behind.
+    function liking(p, n, dest) {
+      if (ui.level === 'easy') return dest === 57 ? 100 : n < 0 ? 60 : dest;
+      let v = (n < 0 ? 14 : dest - n) + (dest === 57 ? 40 : 0) + (dest >= 52 && n < 52 ? 12 : 0);
+      if (dest < 52) {
+        const spot = ring(p, dest);
+        const struck = pos[1 - p].filter((o) => o >= 0 && o < 52 && ring(1 - p, o) === spot);
+        if (struck.length && !safe.includes(spot)) v += 35 + Math.max(...struck) * 0.4;
+        if (safe.includes(spot)) v += 8;
+      }
+      if (ui.level === 'hard') v += (danger(p, n) - danger(p, dest)) * (25 + Math.max(0, n));
+      return v;
+    }
     return () => {
       const p = ui.turn;
       // Every pawn's move for the current roll; the pawn list and the board share it.
@@ -285,7 +313,7 @@ register(
           '',
           legal ? () => advance(i, dest) : null,
           'pawn-pick ' + (p ? 'red' : 'jade') + (legal ? ' movable' : ''),
-          dest === 57 ? 100 : n < 0 ? 60 : dest,
+          legal ? liking(p, n, dest) : 0,
           (p ? '상대 ' : '내 ') + (i + 1) + '번 말 · ' + now + next,
         );
         pick.append(element('b', 'pick-no', String(i + 1)), element('span', 'pick-way', now + next));
@@ -397,6 +425,78 @@ register(
       rolledAt = 0,
       opener = '';
     const spot = (k) => (k === 'bar' ? '바' : k === 'off' ? '완주' : k + 1);
+    // Pips: how far a side's checkers still have to travel (a checker on the bar counts 25).
+    function pipsOf(b, c, p) {
+      let n = c[p] * 25;
+      b.forEach((v, i) => {
+        if (!p && v > 0) n += v * (i + 1);
+        if (p && v < 0) n -= v * (24 - i);
+      });
+      return n;
+    }
+    // The chance (of 36) that a checker d pips away hits a blot: direct shots, then combinations.
+    const shot = [0, 11, 12, 14, 15, 15, 17, 6, 6, 5, 3, 2, 3];
+    // AI: a position after its whole move, from side p. Pip lead, made points (home more), hits;
+    // normal fears every blot alike, hard by the shots that see it and what a hit would cost.
+    function judge(b, c, o, p) {
+      const s = p ? -1 : 1,
+        home = (i) => (p ? 23 - i : i),
+        hard = ui.level === 'hard';
+      let v = pipsOf(b, c, 1 - p) - pipsOf(b, c, p) + o[p] * 6 + c[1 - p] * 10;
+      for (let i = 0; i < 24; i++) {
+        const n = b[i] * s;
+        if (n >= 2) v += 3 + (home(i) < 6 ? 4 : 0);
+        if (n !== 1) continue;
+        if (!hard) {
+          v -= 5;
+          continue;
+        }
+        let chance = 0;
+        const from = [...(c[1 - p] ? [1 - p ? -1 : 24] : []), ...range(24).filter((j) => b[j] * s < 0)];
+        for (const j of from) {
+          const d = (i - j) * s;
+          if (d >= 1 && d <= 12) chance += shot[d] / 36;
+        }
+        v -= Math.min(1, chance) * (25 - (home(i) + 1) + 10);
+      }
+      return v;
+    }
+    let cur = null;
+    ui.choose(() => {
+      if (!dice.length || !cur?.moves.length || ui.level === 'easy') return null;
+      const p = 1,
+        allowed = cur.moves;
+      let best = null,
+        top = -Infinity;
+      for (const path of sequences(points, bar, p, dice)) {
+        if (!path.length || !allowed.some((m) => m.from === path[0].from && m.to === path[0].to && m.d === path[0].d)) continue;
+        const b = points.slice(),
+          c = bar.slice(),
+          o = off.slice();
+        for (const m of path) apply(b, c, o, p, m);
+        const v = judge(b, c, o, p);
+        if (v > top) (top = v), (best = path[0]);
+      }
+      return best ? () => cur.play(best) : null;
+    });
+    // 무르기 steps back one checker at a time within my turn, until the AI throws its dice.
+    const keep = () => ({ points: points.slice(), bar: bar.slice(), off: off.slice(), dice: dice.slice(), rolled: rolled.slice(), trail: trail.slice(), trailBy, opening, opener });
+    const put = (s) => {
+      points = s.points;
+      bar = s.bar;
+      off = s.off;
+      dice = s.dice;
+      rolled = s.rolled;
+      trail = s.trail;
+      trailBy = s.trailBy;
+      opening = s.opening;
+      opener = s.opener;
+      pick = null;
+    };
+    const undoable = () => ui.undo(keep, put, { auto: false });
+    undoable();
+    ui.save(keep);
+    ui.restore(put);
     return () => {
       const p = ui.turn,
         me = !ui.turn;
@@ -404,6 +504,7 @@ register(
         ui,
         '완주 나 ' + off[0],
         '상대 ' + off[1],
+        '핍 ' + pipsOf(points, bar, 0) + ':' + pipsOf(points, bar, 1),
         ...(bar[0] || bar[1] ? ['바 ' + bar[0] + ':' + bar[1]] : []),
       );
       let moves = [];
@@ -422,6 +523,7 @@ register(
         return k === 'bar' || k >= 12 ? list.at(-1) : list[0];
       };
       function play(m) {
+        if (!p) ui.checkpoint();
         const s = p ? -1 : 1,
           onBoard = m.to >= 0 && m.to <= 23,
           hit = onBoard && points[m.to] === -s,
@@ -462,6 +564,7 @@ register(
         if (!onBoard) ui.fx(document.querySelectorAll('#score .score-part')[p], 'bump');
         if (off[p] === 15) verdict(ui, p, '열다섯 개를 모두 빼냈어요');
       }
+      cur = { moves, play };
       const fromKey = (m) => (m.from < 0 || m.from > 23 ? 'bar' : m.from),
         toKey = (m) => (m.to < 0 || m.to > 23 ? 'off' : m.to);
       // Tap a point with your checkers, then a highlighted point (or the bear-off tray).
@@ -590,6 +693,7 @@ register(
             let a = 1 + random(6),
               b = 1 + random(6);
             if (trailBy === p) trail = [];
+            undoable();
             rolledAt = performance.now();
             // Two dice rattle in the cup, then land one after the other; doubles ring a pair.
             ui.sfx('shake');

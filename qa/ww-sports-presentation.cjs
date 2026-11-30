@@ -51,6 +51,9 @@ async function play(page, id, viewport) {
     await tap('스윙 준비');
     await advance(15);
     await tap('스윙');
+    // the second stop of the two-stage swing: the needle returns to the impact notch
+    await advance(15);
+    await tap('임팩트');
     await advance(19);
     assert.match(await page.locator('#score').innerText(), /1타/);
   } else if ([32,35,38,41,46].includes(id)) {
@@ -101,7 +104,8 @@ async function play(page, id, viewport) {
       await tap(await page.getByRole('button',{name:/릴 감기/}).innerText());
     assert.match(await page.locator('#status').innerText(), /g 낚았습니다/);
   } else {
-    await tap('투구 요청');
+    // offense has one 스윙 key: the first press calls the pitch, the second swings
+    await tap('스윙');
     await advance(59);
     await tap('스윙');
     assert.match(await page.locator('#status').textContent(), /홈런/);

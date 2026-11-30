@@ -29,7 +29,7 @@ const Poker=(()=>{
   function pay(p,n){n=Math.min(p.chips,n);p.chips-=n;p.bet+=n;p.paid+=n;}
   function deal(g){
     if(g.limit===0)for(const p of g.players.slice(1))if(!p.chips){p.chips=200;p.buyin+=200;}
-    g.round++;g.street=0;g.phase='bet';g.board=[];g.report=[];g.deck=deck();g.price=10;g.raises=1;
+    g.round++;g.street=0;g.phase='bet';g.board=[];g.report=[];g.deck=deck();g.price=10;g.raises=1;if(g.noLimit)g.lastRaise=10;
     g.button=after(g,g.button,p=>p.chips>0);
     for(const p of g.players)Object.assign(p,{cards:[],fold:!p.chips,bet:0,paid:0,last:'',pending:p.chips>0});
     const seated=g.players.filter(p=>!p.fold);
@@ -59,31 +59,77 @@ const Poker=(()=>{
     g.turn=after(g,from,p=>p.pending&&!p.fold&&p.chips>0);if(g.turn!==-1)return;
     if(g.street===3){settle(g);return;}
     g.street++;g.deck.pop();for(let i=0;i<(g.street===1?3:1);i++)g.board.push(g.deck.pop());
-    g.price=0;g.raises=0;
+    g.price=0;g.raises=0;if(g.noLimit)g.lastRaise=10;
     for(const p of g.players){p.bet=0;p.pending=solvent.length>=2&&!p.fold&&p.chips>0;if(!p.fold)p.last=p.chips?'':'올인';}
     advance(g,g.button);
   }
   const unit=g=>g.street<2?10:20;
+  // No-limit (opt-in, g.noLimit): a raise names the street's new price, from one full raise
+  // above the current price (the last raise or the big blind) up to all-in, with no cap.
+  function raiseRange(g){
+    const p=g.players[g.turn],most=p.bet+p.chips;
+    return {min:Math.min(most,g.price+Math.max(10,g.lastRaise||0)),max:most};
+  }
   function actions(g){
     if(g.phase!=='bet')return [];
     const p=g.players[g.turn],owe=g.price-p.bet,options=[owe?'call':'check','fold'];
-    if(g.raises<4&&p.chips>=owe+unit(g)&&g.players.some(other=>other!==p&&!other.fold&&other.chips>0))options.push('raise');
+    const rivals=g.players.some(other=>other!==p&&!other.fold&&other.chips>0);
+    if(g.noLimit?p.chips>owe&&rivals:g.raises<4&&p.chips>=owe+unit(g)&&rivals)options.push('raise');
     return options;
   }
   function play(g,a){
+    // A no-limit raise may come as {act:'raise',to}; a bare 'raise' is the minimum.
+    let to;if(a&&typeof a==='object'){to=a.to;a=a.act;}
     if(!actions(g).includes(a))return false;
-    const p=g.players[g.turn];p.pending=false;
+    const p=g.players[g.turn];
+    if(a==='raise'&&g.noLimit){
+      const r=raiseRange(g);to=Math.round(Number.isFinite(+to)?+to:r.min);
+      if(to<r.min||to>r.max)return false;
+      if(to-g.price>=Math.max(10,g.lastRaise||0))g.lastRaise=to-g.price;
+      p.pending=false;g.price=to;pay(p,to-p.bet);g.raises++;for(const other of g.players)if(other!==p&&!other.fold&&other.chips)other.pending=true;p.last=p.chips?'레이즈':'올인';
+      advance(g,g.turn);return true;
+    }
+    p.pending=false;
     if(a==='fold'){p.fold=true;p.last='폴드';}
     else if(a==='raise'){g.price+=unit(g);pay(p,g.price-p.bet);g.raises++;for(const other of g.players)if(other!==p&&!other.fold&&other.chips)other.pending=true;p.last=p.chips?'레이즈':'올인';}
     else{pay(p,g.price-p.bet);p.last=p.chips?(a==='check'?'체크':'콜'):'올인';}
     advance(g,g.turn);return true;
   }
   function ai(g){
+    if(g.styles||g.noLimit)return styled(g);
     const p=g.players[g.turn],options=actions(g),v=p.cards.map(id=>rank(id)===1?14:rank(id));
     const strong=g.board.length?evaluate([...p.cards,...g.board]).score>=15**5:v[0]===v[1]||Math.min(...v)>=10;
     if(options.includes('raise')&&Math.random()<(strong?.52:.07))return 'raise';
     if(options[0]==='call'&&!strong&&Math.random()<.23)return 'fold';return options[0];
   }
-  return {start,deal,actions,play,ai,evaluate,streets,unit};
+  // Seat personalities (opt-in, g.styles[seat]): tight folds weak hands and raises only strong
+  // ones, loose plays almost everything, the bluffer raises weak hands too. Strength is 2 for
+  // a made pair or better (a pocket pair or two broadway cards before the flop), 1 for an
+  // ace, a draw or connected suited cards, else 0. A seat without a style plays 'basic', the
+  // fixed-limit table's original odds.
+  const styles={basic:{raise:[.07,.07,.52],fold:[.23,.23,0]},tight:{raise:[0,.05,.6],fold:[.6,.25,0]},loose:{raise:[.08,.2,.45],fold:[.08,.03,0]},bluff:{raise:[.3,.18,.5],fold:[.18,.12,0]}};
+  function strength(g,p){
+    const v=p.cards.map(id=>rank(id)===1?14:rank(id)),suited=suit(p.cards[0])===suit(p.cards[1]);
+    if(!g.board.length)return v[0]===v[1]||Math.min(...v)>=10?2:Math.max(...v)===14||(suited&&Math.abs(v[0]-v[1])<=2)?1:0;
+    const all=[...p.cards,...g.board],made=evaluate(all).score>=15**5;
+    if(made)return 2;
+    const flushDraw=[0,1,2,3].some(c=>all.filter(id=>suit(id)===c).length===4),vals=new Set(all.map(id=>rank(id)===1?14:rank(id)));
+    const straightDraw=[...vals].some(lo=>[0,1,2,3].every(n=>vals.has(lo+n)));
+    return g.board.length<5&&(flushDraw||straightDraw)||Math.max(...v)===14?1:0;
+  }
+  function styled(g){
+    const p=g.players[g.turn],options=actions(g),style=styles[g.styles?.[g.turn]]||styles.basic,s=strength(g,p);
+    if(options.includes('raise')&&Math.random()<style.raise[s]){
+      if(!g.noLimit)return 'raise';
+      const r=raiseRange(g),pot=g.players.reduce((n,q)=>n+q.paid,0)+g.price-p.bet;
+      const share=s===2&&Math.random()<.15?99:s===2?.5+Math.random()*.5:.5+Math.random()*.3;
+      return {act:'raise',to:Math.max(r.min,Math.min(r.max,5*Math.round((g.price+pot*share)/5)))};
+    }
+    // A big no-limit bet asks more of a hand: fold more often when the call is large.
+    const owe=g.price-p.bet,big=g.noLimit&&owe>Math.max(30,p.chips/3)?.25:0;
+    if(options[0]==='call'&&s<2&&Math.random()<style.fold[s]+big)return 'fold';
+    return options[0];
+  }
+  return {start,deal,actions,play,ai,evaluate,streets,unit,raiseRange,styles:Object.keys(styles)};
 })();
 if(typeof module!=='undefined')module.exports=Poker;

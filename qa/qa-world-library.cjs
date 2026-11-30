@@ -86,9 +86,17 @@ const ids = requested.length ? requested : Array.from({ length: 51 }, (_, i) => 
             () => document.documentElement.scrollWidth - innerWidth,
           );
           assert(overflow <= 1, 'overflow ' + overflow);
-          const arena = page.locator('canvas'),
+          // Canvas tables draw on one .arena canvas. Game 48 paints each sliding tile on its own
+          // small canvas inside a button, so it is played by sliding a tile into the hole.
+          const arena = page.locator('#surface canvas.arena'),
             active = page.locator('#surface button:enabled');
-          if (await arena.count()) {
+          if (id === 48) {
+            const hole = () => page.locator('.animal-tile').evaluateAll((ts) => ts.findIndex((t) => t.classList.contains('open')));
+            const before = await hole();
+            await page.locator('.animal-tile.movable-tile').first().tap();
+            await page.waitForFunction((b) => [...document.querySelectorAll('.animal-tile')].findIndex((t) => t.classList.contains('open')) !== b, before, { timeout: 3000 });
+            assert.notEqual(await hole(), before, 'a tile slides into the hole');
+          } else if (await arena.count()) {
             await arena.tap();
             // A canvas tap can start a shot; the table then rests its keys until the balls
             // stop, so a key that turns disabled after it was found is expected.
@@ -113,7 +121,7 @@ const ids = requested.length ? requested : Array.from({ length: 51 }, (_, i) => 
               }
             if (id === 3 && (await page.locator('.die').count()) === 0)
               await page.waitForTimeout(500);
-            const source = page.locator('canvas,.board-grid,.pipe-board,.mancala,.dots').first();
+            const source = page.locator('canvas.arena,.board-grid,.animal-board,.pipe-board,.mancala,.dots').first();
             const frame = (await source.count()) ? source : page.locator('#surface');
             await frame.screenshot({ path: path.join(capture, id + '.png'), timeout: 15000 });
           }

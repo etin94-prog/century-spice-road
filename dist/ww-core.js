@@ -1,3 +1,35 @@
+/* Shared table services (ui is what start(ui) receives; canvas tables reach it as A.ui).
+   Difficulty
+     ui.level -> 'easy' | 'normal' | 'hard' (chosen in the 규칙 dialog, kept per game; a change
+       starts a new game). The generic AI (a paint() on an opponent's turn) plays one ui.button
+       option: easy often picks any legal option, normal and hard pick the highest weight.
+     ui.choose(fn)  fn(options, level) -> option | index | element | function | null
+     ui.ai(fn)      fn(level, options) -> the same; it is asked even when no option was painted.
+       options: [{ play, weight, el, label, index }] from this paint. A function is played as the
+       opponent's move. null/undefined (or a throw) falls back to pickByLevel(options, level).
+       register(id, rules, start, { choose }) or { ai } works too.
+   Records and stats (localStorage per game and difficulty)
+     finish()/victor() count games, wins, losses, draws, streak and best streak once per game;
+     the result shows e.g. '3연승 · 승률 60%'.
+     ui.record(key, value, { better: 'high' | 'low', text }) -> true when it beats the stored best
+       (the first value is stored and returns false); the result then shows 신기록. key is the
+       label in the 규칙 dialog, text the shown value (default String(value)).
+     ui.best(key) -> stored best value or null. ui.stats -> { games, wins, losses, draws, streak, best, records }.
+   Undo (무르기 key in the dock)
+     ui.undo(snapshot, restore, { auto = true }) registers; snapshot() -> any value, restore(value)
+       puts it back, then the core repaints with ui.paint(0). With auto, the position at the start
+       of the player's turn is kept before each committed ui.button move; with auto: false call
+       ui.checkpoint() just before the module changes the position itself.
+     ui.undo() -> true when it stepped back. ui.canUndo -> boolean.
+   Hint (힌트 key in the dock)
+     ui.hint(fn) registers; fn() -> Element | Element[] | selector | { el, message } | null.
+       The elements get .ww-hint and a short glow; message (or a default) shows in #status.
+     ui.hint() shows the hint now.
+   Resume after reload
+     ui.save(fn) registers fn() -> JSON-safe state; it is written after each paint on the
+       player's turn once a move was made (ui.save() writes now). Cleared by finish and new games.
+     ui.restore(fn) -> true when a saved game of this difficulty was handed to fn(state).
+   ui.inProgress -> true while a started game is unfinished. */
 export const games = new Map();
 // feel (optional) names the game's default sounds: { move, select, deselect } for the tables
 // built with ui.button, { tap, key } for the canvas tables. A missing name keeps the default.
@@ -54,6 +86,70 @@ export function fx(target, name, opts = {}) {
 }
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
 export const random = (n) => Math.floor(Math.random() * n);
+// Storage never throws: a blocked or full localStorage only means nothing is remembered.
+const store = {
+  get(key) {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? null : JSON.parse(v);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  drop(key) {
+    try {
+      localStorage.removeItem(key);
+    } catch {}
+  },
+};
+export const levels = ['easy', 'normal', 'hard'];
+export const levelNames = { easy: '쉬움', normal: '보통', hard: '어려움' };
+export function getLevel(id) {
+  const v = store.get('ww-level-v1:' + id);
+  return levels.includes(v) ? v : 'normal';
+}
+export function setLevel(id, level) {
+  if (levels.includes(level)) store.set('ww-level-v1:' + id, level);
+}
+export function readStats(id, level = getLevel(id)) {
+  const s = store.get('ww-stats-v1:' + id + ':' + level);
+  const base = { games: 0, wins: 0, losses: 0, draws: 0, streak: 0, best: 0, records: {} };
+  if (!s || typeof s !== 'object') return base;
+  for (const k of Object.keys(base)) if (k !== 'records' && Number.isFinite(s[k])) base[k] = s[k];
+  if (s.records && typeof s.records === 'object') base.records = s.records;
+  return base;
+}
+function writeStats(id, level, stats) {
+  store.set('ww-stats-v1:' + id + ':' + level, stats);
+}
+// The line under a result: '3연승 · 승률 60%'.
+export function statsLine(s) {
+  const decided = s.wins + s.losses + s.draws,
+    parts = [];
+  if (s.streak >= 2) parts.push(s.streak + '연승');
+  if (decided) parts.push('승률 ' + Math.round((s.wins * 100) / decided) + '%');
+  return parts.join(' · ');
+}
+export function clearSave(id) {
+  store.drop('ww-save-v1:' + id);
+}
+// The generic AI pick: normal and hard take the highest weight (ties at random), easy takes any
+// legal option half of the time. A module chooser may call it for its fallback.
+export function pickByLevel(options, level = 'normal') {
+  if (!options?.length) return null;
+  if (level === 'easy' && Math.random() < 0.5) return options[random(options.length)];
+  const best = Math.max(...options.map((o) => o.weight));
+  const top = options.filter((o) => o.weight === best);
+  return top[random(top.length)];
+}
 export function shuffle(items) {
   const copy = items.slice();
   for (let i = copy.length - 1; i > 0; i--) {
@@ -98,9 +194,9 @@ if (typeof document !== 'undefined' && !('wwPress' in document.documentElement.d
   window.addEventListener('blur', release);
 }
 // Classes that describe interaction state, not the piece standing on a cell.
-const stateClasses = /^(selected|target|legal|movable|last-move|refused|hint)$/;
+const stateClasses = /^(selected|target|legal|movable|last-move|refused|hint|ww-hint)$/;
 // For telling a tap that only picks something up from a move: these never count as a change.
-const pickClasses = /^(selected|target|legal|movable|last-move|refused|hint|picked|chosen|held|lifted|armed|fx-.+)$/;
+const pickClasses = /^(selected|target|legal|movable|last-move|refused|hint|ww-hint|picked|chosen|held|lifted|armed|fx-.+)$/;
 function signature(cell) {
   return cell.textContent + '|' + [...cell.classList].filter((c) => !stateClasses.test(c)).sort().join(' ');
 }
@@ -182,6 +278,27 @@ export function runTable(def, signal) {
     lastPing = 0,
     pingTimer = 0,
     linger = 0;
+  // Difficulty, records, undo, hint and resume (see the note at the top of this file).
+  const id = def.id,
+    level = getLevel(id),
+    saveKey = 'ww-save-v1:' + id;
+  let chooser = def.feel?.choose || null,
+    asks = !!def.feel?.ai,
+    counted = false,
+    fresh = false,
+    moves = 0,
+    touched = false,
+    resumed = false,
+    restoreAsked = false,
+    undoHook = null,
+    held = null,
+    hintHook = null,
+    saveHook = null,
+    noticeTimer = 0;
+  const stack = [];
+  if (def.feel?.ai) chooser = (list, lv) => def.feel.ai(lv, list);
+  const undoKey = document.querySelector('#wwUndo'),
+    hintKey = document.querySelector('#wwHint');
   // The opponent's moves are heard too, a little softer than the player's own.
   const soft = () => (acting ? acting.ai : turn !== 0 && !ended);
   function cue(kind, opts) {
@@ -210,15 +327,16 @@ export function runTable(def, signal) {
   }
   // The sound and the haptic an action gets when it asked for none itself.
   function respond(scope, el, before, mine) {
-    if (signal.aborted) return;
     const now = sketch(),
       picking = !ended && now.turn === before.turn && now.pieces === before.pieces;
+    if (signal.aborted) return picking;
     if (!scope.sounded) {
-      const own = el.dataset.sfx,
+      const own = el?.dataset.sfx,
         kind = own || (picking ? (now.held || !before.held ? feel.select : feel.deselect) : feel.move);
       if (kind && kind !== 'none') sfx(kind, { gain: mine ? 1 : 0.7 });
     }
     if (mine && !scope.buzzed) buzz(picking ? 'tap' : 'commit');
+    return picking;
   }
   function setStatus(message) {
     clearTimeout(rejectTimer);
@@ -248,11 +366,145 @@ export function runTable(def, signal) {
       if (!signal.aborted && status.textContent === message) status.textContent = baseStatus;
     }, 2600);
   }
+  // A passing message (a hint, a step back): no refusal colour, then the turn line comes back.
+  function notice(message) {
+    if (!message || signal.aborted) return;
+    clearTimeout(rejectTimer);
+    clearTimeout(noticeTimer);
+    status.classList.remove('is-rejected');
+    status.textContent = message;
+    noticeTimer = setTimeout(() => {
+      if (!signal.aborted && status.textContent === message) status.textContent = baseStatus;
+    }, 2600);
+  }
   signal.addEventListener('abort', () => {
     clearTimeout(rejectTimer);
     clearTimeout(pingTimer);
+    clearTimeout(noticeTimer);
     status.classList.remove('is-rejected');
+    for (const key of [undoKey, hintKey]) if (key) {
+      key.hidden = true;
+      key.onclick = null;
+    }
   }, { once: true });
+  // Undo: the position at the start of the player's turn waits in held until a move commits.
+  function snapshot() {
+    try {
+      return { value: undoHook.snapshot() };
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }
+  function canUndo() {
+    return !!undoHook && stack.length > 0 && !ended && !signal.aborted;
+  }
+  function stepBack() {
+    if (!canUndo()) return false;
+    const snap = stack.pop();
+    try {
+      undoHook.restore(snap.value);
+    } catch (e) {
+      console.error(e);
+      stack.length = 0;
+    }
+    held = null;
+    previous = null;
+    lastMove = [];
+    ui.paint(0);
+    notice('한 수 물렀어요');
+    return true;
+  }
+  function showHint() {
+    if (!hintHook || signal.aborted) return false;
+    if (ended) return reject('이번 판은 끝났어요.', hintKey), false;
+    if (turn !== 0) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', hintKey), false;
+    let found = null;
+    try {
+      found = hintHook();
+    } catch (e) {
+      console.error(e);
+    }
+    let message = '';
+    if (found && typeof found === 'object' && !(found instanceof Element) && !Array.isArray(found) && !(found instanceof NodeList)) {
+      message = found.message || '';
+      found = found.el;
+    }
+    const list = !found ? [] : typeof found === 'string' ? [...board.querySelectorAll(found)]
+      : found instanceof Element ? [found] : [...found].filter((el) => el instanceof Element);
+    if (!list.length) {
+      notice(message || '지금은 힌트가 없어요');
+      return false;
+    }
+    for (const el of list) el.classList.add('ww-hint');
+    setTimeout(() => list.forEach((el) => el.classList.remove('ww-hint')), 2600);
+    fx(list, 'glow');
+    fx(list, 'pop');
+    notice(message || '반짝이는 곳을 눌러 보세요');
+    return true;
+  }
+  function refreshKeys() {
+    if (signal.aborted) return;
+    if (undoKey) {
+      undoKey.hidden = !undoHook;
+      undoKey.setAttribute('aria-disabled', String(!canUndo()));
+    }
+    if (hintKey) {
+      hintKey.hidden = !hintHook;
+      hintKey.setAttribute('aria-disabled', String(ended || turn !== 0));
+    }
+  }
+  if (undoKey) {
+    undoKey.hidden = true;
+    undoKey.onclick = () => {
+      if (!stepBack()) reject(ended ? '이번 판은 끝났어요.' : '물릴 수가 없어요.', undoKey);
+    };
+  }
+  if (hintKey) {
+    hintKey.hidden = true;
+    hintKey.onclick = () => showHint();
+  }
+  // Resume: the player's position is written once a move was made.
+  function persist() {
+    if (!saveHook || ended || turn !== 0 || signal.aborted) return;
+    let state;
+    try {
+      state = saveHook();
+    } catch (e) {
+      console.error(e);
+      return;
+    }
+    if (state == null) store.drop(saveKey);
+    else store.set(saveKey, { v: 1, level, t: Date.now(), state });
+  }
+  addEventListener('pagehide', () => {
+    if (moves || resumed) persist();
+  }, { signal });
+  // Count the finished game once, and show the streak and any new record on the result.
+  function tally(kind) {
+    if (counted) return;
+    counted = true;
+    const s = readStats(id, level);
+    s.games++;
+    if (kind === 'win') {
+      s.wins++;
+      s.streak++;
+      s.best = Math.max(s.best, s.streak);
+    } else if (kind === 'loss' || kind === 'draw') {
+      s[kind === 'loss' ? 'losses' : 'draws']++;
+      s.streak = 0;
+    }
+    writeStats(id, level, s);
+  }
+  function showMeta() {
+    const text = document.querySelector('#result > .result-text');
+    if (!text || !ended) return;
+    const line = statsLine(readStats(id, level));
+    if (line) text.dataset.meta = line;
+    else delete text.dataset.meta;
+    if (fresh) text.dataset.record = '신기록';
+    else delete text.dataset.record;
+  }
   // A tap on something that cannot act right now (span pieces, disabled buttons) gets a reason.
   // Disabled buttons fire pointer events but no click, so taps are recognised from pointerup.
   let down = null;
@@ -506,23 +758,8 @@ export function runTable(def, signal) {
       if (description) el.setAttribute('aria-label', description);
       if (act && !ended) {
         const ticket = generation;
-        const play = (mine) => {
-          if (ended || signal.aborted || ticket !== generation) return;
-          const before = sketch(),
-            heard = audio()?.count,
-            outer = acting,
-            scope = (acting = { ai: mine !== true, sounded: false, buzzed: false });
-          if (mine === true) lastAct = performance.now();
-          try {
-            act();
-          } finally {
-            acting = outer;
-          }
-          // A module that calls cardAudio directly has also chosen its own sound.
-          if (audio()?.count !== heard) scope.sounded = true;
-          respond(scope, el, before, mine === true);
-        };
-        options.push({ play, weight });
+        const play = (mine) => perform(act, el, mine === true, ticket);
+        options.push({ play, weight, el, label: description || String(label ?? ''), index: options.length });
         el.disabled = turn !== 0;
         el.onclick = () => {
           if (turn === 0) play(true);
@@ -547,12 +784,17 @@ export function runTable(def, signal) {
       markBoard();
       wrapBoard(left, top);
       board.setAttribute('aria-busy', String(turn !== 0 && !ended));
-      if (turn && !ended && options.length) {
-        const best = Math.max(...options.map((o) => o.weight));
-        const candidates = options.filter((o) => o.weight === best);
-        later(candidates[random(candidates.length)].play, 480 + linger);
+      if (turn && !ended && (options.length || asks)) {
+        const list = options,
+          ticket = generation;
+        later(() => pick(list, ticket)?.play(), 480 + linger);
       }
       linger = 0;
+      if (turn === 0 && !ended) {
+        if (undoHook?.auto && !held) held = snapshot();
+        if (moves || resumed) persist();
+      }
+      refreshKeys();
       // A soft ping when the turn comes back after a long wait (several opponents, a chain of
       // moves). A quick reply needs none: the opponent's own move is the signal.
       if (back && !ended && options.length && performance.now() - lastAct > 1400)
@@ -584,18 +826,155 @@ export function runTable(def, signal) {
       result.textContent = message;
       result.dataset.outcome = kind || 'end';
       result.hidden = false;
+      tally(kind);
+      showMeta();
+      store.drop(saveKey);
+      refreshKeys();
       placeResult(result, board);
       fx(result, 'reveal');
     },
     victor(p) {
       ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
     },
+    get level() {
+      return level;
+    },
+    get inProgress() {
+      return !ended && (moves > 0 || touched || resumed);
+    },
+    choose(fn) {
+      chooser = typeof fn === 'function' ? fn : null;
+      asks = false;
+    },
+    ai(fn) {
+      chooser = typeof fn === 'function' ? (list, lv) => fn(lv, list) : null;
+      asks = !!chooser;
+    },
+    record(key, value, opts = {}) {
+      if (!key || !Number.isFinite(value)) return false;
+      const s = readStats(id, level),
+        old = s.records[key],
+        high = opts.better !== 'low',
+        beat = !!old && Number.isFinite(old.v) && (high ? value > old.v : value < old.v);
+      if (!old || beat) {
+        s.records[key] = { v: value, better: high ? 'high' : 'low', text: String(opts.text ?? value) };
+        writeStats(id, level, s);
+      }
+      if (beat) {
+        fresh = true;
+        showMeta();
+      }
+      return beat;
+    },
+    best(key) {
+      const r = readStats(id, level).records[key];
+      return r && Number.isFinite(r.v) ? r.v : null;
+    },
+    get stats() {
+      return readStats(id, level);
+    },
+    undo(snap, restore, opts = {}) {
+      if (snap === undefined) return stepBack();
+      undoHook = typeof snap === 'function' && typeof restore === 'function' ? { snapshot: snap, restore, auto: opts.auto !== false } : null;
+      stack.length = 0;
+      held = null;
+      if (undoHook?.auto && turn === 0 && !ended && draw) held = snapshot();
+      refreshKeys();
+    },
+    get canUndo() {
+      return canUndo();
+    },
+    // Keep the position as it is now, just before the module changes it (undo with auto: false).
+    checkpoint() {
+      if (!undoHook || ended) return;
+      const snap = snapshot();
+      if (snap) stack.push(snap);
+      if (stack.length > 60) stack.shift();
+      moves++;
+      refreshKeys();
+    },
+    hint(fn) {
+      if (fn === undefined) return showHint();
+      hintHook = typeof fn === 'function' ? fn : null;
+      refreshKeys();
+    },
+    save(fn) {
+      if (fn === undefined) return persist();
+      saveHook = typeof fn === 'function' ? fn : null;
+    },
+    restore(fn) {
+      if (restoreAsked || typeof fn !== 'function') return false;
+      restoreAsked = true;
+      const saved = store.get(saveKey);
+      if (!saved || saved.v !== 1 || saved.level !== level || saved.state == null) return false;
+      try {
+        fn(saved.state);
+      } catch (e) {
+        console.error(e);
+        store.drop(saveKey);
+        return false;
+      }
+      resumed = true;
+      return true;
+    },
   };
+  // One action, the player's (a tap) or the opponent's: its default sound and haptic, and the
+  // bookkeeping for undo and resume when the player commits a move.
+  function perform(act, el, mine, ticket = generation) {
+    if (ended || signal.aborted || ticket !== generation) return;
+    const before = sketch(),
+      heard = audio()?.count,
+      outer = acting,
+      scope = (acting = { ai: !mine, sounded: false, buzzed: false });
+    if (mine) lastAct = performance.now();
+    try {
+      act();
+    } finally {
+      acting = outer;
+    }
+    // A module that calls cardAudio directly has also chosen its own sound.
+    if (audio()?.count !== heard) scope.sounded = true;
+    const picking = respond(scope, el, before, mine);
+    if (!mine || picking || signal.aborted) return;
+    moves++;
+    if (undoHook?.auto && held) {
+      if (!ended) stack.push(held);
+      if (stack.length > 60) stack.shift();
+      held = turn === 0 && !ended ? snapshot() : null;
+    }
+    if (turn === 0) persist();
+    refreshKeys();
+  }
+  // The opponent's choice among this paint's options, by difficulty and any module chooser.
+  function pick(list, ticket) {
+    if (ticket !== generation || ended) return null;
+    let got = null;
+    if (chooser) {
+      try {
+        got = chooser(list, level);
+      } catch (e) {
+        console.error(e);
+      }
+      if (typeof got === 'number') got = list[got];
+      else if (typeof got === 'function') {
+        const move = got;
+        got = { play: () => perform(move, null, false, ticket) };
+      } else if (got instanceof Element) got = list.find((o) => o.el === got);
+      else if (got && typeof got.play !== 'function') got = null;
+    }
+    return got || pickByLevel(list, level);
+  }
+  board.addEventListener('pointerup', () => (touched = true), { signal });
   score.textContent = '';
   const result = resultBox();
   result.hidden = true;
   result.textContent = '';
   delete result.dataset.outcome;
+  const metaText = result.querySelector(':scope > .result-text');
+  if (metaText) {
+    delete metaText.dataset.meta;
+    delete metaText.dataset.record;
+  }
   placeResult(result, board);
   addEventListener('resize', () => placeResult(result, board), { signal });
   draw = def.start(ui);

@@ -70,11 +70,95 @@ function yakuList(cards) {
   return list;
 }
 const yakuText = (cards) => yakuList(cards).map(([n, v]) => n + ' ' + v).join(' · ');
+// Sets that score together (the same ones yaku() counts), and the bright cards.
+const sets = [[20, 24, 36], [1, 5, 9], [21, 33, 37], [8, 32], [28, 32]],
+  lights = [0, 8, 28, 40, 44];
+// How far a pile has come towards its yaku, in tenths of a point: what scores now, plus the sets
+// and brights still open to it (none of their cards in the other pile).
+function promise(cards, other) {
+  const has = (c) => cards.includes(c),
+    count = (k) => cards.filter((c) => kinds[c] === k).length;
+  let v = yaku(cards) * 10;
+  const lit = lights.filter(has).length;
+  if (lit + lights.filter((c) => !other.includes(c) && !has(c)).length >= 3) v += lit * lit * 1.6;
+  for (const set of sets) if (!set.some((c) => other.includes(c))) v += set.filter(has).length ** 2 * 1.5;
+  return v + Math.max(0, count('A') - 2) * 1.2 + Math.max(0, count('R') - 2) * 1.2 + count('C') * 0.35;
+}
+// One card short of a new yaku: a set with one card missing, a third bright, the 5th/10th of a kind.
+function near(cards, other) {
+  const has = (c) => cards.includes(c),
+    count = (k) => cards.filter((c) => kinds[c] === k).length;
+  if (sets.some((set) => !set.some((c) => other.includes(c)) && set.filter(has).length === set.length - 1)) return true;
+  return lights.filter(has).length === 2 || count('A') === 4 || count('R') === 4 || count('C') + Number(has(32)) === 9;
+}
+// The 도감 sheet: the 48 cards by month, then every yaku with its cards and points.
+const guideYaku = [
+  ['오광', 10, '광 5장', lights],
+  ['사광', 8, '비광 빼고 광 4장', [0, 8, 28, 44]],
+  ['비사광', 7, '비광 넣어 광 4장', [0, 8, 28, 40]],
+  ['삼광', 5, '비광 빼고 광 3장', [0, 8, 28]],
+  ['멧돼지·사슴·나비', 5, '모란·홍싸리·단풍 열끗', sets[0]],
+  ['홍단', 5, '송학·매조·벚꽃 띠', sets[1]],
+  ['청단', 5, '모란·국화·단풍 띠', sets[2]],
+  ['꽃구경 술잔', 5, '벚꽃 광 + 국화 술잔', sets[3]],
+  ['달구경 술잔', 5, '억새 광 + 국화 술잔', sets[4]],
+  ['열끗', 1, '5장부터, 1장마다 +1', [4, 12, 16, 20]],
+  ['띠', 1, '5장부터, 1장마다 +1', [1, 5, 9, 13]],
+  ['피', 1, '10장부터 +1 · 국화 술잔도 피', [2, 3, 6, 7]],
+];
+function guide(signal) {
+  document.querySelector('.hana-guide')?.remove();
+  const sheet = element('div', 'hana-guide'),
+    panel = element('div', 'hana-guide-panel'),
+    close = element('button', 'hana-guide-close', '닫기');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-label', '하나후다 도감');
+  close.type = 'button';
+  const mini = (c) => {
+    const i = element('i', 'kind' + kinds[c]);
+    i.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
+    i.setAttribute('aria-label', months[c >> 2] + ' ' + kindNames[kinds[c]]);
+    i.append(element('span', '', kindNames[kinds[c]]));
+    return i;
+  };
+  const head = element('div', 'hana-guide-head');
+  head.append(element('b', '', '월별 패 도감'), close);
+  panel.append(head);
+  const list = element('div', 'hana-guide-months');
+  months.forEach((m, k) => {
+    const row = element('div', 'hana-guide-row');
+    row.append(element('span', 'hana-guide-name', k + 1 + '월 ' + m));
+    for (let c = k * 4; c < k * 4 + 4; c++) row.append(mini(c));
+    list.append(row);
+  });
+  panel.append(list, element('b', 'hana-guide-title', '역 목록'));
+  const table = element('div', 'hana-guide-yaku');
+  for (const [name, points, how, cards] of guideYaku) {
+    const row = element('div', 'hana-guide-row');
+    const text = element('span', 'hana-guide-name');
+    text.append(element('b', '', name + ' ' + points + '점'), element('small', '', how));
+    row.append(text, ...cards.map(mini));
+    table.append(row);
+  }
+  panel.append(table, element('p', 'hana-guide-note', '역이 생기면 멈춰 점수를 얻거나 코이코이로 계속할 수 있어요.'));
+  sheet.append(panel);
+  const shut = () => {
+    sheet.remove();
+    removeEventListener('keydown', key);
+  };
+  const key = (e) => e.key === 'Escape' && shut();
+  close.onclick = shut;
+  sheet.addEventListener('click', (e) => e.target === sheet && shut());
+  addEventListener('keydown', key);
+  signal.addEventListener('abort', shut, { once: true });
+  document.body.append(sheet);
+  close.focus();
+}
 // A smack of one card onto another: the capture, heavier than a plain throw.
 if (typeof cardAudio !== 'undefined') cardAudio.define?.('hanaHit', { use: 'slap', pitch: -3, gain: 1.3 });
 register(
   19,
-  '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 3월전입니다.',
+  '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 3월전입니다. 내 자리의 도감 키로 패와 역을 볼 수 있습니다.',
   (ui) => {
     let stock,
       hand,
@@ -111,6 +195,48 @@ register(
       fresh.clear();
     }
     deal();
+    // The AI by difficulty. Easy plays any card and rarely presses on; normal keeps the table's
+    // weights; hard weighs what each capture does for its yaku and against mine, and presses on
+    // only with cards in hand, a small score and no yaku one card away for me.
+    ui.choose((opts, level) => {
+      if (level === 'normal' || ui.turn !== 1) return null;
+      const stop = opts.find((o) => /멈추기/.test(o.label)),
+        press = opts.find((o) => /코이코이/.test(o.label));
+      if (stop) {
+        if (!press) return stop;
+        if (level === 'easy') return Math.random() < 0.12 ? press : stop;
+        const v = yaku(won[1]);
+        return !previous[1] && hand[1].length >= 3 && v < 7 && !near(won[0], won[1]) && (v <= 3 || near(won[1], won[0])) ? press : stop;
+      }
+      const gain = (cards) =>
+        promise(won[1].concat(cards), won[0]) - promise(won[1], won[0]) +
+        0.6 * (promise(won[0].concat(cards), won[1]) - promise(won[0], won[1]));
+      if (pending) {
+        const picks = opts.filter((o) => pending.matches.includes(Number(o.el.dataset.card)));
+        if (level === 'easy') return picks[Math.floor(Math.random() * picks.length)] || null;
+        let best = null;
+        for (const o of picks) {
+          const v = gain([pending.c, Number(o.el.dataset.card)]);
+          if (!best || v > best.v) best = { o, v };
+        }
+        return best?.o || null;
+      }
+      const backs = opts.filter((o) => o.el.classList.contains('hana-back'));
+      if (backs.length !== hand[1].length) return null;
+      if (level === 'easy') return backs[Math.floor(Math.random() * backs.length)];
+      let best = null;
+      hand[1].forEach((c, k) => {
+        const m = sameMonth(c);
+        // No match: the card stays on the field for me to take, so give away what helps me least.
+        const v = !m.length
+          ? -0.7 * (promise(won[0].concat(c), won[1]) - promise(won[0], won[1])) - (kinds[c] === 'C' ? 0 : 0.5)
+          : m.length === 2
+            ? Math.max(...m.map((x) => gain([c, x])))
+            : gain([c, ...m]);
+        if (!best || v > best.v) best = { o: backs[k], v };
+      });
+      return best.o;
+    });
     const label = (c) => months[c >> 2] + ' ' + kindNames[kinds[c]];
     const sameMonth = (c) => field.filter((v) => v >> 2 === c >> 2);
     // A card face: the art fills the card; month and kind sit on a small band so they never
@@ -293,6 +419,18 @@ register(
         pile.append(group);
       }
       strip.append(pile);
+      // 도감: the months and the yaku, a small key at the end of my own seat.
+      if (!owner) {
+        const book = element('button', 'hana-guide-key', '도감');
+        book.type = 'button';
+        book.setAttribute('aria-label', '월별 패 도감과 역 목록');
+        book.onclick = () => {
+          ui.sfx('tick');
+          ui.buzz('tap');
+          guide(ui.signal);
+        };
+        strip.append(book);
+      }
     }
     return () => {
       const p = ui.turn;
@@ -308,11 +446,18 @@ register(
         card.setAttribute('aria-label', '더미에서 뒤집은 패 ' + label(up));
         head.append(card);
       }
-      const log = lastTurn && lastTurn.p !== p ? seats[lastTurn.p] + ': ' + lastTurn.log.join(' · ') : note;
-      if (log) head.append(element('span', 'hana-log', log));
+      if (note && !(lastTurn && lastTurn.p !== p)) head.append(element('span', 'hana-log', note));
       ui.board.append(head);
       const table = element('div', 'row hana-field');
       ui.board.append(table);
+      // The opponent's turn as a short toast over the field, once, instead of a log line.
+      if (lastTurn && lastTurn.p && !p && lastTurn.log.length && !lastTurn.toasted) {
+        lastTurn.toasted = true;
+        const toast = element('div', 'hana-toast', seats[lastTurn.p] + ' · ' + lastTurn.log.join(' · '));
+        toast.setAttribute('role', 'status');
+        table.append(toast);
+        setTimeout(() => toast.remove(), 2600);
+      }
       const pickable = chosen !== null ? sameMonth(chosen) : [];
       for (const c of field) {
         let card;
@@ -344,14 +489,14 @@ register(
       if (pending) {
         ui.status(
           p
-            ? seats[p] + ' 차례 · ' + (pending.fromDeck ? '더미 ' : '') + label(pending.c) + '의 짝을 고르는 중'
-            : '내 차례 · ' + (pending.fromDeck ? '더미 ' : '') + label(pending.c) + ' — 가져올 바닥패를 고르세요',
+            ? seats[p] + ' · 짝을 고르는 중'
+            : (pending.fromDeck ? '더미 ' : '') + label(pending.c) + ' · 가져올 패를 고르세요',
         );
       } else if (chosen !== null) {
         ui.status(
           pickable.length
-            ? label(chosen) + ' · 「잡기」 바닥패를 고르거나 한 번 더 누르세요'
-            : label(chosen) + ' · 짝이 없어요. 한 번 더 누르면 바닥에 내요',
+            ? label(chosen) + ' · 빛나는 짝을 누르세요'
+            : label(chosen) + ' · 다시 누르면 바닥에 내요',
         );
       }
       if (prompt) {

@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="ww-table.css?v=2" />
     <link rel="stylesheet" href="card-display.css" />
     <script defer src="card-display.js"></script>
-    <script type="module" src="ww-table.js?v=4"></script>
-  <link rel="stylesheet" href="ww-materials.css?v=2" /><link rel="stylesheet" href="ww-tabletop.css?v=3" /><link rel="stylesheet" href="ww-fit-core.css?v=4" /><link rel="stylesheet" href="ww-fit-boards.css?v=3" /><link rel="stylesheet" href="ww-fit-paths.css?v=2" /><link rel="stylesheet" href="ww-fit-chess.css?v=4" /><link rel="stylesheet" href="ww-fit-cards.css?v=3" /><link rel="stylesheet" href="ww-fit-precision.css?v=2" /><link rel="stylesheet" href="ww-fit-arcade.css?v=3" /><link rel="stylesheet" href="ww-fit-puzzles.css?v=2" /><script defer src="board-press.js"></script><script defer src="card-tilt.js?v=1"></script><link rel="stylesheet" href="ww-play-surfaces.css?v=2"><link rel="stylesheet" href="table-header.css?v=1"><script defer src="table-header.js?v=1"></script></head>
+    <script type="module" src="ww-table.js?v=5"></script>
+  <link rel="stylesheet" href="ww-materials.css?v=2" /><link rel="stylesheet" href="ww-tabletop.css?v=3" /><link rel="stylesheet" href="ww-fit-core.css?v=5" /><link rel="stylesheet" href="ww-fit-boards.css?v=4" /><link rel="stylesheet" href="ww-fit-paths.css?v=3" /><link rel="stylesheet" href="ww-fit-chess.css?v=5" /><link rel="stylesheet" href="ww-fit-cards.css?v=4" /><link rel="stylesheet" href="ww-fit-precision.css?v=3" /><link rel="stylesheet" href="ww-fit-arcade.css?v=4" /><link rel="stylesheet" href="ww-fit-puzzles.css?v=3" /><script defer src="board-press.js"></script><script defer src="card-tilt.js?v=1"></script><link rel="stylesheet" href="ww-play-surfaces.css?v=3"><link rel="stylesheet" href="table-header.css?v=2"><script defer src="table-header.js?v=2"></script></head>
   <body>
     <main>
       <header>
@@ -22,7 +22,9 @@
         </div>
       </header>
       <div class="tools dock" role="toolbar" aria-label="화면 도구">
-        <button id="boardZoom" aria-pressed="false" aria-label="판 확대" hidden>확대</button
+        <button id="wwUndo" class="assist-key" aria-label="한 수 무르기" hidden>무르기</button
+        ><button id="wwHint" class="assist-key" aria-label="힌트 보기" hidden>힌트</button
+        ><button id="boardZoom" aria-pressed="false" aria-label="판 확대" hidden>확대</button
         ><button id="cardFull" aria-pressed="false" aria-label="전체화면">전체화면</button
         ><button id="cardWide" aria-pressed="false" aria-label="가로로 돌려 보기">가로</button
         ><button id="cardAudioSettings" aria-haspopup="dialog" aria-label="소리 설정">소리</button>
@@ -38,6 +40,15 @@
       <dialog id="dialog">
         <h2></h2>
         <p></p>
+        <div class="ww-options">
+          <div class="ww-level" role="radiogroup" aria-label="AI 난이도">
+            <span>난이도</span
+            ><button type="button" role="radio" data-level="easy" aria-checked="false">쉬움</button
+            ><button type="button" role="radio" data-level="normal" aria-checked="true">보통</button
+            ><button type="button" role="radio" data-level="hard" aria-checked="false">어려움</button>
+          </div>
+          <div class="ww-stats" aria-label="내 기록"></div>
+        </div>
         <a href="ww-licenses.txt" class="credits">제작 자료 출처</a>
         <form method="dialog">
           <button value="close">닫기</button

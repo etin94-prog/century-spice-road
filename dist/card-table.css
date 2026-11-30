@@ -83,3 +83,21 @@ html.card-expanded body.poker main {container:poker-table / size;}
   body.poker .centerBoard {min-width:0;}
   body.poker .localSeat {justify-self:center;}
 }
+
+/* Hold'em: the hand name is its own line, always shown; the optional strength hint below the
+   cards; AI personalities beside the seat name; 지난 판 beside the pot. */
+.poker #handScore{display:block;margin-top:1px;color:#ffe3a3;font-weight:700;font-size:14px}.poker #handScore:empty{display:none}
+#tableHint{margin:3px 0 0;font-size:13px;color:#cfe9dc;font-variant-numeric:tabular-nums}
+.seatStyle{font-style:normal;font-weight:600;font-size:12px;color:#f3d79c}
+#lastHand{min-height:44px;margin-block:-8px;padding:0 10px;font-size:13px;background:#20332dcc}
+/* No-limit sizing: slider and ½ 팟 / 팟 / 올인 take their own row above the action keys. */
+.betSizer{display:flex;align-items:center;gap:5px;flex:1 0 100%;min-width:0}
+.betSizer input{flex:1 1 auto;min-width:90px;min-height:44px;margin:0;accent-color:#e4c98c}
+.betSizer button{flex:none;min-width:44px;padding-inline:9px;font-size:14px}
+.betSizer [aria-pressed=true]{background:#edd29c;color:#252e22}
+@media (orientation:landscape) and (max-height:560px){.betSizer{flex:1 1 200px}.betSizer input{min-width:60px}.poker footer:has(.betSizer) .progress{flex:0 0 auto;min-width:118px}}
+html.card-landscape .betSizer{flex:1 1 200px}html.card-landscape .betSizer input{min-width:60px}html.card-landscape .poker footer:has(.betSizer) .progress{flex:0 0 auto;min-width:118px}
+.lastHand p{margin:0 0 4px}.lastHand .miniCards{justify-content:flex-start;margin:2px 0 6px}.lastHand .card{--card:44px}
+.lastSeat{padding:4px 8px;margin-top:4px;border:1px solid #d5c5ab44;border-radius:8px}.lastSeat small{display:block;color:#eee1ce}.lastSeat.winner{border-color:#ffd677;background:#5b4a1d8c}
+/* Portrait: my two hole cards are the largest cards on the table. */
+@media (orientation:portrait){html:not(.card-landscape) .poker #myCards .card{--card:clamp(64px,21vw,92px)}html:not(.card-landscape) .poker .localSeat{padding:6px 16px}}
