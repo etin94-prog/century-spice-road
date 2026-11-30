@@ -34,14 +34,14 @@ const {chromium}=require('playwright');
       const hand=await page.evaluate(()=>{s.turn=0;s.phase='spell';render();const cards=[...document.querySelectorAll('#handPeek .peek-card')];
         return {count:cards.length,mine:s.players[0].hand.length,width:Math.max(...cards.map(c=>c.getBoundingClientRect().width)),ratio:cards[0].getBoundingClientRect().height/cards[0].getBoundingClientRect().width};});
       assert.equal(hand.count,hand.mine);assert.ok(hand.width>=54,'card width '+hand.width);assert.ok(Math.abs(hand.ratio-1.25)<.05);
-      // A drawn card comes in from the left edge.
+      // A drawn card spins in from the lower left corner.
       const dealt=await page.evaluate(()=>{const p=s.players[0];while(p.hand.length>4)p.hand.pop();p.hand.push(p.book.pop());
         s.drawEvent={seat:0,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};render();
         const card=document.querySelector('.draw-card'),anim=card.getAnimations()[0];anim.pause();anim.currentTime=0;
         const box=card.getBoundingClientRect(),frame=document.getElementById('mapViewport').getBoundingClientRect();
         anim.currentTime=anim.effect.getComputedTiming().duration;const rest=card.getBoundingClientRect();
         return {startRight:box.right-frame.left,restLeft:rest.left-frame.left,from:getComputedStyle(document.querySelector('.draw-show')).getPropertyValue('--from-y').trim()};});
-      assert.ok(dealt.startRight<=4,'starts off the left edge '+JSON.stringify(dealt));assert.ok(dealt.restLeft>0);assert.equal(dealt.from,'0px');
+      assert.ok(dealt.startRight<=4,'starts off the left edge '+JSON.stringify(dealt));assert.ok(dealt.restLeft>0);assert.ok(parseFloat(dealt.from)>0,'comes up from below the screen '+dealt.from);
       await settle();await page.evaluate(()=>{drawFlight=null;document.querySelectorAll('.arriving').forEach(n=>n.classList.remove('arriving'));});
       // The discard is chosen in the hand: no menu opens, a tap lifts a card, a second tap on the bar discards it.
       const discard=await page.evaluate(()=>{const p=s.players[0];while(p.hand.length<8)p.hand.push(p.book.pop());s.turn=0;s.phase='discard';render();

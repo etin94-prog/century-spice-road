@@ -589,6 +589,11 @@ function renderBattle(center,state){
     }
     f.setST(st,instant?0:520*speed);f.setHP(hp,instant?0:520*speed);
     if(i&&b.landHP)f.chip('지형 HP +'+b.landHP,'land');
+    // A Boost from a creature elsewhere on the board is named by its source, as the original names it.
+    for(const cheer of (b.cheers||[]).filter(c=>c.side===i)){
+      f.chip(cheer.name+'의 응원','support');
+      if(!instant)later(240*speed,()=>f.say(cheer.name+'의 응원','stat'));
+    }
     const support=record?.ground?.[i?'defense':'attack']??0;
     if(support)f.chip('인접 지원 ST +'+support,'support');
     if(!instant&&(support||i&&b.landHP||C.cards[items[i]]?.kind==='creature')){

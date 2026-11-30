@@ -33,6 +33,8 @@ const CepterExtraBattle=(()=>{
     return indices.get(cards);
   }
   function rules(s,b,t,cards,fx,combo,total,lines,chain){
+    // Creatures elsewhere on the board whose Boost reached this battle, named as the original names them.
+    b.cheers=[];
     const {ids,creatures}=catalog(cards,combo.key);
     function pick(pool){return pool[s.predict?Math.floor(pool.length/2):Math.floor(Math.random()*pool.length)];}
     function randomForm(excluded){
@@ -52,7 +54,12 @@ const CepterExtraBattle=(()=>{
     // Another copy elsewhere can still provide the same non-stacking bonus.
     const sources=s.tiles.filter((v,j)=>v.unit&&j!==b.at&&j!==b.from);
     function boost(n,a,ownOnly=false){
-      return sources.some(v=>(!ownOnly||v.owner===a.seat)&&fx.name(v.unit)===n&&(!['revolt','saga','begins','3ds'].includes(s.edition)||v.unit.enchant!=='paralysis'));
+      const source=sources.find(v=>(!ownOnly||v.owner===a.seat)&&fx.name(v.unit)===n&&(!['revolt','saga','begins','3ds'].includes(s.edition)||v.unit.enchant!=='paralysis'));
+      if(source){
+        const side=a.u===t.unit?1:0,name=cards[source.unit.id].name;
+        if(!b.cheers.some(c=>c.side===side&&c.name===name))b.cheers.push({side,name});
+      }
+      return !!source;
     }
     function transform(a,id,temporary=false,label='변신'){
       if(id==null)return;

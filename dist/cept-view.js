@@ -666,7 +666,7 @@ const handRail=el('div',null,'hand-rail');handRail.id='handRail';handRail.setAtt
 viewport.append(handRail);
 let handStripSeat=null,railFolded={};
 const handFlown=new Set();
-function paintHandRail(mine,openSeat){
+function paintHandRail(mine,openSeat,reader=mine){
   handRail.replaceChildren();
   handRail.hidden=!s||!!s.battle||pending||s.phase==='over';
   if(handRail.hidden)return;
@@ -677,9 +677,9 @@ function paintHandRail(mine,openSeat){
     // Left to itself the reader's own row is folded, since that hand is at the foot of the screen, and on a narrow
     // screen only the cepter whose turn it is shows its cards.
     const folded=railFolded[seat]??(seat===mine||narrow&&seat!==s.turn);
-    const row=el('section',null,'rail-row'+(seat===s.turn?' turn':'')+(folded?' folded':'')+(seat===mine?' mine':''));
+    const row=el('section',null,'rail-row'+(seat===s.turn?' turn':'')+(folded?' folded':'')+(seat===reader?' mine':''));
     row.dataset.seat=seat;row.style.setProperty('--seat',colors[seat]);
-    const head=btn('',()=>{railFolded[seat]=!folded;render();},'rail-head'),name=seat===mine?'내 손패':p.name.split(' · ')[0];
+    const head=btn('',()=>{railFolded[seat]=!folded;render();},'rail-head'),name=seat===reader?'내 손패':p.name.split(' · ')[0];
     head.append(el('i'),el('b',name),el('span',p.hand.length+'장'));
     head.setAttribute('aria-expanded',String(!folded));head.setAttribute('aria-label',name+' 손패 '+p.hand.length+'장 '+(folded?'펼치기':'접기'));
     row.append(head);
@@ -777,10 +777,10 @@ function raiseTurnHand(mine){
   const fresh=turnRaised.game===s;turnRaised={game:s,key};
   if(!fresh||calmMotion())return;
   // A card on its way in from a draw is left to its flight.
-  const rows=(s.turn===mine?[...handPeek.querySelectorAll('.peek-card')]:[...handRail.querySelectorAll('.rail-row[data-seat="'+s.turn+'"] .rail-card')]).filter(card=>!card.classList.contains('arriving'));
+  const rows=(s.turn===handStripSeat?[...handPeek.querySelectorAll('.peek-card')]:[...handRail.querySelectorAll('.rail-row[data-seat="'+s.turn+'"] .rail-card')]).filter(card=>!card.classList.contains('arriving'));
   rows.forEach((card,n)=>card.animate([{transform:'translateY(110%)',opacity:0},{transform:'translateY(-8%)',opacity:1,offset:.7},{transform:'none',opacity:1}],
     {duration:420,delay:n*45,easing:'cubic-bezier(.2,.8,.3,1)',fill:'backwards'}));
-  if(s.turn!==mine)handRail.querySelector('.rail-row[data-seat="'+s.turn+'"]')?.animate([{transform:'translateX(30%)',opacity:.3},{transform:'none',opacity:1}],{duration:360,easing:'cubic-bezier(.2,.8,.3,1)'});
+  if(s.turn!==handStripSeat)handRail.querySelector('.rail-row[data-seat="'+s.turn+'"]')?.animate([{transform:'translateX(30%)',opacity:.3},{transform:'none',opacity:1}],{duration:360,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 // The discard step, as on the original: the hand is raised, a tap lifts a card, and a second button discards it.
 let discardPick=-1;
@@ -831,11 +831,112 @@ function presentChainInfo(){
   info.append(el('small','Info.'),el('b',owner),el('span',(areaName(t.area)||C.chainName(s,t)+' 속성')+' '+glyph),el('strong',grown.links+'연쇄입니다'));
   info.style.left=(tile.offsetLeft)+'px';info.style.top=(tile.offsetTop)+'px';
   $('map').append(info);
+  // A land near the edge of the screen keeps its Info inside it: the panel slides along, or drops below the land.
+  // It is kept there frame by frame, since the camera may still be gliding to the land.
+  {
+    const hud=parseFloat(getComputedStyle(viewport).getPropertyValue('--hud-height'))||0;
+    const keep=()=>{
+      if(!info.isConnected)return;
+      const frame=viewport.getBoundingClientRect(),zoom=info.getBoundingClientRect().width/(info.offsetWidth||1)||1;
+      const was=parseFloat(info.style.marginLeft)||0;info.style.marginLeft='0px';info.classList.remove('below');
+      const box=info.getBoundingClientRect();
+      const shift=box.left<frame.left+6?frame.left+6-box.left:box.right>frame.right-6?frame.right-6-box.right:0;
+      if(shift)info.style.marginLeft=(shift/zoom)+'px';else if(was)info.style.marginLeft='0px';
+      if(box.top<frame.top+hud+4)info.classList.add('below');
+      requestAnimationFrame(keep);
+    };
+    keep();
+  }
   for(const n of grown.tiles){const lit=$('map').children[n];lit?.classList.remove('chain-lit');void lit?.offsetWidth;lit?.classList.add('chain-lit');}
   playEffect('gain');
   const game=s;
   setTimeout(()=>{info.remove();if(s===game&&!mapPlayback&&!activeWalk)render();},calmMotion()?1800:Math.round(2400*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)));
 }
+// The analysis the original shows when a match ends: each cepter's total magic, round by round.
+function matchGraph(game){
+  const rows=Array.isArray(game.graph)?game.graph.slice():null;
+  if(!rows||!rows.length)return null;
+  rows.push(game.players.map((_,seat)=>C.total(game,seat)));
+  const W=320,H=150,pad=[34,10,10,22],top=Math.max(game.target||0,...rows.flat())*1.05||1,n=rows.length-1||1;
+  const x=k=>pad[0]+(W-pad[0]-pad[1])*k/n,y=v=>H-pad[3]-(H-pad[2]-pad[3])*v/top;
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('class','analysis-chart');svg.setAttribute('role','img');
+  const add=(tag,attrs,text)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);if(text!=null)node.textContent=text;svg.append(node);return node;};
+  for(const v of [0,Math.round(top/2/1000)*1000,game.target].filter((v,i,a)=>v!=null&&a.indexOf(v)===i)){
+    add('line',{x1:pad[0],x2:W-pad[1],y1:y(v),y2:y(v),class:v===game.target?'goal':'grid'});
+    add('text',{x:pad[0]-4,y:y(v)+3,'text-anchor':'end'},v>=1000?(v/1000)+'k':String(v));
+  }
+  const step=Math.max(1,Math.ceil(n/6));
+  for(let k=0;k<=n;k+=step)add('text',{x:x(k),y:H-6,'text-anchor':'middle'},String(k+1));
+  game.players.forEach((p,seat)=>{
+    const points=rows.map((row,k)=>x(k).toFixed(1)+','+y(row[seat]??0).toFixed(1)).join(' ');
+    add('polyline',{points,fill:'none',stroke:colors[seat],'stroke-width':2.2,'stroke-linejoin':'round'});
+    const last=rows.at(-1)[seat];add('circle',{cx:x(n),cy:y(last),r:3,fill:colors[seat]});
+  });
+  svg.setAttribute('aria-label','라운드별 총마력 추이 · '+game.players.map((p,seat)=>p.name+' '+rows.at(-1)[seat]+'G').join(', '));
+  const box=el('figure',null,'match-analysis');
+  const caption=el('figcaption');caption.append(el('b','게임 분석'),el('span',game.round+'라운드 · 목표 '+game.target+'G'));
+  const legend=el('div',null,'analysis-legend');
+  game.players.forEach((p,seat)=>{const key=el('span',p.name.split(' · ')[0]);key.style.setProperty('--seat',colors[seat]);legend.append(key);});
+  box.append(caption,svg,legend);
+  return box;
+}
+// The lap bonus, line by line, as the original's window at the castle shows it.
+let lapSeen={game:null,sequence:0};
+function presentLapBonus(){
+  const event=s?.lapEvent;
+  if(!event||lapSeen.game===s&&lapSeen.sequence===event.sequence){if(lapSeen.game!==s)lapSeen={game:s,sequence:event?.sequence||0};return;}
+  const fresh=lapSeen.game===s;lapSeen={game:s,sequence:event.sequence};
+  if(!fresh||s.battle||pending)return;
+  document.querySelector('.lap-bonus')?.remove();
+  const box=el('div',null,'lap-bonus');box.setAttribute('role','status');box.style.setProperty('--seat',colors[event.seat]);
+  const rows=[['기본',event.base],['영지 '+event.landCount+'곳',event.lands],['호부',event.symbols],...(event.extra?[['추가',event.extra]]:[])];
+  const table=el('dl');
+  for(const [label,value] of rows){table.append(el('dt',label),el('dd',(value>=0?'+':'')+value+'G'));}
+  table.append(el('dt','합계','total'),el('dd',(event.total>=0?'+':'')+event.total+'G','total'));
+  box.append(el('small','주회 보너스'),el('b',s.players[event.seat].name.split(' · ')[0]+' · '+event.lap+'주 완주'),table,el('span','영지 크리처 '+event.heal+' 회복','lap-heal'));
+  viewport.append(box);playEffect('gain');
+  setTimeout(()=>box.remove(),calmMotion()?2200:Math.round(3000*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)));
+}
+// The moment a cepter's total reaches the goal, a banner says so and the castles glow, since a return wins.
+let goalSeen={game:null,seats:new Set()};
+function presentGoalReached(){
+  if(!s||s.phase==='over')return;
+  if(goalSeen.game!==s){goalSeen={game:s,seats:new Set(s.players.flatMap((_,seat)=>C.total(s,seat)>=s.target?[seat]:[]))};return;}
+  for(const [seat,p] of s.players.entries()){
+    if(goalSeen.seats.has(seat)||C.total(s,seat)<s.target)continue;
+    goalSeen.seats.add(seat);
+    if(s.battle||pending)continue;
+    document.querySelector('.goal-reached')?.remove();
+    const banner=el('div',null,'goal-reached');banner.setAttribute('role','status');banner.style.setProperty('--seat',colors[seat]);
+    banner.append(el('b','목표달성'),el('span',p.name.split(' · ')[0]+' · 총마력 '+C.total(s,seat)+'G · 성으로 돌아가면 승리'));
+    viewport.append(banner);playEffect('gain');
+    setTimeout(()=>banner.remove(),calmMotion()?2400:3200);
+  }
+}
+// When land values move the symbol prices, a short notice lists the change per element, as the original does.
+let priceSeen={game:null,prices:null};
+function presentSymbolPrices(){
+  if(!s?.prices)return;
+  const before=priceSeen.game===s?priceSeen.prices:null;priceSeen={game:s,prices:s.prices.slice()};
+  if(!before||s.phase==='temple'||s.battle||pending||C.board(s).gemStore||C.edition==='revolt')return;
+  const changes=s.prices.flatMap((price,k)=>price!==before[k]?[[k,before[k],price]]:[]);
+  if(!changes.length)return;
+  document.querySelector('.price-notice')?.remove();
+  const box=el('div',null,'price-notice');box.setAttribute('role','status');box.append(el('b','호부 가치 변동'));
+  const areas=(C.board(s).areaCount||1)>1;
+  for(const [k,from,to] of changes.slice(0,8)){
+    const row=el('span',(areas?(Math.floor(k/4)+1)+'지역 ':'')+(C.elements[k%4]||'')+' '+from+' → '+to+'G',to>from?'up':'down');box.append(row);
+  }
+  // Read after the lap window, when both come from the same move.
+  const game=s,show=(tries=0)=>{
+    if(s!==game)return;
+    if(document.querySelector('.lap-bonus')&&tries<25){setTimeout(()=>show(tries+1),200);return;}
+    viewport.append(box);setTimeout(()=>box.remove(),calmMotion()?2000:2600);
+  };
+  show();
+}
+let turnCueUntil=0,drawWaitFor=null;
 function presentDraw(mine){
   const draw=s.drawEvent,owner=draw&&s.players[draw.seat];
   if(!draw||pending||seenDraw.game===s&&seenDraw.sequence===draw.sequence){
@@ -845,6 +946,14 @@ function presentDraw(mine){
   }
   // The Info panel of a chain that has just grown is read first; the draw follows when it closes.
   if(document.querySelector('.chain-info'))return;
+  // A draw waits until the plate naming the turn begins to fade, so the two are read one after the
+  // other; the place in the hand stays empty meanwhile.
+  const wait=s.turn===draw.seat?turnCueUntil-Date.now():0;
+  if(wait>0){
+    if(owner)holdDrawnCards(draw.count,draw.seat);
+    if(drawWaitFor!==draw.sequence){drawWaitFor=draw.sequence;setTimeout(()=>{if(s?.drawEvent===draw&&!pending)render();},wait+20);}
+    return;
+  }
   seenDraw={game:s,sequence:draw.sequence};
   document.querySelector('.draw-show')?.remove();drawFlight=null;
   if(!owner||s.turn!==draw.seat||owner.hand.length!==draw.hand||!['spell','discard'].includes(s.phase)||s.battle)return;
@@ -867,9 +976,9 @@ function presentDraw(mine){
   show.append(stage,note);viewport.append(show);
   const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
   holdDrawnCards(ids.length,draw.seat);
-  // The card slides in from the left edge of the screen, as it is dealt in the original.
+  // The card spins in from the lower left corner of the screen, face down, and turns over where it stops.
   const stand=row.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
-  if(stand.width){show.style.setProperty('--from-x',(frame.left-stand.right-12)+'px');show.style.setProperty('--from-y','0px');}
+  if(stand.width){show.style.setProperty('--from-x',(frame.left-stand.right-12)+'px');show.style.setProperty('--from-y',(frame.bottom-stand.top-stand.height*.2)+'px');}
   playEffect('card');
   let left=false;
   const leave=()=>{
@@ -894,14 +1003,18 @@ function presentDraw(mine){
       const from=card.getBoundingClientRect(),to=(places[n]?.querySelector('img')||places[n])?.getBoundingClientRect();
       const target=to?.width?to:{left:rest.left+rest.width/2-20,top:rest.top+rest.height/2-25,width:40,height:50};
       const dx=target.left+target.width/2-from.left-from.width/2,dy=target.top+target.height/2-from.top-from.height/2;
-      const scale=Math.max(.1,target.width/from.width),lift=Math.min(72,26+Math.abs(dx)*.2);
+      const scale=Math.max(.1,target.width/from.width),lean=dx<0?-1:1;
+      // A falling curve: out to the side first, then down into the hand, where the card tucks in under its
+      // neighbours with a small settle, as a card slipped back into a held hand.
       card.animate([
-        {transform:turned&&turned!=='none'?turned:'translate(0,0) scale(1) rotate(0deg)'},
-        {transform:'translate('+dx*.42+'px,'+(dy*.3-lift)+'px) scale('+(1+(scale-1)*.38)+') rotate('+(dx<0?-9:9)+'deg)',offset:.42},
-        {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+') rotate(0deg)'}
-      ],{duration:540,delay:n*90,easing:'cubic-bezier(.45,0,.25,1)',fill:'forwards'});
+        {transform:turned&&turned!=='none'?turned:'translate(0,0) scale(1) rotate(0deg)',offset:0},
+        {transform:'translate('+dx*.18+'px,'+dy*.04+'px) scale('+(1+(scale-1)*.15)+') rotate('+lean*6+'deg)',offset:.22},
+        {transform:'translate('+dx*.7+'px,'+dy*.55+'px) scale('+(1+(scale-1)*.7)+') rotate('+lean*14+'deg)',offset:.62},
+        {transform:'translate('+dx+'px,'+(dy+target.height*.18)+'px) scale('+scale*1.06+') rotate('+lean*3+'deg)',offset:.86},
+        {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+') rotate(0deg)',offset:1}
+      ],{duration:640,delay:n*110,easing:'cubic-bezier(.4,0,.2,1)',fill:'forwards'});
     });
-    setTimeout(()=>{land();playEffect('card');},540+(ids.length-1)*90);
+    setTimeout(()=>{land();playEffect('card');},640+(ids.length-1)*110);
   };
   addEventListener('pointerdown',leave,true);
   setTimeout(leave,computer?(fastPlay?900:paced(1500)):fastPlay?3200:6500);
@@ -910,10 +1023,14 @@ function presentDraw(mine){
 function turnCue(label,seat){
   if(!label)return;
   document.querySelector('.turn-cue')?.remove();
+  // Windows read during the last turn give way to the new one.
+  for(const old of document.querySelectorAll('.lap-bonus,.price-notice,.goal-reached'))old.remove();
   const other=seat!=null,cue=el('div',null,'turn-cue'+(other?' other':''));cue.setAttribute('aria-hidden','true');
   cue.append(el('small','TurnStart'),el('i',s.round+'라운드'),el('b',label));
   if(other)cue.style.setProperty('--seat',colors[seat]);
   const stay=fastPlay?1200:paced(1300);cue.style.animationDuration=stay+'ms';
+  // The plate starts to fade at 78% of its time; a draw shown by another cepter enters then.
+  turnCueUntil=s.battle?0:Date.now()+(calmMotion()?0:Math.round(stay*.72));
   $('game').append(cue);setTimeout(()=>cue.remove(),stay);
   if(!other&&$('effectsOn')?.checked)navigator.vibrate?.([18,50,18]);
 }
@@ -1171,9 +1288,12 @@ function map(){
     if(t.unit){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');b.append(miniature);
       // The creature a card has just become rose out of the card during the effect; a ring of light marks its land once.
+      // A redraw during the ring carries it on from where it was, so it is never cut short.
       if(typeof freshSummon!=='undefined'&&freshSummon?.tile===n&&freshSummon.id===t.unit.id){
-        freshSummon=null;
-        const glow=el('i',null,'summon-glow');glow.setAttribute('aria-hidden','true');b.append(glow);
+        const now=performance.now();freshSummon.at??=now;
+        const past=now-freshSummon.at;
+        if(past<700){const glow=el('i',null,'summon-glow');glow.setAttribute('aria-hidden','true');if(past>0)glow.style.animationDelay=-Math.round(past)+'ms';b.append(glow);}
+        else freshSummon=null;
       }
     }
     if(t.unit){
@@ -1269,6 +1389,11 @@ function map(){
       line('가치',el('b',C.value(s,t)+'G'),el('span','통행료','info-label'),el('b',tollLabel(t)));
       line('레벨',pips,el('b',String(t.level)),...(typeof t.type==='number'&&C.chain(s,t)>1?[el('em',C.chain(s,t)+'연쇄 ×'+C.chainRate(s,t))]:[]));
       line(c.name,el('span','ST','land-key'),el('b',String(u.st??c.st)),el('span','HP','land-key'),el('b',u.hp+'/'+(u.mhp??c.hp)),...[status,u.fatigued?'피로':null].filter(Boolean).map(text=>el('em',text)));
+      // What defending this land is worth: its terrain and its neighbours, as the original's panel shows beside the card.
+      try{
+        const ground=C.battleGround(s,{at:shown,from:null,inv:u.id,attackerSeat:-1});
+        line('수비',el('span','지형 HP','land-key'),el('b','+'+ground.hp),el('span','인접 지원 ST','land-key'),el('b','+'+ground.defense));
+      }catch{/* A board without links for this tile shows no defence line. */}
       const more=el('details',null,'land-card');more.append(el('summary','카드 정보'),cardInfo(c,null));
       sheet.append(more);summary.setAttribute('aria-hidden','true');
       center.append(summary,sheet);
@@ -1513,6 +1638,7 @@ function render(){
       const row=el('li');row.append(el('span',(rank===1&&verdict.tie?'공동 ':'')+rank+'위 · '+sideName(j)),el('strong',wealth+'G'));standings.append(row);
     });
     controls.append(standings);
+    const analysis=matchGraph(s);if(analysis)controls.append(analysis);
     if(C.evo){
       const earned=rewardEvos(s,room);
       if(earned.length)controls.append(el('p','에보 드래곤 '+earned.map(i=>i+1).join('·')+' · AGE +1 · SP +5','chain-notice'));
@@ -1604,7 +1730,9 @@ function render(){
     commandGroup(group,p,controls);
   }
   // During another cepter's turn that hand lies open on the table, as every hand does in the original.
-  const watchSeat=handSeat==null&&!pending&&!over&&!s.battle&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=handSeat??watchSeat;
+  // As on the original, the hand of the cepter whose turn it is rises at the foot of the screen, in that cepter's
+  // colour and under its name; the reader's own hand comes back with the reader's turn.
+  const watchSeat=!pending&&!over&&!s.battle&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=watchSeat??handSeat;
   handStripSeat=shownSeat;
   const owner=shownSeat==null?null:s.players[shownSeat];
   for(const part of [handPanel,handPeek]){
@@ -1653,7 +1781,7 @@ function render(){
   if(!discardHere)discardPick=-1;else if(discardPick>=owner.hand.length)discardPick=-1;
   handPeek.classList.toggle('discarding',!!discardHere);
   paintDiscardBar(discardHere?owner:null,choices);
-  if(owner&&watchSeat!=null&&!s.battle)handPeek.append(el('span',owner.name,'peek-owner'));
+  if(owner&&watchSeat!=null&&!s.battle)handPeek.append(el('span',owner.name.split(' · ')[0]+'의 손패','peek-owner'));
   if(owner&&!s.battle)owner.hand.forEach((id,j)=>{
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const card=btn('',()=>{
@@ -1663,9 +1791,21 @@ function render(){
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);handPeek.append(card);
   });
-  paintHandRail(shownSeat,openSeat);
-  presentChainInfo();
-  presentDraw(shownSeat);
+  if(local&&s.players.some(v=>v.ai)){
+    const key=[s.round,s.turn,i,!!s.battle].join(':');
+    if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
+  }
+  // Another cepter's turn is named as it begins.
+  if(!pending&&!over&&!s.battle){
+    const key=s.round+':'+s.turn;
+    if(turnSeen.game!==s||turnSeen.key!==key){
+      const fresh=turnSeen.game===s;turnSeen={game:s,key};
+      if(fresh&&(C.isComputer(s,s.turn)||room&&room.seat!==s.turn))turnCue(s.players[s.turn].name+'님의 턴입니다',s.turn);
+    }
+  }
+  paintHandRail(shownSeat,openSeat,handSeat);
+  presentChainInfo();presentLapBonus();presentGoalReached();presentSymbolPrices();
+  presentDraw(handSeat);
   raiseTurnHand(shownSeat);
   settleHand(hand,'.card',trayPlaces,steadyHand,discarding);settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
   // Another cepter's hand slides up into view when the strip changes hands.
@@ -1683,18 +1823,6 @@ function render(){
   }
   $('log').replaceChildren(...(s.log.length?s.log:['아직 진행 기록이 없습니다.']).map(t=>el('li',t)));
   if(!s.battle)focusMapTile(cameraTile);
-  if(local&&s.players.some(v=>v.ai)){
-    const key=[s.round,s.turn,i,!!s.battle].join(':');
-    if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
-  }
-  // Another cepter's turn is named as it begins.
-  if(!pending&&!over&&!s.battle){
-    const key=s.round+':'+s.turn;
-    if(turnSeen.game!==s||turnSeen.key!==key){
-      const fresh=turnSeen.game===s;turnSeen={game:s,key};
-      if(fresh&&(C.isComputer(s,s.turn)||room&&room.seat!==s.turn))turnCue(s.players[s.turn].name+'님의 턴입니다',s.turn);
-    }
-  }
   presentIntro();presentVictory();
   // Seats that took a story name during this drawing are drawn again with it.
   if(typeof campaignTalk==='function'&&campaignTalk()===true)queueMicrotask(()=>{if(talkGame===s)render();});
@@ -1703,5 +1831,5 @@ function render(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(document.querySelector('.chain-info')?(fastPlay?1200:paced(2200)):0));
+  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+(fastPlay?800:paced(1500)):0)+(document.querySelector('.chain-info')?(fastPlay?1200:paced(2200)):0)+(document.querySelector('.lap-bonus,.goal-reached')?(fastPlay?700:paced(1600)):0));
 }

@@ -65,26 +65,32 @@ const {chromium}=require('playwright');
       assert.equal(await page.evaluate(()=>[document.getElementById('seatDialog').open,document.getElementById('seatDialog').dataset.seat].join()),'true,2');
       await page.locator('#seatDialog form button').tap();
       assert.equal(await page.evaluate(()=>document.getElementById('seatDialog').open),false);
-      // On another cepter's turn the hand at the foot stays the reader's own; the other's row unfolds and wears its colour.
+      // On another cepter's turn that cepter's hand rises at the foot, in its colour and under its name, as on the original;
+      // its row leads the rail on the right, folded, since the hand is open below, and the reader's own row follows.
       const other=await page.evaluate(()=>{railFolded={};s.turn=1;s.phase='spell';render();
-        return {strip:[...document.querySelectorAll('#handPeek .peek-card')].length,watching:handPeek.classList.contains('watching'),owner:!!document.querySelector('.peek-owner'),
-          row:[...document.querySelectorAll('#handRail .rail-row')].map(r=>[+r.dataset.seat,r.classList.contains('folded'),r.classList.contains('turn')])};});
-      assert.equal(other.strip,rail.hand[0]);assert.equal(other.watching,false);assert.equal(other.owner,false);
-      assert.deepEqual(other.row,[[0,true,false],[1,false,true],[2,true,false],[3,true,false]]);
-      // That cepter's draw is shown, and its card flies to its row on the right, whose place waits empty.
+        return {strip:[...document.querySelectorAll('#handPeek .peek-card')].length,watching:handPeek.classList.contains('watching'),owner:document.querySelector('.peek-owner')?.textContent||'',
+          row:[...document.querySelectorAll('#handRail .rail-row')].map(r=>[+r.dataset.seat,r.classList.contains('folded'),r.classList.contains('turn')]),mineLabel:document.querySelector('#handRail .rail-row.mine b')?.textContent+'@'+document.querySelector('#handRail .rail-row.mine')?.dataset.seat};});
+      assert.equal(other.mineLabel,'내 손패@0');assert.equal(other.strip,rail.hand[1]);assert.equal(other.watching,true);assert.match(other.owner,/의 손패$/);
+      assert.deepEqual(other.row,[[1,true,true],[0,true,false],[2,true,false],[3,true,false]]);
+      // That cepter's draw spins in from the lower left and then drops into the end of the hand at the foot, whose place waits empty.
       const drawn=await page.evaluate(()=>{
-        const p=s.players[1];p.hand.push(p.book.pop());s.drawEvent={seat:1,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};render();
-        const row=document.querySelector('#handRail .rail-row[data-seat="1"]'),card=document.querySelector('.draw-card').getBoundingClientRect(),rowBox=row.getBoundingClientRect();
-        return {show:document.querySelector('.draw-show')?.className,held:[...row.querySelectorAll('.rail-card')].map(n=>n.classList.contains('arriving')),
-          mine:document.querySelectorAll('#handPeek .arriving').length,apart:card.right<rowBox.left||card.bottom<rowBox.top||card.top>rowBox.bottom};});
-      assert.equal(drawn.show,'draw-show other');assert.deepEqual(drawn.held,[...Array(rail.hand[1]).fill(false),true]);assert.equal(drawn.mine,0);
-      const place=await page.evaluate(()=>{const b=document.querySelector('#handRail .arriving img').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2,b.width];});
+        // The plate naming the turn has faded by now; until then the draw waits, its place in the hand empty.
+        turnCueUntil=0;const p=s.players[1];p.hand.push(p.book.pop());s.drawEvent={seat:1,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};render();
+        const show=document.querySelector('.draw-show');
+        return {show:show?.className,fromY:parseFloat(show.style.getPropertyValue('--from-y')),fromX:parseFloat(show.style.getPropertyValue('--from-x')),
+          held:[...document.querySelectorAll('#handPeek .peek-card')].map(n=>n.classList.contains('arriving')),rail:document.querySelectorAll('#handRail .arriving').length};});
+      assert.equal(drawn.show,'draw-show other');assert.ok(drawn.fromX<0&&drawn.fromY>0,JSON.stringify(drawn));
+      assert.deepEqual(drawn.held,[...Array(rail.hand[1]).fill(false),true]);assert.equal(drawn.rail,0);
+      const place=await page.evaluate(()=>{for(const x of [...handPeek.getAnimations({subtree:true}),...document.querySelector('.draw-show').getAnimations({subtree:true})])x.finish();const b=document.querySelector('#handPeek .arriving img').getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2,b.width];});
       await page.touchscreen.tap(120,600);
       for(let i=0;i<60&&!await page.evaluate(()=>!!document.querySelector('.draw-show.leaving'));i++)await new Promise(r=>setTimeout(r,50));
+      // The flight falls into the hand rather than rising: past its middle the card is lower than where it started.
+      const path=await page.evaluate(()=>{const card=document.querySelector('.draw-card'),a=card.getAnimations()[0],start=card.getBoundingClientRect().top;a.pause();a.currentTime=420;const mid=card.getBoundingClientRect().top;a.play();return [start,mid];});
+      assert.ok(path[1]>path[0],'the card falls into the hand '+JSON.stringify(path));
       const end=await page.evaluate(()=>{const card=document.querySelector('.draw-card');card.getAnimations().forEach(a=>a.finish());const b=card.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2,b.width];});
       assert.ok(Math.abs(end[0]-place[0])<3&&Math.abs(end[1]-place[1])<3&&Math.abs(end[2]-place[2])<3,JSON.stringify([end,place]));
       await page.clock.runFor(900);
-      assert.deepEqual(await page.evaluate(()=>[!!document.querySelector('.draw-show'),document.querySelectorAll('.arriving').length,document.querySelectorAll('#handRail .landed').length]),[false,0,1]);
+      assert.deepEqual(await page.evaluate(()=>[!!document.querySelector('.draw-show'),document.querySelectorAll('.arriving').length,document.querySelectorAll('#handPeek .landed').length]),[false,0,1]);
       // The open hand closes by its own button, and by a tap on the board outside it.
       await page.evaluate(()=>{s.turn=0;s.phase='spell';render();handPanel.open=true;render();});
       assert.ok(await page.locator('#handClose').isVisible());
@@ -96,7 +102,7 @@ const {chromium}=require('playwright');
       await page.touchscreen.tap(60,260);
       assert.equal(await page.evaluate(()=>handPanel.open),false);
       assert.deepEqual(page.errors,[]);
-      console.log('hands: a row for every cepter, the foot of the screen stays with the reader, the draw of another cepter flies to its row; the open hand closes by its button and by a tap outside');
+      console.log('hands: a row for every cepter, the foot of the screen shows the hand whose turn it is, and a drawn card spins in from the lower left and falls into the end of that hand; the open hand closes by its button and by a tap outside');
       await page.close();
     }
     for(const calm of [false,true]){
@@ -130,11 +136,13 @@ const {chromium}=require('playwright');
         assert.ok(Math.abs(arrive[0])<4&&Math.abs(arrive[1])<4,'the flight ends on the card at the land '+arrive);assert.ok(Math.abs(arrive[2]-1)<.08,String(arrive));
       }
       // When the effect is over the creature stands on the land in a ring of light, once, and the hand does not show the card leaving again.
+      // The ring is counted as it is put down, since a redraw may carry it on in a new element.
+      await page.evaluate(()=>{window.ringsSeen=0;new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes)if(n.nodeType===1&&(n.matches('.summon-glow')||n.querySelector?.('.summon-glow')))ringsSeen++;}).observe(document.getElementById('map'),{subtree:true,childList:true});});
       await page.clock.runFor(3000);
       const after=await page.evaluate(land=>{const tile=document.getElementById('map').children[land];
-        return {standing:!!tile.querySelector('.summoned'),glow:!!tile.querySelector('.summon-glow'),
+        return {standing:!!tile.querySelector('.summoned'),glow:ringsSeen>0||!!tile.querySelector('.summon-glow'),
           flights:document.querySelectorAll('.card-flight').length,ghosts:document.querySelectorAll('.hand-ghost').length,owner:s.tiles[land].owner,unit:s.tiles[land].unit?.id};},play.land);
-      assert.equal(after.unit,play.id);assert.equal(after.owner,0);assert.ok(after.standing&&after.glow);assert.equal(after.ghosts,0);
+      assert.equal(after.unit,play.id);assert.equal(after.owner,0);assert.ok(after.standing&&after.glow,JSON.stringify([after,page.errors]));assert.equal(after.ghosts,0);
       assert.equal(await page.evaluate(land=>{render();return document.getElementById('map').children[land].querySelectorAll('.summon-glow').length;},play.land),0);
       assert.deepEqual(page.errors,[]);
       console.log((calm?'reduced motion':'full motion')+': a played card '+(calm?'becomes':'flies to its land and becomes')+' the creature there, which stands in a ring of light');

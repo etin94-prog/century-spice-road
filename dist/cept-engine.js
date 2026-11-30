@@ -259,6 +259,8 @@ function createCepter(edition="ps2"){
     }
     draw(players[0]);
     if(evo&&teams){players[0].explicitOpening=true;limitAllianceEvos(s);}
+    // Each cepter's total magic at the start of every round, for the analysis shown when the match ends.
+    s.graph=[players.map((_,seat)=>total(s,seat))];
     return s;
   }
   function note(s,t){s.log.unshift(t);if(s.log.length>16)s.log.pop();s.logSequence=(s.logSequence||0)+1;}
@@ -456,6 +458,7 @@ function createCepter(edition="ps2"){
     const slot=(combo.turnSlot(s)+1)%s.players.length,newRound=slot===0;
     if(newRound){
       s.round++;
+      if(Array.isArray(s.graph)&&s.graph.length<400)s.graph.push(s.players.map((_,seat)=>total(s,seat)));
       if(s.shuffleNextRound){
         const order=s.players.map((_,seat)=>seat);
         for(let i=order.length-1;i>0;i--){
@@ -699,6 +702,7 @@ function createCepter(edition="ps2"){
           const fixed=begins?(p.lap+1)*100:m.bonus+Math.floor(lapIncrement*(p.lap-1));
           const landBonus=begins?(s.players.length===2?60:80):handheld?s.players.length*10:20;
           p.cash+=fixed+landBonus*lands;
+          const cashAfterLand=p.cash;
           if(handheld){
             for(const [k,n] of p.symbols.entries()){
               if(!n)continue;
@@ -722,6 +726,16 @@ function createCepter(edition="ps2"){
             note(s,q.name+' · 트레스패스 +'+bonus+'G');
           }
           note(s,p.name+' · '+p.lap+'주 완주');
+          // What the lap paid, line by line: base, lands, symbols and anything added on top.
+          {
+            const healed=begins?10:20,gained=p.cash-cashBeforeLap,landPart=landBonus*lands;
+            s.lapEvent={sequence:(s.lapEvent?.sequence||0)+1,seat:s.turn,lap:p.lap,base:fixed,landCount:lands,lands:landPart,
+              symbols:cashAfterLand===cashBeforeLap+fixed+landPart?gained-fixed-landPart:0,total:gained,heal:begins?'HP +'+healed:'MHP '+healed+'%'};
+            const symbolPart=s.lapEvent.symbols;
+            // Feast, triumph and the like are counted apart from the symbol dividend.
+            const extra=gained-fixed-landPart-symbolPart;
+            if(extra){s.lapEvent.extra=extra;}
+          }
         }
         if(t.type==='성'&&p.status==='triumph')extraSpells.clearCepter(p);
       }
@@ -2986,6 +3000,14 @@ function createCepter(edition="ps2"){
         });
       }
       if(k==='summon'&&plan.ready(n))return (skill?development(k,x,y,c):70)+22;
+      // A cepter that has reached the goal sets off the short way to a castle, since the return wins the match;
+      // found by simulation: computers that went the long way often ran out of rounds with the goal in hand.
+      if(k==='direction'&&!revolt&&total(s,seat)>=s.target){
+        const m=board(s),links=m.links[p.pos],first=x===1?links[0]:links.at(-1),homes=m.castles||[0];
+        let queue=[[first,0]],seen=new Set([p.pos]),home=null;
+        for(let q=0;q<queue.length&&home==null;q++){const [at,d]=queue[q];if(seen.has(at))continue;seen.add(at);if(homes.includes(at)){home=d;break;}for(const n of m.links[at]||[])queue.push([n,d+1]);}
+        if(home!=null)return 1000-home*10+(skill>=2?landing(first,p.pos,s.die,seat,s.rollSum??s.die)/100:0);
+      }
       if(skill){
         if(['summon','level','element'].includes(k))return development(k,x,y,c);
         if(k==='discard')return (p.hand.filter(id=>id===p.hand[x]).length-1)*5+

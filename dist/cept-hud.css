@@ -536,20 +536,20 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .draw-show{position:absolute;z-index:18;left:50%;top:calc(var(--hud-height) + 50px);translate:-50% 0;box-sizing:border-box;width:min(96%,25rem);display:grid;gap:6px;pointer-events:none;animation:draw-enter .5s cubic-bezier(.2,.8,.3,1) both}
 .draw-stage{display:grid;grid-template-columns:minmax(0,9fr) minmax(0,11fr);align-items:start;gap:8px}
 .draw-cards{display:flex;gap:6px;perspective:700px;min-width:0;filter:drop-shadow(0 10px 18px #000c)}
-.draw-card{position:relative;flex:1 1 0;min-width:0;aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn .9s cubic-bezier(.25,.75,.3,1) both}
+.draw-card{position:relative;flex:1 1 0;min-width:0;aspect-ratio:4/5;transform-style:preserve-3d;animation:draw-turn 1.05s cubic-bezier(.22,.7,.3,1) both}
 .draw-card>*{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .draw-card>.card-face{object-fit:contain;box-shadow:0 0 0 2px #d6b874,0 0 22px 4px #ffd98a88}
 .draw-back{box-sizing:border-box;transform:rotateY(180deg);border:2px solid #d6b874;background:radial-gradient(circle at 50% 50%,#e6c47a 0 10%,#0000 11%),radial-gradient(circle at 50% 50%,#0000 0 21%,#d6b87488 22% 24%,#0000 25%),repeating-conic-gradient(from 45deg,#5a3d5c 0 25%,#3d2a44 0 50%) 50%/18px 18px}
 .draw-show .card-info{animation:draw-panel .5s .45s both}
 .draw-show>p{justify-self:center;display:grid;justify-items:center;gap:1px;margin:0;padding:5px 16px;border:2px solid #5d7480;border-radius:8px;background:linear-gradient(160deg,#efe2b4,#d9c68c);text-align:center;box-shadow:0 3px 8px #0008;animation:draw-panel .5s .45s both}
 .draw-show>p strong{font-size:14px;color:#1c160c}.draw-show>p em{font-style:normal;font-size:12px;font-weight:800;color:#a8281c}.draw-show>p small{font-size:10.5px;color:#4a3f2a}
-.draw-show.other{width:min(84%,21rem);top:calc(var(--hud-height) + 118px)}
+.draw-show.other{width:min(84%,21rem);top:calc(var(--hud-height) + 150px)}
 .draw-show.leaving :is(.card-info,p){opacity:0;transition:opacity .25s}
 @keyframes draw-enter{from{opacity:0}}
-@keyframes draw-turn{0%{transform:translate(var(--from-x,-120vw),var(--from-y,0)) rotateY(180deg) rotate(-7deg) scale(.94);opacity:1}52%{transform:translate(0,-3%) rotateY(180deg) rotate(1deg) scale(1.04);opacity:1;animation-timing-function:cubic-bezier(.45,0,.55,1)}100%{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes draw-turn{0%{transform:translate(var(--from-x,-120vw),var(--from-y,40vh)) rotate(-540deg) rotateY(180deg) scale(.42);opacity:1}38%{transform:translate(calc(var(--from-x,-120vw) * .3),calc(var(--from-y,40vh) * .22)) rotate(-150deg) rotateY(180deg) scale(.8)}58%{transform:translate(0,-3%) rotate(6deg) rotateY(180deg) scale(1.05);opacity:1;animation-timing-function:cubic-bezier(.45,0,.55,1)}100%{transform:rotate(0) rotateY(0) scale(1);opacity:1}}
 /* The card is flat while it fades in, so its two sides are swapped by hand as it passes edge-on. */
-.draw-card>.card-face{animation:draw-face .9s cubic-bezier(.25,.75,.3,1) both}.draw-card>.draw-back{backface-visibility:visible;-webkit-backface-visibility:visible;animation:draw-backside .9s cubic-bezier(.25,.75,.3,1) both}
-@keyframes draw-face{0%,73.9%{opacity:0}74%,100%{opacity:1}}@keyframes draw-backside{0%,73.9%{opacity:1}74%,100%{opacity:0}}
+.draw-card>.card-face{animation:draw-face 1.05s cubic-bezier(.22,.7,.3,1) both}.draw-card>.draw-back{backface-visibility:visible;-webkit-backface-visibility:visible;animation:draw-backside 1.05s cubic-bezier(.22,.7,.3,1) both}
+@keyframes draw-face{0%,78.9%{opacity:0}79%,100%{opacity:1}}@keyframes draw-backside{0%,78.9%{opacity:1}79%,100%{opacity:0}}
 @keyframes draw-panel{from{opacity:0;transform:translateX(12px)}}
 @media(prefers-reduced-motion:reduce){.draw-show,.draw-card,.draw-card>*,.draw-show .card-info,.draw-show>p{animation:none}.draw-card>.draw-back{display:none}}
 
@@ -776,3 +776,47 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #map .tile.chain-lit .tile-surface{animation:chain-lit .9s ease-out 2}
 @keyframes chain-lit{0%,100%{filter:none}40%{filter:brightness(1.9) drop-shadow(0 0 6px #ffe39e)}}
 @media(prefers-reduced-motion:reduce){.chain-info,#map .tile.chain-lit .tile-surface{animation:none}}
+/* The analysis graph on the result screen. */
+.match-analysis{margin:6px 0;padding:8px 10px;border:1px solid #6a5a3a;border-radius:10px;background:#141821e6}
+.match-analysis figcaption{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#d9c79b}.match-analysis figcaption b{color:#ffe7a6}
+.analysis-chart{display:block;width:100%;height:auto;max-height:180px}
+.analysis-chart text{fill:#bfb39a;font:600 9px system-ui}
+.analysis-chart line.grid{stroke:#ffffff1c}.analysis-chart line.goal{stroke:#ffd98a;stroke-dasharray:4 3}
+.analysis-legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:#efe3c6}
+.analysis-legend span::before{content:"";display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;background:var(--seat)}
+/* The lap bonus window, the goal banner and the symbol price notice. */
+.lap-bonus{position:absolute;z-index:31;left:50%;top:calc(var(--hud-height) + 64px);translate:-50% 0;display:grid;justify-items:center;gap:2px;min-width:12.5rem;padding:8px 16px 10px;
+  border:3px solid #6a7e84;border-top-color:var(--seat);border-radius:8px;background:linear-gradient(160deg,#f1e4bc,#d8c48e);color:#22180c;box-shadow:0 8px 18px #000b;pointer-events:none;animation:chain-info .42s cubic-bezier(.2,.9,.3,1.3) both}
+.lap-bonus small{font:italic 700 11px/1.2 Georgia,serif;color:#3a4a54}.lap-bonus>b{font:800 14px/1.3 system-ui}
+.lap-bonus dl{display:grid;grid-template-columns:auto auto;gap:1px 18px;margin:4px 0 2px;font-size:13px}
+.lap-bonus dt{font-weight:700}.lap-bonus dd{margin:0;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.lap-bonus :is(dt,dd).total{padding-top:3px;border-top:1px solid #6a5a3a;color:#7a1d0f}
+.lap-bonus .lap-heal{font-size:11px;color:#3d5a2a}
+.goal-reached{position:absolute;z-index:32;left:50%;top:38%;translate:-50% 0;display:grid;justify-items:center;padding:6px 22px 8px;border:2px solid var(--seat);border-radius:10px;
+  background:linear-gradient(#2a2014f2,#120e0af2);box-shadow:0 0 24px color-mix(in srgb,var(--seat) 55%,transparent);pointer-events:none;animation:chain-info .5s cubic-bezier(.2,.9,.3,1.3) both}
+.goal-reached b{font:900 26px/1.1 Georgia,serif;color:#ffe9a8;text-shadow:0 2px 0 #6b3510,0 0 14px #ffcf7a}.goal-reached span{font-size:12px;color:#f3e6c6}
+#game:has(.goal-reached) #map .tile[data-castle],#game:has(.goal-reached) #map .tile.castle-tile .tile-surface{filter:brightness(1.5)}
+.price-notice{position:absolute;z-index:30;left:8px;top:calc(var(--hud-height) + 124px);display:grid;gap:1px;padding:6px 10px;border:2px solid #6a7e84;border-radius:8px;background:linear-gradient(160deg,#f1e4bc,#d8c48e);
+  color:#22180c;font-size:12px;box-shadow:0 6px 14px #000a;pointer-events:none;animation:chain-info .4s ease-out both}
+.price-notice b{font-size:12px}.price-notice .up{color:#1d6b2a}.price-notice .up::after{content:" ▲"}.price-notice .down{color:#9a2418}.price-notice .down::after{content:" ▼"}
+#game:is(.rolling,.walking) :is(.lap-bonus,.price-notice){visibility:hidden}
+@media(prefers-reduced-motion:reduce){.lap-bonus,.goal-reached,.price-notice{animation:none}}
+/* Another cepter's hand at the foot of the screen wears that cepter's colour and name, so it is not taken for one's own. */
+#game .hand-peek.watching{background:linear-gradient(transparent,color-mix(in srgb,var(--seat) 22%,transparent) 70%);border-radius:12px 12px 0 0}
+#game .hand-peek.watching .peek-owner{position:absolute;left:12px;top:-14px;margin:0;padding:2px 10px;background:var(--seat);color:#141017;border-color:#0008;font-size:11.5px;box-shadow:0 2px 6px #0009}
+/* Found by the browser simulation: what is read one at a time keeps out of the way of what comes next. */
+#game:is(:has(.step-counter),:has(.turn-cue)) .story-bark{top:calc(var(--hud-height) + 116px);transition:top .25s ease}
+#game:has(.draw-show:not(.leaving)) .price-notice{visibility:hidden}
+#game:has(.map-fx-badge) .match-intro{visibility:hidden}
+.chain-info.below{translate:-50% 18px}
+/* The name over another cepter's hand stands over the cards themselves, wherever the row sits. */
+#game .hand-peek.watching .peek-owner{left:50%;translate:-50% 0}
+/* Second simulation: the lap window steps aside from a decision and from a battle; the match intro yields to the first move. */
+#game:has(.atlas.in-battle) .lap-bonus{display:none}
+#game:has(.atlas:not(.in-battle) #center:not(.turn-status)) .lap-bonus{top:30%}
+#game:is(.rolling,.walking) .match-intro{visibility:hidden}
+@media (max-height:520px){
+  .draw-show.other{top:calc(var(--hud-height) + 30px);width:min(60%,19rem)}
+  .lap-bonus,#game:has(.atlas:not(.in-battle) #center:not(.turn-status)) .lap-bonus{left:var(--side-left);top:calc(var(--hud-height) + 48px);translate:none;scale:.9;transform-origin:top left}
+}
+#game:has(.story-bark) .price-notice{top:calc(var(--hud-height) + 190px)}
