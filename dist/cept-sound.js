@@ -109,7 +109,7 @@ for(const id of ['musicVolume','effectVolume','musicOn','effectsOn']){
     if(id==='effectsOn'&&$('effectsOn').checked)previewEffect();
     if(id==='musicOn'){
       if(!$('musicOn').checked){audio.pause();retryMusic=false;}
-      else{if($('stageMusic').checked&&s)syncStageMusic();if(audio.paused)startMusic();}
+      else{if(s)syncStageMusic();if(audio.paused)startMusic();}
     }
   });
 }

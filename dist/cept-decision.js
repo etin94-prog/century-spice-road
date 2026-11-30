@@ -98,7 +98,11 @@ function decisionText(action,p){
   }
   if(kind==='invade'){
     const guard=C.cards[here.unit.id],ground=C.battleGround(s,{at:position,inv:p.hand[x]});
-    return guard.name+' · 기본 ST '+(here.unit.st??guard.st)+' / 현재 HP '+here.unit.hp+' · 지형 HP +'+ground.hp+' · '+(s.towerAt!=null?'사령탑 침략 · 통행료 없음':C.allied(s,here.owner,s.turn)?'동맹 영지':'방어 성공 시 통행료 '+tollLabel(here,s.turn));
+    const attack=C.cards[p.hand[x]].st+ground.attack;
+    const defense=here.unit.hp+ground.hp;
+    const estimate=' · 장비 전 공격력 '+attack+' / 방어 HP '+defense+
+      (attack>=defense?' · 방어 HP에 도달':' · 방어 HP 미달')+' (특수 능력 제외)';
+    return guard.name+' · 기본 ST '+(here.unit.st??guard.st)+' / 현재 HP '+here.unit.hp+' · 지형 HP +'+ground.hp+' · '+(s.towerAt!=null?'사령탑 침략 · 통행료 없음':C.allied(s,here.owner,s.turn)?'동맹 영지':'방어 성공 시 통행료 '+tollLabel(here,s.turn))+estimate;
   }
   return '';
 }

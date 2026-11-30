@@ -301,6 +301,16 @@ let musicScene,currentTrack,missingTracks=new Set();
 const fieldMusic=['field-1','field-2','field-3'],battleMusic=['battle-1','battle-2','battle-3'];
 const musicScenes={field:fieldMusic,battle:battleMusic,over:fieldMusic};
 let trackSwap=0;
+const musicChoice=el('select'),musicChoiceLabel=el('label','대전 배경음악 ');
+const trackTitles=Object.fromEntries([...fieldMusic,...battleMusic].map((key,index)=>[key,(index<3?'지도 ':'전투 ')+(index%3+1)]));
+musicChoice.append(new Option('자동 선곡',''),...Object.entries(trackTitles).map(([key,title])=>new Option(title,key)));
+try{const saved=localStorage.getItem('cept-match-music');if(Object.hasOwn(trackTitles,saved))musicChoice.value=saved;}catch{}
+musicChoiceLabel.append(musicChoice);$('stageMusic').closest('label').after(musicChoiceLabel);
+musicChoice.onchange=()=>{
+  try{localStorage.setItem('cept-match-music',musicChoice.value);}catch{}
+  musicScene=null;
+  if(s)syncStageMusic();
+};
 function setMusicTrack(key,url,title,fade){
   currentTrack=key;
   $('audioStatus').textContent='';
@@ -320,16 +330,27 @@ function playTrack(index){
   setMusicTrack(index,url,title);
 }
 function nextTrack(fade){
-  if(!$('musicOn').checked||!$('stageMusic').checked)return;
-  const pool=(musicScenes[musicScene]||fieldMusic).filter(key=>!missingTracks.has(key));
+  if(!$('musicOn').checked||(!musicChoice.value&&!$('stageMusic').checked))return;
+  const directory=C.edition==='ps2'?'art/cept-ps2-':'art/cept-';
+  const manual=musicChoice.value;
+  if(manual&&!missingTracks.has(manual)){
+    setMusicTrack(manual,directory+manual+'.mp3',trackTitles[manual],fade);return;
+  }
+  const scenePool=musicScenes[musicScene]||fieldMusic;
+  let pool=scenePool.filter(key=>!missingTracks.has(key));
+  if(!pool.length)pool=[...fieldMusic,...battleMusic].filter(key=>!missingTracks.has(key));
+  if(!pool.length&&C.edition==='ps2'){
+    pool=[...fieldMusic,...battleMusic].map(key=>'shared:'+key).filter(key=>!missingTracks.has(key));
+  }
   const available=pool.length>1?pool.filter(key=>key!==currentTrack):pool;
   const key=available[Math.floor(Math.random()*available.length)];
-  const directory=C.edition==='ps2'?'art/cept-ps2-':'art/cept-';
-  if(key)setMusicTrack(key,directory+key+'.mp3',key.startsWith('battle')?'전투 배경음악':'지도 배경음악',fade);
+  if(!key){$('audioStatus').textContent='재생 가능한 배경음악이 없습니다.';return;}
+  const shared=key.startsWith('shared:'),track=shared?key.slice(7):key;
+  setMusicTrack(key,(shared?'art/cept-':directory)+track+'.mp3',trackTitles[track],fade);
 }
 function syncStageMusic(){
-  if(!$('musicOn').checked||!$('stageMusic').checked||!s)return;
-  const scene=s.phase==='over'?'over':s.battle?'battle':'field';
+  if(!$('musicOn').checked||(!musicChoice.value&&!$('stageMusic').checked)||!s)return;
+  const scene=musicChoice.value?'fixed:'+musicChoice.value:s.phase==='over'?'over':s.battle?'battle':'field';
   if(musicScene===scene&&audio.src)return;
   const previous=musicScene;musicScene=scene;
   nextTrack(!!previous);

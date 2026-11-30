@@ -24,7 +24,7 @@ function runEvent(index,setup=()=>{},map=4){
   for(const [i,t] of occupied.entries())Object.assign(t,{owner:i===0?0:1,area:0,unit:{id:i<2?fire:water,st:20,hp:1}});
   p.hand=[spell,item];q.hand=[item];setup(s,p,q,occupied);
   // The first sample resolves the shrine, subsequent samples choose its targets.
-  random([(index+.5)/18,0,0],()=>step(s,at));
+  random([(index+.5)/(shrines.names.length+3),0,0],()=>step(s,at));
   assert.ok(s.shrineNotice?.includes(shrines.names[index]),index+': '+s.shrineNotice);
   return {s,p,q,tiles:occupied};
 }
@@ -86,6 +86,29 @@ assert.equal(runEvent(9).p.symbols.reduce((a,b)=>a+b),10);
   for(let i=0;i<4;i++){s.phase='land';assert.ok(C.play(s,['pass']));}assert.equal(p.status,'silence');
   s.phase='land';assert.ok(C.play(s,['pass']));assert.equal(p.status,undefined);
 }
+{
+  const {tiles}=runEvent(15,(s,p,q,tiles)=>{tiles[0].unit.id=id('dryad');tiles[1].unit.id=id('dryad');});
+  assert.deepEqual(tiles.map(t=>t.unit.st),[30,20,20]);
+}
+{
+  const {p,q}=runEvent(16,(s,p,q)=>{p.cash=10;q.cash=600;});assert.deepEqual([p.cash,q.cash],[110,500]);
+}
+assert.equal(runEvent(17,(s,p,q)=>{p.cash=10;q.cash=1000;}).p.cash,85);
+assert.equal(runEvent(18,s=>s.prices.fill(20)).s.prices[2],18);
+assert.deepEqual(runEvent(19,(s,p)=>p.symbols.splice(0,2,2,7)).p.symbols.slice(0,2),[2,2]);
+{
+  const {s,p,tiles}=runEvent(20);
+  assert.equal(C.owedToll(s,tiles[1]),Math.floor(C.toll(s,tiles[1])*.75));
+  for(let i=0;i<3;i++){s.phase='land';assert.ok(C.play(s,['pass']));}
+  assert.equal(p.status,undefined);
+}
+{
+  const {tiles}=runEvent(21,(s,p,q,tiles)=>{tiles[0].type=0;tiles[1].type=1;tiles[2].type=1;tiles[1].unit.hp=20;});
+  assert.deepEqual(tiles.map(t=>t.unit.hp),[1,10,1]);
+}
+{
+  const {tiles}=runEvent(22);assert.deepEqual(tiles.map(t=>t.unit.hp),[1,1,16]);
+}
 for(const stage of [3,11,14]){
   const s=game(stage),p=s.players[0],at=s.tiles.findIndex(t=>t.type==='점술관');
   p.book=[fire,item,spell];p.hand=Array(6).fill(fire);step(s,at);
@@ -117,4 +140,4 @@ for(const route of [[2,3,6,7,12,13,'leo','selena'],[3,2,7,6,13,12,'selena','leo'
   }
   assert.equal(profile.cleared.length,16);assert.equal(profile.companion,second);
 }
-console.log('PS2: all 15 shrine effects, fortune choices and overflow, both castles, 16 scenes and both companion routes passed');
+console.log('PS2: all 23 named shrine effects, fortune choices and overflow, both castles, 16 scenes and both companion routes passed');

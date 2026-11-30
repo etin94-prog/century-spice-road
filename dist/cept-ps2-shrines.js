@@ -1,8 +1,9 @@
 /* Korean PS2 shrine stops. The older three area events share the same draw pool. */
 const CepterPS2Shrines=(()=>{
-  const names=['불행','생명의 조류','금색의 힘','풍작','카드도난','적색의 힘','희망','보수','축하연','호부획득','투옥','주문해제','장벽','추수감사제','침묵'];
+  const names=['불행','생명의 조류','금색의 힘','풍작','카드도난','적색의 힘','희망','보수','축하연','호부획득','투옥','주문해제','장벽','추수감사제','침묵',
+    '숲의 결속','마력 분담','재기의 지원','대지의 조정','호부 반납','통행 감면','이질의 파동','물의 안식'];
   const pick=list=>list[Math.floor(Math.random()*list.length)];
-  function rules(cards,{combo,fx,draw,note}){
+  function rules(cards,{combo,fx,draw,note,total}){
     function curse(p,status){fx.clearCepter(p);p.status=status;}
     function arrive(s){
       const roll=Math.floor(Math.random()*(names.length+3));
@@ -61,6 +62,48 @@ const CepterPS2Shrines=(()=>{
           const gains=s.players.map((q,i)=>{const g=lands.filter(t=>t.owner===i).length*20;q.cash+=g;return q.name+' +'+g+'G';});
           detail=gains.join(' · ');break;
         }
+        case '숲의 결속':{
+          const allies=lands.filter(t=>t.owner===s.turn&&combo.hasElement(cards[t.unit.id],2));
+          for(const t of allies)t.unit.st=fx.strength(t.unit)+10;
+          detail='내 땅 속성 크리처 '+allies.length+'체 · ST +10';break;
+        }
+        case '마력 분담':{
+          const rivals=s.players.filter((q,seat)=>!combo.allied(s,s.turn,seat)&&q.cash>0);
+          const rival=rivals.reduce((richest,q)=>!richest||q.cash>richest.cash?q:richest,null);
+          if(!rival){detail='대상 없음';break;}
+          const amount=Math.min(100,Math.floor(rival.cash*.2));
+          rival.cash-=amount;p.cash+=amount;detail=rival.name+'에게서 '+amount+'G 획득';break;
+        }
+        case '재기의 지원':{
+          const ownTotal=total(s,s.turn),ahead=new Set();
+          for(const [seat] of s.players.entries()){
+            if(!combo.allied(s,s.turn,seat)&&total(s,seat)>ownTotal)ahead.add(s.teams?.[seat]??seat);
+          }
+          const amount=ahead.size*75;
+          p.cash+=amount;detail='앞선 상대 수에 따라 '+amount+'G 획득';break;
+        }
+        case '대지의 조정':{
+          const region=area(),k=region*4+2,prior=s.prices[k];
+          s.prices[k]=Math.max(1,Math.floor(prior*.9));
+          detail=(region+1)+'지역 지 호부 · '+prior+' → '+s.prices[k]+'G';break;
+        }
+        case '호부 반납':{
+          const count=Math.max(...p.symbols),k=p.symbols.indexOf(count),loss=Math.min(count,5);
+          p.symbols[k]-=loss;detail='가장 많은 종류의 내 호부 '+loss+'장 반납';break;
+        }
+        case '통행 감면':
+          curse(p,'ps2Relief');p.shrineTurn=combo.turnTick(s);
+          detail='다음 이동에서 적에게 낼 통행료 −25%';break;
+        case '이질의 파동':{
+          const region=area(),targets=lands.filter(t=>t.area===region&&typeof t.type==='number'&&!combo.matchesTerrain(cards[t.unit.id],t.type));
+          for(const t of targets)fx.harm(s,t,10);
+          detail=(region+1)+'지역 · 토지와 속성이 다른 크리처 '+targets.length+'체에 10 피해';break;
+        }
+        case '물의 안식':{
+          const targets=lands.filter(t=>combo.hasElement(cards[t.unit.id],1)&&!fx.immuneHP(t));
+          for(const t of targets)t.unit.hp=Math.min(fx.max(t.unit),t.unit.hp+15);
+          detail='물 크리처 '+targets.length+'체 · HP 최대 15 회복';break;
+        }
         case '침묵':
           curse(p,'silence');p.shrineTurn=combo.turnTick(s);detail='두 라운드 동안 크리처 카드 사용 불가';break;
       }
@@ -76,7 +119,7 @@ const CepterPS2Shrines=(()=>{
     }
     function endTurn(s){
       const p=s.players[s.turn],elapsed=combo.turnTick(s)-p.shrineTurn;
-      if(p.status==='ps2Misfortune'&&elapsed>0||p.status==='silence'&&elapsed>=2*s.players.length)fx.clearCepter(p);
+      if(['ps2Misfortune','ps2Relief'].includes(p.status)&&elapsed>0||p.status==='silence'&&elapsed>=2*s.players.length)fx.clearCepter(p);
     }
     return {arrive,afterRoll,endTurn};
   }

@@ -263,7 +263,7 @@ const {chromium}=require('playwright');
         await sheet.locator('.turn-picker-card').first().tap();
         const confirm=await sheet.locator('.primary').boundingBox();
         assert.ok(confirm.y>=0&&confirm.y+confirm.height<=390,'choice sheet confirm '+JSON.stringify(confirm));
-        assert.match(await sheet.locator('.turn-picker-detail').innerText(),/통행료/);
+        assert.match(await sheet.locator('.turn-picker-detail').innerText(),/통행료.*장비 전 공격력 \d+ \/ 방어 HP \d+/);
         await page.touchscreen.tap(422,20);
         await sheet.waitFor({state:'detached'});
         // A hand card opens a bubble above itself with the actions for that card.

@@ -347,7 +347,7 @@ function createCepter(edition="ps2"){
     if(status==='uniformity')return enchant?200:0;
     return Math.floor(value(s,t)*tollRates[t.level]*factor*enchant*({ps2Wall:1.3,sagaTollUp:1.3,sagaTollDown:.7}[status]??1));
   }
-  const owedToll=(s,t,seat=s.turn,randomRate=15)=>s.players[seat].status==='goodluck'||s.players[seat].status==='innocence'||s.players[seat].status==='sagaStrut'||s.players[seat].sagaClemency?0:Math.floor(toll(s,t,randomRate)*(s.players[seat].status==='ps2Misfortune'?1.3:1));
+  const owedToll=(s,t,seat=s.turn,randomRate=15)=>s.players[seat].status==='goodluck'||s.players[seat].status==='innocence'||s.players[seat].status==='sagaStrut'||s.players[seat].sagaClemency?0:Math.floor(toll(s,t,randomRate)*({ps2Misfortune:1.3,ps2Relief:.75}[s.players[seat].status]??1));
   function tollRange(s,t,seat){
     if(!tollAbility(t)?.randomToll)return null;
     const low=seat==null?toll(s,t,5):owedToll(s,t,seat,5),high=seat==null?toll(s,t,25):owedToll(s,t,seat,25);
@@ -427,7 +427,7 @@ function createCepter(edition="ps2"){
   }
   const revivalLabel=(before,after)=>(begins||handheld)&&fx.name(before)==='jackalope'&&fx.name(after)==='humbaba'?cards[after.id].name+' 부활':null;
   const extra=extraSpells?.rules(cards,{fx,combo,board,draw,note,refillBook,returnToBook,vacate,territoryType,advance,arrived,total,personalTotal,value,chain,canOccupy,deployable,claim,claimFromHand,canInvade});
-  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note}):null;
+  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note,total}):null;
   const shrineModule=edition==='saga'?(typeof module==='undefined'?CepterSagaShrines:require('./cept-saga-shrines')):null;
   const shrine=shrineModule?.rules(cards,{fx,combo,board,draw,note});
   const beginsShrineModule=begins?(typeof module==='undefined'?CepterBeginsShrines:require('./cept-begins-shrines')):null;
