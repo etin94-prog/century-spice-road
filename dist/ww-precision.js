@@ -1171,10 +1171,35 @@ for (const id of [32, 35])
         }
         reticle(g, a.aim.x, a.aim.y, '#fff2c4');
       }
+      let pull = null;
+      function aimCue(p) {
+        const end = v.map(p);
+        if (!pull) return v.move(p);
+        const dx = pull.x-end.x, dy = pull.y-end.y;
+        if (carrom && Math.abs(dy)<8 && Math.abs(dx)>8) {
+          const x = clamp(end.x,175,425);
+          if (!pieces.some(o => o.live && Math.hypot(o.x-x,o.y-cue.y)<o.r+cue.r)) cue.x=x;
+          return;
+        }
+        a.aim = {x:cue.x+dx*3,y:cue.y+dy*3};
+        a.power = clamp(Math.hypot(dx,dy)/80,.05,1);
+      }
       return {
-        tap: v.tap,
-        down: v.down,
-        move: v.move,
+        down(p) {
+          const point = v.map(p);
+          pull = !placing && !moving && !turn && dist(point,cue)<28 ? point : null;
+          v.down(p);
+        },
+        move: aimCue,
+        cancel() { pull = null; },
+        tap(p) {
+          if (!pull) return v.tap(p);
+          const start = pull, end = v.map(p);
+          if (dist(start,end)<8) { pull = null; return v.tap(p); }
+          aimCue(p); pull = null;
+          if (carrom && Math.abs(start.y-end.y)<8) return;
+          v.shoot();
+        },
         step(dt) {
           if (!moving) return;
           for (let k = 0; k < 3; k++) {
@@ -1864,7 +1889,7 @@ sport(
 );
 sport(
   38,
-  '번갈아 스톤 네 개씩 던집니다. 버튼에 가까운 팀의 스톤 중 상대 최선의 스톤보다 안쪽에 있는 개수만큼 득점합니다.',
+  '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 마지막에 중앙에 가장 가까운 스톤의 팀이 승리합니다.',
   (a) => {
     const camera = laneCamera(341,39,1.55,.98);
     const v = table(a, null, (pt) => hit(camera.unproject(pt)), {
@@ -1873,14 +1898,14 @@ sport(
       wait: () => (turn ? '상대가 던지는 중이에요' : busy ? '스톤이 멈추면 던질 수 있어요' : ''),
     });
     const stones = [],
-      target = { x: 465, y: 180 };
+      target = { x: 300, y: 180 };
     let turn = 0,
       busy = false,
       leader = null;
     const team = [red, blue];
     a.aim = camera.project(target.x,target.y);
     function launch(pt, power) {
-      const b = ball(65, 180, 12, team[turn], { p: turn });
+      const b = ball(turn ? 535 : 65, 180, 12, team[turn], { p: turn });
       shoot(b, pt, 100 + power * 650);
       stones.push(b);
       busy = true;
@@ -1892,38 +1917,47 @@ sport(
     }
     const shotRock = () =>
       stones
-        .filter((b) => dist(b, target) <= 86)
+        .slice()
         .sort((x, y) => dist(x, target) - dist(y, target))[0];
     const board = scoreboard(a);
     function tally() {
       const mine = stones.filter((b) => !b.p).length,
         theirs = stones.length - mine;
-      a.score(['투구 ' + stones.length + '/8', '남은 스톤 나 ' + (4 - mine) + ' · 상대 ' + (4 - theirs)]);
+      a.score(['투구 ' + stones.length + '/20', '남은 스톤 나 ' + (10 - mine) + ' · 상대 ' + (10 - theirs)]);
       // portrait scoreboard: stones still to throw, how many sit in the house, who holds shot rock
       const lead = shotRock();
       board(
         [0, 1].map((q) => ({
           name: q ? '상대 · 파랑' : '나 · 빨강',
-          big: String(4 - (q ? theirs : mine)),
+          big: String(10 - (q ? theirs : mine)),
           sub: '하우스 ' + stones.filter((b) => b.p === q && dist(b, target) <= 86).length + (lead && lead.p === q ? ' · 샷 스톤' : ''),
-          on: stones.length < 8 && turn === q,
+          on: stones.length < 20 && turn === q,
         })),
       );
     }
     a.force();
     meter(a);
     tally();
-    a.status('하우스 쪽을 누르면 던져요 · 끌면 조준만');
+    a.status('방향을 정하고 뒤로 당겼다 놓아 발사하세요');
     const hit = (pt) => {
       if (turn) return '상대가 던지는 중이에요';
       if (busy) return '스톤이 멈추면 던질 수 있어요';
       launch(pt, a.power);
     };
     key(a, '던지기', v.shoot, v);
+    let grip = null;
     return {
-      tap: v.tap,
-      down: v.down,
+      down(p) { grip = { ...p }; v.down(p); },
       move: v.move,
+      cancel() { grip = null; },
+      tap(p) {
+        const start = grip; grip = null;
+        if (!start || p.y-start.y < 12) return v.tap(p);
+        const dy = p.y-start.y;
+        a.power = clamp(Math.hypot(p.x-start.x,dy)/100,.08,1);
+        a.aim = camera.project(target.x,clamp(180+(start.x-p.x)*200/dy,20,340));
+        v.shoot();
+      },
       step(dt) {
         if (!busy) return;
         stones.forEach((b) => {
@@ -1968,9 +2002,9 @@ sport(
             v.pulse(at.x, at.y, { from: 8, to: 26, color: gold, width: 3, life: 0.45, sy: 0.5 });
             if (!leader.p) v.sound('chime', { gain: 0.6 });
           }
-          if (stones.length === 8) {
+          if (stones.length === 20) {
             const all = stones
-              .filter((b) => dist(b, target) <= 86)
+              .slice()
               .sort((x, y) => dist(x, target) - dist(y, target));
             const inHouse = (q) => all.filter((b) => b.p === q).length,
               house = '하우스 안 스톤 나 ' + inHouse(0) + ' · 상대 ' + inHouse(1);
@@ -1982,7 +2016,7 @@ sport(
             const p = all[0].p,
               other = all.find((b) => b.p !== p),
               points = all.filter((b) => b.p === p && (!other || dist(b, target) < dist(other, target))).length;
-            a.finish((p ? '상대' : '나') + ' ' + points + '점 승리', house);
+            a.finish((p ? '상대' : '나') + ' · 중앙에 가장 가까운 스톤으로 승리', house);
             // the counting stones light up one by one, then the result
             all.filter((b) => b.p === p).slice(0, points).forEach((b, k) => {
               const at = camera.project(b.x, b.y);
@@ -2000,7 +2034,7 @@ sport(
             if (!turn) v.sound('turn', { gain: 0.6, delay: 0.15 });
             if (turn)
               a.after(0.5, () =>
-                launch({ x: 460, y: 155 + random(50) }, 0.59 + Math.random() * 0.12),
+                launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13),
               );
           }
         }

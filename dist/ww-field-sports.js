@@ -237,13 +237,18 @@ export function tennis(a) {
       net(g);
       player(g, 0);
       if (pos && depth <= .5) paintBall();
-      if (!flight && active && !a.over()) a.tag(g, lastPoint || '서브', 300, 64, 18);
+      if (!flight && !a.over()) {
+        const server = servingPlayer();
+        const at = court(players[server]+.14,server ? 1 : nearDepth,12);
+        disc(g,ball(at.x,at.y,5*at.scale,'#eaf644'));
+        if (active) a.tag(g,wait>0 ? lastPoint : '서브',300,64,18);
+      }
     },
   };
 }
 
 const basesXY = [[300, 294], [464, 200], [300, 152], [135, 200]];
-export function baseballField(g, a, bases, pitch, contactAt, play, batting) {
+export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batterX, stance) {
   g.fillStyle = '#52805b'; g.fillRect(0, 0, 600, 360);
   material(g, 'sport-park', 1);
   const home = basesXY[0], mound = [300, 209];
@@ -265,7 +270,9 @@ export function baseballField(g, a, bases, pitch, contactAt, play, batting) {
   } else bases.forEach((on,i) => { if(on) figure(g, ...basesXY[i+1], .72, batting); });
   const near = pitch >= 0 ? clamp(1-Math.abs(pitch-1)/.23,0,1) : 0;
   oval(g, home[0],home[1],17+4*near,5,near>.4?'#ffe38fc9':'#ffefcb66');
-  figure(g, home[0]-21, home[1]+2, 1.05, batting, -1.42 + 2.85 * (elapsed < .34 ? Math.sin(Math.PI*elapsed/.34) : 0), 'bat');
+  g.save(); g.translate(home[0]+batterX,0); g.scale(-stance,1);
+  figure(g, -21, home[1]+2, 1.05, batting, -1.42 + 2.85 * (elapsed < .34 ? Math.sin(Math.PI*elapsed/.34) : 0), 'bat');
+  g.restore();
   let x,y,height,size;
   if (play && progress < 1) {
     x = home[0] + (play.x-home[0])*progress;
@@ -273,7 +280,7 @@ export function baseballField(g, a, bases, pitch, contactAt, play, batting) {
     height = Math.sin(progress*Math.PI) * (27+play.steps*13);
     size = 6-2*progress;
   } else if (pitch >= 0) {
-    x = 306-6*pitch;
+    x = 306-6*pitch + bend*pitch*pitch;
     y = mound[1] + (home[1]-mound[1])*pitch;
     height = 16*(1-Math.min(pitch,1)) + 10*Math.sin(Math.min(1,pitch)*Math.PI) + 8;
     size = 4+2.9*pitch;

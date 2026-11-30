@@ -189,7 +189,7 @@ const ids = process.argv.slice(2).length
               if (i % 2) tap(200, 140);
               else buttons[0].click();
             }
-            if (id === 44 || id === 45) buttons[0].click();
+            if (id === 44 || id === 45) buttons.find(b => b.textContent === '가까운 상대에 발사').click();
             if (id === 46) tap(140, 125);
             window.advanceFrames(
               [32, 35].includes(id) ? 800 : [31, 33, 38].includes(id) ? 360 : 60,

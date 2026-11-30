@@ -5,7 +5,7 @@ const { chromium, webkit } = require('playwright');
 
 const base = process.env.GAME_URL || 'http://127.0.0.1:8088/';
 const capture = process.env.WW_SPORT_CAPTURE;
-const games = [31, 33, 34, 36, 37, 40, 42, 43];
+const games = Array.from({length:16},(_,i)=>31+i);
 const webKit = process.argv.includes('--webkit');
 
 async function checkScores(page) {
@@ -53,6 +53,12 @@ async function play(page, id, viewport) {
     await tap('스윙');
     await advance(19);
     assert.match(await page.locator('#score').innerText(), /1타/);
+  } else if ([32,35,38,41,46].includes(id)) {
+    const box = await png.boundingBox();
+    await page.touchscreen.tap(box.x+box.width*.53,box.y+box.height*.43);
+    await advance(12);
+    if (id === 46) assert.match(await page.locator('#score').innerText(), /19발/);
+    else assert.ok((await page.locator('#status').innerText()).trim());
   } else if (id === 33 || id === 34) {
     const r = await png.boundingBox();
     await page.mouse.move(r.x+r.width*.5,r.y+r.height*.86);
@@ -74,6 +80,13 @@ async function play(page, id, viewport) {
     await tap('시계 킥');
     await advance(webKit ? 160 : 5000);
     assert.match(await page.locator('#score').innerText(), webKit ? /전반 4[0-4]초/ : /후반/);
+  } else if (id === 39) {
+    const guard = page.getByRole('button',{name:'길게 눌러 가드'});
+    await guard.focus(); await page.keyboard.down('Space'); await advance(2);
+    assert.equal(await page.locator('.studio-key.guard').textContent(),'가드 중');
+    await page.keyboard.up('Space'); await tap('펀치');
+  } else if (id === 44 || id === 45) {
+    await tap('곡사'); await advance(50); await tap('직사'); await advance(15);
   } else if (id === 42) {
     const gas = page.getByRole('button',{name:'길게 눌러 가속'});
     const box = await gas.boundingBox();
@@ -132,6 +145,6 @@ async function play(page, id, viewport) {
       await page.close();
     }
     assert.deepEqual(errors,[]);
-    console.log((webKit?'WebKit':'Chromium')+': 51 scores and 8 playable sports in landscape and portrait passed');
+    console.log((webKit?'WebKit':'Chromium')+': 51 scores and 16 playable sports in landscape and portrait passed');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});
