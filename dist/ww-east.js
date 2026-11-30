@@ -361,6 +361,9 @@ register(
         row.append(element('p', 'hana-prompt-title', (p ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점'));
         row.append(element('p', 'hana-prompt-yaku', yakuText(won[p])));
         ui.button(row, v + '점으로 멈추기', () => endRound(p, v), 'primary', 2);
+        // AI: press on with a small score while it still holds cards and the opponent has
+        // little on the table; otherwise take the points (stop weighs 2).
+        const press = !previous[p] && v <= 4 && hand[p].length >= 3 && won[1 - p].length < 8 ? 3 : 0;
         if (hand[p].length)
           ui.button(row, '코이코이 · 계속', () => {
             // A short assertive call: two wood hits and a slap.
@@ -370,7 +373,7 @@ register(
             previous[p] = v;
             prompt = false;
             ui.paint(1 - p);
-          });
+          }, '', press);
         if (!p) ui.status('역 완성! 멈출지 코이코이할지 고르세요');
       }
       if (summary) {

@@ -569,6 +569,8 @@ register(
       options.forEach((t) => faces.set(t.f, (faces.get(t.f) || 0) + 1));
       const pairs = [...faces.values()].filter((n) => n > 1).length;
       ui.score('남은 ' + left.length + '패 · 열린 짝 ' + pairs);
+      // A puzzle for one: the rail names the goal instead of a turn.
+      if (!ui.ended) ui.status('같은 그림의 열린 패 두 장을 고르세요');
       drawn.clear();
       {
         const layout = document.createElement('select');
@@ -778,6 +780,8 @@ for (const [id, spider] of [
             ? '완성 ' + sets + ' / 8'
             : '기초 더미 ' + foundation.reduce((a, b) => a + b, 0) + ' / 52',
         );
+        if (!ui.ended)
+          ui.status(spider ? '같은 무늬로 K부터 A까지 한 줄을 완성하세요' : '무늬별로 A부터 K까지 기초 더미에 쌓으세요');
         // Tray: stock, waste, undo and foundations (completed sets in spider), one slot per column.
         const tray = ui.grid(cols.length, 'sol-tray' + (spider ? ' spider' : ''));
         let stockEl = null;

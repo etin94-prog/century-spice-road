@@ -492,6 +492,30 @@ register(
       }
     });
     const mill = (i) => lines.some((l) => l.includes(i) && l.every((j) => b[j] === b[i]));
+    // AI weight of player q standing on empty node i (left empty by `from` if it moves):
+    // closing a mill, blocking the opponent's, then lines it builds on.
+    function prospect(i, q, from) {
+      const at = (j) => (j === from ? 0 : b[j]);
+      let w = 0;
+      for (const l of lines) {
+        if (!l.includes(i)) continue;
+        const rest = l.filter((j) => j !== i),
+          mine = rest.filter((j) => at(j) === q).length,
+          theirs = rest.filter((j) => at(j) === 3 - q).length;
+        if (mine === 2) w += 20;
+        else if (theirs === 2) w += 12;
+        else if (!theirs) w += mine * 2 + 1;
+      }
+      return w;
+    }
+    // AI weight of taking the opponent's stone at i: break a mill in the making first.
+    function threat(i) {
+      return lines.reduce((w, l) => {
+        if (!l.includes(i)) return w;
+        const others = l.filter((j) => j !== i);
+        return w + (others.every((j) => b[j] !== 3 - b[i]) ? others.filter((j) => b[j] === b[i]).length * 3 : 0);
+      }, 1);
+    }
     let capture = false,
       selected = null,
       quiet = 0;
@@ -509,7 +533,7 @@ register(
       if (!remaining[p - 1] && !capture)
         for (const i of own)
           for (const j of free)
-            if (own.length === 3 || adj.get(i).has(j)) moves.push({ from: i, to: j });
+            if (own.length === 3 || adj.get(i).has(j)) moves.push({ from: i, to: j, weight: prospect(j, p, i) });
       const over = !capture && !remaining[p - 1] && (own.length < 3 || !moves.length);
       function place(j, i) {
         const flying = i !== undefined && own.length === 3;
@@ -624,6 +648,7 @@ register(
                 (legal ? 'legal ' : '') +
                 (capture && legal ? 'capture ' : '') +
                 (v === '●' ? 'black-stone' : v === '○' ? 'white-stone' : 'empty'),
+          legal ? (capture ? threat(i) : prospect(i, p)) : 0,
         );
         if (v === null || legal || ui.turn) return;
         if (capture)

@@ -748,6 +748,30 @@ register(
       Object.values(s).reduce((a, b) => a + b, 0) +
       (range(6).reduce((a, i) => a + (s[i] || 0), 0) >= 63 ? 35 : 0);
     const upper = (s) => range(6).reduce((a, i) => a + (s[i] || 0), 0);
+    // AI: how much it likes writing row i now. An upper row pays off with three of a kind or
+    // better (the bonus); a zero is written where it costs least.
+    const waste = [1, 2, 3, 4, 5, 6, 20, 15, 18, 12, 25, 40];
+    function liking(i) {
+      const v = value(i);
+      if (!v) return -waste[i];
+      return i < 6 ? v + (v >= 3 * (i + 1) ? 12 : -4) : v;
+    }
+    // AI: the dice it keeps before rolling again: a run toward a straight, else its largest set.
+    function keep() {
+      const open = (i) => sheets[1][i] === undefined;
+      for (const run of [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
+        if ((open(10) || (run.length === 4 && open(9))) && run.filter((n) => values.includes(n)).length >= 4) {
+          const kept = new Set();
+          for (const n of run) {
+            const i = values.indexOf(n);
+            if (i >= 0) kept.add(i);
+          }
+          return kept;
+        }
+      const counts = range(6).map((n) => values.filter((v) => v === n + 1).length);
+      const face = range(6).reduce((best, n) => (counts[n] > counts[best] || (counts[n] === counts[best] && n > best) ? n : best), 0);
+      return new Set(range(5).filter((i) => values[i] === face + 1));
+    }
     return () => {
       const p = ui.turn;
       ui.score('나 ' + total(sheets[0]) + '  ·  상대 ' + total(sheets[1]));
@@ -796,7 +820,7 @@ register(
           n,
           open ? () => record(i) : null,
           'score-cell' + (open ? ' open' : '') + (open && !value(i) ? ' zero' : '') + (open && armed === i ? ' armed' : ''),
-          rolls ? value(i) : 0,
+          rolls ? liking(i) : 0,
           n +
             ' · 나 ' +
             (sheets[0][i] ?? (open && !p ? value(i) + '점 가능' : '미기록')) +
@@ -862,6 +886,7 @@ register(
           bar,
           armed >= 0 ? '다시 ' + (3 - rolls) + '회' : '굴리기 ' + (3 - rolls) + '회',
           () => {
+            if (p && rolls) hold = keep();
             values = range(5).map((i) => (hold.has(i) ? values[i] : 1 + random(6)));
             rolls++;
             // The cup rattles, then the dice tumble out and knock onto the felt.
@@ -874,7 +899,8 @@ register(
             ui.paint();
           },
           'primary roll' + (armed >= 0 ? ' again' : ''),
-          rolls ? 1 : 100,
+          // AI: always the first roll; after that roll again unless the best row is already good.
+          !rolls ? 100 : Math.max(...names.map((_, i) => (sheets[1][i] === undefined ? liking(i) : -99))) >= 28 ? -100 : 1000,
         );
       if (armed >= 0)
         ui.button(bar, names[armed] + ' ' + value(armed) + '점 기록', () => record(armed), 'primary record');
@@ -1043,9 +1069,8 @@ register(
             if (open) {
               ui.status(hit === 4 ? '네 개 모두 히트!' : '여덟 번을 다 썼어요');
               ui.later(() => {
-                ui.finish(hit === 4 ? '암호 해독 성공' : '정답　' + answer.map((x) => colors[x]).join(' · '));
-                if (typeof cardAudio !== 'undefined') cardAudio.result(hit === 4 ? 'win' : 'loss');
-                ui.buzz(hit === 4 ? 'win' : 'lose');
+                // The outcome sets the result badge and plays the result sound and haptic.
+                ui.finish(hit === 4 ? '암호 해독 성공' : '정답　' + answer.map((x) => colors[x]).join(' · '), hit === 4 ? 'win' : 'loss');
               }, reveal);
             }
           },

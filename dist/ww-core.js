@@ -113,6 +113,25 @@ export function element(tag, cls, text) {
 // #result holds the message and a 한 판 더 key (ww-table.js starts the next game from it).
 // Its textContent stays the message alone, so modules that read or rewrite the result line
 // (paths, kings, chess) keep working; a module that replaces the children owns the box.
+// In portrait the result floats at the foot of the desk. Where the board or hand reaches down
+// there (a bottom-heavy board, a full hand), it moves up under the status rail instead, so the
+// final position stays readable.
+function placeResult(box, surface) {
+  box.style.removeProperty('top');
+  box.style.removeProperty('bottom');
+  if (box.hidden || getComputedStyle(box).position !== 'absolute') return;
+  const desk = box.offsetParent,
+    rail = document.querySelector('.rail');
+  if (!desk || !rail) return;
+  const r = box.getBoundingClientRect();
+  const low = Math.max(0, ...[...surface.children].map((el) => {
+    const b = el.getBoundingClientRect();
+    return b.height > 4 ? b.bottom : 0;
+  }));
+  if (low <= r.top + 2) return;
+  box.style.top = Math.round(rail.getBoundingClientRect().bottom - desk.getBoundingClientRect().top + 6) + 'px';
+  box.style.bottom = 'auto';
+}
 function resultBox() {
   const box = document.querySelector('#result');
   let text = box.querySelector(':scope > .result-text');
@@ -565,6 +584,7 @@ export function runTable(def, signal) {
       result.textContent = message;
       result.dataset.outcome = kind || 'end';
       result.hidden = false;
+      placeResult(result, board);
       fx(result, 'reveal');
     },
     victor(p) {
@@ -576,6 +596,8 @@ export function runTable(def, signal) {
   result.hidden = true;
   result.textContent = '';
   delete result.dataset.outcome;
+  placeResult(result, board);
+  addEventListener('resize', () => placeResult(result, board), { signal });
   draw = def.start(ui);
   ui.paint();
   return ui;
