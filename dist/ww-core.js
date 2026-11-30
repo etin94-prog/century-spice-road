@@ -110,6 +110,38 @@ export function element(tag, cls, text) {
   if (text !== undefined) el.textContent = text;
   return el;
 }
+// #result holds the message and a 한 판 더 key (ww-table.js starts the next game from it).
+// Its textContent stays the message alone, so modules that read or rewrite the result line
+// (paths, kings, chess) keep working; a module that replaces the children owns the box.
+function resultBox() {
+  const box = document.querySelector('#result');
+  let text = box.querySelector(':scope > .result-text');
+  if (!('wwResult' in box.dataset)) {
+    box.dataset.wwResult = '';
+    const native = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent'),
+      own = () => box.querySelector(':scope > .result-text');
+    Object.defineProperty(box, 'textContent', {
+      configurable: true,
+      get() {
+        const t = own();
+        return t ? t.textContent : native.get.call(box);
+      },
+      set(v) {
+        const t = own();
+        if (t) t.textContent = v;
+        else native.set.call(box, v);
+      },
+    });
+  }
+  if (!text || !box.querySelector(':scope > .result-again')) {
+    text = element('span', 'result-text');
+    const again = element('button', 'result-again', '한 판 더');
+    again.type = 'button';
+    again.setAttribute('aria-label', '한 판 더 · 새 판 시작');
+    box.replaceChildren(text, again);
+  }
+  return box;
+}
 export function runTable(def, signal) {
   const board = document.querySelector('#surface'),
     status = document.querySelector('#status'),
@@ -217,7 +249,7 @@ export function runTable(def, signal) {
     const why = piece.closest('[data-why]')?.dataset.why;
     if (piece.matches('button:enabled') && !why) return;
     if (piece.matches('.void,.gone')) return;
-    if (ended) return reject('이번 판은 끝났어요. 새 판을 눌러 다시 시작하세요.', piece);
+    if (ended) return reject('이번 판은 끝났어요. 한 판 더를 눌러 다시 시작하세요.', piece);
     if (turn !== 0) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', piece);
     if (why) return reject(why, piece);
     if (!piece.closest('.board-grid')) return;
@@ -468,7 +500,9 @@ export function runTable(def, signal) {
         }, 320);
     },
     later,
-    finish(message) {
+    // outcome ('win' | 'loss' | 'draw', for the player) plays the result jingle and haptic and
+    // colours the result; without it the result is a neutral 판 종료.
+    finish(message, outcome) {
       ended = true;
       turn = 0;
       generation++;
@@ -476,21 +510,27 @@ export function runTable(def, signal) {
       board.querySelectorAll('button').forEach((b) => (b.disabled = true));
       board.querySelectorAll('.movable').forEach((b) => b.classList.remove('movable'));
       clearTimeout(pingTimer);
+      const kind = ['win', 'loss', 'draw'].includes(outcome) ? outcome : '';
+      if (kind && !signal.aborted) {
+        audio()?.result(kind);
+        tremor(kind === 'win' ? 'win' : kind === 'loss' ? 'lose' : 'commit');
+      }
       setStatus(message);
-      const result = document.querySelector('#result');
+      const result = resultBox();
       result.textContent = message;
+      result.dataset.outcome = kind || 'end';
       result.hidden = false;
       fx(result, 'reveal');
     },
     victor(p) {
-      audio()?.result(p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
-      tremor(p < 0 ? 'commit' : p === 0 ? 'win' : 'lose');
-      ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리');
+      ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
     },
   };
   score.textContent = '';
-  document.querySelector('#result').hidden = true;
-  document.querySelector('#result').textContent = '';
+  const result = resultBox();
+  result.hidden = true;
+  result.textContent = '';
+  delete result.dataset.outcome;
   draw = def.start(ui);
   ui.paint();
   return ui;

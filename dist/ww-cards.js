@@ -170,10 +170,9 @@ function scoreLine(ui, memo, text) {
   if (memo.score !== undefined && memo.score !== text) ui.fx('#score', 'bump');
   memo.score = text;
 }
-// The result jingle for a ranking that is not a plain win or loss (President, a stalled game).
-function ranking(ui, place, of) {
-  audio()?.result?.(place === 0 ? 'win' : place === of - 1 ? 'loss' : 'draw');
-  ui.buzz(place === 0 ? 'win' : place === of - 1 ? 'lose' : 'commit');
+// The outcome of a ranked finish (President): first wins, last loses, the middle places read as a draw.
+function ranking(place, of) {
+  return place === 0 ? 'win' : place === of - 1 ? 'loss' : 'draw';
 }
 register(
   21,
@@ -435,10 +434,8 @@ register(
             if (got > 1 && !p) ui.buzz('heavy');
             ui.paint(next(p));
             if (stalls >= 4)
-              settle(ui, () => {
-                ui.sfx('buzzer', { gain: 0.7 });
-                ui.finish('교착 · ' + hands.map((h, i) => seats[i] + ' ' + h.length + '장').join(' · '));
-              });
+              // Nobody can move: the round is a draw (its jingle and haptic come with the result).
+              settle(ui, () => ui.finish('교착 · ' + hands.map((h, i) => seats[i] + ' ' + h.length + '장').join(' · '), 'draw'));
           },
           p ? '' : 'primary',
           -10,
@@ -500,8 +497,7 @@ register(
         if (order.length === 3) {
           order.push(range(4).find((s) => !order.includes(s)));
           settle(ui, () => {
-            ranking(ui, order.indexOf(0), 4);
-            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '));
+            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '), ranking(order.indexOf(0), 4));
           });
           return;
         }

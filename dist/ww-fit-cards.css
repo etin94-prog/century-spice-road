@@ -347,7 +347,19 @@ html[data-table="world"] .lane-range {
   html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-table .lane-range { flex: none; width: 3.4em; text-align: right; }
   /* A long hand takes two rows of smaller cards instead of three, so the lanes keep their room. */
   html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface > .sevens-hand:has(> :nth-child(11)) { --hand-card: clamp(42px, 12.2vw, 56px); gap: 6px 5px; }
+  /* 21: after a few draws the hand would take a third row of big cards and push the page down;
+     from 11 cards it takes smaller cards, from 15 three rows of the smallest (still 44 px wide). */
+  html:not(.card-landscape)[data-table="world"] body[data-game="21"] #surface > .lc-hand:has(> :nth-child(11)) { --hand-card: clamp(44px, 12.2vw, 56px); gap: 6px 5px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="21"] #surface > .lc-hand:has(> :nth-child(15)) { --hand-card: 44px; gap: 4px 5px; padding-top: 4px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="21"] .lc-hand:has(> :nth-child(11)) .season-face .mark-word { display: none; }
+  /* The colour choice is four short chips, not a second hand: it no longer pushes the hand off. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="21"] .lc-colors .season-face { width: 74px; height: 50px; aspect-ratio: auto; background-position: center; background-size: cover; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="21"] .lc-colors .season-face::before { margin: auto; white-space: nowrap; }
 }
+/* Centre pips on small cards (memory grid, takoyaki slots, the pig's-tail pile and pen): never
+   under 12 px (ww-table.css prints them at 10 px); the ace keeps its one big pip. */
+html[data-table="world"] body:is([data-game="27"], [data-game="29"], [data-game="30"]) #surface .illustrated .pips:not(.ace) i { font-size: max(12px, calc(var(--card, 56px) * 0.2)); }
+html[data-table="world"] body:is([data-game="27"], [data-game="29"], [data-game="30"]) #surface .illustrated .pips.ace i { font-size: max(16px, calc(var(--card, 56px) * 0.42)); }
 /* Run cards never drop under 12 px (the shared clamp reaches 11 px on narrow views). */
 html[data-table="world"] #surface .sevens-run .run-card { font-size: clamp(12px, 1.8vw, 16px); }
 
@@ -738,11 +750,10 @@ html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game=
   width: min(calc(100% - 24px), 440px);
   margin: 0;
   translate: -50% 0;
-  padding: 10px 14px;
-  border: 2px solid #d9bb7c;
+  /* Colours come from the shared outcome palette (ww-fit-core.css); the plaque keeps its frame. */
+  padding: 6px 6px 6px 12px;
+  border-width: 2px;
   border-radius: 12px;
-  background: linear-gradient(#24584b, #143c33);
-  box-shadow: inset 0 1px #fff3c86b, 0 3px 0 #5d4528, 0 8px 18px #000a;
   font-weight: 700;
   /* Scale and opacity only: the plaque's own translate centres it and must not be animated. */
   animation: ww-card-result 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);

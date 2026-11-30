@@ -68,6 +68,10 @@ body.poker #boardCards .cardPile+.card{margin-left:4px}
 .fanBacks{display:inline-flex;align-items:flex-end;margin:3px 8px 0 0;padding-left:14px;vertical-align:middle}
 .fanBacks .card{--card:20px;margin-left:-14px;transform-origin:50% 130%;rotate:calc(var(--o,0) * 5deg)}
 @media(prefers-reduced-motion:reduce){.handBtn{transition:none}}
+/* Short landscape and the rotated view: Hula's hand title sits beside the cards and the
+   felt closes up, so seats, board, hand and the action bar fit 375 px without scrolling. */
+@media(max-height:420px) and (orientation:landscape){.hula .localSeat{display:flex;align-items:center;gap:8px}.hula .localSeat>div:first-child{max-width:76px}.hula .opponent{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:6px}.hula #boardCards{max-height:58px}}
+@media(orientation:portrait){html.card-landscape body.hula main{gap:3px}html.card-landscape .hula .felt{gap:3px;padding-block:5px}html.card-landscape .hula .opponent{padding:2px 5px}html.card-landscape .hula .opponent .card{--card:25px}html.card-landscape .hula .miniCards{margin:0}html.card-landscape .hula #boardCards{max-height:75px}html.card-landscape body.hula footer{min-height:44px}html.card-landscape .hula .localSeat{display:flex;align-items:center;gap:8px;max-width:100%}html.card-landscape .hula .localSeat>div:first-child{max-width:76px}html.card-landscape .hula #myCards{flex-wrap:nowrap}html.card-landscape .hula .opponent{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;column-gap:6px}html.card-landscape .hula #boardCards{max-height:58px}}
 
 html.card-expanded body.poker main {container:poker-table / size;}
 @media (orientation:portrait) {

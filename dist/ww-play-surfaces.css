@@ -57,21 +57,8 @@ body[data-game="49"] #surface .mahjong-stack .piece {filter:drop-shadow(1px 2px 
     height:min(100%,calc(var(--play-height) - 20px));width:min(100%,max(232px,calc(var(--play-height)*.93)));min-height:0;gap:3px;
   }
   html[data-table="world"] body[data-game="27"] #surface > .memory-grid > .piece {height:100%;min-height:0;width:100%;max-width:100%;aspect-ratio:auto;}
-  html[data-table="world"] body[data-game="30"] #surface > .ring-cards.tiles {
-    position:relative;display:block;height:var(--play-height);container-type:inline-size;
-    background:radial-gradient(ellipse at center,#29593c55 47%,#94b28855 48%,transparent 49%);}
-  html[data-table="world"] body[data-game="30"] .ring-cards > .card-back {
-    display:grid;place-items:center;position:absolute;left:var(--oval-x);top:var(--oval-y);
-    width:3.55%;height:22%;translate:-50% -50%;transform:rotate(var(--tangent));border-radius:4px;}
-  html[data-table="world"] body[data-game="30"] .ring-cards > .card-back::before {
-    width:164%;height:100%;max-width:none;justify-self:center;pointer-events:none;
-    box-shadow:1px 1px #f1dfba,2px 2px 3px #17261f;}
-  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-center,
-  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-pen-strip {
-    position:absolute;top:29%;height:42%;padding:1px;justify-content:center;z-index:1;
-  }
-  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-center {left:18%;width:37%;}
-  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-pen-strip {left:56%;width:25%;}
+  /* 30: the backs keep the two-ring 12x5 grid of ww-fit-cards.css here too. On a 52-card oval each back
+     was 23x58px with no gap; a grid cell is about 50px square with a 3px gutter, a full thumb. */
   html[data-table="world"] body[data-game="30"] .ring-draw {padding:3px 6px;min-width:68px;}
 }
 @media (orientation:portrait) {

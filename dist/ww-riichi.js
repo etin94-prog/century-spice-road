@@ -233,11 +233,9 @@ register(
         rank = result.rank.slice();
         choices = [];
         ui.paint();
-        // The end jingle by rank: first wins, last loses, the middle places are a draw.
+        // The end jingle and colour by rank: first wins, last loses, the middle places are a draw.
         const place = result.rank[0];
-        if (typeof cardAudio !== 'undefined') cardAudio.result(place === 1 ? 'win' : place === 4 ? 'loss' : 'draw');
-        ui.buzz(place === 1 ? 'win' : place === 4 ? 'lose' : 'commit');
-        ui.finish('내 순위 ' + place + '위 · ' + result.defen[0] + '점');
+        ui.finish('내 순위 ' + place + '위 · ' + result.defen[0] + '점', place === 1 ? 'win' : place === 4 ? 'loss' : 'draw');
       },
       Mahjong.rule({ 場数: 1 }),
     );

@@ -147,6 +147,8 @@ register(
         ui.paint(0);
         ui.victor(total[0] === total[1] ? -1 : total[0] > total[1] ? 0 : 1);
         const result = document.querySelector('#result');
+        // Portrait floats the result just above my seat (ww-fit-chess.css), so it needs the seat's height.
+        result.style.setProperty('--hana-seat', (ui.board.querySelector('.hana-seat.mine')?.offsetHeight || 48) + 'px');
         result.textContent = '3월 합계 ' + total[0] + ' : ' + total[1] + ' · ' + result.textContent;
       } else {
         // Points count up as coin ticks; a won round rings, a lost one falls, a draw is a buzzer.
@@ -372,7 +374,7 @@ register(
         if (!p) ui.status('역 완성! 멈출지 코이코이할지 고르세요');
       }
       if (summary) {
-        const row = element('div', 'row hana-prompt hana-summary'),
+        const row = element('div', 'row hana-prompt hana-summary' + (round === 3 ? ' final' : '')),
           s = summary;
         ui.board.append(row);
         row.append(

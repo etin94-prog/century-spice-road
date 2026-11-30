@@ -68,22 +68,93 @@ function finished(){
 }
 const tally=p=>poker?p.chips-p.buyin:p.wins;
 function changed(){
-  selected=[];mirror();absorb();renderCardMove(render);
+  selected=[];mirror();absorb();renderCardMove(render);stagger('.tableLanding');
   try{const text=JSON.stringify(game);localStorage.setItem(key,text);lastSaved=text;}catch{$('msg').textContent+=' · 기기 저장 불가';}
 }
+let raiseRun=0,meldRun=0,refusal;
+const buzz=name=>cardAudio.buzz?.(name);
+// One sound per event. My moves play at full level; an AI seat plays at about 0.6,
+// panned toward where it sits. Raises in one street and melds in one turn climb in pitch.
+function seatSound(seat){
+  const n=game.players.length;
+  return seat?{gain:.6,pan:n>2?-.5+(seat-1)/(n-2):0}:{gain:1};
+}
 function commit(action,event){
-  const previousBoard = poker ? game.board.length : 0;
-  if (!engine.play(game,action)) return;
+  const seat=game.turn,level=seatSound(seat),board=poker?game.board.length:0,street=game.street;
+  if (!engine.play(game,action)) {
+    if (!seat) refuse(poker?'지금은 그 베팅을 할 수 없습니다.':action.kind==='meld'?'등록할 수 없는 조합입니다.':'규칙상 그 수는 둘 수 없습니다.');
+    return;
+  }
+  const kind=poker?action:action.kind,mine=!seat;
   if (poker) {
-    if (game.board.length > previousBoard) cardAudio.cue('deal', game.board.length - previousBoard);
-    else if (action === 'call' || action === 'raise') cardAudio.cue('chip');
-  } else if (action.kind === 'draw') cardAudio.cue('deal');
-  else if (action.kind !== 'stop') cardAudio.cue('land');
+    const p=game.players[seat],added=game.board.length-board;
+    if (game.street!==street) raiseRun=0;
+    if (added) cardAudio.cue(added>=3?'deal':'flick',{count:added>=3?added:1});
+    else if (game.phase==='result' && game.showdown) cardAudio.cue('flick',{gain:.9});
+    else if (kind==='fold') cardAudio.cue('slide',level);
+    else if (!p.chips) cardAudio.cue('coins',{...level,gain:level.gain*1.3});
+    else if (kind==='raise') { raiseRun++; cardAudio.cue('chip',{...level,count:2,pitch:Math.min(raiseRun-1,4)*2}); }
+    else if (kind==='call') cardAudio.cue('chip',level);
+    else cardAudio.cue('knock',{...level,gain:level.gain*.8});
+    if (mine && (kind==='raise' || !p.chips && kind!=='fold')) buzz('heavy'); else confirmCardTouch(event);
+  } else {
+    if (game.phase==='result' && game.reason==='훌라') cardAudio.cue('crown',{...level,gain:mine?1.1:.75});
+    else if (kind==='draw') cardAudio.cue('slide',level);
+    else if (kind==='thanks') cardAudio.cue('bell',{...level,gain:level.gain*1.2});
+    else if (kind==='meld' || kind==='attach') { meldRun++; cardAudio.cue(kind==='meld'?'chime':'line',{...level,pitch:Math.min(meldRun-1,4)*2}); }
+    else if (kind==='stop') cardAudio.cue('whistle',level);
+    else cardAudio.cue('slap',level);
+    if (kind==='discard' || kind==='draw') meldRun=0;
+    if (mine && ['thanks','meld','attach'].includes(kind)) buzz('capture'); else confirmCardTouch(event);
+  }
   if (game.phase === 'result') announceResult();
-  confirmCardTouch(event);
   changed();
 }
+// Cards that land together arrive one after another, 50 ms apart.
+const stagger=sel=>document.querySelectorAll(sel).forEach((el,i)=>{if(i){el.style.animationDelay=Math.min(i,4)*50+'ms';el.style.animationFillMode='backwards';}});
+// A refused tap says why in the status line, with the refusal sound and pulse.
+function refuse(text,el){
+  const msg=$('msg'),prev=msg.textContent;
+  msg.textContent=text;msg.dataset.refused='';
+  cardAudio.cue('deny');buzz('refuse');
+  if(el){el.classList.remove('tableRefused');void el.offsetWidth;el.classList.add('tableRefused');}
+  clearTimeout(refusal);refusal=setTimeout(()=>{delete msg.dataset.refused;if(msg.textContent===text)msg.textContent=prev;},2400);
+}
+// Why a greyed-out control or card cannot be used right now.
+function whyDisabled(el){
+  if(!game||game.phase==='result')return '';
+  if(game.turn!==0)return CardTable.seat(game.turn)+' 차례입니다. 잠시 기다려 주세요.';
+  if(el.dataset.id!==undefined)return game.phase==='draw'?'먼저 더미에서 한 장 받거나 땡큐를 하세요.':'';
+  if(el.dataset.act==='meld')return '같은 숫자 3장, 무늬 연속 3장, 또는 7 한 장만 등록됩니다.';
+  if(el.dataset.act==='discard')return selected.length?'버릴 카드는 한 장만 고르세요. 지금 '+selected.length+'장입니다.':'버릴 카드 한 장을 먼저 고르세요.';
+  return '';
+}
+let downAt=null;
+document.addEventListener('pointerdown',e=>{downAt=[e.clientX,e.clientY];},true);
+document.addEventListener('pointerup',e=>{
+  const el=e.isTrusted&&e.target.closest?.('button:disabled');
+  if(!el||!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>8)return;
+  const text=whyDisabled(el);if(text)refuse(text,el);
+},true);
+const shown=new Map();
+function bump(list){
+  for(const [k,el] of list){
+    if(!el)continue;const v=el.textContent;
+    if(shown.has(k)&&shown.get(k)!==v&&v){el.classList.remove('tableBump');void el.offsetWidth;el.classList.add('tableBump');}
+    shown.set(k,v);
+  }
+}
+function winners(){
+  if(game.phase!=='result')return [];
+  return poker?game.report.filter(r=>r.n>0).map(r=>r.id):game.winners;
+}
 function announceResult(){
+  const result=outcomeOf();
+  if (poker && winners().includes(0)) cardAudio.cue('coins',{delay:.2});
+  cardAudio.result(result);
+  if (result!=='draw') buzz(result==='win'?'win':'lose');
+}
+function outcomeOf(){
   let outcome;
   if (!poker && !finished()) {
     outcome = !game.winners.includes(0) ? 'loss' : game.winners.length === 1 ? 'win' : 'draw';
@@ -99,12 +170,13 @@ function announceResult(){
       outcome = scores[0] > rival ? 'win' : scores[0] < rival ? 'loss' : 'draw';
     }
   }
-  cardAudio.result(outcome);
+  return outcome;
 }
 function resultSummary(){
   if(!poker)return game.reason+' · '+game.winners.map(CardTable.seat).join(' / ')+' 승리';
   const sums=game.players.map((_,i)=>game.report.filter(r=>r.id===i).reduce((n,r)=>n+r.n,0));
-  return sums.flatMap((n,i)=>n?[CardTable.seat(i)+' '+n+'칩 수령']:[]).join(' · ');
+  // At a showdown the winning hand is named with the chips it took.
+  return sums.flatMap((n,i)=>n?[CardTable.seat(i)+' '+n+'칩 수령'+(game.showdown?' · '+Poker.evaluate([...game.players[i].cards,...game.board]).category:'')]:[]).join(' · ');
 }
 function schedule(){
   clearTimeout(timer);
@@ -113,18 +185,22 @@ function schedule(){
 function render(){
   const g=game,end=g.phase==='result',mine=g.players[0],local=!end&&g.turn===0;
   $('name').textContent=title;$('balance').textContent=poker?'내 칩 '+mine.chips:'내 승수 '+mine.wins;
-  $('round').textContent='ROUND '+g.round+(g.limit?' / '+g.limit:' · 무제한');$('msg').textContent=end?resultSummary():poker?CardTable.seat(g.turn)+' 차례':g.last||'내 차례에 카드를 받으세요.';
+  $('round').textContent='ROUND '+g.round+(g.limit?' / '+g.limit:' · 무제한');$('msg').textContent=end?resultSummary():poker?CardTable.seat(g.turn)+' 차례':local&&g.phase==='arrange'?'등록·붙이기를 하거나 한 장을 골라 버리세요.':(g.last?g.last+(local?' · ':''):'')+(local?'내 차례 · 한 장 받으세요.':'');
+  clearTimeout(refusal);delete $('msg').dataset.refused;
+  const won=winners();
   $('opponents').innerHTML=g.players.slice(1).map((p,j)=>{
     const i=j+1,visible=end&&(!poker||g.showdown)&&!p.fold;
-    return '<div class="opponent '+(!end&&g.turn===i?'active':'')+'"><b>'+CardTable.seat(i)+(poker&&g.button===i?' · D':'')+'</b><div class="miniCards">'+(visible?showCards(p.cards):poker?p.cards.map(()=>card(null,false,'상대 홀 카드')).join(''):'<span class="fanBacks" aria-hidden="true">'+Array.from({length:Math.min(p.cards.length,7)},(_,k,n=Math.min(p.cards.length,7))=>'<span class="card back" style="--o:'+(k-(n-1)/2)+'"></span>').join('')+'</span>손패 '+p.cards.length+'장')+'</div><small>'+(poker?p.chips+'칩 · '+(p.last||'대기')+(visible?' · '+Poker.evaluate([...p.cards,...g.board]).category:''):end?Hula.points(p.cards)+'점':p.open?'등록함':'미등록')+'</small></div>';
+    return '<div class="opponent '+(!end&&g.turn===i?'active':'')+(won.includes(i)?' winner':'')+'"><b>'+CardTable.seat(i)+(poker&&g.button===i?' · D':'')+'</b><div class="miniCards">'+(visible?showCards(p.cards):poker?p.cards.map(()=>card(null,false,'상대 홀 카드')).join(''):'<span class="fanBacks" aria-hidden="true">'+Array.from({length:Math.min(p.cards.length,7)},(_,k,n=Math.min(p.cards.length,7))=>'<span class="card back" style="--o:'+(k-(n-1)/2)+'"></span>').join('')+'</span>손패 '+p.cards.length+'장')+'</div><small>'+(poker?p.chips+'칩 · '+(p.last||'대기')+(visible?' · '+Poker.evaluate([...p.cards,...g.board]).category:''):end?Hula.points(p.cards)+'점':p.open?'등록함':'미등록')+'</small></div>';
   }).join('');
   document.querySelector('.localSeat').classList.toggle('active',local);
+  document.querySelector('.localSeat').classList.toggle('winner',won.includes(0));
   if(poker){
     $('street').textContent=end?(g.showdown?'쇼다운':'핸드 종료'):Poker.streets[g.street];
     $('pot').textContent='팟 '+g.players.reduce((s,p)=>s+p.paid,0)+'칩';
     $('boardCards').innerHTML=cardPile(g.deck.length,'덱')+showCards(g.board)+'<span class="slot" aria-hidden="true"></span>'.repeat(5-g.board.length);
     $('myCards').innerHTML=showCards(mine.cards);$('handScore').textContent=(g.button===0?'D · ':'')+(mine.fold?'폴드':g.board.length?Poker.evaluate([...mine.cards,...g.board]).category:'');
-    $('controls').innerHTML=local?Poker.actions(g).map(a=>btn(a,{fold:'폴드',call:'콜 '+Math.min(mine.chips,g.price-mine.bet),check:'체크',raise:(g.price?'레이즈':'베트')+' +'+Poker.unit(g)}[a],true,a==='check'||a==='call')).join(''):'';
+    // Fold is drawn first, apart from call and raise (CSS spaces it off).
+    $('controls').innerHTML=local?Poker.actions(g).sort((a,b)=>(b==='fold')-(a==='fold')).map(a=>btn(a,{fold:'폴드',call:'콜 '+Math.min(mine.chips,g.price-mine.bet),check:'체크',raise:(g.price?'레이즈':'베트')+' +'+Poker.unit(g)}[a],true,a==='check'||a==='call')).join(''):'';
   }else{
     $('street').textContent=end?g.reason:CardTable.seat(g.turn)+(g.phase==='draw'?' · 받기':' · 등록 / 버리기');
     $('pot').textContent='더미 '+g.deck.length+'장';
@@ -148,7 +224,10 @@ function render(){
       }).join(' / ');
     }
     $('controls').innerHTML=(finished()?'':btn('setup','설정'))+btn('next',finished()?'새 테이블':'다음 판',true,true);
-  }
+    const result=outcomeOf();
+    $('msg').textContent={win:'승리',loss:'패배',draw:'무승부'}[result]+' · '+$('msg').textContent;$('msg').dataset.outcome=result;
+  }else delete $('msg').dataset.outcome;
+  bump([['stack',$('balance')],['pot',$('pot')],...[...document.querySelectorAll('.opponent small')].map((el,i)=>['seat'+i,el])]);
   schedule();
 }
 document.addEventListener('click',e=>{

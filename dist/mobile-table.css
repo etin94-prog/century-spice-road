@@ -149,6 +149,7 @@
 }
 
 dialog .setupBack {
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -246,3 +247,65 @@ dialog .setupBack {
 }
 
 .boardRefusal:empty { display: none; }
+
+/* Card tables: the action bar always sits above the felt. When a tall hand or bet area
+   overflows the felt (the rotated view), the felt (positioned, isolated) used to paint
+   over the footer and swallow taps on 딜 and the other actions. */
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > footer {
+  position: relative;
+  z-index: 3;
+}
+
+/* Short landscape and the rotated view (667 px wide): one toolbar row, with the title
+   giving way, so the table keeps the height a second row of buttons would take. */
+@media (orientation: landscape) and (max-height: 550px) {
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header { flex-wrap: nowrap; gap: 5px; }
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; }
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header :is(button, .balance) { flex: none; padding-inline: 7px; }
+}
+html.card-landscape:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header { flex-wrap: nowrap; gap: 5px; }
+html.card-landscape:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header h1 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 20px; }
+html.card-landscape:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header :is(button, .balance) { flex: none; padding-inline: 7px; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header button {
+  white-space: nowrap;
+}
+
+/* The status line keeps Korean words whole, says why a tap was refused, and colours
+   the outcome of a finished hand: gold for a win, rose for a loss, plain for a draw. */
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(#message, #msg) { word-break: keep-all; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(#message, #msg)[data-refused] { color: #ffc38f; font-weight: 700; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(#message, #msg)[data-outcome="win"] { color: #ffe08a; font-weight: 700; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(#message, #msg)[data-outcome="loss"] { color: #ffb2a6; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(#message, #msg)[data-outcome="draw"] { color: #e8e2cf; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) :is(.opponent, .localSeat, .hand).winner {
+  outline: 2px solid #ffd677;
+  background: #5b4a1d8c;
+}
+[data-table="blackjack"] :is(.handTitle, .handMeta) small { font-size: 12px; }
+[data-table="blackjack"] .rail { font-size: 12px; }
+
+/* 진동 on/off in the sound dialog: a full-width row with a 44 px target. */
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) #cardAudioDialog .card-audio-switch { align-items: center; min-height: 44px; }
+:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) #cardAudioDialog .card-audio-switch input {
+  grid-column: auto;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  accent-color: #e4c98c;
+}
+
+/* Hold'em: fold stands apart from call and raise, so a hurried thumb does not fold. */
+.poker #controls [data-act="fold"] { margin-inline-end: 18px; }
+@media (orientation: portrait) and (max-width: 620px) {
+  .poker #controls [data-act="fold"] { margin-inline-end: auto; }
+}
+
+/* A changed count, score or stack gives a small hop; a refused button a short shake.
+   Transform only, under 240 ms, and none at all with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .tableBump { animation: tableBump 200ms cubic-bezier(.2,.8,.35,1); }
+  :is(#handScore, .balance b).tableBump { display: inline-block; }
+  .tableRefused { animation: tableNudge 200ms ease-out; }
+  @keyframes tableBump { 40% { transform: translateY(-3px) scale(1.12); } }
+  @keyframes tableNudge { 25% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
+}

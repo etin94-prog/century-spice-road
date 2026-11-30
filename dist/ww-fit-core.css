@@ -181,13 +181,118 @@ html[data-table="world"] #score {
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+/* Result: an outcome badge, the message and a 한 판 더 key under the thumb (ww-core.js builds
+   it; data-outcome is win, loss, draw or end). Win is gold, loss is slate, draw is teal and a
+   plain end keeps the table green. */
 html[data-table="world"] #result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
   margin: 8px 0 0;
-  text-align: center;
+  padding: 6px 6px 6px 10px;
+  text-align: left;
   font-size: 17px;
+  line-height: 1.25;
   border: 1px solid #c9ad74;
   background: linear-gradient(#1d4a3fee, #123a31ee);
   box-shadow: inset 0 1px #fff3c84a, 0 3px 8px #0007;
+  --badge: "◆";
+  --badge-ink: #1d3a30;
+  --badge-bg: #e8d4a4;
+}
+html[data-table="world"] #result[hidden] { display: none; }
+html[data-table="world"] #result::before {
+  content: var(--badge);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font: 800 17px/1 system-ui, sans-serif;
+  color: var(--badge-ink);
+  background: var(--badge-bg);
+  box-shadow: inset 0 -2px #0003, 0 1px 3px #0006;
+}
+html[data-table="world"] #result:not(:has(> .result-text))::before { content: none; display: none; }
+html[data-table="world"] #result > .result-text { flex: 1 1 8em; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+html[data-table="world"] #result > .result-again {
+  flex: 1 0 auto;
+  max-width: 100%;
+  min-width: 96px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid #8f6a32;
+  border-radius: 10px;
+  font: 800 17px/1 system-ui, sans-serif;
+  color: #2c2214;
+  background: linear-gradient(#f6e5bf, #d8b97f 55%, #c39d5f);
+  box-shadow: inset 0 1px #fffaf0, inset 0 -2px #9e7a43, 0 3px 4px #0008;
+}
+@media (min-width: 330px) {
+  html[data-table="world"] #result > .result-again { flex-grow: 0; }
+}
+html[data-table="world"] #result > .result-again[data-table-pressed] { translate: 0 1px; filter: brightness(1.08); }
+html[data-table="world"] #result[data-outcome="win"] {
+  color: #2a1d10;
+  border-color: #fff1c4;
+  background: linear-gradient(#f8dc93, #e9bd5c);
+  box-shadow: inset 0 1px #fff6d6, 0 0 0 2px #f3cf7a59, 0 4px 12px #0008;
+  --badge: "★";
+  --badge-ink: #fff3c8;
+  --badge-bg: #8a5a12;
+}
+html[data-table="world"] #result[data-outcome="win"] > .result-again {
+  color: #ffe9b0;
+  border-color: #0d2a24;
+  background: linear-gradient(#2a6152, #173f35);
+  box-shadow: inset 0 1px #ffffff30, 0 3px 4px #0007;
+}
+html[data-table="world"] #result[data-outcome="loss"] {
+  color: #dfe5ee;
+  border-color: #7d8a9b;
+  background: linear-gradient(#36404dee, #242b35ee);
+  --badge: "▼";
+  --badge-ink: #dfe5ee;
+  --badge-bg: #59667a;
+}
+html[data-table="world"] #result[data-outcome="draw"] {
+  color: #e6f3ee;
+  border-color: #8cbcb0;
+  background: linear-gradient(#2b5a63ee, #1b3f47ee);
+  --badge: "=";
+  --badge-ink: #12323a;
+  --badge-bg: #a9d6cc;
+}
+/* Each outcome lands its own way: a win pops, a loss sinks, a draw and a plain end settle. */
+html[data-table="world"] #result.fx-reveal[data-outcome="win"]::before { animation: ww-fx-pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) 0.04s backwards; }
+html[data-table="world"] #result.fx-reveal[data-outcome="loss"]::before { animation: ww-result-sink 0.24s ease-out backwards; }
+html[data-table="world"] #result.fx-reveal[data-outcome="draw"]::before { animation: ww-fx-flip 0.22s ease-out backwards; }
+@keyframes ww-result-sink {
+  0% { translate: 0 -10px; opacity: 0; }
+}
+/* The result floats over the foot of the table instead of pushing the board up. Canvas tables
+   and the puzzle tables (47-49) keep their own result layouts; group files may still place it. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] .desk { position: relative; }
+  html:not(.card-landscape)[data-table="world"] body:where(:not([data-game="47"], [data-game="48"], [data-game="49"])) :where(.desk:not(:has(> #surface > .arena))) > #result {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 6;
+    margin: 0;
+  }
+}
+/* The status line has said its last word: once the result shows, the rail reads 판 종료 and the
+   result carries the message (1, 3 and 5 fold the result into the rail in landscape instead). */
+html[data-table="world"] :where(.desk:has(> #result:not([hidden])):not(:has(> #surface.arcade.is-over))) #status:not(.is-rejected) { font-size: 0; }
+html[data-table="world"] :where(.desk:has(> #result:not([hidden])):not(:has(> #surface.arcade.is-over))) #status:not(.is-rejected)::after {
+  content: "판 종료";
+  font-size: 15px;
+  font-weight: 650;
+  color: #f0e2c0b3;
 }
 
 /* Shared board-state language. Modules reuse these classes on .board-grid .cell (and on any
@@ -275,6 +380,8 @@ html[data-table="world"] .fx-flip { animation: ww-fx-flip 0.22s ease-out var(--f
 html[data-table="world"] .fx-slide { animation: ww-fx-slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
 html[data-table="world"] .fx-shake { animation: ww-fx-shake 0.22s ease-out var(--fx-delay, 0s); }
 html[data-table="world"] .fx-bump { animation: ww-fx-bump 0.22s ease-out var(--fx-delay, 0s); }
+/* The score sits against the right edge: it swells leftward, never past the screen. */
+html[data-table="world"] #score.fx-bump { transform-origin: 100% 50%; }
 html[data-table="world"] .fx-reveal { animation: ww-fx-reveal 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 /* On a board the square stays where it is; only the piece, drawn by ::before, moves. */
 html[data-table="world"] .board-grid .cell:is(.fx-land, .fx-pop, .fx-flip, .fx-slide) { animation: none; }
@@ -367,4 +474,10 @@ html[data-table="world"] #cardAudioDialog .card-audio-switch input {
   html[data-table="world"] .rail { height: auto; min-height: 30px; max-height: 44px; margin-bottom: 4px; padding-bottom: 2px; }
   html[data-table="world"] #status { font-size: 15px; padding-block: 2px; }
   html[data-table="world"] #score { font-size: 13px; }
+  /* A compact result: one 44 px row where it has the width. */
+  html[data-table="world"] #result { gap: 4px 8px; padding: 2px 3px 2px 8px; font-size: 15px; }
+  html[data-table="world"] #result::before { width: 26px; height: 26px; font-size: 15px; }
+  html[data-table="world"] #result > .result-again { min-width: 88px; min-height: 44px; font-size: 15px; }
+  html[data-table="world"] body:is([data-game="1"], [data-game="3"], [data-game="5"]) .desk #status:not(.is-rejected) { font-size: 15px; }
+  html[data-table="world"] body:is([data-game="1"], [data-game="3"], [data-game="5"]) .desk #status::after { content: none; }
 }

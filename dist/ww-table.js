@@ -49,6 +49,13 @@ if (!entry) {
     start();
     sfx('confirm');
   };
+  // 한 판 더 in the result: the game is over, so nothing is lost and no confirmation is asked.
+  document.querySelector('#result').addEventListener('click', (e) => {
+    if (!e.target.closest?.('.result-again')) return;
+    start();
+    sfx('confirm');
+    buzz('tap');
+  });
   // The frame's own keys (header, dock, dialogs) answer a tap like everything on the table does.
   document.addEventListener('click', (e) => {
     const key = e.target.closest?.('main > header :is(button, a), .dock button, dialog button');
