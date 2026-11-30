@@ -201,11 +201,16 @@ export function tennis(a) {
         a.sfx('bounce', { gain: f.from ? .9 : .65 });
         a.burst(bounce.x, bounce.y, { color: '#e9c9a0', count: 5, speed: 40, life: .3, size: 1.6, angle: -Math.PI / 2, spread: 2.2 });
       }
+      if (t >= 1.15) {
+        bounce=sample(1.15); bounceAt=a.time;
+        a.sfx('bounce',{gain:.5});
+        return point(f.from);
+      }
       const contact = receiver === 0 ? 1-nearDepth : 1;
-      if (t < contact) return;
-      const offset = f.x + (f.to-f.x)*contact - players[receiver];
-      if (receiver === 0 && (a.time-swingAt[0] > .32 || offset*direction < -.09)) return point(f.from);
-      if (Math.abs(offset) > .255) return point(f.from);
+      if (t<contact-.045 || t>contact+.065) return;
+      const offset = f.x+(f.to-f.x)*t-players[receiver];
+      if (receiver===0 && (a.time-swingAt[0]>.26 || offset*direction<-.09)) return;
+      if (Math.abs(offset)>.255) return;
       const target = receiver ? .93 * Math.sin(rallies * 2.26 + score[0] * .9) :
         clamp(offset * 4.4 - players[0] * .42, -.98, .98);
       send(receiver, target, receiver === 0 && lob);
@@ -224,7 +229,7 @@ export function tennis(a) {
       player(g, 1);
       let pos, floor, depth;
       if (flight) {
-        const f = flight, t = Math.min(1, f.age / f.duration);
+        const f = flight, t = Math.min(1.15, f.age / f.duration);
         depth = f.z + (f.endZ-f.z) * t;
         floor = court(f.x + (f.to - f.x) * t, depth);
         pos = sample(t);

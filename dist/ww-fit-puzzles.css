@@ -836,3 +836,25 @@ html[data-table="world"] body[data-game="50"] .sol-empty::before {
   html[data-table="world"] body[data-game="50"] .sol-tray .whole-card :is(.pips, .center) { display: none; }
   html[data-table="world"] body[data-game="50"] .sol-tray .whole-card .sol-big { display: block; }
 }
+
+body[data-game="48"] #surface .animal-board {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
+  aspect-ratio:4/3;width:min(100%,calc((var(--play-height, 70dvh) - 55px)*1.333));align-self:center;
+  padding:5px;gap:2px;border:3px ridge #895a37;background:#3d2718;touch-action:none;
+}
+.animal-tile {position:relative;min-width:0;min-height:0;padding:0;border:0;border-radius:4px;
+  background:linear-gradient(#f0c38477,#ca945477),var(--maple) center/cover;box-shadow:inset 0 1px #ffe0ad,inset 0 -2px #967046;}
+.animal-tile.open {background:#332519;box-shadow:inset 0 2px 4px #20160e;}
+.animal-tile.movable-tile {outline:2px solid #f1bb55;outline-offset:-2px;}
+.animal-tile canvas {display:block;width:100%;height:100%;pointer-events:none;}
+
+body[data-game='47'] .gem4 { background:radial-gradient(circle at 32% 24%,#fff,#75a7fd 28%,#3156a2 65%,#142348);color:#fff; }
+
+html[data-table="world"] body[data-game="49"] .mahjong-stack .layer-2 {z-index:3;transform:translate(-20%,-25%);box-shadow:0 4px #d9ccaa,0 8px #719480,2px 12px 6px #24312780;}
+body[data-game="49"] #surface > select {min-height:36px;align-self:center;max-width:100%;}
+@media (orientation:landscape) {
+  html[data-table="world"] body[data-game="49"] #surface .mahjong-stack {max-width:min(100%,calc((var(--play-height) - 45px)*1.47));}
+}
+
+.sixball-next {position:relative;}
+.sixball-next .drop-clock {position:absolute;left:8%;bottom:1px;width:84%;height:4px;accent-color:#e8bd63;pointer-events:none;}

@@ -592,7 +592,7 @@ sport(
       if (chargeAt === null) {
         target = {...pt}; chargeAt = a.time; gauge.value = a.power = 0;
         shotKey.textContent = '스윙'; clubKey.disabled = true;
-        a.status('원하는 힘에서 스윙을 누르세요'); return false;
+        a.status('조준점은 75% 힘 · 더 세게 치면 지나갑니다'); return false;
       }
       chargeAt = null; shotKey.textContent = '스윙 준비'; clubKey.disabled = false;
       return hit(target);
@@ -600,7 +600,9 @@ sport(
     function plan(pt) {
       const dx = pt.x-b.x, dy = pt.y-b.y, distance = Math.hypot(dx,dy);
       const putt = club() === '퍼터';
-      const reach = Math.min(distance, (putt ? 110 : inSand() ? 295 : clubIndex === 0 ? 615 : 410) * a.power);
+      // The aim mark denotes a three-quarter shot; a harder stroke can run past it.
+      const limit = putt ? 110 : inSand() ? 295 : clubIndex === 0 ? 615 : 410;
+      const reach = Math.min(limit, distance / .75) * a.power;
       const carry = putt ? 0 : .86;
       const duration = putt ? 0 : .47 + reach/690;
       const ratio = reach / Math.max(1,distance);
@@ -1915,6 +1917,11 @@ sport(
       a.seq('ice', clamp(Math.round(2 + power * 6), 3, 8), { step: 0.42, fall: 0.8, gain: (0.55 + power * 0.45) * soft, delay: 0.05 });
       if (!turn) a.buzz(power > 0.85 ? 'heavy' : 'commit');
     }
+    let assist=false;
+    const assistKey=a.button('목표 거리',()=>{
+      assist=!assist; assistKey.setAttribute('aria-pressed',String(assist));
+    });
+    assistKey.setAttribute('aria-pressed','false');
     const shotRock = () =>
       stones
         .slice()
@@ -2058,6 +2065,15 @@ sport(
             if(!j)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);
           }
           g.closePath();g.fillStyle=c;g.fill();
+        }
+        if(assist && leader && !busy) {
+          const radius=dist(leader,target);
+          g.strokeStyle='#237c4b';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();
+          for(let j=0;j<=64;j++){
+            const angle=j*Math.PI/32,pt=camera.project(target.x+radius*Math.cos(angle),target.y+radius*Math.sin(angle));
+            if(j)g.lineTo(pt.x,pt.y);else g.moveTo(pt.x,pt.y);
+          }
+          g.stroke();g.setLineDash([]);
         }
         if(!turn && !busy && !v.ended) {
           const from=camera.project(65,180);

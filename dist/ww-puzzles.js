@@ -28,7 +28,7 @@ function why(ui, el, message) {
 }
 register(
   47,
-  '세 구슬의 색을 회전하고 떨어뜨릴 열을 고르세요. 같은 색 여섯 개를 연결하면 사라집니다. 직선·삼각형·고리를 완성하면 상대 필드에 구슬을 보냅니다. 먼저 넘치는 쪽이 패배합니다.',
+  '상대와 동시에 진행합니다. 세 구슬을 돌려 떨어뜨릴 열을 고르세요. 시간이 차면 현재 열에 떨어집니다. 같은 색 여섯 개를 연결하면 사라집니다. 직선·삼각형·고리를 완성하면 상대 필드에 구슬을 보냅니다. 먼저 넘치는 쪽이 패배합니다.',
   (ui) => {
     const w = 7,
       h = 10,
@@ -41,10 +41,16 @@ register(
         [1, -1],
         [-1, 1],
       ],
-      symbols = ['●', '◆', '▲', '■'],
+      symbols = ['●', '◆', '▲', '■', '★'],
       scores = [0, 0];
-    let balls = range(3).map(() => random(4)),
-      inverted = false;
+    const queue = [], draws = [0, 0];
+    function nextPiece(p) {
+      const index = draws[p]++;
+      if (!queue[index]) queue[index] = range(3).map(() => random(5));
+      return queue[index].slice();
+    }
+    const pieces = [nextPiece(0),nextPiece(1)];
+    let balls = pieces[0], inverted = false;
     function slot(b, x) {
       for (let y = h - 1; y >= 0; y--) if (b[y * w + x] < 0) return y * w + x;
       return -1;
@@ -133,7 +139,7 @@ register(
         }
       return [remove.length, attack, removed];
     }
-    const glow = ['#f4f1e8', '#ff6a5c', '#ffd25e', '#6fe08a'];
+    const glow = ['#f4f1e8', '#ff6a5c', '#ffd25e', '#6fe08a', '#8eb8ff'];
     // One drop, heard: three marbles land, each chain sparks a step higher than the last, and
     // balls sent across thump into the other field. Chains hold the AI so the cascade plays out.
     function hearDrop(p, chains, sent) {
@@ -167,14 +173,68 @@ register(
     let miniSnap = null,
       miniMarks = [],
       pickerWatch = false;
+    function commit(p, x, flip) {
+      if (ui.ended) return;
+      const b = fields[p], other = fields[1-p], piece = pieces[p];
+      const left = slot(b,x), right = slot(b,x+1), double = flip ? right : left;
+      if (left<0 || right<0 || double<w) return;
+      b[left] = piece[0]; b[right] = piece[1]; b[double-w] = piece[2];
+      const dropped = [left, right, double - w],
+        chains = [],
+        sent = [];
+      for (;;) {
+        const [n, atk, gone] = clear(b);
+        if (!n) break;
+        chains.push(gone);
+        scores[p] += n;
+        for (let k = 0; k < atk; k++) {
+          const j = slot(other, random(w));
+          if (j < 0) {
+            ui.victor(p);
+            return;
+          }
+          other[j] = random(5);
+          sent.push(j);
+        }
+      }
+      pieces[p] = nextPiece(p);
+      if (!p) { balls = pieces[0]; inverted = false; humanTime = 0; }
+      hearDrop(p,chains,sent); ui.paint(0); showDrop(p,dropped,chains,sent);
+      if (chains.length) ui.fx('#score','bump',{delay:170});
+    }
+    let cpuTime=0, humanTime=0, lastFrame, frame, dropTimer;
+    function tick(now) {
+      if (ui.ended || ui.signal.aborted) return;
+      const dt=lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
+      lastFrame=now; cpuTime+=dt; humanTime+=dt;
+      if(dropTimer) dropTimer.value=4.2-humanTime;
+      if (cpuTime>=2.8) {
+        cpuTime=0;
+        const choices=[];
+        for(let x=0;x<w-1;x++) for(const flip of [false,true]) {
+          const l=slot(fields[1],x),r=slot(fields[1],x+1);
+          if(l<0 || r<0 || (flip?r:l)<w) continue;
+          const fit=Number(fields[1][l+w]===pieces[1][0])+Number(fields[1][r+w]===pieces[1][1]);
+          choices.push({x,flip,value:fit*2+Math.min(l,r)/w+Math.random()});
+        }
+        if(!choices.length) {ui.victor(0);return;}
+        const best=choices.sort((a,b)=>b.value-a.value)[0];commit(1,best.x,best.flip);
+      }
+      if (!ui.ended && humanTime>=4.2) {
+        const valid=range(w-1).filter(x=>slot(fields[0],x)>=0 && slot(fields[0],x+1)>=0 && slot(fields[0],x+(inverted?1:0))>=w);
+        if(valid.length) commit(0,valid.includes(preferredGap)?preferredGap:valid[0],inverted);
+      }
+      if (!ui.ended) frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
+    ui.signal.addEventListener('abort',()=>cancelAnimationFrame(frame),{once:true});
     return () => {
-      const p = ui.turn,
-        b = fields[p],
-        other = fields[1 - p];
+      const p = 0, b = fields[0];
       ui.score('제거 나 ' + scores[0] + ' · 상대 ' + scores[1]);
       // Top tray: the opponent's field, the next three balls in drop formation, the two tools.
       const top = ui.row();
       top.classList.add('sixball-top');
+      ui.status('동시 대전 · 시간이 차기 전에 열을 고르세요');
       const opp = element('div', 'sixball-opp');
       const oppLabel = element('span', 'sixball-label', '상대');
       opp.append(oppLabel);
@@ -195,6 +255,9 @@ register(
       });
       // balls[0] lands in the left column, balls[1] in the right, balls[2] on top of one of them.
       const next = element('div', 'sixball-next' + (inverted ? ' inverted' : ''));
+      dropTimer=element('progress','drop-clock');dropTimer.max=4.2;dropTimer.value=4.2-humanTime;
+      dropTimer.setAttribute('aria-label','자동 낙하까지 남은 시간');
+      next.append(dropTimer);
       next.setAttribute('aria-label', '다음 구슬 ' + balls.map((v) => symbols[v]).join(' '));
       top.append(next);
       why(ui, next, '다음 세 구슬이에요. 색 회전·좌우 전환으로 모양을 바꿔요.');
@@ -273,33 +336,7 @@ register(
           '↓',
           ok
             ? () => {
-                b[left] = balls[0];
-                b[right] = balls[1];
-                b[double - w] = balls[2];
-                const dropped = [left, right, double - w],
-                  chains = [],
-                  sent = [];
-                for (;;) {
-                  const [n, atk, gone] = clear(b);
-                  if (!n) break;
-                  chains.push(gone);
-                  scores[p] += n;
-                  for (let k = 0; k < atk; k++) {
-                    const j = slot(other, random(w));
-                    if (j < 0) {
-                      ui.victor(p);
-                      return;
-                    }
-                    other[j] = random(4);
-                    sent.push(j);
-                  }
-                }
-                balls = range(3).map(() => random(4));
-                inverted = !!random(2);
-                hearDrop(p, chains, sent);
-                ui.paint(1 - p);
-                showDrop(p, dropped, chains, sent);
-                if (chains.length) ui.fx('#score', 'bump', { delay: 170 });
+                commit(0,x,inverted);
               }
             : null,
           'drop',
@@ -348,157 +385,149 @@ register(
     };
   },
 );
-register(
-  48,
-  '빈자리 옆의 타일을 밀어 왼쪽 입구에서 오른쪽 출구까지 이어지는 물길을 만드세요. 물길이 이어지면 배가 도착합니다.',
-  (ui) => {
-    const pipes = ['━', '┃', '┏', '┓', '┗', '┛'],
-      dirs = [
-        [1, 3],
-        [0, 2],
-        [1, 2],
-        [2, 3],
-        [0, 1],
-        [0, 3],
-      ],
-      d = [
-        [0, -1],
-        [1, 0],
-        [0, 1],
-        [-1, 0],
-      ];
-    const w = 4,
-      b = [2, 1, 5, 3, 0, 3, 2, 0, 2, 4, 5, 1, 4, 0, 3, -1];
-    // Solved channel from left of row 2: east, south, east, north, east.
-    b[9] = 4;
-    b[10] = 5;
-    b[6] = 2;
-    let hole = 15,
-      steps = 0,
-      sailing = 0,
-      moved = -1;
-    function path() {
-      let i = 4,
-        incoming = 3;
-      const visit = new Set();
-      while (!visit.has(i) && b[i] >= 0 && dirs[b[i]].includes(incoming)) {
-        visit.add(i);
-        const out = dirs[b[i]].find((v) => v !== incoming);
-        if (i === 7 && out === 1) return [...visit];
-        const [j] = neighbors(i, w, w, [d[out]]);
-        if (j === undefined) break;
-        i = j;
-        incoming = (out + 2) % 4;
+register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. 빈칸 옆 타일은 누르거나 밀 수 있습니다. 거북이가 탄 타일도 옮길 수 있습니다.', ui => {
+  const edges = [[.5,0],[1,.5],[.5,1],[0,.5]];
+  const routes = [[2,3,0,1],[1,0,3,2],[3,2,1,0]];
+  const delta = [[0,-1],[1,0],[0,1],[-1,0]];
+  const tiles = shuffle(range(11).map(i => ({type:i%3,gem:i<8})));
+  tiles[0].type = 0;
+  tiles.splice(11,0,null);
+  let hole = 11, animal = 0, entry = 3, progress = .5, stalled = 0;
+  let elapsed = 0, lastGem = -100, combo = 0, score = 0, running = false, fast = false, ended = false;
+  let frame, previous, grip, holdTimer, holdingAnimal=false;
+  const grid = ui.grid(4,'animal-board');
+  const cells = tiles.map((_,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'animal-tile';
+    btn.type = 'button';
+    const face = document.createElement('canvas');
+    face.width = face.height = 180;
+    btn.append(face); grid.append(btn);
+    btn.onclick = () => move(i);
+    return btn;
+  });
+  const bar = ui.row(), start = document.createElement('button');
+  start.type='button';start.className='piece primary';start.textContent='출발';start.onclick=begin;bar.append(start);
+  const speed = document.createElement('button');
+  speed.type = 'button'; speed.className = 'piece'; speed.textContent = '빠르게';
+  speed.setAttribute('aria-pressed','false');
+  speed.onclick = () => { fast = !fast; speed.setAttribute('aria-pressed',String(fast)); };
+  bar.append(speed);
+  function begin() {
+    if (running || ended) return;
+    running = true; start.hidden = true; previous = undefined;
+    ui.status('거북이 앞의 길을 이으세요'); frame = requestAnimationFrame(tick);
+  }
+  function move(i) {
+    if (ended || !neighbors(hole,4,3,orth).includes(i)) return;
+    if (animal === i) animal = hole;
+    tiles[hole] = tiles[i]; tiles[i] = null; hole = i;
+    ui.sfx('lock'); ui.buzz('tap'); render();
+  }
+  function point(type, side, t) {
+    const a = edges[side], b = edges[routes[type][side]];
+    const u = 1-t;
+    return [0,1].map(k=>u*u*a[k]+u*t+ t*t*b[k]);
+  }
+  function render(only) {
+    const legal = neighbors(hole,4,3,orth);
+    cells.forEach((cell,i) => {
+      if(only && !only.includes(i)) return;
+      const tile = tiles[i], g = cell.firstChild.getContext('2d');
+      cell.classList.toggle('open',!tile);
+      cell.classList.toggle('movable-tile',legal.includes(i));
+      const name = (Math.floor(i/4)+1)+'행 '+(i%4+1)+'열 '+(!tile?'빈칸':
+        ['십자 길','오른쪽 위 굽은 길','왼쪽 위 굽은 길'][tile.type]+(tile.gem?' · 보석':'')+(i===animal?' · 거북이':''));
+      if (cell.getAttribute('aria-label')!==name) cell.setAttribute('aria-label',name);
+      g.setTransform(180,0,0,180,0,0); g.clearRect(0,0,1,1);
+      if (!tile) return;
+      for (let k=0;k<4;k++) {
+        const out=routes[tile.type][k]; if(out<k) continue;
+        g.beginPath(); g.moveTo(...edges[k]); g.quadraticCurveTo(.5,.5,...edges[out]);
+        g.strokeStyle='#56321b'; g.lineWidth=.075; g.stroke();
+        g.strokeStyle='#bf9053'; g.lineWidth=.035; g.stroke();
       }
-      return null;
+      if(tile.gem) {
+        g.fillStyle='#287e91'; g.beginPath(); g.moveTo(.5,.32); g.lineTo(.65,.5);
+        g.lineTo(.5,.68); g.lineTo(.35,.5); g.closePath(); g.fill();
+        g.fillStyle='#bcf8eb'; g.beginPath(); g.moveTo(.5,.36); g.lineTo(.5,.52); g.lineTo(.4,.49); g.fill();
+      }
+      if(i===animal) {
+        const [x,y]=point(tile.type,entry,progress);
+        g.save();g.translate(x,y);
+        const [nx,ny]=point(tile.type,entry,progress+.01);g.rotate(Math.atan2(ny-y,nx-x));
+        g.fillStyle='#577a3e';
+        for(const [u,v] of [[.07,.11],[-.08,.11],[.07,-.11],[-.08,-.11],[.16,0]]) {
+          g.beginPath();g.arc(u,v,.052,0,Math.PI*2);g.fill();
+        }
+        g.beginPath();g.ellipse(0,0,.155,.12,0,0,Math.PI*2);g.fillStyle='#234e37';g.fill();
+        g.beginPath();g.ellipse(-.015,-.015,.10,.074,0,0,Math.PI*2);g.fillStyle='#81ae59';g.fill();g.restore();
+      }
+    });
+  }
+  grid.addEventListener('pointerdown', e => {
+    const i=cells.indexOf(e.target.closest('button')); if (i<0) return;
+    grip={i,x:e.clientX,y:e.clientY}; grid.setPointerCapture(e.pointerId);
+    if(i===animal && running) holdTimer=setTimeout(()=>{holdingAnimal=true;},200);
+  });
+  grid.addEventListener('pointermove',e=>{
+    if(grip && Math.hypot(e.clientX-grip.x,e.clientY-grip.y)>9) {
+      clearTimeout(holdTimer);holdingAnimal=false;
     }
-    // Tiles the water already reaches from the inlet (display only; path() decides the win).
-    function reach() {
-      let i = 4,
-        incoming = 3;
-      const wet = [];
-      while (!wet.includes(i) && b[i] >= 0 && dirs[b[i]].includes(incoming)) {
-        wet.push(i);
-        const out = dirs[b[i]].find((v) => v !== incoming);
-        const [j] = neighbors(i, w, w, [d[out]]);
-        if (j === undefined) break;
-        i = j;
-        incoming = (out + 2) % 4;
+  });
+  grid.addEventListener('pointerup', e => {
+    if (!grip) return;
+    const {i,x,y}=grip; grip=null; clearTimeout(holdTimer);
+    if(holdingAnimal){holdingAnimal=false;return;}
+    const dx=e.clientX-x,dy=e.clientY-y;
+    if(Math.hypot(dx,dy)<10) {move(i);return;}
+    const from=cells[i].getBoundingClientRect(), to=cells[hole].getBoundingClientRect();
+    if(dx*(to.left-from.left)+dy*(to.top-from.top)>0) move(i);
+  });
+  grid.addEventListener('click',e=>{if(e.detail>0)e.stopPropagation();},true);
+  grid.addEventListener('pointercancel',()=>{grip=null;clearTimeout(holdTimer);holdingAnimal=false;});
+  function tick(now) {
+    if (ended || ui.signal.aborted) return;
+    const dt = previous===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min((now-previous)/1000,.08);
+    previous=now; elapsed+=dt;
+    const old=progress, oldCell=animal;
+    let refill=false;
+    progress=Math.min(1,progress+dt*(fast||holdingAnimal?1.4:.52)*(1+Math.floor(score/500)*.12));
+    if(old<=.5 && progress>=.5 && tiles[animal].gem) {
+      tiles[animal].gem=false; combo=elapsed-lastGem<=10?combo+1:1; lastGem=elapsed;score+=10*combo;
+      ui.score(score+'점 · '+combo+'연속');ui.sfx('bead');
+      if(!tiles.some(t=>t?.gem)) {
+        refill=true;
+        for(const t of shuffle(tiles.filter(t=>t&&t!==tiles[animal])).slice(0,8)) t.gem=true;
       }
-      return wet;
     }
-    function slide(i) {
-      b[hole] = b[i];
-      b[i] = -1;
-      hole = i;
+    if(progress===1) {
+      const exit=routes[tiles[animal].type][entry];
+      const [next]=neighbors(animal,4,3,[delta[exit]]);
+      if(tiles[next]) {animal=next;entry=(exit+2)%4;progress=0;stalled=0;ui.status('거북이 앞의 길을 이으세요');}
+      else {
+        if(!stalled) ui.status('길이 끊겼어요 · 거북이나 빈칸 옆 타일을 옮기세요');
+        stalled+=dt;
+        if(stalled>=2) {ended=true;speed.disabled=true;ui.finish('거북이 산책 종료 · '+score+'점');}
+      }
     }
-    do {
-      for (let n = 0; n < 65; n++) {
-        const adj = neighbors(hole, w, w, orth);
-        slide(adj[random(adj.length)]);
-      }
-    } while (path());
-    return () => {
-      ui.score(steps + '수 · 둘째 줄 왼쪽 → 오른쪽');
-      const grid = ui.grid(4, 'pipe-board'),
-        route = path(),
-        wet = route || reach();
-      const open = neighbors(hole, w, w, orth);
-      for (const i of range(16)) {
-        const legal = !route && open.includes(i);
-        // A legal tile points toward the hole it will slide into.
-        const toward = legal ? { 1: 'e', [-1]: 'w', 4: 's', [-4]: 'n' }[hole - i] : '';
-        const el = ui.button(
-          grid,
-          route?.[sailing] === i ? '⛵' : b[i] < 0 ? '' : pipes[b[i]],
-          legal
-            ? () => {
-                const from = el.getBoundingClientRect(),
-                  before = wet.length;
-                moved = hole;
-                slide(i);
-                steps++;
-                // The tile locks into place; water reaching further bubbles on, one note per tile;
-                // a finished channel rings out.
-                const done = path(),
-                  now = (done || reach()).length;
-                ui.sfx('lock');
-                if (done) {
-                  ui.sfx('line', { delay: 0.1 });
-                  ui.buzz('heavy');
-                } else if (now > before)
-                  ui.seq('plop', Math.min(now - before, 6), { step: 0.07, rise: 2, pitch: before, gain: 0.55, delay: 0.08 });
-                ui.paint();
-                const tiles = document.querySelectorAll('#surface .pipe-board > .pipe'),
-                  to = tiles[moved]?.getBoundingClientRect();
-                if (to) ui.fx(tiles[moved], 'slide', { x: from.left - to.left, y: from.top - to.top });
-                done?.forEach((k, n) => ui.fx(tiles[k], 'glow', { color: '#8ff0ea', delay: 100 + n * 45 }));
-              }
-            : null,
-          'pipe waterway-' + b[i] +
-            (wet.includes(i) ? ' wet' : '') +
-            (route?.includes(i) ? ' route' : '') +
-            (route?.[sailing] === i ? ' sailing' : '') +
-            (legal ? ' movable slide-' + toward : '') +
-            (!route && i === moved ? ' last-move' : ''),
-          0,
-          b[i] < 0 ? '빈칸' : ['가로', '세로', '오른쪽 아래', '왼쪽 아래', '오른쪽 위', '왼쪽 위'][b[i]] + ' 물길',
-        );
-        if (!legal && !route)
-          why(ui, el, b[i] < 0 ? '빈칸 옆 타일을 누르면 이 자리로 밀려 와요.' : '빈칸 바로 옆(상하좌우) 타일만 밀 수 있어요.');
-      }
-      if (route) {
-        ui.status('물길을 따라 항해 중');
-        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        // The boat paddles through: a soft rising plop per tile, then the finish fanfare.
-        if (sailing && !calm) ui.sfx('plop', { gain: 0.32, pitch: sailing * 1.5 });
-        if (sailing === route.length - 1) {
-          audio()?.result?.('win');
-          ui.buzz('win');
-          ui.finish('물길 완성 · ' + steps + '수');
-        } else
-          ui.later(
-            () => {
-              sailing++;
-              ui.paint();
-            },
-            calm ? 20 : 185,
-          );
-      }
-    };
-  },
-);
+    if(dt) render(refill ? null : [oldCell,animal]);
+    if(!ended) frame=requestAnimationFrame(tick);
+  }
+  ui.signal.addEventListener('abort',()=>{cancelAnimationFrame(frame);clearTimeout(holdTimer);},{once:true});
+  return () => {ui.board.append(grid,bar);ui.score(score+'점');ui.status('타일을 살펴보고 출발을 누르세요');render();};
+});
 register(
   49,
   '위에 다른 패가 없고 왼쪽이나 오른쪽 한쪽이 열린 같은 패 두 개를 제거하세요. 모든 패를 제거하면 성공합니다.',
   (ui) => {
     const tiles = [];
-    for (const [z, w, h] of [
-      [0, 8, 4],
-      [1, 6, 2],
-    ])
-      for (const y of range(h))
-        for (const x of range(w)) tiles.push({ x: x + z, y: y + z, z, live: true });
+    const patterns = [
+      [[4,8,8,4],[4,4]],
+      [[8,8,8,8],[6,6]],
+      [[8,8,8,8],[4,6,6,4],[2,2]]
+    ];
+    let pattern=1;
     function free(t) {
       const touch = (x, y, z) => tiles.some((v) => v.live && v.x === x && v.y === y && v.z === z);
       return (
@@ -508,18 +537,22 @@ register(
       );
     }
     // Deal identical pairs in a legal removal order so every initial layout is solvable.
-    const faces = shuffle(range(tiles.length / 2));
-    while (faces.length) {
-      const options = shuffle(tiles.filter(free)),
-        a = options[0],
-        b = options.find((t) => t.z === a.z && t.y === a.y && t !== a),
-        f = faces.pop();
-      for (const t of [a, b]) {
-        t.live = false;
-        t.f = f;
+    function deal() {
+      tiles.length=0;
+      patterns[pattern].forEach((rows,z)=>rows.forEach((width,row)=>{
+        for(let col=0;col<width;col++) tiles.push({
+          x:(8-width)/2+col, y:(4-rows.length)/2+row,z,live:true
+        });
+      }));
+      const faces=shuffle(range(tiles.length/2).map(i=>i%27));
+      while(faces.length) {
+        const options=shuffle(tiles.filter(free)), a=options[0];
+        const b=options.find(t=>t.z===a.z && t.y===a.y && t!==a);
+        a.f=b.f=faces.pop();a.live=b.live=false;
       }
+      tiles.forEach(t=>t.live=true);
     }
-    tiles.forEach((t) => (t.live = true));
+    deal();
     let selected = null,
       gone = [],
       streak = 0,
@@ -537,6 +570,14 @@ register(
       const pairs = [...faces.values()].filter((n) => n > 1).length;
       ui.score('남은 ' + left.length + '패 · 열린 짝 ' + pairs);
       drawn.clear();
+      {
+        const layout = document.createElement('select');
+        layout.setAttribute('aria-label','마작 솔리테어 패 배치');
+        ['초급 · 마름모 32패','중급 · 단상 44패','상급 · 삼층 56패'].forEach((name,i)=>layout.add(new Option(name,String(i))));
+        layout.value=String(pattern);layout.disabled=left.length!==tiles.length || !!selected;
+        layout.onchange=()=>{pattern=Number(layout.value);deal();selected=null;gone=[];ui.paint();};
+        ui.board.append(layout);
+      }
       const grid = ui.grid(8, 'mahjong-stack' + (left.length ? '' : ' cleared'));
       // A cleared table keeps the empty bed (8×4 below, 6×2 above) and a plaque, not a blank felt.
       if (!left.length) {

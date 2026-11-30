@@ -71,7 +71,7 @@ function holdTaps(ui) {
 const where = (i, w) => Math.floor(i / w) + 1 + '행 ' + ((i % w) + 1) + '열';
 for (const [id, w, h, k] of [
   [4, 7, 6, 4],
-  [7, 9, 9, 0],
+  [7, 11, 11, 0],
   [10, 15, 15, 5],
 ]) {
   register(
@@ -80,7 +80,7 @@ for (const [id, w, h, k] of [
       ? (id === 4 ? '열을 눌러 아래로 돌을 떨어뜨리세요. ' : '빈 교차점에 돌을 놓으세요. ') +
           k +
           '개를 가로·세로·대각선으로 이으면 승리합니다.'
-      : '나(흑)는 검게 칠한 두 변을, 상대(백)는 희게 칠한 두 변을 연속된 돌로 먼저 연결하면 승리합니다.',
+      : '나는 빨간 두 변을, 상대는 파란 두 변을 연속된 돌로 먼저 연결하면 승리합니다.',
     (ui) => {
       const board = Array(w * h).fill(0);
       // Display state only: the last stone, the winning line and the aimed cell.
@@ -110,6 +110,38 @@ for (const [id, w, h, k] of [
             return length;
           }),
         );
+      }
+      // A path through own stones costs zero; every vacant cell costs one more move.
+      function connectionCost(player) {
+        const costs = Array(board.length).fill(board.length);
+        const buckets = Array.from({length:board.length+1},()=>[]);
+        for (let n=0;n<w;n++) {
+          const i=player===1?n:n*w;
+          if(board[i] && board[i]!==player) continue;
+          const cost=board[i]?0:1; costs[i]=cost; buckets[cost].push(i);
+        }
+        for (let cost=0;cost<board.length;cost++) {
+          const bucket=buckets[cost];
+          for(let n=0;n<bucket.length;n++) {
+            const i=bucket[n];
+            if(cost!==costs[i]) continue;
+            if(player===1 ? i>=board.length-w : i%w===w-1) return cost;
+            for(const j of neighbors(i,w,h,hexDirections)) {
+              if(board[j] && board[j]!==player) continue;
+              const next=cost+(board[j]?0:1);
+              if(next>=costs[j]) continue;
+              costs[j]=next;buckets[next].push(j);
+            }
+          }
+        }
+        return board.length;
+      }
+      function hexWeight(i,p) {
+        board[i]=p;
+        const attack=connectionCost(p),defense=connectionCost(3-p);
+        board[i]=0;
+        return (attack===0?1000:0)+defense*2-attack*3-
+          (Math.abs(i%w-w/2)+Math.abs(Math.floor(i/w)-h/2))*.03;
       }
       function wins(i, p) {
         if (k) return line(i, p) >= k;
@@ -214,7 +246,7 @@ for (const [id, w, h, k] of [
             id === 4
               ? '내 차례 · 누른 열로 떨어집니다'
               : id === 7
-                ? '내 차례 · 검은 두 변을 이으세요'
+                ? '내 차례 · 빨간 두 변을 이으세요'
                 : '내 차례 · 빈 교차점을 고르세요',
           );
       }
@@ -253,7 +285,7 @@ for (const [id, w, h, k] of [
             ui.later(() => ui.victor(p - 1), Math.min(1100, lit + 120));
           };
           actions.set(i, {
-            weight:
+            weight: id === 7 ? (ui.turn ? hexWeight(i,p) : 0) :
               line(landing, p) * 2 +
               line(landing, 3 - p) +
               (line(landing, 3 - p) >= k && k ? 80 : 0) +
@@ -276,7 +308,7 @@ for (const [id, w, h, k] of [
           });
         });
         stones(ui, board, w, actions, id === 7 ? 'hex' : id === 4 ? 'drop' : 'goban');
-        ui.score(id === 4 ? '나 빨강 · AI 노랑' : '나 흑 · AI 백');
+        ui.score(id === 4 ? '나 빨강 · AI 노랑' : id === 7 ? '나 빨강 · AI 파랑' : '나 흑 · AI 백');
         dress();
         holdTaps(ui);
       };
@@ -572,20 +604,20 @@ register(
   2,
   '점 사이에 선을 그으세요. 상자의 네 번째 변을 그은 사람이 한 점을 얻고 다시 둡니다.',
   (ui) => {
-    const side = 7,
+    const side = 13, rows = 9, totalBoxes = 24,
       edges = new Set(),
       owners = new Map(),
       scores = [0, 0];
     // Display state only: who drew each line, the latest line and a line about it.
     const drawnBy = new Map();
-    let lastEdge = -1,
+    let firstDot = null, lastEdge = -1,
       note = '',
       fresh = [];
     const edgesOf = (i) => [i - 1, i + 1, i - side, i + side];
     return () => {
       ui.score('나 ' + scores[0] + '  ·  상대 ' + scores[1]);
       const grid = ui.grid(side, 'dots');
-      for (const i of range(side * side)) {
+      for (const i of range(side * rows)) {
         const x = i % side,
           y = Math.floor(i / side);
         if (x % 2 === y % 2) {
@@ -599,11 +631,23 @@ register(
             x % 2 ? (owners.has(i) ? (owner ? '상대 상자' : '내 상자') : '빈 상자') : '점',
           );
           ui.why(el, '두 점 사이의 점선을 누르세요.');
+          if (x%2===0 && !ui.turn && !ui.ended) {
+            el.classList.toggle('dot-picked',firstDot===i);
+            el.onclick=()=>{
+              if(firstDot!==null && Math.abs(x-firstDot%side)+Math.abs(y-Math.floor(firstDot/side))===2 &&
+                (x===firstDot%side || y===Math.floor(firstDot/side))) {
+                const edge=(firstDot+i)/2;
+                if(!edges.has(edge)) {grid.children[edge].click();return;}
+              }
+              firstDot=firstDot===i?null:i; ui.paint();
+            };
+            delete el.dataset.why;
+          }
           if (fresh.includes(i)) stagger(el, 120 + fresh.indexOf(i) * 90);
           continue;
         }
         const boxes = (x % 2 ? [i - side, i + side] : [i - 1, i + 1]).filter(
-          (j) => j >= 0 && j < 49 && (j % side) % 2 === 1,
+          (j) => j >= 0 && j < side * rows && (j % side) % 2 === 1,
         );
         const counts = boxes.map((j) => edgesOf(j).filter((k) => edges.has(k)).length);
         const el = ui.button(
@@ -613,7 +657,7 @@ register(
             ? null
             : () => {
                 const p = ui.turn;
-                edges.add(i);
+                firstDot=null; edges.add(i);
                 drawnBy.set(i, p);
                 lastEdge = i;
                 let got = 0;
@@ -633,13 +677,13 @@ register(
                   ui.hold(260);
                 }
                 note =
-                  got && owners.size < 9
+                  got && owners.size < totalBoxes
                     ? (p ? seats[1] + ': 상자를 닫아 한 번 더 긋습니다' : '상자를 닫았어요 · 한 번 더 그으세요')
                     : '';
                 ui.paint(got ? p : 1 - p);
                 if (got) ui.fx('#score', 'bump', { delay: 140 });
                 // Every line is drawn, so nothing can be tapped while the last box rings.
-                if (owners.size === 9) ui.later(() => ui.victor(scores[0] > scores[1] ? 0 : 1), 520);
+                if (owners.size === totalBoxes) ui.later(() => ui.victor(scores[0] === scores[1] ? -1 : scores[0] > scores[1] ? 0 : 1), 520);
               },
           (edges.has(i) ? 'ink by' + drawnBy.get(i) + (i === lastEdge ? ' last' : '') : 'guide') +
             (x % 2 ? ' h' : ' v'),
@@ -650,7 +694,7 @@ register(
       }
       fresh = [];
       if (note && !ui.ended) ui.status(note);
-      else if (!ui.turn && !ui.ended) ui.status('내 차례 · 두 점 사이의 점선을 누르세요');
+      else if (!ui.turn && !ui.ended) ui.status(firstDot===null?'점선을 누르거나 두 점을 차례로 누르세요':'이웃한 점을 눌러 선을 완성하세요');
       holdTaps(ui);
     };
   },
@@ -855,14 +899,15 @@ register(
 );
 register(
   5,
-  '서로 다른 네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 기회는 열 번입니다.',
+  '서로 다른 네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 기회는 여덟 번입니다.',
   (ui) => {
     const colors = ['진주', '산호', '호박', '비취', '청옥', '자수정'],
       answer = shuffle(range(6)).slice(0, 4),
       history = [];
     // Four fixed places; removing a gem leaves its place empty instead of shifting the rest.
     const empty = () => [null, null, null, null];
-    let guess = empty();
+    let guess = empty(), selectedSlot = 0;
+    const attempts = 8;
     const filled = () => guess.filter((x) => x !== null).length;
     // Display state only: every guess with its pins, and whether the code is shown.
     const log = [];
@@ -874,7 +919,7 @@ register(
       PIN_STEP = 120;
     const peg = (x, cls = '') => element('i', 'peg ' + (x === undefined ? 'hole' : 'gem' + x) + cls);
     return () => {
-      ui.score(Math.min(10, history.length + 1) + ' / 10');
+      ui.score(Math.min(attempts, history.length + 1) + ' / ' + attempts);
       // The decoding board: the hidden code, then ten rows of guesses with hit/blow pins.
       const record = element('div', 'peg-history');
       const code = element('div', 'peg-line code' + (open ? ' open' : ''));
@@ -888,7 +933,7 @@ register(
       });
       code.append(codePegs, element('span', 'keys'));
       record.append(code);
-      for (const n of range(10)) {
+      for (const n of range(attempts)) {
         const row = log[n],
           now = !row && n === log.length && !open;
         const newest = checked && row && n === log.length - 1;
@@ -917,14 +962,15 @@ register(
       checked = false;
       ui.board.append(record);
       const entry = ui.grid(4, 'peg-rack'),
-        next = guess.indexOf(null);
+        next = selectedSlot;
       for (const i of range(4)) {
         const has = guess[i] !== null;
         const el = ui.button(
           entry,
           has ? colors[guess[i]] : '·',
-          has
+          !open
             ? () => {
+                selectedSlot = i;
                 guess[i] = null;
                 ui.sfx('untick');
                 ui.buzz('tap');
@@ -935,7 +981,7 @@ register(
           0,
           i + 1 + '번 자리 ' + (has ? colors[guess[i]] + ' · 눌러서 빼기' : '비어 있음'),
         );
-        if (!has) ui.why(el, '아래 보석을 누르면 ' + (next + 1) + '번 자리부터 채워져요.');
+        el.setAttribute('aria-pressed',String(i === next));
         if (i === dropped) ui.fx(el, 'land');
       }
       const palette = ui.grid(6, 'peg-palette');
@@ -947,8 +993,9 @@ register(
           c,
           free
             ? () => {
-                dropped = guess.indexOf(null);
+                dropped = selectedSlot;
                 guess[dropped] = i;
+                selectedSlot = guess.indexOf(null);
                 // A glass gem dropped into a drilled hole, a little higher for each place.
                 ui.sfx('bead', { pitch: dropped * 2 });
                 ui.buzz('tap');
@@ -982,8 +1029,8 @@ register(
               guess.map((x) => colors[x]).join(' · ') + '　 ' + hit + 'H ' + blow + 'B',
             );
             log.push({ guess: guess.slice(), hit, blow });
-            open = hit === 4 || history.length === 10;
-            guess = empty();
+            open = hit === 4 || history.length === attempts;
+            guess = empty(); selectedSlot = 0;
             checked = true;
             // The gems are set, then each pin is pushed in: a bright ting for a hit, a dull click for a blow.
             ui.sfx('peg', { gain: 0.8 });
@@ -994,7 +1041,7 @@ register(
             // The code opens after the pins; then the result. Nothing is tappable meanwhile.
             const reveal = PIN + 4 * PIN_STEP + 4 * 90 + 150;
             if (open) {
-              ui.status(hit === 4 ? '네 개 모두 히트!' : '열 번을 다 썼어요');
+              ui.status(hit === 4 ? '네 개 모두 히트!' : '여덟 번을 다 썼어요');
               ui.later(() => {
                 ui.finish(hit === 4 ? '암호 해독 성공' : '정답　' + answer.map((x) => colors[x]).join(' · '));
                 if (typeof cardAudio !== 'undefined') cardAudio.result(hit === 4 ? 'win' : 'loss');

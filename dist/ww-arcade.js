@@ -279,7 +279,7 @@ for (const id of [37, 41])
     id,
     id === 37
       ? '화면을 터치하거나 끌어 내 선수 줄을 옮기세요(세로 화면은 아래쪽, 가로 화면은 왼쪽 팀). 시계 또는 반시계 킥을 눌러 골을 넣으세요. 골대 폭 방향으로 끌어 골키퍼를 옮기며 전후반 각 45초 동안 경기합니다.'
-        : '내 쪽 절반(세로 화면은 아래, 가로 화면은 왼쪽)에서 손가락으로 말렛을 움직여 퍽을 칩니다. 상대 골대에 5골을 먼저 넣으세요.',
+        : '내 쪽 절반(세로 화면은 아래, 가로 화면은 왼쪽)에서 손가락으로 말렛을 움직여 퍽을 칩니다. 말렛 이동 방향과 속도가 반사에 반영됩니다. 스매시를 누른 직후 쳐서 5골을 먼저 넣으세요.',
     (a) => {
       const hockey = id === 41,
         football = id === 37,
@@ -324,12 +324,20 @@ for (const id of [37, 41])
         started ? a.reject('경기 중 · ' + hint, key) : start(),
       );
       let kickAt = -10, kickSign = 1, kickUsed = false, keeperY = 180;
-      let half = 1, remaining = 45;
+      let half = 1, remaining = 45, smashUntil = -1, smashReady = 0;
+      let myVelocity = {x:0,y:0}, rivalVelocity = {x:0,y:0};
       if (football) {
         key.textContent = '킥오프';
         function kick(sign) { start(); kickSign = sign; kickAt = a.time; kickUsed = false; }
         a.button('반시계 킥',()=>kick(-1));
         a.button('시계 킥',()=>kick(1));
+      } else {
+        a.button('스매시',()=>{
+          start();
+          if (a.time<smashReady) return;
+          smashUntil=a.time+.22; smashReady=a.time+.65;
+          a.status('스매시 · 퍽 쪽으로 말렛을 밀어 주세요');
+        });
       }
       key.classList.add('is-hot');
       info();
@@ -393,17 +401,24 @@ for (const id of [37, 41])
               }
             }
           }
+          const ox=me.x, oy=me.y, ax=ai.x, ay=ai.y;
           me.y = move(me.y, clamp(a.aim.y, 15, 345), 640);
           ai.y = move(ai.y, clamp(b.y + 12 * Math.sin(a.time * 3), 18, 342), hockey ? 195 : 155);
           if (hockey) {
             me.x = move(me.x, clamp(a.aim.x, 18, 290), 650);
-            ai.x = move(ai.x, clamp(b.x + 40, 330, 568), 165);
+            ai.x = move(ai.x, clamp(b.x + 18, 330, 568), 165);
+            myVelocity={x:(me.x-ox)/Math.max(.001,dt),y:(me.y-oy)/Math.max(.001,dt)};
+            rivalVelocity={x:(ai.x-ax)/Math.max(.001,dt),y:(ai.y-ay)/Math.max(.001,dt)};
           }
           if (pause > 0) {
             pause -= dt;
             return;
           }
           advance(b, dt);
+          if(football && (b.x<22 || b.x>578) && (b.y<22 || b.y>338)) {
+            b.vx=b.x<300?200:-200; b.vy=b.y<180?195:-195;
+            a.sfx('thud',{pitch:3,gain:.7});
+          }
           remember(path, b);
           // Side boards: a hard clack on the rink, a dull knock on the table's wooden rail.
           const rail = () => {
@@ -421,6 +436,23 @@ for (const id of [37, 41])
               const direction = p ? -1 : 1,
                 dy = b.y - o.y,
                 dx = b.x - o.x;
+              if(hockey) {
+                const gap=Math.hypot(dx,dy);
+                if(gap>=26) continue;
+                const nx=gap ? dx/gap : direction, ny=gap ? dy/gap : 0;
+                const velocity=p ? rivalVelocity : myVelocity;
+                const closing=(velocity.x-b.vx)*nx+(velocity.y-b.vy)*ny;
+                b.x=o.x+26.5*nx; b.y=o.y+26.5*ny;
+                if(closing>0) {
+                  const smash=!p && smashUntil>=a.time;
+                  const impulse=Math.min(650,closing*(smash ? 2.4 : 1.85));
+                  b.vx=clamp(b.vx+impulse*nx,-550,550);
+                  b.vy=clamp(b.vy+impulse*ny,-450,450);
+                  if(smash) smashUntil=-1;
+                  a.sfx('puck',{gain:smash?1:.65}); if(!p)a.buzz(smash?'heavy':'commit');
+                }
+                continue;
+              }
               const kicking = football && !p && !kickUsed && a.time-kickAt < .23;
               const hits = Math.hypot(dx, dy) < (kicking ? 32 : hockey ? 26 : 21);
               if (hits && (kicking || b.vx * direction < 0)) {
@@ -1652,7 +1684,7 @@ for (const [id, team] of [
   );
 arcade(
   46,
-  '움직이는 표적을 직접 터치하세요. 중앙을 맞힐수록 높은 점수를 얻습니다. 스무 번 쏜 뒤 총점을 확인합니다.',
+  '움직이는 표적을 직접 터치하세요. 풍선과 흑백 표적은 1점, 금색 표적은 3점, UFO는 5·10점, 대형 표적은 10점입니다. 검은 표적은 3점 감점입니다. 세 단계에서 총 스무 발을 쏩니다.',
   (a) => {
     let n = 0,
       points = 0,
@@ -1669,28 +1701,35 @@ arcade(
       lastText = hud.querySelector('.last em'),
       pips = hud.querySelector('.pips');
     for (const i of range(20)) pips.append(document.createElement('i'));
+    const hiddenUntil = Array(5).fill(-1);
+    const values = { balloon:1, target:1, gold:3, silverUfo:5, goldUfo:10, giant:10, penalty:-3 };
+    const waves = [['balloon','target','balloon','target','gold'],
+      ['target','gold','silverUfo','penalty','balloon'],['silverUfo','penalty','goldUfo','giant','penalty']];
+    const stage = () => Math.min(2, Math.floor(n/7));
     function targets() {
-      return range(5).map((i) => ({
-        x: 55 + ((i * 135 + a.time * (20 + i * 5)) % 500),
-        y: 70 + (i % 3) * 87 + Math.sin(i + a.time) * 17,
-      }));
+      return waves[stage()].map((kind,i) => ({
+        i,kind,x:55+((i*135+a.time*(20+i*5)*(1+stage()*.35))%500),
+        y:70+(i%3)*87+Math.sin(i+a.time)*17,
+      })).filter(t=>hiddenUntil[t.i]<=a.time);
     }
     // Touch tolerance on a small field: a tap just outside a target's rim is pulled onto the
     // outer ring (worth 1), so a near miss by a fingertip is not a lost shot. The pull is drawn.
     function steady(pt) {
       if (a.px(1) <= 1 / 0.75) return pt;
-      const t = targets().sort((p, q) => dist(p, pt) - dist(q, pt))[0],
-        d = dist(t, pt);
+      const t = targets().sort((p,q)=>dist(p,pt)-dist(q,pt))[0];
+      if (!t) return pt;
+      const d = dist(t,pt);
       if (d < 30 || d >= 30 + Math.min(16, a.px(8))) return pt;
       const k = 29 / d;
       return { x: t.x + (pt.x - t.x) * k, y: t.y + (pt.y - t.y) * k, from: pt };
     }
     function fire(touch) {
-      n++;
       const pt = steady(touch);
       const near = targets().sort((p, q) => dist(p, pt) - dist(q, pt))[0];
-      const d = Math.min(...targets().map((t) => dist(t, pt)));
-      const got = d < 9 ? 5 : d < 20 ? 3 : d < 30 ? 1 : 0;
+      const d = near ? dist(near,pt) : Infinity;
+      const got = d < (near?.kind==='giant'?36:29) ? values[near.kind] : 0;
+      if(got) hiddenUntil[near.i]=a.time+.95;
+      n++;
       points += got;
       hit = { ...pt, t: a.time, got };
       // Crack of the gun, then the target answers. A run of hits climbs in pitch.
@@ -1718,14 +1757,14 @@ arcade(
       tally.textContent = points;
       left.textContent = '남은 ' + (20 - n) + '발';
       // The last shot on a small paper target: where it landed against the rings.
-      const f = Math.min(1.18, d / 30),
-        ang = Math.atan2(pt.y - near.y, pt.x - near.x);
+      const f = Math.min(1.18,d/30), ang=near ? Math.atan2(pt.y-near.y,pt.x-near.x) : 0;
       lastRing.style.setProperty('--dx', (Math.cos(ang) * f * 50).toFixed(1) + '%');
       lastRing.style.setProperty('--dy', (Math.sin(ang) * f * 50).toFixed(1) + '%');
       lastRing.className = 'last p' + got;
-      lastText.textContent = got === 5 ? '정중앙 +5' : got ? '+' + got : '빗나감';
-      a.status(got === 5 ? '정중앙! +5' : got ? '명중 +' + got : '빗나감 · 가운데를 노려요');
-      a.score(points + '점 · 남은 ' + (20 - n) + '발');
+      const label=got>0?'+'+got:got<0?String(got):'빗나감';
+      lastText.textContent=label;
+      a.status(got<0?'검은 표적 −3':label);
+      a.score((stage()+1)+'라운드 · '+points+'점 · 남은 '+(20-n)+'발');
       tally.classList.remove('bump');
       void tally.offsetWidth;
       if (got) tally.classList.add('bump');
@@ -1741,18 +1780,25 @@ arcade(
     return {
       tap(end,start) { if (!start || dist(start,end) < 9) fire(end); },
       draw(g) {
-        surface(g, '#504337', '#2e353c', true);
-        material(g, 'review-range', 1);
+        surface(g,'#66b6d7','#dcecc3');
+        g.fillStyle='#83aa72';g.fillRect(0,280,600,80);
         for (const t of targets()) {
-          line(g, t.x, t.y + 15, t.x, 316, '#aa8a64', 5);
-          if (miniature(g, 'gallery-target', t.x, t.y, 60, 60)) continue;
-          for (const [r, c] of [
-            [30, cream],
-            [22, red],
-            [15, cream],
-            [8, red],
-          ])
-            circle(g, t.x, t.y, r, c);
+          const {x,y,kind}=t;
+          if(kind==='balloon') {
+            line(g,x,y+19,x-3,y+45,'#68776a',1.5);
+            const fill=g.createRadialGradient(x-8,y-10,2,x,y,27);
+            fill.addColorStop(0,'#ffbada');fill.addColorStop(.5,'#e35491');fill.addColorStop(1,'#a73366');
+            g.fillStyle=fill;g.beginPath();g.ellipse(x,y,22,27,0,0,Math.PI*2);g.fill();
+          } else if(kind.endsWith('Ufo')) {
+            circle(g,x,y-6,15,kind==='goldUfo'?gold:'#c9dbe1');
+            g.fillStyle=kind==='goldUfo'?'#b08435':'#718c9a';g.beginPath();
+            g.ellipse(x,y+3,30,10,0,0,Math.PI*2);g.fill();
+          } else {
+            const radius=kind==='giant'?36:28;
+            const color=kind==='penalty'?'#252830':kind==='gold'?gold:cream;
+            for(const [scale,c] of [[1,color],[.73,'#444c4b'],[.46,color]]) circle(g,x,y,radius*scale,c);
+            if(kind==='penalty') line(g,x-9,y,x+9,y,'#fff',3);
+          }
         }
         // Crosshair: where 조준점에 발사 will shoot.
         g.save();
@@ -1774,7 +1820,7 @@ arcade(
         if (hit && a.time - hit.t < 0.4)
           circle(g, hit.x, hit.y, 10 + 30 * (a.time - hit.t), '#fff', true);
         if (hit && a.time - hit.t < 0.9 && !a.over())
-          a.tag(g, hit.got ? '+' + hit.got : '빗나감', hit.x, hit.y - 26, 18, '#fff8dd',
+          a.tag(g, hit.got>0 ? '+'+hit.got : hit.got<0 ? String(hit.got) : '빗나감', hit.x, hit.y - 26, 18, '#fff8dd',
             hit.got === 5 ? '#7a5a18e6' : hit.got ? '#1f6047e6' : '#3b4752e6');
       },
     };

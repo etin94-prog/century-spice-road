@@ -66,7 +66,7 @@ async function checkZoom(page, id, rotated) {
       const viewport = rotated ? { width: 390, height: 844 } : { width: 740, height: 360 };
       const page = await browser.newPage({ viewport, hasTouch: true, isMobile: true });
       await checkCast(page, rotated);
-      for (const id of [10, 12, 16]) await checkZoom(page, id, rotated);
+      for (const id of [7, 10, 12, 16]) await checkZoom(page, id, rotated);
       await page.close();
     }
     console.log('Landscape and quarter-turn viewport, cast coordinates and zoomed cell taps OK');

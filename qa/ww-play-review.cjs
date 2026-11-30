@@ -52,9 +52,25 @@ async function inspect(browser, group) {
         return {count:all.length,tiny:all.filter(e=>Math.min(e.w,e.h)<24).length,blocked:all.filter(e=>!e.ok).length,
           sample:all.filter(e=>!e.ok).slice(0,4),action:available[Math.floor(available.length/2)]};
       },selectors[id]);
+      if(id===2) assert.equal(await page.locator('.dots .dot').count(),35);
+      if(id===5) {
+        assert.equal(await page.locator('.peg-line:not(.code)').count(),8);
+        await page.locator('.peg-rack button').nth(2).tap();
+        await page.locator('.peg-palette button').first().tap();
+        assert.match(await page.locator('.peg-rack > *').nth(2).getAttribute('aria-label'),/진주/);
+      }
+      if(id===7) assert.equal(await page.locator('.hex .cell').count(),121);
+      if(id===12) assert.equal(await page.locator('.third-marble').count(),6);
+      if(id===49) {
+        const select=page.getByLabel('마작 솔리테어 패 배치');
+        for (const [layout,count] of [[0,32],[2,56],[1,44]]) {
+          await select.selectOption(String(layout)); assert.equal(await page.locator('.mah-tile').count(),count);
+        }
+      }
       if(id===20) assert.ok(await page.locator('.mj-concealed i').count()>=30,'missing concealed tiles');
       const initialBacks=id===30 ? await page.locator('.ring-cards > .card-back').count() : 0;
       if(id===47) {
+        await page.waitForFunction(()=>document.querySelectorAll('.mini-well [class*=gem]').length>=3);
         await page.locator('.sixball-precise select').selectOption('4');
         assert.ok(await page.locator('.ballwell .ghost').count()>0,'missing landing preview');
       }

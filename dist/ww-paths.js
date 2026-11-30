@@ -642,24 +642,18 @@ register(
 );
 register(
   12,
-  '내 구슬 열 개를 반대편 삼각형으로 옮기세요. 옆으로 한 칸 이동하거나 다른 구슬을 연속해서 뛰어넘을 수 있습니다.',
+  '내 구슬 여섯 개를 위쪽 별끝으로 옮기세요. 세 팀이 차례로 한 칸 이동하거나 구슬을 연속해서 뛰어넘습니다.',
   (ui) => {
-    const widths = [1, 2, 3, 4, 13, 12, 11, 10, 9, 10, 11, 12, 13, 4, 3, 2, 1],
-      nodes = new Set(),
-      b = Array(25 * 17).fill(0),
-      goals = [[], []];
-    widths.forEach((len, y) => {
+    const widths = [1,2,3,10,9,8,7,8,9,10,3,2,1];
+    const nodes = new Set(), b = Array(19*13).fill(0), goals = [[],[],[]];
+    widths.forEach((len,y) => {
       for (const k of range(len)) {
-        const i = y * 25 + 13 - len + k * 2;
+        const x = 10-len+2*k, i = y*19+x;
         nodes.add(i);
-        if (y < 4) {
-          b[i] = 2;
-          goals[0].push(i);
-        }
-        if (y > 12) {
-          b[i] = 1;
-          goals[1].push(i);
-        }
+        const player = y>=10 ? 1 : y>=3 && y<=5 && x<=7-y ? 2 :
+          y>=3 && y<=5 && 18-x<=7-y ? 3 : 0;
+        b[i]=player;
+        if(player) goals[player-1].push(b.length-1-i);
       }
     });
     const dirs = [
@@ -671,14 +665,16 @@ register(
       [-1, -1],
     ];
     function next(i, dx, dy) {
-      const x = (i % 25) + dx,
-        y = Math.floor(i / 25) + dy;
-      return x >= 0 && x < 25 && nodes.has(y * 25 + x) ? y * 25 + x : -1;
+      const x = (i % 19) + dx,
+        y = Math.floor(i / 19) + dy;
+      return x >= 0 && x < 19 && nodes.has(y * 19 + x) ? y * 19 + x : -1;
     }
     let selected = null;
     return () => {
       const p = ui.turn + 1,
         moves = [];
+      const distanceToGoal = i => Math.min(...goals[p-1].filter(g=>b[g]!==p).map(g=>
+        Math.hypot((g%19-i%19)/2,(Math.floor(g/19)-Math.floor(i/19))*.866)));
       for (const i of nodes) {
         if (b[i] !== p) continue;
         const dest = new Set(),
@@ -717,18 +713,18 @@ register(
             from: i,
             to: j,
             weight:
-              (p === 1 ? -1 : 1) * (Math.floor(j / 25) - Math.floor(i / 25)) +
+              distanceToGoal(i) - distanceToGoal(j) +
               (!goals[p - 1].includes(i) && goals[p - 1].includes(j) ? 2 : 0),
             path: steps.has(j) ? null : trail(j),
           });
       }
       const home = (q) => goals[q - 1].filter((i) => b[i] === q).length;
       if (!ui.turn) ui.status(selected === null ? '파란 구슬을 골라 위쪽 별끝으로' : '금색 고리로 옮기세요');
-      scoreParts(ui, '도착 나 ' + home(1), '상대 ' + home(2) + '/10');
+      scoreParts(ui, ...[1,2,3].map(q=>seats[q-1]+' '+home(q)+'/6'));
       const grid = moveBoard(
         ui,
-        b.map((v, i) => (nodes.has(i) ? ['·', '●', '○'][v] : null)),
-        25,
+        b.map((v, i) => (nodes.has(i) ? ['·', '●', '○','◆'][v] : null)),
+        19,
         moves,
         selected,
         (v) => (selected = v),
@@ -745,7 +741,7 @@ register(
             ui.hold(hops * 90);
           } else if (arrived) ui.sfx('bead');
           if (arrived) ui.sfx('tink', { delay: land + 0.06, gain: 0.8 });
-          ui.paint(2 - p);
+          ui.paint(p % 3);
           const cells = ui.board.querySelector('.board-grid')?.children;
           if (hops) hop(cells?.[m.to], m.path.map((k) => centre(cells?.[k])), 90, '::before');
           else glide(ui, m.from, m.to);
@@ -754,14 +750,14 @@ register(
             ui.fx(document.querySelectorAll('#score .score-part')[p - 1], 'bump', { delay: land * 1000 });
           }
           if (goals[p - 1].every((i) => b[i] === p)) {
-            verdict(ui, p - 1, '구슬 열 개가 모두 건너갔어요');
+            verdict(ui, p - 1, '구슬 여섯 개가 모두 건너갔어요');
             ui.fx(goals[p - 1].map((k) => cells?.[k]), 'glow', { delay: 120 });
           }
         },
         'star',
         (i) =>
-          (b[i] ? '' : 'empty ') +
-          (goals[0].includes(i) ? 'goal-mine' : goals[1].includes(i) ? 'goal-theirs' : ''),
+          (b[i] === 3 ? 'third-marble ' : b[i] ? '' : 'empty ') +
+          (goals[0].includes(i) ? 'goal-mine' : goals[1].includes(i) ? 'goal-theirs' : goals[2].includes(i) ? 'third-goal' : ''),
       );
       snapTaps(grid, figure);
       explain(ui, grid, (i) => b[i] === p, () => '이 구슬은 지금 갈 수 있는 자리가 없어요.');
@@ -805,11 +801,16 @@ function snake(track) {
 }
 register(
   11,
-  '같은 눈끼리 잇도록 도미노를 줄의 한쪽 끝에 놓습니다. 놓을 수 없으면 타일을 뽑습니다. 먼저 비우거나 교착 시 남은 눈의 합이 작으면 승리합니다.',
+  '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우거나 모두 패스하기 직전에 마지막으로 놓은 사람이 상대 손의 남은 눈을 얻습니다. 35점 선취입니다.',
   (ui) => {
-    const bag = shuffle(range(7).flatMap((a) => range(a + 1).map((b) => [a, b]))),
-      hands = [bag.splice(0, 7), bag.splice(0, 7)],
-      chain = [bag.pop()];
+    const scores = [0,0,0,0], chain = [];
+    let bag, hands, round = 0, lastSeat = 0;
+    function deal() {
+      bag = shuffle(range(7).flatMap(a=>range(a+1).map(b=>[a,b])));
+      hands = scores.map(()=>bag.splice(0,5));
+      chain.length=0; round++;
+    }
+    deal();
     let passes = 0,
       picked = null,
       placed = null,
@@ -817,22 +818,28 @@ register(
       dealt = false;
     const pips = (h) => h.flat().reduce((s, n) => s + n, 0);
     // At the end the opponent's tiles turn face up, so a blocked game's pip count can be checked.
-    function reveal() {
-      const rack = ui.board.querySelector('.domino-rack.theirs');
-      rack?.replaceChildren(...hands[1].map((t) => element('i', 'domino open face-' + t[0] + ' end-' + t[1])));
-      ui.fx(rack?.children, 'flip');
+    function finishRound(winner) {
+      const gained = hands.reduce((sum,hand,i)=>sum+(i===winner?0:pips(hand)),0);
+      scores[winner]+=gained;
+      if (scores[winner]>=35) {
+        scoreParts(ui, ...scores.map((s,i)=>seats[i]+' '+s+'점'));
+        verdict(ui,winner,gained+'점 획득 · 합계 '+scores[winner]+'점');return;
+      }
+      deal(); passes=0; picked=drawn=placed=null; dealt=false;
+      ui.paint(winner); ui.status(seats[winner]+' +'+gained+'점 · '+round+'라운드 선공');
     }
     return () => {
       const p = ui.turn,
         hand = hands[p],
-        ends = [chain[0][0], chain.at(-1)[1]];
-      scoreParts(ui, '나 ' + hands[0].length + '장', '상대 ' + hands[1].length + '장', '더미 ' + bag.length);
+        ends = chain.length ? [chain[0][0],chain.at(-1)[1]] : [];
+      scoreParts(ui, ...scores.map((s,i)=>seats[i]+' '+s+'점·'+hands[i].length+'장'));
       const tileClass = (t) => 'domino face-' + t[0] + ' end-' + t[1];
       function play(i, side) {
         // The tile slides from the hand (or the opponent's rack) to the end of the line.
         const from = centre(ui.board.querySelector(p ? '.domino-rack.theirs' : '.domino-rack.mine')?.children[i]);
         const t = hand.splice(i, 1)[0];
-        if (t[side ? 0 : 1] !== ends[side]) t.reverse();
+        lastSeat=p;
+        if (chain.length && t[side ? 0 : 1] !== ends[side]) t.reverse();
         if (side) chain.push(t);
         else chain.unshift(t);
         passes = 0;
@@ -844,20 +851,19 @@ register(
           ui.sfx('thock', { delay: 0.02, gain: 0.7 });
           if (!p) ui.buzz('heavy');
         }
-        ui.paint(1 - p);
+        ui.paint((p+1)%4);
         const line = ui.board.querySelector('.domino-line');
         slideIn(ui, line?.children[side ? chain.length - 1 : 0], from);
         if (!hand.length) {
-          verdict(ui, p, (p ? '상대가' : '내가') + ' 도미노를 모두 내려놓았어요');
-          reveal();
+          finishRound(p);
         }
       }
-      const fits = (t) => [0, 1].filter((side) => t.includes(ends[side]));
+      const fits = (t) => !chain.length ? [1] : [0, 1].filter((side) => t.includes(ends[side]));
       // The opponent's tiles lie face down at the far edge of the table.
       const theirs = ui.row();
       theirs.classList.add('domino-rack', 'theirs');
-      theirs.setAttribute('aria-label', '상대 도미노 ' + hands[1].length + '장');
-      hands[1].forEach(() => theirs.append(element('i', 'domino-back')));
+      theirs.setAttribute('aria-label', '상대 도미노 ' + hands[p || 1].length + '장');
+      hands[p || 1].forEach(() => theirs.append(element('i', 'domino-back')));
       const track = ui.row();
       track.classList.add('domino-line');
       chain.forEach((t, k) => {
@@ -876,7 +882,7 @@ register(
         const open = choice && fits(choice).includes(side);
         const end = ui.button(
           endRow,
-          (side ? '오른쪽 끝 ' : '왼쪽 끝 ') + ends[side],
+          (side ? '오른쪽 끝 ' : '왼쪽 끝 ') + (ends[side] ?? '—'),
           open ? () => play(picked, side) : null,
           'domino-end ' + (side ? 'right' : 'left') + (open ? ' target' : ''),
         );
@@ -913,7 +919,7 @@ register(
       // The deal: seven tiles clicked down onto the rack one after another.
       if (!dealt) {
         dealt = true;
-        ui.seq('clack', 7, { step: 0.045, gain: 0.45 });
+        ui.seq('clack', 5, { step: 0.045, gain: 0.45 });
         [...mine.children].forEach((tile, k) => ui.fx(tile, 'pop', { delay: k * 45 }));
       }
       if (p)
@@ -949,12 +955,8 @@ register(
           // A pass at a real table: two knocks of the knuckles.
           ui.seq('thock', 2, { step: 0.11, gain: 0.5 });
           if (!p) ui.buzz('tap');
-          ui.paint(1 - p);
-          if (passes === 2) {
-            const a = hands.map(pips);
-            verdict(ui, a[0] === a[1] ? -1 : a[0] < a[1] ? 0 : 1, '막힘 · 남은 눈 나 ' + a[0] + ' : 상대 ' + a[1]);
-            reveal();
-          }
+          ui.paint((p+1)%4);
+          if (passes === 4) finishRound(lastSeat);
         }, 'primary');
       }
     };

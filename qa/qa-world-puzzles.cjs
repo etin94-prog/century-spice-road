@@ -61,12 +61,10 @@ function spiderDeal() {
       await page.addInitScript(
         ({ id, choices }) => {
           let seed = 79321;
-          window.shuffleTrace = [];
           Math.random = () => {
             if (choices.length) return choices.shift();
             seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
             const v = seed / 4294967296;
-            if (id === 48) window.shuffleTrace.push(v);
             return v;
           };
         },
@@ -80,31 +78,23 @@ function spiderDeal() {
             end = document.querySelector('#result');
           let moves = 0;
           if (id === 48) {
-            let hole = 15;
-            const history = [];
-            for (const v of window.shuffleTrace) {
-              const x = hole % 4,
-                y = hole >> 2;
-              const adj = [
-                [1, 0],
-                [-1, 0],
-                [0, 1],
-                [0, -1],
-              ]
-                .map(([dx, dy]) => [x + dx, y + dy])
-                .filter(([x, y]) => x >= 0 && x < 4 && y >= 0 && y < 4)
-                .map(([x, y]) => y * 4 + x);
-              history.push(hole);
-              hole = adj[Math.floor(v * adj.length)];
+            const cells=[...surface.querySelectorAll('.animal-tile')];
+            assertTiles();
+            function assertTiles() {
+              if(cells.length!==12 || cells.filter(c=>c.classList.contains('open')).length!==1)
+                throw Error('Expected 11 track tiles and an empty slot');
             }
-            for (const i of history.reverse()) {
-              if (!end.hidden) break;
-              const tile = surface.querySelector('.pipe-board').children[i];
-              if (tile.tagName !== 'BUTTON') break;
-              tile.click();
-              moves++;
-            }
-            if (end.hidden) await new Promise((r) => setTimeout(r, 3200));
+            const i=cells.findIndex(c=>c.classList.contains('movable-tile'));
+            cells[i].click(); moves++;
+            if(!cells[i].classList.contains('open')) throw Error('Slide failed');
+            cells[11].click(); moves++;
+            surface.querySelector('.primary').click();
+            [...surface.querySelectorAll('button')].find(b=>b.textContent==='빠르게').click();
+            await new Promise((resolve,reject)=>{
+              const timer=setTimeout(()=>reject(Error('Turtle did not reach the edge')),18000);
+              const observer=new MutationObserver(()=>{if(!end.hidden){clearTimeout(timer);observer.disconnect();resolve();}});
+              observer.observe(end,{attributes:true,childList:true});
+            });
           } else if (id === 50) {
             for (let n = 0; n < 52; n++) {
               const r = n % 4,
