@@ -300,16 +300,59 @@ export function runTable(def, signal) {
   }
   const zoom = document.querySelector('#boardZoom');
   let magnified = false;
-  function wrapBoard(left = 0, top = 0) {
+  // The smallest cell of a board in CSS pixels, unrounded (a quarter-turn swaps width and height).
+  function smallest(grid) {
+    let size = Infinity;
+    for (const cell of grid.querySelectorAll('.cell:not(.void)')) {
+      const r = cell.getBoundingClientRect();
+      if (r.width) size = Math.min(size, r.width, r.height);
+    }
+    return size;
+  }
+  // Turning the phone, the quarter-turn and full screen resize the board: look at the cells again.
+  // The grid is watched too, since #surface may have no box of its own (display: contents).
+  let watched = null;
+  const watch = zoom && typeof ResizeObserver === 'function' ? new ResizeObserver(() => offerZoom()) : null;
+  if (watch) {
+    watch.observe(board);
+    signal.addEventListener('abort', () => watch.disconnect(), { once: true });
+  }
+  // 확대 is offered only while the board's cells are under 44 px in the current view.
+  function offerZoom() {
+    const grid = board.querySelector('.board-grid');
+    if (!grid || !zoom || magnified) return;
+    zoom.hidden = Number(grid.style.getPropertyValue('--cols')) < 7 || !(smallest(grid) < 44);
+  }
+  // left/top keep the view of a repaint; without them the view opens on the selected piece or the middle.
+  function wrapBoard(left, top) {
     const grid = board.querySelector('.board-grid');
     if (!grid || !zoom) return;
-    zoom.hidden = Number(grid.style.getPropertyValue('--cols')) < 7;
+    offerZoom();
+    if (watch && watched !== grid) {
+      if (watched) watch.unobserve(watched);
+      watch.observe((watched = grid));
+    }
     if (zoom.hidden || !magnified) return;
     const frame = element('div', 'zoom-frame');
     grid.replaceWith(frame);
     frame.append(grid);
     grid.style.setProperty('--zoom-cols', grid.style.getPropertyValue('--cols'));
-    frame.scrollTo(left, top);
+    // Grow the board until its smallest cell is about 48 px, whatever its size before.
+    const size = smallest(grid);
+    if (size < Infinity) {
+      const cs = getComputedStyle(grid),
+        edge = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + parseFloat(cs[k]), 0);
+      grid.style.width = Math.ceil(((grid.offsetWidth - edge) * 48) / size + edge) + 'px';
+    }
+    if (left != null) return frame.scrollTo(left, top);
+    // The frame is positioned (ww-tabletop.css), so offsets inside it add up to its scroll coordinates.
+    const spot = grid.querySelector('.selected') || grid;
+    let x = spot.offsetWidth / 2, y = spot.offsetHeight / 2;
+    for (let at = spot; at && at !== frame; at = at.offsetParent) {
+      x += at.offsetLeft;
+      y += at.offsetTop;
+    }
+    frame.scrollTo(x - frame.clientWidth / 2, y - frame.clientHeight / 2);
   }
   if (zoom) {
     zoom.hidden = true;
@@ -322,7 +365,9 @@ export function runTable(def, signal) {
       const frame = board.querySelector('.zoom-frame');
       if (frame) {
         const grid = frame.firstElementChild;
+        grid.style.removeProperty('width');
         frame.replaceWith(grid);
+        offerZoom();
       } else wrapBoard();
     };
   }

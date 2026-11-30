@@ -1,5 +1,5 @@
 import { register, element, seats } from './ww-core.js';
-import { moveBoard } from './ww-paths.js';
+import { moveBoard, snapTaps } from './ww-paths.js';
 import { Chess } from './ww-chess-engine.js';
 const files = 'abcdefgh',
   names = { p: '폰', n: '나이트', b: '비숍', r: '룩', q: '퀸', k: '킹' };
@@ -132,6 +132,8 @@ register(
         cells = [...grid.children],
         last = past[past.length - 1],
         mine = new Set(moves.map((m) => m.from));
+      // Small landscape squares: a tap that just misses a marked square, on a square that cannot act, still lands.
+      snapTaps(grid, () => false, 22, true);
       // File letters and rank numbers ride on an overlay that never takes a tap.
       const coords = element('div', 'chess-coords');
       coords.setAttribute('aria-hidden', 'true');

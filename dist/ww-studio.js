@@ -137,7 +137,13 @@ export function sport(id, rules, setup, feel) {
         glare = null,
         freeze = 0,
         gesture = 0,
-        buzzed = false;
+        buzzed = false,
+        // table units to bitmap pixels; a table that turns or crops its bitmap registers its own
+        view = [1.5, 0, 0, 1.5, 0, 0],
+        jolt = { x: 0, y: 0 },
+        // effects draw from a private generator: the replay QA seeds Math.random for the rules
+        seed = id * 7919 + 17;
+      const rand = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
       const tone = { tap: quietTaps.has(id) ? null : 'tick', key: 'tick', ...feel };
       const A = {
         g,
@@ -152,9 +158,11 @@ export function sport(id, rules, setup, feel) {
           buzzed = true;
           if (name) buzz(name);
         },
-        // Screen shake, in table units, fading out over the given time.
+        // Screen shake, in table units, fading out over the given time; a weak shake never cuts a strong one short.
         shake(strength = 4, seconds = 0.18) {
-          if (!calm.matches && seconds > 0) quake = { size: clamp(strength, 0, 14), time: seconds, left: seconds };
+          if (calm.matches || !(seconds > 0)) return;
+          const size = clamp(strength, 0, 14);
+          if (!quake || size >= (quake.size * quake.left) / quake.time) quake = { size, time: seconds, left: seconds };
         },
         // A small spray of particles at a table point.
         burst(x, y, o = {}) {
@@ -165,9 +173,9 @@ export function sport(id, rules, setup, feel) {
             life = o.life ?? 0.4,
             spread = o.spread ?? Math.PI * 2;
           for (let i = 0; i < count && sparks.length < 160; i++) {
-            const angle = (o.angle || 0) + (Math.random() - 0.5) * spread,
-              v = speed * (0.4 + Math.random() * 0.6);
-            sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0, life: life * (0.6 + Math.random() * 0.4),
+            const angle = (o.angle || 0) + (rand() - 0.5) * spread,
+              v = speed * (0.4 + rand() * 0.6);
+            sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0, life: life * (0.6 + rand() * 0.4),
               size: o.size ?? 3, gravity: o.gravity || 0, color: colors[i % colors.length] });
           }
         },
@@ -178,6 +186,17 @@ export function sport(id, rules, setup, feel) {
         // A full-field colour flash that fades out.
         flash(color = '#fff', seconds = 0.12) {
           if (!calm.matches && seconds > 0) glare = { color, time: seconds, left: seconds };
+        },
+        // view(m): register the table-to-bitmap matrix [a, b, c, d, e, f] the table draws with
+        // (a quarter-turned or cropped bitmap), so shake, burst and flash land in table space.
+        view(m) {
+          if (m) view = m.slice(0, 6);
+          return view.slice();
+        },
+        // Set this frame's table transform, shake included, for a draw that resets the transform.
+        place(g) {
+          const [a, b, c, d, e, f] = view;
+          g.setTransform(a, b, c, d, e + a * jolt.x + c * jolt.y, f + b * jolt.x + d * jolt.y);
         },
         aim: { x: 405, y: 180 },
         power: 0.7,
@@ -297,16 +316,20 @@ export function sport(id, rules, setup, feel) {
         const busy = sparks.length || quake || glare;
         if (freeze > 0) freeze -= dt;
         else if (!ui.ended) game.step?.(dt);
-        g.setTransform(1.5, 0, 0, 1.5, 0, 0);
-        g.clearRect(0, 0, W, H);
-        g.save();
         if (quake) {
           const reach = (quake.size * quake.left) / quake.time;
-          g.translate((Math.random() * 2 - 1) * reach, (Math.random() * 2 - 1) * reach);
+          jolt.x = (rand() * 2 - 1) * reach;
+          jolt.y = (rand() * 2 - 1) * reach;
           if ((quake.left -= dt) <= 0) quake = null;
-        }
+        } else jolt.x = jolt.y = 0;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, canvas.width, canvas.height);
+        g.save();
+        A.place(g);
         game.draw(g);
         g.restore();
+        // the effects follow the view the table drew with (it may change it while drawing), unshaken
+        g.setTransform(...view);
         if (sparks.length) {
           g.save();
           for (const p of sparks) {

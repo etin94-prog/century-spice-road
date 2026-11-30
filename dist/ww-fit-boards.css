@@ -549,6 +549,8 @@ body[data-game="15"] .reversi .cell.flipped::before { animation: ww-disc-flip 0.
     column-gap: 10px;
   }
   body[data-game="4"] .desk { --board-w: calc(var(--play-height) * 1.12); }
+  /* A slimmer frame lifts the holes from 43 to 44 px on a 667×375 phone, so 확대 is not needed there. */
+  body[data-game="4"] #surface > .board-grid.drop { padding: 4px; }
   body[data-game="7"] .desk { --board-w: calc(var(--play-height) * 1.47); }
   body:is([data-game="2"], [data-game="4"], [data-game="7"], [data-game="10"], [data-game="15"]) .rail {
     grid-column: 1;

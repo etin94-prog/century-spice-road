@@ -1,5 +1,5 @@
 import { register, range, neighbors, orth, diag, element, seats } from './ww-core.js';
-import { moveBoard } from './ww-paths.js';
+import { moveBoard, snapTaps } from './ww-paths.js';
 const names = {
   K: '玉',
   R: '飛',
@@ -282,6 +282,8 @@ for (const [id, w] of [
         const grid = [...ui.board.querySelectorAll('.board-grid.shogi')].pop(),
           cells = [...grid.children],
           sources = new Set(moves.map((m) => m.from));
+        // Small squares: a tap that just misses a marked square, on a square that cannot act, still lands.
+        snapTaps(grid, () => false, 22, true);
         // Drop mode marks most empty squares, so its dots are lighter (see ww-fit-chess.css).
         if (typeof selected === 'string') grid.classList.add('dropping');
         if (last) {

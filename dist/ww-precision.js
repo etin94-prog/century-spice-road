@@ -71,19 +71,15 @@ function table(a, kind, fire, opts = {}) {
     timer = 0,
     start = null,
     travel = 0;
-  // Impact feedback lives in table space so it follows the turned and cropped views (the studio's
-  // burst/shake/flash paint in the wide frame). A private generator leaves Math.random alone: the
-  // replay QA seeds it. Particles are squares and rings ellipses: the arcade QA reads arc radii.
+  // Each view registers its matrix with the studio, whose shake, burst and flash then land in table
+  // space. Rings stay here. A private generator leaves Math.random alone: the replay QA seeds it.
+  // Rings are ellipses and sparks stay under 4 units: the arcade QA finds balls by arc radius.
   let seed = 7,
-    sparks = [],
     rings = [],
-    quake = null,
-    glare = null,
     clock = 0,
     quiet = 0;
   const jitter = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296,
-    jolt = { x: 0, y: 0 },
-    // the studio stops drawing once a game ends; a clear flash keeps it going while effects play out
+    // the studio stops drawing once a game ends; a clear flash keeps it going while rings play out
     linger = (s) => a.flash('#0000', s);
   const v = {
     ended: false,
@@ -112,8 +108,11 @@ function table(a, kind, fire, opts = {}) {
     },
     begin(g) {
       v.sync();
-      const m = views[mode].m;
-      g.setTransform(m[0], m[1], m[2], m[3], m[4] + jolt.x, m[5] + jolt.y);
+      // a cached older studio has no view/place yet: draw in the view's matrix directly
+      if (a.place) {
+        a.view(views[mode].m);
+        a.place(g);
+      } else g.setTransform(...views[mode].m);
       // shot keys rest while the table is busy; a tap on a resting key says why (core data-why)
       if (v.ended) return;
       const why = opts.wait?.() || '';
@@ -185,24 +184,11 @@ function table(a, kind, fire, opts = {}) {
       return true;
     },
     shake(size, s = 0.18) {
-      if (calm.matches || size <= 0) return;
-      if (!quake || size >= quake.size * (quake.left / quake.s)) quake = { size: Math.min(size, 8), s, left: s };
-      linger(s);
+      if (size > 0) a.shake(Math.min(size, 8), s);
     },
     // a spray of chips or confetti at a table point
     spray(x, y, o = {}) {
-      if (calm.matches) return;
-      const colors = [].concat(o.color || '#fff6dc'),
-        life = o.life ?? 0.45,
-        speed = o.speed ?? 120,
-        spread = o.spread ?? Math.PI * 2;
-      for (let i = 0; i < Math.min(o.count ?? 10, 30) && sparks.length < 120; i++) {
-        const angle = (o.angle || 0) + (jitter() - 0.5) * spread,
-          pace = speed * (0.35 + jitter() * 0.65);
-        sparks.push({ x, y, vx: Math.cos(angle) * pace, vy: Math.sin(angle) * pace, age: 0,
-          life: life * (0.6 + jitter() * 0.4), size: o.size ?? 3, fall: o.gravity || 0, color: colors[i % colors.length] });
-      }
-      linger(life);
+      a.burst(x, y, { ...o, count: Math.min(o.count ?? 10, 30), life: o.life ?? 0.45, speed: o.speed ?? 120 });
     },
     // an expanding ring: a pocket swallowing a ball, a dart landing, the shot rock
     pulse(x, y, o = {}) {
@@ -211,9 +197,7 @@ function table(a, kind, fire, opts = {}) {
       linger(o.life ?? 0.36);
     },
     glow(color, s = 0.16) {
-      if (calm.matches) return;
-      glare = { color, s, left: s };
-      linger(s);
+      a.flash(color, s);
     },
     stop(s) {
       if (!calm.matches) a.hitStop(s);
@@ -222,27 +206,8 @@ function table(a, kind, fire, opts = {}) {
     paint(g) {
       const dt = clamp(a.time - clock, 0, 0.05);
       clock = a.time;
-      if (quake) {
-        const reach = (quake.size * quake.left) / quake.s;
-        jolt.x = (jitter() * 2 - 1) * reach * 1.5;
-        jolt.y = (jitter() * 2 - 1) * reach * 1.5;
-        if ((quake.left -= dt) <= 0) quake = null;
-      } else jolt.x = jolt.y = 0;
-      if (!sparks.length && !rings.length && !glare) return;
+      if (!rings.length) return;
       g.save();
-      for (const p of sparks) {
-        p.age += dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += p.fall * dt;
-        const k = 1 - p.age / p.life;
-        if (k <= 0) continue;
-        const size = p.size * (0.5 + 0.5 * k);
-        g.globalAlpha = k;
-        g.fillStyle = p.color;
-        g.fillRect(p.x - size / 2, p.y - size / 2, size, size);
-      }
-      sparks = sparks.filter((p) => p.age < p.life);
       for (const r of rings) {
         r.age += dt;
         const k = Math.min(1, r.age / r.life),
@@ -255,12 +220,6 @@ function table(a, kind, fire, opts = {}) {
         g.stroke();
       }
       rings = rings.filter((r) => r.age < r.life);
-      if (glare) {
-        g.globalAlpha = (0.35 * glare.left) / glare.s;
-        g.fillStyle = glare.color;
-        g.fillRect(0, 0, 600, 360);
-        if ((glare.left -= dt) <= 0) glare = null;
-      }
       g.restore();
     },
     // a shot left the hand: drop any pending aim note and say what the table is doing

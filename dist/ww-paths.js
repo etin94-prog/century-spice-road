@@ -84,7 +84,9 @@ export function moveBoard(ui, cells, w, moves, chosen, setChosen, apply, style =
 // Fingers are wider than small holes and narrow points. A tap that lands on nothing playable resolves
 // to the nearest playable spot within reach (legal destinations first once a piece is picked up).
 // A tap well inside an occupied spot is left alone, so a piece that cannot act still says why.
-export function snapTaps(root, occupied = () => false, reach = 22) {
+// targetsOnly: only the marked destinations of a picked-up piece attract a tap (chess, shogi), and
+// each destination also takes the outer band of a live square beside it, up to a 48px reach.
+export function snapTaps(root, occupied = () => false, reach = 22, targetsOnly = false) {
   let down = null;
   root.addEventListener('pointerdown', (e) => {
     down = e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, el: e.target } : null;
@@ -95,7 +97,9 @@ export function snapTaps(root, occupied = () => false, reach = 22) {
     if (!start || start.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
     const { x, y } = start,
       hit = start.el.closest?.('button, .piece');
-    if (hit?.matches('button:enabled')) return;
+    const band = targetsOnly && hit?.matches('button:enabled:not(.target)');
+    // A long press that opened the zoom (ww-core marks the cell) is not a tap.
+    if ((hit?.matches('button:enabled') && !band) || start.el.closest?.('.zoom-hold')) return;
     // How deep the tap sits inside an occupied spot; a snap has to come closer than that.
     let depth = Infinity;
     if (hit && root.contains(hit) && occupied(hit)) {
@@ -103,7 +107,9 @@ export function snapTaps(root, occupied = () => false, reach = 22) {
       depth = Math.max(0, Math.min(x - r.left, r.right - x, y - r.top, r.bottom - y));
     }
     const live = (sel) => [...root.querySelectorAll(sel)].filter((b) => b.matches('button:enabled'));
-    const tiers = root.querySelector('.selected') ? [live('.target'), live('button')] : [live('button')];
+    const tiers = targetsOnly
+      ? [live('.target')]
+      : root.querySelector('.selected') ? [live('.target'), live('button')] : [live('button')];
     for (const tier of tiers) {
       let best = null,
         bestGap = Infinity;
@@ -111,7 +117,9 @@ export function snapTaps(root, occupied = () => false, reach = 22) {
         const r = el.getBoundingClientRect(),
           gap = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)),
           // Small spots reach further; a 44px square needs almost no help.
-          limit = Math.min(reach, Math.max(6, (48 - Math.min(r.width, r.height)) / 1.5 + 4));
+          limit = band
+            ? (48 - Math.min(r.width, r.height)) / 2
+            : Math.min(reach, Math.max(6, (48 - Math.min(r.width, r.height)) / 1.5 + 4));
         if (gap <= limit && gap < bestGap) {
           best = el;
           bestGap = gap;
@@ -120,6 +128,17 @@ export function snapTaps(root, occupied = () => false, reach = 22) {
       if (best && bestGap < depth) {
         e.stopPropagation();
         best.click();
+        // The browser's own click for this touch follows; it must not act a second time.
+        const until = performance.now() + 600,
+          eat = (ev) => {
+            document.removeEventListener('click', eat, true);
+            if (ev.isTrusted && performance.now() < until) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+            }
+          };
+        document.addEventListener('click', eat, true);
+        setTimeout(() => document.removeEventListener('click', eat, true), 600);
         return;
       }
     }

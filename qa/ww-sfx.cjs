@@ -61,6 +61,25 @@ async function open(browser, id, { probe: probed, ...options } = {}) {
   await context.addInitScript(() => {
     window.pulses = [];
     navigator.vibrate = (pattern) => { window.pulses.push(pattern); return true; };
+    // Short-lived classes (fx-land, refused, fx-reveal) come off on a timer that a loaded CPU may
+    // reach before the test looks. Record each element as the class goes on, with its animation,
+    // one batch per task: batch 0 is what the next action did.
+    window.watchClass = (name) => {
+      const batches = [];
+      new MutationObserver((records) => {
+        const hits = new Set();
+        for (const r of records) {
+          if (r.type === 'attributes' && r.target.classList.contains(name)) hits.add(r.target);
+          for (const node of r.addedNodes || []) if (node.classList?.contains(name)) hits.add(node);
+        }
+        if (hits.size) batches.push([...hits].map((el) => ({
+          id: el.id, cls: el.className, hidden: el.hidden,
+          index: [...document.querySelectorAll('.probe-grid .cell')].indexOf(el),
+          name: getComputedStyle(el).animationName, before: getComputedStyle(el, '::before').animationName,
+        })));
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+      return batches;
+    };
   });
   const page = await context.newPage();
   const errors = [];
@@ -68,13 +87,26 @@ async function open(browser, id, { probe: probed, ...options } = {}) {
   if (probed) await page.route('**/ww-puzzles.js', (route) => route.fulfill({ contentType: 'text/javascript', body: probe }));
   if (probed) await page.route('**/ww-precision.js', (route) => route.fulfill({ contentType: 'text/javascript', body: arenaProbe }));
   await page.goto(base + 'world-table.html?game=' + id);
-  await page.waitForFunction(() => typeof cardAudio !== 'undefined' && document.querySelector('#surface > *'));
+  await page.waitForFunction(() => document.readyState === 'complete' && typeof cardAudio !== 'undefined' && document.querySelector('#surface > *'),
+    null, { timeout: 30000 });
   return { context, page, errors };
 }
 // Cue kinds logged since the mark, as [kind, gain] pairs.
 const since = (page, mark) => page.evaluate((mark) => cardAudio.log.slice(mark).map((e) => [e.kind, e.gain]), mark);
 const logged = (page) => page.evaluate(() => cardAudio.log.length);
 const settle = (page, ms = 120) => page.waitForTimeout(ms);
+// The first batch of elements that took the class since watch(page, name) was called.
+const watch = (page, name) => page.evaluate((name) => { window.watched = window.watchClass(name); }, name);
+const watched = async (page) => {
+  await page.waitForFunction(() => window.watched.length > 0, null, { timeout: 15000 });
+  return page.evaluate(() => window.watched[0]);
+};
+// The first element that took the class, by '#id' or '.class', waiting for it.
+const watchedFor = async (page, key) => {
+  const found = (key) => window.watched.flat().find((x) => (key[0] === '#' ? x.id === key.slice(1) : x.cls.split(' ').includes(key.slice(1))));
+  await page.waitForFunction(found, key, { timeout: 15000 });
+  return page.evaluate(found, key);
+};
 
 async function palette(browser) {
   const { context, page, errors } = await open(browser, 16);
@@ -128,10 +160,18 @@ async function palette(browser) {
     const stack = await cardAudio.render(['thock', 'clack', 'ball', 'pins', 'boom', 'punch', 'crown', 'bell', 'cheer', 'buzzer', 'stone', 'cue']
       .map((kind) => [kind, { gain: 2 }]));
     const extra = { stack: measure(stack, 0.8) };
-    const plain = measure(await cardAudio.render('knock'), 0.06), plainTone = spectrum(await cardAudio.render('knock'));
-    extra.half = measure(await cardAudio.render('knock', { gain: 0.5 }), 0.06).peak / plain.peak;
-    extra.up = spectrum(await cardAudio.render('knock', { pitch: 12 })).centre / plainTone.centre;
-    extra.slow = measure(await cardAudio.render('drop', { rate: 0.5 }), 0.4).end / measure(await cardAudio.render('drop'), 0.2).end;
+    // Paired renders draw the same noise (noise layers start at a random offset), so a ratio
+    // compares the option and nothing else.
+    const same = async (kind, opts) => {
+      const keep = Math.random;
+      let seed = 4242;
+      Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      try { return await cardAudio.render(kind, opts); } finally { Math.random = keep; }
+    };
+    const plain = measure(await same('knock'), 0.06), plainTone = spectrum(await same('knock'));
+    extra.half = measure(await same('knock', { gain: 0.5 }), 0.06).peak / plain.peak;
+    extra.up = spectrum(await same('knock', { pitch: 12 })).centre / plainTone.centre;
+    extra.slow = measure(await same('drop', { rate: 0.5 }), 0.4).end / measure(await same('drop'), 0.2).end;
     // Recipes: layers of data, and an alias of an existing voice.
     extra.defined = [
       cardAudio.define('qa-bell', { gain: 0.9, layers: [{ f: 1200, dur: 0.2, gain: 0.15 }, { src: 'noise', cut: 3000, dur: 0.01, gain: 0.1 }] }),
@@ -174,7 +214,7 @@ async function palette(browser) {
   const e = rows.extra;
   assert.equal(e.stack.bad, 0, 'stack has no NaN');
   assert(e.stack.peak <= 0.9 && e.stack.peak > 0.5, 'stacked cues are limited, not clipped: ' + e.stack.peak);
-  assert(Math.abs(e.half - 0.5) < 0.08, 'gain scales the level: ' + e.half);
+  assert(Math.abs(e.half - 0.5) < 0.06, 'gain scales the level: ' + e.half);
   assert(e.up > 1.6, 'pitch moves the sound: ' + e.up);
   assert(e.slow > 1.5, 'rate stretches the gesture: ' + e.slow);
   assert.deepEqual(e.defined, [true, true, false, false, false], 'define accepts recipes and aliases, refuses nonsense');
@@ -206,7 +246,7 @@ async function runtime(browser) {
   assert.deepEqual(kinds(await tap('#token1')), ['tick'], 'select again');
   assert.deepEqual(kinds(await tap('#token0')), ['tick'], 'moving the selection is still a tick');
   // The first tap already made sound: the context unlocked on that gesture.
-  await page.waitForFunction(() => cardAudio.log.some((e) => e.played), null, { timeout: 3000 });
+  await page.waitForFunction(() => cardAudio.log.some((e) => e.played), null, { timeout: 15000 });
   // With the context running, odd options still play and never throw into the game.
   const odd = await page.evaluate(() => {
     const mark = cardAudio.log.length;
@@ -226,15 +266,18 @@ async function runtime(browser) {
   await settle(page, 300);
   // A committed move plays the game's own cue, lands the piece once, and the reply is softer.
   let mark = await logged(page);
+  const spot = await page.locator('.probe-grid .cell.target').nth(5).evaluate((el) => [...document.querySelectorAll('.probe-grid .cell')].indexOf(el));
+  await watch(page, 'fx-land');
   await page.locator('.probe-grid .cell.target').nth(5).tap();
-  assert.equal(await page.locator('.probe-grid .cell.fx-land').count(), 1, 'the placed piece lands');
-  assert.equal(await page.locator('.probe-grid .cell.fx-land').evaluate((el) => getComputedStyle(el, '::before').animationName + '/' + getComputedStyle(el).animationName),
-    'ww-fx-land/none', 'on a board the piece moves, not its square');
-  await page.waitForFunction(() => document.querySelector('#surface').getAttribute('aria-busy') === 'false');
+  const landed = await watched(page);
+  assert.deepEqual(landed.map((x) => x.index), [spot], 'the placed piece lands, and only it');
+  assert.equal(landed[0].before + '/' + landed[0].name, 'ww-fx-land/none', 'on a board the piece moves, not its square');
+  await page.waitForFunction(() => document.querySelector('#surface').getAttribute('aria-busy') === 'false', null, { timeout: 15000 });
   await settle(page);
   assert.deepEqual(await since(page, mark), [['stone', 1], ['stone', 0.7]], 'move, then the softer reply');
+  await page.waitForFunction(() => !document.querySelector('.fx-land'), null, { timeout: 15000 })
+    .catch(() => assert.fail('the landing class is taken off again'));
   await page.waitForTimeout(350);
-  assert.equal(await page.locator('.fx-land').count(), 0, 'the landing class is taken off again');
   assert.equal((await since(page, mark)).length, 2, 'a quick reply needs no turn ping');
   const gap = (mark) => page.evaluate((mark) => { const [a, b] = cardAudio.log.slice(mark); return b.t - a.t; }, mark);
   const quick = await gap(mark);
@@ -245,7 +288,7 @@ async function runtime(browser) {
   mark = await logged(page);
   await page.locator('.probe-grid .cell.target').first().tap();
   await page.evaluate(() => { window.probeHold = 0; });
-  await page.waitForFunction((mark) => cardAudio.log.length >= mark + 2, mark, { timeout: 5000 });
+  await page.waitForFunction((mark) => cardAudio.log.length >= mark + 2, mark, { timeout: 15000 });
   assert((await gap(mark)) >= 1040, 'ui.hold(600) delays the reply');
   await page.waitForFunction(() => document.querySelector('#surface').getAttribute('aria-busy') === 'false');
   await settle(page, 300);
@@ -259,9 +302,11 @@ async function runtime(browser) {
   assert.deepEqual(kinds(await tap('.said')), ['chime'], 'ui.sfx inside the action replaces the default');
   assert.deepEqual(kinds(await tap('.mute')), [], 'ui.sfx(null) keeps the action silent');
   // Refusals: an action that rejects, and a piece that cannot act.
+  await watch(page, 'refused');
   assert.deepEqual(kinds(await tap('.nope')), ['deny'], 'a rejected action plays only the deny cue');
-  assert(await page.locator('.nope.refused').count(), 'the refused piece is marked');
-  assert.equal(await page.locator('.nope').evaluate((el) => getComputedStyle(el).animationName), 'ww-nudge', 'and shakes');
+  const refused = await watchedFor(page, '.nope');
+  assert(refused.cls.split(' ').includes('refused'), 'the refused piece is marked');
+  assert.equal(refused.name, 'ww-nudge', 'and shakes');
   assert(await page.locator('#status.is-rejected').count(), 'the reason shows in #status');
   await page.waitForTimeout(500);
   assert.deepEqual(kinds(await tap('.wall')), ['deny'], 'a piece with a reason refuses with the deny cue');
@@ -273,7 +318,7 @@ async function runtime(browser) {
   await tap('#token0');
   mark = await logged(page);
   await page.locator('.probe-grid .cell.target').first().tap();
-  await page.waitForFunction((mark) => cardAudio.log.slice(mark).some((e) => e.kind === 'turn'), mark, { timeout: 5000 });
+  await page.waitForFunction((mark) => cardAudio.log.slice(mark).some((e) => e.kind === 'turn'), mark, { timeout: 15000 });
   assert.deepEqual(kinds(await since(page, mark)), ['stone', 'stone', 'stone', 'stone', 'stone', 'turn'], 'four replies, then the ping');
   // One-shot motion through ui.fx, with a ring drawn over the target for capture and glow.
   const motion = await page.evaluate(async (motions) => {
@@ -299,8 +344,9 @@ async function runtime(browser) {
     core.fx(null, 'pop'); core.fx('.no-such-thing', 'pop'); core.fx(piece, 'no-such-motion'); core.fx(piece);
     piece.classList.remove('fx-no-such-motion');
     core.fx(piece, 'pop');
-    await new Promise((done) => setTimeout(done, 600));
-    out.cleaned = !piece.classList.contains('fx-pop') && !document.querySelector('.fx-ghost');
+    const clean = () => !piece.classList.contains('fx-pop') && !document.querySelector('.fx-ghost');
+    for (let waited = 0; waited < 5000 && (waited < 600 || !clean()); waited += 100) await new Promise((done) => setTimeout(done, 100));
+    out.cleaned = clean();
     return out;
   }, motions);
   for (const name of motions) {
@@ -314,8 +360,10 @@ async function runtime(browser) {
   assert(motion.cleaned, 'fx classes and rings are removed');
   // The result: jingle, win pulse and a reveal on #result.
   mark = await logged(page);
+  await watch(page, 'fx-reveal');
   await page.locator('.win').first().tap();
-  assert.equal(await page.locator('#result').evaluate((el) => !el.hidden && getComputedStyle(el).animationName), 'ww-fx-reveal', 'result reveal');
+  const shown = await watchedFor(page, '#result');
+  assert.equal(!shown.hidden && shown.name, 'ww-fx-reveal', 'result reveal');
   assert((await since(page, mark)).some((x) => x[0] === 'result:win'), 'result jingle is logged');
   assert((await page.evaluate(() => window.pulses.map((p) => [].concat(p).join('-')))).includes('16-60-16-60-40'), 'win haptic');
   // The 진동 switch turns haptics off and is remembered; muted effects are still logged.
@@ -328,7 +376,8 @@ async function runtime(browser) {
   await page.locator('#cardAudioDialog form button').tap();
   assert.deepEqual(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('worldwide-card-audio-v1')); return [s.haptic, s.effects, s.music]; }), [false, 0, 22]);
   await page.reload();
-  await page.waitForFunction(() => typeof cardAudio !== 'undefined' && document.querySelector('#token0'));
+  await page.waitForFunction(() => document.readyState === 'complete' && typeof cardAudio !== 'undefined' && document.querySelector('#token0'),
+    null, { timeout: 30000 });
   await page.evaluate(() => { window.pulses.length = 0; });
   mark = await logged(page);
   await page.locator('#token0').tap();
@@ -386,10 +435,20 @@ async function calm(browser) {
 
 // Canvas tables: default tap and key sounds, and the studio's impact helpers.
 async function arena(browser) {
-  const sample = (page, x, y) => page.evaluate(([x, y]) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    const canvas = document.querySelector('canvas.arena');
-    done([...canvas.getContext('2d').getImageData(x * 1.5, y * 1.5, 1, 1).data]);
-  }))), [x, y]);
+  // A bitmap pixel after a few animation frames. With want(rgba) it retries frame by frame until
+  // the pixel matches (30 frames by default), so a slow frame never fails a check.
+  const pixel = (page, x, y, want, frames = 30) => page.evaluate(async ([x, y, want, frames]) => {
+    const canvas = document.querySelector('canvas.arena'), ok = want && new Function('return ' + want)();
+    let p = null;
+    for (let i = 0; i < frames; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      p = [...canvas.getContext('2d').getImageData(x, y, 1, 1).data];
+      if (i >= 2 && (!ok || ok(p))) break;
+    }
+    return p;
+  }, [x, y, want ? String(want) : null, frames]);
+  const sample = (page, x, y, want) => pixel(page, x * 1.5, y * 1.5, want);
+  const red = (p) => p[0] > 150 && p[1] < 120;
   for (const reduced of [false, true]) {
     const { context, page, errors } = await open(browser, 32, { probe: true, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     const box = await page.locator('canvas.arena').boundingBox();
@@ -411,25 +470,39 @@ async function arena(browser) {
     assert.deepEqual(await key('plain'), [['tick', 1]], 'a silent key gets the default tick');
     const pulses = await page.evaluate(() => window.pulses.length);
     assert.equal(pulses > 0, !reduced, 'taps pulse unless motion is reduced');
-    assert.deepEqual((await sample(page, 100, 100)).slice(0, 3), [32, 64, 48], 'the plain table');
+    assert.deepEqual((await sample(page, 100, 100, (p) => p[0] === 32 && p[1] === 64 && p[2] === 48)).slice(0, 3), [32, 64, 48], 'the plain table');
     assert.equal(await page.evaluate(() => ['sfx', 'seq', 'buzz', 'shake', 'burst', 'hitStop', 'flash'].every((name) => typeof probeA[name] === 'function')), true);
     await page.evaluate(() => { probeA.burst(100, 100, { color: '#ff0000', count: 30, speed: 0, life: 2, size: 9 }); probeA.shake(6, 0.2); probeA.seq('ball', 3, { step: 0.05 }); probeA.buzz('heavy'); });
-    const spark = await sample(page, 100, 100);
-    assert.equal(spark[0] > 150 && spark[1] < 120, !reduced, 'burst draws particles, not under reduced motion: ' + spark);
+    const spark = await sample(page, 100, 100, reduced ? null : red);
+    assert.equal(red(spark), !reduced, 'burst draws particles, not under reduced motion: ' + spark);
     await page.evaluate(() => probeA.flash('#ffffff', 2));
-    const lit = await sample(page, 500, 300);
+    const lit = await sample(page, 500, 300, reduced ? null : (p) => p[0] > 80);
     assert.equal(lit[0] > 80, !reduced, 'flash lights the table, not under reduced motion: ' + lit);
     // hitStop holds the simulation, with or without motion.
-    const held = await page.evaluate(() => new Promise((done) => {
+    // Frames, not wall time: a 0.2 s stop lasts at least 6 frames (a frame step is capped at 33 ms).
+    const held = await page.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      await frame();
       probeA.hitStop(0.2);
       const before = window.probeSteps;
-      setTimeout(() => { const during = window.probeSteps - before; setTimeout(() => done([during, window.probeSteps - before]), 400); }, 120);
-    }));
+      for (let i = 0; i < 4; i++) await frame();
+      const during = window.probeSteps - before;
+      for (let i = 0; i < 120 && window.probeSteps - before <= 3; i++) await frame();
+      return [during, window.probeSteps - before];
+    });
     assert(held[0] <= 1 && held[1] > 3, 'hitStop pauses the step and lets it go on: ' + held);
+    // A table that turns its bitmap registers the view; the effects then land in table space.
+    await page.evaluate(() => { const c = probeA.canvas; [c.width, c.height] = [540, 900]; probeA.view([0, -1.5, 1.5, 0, 0, 900]); });
+    const turnedPlain = await pixel(page, 90, 750, (p) => p[0] === 32 && p[1] === 64 && p[2] === 48, 400);
+    assert.deepEqual(turnedPlain.slice(0, 3), [32, 64, 48], 'the turned table, the flash gone');
+    await page.evaluate(() => probeA.burst(100, 60, { color: '#ff0000', count: 30, speed: 0, life: 2, size: 9 }));
+    const turned = await pixel(page, 90, 750, reduced ? null : red);
+    assert.equal(red(turned), !reduced, 'a burst lands on its table point in a turned view: ' + turned);
+    assert(!red(await pixel(page, 150, 90)), 'and not where the wide view would put it');
     assert.deepEqual(errors, []);
     await context.close();
   }
-  console.log('arena: default tap and key cues, own cues, burst, flash, shake and hitStop OK; effects stay off under reduced motion');
+  console.log('arena: default tap and key cues, own cues, burst, flash, shake, hitStop and a turned view OK; effects stay off under reduced motion');
 }
 
 // Real tables: whatever a module maps its sounds to, a real tap is answered by a known cue.
