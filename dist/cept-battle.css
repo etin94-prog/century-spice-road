@@ -375,4 +375,5 @@
 .map-hit-pulse{position:absolute;z-index:1;width:46px;height:32px;border:2px solid #ffcd85;border-radius:50%;box-shadow:0 0 13px #ff935a99;pointer-events:none;animation:cept-map-hit .64s ease-out both}
 .map-hit-pulse.defeated{border-color:#ff6870;box-shadow:0 0 20px #ff4856aa}
 .map-damage.defeated small{display:block;color:#ffded7;font-size:.62em;line-height:1}
-@keyframes cept-map-hit{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.72);opacity:0}}
+@keyframes cept-map-hit{from{transform:translate(-50%,-50%) scale(.45);opacity:1}to{transform:translate(-50%,-50%) scale(1.72);opacity:0}}/* A judgement on a strike: what did not work, and why the blow landed anyway. */
+.arena .duel-callout.verdict{top:58%;font-size:clamp(13px,4cqw,18px);color:#e8f0ff;text-shadow:0 2px 0 #1d2a4a,0 0 14px #7fa8ff;letter-spacing:.02em}

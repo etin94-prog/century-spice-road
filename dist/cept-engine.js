@@ -691,7 +691,7 @@ function createCepter(edition="ps2"){
         const checkpoint=(m.checkpoints||m.forts).find(n=>m.types[n]===t.type);
         if(checkpoint!==undefined&&!p.flags.includes(checkpoint)){
           p.flags.push(checkpoint);
-          const money=edition==='ps1'?0:Math.floor((m.fortBonus??50)*(p.sagaService?1.5:1));
+          const money=edition==='ps1'?0:Math.floor((s.fortBonus??m.fortBonus??50)*(p.sagaService?1.5:1));
           delete p.sagaService;p.cash+=money;
           note(s,p.name+' · '+t.type+(money?' +'+money+'G':' 통과'));
         }
@@ -1298,7 +1298,7 @@ function createCepter(edition="ps2"){
       }
       if(scroll&&weapon?.scrollCharm){
         const captured=extra.charm(reflected?d:a,reflected?a:d,weapon.scrollCharm,a);
-        if(!captured)lines.push(weapon.name+' · 매혹 실패');
+        if(!captured)lines.push(weapon.name+' · 매혹 실패','효과가 없었다');
         return reflected?'reflect':captured?'hit':'miss';
       }
       if(a.g==='sleep'||a.g==='death'||scroll&&(weapon?.deathStrike||weapon?.scrollPoisonRaces||weapon?.scrollTransform)){
@@ -1313,7 +1313,7 @@ function createCepter(edition="ps2"){
         else if(weapon?.scrollPoisonRaces){
           if(weapon.scrollPoisonRaces.includes(target.c.catalog?.race)){
             combo.clear(target.u);target.u.poisoned=true;lines.push(a.gear.name+' · 독 부여');
-          }
+          }else lines.push(a.gear.name+' · 독이 통하지 않는 종족','효과가 없었다');
         }else if(!s.predict&&Math.random()<.6)target.hp=0;
         return reflected?'reflect':'hit';
       }
@@ -1321,6 +1321,17 @@ function createCepter(edition="ps2"){
         if(ward!=='reflect')a.hp-=damage;
         trackDamage(a,damage,false);
         lines.push('스크롤 반사 '+damage);return 'reflect';
+      }
+      // The defender's nullify, when a black orb or sealed abilities get past it, is called out as the original does.
+      if(!scroll&&(orb||muted)){
+        const oddTens=d.c.blocksOddTens&&Math.floor(damage/10)%2===1;
+        if(oddTens||revolt&&d.u.enchant==='energyfield'||(begins||revolt)&&d.u.enchant==='metalform'||d.c.neutralizeNormal||guard?.neutralizeNormal||matches(guard?.neutralizes,a)||guard?.neutralizeRaces?.includes(a.c.catalog?.race)||
+          d.gear?.effect==='nullify'||d.g==='buckler'&&fx.strength(a.u)<=30||!guard?.firstEquipment&&d.g==='watershield'&&(d.element===1||a.element===1)||
+          revolt&&(d.g==='stormshield'&&[1,3].includes(d.element)||d.g==='magmashield'&&[0,2].includes(d.element))||
+          !guard?.firstEquipment&&(d.g==='earthshield'&&(d.element===2||a.element===2)||d.g==='windshield'&&(d.element===3||a.element===3))||d.g==='dragonhelm'&&[1,2].includes(a.element)||
+          matches(d.c.neutralizes,a)||d.c.neutralizeRaces?.includes(a.c.catalog?.race)||d.c.blocksBaseSTAtMost!=null&&fx.strength(a.u)<=d.c.blocksBaseSTAtMost||
+          d.c.blocksBaseSTAtLeast!=null&&fx.strength(a.u)>=d.c.blocksBaseSTAtLeast||d.c.blocksLarge&&fx.max(a.u)>=(edition==='saga'&&d.n==='rahab'?50:40)||d.c.blocksSmall&&fx.max(a.u)<=30||d.c.blocksFirst&&a.c.first||
+          d.n==='caitsith'&&fx.strength(a.u)>=40||d.c.blocksWithArmor&&d.gear?.category==='armor'||(revolt||begins||handheld)&&d.n==='apsaras'&&t.level>=3||d.n==='undine'&&a.element===1||d.n==='migoal'&&[0,3].includes(a.element))lines.push('무효화 할 수 없었다');
       }
       if(!scroll&&!muted){
         if(a.n==='hellhound'&&d.element===1)damage=Math.floor(damage/2);
@@ -2076,7 +2087,8 @@ function createCepter(edition="ps2"){
       const sum=faces.reduce((a,b)=>a+b,0);
       return {faces,total:fixed==null&&sum===0?12:sum,sides:6,zeroBased:true};
     }
-    const sides=board(s).die;
+    // A story battle may set its own die (Rabbid in the PS2 story rolls up to 10).
+    const sides=s.dieSides||board(s).die;
     const die=()=>fx.idol(s,'ironidol')?4+Math.floor(Math.random()*3):1+Math.floor(Math.random()*sides);
     const limited=begins&&fixed==null&&p.diceLimitRolls>0&&['haste','slow','footrace'].includes(p.status);
     if(limited&&p.status==='footrace'){

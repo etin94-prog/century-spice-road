@@ -4,7 +4,7 @@
 // Serve the build first (for example HOST=127.0.0.1 PORT=8099 node cept-server.cjs) and pass its cept.html url.
 // The screenshots it keeps (overlap-N, stall-N) show the first moments each finding was seen.
 const {chromium}=require('playwright');
-const [size='390x844',map='ps2-1',minutes='4',out='sim',edition='ps2',url='http://127.0.0.1:8099/cept.html']=process.argv.slice(2);
+const [size='390x844',map='ps2-1',minutes='4',out='sim',edition='ps2',url='http://127.0.0.1:8099/cept.html']=process.argv.slice(2).filter(a=>!a.startsWith('--'));
 require('node:fs').mkdirSync(out,{recursive:true});
 const [width,height]=size.split('x').map(Number);
 (async()=>{
@@ -52,4 +52,14 @@ const [width,height]=size.split('x').map(Number);
   console.log(JSON.stringify({size,map,edition,...final,errors:errors.filter(e=>!/Failed to load resource/.test(e)).slice(0,5),missing:[...missing]}));
   for(const [k,v] of findings)console.log('FINDING',k,'x'+v.count,v.example);
   await browser.close();
+  // With --check the run gates a release: page errors, missing files, stalls, and the chain Info or a draw window
+  // leaving the screen fail it. Overlaps are reported for reading, since some are transitions by design.
+  if(process.argv.includes('--check')){
+    const pageErrors=errors.filter(e=>!/Failed to load resource/.test(e));
+    const offscreen=[...findings].filter(([k,v])=>/^offscreen (\.chain-info|\.draw-show)/.test(k)&&v.count>3).map(([k,v])=>k+' x'+v.count);
+    const stalls=findings.get('stall')?.count||0;
+    const failures=[...pageErrors.map(e=>'page error: '+e),...[...missing].filter(m=>!m.includes(' /api/')).map(m=>'missing: '+m),...(stalls?['stalls: '+stalls]:[]),...offscreen];
+    if(failures.length){console.error(['SIMULATION CHECK FAILED',...failures].join('\n'));process.exit(1);}
+    console.log('Simulation check OK');
+  }
 })();

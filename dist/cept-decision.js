@@ -240,6 +240,24 @@ function openTurnPicker(entries,title,preferred=-1){
   options[entries.length===1?0:preferred]?.();
 }
 
+// Every cepter's symbols by area and element, under the unit price of each, as the original temple shows them.
+function symbolSheet(){
+  const areas=Math.max(1,Math.ceil(s.prices.length/4)),legacy=['classic','market'].includes(s.mapId);
+  const table=el('table',null,'symbol-sheet');table.setAttribute('aria-label','호부 시세와 보유');
+  for(let area=0;area<areas;area++){
+    const head=el('tr',null,'symbol-area');
+    head.append(el('th',areas>1?(legacy?(area===0?'서부':'동부'):(area+1)+'/'+areas+' 지역'):'시세'));
+    for(let e=0;e<4;e++){const cell=el('th',null,'element-'+e);cell.dataset.symbol=String(area*4+e);cell.append(el('b',C.elements[e]),el('small',s.prices[area*4+e]+'G'));head.append(cell);}
+    table.append(head);
+    for(const [seat,q] of s.players.entries()){
+      const row=el('tr',null,seat===C.actor(s)?'mine':'');row.style.setProperty('--seat',colors[seat]);
+      row.append(el('th',q.name.split(' · ')[0]));
+      for(let e=0;e<4;e++){const cell=el('td',String(q.symbols[area*4+e]||0));cell.dataset.symbol=String(area*4+e);row.append(cell);}
+      table.append(row);
+    }
+  }
+  return table;
+}
 function symbolLabel(id){
   if(C.board(s).gemStore)return C.elements[id]+' 속성석';
   const area=Math.floor(id/4),legacy=['classic','market'].includes(s.mapId);
@@ -286,9 +304,13 @@ function symbolTrade(group,p,controls){
         (gemTrade?' · 시세 '+quote.prices[id]+'G':'');
     }
     const buttons=new Map();
+    // As the original temple's one sheet: every cepter's symbols of each area and element, with the unit prices.
+    const sheet=!gems&&['buySymbol','sellSymbol'].includes(kind)?symbolSheet():null;
+    sheet?.addEventListener('click',event=>{const cell=event.target.closest('[data-symbol]');if(cell&&assets.has(cell.dataset.symbol))choose(cell.dataset.symbol);});
     function choose(key){
       selected=key;counts=[...assets.get(key).actions.keys()].sort((a,b)=>a-b);index=0;
       for(const [candidate,button] of buttons)button.setAttribute('aria-pressed',String(candidate===selected));
+      if(sheet)for(const cell of sheet.querySelectorAll('[data-symbol]'))cell.classList.toggle('chosen',cell.dataset.symbol===String(assets.get(key).id));
       update();
     }
     for(const [key,{id,seller}] of assets){
@@ -299,6 +321,17 @@ function symbolTrade(group,p,controls){
     choose(assets.keys().next().value);
     const details=el('div',null,'symbol-details');
     details.setAttribute('role','status');details.append(amount,result);
+    // Buying and selling are two sides of the same sheet: the other side is one tap away.
+    const pair={buySymbol:'sellSymbol',sellSymbol:'buySymbol'}[kind],other=pair&&document.querySelector('#buttons [data-open="'+pair+'"]');
+    if(pair){
+      const sides=el('div',null,'symbol-sides');sides.setAttribute('role','group');sides.setAttribute('aria-label','거래 방향');
+      for(const side of ['buySymbol','sellSymbol']){
+        const tab=btn(side==='buySymbol'?'호부를 산다':'호부를 판다',()=>{if(side===kind)return;dialog.close();other?.click();},'symbol-side');
+        tab.setAttribute('aria-pressed',String(side===kind));if(side!==kind&&!other)tab.disabled=true;sides.append(tab);
+      }
+      dialog.append(sides);
+    }
+    if(sheet)dialog.append(sheet);
     dialog.append(options,quantity,details);
     if(kind==='buySymbol'||kind==='sellSymbol')dialog.append(btn('지도 보기',()=>{
       if(!current()){dialog.close();return;}
@@ -320,7 +353,7 @@ function symbolTrade(group,p,controls){
 // The character opens and closes its own action menu; a lone roll happens at once.
 function launchPawnActions(){
   const choices=room?room.choices:C.choices(s);
-  if(choices.length===1&&choices[0][0]==='roll'){act(choices[0]);return;}
+  if(choices.length===1&&choices[0][0]==='roll'){spinThenRoll(choices[0]);return;}
   if(handPanel.open&&handPanel.parentElement===viewport){handPanel.open=false;setActionMenu(true);return;}
   setActionMenu(actionToggle.getAttribute('aria-expanded')!=='true');
 }

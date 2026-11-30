@@ -816,7 +816,59 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game:has(.atlas:not(.in-battle) #center:not(.turn-status)) .lap-bonus{top:30%}
 #game:is(.rolling,.walking) .match-intro{visibility:hidden}
 @media (max-height:520px){
+  .draw-show{top:calc(var(--hud-height) + 24px)}
   .draw-show.other{top:calc(var(--hud-height) + 30px);width:min(60%,19rem)}
   .lap-bonus,#game:has(.atlas:not(.in-battle) #center:not(.turn-status)) .lap-bonus{left:var(--side-left);top:calc(var(--hud-height) + 48px);translate:none;scale:.9;transform-origin:top left}
 }
 #game:has(.story-bark) .price-notice{top:calc(var(--hud-height) + 190px)}
+/* The window being read closes on a tap, and the next one comes. */
+:is(.chain-info,.lap-bonus,.price-notice,.goal-reached).reading{pointer-events:auto;cursor:pointer}
+/* The temple sheet: buy or sell on one sheet, every cepter's symbols under the unit prices. */
+.symbol-sides{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px}
+.symbol-sides .symbol-side{min-height:44px;border-radius:8px;font-weight:800}
+.symbol-sides .symbol-side[aria-pressed=true]{background:#e0bc76;color:#1c160c;border-color:#e0bc76}
+.symbol-sheet{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:12px;font-variant-numeric:tabular-nums}
+.symbol-sheet th,.symbol-sheet td{padding:3px 4px;text-align:center;border-bottom:1px solid #ffffff14}
+.symbol-sheet tr>th:first-child{text-align:left;max-width:6.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.symbol-sheet .symbol-area th{background:#ffffff0d;font-weight:800}.symbol-sheet .symbol-area small{display:block;font-weight:600;opacity:.85}
+.symbol-sheet tr:not(.symbol-area)>th:first-child{border-left:4px solid var(--seat);padding-left:6px}
+.symbol-sheet tr.mine{font-weight:800}
+.symbol-sheet .chosen{background:#e0bc7633;box-shadow:inset 0 0 0 1px #e0bc76}
+.symbol-sheet [data-symbol]{cursor:pointer}
+/* The spinning die waits for the player's tap. */
+.dice-spin{position:absolute;z-index:40;left:50%;top:42%;translate:-50% -50%;display:grid;justify-items:center;gap:2px;min-width:7.5rem;padding:10px 18px 12px;border:3px solid #e0bc76;border-radius:16px;
+  background:radial-gradient(circle at 50% 35%,#3a2c4a,#141019 75%);box-shadow:0 10px 30px #000c,0 0 24px #e0bc7655;cursor:pointer;animation:dice-spin-in .25s ease-out both}
+.dice-spin small{font:700 11px/1.2 system-ui;letter-spacing:.14em;color:#e0c78e}
+.dice-spin b{font:900 64px/1 Georgia,serif;color:#fff2c4;text-shadow:0 3px 0 #6b3510,0 0 16px #ffcf7a;min-width:1.4em;text-align:center;font-variant-numeric:tabular-nums;animation:dice-wobble .28s ease-in-out infinite alternate}
+.dice-spin .dice-hint{font:800 13px/1.2 system-ui;color:#fff;padding:4px 12px;border-radius:999px;background:#e0bc76;color:#1c160c;min-height:28px;display:grid;place-items:center}
+@keyframes dice-spin-in{from{opacity:0;scale:.6}to{opacity:1;scale:1}}
+@keyframes dice-wobble{from{transform:rotate(-8deg) scale(.96)}to{transform:rotate(8deg) scale(1.04)}}
+/* The journey's road (PS2 story). */
+.ps2-route-map{display:block;width:100%;max-width:560px;margin:6px auto 10px;background:radial-gradient(ellipse at 40% 40%,#3a3324,#1c1913 80%);border:2px solid #6a5a3a;border-radius:12px}
+.ps2-route-map .route-road{fill:none;stroke:#8c7a55;stroke-width:3;stroke-dasharray:2 5;stroke-linecap:round;opacity:.7}
+.ps2-route-map .route-walked{fill:none;stroke:#e0bc76;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.ps2-route-map .route-new{fill:none;stroke:#fff2c4;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 3px #ffcf7a)}
+.ps2-route-map .route-marker{fill:#fff;stroke:#e0bc76;stroke-width:2}
+.ps2-route-map .route-stop circle{fill:#2a2233;stroke:#6a5a3a;stroke-width:2}
+.ps2-route-map .route-stop text{fill:#cdbf9f;font:800 9px system-ui;text-anchor:middle;pointer-events:none}
+.ps2-route-map .route-stop.cleared circle{fill:#6b4a1c;stroke:#e0bc76}.ps2-route-map .route-stop.cleared text{fill:#fff2c4}
+.ps2-route-map .route-stop.open{cursor:pointer}.ps2-route-map .route-stop.open circle{fill:#e0bc76;stroke:#fff2c4}.ps2-route-map .route-stop.open text{fill:#1c160c}
+.ps2-route-map .route-stop.locked{opacity:.5}
+.ps2-route-map .route-stop.fresh circle{animation:route-fresh 1.2s ease-in-out 1.2s 3}
+@keyframes route-fresh{50%{r:12;stroke-width:3}}
+@media(prefers-reduced-motion:reduce){.ps2-route-map .route-stop.fresh circle{animation:none}}
+/* Replays kept under a name. */
+.replay-keep{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.replay-keep input{flex:1 1 12rem;min-height:44px;padding:0 10px;border-radius:8px}
+.replay-keep button{min-height:44px}
+.replay-shelf ol{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.replay-shelf li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.replay-shelf li b{flex:1 1 10rem;overflow-wrap:anywhere}.replay-shelf li small{opacity:.75}
+.replay-shelf li button{min-height:40px;min-width:52px}
+/* The book list shows each card's numbers, and copies beyond the story collection in red. */
+.catalog-entry .catalog-facts{display:block;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+.catalog-entry .catalog-facts.short{color:#ff9a8a;opacity:1}
+/* Rule presets, book codes and the pace hint in the setup. */
+.rule-presets,.book-code{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+.rule-presets select,.book-code input{flex:1 1 10rem;min-height:40px}
+.pace-hint{display:block;font-size:11px;opacity:.75}

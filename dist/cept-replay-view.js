@@ -32,7 +32,7 @@ function validateReplay(replay){
 function downloadReplay(replay){
   const blob=new Blob([JSON.stringify(replay)],{type:'application/json'});
   const url=URL.createObjectURL(blob),link=el('a');
-  link.href=url;link.download='cept-replay-'+replay.map+'.json';
+  link.href=url;link.download=(replay.keptName?replay.keptName.replace(/[\/:*?"<>|]+/g,' ').trim().slice(0,60)||'cept-replay':'cept-replay-'+replay.map)+'.json';
   document.body.append(link);link.click();link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -114,9 +114,61 @@ function replayResult(controls,replay,roomId){
     finally{open.disabled=false;}
   });
   controls.append(open);
+  // The match can be kept under a name of the player's choosing, right after it ends, as the original's replay save.
+  const keep=el('form',null,'replay-keep'),name=el('input');
+  name.type='text';name.maxLength=40;name.required=true;name.setAttribute('aria-label','리플레이 이름');
+  const day=new Date(),stamp=(day.getMonth()+1)+'.'+day.getDate()+' '+String(day.getHours()).padStart(2,'0')+':'+String(day.getMinutes()).padStart(2,'0');
+  name.value=((replay?.title)||'대전')+' · '+stamp;
+  const save=btn('이름 붙여 보관',null);save.type='submit';
+  keep.append(name,save);
+  keep.onsubmit=async event=>{
+    event.preventDefault();save.disabled=true;
+    try{
+      const full=replay||await CepterCloudRoom.loadReplay(roomId);
+      const kept=keepReplay(full,name.value.trim()||name.placeholder);
+      $('notice').textContent=kept?'「'+name.value.trim()+'」 리플레이를 보관했습니다.':'저장 공간이 부족해 리플레이를 보관하지 못했습니다.';
+      if(kept){save.textContent='보관됨';name.disabled=true;}else save.disabled=false;
+    }catch(e){$('notice').textContent=e.message;save.disabled=false;}
+  };
+  controls.append(keep);
+}
+// Kept replays live in this browser, the newest first, at most eight; the oldest give way when space runs out.
+const replayShelfKey='cept-replay-shelf-v1';
+function replayShelf(){try{const list=JSON.parse(localStorage.getItem(replayShelfKey)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+function storeShelf(list){
+  for(;;){
+    try{localStorage.setItem(replayShelfKey,JSON.stringify(list));return true;}
+    catch{if(list.length<=1)return false;list.pop();}
+  }
+}
+function keepReplay(replay,name){
+  if(!validateReplay(replay))throw Error('보관할 수 있는 대전 기록이 아닙니다.');
+  const list=replayShelf();
+  list.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,saved:Date.now(),replay:{...replay,keptName:name}});
+  while(list.length>8)list.pop();
+  const ok=storeShelf(list)&&replayShelf().some(entry=>entry.name===name);
+  paintReplayShelf();return ok;
+}
+function paintReplayShelf(){
+  let shelf=$('replayShelf');
+  if(!shelf){shelf=el('details',null,'replay-shelf');shelf.id='replayShelf';$('replayLobby').append(shelf);}
+  if(typeof shelf.replaceChildren!=='function')return;
+  const list=replayShelf();
+  shelf.hidden=!list.length;
+  const items=el('ol');
+  for(const entry of list){
+    const row=el('li'),when=new Date(entry.saved);
+    row.append(el('b',entry.name),el('small',(when.getMonth()+1)+'.'+when.getDate()+' 보관'));
+    row.append(btn('보기',()=>{try{showReplay(entry.replay);}catch(e){$('notice').textContent=e.message;}}),
+      btn('받기',()=>downloadReplay(entry.replay)),
+      btn('삭제',()=>{storeShelf(replayShelf().filter(other=>other.id!==entry.id));paintReplayShelf();}));
+    items.append(row);
+  }
+  shelf.replaceChildren(el('summary','보관한 리플레이 '+list.length+'개'),items);
 }
 const replayFile=el('input');replayFile.type='file';replayFile.accept='.json,application/json';replayFile.hidden=true;
 $('replayLobby').append(btn('리플레이 파일 열기',()=>replayFile.click()),replayFile);
+paintReplayShelf();
 replayFile.onchange=async()=>{
   const file=replayFile.files[0];replayFile.value='';
   if(!file)return;

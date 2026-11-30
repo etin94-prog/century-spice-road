@@ -171,6 +171,57 @@ if(C.edition==='begins'){
 $('count').onchange=seats;$('setup').onclick=lobby;$('resume').onclick=enter;
 $('humans').addEventListener('change',updateSeatBooks);
 $('localSeatBooks').addEventListener('toggle',()=>{if($('localSeatBooks').open)updateSeatBooks();});
+// The player's cepter goes by the name the player gave it, in place of "셉터 1", in local matches and the story.
+const cepterNameKey='cept-cepter-name';
+function cepterName(){try{return (localStorage.getItem(cepterNameKey)||'').trim().slice(0,12);}catch{return '';}}
+function applyCepterName(game){
+  const name=cepterName(),p=game?.players?.[0];
+  if(name&&p&&!p.ai&&/^셉터 1$/.test(p.name))p.name=name;
+  return game;
+}
+{
+  const field=el('label','셉터 이름'),input=el('input');
+  input.id='cepterName';input.type='text';input.maxLength=12;input.placeholder='셉터 1';input.autocomplete='nickname';input.value=cepterName();
+  input.onchange=()=>{try{const v=input.value.trim();if(v)localStorage.setItem(cepterNameKey,v);else localStorage.removeItem(cepterNameKey);}catch{}};
+  field.append(input);
+  const anchor=$('count')?.closest('label');
+  if(anchor)anchor.before(field);
+}
+// Rules can be kept under a name and brought back, as the original keeps rule presets (checklist CHK-019).
+const rulePresetKey='cept-rule-presets-v1'+(C.edition==='ps2'?'':'-'+C.edition);
+const ruleFields=['count','humans','target','mapChoice','alliance','roundLimit','inputLimit','suddenDeath','tierChoice','aiChoice'];
+function rulePresets(){try{const list=JSON.parse(localStorage.getItem(rulePresetKey)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+function paintRulePresets(){
+  const box=$('rulePresets');if(!box)return;
+  const list=rulePresets(),pick=el('select');pick.id='rulePresetChoice';pick.setAttribute('aria-label','저장한 규칙');
+  pick.add(new Option(list.length?'저장한 규칙 '+list.length+'개':'저장한 규칙 없음',''));
+  for(const preset of list)pick.add(new Option(preset.name,preset.name));
+  pick.disabled=!list.length;
+  pick.onchange=()=>{
+    const preset=rulePresets().find(item=>item.name===pick.value);if(!preset)return;
+    for(const id of ruleFields){const field=$(id);if(!field||!(id in preset.values))continue;
+      if(field.type==='checkbox')field.checked=!!preset.values[id];
+      else if([...(field.options||[])].some(option=>option.value===String(preset.values[id]))||field.tagName==='INPUT')field.value=preset.values[id];
+      field.dispatchEvent(new Event('change',{bubbles:true}));}
+    $('notice').textContent='「'+preset.name+'」 규칙을 불러왔습니다.';
+  };
+  const save=btn('지금 규칙 저장',()=>{
+    const name=(prompt('규칙 이름','규칙 '+(rulePresets().length+1))||'').trim().slice(0,30);if(!name)return;
+    const values={};for(const id of ruleFields){const field=$(id);if(field)values[id]=field.type==='checkbox'?field.checked:field.value;}
+    const kept=rulePresets().filter(item=>item.name!==name);kept.unshift({name,values});
+    try{localStorage.setItem(rulePresetKey,JSON.stringify(kept.slice(0,12)));$('notice').textContent='「'+name+'」 규칙을 저장했습니다.';}
+    catch{$('notice').textContent='규칙을 저장할 공간이 없습니다.';}
+    paintRulePresets();
+  });
+  box.replaceChildren(pick,save);
+}
+{
+  const box=el('div',null,'rule-presets');box.id='rulePresets';
+  $('roundLimit')?.closest('label')?.after(box);paintRulePresets();
+  // How long matches between computers run on this edition's maps, measured by simulation (checklist CHK-154).
+  const pace={ps2:'AI 대국 기준 목표 도달은 보통 33~37라운드',dc:'AI 대국 기준 목표 도달은 보통 38라운드 안팎',ps1:'AI 대국은 40라운드 제한에 자주 닿습니다',saga:'AI 대국은 40라운드 제한에 자주 닿습니다'}[C.edition];
+  if(pace)$('roundLimit')?.closest('label')?.append(el('small',pace,'pace-hint'));
+}
 $('config').onsubmit=e=>{
   e.preventDefault();
   if(s&&s.phase!=='over'&&!confirm('진행 중인 대국을 새 대국으로 바꿀까요?'))return;
@@ -178,7 +229,7 @@ $('config').onsubmit=e=>{
   [...$('localSeatBookFields').querySelectorAll('select')].forEach((select,i)=>{
     const book=openingBook(select.value);if(book)C.setOpeningBook(s,i+1,book);
   });
-  C.configureMatch(s,matchOptions());
+  C.configureMatch(s,matchOptions());applyCepterName(s);
   save();enter();
 };
 const handPanel=$('handPanel');
@@ -280,26 +331,49 @@ function showCatalogCard(c,id){
 $('closeCard').onclick=()=>$('cardDialog').close();
 function tallyBook(){
   const total=draft.reduce((a,b)=>a+b,0)+draftEvos.length;
-  $('bookCount').textContent=total+' / '+C.bookSize+'장';$('storeBook').disabled=total!==C.bookSize||draft.some((count,id)=>count>C.copyLimit(C.cards[id]));
+  $('bookCount').textContent=total+' / '+C.bookSize+'장';
+  // In the PS2 story the book is made of the cards the player owns; copies beyond them are counted out.
+  const short=C.edition==='ps2'&&typeof ps2Profile!=='undefined'&&ps2Profile&&Object.keys(ps2Profile.cards||{}).length?draft.reduce((sum,count,id)=>{const owned=count?ownedCopies(C.cards[id]):0;return sum+Math.max(0,count-(owned??count));},0):0;
+  if(short)$('bookCount').textContent+=' · 스토리 보유보다 '+short+'장 많음';$('storeBook').disabled=total!==C.bookSize||draft.some((count,id)=>count>C.copyLimit(C.cards[id]));
 }
 const cardsPerPage=24;
 let bookPage=0;
+// The story collection: how many of a card the player owns in the PS2 story.
+function ownedCopies(c){
+  if(C.edition!=='ps2'||typeof ps2Profile==='undefined'||!ps2Profile)return null;
+  const key=C.combo.key(c);return (ps2Profile.cards?.[key]||0)+(ps2Profile.extra?.includes(key)?1:0);
+}
+const rarityOrder={N:0,S:1,R:2,E:3};
+const bookSorts={number:null,st:(a,b)=>(b.st??-1)-(a.st??-1),hp:(a,b)=>(b.hp??-1)-(a.hp??-1),cost:(a,b)=>(a.cost??0)-(b.cost??0),
+  rarity:(a,b)=>(rarityOrder[b.catalog?.rarity]??-1)-(rarityOrder[a.catalog?.rarity]??-1)};
+{
+  const sort=el('select');sort.id='cardSort';sort.setAttribute('aria-label','정렬');
+  for(const [value,label] of [['number','번호순'],['st','ST 높은 순'],['hp','HP 높은 순'],['cost','코스트 낮은 순'],['rarity','희귀도 높은 순']])sort.add(new Option(label,value));
+  const field=el('label','정렬');field.append(sort);$('cardScope')?.closest('label')?.after(field);
+  sort.onchange=()=>filterBook();
+  if(C.edition==='ps2')$('cardScope')?.add(new Option('스토리 보유 카드','owned'));
+}
 function filterBook(page=0){
   const query=$('cardSearch').value.trim().toLowerCase(),scope=$('cardScope').value,kind=$('cardKind').value;
   const matches=[];
   C.cards.forEach((c,id)=>{
-    if(c.unlisted||scope==='deck'&&!draft[id])return;
+    if(c.unlisted||scope==='deck'&&!draft[id]||scope==='owned'&&!ownedCopies(c))return;
     if((scope==='original'&&!c.catalog)||(scope==='usable'&&(c.catalogOnly||c.generatedOnly))||(kind&&kind!==c.kind))return;
     if(![c.name,c.catalog?.name,c.catalog?.path].some(v=>v?.toLowerCase().includes(query)))return;
     matches.push(id);
   });
+  const order=bookSorts[$('cardSort')?.value];
+  if(order)matches.sort((a,b)=>order(C.cards[a],C.cards[b])||a-b);
   bookPage=Math.max(0,Math.min(page,Math.ceil(matches.length/cardsPerPage)-1));
   const offset=bookPage*cardsPerPage;
   const rows=matches.slice(offset,offset+cardsPerPage).map(id=>{
     const c=C.cards[id];
-    const row=el('div',null,'catalog-entry'),open=btn(c.name,()=>showCatalogCard(c,id),'catalog-open');
+    const row=el('div',null,'catalog-entry'),open=btn('',()=>showCatalogCard(c,id),'catalog-open');open.append(el('span',c.name,'catalog-name'));open.setAttribute('aria-label',c.name);
     const art=cardSeal(id);if(art.tagName==='IMG'){art.loading='lazy';art.alt='';}
     open.prepend(art);row.append(open);
+    // What the original's list shows beside a card: its strength, life, cost and rarity, and how many the story owns.
+    const owned=ownedCopies(c),facts=[c.kind==='creature'?'ST '+c.st+' · HP '+c.hp:null,c.cost!=null?c.cost+'G':null,c.catalog?.rarity||null,owned!=null?'보유 '+owned+'장':null].filter(Boolean);
+    if(facts.length)open.append(el('small',facts.join(' · '),'catalog-facts'+(owned!=null&&draft[id]>owned?' short':'')));
     if(c.catalogOnly||c.generatedOnly){row.append(el('small',c.generatedOnly?'대전 중 생성':'도감 전용'));}
     else{
       const input=el('select');input.setAttribute('aria-label',c.name+' 수량');
@@ -324,6 +398,26 @@ $('cardSearch').onkeydown=e=>{if(e.key==='Enter')e.preventDefault();};
 $('cardSearch').oninput=()=>filterBook();$('cardScope').onchange=()=>filterBook();$('cardKind').onchange=()=>filterBook();
 $('prevCards').onclick=()=>filterBook(bookPage-1);$('nextCards').onclick=()=>filterBook(bookPage+1);
 function bookEditor(){loadBookDraft(chosenBook());}
+// A book travels as a short code: card keys and counts. Friends paste it to get the same book (checklist CHK-023).
+function bookCode(){
+  const parts=draft.flatMap((count,id)=>count?[C.combo.key(C.cards[id])+'*'+count]:[]);
+  return 'CEPT1.'+btoa(unescape(encodeURIComponent(C.edition+'|'+parts.join(',')))).replace(/=+$/,'');
+}
+function readBookCode(code){
+  const match=/^CEPT1\.([A-Za-z0-9+/]+)=*$/.exec(code.trim());if(!match)throw Error('북 코드 형식이 아닙니다.');
+  const [edition,body='']=decodeURIComponent(escape(atob(match[1]))).split('|');
+  if(edition!==C.edition)throw Error('다른 판본의 북 코드입니다.');
+  const index=new Map(C.cards.map((c,id)=>[c&&!c.unlisted?C.combo.key(c):null,id]));const book=[];
+  for(const part of body.split(',').filter(Boolean)){const [key,count]=part.split('*'),id=index.get(key);
+    if(id==null||!(+count>0))throw Error('이 판본에 없는 카드가 있습니다: '+key);for(let i=0;i<+count;i++)book.push(id);}
+  return book;
+}
+{
+  const share=el('div',null,'book-code'),field=el('input');field.id='bookCodeField';field.type='text';field.setAttribute('aria-label','북 코드');field.placeholder='북 코드 붙여넣기';
+  share.append(btn('북 코드 만들기',()=>{field.value=bookCode();field.select();navigator.clipboard?.writeText(field.value).then(()=>{$('notice').textContent='북 코드를 복사했습니다.';},()=>{});}),
+    field,btn('코드로 불러오기',()=>{try{loadBookDraft(readBookCode(field.value));$('notice').textContent='북 코드를 불러왔습니다.';}catch(error){$('notice').textContent=error.message;}}));
+  $('storeBook')?.after(share);
+}
 $('editor').ontoggle=()=>{if($('editor').open&&!draft.length)bookEditor();};
 $('bookChoice').onchange=bookEditor;
 const legacyBookButton=legacyBook?btn(legacyBook.length===50?'이전 50장 북 불러오기':'이전 저장 북 불러오기',()=>loadBookDraft(legacyBook)):null;
@@ -814,6 +908,57 @@ function areaName(area){
   const [cx,cy]=mid(all),[ax,ay]=mid(mine),dx=ax-cx,dy=ay-cy;
   return (Math.abs(dx)>Math.abs(dy)?(dx>0?'동쪽':'서쪽'):(dy>0?'남쪽':'북쪽'))+'영역';
 }
+// Windows that are read: the chain Info, the lap bonus, the symbol price notice and the goal banner. They come one at
+// a time, in the order they happened, so none covers another; a tap on the one showing closes it and brings the
+// next. The draw of a new card and a computer's next action wait until they have all been read.
+const readQueue=[];let reading=null;
+function readWindow(box,ms,place){
+  readQueue.push({box,ms,place,game:s});
+  if(!reading)nextReading();
+}
+function nextReading(){
+  let item=readQueue.shift();
+  while(item&&item.game!==s)item=readQueue.shift();
+  reading=item||null;
+  if(!item)return;
+  item.place();item.box.classList.add('reading');
+  const span=calmMotion()?Math.min(item.ms,2000):item.ms;item.until=Date.now()+span;
+  const done=()=>{
+    if(reading!==item)return;
+    clearTimeout(item.timer);item.box.remove();reading=null;nextReading();
+    if(!reading&&s===item.game&&!mapPlayback&&!activeWalk)render();
+  };
+  item.done=done;item.timer=setTimeout(done,span);
+  item.box.addEventListener('pointerdown',event=>{event.stopPropagation();done();},{once:true});
+}
+// How long the windows still to be read will take.
+function readingLeft(){
+  if(!reading)return 0;
+  return Math.max(0,reading.until-Date.now())+readQueue.filter(item=>item.game===s).reduce((sum,item)=>sum+item.ms,0);
+}
+// A new turn closes what is left of the last one.
+function clearReading(){
+  readQueue.length=0;
+  if(reading){clearTimeout(reading.timer);reading.box.remove();reading=null;}
+}
+// The die spins until the player stops it, as the original's button does, or stops by itself after a while. Where it
+// stops is the engine's roll, which the roll on the board then shows; the spinning faces are only the spin.
+function spinThenRoll(roll){
+  if(calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
+  const sides=s.dieSides||C.board(s).die||6,spin=el('div',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
+  spin.setAttribute('role','button');spin.setAttribute('aria-label','주사위 멈추기');
+  spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
+  const tick=setInterval(()=>{face.textContent=String(1+Math.floor(Math.random()*sides));},70);
+  const stop=event=>{
+    if(!spin.isConnected)return;
+    if(event){event.preventDefault();event.stopPropagation();}
+    clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();
+    if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
+    act(roll);
+  };
+  const auto=setTimeout(()=>stop(),2500);
+  addEventListener('pointerdown',stop,true);
+}
 function presentChainInfo(){
   if(!s||s.battle||pending||mapPlayback||activeWalk)return;
   const now=chainCountsNow(),before=chainSeen.game===s?chainSeen.counts:null;
@@ -822,7 +967,6 @@ function presentChainInfo(){
   let grown=null;
   for(const [key,group] of now)if(group.links>(before.get(key)?.links||0)&&(!grown||group.links>grown.links))grown={key,...group};
   if(!grown)return;
-  document.querySelector('.chain-info')?.remove();
   const at=grown.tiles.includes(s.players[s.turn].pos)?s.players[s.turn].pos:grown.tiles.at(-1),tile=$('map').children[at],t=s.tiles[at];
   if(!tile)return;
   const owner=s.teams?String.fromCharCode(65+s.teams[t.owner])+'팀':s.players[t.owner].name.split(' · ')[0];
@@ -830,6 +974,8 @@ function presentChainInfo(){
   const info=el('div',null,'chain-info');info.setAttribute('role','status');info.style.setProperty('--seat',colors[t.owner]);
   info.append(el('small','Info.'),el('b',owner),el('span',(areaName(t.area)||C.chainName(s,t)+' 속성')+' '+glyph),el('strong',grown.links+'연쇄입니다'));
   info.style.left=(tile.offsetLeft)+'px';info.style.top=(tile.offsetTop)+'px';
+  const lit=grown.tiles.slice();
+  readWindow(info,calmMotion()?1800:Math.round(2400*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)),()=>{
   $('map').append(info);
   // A land near the edge of the screen keeps its Info inside it: the panel slides along, or drops below the land.
   // It is kept there frame by frame, since the camera may still be gliding to the land.
@@ -847,10 +993,9 @@ function presentChainInfo(){
     };
     keep();
   }
-  for(const n of grown.tiles){const lit=$('map').children[n];lit?.classList.remove('chain-lit');void lit?.offsetWidth;lit?.classList.add('chain-lit');}
+  for(const n of lit){const land=$('map').children[n];land?.classList.remove('chain-lit');void land?.offsetWidth;land?.classList.add('chain-lit');}
   playEffect('gain');
-  const game=s;
-  setTimeout(()=>{info.remove();if(s===game&&!mapPlayback&&!activeWalk)render();},calmMotion()?1800:Math.round(2400*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)));
+  });
 }
 // The analysis the original shows when a match ends: each cepter's total magic, round by round.
 function matchGraph(game){
@@ -888,15 +1033,13 @@ function presentLapBonus(){
   if(!event||lapSeen.game===s&&lapSeen.sequence===event.sequence){if(lapSeen.game!==s)lapSeen={game:s,sequence:event?.sequence||0};return;}
   const fresh=lapSeen.game===s;lapSeen={game:s,sequence:event.sequence};
   if(!fresh||s.battle||pending)return;
-  document.querySelector('.lap-bonus')?.remove();
   const box=el('div',null,'lap-bonus');box.setAttribute('role','status');box.style.setProperty('--seat',colors[event.seat]);
   const rows=[['기본',event.base],['영지 '+event.landCount+'곳',event.lands],['호부',event.symbols],...(event.extra?[['추가',event.extra]]:[])];
   const table=el('dl');
   for(const [label,value] of rows){table.append(el('dt',label),el('dd',(value>=0?'+':'')+value+'G'));}
   table.append(el('dt','합계','total'),el('dd',(event.total>=0?'+':'')+event.total+'G','total'));
   box.append(el('small','주회 보너스'),el('b',s.players[event.seat].name.split(' · ')[0]+' · '+event.lap+'주 완주'),table,el('span','영지 크리처 '+event.heal+' 회복','lap-heal'));
-  viewport.append(box);playEffect('gain');
-  setTimeout(()=>box.remove(),calmMotion()?2200:Math.round(3000*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)));
+  readWindow(box,calmMotion()?2200:Math.round(3000*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)),()=>{viewport.append(box);playEffect('gain');});
 }
 // The moment a cepter's total reaches the goal, a banner says so and the castles glow, since a return wins.
 let goalSeen={game:null,seats:new Set()};
@@ -907,11 +1050,9 @@ function presentGoalReached(){
     if(goalSeen.seats.has(seat)||C.total(s,seat)<s.target)continue;
     goalSeen.seats.add(seat);
     if(s.battle||pending)continue;
-    document.querySelector('.goal-reached')?.remove();
     const banner=el('div',null,'goal-reached');banner.setAttribute('role','status');banner.style.setProperty('--seat',colors[seat]);
     banner.append(el('b','목표달성'),el('span',p.name.split(' · ')[0]+' · 총마력 '+C.total(s,seat)+'G · 성으로 돌아가면 승리'));
-    viewport.append(banner);playEffect('gain');
-    setTimeout(()=>banner.remove(),calmMotion()?2400:3200);
+    readWindow(banner,calmMotion()?2400:3200,()=>{viewport.append(banner);playEffect('gain');});
   }
 }
 // When land values move the symbol prices, a short notice lists the change per element, as the original does.
@@ -922,19 +1063,12 @@ function presentSymbolPrices(){
   if(!before||s.phase==='temple'||s.battle||pending||C.board(s).gemStore||C.edition==='revolt')return;
   const changes=s.prices.flatMap((price,k)=>price!==before[k]?[[k,before[k],price]]:[]);
   if(!changes.length)return;
-  document.querySelector('.price-notice')?.remove();
   const box=el('div',null,'price-notice');box.setAttribute('role','status');box.append(el('b','호부 가치 변동'));
   const areas=(C.board(s).areaCount||1)>1;
   for(const [k,from,to] of changes.slice(0,8)){
     const row=el('span',(areas?(Math.floor(k/4)+1)+'지역 ':'')+(C.elements[k%4]||'')+' '+from+' → '+to+'G',to>from?'up':'down');box.append(row);
   }
-  // Read after the lap window, when both come from the same move.
-  const game=s,show=(tries=0)=>{
-    if(s!==game)return;
-    if(document.querySelector('.lap-bonus')&&tries<25){setTimeout(()=>show(tries+1),200);return;}
-    viewport.append(box);setTimeout(()=>box.remove(),calmMotion()?2000:2600);
-  };
-  show();
+  readWindow(box,calmMotion()?2000:2600,()=>viewport.append(box));
 }
 let turnCueUntil=0,drawWaitFor=null;
 function presentDraw(mine){
@@ -944,8 +1078,8 @@ function presentDraw(mine){
     if(drawFlight&&!drawFlight.landed&&drawFlight.show.isConnected)holdDrawnCards(drawFlight.count,drawFlight.seat);
     return;
   }
-  // The Info panel of a chain that has just grown is read first; the draw follows when it closes.
-  if(document.querySelector('.chain-info'))return;
+  // Windows still being read come first; the draw follows when the last closes.
+  if(reading||readQueue.length)return;
   // A draw waits until the plate naming the turn begins to fade, so the two are read one after the
   // other; the place in the hand stays empty meanwhile.
   const wait=s.turn===draw.seat?turnCueUntil-Date.now():0;
@@ -1024,7 +1158,7 @@ function turnCue(label,seat){
   if(!label)return;
   document.querySelector('.turn-cue')?.remove();
   // Windows read during the last turn give way to the new one.
-  for(const old of document.querySelectorAll('.lap-bonus,.price-notice,.goal-reached'))old.remove();
+  clearReading();
   const other=seat!=null,cue=el('div',null,'turn-cue'+(other?' other':''));cue.setAttribute('aria-hidden','true');
   cue.append(el('small','TurnStart'),el('i',s.round+'라운드'),el('b',label));
   if(other)cue.style.setProperty('--seat',colors[seat]);
@@ -1667,7 +1801,7 @@ function render(){
         retry&&s.storyCast?oldStoryBook:s.players.find(p=>p.ai)?.template||book,s.aiLevel||0,s.alliance||'auto',s.roundLimit||0);
       for(let i=1;i<previous.players.length;i++)if(!previous.players[i].ai&&C.validBook(previous.players[i].template))
         C.setOpeningBook(s,i,previous.players[i].template);
-      C.configureMatch(s,{...previous,recordReplay:true});
+      C.configureMatch(s,{...previous,recordReplay:true});applyCepterName(s);
       save();enter();
     },'primary'));
     controls.append(btn('대국 설정으로',lobby));
@@ -1718,7 +1852,7 @@ function render(){
   actionToggle.setAttribute('aria-label',anchored&&menuState.open?'행동 메뉴 접기':'행동 메뉴 열기');
   if(roll){
     mapRoll.hidden=false;
-    mapRoll.onclick=()=>act(roll);
+    mapRoll.onclick=()=>spinThenRoll(roll);
     focusMapTile(cameraTile);
   }
   const kinds=[...new Set(choices.map(a=>a[0]))];
@@ -1831,5 +1965,5 @@ function render(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+(fastPlay?800:paced(1500)):0)+(document.querySelector('.chain-info')?(fastPlay?1200:paced(2200)):0)+(document.querySelector('.lap-bonus,.goal-reached')?(fastPlay?700:paced(1600)):0));
+  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+(fastPlay?800:paced(1500)):0)+(fastPlay?Math.min(1200,readingLeft()):readingLeft()));
 }

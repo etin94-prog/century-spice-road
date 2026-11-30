@@ -33,7 +33,7 @@ const C=require('../dist/cept-engine');
       await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
       await page.locator('#config .match-start .primary').tap();
       await page.clock.runFor(9000);await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
-      await page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);storyBarks.length=0;
+      await page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);storyBarks.length=0;clearReading();
         document.querySelectorAll('.match-intro,.turn-cue,.draw-show,.story-bark,.chain-info,.lap-bonus,.goal-reached,.price-notice').forEach(n=>n.remove());pending=false;drawFlight=null;});
       // A lap window from the turn before is still up when the next cepter's turn begins with a draw.
       const begun=await page.evaluate(()=>{
@@ -53,6 +53,27 @@ const C=require('../dist/cept-engine');
         const r=show.getBoundingClientRect();return {phase:s.phase,other:show.classList.contains('other'),top:r.top,bottom:r.bottom,height:innerHeight};});
       assert.ok(shown,label+' the draw is shown after the plate');assert.equal(after.phase,'spell');assert.ok(after.other);
       assert.ok(after.top>=0&&after.bottom<=after.height,label+' the draw stays on the screen '+JSON.stringify(after));
+      if(width===390){
+        // Windows from one move are read one at a time: the lap bonus, then the goal banner the lap may have reached, then the price notice.
+        // A tap closes the one showing and brings the next; a waiting draw enters only when the last has closed.
+        await page.evaluate(()=>{document.querySelector('.draw-show')?.remove();clearReading();drawFlight=null;clearTimeout(timer);
+          s.turn=0;s.phase='land';turnSeen={game:s,key:s.round+':0'};render();clearTimeout(timer);});
+        const shown=()=>page.evaluate(()=>[...document.querySelectorAll('.lap-bonus,.price-notice,.goal-reached,.draw-show')].map(n=>n.className.split(' ')[0]));
+        const first=await page.evaluate(()=>{
+          s.lapEvent={sequence:(s.lapEvent?.sequence||0)+1,seat:0,lap:2,base:220,landCount:0,lands:0,symbols:0,total:220,heal:'MHP 20%'};
+          s.prices[0]+=5;s.players[0].cash=s.target+10;
+          const p=s.players[0];while(p.hand.length>4)p.hand.pop();p.hand.push(p.book.pop());s.phase='spell';
+          s.drawEvent={seat:0,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};turnCueUntil=0;render();clearTimeout(timer);
+          return [...document.querySelectorAll('.lap-bonus,.price-notice,.goal-reached,.draw-show')].map(n=>n.className.split(' ')[0]);});
+        assert.deepEqual(first,['lap-bonus']);
+        const order=[first[0]];
+        for(let i=0;i<4;i++){
+          const tapped=await page.evaluate(()=>{const n=document.querySelector('.reading');if(!n)return false;n.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));clearTimeout(timer);return true;});
+          if(!tapped)break;const now=await shown();order.push(now.join('+'));
+        }
+        assert.deepEqual(order,['lap-bonus','goal-reached','price-notice','draw-show'],JSON.stringify(order));
+        console.log(label+': lap bonus, goal banner and price notice are read one at a time, a tap brings the next, then the draw');
+      }
       assert.deepEqual(errors,[]);
       console.log(label+': the turn is named, then the draw enters; the last turn\'s window gives way; the draw stays on the screen');
       await page.close();

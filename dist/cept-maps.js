@@ -195,7 +195,8 @@ const CepterMaps=(()=>{
   };
   const layouts=typeof module==='undefined'?CepterLayouts:require('./cept-layouts.js');
   // PS2 story battle goals, in archive map order. Other maps use the free-match goal.
-  const storyGoals=[5000,6000,6000,8000,8000,8000,9000,9000,9000,8000,9000,9000,9000,9000,10000,12000];
+  // Chapter 11 (the Cratos final) is 10,000G on the Korean PS2 screen (audit AUD-07-01).
+  const storyGoals=[5000,6000,6000,8000,8000,8000,9000,9000,9000,8000,10000,9000,9000,9000,10000,12000];
   // [land value, starting magic, fort bonus] of the built-in and extra maps, from the Culdcept Second map tables.
   // Maps 31 to 40 have no table there and keep the common values. Temple of the Medium 2, Promsdale and Twister
   // value their inner and outer lands differently (120/100, 100/80, 100/80); the areas here do not follow that

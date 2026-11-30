@@ -773,6 +773,9 @@ function renderBattle(center,state){
       }
       if(fatal)attacker.say('즉사','fatal');
       if(strike.notes.some(note=>note.includes('관통')))attacker.say('관통','pierce');
+      // Why a strike did not go as its card says: the defender's nullify was got past, or the effect found nothing.
+      if(strike.notes.includes('무효화 할 수 없었다'))fighters[1-strike.side].say('무효화 할 수 없었다','verdict');
+      if(strike.notes.includes('효과가 없었다'))attacker.say('효과가 없었다','verdict');
       fighters.forEach((f,i)=>{
         const lost=before[i]-strike.hp[i],target=i===1-strike.side;
         if(lost>0){

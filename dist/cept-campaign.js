@@ -357,7 +357,54 @@ function paintPS2Story(){
     challenge.disabled=!CepterPS2Progress.canStart(ps2Profile,trial.stage);
     challengeButtons.append(challenge);
   }
-  panel.replaceChildren(heading,choices,earned,challenges);
+  panel.replaceChildren(heading,ps2RouteMap(),choices,earned,challenges);
+}
+// The route of the journey on a map of this build's own drawing: chapters along a winding road, the road walked so far,
+// and, when a chapter opens, the road drawn on to it with a marker travelling along, as the original's world map does.
+const ps2RouteSeenKey='cept-ps2-route-seen-v1';
+const ps2RoutePoints=[[18,150],[52,118],[44,72],[86,48],[118,86],[150,124],[136,170],[178,188],[214,156],[204,108],[236,70],
+  [276,44],[300,90],[278,136],[314,172],[344,128]];
+function ps2RouteMap(){
+  const order=CepterPS2Scenes.order,ns='http://www.w3.org/2000/svg';
+  const make=(tag,attrs={})=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);return node;};
+  const svg=make('svg',{viewBox:'0 0 362 212',class:'ps2-route-map',role:'group','aria-label':'여정 지도'});
+  const at=stage=>ps2RoutePoints[order.indexOf(stage)];
+  const path=points=>points.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
+  svg.append(make('path',{d:path(order.map(at)),class:'route-road'}));
+  const open=order.filter(stage=>CepterPS2Progress.canStart(ps2Profile,stage)||ps2Profile.cleared.includes(stage));
+  let seen=[];try{seen=JSON.parse(localStorage.getItem(ps2RouteSeenKey)||'[]');}catch{}
+  const fresh=open.filter(stage=>!seen.includes(stage)&&stage!==order[0]);
+  const reached=order.slice(0,Math.max(...open.map(stage=>order.indexOf(stage)))+1);
+  const walked=make('path',{d:path(reached.map(at)),class:'route-walked'});svg.append(walked);
+  for(const [index,stage] of order.entries()){
+    const [x,y]=at(stage),cleared=ps2Profile.cleared.includes(stage),available=CepterPS2Progress.canStart(ps2Profile,stage);
+    const node=make('g',{class:'route-stop'+(cleared?' cleared':available?' open':' locked')+(fresh.includes(stage)?' fresh':''),transform:'translate('+x+' '+y+')'});
+    node.append(make('circle',{r:9}));
+    const label=make('text',{y:3.6});label.textContent=CepterPS2Scenes.number(stage);node.append(label);
+    const title=make('title');title.textContent=CepterPS2Scenes.number(stage)+'장 · '+CepterPS2Scenes.chapters[stage][0]+(cleared?' · 완료':available?'':' · 잠김');node.append(title);
+    if(available){node.setAttribute('tabindex','0');node.setAttribute('role','button');node.addEventListener('click',()=>openPS2Story(stage));
+      node.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openPS2Story(stage);}});}
+    svg.append(node);
+  }
+  // The road to a chapter opened since the map was last seen is drawn on, and a marker walks it, once the map is open
+  // to be seen; until then the new chapter is not counted as seen.
+  const panel=$('ps2StoryPanel'),play=()=>{
+  try{localStorage.setItem(ps2RouteSeenKey,JSON.stringify(open));}catch{}
+  if(fresh.length&&!calmMotion()){
+    const last=fresh.map(stage=>order.indexOf(stage)).sort((a,b)=>a-b)[0],from=Math.max(0,last-1),leg=reached.slice(from).map(at);
+    const road=make('path',{d:path(leg),class:'route-new'});svg.append(road);
+    const marker=make('circle',{r:5,class:'route-marker'});svg.append(marker);
+    requestAnimationFrame(()=>{
+      const length=road.getTotalLength?.()||0;if(!length)return;
+      road.style.strokeDasharray=length;road.animate([{strokeDashoffset:length},{strokeDashoffset:0}],{duration:1400,easing:'ease-in-out',fill:'both'});
+      const steps=24,frames=[...Array(steps+1)].map((_,i)=>{const p=road.getPointAtLength(length*i/steps);return {transform:'translate('+p.x+'px,'+p.y+'px)'};});
+      marker.animate(frames,{duration:1400,easing:'ease-in-out',fill:'forwards'}).onfinish=()=>marker.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=()=>marker.remove();
+    });
+  }
+  };
+  if(!panel||panel.tagName!=='DETAILS'||panel.open)requestAnimationFrame(play);
+  else{const opened=()=>{if(!panel.open||!svg.isConnected)return;panel.removeEventListener('toggle',opened);play();};panel.addEventListener('toggle',opened);}
+  return svg;
 }
 function openPS2Story(stage){
   if(room||!CepterPS2Progress.canStart(ps2Profile,stage))return;
@@ -381,7 +428,7 @@ function choosePS2Ally(stage){
 }
 function startPS2Story(stage,ally,previous=null){
   const book=previous?.players[0].template||chosenBook(),options=previous?{...previous,recordReplay:true}:matchOptions();
-  try{s=CepterPS2Progress.start(C,ps2Profile,stage,book,options,ally,previous?.ps2Story);}
+  try{s=applyCepterName(CepterPS2Progress.start(C,ps2Profile,stage,book,options,ally,previous?.ps2Story));}
   catch(error){$('notice').textContent=error.message;return;}
   save();enter();
 }

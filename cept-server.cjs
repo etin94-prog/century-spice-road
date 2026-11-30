@@ -2,6 +2,8 @@
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const C=require('./dist/cept-engine');
 const roomState=require('./dist/cept-room-state');
+// Card names in the room log are the Korean names the players see.
+const koNames=require('./dist/cept-ko-names.js');koNames.apply(C.cards,C.combo.key);
 const engines=new Map([['ps2',C]]);
 const recoveryLifetime=15*60*1000;
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
@@ -13,7 +15,7 @@ function lanOrigin(req){
 }
 function engine(edition='ps2'){
   if(!Object.hasOwn(require('./dist/cept-editions').names,edition))throw Object.assign(Error('알 수 없는 판본'),{status:400});
-  if(!engines.has(edition))engines.set(edition,C.createEdition(edition));
+  if(!engines.has(edition)){const e=C.createEdition(edition);koNames.apply(e.cards,e.combo.key);engines.set(edition,e);}
   return engines.get(edition);
 }
 function createServer(dir){

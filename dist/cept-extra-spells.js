@@ -1218,7 +1218,7 @@ const CepterExtraSpells=(()=>{
         return groups.length?score/groups.length:-20;
       }
       if(e==='footrace'){
-        const average=(board(s).die+1)/2;
+        const average=((s.dieSides||board(s).die)+1)/2;
         return s.players.reduce((utility,q,seat)=>utility+(enemy(s,seat)?-1:1)*(2*personalRank(s,seat)-(q.word??average))*4,0);
       }
       if(e==='disbelief')return s.players.reduce((utility,q,seat)=>utility+(enemy(s,seat)?1:-1)*symbolCount(q)/2,0)-12;

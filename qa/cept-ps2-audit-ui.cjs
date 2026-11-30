@@ -44,7 +44,7 @@ const C=require('../dist/cept-engine');
     await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
     await page.locator('#config .match-start .primary').tap();
     await page.clock.runFor(9000);await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
-    const settle=()=>page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);storyBarks.length=0;
+    const settle=()=>page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);storyBarks.length=0;clearReading();
       document.querySelectorAll('.match-intro,.turn-cue,.draw-show,.story-bark,.chain-info,.lap-bonus,.goal-reached,.price-notice').forEach(n=>n.remove());pending=false;});
     await settle();
     // The land panel names what defending there is worth.
@@ -64,12 +64,12 @@ const C=require('../dist/cept-engine');
     await settle();
     // Once, when a total reaches the goal.
     const goal=await page.evaluate(()=>{s.players[1].cash=s.target;render();const first=document.querySelector('.goal-reached')?.textContent;
-      document.querySelector('.goal-reached')?.remove();render();return [first,document.querySelectorAll('.goal-reached').length];});
+      clearReading();render();return [first,document.querySelectorAll('.goal-reached').length];});
     assert.match(goal[0],/^목표달성.*성으로 돌아가면 승리$/);assert.equal(goal[1],0);
     await settle();
     // A symbol price change is listed per element, with its direction; a temple trade is not.
     const price=await page.evaluate(()=>{s.prices[1]+=6;render();const text=document.querySelector('.price-notice')?.textContent;
-      document.querySelector('.price-notice')?.remove();s.phase='temple';s.prices[1]+=3;render();const temple=document.querySelectorAll('.price-notice').length;s.phase='spell';render();return [text,temple];});
+      clearReading();s.phase='temple';s.prices[1]+=3;render();const temple=document.querySelectorAll('.price-notice').length;s.phase='spell';render();return [text,temple];});
     assert.match(price[0],/^호부 가치 변동수 \d+ → \d+G$/);assert.equal(price[1],0);
     // The result screen draws one line per cepter and the goal.
     await settle();

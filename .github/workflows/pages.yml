@@ -40,6 +40,9 @@ jobs:
           node qa/cept-shops.cjs
           node qa/cept-stages.cjs
           node qa/cept-editions.cjs
+          node qa/cept-ps2-story-values.cjs
+          node qa/cept-ko-names.cjs
+          node qa/cept-battle-verdicts.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -66,6 +69,11 @@ jobs:
           node qa/cept-mobile.cjs
           node qa/cept-campaign-mobile.cjs
           node qa/cept-hotseat.cjs
+          node qa/cept-ps2-audit-ui.cjs
+          node qa/cept-ps2-sim-fixes.cjs
+          node qa/cept-ps2-polish.cjs
+          node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check
+          node qa/sim/cept-browser-sim.cjs 390x844 ps2-1 2 "$RUNNER_TEMP/sim-tall" ps2 http://127.0.0.1:8088/cept.html --check
           node qa/cept-room.cjs --recover-only
           "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs'
       - uses: actions/configure-pages@v5
