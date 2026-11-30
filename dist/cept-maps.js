@@ -25,6 +25,12 @@ const CepterMaps=(()=>{
   campaignMaps['campaign-lantern'].areaCount=2;
   const stages=typeof module==='undefined'?CepterStages:require('./cept-stage-data.js');
   const maps={classic,dunnan,market,...campaignMaps};
+  const terraces=[...ring,[2,2],[3,2],[3,3],[3,4],[4,4]];
+  maps['medal-terraces']=map('물빛 테라스 · 창작 지도',terraces,
+    ['성',1,2,'북쪽 요새',3,0,'성소',1,2,0,3,'남쪽 요새',1,3,2,0,0,'신전','점술관',3,2],
+    [3,11],90,7,[...loop(16),[1,16],[16,17],[17,18],[18,19],[19,20],[20,9]],
+    terraces.map(([,col])=>Number(col>3)),240);
+  Object.assign(maps['medal-terraces'],{areaCount:2,graph:true,castles:[0],defaultGoal:6000,startCash:250,fortBonus:100});
   const eastRing=ring.map(([row,col])=>[row,col+6]);
   const crosswindTypes=[
     '성','모프',2,0,'북쪽 요새','전송진',1,'강제 전송진',3,3,0,'분수','남쪽 요새',2,'신전',0,
@@ -133,6 +139,20 @@ const CepterMaps=(()=>{
   beginsPractice['begins-original-moontrade']={...tradeRoute,areaCount:1,section:'arena',graph:true,startCash:250,
     fortBonus:200,defaultGoal:8000,castles:[0],checkpoints:tradeRoute.forts,
     cardShops:{2:['spear','chainmail','manna','holyword6'],30:['leatherarmor','skeleton','fly','windofhope']}};
+  const exchangePositions=[...ring,[2,2],[2,3],[2,4],[4,2],[4,3],[4,4]];
+  const exchangeEdges=[...loop(16),[1,16],[16,17],[17,18],[18,6],[9,21],[21,20],[20,19],[19,14]];
+  const exchangeAreas=exchangePositions.map(([row])=>Number(row>3));
+  const relay=map('구름 환승로 · 창작 지도',exchangePositions,
+    ['성',3,0,2,'동쪽 게이트',1,2,3,0,1,2,3,'서쪽 게이트',0,3,1,2,'전송진',0,3,'강제 전송진',1],
+    [4,12],95,12,exchangeEdges,exchangeAreas,250);
+  revoltPractice['revolt-original-cloud-relay']={...relay,areaCount:2,section:'arena',graph:true,startCash:250,defaultGoal:7000,
+    castles:[0],checkpoints:[0,4,12],gates:{0:0,4:4,12:12},gateNames:{0:'출발 게이트',4:'동쪽 게이트',12:'서쪽 게이트'},
+    transit:{17:21,20:16}};
+  const pavilion=map('모래시계 정원 · 창작 지도',exchangePositions,
+    ['성',1,3,'북쪽 요새',2,0,1,'성소',2,0,3,1,'남쪽 요새',2,3,0,'점술관','강제 전송진',2,0,'전송진',1],
+    [3,12],90,8,exchangeEdges,exchangeAreas,240);
+  beginsPractice['begins-original-hourglass']={...pavilion,areaCount:2,section:'arena',graph:true,startCash:250,defaultGoal:7000,
+    fortBonus:180,castles:[0],checkpoints:pavilion.forts,transit:{17:19,20:18}};
   const marshPaths=map('갈대 둑길 · 창작 지도',[
     [1,1],[1,2],[1,3],[1,4],[2,4],[3,4],[3,3],[3,2],[3,1],[2,1],
     ...sanctuaryLoop.map(([row,col])=>[row,col+5]),[1,5],[3,5]

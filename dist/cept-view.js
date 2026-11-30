@@ -225,11 +225,18 @@ function paintRulePresets(){
 $('config').onsubmit=e=>{
   e.preventDefault();
   if(s&&s.phase!=='over'&&!confirm('진행 중인 대국을 새 대국으로 바꿀까요?'))return;
-  s=C.start(+$('count').value,+$('humans').value,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),selectedAiLevel(),$('alliance').value,+$('roundLimit').value);
-  [...$('localSeatBookFields').querySelectorAll('select')].forEach((select,i)=>{
-    const book=openingBook(select.value);if(book)C.setOpeningBook(s,i+1,book);
-  });
-  C.configureMatch(s,matchOptions());applyCepterName(s);
+  const settings=CepterLocalSetup.preferences();
+  try{
+    const book=settings.practice||chosenBook();
+    const cpu=settings.profile?.book||($('tierChoice').value==='same'&&!storyCastSelected()?book:chosenAiBook());
+    const game=C.start(+$('count').value,+$('humans').value,+$('target').value,$('mapChoice').value,book,cpu,
+      settings.profile?Math.max(1,selectedAiLevel()):selectedAiLevel(),$('alliance').value,+$('roundLimit').value);
+    [...$('localSeatBookFields').querySelectorAll('select')].forEach((select,i)=>{
+      const seatBook=openingBook(select.value);if(seatBook)C.setOpeningBook(game,i+1,seatBook);
+    });
+    CepterLocalSetup.apply(game,settings);C.configureMatch(game,matchOptions());s=game;applyCepterName(s);
+  }catch(error){$('notice').textContent=error.message;return;}
+  $('notice').textContent='';
   save();enter();
 };
 const handPanel=$('handPanel');
@@ -1807,6 +1814,7 @@ function render(){
         retry&&s.storyCast?oldStoryBook:s.players.find(p=>p.ai)?.template||book,s.aiLevel||0,s.alliance||'auto',s.roundLimit||0);
       for(let i=1;i<previous.players.length;i++)if(!previous.players[i].ai&&C.validBook(previous.players[i].template))
         C.setOpeningBook(s,i,previous.players[i].template);
+      if(previous.localMatch)CepterLocalSetup.apply(s,previous.localMatch);
       C.configureMatch(s,{...previous,recordReplay:true});applyCepterName(s);
       save();enter();
     },'primary'));

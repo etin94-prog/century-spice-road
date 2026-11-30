@@ -51,9 +51,21 @@ for(const edition of ['ps2','dc','ps1','saturn','3ds','saga','revolt','begins'])
   if(unit('firebeak'))assert.match(creatureText.describe(C,unit('firebeak')),/선제.*수·풍 속성 상대에게 강타.*관통/);
   console.log(edition,'Korean summaries cover',...[spells,items,creatures].map(group=>group.filter(c=>!c.catalogOnly).length),'spells/items/creatures');
 }
+for(const [edition,id] of [['revolt','revolt-original-cloud-relay'],['begins','begins-original-hourglass']]){
+  const C=ps2.createEdition(edition);
+  for(const [from,to] of Object.entries(C.maps[id].transit)){
+    const s=C.start(2,2,0,id),p=s.players[0],at=Number(from);
+    Object.assign(p,{pos:C.board(s).links[at][0],previous:null});
+    Object.assign(s,{remaining:1,phase:'fork',visited:[]});
+    assert.ok(C.play(s,['route',at]));
+    assert.equal(p.pos,to);
+    assert.deepEqual(s.lastMove.path.slice(-2),[at,to]);
+    assert.equal(s.phase,'land');
+  }
+}
 let seed=89231;
 Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
-for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',361,11],['saga',487,20],['revolt',489,41],['begins',400,18]]){
+for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',361,11],['saga',487,20],['revolt',489,42],['begins',400,19]]){
   const modern=['saga','revolt','begins'].includes(edition);
   const C=ps2.createEdition(edition),catalog=C.cards.filter(c=>!c.unlisted);
   assert.equal(catalog.length,count);

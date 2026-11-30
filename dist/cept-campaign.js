@@ -342,7 +342,11 @@ function paintPS2Story(){
   }
   const earned=el('details'),list=el('ul');
   earned.append(el('summary','보유 메달 · 해금 E 카드 '+ps2Profile.extra.length+'장'),list);
-  for(const id of ps2Profile.medals)list.append(el('li',CepterArchive.medals[id-1][0]));
+  for(const [index,[name,condition]] of CepterArchive.medals.entries()){
+    const item=el('li'),medal=el('details');
+    medal.append(el('summary',name+(ps2Profile.medals.includes(index+1)?' · 획득':' · 미획득')),el('p',condition));
+    item.append(medal);list.append(item);
+  }
   if(!ps2Profile.medals.length)list.append(el('li','획득한 메달이 없습니다.'));
   const collection=Object.values(ps2Profile.cards).reduce((sum,n)=>sum+n,ps2Profile.extra.length);
   earned.append(el('p','수집 '+collection+'장'));
@@ -357,7 +361,59 @@ function paintPS2Story(){
     challenge.disabled=!CepterPS2Progress.canStart(ps2Profile,trial.stage);
     challengeButtons.append(challenge);
   }
-  panel.replaceChildren(heading,ps2RouteMap(),choices,earned,challenges);
+  const mapId='medal-terraces',unlocked=ps2Profile.medals.length>=5;
+  const launch=btn('물빛 테라스 대전 설정',()=>{
+    if(!unlocked)return;
+    $('mapChoice').value=mapId;$('mapChoice').dispatchEvent(new Event('change',{bubbles:true}));
+    $('config').scrollIntoView({block:'center'});
+  });
+  launch.disabled=!unlocked;
+  const arena=el('p',unlocked?'창작 전장 해금 완료':'메달 5개로 창작 전장 해금');
+  earned.append(arena,launch);
+  if(unlocked&&![...$('mapChoice').options].some(option=>option.value===mapId))$('mapChoice').add(new Option(C.maps[mapId].name,mapId));
+  panel.replaceChildren(heading,ps2RouteMap(),choices,earned,challenges,collectionBinder(),artGallery());
+}
+function collectionBinder(){
+  const panel=el('details'),query=el('input'),list=el('ul');
+  query.type='search';query.placeholder='보유 카드 이름 검색';query.setAttribute('aria-label',query.placeholder);
+  const owned=C.cards.filter(card=>{
+    const key=C.combo.key(card);
+    return card.catalog&&!card.unlisted&&(ps2Profile.cards[key]>0||ps2Profile.extra.includes(key));
+  });
+  function refresh(){
+    const term=query.value.trim().toLowerCase();
+    const cards=owned.filter(card=>card.name.toLowerCase().includes(term));
+    list.replaceChildren(...cards.map(card=>{
+      const key=C.combo.key(card),count=ps2Profile.cards[key]||(ps2Profile.extra.includes(key)?1:0);
+      const row=el('li'),details=el('details');
+      details.append(el('summary',card.name+' · '+count+'장'),cardInfo(card,null));
+      row.append(details);return row;
+    }));
+    if(!cards.length)list.append(el('li',term?'검색 결과가 없습니다.':'스토리 대전에서 카드를 획득하면 여기에 표시됩니다.'));
+  }
+  query.oninput=refresh;
+  panel.ontoggle=()=>{if(panel.open)refresh();};
+  panel.append(el('summary','카드 보관함 · '+owned.length+'종'),query,list);
+  return panel;
+}
+function artGallery(){
+  const panel=el('details'),choice=el('select'),image=el('img'),caption=el('p');
+  const works={
+    'earth-ps2':['단층 협곡','계단처럼 꺾인 바위층으로 지면의 깊이를 표현했습니다.'],
+    'fire-ps2':['용암 고원','뜨거운 지평선과 어두운 전경으로 전투 카드를 강조했습니다.'],
+    'water-ps2':['파도의 만','잔잔한 물과 낮은 안개로 장비 연출이 잘 보이도록 했습니다.']
+  };
+  for(const [id,[name]] of Object.entries(works))choice.add(new Option(name,id));
+  choice.setAttribute('aria-label','전투 배경 작품');
+  image.loading='lazy';image.width=480;
+  choice.onchange=()=>{
+    const [name,description]=works[choice.value];
+    image.src='art/cept-battle/land-'+choice.value+'.webp';image.alt=name;caption.textContent=description;
+  };
+  panel.ontoggle=()=>{if(panel.open&&!image.hasAttribute('src'))choice.onchange();};
+  panel.append(el('summary','자체 아트 갤러리'),choice,image,caption,
+    btn('등불 항로 도입 다시 보기',()=>campaignScene(0,campaignTalkLines[0].open)));
+  return panel;
 }
 // The route of the journey on a map of this build's own drawing: chapters along a winding road, the road walked so far,
 // and, when a chapter opens, the road drawn on to it with a marker travelling along, as the original's world map does.

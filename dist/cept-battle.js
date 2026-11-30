@@ -581,6 +581,10 @@ function renderBattle(center,state){
       }
       motion.cues(fx,f,styles[i],'battle_start',{stats:change.length>0,support:C.cards[items[i]]?.kind==='creature',notes:startNotes});
     }
+    if(edition==='ps2'&&!instant){
+      const tag=startNotes.find(note=>/장비 탈취|장비 파괴|장비.*무효/.test(note))?.split(' · ')[1];
+      if(tag)later(220*speed,()=>f.say(tag,'gear'));
+    }
     if(!instant&&change.length){
       const labels=change.map(([delta,name])=>name+' '+(delta>0?'+':'−')+Math.abs(delta));
       if(edition==='saga')labels.forEach((label,n)=>later(((formChanged?170:0)+n*190)*speed,()=>f.say(label,'stat')));
@@ -825,6 +829,10 @@ function renderBattle(center,state){
       const name=C.cards[initialIds[i]].name, gear=C.cards[items[i]]?.name;
       const personal=notes.filter(note=>note.startsWith(name)||gear&&note.startsWith(gear)||note.startsWith('재생')&&b.finalHP[i]>(b.strikes.at(-1)?.hp[i]??b.startHP[i]));
       const event={notes:personal};
+      if(edition==='ps2'){
+        const event=personal.find(note=>/강제 이동|전투 후 약화|자괴|자폭|동반 파괴|장비 탈취|장비 파괴/.test(note));
+        if(event)fighter.say(event.split(' · ').at(-1),'verdict');
+      }
       motion.cues(fx,fighter,styles[i],'battle_end',event,later,speed);
       motion.cues(fx,fighter,styles[i],'on_death',event,later,speed);
       const prior=b.strikes.at(-1)?.hp[i]??b.startHP[i];

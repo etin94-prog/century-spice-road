@@ -427,7 +427,7 @@ function createCepter(edition="ps2"){
   }
   const revivalLabel=(before,after)=>(begins||handheld)&&fx.name(before)==='jackalope'&&fx.name(after)==='humbaba'?cards[after.id].name+' 부활':null;
   const extra=extraSpells?.rules(cards,{fx,combo,board,draw,note,refillBook,returnToBook,vacate,territoryType,advance,arrived,total,personalTotal,value,chain,canOccupy,deployable,claim,claimFromHand,canInvade});
-  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note,total}):null;
+  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note,total,shortWarp}):null;
   const shrineModule=edition==='saga'?(typeof module==='undefined'?CepterSagaShrines:require('./cept-saga-shrines')):null;
   const shrine=shrineModule?.rules(cards,{fx,combo,board,draw,note});
   const beginsShrineModule=begins?(typeof module==='undefined'?CepterBeginsShrines:require('./cept-begins-shrines')):null;
@@ -593,6 +593,24 @@ function createCepter(edition="ps2"){
     }
   }
   const shopBlocked=p=>firstEdition&&p.status==='babble';
+  function shortWarp(s){
+    const p=s.players[s.turn],from=p.pos,links=board(s).links;
+    const seen=new Set([from]);
+    let frontier=[from];
+    for(let distance=1;distance<=3;distance++){
+      const next=[...new Set(frontier.flatMap(at=>links[at]))].filter(at=>!seen.has(at));
+      const to=next.find(at=>territoryType(s.tiles[at].type)&&s.tiles[at].owner<0);
+      if(to!=null){
+        p.pos=to;p.previous=null;p.dir=0;
+        const prior=s.lastMove;
+        s.lastMove={sequence:(prior?.sequence||0)+1,seat:s.turn,path:[...(prior?.path||[from]),to],arrivedViaTransit:true};
+        return to;
+      }
+      for(const at of next)seen.add(at);
+      frontier=next;
+    }
+    return null;
+  }
   function arrived(s,fromTransit=false){
     const p=s.players[s.turn],tile=s.tiles[p.pos];s.phase='land';
     if(revolt&&p.status==='chargingstep'&&p.hasteRolls===0)fx.clearCepter(p);
@@ -1107,7 +1125,10 @@ function createCepter(edition="ps2"){
           a.g==='gremlintooth'&&(['armor','tool'].includes(target)||d.gear?.kind==='creature');
         const revoltBreak=revolt&&d.gear&&(a.g==='reactivearmor'&&target==='weapon'||a.g==='gremlinseye'&&d.gear.catalog?.rarity!=='N');
         const beginsBreak=begins&&(a.g==='corrosiverobe'&&['weapon','scroll'].includes(target)||a.g==='corrosivespear'&&['armor','tool'].includes(target));
-        if((destroy||gremlin||monarch||duchess||penguin||revoltBreak||beginsBreak)&&!protection(d)){
+        if(!(destroy||gremlin||monarch||duchess||penguin||revoltBreak||beginsBreak))continue;
+        if(protection(d)){
+          if(edition==='ps2'&&d.gear)lines.push(d.c.name+' · 장비 파괴 방어');
+        }else{
           if(d.gear)lines.push((mimic(a)?.name||a.gear?.name||a.c.name)+' · 장비 파괴 · '+d.gear.name);
           useGear(d);
         }
@@ -1661,10 +1682,15 @@ function createCepter(edition="ps2"){
       const livingBomb=revolt&&(a.n==='livingbomb'||itemEnd&&a.g==='livingbomb');
       if(a.hp>0&&a.hp<=20&&(livingBomb||a.n==='mandrake'||itemEnd&&a.g==='gemoflife')){
         if(livingBomb)lines.push('리빙 봄 · 폭발로 양측 격파');
+        else if(edition==='ps2')lines.push(a.c.name+' · 동반 파괴');
         if(edition==='saga'&&d.hp>0)d.defeatedByOpponent=true;
         a.hp=d.hp=0;
       }
-      if(a.n==='golem'&&a.hp>0){a.u.st=Math.max(0,fx.strength(a.u)-10);if(!firstEdition&&!begins&&!handheld)a.hp=Math.min(a.hp,a.u.hp)-10;}
+      if(a.n==='golem'&&a.hp>0){
+        a.u.st=Math.max(0,fx.strength(a.u)-10);
+        if(!firstEdition&&!begins&&!handheld)a.hp=Math.min(a.hp,a.u.hp)-10;
+        if(edition==='ps2')lines.push(a.c.name+' · 전투 후 약화');
+      }
       if(a.g==='boomerang'&&edition!=='saga'&&edition!=='begins'&&!firstEdition&&(!revolt||a.n!=='centaur'||a.hp<=0)&&hasHandSpace(s.players[a.seat]))s.players[a.seat].hand.push(a.item);
       const hpLoss=creatureEnd&&a.c.battleEndHPLoss;
       if(a.hp>0&&(hpLoss||a.n==='zombie')){
@@ -3115,7 +3141,7 @@ function createCepter(edition="ps2"){
       }
     }
     let best,bestScore=-Infinity;
-    for(const a of choices(s)){const n=score(a)+Math.random();if(n>bestScore){best=a;bestScore=n;}}
+    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const n=score(a)+bias+Math.random();if(n>bestScore){best=a;bestScore=n;}}
     return best;
   }
   const byKey=new Map(cards.flatMap((c,id)=>c.catalog&&!c.catalogOnly?[[key(c),id]]:[]));

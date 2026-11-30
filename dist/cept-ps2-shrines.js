@@ -1,9 +1,9 @@
 /* Korean PS2 shrine stops. The older three area events share the same draw pool. */
 const CepterPS2Shrines=(()=>{
   const names=['불행','생명의 조류','금색의 힘','풍작','카드도난','적색의 힘','희망','보수','축하연','호부획득','투옥','주문해제','장벽','추수감사제','침묵',
-    '숲의 결속','마력 분담','재기의 지원','대지의 조정','호부 반납','통행 감면','이질의 파동','물의 안식'];
+    '숲의 결속','마력 분담','재기의 지원','대지의 조정','호부 반납','통행 감면','이질의 파동','물의 안식','길잡이의 통로'];
   const pick=list=>list[Math.floor(Math.random()*list.length)];
-  function rules(cards,{combo,fx,draw,note,total}){
+  function rules(cards,{combo,fx,draw,note,total,shortWarp}){
     function curse(p,status){fx.clearCepter(p);p.status=status;}
     function arrive(s){
       const roll=Math.floor(Math.random()*(names.length+3));
@@ -103,6 +103,11 @@ const CepterPS2Shrines=(()=>{
           const targets=lands.filter(t=>combo.hasElement(cards[t.unit.id],1)&&!fx.immuneHP(t));
           for(const t of targets)t.unit.hp=Math.min(fx.max(t.unit),t.unit.hp+15);
           detail='물 크리처 '+targets.length+'체 · HP 최대 15 회복';break;
+        }
+        case '길잡이의 통로':{
+          const destination=shortWarp(s);
+          detail=destination==null?'세 칸 안에 빈 영지가 없습니다.':(destination+1)+'번 빈 영지로 이동';
+          break;
         }
         case '침묵':
           curse(p,'silence');p.shrineTurn=combo.turnTick(s);detail='두 라운드 동안 크리처 카드 사용 불가';break;

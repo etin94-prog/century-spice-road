@@ -184,7 +184,7 @@ function editionBookArchive(entries,title,selectLabel,sourceBase,archiveClass){
     selected=counts.flatMap(([path,n])=>Array(n).fill(cardIndex.get(path)));
     const ready=selected.filter(id=>C.cards[id]&&!C.cards[id].catalogOnly&&!C.cards[id].generatedOnly).length;
     const valid=C.validBook(selected);
-    const status=valid?'대전 가능':selected.length!==C.bookSize?'원문 수량 확인 필요':'미지원 카드 포함';
+    const status=valid?'대전 가능':selected.length!==C.bookSize?'원문 수량 확인 필요':ready<selected.length?'미지원 카드 포함':'현재 대전의 카드당 장수 제한을 초과합니다.';
     summary.textContent=character+' · '+name+' · '+selected.length+'장 · 대전 지원 '+ready+'장 · '+status;
     link.replaceChildren(sourceLink(sourceBase+source,'북 구성 원문'));
     grid.replaceChildren(...counts.map(([path,n])=>archiveCard(path,n)));
@@ -211,6 +211,7 @@ function editionComboArchive(label,edition,source){
   const update=()=>{
     const {groups,hint:text}=recipes[Number(picker.value)];
     hint.textContent=text;
+    choose.disabled=!C.validBook(C.practiceBook(Number(picker.value)));
     grid.replaceChildren(...groups.flatMap(group=>group.slice(0,4)).map(n=>archiveCard(pathByName.get(n))));
   };
   picker.onchange=update;

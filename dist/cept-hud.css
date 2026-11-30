@@ -872,3 +872,8 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .rule-presets,.book-code{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .rule-presets select,.book-code input{flex:1 1 10rem;min-height:40px}
 .pace-hint{display:block;font-size:11px;opacity:.75}
+
+.local-match-options[open]{display:grid;gap:.6rem}
+.local-match-options label{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.local-match-options input:not([type=checkbox]),.local-match-options select{min-width:0;max-width:100%}
+#ps2StoryPanel img{max-width:100%;height:auto;display:block;margin:.5rem 0}

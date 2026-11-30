@@ -109,6 +109,21 @@ assert.deepEqual(runEvent(19,(s,p)=>p.symbols.splice(0,2,2,7)).p.symbols.slice(0
 {
   const {tiles}=runEvent(22);assert.deepEqual(tiles.map(t=>t.unit.hp),[1,1,16]);
 }
+{
+  const {s,p}=runEvent(23,(s,p)=>{p.hand=[fire];});
+  const shrine=s.tiles.findIndex(t=>t.type==='성소');
+  assert.notEqual(p.pos,shrine);
+  assert.ok(s.lastMove.path.includes(shrine));
+  assert.equal(s.lastMove.path.at(-1),p.pos);
+  assert.equal(s.tiles[p.pos].owner,-1);
+  assert.equal(s.phase,'land');
+}
+{
+  const {s,p}=runEvent(23,s=>{
+    for(const tile of s.tiles)if(C.territoryType(tile.type)&&tile.owner<0)Object.assign(tile,{owner:1,unit:{id:fire,hp:20}});
+  });
+  assert.equal(s.tiles[p.pos].type,'성소');assert.match(s.shrineNotice,/빈 영지가 없습니다/);
+}
 for(const stage of [3,11,14]){
   const s=game(stage),p=s.players[0],at=s.tiles.findIndex(t=>t.type==='점술관');
   p.book=[fire,item,spell];p.hand=Array(6).fill(fire);step(s,at);
@@ -140,4 +155,4 @@ for(const route of [[2,3,6,7,12,13,'leo','selena'],[3,2,7,6,13,12,'selena','leo'
   }
   assert.equal(profile.cleared.length,16);assert.equal(profile.companion,second);
 }
-console.log('PS2: all 23 named shrine effects, fortune choices and overflow, both castles, 16 scenes and both companion routes passed');
+console.log('PS2: all 24 named shrine effects, fortune choices and overflow, both castles, 16 scenes and both companion routes passed');
