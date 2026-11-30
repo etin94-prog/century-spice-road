@@ -5,7 +5,7 @@ const { chromium, webkit } = require('playwright');
 
 const base = process.env.GAME_URL || 'http://127.0.0.1:8088/';
 const capture = process.env.WW_SPORT_CAPTURE;
-const games = [31, 36, 40];
+const games = [31, 33, 34, 36, 37, 40, 42, 43];
 const webKit = process.argv.includes('--webkit');
 
 async function checkScores(page) {
@@ -43,19 +43,50 @@ async function play(page, id, viewport) {
   };
   const png = page.locator('canvas');
   const advance = n => page.evaluate(n => window.framesAhead(n), n);
-  await page.waitForFunction(() => performance.getEntriesByType('resource')
+  if ([31,36,40].includes(id)) await page.waitForFunction(() => performance.getEntriesByType('resource')
     .some(e => e.name.includes('/sport-') && e.responseEnd > 0), undefined, {polling:50});
   // The next draw decodes and composites the newly loaded field.
   await advance(2);
   if (id === 31) {
-    await tap('샷');
+    await tap('스윙 준비');
+    await advance(15);
+    await tap('스윙');
     await advance(19);
     assert.match(await page.locator('#score').innerText(), /1타/);
+  } else if (id === 33 || id === 34) {
+    const r = await png.boundingBox();
+    await page.mouse.move(r.x+r.width*.5,r.y+r.height*.86);
+    await page.mouse.down();
+    await page.mouse.move(r.x+r.width*.5,r.y+r.height*.45,{steps:8});
+    await page.mouse.up();
+    await advance(12);
+    assert.match(await page.locator('#status').innerText(), id === 33 ? /구르는|굴러가는/ : /방금/);
   } else if (id === 36) {
-    await tap('샷 · 드라이브');
-    assert.equal(await page.getByRole('button', {name:'샷 · 로브'}).getAttribute('aria-pressed'),'true');
+    await tap('로브');
+    assert.equal(await page.getByRole('button', {name:'로브'}).getAttribute('aria-pressed'),'true');
     await tap('서브 · 시작');
+    await tap('오른쪽 스윙');
     await advance(64);
+  } else if (id === 37) {
+    await tap('킥오프');
+    await tap('반시계 킥');
+    await advance(16);
+    await tap('시계 킥');
+    await advance(webKit ? 160 : 5000);
+    assert.match(await page.locator('#score').innerText(), webKit ? /전반 4[0-4]초/ : /후반/);
+  } else if (id === 42) {
+    const gas = page.getByRole('button',{name:'길게 눌러 가속'});
+    const box = await gas.boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down(); await advance(24);
+    assert.match(await page.locator('#status').textContent(), /가속 중/);
+    await page.mouse.up();
+    assert.match(await page.locator('#status').textContent(), /감속 중/);
+  } else if (id === 43) {
+    await tap('던지기'); await advance(175); await tap('지금 챔질!');
+    while (await page.getByRole('button',{name:/릴 감기/}).count())
+      await tap(await page.getByRole('button',{name:/릴 감기/}).innerText());
+    assert.match(await page.locator('#status').innerText(), /g 낚았습니다/);
   } else {
     await tap('투구 요청');
     await advance(59);
@@ -101,6 +132,6 @@ async function play(page, id, viewport) {
       await page.close();
     }
     assert.deepEqual(errors,[]);
-    console.log((webKit?'WebKit':'Chromium')+': 51 scores and 3 playable sports in landscape and portrait passed');
+    console.log((webKit?'WebKit':'Chromium')+': 51 scores and 8 playable sports in landscape and portrait passed');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

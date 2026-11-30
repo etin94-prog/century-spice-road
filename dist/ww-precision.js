@@ -555,10 +555,10 @@ function heading(from, to) {
 
 sport(
   31,
-  '코스에서 보낼 방향을 누르면 샷을 합니다. 힘을 조절해 세 홀을 가능한 한 적은 타수로 홀아웃하세요.',
+  '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비 후 원하는 힘에서 스윙해 세 홀을 가능한 한 적은 타수로 홀아웃하세요.',
   (a) => {
-    const v = table(a, 'turn', (pt) => hit(pt), {
-      aimed: '조준했어요 · 샷 버튼으로 쳐요',
+    const v = table(a, 'turn', (pt) => swing(pt), {
+      aimed: '조준했어요 · 스윙 준비를 누르세요',
       rolling: '샷 진행 중 · 착지 후 다음 샷',
       wait: () => (moving ? '공이 멈추면 칠 수 있어요' : ''),
     });
@@ -572,15 +572,35 @@ sport(
     const b = ball(...holes[0].tee, 6, cream);
     const cup = () => holes[hole];
     const inSand = () => cup().bunkers.some(([x,y,r]) => ((b.x-x)/r)**2 + ((b.y-y)/(r*.47))**2 < 1);
-    const club = () => dist(b,cup()) < 62 ? '퍼터' : inSand() ? '웨지' : '아이언';
+    const clubs = ['드라이버','아이언','퍼터'];
+    let clubIndex = 0, chargeAt = null, target;
+    const club = () => clubs[clubIndex];
     a.aim = { x: cup().x, y: cup().y };
     function score() { a.score([hole + 1 + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타']); }
-    function prompt() { a.status(club() + ' · 바람 ' + (cup().wind[0] < 0 ? '↙' : cup().wind[1] < 0 ? '↗' : '↘') + ' · 눌러서 샷'); }
-    score(); prompt(); a.force(); meter(a);
+    function prompt() { a.status(club() + ' · 바람 ' + (cup().wind[0] < 0 ? '↙' : cup().wind[1] < 0 ? '↗' : '↘') + ' · 조준 후 스윙 준비'); }
+    score(); prompt();
+    const gauge = document.createElement('progress');
+    gauge.max = 1; gauge.value = 0; gauge.setAttribute('aria-label','스윙 힘');
+    const clubKey = a.button('클럽 · '+club(), () => {
+      if (moving || chargeAt !== null) return;
+      clubIndex = (clubIndex+1)%clubs.length;
+      clubKey.textContent = '클럽 · '+club(); prompt();
+    });
+    clubKey.before(gauge);
+    function swing(pt) {
+      if (moving) return '공이 움직이고 있어요';
+      if (chargeAt === null) {
+        target = {...pt}; chargeAt = a.time; gauge.value = a.power = 0;
+        shotKey.textContent = '스윙'; clubKey.disabled = true;
+        a.status('원하는 힘에서 스윙을 누르세요'); return false;
+      }
+      chargeAt = null; shotKey.textContent = '스윙 준비'; clubKey.disabled = false;
+      return hit(target);
+    }
     function plan(pt) {
       const dx = pt.x-b.x, dy = pt.y-b.y, distance = Math.hypot(dx,dy);
-      const putt = club() === '퍼터' || distance < 52;
-      const reach = Math.min(distance, (putt ? 110 : inSand() ? 295 : 615) * a.power);
+      const putt = club() === '퍼터';
+      const reach = Math.min(distance, (putt ? 110 : inSand() ? 295 : clubIndex === 0 ? 615 : 410) * a.power);
       const carry = putt ? 0 : .86;
       const duration = putt ? 0 : .47 + reach/690;
       const ratio = reach / Math.max(1,distance);
@@ -618,10 +638,15 @@ sport(
       else if (under < 0) a.seq('spark', 3, { step: 0.08, rise: 3, delay: 0.3 });
       else if (!under) v.sound('chime', { gain: 0.55, delay: 0.3 });
     }
-    key(a, '샷', v.shoot, v);
+    function aim(p) {
+      if (chargeAt === null) v.move(p);
+      else a.aim = { ...target };
+    }
+    const shotKey = key(a, '스윙 준비', v.shoot, v);
     return {
-      tap:v.tap, down:v.down, move:v.move,
+      tap: aim, down: aim, move: aim,
       step(dt) {
+        if (chargeAt !== null) gauge.value = a.power = 1 - Math.abs(((a.time-chargeAt)*1.25)%2 - 1);
         if (!moving) return;
         if (flight) {
           const f = flight, t = Math.min(1,(f.age+=dt)/f.duration);
@@ -1296,7 +1321,7 @@ function laneCamera(front, back, width, perspective) {
 
 sport(
   33,
-  '레인에서 공을 보낼 지점을 누르세요. 프레임마다 두 번 굴리고 스트라이크·스페어에는 다음 투구 점수가 더해집니다. 열 번째 프레임의 보너스 투구까지 진행합니다.',
+  '레인 아래에서 공을 좌우로 놓고 핀을 향해 위로 밀어 굴리세요. 프레임마다 두 번 굴리고 스트라이크·스페어에는 다음 투구 점수가 더해집니다. 열 번째 프레임의 보너스 투구까지 진행합니다.',
   (a) => {
     const camera = laneCamera(357,140,2.1,1.85);
     const v = table(a, null, (pt) => hit(camera.unproject(pt)), {
@@ -1482,10 +1507,29 @@ sport(
       info(note);
       if (knocked.length) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-sheet .is-now'), 'bump');
     }
+    let grip = null;
     return {
-      tap: v.tap,
-      down: v.down,
-      move: v.move,
+      down(p) {
+        v.down(p);
+        grip = !flight && p.y >= seen(b).y-26 ? { ...p, time:a.time } : null;
+      },
+      move(p) {
+        v.move(p);
+        if (grip && Math.abs(grip.y-p.y)<14)
+          b.y = clamp(camera.unproject(p).y,90,270);
+      },
+      cancel() { grip = null; },
+      tap(end) {
+        const start = grip; grip = null;
+        if (!start) return v.tap(end);
+        const travel = start.y-end.y;
+        if (travel < 15) return;
+        a.power = clamp(travel / Math.max(.12,a.time-start.time)/700,.1,1);
+        const to = camera.unproject(end);
+        v.move(end);
+        const why = hit(to);
+        if (why) v.reject(why,end); else v.fired();
+      },
       step(dt) {
         if (!flight) return;
         advance(b, dt);
@@ -1547,7 +1591,7 @@ sport(
 );
 sport(
   34,
-  '다트판을 눌러 조준하고 던지기를 누르세요. 흔들림을 감안해 3발씩 던집니다. 301점을 정확히 0으로 만들면 승리하며, 초과하면 그 차례의 점수가 취소됩니다.',
+  '목표 지점을 향해 위로 밀어 다트를 던지거나, 목표를 누른 뒤 던지기를 누르세요. 흔들림을 감안해 3발씩 던집니다. 301점을 정확히 0으로 만들면 승리하며, 초과하면 그 차례의 점수가 취소됩니다.',
   (a) => {
     const v = table(a, 'square', null, {
       wait: () => (p ? '상대가 던지는 중이에요' : ''),
@@ -1727,9 +1771,14 @@ sport(
       v,
     );
     return {
-      tap: v.tap,
       down: v.down,
       move: v.move,
+      tap(end,start) {
+        if (!start || start.y-end.y < 18) return v.tap(end);
+        if (p) return v.reject('상대가 던지는 중이에요');
+        v.move(end);
+        toss(wobble());
+      },
       draw(g) {
         v.begin(g);
         surface(g, '#493b3a', '#24282b', true);

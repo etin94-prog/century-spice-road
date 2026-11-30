@@ -260,12 +260,12 @@ function glowRing(g, x, y, r, color = gold, width = 3) {
   g.restore();
 }
 
-arcade(36, '서브 후 화면을 좌우로 끌어 선수를 이동하세요. 라켓 가운데로 받으면 안정적인 리턴, 가장자리로 받으면 크로스 샷입니다. 드라이브와 로브를 고를 수 있고 7점 이상에서 두 점 앞서면 승리합니다.', tennis);
+arcade(36, '서브 후 화면을 좌우로 끌어 선수를 이동하세요. 공이 선수 옆에 올 때 왼쪽 또는 오른쪽 스윙을 누르세요. 코트 앞쪽을 누르면 레일을 따라 전진합니다. 15·30·40점 순으로 진행되며 듀스에서는 두 점 연속 따면 승리합니다.', tennis);
 for (const id of [37, 41])
   arcade(
     id,
     id === 37
-      ? '화면을 터치하거나 끌어 내 선수 줄을 옮기세요(세로 화면은 아래쪽, 가로 화면은 왼쪽 팀). 공을 밀어 상대 골대에 5골을 먼저 넣으면 승리합니다.'
+      ? '화면을 터치하거나 끌어 내 선수 줄을 옮기세요(세로 화면은 아래쪽, 가로 화면은 왼쪽 팀). 시계 또는 반시계 킥을 눌러 골을 넣으세요. 골대 폭 방향으로 끌어 골키퍼를 옮기며 전후반 각 45초 동안 경기합니다.'
         : '내 쪽 절반(세로 화면은 아래, 가로 화면은 왼쪽)에서 손가락으로 말렛을 움직여 퍽을 칩니다. 상대 골대에 5골을 먼저 넣으세요.',
     (a) => {
       const hockey = id === 41,
@@ -279,12 +279,12 @@ for (const id of [37, 41])
         flash = null;
       const path = [],
         hint = hockey ? '끌어서 말렛 이동' : '끌어서 선수 줄 이동';
-      a.aim = { ...me };
+      a.aim = football ? { x:300, y:180 } : { ...me };
       // Steering releases stay silent: the hits, boards and goals carry the sound.
       a.feel.tap = null;
       a.status('터치해서 시작하세요');
       function info() {
-        a.score('나 ' + score[0] + ' · 상대 ' + score[1]);
+        a.score((football ? (half === 1 ? '전반 ' : '후반 ') + Math.ceil(remaining) + '초 · ' : '') + '나 ' + score[0] + ' · 상대 ' + score[1]);
       }
       function serve(side) {
         Object.assign(b, { x: 300, y: 180, vx: side * 205, vy: random(140) - 70 });
@@ -294,6 +294,7 @@ for (const id of [37, 41])
       }
       function start() {
         if (!started) {
+          if (football) me.x = ai.x = 0;
           started = true;
           serve(-1);
           // Kick-off: the referee's whistle, or the puck dropped on the ice.
@@ -309,6 +310,14 @@ for (const id of [37, 41])
       const key = a.button('서브 · 시작', () =>
         started ? a.reject('경기 중 · ' + hint, key) : start(),
       );
+      let kickAt = -10, kickSign = 1, kickUsed = false, keeperY = 180;
+      let half = 1, remaining = 45;
+      if (football) {
+        key.textContent = '킥오프';
+        function kick(sign) { start(); kickSign = sign; kickAt = a.time; kickUsed = false; }
+        a.button('반시계 킥',()=>kick(-1));
+        a.button('시계 킥',()=>kick(1));
+      }
       key.classList.add('is-hot');
       info();
       function goal(p) {
@@ -325,7 +334,7 @@ for (const id of [37, 41])
         if (!p) a.flash('#ffe7a3', 0.22);
         a.buzz(p ? 'heavy' : 'capture');
         // The final goal is followed by the result jingle instead.
-        if (score[p] < 5) {
+        if (football || score[p] < 5) {
           if (hockey) a.sfx('buzzer', { gain: p ? 0.6 : 0.9, pitch: p ? -3 : 0 });
           else a.sfx('whistle', { gain: 0.75, pitch: p ? -2 : 0 });
           if (p) a.sfx('miss', { gain: 0.7, delay: 0.12 });
@@ -334,26 +343,43 @@ for (const id of [37, 41])
             a.sfx('cheer', { gain: 1, delay: 0.06 });
           }
         } else a.sfx('net', { gain: 0.8 });
-        if (score[p] >= 5) {
+        if (hockey && score[p] >= 5) {
           a.finish((p ? '상대' : '나') + ' 승리 · ' + score.join(' : '));
           return;
         }
         serve(p ? -1 : 1);
       }
-      const players = (p) =>
-        football
-          ? [
-              { x: p ? 495 : 105, y: p ? ai.y : me.y },
-              { x: p ? 340 : 260, y: clamp((p ? ai.y : me.y) - 76, 20, 340) },
-              { x: p ? 340 : 260, y: clamp((p ? ai.y : me.y) + 76, 20, 340) },
-            ]
-          : [p ? ai : me];
+      // Each outfield piece follows its own lengthwise groove. The keeper slides across goal.
+      const slots = [[121, 105], [121, 255], [265, 180], [400, 52], [400, 308]];
+      const players = p => {
+        if (!football) return [p ? ai : me];
+        const shift = p ? ai.x : me.x;
+        return [{ x: p ? 575 : 25, y: p ? clamp(ai.y,118,242) : keeperY },
+          ...slots.map(([x,y]) => ({x: (p ? 600-x : x) + shift, y}))];
+      };
       return {
         down: start,
         tap: start,
         step(dt) {
           if (!started) return;
           const move = (v, t, spd) => v + clamp(t - v, -spd * dt, spd * dt);
+          if (football) {
+            keeperY = move(keeperY, clamp(a.aim.y, 118, 242), 640);
+            me.x = move(me.x, clamp((a.aim.x-300)*.4,-88,88), 390);
+            ai.x = move(ai.x, clamp((b.x-300)*.35,-88,88), 150);
+            if (pause <= 0) {
+              const previous = Math.ceil(remaining);
+              remaining = Math.max(0, remaining - dt);
+              if (Math.ceil(remaining) !== previous) info();
+              if (!remaining) {
+                if (half === 2) {
+                  a.finish((score[0] === score[1] ? '무승부' : score[0] > score[1] ? '나 승리' : '상대 승리') + ' · ' + score.join(' : '));
+                  return;
+                }
+                half = 2; remaining = 45; serve(1); a.sfx('whistle');
+              }
+            }
+          }
           me.y = move(me.y, clamp(a.aim.y, 15, 345), 640);
           ai.y = move(ai.y, clamp(b.y + 12 * Math.sin(a.time * 3), 18, 342), hockey ? 195 : 155);
           if (hockey) {
@@ -382,11 +408,13 @@ for (const id of [37, 41])
               const direction = p ? -1 : 1,
                 dy = b.y - o.y,
                 dx = b.x - o.x;
-              const hits = Math.hypot(dx, dy) < (hockey ? 26 : 21);
-              if (hits && b.vx * direction < 0) {
+              const kicking = football && !p && !kickUsed && a.time-kickAt < .23;
+              const hits = Math.hypot(dx, dy) < (kicking ? 32 : hockey ? 26 : 21);
+              if (hits && (kicking || b.vx * direction < 0)) {
                 b.x = o.x + direction * 24;
                 b.vx = direction * clamp(Math.abs(b.vx) * 1.08 + 12, 200, 460);
                 b.vy = clamp(dy * 13, -240, 240);
+                if (kicking) { b.vx = 470; b.vy += kickSign*110; kickUsed = true; }
                 // Harder hits ring louder and higher; the far side is a little quieter.
                 const pace = (Math.abs(b.vx) - 200) / 260;
                 a.sfx(hockey ? 'puck' : 'kick', { gain: (p ? 0.7 : 1) * (0.7 + 0.45 * pace), pitch: pace * 3 });
@@ -415,12 +443,11 @@ for (const id of [37, 41])
           circle(g, 300, 180, 48, g.strokeStyle, true);
           for (const x of [0, 556]) g.strokeRect(x, 112, 44, 136);
           if (football) {
-            // Polished rods beneath the sliding wooden figures.
-            for (const x of [105, 260, 340, 495]) {
-              line(g, x+2, 10, x+2, 350, '#15251d63', 4);
-              line(g, x, 10, x, 350, '#869596', 3);
-              line(g, x-1, 10, x-1, 350, '#d6dbcf', 1);
+            for (const [x,y] of slots) for (const center of [x,600-x]) {
+              line(g,center-88,y+1,center+88,y+1,'#172e23',5);
+              line(g,center-88,y+3,center+88,y+3,'#adc9b2',1);
             }
+            for (const x of [25,575]) line(g,x,118,x,242,'#172e23',5);
           }
           // Big faint score on each half: readable without looking up at the status rail.
           g.save();
@@ -458,6 +485,10 @@ for (const id of [37, 41])
           }
           for (const p of [0, 1])
             for (const o of players(p)) {
+              if (football && !p && a.time-kickAt < .23) {
+                const angle = kickSign*(a.time-kickAt)*26;
+                line(g,o.x,o.y,o.x+30*Math.cos(angle),o.y+30*Math.sin(angle),gold,5);
+              }
               if (!p) {
                 g.save();
                 g.globalAlpha = 0.55;
@@ -929,7 +960,7 @@ arcade(
 );
 arcade(
   42,
-  '가속 버튼(또는 화면)을 눌러 속도를 올리고 다시 눌러 감속합니다. 주황색 커브 구간에서 속도계가 빨간 칸에 있으면 미끄러져 시간을 잃습니다. 세 바퀴를 먼저 완주하세요.',
+  '가속 버튼이나 트랙을 누르고 있으면 가속하고 손을 떼면 감속합니다. 주황색 커브 구간에서 속도계가 빨간 칸에 있으면 미끄러져 시간을 잃습니다. 세 바퀴를 먼저 완주하세요.',
   (a) => {
     let go = false,
       fast = false,
@@ -942,8 +973,9 @@ arcade(
     let hum = 0;
     const lap = () => Math.min(3, Math.floor(s) + 1),
       rival = () => Math.min(3, Math.floor(cpu) + 1);
-    function toggle() {
-      fast = !fast;
+    function throttle(pressed) {
+      if (a.over() || fast === pressed) return;
+      fast = pressed;
       // Lights out on the first press; afterwards the throttle revs up or winds down.
       if (!go) a.sfx('go', { gain: 0.8 });
       a.sfx('engine', fast ? { gain: 0.85, pitch: 5 } : { gain: 0.5, pitch: -5 });
@@ -953,10 +985,21 @@ arcade(
       a.status(fast ? '가속 중 · 커브 전에 감속' : '감속 중');
       sync();
     }
-    const key = a.button('가속 / 감속', toggle);
+    const key = a.button('가속', () => {});
+    key.style.touchAction = 'none';
+    key.addEventListener('pointerdown', e => {
+      if (!e.isPrimary) return;
+      key.setPointerCapture(e.pointerId); throttle(true);
+    });
+    for (const event of ['pointerup','lostpointercapture','pointercancel','blur'])
+      key.addEventListener(event, () => throttle(false));
+    key.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); throttle(true); }
+    });
+    key.addEventListener('keyup', () => throttle(false));
     key.classList.add('is-hot');
     function sync() {
-      key.textContent = fast ? '감속하기' : '가속하기';
+      key.textContent = fast ? '가속 중' : '길게 눌러 가속';
       key.setAttribute('aria-pressed', String(fast));
       // Glows before the start and after a skid, until the throttle is pressed again.
       key.classList.toggle('is-hot', !go || (recover && !fast));
@@ -965,7 +1008,7 @@ arcade(
     a.status('가속을 눌러 출발');
     const curveArc = Math.acos(0.84);
     return {
-      tap: toggle,
+      down: () => throttle(true), tap: () => throttle(false), cancel: () => throttle(false),
       step(dt) {
         if (!go) return;
         const curve = Math.abs(Math.cos(s * Math.PI * 2)) > 0.84;
@@ -1111,7 +1154,7 @@ arcade(
 );
 arcade(
   43,
-  '수면을 터치해 찌를 던지세요. 물고기가 다가와 찌가 잠기면 챔질하세요. 여덟 번의 캐스팅 동안 잡은 물고기의 무게를 합산합니다.',
+  '수면을 터치해 찌를 던지세요. 물고기가 다가와 찌가 잠기면 챔질하고 찌를 중심으로 원을 그려 릴을 감으세요. 여덟 번의 캐스팅 동안 잡은 물고기의 무게를 합산합니다.',
   (a) => {
     let phase = 'idle',
       count = 0,
@@ -1121,7 +1164,7 @@ arcade(
       note = '수면을 터치해 던지세요',
       catchFx = null,
       late = false,
-      nibbled = false;
+      nibbled = false, reelAngle = null, remainingTurn = 0, hookedWeight = 0;
     // Water drops thrown up at the float.
     const spray = (n, speed) =>
       a.burst(...a.above(at.x, at.y, 4), { color: ['#e9fbff', '#9fd6e0', '#fff6dc'], count: n, speed, life: 0.4, size: 2.2,
@@ -1140,8 +1183,14 @@ arcade(
         spray(5, 70);
         a.buzz('commit');
       } else {
-        const ok = phase === 'bite';
-        const fish = ok ? 300 + random(1700) : 0;
+        if (phase === 'bite') {
+          phase = 'reel'; hookedWeight = 300 + random(1700);
+          remainingTurn = Math.PI * (2 + hookedWeight/700); reelAngle = null;
+          a.status('찌 주위를 원으로 감거나 릴 감기를 누르세요'); sync(); return;
+        }
+        if (phase === 'reel' && remainingTurn > 0) return;
+        const ok = phase === 'reel';
+        const fish = ok ? hookedWeight : 0;
         weight += fish;
         if (ok) {
           // Reel clicks, then the fish breaks the surface: bigger fish, more clicks and a bigger splash.
@@ -1181,9 +1230,17 @@ arcade(
       a.score(count + ' / 8회　' + (weight / 1000).toFixed(2) + 'kg');
       sync();
     }
-    const key = a.button('던지기 / 챔질', () => cast(a.aim));
+    function wind(delta) {
+      remainingTurn -= delta;
+      if (remainingTurn <= 0) cast(at);
+      else { a.sfx('reel',{gain:.25}); sync(); }
+    }
+    const key = a.button('던지기 / 챔질', () => {
+      if (phase === 'reel') wind(Math.PI/2);
+      else cast(a.aim);
+    });
     function sync() {
-      key.textContent = phase === 'idle' ? '던지기' : phase === 'bite' ? '지금 챔질!' : '기다리는 중…';
+      key.textContent = phase === 'reel' ? '릴 감기 · '+Math.ceil(remainingTurn/(Math.PI/2)) : phase === 'idle' ? '던지기' : phase === 'bite' ? '지금 챔질!' : '기다리는 중…';
       key.classList.toggle('is-hot', phase === 'bite');
       // Still pressable while waiting (an early strike is a rule), but it does not invite it.
       key.classList.toggle('is-idle', phase === 'wait');
@@ -1191,7 +1248,20 @@ arcade(
     sync();
     a.status(note);
     return {
-      tap: cast,
+      down() { reelAngle = null; },
+      move(p) {
+        if (phase !== 'reel' || dist(p,at) < 12) return;
+        const angle = Math.atan2(p.y-at.y,p.x-at.x);
+        if (reelAngle !== null) {
+          const delta = angle-reelAngle;
+          wind(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))));
+        }
+        reelAngle = angle;
+      },
+      tap(p) {
+        if (reelAngle === null) cast(p);
+        reelAngle = null;
+      },
       step() {
         // A fish noses the float just before it bites.
         if (phase === 'wait' && !nibbled && a.time >= bite - 0.55) {
@@ -1260,7 +1330,7 @@ arcade(
             line(g, at.x, at.y, ...a.above(at.x, at.y, 18), cream, 4);
             if (!a.upright(g, ...a.above(at.x, at.y, 8), (x, y) => miniature(g, 'float', x, y, 17, 26)))
               circle(g, ...a.above(at.x, at.y, 17), 4, red);
-          } else a.tag(g, '챔질!', ...a.above(at.x, at.y, 34), 20, '#fff8dd', '#b0412be6');
+          } else a.tag(g, phase === 'reel' ? '릴 감기 ↻' : '챔질!', ...a.above(at.x, at.y, 34), 20, '#fff8dd', '#b0412be6');
         } else {
           g.fillStyle = '#36545c88';
           for (const i of [1, 2, 3]) {

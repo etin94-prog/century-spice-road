@@ -92,6 +92,8 @@ const ids = process.argv.slice(2).length
                 ],
                 n = Number(score()[0]) || 1;
               tap(...goals[n - 1]);
+              const shot = buttons.find(b => b.textContent === '스윙 준비');
+              shot?.click(); window.advanceFrames(45); shot?.click();
             }
             if (id === 33) tap(300, 158); // Head pin in the lane camera.
             if (id === 32 || id === 35) {
@@ -174,6 +176,7 @@ const ids = process.argv.slice(2).length
               buttons[0].click();
             }
             if ([36, 37, 41].includes(id)) tap(35, 28);
+            if (id === 36) buttons.find(b => b.textContent === '오른쪽 스윙').click();
             if (id === 38) tap(300, 78); // Button in the projected house.
             if (id === 39) buttons[i % 2].click();
             if (id === 40) {
@@ -181,7 +184,7 @@ const ids = process.argv.slice(2).length
               window.advanceFrames(2);
               buttons[2].click();
             }
-            if (id === 42 && i === 1) buttons[0].click();
+            if (id === 42 && i === 1) buttons[0].dispatchEvent(new KeyboardEvent('keydown',{key:' '}));
             if (id === 43) {
               if (i % 2) tap(200, 140);
               else buttons[0].click();
