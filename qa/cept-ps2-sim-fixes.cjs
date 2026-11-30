@@ -58,9 +58,9 @@ const C=require('../dist/cept-engine');
       const clear=await page.evaluate(()=>{const show=document.querySelector('.draw-show'),R=n=>n&&n.offsetHeight?n.getBoundingClientRect():null;
         const d=R(show),hit=(a,b)=>!!(a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2);
         const info=show.querySelector('.card-info').getBoundingClientRect(),card=show.querySelector('.draw-card').getBoundingClientRect();
-        return {rail:hit(d,R(handRail)),hand:hit(d,R(handPeek)),label:hit(d,R(handPeek.querySelector('.peek-owner'))),infoLeft:info.right<=card.left+2,
+        const lb=R(handPeek.querySelector('.peek-owner')),hb=R(handPeek);window.fitGeometry={draw:d&&[d.left,d.top,d.right,d.bottom].map(Math.round),label:lb&&[lb.left,lb.top,lb.right,lb.bottom].map(Math.round),hand:hb&&[hb.top,hb.bottom].map(Math.round),scale:show.style.scale,hud:getComputedStyle(document.getElementById('game')).getPropertyValue('--hud-height')};return {rail:hit(d,R(handRail)),hand:hit(d,R(handPeek)),label:hit(d,R(handPeek.querySelector('.peek-owner'))),infoLeft:info.right<=card.left+2,
           buttons:[mapRoll,document.getElementById('matchActionsToggle')].every(b=>getComputedStyle(b).visibility==='hidden'||b.hidden)};});
-      assert.deepEqual(clear,{rail:false,hand:false,label:false,infoLeft:true,buttons:true},label+' '+JSON.stringify(clear));
+      assert.deepEqual(clear,{rail:false,hand:false,label:false,infoLeft:true,buttons:true},label+' '+JSON.stringify(clear)+' '+JSON.stringify(await page.evaluate(()=>window.fitGeometry)));
       if(width===390){
         // Windows from one move are read one at a time: the lap bonus, then the goal banner the lap may have reached, then the price notice.
         // A tap closes the one showing and brings the next; a waiting draw enters only when the last has closed.

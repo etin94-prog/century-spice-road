@@ -1093,13 +1093,28 @@ let turnCueUntil=0,drawWaitFor=null;
 // measured where it stands.
 function fitDrawShow(show){
   const frame=viewport.getBoundingClientRect(),rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
-  const foot=[handPeek,handPeek.querySelector('.peek-owner')].filter(n=>n&&n.offsetHeight).map(n=>n.getBoundingClientRect().top);
+  // The hand and its name are measured where they stand in the layout, not where an animation (the hand rising as a
+  // turn begins) carries them at this moment.
+  const pageTop=node=>{let y=0;for(let e=node;e;e=e.offsetParent)y+=e.offsetTop;return y;};
+  const foot=[handPeek,handPeek.querySelector('.peek-owner')].filter(n=>n&&n.offsetHeight).map(n=>frame.top+pageTop(n)-pageTop(viewport));
   const left=frame.left+8,right=Math.max(left+200,rail&&rail.width?Math.min(frame.right-8,rail.left-8):frame.right-8);
   const width=Math.min(show.offsetWidth,right-left);
   show.style.width=width+'px';show.style.left=((left+right)/2-frame.left)+'px';
-  const box=show.getBoundingClientRect(),bottom=Math.min(frame.bottom-6,...foot.map(top=>top-6)),room=bottom-box.top;
   show.style.transformOrigin='50% 0';show.style.scale='';
-  if(box.height>room&&room>90)show.style.scale=String(Math.max(.5,room/box.height));
+  const box=show.getBoundingClientRect(),bottom=Math.min(frame.bottom-6,...foot.map(top=>top-6)),room=bottom-box.top;
+  if(box.height>room&&room>0)show.style.scale=String(Math.max(.5,room/box.height));
+  // Checked where it ends: a window still reaching the hand is shrunk a little more.
+  const reach=show.getBoundingClientRect().bottom-bottom;
+  if(reach>0.5)show.style.scale=String(Math.max(.45,(+show.style.scale||1)*(room/(room+reach))));
+  // What is inside may still settle (a picture, a font), so the window is fitted again whenever its size changes.
+  if(!show.fitWatch&&typeof ResizeObserver!=='undefined'){
+    let last=box.height;
+    show.fitWatch=new ResizeObserver(()=>{
+      if(!show.isConnected){show.fitWatch.disconnect();return;}
+      const height=show.offsetHeight;if(Math.abs(height-last)<1)return;last=height;fitDrawShow(show);
+    });
+    show.fitWatch.observe(show);
+  }
 }
 function presentDraw(mine){
   const draw=s.drawEvent,owner=draw&&s.players[draw.seat];
