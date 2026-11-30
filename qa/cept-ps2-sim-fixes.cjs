@@ -74,6 +74,19 @@ const C=require('../dist/cept-engine');
         assert.deepEqual(order,['lap-bonus','goal-reached','price-notice','draw-show'],JSON.stringify(order));
         console.log(label+': lap bonus, goal banner and price notice are read one at a time, a tap brings the next, then the draw');
       }
+      if(height<520){
+        // With taller text than this machine's fonts give (as on the Linux and Android browsers), the reader's draw with
+        // its discard line still fits: the window shrinks from its top to stay above the foot of the screen.
+        const fit=await page.evaluate(()=>{document.querySelector('.draw-show')?.remove();clearReading();drawFlight=null;clearTimeout(timer);
+          const tall=document.createElement('style');tall.textContent='.draw-show>p{padding:26px 16px!important;font-size:18px!important}';document.head.append(tall);
+          const p=s.players[0];while(p.hand.length>6)p.hand.pop();p.hand.push(p.book.pop());s.turn=0;s.phase='spell';turnSeen={game:s,key:s.round+':0'};turnCueUntil=0;
+          s.drawEvent={seat:0,count:1,hand:p.hand.length,sequence:(s.drawEvent?.sequence||0)+1};render();clearTimeout(timer);
+          const show=document.querySelector('.draw-show');for(const a of show.getAnimations({subtree:true}))a.finish();
+          const r=show.getBoundingClientRect(),frame=viewport.getBoundingClientRect();tall.remove();
+          return {bottom:r.bottom,foot:frame.bottom,scaled:show.style.scale};});
+        assert.ok(fit.bottom<=fit.foot,label+' the draw fits '+JSON.stringify(fit));assert.ok(+fit.scaled<1,'it was shrunk to fit');
+        console.log(label+': with taller text the draw window shrinks to stay on the screen (×'+(+fit.scaled).toFixed(2)+')');
+      }
       assert.deepEqual(errors,[]);
       console.log(label+': the turn is named, then the draw enters; the last turn\'s window gives way; the draw stays on the screen');
       await page.close();

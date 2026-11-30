@@ -1108,6 +1108,12 @@ function presentDraw(mine){
   // The card stands beside its panel, as in the original, until the player has read it.
   stage.append(row,cardInfo(C.cards[ids.at(-1)],owner));
   show.append(stage,note);viewport.append(show);
+  // Fonts differ from device to device; on a short screen the window is measured once placed and shrunk, from its
+  // top, until it fits above the foot of the screen.
+  {
+    const box=show.getBoundingClientRect(),frame=viewport.getBoundingClientRect(),room=frame.bottom-6-box.top;
+    if(box.height>room&&room>90){show.style.transformOrigin='50% 0';show.style.scale=String(Math.max(.55,room/box.height));}
+  }
   const flight=drawFlight={seat:draw.seat,count:ids.length,show,landed:false};
   holdDrawnCards(ids.length,draw.seat);
   // The card spins in from the lower left corner of the screen, face down, and turns over where it stops.
