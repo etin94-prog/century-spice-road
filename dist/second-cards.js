@@ -1,0 +1,78 @@
+import {range,pick,shuffle,action,scored} from './second-catalog.js';
+const card=()=>1+Math.floor(Math.random()*10);
+const bestPair=h=>(h[0]===h[1]?1000:0)+Math.max(...h)*11+Math.min(...h);
+const ops=['+','−','×'];
+const calc=(a,o,b)=>o==='+'?a+b:o==='−'?a-b:a*b;
+const operations=(a,b,target)=>ops.map(o=>[o,Math.abs(calc(a,o,b)-target)]).sort((x,y)=>x[1]-y[1]);
+export const rounds=id=>id===13?7:id>=9?9:7;
+const bingoLines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const platforms=['황동','은','흑철'];
+export function setupCards(s){
+ s.round=1;s.score=[10,10];s.phase='choose';s.carry=0;
+ if(s.id>=9){s.score=[0,0];s.hands=[range(9),range(9)];s.prizes=shuffle(range(9).map(i=>s.id===14?i-4:i+1));}
+ if(s.id===11)s.fields=Array(9).fill(-1);
+ if(s.id===13){s.hands=[range(7),range(7)];s.stacks=[[],[],[]];}
+ deal(s);
+}
+function deal(s){
+ s.phase='choose';s.cards=range(4).map(card);s.target=4+Math.floor(Math.random()*18);s.common=card();s.side=Math.random()<.5?0:1;
+ if(s.id===5)s.phase='memorize';
+ if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
+ if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:Math.random()*3+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
+ if(s.id===9&&s.round%2===0)s.cpuBid=pick(s.hands[1]);}
+}
+export function cardScene(s){
+ const [a,b,c,d]=s.cards,id=s.id,reveal=s.phase==='reveal',face=(name,value)=>({name,value:String(value)});
+ if(id===3)return [face('내 이마',reveal?a:'?'),face('상대 이마',b)];
+ if(id===4)return [face('내 앞면',reveal?a:'?'),face('내 뒷면',c),face('상대 앞면',b),face('상대 뒷면',reveal?d:'?')];
+ if(id===5)return [face('왼쪽',s.phase==='choose'?'?':a),face('오른쪽',s.phase==='choose'?'?':b),face('상대 자리',s.phase==='memorize'?'?':s.side?'오른쪽':'왼쪽')];
+ if(id===6)return [face('내 숫자',a),face('공통 숫자',s.common),face('표적',s.target),face('상대 숫자',reveal?b:'?')];
+ if(id===7)return [face('내 숫자',a),face('공통 숫자',s.common),face('상대 숫자',reveal?b:'?')];
+ if(id===8)return [face('내 패 A',a),face('내 패 B',c),face('상대 패 A',reveal?b:'?'),face('상대 패 B',reveal?d:'?')];
+ if(id===11)return [face('경매 칸',s.prize)];
+ if(id===13)return s.stacks.map((rocks,i)=>face(platforms[i]+' · '+rocks.length+'개',rocks.reduce((a,b)=>a+b,0)));
+ if(id===9)return [face('상대 패',reveal?s.cpuBid:s.cpuBid===undefined?'후공':s.cpuBid%2?'홀':'짝'),face('내 패',reveal?s.bid:'선택')];
+ return [face('이번 상금',s.prize),face('상대 입찰',reveal?s.cpuBid+1:'?'),...(id===12?[face('이월',s.carry)]:[])];
+}
+export function cardMoves(s){
+ if(s.phase==='reveal')return [action('next',s.round===rounds(s.id)?'최종 결과':'다음 라운드')];
+ if(s.phase==='memorize')return [action('hide','기억했어요 · 덮기')];
+ if(s.id===13)return s.hands[0].flatMap(v=>platforms.map(t=>action(v+'/'+t,v+' · '+t)));
+ if(s.id>=9)return s.hands[0].map(i=>action(i,s.id===9?i:i+1));
+ const labels=s.id===6?ops:s.id===7?['높다','낮다']:s.id===8?['유지','A 교체','B 교체']:['포기','콜','레이즈'];
+ return labels.map((name,i)=>action(i,name));
+}
+export function playCards(s,m){
+ if(s.phase==='reveal'){if(s.round===rounds(s.id)){scored(s);return;}s.round++;deal(s);s.note='';return;}
+ if(s.phase==='memorize'){s.phase='choose';return;}
+ const id=s.id,v=Number(m.key);let [a,b,c,d]=s.cards;let delta=0,detail='';
+ if(id===13){const [num,label]=m.key.split('/'),mine={num:Number(num),stand:platforms.indexOf(label),seat:0},other={...s.cpuRock,seat:1};
+ const order=[mine,other].sort((a,b)=>b.num-a.num||(s.round%2?a.seat-b.seat:b.seat-a.seat));
+ const text=[];for(const r of order){const pile=s.stacks[r.stand],bad=pile.reduce((a,b)=>a+b,0)+r.num>=13,cost=bad?pile.length:0;if(bad)pile.length=0;pile.push(r.num);s.score[r.seat]-=cost;s.hands[r.seat]=s.hands[r.seat].filter(n=>n!==r.num);text.push((r.seat?'상대':'나')+' '+platforms[r.stand]+'에 '+r.num+(cost?' (−'+cost+'점)':''));}
+ s.note=text.join(' · ');s.phase='reveal';return;
+ }
+ if(id>=9){
+ const cpu=s.hands[1],prize=s.prize;
+ if(s.cpuBid===undefined){const weight=id===9?(v%2?.6:.45):id===11?(bingoLines.filter(line=>line.includes(s.prize-1)&&!line.some(i=>s.fields[i]===0)).length*.16+.18):Math.min(.95,Math.abs(prize)/10);
+ const ordered=cpu.slice().sort((a,b)=>a-b);s.cpuBid=Math.random()<.25?pick(cpu):ordered[Math.min(cpu.length-1,Math.floor(weight*cpu.length))];}
+ const ai=s.cpuBid;s.bid=v;s.hands[0]=s.hands[0].filter(x=>x!==v);s.hands[1]=cpu.filter(x=>x!==ai);
+ if(id===11){if(ai!==v)s.fields[s.prize-1]=Number(ai>v);s.score=[0,1].map(p=>s.fields.filter(v=>v===p).length+10*bingoLines.filter(line=>line.every(k=>s.fields[k]===p)).length);
+ s.note=s.prize+'번 칸 · 내 입찰 '+(v+1)+' / 상대 '+(ai+1)+(ai===v?' · 유찰':v>ai?' · 내 낙찰':' · 상대 낙찰');s.phase='reveal';return;}
+ let reward=id===9?1:s.prize;
+ if(id===12)reward+=s.carry;
+ if(v!==ai){let winner=Number(ai>v);if(id===14&&reward<0)winner=1-winner;s.score[winner]+=reward;s.carry=0;detail=(winner?'상대':'나')+' '+reward+'점';}
+ else {if(id===12)s.carry=reward;detail='동률';}
+ s.note='나 '+(v+(id===9?0:1))+' · 상대 '+(ai+(id===9?0:1))+' · '+detail;
+ }else{
+ if(id<=5){const me=id===3?a:id===4?a+c:s.side?a:b,them=id===3?b:id===4?b+d:s.side?b:a;
+ const cpuEstimate=id===3?5.5-a:id===4?d-a:them-me;
+ // The opponent sees our front and its own reverse in double-sided play.
+ const fold=v===2&&cpuEstimate<-2&&Math.random()<.85;
+ delta=v===0?-1:fold?1:Math.sign(me-them)*(v===2?3:2);detail=v===0?'내 포기':fold?'상대 포기':me+' 대 '+them;
+ }else if(id===6){const best=operations(b,s.common,s.target);const ai=Math.random()<.8?best[0][0]:pick(ops);const mine=calc(a,ops[v],s.common),theirs=calc(b,ai,s.common);delta=Math.sign(Math.abs(theirs-s.target)-Math.abs(mine-s.target))*2;detail=mine+' 대 '+theirs+' · 목표 '+s.target;
+ }else if(id===7){delta=Math.sign(a-b)*(v?-1:1)*2;detail='합계 '+(a+s.common)+' 대 '+(b+s.common);
+ }else {if(v===1)s.cards[0]=a=card();if(v===2)s.cards[2]=c=card();if(b!==d){if(b<d)s.cards[1]=b=card();else s.cards[3]=d=card();}delta=Math.sign(bestPair([a,c])-bestPair([b,d]))*2;detail='나 '+a+'·'+c+' / 상대 '+b+'·'+d;}
+ s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;
+ }
+ s.phase='reveal';
+}

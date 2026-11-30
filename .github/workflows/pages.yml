@@ -46,6 +46,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Replay Second 51 competitive games and solo puzzles
+        run: |
+          node qa/second-games.mjs
+          node qa/second-solo.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
