@@ -73,6 +73,10 @@ function decisionText(action,p){
     }
     return relation+' · '+s.players[tile.owner].name+' · '+C.cards[unit.id].name+' · HP '+hp+'/'+max+outcome;
   }
+  if(kind==='sell'){
+    const balance=p.cash+C.debtSaleValue(s,s.tiles[x]);
+    return '매각 후 잔액 '+balance+'G'+(balance<0?' · 남은 부채 '+(-balance)+'G':'');
+  }
   if(kind==='pay'){
     const range=C.tollRange(s,here,s.turn);
     const balance=range?[p.cash-range[1],p.cash-range[0]].join('–'):p.cash-C.owedToll(s,here);

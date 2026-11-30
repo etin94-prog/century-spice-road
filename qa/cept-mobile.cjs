@@ -541,6 +541,24 @@ const {chromium}=require('playwright');
       assert.equal(await trades.locator('.symbol-result').innerText(),'거래 후 마력 5G · 보유 1장');
       await confirm.tap();
       assert.deepEqual(await page.evaluate(()=>[s.phase,s.players[0].cash,s.players[0].symbols[2]]),['land',5,1]);
+      const [firstSale,finalSale,debt]=await page.evaluate(()=>{
+        const tiles=s.tiles.filter(t=>Number.isInteger(t.type)).slice(0,2);
+        for(const tile of tiles){tile.owner=0;tile.unit={id:0,hp:40};}
+        const [first,second]=tiles.map(tile=>C.debtSaleValue(s,tile));
+        Object.assign(s,{phase:'sell',debtor:0,debtResume:'land'});
+        s.players[0].cash=5-first-second;
+        render();
+        return [first,second,second-5];
+      });
+      assert.ok(firstSale>0);
+      const sales=page.locator('#buttons button[data-action=sell]');
+      const debtPreview=sales.filter({hasText:'매각 후 잔액 '+(-debt)+'G · 남은 부채 '+debt+'G'}).first();
+      await debtPreview.tap();
+      assert.equal(await page.evaluate(()=>s.players[0].cash),-debt);
+      assert.ok(finalSale>debt);
+      const finalPreview=sales.filter({hasText:'매각 후 잔액 5G'});
+      await finalPreview.tap();
+      assert.deepEqual(await page.evaluate(()=>[s.phase,s.players[0].cash]),['land',5]);
       await temple();
       await page.locator('[data-open=buySymbol]').tap();
       await page.evaluate(()=>{s.phase='land';});
