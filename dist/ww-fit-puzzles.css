@@ -858,3 +858,140 @@ body[data-game="49"] #surface > select {min-height:36px;align-self:center;max-wi
 
 .sixball-next {position:relative;}
 .sixball-next .drop-clock {position:absolute;left:8%;bottom:1px;width:84%;height:4px;accent-color:#e8bd63;pointer-events:none;}
+
+/* ───────────── Review follow-ups (2026-12) ───────────── */
+/* 47: bigger drop chips; the two columns under the finger light up the whole way down; an attack
+   on the opponent swells its field; the first game shows the three bonus shapes once. */
+html[data-table="world"] body[data-game="47"] #surface { --chip: 40px; }
+html[data-table="world"] body[data-game="47"] #surface .sixball-aim .piece.drop,
+html[data-table="world"] body[data-game="47"] #surface .sixball-aim .piece.drop[data-table-pressed] { font-size: clamp(16px, calc(var(--chip) * 0.6), 24px); border-radius: 0 0 14px 14px; }
+html[data-table="world"] body[data-game="47"] .sixball-play { touch-action: none; }
+html[data-table="world"] body[data-game="47"] .ballwell .cell.lane { box-shadow: inset 0 0 0 999px #ffe7a024; }
+html[data-table="world"] body[data-game="47"] .ballwell .cell.lane:not(.ball) { background: radial-gradient(circle closest-side, #3a2a1c 0 40%, #7d5d40 58%, #ffe3a06b 74%, transparent 80%), #ffe7a01c; }
+html[data-table="world"] body[data-game="47"] .sixball-opp.is-hit .mini-well { outline: 3px solid #ff8a5c; outline-offset: 1px; }
+html[data-table="world"] body[data-game="47"] .sixball-tour {
+  position: absolute;
+  z-index: 4;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 8px 6px;
+  border-radius: 12px;
+  background: #102033e6;
+  box-shadow: 0 0 0 1px #8eb8ff66, 0 6px 14px #000a;
+  color: #f2ecdc;
+  font: 600 13px/1.3 system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+html[data-table="world"] body[data-game="47"] .tour-shapes { display: flex; gap: 14px; justify-content: center; }
+html[data-table="world"] body[data-game="47"] .tour-shape { display: grid; justify-items: center; gap: 3px; }
+html[data-table="world"] body[data-game="47"] .tour-shape small { font-size: 12px; color: #ffd25e; }
+html[data-table="world"] body[data-game="47"] .tour-pic { position: relative; display: block; width: 64px; height: 30px; }
+html[data-table="world"] body[data-game="47"] .tour-dot { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #6fe08a 40%, #1f6b35); }
+html[data-table="world"] body[data-game="47"] .tour-close { pointer-events: auto; min-height: 40px; padding: 0 16px; border-radius: 9px; border: 1px solid #c79f64; background: linear-gradient(#fae8c4, #d7b27c); color: #301f17; font: 700 14px/1 system-ui, sans-serif; }
+
+/* 49: free tiles are clearly lit (a bright top edge), blocked ones sink into shadow. */
+/* (#surface in the selector: ww-play-surfaces.css gives every tile a drop shadow filter with an id
+   selector, which used to override the dimming entirely.) */
+html[data-table="world"] body[data-game="49"] #surface .mahjong-stack span.mah-tile { filter: brightness(0.6) saturate(0.55) drop-shadow(1px 2px 1px #19262075); }
+html[data-table="world"] body[data-game="49"] #surface .mahjong-stack span.engraved-tile:is(.layer-1, .layer-2) { filter: brightness(0.68) saturate(0.6) drop-shadow(1px 2px 1px #19262075); }
+html[data-table="world"] body[data-game="49"] .mahjong-stack .mah-tile.is-free:not(.target)::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fffbe9;
+  box-shadow: 0 0 6px 1px #fff4c8;
+  pointer-events: none;
+}
+html[data-table="world"] body[data-game="49"] .mah-keys { flex: none; display: flex; justify-content: center; gap: 8px; margin: 4px auto 0; }
+html[data-table="world"] body[data-game="49"] .mah-keys .mah-key { min-height: 44px; min-width: 96px; }
+/* Portrait: the board sits lower (nearer the thumb) and its tiles are about 10 % larger. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] body[data-game="49"] #surface { justify-content: flex-end; padding-bottom: 6px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="49"] .mahjong-stack { width: 100%; aspect-ratio: 1.14; padding: 12px 2px 6px 4px; }
+}
+
+/* 50 · 51: the classic gap between waste and foundations; the sets take the rest of the tray. */
+html[data-table="world"] body[data-game="50"] .sol-gap { visibility: hidden; min-height: 0; }
+html[data-table="world"] body[data-game="51"] .sol-sets { grid-column: span 8; }
+/* Three-card draw: the cards under the waste top show as edges. */
+html[data-table="world"] body[data-game="50"] .sol-waste[data-under] { box-shadow: -3px 0 0 #e8dab5, -6px 0 0 #b8a27e, var(--tt-shadow-small); }
+/* Portrait has height to spare: taller cards and wider strips. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] body:is([data-game="50"], [data-game="51"]) .solitaire .stack {
+    --ch: min(calc(var(--cw) * 1.5), 110px, 46cqh);
+    --hd: clamp(7px, calc(var(--cw) * 0.32), 15px);
+    --hu: clamp(17px, calc((100cqh - var(--ch) - var(--down) * var(--hd)) / max(var(--up), 1)), 32px);
+  }
+}
+/* Options before the first move and the stuck / auto-finish keys float over the empty felt at
+   the foot of the tableau, so the table never moves. */
+html[data-table="world"] body:is([data-game="50"], [data-game="51"]) #surface > :is(.sol-opts, .sol-stuck) {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #0b201ae0;
+  box-shadow: 0 0 0 1px #f0dcb340, 0 4px 10px #0008;
+}
+html[data-table="world"] body:is([data-game="50"], [data-game="51"]) .sol-stuck-key { min-height: 44px; min-width: 84px; }
+html[data-table="world"] body:is([data-game="50"], [data-game="51"]) .sol-stuck-note { flex-basis: 100%; text-align: center; color: #ffd8b0; font: 700 13px/1.3 system-ui, sans-serif; }
+/* Spider: the loupe shows the pressed column's cards at full size above the finger. */
+.sol-loupe {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 60vh;
+  padding: 6px;
+  border-radius: 12px;
+  background: #0b201af2;
+  box-shadow: 0 0 0 2px #ffd25e, 0 8px 18px #000b;
+  pointer-events: none;
+}
+.sol-loupe .loupe-card {
+  min-width: 64px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: linear-gradient(120deg, #fff9e8, #e7dabc);
+  color: #18282a;
+  font: 700 20px/1.2 Georgia, serif;
+  text-align: center;
+}
+.sol-loupe .loupe-card.red { color: #b3262b; }
+.sol-loupe .loupe-card.first { outline: 3px solid #ffd25e; }
+.sol-loupe .loupe-card.down { background: #124e41; color: #e8d9b6; }
+html[data-table="world"] body[data-game="51"] .stack .piece.loupe-from { outline: 2px solid #ffd25e; outline-offset: -2px; }
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  html[data-table="world"] body[data-game="51"] .sol-sets { grid-column: span 2; }
+  html[data-table="world"] body[data-game="50"] .sol-gap { display: none; }
+  html[data-table="world"] body:is([data-game="50"], [data-game="51"]) #surface > :is(.sol-opts, .sol-stuck) { position: static; flex-direction: row; margin-bottom: 4px; }
+  html[data-table="world"] body[data-game="47"] .sixball-tour { left: 4px; right: 4px; top: 4px; gap: 4px; padding: 6px 4px; font-size: 12px; }
+  html[data-table="world"] body[data-game="47"] .tour-shapes { flex-direction: column; gap: 2px; }
+  html[data-table="world"] body[data-game="47"] .tour-shape { grid-template-columns: 64px auto; align-items: center; justify-items: start; column-gap: 6px; }
+}
+/* 51: the empty stock keeps saying how many new rows are left (0). */
+html[data-table="world"] body[data-game="51"] .sol-stock.sol-slot::before { content: "새 줄 "; white-space: pre; font: 500 14px/1.2 system-ui, sans-serif; }
+html[data-table="world"] body[data-game="51"] .sol-stock.sol-slot { font: 700 14px/1.2 system-ui, sans-serif; }
+/* 49 short landscape: the shuffle key stands in the free corner beside the board. */
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  html[data-table="world"] body[data-game="49"] #surface { position: relative; }
+  html[data-table="world"] body[data-game="49"] #surface > .mah-keys { position: absolute; right: 6px; bottom: 6px; margin: 0; z-index: 3; }
+}

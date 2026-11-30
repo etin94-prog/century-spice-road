@@ -442,6 +442,64 @@ html[data-table="world"] .shots .pips i.p5 { background: #f3c85a; box-shadow: 0 
   html[data-table="world"] .fight .hp i { transition: none; }
 }
 
+/* Baseball on offense: 스윙 is the one big key (it also calls the first pitch). */
+html[data-table="world"] #surface.arcade:not(.is-over) .studio-key.swing-key:not([hidden]) { grid-column: span 2; font-size: 20px; }
+/* Gallery streak: a gold badge beside the total once two shots in a row have scored. */
+html[data-table="world"] .shots .tally .streak {
+  font-style: normal;
+  font: 800 14px/1.2 system-ui, sans-serif;
+  color: #2b2a1f;
+  background: linear-gradient(#ffe7a3, #f3c85a);
+  border-radius: 10px;
+  padding: 2px 8px;
+  margin-left: 6px;
+  align-self: center;
+}
+html[data-table="world"] .shots .tally .streak[hidden] { display: none; }
+html[data-table="world"] .shots .tally small { order: 2; }
+html[data-table="world"] .shots .tally .streak.bump { animation: arcade-bump 0.22s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-table="world"] .shots .tally .streak.bump { animation: none; }
+}
+/* Tennis drive | lob: one two-way control in the pad row; the half in use is lit. */
+html[data-table="world"] #surface.arcade .tennis-seg { display: flex; min-width: 0; }
+html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg { flex: 1 1 0; min-width: 0; padding-inline: 4px; font-size: 15px; }
+html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg:first-child { border-radius: 12px 0 0 12px; }
+html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg:last-child { border-radius: 0 12px 12px 0; border-left-width: 0; }
+html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg[aria-pressed="false"] {
+  background: linear-gradient(172deg, #d9d2bf, #b9ad91);
+  color: #4a4636;
+}
+html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg[aria-pressed="true"] {
+  background: linear-gradient(172deg, #fff6dc, #f3d38c 55%, #e0b25f);
+  border-color: #8f6a32;
+}
+html[data-table="world"] body[data-game="36"] #surface.arcade:not(.is-over) > .arcade-pads { grid-auto-columns: minmax(0, 1fr); }
+html[data-table="world"] body[data-game="36"] #surface.arcade:not(.is-over) > .arcade-pads > .tennis-seg { grid-column: span 2; }
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  html[data-table="world"] #surface.arcade .tennis-seg { width: 100%; }
+  html[data-table="world"] #surface.arcade .tennis-seg .studio-key.seg { min-height: 46px; }
+}
+/* Tall fields (a.tall in ww-arcade.js: tennis, shooting gallery) on a portrait phone: the bitmap is
+   600 x (600 * --field) table units, so the width follows from the height left over. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall > .arena {
+    width: min(100cqw, (100cqh - var(--tall-reserve, 140px)) / var(--field, 0.6));
+    aspect-ratio: 1 / var(--field, 0.6);
+  }
+  html:not(.card-landscape)[data-table="world"] body[data-game="36"] #surface.arcade.tall { --tall-reserve: 150px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="46"] #surface.arcade.tall { --tall-reserve: 180px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="36"] #surface.arcade.tall > .arena { margin-block: auto 0; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="36"] #surface.arcade.tall > .tennis-steer { margin: 0 auto; padding-block: 4px 0; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="36"] #surface.arcade.tall > .arcade-pads { margin-top: 0; }
+  /* gallery: a compact score line (total, last shot, streak) and the twenty lamps in one row */
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall > .arcade-hud.shots { padding: 8px 12px; gap: 6px 12px; margin-block: 0; }
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall .shots .tally b { font-size: 30px; }
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall .shots .last .ring { width: 40px; }
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall .shots .pips { gap: 4px; }
+  html:not(.card-landscape)[data-table="world"] #surface.arcade.tall .shots .pips i { max-width: 16px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="46"] #surface.arcade.tall .studio-key { min-height: 56px; }
+}
 .tennis-steer { display: none; }
 html[data-table="world"] #surface.arcade .studio-key[hidden] { display: none; }
 @media (orientation: portrait) {

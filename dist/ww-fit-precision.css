@@ -11,10 +11,76 @@ html[data-table="world"] #surface > .arena.pv-turn {
   aspect-ratio: auto 3 / 5;
   width: min(100%, calc((var(--play-height, 600px) - 58px) * 0.6));
 }
-/* billiards keeps its power lever on a line of its own (see the shot row below) */
+/* billiards shares one shot row with its power lever (see below), so the table gets the height */
 html[data-table="world"] body[data-game="32"] #surface > .arena.pv-turn {
-  width: min(100%, calc((var(--play-height, 600px) - 110px) * 0.6));
+  width: min(100%, calc((var(--play-height, 600px) - 56px) * 0.6));
 }
+/* Bowling (.pv-alley, 8:9, cropped to the lane) and curling (.pv-rink, 4:5, a tall sheet) on a
+   portrait phone: the field fills the width; a one-line scoreboard sits above it and the shot
+   keys under it, all in one block low in the thumb zone. */
+html[data-table="world"] #surface > .arena:is(.pv-alley, .pv-rink) {
+  height: auto;
+  justify-self: center;
+  align-self: center;
+}
+html[data-table="world"] #surface > .arena.pv-alley {
+  aspect-ratio: auto 540 / 608;
+  width: min(100%, calc((var(--play-height, 600px) - 128px) * 0.888));
+}
+html[data-table="world"] #surface > .arena.pv-rink {
+  aspect-ratio: auto 4 / 5;
+  width: min(100%, calc((var(--play-height, 600px) - 176px) * 0.8));
+}
+html[data-table="world"] #surface:has(> .arena:is(.pv-alley, .pv-rink)) { justify-content: flex-end; gap: 6px; }
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) minmax(0, 1.5fr);
+  gap: 3px;
+  width: 100%;
+  align-self: center;
+  margin-top: auto;
+  padding: 4px;
+  border-radius: 10px;
+  border: 2px solid #7a5534;
+  background: linear-gradient(#2b3a35, #1d2a27);
+  box-shadow: inset 0 0 0 1px #0007, 0 2px 5px #0006;
+}
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet .pv-frame { padding: 2px 0 3px; gap: 0; border-radius: 5px; }
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet .pv-frame small { font-size: 10px; }
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet .pv-frame span { font-size: 12px; letter-spacing: 0; }
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet .pv-frame b { font-size: 13px; }
+html[data-table="world"] #surface:has(> .arena.pv-alley) > .pv-sheet .pv-frame.is-now small::before { content: none; }
+html[data-table="world"] .desk:has(#surface > .arena.pv-alley) #score { display: none; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .pv-tally {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+  align-self: center;
+  margin-top: auto;
+  padding: 4px;
+  border-radius: 10px;
+  border: 2px solid #7a5534;
+  background: linear-gradient(#2b3a35, #1d2a27);
+  box-shadow: inset 0 0 0 1px #0007, 0 2px 5px #0006;
+}
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .pv-tally .pv-tally-side {
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  justify-items: start;
+  column-gap: 6px;
+  padding: 3px 8px;
+}
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .pv-tally .pv-tally-side b { font-size: 20px; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .pv-tally .pv-tally-side span { white-space: nowrap; font-size: 12px; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .pv-tally .pv-tally-side small { font-size: 12px; justify-self: end; }
+html[data-table="world"] .desk:has(#surface > .arena.pv-rink) #score { display: none; }
+/* curling keys under the tall sheet: the lever on its own line, then 목표 거리 · turn · 던지기 */
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .arena + .row { flex-wrap: wrap; width: 100%; row-gap: 6px; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) > .arena + .row .force { flex: 1 1 100%; order: -1; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) .studio-key { flex: 1 1 0; min-height: 46px; }
+html[data-table="world"] #surface:has(> .arena.pv-rink) .studio-key.pv-shot { flex: 1.3 1 0; }
+
 /* a square board sits low, with its keys in the thumb zone; the turn line stays at the top */
 html[data-table="world"] #surface:has(> .arena.pv-square) { justify-content: flex-end; }
 html[data-table="world"] #surface > .arena.pv-square {
@@ -125,17 +191,105 @@ html[data-table="world"] #surface .studio-key:disabled {
   box-shadow: inset 0 1px #fff3, 0 1px 2px #0006;
 }
 html[data-table="world"] body[data-game="34"] #surface .studio-key.pv-shot { flex: 0 1 240px; }
+html[data-table="world"] body[data-game="34"] #surface .studio-key.pv-breath {
+  order: -1;
+  flex: 0 1 130px;
+  min-height: 48px;
+  font-size: 16px;
+}
 
-/* Billiards on a portrait phone: the lever gets the full width (a track of 160px or more),
-   흰 공 놓기 and 샷 share the line beneath it. */
+/* Golf swing gauge: the power fill climbs from the impact notch; after 스윙 the lock mark stays
+   and the needle runs back toward the notch for 임팩트. Positions are fractions set by JS. */
+.pv-swing {
+  --notch: 0.18;
+  --needle: 0.18;
+  --lock: 0.18;
+  position: relative;
+  flex: 1 1 110px;
+  min-width: 96px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid #8f7a55;
+  background: linear-gradient(#24443c, #18322c);
+  box-shadow: inset 0 1px #fff2c62b, inset 0 -2px 3px #0005, 0 2px 3px #0006;
+  overflow: hidden;
+}
+.pv-swing::before {
+  content: "";
+  position: absolute;
+  inset: 16px 10px;
+  border-radius: 6px;
+  background: #0f1d1a;
+  box-shadow: inset 0 2px 3px #000a;
+}
+.pv-swing > * { position: absolute; top: 50%; }
+.pv-swing-fill {
+  left: calc(10px + (100% - 20px) * var(--notch));
+  width: calc((100% - 20px) * max(0, var(--needle) - var(--notch)));
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(90deg, #6fae6a, #e8c15a 60%, #d4553f);
+}
+.pv-swing[data-stage="impact"] .pv-swing-fill {
+  width: calc((100% - 20px) * max(0, var(--lock) - var(--notch)));
+  opacity: 0.55;
+}
+.pv-swing-notch {
+  left: calc(10px + (100% - 20px) * var(--notch) - 5px);
+  width: 10px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 3px;
+  border: 2px solid #f3cf7a;
+  background: #f3cf7a33;
+}
+.pv-swing-lock {
+  display: none;
+  left: calc(10px + (100% - 20px) * var(--lock) - 1px);
+  width: 3px;
+  height: 26px;
+  margin-top: -13px;
+  background: #ff9b7a;
+}
+.pv-swing[data-stage="impact"] .pv-swing-lock { display: block; }
+.pv-swing-needle {
+  left: calc(10px + (100% - 20px) * var(--needle) - 2px);
+  width: 4px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 2px;
+  background: #fff8dd;
+  box-shadow: 0 0 0 1px #3a2a14, 0 1px 3px #000a;
+}
+.pv-swing:not([data-stage="power"]):not([data-stage="impact"]) .pv-swing-needle { opacity: 0.35; }
+/* the club key keeps its label on one line so the gauge keeps its width */
+html[data-table="world"] body[data-game="31"] #surface .studio-key:not(.pv-shot) {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 14px;
+  padding-inline: 8px;
+}
+
+/* Billiards on a portrait phone: one shot row (lever, 흰 공 놓기, 샷) so the table fills the
+   width. The lever drops its word label; the percentage stays. */
 @media (orientation: portrait) and (max-width: 699px) {
-  html:not(.card-landscape) body[data-game="32"] .arena + .row { flex-wrap: wrap; }
-  html:not(.card-landscape) body[data-game="32"] .arena + .row .force { flex: 1 1 100%; }
-  html:not(.card-landscape)[data-table="world"] body[data-game="32"] #surface .studio-key {
-    flex: 1 1 0;
-    min-height: 46px;
+  html:not(.card-landscape) body[data-game="32"] .arena + .row { gap: 6px; width: 100%; }
+  html:not(.card-landscape) body[data-game="32"] .arena + .row .force {
+    flex: 1 1 120px;
+    font-size: 0;
+    padding-inline: 8px 6px;
+    gap: 4px;
   }
-  html:not(.card-landscape)[data-table="world"] body[data-game="32"] #surface .studio-key.pv-shot { flex-grow: 1.4; }
+  html:not(.card-landscape) body[data-game="32"] .arena + .row .force .force-value { min-width: 2.6em; font-size: 13px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="32"] #surface .studio-key {
+    flex: 0 0 auto;
+    min-width: 72px;
+    min-height: 46px;
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  html:not(.card-landscape)[data-table="world"] body[data-game="32"] #surface .studio-key.pv-shot { min-width: 72px; }
 }
 /* cue-ball placement is a mode: the key stays lit while it is on */
 html[data-table="world"] #surface .studio-key.pv-place[aria-pressed="true"] {
@@ -171,7 +325,9 @@ html[data-table="world"] #surface .studio-key.pv-place[aria-pressed="true"] {
   :is(body[data-game="31"], body[data-game="32"], body[data-game="33"], body[data-game="35"],
     body[data-game="38"]) .force input[type="range"] { order: 2; grid-column: 1 / -1; width: 100%; }
   html[data-table="world"] body[data-game="34"] #surface .studio-key.pv-shot { flex: 0 0 auto; }
+  html[data-table="world"] body[data-game="34"] #surface .studio-key.pv-breath { flex: 0 0 auto; width: 100%; min-height: 46px; }
   html[data-table="world"] #surface .studio-key.pv-shot { width: 100%; min-height: 52px; }
+  .pv-swing { flex: 0 0 40px; height: 40px; width: 100%; min-width: 0; }
 }
 
 /* Turn line and score: Korean wraps between words, the score never splits inside a chunk. */

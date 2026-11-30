@@ -49,9 +49,14 @@ function figure(g, x, y, scale, side, swing = 0, tool = '') {
 }
 
 // Position on the court is lateral (-1..1) and depth (0 near baseline, 1 far).
+// Two cameras: the 5:3 court, and on a portrait phone a tall 600 x 720 court seen from higher up,
+// whose ball arcs and figures are drawn larger (lift, size).
+const flatCourt = { front: 317, depth: 325, lift: 1, size: 1 },
+  tallCourt = { front: 690, depth: 826, lift: 1.7, size: 1.45 };
+let cam = flatCourt;
 function court(x, z, h = 0) {
   const scale = 1 / (1 + .93 * z);
-  return { x: 300 + 236 * x * scale, y: 317 - 325 * z * scale - h * scale, scale };
+  return { x: 300 + 236 * x * scale, y: cam.front - cam.depth * z * scale - h * cam.lift * scale, scale };
 }
 
 function courtLine(g, x, z, xx, zz, color, width) {
@@ -60,9 +65,19 @@ function courtLine(g, x, z, xx, zz, color, width) {
 }
 
 export function tennis(a) {
+  a.tall?.(720);
+  const view = () => (cam = a.H?.() > 360 ? tallCourt : flatCourt);
+  view();
   const score = [0, 0], players = [0, 0], swingAt = [-10, -10];
   let active = false, flight = null, wait = 0, receiver = 0, rallies = 0, lob = false;
   let nearDepth = 0, targetDepth = 0;
+  // Difficulty (a.ui.level), the rival player only. It starts for the ball at 33% / 23% / 15% of
+  // the flight and runs at 1.0 / 1.32 / 1.7 court units a second (쉬움 / 보통 / 어려움). Its
+  // returns land within ±0.7 / ±0.93 / ±0.98 of the centre; 어려움 sends them to the side away from me.
+  const level = a.ui?.level,
+    react = level === 'easy' ? .33 : level === 'hard' ? .15 : .23,
+    rivalSpeed = level === 'easy' ? 1 : level === 'hard' ? 1.7 : 1.32,
+    reach = level === 'easy' ? .7 : level === 'hard' ? .98 : .93;
   let destination = 0, lastPoint = '', bounceAt = -10, bounce = court(0, .5);
   function status() {
     const label = i => score[i] < 3 ? [0,15,30][score[i]] :
@@ -99,7 +114,8 @@ export function tennis(a) {
     } else {
       a.sfx('cheer', { gain: .5 });
       a.seq('spark', 3, { step: .07, rise: 4, gain: .6, delay: .08 });
-      a.burst(300, 64, { color: ['#ffe3a4', '#eaf644', '#fff8dd'], count: 14, speed: 160, life: .5 });
+      const sky = court(0, 1.12);
+      a.burst(300, sky.y, { color: ['#ffe3a4', '#eaf644', '#fff8dd'], count: 14, speed: 160, life: .5 });
     }
     wait = .9;
     a.status(lastPoint + ' · 다음 서브');
@@ -123,10 +139,24 @@ export function tennis(a) {
   }
   a.button('왼쪽 스윙',()=>swing(-1));
   a.button('오른쪽 스윙',()=>swing(1));
-  const shot = a.button('로브',()=>{
-    lob = !lob; shot.setAttribute('aria-pressed',String(lob));
+  // Drive | lob as one two-way control: both choices show, the one in use is lit.
+  const kinds = [['드라이브', false], ['로브', true]].map(([name, high]) => {
+    const key = a.button(name, () => pick(high));
+    key.classList.add('seg');
+    return key;
   });
-  shot.setAttribute('aria-pressed','false');
+  const seg = document.createElement('div');
+  seg.className = 'tennis-seg';
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', '샷 종류');
+  kinds[0].before(seg);
+  seg.append(...kinds);
+  function pick(high) {
+    if (lob !== high) a.sfx('tick', { pitch: high ? 4 : 0 });
+    lob = high;
+    kinds.forEach((k, i) => k.setAttribute('aria-pressed', String(!!i === lob)));
+  }
+  pick(false);
   // Keep the ball visible on a small upright phone while the thumb moves below the court.
   const pad = document.createElement('label');
   pad.className = 'tennis-steer';
@@ -150,24 +180,25 @@ export function tennis(a) {
   function player(g, i) {
     const p = court(players[i], i ? 1.04 : nearDepth-.025);
     const t = clamp((a.time - swingAt[i]) / .34, 0, 1);
-    figure(g, p.x - 11 * p.scale, p.y, p.scale * 1.32, i,
+    figure(g, p.x - 11 * p.scale * cam.size, p.y, p.scale * 1.32 * cam.size, i,
       (i ? 1 : direction) * (-.45 + 2.2 * Math.sin(Math.PI * t)), 'racket');
   }
   function net(g) {
     const left = court(-1.14, .5), right = court(1.14, .5);
-    const y = left.y;
+    const y = left.y, k = cam.size;
     g.fillStyle = '#1b302c78';
-    g.fillRect(left.x, y - 13, right.x - left.x, 13);
-    for (let x = left.x; x < right.x; x += 5) line(g, x, y, x, y - 13, '#dae2d477', .6);
-    for (const h of [3, 7, 11]) line(g, left.x, y-h, right.x, y-h, '#dae2d488', .7);
-    line(g, left.x, y-14, right.x, y-14, '#fff6dd', 2.4);
-    for (const x of [left.x, right.x]) line(g, x, y+1, x, y-17, '#234a43', 3);
+    g.fillRect(left.x, y - 13 * k, right.x - left.x, 13 * k);
+    for (let x = left.x; x < right.x; x += 5) line(g, x, y, x, y - 13 * k, '#dae2d477', .6);
+    for (const h of [3, 7, 11]) line(g, left.x, y-h*k, right.x, y-h*k, '#dae2d488', .7);
+    line(g, left.x, y-14*k, right.x, y-14*k, '#fff6dd', 2.4);
+    for (const x of [left.x, right.x]) line(g, x, y+1, x, y-17*k, '#234a43', 3);
   }
   status();
   a.status('좌우로 이동하고 공이 오는 쪽 스윙을 누르세요');
   return {
     down(p) { start(); steer(p); }, move: steer, tap(p) { start(); steer(p); },
     step(dt) {
+      view();
       const move = (x, target, speed) => x + clamp(target-x, -speed*dt, speed*dt);
       if (nearDepth !== targetDepth) {
         const lane = (destination >= 0 ? 1 : -1) * .45;
@@ -192,8 +223,8 @@ export function tennis(a) {
       const prev = f.age / f.duration;
       f.age += dt;
       const t = f.age / f.duration;
-      if (receiver === 1 && t > .23)
-        players[1] = move(players[1], f.to + .13 * Math.sin(a.time*3), 1.32);
+      if (receiver === 1 && t > react)
+        players[1] = move(players[1], f.to + .13 * Math.sin(a.time*3), rivalSpeed);
       if (prev < .71 && t >= .71) {
         bounce = sample(.71);
         bounceAt = a.time;
@@ -211,13 +242,19 @@ export function tennis(a) {
       const offset = f.x+(f.to-f.x)*t-players[receiver];
       if (receiver===0 && (a.time-swingAt[0]>.26 || offset*direction<-.09)) return;
       if (Math.abs(offset)>.255) return;
-      const target = receiver ? .93 * Math.sin(rallies * 2.26 + score[0] * .9) :
+      let away = reach * Math.sin(rallies * 2.26 + score[0] * .9);
+      if (level === 'hard' && Math.abs(away - players[0]) < .6) away = players[0] > 0 ? -Math.abs(away) - .3 : Math.abs(away) + .3;
+      const target = receiver ? clamp(away, -.98, .98) :
         clamp(offset * 4.4 - players[0] * .42, -.98, .98);
       send(receiver, target, receiver === 0 && lob);
     },
     draw(g) {
-      g.fillStyle = '#a76442'; g.fillRect(0, 0, 600, 360);
-      material(g, 'sport-court', 1);
+      view();
+      const deep = a.H?.() || 360;
+      g.fillStyle = '#a76442'; g.fillRect(0, 0, 600, deep);
+      // the tall court shows the middle of the picture, scaled to its height
+      if (deep > 360) material(g, 'sport-court', 1, 300 - deep * 5 / 6, 0, deep * 5 / 3, deep);
+      else material(g, 'sport-court', 1);
       for (const x of [-1.13, -1, 1, 1.13]) courtLine(g, x, 0, x, 1, '#fdf1d9', 1.8);
       for (const z of [0, 1]) courtLine(g, -1.13, z, 1.13, z, '#fff4df', 2);
       for (const z of [.22, .78]) courtLine(g, -1, z, 1, z, '#fff4df', 1.6);
@@ -237,7 +274,7 @@ export function tennis(a) {
       }
       const age = a.time - bounceAt;
       if (age < .25) oval(g, bounce.x, bounce.y, 7+age*24, 2, '#fce0a9aa');
-      const paintBall = () => disc(g, ball(pos.x, pos.y, 4.3+2*pos.scale, '#eaf644'));
+      const paintBall = () => disc(g, ball(pos.x, pos.y, (4.3+2*pos.scale) * cam.size, '#eaf644'));
       if (pos && depth > .5) paintBall();
       net(g);
       player(g, 0);
@@ -245,8 +282,8 @@ export function tennis(a) {
       if (!flight && !a.over()) {
         const server = servingPlayer();
         const at = court(players[server]+.14,server ? 1 : nearDepth,12);
-        disc(g,ball(at.x,at.y,5*at.scale,'#eaf644'));
-        if (active) a.tag(g,wait>0 ? lastPoint : '서브',300,64,18);
+        disc(g,ball(at.x,at.y,5*at.scale*cam.size,'#eaf644'));
+        if (active) a.tag(g,wait>0 ? lastPoint : '서브',300,court(0,1.12).y,18);
       }
     },
   };

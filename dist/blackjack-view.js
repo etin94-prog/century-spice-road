@@ -28,8 +28,46 @@ function syncWallet(){
   return true;
 }
 syncWallet();
-const labels={hit:'히트 · 한 장',stand:'스탠드',double:'더블',split:'스플릿',insure:'보험 가입',decline:'보험 패스'};
-function button(id,label,primary=false){return '<button data-action="'+id+'" class="'+(primary?'primary':'')+'">'+label+'</button>';}
+const labels={hit:'히트 · 한 장',stand:'스탠드',double:'더블',split:'스플릿',surrender:'서렌더',insure:'보험 가입',decline:'보험 패스'};
+function button(id,label,primary=false,advice=false){return '<button data-action="'+id+'" class="'+(primary?'primary':'')+(advice?' advice':'')+'"'+(advice?' aria-description="정석"':'')+'>'+label+'</button>';}
+// Table options (정석 힌트, 서렌더) and my records live apart from the table save.
+// Every access is guarded: a blocked storage only loses the records.
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k))||{};localStorage.setItem(k,JSON.stringify(v));}catch{return {};}};
+const prefs=Object.assign({hint:false,surrender:false},store('worldwide-blackjack-prefs-v1')),stats=Object.assign({moves:0,matches:0,bestChips:0,bestStreak:0},store('worldwide-blackjack-stats-v1'));
+const saveStats=()=>store('worldwide-blackjack-stats-v1',stats);
+// Basic strategy for this table: six decks, dealer stands on soft 17, double after split,
+// late surrender when the option is on. Falls back to hit/stand when a move is not offered.
+function advise(){
+  const acts=Blackjack.actions(g);if(!acts.length)return null;
+  if(g.phase==='insurance')return 'decline';
+  const h=g.hands[g.index],up=Blackjack.pip(g.dealer[0]),d=up===1?11:up,{total:t,soft}=Blackjack.score(h.cards);
+  const has=a=>acts.includes(a),dbl=(yes,no)=>yes&&has('double')?'double':no;
+  if(has('split')){
+    const p=Blackjack.pip(h.cards[0]);
+    if(p===1||p===8||(p===9&&d<=9&&d!==7)||((p===7||p<=3)&&d<=7)||(p===6&&d<=6)||(p===4&&(d===5||d===6)))return 'split';
+  }
+  if(has('surrender')&&!soft&&((t===16&&d>=9)||(t===15&&d===10)))return 'surrender';
+  if(soft){
+    if(t>=19)return 'stand';
+    if(t===18)return d>=3&&d<=6?dbl(true,'stand'):d<=8?'stand':'hit';
+    if(t===17)return dbl(d>=3&&d<=6,'hit');
+    if(t>=15)return dbl(d>=4&&d<=6,'hit');
+    return t>=13?dbl(d>=5&&d<=6,'hit'):'hit';
+  }
+  if(t>=17)return 'stand';
+  if(t>=13)return d<=6?'stand':'hit';
+  if(t===12)return d>=4&&d<=6?'stand':'hit';
+  if(t===11)return dbl(d<=10,'hit');
+  if(t===10)return dbl(d<=9,'hit');
+  return t===9?dbl(d>=3&&d<=6,'hit'):'hit';
+}
+function recordLine(){
+  const parts=[];
+  if(stats.moves)parts.push('정석 일치 '+Math.round(100*stats.matches/stats.moves)+'%');
+  if(stats.bestChips)parts.push('최고 '+stats.bestChips+'칩');
+  if(stats.bestStreak)parts.push('최다 '+stats.bestStreak+'연승');
+  return parts.join(' · ');
+}
 let painted=new Map(),streak=0,refusal;
 const buzz=name=>cardAudio.buzz?.(name);
 function outcome(){
@@ -57,13 +95,14 @@ function updateWithAudio(action, act){
   else if(busts()>bustsBefore)cardAudio.cue('miss',{gain});
   else if(previousPhase!=='dealer'&&g.phase==='dealer')cardAudio.cue('flick');
   else if(act==='double')cardAudio.cue('chip',{count:2});
-  else if(act==='split')cardAudio.cue('slide');
+  else if(act==='split'||act==='surrender')cardAudio.cue('slide');
   else if(act==='insure')cardAudio.cue('chip');
   else if(gained>0)cardAudio.cue('deal',{gain,count:gained});
   else if(g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});
   if(previousPhase!=='result'&&g.phase==='result'){
     const result=outcome();
     if(g.net>0){streak++;cardAudio.cue('coins',{delay:.12,pitch:Math.min(streak-1,4)*2});}else if(g.net<0)streak=0;
+    stats.bestStreak=Math.max(stats.bestStreak,streak);stats.bestChips=Math.max(stats.bestChips,g.chips);saveStats();
     cardAudio.result(result);
     if(result!=='draw')buzz(result==='win'?'win':'lose');
   }
@@ -140,7 +179,11 @@ function draw(changed=false){
   $('chips').innerHTML=bet?amounts.map((v,i)=>'<button class="chip tone'+i+(String(v).length>2?' wide':'')+'" data-bet="'+v+'" aria-label="'+v+'칩 베팅" aria-pressed="'+(g.stake===v)+'"><b>'+v+'</b></button>').join(''):'';
   // A ranked table is fixed once it starts; an open-ended one can be reseated between hands.
   $('seating').innerHTML=bet&&(!g.round||!g.limit)?'<label>참가자 <select id="count">'+[1,2,3,4].map(n=>'<option '+(n===g.bots.length+1?'selected':'')+' value="'+n+'">'+(n===1?'나 혼자':'나 + AI '+(n-1))+'</option>').join('')+'</select></label><label>판 수 <select id="limit">'+[0,5,10,20].map(n=>'<option '+(n===g.limit?'selected':'')+' value="'+n+'">'+(n?n+'판 승부':'무제한')+'</option>').join('')+'</select></label>':'';
-  $('controls').innerHTML=blocked?'':broke?button('refill','무료 리필 '+Wallet.REFILL+'칩',true):bet?button('deal',g.stake+'칩 딜',true):end?button('next',finished?'새 테이블':'다음 베팅',true):Blackjack.actions(g).map(a=>button(a,labels[a],a==='stand'||a==='decline')).join('');
+  // My records sit on the seating row (it wraps under the selects in portrait).
+  if(bet&&recordLine())$('seating').insertAdjacentHTML('beforeend','<span id="record">'+recordLine()+'</span>');
+  // The gold key marks the basic-strategy move only while 정석 힌트 is on; otherwise no move is singled out.
+  const advice=advise();
+  $('controls').innerHTML=blocked?'':broke?button('refill','무료 리필 '+Wallet.REFILL+'칩',true):bet?button('deal',g.stake+'칩 딜',true):end?button('next',finished?'새 테이블':'다음 베팅',true):Blackjack.actions(g).map(a=>button(a,labels[a],prefs.hint&&a===advice,prefs.hint&&a===advice)).join('');
   if($('count'))$('count').onchange=$('limit').onchange=()=>{if(!fresh())return;const stake=g.stake;g=Blackjack.table(+$('count').value,g.chips,+$('limit').value);g.stake=stake;draw(true);};
   bump([['chips',$('balance')],['wager',$('wager')],['dealer',$('dealerScore')],...[...document.querySelectorAll('.players .handTitle strong')].map((el,i)=>['hand'+i,el])]);
   if(['bots','dealer'].includes(g.phase)&&!$('help').open)timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g));},450);
@@ -154,6 +197,7 @@ $('chips').onclick=$('controls').onclick=e=>{
     if(g.phase==='result'&&!Blackjack.over(g)){g.phase='bet';g.hands=[];g.dealer=[];g.bots.forEach(bot=>bot.hand=null);}
   }
   else if(b.dataset.action==='deal'){
+    if(g.phase==='bet')g.surrender=prefs.surrender;
     if(updateWithAudio(()=>Blackjack.deal(g),'deal'))confirmCardTouch(e);
     else refuse(g.phase!=='bet'?'이미 판이 진행 중입니다.':'베팅이 내 칩 '+g.chips+'보다 많습니다. 칩을 낮추세요.',b);
     return;
@@ -163,8 +207,9 @@ $('chips').onclick=$('controls').onclick=e=>{
     if(Blackjack.over(g)){const stake=g.stake;g=Blackjack.table(g.bots.length+1,g.chips,g.limit);g.stake=stake;}
     else{g.phase='bet';g.stake=Math.min(g.stake,2*Math.floor(g.chips/2));g.hands=[];g.dealer=[];g.bots.forEach(b=>b.hand=null);}
   }else if(b.dataset.action){
-    const act=b.dataset.action;
-    if(updateWithAudio(()=>Blackjack.play(g,act),act)){if(act==='double'||act==='split')buzz('heavy');else confirmCardTouch(e);}
+    const act=b.dataset.action,advice=advise();
+    if(updateWithAudio(()=>Blackjack.play(g,act),act)){
+      if(advice){stats.moves++;if(act===advice)stats.matches++;saveStats();}if(act==='double'||act==='split')buzz('heavy');else confirmCardTouch(e);}
     else refuse(g.phase==='play'||g.phase==='insurance'?'지금 손패로는 '+(labels[act]||act)+'를 할 수 없습니다.':'지금은 내 차례가 아닙니다.',b);
     return;
   }
@@ -172,7 +217,9 @@ $('chips').onclick=$('controls').onclick=e=>{
   draw(true);
   if(b.dataset.bet)$('chips').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
 };
-$('rules').onclick=()=>{clearTimeout(timer);$('help').showModal();};$('dismiss').onclick=()=>$('help').close();$('help').onclose=()=>draw();
+function paintOptions(){$('optHint').checked=prefs.hint;$('optSurrender').checked=prefs.surrender;$('helpRecord').textContent=recordLine()||'아직 기록이 없습니다.';}
+$('optHint').onchange=$('optSurrender').onchange=()=>{prefs.hint=$('optHint').checked;prefs.surrender=$('optSurrender').checked;store('worldwide-blackjack-prefs-v1',prefs);cardAudio.cue('knock',{gain:.7});};
+$('rules').onclick=()=>{clearTimeout(timer);paintOptions();$('help').showModal();};$('dismiss').onclick=()=>$('help').close();$('help').onclose=()=>draw();
 // Only redraw here; the table is saved by its own moves, never by a wallet change
 // (which may come from a tab holding a stale copy of this table).
 Wallet.onChange(()=>{if(syncWallet()||(shownBlocked&&!Wallet.heldBy(key)))draw();});

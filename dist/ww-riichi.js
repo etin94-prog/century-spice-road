@@ -56,9 +56,36 @@ if (typeof cardAudio !== 'undefined')
     ],
   });
 const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+// Small preferences kept on this device: 동풍전 or 반장전, and the danger marks per difficulty.
+const prefs = {
+  get(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v == null ? fallback : JSON.parse(v);
+    } catch {
+      return fallback;
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  },
+};
+const modes = { east: { name: '동풍전', rounds: 1 }, south: { name: '반장전', rounds: 2 } };
+// A tile code with red fives read as fives: 'm0' -> 'm5'.
+const plain = (p) => p[0] + (+p[1] || 5);
+// Safe against a discard set: the tile itself was thrown (현물), or both tiles three away on its
+// suji were (스지; the ends need only the one inside).
+function suji(code, safe) {
+  if (code[0] === 'z') return false;
+  const n = +code[1],
+    has = (k) => safe.has(code[0] + k);
+  return n <= 3 ? has(n + 3) : n >= 7 ? has(n - 3) : has(n - 3) && has(n + 3);
+}
 register(
   20,
-  '동장 네 국을 AI 세 명과 진행합니다. 패를 눌러 버리고, 가능한 차례에 리치·치·퐁·깡·론·쯔모를 선택하세요. 연장과 점수는 리치 마작 규칙을 따릅니다.',
+  '동풍전(4국)이나 반장전(8국)을 AI 세 명과 진행합니다(첫 버림 전 손패 위 키로 고름). 패를 눌러 버리고, 가능한 차례에 리치·치·퐁·깡·론·쯔모를 선택하세요. 연장과 점수는 리치 마작 규칙을 따릅니다. 버림패를 길게 누르면 크게 보입니다.',
   (ui) => {
     let choices = [],
       message = '패를 섞는 중',
@@ -72,6 +99,13 @@ register(
       start = null,
       final = null,
       rank = null;
+    // mode: 동풍전 or 반장전; acted: I have answered the engine at least once in this game.
+    // Assists by difficulty: easy shows the shanten count, tenpai discards and danger marks;
+    // normal the shanten count; hard only waits and furiten. Danger marks are a switch.
+    let mode = prefs.get('ww-riichi-mode-v1', 'east') === 'south' ? 'south' : 'east',
+      acted = false,
+      danger = prefs.get('ww-riichi-danger-v1:' + ui.level, ui.level === 'easy'),
+      engine;
     const me = () => human._menfeng,
       // Where a seat sits relative to me: 1 right, 2 across, 3 left; others are heard from there.
       rel = (l) => (4 + l - me()) % 4,
@@ -88,6 +122,10 @@ register(
       if (!ui.signal.aborted) ui.paint();
     }
     class Human extends MahjongAI {
+      // A game replaced by a new one (동풍전 ↔ 반장전) may still deliver a message: ignore it.
+      action(msg, callback) {
+        if (this === human) super.action(msg, callback);
+      }
       discardOptions() {
         const opts = [];
         for (const p of this.get_dapai(this.shoupai)) {
@@ -223,27 +261,87 @@ register(
       ui.fx(ui.board.querySelector('.mj-win-hand .winning'), 'glow', { delay: 80 + tiles.length * 18 });
       ui.fx(ui.board.querySelectorAll('.mj-delta'), 'bump', { delay: 200 });
     }
-    human = new Human();
-    const engine = new Mahjong.Game(
-      [human, ...range(3).map(() => new MahjongAI())],
-      (result) => {
-        if (ui.signal.aborted) return;
-        // The seats show the closing totals, the same numbers the result line reports.
-        final = result.defen.slice();
-        rank = result.rank.slice();
-        choices = [];
-        ui.paint();
-        // The end jingle and colour by rank: first wins, last loses, the middle places are a draw.
-        const place = result.rank[0];
-        ui.finish('내 순위 ' + place + '위 · ' + result.defen[0] + '점', place === 1 ? 'win' : place === 4 ? 'loss' : 'draw');
-      },
-      Mahjong.rule({ 場数: 1 }),
-    );
-    engine.speed = 1;
+    // The rank of every finished game, by difficulty and length, for the average.
+    function tally(place, points) {
+      const key = 'ww-riichi-ranks-v1:' + ui.level + ':' + mode,
+        h = prefs.get(key, null) || { n: 0, sum: 0, dist: [0, 0, 0, 0] };
+      h.n++;
+      h.sum += place;
+      h.dist[place - 1]++;
+      prefs.set(key, h);
+      const avg = h.sum / h.n,
+        name = modes[mode].name;
+      ui.record(name + ' 평균 순위', Math.round(avg * 100) / 100, { better: 'low', text: avg.toFixed(2) + '위 · ' + h.n + '판' });
+      ui.record(name + ' 최고 점수', points, { text: points + '점' });
+      return avg;
+    }
+    function boot() {
+      engine?.stop();
+      choices = [];
+      message = '패를 섞는 중';
+      lastDiscard = -1;
+      riichiArmed = false;
+      outcome = start = final = rank = null;
+      acted = false;
+      human = new Human();
+      const game = (engine = new Mahjong.Game(
+        [human, ...range(3).map(() => new MahjongAI())],
+        (result) => {
+          if (ui.signal.aborted || game !== engine) return;
+          // The seats show the closing totals, the same numbers the result line reports.
+          final = result.defen.slice();
+          rank = result.rank.slice();
+          choices = [];
+          ui.paint();
+          // The end jingle and colour by rank: first wins, last loses, the middle places are a draw.
+          const place = result.rank[0],
+            avg = tally(place, result.defen[0]);
+          ui.finish(
+            '내 순위 ' + place + '위 · ' + result.defen[0] + '점 · 평균 ' + avg.toFixed(1) + '위',
+            place === 1 ? 'win' : place === 4 ? 'loss' : 'draw',
+          );
+        },
+        Mahjong.rule({ 場数: modes[mode].rounds }),
+      ));
+      game.speed = 1;
+      queueMicrotask(() => {
+        if (!ui.signal.aborted && game === engine) game.kaiju(0);
+      });
+    }
+    boot();
     ui.signal.addEventListener('abort', () => engine.stop(), { once: true });
-    queueMicrotask(() => {
-      if (!ui.signal.aborted) engine.kaiju(0);
-    });
+    // A long press on a river (or meld or dora) tile shows it large above the finger.
+    function zoomable(table) {
+      let hold = null;
+      const hide = () => {
+        clearTimeout(hold?.timer);
+        hold = null;
+        document.querySelector('.mj-zoom')?.remove();
+      };
+      table.addEventListener('pointerdown', (e) => {
+        hide();
+        const t = e.target.closest?.('.mah-tile');
+        if (!t || !e.isPrimary) return;
+        hold = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        hold.timer = setTimeout(() => {
+          const r = t.getBoundingClientRect(),
+            big = element('div', 'mj-zoom'),
+            face = t.cloneNode(true);
+          face.className = t.className.replace(/\b(latest|river-tile|meld-tile|dora-tile|win-tile|riichi-tile|called)\b/g, '') + ' zoom-tile';
+          big.append(face, element('span', '', t.getAttribute('aria-label') || ''));
+          big.style.left = Math.min(innerWidth - 50, Math.max(50, r.left + r.width / 2)) + 'px';
+          big.style.top = Math.max(8, r.top - 112) + 'px';
+          document.body.append(big);
+          ui.sfx('tick', { gain: 0.4 });
+        }, 320);
+      });
+      table.addEventListener('pointermove', (e) => {
+        if (hold?.id === e.pointerId && !document.querySelector('.mj-zoom') && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 8) hide();
+      });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) table.addEventListener(type, hide);
+      table.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    ui.signal.addEventListener('abort', () => document.querySelector('.mj-zoom')?.remove(), { once: true });
     const face = (parent, code, cls) => {
       const t = element('span', 'mah-tile ' + cls, tile(code));
       decorateTile(t, code);
@@ -258,7 +356,7 @@ register(
       const m = human.model;
       ui.status(riichiArmed ? '리치 · 빛나는 패 중 하나를 버리세요' : message);
       if (!m.shoupai?.[human._menfeng] || !m.he?.[0]) {
-        ui.section('동장 시작 · 패를 나누는 중');
+        ui.section(modes[mode].name + ' 시작 · 패를 나누는 중');
         return;
       }
       const me = human._menfeng,
@@ -267,16 +365,18 @@ register(
         const id = m.player_id[l];
         return final ? final[id] : m.defen[id] + (settling ? m._fenpei[l] : 0);
       };
+      const wind = winds[m.zhuangfeng] || '동';
       ui.score(
-        '동' + (m.jushu + 1) + '국' + (m.changbang ? ' ' + m.changbang + '본장' : '') +
+        wind + (m.jushu + 1) + '국' + (m.changbang ? ' ' + m.changbang + '본장' : '') +
           ' · 패 ' + (m.shan?.paishu ?? '-'),
       );
       const table = element('div', 'mj-table' + (outcome || final ? ' settled' : ''));
       ui.board.append(table);
+      zoomable(table);
       // The centre plaque: round, dora indicators, tiles left in the wall, riichi sticks.
       const plaque = element('div', 'mj-center');
       plaque.append(
-        element('b', 'mj-round', '동' + (m.jushu + 1) + '국' + (m.changbang ? '·' + m.changbang + '본' : '')),
+        element('b', 'mj-round', wind + (m.jushu + 1) + '국' + (m.changbang ? '·' + m.changbang + '본' : '')),
       );
       const dora = element('span', 'mj-dora');
       dora.setAttribute('aria-label', '도라 표시패');
@@ -363,6 +463,98 @@ register(
         if (outcome.yaku.length) panel.append(element('span', 'mj-yaku', outcome.yaku.join(' · ')));
         table.append(panel);
       }
+      // Assists above my hand: shanten, waits, furiten, the danger switch, and before my first
+      // discard the 동풍전 / 반장전 switch.
+      const util = Mahjong.Util,
+        sp = human.shoupai,
+        level = ui.level,
+        live = !outcome && !final,
+        shanten = live ? util.xiangting(sp) : null,
+        waits = live && shanten === 0 && !sp._zimo ? util.tingpai(sp) || [] : [],
+        furiten = waits.length > 0 && (human._neng_rong === false || waits.some((p) => human.he.find(p)));
+      const assist = element('div', 'mj-assist'),
+        info = element('span', 'mj-assist-info');
+      if (live) {
+        if (shanten === -1) info.append(element('b', 'mj-shanten ready', '화료형'));
+        else if (shanten === 0) info.append(element('b', 'mj-shanten ready', '텐파이'));
+        else if (level !== 'hard') info.append(element('b', 'mj-shanten', shanten + '향청'));
+        if (waits.length) {
+          const list = element('span', 'mj-waits');
+          list.setAttribute('aria-label', '대기 ' + waits.map(tile).join(' '));
+          list.append(element('small', '', '대기'));
+          for (const p of waits) face(list, p, 'wait-tile');
+          info.append(list);
+        }
+        if (furiten) info.append(element('b', 'mj-furiten', '후리텐'));
+      }
+      assist.append(info);
+      const key = (text, on, label, act) => {
+        const b = element('button', 'mj-assist-key', text);
+        b.type = 'button';
+        if (on !== null) b.setAttribute('aria-pressed', String(on));
+        b.setAttribute('aria-label', label);
+        b.onclick = () => {
+          ui.sfx('tick');
+          ui.buzz('tap');
+          act();
+        };
+        assist.append(b);
+      };
+      key('위험패', danger, '버림 위험 표시 ' + (danger ? '끄기' : '켜기'), () => {
+        danger = !danger;
+        prefs.set('ww-riichi-danger-v1:' + ui.level, danger);
+        ui.paint();
+      });
+      // The length of the game: a small picker (not a key), offered until my first discard.
+      if (!acted && !final) {
+        const pick = element('select', 'mj-mode');
+        pick.setAttribute('aria-label', '대국 길이 · 바꾸면 새로 시작');
+        for (const [k, v] of Object.entries(modes)) {
+          const o = element('option', '', v.name);
+          o.value = k;
+          o.selected = k === mode;
+          pick.append(o);
+        }
+        pick.onchange = () => {
+          mode = pick.value === 'south' ? 'south' : 'east';
+          prefs.set('ww-riichi-mode-v1', mode);
+          ui.sfx('confirm');
+          boot();
+          ui.paint();
+        };
+        assist.append(pick);
+      }
+      ui.board.append(assist);
+      // Danger against the seats in riichi: 현물 (they threw it), 스지, or not safe.
+      const threats = live && danger
+        ? [0, 1, 2, 3].filter((l) => l !== me && m.he[l]._pai.some((p) => p.includes('*')))
+        : [];
+      const safeOf = (l) => {
+        const seen = human._suanpai?._dapai?.[l];
+        return new Set(seen ? Object.keys(seen) : m.he[l]._pai.map(plain));
+      };
+      const safes = threats.map(safeOf);
+      const risk = (code) => {
+        if (!safes.length) return '';
+        const c = plain(code);
+        let leaned = false;
+        for (const set of safes) {
+          if (set.has(c)) continue;
+          if (!suji(c, set)) return 'danger';
+          leaned = true;
+        }
+        return leaned ? 'suji' : 'genbutsu';
+      };
+      // Easy: the discards that keep the hand tenpai carry a small cyan mark.
+      const keeps = new Set();
+      if (level === 'easy' && live && shanten === 0 && sp._zimo)
+        for (const p of new Set(choices.filter(([, r]) => r.dapai).map(([, r]) => r.dapai.slice(0, 2)))) {
+          try {
+            const after = sp.clone();
+            after.dapai(p, false);
+            if (util.xiangting(after) === 0) keeps.add(p);
+          } catch {}
+        }
       // My hand: tap a tile to discard it. The drawn tile sits apart at the right.
       const hand = element('div', 'mj-hand');
       ui.board.append(hand);
@@ -402,6 +594,7 @@ register(
         }
         choices = [];
         riichiArmed = false;
+        acted = true;
         message = '다른 사람 차례';
         ui.paint();
         callback(reply);
@@ -421,6 +614,14 @@ register(
           tile(code) + (drawn ? ' (뽑은 패)' : '') + (option ? ' · 버리기' : ''),
         );
         decorateTile(el, code);
+        const mark = risk(code);
+        if (mark) {
+          const i = element('i', 'mj-mark ' + mark);
+          i.setAttribute('aria-hidden', 'true');
+          el.append(i);
+          el.setAttribute('aria-label', el.getAttribute('aria-label') + ' · ' + { genbutsu: '현물', suji: '스지', danger: '위험' }[mark]);
+        }
+        if (keeps.has(code) && option) el.classList.add('keeps-tenpai');
         if (!option)
           ui.why(
             el,

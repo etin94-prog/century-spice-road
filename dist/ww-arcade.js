@@ -19,6 +19,23 @@ const red = '#e06c57',
   cream = '#f4e1ba',
   gold = '#f3cf7a';
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Table sounds the shared palette lacks.
+if (typeof cardAudio !== 'undefined' && cardAudio.define) {
+  // fishing: the rod creaks while the line is in the red; a line parts with a twang
+  cardAudio.define('ac-strain', { gain: 1, layers: [{ src: 'noise', cut: 2600, dur: 0.16, gain: 0.08, q: 4 }, { src: 'sawtooth', f: 520, to: 470, dur: 0.16, gain: 0.05, cut: 1800, vib: [28, 0.4] }] });
+  cardAudio.define('ac-snap', { gain: 1, layers: [{ src: 'noise', cut: 5200, dur: 0.02, gain: 0.2, filter: 'highpass' }, { src: 'triangle', f: 1900, to: 300, dur: 0.18, gain: 0.14 }] });
+  // slot cars: a curve-ahead warning blip
+  cardAudio.define('ac-warn', { use: 'beep', pitch: 7, gain: 0.5 });
+}
+// A personal best, when the table offers a record book (ww-core ui.record); otherwise nothing.
+// name is the label the 규칙 dialog shows, text the shown value.
+function best(a, name, value, better = 'high', text = String(value)) {
+  const record = a.ui?.record;
+  if (typeof record !== 'function' || !(value > 0)) return;
+  try {
+    record.call(a.ui, name, value, { better, text });
+  } catch {}
+}
 
 // ---------------------------------------------------------------------------------------------
 // Phone kit shared by the arcade tables.
@@ -42,6 +59,40 @@ function arcade(id, rules, setup, turnable = false, crop = 1) {
       paint(g);
       a.overlay(g);
     };
+    // A tall field (a.tall): the studio reports touches in its 600 x 360 frame; stretch them down
+    // the taller field. Keyboard aim is handled below, already in field units.
+    const fit = (p) => p && { ...p, y: (p.y * a.H()) / 360 };
+    for (const k of ['down', 'move', 'tap']) {
+      const fn = game[k];
+      if (!fn) continue;
+      game[k] = (p, q) => {
+        if (a.H() === 360 || a.keyed) return fn(p, q);
+        a.aim = fit(p);
+        return fn(a.aim, fit(q));
+      };
+    }
+    queueMicrotask(() => {
+      const keys = a.canvas.onkeydown,
+        move = game.move;
+      if (typeof keys !== 'function') return;
+      a.canvas.onkeydown = (e) => {
+        const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+        if (step && a.H() !== 360 && !a.over()) {
+          e.preventDefault();
+          a.aim = { x: clamp(a.aim.x + step[0], 0, 600), y: clamp(a.aim.y + step[1], 0, a.H()) };
+          a.keyed = true;
+          move?.(a.aim);
+          a.keyed = false;
+          return;
+        }
+        a.keyed = true;
+        try {
+          return keys(e);
+        } finally {
+          a.keyed = false;
+        }
+      };
+    });
     return game;
   });
   // The studio passes the table's ui only to its own closure; keep it for the kit above.
@@ -93,6 +144,17 @@ function enhance(a, ui, turnable, crop) {
     over = null,
     scale = 1;
   const isTurned = () => turnable && /^-90/.test(getComputedStyle(canvas).rotate || '');
+  // Tall field: on a portrait phone (not the rotated 가로 view) a side-view table may ask for a
+  // field taller than 360 units (a.tall(h)); the bitmap grows and CSS sizes it by --field.
+  let tallH = 0,
+    fieldH = 360;
+  const upright = matchMedia('(orientation: portrait) and (max-width: 699px)');
+  a.tall = (h) => {
+    tallH = h;
+    a.frame();
+  };
+  a.H = () => fieldH;
+  a.keyed = false;
   a.holding = false;
   a.turned = () => turned;
   a.over = () => over !== null;
@@ -188,6 +250,13 @@ function enhance(a, ui, turnable, crop) {
   a.frame = () => {
     turned = isTurned();
     scale = canvas.clientWidth / 600 || 1;
+    const want = tallH && upright.matches && !document.documentElement.classList.contains('card-landscape') ? tallH : 360;
+    if (want !== fieldH || canvas.height !== want * 1.5) {
+      fieldH = want;
+      canvas.height = want * 1.5;
+      board.classList.toggle('tall', want !== 360);
+      board.style.setProperty('--field', String(want / 600));
+    }
   };
   a.overlay = (g) => {
     if (tapFx) {
@@ -203,10 +272,10 @@ function enhance(a, ui, turnable, crop) {
     if (over) {
       g.save();
       g.fillStyle = '#0d1d18a6';
-      g.fillRect(0, 0, 600, 360);
+      g.fillRect(0, 0, 600, fieldH);
       g.restore();
-      a.tag(g, '경기 종료', ...a.above(300, 180, 30), 30, gold, null);
-      a.tag(g, over, ...a.above(300, 180, -22), 20, '#fff8dd', '#173a31e6');
+      a.tag(g, '경기 종료', ...a.above(300, fieldH / 2, 30), 30, gold, null);
+      a.tag(g, over, ...a.above(300, fieldH / 2, -22), 20, '#fff8dd', '#173a31e6');
     }
   };
   // Map touches on the quarter-turned field back into table coordinates. The studio
@@ -278,7 +347,7 @@ for (const id of [37, 41])
   arcade(
     id,
     id === 37
-      ? '화면을 터치하거나 끌어 내 선수 줄을 옮기세요(세로 화면은 아래쪽, 가로 화면은 왼쪽 팀). 시계 또는 반시계 킥을 눌러 골을 넣으세요. 골대 폭 방향으로 끌어 골키퍼를 옮기며 전후반 각 45초 동안 경기합니다.'
+      ? '화면을 터치하거나 끌어 내 선수 줄을 옮기세요(세로 화면은 아래쪽, 가로 화면은 왼쪽 팀). 시계 또는 반시계 킥을 누르거나 필드를 짧게 탭해 골을 넣으세요(탭한 쪽으로 찹니다). 골대 폭 방향으로 끌어 골키퍼를 옮기며 전후반 각 45초 동안 경기합니다.'
         : '내 쪽 절반(세로 화면은 아래, 가로 화면은 왼쪽)에서 손가락으로 말렛을 움직여 퍽을 칩니다. 말렛 이동 방향과 속도가 반사에 반영됩니다. 스매시를 누른 직후 쳐서 5골을 먼저 넣으세요.',
     (a) => {
       const hockey = id === 41,
@@ -287,11 +356,18 @@ for (const id of [37, 41])
         b = ball(300, 180, football ? 8 : 7, hockey ? '#223b49' : cream);
       const me = { x: 65, y: 180 },
         ai = { x: 535, y: 180 };
+      // Difficulty (ui.level): the rival's rod or mallet moves at 0.72x (쉬움), 1x (보통) or 1.3x
+      // (어려움) speed, and its aim wobbles 26, 12 or 6 units around the ball; 어려움 also reads
+      // the ball a tenth of a second ahead.
+      const level = a.ui?.level,
+        pace = level === 'easy' ? 0.72 : level === 'hard' ? 1.3 : 1,
+        wobble = level === 'easy' ? 26 : level === 'hard' ? 6 : 12,
+        lead = level === 'hard' ? 0.1 : 0;
       let started = false,
         pause = 0,
         flash = null;
       const path = [],
-        hint = hockey ? '끌어서 말렛 이동' : '끌어서 선수 줄 이동';
+        hint = hockey ? '끌어서 말렛 이동' : '끌어서 선수 줄 이동 · 탭하면 킥';
       a.aim = football ? { x:300, y:180 } : { ...me };
       // Steering releases stay silent: the hits, boards and goals carry the sound.
       a.feel.tap = null;
@@ -315,20 +391,21 @@ for (const id of [37, 41])
           else a.sfx('whistle', { gain: 0.7 });
           a.buzz('commit');
           a.status(hint);
-          key.textContent = '경기 중';
-          key.classList.add('is-idle');
+          // the start key has done its job: it steps aside and the other pads take its room
+          key.hidden = key.disabled = true;
           key.classList.remove('is-hot');
         }
       }
       const key = a.button('서브 · 시작', () =>
         started ? a.reject('경기 중 · ' + hint, key) : start(),
       );
-      let kickAt = -10, kickSign = 1, kickUsed = false, keeperY = 180;
+      let kickAt = -10, kickSign = 1, kickUsed = false, keeperY = 180, kickNow = null;
       let half = 1, remaining = 45, smashUntil = -1, smashReady = 0;
       let myVelocity = {x:0,y:0}, rivalVelocity = {x:0,y:0};
       if (football) {
         key.textContent = '킥오프';
         function kick(sign) { start(); kickSign = sign; kickAt = a.time; kickUsed = false; }
+        kickNow = kick;
         a.button('반시계 킥',()=>kick(-1));
         a.button('시계 킥',()=>kick(1));
       } else {
@@ -380,14 +457,23 @@ for (const id of [37, 41])
       };
       return {
         down: start,
-        tap: start,
+        // Football: a short tap on the field also kicks, swinging the ball toward the tapped side.
+        tap(p, from) {
+          const was = started;
+          start();
+          if (!kickNow || !was || !from || Math.hypot(p.x - from.x, p.y - from.y) >= 9) return;
+          if (a.time - kickAt < 0.3) return a.reject('킥 준비 중');
+          kickNow(p.y > b.y ? 1 : -1);
+          a.sfx('swoosh', { gain: 0.5, pitch: 3 });
+          a.buzz('tap');
+        },
         step(dt) {
           if (!started) return;
           const move = (v, t, spd) => v + clamp(t - v, -spd * dt, spd * dt);
           if (football) {
             keeperY = move(keeperY, clamp(a.aim.y, 118, 242), 640);
             me.x = move(me.x, clamp((a.aim.x-300)*.4,-88,88), 390);
-            ai.x = move(ai.x, clamp((b.x-300)*.35,-88,88), 150);
+            ai.x = move(ai.x, clamp((b.x-300)*.35,-88,88), 150 * pace);
             if (pause <= 0) {
               const previous = Math.ceil(remaining);
               remaining = Math.max(0, remaining - dt);
@@ -403,10 +489,10 @@ for (const id of [37, 41])
           }
           const ox=me.x, oy=me.y, ax=ai.x, ay=ai.y;
           me.y = move(me.y, clamp(a.aim.y, 15, 345), 640);
-          ai.y = move(ai.y, clamp(b.y + 12 * Math.sin(a.time * 3), 18, 342), hockey ? 195 : 155);
+          ai.y = move(ai.y, clamp(b.y + b.vy * lead + wobble * Math.sin(a.time * 3), 18, 342), (hockey ? 195 : 155) * pace);
           if (hockey) {
             me.x = move(me.x, clamp(a.aim.x, 18, 290), 650);
-            ai.x = move(ai.x, clamp(b.x + 18, 330, 568), 165);
+            ai.x = move(ai.x, clamp(b.x + 18, 330, 568), 165 * pace);
             myVelocity={x:(me.x-ox)/Math.max(.001,dt),y:(me.y-oy)/Math.max(.001,dt)};
             rivalVelocity={x:(ai.x-ax)/Math.max(.001,dt),y:(ai.y-ay)/Math.max(.001,dt)};
           }
@@ -579,6 +665,15 @@ arcade(
       aiSwing = 0,
       last = -1,
       done = false, deadline = 0;
+    // Difficulty (ui.level). Wind-up before the rival's punch lands: 0.85 s (쉬움), 0.65 s (보통),
+    // 0.48 s (어려움); the rest between punches is scaled 1.35x, 1x, 0.75x. Guard after each
+    // exchange: 쉬움 1 in 4, 보통 1 in 2, 어려움 reads a flurry (3 in 4 right after my punch).
+    const level = a.ui?.level,
+      windup = level === 'easy' ? 0.85 : level === 'hard' ? 0.48 : 0.65,
+      rest = level === 'easy' ? 1.35 : level === 'hard' ? 0.75 : 1,
+      guardRead = () => level === 'easy' ? (random(4) ? 0 : 1)
+        : level === 'hard' ? (Math.random() < (a.time - last < 1 ? 0.75 : 0.5) ? 1 : 0)
+        : random(2);
     const hud = a.hud('fight');
     hud.innerHTML =
       '<div class="hp me"><span>나</span><b><i></i></b><em></em></div>' +
@@ -646,7 +741,7 @@ arcade(
         a.burst(335, gy, { color: '#cfe2d6', count: 5, speed: 80, life: 0.22, angle: Math.PI, spread: 1.6 });
         a.buzz('commit');
       }
-      aiGuard = random(2);
+      aiGuard = guardRead();
       info();
       if (hp[1] <= 0) {
         done = true;
@@ -687,7 +782,7 @@ arcade(
         if (Math.floor(a.time-dt) !== Math.floor(a.time)) info();
         if (!strike && a.time > ready) {
           tell = random(2);
-          strike = a.time + 0.65;
+          strike = a.time + windup;
           a.status('상대 ' + gloves[tell] + ' 펀치 준비');
           // The wind-up is heard as well as seen: a soft rising cue, low or high.
           a.sfx('swoosh', { gain: 0.4, pitch: tell ? -5 : 2 });
@@ -718,8 +813,8 @@ arcade(
           }
           info();
           strike = 0;
-          ready = a.time + 0.55 + Math.random() * 0.55;
-          aiGuard = random(2);
+          ready = a.time + (0.55 + Math.random() * 0.55) * rest;
+          aiGuard = guardRead();
           sync();
           if (hp[0] <= 0) {
             done = true;
@@ -779,7 +874,7 @@ arcade(
           '#e9fbff', '#1d5560dd');
         if (strike) {
           // The incoming punch with a countdown ring: how long until it lands.
-          const left = clamp((strike - a.time) / 0.65, 0, 1),
+          const left = clamp((strike - a.time) / windup, 0, 1),
             safe = guard,
             rx = Math.min(470, x1 - 34);
           g.save();
@@ -804,7 +899,7 @@ arcade(
 );
 arcade(
   40,
-  '3이닝 동안 공격과 수비를 번갈아 합니다. 공격에서는 공이 홈플레이트에 닿을 때 스윙하세요. 타자는 좌우로 끌어 움직이고 타석을 바꿀 수 있습니다. 수비에서는 위로 밀었다 놓거나 구종 버튼으로 직구·변화구를 던집니다. 3스트라이크는 아웃이고 3아웃이면 공수가 교대됩니다.',
+  '3이닝 동안 공격과 수비를 번갈아 합니다. 공격에서는 스윙 키 하나로 칩니다. 첫 스윙 키가 투구를 부르고, 그다음 공은 저절로 옵니다. 공이 홈플레이트에 닿을 때 스윙하세요. 타자는 좌우로 끌어 움직이고 타석을 바꿀 수 있습니다. 수비에서는 위로 밀었다 놓거나 구종 버튼으로 직구·변화구를 던집니다. 3스트라이크는 아웃이고 3아웃이면 공수가 교대됩니다.',
   (a) => {
     let pitch = -1,
       outs = 0,
@@ -813,12 +908,13 @@ arcade(
       batting = 0,
       bases = [0, 0, 0],
       speed = 1,
-      note = '투구를 불러 타석에 서세요',
+      note = '스윙을 누르면 첫 공이 와요',
       cpuSwing = 1,
       shout = null;
     const runs = [0, 0],
       plateTime = 1;
-    let contactAt = -10, play = null, bend = 0, batterX = 0, stance = -1, pitchGrip = null;
+    // ready: the batter has asked for a first pitch; after that pitches come on their own
+    let contactAt = -10, play = null, bend = 0, batterX = 0, stance = -1, pitchGrip = null, ready = false, idle = 0;
     const hud = a.hud('scoreboard');
     hud.innerHTML =
       '<p class="inning"><b></b><span></span></p>' +
@@ -851,6 +947,15 @@ arcade(
       }
       for (const key of curveKeys) key.hidden = !batting;
       stanceKey.hidden = !!batting;
+      // offense is one big 스윙 key (it also calls for the pitch); defense keeps the pitch keys
+      // (a hidden key is disabled too, so it never counts as a live control)
+      pitchKey.hidden = slowKey.hidden = !batting;
+      swingKey.hidden = !!batting;
+      if (!a.ended) {
+        pitchKey.disabled = !batting;
+        for (const key of curveKeys) key.disabled = !batting;
+        stanceKey.disabled = !!batting;
+      }
       swingKey.classList.toggle('is-hot', !batting && pitch >= 0);
     }
     function info() {
@@ -872,11 +977,16 @@ arcade(
       sync();
     }
     function start(fast = false, curve = 0) {
+      if (!batting) ready = true;
       if (play) return a.reject('타구와 주자가 이동 중이에요');
       if (pitch >= 0) return;
       pitch = 0; bend = curve;
-      speed = batting ? (fast ? 1.45 : 0.78) : 0.75 + Math.random() * 0.55;
-      cpuSwing = plateTime + (Math.random() - 0.5) * (fast ? 0.58 : 0.45);
+      // Difficulty (ui.level): the rival's pitches come at 0.82x (쉬움), 1x or 1.18x (어려움)
+      // speed; its swing timing spreads 1.6x, 1x or 0.7x as wide around the plate.
+      const skill = a.ui?.level, quick = skill === 'easy' ? 0.82 : skill === 'hard' ? 1.18 : 1,
+        spread = skill === 'easy' ? 1.6 : skill === 'hard' ? 0.7 : 1;
+      speed = batting ? (fast ? 1.45 : 0.78) : (0.75 + Math.random() * 0.55) * quick;
+      cpuSwing = plateTime + (Math.random() - 0.5) * (fast ? 0.58 : 0.45) * spread;
       note = batting ? '상대 타석' : '공을 보고 스윙하세요';
       // The pitcher's arm: a faster ball cuts the air higher and louder.
       a.sfx('swoosh', { gain: batting ? 0.55 + 0.25 * (speed - 0.78) : 0.45, pitch: (speed - 1) * 6 });
@@ -975,7 +1085,7 @@ arcade(
     a.button('스윙', () => {
       if (!batting) swing();
       else a.reject(why.swing);
-    });
+    }).classList.add('swing-key');
     const curveKeys = [['슬라이더',1],['커브',-1]].map(([name,sign]) =>
       a.button(name, () => { if (batting) start(true,sign*30); }));
     const stanceKey = a.button('타석 전환', () => {
@@ -1008,6 +1118,13 @@ arcade(
         } else swing();
       },
       step(dt) {
+        // on offense the next pitch comes by itself 1.4 s after the last play settles
+        if (!batting && ready && pitch < 0 && !play) {
+          if ((idle += dt) > 1.4) {
+            idle = 0;
+            start();
+          }
+        } else idle = 0;
         if (pitch >= 0) {
           pitch += dt * speed;
           if ((batting && pitch >= cpuSwing) || pitch > 1.48) swing(!batting);
@@ -1036,14 +1153,26 @@ arcade(
       skid = 0,
       recover = false;
     // The motor purrs faster and higher with speed; hum is the time to the next purr.
-    let hum = 0;
+    let hum = 0,
+      // curve ahead: which curve (by its centre on the lap, 0.5 or 1.0 ...) was last announced
+      warned = -1,
+      warnAt = -10,
+      warnSide = 0,
+      lapStart = 0,
+      bestLap = 0;
     const lap = () => Math.min(3, Math.floor(s) + 1),
       rival = () => Math.min(3, Math.floor(cpu) + 1);
+    // Difficulty (ui.level): the rival car's throttle, 0.85x (쉬움, about 34 s for three laps),
+    // 1x (보통, about 29 s) or 1.3x (어려움, about 22 s; a clean run of mine takes about 18 s).
+    const throttleScale = { easy: 0.85, hard: 1.3 }[a.ui?.level] || 1;
     function throttle(pressed) {
       if (a.over() || fast === pressed) return;
       fast = pressed;
       // Lights out on the first press; afterwards the throttle revs up or winds down.
-      if (!go) a.sfx('go', { gain: 0.8 });
+      if (!go) {
+        a.sfx('go', { gain: 0.8 });
+        lapStart = a.time;
+      }
       a.sfx('engine', fast ? { gain: 0.85, pitch: 5 } : { gain: 0.5, pitch: -5 });
       a.buzz('commit');
       go = true;
@@ -1092,14 +1221,30 @@ arcade(
           }
         }
         const laps = [lap(), rival()];
+        // A curve less than 0.6 s ahead: its sign flashes and a blip sounds once; if the gauge is
+        // in the red the hand gets a warning jolt as well.
+        const centre = (Math.floor(s * 2 + 0.181) + 1) / 2,
+          ahead = (centre - 0.0905 - s) / v;
+        if (centre !== warned && ahead > 0 && ahead <= 0.6 && skid <= 0) {
+          warned = centre;
+          warnAt = a.time;
+          warnSide = Math.round(centre * 2) % 2 ? -1 : 1;
+          a.sfx('ac-warn', { gain: v > 0.156 ? 0.8 : 0.45, pan: warnSide * 0.4 });
+          if (v > 0.156) a.buzz('heavy');
+        }
         s += v * dt;
-        cpu += (0.103 - 0.018 * Math.cos(cpu * 4 * Math.PI)) * dt;
+        cpu += (0.103 - 0.018 * Math.cos(cpu * 4 * Math.PI)) * throttleScale * dt;
         if (skid <= 0 && (hum -= dt) <= 0) {
           const k = (v - 0.052) / 0.148;
           a.sfx('engine', { gain: 0.16 + 0.22 * k, pitch: -4 + 9 * k });
           hum = 0.46 - 0.2 * k;
         }
         // A lap of mine rings the bell at the line (twice for the last lap); the rival's is a quiet beep.
+        if (Math.floor(s) > Math.floor(s - v * dt)) {
+          const time = a.time - lapStart;
+          lapStart = a.time;
+          if (!bestLap || time < bestLap) bestLap = time;
+        }
         if (lap() > laps[0]) {
           if (lap() === 3) a.seq('bell', 2, { step: 0.14, gain: 0.85 });
           else a.sfx('bell', { gain: 0.75 });
@@ -1114,7 +1259,10 @@ arcade(
             Math.min(3, Math.floor(cpu) + 1) +
             '/3',
         );
-        if (Math.max(s, cpu) >= 3) a.finish(s >= 3 ? '나 · 레이스 우승' : '상대 · 레이스 우승');
+        if (Math.max(s, cpu) >= 3) {
+          best(a, '최고 랩', Math.round(bestLap * 100) / 100, 'low', bestLap.toFixed(2) + '초');
+          a.finish(s >= 3 ? '나 · 레이스 우승' : '상대 · 레이스 우승');
+        }
       },
       draw(g) {
         surface(g, '#62876c', '#3b614e');
@@ -1158,23 +1306,31 @@ arcade(
           g.strokeStyle = j % 2 ? '#ad503c' : '#ead5b1';
           g.stroke();
         }
-        a.tag(g, '커브', 300 + 190, 180, 14, '#fff1d6', '#8a4a1fd0');
-        a.tag(g, '커브', 300 - 190, 180, 14, '#fff1d6', '#8a4a1fd0');
+        // The next curve's sign flashes for the 0.6 s before it (steady under reduced motion).
+        const warn = a.time - warnAt < 0.75 && !a.over();
+        for (const side of [1, -1]) {
+          const lit = warn && side === warnSide,
+            on = lit && (calm.matches || Math.sin((a.time - warnAt) * 26) > -0.3),
+            hot = v > 0.156;
+          a.tag(g, lit ? (hot ? '커브! 감속' : '커브 ▸') : '커브', 300 + side * 190, 180, lit ? 17 : 14,
+            '#fff1d6', on ? (hot ? '#c7341cf0' : '#b8641ef0') : '#8a4a1fd0');
+        }
         [s, cpu].forEach((n, i) => {
           const angle = n * Math.PI * 2,
             cx = 300 + (225 + i * 18) * Math.cos(angle),
             cy = 180 + (100 + i * 15) * Math.sin(angle);
           if (!i) {
-            glowRing(g, cx, cy, 19, skid > 0 ? '#ff6b4a' : gold, skid > 0 ? 4 : 2);
+            glowRing(g, cx, cy, 26, skid > 0 ? '#ff6b4a' : gold, skid > 0 ? 4 : 2);
           }
           g.save();
           g.translate(cx, cy);
           g.rotate(Math.atan2(100 * Math.cos(angle), -225 * Math.sin(angle)));
-          if (!miniature(g, i ? 'red-car' : 'cream-car', 0, 0, 33, 21)) {
+          // Drawn larger than the slot spacing on purpose: the cars read on a phone; the lanes stay put.
+          if (!miniature(g, i ? 'red-car' : 'cream-car', 0, 0, 46, 29)) {
             g.fillStyle = i ? red : cream;
-            g.fillRect(-12, -7, 24, 14);
+            g.fillRect(-17, -10, 34, 20);
             g.fillStyle = '#263b43';
-            g.fillRect(-3, -5, 8, 10);
+            g.fillRect(-4, -7, 11, 14);
           }
           g.restore();
         });
@@ -1210,7 +1366,7 @@ arcade(
 );
 arcade(
   43,
-  '수면을 터치해 찌를 던지세요. 물고기가 다가와 찌가 잠기면 챔질하고 찌를 중심으로 원을 그려 릴을 감으세요. 3분 동안 잡은 물고기의 무게를 합산합니다.',
+  '수면을 터치해 찌를 던지세요. 찌가 잠기면 물 아무 곳이나 눌러 챔질합니다. 걸린 물고기는 탭하거나 길게 눌러 릴을 감되, 텐션이 빨간 칸에 오래 머물면 줄이 끊어집니다. 3분 동안 잡은 물고기의 무게를 합산합니다.',
   (a) => {
     let phase = 'idle',
       count = 0,
@@ -1220,12 +1376,88 @@ arcade(
       note = '수면을 터치해 던지세요',
       catchFx = null,
       late = false,
-      nibbled = false, reelAngle = null, remainingTurn = 0, hookedWeight = 0, timeLeft = 180, timerStarted = false;
+      nibbled = false,
+      hookedWeight = 0,
+      timeLeft = 180,
+      timerStarted = false,
+      // The reel fight: line wound in (0..1), tension (red from .8), time spent in the red.
+      fight = null,
+      holdKey = false,
+      holdField = false,
+      heldSince = 0,
+      hinted = false,
+      biggest = 0;
     // Water drops thrown up at the float.
     const spray = (n, speed) =>
       a.burst(...a.above(at.x, at.y, 4), { color: ['#e9fbff', '#9fd6e0', '#fff6dc'], count: n, speed, life: 0.4, size: 2.2,
         angle: a.turned() ? 0 : -Math.PI / 2, spread: 2.4 });
+    const RED = 0.8;
+    // Difficulty (ui.level): a solo table, so the fish sets the challenge: its runs pull the line
+    // 0.65x as hard on 쉬움, 1x on 보통 and 1.35x on 어려움.
+    const fightScale = { easy: 0.65, hard: 1.35 }[a.ui?.level] || 1;
+    function strike() {
+      phase = 'fight';
+      hookedWeight = 300 + random(1700);
+      const k = (hookedWeight - 300) / 1700;
+      // A bigger fish needs more turns of the reel, pulls harder and breaks the line sooner.
+      fight = { k, need: 5 + hookedWeight / 500, line: 0, tension: 0.3 + 0.2 * k, red: 0, strain: 0, click: 0, wave: a.time * 1.7 };
+      a.sfx('swoosh', { gain: 0.7, pitch: 2 });
+      a.sfx('reel', { gain: 0.6, delay: 0.05 });
+      spray(10, 110);
+      a.shake(2 + 2 * k, 0.16);
+      a.buzz(k > 0.6 ? 'heavy' : 'commit');
+      a.status(k > 0.6 ? '대어! · 탭하거나 길게 눌러 감기 · 빨간 칸에선 쉬기' : '걸렸다 · 탭하거나 길게 눌러 감기 · 빨간 칸에선 쉬기');
+      sync();
+    }
+    // One turn of the reel: line in, tension up. A click and a pull in the hand, heavier for a big fish.
+    function pull(held = false) {
+      const f = fight;
+      if (!f) return;
+      f.line += held ? 0.7 / f.need : 1 / f.need;
+      f.tension += held ? 0.02 : 0.09 + 0.05 * f.k;
+      a.sfx('reel', { gain: 0.45 + 0.3 * f.k, pitch: Math.round(f.tension * 5) });
+      a.buzz(f.k > 0.6 ? 'heavy' : f.k > 0.25 ? 'commit' : 'tap');
+      if (f.line >= 1) land();
+    }
+    function land() {
+      const fish = hookedWeight;
+      weight += fish;
+      fight = null;
+      holdKey = holdField = false;
+      // Reel clicks, then the fish breaks the surface: bigger fish, more clicks and a bigger splash.
+      const big = fish / 2000;
+      a.seq('reel', 3 + Math.round(big * 4), { step: 0.06, rise: 1, gain: 0.7 });
+      a.sfx('splash', { gain: 0.7 + 0.5 * big, delay: 0.28 });
+      a.sfx(fish >= 1500 ? 'crown' : 'chime', { gain: 0.8, delay: 0.42 });
+      spray(10 + Math.round(big * 16), 120 + big * 100);
+      a.shake(2 + big * 4, 0.2);
+      if (fish >= 1500) a.hitStop(0.08);
+      a.buzz(fish >= 1500 ? 'capture' : 'heavy');
+      if (fish > biggest) biggest = fish;
+      done(fish + 'g 낚았습니다', '+' + fish + 'g', true);
+    }
+    function snap() {
+      fight = null;
+      holdKey = holdField = false;
+      // The line parts with a twang and the fish is gone.
+      a.sfx('ac-snap', { gain: 0.9 });
+      a.sfx('splash', { gain: 0.45, pitch: 3, delay: 0.08 });
+      a.sfx('miss', { gain: 0.6, delay: 0.16 });
+      a.shake(3, 0.16);
+      a.buzz('refuse');
+      done('줄이 끊어졌어요 · 빨간 칸에선 손을 쉬세요', '끊어짐', false);
+    }
+    function done(text, tag, ok) {
+      note = text;
+      catchFx = { ...at, text: tag, ok, t: a.time };
+      phase = 'idle';
+      late = false;
+      a.status(note);
+      fishingScore();
+      sync();
+    }
     function cast(pt) {
+      if (phase === 'fight') return pull();
       if (phase === 'idle') {
         timerStarted = true;
         at = pt;
@@ -1240,26 +1472,8 @@ arcade(
         spray(5, 70);
         a.buzz('commit');
       } else {
-        if (phase === 'bite') {
-          phase = 'reel'; hookedWeight = 300 + random(1700);
-          remainingTurn = Math.PI * (2 + hookedWeight/700); reelAngle = null;
-          a.status('찌 주위를 원으로 감거나 릴 감기를 누르세요'); sync(); return;
-        }
-        if (phase === 'reel' && remainingTurn > 0) return;
-        const ok = phase === 'reel';
-        const fish = ok ? hookedWeight : 0;
-        weight += fish;
-        if (ok) {
-          // Reel clicks, then the fish breaks the surface: bigger fish, more clicks and a bigger splash.
-          const big = fish / 2000;
-          a.seq('reel', 3 + Math.round(big * 4), { step: 0.06, rise: 1, gain: 0.7 });
-          a.sfx('splash', { gain: 0.7 + 0.5 * big, delay: 0.28 });
-          a.sfx(fish >= 1500 ? 'crown' : 'chime', { gain: 0.8, delay: 0.42 });
-          spray(10 + Math.round(big * 16), 120 + big * 100);
-          a.shake(2 + big * 4, 0.2);
-          if (fish >= 1500) a.hitStop(0.08);
-          a.buzz(fish >= 1500 ? 'capture' : 'heavy');
-        } else if (late) {
+        if (phase === 'bite') return strike();
+        if (late) {
           // The fish got away: a flick of the tail.
           a.sfx('splash', { gain: 0.4, pitch: 3 });
           a.sfx('miss', { gain: 0.6, delay: 0.1 });
@@ -1269,14 +1483,7 @@ arcade(
           a.sfx('miss', { gain: 0.6, delay: 0.1 });
         }
         // A miss says whether the strike came too early or too late.
-        note = ok
-          ? fish + 'g 낚았습니다'
-          : late
-            ? '늦었어요 · 잠기면 바로 챔질'
-            : '너무 일찍 · 찌가 잠기면 챔질';
-        catchFx = { ...at, text: ok ? '+' + fish + 'g' : late ? '놓침' : '너무 일찍!', ok, t: a.time };
-        phase = 'idle';
-        late = false;
+        return done(late ? '늦었어요 · 잠기면 바로 챔질' : '너무 일찍 · 찌가 잠기면 챔질', late ? '놓침' : '너무 일찍!', false);
       }
       a.status(note);
       fishingScore();
@@ -1285,37 +1492,38 @@ arcade(
     function fishingScore() {
       a.score(Math.ceil(timeLeft) + '초 · ' + count + '회 · ' + (weight/1000).toFixed(2) + 'kg');
     }
-    function wind(delta) {
-      remainingTurn -= delta;
-      if (remainingTurn <= 0) cast(at);
-      else { a.sfx('reel',{gain:.25}); sync(); }
-    }
-    const key = a.button('던지기 / 챔질', () => {
-      if (phase === 'reel') wind(Math.PI/2);
-      else cast(a.aim);
+    const key = a.button('던지기 / 챔질', () => cast(a.aim));
+    heldButton(key, (on) => {
+      holdKey = on && phase === 'fight';
+      if (holdKey) heldSince = a.time;
     });
     function sync() {
-      key.textContent = phase === 'reel' ? '릴 감기 · '+Math.ceil(remainingTurn/(Math.PI/2)) : phase === 'idle' ? '던지기' : phase === 'bite' ? '지금 챔질!' : '기다리는 중…';
-      key.classList.toggle('is-hot', phase === 'bite');
+      key.textContent = phase === 'fight' ? '릴 감기' : phase === 'idle' ? '던지기' : phase === 'bite' ? '지금 챔질!' : '기다리는 중…';
+      key.classList.toggle('is-hot', phase === 'bite' || phase === 'fight');
       // Still pressable while waiting (an early strike is a rule), but it does not invite it.
       key.classList.toggle('is-idle', phase === 'wait');
     }
     sync();
     a.status(note);
+    // Where the fight gauge sits: low on screen, under the thumb, in either orientation.
+    const gaugeAt = () => (a.turned() ? [44, 180] : [300, 326]);
     return {
-      down() { reelAngle = null; },
-      move(p) {
-        if (phase !== 'reel' || dist(p,at) < 12) return;
-        const angle = Math.atan2(p.y-at.y,p.x-at.x);
-        if (reelAngle !== null) {
-          const delta = angle-reelAngle;
-          wind(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))));
-        }
-        reelAngle = angle;
+      down(p) {
+        if (phase !== 'fight') return;
+        holdField = true;
+        heldSince = a.time;
       },
       tap(p) {
-        if (reelAngle === null) cast(p);
-        reelAngle = null;
+        if (phase === 'fight') {
+          // A press that was held already reeled; a short one is one turn of the reel.
+          if (holdField && a.time - heldSince < 0.2) pull();
+          holdField = false;
+          return;
+        }
+        cast(p);
+      },
+      cancel() {
+        holdField = false;
       },
       step(dt) {
         if (timerStarted) {
@@ -1323,6 +1531,8 @@ arcade(
           timeLeft = Math.max(0,timeLeft-dt);
           if (previous !== Math.ceil(timeLeft)) fishingScore();
           if (!timeLeft) {
+            best(a, '총 무게', weight, 'high', (weight / 1000).toFixed(2) + 'kg');
+            best(a, '최대어', biggest, 'high', biggest + 'g');
             a.finish('낚시 종료 · 총 ' + (weight/1000).toFixed(2) + 'kg'); return;
           }
         }
@@ -1333,7 +1543,8 @@ arcade(
         }
         if (phase === 'wait' && a.time >= bite) {
           phase = 'bite';
-          a.status('지금 챔질!');
+          // The first bite of a game says once that the whole water strikes.
+          a.status(hinted ? '지금 챔질!' : '지금 챔질! · 물 아무 곳이나 눌러요');
           // The float is pulled under: a deep plop and a jolt in the hand.
           a.sfx('plop', { gain: 1, pitch: -5 });
           a.sfx('splash', { gain: 0.45, delay: 0.05 });
@@ -1343,9 +1554,41 @@ arcade(
           sync();
         }
         if (phase === 'bite' && a.time > bite + 0.92) {
+          hinted = true;
           phase = 'wait';
           late = true;
           cast(at);
+        }
+        if (phase === 'fight' && fight) {
+          const f = fight,
+            reeling = (holdKey || holdField) && a.time - heldSince >= 0.2;
+          hinted = true;
+          // The fish runs in bursts: tension climbs and it takes a little line back.
+          const surge = Math.max(0, Math.sin(a.time * (3 + 2 * f.k) + f.wave)) ** 2;
+          f.tension += (0.12 + 0.35 * f.k) * surge * 2 * fightScale * dt;
+          f.line = Math.max(0, f.line - 0.05 * f.k * surge * dt);
+          if (reeling) {
+            if ((f.click -= dt) <= 0) {
+              f.click = 0.14;
+              pull(true);
+              if (!fight) return;
+            }
+            f.tension += (0.45 + 0.25 * f.k) * dt;
+          }
+          f.tension -= 0.9 * dt;
+          f.tension = clamp(f.tension, 0, 1.05);
+          if (f.tension >= RED) {
+            f.red += dt;
+            // The rod creaks while the line is in the red.
+            if ((f.strain -= dt) <= 0) {
+              f.strain = 0.3;
+              a.sfx('ac-strain', { gain: 0.5 + 0.4 * f.k });
+            }
+          } else {
+            f.red = Math.max(0, f.red - 2 * dt);
+            f.strain = 0;
+          }
+          if (f.red > 0.7 + 0.3 * (1 - f.k)) snap();
         }
       },
       draw(g) {
@@ -1358,12 +1601,13 @@ arcade(
         }
         if (phase !== 'idle') {
           // The approaching silhouette gives the bite a visible source.
-          const biting = phase === 'bite';
+          const biting = phase === 'bite' || phase === 'fight';
           const approach = biting ? 1 : clamp(1 - (bite - a.time)/1.5,0,1);
           if (approach>0) {
             g.save();g.globalAlpha=.32+.2*approach;
-            const sign=at.x>300 ? -1 : 1;
-            g.translate(at.x+sign*(1-approach)*74,at.y+12+8*(1-approach));
+            const sign=at.x>300 ? -1 : 1,
+              thrash = phase === 'fight' && !calm.matches ? Math.sin(a.time * 22) * 6 * (fight?.tension || 0) : 0;
+            g.translate(at.x+sign*(1-approach)*74,at.y+12+8*(1-approach)+thrash);
             g.scale(-sign,1);miniature(g,'trout',0,0,48,19);g.restore();
           }
           for (let i = 0; i < 3; i++) {
@@ -1393,7 +1637,49 @@ arcade(
             line(g, at.x, at.y, ...a.above(at.x, at.y, 18), cream, 4);
             if (!a.upright(g, ...a.above(at.x, at.y, 8), (x, y) => miniature(g, 'float', x, y, 17, 26)))
               circle(g, ...a.above(at.x, at.y, 17), 4, red);
-          } else a.tag(g, phase === 'reel' ? '릴 감기 ↻' : '챔질!', ...a.above(at.x, at.y, 34), 20, '#fff8dd', '#b0412be6');
+          } else if (phase === 'bite') {
+            a.tag(g, '챔질!', ...a.above(at.x, at.y, 34), 20, '#fff8dd', '#b0412be6');
+            // Once per game: the whole water strikes, not only the key.
+            if (!hinted) a.tag(g, '물 아무 곳이나 탭', ...(a.turned() ? [70, 180] : [300, 318]), 17, '#fff8dd', '#173a31e6');
+          }
+          if (phase === 'fight' && fight) {
+            const f = fight,
+              hot = f.tension >= RED;
+            a.tag(g, hot ? '쉬어요!' : '감아요 ↻', ...a.above(at.x, at.y, 34), 20, '#fff8dd', hot ? '#b0412be6' : '#1f6047e6');
+            // Tension gauge with its red end, and the line still out above it.
+            a.upright(g, ...gaugeAt(), (x, y) => {
+              const w = 240,
+                left = x - w / 2;
+              g.save();
+              g.fillStyle = '#10241ed9';
+              g.beginPath();
+              g.roundRect(left - 12, y - 40, w + 24, 62, 12);
+              g.fill();
+              g.fillStyle = '#3b4a44';
+              g.fillRect(left, y - 2, w, 14);
+              g.fillStyle = '#c94a32';
+              g.fillRect(left + w * RED, y - 2, w * (1 - RED), 14);
+              const k = clamp(f.tension, 0, 1),
+                blink = hot && !calm.matches && Math.sin(a.time * 30) > 0;
+              g.fillStyle = hot ? (blink ? '#ffd0c0' : '#ff8a6b') : '#8fe0b0';
+              g.fillRect(left, y + 1, w * k, 8);
+              g.fillStyle = '#fff8dd';
+              g.fillRect(left + w * k - 2, y - 6, 4, 22);
+              // line still out: the fish swims toward the rod as it fills
+              g.fillStyle = '#1d3a33';
+              g.fillRect(left, y - 26, w, 8);
+              g.fillStyle = gold;
+              g.fillRect(left, y - 26, w * clamp(f.line, 0, 1), 8);
+              g.font = '700 ' + Math.max(13, a.px(12)) + 'px system-ui, sans-serif';
+              g.textAlign = 'left';
+              g.textBaseline = 'middle';
+              g.fillStyle = '#fff8dd';
+              g.fillText('텐션', left + 2, y - 33 + 0.5);
+              g.textAlign = 'right';
+              g.fillText(f.k > 0.6 ? '대어' : f.k > 0.25 ? '중간' : '작은 고기', left + w - 2, y - 33 + 0.5);
+              g.restore();
+            });
+          }
         } else {
           g.fillStyle = '#36545c88';
           for (const i of [1, 2, 3]) {
@@ -1444,6 +1730,12 @@ for (const [id, team] of [
         splats = [];
       let ready = false,
         remaining = 60, last = -1;
+      // Difficulty (ui.level), rival tanks only (a teammate plays as before): shot spread 80 / 45 /
+      // 24 units, reload time 1.3x / 1x / 0.75x and drive speed 0.75x / 1x / 1.3x for 쉬움 / 보통 / 어려움.
+      const tankLevel = a.ui?.level,
+        tankAim = tankLevel === 'easy' ? 80 : tankLevel === 'hard' ? 24 : 45,
+        tankReload = tankLevel === 'easy' ? 1.3 : tankLevel === 'hard' ? 0.75 : 1,
+        tankPace = tankLevel === 'easy' ? 0.75 : tankLevel === 'hard' ? 1.3 : 1;
       const me = units[0];
       let target = { ...me }, stick = null, turn = 0, drive = 0, steering = false;
       function fire(u, pt, loft = false) {
@@ -1535,7 +1827,7 @@ for (const [id, team] of [
                     y: 185 + 110 * Math.sin(a.time * 0.83 + i),
                   };
             const l = dist(u, t),
-              speed = Math.min(l, dt * (i ? 55 : 105));
+              speed = Math.min(l, dt * (i ? 55 * (u.p ? tankPace : 1) : 105));
             if (l > 1) {
               const next = {
                 x: clamp(u.x + ((t.x - u.x) / l) * speed, 14, 586),
@@ -1547,8 +1839,9 @@ for (const [id, team] of [
               const enemy = units
                 .filter((e) => !e.out && e.p !== u.p)
                 .sort((a, b) => dist(a, u) - dist(b, u))[0];
-              fire(u, { x: enemy.x + random(45) - 22, y: enemy.y + random(45) - 22 });
-              u.next = a.time + 1.7 + Math.random();
+              const aim = u.p ? tankAim : 45;
+              fire(u, { x: enemy.x + random(aim) - (aim >> 1), y: enemy.y + random(aim) - (aim >> 1) });
+              u.next = a.time + (1.7 + Math.random()) * (u.p ? tankReload : 1);
             }
           });
           for (let i = shots.length - 1; i >= 0; i--) {
@@ -1634,6 +1927,15 @@ for (const [id, team] of [
               circle(g, u.x, u.y, 45, '#c94a3299', true);
               g.restore();
             }
+          // While a finger is down (and not steering), say what letting go will do: fire at the
+          // tank whose ring it is in, or drive to that spot.
+          if (a.holding && stick && !steering && !me.out && !a.over()) {
+            const aimed = units.find((u) => u.p && !u.out && dist(u, a.aim) < 45);
+            if (aimed) {
+              glowRing(g, aimed.x, aimed.y, 45, '#ff6a52', 3);
+              a.tag(g, '놓으면 발사', ...a.above(aimed.x, aimed.y, 58), 15, '#fff8dd', '#b0412be6');
+            } else a.tag(g, '놓으면 이동', ...a.above(a.aim.x, a.aim.y, 40), 15, '#fff8dd', '#1f6047e6');
+          }
           for (const u of units) {
             if (u.out) continue;
             g.save();
@@ -1684,33 +1986,45 @@ for (const [id, team] of [
   );
 arcade(
   46,
-  '움직이는 표적을 직접 터치하세요. 풍선과 흑백 표적은 1점, 금색 표적은 3점, UFO는 5·10점, 대형 표적은 10점입니다. 검은 표적은 3점 감점입니다. 세 단계에서 총 스무 발을 쏩니다.',
+  '움직이는 표적을 직접 터치하세요. 표적은 잠깐 나타났다 사라집니다. 풍선과 흑백 표적은 1점, 금색 표적은 3점, UFO는 5·10점, 대형 표적은 10점입니다. 검은 표적은 3점 감점입니다. 세 단계에서 총 스무 발을 쏩니다.',
   (a) => {
     let n = 0,
       points = 0,
       hit = null,
-      streak = 0;
+      streak = 0,
+      longest = 0;
+    // portrait phones get a taller 600 x 720 stage: three rows spread down it, bobbing further
+    a.tall(720);
     const hud = a.hud('shots');
     hud.innerHTML =
-      '<p class="tally"><b>0</b><span>점</span><small>남은 20발</small></p>' +
+      '<p class="tally"><b>0</b><span>점</span><small>남은 20발</small><em class="streak" hidden></em></p>' +
       '<p class="last" aria-hidden="true"><span class="ring"><i></i></span><em>첫 발</em></p>' +
       '<p class="pips"></p>';
     const tally = hud.querySelector('.tally b'),
       left = hud.querySelector('.tally small'),
       lastRing = hud.querySelector('.last'),
       lastText = hud.querySelector('.last em'),
-      pips = hud.querySelector('.pips');
+      pips = hud.querySelector('.pips'),
+      run = hud.querySelector('.streak');
     for (const i of range(20)) pips.append(document.createElement('i'));
     const hiddenUntil = Array(5).fill(-1);
     const values = { balloon:1, target:1, gold:3, silverUfo:5, goldUfo:10, giant:10, penalty:-3 };
     const waves = [['balloon','target','balloon','target','gold'],
       ['target','gold','silverUfo','penalty','balloon'],['silverUfo','penalty','goldUfo','giant','penalty']];
     const stage = () => Math.min(2, Math.floor(n/7));
+    // Each target is up for 2.6 s of every 3.5 s (staggered), and hides for 0.95 s once hit.
+    const UP = 2.6, CYCLE = 3.5;
+    // Difficulty (ui.level): a solo table, so the targets set the challenge: they slide at 0.7x
+    // (쉬움), 1x (보통) or 1.4x (어려움) speed.
+    const glide = { easy: 0.7, hard: 1.4 }[a.ui?.level] || 1;
+    const shown = (i) => (a.time + i * 0.7) % CYCLE;
     function targets() {
+      const H = a.H(), rows = H > 360 ? [110, 300, 490] : [70, 157, 244], bob = H > 360 ? 42 : 17;
       return waves[stage()].map((kind,i) => ({
-        i,kind,x:55+((i*135+a.time*(20+i*5)*(1+stage()*.35))%500),
-        y:70+(i%3)*87+Math.sin(i+a.time)*17,
-      })).filter(t=>hiddenUntil[t.i]<=a.time);
+        i,kind,x:55+((i*135+a.time*(20+i*5)*(1+stage()*.35)*glide)%500),
+        y:rows[i%3]+Math.sin(i+a.time)*bob,
+        up:shown(i),
+      })).filter(t=>hiddenUntil[t.i]<=a.time && t.up<UP);
     }
     // Touch tolerance on a small field: a tap just outside a target's rim is pulled onto the
     // outer ring (worth 1), so a near miss by a fingertip is not a lost shot. The pull is drawn.
@@ -1733,8 +2047,17 @@ arcade(
       points += got;
       hit = { ...pt, t: a.time, got };
       // Crack of the gun, then the target answers. A run of hits climbs in pitch.
-      streak = got ? streak + 1 : 0;
+      streak = got > 0 ? streak + 1 : 0;
+      longest = Math.max(longest, streak);
       const climb = Math.min(6, streak - 1);
+      // the run of hits, readable at a glance in the scoreboard
+      run.hidden = streak < 2;
+      run.textContent = '연속 ' + streak;
+      if (streak >= 2) {
+        run.classList.remove('bump');
+        void run.offsetWidth;
+        run.classList.add('bump');
+      }
       a.sfx('shot', { gain: 0.9 });
       if (got === 5) {
         a.sfx('tink', { gain: 1, pitch: climb, delay: 0.04 });
@@ -1769,7 +2092,8 @@ arcade(
       void tally.offsetWidth;
       if (got) tally.classList.add('bump');
       if (n === 20) {
-        a.finish('사격 종료 · ' + points + '점');
+        best(a, '최고 점수', points, 'high', points + '점');
+        a.finish('사격 종료 · ' + points + '점' + (longest >= 3 ? ' · 최대 연속 ' + longest : ''));
         // No winner here: a closing flourish instead of the result jingle.
         a.seq('chime', 4, { step: 0.09, rise: 4, gain: 0.7, delay: 0.5 });
       }
@@ -1780,10 +2104,21 @@ arcade(
     return {
       tap(end,start) { if (!start || dist(start,end) < 9) fire(end); },
       draw(g) {
-        surface(g,'#66b6d7','#dcecc3');
-        g.fillStyle='#83aa72';g.fillRect(0,280,600,80);
+        const H = a.H();
+        if (H > 360) {
+          // the same wooden backdrop, stretched down the taller stage
+          const back = g.createLinearGradient(0, 0, 0, H);
+          back.addColorStop(0, '#66b6d7'); back.addColorStop(1, '#dcecc3');
+          g.fillStyle = back; g.fillRect(0, 0, 600, H);
+          material(g, 'walnut', 0.59, 0, 0, 600, H);
+        } else surface(g,'#66b6d7','#dcecc3');
+        g.fillStyle='#83aa72';g.fillRect(0,H-80,600,80);
         for (const t of targets()) {
           const {x,y,kind}=t;
+          // pops up and drops away (a quick scale), and blinks in its last half second
+          const pop = calm.matches ? 1 : Math.min(1, t.up / 0.14, (UP - t.up) / 0.14);
+          if (!calm.matches && UP - t.up < 0.5 && Math.sin(a.time * 30) < -0.2) continue;
+          g.save(); g.translate(x, y); g.scale(1, pop); g.translate(-x, -y);
           if(kind==='balloon') {
             line(g,x,y+19,x-3,y+45,'#68776a',1.5);
             const fill=g.createRadialGradient(x-8,y-10,2,x,y,27);
@@ -1799,6 +2134,9 @@ arcade(
             for(const [scale,c] of [[1,color],[.73,'#444c4b'],[.46,color]]) circle(g,x,y,radius*scale,c);
             if(kind==='penalty') line(g,x-9,y,x+9,y,'#fff',3);
           }
+          g.restore();
+          // about to drop: a thin warning ring (also the cue under reduced motion, where nothing blinks)
+          if (UP - t.up < 0.5) circle(g, x, y, kind === 'giant' ? 40 : 32, '#e0603ccc', true);
         }
         // Crosshair: where 조준점에 발사 will shoot.
         g.save();

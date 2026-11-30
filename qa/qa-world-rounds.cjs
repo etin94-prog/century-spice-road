@@ -25,6 +25,22 @@ const ids = process.argv.slice(2).length
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
         return seed / 4294967296;
       };
+      // Fishing (43) is a three-minute timed game: run its animation frames as fast as the page
+      // can draw them, each one a full 33 ms step, so the clock reaches the end in seconds.
+      if (new URLSearchParams(location.search).get('game') === '43') {
+        let now = 0;
+        const queue = [],
+          channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+          now += 33;
+          for (const fn of queue.splice(0)) fn(now);
+        };
+        window.requestAnimationFrame = (fn) => {
+          if (queue.push(fn) === 1) channel.port2.postMessage(0);
+          return queue.length;
+        };
+        window.cancelAnimationFrame = () => {};
+      }
     });
     let errors = [];
     page.on('pageerror', (err) => errors.push(err.message));
@@ -115,6 +131,11 @@ const ids = process.argv.slice(2).length
               await new Promise((r) => requestAnimationFrame(r));
             }
             if (id === 43 || id === 46) button = choices[0];
+            // Fishing waits for bites and the clock: three fast frames (0.1 s of play) per press.
+            if (id === 43)
+              await new Promise((r) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))),
+              );
             if (id === 47) button = random(choices.filter((b) => b.textContent === '↓')) || button;
             if (id === 49) {
               const sel = surface.querySelector('.mah-tile.selected');

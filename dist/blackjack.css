@@ -98,3 +98,10 @@ footer{justify-content:space-between;gap:6px;min-height:50px}.progress{min-width
 .betChip{display:inline-block;width:14px;height:14px;margin-right:5px;vertical-align:-2px;border-radius:50%;background:radial-gradient(circle,#f3e8cf 0 34%,#9e3946 37% 40%,#0000 42%),repeating-conic-gradient(from -10deg,#f3ead5 0 20deg,#9e3946 20deg 60deg);box-shadow:0 1px 0 #5e1d27,0 2px 0 #5e1d27,0 3px 3px #000a}
 
 @media(prefers-reduced-motion:reduce){.card,.chip{transition:none}.dealIn{animation:none}}
+/* 정석 힌트: a small dot on the basic-strategy move (only while the option is on). */
+#controls button.advice{position:relative}
+#controls button.advice::after{content:'';position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#1f7a52;box-shadow:0 0 0 2px #fff4d6}
+#record{align-self:center;font-size:12px;color:#e3dcc6;font-variant-numeric:tabular-nums}
+.tableOptions{margin:10px 0;padding:6px 10px;border:1px solid #af996d80;border-radius:8px}.tableOptions legend{color:var(--gold);font-weight:700}
+.tableOptions label{display:flex;align-items:center;gap:8px;min-height:44px}.tableOptions input{width:24px;height:24px;margin:0;accent-color:#e4c98c}.tableOptions small{color:#cfc6ae;font-size:12px}
+#helpRecord{margin:4px 0 0;font-size:13px;color:#e8dfc6}

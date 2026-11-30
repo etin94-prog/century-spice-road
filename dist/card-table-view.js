@@ -53,14 +53,70 @@ const limits=value=>'<label>판 수<select id="limit">'+[0,5,10,20].map(n=>'<opt
 const short=id=>ranks[CardTable.rank(id)-1]+suits[CardTable.suit(id)];
 const showCards=cards=>cards.map(id=>card(id)).join('');
 function btn(action,text,enabled=true,primary=false){return '<button data-act="'+action+'" '+(enabled?'':'disabled')+' class="'+(primary?'primary':'')+'">'+text+'</button>';}
+// Hold'em table options: no-limit betting and AI personalities are chosen at setup and kept
+// with the table; the hand-strength hint can be turned on and off at any time. The last
+// finished hand is kept for 지난 판. Storage is optional: every access is guarded.
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v));}catch{return null;}};
+const prefs=Object.assign({noLimit:false,style:'mix',hint:false},poker&&store('worldwide-holdem-prefs-v1'));
+const styleNames={basic:'기본',tight:'타이트',loose:'루즈',bluff:'블러퍼'};
+let lastHand=poker?store('worldwide-holdem-last-v1'):null,raiseTo=0;
+const select=(id,label,options,value)=>'<label>'+label+'<select id="'+id+'">'+options.map(([v,t])=>'<option value="'+v+'" '+(v===value?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+const hintOption=()=>'<label class="tableOption"><input type="checkbox" id="optHint" '+(prefs.hint?'checked':'')+'> 족보·승률 힌트 <small>아웃 수와 대략의 승률</small></label>';
+function seatStyles(count){
+  if(prefs.style!=='mix')return Array.from({length:count},(_,i)=>i?prefs.style:null);
+  const mix=['tight','loose','bluff'].sort(()=>Math.random()-.5);
+  return Array.from({length:count},(_,i)=>i?mix[(i-1)%3]:null);
+}
+// The hand in words: before the flop the two cards (pair, suited), after it the made hand.
+function handName(cards,board){
+  if(board.length)return Poker.evaluate([...cards,...board]).category;
+  const [a,b]=cards.map(CardTable.rank).map(r=>r===1?14:r).sort((x,y)=>y-x),name=r=>ranks[r===14?0:r-1];
+  return a===b?name(a)+' 포켓 페어':name(a)+'·'+name(b)+(CardTable.suit(cards[0])===CardTable.suit(cards[1])?' 수딧':' 하이');
+}
+// Outs (unseen cards that lift my hand to a better category using a hole card) and a quick
+// win estimate against the seats still in, from 300 random run-outs. Cached per spot.
+let hintKey='',hintText='';
+function strengthHint(g){
+  const me=g.players[0],rivals=g.players.filter((p,i)=>i&&!p.fold).length,key=me.cards+'|'+g.board+'|'+rivals;
+  if(key===hintKey)return hintText;
+  const seen=new Set([...me.cards,...g.board]),unseen=Array.from({length:52},(_,i)=>i).filter(id=>!seen.has(id));
+  const cat=cards=>Math.floor(Poker.evaluate(cards).score/15**5);
+  let outs=0;
+  if(g.board.length===3||g.board.length===4){
+    const now=cat([...me.cards,...g.board]);
+    for(const id of unseen){const next=cat([...me.cards,...g.board,id]);if(next>now&&next>cat([...g.board,id]))outs++;}
+  }
+  let wins=0;const runs=300;
+  for(let n=0;n<runs;n++){
+    const pool=unseen.slice(),take=()=>pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+    const board=[...g.board];while(board.length<5)board.push(take());
+    const mine=Poker.evaluate([...me.cards,...board]).score;let best=0,ties=0;
+    for(let r=0;r<rivals;r++){const v=Poker.evaluate([take(),take(),...board]).score;if(v>best){best=v;ties=0;}if(v===best)ties++;}
+    wins+=mine>best?1:mine===best?1/(ties+1):0;
+  }
+  hintKey=key;hintText=(outs?'아웃 '+outs+'장 · ':'')+'승률 약 '+Math.round(100*wins/runs)+'%';
+  return hintText;
+}
+function keepLastHand(g){
+  const won=i=>g.report.filter(r=>r.id===i).reduce((n,r)=>n+r.n,0);
+  lastHand={round:g.round,board:g.board.slice(),pot:g.players.reduce((n,p)=>n+p.paid,0),seats:g.players.map((p,i)=>{
+    const open=!p.fold&&(i===0||g.showdown);
+    return {name:CardTable.seat(i)+(g.styles?.[i]?' · '+styleNames[g.styles[i]]:''),cards:open||i===0?p.cards.slice():[],fold:p.fold,hand:open&&g.board.length?Poker.evaluate([...p.cards,...g.board]).category:'',won:won(i),paid:p.paid};
+  })};
+  store('worldwide-holdem-last-v1',lastHand);
+}
+function showLastHand(){
+  const h=lastHand;if(!h)return;
+  modal('지난 판 · ROUND '+h.round,'<div class="lastHand"><p><b>공용 카드</b> · 팟 '+h.pot+'칩</p><div class="miniCards">'+(h.board.length?showCards(h.board):'공개 전 종료')+'</div>'+h.seats.map(p=>'<div class="lastSeat'+(p.won?' winner':'')+'"><b>'+p.name+'</b><div class="miniCards">'+(p.cards.length?showCards(p.cards):'<span>비공개</span>')+'</div><small>'+(p.fold?'폴드':p.hand||'')+(p.won-p.paid?' · '+(p.won>p.paid?'+':'')+(p.won-p.paid)+'칩':'')+'</small></div>').join('')+'</div>');
+}
 function modal(heading,html){
   clearTimeout(timer);$('title').textContent=heading;$('body').innerHTML=html;
   $('close').hidden=!game;if(!$('modal').open)$('modal').showModal();
 }
 function setup(){
-  modal(title+' · 대국 설정','<label>참가 인원<select id="count">'+[2,3,4].map(n=>'<option value="'+n+'" '+((game?.players.length||4)===n?'selected':'')+'>나 + AI '+(n-1)+'</option>').join('')+'</select></label>'+limits(game?.limit??(poker?0:5))+'<p>'+(poker?'내 칩 '+Wallet.chips+' · AI 200칩씩 · 블라인드 5 / 10':'한 사람당 7장 · 정통 턴제')+'</p>'+(poker&&Wallet.chips<Wallet.LOW?((setupBlocked=Wallet.heldBy(key))?'<p>칩이 떨어졌습니다. 진행 중인 블랙잭 판을 먼저 끝내 주세요.</p>':btn('refill','무료 리필 '+Wallet.REFILL+'칩',true,true)):btn('start','로컬 대국 시작',true,true))+'<a class="setupBack" href="./#worldwide">게임 선택으로</a>');
+  modal(title+' · 대국 설정','<label>참가 인원<select id="count">'+[2,3,4].map(n=>'<option value="'+n+'" '+((game?.players.length||4)===n?'selected':'')+'>나 + AI '+(n-1)+'</option>').join('')+'</select></label>'+limits(game?.limit??(poker?0:5))+(poker?select('betting','베팅',[['limit','리밋 (고정)'],['nolimit','노리밋']],prefs.noLimit?'nolimit':'limit')+select('style','AI 성격',[['mix','섞어서'],['tight','타이트'],['loose','루즈'],['bluff','블러퍼'],['basic','기본']],prefs.style):'')+'<p>'+(poker?'내 칩 '+Wallet.chips+' · AI 200칩씩 · 블라인드 5 / 10':'한 사람당 7장 · 정통 턴제')+'</p>'+(poker&&Wallet.chips<Wallet.LOW?((setupBlocked=Wallet.heldBy(key))?'<p>칩이 떨어졌습니다. 진행 중인 블랙잭 판을 먼저 끝내 주세요.</p>':btn('refill','무료 리필 '+Wallet.REFILL+'칩',true,true)):btn('start','로컬 대국 시작',true,true))+'<a class="setupBack" href="./#worldwide">게임 선택으로</a>');
 }
-const pokerRules='<p>52장 한 덱을 사용합니다. 내 카드 2장과 공용 카드 5장 중 가장 강한 5장 조합이 이깁니다. 공용 카드만 사용할 수도 있습니다.</p><p>프리플롭과 플롭은 10칩, 턴과 리버는 20칩씩 올리는 고정 리밋입니다. 한 거리에서 베트와 레이즈를 합쳐 최대 4회입니다. 레이즈는 전액을 낼 수 있을 때 가능하며, 콜 금액이 부족하면 남은 칩만 올인합니다.</p><p>동점은 팟을 분할하고 나머지 칩은 버튼 왼쪽부터 받습니다. 올인한 사람은 자신이 기여한 범위의 팟만 겨룹니다.</p><p>내 칩은 블랙잭과 함께 쓰는 공용 지갑이고, AI는 200칩으로 앉습니다. 무제한 테이블은 끝없이 이어지며 칩이 떨어진 AI는 200칩으로 다시 앉습니다. 5·10·20판 승부는 정한 판 수를 마치거나 한 명만 남으면 그동안의 손익으로 순위를 정합니다. 내 칩이 떨어지면 설정 화면에서 무료로 채웁니다.</p>';
+const pokerRules='<p>52장 한 덱을 사용합니다. 내 카드 2장과 공용 카드 5장 중 가장 강한 5장 조합이 이깁니다. 공용 카드만 사용할 수도 있습니다.</p><p>프리플롭과 플롭은 10칩, 턴과 리버는 20칩씩 올리는 고정 리밋입니다. 한 거리에서 베트와 레이즈를 합쳐 최대 4회입니다. 레이즈는 전액을 낼 수 있을 때 가능하며, 콜 금액이 부족하면 남은 칩만 올인합니다.</p><p>설정에서 노리밋을 고르면 레이즈 금액을 직접 정합니다. 최소 레이즈는 직전 레이즈 폭(처음엔 빅 블라인드 10)이고 상한은 올인이며 횟수 제한이 없습니다. 슬라이더나 ½ 팟·팟·올인 버튼으로 금액을 고릅니다.</p><p>AI 성격: 타이트는 약한 패를 자주 접고 강한 패만 올립니다. 루즈는 거의 모든 패로 따라가고, 블러퍼는 약한 패로도 자주 레이즈합니다.</p><p>동점은 팟을 분할하고 나머지 칩은 버튼 왼쪽부터 받습니다. 올인한 사람은 자신이 기여한 범위의 팟만 겨룹니다.</p><p>내 칩은 블랙잭과 함께 쓰는 공용 지갑이고, AI는 200칩으로 앉습니다. 무제한 테이블은 끝없이 이어지며 칩이 떨어진 AI는 200칩으로 다시 앉습니다. 5·10·20판 승부는 정한 판 수를 마치거나 한 명만 남으면 그동안의 손익으로 순위를 정합니다. 내 칩이 떨어지면 설정 화면에서 무료로 채웁니다.</p>';
 const hulaRules='<p>내 차례에는 더미에서 한 장 받거나 직전 버림패로 땡큐 등록을 하고, 원하는 만큼 등록·붙이기 후 한 장을 버립니다. 손을 비우면 훌라입니다.</p><p>같은 숫자 3장 이상, 같은 무늬의 연속 3장 이상, 또는 7 한 장을 등록할 수 있습니다. A는 낮거나 높게 쓰되 K-A-2로 잇지 않습니다. 7 한 장에는 같은 무늬의 이웃 숫자를 붙입니다. 내가 한 번 등록한 뒤에는 누구의 조합에나 붙일 수 있습니다.</p><p>이 테이블은 내 차례에만 땡큐를 허용합니다. 받기 전, 이미 등록했고 손패 합계가 2인 7점·3인 10점·4인 15점 이하면 스톱할 수 있습니다. 스톱이나 더미 소진 시 A=1부터 K=13까지 합산해 최저점자가 이깁니다. 동점은 공동 승리이며, 별도 배수 없이 승수를 겨룹니다. 판 수는 설정에서 5·10·20판이나 무제한으로 고릅니다.</p>';
 function finished(){
   if(game.limit&&game.round>=game.limit)return true;
@@ -85,7 +141,7 @@ function commit(action,event){
     if (!seat) refuse(poker?'지금은 그 베팅을 할 수 없습니다.':action.kind==='meld'?'등록할 수 없는 조합입니다.':'규칙상 그 수는 둘 수 없습니다.');
     return;
   }
-  const kind=poker?action:action.kind,mine=!seat;
+  const kind=poker?action.act||action:action.kind,mine=!seat;
   if (poker) {
     const p=game.players[seat],added=game.board.length-board;
     if (game.street!==street) raiseRun=0;
@@ -107,7 +163,8 @@ function commit(action,event){
     if (kind==='discard' || kind==='draw') meldRun=0;
     if (mine && ['thanks','meld','attach'].includes(kind)) buzz('capture'); else confirmCardTouch(event);
   }
-  if (game.phase === 'result') announceResult();
+  if (game.phase === 'result') { announceResult(); if (poker) keepLastHand(game); }
+  raiseTo=0;
   changed();
 }
 // Cards that land together arrive one after another, 50 ms apart.
@@ -182,6 +239,38 @@ function schedule(){
   clearTimeout(timer);
   if(game&&game.phase!=='result'&&game.turn>0&&!$('modal').open)timer=setTimeout(()=>{if(fresh())commit(engine.ai(game));},550);
 }
+// No-limit sizing: a slider from the minimum raise to all-in, and ½ 팟 / 팟 / 올인 presets.
+// The raise key always names the amount it will put the price to.
+function raiseLabel(g){
+  const r=Poker.raiseRange(g);
+  return raiseTo>=r.max?'올인 '+raiseTo:(g.price?'레이즈 ':'베트 ')+raiseTo;
+}
+function presetTo(g,kind){
+  const r=Poker.raiseRange(g),me=g.players[0],owe=g.price-me.bet,pot=g.players.reduce((n,p)=>n+p.paid,0)+owe;
+  const to=kind==='all'?r.max:g.price+(kind==='pot'?pot:pot/2);
+  return Math.min(r.max,Math.max(r.min,kind==='all'?to:5*Math.round(to/5)));
+}
+function betSizer(g){
+  const r=Poker.raiseRange(g);
+  return '<div class="betSizer"><input type="range" id="raiseTo" min="'+r.min+'" max="'+r.max+'" step="1" value="'+raiseTo+'" aria-label="레이즈 금액">'+[['half','½ 팟'],['pot','팟'],['all','올인']].map(([k,t])=>'<button type="button" data-preset="'+k+'" aria-pressed="'+(raiseTo===presetTo(g,k))+'">'+t+'</button>').join('')+'</div>';
+}
+function setRaise(value){
+  const r=Poker.raiseRange(game);
+  raiseTo=Math.min(r.max,Math.max(r.min,value));
+  const slider=$('raiseTo'),key=document.querySelector('#controls [data-act=raise]');
+  if(slider)slider.value=raiseTo;if(key)key.textContent=raiseLabel(game);
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(raiseTo===presetTo(game,b.dataset.preset))));
+}
+document.addEventListener('input',e=>{
+  if(e.target.id!=='raiseTo'||!game)return;
+  const r=Poker.raiseRange(game),v=+e.target.value;
+  setRaise(v>=r.max||v<=r.min?v:5*Math.round(v/5));
+});
+document.addEventListener('change',e=>{
+  if(e.target.id!=='optHint')return;
+  prefs.hint=e.target.checked;store('worldwide-holdem-prefs-v1',prefs);cardAudio.cue('knock',{gain:.7});
+  if(game)render();
+});
 function render(){
   const g=game,end=g.phase==='result',mine=g.players[0],local=!end&&g.turn===0;
   $('name').textContent=title;$('balance').textContent=poker?'내 칩 '+mine.chips:'내 승수 '+mine.wins;
@@ -190,17 +279,21 @@ function render(){
   const won=winners();
   $('opponents').innerHTML=g.players.slice(1).map((p,j)=>{
     const i=j+1,visible=end&&(!poker||g.showdown)&&!p.fold;
-    return '<div class="opponent '+(!end&&g.turn===i?'active':'')+(won.includes(i)?' winner':'')+'"><b>'+CardTable.seat(i)+(poker&&g.button===i?' · D':'')+'</b><div class="miniCards">'+(visible?showCards(p.cards):poker?p.cards.map(()=>card(null,false,'상대 홀 카드')).join(''):'<span class="fanBacks" aria-hidden="true">'+Array.from({length:Math.min(p.cards.length,7)},(_,k,n=Math.min(p.cards.length,7))=>'<span class="card back" style="--o:'+(k-(n-1)/2)+'"></span>').join('')+'</span>손패 '+p.cards.length+'장')+'</div><small>'+(poker?p.chips+'칩 · '+(p.last||'대기')+(visible?' · '+Poker.evaluate([...p.cards,...g.board]).category:''):end?Hula.points(p.cards)+'점':p.open?'등록함':'미등록')+'</small></div>';
+    return '<div class="opponent '+(!end&&g.turn===i?'active':'')+(won.includes(i)?' winner':'')+'"><b>'+CardTable.seat(i)+(poker&&g.styles?.[i]?' <i class="seatStyle">'+styleNames[g.styles[i]]+'</i>':'')+(poker&&g.button===i?' · D':'')+'</b><div class="miniCards">'+(visible?showCards(p.cards):poker?p.cards.map(()=>card(null,false,'상대 홀 카드')).join(''):'<span class="fanBacks" aria-hidden="true">'+Array.from({length:Math.min(p.cards.length,7)},(_,k,n=Math.min(p.cards.length,7))=>'<span class="card back" style="--o:'+(k-(n-1)/2)+'"></span>').join('')+'</span>손패 '+p.cards.length+'장')+'</div><small>'+(poker?p.chips+'칩 · '+(p.last||'대기')+(visible?' · '+Poker.evaluate([...p.cards,...g.board]).category:''):end?Hula.points(p.cards)+'점':p.open?'등록함':'미등록')+'</small></div>';
   }).join('');
   document.querySelector('.localSeat').classList.toggle('active',local);
   document.querySelector('.localSeat').classList.toggle('winner',won.includes(0));
   if(poker){
     $('street').textContent=end?(g.showdown?'쇼다운':'핸드 종료'):Poker.streets[g.street];
     $('pot').textContent='팟 '+g.players.reduce((s,p)=>s+p.paid,0)+'칩';
+    $('lastHand').hidden=!lastHand||end;
     $('boardCards').innerHTML=cardPile(g.deck.length,'덱')+showCards(g.board)+'<span class="slot" aria-hidden="true"></span>'.repeat(5-g.board.length);
-    $('myCards').innerHTML=showCards(mine.cards);$('handScore').textContent=(g.button===0?'D · ':'')+(mine.fold?'폴드':g.board.length?Poker.evaluate([...mine.cards,...g.board]).category:'');
+    $('myCards').innerHTML=showCards(mine.cards);$('handScore').textContent=(g.button===0?'D · ':'')+(mine.fold?'폴드':handName(mine.cards,g.board));
+    $('tableHint').hidden=!(prefs.hint&&!end&&!mine.fold);if(!$('tableHint').hidden)$('tableHint').textContent=strengthHint(g);
     // Fold is drawn first, apart from call and raise (CSS spaces it off).
-    $('controls').innerHTML=local?Poker.actions(g).sort((a,b)=>(b==='fold')-(a==='fold')).map(a=>btn(a,{fold:'폴드',call:'콜 '+Math.min(mine.chips,g.price-mine.bet),check:'체크',raise:(g.price?'레이즈':'베트')+' +'+Poker.unit(g)}[a],true,a==='check'||a==='call')).join(''):'';
+    const acts=local?Poker.actions(g):[],sizing=g.noLimit&&acts.includes('raise');
+    if(sizing){const r=Poker.raiseRange(g);raiseTo=Math.min(r.max,Math.max(r.min,raiseTo||r.min));}
+    $('controls').innerHTML=(sizing?betSizer(g):'')+acts.sort((a,b)=>(b==='fold')-(a==='fold')).map(a=>btn(a,{fold:'폴드',call:'콜 '+Math.min(mine.chips,g.price-mine.bet),check:'체크',raise:sizing?raiseLabel(g):(g.price?'레이즈':'베트')+' +'+Poker.unit(g)}[a],true,a==='check'||a==='call')).join('');
   }else{
     $('street').textContent=end?g.reason:CardTable.seat(g.turn)+(g.phase==='draw'?' · 받기':' · 등록 / 버리기');
     $('pot').textContent='더미 '+g.deck.length+'장';
@@ -232,17 +325,22 @@ function render(){
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-id],[data-act]')&&!fresh())return;
+  const preset=e.target.closest('[data-preset]');
+  if(preset&&game&&game.turn===0&&game.phase==='bet'){setRaise(presetTo(game,preset.dataset.preset));cardAudio.cue('chip',{gain:.6});return;}
+  if(e.target.closest('#lastHand')){showLastHand();return;}
   const cardBtn=e.target.closest('[data-id]');
   if(cardBtn){const id=+cardBtn.dataset.id;selected=selected.includes(id)?selected.filter(c=>c!==id):[...selected,id];redrawHandSelection(cardBtn,render);return;}
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
-  if(a==='start'){cardAudio.stopVoice();cardAudio.cue('deal',4);const limit=+$('limit').value;seen=Wallet.chips;game=poker?Poker.start(+$('count').value,Wallet.chips,limit):Hula.start(+$('count').value);game.limit=limit;$('modal').close();changed();return;}
+  if(a==='start'){cardAudio.stopVoice();cardAudio.cue('deal',4);const limit=+$('limit').value;seen=Wallet.chips;if(poker){prefs.noLimit=$('betting').value==='nolimit';prefs.style=$('style').value;store('worldwide-holdem-prefs-v1',prefs);}
+    game=poker?Poker.start(+$('count').value,Wallet.chips,limit):Hula.start(+$('count').value);game.limit=limit;
+    if(poker){if(prefs.noLimit){game.noLimit=true;game.lastRaise=10;}if(prefs.style!=='basic')game.styles=seatStyles(game.players.length);}$('modal').close();changed();return;}
   if(a==='refill'){Wallet.refill(key);cardAudio.cue('chip');setup();return;}
   if(!game)return;
   if(a==='setup'&&game.phase==='result'){setup();return;}
   if(a==='next'&&game.phase==='result'){cardAudio.stopVoice();absorb();if(finished())setup();else{engine.deal(game);cardAudio.cue('deal',4);changed();}return;}
   if(game.turn!==0||game.phase==='result')return;
-  if(poker){commit(a,e);return;}
+  if(poker){commit(a==='raise'&&game.noLimit?{act:'raise',to:raiseTo}:a,e);return;}
   if(a==='thanks'){
     const sets=Hula.thanks(game);
     modal('땡큐 · 등록할 조합',sets.map((s,i)=>btn('thank-'+i,s.map(short).join(' '))).join(''));return;
@@ -251,7 +349,7 @@ document.addEventListener('click',e=>{
   if(a.startsWith('attach-'))commit({kind:'attach',group:Number(a.slice(7)),cards:selected},e);
   else commit({kind:a,cards:selected},e);
 });
-$('guide').onclick=()=>modal(title+' · 테이블 규칙',poker?pokerRules:hulaRules);
+$('guide').onclick=()=>modal(title+' · 테이블 규칙',poker?pokerRules+'<fieldset class="tableOptions"><legend>옵션</legend>'+hintOption()+'</fieldset>':hulaRules);
 $('close').onclick=()=>$('modal').close();$('modal').onclose=schedule;$('modal').oncancel=e=>{if(!game)e.preventDefault();};
 document.body.className=poker?'poker':'hula';document.title=title+' · 51 Worldwide Games';$('name').textContent=title;
 Wallet.onChange(()=>{

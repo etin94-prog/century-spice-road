@@ -381,7 +381,7 @@ body[data-game="5"] .peg-rack .gem.slot::before {
 body[data-game="5"] .peg-rack > .slot.next::before { box-shadow: 0 0 0 2px #f3cf7acc; border-radius: 50%; }
 /* Once the code is out, the rack, palette and bar rest. */
 body[data-game="5"] .desk:has(#result:not([hidden])) :is(.peg-rack, .peg-palette, .peg-bar) { opacity: 0.45; filter: grayscale(0.7); }
-body[data-game="5"] .peg-palette { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 8px; }
+body[data-game="5"] .peg-palette { grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); gap: 4px; padding: 8px; }
 body[data-game="5"] .peg-palette .gem.used { opacity: 0.38; }
 body[data-game="5"] .peg-palette .gem.used::before { filter: grayscale(0.6); }
 body[data-game="5"] .peg-bar .primary { min-width: min(100%, 240px); min-height: 50px; font-size: 17px; border-radius: 12px; }
@@ -836,3 +836,110 @@ body[data-game="7"] .board-grid.hex .cell:is(.tone1,.tone2,.aim)::before {
 body[data-game="7"] .board-grid.hex .cell.tone2::before {background:linear-gradient(145deg,#8bc0ff,#457bd4 60%,#214680);}
 body[data-game="2"] .dots .dot {pointer-events:auto;cursor:pointer;}
 body[data-game="2"] .dots .dot-picked::before {background:#eebc4a;box-shadow:0 0 0 3px #946b23;}
+/* ---------- Options before the first move (board size, swap rule, side): one row of keys ---------- */
+html[data-table="world"] #surface > .ww-optrow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px auto 0;
+  max-width: 100%;
+}
+html[data-table="world"] #surface > .ww-optrow.spent { visibility: hidden; height: 44px; pointer-events: none; }
+html[data-table="world"] #surface > .ww-optrow .optrow-label {
+  flex: none;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  color: #f3e3c1;
+  white-space: nowrap;
+}
+html[data-table="world"] #surface > .ww-optrow .opt-key {
+  flex: 0 1 auto;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font: 600 14px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  color: #f3e3c1;
+  background: #0b201a8c;
+  border: 1px solid #f0dcb366;
+  box-shadow: none;
+}
+html[data-table="world"] #surface > .ww-optrow .opt-key.on {
+  color: #2a1d10;
+  background: linear-gradient(#f8dc93, #e9bd5c);
+  border-color: #fff1c4;
+}
+
+/* ---------- 1 Mancala: pressing a pit shows the run of its seeds and where the last one lands ---------- */
+body[data-game="1"] .mancala .pit[data-seed]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: #f1cf7b;
+  box-shadow: 0 0 0 2px #2a1d1099;
+  pointer-events: none;
+}
+body[data-game="1"] .mancala .pit[data-seed="end"] { outline: 3px solid #f6c64f; outline-offset: -3px; }
+body[data-game="1"] .mancala .pit[data-seed="end"][data-badge]:not([data-badge=""])::after {
+  content: attr(data-badge);
+  width: auto;
+  height: auto;
+  top: 4px;
+  margin: 0;
+  translate: -50% 0;
+  padding: 2px 7px;
+  border-radius: 9px;
+  font: 700 12px/1.3 system-ui, sans-serif;
+  color: #2a1d10;
+  white-space: nowrap;
+  z-index: 2;
+}
+body[data-game="1"] .mancala .mancala-store[data-seed]::after { top: 6px; }
+
+/* ---------- 2 Dots and Boxes: the paper keeps the proportions of the chosen size ---------- */
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  body[data-game="2"] .dots.tiles,
+  body[data-game="2"] #surface > .dots.tiles { width: min(100% - 24px, calc((var(--play-height) - 10px) * var(--dots-aspect, 1.43))); }
+}
+/* Short landscape: the option keys stand in a column beside the board instead of under it. */
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  html[data-table="world"] #surface:has(> .ww-optrow) { position: relative; }
+  html[data-table="world"] #surface > .ww-optrow { position: absolute; bottom: 4px; margin: 0; flex-direction: column; align-items: stretch; z-index: 3; }
+  body:is([data-game="2"], [data-game="4"], [data-game="7"], [data-game="10"], [data-game="15"]) #surface > .ww-optrow { left: 100%; margin-left: 10px; }
+  body[data-game="2"] #surface > .ww-optrow { margin-left: 36px; }
+  body[data-game="9"] #surface > .ww-optrow { right: 4px; }
+}
+
+/* ---------- 4 Four-in-a-Row: the finger carries a ghost disc over the columns ---------- */
+body[data-game="4"] .drop.board-grid { touch-action: none; }
+body[data-game="4"] .drop .cell[data-ghost]::before {
+  content: "";
+  width: 79%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d8402f 0 44%, #a92a1d 46% 52%, #d8402f 54% 76%, #861e14 80% 87%, #110e0c 89%);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ---------- 5 Hit and Blow: a gem marked "not in the code" by a long press ---------- */
+body[data-game="5"] .peg-palette .gem { position: relative; -webkit-touch-callout: none; user-select: none; }
+body[data-game="5"] .peg-palette .gem.memo-out { opacity: 0.5; }
+body[data-game="5"] .peg-palette .gem.memo-out::after {
+  content: "✕";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 800 26px/1 system-ui, sans-serif;
+  color: #ffe9e2;
+  text-shadow: 0 1px 2px #000c;
+  pointer-events: none;
+}

@@ -448,8 +448,8 @@ html[data-table="world"] .tk-middle .deck-pile { width: calc(var(--pile-card) * 
 html[data-table="world"] .tk-held .empty-slot { width: var(--pile-card); }
 
 /* ---------- 30 Pig's Tail ---------- */
-/* Landscape and wide screens: a 12×5 ring whose middle row holds [pile | info] and my penalty
-   strip side by side. Portrait phones: a 7×10 ring with the pile in its hole and the penalty
+/* Landscape and wide screens: a 12×6 ring whose two middle rows hold [pile | info] and, below,
+   my penalty strip. Portrait phones: a 7×10 ring with the pile in its hole and the penalty
    strip as its own row under the ring, so ring cards can never cover a penalty card.
    Each back is drawn at card proportions inside a full-cell target. */
 html[data-table="world"] body[data-game="30"] #surface > .ring-cards.tiles {
@@ -458,7 +458,7 @@ html[data-table="world"] body[data-game="30"] #surface > .ring-cards.tiles {
   min-height: 0;
   align-self: center;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: repeat(5, minmax(44px, 1fr));
+  grid-template-rows: repeat(6, minmax(44px, 1fr));
   gap: 4px;
   padding: 4px;
 }
@@ -483,7 +483,7 @@ html[data-table="world"] body[data-game="30"] .ring-cards > .card-back::before {
   box-shadow: 1px 2px 0 #9a8662, 2px 4px 5px #08160f99;
 }
 html[data-table="world"] body[data-game="30"] .ring-cards > .ring-center {
-  grid-area: 3 / 3 / 4 / 6;
+  grid-area: 3 / 3 / 4 / 9;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -500,7 +500,7 @@ html[data-table="world"] .ring-info b { font-size: 14px; color: #fff1cc; }
 html[data-table="world"] .ring-warn { color: #ffcfaa; font-weight: 600; }
 /* My penalty cards: one scrolling row with its own place in the ring grid. */
 html[data-table="world"] body[data-game="30"] .ring-cards > .ring-pen-strip {
-  grid-area: 3 / 6 / 4 / 11;
+  grid-area: 4 / 3 / 5 / 9;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -714,8 +714,8 @@ html[data-table="world"] body[data-game="30"] { --pile-card: clamp(60px, 18vw, 8
   html[data-table="world"] .tk-middle .tk-discard,
   html[data-table="world"] .tk-middle .deck-pile { display: none; }
 
-  /* 30 Pig's Tail: the 12x5 ring fills the table height; the middle row holds
-     [pile | info] and my penalty strip, side by side and never overlapping. */
+  /* 30 Pig's Tail: the 12x6 ring fills the table height; the two middle rows hold
+     [pile | info] and my penalty strip, one above the other and never overlapping. */
   html[data-table="world"] body[data-game="30"] #surface > .ring-cards.tiles {
     width: min(100%, calc(var(--play-height) * 2.6));
     height: var(--play-height);
@@ -723,7 +723,7 @@ html[data-table="world"] body[data-game="30"] { --pile-card: clamp(60px, 18vw, 8
     gap: 3px;
     padding: 2px;
   }
-  html[data-table="world"] body[data-game="30"] #surface { --pile-card: 34px; }
+  html[data-table="world"] body[data-game="30"] #surface { --pile-card: 30px; }
   html[data-table="world"] body[data-game="30"] .ring-cards > .ring-center { justify-content: flex-start; gap: 6px; padding-left: 2px; }
   html[data-table="world"] body[data-game="30"] .ring-cards > .ring-pen-strip { padding: 0 2px; }
   html[data-table="world"] .ring-pen { padding: 2px 3px; gap: 4px; }
@@ -764,3 +764,161 @@ html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game=
 }
 /* The status pill (and its red refusal state) stays inside the felt's rounded edge. */
 html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game="25"], [data-game="26"], [data-game="27"], [data-game="28"], [data-game="29"], [data-game="30"]) #status { margin-left: 0; }
+
+/* ---------- Options before the first move, and the review follow-ups (2026-12) ---------- */
+/* One row of keys between the table and the hand; after the first move its place stays taken. */
+html[data-table="world"] #surface > .ww-optrow.card-opts { flex: none; gap: 5px; margin: 2px auto; flex-wrap: nowrap; }
+html[data-table="world"] #surface > .ww-optrow.card-opts .opt-key { min-width: 44px; padding: 0 8px; }
+html[data-table="world"] #surface > .ww-optrow.card-opts .optrow-label { margin-left: 4px; }
+html[data-table="world"] #surface > .ww-optrow.card-opts.spent { height: 44px; }
+/* 24: the 대부호's crown stays on the seat; a revolution is said on the table. */
+html[data-table="world"] .seat-crown { color: #ffd25e; font-size: 15px; line-height: 1; text-shadow: 0 1px 0 #5a3d10; }
+html[data-table="world"] .seat-chip.is-crowned { border-color: #ffd25e99; }
+html[data-table="world"] .pres-revo { color: #ffb4a0; font: 700 13px/1.3 system-ui, sans-serif; }
+/* 25: a pass that would put me out reads as a warning. */
+html[data-table="world"] .card-actions .danger-pass { border-color: #e0553f; color: #ffd8cc; background: #5a1f1799; }
+/* 26: hand cards can be swiped up; a card that lost its pile to the opponent shows a red rim. */
+html[data-table="world"] .speed-hand .piece { touch-action: none; }
+html[data-table="world"] .speed-hand .piece.late { outline: 2px solid #e0553f; outline-offset: 1px; border-radius: 7px; }
+/* 27: a wrong pair keeps a short red rim as it turns back. */
+html[data-table="world"] .memory-grid .piece.miss { animation: ww-mem-miss 0.24s ease-out; }
+@keyframes ww-mem-miss { from { box-shadow: 0 0 0 3px #e0553f; } to { box-shadow: 0 0 0 3px #e0553f00; } }
+/* 28: the face-down stakes of a war fan out behind the tied card; the auto key is a small toggle. */
+html[data-table="world"] .war-slot { position: relative; }
+html[data-table="world"] .war-stake { position: absolute; right: -8px; bottom: -10px; display: flex; pointer-events: none; z-index: 2; }
+html[data-table="world"] .war-stake i {
+  width: calc(var(--pile-card) * 0.32);
+  aspect-ratio: 5 / 7;
+  margin-left: calc(var(--pile-card) * -0.18);
+  border: 1px solid #e8d9b6;
+  border-radius: 3px;
+  background: #124e41 url('art/worldwide/table/back.webp') center / 100% 100%;
+  box-shadow: 1px 2px 3px #0008;
+  rotate: calc(var(--k) * 9deg - 9deg);
+}
+html[data-table="world"] #surface .card-actions .war-auto { flex: none; width: auto; min-width: 72px; }
+html[data-table="world"] .card-actions .war-auto.on { color: #2a1d10; background: linear-gradient(#f8dc93, #e9bd5c); border-color: #fff1c4; }
+/* 29: on the opponent's turn the bar holds a plain note instead of a key that looks pressable. */
+html[data-table="world"] .card-wait { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px dashed #d7bd8a66; border-radius: 10px; color: #cdb88f; font: 600 13px/1.2 system-ui, sans-serif; }
+html[data-table="world"] .card-actions .tk-take { min-width: 0; }
+/* 30: the draw key has its own cell in the hole: at the right of the two middle rows (landscape)
+   or under the pile (portrait). Backs left per suit, the one-time tip and the recommended card. */
+html[data-table="world"] body[data-game="30"] .ring-cards > .ring-draw { grid-area: 3 / 9 / 5 / 11; align-self: center; justify-self: stretch; margin: 0 4px; min-height: 56px; }
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] body[data-game="30"] .ring-cards > .ring-center { grid-area: 3 / 3 / 8 / 6; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="30"] .ring-cards > .ring-draw { grid-area: 8 / 3 / 9 / 6; min-height: 48px; margin: 0 10px; }
+}
+html[data-table="world"] .ring-suits { display: flex; gap: 6px; font: 700 13px/1.2 system-ui, sans-serif; color: #f2e6cc; font-variant-numeric: tabular-nums; }
+html[data-table="world"] .ring-suits i { font-style: normal; }
+html[data-table="world"] .ring-suits .red { color: #ffb0a0; }
+html[data-table="world"] .ring-suits .hot { text-decoration: underline 2px #ffcfaa; text-underline-offset: 3px; }
+html[data-table="world"] .ring-tip { flex: none; padding: 1px 8px; border-radius: 8px; background: #f8dc93; color: #2a1d10; font: 700 12px/1.35 system-ui, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-table="world"] .ring-pen .advised { outline: 2px solid #8fe0a0; outline-offset: 0; border-radius: 6px; }
+html[data-table="world"] .ring-pen .advised::after {
+  content: "추천";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -2px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #2f7a45;
+  color: #fff;
+  font: 700 11px/15px system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  /* 26 portrait: larger hand cards. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="26"] .speed-hand { --hand-card: clamp(70px, 21.5vw, 96px); gap: 8px; }
+  /* 25 portrait: taller lanes with larger numbers. */
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] .sevens-run { min-height: 46px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface .sevens-run .run-card { height: 46px; font-size: 16px; }
+  /* 27 portrait: columns and width by the number of cards (the option row keeps its 44 px). */
+  html:not(.card-landscape)[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="12"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, calc((var(--play-height) - 116px) * 0.5357 + 12px));
+  }
+  html:not(.card-landscape)[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="20"] { width: min(100%, calc((var(--play-height) - 116px) * 0.5714 + 18px)); }
+  html:not(.card-landscape)[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="30"] {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: min(100%, calc((var(--play-height) - 116px) * 0.595 + 24px));
+    gap: 5px;
+  }
+}
+
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  /* 21, 24, 25, 26: the option row takes the free cell above my hand. */
+  html[data-table="world"] body:is([data-game="21"], [data-game="24"], [data-game="25"], [data-game="26"]) #surface > .ww-optrow.card-opts { grid-column: 2; grid-row: 2; align-self: center; }
+  html[data-table="world"] #surface > .ww-optrow.card-opts { position: static; flex-direction: row; align-items: center; margin: 0 auto; }
+  /* 27: wider rows of larger cards (12: 6×2, 20: 7×3, 30: 10×3); the options stand at the right. */
+  html[data-table="world"] body[data-game="27"] #surface { position: relative; }
+  html[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n] { margin: 0 64px 0 auto; }
+  html[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="12"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    width: min(100% - 64px, calc((var(--play-height) - 20px) * 2.14));
+  }
+  html[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="20"] {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    width: min(100% - 64px, calc((var(--play-height) - 20px) * 1.667));
+  }
+  html[data-table="world"] body[data-game="27"] #surface > .memory-grid[data-n="30"] {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    width: min(100% - 64px, calc((var(--play-height) - 20px) * 2.38));
+  }
+  html[data-table="world"] body[data-game="27"] #surface > .ww-optrow.card-opts {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    translate: 0 -50%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+    z-index: 3;
+  }
+  html[data-table="world"] body[data-game="27"] #surface > .ww-optrow.card-opts .opt-key { min-height: 40px; min-width: 54px; padding: 0 4px; }
+  html[data-table="world"] body[data-game="27"] #surface > .ww-optrow.card-opts.spent { display: none; }
+  html[data-table="world"] body[data-game="29"] #surface > .ww-optrow.card-opts.spent { display: none; }
+  /* 30: a 12×6 ring; the two middle rows hold [pile | counts | draw] and my penalty strip. */
+  html[data-table="world"] body[data-game="30"] #surface > .ring-cards.tiles { grid-template-rows: repeat(6, minmax(0, 1fr)); }
+  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-center { grid-area: 3 / 3 / 4 / 9; }
+  html[data-table="world"] body[data-game="30"] .ring-cards > .ring-pen-strip { grid-area: 4 / 3 / 5 / 9; flex-direction: row; align-items: center; }
+  html[data-table="world"] body[data-game="30"] .ring-info { flex: 1 1 auto; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 1px; align-content: center; }
+  html[data-table="world"] body[data-game="30"] .ring-info .last-note { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: none; padding: 0; }
+  html[data-table="world"] body[data-game="30"] .ring-suits { font-size: 12px; gap: 4px; }
+  /* The tip is said on the status rail here; the strip keeps its room for the cards. */
+  html[data-table="world"] body[data-game="30"] .ring-pen-strip .ring-tip { display: none; }
+  html[data-table="world"] body[data-game="30"] .ring-pen .advised::after { top: auto; bottom: 1px; translate: -50% 0; }
+}
+
+/* Second pass after the screenshots: 24 and 28 in landscape and 28 in portrait had no room for the extra row. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] body[data-game="28"] .card-actions button:not(.war-auto) { width: min(100% - 84px, 300px); }
+}
+@container phone-table (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  /* 24: two rows of rank groups fill the right column. Before the first card the bar holds only
+     a hint, so the options take its room; afterwards the row leaves (it is the AI's turn then). */
+  html[data-table="world"] body[data-game="24"] #surface:has(> .card-opts:not(.spent)) > .card-actions { display: none; }
+  html[data-table="world"] body[data-game="24"] #surface > .ww-optrow.card-opts.spent { display: none; }
+  /* 28: the rule key stands beside the actions. */
+  html[data-table="world"] body[data-game="28"] #surface { position: relative; }
+  html[data-table="world"] body[data-game="28"] #surface > .ww-optrow.card-opts { position: absolute; right: 6px; bottom: 4px; margin: 0; z-index: 2; }
+  html[data-table="world"] body[data-game="28"] #surface > .ww-optrow.card-opts.spent { display: none; }
+  /* 29: the rule keys take the left of the row under the boards; the caption there steps aside
+     (the status rail says the same) until the first card is drawn. */
+  html[data-table="world"] body[data-game="29"] #surface > .ww-optrow.card-opts { grid-row: 3; grid-column: 1; justify-self: start; gap: 4px; z-index: 2; }
+  html[data-table="world"] body[data-game="29"] #surface:has(> .card-opts:not(.spent)) > .tk-middle .last-note { display: none; }
+  html[data-table="world"] body[data-game="29"] #surface > .ww-optrow.card-opts .opt-key { padding: 0 6px; font-size: 13px; }
+}
+
+/* 25 portrait: with the pass limit on, the pass key is always in the bar, so a hand of 7 or more
+   cards keeps the smaller size, and the spent option row gives its room back. */
+@media (orientation: portrait) {
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface > .sevens-hand:has(> :nth-child(7)) { --hand-card: clamp(42px, 12.2vw, 56px); gap: 6px 5px; }
+  html:not(.card-landscape)[data-table="world"] body[data-game="25"] #surface > .ww-optrow.card-opts.spent { display: none; }
+}

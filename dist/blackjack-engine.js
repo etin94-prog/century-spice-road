@@ -41,6 +41,7 @@ const Blackjack=(()=>{
     const dealer=score(g.dealer).total,natural=dealer===21&&g.dealer.length===2;
     const seats=[{hands:g.hands,owner:g},...g.bots.filter(b=>b.hand).map(b=>({hands:[b.hand],owner:b}))];
     for(const {hands,owner} of seats)for(const h of hands){
+      if(h.surrendered)continue;
       const v=score(h.cards).total,bj=hands.length===1&&v===21&&h.cards.length===2;
       let factor=0;
       if(v>21)h.result='버스트';
@@ -62,6 +63,8 @@ const Blackjack=(()=>{
       options.push('double');
       if(g.hands.length<4&&pip(h.cards[0])===pip(h.cards[1]))options.push('split');
     }
+    // Late surrender is an opt-in table rule (g.surrender): first two cards of an unsplit hand.
+    if(g.surrender&&g.hands.length===1&&h.cards.length===2)options.push('surrender');
     return options;
   }
   function finishHand(g){
@@ -77,6 +80,8 @@ const Blackjack=(()=>{
     if(g.phase==='insurance'){
       if(action==='insure'){g.insurance=g.stake/2;g.chips-=g.insurance;}
       peek(g);
+    }else if(action==='surrender'){
+      g.chips+=h.bet/2;h.surrendered=true;h.result='서렌더';finishHand(g);
     }else if(action==='split'){
       const ace=rank(h.cards[0])===0;
       g.chips-=h.bet;g.hands.splice(g.index+1,0,{cards:[h.cards.pop()],bet:h.bet,splitAce:ace});
@@ -98,7 +103,7 @@ const Blackjack=(()=>{
       return;
     }
     if(g.phase!=='dealer')return;
-    if([...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].some(h=>score(h.cards).total<=21 && !(h.cards.length===2&&score(h.cards).total===21&&(g.hands.length===1||!g.hands.includes(h))))&&score(g.dealer).total<17)g.dealer.push(g.shoe.pop());
+    if([...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].some(h=>!h.surrendered&&score(h.cards).total<=21 && !(h.cards.length===2&&score(h.cards).total===21&&(g.hands.length===1||!g.hands.includes(h))))&&score(g.dealer).total<17)g.dealer.push(g.shoe.pop());
     else settle(g);
   }
   const over=g=>g.limit>0&&g.round>=g.limit;

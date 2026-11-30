@@ -19,3 +19,27 @@ html.tableHeaderFolded body header button.tableHeaderToggle{width:52px;height:28
 html.card-landscape.tableHeaderFolded[data-table="world"] main > .dock{display:none}
 html[data-table="index"] header:has(.tableHeaderToggle:not([hidden])){position:relative;padding-inline-end:52px}
 html[data-table="index"]:not(.tableHeaderFolded) header .tableHeaderToggle{position:absolute;right:0;top:0}
+
+/* Card tables (22, 23, Hula, Tichu): one header row (back, title, wallet). 규칙 and the
+   screen tools sit in the dock: under the thumb in portrait, in the header row in landscape,
+   on wide screens and in the rotated view (as on the world tables). */
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "felt" "foot" "dock";grid-template-rows:auto minmax(0,1fr) auto auto}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) body main > header{flex-wrap:nowrap;min-width:0}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > header h1{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > header .balance{flex:none}
+@media (orientation:portrait) and (max-width:699px){html:not(.card-landscape):is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > header h1{font-size:clamp(17px,5vw,22px)}}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock{display:flex;gap:6px;min-width:0;padding-bottom:env(safe-area-inset-bottom)}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock .card-screen-controls{display:contents}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock button{flex:1 1 0;min-width:44px;min-height:44px;padding-inline:4px;white-space:nowrap}
+@media (min-width:700px), (orientation:landscape) and (max-height:560px){
+  html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head dock" "felt felt" "foot foot";grid-template-rows:auto minmax(0,1fr) auto}
+  html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock button{flex:none;padding-inline:7px}
+  html.tableHeaderFolded:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock{display:none}
+}
+html.card-landscape:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head dock" "felt felt" "foot foot";grid-template-rows:auto minmax(0,1fr) auto}
+html.card-landscape:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock button{flex:none;padding-inline:7px}
+html.card-landscape.tableHeaderFolded:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock{display:none}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > header{grid-area:head}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .felt{grid-area:felt}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > footer{grid-area:foot}
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock{grid-area:dock}
