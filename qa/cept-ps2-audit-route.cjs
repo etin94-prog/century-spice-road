@@ -155,4 +155,11 @@ for(const route of [[2,3,6,7,12,13,'leo','selena'],[3,2,7,6,13,12,'selena','leo'
   }
   assert.equal(profile.cleared.length,16);assert.equal(profile.companion,second);
 }
+for(const seats of [2,3,4]){
+  const s=C.start(seats,0,0,'medal-terraces',undefined,undefined,1,'duel',20);
+  assert.equal(s.target,6000);
+  let decisions=0;
+  while(s.phase!=='over'&&decisions++<5000)assert.ok(C.play(s,C.ai(s)));
+  assert.equal(s.phase,'over','the medal arena finishes with '+seats+' seats');
+}
 console.log('PS2: all 24 named shrine effects, fortune choices and overflow, both castles, 16 scenes and both companion routes passed');

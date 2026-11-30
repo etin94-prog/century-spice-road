@@ -603,7 +603,8 @@ function createCepter(edition="ps2"){
       if(to!=null){
         p.pos=to;p.previous=null;p.dir=0;
         const prior=s.lastMove;
-        s.lastMove={sequence:(prior?.sequence||0)+1,seat:s.turn,path:[...(prior?.path||[from]),to],arrivedViaTransit:true};
+        const path=prior?.seat===s.turn&&prior.path.at(-1)===from?prior.path:[from];
+        s.lastMove={sequence:(prior?.sequence||0)+1,seat:s.turn,path:[...path,to],arrivedViaTransit:true};
         return to;
       }
       for(const at of next)seen.add(at);
