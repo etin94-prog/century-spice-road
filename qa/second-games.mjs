@@ -15,3 +15,13 @@ const eq=newGame(51);play(eq,'c0/×/c1');play(eq,'c0/+/c2');play(eq,'c0/+/c1');a
 const mem=newGame(44);while(!mem.end){play(mem,'hide');for(const v of mem.pattern.slice())play(mem,v);}assert.equal(mem.end,'성공');
 for(const id of [1,2]){const s=newGame(id);for(const i of [0,6,42,48])play(s,'c'+i);const keys=legal(s).map(x=>x.key);assert.equal(keys.some(k=>k.startsWith('c8/c8/')),id===1);if(id===2){assert(!keys.some(k=>k.startsWith('c8/c10/')));assert(keys.some(k=>k.startsWith('c8/c16/')));}}
 console.log('51 setups, 32 competitive matches, puzzle solutions and wall geometry passed');
+const {dailyGames,seedFor,dailyRecord}=await import('../dist/second-challenge.js');
+for(const id of dailyGames){
+ const seed=seedFor(id,'2026-12-01'),a=newGame(id,seed),b=newGame(id,seed);
+ assert.deepEqual(a,b,'daily deal '+id);
+ for(let i=0;i<3&&!a.end;i++){const m=legal(a)[0];move(a,m);move(b,m);assert.deepEqual(a,b,'daily replay '+id);}
+}
+assert.equal(dailyRecord({id:42,end:'종료',score:[12]},9),12);
+assert.equal(dailyRecord({id:35,end:'성공',steps:13},10),10);
+const heaps=newGame(17);heaps.heaps=[3,4];const choice=computer(heaps,legal(heaps));move(heaps,choice);
+const {wythoffRank}=await import('../dist/second-strategy.js');assert.equal(wythoffRank(heaps.heaps),4);

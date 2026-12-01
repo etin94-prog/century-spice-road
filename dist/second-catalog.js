@@ -62,8 +62,8 @@ const rules=[
 ];
 export const catalog = titles.map((name,i)=>({id:i+1,name,rule:rules[i],group:groups[i<2?0:i<8?1:i<14?2:i<23?3:i<32?4:5]}));
 export const range=n=>Array.from({length:n},(_,i)=>i);
-export const pick=a=>a[Math.floor(Math.random()*a.length)];
-export function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+export const pick=(a,random=Math.random)=>a[Math.floor(random()*a.length)];
+export function shuffle(a,random=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 export const around=(i,n,diag=false)=> (diag?[[0,1],[1,0],[0,-1],[-1,0],[1,1],[-1,-1],[1,-1],[-1,1]]:[[0,1],[1,0],[0,-1],[-1,0]]).map(([x,y])=>[i%n+x,Math.floor(i/n)+y]).filter(([x,y])=>x>=0&&y>=0&&x<n&&y<n).map(([x,y])=>x+y*n);
 export const action=(key,label,cell=null,rank=0)=>({key:String(key),label:String(label),cell,rank});
 export const end=(s,w,note)=>{s.end=w===-1?'무승부':w===0?'승리':'패배';s.note=note;};

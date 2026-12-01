@@ -53,7 +53,8 @@ export function playCards(s,m){
  }
  if(id>=9){
  const cpu=s.hands[1],prize=s.prize;
- if(s.cpuBid===undefined){const weight=id===9?(v%2?.6:.45):id===11?(bingoLines.filter(line=>line.includes(s.prize-1)&&!line.some(i=>s.fields[i]===0)).length*.16+.18):Math.min(.95,Math.abs(prize)/10);
+ const contested=id===11?bingoLines.filter(line=>line.includes(prize-1)):[];const completesLine=contested.some(line=>[0,1].some(seat=>line.filter(i=>s.fields[i]===seat).length===2));
+ if(s.cpuBid===undefined){const weight=id===9?(v%2?.6:.45):id===11?(completesLine ? .99 : contested.filter(line=>!line.some(i=>s.fields[i]===0)).length*.16+.18):Math.min(.95,Math.abs(prize+(id===12?s.carry:0))/10);
  const ordered=cpu.slice().sort((a,b)=>a-b);s.cpuBid=Math.random()<.25?pick(cpu):ordered[Math.min(cpu.length-1,Math.floor(weight*cpu.length))];}
  const ai=s.cpuBid;s.bid=v;s.hands[0]=s.hands[0].filter(x=>x!==v);s.hands[1]=cpu.filter(x=>x!==ai);
  if(id===11){if(ai!==v)s.fields[s.prize-1]=Number(ai>v);s.score=[0,1].map(p=>s.fields.filter(v=>v===p).length+10*bingoLines.filter(line=>line.every(k=>s.fields[k]===p)).length);

@@ -1,10 +1,11 @@
+import {wallInfluence} from './second-strategy.js';
 import {catalog,range,pick} from './second-catalog.js';
 import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js';
 import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js';
 import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;
-export function newGame(id){if(!catalog[id-1])throw Error('Unknown game');const s={id,turn:0,score:[0,0],end:'',note:''};(isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
+export function newGame(id,seed){if(!catalog[id-1])throw Error('Unknown game');const s={id,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&id>=33)s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
 export const legal=s=>s.end?[]:(isCard(s.id)?cardMoves:s.id>=33?puzzleMoves:boardMoves)(s);
 export function move(s,m){(isCard(s.id)?playCards:s.id>=33?playPuzzle:playBoard)(s,m);}
 export function computer(s,options){if(options.length===1)return options[0];const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
@@ -14,7 +15,7 @@ export function computer(s,options){if(options.length===1)return options[0];cons
  for(const {m,noise} of candidates){
  const next=structuredClone(s);move(next,m);let value=m.rank+noise*.12;
  if(next.end)value+=utility(next,s.turn);
- else if(s.id<=2){value+=(next.score[s.turn]-next.score[1-s.turn])*2;}
+ else if(s.id<=2){value+=(next.score[s.turn]-next.score[1-s.turn])*2+wallInfluence(next,s.turn)*.4;}
  else if(s.id>=18&&s.id!==32){
  const replies=legal(next);value+=Math.min(20,replies.length)*(next.turn===s.turn?.08:-.08);
  if(next.turn!==s.turn){for(const r of replies.slice().sort((a,b)=>b.rank-a.rank).slice(0,8)){
@@ -28,10 +29,21 @@ export function faces(s){const id=s.id;if(id<=2)return range(49).map(i=>{let p=s
  return (s.b||[]).map((v,i)=>({text:id>=33?puzzleFace(s,i):v,cls:(id===43?'set'+Math.floor(v/9):id===30?'side'+s.owners[i]:id>=33?'':v==='●'?'side0':v==='◆'?'side1':'')+(s.fixed?.includes(i)?' fixed':'')+(id===27?' sub'+Math.floor(i/9):'')}));
 }
 export function instruction(s,depth){
- if(s.end)return s.end;if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id>=9?'입찰패를 고르세요':'이번 선택';
+ if(s.end)return s.end;if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':'포기하거나 승부를 거세요';
  if(s.id<=2)return s.setup<4?'빈칸에 말을 배치하세요':['움직일 말을 고르세요','도착 칸을 고르세요','세울 벽의 방향을 고르세요'][depth];
  if(s.id===32)return ['이동할 말을 고르세요','도착 칸을 고르세요','화살을 놓을 칸을 고르세요'][depth];
  if(s.id===43)return (depth+1)+'번째 타일을 고르세요';
  if(s.id===51)return ['첫 숫자를 고르세요','연산을 고르세요','두 번째 숫자를 고르세요'][depth];
- return depth?'다음 위치나 값을 고르세요':s.id>=33?'퍼즐을 풀어보세요':'내 차례';
+ const prompts={
+  15:'한 더미에서 돌을 가져가세요',16:'마지막 돌은 상대에게 남기세요',17:'한 더미 또는 두 더미에서 가져가세요',
+  18:'떼어 낼 초콜릿을 고르세요',19:depth?'넘어뜨릴 개수를 고르세요':'시작 핀을 고르세요',20:'나란한 핀의 첫 핀을 고르세요',
+  21:depth?'도미노의 끝 칸을 고르세요':'세로 도미노를 놓으세요',22:depth?'이웃한 끝 칸을 고르세요':'도미노의 첫 칸을 고르세요',
+  23:'상대 돌에 접하지 않게 놓으세요',24:'내 돌에 접하지 않게 놓으세요',25:'내 돌 세 개가 이어지지 않게 두세요',
+  26:depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 만드세요',27:'끝내지 않을 판을 고르세요',28:'연속 세 돌을 만드세요',
+  29:depth?'S 또는 O를 고르세요':'SOS를 만들 칸을 고르세요',30:'칠할 선을 고르세요',31:depth?'도착 칸을 고르세요':'전진할 폰을 고르세요',
+  33:'기사의 다음 착지점을 고르세요',34:depth?'뛰어넘어 착지하세요':'뛰어넘을 말을 고르세요',35:'빈칸 옆 타일을 미세요',
+  36:depth?'받을 기둥을 고르세요':'옮길 원판의 기둥을 고르세요',37:'앞으로 건널 개구리를 고르세요',38:'5L 통에 4L를 만드세요',
+  39:'함께 건널 짐을 고르세요',40:'모든 불빛을 끄세요',41:'흡수할 이웃 색을 고르세요',42:'붙어 있는 같은 색을 고르세요',
+  44:s.phase==='show'?'수열을 기억하세요':'기억한 순서로 눌러주세요',46:'단서를 보고 칸을 칠하세요',47:'동전을 놓고 무게를 비교하세요'};
+ return prompts[s.id]||(depth?'칸에 넣을 숫자를 고르세요':'채울 칸을 고르세요');
 }

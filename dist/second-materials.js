@@ -2,6 +2,7 @@
 const make=(tag,cls,text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
 export function decorate(s,area){
  const cells=Array.from(area.querySelectorAll('.cell'));
+ if(s.id===41||s.id===42){const icons=['●','▲','◆','✦'],inks=['#b66022','#387449','#36749a','#80528d'];cells.forEach((el,i)=>{const v=s.b[i];if(v>=0){el.dataset.gem=icons[v];el.style.setProperty('--gem',inks[v]);}});}
  if(s.id<=2){cells.forEach((el,i)=>{if(el.textContent){const square=el.textContent==='■';el.textContent='';el.append(make('i','stone'+(square?' square':'')));}el.title=String.fromCharCode(65+i%7)+(1+(i/7|0));});}
  if(s.id===11){const field=make('div','bingo-board');s.fields.forEach((owner,i)=>field.append(make('span','marker side'+owner+(i===s.prize-1?' current':''),owner===-1?String(i+1):owner?'◆':'●')));area.append(field);}
  if(s.id===30){

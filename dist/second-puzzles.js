@@ -1,16 +1,18 @@
-import {range,pick,shuffle,around,action} from './second-catalog.js';
+import {puzzleRandom} from './second-challenge.js';
+import {shuffle as shuffled, pick as picked} from './second-catalog.js';
+import {range,around,action} from './second-catalog.js';
 const hues=['🟠','🟢','🔵','🟣'], sign=['●','▲','■'];
 const win=(s,msg)=>{s.end='성공';s.note=msg;}, lose=(s,msg)=>{s.end='종료';s.note=msg;};
 function toggled(s,i){for(const j of [i,...around(i,s.n)])s.b[j]=s.b[j]?0:1;}
 function region(s,i){const q=[i],seen=new Set(q);for(let k=0;k<q.length;k++)for(const j of around(q[k],s.n))if(!seen.has(j)&&s.b[i]===s.b[j]){seen.add(j);q.push(j);}return q;}
 function setRound(s){
- const all=shuffle(range(27));s.b=all.slice(0,9);
+ const all=shuffle(s,range(27));s.b=all.slice(0,9);
  if(!triples(s.b).length)setRound(s);
 }
 function triples(b){const found=[];for(const a of range(b.length))for(let c=a+1;c<b.length;c++)for(let d=c+1;d<b.length;d++)if([1,3,9].every(f=>[a,c,d].reduce((v,i)=>v+Math.floor(b[i]/f)%3,0)%3===0))found.push([a,c,d]);return found;}
 const visible=a=>a.filter((v,i)=>v>Math.max(0,...a.slice(0,i))).length;
-function matrix(n){const seq=shuffle(range(n).map(i=>i+1)),sudoku=n===4?[0,2,1,3]:range(n);return range(n*n).map(i=>seq[(sudoku[Math.floor(i/n)]+i%n)%n]);}
-function seqRound(s){s.pattern=range(s.round+2).map(()=>1+Math.floor(Math.random()*6));s.entered=[];s.phase='show';}
+function matrix(s,n){const seq=shuffle(s,range(n).map(i=>i+1)),sudoku=n===4?[0,2,1,3]:range(n);return range(n*n).map(i=>seq[(sudoku[Math.floor(i/n)]+i%n)%n]);}
+function seqRound(s){s.pattern=range(s.round+2).map(()=>1+Math.floor(puzzleRandom(s)*6));s.entered=[];s.phase='show';}
 export function setupPuzzle(s){const id=s.id;s.steps=0;s.round=1;
  if(id===33){s.n=5;s.b=Array(25).fill(0);s.pos=0;s.b[0]=1;}
  if(id===34){s.n=5;// Build by undoing legal jumps so every deal has a solution.
@@ -18,27 +20,34 @@ export function setupPuzzle(s){const id=s.id;s.steps=0;s.round=1;
  s.b=range(25).map(i=>[0,4,20,24].includes(i)?-1:0);s.b[12]=1;
  for(let t=0;t<12;t++){const reverse=[];
  s.b.forEach((v,i)=>{if(v!==1)return;for(const j of around(i,5)){const k=j*2-i;if(s.b[j]===0&&around(j,5).includes(k)&&s.b[k]===0)reverse.push([i,j,k]);}});
- if(!reverse.length)break;const [i,j,k]=pick(reverse);s.b[i]=0;s.b[j]=s.b[k]=1;
+ if(!reverse.length)break;const [i,j,k]=pick(s,reverse);s.b[i]=0;s.b[j]=s.b[k]=1;
  }
  }while(s.b.filter(v=>v===1).length<8);}
- if(id===35){s.n=4;s.b=[...range(15).map(i=>i+1),0];let last=-1;for(let t=0;t<65;t++){const a=s.b.indexOf(0),b=pick(around(a,4).filter(k=>k!==last));[s.b[a],s.b[b]]=[s.b[b],0];last=a;}}
+ if(id===35){s.n=4;s.b=[...range(15).map(i=>i+1),0];let last=-1;for(let t=0;t<65;t++){const a=s.b.indexOf(0),b=pick(s,around(a,4).filter(k=>k!==last));[s.b[a],s.b[b]]=[s.b[b],0];last=a;}}
  if(id===36)s.rods=[[4,3,2,1],[],[]];
  if(id===37){s.n=7;s.b=['▶','▶','▶','','◀','◀','◀'];}
  if(id===38)s.water=[0,0];
  if(id===39)s.bank=[0,0,0,0];
- if(id===40){s.n=5;s.b=Array(25).fill(0);for(const i of shuffle(range(25)).slice(0,8))toggled(s,i);}
- if(id===41||id===42){s.n=6;s.b=range(36).map(()=>Math.floor(Math.random()*4));if(id===42)s.b[1]=s.b[0];}
+ if(id===40){s.n=5;s.b=Array(25).fill(0);for(const i of shuffle(s,range(25)).slice(0,8))toggled(s,i);}
+ if(id===41||id===42){s.n=6;s.b=range(36).map(()=>Math.floor(puzzleRandom(s)*4));if(id===42)s.b[1]=s.b[0];}
  if(id===43){s.n=3;setRound(s);}
  if(id===44)seqRound(s);
- if([45,48,50].includes(id)){s.n=4;s.answer=matrix(4);s.fixed=id===45?[0,2,5,7,8,10,13,15]:id===48?[0,6,13]:[2,8];s.b=s.answer.map((v,i)=>s.fixed.includes(i)?v:0);}
- if(id===46){s.n=5;s.answer=pick(['0111010001101011000101110','0010001110111110010000100','1000111011101011000110001']).split('').map(Number);s.b=Array(25).fill(0);}
- if(id===47){s.n=3;s.b=Array(9).fill('');s.heavy=pick(range(9));s.weighs=0;s.mode='왼팔';s.last='';}
- if(id===49){s.n=3;const base=[8,1,6,3,5,7,4,9,2];s.answer=Math.random()<.5?base:base.slice().reverse();s.fixed=[0,4];s.b=s.answer.map((v,i)=>s.fixed.includes(i)?v:0);}
- if(id===51){s.b=shuffle([2,3,4,1+Math.floor(Math.random()*6)]);s.n=4;s.target=s.b[0]*s.b[1]+s.b[2]+s.b[3];}
+ if([45,48,50].includes(id)){s.n=4;s.answer=matrix(s,4);s.fixed=id===45?[0,2,5,7,8,10,13,15]:id===48?[0,6,13]:[2,8];s.b=s.answer.map((v,i)=>s.fixed.includes(i)?v:0);}
+ if(id===46){s.n=5;s.answer=pick(s,['0111010001101011000101110','0010001110111110010000100','1000111011101011000110001']).split('').map(Number);s.b=Array(25).fill(0);}
+ if(id===47){s.n=3;s.b=Array(9).fill('');s.heavy=pick(s,range(9));s.weighs=0;s.mode='왼팔';s.last='';}
+ if(id===49){s.n=3;const base=[8,1,6,3,5,7,4,9,2];s.answer=puzzleRandom(s)<.5?base:base.slice().reverse();s.fixed=[0,4];s.b=s.answer.map((v,i)=>s.fixed.includes(i)?v:0);}
+ if(id===51){s.b=shuffle(s,[2,3,4,1+Math.floor(puzzleRandom(s)*6)]);s.n=4;s.target=s.b[0]*s.b[1]+s.b[2]+s.b[3];}
 }
 function clues(s){const rows=[],cols=[];for(let i=0;i<s.n;i++){rows.push(s.answer.slice(i*s.n,(i+1)*s.n));cols.push(range(s.n).map(j=>s.answer[j*s.n+i]));}return [rows,cols];}
 const runs=a=>a.join('').split('0').filter(Boolean).map(t=>t.length).join('·')||'0';
 export function puzzleHint(s){const id=s.id;
+ if(id===33)return '방문 '+s.b.filter(Boolean).length+' / 25칸';
+ if(id===34)return '남은 말 '+s.b.filter(v=>v===1).length+'개';
+ if(id===35)return '제자리 타일 '+s.b.filter((v,i)=>v&&v===i+1).length+' / 15';
+ if(id===36)return '도착한 원판 '+s.rods[2].length+' / 4';
+ if(id===40)return '남은 불빛 '+s.b.filter(Boolean).length+'개';
+ if(id===42)return '남은 타일 '+s.b.filter(v=>v!==-1).length+'개 · '+s.score[0]+'점';
+ if(id===45||id===49)return '빈칸 '+s.b.filter(v=>!v).length+'개';
  if(id===38)return s.water[0]+' / 3 L　　 '+s.water[1]+' / 5 L';
  if(id===39)return ['농부','늑대','염소','양배추'].map((x,i)=>x+(s.bank[i]?' →':' ←')).join('　');
  if(id===44)return s.phase==='show'?s.pattern.join('　'):s.entered.join('　')+'　?';
@@ -110,3 +119,6 @@ export function playPuzzle(s,m){const {id,b,n}=s,key=m.key,seg=key.split('/'),[a
  if(id===51){const val=calc(b[a],seg[1],b[k]);s.b=b.filter((_,i)=>i!==a&&i!==k);s.b.push(val);if(s.b.length===1){if(val===s.target)win(s,'표적 도달');else lose(s,'결과 '+val+' · 목표 '+s.target);}}
  if([33,34,37,42].includes(id)&&!s.end&&!puzzleMoves(s).length)lose(s,id===42?'남은 타일 '+b.filter(v=>v!==-1).length+'개 · '+s.score[0]+'점':'가능한 이동이 없습니다');
 }
+
+function pick(s,values){return picked(values,()=>puzzleRandom(s));}
+function shuffle(s,values){return shuffled(values,()=>puzzleRandom(s));}

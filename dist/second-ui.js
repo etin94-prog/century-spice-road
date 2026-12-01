@@ -1,17 +1,45 @@
+import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js';
+import {groups} from './second-catalog.js';
 import {rounds} from './second-cards.js';
 import {decorate} from './second-materials.js';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
-const key='second-table-v1-'+id, solo=id>=33;
+const requestedDay=new URLSearchParams(location.search).get('day');
+const day=dailyGames.has(id)&&/^\d{4}-\d{2}-\d{2}$/.test(requestedDay||'')?requestedDay:null;
+const key='second-table-v1-'+id+(day?'-'+day:''), solo=id>=33;
+const fresh=()=>newGame(id,day?seedFor(id,day):undefined);
+let zoomed=false,best=null;
+try{zoomed=localStorage.getItem('second-zoom-'+id)==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
+let animateMove=false;
+document.body.dataset.genre=groups.indexOf(game.group);
+document.body.style.setProperty('--genre-art','url(art/second-table-'+groups.indexOf(game.group)+'.webp)');
+document.body.style.setProperty('--game-art','url(art/second/game-'+id+'.webp)');
+if(dailyGames.has(id)){
+ const a=$('#daily');a.hidden=false;a.textContent=day?'자유 연습':'오늘의 도전';
+ a.href='second.html?game='+id+(day?'':'&day='+localDay());
+}
+$('#zoom').onclick=()=>{zoomed=!zoomed;try{localStorage.setItem('second-zoom-'+id,zoomed?'on':'off');}catch{}paint();};
 let state,history=[],prefix=[],timer=null;
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id){legal(saved.state);state=saved.state;history=saved.history||[];}}catch{}
-state??=newGame(id);
+state??=fresh();
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({state,history:history.slice(-20)}));}catch{}};
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
-function act(m){if(solo)history.push(structuredClone(state));history=history.slice(-20);move(state,m);prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(isCard(id)?'slide':'peg');paint();}
+function act(m){if(solo)history.push(structuredClone(state));history=history.slice(-20);const actor=state.turn;
+ const cells=m.key.split('/').filter(k=>/^c\d+$/.test(k)).map(k=>Number(k.slice(1)));
+ move(state,m);
+ if(isCard(id)&&state.phase==='reveal'&&!state.end){
+ state.ledger??=[];state.ledger.push({round:state.round,note:state.note});
+ }
+ if(!solo&&!isCard(id)){
+ const loc=i=>String.fromCharCode(65+i%(state.n||7))+(1+Math.floor(i/(state.n||7)));
+ const label=cells.length?m.key.split('/').map(k=>/^c\d+$/.test(k)?loc(Number(k.slice(1))):k).join(' → '):m.label;
+ state.lastMove={actor,cells,label};animateMove=true;
+ }
+ if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
+ prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(isCard(id)?'slide':'peg');paint();}
 function paint(){
  clearTimeout(timer);const s=state,cpu=!solo&&!isCard(id)&&s.turn===1&&!s.end;
  const all=legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
@@ -20,23 +48,44 @@ function paint(){
  $('#stage').textContent=s.end?'대국 결과':cpu?'상대가 생각 중':instruction(s,prefix.length);
  $('#count').textContent=isCard(id)?'라운드 '+s.round+' / '+rounds(id):solo?s.steps+'수':'나 ●　상대 ◆';
  $('#notice').textContent=s.note||'';$('#score').textContent=isCard(id)||id<=2||id===29?'나 '+s.score[0]+'　·　상대 '+s.score[1]:'';
+ const ledger=$('#ledger');ledger.hidden=!s.ledger?.length;
+ if(!ledger.hidden){const list=ledger.querySelector('ol');list.replaceChildren();for(const item of s.ledger.slice().reverse())block(list,'li',item.round+'회　'+item.note);}
+ const trace=s.lastMove;
+ $('#last').textContent=trace?(trace.actor?'상대':'나')+'의 마지막 수　'+trace.label:'';
+ $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue('chip');paint();}}
- if(isCard(id)){area.className='cards';for(const c of cardScene(s)){const tile=document.createElement('div');tile.className='playing'+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);area.append(tile);}}
+ if(isCard(id)){area.className='cards';for(const c of cardScene(s)){const tile=document.createElement('div');tile.className='playing'+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
+ const num=Number(c.value);if(num>=1&&num<=10&&id<=8){
+ const pips=block(tile,'span','');pips.className='pips';pips.setAttribute('aria-hidden','true');
+ for(let i=0;i<num;i++)block(pips,'i','');
+ }area.append(tile);}}
  else if(s.heaps){area.className='heaps';s.heaps.forEach((h,i)=>{const heap=document.createElement('div');block(heap,'small',(i+1)+'더미 · '+h);block(heap,'strong','●'.repeat(h)||'—');area.append(heap);});}
  else{const pieces=faces(s);area.className=pieces.length?'board g'+id:'instrument';area.style.setProperty('--n',s.n||3);area.style.setProperty('--rows',Math.ceil(pieces.length/(s.n||3))||1);
  pieces.forEach((v,i)=>{const token='c'+i, active=!cpu&&!s.end&&choices.has(token), selected=prefix.includes(token);
  const tile=btn(v.text,()=>choose(token),'cell '+v.cls+(selected?' picked':'')+(active?' legal':''));
+ if(s.lastMove?.cells.includes(i)){tile.classList.add('last-cell');if(s.lastMove.cells.at(-1)===i)tile.classList.add('landed');}
  tile.disabled=!active;tile.setAttribute('aria-label',(Math.floor(i/(s.n||3))+1)+'행 '+(i%(s.n||3)+1)+'열 '+(v.text||'빈칸'));if(id===27){tile.style.gridColumn=String((i/9|0)*3+i%3+1);tile.style.gridRow=String((i%9/3|0)+1);}area.append(tile);});
  if(!pieces.length&&hint){block(area,'strong',hint);$('#hint').textContent='';}}
+ const hasGrid=area.classList.contains('board');$('#zoom').hidden=!hasGrid;
+ $('#zoom').textContent=zoomed?'판 맞춤':'판 확대';$('#zoom').setAttribute('aria-pressed',String(zoomed));
+ area.parentElement.classList.toggle('enlarged',hasGrid&&zoomed);
  document.querySelector('.sim-diagram')?.remove();decorate(s,area);
- if(!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;controls.append(btn(m.key.includes('/')?token:m.label,()=>choose(token)));}
+ if(animateMove){
+ animateMove=false;
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&s.lastMove?.cells.length){
+ const [from,to]=s.lastMove.cells,source=area.children[from],target=area.children[to],stone=target?.querySelector('.stone');
+ if(stone&&from!==to){stone.animate([{transform:'translate('+(source.offsetLeft-target.offsetLeft)+'px,'+(source.offsetTop-target.offsetTop)+'px) scale(1.1)'},{transform:'translate(0,0) scale(1)'}],{duration:320,easing:'cubic-bezier(.2,.8,.3,1)'});}
+ else area.querySelector('.landed')?.animate([{filter:'brightness(1.45)'},{filter:'brightness(1)'}],{duration:380});
+ }
+ }
+ if(!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;controls.append(btn(id===41?m.label+' '+['●','▲','◆','✦'][Number(token)]:m.key.includes('/')?token:m.label,()=>choose(token)));}
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
  $('#undo').hidden=!solo||!history.length;$('#surface').setAttribute('aria-label',game.name+' 게임판');
  if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all);if(m)act(m);}},480);}
 }
-function restart(){state=newGame(id);history=[];prefix=[];save();paint();}
+function restart(){state=fresh();history=[];prefix=[];save();paint();}
 $('#undo').onclick=()=>{if(history.length){state=history.pop();prefix=[];save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;

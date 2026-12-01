@@ -1,3 +1,4 @@
+import {wythoffRank} from './second-strategy.js';
 import {range,around,action,end,scored} from './second-catalog.js';
 const edge=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b);
 const line=(a,b,n)=> Math.floor(a/n)===Math.floor(b/n)?1:a%n===b%n?n:Math.abs(a%n-b%n)===Math.abs(Math.floor(a/n)-Math.floor(b/n))?(b-a)/(Math.abs(a%n-b%n)):0;
@@ -41,7 +42,7 @@ const trio=b=>lines(b,3,3,['●','●','●']);
 export function boardMoves(s){
  const {id,n,b,turn:p}=s, out=[]; const add=(path,rank=0)=>out.push(action(path,path,null,rank));
  if(id<=2)return wallActions(s);
- if(id<=17){s.heaps.forEach((h,j)=>range(h).forEach(k=>{const left=s.heaps.map((v,i)=>v-(i===j?k+1:0));let good=left.reduce((a,v)=>a^v,0)===0;if(id===16&&left.every(v=>v<=1))good=left.filter(Boolean).length%2===1;out.push(action(j+','+(k+1),(j+1)+'더미 −'+(k+1),null,good?3:0));}));if(id===17)range(Math.min(...s.heaps)).forEach(k=>out.push(action('2,'+(k+1),'양쪽 −'+(k+1))));return out;}
+ if(id<=17){s.heaps.forEach((h,j)=>range(h).forEach(k=>{const left=s.heaps.map((v,i)=>v-(i===j?k+1:0));let good=left.reduce((a,v)=>a^v,0)===0;if(id===16&&left.every(v=>v<=1))good=left.filter(Boolean).length%2===1;out.push(action(j+','+(k+1),(j+1)+'더미 −'+(k+1),null,id===17?wythoffRank(left):good?3:0));}));if(id===17)range(Math.min(...s.heaps)).forEach(k=>out.push(action('2,'+(k+1),'양쪽 −'+(k+1),null,wythoffRank(s.heaps.map(v=>v-k-1)))));return out;}
  if(id===18)return b.flatMap((v,i)=>v?[action('c'+i,v,i,i===0?-99:0)]:[]);
  if(id<=20){b.forEach((v,i)=>{if(!v)return;if(id===19)add('c'+i+'/한 개');if(b[i+1])add('c'+i+'/두 개');});return out;}
  if(id===30)return b.flatMap((v,i)=>s.owners[i]===-1?[action('c'+i,v,i,triangle(s,i,p)?-10:0)]:[]);
