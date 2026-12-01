@@ -1,5 +1,6 @@
 // Keeps the Culdcept table on the device. It looks after cept.html pages only (its scope).
-// Pictures and sounds (art/) come from the device at once (a sound's pieces too, once it is kept) and are refreshed from the network behind them; the
+// Pictures and sounds (art/) come from the device at once (a sound's pieces too, once it is kept), are fetched only
+// once when not kept yet, and are refreshed from the network behind them; the
 // game's own code, pages and data are asked of the network first, so a new version is never held back, and come
 // from the device only when the network is not there.
 const ART='cept-art-v1',CODE='cept-code-v1';
@@ -11,19 +12,22 @@ self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==location.origin)return;
   const base=new URL('./',self.registration.scope).pathname,path=url.pathname.startsWith(base)?url.pathname.slice(base.length):url.pathname;
-  // A sound is asked for in pieces. A kept sound answers each piece from the device; one not kept yet goes to the
-  // network as it is (a piece is never stored; the match's preparing fetches whole files).
+  // A sound is asked for in pieces. A kept sound answers each piece from the device. A sound not kept yet is fetched
+  // whole once: the player's first ask (from the start) is answered with that one download as it arrives while the
+  // device keeps it, so nothing is fetched twice; any other piece goes to the network while the whole file comes in.
   if(request.headers.has('range')){
     if(!path.startsWith('art/'))return;
-    event.respondWith(caches.open(ART).then(cache=>cache.match(request.url,{ignoreVary:true})).then(kept=>kept?piece(kept,request.headers.get('range')):fetch(request)).catch(()=>fetch(request)));
+    event.respondWith(answerPiece(request).catch(()=>fetch(request)));
     return;
   }
   if(path.startsWith('art/')){
     event.respondWith(caches.open(ART).then(async cache=>{
       const kept=await cache.match(request);
-      const fresh=fetch(request).then(response=>{if(response.ok&&response.status===200)cache.put(request,response.clone());return response;});
-      if(kept){fresh.catch(()=>{});return kept;}
-      return fresh;
+      // A kept file is rechecked once while this worker runs, not on every ask (nor right after it was fetched).
+      if(kept){if(!checked.has(request.url)){checked.add(request.url);fetch(request).then(response=>{if(response.ok&&response.status===200)cache.put(request,response.clone());}).catch(()=>checked.delete(request.url));}return kept;}
+      // A file already coming in (a sound the player started) is waited for, not fetched again.
+      if(keeping.has(request.url)){await keeping.get(request.url);const now=await cache.match(request);if(now)return now;}
+      return fetchWhole(request.url);
     }));
     return;
   }
@@ -32,6 +36,37 @@ self.addEventListener('fetch',event=>{
       .catch(()=>cache.match(request,{ignoreSearch:request.mode==='navigate'}).then(kept=>kept||Response.error()))));
   }
 });
+// Files being fetched whole and kept, by address.
+const keeping=new Map();
+// Files fetched or rechecked while this worker runs.
+const checked=new Set();
+// Fetches a whole file once: the device keeps one copy as it arrives, and the other is handed back.
+function fetchWhole(url){
+  let kept=Promise.resolve();
+  const response=fetch(url).then(whole=>{
+    if(!whole.ok||whole.status!==200||!whole.body)return whole;
+    checked.add(url);
+    const [keep,give]=whole.body.tee();
+    kept=caches.open(ART).then(cache=>cache.put(url,new Response(keep,{status:200,headers:whole.headers}))).catch(()=>{});
+    return new Response(give,{status:200,statusText:whole.statusText,headers:whole.headers});
+  });
+  const done=response.then(()=>kept,()=>{}).finally(()=>keeping.delete(url));
+  keeping.set(url,done);
+  return response;
+}
+async function answerPiece(request){
+  const url=request.url,range=(request.headers.get('range')||'').trim(),cache=await caches.open(ART);
+  let kept=await cache.match(url,{ignoreVary:true});
+  if(!kept&&keeping.has(url)){await keeping.get(url);kept=await cache.match(url,{ignoreVary:true});}
+  if(kept)return piece(kept,range);
+  if(range==='bytes=0-'){
+    const whole=await fetchWhole(url),size=Number(whole.headers.get('content-length'));
+    if(whole.status!==200||!size||whole.headers.has('content-encoding'))return whole;
+    return new Response(whole.body,{status:206,headers:{'content-type':whole.headers.get('content-type')||'audio/mpeg','accept-ranges':'bytes','content-range':'bytes 0-'+(size-1)+'/'+size,'content-length':String(size)}});
+  }
+  if(!keeping.has(url))fetchWhole(url).then(whole=>whole.body?.cancel()).catch(()=>{});
+  return fetch(request);
+}
 // The asked-for bytes of a kept file ("bytes=a-b", "bytes=a-" or "bytes=-n").
 async function piece(response,range){
   const body=await response.arrayBuffer(),size=body.byteLength,type=response.headers.get('content-type')||'application/octet-stream';

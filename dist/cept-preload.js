@@ -153,6 +153,7 @@
     prepared.add(game);
     const began=performance.now(),all=jobs(game);let total=all.length,done=0,box=null,finished=false,background=Promise.resolve();
     last={quick:null,ms:null,jobs:all.length,restored:0,idle:null,music:null};
+    const steered=!!navigator.serviceWorker?.controller;last.steered=steered;
     const paint=()=>{if(!box)return;box.querySelector('em').style.width=Math.round(done/total*100)+'%';box.querySelector('small').textContent=done+' / '+total;};
     const finish=()=>{if(finished)return;finished=true;clearTimeout(showTimer);clearTimeout(skipTimer);clearTimeout(limit);box?.remove();last.ms=Math.round(performance.now()-began);go();};
     // A quick load never shows the screen at all.
@@ -169,7 +170,11 @@
         finish();
         if(later.length)background=run(later,2);
         last.idle=background.then(()=>portraits());
-        const tracks=music();last.music=last.idle.then(()=>run(tracks.map(src=>({run:()=>fetchFile(src)})),1)).then(()=>tracks.length);
+        // A track the player began before the service worker looked after this page came straight from the network;
+        // it is not fetched again now (the next visit keeps it from its one download).
+        last.music=last.idle.then(()=>{const playing=document.getElementById('soundtrack')?.currentSrc||'';
+          const tracks=music().filter(src=>steered||new URL(src,location.href).href!==playing);
+          return run(tracks.map(src=>({run:()=>fetchFile(src)})),1).then(()=>tracks.length);});
       });
     }).catch(finish);
     return true;
