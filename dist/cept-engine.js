@@ -197,9 +197,9 @@ function createCepter(edition="ps2"){
       if(next.some((id,i)=>id!==p.template[i]))dealOpeningBook(p,seat,next);
     }
   }
-  function setOpeningBook(s,seat,template){
+  function setOpeningBook(s,seat,template,allowComputer=false){
     const p=s.players[seat];
-    if(!p||p.ai||s.round!==1||s.turn!==0||s.phase!=='spell')return false;
+    if(!p||(p.ai&&!allowComputer)||s.round!==1||s.turn!==0||s.phase!=='spell')return false;
     const usesOldBook=edition==='begins'&&p.template?.length===50;
     if(usesOldBook?template?.length!==50||!validLegacyBook(template):!validBook(template))return false;
     dealOpeningBook(p,seat,template,usesOldBook?4:s.openingHandSize??4);
@@ -759,6 +759,7 @@ function createCepter(edition="ps2"){
         if(t.type==='성'&&p.status==='triumph')extraSpells.clearCepter(p);
       }
       if((revolt?m.gates[next]!=null:t.type==='성')&&total(s,s.turn)>=s.target){s.winner=s.turn;s.phase='over';
+        if(!preview&&s.newVoyage&&s.turn===0){const log=voyageRules().ledger(s);log.goalRound??=s.round;log.homeRound=s.round;}
         if(m.reward&&!preview){
           const counts=m.reward.counts.slice();
           if(s.ps2Story&&!s.ps2Story.trial){if(m.stage===1)counts[0]++;if(m.stage===16)counts[0]+=2;}
@@ -865,7 +866,13 @@ function createCepter(edition="ps2"){
     }
     if(variable)s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'요위 통행료 '+n+'G · ×'+(rate/10).toFixed(1),tile:p.pos,source:p.pos};
     if(revolt&&n>0&&t.unit?.enchant==='greed')s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'탐욕 · 통행료 '+n+'G',tile:p.pos,source:p.pos,battleCue:'greed'};
-    p.cash-=n;s.players[t.owner].cash+=n;for(const q of s.players)if(q.dream&&q!==s.players[t.owner])q.cash+=Math.floor(n/2);note(s,p.name+' · 통행료 '+n+'G');debt(s);
+    const ranking=s.newVoyage&&n>0?s.players.map((_,i)=>total(s,i)):null;
+    p.cash-=n;s.players[t.owner].cash+=n;for(const q of s.players)if(q.dream&&q!==s.players[t.owner])q.cash+=Math.floor(n/2);
+    note(s,p.name+' · 통행료 '+n+'G');
+    const support=s.newVoyage?voyageRules().tollSupport(s,s.turn,n):0;
+    if(support){p.cash+=support;note(s,'원정 통행료 지원 +'+support+'G');}
+    if(ranking)voyageRules().tollEvent(s,n,p.pos,s.turn,t.owner,ranking,s.players.map((_,i)=>total(s,i)),support);
+    debt(s);
   }
   function afterTerritory(s){
     if(s.sagaImmediateRoll){delete s.sagaImmediateRoll;s.phase='roll';return;}
@@ -2143,7 +2150,31 @@ function createCepter(edition="ps2"){
       units:s.tiles.map(tile=>[tile.unit?.id,tile.level]),
       quake:['ability','abilityLand','abilityPlayer'].includes(a[0])&&fx.name(s.tiles[a[0]==='ability'?a[1]:s.abilityFrom]?.unit)==='quakebeast'
     }:null;
+    const voyageOwners=s.newVoyage?s.tiles.map(t=>t.owner):null;
+    const actionRound=s.round,actionTurn=s.turn,actionPhase=s.phase;
+    const chains=voyageOwners?s.tiles.map(t=>t.owner===0?chain(s,t):0):null;
+    const oldTypes=voyageOwners?s.tiles.map(t=>t.type):null;
+    const move=voyageOwners&&Array.isArray(a)?{seat,kind:a[0],mobility:a[0]==='cast'&&voyageRules().movementCard(cards[s.players[seat].hand[a[1]]])}:null;
+    const behind=move?.seat===0&&move.mobility&&s.players.some((_,i)=>i>0&&total(s,i)>total(s,0));
     if(!applyAction(s,a))return false;
+    if(voyageOwners){
+      const rules=voyageRules();rules.settle(s,board(s),voyageOwners,move);
+      rules.reviewAction(s,voyageOwners,chains,move,actionRound);
+      const log=rules.ledger(s);
+      s.tiles.forEach((t,i)=>{
+        if(voyageOwners[i]===0&&t.owner===0&&oldTypes[i]!==t.type&&chains[i]>chain(s,t)&&(!log.break||chains[i]>log.break.size))
+          log.break={round:actionRound,at:i,size:chains[i],converted:true};
+      });
+      if(actionPhase!=='result'&&s.phase==='result'&&s.battle?.defenderSeat===0&&!s.battle.won&&s.battle.finalHP?.[1]>0)log.holds=(log.holds||0)+1;
+      if(behind)log.chaseRound=actionRound;
+      if(log.chaseRound===actionRound&&actionTurn===0){
+        const mine=total(s,0);
+        if(s.players.every((_,i)=>i===0||total(s,i)<mine)){log.comebacks=(log.comebacks||0)+1;delete log.chaseRound;}
+        if(s.turn!==0||s.phase==='over')delete log.chaseRound;
+      }
+      if(log.goalRound!=null&&s.turn===0&&actionTurn!==0&&s.phase!=='over')log.waitTurns=(log.waitTurns||0)+1;
+      if(log.goalRound==null&&total(s,0)>=s.target)log.goalRound=s.round;
+    }
     if(stats)observeStoryMedals(s,stats,effect);
     if(evo&&s.teams)for(const p of s.players){delete p.evoOpeningBook;delete p.explicitOpening;}
     armClock(s,now,true);
@@ -2661,8 +2692,10 @@ function createCepter(edition="ps2"){
   const deckPlans=new WeakMap();
   const battleCombos=begins?combo.beginsCombos(cards,canEquip):edition==='saga'?combo.sagaCombos(cards,canEquip):revolt?combo.revoltCombos.map(({cards,hint})=>({groups:cards.map(n=>[n]),hint})):null;
   const deckRecipes=battleCombos?[...combo.recipes,...battleCombos.map(({groups})=>groups)]:combo.recipes;
+  function voyageRules(){return typeof module==='undefined'?NewWorld:require('./cept-new-world');}
   function ai(s){
-    const seat=actor(s),p=s.players[seat],skill=isComputer(s,seat)?(s.aiLevel||0):0;
+    const seat=actor(s),p=s.players[seat];
+    const skill=isComputer(s,seat)?(s.aiLevel||0):0;
     const visibleBook=p.template||p.hand;
     let groups=deckPlans.get(visibleBook);
     if(!groups){const names=visibleBook.map(id=>key(cards[id]));groups=deckRecipes.filter(g=>combo.matches(g,names));if(p.template)deckPlans.set(p.template,groups);}
@@ -3142,7 +3175,7 @@ function createCepter(edition="ps2"){
       }
     }
     let best,bestScore=-Infinity;
-    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const n=score(a)+bias+Math.random();if(n>bestScore){best=a;bestScore=n;}}
+    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const n=baseScore+bias+tactic+Math.random();if(n>bestScore){best=a;bestScore=n;}}
     return best;
   }
   const byKey=new Map(cards.flatMap((c,id)=>c.catalog&&!c.catalogOnly?[[key(c),id]]:[]));

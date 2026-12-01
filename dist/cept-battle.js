@@ -627,6 +627,20 @@ function renderBattle(center,state){
     const title=involved&&!draw?(victory?'승리':'패배')+' · '+outcome:outcome;
     const kind=draw?'draw':b.won?'conquest':'defended';
     status.prepend(el('strong',title,'battle-outcome '+kind));
+    if(state.newVoyage&&b.strikes.length){
+      const recap=el('details',null,'voyage-battle-recap');
+      recap.append(el('summary','공방 기록 · '+b.strikes.length+'회'));
+      const steps=el('ol');
+      b.strikes.forEach((strike,j)=>{
+        const target=1-strike.side,prior=plan.strikes[j].before;
+        const name=C.cards[strike.form??ids[strike.side]].name;
+        const effect={block:'무효화',reflect:'반사',miss:'회피',heal:'회복'}[strike.effect]||(strike.critical?'강타':'공격');
+        const reflected=strike.effect==='reflect'?' · 공격자 HP '+prior[strike.side]+' → '+strike.hp[strike.side]:'';
+        const step=el('li',(strike.side?'수비측 ':'침략측 ')+name+' · '+effect+' · 상대 HP '+prior[target]+' → '+strike.hp[target]+reflected);
+        const meter=document.createElement('meter');meter.min=0;meter.max=Math.max(1,b.startHP[target],prior[target],strike.hp[target]);meter.value=Math.max(0,strike.hp[target]);meter.setAttribute('aria-label','타격 후 상대 체력');step.append(meter);steps.append(step);
+      });
+      recap.append(steps);status.append(recap);
+    }
     fighters.forEach((f,i)=>{
       const sideWon=i===(b.won||empty?0:1);
       f.side.prepend(el('span',draw?'격파':sideWon?'승리':'패배','duel-verdict '+(sideWon&&!draw?'won':'')));

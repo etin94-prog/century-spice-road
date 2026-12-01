@@ -1,7 +1,7 @@
 
 'use strict';
 const $=k=>document.getElementById(k);
-const C=Cepter,colors=['#fa9c80','#85c9ff','#e3c367','#a9d6a4'],storage='cept-local-v1'+(C.edition==='ps2'?'':'-'+C.edition);
+const C=Cepter,colors=['#fa9c80','#85c9ff','#e3c367','#a9d6a4'],storage=typeof NewWorld!=='undefined'?'cept-new-match-'+C.edition:'cept-local-v1'+(C.edition==='ps2'?'':'-'+C.edition);
 if(C.edition==='revolt'){
   const rules=document.querySelectorAll('#matchRules p');
   rules[0].textContent='턴 시작에 마력을 받고 카드 한 장을 뽑습니다. 주문 한 장이나 크리처 비술 하나를 쓴 뒤 주사위를 굴립니다. 손패가 6장을 넘으면 턴이 끝날 때 버립니다.';
@@ -1272,7 +1272,7 @@ function turnCue(label,seat){
   // Windows read during the last turn give way to the new one.
   clearReading();
   const other=seat!=null,cue=el('div',null,'turn-cue'+(other?' other':''));cue.setAttribute('aria-hidden','true');
-  cue.append(el('small','TurnStart'),el('i',s.round+'라운드'),el('b',label));
+  cue.append(el('small',s.newVoyage&&s.round===1&&!s.lastMove?'목표 '+s.target+'G':'TurnStart'),el('i',s.round+'라운드'),el('b',label));
   if(other)cue.style.setProperty('--seat',colors[seat]);
   const stay=fastPlay?1200:paced(1300);cue.style.animationDuration=stay+'ms';
   // The plate starts to fade at 78% of its time; a draw shown by another cepter enters then.
@@ -1288,7 +1288,7 @@ function presentIntro(){
   if(introSeen===s||pending)return;
   introSeen=s;
   document.querySelector('.match-intro')?.remove();
-  if(s.round!==1||s.lastMove||s.log.length||s.phase==='over'||s.battle)return;
+  if(s.newVoyage||s.round!==1||s.lastMove||s.log.length||s.phase==='over'||s.battle)return;
   // Read first: a plate already up for the first turn steps aside.
   document.querySelector('.turn-cue:not(.other)')?.remove();turnCueUntil=0;
   const intro=el('div',null,'match-intro');intro.setAttribute('role','status');
@@ -1863,9 +1863,15 @@ function render(){
   const i=C.actor(s),p=s.players[i],over=s.phase==='over',local=!C.isComputer(s,i)&&!pending&&!over&&(!room||room.seat===i&&!room.busy);
   $('mapViews').hidden=!!s.battle;
   $('mapName').textContent=C.board(s).name;
+  if(s.newVoyage){
+    const {stage,claimed}=s.newVoyage,contract=NewWorld.contracts[stage];
+    const current=Math.min(contract[2],NewWorld.objective(s,0,C.board(s)));
+    $('mapName').textContent+=' · '+contract[0]+' '+(claimed?.[0]?'✓':current+'/'+contract[2]);
+    $('mapName').title=contract[1]+' · +'+NewWorld.reward(stage)+'G';
+  }
   $('round').title=s.shuffleNextRound?'다음 라운드부터 진행 순서가 바뀝니다.':s.turnOrder?.map(seat=>s.players[seat].name).join(' → ')||'';
   $('round').textContent=(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G';
-  $('gameTitle').textContent=$('editionChoice').selectedOptions[0].textContent;
+  $('gameTitle').textContent=s.newVoyage?'NEW 컬드셉트 · '+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent;
   const handSeat=over?null:reader??(local?i:null);
   if(pending||over)handPanel.open=false;
   $('seats').style.setProperty('--seat-count',s.players.length);
@@ -1911,6 +1917,7 @@ function render(){
   if(over){
     if((s.replay?.steps.length||s.replayAvailable)&&typeof replayResult==='function')
       replayResult(controls,s.replay,room?.id);
+    if(s.newVoyage&&typeof newVoyageResult==='function')newVoyageResult(controls,s);
     if(s.campaign&&typeof campaignResult==='function')campaignResult(controls,s);
     if(!room&&s.ps2Story)ps2StoryResult(controls,s);
     const verdict=C.outcome(s);

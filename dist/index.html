@@ -8,6 +8,7 @@ if(/^[a-f0-9]{32}$/.test(id||'')){url.pathname=url.pathname.replace(/[^/]*$/,id.
 <button type="button" role="tab" id="tab-catan" aria-controls="catan" aria-selected="false" tabindex="-1">카탄</button>
 <button type="button" role="tab" id="tab-splendor" aria-controls="splendor" aria-selected="false" tabindex="-1">스플랜더</button>
 <button type="button" role="tab" id="tab-cept" aria-controls="cept" aria-selected="false" tabindex="-1">컬드셉트 2</button>
+<button type="button" role="tab" id="tab-new-cept" aria-controls="new-cept" aria-selected="false" tabindex="-1">NEW 컬드셉트</button>
 <button type="button" role="tab" id="tab-vegas" aria-controls="vegas" aria-selected="false" tabindex="-1">라스베가스</button>
 <button type="button" role="tab" id="tab-worldwide" aria-controls="worldwide" aria-selected="false" tabindex="-1">51 Worldwide Games</button>
 <button type="button" role="tab" id="tab-second" aria-controls="second" aria-selected="false" tabindex="-1">Second 51 Worldwide Games</button>
@@ -34,7 +35,8 @@ if(/^[a-f0-9]{32}$/.test(id||'')){url.pathname=url.pathname.replace(/[^/]*$/,id.
 <a href="splendor.html?mode=orient" style="--art:url(art/guild-2-2.webp)"><div><h2>동방</h2><p>동방 카드로 보너스를 복제하고 개발 카드를 연계하세요.</p></div></a>
 <a href="splendor.html?mode=forts" style="--art:url(art/guild-1-3.webp)"><div><h2>성채</h2><p>성채로 개발 카드를 선점하세요.</p></div></a>
 </nav></section>
-<section role="tabpanel" id="cept" aria-labelledby="tab-cept" hidden><nav aria-label="컬드셉트 대전"><a href="cept.html" style="--art:url(art/fort.webp)"><div><h2>컬드셉트 2 · 셉터 대전</h2><p>듀난과 신전 지도에서 북을 편집하고 영지를 겨루세요. 2~4인.</p></div></a></nav></section>
+<section role="tabpanel" id="new-cept" aria-labelledby="tab-new-cept" hidden><nav aria-label="NEW 컬드셉트 원정"><a href="cept-new.html" style="--art:url(art/cept-battle/land-wind-painted.webp)"><div><h2>등대 군도</h2><p>통합 덱을 선택하고 14장 스토리 원정을 시작하세요.</p></div></a></nav></section>
+<section role="tabpanel" id="cept" aria-labelledby="tab-cept" hidden><nav aria-label="컬드셉트 대전"><a href="cept-new.html" style="--art:url(art/cept-battle/land-wind-painted.webp)"><div><h2>NEW 컬드셉트</h2><p>등대 군도 · 8개 판본의 덱으로 떠나는 14장 원정</p></div></a><a href="cept.html" style="--art:url(art/fort.webp)"><div><h2>컬드셉트 2 · 셉터 대전</h2><p>듀난과 신전 지도에서 북을 편집하고 영지를 겨루세요. 2~4인.</p></div></a></nav></section>
 <section role="tabpanel" id="vegas" aria-labelledby="tab-vegas" hidden><nav aria-label="라스베가스 모드"><a href="vegas.html" style="--art:linear-gradient(120deg,#365a4a,#54422e)"><span>⚄ ⚂</span><div><h2>라스베가스 기본판</h2><p>주사위로 여섯 카지노의 상금을 겨루세요. 2~4인.</p></div></a></nav></section>
 <section role="tabpanel" id="worldwide" aria-labelledby="tab-worldwide" hidden><button type="button" id="walletBar" data-wallet-open aria-haspopup="dialog">내 칩 <b data-wallet-chips></b><span data-wallet-name></span></button><div class="ww-filter"><input type="search" aria-label="게임 번호 또는 제목 검색" placeholder="번호·제목으로 찾기"><select aria-label="장르 선택"></select><output aria-live="polite"></output></div>
 <nav class="ww-list" aria-label="스위치 수록작"></nav><p class="ww-empty" hidden>일치하는 게임이 없습니다.</p>
