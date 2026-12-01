@@ -1609,6 +1609,17 @@ function map(){
       mark.dataset.seat=i;mark.style.setProperty('--color',colors[i]);
       mark.append(figure(i,p.name),el('i',(i+1)+'P'));pawns.append(mark);
     });
+    if(s.newVoyage&&occupants.length>1){
+      pawns.classList.add('shared-land');
+      const badge=el('span',null,'voyage-occupants');
+      badge.setAttribute('aria-hidden','true');
+      for(const seat of occupants){
+        const token=el('b',String(seat+1)+'P');token.style.setProperty('--seat-color',colors[seat]);
+        token.classList.toggle('active',seat===s.turn);badge.append(token);
+      }
+      b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+occupants.map(i=>(i+1)+'P').join(', ')+' 위치');
+      pawns.append(badge);
+    }
     b.append(pawns);built.append(b);
   });
   // The scenery follows the tiles, which are found by their place among the board's children.

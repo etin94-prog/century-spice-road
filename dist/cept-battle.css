@@ -432,3 +432,9 @@
 }
 @keyframes voyage-toss{0%{transform:translate(-22px,-18px) rotateX(-285deg) rotateY(-210deg)}38%{transform:translate(-8px,-25px) rotateX(-140deg) rotateY(-95deg)}62%{transform:translateY(2px) rotateX(-52deg) rotateY(-44deg)}77%{transform:translateY(-5px) rotateX(-22deg) rotateY(-30deg)}100%{transform:rotateX(-16deg) rotateY(-20deg) rotateZ(var(--cant))}}
 @keyframes voyage-read{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+.new-voyage #map .shared-land .pawn i{visibility:hidden}
+.new-voyage #map .tile:has(.shared-land){z-index:4}
+.new-voyage #map .voyage-occupants{position:absolute;left:50%;top:64%;translate:-50% 0;display:flex;gap:var(--label,1px);z-index:9;pointer-events:none;padding:var(--label,1px);border-radius:4px;background:#282224}
+.new-voyage #map .voyage-occupants b{font:800 calc(var(--label,1px)*9)/1.25 system-ui;color:#201c20;background:var(--seat-color);border-radius:2px;padding:0 calc(var(--label,1px)*2)}
+.new-voyage #map .voyage-occupants .active{outline:var(--label,1px) solid white}
