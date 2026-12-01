@@ -1,0 +1,346 @@
+import { games, counts, state, pawn, ai } from "./salon-core.mjs";
+import { tiles } from "./salon-tiles.mjs";
+import { market } from "./salon-market.mjs";
+import { risk } from "./salon-risk.mjs";
+import { cards } from "./salon-cards.mjs";
+const engines = { ...tiles, ...cards, ...market, ...risk };
+const game =
+  games.find(
+    (g) => g[0] === new URLSearchParams(location.search).get("game"),
+  ) ?? games[0];
+const [id, name, en, description, , defaultN] = game,
+  key = "salon-v1-" + id;
+const guides = [
+  "같은 공방에서 한 무늬를 모두 가져오면 나머지는 중앙으로 갑니다. 준비 줄을 완성하면 벽면에 한 장을 붙입니다. 연결된 타일은 점수를 얻고 바닥 타일은 감점됩니다. 가로줄을 완성한 라운드에 끝납니다.",
+  "손패 한 장을 같은 색 원정에 오름차순으로 내거나 버린 뒤 한 장을 뽑습니다. 시작한 원정은 −20점에서 출발하고 투자 카드는 배수를 올립니다. 세 판을 합산합니다.",
+  "네 주사위를 두 쌍으로 나눕니다. 한 턴에 최대 세 봉우리를 오릅니다. 캠프를 확보하기 전에 이동에 실패하면 그 턴의 전진을 잃습니다.",
+  "정원의 빈칸에 놓거나 기존 숫자를 교체합니다. 빈칸을 건너뛰더라도 같은 줄과 열에서 숫자가 증가해야 합니다. 비공개로 뽑은 클로버는 버릴 수 있습니다.",
+  "모두 한 장씩 고른 뒤 작은 카드부터 처리합니다. 내 숫자보다 작은 끝 카드 중 가장 가까운 줄에 붙입니다. 여섯 번째로 들어가면 앞의 다섯 장을 받습니다. 가장 낮으면 받을 줄을 직접 고릅니다.",
+  "신 능력이 없는 기본전입니다. 각자 두 일꾼을 놓고 한 일꾼을 이웃 칸으로 이동한 뒤 그 주변에 건축합니다. 한 층까지만 올라가며 돔은 통과할 수 없습니다.",
+  "전반에는 부동산에 입찰하고 후반에는 동시에 건물을 골라 수표를 받습니다. 패스하면 가장 낮은 매물을 가져가며 입찰액 절반을 올림해 냅니다. 최종 낙찰자는 전액을 냅니다.",
+  "카드와 쌓인 칩을 모두 가져오거나 칩 하나를 내고 넘깁니다. 칩이 없으면 받아야 합니다. 연속된 카드 묶음은 가장 낮은 수만 벌점입니다.",
+  "같은 색 연속 숫자, 같은 숫자 셋, 같은 색, 연속 숫자, 단순 합 순으로 강합니다. 공개된 카드만으로 승리를 입증하면 먼저 선점할 수 있고 동률이면 먼저 완성한 쪽이 얻습니다. 연속 세 돌 또는 총 다섯 돌로 승리합니다.",
+  "카드를 뽑아 최대 세 장인 줄에 놓거나 한 줄을 받습니다. 받은 사람은 그 라운드에서 빠집니다. 가장 많은 세 색은 가점, 다른 색은 감점이며 조커는 유리하게 배분합니다.",
+  "말에는 색·모양·높이·홈 네 속성이 있습니다. 상대에게 놓을 말을 건네고, 받은 사람은 빈칸에 놓습니다. 가로·세로·대각선 네 말이 한 가지 이상의 속성을 공유하면 승리합니다.",
+  "입찰에 더한 지폐는 교체할 수 없습니다. 불명예 경매는 처음 패스한 사람이 카드를 가져가고 다른 참가자가 입찰액을 냅니다. 네 번째 녹색 카드가 나오면 최소 현금 보유자는 모두 탈락합니다.",
+  "같은 수 또는 다음 수를 내고 6 다음에 라마, 라마 다음에 1을 냅니다. 중단하면 남은 서로 다른 숫자만큼 벌점을 받으며 라마는 10점입니다. 40점에 도달하면 종료합니다.",
+  "기본 단판입니다. 내 팔레트에 한 장 내거나, 중앙 규칙을 바꾸거나, 두 행동을 함께 합니다. 턴을 마칠 때 해당 조건에서 앞서야 합니다. 동률은 조건에 쓰인 가장 높은 카드로 비교합니다. 같은 숫자는 보라·남색·파랑·초록·노랑·주황·빨강 순으로 강합니다.",
+  "굴린 주사위 중 한 눈을 모두 확보합니다. 이미 고른 눈은 다시 고를 수 없습니다. 벌레는 5점으로 계산하며 적어도 하나 필요합니다. 상대 맨 위 타일과 정확히 같으면 빼앗을 수 있습니다.",
+  "두 상승 더미와 두 하강 더미를 함께 관리합니다. 턴마다 두 장 이상 내고 보충합니다. 덱이 소진되면 한 장만 내도 됩니다. 정확히 10 차이로 방향을 거슬러 놓을 수 있습니다.",
+  "가장자리에서 중립 또는 내 큐브를 집어 같은 줄의 다른 끝에서 밀어 넣습니다. 상대와 동시에 다섯 개가 이어지면 상대가 이깁니다. 같은 국면 세 번은 무승부로 처리합니다.",
+  "크기별 두 말씩 사용합니다. 손안의 말을 놓거나 내 맨 위 말을 옮깁니다. 작은 말은 어느 색이든 덮을 수 있습니다. 같은 국면 세 번은 무승부로 처리합니다.",
+  "다섯 사원에 들어갑니다. 귀환자끼리 바닥의 보석을 나누고, 단독 귀환하면 유물을 회수합니다. 같은 위험이 두 번 나오면 남은 탐험가는 이번 가방을 잃습니다.",
+  "모바일 턴제 대결입니다. 개수·색·채움·모양을 각각 봤을 때 셋 모두 같거나 셋 모두 달라야 합니다. 맞히면 1점, 실패하면 −1점입니다. 세트가 없으면 세 장을 더 엽니다.",
+];
+const bga = [
+  "azul",
+  "lostcities",
+  "cantstop",
+  "luckynumbers",
+  "sechsnimmt",
+  "santorini",
+  "forsale",
+  "nothanks",
+  "schottentotten",
+  "coloretto",
+  "quarto",
+  "highsociety",
+  "lama",
+  "redsevengame",
+  "heckmeck",
+  "thegame",
+  "quixo",
+  "gobbletgobblers",
+  "incangold",
+  "set",
+];
+const $ = (id) => document.getElementById(id);
+const element = (tag, cls, txt) => {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (txt != null) e.textContent = txt;
+  return e;
+};
+let s;
+try {
+  s = JSON.parse(localStorage.getItem(key));
+} catch {}
+if (!s || s.id !== id || !(counts[id] ?? [defaultN]).includes(s.n))
+  s = state(id, defaultN);
+let timer, selectedGroup;
+document.body.dataset.game = id;
+for (const n of counts[id] ?? [defaultN]) {
+  const option = document.createElement("option");
+  option.value = n;
+  option.textContent = n + "인 · AI " + (n - 1) + "명";
+  $("players").append(option);
+}
+$("players").value = s.n;
+$("title").textContent = $("gameName").textContent = name;
+$("en").textContent = en;
+$("art").src = "art/salon/" + id + ".webp";
+document.title = name + " · 모바일 보드게임";
+$("rule").textContent = guides[games.indexOf(game)];
+$("more").href =
+  "https://boardgamearena.com/gamepanel?game=" + bga[games.indexOf(game)];
+$("help").onclick = () => $("guide").showModal();
+$("restart").onclick = () => $("reset").showModal();
+$("confirm").onclick = () => {
+  clearTimeout(timer);
+  s = state(id, Number($("players").value));
+  selectedGroup = null;
+  render();
+};
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+  } catch {}
+}
+function play(m) {
+  const before = s.p;
+  const privateMove =
+    (id === "six" && m.group === "내 카드") ||
+    (id === "sale" && m.group === "팔 건물") ||
+    id === "inca" ||
+    (id === "schotten" && m.group === "내 카드");
+  s.log.push(
+    pawn(before) +
+      " · " +
+      (privateMove
+        ? "카드 또는 행동 선택"
+        : (m.group === "선택" ? "" : m.group + " · ") + m.label),
+  );
+  m.run();
+  s.log = s.log.slice(-40);
+  selectedGroup = null;
+  cardAudio.cue(tiles[id] ? "knock" : "deal");
+  if (!before) cardAudio.buzz("commit");
+  render();
+}
+function decorate(node, label) {
+  if (id === "set" && /^(산호|비취|자수정) /.test(label)) {
+    const [ink, fill, marks] = label.split(" ");
+    const symbols = element("span", "setSymbols");
+    symbols.setAttribute("aria-hidden", "true");
+    for (const mark of marks) {
+      const shape = element("i", "shape");
+      shape.dataset.form = mark;
+      shape.dataset.fill = fill;
+      symbols.append(shape);
+    }
+    node.dataset.ink = ink;
+    node.replaceChildren(symbols, element("small", "", ink + " · " + fill));
+    node.setAttribute("aria-label", label);
+  }
+  if (id === "quarto" && /^(원|각)·/.test(label)) {
+    const [shape, shade, height, hole] = label.split("·"),
+      piece = element("i", "pawnModel");
+    piece.setAttribute("aria-hidden", "true");
+    piece.dataset.shape = shape;
+    piece.dataset.shade = shade;
+    piece.dataset.height = height;
+    piece.dataset.hole = hole;
+    node.prepend(piece);
+  }
+  if (
+    id === "santorini" &&
+    /층|돔/.test(label) &&
+    node.classList.contains("piece")
+  ) {
+    const model = element("i", "towerModel");
+    model.setAttribute("aria-hidden", "true");
+    const level = label.includes("돔")
+      ? 4
+      : Number(label.match(/(\d)층/)?.[1] ?? 0);
+    for (let j = 0; j < level; j++)
+      model.append(element("i", j === 3 ? "dome" : "tier"));
+    if (label.includes("나") || label.includes("AI"))
+      model.append(
+        element("i", label.includes("나") ? "worker mine" : "worker"),
+      );
+    node.prepend(model);
+  }
+  return node;
+}
+function choose(m, cls = "move") {
+  const b = element("button", cls + " t" + m.tone, m.label);
+  b.onclick = () => play(m);
+  return decorate(b, m.label);
+}
+function results() {
+  const eligible = s.values
+    .map((score, i) => ({ score, i, t: s.tie?.[i] ?? 0 }))
+    .filter((x) => !s.excluded?.[x.i])
+    .sort((a, b) => b.score - a.score || b.t - a.t);
+  const winners = eligible
+    .filter((x) => x.score === eligible[0].score && x.t === eligible[0].t)
+    .map((x) => pawn(x.i));
+  $("turn").textContent =
+    id === "thegame"
+      ? s.reason
+      : winners.length
+        ? winners.join(" · ") + " " + (winners.length > 1 ? "공동 1위" : "승리")
+        : "전원 탈락";
+  $("prompt").textContent = s.reason;
+  $("board").replaceChildren(
+    ...s.values.map((x, i) =>
+      element(
+        "div",
+        "boardgroup",
+        pawn(i) + " · " + x + "점" + (s.excluded?.[i] ? " · 탈락" : ""),
+      ),
+    ),
+  );
+  $("actions").replaceChildren();
+  if (!s.announced) {
+    s.announced = true;
+    cardAudio.result(
+      id === "thegame"
+        ? s.values[0]
+          ? "win"
+          : "loss"
+        : winners.includes("나")
+          ? winners.length > 1
+            ? "draw"
+            : "win"
+          : "loss",
+    );
+  }
+  save();
+}
+function render() {
+  clearTimeout(timer);
+  const v = s.done ? null : engines[id](s);
+  save();
+  $("round").textContent = [
+    "azul",
+    "lost",
+    "six",
+    "sale",
+    "society",
+    "coloretto",
+    "lama",
+    "inca",
+  ].includes(id)
+    ? "라운드 " + s.round
+    : s.n + "인 대국";
+  $("seats").replaceChildren(
+    ...Array.from({ length: s.n }, (_, i) =>
+      element(
+        "span",
+        "seat" + (!s.done && s.p === i ? " active" : ""),
+        pawn(i),
+      ),
+    ),
+  );
+  $("record").replaceChildren(
+    ...s.log
+      .slice(-10)
+      .reverse()
+      .map((l) => element("li", "", l)),
+  );
+  if (s.done) {
+    results();
+    return;
+  }
+  $("turn").textContent = pawn(s.p) + "의 차례";
+  $("prompt").textContent = s.p ? "상대가 수를 고르고 있습니다." : v.prompt;
+  const groups = Object.groupBy
+    ? Object.groupBy(v.moves, (m) => m.group)
+    : v.moves.reduce((o, m) => {
+        (o[m.group] ??= []).push(m);
+        return o;
+      }, {});
+  const names = Object.keys(groups);
+  if (!names.includes(selectedGroup)) selectedGroup = names[0];
+  const actions = $("actions");
+  actions.replaceChildren();
+  const multi = names.length > 3 && !(id === "azul" && !s.pick);
+  if (multi) {
+    let nav = element("div", "tabs");
+    names.forEach((k) => {
+      const b = element("button", "groupTab", k);
+      b.setAttribute("aria-pressed", String(k === selectedGroup));
+      b.onclick = () => {
+        selectedGroup = k;
+        render();
+      };
+      nav.append(b);
+    });
+    actions.append(nav);
+  }
+  const direct = new Set(),
+    board = $("board");
+  board.replaceChildren();
+  for (const g of v.groups) {
+    if (s.p && ["내 패", "내 카드", "선택한 카드"].includes(g.label)) continue;
+    const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
+    box.append(element("h3", "", g.label));
+    box.dataset.label = g.label;
+    const row = element("div", g.cols ? "grid" : "row");
+    if (g.cols) row.style.setProperty("--n", g.cols);
+    g.items.forEach(({ v: label, t }, i) => {
+      const coord =
+        String.fromCharCode(65 + (i % g.cols)) + (1 + Math.floor(i / g.cols));
+      const candidates =
+        !s.p &&
+        g.cols &&
+        (!["azul", "lucky"].includes(id) ||
+          (id === "lucky" && g.label.startsWith("나")))
+          ? v.moves.filter(
+              (m) =>
+                (!multi || m.group === selectedGroup) &&
+                (m.label === coord || m.label.startsWith(coord + " ")),
+            )
+          : [];
+      if (!s.p && id === "azul") {
+        const source = v.moves.find((m) => m.group === g.label && m.tone === t);
+        const line =
+          s.pick && g.label === "나 · 준비 줄"
+            ? v.moves.find((m) => m.label === i + 1 + "단에 놓기")
+            : null;
+        if (source || line) candidates.push(source || line);
+      }
+      if (candidates.length === 1) {
+        const m = candidates[0],
+          b = choose(m, "piece");
+        b.textContent = label === "·" ? coord : label;
+        b.title = m.group + " " + m.label;
+        b.setAttribute("aria-label", b.title);
+        row.append(decorate(b, label));
+        direct.add(m);
+      } else row.append(decorate(element("span", "piece t" + t, label), label));
+    });
+    if (g.cols && !g.label.startsWith("AI")) box.classList.add("changed");
+    box.append(row);
+    board.append(box);
+  }
+  if (s.p) {
+    actions.replaceChildren();
+    timer = setTimeout(() => play(ai(v.moves)), 480);
+    return;
+  }
+  for (const k of multi ? [selectedGroup] : names) {
+    const moves = groups[k].filter((m) => !direct.has(m));
+    if (!moves.length) continue;
+    const box = element("section", "movegroup");
+    box.append(element("h3", "", k));
+    const row = element("div", "choices");
+    row.append(...moves.map((m) => choose(m)));
+    box.append(row);
+    actions.append(box);
+  }
+  const reversible = { azul: "pick", quixo: "from", schotten: "card" }[id];
+  if (reversible && s[reversible] != null) {
+    const cancel = element("button", "", "다시 선택");
+    cancel.onclick = () => {
+      s[reversible] = null;
+      selectedGroup = null;
+      render();
+    };
+    actions.append(cancel);
+  }
+  if (!actions.children.length && !direct.size)
+    throw Error("No available action " + id);
+}
+render();

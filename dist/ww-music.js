@@ -50,7 +50,8 @@ const worldwideMusic = (() => {
   const combo=room?(room[12]==='e'?({c012:'12',c013:'13',c123:'123'})[room.slice(8,12)]:null):q.get('combo');
   const newWorld=room?room.startsWith('ce000003'):q.get('edition')==='3';
   const expedition={'12':58,'13':59,'123':60};
-  const id=route==='world-table.html'?Number(q.get('game')):route==='blackjack.html'?22:
+  const salonScores={azul:55,lost:54,stop:31,lucky:40,six:13,santorini:56,sale:23,thanks:12,schotten:17,coloretto:10,quarto:6,society:55,lama:25,red:38,worms:4,thegame:18,quixo:11,gobble:1,inca:57,set:48};
+  const id=route==='salon.html'?salonScores[q.get('game')]:route==='world-table.html'?Number(q.get('game')):route==='blackjack.html'?22:
     route==='card-table.html'?(q.get('game')==='hula'?52:23):route==='tichu.html'?53:
     route==='spice.html'?54:route==='splendor.html'?55:route==='expedition.html'?
     expedition[combo]||(newWorld?57:56):0;

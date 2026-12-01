@@ -1,0 +1,420 @@
+import {
+  seq,
+  shuffle,
+  sum,
+  uniq,
+  pawn,
+  tile,
+  next,
+  finish,
+  screen,
+} from "./salon-core.mjs";
+const dice = (n) => seq(n).map(() => 1 + Math.floor(Math.random() * 6));
+const seats = (s, f) => seq(s.n).map(f);
+function stop(s) {
+  if (!s.tracks) {
+    s.tracks = seats(s, () => Array(13).fill(0));
+    s.closed = {};
+    s.temp = {};
+  }
+  const v = screen(
+      s.dice
+        ? "두 주사위의 합으로 등반하세요."
+        : "계속 굴리거나 현재 위치를 확보하세요.",
+    ),
+    a = s.tracks[s.p],
+    height = (x) => 13 - 2 * Math.abs(7 - x);
+  seq(11, 2).forEach((x) =>
+    v.show(
+      x +
+        " 봉우리" +
+        (s.closed[x] != null ? " · " + pawn(s.closed[x]) + " 정복" : ""),
+      s.tracks.map((a, p) =>
+        tile(
+          pawn(p) +
+            " " +
+            (p === s.p ? (s.temp[x] ?? a[x]) : a[x]) +
+            "/" +
+            height(x),
+          p ? 2 : 0,
+        ),
+      ),
+    ),
+  );
+  function options(d) {
+    let choices = new Map();
+    for (const [j, k, l] of [
+      [1, 2, 3],
+      [2, 1, 3],
+      [3, 1, 2],
+    ]) {
+      const pair = [d[0] + d[j], d[k] + d[l]];
+      for (const order of [pair, [...pair].reverse()]) {
+        let temp = { ...s.temp },
+          used = [];
+        for (const x of order) {
+          if (
+            s.closed[x] != null ||
+            (temp[x] == null && Object.keys(temp).length === 3) ||
+            (temp[x] ?? a[x]) >= height(x)
+          )
+            continue;
+          temp[x] = (temp[x] ?? a[x]) + 1;
+          used.push(x);
+        }
+        if (used.length)
+          choices.set(used.sort((a, b) => a - b).join(" + "), temp);
+      }
+    }
+    return choices;
+  }
+  if (s.dice) {
+    v.show(
+      "주사위",
+      s.dice.map((n) => tile(n, 1)),
+    );
+    for (const [label, temp] of options(s.dice))
+      v.act(
+        label,
+        () => {
+          s.temp = temp;
+          delete s.dice;
+        },
+        sum(Object.keys(temp).map((k) => ((temp[k] - a[k]) / height(+k)) * 5)),
+        "이동",
+      );
+  } else {
+    v.act(
+      "주사위 굴리기",
+      () => {
+        s.dice = dice(4);
+        if (!options(s.dice).size) {
+          s.log.push(pawn(s.p) + " 등반 실패");
+          s.temp = {};
+          delete s.dice;
+          next(s);
+        }
+      },
+      2,
+    );
+    if (Object.keys(s.temp).length)
+      v.act(
+        "캠프 확보",
+        () => {
+          for (const [x, n] of Object.entries(s.temp)) {
+            a[x] = n;
+            if (n === height(+x)) s.closed[x] = s.p;
+          }
+          s.temp = {};
+          if (Object.values(s.closed).filter((p) => p === s.p).length === 3)
+            finish(
+              s,
+              seats(
+                s,
+                (p) => Object.values(s.closed).filter((x) => x === p).length,
+              ),
+              "세 봉우리 정복",
+            );
+          else next(s);
+        },
+        Object.entries(s.temp).some(([x, n]) => n === height(+x))
+          ? 8
+          : sum(Object.keys(s.temp).map((k) => s.temp[k] - a[k])) * 0.4,
+      );
+  }
+  return v;
+}
+function worms(s) {
+  if (!s.grill) {
+    s.grill = seq(16, 21);
+    s.stacks = seats(s, () => []);
+    s.held = [];
+    s.roll = dice(8);
+  }
+  const a = s.stacks[s.p],
+    total = sum(s.held.map((x) => (x === 6 ? 5 : x))),
+    v = screen("같은 눈을 모두 모으세요. 벌레가 있어야 타일을 받습니다.");
+  v.show(
+    "그릴",
+    s.grill.map((x) => tile(x, 1)),
+  );
+  s.stacks.forEach((a, p) =>
+    v.show(
+      pawn(p) + " · 쌓은 타일",
+      a.map((x) => tile(x, 2)),
+    ),
+  );
+  v.show(
+    "확보 · " + total,
+    s.held.map((x) => tile(x === 6 ? "벌레" : x, 5)),
+  );
+  function end(bust) {
+    if (bust) {
+      const last = a.pop();
+      if (last) s.grill.push(last);
+      const hi = Math.max(...s.grill);
+      if (hi !== last && s.grill.length) s.grill.splice(s.grill.indexOf(hi), 1);
+    }
+    s.grill.sort((a, b) => a - b);
+    s.held = [];
+    s.roll = dice(8);
+    if (!s.grill.length) {
+      finish(
+        s,
+        s.stacks.map((a) => sum(a.map((x) => 1 + Math.floor((x - 21) / 4)))),
+        "벌레 수 합산",
+      );
+      s.tie = s.stacks.map((a) => Math.max(0, ...a));
+    } else next(s);
+  }
+  if (s.roll) {
+    v.show(
+      "주사위",
+      s.roll.map((x) => tile(x === 6 ? "벌레" : x, 1)),
+    );
+    for (const x of uniq(s.roll).filter((x) => !s.held.includes(x))) {
+      const taken = s.roll.filter((n) => n === x);
+      v.act(
+        (x === 6 ? "벌레" : x) + " ×" + taken.length,
+        () => {
+          s.held.push(...taken);
+          s.roll = null;
+        },
+        taken.length * (x === 6 ? 5 : x) + (x === 6 ? 4 : 0),
+        "확보",
+      );
+    }
+  } else {
+    const victim = s.stacks.findIndex(
+        (z, p) => p !== s.p && z.at(-1) === total,
+      ),
+      value = Math.max(0, ...s.grill.filter((x) => x <= total));
+    if (s.held.includes(6) && (victim >= 0 || value))
+      v.act(
+        victim >= 0 ? "상대 타일 " + total : "타일 " + value + " 받기",
+        () => {
+          a.push(
+            victim >= 0
+              ? s.stacks[victim].pop()
+              : s.grill.splice(s.grill.indexOf(value), 1)[0],
+          );
+          end(false);
+        },
+        10,
+      );
+    if (s.held.length < 8)
+      v.act(
+        "나머지 굴리기",
+        () => {
+          s.roll = dice(8 - s.held.length);
+          if (s.roll.every((x) => s.held.includes(x))) end(true);
+        },
+        2,
+      );
+    if (!v.moves.length) v.act("실패 처리", () => end(true));
+  }
+  return v;
+}
+function inca(s) {
+  const start = () => {
+    s.deck = shuffle([...s.base, ...s.relics]);
+    s.active = seq(s.n);
+    s.bag = seats(s, () => 0);
+    s.path = [];
+    s.loose = 0;
+    s.decisions = {};
+    s.p = 0;
+    reveal();
+  };
+  function close() {
+    s.relics = s.relics.filter((x) => !s.path.includes(x));
+    if (s.round === 5) finish(s, s.bank, "다섯 사원에서 가져온 보석");
+    else {
+      s.round++;
+      s.relics.push("유물" + s.round);
+      start();
+    }
+  }
+  function reveal() {
+    let x = s.deck.pop();
+    if (x === undefined) {
+      close();
+      return;
+    }
+    if (typeof x === "number") {
+      let each = Math.floor(x / s.active.length);
+      s.active.forEach((p) => (s.bag[p] += each));
+      s.loose += x % s.active.length;
+    } else if (!x.startsWith("유물") && s.path.includes(x)) {
+      s.base.splice(s.base.indexOf(x), 1);
+      s.log.push(x + " 재등장 · 원정 종료");
+      close();
+      return;
+    }
+    s.path.push(x);
+  }
+  if (!s.base) {
+    s.base = [
+      1,
+      2,
+      3,
+      4,
+      5,
+      5,
+      7,
+      7,
+      9,
+      11,
+      11,
+      13,
+      14,
+      15,
+      17,
+      ...Array.from({ length: 3 }, () => [
+        "뱀",
+        "불",
+        "낙석",
+        "거미",
+        "미라",
+      ]).flat(),
+    ];
+    s.bank = seats(s, () => 0);
+    s.relics = ["유물1"];
+    s.claimed = 0;
+    start();
+  }
+  const v = screen("동시에 결정합니다. 귀환하면 확보한 보석을 보관합니다.");
+  v.show(
+    "사원 통로",
+    s.path.map((x) => tile(x, typeof x === "number" ? 1 : 2)),
+  );
+  v.show("바닥의 보석", [tile(s.loose, 1)]);
+  v.show(
+    "원정대",
+    s.bank.map((n, p) =>
+      tile(
+        pawn(p) + " " + n + "점 · 가방 " + s.bag[p],
+        s.active.includes(p) ? 5 : 7,
+      ),
+    ),
+  );
+  for (const leave of [false, true])
+    v.act(
+      leave ? "귀환하기" : "탐험 계속",
+      () => {
+        s.decisions[s.p] = leave;
+        let more = s.active.find((p) => s.decisions[p] === undefined);
+        if (more != null) {
+          s.p = more;
+          return;
+        }
+        const left = s.active.filter((p) => s.decisions[p]);
+        if (left.length) {
+          left.forEach((p) => {
+            s.bank[p] += s.bag[p] + Math.floor(s.loose / left.length);
+            s.bag[p] = 0;
+          });
+          s.loose %= left.length;
+          if (left.length === 1) {
+            const relics = s.path.filter((x) => String(x).startsWith("유물"));
+            for (const r of relics) {
+              s.bank[left[0]] += s.claimed++ < 3 ? 5 : 10;
+              s.relics = s.relics.filter((x) => x !== r);
+              s.path = s.path.filter((x) => x !== r);
+            }
+          }
+        }
+        s.active = s.active.filter((p) => !s.decisions[p]);
+        s.decisions = {};
+        if (!s.active.length) close();
+        else {
+          s.p = s.active[0];
+          reveal();
+        }
+      },
+      leave
+        ? (s.bag[s.p] + s.loose) *
+            s.path.filter((x) => typeof x === "string").length *
+            0.09
+        : 2,
+    );
+  return v;
+}
+const props = (x) => seq(4).map((i) => Math.floor(x / 3 ** i) % 3);
+const setOk = (a) =>
+  seq(4).every((i) => uniq(a.map((x) => props(x)[i])).length !== 2);
+const shape = ["◆", "●", "≈"],
+  fill = ["윤곽", "줄무늬", "채움"],
+  inks = ["산호", "비취", "자수정"];
+const describe = (x) => {
+  let [n, c, f, k] = props(x);
+  return inks[c] + " " + fill[f] + " " + shape[k].repeat(n + 1);
+};
+function sets(s) {
+  if (!s.table) {
+    s.deck = shuffle(seq(81));
+    s.table = s.deck.splice(-12);
+    s.score = [0, 0];
+    s.pick = [];
+  }
+  const v = screen(
+      "세 장의 개수·색·채움·모양이 각각 모두 같거나 모두 달라야 합니다.",
+    ),
+    a = s.table;
+  let match;
+  outer: for (let i = 0; i < a.length; i++)
+    for (let j = i + 1; j < a.length; j++)
+      for (let k = j + 1; k < a.length; k++)
+        if (setOk([a[i], a[j], a[k]])) {
+          match = [a[i], a[j], a[k]];
+          break outer;
+        }
+  if (!match) {
+    if (s.deck.length)
+      v.act("카드 3장 추가", () => {
+        a.push(...s.deck.splice(-3));
+      });
+    else finish(s, s.score, "남은 세트가 없습니다");
+    return v;
+  }
+  a.forEach((x) => {
+    if (s.pick.includes(x)) return;
+    v.act(
+      describe(x),
+      () => {
+        s.pick.push(x);
+        if (s.pick.length === 3) {
+          if (setOk(s.pick)) {
+            s.score[s.p]++;
+            s.table = a.filter((x) => !s.pick.includes(x));
+            if (a.length <= 12) s.table.push(...s.deck.splice(-3));
+          } else s.score[s.p]--;
+          s.pick = [];
+          next(s);
+        }
+      },
+      match.includes(x) ? 5 : 0,
+      "테이블",
+      [2, 5, 6][props(x)[1]],
+    );
+  });
+  if (s.pick.length) {
+    v.show(
+      "선택한 카드",
+      s.pick.map((x) => tile(describe(x))),
+    );
+    v.act(
+      "선택 취소",
+      () => {
+        s.pick = [];
+      },
+      -10,
+    );
+  }
+  v.show(
+    "점수",
+    s.score.map((x, p) => tile(pawn(p) + " " + x)),
+  );
+  return v;
+}
+export const risk = { stop, worms, inca, set: sets };
