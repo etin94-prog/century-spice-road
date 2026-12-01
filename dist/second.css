@@ -60,3 +60,76 @@ body{--atelier:#7a5d39;--ink:#113630}body[data-genre="1"]{--ink:#4b2630;--atelie
 .board .territory-0{background:#9cd3cc}.board .territory-1{background:#efb091}.board .recent-wall.east{border-right-color:#ffe34a}.board .recent-wall.west{border-left-color:#ffe34a}.board .recent-wall.south{border-bottom-color:#ffe34a}.board .recent-wall.north{border-top-color:#ffe34a}
 
 .cell.blocks-move{outline:3px dashed #ae3e1f;outline-offset:-3px}
+/* One camera and light direction for the playable table. The board and its native
+   buttons share the same projection so browser hit testing follows each square. */
+body{background:#161b18}
+main{
+  background:linear-gradient(180deg,#1019219e 0,#101b1c35 18%,transparent 39%,#10292315 78%,#11171363),url(art/second/salon-table.webp) center center/cover;
+  max-width:1440px;
+}
+main>header,main>.meta,main>footer{color:#fff4d8;text-shadow:0 1px 4px #081311}
+main>header{background:linear-gradient(90deg,#112724e8,#192d29b3);border-bottom:1px solid #bba06b9c;border-radius:8px;padding:4px 7px}
+.layout{align-items:center}
+.layout>aside{background:linear-gradient(125deg,#122825f0,#0b201ef5);border-color:#c5a36677;box-shadow:inset 0 1px #fff4c51a,0 5px 12px #030e0c66}
+.tray{
+  position:relative;isolation:isolate;min-height:clamp(185px,57dvh,535px);
+  padding:clamp(10px,2vmin,20px);border:0;border-radius:15px;
+  background:radial-gradient(ellipse at 50% 75%,#00181140,transparent 68%);
+  box-shadow:none;
+}
+.tray:not(.enlarged)>.board{
+  --pitch:27deg;transform:perspective(850px) rotateX(var(--pitch));transform-origin:50% 55%;
+  border-radius:6px;border:3px solid #956e48;
+  box-shadow:0 1px #f0cb88,0 3px #62442b,0 5px #765439,0 8px #523620,0 11px #39281c,1px 13px #231e15,4px 19px 13px #071a14aa,7px 26px 22px #0b21195c;
+}
+.tray:not(.enlarged)>.board:is(.g19,.g20,.g28,.g27){--pitch:19deg}
+.tray:not(.enlarged)>.board:is(.g43,.g45,.g46,.g47,.g48,.g49,.g50,.g51){--pitch:18deg}
+.board .cell>.sculpt,.board .cell>.stone.sculpt{
+  height:108%;top:-8%;filter:drop-shadow(1px 3px 1px #39271980);
+}
+.tray:not(.enlarged)>.cards{perspective:900px;padding:5px 2px 12px}
+.cards>.playing{
+  transform:rotateY(-5deg) rotateX(8deg);transform-origin:50% 85%;
+  filter:drop-shadow(2px 6px 3px #09191077);
+}
+.cards>.playing:nth-child(3n+1){transform:rotateY(6deg) rotateX(8deg)}
+.cards>.playing:not(.black-tile):not(.white-tile){
+  box-shadow:inset 0 1px #fff6dc,0 1px #f6deb0,0 2px #986e48,0 3px #debd88,0 4px #705132,1px 7px 5px #0a1e1766;
+}
+.cards>.playing.legal:active{transform:translateY(-3px) rotateX(2deg)}
+#surface.memory-table,#surface.equation-table{column-gap:6px;row-gap:8px}
+.heap-choice{background:linear-gradient(145deg,#755539e8,#352820ef),url(art/worldwide/table/walnut.webp) center/cover;border:1px solid #b99b63;box-shadow:inset 0 1px #f2da995c,0 3px #53391f,0 6px #352819,2px 11px 9px #13231a91}
+.heap-choice strong .sculpt{filter:drop-shadow(1px 3px 1px #251c15aa)}
+.sim-table,.instrument:has(.glass),.instrument:has(.shore){background:linear-gradient(140deg,#224739e8,#192f27dd);border:2px solid #b09360;border-radius:12px;box-shadow:0 3px #56412c,0 6px #36291a,3px 13px 9px #14271c99}
+.sim-table{transform:perspective(800px) rotateX(12deg)}
+.instrument:has(.glass),.instrument:has(.shore){padding:8px 12px}
+.sim-vertex{background:radial-gradient(at 32% 20%,#8d7046,#51402c 55%,#34291d);border-color:#d9ba83;box-shadow:inset 0 1px #ffedc2a6,0 3px #241d16,2px 6px 4px #101d165c}
+.tray.enlarged{background:#29483f;border:1px solid #927554}
+@media(orientation:landscape) and (max-height:520px){main>header{padding-block:1px}.tray{min-height:clamp(170px,61dvh,305px)}.layout{grid-template-columns:minmax(0,1.65fr) minmax(185px,.75fr)}}
+@media(orientation:portrait){html:not(.card-landscape) .tray:not(.enlarged)>.board{--pitch:19deg}html:not(.card-landscape) main{background-position:45% center}}
+
+.sculpt:is(.lacquer-0,.lacquer-1,.lacquer-2,.lacquer-3),.cell .stone.sculpt:is(.lacquer-0,.lacquer-1,.lacquer-2,.lacquer-3){background-image:url(art/second/lacquer-pieces.webp);background-size:200% 200%;background-position:var(--lacquer-x,0%) var(--lacquer-y,0%);background-repeat:no-repeat}
+.lacquer-1,.lacquer-3{--lacquer-x:100%}.lacquer-2,.lacquer-3{--lacquer-y:100%}
+.tray:not(.enlarged)>.board:is(.g1,.g2,.g21,.g22,.g23,.g24,.g25,.g26,.g31,.g32,.g33,.g34){--pitch:35deg;transform:perspective(660px) rotateX(var(--pitch)) scale(1.045)}
+.tray:not(.enlarged) #surface:is(.memory-table,.equation-table)>.playing{min-height:48px;transform:none}
+@media(orientation:landscape){main{background-size:cover,100% 100%}}
+
+.sculpt.atelier-relief,.cell .stone.atelier-relief,.cell .tower.atelier-relief{
+ background:transparent url(art/second/atelier-pieces.webp) var(--relief-x) var(--relief-y)/400% 400% no-repeat;
+ filter:drop-shadow(1px 2px 1px #20190fa6);box-shadow:none;border:0;
+}
+.cell .tower.atelier-relief{height:var(--height);width:72%;left:14%;bottom:0;pointer-events:none}
+.cell.inlaid-letter{color:#40270d;text-shadow:0 1px #fff7c1,1px -1px #a77c42;background:linear-gradient(145deg,#e5c99a88,#bc956566),url(art/worldwide/table/walnut.webp) center/160px}
+.cell.inked-square{box-shadow:inset 0 2px 4px #1b120e99,inset 0 -1px #e5c794}
+.bingo-board .marker,.rock-stand,.spindle,.beam .pan,.shore,.sequence .bulb{filter:drop-shadow(1px 3px 2px #14251d77)}
+.board .cell.domino-half{box-shadow:inset 1px 2px #f7e5ad99,inset -2px -3px #4b351c80,0 2px #60472c}
+.cards .playing small{letter-spacing:.025em}
+
+.cut-gem,.coin-relief{position:absolute;pointer-events:none;inset:1px;background:transparent url(art/second/atelier-pieces.webp) var(--relief-x) var(--relief-y)/400% 400% no-repeat;filter:drop-shadow(1px 2px 1px #31251480);z-index:-1}
+.board .cell:has(.cut-gem),.board .cell:has(.coin-relief){isolation:isolate;text-shadow:0 1px 2px #fff7da,0 -1px 2px #fff7da}
+.board .cell:has(.cut-gem)::after{z-index:1}
+
+.board .cut-gem{filter:hue-rotate(var(--shift)) drop-shadow(1px 2px 1px #31251480)}
+.board:is(.g41,.g42) .cell[data-gem]::before{position:absolute;left:0;bottom:0;z-index:1;width:1.15em;height:1.15em;font-size:11px;line-height:1;background:#24332dd9;color:white;box-shadow:none}
+
+@property --fill{syntax:'<percentage>';inherits:true;initial-value:0%}

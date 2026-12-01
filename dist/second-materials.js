@@ -1,8 +1,13 @@
 // Supplemental views keep all input on the same native buttons as the board.
 const make=(tag,cls,text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
 function miniature(index, className=''){
- const el=make('i','sculpt '+className);el.setAttribute('aria-hidden','true');
+ const el=make('i','sculpt '+className);
+ const relief=({4:0,5:2,6:8,7:7,8:4,9:5,11:6,12:1,14:11,15:14,16:15})[index];
+ if(relief!==undefined)setRelief(el,relief);el.setAttribute('aria-hidden','true');if(index<4)el.classList.add('lacquer-'+index);
  el.style.setProperty('--sx',(index%6)*20+'%');el.style.setProperty('--sy',Math.floor(index/6)*50+'%');return el;
+}
+function setRelief(el,index){
+ el.classList.add('atelier-relief');el.style.setProperty('--relief-x',(index%4)*100/3+'%');el.style.setProperty('--relief-y',Math.floor(index/4)*100/3+'%');
 }
 function sculptedCell(el,index,extra=''){
  el.replaceChildren(miniature(index,extra));el.classList.add('sculpt-cell');
@@ -33,6 +38,16 @@ export function decorate(s,area){
  for(const [a,b,p] of s.dominoes||[]){const vertical=Math.abs(a-b)===s.n;for(const i of [a,b]){
  const el=cells[i];el.classList.add('domino-half',p?'dark-pair':'light-pair',vertical?(i===Math.min(a,b)?'join-down':'join-up'):(i===Math.min(a,b)?'join-right':'join-left'));
  } }}
+ if(s.id===41||s.id===42){
+  cells.forEach((el,i)=>{const v=s.b[i];if(v<0)return;
+   const gem=make('i','cut-gem','');gem.setAttribute('aria-hidden','true');setRelief(gem,[0,1,1,2][v]);gem.style.setProperty('--shift',[0,-75,0,-58][v]+'deg');el.prepend(gem);
+  });
+ }
+ if(s.id===47){cells.forEach(el=>{const coin=make('i','coin-relief','');coin.setAttribute('aria-hidden','true');setRelief(coin,12);el.prepend(coin);});}
+ if(s.id===29||s.id===28){
+  cells.forEach((el,i)=>{if(s.b[i])el.classList.add('inlaid-letter');});
+ }
+ if(s.id===46)cells.forEach((el,i)=>{if(s.b[i])el.classList.add('inked-square');});
  if(s.id===44){
  const display=area.querySelector('strong');if(display){display.replaceChildren();display.className='sequence';
  const values=s.phase==='show'?s.pattern:[...s.entered,'?'];for(const value of values)display.append(make('i','bulb',String(value)));}
@@ -44,7 +59,7 @@ export function decorate(s,area){
  if(s.last.includes('왼쪽'))beam.style.transform='rotate(-5deg)';if(s.last.includes('오른쪽'))beam.style.transform='rotate(5deg)';
  scale.append(beam);area.before(scale);
  }
- if(s.id===48){cells.forEach((el,i)=>{if(s.b[i]){const tower=make('i','tower');tower.style.setProperty('--height',(14+s.b[i]*14)+'%');el.append(tower);}});}
+ if(s.id===48){cells.forEach((el,i)=>{if(s.b[i]){const tower=make('i','tower');tower.style.setProperty('--height',(14+s.b[i]*14)+'%');setRelief(tower,13);el.append(tower);}});}
  if(s.id===27){for(let board=0;board<3;board++){const start=board*9;
  const closed=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(row=>row.every(k=>s.b[start+k]));
  if(closed)for(const el of cells.slice(start,start+9)){el.classList.add('spent-board');el.setAttribute('aria-label',el.getAttribute('aria-label')+' · 닫힌 판');}

@@ -1,5 +1,6 @@
 import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js';
 import {groups} from './second-catalog.js';
+import {rememberTable,settleTable,tableSound} from './second-feedback.js';
 import {rounds} from './second-cards.js';
 import {decorate} from './second-materials.js';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js';
@@ -31,6 +32,7 @@ function block(parent,name,text){const el=document.createElement(name);el.textCo
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
 function act(m){if(solo)history.push(structuredClone(state));history=history.slice(-20);const actor=state.turn;
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const prior=reduced?null:rememberTable(),previousPhase=state.phase;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
  const bounds=i=>sites[i]?.getBoundingClientRect();
  const source=Number(m.key.split('/')[0].slice(1)),from=/^c\d+/.test(m.key)?bounds(source):null;
@@ -47,7 +49,8 @@ function act(m){if(solo)history.push(structuredClone(state));history=history.sli
  state.lastMove={actor,cells,label};animateMove=true;
  }
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
- prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(isCard(id)?'slide':'peg');paint();
+ prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(tableSound(state,m.key,previousPhase));paint();
+ if(prior)settleTable(state,prior);
  if(!reduced&&solo){
  const parts=m.key.split('/'),target=[34,36].includes(id)?Number(parts[1]?.slice(1)):id===33?source:hole;
  const targetCell=target==null?null:document.querySelectorAll('#surface .cell')[target];
@@ -74,7 +77,7 @@ function paint(){
  $('#last').textContent=trace?(trace.actor?'상대':'나')+'의 마지막 수　'+trace.label:'';
  $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';$('#hint').textContent=[46,48].includes(id)?'':hint;
- function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue('chip');paint();}}
+ function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue(isCard(id)?'slide':'tick');paint();}}
  if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
  const chooseFace=id===4&&s.faceRules&&s.faceChoice==null&&i<2&&!s.end&&s.phase==='choose';
  const selectable=c.key&&choices.has(c.key);
@@ -91,7 +94,7 @@ function paint(){
  area.append(tile);}}
  else if(s.heaps){
   area.className='heaps heap-picker';
-  const selectHeap=(i)=>{heapChoice=i;quantity=1;paint();};
+  const selectHeap=(i)=>{heapChoice=i;quantity=1;cue('bead');paint();};
   const pile=(i,label,count)=>{
    const el=btn('',()=>selectHeap(i),'heap-choice');el.disabled=cpu||!!s.end||!count;
    el.setAttribute('aria-pressed',String(heapChoice===i));el.classList.toggle('legal',!el.disabled);

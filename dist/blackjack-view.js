@@ -95,7 +95,8 @@ function updateWithAudio(action, act){
   else if(busts()>bustsBefore)cardAudio.cue('miss',{gain});
   else if(previousPhase!=='dealer'&&g.phase==='dealer')cardAudio.cue('flick');
   else if(act==='double')cardAudio.cue('chip',{count:2});
-  else if(act==='split'||act==='surrender')cardAudio.cue('slide');
+  else if(act==='split')cardAudio.cue('slide',{count:2});
+  else if(act==='surrender')cardAudio.cue('slide',{gain:.65});
   else if(act==='insure')cardAudio.cue('chip');
   else if(gained>0)cardAudio.cue('deal',{gain,count:gained});
   else if(g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});

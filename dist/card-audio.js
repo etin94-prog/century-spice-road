@@ -263,6 +263,10 @@ const cardAudio = (() => {
     net: {gain:2, layers:[n(1800,.14,.12,{cutTo:1100,a:.02,q:.6})]},
     tink: {gain:1, layers:[s(2637,.18,.12), s(3951,.1,.05), s(5274,.05,.02)]},
     lock: {gain:1, layers:[n(2000,.008,.18), s(540,.05,.2,{to:480}), s(1100,.02,.08), s(1500,.012,.08,{at:.03})]},
+    chip: {gain:1, layers:[n(3800,.009,.16),s(1450,.025,.19),s(2190,.035,.12,{at:.009}),s(730,.045,.1,{at:.021})]},
+    silkFan: {gain:1, layers:[n(2900,.035,.19,{rep:2,gap:.035}),s(720,.065,.16),s(1380,.045,.08,{at:.04})]},
+    bamboo: {gain:1, layers:[s(650,.095,.21),n(3100,.012,.13),s(1275,.065,.13,{at:.022})]},
+    chipStack: {gain:1, layers:[s(1350,.04,.18,{rep:3,gap:.038}),n(4000,.013,.14,{rep:3,gap:.038}),s(2100,.05,.11,{at:.088})]},
     peg: {gain:1.2, layers:[n(3000,.005,.14), s(1500,.02,.14), s(820,.035,.14,{to:760})]},
     engine: {gain:1.1, layers:[s(190,.16,.14,{src:'sawtooth',to:340,sweep:.09,cut:2200,a:.01}), s(380,.16,.05,{src:'square',to:680,sweep:.09,cut:1800,a:.01})]},
     cheer: {gain:1.3, layers:[n(1500,.75,.12,{a:.14,hold:.1,q:.5}), n(2500,.7,.06,{a:.2,q:.8}), n(800,.7,.05,{a:.12,q:.7})]},
@@ -272,19 +276,19 @@ const cardAudio = (() => {
   const legacy = {
     deal: [(ctx, out, t) => paper(ctx, out, t, false), .11],
     land: [(ctx, out, t) => paper(ctx, out, t, true), .09],
-    chip: [(ctx, out, t) => tone(ctx, out, 90, t, .06, .15, 'triangle'), .06],
+
   };
-  const impacts = {
-    racket: [[62,.066,.16,'triangle'],[88,.035,.07,'sine']],
-    bounce: [[47,.085,.14,'sine']], bat: [[50,.13,.21,'triangle'],[85,.044,.16,'triangle']],
-    putt: [[73,.06,.12,'sine']], iron: [[77,.1,.16,'triangle'],[99,.055,.08,'sine']],
-    cup: [[76,.13,.14,'sine'],[88,.22,.08,'sine']],
+  // A short friction transient, material resonance, and a softer secondary contact.
+  // The very short envelopes keep ball trajectories and fast rallies readable.
+  const sportsImpacts={
+    racket:{layers:[n(3400,.013,.22),s(510,.052,.21,{to:390}),s(1030,.035,.13)]},
+    bounce:{layers:[n(1700,.01,.14),s(340,.068,.22,{to:150}),s(780,.027,.12)]},
+    bat:{layers:[n(4600,.009,.24),s(680,.07,.24,{to:520}),s(1320,.04,.14),n(1900,.014,.09,{at:.019})]},
+    putt:{layers:[n(2500,.007,.13),s(1200,.043,.22),s(1920,.027,.09)]},
+    iron:{layers:[n(4800,.022,.21),s(1970,.075,.20,{to:1760}),s(2970,.04,.11),n(1500,.036,.1,{at:.02})]},
+    cup:{layers:[s(860,.049,.20),n(2700,.012,.15),s(1150,.067,.16,{at:.044}),s(590,.08,.12,{at:.093})]}
   };
-  for (const [name, notes] of Object.entries(impacts)) {
-    legacy[name] = [(ctx, out, t) => notes.forEach(([pitch, duration, gain, wave], i) =>
-      tone(ctx, out, pitch, t + i*.014, duration, gain, wave)),
-      Math.max(...notes.map((note, i) => i*.014 + note[1]))];
-  }
+  for(const [name,recipe] of Object.entries(sportsImpacts))define(name,recipe);
   for (const [name, [play, len]] of Object.entries(legacy)) define(name, Object.assign(play, {len}));
 
   // ---- Mixing -------------------------------------------------------------------------------
@@ -308,16 +312,18 @@ const cardAudio = (() => {
       buses[name].gain.setTargetAtTime(volume[name]/100, context.currentTime, .02);
     }
   }
-  const arrangement = typeof worldwideMusic === 'undefined' ? null : worldwideMusic;
+  const arrangement = typeof secondMusic !== 'undefined' ? secondMusic : typeof worldwideMusic !== 'undefined' ? worldwideMusic : null;
   let nextBeat = 0;
   function musicBeat() {
     if (context.state !== 'running' || document.hidden || !volume.music) return;
     if (arrangement) {
       const now = context.currentTime;
+      const play = arrangement.getPlayer ? arrangement.getPlayer(context,buses.music) :
+        (pitch,time,duration,level,wave)=>tone(context,buses.music,pitch,time,duration,level,wave);
+      if(!play)return;
       if (nextBeat < now) nextBeat = now + .014;
       while (nextBeat < now + .12) {
-        arrangement.render(beat++, nextBeat, (pitch, time, duration, level, wave) =>
-          tone(context, buses.music, pitch, time, duration, level, wave));
+        arrangement.render(beat++, nextBeat, play);
         nextBeat += arrangement.interval;
       }
       return;
@@ -354,10 +360,24 @@ const cardAudio = (() => {
     if (!context) {
       context = new AudioEngine();
       const master = limiter(context, context.destination);
+      let effectsOut=master;
+      if(typeof worldwideMusic!=='undefined'&&worldwideMusic){
+        // The same move on wood, felt, or an outdoor field has a different body and reflection.
+        const game=worldwideMusic.id;
+        const felt=(game>=19&&game<=30)||game>=50;
+        const field=game>=31&&game<=46;
+        const surface=context.createBiquadFilter();surface.type='peaking';
+        surface.frequency.value=felt?1800:field?960:740;surface.Q.value=.75;
+        surface.gain.value=felt?-2.4:field?1.3:2.1;surface.connect(master);
+        const reflection=context.createDelay(),returnGain=context.createGain();
+        reflection.delayTime.value=field?.072:felt?.021:.036;
+        returnGain.gain.value=field?.067:felt?.038:.092;
+        surface.connect(reflection).connect(returnGain).connect(master);effectsOut=surface;
+      }
       buses = Object.fromEntries(Object.keys(volume).map(name => {
         const bus = context.createGain();
         bus.gain.value = volume[name]/100;
-        bus.connect(name === 'effects' ? master : context.destination);
+        bus.connect(name === 'effects' ? effectsOut : context.destination);
         return [name, bus];
       }));
       context.onstatechange = flush;

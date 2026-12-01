@@ -22,12 +22,16 @@ function note(bus,midi,start,duration,strength,wave='triangle'){
   source.connect(env);env.connect(bus);source.start(start);source.stop(start+duration+.02);
   source.onended=()=>{source.disconnect();env.disconnect();};
 }
-const melody=[62,null,69,67,65,null,64,62,57,null,62,64,65,69,null,67,65,null,72,69,67,65,64,null,60,64,67,null,64,62,null,null];
+let nextMusicTime=0;
 function musicBeat(){
   if(audioEngine.state!=='running'||document.hidden||!preferences.music)return;
-  const i=beat++%melody.length,t=audioEngine.currentTime+.02;
-  if(melody[i])note(musicBus,melody[i],t,.69,.16);
-  if(i%4===0){note(musicBus,[50,45,53,48][Math.floor(i/8)],t,1.25,.13,'sine');note(musicBus,38,t,.13,.12,'sine');}
+  const play=worldwideMusic?.getPlayer(audioEngine,musicBus);
+  if(!play)return;
+  const now=audioEngine.currentTime;
+  if(nextMusicTime<now)nextMusicTime=now+.015;
+  while(nextMusicTime<now+.12){
+    worldwideMusic.render(beat++,nextMusicTime,play);nextMusicTime+=worldwideMusic.interval;
+  }
 }
 function unlockAudio(){
   const Engine=window.AudioContext||window.webkitAudioContext;
@@ -35,7 +39,7 @@ function unlockAudio(){
   if(!audioEngine){
     audioEngine=new Engine();musicBus=audioEngine.createGain();soundBus=audioEngine.createGain();
     musicBus.connect(audioEngine.destination);soundBus.connect(audioEngine.destination);mixAudio();
-    setInterval(musicBeat,420);
+    setInterval(musicBeat,60);
   }
   if(audioEngine.state!=='running')audioEngine.resume().catch(()=>{});
 }
@@ -68,10 +72,11 @@ function synthesizeSound(kind,t){
     paperHit(t,.85);note(soundBus,50,t,.092,.32,'sine');
   }else if(kind==='rest'||kind==='buy'){
     paperHit(t,.28);if(kind==='rest')paperHit(t+.06,.21);
+    if(kind==='buy'&&worldwideMusic.id===55){note(soundBus,86,t+.048,.09,.11,'sine');note(soundBus,93,t+.083,.12,.09,'sine');}
   }else if(kind==='move'){
-    note(soundBus,55,t,.11,.2,'sine');
+    paperHit(t,.15);note(soundBus,55,t,.075,.18,'sine');note(soundBus,63,t+.036,.05,.09,'sine');
   }else if(kind==='order'||kind==='gem'){
-    const pitches=kind==='order'?[79,86,91]:[84,79];
+    const pitches=kind==='order'?[79,86,91]:worldwideMusic.id===55?[88,95,100]:[76,83];
     pitches.forEach((pitch,i)=>note(soundBus,pitch,t+i*.064,.26,.17,'sine'));
   }else if(kind==='finish'){
     [62,69,74,78,81].forEach((pitch,i)=>note(soundBus,pitch,t+i*.135,i===4?.67:.3,.18));
@@ -95,6 +100,6 @@ function openPreferences(){
     const button=document.createElement('button');button.textContent=label+' 듣기';
     button.onclick=()=>actionSound(kind);preview.append(button);
   }
-  el('body').append(preview);
+  const credits=document.createElement('a');credits.href='second-audio-credits.txt';credits.textContent='악기 샘플 출처';credits.target='_blank';credits.rel='noopener';el('body').append(preview,credits);
 }
 document.getElementById('options').onclick=openPreferences;

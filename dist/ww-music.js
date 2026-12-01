@@ -22,49 +22,61 @@ const worldwideMusic = (() => {
     [121,60,'mallet','43.201.5'], [106,65,'glass','024.6.53'], [83,62,'pluck','2.510.34'],
     [66,60,'silk','4.20.314'], [77,65,'lounge','0.243.51'], [73,57,'links','2..410.5'],
   ];
-  const ensembles = {
-    mallet:['sine',.42,[0,2,4,7,9,12,14], [0,3,4,0]],
-    pluck:['triangle',.28,[0,2,4,5,7,9,11], [0,5,3,4]],
-    club:['triangle',.38,[0,2,4,5,7,9,10], [0,3,1,4]],
-    glass:['sine',.92,[0,2,4,7,9,12,14], [0,1,3,2]],
-    strings:['triangle',1.18,[0,2,3,5,7,8,10], [0,2,5,4]],
-    silk:['sine',.71,[0,2,5,7,9,12,14], [0,2,1,3]],
-    lounge:['triangle',.63,[0,2,3,5,7,9,10], [0,3,1,4]],
-    links:['sine',1.34,[0,2,4,6,7,9,11], [0,1,5,4]],
-    clay:['triangle',.29,[0,2,4,5,7,9,11], [0,3,5,4]],
-    organ:['sine',.85,[0,2,4,5,7,9,10], [0,3,0,4]],
+  const P='piano',H='harp',G='guitar-nylon',C='cello';
+  // Upper voice, comping, bass, note length, mode, chord progression.
+  const bands={
+    mallet:[H,G,P,.65,[0,2,4,7,9,12,14],[0,3,4,0]],
+    pluck:[G,H,G,.74,[0,2,4,5,7,9,11],[0,5,3,4]],
+    club:[P,G,P,.66,[0,2,4,5,7,9,10],[0,3,1,4]],
+    glass:[H,P,C,.94,[0,2,4,7,9,12,14],[0,1,3,2]],
+    strings:[C,P,G,1.3,[0,2,3,5,7,8,10],[0,2,5,4]],
+    silk:[H,G,C,1.1,[0,2,5,7,9,12,14],[0,2,1,3]],
+    lounge:[P,G,C,.99,[0,2,3,5,7,9,10],[0,3,1,4]],
+    links:[G,H,C,1.45,[0,2,4,6,7,9,11],[0,1,5,4]],
+    clay:[G,P,G,.58,[0,2,4,5,7,9,11],[0,4,5,3]],
+    organ:[P,H,P,.82,[0,2,4,5,7,9,10],[0,3,5,4]]
   };
-  const route = location.pathname.split('/').pop();
-  const query = new URLSearchParams(location.search).get('game');
-  const id = route === 'blackjack.html' ? 22 : route === 'card-table.html' && query === 'poker' ? 23 :
-    route === 'world-table.html' ? Number(query) : 0;
-  const part = parts[id - 1];
-  if (!part) return null;
-  const [tempo, tonic, ensemble, motif] = part;
-  const [wave, sustain, scale, changes] = ensembles[ensemble];
-  const interval = 30 / tempo;
-  const degree = n => tonic + scale[n % 7] + 12 * Math.floor(n / 7);
-  function render(tick, time, play) {
-    const bar = Math.floor(tick / 8) % 8, pulse = tick % 8;
-    const root = changes[Math.floor(bar / 2)];
-    const note = motif[(pulse + (bar % 4 === 3 ? 2 : 0)) % 8];
-    if (pulse === 0 || (pulse === 4 && ensemble !== 'links')) {
-      play(degree(root + (pulse === 4 ? 4 : 0))-12, time, interval*1.75, .14, 'sine');
+  const route=location.pathname.split('/').pop(),q=new URLSearchParams(location.search);
+  const extra=[
+    [98,65,'pluck','2.035421'], // Hula: easy nylon-guitar swing
+    [78,62,'silk','05.421.0'], // Tichu: pentatonic harp with cello answer
+    [81,62,'silk','04.23510'], // spice trade
+    [72,65,'glass','4.206321'], // gems and Renaissance guilds
+    [86,67,'links','0.245213'],[78,60,'pluck','240.3152'], // sea routes and settlements
+    [84,62,'silk','2.504310'],[76,64,'links','304.6210'],[88,57,'strings','035.4210']
+  ];
+  const table=q.get('table')||q.get('room')||'';
+  const room=/^[a-f0-9]{32}$/.test(table)?table:'';
+  const combo=room?(room[12]==='e'?({c012:'12',c013:'13',c123:'123'})[room.slice(8,12)]:null):q.get('combo');
+  const newWorld=room?room.startsWith('ce000003'):q.get('edition')==='3';
+  const expedition={'12':58,'13':59,'123':60};
+  const id=route==='world-table.html'?Number(q.get('game')):route==='blackjack.html'?22:
+    route==='card-table.html'?(q.get('game')==='hula'?52:23):route==='tichu.html'?53:
+    route==='spice.html'?54:route==='splendor.html'?55:route==='expedition.html'?
+    expedition[combo]||(newWorld?57:56):0;
+  const part=id<=51?parts[id-1]:extra[id-52];if(!part)return null;
+  const [tempo,tonic,ensemble,motif]=part,[lead,comp,bass,sustain,scale,changes]=bands[ensemble];
+  const interval=30/tempo,degree=n=>tonic+scale[(n%7+7)%7]+12*Math.floor(n/7);
+  const sampler=chamberSampler([lead,comp,bass]);
+  function render(tick,time,play){
+    const bar=Math.floor(tick/8)%16,pulse=tick%8,phrase=bar>>2;
+    const root=changes[(Math.floor(bar/2)+(phrase===2?2:0))%4];
+    const at=time+.009+.006*Math.sin(tick*1.61)+(pulse%2)*(ensemble==='lounge'?.043:.013);
+    const note=(inst,d,length,level,delay=0)=>play(degree(d),at+delay,length*interval,level,inst);
+    if(pulse===0||pulse===4)note(bass,root-7+(pulse?4:0),pulse?2:3.5,pulse?.22:.34);
+    if(pulse===2||pulse===6){
+      note(comp,root+2,2.35,.22);note(comp,root+(bar%4===3?6:4),2.05,.18,.028);
     }
-    if (pulse === 2 || pulse === 6) {
-      for (const n of [2,4]) play(degree(root+n),time,interval*(ensemble === 'clay' ? .33 : 1.4),.048,wave);
+    const char=motif[(pulse+(phrase===2?2:bar%4===3?1:0))%8];
+    if(char!=='.'){
+      const d=Number(char)+root+(lead===C?0:7);
+      note(lead,d,sustain*(pulse%2?1:1.5),(.35+.06*Math.cos(pulse))*(phrase===2?.91:1));
     }
-    if (note !== '.') {
-      const pitch = degree(Number(note)+root+(bar === 6 ? 2 : 0));
-      const accent = pulse % 2 ? .108 : .145;
-      play(pitch,time,interval*sustain,accent,wave);
-      if (ensemble === 'organ') {
-        play(pitch+12,time,interval*.8,.065,'sine');
-        play(pitch+19,time,interval*.65,.032,'sine');
-      } else if (ensemble === 'mallet' || ensemble === 'glass' || ensemble === 'links') {
-        play(pitch+12,time,interval*.36,.036,'sine');
-      }
-    }
+    if(bar%4===3&&pulse===7)note(comp,root+1,1.6,.19,.022);
   }
-  return { id, interval, render };
+  function adapt(player){return (pitch,time,duration,gain,instrument)=>player(instrument,pitch,time,duration,gain);}
+  let live=null;
+  function getPlayer(ctx,out){const player=sampler.getPlayer(ctx,out);return player?(live??=adapt(player)):null;}
+  async function prepare(ctx,out){return adapt(await sampler.prepare(ctx,out));}
+  return {id,interval,render,getPlayer,prepare};
 })();

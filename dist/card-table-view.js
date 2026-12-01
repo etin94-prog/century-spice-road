@@ -148,7 +148,7 @@ function commit(action,event){
     if (added) cardAudio.cue(added>=3?'deal':'flick',{count:added>=3?added:1});
     else if (game.phase==='result' && game.showdown) cardAudio.cue('flick',{gain:.9});
     else if (kind==='fold') cardAudio.cue('slide',level);
-    else if (!p.chips) cardAudio.cue('coins',{...level,gain:level.gain*1.3});
+    else if (!p.chips) cardAudio.cue('chipStack',{...level,gain:level.gain*1.3});
     else if (kind==='raise') { raiseRun++; cardAudio.cue('chip',{...level,count:2,pitch:Math.min(raiseRun-1,4)*2}); }
     else if (kind==='call') cardAudio.cue('chip',level);
     else cardAudio.cue('knock',{...level,gain:level.gain*.8});
@@ -156,7 +156,7 @@ function commit(action,event){
   } else {
     if (game.phase==='result' && game.reason==='훌라') cardAudio.cue('crown',{...level,gain:mine?1.1:.75});
     else if (kind==='draw') cardAudio.cue('slide',level);
-    else if (kind==='thanks') cardAudio.cue('bell',{...level,gain:level.gain*1.2});
+    else if (kind==='thanks') cardAudio.cue('pair',{...level,gain:level.gain*1.2});
     else if (kind==='meld' || kind==='attach') { meldRun++; cardAudio.cue(kind==='meld'?'chime':'line',{...level,pitch:Math.min(meldRun-1,4)*2}); }
     else if (kind==='stop') cardAudio.cue('whistle',level);
     else cardAudio.cue('slap',level);

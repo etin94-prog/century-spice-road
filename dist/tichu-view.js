@@ -22,19 +22,21 @@ function snap(){return {top:g.top,won:g.p.map(p=>p.won.length),calls:g.p.map(p=>
 function moveSound(i,m,before){
   const lv=i?{gain:.6,pan:[0,-.5,0,.5][i]}:{gain:1};
   const taker=g.p.findIndex((p,k)=>p.won.length>before.won[k]);
-  if(m?.type==='dog')return ['swoosh',lv];
+  if(m?.type==='dog')return ['silkFan',lv];
   if(m?.type==='bomb')return ['thud',{...lv,gain:i?1:1.4}];
   if(taker>=0&&g.phase!=='result'){
     if(taker%2)trickRun=0;else trickRun++;
     return ['slide',taker%2?{gain:.6,pan:[0,-.5,0,.5][taker]}:{gain:taker?.8:1,pitch:Math.min(trickRun-1,4)*2}];
   }
+  if(m?.cards.includes(55))return ['thock',{...lv,pitch:-3}]; // dragon seal
+  if(m?.cards.includes(54))return ['silkFan',{...lv,pitch:4}]; // phoenix feathers
   if(!m)return ['knock',{...lv,gain:lv.gain*.8}];
   return ['slap',{...lv,count:Math.min(m.cards.length,4)}];
 }
 // A seat that has just declared Tichu is heard on its own.
 function callSound(before){
   const k=g.p.findIndex((p,j)=>j&&p.call&&!before.calls[j]);
-  if(k>0)cardAudio.cue('bell',{gain:.6,pan:[0,-.5,0,.5][k],delay:.3});
+  if(k>0)cardAudio.cue('bamboo',{gain:.6,pan:[0,-.5,0,.5][k],delay:.3});
 }
 function changed(sound){
   if(sound)cardAudio.cue(...sound);

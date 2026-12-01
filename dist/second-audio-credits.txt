@@ -1,0 +1,12 @@
+51 Worldwide Games, Second 51, Century, Splendor and card tables — chamber scores
+Original game-specific arrangements, timing, spatial mix and sample playback for this collection.
+Recorded instrument samples distributed by Nathan Brosowsky and the tonejs-instruments contributors, CC BY 3.0.
+https://github.com/nbrosowsky/tonejs-instruments
+https://creativecommons.org/licenses/by/3.0/
+
+Piano and harp: Versilian Studios / VSO2.
+Cello: flcellogrl, "real cello notes" (Freesound).
+Nylon guitar: quartertone, "classicalguitar multisampled" (Freesound).
+Upstream source information: https://github.com/nbrosowsky/tonejs-instruments/blob/master/sample-source-info.txt
+
+The original MP3 samples are excerpted as a subset of the library, transposed, enveloped, panned and mixed during play.
