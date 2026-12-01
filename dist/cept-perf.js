@@ -51,12 +51,34 @@
     panel.querySelector('b').textContent=fps+' fps';
     panel.querySelector('span').textContent='긴 프레임 '+record.long+' · 0.1초+ '+record.over100+' · 최악 '+Math.round(record.worst)+'ms'+(root.classList.contains('cept-lite')?' · 가벼운 연출':'');
   };
+  const entries=[];
+  let activeBattle;
+  window.ceptBattleTiming={
+    entries,
+    begin(state,start){
+      activeBattle={attacker:state.battle.inv,round:state.round,start};
+      entries.push(activeBattle);if(entries.length>48)entries.shift();
+    },
+    mark(key,row=activeBattle){
+      if(row&&row[key]==null)row[key]=Math.round((performance.now()-row.start)*10)/10;
+    },
+    frame(key){
+      const row=activeBattle;
+      requestAnimationFrame(()=>this.mark(key,row));
+    },
+    cards(stage){
+      const row=activeBattle;
+      Promise.all([...stage.querySelectorAll('.duel-card > img')].map(img=>img.decode())).then(()=>{
+        requestAnimationFrame(()=>this.mark('cardsReady',row));
+      }).catch(()=>{});
+    }
+  };
   const report=()=>{
     const scenes=Object.entries(record.scenes).sort((a,b)=>b[1].ms-a[1].ms).slice(0,12).map(([k,v])=>k+' — '+v.n+'회, 최악 '+Math.round(v.worst)+'ms');
     const minutes=((Date.now()-record.since)/60000).toFixed(1);
     return ['컬드셉트 성능 기록',navigator.userAgent,innerWidth+'×'+innerHeight+' · dpr '+devicePixelRatio+' · '+minutes+'분',
       '프레임 '+record.frames+' · 50ms+ '+record.long+' · 100ms+ '+record.over100+' · 막힌 시간 '+Math.round(record.blockedMs)+'ms · 최악 '+Math.round(record.worst)+'ms',
-      '가벼운 연출: '+(root.classList.contains('cept-lite')?'켜짐':'꺼짐'),'장면별:',...scenes].join('\n');
+      '가벼운 연출: '+(root.classList.contains('cept-lite')?'켜짐':'꺼짐'),'장면별:',...scenes,...entries.map(row=>'전투 진입(ms) '+JSON.stringify(row))].join('\n');
   };
   if(showPanel){
     panel=document.createElement('div');panel.className='perf-panel';panel.setAttribute('role','status');

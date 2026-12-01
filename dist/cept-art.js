@@ -32,13 +32,13 @@ const practiceMiniatures={
   '잿빛 사냥개':'ash-hound','화로 파수꾼':'furnace','안개 수달':'otter','조수의 거인':'tide',
   '뿌리 병사':'root','산등성이 곰':'bear','바람 송골매':'falcon','구름 사자':'lion'
 };
+const voyageMinis=new Set('clockworkowl cleric archbishop brassidol basaltidol berserker caitsith catoblepas lavaworm pyrodrake gladiator battlegearalpha'.split(' '));
 function creatureMiniature(card){
   const key=cardArtKey(card);
   if(typeof NewWorld!=='undefined'){
+    if(voyageMinis.has(key))return {key,src:'art/cept-voyage/'+key+'.webp',source:'voyage-sd'};
     // Match recognizable equipment and body plans visible in the printed portraits.
-    const portraitStands={archbishop:'lantern-mage',cleric:'lantern-mage',astralqueen:'lantern-mage',
-      gladiator:'skirmisher',gladiatorii:'skirmisher',clockworkowl:'raptor',
-      basaltidol:'basalt',brassidol:'basalt',lavaworm:'serpent'};
+    const portraitStands={astralqueen:'lantern-mage',gladiatorii:'skirmisher'};
     const stand=portraitStands[key];
     if(stand)return {key,src:'art/cept-standing-'+stand+'-painted.webp',source:'painted'};
   }

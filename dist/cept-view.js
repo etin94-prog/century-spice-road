@@ -263,7 +263,9 @@ function act(a){
 }
 function localAction(a,timedOut){
   const before=C.actor(s),reading=C.isComputer(s,before)?s.players.find(p=>!p.ai):null,card=reading?.hand[focusCard];
+  const track=s.newVoyage&&!s.battle,started=track?performance.now():0;
   if(!(timedOut?C.expire(s):C.play(s,a)))return;
+  if(track&&s.battle){window.ceptBattleTiming?.begin(s,started);window.ceptBattleTiming?.mark('rulesReady');}
   if(timedOut)document.querySelector('#turnPicker[open]')?.close();
   pending=before!==C.actor(s)&&handoff();inspect=-1;
   if(before!==C.actor(s))focusCard=-1;

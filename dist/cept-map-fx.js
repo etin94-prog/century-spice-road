@@ -184,6 +184,7 @@ function presentMapEffect(event){
   const slot=played&&played[0]!=null?handSlotOf(...played):null;
   if(rolling&&!tabletopRoll)$('mapViewport').append(layer);
   else{focusMapTile(event.tile);map.append(layer);}
+  if(s.newVoyage&&event.type==='invade')window.ceptBattleTiming?.frame('feedbackFrame');
   if(slot){
     const view=$('mapViewport'),frame=view.getBoundingClientRect(),camera=new DOMMatrixReadOnly(map.style.transform||'none');
     const landing=layer.querySelector('.map-fx-card'),zoom=camera.a,width=(landing?.offsetWidth||target.offsetWidth*.5)*zoom,height=width*1.25;

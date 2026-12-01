@@ -328,6 +328,25 @@ function battleVersusFrames(phase,style){
   }[style];
   return open?[{transform:open,opacity:0},{transform:'none',opacity:1,offset:.18},{transform:'none',opacity:1,offset:.78},{transform:'scale(1.04)',opacity:0}]:phase.keyframes;
 }
+// Keep only the selected encounter's recent images decoded while choices are open.
+const voyageEncounterImages=new Map();
+function warmVoyageEncounter(state,invader){
+  const tile=state.tiles[state.towerAt??state.players[state.turn].pos];
+  if(!tile?.unit)return;
+  function warm(key,make){
+    if(!key||voyageEncounterImages.has(key))return;
+    const image=make();voyageEncounterImages.set(key,image);
+    if(voyageEncounterImages.size>6)voyageEncounterImages.delete(voyageEncounterImages.keys().next().value);
+    image.decode().catch(()=>{if(voyageEncounterImages.get(key)===image)voyageEncounterImages.delete(key);});
+  }
+  for(const id of [invader,tile.unit.id]){
+    warm('face-'+id,()=>cardSeal(id));
+    const model=creatureMiniature(C.cards[id]);
+    if(model.source==='voyage-sd')warm(model.src,()=>creatureFigure(id));
+  }
+  const url=(C.edition==='ps2'&&CepterBattleArt.ps2Backdrops?.[tile.type])||CepterBattleArt.backdrops?.[tile.type];
+  warm(url,()=>{const image=new Image();image.src=url;return image;});
+}
 function renderBattle(center,state){
   const b=state.battle,tile=state.tiles[b.at],result=state.phase==='result';
   const motion=CepterBattleMotion,phases=motion.phases,record=result?b.presentation:null;
@@ -468,6 +487,8 @@ function renderBattle(center,state){
   stage.append(land,field);
   if(fx)stage.append(fx.layers[1]);
   stage.append(banners,status);center.replaceChildren(stage);
+  if(state.newVoyage&&result)window.ceptBattleTiming?.mark('replayReady');
+  if(state.newVoyage&&entering){window.ceptBattleTiming?.frame('feedbackFrame');window.ceptBattleTiming?.mark('stageMounted');window.ceptBattleTiming?.cards(stage);}
   // Flourishes over the stage: they add to what is shown and decide nothing.
   const flair=animated&&typeof CepterBattleFlair!=='undefined'?CepterBattleFlair:null;
   const seatTint=i=>typeof colors==='undefined'?'#e0b454':colors[seats[i]]||'#e0b454';
@@ -662,7 +683,7 @@ function renderBattle(center,state){
     const list=el('ol');for(const line of b.lines.slice(0,-1))list.append(el('li',line));
     if(list.children.length){details.append(list);status.append(details);}
   };
-  if(!fx||!battleReplayDuration(b)){playEffect(b.strikes?.at(-1)?.effect||'hit');reveal(true);settle(true);finish();return;}
+  if(!fx||!battleReplayDuration(b)){if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');playEffect(b.strikes?.at(-1)?.effect||'hit');reveal(true);settle(true);finish();return;}
   stage.dataset.phase='replay';status.textContent='전투 준비';
   // A tap on the stage jumps to the result.
   const skip=el('button','결과 보기','battle-skip');skip.type='button';stage.append(skip);
@@ -757,6 +778,7 @@ function renderBattle(center,state){
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
       if(strike.notes.length)status.textContent=strike.notes.join(' · ');
       const impactCue=embodiment==='bite'?'bite':embodiment==='slam'?'crush':choreo.sound.impact||'hit';
+      if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');
       playEffect(strike.effect==='hit'?(strike.critical?'critical':impactCue):strike.effect==='miss'?'step':strike.effect||'hit');
       if(strike.effect==='block'){
         fx.ward(at);defender.say('무효화','ward');

@@ -438,3 +438,15 @@
 .new-voyage #map .voyage-occupants{position:absolute;left:50%;top:64%;translate:-50% 0;display:flex;gap:var(--label,1px);z-index:9;pointer-events:none;padding:var(--label,1px);border-radius:4px;background:#282224}
 .new-voyage #map .voyage-occupants b{font:800 calc(var(--label,1px)*9)/1.25 system-ui;color:#201c20;background:var(--seat-color);border-radius:2px;padding:0 calc(var(--label,1px)*2)}
 .new-voyage #map .voyage-occupants .active{outline:var(--label,1px) solid white}
+
+@media(prefers-reduced-motion:no-preference){
+  .new-voyage #map .tile[data-stance=breathe] .summoned[data-model="voyage-sd"]{
+    transform-origin:50% 97.3%;animation:voyage-mini-idle 2.8s ease-in-out var(--idle-offset) infinite;
+  }
+  @keyframes voyage-mini-idle{
+    0%,100%{transform:scale(1)}
+    28%{transform:scale(.992,1.014) rotate(-.45deg)}
+    54%{transform:scale(.988,1.025)}
+    77%{transform:scale(1.008,.998) rotate(.35deg)}
+  }
+}

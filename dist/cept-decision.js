@@ -196,6 +196,7 @@ function openTurnPicker(entries,title,preferred=-1){
     const card=C.cards[entry.id];
     const choose=()=>{
       selected=entry;
+      if(s.newVoyage&&entry.action[0]==='invade'&&!entry.blocked)warmVoyageEncounter(s,entry.id);
       if(forecast&&sheetCurrent())paintBattleForecast(forecast,s,entry.blocked?null:entry.id);
       for(const item of list.children)item.setAttribute('aria-pressed',String(item===option));
       const outcome=actorSeat?decisionText(entry.action,actorSeat):'';
