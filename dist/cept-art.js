@@ -34,11 +34,13 @@ const practiceMiniatures={
 };
 const voyageMinis=new Set('clockworkowl cleric archbishop brassidol basaltidol berserker caitsith catoblepas lavaworm pyrodrake gladiator battlegearalpha decoy willothewisp gremlin lilith wereboar harpy powdereater succubus dryad centaur hurricane wyvern'.split(' '));
 const voyagePracticeFiles={"잿빛 사냥개": "ash-hound", "화로 파수꾼": "furnace-sentinel", "안개 수달": "mist-otter", "조수의 거인": "tidal-giant", "뿌리 병사": "root-knight", "산등성이 곰": "mountain-bear", "바람 송골매": "wind-falcon", "구름 사자": "cloud-lion"};
+const saturnExclusiveFigures=new Set(['bandersnatch','stranglevine','livinglegend','giantleech']);
 function creatureMiniature(card){
   const key=cardArtKey(card);
-  if(typeof NewWorld!=='undefined' && card.kind==='creature'){
+  const saturnFigure=Cepter.edition==='saturn' && saturnExclusiveFigures.has(key);
+  if((typeof NewWorld!=='undefined'||saturnFigure) && card.kind==='creature'){
     const slug=voyagePracticeFiles[key] || key;
-    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp',source:'voyage-sd'};
+    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(saturnFigure?'?v=saturn1':''),source:'voyage-sd'};
   }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
@@ -206,8 +208,10 @@ function cardSeal(id){
   const card=Cepter.cards[id],appearance=cardAppearance(card);
   const img=document.createElement('img');img.className='card-face';img.width=400;img.height=500;img.decoding='async';
   img.alt=[appearance.name,appearance.type,appearance.stats].filter(Boolean).join(' · ');
-  if(typeof voyageCardIllustrations!=='undefined'){
-    const src=voyageCardIllustrations[cardArtKey(card)];
+  const cardKey=cardArtKey(card);
+  const saturnFace=Cepter.edition==='saturn' && saturnExclusiveFigures.has(cardKey);
+  if(typeof voyageCardIllustrations!=='undefined'||saturnFace){
+    const src=saturnFace?'art/cept-voyage-faces/'+cardKey+'.webp?v=saturn1':voyageCardIllustrations[cardKey];
     const cached=cardFrameCache.get(id+':illustration');
     img.dataset.cardArt='illustration';
     if(cached){img.src=cached;return img;}

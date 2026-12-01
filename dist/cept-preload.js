@@ -30,7 +30,8 @@
     const keyOf=cacheKey=>{
       const id=parseInt(cacheKey,10),card=Cepter.cards[id];if(!card)return null;
       const printed=[card.name,card.kind,card.element,card.st,card.hp,card.cost,card.catalog?.rarity,card.catalog?.category,Cepter.combo.key(card)].join('|');
-      return version()+'|'+Cepter.edition+'|'+cacheKey+'|'+printed;
+      const revision=typeof saturnExclusiveFigures!=='undefined'&&saturnExclusiveFigures.has(Cepter.combo.key(card))?'saturn1':'';
+      return version()+revision+'|'+Cepter.edition+'|'+cacheKey+'|'+printed;
     };
     let flushTimer=0;
     const flush=async()=>{
