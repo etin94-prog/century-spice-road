@@ -29,6 +29,22 @@ export function decorate(s,area){
  if(s.id===18&&i===0)el.append(make('span','piece-mark','☠'));
  if((s.id===32&&v!=='▧')||([23,24,25,26].includes(s.id)&&v==='◆'))el.append(make('span','piece-mark',v));
  });}
+ if(s.id===21||s.id===22){
+ for(const [a,b,p] of s.dominoes||[]){const vertical=Math.abs(a-b)===s.n;for(const i of [a,b]){
+ const el=cells[i];el.classList.add('domino-half',p?'dark-pair':'light-pair',vertical?(i===Math.min(a,b)?'join-down':'join-up'):(i===Math.min(a,b)?'join-right':'join-left'));
+ } }}
+ if(s.id===44){
+ const display=area.querySelector('strong');if(display){display.replaceChildren();display.className='sequence';
+ const values=s.phase==='show'?s.pattern:[...s.entered,'?'];for(const value of values)display.append(make('i','bulb',String(value)));}
+ }
+ if(s.id===47){
+ const scale=make('div','balance-model');scale.setAttribute('aria-label',s.last||'천칭');
+ const beam=make('div','beam');for(const [sign,name] of [['L','왼팔'],['R','오른팔']]){const pan=make('span','pan');
+ pan.textContent=name+' '+s.b.filter(v=>v===sign).length;beam.append(pan);}
+ if(s.last.includes('왼쪽'))beam.style.transform='rotate(-5deg)';if(s.last.includes('오른쪽'))beam.style.transform='rotate(5deg)';
+ scale.append(beam);area.before(scale);
+ }
+ if(s.id===48){cells.forEach((el,i)=>{if(s.b[i]){const tower=make('i','tower');tower.style.setProperty('--height',(14+s.b[i]*14)+'%');el.append(tower);}});}
  if(s.id===27){for(let board=0;board<3;board++){const start=board*9;
  const closed=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(row=>row.every(k=>s.b[start+k]));
  if(closed)for(const el of cells.slice(start,start+9)){el.classList.add('spent-board');el.setAttribute('aria-label',el.getAttribute('aria-label')+' · 닫힌 판');}

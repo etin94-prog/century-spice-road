@@ -71,7 +71,7 @@ export function playBoard(s,m){
  }else if(id<=17){const [h,t]=m.key.split(',').map(Number);s.heaps=s.heaps.map((v,i)=>v-(h===2&&id===17||h===i?t:0));if(!s.heaps.some(Boolean))end(s,id===16?1-p:p,'마지막 돌');}
  else if(id===18){for(const i of range(25))if(i%5>=a%5&&(i/5|0)>=(a/5|0))b[i]='';if(a===0)end(s,1-p,'독 조각');}
  else if(id<=20){b[a]='';if(parts[1]==='두 개')b[a+1]='';}
- else if(id<=22)b[a]=b[z]=own(p);
+ else if(id<=22){b[a]=b[z]=own(p);s.dominoes??=[];s.dominoes.push([a,z,p]);}
  else if(id===30){s.owners[a]=p;if(triangle(s,a,p))end(s,1-p,'단색 삼각형');}
  else if(id===31||id===32){b[a]='';b[z]=own(p);if(id===32)b[k]='▧';else if((z/n|0)===(p?2:0))end(s,p,'끝줄 도착');}
  else {const token=parts[1]||([27,28].includes(id)?'●':own(p));const before=id===29?lines(b,n,3,'SOS'):0;b[a]=token;

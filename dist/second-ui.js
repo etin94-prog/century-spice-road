@@ -97,7 +97,7 @@ function paint(){
  const hasGrid=area.classList.contains('board');$('#zoom').hidden=!hasGrid;
  $('#zoom').textContent=zoomed?'판 맞춤':'판 확대';$('#zoom').setAttribute('aria-pressed',String(zoomed));
  area.parentElement.classList.toggle('enlarged',hasGrid&&zoomed);
- document.querySelector('.sim-diagram')?.remove();decorate(s,area);
+ document.querySelector('.balance-model')?.remove();document.querySelector('.sim-diagram')?.remove();decorate(s,area);
  if(animateMove){
  animateMove=false;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&s.lastMove?.cells.length){
