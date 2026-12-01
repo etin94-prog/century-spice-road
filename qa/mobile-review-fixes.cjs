@@ -8,10 +8,11 @@ const base=process.env.GAME_URL||'http://127.0.0.1:8287/';
  const open=async id=>{await p.goto(base+'second.html?game='+id);await p.locator('#surface > *').first().waitFor();};
  const saved=id=>p.evaluate(id=>JSON.parse(localStorage.getItem('second-table-v1-'+id)).state,id);
  for(const id of [15,16,17]){
-  await open(id);await p.locator('#surface button').last().tap();
+  // Nim and misère Nim take from the touched stone to the end of the heap; Wythoff keeps its both-heaps pile.
+  await open(id);if(id===17)await p.locator('#surface button').last().tap();else await p.locator('.heap-choice').last().locator('.heap-token').nth(5).tap();
   const fits=await p.locator('#surface button, #moves button').evaluateAll(els=>els.every(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;}));
   assert(fits,'heap controls below fold '+id);
-  await p.getByRole('button',{name:'+',exact:true}).tap();
+  if(id===17)await p.getByRole('button',{name:'+',exact:true}).tap();
   await p.getByRole('button',{name:'2개 가져가기'}).tap();
   assert.deepEqual((await saved(id)).heaps,id===17?[5,8]:[3,5,5]);
  }
