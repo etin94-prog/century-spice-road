@@ -1,7 +1,8 @@
 // Before a match, its cards and stage are fetched behind a short "preparing" screen (cept-preload.js), and the
 // device keeps them (cept-sw.js): the screen shows progress and can be skipped when the network is slow, the match
 // opens with the hand's faces already drawn, ?preload=0 opens at once, a second visit takes every picture from the
-// device, and an offline visit still opens the table and starts a match.
+// device and opens without the wait (only the hand and the board first, the rest behind the open table), and an
+// offline visit still opens the table and starts a match.
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
@@ -30,6 +31,7 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       assert.equal(screen.hidden,true,'the table waits behind the screen');
       assert.ok(await waitShown(page),'the match opens when everything is fetched');
       assert.equal(await page.evaluate(()=>!!document.querySelector('.match-preload')),false,'the screen is gone');
+      assert.equal(await page.evaluate(()=>ceptPreload.last.quick),false,'a first visit fetches everything before the match');
       const hand=await page.evaluate(()=>[...document.querySelectorAll('#handPeek img.card-face')].map(img=>img.complete&&img.naturalWidth>0));
       assert.ok(hand.length&&hand.every(Boolean),'the hand opens with every face drawn '+JSON.stringify(hand));
       assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(()=>true)),true,'the device keeps the files');
@@ -38,6 +40,9 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       const again=await context.newPage();again.on('dialog',d=>d.accept());
       await again.goto(base+'?preload=1');await again.locator('#config .match-start .primary').tap();
       assert.ok(await waitShown(again),'the second visit opens');
+      const quick=await again.evaluate(()=>({quick:ceptPreload.last.quick,ms:ceptPreload.last.ms,hand:[...document.querySelectorAll('#handPeek img.card-face')].map(img=>img.complete&&img.naturalWidth>0)}));
+      assert.ok(quick.quick&&quick.hand.length&&quick.hand.every(Boolean),'with every file on the device, the match opens with the hand drawn '+JSON.stringify(quick));
+      await again.evaluate(()=>ceptPreload.last.idle);
       const from=await again.evaluate(()=>{const art=performance.getEntriesByType('resource').filter(e=>e.name.includes('/art/'));return {art:art.length,device:art.filter(e=>e.workerStart>0).length,controlled:!!navigator.serviceWorker.controller};});
       assert.ok(from.controlled&&from.art>20&&from.device===from.art,'the second visit takes its pictures from the device '+JSON.stringify(from));
       // Offline, the table still opens and a match starts.
