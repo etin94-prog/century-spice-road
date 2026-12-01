@@ -51,3 +51,4 @@ body{--atelier:#7a5d39;--ink:#113630}body[data-genre="1"]{--ink:#4b2630;--atelie
 #surface.memory-table .playing:nth-child(n+17){border-top:2px solid #b68940}
 #surface.equation-table .playing.legal{outline:2px solid #f3c572}
 @media(orientation:landscape) and (min-width:680px){#surface.memory-table{grid-template-columns:repeat(8,minmax(0,1fr))}}
+#surface:is(.memory-table,.equation-table) .playing::after{content:none}
