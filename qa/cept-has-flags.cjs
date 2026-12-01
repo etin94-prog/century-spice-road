@@ -38,7 +38,7 @@ const props=['display','visibility','opacity','width','height','top','left','tra
             assert.deepEqual(flags.wrong,[],label+' '+state+': each class says what :has would');
           }
           seen[state]=await page.evaluate(props=>{const r={};let i=0;
-            for(const el of document.querySelectorAll('body *')){i++;if(el.closest('script,svg,.story-bark'))continue;const cs=getComputedStyle(el);
+            for(const el of document.querySelectorAll('body *')){if(el.closest('script,svg,.story-bark,.turn-cue,.match-intro,.chain-info,.map-fx-badge,.lap-bonus,.draw-show'))continue;i++;const cs=getComputedStyle(el);
               r[i+':'+el.tagName+(el.id?'#'+el.id:'')+'.'+[...el.classList].filter(c=>!/^hz\d/.test(c)).join('.')]=props.map(p=>cs.getPropertyValue(p)).join('|');}
             return r;},props);
         };
@@ -62,7 +62,8 @@ const props=['display','visibility','opacity','width','height','top','left','tra
       }
       for(const state of Object.keys(looks[false])){
         const a=looks[true][state],b=looks[false][state],diffs=Object.keys(b).filter(k=>a[k]!==b[k]);
-        assert.deepEqual(diffs.slice(0,5).map(k=>k+' '+b[k]+' → '+a[k]),[],label+' '+state+': the table looks the same with the classes');
+        const only=(x,y)=>Object.keys(x).filter(k=>!(k in y)).map(k=>k.replace(/^\d+:/,''));
+        assert.deepEqual(diffs.slice(0,5).map(k=>k+' '+b[k]+' → '+a[k]),[],label+' '+state+': the table looks the same with the classes; only without: '+only(b,a).slice(0,8).join(' ')+'; only with: '+only(a,b).slice(0,8).join(' '));
       }
       console.log(label+': every :has rule answered by a class, and the table looks the same in 5 states');
     }

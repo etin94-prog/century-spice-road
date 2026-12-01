@@ -943,3 +943,14 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game:is(:has(.draw-show:not(.leaving)),:has(.chain-info)) .turn-cue{visibility:hidden}
 #game:has(.map-fx-badge) .story-bark{visibility:hidden}
 #game:not(.walking) .step-counter{visibility:hidden}
+
+/* Before a match: a short screen while its cards and stage are fetched (cept-preload.js). */
+.match-preload{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 40%,#1d2433,#0b0e15 70%);color:#f3e6c6}
+.match-preload>div{display:grid;justify-items:center;gap:8px;width:min(22rem,100%);text-align:center}
+.match-preload b{font:800 20px/1.2 Georgia,serif;letter-spacing:.04em;color:#f0cf88}
+.match-preload span{font-size:13px;color:#d9ceb4}
+.match-preload i{display:block;width:100%;height:8px;margin-top:6px;border:1px solid #c9a96a80;border-radius:999px;background:#0e131b;overflow:hidden}
+.match-preload em{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#a9783a,#f0cf88);transition:width .2s ease-out}
+.match-preload small{font-size:11px;color:#b9ae96;font-variant-numeric:tabular-nums}
+.match-preload button{min-height:44px;margin-top:6px;padding:0 18px;border-radius:999px}
+@media(prefers-reduced-motion:reduce){.match-preload em{transition:none}}

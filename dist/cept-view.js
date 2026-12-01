@@ -147,6 +147,8 @@ function lobby(){
 }
 function handoff(){return !room&&s.phase!=='over'&&!C.isComputer(s,C.actor(s))&&s.players.filter(p=>!p.ai).length>1;}
 function enter(){
+  // A served page first fetches what the match will show (cept-preload.js), then comes back here.
+  if(typeof prepareMatch==='function'&&prepareMatch(s,enter))return;
   if(!room&&s.ps2Story?.opening&&s.phase!=='over'){
     delete s.deadlineAt;
     ps2Scene(s,'opening',()=>{s.ps2Story.opening=false;save();enter();});return;

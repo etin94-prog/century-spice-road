@@ -1,0 +1,77 @@
+// Before a match, its cards and stage are fetched behind a short "preparing" screen (cept-preload.js), and the
+// device keeps them (cept-sw.js): the screen shows progress and can be skipped when the network is slow, the match
+// opens with the hand's faces already drawn, ?preload=0 opens at once, a second visit takes every picture from the
+// device, and an offline visit still opens the table and starts a match.
+const assert=require('node:assert/strict');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+
+const serve=()=>new Promise(ok=>{const root=path.resolve(__dirname,'../dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.json':'application/json','.mp3':'audio/mpeg'};
+  const server=http.createServer((q,r)=>{const file=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(!file.startsWith(root)){r.writeHead(403);r.end();return;}
+    fs.readFile(file,(e,d)=>{if(e){r.writeHead(404);r.end();return;}r.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});r.end(d);});});
+  server.listen(0,'127.0.0.1',()=>ok(server));});
+const shown=page=>page.evaluate(()=>!document.getElementById('game').hidden);
+const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await shown(page))return true;await page.waitForTimeout(100);}return false;};
+
+(async()=>{
+  const server=await serve(),base='http://127.0.0.1:'+server.address().port+'/cept.html';
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
+  try{
+    // The preparing screen, its progress, and a hand whose faces are drawn when the table opens.
+    {
+      const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+      await page.route('**/art/**',async r=>{await new Promise(ok=>setTimeout(ok,120));await r.continue();});
+      await page.goto(base+'?preload=1');
+      await page.locator('#config .match-start .primary').tap();
+      await page.locator('.match-preload').waitFor({timeout:5000});
+      const screen=await page.evaluate(()=>({title:document.querySelector('.match-preload b').textContent,count:document.querySelector('.match-preload small').textContent,jobs:ceptPreload.jobs(s),hidden:document.getElementById('game').hidden}));
+      assert.equal(screen.title,'대국 준비');assert.match(screen.count,/^\d+ \/ \d+$/);assert.ok(screen.jobs>=50,'the match has its books, stage and walkers to fetch ('+screen.jobs+')');
+      assert.equal(screen.hidden,true,'the table waits behind the screen');
+      assert.ok(await waitShown(page),'the match opens when everything is fetched');
+      assert.equal(await page.evaluate(()=>!!document.querySelector('.match-preload')),false,'the screen is gone');
+      const hand=await page.evaluate(()=>[...document.querySelectorAll('#handPeek img.card-face')].map(img=>img.complete&&img.naturalWidth>0));
+      assert.ok(hand.length&&hand.every(Boolean),'the hand opens with every face drawn '+JSON.stringify(hand));
+      assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(()=>true)),true,'the device keeps the files');
+      // A second visit takes every picture from the device.
+      await page.waitForTimeout(800);
+      const again=await context.newPage();again.on('dialog',d=>d.accept());
+      await again.goto(base+'?preload=1');await again.locator('#config .match-start .primary').tap();
+      assert.ok(await waitShown(again),'the second visit opens');
+      const from=await again.evaluate(()=>{const art=performance.getEntriesByType('resource').filter(e=>e.name.includes('/art/'));return {art:art.length,device:art.filter(e=>e.workerStart>0).length,controlled:!!navigator.serviceWorker.controller};});
+      assert.ok(from.controlled&&from.art>20&&from.device===from.art,'the second visit takes its pictures from the device '+JSON.stringify(from));
+      // Offline, the table still opens and a match starts.
+      await context.setOffline(true);
+      const offline=await context.newPage();offline.on('dialog',d=>d.accept());
+      await offline.goto(base+'?preload=1');await offline.locator('#config .match-start .primary').tap();
+      assert.ok(await waitShown(offline),'offline, a match still opens');
+      await context.setOffline(false);
+      assert.deepEqual(errors,[]);
+      console.log('the preparing screen counts its '+screen.jobs+' files, the hand opens drawn, a second visit and an offline visit use the device');
+      await context.close();
+    }
+    // A slow network: the screen can be skipped, and the match opens at once.
+    {
+      const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await context.newPage();
+      await page.route('**/art/**',async r=>{await new Promise(ok=>setTimeout(ok,6000));await r.continue().catch(()=>{});});
+      await page.goto(base+'?preload=1');await page.locator('#config .match-start .primary').tap();
+      const skip=page.locator('.match-preload button');await skip.waitFor({state:'visible',timeout:6000});
+      await skip.tap();
+      assert.ok(await waitShown(page,2000),'skipping opens the match');
+      console.log('a slow network can be skipped');
+      await context.close();
+    }
+    // ?preload=0 opens the match at once.
+    {
+      const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+      const page=await context.newPage();
+      await page.goto(base+'?preload=0');await page.locator('#config .match-start .primary').tap();
+      await page.waitForTimeout(150);
+      assert.deepEqual([await page.evaluate(()=>!!document.querySelector('.match-preload')),await shown(page)],[false,true],'?preload=0 opens at once');
+      console.log('?preload=0 opens at once');
+      await context.close();
+    }
+  }finally{await browser.close();server.close();}
+  console.log('Preload OK');
+})().catch(e=>{console.error(e);process.exit(1);});
