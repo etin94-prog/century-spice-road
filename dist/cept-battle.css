@@ -450,3 +450,22 @@
     77%{transform:scale(1.008,.998) rotate(.35deg)}
   }
 }
+
+/* Map-only idle poses share the battle portrait. No frame textures are downloaded. */
+.new-voyage #map .summoned[data-tuft]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=decoy],[data-creature=lilith],[data-creature=dryad]){animation:guild-sway 3.1s ease-in-out var(--idle-offset) infinite;transform-origin:50% 95%}
+  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=gremlin],[data-creature=wereboar],[data-creature=centaur]){animation:guild-ready 2.5s ease-in-out var(--idle-offset) infinite;transform-origin:53% 95%}
+  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=harpy],[data-creature=wyvern],[data-creature=succubus]){animation:guild-wingbeat 2s ease-in-out var(--idle-offset) infinite;transform-origin:50% 70%}
+  .new-voyage #map .tile[data-stance] .summoned[data-creature=willothewisp]{animation:guild-orbit 2.3s ease-in-out var(--idle-offset) infinite}
+  .new-voyage #map .tile[data-stance] .summoned[data-creature=hurricane]{animation:guild-vortex 1.9s ease-in-out var(--idle-offset) infinite;transform-origin:50% 93%}
+  .new-voyage #map .tile[data-stance] .summoned[data-creature=powdereater]{clip-path:inset(0 var(--tuft-right,33%) 0 var(--tuft-left,33%));animation:guild-bounce 1.6s ease-in-out var(--idle-offset) infinite}
+  .new-voyage #map .tile[data-stance] .summoned[data-tuft=left]{display:block;clip-path:inset(0 calc(100% - var(--tuft-left,33%)) 0 0);animation-delay:calc(var(--idle-offset) - .55s)}
+  .new-voyage #map .tile[data-stance] .summoned[data-tuft=right]{display:block;clip-path:inset(0 0 0 calc(100% - var(--tuft-right,33%)));animation-delay:calc(var(--idle-offset) - 1.05s)}
+}
+@keyframes guild-sway{0%,100%{transform:rotate(-1deg)}50%{transform:skewX(1.8deg) rotate(1deg)}}
+@keyframes guild-ready{0%,100%{transform:scale(1)}48%{transform:skewX(-1deg) scale(1.02,.976)}75%{transform:scale(.995,1.01)}}
+@keyframes guild-wingbeat{0%,100%{transform:translateY(0) rotate(-1deg)}48%{transform:translateY(-4%) scaleX(1.025) rotate(1deg)}}
+@keyframes guild-orbit{0%,100%{transform:translate(-1%,0) scale(.97)}48%{transform:translate(2%,-6%) scale(1.035)}}
+@keyframes guild-vortex{0%,100%{transform:skewX(-3deg) scaleX(.97)}55%{transform:skewX(3deg) scaleX(1.025)}}
+@keyframes guild-bounce{0%,70%,100%{transform:translateY(0)}37%{transform:translateY(-5%)}}

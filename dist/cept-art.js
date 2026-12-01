@@ -32,15 +32,13 @@ const practiceMiniatures={
   '잿빛 사냥개':'ash-hound','화로 파수꾼':'furnace','안개 수달':'otter','조수의 거인':'tide',
   '뿌리 병사':'root','산등성이 곰':'bear','바람 송골매':'falcon','구름 사자':'lion'
 };
-const voyageMinis=new Set('clockworkowl cleric archbishop brassidol basaltidol berserker caitsith catoblepas lavaworm pyrodrake gladiator battlegearalpha'.split(' '));
+const voyageMinis=new Set('clockworkowl cleric archbishop brassidol basaltidol berserker caitsith catoblepas lavaworm pyrodrake gladiator battlegearalpha decoy willothewisp gremlin lilith wereboar harpy powdereater succubus dryad centaur hurricane wyvern'.split(' '));
+const voyagePracticeFiles={"잿빛 사냥개": "ash-hound", "화로 파수꾼": "furnace-sentinel", "안개 수달": "mist-otter", "조수의 거인": "tidal-giant", "뿌리 병사": "root-knight", "산등성이 곰": "mountain-bear", "바람 송골매": "wind-falcon", "구름 사자": "cloud-lion"};
 function creatureMiniature(card){
   const key=cardArtKey(card);
-  if(typeof NewWorld!=='undefined'){
-    if(voyageMinis.has(key))return {key,src:'art/cept-voyage/'+key+'.webp',source:'voyage-sd'};
-    // Match recognizable equipment and body plans visible in the printed portraits.
-    const portraitStands={astralqueen:'lantern-mage',gladiatorii:'skirmisher'};
-    const stand=portraitStands[key];
-    if(stand)return {key,src:'art/cept-standing-'+stand+'-painted.webp',source:'painted'};
+  if(typeof NewWorld!=='undefined' && card.kind==='creature'){
+    const slug=voyagePracticeFiles[key] || key;
+    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp',source:'voyage-sd'};
   }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
@@ -126,8 +124,8 @@ function cardAppearance(card){
 }
 // A card without a painted face gets one drawn here: the edition's own printed values in an original frame,
 // around a picture of the card. The picture is painted art when the card has some, and is drawn otherwise.
-function cardFrame(id,appearance,painting,miniature){
-  const cacheKey=id+(miniature?':miniature':painting?':painted':'');
+function cardFrame(id,appearance,painting,miniature,illustration=false){
+  const cacheKey=id+(illustration?':illustration':miniature?':miniature':painting?':painted':'');
   if(cardFrameCache.has(cacheKey))return cardFrameCache.get(cacheKey);
   const {name,type,stats,colors:[dark,tone,trim]}=appearance,card=Cepter.cards[id];
   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=400;
@@ -208,6 +206,23 @@ function cardSeal(id){
   const card=Cepter.cards[id],appearance=cardAppearance(card);
   const img=document.createElement('img');img.className='card-face';img.width=400;img.height=500;img.decoding='async';
   img.alt=[appearance.name,appearance.type,appearance.stats].filter(Boolean).join(' · ');
+  if(typeof voyageCardIllustrations!=='undefined'){
+    const src=voyageCardIllustrations[cardArtKey(card)];
+    const cached=cardFrameCache.get(id+':illustration');
+    img.dataset.cardArt='illustration';
+    if(cached){img.src=cached;return img;}
+    img.src=cardBlank(appearance.colors);
+    if(!src)return img;
+    if(location.protocol==='file:'){img.src=src;return img;}
+    if(!cardPortraits.has(src)){
+      const painting=new Image();painting.src=src;
+      cardPortraits.set(src,painting.decode().then(()=>painting).catch(()=>{cardPortraits.delete(src);return null;}));
+    }
+    cardPortraits.get(src).then(painting=>{
+      if(painting)img.src=cardFrame(id,appearance,painting,null,true);
+    });
+    return img;
+  }
   const fallback=()=>{
     img.onerror=null;img.dataset.cardArt='frame';
     const key=cardArtKey(card);

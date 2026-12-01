@@ -1,0 +1,3028 @@
+{
+  "version": 1,
+  "facing": "left",
+  "size": [
+    160,
+    160
+  ],
+  "feet": [
+    80,
+    151
+  ],
+  "guildCanvas": [
+    256,
+    256
+  ],
+  "guildFeet": [
+    128,
+    242
+  ],
+  "creatures": {
+    "clockworkowl": {
+      "file": "clockworkowl.webp",
+      "guildHeight": 135
+    },
+    "cleric": {
+      "file": "cleric.webp",
+      "guildHeight": 165
+    },
+    "archbishop": {
+      "file": "archbishop.webp",
+      "guildHeight": 175
+    },
+    "brassidol": {
+      "file": "brassidol.webp",
+      "guildHeight": 140
+    },
+    "basaltidol": {
+      "file": "basaltidol.webp",
+      "guildHeight": 140
+    },
+    "berserker": {
+      "file": "berserker.webp",
+      "guildHeight": 185
+    },
+    "caitsith": {
+      "file": "caitsith.webp",
+      "guildHeight": 145
+    },
+    "catoblepas": {
+      "file": "catoblepas.webp",
+      "guildHeight": 150
+    },
+    "lavaworm": {
+      "file": "lavaworm.webp",
+      "guildHeight": 165
+    },
+    "pyrodrake": {
+      "file": "pyrodrake.webp",
+      "guildHeight": 190
+    },
+    "gladiator": {
+      "file": "gladiator.webp",
+      "guildHeight": 180
+    },
+    "battlegearalpha": {
+      "file": "battlegearalpha.webp",
+      "guildHeight": 175
+    },
+    "decoy": {
+      "file": "decoy.webp",
+      "guildHeight": 165
+    },
+    "willothewisp": {
+      "file": "willothewisp.webp",
+      "guildHeight": 110
+    },
+    "gremlin": {
+      "file": "gremlin.webp",
+      "guildHeight": 145
+    },
+    "lilith": {
+      "file": "lilith.webp",
+      "guildHeight": 175
+    },
+    "wereboar": {
+      "file": "wereboar.webp",
+      "guildHeight": 185
+    },
+    "harpy": {
+      "file": "harpy.webp",
+      "guildHeight": 155
+    },
+    "powdereater": {
+      "file": "powdereater.webp",
+      "guildHeight": 105
+    },
+    "succubus": {
+      "file": "succubus.webp",
+      "guildHeight": 170
+    },
+    "dryad": {
+      "file": "dryad.webp",
+      "guildHeight": 170
+    },
+    "centaur": {
+      "file": "centaur.webp",
+      "guildHeight": 185
+    },
+    "hurricane": {
+      "file": "hurricane.webp",
+      "guildHeight": 175
+    },
+    "wyvern": {
+      "file": "wyvern.webp",
+      "guildHeight": 185
+    },
+    "잿빛 사냥개": {
+      "file": "ash-hound.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "화로 파수꾼": {
+      "file": "furnace-sentinel.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "안개 수달": {
+      "file": "mist-otter.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "조수의 거인": {
+      "file": "tidal-giant.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "뿌리 병사": {
+      "file": "root-knight.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "산등성이 곰": {
+      "file": "mountain-bear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "바람 송골매": {
+      "file": "wind-falcon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "구름 사자": {
+      "file": "cloud-lion.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantrat": {
+      "file": "giantrat.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wolf": {
+      "file": "wolf.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "goblin": {
+      "file": "goblin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fighter": {
+      "file": "fighter.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gascloud": {
+      "file": "gascloud.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kobold": {
+      "file": "kobold.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonfly": {
+      "file": "dragonfly.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pillarofflame": {
+      "file": "pillarofflame.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "minotaur": {
+      "file": "minotaur.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "woodfolk": {
+      "file": "woodfolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wallofstone": {
+      "file": "wallofstone.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tigerbeetle": {
+      "file": "tigerbeetle.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dwarf": {
+      "file": "dwarf.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pan": {
+      "file": "pan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ambermosquito": {
+      "file": "ambermosquito.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "astralqueen": {
+      "file": "astralqueen.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "baldanders": {
+      "file": "baldanders.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bandit": {
+      "file": "bandit.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "battlegearbeta": {
+      "file": "battlegearbeta.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "borgess": {
+      "file": "borgess.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "colossus": {
+      "file": "colossus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "crayidol": {
+      "file": "crayidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cyclops": {
+      "file": "cyclops.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dancingdoll": {
+      "file": "dancingdoll.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "doppelganger": {
+      "file": "doppelganger.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ebonyidol": {
+      "file": "ebonyidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "goldidol": {
+      "file": "goldidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "goldentotem": {
+      "file": "goldentotem.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "graniteidol": {
+      "file": "graniteidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hornedchameleon": {
+      "file": "hornedchameleon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ironidol": {
+      "file": "ironidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ivoryidol": {
+      "file": "ivoryidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "jadeidol": {
+      "file": "jadeidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leoknight": {
+      "file": "leoknight.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "littlegray": {
+      "file": "littlegray.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingshield": {
+      "file": "livingshield.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingspear": {
+      "file": "livingspear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingsword": {
+      "file": "livingsword.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lunatichare": {
+      "file": "lunatichare.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "marbleidol": {
+      "file": "marbleidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "migoal": {
+      "file": "migoal.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mysticegg": {
+      "file": "mysticegg.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ninja": {
+      "file": "ninja.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "samurai": {
+      "file": "samurai.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sanctumguard": {
+      "file": "sanctumguard.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "silveridol": {
+      "file": "silveridol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "skeleton": {
+      "file": "skeleton.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "squonk": {
+      "file": "squonk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "statue": {
+      "file": "statue.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "steamgear": {
+      "file": "steamgear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tetramorph": {
+      "file": "tetramorph.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "thief": {
+      "file": "thief.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "trojanhorse": {
+      "file": "trojanhorse.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tyrannosaurus": {
+      "file": "tyrannosaurus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "werewolf": {
+      "file": "werewolf.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wonderwall": {
+      "file": "wonderwall.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wraith": {
+      "file": "wraith.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "zombie": {
+      "file": "zombie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bundlegear": {
+      "file": "bundlegear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ares": {
+      "file": "ares.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "baal": {
+      "file": "baal.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bard": {
+      "file": "bard.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "barrowwight": {
+      "file": "barrowwight.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "boggart": {
+      "file": "boggart.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "chimera": {
+      "file": "chimera.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "conjurer": {
+      "file": "conjurer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "domovikha": {
+      "file": "domovikha.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "domovoi": {
+      "file": "domovoi.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragon": {
+      "file": "dragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "efreet": {
+      "file": "efreet.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "executor": {
+      "file": "executor.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fanatic": {
+      "file": "fanatic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "firegiant": {
+      "file": "firegiant.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flamelord": {
+      "file": "flamelord.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "golem": {
+      "file": "golem.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "heatimp": {
+      "file": "heatimp.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hellhound": {
+      "file": "hellhound.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "larvae": {
+      "file": "larvae.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "manes": {
+      "file": "manes.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "manticore": {
+      "file": "manticore.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mephistopheles": {
+      "file": "mephistopheles.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "oldwillow": {
+      "file": "oldwillow.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "peri": {
+      "file": "peri.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "phoenix": {
+      "file": "phoenix.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pyrallis": {
+      "file": "pyrallis.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "salamander": {
+      "file": "salamander.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sharazad": {
+      "file": "sharazad.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sonascetic": {
+      "file": "sonascetic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sorcerer": {
+      "file": "sorcerer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sulfurousballoon": {
+      "file": "sulfurousballoon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "valkyria": {
+      "file": "valkyria.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "algasphere": {
+      "file": "algasphere.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "amazon": {
+      "file": "amazon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "anubias": {
+      "file": "anubias.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "banshee": {
+      "file": "banshee.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "behemoth": {
+      "file": "behemoth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bloodypudding": {
+      "file": "bloodypudding.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bookworm": {
+      "file": "bookworm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bunyip": {
+      "file": "bunyip.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "charon": {
+      "file": "charon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dagon": {
+      "file": "dagon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "drool": {
+      "file": "drool.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fate": {
+      "file": "fate.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fungonoid": {
+      "file": "fungonoid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantamoeba": {
+      "file": "giantamoeba.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "grendel": {
+      "file": "grendel.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "grindylow": {
+      "file": "grindylow.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hyde": {
+      "file": "hyde.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hydra": {
+      "file": "hydra.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kelpie": {
+      "file": "kelpie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kingtortoise": {
+      "file": "kingtortoise.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kraken": {
+      "file": "kraken.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leviathan": {
+      "file": "leviathan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lizardman": {
+      "file": "lizardman.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lung": {
+      "file": "lung.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "madclown": {
+      "file": "madclown.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "marfolk": {
+      "file": "marfolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "medusa": {
+      "file": "medusa.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "megarodon": {
+      "file": "megarodon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mujina": {
+      "file": "mujina.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nymph": {
+      "file": "nymph.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pirate": {
+      "file": "pirate.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "remora": {
+      "file": "remora.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "seabonze": {
+      "file": "seabonze.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shellcreeper": {
+      "file": "shellcreeper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "stormgiant": {
+      "file": "stormgiant.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "suiko": {
+      "file": "suiko.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "undine": {
+      "file": "undine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "vision": {
+      "file": "vision.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "vodyanoi": {
+      "file": "vodyanoi.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wallofice": {
+      "file": "wallofice.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wizard": {
+      "file": "wizard.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "yeti": {
+      "file": "yeti.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "angostura": {
+      "file": "angostura.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "armadillo": {
+      "file": "armadillo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "barometz": {
+      "file": "barometz.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "basilisk": {
+      "file": "basilisk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "blynx": {
+      "file": "blynx.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "carbuncle": {
+      "file": "carbuncle.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cerberus": {
+      "file": "cerberus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "coati": {
+      "file": "coati.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cockatrice": {
+      "file": "cockatrice.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "darkelf": {
+      "file": "darkelf.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "darkmaster": {
+      "file": "darkmaster.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deathgaze": {
+      "file": "deathgaze.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonzombie": {
+      "file": "dragonzombie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gargoyle": {
+      "file": "gargoyle.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ghoul": {
+      "file": "ghoul.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gigantherium": {
+      "file": "gigantherium.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gnome": {
+      "file": "gnome.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "goobaqueen": {
+      "file": "goobaqueen.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greenmold": {
+      "file": "greenmold.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "grimalkin": {
+      "file": "grimalkin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "healer": {
+      "file": "healer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hugespider": {
+      "file": "hugespider.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hunbaba": {
+      "file": "hunbaba.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leshy": {
+      "file": "leshy.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mandrake": {
+      "file": "mandrake.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mudman": {
+      "file": "mudman.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mummy": {
+      "file": "mummy.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "odradek": {
+      "file": "odradek.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "quakebeast": {
+      "file": "quakebeast.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "raksas": {
+      "file": "raksas.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sage": {
+      "file": "sage.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "spittingcobra": {
+      "file": "spittingcobra.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "taotieh": {
+      "file": "taotieh.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "trenchworm": {
+      "file": "trenchworm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "troll": {
+      "file": "troll.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "vampire": {
+      "file": "vampire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "carbunfly": {
+      "file": "carbunfly.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gooba": {
+      "file": "gooba.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "archer": {
+      "file": "archer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "beelzebub": {
+      "file": "beelzebub.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "chonchon": {
+      "file": "chonchon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cornfolk": {
+      "file": "cornfolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dhampir": {
+      "file": "dhampir.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "elf": {
+      "file": "elf.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantbat": {
+      "file": "giantbat.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantrattler": {
+      "file": "giantrattler.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gouda": {
+      "file": "gouda.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "griffon": {
+      "file": "griffon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "holyllama": {
+      "file": "holyllama.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hornet": {
+      "file": "hornet.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "igneousfatui": {
+      "file": "igneousfatui.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "knight": {
+      "file": "knight.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leprechaun": {
+      "file": "leprechaun.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leveler": {
+      "file": "leveler.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mastermonk": {
+      "file": "mastermonk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mermecoleo": {
+      "file": "mermecoleo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nightfiend": {
+      "file": "nightfiend.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nightmare": {
+      "file": "nightmare.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nike": {
+      "file": "nike.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nue": {
+      "file": "nue.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "paladin": {
+      "file": "paladin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pegasus": {
+      "file": "pegasus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pushpull": {
+      "file": "pushpull.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "quetzalcoatl": {
+      "file": "quetzalcoatl.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "roadrunner": {
+      "file": "roadrunner.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "soulcollector": {
+      "file": "soulcollector.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "spectre": {
+      "file": "spectre.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sphinx": {
+      "file": "sphinx.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sprite": {
+      "file": "sprite.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "trampleweed": {
+      "file": "trampleweed.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "virus": {
+      "file": "virus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wendigo": {
+      "file": "wendigo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "windimp": {
+      "file": "windimp.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "witch": {
+      "file": "witch.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "clayidol": {
+      "file": "clayidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lavawurm": {
+      "file": "lavawurm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "megalodon": {
+      "file": "megalodon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "trenchwurm": {
+      "file": "trenchwurm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "garuda": {
+      "file": "garuda.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "myrmecoleo": {
+      "file": "myrmecoleo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leveller": {
+      "file": "leveller.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bistair": {
+      "file": "bistair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "selenear": {
+      "file": "selenear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "unseenstalker": {
+      "file": "unseenstalker.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "etherealqueen": {
+      "file": "etherealqueen.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shade": {
+      "file": "shade.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantcrawler": {
+      "file": "giantcrawler.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantsnake": {
+      "file": "giantsnake.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantspider": {
+      "file": "giantspider.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "chupacabra": {
+      "file": "chupacabra.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonoid": {
+      "file": "dragonoid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hoodlum": {
+      "file": "hoodlum.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hobgoblin": {
+      "file": "hobgoblin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "acheron": {
+      "file": "acheron.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ashura": {
+      "file": "ashura.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "elderdragon": {
+      "file": "elderdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "juggernaut": {
+      "file": "juggernaut.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "drainroper": {
+      "file": "drainroper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bandicoot": {
+      "file": "bandicoot.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "firedrake": {
+      "file": "firedrake.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "blastsphere": {
+      "file": "blastsphere.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flameweevil": {
+      "file": "flameweevil.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "homunculus": {
+      "file": "homunculus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "radon": {
+      "file": "radon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "icesalamander": {
+      "file": "icesalamander.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "charybdis": {
+      "file": "charybdis.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "crustacea": {
+      "file": "crustacea.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "seamonk": {
+      "file": "seamonk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "geophage": {
+      "file": "geophage.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gianteel": {
+      "file": "gianteel.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deepspawn": {
+      "file": "deepspawn.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nessie": {
+      "file": "nessie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deadlyfungus": {
+      "file": "deadlyfungus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lionsmane": {
+      "file": "lionsmane.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ooze": {
+      "file": "ooze.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ormechead": {
+      "file": "ormechead.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sandman": {
+      "file": "sandman.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantslug": {
+      "file": "giantslug.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deedum": {
+      "file": "deedum.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "toxicflower": {
+      "file": "toxicflower.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "druid": {
+      "file": "druid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mantrap": {
+      "file": "mantrap.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "eidolon": {
+      "file": "eidolon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kungfumonk": {
+      "file": "kungfumonk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ghost": {
+      "file": "ghost.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sabreclaw": {
+      "file": "sabreclaw.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "thunderbeak": {
+      "file": "thunderbeak.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "genie": {
+      "file": "genie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "simurgh": {
+      "file": "simurgh.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "siren": {
+      "file": "siren.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dullahan": {
+      "file": "dullahan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mage": {
+      "file": "mage.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mothman": {
+      "file": "mothman.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hedgehog": {
+      "file": "hedgehog.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livinglegend": {
+      "file": "livinglegend.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bandersnatch": {
+      "file": "bandersnatch.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantleech": {
+      "file": "giantleech.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mimic": {
+      "file": "mimic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "stranglevine": {
+      "file": "stranglevine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "armoreddragon": {
+      "file": "armoreddragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "beastgear": {
+      "file": "beastgear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonsegg": {
+      "file": "dragonsegg.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gemoid": {
+      "file": "gemoid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatfossil": {
+      "file": "greatfossil.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "groundgear": {
+      "file": "groundgear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "leadidol": {
+      "file": "leadidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "littlefossil": {
+      "file": "littlefossil.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingclaw": {
+      "file": "livingclaw.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingmirror": {
+      "file": "livingmirror.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingrapier": {
+      "file": "livingrapier.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingscroll": {
+      "file": "livingscroll.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "metalshambler": {
+      "file": "metalshambler.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nil": {
+      "file": "nil.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ogrelord": {
+      "file": "ogrelord.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "opalidol": {
+      "file": "opalidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "possession": {
+      "file": "possession.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "redcap": {
+      "file": "redcap.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shapeshifter": {
+      "file": "shapeshifter.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "skygear": {
+      "file": "skygear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "trapspider": {
+      "file": "trapspider.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "androgear": {
+      "file": "androgear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gearion": {
+      "file": "gearion.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "grassstrider": {
+      "file": "grassstrider.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "avenger": {
+      "file": "avenger.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "barbarian": {
+      "file": "barbarian.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bia": {
+      "file": "bia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "burnacle": {
+      "file": "burnacle.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "burningtitan": {
+      "file": "burningtitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "coaloid": {
+      "file": "coaloid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "creepingflame": {
+      "file": "creepingflame.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deathscythe": {
+      "file": "deathscythe.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonewt": {
+      "file": "dragonewt.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fay": {
+      "file": "fay.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hellpyron": {
+      "file": "hellpyron.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "helltic": {
+      "file": "helltic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hivequeen": {
+      "file": "hivequeen.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hiveworker": {
+      "file": "hiveworker.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kasha": {
+      "file": "kasha.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "peluda": {
+      "file": "peluda.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "phlogiston": {
+      "file": "phlogiston.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "redogre": {
+      "file": "redogre.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tokebi": {
+      "file": "tokebi.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ukobach": {
+      "file": "ukobach.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "volcanicdragon": {
+      "file": "volcanicdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dragonlord": {
+      "file": "dragonlord.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ahuizotl": {
+      "file": "ahuizotl.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aquahorn": {
+      "file": "aquahorn.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aqualing": {
+      "file": "aqualing.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aspidochelone": {
+      "file": "aspidochelone.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "blueogre": {
+      "file": "blueogre.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deathquito": {
+      "file": "deathquito.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deepseadragon": {
+      "file": "deepseadragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gelatinouswall": {
+      "file": "gelatinouswall.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lamia": {
+      "file": "lamia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lukoie": {
+      "file": "lukoie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mistwing": {
+      "file": "mistwing.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nobleshaman": {
+      "file": "nobleshaman.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "poseidon": {
+      "file": "poseidon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "quicksilver": {
+      "file": "quicksilver.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rahab": {
+      "file": "rahab.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "saint": {
+      "file": "saint.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "seahag": {
+      "file": "seahag.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sirgawain": {
+      "file": "sirgawain.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "swampspawn": {
+      "file": "swampspawn.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tarasque": {
+      "file": "tarasque.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "triton": {
+      "file": "triton.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bonegolem": {
+      "file": "bonegolem.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "brancharmy": {
+      "file": "brancharmy.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "brontides": {
+      "file": "brontides.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greenogre": {
+      "file": "greenogre.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hardrockdragon": {
+      "file": "hardrockdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "heraldspirit": {
+      "file": "heraldspirit.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "humbaba": {
+      "file": "humbaba.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hypnosloth": {
+      "file": "hypnosloth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lichenoid": {
+      "file": "lichenoid.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "necromancer": {
+      "file": "necromancer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pangolin": {
+      "file": "pangolin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "revenant": {
+      "file": "revenant.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rockshell": {
+      "file": "rockshell.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sakuya": {
+      "file": "sakuya.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "seismodon": {
+      "file": "seismodon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "spinyagama": {
+      "file": "spinyagama.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "spudfolk": {
+      "file": "spudfolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "squirrine": {
+      "file": "squirrine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "unnameable": {
+      "file": "unnameable.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "venomouspore": {
+      "file": "venomouspore.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "weretiger": {
+      "file": "weretiger.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "wolverine": {
+      "file": "wolverine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assassin": {
+      "file": "assassin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "blitzraven": {
+      "file": "blitzraven.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cherub": {
+      "file": "cherub.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cloudgizmo": {
+      "file": "cloudgizmo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "doodlebeetle": {
+      "file": "doodlebeetle.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flyingpuffer": {
+      "file": "flyingpuffer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fortress": {
+      "file": "fortress.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lightningdragon": {
+      "file": "lightningdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lordofbane": {
+      "file": "lordofbane.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mirage": {
+      "file": "mirage.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mutitan": {
+      "file": "mutitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pulgasari": {
+      "file": "pulgasari.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sleipnir": {
+      "file": "sleipnir.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "spriggan": {
+      "file": "spriggan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "swordprincess": {
+      "file": "swordprincess.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sylph": {
+      "file": "sylph.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tengu": {
+      "file": "tengu.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tetrarm": {
+      "file": "tetrarm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tornado": {
+      "file": "tornado.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "yellowogre": {
+      "file": "yellowogre.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "armedprincess": {
+      "file": "armedprincess.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "crimsonvine": {
+      "file": "crimsonvine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flammefleur": {
+      "file": "flammefleur.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "fontaciel": {
+      "file": "fontaciel.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "frostbeast": {
+      "file": "frostbeast.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gogma": {
+      "file": "gogma.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "jackolantern": {
+      "file": "jackolantern.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "magmaavatar": {
+      "file": "magmaavatar.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "stormavatar": {
+      "file": "stormavatar.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "stymphalides": {
+      "file": "stymphalides.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "warlock": {
+      "file": "warlock.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bronzeidol": {
+      "file": "bronzeidol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "metalbug": {
+      "file": "metalbug.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mystic": {
+      "file": "mystic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shadefolk": {
+      "file": "shadefolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "camazotz": {
+      "file": "camazotz.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "generalguan": {
+      "file": "generalguan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ixtol": {
+      "file": "ixtol.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mattocktail": {
+      "file": "mattocktail.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pyromancer": {
+      "file": "pyromancer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "apsaras": {
+      "file": "apsaras.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "merfolk": {
+      "file": "merfolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mycoron": {
+      "file": "mycoron.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rustcrawler": {
+      "file": "rustcrawler.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sludgetitan": {
+      "file": "sludgetitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "barong": {
+      "file": "barong.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "doubledealer": {
+      "file": "doubledealer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "jackalope": {
+      "file": "jackalope.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kodama": {
+      "file": "kodama.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ganji": {
+      "file": "ganji.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "gildedraptor": {
+      "file": "gildedraptor.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ouroboros": {
+      "file": "ouroboros.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "yowie": {
+      "file": "yowie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "archchemic": {
+      "file": "archchemic.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "creepingcoin": {
+      "file": "creepingcoin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "halfling": {
+      "file": "halfling.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hidebehind": {
+      "file": "hidebehind.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ironmonger": {
+      "file": "ironmonger.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "legendarypharos": {
+      "file": "legendarypharos.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingamulet": {
+      "file": "livingamulet.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingarmor": {
+      "file": "livingarmor.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingbomb": {
+      "file": "livingbomb.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livingglove": {
+      "file": "livingglove.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "livinghelmet": {
+      "file": "livinghelmet.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nilvana": {
+      "file": "nilvana.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rocktitan": {
+      "file": "rocktitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shadowgeist": {
+      "file": "shadowgeist.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "stonejizo": {
+      "file": "stonejizo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "puppydragon": {
+      "file": "puppydragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "youngdragon": {
+      "file": "youngdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragon": {
+      "file": "massivedragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragon": {
+      "file": "assaultdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonsuper": {
+      "file": "massivedragonsuper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonsuper": {
+      "file": "assaultdragonsuper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragon": {
+      "file": "greatdragon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonsuper": {
+      "file": "greatdragonsuper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ammon": {
+      "file": "ammon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "angrymob": {
+      "file": "angrymob.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "birdmaiden": {
+      "file": "birdmaiden.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deadwarlord": {
+      "file": "deadwarlord.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deathleech": {
+      "file": "deathleech.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "doomdevourer": {
+      "file": "doomdevourer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "firebeak": {
+      "file": "firebeak.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flameduke": {
+      "file": "flameduke.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kingvaran": {
+      "file": "kingvaran.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "knighterrant": {
+      "file": "knighterrant.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lavakin": {
+      "file": "lavakin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lonebeast": {
+      "file": "lonebeast.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mushussu": {
+      "file": "mushussu.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nebiros": {
+      "file": "nebiros.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pyroculus": {
+      "file": "pyroculus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "python": {
+      "file": "python.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shieldmaiden": {
+      "file": "shieldmaiden.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shocker": {
+      "file": "shocker.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sigurd": {
+      "file": "sigurd.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tiamat": {
+      "file": "tiamat.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "uriel": {
+      "file": "uriel.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "armedpaladin": {
+      "file": "armedpaladin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "puppydragonfire": {
+      "file": "puppydragonfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "youngdragonfire": {
+      "file": "youngdragonfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonfire": {
+      "file": "massivedragonfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonfire": {
+      "file": "assaultdragonfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonsuperfire": {
+      "file": "massivedragonsuperfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonsuperfire": {
+      "file": "assaultdragonsuperfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonfire": {
+      "file": "greatdragonfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonsuperfire": {
+      "file": "greatdragonsuperfire.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "alp": {
+      "file": "alp.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "amphibianwarrior": {
+      "file": "amphibianwarrior.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aquaduke": {
+      "file": "aquaduke.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "bahamut": {
+      "file": "bahamut.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "chironex": {
+      "file": "chironex.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "echinoderm": {
+      "file": "echinoderm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "ghostship": {
+      "file": "ghostship.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "giantnautilus": {
+      "file": "giantnautilus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "glueyslug": {
+      "file": "glueyslug.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hellgrammite": {
+      "file": "hellgrammite.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "hippocampus": {
+      "file": "hippocampus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "id": {
+      "file": "id.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kaiserpenguin": {
+      "file": "kaiserpenguin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kawahime": {
+      "file": "kawahime.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "makara": {
+      "file": "makara.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "odontotyrannus": {
+      "file": "odontotyrannus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "otohime": {
+      "file": "otohime.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "runeadept": {
+      "file": "runeadept.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "scylla": {
+      "file": "scylla.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tentacles": {
+      "file": "tentacles.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "vigilante": {
+      "file": "vigilante.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "puppydragonwater": {
+      "file": "puppydragonwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "youngdragonwater": {
+      "file": "youngdragonwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonwater": {
+      "file": "massivedragonwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonwater": {
+      "file": "assaultdragonwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonsuperwater": {
+      "file": "massivedragonsuperwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonsuperwater": {
+      "file": "assaultdragonsuperwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonwater": {
+      "file": "greatdragonwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonsuperwater": {
+      "file": "greatdragonsuperwater.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "blackknight": {
+      "file": "blackknight.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cactuswall": {
+      "file": "cactuswall.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "captaincock": {
+      "file": "captaincock.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "coatlicue": {
+      "file": "coatlicue.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "duskdweller": {
+      "file": "duskdweller.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dwarvenminer": {
+      "file": "dwarvenminer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "earthspirit": {
+      "file": "earthspirit.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "glowhorn": {
+      "file": "glowhorn.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greattusker": {
+      "file": "greattusker.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "jormungandr": {
+      "file": "jormungandr.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "landurchin": {
+      "file": "landurchin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mormo": {
+      "file": "mormo.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "mosstitan": {
+      "file": "mosstitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "pixie": {
+      "file": "pixie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rocktroll": {
+      "file": "rocktroll.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "screamer": {
+      "file": "screamer.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shankrubber": {
+      "file": "shankrubber.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sproutling": {
+      "file": "sproutling.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sylvanduchess": {
+      "file": "sylvanduchess.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "tigerweta": {
+      "file": "tigerweta.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "werebear": {
+      "file": "werebear.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "puppydragonearth": {
+      "file": "puppydragonearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "youngdragonearth": {
+      "file": "youngdragonearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonearth": {
+      "file": "massivedragonearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonearth": {
+      "file": "assaultdragonearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonsuperearth": {
+      "file": "massivedragonsuperearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonsuperearth": {
+      "file": "assaultdragonsuperearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonearth": {
+      "file": "greatdragonearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonsuperearth": {
+      "file": "greatdragonsuperearth.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aeroduchess": {
+      "file": "aeroduchess.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "breezespirit": {
+      "file": "breezespirit.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "caladrius": {
+      "file": "caladrius.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "cusith": {
+      "file": "cusith.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "devastator": {
+      "file": "devastator.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "dunetitan": {
+      "file": "dunetitan.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "elvenarcher": {
+      "file": "elvenarcher.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "enchantress": {
+      "file": "enchantress.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatnimbus": {
+      "file": "greatnimbus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kirin": {
+      "file": "kirin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "lemures": {
+      "file": "lemures.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "madharlequin": {
+      "file": "madharlequin.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "martialmonk": {
+      "file": "martialmonk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "patronus": {
+      "file": "patronus.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "rokh": {
+      "file": "rokh.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "samhain": {
+      "file": "samhain.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "scolopendra": {
+      "file": "scolopendra.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "serpentfly": {
+      "file": "serpentfly.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "thunderspawn": {
+      "file": "thunderspawn.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "treasureraider": {
+      "file": "treasureraider.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "typhon": {
+      "file": "typhon.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "puppydragonair": {
+      "file": "puppydragonair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "youngdragonair": {
+      "file": "youngdragonair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonair": {
+      "file": "massivedragonair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonair": {
+      "file": "assaultdragonair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "massivedragonsuperair": {
+      "file": "massivedragonsuperair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "assaultdragonsuperair": {
+      "file": "assaultdragonsuperair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonair": {
+      "file": "greatdragonair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "greatdragonsuperair": {
+      "file": "greatdragonsuperair.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "abyssalmonarch": {
+      "file": "abyssalmonarch.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "beacontower": {
+      "file": "beacontower.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "onyx": {
+      "file": "onyx.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flameacolyte": {
+      "file": "flameacolyte.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "flamegoetia": {
+      "file": "flamegoetia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "nezha": {
+      "file": "nezha.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "sanguivore": {
+      "file": "sanguivore.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "valkyrie": {
+      "file": "valkyrie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "amabie": {
+      "file": "amabie.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aquaacolyte": {
+      "file": "aquaacolyte.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aquagoetia": {
+      "file": "aquagoetia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "paleglobster": {
+      "file": "paleglobster.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "kudzufolk": {
+      "file": "kudzufolk.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "shamblingvine": {
+      "file": "shamblingvine.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "terraacolyte": {
+      "file": "terraacolyte.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "terragoetia": {
+      "file": "terragoetia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aeroacolyte": {
+      "file": "aeroacolyte.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "aerogoetia": {
+      "file": "aerogoetia.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "deathworm": {
+      "file": "deathworm.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    },
+    "doomreaper": {
+      "file": "doomreaper.webp",
+      "pixels": 112,
+      "guildHeight": 155
+    }
+  }
+}

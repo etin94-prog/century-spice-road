@@ -1560,6 +1560,12 @@ function map(){
         const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
       }
       b.append(miniature);
+      if(s.newVoyage&&miniature.dataset.model==='voyage-sd'&&miniature.dataset.creature==='powdereater'){
+        for(const part of ['left','right']){
+          const tuft=miniature.cloneNode(false);tuft.dataset.tuft=part;tuft.alt='';
+          tuft.setAttribute('aria-hidden','true');b.append(tuft);
+        }
+      }
       // The creature a card has just become rose out of the card during the effect; a ring of light marks its land once.
       // A redraw during the ring carries it on from where it was, so it is never cut short.
       if(typeof freshSummon!=='undefined'&&freshSummon?.tile===n&&freshSummon.id===t.unit.id){
