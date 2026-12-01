@@ -14,14 +14,9 @@ const cardAudio = (() => {
   function save() {
     try { localStorage.setItem(key, JSON.stringify({...volume, haptic})); } catch {}
   }
-  const music = [
-    [48, [60, 64, 67, 71]], [45, [60, 64, 67, 71]],
-    [41, [57, 60, 64, 67]], [43, [59, 62, 65, 69]]
-  ];
-  const melody = [0,2,1,3,2,1,3,2];
   const results = {win:[72,76,79], loss:[67,63,60], draw:[65,69,65]};
   const clips = {};
-  let context, timer, beat = 0, ready, voiceSource, resultId = 0;
+  let context, backgroundMusic, ready, voiceSource, resultId = 0;
   let buses;
 
   // ---- Voices -------------------------------------------------------------------------------
@@ -312,28 +307,6 @@ const cardAudio = (() => {
       buses[name].gain.setTargetAtTime(volume[name]/100, context.currentTime, .02);
     }
   }
-  const arrangement = typeof secondMusic !== 'undefined' ? secondMusic : typeof worldwideMusic !== 'undefined' ? worldwideMusic : null;
-  let nextBeat = 0;
-  function musicBeat() {
-    if (context.state !== 'running' || document.hidden || !volume.music) return;
-    if (arrangement) {
-      const now = context.currentTime;
-      const play = arrangement.getPlayer ? arrangement.getPlayer(context,buses.music) :
-        (pitch,time,duration,level,wave)=>tone(context,buses.music,pitch,time,duration,level,wave);
-      if(!play)return;
-      if (nextBeat < now) nextBeat = now + .014;
-      while (nextBeat < now + .12) {
-        arrangement.render(beat++, nextBeat, play);
-        nextBeat += arrangement.interval;
-      }
-      return;
-    }
-    const [root, chord] = music[Math.floor(beat/8) % music.length];
-    const step = beat++ % 8;
-    const now = context.currentTime + .015;
-    if (step === 0 || step === 4) tone(context, buses.music, root, now, .85, .23);
-    tone(context, buses.music, chord[melody[step]], now, .45, .16, 'triangle');
-  }
   function loadVoice(result) {
     if (!clips[result]) {
       clips[result] = fetch('audio/card-' + result + '.mp3')
@@ -380,18 +353,14 @@ const cardAudio = (() => {
         bus.connect(name === 'effects' ? effectsOut : context.destination);
         return [name, bus];
       }));
+      backgroundMusic = gameBgm.connect(context, buses.music);
       context.onstatechange = flush;
       if (volume.voice) Object.keys(results).forEach(loadVoice);
     }
-    startMusic();
+    backgroundMusic.setEnabled(volume.music > 0);
     if (context.state === 'running') return flush();
     if (ready) return;
     ready = context.resume().catch(() => {}).finally(() => { ready = null; flush(); });
-  }
-  function startMusic() {
-    if (timer || !volume.music || document.hidden) return;
-    nextBeat = 0;
-    timer = setInterval(musicBeat, arrangement ? 60 : 335);
   }
   function whenReady(play) {
     if (document.hidden) return;
@@ -523,7 +492,7 @@ const cardAudio = (() => {
     if (!volume.voice) stopVoice();
     save();
     mix();
-    if (!volume.music) { clearInterval(timer); timer = null; } else if (context) startMusic();
+    if (name === 'music') backgroundMusic?.setEnabled(volume.music > 0);
   });
   // Let the player hear the level they just set.
   panel.addEventListener('change', event => {
@@ -545,13 +514,10 @@ const cardAudio = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!context) return;
     if (document.hidden) {
-      clearInterval(timer);
-      timer = null;
       stopVoice();
       context.suspend().catch(() => {});
     } else {
       context.resume().catch(() => {});
-      startMusic();
     }
   });
   return {

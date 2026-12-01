@@ -7,7 +7,8 @@ try{
   for(const key of ['music','sound'])if(Number.isFinite(saved[key]))preferences[key]=Math.max(0,Math.min(100,saved[key]));
 }catch{}
 const pace=ms=>ms/preferences.speed;
-let audioEngine,musicBus,soundBus,beat=0;
+const splendorSound=document.documentElement.dataset.table==='splendor';
+let audioEngine,musicBus,soundBus,backgroundMusic;
 function mixAudio(){
   if(!audioEngine)return;
   musicBus.gain.setTargetAtTime(preferences.music/100,audioEngine.currentTime,.025);
@@ -22,26 +23,17 @@ function note(bus,midi,start,duration,strength,wave='triangle'){
   source.connect(env);env.connect(bus);source.start(start);source.stop(start+duration+.02);
   source.onended=()=>{source.disconnect();env.disconnect();};
 }
-let nextMusicTime=0;
-function musicBeat(){
-  if(audioEngine.state!=='running'||document.hidden||!preferences.music)return;
-  const play=worldwideMusic?.getPlayer(audioEngine,musicBus);
-  if(!play)return;
-  const now=audioEngine.currentTime;
-  if(nextMusicTime<now)nextMusicTime=now+.015;
-  while(nextMusicTime<now+.12){
-    worldwideMusic.render(beat++,nextMusicTime,play);nextMusicTime+=worldwideMusic.interval;
-  }
-}
 function unlockAudio(){
   const Engine=window.AudioContext||window.webkitAudioContext;
   if(!Engine||document.hidden)return;
   if(!audioEngine){
     audioEngine=new Engine();musicBus=audioEngine.createGain();soundBus=audioEngine.createGain();
-    musicBus.connect(audioEngine.destination);soundBus.connect(audioEngine.destination);mixAudio();
-    setInterval(musicBeat,60);
+    musicBus.connect(audioEngine.destination);soundBus.connect(audioEngine.destination);
+    backgroundMusic=gameBgm.connect(audioEngine,musicBus);
+    mixAudio();
   }
   if(audioEngine.state!=='running')audioEngine.resume().catch(()=>{});
+  backgroundMusic.setEnabled(preferences.music>0);
 }
 document.addEventListener('click',unlockAudio,true);
 document.addEventListener('visibilitychange',()=>{
@@ -72,11 +64,11 @@ function synthesizeSound(kind,t){
     paperHit(t,.85);note(soundBus,50,t,.092,.32,'sine');
   }else if(kind==='rest'||kind==='buy'){
     paperHit(t,.28);if(kind==='rest')paperHit(t+.06,.21);
-    if(kind==='buy'&&worldwideMusic.id===55){note(soundBus,86,t+.048,.09,.11,'sine');note(soundBus,93,t+.083,.12,.09,'sine');}
+    if(kind==='buy'&&splendorSound){note(soundBus,86,t+.048,.09,.11,'sine');note(soundBus,93,t+.083,.12,.09,'sine');}
   }else if(kind==='move'){
     paperHit(t,.15);note(soundBus,55,t,.075,.18,'sine');note(soundBus,63,t+.036,.05,.09,'sine');
   }else if(kind==='order'||kind==='gem'){
-    const pitches=kind==='order'?[79,86,91]:worldwideMusic.id===55?[88,95,100]:[76,83];
+    const pitches=kind==='order'?[79,86,91]:splendorSound?[88,95,100]:[76,83];
     pitches.forEach((pitch,i)=>note(soundBus,pitch,t+i*.064,.26,.17,'sine'));
   }else if(kind==='finish'){
     [62,69,74,78,81].forEach((pitch,i)=>note(soundBus,pitch,t+i*.135,i===4?.67:.3,.18));
@@ -93,6 +85,7 @@ function openPreferences(){
     preferences[key]=Number(e.target.value);
     try{localStorage.setItem(preferenceKey,JSON.stringify(preferences));}catch{}
     if(key!=='speed'){el(key+'Value').value=preferences[key]+'%';mixAudio();}
+    if(key==='music')backgroundMusic?.setEnabled(preferences.music>0);
   };
   el('sound').onchange=()=>actionSound('play');
   const preview=document.createElement('div');preview.className='choices';
@@ -100,6 +93,6 @@ function openPreferences(){
     const button=document.createElement('button');button.textContent=label+' 듣기';
     button.onclick=()=>actionSound(kind);preview.append(button);
   }
-  const credits=document.createElement('a');credits.href='second-audio-credits.txt';credits.textContent='악기 샘플 출처';credits.target='_blank';credits.rel='noopener';el('body').append(preview,credits);
+  const credits=document.createElement('a');credits.href='audio/bgm-sources.txt';credits.textContent='배경음악 출처';credits.target='_blank';credits.rel='noopener';el('body').append(preview,credits);
 }
 document.getElementById('options').onclick=openPreferences;
