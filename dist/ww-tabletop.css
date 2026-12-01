@@ -236,3 +236,9 @@ html.card-expanded[data-table="world"] main { container: phone-table / size; }
   body[data-game="50"] .solitaire+.row {grid-column:1/-1;}
   #surface > .board-grid.mill {width:min(100%,calc(var(--play-height) - 16px));}
 }
+
+#surface:has(.finger-preview){position:relative}
+.finger-preview{position:absolute;z-index:15;pointer-events:none;transform:translate(-50%,-50%);border:2px solid #ffe3a7;background:#132c29;color:white;border-radius:8px;padding:4px 8px;font:bold 17px system-ui;white-space:nowrap}
+.board-grid .cell.finger-target{outline:3px solid #ffbd43;outline-offset:-3px}
+
+.finger-grid{display:grid;grid-template-columns:repeat(3,19px);justify-content:center}.finger-grid i{font:16px/17px system-ui;text-align:center;background:#3b5047;color:white}.finger-grid .center{outline:2px solid #ffc452;z-index:1}.hex-inset{transform:skewX(12deg)}

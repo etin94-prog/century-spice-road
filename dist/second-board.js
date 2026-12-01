@@ -14,11 +14,11 @@ export function setupBoard(s){
  else {board(s,({21:5,22:5,23:5,24:5,25:3,26:6,27:3,28:6,29:5,31:3,32:6})[id]);if(id===27)s.b=Array(27).fill('');if(id===28)s.b=Array(12).fill('');if(id===31)s.b=['◆','◆','◆','','','','●','●','●'];if(id===32){[1,4].forEach(i=>s.b[i]='◆');[31,34].forEach(i=>s.b[i]='●');}}
 }
 function territory(s){
- const seen=new Set(), points=[0,0],largest=[0,0];let shared=false;
+ const seen=new Set(), points=[0,0],largest=[0,0];let shared=false;const ownership=Array(49).fill(-1);
  for(const i of range(49)){if(seen.has(i))continue;const q=[i];seen.add(i);const owners=new Set();
  for(let j=0;j<q.length;j++){const v=q[j];s.units.forEach((a,p)=>{if(a.includes(v))owners.add(p)});for(const z of around(v,7))if(!seen.has(z)&&!s.walls.includes(edge(v,z))){seen.add(z);q.push(z);}}
- if(owners.size===2)shared=true;else if(owners.size){const [p]=owners;points[p]+=q.length;largest[p]=Math.max(largest[p],q.length);}
- }return {points,largest,shared};
+ if(owners.size===2)shared=true;else if(owners.size){const [p]=owners;for(const cell of q)ownership[cell]=p;points[p]+=q.length;largest[p]=Math.max(largest[p],q.length);}
+ }return {points,largest,shared,ownership};
 }
 const direction=(a,b)=>b===a+1?'오른쪽 벽':b===a-1?'왼쪽 벽':b>a?'아래쪽 벽':'위쪽 벽';
 function wallActions(s){
@@ -35,9 +35,9 @@ function wallActions(s){
  return moves;
 }
 function rays(s,a,extra=-1,freed=-1){const r=[];for(const b of around(a,s.n,true)){const step=b-a;let k=b,prev=a;while(k>=0&&k<s.b.length&&Math.abs(k%s.n-prev%s.n)<=1&&k!==extra&&(!s.b[k]||k===freed)){r.push(k);prev=k;k+=step;}}return r;}
-function lines(b,n,k,pattern){let count=0;for(let a=0;a<b.length;a++)for(const [x,y] of [[1,0],[0,1],[1,1],[-1,1]]){
+function lines(b,n,k,pattern,completed,at){let count=0;for(let a=0;a<b.length;a++)for(const [x,y] of [[1,0],[0,1],[1,1],[-1,1]]){
  let ex=a%n+x*(k-1),ey=(a/n|0)+y*(k-1);if(ex<0||ex>=n||ey<0||ey>=Math.ceil(b.length/n))continue;
- if(range(k).every(i=>b[a+i*(x+y*n)]===pattern[i]))count++;}return count;}
+ if(range(k).every(i=>b[a+i*(x+y*n)]===pattern[i])){count++;if(completed){const cells=range(k).map(i=>a+i*(x+y*n));if(cells.includes(at))completed.push(cells);}}}return count;}
 const trio=b=>lines(b,3,3,['●','●','●']);
 export function boardMoves(s){
  const {id,n,b,turn:p}=s, out=[]; const add=(path,rank=0)=>out.push(action(path,path,null,rank));
@@ -67,18 +67,18 @@ export function playBoard(s,m){
  if(id<=2){
  if(s.setup<4){s.units[p].push(a);s.setup++;s.turn=[0,1,1,0,0][s.setup];return;}
  s.units[p][s.units[p].indexOf(a)]=z;const dest=around(z,7).find(v=>direction(z,v)===parts[2]);s.walls.push(edge(z,dest));const t=territory(s);s.score=t.points;
- if(!t.shared){const d=t.points[0]-t.points[1]||t.largest[0]-t.largest[1];end(s,d===0?-1:Number(d<0),t.points.join(' 대 ')+'칸 · 최대 영역 '+t.largest.join(' / '));}
+ s.lastWall=[z,dest];if(!t.shared){s.finalOwnership=t.ownership;const d=t.points[0]-t.points[1]||t.largest[0]-t.largest[1];end(s,d===0?-1:Number(d<0),t.points.join(' 대 ')+'칸 · 최대 영역 '+t.largest.join(' / '));}
  }else if(id<=17){const [h,t]=m.key.split(',').map(Number);s.heaps=s.heaps.map((v,i)=>v-(h===2&&id===17||h===i?t:0));if(!s.heaps.some(Boolean))end(s,id===16?1-p:p,'마지막 돌');}
  else if(id===18){for(const i of range(25))if(i%5>=a%5&&(i/5|0)>=(a/5|0))b[i]='';if(a===0)end(s,1-p,'독 조각');}
  else if(id<=20){b[a]='';if(parts[1]==='두 개')b[a+1]='';}
  else if(id<=22){b[a]=b[z]=own(p);s.dominoes??=[];s.dominoes.push([a,z,p]);}
  else if(id===30){s.owners[a]=p;if(triangle(s,a,p))end(s,1-p,'단색 삼각형');}
  else if(id===31||id===32){b[a]='';b[z]=own(p);if(id===32)b[k]='▧';else if((z/n|0)===(p?2:0))end(s,p,'끝줄 도착');}
- else {const token=parts[1]||([27,28].includes(id)?'●':own(p));const before=id===29?lines(b,n,3,'SOS'):0;b[a]=token;
+ else {const token=parts[1]||([27,28].includes(id)?'●':own(p));b[a]=token;
  if(id===25&&lines(b,n,3,Array(3).fill(token)))end(s,1-p,'같은 돌 셋');
  if(id===26&&lines(b,n,5,Array(5).fill(token)))end(s,0,'같은 돌 다섯');
  if(id===28&&b.join(' ').includes('● ● ●'))end(s,p,'연속 세 돌');
- if(id===29){const gained=lines(b,n,3,'SOS')-before;s.score[p]+=gained;if(!b.includes(''))scored(s);if(gained)return;}}
+ if(id===29){s.scoringLines=[];lines(b,n,3,'SOS',s.scoringLines,a);const gained=s.scoringLines.length;if(gained)s.scoringSeat=p;s.score[p]+=gained;if(!b.includes(''))scored(s);if(gained)return;}}
  s.turn=1-p;
  if(!s.end&&!boardMoves(s).length){if(id===25)end(s,-1,'만판');else if(id===27||id===26)end(s,id===26?1:1-p,'모든 판 종료');else end(s,p,'상대가 둘 수 없습니다');}
 }

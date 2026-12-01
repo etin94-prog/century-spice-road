@@ -51,15 +51,51 @@ function connected(board, start, w, h, directions, player) {
 const AIM_BELOW = 40;
 function aimTracker(ui) {
   const state = { touch: false };
-  ui.board.addEventListener(
-    'pointerdown',
-    (e) => {
-      const cell = e.target.closest?.('.board-grid .cell');
-      const r = cell?.getBoundingClientRect();
-      state.touch = !!cell && e.pointerType === 'touch' && Math.min(r.width, r.height) < AIM_BELOW;
-    },
-    { capture: true, signal: ui.signal },
-  );
+  let active=null, bubble=null;
+  function clear(){
+    active?.cell?.classList.remove('finger-target');
+    bubble?.remove();bubble=null;active=null;
+  }
+  function preview(e){
+    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest('.board-grid .cell');
+    active.cell?.classList.remove('finger-target');
+    active.cell=cell?.parentElement===active.grid?cell:null;
+    if(!active.cell){bubble.hidden=true;return;}
+    const pos=[...active.grid.children].indexOf(cell);
+    const cols=Number(active.grid.style.getPropertyValue('--cols'));
+    cell.classList.add('finger-target');bubble.hidden=false;
+    bubble.replaceChildren();
+    const inset=element('span','finger-grid'+(active.grid.classList.contains('hex')?' hex-inset':''));
+    const row=Math.floor(pos/cols),col=pos%cols;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const x=col+dx,y=row+dy,neighbor=x>=0&&x<cols&&y>=0?active.grid.children[y*cols+x]:null;
+      const mark=element('i',dx===0&&dy===0?'center':'');
+      mark.textContent=!neighbor?'':neighbor.classList.contains('tone1')?'●':neighbor.classList.contains('tone2')?'○':'·';
+      inset.append(mark);
+    }
+    bubble.append(inset,document.createTextNode(where(pos,cols)+(cell.matches('button:enabled')?'':' · 착수 불가')));
+    const r=ui.board.getBoundingClientRect(), rotated=document.documentElement.classList.contains('card-landscape')&&matchMedia('(orientation:portrait)').matches;
+    // Convert viewport coordinates to the local playing surface, including forced landscape.
+    const x=rotated?e.clientY-r.top:e.clientX-r.left,y=rotated?r.right-e.clientX:e.clientY-r.top;
+    bubble.style.left=Math.max(52,Math.min(ui.board.clientWidth-52,x))+'px';
+    bubble.style.top=(y<92?y+64:y-64)+'px';
+  }
+  ui.board.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary)return;
+    clear();
+    const cell=e.target.closest?.('.board-grid .cell'),r=cell?.getBoundingClientRect();
+    state.touch=!!cell&&e.pointerType==='touch'&&Math.min(r.width,r.height)<AIM_BELOW;
+    if(!state.touch)return;
+    active={id:e.pointerId,grid:cell.parentElement,first:cell,cell:null};
+    bubble=element('div','finger-preview');bubble.setAttribute('aria-hidden','true');ui.board.append(bubble);preview(e);
+  },{capture:true,signal:ui.signal});
+  ui.board.addEventListener('pointermove',e=>{if(active?.id===e.pointerId)preview(e);},{signal:ui.signal});
+  ui.board.addEventListener('pointerup',e=>{
+    if(active?.id!==e.pointerId)return;
+    preview(e);const {first,cell}=active;clear();
+    if(cell!==first){if(cell?.matches('button:enabled'))cell.click();eatClick();}
+  },{signal:ui.signal});
+  ui.board.addEventListener('pointercancel',clear,{signal:ui.signal});ui.signal.addEventListener('abort',clear,{once:true});
   return state;
 }
 // Chrome's touch adjustment moves a finger tap that lands on a plain <span> to the nearest
@@ -78,16 +114,14 @@ const lineDirs = [
 ];
 // Swallow the browser's own click that follows a pointer gesture the module has already acted on.
 function eatClick() {
-  const until = performance.now() + 500,
-    eat = (ev) => {
-      document.removeEventListener('click', eat, true);
-      if (ev.isTrusted && performance.now() < until) {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-      }
-    };
-  document.addEventListener('click', eat, true);
-  setTimeout(() => document.removeEventListener('click', eat, true), 500);
+  const controller=new AbortController(), options={capture:true,signal:controller.signal};
+  // Some browsers omit the compatibility click after a drag. Never consume the next tap.
+  document.addEventListener('pointerdown',()=>controller.abort(),options);
+  document.addEventListener('click',ev=>{
+    if(!ev.isTrusted)return;
+    ev.preventDefault();ev.stopImmediatePropagation();controller.abort();
+  },options);
+  setTimeout(()=>controller.abort(),500);
 }
 for (const [id, w, h, k] of [
   [4, 7, 6, 4],

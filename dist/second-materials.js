@@ -57,11 +57,15 @@ export function decorate(s,area){
  const stand=make('div','rock-stand');for(const v of s.stacks[i]){const weight=miniature(14,'weight');weight.append(make('b','',String(v)));stand.append(weight);}el.append(stand);
  });}
  if(s.id===11){const field=make('div','bingo-board');s.fields.forEach((owner,i)=>field.append(make('span','marker side'+owner+(i===s.prize-1?' current':''),owner===-1?String(i+1):owner?'◆':'●')));area.append(field);}
- if(s.id===30){
- const diagram=make('canvas','sim-diagram');diagram.width=400;diagram.height=200;const ctx=diagram.getContext('2d');
- const points=Array.from({length:6},(_,i)=>[200+135*Math.cos(i*Math.PI/3),100+70*Math.sin(i*Math.PI/3)]);
- s.b.forEach((pair,i)=>{const [a,b]=pair.split('—').map(c=>points[c.charCodeAt(0)-65]);ctx.beginPath();ctx.strokeStyle=['#95aa95','#79d9e5','#ff9d82'][s.owners[i]+1];ctx.lineWidth=s.owners[i]<0?1:5;ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();});
- points.forEach(([x,y],i)=>{ctx.fillStyle='#ffebbd';ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#263d34';ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillText('ABCDEF'[i],x,y+5);});area.before(diagram);
+ if(s.id===30)drawSim(s,area);
+ if(s.id===29&&s.scoringLines?.length){
+  const drawing=svg('svg',{viewBox:'0 0 '+s.n+' '+s.n,preserveAspectRatio:'none','aria-hidden':'true',class:'sos-lines'});
+  for(const [i,cells] of s.scoringLines.entries()){
+   const first=cells[0],last=cells.at(-1);
+   const line=svg('line',{x1:first%s.n+.5,y1:(first/s.n|0)+.5,x2:last%s.n+.5,y2:(last/s.n|0)+.5});
+   line.style.animationDelay=i*140+'ms';drawing.append(line);
+  }
+  area.append(drawing);
  }
  if(s.id===36){cells.forEach((el,i)=>{el.replaceChildren();const peg=make('span','spindle');for(const v of s.rods[i].slice().reverse()){const ring=make('i','ring r'+v,String(v));ring.style.width=(20+v*17)+'%';peg.append(ring);}el.append(peg,make('small','',String.fromCharCode(65+i)));});}
  if(s.id===38){area.replaceChildren();for(const [i,capacity] of [3,5].entries()){const glass=make('div','glass');glass.classList.add(i?'tall':'short');glass.style.setProperty('--fill',s.water[i]/capacity*100+'%');glass.append(make('strong','',s.water[i]+' L'),make('small','',capacity+' L'));area.append(glass);}}
@@ -72,4 +76,52 @@ export function decorate(s,area){
  area.style.gridTemplateColumns='auto repeat('+n+',1fr)';area.prepend(make('small','clue','↘'));
  for(let i=0;i<n;i++){const top=make('small','clue',clues[i][1]);top.style.gridColumn=i+2;top.style.gridRow=1;area.append(top);const left=make('small','clue',clues[i][0]);left.style.gridColumn=1;left.style.gridRow=i+2;area.append(left);}
  cells.forEach((el,i)=>{el.style.gridColumn=i%n+2;el.style.gridRow=(i/n|0)+2;});}
+}
+function svg(tag,attributes){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [key,value] of Object.entries(attributes))el.setAttribute(key,value);
+ return el;
+}
+function drawSim(s,area){
+ const actions=[...area.querySelectorAll('.cell')];
+ area.className='sim-table';
+ const drawing=svg('svg',{viewBox:'0 0 300 176','aria-hidden':'true'});
+ const points=[[30,88],[90,26],[210,26],[270,88],[210,150],[90,150]];
+ let start=null;
+ const nodes=[];
+ function play(i){if(i>=0&&!actions[i].disabled)actions[i].click();}
+ s.b.forEach((pair,i)=>{
+  const [p,q]=pair.split('—').map(c=>points[c.charCodeAt(0)-65]);
+  const pos={x1:p[0],y1:p[1],x2:q[0],y2:q[1]};
+  const ink=svg('line',{...pos,class:'ink owner'+s.owners[i]});drawing.append(ink);
+ });
+ s.b.forEach((pair,i)=>{
+  if(actions[i].disabled)return;
+  const [p,q]=pair.split('—').map(c=>points[c.charCodeAt(0)-65]);
+  const hit=svg('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'hit-line'});
+  hit.addEventListener('click',e=>{
+   const pos=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
+   const near=s.b.filter((label,j)=>{
+    if(actions[j].disabled)return false;
+    const [a,b]=label.split('—').map(c=>points[c.charCodeAt(0)-65]),dx=b[0]-a[0],dy=b[1]-a[1];
+    const t=Math.max(0,Math.min(1,((pos.x-a[0])*dx+(pos.y-a[1])*dy)/(dx*dx+dy*dy)));
+    return Math.hypot(pos.x-a[0]-t*dx,pos.y-a[1]-t*dy)<5;
+   });
+   if(near.length>1){document.querySelector('#stage').textContent='겹치는 선은 양 끝 꼭짓점을 차례로 누르세요';return;}
+   play(i);
+  });drawing.append(hit);
+ });
+ area.replaceChildren(drawing);
+ points.forEach(([x,y],i)=>{
+  const name='ABCDEF'[i],b=make('button','sim-vertex',name);nodes.push(b);
+  b.type='button';b.style.left=x/3+'%';b.style.top=y/176*100+'%';
+  b.classList.toggle('legal',actions.some((v,j)=>!v.disabled&&s.b[j].includes(name)));
+  b.disabled=!b.classList.contains('legal');b.setAttribute('aria-label',name+' 꼭짓점');
+  b.onclick=()=>{
+   if(start!==null&&start!==name){play(s.b.indexOf([start,name].sort().join('—')));return;}
+   start=start===name?null:name;
+   nodes.forEach((v,k)=>{const c='ABCDEF'[k];v.setAttribute('aria-pressed',String(c===start));v.disabled=start&&c!==start?actions[s.b.indexOf([start,c].sort().join('—'))].disabled:!v.classList.contains('legal');});
+  };
+  area.append(b);
+ });
 }

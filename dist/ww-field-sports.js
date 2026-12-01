@@ -290,6 +290,9 @@ export function tennis(a) {
 }
 
 const basesXY = [[300, 294], [464, 200], [300, 152], [135, 200]];
+export function pitchPosition(pitch,bend){
+  return {x:306-6*pitch+bend*pitch*pitch,y:209+85*pitch,height:16*(1-Math.min(pitch,1))+10*Math.sin(Math.min(1,pitch)*Math.PI)+8};
+}
 export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batterX, stance) {
   g.fillStyle = '#52805b'; g.fillRect(0, 0, 600, 360);
   material(g, 'sport-park', 1);
@@ -322,9 +325,7 @@ export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend
     height = Math.sin(progress*Math.PI) * (27+play.steps*13);
     size = 6-2*progress;
   } else if (pitch >= 0) {
-    x = 306-6*pitch + bend*pitch*pitch;
-    y = mound[1] + (home[1]-mound[1])*pitch;
-    height = 16*(1-Math.min(pitch,1)) + 10*Math.sin(Math.min(1,pitch)*Math.PI) + 8;
+    ({x,y,height}=pitchPosition(pitch,bend));
     size = 4+2.9*pitch;
   } else return;
   oval(g,x+2,y+1,size+1,2.5,'#192f2f77');

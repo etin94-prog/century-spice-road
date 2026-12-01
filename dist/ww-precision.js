@@ -619,6 +619,9 @@ sport(
     const cards = [];
     const b = ball(...holes[0].tee, 6, cream);
     const cup = () => holes[hole];
+    const slopes=[[3,2],[-4,2],[2,-3]];
+    let track=[];
+    function sampleTrack(){const prev=track.at(-1);if(!prev||Math.hypot(prev.x-b.x,prev.y-b.y)>=2)track.push({x:b.x,y:b.y});}
     const inSand = () => cup().bunkers.some(([x,y,r]) => ((b.x-x)/r)**2 + ((b.y-y)/(r*.47))**2 < 1);
     const clubs = ['드라이버','아이언','퍼터'];
     // Two-stage swing: stage 'power' (the needle climbs and falls; 스윙 stops it), then 'impact'
@@ -634,7 +637,7 @@ sport(
       const [wx, wy] = cup().wind;
       return (wx < 0 ? '↙' : wy < 0 ? '↗' : '↘') + ' ' + Math.round(Math.hypot(wx, wy));
     };
-    function prompt() { a.status(club() + ' · 바람 ' + windText() + ' · 조준 후 스윙 준비'); }
+    function prompt() { a.status(club() + (clubIndex===2?' · 그린 경사 '+['↘','↙','↗'][hole]:' · 바람 '+windText()) + ' · 조준 후 스윙 준비'); }
     score(); prompt();
     // The swing gauge: the notch at 0 (impact), the locked power mark and the needle.
     const gauge = document.createElement('div');
@@ -714,7 +717,7 @@ sport(
       a.buzz(a.power > 0.85 && kind !== 'putt' ? 'heavy' : 'commit');
       if (kind === 'iron') v.spray(b.x, b.y, { color: ['#5d7d3a', '#8a6a3c', '#a9c46b'], count: 7, speed: 70, life: 0.4, size: 2.4 });
       if (kind === 'pv-wedge') v.spray(b.x, b.y, { color: ['#e2c891', '#c9a86f'], count: 14, speed: 90, life: 0.5, size: 2.4 });
-      flight = plan(pt, { err });
+      track=[];sampleTrack();flight = plan(pt, { err });
       moving = true; lipped = false; count++; score();
       if (!flight.duration) { roll(flight); flight=null; }
       a.status(miss <= 0.03 ? '나이스 샷!' : (err > 0 ? '일찍 쳤어요 · 오른쪽으로 휘어요' : '늦게 쳤어요 · 왼쪽으로 휘어요'));
@@ -787,7 +790,7 @@ sport(
           b.x = f.originX + (f.landX-f.originX)*t;
           b.y = f.originY + (f.landY-f.originY)*t;
           height = 4*t*(1-t)*f.peak;
-          if (t<1) return;
+          sampleTrack();if (t<1) return;
           flight=null; roll(f);
           // touchdown: a soft turf thump (heavier from higher up) or a dull bunker plop
           const sand=inSand();
@@ -795,7 +798,10 @@ sport(
           v.pulse(b.x,b.y,{ from:3, to:13, color: sand ? '#f4dfae' : '#e9f3c8', width:2, life:.3 });
           if (sand) v.spray(b.x,b.y,{ color:['#e2c891','#c9a86f'], count:9, speed:55, life:.4, size:2.2 });
         }
-        advance(b,dt,inSand() ? .915 : .965);
+        if(clubIndex===2&&dist(b,cup())<115&&Math.hypot(b.vx,b.vy)>4){
+          b.vx+=slopes[hole][0]*dt;b.vy+=slopes[hole][1]*dt;
+        }
+        advance(b,dt,inSand() ? .915 : .965);sampleTrack();
         const wall=(b.x<4+b.r&&b.vx<0)||(b.x>596-b.r&&b.vx>0)||(b.y<4+b.r&&b.vy<0)||(b.y>356-b.r&&b.vy>0);
         if (wall) v.knock('pv-turf', Math.hypot(b.vx,b.vy)/400, b.x, b.y);
         bounds(b,4,4,596,356,.28);
@@ -817,7 +823,7 @@ sport(
             v.sound(count <= holes.reduce((s,h)=>s+h.par,0) ? 'crown' : 'line', { gain:.8, delay:.55 });
             return;
           }
-          teed=count; hole++;
+          teed=count; hole++;track=[];
           Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
           a.aim={x:cup().x,y:cup().y}; score(); prompt();
         } else if (!b.vx && !b.vy) { moving=false; prompt(); }
@@ -841,6 +847,11 @@ sport(
           g.fillStyle=sand; g.fill(); g.clip();
           material(g,'sisal',.13,-1,-1,2,2); g.restore();
         }
+        if(track.length>1){
+          g.save();g.strokeStyle='#f5eb9fcc';g.lineWidth=2;g.setLineDash([4,4]);g.beginPath();
+          track.forEach((pt,i)=>i?g.lineTo(pt.x,pt.y):g.moveTo(pt.x,pt.y));g.stroke();g.restore();
+        }
+        if(clubIndex===2){label(g,'경사 '+['↘','↙','↗'][hole],h.x,h.y+19,13,'#fff8dc');}
         v.upright(g,h.x,h.y,()=>{
           g.fillStyle='#252d18'; g.beginPath(); g.ellipse(0,0,6,3,0,0,Math.PI*2); g.fill();
           line(g,0,0,0,-29,'#fff5d4',2);

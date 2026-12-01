@@ -1,4 +1,4 @@
-import { tennis, baseballField } from './ww-field-sports.js';
+import { tennis, baseballField, pitchPosition } from './ww-field-sports.js';
 import { miniature, material } from './ww-scenery.js';
 import { range, random, games } from './ww-core.js';
 import {
@@ -914,6 +914,7 @@ arcade(
     const runs = [0, 0],
       plateTime = 1;
     // ready: the batter has asked for a first pitch; after that pitches come on their own
+    let swingPoint=null;
     let contactAt = -10, play = null, bend = 0, batterX = 0, stance = -1, pitchGrip = null, ready = false, idle = 0;
     const hud = a.hud('scoreboard');
     hud.innerHTML =
@@ -1000,6 +1001,7 @@ arcade(
         return;
       }
       const timing = pitch - plateTime;
+      swingPoint=!batting&&!looked?pitchPosition(pitch,bend):null;
       const accuracy = Math.hypot(timing * 355, batting ? bend*.4 : batterX*.6);
       contactAt = a.time;
       pitch = -1;
@@ -1054,7 +1056,9 @@ arcade(
         if (scored)
           a.seq('chime', scored, { step: 0.14, rise: 3, gain: batting ? 0.5 : 0.8, delay: play.duration * 0.9 });
       }
-      shout = { text: note, good: (note === '홈런' || note === '2루타' || note === '안타') !== !!batting, t: a.time };
+      const hitResult=note;
+      if(!batting)note+=' · '+(looked?'지켜봄':Math.abs(timing)<.025?'정타 타이밍':timing<0?'스윙 빠름':'스윙 늦음');
+      shout = { text: note, good: (hitResult === '홈런' || hitResult === '2루타' || hitResult === '안타') !== !!batting, t: a.time };
       if (outs === 3) {
         if (batting && inning === 3) {
           info();
@@ -1133,6 +1137,10 @@ arcade(
       },
       draw(g) {
         baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batting ? 0 : batterX, batting ? -1 : stance);
+        if(swingPoint&&a.time-contactAt<1.1){
+          g.save();g.strokeStyle='#ffe68c';g.lineWidth=3;g.beginPath();
+          g.arc(swingPoint.x,swingPoint.y-swingPoint.height,10,0,Math.PI*2);g.stroke();g.restore();
+        }
         if (shout && a.time - shout.t < 1.1 && !a.over())
           a.tag(g, shout.text, 300, 92, 24, '#fff8dd', shout.good ? '#7a5a18e6' : '#3b4752e6');
       },
