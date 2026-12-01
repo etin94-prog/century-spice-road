@@ -27,8 +27,12 @@ export function decorate(s,area){
  if(s.id===40)piece=v?15:16;
  if(piece===undefined)return;sculptedCell(el,piece,v==='◀'?'face-left':'');
  if(s.id===18&&i===0)el.append(make('span','piece-mark','☠'));
- if(s.id===32&&v!=='▧')el.append(make('span','piece-mark',v));
+ if((s.id===32&&v!=='▧')||([23,24,25,26].includes(s.id)&&v==='◆'))el.append(make('span','piece-mark',v));
  });}
+ if(s.id===27){for(let board=0;board<3;board++){const start=board*9;
+ const closed=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(row=>row.every(k=>s.b[start+k]));
+ if(closed)for(const el of cells.slice(start,start+9)){el.classList.add('spent-board');el.setAttribute('aria-label',el.getAttribute('aria-label')+' · 닫힌 판');}
+ }}
  if(s.id===9){for(const el of area.querySelectorAll('.playing')){
  const value=el.querySelector('strong').textContent;
  if(value==='흑'||value==='백'||/^\d$/.test(value))el.classList.add((value==='흑'||(/^\d$/.test(value)&&Number(value)%2===0))?'black-tile':'white-tile');

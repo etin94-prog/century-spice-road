@@ -41,7 +41,7 @@ function act(m){if(solo)history.push(structuredClone(state));history=history.sli
  state.ledger??=[];state.ledger.push({round:state.round,note:state.note});
  }
  if(!solo&&!isCard(id)){
- const loc=i=>String.fromCharCode(65+i%(state.n||7))+(1+Math.floor(i/(state.n||7)));
+ const loc=i=>[19,20,28].includes(id)?(i+1)+'번':String.fromCharCode(65+i%(state.n||7))+(1+Math.floor(i/(state.n||7)));
  const label=cells.length?m.key.split('/').map(k=>/^c\d+$/.test(k)?loc(Number(k.slice(1))):k).join(' → '):m.label;
  state.lastMove={actor,cells,label};animateMove=true;
  }
@@ -92,7 +92,7 @@ function paint(){
  pieces.forEach((v,i)=>{const token='c'+i, active=!cpu&&!s.end&&choices.has(token), selected=prefix.includes(token);
  const tile=btn(v.text,()=>choose(token),'cell '+v.cls+(selected?' picked':'')+(active?' legal':''));
  if(s.lastMove?.cells.includes(i)){tile.classList.add('last-cell');if(s.lastMove.cells.at(-1)===i)tile.classList.add('landed');}
- tile.disabled=!active;tile.setAttribute('aria-label',(Math.floor(i/(s.n||3))+1)+'행 '+(i%(s.n||3)+1)+'열 '+(v.text||'빈칸'));if(id===27){tile.style.gridColumn=String((i/9|0)*3+i%3+1);tile.style.gridRow=String((i%9/3|0)+1);}area.append(tile);});
+ tile.disabled=!active;tile.setAttribute('aria-label',(Math.floor(i/(s.n||3))+1)+'행 '+(i%(s.n||3)+1)+'열 '+(v.text||'빈칸'));if([19,20,28].includes(id))tile.setAttribute('aria-label',(i+1)+'번 칸 '+(v.text||'빈칸'));if(id===27){tile.style.gridColumn=String((i/9|0)*3+i%3+1);tile.style.gridRow=String((i%9/3|0)+1);}area.append(tile);});
  if(!pieces.length&&hint){block(area,'strong',hint);$('#hint').textContent='';}}
  const hasGrid=area.classList.contains('board');$('#zoom').hidden=!hasGrid;
  $('#zoom').textContent=zoomed?'판 맞춤':'판 확대';$('#zoom').setAttribute('aria-pressed',String(zoomed));
