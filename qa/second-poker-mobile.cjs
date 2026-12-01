@@ -22,7 +22,7 @@ const assert=require('node:assert/strict');
      await p.getByRole('button',{name:swing?'스윙 20과 1':'하이 20',exact:true}).tap();
      for(let lane=0;lane<(swing?2:1);lane++){
       for(let step=0;step<7;step++){
-       const buttons=step%2?p.locator('#moves button').filter({hasText:/^[+−÷]$/}):p.locator('#surface button.legal');
+       const buttons=step%2?p.locator('.pick-pop button').filter({hasText:/^[+−÷]$/}):p.locator('#surface button.legal');
        await (lane?buttons.last():buttons.first()).tap();
       }
       await p.getByRole('button',{name:'수식 확정',exact:true}).tap();

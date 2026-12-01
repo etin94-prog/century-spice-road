@@ -31,5 +31,16 @@ await drag(p.locator('.glass-hit').nth(1),p.locator('.glass-hit').nth(0),5);asse
 await open(39);await p.locator('.rider.legal').nth(2).tap();assert.deepEqual((await saved(39)).bank,[1,0,1,0]);
 await open(41);await p.locator('#surface .cell.legal').first().tap();assert.equal((await saved(41)).steps,1);
 await open(44);await p.locator('#moves button').first().tap();assert.equal(await p.locator('.lamp-pad .lamp').count(),6);
-assert.deepEqual(errors,[]);console.log('Second 51 direct touch: stones, hand, flick, cell pickers, drawn dominoes, jugs, river, flood and lamps passed');
+// Card tables 3-8: chips lift and play, a swipe down on my card folds, the felt turns the round.
+const swipe=async(loc,dy)=>{const [x,y]=await center(loc);await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x,y+dy,{steps:4});await p.mouse.up();await p.waitForTimeout(80);};
+await open(3);await p.locator('.bet-1').tap();assert.equal(await p.locator('.bet-chip.lifted').count(),1);assert.equal(await saved(3),null);
+await p.locator('.bet-1').tap();assert.equal((await saved(3)).phase,'reveal');
+await p.locator('.tray').tap({position:{x:20,y:20}});assert.equal((await saved(3)).round,2);
+await swipe(p.locator('#surface .playing').first(),60);assert.match((await saved(3)).note,/포기/);
+await open(4);{const f=p.locator('#surface .playing');await drag(f.nth(0),f.nth(1),5);}assert.match(await p.locator('#stage').innerText(),/승부/);
+await open(7);await swipe(p.locator('.call-card'),-60);assert.equal((await saved(7)).phase,'reveal');
+await open(8);await p.locator('#surface .playing.legal').first().tap();await p.locator('#surface .playing.legal.lifted').tap();assert.equal((await saved(8)).phase,'reveal');
+await open(5);await swipe(p.locator('#surface'),120);assert.equal((await saved(5)).phase,'choose');
+await open(6);await p.getByRole('button',{name:'하이 20',exact:true}).tap();await p.locator('#surface button.legal').first().tap();assert.deepEqual(await p.locator('.pick-pop .pop-key').allInnerTexts(),['+','−','÷']);
+assert.deepEqual(errors,[]);console.log('Second 51 direct touch: stones, hand, flick, cell pickers, drawn dominoes, jugs, river, flood, lamps and card tables 3-8 passed');
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

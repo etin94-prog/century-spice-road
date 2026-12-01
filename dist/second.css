@@ -177,3 +177,18 @@ header button,header a{flex:none}
 .lamp1{background:#c0473d}.lamp2{background:#d98b2b}.lamp3{background:#c9b23a}.lamp4{background:#3c9a5f}.lamp5{background:#3a76b8}.lamp6{background:#7d55a8}
 .lamp-pad .lamp:active{transform:scale(.93)}
 @media(prefers-reduced-motion:reduce){.wall-pop .pop-key{animation:none}#moves.hand .hand-card,.heap-choice .heap-token{transition:none}}
+/* Card tables 3-8: chips, cards and felt take the input */
+.tray.tap-next{cursor:pointer}
+.tray.tap-next:after{content:'탭하여 계속';position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font:700 12px system-ui;color:#ffe9bd;background:#0b1d19b3;border-radius:20px;padding:3px 10px;pointer-events:none}
+.bet-rail{display:flex;gap:14px;justify-content:center;align-items:flex-end;width:100%;margin-top:8px;padding-bottom:4px}
+.bet-rail .bet-chip{position:relative;width:64px;height:64px;min-height:0;border-radius:50%;border:4px dashed #fff8;font:800 13px system-ui;white-space:nowrap;padding:0;color:#fff;text-shadow:0 1px 2px #000;touch-action:none;transition:transform .14s ease-out;box-shadow:0 4px #0006,inset 0 0 0 5px #0002}
+.bet-rail .bet-0{border-radius:12px;width:72px;height:52px;border-style:solid;border-color:#9a8a6c;background:linear-gradient(145deg,#56473a,#2e2620);color:#e8d9bb}
+.bet-rail .bet-1{background:radial-gradient(circle at 35% 30%,#e36a55,#a3291e)}
+.bet-rail .bet-2{background:radial-gradient(circle at 35% 30%,#4f86cc,#1f4c8c);box-shadow:0 4px #0006,0 -6px 0 -1px #1f4c8c,0 -10px #0006,inset 0 0 0 5px #0002}
+.bet-rail .bet-chip.lifted{transform:translateY(-14px) scale(1.06);box-shadow:0 0 0 3px #ffcb70,0 12px 14px #000a}
+.call-card{cursor:pointer;touch-action:none}
+.call-card .call-mark{position:absolute;left:0;right:0;font:800 12px system-ui;font-style:normal;color:#fff;z-index:2;padding:3px 0;pointer-events:none}
+.call-card .call-mark.hi{top:0;background:linear-gradient(#2f7a4fd9,#2f7a4f00)}.call-card .call-mark.lo{bottom:0;background:linear-gradient(#a3392c00,#a3392cd9)}
+.cards .playing.legal{box-shadow:0 0 0 3px #ffcb70,2px 3px #967958,4px 10px 14px #081c1899;cursor:pointer}
+.cards .playing.lifted{transform:translateY(-12px);transition:transform .14s ease-out}
+@media(prefers-reduced-motion:reduce){.bet-rail .bet-chip,.cards .playing.lifted{transition:none}}

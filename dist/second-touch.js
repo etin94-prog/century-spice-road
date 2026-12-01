@@ -49,25 +49,101 @@ function popover(c,cell,tokens){
  if(!reduced())pop.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],{duration:140,easing:'ease-out'});
 }
 
-// Bids as a hand of cards: lift, then play.
-function hand(c){
- const keys=[...c.controls.querySelectorAll('button[data-token]')];
- if(!keys.length)return;
- c.controls.classList.add('hand');c.controls.classList.remove('bar');let lifted=null;
- keys.forEach((b,i)=>{
-  b.classList.add('hand-card');b.style.setProperty('--tilt',((i-(keys.length-1)/2)*2.2)+'deg');
-  const label=b.textContent;b.setAttribute('aria-label',(b.getAttribute('aria-label')||label)+' 내기');
-  const run=b.onclick;b.onclick=null;
+// Lift, then play: a tap lifts, a second tap or a flick up commits.
+function liftPlay(keys,hint,suffix){
+ let lifted=null;
+ keys.forEach(b=>{
+  if(suffix)b.setAttribute('aria-label',(b.getAttribute('aria-label')||b.textContent)+suffix);
+  const run=b.onclick;b.onclick=null;b._run=run;
   let y0=null;
   b.addEventListener('pointerdown',e=>{y0=e.clientY;try{b.setPointerCapture(e.pointerId);}catch{}});
   b.addEventListener('pointerup',e=>{if(y0!=null&&y0-e.clientY>28){swallow=performance.now();lifted=b;run();}y0=null;});
   b.addEventListener('click',()=>{
    if(performance.now()-swallow<350)return;
    if(lifted===b){run();return;}
-   keys.forEach(k=>k.classList.toggle('lifted',k===b));lifted=b;picked();
-   say('한 번 더 누르거나 위로 밀면 냅니다');
+   keys.forEach(k=>k.classList.toggle('lifted',k===b));lifted=b;picked();say(hint);
   });
  });
+}
+// Bids as a hand of cards.
+function hand(c){
+ const keys=[...c.controls.querySelectorAll('button[data-token]')];
+ if(!keys.length)return;
+ c.controls.classList.add('hand');c.controls.classList.remove('bar');
+ keys.forEach((b,i)=>{b.classList.add('hand-card');b.style.setProperty('--tilt',((i-(keys.length-1)/2)*2.2)+'deg');});
+ liftPlay(keys,'한 번 더 누르거나 위로 밀면 냅니다',' 내기');
+}
+
+// A vertical swipe on one element: up or down past 30 px.
+function swipe(el,up,down){
+ let y0=null;el.style.touchAction='none';
+ el.onpointerdown=e=>{y0=e.clientY;try{el.setPointerCapture(e.pointerId);}catch{}};
+ el.onpointerup=e=>{if(y0==null)return;const d=e.clientY-y0;y0=null;
+  if(d<-30&&up){swallow=performance.now();up();}else if(d>30&&down){swallow=performance.now();down();}};
+}
+const key=(c,t)=>{const q='[data-token="'+CSS.escape(t)+'"]';return c.controls.querySelector(q)||c.area.parentElement.querySelector(q);};
+const tap=(c,t)=>{const b=key(c,t);if(!b)return false;b._run?b._run():b.click();return true;};
+// Psychological card tables (3-8): chips, cards and the felt take the input.
+function cardTable(c){
+ const {id,s,area,controls}=c,tiles=[...area.children],tray=area.parentElement;
+ const has=t=>!!key(c,t);
+ // Between rounds the felt itself turns to the next round.
+ if(has('next')){
+  tray.classList.add('tap-next');say(s.end?'':'판을 누르면 '+key(c,'next').textContent);
+  tray.onclick=e=>{if(e.target.closest('button,.pick-pop'))return;if(performance.now()-swallow<350)return;cueOf('flick');tap(c,'next');};
+  return;
+ }
+ tray.classList.remove('tap-next');tray.onclick=null;
+ // Betting: a fold mat, a call chip and a raise stack lie on the felt.
+ if(has('1')&&['포기','콜'].includes(key(c,'0')?.textContent)&&key(c,'1').textContent==='콜'){
+  const rail=document.createElement('div');rail.className='bet-rail';
+  const keys=['0','1','2'].map(t=>key(c,t)).filter(Boolean);
+  keys.forEach(b=>{b.classList.add('bet-chip','legal','bet-'+b.dataset.token);rail.append(b);});
+  area.append(rail);
+  liftPlay(keys,'한 번 더 누르거나 위로 밀면 확정합니다');
+  const mine=tiles[0];if(mine)swipe(mine,null,()=>{cueOf('slide');tap(c,'0');});
+  say('칩을 누르거나 위로 미세요 · 내 카드를 아래로 밀면 포기');
+  return;
+ }
+ // Two-faced poker: touch a face to bet it; sweep across both faces for both.
+ if(id===4&&has('2')){
+  const [front,back]=tiles;if(!front||!back)return;
+  [front,back].forEach(t=>t.classList.add('legal'));
+  let from=null;
+  const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.playing');return el===front?0:el===back?1:null;};
+  for(const t of [front,back]){t.style.touchAction='none';
+   t.addEventListener('pointerdown',e=>{from=at(e);try{t.releasePointerCapture(e.pointerId);}catch{}});
+   t.addEventListener('pointermove',e=>{const to=at(e);if(from!=null&&to!=null&&to!==from){from=null;swallow=performance.now();picked();tap(c,'2');}});}
+  controls.classList.add('folded');say('승부할 면을 누르세요 · 두 장을 가로질러 밀면 양면');
+  return;
+ }
+ // High-low: my card answers a swipe up or down, or a tap on its upper or lower half.
+ if(id===7&&has('0')){
+  const mine=tiles[0];if(!mine)return;
+  const b=document.createElement('button');b.type='button';b.className=mine.className+' legal call-card';b.append(...mine.childNodes);
+  b.setAttribute('aria-label','내 숫자 · 위쪽은 높다, 아래쪽은 낮다');mine.replaceWith(b);
+  for(const [cls,text] of [['hi','▲ 높다'],['lo','▼ 낮다']]){const m=document.createElement('i');m.className='call-mark '+cls;m.textContent=text;m.setAttribute('aria-hidden','true');b.append(m);}
+  swipe(b,()=>tap(c,'0'),()=>tap(c,'1'));
+  b.onclick=e=>{if(performance.now()-swallow<350)return;const r=b.getBoundingClientRect();tap(c,e.clientY<r.top+r.height/2?'0':'1');};
+  controls.classList.add('folded');say('내 카드의 위·아래를 누르거나 밀어 선언하세요');
+  return;
+ }
+ // Pair draw: lift the card to change, then play it; keeping stays a button.
+ if(id===8&&has('1')){
+  const keys=[];
+  tiles.slice(0,2).forEach((t,i)=>{const k=key(c,String(i+1));if(!k)return;
+   const b=document.createElement('button');b.type='button';b.className=t.className+' legal';b.append(...t.childNodes);b.setAttribute('aria-label',k.textContent);
+   b.onclick=()=>tap(c,String(i+1));t.replaceWith(b);keys.push(b);k.hidden=true;});
+  liftPlay(keys,'한 번 더 누르거나 위로 밀면 그 카드를 바꿉니다');
+  say('바꿀 카드를 누르세요 · 그대로 두려면 유지');
+  return;
+ }
+ // Memory poker: sweep down over the spread to cover it.
+ if(id===5&&has('hide')){swipe(area,null,()=>{cueOf('riffle');tap(c,'hide');});say('카드 위를 아래로 쓸면 덮습니다');return;}
+ // Equation poker: operators open beside my cards.
+ if(id===6){const ops=['+','−','÷'].filter(has);
+  if(ops.length){const row=tiles.filter(t=>t.matches('button,.playing')).slice(0,4);const anchor=row[Math.min(1,row.length-1)];
+   if(anchor){popover(c,anchor,ops);const pop=tray.querySelector('.pick-pop');if(pop){const a=row[0].getBoundingClientRect(),z=row.at(-1).getBoundingClientRect(),tr=tray.getBoundingClientRect();pop.style.left=Math.max(2,(a.left+z.right)/2-tr.left-pop.offsetWidth/2)+'px';}}}}
 }
 
 // The stone under a finger, by geometry, since the stone art ignores pointers.
@@ -145,7 +221,7 @@ function lamps(c){
 
 export function touch(c){
  ctx=c;const {id,s,area,controls,prefix,choices,cpu}=c;
- area.parentElement.querySelectorAll('.pick-pop').forEach(el=>el.remove());
+ area.parentElement.querySelectorAll('.pick-pop,.bet-rail').forEach(el=>el.remove());area.parentElement.classList.remove('tap-next');area.parentElement.onclick=null;area.onpointerdown=area.onpointerup=null;area.style.touchAction='';
  controls.classList.remove('hand','folded');controls.classList.add('bar');
  if(s.end||cpu)return;
  const tokens=[...choices.keys()],buttons=tokens.filter(t=>!isCell(t));
@@ -160,6 +236,8 @@ export function touch(c){
   if(cell)popover(c,cell,buttons);
  }
  if(c.isCard&&buttons.length&&buttons.every(t=>/^\d+$/.test(t))&&id>=9)hand(c);
+ if(c.isCard&&id<=8)cardTable(c);
+ if(c.isCard&&id>=9&&buttons.includes('next'))cardTable(c);
  if(id===13&&prefix.length===1)hand(c);
  if(s.heaps)heaps(c);
  if(id===38)glasses(c);

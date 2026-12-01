@@ -3,7 +3,7 @@ import {groups} from './second-catalog.js';
 import {rememberTable,settleTable,tableSound} from './second-feedback.js';
 import {rounds} from './second-cards.js';
 import {decorate} from './second-materials.js';
-import {touch,commitBuzz} from './second-touch.js';
+import {touch,commitBuzz} from './second-touch.js?v=2';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
