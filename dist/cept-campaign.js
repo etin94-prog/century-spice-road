@@ -261,7 +261,7 @@ function nextStoryBark(){
     bark.style.setProperty('--seat',colors[seat]);
     words.append(el('b',seat?s.players[seat].name.split(' · ')[0]:'나'),el('span',line));bark.append(figure(seat,''));
   }
-  bark.append(words);viewport.append(bark);
+  bark.append(words);viewport.append(bark);if(typeof fitStoryBark==='function')fitStoryBark();
   storyBarkTimer=setTimeout(nextStoryBark,Math.max(2600,1500+line.length*75)*(typeof paceFactor==='number'?Math.max(1,paceFactor):1));
 }
 function campaignTalk(){

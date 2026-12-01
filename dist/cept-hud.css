@@ -918,3 +918,28 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .cept-lite #map .tile :is(.summon-glow,.pick-mark){animation:none!important}
 .cept-lite #map .tile.chain-lit .tile-surface,.cept-lite :is(#hand .card,.hand-peek .peek-card,.hand-rail .rail-card).landed{animation:none!important}
 .cept-lite :is(.turn-cue,.lap-bonus,.goal-reached,.chain-info,.draw-show>p){box-shadow:none!important}
+
+/* A short landscape screen in battle: the item choices sit side by side and the forecast keeps to its key lines,
+   so the menu no longer covers the HP forecast between the two cards. */
+@media(orientation:landscape) and (max-height:550px){
+  #game .table:has(.atlas.in-battle) aside #buttons{flex-direction:row}
+  #game .arena .forecast-note{display:none}
+  #game .arena .forecast-side{flex-wrap:nowrap}
+  #game .arena .forecast-side .forecast-badge{flex:none}
+  #game .arena .forecast-row>b{white-space:nowrap}
+  /* ST is on both cards and plates already; the HP line is the one to keep in view. */
+  #game .arena .duel-forecast .forecast-sides+.forecast-row{display:none}
+  #game .table:has(.atlas.in-battle) aside #handPanel #hand{grid-template-columns:none;grid-auto-columns:2.9rem;justify-content:center}
+  /* Side by side the two choices have no room for icons; the words stay whole. */
+  #game .table:has(.atlas.in-battle) aside #buttons .command>button:is([data-open],[data-action]){gap:4px;grid-template-columns:minmax(0,1fr);padding-inline:7px;line-height:1.15}
+  #game .table:has(.atlas.in-battle) aside #buttons .command>button:is([data-open],[data-action])::before{display:none}
+  #game .table:has(.atlas.in-battle) aside #buttons .command>button:is([data-open],[data-action])>*{grid-column:auto}
+  #game .table:has(.atlas.in-battle) aside #buttons .command>button:is([data-open],[data-action])>span{font-size:12.5px;word-break:keep-all}
+}
+
+/* Brief windows do not share the screen with what they would cover: the lap bonus is read before the land menu,
+   the drawn card and a chain notice speak before the turn cue, and a spell's badge before a story line. */
+#game:has(.lap-bonus) :is(aside.match-actions.action-menu,#mapRoll,.step-counter){visibility:hidden}
+#game:is(:has(.draw-show:not(.leaving)),:has(.chain-info)) .turn-cue{visibility:hidden}
+#game:has(.map-fx-badge) .story-bark{visibility:hidden}
+#game:not(.walking) .step-counter{visibility:hidden}

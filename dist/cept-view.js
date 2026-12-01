@@ -657,6 +657,29 @@ function setMapCamera(root,x,y,zoom){
   root.classList.toggle('compact-labels',!!tile&&tile.offsetWidth*zoom<64);
   root.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
   placeMapRoll(root,x,y,zoom);
+  fitStoryBark();
+}
+// A story line keeps clear of the roll button, the action menu and the hand rows: under what stands at its top,
+// beside what reaches up into it, and never wider than the room left of the hand rows.
+function fitStoryBark(){
+  const bark=viewport.querySelector('.story-bark');if(!bark)return;
+  bark.style.translate='';bark.style.maxWidth='';
+  const shown=node=>{if(!node||node.hidden||node.closest('[hidden]'))return null;const cs=getComputedStyle(node);if(cs.visibility==='hidden'||cs.display==='none')return null;const r=node.getBoundingClientRect();return r.width>2&&r.height>2?r:null;};
+  let b=bark.getBoundingClientRect();if(!b.height)return;
+  const frame=viewport.getBoundingClientRect(),rail=shown(handRail),right=(rail?rail.left:frame.right)-6;
+  let dx=0,dy=0,width=Math.min(b.width,right-b.left);
+  const crossing=r=>r.left<b.left+dx+width&&r.right>b.left+dx&&r.top<b.bottom+dy&&r.bottom>b.top+dy;
+  for(const node of [mapRoll,actionMenuShown()?actionMenu:actionToggle]){
+    const r=shown(node);if(!r||!crossing(r))continue;
+    if(r.top<=b.top+dy+8)dy=r.bottom+6-b.top;
+    else if(right-(r.right+8)>=200){dx=r.right+8-b.left;width=Math.min(width,right-r.right-8);}
+    else dy=r.bottom+6-b.top;
+  }
+  // Pushed down into the hand at the foot, the line waits hidden until there is room again.
+  const peek=shown(handPeek),floor=peek?peek.top-6:frame.bottom-6;
+  bark.style.visibility=b.bottom+dy>floor?'hidden':'';
+  if(width<b.width)bark.style.maxWidth=Math.max(160,width)+'px';
+  if(dx||dy)bark.style.translate=dx+'px '+dy+'px';
 }
 function selectingSpellMapTarget(){
   if(C.edition==='begins'&&s?.spellEffect==='telekinesis'&&['spellTarget','teleMove'].includes(s.phase))return true;
@@ -1483,7 +1506,10 @@ function map(){
     const links=C.chain(s,t);
     if(links>=2){
       const label=C.chainName(s,t)+' '+links+'연쇄';
-      b.append(el('span',label,'chain-mark'));
+      // One plate names a chain, on a land of it where no cepter stands, so a crowded stretch is not covered in plates.
+      const members=s.tiles.map((v,k)=>C.sameChain(t,v,s)?k:-1).filter(k=>k>=0);
+      const named=members.find(k=>!s.players.some(q=>q.pos===k&&!q.out))??members[0];
+      if(named===n)b.append(el('span',label,'chain-mark'));
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label+' · 영지 가치 ×'+C.chainRate(s,t));
       b.classList.toggle('chain-peer',inspect>=0&&C.sameChain(t,s.tiles[inspect],s));
     }
