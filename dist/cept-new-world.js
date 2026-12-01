@@ -280,6 +280,48 @@ const NewWorld = (() => {
     }
     return bias;
   }
-  return {tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
+  function positionScore(s,total){
+    return {magic:total(s,0),lands:s.tiles.filter(t=>t.owner===0).length};
+  }
+  function decision(s,action,seat,choices,total,cards,map){
+    const v=s.newVoyage;
+    if(v.practice||seat!==0||s.players[0].ai||s.turn!==0)return;
+    const [kind,x]=action;
+    const route=kind==='direction'||kind==='route';
+    const encounter=s.phase==='land'&&['invade','pay'].includes(kind);
+    if(!route&&!encounter)return;
+    const options=choices(s);
+    if(!options.some(a=>a[0]===kind&&a[1]===x))return;
+    if(route?options.filter(a=>a[0]===kind).length<2:!options.some(a=>a[0]==='invade'))return;
+    const pos=s.players[0].pos;
+    const at=route?(kind==='route'?x:(x===1?map.links[pos][0]:map.links[pos].at(-1))):pos;
+    const priority=kind==='invade'?3:route?2:1;
+    if(v.pendingPoint?.priority>=priority)return;
+    const {pendingPoint,bestPoint,...voyage}=v;
+    const {replay,...state}=s;
+    const original=route?(at+1)+'번 칸 방향':kind==='pay'?'통행료 지불':cards[s.players[0].hand[x]].name+' 침략';
+    return {snapshot:structuredClone({...state,newVoyage:voyage}),round:s.round,priority,original,
+      label:s.round+'라운드 · '+(pos+1)+'번 칸 '+(route?'경로 선택':'침략 결정'),before:positionScore(s,total)};
+  }
+  function finishDecision(s,candidate,total){
+    const v=s.newVoyage;
+    if(v.practice){
+      if(s.turn!==0||s.round!==v.practice.round||s.phase==='over')v.practice.done=true;
+      return;
+    }
+    if(candidate)v.pendingPoint=candidate;
+    const point=v.pendingPoint;if(!point||s.turn===0&&s.round===point.round&&s.phase!=='over')return;
+    delete v.pendingPoint;point.after=positionScore(s,total);
+    const swing=v.review?.swing||v.review?.toll;
+    point.weight=Math.abs(point.before.magic-point.after.magic)+Math.abs(point.before.lands-point.after.lands)*100+
+      (swing?.round===point.round&&swing.payer===0?swing.amount:0);
+    if(!v.bestPoint||point.weight>v.bestPoint.weight)v.bestPoint=point;
+  }
+  function changedCopies(before,after){
+    const counts=new Map();for(const id of before)counts.set(id,(counts.get(id)||0)+1);
+    for(const id of after)counts.set(id,(counts.get(id)||0)-1);
+    return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
+  }
+  return {positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;

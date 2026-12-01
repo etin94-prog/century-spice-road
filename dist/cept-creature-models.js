@@ -47,8 +47,8 @@ function originalCreatureImage(key,card){
   return creatureModelCache.get(cacheKey);
 }
 // Cards with drawn portraits and their map miniatures use the same underlying figure.
-function originalCreatureCanvas(key,card,scale=1){
-  const palette=creaturePalettes[card.element]||creaturePalettes[4];
+function originalCreatureCanvas(key,card,scale=1,portraitPalette){
+  const palette=portraitPalette||creaturePalettes[card.element]||creaturePalettes[4];
   let hash=2166136261;
   for(const letter of key)hash=Math.imul(hash^letter.codePointAt(0),16777619);
   hash>>>=0;

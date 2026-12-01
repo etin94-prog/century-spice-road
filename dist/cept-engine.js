@@ -2156,6 +2156,7 @@ function createCepter(edition="ps2"){
     const oldTypes=voyageOwners?s.tiles.map(t=>t.type):null;
     const move=voyageOwners&&Array.isArray(a)?{seat,kind:a[0],mobility:a[0]==='cast'&&voyageRules().movementCard(cards[s.players[seat].hand[a[1]]])}:null;
     const behind=move?.seat===0&&move.mobility&&s.players.some((_,i)=>i>0&&total(s,i)>total(s,0));
+    const point=voyageOwners&&Array.isArray(a)?voyageRules().decision(s,a,seat,choices,total,cards,board(s)):null;
     if(!applyAction(s,a))return false;
     if(voyageOwners){
       const rules=voyageRules();rules.settle(s,board(s),voyageOwners,move);
@@ -2174,6 +2175,7 @@ function createCepter(edition="ps2"){
       }
       if(log.goalRound!=null&&s.turn===0&&actionTurn!==0&&s.phase!=='over')log.waitTurns=(log.waitTurns||0)+1;
       if(log.goalRound==null&&total(s,0)>=s.target)log.goalRound=s.round;
+      rules.finishDecision(s,point,total);
     }
     if(stats)observeStoryMedals(s,stats,effect);
     if(evo&&s.teams)for(const p of s.players){delete p.evoOpeningBook;delete p.explicitOpening;}

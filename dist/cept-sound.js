@@ -18,7 +18,7 @@ function saveAudioSettings(){
 let duckUntil=-Infinity,duckFrame=0,musicFade=1,fadeFrame=0,duckLevel=0,lastDuckFrame=0;
 function updateMusicLevel(){
   const level=Number($('musicVolume').value)/100;
-  audio.volume=Math.max(0,Math.min(1,level**1.18*(1-duckLevel)*musicFade));
+  audio.volume=Math.max(0,Math.min(1,level**1.18*(typeof NewWorld!=='undefined'?.85:1)*(1-duckLevel)*musicFade));
 }
 // Scene changes cross through silence: the old track fades out, the new one fades in.
 function fadeMusic(target,ms,done){
@@ -37,10 +37,10 @@ function duckMusic(seconds){
   lastDuckFrame=performance.now();
   function refresh(now){
     const level=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
-    const target=now<duckUntil?Math.min(.66,level*.9):0;
+    const target=now<duckUntil?(typeof NewWorld!=='undefined'?Math.min(.4,level*.62):Math.min(.66,level*.9)):0;
     const elapsed=now-lastDuckFrame;
     lastDuckFrame=now;
-    duckLevel=target+(duckLevel-target)*Math.exp(-elapsed/(target>duckLevel?44:150));
+    duckLevel=target+(duckLevel-target)*Math.exp(-elapsed/(target>duckLevel?44:(typeof NewWorld!=='undefined'?300:150)));
     if(target===0&&duckLevel<.004)duckLevel=0;
     updateMusicLevel();
     duckFrame=(target||duckLevel)?requestAnimationFrame(refresh):0;
@@ -147,6 +147,15 @@ const cues={
 };
 function playEffect(name){
   if(!soundContext||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
+  if(name==='tableRoll'){
+    const ctx=soundContext,start=ctx.currentTime+.006;
+    duckMusic(.55);
+    for(const [at,pitch,gain] of [[.04,340,.13],[.24,460,.18],[.39,380,.12],[.51,540,.075]]){
+      effectTone('triangle',start+at,pitch,pitch*.48,.055,gain);
+      effectTone('sine',start+at,pitch*.49,pitch*.27,.085,gain*.55);
+    }
+    return;
+  }
   const cue=cues[name]||cues[({word:'cast',fly:'warp',gain:'coin',magic:'cast'})[name]];
   if(!cue)return;
   duckMusic(Math.max(...cue[1].map(([delay,,,duration])=>delay+duration)));

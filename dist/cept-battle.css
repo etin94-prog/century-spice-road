@@ -3,6 +3,7 @@
 .voyage-battle-recap ol{margin:0;padding-inline-start:1.6em}
 .voyage-battle-recap li{padding:.3em .2em;overflow-wrap:anywhere}
 .voyage-battle-recap meter{display:block;width:100%;height:.6em}
+#voyageEdit,#voyageComparison{box-sizing:border-box;width:min(94vw,30rem);max-height:88dvh;overflow:auto;padding:16px;color:#f9edda;background:#19252e;border:1px solid #a98956;border-radius:10px}#voyageEdit label{display:grid;margin-block:8px}#voyageEdit :is(select,input,button),#voyageComparison button{min-height:44px;max-width:100%;margin:3px 0}#voyageEdit button,#voyageComparison button{width:100%}#voyageComparison table{width:100%;text-align:start}#voyageComparison td,#voyageComparison th{padding:5px}
 /* The battle stage. The land's scenery fills the screen under the top bar, the two cards face each other on it,
    and the drawn effects sit on two canvases, one behind the cards and one in front. */
 #game .battle-stage.arena{position:relative;box-sizing:border-box;width:100%;height:100%;min-height:0;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:4px;
@@ -388,3 +389,46 @@
 @keyframes cept-painted-flash{0%{opacity:0;transform:scale(.48)}24%{opacity:.94;transform:scale(.9)}100%{opacity:0;transform:scale(1.21) translateY(-12%)}}
 .map-effect .map-fx-anchor,.map-effect .map-damage{z-index:2}
 .map-effect .map-fx-badge{z-index:3}
+
+/* The miniature and its contact shadow share the same foot on the isometric tile. */
+.new-voyage .voyage-contact{position:absolute;left:35%;top:55%;width:48%;height:19%;translate:-50% -62%;border-radius:50%;background:radial-gradient(ellipse,#101322cd 0%,#1619277a 44%,transparent 73%);pointer-events:none}
+.new-voyage #map .tile .summoned.standing-model{transform-origin:50% 96%;filter:drop-shadow(1px 1px 1px #171729ad)}
+@media(prefers-reduced-motion:no-preference){
+.new-voyage #map .tile[data-stance] .summoned.standing-model{animation:voyage-breathe 3.2s ease-in-out var(--idle-offset) infinite alternate}
+.new-voyage #map .tile[data-stance=hover] .summoned.standing-model{animation-name:voyage-hover;animation-duration:1.85s}
+.new-voyage #map .tile[data-stance=rooted] .summoned.standing-model{animation:none}
+}
+@keyframes voyage-breathe{from{transform:scale(.995,1)}to{transform:rotate(.8deg) scale(1.015,1.034)}}
+@keyframes voyage-hover{from{transform:translateY(-2%) rotate(-1deg)}to{transform:translateY(-9%) rotate(1.5deg)}}
+.voyage-spell-crest,.voyage-spell-ground{position:absolute;pointer-events:none}
+.voyage-spell-ground{width:72px;height:28px;border-radius:50%;left:-36px;top:-14px;border:2px solid var(--voyage-light);box-shadow:inset 0 0 10px var(--voyage-light),0 0 9px var(--voyage-light)}
+.voyage-spell-crest{width:48px;height:60px;left:-24px;bottom:13px;border-radius:4px;box-shadow:0 2px 8px #141326b0;animation:voyage-crest .78s ease-out both}
+@keyframes voyage-crest{0%{transform:translateY(9px) perspective(220px) rotateY(-54deg);opacity:0}24%,62%{transform:translateY(-4px) perspective(220px) rotateY(-9deg);opacity:1}100%{transform:translateY(-18px) scale(.89);opacity:0}}
+@media(prefers-reduced-motion:no-preference){.voyage-spell-ground{animation:voyage-ring .75s ease-out both}}
+@keyframes voyage-ring{from{transform:scale(.35);opacity:.35}35%{opacity:.95}to{transform:scale(1.35);opacity:0}}
+@media(pointer:coarse),(max-width:900px){
+.new-voyage #mapRoll,.new-voyage #matchActionsToggle,.new-voyage .match-actions button{min-height:44px;min-width:44px;touch-action:manipulation}
+.new-voyage .route-arrow:active,.new-voyage #mapRoll:active,.new-voyage .match-actions button:active{outline:2px solid #ffe0a3;outline-offset:1px}
+}
+
+.new-voyage #map .tile.tile::before{height:119%;background:linear-gradient(90deg,color-mix(in srgb,var(--land),#413026 57%) 50%,color-mix(in srgb,var(--land),#211b20 72%) 50%);clip-path:polygon(0 42%,50% 1%,100% 42%,100% 58%,50% 100%,0 58%)}
+.new-voyage #map .tile.tile::after{background:linear-gradient(145deg,#f4daae,#886947 72%,#664933)}
+.new-voyage #map .tile.tile .tile-surface{inset:3px 4px;background:linear-gradient(145deg,#fff6,transparent 39%,#19132338 84%),var(--land)}
+.new-voyage #map .tile.special .tile-surface{background:linear-gradient(145deg,#ddc7a1,#ad9168 55%,#927859)}
+.voyage-throw{width:max-content;translate:-50% -70%;text-align:center}
+.voyage-dice-group{--size:clamp(26px,5cqw,44px);display:flex;justify-content:center;gap:9px;perspective:320px}
+.voyage-die{position:relative;display:block;width:var(--size);height:var(--size);transform-style:preserve-3d;transform:rotateX(-16deg) rotateY(-20deg) rotateZ(var(--cant))}
+.voyage-die b{position:absolute;inset:0;display:grid;place-items:center;backface-visibility:hidden;border:1px solid #ae936b;border-radius:17%;background:linear-gradient(145deg,#fff9e6,#dfc9a6);color:#362b27;font:bold calc(var(--size)*.68)/1 Georgia,serif;box-shadow:inset 0 1px 2px #fff}
+.voyage-die b:nth-child(1){transform:translateZ(calc(var(--size)*.5))}
+.voyage-die b:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--size)*.5))}
+.voyage-die b:nth-child(3){transform:rotateY(180deg) translateZ(calc(var(--size)*.5))}
+.voyage-die b:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--size)*.5))}
+.voyage-die b:nth-child(5){transform:rotateX(90deg) translateZ(calc(var(--size)*.5))}
+.voyage-die b:nth-child(6){transform:rotateX(-90deg) translateZ(calc(var(--size)*.5))}
+.voyage-roll-result{display:inline-block;margin-top:7px;padding:2px 7px;border-radius:5px;background:#302822;color:#fff3d7;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+.voyage-die{animation:voyage-toss .58s cubic-bezier(.24,.65,.35,1) both}
+.voyage-roll-result{animation:voyage-read .18s .52s both}
+}
+@keyframes voyage-toss{0%{transform:translate(-22px,-18px) rotateX(-285deg) rotateY(-210deg)}38%{transform:translate(-8px,-25px) rotateX(-140deg) rotateY(-95deg)}62%{transform:translateY(2px) rotateX(-52deg) rotateY(-44deg)}77%{transform:translateY(-5px) rotateX(-22deg) rotateY(-30deg)}100%{transform:rotateX(-16deg) rotateY(-20deg) rotateZ(var(--cant))}}
+@keyframes voyage-read{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}

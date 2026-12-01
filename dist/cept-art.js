@@ -34,6 +34,14 @@ const practiceMiniatures={
 };
 function creatureMiniature(card){
   const key=cardArtKey(card);
+  if(typeof NewWorld!=='undefined'){
+    // Match recognizable equipment and body plans visible in the printed portraits.
+    const portraitStands={archbishop:'lantern-mage',cleric:'lantern-mage',astralqueen:'lantern-mage',
+      gladiator:'skirmisher',gladiatorii:'skirmisher',clockworkowl:'raptor',
+      basaltidol:'basalt',brassidol:'basalt',lavaworm:'serpent'};
+    const stand=portraitStands[key];
+    if(stand)return {key,src:'art/cept-standing-'+stand+'-painted.webp',source:'painted'};
+  }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
   if(!model){
@@ -56,6 +64,36 @@ function creatureMiniature(card){
   }
   return model?{key,src:'art/cept-standing-'+model+'.webp',source:'practice'}:{key,source:'procedural'};
 }
+// Sample the illustration window of the local print once per creature.
+const voyagePortraitModels=new Map(),voyageModelURLs=new Map();
+function voyagePortraitModel(id,card,key){
+  if(voyagePortraitModels.has(id))return voyagePortraitModels.get(id);
+  const build=async()=>{
+    let palette;
+    if(!card.editionArt&&card.hasArt!==false&&id>=13){
+      const img=new Image();
+      img.src=id>42?'art/cept-catalog/'+card.catalog.path+'.webp':'art/cept-card-'+id+'.webp';
+      await img.decode();
+      const sample=document.createElement('canvas');sample.width=sample.height=12;
+      const ctx=sample.getContext('2d');
+      ctx.drawImage(img,img.width*.28,img.height*.22,img.width*.44,img.height*.38,0,0,12,12);
+      const pixels=ctx.getImageData(0,0,12,12).data,bins=new Map();
+      for(let i=0;i<pixels.length;i+=4){
+        const [r,g,b]=pixels.subarray(i,i+3),hi=Math.max(r,g,b);
+        if(hi<48||hi-Math.min(r,g,b)<25)continue;
+        const bin=[r>>6,g>>6,b>>6].join(','),entry=bins.get(bin)||[0,0,0,0];
+        entry[0]++;entry[1]+=r;entry[2]+=g;entry[3]+=b;bins.set(bin,entry);
+      }
+      const peak=[...bins.values()].sort((a,b)=>b[0]-a[0])[0];
+      if(peak)palette=[[.46,0],[.92,12],[.54,112]].map(([gain,base])=>'rgb('+peak.slice(1).map(sum=>Math.min(255,Math.round(sum/peak[0]*gain+base))).join(',')+')');
+    }
+    const canvas=originalCreatureCanvas(key,card,2,palette);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+    return URL.createObjectURL(blob);
+  };
+  const result=build().catch(()=>originalCreatureImage(key,card)).then(src=>{voyageModelURLs.set(id,src);return src;});
+  voyagePortraitModels.set(id,result);return result;
+}
 function creatureFigure(id){
   const card=Cepter.cards[id],model=creatureMiniature(card);
   const image=document.createElement('img');
@@ -64,7 +102,9 @@ function creatureFigure(id){
   image.decoding='async';image.alt=card.name;
   const fallback=()=>{
     image.onerror=null;image.dataset.model='procedural';image.classList.add('generated-model');
+    if(voyageModelURLs.has(id)){image.src=voyageModelURLs.get(id);return;}
     image.src=originalCreatureImage(model.key,card);
+    if(typeof NewWorld!=='undefined')voyagePortraitModel(id,card,model.key).then(src=>{image.src=src;});
   };
   if(model.src){image.onerror=fallback;image.src=model.src;}
   else fallback();

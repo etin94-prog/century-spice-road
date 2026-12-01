@@ -25,7 +25,7 @@ function presentMapEffect(event){
   seenMapEffect=event.sequence;
   const map=$('map'),tiles=map.querySelectorAll('.tile'),target=tiles[event.tile];
   if(!target)return false;
-  playEffect(event.type);
+  let sound=event.type;
   if(event.type==='summon')announceCreatures([s.tiles[event.tile]?.unit?.id]);
   if(event.type==='invade'&&s.battle)announceCreatures([s.battle.inv,s.tiles[s.battle.at]?.unit?.id]);
   const rolling=event.type==='roll',quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,7 +47,9 @@ function presentMapEffect(event){
   const cueLabels={synthesis:'합성',evo:'에보',vigorous:'불굴'};
   const caption=signatures.map(signature=>cueLabels[signature]).filter(word=>word&&!event.label.includes(word)).join(' · ');
   if(caption)label.append(el('small',' · '+caption,'map-cue-text'));
-  const spell=event.spellId!=null?CepterBattleMotion.spellFor(C,event.spellId):artCard?{
+  const spell=event.spellId!=null?(CepterBattleMotion.spellFor(C,event.spellId)||(s.newVoyage&&C.cards[event.spellId]?{
+    key:C.combo.key(C.cards[event.spellId]),number:event.spellId,pattern:'sigil_pillar',fx:'magic',durationMs:680
+  }:null)):artCard?{
     key:C.combo.key(artCard),number:artCard.catalog?.number??event.abilityId,pattern:'sigil_pillar',fx:'magic',category:'sflash',durationMs:680
   }:null;
   const radius=Math.max(66,Math.min(138,target.offsetWidth*1.45));
@@ -57,6 +59,15 @@ function presentMapEffect(event){
     layer.dataset.spell=spell.key;
     const damage=event.hits?.some(h=>h.damage>0)||/^[−-]\d+ HP/.test(event.label);
     const [pattern,light]=CepterBattleMotion.spellVisual(spell,event,damage);
+    if(s.newVoyage){
+      sound=({ash:'shatter',death:'death',magic:'cast',gale:'gale',wave:'wave',ember:'ember',bolt:'bolt',heal:'heal'})[light]||event.type;
+      const palette=CepterBattleFx.palettes[light]||CepterBattleFx.palettes.magic;
+      anchor.style.setProperty('--voyage-light',palette[1]);
+      const halo=el('i',null,'voyage-spell-ground');halo.setAttribute('aria-hidden','true');anchor.append(halo);
+      if(!quiet){
+        const crest=cardSeal(event.spellId??event.abilityId);crest.alt='';crest.classList.add('voyage-spell-crest');anchor.append(crest);
+      }
+    }
     accent={heal:'renew',ember:'impact',bolt:'ice',wave:'ice',ash:'impact',gale:'portal'}[light]||'burst';
     if(!quiet){
       const seal=el('i',null,'map-spell-seal');seal.dataset.pattern=pattern;seal.setAttribute('aria-hidden','true');
@@ -72,8 +83,24 @@ function presentMapEffect(event){
       anchor.append(seal);
     }
   }
+  playEffect(rolling&&s.newVoyage?'tableRoll':sound);
   let spin;
-  if(rolling){
+  const tabletopRoll=rolling&&s.newVoyage;
+  if(tabletopRoll){
+    layer.className='map-effect voyage-roll';
+    const group=el('div',null,'voyage-dice-group');group.setAttribute('aria-hidden','true');
+    for(const [index,value] of event.faces.entries()){
+      const cube=el('span',null,'voyage-die');
+      const sides=event.sides||6;
+      for(let face=0;face<6;face++){
+        const shown=face?(value+face-(event.zeroBased?0:1))%sides+(event.zeroBased?0:1):value;
+        cube.append(el('b',String(shown)));
+      }
+      cube.style.setProperty('--cant',index%2?'10deg':'-12deg');group.append(cube);
+    }
+    const result=el('strong','이동 '+event.label+'칸','voyage-roll-result');
+    anchor.classList.add('voyage-throw');anchor.append(group,result);layer.append(anchor);
+  }else if(rolling){
     const dice=el('div',null,'map-dice');
     const faces=event.faces.map(value=>{const face=el('b',value,'map-die');const rim=el('span',null,'dice-setting');rim.append(face);dice.append(rim);return face;});
     dice.setAttribute('aria-hidden','true');
@@ -113,7 +140,7 @@ function presentMapEffect(event){
       if(hit.defeated){marker.classList.add('defeated');marker.append(el('small','격파'));}
       layer.append(marker);
       if(index<8)paintMapAccent(layer,accent||'impact',hx,hy,radius*.82);
-      if(!quiet){
+      if(!quiet&&(!s.newVoyage||index<6)){
         const pulse=el('i',null,'map-hit-pulse');
         Object.assign(pulse.style,{left:hx+'px',top:hy+'px'});
         pulse.classList.toggle('defeated',!!hit.defeated);
@@ -155,7 +182,7 @@ function presentMapEffect(event){
   const played=quiet||typeof handSlotOf!=='function'||tableTurned()?null:event.type==='summon'?[s.tiles[event.tile]?.unit?.id,s.tiles[event.tile]?.owner]:
     event.type==='invade'&&s.battle?[s.battle.inv,s.battle.attackerSeat??s.turn]:null;
   const slot=played&&played[0]!=null?handSlotOf(...played):null;
-  if(rolling)$('mapViewport').append(layer);
+  if(rolling&&!tabletopRoll)$('mapViewport').append(layer);
   else{focusMapTile(event.tile);map.append(layer);}
   if(slot){
     const view=$('mapViewport'),frame=view.getBoundingClientRect(),camera=new DOMMatrixReadOnly(map.style.transform||'none');
@@ -185,7 +212,7 @@ function presentMapEffect(event){
   // While the dice turn, every panel steps aside.
   if(rolling)$('game').classList.add('rolling');
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
-  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
+  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
   mapPlayback={layer,end,spin};
   return true;
 }

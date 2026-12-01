@@ -25,7 +25,7 @@ hints.shop='이 상점에서 카드 한 장을 살 수 있습니다. 카드를 �
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function save(){
-  if(room)return;
+  if(room||s?.newVoyage?.practice)return;
   try{localStorage.setItem(storage,JSON.stringify(s));}
   catch{
     try{
@@ -1014,7 +1014,7 @@ function clearReading(){
 // The die spins until the player stops it, as the original's button does, or stops by itself after a while. Where it
 // stops is the engine's roll, which the roll on the board then shows; the spinning faces are only the spin.
 function spinThenRoll(roll){
-  if(calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
+  if(s.newVoyage||calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
   const sides=s.dieSides||C.board(s).die||6,spin=el('div',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
   spin.setAttribute('role','button');spin.setAttribute('aria-label','주사위 멈추기');
   spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
@@ -1550,7 +1550,14 @@ function map(){
     if(n===standing)b.classList.add('current-step');
     if(exits.has(n))b.classList.add('exit');
     if(t.unit){
-      const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');b.append(miniature);
+      const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
+      if(s.newVoyage){
+        const card=C.cards[t.unit.id],shape=creatureShape(cardArtKey(card),card);
+        b.dataset.stance=['raptor','wisp','insect'].includes(shape)?'hover':['totem','gear','plant'].includes(shape)?'rooted':'breathe';
+        b.style.setProperty('--idle-offset',-(n%11)*.31+'s');
+        const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
+      }
+      b.append(miniature);
       // The creature a card has just become rose out of the card during the effect; a ring of light marks its land once.
       // A redraw during the ring carries it on from where it was, so it is never cut short.
       if(typeof freshSummon!=='undefined'&&freshSummon?.tile===n&&freshSummon.id===t.unit.id){
@@ -1605,10 +1612,11 @@ function map(){
     b.append(pawns);built.append(b);
   });
   // The scenery follows the tiles, which are found by their place among the board's children.
-  if(scenery)built.append(scenery);
+  const keepScenery=scenery&&scenery.parentNode===root;
+  if(scenery&&!keepScenery)built.append(scenery);
   // Anything else on the board (an Info, an arrow, a class left by an effect) makes it differ, and it is rebuilt as before.
-  const html=nodes=>{let text='';for(const node of nodes)text+=node.outerHTML;return text;};
-  if(html(built.children)!==html(root.children))root.replaceChildren(built);
+  const html=nodes=>{let text='';for(const node of nodes)if(!keepScenery||node!==scenery)text+=node.outerHTML;return text;};
+  if(html(built.children)!==html(root.children)){if(keepScenery)built.append(scenery);root.replaceChildren(built);}
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
@@ -1831,6 +1839,7 @@ function winLabel(){
 }
 function render(){
   clearTimeout(timer);
+  if(s?.newVoyage?.practice?.done){comparePractice();return;}
   cameraDeferred=true;
   // A redraw that ends early still places the camera.
   queueMicrotask(()=>{if(cameraDeferred){cameraDeferred=false;focusMapTile(cameraTile);}});
@@ -1871,7 +1880,7 @@ function render(){
   }
   $('round').title=s.shuffleNextRound?'다음 라운드부터 진행 순서가 바뀝니다.':s.turnOrder?.map(seat=>s.players[seat].name).join(' → ')||'';
   $('round').textContent=(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G';
-  $('gameTitle').textContent=s.newVoyage?'NEW 컬드셉트 · '+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent;
+  $('gameTitle').textContent=s.newVoyage?(s.newVoyage.practice?'승부처 연습 · ':'NEW 컬드셉트 · ')+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent;
   const handSeat=over?null:reader??(local?i:null);
   if(pending||over)handPanel.open=false;
   $('seats').style.setProperty('--seat-count',s.players.length);

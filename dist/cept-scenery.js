@@ -15,6 +15,33 @@ const CepterScenery=(()=>{
   const paved=['#6a5f4d','#a8966f','#e6d6a8'];
   const seeded=seed=>()=>{seed=Math.imul(seed^seed>>>15,2246822507)+0x9e3779b9|0;seed^=seed>>>13;return ((Math.imul(seed,3266489909)>>>0)%100000)/100000;};
   const cache=new Map();
+  function tabletop(ctx,m,unit,px,theme,random){
+    const {width:w,height:h}=ctx.canvas;
+    const wash=ctx.createRadialGradient(w*.38,h*.28,10,w*.52,h*.51,w*.62);
+    wash.addColorStop(0,'#4c4944');wash.addColorStop(.62,'#2b292a');wash.addColorStop(1,'#181719');
+    ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
+    const project=(row,col)=>[px((m.rows+.3)*unit/density)+(col-row)*unit,px(11)+(row+col-1)*unit*.5];
+    const corners=[project(.22,.22),project(.22,m.cols+.78),project(m.rows+.78,m.cols+.78),project(m.rows+.78,.22)];
+    function plate(offset,scale,fill){
+      const cx=(corners[0][0]+corners[2][0])/2,cy=(corners[0][1]+corners[2][1])/2;
+      ctx.beginPath();corners.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](cx+(x-cx)*scale,cy+(y-cy)*scale+offset));ctx.closePath();
+      ctx.fillStyle=fill;ctx.fill();
+    }
+    ctx.shadowColor='#09080ae0';ctx.shadowBlur=30;ctx.shadowOffsetY=18;plate(15,1,'#32261f');ctx.shadowBlur=ctx.shadowOffsetY=0;
+    const wood=ctx.createLinearGradient(corners[3][0],0,corners[1][0],0);
+    wood.addColorStop(0,'#704834');wood.addColorStop(.49,'#855a41');wood.addColorStop(.51,'#4d3027');wood.addColorStop(1,'#392622');
+    plate(13,1,wood);plate(3,1,'#b68d67');plate(0,1,'#77523d');plate(0,.977,'#dfbc82');plate(0,.969,'#41322e');
+    const felt=ctx.createLinearGradient(0,corners[0][1],0,corners[2][1]);
+    felt.addColorStop(0,theme.around[1]);felt.addColorStop(.5,theme.around[0]);felt.addColorStop(1,'#172425');
+    plate(0,.957,felt);ctx.save();ctx.clip();
+    for(let i=0;i<4600;i++){ctx.fillStyle=i%2?'#ffffff12':'#00000017';ctx.fillRect(random()*w,random()*h,2.4,1);}
+    const [cx,cy]=project((m.rows+1)/2,(m.cols+1)/2);
+    ctx.translate(cx,cy);ctx.scale(1,.5);ctx.strokeStyle='#e9c98b40';ctx.lineWidth=2;
+    for(const radius of [.72,.8]){ctx.beginPath();ctx.arc(0,0,unit*radius,0,Math.PI*2);ctx.stroke();}
+    ctx.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,r=unit*(i%2?.21:i%4?.51:.87);ctx[i?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r);}ctx.closePath();ctx.stroke();ctx.restore();
+    ctx.canvas.className='map-scenery';ctx.canvas.setAttribute('aria-hidden','true');ctx.canvas.dataset.around='#181719';
+    return ctx.canvas;
+  }
   function paint(m,types,edition,id){
     const half=100/(m.rows+m.cols+.6),height=18+.5*(m.rows+m.cols)*half;
     const canvas=document.createElement('canvas');
@@ -25,6 +52,7 @@ const CepterScenery=(()=>{
     const px=v=>(v+margin)*density;
     const centres=m.position.map(([r,c])=>[px((m.rows+c-r+.3)*half),px(11+(r+c-2)*half*.5+half/2)]);
     const unit=half*density;
+    if(/^new-\d+$/.test(id))return tabletop(ctx,m,unit,px,theme,random);
     // What lies around the land.
     const around=ctx.createLinearGradient(0,0,0,H);
     theme.around.forEach((c,i)=>around.addColorStop(i/2,c));
