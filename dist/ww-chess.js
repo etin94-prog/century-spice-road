@@ -164,6 +164,7 @@ export function bestMove(game, { depth = 3, ms = 250, noise = 0 } = {}) {
   return pack(best, score, reached);
 }
 const levels = { easy: { depth: 1, ms: 120, noise: 260 }, normal: { depth: 3, ms: 200 }, hard: { depth: 8, ms: 270 } };
+import {stockfishMove} from "./ww-stockfish.js";
 const sideKey = 'ww-chess-side-v1';
 function storedSide() {
   try {
@@ -220,6 +221,13 @@ register(
     const find = (b) =>
       b && game.moves({ verbose: true }).find((m) => m.from === b.from && m.to === b.to && (m.promotion || undefined) === b.promotion);
     ui.ai(() => {
+      if(ui.level==='hard'||ui.level==='hell')return ()=>{
+        const fen=game.fen(),history=game.history({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
+        stockfishMove(history,ui.level,ui.signal).catch(()=>ui.signal.aborted?null:bestMove(game,levels.hard)).then(b=>{
+          if(!b||ui.signal.aborted||fen!==game.fen()||game.turn()===me)return;
+          const move=find(b);if(move){window.wwChessLast=b;play(move)}
+        });
+      };
       const b = think(),
         m = find(b);
       if (b && typeof window !== 'undefined') window.wwChessLast = b;

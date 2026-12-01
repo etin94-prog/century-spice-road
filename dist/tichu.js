@@ -123,10 +123,11 @@ const Tichu=(()=>{
     if(g.p.every((p,j)=>j===g.leader||!p.hand.length||g.passed.includes(j)))endTrick(g);
     return true;
   }
-  function ai(g,i){
+  function ai(g,i,level="Medium"){
     const moves=legal(g,i),obey=required(g,i);
     if(!moves.length||g.top&&g.leader%2===i%2&&!obey&&!moves.some(m=>m.cards.length===g.p[i].hand.length))return null;
-    const cost=m=>(m.cards.length===g.p[i].hand.length?-200:0)+(m.type==='bomb'?40:0)+(m.cards.includes(PH)?12:0)+m.high-(g.top?0:6*m.cards.length);
+    if(level==="Easy"&&Math.random()<.5)return moves[Math.floor(Math.random()*moves.length)];
+    const cost=m=>((level==="Hard"||level==="Hell")?m.cards.reduce((v,c)=>v+(g.p[i].hand.filter(k=>rank(k)===rank(c)).length>m.cards.filter(k=>rank(k)===rank(c)).length?2:0),0):0)+(level==="Hell"&&g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1)&&m.cards.length===1?-2*m.high:0)+(m.cards.length===g.p[i].hand.length?-200:0)+(m.type==='bomb'?40:0)+(m.cards.includes(PH)?12:0)+m.high-(g.top?0:6*m.cards.length);
     return moves.reduce((a,b)=>cost(a)<=cost(b)?a:b);
   }
   return {start,deal,grand,exchange,small,legal,required,play,pass,gift,ai,pool,rank,points,labels,M,DOG,PH,DR};

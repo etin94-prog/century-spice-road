@@ -249,7 +249,7 @@ register(
     // cards early (the original weights); hard keeps +2/+3 and colour changes for when they
     // matter (the next seat close to going out, or nothing else fits) and follows its longest colour.
     ui.choose((opts, level) => {
-      if (level !== 'hard') return null;
+      if ((level !== 'hard' && level !== 'hell')) return null;
       const p = ui.turn,
         h = hands[p],
         foe = hands[next(p)].length;
@@ -597,7 +597,7 @@ register(
     // Hard: hold the 2s (the strongest rank) back, lead low, keep groups whole, and pass rather
     // than break a pair or spend a 2 early. Easy and normal keep the original weights.
     ui.choose((opts, level) => {
-      if (level !== 'hard') return null;
+      if ((level !== 'hard' && level !== 'hell')) return null;
       const h = hands[ui.turn],
         sizes = new Map();
       h.forEach((c) => sizes.set(strength(c), (sizes.get(strength(c)) || 0) + 1));
@@ -1056,7 +1056,7 @@ register(
       return h[p].flatMap((c, i) => center.flatMap((t, j) => (can(c, t) ? [{ i, j }] : [])));
     }
     // The opponent's reaction time by difficulty; it speeds up as its own cards run out.
-    const pace = { easy: 1600, normal: 1050, hard: 650 }[ui.level] || 1050;
+    const pace = { easy: 1600, normal: 1050, hard: 650, hell: 455.0 }[ui.level] || 1050;
     const delay = () => Math.round(pace * (0.7 + 0.3 * Math.min(1, (h[1].length + stocks[1].length) / 16)));
     const by = [-1, -1],
       seen = [{}, {}],
@@ -1280,7 +1280,7 @@ register(
       memory = new Map(),
       points = [0, 0];
     // The opponent forgets each remembered card with this chance at every turn (easy, normal, hard).
-    const forget = { easy: 0.4, normal: 0.2, hard: 0.05 }[ui.level] ?? 0.2;
+    const forget = { easy: 0.4, normal: 0.2, hard: 0.05, hell: 0.035 }[ui.level] ?? 0.2;
     function setup() {
       cards = shuffle(range(size / 2).flatMap((i) => [i, i + 13]));
       open.clear();

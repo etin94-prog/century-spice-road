@@ -65,7 +65,7 @@ register(
         if (struck.length && !safe.includes(spot)) v += 35 + Math.max(...struck) * 0.4;
         if (safe.includes(spot)) v += 8;
       }
-      if (ui.level === 'hard') v += (danger(p, n) - danger(p, dest)) * (25 + Math.max(0, n));
+      if ((ui.level === 'hard' || ui.level === 'hell')) v += (danger(p, n) - danger(p, dest)) * (25 + Math.max(0, n));
       return v;
     }
     return () => {
@@ -441,7 +441,7 @@ register(
     function judge(b, c, o, p) {
       const s = p ? -1 : 1,
         home = (i) => (p ? 23 - i : i),
-        hard = ui.level === 'hard';
+        hard = (ui.level === 'hard' || ui.level === 'hell');
       let v = pipsOf(b, c, 1 - p) - pipsOf(b, c, p) + o[p] * 6 + c[1 - p] * 10;
       for (let i = 0; i < 24; i++) {
         const n = b[i] * s;

@@ -210,7 +210,7 @@ register(
       }
       const gain = (cards) =>
         promise(won[1].concat(cards), won[0]) - promise(won[1], won[0]) +
-        0.6 * (promise(won[0].concat(cards), won[1]) - promise(won[0], won[1]));
+        (level==="hell"?.85:.6) * (promise(won[0].concat(cards), won[1]) - promise(won[0], won[1]));
       if (pending) {
         const picks = opts.filter((o) => pending.matches.includes(Number(o.el.dataset.card)));
         if (level === 'easy') return picks[Math.floor(Math.random() * picks.length)] || null;

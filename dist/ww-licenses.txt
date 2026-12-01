@@ -71,3 +71,9 @@ SOFTWARE.
 
 
 Hanafuda illustrations by Louie Mantia, recolored by dotty-dev. CC BY-SA 4.0. https://github.com/dotty-dev/Hanafuda-Louie-Recolor — see art/worldwide/hana-license.txt and hana-sources.md.
+
+Stockfish 19 Lite, single-threaded WebAssembly. GPL-3.0. License: vendor/stockfish/Copying.txt
+Corresponding source and build scripts: https://github.com/nmrugg/stockfish.js/tree/v19.0.1
+Unmodified binaries: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.1
+
+GNU Go 3.8, WebAssembly build v2 (GPL-3.0-or-later). License: vendor/gnugo/LICENSE. Source archive: vendor/gnugo/gnugo-3.8.tar.gz. Patches and build scripts: https://github.com/marinahane/gnugo-wasm/tree/v2

@@ -215,12 +215,12 @@ register(
     let cpuTime=0, humanTime=0, lastFrame, frame, dropTimer;
     // The opponent by difficulty: how often it drops, and how it picks a place. Hard tries each
     // place on a copy of its field and counts what would clear and what would be sent.
-    const pace = { easy: 3.6, normal: 2.8, hard: 2.2 }[ui.level] || 2.8;
+    const pace = { easy: 3.6, normal: 2.8, hard: 2.2, hell: 1.54 }[ui.level] || 2.8;
     function worth(x, flip, l, r) {
       const b = fields[1], piece = pieces[1];
       const fit = Number(b[l + w] === piece[0]) + Number(b[r + w] === piece[1]);
       if (ui.level === 'easy') return fit + Math.random() * 3;
-      if (ui.level !== 'hard') return fit * 2 + Math.min(l, r) / w + Math.random();
+      if ((ui.level !== 'hard' && ui.level !== 'hell')) return fit * 2 + Math.min(l, r) / w + Math.random();
       const copy = b.slice(), top = flip ? r : l;
       copy[l] = piece[0]; copy[r] = piece[1]; copy[top - w] = piece[2];
       let gone = 0, sent = 0;
@@ -617,7 +617,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
       else {
         if(!stalled) ui.status('길이 끊겼어요 · 거북이나 빈칸 옆 타일을 옮기세요');
         stalled+=dt;
-        if(stalled>=2) {
+        if(stalled>=({easy:3.5,normal:2,hard:1.5,hell:1}[ui.level]??2)) {
           ended=true;speed.disabled=true;ui.finish('거북이 산책 종료 · '+score+'점');
           // Records of this walk: points, gems picked up and how long the turtle kept going.
           const secs=Math.round(elapsed);
@@ -695,7 +695,7 @@ register(
       gone = [],
       streak = 0,
       lastPair = 0,
-      shuffles = 2,
+      shuffles = {easy:4,normal:2,hard:1,hell:0}[ui.level]??2,
       mixed = false,
       began = 0;
     // Undo through the dock key: the faces and the tiles still on the table, kept before each pair.
@@ -861,8 +861,8 @@ for (const [id, spider] of [
       : '열의 노출된 카드를 선택한 뒤 색이 다르고 한 단계 높은 카드 위에 쌓습니다. 빈 열에는 K만 놓을 수 있습니다. A부터 무늬별 기초 더미를 완성하세요. 카드를 누르면 기초 더미, 그다음 열 순서로 가장 좋은 자리로 옮겨집니다. 첫 수 전에 1장·3장 넘기기를 고릅니다.',
     (ui) => {
       // Options before the first move: draw one or three (Klondike), one, two or four suits (Spider).
-      let draw3 = !spider && setting('klondike-draw', 1, [1, 3]) === 3,
-        suitCount = spider ? setting('spider-suits', 1, [1, 2, 4]) : 4;
+      let draw3 = !spider && (ui.level==='normal'?setting('klondike-draw',1,[1,3])===3:['hard','hell'].includes(ui.level)),
+        suitCount = spider ? (ui.level==='normal'?setting('spider-suits',1,[1,2,4]):{easy:1,hard:2,hell:4}[ui.level]) : 4;
       const stock = [],
         cols = [];
       function dealCards() {

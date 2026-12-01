@@ -10,7 +10,8 @@ if(!game){location.replace('./#second');}else{
 const requestedDay=new URLSearchParams(location.search).get('day');
 const day=dailyGames.has(id)&&/^\d{4}-\d{2}-\d{2}$/.test(requestedDay||'')?requestedDay:null;
 const key='second-table-v1-'+id+(day?'-'+day:''), solo=id>=33;
-const fresh=()=>newGame(id,day?seedFor(id,day):undefined);
+const level=tableAI.attach($('#help'),"second-"+id,solo?"퍼즐 도움":"AI 난이도");
+const fresh=()=>newGame(id,day?seedFor(id,day):undefined,level.value);
 let zoomed=false,best=null;
 try{zoomed=localStorage.getItem('second-zoom-'+id)==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
 let animateMove=false,heapChoice=null,quantity=1;
@@ -24,7 +25,8 @@ if(dailyGames.has(id)){
 $('#zoom').onclick=()=>{zoomed=!zoomed;try{localStorage.setItem('second-zoom-'+id,zoomed?'on':'off');}catch{}paint();};
 let state,history=[],prefix=[],timer=null;
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id){legal(saved.state);state=saved.state;history=saved.history||[];}}catch{}
-state??=fresh();
+state??=fresh();state.level=level.value;
+level.addEventListener('change',()=>{state.level=level.value;save();paint()});
 if(id===9){const redact=t=>t.replace(/상대 (\d+)(?= ·)/g,(_,n)=>'상대 '+(Number(n)%2?'백':'흑'));state.note=redact(state.note);for(const item of state.ledger||[])item.note=redact(item.note);}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({state,history:history.slice(-20)}));}catch{}};
 if(state.memory&&state.phase==='memorize')save();
@@ -77,7 +79,7 @@ function paint(){
  const trace=s.lastMove;
  $('#last').textContent=trace?(trace.actor?'상대':'나')+'의 마지막 수　'+trace.label:'';
  $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
- const hint=solo?puzzleHint(s):'';$('#hint').textContent=[46,48].includes(id)?'':hint;
+ const hint=solo?puzzleHint(s):'';if(solo&&level.value==='Easy'&&all.length&&!s.end)$('#notice').textContent='선택 예시 · '+all.slice().sort((a,b)=>b.rank-a.rank)[0].label;$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue(isCard(id)?'slide':'tick');paint();}}
  if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
  const chooseFace=id===4&&s.faceRules&&s.faceChoice==null&&i<2&&!s.end&&s.phase==='choose';
@@ -147,7 +149,7 @@ function paint(){
  if(id===9&&s.phase==='choose')Array.from(controls.children).forEach(el=>{const n=Number(el.textContent);el.classList.add(n%2?'white-bid':'black-bid');el.setAttribute('aria-label',n+' · '+(n%2?'백':'흑'));});
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
- $('#undo').hidden=!solo||!history.length;$('#surface').setAttribute('aria-label',game.name+' 게임판');
+ $('#undo').hidden=!solo||!history.length||level.value==='Hell'||(level.value==='Hard'&&s.usedUndo);$('#surface').setAttribute('aria-label',game.name+' 게임판');
  if(s.memory&&s.phase==='memorize'){
   function countdown(){
    const seconds=Math.ceil((s.memory.deadline-Date.now())/1000);
@@ -160,10 +162,10 @@ function paint(){
  const fresh=token=>{const a=all.find(m=>m.key.split('/')[0]===token);if(!a)return false;if(a.key.split('/').length===1){prefix=[];act(a);}else{prefix=[token];cue('tick');paint();}return true;};
  const heap={choice:heapChoice,quantity,pick(i,n,quiet){const most=all.filter(m=>m.key.startsWith(i+',')).length;heapChoice=i;quantity=Math.max(1,Math.min(most,n));if(!quiet)cue('tick');else cue('bead');paint();},take(){const o=all.filter(m=>m.key.startsWith(heapChoice+','));if(o[quantity-1])act(o[quantity-1]);}};
  touch({id,s,area,controls,prefix,choices,cpu,isCard:isCard(id),choose,cancel:()=>{prefix=[];paint();},fresh,heap});
- if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all);if(m)act(m);}},id===29&&s.scoringLines?.length?1550:480);}
+ if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},id===29&&s.scoringLines?.length?1550:480);}
 }
 function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[];save();paint();}
-$('#undo').onclick=()=>{if(history.length){state=history.pop();prefix=[];save();paint();}};
+$('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;
 $('#type').textContent=game.group+'　/　'+(solo?'솔로':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;

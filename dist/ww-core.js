@@ -110,8 +110,8 @@ const store = {
     } catch {}
   },
 };
-export const levels = ['easy', 'normal', 'hard'];
-export const levelNames = { easy: '쉬움', normal: '보통', hard: '어려움' };
+export const levels = ['easy', 'normal', 'hard', 'hell'];
+export const levelNames = { easy: 'Easy', normal: 'Medium', hard: 'Hard', hell: 'Hell' };
 export function getLevel(id) {
   const v = store.get('ww-level-v1:' + id);
   return levels.includes(v) ? v : 'normal';
@@ -147,6 +147,9 @@ export function pickByLevel(options, level = 'normal') {
   if (!options?.length) return null;
   if (level === 'easy' && Math.random() < 0.5) return options[random(options.length)];
   const best = Math.max(...options.map((o) => o.weight));
+  const ranked=options.slice().sort((a,b)=>b.weight-a.weight);
+  if(level==='normal'&&ranked.length>1&&best-ranked[1].weight<.5&&Math.random()<.15)return ranked[1];
+  if(level==='hard'&&ranked.length>1&&best-ranked[1].weight<.15&&Math.random()<.03)return ranked[1];
   const top = options.filter((o) => o.weight === best);
   return top[random(top.length)];
 }
@@ -895,7 +898,7 @@ export function runTable(def, signal) {
     },
     hint(fn) {
       if (fn === undefined) return showHint();
-      hintHook = typeof fn === 'function' ? fn : null;
+      hintHook = !(id>=49&&level==='hell') && typeof fn === 'function' ? fn : null;
       refreshKeys();
     },
     save(fn) {

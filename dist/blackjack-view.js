@@ -1,4 +1,5 @@
 'use strict';
+const botDifficulty=tableAI.attach(document.querySelector("header"),"blackjack");
 const $=id=>document.getElementById(id),key='worldwide-blackjack-v1';
 let g=Blackjack.table(1,Wallet.chips,0),timer,saveFailed=false,shownBlocked=false;
 // The saved table is the only copy. If another tab, or this page restored from the
@@ -187,7 +188,7 @@ function draw(changed=false){
   $('controls').innerHTML=blocked?'':broke?button('refill','무료 리필 '+Wallet.REFILL+'칩',true):bet?button('deal',g.stake+'칩 딜',true):end?button('next',finished?'새 테이블':'다음 베팅',true):Blackjack.actions(g).map(a=>button(a,labels[a],prefs.hint&&a===advice,prefs.hint&&a===advice)).join('');
   if($('count'))$('count').onchange=$('limit').onchange=()=>{if(!fresh())return;const stake=g.stake;g=Blackjack.table(+$('count').value,g.chips,+$('limit').value);g.stake=stake;draw(true);};
   bump([['chips',$('balance')],['wager',$('wager')],['dealer',$('dealerScore')],...[...document.querySelectorAll('.players .handTitle strong')].map((el,i)=>['hand'+i,el])]);
-  if(['bots','dealer'].includes(g.phase)&&!$('help').open)timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g));},450);
+  if(['bots','dealer'].includes(g.phase)&&!$('help').open)timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g,botDifficulty.value));},450);
 }
 $('chips').onclick=$('controls').onclick=e=>{
   if(!fresh())return;

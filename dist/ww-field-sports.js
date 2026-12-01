@@ -75,9 +75,9 @@ export function tennis(a) {
   // the flight and runs at 1.0 / 1.32 / 1.7 court units a second (쉬움 / 보통 / 어려움). Its
   // returns land within ±0.7 / ±0.93 / ±0.98 of the centre; 어려움 sends them to the side away from me.
   const level = a.ui?.level,
-    react = level === 'easy' ? .33 : level === 'hard' ? .15 : .23,
-    rivalSpeed = level === 'easy' ? 1 : level === 'hard' ? 1.7 : 1.32,
-    reach = level === 'easy' ? .7 : level === 'hard' ? .98 : .93;
+    react = level === 'easy' ? .33 : level === 'hell' ? 0.114 : level === 'hard' ? .15 : .23,
+    rivalSpeed = level === 'easy' ? 1 : level === 'hell' ? 1.871 : level === 'hard' ? 1.7 : 1.32,
+    reach = level === 'easy' ? .7 : level === 'hell' ? 1.002 : level === 'hard' ? .98 : .93;
   let destination = 0, lastPoint = '', bounceAt = -10, bounce = court(0, .5);
   function status() {
     const label = i => score[i] < 3 ? [0,15,30][score[i]] :
@@ -243,7 +243,7 @@ export function tennis(a) {
       if (receiver===0 && (a.time-swingAt[0]>.26 || offset*direction<-.09)) return;
       if (Math.abs(offset)>.255) return;
       let away = reach * Math.sin(rallies * 2.26 + score[0] * .9);
-      if (level === 'hard' && Math.abs(away - players[0]) < .6) away = players[0] > 0 ? -Math.abs(away) - .3 : Math.abs(away) + .3;
+      if ((level === 'hard' || level === 'hell') && Math.abs(away - players[0]) < .6) away = players[0] > 0 ? -Math.abs(away) - .3 : Math.abs(away) + .3;
       const target = receiver ? clamp(away, -.98, .98) :
         clamp(offset * 4.4 - players[0] * .42, -.98, .98);
       send(receiver, target, receiver === 0 && lob);

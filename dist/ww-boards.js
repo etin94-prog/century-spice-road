@@ -340,7 +340,7 @@ for (const [id, w, h, k] of [
         }
         if (id === 10) {
           // Easy and normal read one move ahead with the threat patterns; hard searches three plies.
-          const wide = ui.level === 'hard' ? 9 : 40;
+          const wide = ui.level === 'hell' ? 14 : ui.level === 'hard' ? 9 : 40;
           const rules = {
             moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide)),
             next: (s, i) => {
@@ -349,7 +349,7 @@ for (const [id, w, h, k] of [
               return { b, p: 3 - s.p, n: s.n + 1, won: lineOn(b, i, s.p) >= 5 ? s.p : 0, i };
             },
             value: (s, left) =>
-              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : ui.level === 'hard' ? goValue(s.b, p) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
+              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goValue(s.b, p) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
             mine: (s) => s.p === p,
           };
           return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 3]), slack: ui.level === 'easy' ? 2500 : 0 }).move;
@@ -381,7 +381,7 @@ for (const [id, w, h, k] of [
             s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : hexValue(s.b, p) - (Math.abs((s.i % w) - w / 2) + Math.abs(Math.floor(s.i / w) - h / 2)) * 0.03,
           mine: (s) => s.p === p,
         };
-        return deepen({ b: board.slice(), p, top: ui.level === 'hard' ? 10 : 200, won: 0 }, rules, { ...effort(ui.level, [1, 1, 2]), slack: ui.level === 'easy' ? 2.5 : 0 }).move;
+        return deepen({ b: board.slice(), p, top: ui.level === 'hell' ? 16 : ui.level === 'hard' ? 10 : 200, won: 0 }, rules, { ...effort(ui.level, [1, 1, 2]), slack: ui.level === 'easy' ? 2.5 : 0 }).move;
       }
       // Hex swap: the AI takes my first stone (mirrored onto its own axis) when it sits well inside.
       function swapNow() {
@@ -1192,7 +1192,7 @@ register(
       return pick;
     }
     const lineEl = (e) => ui.board.querySelector('.dots')?.children[e] || null;
-    ui.choose(() => (ui.level === 'hard' ? lineEl(smart()) : null));
+    ui.choose(() => ((ui.level === 'hard' || ui.level === 'hell') ? lineEl(smart()) : null));
     ui.hint(() => {
       const e = smart();
       return e == null ? null : { el: lineEl(e), message: '빛나는 선이 좋아 보여요' };
@@ -1409,7 +1409,7 @@ register(
     // AI: the dice it keeps before rolling again. Normal: a run toward a straight, else its
     // largest set. Easy: only its largest set. Hard: the best expected hold.
     function keep() {
-      if (ui.level === 'hard') return plan().hold;
+      if ((ui.level === 'hard' || ui.level === 'hell')) return plan().hold;
       const open = (i) => sheets[1][i] === undefined;
       if (ui.level !== 'easy')
         for (const run of [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6], [1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]])
@@ -1427,7 +1427,7 @@ register(
     }
     // AI: throw again rather than write now?
     function again() {
-      if (ui.level === 'hard') return plan().ev > bestLiking() + 0.5;
+      if ((ui.level === 'hard' || ui.level === 'hell')) return plan().ev > bestLiking() + 0.5;
       return bestLiking() < (ui.level === 'easy' ? 18 : 28);
     }
     const keepState = () => ({ sheets, rolls, values, hold: [...hold] });
@@ -1600,7 +1600,7 @@ register(
     // Difficulty: easy has five colours and ten tries, hard lets a colour repeat.
     const all = ['진주', '산호', '호박', '비취', '청옥', '자수정'],
       colors = ui.level === 'easy' ? all.slice(0, 5) : all,
-      repeats = ui.level === 'hard',
+      repeats = (ui.level === 'hard' || ui.level === 'hell'),
       attempts = ui.level === 'easy' ? 10 : 8,
       history = [];
     let answer = repeats ? range(4).map(() => random(colors.length)) : shuffle(range(colors.length)).slice(0, 4);

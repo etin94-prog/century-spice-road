@@ -38,7 +38,7 @@ function roomError(e){
 }
 function roomMenu(){
   const url=location.href;
-  const name=g.edition===5?'라스베가스':g.edition===4?'스플렌더':'센추리';
+  const name=g.edition===6?salonRoom.name:g.edition===5?'라스베가스':g.edition===4?'스플렌더':'센추리';
   const invite={title:name+' 친구 대전',text:name+' 한 판 같이 해요! 아래 링크로 입장하세요.',url};
   modal(online.ready?'온라인 '+g.players.length+'인 대전':'친구 초대','<div id="lobbySeats"></div><p>함께 할 친구에게 이 방의 링크를 보내세요. 같은 브라우저로 다시 열면 자기 자리로 돌아옵니다.</p><input id="invite" readonly aria-label="친구 초대 링크" style="width:100%"><div class="inviteActions"><button id="copyInvite">초대 링크 복사</button><button class="primary" id="shareInvite">공유</button></div><div id="shareFallback" hidden><p>이 브라우저에서는 공유창을 열 수 없습니다.</p><a id="mailInvite">메일로 초대하기</a></div><button id="solo">AI 대국으로</button>');
   if(online.group==='tables'||online.ready)drawLobby();
@@ -66,20 +66,21 @@ async function createOnline(selectedMode){
     const s=await firebaseService(),raw=crypto.randomUUID().replaceAll('-','');
     const uuid=raw.slice(0,16)+'e'+currentRulesVersion.toString(16)+raw.slice(18);
     const guild=g.edition===4?guildModes.indexOf(typeof selectedMode==='string'?selectedMode:g.mode):0;
-    const id=g.edition?'ce00000'+g.edition+(guild>0?'d00'+guild+'e'+uuid.slice(13):g.combo?'c'+String(g.combo).padStart(3,'0')+'e'+uuid.slice(13):uuid.slice(8)):uuid;
+    const id=g.edition===6?salonRoom.prefix+uuid.slice(10):g.edition?'ce00000'+g.edition+(guild>0?'d00'+guild+'e'+uuid.slice(13):g.combo?'c'+String(g.combo).padStart(3,'0')+'e'+uuid.slice(13):uuid.slice(8)):uuid;
     await s.set(roomRef(s,id,'','tables'),{host:s.uid,seed:crypto.getRandomValues(new Uint32Array(1))[0],format:2});
     const url=new URL(location.href);url.searchParams.delete('room');url.searchParams.set('table',id);location.assign(url.href);
   }catch(e){openingRoom=false;roomError(e);}
 }
 async function enterOnline(id){
   if(roomRulesVersion(id)!==currentRulesVersion){roomError(Error('이 방의 규칙 버전을 지원하지 않습니다. 페이지를 새로고침해 주세요.'));return;}
-  stopAI();online={id,group:new URL(location.href).searchParams.has('table')?'tables':'rooms',seat:0,count:0,ready:false,pending:false,total:4,substitutes:Array(4).fill('Medium'),levels:['Medium','Medium','Medium','Medium']};
+  stopAI();online={id,group:new URL(location.href).searchParams.has('table')?'tables':'rooms',seat:0,count:0,ready:false,pending:false,total:typeof salonRoom==='undefined'?4:salonRoom.max,substitutes:Array(4).fill('Medium'),levels:['Medium','Medium','Medium','Medium']};
   modal('게임방 연결','<p>참가 좌석을 확인하고 있습니다.</p>');
   try{
     const s=await firebaseService(),host=(await s.get(roomRef(s,id,'host'))).val();
     if(!host)throw Error('초대 링크에 해당하는 방이 없습니다.');
+    if(typeof salonRoom!=='undefined'&&!id.startsWith(salonRoom.prefix))throw Error('게임과 초대 링크가 일치하지 않습니다.');
     if(s.uid!==host&&online.group==='tables'){
-      online.seat=await joinSeat(s,id);
+      online.seat=await joinSeat(s,id,typeof salonRoom==='undefined'?4:salonRoom.max);
     }else if(s.uid!==host){
       const guestRef=roomRef(s,id,'guest'),guest=(await s.get(guestRef)).val();
       if(guest&&guest!==s.uid)throw Error('두 자리가 모두 찼습니다.');
@@ -97,6 +98,7 @@ function syncRoom(room){
   if(room.format===2){
     online.people=1+Object.keys(room.seats||{}).length;
     online.config=room.config;
+    if(room.config&&typeof salonRoom!=='undefined'&&!salonRoom.counts.includes(room.config.total))throw Error('지원하지 않는 게임 인원입니다.');
     if(!room.config){
       if(!online.inLobby){online.inLobby=true;el('setupTop').textContent='초대방';roomMenu();}
       else if(el('lobbySeats'))drawLobby();
@@ -110,7 +112,7 @@ function syncRoom(room){
   const first=!online.initialized,wasReady=online.ready;
   if(first){const roles=room.config?Array.from({length:room.config.total-1},(_,j)=>j+1<room.config.humans?'친구':room.config['level'+(j+1)]):['친구'];g=seededGame(room.seed,roles);online.initialized=true;}
   online.ready=Boolean(room.config||room.guest);
-  if(first||(!wasReady&&online.ready)){close();render();if(!online.ready)roomMenu();}
+  if(first||(!wasReady&&online.ready)){if(typeof salonRoom!=='undefined')salonRoom.close();else close();render();if(!online.ready)roomMenu();}
   const moves=room.moves||{},last=Object.keys(moves).length;
   while(online.count<last){
     const row=moves['t'+online.count];if(!row||row.n!==online.count)throw Error('행동 기록을 다시 동기화해야 합니다.');
@@ -167,8 +169,8 @@ async function submitOnline(action,computer=false,levelUsed=null){
   }
 }
 
-async function joinSeat(s,id){
-  for(let i=1;i<=3;i++){
+async function joinSeat(s,id,capacity=4){
+  for(let i=1;i<capacity;i++){
     const ref=roomRef(s,id,'seats/'+i);
     const owner=(await s.get(ref)).val();
     if(owner===s.uid)return i;
@@ -180,7 +182,7 @@ async function joinSeat(s,id){
       if(!winner)throw Error('이미 대국이 시작되어 새로 입장할 수 없습니다.');
     }
   }
-  throw Error('네 자리가 모두 찼습니다.');
+  throw Error('이 게임의 참가 좌석이 모두 찼습니다.');
 }
 function onlineAI(i){return Boolean(online?.config&&i>=online.config.humans);}
 function trackPresence(s,id){
@@ -251,7 +253,7 @@ function scheduleRoomAI(){
     const board=g.edition?{...g,players}:{players,turn:g.turn,orders:g.orders,market:g.market,gold:g.gold,silver:g.silver};
     if(staged){board.players=structuredClone(players);board.tiles=structuredClone(g.tiles);board.merchantDeck=g.merchantDeck.slice();refreshMarket(board,mixRefreshDiscard);}
     let move;
-    if(g.edition===5)move=chooseMove(board);
+    if(g.edition===5||g.edition===6)move=await chooseMove(board);
     else try{
       move=await new Promise((resolve,reject)=>{
         const ai=new Worker(g.edition===4?'splendor-worker.js?v=guild-modules':g.edition?'expedition-worker.js?v=mobile-audit':'ai-worker.js?v=mobile-audit');
@@ -264,16 +266,16 @@ function scheduleRoomAI(){
       if(staged)move={...move,refresh:true,refreshDiscard:mixRefreshDiscard};
       await submitOnline(move,true,levelUsed);
     }
-  },(substitute?8500:pace(950))+online.seat*350);
+  },(g.edition===6&&g.turn!==g.board.p&&!substitute?30:substitute?8500:pace(950))+online.seat*350);
 }
 function drawLobby(){
   const box=el('lobbySeats'),humans=online.people||1;
   if(online.ready){matchSettings(box);return;}
   online.total=Math.max(humans,online.total);
-  box.innerHTML='<p><b>참가한 사람 '+humans+'/4명</b> · 내 좌석 '+(online.seat+1)+'번</p>';
+  box.innerHTML='<p><b>참가한 사람 '+humans+'/'+(typeof salonRoom==='undefined'?4:salonRoom.max)+'명</b> · 내 좌석 '+(online.seat+1)+'번</p>';
   if(online.seat){box.innerHTML+='<p>방장이 인원과 AI 난이도를 정하고 시작합니다.</p>';return;}
   const total=online.total;
-  box.innerHTML+='<label>전체 인원 <select id="roomTotal">'+[2,3,4].filter(n=>n>=humans).map(n=>'<option value="'+n+'" '+(n===total?'selected':'')+'>'+n+'인</option>').join('')+'</select></label><p>시작할 때 빈 자리를 AI로 채웁니다. 사람이 자리를 비우면 그 좌석에 설정한 AI가 대신 둡니다.</p>';
+  box.innerHTML+='<label>전체 인원 <select id="roomTotal">'+(typeof salonRoom==='undefined'?[2,3,4]:salonRoom.counts).filter(n=>n>=humans).map(n=>'<option value="'+n+'" '+(n===total?'selected':'')+'>'+n+'인</option>').join('')+'</select></label><p>시작할 때 빈 자리를 AI로 채웁니다. 사람이 자리를 비우면 그 좌석에 설정한 AI가 대신 둡니다.</p>';
   for(let i=0;i<total;i++){
     if(i===1&&humans<2)continue;
     const human=i<humans,choices=human?online.substitutes:online.levels;

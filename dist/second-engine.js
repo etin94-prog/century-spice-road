@@ -6,11 +6,11 @@ import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js';
 import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;
-export function newGame(id,seed){if(!catalog[id-1])throw Error('Unknown game');const s={id,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&id>=33)s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
+export function newGame(id,seed,level="Medium"){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&id>=33)s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
 export const legal=s=>s.end?[]:(isCard(s.id)?cardMoves:s.id>=33?puzzleMoves:boardMoves)(s);
 export function move(s,m){(isCard(s.id)?playCards:s.id>=33?playPuzzle:playBoard)(s,m);}
-export function computer(s,options){if(options.length===1)return options[0];const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
- const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>b.m.rank-a.m.rank||b.noise-a.noise).slice(0,s.id===32?5:12);
+export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
+ const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>b.m.rank-a.m.rank||b.noise-a.noise).slice(0,level==="Hell"?28:level==="Hard"?18:s.id===32?5:12);
  const utility=(state,player)=>state.end==='무승부'?0:(state.end==='승리')===(player===0)?100:-100;
  let best=-Infinity,choice=candidates[0].m;
  for(const {m,noise} of candidates){
@@ -21,6 +21,13 @@ export function computer(s,options){if(options.length===1)return options[0];cons
  const replies=legal(next);value+=Math.min(20,replies.length)*(next.turn===s.turn?.08:-.08);
  if(next.turn!==s.turn){for(const r of replies.slice().sort((a,b)=>b.rank-a.rank).slice(0,8)){
  const after=structuredClone(next);move(after,r);if(after.end&&utility(after,s.turn)<0){value-=60;break;}}}
+ }
+ if((level==="Hard"||level==="Hell")&&!next.end&&next.turn!==s.turn){
+ const replies=legal(next).sort((a,b)=>b.rank-a.rank).slice(0,level==="Hell"?8:3);
+ let threat=0;for(const reply of replies){const after=structuredClone(next);move(after,reply);
+ let danger=after.end?-utility(after,s.turn):s.id<=2?-wallInfluence(after,s.turn)*.5:reply.rank*.2;
+ if(level==="Hell"&&!after.end&&s.id<=2)danger+=(after.score[1-s.turn]-after.score[s.turn]);
+ threat=Math.max(threat,danger)}value-=threat;
  }
  if(value>best){best=value;choice=m;}
  }

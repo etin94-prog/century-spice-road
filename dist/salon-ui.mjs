@@ -1,15 +1,77 @@
-import { games, counts, state, pawn, ai } from "./salon-core.mjs";
+import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
+import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
-import { market } from "./salon-market.mjs";
-import { risk } from "./salon-risk.mjs";
-import { cards } from "./salon-cards.mjs";
-const engines = { ...tiles, ...cards, ...market, ...risk };
+import {
+  engines,
+  start,
+  applySeat,
+  browserAction,
+} from "./salon-room-engine.mjs";
+const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
+const catalog = [...games, bonus];
 const game =
-  games.find(
+  catalog.find(
     (g) => g[0] === new URLSearchParams(location.search).get("game"),
   ) ?? games[0];
 const [id, name, en, description, , defaultN] = game,
   key = "salon-v1-" + id;
+const inviteId = roomIdFromUrl(),
+  seat = () => online?.seat ?? 0;
+const prefix = "ce000006" + catalog.indexOf(game).toString(16).padStart(2, "0");
+const allowed = counts[id] ?? [defaultN];
+function present(label) {
+  if (!online?.ready || typeof label !== "string") return label;
+  return label.replace(/AI [1-3]|나(?= ·|의 차례|$| )/g, (token) => {
+    const i = token === "나" ? 0 : Number(token.slice(3));
+    return i === seat()
+      ? "나"
+      : i < online.config.humans
+        ? i === 0
+          ? "방장"
+          : "친구 " + i
+        : token + " (" + online.config["level" + i] + ")";
+  });
+}
+Object.assign(window, {
+  salonRoom: {
+    name,
+    counts: allowed,
+    max: Math.max(...allowed),
+    prefix,
+    close: () => document.getElementById("roomPanel").close(),
+  },
+  g: { edition: 6 },
+  levels: ["Easy", "Medium", "Hard", "Hell"],
+  review: { open: false },
+  flightActor: null,
+  el: (id) => document.getElementById(id),
+  pace: (ms) => ms,
+  stopAI: () => clearTimeout(timer),
+  modal: (title, body) => {
+    const panel = $("roomPanel");
+    $("roomTitle").textContent = title;
+    $("roomBody").innerHTML = body;
+    if (!panel.open) panel.showModal();
+  },
+  newGame: (roles, random) => start(id, roles, random),
+  apply: applySeat,
+  chooseMove: browserAction,
+  captureMove: () => null,
+  recordMove: () => {},
+  advance: (a) => {
+    if (applySeat(g, a)) render();
+  },
+  myTurn: () =>
+    !!(
+      online?.ready &&
+      online.connected &&
+      !online.pending &&
+      !g.over &&
+      g.turn === seat()
+    ),
+  render,
+  results,
+});
 const guides = [
   "같은 공방에서 한 무늬를 모두 가져오면 나머지는 중앙으로 갑니다. 준비 줄을 완성하면 벽면에 한 장을 붙입니다. 연결된 타일은 점수를 얻고 바닥 타일은 감점됩니다. 가로줄을 완성한 라운드에 끝납니다.",
   "손패 한 장을 같은 색 원정에 오름차순으로 내거나 버린 뒤 한 장을 뽑습니다. 시작한 원정은 −20점에서 출발하고 투자 카드는 배수를 올립니다. 세 판을 합산합니다.",
@@ -58,7 +120,7 @@ const $ = (id) => document.getElementById(id);
 const element = (tag, cls, txt) => {
   const e = document.createElement(tag);
   e.className = cls;
-  if (txt != null) e.textContent = txt;
+  if (txt != null) e.textContent = present(txt);
   return e;
 };
 let s;
@@ -68,6 +130,11 @@ try {
 if (!s || s.id !== id || !(counts[id] ?? [defaultN]).includes(s.n))
   s = state(id, defaultN);
 let timer, selectedGroup;
+const soloLevel = tableAI.attach($("guide"), "salon-" + id);
+soloLevel.parentElement.hidden = Boolean(inviteId);
+soloLevel.addEventListener("change", () => {
+  if (!inviteId) render();
+});
 document.body.dataset.game = id;
 for (const n of counts[id] ?? [defaultN]) {
   const option = document.createElement("option");
@@ -78,11 +145,15 @@ for (const n of counts[id] ?? [defaultN]) {
 $("players").value = s.n;
 $("title").textContent = $("gameName").textContent = name;
 $("en").textContent = en;
-$("art").src = "art/salon/" + id + ".webp";
+$("art").src =
+  id === "go" ? "art/worldwide/game-10.webp" : "art/salon/" + id + ".webp";
 document.title = name + " · 모바일 보드게임";
-$("rule").textContent = guides[games.indexOf(game)];
+$("rule").textContent =
+  guides[catalog.indexOf(game)] ??
+  "흑 선공, 백 덤 6.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 죽은 돌은 잡아낸 뒤 통과하세요. 양쪽이 연속 통과하면 돌과 둘러싼 빈집을 합산합니다.";
 $("more").href =
-  "https://boardgamearena.com/gamepanel?game=" + bga[games.indexOf(game)];
+  "https://boardgamearena.com/gamepanel?game=" +
+  (bga[catalog.indexOf(game)] ?? "gogame");
 $("help").onclick = () => $("guide").showModal();
 $("restart").onclick = () => $("reset").showModal();
 $("confirm").onclick = () => {
@@ -92,11 +163,21 @@ $("confirm").onclick = () => {
   render();
 };
 function save() {
+  if (inviteId) return;
   try {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
 }
 function play(m) {
+  if (inviteId) {
+    if (!myTurn() || g.board.p !== seat()) return;
+    const moves = engines[id](s).moves;
+    const i = moves.findIndex(
+      (a) => a.group === m.group && a.label === m.label,
+    );
+    if (i >= 0) submitOnline({ kind: "move", i });
+    return;
+  }
   const before = s.p;
   const privateMove =
     (id === "six" && m.group === "내 카드") ||
@@ -156,7 +237,7 @@ function decorate(node, label) {
       model.append(element("i", j === 3 ? "dome" : "tier"));
     if (label.includes("나") || label.includes("AI"))
       model.append(
-        element("i", label.includes("나") ? "worker mine" : "worker"),
+        element("i", present(label).includes("나") ? "worker mine" : "worker"),
       );
     node.prepend(model);
   }
@@ -179,7 +260,9 @@ function results() {
     id === "thegame"
       ? s.reason
       : winners.length
-        ? winners.join(" · ") + " " + (winners.length > 1 ? "공동 1위" : "승리")
+        ? winners.map(present).join(" · ") +
+          " " +
+          (winners.length > 1 ? "공동 1위" : "승리")
         : "전원 탈락";
   $("prompt").textContent = s.reason;
   $("board").replaceChildren(
@@ -199,7 +282,7 @@ function results() {
         ? s.values[0]
           ? "win"
           : "loss"
-        : winners.includes("나")
+        : winners.includes(pawn(seat()))
           ? winners.length > 1
             ? "draw"
             : "win"
@@ -210,6 +293,16 @@ function results() {
 }
 function render() {
   clearTimeout(timer);
+  if (inviteId) {
+    if (!online?.ready) return;
+    s = g.board;
+    if (g.turn === seat() && s.p !== seat() && myTurn())
+      timer = setTimeout(() => {
+        if (myTurn() && g.board.p !== seat())
+          submitOnline({ kind: "pass", i: 0 });
+      }, 40);
+  }
+  const observing = s.p !== seat() || Boolean(inviteId && !myTurn());
   const v = s.done ? null : engines[id](s);
   save();
   $("round").textContent = [
@@ -243,8 +336,10 @@ function render() {
     results();
     return;
   }
-  $("turn").textContent = pawn(s.p) + "의 차례";
-  $("prompt").textContent = s.p ? "상대가 수를 고르고 있습니다." : v.prompt;
+  $("turn").textContent = present(pawn(s.p)) + "의 차례";
+  $("prompt").textContent = observing
+    ? "상대가 수를 고르고 있습니다."
+    : v.prompt;
   const groups = Object.groupBy
     ? Object.groupBy(v.moves, (m) => m.group)
     : v.moves.reduce((o, m) => {
@@ -272,8 +367,45 @@ function render() {
   const direct = new Set(),
     board = $("board");
   board.replaceChildren();
+  if (inviteId && observing) {
+    const privateHand = {
+      lost: s.hands,
+      six: s.hands,
+      schotten: s.hands,
+      lama: s.hands,
+      thegame: s.hands,
+      red: s.hand,
+      society: s.hand,
+      sale: s.hands,
+    }[id]?.[seat()];
+    if (privateHand)
+      v.show(
+        "내 보유 카드",
+        privateHand.map((x) => {
+          if (id === "lost")
+            return tile(
+              sig[Math.floor(x / 12)] + " " + (x % 12 || "투자"),
+              Math.floor(x / 12),
+            );
+          if (id === "schotten")
+            return tile(
+              sig[Math.floor(x / 9)] + " " + (1 + (x % 9)),
+              Math.floor(x / 9),
+            );
+          if (id === "red")
+            return tile(
+              ["보라", "남색", "파랑", "초록", "노랑", "주황", "빨강"][x % 7] +
+                " " +
+                (1 + Math.floor(x / 7)),
+              x % 7,
+            );
+          return tile(id === "lama" && x === 7 ? "라마" : x);
+        }),
+      );
+  }
   for (const g of v.groups) {
-    if (s.p && ["내 패", "내 카드", "선택한 카드"].includes(g.label)) continue;
+    if (observing && ["내 패", "내 카드", "선택한 카드"].includes(g.label))
+      continue;
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
     box.append(element("h3", "", g.label));
     box.dataset.label = g.label;
@@ -281,22 +413,25 @@ function render() {
     if (g.cols) row.style.setProperty("--n", g.cols);
     g.items.forEach(({ v: label, t }, i) => {
       const coord =
-        String.fromCharCode(65 + (i % g.cols)) + (1 + Math.floor(i / g.cols));
+        id === "go"
+          ? pointName(i)
+          : String.fromCharCode(65 + (i % g.cols)) +
+            (1 + Math.floor(i / g.cols));
       const candidates =
-        !s.p &&
+        !observing &&
         g.cols &&
         (!["azul", "lucky"].includes(id) ||
-          (id === "lucky" && g.label.startsWith("나")))
+          (id === "lucky" && g.label.startsWith(pawn(seat()) + " ·")))
           ? v.moves.filter(
               (m) =>
                 (!multi || m.group === selectedGroup) &&
                 (m.label === coord || m.label.startsWith(coord + " ")),
             )
           : [];
-      if (!s.p && id === "azul") {
+      if (!observing && id === "azul") {
         const source = v.moves.find((m) => m.group === g.label && m.tone === t);
         const line =
-          s.pick && g.label === "나 · 준비 줄"
+          s.pick && g.label === pawn(seat()) + " · 준비 줄"
             ? v.moves.find((m) => m.label === i + 1 + "단에 놓기")
             : null;
         if (source || line) candidates.push(source || line);
@@ -304,9 +439,9 @@ function render() {
       if (candidates.length === 1) {
         const m = candidates[0],
           b = choose(m, "piece");
-        b.textContent = label === "·" ? coord : label;
+        b.textContent = label === "·" ? coord : present(label);
         b.title = m.group + " " + m.label;
-        b.setAttribute("aria-label", b.title);
+        b.setAttribute("aria-label", present(b.title));
         row.append(decorate(b, label));
         direct.add(m);
       } else row.append(decorate(element("span", "piece t" + t, label), label));
@@ -315,9 +450,28 @@ function render() {
     box.append(row);
     board.append(box);
   }
-  if (s.p) {
+  if (observing) {
     actions.replaceChildren();
-    timer = setTimeout(() => play(ai(v.moves)), 480);
+    if (!inviteId)
+      timer = setTimeout(async () => {
+        const prior = s,
+          actor = s.p,
+          ply = s.ply,
+          level = soloLevel.value;
+        const action = await browserAction({
+          board: s,
+          turn: s.p,
+          players: Array(s.n).fill({ level: soloLevel.value }),
+        });
+        if (
+          s === prior &&
+          s.p === actor &&
+          s.ply === ply &&
+          soloLevel.value === level &&
+          !s.done
+        )
+          play(v.moves[action.i]);
+      }, 480);
     return;
   }
   for (const k of multi ? [selectedGroup] : names) {
@@ -331,7 +485,7 @@ function render() {
     actions.append(box);
   }
   const reversible = { azul: "pick", quixo: "from", schotten: "card" }[id];
-  if (reversible && s[reversible] != null) {
+  if (!inviteId && reversible && s[reversible] != null) {
     const cancel = element("button", "", "다시 선택");
     cancel.onclick = () => {
       s[reversible] = null;
@@ -343,4 +497,14 @@ function render() {
   if (!actions.children.length && !direct.size)
     throw Error("No available action " + id);
 }
-render();
+$("setupTop").onclick = () => (online ? roomMenu() : createOnline());
+$("roomClose").onclick = () => $("roomPanel").close();
+if (inviteId) {
+  $("restart").hidden = true;
+  if (
+    !inviteId.startsWith(prefix) ||
+    !new URLSearchParams(location.search).has("table")
+  )
+    roomError(Error("게임과 초대 링크가 일치하지 않습니다."));
+  else enterOnline(inviteId);
+} else render();

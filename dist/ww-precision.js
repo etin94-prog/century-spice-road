@@ -613,7 +613,7 @@ sport(
     ];
     // Difficulty (ui.level): a solo course, so the wind sets the challenge: half strength on
     // 쉬움, as printed on 보통, half again as strong on 어려움 (the dial shows the scaled number).
-    const windScale = { easy: 0.5, hard: 1.5 }[a.ui?.level] || 1;
+    const windScale = { easy: 0.5, hard: 1.5, hell: 1.77 }[a.ui?.level] || 1;
     if (windScale !== 1) for (const h of holes) h.wind = h.wind.map((w) => w * windScale);
     let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0, lipped = false;
     const cards = [];
@@ -1043,7 +1043,7 @@ for (const id of [32, 35])
           : pieces.find((b) => b.live);
         if (!obj) return;
         let pocket = pockets.reduce((b, p) => (dist(obj, b) < dist(obj, p) ? b : p));
-        if (level === 'hard') {
+        if ((level === 'hard' || level === 'hell')) {
           let bestCut = -Infinity;
           for (const o of carrom ? pieces.filter((b) => b.live && b.side === turn) : [obj])
             for (const p of pockets) {
@@ -1055,8 +1055,8 @@ for (const id of [32, 35])
             }
         }
         const len = dist(obj, pocket),
-          spread = level === 'easy' ? 4 : level === 'hard' ? 0.33 : 1,
-          power = level === 'easy' ? 0.6 + Math.random() * 0.32 : level === 'hard' ? clamp(0.6 + (dist(cue, obj) + len) / 1400, 0.62, 0.92) : 0.77;
+          spread = level === 'easy' ? 4 : level === 'hell' ? 0.029 : level === 'hard' ? 0.33 : 1,
+          power = level === 'easy' ? 0.6 + Math.random() * 0.32 : (level === 'hard' || level === 'hell') ? clamp(0.6 + (dist(cue, obj) + len) / 1400, 0.62, 0.92) : 0.77;
         shot(
           {
             x: obj.x + ((obj.x - pocket.x) * 16) / len + (random(7) - 3) * spread,
@@ -2030,7 +2030,7 @@ sport(
           if (level === 'easy') {
             drift = 0.345;
             if (need > 20) r = 95 + random(35);
-          } else if (level === 'hard') {
+          } else if ((level === 'hard' || level === 'hell')) {
             drift = 0.04;
             if (need > 60) r = 80 + random(16);
             else if (need % 3 === 0 && need / 3 <= 20) { goal = need / 3; r = 85 + random(8); }
@@ -2397,7 +2397,7 @@ sport(
               a.after(0.5, () => {
                 const level = a.ui?.level;
                 if (level === 'easy') launch({ x: target.x, y: 130 + random(100) }, 0.19 + Math.random() * 0.22);
-                else if (level === 'hard') launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
+                else if ((level === 'hard' || level === 'hell')) launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
                 else launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13);
               });
           }

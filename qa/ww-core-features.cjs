@@ -70,7 +70,7 @@ async function difficulty(browser) {
   const { context, page, errors } = await open(browser, { flags: { chooser: true } });
   assert.equal(await level(page), 'normal', 'default difficulty');
   await page.locator('#guide').tap();
-  assert.equal(await page.locator('#dialog .ww-level [aria-checked="true"]').innerText(), '보통');
+  assert.equal(await page.locator('#dialog .ww-level [aria-checked="true"]').innerText(), 'Medium');
   assert(await page.locator('#dialog .ww-stats').isVisible(), 'the record shows in 규칙');
   const box = await page.locator('#dialog .ww-level button').first().boundingBox();
   assert(box.height >= 44, 'difficulty keys are full touch targets');
@@ -91,7 +91,7 @@ async function difficulty(browser) {
   await page.locator('#guide').tap();
   await page.locator('#dialog [data-level="hard"]').tap();
   assert(await page.locator('#confirm').isVisible(), 'confirmation while a game is in progress');
-  assert.match(await page.locator('#dialog h2').innerText(), /어려움/);
+  assert.match(await page.locator('#dialog h2').innerText(), /Hard/);
   assert(!(await page.locator('#dialog .ww-options').isVisible()), 'the question replaces the options');
   await page.locator('#dialog button[value=close]').tap();
   assert.equal(await starts(page), before, 'closing keeps the game');
@@ -187,7 +187,7 @@ async function stats(browser) {
   // The compact view in 규칙.
   await page.locator('#guide').tap();
   const chips = await page.locator('#dialog .ww-stats span').allInnerTexts();
-  assert.deepEqual(chips, ['보통 7판', '3승 1패', '승률 75%', '최고 3연승', '점수 최고 25점']);
+  assert.deepEqual(chips, ['Medium 7판', '3승 1패', '승률 75%', '최고 3연승', '점수 최고 25점']);
   await page.locator('#dialog button[value=close]').tap();
   assert.deepEqual(errors, []);
   await context.close();
@@ -297,7 +297,7 @@ async function real(browser) {
   await page.goto(base + 'world-table.html?game=4');
   await page.waitForFunction(() => document.querySelector('#surface')?.childElementCount > 0, null, { timeout: 20000 });
   await page.locator('#guide').tap();
-  assert.equal(await page.locator('#dialog .ww-level button').count(), 3);
+  assert.equal(await page.locator('#dialog .ww-level button').count(), 4);
   assert.match(await page.locator('#dialog .ww-stats').innerText(), /아직 기록이 없어요/);
   assert((await page.locator('#dialog p').innerText()).length >= 15, 'the rules stay the one paragraph');
   await page.locator('#dialog button[value=close]').tap();

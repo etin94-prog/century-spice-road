@@ -121,6 +121,14 @@ register(
       riichiArmed = false;
       if (!ui.signal.aborted) ui.paint();
     }
+    class Computer extends MahjongAI {
+      select_dapai(info) {
+        const errorRate={easy:.55,normal:.14,hard:.025,hell:0}[ui.level]??.14;
+        const legal=this.get_dapai(this.shoupai);
+        if(legal.length>1&&Math.random()<errorRate)return legal[Math.floor(Math.random()*legal.length)];
+        return super.select_dapai(info);
+      }
+    }
     class Human extends MahjongAI {
       // A game replaced by a new one (동풍전 ↔ 반장전) may still deliver a message: ignore it.
       action(msg, callback) {
@@ -285,7 +293,7 @@ register(
       acted = false;
       human = new Human();
       const game = (engine = new Mahjong.Game(
-        [human, ...range(3).map(() => new MahjongAI())],
+        [human, ...range(3).map(() => new Computer())],
         (result) => {
           if (ui.signal.aborted || game !== engine) return;
           // The seats show the closing totals, the same numbers the result line reports.
@@ -477,7 +485,7 @@ register(
       if (live) {
         if (shanten === -1) info.append(element('b', 'mj-shanten ready', '화료형'));
         else if (shanten === 0) info.append(element('b', 'mj-shanten ready', '텐파이'));
-        else if (level !== 'hard') info.append(element('b', 'mj-shanten', shanten + '향청'));
+        else if ((level !== 'hard' && level !== 'hell')) info.append(element('b', 'mj-shanten', shanten + '향청'));
         if (waits.length) {
           const list = element('span', 'mj-waits');
           list.setAttribute('aria-label', '대기 ' + waits.map(tile).join(' '));

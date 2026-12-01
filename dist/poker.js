@@ -95,7 +95,26 @@ const Poker=(()=>{
     else{pay(p,g.price-p.bet);p.last=p.chips?(a==='check'?'체크':'콜'):'올인';}
     advance(g,g.turn);return true;
   }
-  function ai(g){
+  function ai(g,level="Medium"){
+    const legal=actions(g);
+    if(level==="Easy"&&Math.random()<.5)return legal[Math.floor(Math.random()*legal.length)];
+    if(level==="Hard"||level==="Hell"){
+      const p=g.players[g.turn],seen=new Set([...p.cards,...g.board]);
+      const pool=Array.from({length:52},(_,i)=>i).filter(c=>!seen.has(c));
+      const rivals=g.players.filter(q=>q!==p&&!q.fold).length;
+      let wins=0;const trials=level==="Hell"?240:48;
+      for(let t=0;t<trials;t++){
+        const sample=pool.slice(),take=()=>{const i=Math.floor(Math.random()*sample.length),c=sample[i];sample[i]=sample.at(-1);sample.pop();return c};
+        const board=[...g.board];while(board.length<5)board.push(take());
+        const own=evaluate([...p.cards,...board]).score;let best=-1,ties=0;
+        for(let r=0;r<rivals;r++){const score=evaluate([take(),take(),...board]).score;best=Math.max(best,score);if(score===own)ties++}
+        wins+=own<best?0:1/(ties+1);
+      }
+      const eq=wins/trials,cost=Math.min(p.chips,g.price-p.bet),pot=g.players.reduce((n,q)=>n+q.paid,0);
+      if(legal.includes("raise")&&eq>1/(rivals+1)+.22)return "raise";
+      if(cost&&eq<cost/Math.max(1,pot+cost))return "fold";
+      return legal[0];
+    }
     if(g.styles||g.noLimit)return styled(g);
     const p=g.players[g.turn],options=actions(g),v=p.cards.map(id=>rank(id)===1?14:rank(id));
     const strong=g.board.length?evaluate([...p.cards,...g.board]).score>=15**5:v[0]===v[1]||Math.min(...v)>=10;

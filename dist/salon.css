@@ -659,3 +659,10 @@ button.piece {
 .grid button.piece {
   min-width: 0;
 }
+
+#roomPanel .seat{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}
+#roomPanel input,#roomPanel select,#roomPanel button{min-height:44px}
+body[data-game=go] .grid{background:#ca9b65;gap:0}
+body[data-game=go] .grid .piece{border-radius:0;min-height:32px;font-size:20px;background:linear-gradient(90deg,transparent 49%,#815b38 50%,transparent 52%),linear-gradient(transparent 49%,#815b38 50%,transparent 52%);border:none;box-shadow:none;outline:none}
+body[data-game=go] .grid button.piece{font-size:9px;color:#563d26}
+body[data-game=go] .grid .t4{color:#fff;text-shadow:0 1px 2px #231b10}

@@ -1,5 +1,6 @@
 import {
   seq,
+  randomUnit,
   shuffle,
   sum,
   uniq,
@@ -9,7 +10,7 @@ import {
   finish,
   screen,
 } from "./salon-core.mjs";
-const dice = (n) => seq(n).map(() => 1 + Math.floor(Math.random() * 6));
+const dice = (n) => seq(n).map(() => 1 + Math.floor(randomUnit() * 6));
 const seats = (s, f) => seq(s.n).map(f);
 function stop(s) {
   if (!s.tracks) {

@@ -176,10 +176,20 @@ export const counts = {
 };
 export const seq = (n, start = 0) =>
   Array.from({ length: n }, (_, i) => i + start);
+let generator = Math.random;
+export const randomUnit = () => generator();
+export function withBoardRandom(board, fn) {
+  const previous = generator;
+  generator = () => {
+    board.rng = (Math.imul(board.rng, 1664525) + 1013904223) >>> 0;
+    return board.rng / 4294967296;
+  };
+  try { return fn(); } finally { generator = previous; }
+}
 export function shuffle(a) {
   a = [...a];
   for (let i = a.length - 1; i > 0; i--) {
-    let j = Math.floor(Math.random() * (i + 1));
+    let j = Math.floor(randomUnit() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;

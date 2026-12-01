@@ -59,12 +59,12 @@ const Hula=(()=>{
     }
     return true;
   }
-  function ai(g){
+  function ai(g,level="Medium"){
     const p=g.players[g.turn];
-    if(g.phase==='draw'){if(canStop(g)&&points(p.cards)<=6)return {kind:'stop'};const best=thanks(g)[0];return best?{kind:'thanks',cards:best.filter(c=>c!==g.discard.at(-1))}:{kind:'draw'};}
+    if(g.phase==='draw'){if(level==='Easy'&&Math.random()<.55)return {kind:'draw'};if(canStop(g)&&points(p.cards)<=6)return {kind:'stop'};const best=thanks(g)[0];return best?{kind:'thanks',cards:best.filter(c=>c!==g.discard.at(-1))}:{kind:'draw'};}
     const best=groups(p.cards)[0];if(best)return {kind:'meld',cards:best};
     if(p.open)for(const c of p.cards){const group=g.groups.findIndex(m=>fits(m.cards,c));if(group>=0)return {kind:'attach',cards:[c],group};}
-    const value=c=>rank(c)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*5;
+    const value=c=>rank(c)+(level==='Easy'?Math.random()*20:0)+(level==='Hell'?groups(p.cards.filter(x=>x!==c)).length*3:0)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*(level==="Hard"||level==="Hell"?8:5);
     return {kind:'discard',cards:[p.cards.slice().sort((a,b)=>value(b)-value(a))[0]]};
   }
   return {start,deal,play,ai,groups,thanks,canStop,points,rank,meld,fits};

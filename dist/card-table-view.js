@@ -1,4 +1,5 @@
 'use strict';
+const botDifficulty=tableAI.attach(document.querySelector("header"),location.search.includes("hula")?"hula":"poker");
 const $=id=>document.getElementById(id);
 const poker=new URLSearchParams(location.search).get('game')!=='hula';
 const engine=poker?Poker:Hula,title=poker?'23 · Texas Hold’em':'훌라',key='worldwide-'+(poker?'holdem':'hula')+'-v1';
@@ -237,7 +238,7 @@ function resultSummary(){
 }
 function schedule(){
   clearTimeout(timer);
-  if(game&&game.phase!=='result'&&game.turn>0&&!$('modal').open)timer=setTimeout(()=>{if(fresh())commit(engine.ai(game));},550);
+  if(game&&game.phase!=='result'&&game.turn>0&&!$('modal').open)timer=setTimeout(()=>{if(fresh())commit(engine.ai(game,botDifficulty.value));},550);
 }
 // No-limit sizing: a slider from the minimum raise to all-in, and ½ 팟 / 팟 / 올인 presets.
 // The raise key always names the amount it will put the price to.

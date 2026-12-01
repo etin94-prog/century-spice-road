@@ -46,10 +46,10 @@ function options(tokens,cards){
   return tokens.includes('÷')||numbers.some(j=>j!==i&&valueOf(cards[j])!==0);
  });
 }
-function strategies(cards){
+function strategies(cards,level){
  const best={};
  function search(tokens){
-  if(tokens.length<7){for(const t of options(tokens,cards))search([...tokens,t]);return;}
+  if(tokens.length<7){const opts=options(tokens,cards);const limit=({Easy:1,Medium:2,Hard:3,Hell:4}[level]??4);for(const t of opts.slice(0,limit))search([...tokens,t]);return;}
   for(const lane of Object.keys(targets)){
    const diff=Math.abs(value(tokens,cards)-targets[lane]);
    if(!best[lane]||best[lane].diff>diff)best[lane]={tokens,diff};
@@ -61,7 +61,7 @@ export function dealDuel(s){
  if(s.id===5){
   const deck=shuffle(range(52));
   s.memory={board:deck.slice(0,16),common:deck.slice(16,19),deadline:Date.now()+20000,picks:[],ai:[]};
-  const m=s.memory, recall=shuffle(range(16)).slice(0,10);
+  const m=s.memory, recall=shuffle(range(16)).slice(0,({Easy:5,Medium:10,Hard:13,Hell:16}[s.level]??10));
   let best=-1;
   for(const [i,a] of recall.entries())for(const b of recall.slice(i+1)){
    const {score}=pokerValue([...m.common,m.board[a],m.board[b]]);
@@ -71,7 +71,7 @@ export function dealDuel(s){
  }else{
   let deck;
   do{deck=shuffle(range(44)).slice(0,8);}while([deck.slice(0,4),deck.slice(4)].some(cards=>cards.every(c=>valueOf(c)===0)));
-  const ai=deck.slice(4),best=strategies(ai);
+  const ai=deck.slice(4),best=strategies(ai,s.level);
   const declaration=best.high.diff<.01&&best.low.diff<.01?'swing':best.high.diff<best.low.diff?'high':'low';
   s.equation={cards:deck.slice(0,4),ai,best,declaration,lane:null,tokens:[],played:{}};
  }

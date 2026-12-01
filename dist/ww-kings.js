@@ -221,8 +221,8 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
 }
 // Mini shogi is small enough to look deeper in the same time.
 const levels = {
-  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 6, ms: 270 } },
-  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 8, ms: 270 } },
+  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 6, ms: 270 }, hell:{depth:9,ms:710} },
+  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 8, ms: 270 }, hell:{depth:11,ms:710} },
 };
 for (const [id, w] of [
   [17, 9],

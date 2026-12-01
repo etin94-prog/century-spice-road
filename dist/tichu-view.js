@@ -1,4 +1,5 @@
 'use strict';
+const botDifficulty=tableAI.attach(document.querySelector("header"),"tichu");
 const $=id=>document.getElementById(id),key='worldwide-tichu-v1';
 const who=['나','왼쪽 상대','맞은편 파트너','오른쪽 상대'];
 const special=['마작','개','봉황','용'],symbols=['雀','犬','鳳','龍'];
@@ -111,7 +112,7 @@ function schedule(){
     }
   }}
   if(g.turn!==0)timer=setTimeout(()=>{
-    const i=g.turn,m=Tichu.ai(g,i),before=snap();
+    const i=g.turn,m=Tichu.ai(g,i,botDifficulty.value),before=snap();
     if(m)Tichu.play(g,i,m,m.cards.includes(Tichu.M)?14:0);else Tichu.pass(g,i);
     changed(moveSound(i,m,before));
   },500);

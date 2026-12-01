@@ -10,7 +10,7 @@
     <title>모바일 보드게임</title>
     <link rel="stylesheet" href="card-display.css" />
     <link rel="stylesheet" href="salon.css" />
-  </head>
+  <script src="table-ai-level.js"></script></head>
   <body>
     <main>
       <header>
@@ -37,6 +37,7 @@
             <summary>대국 기록</summary>
             <ol id="record"></ol>
           </details>
+          <button id="setupTop">친구 초대</button> <small id="save"></small>
           <button id="restart">새 대국</button>
         </aside>
         <article>
@@ -48,6 +49,7 @@
           <section id="actions" aria-label="가능한 행동"></section>
         </article>
       </div>
+      <dialog id="roomPanel" aria-labelledby="roomTitle"><h2 id="roomTitle"></h2><div id="roomBody"></div><button id="roomClose">닫기</button></dialog>
       <dialog id="guide">
         <h2>게임 규칙</h2>
         <p id="rule"></p>
@@ -113,6 +115,7 @@
     <script src="ww-music.js"></script>
     <script src="card-audio.js?v=feel-1"></script>
     <script src="card-display.js"></script>
+    <script src="online.js"></script>
     <script type="module" src="salon-ui.mjs"></script>
   </body>
 </html>

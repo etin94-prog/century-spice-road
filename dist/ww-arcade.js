@@ -360,9 +360,9 @@ for (const id of [37, 41])
       // (어려움) speed, and its aim wobbles 26, 12 or 6 units around the ball; 어려움 also reads
       // the ball a tenth of a second ahead.
       const level = a.ui?.level,
-        pace = level === 'easy' ? 0.72 : level === 'hard' ? 1.3 : 1,
-        wobble = level === 'easy' ? 26 : level === 'hard' ? 6 : 12,
-        lead = level === 'hard' ? 0.1 : 0;
+        pace = level === 'easy' ? 0.72 : level === 'hell' ? 1.435 : level === 'hard' ? 1.3 : 1,
+        wobble = level === 'easy' ? 26 : level === 'hell' ? 3.3 : level === 'hard' ? 6 : 12,
+        lead = level === 'hell' ? 0.145 : level === 'hard' ? 0.1 : 0;
       let started = false,
         pause = 0,
         flash = null;
@@ -669,10 +669,10 @@ arcade(
     // 0.48 s (어려움); the rest between punches is scaled 1.35x, 1x, 0.75x. Guard after each
     // exchange: 쉬움 1 in 4, 보통 1 in 2, 어려움 reads a flurry (3 in 4 right after my punch).
     const level = a.ui?.level,
-      windup = level === 'easy' ? 0.85 : level === 'hard' ? 0.48 : 0.65,
-      rest = level === 'easy' ? 1.35 : level === 'hard' ? 0.75 : 1,
+      windup = level === 'easy' ? 0.85 : level === 'hell' ? 0.403 : level === 'hard' ? 0.48 : 0.65,
+      rest = level === 'easy' ? 1.35 : level === 'hell' ? 0.637 : level === 'hard' ? 0.75 : 1,
       guardRead = () => level === 'easy' ? (random(4) ? 0 : 1)
-        : level === 'hard' ? (Math.random() < (a.time - last < 1 ? 0.75 : 0.5) ? 1 : 0)
+        : (level === 'hard' || level === 'hell') ? (Math.random() < (a.time - last < 1 ? 0.75 : 0.5) ? 1 : 0)
         : random(2);
     const hud = a.hud('fight');
     hud.innerHTML =
@@ -984,8 +984,8 @@ arcade(
       pitch = 0; bend = curve;
       // Difficulty (ui.level): the rival's pitches come at 0.82x (쉬움), 1x or 1.18x (어려움)
       // speed; its swing timing spreads 1.6x, 1x or 0.7x as wide around the plate.
-      const skill = a.ui?.level, quick = skill === 'easy' ? 0.82 : skill === 'hard' ? 1.18 : 1,
-        spread = skill === 'easy' ? 1.6 : skill === 'hard' ? 0.7 : 1;
+      const skill = a.ui?.level, quick = skill === 'easy' ? 0.82 : skill === 'hell' ? 1.261 : skill === 'hard' ? 1.18 : 1,
+        spread = skill === 'easy' ? 1.6 : skill === 'hell' ? 0.565 : skill === 'hard' ? 0.7 : 1;
       speed = batting ? (fast ? 1.45 : 0.78) : (0.75 + Math.random() * 0.55) * quick;
       cpuSwing = plateTime + (Math.random() - 0.5) * (fast ? 0.58 : 0.45) * spread;
       note = batting ? '상대 타석' : '공을 보고 스윙하세요';
@@ -1172,7 +1172,7 @@ arcade(
       rival = () => Math.min(3, Math.floor(cpu) + 1);
     // Difficulty (ui.level): the rival car's throttle, 0.85x (쉬움, about 34 s for three laps),
     // 1x (보통, about 29 s) or 1.3x (어려움, about 22 s; a clean run of mine takes about 18 s).
-    const throttleScale = { easy: 0.85, hard: 1.3 }[a.ui?.level] || 1;
+    const throttleScale = { easy: 0.85, hard: 1.3, hell: 1.534 }[a.ui?.level] || 1;
     function throttle(pressed) {
       if (a.over() || fast === pressed) return;
       fast = pressed;
@@ -1402,7 +1402,7 @@ arcade(
     const RED = 0.8;
     // Difficulty (ui.level): a solo table, so the fish sets the challenge: its runs pull the line
     // 0.65x as hard on 쉬움, 1x on 보통 and 1.35x on 어려움.
-    const fightScale = { easy: 0.65, hard: 1.35 }[a.ui?.level] || 1;
+    const fightScale = { easy: 0.65, hard: 1.35, hell: 1.593 }[a.ui?.level] || 1;
     function strike() {
       phase = 'fight';
       hookedWeight = 300 + random(1700);
@@ -1741,9 +1741,9 @@ for (const [id, team] of [
       // Difficulty (ui.level), rival tanks only (a teammate plays as before): shot spread 80 / 45 /
       // 24 units, reload time 1.3x / 1x / 0.75x and drive speed 0.75x / 1x / 1.3x for 쉬움 / 보통 / 어려움.
       const tankLevel = a.ui?.level,
-        tankAim = tankLevel === 'easy' ? 80 : tankLevel === 'hard' ? 24 : 45,
-        tankReload = tankLevel === 'easy' ? 1.3 : tankLevel === 'hard' ? 0.75 : 1,
-        tankPace = tankLevel === 'easy' ? 0.75 : tankLevel === 'hard' ? 1.3 : 1;
+        tankAim = tankLevel === 'easy' ? 80 : tankLevel === 'hell' ? 14.55 : tankLevel === 'hard' ? 24 : 45,
+        tankReload = tankLevel === 'easy' ? 1.3 : tankLevel === 'hell' ? 0.637 : tankLevel === 'hard' ? 0.75 : 1,
+        tankPace = tankLevel === 'easy' ? 0.75 : tankLevel === 'hell' ? 1.435 : tankLevel === 'hard' ? 1.3 : 1;
       const me = units[0];
       let target = { ...me }, stick = null, turn = 0, drive = 0, steering = false;
       function fire(u, pt, loft = false) {
@@ -2024,7 +2024,7 @@ arcade(
     const UP = 2.6, CYCLE = 3.5;
     // Difficulty (ui.level): a solo table, so the targets set the challenge: they slide at 0.7x
     // (쉬움), 1x (보통) or 1.4x (어려움) speed.
-    const glide = { easy: 0.7, hard: 1.4 }[a.ui?.level] || 1;
+    const glide = { easy: 0.7, hard: 1.4, hell: 1.652 }[a.ui?.level] || 1;
     const shown = (i) => (a.time + i * 0.7) % CYCLE;
     function targets() {
       const H = a.H(), rows = H > 360 ? [110, 300, 490] : [70, 157, 244], bob = H > 360 ? 42 : 17;

@@ -49,6 +49,7 @@ export function deepen(root, rules, { depth = 4, ms = 200, slack = 0 } = {}) {
 }
 // Search depth and time by difficulty: easy, normal, hard.
 export function effort(level, depths, ms = [60, 150, 250]) {
+  if(level==='hell')return {depth:depths[2]+2,ms:Math.min(720,ms[2]*2)};
   const k = level === 'easy' ? 0 : level === 'hard' ? 2 : 1;
   return { depth: depths[k], ms: ms[k] };
 }
@@ -1104,7 +1105,7 @@ register(
       const before = spread(b, p),
         list = movesOn(b, p);
       if (!list.length) return null;
-      const deep = ui.level === 'hard',
+      const deep = (ui.level === 'hard' || ui.level === 'hell'),
         scored = list.map((m) => {
           const c = b.slice();
           c[m.from] = 0;
@@ -1305,7 +1306,7 @@ register(
     // lays doubles while they still fit and keeps ends it holds more tiles for (blocking the rest).
     function liking(hand, t, side, ends) {
       const heavy = t[0] + t[1];
-      if (ui.level !== 'hard' || !chain.length) return heavy + (ui.level === 'hard' && t[0] === t[1] ? 6 : 0);
+      if ((ui.level !== 'hard' && ui.level !== 'hell') || !chain.length) return heavy + ((ui.level === 'hard' || ui.level === 'hell') && t[0] === t[1] ? 6 : 0);
       const open = t[0] === ends[side] ? t[1] : t[0],
         other = ends[1 - side],
         rest = hand.filter((x) => x !== t);
