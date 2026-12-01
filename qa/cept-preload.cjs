@@ -35,6 +35,10 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       const hand=await page.evaluate(()=>[...document.querySelectorAll('#handPeek img.card-face')].map(img=>img.complete&&img.naturalWidth>0));
       assert.ok(hand.length&&hand.every(Boolean),'the hand opens with every face drawn '+JSON.stringify(hand));
       assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(()=>true)),true,'the device keeps the files');
+      // The creatures' spoken names come with the match, and the background music follows behind the open table.
+      const sound=await page.evaluate(async()=>{const tracks=await ceptPreload.last.music;const store=await caches.open('cept-art-v1');const kept=(await store.keys()).map(r=>new URL(r.url).pathname.split('/art/')[1]);
+        return {tracks,music:kept.filter(f=>/^cept-ps2-(field|battle)-\d\.mp3$/.test(f)).length,voices:kept.filter(f=>/^cept-name-\d+\.mp3$/.test(f)).length};});
+      assert.ok(sound.tracks===6&&sound.music===6&&sound.voices>=3,'the music and the names are kept on the device '+JSON.stringify(sound));
       // A second visit takes every picture from the device.
       await page.waitForTimeout(800);
       const again=await context.newPage();again.on('dialog',d=>d.accept());
@@ -50,9 +54,14 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       const offline=await context.newPage();offline.on('dialog',d=>d.accept());
       await offline.goto(base+'?preload=1');await offline.locator('#config .match-start .primary').tap();
       assert.ok(await waitShown(offline),'offline, a match still opens');
+      // Offline, the music still plays: the device answers the player's pieces of a kept track.
+      const offSound=await offline.evaluate(async()=>{const r=await fetch('art/cept-ps2-field-2.mp3',{headers:{range:'bytes=100-199'}});const piece=(await r.arrayBuffer()).byteLength;
+        const player=new Audio('art/cept-ps2-battle-1.mp3');const ready=await Promise.race([new Promise(ok=>player.oncanplaythrough=()=>ok(true)),new Promise(ok=>player.onerror=()=>ok(false)),new Promise(ok=>setTimeout(()=>ok(false),5000))]);
+        return {status:r.status,piece,range:r.headers.get('content-range'),ready,duration:Math.round(player.duration)};});
+      assert.ok(offSound.status===206&&offSound.piece===100&&/^bytes 100-199\/\d+$/.test(offSound.range)&&offSound.ready&&offSound.duration>10,'offline, a kept track plays '+JSON.stringify(offSound));
       await context.setOffline(false);
       assert.deepEqual(errors,[]);
-      console.log('the preparing screen counts its '+screen.jobs+' files, the hand opens drawn, a second visit and an offline visit use the device');
+      console.log('the preparing screen counts its '+screen.jobs+' files, the hand opens drawn, the names and '+sound.music+' tracks are kept, a second visit and an offline visit (with music) use the device');
       await context.close();
     }
     // An edition whose faces are drawn (no picture files) keeps the drawn faces on the device: the next match puts

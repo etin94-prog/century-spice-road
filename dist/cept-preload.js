@@ -1,6 +1,7 @@
 // Before a match opens, everything it will show is fetched and drawn once behind a short "preparing" screen: every
 // card in every cepter's book (its face, and the figure a creature stands as), the battle stage, its strikes and
-// props, the walking cepters and the board picture. Then no card, battle or spell stops the table the first time it
+// props, the walking cepters, the board picture and each creature's spoken name; the background music follows behind
+// the open table. Then no card, battle or spell stops the table the first time it
 // appears. Fetched files are kept on the device by the service worker (cept-sw.js), so a later visit, even
 // offline, opens at once. Faces drawn on a canvas are kept on the device as well (see frames below).
 //
@@ -86,6 +87,9 @@
     if(typeof CepterBattleArt!=='undefined')walk(CepterBattleArt);
     return [...found];
   };
+  // A sound is fetched whole, so the service worker keeps it (it answers the player's pieces from it later).
+  const files=new Set();
+  const fetchFile=src=>{if(!src||files.has(src))return Promise.resolve();files.add(src);return fetch(src).then(r=>r.ok?r.arrayBuffer():null).catch(()=>{});};
   const fileOf=src=>src&&!/^data:/.test(src)?[src]:[];
   // Everything the match will show, the reader's own hand and the board first. Each job knows the files it needs.
   const jobs=game=>{
@@ -108,8 +112,23 @@
       list.push({first:false,files:()=>fileOf(figure()),run:()=>warmPicture(figure())});
     }
     for(const src of battlePictures())list.push(picture(src));
+    // Each creature's spoken name.
+    const voices=new Set();
+    if(typeof creatureVoice==='function')for(const id of creatures){try{const clip=creatureVoice(id);if(clip!=null)voices.add('art/cept-name-'+clip+'.mp3');}catch{}}
+    for(const src of voices)list.push({first:false,files:()=>[src],run:()=>fetchFile(src)});
     game.players.forEach((_,i)=>list.push(picture('art/cept-walk-'+i+'.webp')));
     list.sort((a,b)=>b.first-a.first);list.cards=[...cards];return list;
+  };
+  // The match's background music: the chosen track, or the board's tracks and then the battle's. About 1MB each, so
+  // they are fetched one by one behind the open table, and not at all with music off or on a data saver.
+  const music=()=>{
+    const on=id=>document.getElementById(id)?.checked;
+    if(!on('musicOn')||navigator.connection?.saveData)return [];
+    const dir=Cepter.edition==='ps2'?'art/cept-ps2-':'art/cept-';
+    let chosen='';try{chosen=localStorage.getItem('cept-match-music')||'';}catch{}
+    const keys=['field-1','field-2','field-3','battle-1','battle-2','battle-3'];
+    if(keys.includes(chosen))return [dir+chosen+'.mp3'];
+    return on('stageMusic')?keys.map(key=>dir+key+'.mp3'):[];
   };
   // Whether every file is already kept on the device (the service worker's picture store, see cept-sw.js).
   const onDevice=async files=>{
@@ -132,7 +151,7 @@
     if(!wanted||!game||prepared.has(game)||game.phase==='over')return false;
     prepared.add(game);
     const began=performance.now(),all=jobs(game);let total=all.length,done=0,box=null,finished=false,background=Promise.resolve();
-    last={quick:null,ms:null,jobs:all.length,restored:0,idle:null};
+    last={quick:null,ms:null,jobs:all.length,restored:0,idle:null,music:null};
     const paint=()=>{if(!box)return;box.querySelector('em').style.width=Math.round(done/total*100)+'%';box.querySelector('small').textContent=done+' / '+total;};
     const finish=()=>{if(finished)return;finished=true;clearTimeout(showTimer);clearTimeout(skipTimer);clearTimeout(limit);box?.remove();last.ms=Math.round(performance.now()-began);go();};
     // A quick load never shows the screen at all.
@@ -149,6 +168,7 @@
         finish();
         if(later.length)background=run(later,2);
         last.idle=background.then(()=>portraits());
+        const tracks=music();last.music=last.idle.then(()=>run(tracks.map(src=>({run:()=>fetchFile(src)})),1)).then(()=>tracks.length);
       });
     }).catch(finish);
     return true;
