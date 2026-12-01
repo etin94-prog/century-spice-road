@@ -589,6 +589,7 @@ function actionMenuShown(){
 // that slides into place after it shows is missed by the first tap.
 let stackShown={roll:false,menu:false};
 function placeMapRoll(root,x,y,zoom){
+  window.syncHasFlags?.();
   const pawn=root.querySelector('.pawn-action');
   actionMenu.style.maxHeight='';
   const rollShown=!mapRoll.hidden,menuShown=actionMenuShown();
@@ -662,6 +663,7 @@ function setMapCamera(root,x,y,zoom){
 // A story line keeps clear of the roll button, the action menu and the hand rows: under what stands at its top,
 // beside what reaches up into it, and never wider than the room left of the hand rows.
 function fitStoryBark(){
+  window.syncHasFlags?.();
   const bark=viewport.querySelector('.story-bark');if(!bark)return;
   bark.style.translate='';bark.style.maxWidth='';
   const shown=node=>{if(!node||node.hidden||node.closest('[hidden]'))return null;const cs=getComputedStyle(node);if(cs.visibility==='hidden'||cs.display==='none')return null;const r=node.getBoundingClientRect();return r.width>2&&r.height>2?r:null;};
@@ -707,6 +709,7 @@ function selectingMapTarget(){return selectingSpellMapTarget()||s?.phase==='secr
 // would make the browser lay the page out again after every change made so far.
 let cameraDeferred=false;
 function focusMapTile(index){
+  window.syncHasFlags?.();
   cameraTile=index;
   if(cameraDeferred)return;
   // Any land being picked counts, so the camera shows where the targets are and not only where the cepter stands.
@@ -871,6 +874,7 @@ function handSlotOf(id,seat){
   return null;
 }
 function handPlaces(root,selector){
+  window.syncHasFlags?.();
   const places=new Map();
   if(root.offsetWidth)for(const node of root.querySelectorAll(selector))if(node.dataset.place)places.set(node.dataset.place,{node,box:node.getBoundingClientRect()});
   return places;
@@ -1147,6 +1151,7 @@ addEventListener('resize',()=>{
   const show=document.querySelector('.draw-show:not(.leaving)');if(show){show.style.width='';show.style.left='';fitDrawShow(show);}
 });
 function fitDrawShow(show){
+  window.syncHasFlags?.();
   const frame=viewport.getBoundingClientRect(),rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
   // The hand and its name are measured where they stand in the layout, not where an animation (the hand rising as a
   // turn begins) carries them at this moment.

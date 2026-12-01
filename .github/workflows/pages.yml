@@ -78,6 +78,7 @@ jobs:
           node qa/cept-ps2-polish.cjs > "$RUNNER_TEMP/cept-ps2-polish.log" 2>&1 || { cat "$RUNNER_TEMP/cept-ps2-polish.log"; echo "::error title=cept-ps2-polish::$(tail -c 1200 "$RUNNER_TEMP/cept-ps2-polish.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-hand-use.cjs > "$RUNNER_TEMP/cept-hand-use.log" 2>&1 || { cat "$RUNNER_TEMP/cept-hand-use.log"; echo "::error title=cept-hand-use::$(tail -c 1200 "$RUNNER_TEMP/cept-hand-use.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-overlaps.cjs > "$RUNNER_TEMP/cept-overlaps.log" 2>&1 || { cat "$RUNNER_TEMP/cept-overlaps.log"; echo "::error title=cept-overlaps::$(tail -c 1200 "$RUNNER_TEMP/cept-overlaps.log" | tr '\n' ' ')"; exit 1; }
+          node qa/cept-has-flags.cjs > "$RUNNER_TEMP/cept-has-flags.log" 2>&1 || { cat "$RUNNER_TEMP/cept-has-flags.log"; echo "::error title=cept-has-flags::$(tail -c 1200 "$RUNNER_TEMP/cept-has-flags.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-perf-panel.cjs > "$RUNNER_TEMP/cept-perf-panel.log" 2>&1 || { cat "$RUNNER_TEMP/cept-perf-panel.log"; echo "::error title=cept-perf-panel::$(tail -c 1200 "$RUNNER_TEMP/cept-perf-panel.log" | tr '\n' ' ')"; exit 1; }
           node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-wide.log" 2>&1 || echo "::warning title=Browser simulation (wide)::$(tail -c 1200 "$RUNNER_TEMP/sim-wide.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-wide.log"
