@@ -39,8 +39,9 @@ function creatureMiniature(card){
   const key=cardArtKey(card);
   const saturnFigure=Cepter.edition==='saturn' && saturnExclusiveFigures.has(key);
   if((typeof NewWorld!=='undefined'||saturnFigure) && card.kind==='creature'){
-    const slug=voyagePracticeFiles[key] || key;
-    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(saturnFigure?'?v=saturn1':''),source:'voyage-sd'};
+    const practiceFile=voyagePracticeFiles[key];
+    const slug=practiceFile || key;
+    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(saturnFigure?'?v=saturn1':practiceFile?'?v=practice2':''),source:'voyage-sd'};
   }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;

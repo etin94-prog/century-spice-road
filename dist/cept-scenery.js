@@ -17,9 +17,6 @@ const CepterScenery=(()=>{
   const cache=new Map();
   function tabletop(ctx,m,unit,px,theme,random){
     const {width:w,height:h}=ctx.canvas;
-    const wash=ctx.createRadialGradient(w*.38,h*.28,10,w*.52,h*.51,w*.62);
-    wash.addColorStop(0,'#4c4944');wash.addColorStop(.62,'#2b292a');wash.addColorStop(1,'#181719');
-    ctx.fillStyle=wash;ctx.fillRect(0,0,w,h);
     const project=(row,col)=>[px((m.rows+.3)*unit/density)+(col-row)*unit,px(11)+(row+col-1)*unit*.5];
     const corners=[project(.22,.22),project(.22,m.cols+.78),project(m.rows+.78,m.cols+.78),project(m.rows+.78,.22)];
     function plate(offset,scale,fill){
