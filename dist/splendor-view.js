@@ -21,22 +21,35 @@ function close(){const shown=trayOpen();closeTray();if(el('modal').open)el('moda
 // Choices about gems open as a tray beside the gem row; the table keeps its layout.
 let taking=null;
 const trayOpen=()=>!!el('gemTray')&&!el('gemTray').hidden;
-function closeTray(){const t=el('gemTray');if(t){t.hidden=true;t.innerHTML='';}taking=null;document.body.classList.remove('trayOpen');}
-function tray(title,body){
+function closeTray(){const t=el('gemTray');if(t){t.hidden=true;t.innerHTML='';}taking=null;document.body.classList.remove('trayOpen');document.querySelectorAll('#bank .nopick,#bank .picked').forEach(b=>b.classList.remove('nopick','picked'));}
+function tray(title,body,dock=false){
   if(!online)stopAI();
   if(el('modal').open){el('modal').onclose=null;el('modal').close();el('modal').onclose=schedule;}
   el('body').innerHTML='';
   let t=el('gemTray');const fresh=!trayOpen();
   if(!t){t=document.createElement('section');t.id='gemTray';t.hidden=true;document.body.append(t);}
-  t.setAttribute('role','dialog');t.setAttribute('aria-label',title);
-  t.innerHTML='<div class="trayHead"><h2>'+title+'</h2><button id="trayClose" aria-label="닫기">×</button></div>'+body;
+  t.setAttribute('role','dialog');t.setAttribute('aria-label',title);t.classList.toggle('dock',dock);
+  t.innerHTML=(dock?'':'<div class="trayHead"><h2>'+title+'</h2><button id="trayClose" aria-label="닫기">×</button></div>')+body;
   t.hidden=false;document.body.classList.add('trayOpen');el('trayClose').onclick=close;
   placeTray(t);
-  if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches)t.animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
+  if(fresh&&!calm())t.animate([{opacity:0,transform:'translateY(8px) scale(.96)'},{opacity:1,transform:'none'}],{duration:170,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
-// The tray takes free felt beside, below or above the market, nearest the gem row, so every card stays in view.
+// The tray docks over the patrons strip, right beside the gem row; the market and the bank stay in view.
 function placeTray(t){
-  const m=el('market').getBoundingClientRect(),b=el('bank').getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  const a=el('patrons').closest('section').getBoundingClientRect(),m=el('market').getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  if(a.width>0){
+    let w=Math.min(W-12,Math.max(a.width,250));if(a.left+w>W-6)w=Math.max(a.width,W-6-a.left);
+    t.style.maxHeight='';t.style.width=w+'px';
+    const left=Math.max(6,Math.min(a.left,W-6-w)),h=t.offsetHeight;
+    // Never slide back over the market when the strip is narrower than the tray.
+    const clash=left<m.right&&a.left>=m.right-1;
+    // Grow away from the gem row, so every chip stays tappable.
+    const k=el('bank').getBoundingClientRect(),below=k.top>=a.top;
+    let top=below?Math.min(a.top,k.top-4-h):Math.max(a.top,k.bottom+4);
+    top=Math.max(6,Math.min(top,H-6-h));
+    if(!clash){t.style.left=left+'px';t.style.top=top+'px';return;}
+  }
+  const b=el('bank').getBoundingClientRect();
   const spots=[{x:m.right+6,y:6,w:W-m.right-12,h:H-12},{x:6,y:m.bottom+6,w:W-12,h:H-m.bottom-12},{x:6,y:6,w:W-12,h:m.top-12}].filter(r=>r.w>=200&&r.h>=120);
   let best=null;
   for(const r of spots){t.style.maxHeight='';t.style.width=Math.min(r.w,440)+'px';const h=t.offsetHeight;
@@ -49,9 +62,113 @@ function placeTray(t){
 }
 // A tap outside the tray (and outside the gem row) puts it away.
 document.addEventListener('pointerdown',e=>{if(trayOpen()&&!e.target.closest('#gemTray,#bank'))close();},true);
-addEventListener('resize',()=>{if(trayOpen())closeTray();});
+addEventListener('resize',()=>{if(trayOpen())closeTray();if(stageState?.spec.kind!=='visit')closeStage(true);});
 function stopAI(){clearTimeout(timer);}
-function schedule(){stopAI();if(online){scheduleRoomAI();return;}if(!g.over&&g.turn&&flightActor===null&&!el('modal').open&&!trayOpen())timer=setTimeout(()=>advance(chooseMove(g)),pace(650));}
+function schedule(){stopAI();if(online){scheduleRoomAI();return;}if(!g.over&&g.turn&&flightActor===null&&!el('modal').open&&!trayOpen()&&!stageState)timer=setTimeout(()=>advance(chooseMove(g)),pace(650));}
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz=ms=>{try{navigator.vibrate?.(ms);}catch{}};
+// ── Centre stage ──────────────────────────────────────────────────
+// A card or patron rises from its place on the table to the middle of the screen. A tap on it
+// turns it over to the numbers and back; a tap outside (or 취소) sets it down where it came from.
+let stageState=null,launch=null,pendingVisit=null;
+const fromRect=(r,f)=>'translate('+(r.left-f.left)+'px,'+(r.top-f.top)+'px) scale('+(r.width/f.width)+','+(r.height/f.height)+')';
+// A still copy of a table piece: same printed stock, no handlers, hidden from the tab order.
+const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
+function info(title,rows,note=''){
+  return '<div class="sInfo"><h3>'+title+'</h3>'+rows.map(([k,v])=>'<p><span class="k">'+k+'</span><span class="v">'+v+'</span></p>').join('')+(note?'<p class="note">'+note+'</p>':'')+'<small class="flipHint">한 번 더 누르면 그림으로</small></div>';
+}
+function stage(spec){
+  closeStage(true);
+  if(!online)stopAI();
+  const W=innerWidth,H=innerHeight,n=spec.items.length;
+  const s=document.createElement('div');s.id='stage';s.className='kind-'+spec.kind;
+  s.setAttribute('role','dialog');s.setAttribute('aria-modal','true');s.setAttribute('aria-label',spec.title||'카드 보기');
+  s.innerHTML=(spec.title?'<p class="stageTitle">'+spec.title+'</p>':'')+'<div class="stageRow"></div>'+(spec.actions?'<div class="stageActions">'+spec.actions+'</div>':'')+(spec.hint?'<small class="stageHint">'+spec.hint+'</small>':'');
+  document.body.append(s);
+  const row=s.querySelector('.stageRow');
+  const room=H-(spec.title?36:0)-(spec.actions?62:0)-(spec.hint?22:0)-(spec.items.some(i=>i.actions)?58:0)-28;
+  const items=spec.items.map(item=>{
+    const r=item.src?item.src.getBoundingClientRect():item.rect,w0=r.width,h0=r.height;
+    const k=Math.max(1,Math.min(room*.94/h0,(W-28-(n-1)*16)/n/w0,item.max||3.4));
+    const box=document.createElement('div');box.className='stageItem';
+    box.innerHTML='<div class="lift" role="button" tabindex="0" aria-pressed="false" aria-label="'+(item.label||'카드')+' · 눌러서 뒤집기"><div class="flip"><div class="sFront">'+item.front+'</div><div class="sBack">'+item.back+'</div></div></div>'+(item.actions?'<div class="itemActions">'+item.actions+'</div>':'');
+    const lift=box.querySelector('.lift'),face=box.querySelector('.sFront>.row>*,.sFront>:not(.row)');
+    Object.assign(lift.style,{width:w0*k+'px',height:h0*k+'px'});
+    Object.assign(face.style,{width:w0+'px',height:h0+'px',minHeight:'0',transform:'scale('+k+')',transformOrigin:'0 0',margin:'0'});
+    row.append(box);
+    if(item.src)item.src.style.visibility='hidden';
+    const turn=()=>{const f=lift.querySelector('.flip'),on=!f.classList.contains('turned');f.classList.toggle('turned',on);lift.setAttribute('aria-pressed',String(on));buzz(6);spec.onTurn?.(on);};
+    lift.onclick=e=>{e.stopPropagation();turn();};
+    lift.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn();}};
+    return {item,r,lift,k};
+  });
+  s.onclick=e=>{if(e.target.closest('.lift,button'))return;(spec.onDismiss||(()=>closeStage()))();};
+  stageState={spec,el:s,items};
+  if(!calm()){
+    s.animate([{backgroundColor:'#03141000',backdropFilter:'blur(0px)'},{backgroundColor:getComputedStyle(s).backgroundColor,backdropFilter:getComputedStyle(s).backdropFilter}],{duration:240,easing:'ease-out'});
+    items.forEach(({r,lift},j)=>{
+      const f=lift.getBoundingClientRect();
+      lift.animate([{transform:fromRect(r,f),boxShadow:'0 0 0 #0000'},{transform:'translateY(-6px) scale(1.025)',offset:.72},{transform:'none'}],{duration:380+j*60,easing:'cubic-bezier(.22,.8,.3,1)'});
+    });
+    s.querySelectorAll('.stageActions,.itemActions,.stageTitle,.stageHint').forEach(a=>a.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:240,delay:170,fill:'backwards',easing:'cubic-bezier(.2,.8,.3,1)'}));
+  }
+  buzz(8);
+  (s.querySelector('.stageActions .primary:not(:disabled), .itemActions button')||s.querySelector('.lift')).focus({preventScroll:true});
+  el('stageCancel')?.addEventListener('click',()=>closeStage());
+  return s;
+}
+function closeStage(instant=false,to=null){
+  const st=stageState;if(!st)return Promise.resolve();
+  stageState=null;
+  const done=()=>{st.el.remove();st.items.forEach(({item})=>{if(item.src)item.src.style.visibility='';});st.spec.onClose?.();};
+  if(instant||calm()){done();return Promise.resolve();}
+  st.el.style.pointerEvents='none';
+  st.el.querySelectorAll('.stageActions,.itemActions,.stageTitle,.stageHint').forEach(a=>a.animate([{opacity:1},{opacity:0,transform:'translateY(10px)'}],{duration:140,fill:'forwards'}));
+  st.el.animate([{backgroundColor:getComputedStyle(st.el).backgroundColor},{backgroundColor:'#03141000',backdropFilter:'blur(0px)'}],{duration:280,fill:'forwards',easing:'ease-in'});
+  const runs=st.items.map(({item,r,lift})=>{
+    lift.getAnimations().forEach(a=>a.cancel());
+    const f=lift.getBoundingClientRect(),home=to||(item.src?.isConnected?item.src.getBoundingClientRect():r);
+    lift.querySelector('.flip').classList.remove('turned');
+    return lift.animate([{transform:'none'},{transform:fromRect(home,f),opacity:to?.15:1}],{duration:to?420:300,easing:to?'cubic-bezier(.5,0,.75,.3)':'cubic-bezier(.4,0,.2,1)',fill:'forwards'}).finished;
+  });
+  return Promise.all(runs).then(done,done);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stageState){e.preventDefault();(stageState.spec.onDismiss||(()=>closeStage()))();}});
+// The card in the action that is being played came up from centre stage: its flight starts there.
+function takeLaunch(a){
+  const st=stageState;
+  if(st?.spec.kind==='card'&&st.spec.id===a.i&&['buy','held','reserve'].includes(a.kind)){
+    const {lift,k,r}=st.items[0];launch={id:a.i,rect:lift.getBoundingClientRect(),k,w0:r.width,h0:r.height};
+  }
+  closeStage(true);
+}
+function commit(a){if(!myTurn())return;close();takeLaunch(a);if(online)submitOnline(a);else advance(a);}
+function nobleInfo(n){
+  const me=g.players[mySeat()],need=patrons[n].map((v,i)=>Math.max(0,v-me.bonus[i]));
+  return info('귀족 · 3점',[['방문 조건',chips(patrons[n])],['내 할인',patrons[n].map((v,i)=>v?gem(i,Math.min(me.bonus[i],v)+'/'+v):'').join(' ')],['더 필요',sum(need)?chips(need):'<b class="met">조건 충족</b>']],sum(need)?'개발 카드의 영구 할인으로만 채웁니다.':'차례가 끝날 때 이 귀족이 방문합니다.');
+}
+function cityInfo(i){
+  const f=cityFaces[i],me=g.players[mySeat()],need=f.cost.map((v,j)=>Math.max(0,v-(me.bonus[j]||0)));
+  return info('도시 · '+f.vp+'점',[['명성',score(me)+' / '+f.vp+'점'],['할인 조건',chips(f.cost)+(f.wild?' · 다른 한 색 '+f.wild:'')],['더 필요',sum(need)?chips(need):'<b class="met">할인 충족</b>']]);
+}
+function patronMenu(j){
+  const src=document.querySelector('#patrons [data-patron="'+j+'"]');if(!src)return;
+  const city=!!g.cities,id=city?g.cities[j]:g.nobles[j];
+  stage({kind:'patron',items:[{src,front:flat(src.outerHTML),back:city?cityInfo(id):nobleInfo(id),label:city?'도시':'귀족',max:4.2}],hint:'카드를 누르면 조건 · 바깥을 누르면 닫기',onClose:schedule});
+}
+// My own visit: the patron rises once, then walks into my tableau.
+function visitStage(v){
+  let hold;
+  const home=()=>{
+    clearTimeout(hold);if(stageState?.spec.kind!=='visit')return;
+    const seat=document.querySelector('[data-seat="'+mySeat()+'"]')?.getBoundingClientRect();
+    actionSound('buy');buzz(14);
+    closeStage(false,seat?{left:seat.left+seat.width/2-14,top:seat.top+6,width:28,height:28}:null);
+  };
+  stage({kind:'visit',title:'귀족 방문 · +3점',items:[{rect:v.rect,front:flat(v.html),back:nobleInfo(v.n),label:'귀족',max:4.2}],hint:'바깥을 누르면 바로 내 자리로',onDismiss:home,onTurn:()=>{clearTimeout(hold);hold=setTimeout(home,2600);},onClose:()=>{if(g.over)results();else schedule();}});
+  actionSound('play');
+  hold=setTimeout(home,1700);
+}
 const soloKey='splendor-solo-v1';
 let saveStatus='새 대국';
 function save(){
@@ -94,7 +211,7 @@ function render(){
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
   el('seats').innerHTML=g.players.map(seatTableau).join('');
   el('market').innerHTML=[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+'</div>').join('');
-  el('patrons').innerHTML=g.nobles.map(n=>'<span class="patron guildPatron nobleTile tt-card" style="--scene:url(art/guild-'+Math.floor(n/5)+'-'+(n%5)+'.webp)"><b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
+  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url(art/guild-'+Math.floor(n/5)+'-'+(n%5)+'.webp)"><b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
   if(g.mode){
     el('status').textContent=guildNames[g.mode]+' · '+el('status').textContent;
     if(g.mode==='orient'){
@@ -103,7 +220,7 @@ function render(){
         row.insertAdjacentHTML('beforeend',g.market[t].map(id=>card(id,'card')).join('')+drawPile(t,'동방'));
       });
     }
-    if(g.cities)el('patrons').innerHTML=g.cities.map(i=>'<div class="patron guildPatron tt-card" style="--scene:url(art/guild-'+Math.floor(i/5)+'-'+(i%5)+'.webp)"><b>'+cityFaces[i].vp+'점</b> '+chips(cityFaces[i].cost)+(cityFaces[i].wild?' · 다른 한 색 '+cityFaces[i].wild:'')+'</div>').join('');
+    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url(art/guild-'+Math.floor(i/5)+'-'+(i%5)+'.webp)"><b>'+cityFaces[i].vp+'점</b> '+chips(cityFaces[i].cost)+(cityFaces[i].wild?' · 다른 한 색 '+cityFaces[i].wild:'')+'</div>').join('');
     if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(g.players[mySeat()]?.posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');
@@ -115,53 +232,60 @@ function render(){
   el('reserved').textContent='내 예약 카드 · '+g.players[mySeat()]?.held.length+'장';
   el('latestMove').textContent=g.log.length?name(g.log[0].actor)+' · '+g.log[0].msg:'대국 기록';
   if(!online)el('save').textContent=saveStatus;
-  bind('card',id=>cardMenu(id,false));bind('seat',inventory);bind('deck',t=>{if(!myTurn())refuse(turnNote());else if(!g.decks[t].length)refuse('덱이 비었습니다.');else prepare({kind:'blind',i:t});});
-  bind('bank',i=>{if(!myTurn()){refuse(turnNote());return;}if(taking&&trayOpen()){if(takeMenu.can?.(i))takeMenu([...taking,i]);else refuse(i>4?'황금은 예약할 때만 받습니다.':'그 보석은 더 고를 수 없습니다.');return;}takeMenu(i<5&&g.bank[i]?[i]:[]);});
+  bind('card',id=>cardMenu(id,false));bind('patron',patronMenu);
+  document.querySelectorAll('#patrons [data-patron]').forEach(t=>t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click();}});bind('seat',inventory);bind('deck',t=>{if(!myTurn())refuse(turnNote());else if(!g.decks[t].length)refuse('덱이 비었습니다.');else prepare({kind:'blind',i:t});});
+  bind('bank',i=>{if(!myTurn()){refuse(turnNote());return;}if(taking&&trayOpen()){if(takeMenu.can?.(i)){takeMenu([...taking,i]);dropChip(i);}else refuse(i>4?'황금은 예약할 때만 받습니다.':'그 보석은 더 고를 수 없습니다.');return;}takeMenu(i<5&&g.bank[i]?[i]:[]);if(i<5&&g.bank[i])dropChip(i);});
 }
 function inventory(i){
   const p=g.players[i];modal(name(i)+' · '+score(p)+'점','<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p><p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div><h2>예약 '+p.held.length+'장</h2>'+(i===mySeat()?'<div class="cards">'+p.held.map(id=>card(id,'held')).join('')+'</div>':''));
   if(p.privateNobles?.length)el('body').insertAdjacentHTML('beforeend','<p>예약 귀족　'+p.privateNobles.map(n=>chips(patrons[n])).join(' / ')+'</p>');
   if(p.city!=null)el('body').insertAdjacentHTML('beforeend','<p>도시 획득 · '+cityFaces[p.city].vp+'점 조건 달성</p>');
   if(p.posts?.length)el('body').insertAdjacentHTML('beforeend','<p>'+p.posts.map(i=>guildPowers[i]).join(' · ')+'</p>');
-  bind('held',id=>cardMenu(id,true));
+  document.querySelectorAll('[data-held]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.held),r=b.getBoundingClientRect();el('modal').onclose=null;el('modal').close();el('modal').onclose=schedule;cardMenu(id,true,r);});
 }
-function cardMenu(id,held){
+// A development card rises to centre stage. Its face shows the art; a tap turns it to the numbers.
+function cardMenu(id,held,rect=null){
+  const src=rect?null:document.querySelector('[data-card="'+id+'"]');if(!src&&!rect)return;
+  const c=catalog[id],mine=myTurn(),p=g.players[mySeat()],gold=g.bank[5]?' + 황금':'';
+  let back,can,reserve,buy;
   if(g.mode){
-    const c=catalog[id],kind=held?'held':'buy',can=!!guildTurn(g,{kind,i:id},true);
-    const reserve=!held&&!!guildTurn(g,{kind:'reserve',i:id},true);
-    modal(guildBadge(g.players[mySeat()],id),'<p>'+ (c.ability==='sacrifice'?'반납할 영구 보너스':'구매 비용')+'　'+chips(c.cost)+'</p>'+(myTurn()?'<button id="buy" '+(can?'':'disabled')+'>구매</button> '+(!held?'<button id="reserve" '+(reserve?'':'disabled')+'>예약</button>':''):''));
-    if(el('buy'))el('buy').onclick=()=>prepare({kind,i:id});if(el('reserve'))el('reserve').onclick=()=>prepare({kind:'reserve',i:id});return;
+    const kind=held?'held':'buy';
+    can=mine&&!!guildTurn(g,{kind,i:id},true);reserve=mine&&!held&&!!guildTurn(g,{kind:'reserve',i:id},true);
+    back=info(guildBadge(p,id),[[c.ability==='sacrifice'?'반납할 영구 보너스':'구매 비용',chips(c.cost)||'없음'],['명성',c.vp+'점']].concat(c.color>=0?[['영구 할인',gem(c.color,c.ability==='double'?2:1)]]:[]));
+    buy=()=>prepare({kind,i:id});
+  }else{
+    const bill=payment(p,c);
+    can=mine&&bill[5]<=p.tokens[5];reserve=mine&&!held&&p.held.length<3;
+    back=info(gemNames[c.color]+' 개발 카드 · '+c.vp+'점',[['구매 비용',chips(c.cost)],['영구 할인',gem(c.color,1)]].concat(mine?[['할인 후 지불',chips(bill)||'무료']]:[]),mine&&!can?'보석이 '+(bill[5]-p.tokens[5])+'개 모자랍니다.':'');
+    buy=()=>prepare({kind:held?'held':'buy',i:id,pay:bill});
   }
-  const c=catalog[id],p=g.players[g.turn],bill=payment(p,c);
-  modal(gemNames[c.color]+' 개발 카드 · '+c.vp+'점','<p>구매 비용　'+chips(c.cost)+'</p><p>영구 할인　'+gem(c.color,1)+'</p>'+(myTurn()?'<p>할인 후 지불　'+(chips(bill)||'무료')+'</p><button class="primary" id="buy" '+(bill[5]>p.tokens[5]?'disabled':'')+'>구매</button> '+(!held?'<button id="reserve" '+(p.held.length>=3?'disabled':'')+'>예약'+(g.bank[5]?' + 황금':'')+'</button>':''):''));
-  if(el('buy'))el('buy').onclick=()=>prepare({kind:held?'held':'buy',i:id,pay:bill});
+  const actions='<button id="stageCancel">'+(mine?'취소':'닫기')+'</button>'+(mine?'<button class="primary" id="buy" '+(can?'':'disabled')+'>'+(can?'구매':'보석 부족')+'</button>':'')+(reserve?'<button id="reserve">예약'+gold+'</button>':'');
+  const front=flat(src?src.outerHTML:card(id,'zoom'),'row');
+  stage({kind:'card',id,title:held?'내 예약 카드':'',items:[{src,rect:rect||undefined,front,back,label:(c.tier+1)+'단계 개발 카드'}],actions,hint:'카드를 누르면 비용 · 바깥을 누르면 제자리로',onClose:schedule});
+  if(el('buy'))el('buy').onclick=buy;
   if(el('reserve'))el('reserve').onclick=()=>prepare({kind:'reserve',i:id});
 }
-function gemInventory(player){
-  const headings=gemNames.map((name,i)=>'<th scope="col" aria-label="'+name+'">'+gem(i)+'</th>').join('');
-  function row(label,values){
-    const cells=values.map(value=>'<td'+(value===0?' class="zero"':'')+'>'+value+'</td>').join('');
-    return '<tr><th scope="row">'+label+'</th>'+cells+'</tr>';
-  }
-  return '<table class="gemInventory" aria-label="내 보석과 영구 할인"><thead><tr><td></td>'+headings+'</tr></thead><tbody>'+
-    row('내 보석',player.tokens)+row('영구 할인',[...player.bonus.slice(0,5),'—'])+'</tbody></table>';
-}
+// Gem picks happen on the bank itself; a slim tray over the patrons strip holds the picks and the two buttons.
 function takeMenu(selected){
   const options=takeOptions(g.bank);
   const fits=(arr,opt)=>arr.every((v,j)=>arr.slice(0,j+1).filter(k=>k===v).length<=opt.filter(k=>k===v).length);
   const complete=options.find(opt=>opt.length===selected.length&&fits(selected,opt));
-  const buttons=g.bank.slice(0,5).map((stock,i)=>{
-    const available=options.some(option=>fits([...selected,i],option));
-    return '<button data-pick="'+i+'" aria-label="'+gemNames[i]+' · 은행 '+stock+'개" '+(available?'':'disabled')+'>'+gem(i,stock)+'</button>';
-  }).join('');
   takeMenu.can=i=>i<5&&options.some(option=>fits([...selected,i],option));
   const slots=[0,1,2].map(k=>selected[k]!=null?'<button class="slot full" data-unpick="'+k+'" aria-label="'+gemNames[selected[k]]+' 빼기">'+gem(selected[k])+'</button>':'<span class="slot" aria-hidden="true"></span>').join('');
-  tray('보석 가져오기','<div class="gemOrder"><p class="gemHint">다른 색 3개 · 같은 색은 4개 이상일 때 2개</p>'+
-    '<div class="choices gemOptions">'+buttons+'</div>'+gemInventory(g.players[mySeat()])+
-    '<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
-    '<button id="reset">비우기</button><button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button></div></div>');
-  taking=selected;bind('unpick',k=>takeMenu(selected.filter((_,j)=>j!==k)));
-  bind('pick',i=>takeMenu([...selected,i]));el('reset').onclick=()=>takeMenu([]);el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
+  const hint=complete?(selected.length===2&&selected[0]===selected[1]?'같은 색 2개':'다른 색 '+selected.length+'개')+' · 가져오기':selected.length?'더 고르세요 · 고른 보석은 눌러서 빼기':'다른 색 3개 또는 같은 색 2개';
+  tray('보석 가져오기','<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
+    '<button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button><button id="trayClose" aria-label="닫기">×</button></div><p class="gemHint">'+hint+'</p>',true);
+  taking=selected;
+  document.querySelectorAll('#bank [data-bank]').forEach(b=>{const i=Number(b.dataset.bank);b.classList.toggle('nopick',!takeMenu.can(i));b.classList.toggle('picked',selected.includes(i));});
+  bind('unpick',k=>takeMenu(selected.filter((_,j)=>j!==k)));
+  el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
+}
+// The chip lifts off the bank and lands in its slot.
+function dropChip(i){
+  const from=document.querySelector('[data-bank="'+i+'"]'),slots=document.querySelectorAll('#gemTray [data-unpick]'),to=slots[slots.length-1];
+  buzz(7);if(!from||!to||calm())return;
+  const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
+  to.animate([{transform:'translate('+(a.left+a.width/2-b.left-b.width/2)+'px,'+(a.top+a.height/2-b.top-b.height/2)+'px) scale(1.25)'},{transform:'translateY(-3px) scale(1.08)',offset:.8},{transform:'none'}],{duration:230,easing:'cubic-bezier(.25,.8,.3,1)'});
 }
 // Say why a tap did nothing instead of failing silently; the line returns to the turn status.
 function turnNote(){return g.over?'대국이 끝났습니다.':'지금은 '+name(g.turn)+' 차례입니다.';}
@@ -175,20 +299,28 @@ function prepare(a){
       bind('choice',i=>prepare({...a,choices:[...a.choices||[],i]}));
     }else{
       modal('행동 확인','<p>'+result.board.log[0].msg+'</p><button class="primary" id="confirm">확정</button>',a.kind==='take'&&a.take?.length>0);
-      el('confirm').onclick=()=>{if(myTurn()){close();if(online)submitOnline(a);else advance(a);}};
+      el('confirm').onclick=()=>commit(a);
     }
     return;
   }
   const v=preview(g,a);if(!v){refuse(refusal(a));return;}
+  // Two patrons qualify: both come up to centre stage and I pick one.
+  if(v.visits.length>1&&a.noble==null){
+    const tiles=[...document.querySelectorAll('#patrons [data-patron]')];
+    close();
+    stage({kind:'choice',title:'방문할 귀족을 고르세요',items:v.visits.map(n=>{const src=tiles[g.nobles.indexOf(n)];return {src,front:flat(src.outerHTML),back:nobleInfo(n),label:'귀족',max:3.6,actions:'<button class="primary" data-noble="'+n+'">이 귀족 초대</button>'};}),hint:'카드를 누르면 조건 · 바깥을 누르면 취소',onClose:schedule});
+    bind('noble',n=>{closeStage(true);prepare({...a,noble:n});});
+    return;
+  }
   const drop=a.drop??zeros(),p=g.players[g.turn],bill=a.pay;
   const canSwap=bill&&p.tokens[5]>0&&sum(bill)>0;
-  function submit(){if(!myTurn())return;close();if(online)submitOnline(a);else advance(a);}
-  if(!v.excess&&v.visits.length<2&&!canSwap&&a.kind!=='blind'){submit();return;}
+  const submit=()=>commit(a);
+  if(!v.excess&&(v.visits.length<2||a.noble!=null)&&!canSwap&&a.kind!=='blind'){submit();return;}
   const due=bill&&catalog[a.i].cost.map((x,i)=>Math.max(0,x-p.bonus[i]));
   modal('행동 확인',(a.kind==='blind'?'<p>'+ (a.i+1)+'단계 덱 맨 위 카드를 비공개로 예약합니다.</p>':'')+
     (canSwap?'<p>지불　'+chips(bill)+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
     (v.excess?'<p>반납할 보석 '+(v.excess-sum(drop))+'개　<span class="picked">'+chips(drop)+'</span></p><div class="choices">'+v.tokens.map((n,i)=>'<button data-drop="'+i+'" '+(n<=drop[i]||sum(drop)>=v.excess?'disabled':'')+'>'+gem(i,n-drop[i])+'</button>').join('')+'<button id="reset">초기화</button></div>':'')+
-    (v.visits.length>1?'<p>방문할 귀족을 고르세요.</p>'+v.visits.map(n=>'<button data-noble="'+n+'" aria-pressed="'+(a.noble===n)+'">'+chips(patrons[n])+'</button>').join(''):'')+
+    (v.visits.length>1&&a.noble==null?'<p>방문할 귀족을 고르세요.</p>'+v.visits.map(n=>'<button data-noble="'+n+'" aria-pressed="'+(a.noble===n)+'">'+chips(patrons[n])+'</button>').join(''):'')+
     '<p><button class="primary" id="confirm" '+(sum(drop)!==v.excess||v.visits.length>1&&a.noble==null?'disabled':'')+'>확정</button></p>',a.kind==='take'&&a.take?.length>0);
   bind('drop',i=>{drop[i]++;prepare({...a,drop});});bind('noble',n=>prepare({...a,noble:n}));
   bind('gold',i=>{bill[i]--;bill[5]++;prepare(a);});bind('color',i=>{bill[i]++;bill[5]--;prepare(a);});
@@ -196,6 +328,7 @@ function prepare(a){
 }
 function captureMove(actor,a,animate){
   if(!animate)return null;
+  const lift=launch&&launch.id===a.i&&a.kind!=='take'&&a.kind!=='blind'?launch:null;launch=null;
   const selector=a.kind==='take'?'[data-bank="'+a.take[0]+'"]':a.kind==='blind'?'[data-deck="'+a.i+'"]':a.kind==='held'?'[data-seat="'+actor+'"]':'[data-card="'+a.i+'"]';
   const node=document.querySelector(selector);if(!node)return null;
   const before=g.players[actor].tokens.slice();
@@ -205,7 +338,7 @@ function captureMove(actor,a,animate){
     face=container.firstElementChild;
   }
   if(a.kind==='take')face.innerHTML=a.take.map(i=>gem(i)).join('');
-  return {rect:node.getBoundingClientRect(),node:face,before};
+  return {rect:lift?lift.rect:node.getBoundingClientRect(),node:face,before,lift};
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
@@ -214,11 +347,18 @@ function finish(){
   clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
   flightActor=null;render();
+  if(pendingVisit){const v=pendingVisit;pendingVisit=null;if(!calm()&&!online?.pending){visitStage(v);return;}}
   if(g.over)results();else schedule();
 }
 function advance(a,remote=false,sub=false){
   const actor=g.turn,motion=captureMove(actor,a,true);
+  // Remember where each patron sits, so my own visit can rise from its tile.
+  const mine=actor===mySeat(),seen=mine?g.players[actor].nobles.length:0,line=mine?(g.nobles||[]).slice():[];
+  const tiles=mine?[...document.querySelectorAll('#patrons [data-patron]')].map(t=>({rect:t.getBoundingClientRect(),html:t.outerHTML})):[];
   if(!apply(g,a))return;
+  pendingVisit=null;
+  if(mine&&g.players[actor].nobles.length>seen){const n=g.players[actor].nobles.at(-1),t=tiles[line.indexOf(n)];if(t)pendingVisit={n,...t};}
+  if(stageState)closeStage(true);
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
   if(online&&(el('modal').open||trayOpen()))close();
@@ -230,11 +370,18 @@ function advance(a,remote=false,sub=false){
   if(!motion||matchMedia('(prefers-reduced-motion:reduce)').matches){actionSound(sound);finish();return;}
   const dest=document.querySelector('[data-seat="'+actor+'"]').getBoundingClientRect();
   const r=motion.rect,f=motion.node;flight=f;f.classList.add('flying');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
-  Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
-  const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
   const duration=pace(2900);
   contactTimer=setTimeout(()=>actionSound(sound),duration*.15);
+  if(motion.lift){
+    // Already at centre stage: a small press, a held beat, then into the seat.
+    const {k,w0,h0}=motion.lift,end='translate('+(dest.x+dest.width/2-w0*.35/2-r.x)+'px,'+(dest.y-r.y)+'px) scale(.35)';
+    Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:w0+'px',height:h0+'px',transformOrigin:'0 0'});document.body.append(f);
+    f.animate([{transform:'scale('+k+')'},{transform:'translate('+(w0*k*.02)+'px,'+(h0*k*.02)+'px) scale('+(k*.96)+')',offset:.06},{transform:'scale('+k+')',offset:.14},{transform:'scale('+k+')',offset:.55},{transform:end,opacity:.3}],{duration,fill:'forwards',easing:'ease-in-out'});
+  }else{
+  Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
+  const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
   f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:.3}],{duration,fill:'forwards'});
+  }
   motion.before.forEach((count,i)=>{
     const delta=g.players[actor].tokens[i]-count;if(!delta)return;
     const bank=document.querySelector('[data-bank="'+i+'"]').getBoundingClientRect();

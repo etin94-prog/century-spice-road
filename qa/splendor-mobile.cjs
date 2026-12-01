@@ -20,16 +20,11 @@ async function perform(p,a){
       );
     });
     assert(visible,'All market tiers and card costs must remain visible while choosing gems');
-    const inventory=await p.evaluate(()=>{
-      const player=g.players[mySeat()];
-      const rows=[...document.querySelectorAll('.gemInventory tbody tr')];
-      return {
-        shown:rows.map(row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent)),
-        expected:[player.tokens.map(String),[...player.bonus.slice(0,5).map(String),'—']]
-      };
-    });
-    assert.deepEqual(inventory.shown,inventory.expected,'Use this seat’s current tokens and permanent discounts');
-    for(const color of a.take.slice(1))await tap('[data-pick="'+color+'"]');
+    // The bank is the picker: the slim tray docks over the patrons strip and leaves every chip in view.
+    const bankClear=await p.evaluate(()=>{const t=document.querySelector('#gemTray:not([hidden])').getBoundingClientRect();
+      return [...document.querySelectorAll('#bank [data-bank]')].every(b=>{const r=b.getBoundingClientRect();return r.bottom<=t.top+1||r.top>=t.bottom-1||r.right<=t.left+1||r.left>=t.right-1;});});
+    assert(bankClear,'The gem tray must not cover the bank');
+    for(const color of a.take.slice(1))await tap('[data-bank="'+color+'"]');
     const picked=await p.locator('.gemSelection .gem').evaluateAll(chips=>chips.map(chip=>chip.title));
     assert.deepEqual(picked,await p.evaluate(colors=>colors.map(i=>gemNames[i]),a.take));
     await tap('#take');
@@ -37,8 +32,10 @@ async function perform(p,a){
     if(a.kind==='held')await tap('#reserved');
     const field=a.kind==='held'?'held':'card';
     await tap('[data-'+field+'="'+a.i+'"]');
+    await p.locator('#stage').waitFor();
     await tap(a.kind==='reserve'?'#reserve':'#buy');
   }
+  if(await p.locator('#stage [data-noble]').count())await p.locator('#stage [data-noble]').first().tap();
   if(await p.locator('#modal[open] #confirm, #gemTray:not([hidden]) #confirm').count()){
     for(let i=0;i<6;i++)for(let n=0;n<(a.drop?.[i]||0);n++)await tap('[data-drop="'+i+'"]');
     if(await p.locator('[data-noble]').count())await p.locator('[data-noble]').first().tap();

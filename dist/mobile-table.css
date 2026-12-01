@@ -171,8 +171,8 @@ dialog .setupBack {
   }
   [data-table="splendor"] header a { font-size: 22px; padding-block: 0; }
   [data-table="splendor"] .row .cost .gem { font-size: 13px; }
-  [data-table="splendor"] #patrons .nobleTile { width: 58px; height: 58px; }
-  [data-table="splendor"] #patrons .nobleCost .gem { font-size: 12px; line-height: 14px; }
+  [data-table="splendor"] :is(#patrons,.sFront) .nobleTile { width: 58px; height: 58px; }
+  [data-table="splendor"] :is(#patrons,.sFront) .nobleCost .gem { font-size: 12px; line-height: 14px; }
   [data-table="splendor"] :is(#seats .wallet .gem, #seats small, .deck small, header #reserved) { font-size: 12px; }
 }
 

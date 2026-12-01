@@ -51,7 +51,7 @@ header #latestMove{display:block;line-height:42px;padding-block:0}#seats .sub{li
  .treasury{order:-1;flex:none}.objectives{flex:1}.personal{max-width:90px}
  #reserved{font-size:11px;padding:3px;margin:0}#save{font-size:9px;margin:0}
  #bank,#patrons{flex-wrap:nowrap;gap:2px;align-items:center}#bank button{min-width:0;min-height:30px;padding:2px}
- #patrons{overflow-x:auto}#patrons>*{flex:none}#patrons .patron{padding:2px;white-space:nowrap}#patrons .gem{padding:1px;font-size:11px}
+ #patrons{overflow-x:auto}#patrons>*{flex:none}:is(#patrons,.sFront) .patron{padding:2px;white-space:nowrap}:is(#patrons,.sFront) .gem{padding:1px;font-size:11px}
  #patrons p{font-size:11px;margin:0}
  #market{grid-column:1;grid-row:2}
  #seats{grid-column:2;grid-row:2;display:grid;grid-auto-rows:minmax(0,1fr);align-content:stretch;gap:3px}
@@ -73,10 +73,10 @@ header #reserved{width:auto;margin:0;white-space:nowrap}
 #bank{gap:4px}
 #bank button{min-width:44px;min-height:44px;padding:2px;border-radius:12px}
 #bank .gem{font-size:15px;padding:2px 4px}
-#patrons .nobleTile{width:50px;height:50px;padding:2px;display:flex;flex-direction:column;justify-content:space-between;align-items:start;white-space:normal}
+:is(#patrons,.sFront) .nobleTile{width:50px;height:50px;padding:2px;display:flex;flex-direction:column;justify-content:space-between;align-items:start;white-space:normal}
 .nobleTile b{font-size:12px;background:#30291dd9;border-radius:3px;padding-inline:3px}
 .nobleCost{display:flex;gap:1px;flex-wrap:wrap}
-#patrons .nobleCost .gem{font:700 10px/12px system-ui;padding:0 1px}
+:is(#patrons,.sFront) .nobleCost .gem{font:700 10px/12px system-ui;padding:0 1px}
 @media(orientation:landscape){
  main{grid-template-columns:minmax(0,1fr) clamp(168px,30vw,380px)}
  main aside{position:relative}
@@ -317,11 +317,11 @@ dialog .picked .g4{box-shadow:inset 0 0 0 1px #00000040,0 2px 0 #a39a85,0 3px 4p
   #bank .gem{width:min(38px,95%);aspect-ratio:1;height:auto}
   #patrons{min-width:0;gap:2px;overflow-x:auto}
   .objectives{container-type:inline-size}
-  html[data-table="splendor"] main #patrons .nobleTile{
+  html[data-table="splendor"] main :is(#patrons,.sFront) .nobleTile{
     --tile:min(50px,calc((100cqi - 8px)/5));width:var(--tile);height:var(--tile);min-height:0;
   }
-  #patrons .nobleTile .nobleCost{display:grid;align-self:stretch;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
-  #patrons .nobleTile .nobleCost .gem{min-width:0;padding:0;text-align:center;font-size:10px;line-height:11px}
+  :is(#patrons,.sFront) .nobleTile .nobleCost{display:grid;align-self:stretch;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px}
+  :is(#patrons,.sFront) .nobleTile .nobleCost .gem{min-width:0;padding:0;text-align:center;font-size:10px;line-height:11px}
   #seats{grid-area:2 / 2;min-height:0;padding-top:0;overflow-y:auto;grid-auto-rows:minmax(47px,1fr)}
   main aside #save{position:static;max-width:none;font-size:10px;line-height:1.1}
 }
@@ -442,3 +442,46 @@ body:has(#modal.withMarket[open]) #market .card{min-height:0;min-width:0}
 #gemTray p{margin:6px 0}
 @keyframes slotIn{from{transform:scale(.6)}}
 @media(prefers-reduced-motion:reduce){#gemTray .slot.full{animation:none}}
+/* Gem picks: the tray docks over the patrons strip; the bank itself is the picker. */
+#gemTray.dock{padding:5px 8px 4px;border-radius:12px;transform-origin:50% 0}
+#gemTray.dock .gemSelection{flex-wrap:nowrap;margin:0;gap:5px}
+#gemTray.dock .slots{gap:4px;margin-right:auto}#gemTray.dock #take{min-width:84px}
+#gemTray.dock .slot{width:36px;height:36px;animation:none}
+#gemTray.dock .gemSelection button:not(.slot){min-height:40px;padding:0 9px}
+#gemTray.dock #trayClose{min-width:40px;min-height:40px;padding:0}
+#gemTray.dock .gemHint{margin:3px 2px 0;font-size:11px;line-height:1.25}
+@media(max-height:500px){#gemTray.dock .slot{width:32px;height:32px}#gemTray.dock .gemSelection button:not(.slot){min-height:36px;padding:0 7px}#gemTray.dock #trayClose{min-width:36px;min-height:36px}}
+body.trayOpen #bank button{transition:opacity .15s,filter .15s,transform .12s}
+body.trayOpen #bank button.nopick{opacity:.36;filter:saturate(.4)}
+body.trayOpen #bank button.picked .gem{box-shadow:0 0 0 2px #ffcb70,0 0 10px #ffcb7099}
+body.trayOpen #bank button:not(.nopick):active{transform:translateY(1px) scale(.94)}
+
+/* Centre stage: a card or patron lifted off the table, turned over with a tap. */
+#stage{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#020e0bbd;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#stage .stageTitle{margin:0;font:700 17px/1.2 system-ui,sans-serif;color:#f3dca6;text-shadow:0 1px 3px #000}
+#stage .stageRow{display:flex;gap:16px;align-items:flex-end;justify-content:center}
+#stage .stageItem{display:flex;flex-direction:column;align-items:center;gap:8px}
+#stage .lift{position:relative;perspective:1200px;transform-origin:0 0;cursor:pointer;container-type:size;outline:none;will-change:transform}
+#stage .lift:focus-visible .sFront,#stage .lift:focus-visible .sBack{outline:3px solid #ffcf74;outline-offset:3px}
+#stage .flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.3,.75,.25,1)}
+#stage .flip.turned{transform:rotateY(180deg)}
+#stage .sFront,#stage .sBack{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;box-shadow:0 20px 34px #000b}
+#stage .sFront>*{pointer-events:none}
+#stage .sFront>.row{display:block}
+#stage .sFront .card{border-width:2px}
+#stage .sBack{transform:rotateY(180deg);display:flex;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#fffaf0,#efe2c0 70%,#e2cf9f);color:#2a1f10;border:2px solid #b59b69;box-shadow:inset 0 0 0 4px #fff9,inset 0 0 0 5px #b59b6966,0 20px 34px #000b}
+#stage .sInfo{margin:auto;padding:4cqh 6cqw;width:100%;display:grid;gap:clamp(4px,3cqh,10px);font-size:clamp(11px,min(6.2cqh,7.5cqw),18px);line-height:1.25}
+#stage .sInfo h3{margin:0 0 2px;font:800 1.15em/1.2 "Noto Serif","Palatino Linotype",Palatino,serif;color:#4a3414;border-bottom:1px solid #b59b6988;padding-bottom:4px}
+#stage .sInfo p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+#stage .sInfo .k{font-weight:700;color:#6b5226;min-width:5.4em}
+#stage .sInfo .v{display:flex;flex-wrap:wrap;gap:3px}
+#stage .sInfo .gem{font-size:.92em;padding:1px 5px;text-shadow:none}
+#stage .sInfo .note{font-size:.85em;color:#8a3346;font-weight:600}
+#stage .sInfo .met{color:#1d6a45}
+#stage .flipHint{font-size:.72em;opacity:.6;text-align:center}
+#stage .stageActions,#stage .itemActions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#stage .stageActions button,#stage .itemActions button{min-height:46px;min-width:96px;padding:0 16px;border-radius:12px;font-weight:700;font-size:16px;box-shadow:0 6px 14px #0008;transition:transform .1s}
+#stage .stageActions button:active:not(:disabled),#stage .itemActions button:active{transform:translateY(1px) scale(.96)}
+#stage .stageHint{font-size:12px;opacity:.68;color:#e9dcb8}
+@media(max-height:500px){#stage{gap:6px;padding-block:6px}#stage .stageActions button,#stage .itemActions button{min-height:40px;font-size:15px}#stage .stageTitle{font-size:15px}#stage .stageHint{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#stage .flip{transition:none}}

@@ -31,7 +31,7 @@ async function touch(p,a){
   const tap=s=>p.locator(s).tap();
   if(a.kind==='take'){
     await tap('[data-bank="'+a.take[0]+'"]');
-    for(const i of a.take.slice(1))await tap('[data-pick="'+i+'"]');
+    for(const i of a.take.slice(1))await tap('[data-bank="'+i+'"]');
     await tap('#take');
   }else{
     if(a.kind==='held')await tap('#reserved');
