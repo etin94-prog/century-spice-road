@@ -2,7 +2,7 @@
 // card in every cepter's book (its face, and the figure a creature stands as), the battle stage, its strikes and
 // props, the walking cepters and the board picture. Then no card, battle or spell stops the table the first time it
 // appears. Fetched files are kept on the device by the service worker (cept-sw.js), so a later visit, even
-// offline, opens at once.
+// offline, opens at once. Faces drawn on a canvas are kept on the device as well (see frames below).
 //
 // On by default on a served page. ?preload=0 turns it off; automated browsers skip the wait unless ?preload=1.
 (function(){
@@ -14,6 +14,50 @@
   if(served&&params.get('sw')!=='0'&&'serviceWorker' in navigator){
     addEventListener('load',()=>{navigator.serviceWorker.register('cept-sw.js',{scope:'./cept.html'}).catch(()=>{});});
   }
+
+  // Card faces drawn on a canvas (cards without a picture file, as in the modern editions) are kept on the device too,
+  // so a later match shows them at once instead of drawing them again. A stored face is known by the drawing code,
+  // the edition and the card's printed values, so a changed card or a changed frame is drawn afresh.
+  const frames=(()=>{
+    const off=!served||params.get('frames')==='0'||typeof indexedDB==='undefined';
+    let db=null,stamp='';const waiting=new Map(),LIMIT=1500;
+    const open=()=>db||(db=new Promise((ok,no)=>{const q=indexedDB.open('cept-frames',1);
+      q.onupgradeneeded=()=>{const store=q.result.createObjectStore('faces');store.createIndex('at','at');};
+      q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);}).catch(()=>null));
+    const hash=text=>{let h=5381;for(let i=0;i<text.length;i++)h=(h*33^text.charCodeAt(i))>>>0;return h.toString(36);};
+    const version=()=>stamp||(stamp=hash(String(window.cardFrame)+String(window.CepterCardPaint?.paint)+'1'));
+    const keyOf=cacheKey=>{
+      const id=parseInt(cacheKey,10),card=Cepter.cards[id];if(!card)return null;
+      const printed=[card.name,card.kind,card.element,card.st,card.hp,card.cost,card.catalog?.rarity,card.catalog?.category,Cepter.combo.key(card)].join('|');
+      return version()+'|'+Cepter.edition+'|'+cacheKey+'|'+printed;
+    };
+    let flushTimer=0;
+    const flush=async()=>{
+      flushTimer=0;const base=await open();if(!base||!waiting.size)return;
+      const list=[...waiting];waiting.clear();
+      const tx=base.transaction('faces','readwrite'),store=tx.objectStore('faces'),at=Date.now();
+      for(const [key,src] of list)store.put({src,at},key);
+      // The oldest faces make room once the store grows past its limit.
+      const count=store.count();count.onsuccess=()=>{let extra=count.result-LIMIT;if(extra<=0)return;
+        store.index('at').openCursor().onsuccess=e=>{const cursor=e.target.result;if(!cursor||extra--<=0)return;cursor.delete();cursor.continue();};};
+    };
+    return {
+      keep(cacheKey){
+        if(off)return;const key=keyOf(cacheKey),src=cardFrameCache.get(cacheKey);if(!key||!src)return;
+        waiting.set(key,src);if(!flushTimer)flushTimer=setTimeout(flush,1500);
+      },
+      // Puts the stored faces of these cards back before the match asks for them.
+      async restore(ids){
+        if(off||typeof cardFrameCache==='undefined')return 0;const base=await open();if(!base)return 0;
+        const wanted=[];for(const id of ids)for(const style of ['',':painted',':miniature']){const cacheKey=id+style;if(!cardFrameCache.has(cacheKey)){const key=keyOf(cacheKey);if(key)wanted.push([cacheKey,key]);}}
+        return new Promise(ok=>{let found=0;const tx=base.transaction('faces','readonly'),store=tx.objectStore('faces');
+          for(const [cacheKey,key] of wanted){const q=store.get(key);q.onsuccess=()=>{if(q.result?.src&&!cardFrameCache.has(cacheKey)){cardFrameCache.set(cacheKey,q.result.src);found++;}};}
+          tx.oncomplete=()=>ok(found);tx.onerror=tx.onabort=()=>ok(found);});
+      },
+      stored:async()=>{const base=await open();if(!base)return 0;return new Promise(ok=>{const q=base.transaction('faces').objectStore('faces').count();q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(0);});}
+    };
+  })();
+  window.keepCardFrame=cacheKey=>frames.keep(cacheKey);
 
   const prepared=new WeakSet();
   const pictures=new Set();
@@ -65,7 +109,7 @@
     }
     for(const src of battlePictures())list.push(picture(src));
     game.players.forEach((_,i)=>list.push(picture('art/cept-walk-'+i+'.webp')));
-    return list.sort((a,b)=>b.first-a.first);
+    list.sort((a,b)=>b.first-a.first);list.cards=[...cards];return list;
   };
   // Whether every file is already kept on the device (the service worker's picture store, see cept-sw.js).
   const onDevice=async files=>{
@@ -88,7 +132,7 @@
     if(!wanted||!game||prepared.has(game)||game.phase==='over')return false;
     prepared.add(game);
     const began=performance.now(),all=jobs(game);let total=all.length,done=0,box=null,finished=false,background=Promise.resolve();
-    last={quick:null,ms:null,jobs:all.length,idle:null};
+    last={quick:null,ms:null,jobs:all.length,restored:0,idle:null};
     const paint=()=>{if(!box)return;box.querySelector('em').style.width=Math.round(done/total*100)+'%';box.querySelector('small').textContent=done+' / '+total;};
     const finish=()=>{if(finished)return;finished=true;clearTimeout(showTimer);clearTimeout(skipTimer);clearTimeout(limit);box?.remove();last.ms=Math.round(performance.now()-began);go();};
     // A quick load never shows the screen at all.
@@ -96,7 +140,8 @@
     const skipTimer=setTimeout(()=>{box?.querySelector('button')?.removeAttribute('hidden');},2500);
     const limit=setTimeout(finish,25000);
     const portraits=()=>typeof cardPortraits==='undefined'?null:Promise.race([Promise.all([...cardPortraits.values()]),new Promise(ok=>setTimeout(ok,4000))]);
-    onDevice(all.flatMap(job=>job.files())).catch(()=>false).then(quick=>{
+    const restored=Promise.race([frames.restore(all.cards).catch(()=>0),new Promise(ok=>setTimeout(()=>ok(0),1500))]);
+    restored.then(found=>{last.restored=found;return onDevice(all.flatMap(job=>job.files()));}).catch(()=>false).then(quick=>{
       last.quick=quick;
       const now=quick?all.filter(job=>job.first):all,later=quick?all.filter(job=>!job.first):[];
       total=now.length;paint();
@@ -108,5 +153,5 @@
     }).catch(finish);
     return true;
   };
-  window.ceptPreload={wanted,jobs:game=>jobs(game).length,get last(){return last;}};
+  window.ceptPreload={wanted,jobs:game=>jobs(game).length,storedFrames:()=>frames.stored(),get last(){return last;}};
 })();

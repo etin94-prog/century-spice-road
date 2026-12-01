@@ -55,6 +55,28 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       console.log('the preparing screen counts its '+screen.jobs+' files, the hand opens drawn, a second visit and an offline visit use the device');
       await context.close();
     }
+    // An edition whose faces are drawn (no picture files) keeps the drawn faces on the device: the next match puts
+    // them back instead of drawing them again, and a card whose printed values changed is drawn afresh.
+    {
+      const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      await context.addInitScript(()=>{addEventListener('DOMContentLoaded',()=>{const draw=window.cardFrame;window.drawnFaces=0;window.cardFrame=function(id,...rest){const before=cardFrameCache.size;const src=draw.call(this,id,...rest);if(cardFrameCache.size>before)drawnFaces++;return src;};});});
+      const visit=async before=>{const page=await context.newPage();page.on('dialog',d=>d.accept());const errors=[];page.on('pageerror',e=>errors.push(e.message));
+        await page.goto(base+'?preload=1&edition=revolt');if(before)await page.evaluate(before);await page.locator('#config .match-start .primary').tap();
+        assert.ok(await waitShown(page),'the match opens');
+        const seen=await page.evaluate(async()=>({drawn:drawnFaces,restored:ceptPreload.last.restored,faces:Object.fromEntries([...cardFrameCache].slice(0,6))}));
+        await page.evaluate(()=>ceptPreload.last.idle);await page.waitForTimeout(1800);
+        seen.stored=await page.evaluate(()=>ceptPreload.storedFrames());seen.after=await page.evaluate(()=>drawnFaces);
+        assert.deepEqual(errors,[]);await page.close();return seen;};
+      const first=await visit();
+      assert.ok(first.drawn>=10&&first.restored===0&&first.stored>=first.drawn,'the first match draws its faces and keeps them '+JSON.stringify({drawn:first.drawn,stored:first.stored}));
+      const second=await visit();
+      assert.ok(second.restored>=first.drawn&&second.after===0,'the next match puts the kept faces back and draws none '+JSON.stringify({restored:second.restored,drawn:second.after}));
+      for(const [key,src] of Object.entries(first.faces))if(key in second.faces)assert.equal(second.faces[key],src,'a kept face is the face that was drawn ('+key+')');
+      const changed=await visit(()=>{for(const card of Cepter.cards)if(card)card.cost+=1;});
+      assert.ok(changed.restored===0&&changed.drawn>=10,'cards with new printed values are drawn afresh '+JSON.stringify({restored:changed.restored,drawn:changed.drawn}));
+      console.log('an edition of drawn faces keeps '+first.stored+' of them, and the next match draws none of '+second.restored+' again');
+      await context.close();
+    }
     // A slow network: the screen can be skipped, and the match opens at once.
     {
       const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'block'});

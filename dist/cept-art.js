@@ -165,7 +165,10 @@ function cardFrame(id,appearance,painting,miniature){
   text(name,160,y+h+29,27,w-12,'#fff4dc');
   text(stats||type,160,361,23,w,trim);
   text(card.cost+' G',160,384,19,w,'#fff4dc');
-  const src=canvas.toDataURL('image/jpeg',.84);cardFrameCache.set(cacheKey,src);return src;
+  const src=canvas.toDataURL('image/jpeg',.84);cardFrameCache.set(cacheKey,src);
+  // A served page keeps the drawn face on the device for the next match (cept-preload.js).
+  if(typeof keepCardFrame==='function')keepCardFrame(cacheKey);
+  return src;
 }
 const cardArtKey=card=>Cepter.combo.key(card)||card.name;
 // A plain face of the card's colour stands in while its picture waits to be drawn.
