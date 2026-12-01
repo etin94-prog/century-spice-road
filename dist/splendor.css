@@ -421,3 +421,24 @@ body:has(#modal.withMarket[open]) #market .card{min-height:0;min-width:0}
   body.orient:has(#modal.withMarket[open]) #market .face .gem{min-width:15px;height:16px;padding:0 1px;font-size:10px}
   body.orient:has(#modal.withMarket[open]) #market .ability{font-size:10px;line-height:1.1;padding:0}
 }
+/* Gem tray: opens beside the gem row so the table never re-lays out */
+#gemTray{position:fixed;z-index:40;box-sizing:border-box;max-height:calc(100dvh - 12px);overflow:auto;padding:6px 10px 8px;color:#f5efda;background:linear-gradient(160deg,#1d4740,#122d29);border:1px solid #d1b27a;border-radius:16px;box-shadow:0 14px 30px #000b,inset 0 1px #fff2c22e;transform-origin:50% 100%}
+#gemTray[hidden]{display:none}
+#gemTray .trayHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#gemTray h2{margin:0;font-size:16px}
+#gemTray #trayClose{min-width:44px;min-height:36px;border-radius:10px}
+#gemTray .gemHint{margin:0 0 4px;font-size:12px;opacity:.85}
+#gemTray .gemOptions{display:grid;grid-template-columns:repeat(5,minmax(34px,1fr));gap:3px}
+#gemTray .gemOptions button{min-height:46px;min-width:0}
+#gemTray .gemOptions button:disabled{opacity:.35}
+#gemTray .gemInventory{width:100%;font-size:12px;margin:6px 0 2px}
+#gemTray .gemSelection{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+#gemTray .slots{display:flex;gap:6px;margin-right:auto}
+#gemTray .slot{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:2px dashed #e8d3a07a;background:#0a1f1c80;padding:0;min-height:0}
+#gemTray .slot.full{border:2px solid #ffcb70;background:#0a1f1c;animation:slotIn .16s ease-out}
+#gemTray .gemSelection button:not(.slot){min-height:44px;padding:0 10px;border-radius:10px;white-space:nowrap;flex:none}
+@media(max-height:500px){#gemTray .slot{width:32px;height:32px}#gemTray .slots{gap:4px}#gemTray .gemSelection button:not(.slot){padding:0 8px}#gemTray .gemOptions button{min-height:44px}#gemTray .gemInventory{margin:3px 0 0}}
+#gemTray .choices:not(.gemOptions){display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#gemTray p{margin:6px 0}
+@keyframes slotIn{from{transform:scale(.6)}}
+@media(prefers-reduced-motion:reduce){#gemTray .slot.full{animation:none}}

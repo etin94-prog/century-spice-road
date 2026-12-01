@@ -7,14 +7,15 @@ async function perform(p,a){
   if(a.kind==='take'){
     await tap('[data-bank="'+a.take[0]+'"]');
     const visible=await p.evaluate(()=>{
-      const picker=document.querySelector('#modal').getBoundingClientRect();
+      // The gem picker is a tray in free felt beside or below the market; the market keeps its layout.
+      const picker=(document.querySelector('#gemTray:not([hidden])')||document.querySelector('#modal')).getBoundingClientRect();
       const viewport=document.documentElement;
       return [...document.querySelectorAll('#market .row')].every(row=>
         [...row.querySelectorAll('.card, .cost .gem')].every(element=>{
           const box=element.getBoundingClientRect();
           const onScreen=box.width>0&&box.height>0&&box.left>=-1&&box.top>=-1&&
             box.right<=viewport.clientWidth+1&&box.bottom<=viewport.clientHeight+1;
-          return onScreen&&(box.right<=picker.left||box.bottom<=picker.top);
+          return onScreen&&(box.right<=picker.left||box.bottom<=picker.top||box.left>=picker.right||box.top>=picker.bottom);
         })
       );
     });
@@ -38,7 +39,7 @@ async function perform(p,a){
     await tap('[data-'+field+'="'+a.i+'"]');
     await tap(a.kind==='reserve'?'#reserve':'#buy');
   }
-  if(await p.locator('#modal[open] #confirm').count()){
+  if(await p.locator('#modal[open] #confirm, #gemTray:not([hidden]) #confirm').count()){
     for(let i=0;i<6;i++)for(let n=0;n<(a.drop?.[i]||0);n++)await tap('[data-drop="'+i+'"]');
     if(await p.locator('[data-noble]').count())await p.locator('[data-noble]').first().tap();
     await tap('#confirm');

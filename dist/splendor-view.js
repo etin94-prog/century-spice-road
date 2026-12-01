@@ -8,16 +8,50 @@ const chips=vs=>vs.map((v,i)=>v?gem(i,v):'').join(' ');
 let g=newGame(),timer,flightActor=null,flight=null,flightTimer;
 const movingTokens=new Set();
 function modal(title,body,withMarket=false){
+  if(withMarket){tray(title,body);return;}
   if(!online)stopAI();
+  closeTray();
   const dialog=el('modal');
   dialog.classList.toggle('withMarket',withMarket);
   el('title').textContent=title;
   el('body').innerHTML=body;
   if(!dialog.open)dialog.showModal();
 }
-function close(){el('modal').close();}
+function close(){const shown=trayOpen();closeTray();if(el('modal').open)el('modal').close();else if(shown)schedule();}
+// Choices about gems open as a tray beside the gem row; the table keeps its layout.
+let taking=null;
+const trayOpen=()=>!!el('gemTray')&&!el('gemTray').hidden;
+function closeTray(){const t=el('gemTray');if(t){t.hidden=true;t.innerHTML='';}taking=null;document.body.classList.remove('trayOpen');}
+function tray(title,body){
+  if(!online)stopAI();
+  if(el('modal').open){el('modal').onclose=null;el('modal').close();el('modal').onclose=schedule;}
+  el('body').innerHTML='';
+  let t=el('gemTray');const fresh=!trayOpen();
+  if(!t){t=document.createElement('section');t.id='gemTray';t.hidden=true;document.body.append(t);}
+  t.setAttribute('role','dialog');t.setAttribute('aria-label',title);
+  t.innerHTML='<div class="trayHead"><h2>'+title+'</h2><button id="trayClose" aria-label="닫기">×</button></div>'+body;
+  t.hidden=false;document.body.classList.add('trayOpen');el('trayClose').onclick=close;
+  placeTray(t);
+  if(fresh&&!matchMedia('(prefers-reduced-motion: reduce)').matches)t.animate([{opacity:0,transform:'translateY(10px) scale(.97)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'});
+}
+// The tray takes free felt beside, below or above the market, nearest the gem row, so every card stays in view.
+function placeTray(t){
+  const m=el('market').getBoundingClientRect(),b=el('bank').getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  const spots=[{x:m.right+6,y:6,w:W-m.right-12,h:H-12},{x:6,y:m.bottom+6,w:W-12,h:H-m.bottom-12},{x:6,y:6,w:W-12,h:m.top-12}].filter(r=>r.w>=200&&r.h>=120);
+  let best=null;
+  for(const r of spots){t.style.maxHeight='';t.style.width=Math.min(r.w,440)+'px';const h=t.offsetHeight;
+    const fit=h<=r.h,score=(fit?0:1e6)+(fit?Math.hypot(r.x+r.w/2-(b.left+b.width/2),r.y+r.h/2-(b.top+b.height/2)):-r.w*r.h);
+    if(!best||score<best.score)best={r,score,h,fit};}
+  if(!best){t.style.width=Math.min(W-12,440)+'px';t.style.left='6px';t.style.top='6px';return;}
+  const {r}=best,w=Math.min(r.w,440),h=Math.min(best.h,r.h);t.style.width=w+'px';if(!best.fit)t.style.maxHeight=r.h+'px';
+  t.style.left=Math.max(r.x,Math.min(r.x+r.w-w,b.left+b.width/2-w/2))+'px';
+  t.style.top=Math.max(r.y,Math.min(r.y+r.h-h,b.top+b.height/2-h/2))+'px';
+}
+// A tap outside the tray (and outside the gem row) puts it away.
+document.addEventListener('pointerdown',e=>{if(trayOpen()&&!e.target.closest('#gemTray,#bank'))close();},true);
+addEventListener('resize',()=>{if(trayOpen())closeTray();});
 function stopAI(){clearTimeout(timer);}
-function schedule(){stopAI();if(online){scheduleRoomAI();return;}if(!g.over&&g.turn&&flightActor===null&&!el('modal').open)timer=setTimeout(()=>advance(chooseMove(g)),pace(650));}
+function schedule(){stopAI();if(online){scheduleRoomAI();return;}if(!g.over&&g.turn&&flightActor===null&&!el('modal').open&&!trayOpen())timer=setTimeout(()=>advance(chooseMove(g)),pace(650));}
 const soloKey='splendor-solo-v1';
 let saveStatus='새 대국';
 function save(){
@@ -82,7 +116,7 @@ function render(){
   el('latestMove').textContent=g.log.length?name(g.log[0].actor)+' · '+g.log[0].msg:'대국 기록';
   if(!online)el('save').textContent=saveStatus;
   bind('card',id=>cardMenu(id,false));bind('seat',inventory);bind('deck',t=>{if(!myTurn())refuse(turnNote());else if(!g.decks[t].length)refuse('덱이 비었습니다.');else prepare({kind:'blind',i:t});});
-  bind('bank',i=>{if(myTurn())takeMenu(i<5&&g.bank[i]?[i]:[]);else refuse(turnNote());});
+  bind('bank',i=>{if(!myTurn()){refuse(turnNote());return;}if(taking&&trayOpen()){if(takeMenu.can?.(i))takeMenu([...taking,i]);else refuse(i>4?'황금은 예약할 때만 받습니다.':'그 보석은 더 고를 수 없습니다.');return;}takeMenu(i<5&&g.bank[i]?[i]:[]);});
 }
 function inventory(i){
   const p=g.players[i];modal(name(i)+' · '+score(p)+'점','<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p><p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div><h2>예약 '+p.held.length+'장</h2>'+(i===mySeat()?'<div class="cards">'+p.held.map(id=>card(id,'held')).join('')+'</div>':''));
@@ -120,10 +154,13 @@ function takeMenu(selected){
     const available=options.some(option=>fits([...selected,i],option));
     return '<button data-pick="'+i+'" aria-label="'+gemNames[i]+' · 은행 '+stock+'개" '+(available?'':'disabled')+'>'+gem(i,stock)+'</button>';
   }).join('');
-  modal('보석 가져오기','<div class="gemOrder"><p class="gemHint">다른 색 3개 · 같은 색은 4개 이상일 때 2개</p>'+
+  takeMenu.can=i=>i<5&&options.some(option=>fits([...selected,i],option));
+  const slots=[0,1,2].map(k=>selected[k]!=null?'<button class="slot full" data-unpick="'+k+'" aria-label="'+gemNames[selected[k]]+' 빼기">'+gem(selected[k])+'</button>':'<span class="slot" aria-hidden="true"></span>').join('');
+  tray('보석 가져오기','<div class="gemOrder"><p class="gemHint">다른 색 3개 · 같은 색은 4개 이상일 때 2개</p>'+
     '<div class="choices gemOptions">'+buttons+'</div>'+gemInventory(g.players[mySeat()])+
-    '<p class="gemSelection" role="status">선택 <span class="picked">'+(selected.map(i=>gem(i)).join(' ')||'없음')+'</span></p>'+
-    '<div class="gemActions"><button id="reset">다시 선택</button><button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button></div></div>',true);
+    '<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
+    '<button id="reset">비우기</button><button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button></div></div>');
+  taking=selected;bind('unpick',k=>takeMenu(selected.filter((_,j)=>j!==k)));
   bind('pick',i=>takeMenu([...selected,i]));el('reset').onclick=()=>takeMenu([]);el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
 }
 // Say why a tap did nothing instead of failing silently; the line returns to the turn status.
@@ -184,7 +221,7 @@ function advance(a,remote=false,sub=false){
   if(!apply(g,a))return;
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
-  if(online&&el('modal').open)close();
+  if(online&&(el('modal').open||trayOpen()))close();
   stopAI();clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
   flightActor=actor;
