@@ -14,7 +14,7 @@
 
 ## 방송판과 차이가 큰 종목
 
-05 기억 포커는 두 위치에 놓인 숫자를 기억하는 소형 게임이다. 방송에서는 16장 위치를 기억한 뒤 공유 카드를 포함해 포커 조합을 만든다. 06 방정식 포커는 공통 숫자와 연산 하나로 공개 표적에 접근하는 게임이다. 시즌 1의 수식 하이로우는 식을 만들어 20 또는 1에 접근하고 하이·로우·스윙을 선언한다. 두 앱 모두 규칙창에 모바일 변형을 표시한다. [기억 포커 대조](https://hanpanhae.kr/games/mempoker/) · [수식 하이로우 대조](https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low)
+05는 16장 암기와 공용 3장, 개인 위치 두 개의 5장 족보를 비교한다. 06은 숫자 네 장으로 하이·로우·스윙 수식을 구성한다. 두 게임은 2인 7회전 고정 1칩이며 06은 특수 연산 카드와 중간 베팅을 생략한다. [기억 포커 대조](https://hanpanhae.kr/games/mempoker/) · [수식 하이로우 대조](https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low)
 
 ## 검증 범위
 

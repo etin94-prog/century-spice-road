@@ -1,4 +1,5 @@
 import {range,pick,shuffle,action,scored} from './second-catalog.js';
+import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js';
 const tileColour=n=>n%2?'백':'흑';
 const card=()=>1+Math.floor(Math.random()*10);
 const bestPair=h=>(h[0]===h[1]?1000:0)+Math.max(...h)*11+Math.min(...h);
@@ -18,12 +19,13 @@ export function setupCards(s){
 function deal(s){
  s.phase='choose';s.cards=range(4).map(card);s.target=4+Math.floor(Math.random()*18);s.common=card();s.side=Math.random()<.5?0:1;
  if(s.id===4){s.faceRules=true;s.showBack=false;s.faceChoice=null;for(let i=0;i<2;i++)s.cards[i+2]=2*Math.floor(Math.random()*5)+(s.cards[i]%2?2:1);}
- if(s.id===5)s.phase='memorize';
+ if(s.id===5||s.id===6)dealDuel(s);
  if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
  if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:Math.random()*3+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
  if(s.id===9){s.leader??=Math.random()<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1]);}}
 }
 export function cardScene(s){
+ if(s.memory||s.equation)return duelScene(s);
  const [a,b,c,d]=s.cards,id=s.id,reveal=s.phase==='reveal',face=(name,value)=>({name,value:String(value)});
  if(id===3)return [face('내 이마',reveal?a:'?'),face('상대 이마',b)];
  if(id===4&&s.faceRules)return [face('내 앞면',a),face('내 뒷면',c),face('상대 앞면',b),face('상대 뒷면',reveal&&s.showBack?d:'?')];
@@ -40,6 +42,7 @@ export function cardScene(s){
 export function cardMoves(s){
  if(s.phase==='reveal')return [action('next',s.round===rounds(s.id)?'최종 결과':'다음 라운드')];
  if(s.phase==='memorize')return [action('hide','기억했어요 · 덮기')];
+ if(s.memory||s.equation)return duelMoves(s);
  if(s.id===4&&s.faceRules&&s.faceChoice==null)return ['앞면','뒷면','양면'].map((label,i)=>action(i,label));
  if(s.id===13)return s.hands[0].flatMap(v=>platforms.map(t=>action(v+'/'+t,v+' · '+t)));
  if(s.id>=9)return s.hands[0].map(i=>action(i,s.id===9?i:i+1));
@@ -49,6 +52,7 @@ export function cardMoves(s){
 export function playCards(s,m){
  if(s.phase==='reveal'){if(s.round===rounds(s.id)){scored(s);return;}s.round++;deal(s);s.note='';return;}
  if(s.phase==='memorize'){s.phase='choose';return;}
+ if(s.memory||s.equation){playDuel(s,m.key);return;}
  const id=s.id,v=Number(m.key);let [a,b,c,d]=s.cards;let delta=0,detail='';
  if(id===4&&s.faceRules){
  if(s.faceChoice==null){s.faceChoice=v;return;}

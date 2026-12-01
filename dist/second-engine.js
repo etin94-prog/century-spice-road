@@ -1,3 +1,4 @@
+import {duelInstruction} from './second-poker-duels.js';
 import {wallInfluence} from './second-strategy.js';
 import {catalog,range,pick} from './second-catalog.js';
 import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js';
@@ -29,7 +30,7 @@ export function faces(s){const id=s.id;if(id<=2)return range(49).map(i=>{let p=s
  return (s.b||[]).map((v,i)=>({text:id>=33?puzzleFace(s,i):v,cls:(id===43?'set'+Math.floor(v/9):id===30?'side'+s.owners[i]:id>=33?'':v==='●'?'side0':v==='◆'?'side1':'')+(s.fixed?.includes(i)?' fixed':'')+(id===27?' sub'+Math.floor(i/9):'')}));
 }
 export function instruction(s,depth){
- if(s.end)return s.end;if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===4&&s.faceRules&&s.faceChoice==null?'승부할 카드 면을 고르세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':'포기하거나 승부를 거세요';
+ if(s.end)return s.end;if((s.memory||s.equation)&&s.phase!=="reveal")return duelInstruction(s);if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===4&&s.faceRules&&s.faceChoice==null?'승부할 카드 면을 고르세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':'포기하거나 승부를 거세요';
  if(s.id<=2)return s.setup<4?'빈칸에 말을 배치하세요':['움직일 말을 고르세요','도착 칸을 고르세요','세울 벽의 방향을 고르세요'][depth];
  if(s.id===32)return ['이동할 말을 고르세요','도착 칸을 고르세요','화살을 놓을 칸을 고르세요'][depth];
  if(s.id===43)return (depth+1)+'번째 타일을 고르세요';

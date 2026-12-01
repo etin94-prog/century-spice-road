@@ -25,6 +25,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id){l
 state??=fresh();
 if(id===9){const redact=t=>t.replace(/상대 (\d+)(?= ·)/g,(_,n)=>'상대 '+(Number(n)%2?'백':'흑'));state.note=redact(state.note);for(const item of state.ledger||[])item.note=redact(item.note);}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({state,history:history.slice(-20)}));}catch{}};
+if(state.memory&&state.phase==='memorize')save();
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
@@ -74,12 +75,13 @@ function paint(){
  $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue('chip');paint();}}
- if(isCard(id)){area.className='cards'+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
+ if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
  const chooseFace=id===4&&s.faceRules&&s.faceChoice==null&&i<2&&!s.end&&s.phase==='choose';
- const tile=chooseFace?btn('',()=>choose(String(i))):document.createElement('div');
+ const selectable=c.key&&choices.has(c.key);
+ const tile=selectable?btn('',()=>choose(c.key)):chooseFace?btn('',()=>choose(String(i))):document.createElement('div');
  if(chooseFace)tile.setAttribute('aria-label',c.name+'에 베팅');
- tile.className='playing'+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
- const num=Number(c.value);if(num>=1&&num<=10&&id<=8){
+ tile.className='playing'+(selectable?' legal':'')+(c.red?' red-suit':'')+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
+ const num=Number(c.value);if(num>=1&&num<=10&&id<=8&&!s.equation){
  const pips=block(tile,'span','');pips.className='pips';pips.setAttribute('aria-hidden','true');
  for(let i=0;i<num;i++)block(pips,'i','');
  }
@@ -111,6 +113,15 @@ function paint(){
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
  $('#undo').hidden=!solo||!history.length;$('#surface').setAttribute('aria-label',game.name+' 게임판');
+ if(s.memory&&s.phase==='memorize'){
+  function countdown(){
+   const seconds=Math.ceil((s.memory.deadline-Date.now())/1000);
+   if(seconds<=0){act(all.find(m=>m.key==='hide'));return;}
+   $('#hint').textContent=seconds+'초 뒤 카드가 뒤집힙니다';
+   timer=setTimeout(countdown,Math.min(1000,s.memory.deadline-Date.now()));
+  }
+  countdown();
+ }
  if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all);if(m)act(m);}},480);}
 }
 function restart(){state=fresh();history=[];prefix=[];save();paint();}
@@ -120,7 +131,7 @@ document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=
 $('#type').textContent=game.group+'　/　'+(solo?'솔로':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;
 $('#origin').textContent=id<=2?'데블스 플랜 시즌 '+(id+1)+' · 1대1 결승 규칙':id<=9||id===11||id===13||id===43?'심리·추리 서바이벌에서 착안한 모바일 변형':'모바일 테이블 규칙';
 const source=id<=2?(id===1?'https://www.puzzlthink.com/ko/survival-games/devils-plan-2/wallgo':'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/wallgo-2'):id===4||id===9||id===43?'https://www.youtube.com/watch?v=uU-m1XivK44':id===5?'https://www.netflix.com/title/81653386':null;
-const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',6:'https://www.netflix.com/tudum/articles/the-devils-plan-release-date-news',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
+const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',5:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/either-or',6:'https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
 if(reference){const a=document.createElement('a');a.href=reference;a.target='_blank';a.rel='noopener';a.textContent=id<=2?'대조한 방송 규칙':'참고한 방송';$('#origin').append(' · ',a);}
 $('#rules').onclick=()=>$('#help').showModal();$('#reset').onclick=()=>$('#confirm').showModal();$('#yes').onclick=()=>{$('#confirm').close();restart();};paint();
 }
