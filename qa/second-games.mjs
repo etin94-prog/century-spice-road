@@ -25,3 +25,8 @@ assert.equal(dailyRecord({id:42,end:'종료',score:[12]},9),12);
 assert.equal(dailyRecord({id:35,end:'성공',steps:13},10),10);
 const heaps=newGame(17);heaps.heaps=[3,4];const choice=computer(heaps,legal(heaps));move(heaps,choice);
 const {wythoffRank}=await import('../dist/second-strategy.js');assert.equal(wythoffRank(heaps.heaps),4);
+
+const {cardScene}=await import('../dist/second-cards.js');
+const colour=newGame(9);colour.cpuBid=7;play(colour,'8');assert.equal(colour.leader,0);assert.equal(cardScene(colour)[0].value,'백');assert(!colour.note.includes('상대 7'));
+const face=newGame(4);assert.notEqual(face.cards[0]%2,face.cards[2]%2);assert.notEqual(face.cards[1]%2,face.cards[3]%2);
+face.cards=[9,2,4,7];play(face,'1');play(face,'1');assert.equal(face.score[0],8);assert.equal(cardScene(face)[3].value,'7');

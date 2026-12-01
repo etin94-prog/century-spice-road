@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const root=path.join(__dirname,'../dist');
-const types={js:'text/javascript',css:'text/css',html:'text/html; charset=utf-8',json:'application/json',webp:'image/webp',svg:'image/svg+xml',jpg:'image/jpeg',png:'image/png',mp3:'audio/mpeg'};
+const types={js:'text/javascript',css:'text/css',html:'text/html; charset=utf-8',json:'application/json',webp:'image/webp',svg:'image/svg+xml',jpg:'image/jpeg',png:'image/png',mp3:'audio/mpeg',mp4:'video/mp4'};
 http.createServer((req,res)=>{
   const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
   if(!/^(?:(?:(?:art\/(?:[\w-]+\/)*|audio\/))?[\w-][\w.-]*|battle-scripts\/cept-(?:edition-battle-router|battle-script-(?:saturn|ps1|dc|ps2|saga|2012|revolt|begins))\.js)$/.test(file)){res.writeHead(404).end();return;}

@@ -23,11 +23,18 @@ $('#zoom').onclick=()=>{zoomed=!zoomed;try{localStorage.setItem('second-zoom-'+i
 let state,history=[],prefix=[],timer=null;
 try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id){legal(saved.state);state=saved.state;history=saved.history||[];}}catch{}
 state??=fresh();
+if(id===9){const redact=t=>t.replace(/상대 (\d+)(?= ·)/g,(_,n)=>'상대 '+(Number(n)%2?'백':'흑'));state.note=redact(state.note);for(const item of state.ledger||[])item.note=redact(item.note);}
 const save=()=>{try{localStorage.setItem(key,JSON.stringify({state,history:history.slice(-20)}));}catch{}};
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
 function act(m){if(solo)history.push(structuredClone(state));history=history.slice(-20);const actor=state.turn;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const sites=Array.from(document.querySelectorAll('#surface .cell'));
+ const bounds=i=>sites[i]?.getBoundingClientRect();
+ const source=Number(m.key.split('/')[0].slice(1)),from=/^c\d+/.test(m.key)?bounds(source):null;
+ const hole=id===35?state.b.indexOf(0):id===37?state.b.indexOf(''):null;
+ const oldLights=id===40?state.b.slice():null;
  const cells=m.key.split('/').filter(k=>/^c\d+$/.test(k)).map(k=>Number(k.slice(1)));
  move(state,m);
  if(isCard(id)&&state.phase==='reveal'&&!state.end){
@@ -39,7 +46,19 @@ function act(m){if(solo)history.push(structuredClone(state));history=history.sli
  state.lastMove={actor,cells,label};animateMove=true;
  }
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
- prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(isCard(id)?'slide':'peg');paint();}
+ prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else cue(isCard(id)?'slide':'peg');paint();
+ if(!reduced&&solo){
+ const parts=m.key.split('/'),target=[34,36].includes(id)?Number(parts[1]?.slice(1)):id===33?source:hole;
+ const targetCell=target==null?null:document.querySelectorAll('#surface .cell')[target];
+ const moving=targetCell?.querySelector('.sculpt,.ring')||targetCell;
+ if(moving&&from&&id!==33){
+ const to=targetCell.getBoundingClientRect(),dx=from.x-to.x,dy=from.y-to.y;
+ const rotated=document.documentElement.classList.contains('card-landscape')&&matchMedia('(orientation: portrait)').matches;
+ moving.animate([{transform:'translate('+(rotated?dy:dx)+'px,'+(rotated?-dx:dy)+'px)'},{transform:'translate(0,0)'}],{duration:240,easing:'ease-out',composite:'add'});
+ }
+ if(oldLights)document.querySelectorAll('#surface .cell').forEach((cell,i)=>{if(oldLights[i]!==state.b[i])cell.animate([{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:270});});
+ }
+}
 function paint(){
  clearTimeout(timer);const s=state,cpu=!solo&&!isCard(id)&&s.turn===1&&!s.end;
  const all=legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
@@ -55,11 +74,19 @@ function paint(){
  $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue('chip');paint();}}
- if(isCard(id)){area.className='cards';for(const c of cardScene(s)){const tile=document.createElement('div');tile.className='playing'+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
+ if(isCard(id)){area.className='cards'+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
+ const chooseFace=id===4&&s.faceRules&&s.faceChoice==null&&i<2&&!s.end&&s.phase==='choose';
+ const tile=chooseFace?btn('',()=>choose(String(i))):document.createElement('div');
+ if(chooseFace)tile.setAttribute('aria-label',c.name+'에 베팅');
+ tile.className='playing'+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
  const num=Number(c.value);if(num>=1&&num<=10&&id<=8){
  const pips=block(tile,'span','');pips.className='pips';pips.setAttribute('aria-hidden','true');
  for(let i=0;i<num;i++)block(pips,'i','');
- }area.append(tile);}}
+ }
+ if(id===4&&s.faceRules&&s.faceChoice!=null&&i<2&&(s.faceChoice===i||s.faceChoice===2)){
+ const chip=block(tile,'i','');chip.className='wager-chip';chip.setAttribute('aria-label','베팅한 면');
+ }
+ area.append(tile);}}
  else if(s.heaps){area.className='heaps';s.heaps.forEach((h,i)=>{const heap=document.createElement('div');block(heap,'small',(i+1)+'더미 · '+h);block(heap,'strong','●'.repeat(h)||'—');area.append(heap);});}
  else{const pieces=faces(s);area.className=pieces.length?'board g'+id:'instrument';area.style.setProperty('--n',s.n||3);area.style.setProperty('--rows',Math.ceil(pieces.length/(s.n||3))||1);
  pieces.forEach((v,i)=>{const token='c'+i, active=!cpu&&!s.end&&choices.has(token), selected=prefix.includes(token);
@@ -80,6 +107,7 @@ function paint(){
  }
  }
  if(!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;controls.append(btn(id===41?m.label+' '+['●','▲','◆','✦'][Number(token)]:m.key.includes('/')?token:m.label,()=>choose(token)));}
+ if(id===9&&s.phase==='choose')Array.from(controls.children).forEach(el=>{const n=Number(el.textContent);el.classList.add(n%2?'white-bid':'black-bid');el.setAttribute('aria-label',n+' · '+(n%2?'백':'흑'));});
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
  $('#undo').hidden=!solo||!history.length;$('#surface').setAttribute('aria-label',game.name+' 게임판');
@@ -92,7 +120,7 @@ document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=
 $('#type').textContent=game.group+'　/　'+(solo?'솔로':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;
 $('#origin').textContent=id<=2?'데블스 플랜 시즌 '+(id+1)+' · 1대1 결승 규칙':id<=9||id===11||id===13||id===43?'심리·추리 서바이벌에서 착안한 모바일 변형':'모바일 테이블 규칙';
 const source=id<=2?(id===1?'https://www.puzzlthink.com/ko/survival-games/devils-plan-2/wallgo':'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/wallgo-2'):id===4||id===9||id===43?'https://www.youtube.com/watch?v=uU-m1XivK44':id===5?'https://www.netflix.com/title/81653386':null;
-const reference=({6:'https://www.netflix.com/tudum/articles/the-devils-plan-release-date-news',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
+const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',6:'https://www.netflix.com/tudum/articles/the-devils-plan-release-date-news',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
 if(reference){const a=document.createElement('a');a.href=reference;a.target='_blank';a.rel='noopener';a.textContent=id<=2?'대조한 방송 규칙':'참고한 방송';$('#origin').append(' · ',a);}
 $('#rules').onclick=()=>$('#help').showModal();$('#reset').onclick=()=>$('#confirm').showModal();$('#yes').onclick=()=>{$('#confirm').close();restart();};paint();
 }

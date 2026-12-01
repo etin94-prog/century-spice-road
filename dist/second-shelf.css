@@ -8,3 +8,4 @@
 #second .play-kind{position:absolute;right:10px;top:10px;color:#bfd1c5;font-size:12px}
 #second nav a:focus-visible{outline:3px solid #f5c36b;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference) and (hover:hover){#second nav img{transition:transform .18s ease}#second nav a:hover img{transform:scale(1.035)}}
+#second .second-film{display:inline-flex;align-items:center;min-height:44px;margin-bottom:6px;color:#f6d79b;text-decoration:underline;text-underline-offset:3px}

@@ -1,4 +1,5 @@
 import {range,pick,shuffle,action,scored} from './second-catalog.js';
+const tileColour=n=>n%2?'백':'흑';
 const card=()=>1+Math.floor(Math.random()*10);
 const bestPair=h=>(h[0]===h[1]?1000:0)+Math.max(...h)*11+Math.min(...h);
 const ops=['+','−','×'];
@@ -16,14 +17,16 @@ export function setupCards(s){
 }
 function deal(s){
  s.phase='choose';s.cards=range(4).map(card);s.target=4+Math.floor(Math.random()*18);s.common=card();s.side=Math.random()<.5?0:1;
+ if(s.id===4){s.faceRules=true;s.showBack=false;s.faceChoice=null;for(let i=0;i<2;i++)s.cards[i+2]=2*Math.floor(Math.random()*5)+(s.cards[i]%2?2:1);}
  if(s.id===5)s.phase='memorize';
  if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
  if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:Math.random()*3+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
- if(s.id===9&&s.round%2===0)s.cpuBid=pick(s.hands[1]);}
+ if(s.id===9){s.leader??=Math.random()<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1]);}}
 }
 export function cardScene(s){
  const [a,b,c,d]=s.cards,id=s.id,reveal=s.phase==='reveal',face=(name,value)=>({name,value:String(value)});
  if(id===3)return [face('내 이마',reveal?a:'?'),face('상대 이마',b)];
+ if(id===4&&s.faceRules)return [face('내 앞면',a),face('내 뒷면',c),face('상대 앞면',b),face('상대 뒷면',reveal&&s.showBack?d:'?')];
  if(id===4)return [face('내 앞면',reveal?a:'?'),face('내 뒷면',c),face('상대 앞면',b),face('상대 뒷면',reveal?d:'?')];
  if(id===5)return [face('왼쪽',s.phase==='choose'?'?':a),face('오른쪽',s.phase==='choose'?'?':b),face('상대 자리',s.phase==='memorize'?'?':s.side?'오른쪽':'왼쪽')];
  if(id===6)return [face('내 숫자',a),face('공통 숫자',s.common),face('표적',s.target),face('상대 숫자',reveal?b:'?')];
@@ -31,12 +34,13 @@ export function cardScene(s){
  if(id===8)return [face('내 패 A',a),face('내 패 B',c),face('상대 패 A',reveal?b:'?'),face('상대 패 B',reveal?d:'?')];
  if(id===11)return [face('경매 칸',s.prize)];
  if(id===13)return s.stacks.map((rocks,i)=>face(platforms[i]+' · '+rocks.length+'개',rocks.reduce((a,b)=>a+b,0)));
- if(id===9)return [face('상대 패',reveal?s.cpuBid:s.cpuBid===undefined?'후공':s.cpuBid%2?'홀':'짝'),face('내 패',reveal?s.bid:'선택')];
+ if(id===9)return [face('상대 패',s.cpuBid===undefined?'후공':tileColour(s.cpuBid)),face('내 패',reveal?s.bid:'선택')];
  return [face('이번 상금',s.prize),face('상대 입찰',reveal?s.cpuBid+1:'?'),...(id===12?[face('이월',s.carry)]:[])];
 }
 export function cardMoves(s){
  if(s.phase==='reveal')return [action('next',s.round===rounds(s.id)?'최종 결과':'다음 라운드')];
  if(s.phase==='memorize')return [action('hide','기억했어요 · 덮기')];
+ if(s.id===4&&s.faceRules&&s.faceChoice==null)return ['앞면','뒷면','양면'].map((label,i)=>action(i,label));
  if(s.id===13)return s.hands[0].flatMap(v=>platforms.map(t=>action(v+'/'+t,v+' · '+t)));
  if(s.id>=9)return s.hands[0].map(i=>action(i,s.id===9?i:i+1));
  const labels=s.id===6?ops:s.id===7?['높다','낮다']:s.id===8?['유지','A 교체','B 교체']:['포기','콜','레이즈'];
@@ -46,6 +50,14 @@ export function playCards(s,m){
  if(s.phase==='reveal'){if(s.round===rounds(s.id)){scored(s);return;}s.round++;deal(s);s.note='';return;}
  if(s.phase==='memorize'){s.phase='choose';return;}
  const id=s.id,v=Number(m.key);let [a,b,c,d]=s.cards;let delta=0,detail='';
+ if(id===4&&s.faceRules){
+ if(s.faceChoice==null){s.faceChoice=v;return;}
+ const theirBack=d>b,other=theirBack?d:b,mine=s.faceChoice===2?Math.min(a,c):s.faceChoice===0?a:c;
+ const fold=v===2&&other<a&&Math.random()<.7;s.showBack=!!(theirBack&&v!==0&&!fold);
+ delta=v===0?-1:fold?1:(s.faceChoice===2?(mine>other?1:-1):Math.sign(mine-other))*(s.faceChoice===2?4:v===2?3:2);
+ detail=v===0?'내 포기':fold?'상대 포기':['앞면','뒷면','양면'][s.faceChoice]+' '+mine+' 대 상대 '+(theirBack?'뒷면 ':'앞면 ')+other;
+ s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;s.phase='reveal';return;
+ }
  if(id===13){const [num,label]=m.key.split('/'),mine={num:Number(num),stand:platforms.indexOf(label),seat:0},other={...s.cpuRock,seat:1};
  const order=[mine,other].sort((a,b)=>b.num-a.num||(s.round%2?a.seat-b.seat:b.seat-a.seat));
  const text=[];for(const r of order){const pile=s.stacks[r.stand],bad=pile.reduce((a,b)=>a+b,0)+r.num>=13,cost=bad?pile.length:0;if(bad)pile.length=0;pile.push(r.num);s.score[r.seat]-=cost;s.hands[r.seat]=s.hands[r.seat].filter(n=>n!==r.num);text.push((r.seat?'상대':'나')+' '+platforms[r.stand]+'에 '+r.num+(cost?' (−'+cost+'점)':''));}
@@ -63,7 +75,8 @@ export function playCards(s,m){
  if(id===12)reward+=s.carry;
  if(v!==ai){let winner=Number(ai>v);if(id===14&&reward<0)winner=1-winner;s.score[winner]+=reward;s.carry=0;detail=(winner?'상대':'나')+' '+reward+'점';}
  else {if(id===12)s.carry=reward;detail='동률';}
- s.note='나 '+(v+(id===9?0:1))+' · 상대 '+(ai+(id===9?0:1))+' · '+detail;
+ if(id===9){if(v!==ai)s.leader=Number(ai>v);s.note='나 '+v+' · 상대 '+tileColour(ai)+' · '+detail;}
+ else s.note='나 '+(v+1)+' · 상대 '+(ai+1)+' · '+detail;
  }else{
  if(id<=5){const me=id===3?a:id===4?a+c:s.side?a:b,them=id===3?b:id===4?b+d:s.side?b:a;
  const cpuEstimate=id===3?5.5-a:id===4?d-a:them-me;
