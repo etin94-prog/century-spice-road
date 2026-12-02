@@ -1,5 +1,30 @@
 document.documentElement.classList.add('new-voyage');
 let voyageOfficial=null;
+// An expedition's shuffles, draws and dice come from the match's own seed, kept in the saved match. The same moves
+// then meet the same dice: a decisive turn can be played again as it was, and the day's route is the same for
+// everyone. The computers' choices draw from a second stream, so asking for one never moves the dice.
+function voyageDraw(v,stream){
+  let t=v[stream]=(v[stream]+0x6D2B79F5)|0;
+  t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);
+  return ((t^t>>>14)>>>0)/4294967296;
+}
+function voyageSeeded(v,stream,run){
+  if(!v||!Number.isInteger(v[stream]))return run();
+  const real=Math.random;Math.random=()=>voyageDraw(v,stream);
+  try{return run();}finally{Math.random=real;}
+}
+{
+  const play=C.play,expire=C.expire,ai=C.ai;
+  C.play=(state,action)=>voyageSeeded(state?.newVoyage,'rng',()=>play(state,action));
+  C.expire=state=>voyageSeeded(state?.newVoyage,'rng',()=>expire(state));
+  C.ai=(state,...rest)=>voyageSeeded(state?.newVoyage,'aiRng',()=>ai(state,...rest));
+}
+// The cepter's own book as a deck row. A book that no longer matches the vault falls back to the starter book.
+function ownVoyageRow(){
+  const deck=NewVault.book(C.edition);
+  if(!deck||!C.validBook(deck)||!NewVault.covers(C.edition,deck))return null;
+  return {id:'own',versions:{[C.edition]:{name:'내 북',style:'직접 편집',deck}}};
+}
 function playVoyagePoint(state){
   const point=state.newVoyage.bestPoint;
   voyageOfficial=state;
@@ -34,12 +59,14 @@ async function rematchVoyage(state,adjust){
   const v=state.newVoyage;
   try{
     const response=await fetch('cept-new-books.json');if(!response.ok)throw Error('덱 목록을 불러오지 못했습니다.');
-    const books=await response.json(),row=books.find(b=>b.id===v.book);
-    const source=v.startDeck||row.versions[C.edition].deck;
+    const books=await response.json(),own=v.book==='own'?ownVoyageRow():null,row=own||books.find(b=>b.id===v.book);
+    if(!row)throw Error('출전 덱을 다시 선택하세요.');
+    const source=own?own.versions[C.edition].deck:v.startDeck||row.versions[C.edition].deck;
     const start=deck=>{
       if(!C.validBook(deck)||NewWorld.changedCopies(source,deck)>3)throw Error('교체한 카드 구성을 확인하세요.');
-      const run=NewWorld.runId(),query=new URLSearchParams({mode:'new',edition:C.edition,stage:v.stage,level:v.level,book:v.book,run});
-      beginVoyage(books,row,deck,v.stage,v.level,run,query);
+      const daily=v.daily===NewVault.today()?v.daily:null;
+      const run=NewWorld.runId(),query=new URLSearchParams({mode:'new',edition:C.edition,stage:v.stage,level:v.level,book:v.book,run,...(daily?{daily}:{})});
+      beginVoyage(books,row,deck,v.stage,v.level,run,query,daily);
     };
     if(adjust)editVoyageBook(source,v.review?.moves||0,start);else start(source.slice());
   }catch(error){$('notice').textContent=error.message;}
@@ -93,15 +120,22 @@ function newVoyageResult(controls,state){
     const earned=NewWorld.stamps(state.newVoyage),stamps=Array.from(new Set([...JSON.parse(localStorage.getItem(stampKey)||'[]'),...earned]));localStorage.setItem(stampKey,JSON.stringify(stamps));
     if(earned.length)message+=' · 이번 대국 인장 '+earned.join('·');
     message+=' · '+(state.newVoyage.claimed?.[0]?'의뢰 달성 승리 · ':'')+'승리 덱 '+Object.keys(seals).length+'종'+(Object.keys(seals).length>=3?' · 삼색 항해장':'');
-    const record='cept-new-best-'+level+'-'+stage,best=Number(localStorage.getItem(record));if(!best||state.round<best)localStorage.setItem(record,String(state.round));const progress=Number(localStorage.getItem(key))||0;if(progress===stage)localStorage.setItem(key,String(stage+1));}catch{message+=' · 진행 저장 실패';}
+    const record='cept-new-best-'+level+'-'+stage,best=Number(localStorage.getItem(record));if(!best||state.round<best)localStorage.setItem(record,String(state.round));const progress=Number(localStorage.getItem(key))||0;if(progress===stage){localStorage.setItem(key,String(stage+1));state.newVoyage.firstClear=true;}}catch{message+=' · 진행 저장 실패';}
+  const expedition='cept-new.html?level='+level,lines=NewWorld.reviewLines(state);
+  // What to do next comes first: the next chapter after a win, the clue for another try after a loss.
+  if(won&&stage<13)controls.append(btn('다음 장으로 · '+(stage+2)+'장 '+NewWorld.titles[stage+1],()=>location.assign(expedition+'&stage='+(stage+1)),'primary voyage-next'));
+  const clue=lines.find(line=>line.startsWith('재도전 단서'));
+  if(!won&&clue){const tip=el('p',clue,'voyage-clue');controls.append(tip);}
   const review=el('details'),summary=el('summary','대국 복기 · 승부처'),list=el('ul');
-  NewWorld.reviewLines(state).forEach(line=>list.append(el('li',line)));review.append(summary,list);controls.append(review);
-  const expedition='cept-new.html?level='+level;
+  lines.forEach(line=>list.append(el('li',line)));review.append(summary,list);controls.append(review);
   if(state.newVoyage.bestPoint){
     const p=state.newVoyage.bestPoint;
-    controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 이후 난수는 새로 결정'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));
+    controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 같은 주사위 순서로 다시 둡니다'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));
   }
-  controls.append(el('p',message),btn('같은 덱으로 재도전',()=>rematchVoyage(state,false)),btn('카드 3장 교체 후 재도전',()=>rematchVoyage(state,true)),btn('다른 전략으로 재도전',()=>location.assign(expedition+'&stage='+stage+'&origin='+state.edition+'&alternatives='+state.newVoyage.book)),
+  voyageRewards(controls,state,won);
+  const ownBook=state.newVoyage.book==='own';
+  controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',()=>rematchVoyage(state,false)),...(ownBook?[]:[btn('카드 3장 교체 후 재도전',()=>rematchVoyage(state,true))]),
+    btn('내 북 편집',()=>editOwnBook()),btn('다른 전략으로 재도전',()=>location.assign(expedition+'&stage='+stage+'&origin='+state.edition+'&alternatives='+state.newVoyage.book)),
   btn('원정 지도로',()=>location.assign(expedition)));
 }
 (async()=>{
@@ -111,20 +145,153 @@ function newVoyageResult(controls,state){
   $('setup').onclick=back;$('setup').textContent='원정 지도';$('setup').setAttribute('aria-label','원정 지도');document.title='NEW 컬드셉트 · 등대 군도';
   $('lobby').hidden=true;
   try{
+    // A match kept from before its chart was redrawn cannot be laid on the new chart; it is put away, and said so.
+    if(s?.newVoyage&&s.newVoyage.stage!==0&&s.newVoyage.chart!==NewWorld.chartRevision){
+      const title=NewWorld.titles[s.newVoyage.stage];
+      try{localStorage.removeItem(storage);}catch{/* Nothing kept, nothing to remove. */}
+      s=null;
+      if(q.has('resume')||!q.has('stage')){$('notice').replaceChildren(el('p','「'+title+'」의 지도가 새로 그려져, 이전에 두던 대국은 이어갈 수 없습니다. 같은 장을 새 지도에서 다시 출전하세요.'),btn('원정 지도로',back,'primary'));$('notice').classList.add('voyage-ask');return;}
+    }
     if(s?.newVoyage&&(q.has('resume')||s.newVoyage.run===q.get('run'))){enter();return;}
-    const stage=Number(q.get('stage')),level=Number(q.get('level'));
-    if(!q.has('stage')||!q.has('level')||!NewWorld.titles[stage]||!NewWorld.difficulties[level]||stage>(Number(localStorage.getItem('cept-new-clear-'+level))||0))throw Error('아직 열리지 않은 항로입니다.');
     const response=await fetch('cept-new-books.json');if(!response.ok)throw Error('덱 목록을 읽을 수 없습니다.');
-    const books=await response.json(),row=books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
+    const books=await response.json();
+    // The starter book's cards are the first cards a cepter owns in this edition.
+    NewVault.open(C.edition,books.find(b=>b.versions[C.edition])?.versions[C.edition].deck);
+    if(q.has('bookedit')){editOwnBook(back);return;}
+    const stage=Number(q.get('stage')),level=Number(q.get('level'));
+    // The day's route is open to everyone that day, whatever chapters are cleared.
+    const plan=q.get('daily')===NewVault.today()?NewVault.dailyPlan():null,daily=plan&&plan.stage===stage&&plan.level===level&&plan.edition===C.edition?plan.date:null;
+    let cleared=0;try{cleared=Number(localStorage.getItem('cept-new-clear-'+level))||0;}catch{}
+    if(!q.has('stage')||!q.has('level')||!NewWorld.titles[stage]||!NewWorld.difficulties[level]||(!daily&&stage>cleared))throw Error('아직 열리지 않은 항로입니다.');
+    const row=q.get('book')==='own'?ownVoyageRow():books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
     if(!player||!C.validBook(player.deck))throw Error('출전 덱을 다시 선택하세요.');
-    beginVoyage(books,row,player.deck,stage,level,q.get('run'));
+    const starters=new Set(['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'].map(e=>books.find(b=>b.versions[e])?.id));
+    if(row.id!=='own'&&!starters.has(row.id)&&!NewVault.hasDeck(row.id)&&q.get('loan')!=='1'&&!daily)throw Error('아직 얻지 못한 덱입니다. 원정 지도에서 덱을 다시 고르세요.');
+    const start=()=>beginVoyage(books,row,player.deck,stage,level,q.get('run'),null,daily);
+    // A match still in progress is not replaced without asking.
+    if(s?.newVoyage&&!s.newVoyage.practice&&s.phase!=='over'){
+      const resume=btn('하던 대국 이어하기',()=>{$('notice').replaceChildren();history.replaceState(null,'','cept.html?mode=new&edition='+encodeURIComponent(C.edition)+'&resume=1');enter();},'primary');
+      $('notice').replaceChildren(el('p','진행 중인 원정이 있습니다 · '+(s.newVoyage.stage+1)+'장 '+NewWorld.titles[s.newVoyage.stage]+' · '+s.round+'라운드. 새로 출전하면 이 대국은 사라집니다.'),resume,btn('새로 출전',()=>{$('notice').replaceChildren();start();}));
+      $('notice').classList.add('voyage-ask');return;
+    }
+    start();
   }catch(error){$('notice').replaceChildren(el('p',error.message),btn('원정 지도로',back));}
 })();
-function beginVoyage(books,row,deck,stage,level,run,query){
+function beginVoyage(books,row,deck,stage,level,run,query,daily){
     const pool=books.filter(b=>b.versions[C.edition]||b.compatible?.[C.edition]).map(b=>({id:b.id,...(b.versions[C.edition]||b.compatible[C.edition])}));
     const mapId='new-'+(stage+1),rivals=NewWorld.rivals(pool,row,C.maps[mapId],stage,level,1+Number(stage>=4)+Number(stage>=9));
-    s=C.start(rivals.length+1,1,0,mapId,deck,rivals[0].deck,level,'duel',stage<4?30:40);
-    rivals.forEach((r,i)=>{if(!C.setOpeningBook(s,i+1,r.deck,true))throw Error('상대 덱 설정 실패');s.players[i+1].name=['항로지기','봉화 수호자','군도 제독'][i]+' · '+r.style;});
-    NewWorld.provision(C,s,level);s.newVoyage={stage,level,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,startDeck:deck.slice()};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
-    localStorage.setItem('cept-new-last',C.edition);enter();
+    // The day's route takes its seed from the date; any other match takes a fresh one.
+    const seed=daily?NewVault.dailyPlan(daily).seed:crypto.getRandomValues(new Uint32Array(1))[0];
+    const dice={rng:seed|0,aiRng:(seed^0x9E3779B9)|0};
+    s=voyageSeeded(dice,'rng',()=>{
+      const state=C.start(rivals.length+1,1,0,mapId,deck,rivals[0].deck,level,'duel',NewWorld.rounds(stage));
+      rivals.forEach((r,i)=>{if(!C.setOpeningBook(state,i+1,r.deck,true))throw Error('상대 덱 설정 실패');state.players[i+1].name=['항로지기','봉화 수호자','군도 제독'][i]+' · '+r.style;});
+      NewWorld.provision(C,state,level);return state;
+    });
+    s.newVoyage={stage,level,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
+    try{localStorage.setItem('cept-new-last',C.edition);}catch{/* A device that keeps nothing still plays. */}
+    enter();
+}
+// What a finished official match gives: cards from the rivals' books, chosen by the cepter. A win chooses two of
+// four, a loss one of three, and a contract kept adds one more choice. The offer is fixed with the match, so
+// reloading the result does not change it.
+function voyageRewards(controls,state,won){
+  const v=state.newVoyage;
+  if(v.practice||state!==s)return;
+  if(v.daily&&!v.dailyKept){
+    NewVault.recordDaily(v.daily,{won,rounds:state.round,total:C.total(state,0),stage:v.stage});v.dailyKept=true;save();
+  }
+  // A win brings the beaten cepters' decks into the collection and a key for any other deck; the first clearing
+  // of a chapter brings one key more.
+  if(!v.spoils){
+    const gained=won?NewVault.grantDecks((v.rivalBooks||[]).map(r=>r.id)):[],keys=won?1+Number(!!v.firstClear):0;
+    if(keys)NewVault.addKeys(keys);
+    v.spoils={decks:gained,keys};save();
+  }
+  if(won){
+    const names=(v.rivalBooks||[]).filter(r=>v.spoils.decks.includes(r.id)).map(r=>'「'+r.name+'」');
+    controls.append(el('p',(names.length?'덱 획득 · '+names.join(' ')+' · ':'상대 덱은 이미 보유 · ')+'열쇠 +'+v.spoils.keys+' (보유 '+NewVault.keys()+'개) · 원정 지도의 「다른 덱 찾기」에서 씁니다','voyage-spoils'));
+  }
+  if(!v.reward){
+    const have=NewVault.owned(C.edition),seen=new Set(),pool=[];
+    for(const p of state.players.slice(1))for(const id of p.template||[]){
+      const c=C.cards[id];
+      if(!c||seen.has(id)||c.unlisted||c.catalogOnly||c.generatedOnly||(have[id]||0)>=C.copyLimit(c))continue;
+      seen.add(id);pool.push(id);
+    }
+    const picks=Math.min(pool.length,(won?2:1)+Number(!!v.claimed?.[0]));
+    const order=id=>NewVault.hash((v.seed??0)+':'+id);
+    pool.sort((a,b)=>order(a)-order(b)||a-b);
+    v.reward={offers:pool.slice(0,picks?picks+2:0),picks,taken:[]};save();
+  }
+  const r=v.reward;if(!r.offers.length)return;
+  const box=el('section',null,'voyage-reward'),title=el('h3'),row=el('div',null,'reward-cards');
+  box.append(title,row);
+  const kind=c=>c.kind==='creature'?'ST '+c.st+' · HP '+c.hp:c.kind==='item'?'아이템':'주문';
+  function paint(){
+    const left=r.picks-r.taken.length,have=NewVault.owned(C.edition);
+    title.textContent=left>0?'전리품 · '+left+'장을 고르세요':'전리품 '+r.taken.length+'장 획득 · 내 북 편집에서 넣을 수 있습니다';
+    row.replaceChildren(...r.offers.map(id=>{
+      const c=C.cards[id],taken=r.taken.includes(id),card=btn('',()=>{
+        if(r.taken.length>=r.picks||r.taken.includes(id))return;
+        if(!NewVault.grant(C.edition,[id])){title.textContent='이 기기에 저장할 수 없어 전리품을 보관하지 못했습니다.';return;}
+        r.taken.push(id);save();paint();
+      },'reward-card'+(taken?' taken':''));
+      const face=cardSeal(id);face.alt='';
+      card.append(face,el('b',c.name),el('small',c.cost+'G · '+kind(c)),el('em',taken?'획득':'보유 '+(have[id]||0)+'장'));
+      card.disabled=taken||left<=0;card.setAttribute('aria-label',c.name+' · '+kind(c)+(taken?' · 획득함':''));
+      return card;
+    }));
+  }
+  paint();controls.append(box);
+}
+// The cepter's own book, built from owned cards only: the starter book's cards and the cards won since. A card is
+// taken out or put in with one touch; the book is kept when it is whole and valid.
+async function editOwnBook(done){
+  $('ownBookEdit')?.remove();
+  const edition=C.edition;
+  if(!NewVault.book(edition)){
+    try{
+      const response=await fetch('cept-new-books.json'),books=response.ok?await response.json():[];
+      NewVault.open(edition,books.find(b=>b.versions[edition])?.versions[edition].deck);
+    }catch{/* Reported below. */}
+  }
+  const start=NewVault.book(edition);
+  if(!start){$('notice').textContent='북을 불러오지 못했습니다. 연결을 확인하고 다시 여세요.';done?.();return;}
+  const have=NewVault.owned(edition),draft=start.filter(id=>C.cards[id]);
+  const dialog=el('dialog');dialog.id='ownBookEdit';dialog.setAttribute('aria-label','내 북 편집');
+  const status=el('p',null,'book-status'),tabs=el('div',null,'book-tabs'),inBook=el('div',null,'book-list'),spare=el('div',null,'book-list');
+  status.setAttribute('aria-live','polite');
+  let filter='all';
+  const count=id=>draft.reduce((n,x)=>n+(x===id),0),of=kind=>draft.reduce((n,id)=>n+(C.cards[id].kind===kind),0);
+  const byName=(a,b)=>C.cards[a].kind.localeCompare(C.cards[b].kind)||C.cards[a].cost-C.cards[b].cost||C.cards[a].name.localeCompare(C.cards[b].name,'ko');
+  const line=c=>c.cost+'G · '+(c.kind==='creature'?'ST '+c.st+' · HP '+c.hp:c.kind==='item'?'아이템':'주문');
+  const keep=btn('이 북으로 저장',()=>{
+    const ok=NewVault.setBook(edition,draft,{counts:[of('creature'),of('item'),of('spell')],size:draft.length});
+    status.textContent=ok?'저장했습니다 · 원정 지도에서 내 북으로 출전할 수 있습니다':'이 기기에 저장할 수 없습니다.';
+  },'primary');
+  function entry(id,n,label,fn,off){
+    const c=C.cards[id],b=btn('',fn,'book-row'),face=cardSeal(id);face.alt='';
+    b.append(face,el('b',c.name),el('small',line(c)),el('em','×'+n),el('i',label));
+    b.disabled=!!off;b.dataset.card=id;b.setAttribute('aria-label',c.name+' '+n+'장 '+label);return b;
+  }
+  function paint(){
+    const shown=id=>filter==='all'||C.cards[id].kind===filter;
+    const ids=[...new Set(draft)].filter(shown).sort(byName);
+    inBook.replaceChildren(...ids.map(id=>entry(id,count(id),'빼기',()=>{draft.splice(draft.lastIndexOf(id),1);paint();})));
+    const rest=Object.keys(have).map(Number).filter(id=>C.cards[id]&&have[id]-count(id)>0&&shown(id)).sort(byName),full=draft.length>=C.bookSize;
+    spare.replaceChildren(...rest.map(id=>entry(id,have[id]-count(id),'넣기',()=>{draft.push(id);paint();},full||count(id)>=C.copyLimit(C.cards[id]))));
+    if(!rest.length)spare.append(el('p',filter==='all'?'보관함에 남은 카드가 없습니다. 대국을 마치면 전리품을 얻습니다.':'이 종류는 보관함에 남은 카드가 없습니다.'));
+    const whole=draft.length===C.bookSize,valid=whole&&C.validBook(draft);
+    status.textContent='북 '+draft.length+' / '+C.bookSize+'장 · 크리처 '+of('creature')+' · 아이템 '+of('item')+' · 주문 '+of('spell')+(whole?valid?(rest.length?' · 넣으려면 먼저 한 장을 빼세요':''):' · 같은 카드가 너무 많습니다':' · '+C.bookSize+'장이 되어야 저장됩니다');
+    keep.disabled=!valid;
+    for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.kind===filter));
+  }
+  for(const [kind,label] of [['all','전체'],['creature','크리처'],['item','아이템'],['spell','주문']]){
+    const tab=btn(label,()=>{filter=kind;paint();},'book-tab');tab.dataset.kind=kind;tabs.append(tab);
+  }
+  const head=el('div',null,'book-head');head.append(el('h2','내 북 편집'),btn('닫기',()=>dialog.close(),'book-close'));
+  dialog.append(head,status,tabs,el('h3','북에 든 카드 · 누르면 뺍니다'),inBook,el('h3','보관함 · 누르면 넣습니다'),spare,keep);
+  dialog.onclose=()=>{dialog.remove();done?.();};
+  document.body.append(dialog);paint();dialog.showModal();
 }

@@ -20,6 +20,25 @@ Object.assign(labels,C.spellActions);Object.assign(hints,C.spellHints);
 if(C.edition==='revolt')hints.spell='주문이나 크리처 비술을 쓰거나 주사위를 굴리세요.';
 labels.shrineChoice='성소 효과 선택';hints.shrineChoice='성소에서 받을 효과를 고르세요.';
 let room=null,customBook=null,draft=[],draftEvos=[],s=null,pending=false,timer,focusCard=-1,inspect=-1;
+// Who made the last move, and whether a computer's turn is played briefly (null: on in the expedition, off elsewhere).
+let lastActor=-1,briefRivals=null;
+try{const kept=localStorage.getItem('cept-brief-rivals');if(kept==='1'||kept==='0')briefRivals=kept==='1';}catch{}
+const briefWanted=()=>!!s&&!room&&(briefRivals??!!s.newVoyage);
+// A computer's own moving about: its plate, its draw, its steps.
+function briefOn(seat){return briefWanted()&&seat>=0&&C.isComputer(s,seat);}
+// The pauses of a computer's turn. A turn that has come to the reader's land, and every battle, keeps the chosen
+// pace, so what happens to the reader is never hurried past.
+function briefTurn(seat=s?C.actor(s):-1){
+  if(!briefOn(seat)||s.battle)return false;
+  const tile=s.tiles[s.players[seat].pos];
+  return !(['land','attack','defend','result'].includes(s.phase)&&tile&&tile.owner>=0&&tile.owner!==seat&&!C.isComputer(s,tile.owner));
+}
+// A battle between two computers is replayed at about half its length.
+function briefBattle(){
+  const b=s?.battle;if(!b||!briefWanted())return false;
+  const attacker=b.attackerSeat??s.turn,defender=s.tiles[b.at]?.owner;
+  return C.isComputer(s,attacker)&&(defender==null||defender<0||C.isComputer(s,defender));
+}
 labels.leaveShop='구매하지 않고 나가기';
 hints.shop='이 상점에서 카드 한 장을 살 수 있습니다. 카드를 고르면 효과와 구매 후 잔액을 볼 수 있습니다.';
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
@@ -263,6 +282,7 @@ function act(a){
 }
 function localAction(a,timedOut){
   const before=C.actor(s),reading=C.isComputer(s,before)?s.players.find(p=>!p.ai):null,card=reading?.hand[focusCard];
+  lastActor=before;
   const track=s.newVoyage&&!s.battle,started=track?performance.now():0;
   if(!(timedOut?C.expire(s):C.play(s,a)))return;
   if(track&&s.battle){window.ceptBattleTiming?.begin(s,started);window.ceptBattleTiming?.mark('rulesReady');}
@@ -1263,7 +1283,7 @@ function presentDraw(mine){
     setTimeout(()=>{land();playEffect('card');},640+(ids.length-1)*110);
   };
   addEventListener('pointerdown',leave,true);
-  setTimeout(leave,computer?(fastPlay?900:paced(1500)):fastPlay?3200:6500);
+  setTimeout(leave,computer?(briefOn(s.drawEvent?.seat??-1)?650:fastPlay?900:paced(1500)):fastPlay?3200:6500);
 }
 // Whose turn it is. The player's own turn is announced large and felt; another cepter's is a small plate in its colour.
 function turnCue(label,seat){
@@ -1274,9 +1294,9 @@ function turnCue(label,seat){
   // Windows read during the last turn give way to the new one.
   clearReading();
   const other=seat!=null,cue=el('div',null,'turn-cue'+(other?' other':''));cue.setAttribute('aria-hidden','true');
-  cue.append(el('small',s.newVoyage&&s.round===1&&!s.lastMove?'목표 '+s.target+'G':'TurnStart'),el('i',s.round+'라운드'),el('b',label));
+  cue.append(el('small',s.newVoyage?(s.round===1&&!s.lastMove?'목표 '+s.target+'G':'턴 시작'):'TurnStart'),el('i',s.round+'라운드'),el('b',label));
   if(other)cue.style.setProperty('--seat',colors[seat]);
-  const stay=fastPlay?1200:paced(1300);cue.style.animationDuration=stay+'ms';
+  const stay=other&&briefOn(seat)?600:fastPlay?1200:paced(1300);cue.style.animationDuration=stay+'ms';
   // The plate starts to fade at 78% of its time; a draw shown by another cepter enters then.
   turnCueUntil=s.battle?0:Date.now()+(calmMotion()?0:Math.round(stay*.72));
   $('game').append(cue);setTimeout(()=>cue.remove(),stay);
@@ -1352,13 +1372,16 @@ function setPace(pace){
   if(typeof battlePace!=='undefined')battlePace=pace==='slow'?1.6:pace==='normal'?1.15:1;
   try{localStorage.setItem('cept-pace',pace);localStorage.setItem('cept-fast-play',fastPlay?'1':'0');}catch{}
   const names={slow:'느리게',normal:'보통',fast:'빠르게'};
-  speedButton.textContent={slow:'▷',normal:'▶',fast:'▶▶'}[pace];speedButton.dataset.pace=pace;
+  // The mark and the word: the pace is read without pressing.
+  speedButton.replaceChildren(el('i',{slow:'▷',normal:'▶',fast:'▶▶'}[pace]),el('small',{slow:'느림',normal:'보통',fast:'빠름'}[pace]));speedButton.dataset.pace=pace;
   speedButton.setAttribute('aria-pressed',String(fastPlay));
   speedButton.setAttribute('aria-label','진행 속도 · '+names[pace]+' · 누르면 바뀝니다');speedButton.title='진행 속도 · '+names[pace];
   $('paceChoice').value=pace;
 }
 speedButton.onclick=()=>setPace({slow:'normal',normal:'fast',fast:'slow'}[gamePace]);
 $('paceChoice').onchange=e=>setPace(e.target.value);
+$('briefRivalsChoice').checked=briefRivals??new URLSearchParams(location.search).get('mode')==='new';
+$('briefRivalsChoice').onchange=e=>{briefRivals=e.target.checked;try{localStorage.setItem('cept-brief-rivals',briefRivals?'1':'0');}catch{}};
 setPace(gamePace);$('matchSound').before(speedButton);
 // The whole map can be drawn larger or smaller than the view chosen for it.
 let mapScale=1;
@@ -1438,6 +1461,8 @@ viewport.addEventListener('pointerup',endDrag);viewport.addEventListener('pointe
 viewport.addEventListener('click',e=>{if(ignoreMapClick){ignoreMapClick=false;e.preventDefault();e.stopPropagation();}},true);
 $('mapHome').onclick=()=>{$('mapViews').open=false;inspect=-1;render();};
 function drawRouteArrows(actions){
+  // While a way is being chosen, the hand strip lets touches through to an arrow that lies under it.
+  if(actions.length)$('game').classList.add('routing');
   const root=$('map'),pos=s.players[s.turn].pos,from=root.children[pos],exits=C.board(s).links[pos];
   for(const action of actions){
     const [kind,value]=action;
@@ -1678,7 +1703,7 @@ function map(){
       const sheet=el('div',null,'land-info'),line=(label,...nodes)=>{const row=el('div',null,'info-row');row.append(el('span',label,'info-label'),...nodes);sheet.append(row);};
       const holder=el('em',s.players[t.owner]?.name||'');holder.style.background=colors[t.owner];
       const pips=el('span',null,'land-level');for(let k=1;k<=5;k++)pips.append(el('i',null,k<=t.level?'on':''));
-      sheet.append(el('small','LandInfo'));
+      sheet.append(el('small',s.newVoyage?'영지 정보':'LandInfo'));
       line('소유자',holder);
       line('가치',el('b',C.value(s,t)+'G'),el('span','통행료','info-label'),el('b',tollLabel(t)));
       line('레벨',pips,el('b',String(t.level)),...(typeof t.type==='number'&&C.chain(s,t)>1?[el('em',C.chain(s,t)+'연쇄 ×'+C.chainRate(s,t))]:[]));
@@ -1808,7 +1833,7 @@ async function walkPath(move){
     // The walker stands where it starts and is carried by a transform from there, which the compositor draws without
     // laying out or repainting the board; the camera glides at the walker's pace, step for step.
     let base=null,facing='';
-    const stepMs=fastPlay?190:paced(C.isComputer(s,move.seat)?360:440);
+    const stepMs=briefOn(move.seat)?170:fastPlay?190:paced(C.isComputer(s,move.seat)?360:340);
     root.classList.add('walk-camera');root.style.setProperty('--walk-step',stepMs+'ms');
     // What a step changes on the board is written at the start of the next one, after the camera has read the
     // layout, so each step costs one layout instead of two.
@@ -1877,7 +1902,7 @@ function render(){
   }
   syncStageMusic();
   syncActionSound(s);
-  $('map').querySelectorAll('.route-arrow').forEach(b=>b.remove());
+  $('map').querySelectorAll('.route-arrow').forEach(b=>b.remove());$('game').classList.remove('routing');
   if(presentMapEffect(s.mapEffect))return;
   const move=s.lastMove;
   if(move&&move.sequence!==seenMove){
@@ -1897,12 +1922,15 @@ function render(){
     $('mapName').textContent+=' · '+contract[0]+' '+(claimed?.[0]?'✓':current+'/'+contract[2]);
     $('mapName').title=contract[1]+' · +'+NewWorld.reward(stage)+'G';
   }
+  const deviceLine=s.newVoyage?NewWorld.forecast(s):'';
   $('round').title=s.shuffleNextRound?'다음 라운드부터 진행 순서가 바뀝니다.':s.turnOrder?.map(seat=>s.players[seat].name).join(' → ')||'';
-  $('round').textContent=(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G';
+  $('round').textContent=(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G'+(deviceLine?' · '+deviceLine:'');
   $('gameTitle').textContent=s.newVoyage?(s.newVoyage.practice?'승부처 연습 · ':'NEW 컬드셉트 · ')+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent;
   const handSeat=over?null:reader??(local?i:null);
   if(pending||over)handPanel.open=false;
   $('seats').style.setProperty('--seat-count',s.players.length);
+  // Three or four seats take the whole width of a phone, one row below the title and the tools.
+  matchHud.classList.toggle('many-seats',s.players.length>2);
   const openSeat=j=>{seatSummary(j);$('seatDialog').dataset.seat=j;$('seatDialog').showModal();};
   $('handSeatInfo').hidden=handSeat==null;
   $('handSeatInfo').onclick=()=>openSeat(handSeat);
@@ -2168,5 +2196,8 @@ function render(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i))timer=setTimeout(()=>act(C.ai(s)),(fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?(fastPlay?800:paced(1500)):0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+(fastPlay?800:paced(1500)):0)+(fastPlay?Math.min(1200,readingLeft()):readingLeft()));
+  if(!room&&!over&&C.isComputer(s,i)){
+    const quick=briefTurn(i),drawStay=quick?650:fastPlay?800:paced(1500);
+    timer=setTimeout(()=>act(C.ai(s)),(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
+  }
 }

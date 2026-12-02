@@ -12,7 +12,7 @@ try{
 battlePaceControl.addEventListener('change',()=>{
   try{localStorage.setItem('cept-battle-pace',battlePaceControl.value);}catch{}
 });
-const battleSpeed=()=>battlePace*(battleVisualPaces[battlePaceControl.value]??1)*(typeof fastPlay!=='undefined'&&fastPlay?.6:1);
+const battleSpeed=()=>battlePace*(battleVisualPaces[battlePaceControl.value]??1)*(typeof fastPlay!=='undefined'&&fastPlay?.6:1)*(typeof briefBattle==='function'&&briefBattle()?.55:1);
 // What strikes the card: a weapon or a limb drawn upright, grip at the bottom and point at the top.
 // A picture listed in CepterBattleArt.props under the same name replaces the drawn one.
 const battlePropShapes={

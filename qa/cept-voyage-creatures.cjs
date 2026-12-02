@@ -69,7 +69,7 @@ async function fight(page,guardKey,index){
       const errors=[];page.on('pageerror',err=>errors.push(err.message));
       await page.goto('http://127.0.0.1:'+server.address().port+'/cept-new.html?level=1');
       await page.evaluate(()=>localStorage.setItem('cept-new-clear-1','13'));await page.reload();
-      await page.locator('#launch:enabled').waitFor();await page.selectOption('#chapter','13');await page.selectOption('#origin','ps2');await page.locator('#launch').tap();await page.locator('#mapRoll').waitFor();
+      await page.waitForFunction(()=>window.NewHub?.state.ready);await page.evaluate(()=>NewHub.openChapter(13));await page.locator('#editionChips .edition-chip[data-edition="ps2"]').tap();await page.locator('#launch:enabled').tap();await page.locator('#mapRoll').waitFor();
       const keys=await page.evaluate(()=>{if(s.players.length!==4)throw Error('four seats required');window.initialVoyage=structuredClone(s);return [...voyageMinis]});
       const manifest=require('../dist/art/cept-voyage/catalog.json');
       assert(keys.every(key=>Object.hasOwn(manifest.creatures,key)));

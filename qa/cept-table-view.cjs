@@ -99,7 +99,10 @@ const {chromium}=require('playwright');
       await page.evaluate(()=>{handPanel.open=true;render();});
       await page.locator('#hand .card').first().tap();
       assert.equal(await page.evaluate(()=>handPanel.open),true);
-      await page.touchscreen.tap(60,260);
+      // A point of the board that is no land: the bar above may be a few pixels taller or shorter.
+      const bare=await page.evaluate(()=>{for(let y=150;y<420;y+=10)for(let x=20;x<380;x+=10){const n=document.elementFromPoint(x,y);if(n&&n.id==='map')return [x,y];}return null;});
+      assert.ok(bare,'a point of the board outside every land');
+      await page.touchscreen.tap(...bare);
       assert.equal(await page.evaluate(()=>handPanel.open),false);
       assert.deepEqual(page.errors,[]);
       console.log('hands: a row for every cepter, the foot of the screen shows the hand whose turn it is, and a drawn card spins in from the lower left and falls into the end of that hand; the open hand closes by its button and by a tap outside');

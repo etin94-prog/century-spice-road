@@ -272,3 +272,9 @@ async function announceCreatures(ids){
 }
 $('effectsOn').addEventListener('input',()=>{if(!$('effectsOn').checked)cancelCreatureVoice();});
 $('setup').addEventListener('click',cancelCreatureVoice);
+// A table put in the background falls silent, and takes its music up again when it comes back.
+let hushedMusic=false;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(!audio.paused){audio.pause();hushedMusic=true;}}
+  else if(hushedMusic){hushedMusic=false;if($('musicOn').checked)audio.play().catch(()=>{});}
+});

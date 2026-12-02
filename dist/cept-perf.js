@@ -10,6 +10,21 @@
   if(params.get('lite')==='1'){store('cept-lite','1');store('cept-lite-off',null);}
   const showPanel=store('cept-perf')==='1';
   if(store('cept-lite')==='1')root.classList.add('cept-lite');
+  // The light mode says so once, briefly, and can be turned back in the options (no address to edit on a phone).
+  const liteText='화면이 자주 끊겨 가벼운 연출로 바꿨습니다. 옵션(♪)에서 되돌릴 수 있습니다.';
+  const syncLite=()=>{const box=document.getElementById('liteMotion');if(box)box.checked=root.classList.contains('cept-lite');};
+  const announceLite=()=>{
+    syncLite();const notice=document.getElementById('notice');if(!notice)return;
+    notice.textContent=liteText;setTimeout(()=>{if(notice.textContent===liteText)notice.textContent='';},5000);
+  };
+  const liteBox=document.getElementById('liteMotion');
+  if(liteBox){
+    syncLite();
+    liteBox.onchange=()=>{
+      root.classList.toggle('cept-lite',liteBox.checked);
+      if(liteBox.checked){store('cept-lite','1');store('cept-lite-off',null);}else{store('cept-lite',null);store('cept-lite-off','1');}
+    };
+  }
   const scene=()=>{
     try{
       if(typeof s!=='object'||!s)return 'lobby';
@@ -37,7 +52,7 @@
       if(!observes)window10=window10.filter(t=>now-t<10000);
       if(!observes&&window10.length>=10&&!root.classList.contains('cept-lite')&&store('cept-lite-off')!=='1'){
         root.classList.add('cept-lite');store('cept-lite','1');window10=[];
-        const notice=document.getElementById('notice');if(notice)notice.textContent='화면이 자주 끊겨 가벼운 연출로 바꿨습니다. (설정: 주소 끝 ?lite=0 으로 되돌림)';
+        announceLite();
       }
     }
     if(panel)paint(now);
@@ -105,7 +120,7 @@
         window10=window10.filter(t=>now-t<10000);
         if(window10.length>=10&&!root.classList.contains('cept-lite')&&store('cept-lite-off')!=='1'){
           root.classList.add('cept-lite');store('cept-lite','1');window10=[];
-          const notice=document.getElementById('notice');if(notice)notice.textContent='화면이 자주 끊겨 가벼운 연출로 바꿨습니다. (설정: 주소 끝 ?lite=0 으로 되돌림)';
+          announceLite();
         }
       }
     }).observe({type:'long-animation-frame',buffered:false});

@@ -957,3 +957,120 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .match-preload small{font-size:11px;color:#b9ae96;font-variant-numeric:tabular-nums}
 .match-preload button{min-height:44px;margin-top:6px;padding:0 18px;border-radius:999px}
 @media(prefers-reduced-motion:reduce){.match-preload em{transition:none}}
+
+/* Touch review 2026-12-02 (NEW Culdcept evaluation, stage 1). */
+/* The land line under a choice: owner, name and the info mark on one line, the numbers on the next. */
+#game #center .land-peek{flex-wrap:wrap;min-height:44px;row-gap:1px}
+#game #center .land-peek span{flex:1 1 100%;order:3;font-size:12px;font-variant-numeric:tabular-nums}
+#game #center .land-peek i{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game #center .land-peek b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Money and the goal decide moves: 12-13px and steady digits. */
+#matchHud :is(#round,.input-clock){font-size:12px;font-variant-numeric:tabular-nums}
+#matchHud #gameTitle{font-size:12px}
+#matchHud .seat b{font-size:12px}
+#matchHud .seat :is(.seat-cash,.seat-wealth){font-size:12px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#matchHud .seat .seat-wealth{font-size:13px;font-weight:700;color:#ffe9b8}
+#game #seats .seat-forts i{font-size:11px}
+#seats .seat>b{padding-right:30px}
+#game #seats .seat-rank{font-size:12px}
+/* Targets a thumb can hit. */
+#game .hand-rail .rail-head{min-height:44px;font-size:12px}
+.hand-rail .rail-head b{font-size:12px}
+.hand-rail .rail-head span{font-size:12px}
+@media(orientation:landscape) and (max-height:520px){#game .hand-rail .rail-head{min-height:44px}}
+#game #mapViewport #handSeatInfo{min-height:44px;font-size:12px}
+#game #mapViewport #handClose{min-width:44px;min-height:44px}
+#game #mapViewport #handPanel[open] #handSeatInfo{right:51px}
+#game #center .inspect-close{min-width:44px;min-height:44px}
+#game #center .land-card>summary{min-height:44px}
+#game .arena .battle-skip{min-width:72px;min-height:44px;padding:3px 12px;font-size:12px}
+/* Numbers on the choice sheet and the forecast. */
+.turn-picker-cards button small{font-size:12px;font-variant-numeric:tabular-nums}
+.forecast-title{font-size:.8rem}
+.forecast-note{font-size:.75rem}
+.forecast-row>span{font-size:.75rem}
+.forecast-badge,.forecast-flags>span{font-size:.75rem}
+.forecast-side strong{font-size:.8rem}
+@media(max-height:520px){.arena .forecast-note{font-size:.75rem}}
+/* The expedition's next step and the clue for another try stand first in the result. */
+#game #buttons .voyage-next{min-height:52px;font-size:16px}
+#game #buttons .voyage-clue{margin:0;padding:8px 10px;border-left:3px solid #f0cf88;border-radius:6px;background:#2b2415;color:#ffe9b8;font-size:13px;line-height:1.45}
+#notice.voyage-ask{display:grid;gap:8px;max-width:30rem;margin:18vh auto 0;padding:16px;border:1px solid #b69a64;border-radius:12px;background:#202731;font-size:15px;line-height:1.5}
+#notice.voyage-ask button{min-height:48px;font-size:15px}
+/* The pace button says its pace. */
+#matchHud .match-speed{grid-template-rows:auto auto;gap:1px;letter-spacing:0}
+#matchHud .match-speed i{font-style:normal;font-size:12px;letter-spacing:-2px;line-height:1}
+#matchHud .match-speed small{font-size:12px;font-weight:700;line-height:1.1}
+/* Expedition rewards and the cepter's own book (NEW Culdcept, stage 4). */
+#game #buttons .voyage-reward{display:grid;gap:8px;margin:0;padding:10px;border:1px solid #b69a64;border-radius:12px;background:#1d2530}
+#game #buttons .voyage-reward h3{margin:0;font-size:15px;color:#ffe3a3}
+#game #buttons .reward-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+#game #buttons .reward-card{display:grid;justify-items:center;gap:2px;min-height:44px;margin:0;padding:6px 4px;border:2px solid #56667a;border-radius:10px;background:#141a22;color:#fff0d6;text-align:center;touch-action:manipulation}
+#game #buttons .reward-card img{width:100%;max-width:96px;height:auto;border-radius:6px}
+#game #buttons .reward-card b{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+#game #buttons .reward-card small{font-size:12px;color:#d6cbb4;font-variant-numeric:tabular-nums}
+#game #buttons .reward-card em{font-style:normal;font-size:12px;color:#9fd6c8}
+#game #buttons .reward-card.taken{border-color:#f0cf88;background:#3a3020;opacity:1}
+#game #buttons .reward-card.taken em{color:#ffe3a3;font-weight:800}
+#game #buttons .reward-card:disabled:not(.taken){opacity:.5}
+#ownBookEdit{box-sizing:border-box;width:min(34rem,100%);max-width:100%;height:100dvh;max-height:100dvh;margin:0 auto;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));border:0;background:#182029;color:#fff0d6;overflow:hidden}
+#ownBookEdit[open]{display:grid;grid-template-rows:auto auto auto auto minmax(0,1fr) auto minmax(0,1fr) auto;gap:6px}
+#ownBookEdit::backdrop{background:#0c1119e6}
+#ownBookEdit .book-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ownBookEdit h2{margin:0;font-size:18px}
+#ownBookEdit h3{margin:2px 0 0;font-size:13px;color:#e7c483}
+#ownBookEdit .book-status{margin:0;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;color:#ffe9b8}
+#ownBookEdit .book-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#ownBookEdit button{min-height:44px;margin:0;touch-action:manipulation}
+#ownBookEdit .book-tab[aria-pressed=true]{background:#e0bc76;color:#201d21;border-color:#f3dba6}
+#ownBookEdit .book-list{display:grid;align-content:start;gap:5px;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:2px}
+#ownBookEdit .book-list p{margin:6px 2px;font-size:13px;color:#c9bfa8}
+#ownBookEdit .book-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;min-height:48px;padding:3px 8px 3px 4px;border:1px solid #46566a;border-radius:8px;background:#222c38;color:#fff0d6;text-align:left}
+#ownBookEdit .book-row img{grid-row:1 / 3;width:34px;height:42px;object-fit:cover;object-position:top;border-radius:4px}
+#ownBookEdit .book-row b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ownBookEdit .book-row small{grid-column:2;grid-row:2;font-size:12px;color:#d0c6ae;font-variant-numeric:tabular-nums}
+#ownBookEdit .book-row em{grid-column:3;grid-row:1 / 3;font-style:normal;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+#ownBookEdit .book-row i{grid-column:4;grid-row:1 / 3;font-style:normal;font-size:12px;font-weight:800;padding:4px 8px;border-radius:6px;background:#3a4a54}
+#ownBookEdit .book-row:disabled{opacity:.45}
+#ownBookEdit>.primary{min-height:50px;font-size:16px}
+/* Nothing a player reads to decide is under 12px (touch review, second pass). :root lifts these over the sheets that follow. */
+:root #game .arena .duel-land{font-size:12px}
+:root #game .duel-name .duel-role{font-size:12px}
+:root #game .duel-gauge .duel-tag{font-size:12px}
+:root #game .battle-caption .battle-support{font-size:12px}
+:root #game .duel-forecast .forecast-title{font-size:12.5px}
+:root #game .duel-forecast :is(.forecast-badge,.forecast-note),:root #game .duel-forecast .forecast-flags>span,:root #game .duel-forecast .forecast-row>span{font-size:12px}
+:root #game .match-actions #hint{font-size:12px}
+:root #game #buttons .command button small{font-size:12px}
+:root #game #mapViewport #hand .card>b,:root #game #mapViewport #hand .card>span{font-size:12px}
+:root #game #center .land-peek :is(i,em){font-size:12px}
+:root .card-info .info-head small,:root .card-info .info-row>span,:root .card-info .info-number i,:root .card-info em,:root .card-info .info-numbers small,:root .card-info .info-gem{font-size:12px}
+:root #turnPicker :is(small,.card-cost){font-size:12px}
+:root #game .battle-log{font-size:12px}
+:root #game .arena button.battle-skip{min-width:72px;min-height:44px}
+/* On a phone three or four seats take the whole width, so each shows its name, cash and total in full; the title
+   and the tools share the row above. */
+@container(min-width:340px) and (max-width:550px){
+  #matchHud.many-seats .match-identity{grid-column:1;grid-row:1;display:grid;align-content:center;gap:0;min-height:44px}
+  #matchHud.many-seats .match-tools{grid-column:2;grid-row:1}
+  #matchHud.many-seats #seats{grid-column:1 / -1;grid-row:2}
+  #matchHud.many-seats .match-progress{flex:none}
+}
+/* Narrower than that there is no room for the row: three or four seats keep the old small figures. */
+@container(max-width:339px){
+  #matchHud.many-seats .seat b{font-size:11px}
+  #matchHud.many-seats .seat :is(.seat-cash,.seat-wealth){font-size:10px;font-weight:400;letter-spacing:-.04em}
+}
+/* Choosing a way: an arrow under the hand strip or the hand rows is still touched. */
+#game.routing :is(#handPeek,.hand-rail,.hand-rail .rail-row),#game.routing .hand-peek .peek-card,#game.routing .hand-rail .rail-card{pointer-events:none}
+#game.routing #handPeek{opacity:.35}
+#game #buttons .voyage-spoils{margin:0;padding:8px 10px;border-radius:8px;background:#22301f;color:#d6f0c8;font-size:13px;line-height:1.45;letter-spacing:0}
+/* Reward cards as rows: the picture at the left, the name and numbers beside it, so four fit a phone without scrolling. */
+#game #buttons .reward-cards{grid-template-columns:1fr}
+#game #buttons .reward-card{grid-template-columns:46px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:10px;justify-items:start;align-items:center;min-height:60px;padding:4px 10px 4px 6px;text-align:left;letter-spacing:0}
+#game #buttons .reward-card img{grid-row:1 / 3;width:46px;max-width:none;height:56px;object-fit:cover;object-position:top}
+#game #buttons .reward-card b{font-size:15px;letter-spacing:0}
+#game #buttons .reward-card small{grid-column:2;grid-row:2;letter-spacing:0}
+#game #buttons .reward-card em{grid-column:3;grid-row:1 / 3;letter-spacing:0;white-space:nowrap}
+@media(min-width:700px){#game #buttons .reward-cards{grid-template-columns:1fr 1fr}}
+#ownBookEdit .book-row small,#ownBookEdit .book-status{letter-spacing:0}

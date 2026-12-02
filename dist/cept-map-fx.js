@@ -213,7 +213,9 @@ function presentMapEffect(event){
   // While the dice turn, every panel steps aside.
   if(rolling)$('game').classList.add('rolling');
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
-  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
+  // What a computer does on its own, away from the reader's lands, is shown briefly.
+  const brief=typeof briefOn==='function'&&briefOn(lastActor)&&!s.battle&&!(s.tiles[event.tile]?.owner>=0&&!C.isComputer(s,s.tiles[event.tile].owner));
+  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
   mapPlayback={layer,end,spin};
   return true;
 }

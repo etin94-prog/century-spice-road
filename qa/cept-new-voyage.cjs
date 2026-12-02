@@ -37,21 +37,41 @@ assert.equal(new Set(books.map(b=>b.id)).size,books.length);
   assert.match(W.reviewLines(state).join(' '),/3연쇄/);
   assert.match(W.reviewLines(state).join(' '),/2번의 추가 내 턴/);
   assert.equal(log.swing.round,12);
-  const insured={newVoyage:{stage:9,level:1}};
-  assert.equal(W.tollSupport(insured,0,99),0);
-  assert.equal(W.tollSupport(insured,1,400),0);
-  assert.equal(W.tollSupport(insured,0,400),250);
-  assert.equal(W.tollSupport(insured,0,400),0);
+  // No chapter refunds a toll or grants a lap any more: a difficulty's money is the start funds alone.
+  assert.equal(W.tollSupport({newVoyage:{stage:9,level:1}},0,400),0);
 }
 {
   const C=engine.createEdition('ps2');W.install(C);
-  for(const [stage,level,seat,amount] of [[2,3,1,100],[9,1,0,110]]){
+  for(const [stage,level,seat] of [[2,3,1],[9,1,0]]){
     const map='new-'+(stage+1),s=C.start(2,1,0,map,C.presets.intro,C.presets.fire,level,'duel',30);
     s.newVoyage={stage,level};s.players[seat].lap=1;
     const prior=s.tiles.map(t=>t.owner),cash=s.players[seat].cash;
     W.settle(s,C.maps[map],prior);W.settle(s,C.maps[map],prior);
-    assert.equal(s.players[seat].cash,cash+amount);
+    assert.equal(s.players[seat].cash,cash);
   }
+  // Start funds: one number a chapter and difficulty, to the reader or to each rival, never both.
+  for(let level=0;level<4;level++)for(let stage=0;stage<14;stage++){
+    const [own,ai]=W.reserves(level,stage);
+    assert(Number.isInteger(own)&&Number.isInteger(ai)&&own>=0&&ai>=0&&!(own&&ai)&&own<=600&&ai<=600,'start funds '+level+' '+stage);
+  }
+  // From the middle difficulty up, a harder one never starts the reader with more; the easy one never funds a rival.
+  for(let stage=0;stage<14;stage++){
+    assert(W.handicap[0][stage]>=0,'easy funds no rival in chapter '+(stage+1));
+    for(let level=1;level<3;level++)assert(W.handicap[level][stage]>=W.handicap[level+1][stage],'start funds fall with difficulty in chapter '+(stage+1));
+  }
+  // The devices that turn with the rounds: the tide pays the shoal's holder, the gust turns the cepters about.
+  const tide=C.start(2,1,0,'new-2',C.presets.intro,C.presets.fire,1,'duel',30);tide.newVoyage={stage:1,level:1};
+  const shoal=C.maps['new-2'].shoal;assert.equal(shoal.length,3);
+  tide.tiles[shoal[0]].owner=1;tide.tiles[shoal[1]].owner=1;
+  const before=tide.players[1].cash,owners=tide.tiles.map(t=>t.owner);
+  assert.match(W.forecast(tide),/밀물까지 4라운드/);
+  tide.round=5;W.settle(tide,C.maps['new-2'],owners);W.settle(tide,C.maps['new-2'],owners);
+  assert.equal(tide.players[1].cash,before+160);assert.match(W.forecast(tide),/밀물 · 여울 영지 수입/);
+  tide.round=6;W.settle(tide,C.maps['new-2'],owners);assert.equal(tide.players[1].cash,before+160);assert.match(W.forecast(tide),/밀물까지 3라운드/);
+  const gust=C.start(2,1,0,'new-4',C.presets.intro,C.presets.fire,1,'duel',40);gust.newVoyage={stage:3,level:1};
+  gust.players[0].previous=1;gust.round=7;W.settle(gust,C.maps['new-4'],gust.tiles.map(t=>t.owner));
+  assert.equal(gust.players[0].reverse,true);assert.equal(gust.players[1].reverse,undefined,'a cepter that has not moved is not turned');
+  assert.equal(W.rounds(2),30);assert.equal(W.rounds(3),40);
 }
 let starts=0,finished=0;
 const claimed=Array(14).fill(0);
@@ -61,7 +81,7 @@ for(const edition of ['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'])
   pool.forEach(b=>assert(C.validBook(b.deck)));
   for(let i=0;i<14;i++)for(let d=0;d<4;d++){
     const mapId='new-'+(i+1),map=C.maps[mapId],r=W.rivals(pool,pool[0],map,i,d,1+Number(i>=4)+Number(i>=9));
-    const game=C.start(r.length+1,0,0,mapId,pool[0].deck,r[0].deck,d,'duel',i<4?30:40);
+    const game=C.start(r.length+1,0,0,mapId,pool[0].deck,r[0].deck,d,'duel',W.rounds(i));
     assert(C.setOpeningBook(game,0,pool[0].deck,true));assert.deepEqual(game.players[0].template,pool[0].deck);
     r.forEach((book,j)=>assert(C.setOpeningBook(game,j+1,book.deck,true)));
     game.newVoyage={stage:i,level:d,roles:[null,...r.map(W.intent)]};W.provision(C,game,d);assert(C.choices(game).length);starts++;

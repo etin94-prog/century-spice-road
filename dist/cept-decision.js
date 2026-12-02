@@ -122,7 +122,7 @@ function actionCard(action,p){
 // text for a place that already shows them.
 function cardInfo(c,holder,brief){
   const info=el('div',null,'card-info '+c.kind),entry=c.catalog||c;
-  const titles={creature:'CreatureCard',item:'ItemCard',spell:'SpellCard'},gear={weapon:'무기',armor:'방어구',tool:'도구',scroll:'두루마리'};
+  const titles=typeof s==='object'&&s?.newVoyage?{creature:'크리처 카드',item:'아이템 카드',spell:'주문 카드'}:{creature:'CreatureCard',item:'ItemCard',spell:'SpellCard'},gear={weapon:'무기',armor:'방어구',tool:'도구',scroll:'두루마리'};
   const gem=e=>{const mark=el('i',C.elements[e]||'무','info-gem');mark.dataset.element=C.elements[e]?e:'none';return mark;};
   const row=(label,nodes,kind)=>{
     const line=el('div',null,'info-row '+(kind||''));

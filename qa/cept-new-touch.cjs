@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {createServer}=require('../cept-server.cjs');
 (async()=>{
-  const server=createServer(process.env.TEMP);
+  const server=createServer(process.env.TEMP||process.env.TMPDIR||'/tmp');
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const root='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
@@ -13,16 +13,28 @@ const {createServer}=require('../cept-server.cjs');
       const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',err=>errors.push(err.message));
       await page.goto(root+'/cept-new.html');
-      await page.locator('#launch:enabled').waitFor();
-      await page.selectOption('#origin',edition);
+      await page.waitForFunction(()=>window.NewHub?.state.ready);
+      assert.equal(await page.locator('select').count(),0);
+      // 항해도 → 섬 → 출전 카드
+      const isle=page.locator('.isle.is-next'),spot=await isle.boundingBox();
+      assert(spot.width>=44&&spot.height>=44&&spot.y>=0&&spot.y+spot.height<=height,'첫 화면에서 닿는 섬');
+      await isle.tap();await page.locator('#launch:enabled').waitFor();
+      await page.locator('#editionChips .edition-chip[data-edition="'+edition+'"]').tap();
+      assert.equal(await page.evaluate(()=>NewHub.state.edition),edition);
       const summary=page.getByText('모의전에서 관찰된 운용',{exact:true});
       const hit=await summary.boundingBox();assert(hit.height>=44);console.log(edition,width,height,'summary height',hit.height);
       await summary.tap();assert.match(await page.locator('#fieldStats').innerText(),/8회/);await summary.tap();
+      // 덱 찾기: 없는 검색어는 출전을 막고, 지우면 다시 열린다
+      await page.locator('#findDeck').tap();
       await page.locator('#search').fill('없는덱_0123');assert(await page.locator('#launch').isDisabled());
-      await page.locator('#search').fill('');await page.locator('#recommend').tap();
-      assert.equal(await page.locator('#picks button').count(),3);
-      await page.locator('#picks button').last().tap();
+      assert.match(await page.locator('#finderStatus').innerText(),/조건에 맞는 덱이 없습니다/);
+      await page.locator('#search').fill('');await page.locator('#finderClose').tap();
+      assert.equal(await page.locator('#picks .deck[data-kind="rec"]').count(),3);
+      await page.locator('#picks .deck[data-kind="rec"]').last().tap();
+      assert.equal(await page.locator('#picks .deck[data-kind="rec"]').last().getAttribute('aria-pressed'),'true');
+      const book=await page.evaluate(()=>NewHub.state.book);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      const go=await page.locator('#launch').boundingBox();assert(go.height>=48&&go.y+go.height<=height+.5,'출전 버튼이 화면 안');
       await page.locator('#launch').tap();await page.locator('#mapRoll').tap();
       await page.waitForFunction(()=>s.die>0||s.lastMove);
       const direction=page.locator('#map [data-direction]:visible,#map [data-route]:visible,.route-arrow:visible').first();
@@ -33,7 +45,11 @@ const {createServer}=require('../cept-server.cjs');
       await review.waitFor({state:'attached'});if(!await review.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
       await review.tap();assert.match(await review.locator('..').innerText(),/목표 마력/);
       await page.getByRole('button',{name:'다른 전략으로 재도전'}).tap();
-      await page.locator('#picks button').first().waitFor();assert.equal(await page.locator('#origin').inputValue(),edition);
+      await page.locator('#picks .deck[data-kind="rec"]').first().waitFor();
+      assert(await page.locator('#sheet').evaluate(dialog=>dialog.open));
+      assert.equal(await page.locator('#editionChips .edition-chip[aria-pressed="true"]').getAttribute('data-edition'),edition);
+      const offered=await page.locator('#picks .deck').evaluateAll(cards=>cards.map(card=>card.dataset.book));
+      assert.equal(offered.length,3);assert(!offered.includes(book),'재도전 추천에서 직전 덱 제외');
       assert.deepEqual(errors,[]);await page.close();
     }
   }finally{await browser.close();server.close();}

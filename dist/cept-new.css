@@ -1,1 +1,215 @@
-*{box-sizing:border-box}body{margin:0;background:#101d25;color:#f5f0df;font:16px/1.55 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:16px}nav{display:flex;justify-content:space-between}a{color:#b5e6e1;display:inline-flex;align-items:center;min-height:44px}header{padding:clamp(24px,7vw,72px);border-radius:14px;background:linear-gradient(90deg,#162429f5,#15272e33),url(art/cept-battle/land-wind-painted.webp) center/cover}header p{letter-spacing:.14em;color:#ffce84;font-weight:750;margin:0}h1{font:700 clamp(40px,8vw,76px)/1.15 Georgia,serif;margin:10px 0}h2{font-size:21px;margin:0 0 12px}form{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}section{min-width:0;background:#1a2b34;border:1px solid #39505a;padding:clamp(16px,3vw,30px);border-radius:12px}label{display:grid;gap:4px;margin:10px 0;color:#c1d4d6}select,input,button{width:100%;min-height:45px;padding:8px;font:inherit;background:#10232c;color:#fff;border:1px solid #647e87;border-radius:6px}button{background:#e9b875;color:#211b13;font-weight:750;cursor:pointer}button:disabled{opacity:.55}summary{min-height:44px;padding:8px 0;box-sizing:border-box;cursor:pointer}summary:focus-visible{outline:3px solid #ffc675}#picks{display:grid;gap:8px}#picks:not(:empty){margin-top:8px}#picks button{overflow-wrap:anywhere;text-align:left}figure{margin:14px 0}canvas{display:block;width:100%;height:auto;background:#12232c;border-radius:8px}figcaption,#stats,#enemy{color:#d0dedc}a:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #ffc675}a[hidden]{display:none}@media(max-width:640px){form{grid-template-columns:1fr}main{padding:10px}header{padding:24px}canvas{max-height:155px;object-fit:contain}}
+/* NEW 컬드셉트 · 등대 군도 — 항해도 허브 */
+:root{color-scheme:dark;--ink:#0b1820;--panel:#14262f;--panel-2:#1c323c;--line:#3b535d;--text:#f5f0df;--muted:#c6d6d6;--gold:#f0bd72;--gold-ink:#221a0e;--teal:#b5e6e1;--focus:#ffc675;
+  /* 섬 원판 지름 · 원판 중심 아래로 내려가는 높이(별+이름) */
+  --disc:46px;--under:48px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--ink);color:var(--text);font:16px/1.5 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+a,button,input,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,h3,p,figure,ol,ul{margin:0}
+
+/* ── 한 화면 배치: 상단 바 · 항해도 · 안내 줄 ── */
+#hub{height:100vh;height:100dvh;max-width:1180px;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;
+  padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.back,.resume{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;padding:0 10px;border-radius:10px;font-size:14px;font-weight:650;text-decoration:none;white-space:nowrap}
+.back{color:var(--teal)}
+.resume{background:var(--gold);color:var(--gold-ink);box-shadow:0 2px 0 #9c7436}
+.brand{flex:1 1 auto;min-width:0;line-height:1.15}
+.brand p{font-size:12px;font-weight:750;letter-spacing:.12em;color:var(--gold);white-space:nowrap}
+.brand h1{font:700 22px/1.15 Georgia,'Noto Serif KR',serif;white-space:nowrap}
+#hubExtras{display:flex;align-items:center;gap:8px;min-width:0}
+#hubExtras:empty{display:none}
+.voyage-bar{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0}
+.segmented{flex:1 1 200px;display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px;padding:3px;border-radius:13px;background:#0f222b;border:1px solid var(--line)}
+.seg{min-height:44px;padding:0;white-space:nowrap;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:15px;font-weight:650}
+.seg[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);box-shadow:0 1px 0 #fff5 inset,0 2px 6px #0006}
+#progress{flex:0 0 auto;font-size:14px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+#status{display:flex;align-items:center;min-height:48px;padding:5px 10px;border-radius:10px;background:#12242d;border:1px solid #2b424c;color:var(--muted);font-size:13px;line-height:1.45}
+
+/* ── 항해도 ── */
+.map{position:relative;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;border-radius:16px;border:1px solid #2f4a55;background:#17333d}
+.chart{position:relative;width:100%;height:100%;min-width:296px;min-height:380px;
+  background:radial-gradient(120% 80% at 50% 45%,#0b182000 40%,#0b1820b3),linear-gradient(#0b182066,#0b182026 28%,#0b18204d),url(art/cept-voyage-seascape.webp) 96% 50%/cover no-repeat}
+.sea{position:absolute;inset:calc(var(--disc)/2 + 10px) 10px calc(var(--under) + 5px)}
+.route-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.route-landscape{display:none}
+.route-line path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.route-all{stroke:#f5f0dfa6;stroke-width:2.5;stroke-dasharray:2 9}
+.route-sailed{stroke:var(--gold);stroke-width:4;filter:drop-shadow(0 1px 2px #000a)}
+.isles{list-style:none;padding:0}
+.isles li{display:contents}
+.isle{--x:var(--px);--y:var(--py);position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);transform:translate(-50%,calc(var(--disc)/-2));
+  display:grid;justify-items:center;gap:0;min-width:64px;min-height:44px;padding:0;border:0;border-radius:12px;background:none;color:var(--text)}
+.isle-disc{position:relative;display:grid;place-items:center;width:var(--disc);height:var(--disc);border-radius:50%;
+  background:radial-gradient(circle at 50% 40%,#0000 38%,#0b182080 100%),url(art/island.webp) 58% 46%/170%;
+  border:3px solid var(--tone,#ddd);box-shadow:0 0 0 2px #0b1820cc,0 6px 12px #000b;transition:transform .12s}
+.isle:active .isle-disc{transform:scale(.93)}
+.isle:focus-visible{outline:none}
+.isle:focus-visible .isle-disc{outline:3px solid var(--focus);outline-offset:4px}
+.isle-num{display:grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border-radius:13px;background:#0b1820d9;font:700 15px/1 Georgia,serif;font-variant-numeric:lining-nums}
+.isle-badge{position:absolute;right:-7px;top:-5px;width:20px;height:20px;border-radius:50%;display:none;background:#0b1820 center/13px no-repeat;border:1.5px solid #f5f0df99}
+.isle-stars{position:relative;display:flex;gap:1px;margin-top:-8px;padding:0 5px;border-radius:8px;background:#0b1820eb;font-size:13px;line-height:14px}
+.star{color:#f5f0df4d}
+.star.on{color:#ffd35c}
+.isle-name{max-width:96px;padding:1px 5px;border-radius:9px;background:#0b1820d1;font-size:12px;font-weight:650;line-height:15px;white-space:nowrap}
+.isle-flag{position:absolute;z-index:1;left:calc(50% + var(--disc)*.18);top:-9px;display:none;padding:0 7px;border-radius:9px 9px 9px 2px;background:var(--gold);color:var(--gold-ink);font-size:12px;font-weight:800;line-height:18px;white-space:nowrap;box-shadow:0 2px 6px #000a}
+.is-cleared .isle-disc{border-color:var(--gold)}
+.is-cleared .isle-badge{display:block;background-color:var(--gold);border-color:#221a0e;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23221a0e' d='M9.6 16.6 5.2 12.2 3.4 14l6.2 6.2L21 8.8 19.2 7z'/%3E%3C/svg%3E")}
+.is-next .isle-flag{display:block;animation:bob 1.8s ease-in-out infinite}
+.is-next .isle-disc{border-color:#fff3c4;box-shadow:0 0 0 2px #0b1820cc,0 0 0 5px #f0bd7299,0 6px 14px #000b}
+.is-next .isle-disc::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:2px solid var(--gold);animation:beacon 1.8s ease-out infinite}
+.is-locked .isle-disc{border-color:#7f9199;background-image:linear-gradient(#0b1820b8,#0b1820b8),url(art/island.webp);background-size:auto,170%;background-position:0 0,58% 46%;filter:saturate(.35)}
+.is-locked .isle-num{background:none;color:#d7e1e2}
+.is-locked .isle-badge{display:block;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23f5f0df' d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E")}
+.is-locked .isle-stars{display:none}
+.is-locked .isle-name{margin-top:2px}
+.is-locked .isle-name{color:#c2cfd1;background:#0b1820b3}
+.is-denied .isle-disc{animation:deny .32s}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes beacon{from{opacity:.9;transform:scale(.8)}to{opacity:0;transform:scale(1.35)}}
+@keyframes deny{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+
+/* ── 출전 카드 · 덱 찾기 시트 ── */
+.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:640px;max-height:92vh;max-height:92dvh;margin:0 auto;padding:0;overflow:hidden;
+  flex-direction:column;border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;background:var(--panel);color:var(--text);box-shadow:0 -12px 40px #000a}
+.sheet[open]{display:flex;animation:sheet-up .22s ease-out}
+.sheet::backdrop{background:#050d12b8}
+.sheet[open]::backdrop{animation:fade .22s ease-out}
+@keyframes sheet-up{from{transform:translateY(28px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+.sheet-head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid #2b424c;background:linear-gradient(#1d3540,#14262f)}
+.sheet-heading{flex:1;min-width:0}
+#sheetKicker{font-size:12px;font-weight:750;letter-spacing:.06em;color:var(--gold)}
+.sheet-head h2{font:700 22px/1.2 Georgia,'Noto Serif KR',serif}
+.sheet-close{flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:#0f222b;font-size:24px;line-height:1}
+.sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;align-content:start;gap:10px;padding:12px 14px 14px}
+.col{display:contents}
+.records{order:2}
+#story{font-size:15px;line-height:1.5}
+.contract{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 12px;border-radius:12px;border:1px solid #6c5a36;background:#2a2518;font-size:14px}
+.contract-label{color:var(--gold);font-weight:750}
+.contract-goal{flex:1 1 auto}
+.contract-reward{padding:1px 9px;border-radius:9px;background:var(--gold);color:var(--gold-ink);font-size:13px;font-weight:800;white-space:nowrap}
+.route{display:grid;grid-template-columns:minmax(120px,42%) 1fr;gap:12px;align-items:center;padding:8px;border-radius:12px;background:#0f222b;border:1px solid #2b424c}
+.route canvas{display:block;width:100%;height:auto;border-radius:8px;background:#12232c}
+#terrain{font-size:14px;line-height:1.5;color:var(--muted)}
+#record{font-size:13px;color:var(--muted)}
+details{border-top:1px solid #2b424c}
+summary{display:flex;align-items:center;min-height:44px;padding:8px 2px;cursor:pointer;font-size:14px;font-weight:650}
+details p,details small{display:block;padding:0 2px 10px;font-size:13px;line-height:1.55;color:var(--muted)}
+#handbook{columns:2;column-gap:18px;padding:0 2px 10px 20px;font-size:13px;line-height:1.6;color:var(--muted)}
+.decks{display:grid;gap:8px;min-width:0;order:1}
+.chosen{order:1;min-width:0}
+.decks-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.decks-head h3{font-size:17px}
+.ghost{min-height:44px;padding:0 14px;border-radius:11px;border:1px solid #7fa3a8;background:#10262f;color:var(--teal);font-size:14px;font-weight:700}
+.ghost:disabled{opacity:.5}
+.chips{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:2px;margin:0 -2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-width:56px;min-height:44px;padding:0 13px;border-radius:22px;border:1px solid var(--line);background:#0f222b;color:var(--muted);font-size:14px;font-weight:650;white-space:nowrap}
+.chip[aria-pressed="true"]{background:#d9f2ee;border-color:#d9f2ee;color:#0d2a2f}
+.deck-list{display:grid;gap:8px;min-width:0}
+.deck{position:relative;display:grid;gap:2px;width:100%;min-height:64px;padding:9px 44px 9px 12px;text-align:left;border-radius:13px;border:1.5px solid var(--line);background:var(--panel-2)}
+.deck:active{transform:scale(.99)}
+.deck-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.deck-tag,.deck-ed{padding:0 8px;border-radius:8px;font-size:12px;font-weight:750;line-height:19px;white-space:nowrap}
+.deck-tag{background:#f0bd7233;color:#ffd998}
+.deck-ed{background:#b5e6e126;color:var(--teal)}
+.deck-name{font-size:16px;line-height:1.3}
+.deck-why{font-size:13px;line-height:1.4;color:var(--muted)}
+.deck::after{content:"";position:absolute;right:12px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:2px solid #6b858d}
+.deck[aria-pressed="true"]{border-color:var(--gold);background:#2d2a1c;box-shadow:0 0 0 1px var(--gold)}
+.deck[aria-pressed="true"]::after{border-color:var(--gold);background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23221a0e' d='M9.6 16.6 5.2 12.2 3.4 14l6.2 6.2L21 8.8 19.2 7z'/%3E%3C/svg%3E") center/15px no-repeat}
+.deck-note{padding:12px;border-radius:12px;background:#0f222b;font-size:14px;color:var(--muted)}
+#stats{padding:8px 2px 2px;font-size:14px;font-weight:650}
+#enemy{padding:2px 2px 10px;font-size:13px;line-height:1.55;color:var(--muted)}
+.sheet-foot{flex:none;display:grid;gap:4px;padding:8px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid #2b424c;background:#102029}
+#chosenLine{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#launch{width:100%;min-height:54px;border:0;border-radius:14px;background:linear-gradient(#f7cd8a,#e2a655);color:var(--gold-ink);font-size:18px;font-weight:800;box-shadow:0 3px 0 #8f6a30,0 8px 18px #0008}
+#launch:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #8f6a30}
+#launch:disabled{opacity:.5;box-shadow:none}
+.finder{height:92vh;height:92dvh}
+.finder-tools{flex:none;display:grid;gap:8px;padding:10px 14px 8px;border-bottom:1px solid #2b424c;min-width:0}
+#search{width:100%;min-height:46px;padding:0 14px;border-radius:12px;border:1px solid #647e87;background:#0c1d25;font-size:16px}
+#finderStatus{font-size:13px;color:var(--muted)}
+.finder-body{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+
+/* ── 세로로 넉넉한 화면: 섬을 키운다 ── */
+@media (max-width:359px){.back-text,.progress-level{display:none}.seg{font-size:13px}.voyage-bar{gap:4px 8px}}
+@media (orientation:portrait) and (min-height:700px){:root{--disc:58px;--under:60px}.isle-num{min-width:30px;height:30px;border-radius:15px;font-size:17px}.isle-name{font-size:13px;line-height:18px}.isle-stars{font-size:15px;line-height:16px}}
+@media (orientation:portrait) and (min-width:600px){.brand h1{font-size:28px}.isle-name{max-width:none}}
+
+/* ── 가로 화면: 상단 한 줄, 두 줄 항로 ── */
+@media (orientation:landscape){
+  .chart{min-width:640px;min-height:196px;background-position:0 0,0 0,50% 22%}
+  #status{min-height:32px}
+  .route-portrait{display:none}
+  .route-landscape{display:block}
+  .isle{--x:var(--lx);--y:var(--ly)}
+  .sea{left:14px;right:14px}
+}
+@media (orientation:landscape) and (max-width:719px){.progress-level{display:none}}
+@media (orientation:landscape) and (max-width:619px){.back-text{display:none}}
+@media (orientation:landscape) and (min-width:560px){
+  .brand{flex:0 0 auto}
+  .brand p{display:none}
+  .voyage-bar{flex:1 1 300px;order:1;flex-wrap:nowrap;justify-content:flex-end}
+  .segmented{flex:0 1 300px;min-width:196px}
+  #hubExtras{order:2}
+  .resume{order:3}
+}
+@media (orientation:landscape) and (min-height:600px){:root{--disc:62px;--under:66px}.sea{left:24px;right:24px}.brand p{display:block}.brand h1{font-size:28px}.isle-num{min-width:32px;height:32px;border-radius:16px;font-size:18px}.isle-name{font-size:14px;line-height:20px;max-width:none}.isle-stars{font-size:16px;line-height:18px}}
+@media (orientation:landscape) and (max-height:560px){
+  .sheet{max-width:none;height:100vh;height:100dvh;max-height:none;border-radius:0;border:0}
+  .sheet-head{padding:4px max(8px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left))}
+  .sheet-heading{display:flex;align-items:baseline;gap:12px}
+  .sheet-body:not(.finder-body){display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:0;padding:0;overflow:hidden}
+  .col{display:grid;align-content:start;gap:8px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px}
+  .col-info{padding-left:max(14px,env(safe-area-inset-left));border-right:1px solid #2b424c}
+  .col-decks{padding-right:max(14px,env(safe-area-inset-right))}
+  .sheet-foot{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:center;gap:12px;padding:6px max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  #launch{min-height:48px}
+  .finder-tools{grid-template-columns:minmax(180px,1fr) minmax(0,2fr);align-items:center;padding:6px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
+  #finderStatus{grid-column:1/-1}
+  .finder-body .deck-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .finder-body{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+}
+@media (min-width:900px) and (min-height:561px){.sheet{bottom:auto;top:50%;transform:translateY(-50%);border-bottom:1px solid var(--line);border-radius:20px;max-height:88vh}.sheet[open]{animation:fade .2s ease-out}.finder{height:80vh}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after,*::backdrop,.sheet[open]::backdrop{animation:none!important;transition:none!important}}
+/* The deck collection: a locked deck is dim and says so; a lent recommendation is marked; the key bar opens one. */
+.deck.is-locked{opacity:.62;border-style:dotted}
+.deck.is-locked::after{border-style:dotted}
+.deck-lock{background:#00000055;color:#e9dcc0}
+.deck.is-lent .deck-lock{background:#b5e6e126;color:var(--teal)}
+.key-offer{display:grid;gap:8px;margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid #f0bd7299;background:#2a2416}
+.key-offer p{margin:0;font-size:14px;line-height:1.45;color:#ffe9b8}
+.key-offer .key-open{justify-self:start;min-height:44px;background:var(--gold);color:var(--gold-ink);border-color:transparent}
+/* The own book among the deck choices, and the day's route in the top bar (cept-new-hub-extras.js). */
+#ownBookSlot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;margin-top:8px}
+#ownBookSlot[hidden]{display:none}
+#ownBookSlot .own-edit{align-self:stretch;min-width:44px;white-space:nowrap}
+.deck.own-book{border-style:dashed}
+.daily{display:grid;gap:0;min-height:44px;padding:4px 12px;border-radius:11px;border:1px solid #f0bd7299;background:#2a2416;color:#ffe3a3;text-align:left;touch-action:manipulation}
+.daily strong{font-size:13px;line-height:1.3}
+.daily>span{display:none;font-size:12px;line-height:1.3;color:#e9dcc0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22rem}
+/* One line beside the title on a phone, so the chart keeps its height; the day's chapter and result show on a wide screen. */
+@media (min-width:900px){.daily>span{display:block}}
+.daily{place-content:center;white-space:nowrap}
+.daily[data-state=won] strong::after{content:" ✓"}
+.daily[data-state=lost] strong::after{content:" ↻"}
+#hubExtras{margin-left:auto}
+@media (max-width:380px){
+  .back-text{display:none}
+  .daily{min-width:44px;padding:4px 8px}
+  .daily strong .long{display:none}
+  .resume{padding:0 8px}
+  .resume-long{display:none}
+}
+@media (min-width:381px){.daily strong .short{display:none}}
+.daily:disabled{opacity:.6}

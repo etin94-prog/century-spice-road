@@ -15,7 +15,7 @@ function environment(edition){
 function play(C,stage,level,player,enemies,seed,options={}){
   let random=seed;
   Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
-  const s=C.start(1+enemies.length,1,0,'new-'+(stage+1),player.deck,enemies[0].deck,level,'duel',stage<4?30:40);
+  const s=C.start(1+enemies.length,1,0,'new-'+(stage+1),player.deck,enemies[0].deck,level,'duel',W.rounds(stage));
   enemies.forEach((b,i)=>assert(C.setOpeningBook(s,i+1,b.deck,true)));
   assert.deepEqual(s.players[0].template,player.deck);
   s.newVoyage={stage,level,roles:[null,...enemies.map(W.intent)]};

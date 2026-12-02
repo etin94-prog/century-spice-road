@@ -19,24 +19,59 @@ const NewWorld = (() => {
   const affinities=[0,1,2,3,1,0,2,1,3,0,2,3,1,0];
   const difficulties=['쉬움','중간','어려움','헬'];
   function runId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');}
+  // Raised whenever a chart's shape changes: a match saved on an older chart cannot be laid on the new one.
+  const chartRevision=2;
+  // The fourteen charts, drawn by hand, one shape and one device to a chapter. Lands that touch are linked.
+  //   C castle · N, S the two forts · # a land (its element follows the chapter) · 0-3 a land of that element
+  //   T temple · F fortune-teller · A/a and B/b a pair of warp circles (stopping on one carries to the other)
+  const charts=[
+    ['C###N','#...#','#...#','#...#','####S'],                                             // 1 a plain ring
+    ['C###N','#...#','#111#','#...#','#...#','####S'],                                     // 2 the shoal across the middle
+    ['C#####N','#..2..#','#..2..#','S######'],                                             // 3 the root path between two gardens
+    ['C#A####N','#......#','S###a###'],                                                    // 4 the wind road over the pass
+    ['C##1#N','#..1.#','#..1.#','111T1#','#..1.#','S##1##'],                               // 5 crossing canals and the temple
+    ['C###.###N','#..#.#..#','#..#0#..#','#..#.#..#','####.###S'],                         // 6 two wards and the one gate
+    ['N##...##F','#.#...#.#','#.##C##.#','#.#...#.#','F##...##S'],                         // 7 twin woods around the crossroads
+    ['C###A###N','#.......#','#.......#','T.......#','#.......#','S###a####'],             // 8 the long trade ring and its sea lane
+    ['C#####N','#..#..#','#.###.#','#.#.#.#','#.###.#','#..#..#','S######'],               // 9 the eye of the storm
+    ['C###F###N','#...#...#','####T####','#...#...#','S###F####'],                         // 10 the market at the crossing
+    ['C##2##2#N','#..2..2.#','#..2..2.#','S##2##2##'],                                     // 11 the keep's two walls
+    ['N00.111','0.0.1.1','000F111','...C...','222T333','2.2.3.3','222.33S'],               // 12 four beacons, one element each
+    ['C######N','#......#','########','..1..1..','########','#......#','S#######'],        // 13 two shores and two crossings
+    ['C###A###N','#...#...#','#...F...#','####T####','#...#...#','S###a####']              // 14 every road to the throne
+  ];
+  const devices=['한 바퀴 도는 고리','물 여울 · 4라운드마다 밀물이 들어 여울 영지 소유자에게 80G','두 정원 사이의 뿌리길','바람길 전송진 · 6라운드마다 돌풍이 불어 모두 방향을 바꿈','십자 수로와 가운데 신전','두 구역을 잇는 관문 한 칸','성을 가운데 둔 두 숲과 점술관','먼 길을 잇는 뱃길 전송진과 신전','바깥 고리 안의 폭풍의 눈','교차로 한가운데의 신전과 점술관','땅 속성 성벽 두 줄','속성이 하나씩인 네 고리','두 해안을 잇는 물길 두 곳','신전·점술관·전송진이 모인 왕좌길'];
+  // Where the road is long for its lands, the goal is nearer, so a match still ends by its goal and not by the round limit.
+  const goalShift={3:-350,12:-500};
+  const marks={C:'성',N:'북쪽 요새',S:'남쪽 요새',T:'신전',F:'점술관',A:'전송진',a:'전송진',B:'전송진',b:'전송진'};
   function board(index, edition){
-    const w=5+Math.floor(index/3), h=5+index%3, position=[];
-    for(let x=1;x<=w;x++)position.push([1,x]);
-    for(let y=2;y<=h;y++)position.push([y,w]);
-    for(let x=w-1;x>=1;x--)position.push([h,x]);
-    for(let y=h-1;y>1;y--)position.push([y,1]);
-    if(index>=3)for(let y=2;y<h;y++)position.push([y,Math.ceil(w/2)]);
-    if(index>=6)for(let x=2;x<w;x++)if(x!==Math.ceil(w/2))position.push([Math.ceil(h/2),x]);
+    const chart=charts[index],h=chart.length,w=chart[0].length,cells=new Map();
+    chart.forEach((line,r)=>[...line].forEach((mark,c)=>{if(mark!=='.')cells.set((r+1)+','+(c+1),mark);}));
+    // Lands are numbered along the road from the castle, clockwise first, so a number tells how far a land is.
+    const start=[...cells].find(([,mark])=>mark==='C')[0],position=[],seen=new Set(),stack=[start];
+    while(stack.length){
+      const at=stack.pop();if(seen.has(at))continue;seen.add(at);
+      const [r,c]=at.split(',').map(Number);position.push([r,c]);
+      for(const [dr,dc] of [[-1,0],[0,-1],[1,0],[0,1]]){const next=(r+dr)+','+(c+dc);if(cells.has(next)&&!seen.has(next))stack.push(next);}
+    }
     const links=position.map(([y,x])=>position.flatMap(([r,c],j)=>Math.abs(y-r)+Math.abs(x-c)===1?[j]:[]));
-    const forts=[w-1,w+h-2], element=affinities[index];
-    const types=position.map((_,i)=>i%5===4?element:(i+index)%4);
-    types[0]='성'; types[forts[0]]='북쪽 요새';types[forts[1]]='남쪽 요새';
-    if(index>=4)types[w+h]='신전';
+    const element=affinities[index],transit={},pairs={};
+    const types=position.map(([r,c],i)=>{
+      const mark=cells.get(r+','+c);
+      if(/[AaBb]/.test(mark)){const key=mark.toLowerCase();if(pairs[key]==null)pairs[key]=i;else{transit[i]=pairs[key];transit[pairs[key]]=i;}}
+      return marks[mark]||(mark==='#'?(i%5===4?element:(i+index)%4):Number(mark));
+    });
+    const forts=[types.indexOf('북쪽 요새'),types.indexOf('남쪽 요새')];
     const checkpoints=edition==='revolt'?[0,...forts]:forts;
-    return {name:titles[index],graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
+    // The shoal of chapter 2: the lands of the chord across the middle.
+    const shoal=index===1?position.flatMap(([r,c],i)=>r===3&&c>1&&c<w?[i]:[]):null;
+    return {name:titles[index],device:devices[index],...(shoal?{shoal}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
+      ...(Object.keys(transit).length?{transit}:{}),
       forts,checkpoints,castles:[0],gates:Object.fromEntries(checkpoints.map(id=>[id,id])),gateNames:{0:'시작 게이트',[forts[0]]:'북쪽 게이트',[forts[1]]:'남쪽 게이트'},
-      base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,storyGoal:3000+250*index};
+      base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,storyGoal:3000+250*index+(goalShift[index]||0)};
   }
+  // The round limit of a chapter: thirty for the three short duels, forty from the wind pass on.
+  function rounds(stage){return stage<3?30:40;}
   function install(engine){titles.forEach((_,i)=>{engine.maps['new-'+(i+1)]=board(i,engine.edition);});}
   function rank(book,map){
     const total=book.counts.reduce((a,b)=>a+b,0);
@@ -59,16 +94,22 @@ const NewWorld = (() => {
     }
     return picked;
   }
-  function reserves(level,stage){
-    const late=Math.max(0,stage-6);
-    const transition=stage>=4?Math.max(0,3-(stage-4)):0;
-    return [[200+Math.round(100*stage/13),0],[50+Math.round(140*transition/3),0],[0,50+10*late],[0,175+25*late]][level];
-  }
-  function tollSupport(state,payer,amount){
-    const v=state.newVoyage;
-    if(!v||v.level!==1||v.studyLegacy||payer!==0||v.insured||amount<100||v.stage<9||v.stage>10)return 0;
-    v.insured=true;return Math.min(amount,v.stage===9?250:125);
-  }
+  // Start funds by difficulty and chapter: a positive number goes to the reader, a negative one to each rival. This
+  // one table is the whole of the difficulty's money; there are no refunds or lap grants for single chapters. The
+  // numbers are found by qa/cept-new-calibrate.cjs, which seeks the win share aimed at for each difficulty. What it
+  // finds is then bounded (0 to 300 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
+  // with difficulty, so a harder setting never starts the reader with more.
+  const handicap=[
+    [0,300,300,300,0,0,0,300,0,300,300,300,70,300],
+    [-90,130,-20,20,240,290,400,400,-300,340,400,400,-40,400],
+    [-90,10,-20,20,-300,220,160,210,-300,30,330,-300,-60,400],
+    [-90,-150,-20,20,-300,130,160,-40,-300,-270,120,-300,-300,30]
+  ];
+  // The win share aimed at for a player of middling judgement, by the number of rivals.
+  const aims={1:[75,60,45,30],2:[62,45,32,20],3:[55,38,25,15]};
+  function reserves(level,stage){const h=handicap[level][stage];return h>=0?[h,0]:[0,-h];}
+  // Kept for the engine's call; no chapter refunds a toll any more.
+  function tollSupport(){return 0;}
   function provision(engine,game,level){
     const stage=Number(game.mapId.slice(4))-1;
     const funds=reserves(level,stage);
@@ -117,20 +158,37 @@ const NewWorld = (() => {
     }
   }
   function reward(stage){return 120+stage*15;}
+  // Devices that turn with the rounds. The tide of chapter 2 comes in every fourth round and pays the holders of the
+  // shoal lands; the gust of chapter 4 blows every sixth round and turns every cepter about at its next move.
+  const turning={1:{every:4,name:'밀물',note:'여울 영지 한 곳마다 소유자에게 80G'},3:{every:6,name:'돌풍',note:'모든 셉터가 다음 이동에서 방향을 바꿈'}};
+  function turns(state,map){
+    const v=state.newVoyage,device=turning[v.stage];
+    if(!device||state.phase==='over'||state.round<=(v.deviceRound||1))return;
+    v.deviceRound=state.round;
+    if((state.round-1)%device.every)return;
+    let line;
+    if(v.stage===1){
+      const paid=state.players.map(()=>0);
+      for(const at of map.shoal||[]){const owner=state.tiles[at].owner;if(owner>=0){paid[owner]+=80;state.players[owner].cash+=80;}}
+      const who=state.players.flatMap((p,seat)=>paid[seat]?[p.name.split(' · ')[0]+' +'+paid[seat]+'G']:[]);
+      line='밀물 · '+(who.length?'여울 영지 수입 · '+who.join(' · '):'여울에 주인이 없어 아무도 받지 못했습니다');
+    }else{
+      for(const p of state.players)if(p.previous!=null)p.reverse=true;
+      line='돌풍 · 모든 셉터가 다음 이동에서 방향을 바꿉니다';
+    }
+    state.log.unshift(line);state.log.length=Math.min(16,state.log.length);state.logSequence=(state.logSequence||0)+1;
+    v.deviceNote={round:state.round,text:line};
+  }
+  // What the turning device will do and when, for the line under the chart's name.
+  function forecast(state){
+    const device=turning[state.newVoyage?.stage];if(!device||state.phase==='over')return '';
+    const left=(device.every-(state.round-1)%device.every)%device.every;
+    return state.newVoyage.deviceNote?.round===state.round?state.newVoyage.deviceNote.text:device.name+'까지 '+(left||device.every)+'라운드';
+  }
   function settle(state,map,previous,move){
     const v=state.newVoyage;
     v.claimed??={};v.captures??={};v.feats??={};
-    if(!v.studyLegacy&&state.phase!=='over'&&((v.level===1&&v.stage===9)||(v.level===3&&v.stage===2))){
-      const middle=v.level===1;
-      state.players.forEach((p,seat)=>{
-        if((seat===0)!==middle||p.lap<1)return;
-        const eligible=Math.min(p.lap,middle?3:2),paid=v.lapGrants?.[seat]||0;
-        if(eligible<=paid)return;
-        const grant=(eligible-paid)*(middle?110:100);
-        (v.lapGrants??={})[seat]=eligible;p.cash+=grant;
-        state.log.unshift(p.name+' · 주회 지원 +'+grant+'G');state.log.length=Math.min(16,state.log.length);state.logSequence=(state.logSequence||0)+1;
-      });
-    }
+    turns(state,map);
     if(v.level===0&&move?.seat===0&&state.tiles.some((t,i)=>t.owner===0&&previous[i]<0&&t.unit)&&(v.grants||0)<2&&state.phase!=='over'){
       v.grants=(v.grants||0)+1;state.players[0].cash+=120;
       state.log.unshift('개척 지원 · 빈 영지 두 곳까지 120G씩 지급 ('+v.grants+'/2)');state.logSequence=(state.logSequence||0)+1;
@@ -322,6 +380,6 @@ const NewWorld = (() => {
     for(const id of after)counts.set(id,(counts.get(id)||0)-1);
     return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
   }
-  return {positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
+  return {chartRevision,rounds,handicap,aims,forecast,turning,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;
