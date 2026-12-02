@@ -117,7 +117,7 @@
     const voices=new Set();
     if(typeof creatureVoice==='function')for(const id of creatures){try{const clip=creatureVoice(id);if(clip!=null)voices.add('art/cept-name-'+clip+'.mp3');}catch{}}
     for(const src of voices)list.push({first:false,files:()=>[src],run:()=>fetchFile(src)});
-    game.players.forEach((_,i)=>list.push(picture('art/cept-walk-'+i+'.webp')));
+    game.players.forEach((_,i)=>list.push(picture(cepterWalkImage(game,i))));
     list.sort((a,b)=>b.first-a.first);list.cards=[...cards];return list;
   };
   // The match's background music: the chosen track, or the board's tracks and then the battle's. About 1MB each, so

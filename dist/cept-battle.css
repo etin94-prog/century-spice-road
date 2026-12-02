@@ -469,3 +469,5 @@
 @keyframes guild-orbit{0%,100%{transform:translate(-1%,0) scale(.97)}48%{transform:translate(2%,-6%) scale(1.035)}}
 @keyframes guild-vortex{0%,100%{transform:skewX(-3deg) scaleX(.97)}55%{transform:skewX(3deg) scaleX(1.025)}}
 @keyframes guild-bounce{0%,70%,100%{transform:translateY(0)}37%{transform:translateY(-5%)}}
+
+.new-voyage #map .tile[data-stance] .summoned.standing-model.frame-idle{animation:none}

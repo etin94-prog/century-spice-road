@@ -1604,6 +1604,16 @@ function map(){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
       if(s.newVoyage){
         const card=C.cards[t.unit.id],shape=creatureShape(cardArtKey(card),card);
+        const practice=voyagePracticeFiles[miniature.dataset.creature];
+        if(practice&&voyageMotion(s)){
+          const still=miniature.src, fallback=miniature.onerror;
+          miniature.classList.add('frame-idle');
+          miniature.onerror=()=>{
+            miniature.classList.remove('frame-idle');
+            miniature.onerror=fallback;miniature.src=still;
+          };
+          miniature.src='art/cept-idle-'+practice+'.webp';
+        }
         b.dataset.stance=['raptor','wisp','insect'].includes(shape)?'hover':['totem','gear','plant'].includes(shape)?'rooted':'breathe';
         b.style.setProperty('--idle-offset',-(n%11)*.31+'s');
         const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
@@ -1664,7 +1674,13 @@ function map(){
       }
       mark.style.left=fx*100+'%';mark.style.top=fy*100+'%';
       mark.dataset.seat=i;mark.style.setProperty('--color',colors[i]);
-      mark.append(figure(i,p.name),el('i',(i+1)+'P'));pawns.append(mark);
+      const model=figure(i,p.name);
+      if(voyageMotion(s)){
+        const still=model.src;
+        model.onerror=()=>{model.onerror=null;model.src=still;};
+        model.src='art/cept-voyage-idle-'+i+'.webp';
+      }
+      mark.append(model,el('i',(i+1)+'P'));pawns.append(mark);
     });
     if(s.newVoyage&&occupants.length>1){
       pawns.classList.add('shared-land');
@@ -1850,13 +1866,18 @@ async function walkPath(move){
   const root=$('map'),tiles=[...root.querySelectorAll('.tile')];
   const pawn=root.querySelector('.pawn[data-seat="'+move.seat+'"]');
   const sprite=el('img',null,'walking-cepter');
-  sprite.alt='';sprite.src='art/cept-walk-'+move.seat+'.webp';
+  sprite.alt='';sprite.src=cepterWalkImage(s,move.seat);
   const walk={sprite,pawn,animation:null,seat:move.seat};
   activeWalk=walk;
   $('game').inert=true;$('game').classList.add('walking');
   const counter=stepCounter(move.path.length-1);walk.counter=counter;
   try{
-    await sprite.decode();
+    try{await sprite.decode();}
+    catch{
+      if(!s.newVoyage)throw Error('Walking sprite unavailable');
+      sprite.src='art/cept-standing-'+standingFigures[move.seat]+'.webp';
+      await sprite.decode();
+    }
     if(activeWalk!==walk)return;
     root.append(sprite);
     if(pawn)pawn.style.visibility='hidden';
