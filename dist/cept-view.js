@@ -839,11 +839,15 @@ let handStripSeat=null,railFolded={};
 const handFlown=new Set();
 // Children built aside replace a part of the screen only when they differ from what it shows, so a redraw that
 // changes nothing there leaves the browser nothing to lay out or paint.
+// A node as it was built: without the flag classes cept-has.js keeps on the page, which a new node does not have yet
+// and which would make every node on the page look different from the same one built again.
+const plainHTML=node=>node.outerHTML.replace(/ hz\d+\b/g,'');
+// The same words written again would still make the browser lay the line out again.
+function setText(node,text){if(node.textContent!==text)node.textContent=text;}
 function swapChildren(parent,nodes){
-  let next='',now='';
-  for(const node of nodes)next+=node.outerHTML;
-  for(const node of parent.children)now+=node.outerHTML;
-  if(next!==now)parent.replaceChildren(...nodes);
+  const now=[...parent.children];
+  if(now.length!==nodes.length||now.length!==parent.childNodes.length){parent.replaceChildren(...nodes);return;}
+  now.forEach((old,k)=>{if(plainHTML(old)!==plainHTML(nodes[k]))old.replaceWith(nodes[k]);});
 }
 // The width of the board's frame, kept by a resize observer so a redraw does not have to ask for a layout to learn it.
 let viewportWidth=viewport.clientWidth;
@@ -1134,6 +1138,17 @@ function presentLapBonus(){
   table.append(el('dt','합계','total'),el('dd',(event.total>=0?'+':'')+event.total+'G','total'));
   box.append(el('small','주회 보너스'),el('b',s.players[event.seat].name.split(' · ')[0]+' · '+event.lap+'주 완주'),table,el('span','영지 크리처 '+event.heal+' 회복','lap-heal'));
   readWindow(box,calmMotion()?2200:Math.round(3000*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)),()=>{viewport.append(box);playEffect('gain');});
+}
+// What a chapter's turning device has just done, said in a window like the lap bonus.
+let deviceSeen={game:null,round:0};
+function presentDevice(){
+  const note=s?.newVoyage?.deviceNote;
+  if(deviceSeen.game!==s){deviceSeen={game:s,round:note?.round||0};return;}
+  if(!note||note.round===deviceSeen.round||s.battle||pending||s.phase==='over')return;
+  deviceSeen.round=note.round;
+  const [name,...lines]=note.text.split(' · '),box=el('div',null,'lap-bonus device-turn');box.setAttribute('role','status');
+  box.append(el('small',note.round+'라운드'),el('b',name),...lines.map(line=>el('span',line)));
+  readWindow(box,calmMotion()?2000:2400,()=>{viewport.append(box);playEffect('gain');});
 }
 // The moment a cepter's total reaches the goal, a banner says so and the castles glow, since a return wins.
 let goalSeen={game:null,seats:new Set()};
@@ -1578,6 +1593,11 @@ function map(){
       b.append(el('small',stored));
       b.setAttribute('aria-label',(n+1)+'번 '+name+' · '+stored);
     }
+    // A land the chapter's turning device is about carries its mark.
+    if(s.newVoyage&&m.zone?.includes(n)){
+      const mark=el('i',null,'device-mark');mark.setAttribute('aria-hidden','true');b.append(mark);b.classList.add('device-land');
+      b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+NewWorld.turning[s.newVoyage.stage].name+' 영지');
+    }
     if(n===standing)b.classList.add('current-step');
     if(exits.has(n))b.classList.add('exit');
     if(t.unit){
@@ -1662,9 +1682,17 @@ function map(){
   // The scenery follows the tiles, which are found by their place among the board's children.
   const keepScenery=scenery&&scenery.parentNode===root;
   if(scenery&&!keepScenery)built.append(scenery);
-  // Anything else on the board (an Info, an arrow, a class left by an effect) makes it differ, and it is rebuilt as before.
-  const html=nodes=>{let text='';for(const node of nodes)if(!keepScenery||node!==scenery)text+=node.outerHTML;return text;};
-  if(html(built.children)!==html(root.children)){if(keepScenery)built.append(scenery);root.replaceChildren(built);}
+  // A tile that differs from the one on the board (or that an effect has left a class on) takes its place; the others
+  // stay as they are, with only what a touch on them does renewed. Anything else on the board (an Info, an arrow) goes.
+  const fresh=[...built.children].filter(node=>node!==scenery),present=[...root.children].filter(node=>node!==scenery);
+  if(present.length<fresh.length||!present.slice(0,fresh.length).every(node=>node.classList.contains('tile'))){
+    if(keepScenery)built.append(scenery);root.replaceChildren(built);
+  }else{
+    for(const node of present.slice(fresh.length))node.remove();
+    fresh.forEach((node,k)=>{const old=present[k];if(plainHTML(old)===plainHTML(node))old.onclick=node.onclick;else old.replaceWith(node);});
+    if(scenery&&!keepScenery)root.append(scenery);
+    for(const node of [...root.children].slice(fresh.length))if(node!==scenery)node.remove();
+  }
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
@@ -1919,17 +1947,19 @@ function render(){
   if(activeWalk)return;
   const i=C.actor(s),p=s.players[i],over=s.phase==='over',local=!C.isComputer(s,i)&&!pending&&!over&&(!room||room.seat===i&&!room.busy);
   $('mapViews').hidden=!!s.battle;
-  $('mapName').textContent=C.board(s).name;
+  let mapTitle=C.board(s).name;
   if(s.newVoyage){
     const {stage,claimed}=s.newVoyage,contract=NewWorld.contracts[stage];
     const current=Math.min(contract[2],NewWorld.objective(s,0,C.board(s)));
-    $('mapName').textContent+=' · '+contract[0]+' '+(claimed?.[0]?'✓':current+'/'+contract[2]);
+    mapTitle+=' · '+contract[0]+' '+(claimed?.[0]?'✓':current+'/'+contract[2]);
     $('mapName').title=contract[1]+' · +'+NewWorld.reward(stage)+'G';
   }
+  setText($('mapName'),mapTitle);
   const deviceLine=s.newVoyage?NewWorld.forecast(s):'';
+  $('round').classList.toggle('device-now',s.newVoyage?.deviceNote?.round===s.round);
   $('round').title=s.shuffleNextRound?'다음 라운드부터 진행 순서가 바뀝니다.':s.turnOrder?.map(seat=>s.players[seat].name).join(' → ')||'';
-  $('round').textContent=(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G'+(deviceLine?' · '+deviceLine:'');
-  $('gameTitle').textContent=s.newVoyage?(s.newVoyage.practice?'승부처 연습 · ':'NEW 컬드셉트 · ')+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent;
+  setText($('round'),(s.overtime||s.suddenDeathArmed?'서든데스 · ':'')+(s.roundLimit&&!s.overtime?s.round+'/'+s.roundLimit:s.round)+'라운드 · 목표 '+s.target+'G'+(deviceLine?' · '+deviceLine:''));
+  setText($('gameTitle'),s.newVoyage?(s.newVoyage.practice?'승부처 연습 · ':'NEW 컬드셉트 · ')+(s.newVoyage.stage+1)+'장':$('editionChoice').selectedOptions[0].textContent);
   const handSeat=over?null:reader??(local?i:null);
   if(pending||over)handPanel.open=false;
   $('seats').style.setProperty('--seat-count',s.players.length);
@@ -1961,7 +1991,7 @@ function render(){
   }));
   if($('seatDialog').open)seatSummary(Number($('seatDialog').dataset.seat));
   placeHandPanel();
-  map();$('who').textContent=over?winLabel():p.name+' 차례';
+  map();setText($('who'),over?winLabel():p.name+' 차례');
   const endSummary=s.endReason==='roundLimit'?'제한 라운드 종료':s.endReason==='suddenDeath'?'서든데스 · 마력 고갈':null;
   $('hint').textContent=over?(endSummary?endSummary+(C.outcome(s).tie?' · 총마력 동률이라 승자가 없습니다.':' · 총마력으로 순위를 결정했습니다.'):'목표 총마력을 가지고 성에 귀환했습니다.'):pending?'다음 셉터에게 기기를 건네세요.':C.isComputer(s,i)?'AI가 행동을 선택하고 있습니다.':room&&room.seat!==i?p.name+'의 입력을 기다립니다.':selectingTerritoryMove()?(s.territoryMove||s.secretTravel?'지도에서 이동할 땅을 누르세요.':'지도에서 이동시킬 내 크리처를 누르세요.'):selectingSecretPlayer()?'비술을 적용할 셉터를 고르세요.':s.phase==='spellTarget'&&s.spellEffect==='magicalleap'?'지도에서 이동할 칸을 고르세요.':s.phase==='spellTarget'&&s.spellEffect==='trade'?(s.tradeFrom==null?'교환할 내 영지를 누르세요.':'지도에서 같은 레벨의 적 영지를 누르세요.'):s.phase==='bookWorm'&&s.cloudGizmo?'대상 셉터의 손패에서 교체할 카드 한 장을 고르세요.':hints[s.phase];
   if(local&&s.immediateAt!=null)$('hint').textContent=(s.immediateAt+1)+'번 영지 · 즉시 능력으로 영지 명령을 사용할 수 있습니다.';
@@ -2100,8 +2130,8 @@ function render(){
   const trayPlaces=handPanel.open?handPlaces($('hand'),'.card'):new Map(),placeCount=new Map();
   let stripPlaces=new Map(),stripChanged=false;
   const placeOf=id=>{const n=placeCount.get(id)||0;placeCount.set(id,n+1);return id+':'+n;};
-  const hand=$('hand'),handScroll=hand.scrollLeft;hand.replaceChildren();$('handTitle').textContent=owner?owner.name+'의 손패 · '+owner.hand.length+'장':'손패';
-  $('handCount').textContent=owner?String(owner.hand.length):'';
+  const hand=$('hand'),handScroll=handPanel.open?hand.scrollLeft:0;hand.replaceChildren();setText($('handTitle'),owner?owner.name+'의 손패 · '+owner.hand.length+'장':'손패');
+  setText($('handCount'),owner?String(owner.hand.length):'');
   $('detail').textContent='';
   // While a card is being chosen, the ones that cannot be used now are dimmed.
   const usable=new Set(choices.flatMap(a=>['cast','equip','summon','invade','discard','sacrifice'].includes(a[0])?[a[1]]:a[0]==='exchange'?[a[2]]:[]));
@@ -2128,7 +2158,7 @@ function render(){
     b.classList.toggle('ready',!!ready);b.classList.toggle('unusable',judging&&!usable.has(j));b.setAttribute('aria-pressed',String(j===focusCard));
     b.dataset.place=placeOf(id);
     b.append(cardSeal(id),el('span',ready?availability[ready[0]]:type,'card-type'),el('b',c.name),el('span',stats(c)),el('span',C.price(owner,c,s,!s.battle)+' G'));hand.append(b);});
-    showHandSelection(owner,choices);hand.scrollLeft=handScroll;
+    showHandSelection(owner,choices);if(handScroll)hand.scrollLeft=handScroll;
   }else hand.append(el('span',over?'대국이 끝났습니다.':'본인 차례에 표시됩니다.','muted'));
   if(owner&&typeof showHandCombos==='function')showHandCombos(hand,owner.hand);
   // The closed hand still shows the top of every card along the bottom edge; a tap opens the tray on that card.
@@ -2149,8 +2179,8 @@ function render(){
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);strip.push(card);
   });
   {
-    let next='',now='';for(const node of strip)next+=node.outerHTML;for(const node of handPeek.children)now+=node.outerHTML;
-    if(next!==now){stripPlaces=handPlaces(handPeek,'.peek-card');handPeek.replaceChildren(...strip);stripChanged=true;}
+    const text=nodes=>[...nodes].map(plainHTML).join('');
+    if(text(strip)!==text(handPeek.children)){stripPlaces=handPlaces(handPeek,'.peek-card');handPeek.replaceChildren(...strip);stripChanged=true;}
   }
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
@@ -2165,7 +2195,7 @@ function render(){
     }
   }
   paintHandRail(shownSeat,openSeat,handSeat);
-  presentChainInfo();presentLapBonus();presentGoalReached();presentSymbolPrices();
+  presentChainInfo();presentDevice();presentLapBonus();presentGoalReached();presentSymbolPrices();
   presentDraw(handSeat);
   // A draw still waiting to be shown (behind the plate naming the turn, or windows being read) holds the roll and
   // the commands back, so the turn cannot move on before its card is seen.
@@ -2189,7 +2219,10 @@ function render(){
     handPanel.open=handPanel.dataset.before==='1'&&!pending&&!over;delete handPanel.dataset.before;
     document.querySelector('.atlas')?.style.removeProperty('--battle-bar');
   }
-  $('log').replaceChildren(...(s.log.length?s.log:['아직 진행 기록이 없습니다.']).map(t=>el('li',t)));
+  {
+    const lines=s.log.length?s.log:['아직 진행 기록이 없습니다.'],key=lines.join('\n');
+    if($('log').dataset.shown!==key){$('log').dataset.shown=key;$('log').replaceChildren(...lines.map(t=>el('li',t)));}
+  }
   cameraDeferred=false;
   if(!s.battle)focusMapTile(cameraTile);
   presentIntro();presentVictory();

@@ -135,6 +135,17 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
     console.log('a match in progress: asked before it is replaced, resumed or replaced as chosen');
 
     // After a win the next chapter is one touch away and opens on the hub.
+    // A redraw of an unchanged board keeps every tile, seat and log line; a change to one land replaces that tile alone.
+    const kept=await page.evaluate(async()=>{
+      clearTimeout(timer);render();await new Promise(q=>requestAnimationFrame(()=>requestAnimationFrame(q)));clearTimeout(timer);render();clearTimeout(timer);
+      const all=()=>[...document.querySelectorAll('#map .tile,#seats>.seat,#log>li')],first=all();render();clearTimeout(timer);const second=all();
+      const same=first.length===second.length&&first.every((n,k)=>n===second[k]);
+      const tiles=[...document.querySelectorAll('#map .tile')],at=s.tiles.findIndex((t,i)=>typeof t.type==='number'&&t.owner<0&&s.players.every(p=>p.pos!==i)),type=s.tiles[at].type;
+      s.tiles[at].type=(type+1)%4;render();clearTimeout(timer);
+      const changed=[...document.querySelectorAll('#map .tile')].flatMap((n,k)=>n===tiles[k]?[]:[k]);
+      s.tiles[at].type=type;render();clearTimeout(timer);return {same,at,changed};
+    });
+    assert(kept.same,'an unchanged table is left as it is');assert.deepEqual(kept.changed,[kept.at]);
     const keysBefore=await page.evaluate(()=>NewVault.keys());
     await page.evaluate(()=>{clearTimeout(timer);cancelMapEffect();stopWalk();s.winner=0;s.phase='over';pending=false;save();render();});
     const next=page.locator('#buttons .voyage-next');await next.waitFor({state:'attached'});

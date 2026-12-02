@@ -61,16 +61,50 @@ assert.equal(new Set(books.map(b=>b.id)).size,books.length);
   }
   // The devices that turn with the rounds: the tide pays the shoal's holder, the gust turns the cepters about.
   const tide=C.start(2,1,0,'new-2',C.presets.intro,C.presets.fire,1,'duel',30);tide.newVoyage={stage:1,level:1};
-  const shoal=C.maps['new-2'].shoal;assert.equal(shoal.length,3);
+  const shoal=C.maps['new-2'].zone;assert.equal(shoal.length,3);
   tide.tiles[shoal[0]].owner=1;tide.tiles[shoal[1]].owner=1;
   const before=tide.players[1].cash,owners=tide.tiles.map(t=>t.owner);
   assert.match(W.forecast(tide),/밀물까지 4라운드/);
   tide.round=5;W.settle(tide,C.maps['new-2'],owners);W.settle(tide,C.maps['new-2'],owners);
-  assert.equal(tide.players[1].cash,before+160);assert.match(W.forecast(tide),/밀물 · 여울 영지 수입/);
+  assert.equal(tide.players[1].cash,before+160);assert.match(W.forecast(tide),/^밀물 · .+ \+160G$/);
   tide.round=6;W.settle(tide,C.maps['new-2'],owners);assert.equal(tide.players[1].cash,before+160);assert.match(W.forecast(tide),/밀물까지 3라운드/);
   const gust=C.start(2,1,0,'new-4',C.presets.intro,C.presets.fire,1,'duel',40);gust.newVoyage={stage:3,level:1};
   gust.players[0].previous=1;gust.round=7;W.settle(gust,C.maps['new-4'],gust.tiles.map(t=>t.owner));
   assert.equal(gust.players[0].reverse,true);assert.equal(gust.players[1].reverse,undefined,'a cepter that has not moved is not turned');
+  // Every chapter has a device; what each does once, on its round, to a board laid out by hand.
+  assert.equal(W.turning.length,14);
+  const unit=hp=>({...structuredClone(C.start(2,1,0,'new-1',C.presets.intro,C.presets.fire,1,'duel',30).tiles.find(t=>t.unit)?.unit||{id:C.presets.intro[0]}),hp});
+  const turn=(stage,lay)=>{
+    const g=C.start(stage>=9?4:stage>=4?3:2,1,0,'new-'+(stage+1),C.presets.intro,C.presets.fire,1,'duel',40),map=C.maps['new-'+(stage+1)];
+    g.newVoyage={stage,level:1};g.players.forEach(p=>{p.cash=500;});
+    const own=(i,seat,level=1,hp=40)=>Object.assign(g.tiles[i],{owner:seat,level,unit:unit(hp)});
+    lay?.(g,own,map);const was=g.players.map(p=>p.cash);
+    g.round=1+W.turning[stage].every;const owners=g.tiles.map(t=>t.owner);W.settle(g,map,owners);
+    const gain=g.players.map((p,k)=>p.cash-was[k]);
+    const again=JSON.stringify([g.players,g.tiles]);W.settle(g,map,owners);assert.equal(JSON.stringify([g.players,g.tiles]),again,'a device turns once a round, chapter '+(stage+1));
+    assert.match(W.forecast(g),new RegExp('^'+W.turning[stage].name));
+    assert(g.log.some(l=>l.startsWith(W.turning[stage].name+' · ')));
+    return {g,map,gain};
+  };
+  const contractOff=g=>{g.newVoyage.claimed=Object.fromEntries(g.players.map((_,k)=>[k,true]));};
+  const lands=(m,n)=>m.types.flatMap((t,i)=>Number.isInteger(t)?[i]:[]).slice(0,n);
+  let r=turn(0,(g,own,m)=>{contractOff(g);const l=lands(m,3);own(l[0],1);own(l[1],1);own(l[2],0);});assert.deepEqual(r.gain,[0,60]);
+  r=turn(2,(g,own,m)=>{contractOff(g);own(m.zone[0],0);own(m.zone[1],1,3);});assert.equal(r.g.tiles[r.map.zone[0]].level,2);assert.equal(r.g.tiles[r.map.zone[1]].level,3);
+  r=turn(4,(g,own,m)=>{contractOff(g);m.zone.slice(0,4).forEach(i=>own(i,2));});assert.deepEqual(r.g.players.map(p=>p.symbols[1]),[0,0,3]);
+  r=turn(5,(g,own,m)=>{contractOff(g);g.players[2].cash=30;own(m.zone[0],0);});assert.deepEqual(r.gain,[80,-50,-30]);assert.equal(r.g.players[2].cash,0);
+  r=turn(6,(g,own,m)=>{contractOff(g);own(m.position.findIndex(([y,x],i)=>x<5&&Number.isInteger(m.types[i])),1);own(m.position.findIndex(([y,x],i)=>x>5&&Number.isInteger(m.types[i])),1);});assert.deepEqual(r.gain,[0,120,0]);
+  r=turn(7,g=>{contractOff(g);g.players[1].symbols=[3,4,0,0];g.players[2].symbols=[20,0,0,0];});assert.deepEqual(r.gain,[0,70,160]);
+  r=turn(8,(g,own,m)=>{contractOff(g);own(m.zone[0],0);own(1,1,1,15);own(2,1,1,40);});assert.deepEqual([r.g.tiles[r.map.zone[0]],r.g.tiles[1],r.g.tiles[2]].map(t=>t.unit.hp),[40,10,30]);
+  r=turn(9,g=>{contractOff(g);g.players[3].cash=40;});assert.deepEqual(r.gain,[0,0,0,120]);
+  r=turn(10,(g,own,m)=>{contractOff(g);const l=lands(m,2);own(l[0],0,3);own(l[1],1,2);});assert.deepEqual(lands(r.map,2).map(i=>r.g.tiles[i].unit.hp),[20,40]);
+  r=turn(11,(g,own,m)=>{contractOff(g);own(m.types.indexOf(1),0);own(m.types.indexOf(3),0);});assert.deepEqual(r.gain,[60,0,0,0]);
+  r=turn(12,(g,own,m)=>{contractOff(g);own(m.zone[0],2);});assert.deepEqual(r.gain,[0,0,100,0]);assert.equal(r.g.tiles[r.map.zone[0]].unit.hp,20);
+  r=turn(13,g=>{contractOff(g);g.graph=[[900,500,500,400]];});assert.deepEqual(r.gain,[-180,60,60,60]);
+  r=turn(13,g=>{contractOff(g);g.graph=[[900,500,500,400]];g.players[0].cash=20;});assert.deepEqual(r.gain,[-18,6,6,6]);
+  // A rival minds the device: the gate, a shoal land and the far wood are worth more to it.
+  const lean=(stage,at,action=['summon',0])=>{const g=C.start(stage>=4?3:2,1,0,'new-'+(stage+1),C.presets.intro,C.presets.fire,1,'duel',40);g.newVoyage={stage,level:2};g.players[1].pos=at;return W.deviceBias(g,1,action,C.maps['new-'+(stage+1)],C.cards,null,0);};
+  assert(lean(5,C.maps['new-6'].zone[0])>0);assert.equal(lean(5,1),0);assert(lean(1,C.maps['new-2'].zone[0])>0);
+  assert.equal(W.deviceBias({newVoyage:{stage:5},round:1,tiles:[],players:[{pos:0}]},0,['invade',0],{zone:[0]},C.cards,null,-5),0,'a losing invasion is not made tempting');
   assert.equal(W.rounds(2),30);assert.equal(W.rounds(3),40);
 }
 let starts=0,finished=0;

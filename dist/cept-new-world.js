@@ -40,7 +40,25 @@ const NewWorld = (() => {
     ['C######N','#......#','########','..1..1..','########','#......#','S#######'],        // 13 two shores and two crossings
     ['C###A###N','#...#...#','#...F...#','####T####','#...#...#','S###a####']              // 14 every road to the throne
   ];
-  const devices=['한 바퀴 도는 고리','물 여울 · 4라운드마다 밀물이 들어 여울 영지 소유자에게 80G','두 정원 사이의 뿌리길','바람길 전송진 · 6라운드마다 돌풍이 불어 모두 방향을 바꿈','십자 수로와 가운데 신전','두 구역을 잇는 관문 한 칸','성을 가운데 둔 두 숲과 점술관','먼 길을 잇는 뱃길 전송진과 신전','바깥 고리 안의 폭풍의 눈','교차로 한가운데의 신전과 점술관','땅 속성 성벽 두 줄','속성이 하나씩인 네 고리','두 해안을 잇는 물길 두 곳','신전·점술관·전송진이 모인 왕좌길'];
+  // Devices that turn with the rounds, one to a chapter. `every` counts rounds; the first turn comes after that many.
+  const turning=[
+    {every:5,name:'등댓불',note:'영지가 가장 많은 셉터에게 60G'},
+    {every:4,name:'밀물',note:'여울 영지 한 곳마다 소유자에게 80G'},
+    {every:5,name:'새싹',note:'뿌리길의 레벨 1·2 영지가 한 단계 자람'},
+    {every:6,name:'돌풍',note:'모든 셉터가 다음 이동에서 방향을 바꿈'},
+    {every:5,name:'수문',note:'수로 영지 한 곳마다 물 호부 1개(최대 3)'},
+    {every:5,name:'관문세',note:'관문 영지의 주인이 다른 셉터마다 50G를 받음'},
+    {every:5,name:'숲의 부름',note:'두 숲 모두에 영지가 있는 셉터에게 120G'},
+    {every:5,name:'상선',note:'호부 1개마다 10G(최대 160G)'},
+    {every:5,name:'폭풍',note:'폭풍의 눈 밖 크리처 HP −10(10까지)'},
+    {every:5,name:'균열 장',note:'현금이 가장 적은 셉터에게 120G'},
+    {every:5,name:'포성',note:'레벨 3 이상 영지 크리처 HP −20(10까지)'},
+    {every:5,name:'봉화',note:'점유한 속성 한 가지마다 30G'},
+    {every:5,name:'유빙',note:'물길 영지 크리처 HP −20, 소유자에게 100G'},
+    {every:6,name:'왕의 부름',note:'총마력 1위가 다른 셉터마다 60G를 나눔'}
+  ];
+  const devices=['한 바퀴 도는 고리','물 여울','두 정원 사이의 뿌리길','바람길 전송진','십자 수로와 가운데 신전','두 구역을 잇는 관문 한 칸','성을 가운데 둔 두 숲과 점술관','먼 길을 잇는 뱃길 전송진과 신전','바깥 고리 안의 폭풍의 눈','교차로 한가운데의 신전과 점술관','땅 속성 성벽 두 줄','속성이 하나씩인 네 고리','두 해안을 잇는 물길 두 곳','신전·점술관·전송진이 모인 왕좌길']
+    .map((shape,i)=>shape+' · '+turning[i].every+'라운드마다 '+turning[i].name+' · '+turning[i].note);
   // Where the road is long for its lands, the goal is nearer, so a match still ends by its goal and not by the round limit.
   const goalShift={3:-350,12:-500};
   const marks={C:'성',N:'북쪽 요새',S:'남쪽 요새',T:'신전',F:'점술관',A:'전송진',a:'전송진',B:'전송진',b:'전송진'};
@@ -63,9 +81,12 @@ const NewWorld = (() => {
     });
     const forts=[types.indexOf('북쪽 요새'),types.indexOf('남쪽 요새')];
     const checkpoints=edition==='revolt'?[0,...forts]:forts;
-    // The shoal of chapter 2: the lands of the chord across the middle.
-    const shoal=index===1?position.flatMap(([r,c],i)=>r===3&&c>1&&c<w?[i]:[]):null;
-    return {name:titles[index],device:devices[index],...(shoal?{shoal}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
+    // The lands a chapter's device is about: the shoal, the root path, the canals, the gate, the eye, the two channels.
+    const inner=([r,c])=>r>1&&c>1&&r<h&&c<w;
+    const about={1:at=>at[0]===3&&inner(at),2:at=>at[1]===4&&inner(at),4:(at,i)=>types[i]===1&&(at[0]===4||at[1]===4),
+      5:at=>at[0]===3&&at[1]===5,8:inner,12:at=>at[0]===4&&inner(at)}[index];
+    const zone=about?position.flatMap((at,i)=>Number.isInteger(types[i])&&about(at,i)?[i]:[]):null;
+    return {name:titles[index],device:devices[index],...(zone?{zone}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
       ...(Object.keys(transit).length?{transit}:{}),
       forts,checkpoints,castles:[0],gates:Object.fromEntries(checkpoints.map(id=>[id,id])),gateNames:{0:'시작 게이트',[forts[0]]:'북쪽 게이트',[forts[1]]:'남쪽 게이트'},
       base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,storyGoal:3000+250*index+(goalShift[index]||0)};
@@ -97,10 +118,10 @@ const NewWorld = (() => {
   // Start funds by difficulty and chapter: a positive number goes to the reader, a negative one to each rival. This
   // one table is the whole of the difficulty's money; there are no refunds or lap grants for single chapters. The
   // numbers are found by qa/cept-new-calibrate.cjs, which seeks the win share aimed at for each difficulty. What it
-  // finds is then bounded (0 to 300 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
+  // finds is then bounded (0 to 600 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
   // with difficulty, so a harder setting never starts the reader with more.
   const handicap=[
-    [0,300,300,300,0,0,0,300,0,300,300,300,70,300],
+    [0,300,300,300,0,0,0,300,0,400,600,600,400,600],
     [-90,130,-20,20,240,290,400,400,-300,340,400,400,-40,400],
     [-90,10,-20,20,-300,220,160,210,-300,30,330,-300,-60,400],
     [-90,-150,-20,20,-300,130,160,-40,-300,-270,120,-300,-300,30]
@@ -158,32 +179,79 @@ const NewWorld = (() => {
     }
   }
   function reward(stage){return 120+stage*15;}
-  // Devices that turn with the rounds. The tide of chapter 2 comes in every fourth round and pays the holders of the
-  // shoal lands; the gust of chapter 4 blows every sixth round and turns every cepter about at its next move.
-  const turning={1:{every:4,name:'밀물',note:'여울 영지 한 곳마다 소유자에게 80G'},3:{every:6,name:'돌풍',note:'모든 셉터가 다음 이동에서 방향을 바꿈'}};
   function turns(state,map){
     const v=state.newVoyage,device=turning[v.stage];
-    if(!device||state.phase==='over'||state.round<=(v.deviceRound||1))return;
+    if(!device||state.phase==='over'||!(state.round>(v.deviceRound||1)))return;
     v.deviceRound=state.round;
     if((state.round-1)%device.every)return;
-    let line;
-    if(v.stage===1){
-      const paid=state.players.map(()=>0);
-      for(const at of map.shoal||[]){const owner=state.tiles[at].owner;if(owner>=0){paid[owner]+=80;state.players[owner].cash+=80;}}
-      const who=state.players.flatMap((p,seat)=>paid[seat]?[p.name.split(' · ')[0]+' +'+paid[seat]+'G']:[]);
-      line='밀물 · '+(who.length?'여울 영지 수입 · '+who.join(' · '):'여울에 주인이 없어 아무도 받지 못했습니다');
-    }else{
-      for(const p of state.players)if(p.previous!=null)p.reverse=true;
-      line='돌풍 · 모든 셉터가 다음 이동에서 방향을 바꿉니다';
+    const seats=state.players,before=seats.map(p=>p.cash),short=p=>p.name.split(' · ')[0];
+    const owned=seats.map(()=>[]);state.tiles.forEach((t,i)=>{if(t.owner>=0)owned[t.owner].push(i);});
+    const pay=(seat,n)=>{seats[seat].cash+=n;};
+    // What a device costs is never more than a cepter has, and it never takes a creature's last 10 HP.
+    const hurt=(lands,n)=>lands.filter(i=>{const u=state.tiles[i].unit;if(!u||!(u.hp>10))return false;u.hp=Math.max(10,u.hp-n);return true;});
+    const zone=map.zone||[];let said='';
+    switch(v.stage){
+      case 0:{const most=Math.max(...owned.map(l=>l.length));if(most)owned.forEach((l,k)=>{if(l.length===most)pay(k,60);});break;}
+      case 1:zone.forEach(i=>{if(state.tiles[i].owner>=0)pay(state.tiles[i].owner,80);});break;
+      case 2:{const grown=zone.filter(i=>{const l=state.tiles[i];if(l.owner<0||!l.unit||l.level>2)return false;l.level++;return true;});said=grown.length?grown.map(i=>(i+1)+'번').join('·')+' 영지가 한 단계 자람':'';break;}
+      case 3:for(const p of seats)if(p.previous!=null)p.reverse=true;said='모든 셉터가 다음 이동에서 방향을 바꿉니다';break;
+      case 4:{const got=owned.map(l=>Math.min(3,l.filter(i=>zone.includes(i)).length));got.forEach((n,k)=>{seats[k].symbols[1]+=n;});said=got.flatMap((n,k)=>n?[short(seats[k])+' 물 호부 +'+n]:[]).join(' · ');break;}
+      case 5:{const holder=state.tiles[zone[0]].owner;if(holder>=0)seats.forEach((p,k)=>{if(k===holder)return;const n=Math.min(50,Math.max(0,p.cash));p.cash-=n;pay(holder,n);});break;}
+      case 6:owned.forEach((l,k)=>{const side=f=>l.some(i=>f(map.position[i][1]));if(side(c=>c<5)&&side(c=>c>5))pay(k,120);});break;
+      case 7:seats.forEach((p,k)=>pay(k,Math.min(160,10*p.symbols.reduce((a,b)=>a+b,0))));break;
+      case 8:{const hit=hurt(owned.flat().filter(i=>!zone.includes(i)),10);said=hit.length?'눈 밖의 크리처 '+hit.length+'체 HP −10':'';break;}
+      case 9:{const low=Math.min(...before);before.forEach((n,k)=>{if(n===low)pay(k,120);});break;}
+      case 10:{const hit=hurt(owned.flat().filter(i=>state.tiles[i].level>=3),20);said=hit.length?'레벨 3 이상 영지의 크리처 '+hit.length+'체 HP −20':'';break;}
+      case 11:owned.forEach((l,k)=>pay(k,30*new Set(l.map(i=>state.tiles[i].type).filter(Number.isInteger)).size));break;
+      case 12:{const held=zone.filter(i=>state.tiles[i].owner>=0&&state.tiles[i].unit);hurt(held,20);held.forEach(i=>pay(state.tiles[i].owner,100));break;}
+      case 13:{const wealth=seats.map((_,k)=>standing(state,k)),top=Math.max(...wealth),crown=wealth.indexOf(top);
+        if(wealth.lastIndexOf(top)===crown){const others=seats.length-1,each=Math.min(60,Math.floor(Math.max(0,seats[crown].cash)/others));seats.forEach((_,k)=>pay(k,k===crown?-each*others:each));}break;}
     }
+    const change=seats.flatMap((p,k)=>p.cash!==before[k]?[short(p)+' '+(p.cash>before[k]?'+':'−')+Math.abs(p.cash-before[k])+'G']:[]);
+    const line=device.name+' · '+([said,...change].filter(Boolean).join(' · ')||'해당하는 셉터가 없습니다');
     state.log.unshift(line);state.log.length=Math.min(16,state.log.length);state.logSequence=(state.logSequence||0)+1;
     v.deviceNote={round:state.round,text:line};
+  }
+  // Who leads, as the record of the rounds last had it (the engine's own count of cash, lands and symbols).
+  function standing(state,seat){const row=state.graph?.at(-1);return row?.[seat]??state.players[seat].cash;}
+  // Rounds until the device next turns.
+  function waiting(state){const every=turning[state.newVoyage.stage].every;return (every-(state.round-1)%every)%every||every;}
+  // How much a rival leans towards an action because of the chapter's device. Nothing here outranks a losing battle:
+  // an invasion is only made more tempting when its forecast is not a loss.
+  function deviceBias(state,seat,action,map,cards,preview,base){
+    const stage=state.newVoyage.stage,[kind,x]=action,p=state.players[seat],at=state.towerAt??p.pos,zone=map.zone||[];
+    const soon=waiting(state)<=2?1:.5,mine=state.tiles.flatMap((t,i)=>t.owner===seat?[i]:[]);
+    const takes=kind==='summon'||kind==='invade'&&base>=0,here=zone.includes(at);
+    switch(stage){
+      case 0:return takes?3*soon:0;
+      case 1:case 2:case 4:case 12:
+        if(takes&&here)return 8*soon;
+        if(kind==='direction'||kind==='route'){const route=preview(state,action),dest=state.tiles[route.at];if(route.phase==='land'&&zone.includes(route.at)&&dest.owner<0)return 4*soon;}
+        return 0;
+      case 3:
+        // After the gust a cepter goes back the way it came: a land just behind a rival is worth raising.
+        if(kind==='level'&&waiting(state)===1&&state.players.some((q,k)=>k!==seat&&q.previous!=null&&behind(map,q,6).has(x)))return 8;
+        return 0;
+      case 5:return takes&&here?12*soon:kind==='level'&&zone.includes(x)?4:0;
+      case 6:{if(!takes)return 0;const side=i=>Math.sign(map.position[i][1]-5),s=side(at);return s&&!mine.some(i=>side(i)===s)?7*soon:0;}
+      case 7:return kind==='buySymbol'&&p.cash>250&&p.symbols.reduce((a,b)=>a+b,0)<16?5*soon:0;
+      case 8:return takes&&here?4:kind==='level'&&zone.includes(x)?3:0;
+      case 9:return ['level','buySymbol'].includes(kind)&&waiting(state)===1?3:0;
+      case 10:return kind==='level'&&action[2]>=3&&(state.tiles[x]?.unit?.hp||0)<=30?-5*soon:0;
+      case 11:return takes&&Number.isInteger(state.tiles[at].type)&&!mine.some(i=>state.tiles[i].type===state.tiles[at].type)?6*soon:0;
+    }
+    return 0;
+  }
+  // The places up to `far` steps back along the way a cepter came.
+  function behind(map,cepter,far){
+    const seen=new Set([cepter.pos]);let edge=[cepter.previous];
+    for(let n=0;n<far&&edge.length;n++){edge.forEach(i=>seen.add(i));edge=[...new Set(edge.flatMap(i=>map.links[i]||[]))].filter(i=>!seen.has(i));}
+    seen.delete(cepter.pos);return seen;
   }
   // What the turning device will do and when, for the line under the chart's name.
   function forecast(state){
     const device=turning[state.newVoyage?.stage];if(!device||state.phase==='over')return '';
-    const left=(device.every-(state.round-1)%device.every)%device.every;
-    return state.newVoyage.deviceNote?.round===state.round?state.newVoyage.deviceNote.text:device.name+'까지 '+(left||device.every)+'라운드';
+    return state.newVoyage.deviceNote?.round===state.round?state.newVoyage.deviceNote.text:device.name+'까지 '+waiting(state)+'라운드';
   }
   function settle(state,map,previous,move){
     const v=state.newVoyage;
@@ -305,7 +373,7 @@ const NewWorld = (() => {
       if(policy!==family)return 0;
     }
     const affinity=affinities[v.stage],card=cards[p.hand[x]];
-    let bias=0;
+    let bias=v.deviceBlind?0:deviceBias(state,seat,action,map,cards,preview,base);
     if(kind==='summon')bias+=(card.element===tile.type?5:0)+(role==='개척자'?5:0);
     if(kind==='level')bias+=role==='수호자'?6:0;
     if(kind==='invade'&&role==='침략자')bias+=7;
@@ -380,6 +448,6 @@ const NewWorld = (() => {
     for(const id of after)counts.set(id,(counts.get(id)||0)-1);
     return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
   }
-  return {chartRevision,rounds,handicap,aims,forecast,turning,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
+  return {chartRevision,rounds,handicap,aims,forecast,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;

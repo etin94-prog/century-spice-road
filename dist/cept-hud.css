@@ -1074,3 +1074,9 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game #buttons .reward-card em{grid-column:3;grid-row:1 / 3;letter-spacing:0;white-space:nowrap}
 @media(min-width:700px){#game #buttons .reward-cards{grid-template-columns:1fr 1fr}}
 #ownBookEdit .book-row small,#ownBookEdit .book-status{letter-spacing:0}
+/* NEW Culdcept: the lands of a chapter's turning device, and the line that says it has just turned. */
+#map .tile .device-mark{position:absolute;z-index:0;left:50%;top:50%;width:62%;aspect-ratio:2/1;transform:translate(-50%,-50%);pointer-events:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.lap-bonus.device-turn small{font:700 12px/1.3 system-ui}
+.lap-bonus.device-turn{--seat:#ffe29a;font-size:13px;font-weight:700;text-align:center;max-width:min(20rem,calc(100% - 24px))}
+#map .tile .device-mark::before{content:"";position:absolute;inset:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 14%,14% 50%,50% 86%,86% 50%,50% 14%);background:#ffe29a;opacity:.82}
+#matchHud #round.device-now{color:#ffe29a;font-weight:700}
