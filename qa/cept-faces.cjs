@@ -41,9 +41,14 @@ const {chromium}=require('playwright');
         const made=ids.map(id=>cardSeal(id));
         const waiting=made.filter(img=>!img.src.startsWith('data:image/jpeg')).length;
         for(let i=0;i<600&&cardFaceQueue.length;i++)await new Promise(requestAnimationFrame);
-        return {count:made.length,waiting,left:cardFaceQueue.length,ready:made.filter(img=>img.src.startsWith('data:image/jpeg')).length};
+        // A card given its own illustration (the four Saturn-only creatures) shows that picture instead of a drawn frame.
+        const pictured=made.filter(img=>img.dataset.cardArt==='illustration');
+        await Promise.all(pictured.map(img=>img.decode().catch(()=>{})));
+        return {count:made.length,waiting,left:cardFaceQueue.length,pictured:pictured.length,
+          ready:made.filter(img=>img.src.startsWith('data:image/jpeg')||img.dataset.cardArt==='illustration'&&img.complete&&img.naturalWidth>0).length};
       });
       assert.equal(lazy.left,0,edition);assert.equal(lazy.ready,lazy.count,edition);
+      if(edition==='saturn')assert.equal(lazy.pictured,4,'the Saturn-only creatures show their own illustrations');
       // A painted picture registered for a card takes the place of the drawn one.
       const painted=await page.evaluate(async()=>{
         const id=C.cards.findIndex((c,i)=>c&&!c.unlisted&&(c.editionArt||c.hasArt===false||i<13));
