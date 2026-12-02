@@ -261,7 +261,10 @@ const launched=url=>{
       m=await page.evaluate(measure);checkSurface('이어하기가 있는 지도',m);
       map=await page.evaluate(islands);assert.deepEqual(map.outside,[]);assert.deepEqual(map.overlaps,[]);assert(!map.mapScrolls);
       await page.evaluate(()=>localStorage.setItem('cept-new-match-ps2','{not json'));
-      await page.reload();await ready(page);assert.equal(await page.locator('#resume').isVisible(),false,'깨진 저장값은 무시');
+      const reopened=await context.newPage();
+      reopened.on('pageerror',error=>errors.push(error.message));
+      await reopened.goto(root+'/cept-new.html');await ready(reopened);
+      assert.equal(await reopened.locator('#resume').isVisible(),false,'깨진 저장값은 무시');
       pass('대국 이어하기');
       assert.deepEqual(errors,[]);
       await context.close();
