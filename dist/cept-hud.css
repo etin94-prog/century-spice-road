@@ -637,7 +637,7 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #map .map-scenery{position:absolute;left:-30%;top:-30cqw;width:160%;height:auto;z-index:0;pointer-events:none}
 #game .atlas:has(#map.has-scenery) #mapViewport{background:var(--scenery-around,#151920)}
 .new-voyage #game .atlas #mapViewport:has(#map.has-scenery){
-  background:linear-gradient(#10273120,#08172445),url("art/cept-voyage-seascape.webp") center / cover no-repeat #17333d;
+  background:linear-gradient(#10273120,#08172445),var(--voyage-landscape,url("art/cept-voyage-seascape.webp")) center / cover no-repeat #17333d;
 }
 /* A drawn card's place in the hand stays empty until its flight ends there; then it settles with a glint. */
 #game :is(#hand .card,.hand-peek .peek-card,.hand-rail .rail-card).arriving{opacity:0}

@@ -69,7 +69,7 @@ function createServer(dir){
       if(!route.startsWith('/api/cept/')){
         if(req.method!=='GET'&&req.method!=='HEAD')fail(405,'허용되지 않은 요청');
         const relative=decodeURIComponent(route==='/'?'cept.html':route.slice(1));
-        if(!/^(?:(?:art\/(?:cept-voyage(?:-faces)?\/|cept-maps\/|cept-battle\/|cept-cards\/|cept-catalog\/[\w-]+\/)?)?[\w-]+\.[\w]+|battle-scripts\/cept-(?:edition-battle-router|battle-script-(?:saturn|ps1|dc|ps2|saga|2012|revolt|begins))\.js)$/.test(relative))fail(404,'파일 없음');
+        if(!/^(?:(?:art\/(?:cept-voyage(?:-faces)?\/|cept-chapters\/|cept-maps\/|cept-battle\/|cept-cards\/|cept-catalog\/[\w-]+\/)?)?[\w-]+\.[\w]+|battle-scripts\/cept-(?:edition-battle-router|battle-script-(?:saturn|ps1|dc|ps2|saga|2012|revolt|begins))\.js)$/.test(relative))fail(404,'파일 없음');
         const name=path.join(dist,relative);
         const file=fs.statSync(name,{throwIfNoEntry:false});
         if(!file?.isFile()||!fs.realpathSync(name).startsWith(dist+path.sep))fail(404,'파일 없음');

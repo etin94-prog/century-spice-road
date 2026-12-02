@@ -1497,7 +1497,11 @@ function map(){
   // A board without a picture of its own lies on painted scenery.
   const scenery=!m.stage&&typeof CepterScenery!=='undefined'?CepterScenery.forBoard(m,s.tiles.map(t=>t.type),C.edition,s.mapId):null;
   root.classList.toggle('has-scenery',!!scenery);
-  if(scenery)root.closest('#mapViewport').style.setProperty('--scenery-around',scenery.dataset.around);
+  const viewport=root.closest('#mapViewport');
+  if(scenery)viewport.style.setProperty('--scenery-around',scenery.dataset.around);
+  if(s.newVoyage&&/^new-(?:[1-9]|1[0-4])$/.test(s.mapId)){
+    viewport.style.setProperty('--voyage-landscape','url("art/cept-chapters/'+s.mapId+'.webp")');
+  }else viewport.style.removeProperty('--voyage-landscape');
   root.closest('.atlas').classList.toggle('in-battle',!!s.battle);root.inert=!!s.battle;
   const standing=s.phase==='over'?-1:s.players[s.turn].pos,reviewingSymbols=!!currentSymbolMapTrade();
   const canTarget=!pending&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s)&&!room.busy);
