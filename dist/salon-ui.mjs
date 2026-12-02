@@ -1,3 +1,4 @@
+import {styleTable, surface, stylePiece, tableMotion} from "./salon-material.mjs";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
@@ -59,7 +60,15 @@ Object.assign(window, {
   captureMove: () => null,
   recordMove: () => {},
   advance: (a) => {
-    if (applySeat(g, a)) render();
+    if (a.kind === "move") {
+      motion.snapshot(g.turn === seat() ? onlineSource : null);
+      onlineSource = null;
+    }
+    const actor = g.turn;
+    if (applySeat(g, a)) {
+      if (a.kind === "move") actionFeedback(actor);
+      render();
+    } else motion.clear();
   },
   myTurn: () =>
     !!(
@@ -147,6 +156,9 @@ $("title").textContent = $("gameName").textContent = name;
 $("en").textContent = en;
 $("art").src =
   id === "go" ? "art/worldwide/game-10.webp" : "art/salon/" + id + ".webp";
+styleTable(id, $("art").getAttribute("src"));
+const motion = tableMotion($("board"), $("turn"));
+let onlineSource = null;
 document.title = name + " · 모바일 보드게임";
 $("rule").textContent =
   guides[catalog.indexOf(game)] ??
@@ -168,16 +180,25 @@ function save() {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
 }
-function play(m) {
+function actionFeedback(actor) {
+  const cue = id === "stop" || id === "worms" ? "clack" : tiles[id] || id === "go" ? "knock" : "deal";
+  cardAudio.cue(cue, {pan: actor === seat() ? 0 : .25, gain: actor === seat() ? 1 : .7});
+  if (actor === seat()) cardAudio.buzz("commit");
+}
+function play(m, source) {
   if (inviteId) {
     if (!myTurn() || g.board.p !== seat()) return;
     const moves = engines[id](s).moves;
     const i = moves.findIndex(
       (a) => a.group === m.group && a.label === m.label,
     );
-    if (i >= 0) submitOnline({ kind: "move", i });
+    if (i >= 0) {
+      onlineSource = source;
+      submitOnline({ kind: "move", i });
+    }
     return;
   }
+  motion.snapshot(source);
   const before = s.p;
   const privateMove =
     (id === "six" && m.group === "내 카드") ||
@@ -194,8 +215,7 @@ function play(m) {
   m.run();
   s.log = s.log.slice(-40);
   selectedGroup = null;
-  cardAudio.cue(tiles[id] ? "knock" : "deal");
-  if (!before) cardAudio.buzz("commit");
+  actionFeedback(before);
   render();
 }
 function decorate(node, label) {
@@ -245,7 +265,7 @@ function decorate(node, label) {
 }
 function choose(m, cls = "move") {
   const b = element("button", cls + " t" + m.tone, m.label);
-  b.onclick = () => play(m);
+  b.onclick = () => play(m, b);
   return decorate(b, m.label);
 }
 function results() {
@@ -275,6 +295,7 @@ function results() {
     ),
   );
   $("actions").replaceChildren();
+  motion.clear();
   if (!s.announced) {
     s.announced = true;
     cardAudio.result(
@@ -304,6 +325,7 @@ function render() {
   }
   const observing = s.p !== seat() || Boolean(inviteId && !myTurn());
   const v = s.done ? null : engines[id](s);
+  document.body.dataset.observing = String(observing);
   save();
   $("round").textContent = [
     "azul",
@@ -366,7 +388,8 @@ function render() {
   }
   const direct = new Set(),
     board = $("board");
-  board.replaceChildren();
+  const scroll = board.scrollTop;
+  const fragment = document.createDocumentFragment();
   if (inviteId && observing) {
     const privateHand = {
       lost: s.hands,
@@ -403,12 +426,20 @@ function render() {
         }),
       );
   }
-  for (const g of v.groups) {
+  const ownPreparation = pawn(seat()) + " · 준비 줄";
+  const featured = id === "azul" && s.pick && !observing ? ownPreparation
+    : id === "stop" || id === "worms" ? "주사위" : null;
+  const visibleGroups = featured
+    ? [...v.groups.filter(group => group.label === featured), ...v.groups.filter(group => group.label !== featured)]
+    : v.groups;
+  for (const g of visibleGroups) {
     if (observing && ["내 패", "내 카드", "선택한 카드"].includes(g.label))
       continue;
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
     box.append(element("h3", "", g.label));
     box.dataset.label = g.label;
+    const area = surface(id, g.label, g.cols);
+    box.dataset.surface = area;
     const row = element("div", g.cols ? "grid" : "row");
     if (g.cols) row.style.setProperty("--n", g.cols);
     g.items.forEach(({ v: label, t }, i) => {
@@ -442,14 +473,21 @@ function render() {
         b.textContent = label === "·" ? coord : present(label);
         b.title = m.group + " " + m.label;
         b.setAttribute("aria-label", present(b.title));
-        row.append(decorate(b, label));
+        b.dataset.value = label;
+        row.append(stylePiece(decorate(b, label), id, area, label, t));
         direct.add(m);
-      } else row.append(decorate(element("span", "piece t" + t, label), label));
+      } else {
+        const face = element("span", "piece t" + t, label);
+        face.dataset.value = label;
+        row.append(stylePiece(decorate(face, label), id, area, label, t));
+      }
     });
-    if (g.cols && !g.label.startsWith("AI")) box.classList.add("changed");
     box.append(row);
-    board.append(box);
+    fragment.append(box);
   }
+  board.replaceChildren(fragment);
+  board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
+  motion.settle();
   if (observing) {
     actions.replaceChildren();
     if (!inviteId)
@@ -480,7 +518,12 @@ function render() {
     const box = element("section", "movegroup");
     box.append(element("h3", "", k));
     const row = element("div", "choices");
-    row.append(...moves.map((m) => choose(m)));
+    const area = surface(id, k, 0);
+    row.append(...moves.map((m) => {
+      const button = stylePiece(choose(m), id, area, m.label, m.tone);
+      if (area === "rack") button.dataset.value = m.label;
+      return button;
+    }));
     box.append(row);
     actions.append(box);
   }

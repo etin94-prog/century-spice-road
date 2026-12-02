@@ -10,6 +10,7 @@
     <title>모바일 보드게임</title>
     <link rel="stylesheet" href="card-display.css" />
     <link rel="stylesheet" href="salon.css" />
+    <link rel="stylesheet" href="salon-tabletop.css" />
   <script src="table-ai-level.js"></script></head>
   <body>
     <main>
@@ -45,8 +46,10 @@
             <span id="turn"></span><small id="round"></small>
           </div>
           <p id="prompt" aria-live="polite"></p>
-          <div id="board"></div>
-          <section id="actions" aria-label="가능한 행동"></section>
+          <div class="play-area">
+            <div id="board"></div>
+            <section id="actions" aria-label="가능한 행동"></section>
+          </div>
         </article>
       </div>
       <dialog id="roomPanel" aria-labelledby="roomTitle"><h2 id="roomTitle"></h2><div id="roomBody"></div><button id="roomClose">닫기</button></dialog>
