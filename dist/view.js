@@ -37,7 +37,7 @@ function card(kind,c,i,disabled=false){
   const reward=kind==='order'&&bonus(g,i);
   const label=kind==='order'?(reward?coinToken(reward):''):'내 손패';
   const ready=kind==='order'&&covers(g.players[mySeat()].bag,c.cost);
-  return '<button class="card tt-tilt'+(ready?' affordable':'')+'" data-kind="'+kind+'" data-i="'+i+'">'+face(c,ready?label+'<span class="canOrder">달성 가능</span>':label)+'</button>';
+  return '<button class="card tt-tilt'+(ready?' affordable':'')+'" data-kind="'+kind+'" data-i="'+i+'">'+face(c,ready?label+'<span class="canOrder" aria-label="달성 가능" title="달성 가능">✓</span>':label)+'</button>';
 }
 // A face-down pile: thinner once only a few cards remain, an outline when empty.
 const deckPile=(n,kind)=>'<i class="deckPile '+kind+(n?n<6?' thin':'':' empty')+'" aria-hidden="true"></i>';

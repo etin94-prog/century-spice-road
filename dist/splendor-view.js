@@ -94,7 +94,7 @@ function stage(spec){
     box.innerHTML='<div class="lift" role="button" tabindex="0" aria-pressed="false" aria-label="'+(item.label||'카드')+' · 눌러서 뒤집기"><div class="flip"><div class="sFront">'+item.front+'</div><div class="sBack">'+item.back+'</div></div></div>'+(item.actions?'<div class="itemActions">'+item.actions+'</div>':'');
     const lift=box.querySelector('.lift'),face=box.querySelector('.sFront>.row>*,.sFront>:not(.row)');
     Object.assign(lift.style,{width:w0*k+'px',height:h0*k+'px'});
-    Object.assign(face.style,{width:w0+'px',height:h0+'px',minHeight:'0',transform:'scale('+k+')',transformOrigin:'0 0',margin:'0'});
+    Object.assign(face.style,{width:'100%',height:'100%',minHeight:'0',transform:'none',margin:'0'});
     row.append(box);
     if(item.src)item.src.style.visibility='hidden';
     const turn=()=>{const f=lift.querySelector('.flip'),on=!f.classList.contains('turned');f.classList.toggle('turned',on);lift.setAttribute('aria-pressed',String(on));buzz(6);spec.onTurn?.(on);};
@@ -182,7 +182,7 @@ function card(id,action){
   const title=c.ability?specialText[c.ability]:gemNames[c.color];
   const fort=g.forts?.[id];
   const ribbon=fort?name(fort.seat)+' 성채 '+fort.n:({pair:'복제',chain1:'복제 +Ⅰ',chain2:'무료 Ⅱ',gold:'황금 ×2',sacrifice:'할인 반납'}[c.ability]||title);
-  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url(art/guild/'+id+'.webp)" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점"><span class="face"><b class="vp'+(c.vp?'':' nil')+'">'+c.vp+'<small>점</small></b>'+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
+  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url(art/guild/'+id+'.webp)" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점"><span class="face">'+(c.vp?'<b class="vp">'+c.vp+'<small>점</small></b>':'<span aria-hidden="true"></span>')+''+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
 }
 // A face-down draw pile: printed back, thickness that thins as it runs out, remaining count.
 function drawPile(t,mark){
@@ -220,7 +220,7 @@ function render(){
         row.insertAdjacentHTML('beforeend',g.market[t].map(id=>card(id,'card')).join('')+drawPile(t,'동방'));
       });
     }
-    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url(art/guild-'+Math.floor(i/5)+'-'+(i%5)+'.webp)"><b>'+cityFaces[i].vp+'점</b> '+chips(cityFaces[i].cost)+(cityFaces[i].wild?' · 다른 한 색 '+cityFaces[i].wild:'')+'</div>').join('');
+    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url(art/guild-'+Math.floor(i/5)+'-'+(i%5)+'.webp)"><b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
     if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(g.players[mySeat()]?.posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');

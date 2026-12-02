@@ -1,0 +1,185 @@
+/* Give each illustration the full face. Values occupy only their own edge labels. */
+html[data-table="splendor"] .card {
+  background:
+    var(--art) center / cover padding-box,
+    linear-gradient(165deg, var(--frame-a) 10%, var(--frame-b)) border-box;
+}
+html[data-table="splendor"] .card .face { flex-wrap: nowrap; }
+html[data-table="splendor"] :is(.card .cost,.nobleCost,.cityCost) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: end;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+}
+html[data-table="splendor"] :is(.cost,.nobleCost,.cityCost) .gem {
+  border-radius: 5px;
+  padding-inline: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+html[data-table="splendor"] .card .ability {
+  align-self: flex-start;
+  margin-top: auto;
+  margin-bottom: 2px;
+  padding: 1px 3px;
+  font: 700 10px/1.2 system-ui;
+}
+html[data-table="splendor"] .guildPatron {
+  background: var(--scene) center / cover;
+}
+html[data-table="splendor"] .cityPatron {
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+html[data-table="splendor"] #stage .sFront > .row { width: 100%; min-width: 0; height: 100%; }
+html[data-table="splendor"] #stage .sFront :is(.card,.guildPatron) {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: clamp(4px, 2cqw, 9px);
+}
+html[data-table="splendor"] #stage .sFront :is(.face b,.guildPatron > b) {
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: clamp(12px, 6.5cqw, 25px);
+  line-height: 1.1;
+}
+html[data-table="splendor"] #stage .sFront .face .gem {
+  min-width: 0;
+  width: auto;
+  height: auto;
+  padding: 3px 4px;
+  margin: 0;
+  font: 800 clamp(12px, 5.4cqw, 21px)/1.1 system-ui;
+}
+html[data-table="splendor"] #stage .sFront :is(.cost,.nobleCost,.cityCost) .gem {
+  padding: 2px 4px;
+  font: 800 clamp(11px, 5.2cqw, 18px)/1.1 system-ui;
+}
+html[data-table="splendor"] #stage .sFront .ability {
+  font-size: clamp(10px, 4cqw, 14px);
+}
+
+html[data-table="spice"] :is(.card,.detailFace,.stageCard):has(>.illustration) > .cardtext,
+html[data-table="spice"] #playedCard .card > .cardtext {
+  width: auto;
+  margin: 0 3px 3px;
+  padding: 0;
+  min-height: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-table="spice"] :is(.card,.detailFace,.stageCard):has(>.illustration) .cardtext > strong {
+  position: absolute;
+  inset: 5px 5px auto auto;
+  margin: 0;
+  padding: 1px 4px;
+  font-size: clamp(12px, 2vw, 15px);
+}
+html[data-table="spice"] :is(.card,.detailFace,.stageCard) .recipe,
+html[data-table="spice"] .card .marketRecipe {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid #edd9a974;
+  border-radius: 5px;
+  padding: 2px 3px;
+  color: #fff9ea;
+  background: #152a22ec;
+  font-size: 13px;
+  line-height: 1.12;
+}
+html[data-table="spice"] .card .marketRecipe { max-width: calc(100% - 6px); margin-inline: 3px; }
+html[data-table="spice"] .card .canOrder {
+  width: 14px;
+  height: 14px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 10px;
+}
+html[data-table="spice"] .card .coin {
+  width: 19px;
+  height: 19px;
+  font-size: 12px;
+  border-width: 2px;
+}
+
+html[data-table="expedition"] #atlas .site.cardTile {
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 70px;
+  padding: 4px;
+  background-image: url(art/settlement.webp);
+}
+html[data-table="expedition"] #atlas .site.merchant.cardTile { background-image: url(art/trade.webp); }
+html[data-table="expedition"] #atlas .site.cardTile > :is(strong,small,span:not(.pieces)):not(:empty) {
+  padding: 1px 3px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1.17;
+}
+html[data-table="expedition"] #atlas .site.cardTile > .cardTileEffect { margin-top: auto; }
+
+html[data-table="catan"] .ccFace:not(.ccBack) {
+  position: relative;
+  padding: 3px;
+}
+html[data-table="catan"] .ccFace:not(.ccBack) .ccArt { margin: 0; }
+html[data-table="catan"] .ccName {
+  position: absolute;
+  inset: auto 3px 3px;
+  justify-content: center;
+  width: fit-content;
+  max-width: calc(100% - 6px);
+  margin: 0 auto;
+  padding: 1px 3px;
+  border: 1px solid #fff0cdbc;
+  border-radius: 4px;
+  background: #292118e8;
+  color: #fff7e2;
+  overflow: visible;
+  white-space: normal;
+  font-size: 10px;
+  line-height: 1.15;
+}
+html[data-table="catan"] .ccName > span { flex: 0 1 auto; transform: none; }
+html[data-table="catan"] .ccCount {
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 3px;
+  font-size: 11px;
+  line-height: 18px;
+}
+html[data-table="catan"] .ccDev .ccEmblem {
+  padding: 5%;
+  background: radial-gradient(circle at 44% 40%, #fff1ce, #d8c291 76%, #b79a65);
+}
+
+html[data-table="expedition"] #atlas .siteOrder {
+  background-image: url(art/order.webp);
+  align-content: space-between;
+  align-items: flex-end;
+}
+html[data-table="expedition"] #atlas .siteOrder > :is(strong,small):not(:empty) {
+  width: fit-content;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: #162d24ef;
+}
+html[data-table="expedition"] #atlas .site.cardTile .goods { flex-wrap: wrap; white-space: normal; }
+html[data-table="splendor"] .cityCost .gem:last-child:not([class*=" g"]) { background: #f2deaf; color: #241c10; }
+
+html[data-table="catan"] .ccEmpty .ccFace { filter: grayscale(.78) brightness(.73); }
