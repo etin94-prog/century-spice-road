@@ -126,7 +126,7 @@ const launched=url=>{
       const first=page.locator('.isle[data-stage="0"]');
       await first.tap();await settle(page);
       assert(await page.locator('#sheet').evaluate(d=>d.open&&d.matches(':modal')));
-      assert(await page.evaluate(()=>document.getElementById('sheet').contains(document.activeElement)),'초점이 시트 안으로');
+      await page.waitForFunction(()=>document.getElementById('sheet').contains(document.activeElement)); // 초점이 시트 안으로
       assert.equal(await page.locator('#picks .deck[data-kind="rec"]').count(),3);
       assert.equal(await page.locator('#picks .deck[aria-pressed="true"]').count(),1);
       assert.equal(await page.locator('#picks .deck').first().getAttribute('aria-pressed'),'true','첫 추천이 미리 선택됨');
@@ -155,11 +155,11 @@ const launched=url=>{
       if(shots&&(width===390||width===844))await shoot(page,'sheet-'+tag);
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#sheet').evaluate(d=>d.open),false);
-      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.stage),'0','닫으면 초점이 섬으로');
+      await page.waitForFunction(()=>document.activeElement?.dataset.stage==='0'&&!history.state?.sheet); // 닫으면 초점이 섬으로 (close 이벤트 뒤)
       await first.tap();await settle(page);
       const sheetTop=(await page.locator('#sheet').boundingBox()).y;
-      if(sheetTop>30){await page.touchscreen.tap(width/2,Math.min(12,sheetTop/2));assert.equal(await page.locator('#sheet').evaluate(d=>d.open),false,'배경을 누르면 닫힘');await first.tap();}
-      await page.locator('#sheetClose').tap();assert.equal(await page.locator('#sheet').evaluate(d=>d.open),false);
+      if(sheetTop>30){await page.touchscreen.tap(width/2,Math.min(12,sheetTop/2));assert.equal(await page.locator('#sheet').evaluate(d=>d.open),false,'배경을 누르면 닫힘');await page.waitForFunction(()=>!history.state?.sheet);await first.tap();}
+      await page.locator('#sheetClose').tap();assert.equal(await page.locator('#sheet').evaluate(d=>d.open),false);await page.waitForFunction(()=>!history.state?.sheet);
       pass('출전 카드 · 출전 버튼 화면 안 · 초점 이동/복귀 · Esc/배경/닫기');
 
       // 5. 다른 덱 찾기
@@ -202,7 +202,7 @@ const launched=url=>{
       assert.equal(await page.evaluate(()=>NewHub.state.book),target.id);
       assert.equal(await page.locator('#chosenLine').innerText(),'드림캐스트 · '+wanted);
       assert.equal(await page.locator('#picks .deck[data-kind="own"][aria-pressed="true"]').count(),1);
-      assert(await page.evaluate(()=>document.activeElement?.dataset.kind==='own'),'고른 덱으로 초점');
+      await page.waitForFunction(()=>document.activeElement?.dataset.kind==='own'); // 고른 덱으로 초점 (close 이벤트 뒤)
       // 판본 칩: 드림캐스트 규칙만
       await page.locator('#editionChips .edition-chip[data-edition="saturn"]').tap();
       assert.equal(await page.locator('#editionChips .edition-chip[aria-pressed="true"]').getAttribute('data-edition'),'saturn');
@@ -239,7 +239,7 @@ const launched=url=>{
       const recs=await page.locator('#picks .deck').evaluateAll(nodes=>nodes.map(node=>({...node.dataset,pressed:node.getAttribute('aria-pressed')})));
       assert.equal(recs.length,3);assert(recs.every(rec=>rec.kind==='rec'&&rec.edition==='dc'));
       assert.equal(await page.locator('#editionChips .edition-chip[aria-pressed="true"]').getAttribute('data-edition'),'dc');
-      assert(await page.evaluate(()=>document.activeElement===document.querySelector('#picks .deck')),'첫 추천에 초점');
+      await page.waitForFunction(()=>document.activeElement===document.querySelector('#picks .deck')); // 첫 추천에 초점
       assert.equal(recs[0].pressed,'true');
       await page.goto(root+'/cept-new.html?level=1&stage=0&origin='+second.edition+'&alternatives='+second.book);await ready(page);
       await page.locator('#picks .deck').first().waitFor();
