@@ -705,12 +705,13 @@ html[data-table="world"] body[data-game="51"] .sol-set.done {
   box-shadow: 1px 2px 2px #0b1f1a99;
 }
 html[data-table="world"] body[data-game="51"] .sol-set.done::before {
-  content: "K♠";
+  content: "K" attr(data-suit);
   display: block;
   padding: 2px 0 0 2px;
   font: 700 12px/1 Georgia, serif;
   color: #18282a;
 }
+html[data-table="world"] body[data-game="51"] .sol-set.done.red::before { color: #b3261e; }
 
 /* State: picked-up run, legal destination, last move, refused tap. Rings never change layout. */
 html[data-table="world"] body:is([data-game="50"], [data-game="51"]) #surface :is(.stack, .sol-tray) .piece.selected {

@@ -112,6 +112,60 @@ const lineDirs = [
   [1, 1],
   [1, -1],
 ];
+// Renju (gomoku's tournament rule for black): would a stone of p on the empty point i of bd be
+// forbidden? An exact five always wins; otherwise six or more in a row (장목), two fours (4-4)
+// or two open threes (3-3) made by the one stone are forbidden. A three is open when one more
+// stone turns it into a straight four (both ends free, neither end making six) on a point that
+// black may take: a three whose fourth point is itself forbidden is no live three. That check
+// calls this function again for the fourth point, at most `deep` levels down (past that the
+// point counts as free, as before).
+export function renjuForbidden(bd, w, h, i, p, deep = 3) {
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : bd[y * w + x]),
+    x0 = i % w,
+    y0 = Math.floor(i / w);
+  // The run of p through i along one line, as offsets [from, to] from i.
+  const span = (dx, dy) => {
+    let a = 0,
+      b = 0;
+    while (at(x0 + dx * (a - 1), y0 + dy * (a - 1)) === p) a--;
+    while (at(x0 + dx * (b + 1), y0 + dy * (b + 1)) === p) b++;
+    return [a, b];
+  };
+  bd[i] = p;
+  let five = false,
+    over = false,
+    fours = 0,
+    threes = 0;
+  for (const [dx, dy] of lineDirs) {
+    const [a, b] = span(dx, dy);
+    if (b - a === 4) five = true;
+    else if (b - a > 4) over = true;
+  }
+  if (!five && !over)
+    for (const [dx, dy] of lineDirs) {
+      const done = [];
+      let open = false;
+      for (let t = -4; t <= 4; t++) {
+        const x = x0 + dx * t,
+          y = y0 + dy * t;
+        if (!t || at(x, y) !== 0) continue;
+        bd[y * w + x] = p;
+        const [a, b] = span(dx, dy);
+        let four = false;
+        if (b - a === 4) done.push(t);
+        else if (b - a === 3 && !at(x0 + dx * (a - 1), y0 + dy * (a - 1)) && !at(x0 + dx * (b + 1), y0 + dy * (b + 1)) &&
+          at(x0 + dx * (a - 2), y0 + dy * (a - 2)) !== p && at(x0 + dx * (b + 2), y0 + dy * (b + 2)) !== p) four = true;
+        bd[y * w + x] = 0;
+        // The fourth point has to be playable itself (my stone at i stays on the board for the look).
+        if (four && !open && !(deep > 0 && renjuForbidden(bd, w, h, y * w + x, p, deep - 1))) open = true;
+      }
+      // One open four has two finishing points five apart; any other pair is two fours in one line.
+      if (done.length) fours += done.length === 1 || (done.length === 2 && done[1] - done[0] === 5) ? 1 : 2;
+      else if (open) threes++;
+    }
+  bd[i] = 0;
+  return !five && (over || fours >= 2 || threes >= 2);
+}
 // Swallow the browser's own click that follows a pointer gesture the module has already acted on.
 function eatClick() {
   const controller=new AbortController(), options={capture:true,signal:controller.signal};
@@ -123,7 +177,9 @@ function eatClick() {
   },options);
   setTimeout(()=>controller.abort(),500);
 }
-for (const [id, w, h, k] of [
+// Hex is played on 7, 9 or 11 cells a side (규칙 창); the other boards are fixed.
+const hexSizes = [7, 9, 11];
+for (const [id, w0, h0, k] of [
   [4, 7, 6, 4],
   [7, 11, 11, 0],
   [10, 15, 15, 5],
@@ -133,9 +189,12 @@ for (const [id, w, h, k] of [
     k
       ? (id === 4 ? '열을 눌러 아래로 돌을 떨어뜨리세요. ' : '빈 교차점에 돌을 놓으세요. ') +
           k +
-          '개를 가로·세로·대각선으로 이으면 승리합니다.'
-      : '나는 빨간 두 변을, 상대는 파란 두 변을 연속된 돌로 먼저 연결하면 승리합니다. 스왑 규칙을 켜면 상대가 내 첫 돌을 가져갈 수 있습니다.',
+          '개를 가로·세로·대각선으로 이으면 승리합니다.' +
+          (id === 10 ? ' 흑이 먼저 둡니다. 규칙 창에서 선공과 렌주 규칙(흑은 3-3·4-4·여섯 목 이상을 둘 수 없고 정확히 다섯 목으로만 이김)을 고를 수 있습니다.' : '')
+      : '나는 빨간 두 변을, 상대는 파란 두 변을 연속된 돌로 먼저 연결하면 승리합니다. 스왑 규칙을 켜면 상대가 내 첫 돌을 가져갈 수 있습니다. 규칙 창에서 판 크기(7·9·11)를 고를 수 있습니다.',
     (ui) => {
+      const w = id === 7 ? setting('hex-size', 11, hexSizes) : w0,
+        h = id === 7 ? w : h0;
       const board = Array(w * h).fill(0);
       // Display state only: the last stone, the winning line and the aimed cell.
       let last = -1,
@@ -146,6 +205,22 @@ for (const [id, w, h, k] of [
       // Hex: the swap (pie) rule. After my first stone the AI may take it over as its own.
       let swap = id === 7 && setting('hex-swap', false, [true, false]),
         swapped = false;
+      // Gomoku: who opens (black: 0 me, 1 the AI) and the renju restrictions on black.
+      let first = id === 10 && !ui.duo ? setting('gomoku-first', 0, [0, 1]) : 0;
+      const renju = id === 10 && setting('gomoku-renju', false, [true, false]);
+      // Black's stone on board bd at i is forbidden under renju (p: the board value 1 or 2).
+      const banned = (bd, i, p) => renju && p === first + 1 && renjuForbidden(bd, w, h, i, p);
+      // p has just placed at i on bd: a winning line? Renju's black needs exactly five.
+      const madeLine = (bd, i, p) =>
+        renju && p === first + 1
+          ? lineDirs.some(([dx, dy]) => {
+              let n = 1;
+              for (const sign of [-1, 1])
+                for (let x = (i % w) + dx * sign, y = Math.floor(i / w) + dy * sign; x >= 0 && y >= 0 && x < w && y < h && bd[y * w + x] === p; x += dx * sign, y += dy * sign) n++;
+              return n === 5;
+            })
+          : lineOn(bd, i, p) >= k;
+      const mover = () => (ui.duo ? seats[ui.turn] + ' 차례' : '내 차례');
       const pointer = id === 4 ? null : aimTracker(ui);
       // How many stones of p run through cell i in its longest line (bd defaults to the table).
       function lineOn(bd, i, p) {
@@ -205,6 +280,7 @@ for (const [id, w, h, k] of [
         return theirs * 2 - mine * 3;
       }
       function wins(i, p) {
+        if (id === 10) return madeLine(board, i, p);
         if (k) return line(i, p) >= k;
         return !connectionCost(board, p);
       }
@@ -342,11 +418,11 @@ for (const [id, w, h, k] of [
           // Easy and normal read one move ahead with the threat patterns; hard searches three plies.
           const wide = ui.level === 'hell' ? 14 : ui.level === 'hard' ? 9 : 40;
           const rules = {
-            moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide)),
+            moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide).filter((i) => !banned(s.b, i, s.p))),
             next: (s, i) => {
               const b = s.b.slice();
               b[i] = s.p;
-              return { b, p: 3 - s.p, n: s.n + 1, won: lineOn(b, i, s.p) >= 5 ? s.p : 0, i };
+              return { b, p: 3 - s.p, n: s.n + 1, won: madeLine(b, i, s.p) ? s.p : 0, i };
             },
             value: (s, left) =>
               s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goValue(s.b, p) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
@@ -402,8 +478,10 @@ for (const [id, w, h, k] of [
             x = i % w,
             y = Math.floor(i / w);
           // Hex distance from the centre: the central stones are worth taking.
-          const far = Math.max(Math.abs(x - 5), Math.abs(y - 5), Math.abs(x + y - 10));
-          if (far <= (ui.level === 'easy' ? 1 : 3)) return swapNow;
+          const mid = (w - 1) / 2,
+            far = Math.max(Math.abs(x - mid), Math.abs(y - mid), Math.abs(x + y - 2 * mid));
+          // On the small boards nearly every cell is central: the ring worth taking shrinks with the side.
+          if (far <= (ui.level === 'easy' ? 1 : Math.round((w * 3) / 11))) return swapNow;
         }
         const i = bestCell(2);
         return i == null ? null : ui.cell(i);
@@ -414,11 +492,15 @@ for (const [id, w, h, k] of [
         aim = -1;
         return { el: ui.cell(i), message: id === 4 ? (i % w) + 1 + '번째 열이 좋아 보여요' : where(i, w) + '이 좋아 보여요' };
       });
-      const keep = () => ({ board: board.slice(), last, swapped });
+      const keep = () => ({ board: board.slice(), last, swapped, ...(id === 10 ? { first } : {}) });
       const put = (s) => {
+        // A hex game saved on another board size is not this game.
+        if (!Array.isArray(s.board) || s.board.length !== board.length) throw Error('saved on another board');
         s.board.forEach((v, i) => (board[i] = v));
         last = s.last;
         swapped = !!s.swapped;
+        // A game saved before the option existed was opened by me.
+        if (id === 10 && !ui.duo) first = s.first === 1 ? 1 : 0;
         winCells = [];
         aim = -1;
         note = '';
@@ -430,7 +512,7 @@ for (const [id, w, h, k] of [
         const grid = ui.board.querySelector('.board-grid');
         if (!grid) return;
         const cells = [...grid.children],
-          mine = ui.turn === 0 && !ui.ended;
+          mine = ui.mine && !ui.ended;
         if (cells[last]) {
           cells[last].classList.add('last-move');
           cells[last].style.setProperty('--row', Math.floor(last / w));
@@ -441,6 +523,11 @@ for (const [id, w, h, k] of [
           stagger(cells[j], winFrom + n * (id === 7 ? Math.min(40, 500 / winCells.length) : 80));
         });
         if (id === 4) grid.classList.add('no-land');
+        if (id === 7) {
+          // The layout scales from the side length: 3n-1 half-columns by n rows, 2n by 2n-1 as a diamond.
+          grid.dataset.size = w;
+          for (const [name, v] of [['n', w], ['cols', 3 * w - 1], ['dcols', 2 * w], ['drows', 2 * w - 1]]) grid.style.setProperty('--hex-' + name, v);
+        }
         cells.forEach((cell, i) => {
           const x = i % w,
             y = Math.floor(i / w);
@@ -464,6 +551,10 @@ for (const [id, w, h, k] of [
                 ? '이미 돌이 놓인 칸이에요. 빈 칸을 고르세요.'
                 : '이미 돌이 있는 자리예요. 빈 교차점을 고르세요.',
             );
+          else if (mine && !winCells.length && id === 10 && !board[i] && banned(board, i, ui.turn + 1)) {
+            cell.classList.add('forbidden');
+            ui.why(cell, '렌주 금수 자리예요. 흑은 3-3, 4-4, 여섯 목 이상을 둘 수 없어요.');
+          }
         });
         const landings = [];
         if (id === 4)
@@ -483,10 +574,10 @@ for (const [id, w, h, k] of [
               const slot = cells[land];
               cell.classList.add('column-proxy');
               cell.addEventListener('pointerup', (e) => {
-                if (ui.turn === 0 && !ui.ended) e.stopPropagation();
+                if (ui.mine && !ui.ended) e.stopPropagation();
               });
               cell.addEventListener('click', () => {
-                if (ui.turn === 0 && !ui.ended) slot.click();
+                if (ui.mine && !ui.ended) slot.click();
               });
             }
           }
@@ -503,7 +594,7 @@ for (const [id, w, h, k] of [
             if (x >= 0 && landings[x] >= 0) cells[landings[x]].dataset.ghost = '';
           };
           grid.addEventListener('pointerdown', (e) => {
-            if (!e.isPrimary || ui.turn || ui.ended) return;
+            if (!e.isPrimary || !ui.mine || ui.ended) return;
             const x = colAt(e);
             held = { id: e.pointerId, x, at: x, moved: false };
             show(x);
@@ -529,7 +620,7 @@ for (const [id, w, h, k] of [
               show(-1);
               if (!was.moved) return;
               const x = colAt(e) >= 0 ? colAt(e) : was.at;
-              if (landings[x] < 0 || ui.turn || ui.ended) return;
+              if (landings[x] < 0 || !ui.mine || ui.ended) return;
               e.stopPropagation();
               eatClick();
               cells[landings[x]].click();
@@ -546,19 +637,24 @@ for (const [id, w, h, k] of [
         } else if (mine)
           ui.status(
             note ||
-              (id === 4
-                ? '내 차례 · 누른 열로 떨어집니다'
-                : id === 7
-                  ? '내 차례 · 빨간 두 변을 이으세요'
-                  : '내 차례 · 빈 교차점을 고르세요'),
+              mover() +
+                (id === 4
+                  ? ' · 누른 열로 떨어집니다'
+                  : id === 7
+                    ? ui.turn ? ' · 파란 두 변을 이으세요' : ' · 빨간 두 변을 이으세요'
+                    : ' · 빈 교차점을 고르세요'),
           );
         note = '';
       }
       return () => {
         const p = ui.turn + 1,
           actions = new Map();
+        // Gomoku with the AI as black: it opens a moment after the empty board is shown.
+        const waiting = id === 10 && first === 1 && !ui.turn && !ui.ended && !board.some(Boolean);
+        if (waiting) ui.later(() => ui.paint(1), 520);
         board.forEach((v, i) => {
-          if (v) return;
+          // Nothing can be placed once a line stands (the result follows), or on a renju 금수.
+          if (v || waiting || winCells.length || (id === 10 && banned(board, i, p))) return;
           let landing = i;
           if (id === 4) while (landing + w < w * h && !board[landing + w]) landing += w;
           const place = () => {
@@ -593,7 +689,7 @@ for (const [id, w, h, k] of [
             weight: id === 7 ? 0 : line(landing, p) * 2 + line(landing, 3 - p) - Math.abs((landing % w) - (w - 1) / 2) * 0.1,
             play: () => {
               // A finger on a tiny intersection first aims (ghost stone and cross hairs).
-              if (pointer?.touch && ui.turn === 0 && aim !== i) {
+              if (pointer?.touch && ui.mine && aim !== i) {
                 pointer.touch = false;
                 aim = i;
                 // Aiming places nothing: a light tick, not the stone.
@@ -607,9 +703,12 @@ for (const [id, w, h, k] of [
             },
           });
         });
-        stones(ui, board, w, actions, id === 7 ? 'hex' : id === 4 ? 'drop' : 'goban');
-        ui.score(id === 4 ? '나 빨강 · AI 노랑' : id === 7 ? '나 빨강 · AI 파랑' : '나 흑 · AI 백');
+        // The stones are stored by seat (1 mine); black is whoever opened.
+        stones(ui, first ? board.map((v) => (v ? 3 - v : 0)) : board, w, actions, id === 7 ? 'hex' : id === 4 ? 'drop' : 'goban');
+        const names = [seats[0], ui.duo ? seats[1] : 'AI'];
+        ui.score(names[0] + (id === 4 ? ' 빨강 · ' : id === 7 ? ' 빨강 · ' : first ? ' 백 · ' : ' 흑 · ') + names[1] + (id === 4 ? ' 노랑' : id === 7 ? ' 파랑' : first ? ' 흑' : ' 백') + (renju ? ' · 렌주' : ''));
         dress();
+        if (waiting) ui.status('흑(AI)이 먼저 둡니다');
         // Hex: the swap rule is chosen before the first stone.
         if (id === 7 && !ui.turn && !ui.ended && !board.some(Boolean))
           optionRow(ui, '스왑 규칙', [[false, '끔'], [true, '켬']], swap, (v) => {
@@ -621,6 +720,14 @@ for (const [id, w, h, k] of [
         holdTaps(ui);
       };
     },
+    id === 7
+      ? { options: [{ key: 'hex-size', label: '판 크기', list: hexSizes.map((n) => [n, n + '×' + n]), fallback: 11 }] }
+      : id === 10
+      ? { options: [
+          { key: 'gomoku-first', label: '선공', list: [[0, '나 · 흑'], [1, 'AI · 흑']], fallback: 0 },
+          { key: 'gomoku-renju', label: '렌주', list: [[false, '끔'], [true, '켬']], fallback: false },
+        ] }
+      : undefined,
   );
 }
 
@@ -667,7 +774,8 @@ register(
     b[27] = b[36] = 2;
     b[28] = b[35] = 1;
     // My colour: 1 black (first) or 2 white. The AI plays the other.
-    let me = setting('reversi-side', 1, [1, 2]);
+    // Two people at one device: the first seat is black.
+    let me = ui.duo ? 1 : setting('reversi-side', 1, [1, 2]);
     const colour = (turn) => (turn ? 3 - me : me),
       seatOf = (c) => (c === me ? 0 : 1);
     // Display state only: the disc just placed, the discs it turned and a skipped turn.
@@ -754,7 +862,7 @@ register(
     const keep = () => ({ b: b.slice(), me });
     const put = (s) => {
       s.b.forEach((v, i) => (b[i] = v));
-      me = s.me === 2 ? 2 : 1;
+      me = s.me === 2 && !ui.duo ? 2 : 1;
       last = -1;
       turned = [];
       skipped = 0;
@@ -794,7 +902,7 @@ register(
             // The disc goes down, then one flip click per ring outward, climbing in pitch.
             ui.sfx('stone');
             ui.seq('flip', far, { step: STEP / 1000, rise: 0.7, delay: FIRST / 1000, gain: Math.min(1.3, 0.8 + flips.length * 0.06) });
-            if (!ui.turn) ui.buzz(flips.length >= 5 ? 'heavy' : 'commit');
+            if (ui.mine) ui.buzz(flips.length >= 5 ? 'heavy' : 'commit');
             if (skipped) ui.sfx('check', { delay: (done + 60) / 1000 });
             ui.hold(done - 380 + (skipped ? 450 : 0));
             ui.paint(seatOf(next));
@@ -810,7 +918,7 @@ register(
         });
       const name = (c) => (c === 1 ? '흑' : '백');
       ui.score(
-        '나(' + name(me) + ') ' + b.filter((v) => v === me).length + ' · AI(' + name(3 - me) + ') ' + b.filter((v) => v === 3 - me).length,
+        seats[0] + '(' + name(me) + ') ' + b.filter((v) => v === me).length + ' · ' + (ui.duo ? seats[1] : 'AI') + '(' + name(3 - me) + ') ' + b.filter((v) => v === 3 - me).length,
       );
       stones(ui, b, 8, actions, 'reversi');
       const grid = ui.board.querySelector('.board-grid'),
@@ -822,7 +930,7 @@ register(
         cells[j].classList.add('flipped');
         stagger(cells[j], FIRST - 80 + (rank.get(j) - 1) * STEP);
       }
-      if (!ui.turn && !ui.ended) for (const [j, flips] of legal) cells[j].dataset.flips = flips.join(' ');
+      if (ui.mine && !ui.ended) for (const [j, flips] of legal) cells[j].dataset.flips = flips.join(' ');
       cells.forEach((cell, i) => {
         if (actions.has(i)) return;
         ui.why(
@@ -837,11 +945,13 @@ register(
       if (waiting) ui.status('흑(AI)이 먼저 둡니다');
       else if (skipped && !ui.ended)
         ui.status(
-          skipped === 2 ? 'AI 1은 둘 곳이 없어 건너뜁니다 · 내 차례' : '둘 곳이 없어 건너뜁니다 · AI 1의 차례',
+          ui.duo
+            ? seats[1 - ui.turn] + '은 둘 곳이 없어 건너뜁니다 · ' + seats[ui.turn] + ' 차례'
+            : skipped === 2 ? 'AI 1은 둘 곳이 없어 건너뜁니다 · 내 차례' : '둘 곳이 없어 건너뜁니다 · AI 1의 차례',
         );
-      else if (!ui.turn && !ui.ended) ui.status('내 차례 · 점 찍힌 칸에 두세요');
+      else if (ui.mine && !ui.ended) ui.status((ui.duo ? seats[ui.turn] + '(' + name(p) + ') 차례' : '내 차례') + ' · 점 찍힌 칸에 두세요');
       // The colour is chosen before the first disc: black opens, white answers.
-      if (!ui.turn && !ui.ended && fresh())
+      if (!ui.turn && !ui.ended && fresh() && !ui.duo)
         optionRow(ui, '내 돌', [[1, '흑 · 먼저'], [2, '백 · 나중']], me, (v) => {
           me = v;
           remember('reversi-side', v);
@@ -950,7 +1060,7 @@ register(
     ui.board.addEventListener('pointerdown', (e) => {
       unshow();
       const pit = e.target.closest?.('.mancala .pit.movable[data-pit]');
-      if (!pit || pit.disabled || ui.turn || ui.ended) return;
+      if (!pit || pit.disabled || !ui.mine || ui.ended) return;
       const r = sowing(pits, Number(pit.dataset.pit));
       r.path.forEach((j, n) => {
         const el = pitEl(j);
@@ -977,7 +1087,10 @@ register(
       const p = ui.turn,
         offset = p * 7,
         store = offset + 6;
-      ui.score('나 ' + pits[6] + '  ·  상대 ' + pits[13]);
+      // 같은 기기 2인: the far row is the second person's, so the words name the seats.
+      const duo = ui.duo,
+        rowOf = (q) => (q ? '윗줄' : '아래 줄');
+      ui.score((duo ? seats[0] : '나') + ' ' + pits[6] + '  ·  ' + (duo ? seats[1] : '상대') + ' ' + pits[13]);
       const grid = ui.grid(6, 'mancala'),
         sowed = sow;
       sow = null;
@@ -999,6 +1112,12 @@ register(
                 noteByAi = !!p;
                 note = over
                   ? ''
+                  : duo
+                    ? caught
+                      ? seats[p] + ': 맞은편 씨앗 ' + caught + '개를 잡았어요'
+                      : at === store
+                        ? seats[p] + ': 창고에서 끝났어요 · 한 번 더 두세요'
+                        : ''
                   : caught
                     ? (p ? seats[1] + '이 ' : '') + '맞은편 씨앗 ' + caught + '개를 잡았어요'
                     : at === store
@@ -1016,7 +1135,7 @@ register(
                 if (caught) {
                   ui.sfx('thock', { delay: (end + 40) / 1000 });
                   ui.seq('seed', Math.min(6, caught + 1), { step: 0.03, rise: 1, delay: (end + 90) / 1000, gain: 0.8 });
-                  if (!p) ui.buzz('capture');
+                  if (ui.mine) ui.buzz('capture');
                 } else if (sow.extra) ui.sfx('chime', { delay: (end + 30) / 1000 });
                 if (swept) ui.seq('seed', Math.min(8, swept), { step: 0.035, delay: (end + 80) / 1000, gain: 0.7 });
                 ui.hold(end + (caught ? 300 : 180));
@@ -1027,27 +1146,29 @@ register(
             : null,
           isStore ? 'pit mancala-store ' + (i === 6 ? 'mine' : 'theirs') : 'pit ' + (i < 6 ? 'mine' : 'theirs'),
           (i + pits[i]) % 14 === store ? 10 : 0,
-          (isStore ? (i === 6 ? '내 창고 ' : '상대 창고 ') : (i < 6 ? '내 구덩이 ' : '상대 구덩이 ')) +
+          (duo ? seats[i > 6 ? 1 : 0] + (isStore ? ' 창고 ' : ' 구덩이 ') : isStore ? (i === 6 ? '내 창고 ' : '상대 창고 ') : (i < 6 ? '내 구덩이 ' : '상대 구덩이 ')) +
             pits[i] +
             '개',
         );
         el.dataset.pit = i;
         const mark = changed.get(i);
         if (mark) el.classList.add(mark);
-        if (legal && !p && !ui.ended) el.classList.add('movable');
+        if (legal && ui.mine && !ui.ended) el.classList.add('movable');
         if (!legal)
           ui.why(
             el,
-            isStore
+            duo && (isStore || i > 6 !== !!p)
+              ? (isStore ? '창고에서는 씨앗을 뿌릴 수 없어요. ' : '상대 구덩이예요. ') + rowOf(p) + ' ' + seats[p] + ' 구덩이를 고르세요.'
+              : isStore
               ? '창고에서는 씨앗을 뿌릴 수 없어요. 아래 줄 내 구덩이를 고르세요.'
-              : i > 6
+              : i > 6 && !duo
                 ? '상대 구덩이예요. 아래 줄 내 구덩이를 고르세요.'
                 : '빈 구덩이는 고를 수 없어요. 씨앗이 있는 구덩이를 고르세요.',
           );
         const count = document.createElement('b');
         count.textContent = pits[i];
         el.replaceChildren(count);
-        if (isStore) el.append(element('em', '', i === 6 ? '내 창고' : '상대 창고'));
+        if (isStore) el.append(element('em', '', duo ? seats[i === 6 ? 0 : 1] + ' 창고' : i === 6 ? '내 창고' : '상대 창고'));
         // Store seeds sit in their own area, clear of the label and the count.
         const bed = isStore ? element('span', 'seeds') : el;
         if (isStore) el.append(bed);
@@ -1084,7 +1205,8 @@ register(
       // The note about the last sowing is shown for one paint; on my turn it also says so.
       const shown = note;
       note = '';
-      if (shown && !ui.ended) ui.status(shown + (!p && noteByAi ? ' · 내 차례' : ''));
+      if (duo && !ui.ended) ui.status(shown || seats[p] + ' 차례 · ' + rowOf(p) + ' 구덩이를 고르세요');
+      else if (shown && !ui.ended) ui.status(shown + (!p && noteByAi ? ' · 내 차례' : ''));
       else if (!p && !ui.ended) ui.status('내 차례 · 아래 줄 구덩이를 고르세요');
       holdTaps(ui);
     };
@@ -1217,7 +1339,8 @@ register(
     ui.save(keep);
     ui.restore(put);
     return () => {
-      ui.score('나 ' + scores[0] + '  ·  상대 ' + scores[1]);
+      const duo = ui.duo;
+      ui.score((duo ? seats[0] : '나') + ' ' + scores[0] + '  ·  ' + (duo ? seats[1] : '상대') + ' ' + scores[1]);
       const grid = ui.grid(side, 'dots');
       grid.style.setProperty('--dots-aspect', (side / rows).toFixed(3));
       grid.dataset.size = size;
@@ -1228,14 +1351,14 @@ register(
           const owner = owners.get(i);
           const el = ui.button(
             grid,
-            x % 2 ? (owners.has(i) ? (owner ? 'AI' : '나') : '') : '•',
+            x % 2 ? (owners.has(i) ? (duo ? seats[owner] : owner ? 'AI' : '나') : '') : '•',
             null,
             x % 2 ? 'box' + (owners.has(i) ? ' own' + owner : '') + (fresh.includes(i) ? ' fresh' : '') : 'dot',
             0,
-            x % 2 ? (owners.has(i) ? (owner ? '상대 상자' : '내 상자') : '빈 상자') : '점',
+            x % 2 ? (owners.has(i) ? (duo ? seats[owner] + ' 상자' : owner ? '상대 상자' : '내 상자') : '빈 상자') : '점',
           );
           ui.why(el, '두 점 사이의 점선을 누르세요.');
-          if (x%2===0 && !ui.turn && !ui.ended) {
+          if (x%2===0 && ui.mine && !ui.ended) {
             el.classList.toggle('dot-picked',firstDot===i);
             el.onclick=()=>{
               if(firstDot!==null && Math.abs(x-firstDot%side)+Math.abs(y-Math.floor(firstDot/side))===2 &&
@@ -1277,12 +1400,12 @@ register(
                 ui.sfx('scratch');
                 if (got) {
                   ui.sfx(got > 1 ? 'spark' : 'chime', { delay: 0.13 });
-                  if (!p) ui.buzz(got > 1 ? 'heavy' : 'capture');
+                  if (ui.mine) ui.buzz(got > 1 ? 'heavy' : 'capture');
                   ui.hold(260);
                 }
                 note =
                   got && owners.size < totalBoxes
-                    ? (p ? seats[1] + ': 상자를 닫아 한 번 더 긋습니다' : '상자를 닫았어요 · 한 번 더 그으세요')
+                    ? (duo ? seats[p] + ': 상자를 닫았어요 · 한 번 더 그으세요' : p ? seats[1] + ': 상자를 닫아 한 번 더 긋습니다' : '상자를 닫았어요 · 한 번 더 그으세요')
                     : '';
                 ui.paint(got ? p : 1 - p);
                 if (got) ui.fx('#score', 'bump', { delay: 140 });
@@ -1298,7 +1421,7 @@ register(
       }
       fresh = [];
       if (note && !ui.ended) ui.status(note);
-      else if (!ui.turn && !ui.ended) ui.status(firstDot===null?'점선을 누르거나 두 점을 차례로 누르세요':'이웃한 점을 눌러 선을 완성하세요');
+      else if (ui.mine && !ui.ended) ui.status((duo ? seats[ui.turn] + ' 차례 · ' : '') + (firstDot===null?'점선을 누르거나 두 점을 차례로 누르세요':'이웃한 점을 눌러 선을 완성하세요'));
       // The size of the paper is chosen before the first line.
       if (!edges.size && !ui.turn && !ui.ended)
         optionRow(ui, '판', sizes.map((v) => [v, v.replace('x', '×')]), size, (v) => {

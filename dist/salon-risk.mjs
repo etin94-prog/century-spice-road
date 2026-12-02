@@ -69,6 +69,17 @@ function stop(s) {
     }
     return choices;
   }
+  // Bank when the climb at risk outweighs what one more roll is likely to add: the chance of a
+  // failed roll is counted over all 1,296 throws for the runners now on the mountain.
+  function stopWeight() {
+    let bust = 0;
+    for (let n = 0; n < 1296; n++)
+      if (!options([n % 6, Math.floor(n / 6) % 6, Math.floor(n / 36) % 6, Math.floor(n / 216)].map((x) => x + 1)).size)
+        bust++;
+    const risk = bust / 1296,
+      held = sum(Object.keys(s.temp).map((k) => (s.temp[k] - a[k]) / height(+k)));
+    return Math.max(-3, Math.min(7, 2 + (risk * held - (1 - risk) * 0.17) * 30));
+  }
   if (s.dice) {
     v.show(
       "주사위",
@@ -120,7 +131,7 @@ function stop(s) {
         },
         Object.entries(s.temp).some(([x, n]) => n === height(+x))
           ? 8
-          : sum(Object.keys(s.temp).map((k) => s.temp[k] - a[k])) * 0.4,
+          : stopWeight(),
       );
   }
   return v;
@@ -190,15 +201,20 @@ function worms(s) {
         (z, p) => p !== s.p && z.at(-1) === total,
       ),
       value = Math.max(0, ...s.grill.filter((x) => x <= total));
-    if (s.held.includes(6) && (victim >= 0 || value))
+    if (s.held.includes(6) && victim >= 0)
       v.act(
-        victim >= 0 ? "상대 타일 " + total : "타일 " + value + " 받기",
+        "상대 타일 " + total,
         () => {
-          a.push(
-            victim >= 0
-              ? s.stacks[victim].pop()
-              : s.grill.splice(s.grill.indexOf(value), 1)[0],
-          );
+          a.push(s.stacks[victim].pop());
+          end(false);
+        },
+        11,
+      );
+    if (s.held.includes(6) && value)
+      v.act(
+        "타일 " + value + " 받기",
+        () => {
+          a.push(s.grill.splice(s.grill.indexOf(value), 1)[0]);
           end(false);
         },
         10,
@@ -229,7 +245,10 @@ function inca(s) {
   };
   function close() {
     s.relics = s.relics.filter((x) => !s.path.includes(x));
-    if (s.round === 5) finish(s, s.bank, "다섯 사원에서 가져온 보석");
+    if (s.round === 5) {
+      finish(s, s.bank, "다섯 사원에서 가져온 보석 · 동점은 유물이 많은 쪽");
+      s.tie = s.arts ?? seats(s, () => 0);
+    }
     else {
       s.round++;
       s.relics.push("유물" + s.round);
@@ -320,6 +339,7 @@ function inca(s) {
             const relics = s.path.filter((x) => String(x).startsWith("유물"));
             for (const r of relics) {
               s.bank[left[0]] += s.claimed++ < 3 ? 5 : 10;
+              (s.arts ??= seats(s, () => 0))[left[0]]++;
               s.relics = s.relics.filter((x) => x !== r);
               s.path = s.path.filter((x) => x !== r);
             }
@@ -351,31 +371,72 @@ const describe = (x) => {
   let [n, c, f, k] = props(x);
   return inks[c] + " " + fill[f] + " " + shape[k].repeat(n + 1);
 };
+const findSet = (a) => {
+  for (let i = 0; i < a.length; i++)
+    for (let j = i + 1; j < a.length; j++)
+      for (let k = j + 1; k < a.length; k++)
+        if (setOk([a[i], a[j], a[k]])) return [a[i], a[j], a[k]];
+};
+// A live table is a race: a computer seat calls a set out of turn once it has found one.
+export function callSet(s, p) {
+  const cards = !s.done && !s.called && s.table && findSet(s.table);
+  if (!cards) return false;
+  s.pick = [];
+  s.called = { p, cards };
+  s.p = p;
+  return true;
+}
 function sets(s) {
   if (!s.table) {
     s.deck = shuffle(seq(81));
     s.table = s.deck.splice(-12);
-    s.score = [0, 0];
+    s.score = seats(s, () => 0);
     s.pick = [];
   }
   const v = screen(
-      "세 장의 개수·색·채움·모양이 각각 모두 같거나 모두 달라야 합니다.",
-    ),
-    a = s.table;
-  let match;
-  outer: for (let i = 0; i < a.length; i++)
-    for (let j = i + 1; j < a.length; j++)
-      for (let k = j + 1; k < a.length; k++)
-        if (setOk([a[i], a[j], a[k]])) {
-          match = [a[i], a[j], a[k]];
-          break outer;
-        }
+    s.live
+      ? "먼저 찾는 쪽이 가져갑니다. 틀리면 1점을 잃습니다."
+      : "세 장의 개수·색·채움·모양이 각각 모두 같거나 모두 달라야 합니다.",
+  );
+  // The dealer adds three cards whenever the table holds no set.
+  let match = findSet(s.table);
+  while (!match && s.deck.length) {
+    s.table.push(...s.deck.splice(-3));
+    s.log.push("세트가 없어 3장 추가");
+    match = findSet(s.table);
+  }
+  const a = s.table,
+    scores = () =>
+      v.show(
+        "점수 · 남은 카드 " + s.deck.length,
+        s.score.map((x, p) => tile(pawn(p) + " " + x, p === s.p ? 5 : 0)),
+      );
   if (!match) {
-    if (s.deck.length)
-      v.act("카드 3장 추가", () => {
-        a.push(...s.deck.splice(-3));
-      });
-    else finish(s, s.score, "남은 세트가 없습니다");
+    finish(s, s.score, "남은 세트가 없습니다");
+    return v;
+  }
+  const take = (cards, p) => {
+    s.score[p]++;
+    s.table = a.filter((x) => !cards.includes(x));
+    if (s.table.length < 12) s.table.push(...s.deck.splice(-3));
+  };
+  if (s.called) {
+    const { p, cards } = s.called;
+    v.prompt = pawn(p) + "이(가) 먼저 세트를 찾았습니다.";
+    v.show(
+      pawn(p) + "의 세트",
+      cards.map((x) => tile(describe(x), [2, 5, 6][props(x)[1]])),
+    );
+    scores();
+    v.act(
+      "세트 가져가기",
+      () => {
+        take(cards, p);
+        s.called = null;
+        s.p = 0;
+      },
+      9,
+    );
     return v;
   }
   a.forEach((x) => {
@@ -385,13 +446,12 @@ function sets(s) {
       () => {
         s.pick.push(x);
         if (s.pick.length === 3) {
-          if (setOk(s.pick)) {
-            s.score[s.p]++;
-            s.table = a.filter((x) => !s.pick.includes(x));
-            if (a.length <= 12) s.table.push(...s.deck.splice(-3));
-          } else s.score[s.p]--;
+          const ok = setOk(s.pick);
+          if (ok) take(s.pick, s.p);
+          else s.score[s.p]--;
+          s.log.push(pawn(s.p) + (ok ? " · 세트 +1" : " · 세트가 아닙니다 −1"));
           s.pick = [];
-          next(s);
+          if (!s.live) next(s);
         }
       },
       match.includes(x) ? 5 : 0,
@@ -412,10 +472,7 @@ function sets(s) {
       -10,
     );
   }
-  v.show(
-    "점수",
-    s.score.map((x, p) => tile(pawn(p) + " " + x)),
-  );
+  scores();
   return v;
 }
 export const risk = { stop, worms, inca, set: sets };

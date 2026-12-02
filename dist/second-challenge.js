@@ -1,4 +1,5 @@
-export const dailyGames = new Set([34,35,40,41,42,43,44,45,46,47,48,49,50,51]);
+// Card tables 3-14 share a seeded deal (5 is timed, so it stays out); puzzles 36-38 have seeded instances.
+export const dailyGames = new Set([3,4,6,7,8,9,10,11,12,13,14,34,35,36,37,38,40,41,42,43,44,45,46,47,48,49,50,51]);
 export function localDay(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
 }
@@ -13,7 +14,8 @@ export function puzzleRandom(s) {
   return s.rng / 4294967296;
 }
 export function dailyRecord(s, previous) {
-  if (!s.end || (s.id !== 42 && s.end !== '성공')) return previous;
-  const score = s.id === 42 ? s.score[0] : s.steps;
-  return previous == null ? score : s.id === 42 ? Math.max(previous, score) : Math.min(previous, score);
+  const points = s.id === 42 || s.id < 33;
+  if (!s.end || (!points && s.end !== '성공')) return previous;
+  const score = points ? s.score[0] : s.steps;
+  return previous == null ? score : points ? Math.max(previous, score) : Math.min(previous, score);
 }

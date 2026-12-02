@@ -1,4 +1,5 @@
 import { register, range, shuffle, seats, element } from './ww-core.js';
+import { setting } from './ww-paths.js';
 const months = [
   '송학',
   '매조',
@@ -154,11 +155,21 @@ function guide(signal) {
   document.body.append(sheet);
   close.focus();
 }
+// What a stop is worth (standard koi-koi): a hand of 7 points or more counts double, and
+// stopping after the opponent called koi-koi doubles it again. { times, why, points }.
+export function koiScore(base, rivalCalled) {
+  const why = [];
+  if (base >= 7) why.push('7점 이상 ×2');
+  if (rivalCalled) why.push('상대 코이코이 ×2');
+  const times = 2 ** why.length;
+  return { times, why, points: base * times };
+}
+export { yaku, yakuList };
 // A smack of one card onto another: the capture, heavier than a plain throw.
 if (typeof cardAudio !== 'undefined') cardAudio.define?.('hanaHit', { use: 'slap', pitch: -3, gain: 1.3 });
 register(
   19,
-  '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 3월전입니다. 내 자리의 도감 키로 패와 역을 볼 수 있습니다.',
+  '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 7점 이상은 두 배, 상대가 코이코이를 부른 뒤에 멈추면 또 두 배입니다. 규칙 창에서 3·6·12월전을 고릅니다. 내 자리의 도감 키로 패와 역을 볼 수 있습니다.',
   (ui) => {
     let stock,
       hand,
@@ -169,6 +180,8 @@ register(
       pending = null,
       prompt = false,
       opener = 0;
+    // How many months (rounds) the match runs: 3, 6 or the full year.
+    const span = setting('hana-months', 3, [3, 6, 12]);
     const total = [0, 0];
     // Display only: the card picked up from my hand, what the last turn did, cards that just landed.
     let chosen = null,
@@ -205,6 +218,8 @@ register(
       if (stop) {
         if (!press) return stop;
         if (level === 'easy') return Math.random() < 0.12 ? press : stop;
+        // I called koi-koi: stopping now is worth double, so the AI takes it.
+        if (previous[0] > 0) return stop;
         const v = yaku(won[1]);
         return !previous[1] && hand[1].length >= 3 && v < 7 && !near(won[0], won[1]) && (v <= 3 || near(won[1], won[0])) ? press : stop;
       }
@@ -258,7 +273,10 @@ register(
       );
       return button;
     };
-    function endRound(p, points) {
+    // p stops with `base` points of yaku (-1: nobody scored); the multipliers are applied here.
+    function endRound(p, base) {
+      const worth = koiScore(base, p >= 0 && previous[1 - p] > 0),
+        points = worth.points;
       if (p >= 0) {
         total[p] += points;
         opener = p;
@@ -266,8 +284,8 @@ register(
       note = p >= 0 ? round + '월 · ' + seats[p] + ' ' + points + '점' : round + '월 · 무승부';
       prompt = false;
       pending = null;
-      summary = { p, points, yaku: p >= 0 ? yakuText(won[p]) : '' };
-      if (round === 3) {
+      summary = { p, points, yaku: p >= 0 ? yakuText(won[p]) + (worth.times > 1 ? ' · ' + base + '점 ' + worth.why.join(' ') : '') : '' };
+      if (round === span) {
         ui.score('나 ' + total[0] + ' : ' + total[1] + ' AI');
         if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
         ui.paint(0);
@@ -275,7 +293,7 @@ register(
         const result = document.querySelector('#result');
         // Portrait floats the result just above my seat (ww-fit-chess.css), so it needs the seat's height.
         result.style.setProperty('--hana-seat', (ui.board.querySelector('.hana-seat.mine')?.offsetHeight || 48) + 'px');
-        result.textContent = '3월 합계 ' + total[0] + ' : ' + total[1] + ' · ' + result.textContent;
+        result.textContent = span + '월 합계 ' + total[0] + ' : ' + total[1] + ' · ' + result.textContent;
       } else {
         // Points count up as coin ticks; a won round rings, a lost one falls, a draw is a buzzer.
         if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
@@ -434,7 +452,7 @@ register(
     }
     return () => {
       const p = ui.turn;
-      ui.score(round + '/3월 · ' + total[0] + ':' + total[1]);
+      ui.score(round + '/' + span + '월 · ' + total[0] + ':' + total[1]);
       if (chosen !== null && (p !== 0 || !hand[0].includes(chosen) || pending || prompt)) chosen = null;
       seat(1, p);
       const head = element('div', 'hana-head');
@@ -503,12 +521,13 @@ register(
         const v = yaku(won[p]),
           row = element('div', 'row hana-prompt');
         ui.board.append(row);
-        row.append(element('p', 'hana-prompt-title', (p ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점'));
-        row.append(element('p', 'hana-prompt-yaku', yakuText(won[p])));
-        ui.button(row, v + '점으로 멈추기', () => endRound(p, v), 'primary', 2);
+        const worth = koiScore(v, previous[1 - p] > 0);
+        row.append(element('p', 'hana-prompt-title', (p ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점' + (worth.times > 1 ? ' ×' + worth.times : '')));
+        row.append(element('p', 'hana-prompt-yaku', yakuText(won[p]) + (worth.times > 1 ? ' · ' + worth.why.join(' ') : '')));
+        ui.button(row, worth.points + '점으로 멈추기', () => endRound(p, v), 'primary', 2);
         // AI: press on with a small score while it still holds cards and the opponent has
         // little on the table; otherwise take the points (stop weighs 2).
-        const press = !previous[p] && v <= 4 && hand[p].length >= 3 && won[1 - p].length < 8 ? 3 : 0;
+        const press = !previous[p] && !previous[1 - p] && v <= 4 && hand[p].length >= 3 && won[1 - p].length < 8 ? 3 : 0;
         if (hand[p].length)
           ui.button(row, '코이코이 · 계속', () => {
             // A short assertive call: two wood hits and a slap.
@@ -522,7 +541,7 @@ register(
         if (!p) ui.status('역 완성! 멈출지 코이코이할지 고르세요');
       }
       if (summary) {
-        const row = element('div', 'row hana-prompt hana-summary' + (round === 3 ? ' final' : '')),
+        const row = element('div', 'row hana-prompt hana-summary' + (round === span ? ' final' : '')),
           s = summary;
         ui.board.append(row);
         row.append(
@@ -530,7 +549,7 @@ register(
         );
         if (s.yaku) row.append(element('p', 'hana-prompt-yaku', s.yaku));
         row.append(element('p', 'hana-prompt-yaku', '합계 나 ' + total[0] + ' : ' + total[1] + ' AI'));
-        if (round < 3) {
+        if (round < span) {
           ui.button(row, '다음 판 · ' + (round + 1) + '월', nextRound, 'primary', 2);
           ui.status(round + '월 끝 · 다음 판을 누르세요');
         }
@@ -568,7 +587,7 @@ register(
           ui.why(
             card,
             summary
-              ? round < 3
+              ? round < span
                 ? '이번 판은 끝났어요. 다음 판을 누르세요.'
                 : '이번 대국은 끝났어요.'
               : prompt
@@ -581,4 +600,5 @@ register(
       seat(0, p);
     };
   },
+  { options: [{ key: 'hana-months', label: '대국', list: [[3, '3월'], [6, '6월'], [12, '12월']], fallback: 3 }] },
 );

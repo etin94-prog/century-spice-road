@@ -418,6 +418,8 @@ html[data-table="world"] #dialog .ww-level {
   align-items: center;
   gap: 4px;
 }
+/* A game's own option row (seats, rounds, rule variants, 같은 기기 2인): as many keys as it has choices. */
+html[data-table="world"] #dialog .ww-level.ww-rule { grid-template-columns: minmax(3.2em, auto) repeat(var(--n, 2), minmax(0, 1fr)); }
 html[data-table="world"] #dialog .ww-level > span { padding-right: 4px; font-weight: 700; color: #f0e2c0; }
 html[data-table="world"] #dialog .ww-level button {
   min-height: 44px;

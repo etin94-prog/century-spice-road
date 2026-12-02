@@ -52,6 +52,66 @@ function lost(s) {
       tile(sig[i] + " " + (r.length ? name(r.at(-1)) : "—"), i),
     ),
   );
+  // How the computer weighs a card: an expedition costs 20, so a colour is opened only when
+  // the hand and the cards still unseen can carry it past that, low cards go down before high
+  // ones, and a discard must not hand the rival a card it can use.
+  const me = s.routes[s.p],
+    foe = s.routes[1 - s.p],
+    top = (r) => (r.length ? n(r.at(-1)) : -1),
+    held = (col, above) =>
+      uniq(a.filter((x) => c(x) === col && n(x) > above).map(n)),
+    unseen = (col, above) =>
+      seq(9, 2).filter(
+        (k) =>
+          k > above &&
+          ![...me[col], ...foe[col], ...s.dis[col], ...a].some(
+            (x) => c(x) === col && n(x) === k,
+          ),
+      ),
+    turns = Math.ceil(s.deck.length / 2),
+    potential = (col) => {
+      const mine = held(col, Math.max(0, top(me[col]))).slice(-turns);
+      return (
+        sum(me[col].map(n)) +
+        sum(mine) +
+        sum(unseen(col, Math.max(0, top(me[col])))) *
+          0.28 *
+          Math.min(1, s.deck.length / 30)
+      );
+    },
+    playWeight = (x) => {
+      const col = c(x),
+        r = me[col],
+        value = n(x),
+        lower = held(col, top(r)).filter((k) => k < value).length,
+        skipped = unseen(col, Math.max(0, top(r))).filter((k) => k < value);
+      if (!r.length || top(r) === 0) {
+        const worth = potential(col);
+        if (!value) return worth >= 27 && turns > 5 ? 5 : -4;
+        if (!r.length && (worth < 21 || turns <= held(col, 0).length - 1))
+          return -3 + Math.min(2, (worth - 21) * 0.1);
+        return 4.5 + (worth - 21) * 0.05 - lower * 3 - value * 0.08;
+      }
+      // A started expedition: keep climbing, more freely as the deck runs out.
+      return (
+        6 -
+        lower * 3 -
+        skipped.length * (turns > 6 ? 0.7 : 0.15) +
+        (turns <= 4 ? 2 : 0)
+      );
+    },
+    discardWeight = (x) => {
+      const col = c(x),
+        value = n(x);
+      let w = 1 - value * 0.04;
+      if (me[col].length && value > top(me[col])) w -= 2.5 + value * 0.15;
+      else if (!me[col].length && potential(col) >= 21) w -= 2 + value * 0.1;
+      else if (me[col].length) w += 1.5;
+      if (value > top(foe[col]) && (foe[col].length || value >= 6))
+        w -= foe[col].length ? 2 + value * 0.2 : 0.6;
+      else if (foe[col].length) w += 0.8;
+      return w;
+    };
   if (s.take == null) {
     uniq(a).forEach((x) => {
       let r = s.routes[s.p][c(x)],
@@ -65,7 +125,7 @@ function lost(s) {
             (play ? r : s.dis[c(x)]).push(x);
             s.take = play ? -1 : c(x);
           },
-          play ? (r.length ? 5 : 2) - n(x) * 0.12 : 0,
+          play ? playWeight(x) : discardWeight(x),
           play ? "원정에 놓기" : "버리기",
           c(x),
         );
@@ -81,18 +141,24 @@ function lost(s) {
           s.take = null;
           next(s);
           if (!s.deck.length) {
-            s.routes.forEach(
-              (r, p) =>
-                (s.total[p] += sum(
-                  r.map((z) =>
-                    z.length
-                      ? (sum(z.map(n)) - 20) *
-                          (1 + z.filter((x) => !n(x)).length) +
-                        (z.length >= 8 ? 20 : 0)
-                      : 0,
-                  ),
-                )),
-            );
+            s.routes.forEach((r, p) => {
+              const each = r.map((z) =>
+                z.length
+                  ? (sum(z.map(n)) - 20) * (1 + z.filter((x) => !n(x)).length) +
+                    (z.length >= 8 ? 20 : 0)
+                  : null,
+              );
+              s.total[p] += sum(each.map((x) => x ?? 0));
+              // Kept for the result sheet: every expedition's score, round by round.
+              ((s.detail ??= ["", ""])[p] +=
+                (s.detail[p] ? " / " : "") +
+                s.round +
+                "라운드 " +
+                (each
+                  .map((x, i) => (x == null ? "" : sig[i] + (x > 0 ? "+" : "") + x))
+                  .filter(Boolean)
+                  .join(" ") || "원정 없음"));
+            });
             if (s.round === 3) finish(s, s.total, "세 원정 합계");
             else {
               s.round++;
@@ -100,7 +166,16 @@ function lost(s) {
             }
           }
         },
-        i === -1 ? 2 : 1,
+        i === -1
+          ? 2
+          : me[i].length && n(s.dis[i].at(-1)) > top(me[i])
+            ? 3 + n(s.dis[i].at(-1)) * 0.1
+            : !me[i].length && potential(i) + n(s.dis[i].at(-1)) >= 24
+              ? 2.4
+              : // Stall the last draws while playable cards remain in hand.
+                turns <= 3 && a.some((x) => me[c(x)].length && n(x) > top(me[c(x)]))
+                ? 2.3
+                : 0,
         "카드 보충",
         i,
       );
@@ -219,7 +294,7 @@ function thanks(s) {
   if (!s.hands) {
     s.deck = shuffle(seq(33, 3)).slice(0, 24);
     s.hands = seats(s, () => []);
-    s.chips = seats(s, () => 11);
+    s.chips = seats(s, () => (s.n === 6 ? 9 : 11));
     s.pot = 0;
   }
   const x = s.deck.at(-1),
@@ -452,7 +527,7 @@ function lama(s) {
   return v;
 }
 function thegame(s) {
-  const handSize = s.n === 2 ? 7 : 6;
+  const handSize = s.n === 1 ? 8 : s.n === 2 ? 7 : 6;
   if (!s.hands) {
     s.deck = shuffle(seq(98, 2));
     s.hands = seats(s, () => s.deck.splice(-handSize));
@@ -489,7 +564,14 @@ function thegame(s) {
               "공동 승리 · 98장 완성",
             );
         },
-        d === -10 ? 12 : 8 - d * 0.13,
+        // A jump back by ten is always worth it; a card whose ten-partner I also hold sets one
+        // up. Past the cards I must play, only near-free plays are worth more than drawing.
+        d === -10
+          ? 12
+          : (s.played >= (s.deck.length ? 2 : 1) ? 7.35 : 8) -
+            d * 0.13 +
+            (a.includes(x + (i < 2 ? -10 : 10)) ? 1.4 : 0) -
+            (s.tops.some((u, j) => j !== i && (i < 2) === (j < 2) && (x - u) * (i < 2 ? 1 : -1) > 0 && (x - u) * (i < 2 ? 1 : -1) < d) ? 2 : 0),
         i + 1 + "더미 " + (i < 2 ? "↑ " : "↓ ") + t,
         i < 2 ? 0 : 2,
       );

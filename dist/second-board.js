@@ -1,5 +1,5 @@
-import {wythoffRank} from './second-strategy.js';
-import {range,around,action,end,scored} from './second-catalog.js';
+import {wythoffRank} from './second-strategy.js?v=replay-1';
+import {range,around,action,end,scored} from './second-catalog.js?v=replay-1';
 const edge=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b);
 const line=(a,b,n)=> Math.floor(a/n)===Math.floor(b/n)?1:a%n===b%n?n:Math.abs(a%n-b%n)===Math.abs(Math.floor(a/n)-Math.floor(b/n))?(b-a)/(Math.abs(a%n-b%n)):0;
 const own=p=>p?'◆':'●';

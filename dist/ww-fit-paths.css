@@ -260,6 +260,9 @@ body[data-game="13"] button.ludo-cell {
 body[data-game="13"] .ludo-men i { position: relative; filter: var(--pawn-filter) drop-shadow(1px 2px 1px #1e140cb0); }
 body[data-game="13"] .jade-pawn { --pawn-filter: hue-rotate(111deg) saturate(1.6); }
 body[data-game="13"] .red-pawn { --pawn-filter: hue-rotate(325deg) saturate(2.4); }
+/* Seats three and four (3-4 players): gold and blue, the colours of their arms. */
+body[data-game="13"] .gold-pawn { --pawn-filter: hue-rotate(4deg) saturate(3.2); }
+body[data-game="13"] .blue-pawn { --pawn-filter: hue-rotate(172deg) saturate(1.9); }
 /* One full-size pawn per side; when both sides share a safe square they stand side by side. */
 body[data-game="13"] .ludo-men:not(.ludo-shared) i { flex: 0 0 100%; }
 /* My pawn's number (matches its button below the board). Neutral colours survive the hue filter. */
@@ -381,6 +384,8 @@ body[data-game="13"] .ludo-pawns {
   filter: hue-rotate(111deg) saturate(1.6) drop-shadow(0 1px 1px #000a);
 }
 .pawn-pick.red::before { filter: hue-rotate(325deg) saturate(2.4) drop-shadow(0 1px 1px #000a); }
+.pawn-pick.gold::before { filter: hue-rotate(4deg) saturate(3.2) drop-shadow(0 1px 1px #000a); }
+.pawn-pick.blue::before { filter: hue-rotate(172deg) saturate(1.9) drop-shadow(0 1px 1px #000a); }
 button.pawn-pick.movable:enabled { border: 2px solid #ffd25e; background: #24524a; box-shadow: 0 0 0 2px #ffd25e33; }
 span.pawn-pick { opacity: 0.62; }
 
@@ -737,6 +742,8 @@ body[data-game="11"] .domino-rack.theirs .domino.open { width: 38px; height: 21p
 body[data-game="13"] span.ludo-cell.road:not(.ludo-men) { font: 700 12px/1 system-ui, sans-serif; color: #9a7a3c; display: grid; place-items: center; }
 body[data-game="13"] .ludo-cell.jade-start { background: linear-gradient(#ffffff30, #0000), #5aa57d; }
 body[data-game="13"] .ludo-cell.coral-start { background: linear-gradient(#ffffff30, #0000), #d77a5f; }
+body[data-game="13"] .ludo-cell.gold-start { background: linear-gradient(#ffffff30, #0000), #dcb556; }
+body[data-game="13"] .ludo-cell.blue-start { background: linear-gradient(#ffffff30, #0000), #6c98b6; }
 body[data-game="13"] .ludo-men i { z-index: 1; }
 /* The roll button's place, kept while a pawn is chosen. */
 .ludo-tray span.primary.idle,
@@ -753,6 +760,28 @@ body[data-game="13"] .ludo-men i { z-index: 1; }
   opacity: 0.8;
 }
 
+/* Backgammon match play: the doubling cube lies beside the dice, in the middle or turned toward
+   the seat that owns it; the double and its two answers are narrower than the roll key. */
+body[data-game="14"] .dice-tray .bg-cube {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: linear-gradient(145deg, #fffaf0, #e6d4ae);
+  color: #3a2a18;
+  font: 700 17px/1 system-ui, sans-serif;
+  box-shadow: 0 2px 4px #0007, inset 0 0 0 1.5px #8a6a3c;
+}
+body[data-game="14"] .dice-tray .bg-cube.centre { opacity: 0.78; }
+body[data-game="14"] .dice-tray .bg-cube.mine { translate: 0 7px; }
+body[data-game="14"] .dice-tray .bg-cube.theirs { translate: 0 -7px; rotate: 180deg; }
+body[data-game="14"] .dice-tray .bg-cube.offered { outline: 3px solid #f6c64f; outline-offset: 2px; opacity: 1; }
+body[data-game="14"] .dice-tray :is(.bg-double, .bg-take, .bg-drop) { min-width: 0; padding-inline: 14px; }
+body[data-game="14"] .dice-tray .bg-drop { filter: saturate(0.45) brightness(0.92); }
 /* Backgammon: a spent die stays in its slot, dimmed and sunk. */
 body[data-game="14"] .dice-tray .die.used { opacity: 0.32; filter: grayscale(0.6); scale: 0.86; }
 body[data-game="14"] .desk:has(#result:not([hidden])) .dice-tray .die { visibility: hidden; }

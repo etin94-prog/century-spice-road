@@ -393,11 +393,18 @@ body[data-game="7"] .board-grid.hex {
   padding-block: 15px 22px;
   --hex-black: #b93c2c;
   --hex-white: #305fa8;
+  /* The side length n comes from ww-boards.js (7, 9 or 11): 3n-1 half-columns by n rows, and the
+     edge bands follow the same counts (a row is 2n of the 3n-1 half-columns wide). */
+  --hex-row: calc(200% * var(--hex-n, 11) / var(--hex-cols, 32));
+  --hex-lean: calc(100% - var(--hex-row));
+  grid-template-columns: repeat(var(--hex-cols, 32), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--hex-n, 11), minmax(0, 1fr));
+  aspect-ratio: calc(0.5225 * var(--hex-cols, 32) / var(--hex-n, 11));
   background:
-    linear-gradient(var(--hex-black), var(--hex-black)) left top / 69% 12px no-repeat,
-    linear-gradient(var(--hex-black), var(--hex-black)) right bottom / 69% 12px no-repeat,
-    linear-gradient(to bottom left, transparent 50%, var(--hex-white) 50.4%) left / 31% 100% no-repeat,
-    linear-gradient(to top right, transparent 50%, var(--hex-white) 50.4%) right / 31% 100% no-repeat,
+    linear-gradient(var(--hex-black), var(--hex-black)) left top / var(--hex-row) 12px no-repeat,
+    linear-gradient(var(--hex-black), var(--hex-black)) right bottom / var(--hex-row) 12px no-repeat,
+    linear-gradient(to bottom left, transparent 50%, var(--hex-white) 50.4%) left / var(--hex-lean) 100% no-repeat,
+    linear-gradient(to top right, transparent 50%, var(--hex-white) 50.4%) right / var(--hex-lean) 100% no-repeat,
     linear-gradient(#ffffff14, #00000014),
     var(--maple) center / cover;
 }
@@ -425,12 +432,13 @@ body[data-game="7"] .hex .cell.legal:disabled::before { content: none; }
 body[data-game="7"] .hex .cell.win::before { filter: drop-shadow(0 0 2px #ffd45e) drop-shadow(0 0 3px #ffd45e); }
 
 @media (orientation: portrait) and (max-width: 699px) {
-  /* Rotated 60 degrees the rhombus stands on its tip: 21 rows by 22 half-columns. */
+  /* Rotated 60 degrees the rhombus stands on its tip: 2n-1 rows by 2n half-columns (21 by 22 at 11). */
   html:not(.card-landscape) body[data-game="7"] .board-grid.hex {
-    grid-template-columns: repeat(22, minmax(0, 1fr));
-    grid-template-rows: repeat(21, minmax(0, 1fr));
-    aspect-ratio: 0.617;
-    width: min(100%, calc((var(--play-height) - 48px) * 0.617));
+    --hex-tall: calc(0.589 * var(--hex-dcols, 22) / var(--hex-drows, 21));
+    grid-template-columns: repeat(var(--hex-dcols, 22), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--hex-drows, 21), minmax(0, 1fr));
+    aspect-ratio: var(--hex-tall);
+    width: min(100%, calc((var(--play-height) - 48px) * var(--hex-tall)));
     padding: 8px 10px 18px;
     background:
       linear-gradient(to bottom right, var(--hex-white) 50%, transparent 50.4%) top left / 50% 50% no-repeat,
@@ -475,6 +483,17 @@ body[data-game="10"] .goban .cell.aim::before {
   opacity: 0.6;
 }
 body[data-game="10"] .goban .cell.aim { outline: 2px solid #ffd25e; outline-offset: 0; --tint: 0 0 #0000; }
+/* Renju 금수: a small red cross on a point black may not take (ww-boards.js marks the cell .forbidden). */
+body[data-game="10"] .goban .cell.forbidden.empty::after {
+  content: "";
+  position: absolute;
+  inset: 30%;
+  pointer-events: none;
+  opacity: 0.85;
+  background:
+    linear-gradient(45deg, transparent 42%, #c8321e 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #c8321e 42% 58%, transparent 58%);
+}
 /* Cross hairs through the aimed intersection. */
 body[data-game="10"] .goban.aiming::before {
   content: "";
@@ -823,11 +842,19 @@ body[data-game="15"] .reversi .cell.would-flip::after {
 
 body[data-game='12'] .star .third-marble {color:transparent;}
 body[data-game='12'] .star .third-marble::before {
-  content:'';width:75%;aspect-ratio:1;border-radius:50%;
+  /* Sized and centred on the hole like the red and blue glass marbles. */
+  content:'';position:absolute;left:50%;top:50%;height:92%;width:auto;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
   background:radial-gradient(circle at 35% 25%,#ffeda5,#e2ab36 40%,#824317 83%);
-  box-shadow:1px 2px 2px #361e11;
+  box-shadow:1px 3px 4px #361e11,inset -2px -3px 5px #0005,inset 2px 2px 3px #fff6;
 }
 body[data-game='12'] .star .third-goal {background:radial-gradient(ellipse,#674220 16%,#bd9238 30%,#e8ca9d 38%,transparent 46%);}
+/* Seats four to six (6 players): green, violet and pearl glass, drawn like the third seat's. */
+body[data-game='12'] .star .third-marble.marble-4::before {background:radial-gradient(circle at 35% 25%,#c9f5b4,#4fa64a 40%,#1c4a22 83%);}
+body[data-game='12'] .star .third-marble.marble-5::before {background:radial-gradient(circle at 35% 25%,#e9c9ff,#9a5fd0 40%,#43226e 83%);}
+body[data-game='12'] .star .third-marble.marble-6::before {background:radial-gradient(circle at 35% 25%,#ffffff,#d8d4c8 40%,#77736a 83%);}
+body[data-game='12'] .star .third-goal.goal-4 {background:radial-gradient(ellipse,#1f4a25 16%,#5aa457 30%,#e8ca9d 38%,transparent 46%);}
+body[data-game='12'] .star .third-goal.goal-5 {background:radial-gradient(ellipse,#40245f 16%,#9068c0 30%,#e8ca9d 38%,transparent 46%);}
+body[data-game='12'] .star .third-goal.goal-6 {background:radial-gradient(ellipse,#5b574e 16%,#c9c4b6 30%,#e8ca9d 38%,transparent 46%);}
 
 body[data-game="7"] .board-grid.hex .cell:is(.tone1,.tone2,.aim)::before {
   content:'';width:82%;height:82%;border-radius:0;clip-path:inherit;

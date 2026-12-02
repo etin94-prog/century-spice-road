@@ -14,6 +14,30 @@ import {
   surface,
   clamp,
 } from './ww-studio.js';
+import * as studio from './ww-studio.js';
+// The studio's lighting kit. A studio cached from before the kit has none of it: the tables
+// then fall back to flat paint and draw their static parts every frame.
+const none = () => false,
+  { sphere = none, shadow = none, glow = none, vignette = none, texture = none, bevel = none } = studio,
+  gradient = studio.gradient || ((g, key, build) => build()),
+  stamp =
+    studio.stamp ||
+    ((g, key, x, y, w, h, paint, turn = 0) => {
+      g.save();
+      g.translate(x, y);
+      if (turn) g.rotate(turn);
+      g.translate(-w / 2, -h / 2);
+      paint(g, w, h);
+      g.restore();
+      return false;
+    }),
+  // still(a, g, name, paint, x, y, w, h): a static layer, cached by the studio when it can
+  still = (a, g, name, paint, ...box) => {
+    if (a.layer) return a.layer(name, paint, ...box);
+    g.save();
+    paint(g);
+    g.restore();
+  };
 const red = '#e06c57',
   blue = '#389aa3',
   cream = '#f4e1ba',
@@ -147,7 +171,8 @@ function enhance(a, ui, turnable, crop) {
   // Tall field: on a portrait phone (not the rotated 가로 view) a side-view table may ask for a
   // field taller than 360 units (a.tall(h)); the bitmap grows and CSS sizes it by --field.
   let tallH = 0,
-    fieldH = 360;
+    fieldH = 360,
+    sized = 360;
   const upright = matchMedia('(orientation: portrait) and (max-width: 699px)');
   a.tall = (h) => {
     tallH = h;
@@ -210,9 +235,8 @@ function enhance(a, ui, turnable, crop) {
         g.roundRect(px - w / 2, py - h / 2, w, h, h / 2);
         g.fill();
       }
-      g.shadowColor = '#0009';
-      g.shadowBlur = 3;
-      g.shadowOffsetY = 1;
+      g.fillStyle = '#00000080';
+      g.fillText(text, px + size * 0.03, py + 1 + size * 0.07);
       g.fillStyle = color;
       g.fillText(text, px, py + 1);
       g.restore();
@@ -251,9 +275,11 @@ function enhance(a, ui, turnable, crop) {
     turned = isTurned();
     scale = canvas.clientWidth / 600 || 1;
     const want = tallH && upright.matches && !document.documentElement.classList.contains('card-landscape') ? tallH : 360;
-    if (want !== fieldH || canvas.height !== want * 1.5) {
-      fieldH = want;
-      canvas.height = want * 1.5;
+    if (want !== fieldH || sized !== want) {
+      fieldH = sized = want;
+      // the studio scales the bitmap for dense screens; an older studio takes the plain size
+      if (a.size) a.size(900, want * 1.5);
+      else canvas.height = want * 1.5;
       board.classList.toggle('tall', want !== 360);
       board.style.setProperty('--field', String(want / 600));
     }
@@ -319,25 +345,52 @@ function enhance(a, ui, turnable, crop) {
 }
 // Fading copies of a moving ball make its direction readable at a glance.
 function trail(g, points, r, color) {
-  points.forEach((p, i) => {
-    g.save();
-    g.globalAlpha = ((i + 1) / (points.length + 1)) * 0.35;
-    circle(g, p.x, p.y, r * (0.55 + (0.45 * i) / points.length), color);
-    g.restore();
-  });
+  const alpha = typeof g.globalAlpha === 'number' ? g.globalAlpha : 1;
+  for (let i = 0; i < points.length; i++) {
+    g.globalAlpha = alpha * ((i + 1) / (points.length + 1)) * 0.35;
+    circle(g, points[i].x, points[i].y, r * (0.55 + (0.45 * i) / points.length), color);
+  }
+  g.globalAlpha = alpha;
 }
 function remember(points, b, n = 6) {
-  points.push({ x: b.x, y: b.y });
-  if (points.length > n) points.shift();
+  const p = points.length >= n ? points.shift() : {};
+  p.x = b.x;
+  p.y = b.y;
+  points.push(p);
+}
+// A lit round piece (puck, mallet, shot) with its contact shadow; turn follows a turned field.
+function puck(g, x, y, r, color, turn = 0) {
+  shadow(g, x + r * 0.16, y + r * 0.4, r * 1.2, r * 0.9, 0.42);
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+  if (!sphere(g, x, y, r, turn)) {
+    g.strokeStyle = '#081a254d';
+    g.lineWidth = 1;
+    g.stroke();
+  }
+}
+// The same grain every time: a small generator for scenery painted once.
+function dice(seed) {
+  let s = seed >>> 0 || 1;
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 function glowRing(g, x, y, r, color = gold, width = 3) {
+  // a wide faint stroke under the ring stands in for a blur
+  const alpha = typeof g.globalAlpha === 'number' ? g.globalAlpha : 1;
   g.save();
-  g.shadowColor = color;
-  g.shadowBlur = 8;
-  g.lineWidth = width;
   g.strokeStyle = color;
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
+  g.globalAlpha = alpha * 0.22;
+  g.lineWidth = width + 7;
+  g.stroke();
+  g.globalAlpha = alpha * 0.4;
+  g.lineWidth = width + 3;
+  g.stroke();
+  g.globalAlpha = alpha;
+  g.lineWidth = width;
   g.stroke();
   g.restore();
 }
@@ -455,6 +508,51 @@ for (const id of [37, 41])
         return [{ x: p ? 575 : 25, y: p ? clamp(ai.y,118,242) : keeperY },
           ...slots.map(([x,y]) => ({x: (p ? 600-x : x) + shift, y}))];
       };
+      // The table never changes, so it is painted once: the rink or pitch by code, its artwork
+      // over that once loaded, then the markings and the rods.
+      function field(q) {
+        if (hockey) {
+          q.fillStyle = '#e6eef0';
+          q.fillRect(0, 0, 600, 360);
+          q.fillStyle = '#9db3bb';
+          for (let x = 20; x < 600; x += 20) for (let y = 20; y < 360; y += 20) q.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
+          texture(q, 'ice', 0, 0, 600, 360, 0.6);
+          bevel(q, 0, 0, 600, 360, 9, '#b9c3c8', '#5f6f7880', a.turned());
+          q.fillStyle = '#14191c';
+          q.fillRect(0, 118, 9, 124);
+          q.fillRect(591, 118, 9, 124);
+        } else {
+          q.fillStyle = '#3f8a55';
+          q.fillRect(0, 0, 600, 360);
+          q.fillStyle = '#ffffff10';
+          for (let k = 0; k < 6; k++) q.fillRect(10 + k * 96.7, 10, 48.3, 340);
+          texture(q, 'grass', 0, 0, 600, 360);
+          bevel(q, 0, 0, 600, 360, 7, '#6b4a2c', '#00000055', a.turned());
+          q.fillStyle = '#10201a';
+          q.fillRect(0, 118, 7, 124);
+          q.fillRect(593, 118, 7, 124);
+        }
+        const ok = material(q, hockey ? 'hockey-rink' : 'sport-pitch', 1),
+          ink = hockey ? '#60899b' : '#e7e4c9aa';
+        q.strokeStyle = ink;
+        q.lineWidth = 2;
+        q.strokeRect(10, 10, 580, 340);
+        line(q, 300, 10, 300, 350, hockey ? '#c45f5fb0' : ink, 3);
+        circle(q, 300, 180, 48, ink, true);
+        circle(q, 300, 180, hockey ? 5 : 3, hockey ? '#c45f5fb0' : ink);
+        q.strokeStyle = ink;
+        q.lineWidth = 2;
+        for (const x of [0, 556]) q.strokeRect(x, 112, 44, 136);
+        if (football) {
+          for (const [x,y] of slots) for (const center of [x,600-x]) {
+            line(q,center-88,y+1,center+88,y+1,'#172e23',5);
+            line(q,center-88,y+3,center+88,y+3,'#adc9b2',1);
+          }
+          for (const x of [25,575]) line(q,x,118,x,242,'#172e23',5);
+        }
+        vignette(q, 0, 0, 600, 360, 0.55);
+        return ok;
+      }
       return {
         down: start,
         // Football: a short tap on the field also kicks, swinging the ball toward the tapped side.
@@ -565,21 +663,8 @@ for (const id of [37, 41])
           }
         },
         draw(g) {
-          surface(g, ...(hockey ? ['#ccdfe2', '#8cb3c2'] : ['#4b9265', '#256348']));
-          material(g, hockey ? 'hockey-rink' : 'sport-pitch', 1);
-          g.strokeStyle = hockey ? '#60899b' : '#e7e4c9aa';
-          g.lineWidth = 2;
-          g.strokeRect(10, 10, 580, 340);
-          line(g, 300, 10, 300, 350, g.strokeStyle, 3);
-          circle(g, 300, 180, 48, g.strokeStyle, true);
-          for (const x of [0, 556]) g.strokeRect(x, 112, 44, 136);
-          if (football) {
-            for (const [x,y] of slots) for (const center of [x,600-x]) {
-              line(g,center-88,y+1,center+88,y+1,'#172e23',5);
-              line(g,center-88,y+3,center+88,y+3,'#adc9b2',1);
-            }
-            for (const x of [25,575]) line(g,x,118,x,242,'#172e23',5);
-          }
+          still(a, g, 'field' + (a.turned() ? 't' : ''), field);
+          const turn = a.turned() ? Math.PI / 2 : 0;
           // Big faint score on each half: readable without looking up at the status rail.
           g.save();
           g.globalAlpha = hockey ? 0.22 : 0.3;
@@ -638,12 +723,23 @@ for (const id of [37, 41])
                   ),
                 )
               ) {
-                disc(g, ball(o.x, o.y, hockey ? 20 : 14, p ? red : blue));
-                circle(g, o.x, o.y, hockey ? 9 : 5, p ? '#784b45' : '#246372');
+                puck(g, o.x, o.y, hockey ? 20 : 14, p ? red : blue, turn);
+                if (hockey) puck(g, o.x, o.y, 9, p ? '#f08a76' : '#59bcc6', turn);
+                else circle(g, o.x, o.y, 5, p ? '#784b45' : '#246372');
               }
             }
           if (pause <= 0) trail(g, path, b.r, hockey ? '#223b49' : '#fff6dc');
-          if (!football || !miniature(g, 'football', b.x, b.y, b.r * 2, b.r * 2)) disc(g, b);
+          if (hockey) {
+            // the puck rides on a cushion of light, brighter the faster it goes
+            const pace = calm.matches ? 0 : clamp(Math.hypot(b.vx, b.vy) / 500, 0, 1);
+            glow(g, b.x, b.y, b.r * (2.6 + pace), '#6fe6ff', 0.4 + 0.35 * pace);
+            puck(g, b.x, b.y, b.r, b.color, turn);
+            g.strokeStyle = '#8fe9ff';
+            g.lineWidth = 1.2;
+            g.beginPath();
+            g.ellipse(b.x, b.y, b.r * 0.58, b.r * 0.58, 0, 0, Math.PI * 2);
+            g.stroke();
+          } else if (!miniature(g, 'football', b.x, b.y, b.r * 2, b.r * 2)) puck(g, b.x, b.y, b.r, b.color, turn);
         },
       };
     },
@@ -763,6 +859,44 @@ arcade(
       el.classList.add('cooling');
       setTimeout(() => el.classList.remove('cooling'), 430);
     }
+    // The hall and the ring, painted once: lamps, the canvas and apron by code, the ring artwork
+    // over them once loaded, then the posts and ropes.
+    function ringside(q) {
+      const hall = q.createLinearGradient(0, 0, 0, 360);
+      hall.addColorStop(0, '#3f4858');
+      hall.addColorStop(1, '#1c2333');
+      q.fillStyle = hall;
+      q.fillRect(0, 0, 600, 360);
+      for (const x of [140, 460]) glow(q, x, 18, 200, '#ffe9b8', 0.22);
+      // the crowd: rows of dim heads beyond the ropes
+      const r = dice(39);
+      for (let row = 0; row < 3; row++)
+        for (let x = 8 + row * 9; x < 600; x += 21) {
+          q.fillStyle = r() < 0.5 ? '#2a3243' : '#343d50';
+          q.beginPath();
+          q.ellipse(x + r() * 6, 66 + row * 17 + r() * 4, 7, 8, 0, 0, Math.PI * 2);
+          q.fill();
+        }
+      q.fillStyle = '#798aa2';
+      q.fillRect(25, 155, 550, 150);
+      texture(q, 'felt', 25, 155, 550, 150, 0.8);
+      q.fillStyle = '#27334a';
+      q.fillRect(15, 305, 570, 55);
+      q.fillStyle = '#c94a3a';
+      q.fillRect(15, 305, 570, 5);
+      const ok = material(q, 'boxing-ring', 1);
+      for (const x of [25, 575]) {
+        line(q, x, 109, x, 291, '#926d48', 12);
+        line(q, x - 2, 110, x - 2, 290, '#e6c294', 3);
+      }
+      for (const y of [125, 166, 205]) {
+        line(q, 25, y + 2.5, 575, y + 2.5, '#0000003a', 3);
+        line(q, 25, y, 575, y, y === 125 ? red : cream, 4);
+        line(q, 25, y - 1.2, 575, y - 1.2, '#ffffff66', 1);
+      }
+      vignette(q, 0, 0, 600, 360, 0.7);
+      return ok;
+    }
     a.button('펀치', () => punch(strike ? tell : 0));
     const guardKey = a.button('길게 눌러 가드', () => {});
     heldButton(guardKey, pressed => {
@@ -825,15 +959,7 @@ arcade(
         }
       },
       draw(g) {
-        surface(g, '#3f4858', '#252e40');
-        g.fillStyle = '#798aa2';
-        g.fillRect(25, 155, 550, 150);
-        material(g, 'boxing-ring', 1);
-        for (const x of [25, 575]) {
-          line(g, x, 109, x, 291, '#926d48', 12);
-          line(g, x - 2, 110, x - 2, 290, '#e6c294', 3);
-        }
-        for (const y of [125, 166, 205]) line(g, 25, y, 575, y, y === 125 ? red : cream, 4);
+        still(a, g, 'ring', ringside);
         for (const p of [0, 1]) {
           const s = p ? -1 : 1,
             x = (p ? 372 : 228) + (hp[0]-12)*5,
@@ -843,12 +969,14 @@ arcade(
             high = p ? (strike ? tell : aiGuard) : guard;
           const lunging = reach > 0;
           // A soft contact shadow under each boxer, light from the upper left.
-          g.save();
-          g.fillStyle = '#10182466';
-          g.beginPath();
-          g.ellipse(x + 8, y + 60, 46, 9, 0, 0, Math.PI * 2);
-          g.fill();
-          g.restore();
+          if (!shadow(g, x + 8, y + 60, 54, 12, 0.6)) {
+            g.save();
+            g.fillStyle = '#10182466';
+            g.beginPath();
+            g.ellipse(x + 8, y + 60, 46, 9, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+          }
           const drawn = miniature(g, p ? 'red-boxer' : 'teal-boxer',
             x + s * (lunging ? 18 : 0), y - (high ? 12 : 8), 102, high ? 139 : 127);
           if (drawn) {
@@ -1200,6 +1328,79 @@ arcade(
     sync();
     a.status('가속을 눌러 출발');
     const curveArc = Math.acos(0.84);
+    // The circuit, painted once: grass and infield by code, the artwork over them once loaded,
+    // then the slotted track, the start grid and the kerbs.
+    function circuit(q) {
+      const grass = q.createLinearGradient(0, 0, 600, 360);
+      grass.addColorStop(0, '#62876c');
+      grass.addColorStop(1, '#3b614e');
+      q.fillStyle = grass;
+      q.fillRect(0, 0, 600, 360);
+      q.fillStyle = '#ffffff0d';
+      for (let x = 0; x < 600; x += 80) q.fillRect(x, 0, 40, 360);
+      texture(q, 'grass', 0, 0, 600, 360);
+      const ok = material(q, 'sport-race', 1);
+      const oval = (rx, ry, width, stroke, dy = 0) => {
+        q.beginPath();
+        q.ellipse(300, 180 + dy, rx, ry, 0, 0, Math.PI * 2);
+        q.lineWidth = width;
+        q.strokeStyle = stroke;
+        q.stroke();
+      };
+      oval(234, 107, 48, '#13201b70', 5);
+      oval(234, 107, 44, '#383d3e');
+      for (const r of [0, 1]) {
+        oval(225 + r * 18, 100 + r * 15, 23, '#384348');
+        oval(225 + r * 18, 100 + r * 15, 2, '#a39f8e');
+        // the slot's steel rails catch the light
+        oval(225 + r * 18, 100 + r * 15, 0.6, '#e9e6d8aa', -0.8);
+      }
+      texture(q, 'sand', 40, 50, 520, 260, 0.25);
+      for (let j=0; j<5; j++) {
+        for (let k=0; k<2; k++) {
+          q.fillStyle = (j+k)%2 ? '#22262a' : '#f2ecda';
+          q.fillRect(517+j*7, 179+k*6, 7, 6);
+        }
+      }
+      for (let j = 0; j < 32; j++) {
+        const start = (j * Math.PI) / 16;
+        q.beginPath();
+        q.ellipse(300, 180, 256, 127, 0, start, start + Math.PI / 16);
+        q.lineWidth = 5;
+        q.strokeStyle = j % 2 ? '#ad503c' : '#ead5b1';
+        q.stroke();
+      }
+      vignette(q, 0, 0, 600, 360, 0.6);
+      return ok;
+    }
+    // A slot car by code (the artwork is used when it has loaded), nose toward +x.
+    const paintCar = (body, dark) => (q, w, h) => {
+      q.scale(w / 46, h / 29);
+      q.fillStyle = '#14181b';
+      for (const x of [9, 30]) for (const y of [2.5, 21.5]) q.fillRect(x, y, 8, 5);
+      q.fillStyle = dark;
+      q.beginPath();
+      q.roundRect(4, 5.5, 39, 18, 6);
+      q.fill();
+      q.fillStyle = body;
+      q.beginPath();
+      q.roundRect(4, 5.5, 38, 16.5, 6);
+      q.fill();
+      q.fillStyle = '#ffffff40';
+      q.fillRect(8, 7.5, 30, 2);
+      q.fillStyle = '#263b43';
+      q.beginPath();
+      q.roundRect(20, 8.5, 11, 12, 3);
+      q.fill();
+      q.fillStyle = '#9fd0e055';
+      q.fillRect(27, 9.5, 3, 10);
+      q.fillStyle = '#fff6dc';
+      q.fillRect(40, 8, 2.4, 3);
+      q.fillRect(40, 18, 2.4, 3);
+      q.fillStyle = dark;
+      q.fillRect(2, 8, 4, 13);
+    };
+    const carArt = [paintCar('#f4e1ba', '#a8946a'), paintCar('#e06c57', '#8e3527')];
     return {
       down: () => throttle(true), tap: () => throttle(false), cancel: () => throttle(false),
       step(dt) {
@@ -1273,45 +1474,13 @@ arcade(
         }
       },
       draw(g) {
-        surface(g, '#62876c', '#3b614e');
-        material(g, 'sport-race', 1);
-        g.save();
-        g.shadowColor = '#13201bab';
-        g.shadowBlur = 6; g.shadowOffsetY = 5;
-        g.beginPath();
-        g.ellipse(300, 180, 234, 107, 0, 0, Math.PI*2);
-        g.strokeStyle = '#383d3e'; g.lineWidth = 44; g.stroke();
-        g.restore();
-        for (const r of [0, 1]) {
-          g.beginPath();
-          g.ellipse(300, 180, 225 + r * 18, 100 + r * 15, 0, 0, 2 * Math.PI);
-          g.lineWidth = 23;
-          g.strokeStyle = '#384348';
-          g.stroke();
-          g.lineWidth = 2;
-          g.strokeStyle = '#a39f8e';
-          g.stroke();
-        }
-        for (let j=0; j<5; j++) {
-          for (let k=0; k<2; k++) {
-            g.fillStyle = (j+k)%2 ? '#22262a' : '#f2ecda';
-            g.fillRect(517+j*7, 179+k*6, 7, 6);
-          }
-        }
+        still(a, g, 'circuit', circuit);
         // Curve zones on my lane: too fast here means a skid.
         for (const mid of [0, Math.PI]) {
           g.beginPath();
           g.ellipse(300, 180, 225, 100, 0, mid - curveArc, mid + curveArc);
           g.lineWidth = 15;
           g.strokeStyle = fast && v > 0.13 ? '#e0603c88' : '#f0a43a66';
-          g.stroke();
-        }
-        for (let j = 0; j < 32; j++) {
-          const start = (j * Math.PI) / 16;
-          g.beginPath();
-          g.ellipse(300, 180, 256, 127, 0, start, start + Math.PI / 16);
-          g.lineWidth = 5;
-          g.strokeStyle = j % 2 ? '#ad503c' : '#ead5b1';
           g.stroke();
         }
         // The next curve's sign flashes for the 0.6 s before it (steady under reduced motion).
@@ -1334,12 +1503,8 @@ arcade(
           g.translate(cx, cy);
           g.rotate(Math.atan2(100 * Math.cos(angle), -225 * Math.sin(angle)));
           // Drawn larger than the slot spacing on purpose: the cars read on a phone; the lanes stay put.
-          if (!miniature(g, i ? 'red-car' : 'cream-car', 0, 0, 46, 29)) {
-            g.fillStyle = i ? red : cream;
-            g.fillRect(-17, -10, 34, 20);
-            g.fillStyle = '#263b43';
-            g.fillRect(-4, -7, 11, 14);
-          }
+          shadow(g, 1, 3, 26, 17, 0.5);
+          if (!miniature(g, i ? 'red-car' : 'cream-car', 0, 0, 46, 29)) stamp(g, 'car' + i, 0, 0, 46, 29, carArt[i]);
           g.restore();
         });
         // Speed gauge in the infield: the red end is too fast for a curve.
@@ -1513,6 +1678,38 @@ arcade(
     }
     sync();
     a.status(note);
+    // The water, painted once: a depth gradient, wave grain and lily pads at the edges by code;
+    // the harbour artwork covers it once it has loaded.
+    function pond(q) {
+      const depth = q.createLinearGradient(0, 0, 420, 360);
+      depth.addColorStop(0, '#5fb0a8');
+      depth.addColorStop(0.5, '#2f7482');
+      depth.addColorStop(1, '#173c55');
+      q.fillStyle = depth;
+      q.fillRect(0, 0, 600, 360);
+      texture(q, 'water', 0, 0, 600, 360, 1);
+      glow(q, 110, 70, 230, '#d9fff2', 0.18);
+      for (const [x, y, s, turn] of [[38, 44, 15, 0.4], [70, 28, 10, 2.1], [566, 52, 14, 3.4], [552, 318, 16, 5], [46, 326, 12, 1.2], [318, 14, 9, 4.2]]) {
+        q.fillStyle = '#0c2a3055';
+        q.beginPath();
+        q.ellipse(x + 2, y + 3, s, s * 0.8, 0, 0, Math.PI * 2);
+        q.fill();
+        q.fillStyle = '#3f8f58';
+        q.beginPath();
+        q.moveTo(x, y);
+        q.ellipse(x, y, s, s * 0.8, 0, turn, turn + Math.PI * 1.82);
+        q.closePath();
+        q.fill();
+        q.strokeStyle = '#8fd08c66';
+        q.lineWidth = 1;
+        q.beginPath();
+        q.ellipse(x, y, s * 0.55, s * 0.44, 0, turn + 0.4, turn + 2.4);
+        q.stroke();
+      }
+      const ok = material(q, 'review-harbor', 1);
+      vignette(q, 0, 0, 600, 360, 0.7);
+      return ok;
+    }
     // Where the fight gauge sits: low on screen, under the thumb, in either orientation.
     const gaugeAt = () => (a.turned() ? [44, 180] : [300, 326]);
     return {
@@ -1600,8 +1797,7 @@ arcade(
         }
       },
       draw(g) {
-        surface(g, '#4b9796', '#214c60');
-        material(g, 'review-harbor', 1);
+        still(a, g, 'pond', pond);
         for (const i of range(22)) {
           const x = ((i * 83 + a.time * 8) % 660) - 30,
             y = 30 + ((i * 53) % 300);
@@ -1644,7 +1840,20 @@ arcade(
             // The float stands upright on screen in either orientation.
             line(g, at.x, at.y, ...a.above(at.x, at.y, 18), cream, 4);
             if (!a.upright(g, ...a.above(at.x, at.y, 8), (x, y) => miniature(g, 'float', x, y, 17, 26)))
-              circle(g, ...a.above(at.x, at.y, 17), 4, red);
+              a.upright(g, ...a.above(at.x, at.y, 15), (x, y) => {
+                // a quill float by code: white body, red tip
+                g.fillStyle = '#fff6e6';
+                g.beginPath();
+                g.ellipse(x, y + 2, 3.6, 5.4, 0, 0, Math.PI * 2);
+                g.fill();
+                g.fillStyle = red;
+                g.beginPath();
+                g.ellipse(x, y - 1.4, 3.4, 3.2, 0, Math.PI, Math.PI * 2);
+                g.fill();
+                g.fillStyle = '#ffffff99';
+                g.fillRect(x - 2, y - 1, 1.2, 4);
+                return true;
+              });
           } else if (phase === 'bite') {
             a.tag(g, '챔질!', ...a.above(at.x, at.y, 34), 20, '#fff8dd', '#b0412be6');
             // Once per game: the whole water strikes, not only the key.
@@ -1792,6 +2001,82 @@ for (const [id, team] of [
           last = a.time;
         } else reloading();
       });
+      // The ground, painted once: packed sand, worn patches and old track marks by code; the
+      // arena artwork covers it once it has loaded.
+      function ground(q) {
+        const sand = q.createLinearGradient(0, 0, 600, 360);
+        sand.addColorStop(0, '#adb493');
+        sand.addColorStop(1, '#777e69');
+        q.fillStyle = sand;
+        q.fillRect(0, 0, 600, 360);
+        const r = dice(team ? 45 : 44);
+        for (let k = 0; k < 16; k++) {
+          q.fillStyle = k % 2 ? '#5f6b4f2e' : '#d3cfa42b';
+          q.beginPath();
+          q.ellipse(r() * 600, r() * 360, 30 + r() * 60, 14 + r() * 28, r() * 3, 0, Math.PI * 2);
+          q.fill();
+        }
+        texture(q, 'sand', 0, 0, 600, 360, 0.9);
+        // old tread marks
+        q.strokeStyle = '#4c523f33';
+        q.lineWidth = 3;
+        q.setLineDash([2, 3]);
+        for (let k = 0; k < 4; k++) {
+          const x = 60 + r() * 420, y = 50 + r() * 260, bend = (r() - 0.5) * 120;
+          for (const off of [0, 14]) {
+            q.beginPath();
+            q.moveTo(x, y + off);
+            q.quadraticCurveTo(x + 70, y + off + bend, x + 150, y + off + bend * 0.4);
+            q.stroke();
+          }
+        }
+        q.setLineDash([]);
+        const ok = material(q, team ? 'review-teams' : 'review-arena', 1);
+        vignette(q, 0, 0, 600, 360, 0.65);
+        return ok;
+      }
+      // A tank by code (the artwork is used when it has loaded), gun toward +x: treads, hull,
+      // turret and barrel.
+      const paintTank = (body, dark) => (q, w, h) => {
+        q.scale(w / 61, h / 46);
+        for (const y of [4, 32]) {
+          q.fillStyle = '#23272a';
+          q.beginPath();
+          q.roundRect(7, y, 44, 10, 4);
+          q.fill();
+          q.fillStyle = '#4a5055';
+          for (let x = 10; x < 49; x += 5) q.fillRect(x, y + 1, 1.6, 8);
+        }
+        q.fillStyle = dark;
+        q.beginPath();
+        q.roundRect(10, 10, 38, 26, 4);
+        q.fill();
+        q.fillStyle = body;
+        q.beginPath();
+        q.roundRect(10, 10, 37, 24, 4);
+        q.fill();
+        q.fillStyle = '#ffffff33';
+        q.fillRect(13, 12, 30, 2);
+        q.fillStyle = '#2b3033';
+        q.fillRect(33, 20.2, 25, 5.6);
+        q.fillStyle = '#585f64';
+        q.fillRect(33, 20.2, 25, 1.6);
+        q.fillStyle = '#15181a';
+        q.fillRect(55, 19.2, 4, 7.6);
+        q.fillStyle = dark;
+        q.beginPath();
+        q.ellipse(28, 23.6, 11, 9.6, 0, 0, Math.PI * 2);
+        q.fill();
+        q.fillStyle = body;
+        q.beginPath();
+        q.ellipse(27.4, 22.6, 10, 8.6, 0, 0, Math.PI * 2);
+        q.fill();
+        q.fillStyle = '#ffffff40';
+        q.beginPath();
+        q.ellipse(24, 19.6, 4, 2.4, -0.5, 0, Math.PI * 2);
+        q.fill();
+      };
+      const tankArt = [paintTank('#389aa3', '#1f5d65'), paintTank('#e06c57', '#8e3527')];
       a.status('끌어서 전후진·회전 · 직사 또는 곡사');
       a.score('0 : 0');
       return {
@@ -1895,8 +2180,9 @@ for (const [id, team] of [
           }
         },
         draw(g) {
-          surface(g, '#adb493', '#777e69', true);
-          material(g,team ? 'review-teams' : 'review-arena',1);
+          still(a, g, 'ground', ground);
+          // the lamp stays upper left on a field the page shows turned
+          const lamp = a.turned() ? Math.PI / 2 : 0;
           // Paint splats stay on the ground where tanks were hit.
           for (const sp of splats) {
             g.save();
@@ -1914,7 +2200,7 @@ for (const [id, team] of [
           }
           blocks.forEach((t, i) => {
             if (!a.upright(g, t.x, t.y, (x, y) => miniature(g, i % 2 ? 'rocks' : 'tire', x, y, 2 * t.r, 2 * t.r)))
-              disc(g, ball(t.x, t.y, t.r, '#778779'));
+              puck(g, t.x, t.y, t.r, '#778779', lamp);
           });
           // Move order: a dashed path to the destination marker.
           if (dist(me, target) > 4) {
@@ -1946,12 +2232,14 @@ for (const [id, team] of [
           }
           for (const u of units) {
             if (u.out) continue;
-            g.save();
-            g.fillStyle = '#1a1d1655';
-            g.beginPath();
-            g.ellipse(u.x + 3, u.y + 5, 22, 15, 0, 0, Math.PI * 2);
-            g.fill();
-            g.restore();
+            if (!shadow(g, u.x + 3, u.y + 5, 28, 21, 0.55)) {
+              g.save();
+              g.fillStyle = '#1a1d1655';
+              g.beginPath();
+              g.ellipse(u.x + 3, u.y + 5, 22, 15, 0, 0, Math.PI * 2);
+              g.fill();
+              g.restore();
+            }
             if (u === me) {
               glowRing(g, u.x, u.y, 27, gold, 3);
               const k = clamp((a.time - last) / 0.36, 0, 1);
@@ -1968,14 +2256,7 @@ for (const [id, team] of [
             g.save();
             g.translate(u.x, u.y);
             g.rotate(u.angle);
-            if (!miniature(g, u.p ? 'red-tank' : 'teal-tank', 0, 0, 61, 46)) {
-              g.fillStyle = '#454d4a';
-              g.fillRect(-17, -14, 34, 28);
-              g.fillStyle = u.p ? red : blue;
-              g.fillRect(-15, -10, 30, 20);
-              line(g, 0, 0, 23, 0, cream, 5);
-              circle(g, 0, 0, 7, u.p ? '#974e47' : '#316770');
-            }
+            if (!miniature(g, u.p ? 'red-tank' : 'teal-tank', 0, 0, 61, 46)) stamp(g, 'tank' + u.p, 0, 0, 61, 46, tankArt[u.p]);
             g.restore();
             if (u === me) a.tag(g, '나', ...a.above(u.x, u.y, 38), 14, '#2a2a1f', '#f3cf7ae6');
             else if (!u.p) a.tag(g, '팀', ...a.above(u.x, u.y, 34), 13, '#e9fbff', '#1d5560dd');
@@ -1985,7 +2266,7 @@ for (const [id, team] of [
             const height = shot.loft ? 22*Math.sin(phase*Math.PI) : 0;
             if (height > 0) circle(g,shot.x,shot.y,4,'#17291d70');
             const [x,y] = a.above(shot.x,shot.y,height);
-            disc(g,{...shot,x,y});
+            puck(g,x,y,shot.r,shot.color,lamp);
           }
         },
       };
@@ -2106,6 +2387,136 @@ arcade(
         a.seq('chime', 4, { step: 0.09, rise: 4, gain: 0.7, delay: 0.5 });
       }
     }
+    // The booth, painted once: curtain folds, the striped awning with its lamps, side posts and
+    // the wooden counter by code; on the 5:3 stage the gallery artwork covers it once loaded.
+    function booth(q) {
+      const H = a.H(),
+        top = H - 62;
+      const curtain = q.createLinearGradient(0, 0, 0, H);
+      curtain.addColorStop(0, '#1d4a38');
+      curtain.addColorStop(1, '#0f2a20');
+      q.fillStyle = curtain;
+      q.fillRect(0, 0, 600, H);
+      for (let x = 0; x < 600; x += 30) {
+        q.fillStyle = '#ffffff0b';
+        q.fillRect(x, 0, 9, H);
+        q.fillStyle = '#0000001c';
+        q.fillRect(x + 16, 0, 8, H);
+      }
+      texture(q, 'felt', 0, 0, 600, H, 0.7);
+      for (let i = 0; i < 15; i++) {
+        q.fillStyle = i % 2 ? '#f1e6cf' : '#c23b34';
+        q.fillRect(i * 40, 12, 40, 22);
+        q.beginPath();
+        q.ellipse(i * 40 + 20, 34, 20, 9, 0, 0, Math.PI);
+        q.fill();
+      }
+      q.fillStyle = '#00000026';
+      q.fillRect(0, 12, 600, 5);
+      q.fillStyle = '#6b3f1f';
+      q.fillRect(0, 0, 600, 12);
+      for (let x = 20; x < 600; x += 40) {
+        glow(q, x, 6, 10, '#ffd98a', 0.9);
+        q.fillStyle = '#fff3c9';
+        q.beginPath();
+        q.ellipse(x, 6, 2.4, 2.4, 0, 0, Math.PI * 2);
+        q.fill();
+      }
+      for (const x of [0, 584]) {
+        q.fillStyle = '#7a2a25';
+        q.fillRect(x, 12, 16, top - 12);
+        q.fillStyle = '#e0b860';
+        q.fillRect(x + 7, 12, 2, top - 12);
+      }
+      const wood = q.createLinearGradient(0, top, 0, H);
+      wood.addColorStop(0, '#8a5630');
+      wood.addColorStop(1, '#4a2c18');
+      q.fillStyle = '#00000038';
+      q.fillRect(0, top - 6, 600, 6);
+      q.fillStyle = wood;
+      q.fillRect(0, top, 600, 62);
+      texture(q, 'wood', 0, top, 600, 62, 0.9);
+      q.fillStyle = '#ffffff38';
+      q.fillRect(0, top, 600, 2);
+      q.fillStyle = '#00000045';
+      q.fillRect(0, top + 13, 600, 3);
+      const ok = H === 360 ? material(q, 'gallery', 1) : true;
+      vignette(q, 0, 0, 600, H, 0.7);
+      return ok;
+    }
+    // The targets, painted once each and stamped: tin plates with their rings, a balloon on its
+    // string, a saucer with a glass dome.
+    const dot = (q, x, y, rx, ry, fill, turn = 0, from = 0, to = Math.PI * 2) => {
+      q.fillStyle = fill;
+      q.beginPath();
+      q.ellipse(x, y, rx, ry, turn, from, to);
+      q.fill();
+    };
+    const plate = (color, edge, bull, minus = false) => (q, w, h) => {
+      const R = w / 2 - 3,
+        cx = w / 2,
+        cy = h / 2;
+      shadow(q, cx + 2, cy + 3, R + 3, R + 3, 0.55);
+      dot(q, cx, cy, R, R, edge);
+      dot(q, cx, cy, R * 0.94, R * 0.94, color);
+      dot(q, cx, cy, R * 0.73, R * 0.73, '#444c4b');
+      dot(q, cx, cy, R * 0.46, R * 0.46, color);
+      if (bull) dot(q, cx, cy, R * 0.15, R * 0.15, bull);
+      if (minus) {
+        q.fillStyle = '#fff';
+        q.fillRect(cx - 9, cy - 1.5, 18, 3);
+      }
+      q.lineWidth = 1.4;
+      q.strokeStyle = '#ffffff66';
+      q.beginPath();
+      q.ellipse(cx, cy, R * 0.86, R * 0.86, 0, Math.PI * 1.05, Math.PI * 1.55);
+      q.stroke();
+      q.strokeStyle = '#00000040';
+      q.beginPath();
+      q.ellipse(cx, cy, R * 0.86, R * 0.86, 0, Math.PI * 0.05, Math.PI * 0.55);
+      q.stroke();
+    };
+    const plates = {
+      target: plate(cream, '#8a7a5c', '#c8463c'),
+      gold: plate(gold, '#8f6a22', '#fff6dc'),
+      giant: plate(cream, '#8a7a5c', '#c8463c'),
+      penalty: plate('#252830', '#0c0d10', null, true),
+    };
+    function paintBalloon(q, w, h) {
+      const cx = w / 2,
+        cy = h / 2;
+      q.strokeStyle = '#d9d2c0aa';
+      q.lineWidth = 1.2;
+      q.beginPath();
+      q.moveTo(cx, cy + 28);
+      q.quadraticCurveTo(cx + 4, cy + 38, cx - 3, cy + 46);
+      q.stroke();
+      const skin = q.createRadialGradient(cx - 8, cy - 10, 2, cx, cy, 27);
+      skin.addColorStop(0, '#ffbada');
+      skin.addColorStop(0.5, '#e35491');
+      skin.addColorStop(1, '#a73366');
+      dot(q, cx, cy, 22, 27, skin);
+      q.fillStyle = '#a73366';
+      q.beginPath();
+      q.moveTo(cx, cy + 26);
+      q.lineTo(cx - 3.4, cy + 31);
+      q.lineTo(cx + 3.4, cy + 31);
+      q.closePath();
+      q.fill();
+      dot(q, cx - 9, cy - 12, 4.5, 7.5, '#ffffff70', 0.5);
+    }
+    const paintUfo = (hull, rim, dome) => (q, w, h) => {
+      const cx = w / 2,
+        cy = h / 2;
+      shadow(q, cx + 2, cy + 8, 30, 9, 0.5);
+      dot(q, cx, cy - 6, 15, 15, dome);
+      dot(q, cx - 5, cy - 11, 4, 5.5, '#ffffff66', 0.5);
+      dot(q, cx, cy + 4.5, 30, 10, rim);
+      dot(q, cx, cy + 3, 30, 10, hull);
+      dot(q, cx - 6, cy + 0.5, 15, 3, '#ffffff45');
+      for (const k of [-2, -1, 0, 1, 2]) dot(q, cx + k * 11, cy + 6 - Math.abs(k) * 1.1, 1.8, 1.8, k % 2 ? '#ff8a6b' : '#fff6a8');
+    };
+    const ufos = { silverUfo: paintUfo('#9fb4bf', '#5d7480', '#c9dbe1'), goldUfo: paintUfo('#d6a94a', '#8f6a22', gold) };
     a.button('조준점에 발사', () => fire(a.aim));
     a.status('끌어서 조준 후 발사 · 과녁을 한 번 눌러 바로 발사');
     a.score('0점 · 20발');
@@ -2113,35 +2524,16 @@ arcade(
       tap(end,start) { if (!start || dist(start,end) < 9) fire(end); },
       draw(g) {
         const H = a.H();
-        if (H > 360) {
-          // the same wooden backdrop, stretched down the taller stage
-          const back = g.createLinearGradient(0, 0, 0, H);
-          back.addColorStop(0, '#66b6d7'); back.addColorStop(1, '#dcecc3');
-          g.fillStyle = back; g.fillRect(0, 0, 600, H);
-          material(g, 'walnut', 0.59, 0, 0, 600, H);
-        } else surface(g,'#66b6d7','#dcecc3');
-        g.fillStyle='#83aa72';g.fillRect(0,H-80,600,80);
+        still(a, g, 'booth' + H, booth, 0, 0, 600, H);
         for (const t of targets()) {
           const {x,y,kind}=t;
           // pops up and drops away (a quick scale), and blinks in its last half second
           const pop = calm.matches ? 1 : Math.min(1, t.up / 0.14, (UP - t.up) / 0.14);
           if (!calm.matches && UP - t.up < 0.5 && Math.sin(a.time * 30) < -0.2) continue;
           g.save(); g.translate(x, y); g.scale(1, pop); g.translate(-x, -y);
-          if(kind==='balloon') {
-            line(g,x,y+19,x-3,y+45,'#68776a',1.5);
-            const fill=g.createRadialGradient(x-8,y-10,2,x,y,27);
-            fill.addColorStop(0,'#ffbada');fill.addColorStop(.5,'#e35491');fill.addColorStop(1,'#a73366');
-            g.fillStyle=fill;g.beginPath();g.ellipse(x,y,22,27,0,0,Math.PI*2);g.fill();
-          } else if(kind.endsWith('Ufo')) {
-            circle(g,x,y-6,15,kind==='goldUfo'?gold:'#c9dbe1');
-            g.fillStyle=kind==='goldUfo'?'#b08435':'#718c9a';g.beginPath();
-            g.ellipse(x,y+3,30,10,0,0,Math.PI*2);g.fill();
-          } else {
-            const radius=kind==='giant'?36:28;
-            const color=kind==='penalty'?'#252830':kind==='gold'?gold:cream;
-            for(const [scale,c] of [[1,color],[.73,'#444c4b'],[.46,color]]) circle(g,x,y,radius*scale,c);
-            if(kind==='penalty') line(g,x-9,y,x+9,y,'#fff',3);
-          }
+          if (kind === 'balloon') stamp(g, 'tg-balloon', x, y, 52, 100, paintBalloon);
+          else if (kind.endsWith('Ufo')) stamp(g, 'tg-' + kind, x, y, 66, 46, ufos[kind]);
+          else stamp(g, 'tg-' + kind, x, y, kind === 'giant' ? 78 : 62, kind === 'giant' ? 78 : 62, plates[kind]);
           g.restore();
           // about to drop: a thin warning ring (also the cue under reduced motion, where nothing blinks)
           if (UP - t.up < 0.5) circle(g, x, y, kind === 'giant' ? 40 : 32, '#e0603ccc', true);

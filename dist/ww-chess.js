@@ -181,7 +181,8 @@ register(
       icons = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' },
       values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
     // me: the colour I play. Black sees the board turned round, so view indexes count from h1.
-    let me = storedSide(),
+    // 같은 기기 2인: 1P is white at the near side, 2P black at the far side; the board is not turned.
+    let me = ui.duo ? 'w' : storedSide(),
       selected = null,
       promos = null,
       logOpen = false;
@@ -214,7 +215,7 @@ register(
     ui.save(() => ({ me, moves: game.history() }));
     ui.restore((s) => {
       if (s.me !== 'w' && s.me !== 'b') throw Error('side');
-      me = s.me;
+      me = ui.duo ? 'w' : s.me;
       replay(s.moves);
     });
     const think = () => bestMove(game, levels[ui.level] || levels.normal);
@@ -279,7 +280,7 @@ register(
     }
     function play(m) {
       const mover = ui.turn;
-      if (!mover) ui.checkpoint();
+      if (ui.mine) ui.checkpoint();
       const from = rect(m.from),
         done = game.move(m),
         side = done.flags.includes('k') ? 'hf' : done.flags.includes('q') ? 'ad' : '',
@@ -320,7 +321,7 @@ register(
       if (game.turn() === side && !game.isGameOver()) row.classList.add('to-move');
       row.append(element('span', 'tray-seat', (mine ? seats[0] : seats[1]) + ' · ' + color(side)));
       const men = element('span', 'tray-men');
-      men.setAttribute('aria-label', (mine ? '내가' : 'AI가') + ' 잡은 말 ' + taken.length + '개');
+      men.setAttribute('aria-label', (ui.duo ? seats[mine ? 0 : 1] + '이(가)' : mine ? '내가' : 'AI가') + ' 잡은 말 ' + taken.length + '개');
       const look = side === 'w' ? 'ebony' : 'ivory';
       for (const t of 'qrbnp') {
         const n = taken.filter((x) => x === t).length;
@@ -331,7 +332,7 @@ register(
       }
       row.append(men, element('b', 'tray-balance', balance > 0 ? '+' + balance : ''));
       // Until my first move: 백 / 흑, a small switch at the end of my own tray.
-      if (mine && !past.some((m) => m.color === me) && !ui.ended) {
+      if (mine && !ui.duo && !past.some((m) => m.color === me) && !ui.ended) {
         const pick = element('span', 'chess-side');
         pick.setAttribute('role', 'group');
         pick.setAttribute('aria-label', '내 진영');
@@ -370,7 +371,9 @@ register(
         opts = ui.turn || game.turn() === me ? game.moves({ verbose: true }) : [],
         past = game.history({ verbose: true }),
         check = game.isCheck(),
-        foe = me === 'w' ? 'b' : 'w';
+        foe = me === 'w' ? 'b' : 'w',
+        // Whose men take taps now: mine against the AI, the side to move at one device.
+        now = ui.duo ? game.turn() : me;
       const moves = opts.map((m) => ({
         from: index(m.from),
         to: index(m.to),
@@ -388,7 +391,7 @@ register(
           ? '체크!'
           : past.length
             ? Math.ceil(past.length / 2) + '수 · ' + game.history().slice(-2).join(' ')
-            : '백 선공 · 나는 ' + color(me),
+            : ui.duo ? '백 선공 · ' + seats[0] + ' 백 · ' + seats[1] + ' 흑' : '백 선공 · 나는 ' + color(me),
       );
       tray(foe, took[foe], lead[foe], past);
       moveBoard(
@@ -399,7 +402,7 @@ register(
         selected,
         (v) => (selected = v),
         (m) => {
-          if (m.m.promotion && !ui.turn) {
+          if (m.m.promotion && ui.mine) {
             promos = moves.filter((o) => o.from === m.from && o.to === m.to);
             // A short rising call: the choice opens over the board, the board stays put.
             ui.seq('tick', 2, { step: 0.07, rise: 5 });
@@ -441,17 +444,19 @@ register(
         if (pc?.type === 'k' && pc.color === game.turn() && check) cell.classList.add('in-check', ...(mated ? ['mated'] : []));
         if (promos) return void ui.why(cell, '판 위에 뜬 승격 말을 먼저 고르세요.');
         if (cell.matches('button')) return;
-        if (pc && pc.color !== me)
+        if (pc && pc.color !== now)
           ui.why(
             cell,
             selected !== null
               ? '그 말은 지금 잡을 수 없어요. 표시된 칸을 고르세요.'
-              : color(pc.color) + ' 말은 AI의 말이에요. ' + color(me) + ' 말을 골라 주세요.',
+              : ui.duo
+                ? '지금은 ' + seats[ui.turn] + '(' + color(now) + ') 차례예요. ' + color(now) + ' 말을 골라 주세요.'
+                : color(pc.color) + ' 말은 AI의 말이에요. ' + color(me) + ' 말을 골라 주세요.',
           );
         else if (pc && !mine.has(i))
           ui.why(cell, check ? '체크예요! 킹을 지키는 수만 둘 수 있어요.' : names[pc.type] + '은(는) 지금 움직일 수 있는 칸이 없어요.');
         else if (!pc && selected === null)
-          ui.why(cell, check ? '체크예요! 킹을 지킬 말을 먼저 고르세요.' : '먼저 움직일 ' + color(me) + ' 말을 고르세요.');
+          ui.why(cell, check ? '체크예요! 킹을 지킬 말을 먼저 고르세요.' : '먼저 움직일 ' + color(now) + ' 말을 고르세요.');
       });
       tray(me, took[me], lead[me], past);
       record(past);
@@ -466,13 +471,14 @@ register(
             row,
             icons[c.m.promotion],
             () => play(c.m),
-            'promo-choice ' + (me === 'w' ? 'ivory' : 'ebony') + ' man-' + c.m.promotion,
+            'promo-choice ' + (now === 'w' ? 'ivory' : 'ebony') + ' man-' + c.m.promotion,
             0,
             names[c.m.promotion] + '(으)로 승격',
           );
-      } else if (!ui.turn && selected !== null && board[selected])
+      } else if (ui.mine && selected !== null && board[selected])
         ui.status((check ? '체크! ' : '') + names[board[selected].type] + ' · 표시된 칸으로 이동');
-      else if (!ui.turn && check) ui.status('체크! 킹을 지키세요');
+      else if (ui.mine && check) ui.status('체크! 킹을 지키세요');
+      else if (ui.duo && !game.isGameOver()) ui.status(seats[ui.turn] + '(' + color(now) + ') 차례 · 말을 고르세요');
       if (game.isGameOver()) {
         const why = mated
           ? '체크메이트'

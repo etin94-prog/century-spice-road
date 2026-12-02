@@ -21,11 +21,11 @@ function sale(s) {
     s.offers = {};
   }
   if (!s.money) {
-    s.money = seats(s, () => 18);
+    s.money = seats(s, () => (s.n > 4 ? 14 : 18));
     s.bank = seats(s, () => 0);
     s.hands = seats(s, () => []);
-    s.houses = shuffle(seq(30, 1)).slice(s.n === 3 ? 6 : 2);
-    s.checks = shuffle(copies(2, [0, ...seq(14, 2)])).slice(s.n === 3 ? 6 : 2);
+    s.houses = shuffle(seq(30, 1)).slice(s.n === 3 ? 6 : s.n === 4 ? 2 : 0);
+    s.checks = shuffle(copies(2, [0, ...seq(14, 2)])).slice(s.n === 3 ? 6 : s.n === 4 ? 2 : 0);
     s.buy = true;
     open();
   }
@@ -138,7 +138,9 @@ function society(s) {
         low = Math.min(...funds);
       finish(s, s.own.map(score), "네 번째 녹색 카드 · 최소 현금 보유자 탈락");
       s.excluded = funds.map((x) => x === low);
-      s.tie = s.own.map((a) => Math.max(0, ...a.filter((x) => x <= 10)));
+      s.tie = s.own.map(
+        (a, p) => funds[p] * 100 + Math.max(0, ...a.filter((x) => x <= 10)),
+      );
     }
   }
   if (!s.hand) {
@@ -410,52 +412,66 @@ function red(s) {
     s.hand = seats(s, () => d.splice(-7));
     s.pal = seats(s, () => [d.pop()]);
     s.rule = 6;
-    s.p = s.pal[0][0] > s.pal[1][0] ? 1 : 0;
+    s.out = [];
+    // The seat after the highest opening palette card begins.
+    const top = s.pal.map((a) => a[0]);
+    s.p = (top.indexOf(Math.max(...top)) + 1) % s.n;
   }
-  const a = s.hand[s.p],
-    v = screen("차례가 끝날 때 새 규칙에서 앞서야 합니다."),
-    pal = s.pal[s.p],
-    enemy = s.pal[1 - s.p];
-  v.show("현재 규칙", [tile(rules[s.rule], s.rule)]);
-  s.pal.forEach((a, p) =>
-    v.show(
-      pawn(p) + " · 팔레트",
-      a.map((x) => tile(redName(x), c(x))),
-    ),
-  );
-  function option(x, y) {
-    let r = y == null ? s.rule : c(y),
-      mine = x == null ? pal : [...pal, x],
-      margin = rate(mine, r) - rate(enemy, r);
-    if (margin <= 0) return;
-    let label =
-      y == null
-        ? "팔레트에 놓기"
-        : "규칙 → " + rules[r] + " (" + redName(y) + ")";
-    v.act(
-      label,
-      () => {
-        if (x != null) pal.push(x);
-        s.hand[s.p] = a.filter((z) => z !== x && z !== y);
-        s.rule = r;
-        next(s);
-      },
-      (x != null && y != null ? -1 : 1) + Math.min(margin / 200, 1),
-      x == null ? "규칙만 변경" : redName(x) + " 놓기",
-      r,
+  s.out ??= [];
+  const alive = (p) => !s.out.includes(p);
+  for (;;) {
+    const a = s.hand[s.p],
+      v = screen("차례가 끝날 때 새 규칙에서 모두를 앞서야 합니다."),
+      pal = s.pal[s.p],
+      rivals = seq(s.n).filter((p) => p !== s.p && alive(p));
+    v.show("현재 규칙", [tile(rules[s.rule], s.rule)]);
+    s.pal.forEach((a, p) =>
+      v.show(
+        pawn(p) + " · 팔레트" + (alive(p) ? "" : " · 탈락"),
+        a.map((x) => tile(redName(x), alive(p) ? c(x) : 7)),
+      ),
     );
+    const option = (x, y) => {
+      let r = y == null ? s.rule : c(y),
+        mine = x == null ? pal : [...pal, x],
+        margin =
+          rate(mine, r) - Math.max(...rivals.map((p) => rate(s.pal[p], r)));
+      if (margin <= 0) return;
+      let label =
+        y == null
+          ? "팔레트에 놓기"
+          : "규칙 → " + rules[r] + " (" + redName(y) + ")";
+      v.act(
+        label,
+        () => {
+          if (x != null) pal.push(x);
+          s.hand[s.p] = a.filter((z) => z !== x && z !== y);
+          s.rule = r;
+          next(s, alive);
+        },
+        (x != null && y != null ? -1 : 1) + Math.min(margin / 200, 1),
+        x == null ? "규칙만 변경" : redName(x) + " 놓기",
+        r,
+      );
+    };
+    for (const x of a) {
+      option(x, null);
+      option(null, x);
+      for (const y of a) if (x !== y) option(x, y);
+    }
+    if (v.moves.length) return v;
+    // No way to lead: this seat is out, and the last seat standing wins.
+    s.out.push(s.p);
+    s.log.push(pawn(s.p) + " · 앞설 수 없어 탈락");
+    if (rivals.length === 1) {
+      finish(
+        s,
+        seq(s.n).map((p) => +(p === rivals[0])),
+        "앞설 수 있는 카드가 없으면 탈락 · 마지막까지 남은 쪽이 승리",
+      );
+      return v;
+    }
+    next(s, alive);
   }
-  for (const x of a) {
-    option(x, null);
-    option(null, x);
-    for (const y of a) if (x !== y) option(x, y);
-  }
-  if (!v.moves.length)
-    finish(
-      s,
-      seq(2).map((p) => +(p !== s.p)),
-      "기본전 · 앞설 수 있는 카드가 없습니다",
-    );
-  return v;
 }
 export const market = { sale, society, coloretto, red };

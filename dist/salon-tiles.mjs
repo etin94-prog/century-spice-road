@@ -82,6 +82,12 @@ function glaze(s) {
         ),
     );
     finish(s, scores, "가로줄 완성 · 벽면 보너스 합산");
+    s.detail = s.players.map((a) => {
+      const rows = seq(5).filter((r) => full(a, r)).length,
+        cols = seq(5).filter((i) => seq(5).every((r) => a.wall[r * 5 + i] != null)).length,
+        sets = seq(5).filter((i) => a.wall.filter((x) => x === i).length === 5).length;
+      return "타일 놓기 " + a.score + " · 가로줄 " + rows + "×2 · 세로줄 " + cols + "×7 · 같은 무늬 " + sets + "×10";
+    });
     s.tie = s.players.map((a) => seq(5).filter((r) => full(a, r)).length);
     return;
   }
@@ -366,32 +372,115 @@ function quarto(s) {
     });
   return v;
 }
+// God powers: one line each, shown to both seats.
+const gods = {
+  apollo: ["아폴로", "이웃한 상대 일꾼과 자리를 바꿔 이동할 수 있습니다."],
+  artemis: ["아르테미스", "한 번 더 이동할 수 있습니다. 처음 자리로는 돌아가지 못합니다."],
+  athena: ["아테나", "내 일꾼이 위로 올라갔다면 상대는 다음 차례에 위로 올라갈 수 없습니다."],
+  atlas: ["아틀라스", "어느 층에나 돔을 지을 수 있습니다."],
+  demeter: ["데메테르", "한 번 더 지을 수 있습니다. 같은 칸에는 짓지 못합니다."],
+  hephaestus: ["헤파이스토스", "방금 지은 칸에 한 층을 더 올릴 수 있습니다. 돔은 안 됩니다."],
+  minotaur: ["미노타우로스", "이웃한 상대 일꾼을 뒤 칸으로 밀어내며 이동할 수 있습니다."],
+  pan: ["판", "두 층 이상 내려가도 승리합니다."],
+};
 function santorini(s) {
   if (!s.board) {
     s.board = Array(25).fill(0);
     s.work = [[], []];
-    s.phase = "setup";
+    s.phase = "gods";
+    s.gods = [];
   }
+  const god = s.gods?.[s.p] ?? null,
+    rival = s.gods?.[1 - s.p] ?? null;
   let own = s.work[s.p],
+    foe = s.work[1 - s.p],
     all = s.work.flat(),
     v = screen(
       {
+        gods: s.gods?.length
+          ? "상대가 신을 골랐습니다. 남은 신 가운데 하나를 고르세요."
+          : "기본전으로 둘지, 신의 능력을 쓸지 고르세요.",
         setup: "일꾼을 놓을 자리를 고르세요.",
         move: "이동할 일꾼과 목적지를 고르세요.",
+        move2: "한 번 더 이동하거나 이동을 마치세요.",
         build: "이동한 일꾼 옆에 한 층을 지으세요.",
+        build2: "한 번 더 짓거나 건축을 마치세요.",
       }[s.phase],
     );
-  v.show(
-    "산토리니 · 기본전",
-    s.board.map((h, i) =>
-      tile(
-        (all.includes(i) ? pawn(s.work[0].includes(i) ? 0 : 1) + " " : "") +
-          (h === 4 ? "돔" : h + "층"),
-        all.includes(i) ? (own.includes(i) ? 5 : 2) : h === 4 ? 0 : 7,
+  if (s.phase !== "gods")
+    v.show(
+      "산토리니 · " + (s.gods?.some(Boolean) ? "신의 능력" : "기본전"),
+      s.board.map((h, i) =>
+        tile(
+          (all.includes(i) ? pawn(s.work[0].includes(i) ? 0 : 1) + " " : "") +
+            (h === 4 ? "돔" : h + "층"),
+          all.includes(i) ? (own.includes(i) ? 5 : 2) : h === 4 ? 0 : 7,
+        ),
       ),
-    ),
-    5,
-  );
+      5,
+    );
+  if (s.gods?.some(Boolean)) {
+    // The board comes first; the powers sit under it by name, and mine is spelled out in the prompt.
+    v.show(
+      "신의 능력",
+      s.gods.map((g, p) =>
+        tile(pawn(p) + " · " + (g ? gods[g][0] : "고르는 중"), p === s.p ? 5 : 2),
+      ),
+    );
+    if (god && s.phase !== "gods") v.prompt += " " + gods[god][0] + ": " + gods[god][1];
+  }
+  if (s.phase === "gods") {
+    if (!s.gods.length)
+      v.act(
+        "기본전 · 능력 없이",
+        () => {
+          s.gods = [null, null];
+          s.phase = "setup";
+        },
+        1.4,
+        "대국 방식",
+      );
+    for (const [key, [name, text]] of Object.entries(gods))
+      if (!s.gods.includes(key))
+        v.act(
+          name + " — " + text,
+          () => {
+            s.gods[s.p] = key;
+            if (s.gods[0] && s.gods[1]) s.phase = "setup";
+            next(s);
+          },
+          1,
+          "신 고르기",
+        );
+    return v;
+  }
+  const win = (reason) => finish(s, seats(s, (p) => +(p === s.p)), reason),
+    // The square a pushed worker lands on: one step further along the same line.
+    behind = (a, b) => {
+      const r = 2 * Math.floor(b / 5) - Math.floor(a / 5),
+        c = 2 * (b % 5) - (a % 5);
+      return r < 0 || r > 4 || c < 0 || c > 4 ? -1 : r * 5 + c;
+    },
+    grounded = rival === "athena" && s.athenaUp;
+  const targets = (from) =>
+    neighbors(from, 5).filter((i) => {
+      if (s.board[i] >= 4 || s.board[i] > s.board[from] + (grounded ? 0 : 1))
+        return false;
+      if (s.phase === "move2" && i === s.origin) return false;
+      if (own.includes(i)) return false;
+      if (!foe.includes(i)) return true;
+      if (s.phase !== "move") return false;
+      if (god === "apollo") return true;
+      const to = behind(from, i);
+      return (
+        god === "minotaur" && to >= 0 && !all.includes(to) && s.board[to] < 4
+      );
+    });
+  const endTurn = () => {
+    s.phase = "move";
+    s.origin = s.built = null;
+    next(s);
+  };
   if (s.phase === "setup")
     s.board.forEach((_, i) => {
       if (!all.includes(i))
@@ -404,58 +493,101 @@ function santorini(s) {
               if (s.work.every((w) => w.length === 2)) s.phase = "move";
             }
           },
-          1,
+          1 - (Math.abs((i % 5) - 2) + Math.abs(Math.floor(i / 5) - 2)) * 0.2,
           "초기 배치",
         );
     });
-  if (s.phase === "move")
-    own.forEach((from, k) =>
-      neighbors(from, 5)
-        .filter(
-          (i) =>
-            !all.includes(i) &&
-            s.board[i] < 4 &&
-            s.board[i] <= s.board[from] + 1,
-        )
-        .forEach((i) =>
-          v.act(
-            pos(i, 5) + " · " + s.board[i] + "층",
-            () => {
-              own[k] = i;
-              s.worker = i;
-              s.phase = "build";
-              if (s.board[i] === 3)
-                finish(
-                  s,
-                  seats(s, (p) => +(p === s.p)),
-                  "3층 도착",
-                );
-            },
-            s.board[i] * 2,
-            "일꾼 " + pos(from, 5),
-          ),
-        ),
-    );
-  if (s.phase === "build")
-    neighbors(s.worker, 5)
-      .filter((i) => !all.includes(i) && s.board[i] < 4)
-      .forEach((i) =>
+  if (s.phase === "move" || s.phase === "move2")
+    own.forEach((from, k) => {
+      if (s.phase === "move2" && from !== s.worker) return;
+      targets(from).forEach((i) =>
         v.act(
-          pos(i, 5) + " · " + (s.board[i] + 1) + "층",
+          pos(i, 5) +
+            " · " +
+            s.board[i] +
+            "층" +
+            (foe.includes(i)
+              ? god === "apollo"
+                ? " · 자리 바꾸기"
+                : " · 밀어내기"
+              : ""),
           () => {
-            s.board[i]++;
-            s.phase = "move";
-            next(s);
+            const first = s.phase === "move",
+              rose = s.board[i] > s.board[from];
+            if (foe.includes(i))
+              foe[foe.indexOf(i)] = god === "apollo" ? from : behind(from, i);
+            own[k] = i;
+            s.worker = i;
+            if (first) s.origin = from;
+            if (god === "athena") s.athenaUp = first ? rose : s.athenaUp || rose;
+            s.phase = first && god === "artemis" ? "move2" : "build";
+            if (s.board[i] === 3 && s.board[from] < 3) win("3층 도착");
+            else if (god === "pan" && s.board[from] - s.board[i] >= 2)
+              win("판 · 두 층 이상 내려옴");
           },
-          1,
-          "건축",
+          s.board[i] * 2 +
+            (s.board[i] > s.board[from] ? 0.5 : 0) +
+            (s.board[i] === 3 && s.board[from] < 3 ? 20 : 0) +
+            (god === "pan" && s.board[from] - s.board[i] >= 2 ? 20 : 0),
+          "일꾼 " + pos(from, 5),
         ),
       );
+    });
+  if (s.phase === "move2")
+    v.act("이동 마치기", () => (s.phase = "build"), 1.5, "이동");
+  if (s.phase === "build" || s.phase === "build2") {
+    const again = s.phase === "build2";
+    neighbors(s.worker, 5)
+      .filter(
+        (i) =>
+          !all.includes(i) &&
+          s.board[i] < 4 &&
+          (!again ||
+            (god === "demeter"
+              ? i !== s.built
+              : i === s.built && s.board[i] < 3)),
+      )
+      .forEach((i) => {
+        const raise = (dome) => () => {
+          s.board[i] = dome ? 4 : s.board[i] + 1;
+          if (
+            !again &&
+            (god === "demeter" || (god === "hephaestus" && s.board[i] < 3))
+          ) {
+            s.built = i;
+            s.phase = "build2";
+          } else endTurn();
+        };
+        // Cap a third level a rival could step onto; do not raise a second level beside one.
+        const near = (w) => neighbors(i, 5).includes(w),
+          threat =
+            s.board[i] === 3 && foe.some((w) => near(w) && s.board[w] === 2),
+          gift =
+            s.board[i] === 2 && foe.some((w) => near(w) && s.board[w] >= 2);
+        v.act(
+          pos(i, 5) + " · " + (s.board[i] === 3 ? "돔" : s.board[i] + 1 + "층"),
+          raise(false),
+          threat
+            ? 8
+            : gift
+              ? -6
+              : 1 +
+                (s.board[i] < 3 &&
+                own.some((w) => near(w) && s.board[i] <= s.board[w])
+                  ? 0.6
+                  : 0),
+          "건축",
+        );
+        if (god === "atlas" && s.board[i] < 3)
+          v.act(pos(i, 5) + " · 돔 덮기", raise(true), gift ? 5 : -1, "아틀라스의 돔");
+      });
+    if (again) v.act("건축 마치기", endTurn, 0.8, "건축");
+  }
   if (!v.moves.length && !s.done)
     finish(
       s,
       seats(s, (p) => +(p !== s.p)),
-      "이동 불가",
+      s.phase === "build" ? "건축 불가" : "이동 불가",
     );
   return v;
 }

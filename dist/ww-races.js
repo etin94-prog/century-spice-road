@@ -1,5 +1,5 @@
 import { register, range, random, seats, element } from './ww-core.js';
-import { snapTaps, scoreParts, centre, slideIn, hop, verdict } from './ww-paths.js';
+import { snapTaps, scoreParts, centre, slideIn, hop, verdict, setting } from './ww-paths.js';
 const calm = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
 // Dice rattle in the cup, then are thrown and land at `land` ms, when the 'die' cue plays.
 const land = 330;
@@ -29,11 +29,20 @@ function guard(el, since) {
 }
 register(
   13,
-  '6을 굴려 말을 출발시킵니다. 상대 말을 잡으면 시작점으로 돌려보냅니다. 정확한 눈으로 네 말을 모두 완주시키세요. 6이 나오면 한 번 더 굴립니다.',
+  '6을 굴려 말을 출발시킵니다. 상대 말을 잡으면 시작점으로 돌려보냅니다. 정확한 눈으로 네 말을 모두 완주시키세요. 6이 나오면 한 번 더 굴립니다. 규칙 창에서 2~4인을 고를 수 있고, 나머지 자리는 AI가 맡습니다.',
   (ui) => {
-    const pos = [Array(4).fill(-1), Array(4).fill(-1)],
+    // Two to four seats. Each seat starts from one arm of the cross (quarter turns from mine,
+    // clockwise: jade, gold, coral, blue); two seats sit opposite each other.
+    const seated = setting('ludo-seats', 2, [2, 3, 4]),
+      arms = seated === 2 ? [0, 2] : range(seated),
+      tones = ['jade', 'gold', 'coral', 'blue'],
+      pawnOf = (s) => ['jade', 'gold', 'red', 'blue'][arms[s]],
+      rivals = (p) => range(seated).filter((s) => s !== p),
+      // "상대" at a table for two, the seat's name with more.
+      who = (s) => (s ? (seated === 2 ? '상대' : seats[s]) : '나');
+    const pos = arms.map(() => Array(4).fill(-1)),
       safe = [0, 8, 13, 21, 26, 34, 39, 47];
-    const ring = (p, n) => (n + p * 26) % 52;
+    const ring = (p, n) => (n + arms[p] * 13) % 52;
     let die = 0,
       moved = null,
       rolledAt = 0,
@@ -46,11 +55,12 @@ register(
       const spot = ring(p, at);
       if (safe.includes(spot)) return 0;
       let risk = 0;
-      for (const o of pos[1 - p]) {
-        if (o < 0 || o >= 52) continue;
-        const d = (spot - ring(1 - p, o) + 52) % 52;
-        if (d >= 1 && d <= 6 && o + d < 52) risk += 1 / 6;
-      }
+      for (const r of rivals(p))
+        for (const o of pos[r]) {
+          if (o < 0 || o >= 52) continue;
+          const d = (spot - ring(r, o) + 52) % 52;
+          if (d >= 1 && d <= 6 && o + d < 52) risk += 1 / 6;
+        }
       return Math.min(1, risk);
     }
     // AI: how much it likes moving a pawn from n to dest. Easy: the furthest run. Normal: captures,
@@ -61,7 +71,7 @@ register(
       let v = (n < 0 ? 14 : dest - n) + (dest === 57 ? 40 : 0) + (dest >= 52 && n < 52 ? 12 : 0);
       if (dest < 52) {
         const spot = ring(p, dest);
-        const struck = pos[1 - p].filter((o) => o >= 0 && o < 52 && ring(1 - p, o) === spot);
+        const struck = rivals(p).flatMap((r) => pos[r].filter((o) => o >= 0 && o < 52 && ring(r, o) === spot));
         if (struck.length && !safe.includes(spot)) v += 35 + Math.max(...struck) * 0.4;
         if (safe.includes(spot)) v += 8;
       }
@@ -79,15 +89,16 @@ register(
       function advance(i, dest) {
         const d = die,
           n = pos[p][i],
-          rivals = pos[1 - p].slice();
+          before = pos.map((list) => list.slice());
         die = 0;
         pos[p][i] = dest;
         moved = { s: p, i };
         if (dest < 52 && !safe.includes(ring(p, dest)))
-          pos[1 - p] = pos[1 - p].map((o) =>
-            o >= 0 && o < 52 && ring(1 - p, o) === ring(p, dest) ? -1 : o,
-          );
-        const hit = rivals.flatMap((o, k) => (pos[1 - p][k] !== o ? [k] : []));
+          for (const r of rivals(p))
+            pos[r] = pos[r].map((o) => (o >= 0 && o < 52 && ring(r, o) === ring(p, dest) ? -1 : o));
+        // Every pawn sent home: { s: its seat, k: its number }.
+        const hit = rivals(p).flatMap((r) => before[r].flatMap((o, k) => (pos[r][k] !== o ? [{ s: r, k }] : []))),
+          mineHit = hit.filter((h) => !h.s);
         // Out of the yard with a pop, or square by square, a tap per square a little higher each time.
         const path = n < 0 ? [-1, 0] : range(dest - n + 1).map((k) => n + k),
           arrive = n < 0 ? 0.12 : (path.length - 1) * 0.07;
@@ -97,23 +108,29 @@ register(
         } else ui.seq('peg', path.length - 1, { step: 0.07, rise: 1, delay: 0.07 });
         if (hit.length) {
           ui.sfx('punch', { delay: arrive });
-          ui.buzz(p ? 'heavy' : 'capture');
+          ui.buzz(!p ? 'capture' : mineHit.length ? 'heavy' : null);
         } else if (dest === 57) {
           ui.sfx('chime', { delay: arrive });
           if (!p) ui.buzz('heavy');
         } else if (n >= 0 && dest < 52 && safe.includes(ring(p, dest))) ui.sfx('lock', { delay: arrive, gain: 0.5 });
         again = d === 6;
-        if (p) recap.push(d + ' → ' + (i + 1) + '번 말' + (n < 0 ? ' 출발' : dest === 57 ? ' 완주' : '') + (hit.length ? ', 내 말을 잡음' : ''));
+        if (p) recap.push((seated > 2 ? seats[p] + ' ' : '') + d + ' → ' + (i + 1) + '번 말' + (n < 0 ? ' 출발' : dest === 57 ? ' 완주' : '') + (mineHit.length ? ', 내 말을 잡음' : hit.length ? ', ' + seats[hit[0].s] + ' 말을 잡음' : ''));
         ui.hold(arrive * 1000 + (hit.length ? 300 : 80));
-        ui.paint(d === 6 ? p : 1 - p);
+        ui.paint(d === 6 ? p : (p + 1) % seated);
         const track = ui.board.querySelector('.ludo-board'),
           cell = (s, at, k) => track?.children[where(s, at, k)],
-          pawn = (s, at, k) => cell(s, at, k)?.querySelector(s ? '.red-pawn' : '.jade-pawn');
+          pawn = (s, at, k) => cell(s, at, k)?.querySelector('.' + pawnOf(s) + '-pawn');
         hop(pawn(p, dest, i), path.map((at) => centre(cell(p, at, i))), n < 0 ? 120 : 70);
-        for (const k of hit) slideIn(ui, pawn(1 - p, -1, k), centre(cell(p, dest, i)), arrive * 1000);
+        for (const h of hit) slideIn(ui, pawn(h.s, -1, h.k), centre(cell(p, dest, i)), arrive * 1000);
         if (hit.length) {
           ui.fx(cell(p, dest, i), 'capture', { delay: arrive * 1000, color: p ? '#ff6b4a' : undefined });
-          ui.status(p ? '내 ' + (hit[0] + 1) + '번 말이 잡혀 집으로 돌아갔어요' : '상대 말을 잡아 집으로 보냈어요!');
+          ui.status(
+            !p
+              ? '상대 말을 잡아 집으로 보냈어요!'
+              : mineHit.length
+                ? '내 ' + (mineHit[0].k + 1) + '번 말이 잡혀 집으로 돌아갔어요'
+                : seats[p] + '이 ' + seats[hit[0].s] + '의 말을 잡았어요',
+          );
         }
         if (dest === 57) {
           ui.fx(cell(p, dest, i), 'glow', { delay: arrive * 1000 });
@@ -121,11 +138,7 @@ register(
         }
         if (pos[p].every((v) => v === 57)) verdict(ui, p, '네 말이 모두 완주했어요');
       }
-      scoreParts(
-        ui,
-        '완주 나 ' + pos[0].filter((n) => n === 57).length,
-        '상대 ' + pos[1].filter((n) => n === 57).length,
-      );
+      scoreParts(ui, ...pos.map((list, s) => (s ? '' : '완주 ') + who(s) + ' ' + list.filter((n) => n === 57).length));
       const track = ui.grid(15, 'ludo-board'),
         cells = range(225).map(() => ({ cls: 'blank', text: '' }));
       const quadrant = (x, y, c) => {
@@ -160,25 +173,24 @@ register(
       }
       const route = range(4).flatMap((i) => quarter.map(([x, y]) => rotate(x, y, i)));
       route.forEach((i, k) => (cells[i] = { cls: 'road' + (k % 13 ? '' : ' start'), text: safe.includes(k) ? '★' : '' }));
-      cells[route[0]].cls += ' jade-start';
-      cells[route[26]].cls += ' coral-start';
+      for (const a of arms) cells[route[a * 13]].cls += ' ' + tones[a] + '-start';
       // The middle 3x3 is the shared home: four coloured triangles, one per arm.
       for (let dy = 0; dy < 3; dy++)
         for (let dx = 0; dx < 3; dx++)
           cells[(6 + dy) * 15 + 6 + dx] = { cls: 'centre', text: '', spot: dx * 50 + '% ' + dy * 50 + '%' };
       const where = (s, n, i) => {
-        const offset = s ? 2 : 0;
+        const offset = arms[s];
         return n < 0
           ? rotate(2 + (i % 2) * 2, 2 + Math.floor(i / 2) * 2, offset)
           : n < 52
             ? route[ring(s, n)]
             : rotate(1 + n - 52, 7, offset);
       };
-      [0, 1].forEach((s) => {
-        const offset = s ? 2 : 0;
+      range(seated).forEach((s) => {
+        const offset = arms[s];
         // The last step of the home column (j = 6) lies in the centre triangle.
         for (let j = 1; j < 6; j++)
-          cells[rotate(j, 7, offset)] = { cls: s ? 'coral' : 'jade', text: '' };
+          cells[rotate(j, 7, offset)] = { cls: tones[offset], text: '' };
         pos[s].forEach((n, i) => {
           const c = cells[where(s, n, i)];
           if (!c.pieces) c.pieces = [];
@@ -217,7 +229,7 @@ register(
             (moved && c.who?.some((w) => w.s === moved.s && w.i === moved.i) ? ' last-move' : ''),
           0,
           c.who
-            ? c.who.map((w) => (w.s ? '상대 ' : '내 ') + (w.i + 1) + '번 말').join(', ')
+            ? c.who.map((w) => (w.s ? who(w.s) + ' ' : '내 ') + (w.i + 1) + '번 말').join(', ')
             : c.dest
               ? c.dest.i + 1 + '번 말이 갈 칸'
               : undefined,
@@ -226,15 +238,15 @@ register(
         if (c.pieces) {
           cell.classList.add('ludo-men');
           // One full-size pawn per side; a stack shows its size, a single pawn its number.
-          for (const s of [0, 1]) {
+          for (const s of range(seated)) {
             const list = c.who.filter((w) => w.s === s);
             if (!list.length) continue;
-            const pawn = element('i', s ? 'red-pawn' : 'jade-pawn');
+            const pawn = element('i', pawnOf(s) + '-pawn');
             if (list.length > 1) pawn.dataset.stack = '×' + list.length;
             else if (!s) pawn.dataset.n = list[0].i + 1;
             cell.append(pawn);
           }
-          if (c.who.some((w) => w.s === 0) && c.who.some((w) => w.s === 1)) cell.classList.add('ludo-shared');
+          if (new Set(c.who.map((w) => w.s)).size > 1) cell.classList.add('ludo-shared');
         }
         if (go || ui.turn) return;
         const mine = own[0];
@@ -243,7 +255,7 @@ register(
           !c.pieces
             ? idle
             : !mine
-              ? '빨간 말은 AI의 말이에요. 초록 말을 움직이세요.'
+              ? (seated === 2 ? '빨간 말은' : '다른 색 말은') + ' AI의 말이에요. 초록 말을 움직이세요.'
               : !die
                 ? '먼저 주사위를 굴리세요.'
                 : mine.n === 57
@@ -269,7 +281,7 @@ register(
         if (!ui.turn)
           ui.status(
             recap.length
-              ? seats[1] + ': ' + recap.join(', ') + ' · 주사위를 굴리세요'
+              ? (seated === 2 ? seats[1] + ': ' : '') + recap.join(', ') + ' · 주사위를 굴리세요'
               : again
                 ? '6이 나와서 한 번 더 굴려요'
                 : '주사위를 굴리세요',
@@ -312,9 +324,9 @@ register(
           row,
           '',
           legal ? () => advance(i, dest) : null,
-          'pawn-pick ' + (p ? 'red' : 'jade') + (legal ? ' movable' : ''),
+          'pawn-pick ' + pawnOf(p) + (legal ? ' movable' : ''),
           legal ? liking(p, n, dest) : 0,
-          (p ? '상대 ' : '내 ') + (i + 1) + '번 말 · ' + now + next,
+          (p ? who(p) + ' ' : '내 ') + (i + 1) + '번 말 · ' + now + next,
         );
         pick.append(element('b', 'pick-no', String(i + 1)), element('span', 'pick-way', now + next));
         if (!legal && !ui.turn)
@@ -334,12 +346,12 @@ register(
           tray,
           '차례 넘기기',
           () => {
-            if (p) recap.push(die + ', 움직일 말 없음');
+            if (p) recap.push((seated > 2 ? seats[p] + ' ' : '') + die + ', 움직일 말 없음');
             die = 0;
             again = false;
             ui.sfx('miss', { gain: 0.45 });
             if (!p) ui.buzz('tap');
-            ui.paint(1 - p);
+            ui.paint((p + 1) % seated);
           },
           'primary',
         );
@@ -347,10 +359,11 @@ register(
       }
     };
   },
+  { options: [{ key: 'ludo-seats', label: '인원', list: [[2, '2인'], [3, '3인'], [4, '4인']], fallback: 2 }] },
 );
 register(
   14,
-  '주사위 눈으로 말을 옮기고, 상대 말 하나만 있는 지점에 착지하면 잡습니다. 잡힌 말을 먼저 복귀시켜야 합니다. 말 열다섯 개를 모두 홈에서 빼면 승리합니다.',
+  '주사위 눈으로 말을 옮기고, 상대 말 하나만 있는 지점에 착지하면 잡습니다. 잡힌 말을 먼저 복귀시켜야 합니다. 말 열다섯 개를 모두 홈에서 빼면 승리합니다. 규칙 창에서 3점·5점 매치를 고르면 더블링 큐브를 씁니다: 굴리기 전에 더블을 제안하고, 상대는 받거나(판돈 두 배, 큐브를 가져감) 포기합니다. 갬몬은 두 배, 백개몬은 세 배이고, 매치 포인트 직전 한 판(크로퍼드)은 더블이 없습니다.',
   (ui) => {
     const start = Array(24).fill(0);
     for (const [i, n] of [
@@ -362,11 +375,38 @@ register(
       start[i] = n;
       start[23 - i] = -n;
     }
-    let points = start,
+    let points = start.slice(),
       bar = [0, 0],
       off = [0, 0],
       dice = [],
       opening = true;
+    // Match play (규칙 창): first to `goal` points with the doubling cube; 1 is the single game,
+    // which knows no cube and no gammons.
+    const goal = setting('bg-match', 1, [1, 3, 5]),
+      match = goal > 1;
+    let tally = [0, 0],
+      cube = 1,
+      // Who may double next: -1 while the cube lies in the middle, else the seat that took it.
+      owner = -1,
+      // The seat that has offered a double and waits for the answer (-1: nobody).
+      offer = -1,
+      // The Crawford game: 0 not reached, 1 this game (no doubling), 2 played.
+      crawford = 0,
+      // A finished game of a match: { by, text }, until 다음 판 is pressed.
+      between = null,
+      games = 1;
+    // A double may be offered before the roll by the seat that has access to the cube, never in
+    // the Crawford game, and not when the doubler already wins the match at the cube as it stands.
+    const canDouble = (p) =>
+      match && !opening && !dice.length && offer < 0 && !between && crawford !== 1 && (owner < 0 || owner === p) && cube < 64 && tally[p] + cube < goal;
+    // What seat p's win is worth on the cube: a gammon (the loser bore off nothing) twice, a
+    // backgammon (and still has a checker on the bar or in the winner's home) three times.
+    function stake(p) {
+      const q = 1 - p,
+        s = q ? -1 : 1;
+      if (off[q]) return 1;
+      return bar[q] || points.some((v, i) => v * s > 0 && (p ? 23 - i : i) < 6) ? 3 : 2;
+    }
     function advances(b, captured, p, d) {
       const s = p ? -1 : 1,
         options = [],
@@ -461,8 +501,37 @@ register(
       }
       return v;
     }
+    // The cube, from the seat about to roll: its lead in percent of its own pip count (the roll
+    // is worth about four pips), and what each checker on the bar costs against the home board.
+    function edge(p) {
+      const mine = pipsOf(points, bar, p),
+        theirs = pipsOf(points, bar, 1 - p),
+        made = (q) => range(24).filter((i) => (q ? 23 - i : i) < 6 && points[i] * (q ? -1 : 1) >= 2).length;
+      return ((theirs - mine + 4) * 100) / Math.max(1, mine) + bar[1 - p] * (2 + made(p)) * 2 - bar[p] * (2 + made(1 - p)) * 2;
+    }
+    // [the lead at which the AI doubles, the lead up to which it still takes].
+    const cubeAt = { easy: [14, 22], normal: [10, 14], hard: [8, 12], hell: [8, 12] };
+    function wantsDouble(p) {
+      // After the Crawford game the trailer has nothing to lose: it doubles at once.
+      if (crawford === 2 && tally[1 - p] === goal - 1) return true;
+      const e = edge(p),
+        deep = ui.level === 'hard' || ui.level === 'hell';
+      // Too good: far ahead with a gammon in sight that the match still needs, it plays on.
+      if (deep && e > 40 && !off[1 - p] && tally[p] + cube * 2 <= goal) return false;
+      return e >= (cubeAt[ui.level] || cubeAt.normal)[0] + (owner === p ? 1 : 0);
+    }
+    // Seat q answers the other seat's double.
+    function takes(q) {
+      const d = 1 - q;
+      // Dropping would hand over the match.
+      if (tally[d] + cube >= goal) return true;
+      // The leader one point from the match after Crawford is doubled every game: it gives up less easily.
+      return edge(d) <= (cubeAt[ui.level] || cubeAt.normal)[1] + (crawford === 2 && tally[q] === goal - 1 ? 8 : 0);
+    }
     let cur = null;
     ui.choose(() => {
+      if (cur?.answer) return takes(1) ? cur.answer.take : cur.answer.drop;
+      if (cur?.double) return wantsDouble(1) ? cur.double : cur.roll;
       if (!dice.length || !cur?.moves.length || ui.level === 'easy') return null;
       const p = 1,
         allowed = cur.moves;
@@ -480,8 +549,22 @@ register(
       return best ? () => cur.play(best) : null;
     });
     // 무르기 steps back one checker at a time within my turn, until the AI throws its dice.
-    const keep = () => ({ points: points.slice(), bar: bar.slice(), off: off.slice(), dice: dice.slice(), rolled: rolled.slice(), trail: trail.slice(), trailBy, opening, opener });
+    const keep = () => ({
+      points: points.slice(), bar: bar.slice(), off: off.slice(), dice: dice.slice(), rolled: rolled.slice(), trail: trail.slice(), trailBy, opening, opener,
+      ...(match ? { m: { goal, tally: tally.slice(), cube, owner, offer, crawford, between, games } } : {}),
+    });
     const put = (s) => {
+      // A game saved before match play, or under another match length, is not this game.
+      if ((s.m?.goal || 1) !== goal) throw Error('saved under another match length');
+      if (match) {
+        tally = [s.m.tally[0] | 0, s.m.tally[1] | 0];
+        cube = [1, 2, 4, 8, 16, 32, 64].includes(s.m.cube) ? s.m.cube : 1;
+        owner = s.m.owner === 0 || s.m.owner === 1 ? s.m.owner : -1;
+        offer = s.m.offer === 0 || s.m.offer === 1 ? s.m.offer : -1;
+        crawford = [0, 1, 2].includes(s.m.crawford) ? s.m.crawford : 0;
+        between = s.m.between || null;
+        games = s.m.games || 1;
+      }
       points = s.points;
       bar = s.bar;
       off = s.off;
@@ -497,16 +580,59 @@ register(
     undoable();
     ui.save(keep);
     ui.restore(put);
-    return () => {
-      const p = ui.turn,
-        me = !ui.turn;
+    const showScore = () =>
       scoreParts(
         ui,
-        '완주 나 ' + off[0],
-        '상대 ' + off[1],
+        '완주 ' + (ui.duo ? seats[0] : '나') + ' ' + off[0],
+        (ui.duo ? seats[1] : '상대') + ' ' + off[1],
         '핍 ' + pipsOf(points, bar, 0) + ':' + pipsOf(points, bar, 1),
         ...(bar[0] || bar[1] ? ['바 ' + bar[0] + ':' + bar[1]] : []),
+        ...(match ? [goal + '점 매치 ' + tally[0] + ':' + tally[1] + (crawford === 1 ? ' · 크로퍼드' : ''), '큐브 ' + cube + (owner < 0 ? '' : ' ' + seats[owner])] : []),
       );
+    // A game of a match is over: seat p takes pts. The match ends at the goal; otherwise the
+    // final position stays on the table until 다음 판.
+    function endGame(p, pts, why) {
+      tally[p] += pts;
+      offer = -1;
+      const line = (pts > 1 ? pts + '점 · ' : '') + why + ' · ' + goal + '점 매치 ' + tally[0] + ':' + tally[1];
+      if (tally[p] >= goal) {
+        showScore();
+        return verdict(ui, p, line);
+      }
+      crawford = crawford === 1 ? 2 : crawford === 0 && tally[p] === goal - 1 ? 1 : crawford;
+      between = { by: p, text: seats[p] + ' +' + pts + '점 · ' + why };
+      dice = [];
+      rolled = [];
+      pick = null;
+      undoable();
+      ui.sfx('chime');
+      ui.paint(0);
+    }
+    function nextGame() {
+      points = start.slice();
+      bar = [0, 0];
+      off = [0, 0];
+      dice = [];
+      rolled = [];
+      trail = [];
+      trailBy = -1;
+      opening = true;
+      opener = '';
+      pick = null;
+      cube = 1;
+      owner = offer = -1;
+      between = null;
+      games++;
+      undoable();
+      ui.paint(0);
+    }
+    return () => {
+      const p = ui.turn,
+        // The seat to move is played by taps: mine, or either seat of 같은 기기 2인.
+        me = ui.mine,
+        duo = ui.duo,
+        mark = p ? -1 : 1;
+      showScore();
       let moves = [];
       if (dice.length) {
         const paths = sequences(points, bar, p, dice);
@@ -523,7 +649,7 @@ register(
         return k === 'bar' || k >= 12 ? list.at(-1) : list[0];
       };
       function play(m) {
-        if (!p) ui.checkpoint();
+        if (me) ui.checkpoint();
         const s = p ? -1 : 1,
           onBoard = m.to >= 0 && m.to <= 23,
           hit = onBoard && points[m.to] === -s,
@@ -543,7 +669,7 @@ register(
         if (hit) {
           ui.sfx('clack');
           ui.sfx('thock', { delay: 0.1 });
-          ui.buzz(p ? 'heavy' : 'capture');
+          ui.buzz(p && !duo ? 'heavy' : 'capture');
         } else if (!onBoard) ui.sfx('drop', { gain: 0.9 });
         else if (entering) {
           ui.sfx('glide', { gain: 0.55 });
@@ -558,11 +684,14 @@ register(
         slideIn(ui, to, from);
         if (hit) {
           const bench = [...ui.board.querySelectorAll('.bar-slot ' + (p ? '.light-chip' : '.dark-chip'))].at(-1);
-          ui.fx(to?.parentElement, 'capture', { delay: 60, color: p ? '#ff6b4a' : undefined });
+          ui.fx(to?.parentElement, 'capture', { delay: 60, color: p && !duo ? '#ff6b4a' : undefined });
           slideIn(ui, bench, struck, 90);
         }
         if (!onBoard) ui.fx(document.querySelectorAll('#score .score-part')[p], 'bump');
-        if (off[p] === 15) verdict(ui, p, '열다섯 개를 모두 빼냈어요');
+        if (off[p] === 15 && match) {
+          const k = stake(p);
+          endGame(p, cube * k, ['열다섯 개를 모두 빼냈어요', '갬몬 ×2', '백개몬 ×3'][k - 1]);
+        } else if (off[p] === 15) verdict(ui, p, '열다섯 개를 모두 빼냈어요');
       }
       cur = { moves, play };
       const fromKey = (m) => (m.from < 0 || m.from > 23 ? 'bar' : m.from),
@@ -589,7 +718,7 @@ register(
         (pick === k ? ' selected' : sources.has(k) ? ' movable' : '') +
         (targets.has(k) && (k !== 'off' || s === p) ? ' target' : '') +
         (arrived(k) ? ' last-move moved-to' : left(k) ? ' moved-from' : '') +
-        (trailBy === 1 ? ' by-ai' : '');
+        (trailBy === 1 && !duo ? ' by-ai' : '');
       const reason = (k, own) =>
         !dice.length
           ? '먼저 주사위를 굴리세요.'
@@ -601,7 +730,7 @@ register(
                 ? '이 말은 남은 눈(' + dice.join(', ') + ')으로 움직일 수 없어요.'
                 : pick !== null
                   ? '그 지점으로는 갈 수 없어요. 표시된 지점을 고르세요.'
-                  : '흰 말이 있는 지점을 먼저 고르세요.';
+                  : (p ? '검은' : '흰') + ' 말이 있는 지점을 먼저 고르세요.';
       const grid = ui.grid(12, 'backgammon');
       // `outer` is the end of the stack toward the middle of the board: the checker on top.
       const chips = (el, n, light, outer = 'end', mark = false, ghost = false) => {
@@ -631,7 +760,7 @@ register(
         el.dataset.place = i + 1;
         el.style.gridArea = (slot < 12 ? 1 : 2) + ' / ' + ((slot % 12) + 1 + (slot % 12 >= 6));
         chips(el, n, points[i] > 0, slot < 12 ? 'end' : 'start', arrived(i), left(i));
-        if (me && !act) ui.why(el, reason(i, points[i] > 0));
+        if (me && !act) ui.why(el, reason(i, points[i] * mark > 0));
       });
       // The bar holds hit checkers between the two halves of the board.
       const barSlot = ui.button(
@@ -645,10 +774,10 @@ register(
       chips(barSlot, bar[1], false);
       chips(barSlot, bar[0], true);
       if (me && !sources.has('bar'))
-        ui.why(barSlot, bar[0] ? reason('bar', true) : '바에 내 말이 없어요.');
+        ui.why(barSlot, bar[p] ? reason('bar', true) : duo ? '바에 ' + seats[p] + ' 말이 없어요.' : '바에 내 말이 없어요.');
       // Bear-off trays at the right edge: the AI's at the top, mine at the bottom (my home side).
       for (const s of [1, 0]) {
-        const open = me && s === 0 && targets.has('off');
+        const open = me && s === p && targets.has('off');
         const tray = ui.button(
           grid,
           '',
@@ -658,12 +787,12 @@ register(
             (open ? ' target' : '') +
             (trailBy === s && arrived('off') ? ' last-move moved-to' : ''),
           0,
-          (s ? '상대' : '나') + ' 완주 ' + off[s],
+          (duo ? seats[s] : s ? '상대' : '나') + ' 완주 ' + off[s],
         );
         tray.dataset.count = off[s];
         for (let k = 0; k < off[s]; k++) tray.append(element('i', s ? 'dark-slab' : 'light-slab'));
-        if (me && !open && s === 0)
-          ui.why(tray, '모든 말이 홈(1~6번)에 모여야 완주시킬 수 있어요.');
+        if (me && !open && s === p)
+          ui.why(tray, '모든 말이 홈(' + (p ? '19~24' : '1~6') + '번)에 모여야 완주시킬 수 있어요.');
       }
       snapTaps(grid, (el) => el.matches('.point, .bar-slot') && !!el.querySelector('i:not(.ghost-chip)'));
       const tray = ui.row();
@@ -679,17 +808,48 @@ register(
       const row = ui.row();
       row.classList.add('move-list');
       const recap =
-        trailBy === 1 && trail.length
-          ? seats[1] + ': ' + trail.map((t) => spot(t.from) + '→' + spot(t.to)).join(', ') + ' · '
+        trailBy === (duo ? 1 - p : 1) && trail.length
+          ? seats[trailBy] + ': ' + trail.map((t) => spot(t.from) + '→' + spot(t.to)).join(', ') + ' · '
           : '';
+      // The doubling cube lies beside the dice: in the middle, or turned toward the seat that owns it.
+      if (match) {
+        const die = ui.button(tray, String(cube === 1 ? 64 : cube), null, 'bg-cube' + (owner < 0 ? ' centre' : owner ? ' theirs' : ' mine') + (offer >= 0 ? ' offered' : ''), 0, '더블링 큐브 ' + cube + (owner < 0 ? ' · 가운데' : ' · ' + seats[owner]));
+        die.dataset.cube = cube;
+        ui.why(die, crawford === 1 ? '크로퍼드 판이에요. 이번 판에는 더블할 수 없어요.' : owner < 0 ? '큐브는 가운데에 있어요. 굴리기 전에 누구나 더블을 제안할 수 있어요.' : '큐브는 ' + seats[owner] + ' 쪽에 있어요. ' + seats[owner] + '만 다시 더블할 수 있어요.');
+      }
+      if (between) {
+        ui.status(between.text + ' · 매치 ' + tally[0] + ':' + tally[1] + (crawford === 1 ? ' · 다음 판은 크로퍼드(더블 없음)' : ''));
+        ui.button(tray, '다음 판', nextGame, 'primary');
+        return;
+      }
+      if (offer >= 0) {
+        // The other seat answers a double: take it at twice the stake, or give up the game as it stands.
+        ui.status(me ? seats[offer] + '의 더블 제안 · 받으면 ' + cube * 2 + '점 판, 포기하면 ' + cube + '점을 내줘요' : seats[p] + ' · 더블을 받을지 생각 중');
+        const answer = {
+          take: () => {
+            const back = offer;
+            cube *= 2;
+            owner = p;
+            offer = -1;
+            ui.sfx('clack');
+            ui.paint(back);
+            ui.status(seats[p] + ': 더블을 받았어요 · 큐브 ' + cube + ' · ' + (back && !duo ? seats[back] + ' 차례' : '주사위를 굴리세요'));
+          },
+          drop: () => {
+            const back = offer;
+            endGame(back, cube, seats[p] + '이(가) 더블을 포기했어요');
+          },
+        };
+        cur.answer = answer;
+        ui.button(tray, '받기 ×' + cube * 2, answer.take, 'primary bg-take');
+        ui.button(tray, '포기 −' + cube, answer.drop, 'primary bg-drop');
+        return;
+      }
       if (!dice.length) {
         // Word joiners keep "19→22," and "주사위를" whole, so the 2-line status breaks only at spaces.
         const glue = (t) => t.split(' ').map((w) => [...w].join('⁠')).join(' ');
-        if (me) ui.status(recap ? glue(recap + '주사위를 굴리세요') : '주사위를 굴리세요');
-        ui.button(
-          tray,
-          '주사위 굴리기',
-          () => {
+        if (me) ui.status(recap ? glue(recap + (duo ? seats[p] + ' ' : '') + '주사위를 굴리세요') : (duo ? seats[p] + ' · ' : '') + '주사위를 굴리세요');
+        const roll = () => {
             let a = 1 + random(6),
               b = 1 + random(6);
             if (trailBy === p) trail = [];
@@ -703,7 +863,7 @@ register(
               while (a === b) b = 1 + random(6);
               opening = false;
               dice = [a, b];
-              opener = '선공 굴림 나 ' + a + ' : AI ' + b + (a > b ? ' → 내가 먼저' : ' → AI 먼저');
+              opener = duo ? '선공 굴림 ' + seats[0] + ' ' + a + ' : ' + seats[1] + ' ' + b + ' → ' + seats[a > b ? 0 : 1] + ' 먼저' : '선공 굴림 나 ' + a + ' : AI ' + b + (a > b ? ' → 내가 먼저' : ' → AI 먼저');
             } else {
               dice = a === b ? [a, a, a, a] : [a, b];
               if (a === b) ui.sfx('pair', { delay: land / 1000 + 0.16, gain: 0.8 });
@@ -712,18 +872,28 @@ register(
             ui.hold(land + 150);
             ui.paint(first ? (a > b ? 0 : 1) : p);
             tumble(ui.board.querySelectorAll('.dice-tray .die'));
-          },
-          'primary',
-        );
+          };
+        ui.button(tray, '주사위 굴리기', roll, 'primary');
+        if (canDouble(p)) {
+          // Before the roll: offer to play on for twice the stake. The other seat answers.
+          const double = () => {
+            offer = p;
+            ui.sfx('clack');
+            ui.paint(1 - p);
+          };
+          ui.button(tray, '더블 ×' + cube * 2, double, 'primary bg-double', -1);
+          cur.roll = roll;
+          cur.double = double;
+        }
         return;
       }
       const eyes = (dice.length === 4 ? '더블! ' : '') + '눈 ' + dice.join(' ');
       ui.status(
         (opener ? opener + ' · ' : '') +
           (me
-            ? !moves.length
+            ? (duo ? seats[p] + ' · ' : '') + (!moves.length
               ? '움직일 말이 없어요 · ' + eyes
-              : (pick === null ? '말을 고르세요' : '갈 곳을 고르세요') + ' · ' + eyes
+              : (pick === null ? '말을 고르세요' : '갈 곳을 고르세요') + ' · ' + eyes)
             : seats[p] + ' · ' + eyes),
       );
       // Every legal move as a one-tap chip, too: the tap equivalent of the two-step board move.
@@ -752,7 +922,7 @@ register(
             pick = null;
             opener = '';
             ui.sfx('miss', { gain: 0.45 });
-            if (!p) ui.buzz('tap');
+            if (me) ui.buzz('tap');
             ui.paint(1 - p);
           },
           'primary',
@@ -761,4 +931,5 @@ register(
       }
     };
   },
+  { options: [{ key: 'bg-match', label: '매치', list: [[1, '단판'], [3, '3점'], [5, '5점']], fallback: 1 }] },
 );

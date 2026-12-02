@@ -192,3 +192,5 @@ header button,header a{flex:none}
 .cards .playing.legal{box-shadow:0 0 0 3px #ffcb70,2px 3px #967958,4px 10px 14px #081c1899;cursor:pointer}
 .cards .playing.lifted{transform:translateY(-12px);transition:transform .14s ease-out}
 @media(prefers-reduced-motion:reduce){.bet-rail .bet-chip,.cards .playing.lifted{transition:none}}
+.ring.r5{background:#6d5a8c}
+.board.g45 .cell.box1{filter:brightness(.92)}.board.g45 .cell.box1.fixed{filter:brightness(.79)}

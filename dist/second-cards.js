@@ -1,8 +1,11 @@
-import {range,pick,shuffle,action,scored} from './second-catalog.js';
-import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js';
+import {range,pick,shuffle,action,scored} from './second-catalog.js?v=replay-1';
+import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js?v=replay-1';
+import {puzzleRandom as rnd} from './second-challenge.js?v=replay-1';
 const accuracy=s=>({Easy:.28,Medium:.75,Hard:.91,Hell:.99}[s.level]??.75);
 const tileColour=n=>n%2?'백':'흑';
-const card=()=>1+Math.floor(Math.random()*10);
+const card=s=>1+Math.floor(rnd(s)*10);
+// Forehead poker: how often the opponent opens the betting while my card (the only one it sees) is high.
+const bluff=s=>({Easy:.05,Medium:.15,Hard:.25,Hell:.33}[s.level]??.15);
 const bestPair=h=>(h[0]===h[1]?1000:0)+Math.max(...h)*11+Math.min(...h);
 const ops=['+','−','×'];
 const calc=(a,o,b)=>o==='+'?a+b:o==='−'?a-b:a*b;
@@ -12,19 +15,21 @@ const bingoLines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6
 const platforms=['황동','은','흑철'];
 export function setupCards(s){
  s.round=1;s.score=[10,10];s.phase='choose';s.carry=0;
- if(s.id>=9){s.score=[0,0];s.hands=[range(9),range(9)];s.prizes=shuffle(range(9).map(i=>s.id===14?i-4:i+1));}
+ if(s.id>=9){s.score=[0,0];s.hands=[range(9),range(9)];s.prizes=shuffle(range(9).map(i=>s.id===14?i-4:i+1),()=>rnd(s));}
  if(s.id===11)s.fields=Array(9).fill(-1);
  if(s.id===13){s.hands=[range(7),range(7)];s.stacks=[[],[],[]];}
  deal(s);
 }
 function deal(s){
- s.phase='choose';s.cards=range(4).map(card);s.target=4+Math.floor(Math.random()*18);s.common=card();s.side=Math.random()<.5?0:1;
- if(s.id===4){s.faceRules=true;s.showBack=false;s.faceChoice=null;for(let i=0;i<2;i++)s.cards[i+2]=2*Math.floor(Math.random()*5)+(s.cards[i]%2?2:1);}
- if(s.id===7)s.cpuLow=Math.random()<accuracy(s)?s.cards[1]<5.5:Math.random()<.5;
+ s.phase='choose';s.cards=range(4).map(()=>card(s));s.target=4+Math.floor(rnd(s)*18);s.common=card(s);s.side=rnd(s)<.5?0:1;
+ if(s.id===3){// It bets first on a low card it can see, and now and then on a high one.
+ const seen=s.cards[0],sharp=rnd(s)<accuracy(s);s.cpuBet=rnd(s)<(!sharp?.3:seen<=4?.85:seen>=8?bluff(s):.2);if(s.cpuBet)s.note='상대가 먼저 걸었습니다 · 콜 3칩 · 레이즈 4칩';}
+ if(s.id===4){s.faceRules=true;s.showBack=false;s.faceChoice=null;for(let i=0;i<2;i++)s.cards[i+2]=2*Math.floor(rnd(s)*5)+(s.cards[i]%2?2:1);}
+ if(s.id===7)s.cpuLow=rnd(s)<accuracy(s)?s.cards[1]<5.5:rnd(s)<.5;
  if(s.id===5||s.id===6)dealDuel(s);
  if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
- if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:Math.random()*(1-accuracy(s))*12+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
- if(s.id===9){s.leader??=Math.random()<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1]);}}
+ if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:rnd(s)*(1-accuracy(s))*12+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
+ if(s.id===9){s.leader??=rnd(s)<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1],()=>rnd(s));}}
 }
 export function cardScene(s){
  if(s.memory||s.equation)return duelScene(s);
@@ -52,14 +57,14 @@ export function cardMoves(s){
  return labels.map((name,i)=>action(i,name));
 }
 export function playCards(s,m){
- if(s.phase==='reveal'){if(s.round===rounds(s.id)){scored(s);return;}s.round++;deal(s);s.note='';return;}
+ if(s.phase==='reveal'){if(s.round===rounds(s.id)){scored(s);return;}s.round++;s.note='';deal(s);return;}
  if(s.phase==='memorize'){s.phase='choose';return;}
  if(s.memory||s.equation){playDuel(s,m.key);return;}
  const id=s.id,v=Number(m.key);let [a,b,c,d]=s.cards;let delta=0,detail='';
  if(id===4&&s.faceRules){
  if(s.faceChoice==null){s.faceChoice=v;return;}
- const theirBack=Math.random()<accuracy(s)?d>b:Math.random()<.5,other=theirBack?d:b,mine=s.faceChoice===2?Math.min(a,c):s.faceChoice===0?a:c;
- const fold=v===2&&other<a&&Math.random()<.7;s.showBack=!!(theirBack&&v!==0&&!fold);
+ const theirBack=rnd(s)<accuracy(s)?d>b:rnd(s)<.5,other=theirBack?d:b,mine=s.faceChoice===2?Math.min(a,c):s.faceChoice===0?a:c;
+ const fold=v===2&&other<a&&rnd(s)<.7;s.showBack=!!(theirBack&&v!==0&&!fold);
  delta=v===0?-1:fold?1:(s.faceChoice===2?(mine>other?1:-1):Math.sign(mine-other))*(s.faceChoice===2?4:v===2?3:2);
  detail=v===0?'내 포기':fold?'상대 포기':['앞면','뒷면','양면'][s.faceChoice]+' '+mine+' 대 상대 '+(theirBack?'뒷면 ':'앞면 ')+other;
  s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;s.phase='reveal';return;
@@ -73,7 +78,7 @@ export function playCards(s,m){
  const cpu=s.hands[1],prize=s.prize;
  const contested=id===11?bingoLines.filter(line=>line.includes(prize-1)):[];const completesLine=contested.some(line=>[0,1].some(seat=>line.filter(i=>s.fields[i]===seat).length===2));
  if(s.cpuBid===undefined){const weight=id===9?(v%2?.6:.45):id===11?(completesLine ? .99 : contested.filter(line=>!line.some(i=>s.fields[i]===0)).length*.16+.18):Math.min(.95,Math.abs(prize+(id===12?s.carry:0))/10);
- const ordered=cpu.slice().sort((a,b)=>a-b);s.cpuBid=Math.random()>accuracy(s)?pick(cpu):ordered[Math.min(cpu.length-1,Math.floor(weight*cpu.length))];}
+ const ordered=cpu.slice().sort((a,b)=>a-b);s.cpuBid=rnd(s)>accuracy(s)?pick(cpu,()=>rnd(s)):ordered[Math.min(cpu.length-1,Math.floor(weight*cpu.length))];}
  const ai=s.cpuBid;s.bid=v;s.hands[0]=s.hands[0].filter(x=>x!==v);s.hands[1]=cpu.filter(x=>x!==ai);
  if(id===11){if(ai!==v)s.fields[s.prize-1]=Number(ai>v);s.score=[0,1].map(p=>s.fields.filter(v=>v===p).length+10*bingoLines.filter(line=>line.every(k=>s.fields[k]===p)).length);
  s.note=s.prize+'번 칸 · 내 입찰 '+(v+1)+' / 상대 '+(ai+1)+(ai===v?' · 유찰':v>ai?' · 내 낙찰':' · 상대 낙찰');s.phase='reveal';return;}
@@ -87,11 +92,13 @@ export function playCards(s,m){
  if(id<=5){const me=id===3?a:id===4?a+c:s.side?a:b,them=id===3?b:id===4?b+d:s.side?b:a;
  const cpuEstimate=id===3?5.5-a:id===4?d-a:them-me;
  // The opponent sees our front and its own reverse in double-sided play.
- const fold=v===2&&cpuEstimate<-2&&Math.random()<accuracy(s);
- delta=v===0?-1:fold?1:Math.sign(me-them)*(v===2?3:2);detail=v===0?'내 포기':fold?'상대 포기':me+' 대 '+them;
- }else if(id===6){const best=operations(b,s.common,s.target);const ai=Math.random()<.8?best[0][0]:pick(ops);const mine=calc(a,ops[v],s.common),theirs=calc(b,ai,s.common);delta=Math.sign(Math.abs(theirs-s.target)-Math.abs(mine-s.target))*2;detail=mine+' 대 '+theirs+' · 목표 '+s.target;
+ const fold=v===2&&cpuEstimate<-2&&rnd(s)<accuracy(s);
+ // When the opponent opened, the pot is already raised: a call plays for 3 and a re-raise for 4.
+ const opened=id===3&&s.cpuBet?1:0;
+ delta=v===0?-1:fold?1+opened:Math.sign(me-them)*((v===2?3:2)+opened);detail=v===0?(opened?'상대 선베팅 · ':'')+'내 포기':fold?'상대 포기':(opened?'상대 선베팅 · ':'')+me+' 대 '+them;
+ }else if(id===6){const best=operations(b,s.common,s.target);const ai=rnd(s)<accuracy(s)?best[0][0]:pick(ops,()=>rnd(s));const mine=calc(a,ops[v],s.common),theirs=calc(b,ai,s.common);delta=Math.sign(Math.abs(theirs-s.target)-Math.abs(mine-s.target))*2;detail=mine+' 대 '+theirs+' · 목표 '+s.target;
  }else if(id===7){const own=Math.sign(a-b)*(v?-1:1),cpu=Math.sign(b-a)*(s.cpuLow?-1:1);delta=Math.sign(own-cpu)*2;detail='합계 '+(a+s.common)+' 대 '+(b+s.common)+' · 상대 선언 '+(s.cpuLow?'낮다':'높다');
- }else {if(v===1)s.cards[0]=a=card();if(v===2)s.cards[2]=c=card();if(b!==d&&Math.random()<accuracy(s)){if(b<d)s.cards[1]=b=card();else s.cards[3]=d=card();}delta=Math.sign(bestPair([a,c])-bestPair([b,d]))*2;detail='나 '+a+'·'+c+' / 상대 '+b+'·'+d;}
+ }else {if(v===1)s.cards[0]=a=card(s);if(v===2)s.cards[2]=c=card(s);if(b!==d&&rnd(s)<accuracy(s)){if(b<d)s.cards[1]=b=card(s);else s.cards[3]=d=card(s);}delta=Math.sign(bestPair([a,c])-bestPair([b,d]))*2;detail='나 '+a+'·'+c+' / 상대 '+b+'·'+d;}
  s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;
  }
  s.phase='reveal';

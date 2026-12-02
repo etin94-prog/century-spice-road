@@ -1,15 +1,19 @@
-import {duelInstruction} from './second-poker-duels.js';
-import {wallInfluence} from './second-strategy.js';
-import {catalog,range,pick} from './second-catalog.js';
-import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js';
-import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js';
-import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js';
+import {duelInstruction} from './second-poker-duels.js?v=replay-1';
+import {wallInfluence} from './second-strategy.js?v=replay-1';
+import {solved,perfect} from './second-solve.js?v=replay-1';
+import {catalog,range,pick} from './second-catalog.js?v=replay-1';
+import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js?v=replay-1';
+import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=replay-1';
+import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=replay-1';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;
-export function newGame(id,seed,level="Medium"){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&id>=33)s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
+export function newGame(id,seed,level="Medium"){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&(id>=33||isCard(id)))s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
 export const legal=s=>s.end?[]:(isCard(s.id)?cardMoves:s.id>=33?puzzleMoves:boardMoves)(s);
 export function move(s,m){(isCard(s.id)?playCards:s.id>=33?playPuzzle:playBoard)(s,m);}
-export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
+export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];
+ // Solved games: the top two levels play the proven move whenever the search finishes.
+ if((level==="Hard"||level==="Hell")&&solved(s.id)){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
+ const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
  const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>b.m.rank-a.m.rank||b.noise-a.noise).slice(0,level==="Hell"?28:level==="Hard"?18:s.id===32?5:12);
  const utility=(state,player)=>state.end==='무승부'?0:(state.end==='승리')===(player===0)?100:-100;
  let best=-Infinity,choice=candidates[0].m;
@@ -34,10 +38,10 @@ export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.rando
  return choice;}
 export function faces(s){const id=s.id;if(id<=2)return range(49).map(i=>{let p=s.units.findIndex(u=>u.includes(i));return {text:p<0?'':(id===2&&s.units[p].indexOf(i)>=2?'■':'●'),cls:wallStyle(s,i)+(p<0?'':' side'+p)};});
  if(id===36)return s.rods.map(r=>({text:r.join(' · ')||'│',cls:'rod'}));
- return (s.b||[]).map((v,i)=>({text:id>=33?puzzleFace(s,i):v,cls:(id===43?'set'+Math.floor(v/9):id===30?'side'+s.owners[i]:id>=33?'':v==='●'?'side0':v==='◆'?'side1':'')+(s.fixed?.includes(i)?' fixed':'')+(id===27?' sub'+Math.floor(i/9):'')}));
+ return (s.b||[]).map((v,i)=>({text:id>=33?puzzleFace(s,i):v,cls:(id===43?'set'+Math.floor(v/9):id===30?'side'+s.owners[i]:id>=33?'':v==='●'?'side0':v==='◆'?'side1':'')+(s.fixed?.includes(i)?' fixed':'')+(id===45?' box'+(((i/s.n|0)>>1)+(i%s.n/(s.n===6?3:2)|0))%2:'')+(id===27?' sub'+Math.floor(i/9):'')}));
 }
 export function instruction(s,depth){
- if(s.end)return s.end;if((s.memory||s.equation)&&s.phase!=="reveal")return duelInstruction(s);if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===4&&s.faceRules&&s.faceChoice==null?'승부할 카드 면을 고르세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':'포기하거나 승부를 거세요';
+ if(s.end)return s.end;if((s.memory||s.equation)&&s.phase!=="reveal")return duelInstruction(s);if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===4&&s.faceRules&&s.faceChoice==null?'승부할 카드 면을 고르세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':s.id===3&&s.cpuBet?'상대가 먼저 걸었습니다 · 받거나 포기하세요':'포기하거나 승부를 거세요';
  if(s.id<=2)return s.setup<4?'빈칸에 말을 배치하세요':['움직일 말을 고르세요','도착 칸을 고르세요','세울 벽의 방향을 고르세요'][depth];
  if(s.id===32)return ['이동할 말을 고르세요','도착 칸을 고르세요','화살을 놓을 칸을 고르세요'][depth];
  if(s.id===43)return (depth+1)+'번째 타일을 고르세요';
@@ -50,7 +54,7 @@ export function instruction(s,depth){
   26:depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 만드세요',27:'끝내지 않을 판을 고르세요',28:'연속 세 돌을 만드세요',
   29:depth?'S 또는 O를 고르세요':'SOS를 만들 칸을 고르세요',30:'칠할 선을 고르세요',31:depth?'도착 칸을 고르세요':'전진할 폰을 고르세요',
   33:'기사의 다음 착지점을 고르세요',34:depth?'뛰어넘어 착지하세요':'뛰어넘을 말을 고르세요',35:'빈칸 옆 타일을 미세요',
-  36:depth?'받을 기둥을 고르세요':'옮길 원판의 기둥을 고르세요',37:'앞으로 건널 개구리를 고르세요',38:'5L 통에 4L를 만드세요',
+  36:depth?'받을 기둥을 고르세요':'옮길 원판의 기둥을 고르세요',37:'앞으로 건널 개구리를 고르세요',38:s.jug?'어느 통이든 정확히 '+s.goal+'L를 담으세요':'5L 통에 4L를 만드세요',
   39:'함께 건널 짐을 고르세요',40:'모든 불빛을 끄세요',41:'흡수할 이웃 색을 고르세요',42:'붙어 있는 같은 색을 고르세요',
   44:s.phase==='show'?'수열을 기억하세요':'기억한 순서로 눌러주세요',46:'단서를 보고 칸을 칠하세요',47:'동전을 놓고 무게를 비교하세요'};
  return prompts[s.id]||(depth?'칸에 넣을 숫자를 고르세요':'채울 칸을 고르세요');

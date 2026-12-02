@@ -3,7 +3,7 @@ import { games, counts, state, ai } from "../dist/salon-core.mjs";
 import { tiles } from "../dist/salon-tiles.mjs";
 import { market } from "../dist/salon-market.mjs";
 import { cards } from "../dist/salon-cards.mjs";
-import { risk } from "../dist/salon-risk.mjs";
+import { risk, callSet } from "../dist/salon-risk.mjs";
 const engines = { ...tiles, ...market, ...cards, ...risk };
 for (const [id, , , , , n] of games) {
   for (let game = 0; game < 10; game++) {
@@ -85,4 +85,55 @@ function move(s, match) {
     "ascending to level three wins immediately",
   );
 }
-console.log("5 scoring and victory fixtures passed");
+{
+  // Pickomino: a matching rival tile may be stolen, or a lower grill tile taken instead.
+  const s = state("worms", 2);
+  risk.worms(s);
+  s.stacks = [[], [25]];
+  s.grill = s.grill.filter((x) => x !== 25);
+  s.held = [6, 6, 6, 5, 5];
+  s.roll = null;
+  const labels = risk.worms(s).moves.map((m) => m.label);
+  assert(labels.includes("상대 타일 25") && labels.includes("타일 24 받기"), labels.join());
+  move(s, (m) => m.label === "타일 24 받기");
+  assert.deepEqual(s.stacks, [[24], [25]]);
+}
+{
+  // Red7 with three seats: a seat that cannot lead is out and play goes on.
+  const s = state("red", 3);
+  market.red(s);
+  s.rule = 6;
+  s.pal = [[48], [40], [41]];
+  s.hand = [[47], [0], [1]];
+  s.p = 1;
+  const v = market.red(s);
+  assert.deepEqual(s.out, [1, 2], "two seats cannot beat red 7");
+  assert(s.done && s.values.join() === "1,0,0", "last seat standing wins");
+  assert(!v.moves.length);
+}
+{
+  // High Society: equal status goes to the seat with more money left.
+  const s = state("society", 3);
+  market.society(s);
+  s.own = [[5], [5], [9]];
+  s.hand = [[1, 2], [25], [1]];
+  s.green = 3;
+  s.deck = [11];
+  s.lot = 1;
+  s.bid = [[], [], []];
+  move(s, (m) => m.label === "패스");
+  move(s, (m) => m.label === "패스");
+  assert(s.done, "fourth green card ends the game");
+  assert(s.excluded[2] && s.tie[1] > s.tie[0], "least money is out; more money breaks the tie");
+}
+{
+  // Set as a race: the computer calls out of turn and the table returns to seat 0.
+  const s = state("set", 2);
+  s.live = true;
+  risk.set(s);
+  assert(callSet(s, 1));
+  move(s, (m) => m.label === "세트 가져가기");
+  assert.deepEqual([s.score, s.p, s.called], [[0, 1], 0, null]);
+  assert.equal(s.table.length, 12);
+}
+console.log("9 scoring and victory fixtures passed");

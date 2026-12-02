@@ -2,6 +2,7 @@ import {styleTable, surface, stylePiece, tableMotion} from "./salon-material.mjs
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
+import { callSet } from "./salon-risk.mjs";
 import {
   engines,
   start,
@@ -36,8 +37,9 @@ function present(label) {
 Object.assign(window, {
   salonRoom: {
     name,
-    counts: allowed,
-    max: Math.max(...allowed),
+    // Invitation rooms seat up to four; larger tables are for solo play against the computer.
+    counts: allowed.filter((n) => n > 1 && n <= 4),
+    max: Math.min(4, Math.max(...allowed)),
     prefix,
     close: () => document.getElementById("roomPanel").close(),
   },
@@ -87,7 +89,7 @@ const guides = [
   "네 주사위를 두 쌍으로 나눕니다. 한 턴에 최대 세 봉우리를 오릅니다. 캠프를 확보하기 전에 이동에 실패하면 그 턴의 전진을 잃습니다.",
   "정원의 빈칸에 놓거나 기존 숫자를 교체합니다. 빈칸을 건너뛰더라도 같은 줄과 열에서 숫자가 증가해야 합니다. 비공개로 뽑은 클로버는 버릴 수 있습니다.",
   "모두 한 장씩 고른 뒤 작은 카드부터 처리합니다. 내 숫자보다 작은 끝 카드 중 가장 가까운 줄에 붙입니다. 여섯 번째로 들어가면 앞의 다섯 장을 받습니다. 가장 낮으면 받을 줄을 직접 고릅니다.",
-  "신 능력이 없는 기본전입니다. 각자 두 일꾼을 놓고 한 일꾼을 이웃 칸으로 이동한 뒤 그 주변에 건축합니다. 한 층까지만 올라가며 돔은 통과할 수 없습니다.",
+  "기본전 또는 신의 능력 8종(아폴로·아르테미스·아테나·아틀라스·데메테르·헤파이스토스·미노타우로스·판) 가운데 골라 둡니다. 위로 올라 3층에 서면 승리합니다. 각자 두 일꾼을 놓고 한 일꾼을 이웃 칸으로 이동한 뒤 그 주변에 건축합니다. 한 층까지만 올라가며 돔은 통과할 수 없습니다.",
   "전반에는 부동산에 입찰하고 후반에는 동시에 건물을 골라 수표를 받습니다. 패스하면 가장 낮은 매물을 가져가며 입찰액 절반을 올림해 냅니다. 최종 낙찰자는 전액을 냅니다.",
   "카드와 쌓인 칩을 모두 가져오거나 칩 하나를 내고 넘깁니다. 칩이 없으면 받아야 합니다. 연속된 카드 묶음은 가장 낮은 수만 벌점입니다.",
   "같은 색 연속 숫자, 같은 숫자 셋, 같은 색, 연속 숫자, 단순 합 순으로 강합니다. 공개된 카드만으로 승리를 입증하면 먼저 선점할 수 있고 동률이면 먼저 완성한 쪽이 얻습니다. 연속 세 돌 또는 총 다섯 돌로 승리합니다.",
@@ -95,13 +97,13 @@ const guides = [
   "말에는 색·모양·높이·홈 네 속성이 있습니다. 상대에게 놓을 말을 건네고, 받은 사람은 빈칸에 놓습니다. 가로·세로·대각선 네 말이 한 가지 이상의 속성을 공유하면 승리합니다.",
   "입찰에 더한 지폐는 교체할 수 없습니다. 불명예 경매는 처음 패스한 사람이 카드를 가져가고 다른 참가자가 입찰액을 냅니다. 네 번째 녹색 카드가 나오면 최소 현금 보유자는 모두 탈락합니다.",
   "같은 수 또는 다음 수를 내고 6 다음에 라마, 라마 다음에 1을 냅니다. 중단하면 남은 서로 다른 숫자만큼 벌점을 받으며 라마는 10점입니다. 40점에 도달하면 종료합니다.",
-  "기본 단판입니다. 내 팔레트에 한 장 내거나, 중앙 규칙을 바꾸거나, 두 행동을 함께 합니다. 턴을 마칠 때 해당 조건에서 앞서야 합니다. 동률은 조건에 쓰인 가장 높은 카드로 비교합니다. 같은 숫자는 보라·남색·파랑·초록·노랑·주황·빨강 순으로 강합니다.",
-  "굴린 주사위 중 한 눈을 모두 확보합니다. 이미 고른 눈은 다시 고를 수 없습니다. 벌레는 5점으로 계산하며 적어도 하나 필요합니다. 상대 맨 위 타일과 정확히 같으면 빼앗을 수 있습니다.",
+  "2~4인 탈락전입니다. 내 팔레트에 한 장 내거나, 중앙 규칙을 바꾸거나, 두 행동을 함께 합니다. 턴을 마칠 때 해당 조건에서 남은 모두를 앞서야 하고, 앞설 수 없으면 탈락합니다. 마지막까지 남으면 승리합니다. 동률은 조건에 쓰인 가장 높은 카드로 비교합니다. 같은 숫자는 보라·남색·파랑·초록·노랑·주황·빨강 순으로 강합니다.",
+  "굴린 주사위 중 한 눈을 모두 확보합니다. 이미 고른 눈은 다시 고를 수 없습니다. 벌레는 5점으로 계산하며 적어도 하나 필요합니다. 상대 맨 위 타일과 정확히 같으면 빼앗거나, 대신 그릴의 낮은 타일을 받을 수 있습니다.",
   "두 상승 더미와 두 하강 더미를 함께 관리합니다. 턴마다 두 장 이상 내고 보충합니다. 덱이 소진되면 한 장만 내도 됩니다. 정확히 10 차이로 방향을 거슬러 놓을 수 있습니다.",
   "가장자리에서 중립 또는 내 큐브를 집어 같은 줄의 다른 끝에서 밀어 넣습니다. 상대와 동시에 다섯 개가 이어지면 상대가 이깁니다. 같은 국면 세 번은 무승부로 처리합니다.",
   "크기별 두 말씩 사용합니다. 손안의 말을 놓거나 내 맨 위 말을 옮깁니다. 작은 말은 어느 색이든 덮을 수 있습니다. 같은 국면 세 번은 무승부로 처리합니다.",
   "다섯 사원에 들어갑니다. 귀환자끼리 바닥의 보석을 나누고, 단독 귀환하면 유물을 회수합니다. 같은 위험이 두 번 나오면 남은 탐험가는 이번 가방을 잃습니다.",
-  "모바일 턴제 대결입니다. 개수·색·채움·모양을 각각 봤을 때 셋 모두 같거나 셋 모두 달라야 합니다. 맞히면 1점, 실패하면 −1점입니다. 세트가 없으면 세 장을 더 엽니다.",
+  "AI와 동시에 찾는 속도 대결입니다. 개수·색·채움·모양을 각각 봤을 때 셋 모두 같거나 셋 모두 달라야 합니다. 먼저 세 장을 고른 쪽이 1점, 틀리면 −1점입니다. 세트가 없으면 세 장이 자동으로 더 열립니다. AI 난이도가 높을수록 빨리 찾습니다. 친구 초대 방에서는 번갈아 찾습니다.",
 ];
 const bga = [
   "azul",
@@ -148,7 +150,7 @@ document.body.dataset.game = id;
 for (const n of counts[id] ?? [defaultN]) {
   const option = document.createElement("option");
   option.value = n;
-  option.textContent = n + "인 · AI " + (n - 1) + "명";
+  option.textContent = n > 1 ? n + "인 · AI " + (n - 1) + "명" : "혼자 하기";
   $("players").append(option);
 }
 $("players").value = s.n;
@@ -233,6 +235,38 @@ function decorate(node, label) {
     node.replaceChildren(symbols, element("small", "", ink + " · " + fill));
     node.setAttribute("aria-label", label);
   }
+  // Lost Cities expeditions are laid out as a run of cards with the score they stand at.
+  const route =
+    id === "lost" &&
+    node.classList.contains("piece") &&
+    /^(\S+) ((?:★|\d+)(?:·(?:★|\d+))*)$/.exec(label);
+  if (route) {
+    const marks = route[2].split("·"),
+      stars = marks.filter((m) => m === "★").length,
+      total = (marks.reduce((t, m) => t + (Number(m) || 0), 0) - 20) * (1 + stars) + (marks.length >= 8 ? 20 : 0),
+      run = element("span", "routeRun");
+    run.append(element("b", "routeSuit", route[1]));
+    for (const m of marks) run.append(element("i", "routeCard" + (m === "★" ? " wager" : ""), m));
+    run.append(element("em", "routeScore" + (total < 0 ? " debt" : ""), (total > 0 ? "+" : "") + total));
+    node.dataset.route = marks.length;
+    node.replaceChildren(run);
+    node.setAttribute("aria-label", present(label) + " · 현재 " + total + "점");
+  }
+  // Azul pattern lines are drawn as the board's staircase: one slot per tile, filled from the right.
+  const line = id === "azul" && /^(\d)단 (\S+) (\d)\/\d$/.exec(label);
+  if (line) {
+    const [, size, mark, held] = line,
+      tone = /t(\d)/.exec(node.className)?.[1] ?? "7",
+      slots = element("span", "lineSlots");
+    slots.setAttribute("aria-hidden", "true");
+    for (let k = Number(size); k >= 1; k--) {
+      const filled = k <= Number(held);
+      slots.append(element("i", "lineSlot" + (filled ? " full t" + tone : ""), filled ? mark : ""));
+    }
+    node.dataset.line = size;
+    node.replaceChildren(slots);
+    node.setAttribute("aria-label", present(label));
+  }
   if (id === "quarto" && /^(원|각)·/.test(label)) {
     const [shape, shade, height, hole] = label.split("·"),
       piece = element("i", "pawnModel");
@@ -290,7 +324,12 @@ function results() {
       element(
         "div",
         "boardgroup",
-        pawn(i) + " · " + x + "점" + (s.excluded?.[i] ? " · 탈락" : ""),
+        pawn(i) +
+          " · " +
+          x +
+          "점" +
+          (s.excluded?.[i] ? " · 탈락" : "") +
+          (s.detail?.[i] ? String.fromCharCode(10) + s.detail[i] : ""),
       ),
     ),
   );
@@ -312,8 +351,30 @@ function results() {
   }
   save();
 }
+// Set is a race in solo play: the computer calls its set after a pace set by the level.
+let raceTimer, raceKey, raceAt;
+function race() {
+  clearTimeout(raceTimer);
+  if (id !== "set" || inviteId || s.done || s.called) {
+    if (s.done) raceKey = null;
+    return;
+  }
+  const table = s.table.join();
+  if (table !== raceKey) {
+    raceKey = table;
+    const [lo, hi] = { Easy: [28, 48], Medium: [15, 26], Hard: [8, 14], Hell: [4, 7] }[soloLevel.value] ?? [15, 26];
+    raceAt = Date.now() + 1000 * (lo + Math.random() * (hi - lo));
+  }
+  raceTimer = setTimeout(() => {
+    if (!callSet(s, 1)) return;
+    s.log.push("AI 1 · 세트!");
+    cardAudio.cue("pair", { pan: 0.25 });
+    render();
+  }, Math.max(0, raceAt - Date.now()));
+}
 function render() {
   clearTimeout(timer);
+  if (id === "set" && !inviteId) s.live = true;
   if (inviteId) {
     if (!online?.ready) return;
     s = g.board;
@@ -325,6 +386,7 @@ function render() {
   }
   const observing = s.p !== seat() || Boolean(inviteId && !myTurn());
   const v = s.done ? null : engines[id](s);
+  race();
   document.body.dataset.observing = String(observing);
   save();
   $("round").textContent = [
@@ -358,8 +420,9 @@ function render() {
     results();
     return;
   }
-  $("turn").textContent = present(pawn(s.p)) + "의 차례";
-  $("prompt").textContent = observing
+  $("turn").textContent =
+    s.live && !s.called ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
+  $("prompt").textContent = observing && !s.called
     ? "상대가 수를 고르고 있습니다."
     : v.prompt;
   const groups = Object.groupBy
@@ -438,6 +501,7 @@ function render() {
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
     box.append(element("h3", "", g.label));
     box.dataset.label = g.label;
+    if (g.label.startsWith(pawn(seat()) + " ·")) box.dataset.mine = "";
     const area = surface(id, g.label, g.cols);
     box.dataset.surface = area;
     const row = element("div", g.cols ? "grid" : "row");

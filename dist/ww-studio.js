@@ -10,24 +10,16 @@ export function ball(x, y, r, color, extra = {}) {
 }
 export function disc(g, o) {
   const { x, y, r, color } = o;
-  g.save();
-  g.shadowColor = '#06191899';
-  g.shadowBlur = r * 0.45;
-  g.shadowOffsetY = r * 0.35;
-  const fill = g.createRadialGradient(x - r * 0.35, y - r * 0.45, 0, x, y, r);
-  fill.addColorStop(0, '#fff9dd');
-  fill.addColorStop(0.3, color);
-  fill.addColorStop(0.72, color);
-  fill.addColorStop(1, '#233031');
-  g.fillStyle = fill;
+  shadow(g, x + r * 0.16, y + r * 0.4, r * 1.2, r * 0.85, 0.42);
+  g.fillStyle = color;
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fill();
-  g.shadowColor = 'transparent';
-  g.strokeStyle = '#081a254d';
-  g.lineWidth = 1;
-  g.stroke();
-  g.restore();
+  if (!sphere(g, x, y, r, o.turn || 0)) {
+    g.strokeStyle = '#081a254d';
+    g.lineWidth = 1;
+    g.stroke();
+  }
 }
 export function line(g, x, y, xx, yy, color, width = 2) {
   g.strokeStyle = color;
@@ -56,14 +48,320 @@ export function label(g, str, x, y, size = 15, color = '#fff8dd') {
   g.fillText(str, x, y);
 }
 export function surface(g, light, dark, grain = false) {
-  const shade = g.createLinearGradient(0, 0, 600, 360);
-  shade.addColorStop(0, light);
-  shade.addColorStop(1, dark);
-  g.fillStyle = shade;
+  g.fillStyle = gradient(g, 'surface' + light + dark, () => {
+    const shade = g.createLinearGradient(0, 0, 600, 360);
+    shade.addColorStop(0, light);
+    shade.addColorStop(1, dark);
+    return shade;
+  });
   g.fillRect(0, 0, W, H);
   const texture = surfaces[g.canvas?.dataset?.game];
   if (texture) material(g, texture, 0.59);
   else if (grain) for (let x = 0; x < 600; x += 24) line(g, x, 0, x - 25, H, '#fff2ca20', 1);
+}
+/* ---------------------------------------------------------------------------------------------
+   Lighting and material kit shared by the sport tables. Everything here is drawn by code and
+   cached: sprites and tiles are painted once into offscreen bitmaps (deterministic, no
+   Math.random), so a frame only stamps them. Light comes from the upper left.
+   The helpers never call arc(): the arcade QA reads ball positions from the tables' own arcs.
+   --------------------------------------------------------------------------------------------- */
+export const kit = { painted: 0, reused: 0, sprites: 0 };
+const TAU = Math.PI * 2;
+// bitmap pixels per table unit of the table being drawn (the studio sets it every frame)
+let res = 1.5;
+function setRes(v) {
+  if (v > 0 && Number.isFinite(v)) res = v;
+}
+export function sheet(w, h) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  const c = document.createElement('canvas');
+  if (!c || typeof c.getContext !== 'function') return null;
+  c.width = w;
+  c.height = h;
+  return c;
+}
+// A generator for textures: the same seed paints the same grain every time.
+export function dice(seed = 1) {
+  let s = seed >>> 0 || 1;
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+// One gradient per context and key: coordinates that never change need no new gradient per frame.
+const gradients = new WeakMap();
+export function gradient(g, key, build) {
+  let own = gradients.get(g);
+  if (!own) gradients.set(g, (own = new Map()));
+  let fill = own.get(key);
+  if (!fill) {
+    fill = build();
+    if (fill) own.set(key, fill);
+  }
+  return fill;
+}
+const sprites = new Map();
+function keep(key, make) {
+  if (sprites.has(key)) return sprites.get(key);
+  const c = make();
+  if (sprites.size > 96) sprites.delete(sprites.keys().next().value);
+  sprites.set(key, c);
+  if (c) kit.sprites++;
+  return c;
+}
+const steps = [16, 24, 32, 48, 64, 96, 128, 192, 256];
+const bucket = (px) => steps.find((s) => s >= px) || 256;
+const oval = (g, x, y, rx, ry, turn = 0) => {
+  g.beginPath();
+  g.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), turn, 0, TAU);
+};
+// sphere(g, x, y, r, turn): shading for a ball or puck whose flat body is already painted:
+// a soft highlight, a specular dot, the dark side and a rim light. turn rotates the light for a
+// bitmap the page shows turned. Returns false when no sprite could be made.
+export function sphere(g, x, y, r, turn = 0) {
+  if (!(r > 0)) return true;
+  const px = bucket(2 * r * res),
+    c = keep('sphere' + px, () => {
+      const c = sheet(px, px),
+        q = c?.getContext('2d');
+      if (!q) return null;
+      const R = px / 2;
+      q.save();
+      oval(q, R, R, R, R);
+      q.clip();
+      const dark = q.createRadialGradient(R * 0.72, R * 0.62, R * 0.25, R, R, R * 1.02);
+      dark.addColorStop(0, 'rgba(6,14,18,0)');
+      dark.addColorStop(0.55, 'rgba(6,14,18,0.08)');
+      dark.addColorStop(0.86, 'rgba(6,14,18,0.42)');
+      dark.addColorStop(1, 'rgba(6,14,18,0.66)');
+      q.fillStyle = dark;
+      q.fillRect(0, 0, px, px);
+      const lit = q.createRadialGradient(R * 0.64, R * 0.56, 0, R * 0.64, R * 0.56, R * 0.95);
+      lit.addColorStop(0, 'rgba(255,255,255,0.5)');
+      lit.addColorStop(0.45, 'rgba(255,255,255,0.14)');
+      lit.addColorStop(1, 'rgba(255,255,255,0)');
+      q.fillStyle = lit;
+      q.fillRect(0, 0, px, px);
+      // rim light opposite the lamp
+      q.strokeStyle = 'rgba(255,255,255,0.2)';
+      q.lineWidth = Math.max(1, R * 0.09);
+      q.beginPath();
+      q.ellipse(R, R, R * 0.9, R * 0.9, 0, 0.25, 1.35);
+      q.stroke();
+      q.restore();
+      // specular dot
+      q.fillStyle = 'rgba(255,255,255,0.86)';
+      oval(q, R * 0.62, R * 0.5, R * 0.2, R * 0.12, -0.7);
+      q.fill();
+      // a hairline edge keeps a pale ball readable on a pale table
+      q.strokeStyle = 'rgba(6,14,18,0.35)';
+      q.lineWidth = Math.max(1, px / 48);
+      oval(q, R, R, R - q.lineWidth / 2, R - q.lineWidth / 2);
+      q.stroke();
+      return c;
+    });
+  if (!c) return false;
+  if (turn) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.drawImage(c, -r, -r, 2 * r, 2 * r);
+    g.restore();
+  } else g.drawImage(c, x - r, y - r, 2 * r, 2 * r);
+  return true;
+}
+function blob(key, stops) {
+  return keep(key, () => {
+    const c = sheet(64, 64),
+      q = c?.getContext('2d');
+    if (!q) return null;
+    const fill = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, color] of stops) fill.addColorStop(at, color);
+    q.fillStyle = fill;
+    q.fillRect(0, 0, 64, 64);
+    return c;
+  });
+}
+function stampAlpha(g, c, x, y, w, h, alpha) {
+  if (!c || !(w > 0) || !(h > 0)) return false;
+  const before = g.globalAlpha;
+  g.globalAlpha = (typeof before === 'number' ? before : 1) * alpha;
+  g.drawImage(c, x, y, w, h);
+  g.globalAlpha = before;
+  return true;
+}
+// shadow(g, x, y, rx, ry, alpha): a soft contact shadow, centred on (x, y).
+export function shadow(g, x, y, rx, ry = rx * 0.5, alpha = 0.4) {
+  return stampAlpha(g, blob('shadow', [[0, 'rgba(4,10,8,1)'], [0.45, 'rgba(4,10,8,0.62)'], [1, 'rgba(4,10,8,0)']]),
+    x - rx, y - ry, rx * 2, ry * 2, alpha);
+}
+// glow(g, x, y, r, color, alpha): a soft light of one colour (#rrggbb), centred on (x, y).
+export function glow(g, x, y, r, color = '#ffffff', alpha = 1) {
+  return stampAlpha(g, blob('glow' + color, [[0, color + 'ff'], [0.35, color + '88'], [1, color + '00']]),
+    x - r, y - r, r * 2, r * 2, alpha);
+}
+// vignette(g, x, y, w, h, alpha): corners fall off into shade; the lit upper left stays open.
+export function vignette(g, x = 0, y = 0, w = W, h = H, alpha = 1) {
+  const c = keep('vignette', () => {
+    const c = sheet(128, 128),
+      q = c?.getContext('2d');
+    if (!q) return null;
+    const edge = q.createRadialGradient(56, 52, 30, 64, 64, 92);
+    edge.addColorStop(0, 'rgba(0,0,0,0)');
+    edge.addColorStop(0.6, 'rgba(0,0,0,0.05)');
+    edge.addColorStop(1, 'rgba(0,0,0,0.5)');
+    q.fillStyle = edge;
+    q.fillRect(0, 0, 128, 128);
+    const lamp = q.createLinearGradient(0, 0, 128, 128);
+    lamp.addColorStop(0, 'rgba(255,244,214,0.14)');
+    lamp.addColorStop(0.4, 'rgba(255,244,214,0)');
+    q.fillStyle = lamp;
+    q.fillRect(0, 0, 128, 128);
+    return c;
+  });
+  return stampAlpha(g, c, x, y, w, h, alpha);
+}
+// Grain tiles (128 px, 2 px per table unit), painted once.
+const grains = {
+  felt(q, r) {
+    for (let i = 0; i < 1500; i++) {
+      q.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.08)';
+      q.fillRect(r() * 128, r() * 128, 1 + r() * 2.2, 1);
+    }
+  },
+  wood(q, r) {
+    for (let i = 0; i < 64; i++) {
+      q.fillStyle = r() < 0.62 ? 'rgba(40,18,6,' + (0.05 + r() * 0.12).toFixed(3) + ')' : 'rgba(255,226,170,' + (0.04 + r() * 0.07).toFixed(3) + ')';
+      q.fillRect(0, r() * 128, 128, 0.6 + r() * 1.8);
+    }
+    for (let i = 0; i < 90; i++) {
+      q.fillStyle = 'rgba(40,18,6,0.09)';
+      q.fillRect(r() * 128, r() * 128, 6 + r() * 26, 0.8);
+    }
+  },
+  ice(q, r) {
+    q.strokeStyle = 'rgba(255,255,255,0.16)';
+    q.lineWidth = 0.7;
+    for (let i = 0; i < 46; i++) {
+      const x = r() * 128, y = r() * 128, a = r() * TAU, l = 6 + r() * 22;
+      q.beginPath();
+      q.moveTo(x, y);
+      q.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      q.stroke();
+    }
+    for (let i = 0; i < 420; i++) {
+      q.fillStyle = r() < 0.7 ? 'rgba(255,255,255,0.13)' : 'rgba(60,110,130,0.07)';
+      q.fillRect(r() * 128, r() * 128, 1.2, 1.2);
+    }
+  },
+  grass(q, r) {
+    for (let i = 0; i < 1700; i++) {
+      q.fillStyle = r() < 0.5 ? 'rgba(210,240,150,0.07)' : 'rgba(8,40,16,0.1)';
+      q.fillRect(r() * 128, r() * 128, 1, 1.5 + r() * 2.5);
+    }
+  },
+  sand(q, r) {
+    for (let i = 0; i < 1300; i++) {
+      q.fillStyle = r() < 0.5 ? 'rgba(255,246,214,0.12)' : 'rgba(90,60,20,0.12)';
+      q.fillRect(r() * 128, r() * 128, 1.3, 1.3);
+    }
+  },
+  cork(q, r) {
+    for (let i = 0; i < 900; i++) {
+      q.fillStyle = r() < 0.4 ? 'rgba(255,240,205,0.1)' : 'rgba(30,18,8,0.13)';
+      q.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2);
+    }
+  },
+  water(q, r) {
+    q.lineWidth = 1;
+    for (let i = 0; i < 40; i++) {
+      const x = r() * 128, y = r() * 128, l = 8 + r() * 20;
+      q.strokeStyle = r() < 0.6 ? 'rgba(220,250,255,0.1)' : 'rgba(0,30,50,0.1)';
+      q.beginPath();
+      q.moveTo(x, y);
+      q.quadraticCurveTo(x + l / 2, y - 2.5, x + l, y);
+      q.stroke();
+    }
+  },
+};
+// texture(g, kind, x, y, w, h, alpha): fill a rectangle with a procedural grain. For static
+// layers: it builds a pattern, so it does not belong in a per-frame draw.
+export function texture(g, kind, x, y, w, h, alpha = 1) {
+  const t = keep('grain' + kind, () => {
+    const c = sheet(128, 128),
+      q = c?.getContext('2d');
+    if (!q || !grains[kind]) return null;
+    grains[kind](q, dice(kind.length * 7919 + kind.charCodeAt(0)));
+    return c;
+  });
+  const fill = t && typeof g.createPattern === 'function' ? g.createPattern(t, 'repeat') : null;
+  if (!fill) return false;
+  g.save();
+  g.globalAlpha *= alpha;
+  g.beginPath();
+  g.rect(x, y, w, h);
+  g.clip();
+  g.scale(0.5, 0.5);
+  g.fillStyle = fill;
+  g.fillRect(x * 2 - 128, y * 2 - 128, w * 2 + 256, h * 2 + 256);
+  g.restore();
+  return true;
+}
+// bevel(g, x, y, w, h, t, face): a raised frame t units wide around the box: lit top and left
+// faces, shaded bottom and right, and a dark lip where it meets the playing surface.
+export function bevel(g, x, y, w, h, t, face, lip = '#00000066', turned = false) {
+  const quad = (pts, fill) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.fill();
+  };
+  const x1 = x + w, y1 = y + h;
+  g.fillStyle = face;
+  g.fillRect(x, y, w, t);
+  g.fillRect(x, y1 - t, w, t);
+  g.fillRect(x, y, t, h);
+  g.fillRect(x1 - t, y, t, h);
+  quad([[x, y], [x1, y], [x1 - t, y + t], [x + t, y + t]], '#ffffff2e');
+  // a table shown a quarter turn has the lamp over its far right corner
+  quad([[x, y], [x + t, y + t], [x + t, y1 - t], [x, y1]], turned ? '#00000030' : '#ffffff17');
+  quad([[x1, y], [x1, y1], [x1 - t, y1 - t], [x1 - t, y + t]], turned ? '#ffffff17' : '#00000030');
+  quad([[x, y1], [x + t, y1 - t], [x1 - t, y1 - t], [x1, y1]], '#00000047');
+  g.strokeStyle = lip;
+  g.lineWidth = 1.5;
+  g.strokeRect(x + t, y + t, w - 2 * t, h - 2 * t);
+  g.strokeStyle = '#ffffff30';
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+// stamp(g, key, x, y, w, h, paint, turn): a small picture painted once by paint(ctx, w, h) in a
+// w x h box of table units, then stamped centred on (x, y). For pins, stones, targets, cars.
+export function stamp(g, key, x, y, w, h, paint, turn = 0) {
+  const px = bucket(Math.max(w, h) * res),
+    s = px / Math.max(w, h),
+    c = keep(key + '@' + px, () => {
+      const c = sheet(Math.max(1, Math.ceil(w * s)), Math.max(1, Math.ceil(h * s))),
+        q = c?.getContext('2d');
+      if (!q) return null;
+      q.setTransform(s, 0, 0, s, 0, 0);
+      paint(q, w, h);
+      return c;
+    });
+  if (!c) {
+    g.save();
+    g.translate(x, y);
+    if (turn) g.rotate(turn);
+    g.translate(-w / 2, -h / 2);
+    paint(g, w, h);
+    g.restore();
+    return false;
+  }
+  if (turn) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    g.drawImage(c, -w / 2, -h / 2, w, h);
+    g.restore();
+  } else g.drawImage(c, x - w / 2, y - h / 2, w, h);
+  return true;
 }
 export function advance(o, dt, drag = 1) {
   o.x += o.vx * dt;
@@ -133,6 +431,7 @@ export function sport(id, rules, setup, feel) {
         pressed = null,
         scheduled = null,
         sparks = [],
+        spent = [],
         quake = null,
         glare = null,
         freeze = 0,
@@ -140,11 +439,29 @@ export function sport(id, rules, setup, feel) {
         buzzed = false,
         // table units to bitmap pixels; a table that turns or crops its bitmap registers its own
         view = [1.5, 0, 0, 1.5, 0, 0],
+        // the bitmap the table asked for, and how many real pixels each of its pixels gets (1..2)
+        base = { w: 900, h: 540 },
+        dense = 1,
         jolt = { x: 0, y: 0 },
         // effects draw from a private generator: the replay QA seeds Math.random for the rules
         seed = id * 7919 + 17;
       const rand = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
       const tone = { tap: quietTaps.has(id) ? null : 'tick', key: 'tick', ...feel };
+      const layers = new Map();
+      // Crisp on dense screens: the backing store follows the CSS size times devicePixelRatio
+      // (capped at 2), in quarter steps and never below the table's own bitmap. Table units,
+      // the view matrix and touch mapping do not change.
+      function fit() {
+        const shown = canvas.clientWidth || 0,
+          ratio = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1),
+          want = shown ? clamp(Math.ceil(((shown * ratio) / base.w) * 4 - 0.05) / 4, 1, 2) : 1,
+          w = Math.round(base.w * want),
+          h = Math.round(base.h * want);
+        if (canvas.width !== w) canvas.width = w;
+        if (canvas.height !== h) canvas.height = h;
+        dense = want;
+      }
+      const unit = () => dense * Math.sqrt(Math.abs(view[0] * view[3] - view[1] * view[2]) || 1);
       const A = {
         g,
         canvas,
@@ -175,8 +492,17 @@ export function sport(id, rules, setup, feel) {
           for (let i = 0; i < count && sparks.length < 160; i++) {
             const angle = (o.angle || 0) + (rand() - 0.5) * spread,
               v = speed * (0.4 + rand() * 0.6);
-            sparks.push({ x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, age: 0, life: life * (0.6 + rand() * 0.4),
-              size: o.size ?? 3, gravity: o.gravity || 0, color: colors[i % colors.length] });
+            const p = spent.pop() || {};
+            p.x = x;
+            p.y = y;
+            p.vx = Math.cos(angle) * v;
+            p.vy = Math.sin(angle) * v;
+            p.age = 0;
+            p.life = life * (0.6 + rand() * 0.4);
+            p.size = o.size ?? 3;
+            p.gravity = o.gravity || 0;
+            p.color = colors[i % colors.length];
+            sparks.push(p);
           }
         },
         // Hold the simulation for a moment on a big impact; drawing and input go on.
@@ -190,13 +516,56 @@ export function sport(id, rules, setup, feel) {
         // view(m): register the table-to-bitmap matrix [a, b, c, d, e, f] the table draws with
         // (a quarter-turned or cropped bitmap), so shake, burst and flash land in table space.
         view(m) {
-          if (m) view = m.slice(0, 6);
+          if (m) {
+            view = m.slice(0, 6);
+            setRes(unit());
+          }
           return view.slice();
         },
         // Set this frame's table transform, shake included, for a draw that resets the transform.
         place(g) {
-          const [a, b, c, d, e, f] = view;
-          g.setTransform(a, b, c, d, e + a * jolt.x + c * jolt.y, f + b * jolt.x + d * jolt.y);
+          const [a, b, c, d, e, f] = view,
+            k = dense;
+          g.setTransform(a * k, b * k, c * k, d * k, (e + a * jolt.x + c * jolt.y) * k, (f + b * jolt.x + d * jolt.y) * k);
+        },
+        // size(w, h): the bitmap this table draws on, before the screen's pixel density.
+        size(w, h) {
+          base.w = w;
+          base.h = h;
+          fit();
+        },
+        get density() {
+          return dense;
+        },
+        // layer(name, paint, x, y, w, h): a static part of the table (cloth, rails, markings), painted
+        // once in table units into an offscreen bitmap at the current pixel scale and stamped every
+        // frame after that. paint(ctx) may return false while its artwork is still loading: the
+        // layer is then painted again a little later (never every frame).
+        layer(name, paint, x = 0, y = 0, w = W, h = H) {
+          const s = unit();
+          let l = layers.get(name);
+          if (!l || l.s !== s || l.w !== w || l.h !== h || (l.retry && elapsed >= l.retry)) {
+            const c = l?.c || sheet(1, 1),
+              cx = c?.getContext?.('2d');
+            if (!cx) {
+              // no offscreen bitmap here: paint straight onto the table
+              g.save();
+              paint(g);
+              g.restore();
+              return;
+            }
+            c.width = Math.max(1, Math.ceil(w * s));
+            c.height = Math.max(1, Math.ceil(h * s));
+            cx.setTransform(s, 0, 0, s, -x * s, -y * s);
+            const tries = (l?.tries || 0) + 1,
+              done = paint(cx) !== false;
+            // artwork still on its way: look again twice a second, then every three seconds
+            l = { c, s, w, h, tries: done ? 0 : tries, retry: done ? 0 : elapsed + (tries > 40 ? 3 : 0.5) };
+            layers.set(name, l);
+            kit.painted++;
+            if (layers.size > 8) layers.delete(layers.keys().next().value);
+          } else kit.reused++;
+          g.drawImage(l.c, x, y, w, h);
         },
         aim: { x: 405, y: 180 },
         power: 0.7,
@@ -322,6 +691,8 @@ export function sport(id, rules, setup, feel) {
           jolt.y = (rand() * 2 - 1) * reach;
           if ((quake.left -= dt) <= 0) quake = null;
         } else jolt.x = jolt.y = 0;
+        fit();
+        setRes(unit());
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, canvas.width, canvas.height);
         g.save();
@@ -329,7 +700,7 @@ export function sport(id, rules, setup, feel) {
         game.draw(g);
         g.restore();
         // the effects follow the view the table drew with (it may change it while drawing), unshaken
-        g.setTransform(...view);
+        g.setTransform(view[0] * dense, view[1] * dense, view[2] * dense, view[3] * dense, view[4] * dense, view[5] * dense);
         if (sparks.length) {
           g.save();
           for (const p of sparks) {
@@ -346,7 +717,12 @@ export function sport(id, rules, setup, feel) {
             g.fill();
           }
           g.restore();
-          sparks = sparks.filter((p) => p.age < p.life);
+          let kept = 0;
+          for (let i = 0; i < sparks.length; i++) {
+            if (sparks[i].age < sparks[i].life) sparks[kept++] = sparks[i];
+            else spent.push(sparks[i]);
+          }
+          sparks.length = kept;
         }
         if (glare) {
           g.save();

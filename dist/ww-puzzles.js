@@ -883,6 +883,8 @@ for (const [id, spider] of [
         waste = [];
       let selected = null,
         sets = 0,
+        // The suit of each finished run in order, so a 2- or 4-suit game shows K♥ as K♥.
+        setSuits = [],
         landed = null,
         turned = false,
         moves = 0,
@@ -894,7 +896,7 @@ for (const [id, spider] of [
       ui.board.addEventListener('click', (e) => (tapped = e.detail), { capture: true, signal: ui.signal });
       // Undo goes through the dock key: the position is kept just before each move.
       ui.undo(
-        () => JSON.stringify({ cols, stock, waste, foundation, sets }),
+        () => JSON.stringify({ cols, stock, waste, foundation, sets, setSuits }),
         (snap) => {
           const prior = JSON.parse(snap);
           cols.splice(0, cols.length, ...prior.cols);
@@ -902,6 +904,7 @@ for (const [id, spider] of [
           waste.splice(0, waste.length, ...prior.waste);
           foundation.splice(0, 4, ...prior.foundation);
           sets = prior.sets;
+          setSuits = Array.isArray(prior.setSuits) ? prior.setSuits.slice(0, sets) : [];
           selected = null;
           landed = null;
         },
@@ -942,6 +945,7 @@ for (const [id, spider] of [
           const tail = col.slice(-13);
           if (tail.length === 13 && tail.every((o, i) => o.up && rank(o.c) === 13 - i && suit(o.c) === suit(tail[0].c))) {
             col.splice(-13);
+            setSuits[sets] = suit(tail[0].c);
             sets++;
             if (col.length) col.at(-1).up = true;
           }
@@ -1212,7 +1216,11 @@ for (const [id, spider] of [
         if (spider) {
           const done = element('div', 'sol-sets');
           done.setAttribute('aria-label', '완성한 묶음 ' + sets + ' / 8');
-          range(8).forEach((k) => done.append(element('span', 'sol-set' + (k < sets ? ' done' : ''))));
+          range(8).forEach((k) => {
+            const slot = element('span', 'sol-set' + (k < sets ? ' done' + ((setSuits[k] ?? 0) % 2 ? ' red' : '') : ''));
+            if (k < sets) slot.dataset.suit = suits[setSuits[k] ?? 0];
+            done.append(slot);
+          });
           tray.append(done);
         } else
           foundation.forEach((n, s) => {

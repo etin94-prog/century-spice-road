@@ -82,8 +82,8 @@ export function decorate(s,area){
   }
   area.append(drawing);
  }
- if(s.id===36){cells.forEach((el,i)=>{el.replaceChildren();const peg=make('span','spindle');for(const v of s.rods[i].slice().reverse()){const ring=make('i','ring r'+v,String(v));ring.style.width=(20+v*17)+'%';peg.append(ring);}el.append(peg,make('small','',String.fromCharCode(65+i)));});}
- if(s.id===38){area.replaceChildren();for(const [i,capacity] of [3,5].entries()){const glass=make('div','glass');glass.classList.add(i?'tall':'short');glass.style.setProperty('--fill',s.water[i]/capacity*100+'%');glass.append(make('strong','',s.water[i]+' L'),make('small','',capacity+' L'));area.append(glass);}}
+ if(s.id===36){cells.forEach((el,i)=>{el.replaceChildren();const peg=make('span','spindle');for(const v of s.rods[i].slice().reverse()){const ring=make('i','ring r'+v,String(v));ring.style.width=(20+v*Math.min(17,68/s.rods.flat().length))+'%';peg.append(ring);}el.append(peg,make('small','',String.fromCharCode(65+i)));});}
+ if(s.id===38){area.replaceChildren();for(const [i,capacity] of (s.jug||[3,5]).entries()){const glass=make('div','glass');glass.classList.add(i?'tall':'short');glass.style.setProperty('--fill',s.water[i]/capacity*100+'%');glass.append(make('strong','',s.water[i]+' L'),make('small','',capacity+' L'));area.append(glass);}}
  if(s.id===39){area.replaceChildren();for(const bank of [0,1]){const shore=make('div','shore');shore.append(make('small','',bank?'맞은편':'출발지'));['farmer','wolf','goat','cabbage'].forEach((v,i)=>{if(s.bank[i]===bank){const img=document.createElement('img');img.src='art/second/'+v+'.webp';img.alt=['농부','늑대','염소','양배추'][i];shore.append(img);}});area.append(shore);}}
  if(s.id===15||s.id===16||s.id===17){area.querySelectorAll('strong').forEach((el,i)=>{el.replaceChildren();for(let j=0;j<s.heaps[i];j++)el.append(miniature(s.id===16?5:4,'heap-token'));});}
  if(s.id===46||s.id===48){const n=s.n,clues=[];const f=v=>s.id===46?v.join('').split('0').filter(Boolean).map(a=>a.length).join('·')||'0':v.filter((a,j)=>a>Math.max(0,...v.slice(0,j))).length;

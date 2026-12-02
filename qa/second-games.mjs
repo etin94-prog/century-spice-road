@@ -7,7 +7,7 @@ for(const g of catalog){assert.ok(g.rule);const s=newGame(g.id);assert(legal(s).
  if(g.id>32)continue;
  for(let i=0;!s.end&&i<180;i++){const opts=legal(s);assert(opts.length,g.name);const m=computer(s,opts);move(s,m);}
  assert(s.end,g.name+' did not end');console.log(g.id,g.name,s.end);}
-for(const [id,seq] of [[38,[1,5,2,5,1,5]],[39,[2,0,1,2,3,0,2]]]){const s=newGame(id);for(const key of seq)play(s,key);assert.equal(s.end,'성공');}
+for(const [id,seq] of [[38,[1,5,2,5,1,5]],[39,[2,0,1,2,3,0,2]]]){const s=newGame(id);if(id===38){s.jug=[3,5];s.goal=4;}for(const key of seq)play(s,key);assert.equal(s.end,'성공');}
 for(const id of [45,46,48,49,50]){const s=newGame(id);for(const [i,v] of s.answer.entries()){if(s.end)break;if(id===46){if(v)play(s,'c'+i);}else if(!s.fixed.includes(i))play(s,'c'+i+'/'+v);}
  assert.equal(s.end,'성공','grid '+id);}
 const tally=newGame(47);play(tally,'지목');play(tally,'c'+tally.heavy);assert.equal(tally.end,'성공');

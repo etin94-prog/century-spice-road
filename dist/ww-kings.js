@@ -52,10 +52,26 @@ const golds = [[0, -1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1]],
 const turn = (list) => list.map(([x, y]) => [x, -y]),
   steps = [stepsUp, stepsUp.map(turn)],
   rays = [raysUp, raysUp.map(turn)];
-// board: [{ r, p } | null], hands: [[letters], [letters]], p: side to move, roots: its legal moves.
-// Returns { move (one of roots), score, depth, ms } or null.
-function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0 } = {}) {
-  if (!roots.length) return null;
+// Zobrist keys for the transposition table: a piece on a square, a count of a piece in a hand
+// and the side to move, as two 32-bit words. The table is made on the first search.
+const zob = (() => {
+  let s = 0x2545f491;
+  const next = () => ((s ^= s << 13), (s ^= s >>> 17), (s ^= s << 5), s | 0),
+    table = (len) => Int32Array.from({ length: len }, next);
+  return { pa: table(29 * 81), pb: table(29 * 81), ha: table(360), hb: table(360), sa: next(), sb: next() };
+})();
+const TT = 1 << 18;
+let tt = null;
+// What a piece adds beside the kings: pressing on the enemy king, guarding its own, moving up.
+const press = [0, 0, 12, 12, 18, 18, 8, 8, 10, 14, 14, 18, 18, 18, 18],
+  guard = [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+  climb = [0, 0, 0, 0, 1, 2, 1, 0, 2, 0, 0, 0, 0, 0, 0];
+// board: [{ r, p } | null], hands: [[letters], [letters]], p: side to move, roots: its legal moves
+// (null: every pseudo-legal move, for tests). Iterative deepening alpha-beta with a principal
+// variation window, a transposition table, killer and history ordering, late-move reductions and
+// a capture quiescence; it stops at `depth` or after `ms`.
+// Returns { move (one of roots), score, depth, ms, nodes } or null.
+function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0, list = false } = {}) {
   const n = w * w,
     zone = w === 5 ? 1 : 3,
     B = new Int8Array(n),
@@ -65,7 +81,25 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
   cells.forEach((v, i) => v && (B[i] = (v.p ? -1 : 1) * letters.indexOf(v.r)));
   hands.forEach((h, q) => h.forEach((r) => H[q][letters.indexOf(r)]++));
   let nodes = 0,
-    out = false;
+    out = false,
+    // The position's hash, kept up to date by make(); unmake() leaves it to the caller to put back.
+    ha = 0,
+    hb = 0;
+  const flip = (v, sq) => {
+      const k = (v + 14) * 81 + sq;
+      ha ^= zob.pa[k];
+      hb ^= zob.pb[k];
+    },
+    held = (q, c) => {
+      const k = (q * 9 + c) * 20 + H[q][c];
+      ha ^= zob.ha[k];
+      hb ^= zob.hb[k];
+    };
+  for (let i = 0; i < n; i++) if (B[i]) flip(B[i], i);
+  for (const q of [0, 1]) for (let c = 2; c <= 8; c++) held(q, c);
+  if (p) (ha ^= zob.sa), (hb ^= zob.sb);
+  // The two board sizes share the table, so the size is part of the key.
+  hb ^= w * 0x9e3779b1;
   const depthOf = (j, q) => (q ? w - 1 - Math.floor(j / w) : Math.floor(j / w)),
     dead = (c, d) => (d === 0 && (c === 7 || c === 8)) || (c === 6 && d < 2),
     mine = (v, q) => (q ? v < 0 : v > 0);
@@ -110,12 +144,32 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
     }
     return list;
   }
+  if (!roots)
+    roots = gen(p, false).map((m) => ({ from: m.from < 0 ? letters[m.code] : m.from, to: m.to, r: letters[m.code], promote: m.promote }));
+  // list: only the moves are wanted (the fixtures use it to referee engine matches).
+  if (list) return roots;
+  if (!roots.length) return null;
   function make(m, q) {
-    if (m.from >= 0) B[m.from] = 0;
-    else H[q][m.code]--;
-    if (m.cap) H[q][unpromote[Math.abs(m.cap)]]++;
+    if (m.from >= 0) {
+      flip(B[m.from], m.from);
+      B[m.from] = 0;
+    } else {
+      held(q, m.code);
+      H[q][m.code]--;
+      held(q, m.code);
+    }
+    if (m.cap) {
+      const u = unpromote[Math.abs(m.cap)];
+      flip(m.cap, m.to);
+      held(q, u);
+      H[q][u]++;
+      held(q, u);
+    }
     const c = m.promote ? promoteTo[m.code] : m.code;
     B[m.to] = q ? -c : c;
+    flip(B[m.to], m.to);
+    ha ^= zob.sa;
+    hb ^= zob.sb;
   }
   function unmake(m, q) {
     B[m.to] = m.cap;
@@ -123,20 +177,60 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
     if (m.from >= 0) B[m.from] = q ? -m.code : m.code;
     else H[q][m.code]++;
   }
+  // Material, then the kings: pieces pressing within two squares of the enemy king, generals
+  // beside their own, and the small pieces' way up the board.
   function evaluate(q) {
-    let s = 0;
+    let s = 0,
+      k0 = -1,
+      k1 = -1;
+    for (let i = 0; i < n; i++) {
+      if (B[i] === 1) k0 = i;
+      else if (B[i] === -1) k1 = i;
+    }
+    const x0 = k0 % w,
+      y0 = (k0 - x0) / w,
+      x1 = k1 % w,
+      y1 = (k1 - x1) / w;
     for (let i = 0; i < n; i++) {
       const v = B[i];
-      if (v > 0) s += value[v];
-      else if (v < 0) s -= value[-v];
+      if (!v || v === 1 || v === -1) continue;
+      const x = i % w,
+        y = (i - x) / w,
+        c = v > 0 ? v : -v,
+        // Chebyshev distance to the enemy king and to the piece's own king.
+        dx0 = x > x0 ? x - x0 : x0 - x,
+        dy0 = y > y0 ? y - y0 : y0 - y,
+        dx1 = x > x1 ? x - x1 : x1 - x,
+        dy1 = y > y1 ? y - y1 : y1 - y,
+        to0 = dx0 > dy0 ? dx0 : dy0,
+        to1 = dx1 > dy1 ? dx1 : dy1;
+      if (v > 0) {
+        s += value[c] + climb[c] * (w - 1 - y);
+        if (k1 >= 0 && to1 <= 2) s += press[c] * (3 - to1);
+        if (guard[c] && k0 >= 0 && to0 <= 1) s += 28;
+      } else {
+        s -= value[c] + climb[c] * y;
+        if (k0 >= 0 && to0 <= 2) s -= press[c] * (3 - to0);
+        if (guard[c] && k1 >= 0 && to1 <= 1) s -= 28;
+      }
     }
     for (let c = 2; c <= 8; c++) s += (H[0][c] - H[1][c]) * inHand[c];
     return q ? -s : s;
   }
+  const keyOf = (m) => (m.from + 1) | (m.to << 7) | (m.code << 14) | (m.promote ? 1 << 18 : 0),
+    killers = new Int32Array(128),
+    history = new Int32Array(2 * 15 * 81);
   const rank = (m) =>
     (m.cap ? 10000 + value[Math.abs(m.cap)] * 4 - value[m.code] : 0) + (m.promote ? 3000 : 0) + (m.from < 0 ? -500 : 0);
-  function order(list) {
-    for (const m of list) m.order = rank(m);
+  // Best first: the table's move, captures by victim, promotions, the killers of this ply, then
+  // the quiet moves that cut off most often.
+  function order(list, first = 0, ply = -1, q = 0) {
+    const k1 = ply >= 0 && ply < 64 ? killers[ply * 2] : 0,
+      k2 = ply >= 0 && ply < 64 ? killers[ply * 2 + 1] : 0;
+    for (const m of list) {
+      const k = (m.k = keyOf(m));
+      m.order = k === first ? 1e9 : rank(m) + (m.cap ? 0 : k === k1 ? 2600 : k === k2 ? 2500 : ply >= 0 ? Math.min(2000, history[(q * 15 + m.code) * 81 + m.to]) : 0);
+    }
     return list.sort((a, b) => b.order - a.order);
   }
   const takesKing = (list) => list.some((m) => Math.abs(m.cap) === 1);
@@ -149,9 +243,13 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
     if (stand >= beta || qd > 4) return stand;
     if (stand > alpha) alpha = stand;
     for (const m of order(list)) {
+      const a = ha,
+        b = hb;
       make(m, q);
       const v = -quiesce(-beta, -alpha, 1 - q, qd + 1, ply + 1);
       unmake(m, q);
+      ha = a;
+      hb = b;
       if (out) return 0;
       if (v >= beta) return v;
       if (v > alpha) alpha = v;
@@ -162,18 +260,64 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
     if ((++nodes & 511) === 0 && clock() > stop) out = true;
     if (out) return 0;
     if (d <= 0) return quiesce(alpha, beta, q, 0, ply);
+    const slot = ha & (TT - 1);
+    let first = 0;
+    if (tt.a[slot] === ha && tt.b[slot] === hb) {
+      first = tt.move[slot];
+      const info = tt.info[slot];
+      if (info >> 2 >= d) {
+        // Mate scores are kept as the distance from the stored node.
+        let v = tt.score[slot];
+        if (v > MATE - 1000) v -= ply;
+        else if (v < -MATE + 1000) v += ply;
+        const flag = info & 3;
+        if (flag === 1 || (flag === 2 && v >= beta) || (flag === 3 && v <= alpha)) return v;
+      }
+    }
     const list = gen(q, false);
     if (takesKing(list)) return MATE - ply;
-    let best = -MATE;
-    for (const m of order(list)) {
+    const floor = alpha;
+    let best = -MATE,
+      bestKey = 0,
+      i = 0;
+    for (const m of order(list, first, ply, q)) {
+      const a = ha,
+        b = hb;
       make(m, q);
-      const v = -search(d - 1, -beta, -alpha, 1 - q, ply + 1);
+      let v;
+      if (!i) v = -search(d - 1, -beta, -alpha, 1 - q, ply + 1);
+      else {
+        // Later quiet moves are first looked at a ply or two shallower, with an empty window.
+        const less = d >= 3 && i >= 4 && !m.cap && !m.promote ? (i >= 14 ? 2 : 1) : 0;
+        v = -search(d - 1 - less, -alpha - 1, -alpha, 1 - q, ply + 1);
+        if (!out && v > alpha && (less || v < beta)) v = -search(d - 1, -beta, -alpha, 1 - q, ply + 1);
+      }
       unmake(m, q);
+      ha = a;
+      hb = b;
       if (out) return 0;
-      if (v > best) best = v;
+      i++;
+      if (v > best) {
+        best = v;
+        bestKey = m.k;
+      }
       if (v > alpha) alpha = v;
-      if (alpha >= beta) break;
+      if (alpha >= beta) {
+        if (!m.cap && ply < 64) {
+          if (killers[ply * 2] !== m.k) {
+            killers[ply * 2 + 1] = killers[ply * 2];
+            killers[ply * 2] = m.k;
+          }
+          history[(q * 15 + m.code) * 81 + m.to] += d * d;
+        }
+        break;
+      }
     }
+    tt.a[slot] = ha;
+    tt.b[slot] = hb;
+    tt.move[slot] = bestKey;
+    tt.score[slot] = best > MATE - 1000 ? best + ply : best < -MATE + 1000 ? best - ply : best;
+    tt.info[slot] = (d << 2) | (best <= floor ? 3 : best >= beta ? 2 : 1);
     return best;
   }
   const root = roots.map((m) => ({
@@ -184,46 +328,85 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
     promote: m.promote,
     cap: B[m.to],
   }));
-  const pack = (r, score, d) => ({ move: r.m, score, depth: d, ms: Math.round(clock() - started) });
+  const pack = (r, score, d) => ({ move: r.m, score, depth: d, ms: Math.round(clock() - started), nodes });
   if (noise) {
     let best = root[0],
       top = -Infinity;
     for (const r of root) {
+      const a = ha,
+        b = hb;
       make(r, p);
       const v = -quiesce(-MATE, MATE, 1 - p, 0, 1) + (Math.random() - 0.5) * noise;
       unmake(r, p);
+      ha = a;
+      hb = b;
       if (v > top) [best, top] = [r, v];
     }
     return pack(best, Math.round(top), 1);
   }
+  // Entries of earlier searches stay: a position searched to depth d is worth the same later.
+  if (!tt) tt = { a: new Int32Array(TT), b: new Int32Array(TT), move: new Int32Array(TT), score: new Int32Array(TT), info: new Int16Array(TT) };
   order(root);
   let best = root[0],
     score = 0,
     reached = 0;
   for (let d = 1; d <= depth; d++) {
     let alpha = -MATE - 1,
-      found = null;
+      found = null,
+      i = 0;
     for (const r of root) {
+      const a = ha,
+        b = hb;
       make(r, p);
-      const v = -search(d - 1, -MATE - 1, -alpha, 1 - p, 1);
+      let v = -search(d - 1, i ? -alpha - 1 : -MATE - 1, -alpha, 1 - p, 1);
+      if (i && !out && v > alpha) v = -search(d - 1, -MATE - 1, -alpha, 1 - p, 1);
       unmake(r, p);
+      ha = a;
+      hb = b;
       if (out) break;
       if (v > alpha) [alpha, found] = [v, r];
+      i++;
     }
     if (found) [best, score] = [found, alpha];
     if (out) break;
     reached = d;
     root.splice(root.indexOf(best), 1);
     root.unshift(best);
-    if (Math.abs(score) > MATE - 100) break;
+    // Decided, or the next ply would not finish in the time left.
+    if (Math.abs(score) > MATE - 100 || clock() - started > ms * 0.6) break;
   }
   return pack(best, score, reached);
 }
-// Mini shogi is small enough to look deeper in the same time.
+// Mini shogi is small enough to look deeper in the same time. The two top levels think for up
+// to 0.7 s and 1.3 s (the search runs on the page's own thread, so it stays under 1.5 s).
 const levels = {
-  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 6, ms: 270 }, hell:{depth:9,ms:710} },
-  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 8, ms: 270 }, hell:{depth:11,ms:710} },
+  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 8, ms: 700 }, hell: { depth: 16, ms: 1300 } },
+  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 10, ms: 600 }, hell: { depth: 20, ms: 1200 } },
 };
+// A short stand-in for a position in the move log (two 32-bit string hashes).
+function shortKey(text) {
+  let a = 0x811c9dc5,
+    b = 0x1b873593;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b + c, 0x5bd1e995) ^ (b >>> 13);
+  }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+// 연속 왕수 천일수: when a position stands for the fourth time, a side whose every move since
+// its first appearance gave check loses. log: [[position, mover, gaveCheck], ...] in play order,
+// the last entry being the repeated position. Returns that side (0 or 1) or -1 (a plain draw).
+export function perpetualChecker(log) {
+  if (!log.length) return -1;
+  const first = log.findIndex((e) => e[0] === log.at(-1)[0]),
+    cycle = log.slice(first + 1);
+  for (const q of [0, 1]) {
+    const own = cycle.filter((e) => e[1] === q);
+    if (own.length && own.every((e) => e[2])) return q;
+  }
+  return -1;
+}
 for (const [id, w] of [
   [17, 9],
   [18, 5],
@@ -247,16 +430,20 @@ for (const [id, w] of [
           board[w * w - 1 - j] = { r, p: 0 };
         }),
       );
-      let seen = new Map();
+      let seen = new Map(),
+        // Every position reached, with who moved and whether it was check (for perpetual check).
+        log = [];
       const face = (r) => (korean ? hangul[r] : names[r]);
       // Undo and resume keep the whole position: board, stands, the last move and the repetition count.
-      const snapshot = () => JSON.parse(JSON.stringify({ board, hands, last, seen: [...seen] }));
+      const snapshot = () => JSON.parse(JSON.stringify({ board, hands, last, seen: [...seen], log }));
       const restore = (s) => {
         if (!Array.isArray(s.board) || s.board.length !== w * w) throw Error('board');
         board = s.board;
         hands = s.hands;
         last = s.last;
         seen = new Map(s.seen);
+        // A game saved before the log existed resumes without it: a repetition is then a draw.
+        log = Array.isArray(s.log) ? s.log : [];
         selected = null;
         promos = null;
       };
@@ -385,7 +572,7 @@ for (const [id, w] of [
       }
       function play(m) {
         const p = ui.turn;
-        if (!p) ui.checkpoint();
+        if (ui.mine) ui.checkpoint();
         const drop = typeof m.from !== 'number',
           taken = board[m.to]?.r.toUpperCase(),
           source = (drop
@@ -402,6 +589,7 @@ for (const [id, w] of [
         const key = JSON.stringify([board, hands.map((h) => h.slice().sort()), 1 - p]);
         seen.set(key, (seen.get(key) || 0) + 1);
         const check = inCheck(board, 1 - p);
+        log.push([shortKey(key), p, check]);
         // The sharp 'pachi' of a wedge struck on the board, after its short slide. A drop is
         // struck harder; a capture adds the light tick of the piece laid on the stand; a
         // promotion turns the wedge over to its red face.
@@ -412,7 +600,7 @@ for (const [id, w] of [
           ui.sfx('crown', { gain: 0.7, delay: 0.2 });
         }
         if (check) ui.sfx('check', { delay: 0.24 });
-        if (!p) {
+        if (ui.mine) {
           if (m.promote || check) ui.buzz('heavy');
           else if (taken) ui.buzz('capture');
         } else if (check) ui.buzz('heavy');
@@ -427,10 +615,13 @@ for (const [id, w] of [
         if (m.promote) ui.fx(cell, 'glow', { color: '#ff7a5c', delay: 140 });
         if (check) ui.fx(ui.board.querySelector('.board-grid .cell.in-check'), 'glow', { color: '#ff5a3a', delay: 200 });
         if (seen.get(key) >= 4) {
-          // A draw by repetition gets the draw jingle like any other result.
-          ui.victor(-1);
-          document.querySelector('#result').textContent = '동일 국면 네 번 · 무승부';
-          ui.status('동일 국면 네 번 · 무승부');
+          // Repeating by checking every move loses; any other repetition is a draw, with the
+          // draw jingle like any other result.
+          const loser = perpetualChecker(log),
+            why = loser < 0 ? '동일 국면 네 번 · 무승부' : '연속 왕수로 같은 국면 네 번 · ' + seats[1 - loser] + ' 승리';
+          ui.victor(loser < 0 ? -1 : 1 - loser);
+          document.querySelector('#result').textContent = why;
+          ui.status(why);
         }
       }
       // 한글 표기: a small switch on the opponent's stand, kept for next time.
@@ -481,7 +672,7 @@ for (const [id, w] of [
             badge();
             ui.why(
               piece,
-              owner ? '상대가 잡아 둔 기물이에요.' : '내 차례가 되면 이 기물을 빈칸에 놓을 수 있어요.',
+              ui.duo ? seats[owner] + ' 차례가 되면 이 기물을 빈칸에 놓을 수 있어요.' : owner ? '상대가 잡아 둔 기물이에요.' : '내 차례가 되면 이 기물을 빈칸에 놓을 수 있어요.',
             );
             continue;
           }
@@ -491,7 +682,7 @@ for (const [id, w] of [
             label,
             list.length && !promos
               ? () => {
-                  if (p) play(list.reduce((a, b) => (a.weight > b.weight ? a : b)));
+                  if (!ui.mine) play(list.reduce((a, b) => (a.weight > b.weight ? a : b)));
                   else {
                     selected = selected === r ? null : r;
                     ui.paint();
@@ -531,7 +722,7 @@ for (const [id, w] of [
           for (const j of targets(board, i)) cells[j]?.classList.add('peek');
           const [name, how] = told[v.r],
             card = element('div', 'koma-peek' + (Math.floor(i / w) < w / 2 ? ' low' : ''));
-          card.append(element('b', '', (v.p ? '상대 ' : '내 ') + name), element('span', '', how));
+          card.append(element('b', '', (ui.duo ? seats[v.p] + ' ' : v.p ? '상대 ' : '내 ') + name), element('span', '', how));
           grid.append(card);
           ui.sfx('tick', { gain: 0.5 });
           ui.buzz('tap');
@@ -592,7 +783,7 @@ for (const [id, w] of [
           (v) => (selected = v),
           (m) => {
             const choices = moves.filter((a) => a.from === m.from && a.to === m.to);
-            if (!p && choices.length > 1) {
+            if (ui.mine && choices.length > 1) {
               promos = choices;
               // A short rising call: the choice opens over the board, the board stays put.
               ui.seq('tick', 2, { step: 0.07, rise: 5 });
@@ -628,7 +819,7 @@ for (const [id, w] of [
           cell.setAttribute(
             'aria-label',
             w - (i % w) + '筋 ' + (Math.floor(i / w) + 1) + '段' +
-              (v ? ' ' + (v.p ? '상대 ' : '내 ') + kind + (v.r === v.r.toLowerCase() ? '(승격)' : '') : ''),
+              (v ? ' ' + (ui.duo ? seats[v.p] + ' ' : v.p ? '상대 ' : '내 ') + kind + (v.r === v.r.toLowerCase() ? '(승격)' : '') : ''),
           );
           if (v?.r === 'K' && v.p === p && check) cell.classList.add('in-check');
           // The kanji rides in its own box so it can slide with the wedge (::before).
@@ -640,7 +831,9 @@ for (const [id, w] of [
               cell,
               selected !== null
                 ? '그 기물은 지금 잡을 수 없어요. 표시된 칸을 고르세요.'
-                : '상대 기물이에요. 아래쪽 내 기물을 골라 주세요.',
+                : ui.duo
+                  ? '지금은 ' + seats[p] + ' 차례예요. ' + (p ? '위쪽' : '아래쪽') + ' 기물을 골라 주세요.'
+                  : '상대 기물이에요. 아래쪽 내 기물을 골라 주세요.',
             );
           else if (v && !sources.has(i))
             ui.why(
@@ -654,7 +847,7 @@ for (const [id, w] of [
             );
         });
         komadai(0, p, moves);
-        if (typeof selected === 'string' && !promos && !p)
+        if (typeof selected === 'string' && !promos && ui.mine)
           ui.status((check ? '왕수! ' : '') + face(selected) + '(' + ko[selected] + ') · 놓을 빈칸을 고르세요');
         if (promos) {
           // The square the piece lands on stays marked while the choice is open.
@@ -670,10 +863,11 @@ for (const [id, w] of [
               () => play(m),
               m.promote ? 'primary' : '',
             );
-        } else if (!p && typeof selected === 'number' && board[selected]) {
+        } else if (ui.mine && typeof selected === 'number' && board[selected]) {
           const r = board[selected].r;
           ui.status((check ? '왕수! ' : '') + face(r) + '(' + (ko[r] || ko[r.toUpperCase()] + '·승격') + ') · 표시된 칸으로 이동');
-        } else if (!p && check && typeof selected !== 'string') ui.status('왕수! 왕을 지키세요');
+        } else if (ui.mine && check && typeof selected !== 'string') ui.status('왕수! 왕을 지키세요');
+        else if (ui.duo && selected === null) ui.status(seats[p] + (p ? '(후수)' : '(선수)') + ' 차례 · 기물을 고르세요');
         if (!moves.length) {
           ui.victor(1 - p);
           const result = document.querySelector('#result');

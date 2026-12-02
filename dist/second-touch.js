@@ -168,7 +168,7 @@ function heaps(c){
 }
 
 function glasses(c){
- const tags=['3L','5L'];
+ const tags=(c.s.jug||[3,5]).map(v=>v+'L');
  c.area.querySelectorAll('.glass').forEach((g,i)=>{
   const mine=[...c.controls.querySelectorAll('button[data-token]')].filter(b=>b.textContent.startsWith(tags[i]));
   const hit=document.createElement('button');hit.type='button';hit.className=g.className+' glass-hit'+(mine.length?' legal':'');
@@ -279,7 +279,7 @@ document.addEventListener('pointermove',e=>{
 document.addEventListener('pointerup',e=>{
  const d=drag;drag=null;const c=ctx;if(!d||!c)return;
  if(d.kind==='pour'){const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.glass-hit');const all=[...c.area.querySelectorAll('.glass-hit')],to=all.indexOf(t);
-  if(to>=0&&to!==d.from){swallow=performance.now();const key=[...c.controls.querySelectorAll('[data-token]')].find(b=>b.textContent===(d.from?'5L → 3L':'3L → 5L'));key?key.click():refuse(t,'부을 수 없습니다');}return;}
+  if(to>=0&&to!==d.from){swallow=performance.now();const key=[...c.controls.querySelectorAll('[data-token]')].find(b=>b.textContent===(([A,B])=>d.from?B+'L → '+A+'L':A+'L → '+B+'L')(c.s.jug||[3,5]));key?key.click():refuse(t,'부을 수 없습니다');}return;}
  if(d.moved){swallow=performance.now();}
 },true);
 document.addEventListener('click',e=>{if(performance.now()-swallow<350&&e.target.closest?.('#surface .cell, #surface .heap-choice')){e.stopPropagation();e.preventDefault();}},true);

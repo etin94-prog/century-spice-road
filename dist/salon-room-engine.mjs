@@ -51,6 +51,95 @@ export function applySeat(g, action) {
   g.over = s.done;
   return true;
 }
+// Two-seat open-information tables: alpha-beta over the engine's own moves, deepened until the
+// time runs out. A seat may move twice in a row (move then build, place then hand over a piece),
+// so each node maximises or minimises by whose turn it is.
+function lookAhead(s, ms, maxDepth) {
+  const me = s.p,
+    engine = engines[s.id],
+    deadline = Date.now() + ms;
+  let nodes = 0;
+  const ordered = (b) =>
+    engine(b)
+      .moves.map((m, i) => ({ i, w: m.weight }))
+      .sort((a, b) => b.w - a.w);
+  function value(b, depth, alpha, beta) {
+    if (b.done) return 1000 * (b.values[me] - b.values[1 - me]) * (1 + depth);
+    const list = ordered(b);
+    if (!list.length) return 0;
+    if (depth <= 0) return (b.p === me ? 1 : -1) * list[0].w;
+    if (++nodes % 64 === 0 && Date.now() > deadline) throw 0;
+    const mine = b.p === me;
+    let best = mine ? -Infinity : Infinity;
+    for (const { i } of list.slice(0, 14)) {
+      const copy = structuredClone(b);
+      engine(copy).moves[i].run();
+      const score = value(copy, depth - 1, alpha, beta);
+      if (mine) {
+        best = Math.max(best, score);
+        alpha = Math.max(alpha, best);
+      } else {
+        best = Math.min(best, score);
+        beta = Math.min(beta, best);
+      }
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  const root = ordered(s);
+  let choice = root[0].i;
+  try {
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      let best = -Infinity,
+        pick = choice;
+      // The previous best goes first so a cut-off search still returns a sound move.
+      const list = [...root].sort((a, b) => (b.i === choice) - (a.i === choice));
+      for (const { i, w } of list.slice(0, 24)) {
+        const copy = structuredClone(s);
+        engine(copy).moves[i].run();
+        const score = value(copy, depth - 1, best, Infinity) + w * 0.01;
+        if (score > best) {
+          best = score;
+          pick = i;
+        }
+      }
+      choice = pick;
+      if (Math.abs(best) >= 1000) break;
+    }
+  } catch (e) {
+    if (e !== 0) throw e;
+  }
+  return choice;
+}
+// Azul hides nothing within a round, so each candidate is played out to the round's scoring with
+// every seat taking its best-looking tile, and judged by my lead once the walls are scored.
+function playRound(s, tries) {
+  const me = s.p,
+    engine = engines.azul,
+    lead = (b) => {
+      const pts = b.done ? b.values : b.players.map((a) => a.score);
+      return pts[me] - Math.max(...pts.filter((_, p) => p !== me));
+    },
+    finishRound = (b) => {
+      const round = b.round;
+      for (let n = 0; n < 200 && !b.done && b.round === round; n++) {
+        const moves = engine(b).moves;
+        if (b.done || b.round !== round) break;
+        moves.reduce((a, m) => (m.weight > a.weight ? m : a)).run();
+      }
+      return lead(b);
+    };
+  const ranked = engine(s)
+    .moves.map((m, i) => ({ i, w: m.weight }))
+    .sort((a, b) => b.w - a.w)
+    .slice(0, tries);
+  for (const entry of ranked) {
+    const copy = structuredClone(s);
+    engine(copy).moves[entry.i].run();
+    entry.score = finishRound(copy) + entry.w * 0.05;
+  }
+  return ranked.sort((a, b) => b.score - a.score)[0].i;
+}
 export function selectAction(g) {
   const s = g.board;
   if (s.p !== g.turn) return { kind: "pass", i: 0 };
@@ -59,26 +148,13 @@ export function selectAction(g) {
   if (s.id === "go") return { kind: "move", i: goAI(s, level) };
   let m;
   if (level === "Easy") m = moves[Math.floor(Math.random() * moves.length)];
+  else if (["Hard", "Hell"].includes(level) && s.id === "azul")
+    m = moves[playRound(s, level === "Hell" ? 30 : 8)];
   else if (
-    level === "Hell" &&
+    ["Hard", "Hell"].includes(level) &&
     ["santorini", "quarto", "gobble", "quixo"].includes(s.id)
   ) {
-    const ranked = moves
-      .map((m, i) => ({ i, w: m.weight }))
-      .sort((a, b) => b.w - a.w)
-      .slice(0, 16);
-    for (const entry of ranked) {
-      const copy = structuredClone(s);
-      engines[s.id](copy).moves[entry.i].run();
-      if (copy.done) {
-        entry.w += 100 * (copy.values[s.p] - copy.values[1 - s.p]);
-        continue;
-      }
-      const replies = engines[s.id](copy).moves;
-      const best = Math.max(0, ...replies.map((r) => r.weight));
-      entry.w += (copy.p === s.p ? 1 : -1) * best * 0.7;
-    }
-    m = moves[ranked.sort((a, b) => b.w - a.w)[0].i];
+    m = moves[lookAhead(s, level === "Hell" ? 900 : 220, level === "Hell" ? 8 : 3)];
   } else if (level === "Medium") m = ai(moves);
   else {
     const jitter = level === "Hard" ? 0.25 : 0.015;

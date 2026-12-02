@@ -21,13 +21,23 @@ const Hula=(()=>{
   }
   function start(count){const g={players:Array.from({length:count},()=>({wins:0})),round:0};deal(g);return g;}
   function deal(g){
-    g.deck=deck();g.round++;g.turn=(g.round-1)%g.players.length;g.phase='draw';g.discard=[];g.groups=[];g.last='';g.reason='';
+    g.deck=deck();g.round++;g.turn=(g.round-1)%g.players.length;g.phase='draw';g.discard=[];g.groups=[];g.last='';g.reason='';g.thrower=-1;
     for(const p of g.players){p.cards=g.deck.splice(-7);p.open=false;}
   }
-  function thanks(g){
-    if(g.phase!=='draw'||!g.discard.length)return [];
+  // Any seat but the one that threw the card may call 땡큐 on it, in or out of turn.
+  function thanks(g,k=g.turn){
+    if(g.phase!=='draw'||!g.discard.length||k===g.thrower)return [];
     const top=g.discard.at(-1);
-    return groups([...g.players[g.turn].cards,top]).filter(m=>m.length>=3&&m.includes(top));
+    return groups([...g.players[k].cards,top]).filter(m=>m.length>=3&&m.includes(top));
+  }
+  // The first computer seat after the turn seat that wants the thrown card.
+  function caller(g,level="Medium"){
+    if(g.phase!=='draw')return null;
+    for(let i=1;i<g.players.length;i++){
+      const k=(g.turn+i)%g.players.length,best=k?thanks(g,k)[0]:null;
+      if(best&&!(level==='Easy'&&Math.random()<.55))return {kind:'thanks',seat:k,cards:best.filter(c=>c!==g.discard.at(-1))};
+    }
+    return null;
   }
   function finish(g,reason,winners){
     g.phase='result';g.reason=reason;
@@ -36,17 +46,19 @@ const Hula=(()=>{
   }
   function canStop(g){const p=g.players[g.turn];return g.phase==='draw'&&p.open&&points(p.cards)<=[0,0,7,10,15][g.players.length];}
   function play(g,a){
-    const p=g.players[g.turn],chosen=a.cards||[],owns=chosen.every(c=>p.cards.includes(c))&&new Set(chosen).size===chosen.length;
+    const k=a.kind==='thanks'&&Number.isInteger(a.seat)?a.seat:g.turn;
+    if(!g.players[k]||k!==g.turn&&(g.phase!=='draw'||k===g.thrower))return false;
+    const p=g.players[k],chosen=a.cards||[],owns=chosen.every(c=>p.cards.includes(c))&&new Set(chosen).size===chosen.length;
     if(g.phase==='draw'){
       if(a.kind==='stop'&&canStop(g)){finish(g,'스톱');return true;}
       if(a.kind==='draw'&&g.deck.length){p.cards.push(g.deck.pop());g.phase='arrange';}
       else if(a.kind==='thanks'&&owns&&chosen.length>=2&&g.discard.length&&meld([...chosen,g.discard.at(-1)])){
-        g.groups.push({owner:g.turn,cards:[...chosen,g.discard.pop()]});p.cards=p.cards.filter(c=>!chosen.includes(c));p.open=true;g.phase='arrange';
+        g.turn=k;g.groups.push({owner:k,cards:[...chosen,g.discard.pop()]});p.cards=p.cards.filter(c=>!chosen.includes(c));p.open=true;g.phase='arrange';
       }else return false;
     }else if(g.phase==='arrange'&&owns){
       if(a.kind==='meld'&&meld(chosen)){g.groups.push({owner:g.turn,cards:chosen.slice()});p.open=true;}
       else if(a.kind==='attach'&&chosen.length===1&&p.open&&g.groups[a.group]&&fits(g.groups[a.group].cards,chosen[0]))g.groups[a.group].cards.push(chosen[0]);
-      else if(a.kind==='discard'&&chosen.length===1)g.discard.push(chosen[0]);
+      else if(a.kind==='discard'&&chosen.length===1){g.discard.push(chosen[0]);g.thrower=g.turn;}
       else return false;
       p.cards=p.cards.filter(c=>!chosen.includes(c));
     }else return false;
@@ -67,6 +79,6 @@ const Hula=(()=>{
     const value=c=>rank(c)+(level==='Easy'?Math.random()*20:0)+(level==='Hell'?groups(p.cards.filter(x=>x!==c)).length*3:0)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*(level==="Hard"||level==="Hell"?8:5);
     return {kind:'discard',cards:[p.cards.slice().sort((a,b)=>value(b)-value(a))[0]]};
   }
-  return {start,deal,play,ai,groups,thanks,canStop,points,rank,meld,fits};
+  return {start,deal,play,ai,caller,groups,thanks,canStop,points,rank,meld,fits};
 })();
 if(typeof module!=='undefined')module.exports=Hula;

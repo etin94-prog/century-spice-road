@@ -14,6 +14,30 @@ import {
   surface,
   clamp,
 } from './ww-studio.js';
+import * as studio from './ww-studio.js';
+// The studio's lighting kit. A studio cached from before the kit has none of it: the tables
+// then fall back to flat paint and draw their static parts every frame.
+const none = () => false,
+  { sphere = none, shadow = none, vignette = none, texture = none, bevel = none } = studio,
+  gradient = studio.gradient || ((g, key, build) => build()),
+  stamp =
+    studio.stamp ||
+    ((g, key, x, y, w, h, paint, turn = 0) => {
+      g.save();
+      g.translate(x, y);
+      if (turn) g.rotate(turn);
+      g.translate(-w / 2, -h / 2);
+      paint(g, w, h);
+      g.restore();
+      return false;
+    }),
+  // still(a, g, name, paint, x, y, w, h): a static layer, cached by the studio when it can
+  still = (a, g, name, paint, ...box) => {
+    if (a.layer) return a.layer(name, paint, ...box);
+    g.save();
+    paint(g);
+    g.restore();
+  };
 const cream = '#fff0cc',
   blue = '#349eab',
   red = '#d36247',
@@ -112,7 +136,9 @@ function table(a, kind, fire, opts = {}) {
       const next = kind && upright ? kind : 'wide';
       if (next === mode) return;
       mode = next;
-      [canvas.width, canvas.height] = views[mode].size;
+      // the studio scales the bitmap for dense screens; an older studio takes the plain size
+      if (a.size) a.size(...views[mode].size);
+      else [canvas.width, canvas.height] = views[mode].size;
       for (const name of ['turn', 'square', 'alley', 'rink']) canvas.classList.toggle('pv-' + name, mode === name);
       opts.view?.(mode);
     },
@@ -148,7 +174,8 @@ function table(a, kind, fire, opts = {}) {
     // table units for n CSS pixels on screen in the active view
     px(n) {
       const m = views[mode].m,
-        unit = ((canvas.clientWidth || canvas.width) / canvas.width) * (Math.abs(m[0]) + Math.abs(m[1]));
+        wide = views[mode].size[0],
+        unit = ((canvas.clientWidth || wide) / wide) * (Math.abs(m[0]) + Math.abs(m[1]));
       return n / (unit || 1);
     },
     // draw fn() around (x, y) so it stays upright on screen (sprites, numbers, flags)
@@ -432,44 +459,26 @@ function orb(g, v, o) {
   const { x, y, r, color } = o,
     [dx, dy] = v.below,
     [rx, ry] = v.across;
-  g.save();
-  g.shadowColor = '#06191899';
-  g.shadowBlur = r * 0.7;
-  g.shadowOffsetX = r * 0.25;
-  g.shadowOffsetY = r * 0.55;
-  const fill = g.createRadialGradient(
-    x - (rx * 0.35 + dx * 0.45) * r,
-    y - (ry * 0.35 + dy * 0.45) * r,
-    0,
-    x,
-    y,
-    r,
-  );
-  fill.addColorStop(0, '#fff9dd');
-  fill.addColorStop(0.3, color);
-  fill.addColorStop(0.72, color);
-  fill.addColorStop(1, '#233031');
-  g.fillStyle = fill;
+  shadow(g, x + (rx * 0.2 + dx * 0.42) * r, y + (ry * 0.2 + dy * 0.42) * r, r * 1.3, r * 1.3, 0.45);
+  g.fillStyle = color;
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fill();
-  g.shadowColor = 'transparent';
-  g.strokeStyle = '#081a254d';
-  g.lineWidth = 1;
-  g.stroke();
-  g.restore();
+  if (!sphere(g, x, y, r, v.turned ? Math.PI / 2 : 0)) {
+    g.strokeStyle = '#081a254d';
+    g.lineWidth = 1;
+    g.stroke();
+  }
 }
 function contact(g, v, x, y, r, strength = 0.42) {
   const [dx, dy] = v.below,
     [rx, ry] = v.across,
     cx = x + (dx * 0.35 + rx * 0.18) * r,
     cy = y + (dy * 0.35 + ry * 0.18) * r;
-  const fill = g.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.25);
-  fill.addColorStop(0, '#05100c' + Math.round(strength * 255).toString(16).padStart(2, '0'));
-  fill.addColorStop(1, '#05100c00');
-  g.fillStyle = fill;
+  if (shadow(g, cx, cy, r * 1.3, r * 1.3, clamp(strength * 1.25, 0, 1))) return;
+  g.fillStyle = '#05100c' + Math.round(clamp(strength, 0, 1) * 150).toString(16).padStart(2, '0');
   g.beginPath();
-  g.ellipse(cx, cy, r * 1.25, r * 1.25, 0, 0, Math.PI * 2);
+  g.ellipse(cx, cy, r, r, 0, 0, Math.PI * 2);
   g.fill();
 }
 function sprite(g, v, name, x, y, w, h) {
@@ -483,11 +492,13 @@ function wash(g, a) {
     h = a.canvas.height;
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  const light = g.createLinearGradient(0, 0, w, h);
-  light.addColorStop(0, '#fff3d42e');
-  light.addColorStop(0.42, '#fff3d400');
-  light.addColorStop(1, '#00000033');
-  g.fillStyle = light;
+  g.fillStyle = gradient(g, 'wash' + w + 'x' + h, () => {
+    const light = g.createLinearGradient(0, 0, w, h);
+    light.addColorStop(0, '#fff3d42e');
+    light.addColorStop(0.42, '#fff3d400');
+    light.addColorStop(1, '#00000033');
+    return light;
+  });
   g.fillRect(0, 0, w, h);
   g.restore();
 }
@@ -763,6 +774,78 @@ sport(
       g.restore();
       v.upright(g, x, y, () => tagPill(g, v, String(Math.round(s)), 0, 0, '#10201c00', 15));
     }
+    // The course, painted once per hole: rough, fairway, tee and green by code, the hole's
+    // artwork over them once it has loaded, then the raised bunkers and the falling light.
+    function course(q, h) {
+      const [tx, ty] = h.tee,
+        round = (x, y, rx, ry, fill) => {
+          q.fillStyle = fill;
+          q.beginPath();
+          q.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          q.fill();
+        };
+      q.fillStyle = '#3f6d38';
+      q.fillRect(0, 0, 600, 360);
+      // mowing stripes across the rough
+      q.fillStyle = '#ffffff0b';
+      for (let x = -360; x < 600; x += 56) {
+        q.beginPath();
+        q.moveTo(x, 360);
+        q.lineTo(x + 28, 360);
+        q.lineTo(x + 388, 0);
+        q.lineTo(x + 360, 0);
+        q.closePath();
+        q.fill();
+      }
+      texture(q, 'grass', 0, 0, 600, 360);
+      // fairway: a mown ribbon from the tee to the green, bent a little
+      const mx = (tx + h.x) / 2 + (h.y - ty) * 0.18,
+        my = (ty + h.y) / 2 - (h.x - tx) * 0.18;
+      q.save();
+      q.lineCap = 'round';
+      for (const [width, color] of [[104, '#4b7f3e'], [92, '#5f9a4a'], [58, '#67a550']]) {
+        q.strokeStyle = color;
+        q.lineWidth = width;
+        q.beginPath();
+        q.moveTo(tx, ty);
+        q.quadraticCurveTo(mx, my, h.x, h.y);
+        q.stroke();
+      }
+      q.restore();
+      q.fillStyle = '#7fb85c';
+      q.fillRect(tx - 16, ty - 11, 32, 22);
+      for (const s of [-1, 1]) round(tx - 9, ty + s * 8, 2, 2, '#f4efe0');
+      round(h.x, h.y, 62, 48, '#6fae54');
+      round(h.x, h.y, 54, 41, '#8cc866');
+      // a hole whose artwork carries its own sand still shows the bunkers before the art arrives
+      if (h.naturalSand) for (const [x, y, r] of h.bunkers) round(x, y, r, r * 0.47, '#dcc189');
+      const ok = material(q, 'sport-' + h.art, 1);
+      for (const [x, y, r] of h.bunkers) {
+        if (h.naturalSand) continue;
+        q.save();
+        q.translate(x, y);
+        q.scale(r, r * 0.47);
+        q.beginPath();
+        q.moveTo(-0.98, 0.16);
+        q.bezierCurveTo(-1.12, -0.52, -0.57, -1.04, -0.12, -0.78);
+        q.bezierCurveTo(0.34, -0.46, 0.49, -1.05, 0.89, -0.57);
+        q.bezierCurveTo(1.24, -0.1, 0.88, 0.82, 0.23, 0.85);
+        q.bezierCurveTo(-0.32, 1.02, -0.83, 0.75, -0.98, 0.16);
+        const sand = q.createLinearGradient(-0.2, -1, 0.3, 0.8);
+        sand.addColorStop(0, '#6e6539');
+        sand.addColorStop(0.17, '#b99d67');
+        sand.addColorStop(0.46, '#e2c891');
+        sand.addColorStop(1, '#d4b178');
+        q.fillStyle = sand;
+        q.fill();
+        q.clip();
+        material(q, 'sisal', 0.13, -1, -1, 2, 2);
+        q.restore();
+        texture(q, 'sand', x - r, y - r * 0.47, r * 2, r * 0.94, 0.5);
+      }
+      vignette(q, 0, 0, 600, 360, 0.6);
+      return ok;
+    }
     const shotKey = key(a, '스윙 준비', v.shoot, v);
     // The best round, kept by the table's record book when it has one.
     function keepBest() {
@@ -831,32 +914,26 @@ sport(
       draw(g) {
         v.begin(g);
         const h=cup(), [dx,dy]=v.below;
-        g.fillStyle='#567540'; g.fillRect(0,0,600,360);
-        material(g,'sport-'+h.art,1);
-        for (const [x,y,r] of h.bunkers) {
-          if (h.naturalSand) continue;
-          g.save(); g.translate(x,y); g.scale(r,r*.47);
-          g.beginPath(); g.moveTo(-.98,.16);
-          g.bezierCurveTo(-1.12,-.52,-.57,-1.04,-.12,-.78);
-          g.bezierCurveTo(.34,-.46,.49,-1.05,.89,-.57);
-          g.bezierCurveTo(1.24,-.1,.88,.82,.23,.85);
-          g.bezierCurveTo(-.32,1.02,-.83,.75,-.98,.16);
-          const sand = g.createLinearGradient(-.2,-1,.3,.8);
-          sand.addColorStop(0,'#6e6539'); sand.addColorStop(.17,'#b99d67');
-          sand.addColorStop(.46,'#e2c891'); sand.addColorStop(1,'#d4b178');
-          g.fillStyle=sand; g.fill(); g.clip();
-          material(g,'sisal',.13,-1,-1,2,2); g.restore();
-        }
+        still(a,g,'course'+hole,(q)=>course(q,h));
         if(track.length>1){
           g.save();g.strokeStyle='#f5eb9fcc';g.lineWidth=2;g.setLineDash([4,4]);g.beginPath();
           track.forEach((pt,i)=>i?g.lineTo(pt.x,pt.y):g.moveTo(pt.x,pt.y));g.stroke();g.restore();
         }
         if(clubIndex===2){label(g,'경사 '+['↘','↙','↗'][hole],h.x,h.y+19,13,'#fff8dc');}
         v.upright(g,h.x,h.y,()=>{
-          g.fillStyle='#252d18'; g.beginPath(); g.ellipse(0,0,6,3,0,0,Math.PI*2); g.fill();
+          // the cup: a pale lip, the dark hole, and the pin's shadow lying on the green
+          g.fillStyle='#e9f3c866'; g.beginPath(); g.ellipse(0,0,7.4,3.9,0,0,Math.PI*2); g.fill();
+          g.fillStyle='#10160c'; g.beginPath(); g.ellipse(0,0.3,6,3,0,0,Math.PI*2); g.fill();
+          line(g,0,0,15,5,'#0b1a1050',2);
           line(g,0,0,0,-29,'#fff5d4',2);
-          g.fillStyle='#b73437'; g.beginPath(); g.moveTo(0,-30); g.lineTo(20,-26);
-          g.lineTo(0,-19); g.fill(); label(g,hole+1,6,-23,7,'#fff');
+          // the flag stirs in the wind (still when less motion is asked for)
+          const wave=calm.matches ? 0 : Math.sin(a.time*3.1)*1.8;
+          g.fillStyle='#b73437'; g.beginPath(); g.moveTo(0,-30);
+          g.quadraticCurveTo(10,-31+wave,20,-26+wave*.5);
+          g.quadraticCurveTo(10,-21-wave*.6,0,-19); g.fill();
+          g.fillStyle='#ffffff26'; g.beginPath(); g.moveTo(0,-30);
+          g.quadraticCurveTo(10,-31+wave,20,-26+wave*.5); g.lineTo(0,-26); g.fill();
+          label(g,hole+1,6,-23,7,'#fff');
         });
         if (!moving && !v.ended) {
           // the guide is windless: where a clean shot would go in still air, never the true landing
@@ -1218,39 +1295,217 @@ for (const id of [32, 35])
       key(a, '샷', v.shoot, v);
       const felt = carrom ? [136, 17, 328, 326] : [17, 17, 566, 326],
         box = carrom ? [138, 19, 462, 341] : [19, 19, 581, 341];
-      function cushions(g) {
+      // The table itself never changes: wood, cloth, cushions, sights and pocket mouths are painted
+      // once per view into a layer (the cloth and maple artwork over the procedural grain).
+      function tableTop(q) {
+        const [x, y, w, h] = felt,
+          turned = v.turned;
+        const wood = q.createLinearGradient(0, 0, 600, 360);
+        wood.addColorStop(0, carrom ? '#a9794d' : '#7a4a2a');
+        wood.addColorStop(1, carrom ? '#6a4630' : '#472a18');
+        q.fillStyle = wood;
+        q.fillRect(0, 0, 600, 360);
+        texture(q, 'wood', 0, 0, 600, 360, 0.9);
+        let ok = material(q, 'walnut', 0.5);
+        if (carrom) {
+          // the board's own frame inside the wider table
+          q.fillStyle = '#5b351f';
+          q.fillRect(x - 13, y - 13, w + 26, h + 26);
+          texture(q, 'wood', x - 13, y - 13, w + 26, h + 26, 0.8);
+          bevel(q, x - 13, y - 13, w + 26, h + 26, 13, '#00000000', '#2a160ccc', turned);
+        } else bevel(q, 0, 0, 600, 360, 9, '#00000000', '#00000000', turned);
+        q.fillStyle = carrom ? '#dfa974' : '#1f6b56';
+        q.fillRect(x, y, w, h);
+        texture(q, carrom ? 'wood' : 'felt', x, y, w, h, carrom ? 0.55 : 1);
+        ok = material(q, carrom ? 'maple' : 'felt', 0.67, x, y, w, h) && ok;
+        vignette(q, x, y, w, h, carrom ? 0.45 : 0.75);
+        if (carrom) {
+          circle(q, 300, 180, 62, '#9a553a', true);
+          line(q, 173, 67, 427, 67, '#9a553a', 3);
+          line(q, 173, 293, 427, 293, '#9a553a', 3);
+          for (const yy of [67, 293]) for (const xx of [173, 427]) ring(q, xx, yy, 7, '#9a553a', 2);
+          q.beginPath();
+          for (let j = 0; j <= 16; j++) {
+            const angle = (j * Math.PI) / 8,
+              radius = j % 2 ? 8 : 26;
+            const px = 300 + Math.cos(angle) * radius,
+              py = 180 + Math.sin(angle) * radius;
+            if (j === 0) q.moveTo(px, py);
+            else q.lineTo(px, py);
+          }
+          q.fillStyle = '#b8402f33';
+          q.fill();
+          q.lineWidth = 2;
+          q.strokeStyle = '#9a553a';
+          q.stroke();
+        } else {
+          // head string and foot spot
+          line(q, 158, 23, 158, 337, '#d9f1e01f', 1);
+          ring(q, 395, 180, 2.5, '#d9f1e055', 1.5);
+        }
+        cushions(q, turned);
+        for (const p of pockets) {
+          // the pocket mouth: a leather collar and the dark throat under the hole
+          q.fillStyle = carrom ? '#3b2416' : '#2a1a10';
+          q.beginPath();
+          q.ellipse(p.x, p.y, 19.6, 19.6, 0, 0, Math.PI * 2);
+          q.fill();
+          q.strokeStyle = '#d9b47755';
+          q.lineWidth = 1;
+          q.beginPath();
+          q.ellipse(p.x, p.y, 19.1, 19.1, 0, 0, Math.PI * 2);
+          q.stroke();
+          q.fillStyle = '#050807';
+          q.beginPath();
+          q.ellipse(p.x, p.y, 16.2, 16.2, 0, 0, Math.PI * 2);
+          q.fill();
+        }
+        return ok;
+      }
+      function cushions(g, turned) {
         const [x, y, w, h] = felt;
-        // inner cushion bevel: dark lip toward the play field, light edge on top
-        g.save();
-        g.lineWidth = 5;
-        g.strokeStyle = carrom ? '#5a321f99' : '#0d3d2fcc';
-        g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
-        g.lineWidth = 1.2;
-        g.strokeStyle = carrom ? '#ffe2b366' : '#7fc7a155';
-        g.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11);
-        g.restore();
-        if (carrom) return;
+        if (carrom) {
+          // inner frame bevel: dark lip toward the play field, light edge on top
+          g.save();
+          g.lineWidth = 5;
+          g.strokeStyle = '#5a321f99';
+          g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+          g.lineWidth = 1.2;
+          g.strokeStyle = '#ffe2b366';
+          g.strokeRect(x + 5.5, y + 5.5, w - 11, h - 11);
+          g.restore();
+          return;
+        }
+        // Six rubber cushions between the pockets. Each nose lies on the line the balls bounce
+        // off (19 / 341 / 19 / 581); the faces toward the lamp are lighter.
+        const strip = (pts, face) => {
+          g.fillStyle = face;
+          g.beginPath();
+          pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+          g.closePath();
+          g.fill();
+        };
+        const lit = '#2c8c6e',
+          mid = '#1e6b54',
+          low = '#134b3b';
+        for (const [x0, x1] of [[25, 300], [300, 575]]) {
+          const a0 = x0 + (x0 === 25 ? 20 : 15),
+            a1 = x1 - (x1 === 575 ? 20 : 15);
+          strip([[a0 - 8, 9], [a1 + 8, 9], [a1, 19], [a0, 19]], lit);
+          strip([[a0 - 8, 351], [a1 + 8, 351], [a1, 341], [a0, 341]], low);
+          g.fillStyle = '#00000038';
+          g.fillRect(a0, 19, a1 - a0, 3);
+          g.fillStyle = '#b8f0d450';
+          g.fillRect(a0 - 6, 9.5, a1 - a0 + 12, 1);
+          g.fillStyle = '#9fe0c240';
+          g.fillRect(a0, 340.2, a1 - a0, 0.8);
+        }
+        strip([[9, 37], [9, 323], [19, 315], [19, 45]], turned ? low : mid);
+        strip([[591, 37], [591, 323], [581, 315], [581, 45]], turned ? lit : low);
+        g.fillStyle = '#00000030';
+        g.fillRect(turned ? 578 : 19, 45, 3, 270);
         // diamond sights on the rails
         g.fillStyle = '#f1e2bd';
         const gem = (cx, cy) => {
           g.beginPath();
-          g.moveTo(cx, cy - 3);
-          g.lineTo(cx + 2.2, cy);
-          g.lineTo(cx, cy + 3);
-          g.lineTo(cx - 2.2, cy);
+          g.moveTo(cx, cy - 2.6);
+          g.lineTo(cx + 2, cy);
+          g.lineTo(cx, cy + 2.6);
+          g.lineTo(cx - 2, cy);
           g.fill();
         };
-        for (let k = 1; k < 8; k++) if (k !== 4) [8.5, 351.5].forEach((yy) => gem(17 + (566 * k) / 8, yy));
-        for (let k = 1; k < 4; k++) [8.5, 591.5].forEach((xx) => gem(xx, 17 + (326 * k) / 4));
+        for (let k = 1; k < 8; k++) if (k !== 4) [4.5, 355.5].forEach((yy) => gem(17 + (566 * k) / 8, yy));
+        for (let k = 1; k < 4; k++) [4.5, 595.5].forEach((xx) => gem(xx, 17 + (326 * k) / 4));
       }
+      // The hole itself, every frame (the arcade QA finds the pockets by this arc); its shading
+      // never moves, so the gradient is built once.
       function pocket(g, p) {
-        ring(g, p.x, p.y, 17.5, carrom ? '#3b2416' : '#2a1a10', 3.5);
-        ring(g, p.x, p.y, 19.2, '#d9b47744', 1);
-        const hole = g.createRadialGradient(p.x - 3, p.y - 4, 2, p.x, p.y, 15);
-        hole.addColorStop(0, '#000');
-        hole.addColorStop(0.7, '#0a1512');
-        hole.addColorStop(1, '#2b3a33');
-        circle(g, p.x, p.y, 15, hole);
+        circle(g, p.x, p.y, 15, gradient(g, p.key || (p.key = 'hole' + p.x + ':' + p.y), () => {
+          const hole = g.createRadialGradient(p.x - 3, p.y - 4, 2, p.x, p.y, 15);
+          hole.addColorStop(0, '#000');
+          hole.addColorStop(0.7, '#070d0b');
+          hole.addColorStop(1, '#2b3a33');
+          return hole;
+        }));
+      }
+      // Rolling is shown by what is printed on a ball: the number spot drifts across its face and
+      // the nine's stripe turns. Cosmetic state kept beside the physics, never read by the rules.
+      function rolled(b) {
+        if (b.seenX === undefined) {
+          b.seenX = b.x;
+          b.seenY = b.y;
+          b.rollX = b.rollY = 0;
+        }
+        const mx = b.x - b.seenX,
+          my = b.y - b.seenY;
+        b.seenX = b.x;
+        b.seenY = b.y;
+        if (calm.matches || Math.abs(mx) + Math.abs(my) > 40) return;
+        b.rollX += mx;
+        b.rollY += my;
+      }
+      function poolBall(g, b) {
+        rolled(b);
+        const r = b.r,
+          [dx, dy] = v.below,
+          [ax, ay] = v.across,
+          nine = b.n === 9;
+        shadow(g, b.x + (ax * 0.2 + dx * 0.42) * r, b.y + (ay * 0.2 + dy * 0.42) * r, r * 1.3, r * 1.3, 0.45);
+        g.fillStyle = nine ? '#f6efdc' : b.color;
+        g.beginPath();
+        g.arc(b.x, b.y, r, 0, Math.PI * 2);
+        g.fill();
+        if (nine) {
+          // the striped ball: a band across an ivory ball
+          g.save();
+          g.beginPath();
+          g.ellipse(b.x, b.y, r, r, 0, 0, Math.PI * 2);
+          g.clip();
+          g.translate(b.x, b.y);
+          g.rotate((b.rollX - b.rollY) / (r * 3));
+          g.fillStyle = b.color;
+          g.fillRect(-r, -r * 0.56, r * 2, r * 1.12);
+          g.restore();
+        }
+        // the spot and its number (an ellipse: the arcade QA reads the number after the ball's arc)
+        v.upright(g, b.x + Math.sin(b.rollX / r) * r * 0.26, b.y + Math.sin(b.rollY / r) * r * 0.26, () => {
+          g.fillStyle = '#fff6e6';
+          g.beginPath();
+          g.ellipse(0, 0, 4.5, 4.5, 0, 0, Math.PI * 2);
+          g.fill();
+          label(g, b.n, 0, 3.2, 8.5, '#181c20');
+        });
+        if (!sphere(g, b.x, b.y, r, v.turned ? Math.PI / 2 : 0)) ring(g, b.x, b.y, r - 0.3, '#081a254d', 1);
+      }
+      // A wooden carrom coin: the artwork when it has loaded, else two lathe rings and a lit edge.
+      const coinArt = ['pale-checker', 'dark-checker', 'red-disc'];
+      function coin(g, b) {
+        const r = b.r,
+          [dx, dy] = v.below,
+          [ax, ay] = v.across;
+        shadow(g, b.x + (ax * 0.16 + dx * 0.3) * r, b.y + (ay * 0.16 + dy * 0.3) * r, r * 1.25, r * 1.25, 0.5);
+        g.fillStyle = b.color;
+        g.beginPath();
+        g.arc(b.x, b.y, r, 0, Math.PI * 2);
+        g.fill();
+        if (sprite(g, v, coinArt[b.side], b.x, b.y, r * 2, r * 2)) return;
+        const lamp = Math.atan2(-(ay + dy), -(ax + dx));
+        g.lineWidth = 1;
+        g.strokeStyle = b.side === 1 ? '#ffffff30' : '#5a321f70';
+        for (const k of [0.72, 0.4]) {
+          g.beginPath();
+          g.ellipse(b.x, b.y, r * k, r * k, 0, 0, Math.PI * 2);
+          g.stroke();
+        }
+        g.lineWidth = 1.4;
+        g.strokeStyle = '#ffffff66';
+        g.beginPath();
+        g.ellipse(b.x, b.y, r - 0.7, r - 0.7, 0, lamp - 1, lamp + 1);
+        g.stroke();
+        g.strokeStyle = '#00000066';
+        g.beginPath();
+        g.ellipse(b.x, b.y, r - 0.7, r - 0.7, 0, lamp + Math.PI - 1, lamp + Math.PI + 1);
+        g.stroke();
       }
       // carrom is flicked with a finger: a fingertip behind the striker, cocked further for more power,
       // with short flick strokes. Drawn with ellipses and lines (the arcade QA reads arc radii).
@@ -1266,10 +1521,12 @@ for (const id of [32, 35])
         g.beginPath();
         g.ellipse(-3, 3, 9, 7, 0, 0, Math.PI * 2);
         g.fill();
-        const skin = g.createLinearGradient(0, -7, 0, 7);
-        skin.addColorStop(0, '#f6cfa6');
-        skin.addColorStop(1, '#c98b62');
-        g.fillStyle = skin;
+        g.fillStyle = gradient(g, 'fingertip', () => {
+          const skin = g.createLinearGradient(0, -7, 0, 7);
+          skin.addColorStop(0, '#f6cfa6');
+          skin.addColorStop(1, '#c98b62');
+          return skin;
+        });
         g.beginPath();
         g.ellipse(-4, 0, 9, 6.5, 0, 0, Math.PI * 2);
         g.fill();
@@ -1447,56 +1704,27 @@ for (const id of [32, 35])
             if (where.getAttribute('aria-pressed') !== String(placing))
               where.setAttribute('aria-pressed', String(placing));
           }
-          surface(g, '#af8459', '#674a35', true);
-          g.fillStyle = carrom ? '#dfa974' : '#25725d';
-          g.fillRect(...felt);
-          material(g, carrom ? 'maple' : 'felt', 0.67, ...felt);
-          if (carrom) {
-            circle(g, 300, 180, 62, '#9a553a', true);
-            line(g, 173, 67, 427, 67, '#9a553a', 3);
-            line(g, 173, 293, 427, 293, '#9a553a', 3);
-            for (const yy of [67, 293]) for (const xx of [173, 427]) ring(g, xx, yy, 7, '#9a553a', 2);
-            g.beginPath();
-            for (let j = 0; j <= 16; j++) {
-              const angle = (j * Math.PI) / 8,
-                radius = j % 2 ? 8 : 26;
-              const x = 300 + Math.cos(angle) * radius,
-                y = 180 + Math.sin(angle) * radius;
-              if (j === 0) g.moveTo(x, y);
-              else g.lineTo(x, y);
-            }
-            g.strokeStyle = '#9a553a';
-            g.stroke();
-          } else {
-            // head string and foot spot
-            line(g, 158, 23, 158, 337, '#d9f1e01f', 1);
-            ring(g, 395, 180, 2.5, '#d9f1e055', 1.5);
-          }
-          cushions(g);
-          wash(g, a);
+          still(a, g, 'table' + v.mode, tableTop);
           pockets.forEach((p) => pocket(g, p));
           const goal = !carrom && !turn && !moving && !v.ended ? lowest() : null;
-          for (const b of pieces.filter((v) => v.live)) {
-            orb(g, v, b);
-            if (carrom) {
-              sprite(g, v, ['pale-checker', 'dark-checker', 'red-disc'][b.side], b.x, b.y, b.r * 2, b.r * 2);
-            } else {
-              v.upright(g, b.x, b.y, () => {
-                g.fillStyle = '#fff6e6';
-                g.beginPath();
-                g.ellipse(0, 0, 4.6, 4.6, 0, 0, Math.PI * 2);
-                g.fill();
-                label(g, b.n, 0, 3.2, 8.5, '#181c20');
-              });
-            }
-          }
+          for (const b of pieces) if (b.live) (carrom ? coin : poolBall)(g, b);
           // own pieces (carrom) or the ball that must be hit first (nine-ball)
           if (goal) ring(g, goal.x, goal.y, goal.r + 4, gold, 2, [3, 3]);
           if (carrom && !turn && !moving && !v.ended)
             for (const b of pieces.filter((p) => p.live && (p.side === 0 || (cover === 0 && p.side === 2))))
               ring(g, b.x, b.y, b.r + 2.5, '#fff2c48c', 1.2);
           guide(g);
-          if (!scratch) orb(g, v, cue);
+          if (!scratch) {
+            orb(g, v, cue);
+            if (!carrom) {
+              // a red training spot shows the cue ball's roll
+              rolled(cue);
+              g.fillStyle = '#c8463c';
+              g.beginPath();
+              g.ellipse(cue.x + Math.sin(cue.rollX / cue.r) * cue.r * 0.5, cue.y + Math.sin(cue.rollY / cue.r) * cue.r * 0.5, 1.2, 1.2, 0, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
           aimLens(g,a,v);
           flash(g, a, v);
         },
@@ -1720,6 +1948,148 @@ sport(
       if (knocked.length) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-sheet .is-now'), 'bump');
     }
     let grip = null, strikeAt = -10;
+    // The alley by code, painted once: hall, pit, gutters, forty boards, arrows and dots. The
+    // lane artwork covers it once it has loaded.
+    function lane(q) {
+      const P = (x, y) => camera.project(x, y),
+        poly = (pts, fill) => {
+          q.beginPath();
+          pts.forEach(([x, y], i) => {
+            const p = P(x, y);
+            if (i) q.lineTo(p.x, p.y);
+            else q.moveTo(p.x, p.y);
+          });
+          q.closePath();
+          q.fillStyle = fill;
+          q.fill();
+        };
+      const hall = q.createLinearGradient(0, 0, 0, 360);
+      hall.addColorStop(0, '#4a2418');
+      hall.addColorStop(0.4, '#2c1610');
+      hall.addColorStop(1, '#1a0f0b');
+      q.fillStyle = hall;
+      q.fillRect(0, 0, 600, 360);
+      texture(q, 'wood', 0, 0, 600, 150, 0.8);
+      const far = P(640, 180).y,
+        l = P(640, 22).x,
+        r = P(640, 338).x;
+      // the pit and the masking unit above it
+      q.fillStyle = '#0a0706';
+      q.fillRect(l - 6, far - 36, r - l + 12, 42);
+      q.fillStyle = '#b08a48';
+      q.fillRect(l - 14, far - 64, r - l + 28, 30);
+      q.fillStyle = '#ffe9b066';
+      q.fillRect(l - 14, far - 64, r - l + 28, 2);
+      q.fillStyle = '#5a3f1c';
+      q.fillRect(l - 14, far - 36, r - l + 28, 2.5);
+      for (const [y0, y1] of [[22, 40], [320, 338]]) {
+        poly([[0, y0], [640, y0], [640, y1], [0, y1]], '#17110d');
+        poly([[0, y0 + 6], [640, y0 + 6], [640, y1 - 6], [0, y1 - 6]], '#3b2d22');
+      }
+      const wood = q.createLinearGradient(0, 357, 0, far);
+      wood.addColorStop(0, '#e6bd7c');
+      wood.addColorStop(1, '#c79a5c');
+      poly([[0, 40], [640, 40], [640, 320], [0, 320]], wood);
+      for (let i = 1; i < 20; i += 2) poly([[0, 40 + i * 14], [640, 40 + i * 14], [640, 54 + i * 14], [0, 54 + i * 14]], '#fff6dc14');
+      q.lineWidth = 0.7;
+      q.strokeStyle = '#6b411d55';
+      for (let i = 1; i < 20; i++) {
+        const p0 = P(0, 40 + i * 14),
+          p1 = P(640, 40 + i * 14);
+        q.beginPath();
+        q.moveTo(p0.x, p0.y);
+        q.lineTo(p1.x, p1.y);
+        q.stroke();
+      }
+      poly([[440, 40], [640, 40], [640, 320], [440, 320]], '#fff3d620');
+      // lamp glare down the middle of the oiled boards
+      poly([[0, 150], [640, 168], [640, 192], [0, 210]], '#fffbe616');
+      // foul line, approach dots, the seven arrows, the pin spots
+      poly([[36, 40], [39, 40], [39, 320], [36, 320]], '#3b2416');
+      for (let k = -3; k <= 3; k++) {
+        const y = 180 + k * 35,
+          x = 205 - Math.abs(k) * 14,
+          d = P(18, y);
+        poly([[x + 20, y], [x, y - 5], [x + 5, y], [x, y + 5]], '#7a2f1ecc');
+        q.fillStyle = '#5a3418';
+        q.beginPath();
+        q.ellipse(d.x, d.y, 2.4, 1.2, 0, 0, Math.PI * 2);
+        q.fill();
+      }
+      q.fillStyle = '#5a341855';
+      for (let row = 0; row < 4; row++)
+        for (let col = 0; col <= row; col++) {
+          const s = P(455 + row * 20, 180 + (col - row / 2) * 26);
+          q.beginPath();
+          q.ellipse(s.x, s.y, 5.5 * s.scale, 2.6 * s.scale, 0, 0, Math.PI * 2);
+          q.fill();
+        }
+      vignette(q, 0, 0, 600, 360, 0.8);
+      return material(q, 'review-lane', 1);
+    }
+    // A pin by code (the artwork is used when it has loaded): the real silhouette, two red
+    // stripes at the neck, enamel lit from the left.
+    function paintPin(q, w, h) {
+      q.scale(w / 20, h / 42);
+      const body = () => {
+        q.beginPath();
+        q.moveTo(5.4, 41);
+        q.bezierCurveTo(1.2, 34, 1.6, 24, 6.2, 16.5);
+        q.bezierCurveTo(7.6, 13.6, 7.4, 12, 6.3, 9.6);
+        q.bezierCurveTo(4.6, 5.4, 6.6, 1, 10, 1);
+        q.bezierCurveTo(13.4, 1, 15.4, 5.4, 13.7, 9.6);
+        q.bezierCurveTo(12.6, 12, 12.4, 13.6, 13.8, 16.5);
+        q.bezierCurveTo(18.4, 24, 18.8, 34, 14.6, 41);
+        q.closePath();
+      };
+      const enamel = q.createLinearGradient(2, 0, 18, 0);
+      enamel.addColorStop(0, '#d9d2c2');
+      enamel.addColorStop(0.32, '#fffdf6');
+      enamel.addColorStop(0.6, '#f1eadb');
+      enamel.addColorStop(1, '#a9a092');
+      body();
+      q.fillStyle = enamel;
+      q.fill();
+      q.save();
+      body();
+      q.clip();
+      q.fillStyle = '#c8322c';
+      q.fillRect(0, 11.1, 20, 1.7);
+      q.fillRect(0, 14.1, 20, 1.7);
+      q.fillStyle = '#00000024';
+      q.fillRect(0, 38, 20, 4);
+      q.fillStyle = '#ffffffa0';
+      q.beginPath();
+      q.ellipse(7.3, 5.6, 1.2, 2.3, 0.3, 0, Math.PI * 2);
+      q.fill();
+      q.beginPath();
+      q.ellipse(6.3, 27, 1.4, 6, 0.08, 0, Math.PI * 2);
+      q.fill();
+      q.restore();
+      body();
+      q.strokeStyle = '#3a2f2666';
+      q.lineWidth = 0.6;
+      q.stroke();
+    }
+    // The ball by code, so it is seen to roll: three finger holes ride over the top as it travels
+    // (phase: the distance rolled over its radius), under a highlight that stays put.
+    const holes = [[-0.2, 0.2], [0.2, 0.2], [0, -0.22]];
+    function bowlingBall(g, x, y, R, phase) {
+      g.fillStyle = '#2c5fa6';
+      g.beginPath();
+      g.arc(x, y, R, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#0b1526';
+      for (const [hx, hy] of holes) {
+        const lift = phase + hy * 1.4,
+          depth = Math.cos(lift);
+        if (depth <= 0.12) continue;
+        g.beginPath();
+        g.ellipse(x + hx * R, y - Math.sin(lift) * R * Math.sqrt(1 - hx * hx), R * 0.13, R * 0.13 * depth, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      if (!sphere(g, x, y, R)) ring(g, x, y, R - 0.5, '#081a2580', 1);
+    }
     // The swipe's turn: the heading of its last third against its first third, once it has left
     // the ball. A left turn hooks left. Under 0.1 rad it rolls straight.
     function curl(path) {
@@ -1801,8 +2171,7 @@ sport(
       },
       draw(g) {
         v.begin(g);
-        surface(g, '#b99365', '#684534');
-        material(g, 'review-lane', 1);
+        still(a, g, 'lane', lane);
         const start = camera.project(b.x,b.y);
         if (!flight && !v.ended) {
           dash(g,start.x,start.y,a.aim.x,a.aim.y,'#fff5d9dc',2,[4,6]);
@@ -1812,14 +2181,15 @@ sport(
           const s=camera.project(pin.x,pin.y);
           g.save(); g.translate(s.x,s.y);
           contact(g,v,0,0,8*s.scale);
-          g.rotate(pin.hit ? Math.min(1.36,Math.hypot(pin.x-pin.homeX,pin.y-pin.homeY)/25) : 0);
-          if (!miniature(g,'pin',0,-20*s.scale,23*s.scale,42*s.scale)) orb(g,v,{...pin,x:0,y:-8,r:7});
+          // a struck pin tips over toward the side it was sent
+          if (pin.hit && !pin.lean) pin.lean = pin.vy < 0 ? -1 : 1;
+          g.rotate(pin.hit ? pin.lean * Math.min(1.36,Math.hypot(pin.x-pin.homeX,pin.y-pin.homeY)/25) : 0);
+          if (!miniature(g,'pin',0,-20*s.scale,23*s.scale,42*s.scale)) stamp(g,'pin',0,-20*s.scale,20*s.scale,42*s.scale,paintPin);
           g.restore();
         }
         contact(g,v,start.x,start.y,b.r*start.scale);
         const diameter=b.r*2*start.scale;
-        if (!miniature(g,'bowling-ball',start.x,start.y-diameter*.36,diameter,diameter))
-          orb(g,v,{...b,x:start.x,y:start.y-diameter*.36,r:diameter/2});
+        bowlingBall(g,start.x,start.y-diameter*.36,diameter/2,calm.matches ? 0 : (b.x-75)/b.r);
         // the swipe being drawn, so a curve in it reads as the hook it will give
         if (grip?.path.length > 1) {
           g.save();
@@ -2052,6 +2422,114 @@ sport(
       },
       v,
     );
+    // The board never changes, so it is painted once: cabinet, number ring, the four colours of
+    // the beds, sisal grain, the wire spider and the numbers.
+    function boardFace(q) {
+      const wall = q.createLinearGradient(0, 0, 600, 360);
+      wall.addColorStop(0, '#4c3d3a');
+      wall.addColorStop(1, '#221f23');
+      q.fillStyle = wall;
+      q.fillRect(0, 0, 600, 360);
+      texture(q, 'wood', 0, 0, 600, 360, 0.7);
+      let ok = material(q, 'walnut', 0.59);
+      for (const x of [65, 535]) {
+        const halo = q.createRadialGradient(x, 85, 5, x, 95, 145);
+        halo.addColorStop(0, '#efd0a248');
+        halo.addColorStop(1, '#45285700');
+        q.fillStyle = halo;
+        q.fillRect(x - 145, 0, 290, 250);
+      }
+      // the cabinet behind the board
+      q.fillStyle = '#2a1c15';
+      q.fillRect(112, 0, 376, 360);
+      texture(q, 'wood', 112, 0, 376, 360, 0.9);
+      bevel(q, 112, -12, 376, 384, 8, '#00000000', '#00000000');
+      shadow(q, 307, 192, 196, 196, 0.85);
+      // number ring
+      circle(q, 300, 180, 174, '#161b1c');
+      ring(q, 300, 180, 172.5, '#c9cfcf55', 1);
+      const black = '#1d2323',
+        ivory = '#ecdcb4',
+        scarlet = '#c83c30',
+        green = '#1f7d52';
+      for (const i of range(20)) {
+        const mid = ((i - 5) * Math.PI) / 10,
+          l = mid - Math.PI / 20,
+          u = mid + Math.PI / 20;
+        for (const [outer, inner, fill] of [
+          [146, 136, i % 2 ? green : scarlet],
+          [136, 94, i % 2 ? ivory : black],
+          [94, 83, i % 2 ? green : scarlet],
+          [83, 13, i % 2 ? ivory : black],
+        ]) {
+          q.beginPath();
+          q.arc(300, 180, outer, l, u);
+          q.arc(300, 180, inner, u, l, true);
+          q.closePath();
+          q.fillStyle = fill;
+          q.fill();
+        }
+      }
+      circle(q, 300, 180, 13, green);
+      circle(q, 300, 180, 6, scarlet);
+      q.save();
+      q.beginPath();
+      q.arc(300, 180, 146, 0, 2 * Math.PI);
+      q.clip();
+      texture(q, 'cork', 154, 34, 292, 292, 0.7);
+      ok = material(q, 'sisal', 0.18, 154, 34, 292, 292) && ok;
+      const sheen = q.createLinearGradient(154, 34, 446, 326);
+      sheen.addColorStop(0, '#fff6dc26');
+      sheen.addColorStop(0.5, '#fff6dc00');
+      sheen.addColorStop(1, '#0000002a');
+      q.fillStyle = sheen;
+      q.fillRect(154, 34, 292, 292);
+      q.restore();
+      // the spider: a shadow line under each bright wire
+      for (const [dx, color, width] of [[0.7, '#00000070', 1.2], [0, '#d9dedc', 0.9]]) {
+        for (const i of range(20)) {
+          const edge = ((i - 5) * Math.PI) / 10 + Math.PI / 20,
+            c = Math.cos(edge),
+            s = Math.sin(edge);
+          line(q, 300 + c * 13 + dx, 180 + s * 13 + dx, 300 + c * 150 + dx, 180 + s * 150 + dx, color, width);
+        }
+        for (const r of [146, 136, 94, 83, 13, 6]) ring(q, 300 + dx, 180 + dx, r, color, width);
+      }
+      // numbers in wire on the ring
+      q.font = '700 15px system-ui, sans-serif';
+      q.textAlign = 'center';
+      q.textBaseline = 'middle';
+      for (const i of range(20)) {
+        const mid = ((i - 5) * Math.PI) / 10,
+          x = 300 + Math.cos(mid) * 160,
+          y = 180.5 + Math.sin(mid) * 160;
+        q.fillStyle = '#00000088';
+        q.fillText(order[i], x + 0.8, y + 1);
+        q.fillStyle = '#f3ead2';
+        q.fillText(order[i], x, y);
+      }
+      q.textBaseline = 'alphabetic';
+      vignette(q, 0, 0, 600, 360, 0.7);
+      return ok;
+    }
+    // An earlier dart of the turn, by code: its shadow on the board, barrel, flight and point.
+    function dart(g, m) {
+      line(g, m.x + 2, m.y + 2.5, m.x + 13, m.y - 6, '#00000055', 2.6);
+      line(g, m.x, m.y, m.x + 8, m.y - 9.5, '#c9ced2', 2.4);
+      line(g, m.x + 1, m.y - 2.2, m.x + 7, m.y - 9.3, '#ffffff88', 0.8);
+      g.fillStyle = m.p ? '#6cb4c4' : '#e0a93c';
+      g.beginPath();
+      g.moveTo(m.x + 8, m.y - 9.5);
+      g.lineTo(m.x + 15.5, m.y - 13);
+      g.lineTo(m.x + 13.5, m.y - 17.5);
+      g.lineTo(m.x + 9.5, m.y - 15.5);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#14181a';
+      g.beginPath();
+      g.ellipse(m.x, m.y, 1.5, 1.5, 0, 0, Math.PI * 2);
+      g.fill();
+    }
     // 숨 참기: one press (or a press held) steadies the hand for a moment.
     const breath = a.button('숨 참기', () => {
       if (v.ended) return;
@@ -2076,63 +2554,11 @@ sport(
       },
       draw(g) {
         v.begin(g);
-        surface(g, '#493b3a', '#24282b', true);
-        for(const x of [65,535]) {
-          const halo=g.createRadialGradient(x,85,5,x,95,145);
-          halo.addColorStop(0,'#efd0a248');halo.addColorStop(1,'#45285700');
-          g.fillStyle=halo;g.fillRect(x-145,0,290,250);
-        }
-        wash(g, a);
-        // cork surround with a soft cast shadow below-right
-        g.save();
-        g.shadowColor = '#0a0d0c99';
-        g.shadowBlur = 18;
-        g.shadowOffsetX = 5;
-        g.shadowOffsetY = 9;
-        circle(g, 300, 180, 174, '#202c2c');
-        g.restore();
-        for (const i of range(20)) {
-          const mid = ((i - 5) * Math.PI) / 10,
-            l = mid - Math.PI / 20,
-            u = mid + Math.PI / 20;
-          for (const [outer, inner, fill] of [
-            [146, 136, i % 2 ? '#37745c' : red],
-            [136, 94, i % 2 ? cream : '#273331'],
-            [94, 83, i % 2 ? '#37745c' : red],
-            [83, 13, i % 2 ? cream : '#273331'],
-          ]) {
-            g.beginPath();
-            g.arc(300, 180, outer, l, u);
-            g.arc(300, 180, inner, u, l, true);
-            g.closePath();
-            g.fillStyle = fill;
-            g.fill();
-          }
-          label(g, order[i], 300 + Math.cos(mid) * 160, 185 + Math.sin(mid) * 160, 14);
-        }
-        g.save();
-        g.beginPath();
-        g.arc(300, 180, 146, 0, 2 * Math.PI);
-        g.clip();
-        material(g, 'sisal', 0.18, 154, 34, 292, 292);
-        const sheen = g.createLinearGradient(154, 34, 446, 326);
-        sheen.addColorStop(0, '#fff6dc26');
-        sheen.addColorStop(0.5, '#fff6dc00');
-        sheen.addColorStop(1, '#0000002a');
-        g.fillStyle = sheen;
-        g.fillRect(154, 34, 292, 292);
-        g.restore();
-        ring(g, 300, 180, 146, '#c9cfcf88', 1);
-        ring(g, 300, 180, 94, '#c9cfcf66', 0.8);
-        circle(g, 300, 180, 13, '#397655');
-        circle(g, 300, 180, 6, red);
+        still(a, g, 'board', boardFace);
         litBed(g);
         // this turn's darts with their scores
         for (const m of marks) {
-          if (m !== marks[marks.length - 1] || !miniature(g, 'dart', m.x + 14, m.y - 16, 34, 36)) {
-            circle(g, m.x + 1, m.y + 2, 4, '#0007');
-            circle(g, m.x, m.y, 4, m.p ? '#6cb4c4' : '#34343c');
-          }
+          if (m !== marks[marks.length - 1] || !miniature(g, 'dart', m.x + 14, m.y - 16, 34, 36)) dart(g, m);
           g.fillStyle = '#10201ccc';
           g.beginPath();
           g.ellipse(m.x - 1, m.y + 12, 12, 7.5, 0, 0, Math.PI * 2);
@@ -2274,6 +2700,103 @@ sport(
       if (busy) return '스톤이 멈추면 던질 수 있어요';
       launch(pt, a.power);
     };
+    // The sheet never changes within a view, so it is painted once: walnut surround, pebbled ice,
+    // lines and the house.
+    function sheet(q) {
+      const deep = v.mode === 'rink' ? 750 : 360;
+      const wood = q.createLinearGradient(0, 0, 600, deep);
+      wood.addColorStop(0, '#875c39');
+      wood.addColorStop(1, '#472f21');
+      q.fillStyle = wood;
+      q.fillRect(0, 0, 600, deep);
+      texture(q, 'wood', 0, 0, 600, deep, 0.9);
+      let ok = material(q, 'walnut', 0.88, 0, 0, 600, deep);
+      const corners = [[0, 4], [600, 4], [600, 356], [0, 356]].map(([x, y]) => camera.project(x, y)),
+        outline = (dx = 0, dy = 0) => {
+          q.beginPath();
+          corners.forEach((p, i) => (i ? q.lineTo(p.x + dx, p.y + dy) : q.moveTo(p.x + dx, p.y + dy)));
+          q.closePath();
+        };
+      // the sheet's shadow on the wood, then the ice in its bumper
+      outline(2, 6);
+      q.fillStyle = '#1c130a88';
+      q.fill();
+      outline();
+      const ice = q.createLinearGradient(0, corners[0].y, 0, corners[3].y);
+      ice.addColorStop(0, '#d6ecee');
+      ice.addColorStop(1, '#b3d3d9');
+      q.fillStyle = ice;
+      q.fill();
+      q.strokeStyle = '#5f4442';
+      q.lineWidth = 8;
+      q.stroke();
+      q.strokeStyle = '#ffffff30';
+      q.lineWidth = 1;
+      q.stroke();
+      q.save();
+      outline();
+      q.clip();
+      texture(q, 'ice', 0, 0, 600, deep, 1);
+      ok = material(q, 'ice', 0.65, 0, 0, 600, deep) && ok;
+      // pebble sheen: two long streaks of lamp light on the ice
+      camera.segment(q, 0, 120, 600, 150, '#ffffff16', 10);
+      camera.segment(q, 0, 236, 600, 222, '#ffffff10', 16);
+      for (const x of [140, 380, 565]) camera.segment(q, x, 0, x, 360, '#b0524c', 2);
+      camera.segment(q, 0, 180, 600, 180, '#718e9566', 1.2);
+      for (const [r, c] of [[86, '#426c97'], [63, '#e9eff0'], [43, '#b5574d'], [19, '#e5e4cf']]) {
+        q.beginPath();
+        for (let j = 0; j <= 64; j++) {
+          const angle = (j * Math.PI) / 32,
+            p = camera.project(target.x + r * Math.cos(angle), target.y + r * Math.sin(angle));
+          if (!j) q.moveTo(p.x, p.y);
+          else q.lineTo(p.x, p.y);
+        }
+        q.closePath();
+        q.fillStyle = c;
+        q.fill();
+        q.strokeStyle = '#1b3a5540';
+        q.lineWidth = 0.8;
+        q.stroke();
+      }
+      // tee line through the button, and the button itself
+      camera.segment(q, target.x, 94, target.x, 266, '#1b3a5538', 1);
+      camera.segment(q, target.x - 86, 180, target.x + 86, 180, '#1b3a5538', 1);
+      const pin = camera.project(target.x, target.y);
+      q.fillStyle = '#4a6f8a';
+      q.beginPath();
+      q.ellipse(pin.x, pin.y, 3 * pin.scale, 1.6 * pin.scale, 0, 0, Math.PI * 2);
+      q.fill();
+      q.restore();
+      vignette(q, 0, 0, 600, deep, 0.55);
+      return ok;
+    }
+    // A stone by code (the artwork is used when it has loaded): granite body and band, the
+    // team's handle.
+    const paintStone = (color, dark) => (q, w, h) => {
+      q.scale(w / 34, h / 34);
+      const oval = (x, y, rx, ry, fill) => {
+        q.beginPath();
+        q.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        q.fillStyle = fill;
+        q.fill();
+      };
+      oval(17, 22.5, 15, 9.6, '#4d5458');
+      oval(17, 20.5, 15, 9.6, '#8b9498');
+      oval(17, 18.6, 13.6, 8.2, '#b4bcbf');
+      oval(13.6, 16.4, 6, 2.4, '#ffffff38');
+      oval(17, 18, 9.2, 5.4, dark);
+      oval(17, 17.2, 9.2, 5.4, color);
+      q.lineCap = 'round';
+      for (const [stroke, width, lift] of [[dark, 4.2, 0.4], [color, 2.6, 0], ['#ffffff66', 0.8, -0.8]]) {
+        q.strokeStyle = stroke;
+        q.lineWidth = width;
+        q.beginPath();
+        q.moveTo(13, 16.2 + lift);
+        q.lineTo(22.5, 12.2 + lift);
+        q.stroke();
+      }
+    };
+    const stoneArt = [paintStone('#d36247', '#8a3423'), paintStone('#349eab', '#1c6672')];
     const throwKey = key(a, '던지기', () => (sweepable() ? sweep('key') : v.shoot()), v);
     let grip = null;
     return {
@@ -2406,26 +2929,7 @@ sport(
       draw(g) {
         v.begin(g);
         const deep = v.mode === 'rink' ? 750 : 360;
-        surface(g,'#875c39','#472f21');
-        g.fillStyle = '#5e4129';
-        if (deep > 360) g.fillRect(0, 360, 600, deep - 360);
-        material(g,'walnut',.88,0,0,600,deep);
-        const corners=[[0,4],[600,4],[600,356],[0,356]].map(([x,y])=>camera.project(x,y));
-        g.beginPath();corners.forEach((p,i)=>i ? g.lineTo(p.x,p.y) : g.moveTo(p.x,p.y));g.closePath();
-        g.save();g.shadowColor='#24190bcc';g.shadowBlur=8;g.shadowOffsetY=5;
-        g.fillStyle='#bedbdf';g.fill();g.restore();
-        g.strokeStyle='#5f4442';g.lineWidth=8;g.stroke();
-        g.save();g.clip(); material(g,'ice',.65,0,0,600,deep);
-        for(const x of [140,380,565]) camera.segment(g,x,0,x,360,'#b0524c',2);
-        camera.segment(g,0,180,600,180,'#718e9566',1.2);
-        for(const [r,c] of [[86,'#426c97'],[63,'#e9eff0'],[43,'#b5574d'],[19,'#e5e4cf']]){
-          g.beginPath();
-          for(let j=0;j<=64;j++){
-            const angle=j*Math.PI/32, p=camera.project(target.x+r*Math.cos(angle),target.y+r*Math.sin(angle));
-            if(!j)g.moveTo(p.x,p.y);else g.lineTo(p.x,p.y);
-          }
-          g.closePath();g.fillStyle=c;g.fill();
-        }
+        still(a, g, 'sheet' + v.mode, sheet, 0, 0, 600, deep);
         if(assist && leader && !busy) {
           const radius=dist(leader,target);
           g.strokeStyle='#237c4b';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();
@@ -2464,9 +2968,8 @@ sport(
           contact(g,v,p.x,p.y,size*.46);
           if(stone===leader) ring(g,p.x,p.y,size*.56,gold,2);
           if(!miniature(g,stone.p?'blue-curling':'red-curling',p.x,p.y-size*.2,size,size))
-            orb(g,v,{x:p.x,y:p.y,r:size*.45,color:team[stone.p]});
+            stamp(g,'stone'+(stone.p?1:0),p.x,p.y-size*.2,size,size,stoneArt[stone.p?1:0]);
         }
-        g.restore();
         flash(g,a,v);
       },
     };

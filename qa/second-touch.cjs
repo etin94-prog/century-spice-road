@@ -25,8 +25,8 @@ await open(29);await p.locator('#surface .cell').nth(12).tap();assert.deepEqual(
 // Dominoes are drawn with one finger.
 await open(21);await drag(p.locator('#surface .cell').nth(0),p.locator('#surface .cell').nth(5));assert.deepEqual((await saved(21)).dominoes[0].slice(0,2),[0,5]);
 // Jugs: tap a jug for its actions, drag one jug onto the other to pour.
-await open(38);await p.locator('.glass-hit').nth(1).tap();await p.locator('.pick-pop .pop-key').first().tap();assert.deepEqual((await saved(38)).water,[0,5]);
-await drag(p.locator('.glass-hit').nth(1),p.locator('.glass-hit').nth(0),5);assert.deepEqual((await saved(38)).water,[3,2]);
+await open(38);await p.locator('.glass-hit').nth(1).tap();await p.locator('.pick-pop .pop-key').first().tap();const [small,large]=(await saved(38)).jug;assert.deepEqual((await saved(38)).water,[0,large]);
+await drag(p.locator('.glass-hit').nth(1),p.locator('.glass-hit').nth(0),5);assert.deepEqual((await saved(38)).water,[small,large-small]);
 // River, flood and lamps are played where they are drawn.
 await open(39);await p.locator('.rider.legal').nth(2).tap();assert.deepEqual((await saved(39)).bank,[1,0,1,0]);
 await open(41);await p.locator('#surface .cell.legal').first().tap();assert.equal((await saved(41)).steps,1);

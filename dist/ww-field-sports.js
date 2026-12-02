@@ -1,5 +1,29 @@
 import { clamp, disc, ball, line } from './ww-studio.js';
 import { miniature, material } from './ww-scenery.js';
+import * as studio from './ww-studio.js';
+// The studio's lighting kit. A studio cached from before the kit has none of it: the tables
+// then fall back to flat paint and draw their static parts every frame.
+const none = () => false,
+  { shadow = none, vignette = none, texture = none } = studio,
+  gradient = studio.gradient || ((g, key, build) => build()),
+  stamp =
+    studio.stamp ||
+    ((g, key, x, y, w, h, paint, turn = 0) => {
+      g.save();
+      g.translate(x, y);
+      if (turn) g.rotate(turn);
+      g.translate(-w / 2, -h / 2);
+      paint(g, w, h);
+      g.restore();
+      return false;
+    }),
+  // still(a, g, name, paint, x, y, w, h): a static layer, cached by the studio when it can
+  still = (a, g, name, paint, ...box) => {
+    if (a.layer) return a.layer(name, paint, ...box);
+    g.save();
+    paint(g);
+    g.restore();
+  };
 
 function oval(g, x, y, rx, ry, fill) {
   g.beginPath();
@@ -12,18 +36,23 @@ function figure(g, x, y, scale, side, swing = 0, tool = '') {
   g.save();
   g.translate(x, y);
   g.scale(scale, scale);
-  oval(g, 4, 1, 13, 4, '#231c2352');
+  if (!shadow(g, 4, 1, 15, 5, .5)) oval(g, 4, 1, 13, 4, '#231c2352');
   const dark = side ? '#7c2535' : '#164864';
   const cloth = side ? '#dc5450' : '#48a5b5';
   for (const dx of [-5, 5]) {
     line(g, dx * .7, -12, dx, -3, '#eee1c7', 5);
     oval(g, dx, -2, 4.3, 2.6, '#38363c');
   }
-  const enamel = g.createLinearGradient(-9, -15, 9, -12);
-  enamel.addColorStop(0, dark);
-  enamel.addColorStop(.44, cloth);
-  enamel.addColorStop(1, dark);
+  const enamel = gradient(g, 'figure' + side, () => {
+    const paint = g.createLinearGradient(-9, -15, 9, -12);
+    paint.addColorStop(0, dark);
+    paint.addColorStop(.44, cloth);
+    paint.addColorStop(1, dark);
+    return paint;
+  });
   oval(g, 0, -15, 8, 10, enamel);
+  // a gloss on the lit shoulder, like a painted tin figurine
+  oval(g, -3.4, -19, 2, 3.4, '#ffffff38');
   oval(g, -1, -29, 6.6, 7.5, '#eebd8a');
   oval(g, -1, -34, 7.5, 4.2, cloth);
   line(g, -2, -33, 8, -32, dark, 2.6);
@@ -251,18 +280,39 @@ export function tennis(a) {
     draw(g) {
       view();
       const deep = a.H?.() || 360;
-      g.fillStyle = '#a76442'; g.fillRect(0, 0, 600, deep);
-      // the tall court shows the middle of the picture, scaled to its height
-      if (deep > 360) material(g, 'sport-court', 1, 300 - deep * 5 / 6, 0, deep * 5 / 3, deep);
-      else material(g, 'sport-court', 1);
-      for (const x of [-1.13, -1, 1, 1.13]) courtLine(g, x, 0, x, 1, '#fdf1d9', 1.8);
-      for (const z of [0, 1]) courtLine(g, -1.13, z, 1.13, z, '#fff4df', 2);
-      for (const z of [.22, .78]) courtLine(g, -1, z, 1, z, '#fff4df', 1.6);
-      courtLine(g, 0, .22, 0, .78, '#fff4df', 1.5);
-      for (const [back,front] of [[0,.32],[1,.68]]) {
-        for (const z of [back,front]) courtLine(g,-1.05,z,1.05,z,'#253a32',4);
-        for (const x of [-.45,.45]) courtLine(g,x,back,x,front,'#253a32',4);
-      }
+      still(a, g, 'court' + deep, (q) => {
+        const quad = (pts, fill) => {
+          q.beginPath();
+          pts.forEach(([x, z], i) => {
+            const p = court(x, z);
+            if (i) q.lineTo(p.x, p.y);
+            else q.moveTo(p.x, p.y);
+          });
+          q.closePath();
+          q.fillStyle = fill;
+          q.fill();
+        };
+        // clay surround, the lawn and its mown bands by code; the court artwork over them
+        q.fillStyle = '#a76442'; q.fillRect(0, 0, 600, deep);
+        texture(q, 'sand', 0, 0, 600, deep, .8);
+        quad([[-1.5, -.07], [1.5, -.07], [1.5, 1.1], [-1.5, 1.1]], '#35704d');
+        quad([[-1.13, 0], [1.13, 0], [1.13, 1], [-1.13, 1]], '#3f8559');
+        for (let i = 0; i < 8; i += 2) quad([[-1.13, i / 8], [1.13, i / 8], [1.13, (i + 1) / 8], [-1.13, (i + 1) / 8]], '#ffffff12');
+        texture(q, 'grass', 0, 0, 600, deep, .8);
+        // the tall court shows the middle of the picture, scaled to its height
+        const ok = deep > 360 ? material(q, 'sport-court', 1, 300 - deep * 5 / 6, 0, deep * 5 / 3, deep)
+          : material(q, 'sport-court', 1);
+        for (const x of [-1.13, -1, 1, 1.13]) courtLine(q, x, 0, x, 1, '#fdf1d9', 1.8);
+        for (const z of [0, 1]) courtLine(q, -1.13, z, 1.13, z, '#fff4df', 2);
+        for (const z of [.22, .78]) courtLine(q, -1, z, 1, z, '#fff4df', 1.6);
+        courtLine(q, 0, .22, 0, .78, '#fff4df', 1.5);
+        for (const [back,front] of [[0,.32],[1,.68]]) {
+          for (const z of [back,front]) courtLine(q,-1.05,z,1.05,z,'#253a32',4);
+          for (const x of [-.45,.45]) courtLine(q,x,back,x,front,'#253a32',4);
+        }
+        vignette(q, 0, 0, 600, deep, .6);
+        return ok;
+      }, 0, 0, 600, deep);
       player(g, 1);
       let pos, floor, depth;
       if (flight) {
@@ -290,12 +340,58 @@ export function tennis(a) {
 }
 
 const basesXY = [[300, 294], [464, 200], [300, 152], [135, 200]];
+// The ballpark by code, painted once: mown outfield, the dirt diamond and its base paths, mound,
+// plate and foul lines; the park artwork covers it once it has loaded.
+function park(q) {
+  const [home, first, second, third] = basesXY,
+    path = (pts, fill, stroke, width) => {
+      q.beginPath();
+      pts.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y)));
+      q.closePath();
+      if (fill) { q.fillStyle = fill; q.fill(); }
+      if (stroke) { q.strokeStyle = stroke; q.lineWidth = width; q.stroke(); }
+    },
+    grow = (k) => basesXY.map(([x, y]) => [300 + (x - 300) * k, 221 + (y - 221) * k]),
+    round = (x, y, rx, ry, fill) => {
+      q.fillStyle = fill;
+      q.beginPath();
+      q.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      q.fill();
+    };
+  q.fillStyle = '#3f7a4c'; q.fillRect(0, 0, 600, 360);
+  // mowing rings around the plate
+  for (let r = 60; r < 520; r += 80) {
+    q.strokeStyle = '#ffffff0d';
+    q.lineWidth = 40;
+    q.beginPath();
+    q.ellipse(home[0], home[1], r, r * .62, 0, 0, Math.PI * 2);
+    q.stroke();
+  }
+  texture(q, 'grass', 0, 0, 600, 360);
+  // the wall and the warning track
+  q.fillStyle = '#1f3a2c'; q.fillRect(0, 0, 600, 26);
+  q.fillStyle = '#b08a5c88'; q.fillRect(0, 26, 600, 9);
+  // foul lines run from the plate through first and third
+  for (const [x, y] of [first, third])
+    path([home, [home[0] + (x - home[0]) * 3, home[1] + (y - home[1]) * 3]], null, '#f4efe0cc', 2);
+  path(grow(1.2), '#b98a5a');
+  path(grow(.76), '#4a8a56');
+  path(basesXY, null, '#f4efe0aa', 1.6);
+  round(home[0], home[1], 36, 15, '#b98a5a');
+  round(300, 209, 17, 8, '#b98a5a');
+  round(300, 208, 5, 1.6, '#f4efe0');
+  texture(q, 'sand', 100, 120, 400, 200, .35);
+  for (const [x, y] of [first, second, third]) path([[x, y - 4], [x + 7, y], [x, y + 4], [x - 7, y]], '#fbf6e6', '#0000003a', .8);
+  path([[home[0] - 6, home[1] - 3], [home[0] + 6, home[1] - 3], [home[0] + 6, home[1]], [home[0], home[1] + 4], [home[0] - 6, home[1]]], '#fbf6e6', '#0000003a', .8);
+  const ok = material(q, 'sport-park', 1);
+  vignette(q, 0, 0, 600, 360, .6);
+  return ok;
+}
 export function pitchPosition(pitch,bend){
   return {x:306-6*pitch+bend*pitch*pitch,y:209+85*pitch,height:16*(1-Math.min(pitch,1))+10*Math.sin(Math.min(1,pitch)*Math.PI)+8};
 }
 export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batterX, stance) {
-  g.fillStyle = '#52805b'; g.fillRect(0, 0, 600, 360);
-  material(g, 'sport-park', 1);
+  still(a, g, 'park', park);
   const home = basesXY[0], mound = [300, 209];
   const elapsed = a.time - contactAt;
   for (const [x,y] of [[192,170],[400,172],[286,118],[118,134],[486,138]])

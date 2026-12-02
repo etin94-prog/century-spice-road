@@ -51,6 +51,19 @@ jobs:
         run: |
           node qa/second-games.mjs
           node qa/second-solo.mjs
+          node qa/second-generators.mjs
+          node qa/second-cards-ai.mjs
+          node qa/second-undo.mjs
+          node qa/second-order.mjs
+          node qa/second-solver.mjs
+      - name: Replay salon matches and card-table rule fixtures
+        run: |
+          node qa/salon-matches.mjs
+          node qa/poker-short-allin.cjs
+          node qa/hula-thanks.cjs
+          node qa/salon-santorini.mjs
+          node qa/ww-rules.mjs
+          node qa/ww-sports-draw.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

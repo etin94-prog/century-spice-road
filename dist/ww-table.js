@@ -1,4 +1,4 @@
-import { games, runTable, sfx, buzz, getLevel, setLevel, levels, levelNames, readStats, clearSave } from './ww-core.js';
+import { games, runTable, sfx, buzz, getLevel, setLevel, levels, levelNames, readStats, clearSave, optionRows, writeOption } from './ww-core.js';
 import { title, group, catalog } from './ww-data.js';
 const id = Number(new URLSearchParams(location.search).get('game'));
 const modules = [
@@ -61,10 +61,40 @@ if (!entry) {
     if (fresh) clearSave(id);
     table = runTable(def, controller.signal);
   }
+  // The game's own options (seats, rounds, rule variants, 같은 기기 2인): one row of keys each,
+  // under the difficulty. They look and behave like the difficulty row: a change starts a new game.
+  let ruleRows = [];
+  function showRules() {
+    ruleRows = optionRows(def);
+    for (const old of dialog.querySelectorAll('.ww-rule')) old.remove();
+    let after = choices;
+    ruleRows.forEach((row, r) => {
+      const group = document.createElement('div');
+      group.className = 'ww-level ww-rule';
+      group.setAttribute('role', 'radiogroup');
+      group.setAttribute('aria-label', row.label);
+      group.style.setProperty('--n', row.list.length);
+      const label = document.createElement('span');
+      label.textContent = row.label;
+      group.append(label);
+      row.list.forEach(([value, text], k) => {
+        const key = document.createElement('button');
+        key.type = 'button';
+        key.setAttribute('role', 'radio');
+        key.dataset.rule = r + ':' + k;
+        key.setAttribute('aria-checked', String(value === row.value));
+        key.textContent = text;
+        group.append(key);
+      });
+      after.after(group);
+      after = group;
+    });
+  }
   // 난이도 and the record of this game at that difficulty, in the 규칙 dialog.
   function showOptions() {
     const level = getLevel(id);
     for (const b of choices.querySelectorAll('[data-level]')) b.setAttribute('aria-checked', String(b.dataset.level === level));
+    showRules();
     const s = readStats(id, level),
       lines = [];
     if (s.games) {
@@ -85,7 +115,7 @@ if (!entry) {
   // mode: rules, reset (새 판) or level (a new difficulty while a game is under way).
   function open(mode) {
     const rules = mode === 'rules';
-    dialog.querySelector('h2').textContent = rules ? name : mode === 'level' ? levelNames[wanted] + ' 난이도로 새 판을 시작할까요?' : '새 판을 시작할까요?';
+    dialog.querySelector('h2').textContent = rules ? name : mode === 'level' ? levelNames[wanted] + ' 난이도로 새 판을 시작할까요?' : mode === 'rule' ? wanted.title + '(으)로 새 판을 시작할까요?' : '새 판을 시작할까요?';
     dialog.querySelector('p').textContent = rules ? def.rules : '현재 판의 진행 기록이 사라집니다.';
     dialog.querySelector('.credits').hidden = !rules;
     dialog.querySelector('.ww-options').hidden = !rules;
@@ -109,9 +139,25 @@ if (!entry) {
     start(true);
     dialog.close('level');
   });
+  // A rule key: the same flow as a new difficulty (asked first while a game is under way).
+  dialog.querySelector('.ww-options').addEventListener('click', (e) => {
+    const at = e.target.closest?.('[data-rule]')?.dataset.rule;
+    if (!at) return;
+    const [r, k] = at.split(':').map(Number),
+      row = ruleRows[r],
+      choice = row?.list[k];
+    if (!choice || choice[0] === row.value) return;
+    wanted = { key: row.key, value: choice[0], title: row.label + ' ' + choice[1] };
+    if (table?.inProgress) return open('rule');
+    writeOption(wanted.key, wanted.value);
+    wanted = null;
+    start(true);
+    dialog.close('rule');
+  });
   dialog.onclose = () => {
     if (dialog.returnValue !== 'restart') return (wanted = null);
-    if (wanted) setLevel(id, wanted);
+    if (wanted && typeof wanted === 'object') writeOption(wanted.key, wanted.value);
+    else if (wanted) setLevel(id, wanted);
     wanted = null;
     start(true);
     sfx('confirm');

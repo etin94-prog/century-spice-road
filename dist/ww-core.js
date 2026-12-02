@@ -29,6 +29,12 @@
      ui.save(fn) registers fn() -> JSON-safe state; it is written after each paint on the
        player's turn once a move was made (ui.save() writes now). Cleared by finish and new games.
      ui.restore(fn) -> true when a saved game of this difficulty was handed to fn(state).
+   Options in the 규칙 dialog
+     register(id, rules, start, { options: [{ key, label, list: [[value, text], ...], fallback }] })
+       adds a row of keys; the value is read with setting(key, fallback, values) and a change
+       starts a new game. Games in duoGames also get 상대: AI / 같은 기기 2인.
+     ui.duo -> true when the second seat is a person at this device: both turns take taps, no AI
+       is asked, no stats are counted. ui.mine -> true when the seat to move is played by taps.
    ui.inProgress -> true while a started game is unfinished. */
 export const games = new Map();
 // feel (optional) names the game's default sounds: { move, select, deselect } for the tables
@@ -138,6 +144,29 @@ export function statsLine(s) {
   if (decided) parts.push('승률 ' + Math.round((s.wins * 100) / decided) + '%');
   return parts.join(' · ');
 }
+// A small per-game setting kept on this device (ww-paths.js setting() reads the same keys).
+export function readOption(key, fallback, allowed) {
+  const v = store.get('ww-opt-' + key);
+  return allowed ? (allowed.includes(v) ? v : fallback) : v ?? fallback;
+}
+export function writeOption(key, value) {
+  store.set('ww-opt-' + key, value);
+}
+// 같은 기기 2인: the two-seat board games where the second seat can be a person at the same
+// device instead of the computer. The table then takes taps on both turns and asks no AI.
+export const duoGames = new Set([1, 2, 4, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18]);
+export const getDuo = (id) => duoGames.has(id) && readOption('duo:' + id, false, [true, false]);
+export function setDuo(id, on) {
+  if (duoGames.has(id)) writeOption('duo:' + id, !!on);
+}
+// What the 규칙 dialog offers besides the difficulty: the game's own rows (register's
+// feel.options: [{ key, label, list: [[value, text], ...], fallback }]) and the opponent row.
+export function optionRows(def) {
+  const rows = (def.feel?.options || []).map((o) => ({ ...o, value: readOption(o.key, o.fallback, o.list.map(([v]) => v)) }));
+  if (duoGames.has(def.id))
+    rows.push({ key: 'duo:' + def.id, label: '상대', list: [[false, 'AI'], [true, '같은 기기 2인']], fallback: false, value: getDuo(def.id) });
+  return rows;
+}
 export function clearSave(id) {
   store.drop('ww-save-v1:' + id);
 }
@@ -161,7 +190,7 @@ export function shuffle(items) {
   }
   return copy;
 }
-export const seats = ['나', 'AI 1', 'AI 2', 'AI 3'];
+export const seats = ['나', 'AI 1', 'AI 2', 'AI 3', 'AI 4', 'AI 5'];
 export const deck = () => shuffle(range(52));
 export const rank = (c) => (c % 13) + 1;
 export const suit = (c) => Math.floor(c / 13);
@@ -284,7 +313,12 @@ export function runTable(def, signal) {
   // Difficulty, records, undo, hint and resume (see the note at the top of this file).
   const id = def.id,
     level = getLevel(id),
-    saveKey = 'ww-save-v1:' + id;
+    saveKey = 'ww-save-v1:' + id,
+    // 같은 기기 2인: both seats are people, so every turn takes taps and no AI is asked.
+    duo = getDuo(id),
+    here = () => turn === 0 || duo;
+  seats[0] = duo ? '1P' : '나';
+  seats[1] = duo ? '2P' : 'AI 1';
   let chooser = def.feel?.choose || null,
     asks = !!def.feel?.ai,
     counted = false,
@@ -303,7 +337,7 @@ export function runTable(def, signal) {
   const undoKey = document.querySelector('#wwUndo'),
     hintKey = document.querySelector('#wwHint');
   // The opponent's moves are heard too, a little softer than the player's own.
-  const soft = () => (acting ? acting.ai : turn !== 0 && !ended);
+  const soft = () => (acting ? acting.ai : !here() && !ended);
   function cue(kind, opts) {
     if (acting) acting.sounded = true;
     if (!kind || signal.aborted) return;
@@ -393,7 +427,7 @@ export function runTable(def, signal) {
   // Undo: the position at the start of the player's turn waits in held until a move commits.
   function snapshot() {
     try {
-      return { value: undoHook.snapshot() };
+      return { value: undoHook.snapshot(), turn };
     } catch (e) {
       console.error(e);
       return null;
@@ -414,14 +448,14 @@ export function runTable(def, signal) {
     held = null;
     previous = null;
     lastMove = [];
-    ui.paint(0);
+    ui.paint(duo ? snap.turn || 0 : 0);
     notice('한 수 물렀어요');
     return true;
   }
   function showHint() {
     if (!hintHook || signal.aborted) return false;
     if (ended) return reject('이번 판은 끝났어요.', hintKey), false;
-    if (turn !== 0) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', hintKey), false;
+    if (!here()) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', hintKey), false;
     let found = null;
     try {
       found = hintHook();
@@ -454,7 +488,7 @@ export function runTable(def, signal) {
     }
     if (hintKey) {
       hintKey.hidden = !hintHook;
-      hintKey.setAttribute('aria-disabled', String(ended || turn !== 0));
+      hintKey.setAttribute('aria-disabled', String(ended || !here()));
     }
   }
   if (undoKey) {
@@ -469,7 +503,7 @@ export function runTable(def, signal) {
   }
   // Resume: the player's position is written once a move was made.
   function persist() {
-    if (!saveHook || ended || turn !== 0 || signal.aborted) return;
+    if (!saveHook || ended || !here() || signal.aborted) return;
     let state;
     try {
       state = saveHook();
@@ -478,14 +512,15 @@ export function runTable(def, signal) {
       return;
     }
     if (state == null) store.drop(saveKey);
-    else store.set(saveKey, { v: 1, level, t: Date.now(), state });
+    else store.set(saveKey, { v: 1, level, t: Date.now(), state, ...(duo ? { duo: true, turn } : {}) });
   }
   addEventListener('pagehide', () => {
     if (moves || resumed) persist();
   }, { signal });
   // Count the finished game once, and show the streak and any new record on the result.
   function tally(kind) {
-    if (counted) return;
+    // A game between two people is no record against the computer.
+    if (counted || duo) return;
     counted = true;
     const s = readStats(id, level);
     s.games++;
@@ -502,7 +537,7 @@ export function runTable(def, signal) {
   function showMeta() {
     const text = document.querySelector('#result > .result-text');
     if (!text || !ended) return;
-    const line = statsLine(readStats(id, level));
+    const line = duo ? '' : statsLine(readStats(id, level));
     if (line) text.dataset.meta = line;
     else delete text.dataset.meta;
     if (fresh) text.dataset.record = '신기록';
@@ -524,7 +559,7 @@ export function runTable(def, signal) {
     if (piece.matches('button:enabled') && !why) return;
     if (piece.matches('.void,.gone')) return;
     if (ended) return reject('이번 판은 끝났어요. 한 판 더를 눌러 다시 시작하세요.', piece);
-    if (turn !== 0) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', piece);
+    if (!here()) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', piece);
     if (why) return reject(why, piece);
     if (!piece.closest('.board-grid')) return;
     const selected = board.querySelector('.board-grid .selected');
@@ -562,7 +597,7 @@ export function runTable(def, signal) {
       if (grid.classList.contains('no-last-move') || grid.querySelector('.last-move')) return;
       for (const [gi, list] of lastMove) if (gi === g) for (const i of list) now[g][i]?.classList.add('last-move');
     });
-    if (turn !== 0 || ended) return;
+    if (!here() || ended) return;
     grids.forEach((grid, g) => {
       if (grid.classList.contains('no-movable')) return;
       for (const cell of now[g]) {
@@ -763,9 +798,9 @@ export function runTable(def, signal) {
         const ticket = generation;
         const play = (mine) => perform(act, el, mine === true, ticket);
         options.push({ play, weight, el, label: description || String(label ?? ''), index: options.length });
-        el.disabled = turn !== 0;
+        el.disabled = !here();
         el.onclick = () => {
-          if (turn === 0) play(true);
+          if (here()) play(true);
         };
       } else if (act) el.disabled = true;
       parent.append(el);
@@ -782,18 +817,18 @@ export function runTable(def, signal) {
       turn = next;
       options = [];
       board.replaceChildren();
-      setStatus(ended ? '' : turn ? seats[turn] + '의 차례' : '내 차례');
+      setStatus(ended ? '' : turn || duo ? seats[turn] + '의 차례' : '내 차례');
       draw();
       markBoard();
       wrapBoard(left, top);
-      board.setAttribute('aria-busy', String(turn !== 0 && !ended));
-      if (turn && !ended && (options.length || asks)) {
+      board.setAttribute('aria-busy', String(!here() && !ended));
+      if (turn && !duo && !ended && (options.length || asks)) {
         const list = options,
           ticket = generation;
         later(() => pick(list, ticket)?.play(), 480 + linger);
       }
       linger = 0;
-      if (turn === 0 && !ended) {
+      if (here() && !ended) {
         if (undoHook?.auto && !held) held = snapshot();
         if (moves || resumed) persist();
       }
@@ -819,7 +854,8 @@ export function runTable(def, signal) {
       board.querySelectorAll('button').forEach((b) => (b.disabled = true));
       board.querySelectorAll('.movable').forEach((b) => b.classList.remove('movable'));
       clearTimeout(pingTimer);
-      const kind = ['win', 'loss', 'draw'].includes(outcome) ? outcome : '';
+      // Two people at one device: whoever won, the table plays the winning jingle.
+      const kind = ['win', 'loss', 'draw'].includes(outcome) ? (duo && outcome === 'loss' ? 'win' : outcome) : '';
       if (kind && !signal.aborted) {
         audio()?.result(kind);
         tremor(kind === 'win' ? 'win' : kind === 'loss' ? 'lose' : 'commit');
@@ -842,6 +878,14 @@ export function runTable(def, signal) {
     get level() {
       return level;
     },
+    // True when the second seat is a person at this device (같은 기기 2인).
+    get duo() {
+      return duo;
+    },
+    // True when the seat to move is played by a tap: my turn, or either turn of a duo game.
+    get mine() {
+      return here();
+    },
     get inProgress() {
       return !ended && (moves > 0 || touched || resumed);
     },
@@ -854,7 +898,8 @@ export function runTable(def, signal) {
       asks = !!chooser;
     },
     record(key, value, opts = {}) {
-      if (!key || !Number.isFinite(value)) return false;
+      // A game between two people sets no record either.
+      if (!key || !Number.isFinite(value) || duo) return false;
       const s = readStats(id, level),
         old = s.records[key],
         high = opts.better !== 'low',
@@ -898,7 +943,7 @@ export function runTable(def, signal) {
     },
     hint(fn) {
       if (fn === undefined) return showHint();
-      hintHook = !(id>=49&&level==='hell') && typeof fn === 'function' ? fn : null;
+      hintHook = !(id>=49&&level==='hell') && !duo && typeof fn === 'function' ? fn : null;
       refreshKeys();
     },
     save(fn) {
@@ -909,7 +954,7 @@ export function runTable(def, signal) {
       if (restoreAsked || typeof fn !== 'function') return false;
       restoreAsked = true;
       const saved = store.get(saveKey);
-      if (!saved || saved.v !== 1 || saved.level !== level || saved.state == null) return false;
+      if (!saved || saved.v !== 1 || saved.level !== level || saved.state == null || !!saved.duo !== duo) return false;
       try {
         fn(saved.state);
       } catch (e) {
@@ -917,6 +962,8 @@ export function runTable(def, signal) {
         store.drop(saveKey);
         return false;
       }
+      // A duo game resumes with the seat that was to move.
+      if (duo) turn = saved.turn === 1 ? 1 : 0;
       resumed = true;
       return true;
     },
@@ -943,9 +990,9 @@ export function runTable(def, signal) {
     if (undoHook?.auto && held) {
       if (!ended) stack.push(held);
       if (stack.length > 60) stack.shift();
-      held = turn === 0 && !ended ? snapshot() : null;
+      held = here() && !ended ? snapshot() : null;
     }
-    if (turn === 0) persist();
+    if (here()) persist();
     refreshKeys();
   }
   // The opponent's choice among this paint's options, by difficulty and any module chooser.

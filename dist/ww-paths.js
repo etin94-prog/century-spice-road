@@ -138,7 +138,7 @@ export function moveBoard(ui, cells, w, moves, chosen, setChosen, apply, style =
     const destinations = moves.filter((m) => m.from === chosen && m.to === i);
     let act,
       weight = 0;
-    if (ui.turn && sources.length) {
+    if (!ui.mine && sources.length) {
       const best = sources.reduce((a, b) => ((a.weight || 0) > (b.weight || 0) ? a : b));
       weight = best.weight || 0;
       act = () => apply(best);
@@ -314,7 +314,7 @@ export function scoreParts(ui, ...parts) {
 }
 // Give every own piece that cannot act now a reason, so a tap on it explains itself in #status.
 function explain(ui, grid, owned, why) {
-  if (ui.turn) return;
+  if (!ui.mine) return;
   [...grid.children].forEach((cell, i) => {
     if (owned(i) && !cell.matches('button')) ui.why(cell, why(i));
   });
@@ -421,10 +421,12 @@ register(
         // No move left: the final position stays on the table under the result.
         over = !opts.length;
       const forced = opts.some((m) => m.cap !== undefined);
-      scoreParts(ui, '남은 말 나 ' + b.filter((v) => v > 0).length, '상대 ' + b.filter((v) => v < 0).length);
-      if (!ui.turn && !over)
+      const duo = ui.duo;
+      scoreParts(ui, '남은 말 ' + (duo ? seats[0] : '나') + ' ' + b.filter((v) => v > 0).length, (duo ? seats[1] : '상대') + ' ' + b.filter((v) => v < 0).length);
+      if (ui.mine && !over)
         ui.status(
-          chain !== null
+          (duo ? seats[ui.turn] + (p > 0 ? '(검은 말) · ' : '(흰 말) · ') : '') +
+          (chain !== null
             ? '한 번 더 잡을 수 있어요. 같은 말로 계속 뛰어넘으세요.'
             : selected !== null
               ? forced
@@ -432,7 +434,7 @@ register(
                 : '점 찍힌 칸으로 옮기세요'
               : forced
                 ? '잡을 수 있는 말이 있어요. 잡기는 의무예요.'
-                : '움직일 말을 고르세요',
+                : '움직일 말을 고르세요'),
         );
       // The checkers a forced jump would take wear a red ring, so the capture is visible before it happens.
       const victims = new Set(
@@ -461,13 +463,13 @@ register(
             ui.sfx('knock', { pitch });
             ui.sfx('flick', { delay: 0.05, pitch });
             ui.sfx('thock', { delay: 0.1, pitch, gain: 0.8 });
-            ui.buzz(ui.turn ? 'heavy' : 'capture');
+            ui.buzz(ui.turn && !duo ? 'heavy' : 'capture');
             ui.hold(180);
           }
           if (promoted) {
             if (!taken) ui.sfx('knock');
             ui.sfx('crown', { delay: 0.16 });
-            if (!ui.turn) ui.buzz('heavy');
+            if (ui.mine) ui.buzz('heavy');
           }
           selected = chain = null;
           const mover = ui.turn;
@@ -477,7 +479,7 @@ register(
           } else ui.paint(1 - ui.turn);
           glide(ui, m.from, m.to);
           const cells = ui.board.querySelector('.board-grid')?.children;
-          if (taken) ui.fx(cells?.[m.cap], 'capture', { delay: 60, color: mover ? '#ff6b4a' : undefined });
+          if (taken) ui.fx(cells?.[m.cap], 'capture', { delay: 60, color: mover && !duo ? '#ff6b4a' : undefined });
           if (promoted) ui.fx(cells?.[m.to], 'pop', { delay: 160 });
           if (quiet >= 80 && chain === null) verdict(ui, -1, '80수 동안 잡기도 전진도 없었어요');
         }),
@@ -487,7 +489,7 @@ register(
       // A data mark, not a class: cell classes are what the core compares to find the last move.
       for (const i of victims) grid.children[i].dataset.victim = '';
       if (over) {
-        verdict(ui, 1 - ui.turn, (ui.turn ? '상대' : '내') + ' 말이 더 움직일 수 없어요');
+        verdict(ui, 1 - ui.turn, (duo ? seats[ui.turn] : ui.turn ? '상대' : '내') + ' 말이 더 움직일 수 없어요');
         return;
       }
       plainTaps(grid);
@@ -513,7 +515,8 @@ register(
     const nodes = [1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13],
       b = Array(15).fill(0);
     // My side: 1 hounds (they move first) or 2 hare. The AI plays the other.
-    let me = setting('hare-side', 1, [1, 2]),
+    // 같은 기기 2인: 1P takes the hounds and opens, 2P the hare.
+    let me = ui.duo ? 1 : setting('hare-side', 1, [1, 2]),
       selected = null,
       stalls = 0,
       played = 0;
@@ -592,7 +595,7 @@ register(
     const put = (s) => {
       s.b.forEach((v, i) => (b[i] = v));
       stalls = s.stalls;
-      me = s.me === 2 ? 2 : 1;
+      me = s.me === 2 && !ui.duo ? 2 : 1;
       played = s.played || 0;
       selected = null;
     };
@@ -615,7 +618,9 @@ register(
       }
       const over = !waiting && !opts.length;
       ui.score('옆걸음 ' + stalls + '/10');
-      if (!ui.turn && !over)
+      if (ui.duo && !over)
+        ui.status(seats[ui.turn] + (p === 2 ? '(토끼) · ' : '(사냥개) · ') + (selected !== null ? '점 찍힌 자리로 옮기세요' : p === 2 ? '개를 모두 지나쳐 왼쪽으로' : stalls >= 7 ? '옆걸음 ' + stalls + '/10 · 10번이면 토끼 승리' : '토끼를 가두세요'));
+      else if (!ui.turn && !over)
         ui.status(
           waiting
             ? '사냥개(AI)가 먼저 둡니다'
@@ -673,6 +678,10 @@ register(
         (i) =>
           waiting
             ? '사냥개(AI)가 먼저 둡니다. 잠시 기다려 주세요.'
+            : ui.duo && b[i] !== p
+              ? '지금은 ' + seats[ui.turn] + (p === 2 ? '(토끼)' : '(사냥개)') + ' 차례예요.'
+            : ui.duo
+              ? (p === 2 ? '토끼가 갈 수 있는 빈 자리가 없어요.' : '이 사냥개는 갈 수 있는 빈 자리가 없어요. 뒤로는 못 가요.')
             : b[i] !== me
               ? (me === 1 ? '토끼는 AI가 움직여요. 사냥개로 토끼를 가두세요.' : '사냥개는 AI가 움직여요. 토끼를 움직이세요.')
               : me === 2
@@ -680,7 +689,7 @@ register(
                 : '이 사냥개는 갈 수 있는 빈 자리가 없어요. 뒤로는 못 가요.',
       );
       // The side is chosen before my first move.
-      if (!ui.turn && !ui.ended && !played && (me === 1 || waiting))
+      if (!ui.duo && !ui.turn && !ui.ended && !played && (me === 1 || waiting))
         optionRow(ui, '내 진영', [[1, '사냥개'], [2, '토끼']], me, (v) => {
           me = v;
           remember('hare-side', v);
@@ -855,10 +864,13 @@ register(
       const p = ui.turn + 1,
         own = nodes.filter((i) => b[i] === p),
         enemy = nodes.filter((i) => b[i] === 3 - p);
+      const duo = ui.duo,
+        // Seat words: mine and the opponent's against the AI, 1P and 2P at one device.
+        word = (q) => (duo ? seats[q - 1] : q === 1 ? '내' : '상대');
       scoreParts(
         ui,
-        '판 위 나 ' + nodes.filter((i) => b[i] === 1).length,
-        '상대 ' + nodes.filter((i) => b[i] === 2).length,
+        '판 위 ' + (duo ? seats[0] : '나') + ' ' + nodes.filter((i) => b[i] === 1).length,
+        word(2) + ' ' + nodes.filter((i) => b[i] === 2).length,
       );
       const free = nodes.filter((i) => !b[i]),
         moves = [];
@@ -882,9 +894,9 @@ register(
         if (i !== undefined || capture) ui.sfx('stone', { delay: i !== undefined ? 0.1 : 0 });
         if (capture) {
           ui.sfx('line', { delay: 0.14 });
-          if (!ui.turn) ui.buzz('heavy');
+          if (ui.mine) ui.buzz('heavy');
           // The AI's mill stays on the table a moment before it takes one of my stones.
-          if (ui.turn) ui.hold(520);
+          if (!ui.mine) ui.hold(520);
         }
         ui.paint(capture ? p - 1 : 2 - p);
         if (i !== undefined) glide(ui, i, j);
@@ -902,21 +914,22 @@ register(
       const trays = (grid) => {
         const lost = (q) => 9 - remaining[q - 1] - nodes.filter((i) => b[i] === q).length;
         if (remaining[0] || remaining[1]) {
-          grid.before(reserveTray('상대', remaining[1], 'white'));
-          grid.after(reserveTray('내', remaining[0], 'black'));
+          grid.before(reserveTray(word(2), remaining[1], 'white'));
+          grid.after(reserveTray(word(1), remaining[0], 'black'));
           return;
         }
-        grid.before(reserveTray('상대', lost(2), 'white lost', ' 잡힌 말'));
-        grid.after(reserveTray('내', lost(1), 'black lost', ' 잡힌 말'));
+        grid.before(reserveTray(word(2), lost(2), 'white lost', ' 잡힌 말'));
+        grid.after(reserveTray(word(1), lost(1), 'black lost', ' 잡힌 말'));
       };
       if (!capture && !remaining[p - 1]) {
-        if (!ui.turn && !over)
+        if (ui.mine && !over)
           ui.status(
-            selected !== null
+            (duo ? seats[p - 1] + (p === 1 ? '(검은 말) · ' : '(흰 말) · ') : '') +
+            (selected !== null
               ? '점 찍힌 자리로 옮기세요'
               : own.length === 3
                 ? '말이 셋뿐이라 빈 자리 어디로든 날 수 있어요.'
-                : '옮길 말을 고르세요',
+                : '옮길 말을 고르세요'),
           );
         const grid = moveBoard(
           ui,
@@ -931,7 +944,7 @@ register(
         );
         trays(grid);
         if (over) {
-          const who = p === 1 ? '내' : '상대';
+          const who = word(p);
           verdict(ui, 2 - p, own.length < 3 ? who + ' 말이 둘만 남았어요' : who + ' 말이 더 움직일 수 없어요');
           return;
         }
@@ -941,12 +954,12 @@ register(
         return;
       }
       ui.status(
-        (ui.turn ? seats[p - 1] + ' · ' : '') +
+        (duo ? seats[p - 1] + (p === 1 ? '(검은 말) · ' : '(흰 말) · ') : ui.turn ? seats[p - 1] + ' · ' : '') +
           (capture
-            ? ui.turn
+            ? !ui.mine
               ? '밀 완성! 내 말 하나를 가져가요'
               : '밀 완성! 제거할 상대 말을 고르세요'
-            : ui.turn
+            : !ui.mine
               ? '말을 놓는 중'
               : '빈 자리에 말을 놓으세요'),
       );
@@ -971,9 +984,9 @@ register(
                 // The stone is flicked off the board and drops onto its owner's rail.
                 ui.sfx('flick');
                 ui.sfx('thock', { delay: 0.09, gain: 0.8 });
-                ui.buzz(ui.turn ? 'heavy' : 'capture');
+                ui.buzz(!ui.mine ? 'heavy' : 'capture');
                 ui.paint(2 - p);
-                ui.fx(ui.board.querySelector('.board-grid')?.children[i], 'capture', ui.turn ? { color: '#ff6b4a' } : {});
+                ui.fx(ui.board.querySelector('.board-grid')?.children[i], 'capture', ui.turn && !duo ? { color: '#ff6b4a' } : {});
               }
             : null,
           v === null
@@ -984,7 +997,7 @@ register(
                 (v === '●' ? 'black-stone' : v === '○' ? 'white-stone' : 'empty'),
           legal ? (capture ? threat(i) : prospect(i, p)) : 0,
         );
-        if (v === null || legal || ui.turn) return;
+        if (v === null || legal || !ui.mine) return;
         if (capture)
           ui.why(
             cell,
@@ -1001,20 +1014,36 @@ register(
 );
 register(
   12,
-  '내 구슬 여섯 개를 위쪽 별끝으로 옮기세요. 세 팀이 차례로 한 칸 이동하거나 구슬을 연속해서 뛰어넘습니다.',
+  '내 구슬 여섯 개를 위쪽 별끝으로 옮기세요. 차례로 한 칸 이동하거나 구슬을 연속해서 뛰어넘습니다. 규칙 창에서 2·3·6인을 고를 수 있고, 나머지 자리는 AI가 맡습니다. 서른 수가 지나도록 자기 별끝에 남겨 둔 구슬은 상대가 채운 칸으로 칩니다.',
   (ui) => {
     const widths = [1,2,3,10,9,8,7,8,9,10,3,2,1];
-    const nodes = new Set(), b = Array(19*13).fill(0), goals = [[],[],[]];
+    // Seats: 2 (mine against the top point), 3 (every other point) or 6 (all six points).
+    const count = setting('star-seats', 3, [2, 3, 6]);
+    // The point a hole belongs to: 1 bottom (mine), 2 upper left, 3 upper right, 4 top,
+    // 5 lower right, 6 lower left; 0 in the middle. Each seat starts from one point, in turn
+    // order (clockwise from mine with six), and crosses to the opposite one.
+    const corner = (x, y) => y>=10 ? 1 : y<=2 ? 4 : y<=5 && x<=7-y ? 2 : y<=5 && 18-x<=7-y ? 3 :
+      y>=7 && 18-x<=y-5 ? 5 : y>=7 && x<=y-5 ? 6 : 0;
+    const homes = count === 2 ? [1, 4] : count === 3 ? [1, 2, 3] : [1, 6, 2, 4, 3, 5];
+    const nodes = new Set(), b = Array(19*13).fill(0), goals = homes.map(() => []);
     widths.forEach((len,y) => {
       for (const k of range(len)) {
         const x = 10-len+2*k, i = y*19+x;
         nodes.add(i);
-        const player = y>=10 ? 1 : y>=3 && y<=5 && x<=7-y ? 2 :
-          y>=3 && y<=5 && 18-x<=7-y ? 3 : 0;
+        const player = homes.indexOf(corner(x, y)) + 1;
         b[i]=player;
         if(player) goals[player-1].push(b.length-1-i);
       }
     });
+    // Seat q has crossed when its goal holds its six marbles. A marble that the seat living in
+    // that point has left at home for LINGER of its own moves counts as a filled hole, so
+    // staying at home cannot block the win for ever (with three seats nobody lives in a goal).
+    const LINGER = 30,
+      turnsOf = homes.map(() => 0),
+      host = homes.map((c) => homes.indexOf(((c + 2) % 6) + 1) + 1);
+    const crossed = (bd, q) =>
+      goals[q - 1].some((i) => bd[i] === q) &&
+      goals[q - 1].every((i) => bd[i] === q || (bd[i] && bd[i] === host[q - 1] && turnsOf[bd[i] - 1] >= LINGER));
     const dirs = [
       [2, 0],
       [-2, 0],
@@ -1140,9 +1169,12 @@ register(
       if (!m || !cells) return null;
       return { el: [cells[m.from], cells[m.to]], message: '빛나는 구슬을 빛나는 자리로 옮겨 보세요' };
     });
-    const keep = () => ({ b: b.slice() });
+    const keep = () => ({ b: b.slice(), n: count, t: turnsOf.slice() });
     const put = (s) => {
+      // A game saved before the seat option was a three-seat game.
+      if ((s.n || 3) !== count || s.b.length !== b.length) throw Error('saved with other seats');
       s.b.forEach((v, i) => (b[i] = v));
+      turnsOf.forEach((_, k) => (turnsOf[k] = s.t?.[k] || 0));
       selected = null;
     };
     ui.undo(keep, put);
@@ -1153,10 +1185,10 @@ register(
         moves = movesOn(b, p);
       const home = (q) => goals[q - 1].filter((i) => b[i] === q).length;
       if (!ui.turn) ui.status(selected === null ? '파란 구슬을 골라 위쪽 별끝으로' : '금색 고리로 옮기세요');
-      scoreParts(ui, ...[1,2,3].map(q=>seats[q-1]+' '+home(q)+'/6'));
+      scoreParts(ui, ...range(count).map(q=>seats[q]+' '+home(q+1)+'/6'));
       const grid = moveBoard(
         ui,
-        b.map((v, i) => (nodes.has(i) ? ['·', '●', '○','◆'][v] : null)),
+        b.map((v, i) => (nodes.has(i) ? ['·', '●', '○', '◆', '◆', '◆', '◆'][v] : null)),
         19,
         moves,
         selected,
@@ -1167,6 +1199,7 @@ register(
             land = hops * 0.09;
           b[m.from] = 0;
           b[m.to] = p;
+          turnsOf[p - 1]++;
           selected = null;
           // A chain clicks once per hop, a little higher each time; the AI waits for it to finish.
           if (hops) {
@@ -1174,7 +1207,7 @@ register(
             ui.hold(hops * 90);
           } else if (arrived) ui.sfx('bead');
           if (arrived) ui.sfx('tink', { delay: land + 0.06, gain: 0.8 });
-          ui.paint(p % 3);
+          ui.paint(p % count);
           const cells = ui.board.querySelector('.board-grid')?.children;
           if (hops) hop(cells?.[m.to], m.path.map((k) => centre(cells?.[k])), 90, '::before');
           else glide(ui, m.from, m.to);
@@ -1182,21 +1215,22 @@ register(
             ui.fx(cells?.[m.to], 'glow', { delay: land * 1000 });
             ui.fx(document.querySelectorAll('#score .score-part')[p - 1], 'bump', { delay: land * 1000 });
           }
-          if (goals[p - 1].every((i) => b[i] === p)) {
-            verdict(ui, p - 1, '구슬 여섯 개가 모두 건너갔어요');
+          if (crossed(b, p)) {
+            verdict(ui, p - 1, goals[p - 1].every((i) => b[i] === p) ? '구슬 여섯 개가 모두 건너갔어요' : '남은 칸을 모두 채웠어요');
             ui.fx(goals[p - 1].map((k) => cells?.[k]), 'glow', { delay: 120 });
           }
         }),
         'star',
         (i) =>
-          (b[i] === 3 ? 'third-marble ' : b[i] ? '' : 'empty ') +
-          (goals[0].includes(i) ? 'goal-mine' : goals[1].includes(i) ? 'goal-theirs' : goals[2].includes(i) ? 'third-goal' : ''),
+          (b[i] >= 3 ? 'third-marble ' + (b[i] > 3 ? 'marble-' + b[i] + ' ' : '') : b[i] ? '' : 'empty ') +
+          (['goal-mine', 'goal-theirs', 'third-goal', 'third-goal goal-4', 'third-goal goal-5', 'third-goal goal-6'][goals.findIndex((g) => g.includes(i))] || ''),
       );
       snapTaps(grid, figure);
       explain(ui, grid, (i) => b[i] === p, () => '이 구슬은 지금 갈 수 있는 자리가 없어요.');
       if (!ui.turn && selected !== null) ghostTargets(ui, grid, selected);
     };
   },
+  { options: [{ key: 'star-seats', label: '인원', list: [[2, '2인'], [3, '3인'], [6, '6인']], fallback: 3 }] },
 );
 // Holes far smaller than a finger: once a marble is picked up, each of its destinations gets a
 // 44px ring of its own, pushed outward from the marble when the true spots crowd together.

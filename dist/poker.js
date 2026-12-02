@@ -31,7 +31,7 @@ const Poker=(()=>{
     if(g.limit===0)for(const p of g.players.slice(1))if(!p.chips){p.chips=200;p.buyin+=200;}
     g.round++;g.street=0;g.phase='bet';g.board=[];g.report=[];g.deck=deck();g.price=10;g.raises=1;if(g.noLimit)g.lastRaise=10;
     g.button=after(g,g.button,p=>p.chips>0);
-    for(const p of g.players)Object.assign(p,{cards:[],fold:!p.chips,bet:0,paid:0,last:'',pending:p.chips>0});
+    for(const p of g.players)Object.assign(p,{cards:[],fold:!p.chips,bet:0,paid:0,last:'',pending:p.chips>0,capped:false});
     const seated=g.players.filter(p=>!p.fold);
     for(let k=0;k<2;k++)for(const p of seated)p.cards.push(g.deck.pop());
     const sb=seated.length===2?g.button:after(g,g.button,p=>!p.fold),bb=after(g,sb,p=>!p.fold);
@@ -60,7 +60,7 @@ const Poker=(()=>{
     if(g.street===3){settle(g);return;}
     g.street++;g.deck.pop();for(let i=0;i<(g.street===1?3:1);i++)g.board.push(g.deck.pop());
     g.price=0;g.raises=0;if(g.noLimit)g.lastRaise=10;
-    for(const p of g.players){p.bet=0;p.pending=solvent.length>=2&&!p.fold&&p.chips>0;if(!p.fold)p.last=p.chips?'':'올인';}
+    for(const p of g.players){p.bet=0;p.capped=false;p.pending=solvent.length>=2&&!p.fold&&p.chips>0;if(!p.fold)p.last=p.chips?'':'올인';}
     advance(g,g.button);
   }
   const unit=g=>g.street<2?10:20;
@@ -74,7 +74,7 @@ const Poker=(()=>{
     if(g.phase!=='bet')return [];
     const p=g.players[g.turn],owe=g.price-p.bet,options=[owe?'call':'check','fold'];
     const rivals=g.players.some(other=>other!==p&&!other.fold&&other.chips>0);
-    if(g.noLimit?p.chips>owe&&rivals:g.raises<4&&p.chips>=owe+unit(g)&&rivals)options.push('raise');
+    if(g.noLimit?p.chips>owe&&rivals&&!p.capped:g.raises<4&&p.chips>=owe+unit(g)&&rivals)options.push('raise');
     return options;
   }
   function play(g,a){
@@ -85,8 +85,13 @@ const Poker=(()=>{
     if(a==='raise'&&g.noLimit){
       const r=raiseRange(g);to=Math.round(Number.isFinite(+to)?+to:r.min);
       if(to<r.min||to>r.max)return false;
-      if(to-g.price>=Math.max(10,g.lastRaise||0))g.lastRaise=to-g.price;
-      p.pending=false;g.price=to;pay(p,to-p.bet);g.raises++;for(const other of g.players)if(other!==p&&!other.fold&&other.chips)other.pending=true;p.last=p.chips?'레이즈':'올인';
+      // An all-in short of a full raise does not reopen the betting: seats that have already
+      // acted may only call or fold until someone makes a full raise.
+      const full=to-g.price>=Math.max(10,g.lastRaise||0);
+      if(full)g.lastRaise=to-g.price;
+      p.pending=false;g.price=to;pay(p,to-p.bet);g.raises++;
+      for(const other of g.players)if(other!==p&&!other.fold&&other.chips){if(full)other.capped=false;else if(!other.pending)other.capped=true;other.pending=true;}
+      p.last=p.chips?'레이즈':'올인';
       advance(g,g.turn);return true;
     }
     p.pending=false;

@@ -1,4 +1,5 @@
-import {action, range, shuffle} from './second-catalog.js';
+import {action, range, shuffle as mixed} from './second-catalog.js?v=replay-1';
+import {puzzleRandom} from './second-challenge.js?v=replay-1';
 
 const rank = card => card % 13 + 2;
 const suit = card => Math.floor(card / 13);
@@ -58,6 +59,7 @@ function strategies(cards,level){
  search([]);return best;
 }
 export function dealDuel(s){
+ const shuffle=list=>mixed(list,()=>puzzleRandom(s));
  if(s.id===5){
   const deck=shuffle(range(52));
   s.memory={board:deck.slice(0,16),common:deck.slice(16,19),deadline:Date.now()+20000,picks:[],ai:[]};

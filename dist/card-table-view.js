@@ -118,7 +118,7 @@ function setup(){
   modal(title+' · 대국 설정','<label>참가 인원<select id="count">'+[2,3,4].map(n=>'<option value="'+n+'" '+((game?.players.length||4)===n?'selected':'')+'>나 + AI '+(n-1)+'</option>').join('')+'</select></label>'+limits(game?.limit??(poker?0:5))+(poker?select('betting','베팅',[['limit','리밋 (고정)'],['nolimit','노리밋']],prefs.noLimit?'nolimit':'limit')+select('style','AI 성격',[['mix','섞어서'],['tight','타이트'],['loose','루즈'],['bluff','블러퍼'],['basic','기본']],prefs.style):'')+'<p>'+(poker?'내 칩 '+Wallet.chips+' · AI 200칩씩 · 블라인드 5 / 10':'한 사람당 7장 · 정통 턴제')+'</p>'+(poker&&Wallet.chips<Wallet.LOW?((setupBlocked=Wallet.heldBy(key))?'<p>칩이 떨어졌습니다. 진행 중인 블랙잭 판을 먼저 끝내 주세요.</p>':btn('refill','무료 리필 '+Wallet.REFILL+'칩',true,true)):btn('start','로컬 대국 시작',true,true))+'<a class="setupBack" href="./#worldwide">게임 선택으로</a>');
 }
 const pokerRules='<p>52장 한 덱을 사용합니다. 내 카드 2장과 공용 카드 5장 중 가장 강한 5장 조합이 이깁니다. 공용 카드만 사용할 수도 있습니다.</p><p>프리플롭과 플롭은 10칩, 턴과 리버는 20칩씩 올리는 고정 리밋입니다. 한 거리에서 베트와 레이즈를 합쳐 최대 4회입니다. 레이즈는 전액을 낼 수 있을 때 가능하며, 콜 금액이 부족하면 남은 칩만 올인합니다.</p><p>설정에서 노리밋을 고르면 레이즈 금액을 직접 정합니다. 최소 레이즈는 직전 레이즈 폭(처음엔 빅 블라인드 10)이고 상한은 올인이며 횟수 제한이 없습니다. 슬라이더나 ½ 팟·팟·올인 버튼으로 금액을 고릅니다.</p><p>AI 성격: 타이트는 약한 패를 자주 접고 강한 패만 올립니다. 루즈는 거의 모든 패로 따라가고, 블러퍼는 약한 패로도 자주 레이즈합니다.</p><p>동점은 팟을 분할하고 나머지 칩은 버튼 왼쪽부터 받습니다. 올인한 사람은 자신이 기여한 범위의 팟만 겨룹니다.</p><p>내 칩은 블랙잭과 함께 쓰는 공용 지갑이고, AI는 200칩으로 앉습니다. 무제한 테이블은 끝없이 이어지며 칩이 떨어진 AI는 200칩으로 다시 앉습니다. 5·10·20판 승부는 정한 판 수를 마치거나 한 명만 남으면 그동안의 손익으로 순위를 정합니다. 내 칩이 떨어지면 설정 화면에서 무료로 채웁니다.</p>';
-const hulaRules='<p>내 차례에는 더미에서 한 장 받거나 직전 버림패로 땡큐 등록을 하고, 원하는 만큼 등록·붙이기 후 한 장을 버립니다. 손을 비우면 훌라입니다.</p><p>같은 숫자 3장 이상, 같은 무늬의 연속 3장 이상, 또는 7 한 장을 등록할 수 있습니다. A는 낮거나 높게 쓰되 K-A-2로 잇지 않습니다. 7 한 장에는 같은 무늬의 이웃 숫자를 붙입니다. 내가 한 번 등록한 뒤에는 누구의 조합에나 붙일 수 있습니다.</p><p>이 테이블은 내 차례에만 땡큐를 허용합니다. 받기 전, 이미 등록했고 손패 합계가 2인 7점·3인 10점·4인 15점 이하면 스톱할 수 있습니다. 스톱이나 더미 소진 시 A=1부터 K=13까지 합산해 최저점자가 이깁니다. 동점은 공동 승리이며, 별도 배수 없이 승수를 겨룹니다. 판 수는 설정에서 5·10·20판이나 무제한으로 고릅니다.</p>';
+const hulaRules='<p>내 차례에는 더미에서 한 장 받거나 직전 버림패로 땡큐 등록을 하고(땡큐는 남의 차례에도 외칠 수 있고, 외친 자리부터 차례가 이어집니다), 원하는 만큼 등록·붙이기 후 한 장을 버립니다. 손을 비우면 훌라입니다.</p><p>같은 숫자 3장 이상, 같은 무늬의 연속 3장 이상, 또는 7 한 장을 등록할 수 있습니다. A는 낮거나 높게 쓰되 K-A-2로 잇지 않습니다. 7 한 장에는 같은 무늬의 이웃 숫자를 붙입니다. 내가 한 번 등록한 뒤에는 누구의 조합에나 붙일 수 있습니다.</p><p>이 테이블은 내 차례에만 땡큐를 허용합니다. 받기 전, 이미 등록했고 손패 합계가 2인 7점·3인 10점·4인 15점 이하면 스톱할 수 있습니다. 스톱이나 더미 소진 시 A=1부터 K=13까지 합산해 최저점자가 이깁니다. 동점은 공동 승리이며, 별도 배수 없이 승수를 겨룹니다. 판 수는 설정에서 5·10·20판이나 무제한으로 고릅니다.</p>';
 function finished(){
   if(game.limit&&game.round>=game.limit)return true;
   return poker&&(game.players[0].chips===0||(game.limit>0&&game.players.filter(p=>p.chips).length<2));
@@ -137,7 +137,7 @@ function seatSound(seat){
   return seat?{gain:.6,pan:n>2?-.5+(seat-1)/(n-2):0}:{gain:1};
 }
 function commit(action,event){
-  const seat=game.turn,level=seatSound(seat),board=poker?game.board.length:0,street=game.street;
+  const seat=action?.seat??game.turn,level=seatSound(seat),board=poker?game.board.length:0,street=game.street;
   if (!engine.play(game,action)) {
     if (!seat) refuse(poker?'지금은 그 베팅을 할 수 없습니다.':action.kind==='meld'?'등록할 수 없는 조합입니다.':'규칙상 그 수는 둘 수 없습니다.');
     return;
@@ -238,7 +238,14 @@ function resultSummary(){
 }
 function schedule(){
   clearTimeout(timer);
-  if(game&&game.phase!=='result'&&game.turn>0&&!$('modal').open)timer=setTimeout(()=>{if(fresh())commit(engine.ai(game,botDifficulty.value));},550);
+  // Hula: while a computer seat is about to draw, I get a moment to call 땡큐 on the thrown card;
+  // a computer seat that wants it calls ahead of a turn seat that would only draw.
+  const wait=!poker&&game&&game.phase==='draw'&&game.turn>0&&Hula.thanks(game,0).length?2600:550;
+  if(game&&game.phase!=='result'&&game.turn>0&&!$('modal').open)timer=setTimeout(()=>{
+    if(!fresh())return;
+    const move=engine.ai(game,botDifficulty.value);
+    commit(!poker&&move.kind==='draw'&&Hula.caller(game,botDifficulty.value)||move);
+  },wait);
 }
 // No-limit sizing: a slider from the minimum raise to all-in, and ½ 팟 / 팟 / 올인 presets.
 // The raise key always names the amount it will put the price to.
@@ -306,7 +313,7 @@ function render(){
     }).join('');
     $('myCards').innerHTML=mine.cards.slice().sort((a,b)=>a-b).map((id,i,all)=>'<button class="handBtn" style="--o:'+(i-(all.length-1)/2)+'" data-id="'+id+'" aria-pressed="'+selected.includes(id)+'" '+(local&&g.phase==='arrange'?'':'disabled')+'>'+card(id)+'</button>').join('');
     $('handScore').textContent=Hula.points(mine.cards)+'점 · '+(mine.open?'등록함':'미등록');
-    $('controls').innerHTML=!local?'':g.phase==='draw'?btn('draw','한 장 받기',true,true)+(Hula.thanks(g).length?btn('thanks','땡큐'):'')+(Hula.canStop(g)?btn('stop','스톱'):''):btn('meld','등록',Hula.meld(selected))+btn('discard','선택한 카드 버리기',selected.length===1,true);
+    $('controls').innerHTML=!local?(!end&&g.phase==='draw'&&Hula.thanks(g,0).length?btn('thanks','땡큐! 버림패 가져오기',true,true):''):g.phase==='draw'?btn('draw','한 장 받기',true,true)+(Hula.thanks(g).length?btn('thanks','땡큐'):'')+(Hula.canStop(g)?btn('stop','스톱'):''):btn('meld','등록',Hula.meld(selected))+btn('discard','선택한 카드 버리기',selected.length===1,true);
   }
   if(end){
     if(finished()){
@@ -340,13 +347,18 @@ document.addEventListener('click',e=>{
   if(!game)return;
   if(a==='setup'&&game.phase==='result'){setup();return;}
   if(a==='next'&&game.phase==='result'){cardAudio.stopVoice();absorb();if(finished())setup();else{engine.deal(game);cardAudio.cue('deal',4);changed();}return;}
+  if(!poker&&game.phase!=='result'){
+    // 땡큐 works out of turn too, and a computer seat may call it before my draw.
+    if(a==='thanks'){
+      const sets=Hula.thanks(game,0);if(!sets.length)return;
+      clearTimeout(timer);
+      modal('땡큐 · 등록할 조합',sets.map((s,i)=>btn('thank-'+i,s.map(short).join(' '))).join(''));return;
+    }
+    if(a.startsWith('thank-')){const set=Hula.thanks(game,0)[Number(a.slice(6))];if(set){$('modal').close();commit({kind:'thanks',seat:0,cards:set.filter(id=>id!==game.discard.at(-1))},e);}return;}
+    if(a==='draw'&&game.turn===0){const call=Hula.caller(game,botDifficulty.value);if(call){commit(call,e);return;}}
+  }
   if(game.turn!==0||game.phase==='result')return;
   if(poker){commit(a==='raise'&&game.noLimit?{act:'raise',to:raiseTo}:a,e);return;}
-  if(a==='thanks'){
-    const sets=Hula.thanks(game);
-    modal('땡큐 · 등록할 조합',sets.map((s,i)=>btn('thank-'+i,s.map(short).join(' '))).join(''));return;
-  }
-  if(a.startsWith('thank-')){const set=Hula.thanks(game)[Number(a.slice(6))];if(set){$('modal').close();commit({kind:'thanks',cards:set.filter(id=>id!==game.discard.at(-1))},e);}return;}
   if(a.startsWith('attach-'))commit({kind:'attach',group:Number(a.slice(7)),cards:selected},e);
   else commit({kind:a,cards:selected},e);
 });

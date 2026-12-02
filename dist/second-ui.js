@@ -1,17 +1,24 @@
-import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js';
-import {groups} from './second-catalog.js';
-import {rememberTable,settleTable,tableSound} from './second-feedback.js';
-import {rounds} from './second-cards.js';
-import {decorate} from './second-materials.js';
-import {touch,commitBuzz} from './second-touch.js?v=2';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js';
+import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js?v=replay-1';
+import {groups} from './second-catalog.js?v=replay-1';
+import {solved} from './second-solve.js?v=replay-1';
+import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=replay-1';
+import {rounds} from './second-cards.js?v=replay-1';
+import {decorate} from './second-materials.js?v=replay-1';
+import {touch,commitBuzz} from './second-touch.js?v=replay-1';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=replay-1';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 const requestedDay=new URLSearchParams(location.search).get('day');
 const day=dailyGames.has(id)&&/^\d{4}-\d{2}-\d{2}$/.test(requestedDay||'')?requestedDay:null;
 const key='second-table-v1-'+id+(day?'-'+day:''), solo=id>=33;
-const level=tableAI.attach($('#help'),"second-"+id,solo?"퍼즐 도움":"AI 난이도");
-const fresh=()=>newGame(id,day?seedFor(id,day):undefined,level.value);
+const level=tableAI.attach($('#help'),"second-"+id,solo?"퍼즐 난이도":"AI 난이도");
+// Solved tables let me sit second: several of them are won by the seat that replies, so a
+// perfect computer could otherwise never be beaten.
+const order=document.createElement('select'),seatSecond=solved(id)&&!day;
+if(seatSecond){const field=document.createElement('label');field.append('내 순서 ',order);order.add(new Option('선공','0'));order.add(new Option('후공 · AI 먼저','1'));
+ try{order.value=localStorage.getItem('second-order-'+id)==='1'?'1':'0';}catch{}
+ order.onchange=()=>{try{localStorage.setItem('second-order-'+id,order.value);}catch{}restart();};$('#help').append(field);}
+const fresh=()=>{const s=newGame(id,day?seedFor(id,day):undefined,level.value);if(seatSecond&&order.value==='1')s.turn=1;return s;};
 let zoomed=false,best=null;
 try{zoomed=localStorage.getItem('second-zoom-'+id)==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
 let animateMove=false,heapChoice=null,quantity=1;
@@ -33,7 +40,7 @@ if(state.memory&&state.phase==='memorize')save();
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
-function act(m){if(solo)history.push(structuredClone(state));history=history.slice(-20);const actor=state.turn;
+function act(m){const actor=state.turn;if(solo||(!isCard(id)&&actor===0))history.push(structuredClone(state));history=history.slice(-20);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const prior=reduced?null:rememberTable(),previousPhase=state.phase;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
@@ -78,7 +85,7 @@ function paint(){
  if(!ledger.hidden){const list=ledger.querySelector('ol');list.replaceChildren();for(const item of s.ledger.slice().reverse())block(list,'li',item.round+'회　'+item.note);}
  const trace=s.lastMove;
  $('#last').textContent=trace?(trace.actor?'상대':'나')+'의 마지막 수　'+trace.label:'';
- $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42?'점':'수'):''):'';
+ $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42||isCard(id)?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';if(solo&&level.value==='Easy'&&all.length&&!s.end)$('#notice').textContent='선택 예시 · '+all.slice().sort((a,b)=>b.rank-a.rank)[0].label;$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue(isCard(id)?'slide':'tick');paint();}}
  if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of cardScene(s).entries()){
@@ -149,7 +156,7 @@ function paint(){
  if(id===9&&s.phase==='choose')Array.from(controls.children).forEach(el=>{const n=Number(el.textContent);el.classList.add(n%2?'white-bid':'black-bid');el.setAttribute('aria-label',n+' · '+(n%2?'백':'흑'));});
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
- $('#undo').hidden=!solo||!history.length||level.value==='Hell'||(level.value==='Hard'&&s.usedUndo);$('#surface').setAttribute('aria-label',game.name+' 게임판');
+ $('#undo').hidden=isCard(id)||!history.length||level.value==='Hell'||(level.value==='Hard'&&s.usedUndo);$('#surface').setAttribute('aria-label',game.name+' 게임판');
  if(s.memory&&s.phase==='memorize'){
   function countdown(){
    const seconds=Math.ceil((s.memory.deadline-Date.now())/1000);
@@ -165,7 +172,7 @@ function paint(){
  if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},id===29&&s.scoringLines?.length?1550:480);}
 }
 function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[];save();paint();}
-$('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];save();paint();}};
+$('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;
 $('#type').textContent=game.group+'　/　'+(solo?'솔로':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;
