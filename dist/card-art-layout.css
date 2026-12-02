@@ -183,3 +183,19 @@ html[data-table="expedition"] #atlas .site.cardTile .goods { flex-wrap: wrap; wh
 html[data-table="splendor"] .cityCost .gem:last-child:not([class*=" g"]) { background: #f2deaf; color: #241c10; }
 
 html[data-table="catan"] .ccEmpty .ccFace { filter: grayscale(.78) brightness(.73); }
+
+/* Noble conditions stay the size of printed labels even when the tile is lifted. */
+html[data-table="splendor"] #stage .sFront .nobleTile > b {
+  padding: 1px 4px;
+  font: 800 clamp(10px, 5cqw, 14px)/1.15 system-ui, sans-serif;
+}
+html[data-table="splendor"] #stage .sFront .nobleTile .nobleCost {
+  display: flex;
+  flex-wrap: nowrap;
+  align-self: flex-start;
+  gap: 2px;
+}
+html[data-table="splendor"] #stage .sFront .nobleTile .nobleCost .gem {
+  padding: 1px 3px;
+  font: 800 clamp(9px, 4cqw, 12px)/1.15 system-ui, sans-serif;
+}
