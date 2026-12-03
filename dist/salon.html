@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="card-display.css" />
     <link rel="stylesheet" href="salon.css" />
     <link rel="stylesheet" href="salon-tabletop.css" />
+    <link rel="stylesheet" href="lesson.css?v=1" />
   <script src="table-ai-level.js"></script><link rel="stylesheet" href="salon-components.css">
   </head>
   <body>
@@ -47,6 +48,7 @@
             <span id="turn"></span><small id="round"></small>
           </div>
           <p id="prompt" aria-live="polite"></p>
+          <section id="lesson" class="lesson-strip" aria-label="배우기" hidden></section>
           <div class="play-area">
             <div id="board"></div>
             <section id="actions" aria-label="가능한 행동"></section>
@@ -57,6 +59,7 @@
       <dialog id="guide">
         <h2>게임 규칙</h2>
         <p id="rule"></p>
+        <button type="button" id="learn" class="lesson-open">직접 두며 배우기</button>
         <a id="more" target="_blank" rel="noopener">게임 상세 규칙 ↗</a>
         <form method="dialog"><button>닫기</button></form>
       </dialog>

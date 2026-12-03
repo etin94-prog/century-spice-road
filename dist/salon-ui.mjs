@@ -1,6 +1,7 @@
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
 import {styleTable, surface, stylePiece} from "./salon-material.mjs";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
+import { lessons, seatsFor } from "./salon-lesson.mjs";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs";
@@ -144,6 +145,8 @@ try {
 } catch {}
 if (!s || s.id !== id || !(counts[id] ?? [defaultN]).includes(s.n))
   s = state(id, defaultN);
+// A lesson borrows the table: the real game waits in lesson.kept and is put back untouched.
+let lesson = null;
 let timer, selectedGroup;
 const soloLevel = tableAI.attach($("guide"), "salon-" + id);
 soloLevel.parentElement.hidden = Boolean(inviteId);
@@ -182,7 +185,7 @@ $("confirm").onclick = () => {
   render();
 };
 function save() {
-  if (inviteId) return;
+  if (inviteId || lesson) return;
   try {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
@@ -191,6 +194,7 @@ function actionFeedback(actor, move) {
   playFeedback(cardAudio, id, move, actor === seat());
 }
 function play(m, source) {
+  if (lesson) return lessonPlay(m, source);
   if (inviteId && s.duel) {
     m.run();
     if (s.pick.length === 3) sealMine(s.pick);
@@ -309,6 +313,7 @@ function decorate(node, label) {
 }
 function choose(m, cls = "move") {
   const b = element("button", cls + " t" + m.tone, m.label);
+  if (lesson && !lesson.right && lesson.step.want.test(m.group + "|" + m.label)) b.dataset.goal = "";
   b.onclick = () => play(m, b);
   return decorate(b, m.label);
 }
@@ -365,7 +370,7 @@ function results() {
 let raceTimer, raceKey, raceAt;
 function race() {
   clearTimeout(raceTimer);
-  if (id !== "set" || inviteId || s.done || s.called) {
+  if (id !== "set" || inviteId || lesson || s.done || s.called) {
     if (s.done) raceKey = null;
     return;
   }
@@ -456,7 +461,7 @@ function duelTick() {
 }
 function render() {
   clearTimeout(timer);
-  if (id === "set" && !inviteId) s.live = true;
+  if (id === "set" && !inviteId && !lesson) s.live = true;
   if (inviteId) {
     if (!online?.ready) return;
     s = g.board;
@@ -471,6 +476,7 @@ function render() {
       ? duelRead().code != null
       : s.p !== seat() || Boolean(inviteId && !myTurn());
   const v = s.done ? null : engines[id](s);
+  if (lesson) s.done = false;
   race();
   document.body.dataset.observing = String(observing);
   save();
@@ -505,8 +511,9 @@ function render() {
     results();
     return;
   }
-  $("turn").textContent =
-    duel || (s.live && !s.called) ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
+  $("turn").textContent = lesson
+    ? "배우기"
+    : duel || (s.live && !s.called) ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
   $("prompt").textContent = duel && observing
     ? "답을 냈습니다. 상대를 기다리고 있습니다."
     : observing && !s.called
@@ -685,7 +692,7 @@ function render() {
     actions.append(box);
   }
   const reversible = { azul: "pick", quixo: "from", schotten: "card" }[id];
-  if (!inviteId && reversible && s[reversible] != null) {
+  if (!inviteId && !lesson && reversible && s[reversible] != null) {
     const cancel = element("button", "", "다시 선택");
     cancel.onclick = () => {
       s[reversible] = null;
@@ -694,8 +701,109 @@ function render() {
     };
     actions.append(cancel);
   }
-  if (!actions.children.length && !direct.size)
+  if (lesson?.hint) showGoal();
+  if (!lesson && !actions.children.length && !direct.size)
     throw Error("No available action " + id);
+}
+// Lessons: real positions of this game, one right move at a time.
+function lessonMove(k) {
+  const list = lessons[id];
+  lesson.at = k;
+  lesson.step = list[k];
+  lesson.right = lesson.hint = false;
+  lesson.note = "";
+  s.done = false;
+  s.p = 0;
+  lesson.step.put?.(s);
+  selectedGroup = null;
+  render();
+  lessonStrip();
+}
+function startLesson() {
+  if (lesson || inviteId || !lessons[id]) return;
+  $("guide").close();
+  lesson = { kept: s };
+  s = state(id, seatsFor[id] ?? allowed.find((n) => n > 1));
+  engines[id](s);
+  $("lesson").hidden = false;
+  document.body.dataset.lesson = "";
+  for (const b of ["restart", "setupTop"]) $(b).disabled = true;
+  lessonMove(0);
+}
+function endLesson() {
+  s = lesson.kept;
+  lesson = null;
+  $("lesson").hidden = true;
+  delete document.body.dataset.lesson;
+  for (const b of ["restart", "setupTop"]) $(b).disabled = false;
+  try {
+    localStorage.setItem("lesson-done-salon-" + id, "1");
+  } catch {}
+  selectedGroup = null;
+  motion.clear();
+  render();
+}
+function lessonPlay(m, source) {
+  if (lesson.right) return;
+  if (!lesson.step.want.test(m.group + "|" + m.label)) {
+    lesson.note = lesson.step.no;
+    cardAudio.cue("tick");
+    lessonStrip();
+    return;
+  }
+  motion.snapshot(source, m);
+  m.run();
+  lesson.right = true;
+  lesson.hint = false;
+  lesson.note = lesson.step.yes;
+  // The table stays mine to look at: no reply, no new round and no result sheet.
+  s.done = false;
+  s.p = 0;
+  selectedGroup = null;
+  actionFeedback(0, m);
+  render();
+  lessonStrip();
+}
+function showGoal() {
+  for (const b of document.querySelectorAll("[data-goal]")) b.classList.add("lesson-goal");
+  document.querySelector("#actions [data-goal]")?.scrollIntoView({ block: "nearest" });
+}
+function lessonStrip() {
+  const { at, step, right, note } = lesson,
+    last = at === lessons[id].length - 1,
+    head = element("b", "lesson-step", "배우기 " + (at + 1) + " / " + lessons[id].length),
+    say = element("p", "lesson-say", right ? note : step.say),
+    keys = element("div", "lesson-keys");
+  say.setAttribute("aria-live", "polite");
+  const key = (label, run, cls = "") => {
+    const b = element("button", cls, label);
+    b.type = "button";
+    b.onclick = run;
+    keys.append(b);
+    return b;
+  };
+  key("그만하기", endLesson);
+  if (right)
+    key(last ? "배우기 마침" : "다음", last ? endLesson : () => lessonMove(at + 1), "lesson-next");
+  else
+    key("어디인가요?", () => {
+      // The asked-for move may sit on another tab of actions.
+      selectedGroup = engines[id](s).moves.find((m) => step.want.test(m.group + "|" + m.label))?.group;
+      lesson.hint = true;
+      render();
+    });
+  const strip = $("lesson");
+  strip.dataset.state = right ? "right" : note ? "wrong" : "ask";
+  strip.replaceChildren(head, say, ...(note && !right ? [element("p", "lesson-no", note)] : []), keys);
+  if (right) strip.scrollIntoView({ block: "nearest" });
+}
+$("learn").hidden = Boolean(inviteId) || !lessons[id];
+$("learn").onclick = startLesson;
+if (!inviteId) {
+  try {
+    if (!localStorage.getItem("lesson-done-salon-" + id)) $("help").classList.add("lesson-new");
+  } catch {}
+  $("help").addEventListener("click", () => $("help").classList.remove("lesson-new"));
 }
 $("setupTop").onclick = () => (online ? roomMenu() : createOnline());
 $("roomClose").onclick = () => $("roomPanel").close();

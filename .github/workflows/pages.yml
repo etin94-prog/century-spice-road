@@ -65,6 +65,7 @@ jobs:
           node qa/hula-thanks.cjs
           node qa/salon-santorini.mjs
           node qa/salon-sample.mjs
+          node qa/salon-lesson.mjs
           node qa/ww-rules.mjs
           node qa/ww-sports-draw.mjs
       - uses: actions/setup-java@v4
