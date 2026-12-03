@@ -81,28 +81,37 @@ function info(title,rows,note=''){
 function stage(spec){
   closeStage(true);
   if(!online)stopAI();
-  const W=innerWidth,H=innerHeight,n=spec.items.length;
+  const n=spec.items.length;
   const s=document.createElement('div');s.id='stage';s.className='kind-'+spec.kind;
   s.setAttribute('role','dialog');s.setAttribute('aria-modal','true');s.setAttribute('aria-label',spec.title||'카드 보기');
   s.innerHTML=(spec.title?'<p class="stageTitle">'+spec.title+'</p>':'')+'<div class="stageRow"></div>'+(spec.actions?'<div class="stageActions">'+spec.actions+'</div>':'')+(spec.hint?'<small class="stageHint">'+spec.hint+'</small>':'');
   document.body.append(s);
   const row=s.querySelector('.stageRow');
-  const room=H-(spec.title?36:0)-(spec.actions?62:0)-(spec.hint?22:0)-(spec.items.some(i=>i.actions)?58:0)-28;
   const items=spec.items.map(item=>{
-    const r=item.src?item.src.getBoundingClientRect():item.rect,w0=r.width,h0=r.height;
-    const k=Math.max(1,Math.min(room*.94/h0,(W-28-(n-1)*16)/n/w0,item.max||3.4));
+    const r=item.src?item.src.getBoundingClientRect():item.rect;
     const box=document.createElement('div');box.className='stageItem';
     box.innerHTML='<div class="lift" role="button" tabindex="0" aria-pressed="false" aria-label="'+(item.label||'카드')+' · 눌러서 뒤집기"><div class="flip"><div class="sFront">'+item.front+'</div><div class="sBack">'+item.back+'</div></div></div>'+(item.actions?'<div class="itemActions">'+item.actions+'</div>':'');
     const lift=box.querySelector('.lift'),face=box.querySelector('.sFront>.row>*,.sFront>:not(.row)');
-    Object.assign(lift.style,{width:w0*k+'px',height:h0*k+'px'});
     Object.assign(face.style,{width:'100%',height:'100%',minHeight:'0',transform:'none',margin:'0'});
     row.append(box);
     if(item.src)item.src.style.visibility='hidden';
     const turn=()=>{const f=lift.querySelector('.flip'),on=!f.classList.contains('turned');f.classList.toggle('turned',on);lift.setAttribute('aria-pressed',String(on));buzz(6);spec.onTurn?.(on);};
     lift.onclick=e=>{e.stopPropagation();turn();};
     lift.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn();}};
-    return {item,r,lift,k};
+    return {item,r,lift};
   });
+  const layout=getComputedStyle(s);
+  const spacing=(items.length-1)*parseFloat(getComputedStyle(row).columnGap);
+  const roomWidth=s.clientWidth-parseFloat(layout.paddingLeft)-parseFloat(layout.paddingRight)-spacing;
+  const roomHeight=s.clientHeight-parseFloat(layout.paddingTop)-parseFloat(layout.paddingBottom)
+    -(s.children.length-1)*parseFloat(layout.rowGap)
+    -Array.from(s.children).reduce((height,child)=>height+child.getBoundingClientRect().height,0);
+  for(const entry of items){
+    const {item,r,lift}=entry;
+    const k=Math.min(Math.max(1,roomHeight)/r.height,roomWidth/n/r.width,item.max||3.4);
+    entry.k=k;
+    Object.assign(lift.style,{width:r.width*k+'px',height:r.height*k+'px'});
+  }
   s.onclick=e=>{if(e.target.closest('.lift,button'))return;(spec.onDismiss||(()=>closeStage()))();};
   stageState={spec,el:s,items};
   if(!calm()){
@@ -111,7 +120,8 @@ function stage(spec){
       const f=lift.getBoundingClientRect();
       lift.animate([{transform:fromRect(r,f),boxShadow:'0 0 0 #0000'},{transform:'translateY(-6px) scale(1.025)',offset:.72},{transform:'none'}],{duration:380+j*60,easing:'cubic-bezier(.22,.8,.3,1)'});
     });
-    s.querySelectorAll('.stageActions,.itemActions,.stageTitle,.stageHint').forEach(a=>a.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:240,delay:170,fill:'backwards',easing:'cubic-bezier(.2,.8,.3,1)'}));
+    s.querySelector('.stageActions')?.animate([{opacity:0},{opacity:1}],{duration:150,delay:380,fill:'backwards'});
+    s.querySelectorAll('.itemActions,.stageTitle,.stageHint').forEach(a=>a.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:240,delay:170,fill:'backwards',easing:'cubic-bezier(.2,.8,.3,1)'}));
   }
   buzz(8);
   (s.querySelector('.stageActions .primary:not(:disabled), .itemActions button')||s.querySelector('.lift')).focus({preventScroll:true});
@@ -201,11 +211,17 @@ function seatTableau(p, i){
     if(color===5&&!ids.length)return '<span class="pile emptySpecial" aria-hidden="true"></span>';
     const count=color===5?ids.length:p.bonus[color];
     const label=color===5?'특수 카드 '+count+'장':gemNames[color]+' 할인 '+count+' · '+ids.length+'장';
+    const spread=ids.length<2?0:Math.min(58,38+(ids.length-2)*10);
     const cards=ids.map((id,j)=>'<i aria-hidden="true" style="--pos:'+ (ids.length===1?0:j/(ids.length-1))+';background-image:url(art/guild/'+id+'.webp)"></i>').join('');
-    return '<span class="pile g'+color+'" title="'+label+'" aria-label="'+label+'"><span class="layers">'+cards+'</span><strong><span class="tableauSymbol">'+gemSigns[color]+'</span>'+count+'</strong></span>';
+    return '<span class="pile g'+color+'" title="'+label+'" aria-label="'+label+'"><span class="layers" style="--spread:'+spread+'%">'+cards+'</span><strong><span class="tableauSymbol">'+gemSigns[color]+'</span>'+count+'</strong></span>';
   }).join('');
   const wallet=p.tokens.map((n,color)=>'<span class="gem g'+color+(n?'':' zero')+'" aria-label="'+gemNames[color]+' 토큰 '+n+'개"><span class="tableauSymbol">'+gemSigns[color]+'</span>'+n+'</span>').join('');
-  return '<button data-seat="'+i+'" class="'+((flightActor??g.turn)===i?'current':'')+'"><span class="seatHead"><b>'+name(i)+' · '+score(p)+'점</b><small>예약 '+p.held.length+'</small></span><span class="piles" aria-label="구매 카드와 영구 할인">'+stacks+'</span><span class="wallet" aria-label="보유 토큰">'+wallet+'</span></button>';
+  const reserved=p.held.length?'<span class="reservedPile" aria-hidden="true">'+
+    p.held.map((_,j)=>'<i style="--pos:'+j+'"><span>◆</span></i>').join('')+'</span>':'';
+  const classes=[i===mySeat()?'mySeat':'',(flightActor??g.turn)===i?'current':''].filter(Boolean).join(' ');
+  return '<button data-seat="'+i+'" class="'+classes+'"><span class="seatHead"><b>'+name(i)+' · '+score(p)+'점</b><small>예약 '+p.held.length+'</small></span>'+
+    '<span class="tableauCards"><span class="piles" aria-label="구매 카드와 영구 할인">'+stacks+'</span>'+reserved+'</span>'+
+    '<span class="wallet" aria-label="보유 토큰">'+wallet+'</span></button>';
 }
 function render(){
   announcePlayerTurn(myTurn());
@@ -393,7 +409,11 @@ function finish(){
   if(g.over)results();else schedule();
 }
 function moveChips(actor, before){
+  const opponent=actor!==mySeat();
+  const duration=(opponent?1050:660)/preferences.gemSpeed;
+  const stagger=(opponent?230:105)/preferences.gemSpeed;
   let arrived=0;
+  let endTime=0;
   g.players[actor].tokens.forEach((count,i)=>{
     const delta=count-before[i];
     if(!delta)return;
@@ -403,27 +423,29 @@ function moveChips(actor, before){
     const [from,to]=delta>0?[bank,wallet]:[wallet,bank];
     const first=from.getBoundingClientRect(),last=to.getBoundingClientRect();
     if(!first.width||!last.width)return;
-    const width=Math.min(first.width,last.width),height=Math.min(first.height,last.height);
+    const size=Math.max(opponent?23:19,Math.min(first.width,first.height));
+    const width=size,height=size;
     const x=first.left+(first.width-width)/2,y=first.top+(first.height-height)/2;
     const dx=last.left+(last.width-width)/2-x,dy=last.top+(last.height-height)/2-y;
     for(let j=0;j<Math.abs(delta);j++){
       const token=document.createElement('span');
-      token.className='flying directChip';
+      token.className='flying directChip'+(opponent?' rivalChip':'');
       token.setAttribute('aria-hidden','true');
       token.innerHTML=gem(i);
-      Object.assign(token.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
+      Object.assign(token.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px',opacity:'0'});
       document.body.append(token);movingTokens.add(token);
-      const duration=pace(440),delay=arrived++*pace(48);
+      const delay=Math.min(arrived++,5)*stagger;
+      endTime=duration+delay;
       const flight=token.animate([
-        {transform:'translate(0,0) scale(1)',opacity:0},
-        {transform:'translate('+dx*.14+'px,'+dy*.14+'px) scale(1.22)',opacity:1,offset:.17},
-        {transform:'translate('+dx+'px,'+dy+'px) scale(.9)',opacity:1,offset:.93},
-        {transform:'translate('+dx+'px,'+dy+'px) scale(1)',opacity:0},
-      ],{duration,delay,fill:'backwards',easing:'cubic-bezier(.22,.7,.28,1)'});
+        {transform:'translate(0,0) scale(.94)',opacity:0},
+        {transform:'translate('+dx*.08+'px,'+dy*.08+'px) scale(1.12)',opacity:1,offset:.16},
+        {transform:'translate('+dx+'px,'+dy+'px) scale(1)',opacity:1,offset:.86},
+        {transform:'translate('+dx+'px,'+dy+'px) scale(.92)',opacity:0},
+      ],{duration,delay,fill:'none',easing:'ease-in-out'});
       flight.finished.then(()=>{token.remove();movingTokens.delete(token);},()=>{});
     }
   });
-  return arrived?pace(480)+Math.max(0,arrived-1)*pace(48):0;
+  return endTime;
 }
 function advance(a,remote=false,sub=false){
   const actor=g.turn,motion=captureMove(actor,a,true);

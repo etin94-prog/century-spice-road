@@ -1,9 +1,12 @@
 "use strict";
-const preferences={speed:1,music:25,sound:55};
+const speedOptions=[[.65,'느리게'],[1,'보통'],[1.6,'빠르게'],[2.3,'매우 빠르게']];
+const preferences={speed:1,gemSpeed:1,music:25,sound:55};
 const preferenceKey='century-presentation';
 try{
   const saved=JSON.parse(localStorage.getItem(preferenceKey))||{};
-  if([0.65,1,1.6,2.3].includes(saved.speed))preferences.speed=saved.speed;
+  for(const key of ['speed','gemSpeed']){
+    if(speedOptions.some(([value])=>value===saved[key]))preferences[key]=saved[key];
+  }
   for(const key of ['music','sound'])if(Number.isFinite(saved[key]))preferences[key]=Math.max(0,Math.min(100,saved[key]));
 }catch{}
 const pace=ms=>ms/preferences.speed;
@@ -81,11 +84,15 @@ function soundAtResults(board){if(endingCues.delete(board))actionSound('finish')
 function openPreferences(){
   const sliders=[['music','배경음악'],['sound','효과음']].map(([key,label])=>
     '<label class="volume">'+label+' <output id="'+key+'Value">'+preferences[key]+'%</output><input id="'+key+'" type="range" min="0" max="100" value="'+preferences[key]+'"></label>').join('');
-  modal('연출과 소리','<label class="speedChoice">카드 진행 속도 <select id="speed">'+[[.65,'느리게'],[1,'보통'],[1.6,'빠르게'],[2.3,'매우 빠르게']].map(([v,label])=>'<option value="'+v+'" '+(preferences.speed===v?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+sliders);
-  for(const key of ['speed','music','sound'])el(key).oninput=e=>{
+  const speeds=[['speed','카드 진행 속도']];
+  if(document.documentElement.dataset.table==='splendor')speeds.push(['gemSpeed','보석 이동 속도']);
+  const selectors=speeds.map(([key,label])=>'<label class="speedChoice">'+label+' <select id="'+key+'">'+
+    speedOptions.map(([value,text])=>'<option value="'+value+'" '+(preferences[key]===value?'selected':'')+'>'+text+'</option>').join('')+'</select></label>').join('');
+  modal('연출과 소리',selectors+sliders);
+  for(const key of [...speeds.map(([key])=>key),'music','sound'])el(key).oninput=e=>{
     preferences[key]=Number(e.target.value);
     try{localStorage.setItem(preferenceKey,JSON.stringify(preferences));}catch{}
-    if(key!=='speed'){el(key+'Value').value=preferences[key]+'%';mixAudio();}
+    if(key==='music'||key==='sound'){el(key+'Value').value=preferences[key]+'%';mixAudio();}
     if(key==='music')backgroundMusic?.setEnabled(preferences.music>0&&!resultMusicActive);
   };
   el('sound').onchange=()=>actionSound('play');

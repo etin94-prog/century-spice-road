@@ -41,7 +41,7 @@ header #latestMove{display:block;line-height:42px;padding-block:0}#seats .sub{li
 .piles{gap:2px;margin:3px 0}
 .pile{flex:1;min-width:0;position:relative;display:grid;align-items:end;height:32px}
 .layers{position:absolute;inset:0 1px 1px}
-.layers i{position:absolute;top:calc(var(--pos)*28%);height:72%;inset-inline:0;background-size:cover;background-position:center;border-radius:3px;border:1px solid var(--color);border-top:3px solid var(--color);box-shadow:0 -1px 0 #fffd}
+.layers i{position:absolute;top:calc(var(--pos)*var(--spread));height:calc(100% - var(--spread));inset-inline:0;background-size:cover;background-position:center;border-radius:3px;border:1px solid var(--color);border-top:3px solid var(--color);box-shadow:0 -1px 0 #fffd}
 .pile strong{position:relative;background:var(--color);color:var(--ink,white);border-radius:3px;font-size:12px;line-height:15px;text-align:center}
 .pile:has(.layers:empty) strong{opacity:.75}
 @media (orientation:landscape){
@@ -488,6 +488,43 @@ body.trayOpen #bank button:not(.nopick):active{transform:translateY(1px) scale(.
 
 .directChip{display:grid;place-items:center;z-index:25}
 .directChip>.gem{display:grid;place-items:center;width:100%;height:100%;min-height:14px;padding:0;border-radius:50%;box-shadow:0 2px 4px #0009}
+
+.directChip.rivalChip > .gem{border:2px solid #fff7da;box-shadow:0 0 0 1px #18352e,0 3px 7px #000b}
+
+
+/* Keep development-card artwork and the touch controls in separate rows. */
+#stage.kind-card{gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px calc(8px + env(safe-area-inset-bottom))}
+#stage.kind-card .stageRow,#stage.kind-card .stageActions{flex:none}
+#stage.kind-card .sFront{overflow:hidden}
+#stage.kind-card .stageActions{width:100%;max-width:440px;gap:8px;z-index:1}
+#stage.kind-card .stageActions button{min-width:44px;min-height:44px;padding-inline:clamp(9px,3vw,16px)}
+#stage.kind-card .stageHint{text-align:center}
+
+/* Overlapping development cards leave their printed edges in view. */
+.tableauCards{display:flex;align-items:stretch;gap:4px;min-width:0}
+#seats .tableauCards .piles{flex:1;min-width:0}
+#seats .layers{inset:0 1px 2px}
+#seats .layers i{border-top:2px solid #f9eac4;box-shadow:inset 0 2px 0 var(--color),0 1px 1px #000c}
+#seats .pile strong{justify-self:end;min-width:15px;padding-inline:2px;line-height:13px}
+#seats .pile:has(.layers:empty) strong{justify-self:center}
+.reservedPile{position:relative;flex:0 0 clamp(20px,15%,38px);margin:2px 1px 2px 0}
+.reservedPile i{position:absolute;display:grid;place-items:center;inset:calc(var(--pos)*5px) calc((2 - var(--pos))*2px) auto 0;height:calc(100% - 10px);min-height:16px;
+  border:1px solid #dcb779;border-radius:4px;color:#efd495;font:8px/1 system-ui;
+  background:repeating-linear-gradient(45deg,#0b2b28 0 3px,#345849 3px 4px);
+  box-shadow:inset 0 0 0 1px #182c26,0 1px 1px #000b}
+.reservedPile i:last-child{height:auto;bottom:0}
+.reservedPile i:not(:last-child) span{visibility:hidden}
+@media (orientation:landscape){
+  #seats button{justify-content:space-between}
+  #seats button.mySeat .pile{height:clamp(24px,8dvh,42px)}
+}
+@media (orientation:landscape) and (max-height:540px){
+  #seats:has(> :nth-child(3)){grid-auto-rows:minmax(54px,1fr)}
+  #seats button.mySeat .pile{height:24px}
+}
+@media (orientation:landscape) and (max-height:380px){
+  #seats:has(> :nth-child(3)){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(60px,1fr)}
+}
 
 .reserveTitle{margin:0 0 8px;font-size:1rem;color:#f3d39a}
 .reserveShelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-bottom:12px;border-bottom:1px solid #ac926266}
