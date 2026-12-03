@@ -1018,7 +1018,7 @@ register(
   (ui) => {
     const widths = [1,2,3,10,9,8,7,8,9,10,3,2,1];
     // Seats: 2 (mine against the top point), 3 (every other point) or 6 (all six points).
-    const count = setting('star-seats', 3, [2, 3, 6]);
+    const count = ui.duo ? 2 : setting('star-seats', 3, [2, 3, 6]);
     // The point a hole belongs to: 1 bottom (mine), 2 upper left, 3 upper right, 4 top,
     // 5 lower right, 6 lower left; 0 in the middle. Each seat starts from one point, in turn
     // order (clockwise from mine with six), and crosses to the opposite one.
@@ -1164,7 +1164,7 @@ register(
       return m && act ? () => act(m) : null;
     });
     ui.hint(() => {
-      const m = best(1),
+      const m = best(ui.turn + 1),
         cells = ui.board.querySelector('.star')?.children;
       if (!m || !cells) return null;
       return { el: [cells[m.from], cells[m.to]], message: '빛나는 구슬을 빛나는 자리로 옮겨 보세요' };
@@ -1184,7 +1184,8 @@ register(
       const p = ui.turn + 1,
         moves = movesOn(b, p);
       const home = (q) => goals[q - 1].filter((i) => b[i] === q).length;
-      if (!ui.turn) ui.status(selected === null ? '파란 구슬을 골라 위쪽 별끝으로' : '금색 고리로 옮기세요');
+      if (ui.duo) ui.status(seats[ui.turn] + (selected === null ? ' · 구슬을 골라 맞은편 별끝으로' : ' · 금색 고리로 옮기세요'));
+      else if (!ui.turn) ui.status(selected === null ? '파란 구슬을 골라 위쪽 별끝으로' : '금색 고리로 옮기세요');
       scoreParts(ui, ...range(count).map(q=>seats[q]+' '+home(q+1)+'/6'));
       const grid = moveBoard(
         ui,
@@ -1227,7 +1228,7 @@ register(
       );
       snapTaps(grid, figure);
       explain(ui, grid, (i) => b[i] === p, () => '이 구슬은 지금 갈 수 있는 자리가 없어요.');
-      if (!ui.turn && selected !== null) ghostTargets(ui, grid, selected);
+      if (ui.mine && selected !== null) ghostTargets(ui, grid, selected);
     };
   },
   { options: [{ key: 'star-seats', label: '인원', list: [[2, '2인'], [3, '3인'], [6, '6인']], fallback: 3 }] },

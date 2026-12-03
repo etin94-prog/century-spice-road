@@ -47,6 +47,8 @@ globalThis.setTimeout = (fn) => (pending.push(fn), pending.length);
 globalThis.clearTimeout = () => {};
 function frames(n) {
   while (n--) {
+    // a resting table (game.quiet) waits on a timer for its next frame
+    if (!queue.length) for (const fn of pending.splice(0)) fn();
     const batch = queue;
     queue = [];
     now += 1000 / 60;

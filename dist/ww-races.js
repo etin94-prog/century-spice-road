@@ -33,13 +33,14 @@ register(
   (ui) => {
     // Two to four seats. Each seat starts from one arm of the cross (quarter turns from mine,
     // clockwise: jade, gold, coral, blue); two seats sit opposite each other.
-    const seated = setting('ludo-seats', 2, [2, 3, 4]),
+    const duo = ui.duo,
+      seated = duo ? 2 : setting('ludo-seats', 2, [2, 3, 4]),
       arms = seated === 2 ? [0, 2] : range(seated),
       tones = ['jade', 'gold', 'coral', 'blue'],
       pawnOf = (s) => ['jade', 'gold', 'red', 'blue'][arms[s]],
       rivals = (p) => range(seated).filter((s) => s !== p),
       // "상대" at a table for two, the seat's name with more.
-      who = (s) => (s ? (seated === 2 ? '상대' : seats[s]) : '나');
+      who = (s) => duo ? seats[s] : (s ? (seated === 2 ? '상대' : seats[s]) : '나');
     const pos = arms.map(() => Array(4).fill(-1)),
       safe = [0, 8, 13, 21, 26, 34, 39, 47];
     const ring = (p, n) => (n + arms[p] * 13) % 52;
@@ -108,13 +109,13 @@ register(
         } else ui.seq('peg', path.length - 1, { step: 0.07, rise: 1, delay: 0.07 });
         if (hit.length) {
           ui.sfx('punch', { delay: arrive });
-          ui.buzz(!p ? 'capture' : mineHit.length ? 'heavy' : null);
+          ui.buzz(!p || duo ? 'capture' : mineHit.length ? 'heavy' : null);
         } else if (dest === 57) {
           ui.sfx('chime', { delay: arrive });
           if (!p) ui.buzz('heavy');
         } else if (n >= 0 && dest < 52 && safe.includes(ring(p, dest))) ui.sfx('lock', { delay: arrive, gain: 0.5 });
         again = d === 6;
-        if (p) recap.push((seated > 2 ? seats[p] + ' ' : '') + d + ' → ' + (i + 1) + '번 말' + (n < 0 ? ' 출발' : dest === 57 ? ' 완주' : '') + (mineHit.length ? ', 내 말을 잡음' : hit.length ? ', ' + seats[hit[0].s] + ' 말을 잡음' : ''));
+        if (p || duo) recap.push((seated > 2 ? seats[p] + ' ' : '') + d + ' → ' + (i + 1) + '번 말' + (n < 0 ? ' 출발' : dest === 57 ? ' 완주' : '') + (duo && hit.length ? ', ' + seats[1 - p] + ' 말을 잡음' : mineHit.length ? ', 내 말을 잡음' : hit.length ? ', ' + seats[hit[0].s] + ' 말을 잡음' : ''));
         ui.hold(arrive * 1000 + (hit.length ? 300 : 80));
         ui.paint(d === 6 ? p : (p + 1) % seated);
         const track = ui.board.querySelector('.ludo-board'),
@@ -125,7 +126,9 @@ register(
         if (hit.length) {
           ui.fx(cell(p, dest, i), 'capture', { delay: arrive * 1000, color: p ? '#ff6b4a' : undefined });
           ui.status(
-            !p
+            duo
+              ? seats[p] + '이(가) ' + seats[1 - p] + ' 말을 잡아 집으로 보냈어요!'
+            : !p
               ? '상대 말을 잡아 집으로 보냈어요!'
               : mineHit.length
                 ? '내 ' + (mineHit[0].k + 1) + '번 말이 잡혀 집으로 돌아갔어요'
@@ -199,7 +202,7 @@ register(
         });
       });
       // Where each movable pawn would land, and whether it would send a rival home.
-      if (die && !ui.turn)
+      if (die && ui.mine)
         for (const m of plans) {
           if (!m.legal) continue;
           const c = cells[where(p, m.dest, m.i)];
@@ -214,9 +217,9 @@ register(
           : '움직일 말이 없어요. 차례 넘기기를 누르세요.';
       cells.forEach((c) => {
         const own = c.who?.filter((w) => w.s === p).map((w) => plans[w.i]) || [];
-        const ready = !ui.turn && own.find((m) => m.legal);
+        const ready = ui.mine && own.find((m) => m.legal);
         // A pawn that can move, or the square where one would land: either tap moves it.
-        const go = ready || (!ui.turn && c.dest);
+        const go = ready || (ui.mine && c.dest);
         const cell = ui.button(
           track,
           c.pieces ? c.pieces.join('') : c.text,
@@ -229,7 +232,7 @@ register(
             (moved && c.who?.some((w) => w.s === moved.s && w.i === moved.i) ? ' last-move' : ''),
           0,
           c.who
-            ? c.who.map((w) => (w.s ? who(w.s) + ' ' : '내 ') + (w.i + 1) + '번 말').join(', ')
+            ? c.who.map((w) => (w.s || duo ? who(w.s) + ' ' : '내 ') + (w.i + 1) + '번 말').join(', ')
             : c.dest
               ? c.dest.i + 1 + '번 말이 갈 칸'
               : undefined,
@@ -243,19 +246,21 @@ register(
             if (!list.length) continue;
             const pawn = element('i', pawnOf(s) + '-pawn');
             if (list.length > 1) pawn.dataset.stack = '×' + list.length;
-            else if (!s) pawn.dataset.n = list[0].i + 1;
+            else if (s === (duo ? p : 0)) pawn.dataset.n = list[0].i + 1;
             cell.append(pawn);
           }
           if (new Set(c.who.map((w) => w.s)).size > 1) cell.classList.add('ludo-shared');
         }
-        if (go || ui.turn) return;
+        if (go || !ui.mine) return;
         const mine = own[0];
         ui.why(
           cell,
           !c.pieces
             ? idle
             : !mine
-              ? (seated === 2 ? '빨간 말은' : '다른 색 말은') + ' AI의 말이에요. 초록 말을 움직이세요.'
+              ? duo
+                ? (p ? '초록 말은 1P의 말이에요. 빨간' : '빨간 말은 2P의 말이에요. 초록') + ' 말을 움직이세요.'
+              : (seated === 2 ? '빨간 말은' : '다른 색 말은') + ' AI의 말이에요. 초록 말을 움직이세요.'
               : !die
                 ? '먼저 주사위를 굴리세요.'
                 : mine.n === 57
@@ -278,9 +283,11 @@ register(
         die ? '주사위 ' + die : '주사위 굴리기 전',
       );
       if (!die) {
-        if (!ui.turn)
+        if (ui.mine)
           ui.status(
-            recap.length
+            duo
+              ? seats[p] + ' 차례 · ' + (again ? '6이 나와서 한 번 더 굴려요' : recap.length ? '방금 ' + recap.at(-1) + ' · 주사위를 굴리세요' : '주사위를 굴리세요')
+            : recap.length
               ? (seated === 2 ? seats[1] + ': ' : '') + recap.join(', ') + ' · 주사위를 굴리세요'
               : again
                 ? '6이 나와서 한 번 더 굴려요'
@@ -291,7 +298,7 @@ register(
           '주사위 굴리기',
           () => {
             die = 1 + random(6);
-            if (!ui.turn) recap = [];
+            if (ui.mine) recap = [];
             rolledAt = performance.now();
             // Rattle in the cup, then the throw; a six earns a bright flourish.
             ui.sfx('shake');
@@ -308,10 +315,10 @@ register(
           (ui.turn ? seats[p] + ' · ' : '') +
             '주사위 ' +
             die +
-            (ui.turn ? '' : count ? (die === 6 ? '! 빛나는 말을 누르세요' : ' · 빛나는 말을 누르세요') : ' · 움직일 말이 없어요'),
+            (!ui.mine ? '' : count ? (die === 6 ? '! 빛나는 말을 누르세요' : ' · 빛나는 말을 누르세요') : ' · 움직일 말이 없어요'),
         );
         // The roll button's place stays taken, so the die never shifts sideways under the thumb.
-        if (count) ui.why(ui.button(tray, '말을 고르세요', null, 'primary idle'), ui.turn ? undefined : '빛나는 말이나 금색 점이 찍힌 칸을 누르세요.');
+        if (count) ui.why(ui.button(tray, '말을 고르세요', null, 'primary idle'), !ui.mine ? undefined : '빛나는 말이나 금색 점이 찍힌 칸을 누르세요.');
       }
       // The four pawn buttons are always on the table (dimmed before the roll), so rolling never
       // moves the board under the finger. They are the tap equivalent of the board pawns.
@@ -326,10 +333,10 @@ register(
           legal ? () => advance(i, dest) : null,
           'pawn-pick ' + pawnOf(p) + (legal ? ' movable' : ''),
           legal ? liking(p, n, dest) : 0,
-          (p ? who(p) + ' ' : '내 ') + (i + 1) + '번 말 · ' + now + next,
+          (p || duo ? who(p) + ' ' : '내 ') + (i + 1) + '번 말 · ' + now + next,
         );
         pick.append(element('b', 'pick-no', String(i + 1)), element('span', 'pick-way', now + next));
-        if (!legal && !ui.turn)
+        if (!legal && ui.mine)
           ui.why(
             pick,
             !die
@@ -346,7 +353,7 @@ register(
           tray,
           '차례 넘기기',
           () => {
-            if (p) recap.push((seated > 2 ? seats[p] + ' ' : '') + die + ', 움직일 말 없음');
+            if (p || duo) recap.push((seated > 2 ? seats[p] + ' ' : '') + die + ', 움직일 말 없음');
             die = 0;
             again = false;
             ui.sfx('miss', { gain: 0.45 });
@@ -355,7 +362,7 @@ register(
           },
           'primary',
         );
-        if (!ui.turn) guard(pass, rolledAt);
+        if (ui.mine) guard(pass, rolledAt);
       }
     };
   },

@@ -85,6 +85,8 @@ jobs:
           node qa/guild-mobile.cjs
           node qa/combination-mobile.cjs
           node qa/second-duo.cjs
+          node qa/second-duo-cards.cjs
+          ONLY=33,38 node qa/ww-duo-sports.cjs
           node qa/lesson-wide.cjs
           ONLY='^(ww-4|ww-16|ww-48|second-15|second-31|tichu|spice|splendor-base|catan-sea|azul|santorini|go)$' node qa/lesson-mobile.cjs
           node qa/cept-ps2-progress.cjs

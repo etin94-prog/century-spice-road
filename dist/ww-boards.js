@@ -1565,17 +1565,21 @@ register(
       hold = new Set(s.hold);
     });
     return () => {
-      const p = ui.turn;
-      ui.score('나 ' + total(sheets[0]) + '  ·  상대 ' + total(sheets[1]));
+      const p = ui.turn,
+        duo = ui.duo,
+        // The computer's turn: nothing is tapped.
+        cpu = p && !duo,
+        [me, foe] = duo ? seats : ['나', '상대'];
+      ui.score(me + ' ' + total(sheets[0]) + '  ·  ' + foe + ' ' + total(sheets[1]));
       const rolling = tumble,
         written = fresh;
       tumble = new Set();
       fresh = null;
-      if (p || !rolls) armed = -1;
+      if (cpu || !rolls) armed = -1;
       // Writing a score is final, so my first tap only arms the row; a second tap (or the
       // button under the thumb) writes it. The AI writes at once.
       const record = (i) => {
-        if (!p && armed !== i) {
+        if (!cpu && armed !== i) {
           armed = i;
           ui.sfx('tick');
           ui.buzz('tap');
@@ -1594,7 +1598,7 @@ register(
         ui.sfx('scratch');
         ui.sfx(i === 11 && v ? 'crown' : !v ? 'miss' : [8, 9, 10].includes(i) ? 'spark' : 'chime', { delay: 0.1, gain: v ? 1 : 0.8 });
         if (before < 63 && upper(sheets[p]) >= 63) ui.sfx('coins', { delay: 0.4 });
-        if (!p) ui.buzz(i === 11 && v ? 'heavy' : 'commit');
+        if (!cpu) ui.buzz(i === 11 && v ? 'heavy' : 'commit');
         ui.paint(1 - p);
         ui.fx('#score', 'bump', { delay: 100 });
         if (Object.keys(sheets[1]).length === names.length) {
@@ -1615,10 +1619,10 @@ register(
           'score-cell' + (open ? ' open' : '') + (open && !value(i) ? ' zero' : '') + (open && armed === i ? ' armed' : ''),
           rolls ? liking(i) : 0,
           n +
-            ' · 나 ' +
+            ' · ' + me + ' ' +
             (sheets[0][i] ?? (open && !p ? value(i) + '점 가능' : '미기록')) +
-            ' · 상대 ' +
-            (sheets[1][i] ?? '미기록'),
+            ' · ' + foe + ' ' +
+            (sheets[1][i] ?? (duo && open && p ? value(i) + '점 가능' : '미기록')),
         );
         const seat = (s) => {
           const recorded = sheets[s][i] !== undefined;
@@ -1641,7 +1645,7 @@ register(
         element(
           'p',
           'yacht-bonus',
-          '상단 합 ' + upper(sheets[0]) + ' / 63 · 상대 ' + upper(sheets[1]) + ' / 63 → 보너스 +35',
+          '상단 합 ' + (duo ? me + ' ' : '') + upper(sheets[0]) + ' / 63 · ' + foe + ' ' + upper(sheets[1]) + ' / 63 → 보너스 +35',
         ),
       );
       // Dice tray: five places always, so nothing moves when the first roll lands.
@@ -1656,7 +1660,7 @@ register(
         const el = ui.button(
           tray,
           dice[v - 1],
-          rolls < 3 && !p
+          rolls < 3 && !cpu
             ? () => {
                 hold.has(i) ? hold.delete(i) : hold.add(i);
                 // Setting a die aside is a selection, not a roll.
@@ -1670,7 +1674,7 @@ register(
           '주사위 ' + v + (hold.has(i) ? ' 보관 중' : ''),
         );
         if (rolling.has(i)) stagger(el, 110 + [...rolling].indexOf(i) * 45);
-        if (rolls >= 3 && !p) ui.why(el, '세 번 다 굴렸어요. 점수 칸을 골라 기록하세요.');
+        if (rolls >= 3 && !cpu) ui.why(el, '세 번 다 굴렸어요. 점수 칸을 골라 기록하세요.');
       });
       const bar = ui.row();
       bar.classList.add('roll-bar');
@@ -1679,7 +1683,7 @@ register(
           bar,
           armed >= 0 ? '다시 ' + (3 - rolls) + '회' : '굴리기 ' + (3 - rolls) + '회',
           () => {
-            if (p && rolls) hold = keep();
+            if (cpu && rolls) hold = keep();
             values = range(5).map((i) => (hold.has(i) ? values[i] : 1 + random(6)));
             rolls++;
             // The cup rattles, then the dice tumble out and knock onto the felt.
@@ -1688,7 +1692,7 @@ register(
             ui.sfx('shake', { gain: 0.8 });
             ui.seq('die', Math.min(3, tumble.size), { step: 0.07, delay: 0.3 });
             // Leave the AI's dice on the felt long enough to read.
-            if (p) ui.hold(450);
+            if (cpu) ui.hold(450);
             ui.paint();
           },
           'primary roll' + (armed >= 0 ? ' again' : ''),
@@ -1702,15 +1706,15 @@ register(
           ui.button(bar, '점수 칸을 고르세요', null, 'primary roll spent'),
           '굴리기 세 번을 다 썼어요. 점수 칸을 고르세요.',
         );
-      if (!p && !ui.ended)
+      if (!cpu && !ui.ended)
         ui.status(
           armed >= 0
             ? names[armed] + ' ' + value(armed) + '점 · 한 번 더 누르면 기록합니다'
             : !rolls
-              ? (written?.s ? seats[1] + ' ' + names[written.i] + ' ' + written.v + '점 · ' : '내 차례 · ') + '굴리기를 누르세요'
+              ? (written && (duo || written.s) ? seats[written.s] + ' ' + names[written.i] + ' ' + written.v + '점 · ' : (duo ? seats[p] + ' 차례 · ' : '내 차례 · ')) + (duo && written ? seats[p] + ' 차례 · ' : '') + '굴리기를 누르세요'
               : rolls < 3
-                ? '보관할 주사위나 점수 칸을 고르세요'
-                : '내 차례 · 점수 칸을 고르세요',
+                ? (duo ? seats[p] + ' · ' : '') + '보관할 주사위나 점수 칸을 고르세요'
+                : (duo ? seats[p] : '내') + ' 차례 · 점수 칸을 고르세요',
         );
       holdTaps(ui);
     };

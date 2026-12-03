@@ -25,7 +25,7 @@ const coach = [
 ];
 const only = process.env.ONLY && new RegExp(process.env.ONLY);
 (async () => {
-  const browser = await chromium.launch({ channel: process.env.QA_CHANNEL || "msedge" });
+  const browser = await chromium.launch(process.env.CI ? {} : { channel: process.env.QA_CHANNEL || "msedge" });
   const bad = [];
   const silent = [];
   // Play like a newcomer: press what can be pressed, then drag, until the coach says it saw it.

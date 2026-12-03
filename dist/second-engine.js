@@ -3,7 +3,7 @@ import {wallInfluence} from './second-strategy.js?v=replay-1';
 import {solved,perfect} from './second-solve.js?v=replay-1';
 import {catalog,range,pick} from './second-catalog.js?v=replay-1';
 import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js?v=replay-1';
-import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=replay-1';
+import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=duo-2';
 import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=replay-1';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;

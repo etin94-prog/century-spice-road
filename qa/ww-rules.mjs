@@ -238,7 +238,7 @@ const kings = await import('../dist/ww-kings.js');
 }
 
 // ---- 같은 기기 2인: both seats tap, no AI timer moves a stone, nothing is counted as a record.
-assert.deepEqual([...core.duoGames], [1, 2, 4, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18]);
+assert.deepEqual([...core.duoGames], [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 32, 33, 34, 35, 38]);
 for (const id of [4, 7, 10, 15]) {
   const t = await table(id, { duo: true });
   assert.equal(t.ui.duo, true);
@@ -311,7 +311,7 @@ function duoPlay(t, id, limit = 6000, pick = any) {
   }
   return taps;
 }
-for (const id of [1, 2, 6, 8, 9, 14]) {
+for (const id of [1, 2, 3, 6, 8, 9, 13, 14]) {
   const t = await table(id, { duo: true });
   assert.equal(t.ui.duo, true);
   assert.doesNotMatch(t.score(), /AI|나 /, 'game ' + id + ' names the seats: ' + t.score());
@@ -320,6 +320,14 @@ for (const id of [1, 2, 6, 8, 9, 14]) {
   assert(taps[0] > 2 && taps[1] > 2, 'game ' + id + ': both seats tapped ' + taps);
   assert.match(t.result(), /1P 승리|2P 승리|무승부/, 'game ' + id + ': ' + t.result());
   assert.equal(core.readStats(id, 'normal').games, 0, 'game ' + id + ': no record against the AI');
+}
+// Chinese checkers: two seats whatever 인원 was, each moving its own marbles.
+{
+  const t = await table(12, { duo: true, opts: { 'star-seats': 6 } });
+  const taps = duoPlay(t, 12, 200);
+  assert(taps[0] > 20 && taps[1] > 20, 'game 12: both seats tapped ' + taps);
+  assert.match(t.score(), /1P.*2P/);
+  assert.doesNotMatch(t.score(), /AI/);
 }
 // The second seat picks a piece and then a spot, like the first: checkers, morris, hare.
 {
@@ -681,8 +689,8 @@ for (const n of [7, 9, 11]) {
 {
   const rows = (id) => core.optionRows(core.games.get(id)).map((r) => r.key + '=' + r.value);
   storage.clear();
-  assert.deepEqual(rows(13), ['ludo-seats=2']);
-  assert.deepEqual(rows(12), ['star-seats=3']);
+  assert.deepEqual(rows(13), ['ludo-seats=2', 'duo:13=false']);
+  assert.deepEqual(rows(12), ['star-seats=3', 'duo:12=false']);
   assert.deepEqual(rows(19), ['hana-months=3']);
   assert.deepEqual(rows(10), ['gomoku-first=0', 'gomoku-renju=false', 'duo:10=false']);
   assert.deepEqual(rows(14), ['bg-match=1', 'duo:14=false']);
@@ -690,10 +698,13 @@ for (const n of [7, 9, 11]) {
   assert.deepEqual(rows(16), ['duo:16=false']);
   core.writeOption('ludo-seats', 4);
   core.writeOption('star-seats', 5);
-  assert.deepEqual(rows(13), ['ludo-seats=4']);
-  assert.deepEqual(rows(12), ['star-seats=3'], 'a value that is not offered falls back');
+  assert.deepEqual(rows(13), ['ludo-seats=4', 'duo:13=false']);
+  assert.deepEqual(rows(12), ['star-seats=3', 'duo:12=false'], 'a value that is not offered falls back');
   core.setDuo(13, true);
-  assert.equal(core.getDuo(13), false, 'only the listed games can be duo');
+  assert.deepEqual(rows(13), ['duo:13=true'], 'two people at one device always sit two');
+  core.setDuo(13, false);
+  core.setDuo(11, true);
+  assert.equal(core.getDuo(11), false, 'only the listed games can be duo');
   assert.equal(core.seats.length, 6);
 }
 console.log('ww-rules: ok');

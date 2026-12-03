@@ -154,7 +154,7 @@ export function writeOption(key, value) {
 }
 // 같은 기기 2인: the two-seat board games where the second seat can be a person at the same
 // device instead of the computer. The table then takes taps on both turns and asks no AI.
-export const duoGames = new Set([1, 2, 4, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18]);
+export const duoGames = new Set([1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 32, 33, 34, 35, 38]);
 export const getDuo = (id) => duoGames.has(id) && readOption('duo:' + id, false, [true, false]);
 export function setDuo(id, on) {
   if (duoGames.has(id)) writeOption('duo:' + id, !!on);
@@ -162,7 +162,8 @@ export function setDuo(id, on) {
 // What the 규칙 dialog offers besides the difficulty: the game's own rows (register's
 // feel.options: [{ key, label, list: [[value, text], ...], fallback }]) and the opponent row.
 export function optionRows(def) {
-  const rows = (def.feel?.options || []).map((o) => ({ ...o, value: readOption(o.key, o.fallback, o.list.map(([v]) => v)) }));
+  // Two people at one device always sit two to the table.
+  const rows = (def.feel?.options || []).filter((o) => !(getDuo(def.id) && /-seats$/.test(o.key))).map((o) => ({ ...o, value: readOption(o.key, o.fallback, o.list.map(([v]) => v)) }));
   if (duoGames.has(def.id))
     rows.push({ key: 'duo:' + def.id, label: '상대', list: [[false, 'AI'], [true, '같은 기기 2인']], fallback: false, value: getDuo(def.id) });
   return rows;

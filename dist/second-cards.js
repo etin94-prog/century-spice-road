@@ -98,7 +98,7 @@ export function playCards(s,m){
  delta=v===0?-1:fold?1+opened:Math.sign(me-them)*((v===2?3:2)+opened);detail=v===0?(opened?'상대 선베팅 · ':'')+'내 포기':fold?'상대 포기':(opened?'상대 선베팅 · ':'')+me+' 대 '+them;
  }else if(id===6){const best=operations(b,s.common,s.target);const ai=rnd(s)<accuracy(s)?best[0][0]:pick(ops,()=>rnd(s));const mine=calc(a,ops[v],s.common),theirs=calc(b,ai,s.common);delta=Math.sign(Math.abs(theirs-s.target)-Math.abs(mine-s.target))*2;detail=mine+' 대 '+theirs+' · 목표 '+s.target;
  }else if(id===7){const own=Math.sign(a-b)*(v?-1:1),cpu=Math.sign(b-a)*(s.cpuLow?-1:1);delta=Math.sign(own-cpu)*2;detail='합계 '+(a+s.common)+' 대 '+(b+s.common)+' · 상대 선언 '+(s.cpuLow?'낮다':'높다');
- }else {if(v===1)s.cards[0]=a=card(s);if(v===2)s.cards[2]=c=card(s);if(b!==d&&rnd(s)<accuracy(s)){if(b<d)s.cards[1]=b=card(s);else s.cards[3]=d=card(s);}delta=Math.sign(bestPair([a,c])-bestPair([b,d]))*2;detail='나 '+a+'·'+c+' / 상대 '+b+'·'+d;}
+ }else {if(v===1)s.cards[0]=a=card(s);if(v===2)s.cards[2]=c=card(s);if(s.rival!==undefined){if(s.rival===1)s.cards[1]=b=card(s);if(s.rival===2)s.cards[3]=d=card(s);}else if(b!==d&&rnd(s)<accuracy(s)){if(b<d)s.cards[1]=b=card(s);else s.cards[3]=d=card(s);}delta=Math.sign(bestPair([a,c])-bestPair([b,d]))*2;detail='나 '+a+'·'+c+' / 상대 '+b+'·'+d;}
  s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;
  }
  s.phase='reveal';

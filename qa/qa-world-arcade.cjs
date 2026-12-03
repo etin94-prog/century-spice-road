@@ -29,7 +29,10 @@ const ids = process.argv.slice(2).length
         queued = queued.filter((q) => q.id !== id);
       };
       window.advanceFrames = (n) => {
-        while (n-- && queued.length) {
+        while (n--) {
+          // a resting table (game.quiet) is woken the way a finger wakes it
+          if (!queued.length) window.dispatchEvent(new Event('pointermove'));
+          if (!queued.length) break;
           const batch = queued;
           queued = [];
           now += 1000 / 60;

@@ -297,7 +297,7 @@ async function real(browser) {
   await page.goto(base + 'world-table.html?game=4');
   await page.waitForFunction(() => document.querySelector('#surface')?.childElementCount > 0, null, { timeout: 20000 });
   await page.locator('#guide').tap();
-  assert.equal(await page.locator('#dialog .ww-level button').count(), 4);
+  assert.equal(await page.locator('#dialog .ww-level button').count(), 6);
   assert.match(await page.locator('#dialog .ww-stats').innerText(), /아직 기록이 없어요/);
   assert((await page.locator('#dialog p').innerText()).length >= 15, 'the rules stay the one paragraph');
   await page.locator('#dialog button[value=close]').tap();

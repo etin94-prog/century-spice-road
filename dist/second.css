@@ -194,3 +194,6 @@ header button,header a{flex:none}
 @media(prefers-reduced-motion:reduce){.bet-rail .bet-chip,.cards .playing.lifted{transition:none}}
 .ring.r5{background:#6d5a8c}
 .board.g45 .cell.box1{filter:brightness(.92)}.board.g45 .cell.box1.fixed{filter:brightness(.79)}
+#surface.curtain{display:grid;place-content:center;justify-items:center;gap:10px;min-height:180px;text-align:center}
+#surface.curtain b{font-size:2.6rem;line-height:1}
+#surface.curtain p{margin:0}
