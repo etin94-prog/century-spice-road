@@ -485,3 +485,6 @@ body.trayOpen #bank button:not(.nopick):active{transform:translateY(1px) scale(.
 #stage .stageHint{font-size:12px;opacity:.68;color:#e9dcb8}
 @media(max-height:500px){#stage{gap:6px;padding-block:6px}#stage .stageActions button,#stage .itemActions button{min-height:40px;font-size:15px}#stage .stageTitle{font-size:15px}#stage .stageHint{font-size:11px}}
 @media(prefers-reduced-motion:reduce){#stage .flip{transition:none}}
+
+.directChip{display:grid;place-items:center;z-index:25}
+.directChip>.gem{display:grid;place-items:center;width:100%;height:100%;min-height:14px;padding:0;border-radius:50%;box-shadow:0 2px 4px #0009}

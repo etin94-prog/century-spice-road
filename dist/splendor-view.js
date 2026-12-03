@@ -225,7 +225,7 @@ function render(){
   }
   document.body.classList.toggle('orient',g.mode==='orient');
   document.querySelector('.objectives').setAttribute('aria-label',g.cities?'도시 승리 조건':'귀족 방문 조건');
-  el('bank').innerHTML=g.bank.map((v,i)=>'<button data-bank="'+i+'" style="--n:'+Math.min(v,7)+'" aria-label="'+gemNames[i]+' '+v+'개">'+gem(i,v)+'</button>').join('');
+  el('bank').innerHTML=g.bank.map((v,i)=>'<button data-bank="'+i+'" style="--n:'+Math.min(v,7)+'" aria-label="'+gemNames[i]+' '+v+'개'+(i===5?' · 덱에서 카드 예약':'')+'">'+gem(i,v)+'</button>').join('');
   const pass=el('passTurn');
   pass.hidden=!(g.mode&&myTurn()&&canGuildPass(g));
   pass.onclick=()=>prepare({kind:'take',i:0,take:[]});
@@ -234,7 +234,17 @@ function render(){
   if(!online)el('save').textContent=saveStatus;
   bind('card',id=>cardMenu(id,false));bind('patron',patronMenu);
   document.querySelectorAll('#patrons [data-patron]').forEach(t=>t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click();}});bind('seat',inventory);bind('deck',t=>{if(!myTurn())refuse(turnNote());else if(!g.decks[t].length)refuse('덱이 비었습니다.');else prepare({kind:'blind',i:t});});
-  bind('bank',i=>{if(!myTurn()){refuse(turnNote());return;}if(taking&&trayOpen()){if(takeMenu.can?.(i)){takeMenu([...taking,i]);dropChip(i);}else refuse(i>4?'황금은 예약할 때만 받습니다.':'그 보석은 더 고를 수 없습니다.');return;}takeMenu(i<5&&g.bank[i]?[i]:[]);if(i<5&&g.bank[i])dropChip(i);});
+  bind('bank',i=>{
+    if(!myTurn()){refuse(turnNote());return;}
+    if(i===5){goldMenu();return;}
+    if(taking&&trayOpen()){
+      if(takeMenu.can?.(i)){takeMenu([...taking,i]);buzz(7);}
+      else refuse('그 보석은 더 고를 수 없습니다.');
+      return;
+    }
+    if(g.bank[i]){takeMenu([i]);buzz(7);}
+    else refuse('은행에 남은 보석이 없습니다.');
+  });
 }
 function inventory(i){
   const p=g.players[i];modal(name(i)+' · '+score(p)+'점','<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p><p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div><h2>예약 '+p.held.length+'장</h2>'+(i===mySeat()?'<div class="cards">'+p.held.map(id=>card(id,'held')).join('')+'</div>':''));
@@ -276,16 +286,22 @@ function takeMenu(selected){
   tray('보석 가져오기','<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
     '<button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button><button id="trayClose" aria-label="닫기">×</button></div><p class="gemHint">'+hint+'</p>',true);
   taking=selected;
-  document.querySelectorAll('#bank [data-bank]').forEach(b=>{const i=Number(b.dataset.bank);b.classList.toggle('nopick',!takeMenu.can(i));b.classList.toggle('picked',selected.includes(i));});
+  document.querySelectorAll('#bank [data-bank]').forEach(b=>{const i=Number(b.dataset.bank);b.classList.toggle('nopick',i<5&&!takeMenu.can(i));b.classList.toggle('picked',selected.includes(i));});
   bind('unpick',k=>takeMenu(selected.filter((_,j)=>j!==k)));
   el('take').onclick=()=>prepare({kind:'take',i:0,take:complete});
 }
-// The chip lifts off the bank and lands in its slot.
-function dropChip(i){
-  const from=document.querySelector('[data-bank="'+i+'"]'),slots=document.querySelectorAll('#gemTray [data-unpick]'),to=slots[slots.length-1];
-  buzz(7);if(!from||!to||calm())return;
-  const a=from.getBoundingClientRect(),b=to.getBoundingClientRect();
-  to.animate([{transform:'translate('+(a.left+a.width/2-b.left-b.width/2)+'px,'+(a.top+a.height/2-b.top-b.height/2)+'px) scale(1.25)'},{transform:'translateY(-3px) scale(1.08)',offset:.8},{transform:'none'}],{duration:230,easing:'cubic-bezier(.25,.8,.3,1)'});
+// Gold is an entry point to the existing private reservation action.
+function goldMenu(){
+  if(g.players[mySeat()].held.length>=3){refuse('예약은 3장까지입니다.');return;}
+  const tiers=g.decks.map((deck,i)=>({i,count:deck.length})).filter(deck=>deck.count);
+  if(!tiers.length){refuse('예약할 카드가 덱에 남아 있지 않습니다.');return;}
+  const reward=g.bank[5]?'덱 맨 위 카드와 황금 1개를 받습니다.':'은행의 황금이 소진되었습니다. 카드는 예약할 수 있습니다.';
+  closeTray();
+  tray('덱에서 카드 예약','<p class="gemHint">'+reward+'</p><div class="choices">'+tiers.map(({i,count})=>{
+    const label=(i>=3?'동방 ':'')+(i%3+1)+'단계';
+    return '<button data-reserve-deck="'+i+'">'+label+' · '+count+'장</button>';
+  }).join('')+'</div>');
+  bind('reserve-deck',i=>prepare({kind:'blind',i}));
 }
 // Say why a tap did nothing instead of failing silently; the line returns to the turn status.
 function turnNote(){return g.over?'대국이 끝났습니다.':'지금은 '+name(g.turn)+' 차례입니다.';}
@@ -329,16 +345,16 @@ function prepare(a){
 function captureMove(actor,a,animate){
   if(!animate)return null;
   const lift=launch&&launch.id===a.i&&a.kind!=='take'&&a.kind!=='blind'?launch:null;launch=null;
-  const selector=a.kind==='take'?'[data-bank="'+a.take[0]+'"]':a.kind==='blind'?'[data-deck="'+a.i+'"]':a.kind==='held'?'[data-seat="'+actor+'"]':'[data-card="'+a.i+'"]';
-  const node=document.querySelector(selector);if(!node)return null;
   const before=g.players[actor].tokens.slice();
-  let face=node.cloneNode(true);
+  const selector=a.kind==='blind'?'[data-deck="'+a.i+'"]':a.kind==='held'?'[data-seat="'+actor+'"]':'[data-card="'+a.i+'"]';
+  const node=a.kind==='take'?null:document.querySelector(selector);
+  let face=node?.cloneNode(true);
   if(a.kind==='held'){
     const container=document.createElement('div');container.innerHTML=card(a.i,'played');
     face=container.firstElementChild;
   }
-  if(a.kind==='take')face.innerHTML=a.take.map(i=>gem(i)).join('');
-  return {rect:lift?lift.rect:node.getBoundingClientRect(),node:face,before,lift};
+  if(a.kind==='blind')face?.querySelector('small')?.remove();
+  return {rect:lift?lift.rect:node?.getBoundingClientRect(),node:face,before,lift};
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
@@ -349,6 +365,39 @@ function finish(){
   flightActor=null;render();
   if(pendingVisit){const v=pendingVisit;pendingVisit=null;if(!calm()&&!online?.pending){visitStage(v);return;}}
   if(g.over)results();else schedule();
+}
+function moveChips(actor, before){
+  let arrived=0;
+  g.players[actor].tokens.forEach((count,i)=>{
+    const delta=count-before[i];
+    if(!delta)return;
+    const bank=document.querySelector('#bank [data-bank="'+i+'"] .gem');
+    const wallet=document.querySelector('#seats [data-seat="'+actor+'"] .wallet .g'+i);
+    if(!bank||!wallet)return;
+    const [from,to]=delta>0?[bank,wallet]:[wallet,bank];
+    const first=from.getBoundingClientRect(),last=to.getBoundingClientRect();
+    if(!first.width||!last.width)return;
+    const width=Math.min(first.width,last.width),height=Math.min(first.height,last.height);
+    const x=first.left+(first.width-width)/2,y=first.top+(first.height-height)/2;
+    const dx=last.left+(last.width-width)/2-x,dy=last.top+(last.height-height)/2-y;
+    for(let j=0;j<Math.abs(delta);j++){
+      const token=document.createElement('span');
+      token.className='flying directChip';
+      token.setAttribute('aria-hidden','true');
+      token.innerHTML=gem(i);
+      Object.assign(token.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
+      document.body.append(token);movingTokens.add(token);
+      const duration=pace(440),delay=arrived++*pace(48);
+      const flight=token.animate([
+        {transform:'translate(0,0) scale(1)',opacity:0},
+        {transform:'translate('+dx*.14+'px,'+dy*.14+'px) scale(1.22)',opacity:1,offset:.17},
+        {transform:'translate('+dx+'px,'+dy+'px) scale(.9)',opacity:1,offset:.93},
+        {transform:'translate('+dx+'px,'+dy+'px) scale(1)',opacity:0},
+      ],{duration,delay,fill:'backwards',easing:'cubic-bezier(.22,.7,.28,1)'});
+      flight.finished.then(()=>{token.remove();movingTokens.delete(token);},()=>{});
+    }
+  });
+  return arrived?pace(480)+Math.max(0,arrived-1)*pace(48):0;
 }
 function advance(a,remote=false,sub=false){
   const actor=g.turn,motion=captureMove(actor,a,true);
@@ -368,6 +417,13 @@ function advance(a,remote=false,sub=false){
   const sound=a.kind==='take'?'gem':['reserve','blind'].includes(a.kind)?'buy':'play';
   clearTimeout(contactTimer);save();render();
   if(!motion||matchMedia('(prefers-reduced-motion:reduce)').matches){actionSound(sound);finish();return;}
+  const chipDuration=moveChips(actor,motion.before);
+  if(!motion.node||!motion.rect){
+    actionSound(sound);
+    if(chipDuration)flightTimer=setTimeout(finish,chipDuration);
+    else finish();
+    return;
+  }
   const dest=document.querySelector('[data-seat="'+actor+'"]').getBoundingClientRect();
   const r=motion.rect,f=motion.node;flight=f;f.classList.add('flying');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
   const duration=pace(2900);
@@ -382,18 +438,7 @@ function advance(a,remote=false,sub=false){
   const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
   f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:.3}],{duration,fill:'forwards'});
   }
-  motion.before.forEach((count,i)=>{
-    const delta=g.players[actor].tokens[i]-count;if(!delta)return;
-    const bank=document.querySelector('[data-bank="'+i+'"]').getBoundingClientRect();
-    const start=delta>0?bank:dest,end=delta>0?dest:bank;
-    const token=document.createElement('span');token.className='flying';token.innerHTML=gem(i,(delta>0?'+':'−')+Math.abs(delta));
-    const x=start.left+start.width/2,y=start.top+start.height/2;
-    Object.assign(token.style,{left:x+'px',top:y+'px',zIndex:'6'});document.body.append(token);movingTokens.add(token);
-    token.animate([{opacity:0,transform:'translate(0,0)'},{opacity:1,transform:'translate(0,0)',offset:.26},
-      {opacity:1,transform:'translate('+(innerWidth/2+(i-2.5)*26-x)+'px,'+(innerHeight/2+18-y)+'px)',offset:.62},
-      {opacity:0,transform:'translate('+(end.left+end.width/2-x)+'px,'+(end.top+end.height/2-y)+'px)'}],{duration,fill:'forwards'});
-  });
-  flightTimer=setTimeout(finish,duration);
+  flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopImmediatePropagation();finish();}},true);
 function results(){soundAtResults(g);modal('최종 순위',rankings(g).map(r=>'<p class="ranking"><b>'+r.rank+'위 · '+name(r.i)+' · '+r.points+'점</b>　'+(r.city?'도시 획득 · ':'')+'개발 카드 '+r.cards+'장</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?createOnline:setup;}
