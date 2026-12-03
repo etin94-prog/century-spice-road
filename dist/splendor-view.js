@@ -8,6 +8,7 @@ const chips=vs=>vs.map((v,i)=>v?gem(i,v):'').join(' ');
 let g=newGame(),timer,flightActor=null,flight=null,flightTimer;
 const movingTokens=new Set();
 function modal(title,body,withMarket=false){
+  if(ceremony)stopCeremony();
   if(withMarket){tray(title,body);return;}
   if(!online)stopAI();
   closeTray();
@@ -466,7 +467,119 @@ function advance(a,remote=false,sub=false){
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopImmediatePropagation();finish();}},true);
-function results(){soundAtResults(g);modal('최종 순위',rankings(g).map(r=>'<p class="ranking"><b>'+r.rank+'위 · '+name(r.i)+' · '+r.points+'점</b>　'+(r.city?'도시 획득 · ':'')+'개발 카드 '+r.cards+'장</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?createOnline:setup;}
+// The result score uses the same volume controls as the table.
+let ceremony=null;
+function stopCeremony(){
+  if(!ceremony)return;
+  clearInterval(ceremony.timer);
+  const {music,fx}=ceremony;
+  ceremony=null;
+  if(music){
+    for(const bus of [music,fx])bus.gain.setTargetAtTime(0,audioEngine.currentTime,.04);
+    setTimeout(()=>{music.disconnect();fx.disconnect();},250);
+  }
+  resultMusicActive=false;
+  backgroundMusic?.setEnabled(preferences.music>0);
+}
+function playCeremony(){
+  if(!ceremony||!audioEngine||ceremony.music||document.hidden)return;
+  const music=audioEngine.createGain(),fx=audioEngine.createGain();
+  music.connect(musicBus);
+  fx.connect(soundBus);
+  Object.assign(ceremony,{music,fx});
+  backgroundMusic.setEnabled(false);
+  const t=audioEngine.currentTime+.04;
+  if(ceremony.fanfare){
+    // Rising D-major fanfare with a low drum and bright bell overtones.
+    [50,57,62,66,69,74].forEach((pitch,i)=>{
+      const at=t+i*.14;
+      note(fx,pitch,at,1.6,.23);
+      note(fx,pitch+12,at,1.8,.10,'sine');
+    });
+    note(fx,38,t,.55,.38,'sine');
+    note(fx,38,t+.7,1.9,.35,'sine');
+    note(fx,93,t+.72,2.4,.08,'sine');
+    endingCues.delete(g);
+  }
+  // Eight bars in triple time. Schedule against the audio clock so a hidden tab
+  // can resume the same phrase without accumulating timer drift.
+  const chords=[[50,57,66,69],[45,57,64,73],[47,54,62,71],[43,55,62,67],
+    [50,57,66,69],[43,55,62,71],[45,57,64,73],[50,57,66,74]];
+  const beat=.82;
+  let bar=0,next=t+(ceremony.fanfare?1.05:0);
+  function queueMusic(){
+    const now=audioEngine.currentTime;
+    if(next<now)next=now+.03;
+    while(next<now+1){
+      const [bass,low,mid,high]=chords[bar++%chords.length];
+      note(music,bass,next,3.5,.26,'sine');
+      note(music,high,next+.06,3.6,.15,'sine');
+      [low,mid,high,mid,low,mid].forEach((pitch,i)=>note(music,pitch,next+i*beat/2,1.5,.12));
+      next+=beat*3;
+    }
+  }
+  queueMusic();
+  ceremony.timer=setInterval(queueMusic,300);
+}
+function syncCeremony(){
+  if(!el('modal').open||!el('body').querySelector('.finalStandings'))stopCeremony();
+  else playCeremony();
+}
+el('modal').addEventListener('close',syncCeremony);
+document.addEventListener('click',syncCeremony,true);
+document.addEventListener('visibilitychange',syncCeremony);
+
+function victorySparkles(){
+  const colors=['#ffe6a0','#dca54e','#fff6db','#68c6b1','#89bdea'];
+  return Array.from({length:36},(_,i)=>{
+    const side=i%2?'left':'right';
+    const position=(i*13)%34;
+    const delay=(i*71)%610;
+    return '<i aria-hidden="true" style="'+side+':'+position+'%;color:'+colors[i%colors.length]+';animation-delay:'+delay+'ms"></i>';
+  }).join('');
+}
+function finalDeck(row){
+  const p=g.players[row.i];
+  const cards=p.cards.map(id=>catalog[id]).sort((a,b)=>b.vp-a.vp||a.color-b.color);
+  const development=sum(cards.map(c=>c.vp));
+  const nobles=p.nobles.length*3;
+  const posts=g.mode==='posts'?'<span>교역소 <b>'+guildPoints(p)+'점</b></span>':'';
+  const collection=cards.map(c=>{
+    const label=(c.tier+1)+'단계 · '+(c.ability?specialText[c.ability]:gemNames[c.color])+' · '+c.vp+'점';
+    return '<li title="'+label+'"><img src="art/guild/'+c.id+'.webp" alt="'+label+'">'+
+      (c.color>=0?gem(c.color):'')+'<b aria-hidden="true">'+c.vp+'점</b></li>';
+  }).join('');
+  return '<section class="ranking podium'+row.rank+'" id="finalSeat'+row.i+'">'+
+    '<h3><span>'+row.rank+'위</span> '+name(row.i)+(row.city?' · 도시 획득':'')+'<strong>'+row.points+'점</strong></h3>'+
+    '<div class="scoreParts"><span>개발 '+cards.length+'장 <b>'+development+'점</b></span>'+
+    '<span>귀족 '+p.nobles.length+'명 <b>'+nobles+'점</b></span>'+posts+'</div>'+
+    (collection?'<ol class="finalDeck" aria-label="점수순 개발 카드">'+collection+'</ol>':'<p>구매한 개발 카드가 없습니다.</p>')+'</section>';
+}
+function results(){
+  const rows=rankings(g),winners=rows.filter(r=>r.rank===1);
+  const names=winners.map(r=>name(r.i)).join(' · ');
+  const links=rows.map(r=>'<button data-final-seat="'+r.i+'">'+r.rank+'위 '+name(r.i)+' <b>'+r.points+'점</b></button>').join('');
+  modal('최종 순위','<div class="finalStandings">'+
+    '<header class="laureate">'+victorySparkles()+'<span aria-hidden="true">♛</span><h2>'+names+(winners.length>1?' 공동 우승':' 우승')+'</h2>'+
+    '<p>'+winners[0].points+'점 · '+g.round+'라운드</p></header>'+
+    '<nav aria-label="순위별 덱 보기">'+links+'</nav>'+
+    '<div class="finalPlayers">'+rows.map(finalDeck).join('')+'</div>'+
+    '<footer><button class="primary" id="again">새 대국</button></footer></div>');
+  el('modal').scrollTop=el('body').scrollTop=0;
+  bind('final-seat',i=>{
+    const panel=el('finalSeat'+i);
+    panel.scrollIntoView({block:'start'});
+    panel.tabIndex=-1;
+    panel.focus({preventScroll:true});
+  });
+  el('again').onclick=online?createOnline:setup;
+  if(!ceremony){
+    resultMusicActive=true;
+    backgroundMusic?.setEnabled(false);
+    ceremony={fanfare:endingCues.has(g)};
+    playCeremony();
+  }
+}
 function setup(preferredMode){
   if(online){roomMenu();return;}
   let mode=guildModes.includes(preferredMode)?preferredMode:(g.mode||'base'),count=g.players.length;const roles=[1,2,3].map(i=>g.players[i]?.level||'Medium');

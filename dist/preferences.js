@@ -9,6 +9,7 @@ try{
 const pace=ms=>ms/preferences.speed;
 const splendorSound=document.documentElement.dataset.table==='splendor';
 let audioEngine,musicBus,soundBus,backgroundMusic;
+let resultMusicActive=false;
 function mixAudio(){
   if(!audioEngine)return;
   musicBus.gain.setTargetAtTime(preferences.music/100,audioEngine.currentTime,.025);
@@ -33,7 +34,7 @@ function unlockAudio(){
     mixAudio();
   }
   if(audioEngine.state!=='running')audioEngine.resume().catch(()=>{});
-  backgroundMusic.setEnabled(preferences.music>0);
+  backgroundMusic.setEnabled(preferences.music>0&&!resultMusicActive);
 }
 document.addEventListener('click',unlockAudio,true);
 document.addEventListener('visibilitychange',()=>{
@@ -85,7 +86,7 @@ function openPreferences(){
     preferences[key]=Number(e.target.value);
     try{localStorage.setItem(preferenceKey,JSON.stringify(preferences));}catch{}
     if(key!=='speed'){el(key+'Value').value=preferences[key]+'%';mixAudio();}
-    if(key==='music')backgroundMusic?.setEnabled(preferences.music>0);
+    if(key==='music')backgroundMusic?.setEnabled(preferences.music>0&&!resultMusicActive);
   };
   el('sound').onchange=()=>actionSound('play');
   const preview=document.createElement('div');preview.className='choices';
