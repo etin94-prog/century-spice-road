@@ -44,6 +44,8 @@ jobs:
           node qa/cept-ps2-story-values.cjs
           node qa/cept-ko-names.cjs
           node qa/cept-battle-verdicts.cjs
+          node qa/cept-chains.cjs
+          node qa/cept-card-matrix.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -98,6 +100,7 @@ jobs:
           node qa/cept-perf-panel.cjs > "$RUNNER_TEMP/cept-perf-panel.log" 2>&1 || { cat "$RUNNER_TEMP/cept-perf-panel.log"; echo "::error title=cept-perf-panel::$(tail -c 1200 "$RUNNER_TEMP/cept-perf-panel.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-hub.cjs > "$RUNNER_TEMP/cept-new-hub.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-hub.log"; echo "::error title=cept-new-hub::$(tail -c 1200 "$RUNNER_TEMP/cept-new-hub.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-touch.cjs > "$RUNNER_TEMP/cept-new-touch.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-touch.log"; echo "::error title=cept-new-touch::$(tail -c 1200 "$RUNNER_TEMP/cept-new-touch.log" | tr '\n' ' ')"; exit 1; }
+          node qa/cept-new-guide.cjs > "$RUNNER_TEMP/cept-new-guide.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-guide.log"; echo "::error title=cept-new-guide::$(tail -c 1200 "$RUNNER_TEMP/cept-new-guide.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-progress.cjs > "$RUNNER_TEMP/cept-new-progress.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-progress.log"; echo "::error title=cept-new-progress::$(tail -c 1200 "$RUNNER_TEMP/cept-new-progress.log" | tr '\n' ' ')"; exit 1; }
           node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-wide.log" 2>&1 || echo "::warning title=Browser simulation (wide)::$(tail -c 1200 "$RUNNER_TEMP/sim-wide.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-wide.log"
@@ -105,6 +108,8 @@ jobs:
           head -c 3000 "$RUNNER_TEMP/sim-tall.log"
           node qa/cept-room.cjs --recover-only
           "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs && node qa/salon-room.cjs && node qa/salon-set-race.cjs'
+      - name: Stamp Culdcept scripts with this version
+        run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -53,7 +53,7 @@ function save(){
     }catch{$('notice').textContent='저장 공간을 사용할 수 없어 이번 대국은 현재 창에서만 진행됩니다.';}
   }
 }
-try{const raw=localStorage.getItem(storage);if(raw){const v=JSON.parse(raw);if(v.version===1&&[2,3,4].includes(v.players.length)&&C.board(v)?.types.length===v.tiles.length&&(v.phase==='over'||C.choices(v).length))s=v;else throw Error();}}catch{$('notice').textContent='저장한 대국을 읽을 수 없습니다.';}
+try{const raw=localStorage.getItem(storage);if(raw){const v=JSON.parse(raw);if(v.version===1&&[2,3,4].includes(v.players.length)&&C.board(v)?.types.length===v.tiles.length&&(v.phase==='over'||C.choices(v).length)&&(!v.newVoyage||typeof NewWorld!=='undefined'&&NewWorld.sound(v)))s=v;else throw Error();}}catch{$('notice').textContent='저장한 대국을 읽을 수 없습니다.';}
 function seats(){
   const count=+$('count').value,humans=$('humans'),prior=+humans.value||1;
   humans.replaceChildren();
@@ -159,6 +159,12 @@ function setActionMenu(open){
 actionToggle.onclick=()=>setActionMenu(actionToggle.getAttribute('aria-expanded')!=='true');
 function lobby(){
   cancelMapEffect();stopWalk();
+  // Leaving a table ends what was still being shown on it. (The page's first lobby has no table yet.)
+  if(!$('game').hidden){
+    clearReading();cancelSpin?.();
+    for(const node of document.querySelectorAll('.draw-show,.match-intro,.turn-cue'))node.remove();
+    document.querySelector('.battle-stage')?.battleFx?.stop();
+  }
   if(room){location.assign(location.pathname+(C.edition==='ps2'?'':'?edition='+C.edition));return;}
   clearTimeout(timer);$('lobby').hidden=false;$('game').hidden=true;keepAwake();$('setup').hidden=true;setMatchChrome(false);
   $('resume').hidden=!s;$('resume').textContent=s?.phase==='over'?'저장한 대국 결과':'저장한 대국 계속';
@@ -174,6 +180,7 @@ function enter(){
   }
   seenActionSound=s.actionSound?.sequence||0;cancelMapEffect();seenMapEffect=s.mapEffect?.sequence||0;stopWalk();
   seenMove=s.lastMove?.sequence||0;pending=handoff();focusCard=inspect=-1;
+  if(typeof CepterBattleFx!=='undefined')CepterBattleFx.preload();
   $('lobby').hidden=true;$('game').hidden=false;keepAwake();$('setup').hidden=false;setMatchChrome(true);
   if(!room&&!pending&&C.armClock(s))save();
   render();resetScroll();
@@ -211,7 +218,7 @@ function applyCepterName(game){
 // Rules can be kept under a name and brought back, as the original keeps rule presets (checklist CHK-019).
 const rulePresetKey='cept-rule-presets-v1'+(C.edition==='ps2'?'':'-'+C.edition);
 const ruleFields=['count','humans','target','mapChoice','alliance','roundLimit','inputLimit','suddenDeath','tierChoice','aiChoice'];
-function rulePresets(){try{const list=JSON.parse(localStorage.getItem(rulePresetKey)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+function rulePresets(){try{const list=JSON.parse(localStorage.getItem(rulePresetKey)||'[]');return Array.isArray(list)?list.filter(item=>item&&typeof item==='object'&&typeof item.name==='string'):[];}catch{return [];}}
 function paintRulePresets(){
   const box=$('rulePresets');if(!box)return;
   const list=rulePresets(),pick=el('select');pick.id='rulePresetChoice';pick.setAttribute('aria-label','저장한 규칙');
@@ -284,7 +291,7 @@ function localAction(a,timedOut){
   const before=C.actor(s),reading=C.isComputer(s,before)?s.players.find(p=>!p.ai):null,card=reading?.hand[focusCard];
   lastActor=before;
   const track=s.newVoyage&&!s.battle,started=track?performance.now():0;
-  if(!(timedOut?C.expire(s):C.play(s,a)))return;
+  if(!(timedOut?C.expire(s):C.play(s,a)))return false;
   if(track&&s.battle){window.ceptBattleTiming?.begin(s,started);window.ceptBattleTiming?.mark('rulesReady');}
   if(timedOut)document.querySelector('#turnPicker[open]')?.close();
   pending=before!==C.actor(s)&&handoff();inspect=-1;
@@ -292,6 +299,50 @@ function localAction(a,timedOut){
   if(pending)delete s.deadlineAt;
   if(pending||card==null||reading.hand[focusCard]!==card)focusCard=-1;
   save();render();
+  return true;
+}
+// A computer's move. A choice that cannot be made or is refused gives way to a plain legal one, so the table goes on.
+function computerMove(){
+  if(document.hidden){document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('game').hidden)render();},{once:true});return;}
+  const game=s;let choice=null;
+  try{choice=C.ai(s);}catch(error){reportFault(error);}
+  if(choice&&localAction(choice,false)!==false||s!==game)return;
+  const plain=['roll','bare','pass','pay','leaveShop','leaveTemple','leaveFortune','continue','fizzle','towerCancel','switchKeep','leaveGem','circleSkip','endTurn'];
+  const legal=C.choices(s),order=a=>{const k=plain.indexOf(a[0]);return k<0?plain.length:k;};
+  for(const a of legal.slice().sort((x,y)=>order(x)-order(y)))if(localAction(a,false)!==false)return;
+  showFault();
+}
+function reportFault(error){console.error(error);if(typeof reportError==='function')reportError(error);}
+// Something went wrong while the table was being drawn: the match itself is kept, and the player is told what to do.
+function showFault(){
+  if(document.querySelector('.match-fault'))return;
+  const box=el('div',null,'match-fault');box.setAttribute('role','alert');
+  box.append(el('p','화면을 그리는 중 문제가 생겼습니다. 대국은 저장되어 있습니다.'),
+    btn('다시 그리기',()=>{box.remove();faults=0;cancelMapEffect();stopWalk();$('game').inert=false;render();},'primary'),
+    btn('새로 열기',()=>{if(s?.newVoyage&&!room)location.assign(location.pathname+'?mode=new&edition='+encodeURIComponent(C.edition)+'&resume=1');else location.reload();}));
+  document.body.append(box);
+}
+let faults=0;
+// Where the keyboard stood, so a redraw that replaces the control does not send it back to the top of the page.
+let keyboardAt=null;
+const placeName=node=>{
+  if(!node?.closest)return null;
+  if(node.classList.contains('tile'))return ['tile',[...$('map').children].indexOf(node)];
+  for(const name of ['action','open','hudSeat','command','pick'])if(node.dataset[name])return [name,node.dataset[name]];
+  return node.id?['id',node.id]:null;
+};
+document.addEventListener('focusin',e=>{
+  if(!e.target.closest?.('#game'))return;
+  let seen=false;try{seen=e.target.matches(':focus-visible');}catch{/* An old browser: the keyboard is not followed. */}
+  keyboardAt=seen?placeName(e.target)||['other','']:null;
+});
+function restoreFocus(){
+  if(!keyboardAt||document.activeElement&&document.activeElement!==document.body||$('game').inert)return;
+  const [kind,value]=keyboardAt,attr=kind.replace(/[A-Z]/g,c=>'-'+c.toLowerCase());
+  let node=kind==='tile'?$('map').children[value]:kind==='id'?$(value):kind==='other'?null:[...$('game').querySelectorAll('[data-'+attr+']')].find(n=>n.dataset[kind]===value);
+  const ready=n=>n&&!n.hidden&&!n.disabled&&n.offsetWidth&&getComputedStyle(n).visibility!=='hidden';
+  if(!ready(node))node=ready(mapRoll)?mapRoll:[...$('buttons').querySelectorAll('button,select')].find(ready);
+  if(ready(node))node.focus({preventScroll:true});
 }
 const inputClock=el('span',null,'input-clock');
 inputClock.hidden=true;$('round').after(inputClock);
@@ -743,10 +794,12 @@ function focusMapTile(index){
   const w=root.clientWidth,h=root.clientHeight,viewWidth=viewport.clientWidth,viewHeight=viewport.clientHeight;
   const free=measureMapFree(),freeWidth=free.right-free.left,freeHeight=free.bottom-free.top;
   if(!picking)targetZoom=null;
-  const preferred=picking?(targetZoom??(selectingTerritoryMove()||inspect<0?'1':mapZoom)):mapZoom;
   const cover=Math.max(viewWidth/w,viewHeight/h),fit=Math.min(1,freeWidth/w,freeHeight/h);
+  // An expedition board whose lands stay large enough to read and touch opens whole, until the player picks a view.
+  const wholeBoard=!!s?.newVoyage&&!presetChosen&&!pinchZoom&&viewHeight>viewWidth&&tile.offsetWidth*fit>=60;
+  const preferred=picking?(targetZoom??(selectingTerritoryMove()||inspect<0?'1':mapZoom)):wholeBoard?'1':mapZoom;
   // A pinch sets any zoom. Until the player chooses one, a wide screen opens on a broad view of the board.
-  const free0=pinchZoom??(presetChosen||freeWidth<=freeHeight*1.1?null:1.45);
+  const free0=pinchZoom??(presetChosen||wholeBoard||freeWidth<=freeHeight*1.1?null:1.45);
   const custom=!picking&&free0?Math.max(fit,Math.min(maxMapZoom,free0)):0;
   const overview=!custom&&preferred==='1';
   // While a land is being picked, the whole board is shown unless that would leave its tiles too small to tap;
@@ -963,8 +1016,8 @@ let turnRaised={game:null,key:''};
 function raiseTurnHand(mine){
   if(!s||pending||s.battle||s.phase==='over')return;
   const key=s.round+':'+s.turn;
-  if(turnRaised.game===s&&turnRaised.key===key)return;
-  const fresh=turnRaised.game===s;turnRaised={game:s,key};
+  if(turnRaised.game===matchKey()&&turnRaised.key===key)return;
+  const fresh=turnRaised.game===matchKey();turnRaised={game:matchKey(),key};
   if(!fresh||calmMotion())return;
   // A card on its way in from a draw is left to its flight.
   const rows=(s.turn===handStripSeat?[...handPeek.querySelectorAll('.peek-card')]:[...handRail.querySelectorAll('.rail-row[data-seat="'+s.turn+'"] .rail-card')]).filter(card=>!card.classList.contains('arriving'));
@@ -1008,13 +1061,15 @@ function areaName(area){
 // a time, in the order they happened, so none covers another; a tap on the one showing closes it and brings the
 // next. The draw of a new card and a computer's next action wait until they have all been read.
 const readQueue=[];let reading=null;
+// A match by name: a room sends its state anew with every move, so the state itself cannot stand for the match.
+function matchKey(){return room?'room:'+room.id:s;}
 function readWindow(box,ms,place){
-  readQueue.push({box,ms,place,game:s});
+  readQueue.push({box,ms,place,game:matchKey()});
   if(!reading)nextReading();
 }
 function nextReading(){
   let item=readQueue.shift();
-  while(item&&item.game!==s)item=readQueue.shift();
+  while(item&&item.game!==matchKey())item=readQueue.shift();
   reading=item||null;
   if(!item)return;
   item.place();item.box.classList.add('reading');
@@ -1022,7 +1077,7 @@ function nextReading(){
   const done=()=>{
     if(reading!==item)return;
     clearTimeout(item.timer);item.box.remove();reading=null;nextReading();
-    if(!reading&&s===item.game&&!mapPlayback&&!activeWalk)render();
+    if(!reading&&matchKey()===item.game&&!mapPlayback&&!activeWalk)render();
   };
   item.done=done;item.timer=setTimeout(done,span);
   item.box.addEventListener('pointerdown',event=>{event.stopPropagation();done();},{once:true});
@@ -1030,7 +1085,7 @@ function nextReading(){
 // How long the windows still to be read will take.
 function readingLeft(){
   if(!reading)return 0;
-  return Math.max(0,reading.until-Date.now())+readQueue.filter(item=>item.game===s).reduce((sum,item)=>sum+item.ms,0);
+  return Math.max(0,reading.until-Date.now())+readQueue.filter(item=>item.game===matchKey()).reduce((sum,item)=>sum+item.ms,0);
 }
 // A new turn closes what is left of the last one.
 function clearReading(){
@@ -1039,26 +1094,30 @@ function clearReading(){
 }
 // The die spins until the player stops it, as the original's button does, or stops by itself after a while. Where it
 // stops is the engine's roll, which the roll on the board then shows; the spinning faces are only the spin.
+let cancelSpin=null;
 function spinThenRoll(roll){
   if(s.newVoyage||calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
-  const sides=s.dieSides||C.board(s).die||6,spin=el('div',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
-  spin.setAttribute('role','button');spin.setAttribute('aria-label','주사위 멈추기');
+  const sides=s.dieSides||C.board(s).die||6,spin=btn('',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
+  spin.setAttribute('aria-label','주사위 멈추기');spin.onclick=()=>stop();
   spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
   const tick=setInterval(()=>{face.textContent=String(1+Math.floor(Math.random()*sides));},70);
   const stop=event=>{
     if(!spin.isConnected)return;
+    cancelSpin=null;
     if(event){event.preventDefault();event.stopPropagation();}
     clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();
     if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
     act(roll);
   };
   const auto=setTimeout(()=>stop(),2500);
+  cancelSpin=()=>{clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();cancelSpin=null;};
+  spin.focus({preventScroll:true});
   addEventListener('pointerdown',stop,true);
 }
 function presentChainInfo(){
   if(!s||s.battle||pending||mapPlayback||activeWalk)return;
-  const now=chainCountsNow(),before=chainSeen.game===s?chainSeen.counts:null;
-  chainSeen={game:s,counts:now};
+  const now=chainCountsNow(),before=chainSeen.game===matchKey()?chainSeen.counts:null;
+  chainSeen={game:matchKey(),counts:now};
   if(!before)return;
   let grown=null;
   for(const [key,group] of now)if(group.links>(before.get(key)?.links||0)&&(!grown||group.links>grown.links))grown={key,...group};
@@ -1128,8 +1187,8 @@ function matchGraph(game){
 let lapSeen={game:null,sequence:0};
 function presentLapBonus(){
   const event=s?.lapEvent;
-  if(!event||lapSeen.game===s&&lapSeen.sequence===event.sequence){if(lapSeen.game!==s)lapSeen={game:s,sequence:event?.sequence||0};return;}
-  const fresh=lapSeen.game===s;lapSeen={game:s,sequence:event.sequence};
+  if(!event||lapSeen.game===matchKey()&&lapSeen.sequence===event.sequence){if(lapSeen.game!==matchKey())lapSeen={game:matchKey(),sequence:event?.sequence||0};return;}
+  const fresh=lapSeen.game===matchKey();lapSeen={game:matchKey(),sequence:event.sequence};
   if(!fresh||s.battle||pending)return;
   const box=el('div',null,'lap-bonus');box.setAttribute('role','status');box.style.setProperty('--seat',colors[event.seat]);
   const rows=[['기본',event.base],['영지 '+event.landCount+'곳',event.lands],['호부',event.symbols],...(event.extra?[['추가',event.extra]]:[])];
@@ -1143,7 +1202,7 @@ function presentLapBonus(){
 let deviceSeen={game:null,round:0};
 function presentDevice(){
   const note=s?.newVoyage?.deviceNote;
-  if(deviceSeen.game!==s){deviceSeen={game:s,round:note?.round||0};return;}
+  if(deviceSeen.game!==matchKey()){deviceSeen={game:matchKey(),round:note?.round||0};return;}
   if(!note||note.round===deviceSeen.round||s.battle||pending||s.phase==='over')return;
   deviceSeen.round=note.round;
   const [name,...lines]=note.text.split(' · '),box=el('div',null,'lap-bonus device-turn');box.setAttribute('role','status');
@@ -1154,7 +1213,7 @@ function presentDevice(){
 let goalSeen={game:null,seats:new Set()};
 function presentGoalReached(){
   if(!s||s.phase==='over')return;
-  if(goalSeen.game!==s){goalSeen={game:s,seats:new Set(s.players.flatMap((_,seat)=>C.total(s,seat)>=s.target?[seat]:[]))};return;}
+  if(goalSeen.game!==matchKey()){goalSeen={game:matchKey(),seats:new Set(s.players.flatMap((_,seat)=>C.total(s,seat)>=s.target?[seat]:[]))};return;}
   for(const [seat,p] of s.players.entries()){
     if(goalSeen.seats.has(seat)||C.total(s,seat)<s.target)continue;
     goalSeen.seats.add(seat);
@@ -1168,7 +1227,7 @@ function presentGoalReached(){
 let priceSeen={game:null,prices:null};
 function presentSymbolPrices(){
   if(!s?.prices)return;
-  const before=priceSeen.game===s?priceSeen.prices:null;priceSeen={game:s,prices:s.prices.slice()};
+  const before=priceSeen.game===matchKey()?priceSeen.prices:null;priceSeen={game:matchKey(),prices:s.prices.slice()};
   if(!before||s.phase==='temple'||s.battle||pending||C.board(s).gemStore||C.edition==='revolt')return;
   const changes=s.prices.flatMap((price,k)=>price!==before[k]?[[k,before[k],price]]:[]);
   if(!changes.length)return;
@@ -1355,7 +1414,8 @@ function presentVictory(){
   if(s.phase!=='over'){victorySeen=null;return;}
   if(victorySeen===s)return;
   victorySeen=s;
-  document.querySelector('.victory-show')?.remove();
+  clearReading();
+  for(const node of document.querySelectorAll('.victory-show,.turn-cue,.story-bark'))node.remove();
   const verdict=C.outcome(s),show=el('div',null,'victory-show');show.setAttribute('aria-hidden','true');
   const totals=s.players.map((p,j)=>[j,C.total(s,j)]).sort((a,b)=>Number(verdict.winners.includes(b[0]))-Number(verdict.winners.includes(a[0]))||b[1]-a[1]);
   const first=totals[0][0],viewer=room?room.seat:s.players.filter(p=>!p.ai).length===1?s.players.findIndex(p=>!p.ai):-1;
@@ -1534,6 +1594,8 @@ function map(){
   if(!transfers(moveSource).length)moveSource=inspect>=0&&transfers(inspect).length?inspect:-1;
   landMoves=new Map(transfers(moveSource).map(a=>[a[2],a]));
   root.classList.toggle('picking',targets.size>0||landMoves.size>0);
+  // Before a roll the lands it can stop on carry the number that stops there.
+  const ahead=s.newVoyage&&typeof NewGuide!=='undefined'&&canTarget&&!s.battle&&['spell','roll'].includes(s.phase)&&(room?room.choices:C.choices(s)).some(a=>a[0]==='roll')?NewGuide.reach(s,C):null;
   const exits=new Set(s.phase==='fork'?(room?room.choices:C.choices(s)).filter(a=>a[0]==='route').map(a=>a[1]):[]);
   s.tiles.forEach((t,n)=>{
     const name=m.gateNames?.[m.gates[n]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[n]])||C.elements[t.type]||t.type,owner=t.owner>=0?s.players[t.owner].name:'미점유';
@@ -1599,6 +1661,16 @@ function map(){
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+NewWorld.turning[s.newVoyage.stage].name+' 영지');
     }
     if(n===standing)b.classList.add('current-step');
+    const steps=ahead?.get(n);
+    if(steps){
+      const due=t.unit&&t.owner>=0&&!C.allied(s,t.owner,s.turn)?tollLabel(t,s.turn):'',step=el('i',steps.length>2?steps[0]+'–'+steps.at(-1):steps.join('·'),'step-mark'+(due&&due!=='0G'?' due':''));
+      step.setAttribute('aria-hidden','true');b.append(step);
+      b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 주사위 '+steps.join(', ')+'이면 도착'+(due?' · 낼 통행료 '+due:''));
+    }
+    // An element is told by its letter as well as by its colour.
+    if(s.newVoyage&&t.unit&&typeof t.type==='number'){
+      const sign=el('i',C.elements[t.type],'element-sign');sign.dataset.element=t.type;sign.setAttribute('aria-hidden','true');b.append(sign);
+    }
     if(exits.has(n))b.classList.add('exit');
     if(t.unit){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
@@ -1872,11 +1944,14 @@ async function walkPath(move){
   $('game').inert=true;$('game').classList.add('walking');
   const counter=stepCounter(move.path.length-1);walk.counter=counter;
   try{
-    try{await sprite.decode();}
+    // A picture that fails gives way to the still figure; one that never arrives (a weak line) does not hold the table:
+    // the board then simply shows the move.
+    const inTime=()=>Promise.race([sprite.decode(),new Promise((_,no)=>setTimeout(()=>no(Error('walk picture late')),1800))]);
+    try{await inTime();}
     catch{
       if(!s.newVoyage)throw Error('Walking sprite unavailable');
       sprite.src='art/cept-standing-'+standingFigures[move.seat]+'.webp';
-      await sprite.decode();
+      await inTime();
     }
     if(activeWalk!==walk)return;
     root.append(sprite);
@@ -1934,8 +2009,23 @@ function winLabel(){
   const result=C.outcome(s);
   return result.winners.length?sideName(result.winners[0])+' 승리':result.tie?'공동 1위 · 승자 없음':'승자 없음';
 }
+// Draws the table. A fault while drawing is told of and tried again; it never leaves a computer's turn waiting for good.
 function render(){
+  if($('game').hidden){clearTimeout(timer);return;}
+  try{paintTable();faults=0;}
+  catch(error){
+    reportFault(error);
+    if(++faults>2)showFault();
+    else{clearTimeout(timer);timer=setTimeout(()=>{if(!mapPlayback&&!activeWalk)$('game').inert=false;render();},700);}
+    return;
+  }
+  restoreFocus();
+}
+function paintTable(){
   clearTimeout(timer);
+  // Where the hand lies is read before anything is changed, while the browser still knows the layout: read later, it
+  // would lay the whole page out once more in the middle of the drawing.
+  const stripBefore=handPlaces(handPeek,'.peek-card'),trayBefore=handPanel.open?handPlaces($('hand'),'.card'):null;
   if(s?.newVoyage?.practice?.done){comparePractice();return;}
   cameraDeferred=true;
   // A redraw that ends early still places the camera.
@@ -2058,7 +2148,7 @@ function render(){
     const storyFinished=C.edition==='ps2'&&s.mapGoal&&C.board(s).stage===16&&!retry;
     if(storyFinished&&!s.ps2Story)controls.append(el('p','스토리 맵 최종전 클리어','primary story-complete'));
     const nextId=retry?s.mapId:storyFinished?null:C.edition==='ps2'?'ps2-'+(C.board(s).stage+1):C.board(s).next;
-    if(!room&&!s.campaign&&!s.ps2Story&&C.maps[nextId])controls.append(btn((retry?'다시 도전 · ':'다음 스테이지 · ')+C.maps[nextId].name,()=>{
+    if(!room&&!s.campaign&&!s.ps2Story&&!s.newVoyage&&C.maps[nextId])controls.append(btn((retry?'다시 도전 · ':'다음 스테이지 · ')+C.maps[nextId].name,()=>{
       const book=s.players[0].template;
       const oldStoryBook=s.storyCast&&s.players.some(p=>p.name==='Leo · Revenge')?'story-leo':'story';
       $('mapChoice').value=nextId;
@@ -2076,7 +2166,7 @@ function render(){
       C.configureMatch(s,{...previous,recordReplay:true});applyCepterName(s);
       save();enter();
     },'primary'));
-    controls.append(btn('대국 설정으로',lobby));
+    if(!s.newVoyage)controls.append(btn('대국 설정으로',lobby));
   }
   if(local&&p.peek&&C.edition!=='revolt')$('hint').textContent+=' · '+(p.peek.source==='fate'?'페이트':'위저드 아이')+'로 본 순서 '+p.peek.ids.map(id=>C.cards[id].name).join(' → ');
   const choices=local?(room?room.choices:C.choices(s)):[];
@@ -2125,6 +2215,10 @@ function render(){
   if(roll){
     mapRoll.hidden=false;
     mapRoll.onclick=()=>spinThenRoll(roll);
+    const worst=s.newVoyage&&typeof NewGuide!=='undefined'?NewGuide.risk(s,C):null;
+    if(worst)mapRoll.dataset.risk='최고 통행료 '+worst.toll+'G';else delete mapRoll.dataset.risk;
+    mapRoll.classList.toggle('risky',!!worst&&worst.toll>=s.players[s.turn].cash);
+    mapRoll.setAttribute('aria-label','주사위 굴리기'+(worst?' · 닿을 수 있는 최고 통행료 '+worst.toll+'G':''));
     focusMapTile(cameraTile);
   }
   const kinds=[...new Set(choices.map(a=>a[0]))];
@@ -2148,7 +2242,7 @@ function render(){
   // Where each card of the hand lay before this redraw, so that it can slide from there.
   const steadyHand=handMotion.seat===shownSeat&&!handMotion.battle&&!s.battle&&!pending,discarding=handMotion.phase==='discard';
   // The hand at the foot is measured only when it is about to change, so an unchanged hand costs no layout.
-  const trayPlaces=handPanel.open?handPlaces($('hand'),'.card'):new Map(),placeCount=new Map();
+  const trayPlaces=handPanel.open?trayBefore||handPlaces($('hand'),'.card'):new Map(),placeCount=new Map();
   let stripPlaces=new Map(),stripChanged=false;
   const placeOf=id=>{const n=placeCount.get(id)||0;placeCount.set(id,n+1);return id+':'+n;};
   const hand=$('hand'),handScroll=handPanel.open?hand.scrollLeft:0;hand.replaceChildren();setText($('handTitle'),owner?owner.name+'의 손패 · '+owner.hand.length+'장':'손패');
@@ -2201,7 +2295,7 @@ function render(){
   });
   {
     const text=nodes=>[...nodes].map(plainHTML).join('');
-    if(text(strip)!==text(handPeek.children)){stripPlaces=handPlaces(handPeek,'.peek-card');handPeek.replaceChildren(...strip);stripChanged=true;}
+    if(text(strip)!==text(handPeek.children)){stripPlaces=stripBefore;handPeek.replaceChildren(...strip);stripChanged=true;}
   }
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
@@ -2210,8 +2304,8 @@ function render(){
   // Another cepter's turn is named as it begins.
   if(!pending&&!over&&!s.battle){
     const key=s.round+':'+s.turn;
-    if(turnSeen.game!==s||turnSeen.key!==key){
-      const fresh=turnSeen.game===s;turnSeen={game:s,key};
+    if(turnSeen.game!==matchKey()||turnSeen.key!==key){
+      const fresh=turnSeen.game===matchKey();turnSeen={game:matchKey(),key};
       if(fresh&&(C.isComputer(s,s.turn)||room&&room.seat!==s.turn))turnCue(s.players[s.turn].name+'님의 턴입니다',s.turn);
     }
   }
@@ -2247,6 +2341,7 @@ function render(){
   cameraDeferred=false;
   if(!s.battle)focusMapTile(cameraTile);
   presentIntro();presentVictory();
+  if(typeof VoyageGuide!=='undefined')VoyageGuide.after(choices,local);
   // Seats that took a story name during this drawing are drawn again with it.
   if(typeof campaignTalk==='function'&&campaignTalk()===true)queueMicrotask(()=>{if(talkGame===s)render();});
   if(fastPlay&&local&&!room&&choices.length===1&&['pass','pay','continue'].includes(choices[0][0])){
@@ -2256,6 +2351,6 @@ function render(){
   // A computer waits while the card it drew is being shown.
   if(!room&&!over&&C.isComputer(s,i)){
     const quick=briefTurn(i),drawStay=quick?650:fastPlay?800:paced(1500);
-    timer=setTimeout(()=>act(C.ai(s)),(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
+    timer=setTimeout(computerMove,(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
   }
 }

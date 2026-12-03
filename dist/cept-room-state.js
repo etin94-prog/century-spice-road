@@ -17,7 +17,13 @@ const CepterRoomState = (() => {
       if(state.phase==='defend'&&i===(state.battle.attackerSeat??state.turn))player.hand=[];
     }
     if(seat!==state.turn)delete state.clairvoyance;
-    if(state.phase==='defend'&&seat!==(state.battle.attackerSeat??state.turn))state.battle.atkItem=null;
+    // What the face-down item cost would name it, so the invader's cash is shown as it was before.
+    const invader=state.battle?.attackerSeat??state.turn;
+    if(state.phase==='defend'&&seat!==invader){
+      state.battle.atkItem=null;
+      if(state.battle.gearPaid)state.players[invader].cash+=state.battle.gearPaid;
+    }
+    if(state.battle)delete state.battle.gearPaid;
     return {game:state,choices:engine.actor(game)===seat?engine.choices(game):[]};
   }
   function runAI(engine,game,now=Date.now()){

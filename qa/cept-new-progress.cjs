@@ -158,12 +158,46 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
     assert.match(spoils.line,new RegExp('열쇠 \\+'+spoils.given+' \\(보유 '+spoils.keys+'개\\)'));
     await page.reload();await page.locator('#buttons .voyage-spoils').waitFor({state:'attached'});
     assert.equal(await page.evaluate(()=>NewVault.keys()),spoils.keys,'a reload gives no second key');
-    await next.tap();await page.waitForFunction(()=>window.NewHub?.state.ready&&document.getElementById('sheet').open);
+    // The same match shown again, in another tab or after its save was lost, pays nothing more; a cepter leaving with
+    // spoils unchosen is asked first.
+    assert.equal(await page.evaluate(()=>{delete s.newVoyage.spoils;save();render();return NewVault.keys();}),spoils.keys,'one payment for one match');
+    await next.tap();await page.locator('.voyage-leave').waitFor();await page.locator('.voyage-leave button').last().tap();
+    await page.waitForFunction(()=>window.NewHub?.state.ready&&document.getElementById('sheet').open);
     assert.match(page.url(),/cept-new\.html\?level=1&stage=1/);
     assert.match(await page.locator('#sheetTitle').innerText(),/밀물의 봉인/);
     assert.match(await page.locator('#terrain').innerText(),/^지도 · 물 여울 · 4라운드마다 밀물/);
     console.log('next chapter: one touch from the result to the next chapter\'s card');
     await context.close();
+
+    // Faults: a medal record that cannot be read does not close the way on; a drawing that fails once, a computer's
+    // move that is refused and a computer that throws do not stop the match.
+    {
+      const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      const p=await c.newPage();await p.addInitScript(()=>{if(!localStorage.getItem('cept-new-seals-1-0')){localStorage.setItem('cept-new-seals-1-0','null');localStorage.setItem('cept-new-stamps-1-0','{}');}});
+      await p.goto(match());await p.waitForFunction(()=>s&&!document.getElementById('game').hidden);
+      const go=async(name,prepare)=>{
+        const before=await p.evaluate(prepare);
+        await p.waitForFunction(n=>(s.logSequence||0)+s.round*1000+(s.lastMove?.sequence||0)>n||s.phase==='over',before,{timeout:30000}).catch(()=>{throw Error('stopped: '+name);});
+      };
+      const at="const at=(s.logSequence||0)+s.round*1000+(s.lastMove?.sequence||0);clearTimeout(timer);s.players[0].ai=true;pending=false;fastPlay=true;";
+      await go('draw','(()=>{'+at+'const real=C.chain;let left=1;C.chain=(...a)=>{if(left-->0)throw Error("test fault");return real(...a);};render();return at;})()');
+      await go('refused','(()=>{'+at+'const real=C.ai;let left=1;C.ai=(...a)=>left-->0?["nosuch"]:real(...a);render();return at;})()');
+      await go('throws','(()=>{'+at+'const real=C.ai;let left=1;C.ai=(...a)=>{if(left-->0)throw Error("test fault");return real(...a);};render();return at;})()');
+      await p.evaluate(()=>{clearTimeout(timer);cancelMapEffect();stopWalk();delete s.battle;s.players[0].ai=false;s.winner=0;s.phase='over';pending=false;save();render();});
+      assert.equal(await p.evaluate(()=>localStorage.getItem('cept-new-clear-1')),'1','the way on is kept first');
+      await c.close();console.log('faults: one failed drawing, a refused and a failed choice, unreadable medals');
+      // The collection: a newer or damaged entry is set aside, a file carries everything, and a bad file changes nothing.
+      const d=await browser.newContext(),q=await d.newPage();await q.goto(root+'/cept-new.html');await q.waitForFunction(()=>window.NewHub?.state.ready);
+      assert.deepEqual(await q.evaluate(()=>{
+        NewVault.addKeys(3);const text=NewVault.exportText();localStorage.setItem('cept-new-clear-1','5');
+        const bad=[NewVault.importText('x'),NewVault.importText('{"game":"new-culdcept","v":1,"entries":{"other":"1"}}')],kept=localStorage.getItem('cept-new-clear-1');
+        const good=NewVault.importText(text),back=[NewVault.keys(),localStorage.getItem('cept-new-clear-1')];
+        localStorage.setItem('cept-new-vault','{"v":2,"keys":9}');NewVault.keys();
+        localStorage.setItem('cept-new-vault','{"v":1,"editions":{"ps2":{}}}');
+        return {bad,kept,good,back,aside:localStorage.getItem('cept-new-vault-backup'),cards:NewVault.summary('ps2').kinds};
+      }),{bad:[false,false],kept:'5',good:true,back:[3,null],aside:'{"v":2,"keys":9}',cards:0});
+      await d.close();console.log('collection: backup, file out and in, damaged entries');
+    }
 
     // A deck not yet owned is not played from a typed address, unless it is lent for the chapter.
     {

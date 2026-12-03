@@ -316,7 +316,9 @@ const NewWorld = (() => {
     if(r.break)lines.push(r.break.round+'라운드 · '+(r.break.at+1)+'번 영지 '+(r.break.converted?'속성 변경 전 ':'상실 전 ')+r.break.size+'연쇄'+(r.break.converted?'':r.break.by>=0?' · 새 소유자 '+state.players[r.break.by].name:' · 빈 영지'));
     if(r.goalRound!=null)lines.push(r.goalRound+'라운드 · 내 목표 마력 첫 도달 · '+(r.homeRound!=null?(r.waitTurns||0)+'번의 추가 내 턴 뒤 귀환 승리':'경기 종료까지 귀환 승리 미달'));
     else lines.push('경기 종료까지 내 목표 마력 미도달');
-    if(state.winner>=0&&state.winner!==0){if(r.swing?.payer===0)lines.push('재도전 단서 · 선두를 바꾼 '+(r.swing.at+1)+'번 영지 앞에서 우회로와 이동 주문을 확인하세요.');else if(r.break)lines.push('재도전 단서 · 연쇄가 무너진 '+(r.break.at+1)+'번 영지에 수비 장비를 남겨 두세요.');else if(r.goalRound!=null)lines.push('재도전 단서 · 목표 마력에 도달하면 다음 귀환에 쓸 이동 주문을 남겨 두세요.');}
+    if(!(state.winner===0&&state.endReason!=='roundLimit')&&state.winner!==0){if(r.swing?.payer===0)lines.push('재도전 단서 · 선두를 바꾼 '+(r.swing.at+1)+'번 영지 앞에서 우회로와 이동 주문을 확인하세요.');else if(r.break)lines.push('재도전 단서 · 연쇄가 무너진 '+(r.break.at+1)+'번 영지에 수비 장비를 남겨 두세요.');else if(r.goalRound!=null)lines.push('재도전 단서 · 목표 마력에 도달하면 다음 귀환에 쓸 이동 주문을 남겨 두세요.');
+      else if(r.early<2)lines.push('재도전 단서 · 6라운드까지 빈 영지를 두 곳 이상 잡으면 통행료를 먼저 받습니다.');
+      else lines.push('재도전 단서 · 가진 영지 가운데 한 곳을 레벨 3까지 올리면 총마력이 크게 늘어납니다.');}
     lines.push('6라운드까지 선점 '+r.early+'회 · 최고 영지 Lv.'+r.defense+' · 수비 성공 '+(r.holds||0)+'회 · 이동 후 선두 '+(r.comebacks||0)+'회 · 적 영지 획득 '+r.raids+'회 · 최대 호부 '+r.symbols+'개 · 이동 주문 '+r.moves+'회');
     return lines;
   }
@@ -443,11 +445,16 @@ const NewWorld = (() => {
       (swing?.round===point.round&&swing.payer===0?swing.amount:0);
     if(!v.bestPoint||point.weight>v.bestPoint.weight)v.bestPoint=point;
   }
+  // A kept match is taken up again only when its expedition part is whole.
+  function sound(state){
+    const v=state.newVoyage;
+    return Number.isInteger(v.stage)&&v.stage>=0&&v.stage<14&&Number.isInteger(v.level)&&v.level>=0&&v.level<4&&state.mapId==='new-'+(v.stage+1);
+  }
   function changedCopies(before,after){
     const counts=new Map();for(const id of before)counts.set(id,(counts.get(id)||0)+1);
     for(const id of after)counts.set(id,(counts.get(id)||0)-1);
     return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
   }
-  return {chartRevision,rounds,handicap,aims,forecast,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
+  return {chartRevision,rounds,handicap,aims,sound,forecast,waiting,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;

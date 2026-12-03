@@ -3,18 +3,26 @@
 // a device that keeps nothing still plays, with the starter book.
 const NewVault = (() => {
   const key = 'cept-new-vault';
-  const blank = () => ({ v: 1, editions: {}, daily: {}, decks: {}, keys: 0 });
+  const blank = () => ({ v: 1, editions: {}, daily: {}, decks: {}, keys: 0, paid: {} });
+  const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
   function load() {
     try {
       const data = JSON.parse(localStorage.getItem(key) || 'null');
       if (data && data.v === 1 && data.editions && typeof data.editions === 'object') {
-        data.daily ??= {}; data.decks ??= {}; data.keys = Number.isInteger(data.keys) && data.keys > 0 ? data.keys : 0; return data;
+        for (const part of ['daily', 'decks', 'paid']) if (!plain(data[part])) data[part] = {};
+        data.keys = Number.isInteger(data.keys) && data.keys > 0 ? data.keys : 0; return data;
       }
-    } catch { /* A damaged entry starts over. */ }
+    } catch { /* Read as damaged below. */ }
+    // A damaged entry, or one a newer version wrote, is set aside before a fresh one takes its place.
+    try { const raw = localStorage.getItem(key); if (raw && raw !== 'null') localStorage.setItem(key + '-backup', raw); } catch { /* Nothing more can be kept. */ }
     return blank();
   }
   function save(data) { try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { return false; } }
-  const shelf = (data, edition) => data.editions[edition] ??= { cards: {}, book: null, info: null, own: [] };
+  const shelf = (data, edition) => {
+    const row = plain(data.editions[edition]) ? data.editions[edition] : data.editions[edition] = { cards: {}, book: null, info: null, own: [] };
+    if (!plain(row.cards)) row.cards = {};
+    return row;
+  };
   // The starter book's cards are owned from the first visit, so a book is always built from owned cards only.
   function open(edition, starter) {
     const data = load(), row = shelf(data, edition);
@@ -62,8 +70,14 @@ const NewVault = (() => {
     return { date, stage: n % 14, level: 1, edition: 'ps2', pick: (n >>> 8) % 3, seed: hash('dice ' + date) };
   }
   function dailyResult(date = today()) { return load().daily[date] || null; }
-  function recordDaily(date, result) {
-    const data = load(), prior = data.daily[date];
+  // The first match that sails a day's route is the one whose result counts, even when it is given up.
+  function startDaily(date, run) {
+    const data = load();
+    if (!data.daily[date]) { data.daily[date] = { run, sailing: true }; save(data); }
+  }
+  function recordDaily(date, result, run) {
+    const data = load(), begun = data.daily[date];
+    const prior = !begun || begun.sailing && begun.run === run ? null : begun.sailing ? { won: false, abandoned: true, tries: 1, bestRounds: null, everWon: false } : begun;
     // The first sailing of the day is the record that counts; later ones only improve the best.
     data.daily[date] = prior
       ? { ...prior, tries: (prior.tries || 1) + 1, bestRounds: result.won ? Math.min(prior.bestRounds || Infinity, result.rounds) : prior.bestRounds || null, everWon: prior.everWon || result.won }
@@ -97,7 +111,54 @@ const NewVault = (() => {
     if (fresh.length) save(data);
     return fresh;
   }
-  function addKeys(n) { const data = decks(); data.keys += n; save(data); return data.keys; }
+  function addKeys(n) { const data = decks(); data.keys += n; return save(data) ? data.keys : 0; }
+  // What a finished match gave is kept with the collection itself, under the match's own name, so it is given once
+  // however often the result is shown, in however many tabs. Null when the device could not keep it.
+  function payment(run) { return load().paid[run] || null; }
+  function pay(run, { deckIds, keyCount }) {
+    const data = decks(); if (data.paid[run]?.spoils) return data.paid[run].spoils;
+    const fresh = deckIds.filter(id => typeof id === 'string' && id !== 'own' && !data.decks[id]);
+    for (const id of fresh) data.decks[id] = 1;
+    data.keys += keyCount;
+    data.paid[run] = { ...data.paid[run], spoils: { decks: fresh, keys: keyCount }, at: Date.now() };
+    trim(data);
+    return save(data) ? data.paid[run].spoils : null;
+  }
+  // One card of the offer, unless as many as may be chosen were chosen already.
+  function take(run, edition, id, picks) {
+    const data = decks(), row = shelf(data, edition), entry = data.paid[run] ??= { at: Date.now() }, taken = entry.taken ??= [];
+    if (taken.length >= picks || taken.includes(id)) return taken;
+    taken.push(id); row.cards[id] = (row.cards[id] || 0) + 1; row.won = (row.won || 0) + 1; trim(data);
+    return save(data) ? taken : null;
+  }
+  function trim(data) {
+    const runs = Object.entries(data.paid).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+    while (runs.length > 60) delete data.paid[runs.shift()[0]];
+  }
+  // Everything the expedition keeps on this device, as text to carry to another one.
+  const travels = name => /^cept-new-(vault|hub|last|tips|clear-\d|seals-\d-\d+|stamps-\d-\d+|best-\d-\d+)$/.test(name);
+  function exportText() {
+    const entries = {};
+    for (let i = 0; i < localStorage.length; i++) { const name = localStorage.key(i); if (travels(name)) entries[name] = localStorage.getItem(name); }
+    return JSON.stringify({ game: 'new-culdcept', v: 1, entries });
+  }
+  // Takes such a text in place of what is kept here; nothing is changed unless all of it can be read.
+  function importText(text) {
+    let data; try { data = JSON.parse(text); } catch { return false; }
+    if (data?.game !== 'new-culdcept' || data.v !== 1 || !plain(data.entries)) return false;
+    const entries = Object.entries(data.entries);
+    if (!entries.length || entries.length > 400 || entries.some(([name, value]) => !travels(name) || typeof value !== 'string' || value.length > 300000)) return false;
+    try { const kept = JSON.parse(data.entries['cept-new-vault'] || 'null'); if (kept && (kept.v !== 1 || !plain(kept.editions))) return false; } catch { return false; }
+    const before = JSON.parse(exportText()).entries;
+    try {
+      for (const name of Object.keys(before)) localStorage.removeItem(name);
+      for (const [name, value] of entries) localStorage.setItem(name, value);
+      return true;
+    } catch {
+      try { for (const [name] of entries) localStorage.removeItem(name); for (const [name, value] of Object.entries(before)) localStorage.setItem(name, value); } catch { /* The device keeps nothing. */ }
+      return false;
+    }
+  }
   function unlockWithKey(id) {
     const data = decks();
     if (data.decks[id]) return true;
@@ -105,6 +166,6 @@ const NewVault = (() => {
     data.keys--; data.decks[id] = 1;
     return save(data);
   }
-  return { open, owned, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, recordDaily, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
+  return { open, owned, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
 })();
 if (typeof module !== 'undefined') module.exports = NewVault;

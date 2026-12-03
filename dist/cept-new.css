@@ -213,3 +213,5 @@ details p,details small{display:block;padding:0 2px 10px;font-size:13px;line-hei
 }
 @media (min-width:381px){.daily strong .short{display:none}}
 .daily:disabled{opacity:.6}
+
+.carry{font-size:14px}.carry summary{min-height:44px;display:flex;align-items:center;cursor:pointer}.carry button{min-height:44px;margin:4px 8px 4px 0}.carry p{margin:4px 0}

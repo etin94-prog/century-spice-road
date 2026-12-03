@@ -93,6 +93,15 @@ function battleProp(name){
   return prop;
 }
 const motionOK=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A battle over a land of level 3 or more, or one fought when a cepter nears the goal, decides much.
+const weighed=new WeakMap();
+function decisiveBattle(b){
+  if(weighed.has(b))return weighed.get(b);
+  const game=typeof s==='object'&&s?.newVoyage?s:null,land=game?.tiles[b.at];
+  const heavy=!!land&&(land.level>=3||game.players.some((_,seat)=>C.total(game,seat)>=game.target*.8));
+  if(game?.battle===b)weighed.set(b,heavy);
+  return heavy;
+}
 // When each beat of the replay happens, in milliseconds from the start.
 function battlePlan(b){
   const k=battleSpeed(),strikes=b.strikes||[],geared=b.atkItem!=null||b.defItem!=null;
@@ -102,7 +111,7 @@ function battlePlan(b){
   strikes.forEach((strike,index)=>{
     const before=strikes[index-1]?.hp??b.startHP;
     const kills=strike.hp.map((hp,side)=>hp===0&&before[side]>0);
-    const length=(1320+(strike.critical?260:0)+(kills.some(Boolean)?600:0))*k;
+    const length=(1320+(strike.critical?260:0)+(kills.some(Boolean)?600+(decisiveBattle(b)?420:0):0))*k;
     plan.strikes.push({start:t,impact:t+620*k,length,kills,before});t+=length;
   });
   const phases=CepterBattleMotion.phases;
@@ -805,7 +814,8 @@ function renderBattle(center,state){
         });
       }
       if(strike.effect!=='miss')motion.applyCameraBeat(stage,field,choreo.camera,direction,speed,strike.critical);
-      const finisherMs=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0)?motion.slowFinisher(stage,fx,speed,later,theme?.finisherSlowMo):0;
+      const finisherMs=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0)?motion.slowFinisher(stage,fx,speed,later,decisiveBattle(b)?{...theme?.finisherSlowMo,enabled:true,durationMs:(theme?.finisherSlowMo?.durationMs??motion.systems.cameraRig.finisherSlowMo.durationMs)+420,radialSpeedlines:true}:theme?.finisherSlowMo):0;
+      if(finisherMs)stage.classList.toggle('decisive',decisiveBattle(b));
       if(strike.critical){
         fx.critical(at,embodiment,direction);
         if(embodiment)ps2CriticalBadge(stage,at,speed);
@@ -895,4 +905,4 @@ function renderBattle(center,state){
   });
   later(plan.end,finish);
 }
-if(typeof CepterBattleFx!=='undefined')CepterBattleFx.preload();
+// The battle's pictures are fetched when a match opens (see enter), not with the page.

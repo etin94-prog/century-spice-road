@@ -26,7 +26,7 @@
     card.setAttribute('aria-label', '내 북 · ' + names[rules] + ' 규칙 · ' + ownLine(rules) + (own ? ' · 선택됨' : ''));
     card.onclick = () => { own = true; paint(); };
     const edit = el('button', 'ghost own-edit', '내 북 편집'); edit.type = 'button';
-    edit.onclick = () => location.assign('cept.html?' + new URLSearchParams({ mode: 'new', edition: rules, bookedit: '1' }));
+    edit.onclick = () => location.assign('cept.html?' + new URLSearchParams({ mode: 'new', edition: rules, bookedit: '1', level: String(hub.state.level ?? 1) }));
     slot.replaceChildren(card, edit);
   }
   // With the own book chosen, the sample decks read as not chosen and the footer names the own book.
@@ -56,20 +56,22 @@
   sheet.addEventListener('close', () => { if (history.state?.sheet) history.back(); });
 
   // ── 오늘의 항로 ──
-  const plan = NewVault.dailyPlan(), host = ui('hubExtras');
+  // The route is worked out anew whenever it is shown or pressed, so a page left open over midnight keeps the day.
+  let plan = NewVault.dailyPlan(); const host = ui('hubExtras');
   if (host) {
     const button = el('button', 'daily'); button.type = 'button'; button.id = 'daily';
     const label = date => Number(date.slice(4, 6)) + '월 ' + Number(date.slice(6)) + '일';
     function renderDaily() {
+      plan = NewVault.dailyPlan(); button.disabled = false;
       const result = NewVault.dailyResult(plan.date);
-      const state = !result ? '미출항' : result.won ? '첫 시도 승리 · ' + result.rounds + '라운드' : result.everWon ? '재도전 승리 · ' + result.bestRounds + '라운드' : '첫 시도 패배 · 재도전 가능';
+      const state = !result ? '미출항' : result.sailing ? '출항 중 · 첫 시도' : result.won ? '첫 시도 승리 · ' + result.rounds + '라운드' : result.everWon ? '재도전 승리 · ' + result.bestRounds + '라운드' : '첫 시도 패배 · 재도전 가능';
       button.dataset.state = !result ? 'new' : result.everWon ? 'won' : 'lost';
       const title = el('strong'); title.append(el('span', 'long', '오늘의 항로'), el('span', 'short', '오늘'));
       button.replaceChildren(title, el('span', '', (plan.stage + 1) + '장 ' + W.titles[plan.stage] + ' · ' + state));
       button.setAttribute('aria-label', label(plan.date) + ' 오늘의 항로 · ' + (plan.stage + 1) + '장 ' + W.titles[plan.stage] + ' · 중간 난이도 · 모두 같은 덱과 주사위 · ' + state);
     }
     button.onclick = async () => {
-      button.disabled = true;
+      plan = NewVault.dailyPlan(); button.disabled = true;
       try {
         const [books, study] = await Promise.all([
           fetch('cept-new-books.json').then(r => { if (!r.ok) throw Error(); return r.json(); }),
@@ -83,5 +85,31 @@
       }
     };
     renderDaily(); host.append(button);
+    addEventListener('pageshow', renderDaily);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) renderDaily(); });
   }
+
+  // ── 기록 옮기기 ──
+  // What the expedition keeps lives on this device only; a file carries it to another one.
+  const carry = el('details', 'carry'), say = el('p'), save = el('button', 'ghost', '기록 파일로 저장'), bring = el('button', 'ghost', '기록 파일 불러오기'), file = el('input');
+  save.type = bring.type = 'button'; file.type = 'file'; file.accept = 'application/json,.json'; file.hidden = true; say.setAttribute('role', 'status');
+  save.onclick = () => {
+    try {
+      const url = URL.createObjectURL(new Blob([NewVault.exportText()], { type: 'application/json' })), link = el('a');
+      link.href = url; link.download = 'new-culdcept-' + NewVault.today() + '.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+      say.textContent = '원정 진행, 덱, 열쇠, 카드를 파일로 저장했습니다.';
+    } catch { say.textContent = '이 기기의 기록을 읽지 못했습니다.'; }
+  };
+  bring.onclick = () => file.click();
+  file.onchange = async () => {
+    const chosen = file.files[0]; file.value = ''; if (!chosen) return;
+    let text = ''; try { if (chosen.size < 2000000) text = await chosen.text(); } catch { /* Said below. */ }
+    if (!text) { say.textContent = '기록 파일을 읽지 못했습니다.'; return; }
+    if (!confirm('이 기기의 원정 기록을 파일의 기록으로 바꿉니다. 계속할까요?')) return;
+    if (NewVault.importText(text)) location.reload(); else say.textContent = '원정 기록 파일이 아니거나 저장할 수 없습니다. 바뀐 것은 없습니다.';
+  };
+  carry.append(el('summary', '', '기록 옮기기'), save, bring, file, say); ui('stamps')?.closest('details')?.after(carry);
+  // The hub opens without a connection once it was visited.
+  if (/^https?:$/.test(location.protocol) && 'serviceWorker' in navigator && new URLSearchParams(location.search).get('sw') !== '0')
+    addEventListener('load', () => { navigator.serviceWorker.register('cept-sw.js', { scope: './cept-new.html' }).catch(() => {}); });
 })();

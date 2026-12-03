@@ -134,7 +134,7 @@ function replayResult(controls,replay,roomId){
 }
 // Kept replays live in this browser, the newest first, at most eight; the oldest give way when space runs out.
 const replayShelfKey='cept-replay-shelf-v1';
-function replayShelf(){try{const list=JSON.parse(localStorage.getItem(replayShelfKey)||'[]');return Array.isArray(list)?list:[];}catch{return [];}}
+function replayShelf(){try{const list=JSON.parse(localStorage.getItem(replayShelfKey)||'[]');return Array.isArray(list)?list.filter(entry=>entry&&typeof entry==='object'&&entry.replay):[];}catch{return [];}}
 function storeShelf(list){
   for(;;){
     try{localStorage.setItem(replayShelfKey,JSON.stringify(list));return true;}

@@ -1080,3 +1080,39 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 .lap-bonus.device-turn{--seat:#ffe29a;font-size:13px;font-weight:700;text-align:center;max-width:min(20rem,calc(100% - 24px))}
 #map .tile .device-mark::before{content:"";position:absolute;inset:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 14%,14% 50%,50% 86%,86% 50%,50% 14%);background:#ffe29a;opacity:.82}
 #matchHud #round.device-now{color:#ffe29a;font-weight:700}
+
+/* What a roll can reach, the letter of an element, and the dearest toll ahead. */
+#map .tile .step-mark{position:absolute;z-index:6;left:50%;top:50%;translate:-50% -50%;scale:calc(1/var(--camera-zoom,1));display:grid;place-items:center;min-width:24px;height:22px;padding:0 5px;border:2px solid #f5dfa2;border-radius:99px;background:#1a202cf2;color:#fff3cf;font:800 13px/1 system-ui;font-style:normal;font-variant-numeric:tabular-nums;pointer-events:none;box-shadow:0 2px 5px #000a}
+#map .tile.occupied .step-mark{top:88%}
+#map .tile .step-mark.due{border-color:#ff9d8a;background:#5a1512f5;color:#fff}
+#map .tile .element-sign{position:absolute;z-index:5;left:20%;top:34%;translate:-50% -50%;scale:calc(1/var(--camera-zoom,1));display:grid;place-items:center;width:17px;height:17px;border:1px solid #fffa;border-radius:50%;color:#fff;font:800 11px/1 system-ui;font-style:normal;pointer-events:none;background:#8a3a2b}
+#map .tile .element-sign[data-element="1"]{background:#235784}#map .tile .element-sign[data-element="2"]{background:#3f6328}#map .tile .element-sign[data-element="3"]{background:#654a86}
+#game #mapRoll[data-risk]::after{content:attr(data-risk);display:block;margin-top:2px;font:700 12px/1.2 system-ui;opacity:.85;font-variant-numeric:tabular-nums}
+#game #mapRoll.risky[data-risk]::after{color:#8d1408;opacity:1;font-weight:800}
+/* First-time tips. */
+.voyage-tip{position:absolute;z-index:6;left:8px;box-sizing:border-box;display:flex;align-items:center;gap:8px;max-width:min(calc(100% - 16px),24rem);padding:8px 8px 8px 12px;border:1px solid #e0bc76;border-radius:14px;background:#1a2230f5;color:#fdf3d9;box-shadow:0 4px 14px #000a;font:600 14px/1.4 system-ui}
+.voyage-tip[hidden],.mini-map[hidden],.race-track[hidden]{display:none}
+#game .voyage-tip button{flex:none;min-height:44px;min-width:44px;padding:0 10px;border:1px solid #8d7a4f;border-radius:10px;background:#2c3646;color:#ffe9b8;font:700 13px/1 system-ui}
+#game:is(.rolling,.walking) .voyage-tip,.atlas.in-battle :is(.mini-map,.race-track),#game:has(.draw-show) :is(.voyage-tip,.mini-map),#game:has(.turn-cue) .voyage-tip,#game:has(.victory-show) :is(.voyage-tip,.mini-map,.race-track){visibility:hidden!important}
+.atlas.in-battle .voyage-tip{display:none}
+/* The small map, while the camera is close. */
+#game .mini-map{position:absolute;z-index:3;left:8px;bottom:8px;width:96px;min-width:0;min-height:48px;padding:4px;border:1px solid #6b5f45;border-radius:10px;background:#10151fd9}
+#game .mini-map svg{display:block;width:100%;height:auto;pointer-events:none}
+#mapViewport:not(.pannable) .mini-map{display:none}
+/* The race to the goal, along the foot of the status bar. */
+.race-track{position:absolute;z-index:4;left:0;right:0;top:var(--hud-height);height:4px;background:#0b0e15cc;pointer-events:none}
+.race-track .race-late{position:absolute;left:80%;right:0;top:0;bottom:0;background:#a4452e88}
+.race-track b{position:absolute;top:-1px;width:8px;height:6px;margin-left:-4px;border-radius:3px;background:var(--seat);box-shadow:0 0 0 1px #0b0e15}
+#game.last-stretch .race-track{height:5px;background:#3a130ccc;box-shadow:0 0 10px #e0603888}
+#game.last-stretch #mapViewport::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 46px #d2522f66}
+/* A decisive battle, and the closing word of a rival. */
+.arena.decisive.finisher::after{content:"승부처";position:absolute;z-index:8;left:50%;top:10%;translate:-50% 0;padding:4px 16px;border-radius:99px;background:#2a0f08e6;border:1px solid #ffb46e;color:#ffe9c4;font:800 15px/1.3 system-ui;letter-spacing:.12em;pointer-events:none}
+#game #buttons .voyage-quote{display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border:1px solid var(--seat);border-radius:12px;background:#131824;letter-spacing:0}
+#game #buttons .voyage-quote .cept-figure{flex:none;width:44px;height:52px;object-fit:contain}
+#game #buttons .voyage-quote>span{display:grid;gap:2px;font-size:14px;line-height:1.45;color:#f7edd5}
+#game #buttons .voyage-quote b{font-size:12px;color:var(--seat)}
+#game:has(.victory-show) :is(#center,.hand-rail,.hand-peek,#mapViews){visibility:hidden}
+#game:has(.lap-bonus) .voyage-tip{visibility:hidden!important}
+@media(max-height:550px){#game:has(.story-bark) .voyage-tip{visibility:hidden!important}}
+.voyage-leave{max-width:min(92vw,24rem);padding:18px;border:1px solid #e0bc76;border-radius:14px;background:#1a2230;color:#fdf3d9}.voyage-leave h2{margin:0 0 6px;font-size:18px}.voyage-leave button{min-height:48px;margin:6px 8px 0 0}
+.match-fault{position:fixed;z-index:60;left:50%;bottom:24px;translate:-50% 0;box-sizing:border-box;width:min(92vw,26rem);padding:14px;border:1px solid #ff9d8a;border-radius:14px;background:#2a1414;color:#fff0e6;font:600 15px/1.45 system-ui}.match-fault p{margin:0 0 8px}.match-fault button{min-height:48px;margin-right:8px;padding:0 14px}

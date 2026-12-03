@@ -45,6 +45,8 @@ const {createServer}=require('../cept-server.cjs');
       await review.waitFor({state:'attached'});if(!await review.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
       await review.tap();assert.match(await review.locator('..').innerText(),/목표 마력/);
       await page.getByRole('button',{name:'다른 전략으로 재도전'}).tap();
+      // Spoils still to be chosen are asked about before leaving.
+      if(await page.locator('.voyage-leave').count())await page.locator('.voyage-leave button').last().tap();
       await page.locator('#picks .deck[data-kind="rec"]').first().waitFor();
       assert(await page.locator('#sheet').evaluate(dialog=>dialog.open));
       assert.equal(await page.locator('#editionChips .edition-chip[aria-pressed="true"]').getAttribute('data-edition'),edition);

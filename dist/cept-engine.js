@@ -2160,6 +2160,8 @@ function createCepter(edition="ps2"){
     if(!applyAction(s,a))return false;
     if(voyageOwners){
       const rules=voyageRules();rules.settle(s,board(s),voyageOwners,move);
+      // A contract kept by the action that brought a debt may pay it: nothing is then sold.
+      if(s.phase==='sell'&&s.players[s.debtor]?.cash>=0){debt(s);rules.settle(s,board(s),s.tiles.map(t=>t.owner));}
       rules.reviewAction(s,voyageOwners,chains,move,actionRound);
       const log=rules.ledger(s);
       s.tiles.forEach((t,i)=>{
@@ -2625,8 +2627,8 @@ function createCepter(edition="ps2"){
         s.phase='attack';break;
       }
       case 'bare':case 'equip':{
-        const id=k==='equip'?paid(s,p,x,false):null;
-        if(s.phase==='attack'){s.battle.atkItem=id;s.phase='defend';}else{s.battle.defItem=id;resolve(s);}break;
+        const had=p.cash,id=k==='equip'?paid(s,p,x,false):null;
+        if(s.phase==='attack'){s.battle.atkItem=id;if(had>p.cash)s.battle.gearPaid=had-p.cash;s.phase='defend';}else{s.battle.defItem=id;resolve(s);}break;
       }
       case 'continue':{
         const b=s.battle;delete s.battle;

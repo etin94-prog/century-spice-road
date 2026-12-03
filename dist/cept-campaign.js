@@ -235,6 +235,10 @@ function storyStageTalk(game){
 }
 // The lines of the match being played: a campaign chapter's, or a story map's.
 function matchTalk(game){
+  if(game.newVoyage){
+    const script=typeof NewTalk!=='undefined'&&!game.players[0].ai?NewTalk.script(game):null;
+    return script?{said:game.newVoyage.said||(game.newVoyage.said={}),script,scenes:false,seat(){}}:null;
+  }
   if(game.campaign){
     const index=game.campaign.chapter,script=campaignTalkLines[index],chapter=CepterCampaign.chapters[index];
     return script?{said:game.campaign.said||(game.campaign.said={}),script,scenes:true,
@@ -254,12 +258,13 @@ function nextStoryBark(){
   document.querySelector('.story-bark')?.remove();
   if(!storyBarks.length||typeof s!=='object'||!s||talkGame!==s)return;
   // A plate waits its turn while the opening notice or a drawn card holds the screen.
-  if(document.querySelector('.match-intro,.draw-show,.story-scene')||pending){storyBarkTimer=setTimeout(nextStoryBark,500);return;}
+  if(document.querySelector('.match-intro,.draw-show,.story-scene,.victory-show,.lap-bonus,.goal-reached')||pending){storyBarkTimer=setTimeout(nextStoryBark,500);return;}
   const [seat,line]=storyBarks.shift(),bark=el('div',null,'story-bark'+(seat==null?' narration':'')),words=el('span');bark.setAttribute('role','status');
   if(seat==null)words.append(el('span',line));
   else{
     bark.style.setProperty('--seat',colors[seat]);
-    words.append(el('b',seat?s.players[seat].name.split(' · ')[0]:'나'),el('span',line));bark.append(figure(seat,''));
+    const speaker=s.newVoyage&&seat&&typeof NewTalk!=='undefined'?NewTalk.cast[seat]:null;
+    words.append(el('b',speaker?speaker.title+' '+speaker.name:seat?s.players[seat].name.split(' · ')[0]:'나'),el('span',line));bark.append(figure(seat,''));
   }
   bark.append(words);viewport.append(bark);if(typeof fitStoryBark==='function')fitStoryBark();
   storyBarkTimer=setTimeout(nextStoryBark,Math.max(2600,1500+line.length*75)*(typeof paceFactor==='number'?Math.max(1,paceFactor):1));
@@ -294,7 +299,7 @@ function campaignTalk(){
     said.open=1;
     if(s.round===1&&!s.lastMove&&!s.log.length&&!s.battle){
       talk.seat();
-      for(const [seat,line] of storyStageTalk(s).script.open)queueStoryBark(seat,line);
+      for(const [seat,line] of talk.script.open)queueStoryBark(seat,line);
       return true;
     }
   }
@@ -307,6 +312,12 @@ function campaignTalk(){
     return;
   }
   if(talkAfterBattle){say(...talkAfterBattle);talkAfterBattle=null;}
+  // A toll that is the dearest so far is remarked on by whoever took it from the reader or paid it to the reader.
+  const toll=s.newVoyage?.review?.toll;
+  if(toll&&toll.amount>=150){
+    const key=toll.round+':'+toll.at+':'+toll.amount;
+    if(said.tollKey!==key){said.tollKey=key;if(toll.payer===0&&toll.owner>0)say(toll.owner,'toll');else if(toll.owner===0&&toll.payer>0)say(toll.payer,'paid');}
+  }
   const holds=seat=>s.tiles.some(t=>t.owner===seat&&t.unit);
   for(let seat=1;seat<s.players.length;seat++){
     if(holds(seat))say(seat,'land');
@@ -322,8 +333,12 @@ let ps2Profile;
 function loadPS2Profile(){
   try{
     const stored=JSON.parse(localStorage.getItem(ps2ProfileKey));
-    if(Array.isArray(stored?.cleared)&&stored.played&&Array.isArray(stored.medals))
-      ps2Profile={...ps2Profile,...stored};
+    if(Array.isArray(stored?.cleared)&&stored.played&&Array.isArray(stored.medals)){
+      // Each part of a damaged profile that is not what it should be gives way to the fresh one.
+      const same=(a,b)=>Array.isArray(a)===Array.isArray(b)&&typeof a===typeof b&&(a!=null||b==null);
+      const kept=Object.fromEntries(Object.entries(stored).filter(([k,v])=>!(k in ps2Profile)||ps2Profile[k]==null||same(v,ps2Profile[k])));
+      ps2Profile={...ps2Profile,...kept,medals:stored.medals.filter(n=>CepterArchive.medals[n-1])};
+    }
   }catch{/* The active tab can still track progress. */}
 }
 function paintPS2Story(){
@@ -428,7 +443,7 @@ function ps2RouteMap(){
   const path=points=>points.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' ');
   svg.append(make('path',{d:path(order.map(at)),class:'route-road'}));
   const open=order.filter(stage=>CepterPS2Progress.canStart(ps2Profile,stage)||ps2Profile.cleared.includes(stage));
-  let seen=[];try{seen=JSON.parse(localStorage.getItem(ps2RouteSeenKey)||'[]');}catch{}
+  let seen=[];try{const kept=JSON.parse(localStorage.getItem(ps2RouteSeenKey)||'[]');if(Array.isArray(kept))seen=kept;}catch{}
   const fresh=open.filter(stage=>!seen.includes(stage)&&stage!==order[0]);
   const reached=order.slice(0,Math.max(...open.map(stage=>order.indexOf(stage)))+1);
   const walked=make('path',{d:path(reached.map(at)),class:'route-walked'});svg.append(walked);

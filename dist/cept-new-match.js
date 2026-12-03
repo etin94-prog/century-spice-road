@@ -64,7 +64,7 @@ async function rematchVoyage(state,adjust){
     const source=own?own.versions[C.edition].deck:v.startDeck||row.versions[C.edition].deck;
     const start=deck=>{
       if(!C.validBook(deck)||NewWorld.changedCopies(source,deck)>3)throw Error('교체한 카드 구성을 확인하세요.');
-      const daily=v.daily===NewVault.today()?v.daily:null;
+      const daily=!adjust&&v.daily===NewVault.today()?v.daily:null;
       const run=NewWorld.runId(),query=new URLSearchParams({mode:'new',edition:C.edition,stage:v.stage,level:v.level,book:v.book,run,...(daily?{daily}:{})});
       beginVoyage(books,row,deck,v.stage,v.level,run,query,daily);
     };
@@ -112,35 +112,68 @@ function editVoyageBook(source,used,start){
 function newVoyageResult(controls,state){
   const {stage,level}=state.newVoyage,key='cept-new-clear-'+level;
   const won=C.outcome(state).winners.length===1&&C.outcome(state).winners[0]===0;
-  let message=won?(stage===13?'등대 군도 원정 완료':'항로 확보 · 다음 장 해금'):'원정 종료 · 덱을 바꾸어 재도전할 수 있습니다';
-  if(won)try{const sealsKey='cept-new-seals-'+level+'-'+stage;
-    const seals=JSON.parse(localStorage.getItem(sealsKey)||'{}');seals[state.newVoyage.book]=!!(seals[state.newVoyage.book]||state.newVoyage.claimed?.[0]);
-    localStorage.setItem(sealsKey,JSON.stringify(seals));
-    const stampKey='cept-new-stamps-'+level+'-'+stage;
-    const earned=NewWorld.stamps(state.newVoyage),stamps=Array.from(new Set([...JSON.parse(localStorage.getItem(stampKey)||'[]'),...earned]));localStorage.setItem(stampKey,JSON.stringify(stamps));
+  const keepJSON=(name,fallback)=>{try{const value=JSON.parse(localStorage.getItem(name));return value&&typeof value==='object'&&Array.isArray(value)===Array.isArray(fallback)?value:fallback;}catch{return fallback;}};
+  const keep=(name,value)=>{try{localStorage.setItem(name,value);return true;}catch{return false;}};
+  // The way to the next chapter is kept first, so a medal that cannot be read or kept never closes it.
+  let opened=0,kept=true;
+  if(won){
+    try{opened=Number(localStorage.getItem(key))||0;}catch{kept=false;}
+    if(opened===stage){if(keep(key,String(stage+1))){opened=stage+1;state.newVoyage.firstClear=true;}else kept=false;}
+  }
+  let message=!won?'원정 종료 · 덱을 바꾸어 재도전할 수 있습니다':!kept?'승리 · 진행을 이 기기에 저장하지 못했습니다':stage===13?'등대 군도 원정 완료':opened>stage?'항로 확보 · 다음 장 해금':'승리 · 아직 열지 않은 항로라 진행에는 남지 않습니다';
+  if(won){
+    const sealsKey='cept-new-seals-'+level+'-'+stage,seals=keepJSON(sealsKey,{});
+    seals[state.newVoyage.book]=!!(seals[state.newVoyage.book]||state.newVoyage.claimed?.[0]);keep(sealsKey,JSON.stringify(seals));
+    const stampKey='cept-new-stamps-'+level+'-'+stage,earned=NewWorld.stamps(state.newVoyage);
+    keep(stampKey,JSON.stringify([...new Set([...keepJSON(stampKey,[]).filter(name=>typeof name==='string'),...earned])]));
     if(earned.length)message+=' · 이번 대국 인장 '+earned.join('·');
     message+=' · '+(state.newVoyage.claimed?.[0]?'의뢰 달성 승리 · ':'')+'승리 덱 '+Object.keys(seals).length+'종'+(Object.keys(seals).length>=3?' · 삼색 항해장':'');
-    const record='cept-new-best-'+level+'-'+stage,best=Number(localStorage.getItem(record));if(!best||state.round<best)localStorage.setItem(record,String(state.round));const progress=Number(localStorage.getItem(key))||0;if(progress===stage){localStorage.setItem(key,String(stage+1));state.newVoyage.firstClear=true;}}catch{message+=' · 진행 저장 실패';}
+    const record='cept-new-best-'+level+'-'+stage;let best=0;try{best=Number(localStorage.getItem(record))||0;}catch{}
+    if(!best||state.round<best)keep(record,String(state.round));
+  }
   const expedition='cept-new.html?level='+level,lines=NewWorld.reviewLines(state);
-  // What to do next comes first: the next chapter after a win, the clue for another try after a loss.
-  if(won&&stage<13)controls.append(btn('다음 장으로 · '+(stage+2)+'장 '+NewWorld.titles[stage+1],()=>location.assign(expedition+'&stage='+(stage+1)),'primary voyage-next'));
+  // What was won and what to do next come first: the spoils, the next chapter after a win, the clue after a loss.
   const clue=lines.find(line=>line.startsWith('재도전 단서'));
   if(!won&&clue){const tip=el('p',clue,'voyage-clue');controls.append(tip);}
+  voyageRewards(controls,state,won);
+  const leave=go=>()=>{
+    const left=spoilsLeft(state);
+    if(!left||leaveAsked===state){go();return;}
+    leaveAsked=state;askSpoils(left,go);
+  };
+  if(won&&stage<13&&opened>stage)controls.append(btn('다음 장으로 · '+(stage+2)+'장 '+NewWorld.titles[stage+1],leave(()=>location.assign(expedition+'&stage='+(stage+1))),'primary voyage-next'));
+  if(typeof NewTalk!=='undefined'){
+    const {seat,line}=NewTalk.closing(state,won?0:state.winner),who=NewTalk.cast[seat],quote=el('p',null,'voyage-quote'),words=el('span');
+    words.append(el('b',who.title+' '+who.name),el('span','“'+line+'”'));quote.style.setProperty('--seat',colors[seat]);quote.append(figure(seat,''),words);controls.append(quote);
+  }
   const review=el('details'),summary=el('summary','대국 복기 · 승부처'),list=el('ul');
   lines.forEach(line=>list.append(el('li',line)));review.append(summary,list);controls.append(review);
   if(state.newVoyage.bestPoint){
     const p=state.newVoyage.bestPoint;
     controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 같은 주사위 순서로 다시 둡니다'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));
   }
-  voyageRewards(controls,state,won);
   const ownBook=state.newVoyage.book==='own';
-  controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',()=>rematchVoyage(state,false)),...(ownBook?[]:[btn('카드 3장 교체 후 재도전',()=>rematchVoyage(state,true))]),
-    btn('내 북 편집',()=>editOwnBook()),btn('다른 전략으로 재도전',()=>location.assign(expedition+'&stage='+stage+'&origin='+state.edition+'&alternatives='+state.newVoyage.book)),
-  btn('원정 지도로',()=>location.assign(expedition)));
+  controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',leave(()=>rematchVoyage(state,false))),...(ownBook?[]:[btn('카드 3장 교체 후 재도전',leave(()=>rematchVoyage(state,true)))]),
+    btn('내 북 편집',()=>editOwnBook()),btn('다른 전략으로 재도전',leave(()=>location.assign(expedition+'&stage='+stage+'&origin='+state.edition+'&alternatives='+state.newVoyage.book))),
+  btn('원정 지도로',leave(()=>location.assign(expedition))));
 }
+// Spoils still to be chosen in a finished match.
+let leaveAsked=null;
+function spoilsLeft(state){
+  const r=state?.newVoyage?.reward;if(!r||state.newVoyage.practice)return 0;
+  const taken=NewVault.payment(voyageRun(state))?.taken||r.taken||[];
+  return Math.max(0,Math.min(r.picks,r.offers.length)-taken.length);
+}
+function askSpoils(left,go){
+  const dialog=el('dialog',null,'voyage-leave');dialog.setAttribute('aria-label','고르지 않은 전리품');
+  dialog.append(el('h2','전리품 '+left+'장이 남았습니다'),el('p','지금 떠나면 다음 출전 때 사라집니다.'),btn('전리품 고르기',()=>{dialog.close();document.querySelector('#buttons .voyage-reward')?.scrollIntoView({block:'center'});},'primary'),btn('그냥 떠나기',()=>{dialog.close();go();}));
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+// The name a match goes by in the collection's accounts.
+function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v.seed??0);}
 (async()=>{
   const q=new URLSearchParams(location.search);
-  const back=()=>location.assign('cept-new.html?level='+(s?.newVoyage?.level??1));
+  const back=()=>location.assign('cept-new.html?level='+(/^[0-3]$/.test(q.get('level')||'')?q.get('level'):s?.newVoyage?.level??1));
   $('siteHeader').querySelector('a').href='cept-new.html';
   $('setup').onclick=back;$('setup').textContent='원정 지도';$('setup').setAttribute('aria-label','원정 지도');document.title='NEW 컬드셉트 · 등대 군도';
   $('lobby').hidden=true;
@@ -160,7 +193,7 @@ function newVoyageResult(controls,state){
     if(q.has('bookedit')){editOwnBook(back);return;}
     const stage=Number(q.get('stage')),level=Number(q.get('level'));
     // The day's route is open to everyone that day, whatever chapters are cleared.
-    const plan=q.get('daily')===NewVault.today()?NewVault.dailyPlan():null,daily=plan&&plan.stage===stage&&plan.level===level&&plan.edition===C.edition?plan.date:null;
+    const plan=q.get('daily')===NewVault.today()?NewVault.dailyPlan():null,daily=plan&&plan.stage===stage&&plan.level===level&&plan.edition===C.edition&&await dailyBook(books,plan)===q.get('book')?plan.date:null;
     let cleared=0;try{cleared=Number(localStorage.getItem('cept-new-clear-'+level))||0;}catch{}
     if(!q.has('stage')||!q.has('level')||!NewWorld.titles[stage]||!NewWorld.difficulties[level]||(!daily&&stage>cleared))throw Error('아직 열리지 않은 항로입니다.');
     const row=q.get('book')==='own'?ownVoyageRow():books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
@@ -169,6 +202,11 @@ function newVoyageResult(controls,state){
     if(row.id!=='own'&&!starters.has(row.id)&&!NewVault.hasDeck(row.id)&&q.get('loan')!=='1'&&!daily)throw Error('아직 얻지 못한 덱입니다. 원정 지도에서 덱을 다시 고르세요.');
     const start=()=>beginVoyage(books,row,player.deck,stage,level,q.get('run'),null,daily);
     // A match still in progress is not replaced without asking.
+    if(s?.newVoyage&&s.phase==='over'&&spoilsLeft(s)){
+      const pick=btn('전리품 받으러 가기',()=>{$('notice').replaceChildren();history.replaceState(null,'','cept.html?mode=new&edition='+encodeURIComponent(C.edition)+'&resume=1');enter();},'primary');
+      $('notice').replaceChildren(el('p','지난 대국의 전리품 '+spoilsLeft(s)+'장을 아직 고르지 않았습니다. 새로 출전하면 사라집니다.'),pick,btn('새로 출전',()=>{$('notice').replaceChildren();start();}));
+      $('notice').classList.add('voyage-ask');return;
+    }
     if(s?.newVoyage&&!s.newVoyage.practice&&s.phase!=='over'){
       const resume=btn('하던 대국 이어하기',()=>{$('notice').replaceChildren();history.replaceState(null,'','cept.html?mode=new&edition='+encodeURIComponent(C.edition)+'&resume=1');enter();},'primary');
       $('notice').replaceChildren(el('p','진행 중인 원정이 있습니다 · '+(s.newVoyage.stage+1)+'장 '+NewWorld.titles[s.newVoyage.stage]+' · '+s.round+'라운드. 새로 출전하면 이 대국은 사라집니다.'),resume,btn('새로 출전',()=>{$('notice').replaceChildren();start();}));
@@ -177,6 +215,13 @@ function newVoyageResult(controls,state){
     start();
   }catch(error){$('notice').replaceChildren(el('p',error.message),btn('원정 지도로',back));}
 })();
+// The deck everyone sails the day's route with, as the hub chooses it.
+async function dailyBook(books,plan){
+  const study=await fetch('cept-new-field-study.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
+  const rows=books.filter(b=>b.versions[plan.edition]).map(b=>({id:b.id,sourceEdition:plan.edition,...b.versions[plan.edition]}));
+  const picks=NewWorld.recommend(rows,NewWorld.board(plan.stage,plan.edition),study,plan.edition);
+  return (picks[plan.pick]||picks[0])?.book.id;
+}
 function beginVoyage(books,row,deck,stage,level,run,query,daily){
     const pool=books.filter(b=>b.versions[C.edition]||b.compatible?.[C.edition]).map(b=>({id:b.id,...(b.versions[C.edition]||b.compatible[C.edition])}));
     const mapId='new-'+(stage+1),rivals=NewWorld.rivals(pool,row,C.maps[mapId],stage,level,1+Number(stage>=4)+Number(stage>=9));
@@ -189,6 +234,7 @@ function beginVoyage(books,row,deck,stage,level,run,query,daily){
       NewWorld.provision(C,state,level);return state;
     });
     s.newVoyage={stage,level,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
+    if(daily)NewVault.startDaily(daily,voyageRun(s));
     try{localStorage.setItem('cept-new-last',C.edition);}catch{/* A device that keeps nothing still plays. */}
     enter();
 }
@@ -199,16 +245,16 @@ function voyageRewards(controls,state,won){
   const v=state.newVoyage;
   if(v.practice||state!==s)return;
   if(v.daily&&!v.dailyKept){
-    NewVault.recordDaily(v.daily,{won,rounds:state.round,total:C.total(state,0),stage:v.stage});v.dailyKept=true;save();
+    v.dailyKept=NewVault.recordDaily(v.daily,{won,rounds:state.round,total:C.total(state,0),stage:v.stage},voyageRun(state));save();
   }
   // A win brings the beaten cepters' decks into the collection and a key for any other deck; the first clearing
   // of a chapter brings one key more.
   if(!v.spoils){
-    const gained=won?NewVault.grantDecks((v.rivalBooks||[]).map(r=>r.id)):[],keys=won?1+Number(!!v.firstClear):0;
-    if(keys)NewVault.addKeys(keys);
-    v.spoils={decks:gained,keys};save();
+    const paid=won?NewVault.pay(voyageRun(state),{deckIds:(v.rivalBooks||[]).map(r=>r.id),keyCount:1+Number(!!v.firstClear)}):{decks:[],keys:0};
+    if(paid){v.spoils=paid;save();}
   }
-  if(won){
+  if(won&&!v.spoils)controls.append(el('p','이 기기에 저장할 수 없어 덱과 열쇠를 받지 못했습니다. 저장 공간을 비운 뒤 이 결과를 다시 여세요.','voyage-spoils'));
+  if(won&&v.spoils){
     const names=(v.rivalBooks||[]).filter(r=>v.spoils.decks.includes(r.id)).map(r=>'「'+r.name+'」');
     controls.append(el('p',(names.length?'덱 획득 · '+names.join(' ')+' · ':'상대 덱은 이미 보유 · ')+'열쇠 +'+v.spoils.keys+' (보유 '+NewVault.keys()+'개) · 원정 지도의 「다른 덱 찾기」에서 씁니다','voyage-spoils'));
   }
@@ -224,7 +270,7 @@ function voyageRewards(controls,state,won){
     pool.sort((a,b)=>order(a)-order(b)||a-b);
     v.reward={offers:pool.slice(0,picks?picks+2:0),picks,taken:[]};save();
   }
-  const r=v.reward;if(!r.offers.length)return;
+  const r=v.reward;r.taken=NewVault.payment(voyageRun(state))?.taken?.slice()||r.taken;if(!r.offers.length)return;
   const box=el('section',null,'voyage-reward'),title=el('h3'),row=el('div',null,'reward-cards');
   box.append(title,row);
   const kind=c=>c.kind==='creature'?'ST '+c.st+' · HP '+c.hp:c.kind==='item'?'아이템':'주문';
@@ -234,8 +280,9 @@ function voyageRewards(controls,state,won){
     row.replaceChildren(...r.offers.map(id=>{
       const c=C.cards[id],taken=r.taken.includes(id),card=btn('',()=>{
         if(r.taken.length>=r.picks||r.taken.includes(id))return;
-        if(!NewVault.grant(C.edition,[id])){title.textContent='이 기기에 저장할 수 없어 전리품을 보관하지 못했습니다.';return;}
-        r.taken.push(id);save();paint();
+        const now=NewVault.take(voyageRun(state),C.edition,id,r.picks);
+        if(!now){title.textContent='이 기기에 저장할 수 없어 전리품을 보관하지 못했습니다.';return;}
+        r.taken=now.slice();save();paint();
       },'reward-card'+(taken?' taken':''));
       const face=cardSeal(id);face.alt='';
       card.append(face,el('b',c.name),el('small',c.cost+'G · '+kind(c)),el('em',taken?'획득':'보유 '+(have[id]||0)+'장'));

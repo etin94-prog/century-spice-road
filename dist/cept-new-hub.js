@@ -30,10 +30,13 @@
 
  // ── 상단: 이어하기 · 난이도 · 진행도 ──
  function renderResume(){
-   const link=ui('resume'),last=saved('cept-new-last');link.hidden=true;
-   if(!last)return;
+   const link=ui('resume'),editions=['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'],recent=saved('cept-new-last');link.hidden=true;
+   // The match begun last comes first; one left unfinished in another edition is offered when that one is over.
+   for(const last of [recent,...editions.filter(e=>e!==recent)]){
+   if(!editions.includes(last))continue;
    const match=savedJSON('cept-new-match-'+last,null);
-   if(match?.newVoyage&&match.phase!=='over'&&(match.newVoyage.stage===0||match.newVoyage.chart===W.chartRevision)){link.href='cept.html?mode=new&edition='+encodeURIComponent(last)+'&resume=1';link.hidden=false;}
+   if(match?.newVoyage&&W.sound(match)&&match.phase!=='over'&&(match.newVoyage.stage===0||match.newVoyage.chart===W.chartRevision)){link.href='cept.html?mode=new&edition='+encodeURIComponent(last)+'&resume=1';link.hidden=false;return;}
+   }
  }
  function renderLevels(){
    const host=ui('levels');

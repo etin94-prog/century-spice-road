@@ -21,19 +21,29 @@ self.addEventListener('fetch',event=>{
     return;
   }
   if(path.startsWith('art/')){
-    event.respondWith(caches.open(ART).then(async cache=>{
+    event.respondWith((async()=>{
+      let cache;try{cache=await caches.open(ART);}catch{return fetch(request);}
       const kept=await cache.match(request);
       // A kept file is rechecked once while this worker runs, not on every ask (nor right after it was fetched).
-      if(kept){if(!checked.has(request.url)){checked.add(request.url);fetch(request).then(response=>{if(response.ok&&response.status===200)cache.put(request,response.clone());}).catch(()=>checked.delete(request.url));}return kept;}
+      if(kept){if(!checked.has(request.url)){checked.add(request.url);fetch(request).then(response=>{if(response.ok&&response.status===200)return cache.put(request,response.clone());}).catch(()=>checked.delete(request.url));}return kept;}
       // A file already coming in (a sound the player started) is waited for, not fetched again.
       if(keeping.has(request.url)){await keeping.get(request.url);const now=await cache.match(request);if(now)return now;}
       return fetchWhole(request.url);
-    }));
+    })());
     return;
   }
   if(/\.(js|css|html|json)$/.test(path)||path===''||request.mode==='navigate'){
-    event.respondWith(caches.open(CODE).then(cache=>fetch(request).then(response=>{if(response.ok&&response.status===200)cache.put(request,response.clone());return response;})
-      .catch(()=>cache.match(request,{ignoreSearch:request.mode==='navigate'}).then(kept=>kept||Response.error()))));
+    // One copy of a file is kept, the last one fetched, whatever its address carried after "?". A script or a style is
+    // checked against the server each time, so a page is never put together from two versions.
+    const name=url.origin+url.pathname;
+    event.respondWith((async()=>{
+      let cache=null;try{cache=await caches.open(CODE);}catch{/* Played from the network alone. */}
+      try{
+        const response=await (request.mode==='navigate'?fetch(request):fetch(request,{cache:'no-cache'}));
+        if(cache&&response.ok&&response.status===200)event.waitUntil(cache.put(name,response.clone()).catch(()=>{}));
+        return response;
+      }catch{return await cache?.match(name)||Response.error();}
+    })());
   }
 });
 // Files being fetched whole and kept, by address.

@@ -65,8 +65,10 @@ function setLevels(){
     gain.linearRampToValueAtTime(level**1.4,now+.035);
   }
 }
+let hushedMusic=false;
 function startMusic(){
   if(!$('musicOn').checked||!audio.src)return;
+  if(document.hidden){hushedMusic=true;return;}
   const src=audio.src;
   audio.play().then(()=>{retryMusic=false;$('audioStatus').textContent='';}).catch(e=>{
     if(audio.src!==src||e.name==='AbortError')return;
@@ -145,8 +147,10 @@ const cues={
   card:['triangle',[[0,460,690,.055]]],
   victory:['triangle',[[0,392,392,.14],[.14,494,494,.14],[.28,587,587,.14],[.42,784,784,.35]]]
 };
-function playEffect(name){
-  if(!soundContext||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
+// A sound that cannot be made is left out; it never stops the game.
+function playEffect(name){try{soundEffect(name);}catch(error){console.warn(error);}}
+function soundEffect(name){
+  if(document.hidden||!soundContext||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
   if(name==='tableRoll'){
     const ctx=soundContext,start=ctx.currentTime+.006;
     duckMusic(.55);
@@ -243,9 +247,9 @@ function cancelCreatureVoice(){
 async function announceCreatures(ids){
   cancelCreatureVoice();
   const request=voiceRequest;
-  if(!effectBus||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
+  if(document.hidden||!effectBus||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
   const creatures=ids.filter(id=>C.cards[id]?.kind==='creature');
-  const clips=await Promise.all(creatures.map(id=>loadCreatureVoice(creatureVoice(id))));
+  const clips=await Promise.all(creatures.map(async id=>{try{return await loadCreatureVoice(creatureVoice(id));}catch{return null;}}));
   if(request!==voiceRequest||$('game').hidden||!$('effectsOn').checked||!Number($('effectVolume').value))return;
   let start=soundContext.currentTime+.07;
   for(const [i,clip] of clips.entries()){
@@ -273,8 +277,8 @@ async function announceCreatures(ids){
 $('effectsOn').addEventListener('input',()=>{if(!$('effectsOn').checked)cancelCreatureVoice();});
 $('setup').addEventListener('click',cancelCreatureVoice);
 // A table put in the background falls silent, and takes its music up again when it comes back.
-let hushedMusic=false;
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)soundContext?.suspend?.().catch?.(()=>{});else soundContext?.resume?.().catch?.(()=>{});
   if(document.hidden){if(!audio.paused){audio.pause();hushedMusic=true;}}
   else if(hushedMusic){hushedMusic=false;if($('musicOn').checked)audio.play().catch(()=>{});}
 });

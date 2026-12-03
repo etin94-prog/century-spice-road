@@ -251,7 +251,7 @@ const launched=url=>{
       pass('?stage · ?alternatives · ?origin · ?level');
 
       // 9. 이어하기 링크
-      await page.evaluate(()=>{localStorage.setItem('cept-new-last','ps2');localStorage.setItem('cept-new-match-ps2',JSON.stringify({newVoyage:{stage:0},phase:'roll'}));});
+      await page.evaluate(()=>{localStorage.setItem('cept-new-last','ps2');localStorage.setItem('cept-new-match-ps2',JSON.stringify({newVoyage:{stage:0,level:1},mapId:'new-1',phase:'roll'}));});
       await page.goto(root+'/cept-new.html');await ready(page);
       assert(await page.locator('#resume').isVisible());assert.match(await page.locator('#resume').getAttribute('href'),/^cept\.html\?mode=new&edition=ps2&resume=1$/);
       await page.locator('.isle.is-next').tap();await settle(page);
@@ -260,7 +260,7 @@ const launched=url=>{
       const link=await page.locator('#resume').boundingBox();assert(link.y+link.height<=height&&link.x+link.width<=width+.5&&link.height>=44);
       m=await page.evaluate(measure);checkSurface('이어하기가 있는 지도',m);
       map=await page.evaluate(islands);assert.deepEqual(map.outside,[]);assert.deepEqual(map.overlaps,[]);assert(!map.mapScrolls);
-      await page.evaluate(()=>localStorage.setItem('cept-new-match-ps2','{not json'));
+      await page.evaluate(()=>{for(const name of Object.keys(localStorage))if(name.startsWith('cept-new-match-'))localStorage.removeItem(name);localStorage.setItem('cept-new-match-ps2','{not json');});
       const reopened=await context.newPage();
       reopened.on('pageerror',error=>errors.push(error.message));
       await reopened.goto(root+'/cept-new.html');await ready(reopened);
