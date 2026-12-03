@@ -16,6 +16,7 @@ const seats = (s, f) => seq(s.n).map(f);
 function sale(s) {
   function open() {
     s.lots = (s.buy ? s.houses : s.checks).splice(-s.n).sort((a, b) => a - b);
+    if (!s.buy) (s.shown ??= []).push(...s.lots);
     s.bids = seats(s, () => 0);
     s.out = [];
     s.offers = {};

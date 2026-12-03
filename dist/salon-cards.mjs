@@ -190,6 +190,7 @@ function six(s) {
     let d = shuffle(seq(104, 1));
     s.hands = seats(s, () => d.splice(-10).sort((a, b) => a - b));
     s.rows = seq(4).map(() => [d.pop()]);
+    s.seen = s.rows.flat();
     s.bids = [];
   };
   if (!s.hands) {
@@ -213,6 +214,7 @@ function six(s) {
       row.length = 0;
     }
     row.push(bid.x);
+    s.seen?.push(bid.x);
   };
   function resolve() {
     while (s.queue.length) {
@@ -375,7 +377,7 @@ function schotten(s) {
       )
         finish(s, [+(p === 0), +(p === 1)], "경계석 장악");
   }
-  if (s.card == null) {
+  if (s.card == null && !s.sim) {
     const seen = new Set(s.stones.flatMap((z) => z.a.flat())),
       unknown = seq(54).filter((x) => !seen.has(x));
     s.stones.forEach((z, i) => {
@@ -454,6 +456,7 @@ function lama(s) {
     let d = shuffle(copies(8, seq(7, 1)));
     s.hands = seats(s, () => d.splice(-6));
     s.top = d.pop();
+    s.pile = [s.top];
     s.deck = d;
     s.out = [];
     s.lastPlay = s.p;
@@ -498,6 +501,7 @@ function lama(s) {
         () => {
           s.lastPlay = s.p;
           s.top = x;
+          s.pile?.push(x);
           a.splice(a.indexOf(x), 1);
           if (!a.length) end();
           else next(s, (p) => !s.out.includes(p));

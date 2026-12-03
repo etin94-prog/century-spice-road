@@ -62,6 +62,7 @@ jobs:
           node qa/poker-short-allin.cjs
           node qa/hula-thanks.cjs
           node qa/salon-santorini.mjs
+          node qa/salon-sample.mjs
           node qa/ww-rules.mjs
           node qa/ww-sports-draw.mjs
       - uses: actions/setup-java@v4
@@ -103,7 +104,7 @@ jobs:
           node qa/sim/cept-browser-sim.cjs 390x844 ps2-1 2 "$RUNNER_TEMP/sim-tall" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-tall.log" 2>&1 || echo "::warning title=Browser simulation (tall)::$(tail -c 1200 "$RUNNER_TEMP/sim-tall.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-tall.log"
           node qa/cept-room.cjs --recover-only
-          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs'
+          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs && node qa/salon-room.cjs && node qa/salon-set-race.cjs'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

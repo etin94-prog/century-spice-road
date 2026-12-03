@@ -2,13 +2,18 @@ import { state, withBoardRandom, ai, pawn } from "./salon-core.mjs";
 import { tiles } from "./salon-tiles.mjs";
 import { cards } from "./salon-cards.mjs";
 import { market } from "./salon-market.mjs";
-import { risk } from "./salon-risk.mjs";
+import { risk, sealSet, sealCode, findSet, setLimit } from "./salon-risk.mjs";
+import { sample, sampled } from "./salon-sample.mjs";
 import { go, goAI, pointName } from "./salon-go.mjs";
 export const engines = { go, ...tiles, ...cards, ...market, ...risk };
 export function start(id, roles, random) {
   const board = state(id, roles.length + 1);
   board.rng = Math.floor(random() * 4294967296);
   withBoardRandom(board, () => engines[id](board));
+  if (id === "set") {
+    board.duel = true;
+    board.sealed = [];
+  }
   return {
     edition: 6,
     board,
@@ -21,6 +26,18 @@ export function start(id, roles, random) {
 export function applySeat(g, action) {
   const s = g.board;
   if (g.over || !Number.isInteger(action.i)) return false;
+  // A room begun before races took turns; keep replaying it that way.
+  if (s.duel && action.kind === "move" && s.round === 1 && !s.sealed.length)
+    s.duel = false;
+  if (s.duel) {
+    if (action.kind !== "seal" || !sealSet(s, g.turn, action.i)) return false;
+    withBoardRandom(s, () => engines.set(s));
+    s.log = s.log.slice(-40);
+    g.log = [{ msg: pawn(g.turn) + " · 답 제출" }];
+    s.p = g.turn = (g.turn + 1) % s.n;
+    g.over = s.done;
+    return true;
+  }
   if (g.turn !== s.p) {
     if (action.kind !== "pass" || action.i !== 0) return false;
   } else {
@@ -140,8 +157,20 @@ function playRound(s, tries) {
   }
   return ranked.sort((a, b) => b.score - a.score)[0].i;
 }
+// Seconds the computer takes to find a set.
+export const setPace = {
+  Easy: [28, 44],
+  Medium: [15, 26],
+  Hard: [8, 14],
+  Hell: [4, 7],
+};
 export function selectAction(g) {
   const s = g.board;
+  if (s.duel) {
+    const [lo, hi] = setPace[g.players[g.turn].level] ?? setPace.Medium,
+      ms = Math.min(setLimit, 1000 * (lo + Math.random() * (hi - lo)));
+    return { kind: "seal", i: sealCode(s, ms, findSet(s.table)) };
+  }
   if (s.p !== g.turn) return { kind: "pass", i: 0 };
   const { moves } = engines[s.id](s),
     level = g.players[s.p].level;
@@ -150,6 +179,8 @@ export function selectAction(g) {
   if (level === "Easy") m = moves[Math.floor(Math.random() * moves.length)];
   else if (["Hard", "Hell"].includes(level) && s.id === "azul")
     m = moves[playRound(s, level === "Hell" ? 30 : 8)];
+  else if (["Hard", "Hell"].includes(level) && sampled.includes(s.id))
+    m = moves[sample(engines[s.id], s, level === "Hell" ? 320 : 40)];
   else if (
     ["Hard", "Hell"].includes(level) &&
     ["santorini", "quarto", "gobble", "quixo"].includes(s.id)

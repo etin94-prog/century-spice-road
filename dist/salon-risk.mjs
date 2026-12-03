@@ -371,7 +371,7 @@ const describe = (x) => {
   let [n, c, f, k] = props(x);
   return inks[c] + " " + fill[f] + " " + shape[k].repeat(n + 1);
 };
-const findSet = (a) => {
+export const findSet = (a) => {
   for (let i = 0; i < a.length; i++)
     for (let j = i + 1; j < a.length; j++)
       for (let k = j + 1; k < a.length; k++)
@@ -386,6 +386,54 @@ export function callSet(s, p) {
   s.p = p;
   return true;
 }
+// In a room both seats hunt at once. Each seals one answer, with the time it took, in turn order;
+// when all are in, the quickest real set scores. A sealed answer is one whole number:
+// milliseconds * 32768 + three table positions in base 32, or no positions for "none found".
+export const setLimit = 45000;
+export const sealCode = (s, ms, cards) =>
+  Math.round(ms) * 32768 +
+  (cards?.length === 3
+    ? cards.map((x) => s.table.indexOf(x)).reduce((t, i) => t * 32 + i, 0)
+    : 0);
+export function unseal(s, code) {
+  if (!Number.isSafeInteger(code) || code < 0) return null;
+  const ms = Math.floor(code / 32768),
+    k = code % 32768,
+    at = [Math.floor(k / 1024), Math.floor(k / 32) % 32, k % 32];
+  if (ms > setLimit) return null;
+  if (!k) return { ms, cards: null };
+  if (new Set(at).size < 3 || at.some((i) => i >= s.table.length)) return null;
+  return { ms, cards: at.map((i) => s.table[i]) };
+}
+export const isSet = (cards) => Boolean(cards?.length === 3 && setOk(cards));
+export function sealSet(s, p, code) {
+  const answer = unseal(s, code);
+  if (!answer) return false;
+  s.sealed.push({ p, ...answer });
+  if (s.sealed.length < s.n) return true;
+  const good = s.sealed
+    .filter((a) => isSet(a.cards))
+    .sort((a, b) => a.ms - b.ms);
+  for (const a of s.sealed)
+    if (a.cards && !isSet(a.cards)) {
+      s.score[a.p]--;
+      s.log.push(pawn(a.p) + " · 세트가 아닙니다 −1");
+    }
+  const won = good[0]?.cards ?? findSet(s.table);
+  // An exact tie scores for both, so neither seat has an edge.
+  for (const a of good.filter((a) => a.ms === good[0].ms)) {
+    s.score[a.p]++;
+    s.log.push(pawn(a.p) + " · " + (a.ms / 1000).toFixed(1) + "초에 세트 +1");
+  }
+  if (!good.length) s.log.push("아무도 찾지 못해 세트 한 벌을 치웁니다");
+  s.last = { p: good[0]?.p ?? null, ms: good[0]?.ms ?? 0, cards: won };
+  s.table = s.table.filter((x) => !won.includes(x));
+  if (s.table.length < 12) s.table.push(...s.deck.splice(-3));
+  s.sealed = [];
+  s.pick = [];
+  s.round++;
+  return true;
+}
 function sets(s) {
   if (!s.table) {
     s.deck = shuffle(seq(81));
@@ -394,7 +442,7 @@ function sets(s) {
     s.pick = [];
   }
   const v = screen(
-    s.live
+    s.live || s.duel
       ? "먼저 찾는 쪽이 가져갑니다. 틀리면 1점을 잃습니다."
       : "세 장의 개수·색·채움·모양이 각각 모두 같거나 모두 달라야 합니다.",
   );
@@ -445,7 +493,7 @@ function sets(s) {
       describe(x),
       () => {
         s.pick.push(x);
-        if (s.pick.length === 3) {
+        if (s.pick.length === 3 && !s.duel) {
           const ok = setOk(s.pick);
           if (ok) take(s.pick, s.p);
           else s.score[s.p]--;
@@ -459,6 +507,13 @@ function sets(s) {
       [2, 5, 6][props(x)[1]],
     );
   });
+  if (s.duel && s.last)
+    v.show(
+      s.last.p == null
+        ? "지난 세트 · 아무도 찾지 못했습니다"
+        : pawn(s.last.p) + "의 지난 세트 · " + (s.last.ms / 1000).toFixed(1) + "초",
+      s.last.cards.map((x) => tile(describe(x), [2, 5, 6][props(x)[1]])),
+    );
   if (s.pick.length) {
     v.show(
       "선택한 카드",

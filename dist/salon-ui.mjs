@@ -2,12 +2,13 @@ import {styleTable, surface, stylePiece, tableMotion} from "./salon-material.mjs
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
-import { callSet } from "./salon-risk.mjs";
+import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs";
 import {
   engines,
   start,
   applySeat,
   browserAction,
+  setPace,
 } from "./salon-room-engine.mjs";
 const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
 const catalog = [...games, bonus];
@@ -103,7 +104,7 @@ const guides = [
   "가장자리에서 중립 또는 내 큐브를 집어 같은 줄의 다른 끝에서 밀어 넣습니다. 상대와 동시에 다섯 개가 이어지면 상대가 이깁니다. 같은 국면 세 번은 무승부로 처리합니다.",
   "크기별 두 말씩 사용합니다. 손안의 말을 놓거나 내 맨 위 말을 옮깁니다. 작은 말은 어느 색이든 덮을 수 있습니다. 같은 국면 세 번은 무승부로 처리합니다.",
   "다섯 사원에 들어갑니다. 귀환자끼리 바닥의 보석을 나누고, 단독 귀환하면 유물을 회수합니다. 같은 위험이 두 번 나오면 남은 탐험가는 이번 가방을 잃습니다.",
-  "AI와 동시에 찾는 속도 대결입니다. 개수·색·채움·모양을 각각 봤을 때 셋 모두 같거나 셋 모두 달라야 합니다. 먼저 세 장을 고른 쪽이 1점, 틀리면 −1점입니다. 세트가 없으면 세 장이 자동으로 더 열립니다. AI 난이도가 높을수록 빨리 찾습니다. 친구 초대 방에서는 번갈아 찾습니다.",
+  "AI와 동시에 찾는 속도 대결입니다. 개수·색·채움·모양을 각각 봤을 때 셋 모두 같거나 셋 모두 달라야 합니다. 먼저 세 장을 고른 쪽이 1점, 틀리면 −1점입니다. 세트가 없으면 세 장이 자동으로 더 열립니다. AI 난이도가 높을수록 빨리 찾습니다. 친구 초대 방에서도 동시에 찾습니다. 판마다 45초 안에 세 장을 한 번 고르고, 더 빨리 맞힌 쪽이 1점입니다.",
 ];
 const bga = [
   "azul",
@@ -188,6 +189,13 @@ function actionFeedback(actor) {
   if (actor === seat()) cardAudio.buzz("commit");
 }
 function play(m, source) {
+  if (inviteId && s.duel) {
+    m.run();
+    if (s.pick.length === 3) sealMine(s.pick);
+    cardAudio.cue("deal");
+    render();
+    return;
+  }
   if (inviteId) {
     if (!myTurn() || g.board.p !== seat()) return;
     const moves = engines[id](s).moves;
@@ -362,7 +370,7 @@ function race() {
   const table = s.table.join();
   if (table !== raceKey) {
     raceKey = table;
-    const [lo, hi] = { Easy: [28, 48], Medium: [15, 26], Hard: [8, 14], Hell: [4, 7] }[soloLevel.value] ?? [15, 26];
+    const [lo, hi] = setPace[soloLevel.value] ?? setPace.Medium;
     raceAt = Date.now() + 1000 * (lo + Math.random() * (hi - lo));
   }
   raceTimer = setTimeout(() => {
@@ -372,19 +380,94 @@ function race() {
     render();
   }, Math.max(0, raceAt - Date.now()));
 }
+// Room Set: both seats hunt at once. My answer is kept on this device until my seat may write it,
+// and a short-lived presence mark tells the other seat how quickly I found a set.
+let duelTimer, duelKey, duelMine, duelMark;
+function duelRead() {
+  const key = "salon-set-" + inviteId + "-" + seat() + "-" + s.round;
+  if (duelKey === key) return duelMine;
+  duelKey = key;
+  duelMine = null;
+  try {
+    duelMine = JSON.parse(sessionStorage.getItem(key));
+  } catch {}
+  duelMine ??= { from: Date.now() };
+  duelSave();
+  // A write notifies this page at once, so it must wait for the replay in progress.
+  const mark = duelMark;
+  if (mark) setTimeout(() => roomService.set(mark, null).catch(() => {}), 0);
+  duelMark = null;
+  return duelMine;
+}
+function duelSave() {
+  try {
+    sessionStorage.setItem(duelKey, JSON.stringify(duelMine));
+  } catch {}
+}
+function sealMine(cards) {
+  const mine = duelRead();
+  if (mine.code != null) return;
+  const ms = Math.min(setLimit, Math.max(0, Date.now() - mine.from));
+  mine.code = sealCode(s, ms, cards);
+  duelSave();
+  if (!isSet(cards)) return;
+  duelMark = roomRef(
+    roomService,
+    inviteId,
+    "presence/" + seat() + "/connections/set-" + s.round + "-" + Math.round(ms),
+  );
+  roomService.onDisconnect(duelMark).remove().catch(() => {});
+  roomService.set(duelMark, true).catch(() => {});
+}
+// The quickest set another seat has already found this round, if any.
+function rivalTime() {
+  const times = s.sealed
+    .filter((a) => a.p !== seat() && isSet(a.cards))
+    .map((a) => a.ms);
+  for (const [p, row] of Object.entries(online.presence ?? {}))
+    if (Number(p) !== seat())
+      for (const key of Object.keys(row?.connections ?? {})) {
+        const [tag, round, ms] = key.split("-");
+        if (tag === "set" && Number(round) === s.round) times.push(Number(ms));
+      }
+  return Math.min(...times, Infinity);
+}
+function duelTick() {
+  clearTimeout(duelTimer);
+  if (!inviteId || !online?.ready || !s?.duel || s.done) return;
+  const mine = duelRead(),
+    spent = Date.now() - mine.from;
+  if (mine.code == null && spent > Math.min(setLimit, rivalTime())) {
+    s.pick = [];
+    sealMine(null);
+    render();
+    return;
+  }
+  if (mine.code != null && g.turn === seat() && myTurn())
+    submitOnline({ kind: "seal", i: mine.code });
+  else if (mine.code == null)
+    $("prompt").textContent =
+      "먼저 찾는 쪽이 가져갑니다 · " +
+      Math.max(0, Math.ceil((setLimit - spent) / 1000)) +
+      "초";
+  duelTimer = setTimeout(duelTick, 250);
+}
 function render() {
   clearTimeout(timer);
   if (id === "set" && !inviteId) s.live = true;
   if (inviteId) {
     if (!online?.ready) return;
     s = g.board;
-    if (g.turn === seat() && s.p !== seat() && myTurn())
+    if (!s.duel && g.turn === seat() && s.p !== seat() && myTurn())
       timer = setTimeout(() => {
         if (myTurn() && g.board.p !== seat())
           submitOnline({ kind: "pass", i: 0 });
       }, 40);
   }
-  const observing = s.p !== seat() || Boolean(inviteId && !myTurn());
+  const duel = Boolean(inviteId && s.duel && !s.done),
+    observing = duel
+      ? duelRead().code != null
+      : s.p !== seat() || Boolean(inviteId && !myTurn());
   const v = s.done ? null : engines[id](s);
   race();
   document.body.dataset.observing = String(observing);
@@ -421,8 +504,10 @@ function render() {
     return;
   }
   $("turn").textContent =
-    s.live && !s.called ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
-  $("prompt").textContent = observing && !s.called
+    duel || (s.live && !s.called) ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
+  $("prompt").textContent = duel && observing
+    ? "답을 냈습니다. 상대를 기다리고 있습니다."
+    : observing && !s.called
     ? "상대가 수를 고르고 있습니다."
     : v.prompt;
   const groups = Object.groupBy
@@ -552,6 +637,9 @@ function render() {
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
   motion.settle();
+  // A replayed move is counted only after this render, so never write from inside it.
+  clearTimeout(duelTimer);
+  if (duel) duelTimer = setTimeout(duelTick, 0);
   if (observing) {
     actions.replaceChildren();
     if (!inviteId)
