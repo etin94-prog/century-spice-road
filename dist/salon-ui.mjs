@@ -1,4 +1,5 @@
-import {styleTable, surface, stylePiece, tableMotion} from "./salon-material.mjs";
+import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
+import {styleTable, surface, stylePiece} from "./salon-material.mjs";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
@@ -63,13 +64,15 @@ Object.assign(window, {
   captureMove: () => null,
   recordMove: () => {},
   advance: (a) => {
-    if (a.kind === "move") {
-      motion.snapshot(g.turn === seat() ? onlineSource : null);
-      onlineSource = null;
-    }
     const actor = g.turn;
-    if (applySeat(g, a)) {
-      if (a.kind === "move") actionFeedback(actor);
+    let move;
+    const accepted = applySeat(g, a, choice => {
+      move = choice;
+      motion.snapshot(actor === seat() ? onlineSource : null, choice);
+      onlineSource = null;
+    });
+    if (accepted) {
+      if (move) actionFeedback(actor, move);
       render();
     } else motion.clear();
   },
@@ -161,6 +164,7 @@ $("art").src =
   id === "go" ? "art/worldwide/game-10.webp" : "art/salon/" + id + ".webp";
 styleTable(id, $("art").getAttribute("src"));
 const motion = tableMotion($("board"), $("turn"));
+installPressFeedback(document.querySelector("main"));
 let onlineSource = null;
 document.title = name + " · 모바일 보드게임";
 $("rule").textContent =
@@ -183,10 +187,8 @@ function save() {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
 }
-function actionFeedback(actor) {
-  const cue = id === "stop" || id === "worms" ? "clack" : tiles[id] || id === "go" ? "knock" : "deal";
-  cardAudio.cue(cue, {pan: actor === seat() ? 0 : .25, gain: actor === seat() ? 1 : .7});
-  if (actor === seat()) cardAudio.buzz("commit");
+function actionFeedback(actor, move) {
+  playFeedback(cardAudio, id, move, actor === seat());
 }
 function play(m, source) {
   if (inviteId && s.duel) {
@@ -208,7 +210,7 @@ function play(m, source) {
     }
     return;
   }
-  motion.snapshot(source);
+  motion.snapshot(source, m);
   const before = s.p;
   const privateMove =
     (id === "six" && m.group === "내 카드") ||
@@ -225,7 +227,7 @@ function play(m, source) {
   m.run();
   s.log = s.log.slice(-40);
   selectedGroup = null;
-  actionFeedback(before);
+  actionFeedback(before, m);
   render();
 }
 function decorate(node, label) {
@@ -586,12 +588,15 @@ function render() {
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
     box.append(element("h3", "", g.label));
     box.dataset.label = g.label;
+    box.dataset.key = g.label
+      .replace(/^(\d+열) · \d+벌점$/, "$1")
+      .replace(/( · 벽면) \d+점$/, "$1");
     if (g.label.startsWith(pawn(seat()) + " ·")) box.dataset.mine = "";
     const area = surface(id, g.label, g.cols);
     box.dataset.surface = area;
     const row = element("div", g.cols ? "grid" : "row");
     if (g.cols) row.style.setProperty("--n", g.cols);
-    g.items.forEach(({ v: label, t }, i) => {
+    g.items.forEach(({ v: label, t, components }, i) => {
       const coord =
         id === "go"
           ? pointName(i)
@@ -623,12 +628,12 @@ function render() {
         b.title = m.group + " " + m.label;
         b.setAttribute("aria-label", present(b.title));
         b.dataset.value = label;
-        row.append(stylePiece(decorate(b, label), id, area, label, t));
+        row.append(stylePiece(decorate(b, label), id, area, label, t, components));
         direct.add(m);
       } else {
         const face = element("span", "piece t" + t, label);
         face.dataset.value = label;
-        row.append(stylePiece(decorate(face, label), id, area, label, t));
+        row.append(stylePiece(decorate(face, label), id, area, label, t, components));
       }
     });
     box.append(row);

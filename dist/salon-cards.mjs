@@ -38,11 +38,10 @@ function lost(s) {
   s.routes.forEach((r, p) =>
     v.show(
       pawn(p) + " · 원정",
-      r.map((cards, i) =>
-        tile(
-          sig[i] + " " + (cards.map((x) => n(x) || "★").join("·") || "—"),
-          i,
-        ),
+      r.map((cards, i) => ({
+          ...tile(sig[i] + " " + (cards.map((x) => n(x) || "★").join("·") || "—"), i),
+          components: cards.map(x => n(x) || "★"),
+        }),
       ),
     ),
   );
@@ -363,8 +362,10 @@ function schotten(s) {
   s.stones.forEach((z, i) =>
     v.show(
       i + 1 + "번 돌" + (z.owner == null ? "" : " · " + pawn(z.owner)),
-      z.a.map((a, p) =>
-        tile(pawn(p) + " " + (a.map(name).join(" ") || "—"), p ? 2 : 0),
+      z.a.map((a, p) => ({
+          ...tile(pawn(p) + " " + (a.map(name).join(" ") || "—"), p ? 2 : 0),
+          components: a.map(name),
+        }),
       ),
     ),
   );

@@ -1,0 +1,291 @@
+/* Materials for the physical pieces. The illustration stays behind the printed values. */
+body {
+  --card-stock: #f6ead3;
+  --card-edge: #b69b6d;
+  --card-ink: #2d2018;
+}
+body[data-game="lost"] { --card-stock: #ead6ac; --card-edge: #957148; }
+body[data-game="six"] { --card-stock: #f1dcd2; --card-edge: #aa6559; }
+body[data-game="sale"] { --card-stock: #e9edef; --card-edge: #6f8c93; }
+body[data-game="thanks"] { --card-stock: #f7d9bf; --card-edge: #b67658; }
+body[data-game="schotten"] { --card-stock: #e7dbbd; --card-edge: #9d8358; }
+body[data-game="coloretto"] { --card-stock: #edf0d6; --card-edge: #689783; }
+body[data-game="society"] { --card-stock: #f4e1dd; --card-edge: #ab8196; }
+body[data-game="lama"] { --card-stock: #ffead3; --card-edge: #ba8c99; }
+body[data-game="red"] { --card-stock: #f2e8fb; --card-edge: #8c76a0; }
+body[data-game="thegame"] { --card-stock: #f2dfba; --card-edge: #8b7355; }
+
+#board .piece[data-object="printed-card"],
+#actions .move[data-object="printed-card"],
+#board .piece[data-object="cheque"] {
+  position: relative;
+  display: inline-grid;
+  align-content: space-between;
+  justify-items: center;
+  gap: 5px;
+  padding: 3px;
+  min-width: 38px;
+  min-height: 50px;
+  border: 2px solid var(--card-stock);
+  border-radius: 5px;
+  background:
+    linear-gradient(155deg, #fff7, transparent 42%, #170d0a24),
+    var(--table-art) center / cover,
+    var(--shade);
+  box-shadow: inset 0 0 0 1px var(--card-edge), 0 2px 0 #6b4d38, 1px 4px 5px #100b0780;
+}
+#actions .move[data-object="printed-card"] { min-width: 47px; min-height: 58px; }
+.corner-mark {
+  justify-self: start;
+  padding: 0 2px;
+  border-radius: 2px;
+  color: var(--card-ink);
+  background: var(--pig, var(--card-stock));
+  font: 800 10px/1.2 Georgia, serif;
+  text-shadow: none;
+}
+[data-object] .card-rank {
+  padding: 1px 4px;
+  background: var(--card-stock);
+  border: 1px solid var(--card-edge);
+  color: var(--card-ink);
+  font: 800 12px/1.25 system-ui, sans-serif;
+}
+#board .piece[data-object="cheque"] {
+  min-width: 71px;
+  min-height: 33px;
+  background: repeating-linear-gradient(115deg, #687f8420 0 1px, transparent 1px 4px), #dbe6d6;
+  box-shadow: inset 0 0 0 1px #567568, 0 2px 0 #476d60, 0 4px 6px #18151090;
+}
+#board .card-rack {
+  border: 0;
+  box-shadow: none;
+  padding: 1px;
+  background: transparent;
+}
+.printed-rack {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 2px 4px;
+  min-width: 26px;
+  min-height: 26px;
+  border: 1px solid #f7e4b247;
+  border-radius: 4px;
+  background: #150d0a82;
+}
+.rack-card {
+  min-width: 20px;
+  min-height: 22px;
+  padding: 2px 4px;
+  color: #291d16;
+  border: 1px solid var(--card-stock);
+  border-radius: 3px;
+  background: linear-gradient(155deg, #fff9, transparent), var(--pig);
+  box-shadow: 0 2px 0 #805e42, 1px 2px 4px #20170d82;
+  font: 800 11px/1.4 system-ui;
+}
+.rack-empty { border-style: dashed; box-shadow: inset 1px 1px 4px #0008; }
+body[data-game="schotten"] #board .boardgroup[data-surface="rack"] {
+  background: radial-gradient(ellipse at 52% 70%, #796c4b, #332e22);
+}
+body[data-game="schotten"] #board .boardgroup[data-surface="rack"] h3 {
+  width: fit-content;
+  min-width: 45px;
+  padding: 3px 6px;
+  border-radius: 53% 42% 44% 34% / 45% 50% 33% 40%;
+  background: linear-gradient(155deg, #a79d81, #5c5341);
+  box-shadow: inset 0 1px #faeac48a, 0 3px 4px #211a12;
+}
+#board .piece[data-object="ceramic"] {
+  color: #162531;
+  text-shadow: 0 1px #fff9;
+  background:
+    repeating-conic-gradient(from 45deg at 50% 50%, #ffffff60 0 18deg, transparent 19deg 63deg, #35213539 64deg 90deg),
+    radial-gradient(ellipse at 25% 18%, #ffffffc7, transparent 42%),
+    linear-gradient(135deg, var(--pig), var(--shade));
+  box-shadow: inset 0 0 0 2px #fffc, inset 0 -4px #46332762, 0 3px 0 #43362a, 1px 4px 6px #18151080;
+}
+#board .piece[data-object="ceramic"][data-glaze="3"] { color: #27222c; }
+#board .piece[data-object="clover"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: radial-gradient(ellipse at 20% 20%, #e0f2b1, #7eae58 67%, #527f42);
+  box-shadow: inset 0 1px #fff9, inset 0 -3px #36562d78, 0 3px 0 #34512c, 1px 4px 5px #25271970;
+}
+.piece-art { font-size: 1.3em; line-height: 1; color: #1c4c29; }
+#board .piece[data-object="chips"] {
+  background:
+    repeating-conic-gradient(from 10deg, #ffefad 0 12deg, #9b412d 13deg 36deg);
+  box-shadow: inset 0 0 0 5px #b7603c, inset 0 0 0 6px #f0d493, 0 3px 0 #693b2a, 0 5px 6px #261408;
+  color: #fff4d5;
+  border: 0;
+  border-radius: 50%;
+  min-height: 38px;
+  min-width: 38px;
+  padding: 5px 9px;
+  text-shadow: 0 1px 3px #481e14, 0 0 4px #331204;
+}
+#board .piece[data-object="worm-tile"] {
+  min-height: 49px;
+  min-width: 33px;
+  background: linear-gradient(145deg, #fff3ca, #cc9f63);
+  box-shadow: inset 0 -4px #80563885, 0 3px 0 #6a4830, 0 4px 6px #28180e;
+}
+.worm-engraving {
+  min-width: 100%;
+  border-bottom: 1px solid #715a42;
+  color: #874b35;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+#board .piece[data-object="worm-die"] {
+  border-radius: 8px;
+  background: linear-gradient(135deg, #fff9df, #e4c896);
+  color: #644230;
+  box-shadow: inset -3px -3px #9e7857, 0 4px 7px #140d07bf;
+}
+[data-object="pattern-card"] {
+  min-height: 54px;
+  background: linear-gradient(155deg, #fffaf0, #eee3ce);
+  box-shadow: inset 0 0 0 1px #dac4a2, 0 3px 0 #886840, 0 5px 7px #1b150d8c;
+}
+body[data-game="quixo"] .grid .piece:not([data-face="slot"]) {
+  background: repeating-linear-gradient(9deg, #debd8f 0 3px, #d7b283 4px 6px);
+  box-shadow: inset 0 0 0 1px #fbe4b1, inset -3px -4px #86623c, 0 3px 1px #281910;
+  color: #291a16;
+}
+body[data-game="quarto"] .pawnModel { box-shadow: inset -3px -1px #24190d45, 3px 4px 4px #20160e80; }
+body[data-game="gobble"] [data-cup]::before { filter: saturate(1.4) contrast(1.12); }
+body[data-game="santorini"] .grid .piece .tier { border-bottom: 3px solid #a99d85; }
+body[data-game="santorini"] .grid .piece .dome { box-shadow: 1px 2px 1px #173e5b85; }
+body[data-game="inca"] [data-face="path"][data-find="gem"] {
+  border-radius: 28% 40% 34% 41%;
+  box-shadow: inset 0 0 0 2px #fff3b742, 0 2px 0 #80550d, 0 5px 5px #28190a;
+}
+body[data-game="stop"] .boardgroup[data-surface="trail"] .row {
+  background: repeating-linear-gradient(90deg, #c8ae7b26 0 1px, transparent 1px 19%), linear-gradient(108deg,#35462f,#65543a);
+}
+
+.rack-owner { color: #fff0d5; font: 700 11px/1.2 system-ui; margin-bottom: 2px; }
+body[data-game="lost"] .rack-empty { background: color-mix(in srgb, var(--pig) 32%, #382c20); }
+body[data-game="lost"] .card-rack .rack-card + .rack-card { margin-inline-start: -2px; }
+body[data-game="santorini"] #board .grid {
+  background: linear-gradient(145deg, #76b5b9, #3e859e);
+  border: 3px solid #b6d5cb;
+  box-shadow: inset 0 0 0 2px #18637260, 0 4px 0 #2b4c56, 0 7px 11px #182a2ac0;
+}
+body[data-game="santorini"] #board .grid .piece {
+  background: linear-gradient(145deg, #e7ead5 25%, #c5d1af);
+  box-shadow: inset 0 1px #ffffdb, inset -3px -3px #a19e7d8c, 0 2px 0 #576d50;
+}
+body[data-game="santorini"] .towerModel {
+  filter: drop-shadow(2px 2px 1px #46533c81);
+}
+body[data-game="gobble"] .grid .piece[data-cup] {
+  background: linear-gradient(145deg, #f6e5bf, #bc9c6b);
+}
+body[data-game="set"] :is(.choices,.row) [data-object="pattern-card"] { min-width: 78px; }
+@media (orientation:landscape) and (max-height:440px) {
+  body[data-game="six"] #board .piece[data-object="printed-card"] { min-height: 38px; gap: 1px; padding: 2px; }
+  body[data-game="six"] #board .boardgroup[data-surface="rack"] h3 { margin-bottom: 4px; }
+}
+
+body[data-game="coloretto"] #board .piece[data-stacked] {
+  margin: 0 4px 3px 0;
+  box-shadow: 2px 2px 0 var(--shade), 3px 3px 0 #493827, 5px 5px 0 #d0b686, 6px 6px 6px #170d0a9c;
+}
+body[data-game="red"] :is(#board,#actions) [data-object="printed-card"] { border-color: var(--pig); }
+body[data-game="red"] [data-object="printed-card"] .card-rank { background: var(--pig); }
+body[data-game="thegame"] #board [data-label="공용 더미"] .piece {
+  min-width: 53px;
+  box-shadow: 0 2px 0 #9c805c, 0 4px 0 #c3a780, 0 6px 0 #725940, 0 8px 5px #2110079c;
+}
+body[data-game="society"] #board [data-label="오늘의 경매"] .piece {
+  min-height: 65px;
+  border-color: #e4cf98;
+}
+body[data-game="lama"] :is(#board,#actions) [data-object="printed-card"] { border-color: var(--pig); }
+body[data-game="stop"] .piece[data-face="trail"] {
+  border-radius: 4px;
+  border-bottom: 3px solid var(--shade);
+}
+body[data-game="inca"] [data-face="path"][data-find="hazard"] {
+  border: 2px ridge #987b55;
+  background: repeating-linear-gradient(120deg, #fff1 0 1px, transparent 1px 5px), linear-gradient(145deg, #6e5341, #362821);
+}
+
+body[data-game="worms"] #board .piece[data-object="worm-die"] {
+  font-size: 23px;
+  line-height: 1;
+  padding: 2px;
+}
+@media (orientation:landscape) and (max-height:440px) {
+  body[data-game="six"] #board .boardgroup[data-surface="rack"] { margin-bottom: 4px; padding: 3px 7px; }
+  body[data-game="six"] #board .boardgroup[data-surface="rack"] h3 { margin: 0 0 2px; line-height: 1.2; }
+  body[data-game="six"] #board .piece[data-object="printed-card"] { min-height: 33px; }
+}
+
+/* Soft contact shadows and bevel highlights sit below the control surface. */
+#board .grid .piece {
+  position: relative;
+  transform-origin: center 70%;
+}
+#board .grid .piece:not([data-face="slot"]) {
+  border-bottom-color: #7d5b3b;
+}
+#board [data-surface="board"] .grid {
+  border-bottom-width: 4px;
+  border-bottom-style: solid;
+  border-bottom-color: #4b3427;
+}
+#board .piece[data-object="ceramic"] {
+  border-top-color: #fff5df;
+  border-bottom-color: #654d3c;
+}
+body[data-game="santorini"] .towerModel .worker {
+  width: 9px;
+  height: 12px;
+  background: radial-gradient(at 23% 16%, #fedbb9, #b65233 46%, #642714);
+  box-shadow: 2px 2px 0 #51352868, inset 0 1px #ffdcc88a;
+}
+body[data-game="santorini"] .towerModel .worker.mine {
+  background: radial-gradient(at 23% 16%, #cfeaba, #367855 46%, #1e4330);
+}
+body[data-game="quarto"] .pawnModel[data-shape="원"] {
+  box-shadow: inset 1px 0 #fff5, inset -4px 0 #13100c6b, 2px 3px 3px #21170ca6;
+}
+#board .piece[data-cup]::before {
+  background: radial-gradient(ellipse at 33% 10%, #ffffffd1, transparent 47%), linear-gradient(100deg, var(--shade),var(--pig),var(--shade));
+}
+#board .piece[data-pips] {
+  transform-origin: 55% 74%;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fffdf0, #ead5ac 65%, #c5a06d);
+  border: 1px solid #fff6df;
+  box-shadow: inset -3px -3px #ac8059, inset 1px 1px #fff, 0 4px 0 #745339, 2px 5px 6px #17100a9e;
+}
+#board button.piece, #actions button.move, #actions .groupTab {
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: center 72%;
+  transition: transform 115ms cubic-bezier(.17,.7,.33,1), box-shadow 115ms ease-out, filter 115ms ease-out;
+}
+#board button.piece:is(:active,[data-salon-pressed]),
+#actions :is(button.move,.groupTab):is(:active,[data-salon-pressed]) {
+  transform: translateY(2px) scale(.965);
+  filter: brightness(1.13);
+  box-shadow: inset 0 2px 4px #2a1a205a, 0 1px 1px #1d120b6e;
+}
+.salon-flight { pointer-events:none; transform-origin:top left; will-change:transform,opacity; }
+@media (prefers-reduced-motion:reduce) {
+  #board button.piece, #actions button.move, #actions .groupTab { transition: none; }
+  #board button.piece:is(:active,[data-salon-pressed]),
+  #actions :is(button.move,.groupTab):is(:active,[data-salon-pressed]) { transform: none; }
+}
+
+@media (orientation:landscape) and (min-width:650px) and (max-height:580px) {
+  /* Waiting turns keep the table lane in the same spot as playable turns. */
+  body:is([data-material="cards"],[data-material="dice"],[data-material="mountain"],[data-material="ruin"])
+    #board:has(+ #actions:empty) { grid-column: 1; display: block; }
+}

@@ -1,3 +1,5 @@
+import { furnish } from "./salon-components.mjs";
+
 const rooms = {
   azul: ["#256b7f", "ceramic"], lost: ["#775535", "cards"],
   stop: ["#385f4d", "mountain"], lucky: ["#52632b", "garden"],
@@ -31,7 +33,7 @@ export function surface(id, label, columns) {
   return rooms[id][1] === "cards" ? "rack" : "tray";
 }
 
-export function stylePiece(node, id, area, label, tone) {
+export function stylePiece(node, id, area, label, tone, components) {
   node.dataset.face = label === "·" || label === "—" ? "slot" : area;
   if (area === "roll" && /^[1-6]$/.test(label)) {
     node.dataset.pips = label;
@@ -52,76 +54,6 @@ export function stylePiece(node, id, area, label, tone) {
   if (id === "gobble" && area === "board" && tone !== 7) {
     node.dataset.cup = { 소: "small", 중: "medium", 대: "large" }[label.at(-1)] ?? "medium";
   }
+  furnish(node, id, area, label, tone, components);
   return node;
-}
-
-function visible(node, root) {
-  const r = node.getBoundingClientRect();
-  const limit = root.getBoundingClientRect();
-  return r.width && r.height && r.right > 0 && r.left < innerWidth &&
-    r.bottom > Math.max(0, limit.top) && r.top < Math.min(innerHeight, limit.bottom);
-}
-
-export function tableMotion(board, status) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let pending;
-  function snapshot(source) {
-    if (reduced.matches) return;
-    const pieces = new Map();
-    for (const group of board.children) {
-      pieces.set(group.dataset.label, Array.from(group.querySelectorAll(".piece"), node => node.dataset.value));
-    }
-    const usable = source?.isConnected && visible(source, document.documentElement);
-    pending = {
-      pieces,
-      origin: usable ? source.getBoundingClientRect() : status.getBoundingClientRect(),
-      ghost: usable && source.dataset.value ? source.cloneNode(true) : null,
-    };
-  }
-  function clear() { pending = null; }
-  function settle() {
-    const change = pending;
-    clear();
-    if (!change || reduced.matches) return;
-    const targets = [];
-    for (const group of board.children) {
-      const prior = change.pieces.get(group.dataset.label) ?? [];
-      const nodes = [...group.querySelectorAll(".piece")];
-      nodes.forEach((node, index) => {
-        if (node.dataset.face !== "slot" && prior[index] !== node.dataset.value && visible(node, board)) targets.push(node);
-      });
-    }
-    for (const node of targets.slice(0, 8)) {
-      const roll = node.dataset.face === "roll";
-      node.animate([
-        { transform: roll ? "translateY(-12px) rotate(-15deg)" : "translateY(-7px) scale(1.06)", filter: "brightness(1.35)" },
-        { transform: "translateY(1px) scale(.98)", offset: .69 },
-        { transform: "none", filter: "none" },
-      ], { duration: roll ? 360 : 260, easing: "cubic-bezier(.2,.72,.34,1)" });
-    }
-    if (!change.ghost || !targets.length) {
-      if (!targets.length) status.animate([{filter:"brightness(1.4)"},{filter:"none"}], {duration:260});
-      return;
-    }
-    if (document.documentElement.classList.contains("card-landscape") && matchMedia("(orientation: portrait)").matches) return;
-    const target = targets.find(node => node.dataset.value === change.ghost.dataset.value);
-    if (!target) return;
-    const to = target.getBoundingClientRect();
-    const from = change.origin;
-    const ghost = change.ghost;
-    ghost.disabled = true;
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.classList.add("salon-flight");
-    Object.assign(ghost.style, {
-      top: from.top + "px", left: from.left + "px",
-      width: from.width + "px", height: from.height + "px",
-    });
-    document.body.append(ghost);
-    const animation = ghost.animate([
-      { transform: "translate(0,0) scale(1.04)" },
-      { transform: "translate(" + (to.left-from.left) + "px," + (to.top-from.top) + "px) scale(.94)", opacity: .12 },
-    ], { duration: 275, easing: "cubic-bezier(.22,.68,.25,1)" });
-    animation.finished.then(() => ghost.remove(), () => ghost.remove());
-  }
-  return {snapshot, clear, settle};
 }

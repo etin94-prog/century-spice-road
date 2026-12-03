@@ -23,7 +23,7 @@ export function start(id, roles, random) {
     log: [{ msg: "대국 시작" }],
   };
 }
-export function applySeat(g, action) {
+export function applySeat(g, action, onMove) {
   const s = g.board;
   if (g.over || !Number.isInteger(action.i)) return false;
   // A room begun before races took turns; keep replaying it that way.
@@ -56,6 +56,7 @@ export function applySeat(g, action) {
       pawn(s.p) +
       " · " +
       (privateChoice ? "행동 선택" : m.group + " · " + m.label);
+    onMove?.(m);
     withBoardRandom(s, () => {
       m.run();
       if (!s.done) engines[s.id](s);
