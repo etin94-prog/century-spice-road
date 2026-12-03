@@ -9966,3 +9966,61 @@ console.log('PS1 and Saturn Nymph and Charm: race restrictions, exact odds, fire
   }
   console.log('Baldanders, Werewolf, Ashura, Protean Ring, Mystic Egg and Soltis: played in the editions that print the same rules.');
 }
+
+for(const edition of ['saturn','ps1']){
+  const C=ps2.createEdition(edition),book=C.presets.legacyFireTribute??Object.values(C.presets)[0];
+  const id=key=>C.cards.findIndex(c=>!c.unlisted&&!c.catalogOnly&&C.combo.key(c)===key);
+  const open=key=>C.cards.some(c=>!c.unlisted&&!c.catalogOnly&&C.combo.key(c)===key);
+  for(const key of ['genie','blastsphere'])assert.ok(open(key),edition+' '+key);
+  for(const key of ['bloodblade','blasthorn'])assert.equal(open(key),edition==='saturn',edition+' '+key);
+  function fight(attacker,guard,{gear,armor,hp,count,random=.599,neighbors=false,full=false}={}){
+    const s=C.start(2,0,7000,Object.keys(C.maps)[0],book,book,3),at=s.tiles.findIndex((t,j)=>t.type===2&&C.board(s).links[j].length>1);
+    Object.assign(s.players[0],{pos:at,hand:gear?[id(gear)]:[],cash:1000});
+    Object.assign(s.players[1],{hand:armor?[id(armor)]:[],cash:1000});
+    const def=id(guard);
+    Object.assign(s.tiles[at],{type:2,owner:1,level:1,unit:{id:def,hp:hp??C.cards[def].hp,battleCount:count}});
+    const near=C.board(s).links[at].filter(j=>typeof s.tiles[j].type==='number');
+    if(neighbors)for(const j of near)Object.assign(s.tiles[j],{owner:j%2,unit:{id:id('fighter'),hp:C.cards[id('fighter')].hp}});
+    if(full)for(const t of s.tiles)if(typeof t.type==='number'&&t.owner<0)t.owner=1;
+    s.phase='attack';s.battle={at,inv:id(attacker),atkItem:null,defItem:null};
+    const prior=Math.random;
+    try{
+      Math.random=()=>random;
+      assert.ok(C.play(s,gear?['equip',0]:['bare'])&&C.play(s,armor?['equip',0]:['bare']));
+    }finally{Math.random=prior;}
+    return {s,t:s.tiles[at],near,at};
+  }
+  // Genie: no damage in battle, gone after its third battle.
+  for(const [count,left] of [[undefined,1],[1,2]]){
+    const {t}=fight('firegiant','genie',{gear:'longsword',hp:10,count});
+    assert.equal(t.unit.hp,10);assert.equal(t.unit.battleCount,left);
+  }
+  const spent=fight('fighter','genie',{count:2});
+  assert.notEqual(spent.t.unit?.id,id('genie'));
+  assert.match(spent.s.battle.lines.join(' '),/3번의 전투를 마치고 소멸/);
+  // Blast Sphere: 20 HP or less at the end of battle takes the rival and the neighbours along.
+  const calm=fight('fighter','blastsphere',{neighbors:true});
+  const weak=C.cards[id('fighter')].st;
+  const left=50+10-weak;
+  assert.equal(calm.t.unit?.id===id('blastsphere'),Math.min(50,left)>20);
+  const boom=fight('fighter','blastsphere',{hp:20,neighbors:true});
+  assert.equal(boom.t.unit,null);assert.ok(boom.near.length&&boom.near.every(j=>!boom.s.tiles[j].unit&&boom.s.tiles[j].owner<0));
+  assert.match(boom.s.battle.lines.join(' '),/대폭발/);
+  const peaceful=fight('fighter','dwarf',{neighbors:true});
+  assert.ok(peaceful.near.every(j=>peaceful.s.tiles[j].unit));
+  if(edition==='saturn'){
+    // Blood Blade: ST+10 with a critical, on half the HP.
+    const plain=fight('fighter','wallofstone'),blade=fight('fighter','wallofstone',{gear:'bloodblade'});
+    assert.equal(blade.s.battle.startHP[0],Math.floor(plain.s.battle.startHP[0]/2));
+    assert.equal(blade.s.battle.attackST,plain.s.battle.attackST+10);
+    assert.ok(blade.t.unit.hp<plain.t.unit.hp);
+    // Blast Horn: a hit sends the rival elsewhere six times in ten.
+    const sent=fight('fighter','wallofstone',{gear:'blasthorn'});
+    assert.equal(sent.t.unit.id,id('fighter'));
+    assert.ok(sent.s.tiles.some((t,j)=>j!==sent.at&&t.owner===1&&t.unit?.id===id('wallofstone')));
+    assert.equal(fight('fighter','wallofstone',{gear:'blasthorn',random:.6}).t.unit.id,id('wallofstone'));
+    const stuck=fight('fighter','wallofstone',{gear:'blasthorn',full:true});
+    assert.equal(stuck.t.unit.id,id('wallofstone'));
+  }
+}
+console.log('Saturn and PS1 Genie, Blast Sphere, Blood Blade and Blast Horn: battle rules checked.');

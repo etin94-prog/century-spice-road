@@ -1111,7 +1111,7 @@ function createCepter(edition="ps2"){
           criticalElements:[],criticalRaces:[],pierceElements:[],pierceAll:false,reflectElements:[],reflectNormal:false,partialReflect:0,neutralizeNormal:false,neutralizeRaces:[],
           firstStat:null,battleGrowth:0,absorbElements:[],halveSTOnHit:false,hpDrain:false,
           criticalBaseSTAtLeast:null,weakBaseSTAtLeast:null,blocksOddTens:false,battleFee:0,battleFeePerHP:0,hitMagicPerHP:0,hitMagicPerLap:0,reviveForm:null,splitReflect:false,instantKill:null,
-          selfDestructAfterBattle:false,battleEvolution:null,randomHandBreak:false,battleRecoilPercent:0,
+          selfDestructAfterBattle:false,battleEvolution:null,endlessHP:false,battleLimit:0,blastAtHP:0,randomHandBreak:false,battleRecoilPercent:0,
           battleEndHPLoss:0,hitReturnChance:0,hitCharm:null,landLevelLossRate:0,terrainLevelHP:null,invadeVictoryTerrain:null,hitTransform:null,regenerateHitRatio:0,regenerateOnDefeat:false,sleepOnHit:false,battleCepterCurse:null};
         useGear(a);
       }
@@ -1237,6 +1237,7 @@ function createCepter(edition="ps2"){
       const gloveGear=revolt&&a.g==='livingglove',gloveCreature=revolt&&!muted&&a.n==='livingglove';
       const glovePower=gloveGear||gloveCreature?5*s.tiles.filter(v=>v.unit&&!combo.hasElement(cards[v.unit.id],a.element)).length:0;
       if(gloveCreature)a.st=a.hp=glovePower;
+      if(a.gear?.halvesHP)a.hp=Math.max(1,Math.floor(a.hp/2));
       a.hp+=a.land+(gloveGear?glovePower:a.gear?.hp||0)+(muted?0:a.c.battleHP||0);
       a.st+=supportST(s,b.at,b.from,a.seat,a.u)+(gloveGear?glovePower:a.gear?.st||0)+(muted?0:a.c.battleST||0);
       if(!muted){
@@ -1288,8 +1289,9 @@ function createCepter(edition="ps2"){
       if(edition==='saga'||revolt||begins)a.receivedDamage=(a.receivedDamage||0)+damage;
       if(normal)a.ordinaryDamage=(a.ordinaryDamage||0)+damage;
     }
+    const endless=a=>!muted&&a.c.endlessHP;
     function reflectNormal(a,damage){
-      a.hp-=damage;
+      if(!endless(a))a.hp-=damage;
       trackDamage(a,damage,edition==='saga');
       if((firstEdition||edition==='saga'||revolt)&&a.hp<=0)a.defeatedByOpponent=true;
     }
@@ -1347,7 +1349,7 @@ function createCepter(edition="ps2"){
         return reflected?'reflect':'hit';
       }
       if(reflected){
-        if(ward!=='reflect')a.hp-=damage;
+        if(ward!=='reflect'&&!endless(a))a.hp-=damage;
         trackDamage(a,damage,false);
         lines.push('스크롤 반사 '+damage);return 'reflect';
       }
@@ -1390,7 +1392,8 @@ function createCepter(edition="ps2"){
       }
       if(scroll&&guard?.halveScroll)damage=Math.floor(damage/2);
       if((scroll||penetrates)&&d.land){d.hp-=d.land;d.land=0;lines.push('지형 보너스 관통');}
-      d.hp-=damage;lines.push(a.c.name+' → '+damage+' 피해');
+      if(!endless(d))d.hp-=damage;
+      lines.push(a.c.name+' → '+damage+' 피해'+(endless(d)?' · HP 무한':''));
       if(damage>0){
         a.dealtDamage=true;
         if(revolt||handheld)d.damagedByAttack=true;
@@ -2029,6 +2032,20 @@ function createCepter(edition="ps2"){
         if(a.u.battleCount>=evolution.count)extra.transform(a,extra.ids.get(evolution.form));
         else lines.push(a.c.name+' · 변신까지 '+(evolution.count-a.u.battleCount)+'전');
       }
+      if(a.c.endlessHP)a.hp=Math.max(a.hp,a.u.hp);
+      if(a.c.battleLimit&&!a.original){
+        a.u.battleCount=(a.u.battleCount??0)+1;
+        if(a.u.battleCount>=a.c.battleLimit){a.hp=0;lines.push(a.c.name+' · '+a.c.battleLimit+'번의 전투를 마치고 소멸');}
+        else lines.push(a.c.name+' · 소멸까지 '+(a.c.battleLimit-a.u.battleCount)+'전');
+      }
+    }
+    if(creatureEnd)for(const a of sides){
+      if(!a.c.blastAtHP||a.original||a.away!=null||a.stolen||a.returned||Math.min(a.hp,a.u.hp)>a.c.blastAtHP)continue;
+      const d=a===A?D:A;
+      a.hp=0;
+      if(d.away==null&&!d.stolen&&!d.returned)d.hp=0;
+      lines.push(a.c.name+' · 대폭발 · 전투 상대와 인접 영지의 크리처 파괴');
+      for(const at of board(s).links[b.at])if(at!==b.from&&s.tiles[at].unit)fx.destroy(s,s.tiles[at],a.seat);
     }
     const onLand=a=>a.hp>0&&a.away==null&&!a.stolen&&!a.returned;
     const won=!onLand(D)&&onLand(A),empty=!onLand(D)&&!onLand(A);
@@ -2721,7 +2738,7 @@ function createCepter(edition="ps2"){
     function evaluateGear(battle,gear,defending,unpaid,spent,score){
       if(firstEdition){
         const invader=cards[battle.inv],guard=cards[s.tiles[battle.at].unit?.id];
-        const odds=(card,item)=>cards[item]?.scrollCharm?.rate||card?.hitCharm?.rate||card?.hitReturnChance||(key(card)==='basilisk'?card.instantKill.rate:0);
+        const odds=(card,item)=>cards[item]?.scrollCharm?.rate||cards[item]?.hitDisplaceChance||card?.hitCharm?.rate||card?.hitReturnChance||(key(card)==='basilisk'?card.instantKill.rate:0);
         const raid=odds(invader,defending?null:gear),defense=odds(guard,defending?gear:null);
         if(raid||defense){
           const weights=[(1-raid)*(1-defense),raid*(1-defense),(1-raid)*defense,raid*defense];

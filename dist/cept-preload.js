@@ -51,7 +51,7 @@
       // Puts the stored faces of these cards back before the match asks for them.
       async restore(ids){
         if(off||typeof cardFrameCache==='undefined')return 0;const base=await open();if(!base)return 0;
-        const wanted=[];for(const id of ids)for(const style of (typeof voyageCardIllustrations==='undefined'?['',':painted',':miniature']:[':illustration'])){const cacheKey=id+style;if(!cardFrameCache.has(cacheKey)){const key=keyOf(cacheKey);if(key)wanted.push([cacheKey,key]);}}
+        const wanted=[];for(const id of ids)for(const style of (typeof NewWorld==='undefined'?['',':painted',':miniature',':illustration']:[':illustration'])){const cacheKey=id+style;if(!cardFrameCache.has(cacheKey)){const key=keyOf(cacheKey);if(key)wanted.push([cacheKey,key]);}}
         return new Promise(ok=>{let found=0;const tx=base.transaction('faces','readonly'),store=tx.objectStore('faces');
           for(const [cacheKey,key] of wanted){const q=store.get(key);q.onsuccess=()=>{if(q.result?.src&&!cardFrameCache.has(cacheKey)){cardFrameCache.set(cacheKey,q.result.src);found++;}};}
           tx.oncomplete=()=>ok(found);tx.onerror=tx.onabort=()=>ok(found);});

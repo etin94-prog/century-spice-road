@@ -48,36 +48,21 @@ function cepterWalkImage(game,seat){
   return voyageMotion(game)?'art/cept-voyage-walk-'+seat+'.webp':'art/cept-standing-'+standingFigures[seat]+'.webp';
 }
 const saturnExclusiveFigures=new Set(['bandersnatch','stranglevine','livinglegend','giantleech']);
+function voyageMiniature(key,saturnFigure){
+  const practiceFile=voyagePracticeFiles[key];
+  const revision=saturnFigure?'saturn1':practiceFile?'practice2':key==='hellpyron'?'voyage2':voyageRedrawnModels.has(key)?'voyage3':'';
+  return {key,src:'art/cept-voyage/'+encodeURIComponent(practiceFile||key)+'.webp'+(revision?'?v='+revision:''),source:'voyage-sd'};
+}
 function creatureMiniature(card){
   const key=cardArtKey(card);
   const saturnFigure=Cepter.edition==='saturn' && saturnExclusiveFigures.has(key);
   if((typeof NewWorld!=='undefined'||saturnFigure) && card.kind==='creature'){
-    const practiceFile=voyagePracticeFiles[key];
-    const slug=practiceFile || key;
-    const revision=saturnFigure?'saturn1':practiceFile?'practice2':key==='hellpyron'?'voyage2':voyageRedrawnModels.has(key)?'voyage3':'';
-    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(revision?'?v='+revision:''),source:'voyage-sd'};
+    return voyageMiniature(key,saturnFigure);
   }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
-  const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;
-  if(!model){
-    const shape=creatureShape(key,card);
-    const painted={
-      drake:card.element===1?'tide-drake':null,
-      plant:/tree|willow|wood|treant|forest|stump/.test(key)?'grove':null,
-      totem:/golem|colossus|sentinel|statue/.test(key)?'basalt':null,
-      guard:/knight|soldier|guard|samurai/.test(key)?'skirmisher':null,
-      mire:/pudding|ooze|amoeba|slime/.test(key)?'ooze':null,
-      insect:/moth/.test(key)?'moth':null,
-      raptor:/eagle|falcon|hawk|raptor|griffon/.test(key)?'raptor':null,
-      beast:/wolf|hound|jackal|fox/.test(key)?'jackal':null,
-      serpent:/snake|cobra|basilisk|serpent/.test(key)?'serpent':null,
-      mystic:/wizard|mage|conjurer|sorcerer|druid|prophet/.test(key)?'lantern-mage':null,
-      bone:/skeleton|lich|barrowwight/.test(key)?'bone-sentry':null,
-      gear:/gear|juggernaut/.test(key)?'diver':null
-    }[shape];
-    if(painted)return {key,src:'art/cept-standing-'+painted+'-painted.webp',source:'painted'};
-  }
-  return model?{key,src:'art/cept-standing-'+model+'.webp',source:'practice'}:{key,source:'procedural'};
+  // Every catalogued creature has a miniature of its own; a file that fails to load falls back to a drawn figure.
+  if(Object.hasOwn(practiceMiniatures,key))return {key,src:'art/cept-standing-'+practiceMiniatures[key]+'.webp',source:'practice'};
+  return card.kind==='creature'&&card.catalog?voyageMiniature(key,false):{key,source:'procedural'};
 }
 // Sample the illustration window of the local print once per creature.
 const voyagePortraitModels=new Map(),voyageModelURLs=new Map();
@@ -225,8 +210,8 @@ function cardSeal(id){
   img.alt=[appearance.name,appearance.type,appearance.stats].filter(Boolean).join(' · ');
   const cardKey=cardArtKey(card);
   const saturnFace=Cepter.edition==='saturn' && saturnExclusiveFigures.has(cardKey);
-  if(typeof voyageCardIllustrations!=='undefined'||saturnFace){
-    const src=saturnFace?'art/cept-voyage-faces/'+cardKey+'.webp?v=saturn1':voyageCardIllustrations[cardKey];
+  // The face drawn around the card's own illustration. Outside the expedition it stands in where no print is kept.
+  const illustrated=(src,missing)=>{
     const cached=cardFrameCache.get(id+':illustration');
     img.dataset.cardArt='illustration';
     if(cached){img.src=cached;return img;}
@@ -239,10 +224,13 @@ function cardSeal(id){
     }
     cardPortraits.get(src).then(painting=>{
       if(painting)img.src=cardFrame(id,appearance,painting,null,true);
+      else missing?.();
     });
     return img;
-  }
-  const fallback=()=>{
+  };
+  if(typeof NewWorld!=='undefined'||saturnFace)
+    return illustrated(saturnFace?'art/cept-voyage-faces/'+cardKey+'.webp?v=saturn1':voyageCardIllustrations[cardKey]);
+  const drawnFace=()=>{
     img.onerror=null;img.dataset.cardArt='frame';
     const key=cardArtKey(card);
     const model=card.kind==='creature'?creatureMiniature(card):null;
@@ -263,6 +251,11 @@ function cardSeal(id){
       img.dataset.cardArt=style;
       img.src=miniatureSrc?cardFrame(id,appearance,null,painting):cardFrame(id,appearance,painting);
     });
+  };
+  const fallback=()=>{
+    img.onerror=null;
+    const src=location.protocol==='file:'||typeof CepterCardArt!=='undefined'&&CepterCardArt.has(cardKey)||typeof voyageCardIllustrations==='undefined'?null:voyageCardIllustrations[cardKey];
+    if(src)illustrated(src,drawnFace);else drawnFace();
   };
   // Modern faces use the edition's own printed values in an original local frame.
   if(card.editionArt||card.hasArt===false||id<13)fallback();

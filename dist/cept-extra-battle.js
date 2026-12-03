@@ -340,10 +340,11 @@ const CepterExtraBattle=(()=>{
         lines.push('공격 무효');return 'block';
       }
     }
-    function vacant(a,type=null){
+    function vacant(a,type=null,fatal=true){
       const pool=s.tiles.flatMap((v,j)=>j!==b.at&&j!==b.from&&v.owner<0&&combo.territoryType(v.type)&&(type==null||v.type===type)?[j]:[]);
       const at=pick(pool);
       if(at==null){
+        if(!fatal)return;
         a.hp=0;
         if(s.edition==='revolt'&&a.g==='argentkey')lines.push(a.gear.name+' · 빈 영지가 없어 격파');
         if(s.edition==='begins'&&a.n==='amabie')lines.push(a.c.name+' · 빈 수 영지가 없어 격파');
@@ -389,6 +390,8 @@ const CepterExtraBattle=(()=>{
         }
       }
       if(n==='littlegray'&&chance(.5))vacant(d);
+      const displace=a.gear?.hitDisplaceChance;
+      if(displace&&d.hp>0&&d.away==null&&(s.predict?(s.combatOddsMask&(a.defending?2:1))!==0:chance(displace)))vacant(d,null,false);
       if(!blocked&&a.hp>0&&a.c.hitCharm)charm(a,d,a.c.hitCharm);
       if(n==='nymph'&&fx.max(d.u)<=30&&s.players[a.seat].hand.length<6&&chance(.4)){
         d.stolen=true;s.players[a.seat].hand.push(d.u.id);lines.push('상대 크리처를 손패로 획득');

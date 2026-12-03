@@ -512,10 +512,6 @@ $('storeBook').onclick=()=>{
 // A card whose rules are not in yet says in Korean what the card prints.
 const pendingAbility={
   livinglegend:'방어형. 인접한 빈 영지를 지배합니다.',
-  blastsphere:'HP 20 이하로 파괴되면 상대 크리처와 인접 영지의 크리처를 함께 파괴합니다.',
-  genie:'전투 중 HP가 줄지 않습니다. 전투를 세 번 치르면 스스로 파괴됩니다.',
-  blasthorn:'60% 확률로 상대 크리처를 다른 영지로 강제 이동시킵니다.',
-  bloodblade:'ST +10. 장착한 크리처의 HP가 절반이 되고 강타합니다.',
   omnipotent:'일곱 가지 효과 중 하나를 골라 발동합니다.',
   mysticegg:'전투에 쓴 아이템에 따라 다른 크리처로 변신합니다.',
   soltis:'일곱 가지 효과 중 하나를 골라 발동합니다.',

@@ -73,10 +73,10 @@
 @container duel (max-aspect-ratio:3/4){.arena .duel-side.defender .duel-item{top:auto;bottom:-3%}}
 
 /* Name, numbers and what is adding to them. */
-.arena .duel-plate{position:relative;z-index:1;box-sizing:border-box;width:112%;max-width:46cqw;min-height:var(--plate);display:grid;grid-template-columns:1fr;align-content:start;gap:2px;padding:4px 8px 5px;
+.arena .duel-plate{position:relative;z-index:1;box-sizing:border-box;width:112%;min-width:min(42cqw,150px);max-width:46cqw;min-height:var(--plate);display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;padding:4px 8px 5px;
   border-radius:10px;border:1px solid color-mix(in srgb,var(--seat,#d6b874),#0000 35%);background:linear-gradient(#141923f2,#0c0f15f2);box-shadow:0 4px 12px #0008}
 @container duel (max-aspect-ratio:3/4){
-  .arena .duel-plate{width:100%;max-width:none}
+  .arena .duel-plate{width:100%;min-width:0;max-width:none}
   .arena .duel-side.defender .duel-chips{bottom:auto;top:calc(100% + 4px)}
 }
 .arena .duel-name{display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;line-height:1.2;color:#fff1cf}
@@ -347,6 +347,8 @@
 @container duel (max-aspect-ratio:3/4){
   .arena .duel-clash{top:50%;padding:3px}
 }
+/* Once the fight is over the plates carry the same numbers, and the result or a short field leaves the middle no room. */
+.arena[data-phase="complete"] .duel-clash{display:none}
 .arena .duel-win-emblem{position:absolute;left:50%;top:49%;translate:-50% -50%;z-index:4;pointer-events:none;
   border:2px double #fce5a0;border-radius:7px;padding:.14em .3em;background:#381e04eb;color:#ffdc70;
   text-shadow:0 2px #723c05,0 0 14px #faab2c;font:900 clamp(14px,8cqw,48px)/1 Georgia,serif;

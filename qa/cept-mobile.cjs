@@ -680,7 +680,7 @@ const {chromium}=require('playwright');
     await sagaPage.locator('#matchActionsToggle').tap();
     await sagaPage.locator('[data-open=cast]').tap();
     const sagaPicker=sagaPage.locator('#turnPicker');
-    await sagaPicker.locator('.turn-picker-card').filter({hasText:'Zap'}).tap();
+    await sagaPicker.locator('.turn-picker-card').filter({hasText:await sagaPage.evaluate(()=>C.cards.find(c=>!c.unlisted&&C.combo.key(c)==='zap').name)}).tap();
     assert.match(await sagaPicker.locator('.turn-picker-detail').innerText(),/이 차례에 주문을 더 쓸 수 있습니다/);
     await sagaPicker.locator('.primary').tap();
     await sagaPage.locator('.pick-banner [data-pick=list]').tap();

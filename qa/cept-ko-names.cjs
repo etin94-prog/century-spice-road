@@ -20,6 +20,13 @@ for(const [key,name] of Object.entries(seen)){assert.equal(K.names[key],name);as
 // The same applies to the Dreamcast catalog.
 const dc=C.createEdition('dc');K.apply(dc.cards,dc.combo.key);
 assert.deepEqual(dc.cards.filter(c=>c&&!c.unlisted&&!hangul.test(c.name)).map(c=>c.name),[]);
+// The other editions' cards have Korean names of their own as well, and none repeats a name within its edition.
+globalThis.CepterKoNames=K;require('../dist/cept-ko-names-new.js');
+for(const edition of ['saturn','ps1','3ds','saga','revolt','begins']){
+  const E=C.createEdition(edition),list=E.cards.filter(c=>c&&!c.unlisted);K.apply(E.cards,E.combo.key);
+  assert.deepEqual(list.filter(c=>!hangul.test(c.name)).map(c=>c.name),[],edition+' cards still in English');
+  assert.equal(new Set(list.map(c=>c.name)).size,list.length,edition+' cards share a name');
+}
 // A whole match plays the same with Korean names.
 const s=C.start(4,2,0,'ps2-1',C.presets.fire,C.presets.fire,2,'auto',20);
 for(let i=0;i<20000&&s.phase!=='over';i++)C.play(s,C.ai(s));

@@ -546,6 +546,9 @@ const CepterCreatureText=(()=>{
       pieces.push('일반 공격으로 피해를 준 '+(target?target+' ':'')+'상대를 '+chance+'즉사시킵니다.');
     }
     if(C.edition==='3ds'&&key==='paladin')pieces.push('전투에서 살아남으면 HP를 최대치까지 회복합니다.');
+    if(card.endlessHP)pieces.push('전투 피해와 반사 피해로 HP가 줄지 않습니다.');
+    if(card.battleLimit)pieces.push('전투를 '+card.battleLimit+'번 치르면 소멸합니다.');
+    if(card.blastAtHP)pieces.push('전투가 끝날 때 HP가 '+card.blastAtHP+' 이하이면 폭발하여 전투 상대와 인접 영지의 크리처를 함께 파괴합니다.');
     if(card.selfDestructAfterBattle)pieces.push('전투가 끝날 때 자괴합니다.');
     if(card.battleRecoilPercent)pieces.push('일반 공격으로 준 피해의 '+card.battleRecoilPercent+'%만큼 반동 피해를 받습니다.');
     if(card.hitReturnChance)pieces.push('일반 공격으로 피해를 준 상대가 생존하면 '+Math.round(card.hitReturnChance*100)+'% 확률로 상대의 손패로 돌려보냅니다. 손패가 가득 차면 격파합니다.');

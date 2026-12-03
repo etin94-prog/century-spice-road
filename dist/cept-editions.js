@@ -740,6 +740,7 @@ const CepterEditions=(()=>{
   const firstRace={人:'rh',獣:'rb',不死:'ru',植物:'rp',竜:'rd'};
   const firstAffinity={無:-1,火:0,水:1,地:2,風:3};
   const firstBattleCreatures={
+    genie:{immutableHP:true,endlessHP:true,battleLimit:3},blastsphere:{blastAtHP:20},
     unseenstalker:{neutralizeNormal:true},gianteel:{neutralizes:[3]},sandman:{spellWard:true,neutralizeScroll:true},
     wizard:{support:true,scrollCritical:true},druid:{support:true,scrollCritical:true},mage:{support:true,scrollCritical:true},
     ooze:{half:true},crustacea:{pierceAll:true},firedrake:{invadeST:20},sabreclaw:{invadeST:20},
@@ -1113,6 +1114,8 @@ const CepterEditions=(()=>{
         if(slug==='magicbelt')Object.assign(c,{catalogOnly:false,st:40,permanentSTLoss:edition==='ps1'?20:10});
         if(slug==='lightningbolt')Object.assign(c,{catalogOnly:false,st:0,
           deathStrike:{races:edition==='ps1'?['rh','rb','rd']:['rh','rb'],rate:edition==='ps1'?.6:.75}});
+        if(edition==='saturn'&&slug==='bloodblade')Object.assign(c,{catalogOnly:false,st:10,hp:0,criticalNormal:true,halvesHP:true});
+        if(edition==='saturn'&&slug==='blasthorn')Object.assign(c,{catalogOnly:false,st:0,hp:0,hitDisplaceChance:.6});
         if(slug==='handbomb')Object.assign(c,{catalogOnly:false,scrollAsItem:20});
         if(slug==='potofsouls')Object.assign(c,{catalogOnly:false,regenerateItem:true});
         if(slug==='heavyhalberd')Object.assign(c,{catalogOnly:false,last:true,st:edition==='ps1'?50:0,criticalNormal:edition==='saturn'});

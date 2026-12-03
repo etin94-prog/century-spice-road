@@ -139,6 +139,8 @@ const describeCepterItem=(()=>{
     if(!scroll&&(card.st||card.hp))pieces.push('전투 중 '+[card.st&&signed('ST',card.st),card.hp&&signed('HP',card.hp)].filter(Boolean).join(' · '));
     if(scroll&&(card.scrollAsItem||card.st))pieces.push('두루마리 공격력 '+(card.scrollAsItem||card.st));
     if(card.regenerateItem)pieces.push('전투에서 살아남으면 최대 HP까지 회복합니다.');
+    if(card.halvesHP)pieces.push('장착한 크리처의 HP가 절반이 됩니다.');
+    if(card.hitDisplaceChance)pieces.push('일반 공격이 명중하면 '+Math.round(card.hitDisplaceChance*100)+'% 확률로 살아남은 상대 크리처를 다른 빈 영지로 옮깁니다.');
     if(card.criticalNormal)pieces.push('일반 공격이 강타합니다.');
     if(card.scrollTerritoryElements)pieces.push('내 '+list(card.scrollTerritoryElements)+' 영지 수 × 10만큼 두루마리 피해를 줍니다.');
     if(card.scrollCriticalRaces?.length)pieces.push(card.scrollCriticalRaces.map(r=>raceNames[r]).join('·')+' 종족 상대에게 두루마리 강타가 적용됩니다.');

@@ -38,22 +38,28 @@ async function verify(){
         if(drawn!=null){
           const face=cardSeal(drawn),src=creatureMiniature(C.cards[drawn]).src;
           await cardPortraits.get(src);
-          if(face.dataset.cardArt!=='miniature'||!face.src.startsWith('data:image/jpeg'))throw Error('Card portrait did not use the standing model');
+          // A card without a kept print shows its own illustration, or its standing model when it has none.
+          if(!['illustration','miniature'].includes(face.dataset.cardArt)||!face.src.startsWith('data:image/'))throw Error('Card portrait did not use its illustration or standing model: '+face.dataset.cardArt);
         }
-        const painted=catalog.filter(id=>creatureMiniature(C.cards[id]).source==='painted');
-        const images=await Promise.all(painted.map(async id=>{
+        // Every other catalogued creature has a miniature of its own too; none shares a shape or is drawn by code.
+        const others=catalog.filter(id=>!dedicated.includes(id)),shared=[];
+        const files=new Map();
+        for(const id of catalog){const src=creatureMiniature(C.cards[id]).src,key=C.combo.key(C.cards[id]);if(files.has(src)&&files.get(src)!==key)shared.push(src);files.set(src,key);}
+        const images=[];
+        for(let k=0;k<others.length;k+=24)images.push(...await Promise.all(others.slice(k,k+24).map(async id=>{
           const image=creatureFigure(id);
-          await image.decode();
-          return image.dataset.model==='painted'&&image.naturalWidth>=100&&image.src.endsWith('-painted.webp');
-        }));
+          await image.decode().catch(()=>{});
+          return image.dataset.model!=='procedural'&&image.naturalWidth>=80?null:C.combo.key(C.cards[id]);
+        })));
         const stages=await Promise.all(Object.values(CepterBattleArt.backdrops).map(async src=>{
           const image=new Image();image.src=src;await image.decode();return image.naturalWidth;
         }));
         return {catalog:catalog.length,redrawn:dedicated.length,figures:figures.every(Boolean),
-          painted:painted.length,ready:images.every(Boolean)&&stages.every(width=>width===1440)};
+          others:others.length,missing:images.filter(Boolean),shared,ready:stages.every(width=>width===1440)};
       });
-      assert.ok(coverage.figures&&coverage.redrawn>0&&coverage.painted>0&&coverage.ready,edition);
-      console.log(edition,coverage.redrawn+'/'+coverage.catalog,'dedicated transparent figures decoded');
+      assert.ok(coverage.figures&&coverage.redrawn>0&&coverage.ready,edition);
+      assert.deepEqual([coverage.missing,coverage.shared],[[],[]],edition);
+      console.log(edition,coverage.redrawn+coverage.others+'/'+coverage.catalog,'dedicated transparent figures decoded');
       if(edition!=='ps2'){
         assert.deepEqual(errors,[],edition);
         await page.close();
