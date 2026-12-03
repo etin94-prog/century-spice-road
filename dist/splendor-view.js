@@ -246,8 +246,33 @@ function render(){
     else refuse('은행에 남은 보석이 없습니다.');
   });
 }
+function heldPurchase(id){
+  if(!myTurn()||!g.players[mySeat()].held.includes(id))return null;
+  const action={kind:'held',i:id};
+  if(g.mode)return guildTurn(g,action,true)?action:null;
+  const p=g.players[mySeat()];
+  action.pay=payment(p,catalog[id]);
+  return action.pay[5]<=p.tokens[5]?action:null;
+}
 function inventory(i){
-  const p=g.players[i];modal(name(i)+' · '+score(p)+'점','<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p><p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div><h2>예약 '+p.held.length+'장</h2>'+(i===mySeat()?'<div class="cards">'+p.held.map(id=>card(id,'held')).join('')+'</div>':''));
+  const p=g.players[i],mine=i===mySeat();
+  const reserved=mine?p.held.map(id=>{
+    const ready=heldPurchase(id);
+    const goldCost=ready?.pay?.[5]||0;
+    const buyLabel=goldCost?'구매 · 황금 '+goldCost+'개':'구매';
+    const label=ready?buyLabel:myTurn()?(g.mode?'조건 부족':'보석 부족'):'차례 대기';
+    return '<div>'+card(id,'held')+'<button data-buy-held="'+id+'" '+(ready?'class="primary"':'disabled')+'>'+label+'</button></div>';
+  }).join(''):'';
+  modal(name(i)+' · '+score(p)+'점',
+    '<h2 class="reserveTitle">예약 '+p.held.length+'장</h2>'+
+    (reserved?'<div class="reserveShelf">'+reserved+'</div>':'')+
+    '<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p>'+
+    '<p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div>');
+  el('modal').scrollTop=el('body').scrollTop=0;
+  bind('buy-held',id=>{
+    const action=heldPurchase(id);
+    if(action)prepare(action);
+  });
   if(p.privateNobles?.length)el('body').insertAdjacentHTML('beforeend','<p>예약 귀족　'+p.privateNobles.map(n=>chips(patrons[n])).join(' / ')+'</p>');
   if(p.city!=null)el('body').insertAdjacentHTML('beforeend','<p>도시 획득 · '+cityFaces[p.city].vp+'점 조건 달성</p>');
   if(p.posts?.length)el('body').insertAdjacentHTML('beforeend','<p>'+p.posts.map(i=>guildPowers[i]).join(' · ')+'</p>');
@@ -334,7 +359,7 @@ function prepare(a){
   if(!v.excess&&(v.visits.length<2||a.noble!=null)&&!canSwap&&a.kind!=='blind'){submit();return;}
   const due=bill&&catalog[a.i].cost.map((x,i)=>Math.max(0,x-p.bonus[i]));
   modal('행동 확인',(a.kind==='blind'?'<p>'+ (a.i+1)+'단계 덱 맨 위 카드를 비공개로 예약합니다.</p>':'')+
-    (canSwap?'<p>지불　'+chips(bill)+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
+    (canSwap?'<p>지불　'+chips(bill)+(bill[5]?' · 황금 '+bill[5]+'개 사용':' · 황금 사용 없음')+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
     (v.excess?'<p>반납할 보석 '+(v.excess-sum(drop))+'개　<span class="picked">'+chips(drop)+'</span></p><div class="choices">'+v.tokens.map((n,i)=>'<button data-drop="'+i+'" '+(n<=drop[i]||sum(drop)>=v.excess?'disabled':'')+'>'+gem(i,n-drop[i])+'</button>').join('')+'<button id="reset">초기화</button></div>':'')+
     (v.visits.length>1&&a.noble==null?'<p>방문할 귀족을 고르세요.</p>'+v.visits.map(n=>'<button data-noble="'+n+'" aria-pressed="'+(a.noble===n)+'">'+chips(patrons[n])+'</button>').join(''):'')+
     '<p><button class="primary" id="confirm" '+(sum(drop)!==v.excess||v.visits.length>1&&a.noble==null?'disabled':'')+'>확정</button></p>',a.kind==='take'&&a.take?.length>0);
