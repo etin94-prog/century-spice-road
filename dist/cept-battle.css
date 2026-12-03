@@ -393,13 +393,6 @@
 /* The miniature and its contact shadow share the same foot on the isometric tile. */
 .new-voyage .voyage-contact{position:absolute;left:35%;top:55%;width:48%;height:19%;translate:-50% -62%;border-radius:50%;background:radial-gradient(ellipse,#101322cd 0%,#1619277a 44%,transparent 73%);pointer-events:none}
 .new-voyage #map .tile .summoned.standing-model{transform-origin:50% 96%;filter:drop-shadow(1px 1px 1px #171729ad)}
-@media(prefers-reduced-motion:no-preference){
-.new-voyage #map .tile[data-stance] .summoned.standing-model{animation:voyage-breathe 3.2s ease-in-out var(--idle-offset) infinite alternate}
-.new-voyage #map .tile[data-stance=hover] .summoned.standing-model{animation-name:voyage-hover;animation-duration:1.85s}
-.new-voyage #map .tile[data-stance=rooted] .summoned.standing-model{animation:none}
-}
-@keyframes voyage-breathe{from{transform:scale(.995,1)}to{transform:rotate(.8deg) scale(1.015,1.034)}}
-@keyframes voyage-hover{from{transform:translateY(-2%) rotate(-1deg)}to{transform:translateY(-9%) rotate(1.5deg)}}
 .voyage-spell-crest,.voyage-spell-ground{position:absolute;pointer-events:none}
 .voyage-spell-ground{width:72px;height:28px;border-radius:50%;left:-36px;top:-14px;border:2px solid var(--voyage-light);box-shadow:inset 0 0 10px var(--voyage-light),0 0 9px var(--voyage-light)}
 .voyage-spell-crest{width:48px;height:60px;left:-24px;bottom:13px;border-radius:4px;box-shadow:0 2px 8px #141326b0;animation:voyage-crest .78s ease-out both}
@@ -439,35 +432,66 @@
 .new-voyage #map .voyage-occupants b{font:800 calc(var(--label,1px)*9)/1.25 system-ui;color:#201c20;background:var(--seat-color);border-radius:2px;padding:0 calc(var(--label,1px)*2)}
 .new-voyage #map .voyage-occupants .active{outline:var(--label,1px) solid white}
 
-@media(prefers-reduced-motion:no-preference){
-  .new-voyage #map .tile[data-stance=breathe] .summoned[data-model="voyage-sd"]{
-    transform-origin:50% 97.3%;animation:voyage-mini-idle 2.8s ease-in-out var(--idle-offset) infinite;
-  }
-  @keyframes voyage-mini-idle{
-    0%,100%{transform:scale(1)}
-    28%{transform:scale(.992,1.014) rotate(-.45deg)}
-    54%{transform:scale(.988,1.025)}
-    77%{transform:scale(1.008,.998) rotate(.35deg)}
-  }
-}
-
-/* Map-only idle poses share the battle portrait. No frame textures are downloaded. */
+/* Hold four discrete poses on the existing SD miniature. No extra frame textures are downloaded. */
 .new-voyage #map .summoned[data-tuft]{display:none}
 @media(prefers-reduced-motion:no-preference){
-  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=decoy],[data-creature=lilith],[data-creature=dryad]){animation:guild-sway 3.1s ease-in-out var(--idle-offset) infinite;transform-origin:50% 95%}
-  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=gremlin],[data-creature=wereboar],[data-creature=centaur]){animation:guild-ready 2.5s ease-in-out var(--idle-offset) infinite;transform-origin:53% 95%}
-  .new-voyage #map .tile[data-stance] .summoned:is([data-creature=harpy],[data-creature=wyvern],[data-creature=succubus]){animation:guild-wingbeat 2s ease-in-out var(--idle-offset) infinite;transform-origin:50% 70%}
-  .new-voyage #map .tile[data-stance] .summoned[data-creature=willothewisp]{animation:guild-orbit 2.3s ease-in-out var(--idle-offset) infinite}
-  .new-voyage #map .tile[data-stance] .summoned[data-creature=hurricane]{animation:guild-vortex 1.9s ease-in-out var(--idle-offset) infinite;transform-origin:50% 93%}
-  .new-voyage #map .tile[data-stance] .summoned[data-creature=powdereater]{clip-path:inset(0 var(--tuft-right,33%) 0 var(--tuft-left,33%));animation:guild-bounce 1.6s ease-in-out var(--idle-offset) infinite}
+  .new-voyage #map .tile[data-stance] .summoned.standing-model:not(.frame-idle){
+    --idle-2:scale(.99,1.02);
+    --idle-3:scale(.985,1.045);
+    --idle-4:scale(1.015,1.012) rotate(.6deg);
+    animation:voyage-four-poses var(--idle-cycle,2.8s) step-end var(--idle-offset) infinite;
+  }
+  .new-voyage #map .tile[data-stance=wing] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:1.55s;
+    --idle-2:translateY(-4%) scale(1.04,.985);
+    --idle-3:translateY(-10%) scale(.96,1.04);
+    --idle-4:translateY(-5%) rotate(1deg);
+  }
+  .new-voyage #map .tile[data-stance=float] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:2.35s;
+    --idle-2:translate(-2%,-4%) rotate(-2deg);
+    --idle-3:translate(0,-8%) scale(1.04);
+    --idle-4:translate(2%,-4%) rotate(2deg);
+  }
+  .new-voyage #map .tile[data-stance=sway] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:3.15s;
+    --idle-2:skewX(-2deg);
+    --idle-3:scale(1,1.025);
+    --idle-4:skewX(2deg);
+  }
+  .new-voyage #map .tile[data-stance=braced] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:3.4s;
+    --idle-2:rotate(-.7deg);
+    --idle-3:scale(1.01,.985);
+    --idle-4:rotate(.7deg);
+  }
+  .new-voyage #map .tile[data-stance=prowl] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:2.25s;
+    --idle-2:skewX(-1.5deg) scale(1.02,.98);
+    --idle-3:skewX(-3deg) scale(1.035,.945);
+    --idle-4:scale(.99,1.02);
+  }
+  .new-voyage #map .tile[data-stance=coil] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:2.6s;
+    --idle-2:skewX(-3deg) scaleY(1.02);
+    --idle-3:scale(.96,1.055);
+    --idle-4:skewX(3deg);
+  }
+  .new-voyage #map .tile[data-stance=bounce] .summoned.standing-model:not(.frame-idle){
+    --idle-cycle:1.9s;
+    --idle-2:scale(1.055,.94);
+    --idle-3:translateY(-5%) scale(.96,1.04);
+    --idle-4:scale(1.024,.975);
+  }
+  .new-voyage #map .tile[data-stance] .summoned[data-creature=powdereater]{clip-path:inset(0 var(--tuft-right,33%) 0 var(--tuft-left,33%))}
   .new-voyage #map .tile[data-stance] .summoned[data-tuft=left]{display:block;clip-path:inset(0 calc(100% - var(--tuft-left,33%)) 0 0);animation-delay:calc(var(--idle-offset) - .55s)}
   .new-voyage #map .tile[data-stance] .summoned[data-tuft=right]{display:block;clip-path:inset(0 0 0 calc(100% - var(--tuft-right,33%)));animation-delay:calc(var(--idle-offset) - 1.05s)}
 }
-@keyframes guild-sway{0%,100%{transform:rotate(-1deg)}50%{transform:skewX(1.8deg) rotate(1deg)}}
-@keyframes guild-ready{0%,100%{transform:scale(1)}48%{transform:skewX(-1deg) scale(1.02,.976)}75%{transform:scale(.995,1.01)}}
-@keyframes guild-wingbeat{0%,100%{transform:translateY(0) rotate(-1deg)}48%{transform:translateY(-4%) scaleX(1.025) rotate(1deg)}}
-@keyframes guild-orbit{0%,100%{transform:translate(-1%,0) scale(.97)}48%{transform:translate(2%,-6%) scale(1.035)}}
-@keyframes guild-vortex{0%,100%{transform:skewX(-3deg) scaleX(.97)}55%{transform:skewX(3deg) scaleX(1.025)}}
-@keyframes guild-bounce{0%,70%,100%{transform:translateY(0)}37%{transform:translateY(-5%)}}
+@keyframes voyage-four-poses{
+  0%,100%{transform:none}
+  25%{transform:var(--idle-2)}
+  50%{transform:var(--idle-3)}
+  75%{transform:var(--idle-4)}
+}
 
 .new-voyage #map .tile[data-stance] .summoned.standing-model.frame-idle{animation:none}

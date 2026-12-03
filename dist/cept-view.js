@@ -1675,8 +1675,8 @@ function map(){
     if(t.unit){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
       if(s.newVoyage){
-        const card=C.cards[t.unit.id],shape=creatureShape(cardArtKey(card),card);
-        const practice=voyagePracticeFiles[miniature.dataset.creature];
+        const card=C.cards[t.unit.id],key=miniature.dataset.creature;
+        const practice=voyagePracticeFiles[key];
         if(practice&&voyageMotion(s)){
           const still=miniature.src, fallback=miniature.onerror;
           miniature.classList.add('frame-idle');
@@ -1686,7 +1686,7 @@ function map(){
           };
           miniature.src='art/cept-idle-'+practice+'.webp';
         }
-        b.dataset.stance=['raptor','wisp','insect'].includes(shape)?'hover':['totem','gear','plant'].includes(shape)?'rooted':'breathe';
+        b.dataset.stance=voyageIdlePose(key,card);
         b.style.setProperty('--idle-offset',-(n%11)*.31+'s');
         const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
       }

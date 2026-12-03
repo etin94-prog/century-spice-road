@@ -41,6 +41,17 @@ function creatureShape(key,card){
   if(race==='rh')return creatureMotionShapes[movement]==='mystic'?'mystic':'guard';
   return creatureRaceShapes[race]||creatureMotionShapes[movement]||(race==='ru'?'wisp':'guard');
 }
+// Give each silhouette a four-pose cycle while keeping its existing miniature and ground contact.
+const voyageIdleByShape={
+  raptor:'wing',wisp:'float',plant:'sway',totem:'braced',gear:'braced',
+  shell:'braced',giant:'braced',beast:'prowl',drake:'prowl',bone:'sway',
+  serpent:'coil',fish:'coil',deep:'coil',mire:'bounce',insect:'prowl'
+};
+function voyageIdlePose(key,card){
+  if(key==='gascloud')return 'float';
+  if(/harpy|wyvern|succubus|hellpyron|dragonfly|mosquito|hornet|moth|carbunfly/.test(key))return 'wing';
+  return voyageIdleByShape[creatureShape(key,card)]||'breathe';
+}
 function originalCreatureImage(key,card){
   const cacheKey=key+':'+card.element;
   if(!creatureModelCache.has(cacheKey))creatureModelCache.set(cacheKey,originalCreatureCanvas(key,card).toDataURL('image/png'));
