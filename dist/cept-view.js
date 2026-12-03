@@ -1676,15 +1676,15 @@ function map(){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
       if(s.newVoyage){
         const card=C.cards[t.unit.id],key=miniature.dataset.creature;
-        const practice=voyagePracticeFiles[key];
-        if(practice&&voyageMotion(s)){
+        const idle=voyageIdleFile(key);
+        if(idle&&voyageMotion(s)){
           const still=miniature.src, fallback=miniature.onerror;
           miniature.classList.add('frame-idle');
           miniature.onerror=()=>{
             miniature.classList.remove('frame-idle');
             miniature.onerror=fallback;miniature.src=still;
           };
-          miniature.src='art/cept-idle-'+practice+'.webp';
+          miniature.src=idle;
         }
         b.dataset.stance=voyageIdlePose(key,card);
         b.style.setProperty('--idle-offset',-(n%11)*.31+'s');

@@ -34,6 +34,12 @@ const practiceMiniatures={
 };
 const voyageMinis=new Set('clockworkowl cleric archbishop brassidol basaltidol berserker caitsith catoblepas lavaworm pyrodrake gladiator battlegearalpha decoy willothewisp gremlin lilith wereboar harpy powdereater succubus dryad centaur hurricane wyvern'.split(' '));
 const voyagePracticeFiles={"잿빛 사냥개": "ash-hound", "화로 파수꾼": "furnace-sentinel", "안개 수달": "mist-otter", "조수의 거인": "tidal-giant", "뿌리 병사": "root-knight", "산등성이 곰": "mountain-bear", "바람 송골매": "wind-falcon", "구름 사자": "cloud-lion"};
+const voyageDetailIdle=new Set(['dragonfly','hellpyron','kraken','hydra','mantrap','willothewisp']);
+const voyageRedrawnModels=new Set(['alp','homunculus','deathworm','nezha','pyroculus','manes']);
+function voyageIdleFile(key){
+  const slug=voyagePracticeFiles[key]||(voyageDetailIdle.has(key)?key:null);
+  return slug?'art/cept-idle-'+slug+'.webp':null;
+}
 function voyageMotion(game){
   return !!game.newVoyage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -48,7 +54,8 @@ function creatureMiniature(card){
   if((typeof NewWorld!=='undefined'||saturnFigure) && card.kind==='creature'){
     const practiceFile=voyagePracticeFiles[key];
     const slug=practiceFile || key;
-    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(saturnFigure?'?v=saturn1':practiceFile?'?v=practice2':key==='hellpyron'?'?v=voyage2':''),source:'voyage-sd'};
+    const revision=saturnFigure?'saturn1':practiceFile?'practice2':key==='hellpyron'?'voyage2':voyageRedrawnModels.has(key)?'voyage3':'';
+    return {key,src:'art/cept-voyage/'+encodeURIComponent(slug)+'.webp'+(revision?'?v='+revision:''),source:'voyage-sd'};
   }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   const model=Object.hasOwn(practiceMiniatures,key)?practiceMiniatures[key]:null;

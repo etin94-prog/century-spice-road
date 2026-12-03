@@ -25,7 +25,8 @@ async function fight(page,guardKey,index){
     if(s.phase==='sacrifice')C.play(s,['sacrifice',1]);
     if(s.tiles[at].unit?.id!==guard)throw Error('summon mismatch '+guardKey);
     map();const img=document.querySelectorAll('#map .tile')[at].querySelector('.summoned');await img.decode();
-    if(img.dataset.model!=='voyage-sd'||!img.src.endsWith('/'+guardKey+'.webp'))throw Error('model mismatch '+guardKey);
+    const expected=voyageMotion(s)&&voyageIdleFile(guardKey)||creatureMiniature(C.cards[guard]).src;
+    if(img.dataset.model!=='voyage-sd'||img.src!==new URL(expected,location.href).href)throw Error('model mismatch '+guardKey);
     s.turn=0;s.phase='land';s.players[0].pos=at;s.visited=[at];
     const keys=[...voyageMinis];s.players[0].hand=keys.map((_,n)=>byKey(keys[(index+1+n)%keys.length])).concat(fighter);
     const choice=C.choices(s).find(a=>a[0]==='invade');if(!choice)throw Error('no invasion');
