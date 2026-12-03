@@ -27,11 +27,73 @@ const only = process.env.ONLY && new RegExp(process.env.ONLY);
 (async () => {
   const browser = await chromium.launch({ channel: process.env.QA_CHANNEL || "msedge" });
   const bad = [];
+  const silent = [];
+  // Play like a newcomer: press what can be pressed, then drag, until the coach says it saw it.
+  const tryIt = async (p) => {
+    const seen = async () => (await p.locator(".lesson-say").textContent()).startsWith("좋아요");
+    const pressed = {};
+    for (let n = 0; n < 24; n++) {
+      if (await seen()) return true;
+      if (!(await p.locator("dialog[open]").count())) await p.evaluate((n) => (n % 4 === 3 ? scrollTo(0, 0) : document.querySelector("[data-lesson-target]")?.scrollIntoView({ block: n % 2 ? "end" : "start" })), n);
+      const spots = await p.evaluate(() => {
+        const card = document.querySelector(".lesson-card"),
+          modal = document.querySelector("dialog[open]"),
+          root = modal ?? document.querySelector("[data-lesson-target]"),
+          near = modal ? [root] : [root, document.querySelector("main, #game") ?? document.body];
+        const out = [];
+        for (const [far, area] of near.entries())
+          for (const el of area.querySelectorAll(".legal, .playable, .movable, button:not([disabled]):not([aria-disabled=true]), .piece, [role=button], [data-i], canvas, svg *")) {
+            if (el.closest("header, .dock, .lesson-open")) continue;
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height) continue;
+            const x = r.left + r.width / 2,
+              y = r.top + r.height / 2,
+              hit = document.elementFromPoint(x, y);
+            if (!hit || card.contains(hit) || !(el === hit || el.contains(hit) || hit.contains(el))) continue;
+            out.push({ x, y, key: (el.id || el.className?.baseVal || el.className || el.tagName) + "|" + (el.getAttribute("aria-label") || el.textContent).slice(0, 40) + "|" + out.length, rank: (el.matches("svg [role=button]") || /legal|playable|movable|target|hint/.test(el.getAttribute("class") || "") ? 0 : 1) + far * 2, canvas: el.tagName === "CANVAS" });
+          }
+        return out;
+      });
+      const fresh = spots.sort((a, b) => (pressed[a.key] || 0) - (pressed[b.key] || 0) || a.rank - b.rank)[0];
+      if (fresh) {
+        pressed[fresh.key] = (pressed[fresh.key] || 0) + 1;
+        await p.touchscreen.tap(fresh.x, fresh.y);
+        await p.waitForTimeout(400);
+        if (await seen()) return true;
+      }
+      if (n % 3 === 2) {
+        // Aim-and-release tables: pull back on the board, hold, let go.
+        const box = await p.evaluate(() => {
+          const r = document.querySelector("[data-lesson-target]").getBoundingClientRect(),
+            c = document.querySelector(".lesson-card").getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          for (const k of [0.75, 0.6, 0.45, 0.3]) {
+            const y = Math.min(innerHeight, r.bottom) * k + Math.max(0, r.top) * (1 - k);
+            if (!(x > c.left && x < c.right && y > c.top && y < c.bottom)) return { x, y };
+          }
+          return { x: r.left + 20, y: r.top + 20 };
+        });
+        const cdp = await p.context().newCDPSession(p);
+        const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: x == null ? [] : [{ x, y }] });
+        const sign = n % 2 ? 1 : -1;
+        await touch("touchStart", box.x, box.y);
+        for (let k = 1; k <= 6; k++) {
+          await touch("touchMove", box.x + k * 2, Math.max(2, Math.min(box.y + sign * k * 14, p.viewportSize().height - 2)));
+          await p.waitForTimeout(40);
+        }
+        await touch("touchEnd");
+        await cdp.detach();
+        await p.waitForTimeout(700);
+      }
+    }
+    return seen();
+  };
   let passed = 0,
     tried = 0;
   for (const [width, height] of [[390, 844], [844, 390]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
     const shot = (p, name) => shots && p.screenshot({ path: path.join(shots, name + "-" + width + ".png") });
+    if (process.env.WIDTH && process.env.WIDTH != width) continue;
     const run = async (name, fn) => {
       if (only && !only.test(name)) return;
       const p = await ctx.newPage(),
@@ -115,24 +177,12 @@ const only = process.env.ONLY && new RegExp(process.env.ONLY);
           assert(fit, "card fits with a target at step " + k);
           if (k === 2) {
             await shot(p, name);
-            // Press something inviting that the card does not cover.
-            const at = await p.evaluate(() => {
-              const t = document.querySelector("[data-lesson-target]"),
-                card = document.querySelector(".lesson-card");
-              for (const el of t.querySelectorAll(".legal, button:not([disabled]), .piece, canvas, [role=button], svg *")) {
-                const r = el.getBoundingClientRect(),
-                  x = r.left + r.width / 2,
-                  y = r.top + r.height / 2,
-                  hit = document.elementFromPoint(x, y);
-                if (r.width && hit && !card.contains(hit) && (el === hit || el.contains(hit))) return [x, y];
-              }
-            });
-            if (at) {
-              await p.touchscreen.tap(...at);
-              await p.waitForTimeout(700);
-              if ((await p.locator(".lesson-say").textContent()).startsWith("좋아요")) tried++;
-              if (await p.locator("dialog[open]").count()) await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+            if (await tryIt(p)) tried++;
+            else {
+              silent.push(name + " " + width);
+              await shot(p, "SILENT-" + name);
             }
+            await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
           }
           await p.locator(".lesson-keys button").last().tap();
         }
@@ -141,7 +191,8 @@ const only = process.env.ONLY && new RegExp(process.env.ONLY);
     await ctx.close();
   }
   await browser.close();
-  console.log(passed + " lessons passed, " + tried + " try-it steps answered a blind tap");
+  console.log(passed + " lessons passed, " + tried + " try-it steps answered real presses");
+  if (silent.length) console.log("SILENT", silent.join(", "));
   for (const b of bad) console.log("FAIL", b);
-  process.exit(bad.length ? 1 : 0);
+  process.exit(bad.length || silent.length ? 1 : 0);
 })();

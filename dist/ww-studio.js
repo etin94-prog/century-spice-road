@@ -666,14 +666,31 @@ export function sport(id, rules, setup, feel) {
           if (asked() === before) sfx(tone.tap, { gain: 0.8 });
         }
       };
+      // A table waiting for the next shot (game.quiet) is redrawn gently until a finger or key comes.
+      let doze = 0, touched = performance.now(), dozed = false;
+      const wake = () => {
+        touched = performance.now();
+        if (!doze) return;
+        clearTimeout(doze);
+        doze = 0;
+        frame = requestAnimationFrame(draw);
+      };
+      const rest = (ms) => {
+        doze = setTimeout(() => {
+          doze = 0;
+          frame = requestAnimationFrame(draw);
+        }, ms);
+      };
+      for (const type of ['pointerdown', 'pointermove', 'keydown'])
+        addEventListener(type, wake, { capture: true, passive: true, signal: ui.signal });
       function draw(now) {
         if (ui.signal.aborted) return;
         if (document.hidden || document.querySelector('dialog[open]')) {
           last = 0;
-          frame = requestAnimationFrame(draw);
+          rest(150);
           return;
         }
-        const dt = last ? Math.min(0.033, (now - last) / 1000) : 0;
+        const dt = last ? Math.min(dozed ? 0.1 : 0.033, (now - last) / 1000) : 0;
         last = now;
         elapsed += dt;
         if (scheduled && scheduled.time <= elapsed) {
@@ -732,10 +749,15 @@ export function sport(id, rules, setup, feel) {
           g.restore();
           if ((glare.left -= dt) <= 0) glare = null;
         }
-        if (!ui.ended || busy || sparks.length || quake || glare) frame = requestAnimationFrame(draw);
+        dozed = !ui.ended && !busy && !sparks.length && !scheduled && !pressed && now - touched > 1500 && Boolean(game.quiet?.());
+        if (dozed) rest(50);
+        else if (!ui.ended || busy || sparks.length || quake || glare) frame = requestAnimationFrame(draw);
       }
       frame = requestAnimationFrame(draw);
-      ui.signal.addEventListener('abort', () => cancelAnimationFrame(frame), { once: true });
+      ui.signal.addEventListener('abort', () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(doze);
+      }, { once: true });
     };
   }, feel);
 }

@@ -858,6 +858,7 @@ sport(
         aim(p);
       },
       down: aim, move: aim,
+      quiet: () => !moving && !stage,
       step(dt) {
         if (stage === 'power') {
           needle = a.power = 1 - Math.abs(((a.time-stageAt)*speed())%2 - 1);
@@ -1627,6 +1628,7 @@ for (const id of [32, 35])
           v.down(p);
         },
         move: aimCue,
+        quiet: () => !moving && !turn,
         cancel() { pull = null; },
         tap(p) {
           if (!pull) return v.tap(p);
@@ -2127,6 +2129,7 @@ sport(
         if (why) v.reject(why,tip);
         else v.fired(hook ? '훅 ' + (hook < 0 ? '← ' : '→ ') + '· 공이 휘어 들어가요' : undefined);
       },
+      quiet: () => !flight && !grip,
       step(dt) {
         if (!flight) return;
         if (b.hook && b.x > 230) {
@@ -2829,6 +2832,7 @@ sport(
         a.aim = camera.project(target.x,clamp(180+(start.x-end.x)*200/dy,20,340));
         v.shoot();
       },
+      quiet: () => !busy && !turn && !grip,
       step(dt) {
         if (!busy) return;
         const swept = a.time < sweepUntil;

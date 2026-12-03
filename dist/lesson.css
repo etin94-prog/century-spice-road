@@ -119,6 +119,9 @@ body[data-lesson] #prompt {
     gap: 2px 10px;
     padding: 6px 10px;
   }
+  .lesson-strip[hidden] {
+    display: none;
+  }
   .lesson-strip .lesson-say,
   .lesson-strip .lesson-no {
     margin: 0;
@@ -150,5 +153,49 @@ body[data-lesson] #prompt {
   }
   .lesson-card:is([data-side="left"], [data-side="right"]) .lesson-keys button {
     padding: 4px 7px;
+  }
+}
+/* The 가로 key turns the page on an upright phone, so the card turns with it. */
+@media (orientation: portrait) {
+  .card-landscape .lesson-card,
+  .card-landscape .lesson-card[data-side] {
+    --along: calc(100dvh - 100% - 10px);
+    inset: 0 auto auto 0;
+    box-sizing: border-box;
+    width: 232px;
+    max-width: none;
+    max-height: calc(100vw - 20px);
+    overflow-y: auto;
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 13px;
+    transform-origin: 0 0;
+    transform: translateX(100vw) rotate(90deg) translate(var(--along), calc(100vw - 100% - 10px));
+  }
+  .card-landscape .lesson-card[data-side="left"] {
+    --along: 10px;
+  }
+  .card-landscape .lesson-card .lesson-keys {
+    gap: 4px;
+  }
+  .card-landscape .lesson-card .lesson-keys button {
+    padding: 4px 7px;
+  }
+  .card-landscape .lesson-strip {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 6px 10px;
+  }
+  .card-landscape .lesson-strip[hidden] {
+    display: none;
+  }
+  .card-landscape .lesson-strip :is(.lesson-say, .lesson-no) {
+    margin: 0;
+    font-size: 14px;
+  }
+  .card-landscape .lesson-strip .lesson-no {
+    grid-column: 1 / 3;
   }
 }

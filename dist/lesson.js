@@ -23,7 +23,7 @@
   const done = 'lesson-done-' + frame.key;
   let steps, at, card, timer, before, placed;
   const read = () =>
-    [...document.querySelectorAll(frame.watch)].map((n) => n.textContent + n.childElementCount).join('|');
+    [...document.querySelectorAll(frame.watch)].map((n) => (frame.key === 'ww-48' ? n.innerHTML : n.textContent) + n.childElementCount).join('|');
   const shown = (el) => el && !el.hidden && el.getClientRects().length > 0;
   // A frame laid out as display: contents has no box of its own, so its first part stands in.
   const area = (el) => el.getBoundingClientRect().width * el.getBoundingClientRect().height;
@@ -51,9 +51,9 @@
       unmark();
       el.setAttribute('data-lesson-target', '');
     }
-    if (document.documentElement.classList.contains('card-landscape')) return;
-    if (placed === at) return;
-    placed = at;
+    const turned = document.documentElement.classList.contains('card-landscape') && innerHeight > innerWidth;
+    if (placed === at + '/' + turned) return;
+    placed = at + '/' + turned;
     // The card takes the side of the screen where it hides less that can be played.
     const parts = [...el.querySelectorAll('button:not([disabled]), .piece, .cell, canvas, [role=button]')].slice(0, 400);
     if (!parts.length) parts.push(el);
@@ -66,7 +66,7 @@
       }, 0);
     };
     // A phone on its side has room beside the board instead.
-    const sides = innerWidth > innerHeight && innerHeight < 580 ? ['bottom', 'right', 'left', 'top'] : ['bottom', 'top'];
+    const sides = turned ? ['right', 'left'] : innerWidth > innerHeight && innerHeight < 580 ? ['bottom', 'right', 'left', 'top'] : ['bottom', 'top'];
     card.dataset.side = sides.map((side) => [side, hides(side)]).reduce((a, b) => (b[1] < a[1] - 1 ? b : a))[0];
   }
   function show(k) {

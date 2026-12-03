@@ -10,11 +10,19 @@ const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location
 if(!game){location.replace('./#second');}else{
 const requestedDay=new URLSearchParams(location.search).get('day');
 const day=dailyGames.has(id)&&/^\d{4}-\d{2}-\d{2}$/.test(requestedDay||'')?requestedDay:null;
-const key='second-table-v1-'+id+(day?'-'+day:''), solo=id>=33;
+const solo=id>=33;
+// 같은 기기 2인: every open-information game. Each opponent keeps its own saved table.
+const duoable=!solo&&!isCard(id)&&!day;let duo=false;
+try{duo=duoable&&localStorage.getItem('second-duo-'+id)==='1';}catch{}
+const seats=duo?['1P','2P']:['나','상대'];
+const key='second-table-v1-'+id+(day?'-'+day:'')+(duo?'-duo':'');
 const level=tableAI.attach($('#help'),"second-"+id,solo?"퍼즐 난이도":"AI 난이도");
+if(duoable){const field=document.createElement('label'),rival=document.createElement('select');rival.id='rival';field.append('상대 ',rival);
+ rival.add(new Option('AI','0'));rival.add(new Option('같은 기기 2인','1'));rival.value=duo?'1':'0';
+ rival.onchange=()=>{try{localStorage.setItem('second-duo-'+id,rival.value);}catch{}location.reload();};$('#help').querySelector('form').before(field);}
 // Solved tables let me sit second: several of them are won by the seat that replies, so a
 // perfect computer could otherwise never be beaten.
-const order=document.createElement('select'),seatSecond=solved(id)&&!day;
+const order=document.createElement('select'),seatSecond=solved(id)&&!day&&!duo;
 if(seatSecond){const field=document.createElement('label');field.append('내 순서 ',order);order.add(new Option('선공','0'));order.add(new Option('후공 · AI 먼저','1'));
  try{order.value=localStorage.getItem('second-order-'+id)==='1'?'1':'0';}catch{}
  order.onchange=()=>{try{localStorage.setItem('second-order-'+id,order.value);}catch{}restart();};$('#help').append(field);}
@@ -40,7 +48,7 @@ if(state.memory&&state.phase==='memorize')save();
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
-function act(m){const actor=state.turn;if(solo||(!isCard(id)&&actor===0))history.push(structuredClone(state));history=history.slice(-20);
+function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))history.push(structuredClone(state));history=history.slice(-20);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const prior=reduced?null:rememberTable(),previousPhase=state.phase;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
@@ -59,7 +67,7 @@ function act(m){const actor=state.turn;if(solo||(!isCard(id)&&actor===0))history
  state.lastMove={actor,cells,label};animateMove=true;
  }
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
- prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{cue(tableSound(state,m.key,previousPhase));commitBuzz(actor);}paint();
+ prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(duo&&state.end!=='무승부'||['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{cue(tableSound(state,m.key,previousPhase));commitBuzz(duo?0:actor);}paint();
  if(prior)settleTable(state,prior);
  if(!reduced&&solo){
  const parts=m.key.split('/'),target=[34,36].includes(id)?Number(parts[1]?.slice(1)):id===33?source:hole;
@@ -74,17 +82,19 @@ function act(m){const actor=state.turn;if(solo||(!isCard(id)&&actor===0))history
  }
 }
 function paint(){
- clearTimeout(timer);const s=state,cpu=!solo&&!isCard(id)&&s.turn===1&&!s.end;
+ clearTimeout(timer);const s=state,prompt=depth=>duo&&s.turn&&id===21?(depth?'도미노의 끝 칸을 고르세요':'가로 도미노를 놓으세요'):duo&&s.turn&&id===26?(depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 막으세요'):instruction(s,depth),cpu=!solo&&!isCard(id)&&!duo&&s.turn===1&&!s.end;
+ document.body.dataset.seat=duo&&!s.end?String(s.turn):'';
+ const verdict=duo&&s.end&&s.end!=='무승부'?seats[s.end==='승리'?0:1]+' 승리':s.end;
  const all=legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
  const choices=new Map();for(const a of matches){const token=a.key.split('/')[prefix.length];if(!choices.has(token))choices.set(token,a);}
  const area=$('#surface'),controls=$('#moves');area.replaceChildren();controls.replaceChildren();
- $('#stage').textContent=s.end?'대국 결과':cpu?'상대가 생각 중':instruction(s,prefix.length);
- $('#count').textContent=isCard(id)?'라운드 '+s.round+' / '+rounds(id):solo?s.steps+'수':'나 ●　상대 ◆';
- $('#notice').textContent=s.note||'';$('#score').textContent=isCard(id)||id<=2||id===29?'나 '+s.score[0]+'　·　상대 '+s.score[1]:'';
+ $('#stage').textContent=s.end?'대국 결과':cpu?'상대가 생각 중':(duo?seats[s.turn]+' '+'●◆'[s.turn]+' · ':'')+prompt(prefix.length);
+ $('#count').textContent=isCard(id)?'라운드 '+s.round+' / '+rounds(id):solo?s.steps+'수':seats[0]+' ●　'+seats[1]+' ◆';
+ $('#notice').textContent=duo?(s.note||'').replace('상대가',seats[s.end==='승리'?1:0]+'가'):s.note||'';$('#score').textContent=isCard(id)||id<=2||id===29?seats[0]+' '+s.score[0]+'　·　'+seats[1]+' '+s.score[1]:'';
  const ledger=$('#ledger');ledger.hidden=!s.ledger?.length;
  if(!ledger.hidden){const list=ledger.querySelector('ol');list.replaceChildren();for(const item of s.ledger.slice().reverse())block(list,'li',item.round+'회　'+item.note);}
  const trace=s.lastMove;
- $('#last').textContent=trace?(trace.actor?'상대':'나')+'의 마지막 수　'+trace.label:'';
+ $('#last').textContent=trace?seats[trace.actor]+'의 마지막 수　'+trace.label:'';
  $('#best').textContent=day?day+' 도전'+(best!==null?' · 최고 '+best+(id===42||isCard(id)?'점':'수'):''):'';
  const hint=solo?puzzleHint(s):'';if(solo&&level.value==='Easy'&&all.length&&!s.end)$('#notice').textContent='선택 예시 · '+all.slice().sort((a,b)=>b.rank-a.rank)[0].label;$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue(isCard(id)?'slide':'tick');paint();}}
@@ -113,7 +123,7 @@ function paint(){
   s.heaps.forEach((h,i)=>pile(i,(i+1)+'더미 · '+h,h));
   if(id===17)pile(2,'양쪽 더미',Math.min(...s.heaps));
   if(!s.end&&!cpu){
-   $('#stage').textContent=heapChoice===null?'가져갈 첫 돌을 누르세요':'한 번 더 누르면 가져갑니다';
+   $('#stage').textContent=(duo?seats[s.turn]+' · ':'')+(heapChoice===null?'가져갈 첫 돌을 누르세요':'한 번 더 누르면 가져갑니다');
    if(heapChoice!==null){
     const options=all.filter(m=>m.key.startsWith(heapChoice+','));
     const adjust=(label,step)=>{const b=btn(label,()=>{quantity+=step;paint();});b.disabled=quantity+step<1||quantity+step>options.length;return b;};
@@ -138,7 +148,7 @@ function paint(){
  }
  area.append(tile);});
  if(!pieces.length&&hint){block(area,'strong',hint);$('#hint').textContent='';}}
- if(id===30&&!s.end&&!cpu)$('#stage').textContent='선 또는 양 끝 꼭짓점을 누르세요';
+ if(id===30&&!s.end&&!cpu)$('#stage').textContent=(duo?seats[s.turn]+' · ':'')+'선 또는 양 끝 꼭짓점을 누르세요';
  const hasGrid=id!==30&&area.classList.contains('board');$('#zoom').hidden=!hasGrid;
  $('#zoom').textContent=zoomed?'판 맞춤':'판 확대';$('#zoom').setAttribute('aria-pressed',String(zoomed));
  area.parentElement.classList.toggle('enlarged',hasGrid&&zoomed);
@@ -155,8 +165,8 @@ function paint(){
  if(!s.heaps&&!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;const key=btn(id===41?m.label+' '+['●','▲','◆','✦'][Number(token)]:m.key.includes('/')?token:m.label,()=>choose(token));key.dataset.token=token;controls.append(key);}
  if(id===9&&s.phase==='choose')Array.from(controls.children).forEach(el=>{const n=Number(el.textContent);el.classList.add(n%2?'white-bid':'black-bid');el.setAttribute('aria-label',n+' · '+(n%2?'백':'흑'));});
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
- if(s.end){block(controls,'strong',s.end);controls.append(btn('다시 플레이',restart));}
- $('#undo').hidden=isCard(id)||!history.length||level.value==='Hell'||(level.value==='Hard'&&s.usedUndo);$('#surface').setAttribute('aria-label',game.name+' 게임판');
+ if(s.end){block(controls,'strong',verdict);controls.append(btn('다시 플레이',restart));}
+ $('#undo').hidden=isCard(id)||!history.length||!duo&&(level.value==='Hell'||(level.value==='Hard'&&s.usedUndo));$('#surface').setAttribute('aria-label',game.name+' 게임판');
  if(s.memory&&s.phase==='memorize'){
   function countdown(){
    const seconds=Math.ceil((s.memory.deadline-Date.now())/1000);
@@ -175,7 +185,7 @@ function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[]
 $('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;
-$('#type').textContent=game.group+'　/　'+(solo?'솔로':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;
+$('#type').textContent=game.group+'　/　'+(solo?'솔로':duo?'같은 기기 2인':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule;
 $('#origin').textContent=id<=2?'데블스 플랜 시즌 '+(id+1)+' · 1대1 결승 규칙':id<=9||id===11||id===13||id===43?'심리·추리 서바이벌에서 착안한 모바일 변형':'모바일 테이블 규칙';
 const source=id<=2?(id===1?'https://www.puzzlthink.com/ko/survival-games/devils-plan-2/wallgo':'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/wallgo-2'):id===4||id===9||id===43?'https://www.youtube.com/watch?v=uU-m1XivK44':id===5?'https://www.netflix.com/title/81653386':null;
 const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',5:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/either-or',6:'https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
