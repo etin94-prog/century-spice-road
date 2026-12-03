@@ -213,7 +213,11 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
       $('notice').classList.add('voyage-ask');return;
     }
     start();
-  }catch(error){$('notice').replaceChildren(el('p',error.message),btn('원정 지도로',back));}
+  }catch(error){
+    // A browser words a lost connection (TypeError) in its own language.
+    const lost=error instanceof TypeError||error instanceof SyntaxError;if(lost)console.error(error);
+    $('notice').replaceChildren(el('p',lost?'덱 정보를 받지 못했습니다. 연결을 확인하고 다시 여세요.':error.message),...(lost?[btn('다시 열기',()=>location.reload(),'primary')]:[]),btn('원정 지도로',back));
+  }
 })();
 // The deck everyone sails the day's route with, as the hub chooses it.
 async function dailyBook(books,plan){

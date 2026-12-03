@@ -64,7 +64,10 @@
       const held=new Set();
       if(!found.has(c.cand))found.set(c.cand,document.querySelectorAll(c.cand));
       for(const el of found.get(c.cand)){let yes=false;try{yes=!!el.querySelector(c.query);}catch{}if(yes)held.add(el);if(el.classList.contains(c.cls)!==yes)el.classList.toggle(c.cls,yes);}
-      for(const el of [...document.getElementsByClassName(c.cls)])if(!held.has(el))el.classList.remove(c.cls);
+      // Only the elements flagged last time can have lost the flag: asking the page for every bearer of each class
+      // would walk the whole page once a question. (A stray flag on an element that is no candidate matches no rule.)
+      for(const el of c.held||[])if(!held.has(el))el.classList.remove(c.cls);
+      c.held=held;
     }
   };
   // The classes, ids, attributes and tags a batch of changes touched; the flags' own classes do not count.

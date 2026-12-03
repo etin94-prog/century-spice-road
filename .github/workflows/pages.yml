@@ -102,6 +102,7 @@ jobs:
           node qa/cept-new-hub.cjs > "$RUNNER_TEMP/cept-new-hub.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-hub.log"; echo "::error title=cept-new-hub::$(tail -c 1200 "$RUNNER_TEMP/cept-new-hub.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-touch.cjs > "$RUNNER_TEMP/cept-new-touch.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-touch.log"; echo "::error title=cept-new-touch::$(tail -c 1200 "$RUNNER_TEMP/cept-new-touch.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-guide.cjs > "$RUNNER_TEMP/cept-new-guide.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-guide.log"; echo "::error title=cept-new-guide::$(tail -c 1200 "$RUNNER_TEMP/cept-new-guide.log" | tr '\n' ' ')"; exit 1; }
+          node qa/cept-load-guard.cjs > "$RUNNER_TEMP/cept-load-guard.log" 2>&1 || { cat "$RUNNER_TEMP/cept-load-guard.log"; echo "::error title=cept-load-guard::$(tail -c 1200 "$RUNNER_TEMP/cept-load-guard.log" | tr '\n' ' ')"; exit 1; }
           node qa/cept-new-progress.cjs > "$RUNNER_TEMP/cept-new-progress.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-progress.log"; echo "::error title=cept-new-progress::$(tail -c 1200 "$RUNNER_TEMP/cept-new-progress.log" | tr '\n' ' ')"; exit 1; }
           node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-wide.log" 2>&1 || echo "::warning title=Browser simulation (wide)::$(tail -c 1200 "$RUNNER_TEMP/sim-wide.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-wide.log"
