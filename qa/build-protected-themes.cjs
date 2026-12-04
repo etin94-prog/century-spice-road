@@ -1,0 +1,35 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { createCipheriv, createHmac, randomBytes } = require("node:crypto");
+
+const keyPath = process.argv[2];
+if (!keyPath) throw Error("Pass the path to the existing protected game key file");
+const { salt, iterations, key } = JSON.parse(fs.readFileSync(keyPath, "utf8"));
+const baseKey = Buffer.from(key, "base64");
+if (baseKey.length !== 32 || Buffer.from(salt,"base64").length !== 16 ||
+    !Number.isInteger(iterations) || iterations < 100000) throw Error("Invalid protected game key");
+const scope = "Boardgame Pages / theme media / v1";
+const mediaKey = createHmac("sha256", baseKey).update(scope).digest();
+const root = path.join(__dirname, "../dist");
+const directory = path.join(root, "protected-themes");
+fs.mkdirSync(directory, { recursive:true });
+const themes = ["arcane", "woodland", "occult", "ember"];
+function pack(theme, kind, bytes) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", mediaKey, nonce);
+  cipher.setAAD(Buffer.from(theme + "/" + kind));
+  const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  fs.writeFileSync(path.join(directory, theme + "-" + kind + ".bin"),
+    Buffer.concat([nonce, encrypted, cipher.getAuthTag()]));
+}
+for (const theme of themes) {
+  const dir = path.join(root, "art/private-themes");
+  const files = fs.readdirSync(dir).filter(name =>
+    name.startsWith(theme + "-") && /-(portrait|prop)-[0-9]+\.webp$/.test(name)).sort();
+  if (theme !== "arcane" && !files.length) throw Error("Missing private artwork for " + theme);
+  const images = files.map(name => [name, fs.readFileSync(path.join(dir, name)).toString("base64")]);
+  pack(theme, "art", Buffer.from(JSON.stringify(images), "utf8"));
+  pack(theme, "music", fs.readFileSync(path.join(root, "audio/private-themes", theme + ".mp3")));
+}
+fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify({ salt, iterations, scope }));
+console.log("Encrypted theme art and music for " + themes.length + " themes.");

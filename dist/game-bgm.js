@@ -71,7 +71,7 @@ const gameBgm = (() => {
 
   function connect(context, output, level = 1) {
     const playlist = playlists[playlistName()];
-    let privateTrack = privateThemeTrack();
+    let privateTrack = window.boardPrivateBgm || privateThemeTrack();
     const audio = new Audio();
     audio.preload = 'none';
     if (context) context.createMediaElementSource(audio).connect(output);
@@ -98,10 +98,12 @@ const gameBgm = (() => {
     }
 
     function sync() {
-      if (!enabled || document.hidden) {
+      if (!enabled || document.hidden || document.documentElement.hasAttribute("data-theme-lock")) {
         audio.pause();
         return;
       }
+      if (window.boardPrivateThemeUnlocked && !privateTrack)
+        window.dispatchEvent(new Event("board-private-bgm-request"));
       if (Date.now() < retryAt) return;
       if (!audio.src || audio.ended || audio.error) nextTrack();
       // A rejected autoplay attempt can resume on the next trusted input.
@@ -122,6 +124,14 @@ const gameBgm = (() => {
         failures = 0;
         retryAt = Date.now() + 15000;
       }
+      sync();
+    });
+    window.addEventListener('board-private-theme-unlocked', sync);
+    window.addEventListener('board-private-music', () => {
+      if (!window.boardPrivateBgm) return;
+      privateTrack = window.boardPrivateBgm;
+      retryAt = 0;
+      nextTrack();
       sync();
     });
     document.addEventListener('visibilitychange', sync);

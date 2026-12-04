@@ -30,6 +30,7 @@
   const local = location.protocol === "file:" ||
     /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) ||
     /^(10\.\d+\.\d+|192\.168\.\d+|172\.(?:1[6-9]|2[0-9]|3[01])\.\d+)\.\d+$/.test(host);
+  const showCast = castSize && (local || location.protocol === "https:");
   const cept = (i) => "art/cept-card-" + (13 + i % 30) + ".webp";
   const cardScene = (i) => asset(theme + "-card-" + (i % 3));
   if (castSize && local && family !== "index") {
@@ -42,10 +43,10 @@
     theme,
     variant,
     art: (base, piece, i) => theme === "original" ? base : theme === "arcane" ? cept(i + piece * 7) : cardScene(i + piece),
-    portrait: (i) => castSize && local
+    portrait: (i) => showCast
       ? '<span class="themePortrait castSlot'+(i%castSize)+'" style="--character-art:var(--theme-portrait-'+(i%castSize)+',none)" aria-hidden="true"></span>'
       : '',
-    prop: (i) => castSize && local
+    prop: (i) => showCast
       ? '<span class="themeProp" style="--character-prop:var(--theme-prop-'+(i%3)+',none)" aria-hidden="true"></span>'
       : '',
     terrain,
@@ -64,6 +65,7 @@
   };
   if (family !== "index") {
     root.dataset.boardTheme = theme;
+    if (theme !== "original" && location.protocol === "https:") root.dataset.themeLock = "";
     root.style.setProperty("--table-scene", url(theme + "-" + family));
     root.style.setProperty("--stock-art", url(theme === "original" ? family === "splendor" ? "original-splendor" : "original-century" : theme + "-treasure"));
   }
