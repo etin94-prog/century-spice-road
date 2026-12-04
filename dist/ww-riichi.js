@@ -95,6 +95,8 @@ register(
     // closing totals from the engine's result, which the seats show once the game is over.
     let lastDiscard = -1,
       riichiArmed = false,
+      // The hand tile lifted by a first tap on a narrow hand (its code, _ for the drawn tile).
+      lifted = null,
       outcome = null,
       start = null,
       final = null,
@@ -607,6 +609,7 @@ register(
         ui.paint();
         callback(reply);
       };
+      if (!discards.length) lifted = null;
       const handTile = (code, drawn) => {
         const want = riichiArmed ? '*' : '';
         const option =
@@ -630,6 +633,25 @@ register(
           el.setAttribute('aria-label', el.getAttribute('aria-label') + ' · ' + { genbutsu: '현물', suji: '스지', danger: '위험' }[mark]);
         }
         if (keeps.has(code) && option) el.classList.add('keeps-tenpai');
+        // Tiles narrower than a fingertip (a phone held upright): the first tap lifts the tile,
+        // a second tap on it discards; a tap on another tile lifts that one instead.
+        const key = code + (drawn ? '_' : '');
+        if (option) {
+          if (lifted === key) el.classList.add('lifted');
+          el.addEventListener(
+            'click',
+            (e) => {
+              if (lifted === key || el.getBoundingClientRect().width >= 36) return (lifted = null);
+              e.stopImmediatePropagation();
+              lifted = key;
+              for (const t of hand.querySelectorAll('.lifted')) t.classList.remove('lifted');
+              el.classList.add('lifted');
+              ui.sfx('tick', { gain: 0.5 });
+              ui.status(tile(code) + ' · 한 번 더 누르면 버려요');
+            },
+            { capture: true },
+          );
+        }
         if (!option)
           ui.why(
             el,

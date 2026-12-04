@@ -1487,7 +1487,11 @@ arcade(
           pitch += dt * speed;
           if ((batting && !duo && pitch >= cpuSwing) || pitch > 1.48) swing(duo || !batting);
         }
-        if (play && a.time - play.start >= play.duration) play = null;
+        if (play && a.time - play.start >= play.duration) {
+          play = null;
+          // The pitch keys wait for the runners (같은 기기 2인): live again once they stop.
+          sync();
+        }
       },
       draw(g) {
         baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batting ? 0 : batterX, batting ? -1 : stance);

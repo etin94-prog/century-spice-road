@@ -1068,3 +1068,5 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
   html[data-table="world"] body[data-game="20"] .mj-assist-info { justify-content: center; text-align: center; }
   html[data-table="world"] body[data-game="20"] :is(.mj-assist-key, .mj-mode) { width: 100%; }
 }
+/* A narrow hand tile lifted by the first tap: the second tap on it discards. */
+html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.lifted { translate: 0 -10px; outline: 2px solid #ffd25e; outline-offset: -1px; z-index: 2; }

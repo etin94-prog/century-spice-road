@@ -1137,57 +1137,74 @@ register(
       }
     }
     // Swipe a hand card towards the middle: it goes onto the pile nearer the finger (the other if
-    // only that fits). 2P's hand is turned over, so its swipe runs down the screen. Each hand
-    // tracks its own finger, so both people can swipe at once.
-    function track(row, piles, s) {
-      const sign = duo && s === 1 ? -1 : 1;
-      let swipe = null,
-        swiped = 0;
-      row.addEventListener('pointerdown', (e) => {
-        const el = e.target.closest('.piece');
-        if (!el || (!duo && !e.isPrimary) || swipe || ui.ended) return;
-        const c = Number(el.dataset.card);
-        swipe = { el, c, id: e.pointerId, x: e.clientX, y: e.clientY };
-        aim[s] = c;
-      });
-      row.addEventListener('pointermove', (e) => {
-        if (!swipe || swipe.id !== e.pointerId) return;
+    // only that fits). 2P's hand is turned over, so its swipe runs down the screen. Each seat keeps
+    // its own finger here, outside the painted rows: a card the other person plays repaints the
+    // table, and a swipe under way carries on onto the new row.
+    const swipes = [null, null],
+      swiped = [null, null];
+    const held = (s, c) => ui.board.querySelector('.speed-hand[data-seat="' + s + '"] [data-card="' + c + '"]');
+    const seatOf = (id) => swipes.findIndex((t) => t && t.id === id);
+    ui.board.addEventListener(
+      'pointermove',
+      (e) => {
+        const s = seatOf(e.pointerId);
+        if (s < 0) return;
+        const t = swipes[s],
+          el = held(s, t.c);
         // The card's own frame turns with its hand, so 'up' is towards the middle for both.
-        const dy = (e.clientY - swipe.y) * sign;
-        swipe.el.style.translate = dy < -4 ? '0 ' + Math.max(dy, -40) + 'px' : '';
-      });
-      const end = (e) => {
-        const t = swipe;
-        if (!t || t.id !== e.pointerId) return;
-        swipe = null;
-        t.el.style.translate = '';
-        const dx = e.clientX - t.x,
-          dy = (e.clientY - t.y) * sign;
-        if (e.type !== 'pointerup' || dy > -24 || Math.abs(dy) < Math.abs(dx)) {
-          if (e.type !== 'pointerup') aim[s] = null;
-          return;
-        }
-        swiped = performance.now();
-        aim[s] = null;
-        const i = h[s].indexOf(t.c);
-        if (i < 0) return;
-        const near = piles
-          .map((p, j) => [j, Math.abs(p.getBoundingClientRect().left + p.offsetWidth / 2 - e.clientX)])
-          .sort((a, b) => a[1] - b[1])
-          .map(([j]) => j)
-          .filter((j) => can(t.c, center[j]));
-        if (!near.length) return ui.reject('이 카드는 가운데 어느 더미에도 이어지지 않아요.', t.el);
-        put(s, i, near[0]);
-      };
-      row.addEventListener('pointerup', end);
-      row.addEventListener('pointercancel', end);
-      // The tap that ends a swipe is not a second play.
-      row.addEventListener('click', (e) => {
-        if (performance.now() - swiped < 400) {
+        const dy = (e.clientY - t.y) * t.sign;
+        if (el) el.style.translate = dy < -4 ? '0 ' + Math.max(dy, -40) + 'px' : '';
+      },
+      { signal: ui.signal },
+    );
+    const end = (e) => {
+      const s = seatOf(e.pointerId);
+      if (s < 0) return;
+      const t = swipes[s];
+      swipes[s] = null;
+      const el = held(s, t.c);
+      if (el) el.style.translate = '';
+      const dx = e.clientX - t.x,
+        dy = (e.clientY - t.y) * t.sign;
+      if (e.type !== 'pointerup' || dy > -24 || Math.abs(dy) < Math.abs(dx)) {
+        if (e.type !== 'pointerup') aim[s] = null;
+        return;
+      }
+      swiped[s] = { t: performance.now(), x: e.clientX, y: e.clientY };
+      aim[s] = null;
+      const i = h[s].indexOf(t.c);
+      if (i < 0 || ui.ended) return;
+      const near = [...ui.board.querySelectorAll('.speed-pile')]
+        .map((p, j) => [j, Math.abs(p.getBoundingClientRect().left + p.offsetWidth / 2 - e.clientX)])
+        .sort((a, b) => a[1] - b[1])
+        .map(([j]) => j)
+        .filter((j) => can(t.c, center[j]));
+      if (!near.length) return ui.reject('이 카드는 가운데 어느 더미에도 이어지지 않아요.', el || undefined);
+      put(s, i, near[0]);
+    };
+    for (const type of ['pointerup', 'pointercancel']) ui.board.addEventListener(type, end, { signal: ui.signal });
+    // The tap where a swipe let go (on a card or a pile) is not a second play; the other
+    // person's taps elsewhere still count.
+    ui.board.addEventListener(
+      'click',
+      (e) => {
+        const now = performance.now();
+        if (swiped.some((w) => w && now - w.t < 400 && Math.hypot(e.clientX - w.x, e.clientY - w.y) < 40)) {
           e.stopImmediatePropagation();
           e.preventDefault();
         }
-      }, true);
+      },
+      { signal: ui.signal, capture: true },
+    );
+    function track(row, piles, s) {
+      row.dataset.seat = s;
+      row.addEventListener('pointerdown', (e) => {
+        const el = e.target.closest('.piece');
+        if (!el || (!duo && !e.isPrimary) || swipes[s] || ui.ended) return;
+        const c = Number(el.dataset.card);
+        swipes[s] = { c, id: e.pointerId, x: e.clientX, y: e.clientY, sign: duo && s === 1 ? -1 : 1 };
+        aim[s] = c;
+      });
     }
     return () => {
       ui.score('');
