@@ -86,22 +86,44 @@ const NewVault = (() => {
     while (dates.length > 60) delete data.daily[dates.shift()];
     return save(data);
   }
+  function readJSON(name) {
+    try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
+  }
   // Sample decks are a collection: one is owned once its cepter was beaten, or opened with a key. A win gives a key.
   // Decks a cepter already won with or last sailed with before the collection began are theirs from the start.
   function decks() {
     const data = load();
+    if (data.adopted && data.adoptedLast) return data;
     if (!data.adopted) {
       try {
         for (let i = 0; i < localStorage.length; i++) {
           const name = localStorage.key(i);
-          if (name.startsWith('cept-new-seals-')) for (const id of Object.keys(JSON.parse(localStorage.getItem(name)) || {})) if (id !== 'own') data.decks[id] = 1;
-          if (name === 'cept-new-hub') for (const entry of Object.values(JSON.parse(localStorage.getItem(name))?.decks || {})) if (typeof entry?.id === 'string') data.decks[entry.id] = 1;
+          if (!name?.startsWith('cept-new-seals-') && name !== 'cept-new-hub') continue;
+          const prior = readJSON(name);
+          const ids = name === 'cept-new-hub' ? Object.values(prior?.decks || {}).map(entry=>entry?.id) : Object.keys(prior || {});
+          for (const id of ids) if (typeof id === 'string' && /^[a-f0-9]{16}$/.test(id)) data.decks[id] = 1;
         }
-      } catch { /* What cannot be read is not adopted. */ }
-      data.adopted = true; save(data);
+      } catch { /* The storage itself cannot be read. */ }
+      data.adopted = true;
     }
+    if (!data.adoptedLast) {
+      try {
+        const edition = localStorage.getItem('cept-new-last');
+        if (['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'].includes(edition)) {
+          const match = readJSON('cept-new-match-' + edition);
+          const voyage = match?.newVoyage;
+          // Matches before collection locks had no chart revision. Later loaned decks stay loans.
+          if (match?.version === 1 && voyage?.chart == null && /^[a-f0-9]{16}$/.test(voyage?.book || '')) {
+            data.decks[voyage.book] = 1;
+          }
+        }
+      } catch { /* An unreadable match has no deck to adopt. */ }
+      data.adoptedLast = true;
+    }
+    save(data);
     return data;
   }
+  function migrateDecks() { decks(); }
   function hasDeck(id) { return !!decks().decks[id]; }
   function deckCount() { return Object.keys(decks().decks).length; }
   function keys() { return decks().keys; }
@@ -166,6 +188,6 @@ const NewVault = (() => {
     data.keys--; data.decks[id] = 1;
     return save(data);
   }
-  return { open, owned, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
+  return { open, owned, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, migrateDecks, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
 })();
 if (typeof module !== 'undefined') module.exports = NewVault;

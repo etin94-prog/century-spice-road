@@ -121,7 +121,7 @@ const NewWorld = (() => {
   // finds is then bounded (0 to 600 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
   // with difficulty, so a harder setting never starts the reader with more.
   const handicap=[
-    [0,300,300,300,0,0,0,300,0,400,600,600,400,600],
+    [0,300,300,300,0,0,175,300,0,400,600,600,400,600],
     [-90,130,-20,20,240,290,400,400,-300,340,400,400,-40,400],
     [-90,10,-20,20,-300,220,160,210,-300,30,330,-300,-60,400],
     [-90,-150,-20,20,-300,130,160,-40,-300,-270,120,-300,-300,30]
@@ -147,8 +147,8 @@ const NewWorld = (() => {
   }
   // One contract per seat per game. Rewards enter the same economy as land and tolls.
   const contracts=[
-    ['첫 거점', '영지 2곳 점유',2],['밀물 방벽','물 영지 한 곳을 레벨 2로',2],
-    ['뿌리망','땅 영지 2곳 점유',2],['전령의 귀환','첫 바퀴 완주',1],
+    ['첫 거점', '영지 2곳 점유',2],['밀물 방벽','밀물 수입을 받는 여울 영지 한 곳을 레벨 2로',2],
+    ['뿌리망','땅 영지 2곳 점유',2],['전령의 귀환','첫 돌풍 이후 한 바퀴 완주',1],
     ['수로 통제','요새에 인접한 영지 2곳 점유',2],['돌파','적 영지 1곳 탈취',1],
     ['교차로','갈림길 또는 인접 영지 3곳 점유',3],['상선 조합','물 호부 8개 또는 물 영지 레벨 3',1],
     ['풍향계','바람 영지 점유 중 한 바퀴 완주',1],['시장 분산','서로 다른 두 속성의 호부 또는 레벨 2 이상 영지 두 곳',2],
@@ -163,9 +163,12 @@ const NewWorld = (() => {
     const captured=state.newVoyage.captures?.[seat]||0;
     switch(stage){
       case 0:return owned.length;
-      case 1:return height(1);
+      case 1:return Math.max(0,...owned.filter(t=>map.zone.includes(t.i)).map(t=>t.level));
       case 2:return on(2).length;
-      case 3:return p.lap;
+      case 3:{
+        const lapAtGust=state.newVoyage.gustLaps?.[seat];
+        return Number(lapAtGust!=null&&p.lap>lapAtGust);
+      }
       case 4:return owned.filter(t=>map.links[t.i].some(n=>map.forts.includes(n))).length;
       case 5:return captured;
       case 6:return owned.filter(t=>[t.i,...map.links[t.i]].some(n=>map.links[n].length>2)).length;
@@ -194,7 +197,12 @@ const NewWorld = (() => {
       case 0:{const most=Math.max(...owned.map(l=>l.length));if(most)owned.forEach((l,k)=>{if(l.length===most)pay(k,60);});break;}
       case 1:zone.forEach(i=>{if(state.tiles[i].owner>=0)pay(state.tiles[i].owner,80);});break;
       case 2:{const grown=zone.filter(i=>{const l=state.tiles[i];if(l.owner<0||!l.unit||l.level>2)return false;l.level++;return true;});said=grown.length?grown.map(i=>(i+1)+'번').join('·')+' 영지가 한 단계 자람':'';break;}
-      case 3:for(const p of seats)if(p.previous!=null)p.reverse=true;said='모든 셉터가 다음 이동에서 방향을 바꿉니다';break;
+      case 3:{
+        v.gustLaps??=seats.map(p=>p.lap);
+        for(const p of seats)if(p.previous!=null)p.reverse=true;
+        said='이동한 셉터는 다음 이동에서 방향을 바꿉니다';
+        break;
+      }
       case 4:{const got=owned.map(l=>Math.min(3,l.filter(i=>zone.includes(i)).length));got.forEach((n,k)=>{seats[k].symbols[1]+=n;});said=got.flatMap((n,k)=>n?[short(seats[k])+' 물 호부 +'+n]:[]).join(' · ');break;}
       case 5:{const holder=state.tiles[zone[0]].owner;if(holder>=0)seats.forEach((p,k)=>{if(k===holder)return;const n=Math.min(50,Math.max(0,p.cash));p.cash-=n;pay(holder,n);});break;}
       case 6:owned.forEach((l,k)=>{const side=f=>l.some(i=>f(map.position[i][1]));if(side(c=>c<5)&&side(c=>c>5))pay(k,120);});break;
@@ -355,6 +363,19 @@ const NewWorld = (() => {
       selected.push(book);used.add(book.id);return [{book,name,reason:['저비용 즉시 소환','고체력 수비·방어 장비','주사위·이동 주문'][index]+' '+book.profile[index]+'장'}];
     });
   }
+  function recommendations(books,stage,study,origin='',skip=null){
+    const edition=origin||'ps2';
+    const pool=books.flatMap(book=>{
+      if(book.id===skip)return [];
+      const sourceEdition=origin||Object.keys(book.versions)[0],version=book.versions[sourceEdition];
+      return version?[{id:book.id,sourceEdition,...version}]:[];
+    });
+    return recommend(pool,board(stage,edition),study,edition);
+  }
+  function dailyBook(books,plan,study){
+    const picks=recommendations(books,plan.stage,study,plan.edition);
+    return (picks[plan.pick]||picks[0])?.book.id;
+  }
   function intent(book){
     const [cheap,guard,travel]=book.profile;
     if(travel>=5)return '항해사';
@@ -447,14 +468,17 @@ const NewWorld = (() => {
   }
   // A kept match is taken up again only when its expedition part is whole.
   function sound(state){
-    const v=state.newVoyage;
-    return Number.isInteger(v.stage)&&v.stage>=0&&v.stage<14&&Number.isInteger(v.level)&&v.level>=0&&v.level<4&&state.mapId==='new-'+(v.stage+1);
+    const v=state?.newVoyage;
+    return !!v&&Number.isInteger(v.stage)&&v.stage>=0&&v.stage<titles.length&&Number.isInteger(v.level)&&v.level>=0&&v.level<difficulties.length&&state.mapId==='new-'+(v.stage+1);
+  }
+  function obsoleteChart(state){
+    return sound(state)&&state.newVoyage.stage!==0&&state.newVoyage.chart!==chartRevision;
   }
   function changedCopies(before,after){
     const counts=new Map();for(const id of before)counts.set(id,(counts.get(id)||0)+1);
     for(const id of after)counts.set(id,(counts.get(id)||0)-1);
     return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
   }
-  return {chartRevision,rounds,handicap,aims,sound,forecast,waiting,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision};
+  return {chartRevision,rounds,handicap,aims,sound,forecast,waiting,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision,recommendations,dailyBook,obsoleteChart};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;

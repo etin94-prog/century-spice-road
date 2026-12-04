@@ -53,7 +53,17 @@ function save(){
     }catch{$('notice').textContent='저장 공간을 사용할 수 없어 이번 대국은 현재 창에서만 진행됩니다.';}
   }
 }
-try{const raw=localStorage.getItem(storage);if(raw){const v=JSON.parse(raw);if(v.version===1&&[2,3,4].includes(v.players.length)&&C.board(v)?.types.length===v.tiles.length&&(v.phase==='over'||C.choices(v).length)&&(!v.newVoyage||typeof NewWorld!=='undefined'&&NewWorld.sound(v)))s=v;else throw Error();}}catch{$('notice').textContent='저장한 대국을 읽을 수 없습니다.';}
+let obsoleteVoyage=null;
+try{
+  const raw=localStorage.getItem(storage);
+  if(raw){
+    const saved=JSON.parse(raw),voyage=typeof NewWorld!=='undefined'&&NewWorld.sound(saved);
+    if(saved.version!==1||![2,3,4].includes(saved.players?.length)||!Array.isArray(saved.tiles)||(saved.newVoyage&&!voyage))throw Error();
+    if(voyage&&NewWorld.obsoleteChart(saved))obsoleteVoyage=saved.newVoyage;
+    else if(C.board(saved)?.types.length===saved.tiles.length&&(saved.phase==='over'||C.choices(saved).length))s=saved;
+    else throw Error();
+  }
+}catch{$('notice').textContent='저장한 대국을 읽을 수 없습니다.';}
 function seats(){
   const count=+$('count').value,humans=$('humans'),prior=+humans.value||1;
   humans.replaceChildren();

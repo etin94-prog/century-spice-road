@@ -35,7 +35,7 @@
    for(const last of [recent,...editions.filter(e=>e!==recent)]){
    if(!editions.includes(last))continue;
    const match=savedJSON('cept-new-match-'+last,null);
-   if(match?.newVoyage&&W.sound(match)&&match.phase!=='over'&&(match.newVoyage.stage===0||match.newVoyage.chart===W.chartRevision)){link.href='cept.html?mode=new&edition='+encodeURIComponent(last)+'&resume=1';link.hidden=false;return;}
+   if(match?.newVoyage&&W.sound(match)&&match.phase!=='over'&&!W.obsoleteChart(match)){link.href='cept.html?mode=new&edition='+encodeURIComponent(last)+'&resume=1';link.hidden=false;return;}
    }
  }
  function renderLevels(){
@@ -167,9 +167,7 @@
    if(!state.ready||state.stage<0)return [];
    const skip=excluded(),key=[state.stage,state.origin,skip].join('|');
    if(state.recKey===key)return state.recs;
-   const edition=state.origin||'ps2',map=W.board(state.stage,edition);
-   const candidates=state.books.filter(b=>b.id!==skip&&(!state.origin||b.versions[state.origin])).map(b=>{const sourceEdition=editionFor(b);return {id:b.id,sourceEdition,...b.versions[sourceEdition]};});
-   state.recs=W.recommend(candidates,map,state.study,edition).map(({book,name,reason})=>{
+   state.recs=W.recommendations(state.books,state.stage,state.study,state.origin,skip).map(({book,name,reason})=>{
      const sample=state.study[book.id],axis=[0,1,4][W.approaches.indexOf(name)];
      const evidence=sample?.edition===book.sourceEdition?W.strategies[axis]+' '+sample.all[axis]+'/'+sample.games+'경기':'';
      return {id:book.id,edition:book.sourceEdition,approach:name,reason,evidence};
@@ -310,7 +308,11 @@
  // ── 출전 ──
  function launch(){
    const chosen=current();if(!chosen||state.stage<0||state.launching)return false;
-   const detail={mode:'new',edition:chosen.edition,stage:String(state.stage),level:String(state.level),book:chosen.book.id,run:W.runId(),...(owned(chosen.book.id)?{}:{loan:'1'})};
+   const detail={mode:'new',edition:chosen.edition,stage:String(state.stage),level:String(state.level),book:chosen.book.id,run:W.runId()};
+   if(!owned(chosen.book.id)){
+     detail.loan='1';detail.origin=state.origin;
+     if(excluded())detail.alternatives=excluded();
+   }
    if(!document.dispatchEvent(new CustomEvent('newhub:launch',{cancelable:true,detail})))return false;
    const decks=prefs().decks;
    remember({level:state.level,origin:state.origin,decks:{...(decks&&typeof decks==='object'?decks:{}),[state.stage]:{id:chosen.book.id,edition:chosen.edition}}});

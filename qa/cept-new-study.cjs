@@ -1,4 +1,4 @@
-// node qa/cept-new-study.cjs curve | transitions | policy | decks [output.json]
+// node qa/cept-new-study.cjs curve | transitions | policy | decks | limits [output.json]
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const W=require('../dist/cept-new-world'),base=require('../dist/cept-engine');
@@ -15,7 +15,7 @@ function environment(edition){
 function play(C,stage,level,player,enemies,seed,options={}){
   let random=seed;
   Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
-  const s=C.start(1+enemies.length,1,0,'new-'+(stage+1),player.deck,enemies[0].deck,level,'duel',W.rounds(stage));
+  const s=C.start(1+enemies.length,1,0,'new-'+(stage+1),player.deck,enemies[0].deck,level,'duel',options.roundLimit??W.rounds(stage));
   enemies.forEach((b,i)=>assert(C.setOpeningBook(s,i+1,b.deck,true)));
   assert.deepEqual(s.players[0].template,player.deck);
   s.newVoyage={stage,level,roles:[null,...enemies.map(W.intent)]};
@@ -29,18 +29,33 @@ function play(C,stage,level,player,enemies,seed,options={}){
     if(!C.play(s,C.ai(s)))throw Error('Illegal AI action');
   }
   assert.equal(s.phase,'over',C.edition+' '+stage+' '+player.name);
-  return {win:C.outcome(s).winners.includes(0),review:s.newVoyage.review};
+  return {win:C.outcome(s).winners.includes(0),limited:s.endReason==='roundLimit',review:s.newVoyage.review};
 }
 const {C,pool}=environment('ps2');
 const player=pool[0],plans=[player,...W.recommend(pool,W.board(0,'ps2')).map(x=>x.book)];
 const samples=Number(process.env.CEPT_STUDY_SAMPLES)||12;
-const mode=process.argv[2],out={};
+const mode=process.argv[2],out={},seedStart=Number(process.env.CEPT_SEED_OFFSET)||381020;
 function batch(stage,level,book,enemies,options={},n=samples){
   let wins=0;
-  for(let i=0;i<n;i++)wins+=Number(play(C,stage,level,book,enemies,(Number(process.env.CEPT_SEED_OFFSET)||381020)+i,options).win);
+  for(let i=0;i<n;i++)wins+=Number(play(C,stage,level,book,enemies,seedStart+i,options).win);
   return wins;
 }
-if(mode==='fine'){
+if(mode==='limits'){
+  const stage=3,level=1,roundLimits=Array.from(new Set([30,W.rounds(stage)]));
+  Object.assign(out,{stage:stage+1,level:W.difficulties[level],seedStart,seedsPerBook:samples,edition:C.edition,
+    commit:process.env.CEPT_BUILD||null,results:[]});
+  for(const roundLimit of roundLimits){
+    const byBook=plans.map(book=>{
+      const rivals=W.rivals(pool,book,C.maps['new-'+(stage+1)],stage,level,1),limitedSeeds=[];
+      for(let i=0;i<samples;i++){
+        const seed=seedStart+i;
+        if(play(C,stage,level,book,rivals,seed,{roundLimit}).limited)limitedSeeds.push(seed);
+      }
+      return {book:book.id,limitedSeeds};
+    });
+    out.results.push({roundLimit,games:plans.length*samples,endedByLimit:byBook.reduce((sum,b)=>sum+b.limitedSeeds.length,0),byBook});
+  }
+}else if(mode==='fine'){
   for(const i of [2,9,10]){
     out[i+1]={};
     for(const level of (i===9?[1,2,3]:[2,3])){

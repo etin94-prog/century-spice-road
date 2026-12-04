@@ -1,54 +1,87 @@
-// Finds the start funds that bring each chapter and difficulty to the win share it aims at (NewWorld.aims), and
-// checks the table that is in the game.
-//   node qa/cept-new-calibrate.cjs            checks the present table on fresh seeds and prints the shares
-//   node qa/cept-new-calibrate.cjs --seek     seeks a new table and prints it for dist/cept-new-world.js
-// The reader's seat is played by the middle judgement, with the starter book and the three recommended books.
+// Check expedition balance on held-out seeds, or print candidate starting funds with --seek.
+// CEPT_SEEDS sets seeds per deck. CEPT_CALIBRATION_JSON writes the per-deck results.
+// Add --strict-curve to fail when neighbouring chapters are more than 15 percentage points apart.
+const fs=require('node:fs'),assert=require('node:assert/strict');
 const W=require('../dist/cept-new-world'),base=require('../dist/cept-engine'),all=require('../dist/cept-new-books.json');
 const C=base.createEdition('ps2');W.install(C);
 const pool=all.filter(b=>b.versions.ps2||b.compatible?.ps2).map(b=>({id:b.id,...(b.versions.ps2||b.compatible.ps2)}));
+// Keep the same four reference decks across chapters so that a deck change cannot explain a chapter gap.
 const plans=[pool[0],...W.recommend(pool,W.board(0,'ps2')).map(x=>x.book)];
-const seek=process.argv.includes('--seek'),seeds=Number(process.env.CEPT_SEEDS)||24;
+const seek=process.argv.includes('--seek'),seeds=Number(process.env.CEPT_SEEDS??(seek?24:48));
+assert(Number.isSafeInteger(seeds)&&seeds>0,'CEPT_SEEDS must be a positive integer');
 const rivalsOf=stage=>1+Number(stage>=4)+Number(stage>=9);
-function share(stage,level,offset){
-  let wins=0,games=0;
-  for(const book of plans){
-    const map=C.maps['new-'+(stage+1)],rivals=W.rivals(pool,book,map,stage,level,rivalsOf(stage));
+
+function simulate(stage,level,offset){
+  const mapId='new-'+(stage+1),map=C.maps[mapId];
+  const byBook=plans.map(book=>{
+    const rivals=W.rivals(pool,book,map,stage,level,rivalsOf(stage));
+    let wins=0;
     for(let n=0;n<seeds;n++){
       let random=offset+n*7+stage*131+level*17;
       Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
-      const s=C.start(1+rivals.length,1,0,'new-'+(stage+1),book.deck,rivals[0].deck,level,'duel',W.rounds(stage));
-      rivals.forEach((b,i)=>C.setOpeningBook(s,i+1,b.deck,true));
+      const s=C.start(1+rivals.length,1,0,mapId,book.deck,rivals[0].deck,level,'duel',W.rounds(stage));
+      assert.deepEqual(s.players[0].template,book.deck);
+      rivals.forEach((b,i)=>assert(C.setOpeningBook(s,i+1,b.deck,true)));
       s.newVoyage={stage,level,roles:[null,...rivals.map(W.intent)]};W.provision(C,s,level);s.players[0].ai=true;
-      for(let i=0;i<10000&&s.phase!=='over';i++){s.aiLevel=C.actor(s)===0?1:level;if(!C.play(s,C.ai(s)))throw Error('illegal move');}
-      const o=C.outcome(s);wins+=Number(o.winners.length===1&&o.winners[0]===0);games++;
+      for(let i=0;i<10000&&s.phase!=='over';i++){
+        s.aiLevel=C.actor(s)===0?1:level;
+        assert(C.play(s,C.ai(s)),'illegal move');
+      }
+      assert.equal(s.phase,'over','calibration match did not finish');
+      const o=C.outcome(s);
+      wins+=Number(o.winners.length===1&&o.winners[0]===0);
     }
-  }
-  return 100*wins/games;
+    return {id:book.id,name:book.name,wins,games:seeds};
+  });
+  const winPct=100*byBook.reduce((sum,book)=>sum+book.wins,0)/(byBook.length*seeds);
+  return {winPct,byBook};
 }
 if(seek){
-  // Funds help the side that gets them, so the share rises with the handicap; a bisection finds the crossing.
   for(let level=0;level<4;level++){
     const row=[];
     for(let stage=0;stage<14;stage++){
-      const aim=W.aims[rivalsOf(stage)][level];let low=-600,high=600;
-      for(let step=0;step<7;step++){const mid=(low+high)/2;W.handicap[level][stage]=mid;if(share(stage,level,910000)<aim)low=mid;else high=mid;}
-      W.handicap[level][stage]=Math.round((low+high)/20)*10;row.push(W.handicap[level][stage]);
+      const aim=W.aims[rivalsOf(stage)][level];
+      let low=-600,high=600;
+      for(let step=0;step<7;step++){
+        const mid=(low+high)/2;
+        W.handicap[level][stage]=mid;
+        if(simulate(stage,level,910000).winPct<aim)low=mid;
+        else high=mid;
+      }
+      W.handicap[level][stage]=Math.round((low+high)/20)*10;
+      row.push(W.handicap[level][stage]);
     }
     console.log('    ['+row.join(',')+']'+(level<3?',':''));
   }
 }
-// The check, on seeds the seeking never saw.
-const assert=require('node:assert/strict');
-let worst=0;const lines=[];
+
+const seedOffset=5300000,rows=[],gaps=[],inversions=[];
+let worst=0;
+console.log('win share, got(aim) and wins by book · '+plans.length*seeds+' games a cell');
+console.log(plans.map(book=>book.id+' '+book.name).join(' · '));
 for(let stage=0;stage<14;stage++){
-  const got=[0,1,2,3].map(level=>Math.round(share(stage,level,5300000))),aim=W.aims[rivalsOf(stage)];
-  lines.push((stage+1)+'장 '+got.map((g,i)=>g+'('+aim[i]+')').join(' '));
-  got.forEach((g,i)=>{worst=Math.max(worst,Math.abs(g-aim[i]));});
-  // An easier difficulty is not harder than the next one, beyond what the sample can tell apart.
-  for(let level=0;level<3;level++)assert(got[level]>=got[level+1]-12,(stage+1)+'장: '+W.difficulties[level]+' '+got[level]+'% is below '+W.difficulties[level+1]+' '+got[level+1]+'%');
+  const levels=W.difficulties.map((name,level)=>({
+    name,aim:W.aims[rivalsOf(stage)][level],...simulate(stage,level,seedOffset)
+  }));
+  for(const [level,result] of levels.entries()){
+    const actual=Math.round(result.winPct);
+    worst=Math.max(worst,Math.abs(actual-result.aim));
+    if(level>0&&actual>Math.round(levels[level-1].winPct)+12)inversions.push({stage:stage+1,level:result.name});
+    if(stage>0){
+      const previous=rows.at(-1).levels[level].winPct;
+      const gap=Math.abs(result.winPct-previous);
+      if(gap>15)gaps.push({from:stage,to:stage+1,level:result.name,gap:+gap.toFixed(1)});
+    }
+  }
+  rows.push({stage:stage+1,levels});
+  console.log((stage+1)+'장 '+levels.map(result=>
+    Math.round(result.winPct)+'('+result.aim+') ['+result.byBook.map(b=>b.wins+'/'+b.games).join(', ')+']').join(' '));
 }
-console.log('win share, got(aim) for 쉬움 중간 어려움 헬 · '+plans.length*seeds+' games a cell');
-console.log(lines.join('\n'));
+console.log('neighbouring chapter gaps over 15 percentage points:',JSON.stringify(gaps));
 console.log('furthest from its aim: '+worst+' points');
+if(process.env.CEPT_CALIBRATION_JSON)fs.writeFileSync(process.env.CEPT_CALIBRATION_JSON,
+  JSON.stringify({seedOffset,seedsPerBook:seeds,gamesPerCell:plans.length*seeds,worst,gaps,inversions,rows},null,2)+'\n');
+assert.deepEqual(inversions,[],'a harder difficulty is more than 12 points easier');
 assert(worst<=22,'a cell is more than 22 points from its aim');
+if(process.argv.includes('--strict-curve'))assert.deepEqual(gaps,[],'neighbouring chapters differ by more than 15 points');
 console.log('Expedition difficulty OK');

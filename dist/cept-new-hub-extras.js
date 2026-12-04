@@ -77,9 +77,9 @@
           fetch('cept-new-books.json').then(r => { if (!r.ok) throw Error(); return r.json(); }),
           fetch('cept-new-field-study.json').then(r => r.ok ? r.json() : {}).catch(() => ({}))
         ]);
-        const candidates = books.filter(b => b.versions[plan.edition]).map(b => ({ id: b.id, sourceEdition: plan.edition, ...b.versions[plan.edition] }));
-        const picks = W.recommend(candidates, W.board(plan.stage, plan.edition), study, plan.edition), book = (picks[plan.pick] || picks[0]).book;
-        location.assign('cept.html?' + new URLSearchParams({ mode: 'new', edition: plan.edition, stage: String(plan.stage), level: String(plan.level), book: book.id, run: W.runId(), daily: plan.date, loan: '1' }));
+        const book = W.dailyBook(books, plan, study);
+        if (!book) throw Error();
+        location.assign('cept.html?' + new URLSearchParams({ mode: 'new', edition: plan.edition, stage: String(plan.stage), level: String(plan.level), book, run: W.runId(), daily: plan.date }));
       } catch {
         button.disabled = false; ui('status').textContent = '오늘의 항로를 불러오지 못했습니다. 연결을 확인하고 다시 누르세요.';
       }

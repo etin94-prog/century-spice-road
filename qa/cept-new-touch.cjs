@@ -52,6 +52,15 @@ const {createServer}=require('../cept-server.cjs');
       assert.equal(await page.locator('#editionChips .edition-chip[aria-pressed="true"]').getAttribute('data-edition'),edition);
       const offered=await page.locator('#picks .deck').evaluateAll(cards=>cards.map(card=>card.dataset.book));
       assert.equal(offered.length,3);assert(!offered.includes(book),'재도전 추천에서 직전 덱 제외');
+      if(edition==='ps2'){
+        await page.locator('#launch').tap();
+        await page.waitForURL('**/cept.html?**');
+        const replace=page.getByRole('button',{name:'새로 출전',exact:true}),roll=page.locator('#mapRoll:visible');
+        await roll.or(replace).first().waitFor();
+        if(await replace.isVisible())await replace.tap();
+        await roll.waitFor();
+        assert(offered.includes(await page.evaluate(()=>s.newVoyage.book)),'a recommended retry starts a match');
+      }
       assert.deepEqual(errors,[]);await page.close();
     }
   }finally{await browser.close();server.close();}

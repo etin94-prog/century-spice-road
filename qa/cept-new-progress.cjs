@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {createServer}=require('../cept-server.cjs');
 const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-books.json');
+const study=require('../dist/cept-new-field-study.json');
 
 // Charts: the castle is land 1, both forts exist, no road ends blind, every land is reached, warps come in pairs,
 // and no two chapters share a shape.
@@ -203,22 +204,38 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
     {
       const fresh=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const tab=await fresh.newPage();tab.on('pageerror',e=>errors.push(e.message));
-      const locked=books.filter(b=>b.versions.ps2)[7].id;
-      await tab.goto(match({book:locked}));
-      await tab.getByText('아직 얻지 못한 덱입니다',{exact:false}).waitFor();
-      assert.equal(await tab.locator('#mapRoll').isVisible(),false);
-      await tab.goto(match({book:locked,loan:'1'}));await tab.locator('#mapRoll').waitFor();
-      assert.equal(await tab.evaluate(()=>s.newVoyage.book),locked);
+      const recommended=W.recommendations(books,0,study,'ps2').map(({book})=>book.id);
+      const starters=new Set(['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'].map(e=>books.find(b=>b.versions[e]).id));
+      const locked=books.find(b=>b.versions.ps2&&!starters.has(b.id)&&!recommended.includes(b.id)).id;
+      for(const loan of [{},{loan:'1',origin:'ps2'}]){
+        await tab.goto(match({book:locked,...loan}));
+        await tab.getByText('아직 얻지 못한 덱입니다',{exact:false}).waitFor();
+        assert.equal(await tab.locator('#mapRoll').isVisible(),false);
+      }
+      const lent=recommended.find(id=>!starters.has(id));
+      assert(lent,'chapter one has a recommendation that requires a loan');
+      await tab.goto(match({book:lent,loan:'1',origin:'ps2'}));await tab.locator('#mapRoll').waitFor();
+      assert.equal(await tab.evaluate(()=>s.newVoyage.book),lent);
       // A match kept from an older chart is put away with a word, and the hub offers no resuming of it.
       await tab.evaluate(()=>{localStorage.setItem('cept-new-clear-1','5');});
-      await tab.goto(match({stage:'2',fresh:'1'}));
+      await tab.goto(match({stage:'3',fresh:'1'}));
       const ask=tab.locator('#notice.voyage-ask');await ask.waitFor();await ask.getByRole('button',{name:'새로 출전'}).tap();await tab.locator('#mapRoll').waitFor();
-      assert.equal(await tab.evaluate(()=>{delete s.newVoyage.chart;save();return s.newVoyage.stage;}),2);
+      await tab.evaluate(id=>{
+        const oldKey='cept-new-match-ps2',old=JSON.parse(localStorage.getItem(oldKey));
+        // Chapter 4 saved 21 cells on the old chart and 18 on the current one.
+        old.newVoyage={stage:3,level:1,book:id};old.mapId='new-4';
+        old.tiles=Array.from({length:21},(_,i)=>old.tiles[i%old.tiles.length]);
+        localStorage.setItem(oldKey,JSON.stringify(old));
+        localStorage.setItem('cept-new-last','ps2');
+        localStorage.setItem('cept-new-vault',JSON.stringify({v:1,editions:{},decks:{},keys:2,adopted:true}));
+      },locked);
       await tab.goto(root+'/cept-new.html');await tab.waitForFunction(()=>window.NewHub?.state.ready);
       assert.equal(await tab.locator('#resume').isVisible(),false,'the hub does not offer an old chart\'s match');
       await tab.goto(root+'/cept.html?mode=new&edition=ps2&resume=1');
       await tab.getByText('지도가 새로 그려져',{exact:false}).waitFor();
-      assert.equal(await tab.evaluate(()=>localStorage.getItem('cept-new-match-ps2')),null);
+      assert.deepEqual(await tab.evaluate(id=>({
+        old:localStorage.getItem('cept-new-match-ps2'),owns:NewVault.hasDeck(id),keys:NewVault.keys()
+      }),locked),{old:null,owns:true,keys:2});
       await fresh.close();
       // A device that keeps nothing still starts a match.
       const sealed=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -229,6 +246,30 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
       await sealed.close();
       console.log('locks and safeguards: an unowned deck is refused unless lent, an old chart\'s match is put away, blocked storage still plays');
     }
+    // Four seats keep their full money figures on a narrow, upright screen.
+    {
+      const phone=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+      await phone.addInitScript(()=>localStorage.setItem('cept-new-clear-1','11'));
+      const tab=await phone.newPage();tab.on('pageerror',e=>errors.push(e.message));
+      await tab.goto(match({stage:'11'}));
+      await tab.locator('#mapRoll').waitFor();
+      const hud=await tab.evaluate(()=>{
+        s.players.forEach((p,i)=>{p.cash=8500+i*50;});render();
+        const figures=[...document.querySelectorAll('.seat :is(.seat-cash,.seat-wealth)')];
+        return figures.map(node=>{
+          const text=document.createRange();text.selectNodeContents(node);
+          const rank=node.closest('.seat').querySelector('.seat-rank').getBoundingClientRect();
+          const bounds=text.getBoundingClientRect();
+          const clear=bounds.bottom<=rank.top||bounds.top>=rank.bottom||bounds.right<=rank.left;
+          return [parseFloat(getComputedStyle(node).fontSize),node.scrollWidth<=node.clientWidth+1&&clear];
+        });
+      });
+      assert.equal(hud.length,8);
+      assert(hud.every(([size,fits])=>size>=12&&fits),'four cash and total figures fit at 320px');
+      await tab.locator('#mapRoll').tap();
+      await tab.waitForFunction(()=>s.die>0);
+      await phone.close();
+    }
     // The day's route: the same chapter, deck and dice for two visitors, and the result is kept for the day.
     const opening=[];
     for(let visit=0;visit<2;visit++){
@@ -237,8 +278,14 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
       await tab.goto(root+'/cept-new.html');await tab.waitForFunction(()=>window.NewHub?.state.ready);
       const daily=tab.locator('#daily');assert.equal(await daily.getAttribute('data-state'),'new');
       const box=await daily.boundingBox();assert(box.width>=44&&box.height>=44);
-      await daily.tap();await tab.locator('#mapRoll').waitFor();
       const plan=await tab.evaluate(()=>NewVault.dailyPlan());
+      if(visit===0){
+        const picked=W.dailyBook(books,plan,study),other=books.find(b=>b.versions.ps2&&b.id!==picked).id;
+        await tab.goto(match({stage:plan.stage,level:plan.level,book:other,daily:plan.date}));
+        await tab.getByText('오늘의 항로에서 지정한 덱과 항로로 출전하세요.').waitFor();
+        await tab.goto(root+'/cept-new.html');await tab.waitForFunction(()=>window.NewHub?.state.ready);
+      }
+      await daily.tap();await tab.locator('#mapRoll').waitFor();
       assert.match(tab.url(),new RegExp('daily='+plan.date));
       opening.push(await tab.evaluate(plan=>{clearTimeout(timer);if(s.newVoyage.stage!==plan.stage||s.newVoyage.daily!==plan.date)throw Error('not the day\'s route');
         const log=[s.newVoyage.book,s.newVoyage.seed,s.players.map(p=>p.hand.join('.')).join('|')];s.players[0].ai=true;
@@ -246,6 +293,14 @@ const W=require('../dist/cept-new-world.js'),books=require('../dist/cept-new-boo
       if(visit===1){
         await finish(tab);await tab.locator('#buttons .voyage-reward').waitFor({state:'attached'});
         const kept=await tab.evaluate(()=>NewVault.dailyResult());assert(kept&&kept.tries===1&&typeof kept.won==='boolean');
+        await openResult(tab);
+        await tab.getByRole('button',{name:'카드 3장 교체 후 재도전'}).tap();
+        if(await tab.locator('.voyage-leave').count())await tab.getByRole('button',{name:'그냥 떠나기'}).tap();
+        const edit=tab.locator('#voyageEdit');
+        await edit.getByRole('button',{name:'1장 교체'}).tap();
+        await edit.getByRole('button',{name:'이 덱으로 정식 재도전'}).tap();
+        await tab.waitForFunction(()=>s.phase!=='over'&&!s.newVoyage.daily);
+        assert.equal(await tab.evaluate(()=>NewVault.dailyResult().tries),1);
         await tab.goto(root+'/cept-new.html');await tab.waitForFunction(()=>window.NewHub?.state.ready);
         assert.match(await tab.locator('#daily').getAttribute('data-state'),/won|lost/);
       }

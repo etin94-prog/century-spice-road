@@ -1056,10 +1056,15 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
   #matchHud.many-seats #seats{grid-column:1 / -1;grid-row:2}
   #matchHud.many-seats .match-progress{flex:none}
 }
-/* Narrower than that there is no room for the row: three or four seats keep the old small figures. */
+/* A narrow expedition keeps the figures on a full row, with the map title and tools above. */
 @container(max-width:339px){
-  #matchHud.many-seats .seat b{font-size:11px}
-  #matchHud.many-seats .seat :is(.seat-cash,.seat-wealth){font-size:10px;font-weight:400;letter-spacing:-.04em}
+  .new-voyage #matchHud.many-seats .match-identity{grid-column:1;grid-row:1;display:grid;gap:0}
+  .new-voyage #matchHud.many-seats .match-tools{grid-column:2;grid-row:1}
+  .new-voyage #matchHud.many-seats #seats{grid-column:1 / -1;grid-row:2}
+  .new-voyage #matchHud.many-seats .seat .seat-wealth{font-size:12px;margin-right:17px}
+  .new-voyage #matchHud.many-seats #seats .seat-rank{right:2px;width:15px;font-size:11px}
+  html:not(.new-voyage) #matchHud.many-seats .seat b{font-size:11px}
+  html:not(.new-voyage) #matchHud.many-seats .seat :is(.seat-cash,.seat-wealth){font-size:10px;font-weight:400;letter-spacing:-.04em}
 }
 /* Choosing a way: an arrow under the hand strip or the hand rows is still touched. */
 #game.routing :is(#handPeek,.hand-rail,.hand-rail .rail-row),#game.routing .hand-peek .peek-card,#game.routing .hand-rail .rail-card{pointer-events:none}

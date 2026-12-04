@@ -178,11 +178,11 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
   $('setup').onclick=back;$('setup').textContent='원정 지도';$('setup').setAttribute('aria-label','원정 지도');document.title='NEW 컬드셉트 · 등대 군도';
   $('lobby').hidden=true;
   try{
+    NewVault.migrateDecks();
     // A match kept from before its chart was redrawn cannot be laid on the new chart; it is put away, and said so.
-    if(s?.newVoyage&&s.newVoyage.stage!==0&&s.newVoyage.chart!==NewWorld.chartRevision){
-      const title=NewWorld.titles[s.newVoyage.stage];
+    if(obsoleteVoyage){
+      const title=NewWorld.titles[obsoleteVoyage.stage];
       try{localStorage.removeItem(storage);}catch{/* Nothing kept, nothing to remove. */}
-      s=null;
       if(q.has('resume')||!q.has('stage')){$('notice').replaceChildren(el('p','「'+title+'」의 지도가 새로 그려져, 이전에 두던 대국은 이어갈 수 없습니다. 같은 장을 새 지도에서 다시 출전하세요.'),btn('원정 지도로',back,'primary'));$('notice').classList.add('voyage-ask');return;}
     }
     if(s?.newVoyage&&(q.has('resume')||s.newVoyage.run===q.get('run'))){enter();return;}
@@ -193,13 +193,27 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
     if(q.has('bookedit')){editOwnBook(back);return;}
     const stage=Number(q.get('stage')),level=Number(q.get('level'));
     // The day's route is open to everyone that day, whatever chapters are cleared.
-    const plan=q.get('daily')===NewVault.today()?NewVault.dailyPlan():null,daily=plan&&plan.stage===stage&&plan.level===level&&plan.edition===C.edition&&await dailyBook(books,plan)===q.get('book')?plan.date:null;
+    let daily=null;
+    if(q.has('daily')){
+      const plan=NewVault.dailyPlan(),study=await voyageStudy();
+      if(q.get('daily')!==plan.date||plan.stage!==stage||plan.level!==level||plan.edition!==C.edition||
+         NewWorld.dailyBook(books,plan,study)!==q.get('book'))throw Error('오늘의 항로에서 지정한 덱과 항로로 출전하세요.');
+      daily=plan.date;
+    }
     let cleared=0;try{cleared=Number(localStorage.getItem('cept-new-clear-'+level))||0;}catch{}
     if(!q.has('stage')||!q.has('level')||!NewWorld.titles[stage]||!NewWorld.difficulties[level]||(!daily&&stage>cleared))throw Error('아직 열리지 않은 항로입니다.');
     const row=q.get('book')==='own'?ownVoyageRow():books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
     if(!player||!C.validBook(player.deck))throw Error('출전 덱을 다시 선택하세요.');
     const starters=new Set(['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'].map(e=>books.find(b=>b.versions[e])?.id));
-    if(row.id!=='own'&&!starters.has(row.id)&&!NewVault.hasDeck(row.id)&&q.get('loan')!=='1'&&!daily)throw Error('아직 얻지 못한 덱입니다. 원정 지도에서 덱을 다시 고르세요.');
+    if(row.id!=='own'&&!starters.has(row.id)&&!NewVault.hasDeck(row.id)&&!daily){
+      const origin=q.get('origin'),skip=q.get('alternatives');
+      const origins=origin===null?['',C.edition]:[origin].filter(e=>e===''||e===C.edition);
+      const loan=q.get('loan')==='1'&&origins.length>0;
+      const study=loan?await voyageStudy():null;
+      const eligible=loan&&origins.some(e=>NewWorld.recommendations(books,stage,study,e,skip)
+        .some(({book})=>book.id===row.id&&book.sourceEdition===C.edition));
+      if(!eligible)throw Error('아직 얻지 못한 덱입니다. 원정 지도에서 덱을 다시 고르세요.');
+    }
     const start=()=>beginVoyage(books,row,player.deck,stage,level,q.get('run'),null,daily);
     // A match still in progress is not replaced without asking.
     if(s?.newVoyage&&s.phase==='over'&&spoilsLeft(s)){
@@ -219,12 +233,8 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
     $('notice').replaceChildren(el('p',lost?'덱 정보를 받지 못했습니다. 연결을 확인하고 다시 여세요.':error.message),...(lost?[btn('다시 열기',()=>location.reload(),'primary')]:[]),btn('원정 지도로',back));
   }
 })();
-// The deck everyone sails the day's route with, as the hub chooses it.
-async function dailyBook(books,plan){
-  const study=await fetch('cept-new-field-study.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
-  const rows=books.filter(b=>b.versions[plan.edition]).map(b=>({id:b.id,sourceEdition:plan.edition,...b.versions[plan.edition]}));
-  const picks=NewWorld.recommend(rows,NewWorld.board(plan.stage,plan.edition),study,plan.edition);
-  return (picks[plan.pick]||picks[0])?.book.id;
+function voyageStudy(){
+  return fetch('cept-new-field-study.json').then(r=>r.ok?r.json():{}).then(value=>value&&typeof value==='object'?value:{}).catch(()=>({}));
 }
 function beginVoyage(books,row,deck,stage,level,run,query,daily){
     const pool=books.filter(b=>b.versions[C.edition]||b.compatible?.[C.edition]).map(b=>({id:b.id,...(b.versions[C.edition]||b.compatible[C.edition])}));
