@@ -2422,3 +2422,36 @@ function paintTable(){
     timer=setTimeout(computerMove,(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
   }
 }
+
+// A font is read from disk the first time some text needs it, and that stalls the frame that first shows it: the
+// opening of the first battle, whose names, versus plate and result use weights and faces seen nowhere before, waited
+// about 50 ms at a quarter of desktop speed. While the page is idle, each face its style sheets ask for is laid out once
+// in a hidden line, a few per idle moment, so later frames find them already loaded.
+(function warmFonts(){
+  const idle=typeof requestIdleCallback==='function'?f=>requestIdleCallback(f,{timeout:5000}):f=>setTimeout(()=>f({timeRemaining:()=>10}),800);
+  const faces=new Map(),body=getComputedStyle(document.body).fontFamily;
+  const visit=rules=>{
+    for(const rule of rules){
+      const st=rule.style;
+      if(st&&(st.fontFamily||st.fontWeight||st.fontStyle)){
+        const face=[st.fontStyle||'normal',st.fontWeight||'400',st.fontFamily||body];
+        faces.set(face.join('|'),face);
+      }
+      if(rule.cssRules)visit(rule.cssRules);
+    }
+  };
+  for(const sheet of document.styleSheets){try{visit(sheet.cssRules);}catch{}}
+  const queue=[...faces.values()];if(!queue.length)return;
+  const host=document.createElement('div');host.setAttribute('aria-hidden','true');
+  host.style.cssText='position:fixed;left:-9999px;top:0;width:200px;visibility:hidden;pointer-events:none;contain:content';
+  const step=deadline=>{
+    if(!host.isConnected)document.body.append(host);
+    while(queue.length&&deadline.timeRemaining()>4){
+      const [style,weight,family]=queue.shift(),line=document.createElement('span');
+      line.style.cssText='display:block;font-size:16px';line.style.fontStyle=style;line.style.fontWeight=weight;line.style.fontFamily=family;
+      line.textContent='VS 승리 셉터 12 ★ ⚔ ♥ ▲ ▼ → −';host.append(line);host.offsetWidth;
+    }
+    if(queue.length)idle(step);else host.remove();
+  };
+  idle(step);
+})();
