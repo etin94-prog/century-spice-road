@@ -26,6 +26,29 @@
     const scoped = await subtle.sign("HMAC", base, utf8.encode(manifest.scope));
     return subtle.importKey("raw", scoped, "AES-GCM", false, ["decrypt"]);
   };
+  // CryptoKey is non-extractable and structured-cloneable. All four theme
+  // routes share this origin's store without retaining the password.
+  async function savedKey(mode, operation) {
+    if (!globalThis.indexedDB) return null;
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open("board-private-themes", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore("unlock");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(Error("theme-storage-blocked"));
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction("unlock", mode);
+        const request = operation(tx.objectStore("unlock"));
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = tx.onerror = () => reject(tx.error || request.error);
+      });
+    } finally { db.close(); }
+  }
+  const readKey = () => savedKey("readonly", store => store.get("theme-key"));
+  const writeKey = key => savedKey("readwrite", store => store.put(key, "theme-key"));
+  const forgetKey = () => savedKey("readwrite", store => store.delete("theme-key"));
   const notify = (message) => {
     const status = document.getElementById("privateThemeStatus");
     if (status) status.textContent = message;
@@ -70,11 +93,26 @@
     const close = form.querySelector("[data-close]");
     close.onclick = () => dialog.close();
     dialog.addEventListener("cancel", event => { if (!key) event.preventDefault(); });
-    if (!subtle) {
-      submit.disabled = true;
-      notify("이 브라우저에서 개인 테마를 열 수 없습니다.");
+    function applyTheme(candidate, plain) {
+      const pictures = JSON.parse(new TextDecoder().decode(plain));
+      for (const [name, data] of pictures) {
+        const match = /-(portrait|prop)-([0-9]+)\.webp$/.exec(name);
+        if (!match) continue;
+        const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
+        const variable = "--theme-" + match[1] + "-" + match[2];
+        assets.set(variable, asset);
+        document.documentElement.style.setProperty(variable, "url(" + asset + ")");
+      }
+      key = candidate;
+      window.boardPrivateThemeUnlocked = true;
+      delete document.documentElement.dataset.themeLock;
+      close.hidden = false;
+      button.textContent = "개인 테마 적용됨";
+      header.append(button);
+      notify("개인 테마가 열렸습니다.");
+      dialog.close();
+      window.dispatchEvent(new Event("board-private-theme-unlocked"));
     }
-    openDialog();
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (key) {
@@ -91,29 +129,35 @@
         const manifest = JSON.parse(new TextDecoder().decode(config));
         const candidate = await createKey(typed, manifest);
         const plain = await decrypt(candidate, sealedArt, "art");
-        const pictures = JSON.parse(new TextDecoder().decode(plain));
-        for (const [name, data] of pictures) {
-          const match = /-(portrait|prop)-([0-9]+)\.webp$/.exec(name);
-          if (!match) continue;
-          const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
-          const variable = "--theme-" + match[1] + "-" + match[2];
-          assets.set(variable, asset);
-          document.documentElement.style.setProperty(variable, "url(" + asset + ")");
-        }
-        key = candidate;
-        window.boardPrivateThemeUnlocked = true;
-        delete document.documentElement.dataset.themeLock;
-        close.hidden = false;
-        button.textContent = "개인 테마 적용됨";
-        header.append(button);
-        notify("개인 테마가 열렸습니다.");
-        dialog.close();
-        window.dispatchEvent(new Event("board-private-theme-unlocked"));
+        await writeKey(candidate).catch(() => {});
+        applyTheme(candidate, plain);
       } catch (error) {
         notify(error.name === "OperationError" ? "비밀번호를 다시 확인해 주세요." : "개인 테마를 불러오지 못했습니다.");
         password.focus();
       } finally { submit.disabled = false; }
     };
+
+    async function restore() {
+      if (!subtle) {
+        submit.disabled = true;
+        notify("이 브라우저에서 개인 테마를 열 수 없습니다.");
+        openDialog();
+        return;
+      }
+      try {
+        const candidate = await readKey();
+        if (candidate) {
+          const sealedArt = await bytes(theme + "-art.bin");
+          const plain = await decrypt(candidate, sealedArt, "art");
+          applyTheme(candidate, plain);
+          return;
+        }
+      } catch (error) {
+        if (error.name === "OperationError") await forgetKey().catch(() => {});
+      }
+      openDialog();
+    }
+    restore();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, {once:true});
   else mount();
