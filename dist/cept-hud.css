@@ -1061,8 +1061,16 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
   .new-voyage #matchHud.many-seats .match-identity{grid-column:1;grid-row:1;display:grid;gap:0}
   .new-voyage #matchHud.many-seats .match-tools{grid-column:2;grid-row:1}
   .new-voyage #matchHud.many-seats #seats{grid-column:1 / -1;grid-row:2}
-  .new-voyage #matchHud.many-seats .seat .seat-wealth{font-size:12px;margin-right:17px}
-  .new-voyage #matchHud.many-seats #seats .seat-rank{right:2px;width:15px;font-size:11px}
+  .new-voyage #matchHud.many-seats .seat{
+    display:grid;grid-template-columns:minmax(0,1fr) 15px;
+    grid-template-areas:"name name" "cash rank" "wealth wealth";align-items:center;gap:3px 2px;
+  }
+  .new-voyage #matchHud.many-seats .seat>b{grid-area:name}
+  .new-voyage #matchHud.many-seats .seat .seat-cash{grid-area:cash}
+  .new-voyage #matchHud.many-seats .seat .seat-wealth{grid-area:wealth;font-size:12px}
+  .new-voyage #matchHud.many-seats #seats .seat-rank{
+    grid-area:rank;position:static;width:15px;height:13px;font-size:11px;
+  }
   html:not(.new-voyage) #matchHud.many-seats .seat b{font-size:11px}
   html:not(.new-voyage) #matchHud.many-seats .seat :is(.seat-cash,.seat-wealth){font-size:10px;font-weight:400;letter-spacing:-.04em}
 }

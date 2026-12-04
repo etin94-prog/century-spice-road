@@ -253,19 +253,26 @@ const study=require('../dist/cept-new-field-study.json');
       const tab=await phone.newPage();tab.on('pageerror',e=>errors.push(e.message));
       await tab.goto(match({stage:'11'}));
       await tab.locator('#mapRoll').waitFor();
-      const hud=await tab.evaluate(()=>{
-        s.players.forEach((p,i)=>{p.cash=8500+i*50;});render();
-        const figures=[...document.querySelectorAll('.seat :is(.seat-cash,.seat-wealth)')];
-        return figures.map(node=>{
+      await tab.evaluate(()=>{s.players.forEach((p,i)=>{p.cash=18500+i*50;});render();});
+      const measure=()=>tab.evaluate(async()=>{
+        await document.fonts.ready;
+        return [...document.querySelectorAll('.seat :is(.seat-cash,.seat-wealth)')].map(node=>{
           const text=document.createRange();text.selectNodeContents(node);
           const rank=node.closest('.seat').querySelector('.seat-rank').getBoundingClientRect();
           const bounds=text.getBoundingClientRect();
           const clear=bounds.bottom<=rank.top||bounds.top>=rank.bottom||bounds.right<=rank.left;
-          return [parseFloat(getComputedStyle(node).fontSize),node.scrollWidth<=node.clientWidth+1&&clear];
+          return {text:node.textContent,size:parseFloat(getComputedStyle(node).fontSize),scroll:node.scrollWidth,width:node.clientWidth,clear};
         });
       });
-      assert.equal(hud.length,8);
-      assert(hud.every(([size,fits])=>size>=12&&fits),'four cash and total figures fit at 320px');
+      const standard=await measure();
+      const wideFont=await tab.addStyleTag({content:'#matchHud .seat :is(.seat-cash,.seat-wealth){font-family:monospace;letter-spacing:.04em}'});
+      const wider=await measure();
+      await wideFont.evaluate(style=>style.remove());
+      for(const hud of [standard,wider]){
+        assert.equal(hud.length,8);
+        assert(hud.every(({size,scroll,width,clear})=>size>=12&&scroll<=width+1&&clear),
+          'four cash and total figures fit at 320px: '+JSON.stringify(hud));
+      }
       await tab.locator('#mapRoll').tap();
       await tab.waitForFunction(()=>s.die>0);
       await phone.close();
