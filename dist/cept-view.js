@@ -743,7 +743,12 @@ function setMapCamera(root,x,y,zoom){
 }
 // A story line keeps clear of the roll button, the action menu and the hand rows: under what stands at its top,
 // beside what reaches up into it, and never wider than the room left of the hand rows.
+// During a redraw the story line is fitted once at its end, after the camera, so it does not lay the page out
+// once more on its own.
+let barkHeld=false,barkLate=false;
 function fitStoryBark(){
+  if(barkHeld){barkLate=true;return;}
+  barkLate=false;
   window.syncHasFlags?.();
   const bark=viewport.querySelector('.story-bark');if(!bark)return;
   bark.style.translate='';bark.style.maxWidth='';
@@ -957,15 +962,17 @@ function paintHandRail(mine,openSeat,reader=mine){
   }
   swapChildren(handRail,rows);
 }
-const drawnPlaces=(count,seat)=>{
+const drawnPlaces=(count,seat,held)=>{
   if(seat!==handStripSeat){
     const row=handRail.querySelector('.rail-row[data-seat="'+seat+'"]'),cards=row?[...row.querySelectorAll('.rail-card')].slice(-count):[];
     return [cards,cards,row?.querySelector('.rail-head')||handRail];
   }
   const tray=handPanel.open?[...$('hand').querySelectorAll('.card')]:[],strip=[...handPeek.querySelectorAll('.peek-card')];
+  // Marking the places only needs the cards, so it does not ask the browser where anything lies.
+  if(held)return [null,[...tray.slice(-count),...strip.slice(-count)]];
   return [(strip.length&&handPeek.offsetWidth?strip:tray).slice(-count),[...tray.slice(-count),...strip.slice(-count)],handPeek.offsetWidth?handPeek:handPanel];
 };
-function holdDrawnCards(count,seat){for(const node of drawnPlaces(count,seat)[1])node.classList.add('arriving');}
+function holdDrawnCards(count,seat){for(const node of drawnPlaces(count,seat,true)[1])node.classList.add('arriving');}
 // Where a card of a hand lies on the screen, for a card that flies from there to the board.
 function handSlotOf(id,seat){
   const roots=seat===handStripSeat?[handPanel.open?$('hand'):null,handPeek]:[handRail.querySelector('.rail-row[data-seat="'+seat+'"]')];
@@ -2080,9 +2087,12 @@ function paintTable(){
   // would lay the whole page out once more in the middle of the drawing.
   const stripBefore=handPlaces(handPeek,'.peek-card'),trayBefore=handPanel.open?handPlaces($('hand'),'.card'):null;
   if(s?.newVoyage?.practice?.done){comparePractice();return;}
-  cameraDeferred=true;
-  // A redraw that ends early still places the camera.
-  queueMicrotask(()=>{if(cameraDeferred){cameraDeferred=false;focusMapTile(cameraTile);}});
+  cameraDeferred=true;barkHeld=true;
+  // A redraw that ends early still places the camera and fits the story line.
+  queueMicrotask(()=>{
+    if(cameraDeferred){cameraDeferred=false;focusMapTile(cameraTile);}
+    if(barkHeld){barkHeld=false;if(barkLate)fitStoryBark();}
+  });
   mapRoll.hidden=true;
   const symbolPreview=currentSymbolMapTrade();
   symbolMapReturn.hidden=!symbolPreview;
@@ -2373,12 +2383,6 @@ function paintTable(){
       ['spell','discard'].includes(s.phase)&&!s.battle&&!pending&&s.players[d.seat]?.hand.length===d.hand);
   }
   raiseTurnHand(shownSeat);
-  settleHand(hand,'.card',trayPlaces,steadyHand,discarding);if(stripChanged)settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
-  // Another cepter's hand slides up into view when the strip changes hands.
-  if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
-    handPeek.animate([{transform:'translateY(70%)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.3,1)'});
-  }
-  handMotion={seat:pending?null:shownSeat,battle:!!s.battle,phase:s.phase};
   // In battle the hand is spread in the dock, and the stage keeps clear of it.
   if(s.battle){
     if(handPanel.dataset.before==null){handPanel.dataset.before=handPanel.open?'1':'0';}
@@ -2391,12 +2395,23 @@ function paintTable(){
     const lines=s.log.length?s.log:['아직 진행 기록이 없습니다.'],key=lines.join('\n');
     if($('log').dataset.shown!==key){$('log').dataset.shown=key;$('log').replaceChildren(...lines.map(t=>el('li',t)));}
   }
+  presentIntro();presentVictory();
+  // A line said now is placed together with the camera below.
+  const renamed=typeof campaignTalk==='function'&&campaignTalk()===true;
   cameraDeferred=false;
   if(!s.battle)focusMapTile(cameraTile);
-  presentIntro();presentVictory();
+  // Cards that moved in the hand glide from where they were. This comes after the camera, when nothing is changed any
+  // more, so the browser lays the page out once for both.
+  settleHand(hand,'.card',trayPlaces,steadyHand,discarding);if(stripChanged)settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);
+  // Another cepter's hand slides up into view when the strip changes hands.
+  if(handMotion.seat!==shownSeat&&shownSeat!=null&&handMotion.seat!=null&&!s.battle&&!pending&&handPeek.offsetWidth&&!calmMotion()){
+    handPeek.animate([{transform:'translateY(70%)',opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.3,1)'});
+  }
+  handMotion={seat:pending?null:shownSeat,battle:!!s.battle,phase:s.phase};
+  barkHeld=false;if(barkLate)fitStoryBark();
   if(typeof VoyageGuide!=='undefined')VoyageGuide.after(choices,local);
   // Seats that took a story name during this drawing are drawn again with it.
-  if(typeof campaignTalk==='function'&&campaignTalk()===true)queueMicrotask(()=>{if(talkGame===s)render();});
+  if(renamed)queueMicrotask(()=>{if(talkGame===s)render();});
   if(fastPlay&&local&&!room&&choices.length===1&&['pass','pay','continue'].includes(choices[0][0])){
     const forced=choices[0];
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
