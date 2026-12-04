@@ -609,7 +609,7 @@ function heading(from, to) {
 
 sport(
   31,
-  '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비를 누르면 힘 게이지가 움직입니다. 스윙으로 힘을 멈추고, 바늘이 가운데 홈에 올 때 임팩트로 멈추세요. 어긋난 만큼 공이 휘고 짧아집니다. 세 홀을 가능한 한 적은 타수로 홀아웃하세요.',
+  '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비를 누르면 힘 게이지가 움직입니다. 스윙으로 힘을 멈추고, 바늘이 가운데 홈에 올 때 임팩트로 멈추세요. 어긋난 만큼 공이 휘고 짧아집니다. 세 홀을 가능한 한 적은 타수로 홀아웃하세요. 같은 기기 2인은 홀마다 1P, 2P가 차례로 쳐서 총 타수가 적은 쪽이 이깁니다.',
   (a) => {
     const v = table(a, 'turn', () => swing(), {
       aimed: '조준했어요 · 스윙 준비를 누르세요',
@@ -627,7 +627,18 @@ sport(
     const windScale = { easy: 0.5, hard: 1.5, hell: 1.77 }[a.ui?.level] || 1;
     if (windScale !== 1) for (const h of holes) h.wind = h.wind.map((w) => w * windScale);
     let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0, lipped = false;
-    const cards = [];
+    // 같은 기기 2인: on each hole 1P plays it out, then 2P from the same tee; each keeps a card.
+    const duo = !!a.ui?.duo,
+      sheets = [0, 1].map(() => ({ count: 0, cards: [] }));
+    let who = 0,
+      cards = sheets[0].cards;
+    const seatName = (q) => (q ? '2P' : '1P');
+    function seat(q) {
+      sheets[who].count = count;
+      who = q;
+      count = teed = sheets[q].count;
+      cards = sheets[q].cards;
+    }
     const b = ball(...holes[0].tee, 6, cream);
     const cup = () => holes[hole];
     const slopes=[[3,2],[-4,2],[2,-3]];
@@ -643,12 +654,15 @@ sport(
     const speed = () => (calm.matches ? 0.8 : 1.25),
       LOW = -0.22;
     a.aim = { x: cup().x, y: cup().y };
-    function score() { a.score([hole + 1 + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타']); }
+    function score() {
+      if (duo) a.score([seatName(who) + ' · ' + (hole + 1) + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타 · ' + seatName(1 - who) + ' ' + sheets[1 - who].count + '타']);
+      else a.score([hole + 1 + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타']);
+    }
     const windText = () => {
       const [wx, wy] = cup().wind;
       return (wx < 0 ? '↙' : wy < 0 ? '↗' : '↘') + ' ' + Math.round(Math.hypot(wx, wy));
     };
-    function prompt() { a.status(club() + (clubIndex===2?' · 그린 경사 '+['↘','↙','↗'][hole]:' · 바람 '+windText()) + ' · 조준 후 스윙 준비'); }
+    function prompt() { a.status((duo ? seatName(who) + ' 차례 · ' : '') + club() + (clubIndex===2?' · 그린 경사 '+['↘','↙','↗'][hole]:' · 바람 '+windText()) + ' · 조준 후 스윙 준비'); }
     score(); prompt();
     // The swing gauge: the notch at 0 (impact), the locked power mark and the needle.
     const gauge = document.createElement('div');
@@ -900,6 +914,22 @@ sport(
           moving=false;
           holed();
           cards.push(count-teed);
+          if (duo && !who) {
+            // 1P has holed out: 2P tees off on the same hole with the driver.
+            seat(1); track=[]; clubIndex=0; clubKey.textContent='클럽 · '+club();
+            Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
+            a.aim={x:cup().x,y:cup().y}; score(); prompt();
+            return;
+          }
+          if (duo && hole === holes.length-1) {
+            seat(1);
+            const [x, y] = [sheets[0].count, sheets[1].count],
+              line = (q) => seatName(q) + ' ' + sheets[q].count + '타 (' + sheets[q].cards.join('·') + ')';
+            a.score(['3 / 3홀', '1P ' + x + '타 · 2P ' + y + '타']);
+            a.finish(x === y ? '무승부' : (x < y ? '1P' : '2P') + ' 승리', line(0) + ' · ' + line(1));
+            if (typeof cardAudio !== 'undefined') cardAudio.result?.(x === y ? 'draw' : 'win');
+            return;
+          }
           if (hole === holes.length-1) {
             keepBest();
             a.finish('3홀 완료 · 총 '+count+'타',cards.map((s,i)=>(i+1)+'번 '+s+'타').join(' · '));
@@ -908,6 +938,7 @@ sport(
             return;
           }
           teed=count; hole++;track=[];
+          if (duo) { seat(0); clubIndex=0; clubKey.textContent='클럽 · '+club(); }
           Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
           a.aim={x:cup().x,y:cup().y}; score(); prompt();
         } else if (!b.vx && !b.vy) { moving=false; prompt(); }

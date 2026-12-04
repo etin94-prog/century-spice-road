@@ -372,32 +372,40 @@ for (const [id, w0, h0, k] of [
         near.sort((a, b) => b.v - a.v);
         return near.slice(0, limit).map((c) => c.i);
       }
-      // Gomoku: every run on the board, scored for side against the other.
-      function goValue(bd, side) {
-        let v = 0;
-        for (let i = 0; i < bd.length; i++) {
-          const p = bd[i];
-          if (!p) continue;
-          const x0 = i % w,
-            y0 = Math.floor(i / w);
-          for (const [dx, dy] of lineDirs) {
-            const px = x0 - dx,
-              py = y0 - dy;
-            if (px >= 0 && py >= 0 && px < w && py < h && bd[py * w + px] === p) continue;
-            let run = 0,
-              x = x0,
-              y = y0;
-            while (x >= 0 && y >= 0 && x < w && y < h && bd[y * w + x] === p) {
-              run++;
-              x += dx;
-              y += dy;
+      // Gomoku (어려움, 지옥): every five-cell window holding one colour only, so split shapes
+      // (X X _ X) count like solid ones; mover is the side to play. A mover with a four plays the
+      // fifth stone; a side waiting with two fives to make cannot be stopped.
+      const windowWorth = [0, 1, 12, 110, 1500];
+      function goWindows(bd, side, mover, left) {
+        const score = [0, 0, 0],
+          wins = [0, new Set(), new Set()];
+        for (const [dx, dy] of lineDirs)
+          for (let y0 = 0; y0 < h; y0++)
+            for (let x0 = 0; x0 < w; x0++) {
+              const x4 = x0 + dx * 4,
+                y4 = y0 + dy * 4;
+              if (x4 < 0 || x4 >= w || y4 >= h) continue;
+              let a = 0,
+                b = 0,
+                gap = -1;
+              for (let k = 0; k < 5; k++) {
+                const c = bd[(y0 + dy * k) * w + x0 + dx * k];
+                if (c === 1) a++;
+                else if (c === 2) b++;
+                else gap = (y0 + dy * k) * w + x0 + dx * k;
+              }
+              if (a && b) continue;
+              const q = a ? 1 : b ? 2 : 0;
+              if (!q) continue;
+              const n = a || b;
+              score[q] += windowWorth[n] || 0;
+              if (n === 4) wins[q].add(gap);
             }
-            const open = (px >= 0 && py >= 0 && px < w && py < h && !bd[py * w + px]) + (x >= 0 && y >= 0 && x < w && y < h && !bd[y * w + x]);
-            const s = run >= 5 ? 1e6 : !open ? 0 : run === 4 ? (open === 2 ? 2e4 : 3e3) : run === 3 ? (open === 2 ? 2e3 : 150) : run === 2 ? (open === 2 ? 60 : 10) : 1;
-            v += p === side ? s : -s * 1.2;
-          }
-        }
-        return v;
+        const other = 3 - mover,
+          sign = (q) => (q === side ? 1 : -1);
+        if (wins[mover].size) return sign(mover) * (5e5 + left);
+        if (wins[other].size >= 2) return sign(other) * (4e5 + left);
+        return score[side] * (mover === side ? 1.15 : 1) - score[3 - side] * (mover === side ? 1 : 1.15);
       }
       function bestCell(p) {
         const stones = board.filter(Boolean).length;
@@ -415,8 +423,8 @@ for (const [id, w0, h0, k] of [
           return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 25 : 0 }).move;
         }
         if (id === 10) {
-          // Easy and normal read one move ahead with the threat patterns; hard searches three plies.
-          const wide = ui.level === 'hell' ? 14 : ui.level === 'hard' ? 9 : 40;
+          // Easy and normal read one move ahead with the threat patterns; hard searches four plies over the windows.
+          const wide = ui.level === 'hell' ? 12 : ui.level === 'hard' ? 10 : 40;
           const rules = {
             moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide).filter((i) => !banned(s.b, i, s.p))),
             next: (s, i) => {
@@ -425,10 +433,10 @@ for (const [id, w0, h0, k] of [
               return { b, p: 3 - s.p, n: s.n + 1, won: madeLine(b, i, s.p) ? s.p : 0, i };
             },
             value: (s, left) =>
-              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goValue(s.b, p) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
+              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goWindows(s.b, p, s.p, left) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
             mine: (s) => s.p === p,
           };
-          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 3]), slack: ui.level === 'easy' ? 2500 : 0 }).move;
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 4]), slack: ui.level === 'easy' ? 2500 : 0 }).move;
         }
         // Hex: the shortest-path race; hard looks at the reply to its ten best cells.
         const rules = {
@@ -1009,7 +1017,7 @@ register(
           }
       return { pits, path, at, caught, over, swept, store, again: at === store && !over, p };
     }
-    // Search: minimax 2/4/6 plies by difficulty; an extra turn keeps the same side to move.
+    // Search: minimax 2/4/8 plies by difficulty; an extra turn keeps the same side to move.
     function best(side) {
       const extra = (s, i) => (i + s.pits[i]) % 14 === s.p * 7 + 6;
       const rules = {
@@ -1027,7 +1035,7 @@ register(
         },
         mine: (s) => s.p === side,
       };
-      return deepen({ pits: pits.slice(), p: side, over: false }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 3 : 0 }).move;
+      return deepen({ pits: pits.slice(), p: side, over: false }, rules, { ...effort(ui.level, [2, 4, 8]), slack: ui.level === 'easy' ? 3 : 0 }).move;
     }
     const pitEl = (i) => ui.board.querySelector('.mancala [data-pit="' + i + '"]');
     ui.ai(() => {
@@ -1273,16 +1281,100 @@ register(
       }
       return got;
     }
+    // The chains left (box counts), boxes joined through undrawn lines; skip: boxes to leave out.
+    function chains(set, skip = []) {
+      const seen = new Set(skip),
+        out = [];
+      for (let j = 0; j < side * rows; j++) {
+        if (!isBox(j) || seen.has(j) || sides(set, j) === 4) continue;
+        let n = 0;
+        const todo = [j];
+        seen.add(j);
+        while (todo.length) {
+          const k = todo.pop();
+          n++;
+          for (const e of edgesOf(k))
+            if (!set.has(e))
+              for (const m of boxesBy(e)) if (!seen.has(m) && sides(set, m) < 4) seen.add(m), todo.push(m);
+        }
+        out.push(n);
+      }
+      return out.sort((a, b) => a - b);
+    }
+    // Score (mine minus theirs) for the side whose opponent must open one of these chains next:
+    // the opener picks the chain; the taker takes it all and opens next, or (3 boxes and more)
+    // hands its last two back and keeps the opponent opening.
+    const control = new Map();
+    function controlWorth(list) {
+      if (!list.length) return 0;
+      const key = list.join();
+      if (control.has(key)) return control.get(key);
+      let worst = Infinity;
+      for (const c of new Set(list)) {
+        const rest = list.slice();
+        rest.splice(rest.indexOf(c), 1);
+        const g = controlWorth(rest);
+        worst = Math.min(worst, Math.max(c - g, c >= 3 ? c - 4 + g : -Infinity));
+      }
+      control.set(key, worst);
+      return worst;
+    }
+    // The safe-line race read to the end: the side left with no safe line opens the chains, so each
+    // end is worth controlWorth to the other side. The safe line with the best end, or null when
+    // too many safe lines are left to read in time (the parity count decides then).
+    function controlMove(quiet) {
+      if (quiet.length > 18) return null;
+      const memo = new Map(),
+        drawn = [],
+        set = new Set(edges);
+      let nodes = 0;
+      // Worth for the side to draw from list (mine minus theirs, chain boxes only).
+      function worth(list) {
+        if (!list.length) return -controlWorth(chains(set));
+        if (++nodes > 60000) throw drawn;
+        const key = drawn.slice().sort((x, y) => x - y).join();
+        if (memo.has(key)) return memo.get(key);
+        let top = -Infinity;
+        for (const e of list) {
+          set.add(e);
+          drawn.push(e);
+          const v = -worth(list.filter((f) => f !== e && safe(set, f)));
+          drawn.pop();
+          set.delete(e);
+          if (v > top) top = v;
+        }
+        memo.set(key, top);
+        return top;
+      }
+      try {
+        let top = -Infinity,
+          pick = [];
+        for (const e of quiet) {
+          set.add(e);
+          drawn.push(e);
+          const v = -worth(quiet.filter((f) => f !== e && safe(set, f)));
+          drawn.pop();
+          set.delete(e);
+          if (v > top) (top = v), (pick = [e]);
+          else if (v === top) pick.push(e);
+        }
+        return pick[random(pick.length)];
+      } catch {
+        return null;
+      }
+    }
     // The chain rule (hard, and the hint): take what is free unless the last two boxes of a chain
     // are better left to the opponent; with safe lines left, keep their parity; else open the
     // smallest chain.
     function smart() {
+      // The double-cross and the parity count are the 어려움 player's; the hint (read as 보통) only takes what is free and stays safe.
+      const deep = ui.level === 'hard' || ui.level === 'hell';
       const open = allEdges().filter((e) => !edges.has(e)),
         taking = open.filter((e) => closes(edges, e)),
         quiet = open.filter((e) => safe(edges, e));
       if (taking.length) {
         const left = totalBoxes - owners.size;
-        if (!quiet.length && taking.length === 1 && left > 4) {
+        if (deep && !quiet.length && taking.length === 1 && left > 2) {
           // A 2-box chain end: box A has three sides, its open side leads into box B with two.
           // Drawing B's far side instead leaves both boxes to the opponent, who must then open the next chain.
           const e = taking[0],
@@ -1291,13 +1383,17 @@ register(
           if (b !== undefined && sides(edges, b) === 2) {
             const far = edgesOf(b).find((f) => f !== e && !edges.has(f));
             const beyond = boxesBy(far).filter((j) => j !== b);
-            if (beyond.every((j) => sides(edges, j) < 2) && giveaway(edges, e) === 2) return far;
+            // B must end the chain (its far side the edge or a taken box); hand the two back when keeping
+            // the opponent opening is worth more than the two boxes.
+            if (beyond.every((j) => sides(edges, j) === 4) && controlWorth(chains(edges, [a, b])) > 2) return far;
           }
         }
         return taking[random(taking.length)];
       }
       if (quiet.length) {
-        const even = quiet.filter((e) => {
+        const won = deep ? controlMove(quiet) : null;
+        if (won != null) return won;
+        const even = !deep ? [] : quiet.filter((e) => {
           const copy = new Set(edges);
           copy.add(e);
           return safeLeft(copy) % 2 === 0;
@@ -1305,11 +1401,21 @@ register(
         const list = even.length ? even : quiet;
         return list[random(list.length)];
       }
+      // A chain must be opened: the one that costs least once the rest is played out (어려움), or the smallest.
       let least = Infinity,
         pick = null;
+      const all = deep ? chains(edges) : null;
       for (const e of open) {
         const n = giveaway(edges, e);
-        if (n < least) (least = n), (pick = e);
+        let cost = n;
+        if (deep) {
+          const rest = all.slice();
+          const at = rest.indexOf(n);
+          if (at >= 0) rest.splice(at, 1);
+          const g = controlWorth(rest);
+          cost = Math.max(n - g, n >= 3 ? n - 4 + g : -Infinity) + n * 1e-3;
+        }
+        if (cost < least) (least = cost), (pick = e);
       }
       return pick;
     }
@@ -1722,46 +1828,63 @@ register(
 );
 register(
   5,
-  '네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 보통은 서로 다른 여섯 색 중 넷, 기회 여덟 번입니다. 쉬움은 다섯 색에 기회 열 번, 어려움은 같은 색이 겹칠 수 있습니다. 보석을 길게 누르면 "없음" 메모를 붙입니다.',
+  '네 색의 암호를 맞혀 보세요. 히트는 색과 자리가 모두 맞은 수, 블로는 색만 맞은 수입니다. 보통은 서로 다른 여섯 색 중 넷, 기회 여덟 번입니다. 쉬움은 다섯 색에 기회 열 번, 어려움은 같은 색이 겹칠 수 있습니다. 보석을 길게 누르면 "없음" 메모를 붙입니다. 같은 기기 2인은 서로 암호를 정한 뒤 번갈아 맞힙니다. 같은 횟수에 둘 다 맞히면 무승부입니다.',
   (ui) => {
     // Difficulty: easy has five colours and ten tries, hard lets a colour repeat.
     const all = ['진주', '산호', '호박', '비취', '청옥', '자수정'],
       colors = ui.level === 'easy' ? all.slice(0, 5) : all,
       repeats = (ui.level === 'hard' || ui.level === 'hell'),
-      attempts = ui.level === 'easy' ? 10 : 8,
-      history = [];
-    let answer = repeats ? range(4).map(() => random(colors.length)) : shuffle(range(colors.length)).slice(0, 4);
+      attempts = ui.level === 'easy' ? 10 : 8;
+    // Per seat: the code it cracks, its guesses (log for the board, history as text) and its
+    // "없음" memo. Against the computer only seat 0 plays a drawn code; two people at one device
+    // first each set the code the other cracks (phase 'set'), then guess in turn.
+    const sides = range(2).map(() => ({ answer: null, log: [], history: [], memo: new Set() }));
+    if (!ui.duo) sides[0].answer = repeats ? range(4).map(() => random(colors.length)) : shuffle(range(colors.length)).slice(0, 4);
+    let answer, log, history, memo;
+    const look = (s) => ({ answer, log, history, memo } = sides[s]);
+    look(0);
+    // handoff: a duo guess was checked; its pins stay up until the key passes the device on.
+    let phase = ui.duo ? 'set' : 'guess',
+      handoff = false;
     // Four fixed places; removing a gem leaves its place empty instead of shifting the rest.
     const empty = () => [null, null, null, null];
     let guess = empty(), selectedSlot = 0;
     const filled = () => guess.filter((x) => x !== null).length;
-    // Display state only: every guess with its pins, and whether the code is shown.
-    const log = [];
+    // Display state only: whether the code is shown.
     let open = false,
       dropped = -1,
       checked = false;
-    // The player's memo: colours marked as not in the code (a long press on a palette gem).
-    let memo = new Set();
+    // memo (in sides): colours marked as not in the code (a long press on a palette gem).
     // When the pins of a guess go in (ms): after the gems are set, one every 120 ms.
     const PIN = 180,
       PIN_STEP = 120;
     const peg = (x, cls = '') => element('i', 'peg ' + (x === undefined ? 'hole' : 'gem' + x) + cls);
-    const keep = () => ({ answer, log, history, guess, memo: [...memo] });
+    const keep = () =>
+      ui.duo
+        ? { phase, handoff, guess, sides: sides.map((x) => ({ answer: x.answer, log: x.log, history: x.history, memo: [...x.memo] })) }
+        : { answer, log, history, guess, memo: [...memo] };
     ui.save(keep);
     ui.restore((s) => {
-      answer = s.answer;
-      log.push(...s.log);
-      history.push(...s.history);
+      if (s.sides) {
+        phase = s.phase;
+        handoff = !!s.handoff;
+        s.sides.forEach((x, i) => Object.assign(sides[i], { answer: x.answer, log: x.log, history: x.history, memo: new Set(x.memo) }));
+      } else {
+        sides[0].answer = s.answer;
+        sides[0].log.push(...s.log);
+        sides[0].history.push(...s.history);
+        sides[0].memo = new Set(s.memo);
+      }
+      look(ui.me);
       guess = s.guess;
       selectedSlot = Math.max(0, guess.indexOf(null));
-      memo = new Set(s.memo);
     });
     // Long press on a palette gem: toggle its memo mark; the tap that follows does not pick it.
     let press = null;
     ui.board.addEventListener('pointerdown', (e) => {
       const gem = e.target.closest?.('.peg-palette .gem');
       clearTimeout(press?.timer);
-      if (!gem || !e.isPrimary || open || ui.ended) return (press = null);
+      if (!gem || !e.isPrimary || open || ui.ended || phase === 'set' || handoff) return (press = null);
       press = { x: e.clientX, y: e.clientY, id: e.pointerId };
       press.timer = setTimeout(() => {
         const n = Number(gem.dataset.color);
@@ -1791,12 +1914,25 @@ register(
       if (e.target.closest?.('.peg-palette')) e.preventDefault();
     }, { signal: ui.signal });
     return () => {
-      ui.score(Math.min(attempts, history.length + 1) + ' / ' + attempts);
+      const p = ui.turn,
+        duo = ui.duo,
+        making = phase === 'set';
+      look(ui.me);
+      ui.score(
+        making
+          ? seats[p] + ' 암호 정하기'
+          : (duo ? seats[p] + ' ' : '') + Math.min(attempts, history.length + 1) + ' / ' + attempts,
+      );
+      if (making) ui.section(seats[p] + ' 암호 정하기 · ' + seats[1 - p] + '가 맞힐 네 색을 고르세요');
+      else drawRecord();
+      paintEntry(p, duo, making);
+    };
+    function drawRecord() {
       // The decoding board: the hidden code, then ten rows of guesses with hit/blow pins.
       const record = element('div', 'peg-history');
       const code = element('div', 'peg-line code' + (open ? ' open' : ''));
       code.setAttribute('aria-label', open ? '정답 ' + answer.map((x) => colors[x]).join(' · ') : '숨겨진 암호');
-      code.append(element('b', '', open ? '정답' : '암호'));
+      code.append(element('b', '', (ui.duo ? seats[1 - ui.turn] + ' ' : '') + (open ? '정답' : '암호')));
       const codePegs = element('span', 'pegs');
       answer.forEach((x, j) => {
         const el = open ? peg(x) : element('i', 'peg cover', '?');
@@ -1807,7 +1943,7 @@ register(
       record.append(code);
       for (const n of range(attempts)) {
         const row = log[n],
-          now = !row && n === log.length && !open;
+          now = !row && n === log.length && !open && !handoff;
         const newest = checked && row && n === log.length - 1;
         const line = element('div', 'peg-line' + (now ? ' now' : '') + (row ? ' done' : '') + (newest ? ' fresh' : ''));
         line.append(element('b', '', n + 1));
@@ -1833,6 +1969,8 @@ register(
       }
       checked = false;
       ui.board.append(record);
+    }
+    function paintEntry(p, duo, making) {
       const entry = ui.grid(4, 'peg-rack'),
         next = selectedSlot;
       for (const i of range(4)) {
@@ -1840,7 +1978,7 @@ register(
         const el = ui.button(
           entry,
           has ? colors[guess[i]] : '·',
-          !open
+          !open && !handoff
             ? () => {
                 selectedSlot = i;
                 guess[i] = null;
@@ -1859,7 +1997,7 @@ register(
       const palette = ui.grid(colors.length, 'peg-palette');
       colors.forEach((c, i) => {
         // Once the code is out nothing is picked while the pins and the code are sowed.
-        const free = filled() < 4 && (repeats || !guess.includes(i)) && !open;
+        const free = filled() < 4 && (repeats || !guess.includes(i)) && !open && !handoff;
         const el = ui.button(
           palette,
           c,
@@ -1886,6 +2024,8 @@ register(
             el,
             open
               ? '암호를 여는 중이에요.'
+              : handoff
+              ? '아래 키로 차례를 넘기세요.'
               : guess.includes(i)
               ? '이미 고른 색이에요. 위 자리를 누르면 뺄 수 있어요.'
               : '네 자리가 찼어요. 정답 확인을 누르세요.',
@@ -1893,7 +2033,33 @@ register(
       });
       const bar = ui.row();
       bar.classList.add('peg-bar');
-      if (filled() === 4)
+      if (handoff)
+        ui.button(
+          bar,
+          seats[1 - p] + '에게 넘기기',
+          () => {
+            handoff = false;
+            ui.paint(1 - p);
+          },
+          'primary',
+        );
+      else if (making && filled() === 4)
+        ui.button(
+          bar,
+          '암호 정하기',
+          () => {
+            sides[1 - p].answer = guess.slice();
+            guess = empty();
+            selectedSlot = 0;
+            ui.sfx('peg', { gain: 0.8 });
+            if (p) phase = 'guess';
+            ui.paint(1 - p);
+          },
+          'primary',
+        );
+      else if (duo && filled() === 4)
+        ui.button(bar, '정답 확인', () => check(p), 'primary');
+      else if (filled() === 4)
         ui.button(
           bar,
           '정답 확인',
@@ -1931,13 +2097,60 @@ register(
           ui.button(bar, '보석 ' + filled() + ' / 4', null, 'primary pending'),
           '보석 네 개를 먼저 고르세요.',
         );
-      if (!ui.ended && !open)
+      if (!ui.ended && !open && !duo)
         ui.status(
           filled() < 4
             ? '보석을 골라 네 자리를 채우세요' + (repeats ? ' · 같은 색 가능' : '')
             : '정답 확인을 누르세요',
         );
+      else if (!ui.ended && !open) {
+        const last = log.at(-1),
+          lastCall = sides[0].log.at(-1)?.hit === 4 && p === 1 ? seats[0] + '가 맞혔어요 · 마지막 기회 · ' : '';
+        ui.status(
+          seats[p] +
+            ' · ' +
+            (handoff
+              ? (last.hit === 4 ? '네 개 모두 히트! ' : last.hit + '히트 ' + last.blow + '블로 · ') + seats[1 - p] + '에게 넘기세요'
+              : making
+                ? filled() < 4
+                  ? seats[1 - p] + '가 맞힐 암호를 채우세요' + (repeats ? ' · 같은 색 가능' : '')
+                  : '암호 정하기를 누르세요'
+                : lastCall + (filled() < 4 ? '보석을 골라 네 자리를 채우세요' + (repeats ? ' · 같은 색 가능' : '') : '정답 확인을 누르세요')),
+        );
+      }
       holdTaps(ui);
-    };
+    }
+    // 같은 기기 2인: seat p checks a guess against the other's code. 2P always gets as many tries as
+    // 1P, so the game ends only after 2P's guess: one cracked wins, both (or neither, out of tries) draw.
+    function check(p) {
+      const hit = guess.filter((x, i) => answer[i] === x).length,
+        blow = range(colors.length).reduce((n, c) => n + Math.min(guess.filter((x) => x === c).length, answer.filter((x) => x === c).length), 0) - hit;
+      history.unshift(guess.map((x) => colors[x]).join(' · ') + '　 ' + hit + 'H ' + blow + 'B');
+      log.push({ guess: guess.slice(), hit, blow });
+      const first = sides[0].log.at(-1)?.hit === 4,
+        cracked = hit === 4;
+      let end = null;
+      if (p === 1) end = first && cracked ? -1 : first ? 0 : cracked ? 1 : log.length === attempts ? -1 : null;
+      open = end !== null;
+      handoff = !open;
+      guess = empty();
+      selectedSlot = 0;
+      checked = true;
+      ui.sfx('peg', { gain: 0.8 });
+      for (let j = 0; j < hit + blow; j++)
+        ui.sfx(j < hit ? 'tink' : 'peg', { delay: (PIN + j * PIN_STEP) / 1000, pitch: j < hit ? j : 4 });
+      ui.paint();
+      ui.fx('#score', 'bump');
+      if (!open) return;
+      ui.status(cracked ? '네 개 모두 히트!' : seats[p] + ' · 기회를 다 썼어요');
+      ui.later(() => {
+        ui.victor(end);
+        const result = document.querySelector('#result');
+        result.textContent +=
+          ' · ' + (end >= 0 ? sides[end].log.length + '번 만에' : first ? '둘 다 ' + log.length + '번 만에' : '둘 다 못 맞혔어요');
+        ui.status(result.textContent);
+      }, PIN + 4 * PIN_STEP + 4 * 90 + 150);
+    }
   },
+  { secret: true },
 );

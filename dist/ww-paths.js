@@ -1310,9 +1310,10 @@ function snake(track) {
 }
 register(
   11,
-  '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우거나 모두 패스하기 직전에 마지막으로 놓은 사람이 상대 손의 남은 눈을 얻습니다. 35점 선취입니다.',
+  '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우거나 모두 패스하기 직전에 마지막으로 놓은 사람이 상대 손의 남은 눈을 얻습니다. 35점 선취입니다. 같은 기기 2인은 둘이서 합니다.',
   (ui) => {
-    const scores = [0,0,0,0], chain = [];
+    // Two people at one device play heads-up; against the computer the table seats four.
+    const scores = ui.duo ? [0,0] : [0,0,0,0], chain = [], seated = scores.length;
     let bag, hands, round = 0, lastSeat = 0;
     function deal() {
       bag = shuffle(range(7).flatMap(a=>range(a+1).map(b=>[a,b])));
@@ -1367,13 +1368,17 @@ register(
     ui.restore(put);
     return () => {
       const p = ui.turn,
+        me = ui.me,
+        own = p === me,
+        // The far rack: the seat to move when it is the computer's, else the other seat.
+        far = own ? (me ? 0 : 1) : p,
         hand = hands[p],
         ends = chain.length ? [chain[0][0],chain.at(-1)[1]] : [];
       scoreParts(ui, ...scores.map((s,i)=>seats[i]+' '+s+'점·'+hands[i].length+'장'));
       const tileClass = (t) => 'domino face-' + t[0] + ' end-' + t[1];
       function play(i, side) {
         // The tile slides from the hand (or the opponent's rack) to the end of the line.
-        const from = centre(ui.board.querySelector(p ? '.domino-rack.theirs' : '.domino-rack.mine')?.children[i]);
+        const from = centre(ui.board.querySelector(own ? '.domino-rack.mine' : '.domino-rack.theirs')?.children[i]);
         const t = hand.splice(i, 1)[0];
         lastSeat=p;
         if (chain.length && t[side ? 0 : 1] !== ends[side]) t.reverse();
@@ -1386,9 +1391,9 @@ register(
         if (t[0] === t[1] || !hand.length) {
           ui.sfx('snap');
           ui.sfx('thock', { delay: 0.02, gain: 0.7 });
-          if (!p) ui.buzz('heavy');
+          if (own) ui.buzz('heavy');
         }
-        ui.paint((p+1)%4);
+        ui.paint((p+1)%seated);
         const line = ui.board.querySelector('.domino-line');
         slideIn(ui, line?.children[side ? chain.length - 1 : 0], from);
         if (!hand.length) {
@@ -1399,8 +1404,8 @@ register(
       // The opponent's tiles lie face down at the far edge of the table.
       const theirs = ui.row();
       theirs.classList.add('domino-rack', 'theirs');
-      theirs.setAttribute('aria-label', '상대 도미노 ' + hands[p || 1].length + '장');
-      hands[p || 1].forEach(() => theirs.append(element('i', 'domino-back')));
+      theirs.setAttribute('aria-label', (ui.duo ? seats[far] : '상대') + ' 도미노 ' + hands[far].length + '장');
+      hands[far].forEach(() => theirs.append(element('i', 'domino-back')));
       const track = ui.row();
       track.classList.add('domino-line');
       chain.forEach((t, k) => {
@@ -1411,7 +1416,7 @@ register(
       });
       snake(track);
       const count = hand.reduce((n, t) => n + fits(t).length, 0);
-      const choice = picked !== null && !p ? hands[0][picked] : null;
+      const choice = picked !== null && own ? hands[me][picked] : null;
       // End pickers: active only when the chosen tile fits both open ends.
       const endRow = ui.row();
       endRow.classList.add('domino-ends');
@@ -1423,15 +1428,15 @@ register(
           open ? () => play(picked, side) : null,
           'domino-end ' + (side ? 'right' : 'left') + (open ? ' target' : ''),
         );
-        if (!open && !p)
+        if (!open && own)
           ui.why(end, count ? '손에서 놓을 도미노를 먼저 고르세요.' : '맞는 도미노가 없어요. 아래 버튼으로 한 장 뽑으세요.');
       });
       // My hand is always face up; on the AI turn its moves are offered off-table.
       const mine = ui.row();
       mine.classList.add('domino-rack', 'mine');
       const offTable = element('div');
-      hands[0].forEach((tile, i) => {
-        const sides = p ? [] : fits(tile);
+      hands[me].forEach((tile, i) => {
+        const sides = own ? fits(tile) : [];
         let act = null;
         if (sides.length === 1 || (sides.length === 2 && ends[0] === ends[1]))
           act = () => play(i, sides.at(-1));
@@ -1445,12 +1450,12 @@ register(
           tile.join('│'),
           act,
           tileClass(tile) +
-            (picked === i && !p ? ' selected' : sides.length ? ' movable' : '') +
+            (picked === i && own ? ' selected' : sides.length ? ' movable' : '') +
             (drawn === i ? ' last-move' : ''),
           tile[0] + tile[1],
           tile[0] + '-' + tile[1],
         );
-        if (!act && !p)
+        if (!act && own)
           ui.why(el, '이 도미노는 양 끝(' + ends[0] + ', ' + ends[1] + ')에 맞지 않아요.');
       });
       // The deal: seven tiles clicked down onto the rack one after another.
@@ -1459,31 +1464,31 @@ register(
         ui.seq('clack', 5, { step: 0.045, gain: 0.45 });
         [...mine.children].forEach((tile, k) => ui.fx(tile, 'pop', { delay: k * 45 }));
       }
-      if (p)
+      if (!own)
         hand.forEach((tile, i) => {
           for (const side of fits(tile))
             ui.button(offTable, '', () => play(i, side), 'domino', liking(hand, tile, side, ends));
         });
-      if (!p) ui.status(picked !== null ? '어느 쪽 끝에 놓을까요? 끝 버튼을 누르세요.' : '테두리가 빛나는 도미노를 눌러 놓으세요');
+      if (own) ui.status((ui.duo ? seats[p] + ' · ' : '') + (picked !== null ? '어느 쪽 끝에 놓을까요? 끝 버튼을 누르세요.' : '테두리가 빛나는 도미노를 눌러 놓으세요'));
       // The draw row is always there, so the hand and the end buttons never jump when it is needed.
       const drawRow = ui.row();
       drawRow.classList.add('domino-draw');
       if (count) {
         const idle = ui.button(drawRow, bag.length ? '한 장 뽑기' : '패스', null, 'primary idle');
-        if (!p) ui.why(idle, '놓을 수 있는 도미노가 있어요. 빛나는 도미노를 누르세요.');
+        if (own) ui.why(idle, '놓을 수 있는 도미노가 있어요. 빛나는 도미노를 누르세요.');
       } else {
-        if (!p) ui.status('맞는 도미노가 없어요 · ' + (bag.length ? '한 장 뽑으세요' : '패스하세요'));
+        if (own) ui.status((ui.duo ? seats[p] + ' · ' : '') + '맞는 도미노가 없어요 · ' + (bag.length ? '한 장 뽑으세요' : '패스하세요'));
         ui.button(drawRow, bag.length ? '한 장 뽑기' : '패스', () => {
           if (bag.length) {
             hand.push(bag.pop());
-            drawn = p ? null : hand.length - 1;
+            drawn = own ? hand.length - 1 : null;
             picked = null;
             // Pulled out of the boneyard across the table, then set on the rack.
             ui.sfx('slide', { gain: 0.8 });
             ui.sfx('clack', { delay: 0.11, gain: 0.55 });
-            if (!p) ui.buzz('tap');
+            if (own) ui.buzz('tap');
             ui.paint();
-            const rack = ui.board.querySelector(p ? '.domino-rack.theirs' : '.domino-rack.mine');
+            const rack = ui.board.querySelector(own ? '.domino-rack.mine' : '.domino-rack.theirs');
             ui.fx(rack?.lastElementChild, 'pop', { delay: 60 });
             return;
           }
@@ -1491,11 +1496,12 @@ register(
           picked = drawn = null;
           // A pass at a real table: two knocks of the knuckles.
           ui.seq('thock', 2, { step: 0.11, gain: 0.5 });
-          if (!p) ui.buzz('tap');
-          ui.paint((p+1)%4);
-          if (passes === 4) finishRound(lastSeat);
+          if (own) ui.buzz('tap');
+          ui.paint((p+1)%seated);
+          if (passes === seated) finishRound(lastSeat);
         }, 'primary');
       }
     };
   },
+  { secret: true },
 );

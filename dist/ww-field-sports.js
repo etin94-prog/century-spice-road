@@ -107,11 +107,15 @@ export function tennis(a) {
     react = level === 'easy' ? .33 : level === 'hell' ? 0.114 : level === 'hard' ? .15 : .23,
     rivalSpeed = level === 'easy' ? 1 : level === 'hell' ? 1.871 : level === 'hard' ? 1.7 : 1.32,
     reach = level === 'easy' ? .7 : level === 'hell' ? 1.002 : level === 'hard' ? .98 : .93;
+  // 같은 기기 2인: 2P plays the far player from the upper half of the screen (a.split across):
+  // a finger there moves the far player, a short tap swings or serves.
+  const duo = !!a.duo, names = duo ? ['1P', '2P'] : ['나', '상대'];
+  let farTo = 0;
   let destination = 0, lastPoint = '', bounceAt = -10, bounce = court(0, .5);
   function status() {
     const label = i => score[i] < 3 ? [0,15,30][score[i]] :
       score[i] > 3 && score[i] > score[1-i] ? 'AD' : 40;
-    a.score(score[0] >= 3 && score[0] === score[1] ? '듀스' : '나 ' + label(0) + ' · 상대 ' + label(1));
+    a.score(score[0] >= 3 && score[0] === score[1] ? '듀스' : names[0] + ' ' + label(0) + ' · ' + names[1] + ' ' + label(1));
   }
   function send(from, to, high = false) {
     const z = from ? 1 : nearDepth;
@@ -130,11 +134,11 @@ export function tennis(a) {
   function point(winner) {
     score[winner]++;
     status();
-    lastPoint = winner ? '상대 득점' : '내 득점';
+    lastPoint = duo ? names[winner] + ' 득점' : winner ? '상대 득점' : '내 득점';
     flight = null;
     if (score[winner] >= 4 && score[winner] - score[1 - winner] >= 2) {
       // The result jingle speaks for the last point.
-      a.finish((winner ? '상대' : '나') + ' 승리 · ' + score.join(' : '));
+      a.finish(names[winner] + ' 승리 · ' + score.join(' : '));
       return;
     }
     if (winner) {
@@ -165,6 +169,25 @@ export function tennis(a) {
   function swing(side) {
     start(); direction = side; swingAt[0] = a.time;
     if (!flight && wait <= 0 && servingPlayer() === 0) send(0,side*.7,lob);
+  }
+  // The far player's swing (2P): its side follows the ball; it also serves.
+  function swingFar() {
+    start(); swingAt[1] = a.time;
+    if (!flight && wait <= 0 && servingPlayer() === 1) send(1, (score[0] + score[1]) % 2 ? -.7 : .7);
+  }
+  // Where the ball is across the court now (or where it will be served from).
+  const ballX = () => (flight ? flight.x + (flight.to - flight.x) * Math.min(1, flight.age / flight.duration) : players[0] + .1);
+  if (duo) {
+    const near = (p) => p.y > court(0, .5).y;
+    a.split({
+      down(side, p) { start(); if (side) farTo = clamp((p.x - 300) / (court(1, 1).x - 300), -1.05, 1.05); else steer(p); },
+      move(side, p) { if (side) farTo = clamp((p.x - 300) / (court(1, 1).x - 300), -1.05, 1.05); else steer(p); },
+      up(side, p, from) {
+        if (Math.hypot(p.x - from.x, p.y - from.y) >= 9) return;
+        if (side) swingFar();
+        else swing(ballX() >= players[0] ? 1 : -1);
+      },
+    }, true);
   }
   a.button('왼쪽 스윙',()=>swing(-1));
   a.button('오른쪽 스윙',()=>swing(1));
@@ -225,7 +248,7 @@ export function tennis(a) {
   status();
   a.status('좌우로 이동하고 공이 오는 쪽 스윙을 누르세요');
   return {
-    down(p) { start(); steer(p); }, move: steer, tap(p) { start(); steer(p); },
+    down(p) { start(); if (!duo) steer(p); }, move(p) { if (!duo) steer(p); }, tap(p) { start(); if (!duo) steer(p); },
     step(dt) {
       view();
       const move = (x, target, speed) => x + clamp(target-x, -speed*dt, speed*dt);
@@ -234,6 +257,7 @@ export function tennis(a) {
         players[0] = move(players[0],lane,3.2);
         if (players[0] === lane) nearDepth = move(nearDepth,targetDepth,1.5);
       } else players[0] = move(players[0], destination, 3.2);
+      if (duo) players[1] = move(players[1], farTo, 3.2);
       if (!active) return;
       if (!flight) {
         wait -= dt;
@@ -242,7 +266,8 @@ export function tennis(a) {
           const n = score[0] + score[1];
           const server = servingPlayer();
           receiver = server;
-          if (server === 0) { a.status('스윙을 눌러 서브하세요'); return; }
+          if (server === 0) { a.status(duo ? '1P · 스윙을 누르거나 아래쪽을 짧게 눌러 서브' : '스윙을 눌러 서브하세요'); return; }
+          if (duo) { a.status('2P · 위쪽을 짧게 눌러 서브'); return; }
           send(server, (n % 2 ? -.7 : .7));
           a.status('공의 그림자가 닿는 쪽으로 이동하세요');
         }
@@ -252,7 +277,7 @@ export function tennis(a) {
       const prev = f.age / f.duration;
       f.age += dt;
       const t = f.age / f.duration;
-      if (receiver === 1 && t > react)
+      if (!duo && receiver === 1 && t > react)
         players[1] = move(players[1], f.to + .13 * Math.sin(a.time*3), rivalSpeed);
       if (prev < .71 && t >= .71) {
         bounce = sample(.71);
@@ -270,10 +295,11 @@ export function tennis(a) {
       if (t<contact-.045 || t>contact+.065) return;
       const offset = f.x+(f.to-f.x)*t-players[receiver];
       if (receiver===0 && (a.time-swingAt[0]>.26 || offset*direction<-.09)) return;
+      if (receiver===1 && duo && a.time-swingAt[1]>.26) return;
       if (Math.abs(offset)>.255) return;
       let away = reach * Math.sin(rallies * 2.26 + score[0] * .9);
       if ((level === 'hard' || level === 'hell') && Math.abs(away - players[0]) < .6) away = players[0] > 0 ? -Math.abs(away) - .3 : Math.abs(away) + .3;
-      const target = receiver ? clamp(away, -.98, .98) :
+      const target = receiver ? clamp(duo ? offset * 4.4 - players[1] * .42 : away, -.98, .98) :
         clamp(offset * 4.4 - players[0] * .42, -.98, .98);
       send(receiver, target, receiver === 0 && lob);
     },

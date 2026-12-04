@@ -157,10 +157,11 @@ function guide(signal) {
 }
 // What a stop is worth (standard koi-koi): a hand of 7 points or more counts double, and
 // stopping after the opponent called koi-koi doubles it again. { times, why, points }.
-export function koiScore(base, rivalCalled) {
+// rival names the other seat in the reason (two people at one device: 1P/2P).
+export function koiScore(base, rivalCalled, rival = '상대') {
   const why = [];
   if (base >= 7) why.push('7점 이상 ×2');
-  if (rivalCalled) why.push('상대 코이코이 ×2');
+  if (rivalCalled) why.push(rival + ' 코이코이 ×2');
   const times = 2 ** why.length;
   return { times, why, points: base * times };
 }
@@ -183,6 +184,8 @@ register(
     // How many months (rounds) the match runs: 3, 6 or the full year.
     const span = setting('hana-months', 3, [3, 6, 12]);
     const total = [0, 0];
+    // The running total by seat; against the computer it reads 나 : AI.
+    const tally = () => (ui.duo ? seats[0] : '나') + ' ' + total[0] + ' : ' + total[1] + ' ' + (ui.duo ? seats[1] : 'AI');
     // Display only: the card picked up from my hand, what the last turn did, cards that just landed.
     let chosen = null,
       lastTurn = null,
@@ -275,7 +278,7 @@ register(
     };
     // p stops with `base` points of yaku (-1: nobody scored); the multipliers are applied here.
     function endRound(p, base) {
-      const worth = koiScore(base, p >= 0 && previous[1 - p] > 0),
+      const worth = koiScore(base, p >= 0 && previous[1 - p] > 0, ui.duo && p >= 0 ? seats[1 - p] : undefined),
         points = worth.points;
       if (p >= 0) {
         total[p] += points;
@@ -286,7 +289,7 @@ register(
       pending = null;
       summary = { p, points, yaku: p >= 0 ? yakuText(won[p]) + (worth.times > 1 ? ' · ' + base + '점 ' + worth.why.join(' ') : '') : '' };
       if (round === span) {
-        ui.score('나 ' + total[0] + ' : ' + total[1] + ' AI');
+        ui.score(tally());
         if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
         ui.paint(0);
         ui.victor(total[0] === total[1] ? -1 : total[0] > total[1] ? 0 : 1);
@@ -297,8 +300,10 @@ register(
       } else {
         // Points count up as coin ticks; a won round rings, a lost one falls, a draw is a buzzer.
         if (p >= 0) ui.seq('coins', Math.min(points, 6), { step: 0.07, rise: 1 });
-        ui.sfx(p < 0 ? 'buzzer' : p === 0 ? 'line' : 'miss', { delay: p < 0 ? 0 : 0.36, gain: p < 0 ? 0.6 : 1 });
-        ui.buzz(p < 0 ? 'commit' : p === 0 ? 'win' : 'lose');
+        // Two people at one device: any won round rings.
+        const cheer = p === 0 || (p > 0 && ui.duo);
+        ui.sfx(p < 0 ? 'buzzer' : cheer ? 'line' : 'miss', { delay: p < 0 ? 0 : 0.36, gain: p < 0 ? 0.6 : 1 });
+        ui.buzz(p < 0 ? 'commit' : cheer ? 'win' : 'lose');
         ui.paint(0);
       }
     }
@@ -322,7 +327,7 @@ register(
       if (matches.length === 2) {
         pending = { c, matches, fromDeck };
         // Two cards of the month lie on the field: a soft prompt, then the player picks one.
-        if (fromDeck && !p) ui.sfx('turn', { delay: beat + 0.1, gain: 0.7 });
+        if (fromDeck && p === ui.me) ui.sfx('turn', { delay: beat + 0.1, gain: 0.7 });
         ui.paint();
         motion();
         return;
@@ -343,7 +348,7 @@ register(
       ui.sfx(matches.length ? 'hanaHit' : 'slap', { delay: at, gain: fromDeck ? 0.85 : 1 });
       if (matches.length) ui.sfx('slide', { delay: at + 0.12, gain: 0.6 });
       if (lastTurn) (lastTurn.steps ||= []).push({ c, matches, at });
-      if (!p && matches.length && !fromDeck) ui.buzz('capture');
+      if (p === ui.me && matches.length && !fromDeck) ui.buzz('capture');
       if (matches.length) {
         won[p].push(c, ...matches);
         field = field.filter((v) => !matches.includes(v));
@@ -357,7 +362,7 @@ register(
         prompt = true;
         // A yaku: a rising chime, longer for more points.
         ui.seq('spark', Math.min(2 + yaku(won[p]), 7), { step: 0.06, rise: 2, delay: at + 0.2 });
-        ui.buzz(p ? null : 'heavy');
+        ui.buzz(p === ui.me ? 'heavy' : null);
         ui.paint();
         motion();
         return;
@@ -397,28 +402,30 @@ register(
       if (pick !== undefined && sameMonth(c).length === 2) capture(p, c, [pick], false);
       else resolve(p, c, false);
     }
-    // One seat: hand (backs for the AI), captured cards grouped by kind, and current points.
+    // One seat: hand (backs for the other seat), captured cards grouped by kind, and current points.
+    // The seat shown face up is ui.me (the seat to move when two people share the device).
     function seat(owner, p) {
+      const mineSeat = owner === ui.me;
       const strip = element(
         'div',
-        'hana-seat ' + (owner ? 'theirs' : 'mine') + (owner === p && !ui.ended ? ' to-move' : ''),
+        'hana-seat ' + (mineSeat ? 'mine' : 'theirs') + (owner === p && !ui.ended ? ' to-move' : ''),
       );
       ui.board.append(strip);
       const head = element('div', 'hana-who');
       head.append(
-        element('b', '', owner ? seats[1] : seats[0]),
+        element('b', '', seats[owner]),
         element('span', 'hana-points', '역 ' + yaku(won[owner]) + '점'),
       );
       // Koi-koi is running for this seat until its next stop.
       if (previous[owner] > 0) head.append(element('span', 'hana-koikoi', '코이코이'));
       strip.append(head);
-      if (owner) {
+      if (!mineSeat) {
         const backs = element('div', 'hana-backs');
-        backs.setAttribute('aria-label', 'AI 손패 ' + hand[1].length + '장');
+        backs.setAttribute('aria-label', (ui.duo ? seats[owner] : 'AI') + ' 손패 ' + hand[owner].length + '장');
         strip.append(backs);
-        hand[1].forEach((c) => {
-          if (p === 1 && !pending && !prompt)
-            ui.button(backs, '◆', () => playHand(1, c), 'card-back hana-back', sameMonth(c).length ? 1 : 0);
+        hand[owner].forEach((c) => {
+          if (p === owner && !ui.duo && !pending && !prompt)
+            ui.button(backs, '◆', () => playHand(owner, c), 'card-back hana-back', sameMonth(c).length ? 1 : 0);
           else backs.append(element('span', 'card-back hana-back'));
         });
       }
@@ -438,7 +445,7 @@ register(
       }
       strip.append(pile);
       // 도감: the months and the yaku, a small key at the end of my own seat.
-      if (!owner) {
+      if (mineSeat) {
         const book = element('button', 'hana-guide-key', '도감');
         book.type = 'button';
         book.setAttribute('aria-label', '월별 패 도감과 역 목록');
@@ -451,10 +458,12 @@ register(
       }
     }
     return () => {
-      const p = ui.turn;
+      const p = ui.turn,
+        me = ui.me,
+        own = p === me;
       ui.score(round + '/' + span + '월 · ' + total[0] + ':' + total[1]);
-      if (chosen !== null && (p !== 0 || !hand[0].includes(chosen) || pending || prompt)) chosen = null;
-      seat(1, p);
+      if (chosen !== null && (!own || !hand[me].includes(chosen) || pending || prompt)) chosen = null;
+      seat(1 - me, p);
       const head = element('div', 'hana-head');
       head.append(element('b', 'hana-title', '바닥패'), element('span', 'hana-stock', '더미 ' + stock.length));
       const up = pending?.fromDeck ? pending.c : flipped;
@@ -468,9 +477,10 @@ register(
       ui.board.append(head);
       const table = element('div', 'row hana-field');
       ui.board.append(table);
-      // The opponent's turn as a short toast over the field, once, instead of a log line.
-      if (lastTurn && lastTurn.p && !p && lastTurn.log.length && !lastTurn.toasted) {
-        lastTurn.toasted = true;
+      // The opponent's turn as a short toast over the field, once, instead of a log line. Two
+      // people at one device: the first paint is behind the curtain, so it shows on the second.
+      if (lastTurn && lastTurn.p !== p && own && lastTurn.log.length && (lastTurn.toasted || 0) < (ui.duo ? 2 : 1)) {
+        lastTurn.toasted = (lastTurn.toasted || 0) + 1;
         const toast = element('div', 'hana-toast', seats[lastTurn.p] + ' · ' + lastTurn.log.join(' · '));
         toast.setAttribute('role', 'status');
         table.append(toast);
@@ -492,7 +502,7 @@ register(
             ' match',
           );
         else if (pickable.includes(c))
-          card = picture(ui, table, c, () => playHand(0, chosen, c), 0, ' match');
+          card = picture(ui, table, c, () => playHand(p, chosen, c), 0, ' match');
         else card = picture(ui, table, c, null);
         if (card.tagName === 'SPAN')
           ui.why(
@@ -506,7 +516,7 @@ register(
       }
       if (pending) {
         ui.status(
-          p
+          !own
             ? seats[p] + ' · 짝을 고르는 중'
             : (pending.fromDeck ? '더미 ' : '') + label(pending.c) + ' · 가져올 패를 고르세요',
         );
@@ -521,8 +531,8 @@ register(
         const v = yaku(won[p]),
           row = element('div', 'row hana-prompt');
         ui.board.append(row);
-        const worth = koiScore(v, previous[1 - p] > 0);
-        row.append(element('p', 'hana-prompt-title', (p ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점' + (worth.times > 1 ? ' ×' + worth.times : '')));
+        const worth = koiScore(v, previous[1 - p] > 0, ui.duo ? seats[1 - p] : undefined);
+        row.append(element('p', 'hana-prompt-title', (!own || ui.duo ? seats[p] + ' ' : '') + '역 완성 · ' + v + '점' + (worth.times > 1 ? ' ×' + worth.times : '')));
         row.append(element('p', 'hana-prompt-yaku', yakuText(won[p]) + (worth.times > 1 ? ' · ' + worth.why.join(' ') : '')));
         ui.button(row, worth.points + '점으로 멈추기', () => endRound(p, v), 'primary', 2);
         // AI: press on with a small score while it still holds cards and the opponent has
@@ -533,12 +543,12 @@ register(
             // A short assertive call: two wood hits and a slap.
             ui.seq('knock', 2, { step: 0.07, rise: 3 });
             ui.sfx('slap', { delay: 0.16, gain: 1.2 });
-            ui.buzz(p ? null : 'heavy');
+            ui.buzz(own ? 'heavy' : null);
             previous[p] = v;
             prompt = false;
             ui.paint(1 - p);
           }, '', press);
-        if (!p) ui.status('역 완성! 멈출지 코이코이할지 고르세요');
+        if (own) ui.status((ui.duo ? seats[p] + ' ' : '') + '역 완성! 멈출지 코이코이할지 고르세요');
       }
       if (summary) {
         const row = element('div', 'row hana-prompt hana-summary' + (round === span ? ' final' : '')),
@@ -548,7 +558,7 @@ register(
           element('p', 'hana-prompt-title', round + '월 · ' + (s.p < 0 ? '무승부' : seats[s.p] + ' ' + s.points + '점')),
         );
         if (s.yaku) row.append(element('p', 'hana-prompt-yaku', s.yaku));
-        row.append(element('p', 'hana-prompt-yaku', '합계 나 ' + total[0] + ' : ' + total[1] + ' AI'));
+        row.append(element('p', 'hana-prompt-yaku', '합계 ' + tally()));
         if (round < span) {
           ui.button(row, '다음 판 · ' + (round + 1) + '월', nextRound, 'primary', 2);
           ui.status(round + '월 끝 · 다음 판을 누르세요');
@@ -558,18 +568,18 @@ register(
       // My hand lies on its own wooden rail with a small header, so it never reads as field.
       const rail = element('div', 'hana-rail');
       ui.board.append(rail);
-      rail.append(element('div', 'hana-rail-head', '내 손패 ' + hand[0].length + '장'));
+      rail.append(element('div', 'hana-rail-head', (ui.duo ? seats[me] + ' 손패 ' : '내 손패 ') + hand[me].length + '장'));
       const mine = element('div', 'row hana-hand');
       rail.append(mine);
-      for (const c of hand[0]) {
-        const open = p === 0 && !pending && !prompt && !summary && !ui.ended;
+      for (const c of hand[me]) {
+        const open = own && !pending && !prompt && !summary && !ui.ended;
         const card = picture(
           ui,
           mine,
           c,
           open
             ? () => {
-                if (chosen === c) playHand(0, c);
+                if (chosen === c) playHand(p, c);
                 else {
                   // Picking up (or switching) a card is a light tick, even though the field's
                   // match halos change with it.
@@ -594,11 +604,11 @@ register(
                 ? '멈출지 코이코이할지 먼저 고르세요.'
                 : pending
                   ? '가져올 바닥패를 먼저 고르세요.'
-                  : 'AI 차례예요.',
+                  : (ui.duo ? seats[p] : 'AI') + ' 차례예요.',
           );
       }
-      seat(0, p);
+      seat(me, p);
     };
   },
-  { options: [{ key: 'hana-months', label: '대국', list: [[3, '3월'], [6, '6월'], [12, '12월']], fallback: 3 }] },
+  { secret: true, options: [{ key: 'hana-months', label: '대국', list: [[3, '3월'], [6, '6월'], [12, '12월']], fallback: 3 }] },
 );

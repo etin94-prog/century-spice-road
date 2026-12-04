@@ -238,7 +238,8 @@ const kings = await import('../dist/ww-kings.js');
 }
 
 // ---- 같은 기기 2인: both seats tap, no AI timer moves a stone, nothing is counted as a record.
-assert.deepEqual([...core.duoGames], [1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 32, 33, 34, 35, 38]);
+// The arcade tables (36-46) join through addDuo when ww-arcade.js loads; it is not loaded here.
+assert.deepEqual([...core.duoGames].filter((id) => id < 36 || id > 46).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
 for (const id of [4, 7, 10, 15]) {
   const t = await table(id, { duo: true });
   assert.equal(t.ui.duo, true);
@@ -691,7 +692,7 @@ for (const n of [7, 9, 11]) {
   storage.clear();
   assert.deepEqual(rows(13), ['ludo-seats=2', 'duo:13=false']);
   assert.deepEqual(rows(12), ['star-seats=3', 'duo:12=false']);
-  assert.deepEqual(rows(19), ['hana-months=3']);
+  assert.deepEqual(rows(19), ['hana-months=3', 'duo:19=false']);
   assert.deepEqual(rows(10), ['gomoku-first=0', 'gomoku-renju=false', 'duo:10=false']);
   assert.deepEqual(rows(14), ['bg-match=1', 'duo:14=false']);
   assert.deepEqual(rows(7), ['hex-size=11', 'duo:7=false']);
@@ -703,8 +704,8 @@ for (const n of [7, 9, 11]) {
   core.setDuo(13, true);
   assert.deepEqual(rows(13), ['duo:13=true'], 'two people at one device always sit two');
   core.setDuo(13, false);
-  core.setDuo(11, true);
-  assert.equal(core.getDuo(11), false, 'only the listed games can be duo');
+  core.setDuo(20, true);
+  assert.equal(core.getDuo(20), false, 'only the listed games can be duo');
   assert.equal(core.seats.length, 6);
 }
 console.log('ww-rules: ok');

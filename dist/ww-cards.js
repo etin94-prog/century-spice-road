@@ -45,8 +45,11 @@ function seasonFace(el, symbol) {
   el.classList.toggle('long-mark', symbol.length > 2);
 }
 const rankName = (c) => face(c).slice(0, -1);
-// Korean subject particle for a seat: 내가, AI 1이, AI 2가, AI 3이.
-const subject = (s) => (s ? seats[s] + (s === 2 ? '가' : '이') : '내가');
+// Korean subject particle for a seat: 내가, AI 1이, AI 2가, AI 3이; 1P가, 2P가 at one device.
+const subject = (s) =>
+  s || seats[0] !== '나' ? seats[s] + (s === 2 || seats[s].endsWith('P') ? '가' : '이') : '내가';
+// '내 손패' against the computer, '1P 손패' / '2P 손패' when two people share the device.
+const handName = (ui, me = ui.me) => (ui.duo ? seats[me] + ' 손패' : '내 손패');
 const countName = (n) => ['', '한', '두', '세', '네'][n] || String(n);
 function add(ui, el) {
   ui.board.append(el);
@@ -228,7 +231,9 @@ register(
       declared = false,
       choosing = false,
       stalls = 0;
-    const hands = range(4).map(() => []),
+    // Two people at one device play heads-up; against the computer the table seats four.
+    const seated = ui.duo ? 2 : 4,
+      hands = range(seated).map(() => []),
       pile = [];
     const color = (c) => Math.floor(c / 12),
       kind = (c) => (c >= 48 ? 12 : c % 12);
@@ -276,12 +281,12 @@ register(
         if (!stock.length) break;
         const c = stock.pop();
         hands[p].push(c);
-        if (!p) fresh.push(c);
+        if (p === ui.me) fresh.push(c);
         got++;
       }
       return got;
     }
-    const next = (p, steps = 1) => (p + dir * steps + 8) % 4;
+    const next = (p, steps = 1) => (p + dir * steps + seated * 4) % seated;
     let lastNote = '',
       lastBy = 0;
     const seen = {},
@@ -321,11 +326,13 @@ register(
     return () => {
       const p = ui.turn,
         h = hands[p],
-        mine = hands[0];
+        me = ui.me,
+        own = p === me,
+        mine = hands[me];
       ui.score('');
       seatStrip(
         ui,
-        [1, 2, 3].map((s) => ({
+        range(seated).filter((s) => s !== me).map((s) => ({
           name: seats[s],
           count: hands[s].length,
           active: s === p && !ui.ended,
@@ -341,7 +348,7 @@ register(
       const shown = ui.button(piles, text(top), null, 'last-face pile-top shade' + active);
       tag(shown, top);
       shown.dataset.hue = colors[active];
-      landing(seen, pile.length + ':' + top + ':' + active, shown, lastBy);
+      landing(seen, pile.length + ':' + top + ':' + active, shown, lastBy === me ? 0 : 1);
       ui.why(shown, '버린 더미예요. 손패에서 낼 카드를 고르세요.');
       const rail = element('div', 'lc-call'),
         swatch = element('span', 'lc-swatch shade' + active),
@@ -373,9 +380,9 @@ register(
           remember('lc-stack', v);
           ui.paint();
         }],
-      ], !started && !p && !ui.ended && !choosing);
+      ], !started && own && !ui.ended && !choosing);
       if (choosing) {
-        label(ui, p ? subject(p) + ' 색을 고르는 중' : '다음 색 고르기');
+        label(ui, own ? '다음 색 고르기' : subject(p) + ' 색을 고르는 중');
         const row = add(ui, element('div', 'row lc-colors'));
         colors.forEach((v, i) => {
           const el = ui.button(
@@ -392,16 +399,16 @@ register(
             h.filter((c) => color(c) === i).length,
           );
           seasonFace(el, v);
-          if (!p) ready(el);
+          if (own) ready(el);
         });
         const rest = fitHand(hand(ui, 'lc-hand'), mine.length);
         const shownHand = mine.map((c) => {
           const el = tag(ui.button(rest, text(c), null, 'last-face shade' + color(c)), c);
-          if (!p) deny(ui, el, '먼저 위에서 다음 색을 고르세요.');
+          if (own) deny(ui, el, '먼저 위에서 다음 색을 고르세요.');
           return [c, el];
         });
         newcomers(rest, shownHand);
-        waiting(ui, rest, p);
+        waiting(ui, rest, own ? 0 : p);
         return;
       }
       ui.status(
@@ -421,15 +428,15 @@ register(
           : '쌓기 규칙이 꺼져 있어요. ' + debt + '장 받고 넘기세요.'
         : colors[active] + ' 색, ‘' + names[kind(top)] + '’, 색 변경 카드만 낼 수 있어요.';
       let count = 0;
-      const ai = p ? tray(ui) : null;
+      const ai = own ? null : tray(ui);
       label(
         ui,
-        '내 손패 ' + mine.length + '장' + (declared && !p ? ' · 라스트 카드 선언함' : p && !ui.ended ? ' · ' + seats[p] + ' 차례' : ''),
+        (ui.duo ? seats[me] + ' 손패 ' : '내 손패 ') + mine.length + '장' + (declared && own ? ' · 라스트 카드 선언함' : !own && !ui.ended ? ' · ' + seats[p] + ' 차례' : ''),
       );
       const row = fitHand(hand(ui, 'lc-hand'), mine.length);
       const playCard = (c, i) => () => {
         const k = kind(c);
-        const penalty = !p && !declared && h.length === 2;
+        const penalty = (!p || ui.duo) && !declared && h.length === 2;
         started = true;
         h.splice(i, 1);
         if (penalty) draw(p, 2);
@@ -463,7 +470,7 @@ register(
         if (k >= 10) debt += k - 8;
         ui.paint(next(p, k === 8 ? 2 : 1));
       };
-      if (p) {
+      if (!own) {
         // The AI's options, in hand order with the original weights.
         h.forEach((c, i) => {
           const k = kind(c),
@@ -491,7 +498,7 @@ register(
         newcomers(row, shownHand);
       }
       const bar = actions(ui);
-      if (!p && h.length === 2 && !declared)
+      if (own && h.length === 2 && !declared)
         ui.button(
           bar,
           '라스트 카드 선언',
@@ -506,7 +513,7 @@ register(
         );
       if (debt || !count)
         ui.button(
-          p ? ai : bar,
+          own ? bar : ai,
           (debt || 1) + '장 받고 넘기기',
           () => {
             const got = draw(p, debt || 1);
@@ -518,26 +525,30 @@ register(
             // One light pull off the deck per card; an empty deck is only a rap on the table.
             if (got) ui.seq('cardDraw', got, { step: 0.08, gain: got > 1 ? 0.95 : 0.85 });
             else knockPass(ui);
-            if (got > 1 && !p) ui.buzz('heavy');
+            if (got > 1 && own) ui.buzz('heavy');
             ui.paint(next(p));
             if (stalls >= 4)
               // Nobody can move: the round is a draw (its jingle and haptic come with the result).
               settle(ui, () => ui.finish('교착 · ' + hands.map((h, i) => seats[i] + ' ' + h.length + '장').join(' · '), 'draw'));
           },
-          p ? '' : 'primary',
+          own ? 'primary' : '',
           -10,
         );
     };
   },
+  { secret: true },
 );
+
 register(
   24,
   '같은 숫자를 한 장 또는 여러 장 냅니다. 직전과 같은 장수로 더 높은 숫자를 내야 합니다. 3이 가장 낮고 2가 가장 높습니다. 먼저 패를 비우면 대부호가 됩니다. 첫 수 전에 3·5판 시리즈(다음 판에 대부호와 대빈민이 카드 2장, 부호와 빈민이 1장 교환), 혁명(같은 숫자 4장이면 강약이 뒤집힘), 8 자르기(8을 내면 그 트릭이 끝나고 다시 선)를 켤 수 있습니다.',
   (ui) => {
-    const hands = range(4).map(() => []),
+    // Two people at one device play heads-up (대부호 and 대빈민); against the computer four sit.
+    const seated = ui.duo ? 2 : 4,
+      hands = range(seated).map(() => []),
       passed = new Set(),
-      titles = ['대부호', '부호', '빈민', '대빈민'],
-      worth = [3, 2, 1, 0];
+      titles = ui.duo ? ['대부호', '대빈민'] : ['대부호', '부호', '빈민', '대빈민'],
+      worth = ui.duo ? [1, 0] : [3, 2, 1, 0];
     // Options before the first card: a series of 3 or 5 rounds with the card exchange, and two rules.
     let series = setting('pres-series', 1, [1, 3, 5]),
       revo = setting('pres-revo', false, [true, false]),
@@ -551,7 +562,7 @@ register(
       between = false,
       swapNote = '',
       prev = [];
-    const points = [0, 0, 0, 0];
+    const points = range(seated).map(() => 0);
     const strength = (c) => (rank(c) + 10) % 13;
     // Under a revolution the order turns over: 3 is the strongest, 2 the weakest.
     const power = (s) => (flipped ? 12 - s : s);
@@ -586,13 +597,15 @@ register(
       };
       const [rich, rich2, poor2, poor] = prev;
       const notes = [];
-      for (const [hi, lo, n] of [[rich, poor, 2], [rich2, poor2, 1]]) {
+      const pairs = ui.duo ? [[prev[0], prev[1], 2]] : [[rich, poor, 2], [rich2, poor2, 1]];
+      for (const [hi, lo, n] of pairs) {
         const up = give(lo, hi, n, true),
           down = give(hi, lo, n, false);
         if (hi === 0) notes.push('받음 ' + up.map(face).join(' ') + ' · 줌 ' + down.map(face).join(' '));
         if (lo === 0) notes.push('줌 ' + up.map(face).join(' ') + ' · 받음 ' + down.map(face).join(' '));
       }
-      swapNote = '카드 교환 · ' + (notes[0] || 'AI끼리 교환');
+      // At one device both hands are secret: the note names the rule, not the cards.
+      swapNote = '카드 교환 · ' + (ui.duo ? '대빈민의 가장 강한 2장 ↔ 대부호의 가장 약한 2장' : notes[0] || 'AI끼리 교환');
     }
     // Hard: hold the 2s (the strongest rank) back, lead low, keep groups whole, and pass rather
     // than break a pair or spend a 2 early. Easy and normal keep the original weights.
@@ -621,26 +634,32 @@ register(
     });
     function finishSeries() {
       const rankOf = (s) => prev.indexOf(s);
-      const standing = range(4).sort((a, b) => points[b] - points[a] || rankOf(a) - rankOf(b));
+      const standing = range(seated).sort((a, b) => points[b] - points[a] || rankOf(a) - rankOf(b));
       ui.finish(
         series + '판 합계 · ' + standing.map((v) => seats[v] + ' ' + points[v]).join(' · ') + '점',
-        ranking(standing.indexOf(0), 4),
+        ranking(standing.indexOf(0), seated),
       );
     }
     return () => {
       const p = ui.turn,
         h = hands[p],
+        me = ui.me,
+        own = p === me,
         groups = new Map();
       h.forEach((c) => {
         const s = strength(c);
         groups.set(s, [...(groups.get(s) || []), c]);
       });
-      ui.score(series > 1 ? round + '/' + series + '판 · 나 ' + points[0] + '점' : '');
+      ui.score(
+        series > 1
+          ? round + '/' + series + '판 · ' + (ui.duo ? range(seated).map((s) => seats[s] + ' ' + points[s]).join(' · ') : '나 ' + points[0]) + '점'
+          : '',
+      );
       // A finished place (or last round's title in a series) stays on the seat; the crown marks the 대부호.
       const title = (s) => (order.includes(s) ? order.indexOf(s) : between || round > 1 ? prev.indexOf(s) : -1);
       seatStrip(
         ui,
-        [1, 2, 3].map((s) => ({
+        range(seated).filter((s) => s !== me).map((s) => ({
           name: seats[s],
           count: hands[s].length,
           active: s === p && !ui.ended && !between,
@@ -655,7 +674,7 @@ register(
         // Between rounds: the places of this round and the running total, then one key.
         table.append(element('span', 'empty-slot', round + '판 끝'));
         caption(table, prev.map((v, i) => titles[i] + ' ' + seats[v]).join(' · '), 'last-note');
-        caption(table, '합계 ' + range(4).map((s) => seats[s] + ' ' + points[s]).join(' · '), 'last-note');
+        caption(table, '합계 ' + range(seated).map((s) => seats[s] + ' ' + points[s]).join(' · '), 'last-note');
         ui.status('다음 판에 카드를 교환해요');
         label(ui, round + '/' + series + '판 결과');
         const bar = actions(ui);
@@ -666,7 +685,7 @@ register(
           between = false;
           ui.sfx('riffle');
           // The 대빈민 leads the new round.
-          ui.paint(prev[3]);
+          ui.paint(prev[seated - 1]);
         }, 'primary');
         return;
       }
@@ -674,7 +693,7 @@ register(
         const fan = element('div', 'trick-fan');
         table.append(fan);
         top.cards.forEach((c) => card(ui, fan, c));
-        landing(seen, top.cards.join(), fan, last);
+        landing(seen, top.cards.join(), fan, last === me ? 0 : 1);
         ui.why(fan, '바닥에 놓인 조합이에요. 손패에서 더 높은 조합을 고르세요.');
         caption(table, seats[last] + ' · ' + rankName(top.cards[0]) + ' ' + countName(top.cards.length) + ' 장', 'last-note');
       } else {
@@ -700,43 +719,44 @@ register(
           remember('pres-cut8', v);
           ui.paint();
         }],
-      ], !started && !p && !ui.ended && round === 1);
+      ], !started && own && !ui.ended && round === 1);
       function roundOver() {
-        order.push(range(4).find((s) => !order.includes(s)));
+        order.push(range(seated).find((s) => !order.includes(s)));
         order.forEach((s, i) => (points[s] += worth[i]));
         prev = order.slice();
         if (series === 1)
           return settle(ui, () => {
-            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '), ranking(order.indexOf(0), 4));
+            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '), ranking(order.indexOf(0), seated));
           });
         if (round >= series) return settle(ui, finishSeries);
         between = true;
         swapNote = '';
         ui.sfx('chime', { delay: 0.2 });
-        ui.paint(0);
+        // At one device the results stay with whoever is holding it (no curtain in between).
+        ui.paint(ui.duo ? p : 0);
       }
       // cut: an 8 ended the trick, so the same seat leads again (or the next one still in).
       function advance(cut) {
         if (!h.length && !order.includes(p)) order.push(p);
-        if (order.length === 3) return roundOver();
+        if (order.length === seated - 1) return roundOver();
         const inPlay = (s) => !order.includes(s);
         if (cut) {
           let n = p;
-          while (!inPlay(n)) n = (n + 1) % 4;
+          while (!inPlay(n)) n = (n + 1) % seated;
           passed.clear();
           top = null;
           lastNote = seats[p] + ' · 8 자르기 · ' + seats[n] + '부터 새 트릭';
           ui.sfx('slide', { delay: 0.14, gain: 0.8 });
           return ui.paint(n);
         }
-        let n = (p + 1) % 4;
+        let n = (p + 1) % seated;
         while (order.includes(n) || passed.has(n)) {
-          n = (n + 1) % 4;
+          n = (n + 1) % seated;
           if (n === last) break;
         }
-        if (n === last || range(4).every((s) => s === last || passed.has(s) || order.includes(s))) {
+        if (n === last || range(seated).every((s) => s === last || passed.has(s) || order.includes(s))) {
           n = last;
-          while (order.includes(n)) n = (n + 1) % 4;
+          while (order.includes(n)) n = (n + 1) % seated;
           passed.clear();
           top = null;
           lastNote = '모두 패스 · ' + seats[n] + '부터 새 트릭';
@@ -781,7 +801,7 @@ register(
         range(cards.length)
           .map((k) => k + 1)
           .filter((count) => !(top && (count !== top.cards.length || power(s) <= power(top.s))));
-      if (p) {
+      if (!own) {
         ui.status(subject(p) + ' 낼 조합을 고르는 중');
         // The AI's options, in the original order and weights.
         const ai = tray(ui);
@@ -792,13 +812,13 @@ register(
             el.dataset.n = count;
           }
         if (top) ui.button(ai, '패스', pass, '', -20);
-        label(ui, '내 손패 ' + hands[0].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
+        label(ui, handName(ui) + ' ' + hands[me].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
         const row = hand(ui, 'pres-hand');
         const mine = new Map();
-        hands[0].forEach((c) => mine.set(strength(c), [...(mine.get(strength(c)) || []), c]));
+        hands[me].forEach((c) => mine.set(strength(c), [...(mine.get(strength(c)) || []), c]));
         for (const [, cards] of [...mine].sort((a, b) => a[0] - b[0])) group(row, cards, null);
         fitHand(row, width(mine));
-        dealIn(ui, opening, row.children, hands[0].length);
+        dealIn(ui, opening, row.children, hands[me].length);
         waiting(ui, row, p);
         actions(ui);
         return;
@@ -809,7 +829,7 @@ register(
           ? rankName(top.cards[0]) + '보다 ' + (flipped ? '약한 ' : '높은 ') + countName(top.cards.length) + ' 장을 내거나 패스'
           : '새 트릭 · 같은 숫자면 여러 장도 돼요',
       );
-      label(ui, (prev.length && !order.includes(0) ? titles[prev.indexOf(0)] + ' · ' : '') + '내 손패 ' + h.length + '장 · 숫자별로 묶음');
+      label(ui, (prev.length && !order.includes(me) ? titles[prev.indexOf(me)] + ' · ' : '') + handName(ui) + ' ' + h.length + '장 · 숫자별로 묶음');
       const row = fitHand(hand(ui, 'pres-hand'), width(groups));
       let any = false;
       for (const [s, cards] of sorted) {
@@ -875,13 +895,16 @@ register(
       }
     };
   },
+  { secret: true },
 );
 register(
   25,
   '무늬마다 7을 중심으로 작은 숫자는 왼쪽, 큰 숫자는 오른쪽에 이어 냅니다. 낼 수 있는 패가 없으면 차례를 넘깁니다. 먼저 손을 비우세요. 첫 수 전에 패스 3회 제한을 켜면 언제든 패스할 수 있지만 네 번째 패스에서 탈락하고, 탈락한 사람의 패는 제자리에 깔립니다.',
   (ui) => {
-    const cards = deck(),
-      hands = range(4).map(() => cards.splice(0, 13)),
+    // Two people at one device split the whole deck (26 each), so every lane can still close.
+    const seated = ui.duo ? 2 : 4,
+      cards = deck(),
+      hands = range(seated).map(() => cards.splice(0, 52 / seated)),
       // The ranks laid on each suit's lane (a set, so an eliminated hand can leave gaps).
       placed = range(4).map(() => new Set()),
       passes = [0, 0, 0, 0],
@@ -898,17 +921,21 @@ register(
     const fits = (r, s) => !placed[s].has(r) && (r === 7 || (r < 7 && placed[s].has(r + 1)) || (r > 7 && placed[s].has(r - 1)));
     const ends = (s) => range(13).map((k) => k + 1).filter((r) => fits(r, s));
     const following = (p) => {
-      let n = (p + 1) % 4;
-      while (out.has(n) && n !== p) n = (n + 1) % 4;
+      let n = (p + 1) % seated;
+      while (out.has(n) && n !== p) n = (n + 1) % seated;
       return n;
     };
     return () => {
       const p = ui.turn,
-        h = hands[p];
-      ui.score(limit ? '패스 나 ' + passes[0] + '/' + limit : '');
+        h = hands[p],
+        me = ui.me,
+        own = p === me;
+      ui.score(
+        !limit ? '' : ui.duo ? '패스 ' + range(seated).map((s) => seats[s] + ' ' + passes[s] + '/' + limit).join(' · ') : '패스 나 ' + passes[0] + '/' + limit,
+      );
       seatStrip(
         ui,
-        [1, 2, 3].map((s) => ({
+        range(seated).filter((s) => s !== me).map((s) => ({
           name: seats[s],
           count: hands[s].length,
           active: s === p && !ui.ended,
@@ -938,7 +965,7 @@ register(
           for (const r of laid) {
             const id = s * 13 + r - 1;
             const exposed = element('span', 'run-card' + (s % 2 ? ' red' : '') + (id === lastCard ? ' recent' : ''), names[r - 1]);
-            if (id === lastCard) exposed.style.setProperty('--land-y', lastBy ? '-18px' : '22px');
+            if (id === lastCard) exposed.style.setProperty('--land-y', lastBy !== me ? '-18px' : '22px');
             exposed.dataset.suit = suits[s];
             exposed.style.setProperty('--r', r);
             row.append(exposed);
@@ -957,8 +984,8 @@ register(
         limit = v;
         remember('sevens-pass', v);
         ui.paint();
-      }]], !started && !p && !ui.ended);
-      const row = p ? null : hand(ui, 'sevens-hand');
+      }]], !started && own && !ui.ended);
+      const row = own ? hand(ui, 'sevens-hand') : null;
       let count = 0;
       const playCard = (c, i, r, s) => () => {
         placed[s].add(r);
@@ -984,6 +1011,8 @@ register(
           for (const c of h.splice(0)) placed[suit(c)].add(rank(c));
           lastNote = seats[p] + ' · 패스 ' + passes[p] + '번 · 탈락';
           ui.sfx('miss', { gain: 0.7 });
+          // At one device the other person is the last one in and wins.
+          if (ui.duo) return settle(ui, () => ui.victor(1 - p));
           if (!p) return settle(ui, () => ui.finish('패스 ' + passes[p] + '번 · 탈락', 'loss'));
           if ([1, 2, 3].every((s) => out.has(s))) return settle(ui, () => ui.victor(0));
         } else {
@@ -993,15 +1022,15 @@ register(
         ui.paint(following(p));
       };
       const entries = h.map((c, i) => [c, i]);
-      if (!p) entries.sort((a, b) => suit(a[0]) - suit(b[0]) || rank(a[0]) - rank(b[0]));
-      const ai = p ? tray(ui) : null;
+      if (own) entries.sort((a, b) => suit(a[0]) - suit(b[0]) || rank(a[0]) - rank(b[0]));
+      const ai = own ? null : tray(ui);
       for (const [c, i] of entries) {
         const r = rank(c),
           s = suit(c),
           legal = fits(r, s);
         if (legal) count++;
-        const el = card(ui, ai || row, c, legal ? playCard(c, i, r, s) : null, Math.abs(r - 7), !!p);
-        if (p) continue;
+        const el = card(ui, ai || row, c, legal ? playCard(c, i, r, s) : null, Math.abs(r - 7), !own);
+        if (!own) continue;
         if (legal) ready(el);
         else
           deny(
@@ -1012,12 +1041,12 @@ register(
               : suits[s] + ' 줄에는 ' + ends(s).map((v) => names[v - 1]).join(' 또는 ') + '만 이을 수 있어요.',
           );
       }
-      if (p) {
+      if (!own) {
         ui.status(subject(p) + ' 고르는 중');
         if (!count) ui.button(ai, '패스', pass);
-        label(ui, '내 손패 ' + hands[0].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
-        const mine = fitHand(hand(ui, 'sevens-hand'), hands[0].length);
-        hands[0]
+        label(ui, handName(ui) + ' ' + hands[me].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
+        const mine = fitHand(hand(ui, 'sevens-hand'), hands[me].length);
+        hands[me]
           .slice()
           .sort((a, b) => suit(a) - suit(b) || rank(a) - rank(b))
           .forEach((c) => card(ui, mine, c));
@@ -1029,19 +1058,20 @@ register(
       fitHand(row, h.length);
       dealIn(ui, opening, row.children);
       ui.status(count ? '빛나는 카드를 이어 내세요' : '낼 카드가 없어요 · 패스하세요');
-      opt.after(element('h2', 'section-label hand-label', '내 손패 ' + h.length + '장'));
+      opt.after(element('h2', 'section-label hand-label', handName(ui) + ' ' + h.length + '장'));
       const bar = actions(ui);
       // With the limit on a pass is a choice at any time; the last allowed one is marked.
       if (!count || limit)
         ui.button(
           bar,
-          limit ? (passes[0] >= limit ? '패스 · 탈락' : '패스 ' + (passes[0] + 1) + '/' + limit) : '패스',
+          limit ? (passes[p] >= limit ? '패스 · 탈락' : '패스 ' + (passes[p] + 1) + '/' + limit) : '패스',
           pass,
-          count ? (passes[0] >= limit ? 'danger-pass' : '') : 'primary',
+          count ? (passes[p] >= limit ? 'danger-pass' : '') : 'primary',
           -50,
         );
     };
   },
+  { secret: true },
 );
 register(
   26,
@@ -1058,34 +1088,37 @@ register(
     // The opponent's reaction time by difficulty; it speeds up as its own cards run out.
     const pace = { easy: 1600, normal: 1050, hard: 650, hell: 455.0 }[ui.level] || 1050;
     const delay = () => Math.round(pace * (0.7 + 0.3 * Math.min(1, (h[1].length + stocks[1].length) / 16)));
+    // 같은 기기 2인: a face-to-face table. 2P's hand lies at the top, turned towards 2P, both
+    // hands take taps at once, and no computer side plays on a timer.
+    const duo = ui.duo,
+      hands = duo ? [1, 0] : [0];
     const by = [-1, -1],
       seen = [{}, {}],
       opening = {};
-    let refill = null,
-      rush = 0,
+    let rush = 0,
       best = 0,
       lastPut = -1e9,
       swapped = false,
-      // The card I have picked up (fits both piles) or am pressing: if the opponent takes the
-      // pile it was meant for, it says so (한발 늦음).
-      pick = null,
-      aim = null,
-      late = null;
+      // Per seat: the card just drawn into the hand, the card picked up (fits both piles) or
+      // being pressed; if the other side takes the pile it was meant for, it says so (한발 늦음).
+      refill = [null, null],
+      pick = [null, null],
+      aim = [null, null],
+      late = [null, null],
+      // The seat that picked a card up last: a tap on a pile plays that seat's card.
+      picker = 0;
     function put(p, i, j) {
-      const card = h[p][i];
-      if (p) {
-        const mine = [pick, aim].find((c) => c !== null && h[0].includes(c));
-        if (mine !== undefined && can(mine, center[j]) && !can(mine, card)) late = mine;
-      }
+      const card = h[p][i],
+        q = 1 - p;
+      const mine = [pick[q], aim[q]].find((c) => c !== null && h[q].includes(c));
+      if (mine !== undefined && can(mine, center[j]) && !can(mine, card)) late[q] = mine;
       center[j] = h[p].splice(i, 1)[0];
-      if (!p) {
-        pick = null;
-        aim = null;
-      }
+      pick[p] = null;
+      aim[p] = null;
       const drew = stocks[p].length > 0;
       if (drew) {
         h[p].push(stocks[p].pop());
-        if (!p) refill = h[p].at(-1);
+        refill[p] = h[p].at(-1);
       }
       by[j] = p;
       // The speed rush: cards slapped down in quick succession climb in pitch.
@@ -1093,53 +1126,58 @@ register(
       rush = now - lastPut < 1600 ? Math.min(rush + 1, 7) : 0;
       if (!p) best = Math.max(best, rush + 1);
       lastPut = now;
-      ui.sfx('slap', { gain: p ? 0.7 : 1, pitch: rush });
-      if (drew) ui.sfx('cardDraw', { delay: 0.1, gain: p ? 0.35 : 0.5 });
-      if (late !== null) ui.sfx('miss', { delay: 0.12, gain: 0.55 });
+      const quiet = p && !duo;
+      ui.sfx('slap', { gain: quiet ? 0.7 : 1, pitch: rush });
+      if (drew) ui.sfx('cardDraw', { delay: 0.1, gain: quiet ? 0.35 : 0.5 });
+      if (late[0] !== null || late[1] !== null) ui.sfx('miss', { delay: 0.12, gain: 0.55 });
       ui.paint();
       if (!h[p].length) {
         settle(ui, () => ui.victor(p));
         if (best > 1) ui.record('최고 연속 내기', best, { text: best + '장' });
       }
     }
-    // Swipe up from a hand card: it goes onto the pile nearer the finger (the other if only that fits).
-    let swipe = null,
-      swiped = 0;
-    function track(row, piles) {
+    // Swipe a hand card towards the middle: it goes onto the pile nearer the finger (the other if
+    // only that fits). 2P's hand is turned over, so its swipe runs down the screen. Each hand
+    // tracks its own finger, so both people can swipe at once.
+    function track(row, piles, s) {
+      const sign = duo && s === 1 ? -1 : 1;
+      let swipe = null,
+        swiped = 0;
       row.addEventListener('pointerdown', (e) => {
         const el = e.target.closest('.piece');
-        if (!el || !e.isPrimary || ui.ended) return;
+        if (!el || (!duo && !e.isPrimary) || swipe || ui.ended) return;
         const c = Number(el.dataset.card);
         swipe = { el, c, id: e.pointerId, x: e.clientX, y: e.clientY };
-        aim = c;
+        aim[s] = c;
       });
       row.addEventListener('pointermove', (e) => {
         if (!swipe || swipe.id !== e.pointerId) return;
-        const dy = e.clientY - swipe.y;
+        // The card's own frame turns with its hand, so 'up' is towards the middle for both.
+        const dy = (e.clientY - swipe.y) * sign;
         swipe.el.style.translate = dy < -4 ? '0 ' + Math.max(dy, -40) + 'px' : '';
       });
       const end = (e) => {
-        const s = swipe;
+        const t = swipe;
+        if (!t || t.id !== e.pointerId) return;
         swipe = null;
-        if (!s || s.id !== e.pointerId) return;
-        s.el.style.translate = '';
-        const dx = e.clientX - s.x,
-          dy = e.clientY - s.y;
+        t.el.style.translate = '';
+        const dx = e.clientX - t.x,
+          dy = (e.clientY - t.y) * sign;
         if (e.type !== 'pointerup' || dy > -24 || Math.abs(dy) < Math.abs(dx)) {
-          if (e.type !== 'pointerup') aim = null;
+          if (e.type !== 'pointerup') aim[s] = null;
           return;
         }
         swiped = performance.now();
-        aim = null;
-        const i = h[0].indexOf(s.c);
+        aim[s] = null;
+        const i = h[s].indexOf(t.c);
         if (i < 0) return;
         const near = piles
           .map((p, j) => [j, Math.abs(p.getBoundingClientRect().left + p.offsetWidth / 2 - e.clientX)])
           .sort((a, b) => a[1] - b[1])
           .map(([j]) => j)
-          .filter((j) => can(s.c, center[j]));
-        if (!near.length) return ui.reject('이 카드는 가운데 어느 더미에도 이어지지 않아요.', s.el);
-        put(0, i, near[0]);
+          .filter((j) => can(t.c, center[j]));
+        if (!near.length) return ui.reject('이 카드는 가운데 어느 더미에도 이어지지 않아요.', t.el);
+        put(s, i, near[0]);
       };
       row.addEventListener('pointerup', end);
       row.addEventListener('pointercancel', end);
@@ -1154,33 +1192,40 @@ register(
     return () => {
       ui.score('');
       const opp = options(1),
-        me = options(0);
-      if (pick !== null && !me.some(({ i }) => h[0][i] === pick)) pick = null;
+        me = options(0),
+        moves = [me, opp];
+      for (const s of [0, 1]) if (pick[s] !== null && !moves[s].some(({ i }) => h[s][i] === pick[s])) pick[s] = null;
       // The note line is always there, so the piles never move when the AI starts aiming.
-      seatStrip(ui, [
-        {
-          name: seats[1],
-          count: h[1].length + stocks[1].length,
-          active: !!opp.length && !ui.ended,
-          note: ui.ended ? '판 끝' : opp.length ? '노리는 중' : '낼 카드 없음',
-        },
-      ]);
+      if (!duo)
+        seatStrip(ui, [
+          {
+            name: seats[1],
+            count: h[1].length + stocks[1].length,
+            active: !!opp.length && !ui.ended,
+            note: ui.ended ? '판 끝' : opp.length ? '노리는 중' : '낼 카드 없음',
+          },
+        ]);
+      // 2P's side of a face-to-face table: its label and hand, turned to face 2P.
+      const rival = duo ? add(ui, element('div', 'speed-rival')) : null;
       const table = zone(ui, 'speed-table');
       const piles = center.map((t, j) => {
         const slot = element('div', 'speed-pile');
         table.append(slot);
         const el = card(ui, slot, t, () => {
-          if (pick !== null) {
-            const i = h[0].indexOf(pick);
-            if (can(pick, center[j])) return put(0, i, j);
+          const order = [picker, 1 - picker];
+          const s = order.find((v) => pick[v] !== null);
+          if (s !== undefined) {
+            const i = h[s].indexOf(pick[s]);
+            picker = s;
+            if (can(pick[s], center[j])) return put(s, i, j);
             return ui.reject('고른 카드는 이 더미에 이어지지 않아요.', el);
           }
-          const fits = h[0].filter((c) => can(c, center[j]));
-          if (fits.length === 1) return put(0, h[0].indexOf(fits[0]), j);
-          ui.reject(fits.length ? '어느 카드를 낼지 먼저 손패에서 고르세요.' : '이 더미에 이어질 카드가 손패에 없어요.', el);
+          const fits = hands.flatMap((v) => h[v].filter((c) => can(c, center[j])).map((c) => [v, c]));
+          if (fits.length === 1) return put(fits[0][0], h[fits[0][0]].indexOf(fits[0][1]), j);
+          ui.reject(fits.length ? '어느 카드를 낼지 먼저 손패에서 고르세요.' : '이 더미에 이어질 카드가 ' + (duo ? '어느 손패에도' : '손패에') + ' 없어요.', el);
         });
         el.classList.add('pile-top');
-        if (pick !== null && can(pick, t)) el.classList.add('target');
+        if (pick.some((c) => c !== null && can(c, t))) el.classList.add('target');
         // Fresh centre cards flip over; a played card lands from the side that played it.
         if (swapped) {
           seen[j].key = t;
@@ -1189,42 +1234,51 @@ register(
         caption(slot, by[j] < 0 ? '가운데 ' + (j + 1) : subject(by[j]) + ' 냄', 'last-note');
         return el;
       });
-      const mineLeft = stocks[0].length;
-      label(ui, '내 손패 · 더미 ' + mineLeft + '장 남음');
-      const row = fitHand(hand(ui, 'speed-hand'), h[0].length);
       swapped = false;
-      let missed = null;
-      h[0].forEach((c, i) => {
-        const fits = center.flatMap((t, j) => (can(c, t) ? [j] : []));
-        const mark = (el) => {
-          if (c === refill) arrive([el]);
-          el.dataset.card = c;
-          if (c === late) missed = el;
-          return el;
-        };
-        if (!fits.length) {
-          deny(
-            ui,
-            mark(card(ui, row, c)),
-            '가운데 카드(' + rankName(center[0]) + '·' + rankName(center[1]) + ')보다 1 크거나 작은 숫자만 낼 수 있어요.',
-          );
-          return;
-        }
-        const el = mark(card(ui, row, c, () => {
-          if (fits.length === 1) return put(0, i, fits[0]);
-          // Fits both piles: pick it up, then tap the pile (or swipe it up).
-          pick = pick === c ? null : c;
-          row.querySelectorAll('.selected').forEach((b) => b.classList.remove('selected'));
-          if (pick !== null) el.classList.add('selected');
-          piles.forEach((b) => b.classList.toggle('target', pick !== null));
-          ui.status(pick !== null ? face(c) + ' · 놓을 더미를 누르세요' : '내 차례');
-        }));
-        if (pick === c) el.classList.add('selected');
-        ready(el);
-      });
-      track(row, piles);
-      refill = null;
-      dealIn(ui, opening, row.children);
+      const missed = [];
+      const status = (s, text) => ui.status(duo ? seats[s] + ' · ' + text : text);
+      function showHand(s, parent) {
+        const left = stocks[s].length;
+        parent.append(element('h2', 'section-label hand-label', (duo ? seats[s] + ' 손패' : '내 손패') + ' · 더미 ' + left + '장 남음'));
+        const row = fitHand(element('div', 'row hand speed-hand' + (parent === ui.board ? '' : ' speed-top')), h[s].length);
+        parent.append(row);
+        h[s].forEach((c, i) => {
+          const fits = center.flatMap((t, j) => (can(c, t) ? [j] : []));
+          const mark = (el) => {
+            if (c === refill[s]) arrive([el]);
+            el.dataset.card = c;
+            if (c === late[s]) missed.push([s, el]);
+            return el;
+          };
+          if (!fits.length) {
+            deny(
+              ui,
+              mark(card(ui, row, c)),
+              '가운데 카드(' + rankName(center[0]) + '·' + rankName(center[1]) + ')보다 1 크거나 작은 숫자만 낼 수 있어요.',
+            );
+            return;
+          }
+          const el = mark(card(ui, row, c, () => {
+            if (fits.length === 1) return put(s, i, fits[0]);
+            // Fits both piles: pick it up, then tap the pile (or swipe it up).
+            pick[s] = pick[s] === c ? null : c;
+            picker = s;
+            row.querySelectorAll('.selected').forEach((b) => b.classList.remove('selected'));
+            if (pick[s] !== null) el.classList.add('selected');
+            piles.forEach((b) => b.classList.toggle('target', pick.some((v) => v !== null)));
+            status(s, pick[s] !== null ? face(c) + ' · 놓을 더미를 누르세요' : duo ? '다시 골라 보세요' : '내 차례');
+          }));
+          if (pick[s] === c) el.classList.add('selected');
+          ready(el);
+        });
+        track(row, piles, s);
+        refill[s] = null;
+        return row;
+      }
+      const rows = [];
+      if (rival) rows.push(showHand(1, rival));
+      rows.push(showHand(0, ui.board));
+      dealIn(ui, opening, rows.flatMap((row) => [...row.children]));
       const bar = actions(ui);
       if (!opp.length && !me.length)
         ui.button(
@@ -1250,17 +1304,26 @@ register(
           },
           'primary',
         );
-      ui.status(
-        me.length ? '빛나는 카드를 가운데 더미에 내세요' : opp.length ? '낼 카드가 없어요 · 상대가 먼저 냅니다' : '둘 다 막혔어요 · 가운데 카드를 바꾸세요',
-      );
-      if (missed) {
-        // The opponent got there first: the card I was aiming with shakes and the rail says so.
-        ui.fx(missed, 'shake');
-        ui.status('한발 늦음 · ' + seats[1] + '이 먼저 냈어요');
-        missed.classList.add('late');
+      if (duo)
+        ui.status(
+          me.length && opp.length
+            ? '먼저 내는 사람이 가져가요 · 손패를 먼저 비우면 승리'
+            : me.length || opp.length
+              ? seats[me.length ? 1 : 0] + ' 낼 카드 없음 · ' + seats[me.length ? 0 : 1] + '만 낼 수 있어요'
+              : '둘 다 막혔어요 · 가운데 카드를 바꾸세요',
+        );
+      else
+        ui.status(
+          me.length ? '빛나는 카드를 가운데 더미에 내세요' : opp.length ? '낼 카드가 없어요 · 상대가 먼저 냅니다' : '둘 다 막혔어요 · 가운데 카드를 바꾸세요',
+        );
+      for (const [s, el] of missed) {
+        // The other side got there first: the card that was aiming shakes and the rail says so.
+        ui.fx(el, 'shake');
+        ui.status('한발 늦음 · ' + subject(1 - s) + ' 먼저 냈어요');
+        el.classList.add('late');
       }
-      late = null;
-      if (opp.length && !ui.ended) {
+      late = [null, null];
+      if (opp.length && !ui.ended && !duo) {
         const o = opp[random(opp.length)];
         ui.later(() => put(1, o.i, o.j), delay());
       }
@@ -1272,7 +1335,8 @@ register(
   '같은 숫자의 카드 두 장을 찾으면 한 쌍을 얻고 한 번 더 뒤집습니다. 가장 많은 쌍을 모으세요. 첫 장을 뒤집기 전에 카드 수(12·20·30장)와 혼자 하기(최소 뒤집기 기록)를 고를 수 있습니다. 상대의 기억력은 난이도에 따라 다릅니다.',
   (ui) => {
     let size = setting('memory-size', 20, [12, 20, 30]),
-      solo = setting('memory-solo', false, [true, false]),
+      // Two people at one device play each other: no solo record then.
+      solo = !ui.duo && setting('memory-solo', false, [true, false]),
       cards = [],
       started = false,
       flips = 0;
@@ -1295,9 +1359,21 @@ register(
     const cellAt = (i) => ui.board.querySelector('.memory-grid')?.children[i];
     return () => {
       const p = ui.turn;
-      scoreLine(ui, memo, solo ? '뒤집기 ' + flips + '번 · ' + points[0] + '/' + cards.length / 2 + '쌍' : '나 ' + points[0] + '쌍 · 상대 ' + points[1] + '쌍');
+      scoreLine(
+        ui,
+        memo,
+        solo
+          ? '뒤집기 ' + flips + '번 · ' + points[0] + '/' + cards.length / 2 + '쌍'
+          : ui.duo
+            ? seats[0] + ' ' + points[0] + '쌍 · ' + seats[1] + ' ' + points[1] + '쌍'
+            : '나 ' + points[0] + '쌍 · 상대 ' + points[1] + '쌍',
+      );
       if (!ui.ended)
-        ui.status(p ? seats[p] + '의 차례' : picks.length === 1 ? '같은 숫자를 하나 더 찾으세요' : '카드 두 장을 뒤집으세요');
+        ui.status(
+          p && !ui.duo
+            ? seats[p] + '의 차례'
+            : (ui.duo ? seats[p] + ' · ' : '') + (picks.length === 1 ? '같은 숫자를 하나 더 찾으세요' : '카드 두 장을 뒤집으세요'),
+        );
       // The last pair's verdict stays on the table until the next pair is checked.
       add(ui, element('p', 'table-caption last-note memory-note' + (note ? '' : ' is-quiet'), note || (solo ? '적게 뒤집을수록 좋아요' : '같은 숫자 두 장을 찾으세요')));
       const grid = ui.grid(5, 'memory-grid');
@@ -1331,7 +1407,7 @@ register(
                       streak++;
                       ui.sfx('chime', { pitch: Math.min(streak - 1, 5) * 2 });
                       ui.fx(pair.map(cellAt), 'capture', { color: '#ffd25e' });
-                      if (!p) ui.buzz('capture');
+                      if (p === ui.me) ui.buzz('capture');
                     } else {
                       // No pair: two falling notes, then both cards turn back over.
                       streak = 0;
@@ -1389,12 +1465,14 @@ register(
           opening.dealt = false;
           ui.paint();
         }],
-        ['', [[false, '대전'], [true, '혼자']], solo, (v) => {
-          solo = v;
-          remember('memory-solo', v);
-          note = '';
-          ui.paint();
-        }],
+        ...(ui.duo
+          ? []
+          : [['', [[false, '대전'], [true, '혼자']], solo, (v) => {
+              solo = v;
+              remember('memory-solo', v);
+              note = '';
+              ui.paint();
+            }]]),
       ], !started && !p && !ui.ended);
     };
   },
@@ -1460,7 +1538,7 @@ register(
         });
     }
     return () => {
-      scoreLine(ui, memo, '획득　나 ' + won[0] + '장 · 상대 ' + won[1] + '장');
+      scoreLine(ui, memo, ui.duo ? '획득　' + seats[0] + ' ' + won[0] + '장 · ' + seats[1] + ' ' + won[1] + '장' : '획득　나 ' + won[0] + '장 · 상대 ' + won[1] + '장');
       if (!opening.dealt) {
         // The deck is split between the two players.
         opening.dealt = true;
@@ -1474,13 +1552,13 @@ register(
       for (const side of [1, 0]) {
         const lane = element('div', 'war-side ' + (side ? 'theirs' : 'mine'));
         table.append(lane);
-        lane.append(element('b', 'war-name', side ? seats[1] : '나'));
+        lane.append(element('b', 'war-name', seats[side]));
         ui.why(deckPile(lane, h[side].length, seats[side] + ' 남은 더미', '남은 ' + h[side].length), '아래 “두 장 펼치기”를 누르세요.');
         const slot = element('div', 'war-slot');
         lane.append(slot);
         const prize = deckPile(lane, won[side], seats[side] + ' 획득', '획득 ' + won[side]);
         prize.classList.add('won-pile');
-        ui.why(prize, (side ? seats[1] + '이' : '내가') + ' 이겨서 가져온 카드 ' + won[side] + '장이에요.');
+        ui.why(prize, subject(side) + ' 이겨서 가져온 카드 ' + won[side] + '장이에요.');
         if (shown.length) {
           const el = card(ui, slot, shown[side]);
           el.classList.add(tie ? 'tie' : r[side] > r[1 - side] ? 'won' : 'lost');
@@ -1559,14 +1637,24 @@ register(
     // The drawn card turns out useless (no slot for it): two falling notes.
     const deadEnd = () => current !== null && !slotsFor(ui.turn, current).length && ui.sfx('miss', { delay: 0.26, gain: 0.5 });
     return () => {
-      const p = ui.turn;
-      scoreLine(ui, memo, '나 ' + open[0].size + '/10 · 상대 ' + open[1].size + '/10');
+      const p = ui.turn,
+        me = ui.me,
+        own = p === me,
+        // Against the computer my side reads '내 자리'; at one device each side carries its seat.
+        place = (side) => (side || ui.duo ? seats[side] : '내 자리');
+      scoreLine(
+        ui,
+        memo,
+        ui.duo
+          ? seats[0] + ' ' + open[0].size + '/10 · ' + seats[1] + ' ' + open[1].size + '/10'
+          : '나 ' + open[0].size + '/10 · 상대 ' + open[1].size + '/10',
+      );
       const fits = slotsFor(p, current),
         dead = current !== null && !fits.length;
       const slots = {};
       let only = null;
       for (const side of [1, 0]) {
-        const head = element('h2', 'section-label tk-label' + (side === p && !ui.ended ? ' is-turn' : ''), (side ? seats[side] : '내 자리') + ' · ' + open[side].size + '/10');
+        const head = element('h2', 'section-label tk-label' + (side === p && !ui.ended ? ' is-turn' : ''), place(side) + ' · ' + open[side].size + '/10');
         const grid = element('div', 'tiles tk-board ' + (side ? 'theirs' : 'mine'));
         grid.style.setProperty('--cols', 5);
         slots[side] = [head, grid];
@@ -1600,9 +1688,9 @@ register(
           if (playable) {
             ready(el);
             only = fits.length === 1 ? el : null;
-          } else if (side)
-            ui.why(el, '상대의 자리예요.');
-          else if (open[0].has(i)) ui.why(el, '이미 채운 자리예요.');
+          } else if (side !== me)
+            ui.why(el, ui.duo ? seats[side] + '의 자리예요. 지금은 ' + seats[p] + ' 차례예요.' : '상대의 자리예요.');
+          else if (open[me].has(i)) ui.why(el, '이미 채운 자리예요.');
           else
             ui.why(
               el,
@@ -1623,17 +1711,17 @@ register(
         // The round is over: the last drawn card is no longer in anyone's hand.
         const done = open[0].size === 10 ? 0 : open[1].size === 10 ? 1 : -1;
         held.append(element('span', 'empty-slot', '끝'));
-        caption(middle, done < 0 ? '판 끝' : (done ? seats[done] : '내 자리') + ' 10/10 완성', 'last-note');
+        caption(middle, done < 0 ? '판 끝' : place(done) + ' 10/10 완성', 'last-note');
       } else if (current !== null) {
         const el = card(ui, held, current);
         landing(seen, current, el, p);
         el.classList.add(dead ? 'lost' : 'won');
         ui.why(el, dead ? '놓을 자리가 없어요. 버리고 넘기세요.' : '빛나는 자리를 누르세요.');
-        caption(middle, (p ? seats[p] : '내') + ' 손 · ' + face(current) + (dead ? ' · 놓을 곳 없음' : fits.length > 1 ? ' → 아무 빈자리' : ' → ' + (fits[0] + 1) + '번'), 'last-note');
+        caption(middle, (p || ui.duo ? seats[p] : '내') + ' 손 · ' + face(current) + (dead ? ' · 놓을 곳 없음' : fits.length > 1 ? ' → 아무 빈자리' : ' → ' + (fits[0] + 1) + '번'), 'last-note');
       } else {
         landing(seen, null, held);
         held.append(element('span', 'empty-slot', '손'));
-        caption(middle, p ? subject(p) + ' 뽑는 중' : '카드를 뽑아 시작하세요', 'last-note');
+        caption(middle, !own ? subject(p) + ' 뽑는 중' : (ui.duo ? seats[p] + ' · ' : '') + '카드를 뽑아 시작하세요', 'last-note');
       }
       if (discard.length) {
         const el = card(ui, middle, discard.at(-1));
@@ -1663,8 +1751,8 @@ register(
       const bar = actions(ui);
       if (ui.ended) return;
       // The opponent's keys wait in the hidden tray; the bar shows a plain, clearly idle note.
-      const keys = p ? tray(ui) : bar;
-      if (p) bar.append(element('span', 'card-wait', seats[p] + ' 차례 · 기다리는 중'));
+      const keys = own ? bar : tray(ui);
+      if (!own) bar.append(element('span', 'card-wait', seats[p] + ' 차례 · 기다리는 중'));
       if (current === null) {
         ui.button(
           keys,
@@ -1712,7 +1800,7 @@ register(
           },
           'primary',
         );
-      else if (!p && autoPlace && only) {
+      else if (own && autoPlace && only) {
         // Auto place: a single place for the card, so it goes there by itself after a beat.
         caption(bar, '자동으로 놓는 중…', 'hint');
         ui.later(() => only.isConnected && only.click(), 350);
@@ -1772,10 +1860,18 @@ register(
       memo = {},
       opening = {};
     return () => {
-      const p = ui.turn;
+      const p = ui.turn,
+        me = ui.me,
+        own = p === me;
       // Backs left in the ring per suit: counting them is how the risk of a draw is read.
       const left = range(4).map((s) => ring.filter((c) => c !== null && suit(c) === s).length);
-      scoreLine(ui, memo, '벌점　나 ' + pen[0].length + '장 · 상대 ' + pen[1].length + '장');
+      scoreLine(
+        ui,
+        memo,
+        ui.duo
+          ? '벌점　' + seats[0] + ' ' + pen[0].length + '장 · ' + seats[1] + ' ' + pen[1].length + '장'
+          : '벌점　나 ' + pen[0].length + '장 · 상대 ' + pen[1].length + '장',
+      );
       // faceDown: a back taken from the ring is turned over on its way to the pile.
       function put(c, faceDown) {
         const same = pile.length && suit(pile.at(-1)) === suit(c);
@@ -1793,8 +1889,8 @@ register(
           ui.hold(Math.min(600, 150 + pile.length * 45));
         }
         if (same) pen[p].push(...pile.splice(0));
-        if (!p) tip = false;
-        if (same && !p && !setting('pig-tip', false)) {
+        if (own) tip = false;
+        if (same && own && !setting('pig-tip', false)) {
           tip = true;
           remember('pig-tip', true);
         }
@@ -1814,7 +1910,7 @@ register(
       }
       if (pile.length) {
         const el = card(ui, pileBox, pile.at(-1));
-        landing(seen, pile.length + ':' + pile.at(-1), el, lastBy);
+        landing(seen, pile.length + ':' + pile.at(-1), el, lastBy === me ? 0 : 1);
         ui.why(el, '고리에서 뒷면 카드를 한 장 고르세요.');
       } else {
         landing(seen, 0, pileBox);
@@ -1834,7 +1930,7 @@ register(
       if (lastNote) info.append(element('span', 'last-note', lastNote));
       const remaining = range(ring.length).filter(i => ring[i] !== null);
       // The draw key has its own cell in the ring's hole, under the pile (portrait) or at its right.
-      if (!p && !ui.ended && remaining.length) {
+      if (own && !ui.ended && remaining.length) {
         const pick=ui.button(grid,'한 장 뽑기',()=>{
           const index=remaining[random(remaining.length)], value=ring[index];
           ring[index]=null; put(value, true);
@@ -1873,11 +1969,15 @@ register(
       const strip = element('div', 'ring-pen-strip');
       grid.append(strip);
       strip.append(
-        element('span', 'ring-pen-label', !pen[0].length ? '내 벌점 카드 없음' : '내 벌점 카드 ' + pen[0].length + '장' + (ui.ended ? '' : ' · 다시 낼 수 있어요')),
+        element(
+          'span',
+          'ring-pen-label',
+          (ui.duo ? seats[me] + ' 벌점 카드' : '내 벌점 카드') + (!pen[me].length ? ' 없음' : ' ' + pen[me].length + '장' + (ui.ended ? '' : ' · 다시 낼 수 있어요')),
+        ),
       );
       const box = element('div', 'ring-pen');
       strip.append(box);
-      if (p && pen[p].length) {
+      if (!own && pen[p].length) {
         // The AI's options, in its own order with the original weights.
         const ai = tray(ui);
         pen[p].forEach((c, i) =>
@@ -1897,27 +1997,27 @@ register(
         );
       }
       dealIn(ui, opening, grid.querySelectorAll(':scope > .card-back'), 52);
-      if (tip && pen[0].length && !p) {
+      if (tip && pen[me].length && own) {
         strip.append(element('span', 'ring-tip', '팁 · 벌점 카드를 다시 내면 벌점이 줄어요'));
         ui.status('팁 · 벌점 카드를 다시 내면 벌점이 줄어요');
       }
       // The safe card to play back: the suit with the most backs left in the ring.
-      const advised = !p && !ui.ended ? pen[0].filter((c) => !risky(c)).sort((a, b) => left[suit(b)] - left[suit(a)])[0] : undefined;
-      const shown = pen[0].map((c, i) => [c, i]).sort((a, b) => risky(a[0]) - risky(b[0]) || suit(a[0]) - suit(b[0]) || rank(a[0]) - rank(b[0]));
+      const advised = own && !ui.ended ? pen[me].filter((c) => !risky(c)).sort((a, b) => left[suit(b)] - left[suit(a)])[0] : undefined;
+      const shown = pen[me].map((c, i) => [c, i]).sort((a, b) => risky(a[0]) - risky(b[0]) || suit(a[0]) - suit(b[0]) || rank(a[0]) - rank(b[0]));
       for (const [c, i] of shown) {
         const el = card(
           ui,
           box,
           c,
-          p
+          !own
             ? null
             : () => {
-                pen[0].splice(i, 1);
+                pen[me].splice(i, 1);
                 put(c);
               },
           0,
         );
-        if (p || ui.ended) continue;
+        if (!own || ui.ended) continue;
         if (risky(c)) {
           el.classList.add('danger');
           el.setAttribute('aria-label', face(c) + ', 가운데와 같은 무늬');
@@ -1927,12 +2027,13 @@ register(
           el.setAttribute('aria-label', face(c) + ', 추천');
         }
       }
-      waiting(ui, box, p);
-      if (!pen[0].length) box.append(element('span', 'ring-pen-empty', '같은 무늬를 내면 가운데 카드를 모두 받아요'));
+      waiting(ui, box, own ? 0 : p);
+      if (!pen[me].length) box.append(element('span', 'ring-pen-empty', '같은 무늬를 내면 가운데 카드를 모두 받아요'));
       else if (box.scrollWidth > box.clientWidth + 2) {
         strip.classList.add('scrolls');
         strip.firstChild.textContent += ' · 옆으로 밀기';
       }
     };
   },
+  { secret: true },
 );

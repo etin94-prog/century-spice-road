@@ -1,4 +1,4 @@
-// 같은 기기 2인 on 당구·볼링·다트·캐롬·컬링: turned on in the 규칙 dialog, both seats shoot by the
+// 같은 기기 2인 on 골프·당구·볼링·다트·캐롬·컬링: turned on in the 규칙 dialog, both seats shoot by the
 // table's own key, no computer moves in between, and the finished table names the winning seat.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
@@ -27,9 +27,31 @@ const only = (process.env.ONLY || "33,34,38,32,35").split(",").map(Number);
     let shots = 0, result = "";
     const until = Date.now() + Number(process.env.MS || 60000);
     while (Date.now() < until) {
-      const r = await p.evaluate((id) => {
+      const r = await p.evaluate(async (id) => {
         const box = document.querySelector("#result"), status = document.querySelector("#status").textContent, score = document.querySelector("#score").textContent;
         if (box && !box.hidden) return { end: box.textContent };
+        if (id === 31) {
+          // Golf: aim at the flag of the hole on the score line, stop the power needle near 75 %
+          // (the aim mark's carry) and the impact needle on the notch, so the round finishes.
+          const k = [...document.querySelectorAll("#surface .studio-key")].find((e) => e.textContent === "스윙 준비");
+          const quiet = !/멈추면|진행 중/.test(status);
+          if (!k || k.disabled || !quiet) return { ready: false, status, score };
+          const n = +(/(\d) \/ 3홀/.exec(score)?.[1] || 1), [hx, hy] = [[518, 46], [469, 240], [500, 145]][n - 1];
+          const c = document.querySelector("canvas.arena"), q = c.getBoundingClientRect(), turned = c.width < c.height;
+          const bx = turned ? 1.5 * hy : 1.5 * hx, by = turned ? 900 - 1.5 * hx : 1.5 * hy;
+          const x = q.left + ((c.clientLeft + (bx / c.width) * c.clientWidth) * q.width) / c.offsetWidth,
+            y = q.top + ((c.clientTop + (by / c.height) * c.clientHeight) * q.height) / c.offsetHeight;
+          for (const t of ["pointerdown", "pointerup"]) c.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, isPrimary: true, bubbles: true, pointerId: 1 }));
+          k.click();
+          if (k.textContent !== "스윙") return { ready: false, status, score };
+          const gauge = document.querySelector(".pv-swing"), needle = () => +gauge.style.getPropertyValue("--needle"), at = (v) => (v + 0.22) / 1.22;
+          const frame = () => new Promise((f) => requestAnimationFrame(f)), want = at(0.7 + Math.random() * 0.1);
+          for (let i = 0; i < 600 && needle() < want; i++) await frame();
+          k.click();
+          for (let i = 0; i < 600 && needle() > at(0.01) && k.textContent === "임팩트"; i++) await frame();
+          if (k.textContent === "임팩트") k.click();
+          return { ready: true, status, score };
+        }
         const k = [...document.querySelectorAll("#surface .studio-key")].find((e) => /^(샷|굴리기|던지기)$/.test(e.textContent));
         const ready = k && !k.disabled;
         if (ready) {
@@ -54,7 +76,7 @@ const only = (process.env.ONLY || "33,34,38,32,35").split(",").map(Number);
     console.log(id, "shots", shots, [...seats].join("/"), result || "unfinished");
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + "/ww" + id + ".png" });
     assert(seats.size === 2, id + " both seats shot");
-    if ([33, 38].includes(id)) assert(/1P|2P|무승부/.test(result), id + " finished with seat names " + result);
+    if ([31, 33, 38].includes(id)) assert(/1P|2P|무승부/.test(result), id + " finished with seat names " + result);
     assert(!/(^|\s)나\s|상대 승리/.test(result), id + " result " + result);
   }
   assert.deepEqual(errors, []);

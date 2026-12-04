@@ -547,3 +547,10 @@ html[data-table="world"] #cardAudioDialog .card-audio-switch input {
   html[data-table="world"] body:is([data-game="1"], [data-game="3"], [data-game="5"]) .desk #status:not(.is-rejected) { font-size: 15px; }
   html[data-table="world"] body:is([data-game="1"], [data-game="3"], [data-game="5"]) .desk #status::after { content: none; }
 }
+/* 같은 기기 2인 with hidden hands: an opaque curtain over the table while the device changes hands. */
+html[data-table="world"] .desk { position: relative; }
+html[data-table="world"] .duo-curtain { position: absolute; inset: 0; z-index: 40; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; border-radius: inherit; background: radial-gradient(circle at 50% 35%, #2c4a3e, #14231d 70%); color: #f6ead0; }
+html[data-table="world"] .duo-curtain b { font-size: clamp(2.4rem, 12vw, 4rem); line-height: 1; letter-spacing: .04em; color: #ffd98a; }
+html[data-table="world"] .duo-curtain p { margin: 0; max-width: 22em; font-size: 1rem; line-height: 1.5; word-break: keep-all; }
+html[data-table="world"] .duo-curtain .duo-ready { min-height: 52px; min-width: 200px; padding: 0 22px; border: 0; border-radius: 999px; font: inherit; font-weight: 800; font-size: 1.05rem; color: #1d1a12; background: linear-gradient(#ffe39c, #f0b94f); box-shadow: 0 4px 0 #a9792a; cursor: pointer; }
+html[data-table="world"] .duo-curtain .duo-ready:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

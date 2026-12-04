@@ -247,3 +247,6 @@ aside { box-shadow: var(--tt-edge), var(--tt-shadow); }
   .ccDev .ccName { margin-inline: -2px; font-size: 10px; letter-spacing: -.07em; }
   .ccDev .ccName[data-long] > span { transform: scaleX(.9); letter-spacing: inherit; }
 }
+
+/* The way back to the game list is a full thumb-size key on phones. */
+header > a[href^="index.html"] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }

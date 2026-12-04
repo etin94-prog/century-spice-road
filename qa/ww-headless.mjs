@@ -211,6 +211,12 @@ class Element extends Node {
   get lastElementChild() {
     return this.children.at(-1) || null;
   }
+  get lastChild() {
+    return this.children.at(-1) || null;
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
   get childElementCount() {
     return this.children.length;
   }
@@ -457,6 +463,8 @@ Object.assign(globalThis, {
   getComputedStyle: () => new Proxy({}, { get: (_, k) => (k === 'position' ? 'static' : k === 'fontSize' ? '16px' : '0') }),
 });
 globalThis.window = globalThis;
+// cards.js draws the printed card faces in the page; here a card is only its name.
+globalThis.card ??= (c) => String(c);
 const core = await import('../dist/ww-core.js');
 const files = [['boards', [1, 2, 3, 4, 5, 7, 10, 15]], ['paths', [6, 8, 9, 11, 12]], ['races', [13, 14]], ['chess', [16]], ['kings', [17, 18]], ['east', [19]], ['cards', [21, 24, 25, 26, 27, 28, 29, 30]], ['puzzles', [47, 48, 49, 50, 51]]];
 export { core, storage, root };

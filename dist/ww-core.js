@@ -24,7 +24,8 @@
    Hint (힌트 key in the dock)
      ui.hint(fn) registers; fn() -> Element | Element[] | selector | { el, message } | null.
        The elements get .ww-hint and a short glow; message (or a default) shows in #status.
-     ui.hint() shows the hint now.
+     ui.hint() shows the hint now. While fn runs on 어려움 or 지옥, ui.level reads 'normal': the
+       advice is a medium player's, so following every hint does not match the AI it plays.
    Resume after reload
      ui.save(fn) registers fn() -> JSON-safe state; it is written after each paint on the
        player's turn once a move was made (ui.save() writes now). Cleared by finish and new games.
@@ -35,6 +36,9 @@
        starts a new game. Games in duoGames also get 상대: AI / 같은 기기 2인.
      ui.duo -> true when the second seat is a person at this device: both turns take taps, no AI
        is asked, no stats are counted. ui.mine -> true when the seat to move is played by taps.
+     ui.me -> the seat whose own cards this paint shows: the seat to move in a duo game, else 0.
+     Hidden-hand games register with feel.secret: in a duo game a curtain then covers the table
+     whenever the turn passes to the other person, until that person taps 준비됐어요.
    ui.inProgress -> true while a started game is unfinished. */
 export const games = new Map();
 // feel (optional) names the game's default sounds: { move, select, deselect } for the tables
@@ -154,7 +158,11 @@ export function writeOption(key, value) {
 }
 // 같은 기기 2인: the two-seat board games where the second seat can be a person at the same
 // device instead of the computer. The table then takes taps on both turns and asks no AI.
-export const duoGames = new Set([1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 32, 33, 34, 35, 38]);
+export const duoGames = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 38]);
+// Games that join duoGames once their module paints from ui.me (see addDuo).
+export function addDuo(...ids) {
+  for (const id of ids) duoGames.add(id);
+}
 export const getDuo = (id) => duoGames.has(id) && readOption('duo:' + id, false, [true, false]);
 export function setDuo(id, on) {
   if (duoGames.has(id)) writeOption('duo:' + id, !!on);
@@ -317,7 +325,10 @@ export function runTable(def, signal) {
     saveKey = 'ww-save-v1:' + id,
     // 같은 기기 2인: both seats are people, so every turn takes taps and no AI is asked.
     duo = getDuo(id),
-    here = () => turn === 0 || duo;
+    here = () => turn === 0 || duo,
+    secret = !!def.feel?.secret;
+  // The seat whose eyes are on the screen in a hidden-hand duo game (see curtain()).
+  let viewer = -1;
   seats[0] = duo ? '1P' : '나';
   seats[1] = duo ? '2P' : 'AI 1';
   let chooser = def.feel?.choose || null,
@@ -331,6 +342,7 @@ export function runTable(def, signal) {
     undoHook = null,
     held = null,
     hintHook = null,
+    hinting = false,
     saveHook = null,
     noticeTimer = 0;
   const stack = [];
@@ -459,9 +471,12 @@ export function runTable(def, signal) {
     if (!here()) return reject(seats[turn] + '의 차례예요. 잠시 기다려 주세요.', hintKey), false;
     let found = null;
     try {
+      hinting = true;
       found = hintHook();
     } catch (e) {
       console.error(e);
+    } finally {
+      hinting = false;
     }
     let message = '';
     if (found && typeof found === 'object' && !(found instanceof Element) && !Array.isArray(found) && !(found instanceof NodeList)) {
@@ -480,6 +495,34 @@ export function runTable(def, signal) {
     fx(list, 'pop');
     notice(message || '반짝이는 곳을 눌러 보세요');
     return true;
+  }
+  // 같은 기기 2인 with hidden hands: when the turn passes to the other person, the table hides
+  // behind a curtain until that person, holding the device, taps the key.
+  function curtain() {
+    const old = document.querySelector('.duo-curtain');
+    if (!duo || !secret || ended || turn === viewer || signal.aborted) {
+      old?.remove();
+      board.inert = false;
+      return;
+    }
+    if (old) return;
+    const cover = element('div', 'duo-curtain');
+    cover.setAttribute('role', 'dialog');
+    cover.setAttribute('aria-label', seats[turn] + ' 차례');
+    const go = element('button', 'duo-ready', seats[turn] + ' 준비됐어요');
+    go.type = 'button';
+    cover.append(element('b', '', seats[turn]), element('p', '', '손패를 가리고 있어요. 기기를 ' + seats[turn] + '에게 넘겨 주세요.'), go);
+    go.onclick = () => {
+      viewer = turn;
+      cover.remove();
+      board.inert = false;
+      sfx('turn');
+      ui.paint(turn);
+    };
+    board.inert = true;
+    (board.closest('.desk') || board.parentElement).append(cover);
+    setStatus(seats[turn] + '에게 기기를 넘겨 주세요');
+    queueMicrotask(() => go.focus?.({ preventScroll: true }));
   }
   function refreshKeys() {
     if (signal.aborted) return;
@@ -822,6 +865,7 @@ export function runTable(def, signal) {
       draw();
       markBoard();
       wrapBoard(left, top);
+      curtain();
       board.setAttribute('aria-busy', String(!here() && !ended));
       if (turn && !duo && !ended && (options.length || asks)) {
         const list = options,
@@ -849,6 +893,8 @@ export function runTable(def, signal) {
     // colours the result; without it the result is a neutral 판 종료.
     finish(message, outcome) {
       ended = true;
+      document.querySelector('.duo-curtain')?.remove();
+      board.inert = false;
       turn = 0;
       generation++;
       clearTimeout(pending);
@@ -877,7 +923,7 @@ export function runTable(def, signal) {
       ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
     },
     get level() {
-      return level;
+      return hinting && (level === 'hard' || level === 'hell') ? 'normal' : level;
     },
     // True when the second seat is a person at this device (같은 기기 2인).
     get duo() {
@@ -886,6 +932,10 @@ export function runTable(def, signal) {
     // True when the seat to move is played by a tap: my turn, or either turn of a duo game.
     get mine() {
       return here();
+    },
+    // The seat whose own cards are drawn face up: the seat to move when two people share the device.
+    get me() {
+      return duo ? turn : 0;
     },
     get inProgress() {
       return !ended && (moves > 0 || touched || resumed);
