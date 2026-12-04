@@ -42,12 +42,18 @@ const server = createServer((req, res) => {
       await p.goto(base + "index.html#salon");
       const links = p.locator("#salon nav a");
       await links.first().waitFor();
-      assert.equal(await links.count(), 20);
+      assert.equal(await links.count(), 40);
       const routes = await links.evaluateAll((nodes) =>
         nodes.map((n) => n.href),
       );
       for (const url of routes) {
         await p.goto(url);
+        if (new URL(url).pathname.endsWith("/vegas.html")) {
+          await p.locator("#setupTop").waitFor();
+          await p.locator("#guide").tap();
+          assert(await p.locator("dialog[open]").count());
+          continue;
+        }
         await p.locator("#gameName").waitFor();
         await p.waitForFunction(
           () =>
@@ -62,7 +68,7 @@ const server = createServer((req, res) => {
         await p.locator("#cardAudioDialog form button").tap();
         await p.locator("#restart").tap();
         await p.locator("#confirm").tap();
-        const button = p.locator("#actions .move,#board button.piece").first();
+        const button = p.locator("#actions .move,#board button.piece:not([data-pick])").first();
         await button.waitFor();
         await button.tap();
         await p.waitForFunction(() => document.querySelector("#record li"));
