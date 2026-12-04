@@ -69,6 +69,15 @@ function move(s, match) {
   assert.deepEqual(s.values, [3, 0], "third secured column wins");
 }
 {
+  const s = state("stop", 2);
+  risk.stop(s);
+  s.closed = { 2: 0, 3: 0 };
+  s.temp = { 11: 5, 12: 3 };
+  move(s, (m) => m.label === "캠프 확보");
+  assert(s.done, "securing the third and fourth columns together wins");
+  assert.deepEqual(s.values, [4, 0]);
+}
+{
   const s = state("santorini", 2);
   tiles.santorini(s);
   s.work = [

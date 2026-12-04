@@ -118,7 +118,7 @@ function stop(s) {
             if (n === height(+x)) s.closed[x] = s.p;
           }
           s.temp = {};
-          if (Object.values(s.closed).filter((p) => p === s.p).length === 3)
+          if (Object.values(s.closed).filter((p) => p === s.p).length >= 3)
             finish(
               s,
               seats(
