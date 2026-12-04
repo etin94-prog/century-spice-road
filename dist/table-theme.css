@@ -1,0 +1,85 @@
+[data-board-theme] {
+  --stock-light: #e4b675;
+  --stock-dark: #65402b;
+  --felt-light: #23544b;
+  --felt-dark: #102c26;
+}
+[data-board-theme="arcane"] {
+  --stock-light: #cdb6f7;
+  --stock-dark: #433273;
+  --felt-light: #352d62;
+  --felt-dark: #17132e;
+}
+[data-board-theme="woodland"] {
+  --stock-light: #f4c6be;
+  --stock-dark: #794a45;
+  --felt-light: #496f5d;
+  --felt-dark: #213f39;
+}
+[data-board-theme="occult"] {
+  --stock-light: #8de2db;
+  --stock-dark: #254c69;
+  --felt-light: #224760;
+  --felt-dark: #111d36;
+}
+[data-board-theme="ember"] {
+  --stock-light: #f7ae82;
+  --stock-dark: #763d35;
+  --felt-light: #662b2d;
+  --felt-dark: #291519;
+}
+[data-board-theme] body,
+[data-board-theme] body.exp {
+  background: radial-gradient(ellipse at 48% 12%, color-mix(in srgb,var(--felt-light) 77%,transparent),var(--felt-dark) 91%),var(--table-scene) center/cover fixed;
+}
+[data-board-theme] :is(.mast,body > header,#seats > button,.marketmat) {
+  background-color:var(--felt-dark);
+  border-color:color-mix(in srgb,var(--stock-light) 62%,var(--felt-dark));
+}
+[data-board-theme] :is(.cube,.coin,#bank .gem) {
+  box-shadow:inset 0 1px 2px #fff9,inset 0 -3px 2px #20161680,0 2px 0 var(--stock-dark),0 3px 4px #000b;
+}
+[data-table="splendor"][data-board-theme] :is(#market .card, .sFront .card, .guildPatron) {
+  border-color:var(--stock-light);
+  box-shadow:inset 0 0 0 1px #fff8,0 2px 0 var(--stock-dark),0 4px 6px #0009;
+}
+[data-table="splendor"][data-board-theme] #market .deck:not(.empty) {
+  background:linear-gradient(#15151565,#151515b5),var(--stock-art) center/cover;
+  box-shadow:inset 0 0 0 2px var(--stock-light),0 3px 0 var(--stock-dark),0 6px 5px #0008;
+}
+[data-table="splendor"][data-board-theme] .reservedPile i {
+  background:linear-gradient(#12121250,#12121290),var(--stock-art) center/cover;
+}
+[data-table="catan"] .ccArt img {width:100%;height:100%;object-fit:cover;display:block}
+[data-table="catan"] .ccArt img.ccPic {filter:saturate(1.1)}
+[data-table="catan"] .ccDev .ccEmblem {position:absolute;bottom:4%;right:4%;width:38%;height:38%;filter:drop-shadow(0 2px 2px #000)}
+[data-table="catan"] .ccArt {position:relative}
+[data-table="catan"] .ccFace {box-shadow:0 2px 0 var(--stock-dark),0 4px 5px #032124a0}
+[data-table="expedition"][data-board-theme] .site:not(.covered) {
+  background:linear-gradient(180deg,#1116,#111b),var(--tile-art,var(--table-scene)) center/cover;
+  color:#fff5dc;
+  border-color:var(--stock-light);
+  box-shadow:0 2px 0 var(--stock-dark),0 3px 4px #0008;
+  text-shadow:0 1px 2px #000;
+}
+[data-table="expedition"][data-board-theme] .vpCard {
+  background:linear-gradient(#18212670,#182126b0),var(--stock-art) center/cover;
+  color:#fff8de;
+}
+[data-table="expedition"][data-board-theme] #atlas {
+  box-shadow:inset 0 0 0 2px #17272775,0 3px 0 var(--stock-dark);
+}
+.tableThemes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;border:0;margin:0 0 12px;padding:0;color:#fff0ca}
+.tableThemes legend{font-size:13px;margin-bottom:5px}
+.tableThemes label{position:relative;display:flex;align-items:end;justify-content:center;text-align:center;min-height:60px;padding:5px;background:linear-gradient(transparent,#091414ee),var(--sample) center/cover;border:1px solid #af9869;border-radius:8px;font-size:12px;line-height:1.25;cursor:pointer}
+.tableThemes label:has(:checked){box-shadow:inset 0 0 0 2px #fff0b5,0 0 6px #e9b464}
+.tableThemes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.tableThemes label:focus-within{outline:2px solid #fff2b2;outline-offset:2px}
+@media(max-width:440px){.tableThemes label{min-height:48px;font-size:10px;padding:3px}}
+
+/* Glazed and lacquered stock use the same game symbols and touch zones. */
+[data-board-theme="woodland"] :is(.cube,.coin) { border:1px solid #ffe3c6; border-radius:40%; }
+[data-board-theme="arcane"] :is(.cube,.coin,#bank .gem) { outline:1px solid #e1cdff88; }
+[data-board-theme="occult"] :is(.cube,.coin,#bank .gem) { outline:1px solid #7df2da88; }
+[data-board-theme="ember"] :is(.cube,.coin,#bank .gem) { outline:1px solid #ffbe7c88; }
+[data-table="catan"][data-board-theme]:not([data-board-theme="original"]) .rel-roof { fill:var(--stock-dark); stroke:var(--stock-light); }

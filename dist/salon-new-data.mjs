@@ -1,0 +1,52 @@
+// Shared catalog for the shelf and the original tables.
+export const newTables = [
+  ["tidal-garden","조수 정원","Tidal Garden","물길을 따라 같은 토양을 연결해 서식지를 키우세요.","island",2,"tiles","groups"],
+  ["lantern-blocks","등롱 골목","Lantern Blocks","다른 색 등롱을 한 줄에 모아 거리를 밝히세요.","settlement",2,"tiles","rainbow"],
+  ["ceramic-echo","메아리 도예","Ceramic Echo","격자의 거울 위치에 같은 유약을 맞추세요.","produce",2,"tiles","mirror"],
+  ["coral-terraces","산호 계단","Coral Terraces","옆 칸의 산호 높이를 한 단계씩 이으세요.","harbour",2,"tiles","steps"],
+  ["copper-lines","구리 철도","Copper Lines","갈림길을 잇고 긴 철도망을 만드세요.","settlement",2,"routes","network"],
+  ["postal-loop","달빛 우편국","Postal Loop","배달선을 이어 닫힌 순환로를 완성하세요.","harbour",2,"routes","loops"],
+  ["glacier-link","빙하 관측소","Glacier Link","산등성이 너머의 관측소 쌍을 연결하세요.","fort",2,"routes","stations"],
+  ["tidal-bridges","밀물 다리","Tidal Bridges","조수가 바뀌기 전에 비싼 나루를 점유하세요.","island",2,"routes","tolls"],
+  ["herb-consortium","약초 상회","Herb Consortium","재료를 바꾸고 다른 계열의 주문을 골고루 이행하세요.","produce",3,"market","diversity"],
+  ["clockwork-bazaar","태엽 시장","Clockwork Bazaar","투자할 부품 계열을 정해 장기 납품 계약을 따세요.","trade",3,"market","specialty"],
+  ["cloud-kitchen","구름 주방","Cloud Kitchen","차례마다 바뀌는 특선 주문을 노리세요.","order",3,"market","daily"],
+  ["paper-embassy","종이 대사관","Paper Embassy","납품으로 명성을 얻고 비축량을 보너스로 바꾸세요.","upgrade",3,"market","stock"],
+  ["comet-vault","혜성 금고","Comet Vault","위험 주사위를 피하며 정확한 목표치에 착륙하세요.","fort",2,"dice","exact"],
+  ["tea-train","찻잎 열차","Tea Train","다른 눈을 골고루 모아 향을 블렌딩하세요.","trade",2,"dice","variety"],
+  ["wind-pearl","바람 진주","Wind Pearl","높은 파도를 버티며 연속 성공 보너스를 얻으세요.","harbour",2,"dice","chain"],
+  ["volcano-post","화산 우체국","Volcano Post","낮은 눈의 안전 보너스와 높은 눈의 보상을 저울질하세요.","island",2,"dice","safe"],
+  ["museum-auction","자정 경매","Midnight Auction","비공개로 입찰하고 골동품의 색과 잔돈을 챙기세요.","order",3,"contest","auction"],
+  ["signal-court","신호의 궁정","Signal Court","상대의 입찰을 읽고 두 번째로 높은 신호를 보내세요.","fort",3,"contest","second"],
+  ["monsoon-regatta","계절풍 레가타","Monsoon Regatta","라운드마다 달라지는 목표에 맞춰 항해력을 제출하세요.","harbour",3,"contest","forecast"],
+];
+
+const procedures = {
+  tiles: "공용 타일의 색을 선택한 뒤 내 4×4 판의 빈 자리를 누르세요. 10라운드 뒤 합계가 가장 높은 사람이 이깁니다.",
+  routes: "공용 지도에서 비어 있는 연결선 하나를 차지하세요. 6라운드 뒤 네트워크를 채점합니다.",
+  market: "한 차례에 재료 2개 수집, 2대1 교환, 주문 납품 중 하나를 하세요. 10라운드 뒤 합계를 비교합니다.",
+  dice: "굴린 두 눈 중 하나를 골라 누적하거나 현재 점수를 확보하세요. 쌓아둔 눈이 있을 때 같은 두 눈이 나오면 그 차례는 0점입니다. 다섯 번째 눈을 고르면 자동으로 확보합니다. 5라운드로 진행합니다.",
+  contest: "숫자를 한 번씩 제출하세요. 마지막 제출 뒤 모든 숫자를 공개합니다. 해당 조건에서 동률이면 보상은 넘어갑니다. 6라운드로 진행합니다.",
+};
+const points = {
+  groups:"같은 토양이 상하좌우로 닿으면 연결 한 곳당 2점입니다.",
+  rainbow:"중복 없는 가로·세로 줄은 타일이 두 장부터 점수를 내며, 타일 수 ×2에서 2를 뺍니다.",
+  mirror:"가로로 거울처럼 마주 보는 칸에 같은 색이 들어가면 한 쌍당 4점입니다.",
+  steps:"상하좌우에서 높이 차가 1인 연결은 한 곳당 2점입니다.",
+  network:"내 구간마다 1점, 가장 큰 연결망의 구간마다 2점을 추가합니다.",
+  loops:"내 구간마다 1점, 독립적인 순환로 하나마다 6점을 추가합니다.",
+  stations:"내 구간마다 1점입니다. A1–D4, D1–A4, B2–C3, C2–B3를 내 길로 각각 연결하면 5점씩 추가합니다.",
+  tolls:"선점한 구간에 표시된 통행료 점수를 합합니다.",
+  diversity:"납품 점수에 서로 다른 주문 계열마다 2점을 더합니다.",
+  specialty:"납품 점수에 가장 많이 납품한 한 계열의 건수 제곱을 더합니다.",
+  daily:"현재 라운드의 특선 주문을 납품하면 4점을 더 받습니다.",
+  stock:"납품 점수에 네 재료 중 가장 적게 남긴 재료 수 ×3점을 더합니다.",
+  exact:"합 12를 확보하면 21점입니다. 12를 넘으면 14에서 합을 뺀 값(최소 0점)만 얻습니다.",
+  variety:"선택한 눈의 합에 서로 다른 눈의 종류 수를 제곱해 더합니다.",
+  chain:"선택한 눈의 합에 눈 개수 × (눈 개수−1)을 더합니다.",
+  safe:"선택한 눈의 합에 3 이하 눈마다 3점을 더합니다.",
+  auction:"최고 숫자의 한 명이 제출한 금액으로 보상을 삽니다. 남은 금액 두 개당 1점, 보상 색 종류마다 1점입니다.",
+  second:"두 번째로 높은 서로 다른 숫자를 제출한 한 명이 보상을 가져갑니다.",
+  forecast:"이번 풍향 숫자와 차이가 가장 작은 한 명이 보상을 가져갑니다.",
+};
+export const tableGuides = Object.fromEntries(newTables.map(([id,,,,,,format,goal]) => [id, procedures[format] + " " + points[goal]]));

@@ -289,3 +289,136 @@ body[data-game="quarto"] .pawnModel[data-shape="원"] {
   body:is([data-material="cards"],[data-material="dice"],[data-material="mountain"],[data-material="ruin"])
     #board:has(+ #actions:empty) { grid-column: 1; display: block; }
 }
+
+
+/* The new tables render physical pieces inside the original accessible touch targets. */
+[data-original-format] #board [data-key] .piece[data-part],
+[data-original-format] .tableFlight{
+  --pieceTone:#4d8791;
+  display:grid;place-items:stretch;position:relative;padding:0;min-width:0;min-height:44px;
+  box-shadow:none;background:transparent;border:0;text-shadow:none;overflow:visible;
+}
+[data-original-format] :is(.piece,.tableFlight).t1{--pieceTone:#b78237}
+[data-original-format] :is(.piece,.tableFlight).t2{--pieceTone:#a9535d}
+[data-original-format] :is(.piece,.tableFlight).t3{--pieceTone:#5a926d}
+[data-original-format] :is(.piece,.tableFlight).t4{--pieceTone:#658188}
+[data-original-format] .piece .model{
+  position:relative;display:grid;place-items:center;min-width:0;min-height:0;
+  border-radius:7px;font-size:clamp(12px,2.9vw,23px);line-height:1;
+}
+[data-original-format] #board button[data-part]:focus-visible{
+  outline:2px solid #fff3b7;outline-offset:1px;
+}
+[data-original-format] .tableFlight{
+  position:fixed;z-index:80;pointer-events:none;min-height:0;min-width:0;
+  will-change:transform,opacity;
+}
+[data-original-format] #board .boardgroup:has([data-part]){
+  padding:7px;background:linear-gradient(145deg,#172b32f0,#111924f2);
+  box-shadow:inset 0 1px 0 #eddfbc66,0 3px 0 #111921,0 6px 9px #0006;
+}
+[data-original-format="tiles"] #board [data-key^="plot"] .grid{
+  max-width:305px;margin:auto;gap:4px;border:1px solid #d7ae6a;box-shadow:0 4px 0 #241c17,inset 0 0 0 3px #452b1d;
+  background:linear-gradient(150deg,#644a36,#252b28),var(--table-art);
+}
+[data-part="well"] .model{
+  font-size:11px;color:#edddba;
+  border:1px dashed #cabd8c77;
+  background:linear-gradient(155deg,#0006,#fff1);
+  box-shadow:inset 1px 2px 4px #000a;
+}
+[data-part="glaze"] .model{
+  color:#fff6e0;text-shadow:0 2px 2px #182323;
+  border:2px solid color-mix(in srgb,var(--pieceTone) 48%,#fff4c5);
+  background:
+    linear-gradient(153deg,#fff6 0,transparent 37%,#05303e77 77%,#150e184d),
+    repeating-conic-gradient(from 45deg,transparent 0 20%,#fff3 21% 23%,transparent 25% 52%),
+    var(--pieceTone);
+  box-shadow:inset 1px 1px 0 #fff8,inset -1px -3px 0 #2025356b,0 3px 0 #252026,0 5px 5px #0008;
+}
+[data-game="lantern-blocks"] [data-part="glaze"] .model{border-radius:26% 26% 18% 18%;background:repeating-linear-gradient(90deg,#fff2 0 2px,transparent 3px 8px),radial-gradient(circle,#fff6,transparent 67%),var(--pieceTone)}
+[data-game="ceramic-echo"] [data-part="glaze"] .model{background:repeating-conic-gradient(#fff3 0 12deg,transparent 14deg 45deg),var(--pieceTone)}
+[data-game="coral-terraces"] [data-part="glaze"] .model{background:repeating-radial-gradient(ellipse at 38% 36%,#fff4 0 2px,transparent 4px 8px),var(--pieceTone)}
+[data-original-format] #board [data-pick][aria-pressed="true"] .model{
+  outline:2px solid #ffe8a2;outline-offset:2px;transform:translateY(-2px);
+}
+[data-original-format="tiles"] #board [data-key="offers"] .row{gap:7px;padding:5px 3px}
+[data-original-format="tiles"] #board [data-key="offers"] .piece{width:46px;flex:none}
+[data-original-format="routes"] .lineMap{
+  display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));grid-auto-rows:44px;
+  padding:4px;gap:0;overflow:auto;
+  background:linear-gradient(155deg,#09172299,#1c202c8c),var(--table-art) center/cover;
+  box-shadow:inset 0 0 0 2px #d0ae6b80,inset 0 0 18px #000;
+  border-radius:9px;
+}
+.lineMap [data-part="station"] .model{
+  place-self:center;width:30px;height:30px;font:800 11px/1 system-ui;
+  border-radius:50%;color:#242731;border:2px solid #f4d9a5;
+  background:radial-gradient(circle at 30% 25%,#fff5d4,#ba8f55 72%);
+  box-shadow:0 3px 0 #453126,0 4px 5px #000a;
+}
+.lineMap [data-part="rail"] .model{
+  align-self:center;justify-self:center;width:calc(100% + 11px);height:15px;
+  border:1px solid #e5ccc392;font:800 10px/1 system-ui;color:#fff6df;
+  background:repeating-linear-gradient(90deg,#35271d3d 0 3px,transparent 4px 7px),var(--pieceTone);
+  box-shadow:inset 0 1px 0 #ffffb275,inset 0 -3px 0 #291f17a8,0 3px 4px #070810b3;
+}
+.lineMap [data-part="rail"][data-axis="vertical"] .model{
+  width:15px;height:calc(100% + 10px);
+  background:repeating-linear-gradient(0deg,#35271d3d 0 3px,transparent 4px 7px),var(--pieceTone);
+}
+.lineMap [data-part="rail"][data-owner="-1"] .model{
+  background:#16252bc7;border:1px dashed #ecd4a7b8;box-shadow:inset 0 2px 3px #000a;
+}
+[data-original-format] [data-part="goods"] .model,
+[data-original-format] [data-part="die"] .model{
+  place-self:center;width:38px;height:36px;
+  color:#fff9e7;background:radial-gradient(circle at 35% 17%,#fff9,transparent 56%),var(--pieceTone);
+  text-shadow:0 2px 2px #000;
+  border:1px solid #fff1c3;
+  box-shadow:inset 0 -4px 1px #33212172,0 3px 0 #503929,0 5px 4px #140f09aa;
+}
+[data-part="goods"] .model{border-radius:43%}
+[data-part="goods"] .modelCount{
+  position:absolute;right:-5px;bottom:1px;border-radius:40%;padding:3px 4px;
+  background:#192e31;color:#fff2d3;border:1px solid #e3c88c;font:800 11px/1 system-ui;
+}
+[data-original-format] [data-part="die"] .model{
+  grid-template:repeat(3,1fr)/repeat(3,1fr);padding:4px;border-radius:7px;
+  background:linear-gradient(149deg,#fff7e4,#d2af7e);border-color:#fff6d6;
+}
+[data-part="die"] .model i{
+  width:5px;height:5px;border-radius:50%;background:#3a2730;box-shadow:inset 1px 1px #18151a,0 1px #fff8;
+}
+[data-original-format] #board [data-pips][data-part="die"]::before,
+[data-original-format] #board [data-pips][data-part="die"]::after{display:none}
+[data-part="contract"] .model{
+  min-width:60px;min-height:49px;align-items:end;padding:4px;
+  color:#fff8df;border:1px solid #d9bb7b;background:linear-gradient(180deg,transparent 26%,#14111ddc 100%),var(--table-art) center var(--crop)/cover;
+  box-shadow:inset 0 0 0 1px #ffe6b166,0 3px 0 #63442d,0 5px 7px #0008;
+}
+[data-part="contract"] .model b{font:700 12px/1.15 system-ui;text-shadow:0 1px 3px #000}
+[data-part="card-back"] .model,[data-part="card-face"] .model{
+  margin:auto;width:35px;height:46px;border:2px solid #e4bc72;
+  color:#ffdfa4;background:repeating-conic-gradient(#709a9b80 0 12.5%,transparent 0 25%) 50%/9px 9px,#293741;
+  box-shadow:inset 0 0 0 1px #172931,0 3px 0 #59402c,0 5px 5px #0008;
+}
+[data-part="card-face"] .model{
+  background:linear-gradient(152deg,#fff5d8,#d7b77c);color:#3a2c35;font-family:Georgia,serif;font-weight:900;
+}
+[data-original-format="contest"] #board [data-key="bids"] .row,
+[data-original-format="contest"] #board [data-key="reveal"] .row{gap:6px}
+[data-original-format="contest"] #board :is([data-key="bids"],[data-key="reveal"]) .piece{flex:1}
+@media (orientation:landscape) and (min-width:650px) and (max-height:580px){
+  body:is([data-original-format="tiles"],[data-original-format="routes"]) #board{grid-column:1/-1}
+  body[data-original-format][data-observing="true"]:is([data-original-format="market"],[data-original-format="dice"],[data-original-format="contest"]) #board{
+    grid-column:1;
+  }
+}
+[data-original-format] #board button[data-part][data-salon-pressed] .model{
+  filter:brightness(1.11);
+  translate:0 2px;
+}
+@media(prefers-reduced-motion:reduce){
+  [data-original-format] #board button[data-part][data-salon-pressed] .model{translate:none}
+}

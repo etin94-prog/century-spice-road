@@ -1,3 +1,4 @@
+import { newTables } from "./salon-new-data.mjs";
 // Hands-on lessons for the salon games. Each step is a real position of the real engine:
 //   put(s)  sets the position (left out, the step goes on from the last move)
 //   say     what to do, want  the move(s) it asks for, matched on "group|label"
@@ -693,3 +694,27 @@ export const lessons = {
   ],
 };
 export const seatsFor = { six: 4, sale: 3, thanks: 3, coloretto: 3, society: 3, lama: 3, inca: 4 };
+
+const practice = {
+  tiles: [
+    { say:"공용 타일을 고르고 내 판 왼쪽 위 A1에 놓으세요.", want:/\|A1$/, yes:"고른 타일이 내 판에 놓였습니다.", no:"내 판 왼쪽 위 A1을 누르세요." },
+    { say:"이번에는 A1 아래 A2에 놓으세요.", want:/\|A2$/, yes:"옆 칸을 활용해 게임마다 다른 점수 조건을 만들 수 있습니다.", no:"A1 바로 아래의 A2를 누르세요." },
+  ],
+  routes: [
+    { say:"A1–B1 구간을 차지하세요.", want:/\|A1–B1(?: · .*점)?$/, yes:"이 구간은 이제 내 것입니다.", no:"지도에서 A1–B1을 찾으세요." },
+    { say:"이어서 B1–C1을 차지하세요.", want:/\|B1–C1(?: · .*점)?$/, yes:"두 구간이 B1에서 이어졌습니다.", no:"B1을 공유하는 B1–C1을 차지하세요." },
+  ],
+  market: [
+    { say:"수집에서 ◆ 재료 두 개를 가져오세요.", want:/^수집\|◆ /, yes:"수집으로 재료가 두 개 늘었습니다.", no:"수집에서 ◆ 재료를 고르세요." },
+    { say:"◆가 들어가는 첫 주문을 납품하세요.", want:/^납품\|◆ /, yes:"주문의 재료를 내고 점수를 얻었습니다.", no:"납품에서 ◆ 주문을 고르세요." },
+  ],
+  dice: [
+    { put(s) { s.roll = [2, 5]; s.chosen = []; }, say:"두 눈 가운데 5를 선택하세요.", want:/\|5 선택$/, yes:"5가 이번 차례의 누적에 등록됐습니다.", no:"5 선택을 누르세요." },
+    { say:"누적 점수를 확보하세요.", want:/^확보\|/, yes:"이 점수는 이제 사라지지 않습니다.", no:"한 번 더 굴리기 전에 확보 버튼을 누르세요." },
+  ],
+  contest: [
+    { say:"3을 제출해 보세요.", want:/\|3 제출$/, yes:"다른 참가자가 제출할 때까지 화면에서는 숫자가 가려집니다.", no:"3 제출을 고르세요." },
+    { put(s) { s.bids.fill(null); }, say:"다음 예제에서는 5를 제출하세요.", want:/\|5 제출$/, yes:"마지막 숫자가 들어오면 한꺼번에 공개하여 보상의 주인을 정합니다.", no:"5 제출을 고르세요." },
+  ],
+};
+for (const [id,,,,,,format] of newTables) lessons[id] = practice[format];

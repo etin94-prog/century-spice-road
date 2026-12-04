@@ -3,6 +3,12 @@ const wood = new Set(["quarto", "quixo", "gobble"]);
 const dice = new Set(["stop", "worms"]);
 
 export function feedback(id, move = {}) {
+  const motion = move.motion?.type;
+  if (motion === "roll") return ["roll","clack",.29,"heavy"];
+  if (motion === "glaze" || motion === "rail") return ["slide",motion === "rail" ? "knock" : "stone",.27,"commit"];
+  if (motion === "goods" || motion === "bank") return ["chip","chipStack",.25,"commit"];
+  if (motion === "die") return ["clack",null,0,"commit"];
+  if (motion === "contract" || motion === "card-back" || motion === "reveal") return ["deal",motion === "reveal" ? "land" : "thock",.26,"commit"];
   const label = move.label ?? "";
   const group = move.group ?? "";
   if (dice.has(id) && /굴리기/.test(label)) return ["roll", "clack", .24, "heavy"];
@@ -83,8 +89,88 @@ const tumbling = [
 export function tableMotion(board, status) {
   let pending;
   const flights = new Set();
+  const find = key => key && document.querySelector('[data-piece-key="' + key + '"]');
+  const inView = node => node && visible(node, node.closest("#board") || document.documentElement);
+  function track(animation, end = () => {}) {
+    flights.add(animation);
+    const done = () => { flights.delete(animation); end(); };
+    animation.finished.then(done, done);
+  }
+  function originalSnapshot(source, motion) {
+    const node = find(motion.from) || source;
+    const boardTurn = find("seat-" + motion.seat);
+    const selected = inView(node) ? node : inView(boardTurn) ? boardTurn : null;
+    return { motion, origin:selected?.getBoundingClientRect(), piece:inView(node) && node.dataset.part ? node : null };
+  }
+  function originalSettle({ motion, origin, piece }) {
+    if (motion.type === "roll") {
+      motion.targets.forEach((key,i) => {
+        const die=find(key);
+        if (inView(die)) track(die.animate([
+          {transform:"translate(0,-17px) rotate(-28deg) scale(.8)"},
+          {transform:"translate(9px,2px) rotate(29deg) scale(1.06)",offset:.52},
+          {transform:"translate(-3px,-4px) rotate(-9deg)",offset:.78},
+          {transform:"none"},
+        ],{duration:350,delay:i*35,easing}));
+      });
+      return 385;
+    }
+    if (motion.type === "reveal") {
+      const cards=board.querySelectorAll('[data-key="reveal"] [data-part="card-face"]');
+      cards.forEach((card,i) => {
+        if (inView(card)) track(card.animate([
+          {transform:"perspective(440px) rotateY(-88deg) translateY(-6px)",opacity:.35},
+          {transform:"perspective(440px) rotateY(8deg)",opacity:1,offset:.8},
+          {transform:"none"},
+        ],{duration:305,delay:i*45,easing,fill:"backwards"}));
+      });
+      return 305+Math.max(0,cards.length-1)*45;
+    }
+    const destination=find(motion.to), seat=find("seat-"+motion.seat);
+    const target=inView(destination) ? destination : inView(seat) ? seat : status;
+    const end=target.getBoundingClientRect();
+    const source=piece || (destination?.dataset.part && destination.dataset.part!=="well" ? destination : null);
+    const start=origin || end;
+    const dx=end.left+end.width/2-start.left-start.width/2;
+    const dy=end.top+end.height/2-start.top-start.height/2;
+    const travel=source && Math.hypot(dx,dy)>18 && motion.type!=="rail";
+    let delay=0;
+    if (travel) {
+      const clone=source.cloneNode(true);
+      clone.inert=true;
+      clone.classList.add("tableFlight");
+      clone.removeAttribute("data-salon-pressed");
+      clone.removeAttribute("id");
+      clone.removeAttribute("data-piece-key");
+      clone.setAttribute("aria-hidden","true");
+      const size=source===piece?start:source.getBoundingClientRect();
+      const width=Math.min(size.width,84), height=Math.min(size.height,74);
+      Object.assign(clone.style,{
+        left:(start.left+(start.width-width)/2)+"px",
+        top:(start.top+(start.height-height)/2)+"px",
+        width:width+"px",height:height+"px",
+      });
+      document.body.append(clone);
+      delay=310;
+      track(clone.animate([
+        {transform:"translate(0,0) scale(.96)",opacity:1},
+        {transform:"translate("+dx*.52+"px,"+(dy*.52-16)+"px) rotate(-7deg) scale(1.08)",offset:.54},
+        {transform:"translate("+dx+"px,"+dy+"px) rotate(1deg) scale(.96)",opacity:.94},
+      ],{duration:delay,easing}),()=>clone.remove());
+    }
+    track((target.querySelector(".model") || target).animate([
+      {transform:travel?"translateY(-5px) scale(.94)":"translateY(-9px) scale(1.06)",opacity:.72},
+      {transform:"translateY(2px) scale(.97)",opacity:1,offset:.72},
+      {transform:"none",opacity:1},
+    ],{duration:185,delay,easing,fill:"backwards"}));
+    return delay+185;
+  }
   function snapshot(source, move) {
     if (reduced.matches || document.hidden) return;
+    if (move?.motion) {
+      pending={ original:originalSnapshot(source,move.motion) };
+      return;
+    }
     const pieces = new Map();
     for (const group of board.children) {
       pieces.set(group.dataset.key, [...group.querySelectorAll(".piece")].map(node => {
@@ -141,7 +227,8 @@ export function tableMotion(board, status) {
   function settle() {
     const change = pending;
     pending = null;
-    if (!change || reduced.matches) return;
+    if (!change || reduced.matches) return 0;
+    if (change.original) return originalSettle(change.original);
     const changed = [], departed = [];
     const roll = /굴리기/.test(change.move?.label ?? "");
     for (const group of board.children) {
@@ -178,5 +265,5 @@ export function tableMotion(board, status) {
     }
     if (!changed.length) status.animate([{opacity:.72},{opacity:1}],{duration:150});
   }
-  return {snapshot,clear,settle};
+  return {snapshot,clear,settle,isStaged:()=>Boolean(pending?.original)};
 }

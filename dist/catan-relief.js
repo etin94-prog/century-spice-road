@@ -20,10 +20,10 @@ const islandRelief = (() => {
     '<g id="rel-pine"><ellipse cx="4" cy="2" rx="10" ry="3" fill="#294535" opacity=".33"/><path d="M-2 -8h4v10h-4z" fill="#70513b"/><path d="M0 -29l-8 13h4l-7 12 11 3 10 -3 -6 -12h3z" fill="#2d674b"/><path d="M0 -29l-8 13h4l-7 12 9 -1z" fill="#62a16c"/></g>'+
     '<g id="rel-ridge"><path d="M-21 1l12 -15 8 -17 11 12 12 20 -17 4z" fill="#83877e"/><path d="M-21 1l20 -32 -4 22 -6 5z" fill="#c3c6b5"/><path d="M-1 -31l11 12 12 20 -14 -7z" fill="#596a67"/><path d="M-9 -16l8 -15 8 9 -4 -1 -4 -2 -4 8z" fill="#e6e8d8"/></g>'+
     '<g id="rel-sheep"><ellipse cx="2" cy="2" rx="8" ry="2.7" fill="#678053"/><path d="M-4 -2v4m6 -4v4" stroke="#574a3a" stroke-width="2"/><ellipse cy="-4" rx="7" ry="4" fill="#fff0cc"/><ellipse cx="6" cy="-4" rx="2.7" ry="3.2" fill="#675a46"/></g>';
-  const defs = '<defs>'+shapes+'<linearGradient id="rel-light" x2=".85" y2="1"><stop stop-color="#fff2bb" stop-opacity=".22"/><stop offset="1" stop-color="#253a2f" stop-opacity=".18"/></linearGradient>'+
+  const defs = '<defs><clipPath id="rel-surface"><polygon points="'+surface+'"/></clipPath>'+shapes+'<linearGradient id="rel-light" x2=".85" y2="1"><stop stop-color="#fff2bb" stop-opacity=".22"/><stop offset="1" stop-color="#253a2f" stop-opacity=".18"/></linearGradient>'+
     '<pattern id="rel-grain" width="13" height="11" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".65" fill="#fff2cd"/><circle cx="9" cy="8" r=".65" fill="#292f28"/><path d="M5 6l2 1m3-5l2-1" stroke="#fff2cd" stroke-width=".5"/></pattern><linearGradient id="rel-cliff-lit" x2="0" y2="1"><stop stop-color="#9d7651"/><stop offset="1" stop-color="#453227"/></linearGradient>'+
     '<linearGradient id="rel-cliff-shade" x2="0" y2="1"><stop stop-color="#6c5139"/><stop offset="1" stop-color="#322b23"/></linearGradient>'+
-    scenes.map((scene,i)=>'<g id="rel-tile'+i+'"><polygon points="'+surface+'" fill="'+base[i]+'"/><polygon points="'+surface+'" fill="url(#rel-light)" stroke="#fff2c4" stroke-opacity=".58"/><polygon points="'+surface+'" fill="url(#rel-grain)" opacity=".26"/>'+scene+'</g>').join('')+'</defs>';
+    scenes.map((scene,i)=>'<g id="rel-tile'+i+'"><polygon points="'+surface+'" fill="'+base[i]+'"/><image class="rel-terrain" href="'+tableTheme.terrain(i)+'" x="-45" y="-52" width="90" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#rel-surface)" opacity=".92"/><polygon points="'+surface+'" fill="url(#rel-light)" stroke="#fff2c4" stroke-opacity=".58"/><polygon points="'+surface+'" fill="url(#rel-grain)" opacity=".26"/><g opacity=".22">'+scene+'</g></g>').join('')+'</defs>';
   // Project artwork and hit regions together so edges and intersections still align.
   function angle([x,y,width,height]){
     const shear=.14, rise=.72, pivot=277;
@@ -42,7 +42,18 @@ const islandRelief = (() => {
       (robbed||t.num?'<ellipse cy="27" rx="13" ry="12" fill="#78664c"/><ellipse cy="25" rx="13" ry="12" fill="'+(robbed?'#31433e':'#fff0c8')+'"/><text y="25" fill="'+(robbed?'white':[6,8].includes(t.num)?'#ad392c':'#283632')+'" font-size="'+(robbed?11:16)+'">'+(robbed?'도둑':t.num)+'</text>':'')+'</g>';
   }
   function building(x,y,owner,color,city){
-    return '<g transform="translate('+x+' '+y+')"><ellipse cx="3" cy="5" rx="13" ry="5" fill="#25312b" opacity=".42"/><g fill="'+color+'" stroke="#30392f" stroke-width="1.4">'+(city?'<path d="M-12 -4l5 -6 5 3v-7l6 -5 7 5v16L2 7l-14 -4z"/>':'<path d="M-10 -4l7 -9 8 3 6 8v6L2 8l-12 -4z"/>')+'</g><path d="M2 -1l9 -4v9L2 8z" fill="#192b29" opacity=".34"/><text x="-2" y="0" fill="#172529" font-size="9">'+(owner+1)+'</text></g>';
+    const walls=city?'M-13-5 1 0v10l-14-5z':'M-10-5 0-1v9l-10-4z';
+    const side=city?'M1 0 14-7v10L1 10z':'M0-1 10-6v9L0 8z';
+    const roof=city?'M-15-5 -8-14 0-12 7-21 15-10 14-7 1 0Z':'M-12-5 -5-15 5-11 12-6 0 0Z';
+    return '<g class="rel-piece" transform="translate('+x+' '+y+')">'+
+      '<ellipse cx="3" cy="6" rx="14" ry="5" fill="#142820" opacity=".58"/>'+
+      '<path d="'+walls+'" fill="'+color+'" stroke="#1e2829"/>'+
+      '<path d="'+side+'" fill="'+color+'" stroke="#1e2829"/>'+
+      '<path d="'+side+'" fill="#161a22" opacity=".43"/>'+
+      '<path class="rel-roof" d="'+roof+'" fill="'+color+'" stroke="#28312d"/>'+
+      '<path d="'+roof+'" fill="#fff8e1" opacity=".22"/>'+
+      '<path d="M-6 0v4m3-2v4" stroke="#ffe7ad" stroke-width="1" opacity=".8"/>'+
+      '<text x="4" y="2" fill="#fff7dc" stroke="#192421" stroke-width="2" paint-order="stroke" font-size="8">'+(owner+1)+'</text></g>';
   }
   return {defs,tile,building,angle};
 })();

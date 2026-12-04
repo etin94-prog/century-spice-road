@@ -1,0 +1,95 @@
+(() => {
+  const skins = [
+    ["original", "오리지날 모드"],
+    ["arcane", "컬드셉트 모드"],
+    ["woodland", "먼작귀 모드"],
+    ["occult", "주술회전 모드"],
+    ["ember", "귀멸의 칼날 모드"],
+  ];
+  const ids = new Set(skins.map(([id]) => id));
+  const params = new URLSearchParams(location.search);
+  const root = document.documentElement;
+  const selected = params.get("theme");
+  const theme = ids.has(selected) ? selected : "original";
+  const family = { spice: "century", expedition: "century" }[root.dataset.table] || root.dataset.table;
+  const asset = (name) => "art/table-themes/" + name + ".webp";
+  const url = (name) => "url(" + asset(name) + ")";
+  const stock = ["bazaar", "guardian", "treasure", "vista", "wagon", "textiles", "river", "workshop", "tower"];
+  const terrains = ["vista", "river", "tower", "catan", "workshop", "guardian"];
+  const spiceThemes = {
+    trade:["wagon", "bazaar", "textiles"],
+    order:["treasure", "workshop", "tower"],
+    upgrade:["guardian", "treasure", "workshop"],
+    produce:["textiles", "bazaar", "river"],
+  };
+  const terrain = (i) => theme === "original" ? asset("terrain-" + i % 6) : asset(theme + "-" + terrains[i % terrains.length]);
+  const variant = (piece, i = 0) => asset(theme + "-" + stock[(i + piece) % stock.length]);
+  window.tableTheme = {
+    theme,
+    variant,
+    art: (base, piece, i) => theme === "original" ? base : variant(piece, i),
+    terrain,
+    spice: (kind, i) => {
+      const scenes = {
+        trade: [asset("original-century"), "art/trade.webp", "art/harbour.webp"],
+        order: ["art/order.webp", asset("original-splendor"), "art/fort.webp"],
+        upgrade: ["art/upgrade.webp", "art/guild-1-3.webp", "art/guild-2-2.webp"],
+        produce: ["art/produce.webp", "art/settlement.webp", asset("terrain-3")],
+      };
+      return theme === "original" ? scenes[kind][i % 3] : asset(theme + "-" + spiceThemes[kind][i % 3]);
+    },
+    site: terrain,
+  };
+  if (family !== "index") {
+    root.dataset.boardTheme = theme;
+    root.style.setProperty("--table-scene", url(theme + "-" + family));
+    root.style.setProperty("--stock-art", url(theme === "original" ? family === "splendor" ? "original-splendor" : "original-century" : theme + "-treasure"));
+  }
+
+  function picker(section, game) {
+    const nav = section.querySelector("nav");
+    const field = document.createElement("fieldset");
+    field.className = "tableThemes";
+    const legend = document.createElement("legend");
+    legend.textContent = "카드와 구성품 테마";
+    field.append(legend);
+    let current = "original";
+    try {
+      const saved = localStorage.getItem("board-theme-" + game);
+      if (ids.has(saved)) current = saved;
+    } catch {}
+    const apply = (id) => {
+      Array.from(nav.querySelectorAll("a")).forEach((a, i) => {
+        const link = new URL(a.getAttribute("href"), location.href);
+        if (id === "original") link.searchParams.delete("theme");
+        else link.searchParams.set("theme", id);
+        a.setAttribute("href", link.pathname.split("/").at(-1) + link.search + link.hash);
+        if (!a.dataset.baseArt) a.dataset.baseArt = a.style.getPropertyValue("--art");
+        a.style.setProperty("--art", id === "original" ? a.dataset.baseArt : url(id + "-" + (i ? stock[(i + ["century", "catan", "splendor"].indexOf(game) * 2) % stock.length] : game)));
+      });
+    };
+    for (const [id, label] of skins) {
+      const option = document.createElement("label");
+      option.style.setProperty("--sample", url(id + "-" + game));
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "skin-" + game;
+      input.value = id;
+      input.checked = id === current;
+      input.addEventListener("change", () => {
+        apply(id);
+        try { localStorage.setItem("board-theme-" + game, id); } catch {}
+      });
+      const name = document.createElement("span");
+      name.textContent = label;
+      option.append(input, name);
+      field.append(option);
+    }
+    nav.before(field);
+    apply(current);
+  }
+
+  if (family === "index") document.addEventListener("DOMContentLoaded", () => {
+    for (const game of ["century", "catan", "splendor"]) picker(document.getElementById(game), game);
+  });
+})();

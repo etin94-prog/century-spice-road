@@ -1,6 +1,7 @@
 const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 
 function showGame(game) {
+  if (game === 'vegas') game = 'salon';
   const selected = tabs.find(tab => tab.getAttribute('aria-controls') === game) || tabs[0];
   for (const tab of tabs) {
     const active = tab === selected;

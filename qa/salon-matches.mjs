@@ -3,8 +3,8 @@ import { games, counts, state, ai } from "../dist/salon-core.mjs";
 import { tiles } from "../dist/salon-tiles.mjs";
 import { market } from "../dist/salon-market.mjs";
 import { cards } from "../dist/salon-cards.mjs";
+import { engines } from "../dist/salon-room-engine.mjs";
 import { risk, callSet } from "../dist/salon-risk.mjs";
-const engines = { ...tiles, ...market, ...cards, ...risk };
 for (const [id, , , , , n] of games) {
   for (let game = 0; game < 10; game++) {
     let supported = counts[id] ?? [n];

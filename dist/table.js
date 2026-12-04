@@ -2,8 +2,10 @@
 const artOf=c=>c.vp?'order':c.up?'upgrade':sum(c.cost)?'trade':'produce';
 function face(c,label){
   const art=artOf(c);
+  const fingerprint=(c.vp||c.up||0)+[...(c.cost||[]),...(c.gain||[])].reduce((n,v,i)=>n+v*(i+1),0);
+  const image=tableTheme.spice(art,fingerprint);
   const name=c.vp?c.vp+'점':'';
-  return '<span class="illustration '+art+'">'+(label?'<small>'+label+'</small>':'')+'</span><span class="cardtext">'+(name?'<strong>'+name+'</strong>':'')+'<span class="recipe">'+(c.vp?chips(c.cost):c.up?'↑ '+c.up:sum(c.cost)?chips(c.cost)+' → '+chips(c.gain):chips(c.gain))+'</span></span>';
+  return '<span class="illustration '+art+'" style="background-image:url('+image+')">'+(label?'<small>'+label+'</small>':'')+'</span><span class="cardtext">'+(name?'<strong>'+name+'</strong>':'')+'<span class="recipe">'+(c.vp?chips(c.cost):c.up?'↑ '+c.up:sum(c.cost)?chips(c.cost)+' → '+chips(c.gain):chips(c.gain))+'</span></span>';
 }
 function inspectSeat(i){
   const p=g.players[i];

@@ -1,3 +1,4 @@
+import { newTables } from "./salon-new-data.mjs";
 import { furnish } from "./salon-components.mjs";
 
 const rooms = {
@@ -14,8 +15,16 @@ const rooms = {
   go: ["#805c37", "wood"],
 };
 
+const originalMaterials = {
+  tiles: ["#315e54", "ceramic"], routes: ["#393d59", "wood"],
+  market: ["#674531", "cards"], dice: ["#315761", "dice"], contest: ["#653b4e", "cards"],
+};
+const originals = Object.fromEntries(newTables.map(([id,,,,,,format]) => [id, format]));
+const roomFor = id => originals[id] ? originalMaterials[originals[id]] : rooms[id];
+
 export function styleTable(id, image) {
-  const [accent, material] = rooms[id];
+  const [accent, material] = roomFor(id);
+  if (originals[id]) document.body.dataset.originalFormat = originals[id];
   document.body.dataset.material = material;
   document.body.style.setProperty("--felt", accent);
   document.body.style.setProperty("--table-art", 'url("' + image + '")');
@@ -30,7 +39,7 @@ export function surface(id, label, columns) {
   if (id === "worms" && /그릴|쌓은 타일/.test(label)) return "domino";
   if (id === "six" && /^\d+열/.test(label)) return "rack";
   if (/점수|벌점|현금과 입찰|원정대|남은 덱|보석/.test(label)) return "score";
-  return rooms[id][1] === "cards" ? "rack" : "tray";
+  return roomFor(id)[1] === "cards" ? "rack" : "tray";
 }
 
 export function stylePiece(node, id, area, label, tone, components) {
@@ -55,5 +64,55 @@ export function stylePiece(node, id, area, label, tone, components) {
     node.dataset.cup = { 소: "small", 중: "medium", 대: "large" }[label.at(-1)] ?? "medium";
   }
   furnish(node, id, area, label, tone, components);
+  return node;
+}
+
+const pips = [[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
+export function printPart(node, part) {
+  if (!part) return node;
+  const {kind,key,axis,owner,fare,face,mark,count,index,x,y}=part;
+  const picture=document.createElement("span");
+  picture.className="model";
+  picture.setAttribute("aria-hidden","true");
+  node.dataset.part=kind;
+  node.dataset.pieceKey=key;
+  if (!node.hasAttribute("aria-label")) node.setAttribute("aria-label",node.textContent);
+  if (x) {
+    node.style.gridColumn=x;
+    node.style.gridRow=y;
+  }
+  if (axis) {
+    node.dataset.axis=axis;
+    node.dataset.owner=owner;
+    picture.textContent=fare||"";
+  } else if (kind==="die") {
+    for (const position of pips[face]) {
+      const pip=document.createElement("i");
+      pip.style.gridArea=Math.ceil(position/3)+" / "+((position-1)%3+1);
+      picture.append(pip);
+    }
+  } else if (kind==="goods") {
+    picture.textContent=mark;
+    if (count!=null) {
+      const label=document.createElement("b");
+      label.className="modelCount";label.textContent=count;
+      picture.append(label);
+    }
+  } else if (kind==="station" || kind==="well") {
+    picture.textContent=node.textContent;
+  } else if (kind==="glaze") {
+    picture.textContent=node.textContent.split(" ")[0];
+  } else if (kind==="card-back") {
+    picture.textContent="◆";
+  } else if (kind==="card-face") {
+    picture.textContent=count;
+  } else {
+    const label=document.createElement("b");
+    label.textContent=node.textContent;
+    picture.append(label);
+    if (mark) picture.dataset.mark=mark;
+    picture.style.setProperty("--crop",((index||0)*23)%100+"%");
+  }
+  node.replaceChildren(picture);
   return node;
 }

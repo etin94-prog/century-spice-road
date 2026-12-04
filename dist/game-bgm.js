@@ -29,6 +29,24 @@ const gameBgm = (() => {
     'tichu.html': 'cards',
     'second-piano.html': 'guild',
   };
+  const themeTracks = {
+    arcane: 'arcane.mp3',
+    woodland: 'woodland.mp3',
+    occult: 'occult.mp3',
+    ember: 'ember.mp3',
+  };
+
+  function privateThemeTrack() {
+    const host = location.hostname;
+    const local = location.protocol === 'file:' ||
+      /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) ||
+      /^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)\d+\./.test(host) &&
+        /^\d+\.\d+\.\d+\.\d+$/.test(host);
+    if (!local || !['catan', 'trade', 'voyage', 'guild'].includes(fixed[route])) return null;
+    const theme = document.documentElement.dataset.boardTheme;
+    return Object.hasOwn(themeTracks, theme) ? 'audio/private-themes/' + themeTracks[theme] : null;
+  }
+
   const salon = {
     azul: 'guild', lost: 'voyage', stop: 'action', lucky: 'guild',
     six: 'court', santorini: 'trade', sale: 'trade', thanks: 'court',
@@ -53,6 +71,7 @@ const gameBgm = (() => {
 
   function connect(context, output, level = 1) {
     const playlist = playlists[playlistName()];
+    let privateTrack = privateThemeTrack();
     const audio = new Audio();
     audio.preload = 'none';
     if (context) context.createMediaElementSource(audio).connect(output);
@@ -60,13 +79,19 @@ const gameBgm = (() => {
     let queue = [], last, enabled = false, failures = 0, retryAt = 0;
 
     function nextTrack() {
+      if (privateTrack) {
+        audio.loop = true;
+        audio.src = privateTrack;
+        return;
+      }
+      audio.loop = false;
       if (!queue.length) {
         queue = [...playlist];
         for (let i = queue.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [queue[i], queue[j]] = [queue[j], queue[i]];
         }
-        if (queue[0] === last) [queue[0], queue[1]] = [queue[1], queue[0]];
+        if (queue.length > 1 && queue[0] === last) [queue[0], queue[1]] = [queue[1], queue[0]];
       }
       last = queue.shift();
       audio.src = `audio/bgm-${last}.mp3`;
@@ -87,6 +112,12 @@ const gameBgm = (() => {
     audio.addEventListener('playing', () => { failures = 0; });
     audio.addEventListener('error', () => {
       if (!enabled || document.hidden) return;
+      if (privateTrack) {
+        privateTrack = null;
+        nextTrack();
+        sync();
+        return;
+      }
       if (++failures >= playlist.length) {
         failures = 0;
         retryAt = Date.now() + 15000;

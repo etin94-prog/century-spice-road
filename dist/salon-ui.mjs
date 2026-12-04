@@ -1,5 +1,6 @@
+import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece} from "./salon-material.mjs";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs";
 import { pointName } from "./salon-go.mjs";
@@ -13,12 +14,12 @@ import {
   setPace,
 } from "./salon-room-engine.mjs";
 const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
-const catalog = [...games, bonus];
+const catalog = [...games.slice(0,20), bonus, ...games.slice(20)];
 const game =
   catalog.find(
     (g) => g[0] === new URLSearchParams(location.search).get("game"),
   ) ?? games[0];
-const [id, name, en, description, , defaultN] = game,
+const [id, name, en, description, , defaultN, family] = game,
   key = "salon-v1-" + id;
 const inviteId = roomIdFromUrl(),
   seat = () => online?.seat ?? 0;
@@ -164,15 +165,16 @@ $("players").value = s.n;
 $("title").textContent = $("gameName").textContent = name;
 $("en").textContent = en;
 $("art").src =
-  id === "go" ? "art/worldwide/game-10.webp" : "art/salon/" + id + ".webp";
+  id === "go" ? "art/worldwide/game-10.webp" : family ? "art/table-themes/" + id + ".webp" : "art/salon/" + id + ".webp";
 styleTable(id, $("art").getAttribute("src"));
 const motion = tableMotion($("board"), $("turn"));
 installPressFeedback(document.querySelector("main"));
 let onlineSource = null;
 document.title = name + " · 모바일 보드게임";
 $("rule").textContent =
-  guides[catalog.indexOf(game)] ??
+  tableGuides[id] ?? guides[catalog.indexOf(game)] ??
   "흑 선공, 백 덤 6.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 죽은 돌은 잡아낸 뒤 통과하세요. 양쪽이 연속 통과하면 돌과 둘러싼 빈집을 합산합니다.";
+$("more").hidden = Boolean(family);
 $("more").href =
   "https://boardgamearena.com/gamepanel?game=" +
   (bga[catalog.indexOf(game)] ?? "gogame");
@@ -217,6 +219,7 @@ function play(m, source) {
   motion.snapshot(source, m);
   const before = s.p;
   const privateMove =
+    family === "contest" ||
     (id === "six" && m.group === "내 카드") ||
     (id === "sale" && m.group === "팔 건물") ||
     id === "inca" ||
@@ -471,16 +474,17 @@ function render() {
           submitOnline({ kind: "pass", i: 0 });
       }, 40);
   }
+  const endMotion = s.done && motion.isStaged();
   const duel = Boolean(inviteId && s.duel && !s.done),
     observing = duel
       ? duelRead().code != null
-      : s.p !== seat() || Boolean(inviteId && !myTurn());
-  const v = s.done ? null : engines[id](s);
+      : s.done || s.p !== seat() || Boolean(inviteId && !myTurn());
+  const v = s.done && !endMotion ? null : engines[id](s);
   if (lesson) s.done = false;
   race();
   document.body.dataset.observing = String(observing);
   save();
-  $("round").textContent = [
+  $("round").textContent = (family || [
     "azul",
     "lost",
     "six",
@@ -489,25 +493,21 @@ function render() {
     "coloretto",
     "lama",
     "inca",
-  ].includes(id)
+  ].includes(id))
     ? "라운드 " + s.round
     : s.n + "인 대국";
-  $("seats").replaceChildren(
-    ...Array.from({ length: s.n }, (_, i) =>
-      element(
-        "span",
-        "seat" + (!s.done && s.p === i ? " active" : ""),
-        pawn(i),
-      ),
-    ),
-  );
+  $("seats").replaceChildren(...Array.from({ length:s.n }, (_,i) => {
+    const badge=element("span","seat"+(!s.done && s.p===i?" active":""),pawn(i));
+    badge.dataset.pieceKey="seat-"+i;
+    return badge;
+  }));
   $("record").replaceChildren(
     ...s.log
       .slice(-10)
       .reverse()
       .map((l) => element("li", "", l)),
   );
-  if (s.done) {
+  if (s.done && !endMotion) {
     results();
     return;
   }
@@ -529,8 +529,8 @@ function render() {
   if (!names.includes(selectedGroup)) selectedGroup = names[0];
   const actions = $("actions");
   actions.replaceChildren();
-  const multi = names.length > 3 && !(id === "azul" && !s.pick);
-  if (multi) {
+  const multi = (family === "tiles" || names.length > 3) && !(id === "azul" && !s.pick);
+  if (multi && family !== "tiles") {
     let nav = element("div", "tabs");
     names.forEach((k) => {
       const b = element("button", "groupTab", k);
@@ -589,21 +589,43 @@ function render() {
   const visibleGroups = featured
     ? [...v.groups.filter(group => group.label === featured), ...v.groups.filter(group => group.label !== featured)]
     : v.groups;
-  for (const g of visibleGroups) {
+  const myPlot = "plot-" + seat();
+  const ordered = family === "tiles"
+    ? [
+      ...visibleGroups.filter(g => g.key === "offers"),
+      ...visibleGroups.filter(g => g.key === myPlot),
+      ...visibleGroups.filter(g => g.key !== "offers" && g.key !== myPlot),
+    ]
+    : visibleGroups;
+  for (const g of ordered) {
     if (observing && ["내 패", "내 카드", "선택한 카드"].includes(g.label))
       continue;
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
     box.append(element("h3", "", g.label));
     box.dataset.label = g.label;
-    box.dataset.key = g.label
+    box.dataset.key = g.key ?? g.label
       .replace(/^(\d+열) · \d+벌점$/, "$1")
       .replace(/( · 벽면) \d+점$/, "$1");
     if (g.label.startsWith(pawn(seat()) + " ·")) box.dataset.mine = "";
     const area = surface(id, g.label, g.cols);
     box.dataset.surface = area;
-    const row = element("div", g.cols ? "grid" : "row");
+    const row = element("div", g.key==="routes" ? "lineMap" : g.cols ? "grid" : "row");
     if (g.cols) row.style.setProperty("--n", g.cols);
-    g.items.forEach(({ v: label, t, components }, i) => {
+    g.items.forEach(({ v: label, t, components, part }, i) => {
+      const selected = part?.select;
+      if (!observing && selected) {
+        const pick = element("button", "piece t"+t, label);
+        pick.dataset.pick = "";
+        pick.setAttribute("aria-label", selected + " 타일 선택");
+        pick.setAttribute("aria-pressed", String(selectedGroup === selected));
+        pick.onclick = () => {
+          selectedGroup=selected;
+          render();
+          board.querySelector("[data-pick][aria-pressed=true]")?.focus({preventScroll:true});
+        };
+        row.append(printPart(pick,part));
+        return;
+      }
       const coord =
         id === "go"
           ? pointName(i)
@@ -613,13 +635,26 @@ function render() {
         !observing &&
         g.cols &&
         (!["azul", "lucky"].includes(id) ||
-          (id === "lucky" && g.label.startsWith(pawn(seat()) + " ·")))
+          (id === "lucky" && g.label.startsWith(pawn(seat()) + " ·"))) &&
+        (family !== "tiles" || g.label.startsWith(pawn(seat()) + " ·"))
           ? v.moves.filter(
               (m) =>
                 (!multi || m.group === selectedGroup) &&
                 (m.label === coord || m.label.startsWith(coord + " ")),
             )
           : [];
+      if (!observing && part?.move) {
+        const move = v.moves.find(m => m.label===part.move);
+        if (move) candidates.push(move);
+      }
+      if (!observing && family==="dice" && g.key==="dice-tray") {
+        const move=v.moves.find(m => m.label===label+" 선택");
+        if (move) candidates.push(move);
+      }
+      if (!observing && family==="market" && g.key==="supply" && part) {
+        const move=v.moves.find(m => m.group==="수집" && m.motion?.from===part.key);
+        if (move) candidates.push(move);
+      }
       if (!observing && id === "azul") {
         const source = v.moves.find((m) => m.group === g.label && m.tone === t);
         const line =
@@ -635,12 +670,12 @@ function render() {
         b.title = m.group + " " + m.label;
         b.setAttribute("aria-label", present(b.title));
         b.dataset.value = label;
-        row.append(stylePiece(decorate(b, label), id, area, label, t, components));
+        row.append(printPart(stylePiece(decorate(b, label), id, area, label, t, components),part));
         direct.add(m);
       } else {
         const face = element("span", "piece t" + t, label);
         face.dataset.value = label;
-        row.append(stylePiece(decorate(face, label), id, area, label, t, components));
+        row.append(printPart(stylePiece(decorate(face, label), id, area, label, t, components),part));
       }
     });
     box.append(row);
@@ -648,7 +683,11 @@ function render() {
   }
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
-  motion.settle();
+  const motionTime = motion.settle();
+  if (endMotion) {
+    timer=setTimeout(results,motionTime || 0);
+    return;
+  }
   // A replayed move is counted only after this render, so never write from inside it.
   clearTimeout(duelTimer);
   if (duel) duelTimer = setTimeout(duelTick, 0);
@@ -673,7 +712,7 @@ function render() {
           !s.done
         )
           play(v.moves[action.i]);
-      }, 480);
+      }, Math.max(480, (motionTime || 0) + 90));
     return;
   }
   for (const k of multi ? [selectedGroup] : names) {

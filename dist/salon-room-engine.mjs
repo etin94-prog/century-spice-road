@@ -5,7 +5,8 @@ import { market } from "./salon-market.mjs";
 import { risk, sealSet, sealCode, findSet, setLimit } from "./salon-risk.mjs";
 import { sample, sampled } from "./salon-sample.mjs";
 import { go, goAI, pointName } from "./salon-go.mjs";
-export const engines = { go, ...tiles, ...cards, ...market, ...risk };
+import { originalEngines, secretOriginals } from "./salon-originals.mjs";
+export const engines = { go, ...tiles, ...cards, ...market, ...risk, ...originalEngines };
 export function start(id, roles, random) {
   const board = state(id, roles.length + 1);
   board.rng = Math.floor(random() * 4294967296);
@@ -51,7 +52,7 @@ export function applySeat(g, action, onMove) {
       "schotten",
       "society",
       "set",
-    ].includes(s.id);
+    ].includes(s.id) || secretOriginals.has(s.id);
     const msg =
       pawn(s.p) +
       " · " +

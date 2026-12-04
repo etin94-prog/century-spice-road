@@ -1,3 +1,4 @@
+import { newTables } from "./salon-new-data.mjs";
 export const games = [
   [
     "azul",
@@ -159,8 +160,10 @@ export const games = [
     "order",
     2,
   ],
+  ...newTables,
 ];
 export const counts = {
+  ...Object.fromEntries(newTables.map(([id]) => [id, [2, 3, 4]])),
   azul: [2, 3, 4],
   stop: [2, 3, 4],
   lucky: [2, 3, 4],
@@ -235,11 +238,11 @@ export function screen(prompt) {
     prompt,
     groups: [],
     moves: [],
-    show(label, items, cols = 0) {
-      this.groups.push({ label, items, cols });
+    show(label, items, cols = 0, key) {
+      this.groups.push({ label, items, cols, key });
     },
-    act(label, run, weight = 1, group = "선택", tone = 0) {
-      this.moves.push({ label, run, weight, group, tone });
+    act(label, run, weight = 1, group = "선택", tone = 0, motion) {
+      this.moves.push({ label, run, weight, group, tone, motion });
     },
   };
 }

@@ -84,6 +84,7 @@ const CatanCards=(()=>{
     document.body.prepend(svg);
   }
   const art=(id,cls)=>`<svg class="${cls}" aria-hidden="true" focusable="false"><use href="#${id}"/></svg>`;
+  const print=(path,cls)=>`<img class="${cls}" src="${path}" alt="" aria-hidden="true">`;
   function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
   function faceHTML(art,name,n,extra=''){
     // `extra` (the "new" sticker) sits on the card, outside the clipped face, so it never covers the art.
@@ -92,7 +93,7 @@ const CatanCards=(()=>{
   // A resource card (or a stack of them). `n` is the count held; null hides the badge.
   function resource(r,name,n,tag='div'){
     sprite();
-    const card=el(tag,'ccCard',faceHTML(art('ccRes'+r,'ccPic'),name,n));
+    const card=el(tag,'ccCard',faceHTML(r<5?print(tableTheme.terrain(r),'ccPic'):art('ccRes'+r,'ccPic'),name,n));
     card.dataset.res=r;
     if(n===0)card.classList.add('ccEmpty');
     if(tag==='div'){card.setAttribute('role','img');card.setAttribute('aria-label',n==null?name:name+' '+n+'장');}
@@ -101,7 +102,7 @@ const CatanCards=(()=>{
   function emblemCard(kind,title,n,{fresh=0,label}={}){
     sprite();
     const [ink,band]=emblems[kind];
-    const card=el('div','ccCard ccDev',faceHTML(art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
+    const card=el('div','ccCard ccDev',faceHTML(print(tableTheme.art('art/table-themes/terrain-'+(Object.keys(emblems).indexOf(kind)%6)+'.webp',1,Object.keys(emblems).indexOf(kind)),'ccPic')+art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
     card.style.setProperty('--cc-ink',ink);card.style.setProperty('--cc-band',band);
     card.setAttribute('role','img');card.setAttribute('aria-label',label||title+' '+n+'장');
     return card;
@@ -112,7 +113,7 @@ const CatanCards=(()=>{
   function pile(count,label,tint,caption=''){
     sprite();
     const card=el('div','ccCard ccPile',count
-      ?`<span class="ccFace ccBack tt-pile">${art('ccBack','ccPic')}</span><b class="ccCount" aria-hidden="true">${count}</b>`
+      ?`<span class="ccFace ccBack tt-pile">${tableTheme.theme==='original'?art('ccBack','ccPic'):print(tableTheme.variant(2),'ccPic')}</span><b class="ccCount" aria-hidden="true">${count}</b>`
       :'<span class="ccSlot"></span>');
     if(caption)card.append(el('small','',caption));
     if(card.lastChild.tagName==='SMALL')card.lastChild.setAttribute('aria-hidden','true');
