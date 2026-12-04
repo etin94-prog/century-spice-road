@@ -891,12 +891,28 @@ const handFlown=new Set();
 // A node as it was built: without the flag classes cept-has.js keeps on the page, which a new node does not have yet
 // and which would make every node on the page look different from the same one built again.
 const plainHTML=node=>node.outerHTML.replace(/ hz\d+\b/g,'');
+const sameNode=(a,b)=>a.isEqualNode(b)||plainHTML(a)===plainHTML(b);
 // The same words written again would still make the browser lay the line out again.
 function setText(node,text){if(node.textContent!==text)node.textContent=text;}
-function swapChildren(parent,nodes){
+function swapChildren(parent,nodes,patch=false){
   const now=[...parent.children];
   if(now.length!==nodes.length||now.length!==parent.childNodes.length){parent.replaceChildren(...nodes);return;}
-  now.forEach((old,k)=>{if(plainHTML(old)!==plainHTML(nodes[k]))old.replaceWith(nodes[k]);});
+  now.forEach((old,k)=>{if(patch)patchNode(old,nodes[k]);else if(!sameNode(old,nodes[k]))old.replaceWith(nodes[k]);});
+}
+// Makes a part of the screen what the one built aside is, changing only what differs, so a number that changed costs
+// the browser one number. For parts whose touches are all set as onclick; a picture that differs is replaced whole.
+function patchNode(old,node){
+  if(old.nodeType!==node.nodeType||old.nodeName!==node.nodeName||old.nodeName==='IMG'&&!old.isEqualNode(node)){old.replaceWith(node);return;}
+  if(old.nodeType!==1){if(old.data!==node.data)old.data=node.data;return;}
+  const flags=/\bhz\d+\b/g,wanted=new Map([...node.attributes].map(a=>[a.name,a.value]));
+  const kept=(old.getAttribute('class')||'').match(flags);
+  if(kept)wanted.set('class',((wanted.get('class')||'')+' '+kept.join(' ')).trim());
+  for(const a of [...old.attributes])if(!wanted.has(a.name))old.removeAttribute(a.name);
+  for(const [name,value] of wanted)if(old.getAttribute(name)!==value)old.setAttribute(name,value);
+  old.onclick=node.onclick;
+  const now=[...old.childNodes],next=[...node.childNodes];
+  if(now.length!==next.length)old.replaceChildren(...next);
+  else now.forEach((child,k)=>patchNode(child,next[k]));
 }
 // The width of the board's frame, kept by a resize observer so a redraw does not have to ask for a layout to learn it.
 let viewportWidth=viewport.clientWidth;
@@ -1551,6 +1567,21 @@ function drawRouteArrows(actions){
     root.append(b);
   }
 }
+// What each tile on the board was drawn from, and the tiles something else has changed since. A tile drawn from the same
+// facts and left alone is not built again. A flag class of cept-has.js is no change.
+const tileFacts=new WeakMap(),touchedTiles=new WeakSet();
+const withoutFlags=text=>(text||'').replace(/ ?hz\d+\b/g,'');
+function noteTileChanges(records){
+  for(const r of records){
+    if(r.type==='attributes'&&r.attributeName==='class'&&withoutFlags(r.oldValue)===withoutFlags(r.target.getAttribute('class')))continue;
+    const tile=(r.target.nodeType===1?r.target:r.target.parentElement)?.closest('.tile');
+    if(tile)touchedTiles.add(tile);
+  }
+}
+const tileWatch=new MutationObserver(noteTileChanges);
+tileWatch.observe($('map'),{subtree:true,childList:true,attributes:true,attributeOldValue:true,characterData:true});
+// What a touch on a tile goes by, as of the latest redraw.
+let mapTouch={targets:new Map(),exits:new Set(),canTarget:false,reviewingSymbols:false};
 function map(){
   // The tiles are built aside and put on the board only when they differ from what is there: most redraws during a
   // computer's turn leave the board as it was, and an unchanged board then costs the browser no layout or paint.
@@ -1593,9 +1624,26 @@ function map(){
   // Before a roll the lands it can stop on carry the number that stops there.
   const ahead=s.newVoyage&&typeof NewGuide!=='undefined'&&canTarget&&!s.battle&&['spell','roll'].includes(s.phase)&&(room?room.choices:C.choices(s)).some(a=>a[0]==='roll')?NewGuide.reach(s,C):null;
   const exits=new Set(s.phase==='fork'?(room?room.choices:C.choices(s)).filter(a=>a[0]==='route').map(a=>a[1]):[]);
+  mapTouch={targets,exits,canTarget,reviewingSymbols};
+  noteTileChanges(tileWatch.takeRecords());
+  const present=[...root.children].filter(node=>node!==scenery),reusable=present.length>=s.tiles.length&&present.slice(0,s.tiles.length).every(node=>node.classList.contains('tile'));
+  const fresh=[],moving=voyageMotion(s),voyageStage=s.newVoyage?s.newVoyage.stage:null;
   s.tiles.forEach((t,n)=>{
     const name=m.gateNames?.[m.gates[n]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[n]])||C.elements[t.type]||t.type,owner=t.owner>=0?s.players[t.owner].name:'미점유';
+    const links=C.chain(s,t),prior=s.players[s.turn].pos===n?s.players[s.turn].previous:null,switchInfo=C.pathSwitch(s,n,prior),bombRounds=C.timeBombRounds(s,t),steps=ahead?.get(n);
+    const occupants=s.players.flatMap((p,i)=>p.pos===n?[i]:[]),acting=!reviewingSymbols&&canTarget&&!s.battle&&s.phase!=='over'?C.actor(s):-1;
+    const due=steps&&t.unit&&t.owner>=0&&!C.allied(s,t.owner,s.turn)?tollLabel(t,s.turn):'';
+    // One plate names a chain, on a land of it where no cepter stands, so a crowded stretch is not covered in plates.
+    const members=links>=2?s.tiles.map((v,k)=>C.sameChain(t,v,s)?k:-1).filter(k=>k>=0):[],named=members.find(k=>!s.players.some(q=>q.pos===k&&!q.out))??members[0];
+    const chainPeer=links>=2&&inspect>=0&&C.sameChain(t,s.tiles[inspect],s);
+    // Everything the tile below is drawn from. A ring of light still running on it is drawn anew each time.
+    const facts=typeof freshSummon!=='undefined'&&freshSummon?.tile===n?null:JSON.stringify([C.edition,s.mapId,m.stage,voyageStage,moving,name,owner,t.type,t.level,t.trapMagic,t.owner>=0?colors[t.owner]:'',
+      t.unit?[t.unit.id,C.cards[t.unit.id].name,t.unit.fatigued,tollLabel(t)]:0,t.owner,links,links>=2?[C.chainName(s,t),C.chainRate(s,t),named===n,chainPeer]:0,
+      switchInfo,bombRounds,!!m.zone?.includes(n),n===standing,steps,due,targets.get(n)?.[0],landMoves.has(n),landCommands.has(n)&&!targets.size,n===moveSource,
+      exits.has(n),n===inspect||n===s.towerAt,occupants.map(i=>[i,s.players[i].name,i===acting,i===s.turn])]);
+    if(reusable&&facts&&tileFacts.get(present[n])===facts&&!touchedTiles.has(present[n])){fresh.push(present[n]);return;}
     const b=btn('',e=>{
+      const {targets,exits,canTarget,reviewingSymbols}=mapTouch;
       // The whole tile under the active cepter answers for it, so a crowded tile is still easy to hit.
       const mine=!reviewingSymbols&&canTarget&&n===s.players[C.actor(s)]?.pos&&!['fork','direction'].includes(s.phase)&&!s.battle&&s.phase!=='over';
       if((e?.target.closest('.pawn-action')||mine)&&!targets.has(n)){launchPawnActions();return;}if(s.phase==='fork'&&canTarget&&exits.has(n)){act(['route',n]);return;}if(s.phase==='towerTarget'&&targets.has(n)){act(targets.get(n));return;}inspect=n;focusCard=-1;render();},'tile '+(['fire','water','earth','wind'][t.type]||'special')+(n===inspect||n===s.towerAt?' chosen':''));
@@ -1614,22 +1662,16 @@ function map(){
       }
     }
     b.style.zIndex=String(m.stage?Math.round(c):2*(r+c));b.setAttribute('aria-label',(n+1)+'번 '+name+' '+owner);
-    const links=C.chain(s,t);
     if(links>=2){
       const label=C.chainName(s,t)+' '+links+'연쇄';
-      // One plate names a chain, on a land of it where no cepter stands, so a crowded stretch is not covered in plates.
-      const members=s.tiles.map((v,k)=>C.sameChain(t,v,s)?k:-1).filter(k=>k>=0);
-      const named=members.find(k=>!s.players.some(q=>q.pos===k&&!q.out))??members[0];
       if(named===n)b.append(el('span',label,'chain-mark'));
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label+' · 영지 가치 ×'+C.chainRate(s,t));
-      b.classList.toggle('chain-peer',inspect>=0&&C.sameChain(t,s.tiles[inspect],s));
+      b.classList.toggle('chain-peer',chainPeer);
     }
     const surface=el('span',null,'tile-surface');surface.setAttribute('aria-hidden','true');
     const title=el('b',null);
     title.append(el('span',(n+1)+' · '+name,'tile-name'));
     b.append(surface,title);
-    const prior=s.players[s.turn].pos===n?s.players[s.turn].previous:null;
-    const switchInfo=C.pathSwitch(s,n,prior);
     let compactLabel=String(n+1);
     if(switchInfo){
       const [toRow,toCol]=m.position[switchInfo.to];
@@ -1639,7 +1681,6 @@ function map(){
       b.append(el('small',arrow+' '+(switchInfo.to+1)+'번 · '+switchInfo.rounds+'R'));
       b.setAttribute('aria-label',(n+1)+'번 '+name+' · '+(switchInfo.to+1)+'번 방향 · '+switchInfo.rounds+'라운드 후 자동 전환');
     }
-    const bombRounds=C.timeBombRounds(s,t);
     if(bombRounds){
       const label='시한폭탄 '+bombRounds+'R';
       b.append(el('small',label,'time-bomb-mark'));
@@ -1657,9 +1698,8 @@ function map(){
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+NewWorld.turning[s.newVoyage.stage].name+' 영지');
     }
     if(n===standing)b.classList.add('current-step');
-    const steps=ahead?.get(n);
     if(steps){
-      const due=t.unit&&t.owner>=0&&!C.allied(s,t.owner,s.turn)?tollLabel(t,s.turn):'',step=el('i',steps.length>2?steps[0]+'–'+steps.at(-1):steps.join('·'),'step-mark'+(due&&due!=='0G'?' due':''));
+      const step=el('i',steps.length>2?steps[0]+'–'+steps.at(-1):steps.join('·'),'step-mark'+(due&&due!=='0G'?' due':''));
       step.setAttribute('aria-hidden','true');b.append(step);
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 주사위 '+steps.join(', ')+'이면 도착'+(due?' · 낼 통행료 '+due:''));
     }
@@ -1731,11 +1771,10 @@ function map(){
     }
     title.append(el('span',bombRounds?bombRounds+'R':compactLabel,'tile-compact'));
     const pawns=el('div',null,'pawns');
-    const occupants=s.players.flatMap((p,i)=>p.pos===n?[i]:[]);
     s.players.forEach((p,i)=>{
       if(p.pos!==n)return;
       const mark=el('span',null,'pawn');const [fx,fy]=pawnFoot(n,i,occupants);
-      if(!reviewingSymbols&&canTarget&&i===C.actor(s)&&!s.battle&&s.phase!=='over'){
+      if(i===acting){
         mark.classList.add('pawn-action');
         mark.title=targets.has(n)?labels[targets.get(n)[0]]:p.name+' 행동';
         b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+p.name+' 위치');
@@ -1761,22 +1800,22 @@ function map(){
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+occupants.map(i=>(i+1)+'P').join(', ')+' 위치');
       pawns.append(badge);
     }
-    b.append(pawns);built.append(b);
+    b.append(pawns);tileFacts.set(b,facts);fresh.push(b);
   });
   // The scenery follows the tiles, which are found by their place among the board's children.
   const keepScenery=scenery&&scenery.parentNode===root;
   if(scenery&&!keepScenery)built.append(scenery);
   // A tile that differs from the one on the board (or that an effect has left a class on) takes its place; the others
   // stay as they are, with only what a touch on them does renewed. Anything else on the board (an Info, an arrow) goes.
-  const fresh=[...built.children].filter(node=>node!==scenery),present=[...root.children].filter(node=>node!==scenery);
-  if(present.length<fresh.length||!present.slice(0,fresh.length).every(node=>node.classList.contains('tile'))){
-    if(keepScenery)built.append(scenery);root.replaceChildren(built);
+  if(!reusable){
+    built.prepend(...fresh);if(keepScenery)built.append(scenery);root.replaceChildren(built);
   }else{
     for(const node of present.slice(fresh.length))node.remove();
-    fresh.forEach((node,k)=>{const old=present[k];if(plainHTML(old)===plainHTML(node))old.onclick=node.onclick;else old.replaceWith(node);});
+    fresh.forEach((node,k)=>{const old=present[k];if(old===node)return;if(sameNode(old,node)){old.onclick=node.onclick;tileFacts.set(old,tileFacts.get(node));touchedTiles.delete(old);}else old.replaceWith(node);});
     if(scenery&&!keepScenery)root.append(scenery);
     for(const node of [...root.children].slice(fresh.length))if(node!==scenery)node.remove();
   }
+  tileWatch.takeRecords();
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
@@ -1788,7 +1827,15 @@ function map(){
   if(s.battle){
     renderBattle(center,s);return;
   }
-  center.replaceChildren();
+  const aside=el('div');paintStatus(aside,shown,targets,m);
+  if(aside.dataset.rolled!=null)center.dataset.rolled=aside.dataset.rolled;
+  const parts=[...aside.childNodes];
+  // What can be pressed or opened is always put there anew.
+  if(parts.some(node=>node.nodeType!==1||node.matches('button,details')||node.querySelector('button,details'))||center.querySelector('button,details'))center.replaceChildren(...parts);
+  else swapChildren(center,parts,true);
+}
+// What the line or the land panel over the board says.
+function paintStatus(center,shown,targets,m){
   if(s.chainNotice)center.append(el('span',s.chainNotice,'chain-notice'));
   if(s.shrineNotice)center.append(el('span',s.shrineNotice,'chain-notice'));
   const world=C.combo.worlds[C.combo.activeWorld(s)];
@@ -2095,7 +2142,7 @@ function paintTable(){
     const rank=el('i',String(1+s.players.filter((_,k)=>C.total(s,k)>wealth).length),'seat-rank');box.prepend(rank);
     const marks=checkpointMarks(j);if(marks)box.append(marks);
     return box;
-  }));
+  }),true);
   if($('seatDialog').open)seatSummary(Number($('seatDialog').dataset.seat));
   placeHandPanel();
   map();setText($('who'),over?winLabel():p.name+' 차례');
@@ -2290,8 +2337,8 @@ function paintTable(){
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);strip.push(card);
   });
   {
-    const text=nodes=>[...nodes].map(plainHTML).join('');
-    if(text(strip)!==text(handPeek.children)){stripPlaces=stripBefore;handPeek.replaceChildren(...strip);stripChanged=true;}
+    const now=handPeek.children;
+    if(now.length!==strip.length||strip.some((node,k)=>!sameNode(now[k],node))){stripPlaces=stripBefore;handPeek.replaceChildren(...strip);stripChanged=true;}
   }
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
