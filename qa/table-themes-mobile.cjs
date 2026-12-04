@@ -89,7 +89,7 @@ async function test() {
             await page.locator("#market .card").first().tap();
           }
           const art = await page.locator(selector).first().getAttribute(game === "catan" ? "href" : "style");
-          assert.match(art, new RegExp(theme === "original" ? "art/" : theme + "-"), game);
+          assert.match(art, new RegExp(theme === "original" ? "art/" : theme === "arcane" && game !== "catan" ? "cept-card-" : theme + "-"), game);
           if (game === "catan") await page.locator("#mapAngle").tap();
           if (game === "splendor") await page.locator("#stageCancel").tap();
         }

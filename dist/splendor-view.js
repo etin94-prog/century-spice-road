@@ -195,7 +195,7 @@ function card(id,action){
   const title=c.ability?specialText[c.ability]:gemNames[c.color];
   const fort=g.forts?.[id];
   const ribbon=fort?name(fort.seat)+' 성채 '+fort.n:({pair:'복제',chain1:'복제 +Ⅰ',chain2:'무료 Ⅱ',gold:'황금 ×2',sacrifice:'할인 반납'}[c.ability]||title);
-  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url('+guildCardArt(id)+')" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점"><span class="face">'+(c.vp?'<b class="vp">'+c.vp+'<small>점</small></b>':'<span aria-hidden="true"></span>')+''+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
+  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url('+guildCardArt(id)+')" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점">'+tableTheme.portrait(id)+tableTheme.prop(id)+'<span class="face">'+(c.vp?'<b class="vp">'+c.vp+'<small>점</small></b>':'<span aria-hidden="true"></span>')+''+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
 }
 // A face-down draw pile: printed back, thickness that thins as it runs out, remaining count.
 function drawPile(t,mark){
@@ -230,7 +230,7 @@ function render(){
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
   el('seats').innerHTML=g.players.map(seatTableau).join('');
   el('market').innerHTML=[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+'</div>').join('');
-  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+guildPatronArt(n)+')"><b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
+  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+guildPatronArt(n)+')">'+tableTheme.portrait(n+3)+tableTheme.prop(n)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
   if(g.mode){
     el('status').textContent=guildNames[g.mode]+' · '+el('status').textContent;
     if(g.mode==='orient'){
@@ -239,7 +239,7 @@ function render(){
         row.insertAdjacentHTML('beforeend',g.market[t].map(id=>card(id,'card')).join('')+drawPile(t,'동방'));
       });
     }
-    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')"><b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
+    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.portrait(i+5)+tableTheme.prop(i)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
     if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(g.players[mySeat()]?.posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');
@@ -477,16 +477,17 @@ function advance(a,remote=false,sub=false){
   const dest=document.querySelector('[data-seat="'+actor+'"]').getBoundingClientRect();
   const r=motion.rect,f=motion.node;flight=f;f.classList.add('flying');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
   const duration=pace(2900);
+  const arrivalOpacity=a.kind==='buy'||a.kind==='held'?1:.3;
   contactTimer=setTimeout(()=>actionSound(sound),duration*.15);
   if(motion.lift){
     // Already at centre stage: a small press, a held beat, then into the seat.
     const {k,w0,h0}=motion.lift,end='translate('+(dest.x+dest.width/2-w0*.35/2-r.x)+'px,'+(dest.y-r.y)+'px) scale(.35)';
     Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:w0+'px',height:h0+'px',transformOrigin:'0 0'});document.body.append(f);
-    f.animate([{transform:'scale('+k+')'},{transform:'translate('+(w0*k*.02)+'px,'+(h0*k*.02)+'px) scale('+(k*.96)+')',offset:.06},{transform:'scale('+k+')',offset:.14},{transform:'scale('+k+')',offset:.55},{transform:end,opacity:.3}],{duration,fill:'forwards',easing:'ease-in-out'});
+    f.animate([{transform:'scale('+k+')'},{transform:'translate('+(w0*k*.02)+'px,'+(h0*k*.02)+'px) scale('+(k*.96)+')',offset:.06},{transform:'scale('+k+')',offset:.14},{transform:'scale('+k+')',offset:.55},{transform:end,opacity:arrivalOpacity}],{duration,fill:'forwards',easing:'ease-in-out'});
   }else{
   Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
   const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
-  f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:.3}],{duration,fill:'forwards'});
+  f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:arrivalOpacity}],{duration,fill:'forwards'});
   }
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }

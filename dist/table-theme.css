@@ -83,3 +83,58 @@
 [data-board-theme="occult"] :is(.cube,.coin,#bank .gem) { outline:1px solid #7df2da88; }
 [data-board-theme="ember"] :is(.cube,.coin,#bank .gem) { outline:1px solid #ffbe7c88; }
 [data-table="catan"][data-board-theme]:not([data-board-theme="original"]) .rel-roof { fill:var(--stock-dark); stroke:var(--stock-light); }
+
+/* Keep the portrait and its props under the game's printed corner values. */
+.themePortrait,.themeProp{
+  display:block;position:absolute;pointer-events:none;z-index:1;
+  background-repeat:no-repeat;
+}
+.themePortrait{
+  inset:8% 12% 0;
+  background-image:var(--character-art);
+  background-size:contain;background-position:center bottom;
+  filter:drop-shadow(0 3px 3px #090b14a8);
+}
+.themeProp{
+  inset:35% 3% 6% 65%;
+  background-image:var(--character-prop);
+  background-size:contain;background-position:right bottom;
+  z-index:0;
+  filter:drop-shadow(0 2px 2px #160e1899);
+}
+[data-board-theme="occult"] .themePortrait:is(.castSlot0,.castSlot1){
+  inset:7% 12% 0;
+  background-position:center bottom;
+}
+[data-board-theme="occult"] .themePortrait:is(.castSlot2,.castSlot3){
+  inset:4% 15% 0;
+  background-position:center top;
+  background-size:auto 131%;
+}
+[data-board-theme="woodland"] .themePortrait{
+  inset:15% 17% 8%;
+  filter:drop-shadow(0 2px 2px #2e243a77);
+}
+[data-table="splendor"] :is(.card,.guildPatron):has(.themePortrait):not(.flying){
+  position:relative;isolation:isolate;
+}
+[data-table="splendor"] :is(.card,.guildPatron):has(.themePortrait) > :is(.face,.ability,.cost,b,.nobleCost,.cityCost){
+  position:relative;z-index:2;
+}
+[data-table="spice"] .illustration small{z-index:2}
+[data-table="catan"] .ccDev .ccEmblem{z-index:2}
+[data-table="expedition"] .site:has(.themePortrait) > :not(.themePortrait,.themeProp){
+  position:relative;z-index:2;
+}
+[data-board-theme="arcane"][data-table="splendor"] .card{
+  background:
+    var(--art) center / contain no-repeat padding-box,
+    radial-gradient(ellipse at 50% 52%,#3e3552,#192130) padding-box,
+    linear-gradient(165deg,var(--frame-a),var(--frame-b)) border-box;
+}
+[data-board-theme="arcane"][data-table="catan"] .ccArt img{object-fit:contain}
+[data-board-theme="arcane"][data-table="spice"] .illustration{
+  background-size:contain;
+  background-repeat:no-repeat;
+  background-color:#221e39;
+}

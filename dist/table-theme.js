@@ -24,10 +24,30 @@
   };
   const terrain = (i) => theme === "original" ? asset("terrain-" + i % 6) : asset(theme + "-" + terrains[i % terrains.length]);
   const variant = (piece, i = 0) => asset(theme + "-" + stock[(i + piece) % stock.length]);
+  const portraitCounts = {woodland:8, occult:4, ember:8};
+  const castSize = portraitCounts[theme] || 0;
+  const host = location.hostname;
+  const local = location.protocol === "file:" ||
+    /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) ||
+    /^(10\.\d+\.\d+|192\.168\.\d+|172\.(?:1[6-9]|2[0-9]|3[01])\.\d+)\.\d+$/.test(host);
+  const cept = (i) => "art/cept-card-" + (13 + i % 30) + ".webp";
+  const cardScene = (i) => asset(theme + "-card-" + (i % 3));
+  if (castSize && local && family !== "index") {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "art/private-themes/portraits.css";
+    document.head.append(link);
+  }
   window.tableTheme = {
     theme,
     variant,
-    art: (base, piece, i) => theme === "original" ? base : variant(piece, i),
+    art: (base, piece, i) => theme === "original" ? base : theme === "arcane" ? cept(i + piece * 7) : cardScene(i + piece),
+    portrait: (i) => castSize && local
+      ? '<span class="themePortrait castSlot'+(i%castSize)+'" style="--character-art:var(--theme-portrait-'+(i%castSize)+',none)" aria-hidden="true"></span>'
+      : '',
+    prop: (i) => castSize && local
+      ? '<span class="themeProp" style="--character-prop:var(--theme-prop-'+(i%3)+',none)" aria-hidden="true"></span>'
+      : '',
     terrain,
     spice: (kind, i) => {
       const scenes = {
@@ -36,7 +56,9 @@
         upgrade: ["art/upgrade.webp", "art/guild-1-3.webp", "art/guild-2-2.webp"],
         produce: ["art/produce.webp", "art/settlement.webp", asset("terrain-3")],
       };
-      return theme === "original" ? scenes[kind][i % 3] : asset(theme + "-" + spiceThemes[kind][i % 3]);
+      if (theme === "original") return scenes[kind][i % 3];
+      if (theme === "arcane") return cept(i + Object.keys(spiceThemes).indexOf(kind) * 7);
+      return cardScene(i + Object.keys(spiceThemes).indexOf(kind));
     },
     site: terrain,
   };

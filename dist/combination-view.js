@@ -60,7 +60,9 @@ function renderMix(){
       if(t.special==='reserve'||t.special==='recover'||(mixTab==='cards')!==extra.includes(t.special))return '';
       const name=mixTileName(board,t,i),detail=mixTileDetail(board,t,i),marks=sea?board.players.map((q,j)=>q.boat===i?piece(j,'⛵'):'').join(''):t.occupant?piece(t.occupant.seat,t.occupant.n+'명'):'';
       const position=sea?'style="grid-column:'+(t.col+1)+';grid-row:'+(t.y+1)+' / span 2"':'';
-      return '<button data-site="'+i+'" class="site '+(t.port?'port':t.fort?'fort':t.special==='market'||t.special==='buy'?'merchant cardTile':t.special==='play'||t.special==='route'?'cardTile':'')+'" '+(position?position.replace('style="','style="--tile-art:url('+tableTheme.site(t.suit??i)+');'):'style="--tile-art:url('+tableTheme.site(t.suit??i)+')"')+'><strong>'+name+'</strong><span class="cardTileEffect">'+detail+'</span><small>'+(t.need?'♟ '+workerCost(p,t):t.owners?.length?'⌂ '+t.owners.map(j=>j+1).join('·'):'')+'</small><span class="pieces">'+marks+'</span></button>';
+      const cardSite=['market','buy','play','route'].includes(t.special);
+      const background=cardSite?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i);
+      return '<button data-site="'+i+'" class="site '+(t.port?'port':t.fort?'fort':t.special==='market'||t.special==='buy'?'merchant cardTile':t.special==='play'||t.special==='route'?'cardTile':'')+'" '+(position?position.replace('style="','style="--tile-art:url('+background+');'):'style="--tile-art:url('+background+')"')+'>'+(cardSite?tableTheme.portrait(i)+tableTheme.prop(i):'')+'<strong>'+name+'</strong><span class="cardTileEffect">'+detail+'</span><small>'+(t.need?'♟ '+workerCost(p,t):t.owners?.length?'⌂ '+t.owners.map(j=>j+1).join('·'):'')+'</small><span class="pieces">'+marks+'</span></button>';
     }).join('');
     atlas.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>openMix(+b.dataset.site));
   }

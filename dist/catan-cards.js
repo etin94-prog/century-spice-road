@@ -93,7 +93,9 @@ const CatanCards=(()=>{
   // A resource card (or a stack of them). `n` is the count held; null hides the badge.
   function resource(r,name,n,tag='div'){
     sprite();
-    const card=el(tag,'ccCard',faceHTML(r<5?print(tableTheme.terrain(r),'ccPic'):art('ccRes'+r,'ccPic'),name,n));
+    const scenery=r<5?tableTheme.terrain(r):'art/table-themes/terrain-'+(r%6)+'.webp';
+    const picture=tableTheme.theme==='original'&&r>=5?art('ccRes'+r,'ccPic'):print(tableTheme.art(scenery,2,r),'ccPic');
+    const card=el(tag,'ccCard',faceHTML(picture+tableTheme.portrait(r)+tableTheme.prop(r),name,n));
     card.dataset.res=r;
     if(n===0)card.classList.add('ccEmpty');
     if(tag==='div'){card.setAttribute('role','img');card.setAttribute('aria-label',n==null?name:name+' '+n+'장');}
@@ -101,8 +103,8 @@ const CatanCards=(()=>{
   }
   function emblemCard(kind,title,n,{fresh=0,label}={}){
     sprite();
-    const [ink,band]=emblems[kind];
-    const card=el('div','ccCard ccDev',faceHTML(print(tableTheme.art('art/table-themes/terrain-'+(Object.keys(emblems).indexOf(kind)%6)+'.webp',1,Object.keys(emblems).indexOf(kind)),'ccPic')+art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
+    const [ink,band]=emblems[kind], index=Object.keys(emblems).indexOf(kind);
+    const card=el('div','ccCard ccDev',faceHTML(print(tableTheme.art('art/table-themes/terrain-'+(index%6)+'.webp',1,index),'ccPic')+tableTheme.portrait(index+3)+tableTheme.prop(index)+art('ccEm-'+kind,'ccEmblem'),title,n,fresh?'<i class="ccFresh" aria-hidden="true">새</i>':''));
     card.style.setProperty('--cc-ink',ink);card.style.setProperty('--cc-band',band);
     card.setAttribute('role','img');card.setAttribute('aria-label',label||title+' '+n+'장');
     return card;
