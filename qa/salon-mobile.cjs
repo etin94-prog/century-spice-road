@@ -49,7 +49,7 @@ const server = createServer((req, res) => {
       for (const url of routes) {
         await p.goto(url);
         if (new URL(url).pathname.endsWith("/vegas.html")) {
-          await p.locator("#setupTop").waitFor();
+          await p.locator("#start").tap();
           await p.locator("#guide").tap();
           assert(await p.locator("dialog[open]").count());
           continue;
