@@ -50,9 +50,23 @@ const NewVault = (() => {
     const row = shelf(load(), edition);
     return { started: !!row.started, hasBook: Array.isArray(row.book), info: row.info, won: row.won || 0, kinds: Object.keys(row.cards).length };
   }
+  // The cards a book may be built from: the cards won, and the cards of every sample deck collected (by beating its
+  // cepter or with a key), as many copies of each as that deck holds. A collected deck's copies are shared, not added.
+  function collection(edition, books) {
+    const have = owned(edition);
+    if (!Array.isArray(books)) return have;
+    const data = decks();
+    for (const b of books) {
+      const deck = data.decks[b?.id] ? b.versions?.[edition]?.deck : null;
+      if (!Array.isArray(deck)) continue;
+      const copies = new Map(); for (const id of deck) copies.set(id, (copies.get(id) || 0) + 1);
+      for (const [id, n] of copies) if ((have[id] || 0) < n) have[id] = n;
+    }
+    return have;
+  }
   // A book is playable from the vault when every card in it is owned in at least that many copies.
-  function covers(edition, deck) {
-    const have = owned(edition), need = new Map();
+  function covers(edition, deck, books) {
+    const have = collection(edition, books), need = new Map();
     for (const id of deck) need.set(id, (need.get(id) || 0) + 1);
     return [...need].every(([id, n]) => (have[id] || 0) >= n);
   }
@@ -188,6 +202,6 @@ const NewVault = (() => {
     data.keys--; data.decks[id] = 1;
     return save(data);
   }
-  return { open, owned, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, migrateDecks, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
+  return { open, owned, collection, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, migrateDecks, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
 })();
 if (typeof module !== 'undefined') module.exports = NewVault;

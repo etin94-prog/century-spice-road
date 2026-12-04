@@ -301,7 +301,7 @@ const study=require('../dist/cept-new-field-study.json');
         await finish(tab);await tab.locator('#buttons .voyage-reward').waitFor({state:'attached'});
         const kept=await tab.evaluate(()=>NewVault.dailyResult());assert(kept&&kept.tries===1&&typeof kept.won==='boolean');
         await openResult(tab);
-        await tab.getByRole('button',{name:'카드 3장 교체 후 재도전'}).tap();
+        await tab.getByRole('button',{name:'카드 교체 후 재도전'}).tap();
         if(await tab.locator('.voyage-leave').count())await tab.getByRole('button',{name:'그냥 떠나기'}).tap();
         const edit=tab.locator('#voyageEdit');
         await edit.getByRole('button',{name:'1장 교체'}).tap();

@@ -2710,7 +2710,72 @@ function createCepter(edition="ps2"){
     if(cue)s.actionSound={sequence:(s.actionSound?.sequence||0)+1,cue};
     return true;
   }
-  const deckPlans=new WeakMap();
+  const deckPlans=new WeakMap(),deckStyles=new WeakMap();
+  // Squares to the nearest castle over the board's links, ignoring the walking direction.
+  function homeDistance(s,from){
+    const m=board(s),homes=m.castles||[0],seen=new Set([from]);let edge=[from];
+    for(let d=0;edge.length&&d<200;d++){
+      if(edge.some(at=>homes.includes(at)))return d;
+      const next=[];for(const at of edge)for(const n of m.links[at]||[])if(!seen.has(n)){seen.add(n);next.push(n);}
+      edge=next;
+    }
+    return 0;
+  }
+  // How a computer leans with its book: each weight is 0..1 and only nudges choices whose forecast is already sound.
+  // Thresholds follow the spread of the bundled books (roughly the middle half maps to 0..1).
+  const movementSpell=c=>c?.kind==='spell'&&/holyword|word[0-9]|haste|teleport|leap|fly|escape|recall|backward|pilgrim|magicdi|^one$|^six$/i.test(c.effect||'');
+  function deckStyle(book){
+    let style=deckStyles.get(book);if(style)return style;
+    const list=book.map(id=>cards[id]).filter(Boolean),n=list.length||1,clamp=v=>Math.max(0,Math.min(1,v));
+    const creatures=list.filter(c=>c.kind==='creature'),items=list.filter(c=>c.kind==='item'),spells=list.filter(c=>c.kind==='spell');
+    const counts=[0,1,2,3].map(e=>creatures.filter(c=>c.element===e).length),main=counts.indexOf(Math.max(...counts));
+    const strikers=creatures.filter(c=>(c.st||0)>=40).length+items.filter(c=>(c.st||0)>=20).length;
+    const guards=creatures.filter(c=>(c.hp||0)>=50).length+items.filter(c=>(c.hp||0)>=30).length;
+    const focus=creatures.length?counts[main]/creatures.length:0;
+    style={main,raid:clamp((strikers/n-.16)/.14),tower:clamp((guards/n-.12)/.1),chain:clamp((focus-.3)/.25),
+      spell:clamp((spells.length/n-.14)/.14),move:clamp((spells.filter(movementSpell).length-1)/4)};
+    style.symbol=clamp(style.chain*(1-style.raid*.6));
+    deckStyles.set(book,style);return style;
+  }
+  function styleBias(s,seat,action,base,style){
+    const [k,x,y]=action,p=s.players[seat];
+    if(base<-25)return 0;
+    switch(k){
+      case 'invade':return base>=0?style.raid*14-style.tower*3:0;
+      case 'summon':{
+        const c=cards[p.hand[x]],tile=s.tiles[s.towerAt??p.pos];
+        const kin=s.tiles.filter(t=>t!==tile&&allied(s,t.owner,seat)&&t.type===tile.type).length;
+        return combo.matchesTerrain(c,tile.type)?style.chain*Math.min(12,4*kin)+(c.element===style.main?style.chain*4:0):0;
+      }
+      case 'level':{const tile=s.tiles[x],linked=chain(s,tile)||1;return style.tower*((tile.level>=2?6:2)+3*Math.max(0,y-tile.level-1))+style.chain*Math.min(8,3*(linked-1));}
+      case 'direction':case 'route':{
+        // Steer toward the kind of square the book wants to stop on, when the walk ends this turn.
+        // Not in Begins: its short 40-card matches lost strength with it in paired simulation (2026-12-05).
+        if(begins)return 0;
+        const route=routePreview(s,action),dest=s.tiles[route.at];
+        if(route.phase!=='land'||!dest||total(s,seat)>=s.target)return 0;
+        if(dest.owner>=0&&!allied(s,seat,dest.owner)){
+          if(!dest.unit)return 0;
+          const guard=dest.unit.hp+landBonus(cards[dest.unit.id],dest);
+          const reach=Math.max(0,...p.hand.map(id=>cards[id]).filter(c=>c.kind==='creature'&&price(p,c,s)<=p.cash).map(c=>c.st||0))+
+            Math.max(0,...p.hand.map(id=>cards[id]).filter(c=>c.kind==='item').map(c=>c.st||0));
+          return reach>=guard?style.raid*14:-style.tower*3;
+        }
+        if(dest.owner<0&&typeof dest.type==='number')return dest.type===style.main?style.chain*9:style.chain*2;
+        if(dest.owner===seat)return style.tower*7+(chain(s,dest)>1?style.chain*4:0);
+        return 0;
+      }
+      case 'element':return y===style.main?style.chain*8:0;
+      case 'cast':{const c=cards[p.hand[x]];return base>-3?style.spell*6+(movementSpell(c)?style.move*6:0):0;}
+      case 'buySymbol':{
+        if(!style.symbol||p.cash-y*s.prices[x]<120||y>5||p.symbols[x]>=10)return 0;
+        const own=s.tiles.filter(t=>t.owner===seat&&(t.area||0)*4+t.type===x).length;
+        return own>=2?style.symbol*(4+2*Math.min(own,4)):0;
+      }
+      case 'equip':return base>0?(s.phase==='defend'?style.tower*6:style.raid*5):0;
+      default:return 0;
+    }
+  }
   const battleCombos=begins?combo.beginsCombos(cards,canEquip):edition==='saga'?combo.sagaCombos(cards,canEquip):revolt?combo.revoltCombos.map(({cards,hint})=>({groups:cards.map(n=>[n]),hint})):null;
   const deckRecipes=battleCombos?[...combo.recipes,...battleCombos.map(({groups})=>groups)]:combo.recipes;
   function voyageRules(){return typeof module==='undefined'?NewWorld:require('./cept-new-world');}
@@ -2808,6 +2873,31 @@ function createCepter(edition="ps2"){
         return Math.max(-20,...fx.secretHandChoices({...s,phase:'runeHand'}).map(([, ,id])=>extra.scoreCast(s,cards[id].effect)))-art.cost/12;
       return art.move?sleipnirValue(from,to)/8-art.cost/12:fx.secretValue(s,from,to);
     }
+    // Symbols follow land: every 100G a land of an element gains lifts that element's symbol by 1G (gem maps excepted).
+    const symbolKey=t=>!board(s).gemStore&&Number.isInteger(t.type)&&t.type>=0&&t.type<4?(t.area||0)*4+t.type:null;
+    function symbolLift(before,after){
+      if(!p.symbols?.length||!skill||s.newVoyage)return 0;
+      const was=symbolKey(before),now=symbolKey(after);
+      const worthOf=v=>v.owner<0?0:value(s,v);
+      if(was===now)return was==null?0:p.symbols[was]*Math.trunc((worthOf(after)-worthOf(before))/100);
+      return (was==null?0:-p.symbols[was]*Math.trunc(worthOf(before)/100))+(now==null?0:p.symbols[now]*Math.trunc(worthOf(after)/100));
+    }
+    // Buying symbols: the price rises with the land of that element still to be built, most of all one's own.
+    function symbolScore(x,y){
+      const price=s.prices[x],spend=price*y,left=p.cash-spend;
+      if(price>=90||p.symbols[x]+y>40)return -3;
+      const threat=Math.max(0,...s.tiles.map(v=>v.owner>=0&&!allied(s,seat,v.owner)?toll(s,v):0));
+      const reserve=Math.max(150,threat*.6)+120;
+      if(left<reserve||spend>p.cash*.4)return -4-Math.max(0,reserve-left)/40;
+      let future=0;
+      for(const v of s.tiles){
+        if(symbolKey(v)!==x||v.owner<0||v.level>=5)continue;
+        const step=levelCost(v,v.level+1,p);
+        future+=step*(allied(s,seat,v.owner)?.55:.15);
+      }
+      const rise=Math.min(99-price,future/100);
+      return y*(rise-.5)*.6+(rise>.5?1.5:0);
+    }
     function development(k,x,y,c){
       const t=k==='summon'?s.tiles[p.pos]:s.tiles[x];
       const next={...t,owner:seat},cost=k==='summon'?price(p,c,s):k==='element'?elementCost(t):levelCost(t,y,p);
@@ -2815,7 +2905,7 @@ function createCepter(edition="ps2"){
       if(k==='level')next.level=y;
       if(k==='element')next.type=y;
       const trial={...s,tiles:s.tiles.map(v=>v===t?next:v)};
-      const gain=total(trial,seat)-total(s,seat)-cost;
+      const gain=total(trial,seat)-total(s,seat)-cost+symbolLift(t,next);
       const landing=trial.tiles[p.pos];
       const owed=landing.owner>=0&&!allied(s,seat,landing.owner)?toll(trial,landing):0;
       const balance=p.cash-cost-owed;
@@ -3152,7 +3242,7 @@ function createCepter(edition="ps2"){
           }return -10000;
         }
         case 'buyGem':case 'sellGem':case 'stealGem':return gemScore(action);
-        case 'buySymbol':return p.cash>300&&y<=5&&p.symbols[x]<10?2:-2;
+        case 'buySymbol':return skill&&!s.newVoyage&&!board(s).gemStore?symbolScore(x,y):p.cash>300&&y<=5&&p.symbols[x]<10?2:-2;
         case 'buyCard':{
           const offered=cards[x],missingKind=!p.hand.some(id=>cards[id].kind===offered.kind);
           const cost=shopCost(x);
@@ -3195,8 +3285,13 @@ function createCepter(edition="ps2"){
         default:return 0;
       }
     }
+    // A computer holding the goal (outside the voyage) hurries home: dice doublers and haste are worth more the
+    // farther the castle is. Found by simulation: goal holders on large maps often walked a whole lap and more.
+    const homeward=!s.newVoyage&&isComputer(s,seat)&&skill&&!revolt&&total(s,seat)>=s.target?homeDistance(s,p.pos):0;
     let best,bestScore=-Infinity;
-    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const n=baseScore+bias+tactic+Math.random();if(n>bestScore){best=a;bestScore=n;}}
+    // Explicit styles (local setup profiles, story seats) win; otherwise a computer leans with its own book outside the voyage, whose rivals have roles.
+    const leaning=!p.aiStyle&&!s.newVoyage&&isComputer(s,seat)&&p.template?deckStyle(p.template):null;
+    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const lean=leaning?styleBias(s,seat,a,baseScore,leaning):0;const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const hurry=homeward>6&&a[0]==='cast'&&['fly','haste','magicdie','magicdice'].includes(cards[p.hand[a[1]]]?.effect)&&baseScore>-25?18+homeward/2:0;const n=baseScore+bias+lean+hurry+tactic+Math.random();if(n>bestScore){best=a;bestScore=n;}}
     return best;
   }
   const byKey=new Map(cards.flatMap((c,id)=>c.catalog&&!c.catalogOnly?[[key(c),id]]:[]));
@@ -3210,7 +3305,7 @@ function createCepter(edition="ps2"){
     return book;
   }
   const territoryAbilityCost=card=>revolt?undefined:key(card)==='goldentotem'?0:fx.territoryCost({edition},key(card));
-  return {edition,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names,shrineDetails:shrineModule?.details,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
+  return {edition,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names,shrineDetails:shrineModule?.details,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
  }
 const editionParam=typeof location==='undefined'?null:new URLSearchParams(location.search).get('edition');
 // The newer editions start only when their data file is on the page; otherwise the PS2 game opens.

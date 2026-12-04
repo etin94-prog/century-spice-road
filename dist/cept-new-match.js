@@ -20,9 +20,9 @@ function voyageSeeded(v,stream,run){
   C.ai=(state,...rest)=>voyageSeeded(state?.newVoyage,'aiRng',()=>ai(state,...rest));
 }
 // The cepter's own book as a deck row. A book that no longer matches the vault falls back to the starter book.
-function ownVoyageRow(){
+function ownVoyageRow(books){
   const deck=NewVault.book(C.edition);
-  if(!deck||!C.validBook(deck)||!NewVault.covers(C.edition,deck))return null;
+  if(!deck||!C.validBook(deck)||!NewVault.covers(C.edition,deck,books))return null;
   return {id:'own',versions:{[C.edition]:{name:'내 북',style:'직접 편집',deck}}};
 }
 function playVoyagePoint(state){
@@ -59,21 +59,24 @@ async function rematchVoyage(state,adjust){
   const v=state.newVoyage;
   try{
     const response=await fetch('cept-new-books.json');if(!response.ok)throw Error('덱 목록을 불러오지 못했습니다.');
-    const books=await response.json(),own=v.book==='own'?ownVoyageRow():null,row=own||books.find(b=>b.id===v.book);
+    const books=await response.json(),own=v.book==='own'?ownVoyageRow(books):null,row=own||books.find(b=>b.id===v.book);
     if(!row)throw Error('출전 덱을 다시 선택하세요.');
     const source=own?own.versions[C.edition].deck:v.startDeck||row.versions[C.edition].deck;
+    const pool=NewVault.collection(C.edition,books);
     const start=deck=>{
-      if(!C.validBook(deck)||NewWorld.changedCopies(source,deck)>3)throw Error('교체한 카드 구성을 확인하세요.');
+      if(!C.validBook(deck)||NewWorld.outsideCopies(source,deck,pool)>OUTSIDE_LIMIT)throw Error('교체한 카드 구성을 확인하세요.');
       const daily=!adjust&&v.daily===NewVault.today()?v.daily:null;
       const run=NewWorld.runId(),query=new URLSearchParams({mode:'new',edition:C.edition,stage:v.stage,level:v.level,book:v.book,run,...(daily?{daily}:{})});
       beginVoyage(books,row,deck,v.stage,v.level,run,query,daily);
     };
-    if(adjust)editVoyageBook(source,v.review?.moves||0,start);else start(source.slice());
+    if(adjust)editVoyageBook(source,v.review?.moves||0,start,pool);else start(source.slice());
   }catch(error){$('notice').textContent=error.message;}
 }
-function editVoyageBook(source,used,start){
+// Adjusting the deck before a rematch: any number of cards from the collection, and up to three from outside it.
+const OUTSIDE_LIMIT=3;
+function editVoyageBook(source,used,start,pool={}){
   $('voyageEdit')?.remove();
-  const dialog=el('dialog');dialog.id='voyageEdit';dialog.setAttribute('aria-label','카드 3장 교체');
+  const dialog=el('dialog');dialog.id='voyageEdit';dialog.setAttribute('aria-label','카드 교체');
   const draft=source.slice(),history=[];
   const remove=el('select'),add=el('select'),search=el('input'),status=el('p'),detail=el('p');
   const label=(name,input)=>{const l=el('label',name);l.append(input);return l;};
@@ -90,9 +93,11 @@ function editVoyageBook(source,used,start){
     const matches=C.cards.flatMap((c,id)=>{
       if(!c||c.unlisted||c.catalogOnly||c.generatedOnly||id===from||!c.name.toLowerCase().includes(query))return [];
       const trial=draft.slice();trial[slot]=id;
-      return C.validBook(trial)&&NewWorld.changedCopies(source,trial)<=3?[new Option(c.name+' · '+c.cost+'G',id)]:[];
-    });
-    add.replaceChildren(...matches);apply.disabled=!matches.length;describe();
+      if(!C.validBook(trial)||NewWorld.outsideCopies(source,trial,pool)>OUTSIDE_LIMIT)return [];
+      const mine=(pool[id]||0)>draft.filter(i=>i===id).length-(source.filter(i=>i===id).length);
+      return [{mine,option:new Option((mine?'보유 · ':'')+c.name+' · '+c.cost+'G',id)}];
+    }).sort((a,b)=>b.mine-a.mine);
+    add.replaceChildren(...matches.map(m=>m.option));apply.disabled=!matches.length;describe();
   }
   function describe(){
     const c=add.selectedOptions.length?C.cards[+add.value]:null;
@@ -102,11 +107,12 @@ function editVoyageBook(source,used,start){
     const prior=remove.value,ids=[...new Set(draft)].sort((a,b)=>name(a).localeCompare(name(b),'ko'));
     remove.replaceChildren(...ids.map(id=>new Option(name(id)+' ×'+draft.filter(i=>i===id).length,id)));
     if(prior&&ids.includes(+prior))remove.value=prior;
-    const changed=NewWorld.changedCopies(source,draft);status.textContent='교체 '+changed+' / 3장 · 전체 '+draft.length+'장';
+    const changed=NewWorld.changedCopies(source,draft),outside=NewWorld.outsideCopies(source,draft,pool);
+    status.textContent='교체 '+changed+'장 · 보유하지 않은 카드 '+outside+' / '+OUTSIDE_LIMIT+'장 · 전체 '+draft.length+'장';
     launch.disabled=!changed;undo.disabled=!history.length;options();
   }
   search.type='search';search.oninput=options;remove.onchange=options;add.onchange=describe;status.setAttribute('aria-live','polite');
-  dialog.append(el('h2','카드 3장 교체'),el('p','직전 출전 덱의 이동 주문 '+movement+'장 · 지난 대국 사용 '+used+'회'),status,label('뺄 카드',remove),label('넣을 카드 검색',search),label('넣을 카드',add),detail,apply,undo,launch,btn('닫기',()=>dialog.close()));
+  dialog.append(el('h2','카드 교체'),el('p','보관함과 모은 덱의 카드는 몇 장이든, 그 밖의 카드는 '+OUTSIDE_LIMIT+'장까지 넣을 수 있습니다.'),el('p','직전 출전 덱의 이동 주문 '+movement+'장 · 지난 대국 사용 '+used+'회'),status,label('뺄 카드',remove),label('넣을 카드 검색',search),label('넣을 카드',add),detail,apply,undo,launch,btn('닫기',()=>dialog.close()));
   dialog.onclose=()=>dialog.remove();document.body.append(dialog);refresh();dialog.showModal();
 }
 function newVoyageResult(controls,state){
@@ -153,7 +159,7 @@ function newVoyageResult(controls,state){
     controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 같은 주사위 순서로 다시 둡니다'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));
   }
   const ownBook=state.newVoyage.book==='own';
-  controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',leave(()=>rematchVoyage(state,false))),...(ownBook?[]:[btn('카드 3장 교체 후 재도전',leave(()=>rematchVoyage(state,true)))]),
+  controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',leave(()=>rematchVoyage(state,false))),...(ownBook?[]:[btn('카드 교체 후 재도전',leave(()=>rematchVoyage(state,true)))]),
     btn('내 북 편집',()=>editOwnBook()),btn('다른 전략으로 재도전',leave(()=>location.assign(expedition+'&stage='+stage+'&origin='+state.edition+'&alternatives='+state.newVoyage.book))),
   btn('원정 지도로',leave(()=>location.assign(expedition))));
 }
@@ -202,7 +208,7 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
     }
     let cleared=0;try{cleared=Number(localStorage.getItem('cept-new-clear-'+level))||0;}catch{}
     if(!q.has('stage')||!q.has('level')||!NewWorld.titles[stage]||!NewWorld.difficulties[level]||(!daily&&stage>cleared))throw Error('아직 열리지 않은 항로입니다.');
-    const row=q.get('book')==='own'?ownVoyageRow():books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
+    const row=q.get('book')==='own'?ownVoyageRow(books):books.find(b=>b.id===q.get('book')),player=row?.versions[C.edition];
     if(!player||!C.validBook(player.deck))throw Error('출전 덱을 다시 선택하세요.');
     const starters=new Set(['ps2','dc','saturn','ps1','saga','3ds','revolt','begins'].map(e=>books.find(b=>b.versions[e])?.id));
     if(row.id!=='own'&&!starters.has(row.id)&&!NewVault.hasDeck(row.id)&&!daily){
@@ -311,15 +317,14 @@ function voyageRewards(controls,state,won){
 async function editOwnBook(done){
   $('ownBookEdit')?.remove();
   const edition=C.edition;
-  if(!NewVault.book(edition)){
-    try{
-      const response=await fetch('cept-new-books.json'),books=response.ok?await response.json():[];
-      NewVault.open(edition,books.find(b=>b.versions[edition])?.versions[edition].deck);
-    }catch{/* Reported below. */}
-  }
+  // The sample decks collected lend their cards too, so the list of books is read every time.
+  let books=[];
+  try{const response=await fetch('cept-new-books.json');books=response.ok?await response.json():[];}catch{/* Won cards only. */}
+  if(!NewVault.book(edition))NewVault.open(edition,books.find(b=>b.versions[edition])?.versions[edition].deck);
   const start=NewVault.book(edition);
   if(!start){$('notice').textContent='북을 불러오지 못했습니다. 연결을 확인하고 다시 여세요.';done?.();return;}
-  const have=NewVault.owned(edition),draft=start.filter(id=>C.cards[id]);
+  const have=NewVault.collection(edition,books),draft=start.filter(id=>C.cards[id]);
+  const lent=books.filter(b=>b.versions?.[edition]&&NewVault.hasDeck(b.id)).length;
   const dialog=el('dialog');dialog.id='ownBookEdit';dialog.setAttribute('aria-label','내 북 편집');
   const status=el('p',null,'book-status'),tabs=el('div',null,'book-tabs'),inBook=el('div',null,'book-list'),spare=el('div',null,'book-list');
   status.setAttribute('aria-live','polite');
@@ -351,8 +356,11 @@ async function editOwnBook(done){
   for(const [kind,label] of [['all','전체'],['creature','크리처'],['item','아이템'],['spell','주문']]){
     const tab=btn(label,()=>{filter=kind;paint();},'book-tab');tab.dataset.kind=kind;tabs.append(tab);
   }
+  // The spare list's heading also says where its cards come from; the dialog's grid keeps one row for it.
+  const source=el('h3','보관함 · 누르면 넣습니다');
+  source.append(el('small',' · 전리품'+(lent?'과 모은 덱 '+lent+'종':'')+'의 카드','book-source'));
   const head=el('div',null,'book-head');head.append(el('h2','내 북 편집'),btn('닫기',()=>dialog.close(),'book-close'));
-  dialog.append(head,status,tabs,el('h3','북에 든 카드 · 누르면 뺍니다'),inBook,el('h3','보관함 · 누르면 넣습니다'),spare,keep);
+  dialog.append(head,status,tabs,el('h3','북에 든 카드 · 누르면 뺍니다'),inBook,source,spare,keep);
   dialog.onclose=()=>{dialog.remove();done?.();};
   document.body.append(dialog);paint();dialog.showModal();
 }

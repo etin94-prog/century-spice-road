@@ -474,11 +474,17 @@ const NewWorld = (() => {
   function obsoleteChart(state){
     return sound(state)&&state.newVoyage.stage!==0&&state.newVoyage.chart!==chartRevision;
   }
+  // Copies added to a book that the cepter does not own: only these are limited when a loaned deck is adjusted.
+  function outsideCopies(before,after,pool={}){
+    const counts=new Map();for(const id of after)counts.set(id,(counts.get(id)||0)+1);
+    for(const id of before)counts.set(id,(counts.get(id)||0)-1);
+    return [...counts].reduce((sum,[id,n])=>sum+Math.max(0,n-(pool[id]||0)),0);
+  }
   function changedCopies(before,after){
     const counts=new Map();for(const id of before)counts.set(id,(counts.get(id)||0)+1);
     for(const id of after)counts.set(id,(counts.get(id)||0)-1);
     return [...counts.values()].reduce((sum,n)=>sum+Math.max(n,0),0);
   }
-  return {chartRevision,rounds,handicap,aims,sound,forecast,waiting,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision,recommendations,dailyBook,obsoleteChart};
+  return {chartRevision,rounds,handicap,aims,sound,forecast,waiting,turning,deviceBias,positionScore,decision,finishDecision,changedCopies,outsideCopies,tollSupport,ledger,tollEvent,reviewAction,strategies,signals,reviewLines,runId,movementCard,stamps,contracts,objective,settle,reward,approaches,profiles,recommend,intent,tactics,titles,stories,difficulties,affinities,board,install,rank,rivals,reserves,provision,recommendations,dailyBook,obsoleteChart};
 })();
 if(typeof module!=='undefined')module.exports=NewWorld;

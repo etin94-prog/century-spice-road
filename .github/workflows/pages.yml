@@ -42,6 +42,7 @@ jobs:
           node qa/cept-session.cjs
           node qa/cept-shops.cjs
           node qa/cept-new-voyage.cjs
+          node qa/cept-deck-play.cjs
           node qa/cept-stages.cjs
           node qa/cept-editions.cjs
           node qa/cept-ps2-story-values.cjs
