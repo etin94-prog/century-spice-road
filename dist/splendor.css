@@ -105,14 +105,16 @@ html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
 #seats .wallet .g5{outline:1px solid #ffdc85}
 header #reserved,header #options{min-height:44px;min-width:44px}
 @media(orientation:landscape){
+ html[data-table="splendor"] body .card .cost,
+ html[data-table="splendor"] #patrons .nobleTile .nobleCost{flex-wrap:wrap-reverse}
  .row{grid-template-columns:28px repeat(4,minmax(0,1fr))}
  .orient .row{grid-template-columns:34px repeat(6,minmax(0,1fr)) 34px}
  .row .deck{background-size:auto;border-inline:3px solid #2f514b}
 }
 @media(orientation:landscape) and (max-width:680px){
  .orient .row .card{padding:1px;gap:0}
- .orient .row .cost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
- .orient .row .cost .gem{padding:0;border:0;font-size:10px;line-height:11px;text-align:center}
+ html[data-table="splendor"] .orient #market .cost{width:100%;gap:0}
+ .orient .row .cost .gem{flex:0 0 50%;min-width:0;padding:0;border:0;font-size:10px;line-height:11px;text-align:center}
  .orient .row .ability{max-width:100%;padding:0 1px;font-size:10px;line-height:11px;white-space:normal}
  .orient .row .face{font-size:12px}
  .orient .row .face .gem{font-size:10px;padding:0 1px}
