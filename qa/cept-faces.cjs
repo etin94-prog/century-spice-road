@@ -68,12 +68,13 @@ const {chromium}=require('playwright');
         const root=document.getElementById('map'),m=C.board(s),scenery=root.querySelector('.map-scenery');
         return {stage:!!m.stage,tiles:s.tiles.length,ordered:s.tiles.every((_,i)=>root.children[i].classList.contains('tile')),
           scenery:!!scenery,last:scenery===root.lastElementChild,wide:scenery?scenery.getBoundingClientRect().width>root.getBoundingClientRect().width:null,
-          marked:root.classList.contains('has-scenery'),around:document.getElementById('mapViewport').style.getPropertyValue('--scenery-around')};
+          marked:root.classList.contains('has-scenery'),garden:root.classList.contains('begins-garden')&&document.getElementById('mapViewport').style.getPropertyValue('--begins-garden'),around:document.getElementById('mapViewport').style.getPropertyValue('--scenery-around')};
       });
       assert.ok(board.ordered,edition);
       // A board with a picture of its own keeps it; any other lies on scenery that reaches past its edges.
       assert.equal(board.scenery,!board.stage,edition);assert.equal(board.marked,!board.stage,edition);
-      if(board.scenery){assert.ok(board.last&&board.wide,edition);assert.match(board.around,/^#[0-9a-f]{6}$/,edition);}
+      // A Begins garden picture, where drawn, lies under the board in place of the scenery.
+      if(board.scenery&&!board.garden){assert.ok(board.last&&board.wide,edition);assert.match(board.around,/^#[0-9a-f]{6}$/,edition);}
       assert.deepEqual(errors,[],edition);
       console.log(edition+': '+faces.drawn+' of '+faces.listed+' faces drawn, '+faces.shapes+' item and spell shapes, '+(board.scenery?'scenery under the board':'board picture kept'));
       await page.close();
