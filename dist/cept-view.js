@@ -1652,6 +1652,11 @@ function map(){
   if(s.newVoyage&&/^new-(?:[1-9]|1[0-4])$/.test(s.mapId)){
     viewport.style.setProperty('--voyage-landscape','url("art/cept-chapters/'+s.mapId+'.webp")');
   }else viewport.style.removeProperty('--voyage-landscape');
+  // Begins lies in a painted garden where one is drawn for the map (cept-begins-art.js).
+  const garden=C.edition==='begins'&&!s.newVoyage&&typeof CepterBeginsArt!=='undefined'&&CepterBeginsArt.maps.has(s.mapId);
+  if(garden)viewport.style.setProperty('--begins-garden','url("art/cept-begins/maps/'+s.mapId+'.webp")');
+  else viewport.style.removeProperty('--begins-garden');
+  root.classList.toggle('begins-garden',garden);
   root.closest('.atlas').classList.toggle('in-battle',!!s.battle);root.inert=!!s.battle;
   const standing=s.phase==='over'?-1:s.players[s.turn].pos,reviewingSymbols=!!currentSymbolMapTrade();
   const canTarget=!pending&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s)&&!room.busy);

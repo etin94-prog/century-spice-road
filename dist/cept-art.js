@@ -152,6 +152,12 @@ function cardFrame(id,appearance,painting,miniature,illustration=false){
   const {name,type,stats,colors:[dark,tone,trim]}=appearance,card=Cepter.cards[id];
   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=400;
   const ctx=canvas.getContext('2d');
+  if(beginsPrint()){
+    const src=beginsCardFrame(ctx,card,appearance,painting,miniature);
+    cardFrameCache.set(cacheKey,src);
+    if(typeof keepCardFrame==='function')keepCardFrame(cacheKey);
+    return src;
+  }
   const fill=ctx.createLinearGradient(0,0,320,400);
   fill.addColorStop(0,tone);fill.addColorStop(.65,dark);
   ctx.fillStyle=fill;ctx.fillRect(0,0,320,400);
@@ -191,6 +197,53 @@ function cardFrame(id,appearance,painting,miniature,illustration=false){
   return src;
 }
 const cardArtKey=card=>Cepter.combo.key(card)||card.name;
+// Begins prints its cards on light parchment: dark ink, a thin rule round the picture, the element as a small
+// coloured seal. The parchment is a drawn texture once art/cept-begins/frame.webp exists (cept-begins-art.js).
+const beginsPrint=()=>Cepter.edition==='begins'&&typeof CepterBeginsArt!=='undefined'&&typeof NewWorld==='undefined';
+let beginsParchment=null;
+if(typeof CepterBeginsArt!=='undefined'&&CepterBeginsArt.frame&&Cepter.edition==='begins'){
+  beginsParchment=new Image();beginsParchment.src='art/cept-begins/frame.webp';
+}
+function beginsCardFrame(ctx,card,{name,type,stats,colors:[,tone]},painting,miniature){
+  const ink='#2b2118',faded='#6b5a43';
+  if(beginsParchment?.complete&&beginsParchment.naturalWidth)ctx.drawImage(beginsParchment,0,0,320,400);
+  else{
+    const paper=ctx.createRadialGradient(160,180,40,160,200,280);
+    paper.addColorStop(0,'#f3ead3');paper.addColorStop(.7,'#e6d7b6');paper.addColorStop(1,'#c9b48c');
+    ctx.fillStyle=paper;ctx.fillRect(0,0,320,400);
+    // A few fibres, the same on every card so the faces stay steady.
+    ctx.globalAlpha=.08;ctx.strokeStyle=ink;ctx.lineWidth=1;
+    for(let i=0;i<18;i++){const y0=(i*53)%400;ctx.beginPath();ctx.moveTo(0,y0);ctx.bezierCurveTo(110,y0+9,210,y0-7,320,y0+4);ctx.stroke();}
+    ctx.globalAlpha=1;
+  }
+  const [x,y,w,h]=[22,48,276,236];
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  if(painting){
+    const scale=Math.max(w/painting.naturalWidth,h/painting.naturalHeight);
+    const pw=painting.naturalWidth*scale,ph=painting.naturalHeight*scale;
+    ctx.drawImage(painting,x+(w-pw)/2,y+(h-ph)/2,pw,ph);
+  }else{ctx.fillStyle='#d8c8a4';ctx.fillRect(x,y,w,h);CepterCardPaint.paint(ctx,card,cardArtKey(card),x,y,w,h,miniature);}
+  ctx.restore();
+  ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+  ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.strokeRect(x-5,y-5,w+10,h+10);ctx.strokeRect(9,9,302,382);ctx.globalAlpha=1;
+  // The element seal: a small diamond in the element's colour over the picture's top edge.
+  ctx.fillStyle=tone;ctx.strokeStyle=ink;ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(160,y-17);ctx.lineTo(177,y);ctx.lineTo(160,y+17);ctx.lineTo(143,y);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.textBaseline='middle';
+  const text=(label,at,line,size,width,color,align='center',weight=700)=>{
+    ctx.textAlign=align;ctx.font=weight+' '+size+'px "Noto Serif KR",serif';
+    while(ctx.measureText(label).width>width&&size>13){size--;ctx.font=weight+' '+size+'px "Noto Serif KR",serif';}
+    ctx.fillStyle=color;ctx.fillText(label,at,line,width);
+  };
+  text(type,30,24,18,110,faded,'left',600);
+  const rarity=card.catalog?.rarity;
+  if(rarity)text(rarity,290,24,18,40,faded,'right',600);
+  text(name,160,y+h+30,27,w-10,ink);
+  ctx.globalAlpha=.5;ctx.fillStyle=ink;ctx.fillRect(70,y+h+50,180,1);ctx.globalAlpha=1;
+  text(stats||type,160,350,21,w,ink,'center',600);
+  text(card.cost+' G',160,377,19,w,faded);
+  return ctx.canvas.toDataURL('image/jpeg',.86);
+}
 // A plain face of the card's colour stands in while its picture waits to be drawn.
 const cardBlanks=new Map();
 function cardBlank([dark,tone,trim]){
@@ -248,6 +301,8 @@ function cardSeal(id){
     });
     return img;
   };
+  // Begins' own woodblock pictures, where drawn, stand in for the shared art.
+  if(beginsPrint()&&CepterBeginsArt.cards.has(cardKey))return illustrated('art/cept-begins/cards/'+cardKey+'.webp');
   if(typeof NewWorld!=='undefined'||saturnFace)
     return illustrated(saturnFace?'art/cept-voyage-faces/'+cardKey+'.webp?v=saturn1':voyageCardIllustrations[cardKey]);
   const drawnFace=()=>{

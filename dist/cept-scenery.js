@@ -8,9 +8,11 @@ const CepterScenery=(()=>{
     meadow:{around:['#2c4a2c','#3f6a38','#5d8a48'],kind:'grass',shore:'#6f9a55',sand:'#8faf63',ground:['#86a85a','#6a9148']},
     canyon:{around:['#1f1512','#3b2a20','#5a4030'],kind:'fog',shore:'#7a5a40',sand:'#b8946a',ground:['#a48a5a','#86704a']},
     sky:{around:['#0b1f3d','#1d4f86','#58a3d6'],kind:'clouds',shore:'#9fd0ee',sand:'#b9a888',ground:['#7fa35c','#5f8648']},
-    grove:{around:['#0c1d18','#17382c','#2a5a40'],kind:'fog',shore:'#3f7a58',sand:'#9aa56c',ground:['#6f9a52','#4f7a40']}
+    grove:{around:['#0c1d18','#17382c','#2a5a40'],kind:'fog',shore:'#3f7a58',sand:'#9aa56c',ground:['#6f9a52','#4f7a40']},
+    // Begins: a bright garden of lawn and pale stone, after the official screen.
+    garden:{around:['#36532c','#4f7536','#76a04c'],kind:'grass',shore:'#a5c574',sand:'#ddd3b4',ground:['#b4c98a','#97b56c']}
   };
-  const byEdition={ps2:'sea',dc:'sea',saturn:'sea',ps1:'dusk','3ds':'meadow',saga:'canyon',revolt:'sky',begins:'grove'};
+  const byEdition={ps2:'sea',dc:'sea',saturn:'sea',ps1:'dusk','3ds':'meadow',saga:'canyon',revolt:'sky',begins:'garden'};
   const terrain=[['#5a2a22','#c2512c','#ffb04a'],['#1f6f9a','#3fb1cf','#c9f4f6'],['#3d6b2d','#6fa043','#cfe58a'],['#7a6aa8','#b9a6dc','#f4e6ff']];
   const paved=['#6a5f4d','#a8966f','#e6d6a8'];
   const seeded=seed=>()=>{seed=Math.imul(seed^seed>>>15,2246822507)+0x9e3779b9|0;seed^=seed>>>13;return ((Math.imul(seed,3266489909)>>>0)%100000)/100000;};

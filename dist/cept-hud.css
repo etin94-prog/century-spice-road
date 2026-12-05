@@ -1172,3 +1172,11 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 @container(max-width:550px){
   :root #matchHud .seat.active .cept-figure{width:36px;height:38px}
 }
+/* Begins: small dark slate tiles lit by their element, on a bright garden (cept-begins-art.js). */
+#map[data-edition-board="begins"] .tile-surface{background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--land),transparent 35%) 0 22%,transparent 64%),linear-gradient(150deg,#555a61,#25282e 72%)}
+#map[data-edition-board="begins"] .tile::after{background:color-mix(in srgb,var(--land),#202227 20%)}
+#map[data-edition-board="begins"] .tile.special .tile-surface{background:radial-gradient(circle at 50% 50%,#f1d9a055 0 22%,transparent 64%),linear-gradient(150deg,#6b6256,#33302b 72%)}
+#map[data-edition-board="begins"] .tile.special::after{background:#c9b27e}
+#game .atlas:has(#map[data-edition-board="begins"]){--edition-ground:#4c6e38;--edition-glow:#c9e29a40}
+#game .atlas:has(#map.begins-garden) #mapViewport{background:linear-gradient(#0000 60%,#0003),var(--begins-garden) center / cover no-repeat #4c6e38}
+#map.begins-garden .map-scenery{display:none}
