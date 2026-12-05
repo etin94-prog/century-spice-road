@@ -22,7 +22,7 @@ Board Game Table의 **카드 로그라이크 → 발라트로**에서 시작하�
 
 - `node --test qa/balatro.mjs`로 족보, 점수, 저장 복구, 구매, 보스, 승리와 무한 모드 전환을 확인한다. 전체 조커 순회는 실행 오류와 비정상 점수를 잡는 검사이며 모든 조합의 원작 일치 여부를 검증하지 않는다.
 - `node --test qa/balatro-progress.mjs`로 해금과 저장 이관, 챌린지별 구성 및 제한, 상점과 보스 예외를 확인한다.
-- `node qa/balatro-run.mjs`는 전체 카드가 열린 테스트 환경에서 플라즈마 덱, 화이트 스테이크, TABLE8 시드로 시작한다. 공개된 손패와 상점 상품만 보고 24라운드를 진행한다.
+- `node qa/balatro-run.mjs`는 전체 카드가 열린 테스트 환경에서 플라즈마 덱, 화이트 스테이크, TABLE2 시드로 시작한다. 공개된 손패와 상점 상품만 보고 24라운드를 진행한다.
 - `node qa/balatro-release.cjs 사이트주소`로 PC와 휴대폰 크기에서 메뉴, 일반 런, 이전 저장 이관, 챌린지 해금을 확인한다. 별도 브라우저의 테스트 저장에 승리 직전 상태를 설정해 완료 처리를 검증한다.
 - Playwright와 Chrome이 있으면 `node qa/balatro-browser.cjs`로 4개 화면 크기를 확인한다. 기본 포트는 8194이며 BALATRO_URL로 변경한다. BALATRO_FILES=1이면 HTTP 응답을 로컬 dist 파일로 대체한다.
 - `node qa/balatro-local.cjs balatro-local.html`로 오프라인 실행본을 확인한다.

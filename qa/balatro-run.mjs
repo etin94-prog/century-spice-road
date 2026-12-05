@@ -1,6 +1,7 @@
 // A legal, deterministic Plasma Deck run. No state injection or lookahead at the draw pile.
 import * as E from '../dist/balatro-engine.mjs'
 import * as S from '../dist/balatro-score.mjs'
+import * as P from '../dist/balatro-progress.mjs'
 import assert from 'node:assert/strict'
 const weights={stunt:99,blue:89,banner:85,runner:75,square:79,castle:70,wee:65,arrow:64,face:68,scholar:55,odd:60,ice:42,stone:12,bull:86,blueprint:96,brain:90,hiker:49,walkie:54,drunk:20,c0:40,c1:26,c2:38,c3:42,c4:36,space:30,splash:45,gold:33,rocket:36,abstract:22,supernova:22,egg:1,half:22,joker:10,banana:20}
 const weight=a=>a.t==='joker'?(weights[a.k]||0)+(a.ed==='foil'?50:0):0
@@ -43,7 +44,10 @@ function choose(s){
  return best.ids||[s.forced||s.hand[0]]
 }
 export function play(seed){
- const s=E.start('plasma',seed)
+ const profile=P.profile()
+ profile.stakes.red=4
+ profile.unlocked=[...Object.keys(P.jokerGoals).map(k=>'joker/'+k),...Object.keys(P.voucherGoals).map(k=>'voucher/'+k)]
+ const s=E.start('plasma',seed,0,profile)
  while(!['lost','won'].includes(s.phase)){
   if(s.phase==='blind')E.begin(s)
   if(s.phase==='play')E.act(s,choose(s))
@@ -52,7 +56,7 @@ export function play(seed){
  }
  return s
 }
-const s=play(process.argv[2]||'TABLE8')
+const s=play(process.argv[2]||'TABLE2')
 console.log(s.seed,s.phase,s.round,s.ante,s.best,s.j.map(j=>j.k))
 assert.equal(s.phase,'won')
 assert.equal(s.round,24)

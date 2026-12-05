@@ -32,7 +32,7 @@ function chooseBoss(s){
 }
 function ante(s){
  s.disabled=false;s.blind=0;s.used=[];s.rerolled=false;chooseBoss(s)
- s.tags=shuffle(s,keys(tags).filter(k=>allowed(s,'tag',k)&&(s.ante>1||!['negative','planet','double','money','discard','rare','poly','speed'].includes(k)))).slice(0,2)
+ s.tags=shuffle(s,keys(tags).filter(k=>allowed(s,'tag',k)&&(s.ante>1||!['negative','planet','money','discard','standard','celestial','buffoon','spectral','top'].includes(k)))).slice(0,2)
  s.orbit=pick(s,planets(s));s.voucher=pick(s,keys(vouchers).filter(k=>allowed(s,'voucher',k)&&!v(s,k)&&(!k.endsWith('2')||v(s,k.slice(0,-1)))))||null
 }
 export function start(deck='red',seed='',stake=0,profile=null,challenge=0){
@@ -221,6 +221,7 @@ function settle(s){
  })
  s.pay=[['블라인드 보상',reward(s)],['남은 핸드 × '+s.left,noIncome?0:s.left*(green?2:1)],['남은 버리기',green?s.dis:0],['이자',(1+Number(has(s,'moon')))*interest],['카드 수입',income],['투자 태그',boss?s.invest:0]]
  if(boss){s.invest=0;if(s.deck==='anaglyph')s.doubles++}
+ s.unusedDiscards=(s.unusedDiscards||0)+s.dis
  s.phase='cash';s.extra=0;s.off=-1;s.forced=null
 }
 function do_cash(s){
@@ -244,10 +245,15 @@ function do_nextShop(s){
   }
  }
  s.pending=[]
- const packPool=['standard','arcana','arcana','celestial','celestial','buffoon','spectral'].filter(k=>allowed(s,'pack',k))
+ // Original pack weights in hundredths, with banned packs removed before the roll.
+ const packPool=keys(packs).filter(k=>allowed(s,'pack',k)).flatMap(k=>
+  (k==='buffoon'?[120,60,15]:k==='spectral'?[60,30,7]:[400,200,50]).map((weight,big)=>({k,big,weight})))
  s.packs=range(2).map(i=>{
   const first=s.shops===1&&!i&&allowed(s,'pack','buffoon')
-  return {t:'pack',k:first?'buffoon':pick(s,packPool),big:first?0:pick(s,[0,0,0,1,1,2])}
+  if(first)return {t:'pack',k:'buffoon',big:0}
+  let r=rand(s)*packPool.reduce((n,p)=>n+p.weight,0)
+  const {k,big}=packPool.find(p=>(r-=p.weight)<0)
+  return {t:'pack',k,big}
  })
  if(s.free)for(const a of [...s.goods,...s.packs])a.free=true
 }
@@ -260,14 +266,14 @@ function do_skip(s){
  for(let t=0;t<n;t++){
   if(k==='boss')chooseBoss(s)
   else if(k==='speed')s.money+=s.skips*5
-  else if(k==='discard')s.money+=s.throws
+  else if(k==='discard')s.money+=s.unusedDiscards||0
   else if(k==='top')common(s)
   else if(k==='cash')s.invest+=25
   else if(k==='money')s.money+=s.played.reduce((a,b)=>a+b,0)
   else if(k==='double')s.money+=Math.min(40,Math.max(0,s.money))
   else if(k==='hand')s.extra+=3
   else if(k==='planet')s.level[s.orbit]+=3
-  else if(packs[k]){if(!t)openPack(s,{k,big:2},n)}
+  else if(packs[k]){if(!t)openPack(s,{k,big:k==='spectral'?0:2},n)}
   else s.pending.push(k)
  }
 }

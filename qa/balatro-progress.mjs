@@ -106,6 +106,7 @@ test('locked and banned items stay out of shops, tags and packs',()=>{
  }
 })
 test('45 Joker conditions, 16 voucher upgrades and 31 achievements',()=>{
+ assert.deepEqual([0,1,2,3].map(r=>Object.values(D.jokers).filter(a=>(a[4]||0)===r).length),[61,64,20,5])
  assert.equal(Object.keys(P.jokerGoals).length,45);assert.equal(Object.keys(P.voucherGoals).length,16);assert.equal(P.awards.length-1,31)
  const s=regular(),p=s.profile
  E.begin(s)
