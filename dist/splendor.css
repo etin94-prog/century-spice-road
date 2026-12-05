@@ -78,10 +78,12 @@ header #reserved{width:auto;margin:0;white-space:nowrap}
   flex:none;width:68px;height:auto;aspect-ratio:1;padding:2px;
 }
 html[data-table="splendor"] #patrons .nobleTile .nobleCost{
-  display:flex;flex-wrap:nowrap;align-self:stretch;justify-content:center;gap:1px;
+  display:flex;flex-wrap:wrap;align-self:stretch;justify-content:center;
+  width:100%;gap:1px;padding:0;
 }
 html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
-  min-width:0;padding:0 1px;font:750 10px/13px system-ui;letter-spacing:0;
+  flex:none;min-width:0;border:0;padding:0;font:750 11px/12px system-ui;
+  font-variant-numeric:tabular-nums;letter-spacing:0;
 }
 .nobleTile b{font-size:12px;background:#30291dd9;border-radius:3px;padding-inline:3px}
 .nobleCost{display:flex;gap:1px;flex-wrap:wrap}
@@ -103,14 +105,16 @@ html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
 #seats .wallet .g5{outline:1px solid #ffdc85}
 header #reserved,header #options{min-height:44px;min-width:44px}
 @media(orientation:landscape){
+ html[data-table="splendor"] body .card .cost,
+ html[data-table="splendor"] #patrons .nobleTile .nobleCost{flex-wrap:wrap-reverse}
  .row{grid-template-columns:28px repeat(4,minmax(0,1fr))}
  .orient .row{grid-template-columns:34px repeat(6,minmax(0,1fr)) 34px}
  .row .deck{background-size:auto;border-inline:3px solid #2f514b}
 }
 @media(orientation:landscape) and (max-width:680px){
  .orient .row .card{padding:1px;gap:0}
- .orient .row .cost{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
- .orient .row .cost .gem{padding:0;border:0;font-size:10px;line-height:11px;text-align:center}
+ html[data-table="splendor"] .orient #market .cost{width:100%;gap:0}
+ .orient .row .cost .gem{flex:0 0 50%;min-width:0;padding:0;border:0;font-size:10px;line-height:11px;text-align:center}
  .orient .row .ability{max-width:100%;padding:0 1px;font-size:10px;line-height:11px;white-space:normal}
  .orient .row .face{font-size:12px}
  .orient .row .face .gem{font-size:10px;padding:0 1px}
@@ -328,6 +332,18 @@ dialog .picked .g4{box-shadow:inset 0 0 0 1px #00000040,0 2px 0 #a39a85,0 3px 4p
   .objectives{container-type:inline-size}
   #patrons .nobleTile{width:min(70px,calc((100cqi - 12px)/3));scroll-snap-align:start}
   #patrons:has(.nobleTile){scroll-snap-type:x proximity}
+
+  /* Four players start with five nobles. Leave four full-size columns in the market. */
+  body:not(:has(#modal.withMarket[open])) main:has(#seats > :nth-child(4)):has(#patrons > .nobleTile){
+    grid-template-columns:minmax(0,1fr) clamp(232px,35vw,390px);
+  }
+  html[data-table="splendor"] main:has(#seats > :nth-child(4)) #patrons:has(> .nobleTile){
+    gap:2px;
+  }
+  html[data-table="splendor"] main:has(#seats > :nth-child(4)) #patrons .nobleTile{
+    width:clamp(44px,calc((100cqi - 12px)/5),70px);
+    height:auto;
+  }
   #seats{grid-area:2 / 2;min-height:0;padding-top:0;overflow-y:auto;grid-auto-rows:minmax(47px,1fr)}
   main aside #save{position:static;max-width:none;font-size:10px;line-height:1.1}
 }
