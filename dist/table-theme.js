@@ -44,26 +44,38 @@
     occult: {unit:"주력", names:["그림자 술식","결계술","식신술","저주술","반전술","주력 핵"], signs:["◈","▣","✣","✶","⊕","◉"]},
     arcane: {unit:"룬", names:["무속성 룬","물 룬","땅 룬","불 룬","바람 룬","마력 인장"], signs:["⬡","≋","▲","♨","↟","◎"]},
   };
-  // Private packs can provide additional stills from slot 100. Older packs keep their cast slots.
-  const splendorCutCounts = {woodland:96, occult:88, ember:96};
+  // Every referenced still and motion frame contains a single reviewed character.
+  const splendorCastCuts = {
+    ember: [116, 1, 2, 130, 4, 126, 119, 7, 187, 164, 150, 154],
+    occult: [111, 112, 113, 114, 115, 116, 0, 118, 119, 120, 121, 3],
+  };
+  const splendorMotionCuts = new Set([111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 126, 130, 150, 154, 164, 187]);
+  const centuryPortrait = (market, index) => {
+    if (!showCast) return "";
+    const slot = (market ? 210 : 220) + index;
+    return '<span class="themePortrait centuryCast '+(market?'centuryFull':'centuryBust')+'" style="--character-art:var(--theme-portrait-'+slot+',none)" aria-hidden="true"></span>';
+  };
   const splendorCast = (id, color, patron = false, noble = false) => {
     if(!showCast&&theme!=="arcane")return "";
     const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
     const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
     const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
-    const cutCount = splendorCutCounts[theme] || 0;
-    const cut = cutCount ? 100 + (noble ? id % (cutCount / 4) : (id + (patron ? 73 : 0)) % cutCount) : null;
+    const cuts = splendorCastCuts[theme];
+    const cut = cuts ? cuts[(id + (patron ? 7 : 0)) % cuts.length]
+      : theme === "woodland" ? 100 + (noble ? id % 24 : (id + (patron ? 73 : 0)) % 96) : null;
+    const animated = !patron && cuts && splendorMotionCuts.has(cut);
     const portrait = "var(--theme-portrait-" + slot + ",none)";
     const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
-    const motion = patron || cut === null ? art : "var(--theme-motion-" + cut + "," + art + ")";
+    const motion = animated ? "var(--theme-motion-" + cut + "," + art + ")" : art;
     return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'" aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
-        '<span class="themePortrait castStill castSlot'+slot+'" data-motion-slot="'+(patron?null:cut)+'" style="--character-art:'+art+';--character-motion:'+motion+'"></span>'+
+        '<span class="themePortrait castStill castSlot'+slot+'"'+(animated?' data-motion-slot="'+cut+'"':'')+' style="--character-art:'+art+';--character-motion:'+motion+'"></span>'+
         (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
   };
   window.tableTheme = {
     resources:family === "splendor" ? resources[theme] : null,
     splendorCast,
+    centuryPortrait,
     theme,
     variant,
     art: (base, piece, i) => theme === "original" ? base : theme === "arcane" ? cept(i + piece * 7) : cardScene(i + piece),

@@ -122,6 +122,14 @@
   position:relative;z-index:2;
 }
 [data-table="spice"] .illustration small{z-index:2}
+[data-table="spice"] .themePortrait.centuryFull{
+  inset:4% 7% 15%;
+  background-position:center;
+}
+[data-table="spice"] .themePortrait.centuryBust{
+  inset:5% 9% 11%;
+  background-position:center bottom;
+}
 [data-table="catan"] .ccDev .ccEmblem{z-index:2}
 [data-table="expedition"] .site:has(.themePortrait) > :not(.themePortrait,.themeProp){
   position:relative;z-index:2;

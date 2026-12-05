@@ -3,7 +3,8 @@ const path = require("node:path");
 const { createCipheriv, createHmac, randomBytes } = require("node:crypto");
 
 const keyPath = process.argv[2];
-const artOnly = process.argv.includes("--art-only");
+const portraitsOnly = process.argv.includes("--portraits-only");
+const artOnly = portraitsOnly || process.argv.includes("--art-only");
 if (!keyPath) throw Error("Pass the path to the existing protected game key file");
 const { salt, iterations, key } = JSON.parse(fs.readFileSync(keyPath, "utf8"));
 const baseKey = Buffer.from(key, "base64");
@@ -31,7 +32,8 @@ if (!artOnly) fs.writeFileSync(manifestFile, manifest);
 for (const theme of themes) {
   const dir = path.join(root, "art/private-themes");
   const files = fs.readdirSync(dir).filter(name =>
-    name.startsWith(theme + "-") && /-(portrait|prop|motion)-[0-9]+\.webp$/.test(name)).sort();
+    name.startsWith(theme + "-") && /-(portrait|prop|motion)-[0-9]+\.webp$/.test(name) &&
+    (!portraitsOnly || !name.includes("-motion-"))).sort();
   if (theme !== "arcane" && !files.length) throw Error("Missing private artwork for " + theme);
   const images = files.map(name => [name, fs.readFileSync(path.join(dir, name)).toString("base64")]);
   const art = images.filter(([name]) => !name.includes("-motion-"));

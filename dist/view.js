@@ -31,13 +31,15 @@ function card(kind,c,i,disabled=false){
       const target=kind==='collection'?'data-hand-index="'+i+'"':'data-kind="play" data-i="'+i+'"';
       return '<button class="card'+(kind==='collection'?'':' tt-tilt')+'" '+target+' aria-label="'+effectLabel+'" '+(disabled?'disabled':'')+'>'+artwork+symbols+'</button>';
     }
+    const marketArt=tableTheme.theme==='original'?artwork:
+      '<span class="illustration '+artOf(c)+'" style="background-image:url('+tableTheme.spice(artOf(c),i)+')">'+tableTheme.centuryPortrait(true,i)+'</span>';
     const pile=sum(c.pile)?'<span class="marketPile">+ '+chips(c.pile)+'</span>':'';
-    return '<button class="card merchantTile tt-tilt" data-kind="buy" data-i="'+i+'" aria-label="영입 비용 '+i+'개, '+effectLabel+(pile?', 쌓인 자원 '+resources(c.pile):'')+'">'+artwork+'<span class="marketPrice">'+i+'</span>'+pile+symbols+'</button>';
+    return '<button class="card merchantTile tt-tilt" data-kind="buy" data-i="'+i+'" aria-label="영입 비용 '+i+'개, '+effectLabel+(pile?', 쌓인 자원 '+resources(c.pile):'')+'">'+marketArt+'<span class="marketPrice">'+i+'</span>'+pile+symbols+'</button>';
   }
   const reward=kind==='order'&&bonus(g,i);
   const label=kind==='order'?(reward?coinToken(reward):''):'내 손패';
   const ready=kind==='order'&&covers(g.players[mySeat()].bag,c.cost);
-  return '<button class="card tt-tilt'+(ready?' affordable':'')+'" data-kind="'+kind+'" data-i="'+i+'">'+face(c,ready?label+'<span class="canOrder" aria-label="달성 가능" title="달성 가능">✓</span>':label)+'</button>';
+  return '<button class="card tt-tilt'+(ready?' affordable':'')+'" data-kind="'+kind+'" data-i="'+i+'">'+face(c,ready?label+'<span class="canOrder" aria-label="달성 가능" title="달성 가능">✓</span>':label,false,i)+'</button>';
 }
 // A face-down pile: thinner once only a few cards remain, an outline when empty.
 const deckPile=(n,kind)=>'<i class="deckPile '+kind+(n?n<6?' thin':'':' empty')+'" aria-hidden="true"></i>';
@@ -91,7 +93,7 @@ function render(){
       return;
     }
     const c=(kind==='order'?g.orders:kind==='buy'?g.market:p.hand)[i];
-    modal(kind==='order'?'주문 살펴보기':'상인 살펴보기','<div class="detailFace">'+face(c,kind==='order'?'':type(c))+'</div><p>'+(kind==='order'?'필요한 향신료 '+chips(c.cost):'카드 효과 '+desc(c))+'</p>',true);
+    modal(kind==='order'?'주문 살펴보기':'상인 살펴보기','<div class="detailFace">'+face(c,kind==='order'?'':type(c),kind==='buy',i)+'</div><p>'+(kind==='order'?'필요한 향신료 '+chips(c.cost):'카드 효과 '+desc(c))+'</p>',true);
   });
   if(el('modal').open&&el('collection'))inspectSeat(+el('collection').dataset.seatIndex);
   const entry=g.log[0];
@@ -265,7 +267,7 @@ function editor(){
   }
   if(a.pay.length||a.steps.length||sum(a.drop))body+='<button id="undo">선택 초기화</button>';
   body+='<div class="actionConfirm"><button class="primary" id="confirm" '+(!raw||sum(raw)-sum(a.drop)>10?'disabled':'')+'>'+label+'</button></div>';
-  modal(title,(a.kind==='rest'?'':'<div class="detailFace">'+face(c,'선택한 카드')+'</div>')+body);
+  modal(title,(a.kind==='rest'?'':'<div class="detailFace">'+face(c,'선택한 카드',a.kind==='buy',a.kind==='play'?null:a.i)+'</div>')+body);
   el('body').querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
     const field=b.dataset.pick,t=+b.dataset.val;if(field==='drop')a.drop[t]++;else{a.drop=zeros();if(field==='n')a.n=t;else a[field].push(t);}
     if(a.kind==='buy'){

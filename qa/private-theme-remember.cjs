@@ -8,9 +8,12 @@ const root = join(__dirname, "../dist");
 const scope = "Boardgame Pages / theme media / v1";
 const host = "https://boardgame-remember.test/";
 const password = randomBytes(18).toString("base64");
-const sample = readFileSync(join(root,"art/table-themes/woodland-card-0.webp")).toString("base64");
-const portraits = JSON.stringify([["test-portrait-0.webp", sample],
-  ...Array.from({length:96}, (_, i) => ["test-portrait-"+(100+i)+".webp", sample])]);
+const sample = "UklGRiwAAABXRUJQVlA4ICAAAABQAQCdASoCAAIAAUAmJQBOgCgAAP7vvVeLuxHGXijwAA==";
+const slots = [...Array.from({length:8}, (_, i) => i),
+  ...Array.from({length:96}, (_, i) => 100+i),
+  ...Array.from({length:6}, (_, i) => 210+i),
+  ...Array.from({length:5}, (_, i) => 220+i)];
+const portraits = JSON.stringify(slots.map(slot => ["test-portrait-"+slot+".webp", sample]));
 function fixture() {
   const salt = randomBytes(16), iterations = 100000;
   const raw = pbkdf2Sync(password, salt, iterations, 32, "sha256");
@@ -59,7 +62,7 @@ async function test() {
     await page.goto(host + "splendor.html?theme=occult");
     const cardCut = p => p.locator("#market .card .castStill").first().evaluate(node=>{
       const art=node.style.getPropertyValue("--character-art");
-      const slot=art.match(/--theme-portrait-(1[0-9]{2})/)?.[0];
+      const slot=art.match(/--theme-portrait-\d+/)?.[0];
       return !!slot&&getComputedStyle(document.documentElement).getPropertyValue(slot).includes("blob:")&&
         getComputedStyle(node).backgroundImage.includes("blob:");
     });
@@ -92,6 +95,29 @@ async function test() {
     await newTab.reload();
     await unlocked(newTab);
     assert.equal(await cardCut(newTab),true,"The landscape market restores a protected card-specific cut");
+    for (const theme of ["ember","occult"]) {
+      await newTab.goto(host+"splendor.html?theme="+theme);
+      await unlocked(newTab);
+      const visible = await newTab.locator("#market .card").evaluateAll(cards => cards.map(card => {
+        const portraits = card.querySelectorAll(".castStill");
+        return {count:portraits.length, art:getComputedStyle(portraits[0]).backgroundImage};
+      }));
+      assert(visible.length > 0 && visible.every(item => item.count === 1 && item.art.includes("blob:")),
+        theme + " development cards each use one protected character");
+    }
+    for (const theme of ["ember","occult","woodland"]) {
+      await newTab.goto(host+"spice.html?theme="+theme);
+      await unlocked(newTab);
+      for (const [row, framing, start, size] of [["merchants","centuryFull",210,6],["orders","centuryBust",220,5]]) {
+        const actual = await newTab.locator("#"+row+" ."+framing).evaluateAll(nodes => nodes.map(node => ({
+          slot:Number(node.style.getPropertyValue("--character-art").match(/--theme-portrait-(\d+)/)?.[1]),
+          visible:getComputedStyle(node).backgroundImage.includes("blob:"),
+        })));
+        assert.deepEqual(actual, Array.from({length:size}, (_, i) => ({slot:start+i, visible:true})),
+          theme + " has different characters in its full and half-body market rows");
+      }
+    }
+
 
     const differentPhone = await browser.newContext(device);
     await mount(differentPhone);

@@ -6,7 +6,7 @@
   const utf8 = new TextEncoder();
   const decode64 = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const directory = "protected-themes/";
-  const artFile = theme + "-art.bin" + (document.documentElement.dataset.table === "splendor" ? "?v=frame-1" : "");
+  const artFile = theme + "-art.bin?v=solo-1";
   const assets = new Map();
   const requestedMotion = new Set();
   let key, musicLoading, musicUrl;
