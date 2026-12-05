@@ -2173,9 +2173,12 @@ function paintTable(){
   const openSeat=j=>{seatSummary(j);$('seatDialog').dataset.seat=j;$('seatDialog').showModal();};
   $('handSeatInfo').hidden=handSeat==null;
   $('handSeatInfo').onclick=()=>openSeat(handSeat);
-  swapChildren($('seats'),Array.from(s.turnOrder||s.players.keys(),j=>{
+  const seatOrder=Array.from(s.turnOrder||s.players.keys()),activeAt=Math.max(0,seatOrder.indexOf(i));
+  swapChildren($('seats'),seatOrder.map((j,at)=>{
     const v=s.players[j],ownHand=j===handSeat;
     const box=btn('',()=>{if(ownHand)handPanel.open=!handPanel.open;else openSeat(j);},'seat'+(i===j?' active':'')),wealth=C.total(s,j);
+    // Turns still to come, counted from the player now moving (Begins lines the panels up this way).
+    box.style.setProperty('--turn-step',(at-activeAt+seatOrder.length)%seatOrder.length);
     box.dataset.hudSeat=j;
     if(ownHand){
       box.setAttribute('aria-controls','handPanel');

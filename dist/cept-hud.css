@@ -1129,3 +1129,29 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 @media(max-height:550px){#game:has(.story-bark) .voyage-tip{visibility:hidden!important}}
 .voyage-leave{max-width:min(92vw,24rem);padding:18px;border:1px solid #e0bc76;border-radius:14px;background:#1a2230;color:#fdf3d9}.voyage-leave h2{margin:0 0 6px;font-size:18px}.voyage-leave button{min-height:48px;margin:6px 8px 0 0}
 .match-fault{position:fixed;z-index:60;left:50%;bottom:24px;translate:-50% 0;box-sizing:border-box;width:min(92vw,26rem);padding:14px;border:1px solid #ff9d8a;border-radius:14px;background:#2a1414;color:#fff0e6;font:600 15px/1.45 system-ui}.match-fault p{margin:0 0 8px}.match-fault button{min-height:48px;margin-right:8px;padding:0 14px}
+
+/* Begins: like the official screen, the player whose turn it is sits top-left with their face,
+   total magic and cash; the others follow in compact panels, and round and goal move right. */
+[data-cept-edition=begins] #matchHud{grid-template-columns:minmax(0,2.6fr) minmax(0,.9fr) auto}
+[data-cept-edition=begins] #matchHud #seats{grid-column:1;grid-row:1;display:flex}
+[data-cept-edition=begins] #matchHud .match-identity{grid-column:2;grid-row:1;text-align:right}
+[data-cept-edition=begins] #matchHud .match-progress{justify-content:flex-end}
+[data-cept-edition=begins] #matchHud .match-tools{grid-column:3;grid-row:1}
+[data-cept-edition=begins] #matchHud .seat{flex:1 1 0;order:var(--turn-step,0)}
+[data-cept-edition=begins] #matchHud .seat.active{flex:1.8 1 0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-content:center;background:linear-gradient(90deg,#5a3424,#3a2c22);box-shadow:inset 0 -3px var(--color)}
+[data-cept-edition=begins] #matchHud .seat.active .cept-figure{display:block;grid-row:1 / span 3;float:none;width:40px;height:42px;margin:0;object-fit:cover;object-position:50% 8%;border-radius:6px;background:#0006;box-shadow:0 0 0 1.5px var(--color)}
+[data-cept-edition=begins] #matchHud .seat.active .seat-wealth{font-size:15px}
+@container(max-width:550px){
+  [data-cept-edition=begins] #matchHud{grid-template-columns:minmax(0,1fr) auto}
+  [data-cept-edition=begins] #matchHud .match-identity{grid-column:1 / -1;grid-row:1;text-align:left}
+  [data-cept-edition=begins] #matchHud .match-progress{justify-content:flex-start}
+  [data-cept-edition=begins] #matchHud #seats{grid-column:1;grid-row:2}
+  [data-cept-edition=begins] #matchHud .match-tools{grid-column:2;grid-row:2}
+  /* Three or four seats: title and tools share the top line, the seats take the full width below. */
+  [data-cept-edition=begins] #matchHud.many-seats .match-identity{grid-column:1;grid-row:1}
+  [data-cept-edition=begins] #matchHud.many-seats .match-tools{grid-column:2;grid-row:1}
+  [data-cept-edition=begins] #matchHud.many-seats #seats{grid-column:1 / -1;grid-row:2}
+  [data-cept-edition=begins] #matchHud .seat.active{flex:1.6 1 0;column-gap:4px}
+  [data-cept-edition=begins] #matchHud .seat.active .cept-figure{width:30px;height:40px}
+  [data-cept-edition=begins] #matchHud .seat.active .seat-wealth{font-size:13px}
+}

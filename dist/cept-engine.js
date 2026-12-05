@@ -3374,4 +3374,6 @@ const modernEditionsReady=typeof module!=='undefined'||typeof CepterEditionModer
 const handheldEditionReady=typeof module!=='undefined'||typeof CepterEdition2012!=='undefined';
 const Cepter=createCepter(['dc','saturn','ps1'].includes(editionParam)||handheldEditionReady&&editionParam==='3ds'||
   modernEditionsReady&&['saga','revolt','begins'].includes(editionParam)?editionParam:'ps2');
+// Lets an edition's stylesheet follow its own screen layout (Begins puts the current player top-left).
+if(typeof document!=='undefined'&&editionParam)document.documentElement.dataset.ceptEdition=editionParam;
 if(typeof module!=='undefined'){module.exports=Cepter;module.exports.createEdition=createCepter;}
