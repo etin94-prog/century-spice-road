@@ -6,6 +6,7 @@ const name=i=>i===mySeat()?'나':online&&i<online.config?.humans?'친구 '+(i+1)
 const gem=(i,n='')=>'<span class="gem g'+i+'" title="'+gemNames[i]+'" aria-label="'+gemNames[i]+' '+n+'">'+gemSigns[i]+n+'</span>';
 const chips=vs=>vs.map((v,i)=>v?gem(i,v):'').join(' ');
 let g=newGame(),timer,flightActor=null,flight=null,flightTimer;
+let purchaseCastTimer,purchaseCastUrl;
 const movingTokens=new Set();
 function modal(title,body,withMarket=false){
   if(ceremony)stopCeremony();
@@ -218,7 +219,7 @@ function seatTableau(p, i){
     const count=color===5?ids.length:p.bonus[color];
     const label=color===5?'특수 카드 '+count+'장':gemNames[color]+' 할인 '+count+' · '+ids.length+'장';
     const spread=ids.length<2?0:Math.min(58,38+(ids.length-2)*10);
-    const cards=ids.map((id,j)=>'<i aria-hidden="true" style="--pos:'+ (ids.length===1?0:j/(ids.length-1))+';background-image:url('+guildCardArt(id)+')"></i>').join('');
+    const cards=ids.map((id,j)=>{const look=tableTheme.cardLook(id);return '<i aria-hidden="true" style="--pos:'+ (ids.length===1?0:j/(ids.length-1))+';background-image:'+(look?'var(--theme-portrait-'+look.slot+',none),':'')+'url('+guildCardArt(id)+')"></i>';}).join('');
     return '<span class="pile g'+color+'" title="'+label+'" aria-label="'+label+'"><span class="layers" style="--spread:'+spread+'%">'+cards+'</span><strong><span class="tableauSymbol">'+gemSigns[color]+'</span>'+count+'</strong></span>';
   }).join('');
   const wallet=p.tokens.map((n,color)=>'<span class="gem g'+color+(n?'':' zero')+'" aria-label="'+gemNames[color]+' 토큰 '+n+'개"><span class="tableauSymbol">'+gemSigns[color]+'</span>'+n+'</span>').join('');
@@ -230,6 +231,9 @@ function seatTableau(p, i){
     '<span class="wallet" aria-label="보유 토큰">'+wallet+'</span></button>';
 }
 function render(){
+  const salt=online?'room:'+location.search:(g.castSeed||g.decks.map(deck=>deck[0]).join('-')+'-'+g.players.length);
+  tableTheme.planSplendor([...g.market.flat().map(id=>'d'+id),
+    ...(g.cities?g.cities.map(id=>'p'+id):g.nobles.map(id=>'n'+id))],salt,!online);
   announcePlayerTurn(myTurn());
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
   el('seats').innerHTML=g.players.map(seatTableau).join('');
@@ -292,6 +296,16 @@ function inventory(i){
     '<p>'+resourceName+'　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p>'+
     '<p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div>');
   el('modal').scrollTop=el('body').scrollTop=0;
+  bind('owned',id=>{
+    const element=el('body').querySelector('[data-owned="'+id+'"]'),rect=element.getBoundingClientRect();
+    const c=catalog[id],look=tableTheme.cardLook(id);
+    if(!look)return;
+    const preview=flat(element.outerHTML,'row');
+    close();
+    stage({kind:'collection',title:look.caption,items:[{rect,front:preview,
+      back:info(look.name,[['명성',c.vp+'점'],['구매 비용',chips(c.cost)||'없음']],look.move||''),
+      label:look.name}],hint:'카드를 눌러 뒷면 보기',onClose:()=>inventory(i)});
+  });
   bind('buy-held',id=>{
     const action=heldPurchase(id);
     if(action)prepare(action);
@@ -318,6 +332,9 @@ function cardMenu(id,held,rect=null){
     buy=()=>prepare({kind:held?'held':'buy',i:id,pay:bill});
   }
   const actions='<button id="stageCancel">'+(mine?'취소':'닫기')+'</button>'+(mine?'<button class="primary" id="buy" '+(can?'':'disabled')+'>'+(can?'구매':resourceName+' 부족')+'</button>':'')+(reserve?'<button id="reserve">예약'+gold+'</button>':'');
+  const look=tableTheme.cardLook(id);
+  if(look)back=back.replace('<small class="flipHint">','<p><span class="k">인물</span><span class="v">'+look.caption+
+    (look.move?' · '+look.move:'')+'</span></p><small class="flipHint">');
   const front=flat(src?src.outerHTML:card(id,'zoom'),'row');
   stage({kind:'card',id,title:held?'내 예약 카드':'',items:[{src,rect:rect||undefined,front,back,label:(c.tier+1)+'단계 개발 카드'}],actions,hint:'카드를 누르면 비용 · 바깥을 누르면 제자리로',onClose:schedule});
   if(el('buy'))el('buy').onclick=buy;
@@ -406,7 +423,30 @@ function captureMove(actor,a,animate){
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
+function stopPurchaseCast(){
+  clearTimeout(purchaseCastTimer);
+  if(purchaseCastUrl)URL.revokeObjectURL(purchaseCastUrl);
+  purchaseCastUrl=null;
+}
+function playPurchaseCast(card,holdFrom,holdUntil,duration){
+  const portrait=card.querySelector('[data-motion-slot]');
+  if(!portrait)return;
+  const slot=Number(portrait.dataset.motionSlot);
+  const pending=window.boardPrivateCardMotion?.(slot);
+  const limit=performance.now()+duration*holdUntil;
+  purchaseCastTimer=setTimeout(async ()=>{
+    const blob=await pending;
+    if(flight!==card||performance.now()>=limit)return;
+    if(blob){
+      purchaseCastUrl=URL.createObjectURL(blob);
+      portrait.style.setProperty('--purchase-motion','url('+purchaseCastUrl+')');
+    }else if(location.protocol==='https:')return;
+    card.classList.add('castBuying');
+    purchaseCastTimer=setTimeout(()=>card.classList.remove('castBuying'),Math.max(0,limit-performance.now()));
+  },duration*holdFrom);
+}
 function finish(){
+  stopPurchaseCast();
   clearTimeout(contactTimer);
   clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
@@ -465,7 +505,7 @@ function advance(a,remote=false,sub=false){
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
   if(online&&(el('modal').open||trayOpen()))close();
-  stopAI();clearTimeout(flightTimer);flight?.remove();flight=null;
+  stopAI();stopPurchaseCast();clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
   flightActor=actor;
   const sound=a.kind==='take'?'gem':['reserve','blind'].includes(a.kind)?'buy':'play';
@@ -490,9 +530,12 @@ function advance(a,remote=false,sub=false){
     f.animate([{transform:'scale('+k+')'},{transform:'translate('+(w0*k*.02)+'px,'+(h0*k*.02)+'px) scale('+(k*.96)+')',offset:.06},{transform:'scale('+k+')',offset:.14},{transform:'scale('+k+')',offset:.55},{transform:end,opacity:arrivalOpacity}],{duration,fill:'forwards',easing:'ease-in-out'});
   }else{
   Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
-  const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
+  const hasCast=(a.kind==='buy'||a.kind==='held')&&f.querySelector('[data-motion-slot]');
+  const scale=hasCast?Math.min(2.15,(innerHeight-70)/r.height,(innerWidth-40)/r.width):1.12;
+  const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale('+scale+')';
   f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:arrivalOpacity}],{duration,fill:'forwards'});
   }
+  if(a.kind==='buy'||a.kind==='held')playPurchaseCast(f,.15,motion.lift ? .55 : .84,duration);
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopImmediatePropagation();finish();}},true);
@@ -621,7 +664,9 @@ function setup(preferredMode){
         history.replaceState(history.state,'',url);
       }
     }
-    function start(){g=newGame(roles.slice(0,count-1),Math.random,mode);syncMode();close();save();render();schedule();}
+    function start(){g=newGame(roles.slice(0,count-1),Math.random,mode);g.castSeed=Date.now().toString(36);syncMode();close();save();render();
+      const deck=el('market').querySelector('.deckPile,.deckBack');
+      cardMotion.deal(document.querySelectorAll('#market .card'),{from:deck,delay:cardMotion.shuffle(deck)});schedule();}
     el('new').onclick=()=>{
       if(!resumed||g.over){start();return;}
       modal('현재 대국을 교체할까요?','<p>'+guildNames[g.mode||'base']+' · '+g.round+'라운드가 이 기기에 저장되어 있습니다.</p><button id="continueGame" class="primary">현재 대국 이어하기</button> <button id="replaceGame">새 대국으로 교체</button>');

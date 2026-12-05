@@ -59,12 +59,16 @@ function paperHit(start,strength){
   paper.connect(filter);filter.connect(env);env.connect(soundBus);paper.start(start);
   paper.onended=()=>{paper.disconnect();filter.disconnect();env.disconnect();};
 }
-function actionSound(kind){
+function actionSound(kind,{delay=0,gain=1}={}){
   if(!audioEngine||audioEngine.state!=='running'||!preferences.sound||document.hidden)return;
-  synthesizeSound(kind,audioEngine.currentTime+.005);
+  synthesizeSound(kind,audioEngine.currentTime+.005+delay,gain);
 }
-function synthesizeSound(kind,t){
-  if(kind==='play'){
+function synthesizeSound(kind,t,gain=1){
+  if(kind==='riffle'){
+    for(let i=0;i<9;i++)paperHit(t+i*.027,gain*(.23-i*.015));
+  }else if(kind==='deal'){
+    paperHit(t,gain*.28);note(soundBus,53,t+.018,.056,gain*.07,'sine');
+  }else if(kind==='play'){
     paperHit(t,.85);note(soundBus,50,t,.092,.32,'sine');
   }else if(kind==='rest'||kind==='buy'){
     paperHit(t,.28);if(kind==='rest')paperHit(t+.06,.21);

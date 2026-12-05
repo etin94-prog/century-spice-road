@@ -299,7 +299,9 @@ function openSetup(){
     el('body').querySelectorAll('[data-count]').forEach(b=>b.onclick=()=>{count=+b.dataset.count;draw();});
     selected.slice(0,count-1).forEach((_,j)=>el('level'+j).onchange=e=>{selected[j]=e.target.value;el('info'+j).textContent=descriptions[selected[j]];});
     el('friend').onclick=createOnline;
-    el('new').onclick=()=>{stopAI();clearTimeout(turnTimer);flightActor=null;g=newGame(selected.slice(0,count-1));save();close();render();};
+    el('new').onclick=()=>{stopAI();clearTimeout(turnTimer);flightActor=null;g=newGame(selected.slice(0,count-1));save();close();render();
+      const deck=el('merchantDeck').querySelector('.deckPile');
+      cardMotion.deal(document.querySelectorAll('#orders .card,#merchants .card,#hand .card'),{from:deck,delay:cardMotion.shuffle(deck)});};
   }
   draw();
 }

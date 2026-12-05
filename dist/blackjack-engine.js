@@ -7,16 +7,39 @@ const Blackjack=(()=>{
     const soft=cards.some(id=>rank(id)===0)&&total+10<=21;
     return {total:total+(soft?10:0),soft};
   }
+  const shoeSize=6*52, defaultCut=64, cutChoices=[64,52,78];
+  const cutOf=value=>cutChoices.includes(value)?value:defaultCut;
+  const remainingToCut=g=>Math.max(0,g.shoe.length-cutOf(g.cut));
+  const needsShuffle=g=>remainingToCut(g)===0;
   function shuffle(){
-    const cards=Array.from({length:312},(_,i)=>i%52);
+    const cards=Array.from({length:shoeSize},(_,i)=>i%52);
     for(let i=cards.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cards[i],cards[j]]=[cards[j],cards[i]];}
     return cards;
   }
   // limit 0 is an open-ended table: nobody is ranked and broke AI seats buy back in.
-  function table(count=1,chips=500,limit=5){return {bots:Array.from({length:count-1},()=>({chips:500,hand:null})),phase:'bet',chips,base:chips,limit,stake:10,round:0,shoe:[],hands:[],dealer:[],index:0,insurance:0,net:0};}
-  function deal(g){
+  function table(count=1,chips=500,limit=5){return {bots:Array.from({length:count-1},()=>({chips:500,hand:null})),phase:'bet',chips,base:chips,limit,stake:10,round:0,shoe:[],cut:defaultCut,shuffleCount:0,hands:[],dealer:[],index:0,insurance:0,net:0};}
+  function drawCard(g){
+    if(!g.shoe.length){
+      // A long round can reach the end of the shoe. Only cards from previous hands may re-enter play.
+      const inUse=g.dealer.concat(...g.hands.map(h=>h.cards),...g.bots.map(bot=>bot.hand?.cards||[]));
+      const counts=Array(52).fill(0);
+      for(const id of inUse)counts[id]++;
+      g.shoe=shuffle().filter(id=>{
+        if(!counts[id])return true;
+        counts[id]--;
+        return false;
+      });
+      g.shuffleCount=(g.shuffleCount||0)+1;
+    }
+    return g.shoe.pop();
+  }
+  function deal(g,nextCut=g.cut){
     if(g.phase!=='bet'||!Number.isInteger(g.stake)||g.stake<2||g.stake%2||g.stake>g.chips)return false;
-    if(g.shoe.length<65)g.shoe=shuffle();
+    if(needsShuffle(g)){
+      g.shoe=shuffle();
+      g.cut=cutOf(nextCut);
+      g.shuffleCount=(g.shuffleCount||0)+1;
+    }
     g.round++;g.before=g.chips;g.chips-=g.stake;g.index=0;g.insurance=0;
     const cards=[];g.hands=[{cards,bet:g.stake}];g.dealer=[];
     for(const bot of g.bots){
@@ -26,8 +49,8 @@ const Blackjack=(()=>{
       if(bot.hand)bot.chips-=bet;
     }
     for(let i=0;i<2;i++){
-      cards.push(g.shoe.pop());for(const bot of g.bots)if(bot.hand)bot.hand.cards.push(g.shoe.pop());
-      g.dealer.push(g.shoe.pop());
+      cards.push(drawCard(g));for(const bot of g.bots)if(bot.hand)bot.hand.cards.push(drawCard(g));
+      g.dealer.push(drawCard(g));
     }
     g.phase=rank(g.dealer[0])===0?'insurance':'play';
     if(g.phase==='play')peek(g);return true;
@@ -70,7 +93,7 @@ const Blackjack=(()=>{
   function finishHand(g){
     if(g.index+1<g.hands.length){
       g.index++;const h=g.hands[g.index];
-      if(h.cards.length===1)h.cards.push(g.shoe.pop());
+      if(h.cards.length===1)h.cards.push(drawCard(g));
       if(h.splitAce||score(h.cards).total>=21)finishHand(g);
     }else {g.botIndex=0;g.phase=g.bots.length?'bots':'dealer';}
   }
@@ -85,11 +108,11 @@ const Blackjack=(()=>{
     }else if(action==='split'){
       const ace=rank(h.cards[0])===0;
       g.chips-=h.bet;g.hands.splice(g.index+1,0,{cards:[h.cards.pop()],bet:h.bet,splitAce:ace});
-      h.cards.push(g.shoe.pop());h.splitAce=ace;
+      h.cards.push(drawCard(g));h.splitAce=ace;
       if(ace||score(h.cards).total===21)finishHand(g);
     }else{
       if(action==='double'){g.chips-=h.bet;h.bet*=2;}
-      if(action!=='stand')h.cards.push(g.shoe.pop());
+      if(action!=='stand')h.cards.push(drawCard(g));
       if(action!=='hit'||score(h.cards).total>=21)finishHand(g);
     }
     return true;
@@ -113,18 +136,18 @@ const Blackjack=(()=>{
           }
         }
       }
-      if(h&&hit)h.cards.push(g.shoe.pop());
+      if(h&&hit)h.cards.push(drawCard(g));
       else g.botIndex++;
       if(g.botIndex===g.bots.length)g.phase='dealer';
       return;
     }
     if(g.phase!=='dealer')return;
-    if([...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].some(h=>!h.surrendered&&score(h.cards).total<=21 && !(h.cards.length===2&&score(h.cards).total===21&&(g.hands.length===1||!g.hands.includes(h))))&&score(g.dealer).total<17)g.dealer.push(g.shoe.pop());
+    if([...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].some(h=>!h.surrendered&&score(h.cards).total<=21 && !(h.cards.length===2&&score(h.cards).total===21&&(g.hands.length===1||!g.hands.includes(h))))&&score(g.dealer).total<17)g.dealer.push(drawCard(g));
     else settle(g);
   }
   const over=g=>g.limit>0&&g.round>=g.limit;
   // Winnings since the table opened: seats are ranked by these, not by bankroll.
   const gains=g=>[g.chips-g.base,...g.bots.map(bot=>bot.chips-500)];
-  return {table,over,gains,score,rank,pip,deal,actions,play,dealerStep};
+  return {table,over,gains,score,rank,pip,deal,actions,play,dealerStep,shoeSize,defaultCut,cutChoices,cutOf,remainingToCut};
 })();
 if(typeof module!=='undefined')module.exports=Blackjack;

@@ -44,12 +44,26 @@
     occult: {unit:"주력", names:["그림자 술식","결계술","식신술","저주술","반전술","주력 핵"], signs:["◈","▣","✣","✶","⊕","◉"]},
     arcane: {unit:"룬", names:["무속성 룬","물 룬","땅 룬","불 룬","바람 룬","마력 인장"], signs:["⬡","≋","▲","♨","↟","◎"]},
   };
-  // Every referenced still and motion frame contains a single reviewed character.
-  const splendorCastCuts = {
-    ember: [116, 1, 2, 130, 4, 126, 119, 7, 187, 164, 150, 154],
-    occult: [111, 112, 113, 114, 115, 116, 0, 118, 119, 120, 121, 3],
-  };
-  const splendorMotionCuts = new Set([111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 126, 130, 150, 154, 164, 187]);
+  const gallery=family==="splendor"&&typeof SplendorCast!=="undefined"?SplendorCast.create(theme):null;
+  let galleryKey=null;
+  const lookKey=(id,patron,noble)=>((noble?"n":patron?"p":"d")+id);
+  function planSplendor(keys,salt,isLocal){
+    if(!gallery)return;
+    const storageKey="splendor-cast-v1-"+theme;
+    if(galleryKey!==salt){
+      galleryKey=salt;
+      let saved=[];
+      if(isLocal)try{
+        const cache=JSON.parse(localStorage.getItem(storageKey));
+        if(cache?.salt===salt&&Array.isArray(cache.looks))saved=cache.looks.filter(Array.isArray);
+      }catch{}
+      gallery.reset(salt,saved);
+    }
+    if(gallery.plan(keys)&&isLocal)try{
+      localStorage.setItem(storageKey,JSON.stringify({salt,looks:gallery.snapshot()}));
+    }catch{}
+  }
+  const cardLook=id=>gallery?.look(lookKey(id,false,false));
   const centuryPortrait = (market, index) => {
     if (!showCast) return "";
     const slot = (market ? 210 : 220) + index;
@@ -60,21 +74,23 @@
     const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
     const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
     const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
-    const cuts = splendorCastCuts[theme];
-    const cut = cuts ? cuts[(id + (patron ? 7 : 0)) % cuts.length]
-      : theme === "woodland" ? 100 + (noble ? id % 24 : (id + (patron ? 73 : 0)) % 96) : null;
-    const animated = !patron && cuts && splendorMotionCuts.has(cut);
-    const portrait = "var(--theme-portrait-" + slot + ",none)";
-    const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
-    const motion = animated ? "var(--theme-motion-" + cut + "," + art + ")" : art;
-    return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'" aria-hidden="true">'+
+    const look=gallery?.look(lookKey(id,patron,noble));
+    const base="var(--theme-portrait-"+slot+",none)";
+    const localArt=(kind,i)=>"url(art/private-themes/"+theme+"-"+kind+"-"+i+".webp)";
+    const art=look?(local?localArt("portrait",look.slot):"var(--theme-portrait-"+look.slot+","+base+")"):base;
+    const motion=patron?undefined:look?.motion;
+    return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'"'+(look?.aura?' style="--cast-aura:'+look.aura+'"':'')+' aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
-        '<span class="themePortrait castStill castSlot'+slot+'"'+(animated?' data-motion-slot="'+cut+'"':'')+' style="--character-art:'+art+';--character-motion:'+motion+'"></span>'+
+        '<span class="themePortrait castStill castSlot'+slot+'"'+(look?' data-cast-actor="'+look.actor+'" data-cast-slot="'+look.slot+'"':'')+
+        (motion===undefined?'':' data-motion-slot="'+motion+'"')+' style="--character-art:'+art+';--character-motion:'+
+        (motion===undefined?art:local?localArt("motion",motion):'var(--theme-motion-'+motion+','+art+')')+'"></span>'+
         (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
   };
   window.tableTheme = {
     resources:family === "splendor" ? resources[theme] : null,
     splendorCast,
+    planSplendor,
+    cardLook,
     centuryPortrait,
     theme,
     variant,

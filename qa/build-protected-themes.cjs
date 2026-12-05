@@ -4,7 +4,8 @@ const { createCipheriv, createHmac, randomBytes } = require("node:crypto");
 
 const keyPath = process.argv[2];
 const portraitsOnly = process.argv.includes("--portraits-only");
-const artOnly = portraitsOnly || process.argv.includes("--art-only");
+const castGallery = process.argv.includes("--cast-gallery");
+const artOnly = castGallery || portraitsOnly || process.argv.includes("--art-only");
 if (!keyPath) throw Error("Pass the path to the existing protected game key file");
 const { salt, iterations, key } = JSON.parse(fs.readFileSync(keyPath, "utf8"));
 const baseKey = Buffer.from(key, "base64");
@@ -29,19 +30,22 @@ const manifest = JSON.stringify({ salt, iterations, scope });
 if (artOnly && fs.readFileSync(manifestFile, "utf8") !== manifest)
   throw Error("The existing music needs the same key configuration");
 if (!artOnly) fs.writeFileSync(manifestFile, manifest);
-for (const theme of themes) {
+for (const theme of castGallery ? ["woodland", "occult", "ember"] : themes) {
   const dir = path.join(root, "art/private-themes");
   const files = fs.readdirSync(dir).filter(name =>
     name.startsWith(theme + "-") && /-(portrait|prop|motion)-[0-9]+\.webp$/.test(name) &&
-    (!portraitsOnly || !name.includes("-motion-"))).sort();
+    (!portraitsOnly || !name.includes("-motion-")) &&
+    (!castGallery || (theme === "woodland"
+      ? !name.includes("-motion-") || /-motion-3(?:[01][0-9]|2[0-3])\.webp$/.test(name)
+      : /-motion-34[01]\.webp$/.test(name)))).sort();
   if (theme !== "arcane" && !files.length) throw Error("Missing private artwork for " + theme);
   const images = files.map(name => [name, fs.readFileSync(path.join(dir, name)).toString("base64")]);
   const art = images.filter(([name]) => !name.includes("-motion-"));
-  pack(theme, "art", Buffer.from(JSON.stringify(art), "utf8"));
+  if (!castGallery || theme === "woodland") pack(theme, "art", Buffer.from(JSON.stringify(art), "utf8"));
   for (const [name, data] of images) {
     const motion = /-(motion-[0-9]+)\.webp$/.exec(name);
     if (motion) pack(theme, motion[1], Buffer.from(data, "base64"));
   }
   if (!artOnly) pack(theme, "music", fs.readFileSync(path.join(root, "audio/private-themes", theme + ".mp3")));
 }
-console.log("Encrypted theme " + (artOnly ? "art" : "art and music") + " for " + themes.length + " themes.");
+console.log("Encrypted theme " + (artOnly ? "art" : "art and music") + " for " + (castGallery ? 3 : themes.length) + " themes.");

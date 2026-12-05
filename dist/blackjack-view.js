@@ -20,6 +20,7 @@ try{const saved=JSON.parse(localStorage.getItem(key));if(saved&&Array.isArray(sa
 // Tables saved before the shared wallet had their own 500 chips and no round setting.
 if(![0,5,10,20].includes(g.limit))g.limit=0;
 if(!Number.isInteger(g.base))g.base=g.chips;
+g.cut=Blackjack.cutOf(g.cut);
 // My chips are the wallet. A change made elsewhere (poker, another device, a refill)
 // moves the baselines too, so it never shows up as a win or loss at this table.
 function syncWallet(){
@@ -34,7 +35,8 @@ function button(id,label,primary=false,advice=false){return '<button data-action
 // Table options (정석 힌트, 서렌더) and my records live apart from the table save.
 // Every access is guarded: a blocked storage only loses the records.
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k))||{};localStorage.setItem(k,JSON.stringify(v));}catch{return {};}};
-const prefs=Object.assign({hint:false,surrender:false},store('worldwide-blackjack-prefs-v1')),stats=Object.assign({moves:0,matches:0,bestChips:0,bestStreak:0},store('worldwide-blackjack-stats-v1'));
+const prefs=Object.assign({hint:false,surrender:false,cut:Blackjack.defaultCut},store('worldwide-blackjack-prefs-v1')),stats=Object.assign({moves:0,matches:0,bestChips:0,bestStreak:0},store('worldwide-blackjack-stats-v1'));
+prefs.cut=Blackjack.cutOf(prefs.cut);
 const saveStats=()=>store('worldwide-blackjack-stats-v1',stats);
 // Basic strategy for this table: six decks, dealer stands on soft 17, double after split,
 // late surrender when the option is on. Falls back to hit/stand when a move is not offered.
@@ -84,14 +86,24 @@ function updateWithAudio(action, act){
   const cardCount=()=>g.dealer.length+g.hands.reduce((sum,hand)=>sum+hand.cards.length,0)
     +g.bots.reduce((sum,bot)=>sum+(bot.hand?.cards.length||0),0);
   const busts=()=>[...g.hands,...g.bots.map(bot=>bot.hand)].filter(h=>h&&Blackjack.score(h.cards).total>21).length;
-  const before=cardCount(),bustsBefore=busts(),shoe=g.shoe.length;
+  const before=cardCount(),bustsBefore=busts(),shuffleCount=g.shuffleCount||0;
+  const collect=act==='deal'&&g.dealer.length?cardMotion.capture(document.querySelectorAll('#dealer .card,.players .card')):[];
   if(action()===false)return false;
   const gained=cardCount()-before;
+  const shuffled=(g.shuffleCount||0)>shuffleCount;
   if(act==='deal'){
-    // A fresh shoe is shuffled first, then the round is dealt.
-    if(g.shoe.length>shoe)cardAudio.cue('riffle');
-    cardAudio.cue('deal',{count:Math.min(gained,4),delay:g.shoe.length>shoe?.35:0});
-    if(g.hands[0]&&Blackjack.score(g.hands[0].cards).total===21)cardAudio.cue('crown',{delay:g.shoe.length>shoe?.7:.3});
+    const order=['#hands .cards',...g.bots.map((_,i)=>'#others .hand[data-bot="'+i+'"] .cards'),'#dealer'];
+    draw(true);
+    const rows=order.map(selector=>document.querySelector(selector)?.children);
+    const cards=[0,1].flatMap(i=>rows.map(row=>row?.[i]).filter(Boolean));
+    const clearTime=collect.length?cardMotion.collect(collect,$('discard'),$('shoePile').firstElementChild):0;
+    const shuffleTime=shuffled?cardMotion.shuffle($('shoePile').firstElementChild,clearTime):0;
+    const duration=cardMotion.deal(cards,{from:$('shoePile'),delay:clearTime+shuffleTime});
+    if(shuffled)showShuffle(clearTime,shuffleTime);
+    if(g.hands[0]&&Blackjack.score(g.hands[0].cards).total===21)cardAudio.cue('crown',{delay:duration/1000});
+    if(g.phase==='result')playResult(duration);
+    holdOpening(duration);
+    return true;
   }
   else if(busts()>bustsBefore)cardAudio.cue('miss',{gain});
   else if(previousPhase!=='dealer'&&g.phase==='dealer')cardAudio.cue('flick');
@@ -99,20 +111,47 @@ function updateWithAudio(action, act){
   else if(act==='split')cardAudio.cue('slide',{count:2});
   else if(act==='surrender')cardAudio.cue('slide',{gain:.65});
   else if(act==='insure')cardAudio.cue('chip');
-  else if(gained>0)cardAudio.cue('deal',{gain,count:gained});
-  else if(g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});
-  if(previousPhase!=='result'&&g.phase==='result'){
-    const result=outcome();
-    if(g.net>0){streak++;cardAudio.cue('coins',{delay:.12,pitch:Math.min(streak-1,4)*2});}else if(g.net<0)streak=0;
-    stats.bestStreak=Math.max(stats.bestStreak,streak);stats.bestChips=Math.max(stats.bestChips,g.chips);saveStats();
-    cardAudio.result(result);
-    if(result!=='draw')buzz(result==='win'?'win':'lose');
-  }
+  else if(!gained&&g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});
+  if(previousPhase!=='result'&&g.phase==='result')playResult();
   draw(true);
+  if(!['dealer','result'].includes(previousPhase)&&['dealer','result'].includes(g.phase))cardMotion.reveal($('dealer').children[1]);
+  const delay=shuffled?cardMotion.shuffle($('shoePile').firstElementChild):0;
+  if(shuffled)showShuffle(0,delay);
+  if(gained>0)cardMotion.deal(document.querySelectorAll('.felt .dealIn'),{from:$('shoePile'),gain,delay});
   return true;
 }
-// Cards that land together arrive one after another, 50 ms apart.
-const stagger=sel=>document.querySelectorAll(sel).forEach((el,i)=>{if(i){el.style.animationDelay=Math.min(i,4)*50+'ms';el.style.animationFillMode='backwards';}});
+function playResult(delay=0){
+  const result=outcome(),won=g.net>0;
+  if(won)streak++;else if(g.net<0)streak=0;
+  const pitch=Math.min(streak-1,4)*2;
+  stats.bestStreak=Math.max(stats.bestStreak,streak);stats.bestChips=Math.max(stats.bestChips,g.chips);saveStats();
+  if(won)cardAudio.cue('coins',{delay:delay/1000+.12,pitch});
+  const announce=()=>{cardAudio.result(result);if(result!=='draw')buzz(result==='win'?'win':'lose');};
+  if(delay)setTimeout(announce,delay);else announce();
+}
+let opening,noticeTimer,pendingDiscard=[];
+function showShuffle(delay,length){
+  clearTimeout(noticeTimer);
+  const notice=$('shoeNotice');
+  notice.textContent='6덱 다시 섞는 중';
+  notice.hidden=false;
+  noticeTimer=setTimeout(()=>{notice.hidden=true;},Math.max(650,delay+length));
+}
+function holdOpening(ms){
+  if(!ms)return;
+  clearTimeout(timer);
+  $('controls').inert=true;
+  opening=setTimeout(()=>{
+    opening=null;
+    $('controls').inert=false;
+    scheduleDealer();
+  },ms);
+}
+function scheduleDealer(){
+  if(!opening&&['bots','dealer'].includes(g.phase)&&!$('help').open)
+    timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g,botDifficulty.value));},450);
+}
+
 // A refused tap says why in the status line, with the refusal sound and pulse.
 function refuse(text,el){
   const msg=$('message'),prev=msg.textContent;
@@ -140,22 +179,30 @@ function draw(changed=false){
   function spread(key,ids){
     nextPaint.set(key,ids.slice());
     const old=painted.get(key)||[];
-    return ids.map((id,i)=>card(id,changed&&id!==old[i])).join('');
+    return ids.map((id,i)=>card(id,changed&&i>=old.length)).join('');
   }
   document.body.dataset.phase=g.phase;
   $('balance').textContent=g.chips;
-  $('dealer').innerHTML=spread('house',g.dealer.length?g.dealer.map((id,i)=>i===1&&!open?null:id):[null]);
-  // The shoe is drawn only once it holds cards (a new table fills it on the first deal).
-  $('shoe').hidden=!g.shoe.length;$('shoe').innerHTML=g.shoe.length?cardPile(g.shoe.length,'딜러 슈'):'';
+  $('dealer').innerHTML=spread('house',g.dealer.length?g.dealer.map((id,i)=>i===1&&!open?null:id):[]);
+  const remaining=g.shuffleCount||g.shoe.length||g.round?g.shoe.length:Blackjack.shoeSize;
+  const toCut=remaining===Blackjack.shoeSize?remaining-prefs.cut:Blackjack.remainingToCut(g);
+  $('shoePile').innerHTML=cardPile(remaining,'딜러 슈');
+  $('shoeLeft').textContent=remaining+'장 남음';
+  $('cutLeft').textContent=toCut?'셔플까지 '+toCut+'장':'다음 판 셔플';
+  $('shoe').classList.toggle('cutReached',!toCut);
+  const atTable=g.dealer.length+g.hands.reduce((n,h)=>n+h.cards.length,0)+g.bots.reduce((n,b)=>n+(b.hand?.cards.length||0),0);
+  const discarded=Math.max(0,Blackjack.shoeSize-remaining-atTable);
+  $('discard').hidden=discarded===0;
+  $('discard').innerHTML=discarded?cardPile(discarded,'버린 카드')+'<small>버린 카드</small>':'';
   const house=Blackjack.score(open?g.dealer:g.dealer.slice(0,1));
   $('dealerScore').textContent=g.dealer.length?(house.soft&&house.total<21?'소프트 ':'')+house.total:'';
-  function hand(h,title,active,key){
+  function hand(h,title,active,key,bot){
     const value=Blackjack.score(h.cards);
-    return '<div class="hand '+(active?'selected':'')+(h.result==='승리'||h.result==='블랙잭'?' winner':'')+'"><div class="handTitle"><b>'+title+'</b><strong>'+(value.soft&&value.total<21?'<small>소프트 </small>':'')+value.total+'<small>점</small></strong></div><div class="cards">'+spread(key,h.cards)+'</div><div class="handMeta"><span><i class="betChip" aria-hidden="true"></i>'+h.bet+'칩</span>'+(h.result?'<b>'+h.result+'</b>':'')+'</div></div>';
+    return '<div class="hand '+(active?'selected':'')+(h.result==='승리'||h.result==='블랙잭'?' winner':'')+'"'+(bot===undefined?'':' data-bot="'+bot+'"')+'><div class="handTitle"><b>'+title+'</b><strong>'+(value.soft&&value.total<21?'<small>소프트 </small>':'')+value.total+'<small>점</small></strong></div><div class="cards">'+spread(key,h.cards)+'</div><div class="handMeta"><span><i class="betChip" aria-hidden="true"></i>'+h.bet+'칩</span>'+(h.result?'<b>'+h.result+'</b>':'')+'</div></div>';
   }
   $('hands').innerHTML=g.hands.map((h,i)=>hand(h,g.hands.length>1?'내 손패 '+(i+1):'내 손패',g.phase==='play'&&g.index===i,'mine'+i)).join('');
-  $('others').innerHTML=bet?'':g.bots.map((b,i)=>b.hand?hand(b.hand,'AI '+(i+1),g.phase==='bots'&&g.botIndex===i,'bot'+i):'<small>AI '+(i+1)+' · '+b.chips+'칩</small>').join('');
-  painted=nextPaint;stagger('.felt .dealIn');
+  $('others').innerHTML=bet?'':g.bots.map((b,i)=>b.hand?hand(b.hand,'AI '+(i+1),g.phase==='bots'&&g.botIndex===i,'bot'+i,i):'<small>AI '+(i+1)+' · '+b.chips+'칩</small>').join('');
+  painted=nextPaint;
   const finished=end&&Blackjack.over(g),broke=(bet||end)&&g.chips<2;
   let text=bet?'베팅 금액을 선택하세요.':g.phase==='insurance'?'딜러 A · 보험 '+(g.stake/2)+'칩':g.phase==='play'?'내 차례':g.phase==='bots'?'AI '+(g.botIndex+1)+' 차례':g.phase==='dealer'?'딜러 차례':'이번 손 '+(g.net>0?'+':'')+g.net+'칩';
   $('standings').hidden=!finished;
@@ -179,35 +226,43 @@ function draw(changed=false){
   $('betArea').hidden=!bet;
   $('wager').textContent=g.stake+' 칩';
   $('chips').innerHTML=bet?amounts.map((v,i)=>'<button class="chip tone'+i+(String(v).length>2?' wide':'')+'" data-bet="'+v+'" aria-label="'+v+'칩 베팅" aria-pressed="'+(g.stake===v)+'"><b>'+v+'</b></button>').join(''):'';
-  // A ranked table is fixed once it starts; an open-ended one can be reseated between hands.
-  $('seating').innerHTML=bet&&(!g.round||!g.limit)?'<label>참가자 <select id="count">'+[1,2,3,4].map(n=>'<option '+(n===g.bots.length+1?'selected':'')+' value="'+n+'">'+(n===1?'나 혼자':'나 + AI '+(n-1))+'</option>').join('')+'</select></label><label>판 수 <select id="limit">'+[0,5,10,20].map(n=>'<option '+(n===g.limit?'selected':'')+' value="'+n+'">'+(n?n+'판 승부':'무제한')+'</option>').join('')+'</select></label>':'';
-  // My records sit on the seating row (it wraps under the selects in portrait).
-  if(bet&&recordLine())$('seating').insertAdjacentHTML('beforeend','<span id="record">'+recordLine()+'</span>');
-  // The gold key marks the basic-strategy move only while 정석 힌트 is on; otherwise no move is singled out.
   const advice=advise();
-  $('controls').innerHTML=blocked?'':broke?button('refill','무료 리필 '+Wallet.REFILL+'칩',true):bet?button('deal',g.stake+'칩 딜',true):end?button('next',finished?'새 테이블':'다음 베팅',true):Blackjack.actions(g).map(a=>button(a,labels[a],prefs.hint&&a===advice,prefs.hint&&a===advice)).join('');
-  if($('count'))$('count').onchange=$('limit').onchange=()=>{if(!fresh())return;const stake=g.stake;g=Blackjack.table(+$('count').value,g.chips,+$('limit').value);g.stake=stake;draw(true);};
+  $('controls').innerHTML=blocked?'':broke?button('refill','무료 리필 '+Wallet.REFILL+'칩',true)
+    :bet?button('deal',g.stake+'칩으로 시작',true)
+    :end?finished?button('next','새 테이블',true)
+      :button('next','베팅 변경')+button('repeat','다음 판 · '+Math.min(g.stake,2*Math.floor(g.chips/2))+'칩',true)
+    :Blackjack.actions(g).map(a=>button(a,labels[a],prefs.hint&&a===advice,prefs.hint&&a===advice)).join('');
   bump([['chips',$('balance')],['wager',$('wager')],['dealer',$('dealerScore')],...[...document.querySelectorAll('.players .handTitle strong')].map((el,i)=>['hand'+i,el])]);
-  if(['bots','dealer'].includes(g.phase)&&!$('help').open)timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g,botDifficulty.value));},450);
+  $('newTable').disabled=!bet&&!end;
+  scheduleDealer();
 }
 $('chips').onclick=$('controls').onclick=e=>{
-  if(!fresh())return;
+  if(opening||!fresh())return;
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.bet&&g.phase==='bet')g.stake=+b.dataset.bet;
   else if(b.dataset.action==='refill'){
     Wallet.refill(key);syncWallet();g.stake=Math.max(g.stake,10);cardAudio.cue('coins');
-    if(g.phase==='result'&&!Blackjack.over(g)){g.phase='bet';g.hands=[];g.dealer=[];g.bots.forEach(bot=>bot.hand=null);}
+    if(g.phase==='result'&&!Blackjack.over(g)){
+      pendingDiscard=cardMotion.capture(document.querySelectorAll('#dealer .card,.players .card'));
+      g.phase='bet';g.hands=[];g.dealer=[];g.bots.forEach(bot=>bot.hand=null);
+    }
   }
-  else if(b.dataset.action==='deal'){
+  else if(['deal','repeat'].includes(b.dataset.action)){
+    if(b.dataset.action==='repeat'&&g.phase==='result'&&!Blackjack.over(g)){
+      cardAudio.stopVoice();
+      g.phase='bet';g.stake=Math.min(g.stake,2*Math.floor(g.chips/2));
+    }
     if(g.phase==='bet')g.surrender=prefs.surrender;
-    if(updateWithAudio(()=>Blackjack.deal(g),'deal'))confirmCardTouch(e);
+    if(updateWithAudio(()=>Blackjack.deal(g,prefs.cut),'deal'))confirmCardTouch(e);
     else refuse(g.phase!=='bet'?'이미 판이 진행 중입니다.':'베팅이 내 칩 '+g.chips+'보다 많습니다. 칩을 낮추세요.',b);
     return;
   }
   else if(b.dataset.action==='next'&&g.phase==='result'){
     cardAudio.stopVoice();
-    if(Blackjack.over(g)){const stake=g.stake;g=Blackjack.table(g.bots.length+1,g.chips,g.limit);g.stake=stake;}
-    else{g.phase='bet';g.stake=Math.min(g.stake,2*Math.floor(g.chips/2));g.hands=[];g.dealer=[];g.bots.forEach(b=>b.hand=null);}
+    if(Blackjack.over(g)){openSetup();return;}
+    g.phase='bet';g.stake=Math.min(g.stake,2*Math.floor(g.chips/2));
+    pendingDiscard=cardMotion.capture(document.querySelectorAll('#dealer .card,.players .card'));
+    g.hands=[];g.dealer=[];g.bots.forEach(b=>b.hand=null);
   }else if(b.dataset.action){
     const act=b.dataset.action,advice=advise();
     if(updateWithAudio(()=>Blackjack.play(g,act),act)){
@@ -217,11 +272,48 @@ $('chips').onclick=$('controls').onclick=e=>{
   }
   if(b.dataset.bet)cardAudio.cue('chip',{gain:.75+.1*[...b.parentNode.children].indexOf(b)});
   draw(true);
+  if(pendingDiscard.length){
+    cardMotion.collect(pendingDiscard,$('discard'));
+    pendingDiscard=[];
+  }
   if(b.dataset.bet)$('chips').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
 };
-function paintOptions(){$('optHint').checked=prefs.hint;$('optSurrender').checked=prefs.surrender;$('helpRecord').textContent=recordLine()||'아직 기록이 없습니다.';}
-$('optHint').onchange=$('optSurrender').onchange=()=>{prefs.hint=$('optHint').checked;prefs.surrender=$('optSurrender').checked;store('worldwide-blackjack-prefs-v1',prefs);cardAudio.cue('knock',{gain:.7});};
-$('rules').onclick=()=>{clearTimeout(timer);paintOptions();$('help').showModal();};$('dismiss').onclick=()=>$('help').close();$('help').onclose=()=>draw();
+function estimate(count){
+  const dealt=Blackjack.shoeSize-prefs.cut;
+  return Math.round(dealt/((count+1)*3))+'~'+Math.round(dealt/((count+1)*2.5))+'판';
+}
+function paintOptions(){
+  $('optHint').checked=prefs.hint;$('optSurrender').checked=prefs.surrender;$('optCut').value=prefs.cut;
+  $('cutRule').textContent='기본 64장 기준 나 혼자 약 40~50판, 플레이어 4명 약 16~20판. 현재 인원은 선택한 위치 기준 약 '+estimate(g.bots.length+1)+' 예상. 다음 셔플부터 적용됩니다.';
+  $('helpRecord').textContent=recordLine()||'아직 기록이 없습니다.';
+}
+$('optHint').onchange=$('optSurrender').onchange=$('optCut').onchange=()=>{
+  prefs.hint=$('optHint').checked;prefs.surrender=$('optSurrender').checked;prefs.cut=Blackjack.cutOf(Number($('optCut').value));
+  store('worldwide-blackjack-prefs-v1',prefs);paintOptions();
+  cardAudio.cue('knock',{gain:.7});
+};
+$('rules').onclick=()=>{clearTimeout(timer);paintOptions();$('help').showModal();};
+$('dismiss').onclick=()=>$('help').close();
+$('help').onclose=()=>draw();
+function openSetup(){
+  $('count').value=g.bots.length+1;$('limit').value=g.limit;
+  updateSetupEstimate();
+  $('setup').showModal();
+}
+$('newTable').onclick=()=>{if(!opening&&fresh()&&['bet','result'].includes(g.phase))openSetup();};
+function updateSetupEstimate(){
+  $('setupEstimate').textContent='6덱 · '+prefs.cut+'장 남기기 · 셔플까지 약 '+estimate(Number($('count').value));
+}
+$('count').onchange=updateSetupEstimate;
+$('setupCancel').onclick=()=>$('setup').close();
+$('setupForm').onsubmit=event=>{
+  event.preventDefault();
+  if(!fresh()||!['bet','result'].includes(g.phase))return;
+  cardAudio.stopVoice();
+  const stake=g.stake;
+  g=Blackjack.table(Number($('count').value),g.chips,Number($('limit').value));
+  g.stake=stake;painted.clear();$('setup').close();draw(true);
+};
 // Only redraw here; the table is saved by its own moves, never by a wallet change
 // (which may come from a tab holding a stale copy of this table).
 Wallet.onChange(()=>{if(syncWallet()||(shownBlocked&&!Wallet.heldBy(key)))draw();});

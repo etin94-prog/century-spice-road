@@ -12,7 +12,8 @@ const sample = "UklGRiwAAABXRUJQVlA4ICAAAABQAQCdASoCAAIAAUAmJQBOgCgAAP7vvVeLuxHG
 const slots = [...Array.from({length:8}, (_, i) => i),
   ...Array.from({length:96}, (_, i) => 100+i),
   ...Array.from({length:6}, (_, i) => 210+i),
-  ...Array.from({length:5}, (_, i) => 220+i)];
+  ...Array.from({length:5}, (_, i) => 220+i),
+  ...Array.from({length:24}, (_, i) => 300+i)];
 const portraits = JSON.stringify(slots.map(slot => ["test-portrait-"+slot+".webp", sample]));
 function fixture() {
   const salt = randomBytes(16), iterations = 100000;

@@ -6,9 +6,9 @@
   const utf8 = new TextEncoder();
   const decode64 = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const directory = "protected-themes/";
-  const artFile = theme + "-art.bin?v=solo-1";
+  const artFile = theme + "-art.bin?v=" + (document.documentElement.dataset.table==="splendor"?"cast-gallery":"solo-1");
   const assets = new Map();
-  const requestedMotion = new Set();
+  const motionClips = new Map();
   let key, musicLoading, musicUrl;
   const bytes = async file => {
     const response = await fetch(directory + file);
@@ -79,25 +79,29 @@
       document.documentElement.style.setProperty(variable, "url(" + asset + ")");
     }
   }
-  async function loadMotion({detail:slot}) {
-    if (!key || !Number.isInteger(slot) || slot < 100 || slot > 195 ||
-        requestedMotion.has(slot) || !["occult", "ember"].includes(theme) ||
-        matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // A few extended slots are saved as standalone artwork.
-    if ((theme === "occult" && (slot === 174 || slot === 185)) ||
-        (theme === "ember" && slot === 188)) return;
-    requestedMotion.add(slot);
-    const media = "motion-" + slot;
-    try {
-      const payload = await bytes(theme + "-" + media + ".bin?v=1");
-      const frames = await decrypt(key, payload, media);
-      const asset = URL.createObjectURL(new Blob([frames], {type:"image/webp"}));
-      const variable = "--theme-" + media;
-      assets.set(variable, asset);
-      document.documentElement.style.setProperty(variable, "url(" + asset + ")");
-    } catch { requestedMotion.delete(slot); }
+  function loadMotion(slot) {
+    if (!key || typeof SplendorCast==="undefined" || !SplendorCast.hasMotion(theme,slot) ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    if (!motionClips.has(slot)) {
+      const media = "motion-" + slot;
+      const request=bytes(theme+"-"+media+".bin?v=1")
+        .then(payload=>decrypt(key,payload,media))
+        .then(frames=>new Blob([frames],{type:"image/webp"}))
+        .catch(()=>{motionClips.delete(slot);return null;});
+      motionClips.set(slot,request);
+    }
+    return motionClips.get(slot);
   }
-  addEventListener("board-private-card-motion", loadMotion);
+  window.boardPrivateCardMotion=loadMotion;
+  addEventListener("board-private-card-motion",async ({detail:slot})=>{
+    const variable="--theme-motion-"+slot;
+    if(assets.has(variable))return;
+    const blob=await loadMotion(slot);
+    if(!blob||assets.has(variable))return;
+    const url=URL.createObjectURL(blob);
+    assets.set(variable,url);
+    document.documentElement.style.setProperty(variable,"url("+url+")");
+  });
   addEventListener("board-private-bgm-request", music);
   function openDialog() {
     const dialog = document.getElementById("privateThemeDialog");

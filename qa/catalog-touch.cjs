@@ -113,6 +113,8 @@ async function audit(page, width) {
   await showing('.casino:disabled');
 
   await open('blackjack.html');
+  await showing('#shoeLeft'); await showing('#cutLeft');
+  await tap('#newTable'); await showing('#setup'); await tap('#setupCancel');
   await rules('#rules', '#help', '#dismiss');
   await tap('[data-bet]'); await tap('[data-action="deal"]');
   for (let step = 0; step < 12; step++) {
@@ -121,6 +123,7 @@ async function audit(page, width) {
     if (await action.count()) await action.first().tap();
     else await page.waitForTimeout(350);
   }
+  await showing('[data-action="repeat"]');
   await tap('[data-action="next"]'); await showing('[data-action="deal"]');
 
   for (const game of ['poker', 'hula']) {
