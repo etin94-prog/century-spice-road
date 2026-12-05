@@ -126,6 +126,9 @@
   inset:4% 7% 15%;
   background-position:center;
 }
+[data-table="spice"] .merchantTile .centuryFull{
+  bottom:36%;
+}
 [data-table="spice"] .themePortrait.centuryBust{
   inset:5% 9% 11%;
   background-position:center bottom;
