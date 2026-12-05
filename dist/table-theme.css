@@ -202,3 +202,30 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
   [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .36s ease-out both}
   @keyframes splendor-cast-arrive{from{opacity:0;scale:.88}to{scale:1}}
 }
+
+/* Let the noble's face fill the frame and keep the printed requirements at the bottom. */
+[data-table="splendor"] .nobleTile .nobleCast .castEffect{display:none}
+[data-table="splendor"] .nobleTile .nobleCast .themePortrait{
+  inset:0;transform:none;filter:none;
+}
+[data-table="splendor"] .nobleTile .nobleCast .themePortrait{
+  background-size:auto 175%;background-position:50% 3%;
+}
+[data-table="splendor"] .nobleTile>.nobleCost{
+  position:relative;z-index:2;margin-top:auto;
+  border-radius:3px;background:#13221be8;padding:2px;
+}
+[data-table="splendor"] .nobleTile>b{position:relative;z-index:2}
+
+html[data-table="splendor"] #patrons .nobleTile{
+  height:calc(var(--tile, 50px) * 1.22);
+}
+html[data-table="splendor"] #patrons .nobleTile>.nobleCost{
+  display:flex;flex-wrap:nowrap;align-self:stretch;gap:1px;justify-content:center;
+}
+html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
+  min-width:0;padding-inline:1px;font:750 clamp(8px, 2.3vw, 10px)/12px system-ui;
+}
+html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
+  background:linear-gradient(180deg,#32216018,#27154551),var(--scene) center/cover;
+}

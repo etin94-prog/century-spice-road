@@ -21,6 +21,7 @@ function fixture() {
 }
 let bundle = fixture();
 async function mount(context) {
+  await context.route("https://**", route => route.abort());
   await context.route(host + "**", route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname === "/protected-themes/manifest.json") {
@@ -56,7 +57,7 @@ async function test() {
     const page = await samePhone.newPage();
     page.setDefaultTimeout(10000);
     await page.goto(host + "splendor.html?theme=occult");
-    const cardCut = p => p.locator("#market .card .themePortrait").first().evaluate(node=>{
+    const cardCut = p => p.locator("#market .card .castStill").first().evaluate(node=>{
       const art=node.style.getPropertyValue("--character-art");
       const slot=art.match(/--theme-portrait-(1[0-9]{2})/)?.[0];
       return !!slot&&getComputedStyle(document.documentElement).getPropertyValue(slot).includes("blob:")&&
