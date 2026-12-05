@@ -78,7 +78,7 @@ const buzz=ms=>{try{navigator.vibrate?.(ms);}catch{}};
 let stageState=null,launch=null,pendingVisit=null;
 const fromRect=(r,f)=>'translate('+(r.left-f.left)+'px,'+(r.top-f.top)+'px) scale('+(r.width/f.width)+','+(r.height/f.height)+')';
 // A still copy of a table piece: same printed stock, no handlers, hidden from the tab order.
-const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-(?!(?:cast-(?:pose|color)|motion-slot)=)[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
+const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-(?!(?:cast-(?:pose|color|slot|actor))=)[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
 function info(title,rows,note=''){
   return '<div class="sInfo"><h3>'+title+'</h3>'+rows.map(([k,v])=>'<p><span class="k">'+k+'</span><span class="v">'+v+'</span></p>').join('')+(note?'<p class="note">'+note+'</p>':'')+'<small class="flipHint">한 번 더 누르면 그림으로</small></div>';
 }
@@ -117,7 +117,7 @@ function stage(spec){
   }
   s.onclick=e=>{if(e.target.closest('.lift,button'))return;(spec.onDismiss||(()=>closeStage()))();};
   stageState={spec,el:s,items};
-  if(spec.kind==='card')stageState.stopCast=playCast(s,510);
+  if(spec.kind==='card'||spec.kind==='patron'||spec.kind==='visit')stageState.stopCast=playCast(s,430);
   if(!calm()){
     s.animate([{backgroundColor:'#03141000',backdropFilter:'blur(0px)'},{backgroundColor:getComputedStyle(s).backgroundColor,backdropFilter:getComputedStyle(s).backdropFilter}],{duration:240,easing:'ease-out'});
     items.forEach(({r,lift},j)=>{
@@ -427,38 +427,18 @@ function captureMove(actor,a,animate){
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
 function playCast(card,delay,hold=Infinity){
-  const portrait=card.querySelector('[data-motion-slot]');
-  if(!portrait||calm())return;
-  const slot=Number(portrait.dataset.motionSlot);
-  const source=tableTheme.localMotion(slot);
-  const request=window.boardPrivateCardMotion?.(slot)??(source?
-    fetch(source).then(response=>response.ok?response.blob():null).catch(()=>null):null);
-  if(!request)return;
-  const end=performance.now()+hold;
-  let url,timer,cancelled=false;
-  const stop=()=>{
-    cancelled=true;
-    clearTimeout(timer);
-    portrait.classList.remove('castPlaying');
-    portrait.style.removeProperty('--cast-clip');
-    card.classList.remove('castBuying');
-    if(url)URL.revokeObjectURL(url);
-    url=null;
-  };
-  timer=setTimeout(async ()=>{
-    try{
-      const blob=await request;
-      if(!blob||cancelled||!portrait.isConnected||performance.now()>=end)return;
-      const media=SplendorCast.slowClip(await blob.arrayBuffer());
-      if(!media||cancelled||!portrait.isConnected||performance.now()>=end)return;
-      url=URL.createObjectURL(media.clip);
-      portrait.style.setProperty('--cast-clip','url('+url+')');
-      portrait.classList.add('castPlaying');
-      card.classList.add('castBuying');
-      timer=setTimeout(stop,Math.max(0,Math.min(media.duration+130,end-performance.now())));
-    }catch{stop();}
-  },delay);
-  return stop;
+  const portrait=card.querySelector('.castStill[data-cast-slot]');
+  const duration=Math.min(2000,hold-delay);
+  if(!portrait)return;
+  window.boardPrivateCloseup?.(Number(portrait.dataset.castActor));
+  if(calm()||duration<200)return;
+  // Move the printed portrait as a layer so the illustration and its detail stay intact.
+  const motion=portrait.animate([
+    {transform:'none',easing:'ease-in-out'},
+    {transform:'translate(-1px,-5px) scale(1.025)',easing:'ease-in-out'},
+    {transform:'none',easing:'ease-in-out'},
+  ],{duration,delay});
+  return ()=>motion.cancel();
 }
 function finish(){
   stopPurchaseCast?.();stopPurchaseCast=null;
@@ -536,8 +516,8 @@ function advance(a,remote=false,sub=false){
   const dest=document.querySelector('[data-seat="'+actor+'"]').getBoundingClientRect();
   const r=motion.rect,f=motion.node;flight=f;f.classList.add('flying');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
   const purchase=a.kind==='buy'||a.kind==='held';
-  const slowCast=purchase&&f.querySelector('[data-motion-slot]');
-  const duration=pace(slowCast?3750:2900);
+  const slowCast=purchase&&f.querySelector('.castStill[data-cast-slot]');
+  const duration=pace(slowCast?3350:2900);
   const liftHold=slowCast ? .79 : .55;
   const arrivalOpacity=a.kind==='buy'||a.kind==='held'?1:.3;
   contactTimer=setTimeout(()=>actionSound(sound),duration*.15);
@@ -547,12 +527,18 @@ function advance(a,remote=false,sub=false){
     const end='translate('+(dest.x+dest.width/2-w0*.35/2-r.x)+'px,'+(dest.y-r.y)+'px) scale('+scale+')';
     Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px',transformOrigin:'0 0'});document.body.append(f);
     f.animate([{transform:'none'},{transform:'translate('+(r.width*.02)+'px,'+(r.height*.02)+'px) scale(.96)',offset:.06},{transform:'none',offset:.14},{transform:'none',offset:liftHold},{transform:end,opacity:arrivalOpacity}],{duration,fill:'forwards',easing:'ease-in-out'});
+  }else if(slowCast){
+    // Lay out the AI's close-up at the size where it will hold in the centre.
+    const scale=Math.min(2.15,(innerHeight-70)/r.height,(innerWidth-40)/r.width);
+    const width=r.width*scale,height=r.height*scale,x=(innerWidth-width)/2,y=(innerHeight-height)/2;
+    const shift=(left,top,size)=>'translate('+(left-x)+'px,'+(top-y)+'px) scale('+size/scale+')';
+    Object.assign(f.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px',transformOrigin:'0 0'});document.body.append(f);
+    f.animate([{transform:shift(r.x,r.y,1)},{transform:'none',offset:.15},{transform:'none',offset:.84},
+      {transform:shift(dest.x+dest.width/2-r.width*.35/2,dest.y,.35)}],{duration,fill:'forwards'});
   }else{
-  Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
-  const hasCast=(a.kind==='buy'||a.kind==='held')&&f.querySelector('[data-motion-slot]');
-  const scale=hasCast?Math.min(2.15,(innerHeight-70)/r.height,(innerWidth-40)/r.width):1.12;
-  const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale('+scale+')';
-  f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:arrivalOpacity}],{duration,fill:'forwards'});
+    Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
+    const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale(1.12)';
+    f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:arrivalOpacity}],{duration,fill:'forwards'});
   }
   if(purchase)stopPurchaseCast=playCast(f,duration*.15,duration*(motion.lift?liftHold:.84));
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));

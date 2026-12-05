@@ -1,0 +1,195 @@
+import {hands,jokers,rank,suits} from './balatro-data.mjs'
+import {rules} from './balatro-progress.mjs'
+export const active=s=>s.blind===2&&!s.disabled&&!has(s,'chicot')?s.boss:'',has=(s,k)=>s.j.some((j,i)=>j.k===k&&!j.expired&&i!==s.off)
+export const slots=s=>s.challenge===20?0:(s.typecast?0:rules(s).slots??5)+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
+export const face=c=>c.e!=='stone'&&c.r>=11&&c.r<=13
+export const picture=(s,c)=>face(c)||has(s,'pareidolia')
+export const odds=s=>2**s.j.filter((j,i)=>j.k==='oops'&&!j.expired&&i!==s.off).length
+export const value=c=>c.e==='stone'?50:c.r===14?11:Math.min(10,c.r)
+export const matches=(s,c,i)=>c.e!=='stone'&&(c.e==='wild'||c.s===i||(has(s,'smeared')&&c.s%2===i%2))
+export function dead(s,c){
+ const b=active(s),suit=['goad','head','club','window'].indexOf(b)
+ return !!c.spent||(suit>=0&&matches(s,c,suit))||(b==='plant'&&picture(s,c))||(b==='pillar'&&s.used.includes(c.id))||(b==='verdant'&&!s.sold)
+}
+export function base(s,i){
+ const [,c,m,dc,dm]=hands[i],l=s.level[i]-1
+ return [c+l*dc,m+l*dm]
+}
+export function detect(s,cards){
+ const normal=cards.filter(c=>c.e!=='stone'),n=has(s,'four')?4:5
+ const groups=Array.from(new Set(normal.map(c=>c.r))).map(r=>normal.filter(c=>c.r===r)).sort((a,b)=>b.length-a.length||b[0].r-a[0].r)
+ const [a=[],b=[]]=groups,pair=a.length>=2,trips=a.length>=3,two=b.length>=2,quad=a.length>=4,five=a.length===5
+ const flush=[0,1,2,3].map(i=>normal.filter(c=>matches(s,c,i))).find(g=>g.length>=n)
+ const gap=has(s,'shortcut')?2:1
+ let straight=[]
+ for(const low of [false,true]){
+  const r=c=>low&&c.r===14?1:c.r
+  let seq=[]
+  for(const c of groups.map(g=>g[0]).sort((a,b)=>r(b)-r(a))){
+   if(seq.length&&r(seq.at(-1))-r(c)>gap)seq=[]
+   seq.push(c)
+   if(seq.length>=n&&seq.length>straight.length)straight=[...seq]
+  }
+ }
+ const st=!!straight.length,fl=!!flush,full=trips&&two
+ const i=five&&fl?11:full&&fl?10:five?9:st&&fl?8:quad?7:full?6:fl?5:st?4:trips?3:two?2:pair?1:0
+ const part=i===8?[...straight,...flush]:i===5?flush:i===4?straight:two?[...a,...b]:a
+ const scoring=cards.filter(c=>has(s,'splash')||c.e==='stone'||part.includes(c))
+ const royal=i===8&&straight.length===5&&straight.every(c=>c.r>=10)
+ const name=royal?'로열 플러시':hands[i][0],boss=active(s)
+ const blocked=(boss==='eye'&&s.seen.includes(i))||(boss==='mouth'&&s.seen.length&&s.seen[0]!==i)||(boss==='psychic'&&cards.length!==5)
+ return {i,name,scoring,blocked:!!blocked,flags:[pair,trips,two,st,fl],quad}
+}
+// Copy effects only, never editions. Cycles (e.g. Blueprint next to Brainstorm) do nothing.
+export function effects(s){
+ return s.j.map((card,idx)=>{
+  let p=idx
+  const seen=new Set()
+  while(s.j[p]&&p!==s.off&&!s.j[p].expired&&!seen.has(p)){
+   seen.add(p)
+   const j=s.j[p]
+   if(!['blueprint','brain'].includes(j.k))return {card,j,k:j.k,idx}
+   p=j.k==='brain'?0:p+1
+  }
+  return {card,j:card,k:'',idx}
+ }).filter(x=>x.idx!==s.off&&!x.card.expired)
+}
+function covers(s,cards,suits){
+ if(!suits.length)return true
+ return cards.some((c,i)=>matches(s,c,suits[0])&&covers(s,cards.filter((_,j)=>j!==i),suits.slice(1)))
+}
+export function score(s,cards,held,random,create=()=>{},sale=()=>0){
+ const fx=effects(s),count=k=>fx.filter(x=>x.k===k).length,last=s.left===1
+ const chance=p=>random()<p*odds(s),isFace=c=>picture(s,c)
+ const h=detect(s,cards),{i,name,scoring,flags,quad}=h,b=active(s),steps=[],broken=[]
+ const repeat=s.seen.includes(i),favorite=s.played[i]===Math.max(...s.played)
+
+ if(b&&(h.blocked||['flint','arm'].includes(b)||scoring.some(c=>dead(s,c))))s.money+=8*count('matador')
+ s.seen.push(i);s.played[i]++
+ if(h.blocked)return {name,i,steps,broken,total:0,reason:'보스 조건 위반'}
+ for(const {k} of fx){
+  if(k==='space'&&chance(.25))s.level[i]++
+  if(k==='superposition'&&flags[3]&&cards.some(c=>c.r===14&&c.e!=='stone'))create('tarot')
+  if(k==='seance'&&i===8)create('spectral')
+  if(k==='vagabond'&&s.money<=4)create('tarot')
+  if(k==='todo'&&i===s.todo)s.money+=4
+ }
+ for(const j of s.j){
+  if(j.expired||j===s.j[s.off])continue
+  if(j.k==='obelisk')j.n=favorite?0:j.n+1
+  if(j.k==='midas')for(const a of scoring)if(isFace(a)&&!dead(s,a))a.e='gold'
+  if(j.k==='vampire')for(const a of scoring)if(a.e&&!dead(s,a)){delete a.e;j.n++}
+ }
+ if(b==='arm')s.level[i]=Math.max(1,s.level[i]-1)
+ if(b==='ox'&&s.ox===i)s.money=0
+ let [c,m]=base(s,i)
+ if(b==='flint'){c=Math.max(0,Math.round(c/2));m=Math.max(1,Math.round(m/2))}
+ steps.push({c,m,label:name})
+
+ const add=(label,dc=0,dm=0,x=1,cash=0,id,joker)=>{
+  if(!dc&&!dm&&x===1&&!cash)return
+  c+=dc;m=(m+dm)*x;s.money+=cash
+  steps.push({c,m,id,joker,label:label+' '+[dc&&'+'+dc+' 칩',dm&&'+'+dm+' 배수',x!==1&&'×'+x,cash&&'+$'+cash].filter(Boolean).join(' ')})
+ }
+ const firstFace=scoring.find(a=>isFace(a)&&!dead(s,a)),lowest=held.filter(a=>a.e!=='stone').sort((a,b)=>a.r-b.r)[0]
+ for(const card of scoring){
+  if(dead(s,card))continue
+  const {r,e,ed,id}=card,f=isFace(card),label=e==='stone'?'돌':rank(r)+suits[card.s]
+  const times=1+(card.seal==='red')+(card===scoring[0]?2*count('chad'):0)+(f?count('sock'):0)+(r<=5&&e!=='stone'?count('hack'):0)+(last?count('dusk'):0)+count('seltzer')
+  for(let t=0;t<times;t++){
+   const lucky=e==='lucky'&&chance(.2),rich=e==='lucky'&&chance(1/15)
+   if(lucky||rich)for(const j of s.j)if(j.k==='cat')j.n++
+   add((t?'재발동 · ':'')+label,value(card)+(card.extra||0)+(e==='bonus'?30:0),e==='mult'?4:lucky?20:0,e==='glass'?2:1,(card.seal==='gold'?3:0)+(rich?20:0),id)
+   add('에디션',ed==='foil'?50:0,ed==='holo'?10:0,ed==='poly'?1.5:1,0,id)
+   for(const {k,idx} of fx){
+    const hit=(a,b,x,d)=>add(jokers[k][0],a,b,x,d,id,idx)
+    const suit=['spade','heart','club','diamond'].indexOf(k)
+    if(suit>=0&&matches(s,card,suit))hit(0,3)
+    if(k==='hiker')card.extra=(card.extra||0)+5
+    if(k==='ticket'&&e==='gold')hit(0,0,1,4)
+    if(k==='ancient'&&matches(s,card,s.ancient))hit(0,0,1.5)
+    if(k==='idol'&&r===s.idol.r&&matches(s,card,s.idol.s))hit(0,0,2)
+    if(e==='stone')continue
+    if(k==='eight'&&r===8&&chance(.25))create('tarot')
+    if(k==='walkie'&&[10,4].includes(r))hit(10,4)
+    if(k==='triboulet'&&[12,13].includes(r))hit(0,0,2)
+    if(k==='wee'&&r===2&&s.j[idx].k==='wee')s.j[idx].n+=8
+    if(k==='even'&&r<=10&&!(r%2))hit(0,4)
+    if(k==='odd'&&(r===14||r<=9&&r%2))hit(31)
+    if(k==='scholar'&&r===14)hit(20,4)
+    if(k==='face'&&f)hit(30)
+    if(k==='smile'&&f)hit(0,5)
+    if(k==='photo'&&card===firstFace)hit(0,0,2)
+    if(k==='fib'&&[14,2,3,5,8].includes(r))hit(0,8)
+    if(k==='blood'&&matches(s,card,1)&&chance(.5))hit(0,0,1.5)
+    if(k==='arrow'&&matches(s,card,0))hit(50)
+    if(k==='onyx'&&matches(s,card,2))hit(0,7)
+    if(k==='rough'&&matches(s,card,3))hit(0,0,1,1)
+    if(k==='business'&&f&&chance(.5))hit(0,0,1,2)
+   }
+  }
+  if(e==='glass'&&chance(.25))broken.push(id)
+ }
+ for(const card of held){
+  if(dead(s,card))continue
+  for(let t=0;t<1+(card.seal==='red')+count('mime');t++){
+   if(card.e==='steel')add('강철',0,0,1.5)
+   if(card.e!=='stone')for(const {k,idx} of fx){
+    if(k==='fist'&&card===lowest)add('치켜든 주먹',0,value(card)*2,1,0,null,idx)
+    if(k==='parking'&&isFace(card)&&chance(.5))add('지정 주차',0,0,1,1,null,idx)
+    if(k==='baron'&&card.r===13)add('남작',0,0,1.5,0,null,idx)
+    if(k==='queen'&&card.r===12)add('활짝 핀 조커',0,13,1,0,null,idx)
+   }
+  }
+ }
+ for(const j of s.j){
+  if(j.expired||j===s.j[s.off])continue
+  if(j.k==='green')j.n++
+  if(j.k==='ride')j.n=scoring.some(a=>isFace(a)&&!dead(s,a))?0:j.n+1
+  if(j.k==='square'&&cards.length===4)j.n+=4
+  if(j.k==='runner'&&flags[3])j.n+=15
+  if(j.k==='pants'&&flags[2])j.n+=2
+  if(j.k==='loyal')j.n++
+ }
+ for(const {k,j,card,idx} of fx){
+  const hit=(a,b,x)=>add(jokers[card.k][0],a,b,x,0,null,idx)
+  if(card.ed==='foil')hit(50)
+  if(card.ed==='holo')hit(0,10)
+  const mult={joker:4,half:cards.length<=3?20:0,summit:s.dis?0:15,abstract:s.j.length*3,popcorn:20-j.n,green:j.n,ride:j.n,pants:j.n,supernova:s.played[i],fortune:s.tarots,banana:15}
+  const chips={banner:s.dis*30,blue:s.pile.length*2,ice:100-j.n,square:j.n,runner:j.n}
+  const x={ramen:(200-j.n)/100,holo:1+j.n*.25,stencil:Math.max(1,slots(s)-s.j.length+s.j.filter(a=>a.k==='stencil').length),acrobat:last?3:1,cardsharp:repeat?3:1,blackboard:held.every(a=>matches(s,a,0)||matches(s,a,2))?3:1,loyal:j.n%6?1:4,driver:s.cards.filter(a=>a.e).length>=16?3:1,cav:3}
+  hit(chips[k]||0,mult[k]||0,x[k]||1)
+  if(['dagger','redcard','flash'].includes(k))hit(0,j.n)
+  if(['castle','wee'].includes(k))hit(j.n)
+  if(['constellation','vampire'].includes(k))hit(0,0,1+j.n*.1)
+  if(['madness','road'].includes(k))hit(0,0,1+j.n*.5)
+  if(['fire','cat'].includes(k))hit(0,0,1+j.n*.25)
+  if(k==='obelisk')hit(0,0,1+j.n*.2)
+  if(k==='glass')hit(0,0,1+j.n*.75)
+  if(k==='canio')hit(0,0,1+j.n)
+  if(k==='yorick')hit(0,0,1+Math.floor(j.n/23))
+  if(k==='steel')hit(0,0,1+s.cards.filter(a=>a.e==='steel').length*.2)
+  if(k==='stone')hit(25*s.cards.filter(a=>a.e==='stone').length)
+  if(k==='erosion')hit(0,4*Math.max(0,(s.initialSize??(s.deck==='abandoned'?40:52))-s.cards.length))
+  if(k==='bull')hit(2*Math.max(0,s.money))
+  if(k==='boots')hit(0,2*Math.max(0,Math.floor(s.money/5)))
+  if(k==='swash')hit(0,s.j.reduce((n,a)=>n+(a===j?0:sale(s,a)),0))
+  if(k==='throwback')hit(0,0,1+s.skips*.25)
+  if(k==='flower'&&covers(s,scoring,[0,1,2,3]))hit(0,0,3)
+  if(k==='seeing'&&[0,1,3].some(i=>covers(s,scoring,[2,i])))hit(0,0,2)
+  if(k==='stunt')hit(250)
+  if(k==='misprint')hit(0,Math.floor(random()*24))
+  const p=Number(k[1])
+  if(k[0]==='m'&&flags[p])hit(0,[8,12,10,12,10][p])
+  if(k[0]==='c'&&flags[p])hit([50,100,80,100,80][p])
+  if(k[0]==='x'&&(p===2?quad:flags[p]))hit(0,0,[2,3,4,3,2][p])
+  if((jokers[card.k][4]||0)===1)for(let t=0;t<count('baseball');t++)add('야구 카드',0,0,1.5)
+  if(card.ed==='poly')hit(0,0,1.5)
+ }
+ if(s.v.includes('scope2'))for(const a of s.items)if(a.t==='planet'&&a.k===i)add('천문대',0,0,1.5)
+ if(s.challenge===3){
+  c=Math.min(c,Math.max(0,s.money));steps.push({c,m,label:'부익부 · 보유 금액 한도'})
+ }
+ if(s.deck==='plasma'){c=m=Math.floor((c+m)/2);steps.push({c,m,label:'플라즈마 균형'})}
+ return {name,i,steps,broken,total:Math.floor(c*m)}
+}

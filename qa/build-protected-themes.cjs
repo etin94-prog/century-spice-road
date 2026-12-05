@@ -4,9 +4,10 @@ const { createCipheriv, createHmac, randomBytes } = require("node:crypto");
 
 const keyPath = process.argv[2];
 const portraitsOnly = process.argv.includes("--portraits-only");
+const closeupsOnly = process.argv.includes("--closeups-only");
 const castGallery = process.argv.includes("--cast-gallery");
 const woodlandMotion = process.argv.includes("--woodland-motion-only");
-const artOnly = woodlandMotion || castGallery || portraitsOnly || process.argv.includes("--art-only");
+const artOnly = closeupsOnly || woodlandMotion || castGallery || portraitsOnly || process.argv.includes("--art-only");
 const woodlandClip = name => /-motion-3(?:[01][0-9]|2[0-3])\.webp$/.test(name);
 if (!keyPath) throw Error("Pass the path to the existing protected game key file");
 const { salt, iterations, key } = JSON.parse(fs.readFileSync(keyPath, "utf8"));
@@ -35,6 +36,13 @@ if (!artOnly) fs.writeFileSync(manifestFile, manifest);
 const selectedThemes = woodlandMotion ? ["woodland"] : castGallery ? ["woodland", "occult", "ember"] : themes;
 for (const theme of selectedThemes) {
   const dir = path.join(root, "art/private-themes");
+  if(closeupsOnly){
+    for(const name of fs.readdirSync(dir)){
+      const item=/-(closeup-[0-9]+)\.webp$/.exec(name);
+      if(name.startsWith(theme+"-")&&item)pack(theme,item[1],fs.readFileSync(path.join(dir,name)));
+    }
+    continue;
+  }
   const files = fs.readdirSync(dir).filter(name =>
     name.startsWith(theme + "-") && /-(portrait|prop|motion)-[0-9]+\.webp$/.test(name) &&
     (!portraitsOnly || !name.includes("-motion-")) && (!woodlandMotion || woodlandClip(name)) &&
