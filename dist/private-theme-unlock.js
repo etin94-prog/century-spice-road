@@ -84,7 +84,8 @@
         matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
     if (!motionClips.has(slot)) {
       const media = "motion-" + slot;
-      const request=bytes(theme+"-"+media+".bin?v=1")
+      const version=theme==="woodland"?2:1;
+      const request=bytes(theme+"-"+media+".bin?v="+version)
         .then(payload=>decrypt(key,payload,media))
         .then(frames=>new Blob([frames],{type:"image/webp"}))
         .catch(()=>{motionClips.delete(slot);return null;});

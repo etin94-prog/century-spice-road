@@ -258,3 +258,28 @@ html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
   background-repeat:no-repeat;background-size:contain,cover;
 }
 [data-table="splendor"] #stage.kind-collection .stageTitle{color:#ffe4ba}
+
+/* Six illustrated tokens share one small, transparent atlas. */
+.woodlandFoodMark{
+  display:inline-block;flex:none;width:var(--treat-size,1.05em);height:var(--treat-size,1.05em);
+  vertical-align:-.17em;background:url(art/table-themes/woodland-splendor-treats.webp) var(--treat-x,0%) var(--treat-y,0%)/300% 200% no-repeat;
+  filter:drop-shadow(0 1px 1px #281b2090);
+}
+.woodlandFoodMark:is([data-food="1"],[data-food="4"]){--treat-x:50%}
+.woodlandFoodMark:is([data-food="2"],[data-food="5"]){--treat-x:100%}
+.woodlandFoodMark:is([data-food="3"],[data-food="4"],[data-food="5"]){--treat-y:100%}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken{
+  display:inline-flex;align-items:center;justify-content:center;gap:.12em;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+[data-table="splendor"][data-board-theme="woodland"] #bank .woodlandFoodToken{
+  --treat-size:clamp(15px,1.08em,24px);gap:.08em;
+}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken:has(>.woodlandFoodMark[data-food="4"]){
+  color:#282843;
+}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken:has(>.woodlandFoodMark[data-food="5"]){
+  color:#52260d;
+}
+[data-table="splendor"][data-board-theme="woodland"] :is(.wallet,.piles) .woodlandFoodMark{
+  --treat-size:.96em;
+}
