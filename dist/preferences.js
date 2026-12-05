@@ -96,6 +96,15 @@ function openPreferences(){
     if(key==='music')backgroundMusic?.setEnabled(preferences.music>0&&!resultMusicActive);
   };
   el('sound').onchange=()=>actionSound('play');
+  if(document.documentElement.dataset.table==='spice'&&window.boardPrivateThemeUnlocked){
+    const themeButton=document.createElement('button');
+    themeButton.textContent='개인 테마';
+    themeButton.onclick=()=>{
+      el('modal').close();
+      window.dispatchEvent(new Event('board-private-theme-open'));
+    };
+    el('body').append(themeButton);
+  }
   const preview=document.createElement('div');preview.className='choices';
   for(const [kind,label] of [['play','카드 착지'],['order','주문 달성'],['finish','대국 종료']]){
     const button=document.createElement('button');button.textContent=label+' 듣기';

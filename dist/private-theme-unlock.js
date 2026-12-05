@@ -116,6 +116,9 @@
     dialog.setAttribute("aria-labelledby","privateThemeTitle");
     dialog.innerHTML = '<form><h2 id="privateThemeTitle">개인 테마 열기</h2><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p id="privateThemeStatus" role="status"></p><div><a data-original>오리지널로 플레이</a><button type="button" data-close hidden>닫기</button><button type="submit">열기</button></div></form>';
     document.body.append(dialog);
+    if (document.documentElement.dataset.table === "spice") {
+      window.addEventListener("board-private-theme-open", openDialog);
+    }
     const form = dialog.querySelector("form");
     const password = form.querySelector("input");
     const submit = form.querySelector('button[type="submit"]');
@@ -132,7 +135,7 @@
       delete document.documentElement.dataset.themeLock;
       close.hidden = false;
       button.textContent = "개인 테마 적용됨";
-      header.append(button);
+      if (document.documentElement.dataset.table !== "spice") header.append(button);
       notify("개인 테마가 열렸습니다.");
       dialog.close();
       window.dispatchEvent(new Event("board-private-theme-unlocked"));

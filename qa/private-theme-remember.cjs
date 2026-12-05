@@ -108,6 +108,8 @@ async function test() {
     for (const theme of ["ember","occult","woodland"]) {
       await newTab.goto(host+"spice.html?theme="+theme);
       await unlocked(newTab);
+      assert.equal(await newTab.locator("header .privateThemeButton").count(),0,
+        "The private-theme control must leave the market rows their full screen height");
       for (const [row, framing, start, size] of [["merchants","centuryFull",210,6],["orders","centuryBust",220,5]]) {
         const actual = await newTab.locator("#"+row+" ."+framing).evaluateAll(nodes => nodes.map(node => ({
           slot:Number(node.style.getPropertyValue("--character-art").match(/--theme-portrait-(\d+)/)?.[1]),
@@ -118,6 +120,14 @@ async function test() {
       }
     }
 
+
+    const setupClose = newTab.locator("#modal #close");
+    if (await setupClose.isVisible()) await setupClose.tap();
+    await newTab.locator("#options").tap();
+    await newTab.getByRole("button",{name:"개인 테마",exact:true}).tap();
+    assert.equal(await newTab.locator("#privateThemeDialog").isVisible(),true);
+    assert.equal(await newTab.locator("#privateThemeDialog [data-close]").isVisible(),true);
+    await newTab.locator("#privateThemeDialog [data-close]").tap();
 
     const differentPhone = await browser.newContext(device);
     await mount(differentPhone);
