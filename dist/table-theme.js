@@ -38,6 +38,11 @@
     link.rel = "stylesheet";
     link.href = "art/private-themes/portraits.css";
     document.head.append(link);
+    if(family==="splendor"){
+      const closeups=link.cloneNode();
+      closeups.href="art/private-themes/closeups.css";
+      document.head.append(closeups);
+    }
   }
   const resources = {
     woodland: {unit:"간식", names:["초콜릿","블루베리","청사과","딸기","생크림 케이크","카라멜 푸딩"], illustrated:true},
@@ -79,11 +84,11 @@
     const look=gallery?.look(lookKey(id,patron,noble));
     const base="var(--theme-portrait-"+slot+",none)";
     const art=look?(local?"url("+privateArt("portrait",look.slot)+")":"var(--theme-portrait-"+look.slot+","+base+")"):base;
-    const motion=patron?undefined:look?.motion;
+    const closeup=look?'--character-closeup:var(--theme-closeup-'+look.actor+',var(--character-art));--character-max:var(--theme-closeup-max-'+look.actor+',195px);':'';
     return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'"'+(look?.aura?' style="--cast-aura:'+look.aura+'"':'')+' aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
         '<span class="themePortrait castStill castSlot'+slot+'"'+(look?' data-cast-actor="'+look.actor+'" data-cast-slot="'+look.slot+'"':'')+
-        (motion===undefined?'':' data-motion-slot="'+motion+'"')+' style="--character-art:'+art+'"></span>'+
+        ' style="'+closeup+'--character-art:'+art+'"></span>'+
         (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
   };
   window.tableTheme = {
@@ -91,7 +96,8 @@
     splendorCast,
     planSplendor,
     cardLook,
-    localMotion:slot=>local?privateArt("motion",slot):null,
+    hasCloseup:actor=>!!gallery&&Number.isInteger(actor)&&(theme==="ember"?actor>=0&&actor<16:
+      theme==="woodland"?actor>=0&&actor<4:[0,1,2,3,8,11].includes(actor)),
     centuryPortrait,
     theme,
     variant,

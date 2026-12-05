@@ -9,6 +9,7 @@
   const artFile = theme + "-art.bin?v=" + (document.documentElement.dataset.table==="splendor"?"cast-gallery":"solo-1");
   const assets = new Map();
   const motionClips = new Map();
+  const closeups = new Map();
   let key, musicLoading, musicUrl;
   const bytes = async file => {
     const response = await fetch(directory + file);
@@ -93,6 +94,27 @@
     }
     return motionClips.get(slot);
   }
+  window.boardPrivateCloseup=actor=>{
+    if(!key||!window.tableTheme?.hasCloseup?.(actor))return null;
+    if(!closeups.has(actor)){
+      const media="closeup-"+actor;
+      const variable="--theme-"+media;
+      const request=bytes(theme+"-"+media+".bin?v=1")
+        .then(file=>decrypt(key,file,media))
+        .then(async content=>{
+          const asset=URL.createObjectURL(new Blob([content],{type:"image/webp"}));
+          const image=new Image();
+          image.src=asset;
+          try{await image.decode();}catch(error){URL.revokeObjectURL(asset);throw error;}
+          assets.set(variable,asset);
+          document.documentElement.style.setProperty(variable,"url("+asset+")");
+          document.documentElement.style.setProperty("--theme-closeup-max-"+actor,"none");
+        })
+        .catch(()=>{closeups.delete(actor);});
+      closeups.set(actor,request);
+    }
+    return closeups.get(actor);
+  };
   window.boardPrivateCardMotion=loadMotion;
   addEventListener("board-private-card-motion",async ({detail:slot})=>{
     const variable="--theme-motion-"+slot;
