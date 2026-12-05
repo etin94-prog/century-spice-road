@@ -6,7 +6,7 @@ const CepterBeginsArt={
   // Card pictures: art/cept-begins/cards/<key>.webp, key as cardArtKey() gives it.
   cards:new Set([]),
   // art/cept-begins/frame.webp: the parchment the card is printed on.
-  frame:false,
+  frame:true,
   // Garden backdrops: art/cept-begins/maps/<map id>.webp.
   maps:new Set([])
 };
