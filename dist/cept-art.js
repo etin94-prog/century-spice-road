@@ -26,11 +26,11 @@ function figure(index,label){
 const cepterFaces={'하란':'haran','미렐':'mirel','도르크':'dork','세린':'serin','카일':'kyle','베스':'bess'};
 // Faces that exist as files. Add a name here together with its art/cept-faces/<name>.webp, so a missing face
 // is never requested.
-const drawnFaces=new Set(['seat-cepter','seat-mage','seat-knight','seat-ranger','haran','mirel','dork','serin','kyle','bess']);
+const seatFaceFiles=new Set(['seat-cepter','seat-mage','seat-knight','seat-ranger','haran','mirel','dork','serin','kyle','bess']);
 const missingFaces=new Set();
 function seatFace(index,label){
   const model=standingFigures[index],key=cepterFaces[label]||(model&&'seat-'+model);
-  if(!key||!drawnFaces.has(key)||missingFaces.has(key))return figure(index,label);
+  if(!key||!seatFaceFiles.has(key)||missingFaces.has(key))return figure(index,label);
   const image=document.createElement('img');
   image.className='cept-figure standing-model seat-face';
   image.alt=label||'';
