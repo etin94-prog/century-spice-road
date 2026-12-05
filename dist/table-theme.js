@@ -96,8 +96,7 @@
     splendorCast,
     planSplendor,
     cardLook,
-    hasCloseup:actor=>!!gallery&&Number.isInteger(actor)&&(theme==="ember"?actor>=0&&actor<16:
-      theme==="woodland"?actor>=0&&actor<4:[0,1,2,3,8,11].includes(actor)),
+    hasCloseup:actor=>gallery?.hasActor(actor)===true,
     centuryPortrait,
     theme,
     variant,

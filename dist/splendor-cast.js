@@ -100,7 +100,8 @@ const SplendorCast=(()=>{
       seed=String(salt);assigned.clear();
       for(const [key,slot] of entries)if(typeof key==="string"&&slots.has(slot))assigned.set(key,slot);
     }
-    return {plan,look,reset,snapshot:()=>Array.from(assigned)};
+    return {plan,look,reset,snapshot:()=>Array.from(assigned),
+      hasActor:actor=>Number.isInteger(actor)&&actor>=0&&actor<groups.length};
   }
   function hasMotion(theme,slot){return motions[theme]?.has(slot)===true;}
   // Change container timing without decoding or recompressing the artwork.
