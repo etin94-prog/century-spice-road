@@ -32,7 +32,9 @@ const {chromium}=require('playwright');
       assert.equal(faces.wrong,0,edition);
       // No two drawn cards share a face: each prints its own name and values over its own picture.
       assert.equal(faces.distinct,faces.drawn,edition);
-      if(faces.width){assert.equal(faces.width,320,edition);assert.equal(faces.art,'frame',edition);}
+      // Begins seals its own 552px woodblock picture; every other edition prints onto the 320px frame.
+      if(faces.width&&edition==='begins')assert.equal(faces.width,552,edition);
+      else if(faces.width){assert.equal(faces.width,320,edition);assert.equal(faces.art,'frame',edition);}
       if(faces.drawn>90)assert.ok(faces.shapes>=20,edition+' item and spell shapes '+faces.shapes);
       // A long list is drawn over the following frames, behind plain faces of each card's colour.
       const lazy=await page.evaluate(async()=>{
@@ -61,7 +63,9 @@ const {chromium}=require('playwright');
         const again=cardSeal(id);
         return [img.dataset.cardArt,again.dataset.cardArt,img.src===again.src,img.src!==cardFrame(id,cardAppearance(C.cards[id]))];
       });
-      if(painted)assert.deepEqual(painted,['painted','painted',true,true],edition);
+      // Begins draws every card as its own woodblock illustration, which stays in front of a painted picture.
+      const seal=edition==='begins'?'illustration':'painted';
+      if(painted)assert.deepEqual(painted,[seal,seal,true,true],edition);
       await page.locator('#config .match-start .primary').tap();
       await page.waitForFunction(()=>typeof s==='object'&&s&&document.querySelector('#map .tile'));
       const board=await page.evaluate(()=>{
