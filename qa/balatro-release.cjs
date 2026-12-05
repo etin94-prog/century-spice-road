@@ -19,7 +19,7 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
     const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth])
     assert.ok(dims[0]<=dims[1],name+' '+dims.join('/'))
    }
-   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bt-balatro-1-run')))
+   const read=()=>page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('__balatro-v2:'))?.data;return d?{...d.run,profile:d.stats.progress}:JSON.parse(localStorage.getItem('bt-balatro-1-run'))})
    if(/^https?:/.test(base)){
     await page.goto(base,{waitUntil:'domcontentloaded'})
     await page.click('#tab-roguelike')
@@ -40,6 +40,7 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
    assert.ok((await read()).profile.unlocked.includes('joker/throwback'))
    // Simulate an earlier version with five recorded winning decks.
    await page.evaluate(()=>{
+    localStorage.removeItem('__balatro-v2:');localStorage.removeItem('__balatro-migrated')
     localStorage.removeItem('bt-balatro-1-run')
     localStorage.setItem('bt-balatro-1-stats',JSON.stringify({runs:5,wins:5,best:5000,ante:8,found:['joker'],winsByDeck:{red:1,blue:1,yellow:1,green:1,black:1}}))
    })
@@ -49,9 +50,9 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
    await page.reload();await click('setup');await click('resume')
    assert.equal((await read()).challenge,1)
    await page.evaluate(()=>{
-    const key='bt-balatro-1-run',s=JSON.parse(localStorage.getItem(key))
+    const key=location.protocol==='file:'?'bt-balatro-1-run':'__balatro-v2:',record=JSON.parse(localStorage.getItem(key)),s=record.data?.run||record
     Object.assign(s,{phase:'cash',ante:8,blind:2,pay:[]})
-    localStorage.setItem(key,JSON.stringify(s))
+    localStorage.setItem(key,JSON.stringify(record))
    })
    await page.reload();await click('setup');await click('resume');await click('cash')
    assert.deepEqual((await read()).profile.cleared,[1])

@@ -242,11 +242,31 @@ const Wallet=(()=>{
     for(const [name,entry] of Object.entries(all||{})){try{out[name]=JSON.parse(entry.data);}catch{/* A damaged record is skipped. */}}
     return out;
   }
-  async function saveRecord(name,value){
-    read();if(!state.token)return false;
-    const s=await db();
-    await s.update({['accountData/'+state.token+'/'+recordName(name)]:{data:JSON.stringify(value),at:s.now()}});
+  async function saveRecord(name,value,owner){
+    read();if(!state.token||(owner&&owner!==state.name))return false;
+    const token=state.token,s=await db();
+    if(state.token!==token)return false;
+    await s.update({['accountData/'+token+'/'+recordName(name)]:{data:JSON.stringify(value),at:s.now()}});
     return true;
+  }
+  // A resumable game must not overwrite a different device's newer turn. Pin the
+  // destination before awaiting Firebase, and compare revisions inside its transaction.
+  async function compareRecord(name,owner,expected,value){
+    read();
+    if(!state.token||state.name!==owner)throw Error('로그인 계정이 변경되었습니다.');
+    const token=state.token,path='accountData/'+token+'/'+recordName(name);
+    const s=await db(),data=JSON.stringify(value);
+    if(data.length>200000)throw Error('기록이 서버 저장 한도를 넘었습니다.');
+    const initial=(await s.get(path)).val();
+    read();
+    if(state.token!==token)throw Error('로그인 계정이 변경되었습니다.');
+    const result=await s.transact(path,current=>{
+      const entry=current??initial;
+      if(entry&&JSON.parse(entry.data).rev!==expected)return;
+      if(!entry&&expected!==null)return;
+      return {data,at:s.now()};
+    });
+    return result.committed;
   }
   // No free refill while a stake is out anywhere; otherwise an all-in would be free.
   function refill(own){return state.chips<LOW&&!holding(own)?set(REFILL):state.chips;}
@@ -322,5 +342,5 @@ const Wallet=(()=>{
   document.addEventListener('click',e=>{if(e.target.closest('[data-wallet-open]'))open();});
   if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint);else paint();}
   const ready=sync();
-  return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,loadRecords,saveRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
+  return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,loadRecords,saveRecord,compareRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
 })();

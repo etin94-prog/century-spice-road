@@ -180,3 +180,6 @@ select,input{max-width:100%;margin:5px;padding:.5em;background:#1c3039}
  .stage{min-height:13vh}.stage .strip,.area.pack,.shop{--cw:12vh}.adjust{min-height:26px}.adjust button,.sorting button{min-height:26px}
  .actions .big{padding:.5em}.pile{--cw:8vh}.shop,.receipt{padding:6px}.shophead{margin-bottom:4px}.shelves>div,.shop>.strip{padding:4px}.shelves h3{margin:0}
 }
+.title nav .continue{grid-column:1/-1;font-size:1em;min-height:40px}
+.title .save-status{font-size:.84em;background:#182b3ce0;color:#fff3cc;min-height:34px;max-width:95vw;overflow-wrap:anywhere}
+@media(max-height:520px) and (orientation:landscape){.title .save-status{position:absolute;right:2vw;bottom:8px;max-width:18vw;font-size:11px}}

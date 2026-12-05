@@ -1,14 +1,20 @@
+import {connect} from './balatro-save.mjs'
 import * as P from './balatro-progress.mjs'
 import * as D from './balatro-data.mjs'
 import * as E from './balatro-engine.mjs'
 import * as S from './balatro-score.mjs'
 import {audio,sound,background,logo} from './balatro-fx.mjs'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
-const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('bt-balatro-1-'+k))??d}catch{return d}}
-const save=(k,x)=>{try{localStorage.setItem('bt-balatro-1-'+k,JSON.stringify(x))}catch{toast('저장 공간을 확인하세요. 진행 상황을 저장하지 못했습니다.')}}
+const storage=connect({notify:refreshSave})
+const read=(k,d)=>storage.data[k]??d
+function save(){
+ const run=s?{...s}:null
+ if(run)delete run.profile
+ storage.save({run,stats,options:opt,sel,packIndex})
+}
 const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false})
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
-let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=[],busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
+let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=read("sel",[]),busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
 const progress=s?.profile||P.profile(stats)
 progress.awards??=[]
 stats.progress=progress
@@ -79,14 +85,28 @@ function tile(a,g,i,caption=''){
  return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(g==='j'?'draggable="true"':''))
 }
 const logoHTML=logo()
+const resumable=()=>s&&s.phase!=='lost'&&!(s.challenge&&s.won)
+const saveLabel=()=>[storage.owner,storage.status].filter(Boolean).join(' · ')
+const indicator=()=>'<span data-save-status role="status">'+esc(saveLabel())+'</span>'
+function describe(entry){
+ const run=entry.data.run
+ return '<p>'+esc(run?'앤티 '+run.ante+' · 라운드 '+run.round+' · '+run.seed:'진행 중인 런 없음')+'<br>'+esc(new Date(entry.at).toLocaleString('ko-KR'))+'</p>'
+}
+function refreshSave(){
+ for(const el of document.querySelectorAll('[data-save-status]'))el.textContent=saveLabel()
+ if(storage.conflict&&!busy){
+  const {local,remote}=storage.conflict
+  show('conflict','어떤 기록을 이어갈까요?','<p>두 곳에서 진행했습니다. 런과 해금, 통계, 설정이 함께 바뀝니다. 다른 기록은 이 기기의 설정에서 복구할 수 있습니다.</p>'+describe(local)+btn('localSave','이 기기 기록 사용','blue wide')+describe(remote)+btn('remoteSave','서버 기록 사용','green wide'))
+ }
+}
 function title(){
- return '<section class="title"><header><a href="index.html#roguelike">‹ 보드게임 테이블</a>'+btn('help','게임 방법')+'</header><div class="hero"><div class="fan">'+back('red')+art({t:'joker',k:'joker'})+card({r:14,s:0})+'</div>'+logoHTML+'<h1>발라트로</h1></div><nav>'+btn('setup','플레이','blue big')+btn('options','설정','orange')+btn('stats','통계','red')+btn('collection','컬렉션','green')+'</nav><footer>BOARD GAME TABLE　·　CARD ROGUELIKE</footer></section>'
+ return '<section class="title"><header><a href="index.html#roguelike">‹ 보드게임 테이블</a>'+btn('help','게임 방법')+'</header><div class="hero"><div class="fan">'+back('red')+art({t:'joker',k:'joker'})+card({r:14,s:0})+'</div>'+logoHTML+'<h1>발라트로</h1></div><nav>'+btn('setup','플레이','blue big')+btn('options','설정','orange')+btn('stats','통계','red')+btn('collection','컬렉션','green')+(resumable()?btn('continue','이어하기　·　앤티 '+s.ante+'　라운드 '+s.round,'green continue'):'')+'</nav><button class="save-status" data-a="options">'+indicator()+'</button></section>'
 }
 function setup(){
  challenge=0
  const d=D.decks[deck],locked=P.deckLock(progress,deck),limit=P.maxStake(progress,deck)
  stake=Math.min(stake,limit)
- const resume=s&&s.phase!=='lost'&&!(s.challenge&&s.won)
+ const resume=resumable()
  const completed=progress.cleared.length
  return (resume?btn('resume','이어하기　·　'+runName()+'　앤티 '+s.ante+'　'+money(s.money),'green wide'):'')+
  row(btn('setup','새 런','blue'),btn('challenges','챌린지 '+completed+'/20','orange'),btn('progress','해금 현황'))+
@@ -162,7 +182,7 @@ function shop(){
  return '<div class="shop"><div class="shophead"><h2>상점</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
  group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
-let packIndex=-1
+let packIndex=read('packIndex',-1)
 function pack(){
  const p=s.pack,a=p.choices[packIndex]
  return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택</h2><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
@@ -224,10 +244,13 @@ function catalog(){
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
 function options(){
  show('options','설정',Object.entries({sound:'효과음',music:'배경 음악',fast:'빠른 득점 연출',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
- (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>진행 상황과 통계는 이 브라우저에 자동 저장됩니다. 일반 런에서 새 카드와 덱을 해금하세요.</p><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
+ (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
+ (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
+ '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
+ (storage.backup?btn('backup','이전 기록 복구'):'')+'<a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
 function inspect(g,i){
- if(g==='choices'){packIndex=i;render();return}
+ if(g==='choices'){packIndex=i;save();render();return}
  const a=g==='voucher'?{t:g,k:s.voucher}:s[g][i];detail={g,i}
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
  let actions=''
@@ -258,8 +281,8 @@ function update(){
   stats.recent=[...messages,...(stats.recent||[])].slice(0,12)
   toast(messages.slice(0,3).join(' · ')+(messages.length>3?' 외 '+(messages.length-3)+'개':''))
  }
- save('run',s);save('stats',stats)
  if(s.notice){toast(s.notice);s.notice=''}
+ save()
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function submit(){
@@ -286,7 +309,7 @@ async function submit(){
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
   await delay(fast?80:opt.fast?200:550)
- }finally{busy=false;app.inert=false;render()}
+ }finally{busy=false;app.inert=false;render();refreshSave()}
 }
 function move(list,from,to){
  if(list===s.j&&list.slice(Math.min(from,to),Math.max(from,to)+1).some(a=>a.pinned))return
@@ -313,7 +336,12 @@ function action(command){
  if(a==='stats')return show('stats','통계',row(btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
- if(a==='opt'){opt[k]=!opt[k];save('options',opt);render();return options()}
+ if(a==='account'){close();return Wallet.open()}
+ if(a==='sync'){refreshSave();return storage.sync()}
+ if(a==='localSave'||a==='remoteSave')return storage.resolve(a==='localSave')
+ if(a==='backup')return show('backup','이전 기록 복구',describe(storage.backup)+'<p>현재 기록은 대신 이 기기에 보관됩니다.</p>'+btn('restore','이 기록으로 교체','orange wide'))
+ if(a==='restore')return storage.restore()
+ if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
  if(a==='info')return info()
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
@@ -328,9 +356,9 @@ function action(command){
  }
  if(a==='play')return submit()
  close()
- if(a==='new'||a==='challenge'||a==='confirm'){s=E.start(deck,challenge?'':seed,stake,progress,challenge);if(P.ordinary(s))stats.runs++;home=false;sel=[];seed='';sound('deal')}
+ if(a==='new'||a==='challenge'||a==='confirm'){s=E.start(deck,challenge?'':seed,stake,progress,challenge);if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
  if(a==='home')home=true
- if(a==='resume'){home=false;packIndex=-1;P.unlock(s,'throwback')}
+ if(a==='resume'||a==='continue'){home=false;P.unlock(s,'throwback')}
  if(a==='begin'){E.begin(s);sel=[];sound('deal')}
  if(a==='skip'){const tag=s.tags[s.blind];E.skip(s);toast(D.tags[tag].join(' · '));packIndex=-1}
  if(a==='boss')E.rerollBoss(s)
@@ -363,7 +391,7 @@ modal.addEventListener('input',e=>{
  if(id==='deck'||id==='stake'){if(id==='deck')deck=value;else stake=Number(value);show('setup','플레이',setup())}
 })
 document.addEventListener('keydown',e=>{
- if(home||busy||modal.open||s.phase!=='play'||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
+ if(home||busy||document.querySelector('dialog[open]')||s.phase!=='play'||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return
  const a=({Escape:'clear',d:'discard',D:'discard',Enter:'play'})[e.key]
  if(a&&!(e.key==='Enter'&&e.target.closest('button'))){e.preventDefault();action(a)}
 })
@@ -376,3 +404,9 @@ app.addEventListener('dragover',e=>{if(drag)e.preventDefault()})
 app.addEventListener('drop',e=>{e.preventDefault();const dest=source(e);if(drag&&dest?.[0]===drag[0]){move(s[drag[0]],drag[1],dest[1]);update();render()}drag=null})
 app.addEventListener('dragend',()=>drag=null)
 render()
+// Give the account its first read before offering to replace a run. A slow
+// connection must still allow play from the device's durable copy.
+if(storage.owner){
+ app.inert=true
+ Promise.race([storage.start(),delay(4500)]).finally(()=>{app.inert=false})
+}else storage.start()

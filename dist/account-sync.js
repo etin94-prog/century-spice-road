@@ -13,7 +13,8 @@ const AccountSync=(()=>{
   // a money table's hand in play (its stake is already in the chips), seats in a live room,
   // storage probes and backups, and library internals such as Firebase's __sak.
   const skip=/^(__|worldwide-wallet-v1|account-sync-v1|cept-ps2-route-v1|cept-room-seat-|firebase:|worldwide-blackjack-v1$|worldwide-holdem-v1$)|-(backup|probe)$/;
-  const tracked=key=>typeof key==='string'&&key.length>0&&!skip.test(key);
+  // Balatro now migrates these legacy keys into one versioned, account-scoped save.
+  const tracked=key=>typeof key==='string'&&key.length>0&&!key.startsWith('bt-balatro-1-')&&!skip.test(key);
   const recordOf=key=>('sync-'+key.toLowerCase().replace(/[^a-z0-9]+/g,'-').split('-').filter(Boolean).slice(0,2).join('-')).slice(0,32);
   const proto=Storage.prototype,rawSet=proto.setItem,rawRemove=proto.removeItem,rawGet=proto.getItem;
   const script=document.currentScript,reloadable=script?.dataset.reload!=='off';
@@ -27,6 +28,43 @@ const AccountSync=(()=>{
   const localAt=(meta,key)=>{const m=meta[key];return m&&(m.by===''||m.by===Wallet.name)?m.at:0;};
   function keys(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(tracked(k))out.push(k);}return out;}
 
+  // Games use fixed storage keys. Park them by ID before changing the active
+  // account, including offline writes and deletion stamps that still need upload.
+  // Legacy Balatro stamps stay intact for its separate importer.
+  function switchOwner(who){
+    const meta=readMeta(),changed=[],prefix='__table-saves:';
+    const readShelf=id=>JSON.parse(rawGet.call(localStorage,prefix+id)||'{}');
+    const shelves=new Map();
+    for(const k of new Set([...keys(),...Object.keys(meta).filter(tracked)])){
+      const by=meta[k]?.by||'';
+      if(!by||by===who){
+        if(who)meta[k]={by:who,at:meta[k]?.at||1};
+        continue;
+      }
+      if(!shelves.has(by))shelves.set(by,readShelf(by));
+      shelves.get(by)[k]={v:rawGet.call(localStorage,k),at:meta[k].at};
+    }
+    // If quota is exhausted, never remove the active copy before parking it.
+    for(const [id,values] of shelves)rawSet.call(localStorage,prefix+id,JSON.stringify(values));
+    for(const k of Object.keys(meta)){
+      if(!tracked(k)||!meta[k].by||meta[k].by===who)continue;
+      rawRemove.call(localStorage,k);delete meta[k];changed.push(k);
+    }
+    if(who){
+      for(const [k,e] of Object.entries(readShelf(who))){
+        if(!tracked(k)||meta[k]?.at>e.at)continue;
+        if(e.v===null)rawRemove.call(localStorage,k);else rawSet.call(localStorage,k,e.v);
+        meta[k]={by:who,at:e.at};changed.push(k);
+      }
+    }
+    rawSet.call(localStorage,META,JSON.stringify(meta));
+    if(who)rawRemove.call(localStorage,prefix+who);
+    return changed;
+  }
+  function activate(who){
+    try{return switchOwner(who);}
+    catch{note='기기 저장 공간 부족 · 계정 동기화 대기';return null;}
+  }
   function stamp(key,value){
     const meta=readMeta();
     // Before the first pull a page's own start-up writes are weak: the server copy still wins.
@@ -74,7 +112,7 @@ const AccountSync=(()=>{
         try{
           const server=(await Wallet.loadRecord(name))?.keys||{};
           if(Wallet.name!==who)return;
-          const merged=combine(server,localRecord(name,readMeta()));          await Wallet.saveRecord(name,{v:1,keys:merged});
+          const merged=combine(server,localRecord(name,readMeta()));          await Wallet.saveRecord(name,{v:1,keys:merged},who);
         }catch{dirty.add(name);note='서버 연결 안 됨 · 이 기기에 보관 중';}
       }
     })().finally(()=>{pushing=null;});
@@ -84,7 +122,7 @@ const AccountSync=(()=>{
   // Bring the account's records down. Keys newer on the server replace this device's copy;
   // keys newer here (or missing there) go up.
   async function pull(){
-    const who=Wallet.name;    if(!who){pulled=false;return 0;}
+    const who=Wallet.name;    if(!who||activate(who)===null){pulled=false;return 0;}
     let records;
     try{records=await Wallet.loadRecords();}catch{note='서버 연결 안 됨 · 이 기기에 보관 중';return 0;}
         if(Wallet.name!==who||!records)return 0;
@@ -140,7 +178,20 @@ const AccountSync=(()=>{
     if(document.hidden)push();
     else if(Wallet.name&&Date.now()-lastPull>30000){lastPull=Date.now();pull();}
   });
-  Wallet.onChange(()=>{if(Wallet.name!==account){account=Wallet.name;pulled=false;dirty.clear();if(account){lastPull=Date.now();pull();}}});
+  const initialChanges=activate(account);
+  if(initialChanges?.length)refresh(initialChanges);
+  Wallet.onChange(()=>{
+    if(Wallet.name===account)return;
+    const previous=account;
+    account=Wallet.name;pulled=false;dirty.clear();
+    const changes=activate(account);
+    // Other tabs may already have parked the keys. Discard in-memory game
+    // state on sign-out even if this tab saw no storage changes.
+    if(reloadable&&previous){location.reload();return;}
+    if(changes?.length)refresh(changes);
+    if(account){lastPull=Date.now();pull();}
+  });
+  addEventListener('online',()=>{if(Wallet.name)pull();});
   // Another tab of this site wrote a key: its stamp is in the shared meta already.
   const ready=Promise.resolve(Wallet.ready).catch(()=>{}).then(()=>{lastPull=Date.now();return pull();});
   try{if(sessionStorage.getItem('account-sync-reloaded'))setTimeout(()=>{try{sessionStorage.removeItem('account-sync-reloaded');}catch{}},10000);}catch{}

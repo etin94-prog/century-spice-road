@@ -16,7 +16,7 @@ const url=process.env.BALATRO_URL||'http://127.0.0.1:8194/'
   page.on('pageerror',e=>{console.log(e);errors.push(e.message)})
   page.on('response',r=>{if(r.status()>=400&&r.url().includes('balatro'))errors.push(r.url())})
   const click=a=>page.locator('[data-a="'+a+'"]:enabled').first().click({timeout:3500})
-  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bt-balatro-1-run')))
+  const state=()=>page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('__balatro-v2:'))?.data;return d?{...d.run,profile:d.stats.progress}:JSON.parse(localStorage.getItem('bt-balatro-1-run'))})
   async function shot(k){
    const dims=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight])
    console.log(width,k,dims)
@@ -37,9 +37,9 @@ const url=process.env.BALATRO_URL||'http://127.0.0.1:8194/'
   await click('info');await click('close');await click('deckview');await click('close')
   // Exercise real scoring and settlement with a known winning five-card hand.
   await page.evaluate(()=>{
-   const key='bt-balatro-1-run',s=JSON.parse(localStorage.getItem(key))
+   const key=location.protocol==='file:'?'bt-balatro-1-run':'__balatro-v2:',record=JSON.parse(localStorage.getItem(key)),s=record.data?.run||record
    s.hand.slice(0,5).forEach((id,i)=>Object.assign(s.cards.find(c=>c.id===id),{r:10+i,s:1}))
-   localStorage.setItem(key,JSON.stringify(s))
+   localStorage.setItem(key,JSON.stringify(record))
   })
   await page.reload();await click('setup');await click('resume')
   for(const id of (await state()).hand.slice(0,5))await click('select '+id)

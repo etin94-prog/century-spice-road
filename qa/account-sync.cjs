@@ -76,6 +76,17 @@ const server=(p,record)=>p.evaluate(r=>Wallet.loadRecord(r),record);
     await first.evaluate(()=>AccountSync.ready);
     await first.waitForFunction(()=>localStorage.getItem('splendor-solo-v1')===null,null,{timeout:20000});
 
+    // A different ID on the same browser must never inherit the previous
+    // player's local saves. Return to the original ID and check its shelf.
+    await first.evaluate(()=>Wallet.logout());
+    assert.equal(await value(first,'vegas-solo-v1'),null);
+    await first.evaluate(([n,p])=>Wallet.register(n+'b',p),[name,secret]);
+    await first.evaluate(()=>AccountSync.pull());
+    assert.equal(await value(first,'catan-table-v1'),null);
+    await first.evaluate(()=>localStorage.setItem('vegas-solo-v1',JSON.stringify({rounds:99})));
+    await first.evaluate(()=>Wallet.logout());
+    await first.evaluate(([n,p])=>Wallet.login(n,p),[name,secret]);
+    assert.equal(await value(first,'vegas-solo-v1'),JSON.stringify({rounds:4}));
     assert.deepEqual([...first.errors,...second.errors],[]);
     console.log('account sync: guest saves moved into a new ID, restored on another phone, newer write wins, deletes follow, money hands stay local');
   }finally{await browser.close();}
