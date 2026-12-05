@@ -1,0 +1,27 @@
+# 발라트로
+
+Board Game Table의 **카드 로그라이크 → 발라트로**에서 시작하는 한국어 1인용 게임이다. 그래픽과 사운드는 이 구현을 위해 별도로 제작했다. 런, 통계, 설정은 브라우저의 로컬 저장소에 기록한다. 다른 주소나 브라우저로 저장이 동기화되지는 않는다.
+
+## 실행
+
+저장소에서 `node qa/serve.cjs`를 실행하고 [카드 로그라이크](http://127.0.0.1:8088/index.html#roguelike)를 연다. 웹 배포에는 dist의 HTML, CSS, 모듈과 WebP를 함께 사용한다.
+
+서버 없이 열려면 `node tools/build-balatro-local.mjs balatro-local.html`로 단일 HTML 파일을 만든다. 테이블 복귀 링크를 사용하려면 같은 디렉터리에 테이블의 index.html이 있어야 한다. 단일 파일은 생성 결과이므로 수정 후 다시 빌드한다.
+
+## 범위와 차이
+
+- 15개 덱과 8개 스테이크를 처음부터 선택할 수 있다. 원작의 잠금 해제 순서, 도전 과제, 챌린지 런은 구현하지 않았다.
+- 12개 족보, 조커 150종, 행성 12종, 타로 22종, 유령 18종, 바우처 32종, 보스 28종, 태그 24종을 포함한다.
+- 같은 버전과 시드에서 같은 행동을 하면 동일한 난수 순서를 사용한다. 원작 시드, 상점 출현 가중치, 일부 복사·재발동·보스 상호작용은 다를 수 있다. 매우 높은 무한 모드 점수는 자바스크립트 숫자 정밀도의 영향을 받는다.
+- 일부 카드는 같은 초상화를 색상 변형해 사용한다. 효과음과 음악은 Web Audio로 합성한다.
+
+## 검증
+
+- `node --test qa/balatro.mjs`로 족보, 점수, 저장 복구, 구매, 보스, 승리와 무한 모드 전환을 확인한다. 전체 조커 순회는 실행 오류와 비정상 점수를 잡는 검사이며 모든 조합의 원작 일치 여부를 검증하지 않는다.
+- `node qa/balatro-run.mjs`는 플라즈마 덱, 화이트 스테이크, TABLE34 시드로 시작한다. 공개된 손패와 상점 상품만 보고 24라운드를 진행한다.
+- Playwright와 Chrome이 있으면 `node qa/balatro-browser.cjs`로 4개 화면 크기를 확인한다. 기본 포트는 8194이며 BALATRO_URL로 변경한다. BALATRO_FILES=1이면 HTTP 응답을 로컬 dist 파일로 대체한다.
+- `node qa/balatro-local.cjs balatro-local.html`로 오프라인 실행본을 확인한다.
+
+## 참고 자료
+
+[공식 FAQ](https://www.playbalatro.com/faq), [한국어 공략 모음](https://danbain.tistory.com/entry/발라트로-공략-모음-—-족보부터-조커·덱·바우처까지-한눈에), [상점](https://balatrogame.fandom.com/wiki/The_Shop), [조커 목록](https://www.balatrobuddy.com/joker-database), [족보와 블라인드 점수](https://teemo.dev/game-design/balatro/systems/hands-blinds-and-scoring-reference/)를 참고했다.

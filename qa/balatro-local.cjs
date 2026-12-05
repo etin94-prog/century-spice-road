@@ -1,0 +1,25 @@
+const {chromium}=require('playwright')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800},offline:true})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
+  await page.goto(pathToFileURL(process.argv[2]).href)
+  page.setDefaultTimeout(5000)
+  const click=a=>page.locator('[data-a="'+a+'"]:enabled').first().click()
+  await click('collection');await click('cat tarot')
+  assert.equal(await page.locator('.mystic').count(),22)
+  if(process.env.BALATRO_SHOTS)await page.screenshot({path:process.env.BALATRO_SHOTS+'/tarot.png'})
+  await click('close');await click('setup');await click('new');await click('begin')
+  await page.locator('.playing').first().click();await click('play')
+  await page.locator('.last').waitFor();await click('log');await click('close')
+  await page.reload();await click('setup');await click('resume')
+  assert.equal(await page.locator('.playing').count(),8)
+  assert.deepEqual(errors,[])
+  console.log('Offline start, collection, animated scoring, score log and resume passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
