@@ -55,7 +55,7 @@
     const cut = cutCount ? 100 + (noble ? id % (cutCount / 4) : (id + (patron ? 73 : 0)) % cutCount) : null;
     const portrait = "var(--theme-portrait-" + slot + ",none)";
     const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
-    const motion = cut === null ? art : "var(--theme-motion-" + cut + "," + art + ")";
+    const motion = patron || cut === null ? art : "var(--theme-motion-" + cut + "," + art + ")";
     return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'" aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
         '<span class="themePortrait castStill castSlot'+slot+'" data-motion-slot="'+(patron?null:cut)+'" style="--character-art:'+art+';--character-motion:'+motion+'"></span>'+
