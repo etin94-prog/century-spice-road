@@ -115,7 +115,7 @@ function modal(heading,html){
   $('close').hidden=!game;if(!$('modal').open)$('modal').showModal();
 }
 function setup(){
-  modal(title+' · 대국 설정','<label>참가 인원<select id="count">'+[2,3,4].map(n=>'<option value="'+n+'" '+((game?.players.length||4)===n?'selected':'')+'>나 + AI '+(n-1)+'</option>').join('')+'</select></label>'+limits(game?.limit??(poker?0:5))+(poker?select('betting','베팅',[['limit','리밋 (고정)'],['nolimit','노리밋']],prefs.noLimit?'nolimit':'limit')+select('style','AI 성격',[['mix','섞어서'],['tight','타이트'],['loose','루즈'],['bluff','블러퍼'],['basic','기본']],prefs.style):'')+'<p>'+(poker?'내 칩 '+Wallet.chips+' · AI 200칩씩 · 블라인드 5 / 10':'한 사람당 7장 · 정통 턴제')+'</p>'+(poker&&Wallet.chips<Wallet.LOW?((setupBlocked=Wallet.heldBy(key))?'<p>칩이 떨어졌습니다. 진행 중인 블랙잭 판을 먼저 끝내 주세요.</p>':btn('refill','무료 리필 '+Wallet.REFILL+'칩',true,true)):btn('start','로컬 대국 시작',true,true))+'<a class="setupBack" href="./#worldwide">게임 선택으로</a>');
+  modal(title+' · 대국 설정','<label>참가 인원<select id="count">'+[2,3,4].map(n=>'<option value="'+n+'" '+((game?.players.length||4)===n?'selected':'')+'>나 + AI '+(n-1)+'</option>').join('')+'</select></label>'+limits(game?.limit??(poker?0:5))+(poker?select('betting','베팅',[['limit','리밋 (고정)'],['nolimit','노리밋']],prefs.noLimit?'nolimit':'limit')+select('style','AI 성격',[['mix','섞어서'],['tight','타이트'],['loose','루즈'],['bluff','블러퍼'],['basic','기본']],prefs.style):'')+'<p>'+(poker?'내 칩 <span id="setupChips">'+Wallet.chips+'</span> · AI 200칩씩 · 블라인드 5 / 10':'한 사람당 7장 · 정통 턴제')+'</p>'+(poker&&Wallet.chips<Wallet.LOW?((setupBlocked=Wallet.heldBy(key))?'<p>칩이 떨어졌습니다. 진행 중인 블랙잭 판을 먼저 끝내 주세요.</p>':btn('refill','무료 리필 '+Wallet.REFILL+'칩',true,true)):btn('start','로컬 대국 시작',true,true))+'<a class="setupBack" href="./#worldwide">게임 선택으로</a>');
 }
 const pokerRules='<p>52장 한 덱을 사용합니다. 내 카드 2장과 공용 카드 5장 중 가장 강한 5장 조합이 이깁니다. 공용 카드만 사용할 수도 있습니다.</p><p>프리플롭과 플롭은 10칩, 턴과 리버는 20칩씩 올리는 고정 리밋입니다. 한 거리에서 베트와 레이즈를 합쳐 최대 4회입니다. 레이즈는 전액을 낼 수 있을 때 가능하며, 콜 금액이 부족하면 남은 칩만 올인합니다.</p><p>설정에서 노리밋을 고르면 레이즈 금액을 직접 정합니다. 최소 레이즈는 직전 레이즈 폭(처음엔 빅 블라인드 10)이고 상한은 올인이며 횟수 제한이 없습니다. 슬라이더나 ½ 팟·팟·올인 버튼으로 금액을 고릅니다.</p><p>AI 성격: 타이트는 약한 패를 자주 접고 강한 패만 올립니다. 루즈는 거의 모든 패로 따라가고, 블러퍼는 약한 패로도 자주 레이즈합니다.</p><p>동점은 팟을 분할하고 나머지 칩은 버튼 왼쪽부터 받습니다. 올인한 사람은 자신이 기여한 범위의 팟만 겨룹니다.</p><p>내 칩은 블랙잭과 함께 쓰는 공용 지갑이고, AI는 200칩으로 앉습니다. 무제한 테이블은 끝없이 이어지며 칩이 떨어진 AI는 200칩으로 다시 앉습니다. 5·10·20판 승부는 정한 판 수를 마치거나 한 명만 남으면 그동안의 손익으로 순위를 정합니다. 내 칩이 떨어지면 설정 화면에서 무료로 채웁니다.</p>';
 const hulaRules='<p>내 차례에는 더미에서 한 장 받거나 직전 버림패로 땡큐 등록을 하고(땡큐는 남의 차례에도 외칠 수 있고, 외친 자리부터 차례가 이어집니다), 원하는 만큼 등록·붙이기 후 한 장을 버립니다. 손을 비우면 훌라입니다.</p><p>같은 숫자 3장 이상, 같은 무늬의 연속 3장 이상, 또는 7 한 장을 등록할 수 있습니다. A는 낮거나 높게 쓰되 K-A-2로 잇지 않습니다. 7 한 장에는 같은 무늬의 이웃 숫자를 붙입니다. 내가 한 번 등록한 뒤에는 누구의 조합에나 붙일 수 있습니다.</p><p>받기 전, 이미 등록했고 손패 합계가 2인 7점·3인 10점·4인 15점 이하면 스톱할 수 있습니다. 스톱이나 더미 소진 시 A=1부터 K=13까지 합산해 최저점자가 이깁니다. 동점은 공동 승리이며, 별도 배수 없이 승수를 겨룹니다. 판 수는 설정에서 5·10·20판이나 무제한으로 고릅니다.</p>';
@@ -287,9 +287,19 @@ document.addEventListener('change',e=>{
   prefs.hint=e.target.checked;store('worldwide-holdem-prefs-v1',prefs);cardAudio.cue('knock',{gain:.7});
   if(game)render();
 });
+function paintPokerBalance(){
+  const chips=Wallet.chips;
+  $('balance').textContent='내 칩 '+chips;
+  const setupChips=$('setupChips');
+  if(setupChips)setupChips.textContent=chips;
+  if(!game)return;
+  const mine=game.players[0];
+  const hand=(game.button===0?'D · ':'')+(mine.fold?'폴드':handName(mine.cards,game.board));
+  $('handScore').textContent=hand+(game.phase!=='result'&&mine.chips!==chips?' · 이번 판 '+mine.chips+'칩':'');
+}
 function render(){
   const g=game,end=g.phase==='result',mine=g.players[0],local=!end&&g.turn===0;
-  $('name').textContent=title;$('balance').textContent=poker?'내 칩 '+mine.chips:'내 승수 '+mine.wins;
+  $('name').textContent=title;if(poker)paintPokerBalance();else $('balance').textContent='내 승수 '+mine.wins;
   $('round').textContent='ROUND '+g.round+(g.limit?' / '+g.limit:' · 무제한');$('msg').textContent=end?resultSummary():poker?CardTable.seat(g.turn)+' 차례':local&&g.phase==='arrange'?'등록·붙이기를 하거나 한 장을 골라 버리세요.':(g.last?g.last+(local?' · ':''):'')+(local?'내 차례 · 한 장 받으세요.':'');
   clearTimeout(refusal);delete $('msg').dataset.refused;
   const won=winners();
@@ -304,7 +314,7 @@ function render(){
     $('pot').textContent='팟 '+g.players.reduce((s,p)=>s+p.paid,0)+'칩';
     $('lastHand').hidden=!lastHand||end;
     $('boardCards').innerHTML=cardPile(g.deck.length,'덱')+showCards(g.board)+'<span class="slot" aria-hidden="true"></span>'.repeat(5-g.board.length);
-    $('myCards').innerHTML=showCards(mine.cards);$('handScore').textContent=(g.button===0?'D · ':'')+(mine.fold?'폴드':handName(mine.cards,g.board));
+    $('myCards').innerHTML=showCards(mine.cards);
     $('tableHint').hidden=!(prefs.hint&&!end&&!mine.fold);if(!$('tableHint').hidden)$('tableHint').textContent=strengthHint(g);
     // Fold is drawn first, apart from call and raise (CSS spaces it off).
     const acts=local?Poker.actions(g):[],sizing=g.noLimit&&acts.includes('raise');
@@ -378,5 +388,6 @@ Wallet.onChange(()=>{
   if(absorb()||cap())render();
   // The blackjack hand that held the refill has ended.
   else if(setupBlocked&&!Wallet.heldBy(key)&&$('modal').open)setup();
+  else if(poker)paintPokerBalance();
 });
-if(game){absorb();cap();render();}else setup();
+if(game){absorb();cap();render();}else{if(poker)paintPokerBalance();setup();}

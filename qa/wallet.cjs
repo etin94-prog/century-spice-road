@@ -176,6 +176,36 @@ const refused=(page,call,args)=>page.evaluate(async([call,args])=>{try{await Wal
     await first.evaluate(()=>Wallet.sync());
     assert.equal(await first.evaluate(()=>Wallet.chips),525,'new winnings after the reset still synchronize');
 
+    // Reset from Blackjack while the same account has an active Poker hand.
+    await first.evaluate(()=>Wallet.set(350));await uploaded(first);
+    const poker=await first.context().newPage();
+    await poker.goto(new URL('card-table.html?game=poker&emulator',base).href);
+    await poker.evaluate(()=>Wallet.ready);
+    await poker.selectOption('#count','2');
+    await poker.tap('[data-act="start"]');
+    const stack=await poker.evaluate(()=>{clearTimeout(timer);return game.players[0].chips;});
+    assert(stack<500);
+    await uploaded(first);
+    await first.bringToFront();
+    await first.tap('[data-wallet-open]');
+    await confirmation(true);
+    await first.waitForFunction(()=>!document.getElementById('walletReset').disabled);
+    assert.equal(await first.textContent('#walletNote'),'칩을 500으로 초기화했습니다.');
+    await poker.waitForFunction(()=>Wallet.chips===500);
+    assert.equal(await poker.textContent('#balance'),'내 칩 500','open Poker account balance updates without a reload');
+    assert.equal(await poker.evaluate(()=>game.players[0].chips),stack,'the active hand keeps its playable stack');
+
+    // A clean phone session reads the reset balance from Firebase on login.
+    const freshPhone=await phone(browser);
+    assert.equal((await saved(freshPhone)).token||'','');
+    await freshPhone.tap('[data-wallet-open]');
+    await freshPhone.fill('#walletName',name);await freshPhone.fill('#walletPass',secret);
+    await freshPhone.tap('#walletForm button[value="login"]');
+    await freshPhone.waitForFunction(id=>Wallet.name===id&&document.getElementById('walletChips').textContent==='500',name);
+    await freshPhone.reload();
+    await freshPhone.evaluate(()=>Wallet.ready);
+    assert.equal(await freshPhone.textContent('#balance'),'500','500 remains after a fresh login and reload');
+
     // The database refuses anyone who is not signed in, and never lists wallets.
     const token=(await saved(first)).token,host='http://127.0.0.1:9000/',ns='?ns=demo-century-default-rtdb';
     for(const path of ['wallets/'+token,'wallets','walletNames']){
