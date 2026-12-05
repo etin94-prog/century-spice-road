@@ -70,6 +70,7 @@
     const slot = (market ? 210 : 220) + index;
     return '<span class="themePortrait centuryCast '+(market?'centuryFull':'centuryBust')+'" style="--character-art:var(--theme-portrait-'+slot+',none)" aria-hidden="true"></span>';
   };
+  const privateArt=(kind,slot)=>"art/private-themes/"+theme+"-"+kind+"-"+slot+".webp";
   const splendorCast = (id, color, patron = false, noble = false) => {
     if(!showCast&&theme!=="arcane")return "";
     const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
@@ -77,14 +78,12 @@
     const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
     const look=gallery?.look(lookKey(id,patron,noble));
     const base="var(--theme-portrait-"+slot+",none)";
-    const localArt=(kind,i)=>"url(art/private-themes/"+theme+"-"+kind+"-"+i+".webp)";
-    const art=look?(local?localArt("portrait",look.slot):"var(--theme-portrait-"+look.slot+","+base+")"):base;
+    const art=look?(local?"url("+privateArt("portrait",look.slot)+")":"var(--theme-portrait-"+look.slot+","+base+")"):base;
     const motion=patron?undefined:look?.motion;
     return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'"'+(look?.aura?' style="--cast-aura:'+look.aura+'"':'')+' aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
         '<span class="themePortrait castStill castSlot'+slot+'"'+(look?' data-cast-actor="'+look.actor+'" data-cast-slot="'+look.slot+'"':'')+
-        (motion===undefined?'':' data-motion-slot="'+motion+'"')+' style="--character-art:'+art+';--character-motion:'+
-        (motion===undefined?art:local?localArt("motion",motion):'var(--theme-motion-'+motion+','+art+')')+'"></span>'+
+        (motion===undefined?'':' data-motion-slot="'+motion+'"')+' style="--character-art:'+art+'"></span>'+
         (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
   };
   window.tableTheme = {
@@ -92,6 +91,7 @@
     splendorCast,
     planSplendor,
     cardLook,
+    localMotion:slot=>local?privateArt("motion",slot):null,
     centuryPortrait,
     theme,
     variant,
