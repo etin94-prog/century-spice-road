@@ -43,3 +43,5 @@ html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"])
 html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .felt{grid-area:felt}
 html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > footer{grid-area:foot}
 html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > .dock{grid-area:dock}
+/* The chip / score line is filled once a game is dealt; before that it is not an empty pill. */
+html:is([data-table="blackjack"],[data-table="card-table"],[data-table="tichu"]) main > header .balance:empty{display:none}

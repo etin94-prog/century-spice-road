@@ -76,7 +76,7 @@ const gameBgm = (() => {
     audio.preload = 'none';
     if (context) context.createMediaElementSource(audio).connect(output);
     else audio.volume = level;
-    let queue = [], last, enabled = false, failures = 0, retryAt = 0;
+    let queue = [], last, enabled = false, failures = 0, retryAt = 0, starting = null;
 
     function nextTrack() {
       if (privateTrack) {
@@ -107,7 +107,9 @@ const gameBgm = (() => {
       if (Date.now() < retryAt) return;
       if (!audio.src || audio.ended || audio.error) nextTrack();
       // A rejected autoplay attempt can resume on the next trusted input.
-      if (audio.paused) audio.play().catch(() => {});
+      // One attempt at a time: every tap calls sync, and a second play() while the first is
+      // still pending only costs the tap its time.
+      if (audio.paused && !starting) starting = audio.play().catch(() => {}).finally(() => (starting = null));
     }
 
     audio.addEventListener('ended', sync);
