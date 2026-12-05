@@ -4,7 +4,7 @@
 // keeps the shared picture, with the parchment frame and slate tiles drawn in code.
 const CepterBeginsArt={
   // Card pictures: art/cept-begins/cards/<key>.webp, key as cardArtKey() gives it.
-  cards:new Set([]),
+  cards:new Set(['giantrat','wolf','goblin','fighter','gascloud','kobold','dragonfly','pillarofflame','minotaur','woodfolk','wallofstone','tigerbeetle','dwarf','chainmail','freeze','mace','leatherarmor','longsword','shatter','fly','magicbolt','manna','holyword1','holyword6','gaseousform','ambermosquito','archbishop','baldanders','bandit','borgess','cleric','colossus','decoy','doppelganger','goldentotem','hornedchameleon','littlegray','lunatichare','ninja','samurai','skeleton','statue','steamgear','thief','trojanhorse','tyrannosaurus','werewolf','wonderwall','zombie','bundlegear']),
   // art/cept-begins/frame.webp: the parchment the card is printed on.
   frame:true,
   // Garden backdrops: art/cept-begins/maps/<map id>.webp.
