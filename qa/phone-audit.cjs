@@ -46,7 +46,8 @@ const pages = (process.env.PAGES ? process.env.PAGES.split(",") : [
         const n = walk.currentNode, el = n.parentElement;
         if (!n.textContent.trim() || !el || !vis(el)) continue;
         const fs = parseFloat(getComputedStyle(el).fontSize);
-        if (fs < 11) tiny.push(n.textContent.trim().slice(0, 12) + " " + fs.toFixed(1) + "px");
+        // 0 px text is hidden on purpose (a glyph the board draws instead, read by screen readers)
+        if (fs > 0 && fs < 11) tiny.push(n.textContent.trim().slice(0, 12) + " " + fs.toFixed(1) + "px");
       }
       let fps = null;
       if (document.querySelector("canvas.arena, canvas")) {

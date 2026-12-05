@@ -436,7 +436,7 @@ for (const [id, w0, h0, k] of [
               s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goWindows(s.b, p, s.p, left) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
             mine: (s) => s.p === p,
           };
-          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 4]), slack: ui.level === 'easy' ? 2500 : 0 }).move;
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 4]), slack: ui.level === 'easy' ? 2500 : 0, step: ui.level === 'hard' || ui.level === 'hell' ? 2 : 1 }).move;
         }
         // Hex: the shortest-path race; hard looks at the reply to its ten best cells.
         const rules = {
@@ -1281,12 +1281,14 @@ register(
       }
       return got;
     }
-    // The chains left (box counts), boxes joined through undrawn lines; skip: boxes to leave out.
+    // The chains left (box counts): boxes with two or three sides drawn, joined through undrawn
+    // lines. A box with fewer sides is where chains branch: taking a chain stops there, so it
+    // splits them rather than joining them. skip: boxes to leave out.
     function chains(set, skip = []) {
       const seen = new Set(skip),
         out = [];
       for (let j = 0; j < side * rows; j++) {
-        if (!isBox(j) || seen.has(j) || sides(set, j) === 4) continue;
+        if (!isBox(j) || seen.has(j) || sides(set, j) === 4 || sides(set, j) < 2) continue;
         let n = 0;
         const todo = [j];
         seen.add(j);
@@ -1295,7 +1297,7 @@ register(
           n++;
           for (const e of edgesOf(k))
             if (!set.has(e))
-              for (const m of boxesBy(e)) if (!seen.has(m) && sides(set, m) < 4) seen.add(m), todo.push(m);
+              for (const m of boxesBy(e)) if (!seen.has(m) && sides(set, m) < 4 && sides(set, m) >= 2) seen.add(m), todo.push(m);
         }
         out.push(n);
       }
@@ -1323,43 +1325,137 @@ register(
     // end is worth controlWorth to the other side. The safe line with the best end, or null when
     // too many safe lines are left to read in time (the parity count decides then).
     function controlMove(quiet) {
-      if (quiet.length > 18) return null;
-      const memo = new Map(),
-        drawn = [],
-        set = new Set(edges);
-      let nodes = 0;
-      // Worth for the side to draw from list (mine minus theirs, chain boxes only).
-      function worth(list) {
-        if (!list.length) return -controlWorth(chains(set));
-        if (++nodes > 60000) throw drawn;
-        const key = drawn.slice().sort((x, y) => x - y).join();
-        if (memo.has(key)) return memo.get(key);
-        let top = -Infinity;
-        for (const e of list) {
-          set.add(e);
-          drawn.push(e);
-          const v = -worth(list.filter((f) => f !== e && safe(set, f)));
-          drawn.pop();
-          set.delete(e);
-          if (v > top) top = v;
+      // 지옥 has more time for the same reading as 어려움; both stop at a time cap, as the other
+      // tables' searches do, and the parity count decides then.
+      const hell = ui.level === 'hell';
+      if (quiet.length > 24) return null;
+      const stop = performance.now() + (hell ? 700 : 300);
+      // Lines and boxes by compact number; a side count per box; the drawn lines as two bit words.
+      const E = allEdges(),
+        B = range(side * rows).filter(isBox),
+        eAt = new Map(E.map((e, k) => [e, k])),
+        bAt = new Map(B.map((j, k) => [j, k])),
+        eBoxes = E.map((e) => boxesBy(e).map((j) => bAt.get(j))),
+        bEdges = B.map((j) => edgesOf(j).map((e) => eAt.get(e))),
+        drawn = new Uint8Array(E.length),
+        cnt = new Int8Array(B.length);
+      let lo = 0,
+        hi = 0,
+        ply = 0,
+        nodes = 0;
+      const flip = (k) => (k < 30 ? (lo ^= 1 << k) : (hi ^= 1 << (k - 30)));
+      const draw = (k) => {
+        drawn[k] = 1;
+        flip(k);
+        for (const b of eBoxes[k]) cnt[b]++;
+      };
+      const undraw = (k) => {
+        drawn[k] = 0;
+        flip(k);
+        for (const b of eBoxes[k]) cnt[b]--;
+      };
+      E.forEach((e, k) => edges.has(e) && draw(k));
+      lo = hi = 0;
+      const isSafe = (k) => !drawn[k] && eBoxes[k].every((b) => cnt[b] < 2);
+      const safeList = () => {
+        const out = [];
+        for (let k = 0; k < E.length; k++) if (isSafe(k)) out.push(k);
+        return out;
+      };
+      // A sacrifice: line k hands over one or two boxes, taken along the chain; null otherwise.
+      function gift(k) {
+        if (drawn[k] || eBoxes[k].some((b) => cnt[b] === 3) || eBoxes[k].every((b) => cnt[b] < 2)) return null;
+        const add = [k];
+        draw(k);
+        let got = 0;
+        const todo = eBoxes[k].filter((b) => cnt[b] === 3);
+        while (todo.length && got <= 2) {
+          const b = todo.pop();
+          if (cnt[b] !== 3) continue;
+          const f = bEdges[b].find((x) => !drawn[x]);
+          draw(f);
+          add.push(f);
+          for (const c of eBoxes[f]) {
+            if (cnt[c] === 4) got++;
+            else if (cnt[c] === 3) todo.push(c);
+          }
         }
-        memo.set(key, top);
+        for (let i = add.length - 1; i >= 0; i--) undraw(add[i]);
+        return got >= 1 && got <= 2 ? { add, k: got } : null;
+      }
+      function movesFrom(list) {
+        const out = list.map((k) => ({ add: [k], k: 0 }));
+        const gifts = [];
+        for (let k = 0; k < E.length; k++) {
+          const g = gift(k);
+          if (g) gifts.push(g);
+        }
+        gifts.sort((x, y) => x.k - y.k);
+        return out.concat(gifts.slice(0, 2));
+      }
+      // The chains left once no safe line is (as chains(): branch boxes split them).
+      function chainsNow() {
+        const seen = new Uint8Array(B.length),
+          out = [];
+        for (let s0 = 0; s0 < B.length; s0++) {
+          if (seen[s0] || cnt[s0] === 4 || cnt[s0] < 2) continue;
+          let n = 0;
+          const todo = [s0];
+          seen[s0] = 1;
+          while (todo.length) {
+            const b = todo.pop();
+            n++;
+            for (const e of bEdges[b])
+              if (!drawn[e]) for (const c of eBoxes[e]) if (!seen[c] && cnt[c] < 4 && cnt[c] >= 2) (seen[c] = 1), todo.push(c);
+          }
+          out.push(n);
+        }
+        return out.sort((x, y) => x - y);
+      }
+      // Worth for the side to move (its boxes minus the other's from here), alpha-beta with a
+      // table of positions. After a sacrifice of k boxes the opponent, having taken them, moves:
+      // the mover's worth is -k - (the opponent's worth).
+      const memo = new Map();
+      function worth(alpha, beta) {
+        const list = safeList();
+        if (!list.length) return -controlWorth(chainsNow());
+        if ((++nodes & 63) === 0 && performance.now() > stop) throw stop;
+        const key = lo + ',' + hi + ',' + (ply & 1),
+          hit = memo.get(key);
+        if (hit && (hit.f === 0 || (hit.f > 0 && hit.v >= beta) || (hit.f < 0 && hit.v <= alpha))) return hit.v;
+        const from = alpha;
+        let top = -Infinity;
+        for (const m of movesFrom(list)) {
+          const v = -m.k - after(m, -beta - m.k, -alpha - m.k);
+          if (v > top) top = v;
+          if (top > alpha) alpha = top;
+          if (alpha >= beta) break;
+        }
+        memo.set(key, { v: top, f: top <= from ? -1 : top >= beta ? 1 : 0 });
         return top;
+      }
+      function after(m, alpha, beta) {
+        for (const k of m.add) draw(k);
+        ply++;
+        try {
+          return worth(alpha, beta);
+        } finally {
+          ply--;
+          for (let i = m.add.length - 1; i >= 0; i--) undraw(m.add[i]);
+        }
       }
       try {
         let top = -Infinity,
-          pick = [];
-        for (const e of quiet) {
-          set.add(e);
-          drawn.push(e);
-          const v = -worth(quiet.filter((f) => f !== e && safe(set, f)));
-          drawn.pop();
-          set.delete(e);
-          if (v > top) (top = v), (pick = [e]);
-          else if (v === top) pick.push(e);
+          pick = null;
+        const list = quiet.map((e) => eAt.get(e)).filter((k) => k !== undefined && isSafe(k));
+        for (const m of movesFrom(list)) {
+          // Only a better move matters past the first: its reply is searched in a narrowed window.
+          const v = -m.k - after(m, -Infinity, top === -Infinity ? Infinity : -m.k - top);
+          if (v > top) (top = v), (pick = E[m.add[0]]);
         }
-        return pick[random(pick.length)];
-      } catch {
+        return pick;
+      } catch (e) {
+        if (e !== stop) throw e;
         return null;
       }
     }

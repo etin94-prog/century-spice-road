@@ -94,6 +94,7 @@ jobs:
           ONLY=21,24,19,5,28 node qa/ww-duo-cards.cjs
           ONLY=41,39,42,40 MS=150000 node qa/ww-duo-arcade.cjs
           node qa/ww-speed-duo-touch.cjs
+          node qa/ww-riichi-touch.cjs
           node qa/lesson-wide.cjs
           ONLY='^(ww-4|ww-16|ww-48|second-15|second-31|tichu|spice|splendor-base|catan-sea|azul|santorini|go)$' node qa/lesson-mobile.cjs
           node qa/cept-ps2-progress.cjs
