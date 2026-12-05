@@ -51,14 +51,14 @@
     const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
     const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
     const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
-    const tilt = (Math.floor(variant / 6) * 3 - 4) + "deg";
     const cutCount = splendorCutCounts[theme] || 0;
     const cut = cutCount ? 100 + (id + (patron ? 73 : 0)) % cutCount : null;
     const portrait = "var(--theme-portrait-" + slot + ",none)";
     const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
-    return '<span class="splendorCast" data-cast-pose="'+pose+'" data-cast-color="'+color+'" style="--cast-tilt:'+tilt+'" aria-hidden="true">'+
+    const motion = cut === null ? art : "var(--theme-motion-" + cut + "," + art + ")";
+    return '<span class="splendorCast" data-cast-pose="'+pose+'" data-cast-color="'+color+'" aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
-        '<span class="themePortrait castSlot'+slot+'" style="--character-art:'+art+'"></span>'+
+        '<span class="themePortrait castSlot'+slot+'" data-motion-slot="'+cut+'" style="--character-art:'+art+';--character-motion:'+motion+'"></span>'+
         '<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':'')+'</span>';
   };
   window.tableTheme = {

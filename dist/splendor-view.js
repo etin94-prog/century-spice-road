@@ -74,7 +74,7 @@ const buzz=ms=>{try{navigator.vibrate?.(ms);}catch{}};
 let stageState=null,launch=null,pendingVisit=null;
 const fromRect=(r,f)=>'translate('+(r.left-f.left)+'px,'+(r.top-f.top)+'px) scale('+(r.width/f.width)+','+(r.height/f.height)+')';
 // A still copy of a table piece: same printed stock, no handlers, hidden from the tab order.
-const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-(?!cast-(?:pose|color)=)[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
+const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-(?!(?:cast-(?:pose|color)|motion-slot)=)[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
 function info(title,rows,note=''){
   return '<div class="sInfo"><h3>'+title+'</h3>'+rows.map(([k,v])=>'<p><span class="k">'+k+'</span><span class="v">'+v+'</span></p>').join('')+(note?'<p class="note">'+note+'</p>':'')+'<small class="flipHint">한 번 더 누르면 그림으로</small></div>';
 }
@@ -114,6 +114,8 @@ function stage(spec){
   }
   s.onclick=e=>{if(e.target.closest('.lift,button'))return;(spec.onDismiss||(()=>closeStage()))();};
   stageState={spec,el:s,items};
+  for (const portrait of s.querySelectorAll(".splendorCast [data-motion-slot]"))
+    window.dispatchEvent(new CustomEvent("board-private-card-motion", {detail:Number(portrait.dataset.motionSlot)}));
   if(!calm()){
     s.animate([{backgroundColor:'#03141000',backdropFilter:'blur(0px)'},{backgroundColor:getComputedStyle(s).backgroundColor,backdropFilter:getComputedStyle(s).backdropFilter}],{duration:240,easing:'ease-out'});
     items.forEach(({r,lift},j)=>{

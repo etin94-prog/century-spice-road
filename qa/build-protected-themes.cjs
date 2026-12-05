@@ -3,6 +3,7 @@ const path = require("node:path");
 const { createCipheriv, createHmac, randomBytes } = require("node:crypto");
 
 const keyPath = process.argv[2];
+const artOnly = process.argv.includes("--art-only");
 if (!keyPath) throw Error("Pass the path to the existing protected game key file");
 const { salt, iterations, key } = JSON.parse(fs.readFileSync(keyPath, "utf8"));
 const baseKey = Buffer.from(key, "base64");
@@ -22,14 +23,23 @@ function pack(theme, kind, bytes) {
   fs.writeFileSync(path.join(directory, theme + "-" + kind + ".bin"),
     Buffer.concat([nonce, encrypted, cipher.getAuthTag()]));
 }
+const manifestFile = path.join(directory, "manifest.json");
+const manifest = JSON.stringify({ salt, iterations, scope });
+if (artOnly && fs.readFileSync(manifestFile, "utf8") !== manifest)
+  throw Error("The existing music needs the same key configuration");
+if (!artOnly) fs.writeFileSync(manifestFile, manifest);
 for (const theme of themes) {
   const dir = path.join(root, "art/private-themes");
   const files = fs.readdirSync(dir).filter(name =>
-    name.startsWith(theme + "-") && /-(portrait|prop)-[0-9]+\.webp$/.test(name)).sort();
+    name.startsWith(theme + "-") && /-(portrait|prop|motion)-[0-9]+\.webp$/.test(name)).sort();
   if (theme !== "arcane" && !files.length) throw Error("Missing private artwork for " + theme);
   const images = files.map(name => [name, fs.readFileSync(path.join(dir, name)).toString("base64")]);
-  pack(theme, "art", Buffer.from(JSON.stringify(images), "utf8"));
-  pack(theme, "music", fs.readFileSync(path.join(root, "audio/private-themes", theme + ".mp3")));
+  const art = images.filter(([name]) => !name.includes("-motion-"));
+  pack(theme, "art", Buffer.from(JSON.stringify(art), "utf8"));
+  for (const [name, data] of images) {
+    const motion = /-(motion-[0-9]+)\.webp$/.exec(name);
+    if (motion) pack(theme, motion[1], Buffer.from(data, "base64"));
+  }
+  if (!artOnly) pack(theme, "music", fs.readFileSync(path.join(root, "audio/private-themes", theme + ".mp3")));
 }
-fs.writeFileSync(path.join(directory, "manifest.json"), JSON.stringify({ salt, iterations, scope }));
-console.log("Encrypted theme art and music for " + themes.length + " themes.");
+console.log("Encrypted theme " + (artOnly ? "art" : "art and music") + " for " + themes.length + " themes.");

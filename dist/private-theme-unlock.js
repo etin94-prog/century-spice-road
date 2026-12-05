@@ -6,8 +6,9 @@
   const utf8 = new TextEncoder();
   const decode64 = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const directory = "protected-themes/";
-  const artFile = theme + "-art.bin" + (document.documentElement.dataset.table === "splendor" ? "?v=cast-3" : "");
+  const artFile = theme + "-art.bin" + (document.documentElement.dataset.table === "splendor" ? "?v=frame-1" : "");
   const assets = new Map();
+  const requestedMotion = new Set();
   let key, musicLoading, musicUrl;
   const bytes = async file => {
     const response = await fetch(directory + file);
@@ -67,6 +68,36 @@
       notify("음원을 열 수 없습니다. 다시 시도해 주세요.");
     } finally { musicLoading = false; }
   }
+  function applyImages(plain) {
+    const pictures = JSON.parse(new TextDecoder().decode(plain));
+    for (const [name, data] of pictures) {
+      const match = /-(portrait|prop|motion)-([0-9]+)\.webp$/.exec(name);
+      if (!match) continue;
+      const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
+      const variable = "--theme-" + match[1] + "-" + match[2];
+      assets.set(variable, asset);
+      document.documentElement.style.setProperty(variable, "url(" + asset + ")");
+    }
+  }
+  async function loadMotion({detail:slot}) {
+    if (!key || !Number.isInteger(slot) || slot < 100 || slot > 195 ||
+        requestedMotion.has(slot) || !["occult", "ember"].includes(theme) ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // A few extended slots are saved as standalone artwork.
+    if ((theme === "occult" && (slot === 174 || slot === 185)) ||
+        (theme === "ember" && slot === 188)) return;
+    requestedMotion.add(slot);
+    const media = "motion-" + slot;
+    try {
+      const payload = await bytes(theme + "-" + media + ".bin?v=1");
+      const frames = await decrypt(key, payload, media);
+      const asset = URL.createObjectURL(new Blob([frames], {type:"image/webp"}));
+      const variable = "--theme-" + media;
+      assets.set(variable, asset);
+      document.documentElement.style.setProperty(variable, "url(" + asset + ")");
+    } catch { requestedMotion.delete(slot); }
+  }
+  addEventListener("board-private-card-motion", loadMotion);
   addEventListener("board-private-bgm-request", music);
   function openDialog() {
     const dialog = document.getElementById("privateThemeDialog");
@@ -95,15 +126,7 @@
     close.onclick = () => dialog.close();
     dialog.addEventListener("cancel", event => { if (!key) event.preventDefault(); });
     function applyTheme(candidate, plain) {
-      const pictures = JSON.parse(new TextDecoder().decode(plain));
-      for (const [name, data] of pictures) {
-        const match = /-(portrait|prop)-([0-9]+)\.webp$/.exec(name);
-        if (!match) continue;
-        const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
-        const variable = "--theme-" + match[1] + "-" + match[2];
-        assets.set(variable, asset);
-        document.documentElement.style.setProperty(variable, "url(" + asset + ")");
-      }
+      applyImages(plain);
       key = candidate;
       window.boardPrivateThemeUnlocked = true;
       delete document.documentElement.dataset.themeLock;
