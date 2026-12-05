@@ -103,6 +103,35 @@ const SplendorCast=(()=>{
     return {plan,look,reset,snapshot:()=>Array.from(assigned)};
   }
   function hasMotion(theme,slot){return motions[theme]?.has(slot)===true;}
-  return {create,hasMotion};
+  // Change container timing without decoding or recompressing the artwork.
+  function slowClip(buffer){
+    const bytes=new DataView(buffer);
+    if(bytes.byteLength<12||bytes.getUint32(0)!==0x52494646||bytes.getUint32(8)!==0x57454250)return null;
+    const frames=[];
+    let loop,total=0;
+    for(let offset=12;offset+8<=bytes.byteLength;){
+      const type=bytes.getUint32(offset),size=bytes.getUint32(offset+4,true),data=offset+8;
+      if(data+size>bytes.byteLength)return null;
+      if(type===0x414e494d&&size>=6)loop=data+4; // ANIM
+      if(type===0x414e4d46&&size>=16){ // ANMF
+        const time=data+12;
+        const ms=Math.max(1,bytes.getUint16(time,true)+bytes.getUint8(time+2)*65536);
+        frames.push({time,ms});total+=ms;
+      }
+      offset=data+size+(size%2);
+    }
+    if(loop===undefined||frames.length<2)return null;
+    bytes.setUint16(loop,1,true);
+    const stretch=Math.max(1.25,2000/total);
+    let duration=0;
+    for(const {time,ms} of frames){
+      const held=Math.min(0xffffff,Math.max(105,Math.round(ms*stretch)));
+      bytes.setUint16(time,held&0xffff,true);
+      bytes.setUint8(time+2,held>>>16);
+      duration+=held;
+    }
+    return {duration,clip:new Blob([buffer],{type:"image/webp"})};
+  }
+  return {create,hasMotion,slowClip};
 })();
 if(typeof module!=="undefined")module.exports=SplendorCast;

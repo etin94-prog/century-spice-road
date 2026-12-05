@@ -180,15 +180,12 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
   background-position:center;
 }
 @media(prefers-reduced-motion:no-preference){
-  [data-table="splendor"] .sFront .splendorCast .themePortrait{
-    background-image:var(--character-motion,var(--character-art));
-  }
-  [data-table="splendor"] .card.flying.castBuying .splendorCast .themePortrait{
-    background-image:var(--purchase-motion,var(--character-motion,var(--character-art)));
+  [data-table="splendor"] .splendorCast .themePortrait.castPlaying{
+    background-image:var(--cast-clip,var(--character-art));
   }
   [data-table="splendor"] .card.flying.castBuying .castEffect{
     background:radial-gradient(ellipse at 52% 59%,var(--cast-aura,var(--cast-light)),transparent 65%);
-    animation:castImpact .65s ease-out both;
+    animation:castImpact 1.3s ease-out both;
   }
 }
 .splendorCast .castEffect{
@@ -217,7 +214,7 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
   background:radial-gradient(ellipse at 54% 72%,#ffa931bb,transparent 64%);
 }
 @media(prefers-reduced-motion:no-preference){
-  [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .36s ease-out both}
+  [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .72s ease-out both}
   @keyframes splendor-cast-arrive{from{opacity:0;scale:.88}to{scale:1}}
 }
 
@@ -235,14 +232,11 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
 }
 [data-table="splendor"] .nobleTile>b{position:relative;z-index:2}
 
-html[data-table="splendor"] #patrons .nobleTile{
-  height:calc(var(--tile, 50px) * 1.22);
+[data-table="splendor"] :is(.sFront,.card.flying) .splendorCast .themePortrait{
+  filter:none;
 }
-html[data-table="splendor"] #patrons .nobleTile>.nobleCost{
-  display:flex;flex-wrap:nowrap;align-self:stretch;gap:1px;justify-content:center;
-}
-html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
-  min-width:0;padding-inline:1px;font:750 clamp(8px, 2.3vw, 10px)/12px system-ui;
+[data-table="splendor"] :is(.sFront,.card.flying) .splendorCast .castEffect{
+  opacity:.28;
 }
 html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
   background:linear-gradient(180deg,#32216018,#27154551),var(--scene) center/cover;
@@ -250,8 +244,8 @@ html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
 
 @keyframes castImpact{
   0%{opacity:.28;transform:scale(.78)}
-  35%{opacity:.87;transform:scale(1.04)}
-  100%{opacity:.64;transform:scale(1)}
+  45%{opacity:.45;transform:scale(1.02)}
+  100%{opacity:.28;transform:scale(1)}
 }
 [data-table="splendor"][data-board-theme="woodland"] .card .castStill{inset:6% 9% 19%}
 [data-table="splendor"]:is([data-board-theme="woodland"],[data-board-theme="ember"],[data-board-theme="occult"]) #seats .layers i{

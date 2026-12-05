@@ -9,7 +9,7 @@ const tokenMark=i=>illustratedFood?'<span class="woodlandFoodMark" data-food="'+
 const gem=(i,n='')=>'<span class="gem g'+i+foodClass+'" title="'+gemNames[i]+'" aria-label="'+gemNames[i]+' '+n+'">'+tokenMark(i)+n+'</span>';
 const chips=vs=>vs.map((v,i)=>v?gem(i,v):'').join(' ');
 let g=newGame(),timer,flightActor=null,flight=null,flightTimer;
-let purchaseCastTimer,purchaseCastUrl;
+let stopPurchaseCast;
 const movingTokens=new Set();
 function modal(title,body,withMarket=false){
   if(ceremony)stopCeremony();
@@ -99,7 +99,7 @@ function stage(spec){
     Object.assign(face.style,{width:'100%',height:'100%',minHeight:'0',transform:'none',margin:'0'});
     row.append(box);
     if(item.src)item.src.style.visibility='hidden';
-    const turn=()=>{const f=lift.querySelector('.flip'),on=!f.classList.contains('turned');f.classList.toggle('turned',on);lift.setAttribute('aria-pressed',String(on));buzz(6);spec.onTurn?.(on);};
+    const turn=()=>{const f=lift.querySelector('.flip'),on=!f.classList.contains('turned');f.classList.toggle('turned',on);lift.setAttribute('aria-pressed',String(on));stageState?.stopCast?.();buzz(6);spec.onTurn?.(on);};
     lift.onclick=e=>{e.stopPropagation();turn();};
     lift.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn();}};
     return {item,r,lift};
@@ -113,13 +113,11 @@ function stage(spec){
   for(const entry of items){
     const {item,r,lift}=entry;
     const k=Math.min(Math.max(1,roomHeight)/r.height,roomWidth/n/r.width,item.max||3.4);
-    entry.k=k;
     Object.assign(lift.style,{width:r.width*k+'px',height:r.height*k+'px'});
   }
   s.onclick=e=>{if(e.target.closest('.lift,button'))return;(spec.onDismiss||(()=>closeStage()))();};
   stageState={spec,el:s,items};
-  for (const portrait of s.querySelectorAll(".splendorCast [data-motion-slot]"))
-    window.dispatchEvent(new CustomEvent("board-private-card-motion", {detail:Number(portrait.dataset.motionSlot)}));
+  if(spec.kind==='card')stageState.stopCast=playCast(s,510);
   if(!calm()){
     s.animate([{backgroundColor:'#03141000',backdropFilter:'blur(0px)'},{backgroundColor:getComputedStyle(s).backgroundColor,backdropFilter:getComputedStyle(s).backdropFilter}],{duration:240,easing:'ease-out'});
     items.forEach(({r,lift},j)=>{
@@ -137,6 +135,7 @@ function stage(spec){
 function closeStage(instant=false,to=null){
   const st=stageState;if(!st)return Promise.resolve();
   stageState=null;
+  st.stopCast?.();
   const done=()=>{st.el.remove();st.items.forEach(({item})=>{if(item.src)item.src.style.visibility='';});st.spec.onClose?.();};
   if(instant||calm()){done();return Promise.resolve();}
   st.el.style.pointerEvents='none';
@@ -155,7 +154,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&stageState){e.preve
 function takeLaunch(a){
   const st=stageState;
   if(st?.spec.kind==='card'&&st.spec.id===a.i&&['buy','held','reserve'].includes(a.kind)){
-    const {lift,k,r}=st.items[0];launch={id:a.i,rect:lift.getBoundingClientRect(),k,w0:r.width,h0:r.height};
+    const {lift,r}=st.items[0];launch={id:a.i,rect:lift.getBoundingClientRect(),w0:r.width};
   }
   closeStage(true);
 }
@@ -187,11 +186,11 @@ function visitStage(v){
   hold=setTimeout(home,1700);
 }
 const soloKey='splendor-solo-v1';
-let saveStatus='새 대국';
+let saveStatus='';
 function save(){
   if(online)return;
   resumed=true;
-  try{localStorage.setItem(soloKey,JSON.stringify(g));saveStatus='이 기기에 자동 저장';}
+  try{localStorage.setItem(soloKey,JSON.stringify(g));saveStatus='';}
   catch{saveStatus='저장 공간 사용 불가 · 이번 대국만 플레이';}
 }
 const guildCardArt=id=>tableTheme.art('art/guild/'+id+'.webp',1,id);
@@ -427,30 +426,42 @@ function captureMove(actor,a,animate){
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
-function stopPurchaseCast(){
-  clearTimeout(purchaseCastTimer);
-  if(purchaseCastUrl)URL.revokeObjectURL(purchaseCastUrl);
-  purchaseCastUrl=null;
-}
-function playPurchaseCast(card,holdFrom,holdUntil,duration){
+function playCast(card,delay,hold=Infinity){
   const portrait=card.querySelector('[data-motion-slot]');
-  if(!portrait)return;
+  if(!portrait||calm())return;
   const slot=Number(portrait.dataset.motionSlot);
-  const pending=window.boardPrivateCardMotion?.(slot);
-  const limit=performance.now()+duration*holdUntil;
-  purchaseCastTimer=setTimeout(async ()=>{
-    const blob=await pending;
-    if(flight!==card||performance.now()>=limit)return;
-    if(blob){
-      purchaseCastUrl=URL.createObjectURL(blob);
-      portrait.style.setProperty('--purchase-motion','url('+purchaseCastUrl+')');
-    }else if(location.protocol==='https:')return;
-    card.classList.add('castBuying');
-    purchaseCastTimer=setTimeout(()=>card.classList.remove('castBuying'),Math.max(0,limit-performance.now()));
-  },duration*holdFrom);
+  const source=tableTheme.localMotion(slot);
+  const request=window.boardPrivateCardMotion?.(slot)??(source?
+    fetch(source).then(response=>response.ok?response.blob():null).catch(()=>null):null);
+  if(!request)return;
+  const end=performance.now()+hold;
+  let url,timer,cancelled=false;
+  const stop=()=>{
+    cancelled=true;
+    clearTimeout(timer);
+    portrait.classList.remove('castPlaying');
+    portrait.style.removeProperty('--cast-clip');
+    card.classList.remove('castBuying');
+    if(url)URL.revokeObjectURL(url);
+    url=null;
+  };
+  timer=setTimeout(async ()=>{
+    try{
+      const blob=await request;
+      if(!blob||cancelled||!portrait.isConnected||performance.now()>=end)return;
+      const media=SplendorCast.slowClip(await blob.arrayBuffer());
+      if(!media||cancelled||!portrait.isConnected||performance.now()>=end)return;
+      url=URL.createObjectURL(media.clip);
+      portrait.style.setProperty('--cast-clip','url('+url+')');
+      portrait.classList.add('castPlaying');
+      card.classList.add('castBuying');
+      timer=setTimeout(stop,Math.max(0,Math.min(media.duration+130,end-performance.now())));
+    }catch{stop();}
+  },delay);
+  return stop;
 }
 function finish(){
-  stopPurchaseCast();
+  stopPurchaseCast?.();stopPurchaseCast=null;
   clearTimeout(contactTimer);
   clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
@@ -509,7 +520,7 @@ function advance(a,remote=false,sub=false){
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
   if(online&&(el('modal').open||trayOpen()))close();
-  stopAI();stopPurchaseCast();clearTimeout(flightTimer);flight?.remove();flight=null;
+  stopAI();stopPurchaseCast?.();stopPurchaseCast=null;clearTimeout(flightTimer);flight?.remove();flight=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
   flightActor=actor;
   const sound=a.kind==='take'?'gem':['reserve','blind'].includes(a.kind)?'buy':'play';
@@ -525,16 +536,17 @@ function advance(a,remote=false,sub=false){
   const dest=document.querySelector('[data-seat="'+actor+'"]').getBoundingClientRect();
   const r=motion.rect,f=motion.node;flight=f;f.classList.add('flying');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
   const purchase=a.kind==='buy'||a.kind==='held';
-  const slowCast=purchase&&tableTheme.theme==='woodland'&&f.querySelector('[data-motion-slot]');
-  const duration=pace(slowCast?3350:2900);
-  const liftHold=slowCast ? .66 : .55;
+  const slowCast=purchase&&f.querySelector('[data-motion-slot]');
+  const duration=pace(slowCast?3750:2900);
+  const liftHold=slowCast ? .79 : .55;
   const arrivalOpacity=a.kind==='buy'||a.kind==='held'?1:.3;
   contactTimer=setTimeout(()=>actionSound(sound),duration*.15);
   if(motion.lift){
     // Already at centre stage: a small press, a held beat, then into the seat.
-    const {k,w0,h0}=motion.lift,end='translate('+(dest.x+dest.width/2-w0*.35/2-r.x)+'px,'+(dest.y-r.y)+'px) scale(.35)';
-    Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:w0+'px',height:h0+'px',transformOrigin:'0 0'});document.body.append(f);
-    f.animate([{transform:'scale('+k+')'},{transform:'translate('+(w0*k*.02)+'px,'+(h0*k*.02)+'px) scale('+(k*.96)+')',offset:.06},{transform:'scale('+k+')',offset:.14},{transform:'scale('+k+')',offset:liftHold},{transform:end,opacity:arrivalOpacity}],{duration,fill:'forwards',easing:'ease-in-out'});
+    const {w0}=motion.lift,scale=w0*.35/r.width;
+    const end='translate('+(dest.x+dest.width/2-w0*.35/2-r.x)+'px,'+(dest.y-r.y)+'px) scale('+scale+')';
+    Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px',transformOrigin:'0 0'});document.body.append(f);
+    f.animate([{transform:'none'},{transform:'translate('+(r.width*.02)+'px,'+(r.height*.02)+'px) scale(.96)',offset:.06},{transform:'none',offset:.14},{transform:'none',offset:liftHold},{transform:end,opacity:arrivalOpacity}],{duration,fill:'forwards',easing:'ease-in-out'});
   }else{
   Object.assign(f.style,{left:r.x+'px',top:r.y+'px',width:r.width+'px',height:r.height+'px'});document.body.append(f);
   const hasCast=(a.kind==='buy'||a.kind==='held')&&f.querySelector('[data-motion-slot]');
@@ -542,7 +554,7 @@ function advance(a,remote=false,sub=false){
   const mid='translate('+(innerWidth/2-r.x-r.width/2)+'px,'+(innerHeight/2-r.y-r.height/2)+'px) scale('+scale+')';
   f.animate([{transform:'none'},{transform:mid+' perspective(600px) rotateX(12deg) translateY(-6px)',offset:.11},{transform:mid,offset:.15},{transform:mid,offset:.84},{transform:'translate('+(dest.x+dest.width/2-r.x-r.width/2)+'px,'+(dest.y-r.y)+'px) scale(.35)',opacity:arrivalOpacity}],{duration,fill:'forwards'});
   }
-  if(purchase)playPurchaseCast(f,.15,motion.lift?liftHold:.84,duration);
+  if(purchase)stopPurchaseCast=playCast(f,duration*.15,duration*(motion.lift?liftHold:.84));
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopImmediatePropagation();finish();}},true);
@@ -704,7 +716,7 @@ if(!room){
   try{
     const data=JSON.parse(localStorage.getItem(soloKey));
     if(data?.edition===4&&Array.isArray(data.players)&&data.players[data.turn]){
-      g=data;resumed=true;saveStatus='이 기기에 자동 저장';
+      g=data;resumed=true;saveStatus='';
     }
   }catch{saveStatus='저장된 대국을 읽을 수 없음';}
 }
