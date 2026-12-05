@@ -1162,6 +1162,7 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 @container(max-width:339px){
   :root #matchHud .seat.active{display:block;flex:1 1 0}
   :root #matchHud .seat.active .cept-figure{display:none}
+  :root #matchHud .seat.active .seat-wealth{font-size:12px}
   .new-voyage #matchHud.many-seats .seat.active{display:grid;grid-template-columns:minmax(0,1fr) 15px}
 }
 /* The face is the panel's anchor: a drawn face fills its square; until one exists, the standing figure is
