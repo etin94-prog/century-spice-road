@@ -39,7 +39,31 @@
     link.href = "art/private-themes/portraits.css";
     document.head.append(link);
   }
+  const resources = {
+    ember: {unit:"호흡", names:["번개의 호흡","물의 호흡","충의 호흡","불의 호흡","바람의 호흡","집중"], signs:["ϟ","≋","❋","♨","↟","◎"]},
+    occult: {unit:"주력", names:["그림자 술식","결계술","식신술","저주술","반전술","주력 핵"], signs:["◈","▣","✣","✶","⊕","◉"]},
+    arcane: {unit:"룬", names:["무속성 룬","물 룬","땅 룬","불 룬","바람 룬","마력 인장"], signs:["⬡","≋","▲","♨","↟","◎"]},
+  };
+  // Private packs can provide additional stills from slot 100. Older packs keep their cast slots.
+  const splendorCutCounts = {woodland:96, occult:88, ember:96};
+  const splendorCast = (id, color, patron = false) => {
+    if(!showCast&&theme!=="arcane")return "";
+    const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
+    const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
+    const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
+    const tilt = (Math.floor(variant / 6) * 3 - 4) + "deg";
+    const cutCount = splendorCutCounts[theme] || 0;
+    const cut = cutCount ? 100 + (id + (patron ? 73 : 0)) % cutCount : null;
+    const portrait = "var(--theme-portrait-" + slot + ",none)";
+    const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
+    return '<span class="splendorCast" data-cast-pose="'+pose+'" data-cast-color="'+color+'" style="--cast-tilt:'+tilt+'" aria-hidden="true">'+
+      '<span class="castEffect"></span>'+(showCast?
+        '<span class="themePortrait castSlot'+slot+'" style="--character-art:'+art+'"></span>'+
+        '<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':'')+'</span>';
+  };
   window.tableTheme = {
+    resources:family === "splendor" ? resources[theme] : null,
+    splendorCast,
     theme,
     variant,
     art: (base, piece, i) => theme === "original" ? base : theme === "arcane" ? cept(i + piece * 7) : cardScene(i + piece),

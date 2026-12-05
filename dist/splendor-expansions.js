@@ -108,10 +108,10 @@ function guildTurn(original,a,auto=false){
       const k=pick('반납할 개발 카드',ids,text);owed-=catalog[k].ability==='double'?2:1;discard(k);effects.push(gemNames[color]+' 할인 카드 반납');
       }
     }else if(!free){
-      const bill=pick('지불할 보석',guildBills(p,c),b=>b.gems.map((v,i)=>v?gemNames[i]+v:'').filter(Boolean).join(' ') +(b.bars?' · 가상 황금 카드 '+b.bars:'')||'무료');
+      const bill=pick(resourceText('지불할 보석'),guildBills(p,c),b=>b.gems.map((v,i)=>v?gemNames[i]+v:'').filter(Boolean).join(' ') +(b.bars?resourceText(' · 가상 황금 카드 ')+b.bars:'')||'무료');
       bill.gems.forEach((n,i)=>{p.tokens[i]-=n;g.bank[i]+=n;});
       for(let n=0;n<bill.bars;n++)discard(p.cards.find(k=>catalog[k].ability==='gold'));
-      if(bill.bars)effects.push('가상 황금 카드 '+bill.bars+'장 사용');
+      if(bill.bars)effects.push(resourceText('가상 황금 카드 ')+bill.bars+'장 사용');
     }
     let color=c.color;
     if(pair){color=pick('복제할 보너스',[0,1,2,3,4].filter(i=>p.bonus[i]),token);p.pairs[id]=color;effects.push(gemNames[color]+' 할인 복제');}
@@ -145,7 +145,7 @@ function guildTurn(original,a,auto=false){
     if(held?!p.held.includes(id):row(id)<0||!allowed(id))throw invalid;
     const r=held?-1:removePublic(id);if(held)p.held.splice(p.held.indexOf(id),1);
     acquire(id);
-    if(p.posts?.includes(0)&&g.bank.slice(0,5).some(Boolean)){const i=pick('구매 보상 보석',[0,1,2,3,4].filter(i=>g.bank[i]),token);gain(i);effects.push('교역소 보상 '+gemNames[i]);}
+    if(p.posts?.includes(0)&&g.bank.slice(0,5).some(Boolean)){const i=pick(resourceText('구매 보상 보석'),[0,1,2,3,4].filter(i=>g.bank[i]),token);gain(i);effects.push('교역소 보상 '+gemNames[i]);}
     if(g.forts)arrange();refill(r);
   }
   try{
@@ -154,7 +154,7 @@ function guildTurn(original,a,auto=false){
       if(passing?!canGuildPass(original):!takeOptions(g.bank).some(o=>JSON.stringify(o)===JSON.stringify(a.take)))throw invalid;
       a.take.forEach(gain);
       if(p.posts?.includes(1)&&a.take.length===2&&a.take[0]===a.take[1]){
-        const other=[0,1,2,3,4].filter(i=>i!==a.take[0]&&g.bank[i]);if(other.length){const i=pick('추가 보석',other,token);gain(i);effects.push('교역소 보상 '+gemNames[i]);}
+        const other=[0,1,2,3,4].filter(i=>i!==a.take[0]&&g.bank[i]);if(other.length){const i=pick(resourceText('추가 보석'),other,token);gain(i);effects.push('교역소 보상 '+gemNames[i]);}
       }
     }else if(a.kind==='blind'||a.kind==='reserve'){
       if(p.held.length>=3)throw invalid;

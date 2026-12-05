@@ -74,7 +74,7 @@ const buzz=ms=>{try{navigator.vibrate?.(ms);}catch{}};
 let stageState=null,launch=null,pendingVisit=null;
 const fromRect=(r,f)=>'translate('+(r.left-f.left)+'px,'+(r.top-f.top)+'px) scale('+(r.width/f.width)+','+(r.height/f.height)+')';
 // A still copy of a table piece: same printed stock, no handlers, hidden from the tab order.
-const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
+const flat=(html,wrap='')=>{const h=html.replace(/ tt-tilt/g,'').replace(/ data-(?!cast-(?:pose|color)=)[a-z-]+="[^"]*"/g,'').replace(/^<(\w+)/,'<$1 tabindex="-1" aria-hidden="true"');return wrap?'<div class="'+wrap+'">'+h+'</div>':h;};
 function info(title,rows,note=''){
   return '<div class="sInfo"><h3>'+title+'</h3>'+rows.map(([k,v])=>'<p><span class="k">'+k+'</span><span class="v">'+v+'</span></p>').join('')+(note?'<p class="note">'+note+'</p>':'')+'<small class="flipHint">한 번 더 누르면 그림으로</small></div>';
 }
@@ -194,8 +194,8 @@ function card(id,action){
   const c=catalog[id];
   const title=c.ability?specialText[c.ability]:gemNames[c.color];
   const fort=g.forts?.[id];
-  const ribbon=fort?name(fort.seat)+' 성채 '+fort.n:({pair:'복제',chain1:'복제 +Ⅰ',chain2:'무료 Ⅱ',gold:'황금 ×2',sacrifice:'할인 반납'}[c.ability]||title);
-  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url('+guildCardArt(id)+')" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점">'+tableTheme.portrait(id)+tableTheme.prop(id)+'<span class="face">'+(c.vp?'<b class="vp">'+c.vp+'<small>점</small></b>':'<span aria-hidden="true"></span>')+''+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
+  const ribbon=fort?name(fort.seat)+' 성채 '+fort.n:({pair:'복제',chain1:'복제 +Ⅰ',chain2:'무료 Ⅱ',gold:gemNames[5]+' ×2',sacrifice:'할인 반납'}[c.ability]||title);
+  return '<button class="card tt-card tt-tilt tier'+c.tier+(c.ability?' special':'')+'" data-'+action+'="'+id+'" style="--art:url('+guildCardArt(id)+')" aria-label="'+(c.tier+1)+'단계 '+title+' 개발 카드 '+c.vp+'점">'+tableTheme.splendorCast(id,c.color)+'<span class="face">'+(c.vp?'<b class="vp">'+c.vp+'<small>점</small></b>':'<span aria-hidden="true"></span>')+''+(c.color>=0?gem(c.color,c.ability==='double'?2:''):'')+'</span>'+(c.ability||fort?'<small class="ability">'+ribbon+'</small>':'')+'<span class="cost">'+chips(c.cost)+'</span></button>';
 }
 // A face-down draw pile: printed back, thickness that thins as it runs out, remaining count.
 function drawPile(t,mark){
@@ -230,7 +230,7 @@ function render(){
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
   el('seats').innerHTML=g.players.map(seatTableau).join('');
   el('market').innerHTML=[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+'</div>').join('');
-  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+guildPatronArt(n)+')">'+tableTheme.portrait(n+3)+tableTheme.prop(n)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
+  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+guildPatronArt(n)+')">'+tableTheme.splendorCast(n,5,true)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
   if(g.mode){
     el('status').textContent=guildNames[g.mode]+' · '+el('status').textContent;
     if(g.mode==='orient'){
@@ -239,7 +239,7 @@ function render(){
         row.insertAdjacentHTML('beforeend',g.market[t].map(id=>card(id,'card')).join('')+drawPile(t,'동방'));
       });
     }
-    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.portrait(i+5)+tableTheme.prop(i)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
+    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.splendorCast(i,5,true)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
     if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(g.players[mySeat()]?.posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');
@@ -258,11 +258,11 @@ function render(){
     if(i===5){goldMenu();return;}
     if(taking&&trayOpen()){
       if(takeMenu.can?.(i)){takeMenu([...taking,i]);buzz(7);}
-      else refuse('그 보석은 더 고를 수 없습니다.');
+      else refuse(resourceName+' 선택 한도에 도달했습니다.');
       return;
     }
     if(g.bank[i]){takeMenu([i]);buzz(7);}
-    else refuse('은행에 남은 보석이 없습니다.');
+    else refuse('공용 공급처에 남은 '+resourceName+' 자원이 없습니다.');
   });
 }
 function heldPurchase(id){
@@ -278,14 +278,14 @@ function inventory(i){
   const reserved=mine?p.held.map(id=>{
     const ready=heldPurchase(id);
     const goldCost=ready?.pay?.[5]||0;
-    const buyLabel=goldCost?'구매 · 황금 '+goldCost+'개':'구매';
-    const label=ready?buyLabel:myTurn()?(g.mode?'조건 부족':'보석 부족'):'차례 대기';
+    const buyLabel=goldCost?'구매 · '+gemNames[5]+' '+goldCost+'개':'구매';
+    const label=ready?buyLabel:myTurn()?(g.mode?'조건 부족':resourceName+' 부족'):'차례 대기';
     return '<div>'+card(id,'held')+'<button data-buy-held="'+id+'" '+(ready?'class="primary"':'disabled')+'>'+label+'</button></div>';
   }).join(''):'';
   modal(name(i)+' · '+score(p)+'점',
     '<h2 class="reserveTitle">예약 '+p.held.length+'장</h2>'+
     (reserved?'<div class="reserveShelf">'+reserved+'</div>':'')+
-    '<p>보석　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p>'+
+    '<p>'+resourceName+'　'+(chips(p.tokens)||'없음')+'</p><p>영구 할인　'+(chips(p.bonus)||'없음')+'</p>'+
     '<p>귀족 '+p.nobles.length+'명 · 개발 카드 '+p.cards.length+'장</p><div class="cards">'+p.cards.map(id=>card(id,'owned')).join('')+'</div>');
   el('modal').scrollTop=el('body').scrollTop=0;
   bind('buy-held',id=>{
@@ -300,7 +300,7 @@ function inventory(i){
 // A development card rises to centre stage. Its face shows the art; a tap turns it to the numbers.
 function cardMenu(id,held,rect=null){
   const src=rect?null:document.querySelector('[data-card="'+id+'"]');if(!src&&!rect)return;
-  const c=catalog[id],mine=myTurn(),p=g.players[mySeat()],gold=g.bank[5]?' + 황금':'';
+  const c=catalog[id],mine=myTurn(),p=g.players[mySeat()],gold=g.bank[5]?' + '+gemNames[5]:'';
   let back,can,reserve,buy;
   if(g.mode){
     const kind=held?'held':'buy';
@@ -310,10 +310,10 @@ function cardMenu(id,held,rect=null){
   }else{
     const bill=payment(p,c);
     can=mine&&bill[5]<=p.tokens[5];reserve=mine&&!held&&p.held.length<3;
-    back=info(gemNames[c.color]+' 개발 카드 · '+c.vp+'점',[['구매 비용',chips(c.cost)],['영구 할인',gem(c.color,1)]].concat(mine?[['할인 후 지불',chips(bill)||'무료']]:[]),mine&&!can?'보석이 '+(bill[5]-p.tokens[5])+'개 모자랍니다.':'');
+    back=info(gemNames[c.color]+' 개발 카드 · '+c.vp+'점',[['구매 비용',chips(c.cost)],['영구 할인',gem(c.color,1)]].concat(mine?[['할인 후 지불',chips(bill)||'무료']]:[]),mine&&!can?resourceName+' 자원 '+(bill[5]-p.tokens[5])+'개가 모자랍니다.':'');
     buy=()=>prepare({kind:held?'held':'buy',i:id,pay:bill});
   }
-  const actions='<button id="stageCancel">'+(mine?'취소':'닫기')+'</button>'+(mine?'<button class="primary" id="buy" '+(can?'':'disabled')+'>'+(can?'구매':'보석 부족')+'</button>':'')+(reserve?'<button id="reserve">예약'+gold+'</button>':'');
+  const actions='<button id="stageCancel">'+(mine?'취소':'닫기')+'</button>'+(mine?'<button class="primary" id="buy" '+(can?'':'disabled')+'>'+(can?'구매':resourceName+' 부족')+'</button>':'')+(reserve?'<button id="reserve">예약'+gold+'</button>':'');
   const front=flat(src?src.outerHTML:card(id,'zoom'),'row');
   stage({kind:'card',id,title:held?'내 예약 카드':'',items:[{src,rect:rect||undefined,front,back,label:(c.tier+1)+'단계 개발 카드'}],actions,hint:'카드를 누르면 비용 · 바깥을 누르면 제자리로',onClose:schedule});
   if(el('buy'))el('buy').onclick=buy;
@@ -326,8 +326,8 @@ function takeMenu(selected){
   const complete=options.find(opt=>opt.length===selected.length&&fits(selected,opt));
   takeMenu.can=i=>i<5&&options.some(option=>fits([...selected,i],option));
   const slots=[0,1,2].map(k=>selected[k]!=null?'<button class="slot full" data-unpick="'+k+'" aria-label="'+gemNames[selected[k]]+' 빼기">'+gem(selected[k])+'</button>':'<span class="slot" aria-hidden="true"></span>').join('');
-  const hint=complete?(selected.length===2&&selected[0]===selected[1]?'같은 색 2개':'다른 색 '+selected.length+'개')+' · 가져오기':selected.length?'더 고르세요 · 고른 보석은 눌러서 빼기':'다른 색 3개 또는 같은 색 2개';
-  tray('보석 가져오기','<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
+  const hint=complete?(selected.length===2&&selected[0]===selected[1]?'같은 색 2개':'다른 색 '+selected.length+'개')+' · 가져오기':selected.length?'더 고르세요 · 선택한 자원을 눌러서 빼기':'다른 색 3개 또는 같은 색 2개';
+  tray(resourceName+' 가져오기','<div class="gemSelection" role="status" aria-label="선택 '+selected.length+'개"><span class="slots">'+slots+'</span>'+
     '<button class="primary" id="take" '+(complete?'':'disabled')+'>가져오기</button><button id="trayClose" aria-label="닫기">×</button></div><p class="gemHint">'+hint+'</p>',true);
   taking=selected;
   document.querySelectorAll('#bank [data-bank]').forEach(b=>{const i=Number(b.dataset.bank);b.classList.toggle('nopick',i<5&&!takeMenu.can(i));b.classList.toggle('picked',selected.includes(i));});
@@ -339,7 +339,7 @@ function goldMenu(){
   if(g.players[mySeat()].held.length>=3){refuse('예약은 3장까지입니다.');return;}
   const tiers=g.decks.map((deck,i)=>({i,count:deck.length})).filter(deck=>deck.count);
   if(!tiers.length){refuse('예약할 카드가 덱에 남아 있지 않습니다.');return;}
-  const reward=g.bank[5]?'덱 맨 위 카드와 황금 1개를 받습니다.':'은행의 황금이 소진되었습니다. 카드는 예약할 수 있습니다.';
+  const reward=g.bank[5]?'덱 맨 위 카드와 '+gemNames[5]+' 1개를 받습니다.':gemNames[5]+' 재고가 소진되었습니다. 카드는 예약할 수 있습니다.';
   closeTray();
   tray('덱에서 카드 예약','<p class="gemHint">'+reward+'</p><div class="choices">'+tiers.map(({i,count})=>{
     const label=(i>=3?'동방 ':'')+(i%3+1)+'단계';
@@ -349,7 +349,7 @@ function goldMenu(){
 }
 // Say why a tap did nothing instead of failing silently; the line returns to the turn status.
 function turnNote(){return g.over?'대국이 끝났습니다.':'지금은 '+name(g.turn)+' 차례입니다.';}
-function refusal(a){const p=g.players[mySeat()];if((a.kind==='blind'||a.kind==='reserve')&&p.held.length>=3)return '예약은 3장까지입니다.';if(a.kind==='buy'||a.kind==='held')return '보석이 부족합니다.';return '지금은 할 수 없는 행동입니다.';}
+function refusal(a){const p=g.players[mySeat()];if((a.kind==='blind'||a.kind==='reserve')&&p.held.length>=3)return '예약은 3장까지입니다.';if(a.kind==='buy'||a.kind==='held')return resourceName+' 자원이 부족합니다.';return '지금은 할 수 없는 행동입니다.';}
 function refuse(msg){const s=el('status'),prev=s.textContent;s.textContent=msg;s.dataset.refused='';clearTimeout(refuse.timer);refuse.timer=setTimeout(()=>{delete s.dataset.refused;if(s.textContent===msg)s.textContent=prev;},2600);}
 function prepare(a){
   if(g.mode){
@@ -378,8 +378,8 @@ function prepare(a){
   if(!v.excess&&(v.visits.length<2||a.noble!=null)&&!canSwap&&a.kind!=='blind'){submit();return;}
   const due=bill&&catalog[a.i].cost.map((x,i)=>Math.max(0,x-p.bonus[i]));
   modal('행동 확인',(a.kind==='blind'?'<p>'+ (a.i+1)+'단계 덱 맨 위 카드를 비공개로 예약합니다.</p>':'')+
-    (canSwap?'<p>지불　'+chips(bill)+(bill[5]?' · 황금 '+bill[5]+'개 사용':' · 황금 사용 없음')+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
-    (v.excess?'<p>반납할 보석 '+(v.excess-sum(drop))+'개　<span class="picked">'+chips(drop)+'</span></p><div class="choices">'+v.tokens.map((n,i)=>'<button data-drop="'+i+'" '+(n<=drop[i]||sum(drop)>=v.excess?'disabled':'')+'>'+gem(i,n-drop[i])+'</button>').join('')+'<button id="reset">초기화</button></div>':'')+
+    (canSwap?'<p>지불　'+chips(bill)+(bill[5]?' · '+gemNames[5]+' '+bill[5]+'개 사용':' · '+gemNames[5]+' 사용 없음')+'</p><div class="choices">'+bill.slice(0,5).map((n,i)=>n&&bill[5]<p.tokens[5]?'<button data-gold="'+i+'">'+gem(i)+' → '+gem(5)+'</button>':'').join('')+due.map((n,i)=>bill[i]<Math.min(n,p.tokens[i])?'<button data-color="'+i+'">'+gem(5)+' → '+gem(i)+'</button>':'').join('')+'</div>':'')+
+    (v.excess?'<p>반납할 '+resourceName+' 자원 '+(v.excess-sum(drop))+'개　<span class="picked">'+chips(drop)+'</span></p><div class="choices">'+v.tokens.map((n,i)=>'<button data-drop="'+i+'" '+(n<=drop[i]||sum(drop)>=v.excess?'disabled':'')+'>'+gem(i,n-drop[i])+'</button>').join('')+'<button id="reset">초기화</button></div>':'')+
     (v.visits.length>1&&a.noble==null?'<p>방문할 귀족을 고르세요.</p>'+v.visits.map(n=>'<button data-noble="'+n+'" aria-pressed="'+(a.noble===n)+'">'+chips(patrons[n])+'</button>').join(''):'')+
     '<p><button class="primary" id="confirm" '+(sum(drop)!==v.excess||v.visits.length>1&&a.noble==null?'disabled':'')+'>확정</button></p>',a.kind==='take'&&a.take?.length>0);
   bind('drop',i=>{drop[i]++;prepare({...a,drop});});bind('noble',n=>prepare({...a,noble:n}));
@@ -608,7 +608,7 @@ function results(){
 function setup(preferredMode){
   if(online){roomMenu();return;}
   let mode=guildModes.includes(preferredMode)?preferredMode:(g.mode||'base'),count=g.players.length;const roles=[1,2,3].map(i=>g.players[i]?.level||'Medium');
-  function draw(){modal('스플렌더 · 대국 설정','<label class="seat">게임 모드<select id="mode">'+guildModes.map(k=>'<option value="'+k+'" '+(k===mode?'selected':'')+'>'+guildNames[k]+'</option>').join('')+'</select></label><p>'+(guildRules[mode]||'보석을 모으고 개발 카드를 구매해 명성 15점을 달성하세요.')+'</p><div class="choices">'+[2,3,4].map(n=>'<button data-count="'+n+'" aria-pressed="'+(count===n)+'">'+n+'인</button>').join('')+'</div>'+roles.slice(0,count-1).map((l,j)=>'<label class="seat">AI '+(j+2)+'<select id="level'+j+'">'+levels.map(v=>'<option '+(v===l?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<p><button class="primary" id="new">AI 대국 시작</button> <button id="friend">친구 초대 대전</button></p>');
+  function draw(){modal('스플렌더 · 대국 설정','<label class="seat">게임 모드<select id="mode">'+guildModes.map(k=>'<option value="'+k+'" '+(k===mode?'selected':'')+'>'+guildNames[k]+'</option>').join('')+'</select></label><p>'+resourceText(guildRules[mode]||'보석을 모으고 개발 카드를 구매해 명성 15점을 달성하세요.')+'</p><div class="choices">'+[2,3,4].map(n=>'<button data-count="'+n+'" aria-pressed="'+(count===n)+'">'+n+'인</button>').join('')+'</div>'+roles.slice(0,count-1).map((l,j)=>'<label class="seat">AI '+(j+2)+'<select id="level'+j+'">'+levels.map(v=>'<option '+(v===l?'selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<p><button class="primary" id="new">AI 대국 시작</button> <button id="friend">친구 초대 대전</button></p>');
     el('mode').onchange=e=>{mode=e.target.value;draw();};bind('count',n=>{count=n;draw();});roles.slice(0,count-1).forEach((_,j)=>el('level'+j).onchange=e=>roles[j]=e.target.value);
     function syncMode(){
       const url=new URL(location.href);
@@ -641,7 +641,7 @@ el('full').onclick=async()=>{
 };
 function fullChanged(){if(!nativeFull())document.body.classList.remove('rotateHint');updateFull();}
 document.addEventListener('fullscreenchange',fullChanged);document.addEventListener('webkitfullscreenchange',fullChanged);
-el('guide').onclick=()=>g.mode?modal('스플렌더 · '+guildNames[g.mode],'<p>'+guildRules[g.mode]+'</p>'+(g.mode==='posts'?'<p>빨강 3·흰색 1 → 구매 후 보석 / 흰색 2 → 쌍 보석 보상 / 파랑 3·검정 1 → 황금 강화 / 초록 5·귀족 1 → 5점 / 검정 3 → 문장 점수</p>':'')):modal('스플렌더 기본판','<p>내 차례에 보석을 가져오거나, 카드를 사거나, 카드를 예약하세요. 은행의 보석을 누르면 색을 고를 수 있습니다.</p><p>카드 오른쪽 위 보석은 이후 구매에 계속 적용되는 할인입니다. 귀족이 요구하는 할인을 갖추면 3점을 얻습니다. 예약은 3장, 보유 토큰은 10개까지입니다.</p><p>15점이 나오면 같은 횟수로 차례를 마칩니다. 동점이면 구매한 개발 카드가 적은 사람이 앞서고, 그 수도 같으면 공동 순위입니다.</p>');
+el('guide').onclick=()=>g.mode?modal('스플렌더 · '+guildNames[g.mode],'<p>'+resourceText(guildRules[g.mode])+'</p>'+(g.mode==='posts'?'<p>빨강 3·흰색 1 → 구매 후 보석 / 흰색 2 → 쌍 보석 보상 / 파랑 3·검정 1 → 황금 강화 / 초록 5·귀족 1 → 5점 / 검정 3 → 문장 점수</p>':'')):modal('스플렌더 기본판',resourceText('<p>내 차례에 보석을 가져오거나, 카드를 사거나, 카드를 예약하세요. 은행의 보석을 누르면 색을 고를 수 있습니다.</p><p>카드 오른쪽 위 보석은 이후 구매에 계속 적용되는 할인입니다. 귀족이 요구하는 할인을 갖추면 3점을 얻습니다. 예약은 3장, 보유 토큰은 10개까지입니다.</p><p>15점이 나오면 같은 횟수로 차례를 마칩니다. 동점이면 구매한 개발 카드가 적은 사람이 앞서고, 그 수도 같으면 공동 순위입니다.</p>'));
 el('latestMove').onclick=()=>g.over?results():modal('대국 기록',g.log.map(r=>'<p>'+name(r.actor)+' · '+r.msg+'</p>').join('')||'첫 차례입니다.');
 const room=roomIdFromUrl();let resumed=false;
 if(!room){

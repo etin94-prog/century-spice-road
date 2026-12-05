@@ -148,3 +148,57 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
 #privateThemeDialog form > div { display:flex;justify-content:end;gap:8px; }
 #privateThemeDialog button { min-height:44px; }
 #privateThemeStatus:empty { display:none; }
+
+/* Card-specific staging of the installed illustrations, below costs and victory points. */
+[data-table="splendor"] :is(.card,.guildPatron):has(.splendorCast){isolation:isolate}
+[data-table="splendor"] :is(.card,.guildPatron):has(.splendorCast) > :is(.face,.ability,.cost,b,.nobleCost,.cityCost){
+  position:relative;z-index:2;
+}
+.splendorCast{
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
+  --cast-light:#e3a75f;
+}
+.splendorCast[data-cast-color="0"]{--cast-light:#dfc27c}
+.splendorCast[data-cast-color="1"]{--cast-light:#7cdbff}
+.splendorCast[data-cast-color="2"]{--cast-light:#b0ed8e}
+.splendorCast[data-cast-color="3"]{--cast-light:#ff8e5a}
+.splendorCast[data-cast-color="4"]{--cast-light:#e2d9ff}
+.splendorCast .themePortrait{
+  transform-origin:50% 72%;
+  transform:translate(var(--cast-x,0),var(--cast-y,0)) rotate(calc(var(--cast-turn,0deg) + var(--cast-tilt))) scale(var(--cast-scale,1));
+}
+.splendorCast[data-cast-pose="lunge"]{--cast-x:12%;--cast-y:-9%;--cast-turn:-13deg;--cast-scale:1.12}
+.splendorCast[data-cast-pose="dash"]{--cast-x:-13%;--cast-y:1%;--cast-turn:11deg;--cast-scale:1.09}
+.splendorCast[data-cast-pose="channel"]{--cast-x:-6%;--cast-y:-5%;--cast-scale:.93}
+.splendorCast[data-cast-pose="rally"]{--cast-x:10%;--cast-y:-11%;--cast-turn:6deg;--cast-scale:.95}
+.splendorCast[data-cast-pose="vigil"]{--cast-y:10%;--cast-scale:1.19}
+.splendorCast[data-cast-pose="guard"]{--cast-x:-8%;--cast-y:5%;--cast-turn:-4deg;--cast-scale:1.04}
+.splendorCast .castEffect{
+  position:absolute;inset:12% 0 7%;opacity:.82;
+  background:radial-gradient(ellipse at 64% 58%,color-mix(in srgb,var(--cast-light),transparent 40%),transparent 61%);
+}
+.splendorCast:is([data-cast-pose="lunge"],[data-cast-pose="dash"]) .castEffect{
+  background:repeating-linear-gradient(155deg,transparent 0 11%,color-mix(in srgb,var(--cast-light),transparent 50%) 11.5%,transparent 15% 22%);
+  mask-image:radial-gradient(ellipse at 50% 56%,#000 14%,transparent 72%);
+}
+.splendorCast:is([data-cast-pose="channel"],[data-cast-pose="guard"]) .castEffect{
+  inset:29% 14% 15%;border:2px solid color-mix(in srgb,var(--cast-light),transparent 23%);
+  border-radius:48%;transform:rotate(-28deg) scaleY(.73);
+  box-shadow:0 0 11px var(--cast-light),inset 0 0 12px var(--cast-light);
+}
+[data-board-theme="woodland"] .splendorCast .castEffect{opacity:.35}
+[data-board-theme="arcane"] .splendorCast .castEffect{opacity:.42}
+[data-board-theme="occult"] .splendorCast[data-cast-pose="channel"] .castEffect{border-radius:17%;transform:rotate(42deg) scale(.85)}
+[data-board-theme="ember"] .splendorCast[data-cast-color="1"] .castEffect{
+  border-bottom:4px solid #83edff;border-radius:42%;transform:rotate(-29deg);
+}
+[data-board-theme="ember"] .splendorCast[data-cast-color="2"] .castEffect{
+  background:radial-gradient(circle at 25% 31%,#d8fda0 0 2%,transparent 4%),radial-gradient(circle at 75% 22%,#d8fda0 0 2%,transparent 4%),radial-gradient(circle at 71% 74%,#d8fda0 0 3%,transparent 5%);
+}
+[data-board-theme="ember"] .splendorCast[data-cast-color="3"] .castEffect{
+  background:radial-gradient(ellipse at 54% 72%,#ffa931bb,transparent 64%);
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .36s ease-out both}
+  @keyframes splendor-cast-arrive{from{opacity:0;scale:.88}to{scale:1}}
+}

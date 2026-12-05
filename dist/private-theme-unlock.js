@@ -6,6 +6,7 @@
   const utf8 = new TextEncoder();
   const decode64 = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const directory = "protected-themes/";
+  const artFile = theme + "-art.bin" + (document.documentElement.dataset.table === "splendor" ? "?v=cast-3" : "");
   const assets = new Map();
   let key, musicLoading, musicUrl;
   const bytes = async file => {
@@ -125,7 +126,7 @@
       submit.disabled = true;
       notify("개인 테마를 열고 있습니다.");
       try {
-        const [config, sealedArt] = await Promise.all([bytes("manifest.json"), bytes(theme + "-art.bin")]);
+        const [config, sealedArt] = await Promise.all([bytes("manifest.json"), bytes(artFile)]);
         const manifest = JSON.parse(new TextDecoder().decode(config));
         const candidate = await createKey(typed, manifest);
         const plain = await decrypt(candidate, sealedArt, "art");
@@ -147,7 +148,7 @@
       try {
         const candidate = await readKey();
         if (candidate) {
-          const sealedArt = await bytes(theme + "-art.bin");
+          const sealedArt = await bytes(artFile);
           const plain = await decrypt(candidate, sealedArt, "art");
           applyTheme(candidate, plain);
           return;

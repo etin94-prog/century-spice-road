@@ -8,8 +8,9 @@ const root = join(__dirname, "../dist");
 const scope = "Boardgame Pages / theme media / v1";
 const host = "https://boardgame-remember.test/";
 const password = randomBytes(18).toString("base64");
-const portraits = JSON.stringify([["test-portrait-0.webp",
-  readFileSync(join(root,"art/table-themes/woodland-card-0.webp")).toString("base64")]]);
+const sample = readFileSync(join(root,"art/table-themes/woodland-card-0.webp")).toString("base64");
+const portraits = JSON.stringify([["test-portrait-0.webp", sample],
+  ...Array.from({length:96}, (_, i) => ["test-portrait-"+(100+i)+".webp", sample])]);
 function fixture() {
   const salt = randomBytes(16), iterations = 100000;
   const raw = pbkdf2Sync(password, salt, iterations, 32, "sha256");
@@ -55,10 +56,18 @@ async function test() {
     const page = await samePhone.newPage();
     page.setDefaultTimeout(10000);
     await page.goto(host + "splendor.html?theme=occult");
+    const cardCut = p => p.locator("#market .card .themePortrait").first().evaluate(node=>{
+      const art=node.style.getPropertyValue("--character-art");
+      const slot=art.match(/--theme-portrait-(1[0-9]{2})/)?.[0];
+      return !!slot&&getComputedStyle(document.documentElement).getPropertyValue(slot).includes("blob:")&&
+        getComputedStyle(node).backgroundImage.includes("blob:");
+    });
     const login = page.locator("#privateThemeDialog");
+    assert.equal(await cardCut(page),false,"Variant artwork must be inaccessible while locked");
     await login.locator("input").fill(password);
     await login.locator('[type="submit"]').tap();
     await unlocked(page);
+    assert.equal(await cardCut(page),true,"The market uses a protected card-specific cut");
     const saved = await page.evaluate(() => new Promise(resolve => {
       const opening = indexedDB.open("board-private-themes");
       opening.onsuccess = () => {
@@ -78,8 +87,10 @@ async function test() {
     const newTab = await samePhone.newPage();
     await newTab.goto(host+"splendor.html?theme=ember");
     await unlocked(newTab);
+    await newTab.setViewportSize({width:844,height:390});
     await newTab.reload();
     await unlocked(newTab);
+    assert.equal(await cardCut(newTab),true,"The landscape market restores a protected card-specific cut");
 
     const differentPhone = await browser.newContext(device);
     await mount(differentPhone);
