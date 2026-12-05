@@ -185,9 +185,12 @@ const AccountSync=(()=>{
     const previous=account;
     account=Wallet.name;pulled=false;dirty.clear();
     const changes=activate(account);
-    // Other tabs may already have parked the keys. Discard in-memory game
-    // state on sign-out even if this tab saw no storage changes.
-    if(reloadable&&previous){location.reload();return;}
+    // The chip tables and PS2 story change accounts in place. Navigation
+    // would interrupt their Wallet listeners and any hand already in play.
+    // Offer their usual refresh banner for other records. On pages that
+    // read saves only at startup, discard the old in-memory game on logout.
+    if(script?.hasAttribute('data-live-account'))touched=true;
+    else if(reloadable&&previous){location.reload();return;}
     if(changes?.length)refresh(changes);
     if(account){lastPull=Date.now();pull();}
   });
