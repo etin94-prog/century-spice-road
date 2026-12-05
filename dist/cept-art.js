@@ -21,6 +21,26 @@ function figure(index,label){
   else node.setAttribute('aria-hidden','true');
   return node;
 }
+// The seat panel shows a cepter's face: the story rivals by name, everyone else by seat figure. A face not yet
+// drawn (art/cept-faces/, see codex-cept-face-handoff.cjs) falls back to the standing figure, cropped to the head.
+const cepterFaces={'하란':'haran','미렐':'mirel','도르크':'dork','세린':'serin','카일':'kyle','베스':'bess'};
+// Faces that exist as files. Add a name here together with its art/cept-faces/<name>.webp, so a missing face
+// is never requested.
+const drawnFaces=new Set([]);
+const missingFaces=new Set();
+function seatFace(index,label){
+  const model=standingFigures[index],key=cepterFaces[label]||(model&&'seat-'+model);
+  if(!key||!drawnFaces.has(key)||missingFaces.has(key))return figure(index,label);
+  const image=document.createElement('img');
+  image.className='cept-figure standing-model seat-face';
+  image.alt=label||'';
+  image.onerror=()=>{
+    image.onerror=null;missingFaces.add(key);image.classList.remove('seat-face');
+    image.src='art/cept-standing-'+(model||'cepter')+'.webp';
+  };
+  image.src='art/cept-faces/'+key+'.webp';
+  return image;
+}
 const redrawnCreatures=new Set([
   'fighter','goblin','wolf','minotaur','wallofstone','woodfolk','pillarofflame','dragonfly','gascloud',
   'kobold','dwarf','pan','tigerbeetle','giantrat','blueogre','redogre','greenogre','yellowogre',
