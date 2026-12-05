@@ -140,6 +140,42 @@ const refused=(page,call,args)=>page.evaluate(async([call,args])=>{try{await Wal
     await first.reload();await first.evaluate(()=>Wallet.ready);
     assert.equal(await first.evaluate(()=>Wallet.chips),2070);
 
+    // Keep the second phone on a pre-reset wallet while the first phone confirms.
+    await second.evaluate(([id,password])=>Wallet.login(id,password),[name,secret]);
+    assert.equal(await second.evaluate(()=>Wallet.chips),2070);
+    await first.tap('[data-wallet-open]');
+    const confirmation=async accept=>{
+      const pending=first.waitForEvent('dialog'),tap=first.tap('#walletReset');
+      const dialog=await pending;
+      assert.equal(dialog.type(),'confirm');
+      assert.equal(dialog.message(),'칩이 500으로 초기화됩니다.');
+      if(accept)await dialog.accept();else await dialog.dismiss();
+      await tap;
+    };
+    await confirmation(false);
+    assert.equal(await first.evaluate(()=>Wallet.chips),2070,'cancel leaves the chip balance intact');
+    await confirmation(true);
+    await first.waitForFunction(()=>document.getElementById('walletNote').textContent==='칩을 500으로 초기화했습니다.');
+    assert.equal(await first.evaluate(()=>Wallet.chips),500);
+    await first.tap('#walletClose');
+
+    // A delayed report of winnings from before the reset must not add to the 500.
+    await second.evaluate(()=>{
+      const key='worldwide-wallet-v1',s=JSON.parse(localStorage.getItem(key));
+      s.chips+=25;s.dirty=true;localStorage.setItem(key,JSON.stringify(s));
+    });
+    await second.evaluate(()=>Wallet.sync());
+    await uploaded(second);
+    assert.equal(await second.evaluate(()=>Wallet.chips),500,'a stale pre-reset delta cannot restore spent chips');
+    await first.reload();
+    await first.evaluate(()=>Wallet.ready);
+    assert.equal(await first.evaluate(()=>Wallet.chips),500,'the reset survives reload from the server');
+    await second.evaluate(()=>Wallet.set(525));
+    await second.evaluate(()=>Wallet.sync());
+    await uploaded(second);
+    await first.evaluate(()=>Wallet.sync());
+    assert.equal(await first.evaluate(()=>Wallet.chips),525,'new winnings after the reset still synchronize');
+
     // The database refuses anyone who is not signed in, and never lists wallets.
     const token=(await saved(first)).token,host='http://127.0.0.1:9000/',ns='?ns=demo-century-default-rtdb';
     for(const path of ['wallets/'+token,'wallets','walletNames']){

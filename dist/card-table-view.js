@@ -124,8 +124,16 @@ function finished(){
   return poker&&(game.players[0].chips===0||(game.limit>0&&game.players.filter(p=>p.chips).length<2));
 }
 const tally=p=>poker?p.chips-p.buyin:p.wins;
-function changed(){
-  selected=[];mirror();absorb();renderCardMove(render);stagger('.tableLanding');
+function changed(opening=false){
+  selected=[];mirror();absorb();
+  if(opening){
+    render();
+    const cards=document.querySelectorAll('#myCards .card,#opponents .miniCards .card');
+    const from=document.querySelector('#boardCards .cardPile');
+    cardMotion.deal(cards,{from,delay:cardMotion.shuffle(from)});
+  }else{
+    renderCardMove(render);stagger('.tableLanding');
+  }
   try{const text=JSON.stringify(game);localStorage.setItem(key,text);lastSaved=text;}catch{$('msg').textContent+=' · 기기 저장 불가';}
 }
 let raiseRun=0,meldRun=0,refusal;
@@ -340,13 +348,13 @@ document.addEventListener('click',e=>{
   if(cardBtn){const id=+cardBtn.dataset.id;selected=selected.includes(id)?selected.filter(c=>c!==id):[...selected,id];redrawHandSelection(cardBtn,render);return;}
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act;
-  if(a==='start'){cardAudio.stopVoice();cardAudio.cue('deal',4);const limit=+$('limit').value;seen=Wallet.chips;if(poker){prefs.noLimit=$('betting').value==='nolimit';prefs.style=$('style').value;store('worldwide-holdem-prefs-v1',prefs);}
+  if(a==='start'){cardAudio.stopVoice();const limit=+$('limit').value;seen=Wallet.chips;if(poker){prefs.noLimit=$('betting').value==='nolimit';prefs.style=$('style').value;store('worldwide-holdem-prefs-v1',prefs);}
     game=poker?Poker.start(+$('count').value,Wallet.chips,limit):Hula.start(+$('count').value);game.limit=limit;
-    if(poker){if(prefs.noLimit){game.noLimit=true;game.lastRaise=10;}if(prefs.style!=='basic')game.styles=seatStyles(game.players.length);}$('modal').close();changed();return;}
+    if(poker){if(prefs.noLimit){game.noLimit=true;game.lastRaise=10;}if(prefs.style!=='basic')game.styles=seatStyles(game.players.length);}$('modal').close();changed(true);return;}
   if(a==='refill'){Wallet.refill(key);cardAudio.cue('chip');setup();return;}
   if(!game)return;
   if(a==='setup'&&game.phase==='result'){setup();return;}
-  if(a==='next'&&game.phase==='result'){cardAudio.stopVoice();absorb();if(finished())setup();else{engine.deal(game);cardAudio.cue('deal',4);changed();}return;}
+  if(a==='next'&&game.phase==='result'){cardAudio.stopVoice();absorb();if(finished())setup();else{engine.deal(game);changed(true);}return;}
   if(!poker&&game.phase!=='result'){
     // 땡큐 works out of turn too, and a computer seat may call it before my draw.
     if(a==='thanks'){

@@ -39,7 +39,60 @@
     link.href = "art/private-themes/portraits.css";
     document.head.append(link);
   }
+  const resources = {
+    woodland: {unit:"간식", names:["초콜릿","블루베리","청사과","딸기","생크림 케이크","카라멜 푸딩"], illustrated:true},
+    ember: {unit:"호흡", names:["번개의 호흡","물의 호흡","충의 호흡","불의 호흡","바람의 호흡","집중"], signs:["ϟ","≋","❋","♨","↟","◎"]},
+    occult: {unit:"주력", names:["그림자 술식","결계술","식신술","저주술","반전술","주력 핵"], signs:["◈","▣","✣","✶","⊕","◉"]},
+    arcane: {unit:"룬", names:["무속성 룬","물 룬","땅 룬","불 룬","바람 룬","마력 인장"], signs:["⬡","≋","▲","♨","↟","◎"]},
+  };
+  const gallery=family==="splendor"&&typeof SplendorCast!=="undefined"?SplendorCast.create(theme):null;
+  let galleryKey=null;
+  const lookKey=(id,patron,noble)=>((noble?"n":patron?"p":"d")+id);
+  function planSplendor(keys,salt,isLocal){
+    if(!gallery)return;
+    const storageKey="splendor-cast-v1-"+theme;
+    if(galleryKey!==salt){
+      galleryKey=salt;
+      let saved=[];
+      if(isLocal)try{
+        const cache=JSON.parse(localStorage.getItem(storageKey));
+        if(cache?.salt===salt&&Array.isArray(cache.looks))saved=cache.looks.filter(Array.isArray);
+      }catch{}
+      gallery.reset(salt,saved);
+    }
+    if(gallery.plan(keys)&&isLocal)try{
+      localStorage.setItem(storageKey,JSON.stringify({salt,looks:gallery.snapshot()}));
+    }catch{}
+  }
+  const cardLook=id=>gallery?.look(lookKey(id,false,false));
+  const centuryPortrait = (market, index) => {
+    if (!showCast) return "";
+    const slot = (market ? 210 : 220) + index;
+    return '<span class="themePortrait centuryCast '+(market?'centuryFull':'centuryBust')+'" style="--character-art:var(--theme-portrait-'+slot+',none)" aria-hidden="true"></span>';
+  };
+  const splendorCast = (id, color, patron = false, noble = false) => {
+    if(!showCast&&theme!=="arcane")return "";
+    const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
+    const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
+    const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
+    const look=gallery?.look(lookKey(id,patron,noble));
+    const base="var(--theme-portrait-"+slot+",none)";
+    const localArt=(kind,i)=>"url(art/private-themes/"+theme+"-"+kind+"-"+i+".webp)";
+    const art=look?(local?localArt("portrait",look.slot):"var(--theme-portrait-"+look.slot+","+base+")"):base;
+    const motion=patron?undefined:look?.motion;
+    return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'"'+(look?.aura?' style="--cast-aura:'+look.aura+'"':'')+' aria-hidden="true">'+
+      '<span class="castEffect"></span>'+(showCast?
+        '<span class="themePortrait castStill castSlot'+slot+'"'+(look?' data-cast-actor="'+look.actor+'" data-cast-slot="'+look.slot+'"':'')+
+        (motion===undefined?'':' data-motion-slot="'+motion+'"')+' style="--character-art:'+art+';--character-motion:'+
+        (motion===undefined?art:local?localArt("motion",motion):'var(--theme-motion-'+motion+','+art+')')+'"></span>'+
+        (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
+  };
   window.tableTheme = {
+    resources:family === "splendor" ? resources[theme] : null,
+    splendorCast,
+    planSplendor,
+    cardLook,
+    centuryPortrait,
     theme,
     variant,
     art: (base, piece, i) => theme === "original" ? base : theme === "arcane" ? cept(i + piece * 7) : cardScene(i + piece),

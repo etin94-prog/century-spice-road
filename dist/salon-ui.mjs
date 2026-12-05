@@ -185,6 +185,8 @@ $("confirm").onclick = () => {
   s = state(id, Number($("players").value));
   selectedGroup = null;
   render();
+  const cards=$("board").querySelectorAll('[data-part="card-face"],[data-part="card-back"]');
+  if(cards.length)cardMotion.deal(cards,{delay:cardMotion.shuffle()});
 };
 function save() {
   if (inviteId || lesson) return;

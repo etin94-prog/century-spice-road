@@ -59,12 +59,16 @@ function paperHit(start,strength){
   paper.connect(filter);filter.connect(env);env.connect(soundBus);paper.start(start);
   paper.onended=()=>{paper.disconnect();filter.disconnect();env.disconnect();};
 }
-function actionSound(kind){
+function actionSound(kind,{delay=0,gain=1}={}){
   if(!audioEngine||audioEngine.state!=='running'||!preferences.sound||document.hidden)return;
-  synthesizeSound(kind,audioEngine.currentTime+.005);
+  synthesizeSound(kind,audioEngine.currentTime+.005+delay,gain);
 }
-function synthesizeSound(kind,t){
-  if(kind==='play'){
+function synthesizeSound(kind,t,gain=1){
+  if(kind==='riffle'){
+    for(let i=0;i<9;i++)paperHit(t+i*.027,gain*(.23-i*.015));
+  }else if(kind==='deal'){
+    paperHit(t,gain*.28);note(soundBus,53,t+.018,.056,gain*.07,'sine');
+  }else if(kind==='play'){
     paperHit(t,.85);note(soundBus,50,t,.092,.32,'sine');
   }else if(kind==='rest'||kind==='buy'){
     paperHit(t,.28);if(kind==='rest')paperHit(t+.06,.21);
@@ -96,6 +100,15 @@ function openPreferences(){
     if(key==='music')backgroundMusic?.setEnabled(preferences.music>0&&!resultMusicActive);
   };
   el('sound').onchange=()=>actionSound('play');
+  if(document.documentElement.dataset.table==='spice'&&window.boardPrivateThemeUnlocked){
+    const themeButton=document.createElement('button');
+    themeButton.textContent='개인 테마';
+    themeButton.onclick=()=>{
+      el('modal').close();
+      window.dispatchEvent(new Event('board-private-theme-open'));
+    };
+    el('body').append(themeButton);
+  }
   const preview=document.createElement('div');preview.className='choices';
   for(const [kind,label] of [['play','카드 착지'],['order','주문 달성'],['finish','대국 종료']]){
     const button=document.createElement('button');button.textContent=label+' 듣기';

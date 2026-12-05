@@ -69,7 +69,7 @@ function apply(g,a){
   if(a.kind==='buy'||a.kind==='held')p.cards.push(id);
   if(noble!=null){p.nobles.push(noble);g.nobles.splice(g.nobles.indexOf(noble),1);}
   tokens.forEach((v,i)=>{const end=v-drop[i];g.bank[i]+=p.tokens[i]-end;p.tokens[i]=end;});p.bonus=bonus;
-  const msg={take:'보석 '+(a.take||[]).map(i=>gemNames[i]).join(' · ')+' 획득',blind:'덱에서 카드 예약',reserve:'공개 카드 예약',buy:'개발 카드 구매',held:'예약 카드 구매'}[a.kind];
+  const msg={take:resourceName+' '+(a.take||[]).map(i=>gemNames[i]).join(' · ')+' 획득',blind:'덱에서 카드 예약',reserve:'공개 카드 예약',buy:'개발 카드 구매',held:'예약 카드 구매'}[a.kind];
   const detail=id!=null&&a.kind!=='blind'?' · '+gemNames[catalog[id].color]+' '+catalog[id].vp+'점':'';
   g.log.unshift({actor:g.turn,msg:msg+detail+(noble!=null?' · 귀족 방문 +3점':'')});
   g.last||=score(p)>=15;g.turn=(g.turn+1)%g.players.length;

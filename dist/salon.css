@@ -663,9 +663,26 @@ button.piece {
 #roomPanel .seat{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}
 #roomPanel input,#roomPanel select,#roomPanel button{min-height:44px}
 body[data-game=go] .grid{background:#ca9b65;gap:0}
-body[data-game=go] .grid .piece{border-radius:0;min-height:32px;font-size:20px;background:linear-gradient(90deg,transparent 49%,#815b38 50%,transparent 52%),linear-gradient(transparent 49%,#815b38 50%,transparent 52%);border:none;box-shadow:none;outline:none}
-body[data-game=go] .grid button.piece{font-size:9px;color:#563d26}
-body[data-game=go] .grid .t4{color:#fff;text-shadow:0 1px 2px #231b10}
+body[data-game=go] .grid .piece{border-radius:0;min-height:32px;font-size:20px;border:none;box-shadow:none;outline:none;
+  /* The lines stop at the outer points: an edge point draws only the inner half of its line. */
+  background:
+    radial-gradient(circle,var(--star,transparent) 0 3px,transparent 3.5px) center/100% 100% no-repeat,
+    linear-gradient(90deg,transparent 49%,#815b38 50%,transparent 52%) 0 var(--vy,0)/100% var(--vh,100%) no-repeat,
+    linear-gradient(transparent 49%,#815b38 50%,transparent 52%) var(--hx,0) 0/var(--hw,100%) 100% no-repeat}
+body[data-game=go] .grid .piece:nth-child(-n+9){--vy:100%;--vh:50%}
+body[data-game=go] .grid .piece:nth-child(n+73){--vy:0;--vh:50%}
+body[data-game=go] .grid .piece:nth-child(9n+1){--hx:100%;--hw:50%}
+body[data-game=go] .grid .piece:nth-child(9n){--hx:0;--hw:50%}
+/* The five star points of the 9x9 board (C3, G3, E5, C7, G7). */
+body[data-game=go] .grid .piece:is(:nth-child(21),:nth-child(25),:nth-child(41),:nth-child(57),:nth-child(61)){--star:#6b4a2c}
+/* A free point keeps its name (A9…) for screen readers only: nine-pixel names on all 81 points crowd the board. */
+body[data-game=go] .grid button.piece{font-size:0;color:transparent}
+body[data-game=go] .grid .t7{color:transparent}
+/* Stones: round slate and shell drawn over the point, the glyph (● ○) kept for screen readers. */
+body[data-game=go] .grid :is(.t3,.t4){position:relative;color:transparent;text-shadow:none}
+body[data-game=go] .grid :is(.t3,.t4)::after{content:"";position:absolute;inset:6%;border-radius:50%;box-shadow:0 2px 3px #231b1099}
+body[data-game=go] .grid .t3::after{background:radial-gradient(circle at 35% 30%,#5a5550,#151311 62%)}
+body[data-game=go] .grid .t4::after{background:radial-gradient(circle at 35% 30%,#fff,#e6e1d6 60%,#bdb5a6)}
 
 /* Result sheet: a second line under each seat lists how the score was made. */
 #board > div.boardgroup { white-space: pre-line; }
@@ -720,3 +737,10 @@ body[data-game="lost"] .piece[data-route] { padding: 3px 5px; }
 .routeCard.wager { background: #f1cf7a; }
 .routeScore { margin-left: 4px; font-style: normal; font-weight: 800; font-size: 12px; color: #0d3b1d; }
 .routeScore.debt { color: #7a1010; }
+/* A phone held upright: the go board takes the frame's padding back, so the 9 points grow from 32 to about 35 px. */
+@media (max-width: 480px) {
+  body[data-game=go] .boardgroup { padding-inline: 2px; }
+  body[data-game=go] .grid { padding: 2px; }
+  body[data-game=go] .grid .piece { aspect-ratio: 1; min-height: 0; height: auto; }
+  body[data-game=go] main article { padding-inline: 4px; }
+}

@@ -122,6 +122,17 @@
   position:relative;z-index:2;
 }
 [data-table="spice"] .illustration small{z-index:2}
+[data-table="spice"] .themePortrait.centuryFull{
+  inset:4% 7% 15%;
+  background-position:center;
+}
+[data-table="spice"] .merchantTile .centuryFull{
+  bottom:36%;
+}
+[data-table="spice"] .themePortrait.centuryBust{
+  inset:5% 9% 11%;
+  background-position:center bottom;
+}
 [data-table="catan"] .ccDev .ccEmblem{z-index:2}
 [data-table="expedition"] .site:has(.themePortrait) > :not(.themePortrait,.themeProp){
   position:relative;z-index:2;
@@ -148,3 +159,127 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
 #privateThemeDialog form > div { display:flex;justify-content:end;gap:8px; }
 #privateThemeDialog button { min-height:44px; }
 #privateThemeStatus:empty { display:none; }
+
+/* Card-specific staging of the installed illustrations, below costs and victory points. */
+[data-table="splendor"] :is(.card,.guildPatron):has(.splendorCast){isolation:isolate}
+[data-table="splendor"] :is(.card,.guildPatron):has(.splendorCast) > :is(.face,.ability,.cost,b,.nobleCost,.cityCost){
+  position:relative;z-index:2;
+}
+.splendorCast{
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;
+  --cast-light:#e3a75f;
+}
+.splendorCast[data-cast-color="0"]{--cast-light:#dfc27c}
+.splendorCast[data-cast-color="1"]{--cast-light:#7cdbff}
+.splendorCast[data-cast-color="2"]{--cast-light:#b0ed8e}
+.splendorCast[data-cast-color="3"]{--cast-light:#ff8e5a}
+.splendorCast[data-cast-color="4"]{--cast-light:#e2d9ff}
+[data-table="splendor"] .splendorCast .themePortrait{
+  inset:8% 10%;
+  background-size:contain;
+  background-position:center;
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-table="splendor"] .sFront .splendorCast .themePortrait{
+    background-image:var(--character-motion,var(--character-art));
+  }
+  [data-table="splendor"] .card.flying.castBuying .splendorCast .themePortrait{
+    background-image:var(--purchase-motion,var(--character-motion,var(--character-art)));
+  }
+  [data-table="splendor"] .card.flying.castBuying .castEffect{
+    background:radial-gradient(ellipse at 52% 59%,var(--cast-aura,var(--cast-light)),transparent 65%);
+    animation:castImpact .65s ease-out both;
+  }
+}
+.splendorCast .castEffect{
+  position:absolute;inset:12% 0 7%;opacity:.82;
+  background:radial-gradient(ellipse at 64% 58%,color-mix(in srgb,var(--cast-light),transparent 40%),transparent 61%);
+}
+.splendorCast:is([data-cast-pose="lunge"],[data-cast-pose="dash"]) .castEffect{
+  background:repeating-linear-gradient(155deg,transparent 0 11%,color-mix(in srgb,var(--cast-light),transparent 50%) 11.5%,transparent 15% 22%);
+  mask-image:radial-gradient(ellipse at 50% 56%,#000 14%,transparent 72%);
+}
+.splendorCast:is([data-cast-pose="channel"],[data-cast-pose="guard"]) .castEffect{
+  inset:29% 14% 15%;border:2px solid color-mix(in srgb,var(--cast-light),transparent 23%);
+  border-radius:48%;transform:rotate(-28deg) scaleY(.73);
+  box-shadow:0 0 11px var(--cast-light),inset 0 0 12px var(--cast-light);
+}
+[data-board-theme="woodland"] .splendorCast .castEffect{opacity:.35}
+[data-board-theme="arcane"] .splendorCast .castEffect{opacity:.42}
+[data-board-theme="occult"] .splendorCast[data-cast-pose="channel"] .castEffect{border-radius:17%;transform:rotate(42deg) scale(.85)}
+[data-board-theme="ember"] .splendorCast[data-cast-color="1"] .castEffect{
+  border-bottom:4px solid #83edff;border-radius:42%;transform:rotate(-29deg);
+}
+[data-board-theme="ember"] .splendorCast[data-cast-color="2"] .castEffect{
+  background:radial-gradient(circle at 25% 31%,#d8fda0 0 2%,transparent 4%),radial-gradient(circle at 75% 22%,#d8fda0 0 2%,transparent 4%),radial-gradient(circle at 71% 74%,#d8fda0 0 3%,transparent 5%);
+}
+[data-board-theme="ember"] .splendorCast[data-cast-color="3"] .castEffect{
+  background:radial-gradient(ellipse at 54% 72%,#ffa931bb,transparent 64%);
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .36s ease-out both}
+  @keyframes splendor-cast-arrive{from{opacity:0;scale:.88}to{scale:1}}
+}
+
+/* Let the noble's face fill the frame and keep the printed requirements at the bottom. */
+[data-table="splendor"] .nobleTile .nobleCast .castEffect{display:none}
+[data-table="splendor"] .nobleTile .nobleCast .themePortrait{
+  inset:0;transform:none;filter:none;
+}
+[data-table="splendor"] .nobleTile .nobleCast .themePortrait{
+  background-size:auto 175%;background-position:50% 3%;
+}
+[data-table="splendor"] .nobleTile>.nobleCost{
+  position:relative;z-index:2;margin-top:auto;
+  border-radius:3px;background:#13221be8;padding:2px;
+}
+[data-table="splendor"] .nobleTile>b{position:relative;z-index:2}
+
+html[data-table="splendor"] #patrons .nobleTile{
+  height:calc(var(--tile, 50px) * 1.22);
+}
+html[data-table="splendor"] #patrons .nobleTile>.nobleCost{
+  display:flex;flex-wrap:nowrap;align-self:stretch;gap:1px;justify-content:center;
+}
+html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
+  min-width:0;padding-inline:1px;font:750 clamp(8px, 2.3vw, 10px)/12px system-ui;
+}
+html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
+  background:linear-gradient(180deg,#32216018,#27154551),var(--scene) center/cover;
+}
+
+@keyframes castImpact{
+  0%{opacity:.28;transform:scale(.78)}
+  35%{opacity:.87;transform:scale(1.04)}
+  100%{opacity:.64;transform:scale(1)}
+}
+[data-table="splendor"][data-board-theme="woodland"] .card .castStill{inset:6% 9% 19%}
+[data-table="splendor"]:is([data-board-theme="woodland"],[data-board-theme="ember"],[data-board-theme="occult"]) #seats .layers i{
+  background-repeat:no-repeat;background-size:contain,cover;
+}
+[data-table="splendor"] #stage.kind-collection .stageTitle{color:#ffe4ba}
+
+/* Six illustrated tokens share one small, transparent atlas. */
+.woodlandFoodMark{
+  display:inline-block;flex:none;width:var(--treat-size,1.05em);height:var(--treat-size,1.05em);
+  vertical-align:-.17em;background:url(art/table-themes/woodland-splendor-treats.webp) var(--treat-x,0%) var(--treat-y,0%)/300% 200% no-repeat;
+  filter:drop-shadow(0 1px 1px #281b2090);
+}
+.woodlandFoodMark:is([data-food="1"],[data-food="4"]){--treat-x:50%}
+.woodlandFoodMark:is([data-food="2"],[data-food="5"]){--treat-x:100%}
+.woodlandFoodMark:is([data-food="3"],[data-food="4"],[data-food="5"]){--treat-y:100%}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken{
+  display:inline-flex;align-items:center;justify-content:center;gap:.12em;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+[data-table="splendor"][data-board-theme="woodland"] #bank .woodlandFoodToken{
+  --treat-size:clamp(15px,1.08em,24px);gap:.08em;
+}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken:has(>.woodlandFoodMark[data-food="4"]){
+  color:#282843;
+}
+[data-table="splendor"][data-board-theme="woodland"] .woodlandFoodToken:has(>.woodlandFoodMark[data-food="5"]){
+  color:#52260d;
+}
+[data-table="splendor"][data-board-theme="woodland"] :is(.wallet,.piles) .woodlandFoodMark{
+  --treat-size:.96em;
+}

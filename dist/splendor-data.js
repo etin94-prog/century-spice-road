@@ -1,8 +1,11 @@
 "use strict";
 // Published card values, in onyx / sapphire / emerald / ruby / diamond order.
 // Cross-reference: github.com/bouk/splendimax/blob/master/Splendor%20Cards.csv
-const gemNames=['오닉스','사파이어','에메랄드','루비','다이아','황금'];
-const gemSigns=['⬟','◆','▲','♥','✦','●'];
+const splendorResources=typeof tableTheme==='undefined'?null:tableTheme.resources;
+const gemNames=splendorResources?.names||['오닉스','사파이어','에메랄드','루비','다이아','황금'];
+const gemSigns=splendorResources?.signs||['⬟','◆','▲','♥','✦','●'];
+const resourceName=splendorResources?.unit||'보석';
+const resourceText=text=>splendorResources?text.replaceAll('보석',resourceName).replaceAll('황금',gemNames[5]):text;
 const catalog=[];
 const cardRows=[
   ['001111 002111 002012 010130 000210 000202 000300 104000',

@@ -6,7 +6,9 @@
   const utf8 = new TextEncoder();
   const decode64 = encoded => Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
   const directory = "protected-themes/";
+  const artFile = theme + "-art.bin?v=" + (document.documentElement.dataset.table==="splendor"?"cast-gallery":"solo-1");
   const assets = new Map();
+  const motionClips = new Map();
   let key, musicLoading, musicUrl;
   const bytes = async file => {
     const response = await fetch(directory + file);
@@ -66,6 +68,41 @@
       notify("음원을 열 수 없습니다. 다시 시도해 주세요.");
     } finally { musicLoading = false; }
   }
+  function applyImages(plain) {
+    const pictures = JSON.parse(new TextDecoder().decode(plain));
+    for (const [name, data] of pictures) {
+      const match = /-(portrait|prop|motion)-([0-9]+)\.webp$/.exec(name);
+      if (!match) continue;
+      const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
+      const variable = "--theme-" + match[1] + "-" + match[2];
+      assets.set(variable, asset);
+      document.documentElement.style.setProperty(variable, "url(" + asset + ")");
+    }
+  }
+  function loadMotion(slot) {
+    if (!key || typeof SplendorCast==="undefined" || !SplendorCast.hasMotion(theme,slot) ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    if (!motionClips.has(slot)) {
+      const media = "motion-" + slot;
+      const version=theme==="woodland"?2:1;
+      const request=bytes(theme+"-"+media+".bin?v="+version)
+        .then(payload=>decrypt(key,payload,media))
+        .then(frames=>new Blob([frames],{type:"image/webp"}))
+        .catch(()=>{motionClips.delete(slot);return null;});
+      motionClips.set(slot,request);
+    }
+    return motionClips.get(slot);
+  }
+  window.boardPrivateCardMotion=loadMotion;
+  addEventListener("board-private-card-motion",async ({detail:slot})=>{
+    const variable="--theme-motion-"+slot;
+    if(assets.has(variable))return;
+    const blob=await loadMotion(slot);
+    if(!blob||assets.has(variable))return;
+    const url=URL.createObjectURL(blob);
+    assets.set(variable,url);
+    document.documentElement.style.setProperty(variable,"url("+url+")");
+  });
   addEventListener("board-private-bgm-request", music);
   function openDialog() {
     const dialog = document.getElementById("privateThemeDialog");
@@ -84,6 +121,9 @@
     dialog.setAttribute("aria-labelledby","privateThemeTitle");
     dialog.innerHTML = '<form><h2 id="privateThemeTitle">개인 테마 열기</h2><label>비밀번호 <input type="password" autocomplete="current-password" required></label><p id="privateThemeStatus" role="status"></p><div><a data-original>오리지널로 플레이</a><button type="button" data-close hidden>닫기</button><button type="submit">열기</button></div></form>';
     document.body.append(dialog);
+    if (document.documentElement.dataset.table === "spice") {
+      window.addEventListener("board-private-theme-open", openDialog);
+    }
     const form = dialog.querySelector("form");
     const password = form.querySelector("input");
     const submit = form.querySelector('button[type="submit"]');
@@ -94,21 +134,13 @@
     close.onclick = () => dialog.close();
     dialog.addEventListener("cancel", event => { if (!key) event.preventDefault(); });
     function applyTheme(candidate, plain) {
-      const pictures = JSON.parse(new TextDecoder().decode(plain));
-      for (const [name, data] of pictures) {
-        const match = /-(portrait|prop)-([0-9]+)\.webp$/.exec(name);
-        if (!match) continue;
-        const asset = URL.createObjectURL(new Blob([decode64(data)], {type:"image/webp"}));
-        const variable = "--theme-" + match[1] + "-" + match[2];
-        assets.set(variable, asset);
-        document.documentElement.style.setProperty(variable, "url(" + asset + ")");
-      }
+      applyImages(plain);
       key = candidate;
       window.boardPrivateThemeUnlocked = true;
       delete document.documentElement.dataset.themeLock;
       close.hidden = false;
       button.textContent = "개인 테마 적용됨";
-      header.append(button);
+      if (document.documentElement.dataset.table !== "spice") header.append(button);
       notify("개인 테마가 열렸습니다.");
       dialog.close();
       window.dispatchEvent(new Event("board-private-theme-unlocked"));
@@ -125,7 +157,7 @@
       submit.disabled = true;
       notify("개인 테마를 열고 있습니다.");
       try {
-        const [config, sealedArt] = await Promise.all([bytes("manifest.json"), bytes(theme + "-art.bin")]);
+        const [config, sealedArt] = await Promise.all([bytes("manifest.json"), bytes(artFile)]);
         const manifest = JSON.parse(new TextDecoder().decode(config));
         const candidate = await createKey(typed, manifest);
         const plain = await decrypt(candidate, sealedArt, "art");
@@ -147,7 +179,7 @@
       try {
         const candidate = await readKey();
         if (candidate) {
-          const sealedArt = await bytes(theme + "-art.bin");
+          const sealedArt = await bytes(artFile);
           const plain = await decrypt(candidate, sealedArt, "art");
           applyTheme(candidate, plain);
           return;

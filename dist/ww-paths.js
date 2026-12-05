@@ -4,7 +4,7 @@ import { register, range, neighbors, diag, random, shuffle, seats, element } fro
 // next(s, m) -> new state, value(s, left) -> score for the searching side, mine(s) -> true when
 // the searching side is to move (root must be). Among moves within `slack` of the best one a
 // random one is played, so a weak level makes small mistakes. Returns { move, score, depth }.
-export function deepen(root, rules, { depth = 4, ms = 200, slack = 0 } = {}) {
+export function deepen(root, rules, { depth = 4, ms = 200, slack = 0, step = 1 } = {}) {
   const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now()),
     start = now(),
     stop = start + ms;
@@ -30,7 +30,8 @@ export function deepen(root, rules, { depth = 4, ms = 200, slack = 0 } = {}) {
   let order = rules.moves(root).map((move) => ({ move, v: 0 }));
   const result = { move: order[0]?.move ?? null, score: 0, depth: 0 };
   if (order.length < 2) return result;
-  for (let d = 1; d <= depth; d++) {
+  // step 2 reads only even depths (each side's reply seen), for tables whose odd plies mislead.
+  for (let d = step; d <= depth; d += step) {
     let best = -Infinity;
     for (const o of order) {
       o.v = search(rules.next(root, o.move), d - 1, best - slack - 1e-6, Infinity);

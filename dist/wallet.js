@@ -4,14 +4,17 @@
 // wallets/<token>, where the token is derived from ID + password on the device,
 // so the same ID restores the balance on another phone. The password itself is
 // never stored or sent.
-// A device never uploads its balance, only what was won or lost since it last
-// agreed with the server (chips - base). A phone left open with an old number
+// Ordinary play uploads only what was won or lost since the device last agreed
+// with the server (chips - base). An explicit reset sets a new server baseline. A phone left open with an old number
 // therefore cannot wipe out what another phone won. Each upload carries an id
 // (pending.id, kept in localStorage until the answer is stored), so an upload
 // whose answer was lost to a closed tab is recognised instead of counted twice.
 const Wallet=(()=>{
   const key='worldwide-wallet-v1',START=1000,REFILL=500,MAX=1e9,LOW=10;
-  const state={chips:START,base:START,name:'',token:'',guest:START,pending:null,device:'',moving:''};
+  // A reserved entry in the existing per-device operation map marks a reset.
+  const RESET_EPOCH='0000000000000000';
+  const epochOf=wallet=>wallet?.op?.[RESET_EPOCH]||'';
+  const state={chips:START,base:START,name:'',token:'',guest:START,pending:null,device:'',moving:'',epoch:''};
   const listeners=new Set();
   let service,timer,running=null,queued=false,last=0,note='',saved=true;
   const clamp=n=>Math.max(0,Math.min(MAX,Math.round(n)));
@@ -40,8 +43,9 @@ const Wallet=(()=>{
         const p=s.pending;
         Object.assign(state,{chips:s.chips,name:signed?s.name:'',token:signed?s.token:'',
           base:signed&&count(s.base)?s.base:s.chips,guest:count(s.guest)?s.guest:START,
+          epoch:signed&&/^[a-f0-9]{16}$/.test(s.epoch||'')?s.epoch:'',
           pending:signed&&p&&typeof p.id==='string'&&count(p.chips)&&count(p.base)?p:null,
-          device:/^[a-f0-9]{16}$/.test(s.device||'')?s.device:state.device,
+          device:s.device!==RESET_EPOCH&&/^[a-f0-9]{16}$/.test(s.device||'')?s.device:state.device,
           moving:/^[a-f0-9]{64}$/.test(s.moving||'')?s.moving:''});
       }
     }catch{}
@@ -96,26 +100,29 @@ const Wallet=(()=>{
       if(dirty()){
         // Upload only under an id that is in storage: a reload must find the same id,
         // or the same win would go up again under a new one.
-        if(!state.pending){state.pending={id:opId(),chips:state.chips,base:state.base};store();if(!saved){state.pending=null;throw Error('storage');}}
-        const p=state.pending;local=p.chips;
+        if(!state.pending){state.pending={id:opId(),chips:state.chips,base:state.base,epoch:state.epoch};store();if(!saved){state.pending=null;throw Error('storage');}}
+        const p=state.pending,epoch=p.epoch??state.epoch;local=p.chips;
         // The first run may see an empty cache; the server then replays it with the
         // real wallet. Each device's last upload id is kept under op/<device>, so a
         // retry is recognised even after other devices have written since.
         const device=state.device;
         const done=await s.transact(path,wallet=>{
           const ops=wallet&&wallet.op&&typeof wallet.op==='object'?wallet.op:{};
-          if(ops[device]===p.id)return;
+          // A phone that last played before a reset cannot add its old balance delta to the reset wallet.
+          if(ops[device]===p.id||(wallet&&epochOf(wallet)!==epoch))return;
           return {name:wallet?wallet.name:state.name,chips:clamp((wallet?wallet.chips:p.base)+p.chips-p.base),at:s.now(),op:{...ops,[device]:p.id}};
         });
-        server=done.snapshot.val()?.chips;
+        server=done.snapshot.val();
       }else{
         const snap=await s.get(path);
-        server=snap.exists()?snap.val().chips:state.base;
+        server=snap.exists()?snap.val():null;
       }
       read();
-      if(state.token!==token||!Number.isInteger(server))return;
-      // Anything won or lost while the request was in flight stays on top.
-      state.chips=clamp(server+state.chips-local);state.base=server;state.pending=null;store();note='';last=Date.now();
+      if(state.token!==token||!count(server?.chips))return;
+      // Preserve edits made while syncing only if they belong to the same reset epoch.
+      const epoch=epochOf(server),unposted=state.epoch===epoch?state.chips-local:0;
+      state.chips=clamp(server.chips+unposted);state.base=server.chips;state.epoch=epoch;
+      state.pending=null;store();note='';last=Date.now();
     }catch{note='서버 연결 안 됨 · 이 기기에 보관 중';}
     if(state.chips!==before)emit();
   }
@@ -138,7 +145,7 @@ const Wallet=(()=>{
     read();
     if(state.token||state.moving!==token)return;
     const wallet=snap.exists()?snap.val():null;
-    if(wallet&&Number.isInteger(wallet.chips))Object.assign(state,{name:wallet.name,token,chips:wallet.chips,base:wallet.chips,guest:START,pending:null,moving:''});
+    if(wallet&&Number.isInteger(wallet.chips))Object.assign(state,{name:wallet.name,token,chips:wallet.chips,base:wallet.chips,guest:START,pending:null,moving:'',epoch:epochOf(wallet)});
     else state.moving='';
     store();emit();
   }
@@ -167,7 +174,7 @@ const Wallet=(()=>{
     read();
     // Another tab logged in meanwhile: keep that login; the guest chips are spent.
     if(state.token&&state.token!==token){state.guest=START;state.moving='';store();emit();return;}
-    Object.assign(state,{name,token,base:chips,guest:START,pending:null,moving:''});store();emit();
+    Object.assign(state,{name,token,base:chips,guest:START,pending:null,moving:'',epoch:''});store();emit();
     if(dirty())soon();
   }
   async function login(name,password){
@@ -183,7 +190,7 @@ const Wallet=(()=>{
     read();
     const saved=snap.val(),chips=Number.isInteger(saved.chips)?saved.chips:state.chips;
     const guest=state.token?state.guest:state.moving===token?START:state.chips;
-    Object.assign(state,{name:saved.name,token,guest,chips,base:chips,pending:null,moving:''});store();emit();
+    Object.assign(state,{name:saved.name,token,guest,chips,base:chips,pending:null,moving:'',epoch:epochOf(saved)});store();emit();
   }
   // The account's chips stay with the account. The device goes back to the guest
   // balance it had before logging in, so logging out cannot copy chips into a new ID.
@@ -193,7 +200,31 @@ const Wallet=(()=>{
     if(dirty())throw Error('칩이 아직 서버에 저장되지 않았습니다. 연결을 확인한 뒤 다시 로그아웃하세요.');
     read();
     if(dirty())throw Error('칩이 아직 서버에 저장되지 않았습니다. 연결을 확인한 뒤 다시 로그아웃하세요.');
-    Object.assign(state,{name:'',token:'',chips:state.guest,base:state.guest,pending:null});store();emit();
+    Object.assign(state,{name:'',token:'',chips:state.guest,base:state.guest,pending:null,epoch:''});store();emit();
+  }
+  function resetChips(){
+    return exclusive(async()=>{
+      read();
+      const {token,device}=state;
+      if(!token)throw Error('아이디로 로그인한 뒤 칩을 초기화할 수 있습니다.');
+      const s=await db(),path='wallets/'+token;
+      const existing=await s.get(path);
+      if(!existing.exists())throw Error('서버에 계정이 없습니다. 다시 로그인해 주세요.');
+      const epoch=opId();
+      const done=await s.transact(path,wallet=>{
+        // The transaction may initially run before Firebase fills its local cache.
+        const current=wallet??existing.val();
+        return {name:current.name,chips:REFILL,at:s.now(),op:{...current.op,[RESET_EPOCH]:epoch,[device]:epoch}};
+      });
+      const current=done.snapshot.val();
+      if(!done.committed||current?.chips!==REFILL||epochOf(current)!==epoch)
+        throw Error('서버에서 칩 초기화를 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      read();
+      if(state.token===token){
+        Object.assign(state,{chips:REFILL,base:REFILL,pending:null,epoch});
+        store();note='';last=Date.now();emit();
+      }
+    });
   }
   // Other games keep their own record with the same ID, at accountData/<token>/<record>
   // (for example the Culdcept story's cards and books). Without an ID there is nothing on the server.
@@ -230,7 +261,7 @@ const Wallet=(()=>{
       +'<form id="walletForm"><label>아이디<input id="walletName" name="username" autocomplete="username" maxlength="12" required></label><label>비밀번호<input id="walletPass" name="password" type="password" autocomplete="current-password" maxlength="64" required></label>'
       +'<div class="acts"><button class="primary" type="submit" value="login">로그인</button><button type="submit" value="register">새 아이디 만들기</button></div>'
       +'<small>아이디를 만들면 지금 가진 칩과 모든 게임의 기록(진행·북·설정)이 그 아이디로 서버에 저장되고, 다른 기기에서도 같은 아이디로 이어서 쓸 수 있습니다. 로그아웃해도 기록은 아이디에 남습니다. 비밀번호는 다시 찾을 수 없으니 기억해 두세요.</small></form>'
-      +'<div class="acts"><button type="button" id="walletRefill">무료 리필 '+REFILL+'칩</button><button type="button" id="walletOut">로그아웃</button><button type="button" id="walletClose">닫기</button></div><p id="walletNote" role="status"></p>';
+      +'<div class="acts"><button type="button" id="walletRefill">무료 리필 '+REFILL+'칩</button><button type="button" id="walletReset">칩 초기화</button><button type="button" id="walletOut">로그아웃</button><button type="button" id="walletClose">닫기</button></div><p id="walletNote" role="status"></p>';
     document.body.appendChild(dialog);
     const q=id=>dialog.querySelector('#'+id),say=text=>{q('walletNote').textContent=text;};
     q('walletForm').onsubmit=async e=>{
@@ -244,6 +275,15 @@ const Wallet=(()=>{
       buttons.forEach(b=>b.disabled=false);paint();
     };
     q('walletRefill').onclick=()=>{say(refill()>=LOW?'칩을 '+REFILL+'개로 채웠습니다.':'진행 중인 판에 건 칩이 있어 지금은 채울 수 없습니다.');};
+    q('walletReset').onclick=async()=>{
+      if(!window.confirm('칩이 500으로 초기화됩니다.'))return;
+      const buttons=[q('walletReset'),q('walletOut')];
+      buttons.forEach(button=>button.disabled=true);
+      say('칩을 초기화하는 중…');
+      try{await resetChips();say('칩을 500으로 초기화했습니다.');}
+      catch(error){say(error.message||'서버에 연결하지 못했습니다.');}
+      finally{buttons.forEach(button=>button.disabled=false);paint();}
+    };
     q('walletOut').onclick=async()=>{
       q('walletOut').disabled=true;say('서버에 저장하는 중…');
       try{await logout();say('로그아웃했습니다. 칩은 아이디에 저장되어 있습니다.');}catch(error){say(error.message);}
@@ -260,12 +300,15 @@ const Wallet=(()=>{
     const q=id=>dialog.querySelector('#'+id);
     q('walletChips').textContent=state.chips.toLocaleString('ko-KR');
     q('walletWho').textContent=state.name?label+' · 칩·게임 기록 서버 저장'+(note?' ('+note+')':''):'게스트 · 이 기기에만 저장';
-    q('walletForm').hidden=!!state.name;q('walletOut').hidden=!state.name;q('walletRefill').hidden=state.chips>=LOW||holding();
+    q('walletForm').hidden=!!state.name;q('walletOut').hidden=!state.name;q('walletReset').hidden=!state.name;q('walletRefill').hidden=state.chips>=LOW||holding();
   }
   function open(){build();paint();dialog.querySelector('#walletNote').textContent='';if(!dialog.open)dialog.showModal();}
 
   read();
-  if(!state.device&&globalThis.crypto?.getRandomValues){state.device=opId();store();}
+  if(!state.device&&globalThis.crypto?.getRandomValues){
+    do {state.device=opId();} while(state.device===RESET_EPOCH);
+    store();
+  }
   addEventListener('storage',e=>{
     if(e.key===key||e.key===null){read();emit();}
     // A hand started or finished in another tab changes whether refills are held.

@@ -175,6 +175,19 @@ function enhance(a, ui, turnable, crop) {
     over = null,
     scale = 1;
   const isTurned = () => turnable && /^-90/.test(getComputedStyle(canvas).rotate || '');
+  // Whether the field is turned and its CSS scale are read again only after something that can
+  // change them (a resize, the 가로 switch, turning the phone): read every frame they would force
+  // a style and layout pass each frame the HUD changed.
+  let measured = false;
+  const remeasure = () => (measured = false);
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(remeasure);
+    watch.observe(canvas);
+    const flips = new MutationObserver(remeasure);
+    flips.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', remeasure);
+    ui.signal?.addEventListener('abort', () => (watch.disconnect(), flips.disconnect(), removeEventListener('resize', remeasure)), { once: true });
+  }
   // Tall field: on a portrait phone (not the rotated 가로 view) a side-view table may ask for a
   // field taller than 360 units (a.tall(h)); the bitmap grows and CSS sizes it by --field.
   let tallH = 0,
@@ -260,27 +273,57 @@ function enhance(a, ui, turnable, crop) {
   a.above = (x, y, d) => (turned ? [x + d, y] : [x, y - d]);
   // A label on a soft pill, upright in either orientation. It never reads smaller than 13 CSS px,
   // however small the field is drawn.
+  // Each pill is painted once into a small canvas at the drawing's pixel density, then stamped
+  // with drawImage: re-parsing the font and filling text twice per label per frame was the
+  // largest script cost of the busier tables on a slow phone.
+  const tagSprites = new Map();
+  const tagSprite = (g, text, size, color, back) => {
+    const t = g.getTransform?.();
+    const res = Math.min(4, Math.max(1, Math.round((t ? Math.hypot(t.a, t.b) : 1) * 2) / 2));
+    const key = res + '|' + size + '|' + color + '|' + back + '|' + text;
+    let s = tagSprites.get(key);
+    if (s) return s;
+    const font = '700 ' + size + 'px system-ui, sans-serif';
+    const probe = document.createElement('canvas').getContext('2d');
+    probe.font = font;
+    const tw = probe.measureText(text)?.width || text.length * size * 0.6;
+    const w = back ? tw + size * 0.9 : tw + size * 0.2,
+      h = size * 1.45 + 2;
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * res) + 2;
+    c.height = Math.ceil(h * res) + 2;
+    const x = c.getContext('2d');
+    x.scale(res, res);
+    x.translate(c.width / res / 2, c.height / res / 2);
+    x.font = font;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    if (back) {
+      const bh = size * 1.45;
+      x.fillStyle = back;
+      x.beginPath();
+      x.roundRect(-w / 2, -bh / 2, w, bh, bh / 2);
+      x.fill();
+    }
+    x.fillStyle = '#00000080';
+    x.fillText(text, size * 0.03, 1 + size * 0.07);
+    x.fillStyle = color;
+    x.fillText(text, 0, 1);
+    s = { c, w: c.width / res, h: c.height / res };
+    if (tagSprites.size > 200) tagSprites.clear();
+    tagSprites.set(key, s);
+    return s;
+  };
   a.tag = (g, text, x, y, wanted = 18, color = '#fff8dd', back = '#10241ecc') =>
     a.upright(g, x, y, (px, py) => {
       const size = Math.max(wanted, a.px(13));
-      g.save();
-      g.font = '700 ' + size + 'px system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      if (back) {
-        const w = (g.measureText(text)?.width || text.length * size * 0.6) + size * 0.9,
-          h = size * 1.45;
-        g.fillStyle = back;
-        g.beginPath();
-        g.roundRect(px - w / 2, py - h / 2, w, h, h / 2);
-        g.fill();
-      }
-      g.fillStyle = '#00000080';
-      g.fillText(text, px + size * 0.03, py + 1 + size * 0.07);
-      g.fillStyle = color;
-      g.fillText(text, px, py + 1);
-      g.restore();
+      a.label(g, text, px, py, size, color, back);
     });
+  // The same stamped text, already in the coordinates it should be drawn in (no turning).
+  a.label = (g, text, x, y, size, color = '#fff8dd', back = null) => {
+    const s = tagSprite(g, String(text), size, color, back);
+    g.drawImage(s.c, x - s.w / 2, y - s.h / 2, s.w, s.h);
+  };
   // Soft breathing value for invitations; steady when the player asked for less motion.
   a.pulse = (speed = 4) => (calm.matches ? 0.6 : 0.5 + 0.5 * Math.sin(a.time * speed));
   const finish = a.finish;
@@ -329,8 +372,11 @@ function enhance(a, ui, turnable, crop) {
     if (outcome && typeof cardAudio !== 'undefined') cardAudio.result(outcome);
   };
   a.frame = () => {
-    turned = isTurned();
-    scale = canvas.clientWidth / 600 || 1;
+    if (!measured || typeof ResizeObserver !== 'function') {
+      turned = isTurned();
+      scale = canvas.clientWidth / 600 || 1;
+      measured = true;
+    }
     const want = tallH && upright.matches && !document.documentElement.classList.contains('card-landscape') ? tallH : 360;
     if (want !== fieldH || sized !== want) {
       fieldH = sized = want;
@@ -1792,11 +1838,8 @@ arcade(
           g.fillRect(left, y + 6, w * k, 8);
           g.fillStyle = '#fff8dd';
           g.fillRect(left + w * k - 2, y, 4, 20);
-          g.font = '700 ' + Math.max(16, a.px(13)) + 'px system-ui, sans-serif';
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          g.fillText(Math.min(3, Math.floor(s) + 1) + ' / 3 LAPS', x, y - 18);
           g.restore();
+          a.label(g, Math.min(3, Math.floor(s) + 1) + ' / 3 LAPS', x, y - 18, Math.max(16, a.px(13)));
         });
       },
     };

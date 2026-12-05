@@ -52,7 +52,7 @@ function block(parent,name,text){const el=document.createElement(name);el.textCo
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
 function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))history.push(structuredClone(state));history=history.slice(-20);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const prior=reduced?null:rememberTable(),previousPhase=state.phase;
+ const prior=reduced?null:rememberTable(),previousPhase=state.phase,previousRound=state.round;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
  const bounds=i=>sites[i]?.getBoundingClientRect();
  const source=Number(m.key.split('/')[0].slice(1)),from=/^c\d+/.test(m.key)?bounds(source):null;
@@ -69,7 +69,8 @@ function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))
  state.lastMove={actor,cells,label};animateMove=true;
  }
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
- prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(duo&&state.end!=='무승부'||['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{cue(tableSound(state,m.key,previousPhase));commitBuzz(duo?0:actor);}paint();
+ prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(duo&&state.end!=='무승부'||['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{if(!isCard(id)||previousRound===state.round)cue(tableSound(state,m.key,previousPhase));commitBuzz(duo?0:actor);}paint();
+ if(isCard(id)&&previousRound!==state.round)openingDeal();
  if(prior)settleTable(state,prior);
  if(!reduced&&solo){
  const parts=m.key.split('/'),target=[34,36].includes(id)?Number(parts[1]?.slice(1)):id===33?source:hole;
@@ -185,7 +186,12 @@ function paint(){
  touch({id:veil?0:id,s,area,controls,prefix,choices,cpu,isCard:!veil&&isCard(id),choose,cancel:()=>{prefix=[];paint();},fresh,heap});
  if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},id===29&&s.scoringLines?.length?1550:480);}
 }
-function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[];save();paint();}
+function openingDeal(){
+ const cards=document.querySelectorAll('#surface .playing');
+ const delay=cardMotion.shuffle();
+ cardMotion.deal(cards,{delay});
+}
+function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[];save();paint();if(isCard(id))openingDeal();}
 $('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;

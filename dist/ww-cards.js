@@ -159,6 +159,10 @@ const knockPass = (ui) => ui.seq('knock', 2, { step: 0.09, gain: 0.55, pitch: 3 
 function dealIn(ui, memo, els, cards = els.length) {
   if (memo.dealt) return;
   memo.dealt = true;
+  if(typeof cardMotion!=='undefined'){
+    cardMotion.deal(els,{delay:cardMotion.shuffle(),gain:.8});
+    return;
+  }
   ui.sfx('riffle');
   const n = Math.min(Math.max(cards, 1), 10);
   ui.seq('deal', n, { step: 0.045, delay: 0.3, fall: 0.97, gain: 0.8 });

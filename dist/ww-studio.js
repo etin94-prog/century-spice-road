@@ -451,8 +451,16 @@ export function sport(id, rules, setup, feel) {
       // Crisp on dense screens: the backing store follows the CSS size times devicePixelRatio
       // (capped at 2), in quarter steps and never below the table's own bitmap. Table units,
       // the view matrix and touch mapping do not change.
+      // The canvas's CSS width, kept from a ResizeObserver: reading clientWidth every frame would
+      // force a layout each frame the HUD text changed (a third of the frame on a slow phone).
+      let shownWidth = -1;
+      if (typeof ResizeObserver === 'function') {
+        const watch = new ResizeObserver(() => (shownWidth = canvas.clientWidth || 0));
+        watch.observe(canvas);
+        ui.signal?.addEventListener('abort', () => watch.disconnect(), { once: true });
+      }
       function fit() {
-        const shown = canvas.clientWidth || 0,
+        const shown = shownWidth >= 0 ? shownWidth : canvas.clientWidth || 0,
           ratio = Math.min(2, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1),
           want = shown ? clamp(Math.ceil(((shown * ratio) / base.w) * 4 - 0.05) / 4, 1, 2) : 1,
           w = Math.round(base.w * want),

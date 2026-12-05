@@ -39,7 +39,7 @@ function callSound(before){
   const k=g.p.findIndex((p,j)=>j&&p.call&&!before.calls[j]);
   if(k>0)cardAudio.cue('bamboo',{gain:.6,pan:[0,-.5,0,.5][k],delay:.3});
 }
-function changed(sound){
+function changed(sound,receive=''){
   if(sound)cardAudio.cue(...sound);
   if(g.phase==='result'){
     // A Tichu call is settled before the result: a crown when ours holds, a miss when it fails.
@@ -50,7 +50,13 @@ function changed(sound){
     cardAudio.result(result);trickRun=0;
     if(result!=='draw')buzz(result==='win'?'win':'lose');
   }
-  sel=[];skipBomb=false;renderCardMove(render);stagger('.tableLanding');save();
+  sel=[];skipBomb=false;
+  renderCardMove(render);
+  if(receive){
+    const cards=document.querySelectorAll('#myCards '+(receive==='more'?'.tableLanding':'.card'));
+    cardMotion.deal(cards,{delay:receive==='open'?cardMotion.shuffle():0});
+  }else stagger('.tableLanding');
+  save();
 }
 // Cards that land together arrive one after another, 50 ms apart.
 const stagger=sel=>document.querySelectorAll(sel).forEach((el,i)=>{if(i){el.style.animationDelay=Math.min(i,4)*50+'ms';el.style.animationFillMode='backwards';}});
@@ -154,7 +160,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.id!==undefined){const c=Number(b.dataset.id);if(sel.includes(c))sel=sel.filter(v=>v!==c);else if(g.phase!=='exchange'||sel.length<3)sel.push(c);redrawHandSelection(b,render);return;}
   const a=b.dataset.a;if(!a)return;
-  if(a==='start'){cardAudio.stopVoice();g=Tichu.start();$('modal').close();changed(['riffle']);return;}
+  if(a==='start'){cardAudio.stopVoice();g=Tichu.start();$('modal').close();changed(null,'open');return;}
   let ok=false,m;const before=g&&snap();
   if(a==='grand'||a==='continue')ok=Tichu.grand(g,a==='grand');
   if(a==='exchange')ok=Tichu.exchange(g,sel);
@@ -168,10 +174,10 @@ document.addEventListener('click',e=>{
   if(ok){
     if(a==='grand'||a==='small'||m?.type==='bomb')buzz('heavy');
     else if(['exchange','play','pass','gift1','gift3'].includes(a))confirmCardTouch(e);
-    const sound=a==='grand'?['bell',{gain:1.2,pitch:-3}]:a==='small'?['bell']:a==='continue'?['deal',{count:3}]:a==='exchange'?['slide',{count:3}]
-      :a==='next'?['riffle']:a.startsWith('gift')?['slide',{gain:.8}]:moveSound(0,m,before);
+    const sound=a==='grand'?['bell',{gain:1.2,pitch:-3}]:a==='small'?['bell']:a==='continue'?null:a==='exchange'?['slide',{count:3}]
+      :a==='next'?null:a.startsWith('gift')?['slide',{gain:.8}]:moveSound(0,m,before);
     if(a!=='next')callSound(before);
-    changed(sound);
+    changed(sound,a==='next'?'open':a==='continue'||a==='grand'?'more':'');
   }else if(['grand','continue','exchange','small','pass','play'].includes(a))refuse(a==='play'?'그 조합은 지금 낼 수 없습니다.':'지금은 할 수 없는 동작입니다.',b);
 });
 $('guide').onclick=()=>modal('티츄 규칙',help);$('close').onclick=()=>$('modal').close();$('modal').onclose=schedule;$('modal').oncancel=e=>{if(!g)e.preventDefault();};
