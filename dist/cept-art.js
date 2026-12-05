@@ -201,7 +201,8 @@ const cardArtKey=card=>Cepter.combo.key(card)||card.name;
 // coloured seal. The parchment is a drawn texture once art/cept-begins/frame.webp exists (cept-begins-art.js).
 const beginsPrint=()=>Cepter.edition==='begins'&&typeof CepterBeginsArt!=='undefined'&&typeof NewWorld==='undefined';
 let beginsParchment=null;
-if(typeof CepterBeginsArt!=='undefined'&&CepterBeginsArt.frame&&Cepter.edition==='begins'){
+// A file URL can show the texture, but drawing it into a canvas would block the export.
+if(typeof CepterBeginsArt!=='undefined'&&CepterBeginsArt.frame&&Cepter.edition==='begins'&&location.protocol!=='file:'){
   beginsParchment=new Image();beginsParchment.src='art/cept-begins/frame.webp';
 }
 function beginsCardFrame(ctx,card,{name,type,stats,colors:[,tone]},painting,miniature){
