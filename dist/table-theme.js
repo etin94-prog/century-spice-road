@@ -46,20 +46,28 @@
   };
   // Private packs can provide additional stills from slot 100. Older packs keep their cast slots.
   const splendorCutCounts = {woodland:96, occult:88, ember:96};
-  const splendorCast = (id, color, patron = false) => {
+  const splendorCast = (id, color, patron = false, noble = false) => {
     if(!showCast&&theme!=="arcane")return "";
     const variant = (id * 7 + Math.floor(id / 6) + (patron ? 11 : 0)) % 24;
     const pose = ["guard","lunge","channel","rally","dash","vigil"][variant % 6];
     const slot = castSize ? (id + Math.floor(id / castSize) + (patron ? 3 : 0)) % castSize : 0;
     const tilt = (Math.floor(variant / 6) * 3 - 4) + "deg";
     const cutCount = splendorCutCounts[theme] || 0;
-    const cut = cutCount ? 100 + (id + (patron ? 73 : 0)) % cutCount : null;
+    const cut = cutCount ? 100 + (noble ? id % (cutCount / 4) : (id + (patron ? 73 : 0)) % cutCount) : null;
     const portrait = "var(--theme-portrait-" + slot + ",none)";
-    const art = cut === null ? portrait : "var(--theme-portrait-" + cut + "," + portrait + ")";
-    return '<span class="splendorCast" data-cast-pose="'+pose+'" data-cast-color="'+color+'" style="--cast-tilt:'+tilt+'" aria-hidden="true">'+
+    const cutArt = index => "var(--theme-portrait-" + index + "," + portrait + ")";
+    const art = cut === null ? portrait : cutArt(cut);
+    const groupSize = cutCount / 4;
+    const frames = showCast && cut !== null && !patron
+      ? Array.from({length:4}, (_, phase) => {
+          const index = 100 + (cut - 100 + phase * groupSize) % cutCount;
+          return '<span class="castFrame castFrame'+phase+'" style="--character-art:'+cutArt(index)+'"></span>';
+        }).join("")
+      : "";
+    return '<span class="splendorCast'+(noble?' nobleCast':'')+'" data-cast-pose="'+pose+'" data-cast-color="'+color+'" style="--cast-tilt:'+tilt+'" aria-hidden="true">'+
       '<span class="castEffect"></span>'+(showCast?
-        '<span class="themePortrait castSlot'+slot+'" style="--character-art:'+art+'"></span>'+
-        '<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':'')+'</span>';
+        '<span class="themePortrait castSlot'+slot+'"><span class="castStill" style="--character-art:'+art+'"></span>'+frames+'</span>'+
+        (!noble?'<span class="themeProp" style="--character-prop:var(--theme-prop-'+(variant%3)+',none)"></span>':''):'')+'</span>';
   };
   window.tableTheme = {
     resources:family === "splendor" ? resources[theme] : null,

@@ -189,6 +189,8 @@ function save(){
   catch{saveStatus='저장 공간 사용 불가 · 이번 대국만 플레이';}
 }
 const guildCardArt=id=>tableTheme.art('art/guild/'+id+'.webp',1,id);
+const noblePortraitArt=id=>['original','arcane'].includes(tableTheme.theme)
+  ?'art/splendor-nobles/noble-'+id+'.webp':tableTheme.art('',3,id);
 const guildPatronArt=id=>tableTheme.art('art/guild-'+Math.floor(id/5)+'-'+(id%5)+'.webp',3,id);
 function card(id,action){
   const c=catalog[id];
@@ -230,7 +232,7 @@ function render(){
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
   el('seats').innerHTML=g.players.map(seatTableau).join('');
   el('market').innerHTML=[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+'</div>').join('');
-  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+guildPatronArt(n)+')">'+tableTheme.splendorCast(n,5,true)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
+  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+noblePortraitArt(n)+')">'+tableTheme.splendorCast(n,5,true,true)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
   if(g.mode){
     el('status').textContent=guildNames[g.mode]+' · '+el('status').textContent;
     if(g.mode==='orient'){

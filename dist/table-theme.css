@@ -202,3 +202,47 @@ html[data-theme-lock] body > :not(#privateThemeDialog) { visibility:hidden; }
   [data-table="splendor"] .sFront .splendorCast .castEffect{animation:splendor-cast-arrive .36s ease-out both}
   @keyframes splendor-cast-arrive{from{opacity:0;scale:.88}to{scale:1}}
 }
+
+/* Each layer holds one extracted still. Only the enlarged development card cycles through the pose. */
+.splendorCast :is(.castStill,.castFrame){
+  position:absolute;inset:0;background:var(--character-art) center bottom / contain no-repeat;
+}
+.splendorCast .castFrame{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  [data-table="splendor"] .sFront .card .themePortrait:has(.castFrame) .castStill{visibility:hidden}
+  [data-table="splendor"] .sFront .card .castFrame{animation:splendor-cast-frame 1.6s steps(1,end) infinite}
+  [data-table="splendor"] .sFront .card .castFrame1{animation-delay:-1.2s}
+  [data-table="splendor"] .sFront .card .castFrame2{animation-delay:-.8s}
+  [data-table="splendor"] .sFront .card .castFrame3{animation-delay:-.4s}
+}
+@keyframes splendor-cast-frame{
+  0%{visibility:visible}
+  25%,100%{visibility:hidden}
+}
+
+/* Let the noble's face fill the frame and keep the printed requirements at the bottom. */
+[data-table="splendor"] .nobleTile .nobleCast .castEffect{display:none}
+[data-table="splendor"] .nobleTile .nobleCast .themePortrait{
+  inset:0;transform:none;filter:none;
+}
+[data-table="splendor"] .nobleTile .nobleCast .castStill{
+  background-size:auto 175%;background-position:50% 3%;
+}
+[data-table="splendor"] .nobleTile>.nobleCost{
+  position:relative;z-index:2;margin-top:auto;
+  border-radius:3px;background:#13221be8;padding:2px;
+}
+[data-table="splendor"] .nobleTile>b{position:relative;z-index:2}
+
+html[data-table="splendor"] #patrons .nobleTile{
+  height:calc(var(--tile, 50px) * 1.22);
+}
+html[data-table="splendor"] #patrons .nobleTile>.nobleCost{
+  display:flex;flex-wrap:nowrap;align-self:stretch;gap:1px;justify-content:center;
+}
+html[data-table="splendor"] #patrons .nobleTile .nobleCost .gem{
+  min-width:0;padding-inline:1px;font:750 clamp(8px, 2.3vw, 10px)/12px system-ui;
+}
+html[data-table="splendor"][data-board-theme="arcane"] .nobleTile{
+  background:linear-gradient(180deg,#32216018,#27154551),var(--scene) center/cover;
+}
