@@ -8,5 +8,5 @@ const CepterBeginsArt={
   // art/cept-begins/frame.webp: the parchment the card is printed on.
   frame:true,
   // Garden backdrops: art/cept-begins/maps/<map id>.webp.
-  maps:new Set([])
+  maps:new Set(['begins-1','begins-2','begins-3','begins-4','begins-5','begins-6','begins-7','begins-8','begins-9','begins-10','begins-11','begins-12','begins-13','begins-14','begins-15','begins-original-ford','begins-original-ford-morph','begins-original-moontrade','begins-original-hourglass'])
 };
