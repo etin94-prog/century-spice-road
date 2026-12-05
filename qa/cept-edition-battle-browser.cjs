@@ -8,7 +8,7 @@ const {createServer}=require('../cept-server.cjs');
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
-  const editions=['ps2','dc','saturn','ps1','3ds','saga','revolt','begins'];
+  const editions=['ps2','dc','ps1','3ds','saga','revolt','begins'];
   for(const [n,edition] of editions.entries()){
    const viewport=n%2?{width:844,height:390}:{width:390,height:844};
    const p=await browser.newPage({viewport,isMobile:true,hasTouch:true,reducedMotion:'no-preference'});

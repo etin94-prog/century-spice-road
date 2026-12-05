@@ -70,11 +70,27 @@ const CepterEditions=(()=>{
     'double-heart':['skeleton','catapult','shatter','holyword6']
   };
   const sagaShrineKinds={'mt-etumer':{4:'light',52:'dark'},zanador:{46:'light',64:'dark'}};
+  // Special squares the map import had flattened to multi-element or bridge squares, restored from the culdcept.club
+  // map documents (api/maps-json/<edition>/<slug>, 2026-12-05): m morph, c magic circle, t mana trap, w command tower,
+  // s branch switch, f fountain; the number is the square. Saga Kaningun's 切替 squares turn the map into a second
+  // layout that the site does not publish, so they stay as they were.
+  const clubSquares={
+    begins:{"double-heart":"m7 m10 m11 m16 m20 m21 m26 m27","holy-hammer":"m4 m6 m21 m29"},
+    revolt:{"battle-wagon":"s9","battle-wagon-tower":"w7 s9","bumblebee":"c7 m11 m30","bumblebee-flat":"m11 m30","bumblebee-trap":"t7 m11 t29 m30","dual-branch":"c3 c20","dual-branch-full-morph":"m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 m17 m18 m19 m20 m21 m22 m23 m24 m25 m26 m27 m28 m29 m30 m31 m32 m33 m35 m36 m37","junction":"c7","junction-full-morph":"m1 m2 m3 m4 m5 m6 c7 m8 m9 m10 m11 m12 m13 m15 m16 m17 m18 m19 m20 m21 m22 m24 m25 m26 m27 m28","large-window":"c6 m7 m11 m20 t21 m22 m24 t25 m26 c37 m38 m41","large-window-flat":"m7 m11 m20 m22 m24 m26 m38 m41","large-window-tower":"c6 m7 m11 m20 w21 m22 m24 w25 m26 c37 m38 m41","long-horn-trap":"m2 m3 m5 m6 m10 m13 m14 m18 c19 t29","middle-circle":"m1 m4 c11 m21 m22","middle-circle-full-morph":"m1 m2 m4 m5 m6 m7 m8 m9 m10 t11 m12 m13 m14 m15 m16 m17 m18 m19 m20 m21 m22","middle-circle-trap":"m1 m4 t11 m21 m22","route-change":"s5 m12 m16 s24 m31 m32","simple-branch-full-morph":"m1 m2 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 m14 m15 m16 m17 m18 m19 m21 m22 m23 m24 m25 m26 m27 m28","spikes":"c26","switch-box":"t7 m12 s15 s24 m25","switch-box-flat":"m12 s15 s24 m25","yin-yang":"c23"},
+    saga:{"kaningun":"m4 m10 m21 m22 m31 m34 f38 m42 m47","mt-etumer":"m6 m12 m26 m44","provedin":"m12 m22 m41 m42 m48 m51","zanador":"m14 m23 f28 m48 m60 f66","arrow":"f24","chariot":"m1 m8","the-speckled-band":"f17 f32","the-two-towers":"m27 m37","vaulting-horse":"f31","windmill":"m14 m16 f19 m39 m41"}
+  };
+  const clubKinds={m:'모프',c:'마법진',t:'마력 트랩',w:'사령탑',s:'분기 스위치',f:'분수'};
+  // Branch switches: [entry, first exit (gold arrow), other exit] from the switch tile's code on culdcept.club.
+  const clubSwitches={"battle-wagon":{"9":[10,14,8]},"battle-wagon-tower":{"9":[10,14,8]},"route-change":{"5":[28,9,4],"24":[36,23,27]},"switch-box":{"15":[14,17,16],"24":[23,27,26]},"switch-box-flat":{"15":[14,17,16],"24":[23,27,26]}};
+  function restoredTypes(edition,map,types){
+    for(const mark of clubSquares[edition]?.[map.slug]?.split(' ')||[])types[Number(mark.slice(1))]=clubKinds[mark[0]];
+    return types;
+  }
   function boards(edition,original){
     if(edition==='3ds')return {...original.handheldPractice};
     const result={};
     for(const [index,m] of data.maps[edition].entries()){
-      const types=m.types.map(t=>tiles[t]),forts=types.flatMap((t,i)=>String(t).endsWith('요새')?[i]:[]);
+      const types=restoredTypes(edition,m,m.types.map(t=>tiles[t])),forts=types.flatMap((t,i)=>String(t).endsWith('요새')?[i]:[]);
       const grid=m.loc.map(([x,y])=>[Math.floor(y/2)-x,Math.ceil(y/2)+x]);
       const minRow=Math.min(...grid.map(p=>p[0])),minCol=Math.min(...grid.map(p=>p[1]));
       const position=grid.map(([r,c])=>[r-minRow+1,c-minCol+1]);
@@ -101,7 +117,7 @@ const CepterEditions=(()=>{
         ...(splitKelder?{initialSymbolPrices:[10,10,10,10,10,10,1,1]}:{}),
         ...(edition==='ps1'&&m.slug==='talio'?{lapIncrement:50}:{}),startCash,bonus:lapBonus||200,base:landPrice||(edition==='begins'&&m.slug==='gaidess-arena-2'?100:80),die:die||Number(m.die)||other?.die||(edition==='begins'?8:6),storyGoal:goal||other?.storyGoal,
         graph:true,...(fortBonus||edition==='begins'?{fortBonus:fortBonus||200}:{}),...(same?{stage:index+1,image:other.image,half:other.half,position:other.position,fit:other.fit,fortBonus:other.fortBonus}:{}),section:m.section,next:m.section==='story'&&nextMap?.section==='story'?mapId(edition,nextMap,index+1):null,
-        ...(edition==='revolt'?revoltGates(m):{}),...(edition==='saga'?{shrineKinds:sagaShrineKinds[m.slug]||{}}:{}),
+        ...(edition==='revolt'?revoltGates(m):{}),...(edition==='revolt'&&clubSwitches[m.slug]?{pathSwitches:clubSwitches[m.slug]}:{}),...(edition==='saga'?{shrineKinds:sagaShrineKinds[m.slug]||{}}:{}),
         ...(shop?{cardShops:Object.fromEntries(types.flatMap((t,i)=>t==='카드 상점'?[[i,shop]]:[]))}:{})};
     }
     if(edition==='saga')Object.assign(result,original.sagaPractice);
@@ -1049,7 +1065,8 @@ const CepterEditions=(()=>{
       const category=categories[r.type],kind=r.type[0]==='e'?'creature':r.type[0]==='i'?'item':'spell';
       const path=base?.catalog.path||((kind==='creature'?category:kind+'s')+'/'+slug);
       const traits={'援護':'support','再生':'regenerate','先制':'first','後手':'last','防御型':'stationary',...(edition==='revolt'?{Vigorous:'vigorous'}:{})};
-      const clauses=r.ability.split(' ; ');
+      // A note describing the form a creature revives as (Kudzu Folk → Green Mold) lists that form's traits, not this card's.
+      const clauses=r.ability.replace(/ Special Notes ♦ \[[a-z]+\] [^;]+ ; .*$/,'').split(' ; ');
       const first=edition==='saturn'||edition==='ps1';
       const effects=modernSets[edition]&&category!=='scroll'&&kind!=='spell'?new Map(clauses.map(v=>[v,elementalTrait(v)])):
         first&&kind==='item'?new Map(clauses.map(v=>[v,firstEquipmentTrait(v,category)])):new Map();

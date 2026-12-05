@@ -425,16 +425,24 @@ function tallyBook(){
   const total=draft.reduce((a,b)=>a+b,0)+draftEvos.length;
   $('bookCount').textContent=total+' / '+C.bookSize+'장';
   // In the PS2 story the book is made of the cards the player owns; copies beyond them are counted out.
-  const short=C.edition==='ps2'&&typeof ps2Profile!=='undefined'&&ps2Profile&&Object.keys(ps2Profile.cards||{}).length?draft.reduce((sum,count,id)=>{const owned=count?ownedCopies(C.cards[id]):0;return sum+Math.max(0,count-(owned??count));},0):0;
+  const short=lockedCard.collection()?draft.reduce((sum,count,id)=>{const owned=count?ownedCopies(C.cards[id]):0;return sum+Math.max(0,count-(owned??count));},0):0;
   if(short)$('bookCount').textContent+=' · 스토리 보유보다 '+short+'장 많음';$('storeBook').disabled=total!==C.bookSize||draft.some((count,id)=>count>C.copyLimit(C.cards[id]));
 }
 const cardsPerPage=24;
 let bookPage=0;
 // The story collection: how many of a card the player owns in the PS2 story.
 function ownedCopies(c){
-  if(C.edition!=='ps2'||typeof ps2Profile==='undefined'||!ps2Profile)return null;
-  const key=C.combo.key(c);return (ps2Profile.cards?.[key]||0)+(ps2Profile.extra?.includes(key)?1:0);
+  const profile=typeof storyProfile==='function'?storyProfile():null;
+  if(!profile)return null;
+  const key=C.combo.key(c);return (profile.cards?.[key]||0)+(profile.extra?.includes(key)?1:0);
 }
+// As in the original catalog, a PS2 cepter with a story collection sees a card only once it has one:
+// the others are blank numbered slots that cannot be put in a book.
+function lockedCard(c){
+  if(!lockedCard.collection()||!c?.catalog||c.unlisted||c.generatedOnly)return false;
+  return !ownedCopies(c);
+}
+lockedCard.collection=()=>typeof storyProfile==='function'&&!!storyProfile()?.starterSaved;
 const rarityOrder={N:0,S:1,R:2,E:3};
 const bookSorts={number:null,st:(a,b)=>(b.st??-1)-(a.st??-1),hp:(a,b)=>(b.hp??-1)-(a.hp??-1),cost:(a,b)=>(a.cost??0)-(b.cost??0),
   rarity:(a,b)=>(rarityOrder[b.catalog?.rarity]??-1)-(rarityOrder[a.catalog?.rarity]??-1)};
@@ -451,15 +459,30 @@ function filterBook(page=0){
   C.cards.forEach((c,id)=>{
     if(c.unlisted||scope==='deck'&&!draft[id]||scope==='owned'&&!ownedCopies(c))return;
     if((scope==='original'&&!c.catalog)||(scope==='usable'&&(c.catalogOnly||c.generatedOnly))||(kind&&kind!==c.kind))return;
-    if(![c.name,c.catalog?.name,c.catalog?.path].some(v=>v?.toLowerCase().includes(query)))return;
+    // A blank slot is not found by its name.
+    if(query&&(lockedCard(c)||![c.name,c.catalog?.name,c.catalog?.path].some(v=>v?.toLowerCase().includes(query))))return;
     matches.push(id);
   });
   const order=bookSorts[$('cardSort')?.value];
-  if(order)matches.sort((a,b)=>order(C.cards[a],C.cards[b])||a-b);
+  // Blank slots keep their catalog order after the cards that are known.
+  if(order)matches.sort((a,b)=>lockedCard(C.cards[a])-lockedCard(C.cards[b])||(lockedCard(C.cards[a])?0:order(C.cards[a],C.cards[b]))||a-b);
   bookPage=Math.max(0,Math.min(page,Math.ceil(matches.length/cardsPerPage)-1));
   const offset=bookPage*cardsPerPage;
   const rows=matches.slice(offset,offset+cardsPerPage).map(id=>{
     const c=C.cards[id];
+    if(lockedCard(c)){
+      const row=el('div',null,'catalog-entry catalog-locked'),slot=el('div',null,'catalog-open');
+      slot.append(el('span','?','catalog-mark'),el('span','???','catalog-name'));slot.setAttribute('aria-label','No. '+c.catalog.number+' 미획득 카드');
+      slot.append(el('small','No. '+c.catalog.number+' · 미획득','catalog-facts'));
+      row.append(slot);
+      // A book from before the collection rule may still hold it: it can only be taken out.
+      if(draft[id]){
+        const input=el('select');input.setAttribute('aria-label','No. '+c.catalog.number+' 수량');
+        input.add(new Option('0장',0));const prior=new Option(draft[id]+'장 · 미보유',draft[id]);prior.disabled=true;input.add(prior);
+        input.value=draft[id];input.onchange=()=>{draft[id]=+input.value;tallyBook();filterBook(bookPage);};row.append(input);
+      }
+      return row;
+    }
     const row=el('div',null,'catalog-entry'),open=btn('',()=>showCatalogCard(c,id),'catalog-open');open.append(el('span',c.name,'catalog-name'));open.setAttribute('aria-label',c.name);
     const art=cardSeal(id);if(art.tagName==='IMG'){art.loading='lazy';art.alt='';}
     open.prepend(art);row.append(open);
@@ -469,14 +492,20 @@ function filterBook(page=0){
     if(c.catalogOnly||c.generatedOnly){row.append(el('small',c.generatedOnly?'대전 중 생성':'도감 전용'));}
     else{
       const input=el('select');input.setAttribute('aria-label',c.name+' 수량');
-      for(let i=0;i<=C.copyLimit(c);i++)input.add(new Option(i+'장',i));
-      if(draft[id]>C.copyLimit(c)){const prior=new Option(draft[id]+'장 · 수량 줄이기',draft[id]);prior.disabled=true;input.add(prior);}
+      // With a story collection, no more copies than the cepter owns.
+      const most=Math.min(C.copyLimit(c),lockedCard.collection()?owned??C.copyLimit(c):C.copyLimit(c));
+      for(let i=0;i<=most;i++)input.add(new Option(i+'장',i));
+      if(draft[id]>most){const prior=new Option(draft[id]+'장 · 수량 줄이기',draft[id]);prior.disabled=true;input.add(prior);}
       input.value=draft[id];input.onchange=()=>{draft[id]=+input.value;tallyBook();if(scope==='deck'&&!draft[id])filterBook(bookPage);};row.append(input);
     }
     return row;
   });
   $('bookRows').replaceChildren(...rows);$('bookRows').scrollTop=0;
   $('cardResults').textContent=matches.length?matches.length+'종 중 '+(offset+1)+'–'+(offset+rows.length):'조건에 맞는 카드가 없습니다.';
+  if(lockedCard.collection()){
+    const catalog=C.cards.filter(c=>c.catalog&&!c.unlisted&&!c.generatedOnly),known=catalog.filter(c=>!lockedCard(c)).length;
+    $('cardResults').textContent+=' · 도감 '+known+'/'+catalog.length+'종 공개';
+  }
   $('bookPages').hidden=matches.length<=cardsPerPage;
   $('prevCards').disabled=bookPage===0;$('nextCards').disabled=offset+rows.length>=matches.length;
 }
@@ -518,7 +547,8 @@ $('storeBook').onclick=()=>{
   const book=[...draft.flatMap((n,id)=>Array(n).fill(id)),...draftEvos];if(!C.validBook(book))return;
   customBook=book;$('bookChoice').lastElementChild.disabled=false;$('bookChoice').value='custom';
   try{localStorage.setItem(bookKey,JSON.stringify(book));legacyBookButton?.remove();$('bookCount').textContent=C.bookSize+'장 · 북 저장 완료';}catch{$('bookCount').textContent='이번 창에서 사용할 북으로 설정했습니다.';}
-  if(typeof ps2StoryBookSaved==='function')$('bookCount').textContent+=ps2StoryBookSaved(book);
+  if(C.edition==='ps2'&&typeof ps2StoryBookSaved==='function')$('bookCount').textContent+=ps2StoryBookSaved(book);
+  else if(typeof editionStoryBookSaved==='function'&&editionProfile)$('bookCount').textContent+=editionStoryBookSaved(book);
 };
 // A card whose rules are not in yet says in Korean what the card prints.
 const pendingAbility={
@@ -2185,6 +2215,7 @@ function paintTable(){
     if(s.newVoyage&&typeof newVoyageResult==='function')newVoyageResult(controls,s);
     if(s.campaign&&typeof campaignResult==='function')campaignResult(controls,s);
     if(!room&&s.ps2Story)ps2StoryResult(controls,s);
+    if(!room&&s.editionStory&&typeof editionStoryResult==='function')editionStoryResult(controls,s);
     const verdict=C.outcome(s);
     const standings=el('ol',null,'match-standings');
     standings.setAttribute('aria-label','최종 순위');
@@ -2212,7 +2243,7 @@ function paintTable(){
     const storyFinished=C.edition==='ps2'&&s.mapGoal&&C.board(s).stage===16&&!retry;
     if(storyFinished&&!s.ps2Story)controls.append(el('p','스토리 맵 최종전 클리어','primary story-complete'));
     const nextId=retry?s.mapId:storyFinished?null:C.edition==='ps2'?'ps2-'+(C.board(s).stage+1):C.board(s).next;
-    if(!room&&!s.campaign&&!s.ps2Story&&!s.newVoyage&&C.maps[nextId])controls.append(btn((retry?'다시 도전 · ':'다음 스테이지 · ')+C.maps[nextId].name,()=>{
+    if(!room&&!s.campaign&&!s.ps2Story&&!s.editionStory&&!s.newVoyage&&C.maps[nextId])controls.append(btn((retry?'다시 도전 · ':'다음 스테이지 · ')+C.maps[nextId].name,()=>{
       const book=s.players[0].template;
       const oldStoryBook=s.storyCast&&s.players.some(p=>p.name==='Leo · Revenge')?'story-leo':'story';
       $('mapChoice').value=nextId;

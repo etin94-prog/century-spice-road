@@ -13,7 +13,7 @@ async function main(){
     const base=publicSite?'https://etin94-prog.github.io/century-spice-road/cept.html?ceptQA=1':
       'http://127.0.0.1:'+server.address().port+'/cept.html?emulator=1';
     const clockMode=process.argv.includes('--clock');
-    const cases=clockMode?[[2,'ps2']]:process.argv.includes('--recover-only')?[[4,'ps2']]:process.argv.includes('--begins-only')?[[4,'begins']]:[[2,'saturn'],[3,'dc'],[4,'ps2'],[4,'begins']];
+    const cases=clockMode?[[2,'ps2']]:process.argv.includes('--recover-only')?[[4,'ps2']]:process.argv.includes('--begins-only')?[[4,'begins']]:[[2,'ps1'],[3,'dc'],[4,'ps2'],[4,'begins']];
     for(const [humans,edition] of cases){
       const pages=[],errors=[];
       for(let i=0;i<humans;i++){

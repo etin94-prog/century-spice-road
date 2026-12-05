@@ -6,7 +6,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
   try{
-    for(const edition of ['ps2','dc','saturn','ps1','3ds','saga','revolt','begins']){
+    for(const edition of ['ps2','dc','ps1','3ds','saga','revolt','begins']){
       const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**',r=>r.abort());
       await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href+(edition==='ps2'?'':'?edition='+edition));
@@ -48,7 +48,7 @@ const {chromium}=require('playwright');
           ready:made.filter(img=>img.src.startsWith('data:image/jpeg')||img.dataset.cardArt==='illustration'&&img.complete&&img.naturalWidth>0).length};
       });
       assert.equal(lazy.left,0,edition);assert.equal(lazy.ready,lazy.count,edition);
-      if(edition==='saturn')assert.equal(lazy.pictured,4,'the Saturn-only creatures show their own illustrations');
+      // Saturn is not a game of its own any more (plain Saturn links open the PS1 Expansion).
       // A painted picture registered for a card takes the place of the drawn one.
       const painted=await page.evaluate(async()=>{
         const id=C.cards.findIndex((c,i)=>c&&!c.unlisted&&(c.editionArt||c.hasArt===false||i<13));

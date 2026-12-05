@@ -17,6 +17,8 @@ async function phone(browser){
   page.errors=errors;
   return page;
 }
+// Polls in Node: an async predicate in page.waitForFunction would count its promise as true at once.
+async function until(p,fn,arg,ms=20000){const end=Date.now()+ms;while(Date.now()<end){if(await p.evaluate(fn,arg).catch(()=>false))return;await new Promise(r=>setTimeout(r,250));}throw Error('timed out: '+fn);}
 const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.starter,cleared:ps2Profile.cleared,cards:ps2Profile.cards,storyBook:ps2Profile.storyBook}));
 
 (async()=>{
@@ -39,7 +41,7 @@ const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.
     await first.evaluate(([n,p])=>Wallet.register(n,p),[name,secret]);
     await first.waitForFunction(n=>ps2Account()===n,name);
     await first.evaluate(()=>savePS2Profile({...ps2Profile,cleared:[1],cards:{...ps2Profile.cards,dragon:1},updatedAt:Date.now()}));
-    await first.waitForFunction(async()=>{const r=await Wallet.loadRecord('cept-ps2');return r?.cleared?.includes(1)&&r.cards.dragon===1;},null,{timeout:20000});
+    await until(first,async()=>{const r=await Wallet.loadRecord('cept-ps2');return r?.cleared?.includes(1)&&r.cards.dragon===1;});
     const mine=await profile(first);
     assert.equal(mine.starter,guest.starter,'the guest starter moved into the ID');
     assert.match(await first.textContent('#ps2StoryPanel'),new RegExp('계정 · '+name+' · 서버 저장'));
@@ -54,7 +56,7 @@ const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.
     // A book edited there from owned cards becomes the story book on the server too.
     const edited=await second.evaluate(()=>{const book=CepterPS2Progress.storyBook(C,ps2Profile).slice();book[0]=C.cards.findIndex(c=>C.combo.key(c)==='dragon');return [ps2StoryBookSaved(book),book.map(id=>C.combo.key(C.cards[id]))];});
     assert.match(edited[0],/스토리 북으로도 저장/);
-    await first.waitForFunction(async keys=>JSON.stringify((await Wallet.loadRecord('cept-ps2'))?.storyBook)===JSON.stringify(keys),edited[1],{timeout:20000});
+    await until(first,async keys=>JSON.stringify((await Wallet.loadRecord('cept-ps2'))?.storyBook)===JSON.stringify(keys),edited[1]);
 
     // Signing out goes back to this phone's own guest story.
     await second.evaluate(()=>Wallet.logout());

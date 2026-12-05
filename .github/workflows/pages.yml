@@ -56,6 +56,8 @@ jobs:
           node qa/cept-battle-verdicts.cjs
           node qa/cept-chains.cjs
           node qa/cept-card-matrix.cjs
+          node qa/cept-edition-stories.cjs
+          node qa/cept-club-squares.cjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -108,6 +110,8 @@ jobs:
           node qa/cept-ps2-audit-mobile.cjs
           node qa/cept-mobile.cjs
           node qa/cept-music-roles.cjs
+          node qa/cept-ps2-catalog-blank.cjs
+          node qa/cept-edition-story-browser.cjs
           node qa/cept-campaign-mobile.cjs
           node qa/cept-hotseat.cjs
           node qa/cept-ps2-audit-ui.cjs > "$RUNNER_TEMP/cept-ps2-audit-ui.log" 2>&1 || { cat "$RUNNER_TEMP/cept-ps2-audit-ui.log"; echo "::error title=cept-ps2-audit-ui::$(tail -c 1200 "$RUNNER_TEMP/cept-ps2-audit-ui.log" | tr '\n' ' ')"; exit 1; }
@@ -129,7 +133,7 @@ jobs:
           node qa/sim/cept-browser-sim.cjs 390x844 ps2-1 2 "$RUNNER_TEMP/sim-tall" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-tall.log" 2>&1 || echo "::warning title=Browser simulation (tall)::$(tail -c 1200 "$RUNNER_TEMP/sim-tall.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-tall.log"
           node qa/cept-room.cjs --recover-only
-          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs && node qa/cept-ps2-account.cjs && node qa/salon-room.cjs && node qa/salon-set-race.cjs'
+          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs && node qa/cept-ps2-account.cjs && node qa/account-sync.cjs && node qa/salon-room.cjs && node qa/salon-set-race.cjs'
       - name: Stamp Culdcept scripts with this version
         run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"
       - uses: actions/configure-pages@v5

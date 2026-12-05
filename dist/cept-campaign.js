@@ -611,3 +611,118 @@ if(typeof document!=='undefined'&&C.edition==='ps2'){
   // Signing in or out from the account dialog switches to that ID's story.
   if(typeof Wallet!=='undefined')Wallet.onChange(()=>{if(ps2Account()!==ps2AccountName)syncPS2Account();});
 }
+// ---- Story and collection for the other editions (CepterEditionStory), one save per edition ----
+const editionStoryKey=typeof C==='undefined'?'':'cept-story-v1-'+C.edition;
+let editionProfile=null;
+// The story collection of this page's edition, whichever it is: the book editor hides and limits cards with it.
+function storyProfile(){return C.edition==='ps2'?(typeof ps2Profile==='undefined'?null:ps2Profile):editionProfile;}
+const editionTitles={ps1:'컬드셉트 익스팬션',saturn:'컬드셉트 · 새턴',dc:'컬드셉트 세컨드',['3ds']:'컬드셉트 3DS',saga:'컬드셉트 사가',revolt:'컬드셉트 리볼트',begins:'컬드셉트 비긴즈'};
+function loadEditionProfile(){
+  let stored=null;try{stored=JSON.parse(localStorage.getItem(editionStoryKey));}catch{}
+  const fresh=CepterEditionStory.initial();
+  editionProfile=stored&&Array.isArray(stored.cleared)&&stored.cards&&typeof stored.cards==='object'?{...fresh,...stored}:fresh;
+}
+function saveEditionProfile(profile){
+  editionProfile=profile;
+  try{localStorage.setItem(editionStoryKey,JSON.stringify(profile));}catch{$('notice').textContent='스토리 진행을 저장할 수 없어 이 창에서만 유지됩니다.';}
+  paintEditionStory();
+}
+function editionStoryBookFor(preferred){
+  if(preferred&&C.validBook(preferred)&&!CepterEditionStory.missing(C,editionProfile,preferred).length)return preferred;
+  const saved=CepterEditionStory.storyBook(C,editionProfile);
+  if(saved&&preferred)$('notice').textContent='고른 북에 보유하지 않은 카드가 있어 저장된 스토리 북으로 시작합니다.';
+  return saved||preferred;
+}
+function editionStoryBookSaved(book){
+  if(!editionProfile?.starterSaved)return '';
+  if(CepterEditionStory.missing(C,editionProfile,book).length)return ' · 보유하지 않은 카드가 있어 스토리 북으로는 저장하지 않았습니다';
+  saveEditionProfile({...editionProfile,storyBook:book.map(id=>C.combo.key(C.cards[id])),updatedAt:Date.now()});
+  return ' · 스토리 북으로도 저장';
+}
+function editEditionStoryBook(){
+  const book=CepterEditionStory.storyBook(C,editionProfile);if(!book)return;
+  lobby();loadBookDraft(book);const editor=$('editor');editor.open=true;editor.scrollIntoView({block:'center'});
+  $('notice').textContent='스토리 북을 불러왔습니다. 보유 카드로만 바꾼 뒤 북 저장을 누르세요.';
+}
+function paintEditionStory(){
+  const panel=$('ps2StoryPanel');if(!panel)return;
+  const info=CepterEditionStory.data[C.edition],total=info.stages.length;
+  panel.hidden=false;
+  const heading=el('summary',(editionTitles[C.edition]||C.edition)+' 스토리 · '+editionProfile.cleared.length+'/'+total+'장 완료');
+  const account=el('div',null,'campaign-chapters'),who=typeof Wallet!=='undefined'?Wallet.name:'';
+  if(typeof Wallet!=='undefined')account.append(btn(who?'계정 · '+who+' · 서버 저장':'게스트 · 이 기기에만 저장 · 아이디 만들기',()=>Wallet.open()));
+  const edit=btn('스토리 북 편집',editEditionStoryBook);edit.disabled=!CepterEditionStory.storyBook(C,editionProfile);account.append(edit);
+  const choices=el('div',null,'campaign-chapters');
+  info.stages.forEach((stage,i)=>{
+    const n=i+1,available=CepterEditionStory.canStart(C.edition,editionProfile,n),cleared=editionProfile.cleared.includes(n);
+    const label=n+'장 · '+stage.title+(available?cleared?' · 재도전':'':' · 잠김');
+    const launch=btn(label,()=>startEditionStory(n),available&&!cleared?'primary':null);
+    launch.disabled=!available;launch.dataset.editionChapter=n;
+    const article=el('article');article.append(launch);
+    if(stage.note)article.append(el('small',stage.note));
+    choices.append(article);
+  });
+  const notes=el('details');
+  notes.append(el('summary','이 판본의 스토리 자료'),el('p',info.source||''));
+  panel.replaceChildren(heading,account,choices,...editionShop(),editionCollection(),notes);
+}
+// The card shop of editions that sell packs (Begins coins, Revolt Gp): packs open with the chapters.
+function editionShop(){
+  const packs=CepterEditionStory.packs(C.edition);if(!packs.length)return [];
+  const info=CepterEditionStory.data[C.edition],panel=el('details'),list=el('div',null,'campaign-chapters'),result=el('p',null,'chain-notice');
+  panel.append(el('summary','카드 숍 · '+(editionProfile.gp||0).toLocaleString('ko-KR')+' '+info.currency),list,result);
+  packs.forEach((pack,index)=>{
+    const open=CepterEditionStory.packOpen(C.edition,editionProfile,pack);
+    const buy=btn(pack.name+' · '+pack.price.toLocaleString('ko-KR')+' '+info.currency+(open?'':' · '+pack.unlock+'장 클리어 후'),()=>{
+      try{const updated=CepterEditionStory.buy(C,editionProfile,index);saveEditionProfile(updated);
+        const names=updated.recent.reward.map(k=>C.cards.find(card=>C.combo.key(card)===k)?.name||k);
+        $('notice').textContent=pack.name+' · '+names.join(' · ');}
+      catch(error){$('notice').textContent=error.message;}
+    });
+    buy.disabled=!open||(editionProfile.gp||0)<pack.price;buy.dataset.editionPack=index;list.append(buy);
+  });
+  return [panel];
+}
+function editionCollection(){
+  const panel=el('details'),list=el('ul');
+  const owned=C.cards.filter(card=>card.catalog&&!card.unlisted&&editionProfile.cards[C.combo.key(card)]>0);
+  panel.ontoggle=()=>{if(!panel.open)return;list.replaceChildren(...owned.map(card=>{
+    const row=el('li'),details=el('details');details.append(el('summary',card.name+' · '+editionProfile.cards[C.combo.key(card)]+'장'),cardInfo(card,null));row.append(details);return row;}));};
+  const catalog=C.cards.filter(card=>card.catalog&&!card.unlisted&&!card.generatedOnly).length;
+  panel.append(el('summary','카드 보관함 · '+owned.length+'/'+catalog+'종'),list);
+  return panel;
+}
+function startEditionStory(n,previous=null){
+  if(room||!CepterEditionStory.canStart(C.edition,editionProfile,n))return;
+  if(!previous&&s&&s.phase!=='over'&&!confirm('진행 중인 대국을 스토리 대국으로 바꿀까요?'))return;
+  const book=previous?.players[0].template||editionStoryBookFor(chosenBook()),options=previous?{...previous,recordReplay:true}:matchOptions();
+  try{s=applyCepterName(CepterEditionStory.start(C,editionProfile,n,book,options));}
+  catch(error){$('notice').textContent=error.message;return;}
+  save();enter();
+}
+function editionStoryResult(controls,game){
+  const tag=game.editionStory,updated=CepterEditionStory.finish(C,editionProfile,game);
+  if(updated)saveEditionProfile(updated);
+  const won=C.outcome(game).winners.includes(0),info=CepterEditionStory.data[C.edition],total=info.stages.length;
+  controls.append(el('p',won?(tag.stage===total?(editionTitles[C.edition]||'')+' 스토리 완료':tag.stage+'장 클리어'):'같은 북으로 다시 도전할 수 있습니다.','campaign-notice'));
+  const recent=editionProfile.recent?.id===tag.id?editionProfile.recent:null;
+  if(updated&&C.outcome(game).winners.includes(0)&&CepterEditionStory.data[C.edition].stages[tag.stage-1].reward?.gp)controls.append(el('p',CepterEditionStory.data[C.edition].currency+' 획득 · 보유 '+(editionProfile.gp||0).toLocaleString('ko-KR'),'chain-notice'));
+  if(recent?.reward?.length){
+    const names=recent.reward.map(k=>C.cards.find(card=>C.combo.key(card)===k)?.name||k);
+    controls.append(el('p','보상 카드 · '+names.join(' · '),'chain-notice'));
+  }
+  if(won)for(const n of CepterEditionStory.next(C.edition,editionProfile))controls.append(btn('다음 스토리 · '+info.stages[n-1].title,()=>startEditionStory(n),'primary'));
+  if(!won)controls.append(btn('같은 북으로 다시 도전',()=>startEditionStory(tag.stage,game),'primary'));
+}
+if(typeof document!=='undefined'&&typeof CepterEditionStory!=='undefined'&&CepterEditionStory.has(C.edition)){
+  loadEditionProfile();
+  if(!editionProfile.starterSaved){
+    try{editionProfile=CepterEditionStory.begin(C,editionProfile);saveEditionProfile(editionProfile);
+      // Not over an online room's first screen, where the notice would sit on the hand.
+      if(!new URLSearchParams(location.search).has('ceptRoom'))$('notice').textContent='초기 북을 받았습니다. 스토리 북 편집에서 보유 카드로 바꿀 수 있습니다.';}
+    catch(error){$('notice').textContent=error.message;}
+  }
+  paintEditionStory();
+  // The save follows the site ID: when account-sync brings a newer copy, read it again.
+  addEventListener('accountsync',event=>{if(event.detail.changed.includes(editionStoryKey)){loadEditionProfile();paintEditionStory();}});
+}

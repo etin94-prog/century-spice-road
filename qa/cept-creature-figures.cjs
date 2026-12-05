@@ -13,7 +13,7 @@ async function verify(){
   let browser;
   try{
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
-    for(const edition of ['ps2','saturn','ps1','dc','saga','3ds','revolt','begins']){
+    for(const edition of ['ps2','ps1','dc','saga','3ds','revolt','begins']){
       const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));

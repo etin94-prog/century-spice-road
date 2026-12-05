@@ -87,7 +87,7 @@ const url=pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href;
       await book.evaluate(()=>{document.getElementById('editor').open=true;});
       await book.waitForFunction(()=>document.querySelectorAll('#bookRows .catalog-entry').length>0);
       const sorted=await book.evaluate(()=>{const pick=v=>{const s=document.getElementById('cardSort');s.value=v;s.dispatchEvent(new Event('change'));
-          return [...document.querySelectorAll('#bookRows .catalog-facts')].map(f=>f.textContent);};
+          return [...document.querySelectorAll('#bookRows .catalog-entry:not(.catalog-locked) .catalog-facts')].map(f=>f.textContent);};
         document.getElementById('cardKind').value='creature';document.getElementById('cardKind').dispatchEvent(new Event('change'));
         const st=pick('st').map(t=>+t.match(/ST (\d+)/)[1]),cost=pick('cost').map(t=>+t.match(/(\d+)G/)[1]);
         const scope=document.getElementById('cardScope');scope.value='owned';scope.dispatchEvent(new Event('change'));

@@ -232,13 +232,14 @@ function createCepter(edition="ps2"){
   const teamLayouts={teams:[0,1,0,1],'teams-12':[0,0,1,1],'teams-14':[0,1,1,0]};
   function start(count,humans,target=4000,mapId=handheld?'3ds-original-bend':editions?edition+'-1':'classic',template=presets.intro,aiBook=template,aiLevel=0,alliance='auto',roundLimit=0,roster=null){
     const storyNames=storyAlliances[mapId];
-    if(roster&&(edition!=='ps2'||humans!==1||!Array.isArray(roster)||roster.length!==count-1||!maps[mapId]?.storyGoal))
+    // A story seats its opponents by name: archive books (adapted to this edition's cards) or this edition's preset books.
+    if(roster&&(humans!==1||!Array.isArray(roster)||roster.length!==count-1||(edition==='ps2'?!maps[mapId]?.storyGoal:!roster.every(r=>typeof r?.book==='string'))))
       throw Error('스토리 좌석을 확인하세요.');
     const storyCast=!!storyNames&&['story','story-leo'].includes(aiBook)&&count===4&&(alliance==='teams'||alliance==='auto'&&target===0);
     if(aiBook==='story-leo'&&mapId!=='ps2-14')throw Error('레오 동맹은 콴제에서 선택할 수 있습니다.');
     const mapGoal=target===0;
     if(mapGoal)target=maps[mapId]?.storyGoal??maps[mapId]?.defaultGoal??5000;
-    if(![2,3,4].includes(count)||!Number.isInteger(humans)||humans<0||humans>count||!(mapGoal&&target===(maps[mapId]?.storyGoal??maps[mapId]?.defaultGoal)||[3000,4000,5000,6000,7000,8000,9000,10000,12000].includes(target))||!Object.hasOwn(maps,mapId)||!validBook(template)||(!storyCast&&!validBook(aiBook))||![0,1,2,3].includes(aiLevel))throw Error('대국 설정 오류');
+    if(![2,3,4].includes(count)||!Number.isInteger(humans)||humans<0||humans>count||!(mapGoal&&target===(maps[mapId]?.storyGoal??maps[mapId]?.defaultGoal)||[3000,4000,5000,6000,7000,8000,9000,10000,11000,12000,13000,15000].includes(target))||!Object.hasOwn(maps,mapId)||!validBook(template)||(!storyCast&&!validBook(aiBook))||![0,1,2,3].includes(aiLevel))throw Error('대국 설정 오류');
     if(!['auto','duel',...Object.keys(teamLayouts)].includes(alliance)||Object.hasOwn(teamLayouts,alliance)&&count!==4)throw Error('동맹전은 4인 대국입니다.');
     if(![0,20,30,40,60].includes(roundLimit)&&!(begins&&roundLimit===25))throw Error('지원하지 않는 라운드 제한입니다.');
     const layout=teamLayouts[alliance]||(count===4&&alliance==='auto'&&mapGoal&&storyNames?teamLayouts.teams:null);
@@ -247,7 +248,7 @@ function createCepter(edition="ps2"){
     const players=Array.from({length:count},(_,i)=>{
       const named=roster?.[i-1];
       const npc=named?.book??(storyCast&&i>=humans?(aiBook==='story-leo'&&i===2?'Leo · Revenge':storyNames[i]):null);
-      const seatBook=npc?storyBook(npc):i>=humans&&!storyCast?aiBook:template;
+      const seatBook=npc?(edition!=='ps2'&&Object.hasOwn(presets,npc)?presets[npc]:storyBook(npc)):i>=humans&&!storyCast?aiBook:template;
       const p={ai:i>=humans,name:named?.name||npc||((i>=humans?'AI ':'셉터 ')+(i+1)),cash:maps[mapId].startCash??200,pos:0,dir:0,lap:0,flags:[],hand:[],book:shuffledBook(seatBook),template:seatBook.slice(),symbols:Array(symbolKinds).fill(0),previous:null};
       for(let j=0;j<openingHandSize;j++)draw(p);return p;
     });
@@ -3364,7 +3365,10 @@ function createCepter(edition="ps2"){
   const territoryAbilityCost=card=>revolt?undefined:key(card)==='goldentotem'?0:fx.territoryCost({edition},key(card));
   return {edition,canEquip,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names??ps2Shrine?.wishNames,shrineDetails:shrineModule?.details??ps2Shrine?.wishDetails,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
  }
-const editionParam=typeof location==='undefined'?null:new URLSearchParams(location.search).get('edition');
+// Saturn is no longer a game of its own (its cards and story are the PS1 Expansion's): plain Saturn links open PS1,
+// while NEW Culdcept (mode=new) still plays its Saturn decks.
+const pageQuery=typeof location==='undefined'?null:new URLSearchParams(location.search);
+const editionParam=pageQuery?.get('edition')==='saturn'&&pageQuery.get('mode')!=='new'?'ps1':pageQuery?.get('edition')??null;
 // The newer editions start only when their data file is on the page; otherwise the PS2 game opens.
 const modernEditionsReady=typeof module!=='undefined'||typeof CepterEditionModern!=='undefined';
 const handheldEditionReady=typeof module!=='undefined'||typeof CepterEdition2012!=='undefined';

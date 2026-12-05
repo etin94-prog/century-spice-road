@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
   try{
-    for(const [edition,width,height] of [['ps2',320,568],['ps2',360,740],['saturn',390,844],['dc',844,390],['ps1',740,360]]){
+    for(const [edition,width,height] of [['ps2',320,568],['ps2',360,740],['ps1',390,844],['dc',844,390],['ps1',740,360]]){
       const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.route('https://**',r=>r.abort());
@@ -352,6 +352,8 @@ const {chromium}=require('playwright');
       await page.route('https://**',r=>r.abort());
       await page.goto(beginsUrl.href);
       const tower=await page.evaluate(()=>{
+        // Begins has its own story collection now: the shield must be owned to show in the catalog.
+        if(typeof editionProfile==='object'&&editionProfile)saveEditionProfile({...editionProfile,cards:{...editionProfile.cards,towershield:1}});
         const id=C.cards.findIndex(c=>!c.catalogOnly&&C.combo.key(c)==='towershield');
         return {id,name:C.cards[id].name};
       });
@@ -960,6 +962,8 @@ const {chromium}=require('playwright');
       await evoPage.goto(trapUrl.href);
       await evoPage.selectOption('#count','2');
       await evoPage.selectOption('#humans','2');
+      // The edition's story collection hides cards not owned: own every card for this book-editor check.
+      await evoPage.evaluate(()=>{if(typeof editionProfile==='object'&&editionProfile)saveEditionProfile({...editionProfile,cards:Object.fromEntries(C.cards.flatMap(c=>c?.catalog&&C.combo.key(c)?[[C.combo.key(c),4]]:[]))});});
       await evoPage.locator('#editor summary').first().tap();
       const ordinary=await evoPage.evaluate(()=>C.cards[C.presets.intro[0]].name);
       await evoPage.locator('#cardSearch').fill(ordinary);
@@ -1163,6 +1167,8 @@ const {chromium}=require('playwright');
     await archerPage.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
     const archer=await archerPage.evaluate(()=>{
       const id=C.cards.findIndex(c=>C.combo.key(c)==='archer');
+      // A fresh guest is dealt a starter; Archer is won here so its catalog entry is shown.
+      if(typeof ps2Profile==='object'&&ps2Profile)ps2Profile.cards={...ps2Profile.cards,archer:1};
       return {id,name:C.cards[id].name};
     });
     await archerPage.locator('#editor summary').tap();

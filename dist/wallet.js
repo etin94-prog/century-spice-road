@@ -204,6 +204,13 @@ const Wallet=(()=>{
     if(!snap.exists())return null;
     try{return JSON.parse(snap.val().data);}catch{return null;}
   }
+  // Every record of the ID at once, in one read: {record: value}.
+  async function loadRecords(){
+    read();if(!state.token)return null;
+    const s=await db(),snap=await s.get('accountData/'+state.token),all=snap.exists()?snap.val():{},out={};
+    for(const [name,entry] of Object.entries(all||{})){try{out[name]=JSON.parse(entry.data);}catch{/* A damaged record is skipped. */}}
+    return out;
+  }
   async function saveRecord(name,value){
     read();if(!state.token)return false;
     const s=await db();
@@ -222,7 +229,7 @@ const Wallet=(()=>{
     dialog.innerHTML='<h2 id="walletTitle">내 칩 · 계정</h2><p class="sum"><b id="walletChips"></b>칩 · <span id="walletWho"></span></p>'
       +'<form id="walletForm"><label>아이디<input id="walletName" name="username" autocomplete="username" maxlength="12" required></label><label>비밀번호<input id="walletPass" name="password" type="password" autocomplete="current-password" maxlength="64" required></label>'
       +'<div class="acts"><button class="primary" type="submit" value="login">로그인</button><button type="submit" value="register">새 아이디 만들기</button></div>'
-      +'<small>아이디를 만들면 지금 가진 칩이 그 아이디로 옮겨져 서버에 저장되고, 다른 기기에서도 같은 아이디로 이어서 쓸 수 있습니다. 로그아웃하면 칩은 아이디에 남습니다. 비밀번호는 다시 찾을 수 없으니 기억해 두세요.</small></form>'
+      +'<small>아이디를 만들면 지금 가진 칩과 모든 게임의 기록(진행·북·설정)이 그 아이디로 서버에 저장되고, 다른 기기에서도 같은 아이디로 이어서 쓸 수 있습니다. 로그아웃해도 기록은 아이디에 남습니다. 비밀번호는 다시 찾을 수 없으니 기억해 두세요.</small></form>'
       +'<div class="acts"><button type="button" id="walletRefill">무료 리필 '+REFILL+'칩</button><button type="button" id="walletOut">로그아웃</button><button type="button" id="walletClose">닫기</button></div><p id="walletNote" role="status"></p>';
     document.body.appendChild(dialog);
     const q=id=>dialog.querySelector('#'+id),say=text=>{q('walletNote').textContent=text;};
@@ -252,7 +259,7 @@ const Wallet=(()=>{
     if(!dialog)return;
     const q=id=>dialog.querySelector('#'+id);
     q('walletChips').textContent=state.chips.toLocaleString('ko-KR');
-    q('walletWho').textContent=state.name?label+' · 서버 저장'+(note?' ('+note+')':''):'게스트 · 이 기기에만 저장';
+    q('walletWho').textContent=state.name?label+' · 칩·게임 기록 서버 저장'+(note?' ('+note+')':''):'게스트 · 이 기기에만 저장';
     q('walletForm').hidden=!!state.name;q('walletOut').hidden=!state.name;q('walletRefill').hidden=state.chips>=LOW||holding();
   }
   function open(){build();paint();dialog.querySelector('#walletNote').textContent='';if(!dialog.open)dialog.showModal();}
@@ -272,5 +279,5 @@ const Wallet=(()=>{
   document.addEventListener('click',e=>{if(e.target.closest('[data-wallet-open]'))open();});
   if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint);else paint();}
   const ready=sync();
-  return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,saveRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
+  return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,loadRecords,saveRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
 })();

@@ -30,6 +30,7 @@
 
 .catalog-entry{display:grid;align-content:start;gap:4px}.catalog-entry small{color:#c8bfac}
 .catalog-open{display:flex;align-items:center;text-align:left;gap:8px;height:76px;line-height:1.2}
+.catalog-locked .catalog-open{border:1px dashed #6b6254;border-radius:8px;padding:0 8px;background:#1b1813;color:#8f8676}.catalog-mark{display:grid;place-items:center;width:44px;height:60px;border:1px solid #4d463b;border-radius:6px;background:#26221b;color:#7c7262;font:700 24px/1 serif}.catalog-locked .catalog-facts{color:#8f8676}
 #cardDialog{background:#252732;color:#f6ead1;border:1px solid #a98d5c;border-radius:8px;width:min(400px,92vw);max-height:90dvh;overflow:auto}
 #cardDialog::backdrop{background:#080910bb}#closeCard{float:right}#catalogArt .card-face{width:auto;height:auto;max-width:100%;max-height:51dvh;margin:auto}
 .tile>.summoned.card-face{max-width:74%;object-fit:contain}#center>.card-face{max-height:60%;max-width:65%}
