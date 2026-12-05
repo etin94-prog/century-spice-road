@@ -4,7 +4,7 @@ import {resolve} from 'node:path'
 const read=name=>readFileSync(new URL('../dist/'+name,import.meta.url))
 const uri=(type,data)=>'data:'+type+';base64,'+Buffer.from(data).toString('base64')
 const images=text=>text.replace(/balatro-[a-z0-9]+\.webp/g,file=>uri('image/webp',read(file)))
-const modules=['data','score','engine','fx'].map(k=>'balatro-'+k+'.mjs')
+const modules=['data','progress','score','engine','fx'].map(k=>'balatro-'+k+'.mjs')
 const inline=file=>read(file).toString().replaceAll("from './balatro-","from 'balatro-")
 const imports=Object.fromEntries(modules.map(file=>[file,uri('text/javascript',inline(file))]))
 const html=images(read('balatro.html').toString().replace('<link rel="stylesheet" href="balatro.css">',()=>'<style>'+read('balatro.css')+'</style>'))

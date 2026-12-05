@@ -1,14 +1,16 @@
 import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements,seals} from './balatro-data.mjs'
-import {active,has,slots,dead,picture,score,detect,matches,odds} from './balatro-score.mjs'
+import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs'
+import {rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
 export function rand(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296}
 const pick=(s,a)=>a[Math.floor(rand(s)*a.length)],shuffle=(s,a)=>{
  a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand(s)*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a
 }
 const v=(s,k)=>+s.v.includes(k),tier=(s,k)=>v(s,k)+v(s,k+'2')
+const copies=(s,k)=>effects(s).filter(a=>a.k===k).length
 const live=s=>s.j.filter((a,i)=>i!==s.off&&!a.expired)
 export const capacity=s=>2+s.items.filter(a=>a.ed==='negative').length+v(s,'crystal')-(s.deck==='nebula')
-export const size=s=>Math.max(1,8+2*(s.deck==='painted')+tier(s,'size')+has(s,'juggler')+2*has(s,'troubadour')-has(s,'andy')-2*has(s,'stunt')+live(s).reduce((n,j)=>n+(j.k==='bean'?5-j.n:0),0)+s.extra-s.shrink-(active(s)==='manacle'))
+export const size=s=>Math.max(0,(rules(s).size??8)-(s.challenge===7?Math.floor(Math.max(0,s.money)/5):0)+2*(s.deck==='painted')+tier(s,'size')+has(s,'juggler')+2*has(s,'troubadour')-has(s,'andy')-2*has(s,'stunt')+live(s).reduce((n,j)=>n+(j.k==='bean'?5-j.n:0),0)+s.extra-s.shrink-(active(s)==='manacle'))
 export const cards=(s,ids)=>ids.map(id=>s.cards.find(c=>c.id===id)).filter(Boolean)
 export const most=s=>s.played.lastIndexOf(Math.max(...s.played))
 export const stakes=['白 화이트','赤 레드','綠 그린','黑 블랙','靑 블루','紫 퍼플','橙 오렌지','金 골드']
@@ -17,26 +19,31 @@ const goals=[[300,800,2000,5000,11000,20000,35000,50000],[300,900,2600,8000,2000
 export function target(s,b=s.blind){
  const g=goals[s.stake>=5?2:s.stake>=2?1:0],d=s.ante-8
  let n=d<=0?(g[Math.max(0,s.ante-1)]||100):g[7]*Math.pow(1.6+(.75*d)**(1+.2*d),d)
- if(s.ante===0)n=100
+ if(s.ante<=0)n=100
  if(d>0){const unit=10**(Math.floor(Math.log10(n))-1);n=Math.floor(n/unit)*unit}
- return Math.round(n*[1,1.5,s.disabled||has(s,'chicot')?2:bosses[s.boss][3]||2][b]*(s.deck==='plasma'?2:1))
+ return Math.round(n*[1,1.5,s.boss==='needle'?1:s.disabled||has(s,'chicot')?2:bosses[s.boss][3]||2][b]*(s.deck==='plasma'?2:1))
 }
-export const reward=(s,b=s.blind)=>b===0&&s.stake?0:[3,4,s.ante>0&&s.ante%8===0?8:5][b]
+export const reward=(s,b=s.blind)=>s.challenge===1||s.challenge===19&&b<2||b===0&&s.stake?0:[3,4,s.ante>0&&s.ante%8===0?8:5][b]
 function chooseBoss(s){
  const final=s.ante>0&&s.ante%8===0
- let pool=keys(bosses).filter(k=>((bosses[k][2]===8)===final)&&(bosses[k][2]||1)<=Math.max(1,s.ante)&&k!==s.boss)
+ let pool=keys(bosses).filter(k=>allowed(s,'boss',k)&&((bosses[k][2]===8)===final)&&(bosses[k][2]||1)<=Math.max(1,s.ante)&&k!==s.boss)
  if(pool.every(k=>s.past.includes(k)))s.past=s.past.filter(k=>!pool.includes(k))
  s.boss=pick(s,pool.filter(k=>!s.past.includes(k)));s.ox=most(s)
 }
 function ante(s){
  s.disabled=false;s.blind=0;s.used=[];s.rerolled=false;chooseBoss(s)
- s.tags=shuffle(s,keys(tags).filter(k=>s.ante>1||!['negative','planet','double','money'].includes(k))).slice(0,2)
- s.orbit=pick(s,planets(s));s.voucher=pick(s,keys(vouchers).filter(k=>!v(s,k)&&(!k.endsWith('2')||v(s,k.slice(0,-1)))))||null
+ s.tags=shuffle(s,keys(tags).filter(k=>allowed(s,'tag',k)&&(s.ante>1||!['negative','planet','double','money','discard','rare','poly','speed'].includes(k)))).slice(0,2)
+ s.orbit=pick(s,planets(s));s.voucher=pick(s,keys(vouchers).filter(k=>allowed(s,'voucher',k)&&!v(s,k)&&(!k.endsWith('2')||v(s,k.slice(0,-1)))))||null
 }
-export function start(deck='red',seed='',stake=0){
+export function start(deck='red',seed='',stake=0,profile=null,challenge=0){
+ if(challenge){
+  if(!Number.isInteger(challenge)||challenge<1||challenge>20||profile&&challenge>challengeLimit(profile))throw Error('locked challenge')
+  deck='red';stake=0
+ }else if(profile&&(deckLock(profile,deck)||!Number.isInteger(stake)||stake<0||stake>maxStake(profile,deck)))throw Error('locked deck or stake')
+ const seeded=!!seed
  if(!decks[deck])throw Error('deck')
  seed=seed||Math.random().toString(36).slice(2,10).toUpperCase()
- const s={deck,seed,stake,rng:[...seed].reduce((a,c)=>Math.imul(a^c.charCodeAt(0),16777619),2166136261)>>>0,
+ const s={deck,seed,seeded,stake,profile,challenge,inflation:0,redeemed:0,rng:[...seed].reduce((a,c)=>Math.imul(a^c.charCodeAt(0),16777619),2166136261)>>>0,
  phase:'blind',planets:[],throws:0,ante:1,round:0,money:deck==='yellow'?14:4,cards:[],uid:0,hand:[],pile:[],j:[],items:[],v:({magic:['crystal'],nebula:['scope'],zodiac:['stock','tarot','planet']})[deck]||[],
  level:hands.map(()=>1),played:hands.map(()=>0),seen:[],past:[],pending:[],invest:0,extra:0,shrink:0,ecto:0,doubles:0,tarots:0,best:0,skips:0,discards:0,shops:0,sort:'rank',off:-1,hidden:[],forced:null,pack:null,won:false}
  if(deck==='magic')s.items=[{t:'tarot',k:'fool'},{t:'tarot',k:'fool'}]
@@ -45,7 +52,8 @@ export function start(deck='red',seed='',stake=0){
   if(deck==='abandoned'&&r>10&&r<14)continue
   s.cards.push({id:++s.uid,r:deck==='erratic'?2+Math.floor(rand(s)*13):r,s:deck==='erratic'?pick(s,[0,1,2,3]):deck==='check'?suit%2:suit})
  }
- targets(s);ante(s);return s
+ if(challenge)setupChallenge(s)
+ s.initialSize=s.cards.length;targets(s);ante(s);inspectRun(s,size(s));return s
 }
 function targets(s){
  const c=pick(s,s.cards.filter(a=>a.e!=='stone'))||{r:14,s:0}
@@ -53,9 +61,10 @@ function targets(s){
  s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient));s.todo=pick(s,planets(s))
 }
 function common(s){for(let i=0;i<2&&s.j.length<slots(s);i++)s.j.push(joker(s,0))}
-export function leaveShop(s){
+function do_leaveShop(s){
  if(s.phase!=='shop')return
- if(has(s,'perkeo')&&s.items.length)s.items.push({...pick(s,s.items),ed:'negative'})
+ for(let i=copies(s,'perkeo');i>0&&s.items.length;i--)s.items.push({...pick(s,s.items),ed:'negative'})
+ s.goods=[];s.packs=[];s.extraV=[]
  s.phase='blind'
 }
 export function sort(s,mode=s.sort){
@@ -66,19 +75,21 @@ function draw(s,after=false,refill=false){
  const limit=b==='serpent'&&refill?s.hand.length+3:size(s)
  while(s.hand.length<limit&&s.pile.length){
   const id=s.pile.pop(),c=cards(s,[id])[0];s.hand.push(id)
-  if((b==='house'&&!s.seen.length&&!s.thrown)||(b==='fish'&&after)||(b==='wheel'&&rand(s)<odds(s)/7)||(b==='mark'&&picture(s,c)))s.hidden.push(id)
+  if((s.challenge===5&&rand(s)<odds(s)/4)||(b==='house'&&!s.seen.length&&!s.thrown)||(b==='fish'&&after)||(b==='wheel'&&rand(s)<odds(s)/7)||(b==='mark'&&picture(s,c)))s.hidden.push(id)
  }
  if(b==='cerulean'&&!s.hand.includes(s.forced))s.forced=pick(s,s.hand)??null
  sort(s)
- if(!s.hand.length)s.phase='lost'
+ if(!s.hand.length||size(s)===0)s.phase='lost'
 }
-export function begin(s){
+function do_begin(s){
  if(s.phase!=='blind')return
- Object.assign(s,{phase:'play',disabled:false,round:s.round+1,score:0,seen:[],hand:[],hidden:[],forced:null,sold:false,thrown:0,last:null,pile:shuffle(s,s.cards.map(c=>c.id))})
+ discover(s,'boss',s.blind===2?s.boss:['small','big'][s.blind])
+ Object.assign(s,{roundPlayed:[],phase:'play',disabled:false,round:s.round+1,score:0,seen:[],hand:[],hidden:[],forced:null,sold:false,thrown:0,last:null,pile:shuffle(s,s.cards.map(c=>c.id))})
  const b=active(s)
  s.off=b==='crimson'?Math.floor(rand(s)*s.j.length):-1
- for(const j of live(s)){
-  if(!s.j.includes(j))continue
+ for(const {j,card,k} of effects(s)){
+  if(!s.j.includes(j)||!s.j.includes(card)||!k)continue
+  if(card!==j&&!['marble','certificate','cartomancer','riff'].includes(k))continue
   if(j.k==='marble'){addCard(s,{...playing(s,false),e:'stone'});s.pile.push(s.uid);s.pile=shuffle(s,s.pile)}
   if(j.k==='certificate'){addCard(s,{...playing(s,false),seal:pick(s,keys(seals))});s.hand.push(s.uid)}
   if(j.k==='cartomancer')give(s,consumable(s,'tarot'))
@@ -93,10 +104,12 @@ export function begin(s){
    if(victim)s.j.splice(s.j.indexOf(victim),1)
   }
  }
- if(b==='amber')s.j=shuffle(s,s.j)
- s.left=b==='needle'?1:Math.max(1,4-has(s,'troubadour')+(s.deck==='blue')-(s.deck==='black')+tier(s,'hand')-v(s,'down'))
- s.dis=b==='water'?0:Math.max(0,3+(s.deck==='red')+tier(s,'discard')-v(s,'down2')-(s.stake>=4)+has(s,'drunk')+3*has(s,'andy'))
- if(has(s,'burglar')){s.left+=3;s.dis=0}
+ if(b==='amber')s.j=[...s.j.filter(j=>j.pinned),...shuffle(s,s.j.filter(j=>!j.pinned))]
+ s.left=Math.max(1,(rules(s).hands??4)-has(s,'troubadour')+(s.deck==='blue')-(s.deck==='black')+tier(s,'hand')-v(s,'down'))
+ s.dis=Math.max(0,(rules(s).dis??3)+(s.deck==='red'&&!s.challenge)+tier(s,'discard')-v(s,'down2')-(s.stake>=4)+has(s,'drunk')+3*has(s,'andy'))
+ s.removedHands=b==='needle'?s.left-1:0;s.removedDis=b==='water'?s.dis:0
+ s.left-=s.removedHands;s.dis-=s.removedDis
+ if(copies(s,'burglar')){s.left+=3*copies(s,'burglar');s.dis=0}
  draw(s)
 }
 function remove(s,ids){
@@ -126,12 +139,17 @@ function toss(s,ids){
  for(const j of s.j)if(j.k==='ramen')j.n+=ids.length
  s.j=s.j.filter(j=>j.k!=='ramen'||j.n<100)
 }
-export function act(s,ids,discard=false){
+function do_act(s,ids,discard=false){
  if(s.phase!=='play'||!ids.length||ids.length>5||new Set(ids).size!==ids.length||ids.some(id=>!s.hand.includes(id))||(s.forced!=null&&!ids.includes(s.forced)))return
  if(discard){
   if(!s.dis)return
+  const discarded=cards(s,ids)
+  count(s,'discarded',ids.length)
+  if(ids.length===5&&discarded.every(c=>c.r===11&&c.e!=='stone'))unlock(s,'road')
+  if(detect(s,discarded).name==='로열 플러시')unlock(s,'brain')
+  if(s.challenge===18)s.money--
   s.dis--;s.throws++
-  if(!s.thrown&&has(s,'burnt'))s.level[detect(s,cards(s,ids)).i]++
+  if(!s.thrown&&copies(s,'burnt'))s.level[detect(s,cards(s,ids)).i]+=copies(s,'burnt')
   toss(s,ids)
   if(!s.thrown&&ids.length===1&&has(s,'trading')){remove(s,ids);s.money+=3}
   s.thrown++
@@ -139,13 +157,23 @@ export function act(s,ids,discard=false){
   draw(s,false,true);return
  }
  const played=cards(s,s.hand.filter(id=>ids.includes(id)))
+ count(s,'hands');count(s,'played',ids.length);count(s,'faces',played.filter(c=>picture(s,c)).length)
+ if(played.length===5&&played.every(c=>c.e==='gold'))unlock(s,'ticket')
+ if(played.filter(c=>c.r===7&&matches(s,c,2)).length>=4)unlock(s,'seeing')
+ s.roundPlayed??=[];s.roundPlayed.push(...ids)
+ const hearts=s.cards.filter(c=>c.s===1&&c.e!=='stone')
+ if(hearts.length&&hearts.every(c=>s.roundPlayed.includes(c.id)))unlock(s,'queen')
  s.hand=s.hand.filter(id=>!ids.includes(id))
  if(active(s)==='hook')toss(s,shuffle(s,s.hand).slice(0,2))
  if(active(s)==='tooth')s.money-=ids.length
  const single=!s.seen.length&&played.length===1
- if(single&&has(s,'dna')){addCard(s,played[0]);s.hand.push(s.uid)}
+ if(single)for(let n=copies(s,'dna');n>0;n--){addCard(s,played[0]);s.hand.push(s.uid)}
  const result=score(s,played,cards(s,s.hand),()=>rand(s),t=>give(s,consumable(s,t)),sellPrice)
  if(single&&played[0].r===6&&played[0].e!=='stone'&&has(s,'sixth')){result.broken.push(played[0].id);give(s,consumable(s,'spectral'))}
+ if(result.name==='로열 플러시')award(s,14)
+ if(result.i===5&&played.length===5&&played.every(c=>c.e==='wild'))award(s,10)
+ if(cards(s,result.broken).filter(c=>c.e==='glass').length>=2)award(s,13)
+ if(s.challenge===10)for(const c of played)c.spent=true
  s.used.push(...ids);remove(s,result.broken);s.last=result;s.left--;s.score+=result.total;s.best=Math.max(s.best,result.total)
  s.j=s.j.filter(j=>(j.k!=='ice'||(j.n+=5)<100)&&(j.k!=='seltzer'||++j.n<10))
  if(s.score>=target(s))settle(s)
@@ -155,10 +183,20 @@ export function act(s,ids,discard=false){
  return result
 }
 function settle(s){
- const green=s.deck==='green',boss=s.blind===2
+ const green=s.deck==='green',boss=s.blind===2,noIncome=[1,6].includes(s.challenge)
+ const cap=[5,10,20][tier(s,'interest')]
+ const interest=green||noIncome?0:Math.min(cap,Math.floor(Math.max(0,s.money)/5))
+ count(s,'interest',interest===cap?1:0,interest!==cap)
+ count(s,'single',s.seen.length===1?1:0,s.seen.length!==1)
+ if(boss&&s.last.i===0)unlock(s,'chad')
+ if(boss&&s.seen.length===1&&!s.thrown)unlock(s,'matador')
+ if(boss&&s.ante===4&&s.challenge===11&&!s.typecast){
+  s.typecast=true
+  for(const j of s.j)j.eternal=true
+ }
  let income=0
  for(const c of cards(s,s.hand))if(!dead(s,c)){
-  for(let i=0;i<1+(c.seal==='red')+has(s,'mime');i++){
+  for(let i=0;i<1+(c.seal==='red')+copies(s,'mime');i++){
    if(c.e==='gold')income+=3
    if(c.seal==='blue')give(s,{t:'planet',k:s.last.i})
   }
@@ -181,38 +219,42 @@ function settle(s){
   if(j.k==='banana'&&rand(s)<odds(s)/6){s.banana=true;return false}
   return !(j.k==='popcorn'&&(j.n+=4)>=20||j.k==='cav'&&rand(s)<odds(s)*.001)
  })
- s.pay=[['블라인드 보상',reward(s)],['남은 핸드 × '+s.left,s.left*(green?2:1)],['남은 버리기',green?s.dis:0],['이자',green?0:(1+Number(has(s,'moon')))*Math.min([5,10,20][tier(s,'interest')],Math.floor(Math.max(0,s.money)/5))],['카드 수입',income],['투자 태그',boss?s.invest:0]]
+ s.pay=[['블라인드 보상',reward(s)],['남은 핸드 × '+s.left,noIncome?0:s.left*(green?2:1)],['남은 버리기',green?s.dis:0],['이자',(1+Number(has(s,'moon')))*interest],['카드 수입',income],['투자 태그',boss?s.invest:0]]
  if(boss){s.invest=0;if(s.deck==='anaglyph')s.doubles++}
  s.phase='cash';s.extra=0;s.off=-1;s.forced=null
 }
-export function cash(s){
+function do_cash(s){
  if(s.phase!=='cash')return
  s.money+=s.pay.reduce((a,p)=>a+p[1],0)
  s.hand=[];s.pile=[];s.hidden=[]
- if(s.blind===2&&s.ante===8&&!s.won){s.won=true;s.phase='won';return}
+ if(s.blind===2&&s.ante===8&&!s.won){s.won=true;s.phase='won';recordWin(s);return}
  nextShop(s)
 }
-export function nextShop(s){
- if(!['cash','won'].includes(s.phase))return
+function do_nextShop(s){
+ if(!['cash','won'].includes(s.phase)||s.challenge&&s.phase==='won')return
  if(s.blind===2){s.past.push(s.boss);s.ante++;ante(s)}else s.blind++
  targets(s);s.phase='shop';s.shops++;s.free=s.pending.includes('free');s.roll=s.pending.includes('reroll')?0:5-2*tier(s,'roll');s.chaos=has(s,'chaos')
+ s.offerTags=[...(s.offerTags||[]),...s.pending.filter(k=>['rare','uncommon','foil','holo','poly','negative'].includes(k))]
  stock(s)
  s.extraV=[]
  for(const k of s.pending){
-  if(k==='rare'||k==='uncommon')s.goods.push({...joker(s,k==='rare'?2:1),free:true})
   if(k==='voucher'){
-   const key=pick(s,keys(vouchers).filter(a=>!v(s,a)&&a!==s.voucher&&!s.extraV.some(x=>x.k===a)&&(!a.endsWith('2')||v(s,a.slice(0,-1)))))
+   const key=pick(s,keys(vouchers).filter(a=>allowed(s,'voucher',a)&&!v(s,a)&&a!==s.voucher&&!s.extraV.some(x=>x.k===a)&&(!a.endsWith('2')||v(s,a.slice(0,-1)))))
    if(key)s.extraV.push({t:'voucher',k:key})
   }
  }
- for(const k of s.pending)if(['foil','holo','poly','negative'].includes(k))s.goods.push({...joker(s),ed:k,free:true})
  s.pending=[]
- s.packs=range(2).map(i=>({t:'pack',k:s.shops===1&&!i?'buffoon':pick(s,['standard','arcana','arcana','celestial','celestial','buffoon','spectral']),big:s.shops===1&&!i?0:pick(s,[0,0,0,1,1,2])}))
+ const packPool=['standard','arcana','arcana','celestial','celestial','buffoon','spectral'].filter(k=>allowed(s,'pack',k))
+ s.packs=range(2).map(i=>{
+  const first=s.shops===1&&!i&&allowed(s,'pack','buffoon')
+  return {t:'pack',k:first?'buffoon':pick(s,packPool),big:first?0:pick(s,[0,0,0,1,1,2])}
+ })
  if(s.free)for(const a of [...s.goods,...s.packs])a.free=true
 }
-export function skip(s){
+function do_skip(s){
  if(s.phase!=='blind'||s.blind===2)return
  const k=s.tags[s.blind++],n=1+s.doubles;s.skips++
+ discover(s,'tag',k)
  if(k==='twice'){s.doubles++;return}
  s.doubles=0
  for(let t=0;t<n;t++){
@@ -229,69 +271,91 @@ export function skip(s){
   else s.pending.push(k)
  }
 }
-export function rerollBoss(s){
+function do_rerollBoss(s){
  if(s.phase==='blind'&&v(s,'boss')&&(!s.rerolled||v(s,'boss2'))&&afford(s,10)){s.money-=10;s.rerolled=true;chooseBoss(s)}
 }
 const planets=s=>range(12).filter(i=>i<9||s.played[i])
-const edition=(s,neg=false)=>pick(s,neg?['negative','foil','foil','holo','holo','poly']:['foil','holo','poly'])
+function edition(s,neg=false){
+ const r=rand(s)*(neg?1.1:1)
+ return r<.5?'foil':r<.85?'holo':r<1?'poly':'negative'
+}
 function joker(s,rare,exclude=[]){
  const roll=rand(s),rarity=rare??(roll<.7?0:roll<.95?1:2)
- const all=keys(jokers).filter(k=>(k==='cav'?s.banana:k!=='banana'||!s.banana)&&(has(s,'showman')||!s.j.some(j=>j.k===k)&&!exclude.includes(k)))
+ const eligible=keys(jokers).filter(k=>allowed(s,'joker',k)&&(!['stone','steel','glass','cat','ticket'].includes(k)||s.cards.some(c=>c.e===({cat:'lucky',ticket:'gold'}[k]||k))))
+ const onDisplay=[...(s.goods||[]),...(s.pack?.choices||[])]
+ const all=eligible.filter(k=>(k==='cav'?s.banana:k!=='banana'||!s.banana)&&(has(s,'showman')||!s.j.some(j=>j.k===k)&&!onDisplay.some(a=>a.t==='joker'&&a.k===k)&&!exclude.includes(k)))
  const pool=all.filter(k=>(jokers[k][4]||0)===rarity)
- const k=pick(s,pool.length?pool:keys(jokers).filter(k=>(jokers[k][4]||0)===rarity)),a={t:'joker',k,n:0}
- if(rand(s)<.04*2**tier(s,'shine'))a.ed=edition(s,true)
+ const fallback=eligible.filter(k=>(jokers[k][4]||0)===rarity&&k!=='cav')
+ const unstamped=rarity===3&&s.stake===7&&!s.legendOffered&&!s.seeded?pool.filter(k=>s.profile?.stickers[k]!==7):[]
+ if(rarity===3)s.legendOffered=true
+ const k=pick(s,unstamped.length?unstamped:pool.length?pool:fallback.length?fallback:['joker']),a={t:'joker',k,n:0}
+ if(rand(s)<.044*2**tier(s,'shine'))a.ed=edition(s,true)
  const sticker=rand(s)
  if(s.stake>=3&&sticker<.3&&!['ice','popcorn','banana','cav','ramen','bean','bones','seltzer','cola','lucha','invisible'].includes(k))a.eternal=true
- if(s.stake>=6&&sticker>=.3&&sticker<.6)a.life=5
+ if(s.challenge===8)a.eternal=true
+ if(s.stake>=6&&sticker>=.3&&sticker<.6&&!['dagger','glass','holo','ride','runner','constellation','green','redcard','madness','square','vampire','rocket','obelisk','cat','flash','pants','castle','wee'].includes(k))a.life=5
  if(s.stake>=7&&rand(s)<.3)a.rental=true
  return a
 }
-function playing(s,enhance=true){
+function playing(s,enhance=true,shop=false){
  const a={t:'card',r:2+Math.floor(rand(s)*13),s:pick(s,[0,1,2,3])}
  if(enhance){
   if(rand(s)<.4)a.e=pick(s,keys(enhancements))
-  if(rand(s)<.2)a.seal=pick(s,keys(seals))
-  if(rand(s)<.1)a.ed=edition(s)
+  if(!shop&&rand(s)<.2)a.seal=pick(s,keys(seals))
+  if(rand(s)<(shop?.2:.1))a.ed=edition(s)
  }
  return a
 }
-function stock(s){
- const weight=k=>[4,9.5,128][tier(s,k)],pool={joker:20,planet:weight('planet'),tarot:weight('tarot'),spectral:s.deck==='ghost'?2:0,card:v(s,'card')*4}
- s.goods=[]
- for(let i=0;i<2+tier(s,'stock');i++){
+function stock(s,append=false){
+ const weight=k=>[4,9.6,32][tier(s,k)],pool={joker:rules(s).noShop?0:20,planet:weight('planet'),tarot:weight('tarot'),spectral:s.deck==='ghost'?2:0,card:v(s,'card')*4}
+ if(!append)s.goods=[]
+ const amount=append?1:2+tier(s,'stock')
+ for(let i=0;i<amount;i++){
   let r=rand(s)*Object.values(pool).reduce((a,b)=>a+b,0)
   const t=keys(pool).find(k=>(r-=pool[k])<0),used=s.goods.map(a=>a.k)
-  s.goods.push(t==='joker'?joker(s,null,used):t==='card'?playing(s,v(s,'card')):consumable(s,t,used))
+  s.offerTags??=[]
+  const rarity=s.offerTags.findIndex(k=>k==='rare'||k==='uncommon')
+  const a=rarity>=0?{...joker(s,s.offerTags.splice(rarity,1)[0]==='rare'?2:1,used),free:true}:
+   t==='joker'?joker(s,null,used):t==='card'?playing(s,v(s,'card'),true):consumable(s,t,used)
+  const ed=s.offerTags.findIndex(k=>['foil','holo','poly','negative'].includes(k))
+  if(a.t==='joker'&&!a.ed&&ed>=0){a.ed=s.offerTags.splice(ed,1)[0];a.free=true}
+  s.goods.push(a)
  }
 }
 function consumable(s,t,used=[]){
- const pool=t==='planet'?planets(s):t==='tarot'?keys(tarot):keys(spectral).filter(k=>k!=='blackhole'&&k!=='soul')
- const choices=has(s,'showman')?pool:pool.filter(k=>!used.includes(k)&&!s.items.some(a=>a.t===t&&a.k===k))
+ const pool=(t==='planet'?planets(s):t==='tarot'?keys(tarot):keys(spectral).filter(k=>k!=='blackhole'&&k!=='soul')).filter(k=>allowed(s,t,k))
+ const existing=[...s.items,...(s.goods||[]),...(s.pack?.choices||[])]
+ const choices=has(s,'showman')?pool:pool.filter(k=>!used.includes(k)&&!existing.some(a=>a.t===t&&a.k===k))
  return {t,k:pick(s,choices.length?choices:pool)}
 }
-export const price=(s,a)=>a.free||has(s,'astronomer')&&(a.t==='planet'||a.t==='pack'&&a.k==='celestial')?0:a.rental?1:Math.max(1,Math.floor(((a.t==='joker'?jokers[a.k][2]:a.t==='voucher'?10:a.t==='pack'?[4,6,8][a.big]:a.t==='spectral'?4:3)+({foil:2,holo:3,poly:5,negative:5}[a.ed]||0))*[1,.75,.5][tier(s,'sale')]))
+export const price=(s,a)=>a.free||has(s,'astronomer')&&(a.t==='planet'||a.t==='pack'&&a.k==='celestial')?0:a.rental?1:Math.max(1,Math.floor(((a.t==='joker'?jokers[a.k][2]:a.t==='voucher'?10:a.t==='pack'?[4,6,8][a.big]:a.t==='spectral'?4:a.t==='card'?1:3)+({foil:2,holo:3,poly:5,negative:5}[a.ed]||0)+(s.inflation||0)+.5)*[1,.75,.5][tier(s,'sale')]))
 export const sellPrice=(s,a)=>(a.bonus||0)+Math.max(1,Math.floor(price(s,{...a,free:false})/2))
-export const afford=(s,p)=>s.money-p>=(has(s,'credit')?-20:0)
-export function reroll(s){
+export const afford=(s,p)=>p===0||s.money-p>=(has(s,'credit')?-20:0)
+function do_reroll(s){
  const p=s.chaos?0:s.roll
  if(s.phase!=='shop'||!afford(s,p))return
  for(const j of live(s))if(j.k==='flash')j.n+=2
+ s.shopRolls=(s.shopRolls||0)+1;count(s,'rerolls');count(s,'spent',p)
  s.money-=p;if(s.chaos)s.chaos=false;else s.roll++
  stock(s)
 }
 export function room(s,a){
  return a.t==='joker'?s.j.length<slots(s)||a.ed==='negative':['tarot','planet','spectral'].includes(a.t)?s.items.length<capacity(s):true
 }
-export function buy(s,group,i,use=false,ids=[]){
- if(s.phase!=='shop')return
+function do_buy(s,group,i,use=false,ids=[]){
+ if(s.phase!=='shop'||!['voucher','extraV','goods','packs'].includes(group))return
  const a=group==='voucher'?(s.voucher&&{t:'voucher',k:s.voucher}):s[group]?.[i]
  if(!a||!afford(s,price(s,a))||(use?!usable(s,a,ids):!room(s,a)))return
- s.money-=price(s,a)
+ const paid=price(s,a);s.money-=paid;count(s,'spent',paid)
+ if(s.challenge===12)s.inflation++
+ discover(s,a.t,a.t==='pack'?a.k+a.big:a.k)
+ if(['planet','tarot','card'].includes(a.t))count(s,a.t)
  if(a.t==='voucher'){
+  s.redeemed=(s.redeemed||0)+1;if(a.k==='blank')count(s,'blank')
   s.v.push(a.k);if(group==='voucher')s.voucher=null;else s.extraV.splice(i,1)
   if(a.k.startsWith('down'))s.ante=Math.max(0,s.ante-1)
   if(a.k.startsWith('roll'))s.roll=Math.max(0,s.roll-2)
-  if(a.k.startsWith('stock')){const old=s.goods;stock(s);s.goods=[...old,s.goods[0]]}
+  if(a.k.startsWith('stock'))stock(s,true)
  }else{
   s[group].splice(i,1)
   if(a.t==='pack')openPack(s,a)
@@ -304,31 +368,39 @@ function collect(s,a){
  else if(a.t==='card')addCard(s,a)
  else give(s,a)
 }
-export function sell(s,group,i){
+function do_sell(s,group,i){
+ if(!['j','items'].includes(group)||['cash','won','lost'].includes(s.phase))return
  const a=s[group][i];if(!a||a.eternal)return
+ count(s,'sold');if(group==='j')count(s,'soldJ')
  s.money+=sellPrice(s,a);s[group].splice(i,1)
  for(const j of live(s))if(j.k==='fire')j.n++
  if(group==='j'&&!a.expired){
   if(a.k==='cola')s.doubles++
   if(a.k==='invisible'&&a.n>=2&&s.j.length){const copy=pick(s,s.j);s.j.push({...copy,ed:copy.ed==='negative'?null:copy.ed,n:copy.k==='invisible'?0:copy.n})}
-  if(a.k==='lucha'&&s.phase==='play'&&s.blind===2){s.disabled=true;s.off=-1;s.forced=null;s.hidden=[]}
+  if(a.k==='lucha'&&s.phase==='play'&&s.blind===2&&!s.disabled){
+   s.disabled=true;s.off=-1;s.forced=null;s.hidden=[]
+   s.left+=s.removedHands||0;s.dis+=s.removedDis||0
+   if(s.boss==='manacle')draw(s)
+   if(s.score>=target(s))settle(s)
+  }
  }
  if(group==='j'){s.sold=true;if(i===s.off)s.off=-1;else if(i<s.off)s.off--}
- if(s.phase==='play')draw(s)
+ if(s.phase==='play'&&s.forced!=null&&!s.hand.includes(s.forced))s.forced=null
 }
 function openPack(s,{k,big},times=1){
+ discover(s,'pack',k+big)
  if(has(s,'hallucination')&&rand(s)<odds(s)/2)give(s,consumable(s,'tarot'))
  const choices=[],n=(['buffoon','spectral'].includes(k)?2:3)+(big?2:0)
  for(let i=0;i<n;i++){
   const used=choices.map(a=>a.k)
   const t=k==='celestial'?'planet':k==='arcana'&&!(v(s,'crystal2')&&rand(s)<.2)?'tarot':'spectral'
-  choices.push(k==='buffoon'?joker(s,null,used):k==='standard'?playing(s):!i&&k==='celestial'&&v(s,'scope')?{t,k:most(s)}:k!=='celestial'&&rand(s)<.003?{t:'spectral',k:'soul'}:t!=='tarot'&&rand(s)<.003?{t:'spectral',k:'blackhole'}:consumable(s,t,used))
+  choices.push(k==='buffoon'?joker(s,null,used):k==='standard'?playing(s):!i&&k==='celestial'&&v(s,'scope')?{t,k:most(s)}:k!=='celestial'&&allowed(s,'spectral','soul')&&rand(s)<.003?{t:'spectral',k:'soul'}:t!=='tarot'&&rand(s)<.003?{t:'spectral',k:'blackhole'}:consumable(s,t,used))
  }
  s.pack={k,big,times,choices,count:big===2?2:1,back:s.phase};s.phase='pack'
  s.hand=['arcana','spectral'].includes(k)?shuffle(s,s.cards.map(c=>c.id)).slice(0,size(s)):[]
  sort(s)
 }
-export function take(s,i,ids=[]){
+function do_take(s,i,ids=[]){
  if(s.phase!=='pack')return
  const p=s.pack,a=p.choices[i]
  if(i!==-1){
@@ -343,26 +415,30 @@ export function take(s,i,ids=[]){
  if(p.times>1)openPack(s,p,p.times-1)
 }
 export function usable(s,a,ids=[],owned=false){
- if(!a||!['planet','tarot','spectral'].includes(a.t))return false
+ if(!a||!['planet','tarot','spectral'].includes(a.t)||!allowed(s,a.t,a.k))return false
  if(a.t==='planet')return true
  const k=a.k,n=(a.t==='tarot'?tarot:spectral)[k][2],space=s.items.length-Number(owned)<capacity(s)
- if(n&&(!ids.length||ids.length>n||ids.some(id=>!s.hand.includes(id))))return false
+ if(n&&(!ids.length||ids.length>n||new Set(ids).size!==ids.length||ids.some(id=>!s.hand.includes(id))))return false
  if(k==='death')return ids.length===2
- if(k==='aura')return !cards(s,ids)[0].ed
+ if(k==='aura')return !cards(s,ids)[0]?.ed
  if(k==='fool')return !!s.previous&&s.previous.k!=='fool'&&space
  if(['priest','emperor'].includes(k))return space
- if(['judge','wraith'].includes(k))return s.j.length<slots(s)
+ if(['judge','wraith','soul'].includes(k))return s.j.length<slots(s)
  if(['hex','wheel','ectoplasm'].includes(k))return s.j.some(j=>!j.ed)
- if(k==='ankh')return !!s.j.length
+ if(k==='ankh')return !!s.j.length&&s.j.filter(j=>j.eternal).length<slots(s)
  if(['sigil','ouija','familiar','grim','incant','immolate'].includes(k))return !!s.hand.length
  return true
 }
-export function useItem(s,i,ids){
+function do_useItem(s,i,ids){
+ if(['cash','won','lost'].includes(s.phase))return
  const a=s.items[i];if(!usable(s,a,ids,true))return
  s.items.splice(i,1);apply(s,a,ids)
 }
 function apply(s,a,ids){
  const {t,k}=a,chosen=cards(s,s.hand.filter(id=>ids.includes(id))),plain=s.j.filter(j=>!j.ed)
+ discover(s,t,k)
+ if(s.phase==='pack'&&s.pack.k==='arcana'&&t==='tarot')count(s,'arcana')
+ if(s.phase==='pack'&&s.pack.k==='celestial'&&t==='planet')count(s,'celestial')
  s.notice=''
  if(t==='planet'){s.level[k]++;if(!s.planets.includes(k))s.planets.push(k);for(const j of live(s))if(j.k==='constellation')j.n++}
  if(t==='tarot')s.tarots++
@@ -372,10 +448,10 @@ function apply(s,a,ids){
  if(k==='hermit')s.money+=Math.min(20,Math.max(0,s.money))
  if(k==='temper')s.money+=Math.min(50,s.j.reduce((n,j)=>n+sellPrice(s,j),0))
  if(k==='priest'||k==='emperor')for(let i=0;i<2;i++)give(s,consumable(s,k==='priest'?'planet':'tarot'))
- if(k==='judge'||k==='wraith'||k==='soul'){s.j.push(joker(s,k==='soul'?3:k==='wraith'?2:null));if(k==='wraith')s.money=0}
+ if(k==='judge'||k==='wraith'||k==='soul'){const made=joker(s,k==='soul'?3:k==='wraith'?2:null);s.j.push(made);if(k==='wraith')s.money=0}
  if(k==='wheel'){if(rand(s)<odds(s)*.25)pick(s,plain).ed=edition(s);else s.notice='운명의 수레바퀴 · 실패'}
  if(k==='hang')remove(s,ids)
- if(k==='death')Object.assign(chosen[0],{...chosen[1],id:chosen[0].id,e:chosen[1].e,ed:chosen[1].ed,seal:chosen[1].seal})
+ if(k==='death'){const id=chosen[0].id;s.cards[s.cards.indexOf(chosen[0])]={...chosen[1],id}}
  for(const c of chosen){
   const e={lucky:'lucky',empress:'mult',hier:'bonus',lovers:'wild',chariot:'steel',justice:'glass',devil:'gold',tower:'stone'}[k]
   if(e)c.e=e
@@ -383,12 +459,12 @@ function apply(s,a,ids){
   const suit=['world','sun','moon','star'].indexOf(k);if(suit>=0)c.s=suit
   const seal={talisman:'gold',deja:'red',medium:'purple',trance:'blue'}[k];if(seal)c.seal=seal
   if(k==='aura')c.ed=edition(s)
-  if(k==='crypt'){addCard(s,c);addCard(s,c)}
+  if(k==='crypt'){for(let i=0;i<2;i++){addCard(s,c);s.hand.push(s.uid)}}
  }
  if(k==='immolate'){remove(s,shuffle(s,s.hand).slice(0,5));s.money+=20}
  if(['familiar','grim','incant'].includes(k)){
   remove(s,[pick(s,s.hand)])
-  for(let i=0;i<({familiar:3,grim:2,incant:4}[k]);i++)addCard(s,{...playing(s,false),r:k==='grim'?14:k==='familiar'?pick(s,[11,12,13]):2+Math.floor(rand(s)*9),e:pick(s,keys(enhancements).filter(e=>e!=='stone'))})
+  for(let i=0;i<({familiar:3,grim:2,incant:4}[k]);i++){addCard(s,{...playing(s,false),r:k==='grim'?14:k==='familiar'?pick(s,[11,12,13]):2+Math.floor(rand(s)*9),e:pick(s,keys(enhancements).filter(e=>e!=='stone'))});s.hand.push(s.uid)}
  }
  if(k==='sigil'||k==='ouija'){
   const r=2+Math.floor(rand(s)*13),suit=pick(s,[0,1,2,3])
@@ -398,7 +474,30 @@ function apply(s,a,ids){
  if(k==='ectoplasm'){pick(s,plain).ed='negative';s.shrink+=++s.ecto}
  if(k==='ankh'||k==='hex'){
   const j=pick(s,k==='hex'?plain:s.j);s.j=s.j.filter(a=>a===j||a.eternal)
-  if(k==='hex')j.ed='poly';else if(s.j.length<slots(s))s.j.push({...j,ed:j.ed==='negative'?null:j.ed})
+  if(k==='hex')j.ed='poly';else if(s.j.length<slots(s))s.j.push({...j,pinned:false,ed:j.ed==='negative'?null:j.ed})
  }
- if(s.phase==='play')draw(s)
+ if(s.phase==='play'){
+  if(active(s)==='cerulean'&&!s.hand.includes(s.forced))s.forced=pick(s,s.hand)??null
+  if(!s.hand.length)draw(s)
+ }
 }
+// Evaluate collection and run milestones at action boundaries, including direct pack uses.
+function tracked(action){
+ return (s,...args)=>{
+  const result=action(s,...args)
+  inspectRun(s,size(s))
+  return result
+ }
+}
+export const begin=tracked(do_begin)
+export const act=tracked(do_act)
+export const cash=tracked(do_cash)
+export const nextShop=tracked(do_nextShop)
+export const skip=tracked(do_skip)
+export const rerollBoss=tracked(do_rerollBoss)
+export const reroll=tracked(do_reroll)
+export const buy=tracked(do_buy)
+export const sell=tracked(do_sell)
+export const take=tracked(do_take)
+export const useItem=tracked(do_useItem)
+export const leaveShop=tracked(do_leaveShop)

@@ -1,3 +1,4 @@
+import * as P from './balatro-progress.mjs'
 import * as D from './balatro-data.mjs'
 import * as E from './balatro-engine.mjs'
 import * as S from './balatro-score.mjs'
@@ -8,6 +9,16 @@ const save=(k,x)=>{try{localStorage.setItem('bt-balatro-1-'+k,JSON.stringify(x))
 const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false})
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
 let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=[],busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
+const progress=s?.profile||P.profile(stats)
+progress.awards??=[]
+stats.progress=progress
+if(s){
+ // Older saves did not distinguish typed seeds. Keep the current run playable.
+ s.profile=progress;s.challenge??=0;s.seeded??=false;s.roundPlayed??=[]
+ s.maxJ??=s.j.length;s.inflation??=0;s.redeemed??=0
+}
+let challenge=0,preview=1
+const runName=()=>s.challenge?'챌린지 '+s.challenge+' · '+P.rules(s).name:D.decks[s.deck][0]+' 덱'
 const fmt=n=>n>=1e12?n.toExponential(3):n.toLocaleString('ko-KR',{maximumFractionDigits:3})
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(a,label,cls='',disabled=false,attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled ':'')+attrs+'>'+label+'</button>'
@@ -25,8 +36,9 @@ function card(c,hidden=false){
  const center=r===14?'<i class="ace">'+pip+'</i>':r>10?'<i class="court" style="background-position:'+suit*100/3+'% '+(r-11)*50+'%"></i>':'<i class="pips">'+spots[r].map(p=>'<i style="grid-area:'+(1+Math.floor(p/3))+'/'+(p%3+1)+';transform:rotate('+(p>7?180:0)+'deg)">'+pip+'</i>').join('')+'</i>'
  return '<span class="card face '+(ed||'')+' '+(e||'')+' suit'+suit+'" style="--suit:'+colors[suit]+'">'+(e==='stone'?'<i class="ace">◆</i>':corner+center+corner)+(e?'<small>'+D.enhancements[e].split(/[ ·]/)[0]+'</small>':'')+(seal?'<i class="seal '+seal+'">✦</i>':'')+'</span>'
 }
-const catalogs={joker:D.jokers,planet:D.hands,tarot:D.tarot,spectral:D.spectral,voucher:D.vouchers,pack:D.packs,tag:D.tags,boss:D.bosses}
-const types={joker:'조커',planet:'행성',tarot:'타로',spectral:'유령',voucher:'바우처',pack:'부스터 팩',card:'플레잉 카드',tag:'태그',boss:'보스'}
+const modifiers=Object.fromEntries(Object.entries({edition:D.editions,enhancement:D.enhancements,seal:D.seals}).map(([t,all])=>[t,Object.fromEntries(Object.entries(all).map(([k,d])=>[k,[d.split(' · ')[0],d]]))]))
+const catalogs={...modifiers,joker:D.jokers,planet:D.hands,tarot:D.tarot,spectral:D.spectral,voucher:D.vouchers,pack:D.packs,tag:D.tags,boss:{small:['스몰 블라인드','기본 목표 점수'],big:['빅 블라인드','기본 목표 점수의 1.5배'],...D.bosses}}
+const types={joker:'조커',planet:'행성',tarot:'타로',spectral:'유령',voucher:'바우처',pack:'부스터 팩',card:'플레잉 카드',tag:'태그',boss:'블라인드',edition:'에디션',enhancement:'강화',seal:'봉인'}
 const label=a=>a.t==='card'?(a.e==='stone'?'돌 카드':D.rank(a.r)+D.suits[a.s]):a.t==='planet'?D.hands[a.k][5]:a.t==='pack'?['','점보 ','메가 '][a.big]+D.packs[a.k]+' 팩':catalogs[a.t][a.k][0]
 function desc(a){
  const {t,k}=a
@@ -42,10 +54,11 @@ function desc(a){
    if(scale)d+=' · 현재 ×'+fmt(1+scale*a.n)
   }
  }
- return [d,D.enhancements[a.e],D.editions[a.ed],D.seals[a.seal],a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
+ return [d,D.enhancements[a.e],D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
 }
 function art(a){
  const {t,k}=a
+ if(modifiers[t])return card({r:14,s:1,[{edition:'ed',enhancement:'e',seal:'seal'}[t]]:k})
  if(t==='card')return card(a)
  if(t==='tarot'||t==='spectral'){
   const n=keys(catalogs[t]).indexOf(k)+(t==='spectral'?22:0)
@@ -62,6 +75,7 @@ function art(a){
 }
 function tile(a,g,i,caption=''){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
+ if(!hidden&&g==='j'&&progress.stickers[a.k]!=null)caption='✓ '+P.stakeNames[progress.stickers[a.k]]
  return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(g==='j'?'draggable="true"':''))
 }
 const logoHTML=logo()
@@ -69,11 +83,44 @@ function title(){
  return '<section class="title"><header><a href="index.html#roguelike">‹ 보드게임 테이블</a>'+btn('help','게임 방법')+'</header><div class="hero"><div class="fan">'+back('red')+art({t:'joker',k:'joker'})+card({r:14,s:0})+'</div>'+logoHTML+'<h1>발라트로</h1></div><nav>'+btn('setup','플레이','blue big')+btn('options','설정','orange')+btn('stats','통계','red')+btn('collection','컬렉션','green')+'</nav><footer>BOARD GAME TABLE　·　CARD ROGUELIKE</footer></section>'
 }
 function setup(){
- const d=D.decks[deck]
- return (s&&!['lost','won'].includes(s.phase)?btn('resume','이어하기　·　'+D.decks[s.deck][0]+' 덱　앤티 '+s.ante+'　'+money(s.money),'green wide'):s?.phase==='won'?btn('resume','승리한 런 보기 · 무한 모드','green wide'):'')+
- '<h3>새 런</h3>'+row(btn('deck -1','◀','red'),'<div class="deckpic">'+back(deck)+'</div>',btn('deck 1','▶','red'))+
- '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p><select aria-label="덱 선택" id="deck">'+keys(D.decks).map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱</option>').join('')+'</select>'+
- '<select aria-label="스테이크" id="stake">'+E.stakes.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected':'')+'>'+k.split(' ')[1]+' 스테이크</option>').join('')+'</select><p>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><label>시드 <input id="seed" maxlength="16" placeholder="이 버전 전용 · 비우면 무작위" value="'+esc(seed)+'"></label>'+btn('new','런 시작','blue wide big')
+ challenge=0
+ const d=D.decks[deck],locked=P.deckLock(progress,deck),limit=P.maxStake(progress,deck)
+ stake=Math.min(stake,limit)
+ const resume=s&&s.phase!=='lost'&&!(s.challenge&&s.won)
+ const completed=progress.cleared.length
+ return (resume?btn('resume','이어하기　·　'+runName()+'　앤티 '+s.ante+'　'+money(s.money),'green wide'):'')+
+ row(btn('setup','새 런','blue'),btn('challenges','챌린지 '+completed+'/20','orange'),btn('progress','해금 현황'))+
+ '<div class="deckselect">'+btn('deck -1','◀','red',false,'aria-label="이전 덱"')+'<div class="deckpic '+(locked?'locked':'')+'">'+back(deck)+'</div>'+btn('deck 1','▶','red',false,'aria-label="다음 덱"')+'</div>'+
+ '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p>'+(locked?'<p class="gold">잠김 · '+locked+'</p>':'')+
+ '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' · 잠김':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
+ '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' 스테이크'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
+ '<p>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
+ '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>직접 입력한 시드는 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
+}
+function challengeInfo(n){
+ const c=P.challenges[n]
+ const starting=(c.j||[]).map((k,i)=>art({t:'joker',k,ed:c.negative?.includes(i)?'negative':null})).join('')
+ const v=(c.v||[]).map(k=>D.vouchers[k][0]).join(' · ')
+ const banned=Object.entries(c.ban||{}).map(([t,ks])=>'<p>'+types[t]+' · '+ks.map(k=>label({t,k,big:0})).join(', ')+'</p>').join('')
+ return '<h2>'+n+'　'+c.name+'</h2><small>'+c.en+' · 화이트 스테이크</small><p>'+c.rule+'</p>'+
+ (starting?'<div class="starting">'+starting+'</div><small>'+(c.eternal?'시작 조커는 영구 상태입니다.':'시작 조커')+'</small>':'')+
+ (v?'<p>시작 바우처 · '+v+'</p>':'')+(banned?'<details><summary>등장하지 않는 항목</summary>'+banned+'</details>':'')
+}
+function challenges(){
+ const limit=P.challengeLimit(progress),n=P.wins(progress)
+ show('challenges','챌린지　'+progress.cleared.length+' / 20',
+ row(btn('setup','새 런'),btn('progress','해금 현황'))+
+ '<p class="gold">'+(limit?'새 챌린지를 하나 완료할 때마다 다음 챌린지가 열립니다.':'서로 다른 덱 5개로 승리하면 시작할 수 있습니다. 현재 '+n+' / 5')+'</p>'+
+ '<div class="numbers">'+P.challenges.slice(1).map((c,i)=>btn('preview '+(i+1),(progress.cleared.includes(i+1)?'✓ ':'')+(i+1),preview===i+1?'orange':i<limit?'green':'dim',false,'aria-label="'+(i+1)+' '+c.name+'" aria-pressed="'+(preview===i+1)+'"')).join('')+'</div>'+
+ challengeInfo(preview)+'<p><small>일반 런의 해금과 통계에는 영향을 주지 않습니다.</small></p>'+
+ btn('challenge '+preview,preview<=limit?'챌린지 시작':limit?'다른 챌린지 '+(preview-5)+'개 완료 필요':'서로 다른 덱 5개로 승리 필요','blue wide',preview>limit))
+}
+function milestones(){
+ const total=Object.values(progress.stakes).reduce((a,n)=>a+n+1,0)
+ show('progress','해금 현황',row(btn('setup','새 런','blue'),btn('challenges','챌린지','orange'),btn('collection','컬렉션'),btn('awards','업적','green'))+
+ '<p>발견 '+progress.seen.length+' / '+Object.values(P.totals).reduce((a,b)=>a+b,0)+'종　·　스테이크 '+total+' / 120　·　챌린지 '+progress.cleared.length+' / 20</p>'+
+ P.deckOrder.map(d=>'<div class="level"><b>'+D.decks[d][0]+' 덱</b><small>'+(P.deckLock(progress,d)||((d in progress.stakes)?'✓ '+P.stakeNames[progress.stakes[d]]+' 승리':'플레이 가능'))+'</small></div>').join('')+
+ [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level"><b>'+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
 const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')
@@ -96,7 +143,7 @@ function side(){
  '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+'</div></aside>'
 }
 function tray(){
- return '<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
@@ -107,7 +154,7 @@ function hand(){
 function play(){
  return '<div class="stage" id="stage">'+(s.last?btn('log',s.last.name+'　+'+fmt(s.last.total)+'　›','last'):'<span class="hint">최대 5장을 선택해 플레이하거나 버리세요.</span>')+'</div>'+hand()+
  '<small class="handcount">'+s.hand.length+' / '+E.size(s)+'</small><div class="actions">'+btn('play','핸드 플레이','blue big',!sel.length)+
- '<div class="sorting">정렬'+row(btn('sort rank','숫자',s.sort==='rank'?'orange':''),btn('sort suit','무늬',s.sort==='suit'?'orange':''))+'</div>'+btn('discard','버리기','red big',!sel.length||!s.dis)+btn('deckview',back(s.deck)+'<small>'+s.pile.length+'/'+s.cards.length+'</small>','pile')+'</div>'+
+ '<div class="sorting">정렬'+row(btn('sort rank','숫자',s.sort==='rank'?'orange':''),btn('sort suit','무늬',s.sort==='suit'?'orange':''))+'</div>'+btn('discard',s.challenge===18?'버리기 −$1':'버리기','red big',!sel.length||!s.dis)+btn('deckview',back(s.deck)+'<small>'+s.pile.length+'/'+s.cards.length+'</small>','pile')+'</div>'+
  '<div class="adjust">'+(sel.length===1?btn('move -1','←')+btn('cardinfo','카드 정보')+btn('move 1','→'):'')+(sel.length>1?btn('selected','순서 변경'):'')+(sel.length?btn('clear','선택 해제'):'')+'</div>'
 }
 function shop(){
@@ -124,12 +171,12 @@ function pack(){
 }
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+s.pay.filter(([,n],i)=>n||!i).map(([l,n])=>'<p>'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+badge(2)+'<h2>'+(s.won&&s.phase==='won'?'런 승리!':'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+(s.phase==='won'?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+badge(2)+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
- document.body.className=(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
+ document.body.className=(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
  background(home?'title':s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  if(home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -153,7 +200,7 @@ function show(k,title,body){
 }
 function info(){
  const levels=D.hands.map((h,i)=>i>8&&!s.played[i]?'':'<div class="level"><div><b>'+h[0]+'</b> Lv.'+s.level[i]+' · '+s.played[i]+'회<small>'+h[6]+' / '+h[5]+'</small></div>'+bar(...S.base(s,i))+'</div>').reverse().join('')
- show('info','런 정보','<p>'+D.decks[s.deck][0]+' 덱 · '+E.stakes[s.stake].split(' ')[1]+' · 시드 '+esc(s.seed)+'</p>'+levels+'<h3>보스 · '+blindName(2)+'</h3><p>'+rule()+'</p><h3>바우처</h3>'+(s.v.map(k=>'<p>'+D.vouchers[k].join(' · ')+'</p>').join('')||'없음')+'<p>투자 보상 $'+s.invest+' · 더블 태그 '+s.doubles+'개</p>'+btn('collection','컬렉션'))
+ show('info','런 정보',(s.challenge?challengeInfo(s.challenge):'')+'<p>'+runName()+' · '+E.stakes[s.stake].split(' ')[1]+' · 시드 '+esc(s.seed)+'</p>'+levels+'<h3>보스 · '+blindName(2)+'</h3><p>'+rule()+'</p><h3>바우처</h3>'+(s.v.map(k=>'<p>'+D.vouchers[k].join(' · ')+'</p>').join('')||'없음')+'<p>투자 보상 $'+s.invest+' · 더블 태그 '+s.doubles+'개</p>'+btn('collection','컬렉션'))
 }
 function deckview(all=false){
  const playing=s.phase==='play',pool=playing&&!all?E.cards(s,s.pile):s.cards
@@ -161,15 +208,23 @@ function deckview(all=false){
  [0,1,2,3,4].map(i=>'<div class="inventory">'+pool.filter(c=>(c.e==='stone'?4:c.s)===i).sort((a,b)=>b.r-a.r).map(c=>btn('view '+c.id,card(c),'tile')).join('')+'</div>').join(''))
 }
 function catalog(){
- const entries=keys(catalogs[collection]).map(k=>({t:collection,k:collection==='planet'?+k:k,big:0}))
- show('collection','컬렉션',row(...keys(types).filter(k=>catalogs[k]).map(k=>btn('cat '+k,types[k],k===collection?'orange':'')))+
- '<p>'+types[collection]+' '+entries.length+'종'+(collection==='joker'?' · 획득 '+stats.found.length+'종':'')+'</p><input type="search" id="query" aria-label="컬렉션 검색" placeholder="이름 또는 효과 검색" value="'+esc(query)+'"><div class="catalog">'+entries.map(a=>'<div>'+art(a)+'<p>'+desc(a)+'</p></div>').join('')+'</div>')
+ const entries=keys(catalogs[collection]).flatMap(k=>collection==='pack'?[0,1,2].map(big=>({t:collection,k,big})):[{t:collection,k:collection==='planet'?+k:k,big:0}])
+ const known=a=>progress.seen.includes(a.t+'/'+a.k+(a.t==='pack'?a.big:''))
+ const card=a=>{
+  const locked=P.lock(progress,a.t,a.k)
+  const sticker=a.t==='joker'?progress.stickers[a.k]:null
+  if(locked)return '<div class="unknown">'+back('black')+'<p>잠김 · '+P.hint(progress,a.t,a.k)+'</p></div>'
+  if(!known(a))return '<div class="unknown">'+back('blue')+'<p>미발견</p></div>'
+  return '<div>'+art(a)+(sticker!=null?'<small class="gold">✓ '+P.stakeNames[sticker]+'</small>':'')+'<p>'+desc(a)+'</p></div>'
+ }
+ show('collection','컬렉션',row(...keys(types).filter(k=>catalogs[k]).map(k=>btn('cat '+k,types[k],k===collection?'orange':'')),btn('progress','해금 현황','green'))+
+ '<p>'+types[collection]+' 발견 '+entries.filter(known).length+' / '+entries.length+'종</p><small>일반 런에서 획득하거나 사용하면 그림과 효과가 공개됩니다.</small><br><input type="search" id="query" aria-label="컬렉션 검색" placeholder="이름·효과·해금 조건 검색" value="'+esc(query)+'"><div class="catalog">'+entries.map(card).join('')+'</div>')
  filter()
 }
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
 function options(){
  show('options','설정',Object.entries({sound:'효과음',music:'배경 음악',fast:'빠른 득점 연출',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
- (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>진행 상황과 통계는 이 브라우저에 자동 저장됩니다. 모든 덱과 난이도는 처음부터 선택할 수 있습니다.</p><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
+ (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>진행 상황과 통계는 이 브라우저에 자동 저장됩니다. 일반 런에서 새 카드와 덱을 해금하세요.</p><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
 function inspect(g,i){
  if(g==='choices'){packIndex=i;render();return}
@@ -177,9 +232,9 @@ function inspect(g,i){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
  let actions=''
  if(g==='j'||g==='items'){
-  if(g==='j')actions=row(btn('shift -1','← 왼쪽','',!i),btn('shift 1','오른쪽 →','',i===s.j.length-1))
-  else actions=btn('use','사용','blue',!E.usable(s,a,sel,true))
-  actions+=btn('sell','판매 '+money(E.sellPrice(s,a)),'red',a.eternal)
+  if(g==='j')actions=row(btn('shift -1','← 왼쪽','',!i||a.pinned||s.j[i-1]?.pinned),btn('shift 1','오른쪽 →','',a.pinned||i===s.j.length-1))
+  else actions=btn('use','사용','blue',['cash','won','lost'].includes(s.phase)||!E.usable(s,a,sel,true))
+  actions+=btn('sell','판매 '+money(E.sellPrice(s,a)),'red',a.eternal||['cash','won','lost'].includes(s.phase))
  }else{
   const p=E.price(s,a),ok=E.afford(s,p)
   actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+money(p),'green',!ok||!E.room(s,a))
@@ -193,9 +248,16 @@ function update(){
  if(!s)return
  sel=sel.filter(id=>s.hand.includes(id))
  if(s.phase==='play'&&s.forced!=null&&!sel.includes(s.forced))sel=[s.forced,...sel].slice(0,5)
+ if(P.ordinary(s)){
  stats.best=Math.max(stats.best,s.best);stats.ante=Math.max(stats.ante,s.ante)
  for(const j of s.j)if(!stats.found.includes(j.k))stats.found.push(j.k)
  if(s.phase==='won'&&!s.recorded){stats.wins++;stats.winsByDeck[s.deck]=(stats.winsByDeck[s.deck]||0)+1;s.recorded=true}
+ }
+ if(progress.notices.length){
+  const messages=progress.notices.splice(0)
+  stats.recent=[...messages,...(stats.recent||[])].slice(0,12)
+  toast(messages.slice(0,3).join(' · ')+(messages.length>3?' 외 '+(messages.length-3)+'개':''))
+ }
  save('run',s);save('stats',stats)
  if(s.notice){toast(s.notice);s.notice=''}
 }
@@ -227,6 +289,7 @@ async function submit(){
  }finally{busy=false;app.inert=false;render()}
 }
 function move(list,from,to){
+ if(list===s.j&&list.slice(Math.min(from,to),Math.max(from,to)+1).some(a=>a.pinned))return
  if(from<0||to<0||to>=list.length)return
  const off=s.j[s.off];list.splice(to,0,...list.splice(from,1))
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
@@ -237,11 +300,17 @@ function action(command){
  const [a,k,n]=command.split(' '),i=Number(k)
  sound('tap')
  if(a==='close')return close()
+ if(a==='awards')return show('awards','업적　'+progress.awards.length+' / 31',btn('progress','해금 현황')+P.awards.slice(1).map((name,i)=>'<div class="level"><b>'+name+'</b><small>'+(progress.awards.includes(i+1)?'✓ 달성':'미달성')+'</small></div>').join(''))
+ if(a==='progress')return milestones()
+ if(a==='challenges')return challenges()
+ if(a==='preview'){preview=i;return challenges()}
+ if(a==='challenge'&&i>P.challengeLimit(progress))return
+ if(a==='challenge')challenge=i
  if(a==='setup')return show('setup','플레이',setup())
- if(a==='deck'){const ds=keys(D.decks);deck=ds[(ds.indexOf(deck)+i+ds.length)%ds.length];return show('setup','플레이',setup())}
- if(a==='new'&&s&&!['lost'].includes(s.phase))return show('replace','새 런 시작','<p>현재 저장된 런을 새 런으로 교체합니다. 누적 통계는 유지됩니다.</p>'+row(btn('setup','돌아가기'),btn('confirm','새 런 시작','red')))
+ if(a==='deck'){const ds=P.deckOrder;deck=ds[(ds.indexOf(deck)+i+ds.length)%ds.length];return show('setup','플레이',setup())}
+ if((a==='new'||a==='challenge')&&s&&!['lost'].includes(s.phase))return show('replace','새 런 시작','<p>현재 저장된 런을 새 런으로 교체합니다. 누적 통계는 유지됩니다.</p>'+row(btn('setup','돌아가기'),btn('confirm','새 런 시작','red')))
  if(a==='help')return show('help','게임 방법','<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
- if(a==='stats')return show('stats','통계','<p>시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join(''))
+ if(a==='stats')return show('stats','통계',row(btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
  if(a==='opt'){opt[k]=!opt[k];save('options',opt);render();return options()}
@@ -259,9 +328,9 @@ function action(command){
  }
  if(a==='play')return submit()
  close()
- if(a==='new'||a==='confirm'){s=E.start(deck,seed,stake);stats.runs++;home=false;sel=[];seed='';sound('deal')}
+ if(a==='new'||a==='challenge'||a==='confirm'){s=E.start(deck,challenge?'':seed,stake,progress,challenge);if(P.ordinary(s))stats.runs++;home=false;sel=[];seed='';sound('deal')}
  if(a==='home')home=true
- if(a==='resume'){home=false;packIndex=-1}
+ if(a==='resume'){home=false;packIndex=-1;P.unlock(s,'throwback')}
  if(a==='begin'){E.begin(s);sel=[];sound('deal')}
  if(a==='skip'){const tag=s.tags[s.blind];E.skip(s);toast(D.tags[tag].join(' · '));packIndex=-1}
  if(a==='boss')E.rerollBoss(s)

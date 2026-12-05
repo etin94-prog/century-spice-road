@@ -1,6 +1,7 @@
 import {hands,jokers,rank,suits} from './balatro-data.mjs'
+import {rules} from './balatro-progress.mjs'
 export const active=s=>s.blind===2&&!s.disabled&&!has(s,'chicot')?s.boss:'',has=(s,k)=>s.j.some((j,i)=>j.k===k&&!j.expired&&i!==s.off)
-export const slots=s=>5+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
+export const slots=s=>s.challenge===20?0:(s.typecast?0:rules(s).slots??5)+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
 export const face=c=>c.e!=='stone'&&c.r>=11&&c.r<=13
 export const picture=(s,c)=>face(c)||has(s,'pareidolia')
 export const odds=s=>2**s.j.filter((j,i)=>j.k==='oops'&&!j.expired&&i!==s.off).length
@@ -8,7 +9,7 @@ export const value=c=>c.e==='stone'?50:c.r===14?11:Math.min(10,c.r)
 export const matches=(s,c,i)=>c.e!=='stone'&&(c.e==='wild'||c.s===i||(has(s,'smeared')&&c.s%2===i%2))
 export function dead(s,c){
  const b=active(s),suit=['goad','head','club','window'].indexOf(b)
- return (suit>=0&&matches(s,c,suit))||(b==='plant'&&picture(s,c))||(b==='pillar'&&s.used.includes(c.id))||(b==='verdant'&&!s.sold)
+ return !!c.spent||(suit>=0&&matches(s,c,suit))||(b==='plant'&&picture(s,c))||(b==='pillar'&&s.used.includes(c.id))||(b==='verdant'&&!s.sold)
 }
 export function base(s,i){
  const [,c,m,dc,dm]=hands[i],l=s.level[i]-1
@@ -40,7 +41,7 @@ export function detect(s,cards){
  return {i,name,scoring,blocked:!!blocked,flags:[pair,trips,two,st,fl],quad}
 }
 // Copy effects only, never editions. Cycles (e.g. Blueprint next to Brainstorm) do nothing.
-function effects(s){
+export function effects(s){
  return s.j.map((card,idx)=>{
   let p=idx
   const seen=new Set()
@@ -68,7 +69,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  if(h.blocked)return {name,i,steps,broken,total:0,reason:'보스 조건 위반'}
  for(const {k} of fx){
   if(k==='space'&&chance(.25))s.level[i]++
-  if(k==='superposition'&&flags[3]&&cards.some(c=>c.r===14))create('tarot')
+  if(k==='superposition'&&flags[3]&&cards.some(c=>c.r===14&&c.e!=='stone'))create('tarot')
   if(k==='seance'&&i===8)create('spectral')
   if(k==='vagabond'&&s.money<=4)create('tarot')
   if(k==='todo'&&i===s.todo)s.money+=4
@@ -76,13 +77,13 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  for(const j of s.j){
   if(j.expired||j===s.j[s.off])continue
   if(j.k==='obelisk')j.n=favorite?0:j.n+1
-  if(j.k==='midas')for(const a of cards)if(isFace(a)&&!dead(s,a))a.e='gold'
+  if(j.k==='midas')for(const a of scoring)if(isFace(a)&&!dead(s,a))a.e='gold'
   if(j.k==='vampire')for(const a of scoring)if(a.e&&!dead(s,a)){delete a.e;j.n++}
  }
  if(b==='arm')s.level[i]=Math.max(1,s.level[i]-1)
  if(b==='ox'&&s.ox===i)s.money=0
  let [c,m]=base(s,i)
- if(b==='flint'){c=Math.round(c/2);m=Math.round(m/2)}
+ if(b==='flint'){c=Math.max(0,Math.round(c/2));m=Math.max(1,Math.round(m/2))}
  steps.push({c,m,label:name})
 
  const add=(label,dc=0,dm=0,x=1,cash=0,id,joker)=>{
@@ -90,7 +91,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   c+=dc;m=(m+dm)*x;s.money+=cash
   steps.push({c,m,id,joker,label:label+' '+[dc&&'+'+dc+' 칩',dm&&'+'+dm+' 배수',x!==1&&'×'+x,cash&&'+$'+cash].filter(Boolean).join(' ')})
  }
- const firstFace=scoring.find(isFace),lowest=held.filter(a=>a.e!=='stone').sort((a,b)=>a.r-b.r)[0]
+ const firstFace=scoring.find(a=>isFace(a)&&!dead(s,a)),lowest=held.filter(a=>a.e!=='stone').sort((a,b)=>a.r-b.r)[0]
  for(const card of scoring){
   if(dead(s,card))continue
   const {r,e,ed,id}=card,f=isFace(card),label=e==='stone'?'돌':rank(r)+suits[card.s]
@@ -112,7 +113,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
     if(k==='eight'&&r===8&&chance(.25))create('tarot')
     if(k==='walkie'&&[10,4].includes(r))hit(10,4)
     if(k==='triboulet'&&[12,13].includes(r))hit(0,0,2)
-    if(k==='wee'&&r===2)fx.find(x=>x.idx===idx).j.n+=8
+    if(k==='wee'&&r===2&&s.j[idx].k==='wee')s.j[idx].n+=8
     if(k==='even'&&r<=10&&!(r%2))hit(0,4)
     if(k==='odd'&&(r===14||r<=9&&r%2))hit(31)
     if(k==='scholar'&&r===14)hit(20,4)
@@ -156,7 +157,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(card.ed==='holo')hit(0,10)
   const mult={joker:4,half:cards.length<=3?20:0,summit:s.dis?0:15,abstract:s.j.length*3,popcorn:20-j.n,green:j.n,ride:j.n,pants:j.n,supernova:s.played[i],fortune:s.tarots,banana:15}
   const chips={banner:s.dis*30,blue:s.pile.length*2,ice:100-j.n,square:j.n,runner:j.n}
-  const x={ramen:(200-j.n)/100,holo:1+j.n*.25,stencil:Math.max(1,slots(s)-s.j.length+1),acrobat:last?3:1,cardsharp:repeat?3:1,blackboard:held.every(a=>matches(s,a,0)||matches(s,a,2))?3:1,loyal:j.n%6?1:4,driver:s.cards.filter(a=>a.e).length>=16?3:1,cav:3}
+  const x={ramen:(200-j.n)/100,holo:1+j.n*.25,stencil:Math.max(1,slots(s)-s.j.length+s.j.filter(a=>a.k==='stencil').length),acrobat:last?3:1,cardsharp:repeat?3:1,blackboard:held.every(a=>matches(s,a,0)||matches(s,a,2))?3:1,loyal:j.n%6?1:4,driver:s.cards.filter(a=>a.e).length>=16?3:1,cav:3}
   hit(chips[k]||0,mult[k]||0,x[k]||1)
   if(['dagger','redcard','flash'].includes(k))hit(0,j.n)
   if(['castle','wee'].includes(k))hit(j.n)
@@ -169,7 +170,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(k==='yorick')hit(0,0,1+Math.floor(j.n/23))
   if(k==='steel')hit(0,0,1+s.cards.filter(a=>a.e==='steel').length*.2)
   if(k==='stone')hit(25*s.cards.filter(a=>a.e==='stone').length)
-  if(k==='erosion')hit(0,4*Math.max(0,(s.deck==='abandoned'?40:52)-s.cards.length))
+  if(k==='erosion')hit(0,4*Math.max(0,(s.initialSize??(s.deck==='abandoned'?40:52))-s.cards.length))
   if(k==='bull')hit(2*Math.max(0,s.money))
   if(k==='boots')hit(0,2*Math.max(0,Math.floor(s.money/5)))
   if(k==='swash')hit(0,s.j.reduce((n,a)=>n+(a===j?0:sale(s,a)),0))
@@ -186,6 +187,9 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(card.ed==='poly')hit(0,0,1.5)
  }
  if(s.v.includes('scope2'))for(const a of s.items)if(a.t==='planet'&&a.k===i)add('천문대',0,0,1.5)
+ if(s.challenge===3){
+  c=Math.min(c,Math.max(0,s.money));steps.push({c,m,label:'부익부 · 보유 금액 한도'})
+ }
  if(s.deck==='plasma'){c=m=Math.floor((c+m)/2);steps.push({c,m,label:'플라즈마 균형'})}
  return {name,i,steps,broken,total:Math.floor(c*m)}
 }

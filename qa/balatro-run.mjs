@@ -52,7 +52,7 @@ export function play(seed){
  }
  return s
 }
-const s=play(process.argv[2]||'TABLE34')
+const s=play(process.argv[2]||'TABLE8')
 console.log(s.seed,s.phase,s.round,s.ante,s.best,s.j.map(j=>j.k))
 assert.equal(s.phase,'won')
 assert.equal(s.round,24)

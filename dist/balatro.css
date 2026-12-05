@@ -1,4 +1,30 @@
 *{box-sizing:border-box}
+html{overflow-x:clip}
+.deckselect{display:flex;align-items:center;justify-content:center;gap:1em;margin-top:14px}
+.locked,.unknown .back{filter:grayscale(.84) brightness(.65)}
+.numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin:16px 0}
+.numbers button{padding:5px 0}.numbers .dim{background:#233038;color:#b8c4c5}
+.starting{display:flex;justify-content:center;gap:4px;--cw:min(14vw,82px);margin:12px auto}
+details{margin:15px 0;padding:10px;background:#19282e;border-radius:9px;font-size:.92em}
+summary{cursor:pointer;color:#ffd363}
+.challengebar,.seeded{align-self:center;text-align:center;font-size:.85em}
+.challengebar{background:#744d92;padding:4px 12px;min-height:30px}
+.challenge .field .back{--ink:#74458f!important;background-color:#74458f}
+.challenge .field .back i{background:#352949;color:#ffd96b}
+.area .challengebar{max-width:100%}
+.table .field:has(.seeded,.challengebar){gap:.6vh}
+.table .field:has(.seeded,.challengebar) .stage{min-height:calc(var(--cw)*1.15)}
+dialog[data-panel=progress] .level{gap:20px}
+dialog[data-panel=progress] .level small{text-align:right;max-width:65%}
+dialog[data-panel=setup] small{display:block;color:#d8e3de}
+dialog[data-panel=setup] .deckpic{--cw:min(22vw,11vh,110px)}
+dialog[data-panel=setup] select{max-width:46%}
+dialog[data-panel=challenges] .wide,dialog[data-panel=setup] [data-a=new]{position:sticky;bottom:0;z-index:2;box-shadow:0 4px #14242b,0 10px 0 10px var(--panel)}
+dialog[data-panel=challenges] .wide:disabled,dialog[data-panel=setup] [data-a=new]:disabled{opacity:1;background:#44535d;color:#d2d9da}
+@media(max-width:500px){dialog[data-panel=challenges] p{margin:.65em 0}.numbers{margin:10px 0;gap:7px}.numbers button{min-height:37px}}
+.catalog .unknown{color:#bccbcb}
+.catalog .gold{display:block;margin-top:8px}
+@media(max-height:500px){.numbers{grid-template-columns:repeat(10,1fr)}.field:has(.challengebar){gap:3px}}
 :root{--icons:url(balatro-icons.webp);--icons2:url(balatro-icons2.webp)}
 .mystic{flex-direction:column;align-items:center;justify-content:space-evenly;border:.035em solid #e6ba62;background:#362439!important;color:#ffe8ad!important}
 .mystic.spectral{background:#1f2855!important;color:#b3ffff!important;border-color:#84e3fb}
