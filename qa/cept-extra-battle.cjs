@@ -149,7 +149,7 @@ assert.equal(stats('goblin','goblin',null,null,s=>{place(s,5,'nue',1);}).attackS
   assert.equal(s.battle.startHP[0],card('goblin').hp);
   assert.equal(s.battle.startHP[1],card('lizardman').hp+10);
   assert.equal(s.battle.defendST,card('lizardman').st+10);
-  assert.equal(s.battle.strikes[0].side,1);
+  assert.equal(s.battle.strikes[0].side,0,'Quetzalcoatl removes Attacks First, so the invader strikes first');
 }
 assert.equal(stats('flamelord','goblin',null,null,s=>{place(s,5,'flamelord',0);}).startHP[0],card('flamelord').hp+10);
 assert.equal(fight('flamelord','goblin').players[0].cash,4900);

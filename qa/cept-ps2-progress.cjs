@@ -98,4 +98,12 @@ for(const [key,award] of [['two',7],['three',8],['friendship',9]]){
   const earned=story.finish(C,profile,trial);
   assert.ok(earned.medals.includes(10)&&earned.medals.includes(43));
 }
+// Collecting every creature of one element earns that element's E card: Selenear for earth, Terrair for wind (culdceptcentral FAQ).
+{
+  const earth=story.initial();
+  for(const card of C.cards)if(card.catalog&&!card.unlisted&&card.kind==='creature'&&card.element===2&&card.catalog.rarity!=='E')earth.cards[C.combo.key(card)]=1;
+  const game=story.start(C,earth,1);game.phase='over';game.winner=0;game.reward=[id('fighter')];
+  const got=story.finish(C,earth,game).extra;
+  assert.ok(got.includes('selenear')&&!got.includes('terrair'),'all earth creatures give Selenear: '+got);
+}
 console.log('PS2 route branches, seats, ally retry, story rewards and 50 medal rules registered; boundary and trial cases passed');

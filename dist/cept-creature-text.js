@@ -201,7 +201,7 @@ const CepterCreatureText=(()=>{
     gooba:'구바 퀸의 영지 능력으로 빈 영지에 생성됩니다.',
     beelzebub:'전투에 참여하지 않은 채 맵에 있으면 풍 속성 크리처의 전투 HP를 10 올립니다. 자신이 전투에서 생존하면 100G를 잃습니다.',
     centaur:'전투 후 사용한 장비를 내 북으로 돌려보냅니다.',
-    chonchon:'장비를 사용하지 않으면 전투 HP가 20 오릅니다. 양쪽이 생존하면 수비 크리처에 안티 엘리먼트를 부여합니다.',
+    chonchon:'장비를 사용하지 않으면 전투 HP가 20 오르고, 양쪽이 생존하면 수비 크리처에 안티 엘리먼트를 부여합니다.',
     cornfolk:'전투에서 격파되거나 주문 및 영지 능력으로 파괴되면 200G를 얻습니다.',
     dhampir:'지 속성 상대의 일반 공격을 무효화합니다. 지 속성 상대에게 일반 공격으로 피해를 준 뒤 60% 확률로 즉사시킵니다.',
     elf:'지 속성 상대에게 강타합니다.',
@@ -463,6 +463,7 @@ const CepterCreatureText=(()=>{
     if(card.supportElements?.length)pieces.push('지원. '+card.supportElements.map(e=>C.elements[e]||'무').join('·')+' 속성 크리처를 장비로 사용할 수 있습니다.');
     else if(card.support&&!(firstEdition&&key==='sorcerer'))pieces.push('지원. 장비를 고를 때 크리처를 사용할 수 있습니다.');
     if(card.regenerate&&!['greenmold','healer'].includes(key))pieces.push('생존하면 전투가 끝날 때 HP를 최대치까지 회복합니다.');
+    if((C.edition==='ps2'||C.edition==='dc')&&key==='quetzalcoatl')return '전투에 참여하지 않은 채 맵에 있으면 선제 능력이 있는 크리처의 전투 ST를 10 올리고, 그 선제 능력을 없앱니다.';
     if(C.edition==='dc'&&key==='larvae')return '내 북에 남은 카드가 상대보다 3장 이상 적으면 전투 ST와 HP가 각각 20 오릅니다.';
     if(C.edition==='3ds'&&key==='shadefolk')pieces.push('전투 ST는 상대 크리처와 같은 속성의 배치 크리처 수 × 10입니다. 설욕 시 상대 셉터의 마력 30%를 빼앗습니다.');
     if(C.edition==='3ds'&&key==='catoblepas')pieces.push('설욕 시 전투 영지의 레벨을 1 내립니다.');

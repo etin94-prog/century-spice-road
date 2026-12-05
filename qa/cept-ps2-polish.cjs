@@ -82,7 +82,7 @@ const url=pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href;
       // The book list sorts by strength, life, cost or rarity, shows each card's numbers, and the story collection.
       const book=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
       await book.route('https://**',r=>r.abort());await book.goto(url);
-      await book.evaluate(()=>{const p=CepterPS2Progress.initial();p.cards={goblin:2,elf:1};localStorage.setItem('cept-ps2-route-v1',JSON.stringify(p));localStorage.setItem('cept-cepter-name','감자가루');});
+      await book.evaluate(()=>{const p=CepterPS2Progress.initial();p.cards={goblin:2,elf:1};p.starterSaved=true;localStorage.setItem('cept-ps2-route-v1',JSON.stringify(p));localStorage.setItem('cept-cepter-name','감자가루');});
       await book.reload();
       await book.evaluate(()=>{document.getElementById('editor').open=true;});
       await book.waitForFunction(()=>document.querySelectorAll('#bookRows .catalog-entry').length>0);

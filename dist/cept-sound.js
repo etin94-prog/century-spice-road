@@ -198,8 +198,9 @@ function effectTone(wave,start,from,to,duration,volume,ended){
   osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect();ended?.(osc);};
   return osc;
 }
-function syncActionSound(state){
-  if(state.actionSound&&state.actionSound.sequence!==seenActionSound){seenActionSound=state.actionSound.sequence;playEffect(state.actionSound.cue);}
+// lost: the player watching this screen did not win, so the match end sounds as a loss.
+function syncActionSound(state,lost=false){
+  if(state.actionSound&&state.actionSound.sequence!==seenActionSound){seenActionSound=state.actionSound.sequence;playEffect(lost&&state.actionSound.cue==='victory'?'battleLoss':state.actionSound.cue);}
 }
 
 // The numbered local clips were recorded for the original PS2 card index.

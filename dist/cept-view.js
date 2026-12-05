@@ -518,6 +518,7 @@ $('storeBook').onclick=()=>{
   const book=[...draft.flatMap((n,id)=>Array(n).fill(id)),...draftEvos];if(!C.validBook(book))return;
   customBook=book;$('bookChoice').lastElementChild.disabled=false;$('bookChoice').value='custom';
   try{localStorage.setItem(bookKey,JSON.stringify(book));legacyBookButton?.remove();$('bookCount').textContent=C.bookSize+'장 · 북 저장 완료';}catch{$('bookCount').textContent='이번 창에서 사용할 북으로 설정했습니다.';}
+  if(typeof ps2StoryBookSaved==='function')$('bookCount').textContent+=ps2StoryBookSaved(book);
 };
 // A card whose rules are not in yet says in Korean what the card prints.
 const pendingAbility={
@@ -2107,7 +2108,7 @@ function paintTable(){
     }
   }
   syncStageMusic();
-  syncActionSound(s);
+  syncActionSound(s,reader!=null&&s.phase==='over'&&!C.outcome(s).winners.includes(reader));
   $('map').querySelectorAll('.route-arrow').forEach(b=>b.remove());$('game').classList.remove('routing');
   if(presentMapEffect(s.mapEffect))return;
   const move=s.lastMove;

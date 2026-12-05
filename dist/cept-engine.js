@@ -101,6 +101,8 @@ function createCepter(edition="ps2"){
   const openingHandSize=edition==='begins'?5:4;
   const copyLimit=card=>((edition==='begins'||edition==='ps2')&&card?.catalog?.rarity==='E'||handheld&&key(card)==='rainbowpiece')?1:4;
   if(editions)editions.configure(edition,cards,presets,bookSize,copyLimit);
+  // The official Culdcept II Expansion guide prints Samurai at 60G and Vodyanoi at 90G (Culdcept Central lists 80G and 70G).
+  if(edition==='ps2')for(const [name,cost] of [['samurai',60],['vodyanoi',90]]){const c=cards.find(c=>c.catalog&&key(c)===name);if(c){c.cost=cost;c.catalog={...c.catalog,cost,stats:c.catalog.stats.replace(/G:\d+/,'G:'+cost)};}}
   const evo=revolt?(typeof module==='undefined'?CepterEvo:require('./cept-evo')):null;
   if(evo)cards=evo.catalog(cards);
   const flatFeeShop=revolt||edition==='begins';
@@ -427,7 +429,8 @@ function createCepter(edition="ps2"){
   }
   const revivalLabel=(before,after)=>(begins||handheld)&&fx.name(before)==='jackalope'&&fx.name(after)==='humbaba'?cards[after.id].name+' 부활':null;
   const extra=extraSpells?.rules(cards,{fx,combo,board,draw,note,refillBook,returnToBook,vacate,territoryType,advance,arrived,total,personalTotal,value,chain,canOccupy,deployable,claim,claimFromHand,canInvade});
-  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note,total,shortWarp}):null;
+  const ps2Shrine=edition==='ps2'?(typeof module==='undefined'?CepterPS2Shrines:require('./cept-ps2-shrines')).rules(cards,{combo,fx,draw,note,total,shortWarp,board,territoryType,
+    warp:(s,at)=>extra.warp(s,at),nearest:(s,p,test)=>extra.nearest(s,p,test,true),rank:(s,seat)=>extra.personalRank(s,seat)}):null;
   const shrineModule=edition==='saga'?(typeof module==='undefined'?CepterSagaShrines:require('./cept-saga-shrines')):null;
   const shrine=shrineModule?.rules(cards,{fx,combo,board,draw,note});
   const beginsShrineModule=begins?(typeof module==='undefined'?CepterBeginsShrines:require('./cept-begins-shrines')):null;
@@ -477,7 +480,7 @@ function createCepter(edition="ps2"){
     s.turn=s.turnOrder?.[slot]??slot;
     if(newRound&&board(s).pathSwitches&&s.round>=(s.switchRound??5))flipPaths(s,'자동 전환');
     const p=s.players[s.turn];
-    if(ps2Shrine&&p.status==='ps2Wall')fx.clearCepter(p);
+    ps2Shrine?.startTurn(s);
     if(ps2Shrine&&p.status==='ps2Prison'){
       s.phase='detained';s.fixed=0;s.die=0;s.visited=[];note(s,p.name+' · 투옥으로 행동할 수 없습니다.');return;
     }
@@ -519,7 +522,7 @@ function createCepter(edition="ps2"){
     if(p.status==='sagaMagicEra'||p.status==='revoltLifeForce'&&c.kind!=='spell')return 0;
     if(summoning&&s&&p.status==='conspiracy'&&c.kind==='creature'&&s.tiles.some(t=>t.unit&&cards[t.unit.id].cost>c.cost))return 0;
     const status=c.kind==='spell'||edition==='ps1'&&p.status==='lifeforce'&&c.kind==='item'?1:
-      ({waste:2,lifeforce:.5,sagaDeduction:.3,sagaInflation:1.3}[p.status]??1);
+      ({waste:2,lifeforce:.5,sagaDeduction:.3,sagaInflation:1.3,ps2Inflation:1.2}[p.status]??1);
     const rarity=(combo.activeWorld(s)==='wasteworld'||s&&fx.idol(s,'ivoryidol'))?({S:1.5,R:2,E:2}[c.catalog?.rarity]||1):1;
     return Math.floor(c.cost*rarity*status);
   }
@@ -867,7 +870,7 @@ function createCepter(edition="ps2"){
     if(variable)s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'요위 통행료 '+n+'G · ×'+(rate/10).toFixed(1),tile:p.pos,source:p.pos};
     if(revolt&&n>0&&t.unit?.enchant==='greed')s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type:'coin',label:'탐욕 · 통행료 '+n+'G',tile:p.pos,source:p.pos,battleCue:'greed'};
     const ranking=s.newVoyage&&n>0?s.players.map((_,i)=>total(s,i)):null;
-    p.cash-=n;s.players[t.owner].cash+=n;for(const q of s.players)if(q.dream&&q!==s.players[t.owner])q.cash+=Math.floor(n/2);
+    p.cash-=n;s.players[t.owner].cash+=n;for(const q of s.players)if(q.dream&&q!==s.players[t.owner])q.cash+=Math.floor(n/2);ps2Shrine?.tollPaid(s,n,t.owner);
     note(s,p.name+' · 통행료 '+n+'G');
     const support=s.newVoyage?voyageRules().tollSupport(s,s.turn,n):0;
     if(support){p.cash+=support;note(s,'원정 통행료 지원 +'+support+'G');}
@@ -1568,7 +1571,7 @@ function createCepter(edition="ps2"){
       if(count<2)continue;
       a.hp=0;lines.push('미러 월드 · '+a.c.name+' 격파');
     }
-    const priority=(a,d)=>muted?0:a.g==='hourglass'||d.g!=='hourglass'&&(a.c.first||a.gear?.first||a.u.enchant==='wing'||['earthamulet','wingedboots','sling','swordofthefalcon'].includes(a.g)||!firstEdition&&['ringofthesuccubus','ringofthevampire'].includes(a.g)||a.defending&&active('silveridol'))?1:a.c.last||a.gear?.last?-1:0;
+    const priority=(a,d)=>muted?0:a.g==='hourglass'||d.g!=='hourglass'&&(a.c.first&&!((edition==='ps2'||edition==='dc')&&extra.boost('quetzalcoatl',a))||a.gear?.first||a.u.enchant==='wing'||['earthamulet','wingedboots','sling','swordofthefalcon'].includes(a.g)||!firstEdition&&['ringofthesuccubus','ringofthevampire'].includes(a.g)||a.defending&&active('silveridol'))?1:a.c.last||a.gear?.last?-1:0;
     const medals=s.ps2Story?.stats,human=sides.find(side=>side.seat===0);
     if(medals&&human&&!s.predict){
       medals.peakST=Math.max(medals.peakST||0,human.st);
@@ -2409,7 +2412,7 @@ function createCepter(edition="ps2"){
         else resumeMove(s);
         break;
       case 'liquidate':p.cash+=s.prices[x]*y;p.symbols[x]-=y;debt(s);break;
-      case 'shrineChoice':shrine.choose(s,x);break;
+      case 'shrineChoice':(ps2Shrine||shrine).choose(s,x);break;
       case 'zeromnPower':{
         const before=s.tiles.map(t=>t.unit?.hp);
         s.phase=extra.choose(s,k,x);
@@ -2429,7 +2432,7 @@ function createCepter(edition="ps2"){
       case 'clairvoyanceDone':s.phase=extra.choose(s,k,x);break;
       case 'soltisPower':case 'soltisArea':case 'foresightCard':case 'prophecyKind':case 'replaceCard':case 'stealCard':case 'forgeCard':case 'metamorphCard':case 'reformCard':case 'poisonBookCard':
         s.phase=extra.choose(s,k,x);
-        if(k==='foresightCard'&&s.shrineForesight){delete s.shrineForesight;s.phase='land';shrine.after(s);}
+        if(k==='foresightCard'&&s.shrineForesight){delete s.shrineForesight;s.phase='land';(ps2Shrine||shrine).after(s);}
         mapEffect('cast',extraSpells.soltis[x]||extraSpells.actions[k]);break;
       case 'circleSkip':delete s.circleOffers;s.phase='land';break;
       case 'circleCast':case 'mesmerCard':case 'runeCard':case 'cast':{
@@ -2613,7 +2616,7 @@ function createCepter(edition="ps2"){
         mapEffect('summon',cards[id].name,at,{...(cue?{battleCue:cue}:{}),...(matchesSynthesis(cards[paidId],sacrifice)?{synthesis:true}:{})});
         claimFromHand(tile,i,unit);fatigue(tile.unit);note(s,p.name+' · '+cards[id].name+' 배치');if(!openImmediate(at))afterTerritory(s);break;
       }
-      case 'level':mapEffect('gain','Lv.'+y,x);p.cash-=levelCost(s.tiles[x],y,p);s.tiles[x].level=y;commandHealth(s.tiles[x]);fatigue(s.tiles[x].unit);note(s,p.name+' · '+(x+1)+'번 영지 Lv.'+y);afterTerritory(s);break;
+      case 'level':mapEffect('gain','Lv.'+y,x);p.cash-=levelCost(s.tiles[x],y,p);s.tiles[x].level=y;if(y===5&&p===s.players[0]&&s.ps2Story?.stats)s.ps2Story.stats.levelFive=true;commandHealth(s.tiles[x]);fatigue(s.tiles[x].unit);note(s,p.name+' · '+(x+1)+'번 영지 Lv.'+y);afterTerritory(s);break;
       case 'transfer':{
         const from=s.tiles[x],dest=s.tiles[y],owner=from.owner;
         fatigue(from.unit);
@@ -2768,15 +2771,17 @@ function createCepter(edition="ps2"){
       case 'element':return y===style.main?style.chain*8:0;
       case 'cast':{const c=cards[p.hand[x]];return base>-3?style.spell*6+(movementSpell(c)?style.move*6:0):0;}
       case 'buySymbol':{
-        if(!style.symbol||p.cash-y*s.prices[x]<120||y>5||p.symbols[x]>=10)return 0;
+        // Chain books lean into the colour they build once the purchase is sound on its own. The nudge is the same
+        // for every lot size, so the base score alone sizes the purchase.
+        if(!style.symbol||base<=0)return 0;
         const own=s.tiles.filter(t=>t.owner===seat&&(t.area||0)*4+t.type===x).length;
-        return own>=2?style.symbol*(4+2*Math.min(own,4)):0;
+        return own>=2?style.symbol*(2+Math.min(own,4)):0;
       }
       case 'equip':return base>0?(s.phase==='defend'?style.tower*6:style.raid*5):0;
       default:return 0;
     }
   }
-  const battleCombos=begins?combo.beginsCombos(cards,canEquip):edition==='saga'?combo.sagaCombos(cards,canEquip):revolt?combo.revoltCombos.map(({cards,hint})=>({groups:cards.map(n=>[n]),hint})):null;
+  const battleCombos=begins?combo.beginsCombos(cards,canEquip):edition==='saga'?combo.sagaCombos(cards,canEquip):revolt?[...combo.revoltCombos.map(({cards,hint})=>({groups:cards.map(n=>[n]),hint})),...combo.siteCombos('revolt',cards,canEquip)]:null;
   const deckRecipes=battleCombos?[...combo.recipes,...battleCombos.map(({groups})=>groups)]:combo.recipes;
   function voyageRules(){return typeof module==='undefined'?NewWorld:require('./cept-new-world');}
   function ai(s){
@@ -2882,8 +2887,40 @@ function createCepter(edition="ps2"){
       if(was===now)return was==null?0:p.symbols[was]*Math.trunc((worthOf(after)-worthOf(before))/100);
       return (was==null?0:-p.symbols[was]*Math.trunc(worthOf(before)/100))+(now==null?0:p.symbols[now]*Math.trunc(worthOf(after)/100));
     }
-    // Buying symbols: the price rises with the land of that element still to be built, most of all one's own.
-    function symbolScore(x,y){
+    // Symbols are bought like shares (Culdcept Central, Culdscience 4): they pay through the price rise from land of
+    // their colour still to be built, above all one's own levels and chains, and through the lap bonus of the strict
+    // top holder. Only cash beyond a reserve (the worst enemy toll on the board and the next own level-up) is invested,
+    // in larger lots the more of it is spare, and less as the match nears its goal.
+    const symbolOutlooks=new Map();
+    function symbolOutlook(x){
+      if(symbolOutlooks.has(x))return symbolOutlooks.get(x);
+      const threat=Math.max(0,...s.tiles.map(v=>v.owner>=0&&!allied(s,seat,v.owner)?toll(s,v):0));
+      const step=v=>v.level<5?levelCost(v,v.level+1,p):0;
+      const nextLevel=Math.max(0,...s.tiles.map(v=>v.owner===seat&&symbolKey(v)!=null?step(v):0));
+      const reserve=Math.max(80,threat*.35)+Math.min(200,nextLevel*.4);
+      const lead=Math.max(...s.players.map((_,i)=>total(s,i)))/Math.max(1,s.target);
+      const horizon=total(s,seat)>=s.target?0:Math.max(0,Math.min(1,(1-lead)/.6));
+      const main=p.template?deckStyle(p.template).main:-1;
+      // Editions without a carried remainder drop each change's last 99G (see updatePrices).
+      const lossy=!handheld&&!begins&&edition!=='ps2'&&edition!=='saga',lift=g=>lossy?Math.trunc(g/100)*100:g;
+      let future=0;
+      for(const v of s.tiles){
+        if(symbolKey(v)!==x)continue;
+        // A level adds the land's current worth times its chain rate to the colour's land value; a claim grows a chain.
+        if(v.owner<0)future+=lift(worth(v)*.5)*(v.type===main?.6:.2);
+        else if(v.level<5)future+=lift(worth(v)*chainRate(s,v))*(v.owner===seat?.6:allied(s,seat,v.owner)?.4:.12);
+      }
+      const side=i=>handheld?s.players.reduce((sum,q,j)=>sum+(allied(s,i,j)?q.symbols[x]:0),0):s.players[i].symbols[x];
+      const rivals=s.players.flatMap((_,i)=>(handheld?!allied(s,seat,i):i!==seat)?[side(i)]:[]);
+      const cap=begins||edition==='ps2'?99-s.prices[x]:Infinity;
+      const outlook={lossy,threat,reserve,horizon,laps:3*horizon,mine:side(seat),rivalTop:Math.max(0,...rivals),
+        rise:Math.max(0,Math.min(cap,future*horizon/100))};
+      symbolOutlooks.set(x,outlook);return outlook;
+    }
+    const symbolBonus=(o,x,n)=>n>o.rivalTop?Math.floor(n*s.prices[x]/10)*o.laps*.7:0;
+    // Where each price change drops its last 99G (Saturn, PS1, DC) prices barely move, and paired simulation found no
+    // gain from the share model there (2026-12-05): those editions keep the earlier, cautious lot scoring.
+    function steadySymbolScore(x,y){
       const price=s.prices[x],spend=price*y,left=p.cash-spend;
       if(price>=90||p.symbols[x]+y>40)return -3;
       const threat=Math.max(0,...s.tiles.map(v=>v.owner>=0&&!allied(s,seat,v.owner)?toll(s,v):0));
@@ -2892,11 +2929,31 @@ function createCepter(edition="ps2"){
       let future=0;
       for(const v of s.tiles){
         if(symbolKey(v)!==x||v.owner<0||v.level>=5)continue;
-        const step=levelCost(v,v.level+1,p);
-        future+=step*(allied(s,seat,v.owner)?.55:.15);
+        future+=levelCost(v,v.level+1,p)*(allied(s,seat,v.owner)?.55:.15);
       }
       const rise=Math.min(99-price,future/100);
       return y*(rise-.5)*.6+(rise>.5?1.5:0);
+    }
+    function symbolScore(x,y){
+      const o=symbolOutlook(x),price=s.prices[x],spend=price*y,left=p.cash-spend;
+      if(o.lossy)return steadySymbolScore(x,y);
+      if(!o.horizon)return -3;
+      if(left<o.reserve)return -4-(o.reserve-left)/40;
+      const spare=p.cash-o.reserve,after=o.mine+y;
+      const lap=symbolBonus(o,x,after)-symbolBonus(o,x,o.mine);
+      // A rival holding more keeps the lap bonus: avoid crowding into that colour.
+      const crowded=after<=o.rivalTop&&o.rivalTop>=10?price*.05*y:0;
+      const held=p.symbols.reduce((sum,n,k)=>sum+n*s.prices[k],0)+spend,worthAll=Math.max(1,total(s,seat));
+      const exposure=Math.max(0,held/worthAll-.6)*worthAll*.5;
+      const net=y*o.rise+lap-crowded-exposure-spend*.03-spare*.3*(spend/spare)**2;
+      return net/10;
+    }
+    // Selling refills cash short of half the worst enemy toll, in the colour that is expected to gain least.
+    function symbolSale(x,y){
+      const o=symbolOutlook(x),proceeds=s.prices[x]*y,want=Math.max(90,o.threat*.5)-p.cash;
+      if(want<=0)return -2;
+      const lost=symbolBonus(o,x,o.mine)-symbolBonus(o,x,o.mine-y)+y*o.rise;
+      return (Math.min(proceeds,want)*.5-Math.max(0,proceeds-want)*.1-lost)/10;
     }
     function development(k,x,y,c){
       const t=k==='summon'?s.tiles[p.pos]:s.tiles[x];
@@ -3095,7 +3152,7 @@ function createCepter(edition="ps2"){
         if(k==='targetPlayer')return alliedWordTarget(x,targetWord);
         return Math.max(...s.players.map((_,j)=>alliedWordTarget(j,targetWord)))-c.cost/35;
       }
-      if(k==='shrineChoice')return shrine.score(s,x);
+      if(k==='shrineChoice')return (ps2Shrine||shrine).score(s,x);
       if(k==='lemuresCard')return cards[y].cost+cards[y].st+cards[y].hp;
       if(k==='circleCast'||k==='runeCard'){
         const effect=cards[k==='runeCard'?y:x].effect;
@@ -3250,7 +3307,7 @@ function createCepter(edition="ps2"){
           return 3+(missingKind?4:0)+(p.template?.includes(x)?2:0)-cost/40;
         }
         case 'leaveShop':return 1;
-        case 'sellSymbol':return p.cash<90?2+y/100:-2;
+        case 'sellSymbol':return skill&&!s.newVoyage&&!board(s).gemStore?symbolSale(x,y):p.cash<90?2+y/100:-2;
         case 'leaveTemple':return 1;
         case 'targetLand':{
           const tile=s.tiles[x],friendly=allied(s,tile.owner,seat);
@@ -3305,7 +3362,7 @@ function createCepter(edition="ps2"){
     return book;
   }
   const territoryAbilityCost=card=>revolt?undefined:key(card)==='goldentotem'?0:fx.territoryCost({edition},key(card));
-  return {edition,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names,shrineDetails:shrineModule?.details,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
+  return {edition,canEquip,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names??ps2Shrine?.wishNames,shrineDetails:shrineModule?.details??ps2Shrine?.wishDetails,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
  }
 const editionParam=typeof location==='undefined'?null:new URLSearchParams(location.search).get('edition');
 // The newer editions start only when their data file is on the page; otherwise the PS2 game opens.

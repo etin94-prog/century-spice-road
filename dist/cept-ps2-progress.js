@@ -59,6 +59,9 @@ const CepterPS2Progress=(()=>{
   function track(engine,profile,game,scenario,options){
     if(game.players[0].template.some(id=>engine.cards[id]?.catalog?.rarity==='E'&&!profile.extra.includes(engine.combo.key(engine.cards[id]))))
       throw Error('이 스토리 북에 아직 해금하지 않은 E 카드가 있습니다.');
+    // Once the cepter has a collection, the story book is made only of cards it owns.
+    const short=profile.starterSaved?missing(engine,profile,game.players[0].template):[];
+    if(short.length)throw Error('스토리 북에 보유하지 않은 카드가 있습니다: '+short.slice(0,3).map(([key,n])=>(engine.cards.find(c=>c&&engine.combo.key(c)===key)?.name||key)+' '+n+'장').join(', ')+(short.length>3?' 외 '+(short.length-3)+'종':''));
     const id=Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),byte=>byte.toString(16).padStart(2,'0')).join('');
     game.ps2Story={...scenario,id,stats:{}};
     return engine.configureMatch(game,options);
@@ -81,12 +84,14 @@ const CepterPS2Progress=(()=>{
       chainCounts.set(chain,(chainCounts.get(chain)||0)+1);
     }
     const extra=new Set(profile.extra);
-    for(const [element,card] of ['bistair','iksear','terrair','selenear'].entries()){
+    for(const [element,card] of ['bistair','iksear','selenear','terrair'].entries()){
       if(catalog.filter(c=>c.kind==='creature'&&c.element===element).every(has))extra.add(card);
     }
-    if(['erasure','lanceofodin','rainbowpiece','sanctumguard','bistair','iksear','terrair','selenear'].every(card=>extra.has(card)))extra.add('soltis');
+    // Soltis: own all 480 cards other than the 12 E cards (medal reward cards count; FAQ 'Collect all 480 cards').
+    const ownsCard=card=>has(card)||extra.has(engine.combo.key(card));
+    if(engine.cards.filter(card=>card.catalog&&!card.unlisted&&(card.catalog.rarity!=='E'||card.catalog.path.startsWith('medal/'))).every(ownsCard))extra.add('soltis');
     const achieved=[[1,profile.cleared.length===16],[2,count>=500],[3,count>=1000],[4,hasAll('creature')],[5,hasAll('item')],[6,hasAll('spell')],
-      [12,profile.soloWins>=50],[13,profile.soloWins>=100]];
+      [12,profile.wins>=50],[13,profile.wins>=100]];
     const trial=game.ps2Story.trial;
     achieved.push([7,won&&trial==='two'&&!symbolCount&&!stats.usedSymbols],
       [8,won&&trial==='three'],[9,won&&trial==='friendship'&&!stats.allyPaid],
@@ -107,7 +112,7 @@ const CepterPS2Progress=(()=>{
         [31,won&&game.tiles.every(tile=>tile.level===1)],[32,won&&!symbolCount&&!stats.usedSymbols&&!owned.length],
         [33,won&&nonSudden&&!game.tiles.some(tile=>tile.owner>0)],
         [34,won&&[...chainCounts.values()].some(count=>count>=10)],
-        [35,won&&[0,1,2,3].every(type=>owned.some(tile=>tile.level===5&&tile.type===type))],
+        [35,stats.levelFive||owned.some(tile=>tile.level===5)],
         [36,stats.largestToll>=3000],[37,stats.paid>=3000],
         [38,stats.receipts>=20],[39,stats.payments>=20],[40,won&&!stats.payments],[41,won&&nonSudden&&game.round<=20],
         [42,won&&symbolValue>=3000&&!engine.board(game).types.includes('신전')],
@@ -141,6 +146,10 @@ const CepterPS2Progress=(()=>{
       collect(game.players[0].template.filter(id=>engine.cards[id]?.catalog?.rarity!=='E'));
       updated.starterSaved=true;
     }
+    // The book just played stays the story book.
+    const played=game.players[0].template.map(id=>engine.combo.key(engine.cards[id]));
+    if(played.every(Boolean)&&!missing(engine,updated,game.players[0].template).length)updated.storyBook=played;
+    updated.updatedAt=Date.now();
     if(won){
       updated.wins++;
       if(!game.teams)updated.soloWins++;
@@ -155,8 +164,49 @@ const CepterPS2Progress=(()=>{
   }
   function chooseCompanion(profile,ally){
     if(!profile.awaitingCompanion||!['selena','leo'].includes(ally))return null;
-    return {...profile,companion:ally,awaitingCompanion:false};
+    return {...profile,companion:ally,awaitingCompanion:false,updatedAt:Date.now()};
   }
-  return {chooseCompanion,initial,stages,canStart,next,start,finish,supportedMedals,startTrial,trials};
+  // A new cepter is dealt one of the two original starter books at random (official guide p.10):
+  // book 1 neutral/fire/earth, book 2 neutral/water/air. Its 50 cards become the collection and the story book.
+  const starterNames={fire:'Starter (NRG, 28/9/13)',water:'Starter (NBY, 28/9/13)'};
+  function starterBook(engine,archive,choice){
+    const row=archive.books.find(b=>b.group==='Player'&&b.name===starterNames[choice]);
+    const index=new Map(engine.cards.flatMap((c,id)=>c?.catalog&&!c.unlisted?[[c.catalog.path,id]]:[]));
+    const book=row?Object.entries(row.cards).flatMap(([path,n])=>Array(n).fill(index.get(path))):[];
+    if(!engine.validBook(book))throw Error('초기 북 자료를 읽지 못했습니다.');
+    return book;
+  }
+  function begin(engine,profile,archive,choice=Math.random()<.5?'fire':'water'){
+    if(profile.starterSaved)return profile;
+    const updated=structuredClone(profile),book=starterBook(engine,archive,choice),keys=book.map(id=>engine.combo.key(engine.cards[id]));
+    for(const key of keys)updated.cards[key]=(updated.cards[key]||0)+1;
+    return Object.assign(updated,{starter:choice,starterSaved:true,storyBook:keys,updatedAt:Date.now()});
+  }
+  const owned=(profile,key)=>(profile.cards?.[key]||0)+(profile.extra?.includes(key)?1:0);
+  // Cards of the book beyond what the cepter owns: [[key, copies short], ...].
+  function missing(engine,profile,book){
+    const counts=new Map();
+    for(const id of book){const key=engine.combo.key(engine.cards[id])||'starter:'+id;counts.set(key,(counts.get(key)||0)+1);}
+    return [...counts].flatMap(([key,n])=>n>owned(profile,key)?[[key,n-owned(profile,key)]]:[]);
+  }
+  // The saved story book as card ids, or null when it no longer fits the collection.
+  function storyBook(engine,profile){
+    const index=new Map(engine.cards.flatMap((c,id)=>c&&!c.unlisted&&engine.combo.key(c)?[[engine.combo.key(c),id]]:[]));
+    const book=(profile.storyBook||[]).map(key=>index.get(key));
+    return book.length&&book.every(id=>id!=null)&&engine.validBook(book)&&!missing(engine,profile,book).length?book:null;
+  }
+  // Two copies of one profile (this device and the account on the server) become one.
+  // Progress only grows, so lists are joined and counts take the larger; choices take the newer copy.
+  function merge(a,b){
+    if(!a)return b;if(!b)return a;
+    const [old,recent]=(a.updatedAt||0)>(b.updatedAt||0)?[b,a]:[a,b];
+    const union=k=>[...new Set([...(old[k]||[]),...(recent[k]||[])])];
+    const cards={...old.cards};for(const [k,n] of Object.entries(recent.cards||{}))cards[k]=Math.max(cards[k]||0,n);
+    return {...old,...recent,cleared:union('cleared'),medals:union('medals').sort((x,y)=>x-y),extra:union('extra'),
+      played:{...old.played,...recent.played},cards,wins:Math.max(old.wins||0,recent.wins||0),soloWins:Math.max(old.soloWins||0,recent.soloWins||0),
+      starterSaved:!!(old.starterSaved||recent.starterSaved),starter:recent.starter||old.starter,storyBook:recent.storyBook||old.storyBook,
+      updatedAt:Math.max(old.updatedAt||0,recent.updatedAt||0)};
+  }
+  return {chooseCompanion,initial,stages,canStart,next,start,finish,supportedMedals,startTrial,trials,begin,starterBook,missing,storyBook,merge};
 })();
 if(typeof module!=='undefined')module.exports=CepterPS2Progress;

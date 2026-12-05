@@ -195,6 +195,21 @@ const Wallet=(()=>{
     if(dirty())throw Error('칩이 아직 서버에 저장되지 않았습니다. 연결을 확인한 뒤 다시 로그아웃하세요.');
     Object.assign(state,{name:'',token:'',chips:state.guest,base:state.guest,pending:null});store();emit();
   }
+  // Other games keep their own record with the same ID, at accountData/<token>/<record>
+  // (for example the Culdcept story's cards and books). Without an ID there is nothing on the server.
+  const recordName=name=>{if(!/^[a-z0-9-]{1,32}$/.test(name))throw Error('기록 이름이 올바르지 않습니다.');return name;};
+  async function loadRecord(name){
+    read();if(!state.token)return null;
+    const s=await db(),snap=await s.get('accountData/'+state.token+'/'+recordName(name));
+    if(!snap.exists())return null;
+    try{return JSON.parse(snap.val().data);}catch{return null;}
+  }
+  async function saveRecord(name,value){
+    read();if(!state.token)return false;
+    const s=await db();
+    await s.update({['accountData/'+state.token+'/'+recordName(name)]:{data:JSON.stringify(value),at:s.now()}});
+    return true;
+  }
   // No free refill while a stake is out anywhere; otherwise an all-in would be free.
   function refill(own){return state.chips<LOW&&!holding(own)?set(REFILL):state.chips;}
   // ---- account dialog, shared by the lobby and the tables ----
@@ -257,5 +272,5 @@ const Wallet=(()=>{
   document.addEventListener('click',e=>{if(e.target.closest('[data-wallet-open]'))open();});
   if(typeof document!=='undefined'){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint);else paint();}
   const ready=sync();
-  return {get chips(){return state.chips;},get name(){return state.name;},set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
+  return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,saveRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
 })();

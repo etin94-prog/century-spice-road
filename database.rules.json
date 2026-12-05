@@ -73,6 +73,24 @@
         }
       }
     },
+    "accountData": {
+      "$token": {
+        ".read": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && root.child('wallets').child($token).exists()",
+        "$record": {
+          ".write": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && $record.matches(/^[a-z0-9-]{1,32}$/) && root.child('wallets').child($token).exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['data','at'])",
+          "data": {
+            ".validate": "newData.isString() && newData.val().length <= 200000"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "walletNames": {
       "$name": {
         ".read": "auth != null && $name.matches(/^[a-f0-9]{64}$/)",

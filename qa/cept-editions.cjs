@@ -596,7 +596,7 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
       assert.equal(saved.tiles[source].owner,-1);
     }
   }
-  assert.equal(C.battleCombos.length,27);
+  assert.equal(C.battleCombos.length,159,'27 curated combos plus 132 from Culdcept Central');
   for(const [index,recipe] of C.battleCombos.entries()){
     const book=C.practiceBook(index);
     assert.ok(C.validBook(book),recipe.hint);

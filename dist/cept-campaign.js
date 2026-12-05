@@ -330,16 +330,62 @@ function campaignTalk(){
 
 const ps2ProfileKey='cept-ps2-route-v1';
 let ps2Profile;
-function loadPS2Profile(){
-  try{
-    const stored=JSON.parse(localStorage.getItem(ps2ProfileKey));
-    if(Array.isArray(stored?.cleared)&&stored.played&&Array.isArray(stored.medals)){
-      // Each part of a damaged profile that is not what it should be gives way to the fresh one.
-      const same=(a,b)=>Array.isArray(a)===Array.isArray(b)&&typeof a===typeof b&&(a!=null||b==null);
-      const kept=Object.fromEntries(Object.entries(stored).filter(([k,v])=>!(k in ps2Profile)||ps2Profile[k]==null||same(v,ps2Profile[k])));
-      ps2Profile={...ps2Profile,...kept,medals:stored.medals.filter(n=>CepterArchive.medals[n-1])};
-    }
-  }catch{/* The active tab can still track progress. */}
+// With the site ID (the same one the card tables use) the story is also kept on the server
+// at accountData/<token>/cept-ps2, and this device keeps that ID's copy apart from the guest's.
+const ps2Account=()=>typeof Wallet!=='undefined'&&Wallet.name?Wallet.name:'';
+const ps2StorageKey=(name=ps2Account())=>name?ps2ProfileKey+':'+name:ps2ProfileKey;
+function cleanPS2Profile(stored){
+  if(!Array.isArray(stored?.cleared)||!stored.played||!Array.isArray(stored.medals))return null;
+  // Each part of a damaged profile that is not what it should be gives way to the fresh one.
+  const fresh=CepterPS2Progress.initial(),same=(a,b)=>Array.isArray(a)===Array.isArray(b)&&typeof a===typeof b&&(a!=null||b==null);
+  const kept=Object.fromEntries(Object.entries(stored).filter(([k,v])=>!(k in fresh)||fresh[k]==null||same(v,fresh[k])));
+  return {...fresh,...kept,medals:stored.medals.filter(n=>CepterArchive.medals[n-1])};
+}
+function readPS2Profile(name){
+  try{return cleanPS2Profile(JSON.parse(localStorage.getItem(ps2StorageKey(name))));}catch{return null;}
+}
+function loadPS2Profile(){ps2Profile=readPS2Profile(ps2Account())||CepterPS2Progress.initial();}
+// A new cepter is dealt one of the two original starter books, as in the PS2 game.
+function ensurePS2Starter(){
+  if(ps2Profile.starterSaved)return false;
+  ps2Profile=CepterPS2Progress.begin(C,ps2Profile,CepterArchive);
+  return true;
+}
+let ps2AccountName=null;
+async function syncPS2Account(){
+  const name=ps2Account();ps2AccountName=name;
+  loadPS2Profile();
+  if(name){
+    try{
+      const remote=cleanPS2Profile(await Wallet.loadRecord('cept-ps2'));
+      if(ps2Account()!==name)return;
+      // A new ID takes over the progress this device made as a guest, like the chips do.
+      const base=remote||readPS2Profile(name)?ps2Profile:readPS2Profile('')||ps2Profile;
+      ps2Profile=CepterPS2Progress.merge(remote?ps2Profile:base,remote);
+    }catch{$('notice').textContent='계정의 스토리 기록을 불러오지 못했습니다. 이 기기 기록으로 계속합니다.';}
+  }
+  const dealt=ensurePS2Starter();
+  if(dealt)$('notice').textContent='초기 북 · '+(ps2Profile.starter==='fire'?'화·지 속성 북':'수·풍 속성 북')+'을 받았습니다. 스토리 북 편집에서 보유 카드로 바꿀 수 있습니다.';
+  savePS2Profile(ps2Profile);
+}
+// The book the story starts with: the one chosen if every card is owned, otherwise the saved story book.
+function ps2StoryBookFor(preferred){
+  if(preferred&&C.validBook(preferred)&&!CepterPS2Progress.missing(C,ps2Profile,preferred).length)return preferred;
+  const saved=CepterPS2Progress.storyBook(C,ps2Profile);
+  if(saved&&preferred)$('notice').textContent='고른 북에 보유하지 않은 카드가 있어 저장된 스토리 북으로 시작합니다.';
+  return saved||preferred;
+}
+// Called when the book editor stores a book: one made of owned cards becomes the story book.
+function ps2StoryBookSaved(book){
+  if(C.edition!=='ps2'||!ps2Profile?.starterSaved)return '';
+  if(CepterPS2Progress.missing(C,ps2Profile,book).length)return ' · 보유하지 않은 카드가 있어 스토리 북으로는 저장하지 않았습니다';
+  savePS2Profile({...ps2Profile,storyBook:book.map(id=>C.combo.key(C.cards[id])),updatedAt:Date.now()});
+  return ' · 스토리 북으로도 저장';
+}
+function editPS2StoryBook(){
+  const book=CepterPS2Progress.storyBook(C,ps2Profile);if(!book)return;
+  lobby();loadBookDraft(book);const editor=$('editor');editor.open=true;editor.scrollIntoView({block:'center'});
+  $('notice').textContent='스토리 북을 불러왔습니다. 보유 카드로만 바꾼 뒤 북 저장을 누르세요.';
 }
 function paintPS2Story(){
   const panel=$('ps2StoryPanel');
@@ -386,7 +432,12 @@ function paintPS2Story(){
   const arena=el('p',unlocked?'창작 전장 해금 완료':'메달 5개로 창작 전장 해금');
   earned.append(arena,launch);
   if(unlocked&&![...$('mapChoice').options].some(option=>option.value===mapId))$('mapChoice').add(new Option(C.maps[mapId].name,mapId));
-  panel.replaceChildren(heading,ps2RouteMap(),choices,earned,challenges,collectionBinder(),artGallery());
+  const account=el('div',null,'campaign-chapters'),who=ps2Account();
+  const accountButton=btn(who?'계정 · '+who+' · 서버 저장':'게스트 · 이 기기에만 저장 · 아이디 만들기',()=>Wallet.open());
+  const storyBookButton=btn('스토리 북 편집',editPS2StoryBook);storyBookButton.disabled=!CepterPS2Progress.storyBook(C,ps2Profile);
+  if(typeof Wallet!=='undefined')account.append(accountButton);
+  account.append(storyBookButton);
+  panel.replaceChildren(heading,account,ps2RouteMap(),choices,earned,challenges,collectionBinder(),artGallery());
 }
 function collectionBinder(){
   const panel=el('details'),query=el('input'),list=el('ul');
@@ -498,14 +549,14 @@ function choosePS2Ally(stage){
   if(stage===14)dialog.querySelector('[data-ally="'+(ps2Profile.companion==='leo'?'leo':'selena')+'"]').focus();
 }
 function startPS2Story(stage,ally,previous=null){
-  const book=previous?.players[0].template||chosenBook(),options=previous?{...previous,recordReplay:true}:matchOptions();
+  const book=previous?.players[0].template||ps2StoryBookFor(chosenBook()),options=previous?{...previous,recordReplay:true}:matchOptions();
   try{s=applyCepterName(CepterPS2Progress.start(C,ps2Profile,stage,book,options,ally,previous?.ps2Story));}
   catch(error){$('notice').textContent=error.message;return;}
   save();enter();
 }
 function startPS2Trial(key,previous=null){
   if(room||s&&s.phase!=='over'&&!confirm('진행 중인 대국을 메달 도전으로 바꿀까요?'))return;
-  try{s=CepterPS2Progress.startTrial(C,ps2Profile,key,previous?.players[0].template||chosenBook(),matchOptions());}
+  try{s=CepterPS2Progress.startTrial(C,ps2Profile,key,previous?.players[0].template||ps2StoryBookFor(chosenBook()),matchOptions());}
   catch(error){$('notice').textContent=error.message;return;}
   save();enter();
 }
@@ -515,8 +566,9 @@ function ps2Scene(game,phase,done){
 }
 function savePS2Profile(profile){
   ps2Profile=profile;
-  try{localStorage.setItem(ps2ProfileKey,JSON.stringify(profile));}
+  try{localStorage.setItem(ps2StorageKey(),JSON.stringify(profile));}
   catch{$('notice').textContent='스토리 진행을 저장할 수 없어 이 창에서만 유지됩니다.';}
+  if(ps2Account())Wallet.saveRecord('cept-ps2',profile).catch(()=>{$('notice').textContent='스토리 기록을 서버에 저장하지 못했습니다. 이 기기에는 저장되어 있고 다음 저장 때 다시 올립니다.';});
   paintPS2Story();
 }
 function ps2StoryResult(controls,game){
@@ -554,6 +606,8 @@ function ps2StoryResult(controls,game){
   if(!won)controls.append(btn('같은 편성으로 다시 도전',()=>startPS2Story(story.stage,story.ally,game),'primary'));
 }
 if(typeof document!=='undefined'&&C.edition==='ps2'){
-  ps2Profile=CepterPS2Progress.initial();
   loadPS2Profile();paintPS2Story();
+  syncPS2Account();
+  // Signing in or out from the account dialog switches to that ID's story.
+  if(typeof Wallet!=='undefined')Wallet.onChange(()=>{if(ps2Account()!==ps2AccountName)syncPS2Account();});
 }
