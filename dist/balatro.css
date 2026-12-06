@@ -240,6 +240,8 @@ select,input{max-width:100%;margin:5px;padding:.5em;background:#1c3039}
 /* Jimbo points at the live control without covering the board. */
 .coach{position:relative;min-width:0;padding:8px 14px;background:#fff6df;border:3px solid #29383c;box-shadow:0 5px #16262a,0 0 0 2px #f7c455}
 .coach .joker{display:inline-flex;rotate:-4deg;flex:none}
+.coach .joker b,.coach .joker small{display:none}
+.coach .joker{height:var(--cw)}
 .coach>span:nth-child(2){min-width:0;word-break:keep-all;overflow-wrap:anywhere}
 .coach>span>small{display:block;color:#98521c;font-size:.78em;font-weight:900}
 .coach>div{display:flex;align-items:center;gap:7px}
