@@ -1,0 +1,11 @@
+// Creature figures drawn for one edition, where that edition's card shows the creature differently from the shared
+// figure (Begins' woodblock prints, for one). A summoned creature then stands on the board as its card shows it.
+// Files: art/cept-figures/<edition>/<key>.webp, key as cardArtKey() gives it. List a key only together with its file,
+// so the game never asks for a missing one (codex-cept-creature-figure-handoff.cjs).
+// shared: a redrawn figure for every edition that prints the classic card art (PS2, DC, PS1, 3DS and the classic cards
+// of Saga and Revolt), at art/cept-figures/shared/<key>.webp. An edition's own figure wins over it.
+const CepterEditionFigures={
+  shared:new Set([]),
+  ps2:new Set([]),dc:new Set([]),ps1:new Set([]),'3ds':new Set([]),
+  saga:new Set([]),revolt:new Set([]),begins:new Set([])
+};
