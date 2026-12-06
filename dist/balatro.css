@@ -312,3 +312,8 @@ body #walletDialog [hidden]{display:none!important}
  .counts>div{padding:1px}
  aside{gap:3px}
 }
+
+@media(max-width:760px) and (orientation:portrait),(max-height:570px) and (orientation:landscape){
+ .counts,.counts small,.tray>small,.blind>small,.handcount,.pile small,.coach>span>small,.sorting{font-size:12px}
+ .counts b{font-size:1.2em}
+}
