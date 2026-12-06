@@ -4,7 +4,8 @@ import * as P from './balatro-progress.mjs?v=p3-1'
 import * as D from './balatro-data.mjs?v=p3-1'
 import * as E from './balatro-engine.mjs?v=p3-1'
 import * as S from './balatro-score.mjs?v=p3-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=personal-music-1'
+import {musicReady,personalMusicState,savePersonalMusic,unlockPersonalMusic,lockPersonalMusic,removePersonalMusic,updatePersonalMusic} from './balatro-local-music.mjs?v=1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -309,6 +310,7 @@ function result(){
  return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
+ updatePersonalMusic(!home,opt)
  const oldPage=app.querySelector('.coach')?.dataset.page
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
@@ -399,7 +401,8 @@ function catalog(){
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
 const speed=()=>opt.speed??(opt.fast?4:1)
 function options(){
- show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
+ const personal=btn('personalMusic','개인 BGM','wide')
+ show('options','설정',personal+'<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
@@ -558,8 +561,64 @@ function move(list,from,to){
  const off=s.j[s.off];list.splice(to,0,...list.splice(from,1))
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
 }
+let musicEntry, skipMusicPrompt=false, musicBusy=false, musicLoaded=false
+musicReady.then(()=>{musicLoaded=true})
+function personalMusicPanel(message=''){
+ const {configured,unlocked}=personalMusicState()
+ show('personalMusic','개인 BGM',
+  '<p>음원과 암호는 이 브라우저에 저장됩니다.</p>'+
+  (message?'<p role="status">'+esc(message)+'</p>':'')+
+  '<label>음원 파일 <input id="personalFile" type="file" accept="audio/*,video/mp4,.mp4"></label>'+
+  '<label>새 암호 <input id="personalPassword" type="password" autocomplete="new-password" maxlength="128"></label>'+
+  btn('savePersonalMusic','음원과 암호 저장','green wide')+
+  (configured?row(btn(unlocked?'lockPersonalMusic':'askMusicPassword',unlocked?'암호 다시 물어보기':'암호 입력'),btn('removePersonalMusic','개인 음원 제거','red')):'')+
+  btn('options','설정으로','wide'))
+}
+function askMusicPassword(){
+ show('musicPassword','개인 BGM 암호',
+  '<label>암호 <input id="musicPassword" type="password" autocomplete="off" maxlength="128"></label>'+
+  row(btn('defaultMusic','기존 BGM으로'),btn('checkMusicPassword','재생','green')))
+ $('#musicPassword').focus()
+}
+function finishMusicEntry(){
+ const entry=musicEntry
+ musicEntry=null
+ close()
+ if(!entry)return options()
+ skipMusicPrompt=true
+ try{action(...entry)}finally{skipMusicPrompt=false}
+}
+async function changePersonalMusic(kind){
+ if(musicBusy)return
+ musicBusy=true
+ const panel=modal.querySelector('#personalPassword')?'personalMusic':'musicPassword'
+ try{
+  await musicReady
+  if(kind==='savePersonalMusic'){
+   const file=$('#personalFile')?.files[0],password=$('#personalPassword')?.value
+   if(!file?.size||!password?.trim()){
+    toast('음원 파일과 암호를 입력해 주세요.')
+    return
+   }
+   await savePersonalMusic(file,password)
+   personalMusicPanel('저장했습니다. 암호를 입력하면 개인 BGM이 재생됩니다.')
+  }
+  if(kind==='removePersonalMusic'){
+   await removePersonalMusic()
+   personalMusicPanel('개인 음원을 제거했습니다.')
+  }
+  if(kind==='checkMusicPassword'){
+   const correct=await unlockPersonalMusic($('#musicPassword')?.value??'')
+   finishMusicEntry()
+   if(!correct)toast('암호가 맞지 않아 기존 BGM으로 재생합니다.')
+  }
+ }catch{
+  if(panel==='musicPassword'){lockPersonalMusic();finishMusicEntry()}
+  toast('개인 BGM을 처리하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.')
+ }finally{musicBusy=false}
+}
 function action(command,localOnly=false){
- if(busy)return
+ if(busy||(musicBusy&&!skipMusicPrompt))return
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
  sound('tap')
@@ -573,6 +632,14 @@ function action(command,localOnly=false){
   storage.sync()
   return
  }
+ if(a==='personalMusic'){
+  musicEntry=null
+  return musicReady.then(()=>personalMusicPanel())
+ }
+ if(['savePersonalMusic','removePersonalMusic','checkMusicPassword'].includes(a))return changePersonalMusic(a)
+ if(a==='lockPersonalMusic'){lockPersonalMusic();return personalMusicPanel()}
+ if(a==='askMusicPassword'){musicEntry=null;return askMusicPassword()}
+ if(a==='defaultMusic'){lockPersonalMusic();return finishMusicEntry()}
  if(a==='close')return close()
  if(a==='copyseed'){navigator.clipboard?.writeText(s.seed).then(()=>toast('시드를 복사했습니다.')).catch(()=>toast('시드 · '+s.seed));return}
  if(a==='replay'){deck=s.deck;stake=s.stake;guide=!!s.tutorial;seed=s.tutorial?'':s.seed;return show('setup','같은 시드로 플레이',setup())}
@@ -625,6 +692,11 @@ function action(command,localOnly=false){
   return show('view',hidden?'뒤집힌 카드':label({...c,t:'card'}),'<div class="large">'+card(c,hidden)+'</div><p>'+(hidden?'플레이하면 공개됩니다.':desc({...c,t:'card'}))+'</p>')
  }
  if(a==='play')return submit()
+ if(home&&!skipMusicPrompt&&['continue','resume','new','challenge','confirm'].includes(a)){
+  if(!musicLoaded)return musicReady.then(()=>action(command,localOnly))
+  const {configured,unlocked}=personalMusicState()
+  if(configured&&!unlocked){musicEntry=[command,localOnly];return askMusicPassword()}
+ }
  close()
  if(a==='new'||a==='challenge'||a==='confirm'){
   if(s&&P.ordinary(s)&&!s.won)progress.streak=0
@@ -665,7 +737,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
- if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);save();return}
+ if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);updatePersonalMusic(!home,opt);save();return}
  if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
  if(id==='query'){query=value;filter()}
