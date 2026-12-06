@@ -65,7 +65,10 @@ async function sign(p,mode,n=name){
   await d.waitForFunction(()=>document.querySelector('#insAccount')?.textContent.includes('첫 플레이'))
   await d.evaluate(data=>Wallet.saveRecord('sync-board-inscryption',{keys:{'board.inscryption.v1':{at:1,v:JSON.stringify(data)}}}),both)
   await d.goto(new URL('index.html?emulator#roguelike',base).href)
-  await d.waitForFunction(async()=>!!(await Wallet.loadRecord('inscryption-v2'))?.rev)
+  // waitForFunction treats an async predicate's Promise as truthy and returns at once,
+  // so poll the server read here and await each result before deciding.
+  for(const start=Date.now();!await d.evaluate(async()=>typeof Wallet!=='undefined'&&!!(await Wallet.loadRecord('inscryption-v2'))?.rev);await d.waitForTimeout(200))
+   if(Date.now()-start>30000)throw Error('Inscryption save never reached the server from the lobby')
   await d.goto(url);await synced(d)
   assert.deepEqual(await local(d),JSON.parse(JSON.stringify(both)))
   await click(d,'resume');await click(d,'home');await click(d,'challenges')

@@ -1,9 +1,9 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
-import * as P from './balatro-progress.mjs?v=b15'
-import * as D from './balatro-data.mjs?v=b15'
-import * as E from './balatro-engine.mjs?v=gp202'
-import * as S from './balatro-score.mjs?v=gp202'
+import * as P from './balatro-progress.mjs?v=ed-1'
+import * as D from './balatro-data.mjs?v=ed-1'
+import * as E from './balatro-engine.mjs?v=ed-1'
+import * as S from './balatro-score.mjs?v=ed-1'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
@@ -76,8 +76,10 @@ function desc(a){
    if(scale)d+=' · 현재 ×'+fmt(1+scale*a.n)
   }
  }
- return [d,D.enhancements[a.e],D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
+ return [d,D.enhancements[a.e],a.ed==='negative'&&a.t!=='joker'?'네거티브 · 소모품 슬롯 +1':D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
 }
+// Edition name on the card face, so Negative and the rest are visible without opening the card
+const editionBadge=a=>a.ed?'<u class="edition-badge '+a.ed+'" title="'+D.editions[a.ed].split(' · ')[0]+'">'+{foil:'포일',holo:'홀로',poly:'폴리',negative:'네거'}[a.ed]+'</u>':''
 function marks(a){
  const marks=[a.eternal&&['∞','영구'],a.rental&&['$','임대'],a.expired?['×','소멸']:a.life&&[a.life,'남은 라운드'],a.pinned&&['◆','고정']].filter(Boolean)
  return marks.length?'<span class="marks">'+marks.map(([icon,l])=>'<u title="'+l+'">'+icon+'</u>').join('')+'</span>':''
@@ -88,13 +90,13 @@ function art(a){
  if(t==='card')return card(a)
  if(t==='tarot'||t==='spectral'){
   const n=keys(catalogs[t]).indexOf(k)+(t==='spectral'?22:0)
-  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b></span>'
+  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
  }
  if(t==='joker'){
   const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
   const atlas=(file,n)=>'background-image:var(--'+file+');background-size:800% 800%;background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*100/7+'%'
   const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
-  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small></span>'
+  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
  }
  if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small>'+D.hands[k][0]+'</small></span>'
  if(t==='voucher'){
@@ -106,7 +108,7 @@ function art(a){
   return '<span class="card special wrapper grade'+a.big+'" style="--h:'+hue+'"><small>'+['기본','점보','메가'][a.big]+'</small><i>'+icon+'</i><b>'+D.packs[k]+' 팩</b></span>'
  }
  const i=keys(catalogs[t]).indexOf(String(k)),symbol=({planet:'◉',tarot:'☀☽♛✶✹♜♡✥⚖✧◈♧♆✦☯♄♖★☾☼◎♢'[i],spectral:'✧',voucher:'✪',pack:['♛','☀','◉','♠','✧'][i],tag:'✦',boss:'♦'})[t]
- return '<span class="card special '+t+'" style="--h:'+((i*49+(t==='spectral'?186:29))%360)+'"><small>'+types[t]+'</small><i>'+symbol+'</i><b>'+label(a)+'</b></span>'
+ return '<span class="card special '+t+'" style="--h:'+((i*49+(t==='spectral'?186:29))%360)+'"><small>'+types[t]+'</small><i>'+symbol+'</i><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
 }
 function tile(a,g,i,caption=''){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
@@ -276,7 +278,7 @@ function coaching(){
  btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
 }
 function tray(){
- return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
@@ -293,7 +295,7 @@ function play(){
 function shop(){
  const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,money(E.price(s,a)))).join('')+'</div>'
  return '<div class="shop"><div class="shophead"><h2>상점</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
- group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
+ group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
 let packIndex=read('packIndex',-1)
 function pack(){
@@ -648,6 +650,7 @@ function action(command,localOnly=false){
  if(a==='discard'){if(s.dis&&sel.length&&(!s.forced||sel.includes(s.forced)))sweep(sel);E.act(s,sel,true);sel=[];sound('discard')}
  if(a==='cash'){E.cash(s);sound(s.won&&s.phase==='won'?'win':'money')}
  if(a==='endless')E.nextShop(s)
+ if(a==='revealVouchers')E.revealVouchers(s)
  if(a==='next')E.leaveShop(s)
  if(a==='reroll'){E.reroll(s);sound('deal')}
  if(a==='buy'||a==='buyuse'){E.buy(s,detail.g,detail.i,a==='buyuse',sel);packIndex=-1;sound(s.phase==='pack'?'pack':'money')}

@@ -5,6 +5,13 @@ import {GADGETS,RELICS} from './guseulbi-data.mjs'
 
 export const W=360,H=560,RB=7.5,RG=14,RP=3.5,STAGES=8,BASE_DROPS=5,BIN_Y=500,TOP_Y=26
 export const QUOTAS=[35,100,280,800,2000,4500,10000,22000]
+export const CONDITIONS={
+ rain:{name:'빗줄기',desc:'두 장날 동안 구슬의 중력이 25% 강해집니다.',gravity:1.25},
+ frost:{name:'굳은 기름',desc:'두 장날 동안 못과 장치의 반동이 35% 줄어듭니다.',bounce:.65},
+ levy:{name:'자리세',desc:'두 장날 동안 목표 수익이 15% 오릅니다.',quota:1.15},
+ quiet:{name:'고요한 장터',desc:'두 장날 동안 빈 못은 수익을 주지 않습니다.',noPins:true},
+ gate:{name:'좁은 수문',desc:'두 장날 동안 출구 보너스가 절반으로 줄어듭니다.',exit:.5},
+}
 const DT=1/240,GRAVITY=1100,MAX_SPEED=950,MAX_BALLS=24,MAX_SPAWN=40,MAX_AGE=25
 
 export const SLOTS=[]
@@ -19,7 +26,10 @@ export const BOARDS={
  hill:{name:'뒷산',desc:'위가 좁은 산 모양. 양쪽 끝 출구가 후하지만 구슬이 금세 빠진다.',
   has:s=>Math.abs(s.x-W/2)<=35+s.row*23,bins:[1.6,1,1.2,1,1.6]},
  glass:{name:'모래시계',desc:'허리가 잘록한 판. 구슬이 가운데로 모인다.',
-  has:s=>Math.abs(s.x-W/2)<=[200,200,200,55,30,55,200,200,200][s.row],bins:[1,1.3,1.7,1.3,1]}
+  has:s=>Math.abs(s.x-W/2)<=[200,200,200,55,30,55,200,200,200][s.row],bins:[1,1.3,1.7,1.3,1]},
+ canal:{name:'물레 수로',desc:'엇갈린 두 물레가 구슬을 옆으로 튕긴다. 양쪽 출구가 후하다.',
+  has:s=>!((s.row===3&&s.col===1)||(s.row===5&&s.col===3)),bins:[1.5,1.3,1,1.3,1.5],
+  wheels:[{x:130,y:244,r:23,direction:1},{x:230,y:332,r:23,direction:-1}]}
 }
 const layouts={}
 // 판에 있는 칸과, 칸마다 맞닿은 칸(같은 줄 양옆과 대각선).
@@ -37,13 +47,28 @@ function random(o){
 }
 export const has=(run,id)=>run.relics.includes(id)
 export const drops=run=>BASE_DROPS+(has(run,'pouch')?1:0)
-export const quota=run=>QUOTAS[run.stage-1]
+export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*(activeCondition(run,stage)?.quota??1))
+export function activeCondition(run,stage=run.stage){
+ const condition=stage>run.stage&&run.pendingCondition?run.pendingCondition:run.condition
+ return stage<=condition?.until&&stage>condition.until-2?CONDITIONS[condition.id]:null
+}
 
-export function newRun(seed,board='yard'){
+export function newRun(seed,board='yard',mode='market'){
  const run={v:1,seed,rs:seed|0,board,stage:1,drop:0,earned:0,total:0,springs:2,grid:{},relics:[],
-  phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null}
+  phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null,mode,history:[]}
+ if(mode==='practice'){run.phase='aim';return run}
  offerGadgets(run)
  return run
+}
+
+export function practicePick(run,id){
+ if(run.mode!=='practice'||run.phase!=='aim')return false
+ if(Object.hasOwn(RELICS,id)){
+  run.relics=has(run,id)?run.relics.filter(relic=>relic!==id):[...run.relics,id]
+  return true
+ }
+ if(!Object.hasOwn(GADGETS,id))return false
+ run.hand=id;run.phase='place';return true
 }
 
 function offerGadgets(run){
@@ -62,6 +87,7 @@ function offerRelics(run){
 }
 function nextStage(run){
  run.stage++;run.drop=0;run.earned=0
+ if(run.pendingCondition){run.condition=run.pendingCondition;delete run.pendingCondition}
  if(has(run,'winder'))run.springs+=2
  for(const cell of Object.values(run.grid))GADGETS[cell.id].stage?.(cell)
  offerGadgets(run)
@@ -72,13 +98,18 @@ export function pick(run,index){
  const id=run.offer[index]
  if(!id)return false
  if(run.phase==='draft'){run.hand=id;run.phase='place';return true}
+ if(run.phase==='condition'){
+  run.pendingCondition={id,until:run.stage+2}
+  offerRelics(run)
+  return true
+ }
  if(run.phase!=='relic')return false
  run.relics.push(id);nextStage(run)
  return true
 }
 export function unpick(run){
  if(run.phase!=='place')return false
- run.hand=null;run.phase='draft';return true
+ run.hand=null;run.phase=run.mode==='practice'?'aim':'draft';return true
 }
 export function reroll(run){
  if(run.phase!=='draft'||run.springs<1)return false
@@ -96,8 +127,9 @@ export function place(run,slot){
 }
 const idle=run=>run.phase==='aim'||run.phase==='draft'
 export function move(run,from,to){
- if(!idle(run)||run.springs<1||!run.grid[from]||run.grid[to]||!layout(run.board).near[to])return false
- run.springs--;run.grid[to]=run.grid[from];delete run.grid[from]
+ if(!idle(run)||(run.mode!=='practice'&&run.springs<1)||!run.grid[from]||run.grid[to]||!layout(run.board).near[to])return false
+ if(run.mode!=='practice')run.springs--
+ run.grid[to]=run.grid[from];delete run.grid[from]
  return true
 }
 export function scrap(run,slot){
@@ -109,14 +141,18 @@ export function scrap(run,slot){
 export function startDrop(run,x){
  if(run.phase!=='aim')return null
  const {slots,near}=layout(run.board),bins=BOARDS[run.board].bins
+ const condition=activeCondition(run)
  const sim={run,rs:run.rs,t:0,balls:[],events:[],gain:0,spawned:0,done:false,ledger:{},gs:[],bodies:[],quiet:false,
-  final:run.drop===drops(run)-1,x:Math.max(RB+2,Math.min(W-RB-2,x))}
+  hits:0,final:run.mode==='practice'||run.drop===drops(run)-1,x:Math.max(RB+2,Math.min(W-RB-2,x))}
  const at={}
  for(const s of slots){
   const cell=run.grid[s.i]
-  const g=cell?{slot:s.i,row:s.row,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:cell.st,d:{hits:0,used:0}}:null
+  const g=cell?{slot:s.i,row:s.row,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:{...cell.st},d:{hits:0,used:0}}:null
   if(g){sim.gs.push(g);at[s.i]=g}
   sim.bodies.push({x:s.x,y:s.y,r:g?RG:RP,g,key:s.i})
+ }
+ for(const [i,wheel] of (BOARDS[run.board].wheels??[]).entries()){
+  sim.bodies.push({...wheel,key:'wheel'+i})
  }
  for(let k=1;k<bins.length;k++)for(let j=0;j<3;j++)sim.bodies.push({x:k*W/bins.length,y:BIN_Y+4+j*14,r:4,bin:true,key:'b'+k+j})
  const tagBonus={},mult=1+(has(run,'heavy')?.5:0),finale=sim.final&&has(run,'finale')?2:1
@@ -165,6 +201,7 @@ export function startDrop(run,x){
   },
   fire(g,b,depth=0){
    if(depth>2)return
+   sim.hits++
    g.d.hits++
    note({k:'hit',slot:g.slot,x:g.x,y:g.y,depth})
    g.def.hit(E,g,b,depth)
@@ -172,8 +209,10 @@ export function startDrop(run,x){
   }
  }
  sim.magnets=sim.gs.filter(g=>g.def.pull)
- sim.gravity=GRAVITY*(has(run,'feather')?.75:1)
- sim.pin=has(run,'pins')?3:1
+ sim.gravity=GRAVITY*(has(run,'feather')?.75:1)*(condition?.gravity??1)
+ sim.bounce=condition?.bounce??1
+ sim.exitBonus=(has(run,'jackpot')?2:1)*(condition?.exit??1)
+ sim.pin=condition?.noPins?0:has(run,'pins')?3:1
  E.spawn(sim.x,TOP_Y,0,0)
  if(has(run,'twin'))E.spawn(sim.x+(sim.x<W/2?22:-22),TOP_Y,0,0)
  for(const g of sim.gs)g.def.start?.(E,g)
@@ -187,7 +226,7 @@ function touch(sim,b,body){
   if(b.first){b.first=false;if(has(run,'hello'))E.earn(null,15,b,true)}
   E.fire(body.g,b,0)
  }else if(!body.bin){
-  E.earn(null,sim.pin,b)
+  if(sim.pin)E.earn(null,sim.pin,b)
   if(!sim.quiet)sim.events.push({k:'pin',x:body.x,y:body.y})
  }
 }
@@ -232,14 +271,17 @@ export function stepDrop(sim){
    const d=Math.sqrt(d2)||.01,nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny
    b.x=body.x+nx*rr;b.y=body.y+ny*rr
    if(vn>=0)continue
-   const bounce=g?.62:.5
+   const bounce=(g?.62:.5)*sim.bounce
    b.vx-=(1+bounce)*vn*nx;b.vy-=(1+bounce)*vn*ny
    b.vx+=(E.rng()-.5)*16
    if(vn>-24||sim.t-(b.last[body.key]??-1)<.14)continue
    b.last[body.key]=sim.t
    if(g?.def.kick){const out=Math.max(g.def.kick,Math.hypot(b.vx,b.vy));b.vx=nx*out;b.vy=ny*out-70}
    if(g?.def.fling){b.vx=(b.x<W/2?1:-1)*(170+E.rng()*130);b.vy=-270}
-   touch(sim,b,body)
+   if(body.direction){
+    b.vx=body.direction*365;b.vy=Math.min(b.vy,-110)
+    if(!sim.quiet)sim.events.push({k:'wheel',x:body.x,y:body.y})
+   }else touch(sim,b,body)
    if(b.held)break
   }
   if(b.held)continue
@@ -250,7 +292,7 @@ export function stepDrop(sim){
    sim.balls.splice(k,1)
    if(b.y>H){
     const bin=Math.max(0,Math.min(bins.length-1,Math.floor(b.x/(W/bins.length))))
-    const extra=Math.round(b.earned*(bins[bin]-1)*(has(sim.run,'jackpot')?2:1))
+    const extra=Math.round(b.earned*(bins[bin]-1)*sim.exitBonus)
     if(extra>0){sim.gain+=extra;sim.ledger.bin=(sim.ledger.bin||0)+extra}
     if(!sim.quiet)sim.events.push({k:'exit',x:b.x,y:H-16,a:extra,bin})
    }
@@ -262,15 +304,22 @@ export function stepDrop(sim){
 export function endDrop(run,sim){
  for(const g of sim.gs)if(g.def.end&&g.id!=='crown')g.def.end(sim.E,g)
  for(const g of sim.gs)if(g.id==='crown')g.def.end(sim.E,g)
+ for(const g of sim.gs)run.grid[g.slot].st=g.st
  run.rs=sim.rs
  for(const [key,amount] of Object.entries(sim.ledger))run.ledger[key]=(run.ledger[key]||0)+amount
  run.drop++;run.earned+=sim.gain;run.total+=sim.gain;run.best=Math.max(run.best,sim.gain)
- const result={gain:sim.gain,cleared:false,spare:0}
- if(run.earned>=quota(run)){
+ const result={gain:sim.gain,cleared:false,spare:0,hits:sim.hits,balls:sim.spawned}
+ run.history=[...(run.history??[]),{stage:run.stage,drop:run.drop,gain:sim.gain}].slice(-6)
+ if(run.mode==='practice')run.phase='aim'
+ else if(run.earned>=quota(run)){
   result.cleared=true;result.spare=drops(run)-run.drop
   run.springs+=result.spare
   if(run.stage>=STAGES)run.phase='won'
-  else offerRelics(run)
+  else if(run.mode==='market'&&run.stage%2===0){
+   const ids=Object.keys(CONDITIONS).filter(id=>id!==run.condition?.id)
+   run.offer=[0,1].map(()=>ids.splice(Math.floor(random(run)*ids.length),1)[0])
+   run.phase='condition'
+  }else offerRelics(run)
  }else if(run.drop>=drops(run))run.phase='over'
  else offerGadgets(run)
  run.last=result

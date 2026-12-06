@@ -588,8 +588,10 @@ function attack(g,t,i){
  if(has(c,'twice'))targets.push(i)
  targets.sort((a,b)=>a-b)
  if(has(c,'moon')){
-  targets=b.me.flatMap((x,j)=>x&&!has(x,'dive')?[j]:[])
-  if(!targets.length)targets=[Math.max(0,b.me.findIndex(x=>!x||has(x,'dive')))]
+  // Every occupied lane, submerged cards included. A submerged card lets the
+  // blow through to the scale, so diving cannot shelter the owner forever.
+  targets=b.me.flatMap((x,j)=>x?[j]:[])
+  if(!targets.length)targets=[0]
  }
  if(has(c,'sniper')&&t==='me'&&power(b,t,i)>0){
   if(!Number.isInteger(c.aim)){

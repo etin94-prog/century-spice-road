@@ -15,7 +15,11 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   })
   await page.addInitScript(()=>{window.hits=0;const f=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){window.hits++;return f.apply(this,a)}})
   const click=a=>page.locator('[data-a="'+a+'"]:visible').first().click()
-  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('roguehanafuda-v1')))
+  // The offline file keeps the original key; the web build saves guest play through rh-save.mjs.
+  const saveKey=offline?'roguehanafuda-v1':'__roguehanafuda-v2:'
+  // Web records are versioned envelopes {rev,at,base,data}.
+  const state=()=>page.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k));return v?.data??v},saveKey)
+  const settled=()=>page.waitForFunction(k=>{const v=JSON.parse(localStorage.getItem(k)),r=(v?.data??v)?.run;return !!r&&r.phase!=='resolve'},saveKey)
   const shot=async name=>{if(out)await page.screenshot({path:path.join(out,name+width+'.png')})}
   if(offline)await page.goto(pathToFileURL(path.resolve(root,'../roguehanafuda-local.html')).href)
   else{await page.goto('http://table.test/index.html#roguelike');await page.locator('[href="roguehanafuda.html"]').click()}
@@ -26,7 +30,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.equal(await page.locator('.hand .tile').count(),8)
   await page.locator('.hand .tile').first().click()
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('roguehanafuda-v1')).run.phase!=='resolve')
+  await settled()
   assert(await page.evaluate(()=>window.hits>=4))
   await page.reload();await page.waitForSelector('.hand');assert.equal((await state()).run.turn,1)
   for(let n=0;n<36;n++){
@@ -40,7 +44,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
    else if(r.phase==='reward')await click('reward:'+r.options[0])
    else if(r.phase==='shop'){await shot('shop');await click('next');break}
    await page.waitForTimeout(100)
-   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('roguehanafuda-v1')).run.phase!=='resolve')
+   await settled()
   }
   assert.equal((await state()).run.round,2)
   assert.deepEqual(errors,[]);console.log(width,'OK');await page.close()

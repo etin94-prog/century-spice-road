@@ -121,3 +121,12 @@ export const RELICS={
  wall:{name:'탄성 벽',icon:'🧱',desc:'구슬이 벽에 튕길 때마다 +2냥.'},
  shelf:{name:'넓은 진열대',icon:'🗄️',desc:'장치를 고를 때 선택지가 4개.'}
 }
+
+// 배치 미리보기에서 직접 맞물리는 이웃을 구분한다.
+export function linksTo(id,neighbor){
+ return id==='gear'&&neighbor==='gear'||
+  id==='cat'&&neighbor==='fish'||
+  id==='tea'&&GADGETS[neighbor].tag==='fire'||
+  id==='anvil'&&GADGETS[neighbor].tag==='metal'||
+  id==='clover'||id==='cracker'||id==='echo'&&neighbor!=='echo'
+}

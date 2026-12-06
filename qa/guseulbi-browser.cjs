@@ -6,7 +6,7 @@ const {chromium}=require('playwright')
 const base=process.env.GAME_URL||'http://127.0.0.1:8088',shots=process.argv[2]
 
 async function session(browser,viewport,name,full){
- const page=await browser.newPage({viewport,hasTouch:viewport.width<600})
+ const page=await browser.newPage({viewport,hasTouch:viewport.width<900})
  const errors=[]
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())})
@@ -22,7 +22,7 @@ async function session(browser,viewport,name,full){
  await shot('help')
  await page.click('dialog [data-act="close"]')
  const state=()=>page.evaluate(()=>{const g=window.guseulbi;return{phase:g.run.phase,stage:g.run.stage,drop:g.run.drop,total:g.run.total,sim:!!g.sim,grid:Object.keys(g.run.grid).map(Number),board:g.run.board}})
- const tap=async(x,y)=>{const box=await page.locator('canvas').boundingBox();await page.mouse.click(box.x+x*box.width/360,box.y+y*box.height/560)}
+ const tap=async(x,y)=>{const box=await page.locator('canvas').boundingBox();const left=box.x+x*box.width/360,top=box.y+y*box.height/560;if(viewport.width<900)await page.touchscreen.tap(left,top);else await page.mouse.click(left,top)}
  const slots=await page.evaluate(async()=>{const G=await import('./guseulbi-engine.mjs');return G.layout('glass').slots.map(s=>({i:s.i,x:s.x,y:s.y}))})
  const seed=await page.evaluate(()=>window.guseulbi.run.seed)
  let drops=0,captured={}
@@ -30,11 +30,11 @@ async function session(browser,viewport,name,full){
   const s=await state()
   if(s.phase==='over'||s.phase==='won')break
   if(s.phase==='draft'){if(!captured.draft){captured.draft=1;await shot('draft')}await page.click('[data-pick="0"]')}
-  else if(s.phase==='relic'){if(!captured.relic){captured.relic=1;await shot('relic')}await page.click('[data-pick="0"]')}
+  else if(s.phase==='condition'||s.phase==='relic'){if(!captured[s.phase]){captured[s.phase]=1;await shot(s.phase)}await page.click('[data-pick="0"]')}
   else if(s.phase==='place'){
-   const free=slots.filter(o=>!s.grid.includes(o.i)).sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-240)-Math.abs(b.x-180)-Math.abs(b.y-240))[0]||slots[0]
+   const free=slots.filter(o=>!s.grid.includes(o.i)).sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-240)-Math.abs(b.x-180)-Math.abs(b.y-240))[0]
    if(!captured.place){captured.place=1;await shot('place')}
-   await tap(free.x,free.y)
+   await tap((free||slots[0]).x,(free||slots[0]).y)
    if(!free)await tap(slots[0].x,slots[0].y)
    assert.notEqual((await state()).phase,'place','칸을 눌러도 장치가 놓이지 않음')
   }else if(s.phase==='aim'&&!s.sim){
@@ -81,11 +81,44 @@ async function session(browser,viewport,name,full){
  await page.close()
 }
 
+async function practice(browser){
+ const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,reducedMotion:'reduce'})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(String(e)))
+ await page.goto(base+'/guseulbi.html')
+ await page.click('[data-board="canal"]')
+ await page.click('[data-act="practice"]')
+ const box=await page.locator('canvas').boundingBox()
+ assert(box.height>275,'가로 화면의 못 판이 너무 작음')
+ assert(box.y+box.height<=390,'가로 화면의 못 판이 잘림')
+ await page.click('[data-act="catalog"]')
+ await page.click('[data-lab="twin"]')
+ await page.click('[data-lab="candle"]')
+ await page.keyboard.press('ArrowDown')
+ await page.keyboard.press('ArrowRight')
+ await page.keyboard.press('Enter')
+ await page.click('[data-act="right"]')
+ await page.click('[data-act="drop"]')
+ await page.click('[data-act="finish"]')
+ assert.equal(await page.evaluate(()=>window.guseulbi.run.last.balls),2)
+ await page.click('[data-act="menu"]')
+ await page.click('[data-act="journal"]')
+ assert.equal(await page.locator('dialog .ledger li').count(),1)
+ if(shots)await page.screenshot({path:path.join(shots,'landscape-journal.png')})
+ await page.click('dialog [data-act="close"]')
+ if(shots)await page.screenshot({path:path.join(shots,'landscape-practice.png')})
+ assert.equal(await page.evaluate(()=>window.guseulbi.store.run),null)
+ assert.deepEqual(errors,[])
+ await page.close()
+ console.log('landscape · 연습판, 부적, 키보드 배치, 조준, 장부 통과')
+}
+
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--autoplay-policy=no-user-gesture-required']})
  try{
   await session(browser,{width:390,height:844},'phone',false)
   await session(browser,{width:1280,height:800},'wide',true)
+  await practice(browser)
  }finally{await Promise.race([browser.close(),new Promise(done=>setTimeout(done,3000))])}
  console.log('통과');process.exit(0)
 })().catch(e=>{console.error(e);process.exit(1)})

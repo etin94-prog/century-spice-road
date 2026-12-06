@@ -12,7 +12,14 @@ const root=document.querySelector('#game'),dialog=document.querySelector('dialog
 document.body.style.setProperty('--motif',wallpaper())
 const account=connectGame(updateSave)
 const data={run:null,unlocked:0,best:0,clears:0,seen:[],progress:{counts:{},open:[]},sound:true,danger:false}
-Object.assign(data,R.migrate(structuredClone(account.data||{})))
+try{Object.assign(data,R.migrate(structuredClone(account.data||{})))}
+catch(error){
+ // A damaged run must not lock the player out: keep records and unlocks, drop only the run.
+ console.warn('Gambonanza save could not be read; the current run was set aside.',error)
+ const kept=structuredClone(account.data||{})
+ try{Object.assign(data,R.migrate({...kept,run:null}))}catch{Object.assign(data,{best:+kept.best||0,clears:+kept.clears||0,unlocked:+kept.unlocked||0})}
+ data.run=null
+}
 let enhanced=false
 let g=data.run,home=true,selected=null,level=data.unlocked,info='',audio,timer
 let idleTimer,idleTurn
@@ -422,6 +429,8 @@ document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')showTip(e
 document.addEventListener('focusin',e=>showTip(e.target))
 document.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest?.('.tipTarget'))tooltip.hidden=true})
 window.addEventListener('scroll',()=>tooltip.hidden=true,true)
+// A touch outside the previewed item closes its tip and cancels the pending purchase.
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest?.('.tipTarget')){tooltip.hidden=true;previewBuy=null}},true)
 let previewBuy=null,drag=null,suppressClick=false,playing=null
 root.addEventListener('pointerdown',e=>{
  if(e.button!==0||playing||home||g.pending)return
@@ -459,6 +468,14 @@ function endDrag(e){
 document.addEventListener('pointerup',endDrag)
 document.addEventListener('pointercancel',endDrag)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){tooltip.hidden=true;if(playing){e.preventDefault();playing.abort()}}})
+// Background tabs throttle timers, so a replay would still be running on return.
+// The result is already saved; finish it at once and drop any half-made drag.
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ playing?.abort()
+ if(drag?.ghost){drag.ghost.remove();drag.el.classList.remove('dragOrigin');root.querySelectorAll('.dragTarget').forEach(el=>el.classList.remove('dragTarget'))}
+ drag=null
+})
 function rolling(){
  return '<strong class="rolling">'+[...'PNBRQK'].map(t=>pic(t)).join('')+'</strong>'
 }
