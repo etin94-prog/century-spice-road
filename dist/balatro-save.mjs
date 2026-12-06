@@ -50,8 +50,16 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
   current=value
   return valid()
  }
+ // Retain the previous single-slot backup when another device writes again.
+ const historyKey='__balatro-history:'+owner
+ function backups(){
+  if(file)return []
+  const entries=[get(backup),...(get(historyKey)||[])]
+  return entries.filter((v,i)=>v?.rev&&v.data&&entries.findIndex(x=>x?.rev===v.rev)===i).slice(0,5)
+ }
  // Keep the unchosen branch recoverable from Settings.
  function choose(value,other,base){
+  put(historyKey,backups().filter(x=>x.rev!==other.rev&&x.rev!==value.rev).slice(0,4))
   put(backup,payload(other))
   write(value.rev===base?{...payload(value),base}:fresh(value.data,base))
   conflict=null
@@ -162,6 +170,8 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
  }
  return {
   reset,get resetBackup(){try{return get(resetKey)}catch{return null}},
+  get checked(){return !owner||verified&&!conflict},
+  get backups(){try{return backups()}catch{return []}},
   owner,file,get status(){return status},get data(){return current?.data||{}},
   get conflict(){return conflict},get backup(){try{return !file&&get(backup)}catch{return null}},
   start(){started=true;return sync()},sync,save,stop(){active=false;clearTimeout(timer)},
@@ -172,8 +182,11 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
     choose(local?current:remote,local?remote:current,base)
    }catch{failed()}
   },
-  restore(){
-   try{if(valid()&&latest()&&current&&get(backup))choose(get(backup),current,current.base)}catch{failed()}
+  restore(rev){
+   try{
+    const entry=rev?backups().find(x=>x.rev===rev):get(backup)
+    if(valid()&&!conflict&&latest()&&current&&entry)choose(entry,current,current.base)
+   }catch{failed()}
   }
  }
 }

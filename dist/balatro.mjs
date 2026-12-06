@@ -1,5 +1,5 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
-import {connect} from './balatro-save.mjs?v=account-2'
+import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=replay-1'
 import * as D from './balatro-data.mjs'
 import * as E from './balatro-engine.mjs?v=replay-1'
@@ -114,9 +114,13 @@ const saveLabel=()=>[storage.owner,storage.status].filter(Boolean).join(' · ')
 const indicator=()=>'<span data-save-status role="status">'+esc(saveLabel())+'</span>'
 function describe(entry){
  const run=entry.data.run
- return '<p>'+esc(run?'앤티 '+run.ante+' · 라운드 '+run.round+' · '+run.seed:'진행 중인 런 없음')+'<br>'+esc(new Date(entry.at).toLocaleString('ko-KR'))+'</p>'
+ return '<p>'+esc(run?'앤티 '+run.ante+' · 라운드 '+run.round+' · '+(run.phase==='play'||['cash','lost','won'].includes(run.phase)?fmt(run.score||0):0)+'점 · '+run.seed:'진행 중인 런 없음')+'<br>'+esc(new Date(entry.at).toLocaleString('ko-KR'))+'</p>'
 }
+let pendingEntry=''
 function refreshSave(){
+ if(modal.open&&modal.dataset.panel==='checkSave'&&storage.checked&&pendingEntry){
+  const next=pendingEntry;pendingEntry='';close();action(next)
+ }
  for(const el of document.querySelectorAll('[data-save-status]'))el.textContent=saveLabel()
  if(storage.conflict&&!busy){
   const {local,remote}=storage.conflict
@@ -125,7 +129,7 @@ function refreshSave(){
 }
 function accountPanel(){
  if(storage.file)return '<button class="save-status" data-a="options">'+indicator()+'</button>'
- if(storage.owner)return '<section class="account-panel signed"><div><strong>내 계정</strong>'+indicator()+'</div>'+btn('options','저장 및 계정 설정')+'</section>'
+ if(storage.owner)return '<section class="account-panel signed"><div><strong>내 계정</strong>'+indicator()+(resumable()?'<span>'+esc(s.seed)+' · 라운드 '+s.round+' · '+fmt(['play','cash','won','lost'].includes(s.phase)?s.score||0:0)+'점</span>':'')+'</div>'+btn('options','저장 및 계정 설정')+'</section>'
  return '<section class="account-panel"><div><strong>로그인하고 이어서 플레이하세요</strong><span>게스트 기록은 이 기기에만 남아요. 처음이라면 아이디를 만들어 진행 상황과 해금을 저장하세요.</span></div><div class="account-actions">'+btn('login','기존 아이디로 로그인','blue')+btn('register','새 아이디 만들기','green')+'</div></section>'
 }
 function title(){
@@ -547,11 +551,21 @@ function move(list,from,to){
  const off=s.j[s.off];list.splice(to,0,...list.splice(from,1))
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
 }
-function action(command){
+function action(command,localOnly=false){
  if(busy)return
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
  sound('tap')
+ if(a==='localEntry'&&modal.dataset.panel==='checkSave'&&pendingEntry){
+  const next=pendingEntry;pendingEntry='';close();return action(next,true)
+ }
+ if(home&&!localOnly&&['continue','setup','new','challenge','confirm'].includes(a)&&!storage.checked){
+  if(storage.conflict)return refreshSave()
+  pendingEntry=command
+  show('checkSave','최신 기록 확인 중','<p>'+indicator()+'</p><p>다른 기기에서 플레이했다면 서버 확인을 기다려 주세요. 기록이 바뀌면 메인 메뉴에서 최신 판을 다시 선택할 수 있습니다.</p><p>이 기기 기록으로 먼저 진행하면 나중에 두 기록 중 하나를 선택해야 할 수 있습니다.</p>'+row(btn('sync','다시 확인','blue'),btn('localEntry','이 기기 기록으로 진행')))
+  storage.sync()
+  return
+ }
  if(a==='close')return close()
  if(a==='copyseed'){navigator.clipboard?.writeText(s.seed).then(()=>toast('시드를 복사했습니다.')).catch(()=>toast('시드 · '+s.seed));return}
  if(a==='replay'){deck=s.deck;stake=s.stake;guide=!!s.tutorial;seed=s.tutorial?'':s.seed;return show('setup','같은 시드로 플레이',setup())}
@@ -588,8 +602,8 @@ function action(command){
  }
  if(a==='sync'){refreshSave();return storage.sync()}
  if(a==='localSave'||a==='remoteSave')return storage.resolve(a==='localSave')
- if(a==='backup')return show('backup','이전 기록 복구',describe(storage.backup)+'<p>현재 기록은 대신 이 기기에 보관됩니다.</p>'+btn('restore','이 기록으로 교체','orange wide'))
- if(a==='restore')return storage.restore()
+ if(a==='backup')return show('backup','이전 기록 복구','<p>이 브라우저에 최근 기록을 최대 5개 보관합니다. 복구하면 현재 기록도 여기에 남고 선택한 판이 계정에 동기화됩니다.</p>'+storage.backups.map((entry,index)=>describe(entry)+btn(index?'restore '+esc(entry.rev):'restore','이 기록으로 교체','orange wide')).join(''))
+ if(a==='restore')return storage.restore(k)
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
  if(a==='info')return info(k)
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
