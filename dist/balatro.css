@@ -367,3 +367,8 @@ body #walletDialog [hidden]{display:none!important}
 /* Result screens keep their buttons near the bottom; show unlock notices above them. */
 body.ended #toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 .receipt .gains{margin:.4em 0;padding:.5em .7em;background:var(--dark);border-radius:6px;color:var(--gold)}.receipt .gains summary{cursor:pointer;font-weight:800;min-height:32px;display:flex;align-items:center}.receipt .gains ul{text-align:left;margin:.3em 0 0;padding-left:1.2em;max-height:30vh;overflow:auto;color:#fff;font-size:.9em}
+/* Landscape lock fallback: ask a portrait phone to rotate. */
+#rotate{display:none}
+@media(max-width:760px) and (orientation:portrait){body.want-landscape.game #rotate{display:flex;position:fixed;inset:0;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0b1b24f2;color:#fff;font-weight:800}body.want-landscape.game #rotate b{font-size:56px;display:inline-block;animation:rotate-hint 1.6s ease-in-out infinite}}
+@keyframes rotate-hint{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+body.quiet #rotate b{animation:none}
