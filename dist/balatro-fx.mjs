@@ -3,6 +3,11 @@ const canvas=document.querySelector('#felt'),ctx=canvas.getContext('2d'),w=canva
 const img=ctx.createImageData(w,h),motion=matchMedia('(prefers-reduced-motion: reduce)')
 let last=-1000,mode='',reduce=false
 const palettes={
+ celestial:['141f45','182555','21366b','2e4782','47529c','544282','363461','182049'],
+ arcana:['271b37','42294f','563566','714680','935980','70406b','45294b','271b37'],
+ spectral:['102b37','173c50','21556b','287980','359486','286978','1d4350','132635'],
+ buffoon:['452334','643041','83394a','a7484a','b96347','99413b','682e39','382033'],
+ standard:['1c3439','284650','3e5365','525774','725767','62444c','43363f','24383e'],
  title:['142037','203554','267798','4bb9b4','f6c28a','ef5342','a82e40','192336'],
  play:['123539','164640','1a5048','20594e','246052','21584f','184e46','153e3c'],
  shop:['262438','393040','533440','633841','734345','593441','46303b','322b39'],
@@ -31,6 +36,8 @@ export function logo(){
 let ac,beat=0,settings
 function tone(hz,duration,volume,wave='sine',delay=0,end=hz,music=false){
  if(!ac||!(music?settings.music:settings.sound))return
+ volume*=(settings[music?'musicVolume':'soundVolume']??80)/80
+ if(!volume)return
  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain()
  o.type=wave;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+duration)
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+duration)
@@ -44,9 +51,16 @@ export function audio(opts){
 }
 export function sound(k,n=0){
  if(!ac||!settings.sound)return
+ const level=(settings.soundVolume??80)/80
+ if(!level)return
+ if(k==='pack'){sound('deal');[247,370,494,740].forEach((f,i)=>tone(f,.38,.065,'triangle',i*.05,f*1.025));return}
+ if(k==='magic'){[523,659,784,1047].forEach((f,i)=>tone(f,.46,.06,'sine',i*.055));return}
+ if(k==='glass'){for(let i=0;i<10;i++)tone(1450+i*173,.16+i*.023,.028,'sine',i*.013,600+i*207);return}
+ if(k==='multiply'){const f=210*2**(Math.min(n,18)/18);tone(f,.24,.105,'triangle',0,f*1.5);tone(f*3,.29,.055,'sine');return}
+ if(k==='mult'){tone(440*2**(Math.min(20,n)/16),.18,.085,'triangle');return}
  if(['deal','discard','tap'].includes(k)){
   const len=ac.sampleRate*(k==='tap'?.049:.16),b=ac.createBuffer(1,len,ac.sampleRate),data=b.getChannelData(0)
-  for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*.12*(1-i/len)**2
+  for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*.12*level*(1-i/len)**2
   const src=ac.createBufferSource(),f=ac.createBiquadFilter();src.buffer=b;f.type='bandpass';f.frequency.value=k==='discard'?950:2400
   src.connect(f).connect(ac.destination);src.start();tone(k==='tap'?410:240,.08,.085,'triangle',0,115)
  }else if(k==='point'){tone(330*2**(Math.min(20,n)/12),.22,.105,'triangle');tone(112,.12,.08,'sine',0,55)}
@@ -58,7 +72,11 @@ export function sound(k,n=0){
 setInterval(()=>{
  if(!ac||!settings.music||document.hidden)return
  const chords=[[38,53,57,60,64],[43,53,59,62,64],[36,52,55,59,62],[41,52,57,60,64],[35,50,53,57,62],[40,50,56,59,65],[33,48,52,55,59],[45,49,55,58,64]]
- const chord=chords[Math.floor(beat/8)%8],step=beat++%8,hz=n=>440*2**((n-69)/12)
+ const offset=mode==='boss'?-3:mode==='celestial'?5:mode==='arcana'||mode==='spectral'?-2:0
+ const chord=chords[Math.floor(beat/8)%8],step=beat++%8,hz=n=>440*2**((n+offset-69)/12)
+ if(mode==='boss'&&step%2===0)tone(85,.23,.08,'sine',0,36,true)
+ if(mode==='shop'&&step%2)tone(hz(chord[2]+12),.14,.024,'triangle',.04,undefined,true)
+ if(['arcana','spectral','celestial'].includes(mode))tone(hz(chord[1+step%4]+24),1.2,.013,'sine',.08,undefined,true)
  if([0,3,6].includes(step))tone(hz(chord[0]+(step===6?7:0)),.7,.06,'sine',0,undefined,true)
  if([0,3,7].includes(step))chord.slice(1).forEach((n,i)=>tone(hz(n),step===7?.28:1.22,.017,'triangle',i*.014,undefined,true))
  if(step===2||step===5)tone(hz(chord[step===2?4:3]+12),.68,.018,'sine',0,undefined,true)

@@ -23,19 +23,29 @@ function shop(s){
    if(s.pack)E.take(s,-1)
    continue
   }
-  if(s.money<13)break
+  if(s.money<(S.has(s,'bull')?30:13))break
   E.reroll(s)
  }
  E.leaveShop(s)
 }
 function choose(s){
- const cards=E.cards(s,s.hand),best={score:-1}
+ const cards=E.cards(s,s.hand).map(c=>s.hidden.includes(c.id)?{id:c.id,r:0,s:-1}:c),best={score:-1}
  function visit(a,start){
   if(a.length&&(!s.forced||a.some(c=>c.id===s.forced))){
    const h=S.detect(s,a),[c,m]=S.base(s,h.i)
    let score=c+m+h.scoring.reduce((n,b)=>n+(S.dead(s,b)?0:S.value(b)),0)
+   for(const card of h.scoring){
+    if(S.dead(s,card)||s.hidden.includes(card.id))continue
+    if(S.has(s,'face')&&S.picture(s,card))score+=30
+    if(S.has(s,'odd')&&(card.r===14||card.r<=9&&card.r%2))score+=31
+    if(S.has(s,'scholar')&&card.r===14)score+=24
+    if(S.has(s,'arrow')&&S.matches(s,card,0))score+=50
+    if(S.has(s,'wee')&&card.r===2)score+=24
+   }
    if(S.has(s,'square')&&a.length===4)score+=12
    if(S.has(s,'runner')&&h.flags[3])score+=25
+   // The Mouth locks the first hand type. High Card can always be repeated.
+   if(S.active(s)==='mouth'&&!s.seen.length&&h.i===0)score+=1000
    if(!h.blocked&&score>best.score)Object.assign(best,{score,ids:a.map(c=>c.id)})
   }
   if(a.length<5)for(let i=start;i<cards.length;i++)visit([...a,cards[i]],i+1)
@@ -56,7 +66,10 @@ export function play(seed){
  }
  return s
 }
-const s=play(process.argv[2]||'TABLE2')
+// Named streams changed the old TABLE2 shop. Keep it as a reproducibility
+// check as well as playing a full winning run on the current distribution.
+if(!process.argv[2])assert.deepEqual(play('TABLE2'),play('TABLE2'))
+const s=play(process.argv[2]||'TABLE9')
 console.log(s.seed,s.phase,s.round,s.ante,s.best,s.j.map(j=>j.k))
 assert.equal(s.phase,'won')
 assert.equal(s.round,24)

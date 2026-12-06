@@ -123,7 +123,7 @@ export function inspectRun(s,size){
  if(s.j.filter(a=>a.ed).length>=5)unlock(s,'shine2','voucher')
  if(s.redeemed>=10)unlock(s,'sale2','voucher')
  evaluateAwards(s)
- if(s.phase==='lost'&&!s.lossRecorded){s.lossRecorded=true;count(s,'losses');count(s,'single',0,true)}
+ if(s.phase==='lost'&&!s.lossRecorded){s.lossRecorded=true;count(s,'losses');if(!s.won)p.streak=0}
 }
 export function recordWin(s){
  const p=s.profile
@@ -134,6 +134,7 @@ export function recordWin(s){
   return
  }
  if(!ordinary(s))return
+ p.streak=(p.streak||0)+1;p.bestStreak=Math.max(p.bestStreak||0,p.streak)
  if(!s.shopRolls)award(s,21)
  if(s.round<=12)award(s,11)
  const before=deckOrder.filter(d=>deckLock(p,d))
