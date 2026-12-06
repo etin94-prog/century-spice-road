@@ -46,7 +46,7 @@ test('a rescue coin prevents premature mate, lock restores mate',()=>{
 test('all four wins, stalemate and mate-only challenge',()=>{
  const b=board({0:'k',18:'K',9:'Q',63:'p'})
  b.a[63]=null;b.modes=['mate'];assert.equal(C.finishTurn(b,1),'체크메이트')
- b.a[17]=b.a[9];b.a[9]=null;assert.equal(C.finishTurn(b,1),'패배') // Only mate counts in this challenge.
+ b.a[17]=b.a[9];b.a[9]=null;assert.equal(C.finishTurn(b,1),'무승부');assert.equal(b.draw,'stalemate') // Only mate wins here, so a stalemate replays the round.
  const stale=board({0:'k',18:'K',17:'Q',7:'p'});assert.equal(C.finishTurn(stale,1),'스테일메이트 승리')
  b.modes=[];assert.equal(C.finishTurn(b,1),'전멸 승리')
  const n=board({4:'K',60:'k',12:'R',48:'p'});n.streak=5
@@ -574,4 +574,35 @@ test('old archbishops, dragon knights and gift badges migrate',async()=>{
  const g=R.create();g.army[0]=u('H');g.army[1]=u('V');g.badges=['gift'];g.stock=[{type:'piece',id:'V'}]
  const d={run:g};migrate(d)
  assert.equal(g.army[0].t,'J');assert.equal(g.army[1].t,'f');assert.deepEqual(g.badges,['lazy']);assert.equal(g.stock[0].id,'f')
+})
+test('only-checkmate mode replays the round instead of losing when the enemy cannot move',()=>{
+ const stalemate=modes=>{
+  const g=R.create({seed:7,modes});R.start(g,'standard')
+  const b=g.b;b.a.fill(null);b.badges=[];b.tiles={};b.side=1
+  b.a[0]=u('K');b.a[5]=u('Q');b.a[63]=u('K',-1);b.a[48]=u('P',-1);b.a[40]=u('P')
+  assert.ok(R.act(g,{...C.legal(b,1,5).find(m=>m.j===53)}))
+  return g
+ }
+ const g=stalemate(['mate'])
+ assert.equal(g.result,'무승부');assert.equal(g.b.draw,'stalemate');assert.ok(!R.lost(g))
+ const round=g.round;R.settle(g);assert.equal(g.phase,'select');assert.equal(g.round,round)
+ assert.equal(stalemate([]).result,'스테일메이트 승리')
+})
+test('only-checkmate mode ends repeated or capture-free matches as a replay',()=>{
+ const g=R.create({seed:7,modes:['mate']});R.start(g,'standard')
+ let b=g.b;b.a.fill(null);b.badges=[];b.tiles={};b.side=1
+ b.a[4]=u('K');b.a[1]=u('N');b.a[60]=u('K',-1);b.a[57]=u('N',-1)
+ const path=[[1,18],[57,42],[18,1],[42,57]],results=[]
+ for(let ply=0;ply<12;ply++){
+  const [i,j]=path[ply%4],s=ply%2?-1:1
+  b=C.move(b,C.legal(b,s,i).find(m=>m.j===j));results.push(C.finishTurn(b,s))
+ }
+ assert.deepEqual(results.slice(0,8),Array(8).fill(''))
+ assert.equal(results[8],'무승부');assert.equal(b.draw,'repeat')
+ const q=C.fork(b);q.seen={};q.side=1;q.count=q.a.filter(Boolean).length;q.quiet=99
+ const n=C.move(q,C.legal(q,1,1).find(m=>m.j===18));assert.equal(C.finishTurn(n,1),'무승부');assert.equal(n.draw,'quiet')
+ const normal=R.create({seed:7});R.start(normal,'standard')
+ let c=normal.b;c.a.fill(null);c.badges=[];c.tiles={};c.side=1;c.goal=99
+ c.a[4]=u('K');c.a[1]=u('N');c.a[60]=u('K',-1);c.a[57]=u('N',-1)
+ for(let ply=0;ply<12;ply++){const [i,j]=path[ply%4],s=ply%2?-1:1;c=C.move(c,C.legal(c,s,i).find(m=>m.j===j));assert.equal(C.finishTurn(c,s),'')}
 })
