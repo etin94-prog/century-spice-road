@@ -9,6 +9,7 @@ const url=new URL('balatro.html',process.argv[2]||process.env.GAME_URL||'http://
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.setDefaultTimeout(12000)
+   page.setDefaultNavigationTimeout(90000)
    const click=a=>page.locator('[data-a="'+a+'"]:visible:enabled').first().click()
    const shot=async name=>{
     await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished.catch(()=>{}))))

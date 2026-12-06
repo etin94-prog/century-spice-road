@@ -32,6 +32,8 @@ Board Game Table의 **카드 로그라이크 → 발라트로**에서 시작하�
 
 ## 검증
 
+Codex와 Gemini의 독립 검수에는 [원작 대조 지시문](docs/balatro-audit-ko.md)을 사용한다. `node tools/balatro-audit.mjs`로 로컬 테스트, 화면 모음과 두 검수 양식을 만든다. `--engine-only`는 Chrome 없이 실행한다. 작성한 두 결과를 `--compare Codex.json Gemini.json`으로 대조한다. 자동 테스트 성공만으로 원작과의 일치를 판정하지 않는다.
+
 - `node --test qa/balatro*.mjs`로 규칙과 난수 회귀 검사를 실행한다. `node qa/balatro-guided.cjs 사이트주소`는 첫 런, 터치 재정렬, 정산, 첫 상점 구매, 여제 사용과 이어하기를 실제 화면에서 확인한다.
 
 - `node --test qa/balatro.mjs`로 족보, 점수, 저장 복구, 구매, 보스, 승리와 무한 모드 전환을 확인한다. 전체 조커 순회는 실행 오류와 비정상 점수를 잡는 검사이며 모든 조합의 원작 일치 여부를 검증하지 않는다.

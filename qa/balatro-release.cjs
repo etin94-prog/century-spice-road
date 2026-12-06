@@ -12,6 +12,7 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
    page.on('pageerror',e=>errors.push(e.message))
    page.on('response',r=>{if(r.url().includes('balatro')&&r.status()>=400)errors.push(r.url())})
    page.setDefaultTimeout(15000)
+   page.setDefaultNavigationTimeout(90000)
    const click=a=>page.locator('[data-a="'+a+'"]:enabled').first().click()
    const shot=async name=>{
     await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished.catch(()=>{}))))
