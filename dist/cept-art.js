@@ -79,6 +79,11 @@ function creatureMiniature(card){
   if((typeof NewWorld!=='undefined'||saturnFigure) && card.kind==='creature'){
     return voyageMiniature(key,saturnFigure);
   }
+  // A figure drawn for this edition's own card comes first (cept-edition-figures.js).
+  if(card.kind==='creature'&&typeof CepterEditionFigures!=='undefined'){
+    const own=CepterEditionFigures[Cepter.edition]?.has(key)?Cepter.edition:CepterEditionFigures.shared.has(key)&&!beginsPrint()?'shared':null;
+    if(own)return {key,src:'art/cept-figures/'+own+'/'+encodeURIComponent(key)+'.webp',source:'edition'};
+  }
   if(redrawnCreatures.has(key))return {key,src:'art/cept-standing-'+key+'-sd.webp',source:'redrawn'};
   // Every catalogued creature has a miniature of its own; a file that fails to load falls back to a drawn figure.
   if(Object.hasOwn(practiceMiniatures,key))return {key,src:'art/cept-standing-'+practiceMiniatures[key]+'.webp',source:'practice'};
@@ -225,20 +230,29 @@ function beginsCardFrame(ctx,card,{name,type,stats,colors:[,tone]},painting,mini
     ctx.drawImage(painting,x+(w-pw)/2,y+(h-ph)/2,pw,ph);
   }else{ctx.fillStyle='#d8c8a4';ctx.fillRect(x,y,w,h);CepterCardPaint.paint(ctx,card,cardArtKey(card),x,y,w,h,miniature);}
   ctx.restore();
+  // The element reads at a glance, even at hand size: a band of its ink across the top, a frame of it round the
+  // picture and the card's edge, a tint under the name, and a seal with the element's letter. Begins' own inks
+  // are brighter than the shared card colours so fire, water, earth and wind never blur together.
+  const category=card.kind==='creature'?(card.catalog?.category||['fire','water','earth','air'][card.element]||'neutral'):card.kind;
+  const ink2={fire:'#c2412d',water:'#2468b0',earth:'#4d8a2e',air:'#8250b8',neutral:'#6e6a62',dual:'#a0527a',item:'#9a6a2a',spell:'#2f3f8f'}[category]||tone;
+  const letter={fire:'화',water:'수',earth:'지',air:'풍',neutral:'무',dual:'복',item:'도',spell:'주'}[category]||'무';
+  ctx.fillStyle=ink2;ctx.globalAlpha=.92;ctx.fillRect(0,0,320,40);ctx.globalAlpha=.16;ctx.fillRect(14,y+h+8,292,104);ctx.globalAlpha=1;
+  ctx.strokeStyle=ink2;ctx.lineWidth=10;ctx.strokeRect(5,5,310,390);
+  ctx.lineWidth=7;ctx.strokeRect(x-4,y-4,w+8,h+8);
   ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
-  ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.strokeRect(x-5,y-5,w+10,h+10);ctx.strokeRect(9,9,302,382);ctx.globalAlpha=1;
-  // The element seal: a small diamond in the element's colour over the picture's top edge.
-  ctx.fillStyle=tone;ctx.strokeStyle=ink;ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(160,y-17);ctx.lineTo(177,y);ctx.lineTo(160,y+17);ctx.lineTo(143,y);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.textBaseline='middle';
+  ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.strokeRect(x-8,y-8,w+16,h+16);ctx.strokeRect(11,11,298,378);ctx.globalAlpha=1;
+  ctx.fillStyle=ink2;ctx.strokeStyle='#f6ecd2';ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(160,y-24);ctx.lineTo(184,y);ctx.lineTo(160,y+24);ctx.lineTo(136,y);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.strokeStyle=ink;ctx.lineWidth=1.5;ctx.stroke();
+  ctx.textBaseline='middle';ctx.textAlign='center';ctx.font='900 21px "Noto Serif KR",serif';ctx.fillStyle='#fffaf0';ctx.fillText(letter,160,y+1);
   const text=(label,at,line,size,width,color,align='center',weight=700)=>{
     ctx.textAlign=align;ctx.font=weight+' '+size+'px "Noto Serif KR",serif';
     while(ctx.measureText(label).width>width&&size>13){size--;ctx.font=weight+' '+size+'px "Noto Serif KR",serif';}
     ctx.fillStyle=color;ctx.fillText(label,at,line,width);
   };
-  text(type,30,24,18,110,faded,'left',600);
+  text(type,30,21,18,110,'#fffaf0','left',700);
   const rarity=card.catalog?.rarity;
-  if(rarity)text(rarity,290,24,18,40,faded,'right',600);
+  if(rarity)text(rarity,290,21,18,40,'#fffaf0','right',700);
   text(name,160,y+h+30,27,w-10,ink);
   ctx.globalAlpha=.5;ctx.fillStyle=ink;ctx.fillRect(70,y+h+50,180,1);ctx.globalAlpha=1;
   text(stats||type,160,350,21,w,ink,'center',600);
