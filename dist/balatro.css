@@ -336,3 +336,14 @@ body #walletDialog [hidden]{display:none!important}
  .field:has(.coach) .play{--cw:min(9vw,14vh)}
  .field:has(.coach) .play .stage:has(>.hint){min-height:5vh}
 }
+
+/* Landscape phones: keep secondary buttons thumb-sized and the side panel reachable on very short screens */
+@media(max-height:570px) and (orientation:landscape){
+ .stage .last,.title header button,.title header a{min-height:44px}
+ .title header a,.title header button{font-size:12px}
+}
+@media(max-height:380px) and (orientation:landscape){
+ .table{height:100dvh}
+ aside{max-height:calc(100dvh - 10px);overflow-y:auto;overscroll-behavior:contain}
+ .objective .chip{display:none}.round progress{height:5px}
+}
