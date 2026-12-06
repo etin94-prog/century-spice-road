@@ -8,6 +8,8 @@ const PitRoom=(()=>{
  ]
  const atlas=new Image(),cabinet=new Image()
  atlas.src='cloverpit-atlas.webp';cabinet.src='cloverpit-cabinet.webp'
+ const lift=[['lift','승강기',0,-18,1.8,.4]]
+ let savedPose
  const pos={x:0,z:-.35,yaw:0,pitch:0},keys=new Set()
  let overlay,canvas,gl,frame,last,forward=0,side=0,target,callback,info,drag,stick,dirty=true
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -26,7 +28,7 @@ const PitRoom=(()=>{
    void main(){
     vec3 q=p-eye;float c=cos(angle.x),s=sin(angle.x),b=cos(angle.y),a=sin(angle.y);
     float x=c*q.x+s*q.z,z=s*q.x-c*q.z,y=b*q.y-a*z,d=b*z+a*q.y;
-    gl_Position=vec4(1.35*x/aspect,1.35*y,1.006*d-.081,d);
+    gl_Position=vec4(1.35*x/aspect,1.35*y,1.001*d-.081,d);
          world=p;t=uv;vec3 l=vec3(.39,.36,.32);
     l+=vec3(.8,1.,.58)/(1.+.21*dot(p-vec3(0.,2.8,-2.),p-vec3(0.,2.8,-2.)));
     l+=vec3(1.4,.38,.08)/(1.+dot(p-vec3(2.7,2.,0.),p-vec3(2.7,2.,0.)));
@@ -49,7 +51,7 @@ const PitRoom=(()=>{
    if(batches.has(id))return batches.get(id)
    const c=document.createElement('canvas');c.width=c.height=256
    const g=c.getContext('2d'),colors={wall:'#625447',steel:'#524c40',rust:'#854c2e',black:'#221e18',red:'#ad291b',gold:'#d89035',floor:'#1b1410',lamp:'#f9ffa3',ivory:'#cabf89',green:'#87ec6e'}
-   const label=id.startsWith('@'),lit=label||id==='lamp'||id==='green'
+   const label=id.startsWith('@'),lit=label||id==='beacon'||id==='lamp'||id==='green'
    g.fillStyle=colors[id]||'#0c190e';g.fillRect(0,0,256,256)
    let seed=2026
    const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -60,6 +62,12 @@ const PitRoom=(()=>{
     }
     g.strokeStyle='#130e09';g.lineWidth=4;g.strokeRect(0,0,256,256)
     for(const x of [10,246])for(const y of [10,246]){g.fillStyle='#171412';g.fillRect(x-4,y-4,8,9);g.fillStyle='#90806b';g.fillRect(x-3,y-3,6,2)}
+   }
+   if(id==='beacon'){g.fillStyle='#ffb445';g.fillRect(0,0,256,256)}
+   if(id==='concrete'){
+    g.fillStyle='#a99e8c';g.fillRect(0,0,256,256)
+    for(let n=0;n<4500;n++){g.fillStyle=n%2?'#17130618':'#fff2ca14';g.fillRect(rnd()*256,rnd()*256,2+rnd()*6,1+rnd()*15)}
+    g.strokeStyle='#473f36';g.strokeRect(0,0,256,256)
    }
    if(id==='floor')for(let i=0;i<256;i+=32){
     g.fillStyle='#87260d';g.fillRect(i+4,0,3,256);g.fillStyle='#4e4438';g.fillRect(i,0,6,256);g.fillRect(0,i,256,7)
@@ -108,6 +116,50 @@ const PitRoom=(()=>{
    q([b,u,f],[b,u,n],[b,l,n],[b,l,f],.83);q([a,u,n],[a,u,f],[a,l,f],[a,l,n],.81)
    q([a,u,n],[b,u,n],[b,u,f],[a,u,f],1.15);q([a,l,f],[b,l,f],[b,l,n],[a,l,n],.52)
   }
+  if(info.bridge){
+   // Narrow maintenance bridge over a shaft, with tiers of occupied cells.
+   box(0,-.14,-8.4,2.4,.27,20.8,'steel',9)
+   for(let z=1;z>=-17;z--){
+    box(0,.006,z,2.32,.01,.95,'floor')
+    for(const side of [-1,1]){
+     box(side*1.16,.55,z,.055,1.1,.055,'gold')
+     for(const y of [.49,1.08])box(side*1.16,y,z,.065,.055,1.04,'gold')
+     if(z%3===0)box(side*1.12,.12,z,.08,.04,.14,'beacon')
+    }
+   }
+   for(const side of [-1,1])for(let k=0;k<6;k++){
+    const z=2-k*4.4
+    box(side*4.8,0,z,1.5,48,1.1,'concrete',7)
+    box(side*4.8,4,z,1.64,.32,1.27,'steel')
+    for(let level=-3;level<=2;level++){
+     const y=level*4
+     box(side*7,y,z-2.2,3,3.25,3.3,'wall')
+     box(side*5.46,y,z-2.2,.1,2.65,2.76,'black')
+     box(side*5.39,y+.83,z-2.2,.04,.18,1.32,(k+level)%3?'beacon':'red')
+     for(let i=-3;i<=3;i++)box(side*5.33,y,z-2.2+i*.4,.07,2.7,.06,'steel')
+    }
+   }
+   box(0,1.6,1.95,3.1,3.6,.15,'wall')
+   box(0,1.4,-18.55,3.8,3.6,.15,'steel')
+   box(0,-.15,-17,3.8,.28,3.2,'steel')
+   box(0,3.15,-17,3.8,.18,3.2,'steel')
+   box(0,3.03,-17,1.4,.05,.44,'lamp')
+   for(const i of [-1,1]){
+    box(i*1.85,1.55,-17,.15,3.1,3.1,'steel')
+    box(i*1.56,1.55,-15.45,.52,3.1,.14,'concrete')
+    box(i*1.25,1.55,-15.35,.04,3.1,.05,'beacon')
+   }
+   if(info.white){
+    box(0,1.53,-18.39,.52,1.07,.12,'black')
+    box(0,1.83,-18.31,.38,.22,.06,'@1 F')
+    box(0,1.46,-18.29,.24,.24,.08,'@▲')
+   }else{
+    box(0,.97,-18,1.44,1.94,.61,'black')
+    box(0,1.29,-17.68,1.44,1.44,.02,'cabinet')
+    box(0,1.34,-17.66,1.08,.52,.02,'@6   6   6')
+    box(.82,1.27,-17.7,.04,.6,.04,'ivory');box(.82,1.59,-17.7,.18,.18,.18,'red')
+   }
+  }else{
   box(0,-.06,0,6.9,.12,6.9,'floor',7);box(0,3.45,0,6.9,.1,6.9,'black',5)
   for(const i of [-1,1]){
    box(0,1.7,i*3.45,6.9,3.4,.1,'wall',4);box(i*3.45,1.7,0,.1,3.4,6.9,'wall',4)
@@ -181,6 +233,7 @@ const PitRoom=(()=>{
   box(2.93,1.84,.1,.06,.25,.67,'@EXIT');box(2.9,1,.57,.13,.15,.14,'gold')
   box(2.93,2.6,.1,.14,.11,.36,info.door?'green':'red')
   box(2.54,1,2.92,1,2,.75,'rust');box(2.54,1.54,2.51,.83,.55,.08,'@수집 기록|DATABASE')
+  }
   for(const m of batches.values()){
    m.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(m.v),gl.STATIC_DRAW)
   }
@@ -203,19 +256,28 @@ const PitRoom=(()=>{
   }
  }
  function free(x,z){
+  if(info.bridge)return z<1.52&&z>(info.white?-17.76:-17.21)&&Math.abs(x)<(z< -15.9?1.45:.94)
   return Math.abs(x)<3.04&&Math.abs(z)<3.04&&!stations.some(([,,a,b,w,d])=>Math.abs(x-a)<w/2+.34&&Math.abs(z-b)<d/2+.34)
  }
  function reset(){keys.clear();forward=side=0;stick=drag=null}
  function close(){
+  if(savedPose){Object.assign(pos,savedPose);savedPose=null}
   cancelAnimationFrame(frame);reset();overlay?.close();overlay?.remove();overlay=null
   gl?.getExtension('WEBGL_lose_context')?.loseContext();gl=null
  }
  function select(id){close();callback(id)}
  function open(data,cb){
   if(overlay)return
+  const targets=data.bridge?lift:stations
+  if(data.bridge){savedPose={...pos};Object.assign(pos,{x:0,z:1,yaw:0,pitch:-.04})}
   info=data;callback=cb;target=null;dirty=true
   overlay=document.createElement('dialog');overlay.className='cell3d';overlay.setAttribute('aria-label','감방 탐색')
   overlay.innerHTML='<canvas aria-label="드래그로 둘러보기"></canvas><div class="roomhud">감방 07　·　기한 '+data.day+'<button data-room="seat">기계에 앉기</button></div><span class="cross">+</span><div class="stick" aria-label="이동 패드"><i></i></div><button class="interact" disabled>시설에 다가가세요</button><small class="hint">WASD 이동 · 드래그 / 방향키 시점 · E 사용</small><div class="quick">'+stations.map(([id,t])=>'<button data-room="'+id+'">'+t+'</button>').join('')+'</div>'
+  if(data.bridge){
+   overlay.setAttribute('aria-label','승강기로 가는 통로')
+   overlay.querySelector('.roomhud').innerHTML='승강기까지 건너세요<button data-room="lift">이동 건너뛰기</button>'
+   overlay.querySelector('.quick').innerHTML='<button data-room="back">철문으로 돌아가기</button>'
+  }
   document.body.append(overlay);overlay.showModal();canvas=overlay.querySelector('canvas')
   const pad=overlay.querySelector('.stick'),use=overlay.querySelector('.interact'),hint=overlay.querySelector('.hint')
   overlay.oncancel=e=>{e.preventDefault();close()}
@@ -236,7 +298,7 @@ const PitRoom=(()=>{
    // Project the facility centres using the same camera as the vertex shader.
    const rect=canvas.getBoundingClientRect(),c=Math.cos(pos.yaw),sn=Math.sin(pos.yaw),b=Math.cos(pos.pitch),a=Math.sin(pos.pitch)
    let best=Infinity,chosen
-   for(const [id,,x,z,w,d] of stations){
+   for(const [id,,x,z,w,d] of targets){
     const dx=x-pos.x,dz=z-pos.z,h=({toilet:.65,drawer:.7,surgery:1.05}[id]||1.48)-1.52
     const depth=sn*dx-c*dz,dist=b*depth+a*h
     if(dist<.2||dist>3.8)continue
@@ -273,11 +335,11 @@ const PitRoom=(()=>{
    }
    if(dirty){
     paint();dirty=false;target=null;let best=0,name=''
-    for(const [id,t,x,z] of stations){
+    for(const [id,t,x,z] of targets){
      const dx=x-pos.x,dz=z-pos.z,d=Math.hypot(dx,dz),aim=(dx*Math.sin(pos.yaw)-dz*Math.cos(pos.yaw))/d
      if(d<2.7&&aim>.78&&aim/d>best){best=aim/d;target=id;name=t}
     }
-    use.disabled=!target;use.textContent=target?name+' 사용 [E]':'시설에 다가가세요'
+    use.disabled=!target;use.textContent=target?name+' 사용 [E]':data.bridge?'승강기까지 '+Math.ceil(pos.z+18)+' m':'시설에 다가가세요'
    }
    frame=requestAnimationFrame(loop)
   }

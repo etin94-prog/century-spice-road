@@ -140,7 +140,7 @@
       (!scene&&['loop','dawn'].includes(s.end)?'<div class="bridge" aria-hidden="true"><i></i><i></i></div>':'')+
       (sky?'<div class="credits">지상층<br>♣<br>통화 종료<br>감방 07 · 기록 종료</div>':lift?(s.end==='loop'?'<div class="miniCab"></div>':'<div class="panel">1 F</div>'):'')+
       '<div class="subtitle"><small>기록 '+(scene+1)+' / '+a.length+(s.end==='dawn'?' · 벽의 숫자 '+s.meta.wall:'')+'</small><p>'+a[scene]+'</p></div></div>'+
-      btn('scene',title,last?0:scene+1,false,lift?'liftButton':'wide')+
+      btn(!scene&&['loop','dawn'].includes(s.end)?'bridge':'scene',title,last?0:scene+1,false,lift?'liftButton':'wide')+
       (last?'<blockquote>'+D.endings[s.end][1]+'</blockquote>':'')
   }
   function collection(){
@@ -285,6 +285,13 @@
     let {a,k}=b.dataset
     if(!dialog.open)focusBack='[data-a="'+a+'"][data-k="'+k+'"]'
     if(a==='peek'||a==='backCRT'){root.querySelector('.purchase')?.classList.toggle('hiddenCRT',a==='peek');return}
+    if(a==='bridge'){
+      tone(55,.8,'sawtooth')
+      PitRoom.open({bridge:true,white:s.end==='dawn'},id=>{
+        if(id==='lift'){s.scene=scene=1;save();tone(570,.3);show('end')}
+      })
+      return
+    }
     if(a==='scene'){s.scene=scene=Number(k);save();tone(92,.45);if(scene===1){tone(48,.9,'sawtooth');tone(570,.22,'sine',.43)}if(scene===2)tone(s.end==='dawn'?784:49,1.4,'sine',.2);return show('end')}
     if(a==='room')return explore()
     if(a==='catalog'){catalogFilter=k;return show('collection')}
