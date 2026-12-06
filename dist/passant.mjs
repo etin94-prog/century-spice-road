@@ -9,6 +9,8 @@ const root=document.querySelector('#game'),modal=document.querySelector('#modal'
 const account=connectPassant({notify:updateAccount})
 let data={run:null,best:0,wins:0,clears:0,sound:true,lines:false,threats:false,palette:'classic',curses:true,extras:false}
 Object.assign(data,structuredClone(account.data))
+// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
+globalThis.AccountGameReset={title:'Passant',reset:()=>!!account.reset?.({run:null,best:0,wins:0,clears:0,sound:data.sound,lines:data.lines,threats:data.threats,palette:data.palette,curses:data.curses,extras:data.extras})}
 migrate(data)
 let snapshot=JSON.stringify(data)
 document.body.insertAdjacentHTML('afterbegin',defs)

@@ -21,6 +21,8 @@ if(location.protocol!=='file:'&&typeof Wallet!=='undefined'){
  showSaveStatus()
 }
 try{Object.assign(p,account?account.data:JSON.parse(localStorage.getItem(key)||'{}'))}catch{failed=true}
+// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
+globalThis.AccountGameReset={title:'로그 화투',reset:()=>!!account?.reset({...profile(),...Object.fromEntries(['haptic','punch','volume','tone','speed','labels'].map(n=>[n,p[n]]))})}
 let r=p.run,home=!r,tab='족보',floor=p.floor,guide=p.guide,modal='',busy=false,selected=[],timer,drag,ignore=false
 const save=()=>{const before=p.awards.length;syncProgress(p);if(p.awards.length>before)toast('업적 · '+achievements[p.awards.at(-1)]);try{if(account)account.save(p);else localStorage.setItem(key,JSON.stringify(p))}catch{failed=true}}
 const btn=(a,t,cl='',off=false)=>`<button data-a="${a}" class="${cl}" ${off?'disabled':''}>${t}</button>`

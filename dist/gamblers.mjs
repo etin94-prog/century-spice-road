@@ -12,6 +12,8 @@ const web=location.protocol!=='file:'
 const cloud=web?(await import('./dng-save.mjs')).openSave(showAccount):null
 let offlinePlay=false
 let m=load()
+// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
+globalThis.AccountGameReset={title:'Dungeons & Degenerate Gamblers',reset:()=>!!cloud?.reset({...profile(),sound:m.sound})}
 function load(){
  try{const v=cloud?structuredClone(cloud.data):JSON.parse(localStorage.getItem(key));if(v?.version===1)return upgradeProfile(v)}catch{warn('저장 기록을 읽지 못했습니다.')}
  return profile()

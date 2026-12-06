@@ -11,6 +11,8 @@ const app=document.querySelector('main'),modal=document.querySelector('dialog'),
 const key='landlord-run-v1',defaults={max:1,wins:0,best:0,fast:false,mute:false,seen:[],run:null}
 const storage=location.protocol==='file:'?null:(await import('./landlord-save.mjs')).openSave({notify:syncNotice})
 let data={...defaults},bad=false
+// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
+globalThis.AccountGameReset={title:'집주인이 너무해',reset:()=>!!storage?.reset({...defaults,fast:data.fast,mute:data.mute})}
 try{Object.assign(data,storage?structuredClone(storage.data):JSON.parse(localStorage.getItem(key))||{})}catch{bad=true}
 if(data.run){const r=data.run;for(let i=r.items.filter(k=>k==='luckySeven').length;i<r.sevens;i++)r.items.push('luckySeven')}
 let g=data.run,home=true,busy=false,floor=data.max,tab='symbol',audio,timer
