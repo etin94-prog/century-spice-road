@@ -95,7 +95,7 @@ test('challenge-only items unlock in sequence and rotate without moving queue',(
  assert.ok(C.lootPool(g).includes('glass'));B.fight(g);assert.equal(g.b.hand[0].id,'aqua')
  g.items=['bleach','clock','skin'];g.b.foe=[u('bull'),null,null,null];const q=structuredClone(g.b.q)
  B.item(g,0);assert.deepEqual(g.b.foe[0].s,[]);B.item(g,0);assert.equal(g.b.foe[1].id,'bull');assert.deepEqual(g.b.q,q)
- B.item(g,0,1);assert.equal(g.b.hand.at(-1).id,'pelt')
+ B.item(g,0,1);assert.equal(g.b.hand.at(-1).id,'hide')
 })
 test('morsel and sacrifice counter affect the summoned card',()=>{
  const g=setup();g.b.me[0]=u('meal');g.b.me[1]=u('sq');g.b.hand=[u('hart')]

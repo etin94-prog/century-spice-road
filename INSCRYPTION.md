@@ -2,7 +2,7 @@
 
 카드 로그라이크 탭에서 **인스크립션**을 연다. 한 사람이 한국어로 플레이하는 비공식 재현판이다. 원작과 동일한 모든 장면과 규칙을 구현한 버전은 아니다.
 
-**[최신 규칙 대조와 해골 폭풍 검증](docs/ins-parity.md) · [원작 상세 대조표](docs/ins-comparison.md) · [전체 카드, 인장, 도구 목록](docs/ins-catalog.md)**
+**[해골 폭풍 승률과 첫 지역 재검증](docs/ins-storm-audit.md) · [이전 규칙 대조](docs/ins-parity.md) · [원작 상세 대조표](docs/ins-comparison.md) · [전체 카드, 인장, 도구 목록](docs/ins-catalog.md)**
 
 게임 상단의 **도감**에서 카드 이름이나 인장으로 검색할 수 있다. 시작 화면의 **케이시 도전**은 별도로 저장한다. 이전 버전에서 이미 받은 카드의 강화와 수치는 유지한다.
 
@@ -41,7 +41,7 @@
 
 ## 검증과 다음 비교 기준
 
-- `node --test qa/ins.mjs qa/ins-effects.mjs qa/ins-parity.mjs qa/ins-fidelity.mjs`로 비용, 공격 순서, 보스 전환, 저장 후 재개 등을 확인한다.
+- `node --test qa/ins.mjs qa/ins-effects.mjs qa/ins-parity.mjs qa/ins-fidelity.mjs qa/ins-storm-rules.mjs`로 비용, 공격 순서, 보스 전환, 저장 후 재개 등을 확인한다.
 - `node qa/ins-run.mjs 42 --mod`로 레쉬 경로를, `--mod --royal`로 로열 경로를 검사한다. 250점 승리 경로는 `node qa/ins-storm.mjs verify`와 `node qa/ins-storm-browser.cjs`로 재현한다. 무작위 1,000판씩의 측정 방법은 최신 규칙 대조표에 있다. 목록은 `node tools/ins-catalog.mjs`로 다시 생성한다.
 - `node qa/ins-run.mjs 42`는 선택 가능한 행동으로 새 여정부터 종막까지 진행한다. 시드 1, 2, 3, 9, 42, 99에서 모두 필름 획득과 종막 도달을 확인했다. 이는 이 구현의 완주 가능성을 확인하는 검사다. 원작의 같은 시드와 결과를 대조한 검사는 아니다.
 - Playwright와 Chrome이 있는 환경에서 `node qa/ins-browser.cjs`로 메뉴 순서, 모바일 폭, 배치와 턴 도중 복구를 검사한다. 기본 주소는 127.0.0.1의 8198번 포트다. INS_URL로 바꾸거나 INS_FILES=1로 dist 파일을 직접 제공할 수 있다.

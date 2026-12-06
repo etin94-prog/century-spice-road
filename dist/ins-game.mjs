@@ -13,7 +13,7 @@ export function trading(g){
  return t===2?e.rares:t===1?(e.wolves??=e.options.map(x=>infuse(g,clone(x)))):e.options
 }
 function infuse(g,c){
- const s=pick(g,randomMarks.filter(x=>!c.s.includes(x)))
+ const s=pick(g,(g.mod?[...randomMarks,'stone']:randomMarks).filter(x=>!c.s.includes(x)))
  if(s){add(c,s);c.infused=true;c.extra=[...(c.extra||[]),s]}
  return c
 }
@@ -23,7 +23,7 @@ export function totems(g){
 export function passed(g,o,a){
  const total=f=>a.reduce((n,c)=>n+f(c),0)
  switch(o){
- case '힘':case '강력':return total(c=>c.p)>=(o==='힘'?4:12)
+ case '힘':case '강력':return total(c=>c.p+(g.mod&&c.s.includes('swarm')?a.filter(x=>x.s.includes('swarm')).length:g.mod&&c.s.includes('hand')?a.length:0))>=(o==='힘'?4:12)
  case '체력':return total(c=>c.h)>=6
  case '인장':return total(c=>marks(c).length)>=3
  case '피':case '헌혈':return total(c=>/^b\d/.test(c.cost)?+c.cost.slice(1):0)>=4
@@ -94,24 +94,60 @@ export function buySkin(g){
  if(!g.mod||g.boughtSkin||g.event?.kind!=='shop'||g.items.length>=capacity(g)||g.money<7)return false
  g.money-=7;g.boughtSkin=true;g.items.push('skin');return true
 }
+// Relative frequencies are estimates. Draw distinct symbols within a row.
+function rewards(g,used){
+ const tickets={pick:4,cost:3,tribe:3,trial:3,shop:2,trade:2,prospect:1}
+ const row=[],n=2+rand(g,2)
+ while(row.length<n){
+  const k=pick(g,Object.keys(tickets).filter(x=>!used.has(x)&&!row.includes(x)).flatMap(x=>Array(tickets[x]).fill(x)))
+  row.push(k)
+  if(['shop','trade','prospect'].includes(k))used.add(k)
+ }
+ return row
+}
+// Walk a monotone path across the adjacency matrix. Every node has a
+// predecessor and successor, and paths can split or merge without crossing.
+function links(g,m,n){
+ const edges=Array.from({length:m},()=>[])
+ let i=0,j=0
+ for(;;){
+  edges[i].push(j)
+  if(i===m-1&&j===n-1)return edges
+  if(i===m-1)j++
+  else if(j===n-1)i++
+  else {const step=rand(g,4);if(step!==0)i++;if(step!==1)j++}
+ }
+}
 function map(g){
  g.screen='map';g.step=0;g.path=[]
  delete g.nodes
+ delete g.edges
  if(g.mod&&g.zone===3){g.rows=[['trade'],['bag','altar','wood'],['boss']];return}
  if(g.zone===3){g.rows=[['trade','pick'],['bless'],['bless'],['boss']];return}
  const utility=g.mod?(g.zone===0?list('bag wood fire altar'):[...supplies,'paint']):supplies
- g.rows=[['pick'],sample(g,utility,2),['fight'],[pick(g,['cost','tribe']),'pick','trial'],sample(g,utility,2),['fight','elite'],['shop',pick(g,['pick','prospect']),'trade'],sample(g,utility,2),['fight','elite'],g.mod?sample(g,utility,2):['trade','fire'],['boss']]
+ if(!g.mod)g.rows=[['pick'],sample(g,utility,2),['fight'],[pick(g,['cost','tribe']),'pick','trial'],sample(g,utility,2),['fight','elite'],['shop',pick(g,['pick','prospect']),'trade'],sample(g,utility,2),['fight','elite'],['trade','fire'],['boss']]
+ if(g.mod){
+  const used=new Set(),rest=()=>sample(g,utility,1+rand(g,3)),battle=()=>rand(g,3)?shuffle(g,['fight','elite']):['fight']
+  g.rows=[g.zone?rewards(g,used):['trade'],rest(),['fight'],rewards(g,used),rest(),battle(),rewards(g,used),rest(),battle(),rest(),['boss']]
+  g.edges=g.rows.slice(1).map((row,r)=>links(g,g.rows[r].length,row.length))
+ }
  g.nodes=planNodes(g,shuffle)
+}
+export function connected(g,r,i,j){
+ if(g.edges?.[r])return !!g.edges[r][i]?.includes(j)
+ const a=g.rows[r],b=g.rows[r+1]
+ return a.length===1||b.length===1||Math.abs((i+.5)/a.length-(j+.5)/b.length)<=.51
 }
 export function accessible(g,i){
  const prev=g.rows[g.step-1],row=g.rows[g.step]
  if(!row||!(i in row))return false
- return !prev||prev.length===1||row.length===1||Math.abs((i+.5)/row.length-(g.path.at(-1)+.5)/prev.length)<=.51
+ return !prev||connected(g,g.step-1,g.path.at(-1),i)
 }
 function advance(g){g.step++;g.screen='map';delete g.event}
 function offer(g,a,kind='pick'){g.event={kind,options:a};g.screen='event'}
 const pool=g=>[...beasts.map(card),...(g.mod?available(g,modBeasts).map(card):g.meta.dead)]
 const eligible=c=>!pelts.includes(c.id)
+const variable=c=>c.s.some(s=>['swarm','hand','bell','mirror','bonePower','sacrifices'].includes(s))
 export function visit(g,i){
  if(g.screen!=='map'||!accessible(g,i))return
  const kind=g.rows[g.step][i]
@@ -125,14 +161,17 @@ export function visit(g,i){
  switch(kind){
  case 'pick':e.options=sample(g,pool(g));break
  case 'tribe':e.options=sample(g,tribes);break
- case 'prospect':e.options=shuffle(g,[card('gold'),infuse(g,card(pick(g,['ant','mantis','roach','hive']))),infuse(g,card(pick(g,['worm','queen','maggot'])))]);break
+ case 'prospect':{
+  const reward=rand(g,3)?infuse(g,pick(g,pool(g).filter(c=>belongs(c,'곤충')))):card('gold')
+  e.options=[reward,reward,reward];break
+ }
  case 'cost':e.options=sample(g,list('b1 b2 b3 n'));break
  case 'bag':
   if(g.items.length>=capacity(g)){g.deck.push(card('rat'));g.note='배낭이 가득 차 배낭쥐를 얻었다.';advance(g)}
   else e.options=sample(g,tools(g))
   break
  case 'merge':if(!candidates(g).length&&g.deck.length){offer(g,sample(g,g.deck).map(x=>clone(x)));g.note='같은 카드가 없다. 한 장을 골라 복제한다.'}break
- case 'fire':e.stat=rand(g,2)?'p':'h';break
+ case 'fire':e.stat=rand(g,2)&&g.deck.some(c=>eligible(c)&&!variable(c)&&!c.s.includes('fixed'))?'p':'h';break
  case 'wood':{
   g.heads??=[];g.bases??=[]
   const heads=tribes.filter(t=>!g.heads.includes(t)),bases=randomMarks.filter(s=>!g.bases.includes(s))
@@ -142,7 +181,9 @@ export function visit(g,i){
   break
  }
  case 'shop':g.deck.push(card('hide'));break
- case 'trade':e.options=sample(g,pool(g),8);e.wolves=sample(g,pool(g),8).map(x=>infuse(g,clone(x)));e.rares=sample(g,rares(g).map(card),4);break
+ case 'trade':
+  if(tradeTier(g)<0){g.money+=5;g.note='교환할 가죽이 없어 상인이 금니 5개를 주었다.';advance(g);break}
+  e.options=sample(g,pool(g),8);e.wolves=sample(g,pool(g),8).map(x=>infuse(g,clone(x)));e.rares=sample(g,rares(g).map(card),4);break
  case 'trial':case 'bless':e.options=kind==='trial'?sample(g,['힘','체력','인장','피','뼈','혈족']):g.step===1?sample(g,['강력','헌혈','희귀','가죽','질주','잠수']):[...sample(g,['강력','헌혈','희귀','가죽','질주','잠수'],2),'반지'];break
  }
 }
@@ -150,7 +191,7 @@ export function candidates(g){
  const e=g.event
  return g.deck.flatMap((c,i)=>{
   if(!eligible(c)&&e.kind!=='merge')return []
-  if(e.kind==='fire'&&c.s.includes('fixed'))return []
+  if(e.kind==='fire'&&(c.s.includes('fixed')||e.stat==='p'&&variable(c)))return []
   if(e.kind==='altar'&&(e.source===undefined?(!marks(c).length||c.infused):i===e.source||c.infused))return []
   if(e.kind==='merge'&&!g.deck.some((d,j)=>i!==j&&c.id===d.id))return []
   return [i]
@@ -236,7 +277,7 @@ export function choose(g,i){
   const a=sample(g,d),ok=passed(g,o,a)
   g.note=a.map(x=>x.name).join(' · ')+(ok?' — 통과':' — 실패')
   if(ok&&e.kind==='bless'){offer(g,sample(g,['draw','eye','goat','bone','forest'].filter(x=>!g.boons?.includes(x))),'boon');return}
-  if(ok){offer(g,sample(g,pool(g)).map(x=>infuse(g,clone(x))));return}
+  if(ok){offer(g,sample(g,pool(g)).map(x=>g.mod?infuse(g,infuse(g,x)):infuse(g,x)));return}
   break
  }
  case 'boon':if(!o)return;(g.boons??=[]).push(o);break
@@ -244,7 +285,8 @@ export function choose(g,i){
  }
  advance(g)
 }
-export function leave(g){if(!['pick','rare','cost','boon'].includes(g.event.kind))advance(g)}
+export const canLeave=g=>!['pick','rare','cost','boon','tribe','prospect','trial'].includes(g.event.kind)
+export function leave(g){if(canLeave(g))advance(g)}
 export function redraw(g){
  if(g.clover&&['pick','cost','tribe'].includes(g.event.kind)&&!g.event.redrawn){
   g.event.options=sample(g,g.event.kind==='cost'?list('b1 b2 b3 n'):g.event.kind==='tribe'?tribes:pool(g));g.event.redrawn=true

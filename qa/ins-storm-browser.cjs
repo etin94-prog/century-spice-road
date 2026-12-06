@@ -8,8 +8,9 @@ const runs=JSON.parse(fs.readFileSync(path.join(__dirname,'ins-victories.json'))
 const out=path.resolve(__dirname,'../docs/ins-storm-proof')
 const file=path.resolve(__dirname,'../inscryption-local.html')
 async function main(){
- const sample=process.argv.includes('--sample')
- const data=sample?JSON.parse(fs.readFileSync(path.join(out,'random.json'))):null
+ const winsOnly=process.argv.includes('--wins')
+ const sample=winsOnly||process.argv.includes('--sample')
+ const data=sample?JSON.parse(fs.readFileSync(path.join(out,runs.at(-1).policy+'-holdout.json'))):null
  const player=sample?(await import('./ins-storm.mjs')).run:null
  const browser=await chromium.launch({channel:'chrome',headless:true})
  const page=await browser.newPage({offline:true,viewport:{width:1440,height:960}})
@@ -18,7 +19,8 @@ async function main(){
  page.setDefaultTimeout(6000)
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('board.inscryption.v1'))?.g)
  const click=a=>page.locator('[data-a="'+a+'"]:visible:enabled').first().click({force:true})
- const shot=name=>page.screenshot({path:path.join(out,name+'.png'),fullPage:true})
+ let capture=true
+ const shot=name=>capture&&page.screenshot({path:path.join(out,name+'.png'),fullPage:true})
  try{
   fs.mkdirSync(out,{recursive:true})
   if(!process.env.INS_REALTIME)await page.addInitScript(()=>{
@@ -43,20 +45,21 @@ async function main(){
   assert.equal(runs.length,13)
   const drawLog=[]
   if(sample){
-   const bytes=fs.readFileSync(path.join(__dirname,'ins-fixed-sample.json'))
+   const bytes=fs.readFileSync(path.join(__dirname,'ins-holdout.json'))
    assert.equal(createHash('sha256').update(bytes).digest('hex'),data.seedList)
    assert.equal(report.sha256,data.bundle)
    assert.deepEqual(data.attempts.map(a=>a.seed),JSON.parse(bytes).slice(0,data.attempts.length))
    assert.equal(data.attempts.find(x=>x.screen==='challengeWon').seed,runs.at(-1).seed)
   }
-  const schedule=sample?[...runs.slice(0,12),...data.attempts]:runs
+  const schedule=sample?[...runs.slice(0,12),...data.attempts.filter(x=>!winsOnly||x.screen==='challengeWon')]:runs
   for(const entry of schedule){
    const sampled=sample&&!entry.buttons
    const loss=sampled&&entry.screen==='challengeLost'
-   const run=sampled?player(entry.seed,await state(),data.width).trace:entry
+   const run=sampled?player(entry.seed,await state(),data.width,false,false,undefined,data.policy).trace:entry
    if(sampled)assert.equal(run.buttons.length,entry.inputs)
    if(sampled&&!loss&&entry.seed===runs.at(-1).seed)assert.deepEqual(run,runs.at(-1))
    const storm=run.level===13
+   capture=!sample||run.seed===runs.at(-1).seed
    if(!loss)console.log('starting',run.level)
    await page.evaluate(({level,flags})=>{
     for(const a of [...(level>1?['home']:[]),'challenges','noFlags',...flags.map(k=>'flag '+k)]){
@@ -65,7 +68,7 @@ async function main(){
      button.click()
     }
    },{level:run.level,flags:run.flags})
-   if(storm&&!loss)await shot('01-skulls')
+   if(storm&&!loss&&run.seed===runs.at(-1).seed)await shot('01-skulls')
    await page.evaluate(seed=>{Date.now=()=>seed},run.seed)
    await click('beginMod '+run.deck)
    const start=await state()
@@ -133,12 +136,12 @@ async function main(){
     assert.ok((await state()).profile.storm)
     await shot('06-victory')
     report.saved=(await state()).profile
-    fs.writeFileSync(path.join(out,'moves.md'),'# 해골 폭풍 · 시드 '+run.seed+' 입력 기록\n\n괄호 속 열과 카드 번호는 0부터 셉니다.\n\n'+steps.map(([n,a,s])=>n+'. '+s+' ('+a+')').join('\n')+'\n')
+    if(capture)fs.writeFileSync(path.join(out,'moves.md'),'# 해골 폭풍 · 시드 '+run.seed+' 입력 기록\n\n괄호 속 열과 카드 번호는 0부터 셉니다.\n\n'+steps.map(([n,a,s])=>n+'. '+s+' ('+a+')').join('\n')+'\n')
    }
   }
   assert.deepEqual(errors,[])
-  if(sample)fs.writeFileSync(path.join(out,'browser-sample.json'),JSON.stringify({sha256:report.sha256,seedList:data.seedList,attempts:drawLog},null,2)+'\n')
-  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n')
+  if(sample)fs.writeFileSync(path.join(out,winsOnly?'browser-wins.json':'browser-sample.json'),JSON.stringify({sha256:report.sha256,seedList:data.seedList,attempts:drawLog},null,2)+'\n')
+  else fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n')
  }catch(e){const g=await state();console.error(g?.startLevel,g?.screen,g?.step,g?.b?.stage,errors);throw e}
  finally{await browser.close()}
 }

@@ -1,0 +1,40 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url')
+;(async()=>{
+ const G=await import('../dist/rh-game.mjs'),b=await chromium.launch({channel:'chrome'})
+ try{
+ const page=await b.newPage({viewport:{width:390,height:844},offline:true,reducedMotion:'reduce'})
+ page.setDefaultTimeout(30000)
+ const errors=[]
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+ await page.goto(pathToFileURL(path.resolve(__dirname,'../roguehanafuda-local.html')).href)
+ const click=a=>page.locator('[data-a="'+a+'"]:visible').first().click()
+ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('roguehanafuda-v1')))
+ const load=async p=>{await page.evaluate(p=>localStorage.setItem('roguehanafuda-v1',JSON.stringify(p)),p);await page.reload()}
+ const stable=()=>page.waitForFunction(()=>JSON.parse(localStorage.getItem('roguehanafuda-v1')).run.phase!=='resolve')
+ await click('lesson:0');await click('trainPlay:1')
+ await click('lesson:1');await click('trainPlay:1');await click('trainPick:2');await click('train:stop')
+ await click('lesson:2');await click('trainPlay:29');await click('train:go');await click('trainPlay:45');await click('train:stop')
+ assert((await page.locator('#panel').innerText()).includes('집세 20점을 냈습니다'));assert.equal(await state(),null);await click('close')
+ const p=G.profile();p.up.rider=1;const r=G.start(p,0,66,true)
+ r.riderOptions=['seed','clean','risk'];await load(p);await click('contract:risk');await click('prize:greaterR');await click('close')
+ assert.equal((await state()).run.rider,'risk')
+ await click('play:1');await stable();await click('play:9');await stable();await click('go');await stable();await click('play:29');await stable();await click('stop')
+ await click('reward');await click('reward:skip')
+ const q=await state();q.run.gold=100;q.run.offers=[{type:'fortune',price:4},{type:'openPack',ids:['birds','grass'],price:7},{type:'pack',price:3,cards:[0,4,8]}];await load(q)
+ const idx=t=>q.run.offers.findIndex(o=>o.type===t)
+ const i=idx('fortune')
+ await click('buy:'+i);await click('fortunePick:'+i+':copy');await click('fortuneTarget:'+i+':copy:1');await click('preview:'+i+':1:2');await click('applyCopy:'+i+':1:2')
+ assert.equal((await state()).run.deck[1].n,0)
+ await click('buy:'+idx('openPack'));await click('selectPack:'+idx('openPack')+':birds');await click('buy:'+idx('pack'));await click('purchase:'+idx('pack')+':'+q.run.offers[idx('pack')].cards[0])
+ assert((await state()).awards.includes('buy'))
+ await click('next');await click('close');await click('home');await click('collection');await click('close')
+ const f=G.profile(),s=G.start(f,1,4)
+ s.hand=[{id:1,n:0},{id:5,n:4}];s.field=[{id:2,n:1}];s.stock=[{id:3,n:2},{id:22,n:21},{id:23,n:22}]
+ G.award(s,'eye');await load(f);await click('stock');await click('peek');await click('close');await click('play:1');await click('risk:1');await stable()
+ assert.equal((await state()).run.burst,1)
+ s.hand=[0,1,2,4].map(n=>({n,id:n+1}));s.field=[{id:4,n:3}];s.stock=[{id:45,n:44},{id:23,n:22}]
+ G.award(s,'shakePermit');await load(f);await click('shake');await click('arm:1');await click('bomb');await click('explode:1');await stable()
+ assert((await state()).run.shake);assert((await state()).awards.includes('sweep'))
+ assert.deepEqual(errors,[]);console.log('Offline contract, Go, shop, achievements, Omen, Bust, Shake and Bomb OK')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

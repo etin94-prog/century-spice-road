@@ -1,3 +1,6 @@
 # Preserve the tested standalone bundle and reproducible random sample.
 inscryption-local.html -text
 qa/ins-fixed-sample.json text eol=lf
+qa/ins-holdout.json text eol=lf
+qa/ins-storm.mjs text eol=lf
+qa/ins-planner.mjs text eol=lf

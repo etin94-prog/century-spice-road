@@ -86,11 +86,11 @@ test('an hourglass delays the hook, including its preview and saved target',()=>
  while(g.b.stage==='attack')B.tick(g)
  assert.equal(g.b.foe[1].id,'rock')
 })
-test('Leshy cycles masks on opponent opportunities and cannot attack with a newly stolen card',()=>{
+test('Leshy cycles masks on opponent opportunities and attacks with the stolen card',()=>{
  const g=game(1,3),b=g.b
  assert.deepEqual(Array.from({length:8},(_,i)=>{b.opponentTurns=i;return B.bossAction(g)}),['','gold','','hook','','trade','','gold'])
  b.opponentTurns=3;b.phase=2;b.me[2]=u('wolf');turn(g)
- assert.equal(b.scale,3);assert.equal(b.foe[2].id,'wolf')
+ assert.equal(b.scale,0);assert.equal(b.foe[2].id,'wolf')
  b.phase=3;b.opponentTurns=5;assert.equal(B.bossAction(g),'')
 })
 test('quills alternate through the fatal hit, cancel later strikes and never hit the replacement',()=>{

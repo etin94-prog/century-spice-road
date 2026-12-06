@@ -545,7 +545,7 @@ function onPlay(g,c,i){
 function strike(g,t,i,j){
  const b=g.b,a=b[t],e=other(t),o=b[e],c=a[i],p=power(b,t,i)
  if(!c||!p||j<0||j>=o.length)return
- const flying=has(c,'fly')||t==='me'&&b.fan
+ const flying=has(c,'fly')||t==='me'&&(b.fan===true||Array.isArray(b.fan)&&b.fan.includes(c.uid))
  if(!o[j]&&!giant(o[0])){
   const m=o.findIndex(x=>has(x,'burrow')&&(!flying||has(x,'leap')))
   if(m>=0){o[j]=o[m];o[m]=null;sentries(g,e,j);if(a[i]!==c)return}
@@ -803,6 +803,14 @@ function next(g){
   const i=b.foe.indexOf(null)
   b.starve++
   if(giant(b.foe[0])){b.foe[0].p++;log(b,'거대 카드의 공격력이 올랐다.')}
+  else if(g.act===1){
+   const occupied=b.foe.flatMap((c,j)=>c&&c.id!=='star'?[j]:[])
+   const lane=i>=0?i:pick(g,occupied.length?occupied:[0,1,2,3])
+   const c=unit(g,{...card('star'),p:b.starve,h:b.starve})
+   if(b.starve>=5)add(c,'fly')
+   if(b.starve>=9)b.scale--
+   b.foe[lane]=c
+  }
   else if(i>=0)b.foe[i]=unit(g,{...card('star'),p:b.starve,h:b.starve})
   else b.scale-=b.starve
   b.stage='play';log(b,'두 덱이 비었다. 기아 '+b.starve)
@@ -838,15 +846,31 @@ export function tick(g){
   if(old!==b.phase||b.skip){b.skip=false;next(g);return}
   if(b.royal&&b.phase<3)volley(g)
   const action=bossAction(g)
-  if(action==='hook')b.hookTarget=b.me[hookLane(b)]?.uid??null
+  if(action==='hook'){
+   if(g.zone===3)hook(g)
+   else b.hookTarget=b.me[hookLane(b)]?.uid??null
+  }
   if(action==='gold')gold(g)
   if(action==='trade')merchantMask(g)
-  grow(g,'foe');b.sideTurn='foe';b.lane=0;return
+  grow(g,'foe')
+  if(g.act===1){advanceQueue(g);b.advanced=true;stabilize(g)}
+  b.sideTurn='foe';b.lane=0;return
  }
  if(b.hookTarget!=null)hook(g,b.hookTarget)
  delete b.hookTarget
  b.opponentTurns=(b.opponentTurns??(b.turn-1))+1
  if(b.royal&&has(b.foe[0],'mutiny'))mutiny(g,b.foe[0])
+ // Older mid-attack saves still have a pending advance.
+ if(!b.advanced)advanceQueue(g)
+ delete b.advanced
+ if(g.act===2&&g.zone===2&&b.boss&&!b.takeover){
+  let line=[...b.foe,...b.me.slice().reverse()];line.unshift(line.pop())
+  b.foe=line.slice(0,4);b.me=line.slice(4).reverse()
+ }
+ next(g)
+}
+function advanceQueue(g){
+ const b=g.b
  b.q.forEach((c,i)=>{if(c&&!b.foe[i]){b.q[i]=null;enter(g,'foe',i,c)}})
  if(b.graves)b.graves=b.graves.filter(x=>{
   const i=b.q[x.i]?b.q.indexOf(null):x.i
@@ -854,11 +878,6 @@ export function tick(g){
   b.q[i]=unit(g,x.id);log(b,b.q[i].name+' 부활');return false
  })
  queue(g)
- if(g.act===2&&g.zone===2&&b.boss&&!b.takeover){
-  let line=[...b.foe,...b.me.slice().reverse()];line.unshift(line.pop())
-  b.foe=line.slice(0,4);b.me=line.slice(4).reverse()
- }
- next(g)
 }
 export function tradeBattle(g,t,i){
  const b=g.b,k=b.hand.findIndex(c=>pelts.includes(c.id))
@@ -873,7 +892,8 @@ export function item(g,k,i){
  if(id==='goo'){g.meta.goo=true;log(b,'병 속의 화가가 오두막으로 돌아갔다.')}
  if(id==='bones')b.bones+=4
  if(id==='tooth')b.scale++
- if(id==='fan'||id==='skip')b[id]=true
+ if(id==='fan')b.fan=b.me.filter(Boolean).map(c=>c.uid)
+ if(id==='skip')b.skip=true
  if(id==='bleach')for(const c of b.foe)if(c){delete c.spent;c.s=c.s.filter(s=>['fixed','swarm','hand','bell','mirror','gems','bonePower','sacrifices'].includes(s));delete c.shield}
  if(id==='clock'){
   const line=[...b.foe,...b.me.slice().reverse()]
@@ -882,7 +902,11 @@ export function item(g,k,i){
  }
  if(id==='cut'||id==='skin'||id==='hook'){
   if(!b.foe[i]||giant(b.foe[i])||id==='hook'&&b.me[i])return false
-  if(id==='cut'||id==='skin'){die(g,'foe',i);if(id==='skin')give(g,'pelt')}
+  if(id==='cut'||id==='skin'){
+   const victim=b.foe[i].id
+   if(victim==='mule')return false
+   die(g,'foe',i);if(id==='skin')give(g,victim==='wolf'?'pelt':'hide')
+  }
   else {const c=b.foe[i];b.foe[i]=null;enter(g,'me',i,c)}
  }
  if(id==='glass'&&!draw(g,'deck',true,i))return false
