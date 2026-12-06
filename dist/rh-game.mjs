@@ -27,8 +27,9 @@ export function start(p,floor=0,seed=Date.now(),guide=false){
  p.plays++;deal(r)
  return r
 }
+// Floor surcharges round to the nearest point so the 1-point move-in rent is not doubled by rounding up.
 export function rent(r,m=r.round){
- return Math.ceil((r.rider==='risk'&&m===1?2:1)*rents[Math.min(11,m-1)]*(r.floor>=8?1.8:r.floor>=4||r.floor>=3&&m%3===0?1.25:1))
+ return Math.round((r.rider==='risk'&&m===1?2:1)*rents[Math.min(11,m-1)]*(r.floor>=8?1.8:r.floor>=4||r.floor>=3&&m%3===0?1.25:1))
 }
 const normal=c=>month(c)>0
 const sort=a=>a.sort((a,b)=>a.n-b.n)
