@@ -3,8 +3,20 @@ import {figurine,relic} from './gambonanza-art.mjs'
 import {gambits,names,tiles} from './gambonanza-data.mjs'
 
 const find=(root,a)=>root.querySelector('[data-act="'+a+'"]')
+// In the turned landscape mode the body is rotated 90° clockwise, so overlays
+// placed inside it need body coordinates rather than screen coordinates.
+export function toLocal(x,y){
+ if(!document.documentElement.classList.contains('turned'))return {x,y}
+ const b=document.body.getBoundingClientRect()
+ return {x:y-b.top,y:b.right-x}
+}
+export function localRect(el){
+ const r=el.getBoundingClientRect(),a=toLocal(r.left,r.top),c=toLocal(r.right,r.bottom)
+ const left=Math.min(a.x,c.x),top=Math.min(a.y,c.y),width=Math.abs(c.x-a.x),height=Math.abs(c.y-a.y)
+ return {left,top,width,height,right:left+width,bottom:top+height,x:left,y:top}
+}
 const center=el=>{
- const r=el.getBoundingClientRect()
+ const r=localRect(el)
  return {x:r.x+r.width/2,y:r.y+r.height/2,size:Math.min(r.width,r.height)}
 }
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -130,7 +142,7 @@ export async function replay(root,events,{signal,sound,audio,win,loss,speed=1}){
  const layer=node(document.body,'fxLayer')
  const board=root.querySelector('.board')
  const cell=i=>find(root,'cell:'+i)
- let focus=board?center(board):{x:innerWidth/2,y:innerHeight/2,size:64}
+ let focus=board?center(board):{x:document.body.clientWidth/2,y:document.body.clientHeight/2,size:64}
  focus.size=66
  const count=events.filter(e=>e.kind==='gambit').length
  const tempo=speed*Math.min(2.4,1+Math.max(0,count-3)*.16)
