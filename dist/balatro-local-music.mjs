@@ -60,16 +60,19 @@ export async function savePersonalMusic(file, password) {
  track = next
 }
 
-export async function unlockPersonalMusic(password) {
+export async function preparePersonalMusicUnlock(password) {
  const candidate = track
- if (!candidate || await verifier(password, candidate.salt) !== candidate.verifier || track !== candidate) {
-  lockPersonalMusic()
-  return false
+ const matches = !!candidate && await verifier(password, candidate.salt) === candidate.verifier
+ return () => {
+  if (!matches || track !== candidate) {
+   lockPersonalMusic()
+   return false
+  }
+  localStorage.setItem(preference, candidate.id)
+  setPlaybackIssue('')
+  updatePersonalMusic(inRun, settings, true)
+  return true
  }
- localStorage.setItem(preference, candidate.id)
- setPlaybackIssue('')
- updatePersonalMusic(inRun, settings)
- return true
 }
 
 export function lockPersonalMusic() {

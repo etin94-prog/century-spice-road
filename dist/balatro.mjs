@@ -4,8 +4,8 @@ import * as P from './balatro-progress.mjs?v=p3-1'
 import * as D from './balatro-data.mjs?v=p3-1'
 import * as E from './balatro-engine.mjs?v=p3-1'
 import * as S from './balatro-score.mjs?v=p3-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=personal-music-2'
-import {musicReady,personalMusicState,personalMusicIssue,savePersonalMusic,unlockPersonalMusic,lockPersonalMusic,removePersonalMusic,updatePersonalMusic} from './balatro-local-music.mjs?v=2'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=personal-music-3'
+import {musicReady,personalMusicState,personalMusicIssue,savePersonalMusic,preparePersonalMusicUnlock,lockPersonalMusic,removePersonalMusic,updatePersonalMusic} from './balatro-local-music.mjs?v=3'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -598,6 +598,7 @@ function move(list,from,to){
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
 }
 let musicEntry, skipMusicPrompt=false, musicBusy=false, musicLoaded=false
+let musicPasswordCheck
 musicReady.then(()=>{musicLoaded=true})
 function personalMusicPanel(message=''){
  const {configured,unlocked}=personalMusicState()
@@ -611,10 +612,35 @@ function personalMusicPanel(message=''){
   btn('options','설정으로','wide'))
 }
 function askMusicPassword(){
+ musicPasswordCheck=null
  show('musicPassword','개인 BGM 암호',
   '<label>암호 <input id="musicPassword" type="password" autocomplete="off" maxlength="128"></label>'+
-  row(btn('defaultMusic','기존 BGM으로'),btn('checkMusicPassword','재생','green')))
+  row(btn('defaultMusic','기존 BGM으로'),btn('checkMusicPassword','재생','green',true)))
  $('#musicPassword').focus()
+}
+async function prepareMusicPassword(input){
+ const button=modal.querySelector('[data-a="checkMusicPassword"]')
+ const password=input.value
+ const check={input}
+ musicPasswordCheck=check
+ button.disabled=true
+ if(!password)return
+ try{
+  check.apply=await preparePersonalMusicUnlock(password)
+ }catch{
+  check.apply=()=>false
+ }
+ if(musicPasswordCheck===check&&input.isConnected)button.disabled=false
+}
+function submitMusicPassword(){
+ const check=musicPasswordCheck
+ if(!check?.apply||check.input!==$('#musicPassword'))return
+ musicPasswordCheck=null
+ let correct=false
+ try{correct=check.apply()}catch{}
+ if(!correct)lockPersonalMusic()
+ finishMusicEntry()
+ if(!correct)toast('암호를 확인하지 못해 기존 BGM으로 재생합니다.')
 }
 function finishMusicEntry(){
  const entry=musicEntry
@@ -627,7 +653,6 @@ function finishMusicEntry(){
 async function changePersonalMusic(kind){
  if(musicBusy)return
  musicBusy=true
- const panel=modal.querySelector('#personalPassword')?'personalMusic':'musicPassword'
  try{
   await musicReady
   if(kind==='savePersonalMusic'){
@@ -643,13 +668,7 @@ async function changePersonalMusic(kind){
    await removePersonalMusic()
    personalMusicPanel('개인 음원을 제거했습니다.')
   }
-  if(kind==='checkMusicPassword'){
-   const correct=await unlockPersonalMusic($('#musicPassword')?.value??'')
-   finishMusicEntry()
-   if(!correct)toast('암호가 맞지 않아 기존 BGM으로 재생합니다.')
-  }
  }catch{
-  if(panel==='musicPassword'){lockPersonalMusic();finishMusicEntry()}
   toast('개인 BGM을 처리하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.')
  }finally{musicBusy=false}
 }
@@ -673,7 +692,8 @@ function action(command,localOnly=false){
   return musicReady.then(()=>personalMusicPanel())
  }
  if(a==='retryPersonalMusic')return updatePersonalMusic(!home,opt,true)
- if(['savePersonalMusic','removePersonalMusic','checkMusicPassword'].includes(a))return changePersonalMusic(a)
+ if(a==='checkMusicPassword')return submitMusicPassword()
+ if(a==='savePersonalMusic'||a==='removePersonalMusic')return changePersonalMusic(a)
  if(a==='lockPersonalMusic'){lockPersonalMusic();return personalMusicPanel()}
  if(a==='askMusicPassword'){musicEntry=null;return askMusicPassword()}
  if(a==='defaultMusic'){lockPersonalMusic();return finishMusicEntry()}
@@ -788,6 +808,7 @@ for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEven
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
+ if(id==='musicPassword')return prepareMusicPassword(e.target)
  if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);updatePersonalMusic(!home,opt);save();return}
  if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
