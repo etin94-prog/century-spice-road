@@ -102,9 +102,6 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const drained=new Set(),before=[]
  for(const {k,j,card,idx} of fx){
   if(k==='space'&&chance('space',.25)){s.level[i]++;before.push({joker:idx,label:'우주 조커 · 레벨 +1'})}
-  if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
-  if(k==='seance'&&i===8)create('spectral','sea')
-  if(k==='vagabond'&&s.money<=4)create('tarot','vag')
   if(k==='todo'&&i===(j.todo??s.todo))s.money+=4
   if(card!==j)continue
   if(k==='obelisk')j.n=favorite?0:j.n+1
@@ -197,6 +194,10 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   }
  }
  for(const {k,j,card,idx} of fx){
+  // Main Joker effects compete for slots after played and held cards resolve.
+  if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
+  if(k==='seance'&&i===8)create('spectral','sea')
+  if(k==='vagabond'&&s.money<=4)create('tarot','vag')
   const hit=(a,b,x)=>add(jokers[card.k][0],a,b,x,0,null,idx)
   if(card.ed==='foil')hit(50)
   if(card.ed==='holo')hit(0,10)

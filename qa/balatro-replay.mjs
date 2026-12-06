@@ -206,3 +206,15 @@ test('Seeing Double and Flower Pot assign Smeared, Wild and debuffed suits indep
  four[2].spent=false
  assert.equal(score(['flower','seeing'],four).total,6*score([],four).total)
 })
+
+test('Joker creation follows scored cards, then physical order including Blueprint',()=>{
+ const run=(s,cards)=>{
+  const sources=[]
+  s.money=4
+  S.score(s,cards,[],()=>0,(_,source)=>sources.push(source))
+  return sources
+ }
+ assert.deepEqual(run(game('vagabond'),[card(2,{seal:'gold'})]),[])
+ assert.deepEqual(run(game('blueprint','seance','eight','vagabond'),[6,7,8,9,10].map(r=>card(r))),['8ba','sea','sea','vag'])
+ assert.deepEqual(run(game('seance','superposition'),[10,11,12,13,14].map(r=>card(r))),['sea','sup'])
+})
