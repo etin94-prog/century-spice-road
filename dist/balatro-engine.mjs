@@ -112,7 +112,9 @@ function draw(s,after=false,refill=false){
  const limit=b==='serpent'&&refill?s.hand.length+3:size(s)
  while(s.hand.length<limit&&s.pile.length){
   const id=s.pile.pop(),c=cards(s,[id])[0];s.hand.push(id)
-  if((s.challenge===5&&rand(s)<odds(s)/4)||(b==='house'&&!s.seen.length&&!s.thrown)||(b==='fish'&&after)||(b==='wheel'&&rand(s,'wheel')<odds(s)/7)||(b==='mark'&&picture(s,c)))s.hidden.push(id)
+  const hidden=(b==='house'&&!s.seen.length&&!s.thrown)||(b==='fish'&&after)||(b==='wheel'&&rand(s,'wheel')<odds(s)/7)||(b==='mark'&&picture(s,c))
+  // The challenge rolls separately even if the blind already hid this card.
+  if((s.challenge===5&&rand(s,'flipped_card')<.25)||hidden)s.hidden.push(id)
  }
  if(b==='cerulean'&&!s.hand.includes(s.forced))s.forced=pick(s,s.hand,'cerulean_bell')??null
  sort(s)
@@ -146,7 +148,7 @@ function do_begin(s){
    if(victim)replaceJokers(s,s.j.filter(a=>a!==victim))
   }
  }
- if(b==='amber')s.j=[...s.j.filter(j=>j.pinned),...shuffle(s,s.j.filter(j=>!j.pinned),'amber')]
+ if(b==='amber')s.j=[...s.j.filter(j=>j.pinned),...shuffle(s,s.j.filter(j=>!j.pinned),'aajk')]
  s.left=Math.max(1,(rules(s).hands??4)-amount(s,'troubadour')+(s.deck==='blue')-(s.deck==='black')+tier(s,'hand')-v(s,'down'))
  s.dis=Math.max(0,(rules(s).dis??3)+(s.deck==='red'&&!s.challenge)+tier(s,'discard')-v(s,'down2')-(s.stake>=4)+amount(s,'drunk')+3*amount(s,'andy'))
  s.removedHands=b==='needle'?s.left-1:0;s.removedDis=b==='water'?s.dis:0

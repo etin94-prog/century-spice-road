@@ -233,3 +233,16 @@ test('Certificate adds to the complete opening hand and does not disturb the dec
  assert.deepEqual(marble.pile,reference.pile)
  assert.ok('marb_fr' in marble.streams)
 })
+
+test('Wheel and X-ray Vision each consume a draw per card, only Wheel scales with Oops',()=>{
+ const s=game('oops'),ref=restore(s)
+ Object.assign(s,{challenge:5,blind:2,boss:'wheel'})
+ E.begin(s)
+ const expected=[]
+ for(let i=0;i<s.hand.length;i++){
+  const wheel=E.rand(ref,'wheel'),challenge=E.rand(ref,'flipped_card')
+  if(wheel<2/7||challenge<.25)expected.push(i)
+ }
+ assert.equal(s.hidden.length,expected.length)
+ for(const key of ['wheel','flipped_card'])assert.equal(s.streams[key],ref.streams[key])
+})
