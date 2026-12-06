@@ -1,0 +1,286 @@
+// 구슬비 공방 · 규칙과 물리.
+// 화면 없이도 돌아간다(qa/guseulbi-run.mjs). 난수는 판(run.rs)에 저장되므로
+// 같은 판에서 같은 자리에 떨어뜨리면 결과도 같다.
+import {GADGETS,RELICS} from './guseulbi-data.mjs'
+
+export const W=360,H=560,RB=7.5,RG=14,RP=3.5,STAGES=8,BASE_DROPS=5,BIN_Y=500,TOP_Y=26
+export const QUOTAS=[35,100,280,800,2000,4500,10000,22000]
+const DT=1/240,GRAVITY=1100,MAX_SPEED=950,MAX_BALLS=24,MAX_SPAWN=40,MAX_AGE=25
+
+export const SLOTS=[]
+for(let row=0;row<9;row++){
+ const n=row%2?5:6,x0=row%2?80:55
+ for(let col=0;col<n;col++)SLOTS.push({i:SLOTS.length,row,col,x:x0+col*50,y:112+row*44})
+}
+
+export const BOARDS={
+ yard:{name:'온 마당',desc:'못 50개가 빈틈없이 박힌 넓은 판. 가운데 출구가 가장 후하다.',
+  has:()=>true,bins:[1,1.2,1.5,1.2,1]},
+ hill:{name:'뒷산',desc:'위가 좁은 산 모양. 양쪽 끝 출구가 후하지만 구슬이 금세 빠진다.',
+  has:s=>Math.abs(s.x-W/2)<=35+s.row*23,bins:[1.6,1,1.2,1,1.6]},
+ glass:{name:'모래시계',desc:'허리가 잘록한 판. 구슬이 가운데로 모인다.',
+  has:s=>Math.abs(s.x-W/2)<=[200,200,200,55,30,55,200,200,200][s.row],bins:[1,1.3,1.7,1.3,1]}
+}
+const layouts={}
+// 판에 있는 칸과, 칸마다 맞닿은 칸(같은 줄 양옆과 대각선).
+export function layout(id){
+ if(layouts[id])return layouts[id]
+ const slots=SLOTS.filter(BOARDS[id].has),near={}
+ for(const a of slots)near[a.i]=slots.filter(b=>a!==b&&Math.hypot(a.x-b.x,a.y-b.y)<58).map(b=>b.i)
+ return layouts[id]={slots,near}
+}
+
+function random(o){
+ let t=o.rs=(o.rs+0x6D2B79F5)|0
+ t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61)
+ return((t^t>>>14)>>>0)/4294967296
+}
+export const has=(run,id)=>run.relics.includes(id)
+export const drops=run=>BASE_DROPS+(has(run,'pouch')?1:0)
+export const quota=run=>QUOTAS[run.stage-1]
+
+export function newRun(seed,board='yard'){
+ const run={v:1,seed,rs:seed|0,board,stage:1,drop:0,earned:0,total:0,springs:2,grid:{},relics:[],
+  phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null}
+ offerGadgets(run)
+ return run
+}
+
+function offerGadgets(run){
+ const size=has(run,'shelf')?4:3,common=Math.max(30,64-run.stage*4),epic=6+run.stage*2,offer=[]
+ while(offer.length<size){
+  const roll=random(run)*100,rare=roll<common?1:roll<100-epic?2:3
+  const pool=Object.keys(GADGETS).filter(id=>GADGETS[id].rare===rare&&!offer.includes(id))
+  if(pool.length)offer.push(pool[Math.floor(random(run)*pool.length)])
+ }
+ run.offer=offer;run.hand=null;run.phase='draft'
+}
+function offerRelics(run){
+ const pool=Object.keys(RELICS).filter(id=>!has(run,id)),offer=[]
+ while(offer.length<3&&pool.length)offer.push(pool.splice(Math.floor(random(run)*pool.length),1)[0])
+ run.offer=offer;run.phase='relic'
+}
+function nextStage(run){
+ run.stage++;run.drop=0;run.earned=0
+ if(has(run,'winder'))run.springs+=2
+ for(const cell of Object.values(run.grid))GADGETS[cell.id].stage?.(cell)
+ offerGadgets(run)
+}
+
+// 고르기 단계의 행동들. 성공하면 true.
+export function pick(run,index){
+ const id=run.offer[index]
+ if(!id)return false
+ if(run.phase==='draft'){run.hand=id;run.phase='place';return true}
+ if(run.phase!=='relic')return false
+ run.relics.push(id);nextStage(run)
+ return true
+}
+export function unpick(run){
+ if(run.phase!=='place')return false
+ run.hand=null;run.phase='draft';return true
+}
+export function reroll(run){
+ if(run.phase!=='draft'||run.springs<1)return false
+ run.springs--;offerGadgets(run);return true
+}
+export function skip(run){
+ if(run.phase!=='draft')return false
+ run.springs++;run.offer=[];run.phase='aim';return true
+}
+export function place(run,slot){
+ if(run.phase!=='place'||!layout(run.board).near[slot])return false
+ run.grid[slot]={id:run.hand,st:{}}
+ run.hand=null;run.offer=[];run.phase='aim'
+ return true
+}
+const idle=run=>run.phase==='aim'||run.phase==='draft'
+export function move(run,from,to){
+ if(!idle(run)||run.springs<1||!run.grid[from]||run.grid[to]||!layout(run.board).near[to])return false
+ run.springs--;run.grid[to]=run.grid[from];delete run.grid[from]
+ return true
+}
+export function scrap(run,slot){
+ if(!idle(run)||!run.grid[slot])return false
+ delete run.grid[slot];return true
+}
+
+// 낙하 한 번. stepDrop을 sim.done이 될 때까지 부르고 endDrop으로 정산한다.
+export function startDrop(run,x){
+ if(run.phase!=='aim')return null
+ const {slots,near}=layout(run.board),bins=BOARDS[run.board].bins
+ const sim={run,rs:run.rs,t:0,balls:[],events:[],gain:0,spawned:0,done:false,ledger:{},gs:[],bodies:[],quiet:false,
+  final:run.drop===drops(run)-1,x:Math.max(RB+2,Math.min(W-RB-2,x))}
+ const at={}
+ for(const s of slots){
+  const cell=run.grid[s.i]
+  const g=cell?{slot:s.i,row:s.row,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:cell.st,d:{hits:0,used:0}}:null
+  if(g){sim.gs.push(g);at[s.i]=g}
+  sim.bodies.push({x:s.x,y:s.y,r:g?RG:RP,g,key:s.i})
+ }
+ for(let k=1;k<bins.length;k++)for(let j=0;j<3;j++)sim.bodies.push({x:k*W/bins.length,y:BIN_Y+4+j*14,r:4,bin:true,key:'b'+k+j})
+ const tagBonus={},mult=1+(has(run,'heavy')?.5:0),finale=sim.final&&has(run,'finale')?2:1
+ for(const id of run.relics)if(RELICS[id].tag)tagBonus[RELICS[id].tag]=1.6
+ const note=e=>{if(!sim.quiet)sim.events.push(e)}
+ const E=sim.E={
+  rng:()=>random(sim),
+  gain:()=>sim.gain,
+  near:g=>near[g.slot].map(i=>at[i]).filter(Boolean),
+  emptyNear:g=>near[g.slot].filter(i=>!at[i]).length,
+  row:g=>sim.gs.filter(o=>o.row===g.row&&o!==g),
+  // raw: 배수 없이 그대로 지급(왕관의 덤처럼 이미 계산된 돈).
+  earn(g,base,b,raw){
+   let m=1
+   if(!raw){
+    m=finale
+    if(b){m*=b.mult;if(b.lens&&g&&g.id!=='lens'){m*=3;b.lens=false}}
+    if(g){
+     m*=tagBonus[g.def.tag]||1
+     if(g.def.tag==='metal')m*=2**Math.min(3,E.near(g).filter(o=>o.def.forge).length)
+    }
+   }
+   const amount=Math.max(1,Math.round(base*m)),key=g?g.id:b&&!raw?'pin':'etc'
+   sim.gain+=amount;sim.ledger[key]=(sim.ledger[key]||0)+amount
+   if(b)b.earned+=amount
+   note({k:'earn',x:g?g.x:b?b.x:W/2,y:g?g.y:b?b.y:TOP_Y,a:amount,slot:g?.slot})
+   return amount
+  },
+  spawn(x,y,vx,vy,from){
+   if(sim.balls.length>=MAX_BALLS||sim.spawned>=MAX_SPAWN)return null
+   sim.spawned++
+   const b={id:sim.spawned,x:Math.max(RB+1,Math.min(W-RB-1,x)),y,vx,vy,r:RB,mult:from?from.mult:mult,earned:0,last:{},age:0,slow:0,
+    frost:0,frostBy:null,heat:from?from.heat:0,gold:from?from.gold:0,lens:false,held:null,first:true}
+   sim.balls.push(b);note({k:'spawn',x:b.x,y:b.y})
+   return b
+  },
+  split:b=>E.spawn(b.x,b.y,-b.vx*.8-(b.vx>=0?90:-90),Math.min(b.vy,-120),b),
+  top(b){b.x=RB+10+E.rng()*(W-2*RB-20);b.y=TOP_Y;b.vx=0;b.vy=0;b.last={};note({k:'warp',x:b.x,y:b.y})},
+  hold(b,g){b.held={g,t:.8,beat:0};b.vx=b.vy=0},
+  blast(g,radius,force){
+   for(const b of sim.balls){
+    const dx=b.x-g.x,dy=b.y-g.y,d=Math.hypot(dx,dy)||1
+    if(d<radius&&!b.held){b.vx=dx/d*force;b.vy=dy/d*force-120}
+   }
+   note({k:'blast',x:g.x,y:g.y})
+  },
+  fire(g,b,depth=0){
+   if(depth>2)return
+   g.d.hits++
+   note({k:'hit',slot:g.slot,x:g.x,y:g.y,depth})
+   g.def.hit(E,g,b,depth)
+   for(const o of E.near(g))o.def.beside?.(E,o,g)
+  }
+ }
+ sim.magnets=sim.gs.filter(g=>g.def.pull)
+ sim.gravity=GRAVITY*(has(run,'feather')?.75:1)
+ sim.pin=has(run,'pins')?3:1
+ E.spawn(sim.x,TOP_Y,0,0)
+ if(has(run,'twin'))E.spawn(sim.x+(sim.x<W/2?22:-22),TOP_Y,0,0)
+ for(const g of sim.gs)g.def.start?.(E,g)
+ return sim
+}
+
+function touch(sim,b,body){
+ const E=sim.E,run=sim.run
+ if(b.frost>0){b.frost--;const by=sim.gs.find(g=>g.slot===b.frostBy);E.earn(by||null,3,b)}
+ if(body.g){
+  if(b.first){b.first=false;if(has(run,'hello'))E.earn(null,15,b,true)}
+  E.fire(body.g,b,0)
+ }else if(!body.bin){
+  E.earn(null,sim.pin,b)
+  if(!sim.quiet)sim.events.push({k:'pin',x:body.x,y:body.y})
+ }
+}
+
+export function stepDrop(sim){
+ if(sim.done)return
+ const E=sim.E,bins=BOARDS[sim.run.board].bins
+ sim.t+=DT
+ for(const g of sim.gs)g.def.tick?.(E,g,DT)
+ for(let k=sim.balls.length-1;k>=0;k--){
+  const b=sim.balls[k]
+  b.age+=DT
+  if(b.held){
+   const h=b.held,g=h.g
+   h.t-=DT;h.beat+=DT
+   b.x=g.x+Math.cos(sim.t*16)*9;b.y=g.y+Math.sin(sim.t*16)*9
+   if(h.beat>=.2){h.beat-=.2;E.earn(g,3,b)}
+   if(h.t<=0){b.held=null;b.x=g.x;b.y=g.y+RG+b.r+1;b.vx=(E.rng()-.5)*180;b.vy=140;b.last[g.slot]=sim.t+.6}
+   continue
+  }
+  for(const m of sim.magnets){
+   const dx=m.x-b.x,dy=m.y-b.y,d=Math.hypot(dx,dy)
+   if(d<92&&d>1){const f=560*(1-d/92)*DT;b.vx+=dx/d*f;b.vy+=dy/d*f}
+  }
+  b.vy+=sim.gravity*DT
+  const speed=Math.hypot(b.vx,b.vy)
+  if(speed>MAX_SPEED){b.vx*=MAX_SPEED/speed;b.vy*=MAX_SPEED/speed}
+  b.x+=b.vx*DT;b.y+=b.vy*DT
+  if(b.x<b.r||b.x>W-b.r){
+   const hard=Math.abs(b.vx)>40
+   b.x=b.x<b.r?b.r:W-b.r;b.vx=-b.vx*.6
+   if(hard){if(has(sim.run,'wall'))E.earn(null,2,b);if(!sim.quiet)sim.events.push({k:'wall',x:b.x,y:b.y})}
+  }
+  if(b.y<b.r){b.y=b.r;b.vy=Math.abs(b.vy)*.5}
+  for(const body of sim.bodies){
+   const dx=b.x-body.x,dy=b.y-body.y,rr=body.r+b.r
+   if(dx>rr||dx<-rr||dy>rr||dy<-rr)continue
+   const g=body.g
+   if(g&&g.def.solid&&!g.def.solid(g))continue
+   const d2=dx*dx+dy*dy
+   if(d2>=rr*rr)continue
+   const d=Math.sqrt(d2)||.01,nx=dx/d,ny=dy/d,vn=b.vx*nx+b.vy*ny
+   b.x=body.x+nx*rr;b.y=body.y+ny*rr
+   if(vn>=0)continue
+   const bounce=g?.62:.5
+   b.vx-=(1+bounce)*vn*nx;b.vy-=(1+bounce)*vn*ny
+   b.vx+=(E.rng()-.5)*16
+   if(vn>-24||sim.t-(b.last[body.key]??-1)<.14)continue
+   b.last[body.key]=sim.t
+   if(g?.def.kick){const out=Math.max(g.def.kick,Math.hypot(b.vx,b.vy));b.vx=nx*out;b.vy=ny*out-70}
+   if(g?.def.fling){b.vx=(b.x<W/2?1:-1)*(170+E.rng()*130);b.vy=-270}
+   touch(sim,b,body)
+   if(b.held)break
+  }
+  if(b.held)continue
+  // 멈춘 구슬은 톡 쳐 주고, 너무 오래 도는 구슬은 거둔다.
+  b.slow=Math.hypot(b.vx,b.vy)<16?b.slow+DT:0
+  if(b.slow>1){b.slow=0;b.vx=(E.rng()-.5)*260;b.vy=-170}
+  if(b.y>H+b.r||b.age>MAX_AGE){
+   sim.balls.splice(k,1)
+   if(b.y>H){
+    const bin=Math.max(0,Math.min(bins.length-1,Math.floor(b.x/(W/bins.length))))
+    const extra=Math.round(b.earned*(bins[bin]-1)*(has(sim.run,'jackpot')?2:1))
+    if(extra>0){sim.gain+=extra;sim.ledger.bin=(sim.ledger.bin||0)+extra}
+    if(!sim.quiet)sim.events.push({k:'exit',x:b.x,y:H-16,a:extra,bin})
+   }
+  }
+ }
+ if(!sim.balls.length)sim.done=true
+}
+
+export function endDrop(run,sim){
+ for(const g of sim.gs)if(g.def.end&&g.id!=='crown')g.def.end(sim.E,g)
+ for(const g of sim.gs)if(g.id==='crown')g.def.end(sim.E,g)
+ run.rs=sim.rs
+ for(const [key,amount] of Object.entries(sim.ledger))run.ledger[key]=(run.ledger[key]||0)+amount
+ run.drop++;run.earned+=sim.gain;run.total+=sim.gain;run.best=Math.max(run.best,sim.gain)
+ const result={gain:sim.gain,cleared:false,spare:0}
+ if(run.earned>=quota(run)){
+  result.cleared=true;result.spare=drops(run)-run.drop
+  run.springs+=result.spare
+  if(run.stage>=STAGES)run.phase='won'
+  else offerRelics(run)
+ }else if(run.drop>=drops(run))run.phase='over'
+ else offerGadgets(run)
+ run.last=result
+ return result
+}
+
+// 화면 없이 낙하를 끝까지 돌린다.
+export function runDrop(run,x){
+ const sim=startDrop(run,x)
+ sim.quiet=true
+ while(!sim.done)stepDrop(sim)
+ return endDrop(run,sim)
+}
