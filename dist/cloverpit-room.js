@@ -4,8 +4,10 @@ const PitRoom=(()=>{
   ['seat','슬롯머신',0,-2.85,1.65,.95],['atm','ATM',-2.15,-2.92,1,.8],
   ['phone','전화',2.18,-3.19,.55,.36],['shop','부적 상점',0,2.9,2.6,.85],
   ['drawer','서랍',-2.9,1.45,.75,1.5],['door','철문',3.18,.1,.34,1.55],
-  ['surgery','수술대',1.65,2.94,.61,.8],['journal','기록 단말기',-2.96,-.55,.7,1],['collection','수집 기록',2.54,2.92,1,.75]
+  ['surgery','수술대',1.65,2.94,.61,.8],['journal','기록 단말기',-2.96,-.55,.7,1],['toilet','변기',2.92,-1.7,.76,.62],['collection','수집 기록',2.54,2.92,1,.75]
  ]
+ const atlas=new Image(),cabinet=new Image()
+ atlas.src='cloverpit-atlas.webp';cabinet.src='cloverpit-cabinet.webp'
  const pos={x:0,z:-.35,yaw:0,pitch:0},keys=new Set()
  let overlay,canvas,gl,frame,last,forward=0,side=0,target,callback,info,drag,stick,dirty=true
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -20,19 +22,26 @@ const PitRoom=(()=>{
   }
   shader(gl.VERTEX_SHADER,`attribute vec3 p;attribute vec2 uv;attribute float shade;
    uniform vec3 eye;uniform vec2 angle;uniform float aspect;
-   varying vec2 t;varying vec3 light;
+   varying vec2 t;varying vec3 light;varying vec3 world;
    void main(){
     vec3 q=p-eye;float c=cos(angle.x),s=sin(angle.x),b=cos(angle.y),a=sin(angle.y);
     float x=c*q.x+s*q.z,z=s*q.x-c*q.z,y=b*q.y-a*z,d=b*z+a*q.y;
     gl_Position=vec4(1.35*x/aspect,1.35*y,1.006*d-.081,d);
-    t=uv;vec3 l=vec3(.39,.36,.32);
+         world=p;t=uv;vec3 l=vec3(.39,.36,.32);
     l+=vec3(.8,1.,.58)/(1.+.21*dot(p-vec3(0.,2.8,-2.),p-vec3(0.,2.8,-2.)));
     l+=vec3(1.4,.38,.08)/(1.+dot(p-vec3(2.7,2.,0.),p-vec3(2.7,2.,0.)));
     l+=vec3(.8,.48,.13)/(1.+.35*dot(p-vec3(0.,2.4,2.5),p-vec3(0.,2.4,2.5)));
     light=shade>2.?vec3(1.):l*shade;
    }`)
-  shader(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;varying vec2 t;varying vec3 light;
-    void main(){gl_FragColor=vec4(texture2D(tex,t).rgb*light,1.);}`)
+  shader(gl.FRAGMENT_SHADER,`precision mediump float;uniform sampler2D tex;varying vec2 t;varying vec3 light;varying vec3 world;uniform vec2 viewport;
+    void main(){
+     vec2 uv=gl_FragCoord.xy/viewport-.5;
+     vec3 color=texture2D(tex,t).rgb*light;
+     float vignette=1.-.95*dot(uv,uv);
+     float pool=.68+.44/(1.+.65*dot(world.xz-vec2(0.,-2.),world.xz-vec2(0.,-2.)));
+     float grate=1.-.66*exp(-2.*dot(world.xz,world.xz))*step(world.y,.09);
+     gl_FragColor=vec4(color*vignette*pool*grate,1.);
+    }`)
   gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr))
   gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);gl.clearColor(.03,.02,.015,1)
   const batches=new Map()
@@ -58,7 +67,7 @@ const PitRoom=(()=>{
    if(label){
     const lines=id.slice(1).split('|')
     g.textAlign='center';g.textBaseline='middle'
-    lines.forEach((t,i)=>{g.fillStyle=i?'#ffe184':'#a6ff78';g.font='bold '+(lines.length===1?115:70)+'px monospace';g.fillText(t,128,(i+.5)*256/lines.length,228)})
+    lines.forEach((t,i)=>{g.fillStyle=/SPIN|CLOVER PIT/.test(t)?'#ffab36':i?'#ffe184':'#a6ff78';g.font='bold '+(lines.length===1?115:70)+'px monospace';g.fillText(t,128,(i+.5)*256/lines.length,228)})
     if(id==='@'+info.reels){
      g.fillStyle='#090604';g.fillRect(0,0,256,256)
      g.strokeStyle='#ff9a31';g.lineWidth=4;g.strokeRect(3,3,250,250)
@@ -76,6 +85,20 @@ const PitRoom=(()=>{
    const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c)
    for(const v of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,v,gl.NEAREST)
+   const art={wall:[atlas,0,0,2],atmFace:[atlas,1,0,2],drawers:[atlas,0,1,2],cabinet:[cabinet,0,0,1]}[id]
+   if(art){
+    const [img,u,v,n]=art,context=gl
+    const upload=()=>{
+     if(gl!==context||!img.naturalWidth)return
+     const size=img.naturalWidth/n
+     c.width=c.height=512;g.imageSmoothingEnabled=false
+     g.drawImage(img,u*size,v*size,size,size,0,0,512,512)
+     gl.bindTexture(gl.TEXTURE_2D,texture)
+     // Browsers can deny image textures on file URLs. Keep the procedural surface there.
+     try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);dirty=true}catch(e){if(e.name!=='SecurityError')throw e}
+    }
+    if(img.complete)upload();else img.addEventListener('load',upload,{once:true})
+   }
    const m={texture,lit,v:[]};batches.set(id,m);return m
   }
   function box(x,y,z,w,h,d,id,repeat=1){
@@ -93,21 +116,53 @@ const PitRoom=(()=>{
    box(0,3.18,i*1.85,1.5,.12,.32,'black');box(0,3.1,i*1.85,1.36,.05,.22,'lamp')
   }
   // Cabinet, coin tray, reels, physical lever and illuminated red button.
-  box(0,1.12,-2.85,1.64,2.24,.85,'rust');box(0,1.64,-2.4,1.5,1.09,.1,'black')
-  box(0,2,-2.33,1.41,.24,.04,'@♣ CLOVER PIT ♣')
-  box(0,1.48,-2.33,1.37,.69,.04,'@'+info.reels)
-  box(0,.96,-2.29,1.65,.16,.38,'steel');box(-.38,1.09,-2.22,.23,.1,.19,'red')
-  box(0,.5,-2.4,.9,.28,.12,'black')
-  for(let i=0;i<6;i++)box(-.59+i*.21,.79,-2.37,.105,.035,.05,i<info.drawers?'green':'gold')
+  box(0,1.11,-2.85,1.64,2.22,.85,'black')
+  box(0,1.42,-2.39,1.64,1.64,.08,'cabinet')
+  box(0,2.07,-2.34,1.27,.13,.02,'@'+(info.spins?'SPIN!!!':'♣ CLOVER PIT ♣'))
+  box(0,1.46,-2.34,1.27,.68,.02,'@'+info.reels)
+  box(.61,.82,-2.31,.17,.12,.1,'red')
+  box(0,.52,-2.37,1.64,.12,.27,'steel')
+  box(-1.03,1.6,-2.64,.33,.47,.03,'@PAY|TABLE')
+  box(1.55,2.35,-3.24,.62,.46,.02,'@'+String(info.wall).padStart(2,'0'))
+  for(let k=0;k<30;k++){
+   const t=k/29
+   box(-2.6+5.2*t,2.94-.43*Math.sin(Math.PI*t),-3.14,.2,.036,.045,'black')
+  }
+  // A recessed grate and its rim sit below the player's feet.
+  box(0,.012,0,2.55,.02,2.55,'black')
+  for(let i=-6;i<=6;i++){
+   box(i*.2,.034,0,.036,.036,2.51,'steel')
+   box(0,.026,i*.2,2.51,.024,.032,'rust')
+  }
+  for(const i of [-1,1]){
+   box(i*1.27,.043,0,.055,.05,2.6,'rust')
+   box(0,.043,i*1.27,2.6,.05,.055,'rust')
+  }
   for(let i=0;i<7;i++)box(-.57+i*.19,.17,-2.39,.12,.07,.055,'black')
   for(let i=0;i<8;i++)box(2.18+.092*Math.cos(i*.785),1.52+.092*Math.sin(i*.785),-2.93,.03,.03,.04,'ivory')
-  box(.89,1.31,-2.58,.055,.59,.055,'ivory');box(.89,1.62,-2.58,.19,.19,.19,'red')
-  box(-2.15,1,-2.92,1,2,.8,'steel');box(-2.15,1.6,-2.49,.84,.56,.09,'@ATM|'+info.bank)
-  for(let x=0;x<3;x++)for(let y=0;y<4;y++)box(-2.27+x*.12,1.21-y*.09,-2.49,.09,.067,.08,'ivory')
-  box(-2.15,.7,-2.5,.6,.08,.04,'black')
-  box(2.18,1.53,-3.16,.55,.77,.34,'red');box(2.18,1.57,-2.97,.3,.25,.06,'@'+(info.call?'RING':'☎'))
+  box(.89,1.26,-2.29,.23,.13,.16,'steel')
+  box(.96,1.54,-2.28,.055,.59,.055,'ivory')
+  for(let i=-5;i<=5;i++){
+   const size=.21*Math.sqrt(1-i*i/31)
+   box(.96,1.87+i*.019,-2.28,size,.02,size,'red')
+  }
+  box(.93,1.92,-2.38,.04,.023,.015,'ivory')
+  box(-2.15,1,-2.92,1,2,.8,'steel')
+  box(-2.15,1.47,-2.5,1,1.1,.05,'atmFace')
+  box(-2.24,1.53,-2.46,.39,.31,.04,'@ATM|'+info.bank)
+  box(-2.15,.78,-2.48,.57,.07,.11,'black')
+  box(3.17,.82,-1.7,.34,.84,.56,'ivory')
+  box(2.88,.27,-1.7,.52,.52,.45,'ivory')
+  box(2.82,.55,-1.7,.66,.1,.57,'ivory')
+  box(2.82,.608,-1.7,.48,.02,.37,'black')
+  box(3.15,1.26,-1.7,.08,.05,.14,'gold')
+  box(3.32,1.58,-1.7,.04,.2,.4,'@WC')
+  box(2.18,1.53,-3.16,.55,.77,.34,info.white?'ivory':'red');box(2.18,1.57,-2.97,.3,.25,.06,'@'+(info.call?'RING':'☎'))
   box(1.94,1.56,-2.93,.1,.42,.09,'black');for(const y of [1.35,1.77])box(1.94,y,-2.92,.16,.13,.16,'black')
   box(1.94,1,-3,.025,.68,.025,'black');box(2.05,.67,-3,.21,.025,.025,'black')
+  // Brass uprights and a small shelf under each pair of shop windows.
+  for(const x of [-.91,0,.91])box(x,1.27,2.5,.036,1.12,.07,'gold')
+  for(const y of [.7,1.28,1.84])box(0,y,2.5,1.85,.04,.22,'rust')
   box(0,1.13,2.99,2.64,2.26,.66,'steel');box(0,2,2.63,2.4,.29,.05,'@부적 상점   /   ♣ '+info.tickets)
   for(let i=0;i<4;i++){
    const x=.41-(i%2)*.82,y=1.57-Math.floor(i/2)*.57
@@ -119,7 +174,8 @@ const PitRoom=(()=>{
   box(1.65,1.19,2.97,.58,.24,.04,'@수술대')
   box(0,.47,2.56,1,.24,.14,'black')
   box(-2.91,.64,1.45,.76,1.28,1.51,'rust')
-  for(let i=0;i<4;i++){box(-2.5,.2+i*.29,1.45,.07,.25,1.4,'steel');box(-2.43,.2+i*.29,1.45,.08,.06,.38,i<info.drawers?'gold':'black')}
+  box(-2.5,.64,1.45,.07,1.28,1.48,'drawers')
+  for(let i=0;i<4;i++)box(-2.44,1.09-i*.3,1.45,.06,.04,.12,i<info.drawers?'green':'gold')
   box(-2.96,.96,-.55,.7,1.92,1,'steel');box(-2.57,1.52,-.55,.09,.54,.85,'@기록|D-'+info.day)
   box(3.18,1.22,.1,.32,2.44,1.54,'black');box(2.99,1.21,.1,.08,2.32,1.4,'steel')
   box(2.93,1.84,.1,.06,.25,.67,'@EXIT');box(2.9,1,.57,.13,.15,.14,'gold')
@@ -135,6 +191,7 @@ const PitRoom=(()=>{
    const scale=Math.min(1,960/w,720/h)
    if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)}
    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+   gl.uniform2f(gl.getUniformLocation(pr,'viewport'),canvas.width,canvas.height)
    gl.uniform1f(gl.getUniformLocation(pr,'aspect'),w/h)
    gl.uniform2f(gl.getUniformLocation(pr,'angle'),pos.yaw,pos.pitch)
    gl.uniform3f(gl.getUniformLocation(pr,'eye'),pos.x,1.52,pos.z)
@@ -167,11 +224,28 @@ const PitRoom=(()=>{
   if(matchMedia('(pointer:coarse)').matches)hint.textContent='왼쪽 패드로 이동 · 화면을 밀어 둘러보기'
   let paint
   try{paint=build()}catch(e){hint.textContent=e.message;pad.hidden=true;return}
-  canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY]}
+  let tap
+  canvas.onpointerdown=e=>{tap=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY]}
   canvas.onpointermove=e=>{
    if(drag?.[0]!==e.pointerId)return
    pos.yaw+=(e.clientX-drag[1])*.006;pos.pitch=clamp(pos.pitch-(e.clientY-drag[2])*.005,-.98,.98)
    drag=[e.pointerId,e.clientX,e.clientY];dirty=true
+  }
+  canvas.onpointerup=e=>{
+   if(!tap||Math.hypot(e.clientX-tap[0],e.clientY-tap[1])>8)return
+   // Project the facility centres using the same camera as the vertex shader.
+   const rect=canvas.getBoundingClientRect(),c=Math.cos(pos.yaw),sn=Math.sin(pos.yaw),b=Math.cos(pos.pitch),a=Math.sin(pos.pitch)
+   let best=Infinity,chosen
+   for(const [id,,x,z,w,d] of stations){
+    const dx=x-pos.x,dz=z-pos.z,h=({toilet:.65,drawer:.7,surgery:1.05}[id]||1.48)-1.52
+    const depth=sn*dx-c*dz,dist=b*depth+a*h
+    if(dist<.2||dist>3.8)continue
+    const scale=.675*rect.height/dist
+    const u=(e.clientX-rect.left-rect.width/2)/scale-c*dx-sn*dz
+    const v=(e.clientY-rect.top-rect.height/2)/scale+b*h-a*depth
+    if(Math.abs(u)<Math.max(w,d)/2+.12&&Math.abs(v)<.75&&dist<best){chosen=id;best=dist}
+   }
+   if(chosen)select(chosen)
   }
   canvas.onlostpointercapture=()=>{drag=null}
   const move=e=>{

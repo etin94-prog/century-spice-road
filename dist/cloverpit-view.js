@@ -46,12 +46,13 @@
   const money=n=>'<span class="gold">◉ '+f(n)+'</span>'
   const countdown=()=>s.expires&&!s.end?'<aside role="alert">바닥이 열립니다 · <b data-clock></b>초　서랍에 부적을 맡기거나 열쇠로 탈출하세요.</aside>':''
   const {X,C}=E
-  X.init(s)
+  X.init(s);E.P.prepare(s)
+  D.memories.grand='과대망상 · 빚 두 배'
   let chosen=[],catalogFilter='전체'
   function explore(){
     if(busy||s.end||PitRoom.active())return
     show('')
-    PitRoom.open({faces,grid:s.grid,day:s.day,bank:f(s.bank)+' / '+f(E.debt(s)),call:s.call,tickets:s.tickets,door:s.door,drawers:s.meta.drawers,
+    PitRoom.open({faces,white:s.white,wall:s.meta.wall||0,spins:s.spins,grid:s.grid,day:s.day,bank:f(s.bank)+' / '+f(E.debt(s)),call:s.call,tickets:s.tickets,door:s.door,drawers:s.meta.drawers,
       shop:s.shop.map(k=>D.charms[k][0]+'|♣ '+X.price(s,k)),reels:[0,5,10].map(i=>s.grid.slice(i,i+5).map(v=>['●','◆','♣','Ω','◇','▣','7','6','9'][v]).join(' ')).join('|')},
       id=>{if(id!=='seat')show(id)})
   }
@@ -66,32 +67,40 @@
       <main>
       ${nav('atm','ATM · 입금','hot left')}${nav('phone',s.call?'☎ 전화 받기':'☎ 전화','hot right '+(s.call?'lit':''))}
       <article>
-        <div class="marquee"><span>♣</span> CLOVER PIT <span>♣</span></div>
+        <aside class="placard"><b>PAY TABLE</b>${D.symbols.map((t,i)=>'<div>'+icons[i]+t+'<b>'+f(E.stats(s).values[i])+'</b></div>').join('')}${nav('guide','패턴 보기')}</aside>
+
         <div class="screen">
           <div class="row"><strong>기한 ${String(s.day).padStart(2,'0')}</strong><span class="${s.left<=1?'red':''}">남은 라운드 ${s.left} / 3</span></div>
           <div class="row"><span>ATM 예금 / 납부액</span><b>${f(s.bank)} / ${f(debt)}</b></div>
           <div class="meter"><div style="width:${pct}%"></div></div>
         </div>
         <div class="strip"><span class="${s.white?'gold':'red'}">${s.white?'999':'666'}　${E.risk(s)}%</span><span>행운 +${E.stats(s).luck}</span><span>상금 ${money(s.pot)}</span></div>
+        <div class="machine">
+        <div class="marquee">${busy?'…':active?'SPIN!!!':s.receipt?'NO SPINS LEFT':'♣ CLOVER PIT ♣'}</div>
         <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+icons[busy?(i+1)%7:v]+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
+        ${!active&&!busy?'<div class="purchase"><b>'+(s.receipt?'♠　라운드 종료　♠':'스핀을 선택하세요')+'</b><div class="controls">'+(s.end?nav('end','결과 보기','primary'):
+          s.expires?nav('door','철문 확인 · 추락 임박','lever'):
+          urgent?nav('atm',ready()?'ATM에서 납부하기':'마지막 입금 · ATM 열기','primary'):
+          E.packages(s).map((p,i)=>btn('start',p.count+' SPINS<small>'+f(p.price)+' 코인</small><small>♣ 티켓 +'+p.tickets+'</small>',i)).join(''))+'</div>'+(s.receipt?btn('peek','마지막 배열 보기'):'')+'</div>':''}
+        ${active||busy?btn('spin','<span class="sr">레버 당기기</span>','',busy,'handle'):''}
+        ${s.day>=3?'<div class="disk '+(s.white?'holy':'')+'">'+(s.white?'999':[0,1,2].map(i=>i<s.refused?'<s>6</s>':'6').join(' '))+'</div>':''}
+        <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins,'',busy):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
+        ${btn('activate','<span>발동</span>','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.cap(k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}
+        </div>
+        ${s.unlock&&!busy?'<div class="unlock">♣ 해금　'+s.unlock+'</div>':''}
         <div class="readout" aria-live="polite">${busy?'회전 중…':s.msg}
         ${!s.total&&!busy?'<small>'+D.story[0]+'</small>':''}
         ${s.left===1&&!active&&!ready()?'<small class="red">마지막 라운드입니다. 납부까지 '+f(missing())+' 코인이 필요합니다.</small>':''}
         ${!busy&&s.receipt?'<small>'+s.receipt+'</small>':''}
         ${!busy&&s.hits.length?'<small>'+s.hits.slice(0,3).map(h=>D.symbols[h.id]+' '+h.name+' +'+f(h.amount)).join(' · ')+(s.hits.length>3?' 외 '+(s.hits.length-3)+'개':'')+'</small>':''}</div>
-        <div class="controls">${s.end?nav('end','결과 보기','primary'):busy?btn('spin','회전 중…','',true):active?btn('spin','레버 당기기　·　'+s.spins+'회 남음','','','lever'):
-          s.expires?nav('door','철문 확인 · 추락 임박','lever'):
-          urgent?nav('atm',ready()?'ATM에서 납부하기':'마지막 입금 · ATM 열기','primary'):
-          E.packages(s).map((p,i)=>btn('start',p.count+'회 돌리기<small>'+f(p.price)+' 코인　/　티켓 +'+p.tickets+'</small>',i,false,i===E.packages(s).length-1?'primary':'')).join('')}
-        </div>
-        <div class="rack">${btn('activate','발동','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.cap(k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}${nav('bag','장착 부적 '+s.bag.length+'/'+X.slots(s))}<div>${s.bag.map(k=>btn('open',badge(k)+'<span class="sr">'+D.charms[k][0]+'</span>','bag',false,s.usedNext.includes(k)?'lit':'')).join('')||'<small>상점에서 티켓으로 구매</small>'}</div></div>
+        <div class="rack">${nav('bag','장착 부적 '+s.bag.length+'/'+X.slots(s))}<div>${s.bag.map(k=>btn('open',badge(k)+'<span class="sr">'+D.charms[k][0]+'</span>','bag',false,s.usedNext.includes(k)?'lit':'')).join('')||'<small>상점에서 티켓으로 구매</small>'}</div></div>
       </article></main>
       <footer>${btn('room','일어서기 · 3D','','','primary')}${nav('atm','ATM',urgent?'lit':'')}${nav('shop','부적 상점')}${nav('phone','전화'+(s.call?' ●':''),s.call?'lit':'')}${nav('drawer','서랍'+(s.keys?' +'+s.keys:''))}${nav('door','철문',s.door?'lit':'')}${nav('journal','기록')}</footer>`
   }
   function item(k,shop){
     const [name,,desc,,active,tier]=D.charms[k],cap=X.cap(k),trait=C.traits[(shop?s.fx.offer:s.fx.traits)[k]]
     const detail=(tier||'기존')+(trait?' · '+trait[0]+' '+trait[1]:'')
-    return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small></div><div>'+
+    return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
       (shop?btn('buy','♣ '+X.price(s,k)+' 구매',k,!X.canBuy(s,k)):
        (active?btn('use',cap?'사용 '+X.charge(s,k)+'/'+cap:s.usedNext.includes(k)?'준비됨':s.used.includes(k)?'소진':'사용',k,!s.spins||(cap?X.charge(s,k)<cap:s.used.includes(k))||k==='possess'&&s.day<3,'primary'):'')+
        btn('sell','판매 +'+X.sale(s,k),k,!!s.spins))+'</div></section>'
@@ -102,8 +111,8 @@
     const result=Object.keys(C.recipes).find(k=>C.recipes[k].length===chosen.length&&chosen.every(j=>C.recipes[k].includes(j)))||['','','trash','bin','dump'][chosen.length]
     return ['수술대',lock()+'<p>재료 2~4개를 고르세요. 합성하면 재료가 사라집니다. 조합이 맞지 않으면 폐품으로 바뀝니다.</p>'+
       ids.map(k=>btn('choose',(chosen.includes(k)?'✓ ':'')+D.charms[k][0],k,!chosen.includes(k)&&chosen.length>=4,chosen.includes(k)?'lit':'')).join('')+
-      (result?'<blockquote>'+D.charms[result][0]+' · '+D.charms[result][2]+'</blockquote>'+btn('fuse','재료를 소모해 합성',chosen.join(','),!!s.spins||s.bag.includes(result),'primary wide'):'')+
-      '<h3>조합표</h3>'+Object.entries(C.recipes).map(([k,v])=>line(D.charms[k][0],v.map(j=>D.charms[j][0]).join(' + '))).join('')]
+      (result?'<blockquote>'+D.charms[result][0]+' · '+D.charms[result][2]+(result in X.limb?' · 필요 조각 '+fragments[X.limb[result]]:'')+'</blockquote>'+btn('fuse','재료를 소모해 합성',chosen.join(','),!!s.spins||s.bag.includes(result)||result in X.limb&&!X.limbs(s).includes(X.limb[result]),'primary wide'):'')+
+      '<h3>조합표</h3>'+Object.entries(C.recipes).map(([k,v])=>line(D.charms[k][0],v.map(j=>j==='corpse'?fragments[X.limb[k]]:D.charms[j][0]).join(' + '))).join('')]
   }
   const tapes=[
     ['입실 녹음','철망 밑에서 레버 소리가 들린다. 안내 방송은 이름을 묻지도 않고 첫 납부액을 읽는다. 문 옆에는 안쪽에서 긁은 자국이 있다.'],
@@ -122,11 +131,16 @@
     dawn:['흰 열쇠가 소리 없이 돌아간다. 뒤에서 전화가 한 번 울리고 멎는다.','승강기 안에 기계가 사라졌다. 위를 향한 단추가 하나 있다.','철망 아래로 수많은 감방이 멀어진다. 천장이 열리고 하늘이 보인다.'],
     apocalypse:['네 개의 봉인이 하나로 맞물린다.','모든 층의 전기가 끊긴다. 빚과 날짜가 사라진다.','처음 방이다. 이번에는 가져온 부적과 함께 다음 판을 시작할 수 있다.']
   }
-  let scene=0
+  let scene=s.scene||0
   function sequence(){
     const a=scenes[s.end],last=scene===a.length-1
-    return '<div class="sequence '+s.end+(last?' last':'')+'"><small>기록 '+(scene+1)+' / '+a.length+'</small><p>'+a[scene]+'</p></div>'+
-      btn('scene',last?'처음부터 보기':s.end==='dawn'&&scene===1?'상승 버튼 누르기':'계속',last?0:scene+1)+
+    const lift=scene===1&&['dawn','loop'].includes(s.end),sky=s.end==='dawn'&&last
+    const title=lift?(s.end==='dawn'?'▲　상승 버튼 누르기':'다시 레버 당기기'):last?'처음부터 보기':scene===0&&['dawn','loop'].includes(s.end)?'복도를 건넌다':'계속'
+    return '<div class="sequence ending '+s.end+(last?' last':'')+(lift?' lift':'')+'">'+
+      (!scene&&['loop','dawn'].includes(s.end)?'<div class="bridge" aria-hidden="true"><i></i><i></i></div>':'')+
+      (sky?'<div class="credits">지상층<br>♣<br>통화 종료<br>감방 07 · 기록 종료</div>':lift?(s.end==='loop'?'<div class="miniCab"></div>':'<div class="panel">1 F</div>'):'')+
+      '<div class="subtitle"><small>기록 '+(scene+1)+' / '+a.length+(s.end==='dawn'?' · 벽의 숫자 '+s.meta.wall:'')+'</small><p>'+a[scene]+'</p></div></div>'+
+      btn('scene',title,last?0:scene+1,false,lift?'liftButton':'wide')+
       (last?'<blockquote>'+D.endings[s.end][1]+'</blockquote>':'')
   }
   function collection(){
@@ -135,11 +149,23 @@
       line('발견한 부적',s.meta.seen.length+' / '+Object.keys(D.charms).length)+
       ['전체','일반','고급','희귀','전설','성령','사악','수술','조각','기존'].map(k=>btn('catalog',k,k,false,k===catalogFilter?'lit':'')).join('')+
       '<input id="search" placeholder="부적 이름이나 효과 검색" aria-label="부적 검색">'+
-      list.map(([k,v])=>'<section class="item entry">'+badge(k)+'<div>'+(s.meta.seen.includes(k)?'◆ ':'◇ ')+v[0]+' · '+(v[5]||'기존')+'<small>'+v[2]+'</small></div></section>').join('')]
+      list.map(([k,v])=>'<section class="item entry">'+badge(k)+'<div>'+(s.meta.seen.includes(k)?'◆ ':'◇ ')+v[0]+' · '+(v[5]||'기존')+'<small>'+v[2]+(v[4]&&C.items[k]?' · 충전 '+v[4]:'')+'</small><small class="'+(E.P.open(s,k)?'gold':'')+'">'+E.P.describe(s,k,v[5]||'기존')+'</small></div></section>').join('')]
   }
   const line=(a,b)=>'<p class="row"><span>'+a+'</span><strong>'+b+'</strong></p>'
   const lock=()=>s.spins?'<p class="red">진행 중인 스핀을 마치면 이용할 수 있습니다.</p>':''
   const fragments=['왼팔','오른팔','왼다리','오른다리']
+  function voice(kind){
+    if(kind==='white')return s.door?'열쇠를 다시 보세요. 손에 묻어 있던 색이 사라졌죠?':'아래에서 들리던 소리가 멎었어요. 이제 위로 가는 길을 찾아요.'
+    if(kind==='red')return s.pact?'목소리가 익숙하지? 네가 먼저 거래를 받아들였잖아.':[
+      '수화기 너머로 동전이 떨어진다. 원하는 걸 말해. 이번 한 번만 도와주지.',
+      '왜 그냥 끊었지? 기계 위에 그어 놓은 선 하나로 달라질 건 없어.',
+      '두 줄이나 그었군. 마지막 하나는 남겨 둬. 아직 내가 필요할 테니까.'
+    ][Math.min(2,s.refused)]
+    if(s.keyDay&&s.day>s.keyDay)return '수화기에서 쇠가 긁히는 소리가 난다. 열쇠 보관함을 확인하세요.'
+    if(s.parts===4&&s.keyDay)return '네 조각이 모두 맞습니다. 고지서 뒷면에 열쇠 지급일이 찍혀 있는지 확인하세요.'
+    if(s.opened)return '보관한 물건은 여기 남습니다. 다음에 꺼낼 때 모양이 좀 달라져도 놀라지 마세요.'
+    return ['잔액을 확인했습니다. 다음 납부 전에 필요한 게 있나요?','통화가 녹음됩니다. 잡음 사이로 방금 한 말이 한 박자 늦게 돌아온다.','기계가 멈춘 동안만 연결됩니다. 어느 쪽을 고르시겠어요?'][s.day%3]
+  }
   function content(p){
     switch(p){
       case 'atm':{
@@ -154,15 +180,18 @@
           btn('pay','납부하고 다음 기한으로','',!!s.spins||!ready(),'primary wide')+
           (ready()&&s.left&&!s.spins?'<h3>남은 라운드 진행</h3>'+E.packages(s).map((v,i)=>btn('start',v.count+'회 · '+f(v.price)+' 코인',i)).join(''):'')]
       }
+      case 'toilet':return ['감방 변기',lock()+'<blockquote>물탱크에 노란색과 갈색 손잡이가 달려 있다.</blockquote>'+btn('toilet','작은일','small',!!s.spins)+btn('toilet','큰일','large',!!s.spins)+'<p>'+s.msg+'</p>']
       case 'surgery':return surgery()
       case 'shop':return ['부적 상점　♣ '+s.tickets,lock()+'<p>장착 '+s.bag.length+' / '+X.slots(s)+' · 구매 즉시 장착됩니다. 기한이 바뀌면 새 상품이 들어옵니다.</p>'+'<div class="display">'+s.shop.map(k=>item(k,true)).join('')+'</div><p>다음 재입고 상품 · 무료 '+s.fx.free+'회</p>'+['혼합','원작','기존'].map(k=>btn('filter',k,k,false,s.fx.filter===k?'lit':'')).join('')+nav('surgery','수술대')+
         (s.meta.drawers===4&&!s.skull?btn('skull','두개골 장착 · ♣ 1 · 다음 기한부터 빚 +5%', '',!!s.spins||!s.tickets,'wide'):'')+
         btn('roll','재입고 · '+f(E.reroll(s))+' 코인','',!!s.spins||s.cash<E.reroll(s))+nav('bag','장착 관리')]
       case 'bag':return ['장착 부적　'+s.bag.length+' / '+X.slots(s),'<p>빨간 버튼은 준비된 부적을 함께 발동합니다. 개별 사용도 가능합니다. 충전은 라운드가 끝날 때 한 칸씩 회복됩니다.</p>'+s.bag.map(k=>item(k,false)).join('')+nav('shop','상점으로')]
       case 'phone':{
+        if(s.call&&!s.call.viewed&&!s.spins){const white=s.white;E.act(s,'pickup');save();render();if(!white&&s.white)[330,494,659].forEach((v,i)=>tone(v,.7,'sine',i*.2))}
+        if(s.spins)return ['벽걸이 전화',lock()]
         const c=s.call
-        return ['벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
-          lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+({normal:'“아직 거기 있군요. 이번에는 뭘 드릴까요?”',red:'“한 번만 더. 대가는 나중에 받지.”',white:'“내 목소리 들려? 이제 수화기를 내려놔도 돼.”'}[c.kind])+'</blockquote>'+
+        return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
+          lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+voice(c.kind)+'</blockquote>'+
           c.choices.map(k=>btn('answer',D.offers[k],k,!!s.spins||(k==='gift'&&s.bag.length>=X.slots(s)),'wide')).join('')+
           btn('phoneRoll','제안 교체 · ♣ 1','',!!s.spins||!s.tickets)+btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
       }
@@ -173,12 +202,12 @@
         s.shelves.map(k=>k==='bone'?btn('bone','조각 장착 · 빚 +5%','',!!s.spins,'primary'):btn('take',D.charms[k][0]+' 꺼내기',k,!!s.spins||s.bag.includes(k)||s.bag.length>=X.slots(s))).join('')+
         '<h3>장착 부적 맡기기</h3>'+s.bag.map(k=>btn('store',D.charms[k][0],k,!!s.spins||s.shelves.length>=s.meta.drawers||s.shelves.includes(k))).join('')+
         '<h3>해골 열쇠</h3><p>조각은 제거할 수 없고 다음 기한부터 하나당 빚이 5% 늘어납니다. 네 칸을 모두 열면 상점에서 두개골을 살 수 있습니다. 두개골은 기한마다 장착한 조각 수만큼 빈 서랍에 부적을 채웁니다.</p>'+
-        line('장착',fragments.slice(0,s.parts).concat(s.skull?['두개골']:[]).join(' · ')||'없음')+
+        line('장착',X.limbs(s).map(i=>fragments[i]).concat(s.skull?['두개골']:[]).join(' · ')||'없음')+
         (s.keyDay?line('열쇠 지급',s.keyDay+'기한 납부 후'):'')+
         (s.keyDay&&s.day>s.keyDay?btn('key',s.door?'열쇠 보유 중':(s.white?'흰':'핏빛')+' 해골 열쇠 집기 · 색상 확정','',!!s.spins||!!s.door,'primary')+nav('door','철문으로'):'')]
       case 'door':return ['철문',lock()+(s.door?'<img width="100%" src="cloverpit-hall.webp" alt="허공에 매달린 감방과 중앙 승강기를 잇는 좁은 철교">':'')+
         '<blockquote>'+ (s.door?'열쇠가 맞는다. 복도 끝 승강기까지 가면 이번 플레이가 끝난다.':'해골 모양의 구멍이 있다. 서랍 네 칸을 열고 팔다리와 두개골을 장착해야 한다.')+'</blockquote>'+
-        (s.meta.loop?'<p>벽의 메모　붉은 거래를 한 번도 받지 말고 세 번 직접 거절한 뒤 다음 기한을 맞아라. 666도 붉은 전화를 부른다.</p>'+line('거절',s.pact?'이번에는 이미 계약했다':s.refused+' / 3'):'')+
+        ('<p>벽의 메모　붉은 거래를 한 번도 받지 말고 붉은 전화 세 번을 확인하고 거절한 뒤 네 번째 붉은 전화를 받아라. 666도 붉은 전화를 부른다.</p>'+line('거절',s.pact?'이번에는 이미 계약했다':s.refused+' / 3'))+
         (s.door?btn('exit',s.door==='white'?'흰 열쇠로 지상층에 가기':'핏빛 열쇠로 나가기','',!!s.spins,'primary'):nav('drawer','서랍 조사'))+(!s.left&&s.bank+s.cash<E.debt(s)?btn('fall','탈출 포기'):btn('close','계속 플레이'))]
       case 'chapter':return ['기한 '+s.day+' · 독촉장',nav('tapes','녹음 보관함')+'<blockquote>'+story()+'</blockquote><p>'+s.msg+'</p>'+(s.keys?nav('drawer','작은 열쇠 받기'):'')+(s.keyDay&&s.day>s.keyDay&&!s.door?nav('drawer','해골 열쇠 확인'):'')+nav('phone','수화기 들기','primary')+btn('close','기계로 돌아가기')]
       case 'tapes':return ['녹음 보관함',tapes.slice(0,Math.max(s.day,s.meta.best+1)).map(([title,body],i)=>'<details><summary>0'+(i+1)+' · '+title+'</summary><blockquote>'+body+'</blockquote></details>').join('')+line('누적 입실',s.meta.runs)]
@@ -195,8 +224,9 @@
       case 'menu':return ['클로버핏 · 감방 07','<blockquote>'+story()+'</blockquote>'+btn('speed',fast?'회전 속도 · 빠름':'회전 속도 · 보통')+nav('guide','플레이 방법')+nav('collection','수집 기록')+nav('restart','새 게임')+
         '<p>이 브라우저에 자동 저장됩니다. 공개된 CloverPit 규칙을 참고한 비공식 재구성입니다. 대사, 그림, 일부 규칙과 수치는 이 버전 전용입니다.</p>']
       case 'collection':return collection()
-      case 'restart':return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v],i)=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+['','2기한 납부','5기한 납부','일반 결말','지상층 결말'][i]),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
-      case 'end':return [D.endings[s.end][0],'<div class="ending '+s.end+'"><span>'+({fall:'−∞',loop:'☎',dawn:'↑  1F',apocalypse:'∞'}[s.end])+'</span></div>'+sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+      case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
+      return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v],i)=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+['','2기한 납부','5기한 납부','일반 결말','지상층 결말','일반 결말'][i]),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
+      case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
 
@@ -219,12 +249,30 @@
     save();busy=true;render();tone(82,.24,'sawtooth')
     const step=fast||matchMedia('(prefers-reduced-motion: reduce)').matches?0:95
     const tiles=[...root.querySelectorAll('.tile')]
+    let frame=0
+    const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=icons[(i+frame+Math.floor(i/5))%7]})},70):0
     for(let x=0;x<5;x++)setTimeout(()=>{
       for(let i=x;i<15;i+=5){tiles[i].innerHTML=icons[s.grid[i]];tiles[i].classList.add('stop')}
       if(step)tone(135+22*x,.07,'square')
     },step*(x+2))
     setTimeout(()=>{
-      busy=false;render()
+      clearInterval(reel);busy=false;render()
+      if(step&&s.hits.length){
+        const board=root.querySelector('.reels')
+        s.hits.forEach((p,i)=>setTimeout(()=>{
+          for(const [j,t] of [...board.children].entries())t.classList.toggle('paying',p.cells.includes(j))
+        },Math.min(320,2600/s.hits.length)*i))
+        setTimeout(()=>board.querySelectorAll('.paying').forEach(t=>t.classList.remove('paying')),2800)
+      }
+      if(s.receipt&&step){
+        const cover=root.querySelector('.purchase')
+        cover?.classList.add('hiddenCRT')
+        setTimeout(()=>cover?.classList.remove('hiddenCRT'),1100)
+      }
+      if(s.grid.filter(i=>i>=7).length===3){
+        root.querySelector('.machine').classList.add(s.white?'blessing':'omen')
+        ;(s.white?[330,494,659]:[115,76,43]).forEach((v,i)=>tone(v,.65,s.white?'sine':'sawtooth',i*.16))
+      }
       if(s.hits.length)[392,494,587,784].forEach((v,i)=>tone(v,.22,'triangle',i*.06))
       if(s.end){tone(40,1.6,'sawtooth');show('end')}
       else root.querySelector('[data-a="spin"]')?.focus({preventScroll:true})
@@ -236,7 +284,8 @@
     if(!b||busy)return
     let {a,k}=b.dataset
     if(!dialog.open)focusBack='[data-a="'+a+'"][data-k="'+k+'"]'
-    if(a==='scene'){scene=Number(k);tone(92,.45);return show('end')}
+    if(a==='peek'||a==='backCRT'){root.querySelector('.purchase')?.classList.toggle('hiddenCRT',a==='peek');return}
+    if(a==='scene'){s.scene=scene=Number(k);save();tone(92,.45);if(scene===1){tone(48,.9,'sawtooth');tone(570,.22,'sine',.43)}if(scene===2)tone(s.end==='dawn'?784:49,1.4,'sine',.2);return show('end')}
     if(a==='room')return explore()
     if(a==='catalog'){catalogFilter=k;return show('collection')}
     if(a==='choose'){chosen=chosen.includes(k)?chosen.filter(j=>j!==k):[...chosen,k];return show('surgery')}

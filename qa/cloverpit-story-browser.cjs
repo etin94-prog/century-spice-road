@@ -28,6 +28,9 @@ const E=require('../dist/cloverpit-engine')
       await load(s);await click('open','drawer');await click('key');await click('open','door')
       await p.waitForFunction(()=>document.querySelector('dialog img')?.naturalWidth>0)
       await click('exit');assert.equal((await state()).end,white?'dawn':'loop')
+      await click('scene');await p.waitForSelector('.liftButton')
+      await click('scene');await p.reload();await p.waitForSelector('.sequence.last')
+      if(white){await p.waitForSelector('.credits');assert.equal((await state()).meta.wall,1)}
     }
     s=E.start();s.left=0;s.expires=Date.now()-1
     await load(s);await p.waitForSelector('.ending.fall')

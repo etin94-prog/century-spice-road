@@ -16,7 +16,7 @@ for(const [k,[name,price,desc,,cap,tier]] of Object.entries(C.items)){
  assert(s.cash>=0n&&Number.isFinite(s.tickets),k)
 }
 for(const [id,ids] of Object.entries(C.recipes)){
- const s=fresh();s.bag=ids.filter(k=>k!=='corpse');s.parts=1
+ const s=fresh();s.bag=ids.filter(k=>k!=='corpse');s.parts=1;s.limbs=[X.limb[id]??0]
  for(const k of ids)assert(C.items[k],k)
  act(s,'fuse',ids.join(','))
  assert(s.meta.seen.includes(id),id)

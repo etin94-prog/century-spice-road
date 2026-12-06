@@ -44,7 +44,7 @@ for(const white of [false,true]){
   for(let i=0;i<4;i++)doIt(s,'bone')
   s.tickets=1;doIt(s,'skull')
   while(s.day<9){
-    if(s.day===5)s.red=true
+    if(s.day===5||white&&s.day===7)s.red=true
     s.bank=E.debt(s);doIt(s,'pay');doIt(s,'answer','skip')
     if(s.keys)doIt(s,'drawer')
   }

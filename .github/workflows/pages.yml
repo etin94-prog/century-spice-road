@@ -25,6 +25,7 @@ jobs:
         run: |
           node qa/cloverpit.cjs
           node qa/cloverpit-expansion.cjs
+          node qa/cloverpit-progress.cjs
           node qa/cloverpit-reference.cjs
       - name: Check rules and replay 2–4 player games
         run: node qa/rules.cjs
