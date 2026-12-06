@@ -28,5 +28,11 @@ const CepterEditionFigures={
     'wyvern','yowie'
   ]),
   ps2:new Set([]),dc:new Set([]),ps1:new Set([]),'3ds':new Set([]),
-  saga:new Set([]),revolt:new Set([]),begins:new Set([])
+  saga:new Set([]),revolt:new Set([]),begins:new Set([
+    'abyssalmonarch','aeroacolyte','aerogoetia','algasphere','amabie','amazon','angostura',
+    'anubias','apsaras','aquaacolyte','aquagoetia','archbishop','archer','ares',
+    'avenger','baal','baldanders','bandit','banshee','barometz','barong',
+    'basaltidol','basilisk','battlegearalpha','battlegearbeta','beacontower','beelzebub','behemoth',
+    'berserker','bloodypudding'
+  ])
 };
