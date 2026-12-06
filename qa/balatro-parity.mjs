@@ -126,6 +126,6 @@ test('guided opening counts as ordinary play and offers Joker and Empress',()=>{
  const s=E.start('red','',0,P.profile(),0,true)
  assert.equal(s.seed,'TUTORIAL');assert.ok(P.ordinary(s))
  E.begin(s);s.level.fill(100);E.act(s,[s.hand[0]]);E.cash(s)
- assert.deepEqual(s.goods.map(a=>[a.k,E.price(s,a)]),[['joker',2],['empress',3]])
+ assert.deepEqual(s.goods.map(a=>[a.k,E.price(s,a)]),[['empress',3],['joker',2]])
  assert.equal(E.start('red','CUSTOM',0,null,0,true).tutorial,false)
 })

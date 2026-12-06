@@ -237,3 +237,23 @@ select,input{max-width:100%;margin:5px;padding:.5em;background:#1c3039}
 .on-fire .math b{box-shadow:0 -4px 8px #ffb52e,0 -9px 20px #ff5624;outline:2px solid #ffdd82}
 @keyframes heat{to{filter:brightness(1.25);box-shadow:0 -7px 9px #ffb52e,0 -14px 19px #ff5624}}
 @media(prefers-reduced-motion:no-preference){body:not(.quiet) .on-fire .math b{animation:heat .22s ease-in-out infinite alternate}}
+/* Jimbo points at the live control without covering the board. */
+.coach{position:relative;min-width:0;padding:8px 14px;background:#fff6df;border:3px solid #29383c;box-shadow:0 5px #16262a,0 0 0 2px #f7c455}
+.coach .joker{display:inline-flex;rotate:-4deg;flex:none}
+.coach>span:nth-child(2){min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.coach>span>small{display:block;color:#98521c;font-size:.78em;font-weight:900}
+.coach>div{display:flex;align-items:center;gap:7px}
+.coach .end-guide{background:#374c54}
+.teaching{outline:3px solid #ffcf4d;outline-offset:3px;box-shadow:0 0 19px #ffcf4d6b}
+.spark{position:fixed;z-index:90;width:8px;height:8px;pointer-events:none;border-radius:1px}
+.shophead h2{padding:5px 15px;background:#222c35;color:#ffe59e;border:3px dotted #ffb558;border-radius:8px;box-shadow:0 0 0 3px #aa4131;text-shadow:0 2px #a44c22}
+@media(max-width:660px),(max-height:515px){
+ .coach{padding:5px 7px;gap:7px;font-size:12px}
+ .coach>div{flex-direction:column;gap:4px;align-items:stretch}
+ .coach button{min-height:29px;padding:4px 7px;font-size:11px}
+ .coach .joker{display:inline-flex;--cw:33px}
+ .shophead h2{padding:3px 6px}
+}
+.torn-pack,.swept{position:fixed;pointer-events:none;z-index:85}
+.torn-pack{--cw:clamp(80px,15vh,145px);transform:translate(-50%,-50%);display:grid;place-items:center;padding:3px}
+.boss-call{color:#fff4d5;font-size:clamp(16px,2.2vw,31px);font-weight:900;text-shadow:0 3px #481a12}
