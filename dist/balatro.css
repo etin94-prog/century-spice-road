@@ -288,3 +288,12 @@ body #walletDialog [hidden]{display:none!important}
  .account-actions{display:flex;min-width:max-content}
  .account-panel button{min-height:38px;font-size:14px;padding:5px 8px}
 }
+
+@media(max-width:760px) and (orientation:portrait) and (max-height:720px){
+ .field:has(.screen-blind){gap:6px}
+ .field:has(.screen-blind) .strip:has(>.empty){display:none}
+ .screen-blind{gap:6px}
+ .screen-blind h2,.screen-blind .blind p{margin:0}
+ .screen-blind .blind .chip{width:3em;margin:0 auto .2em}
+ .screen-blind .blind button{min-height:44px}
+}
