@@ -33,7 +33,9 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
    await click(sum+(sum<=11&&a.table.some(c=>c.ace)?10:0)<17?'hit':'stand')
   }
   assert.equal((await state()).phase,'reward');await check();await shot('reward')
-  await click('reveal');await click('pick');assert.equal((await state()).phase,'chip');await click('pick');assert.equal((await state()).phase,'fight')
+  await click('reveal');await click('pick');assert.equal((await state()).phase,'fight')
+  const fork=await state();assert.equal(fork.options.length,2);assert.equal(fork.path[4],'chip')
+  await p.reload();await click('resume');assert.deepEqual(await state(),fork);await check()
   await click('home');await click('new');assert.equal(await p.locator('[data-a=deckPick]:enabled').count(),4)
   await click('close');await p.locator('header a').click()
   assert.ok(p.url().endsWith('#roguelike'));assert.deepEqual(errors,[])

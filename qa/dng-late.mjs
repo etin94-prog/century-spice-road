@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profile,begin,act,event,enemy,upgradeProfile,events} from '../dist/dng-world.mjs'
+import {profile,begin,act,event,enemy,upgradeProfile,events,encounterPools,floors} from '../dist/dng-world.mjs'
 import {startBattle} from '../dist/dng-battle.mjs'
 import {plain,card} from '../dist/dng-cards.mjs'
-import {latePools,lateOptions,recordTake,recordWin} from '../dist/dng-late.mjs'
+import {latePools,lateOptions,rollShop,recordTake,recordWin} from '../dist/dng-late.mjs'
 import {cups,bundles,launch,stepBall} from '../dist/dng-arcade.mjs'
 const copy=x=>JSON.parse(JSON.stringify(x))
 function run(){
@@ -154,6 +154,95 @@ test('late roster uses filmed entry and boss stats and separates Cam Bot from Up
  }
  assert.equal(enemy(g,'chief').deck.filter(c=>c.id==='rain').length,3)
  assert.equal(enemy(g,'one').deck.filter(c=>c.v===0&&c.id==='plain').length,4)
+})
+const ids=deck=>deck.map(c=>c.id==='plain'?c.s+c.face:c.id)
+test('Update has the 14 filmed cards, including numeric ones and all four threshold cards',()=>{
+ const g=run().run,foe=enemy(g,'one')
+ assert.deepEqual(ids(foe.deck),['C0','C1','S0','S1','D0','D1','H0','H1','memory','master','five','four','six','three'])
+ assert.equal(foe.deck.slice(-4).map(c=>c.s).join(''),'SCDH')
+ startBattle(g,foe)
+ assert.deepEqual(ids(g.b.enemyDeck),ids(foe.deck))
+})
+test('lab starting cards exclude generated booster contents and retain special suits on reload',()=>{
+ const m=run(),g=m.run;g.region='lab';g.depth=4
+ const programmer=enemy(g,'programmer'),monkey=enemy(g,'monkey')
+ assert.deepEqual([programmer.hp,programmer.stop,programmer.deck.length],[30,17,9])
+ assert.deepEqual([monkey.hp,monkey.stop],[99,2])
+ assert.equal(ids(monkey.deck).filter(k=>k==='victim').length,3)
+ assert.equal(ids(enemy(g,'specimen').deck).filter(k=>k==='radiation').length,5)
+ for(const [id,keys] of Object.entries({lab:['chess'],regular:['lucky','wild','scratchoff','S10'],subject:['number52','goldCard'],specimen:['print'],failed:['S7','S8','D21','box'],director:['mage','official','scratch']})){
+  for(const k of keys)assert.ok(ids(enemy(g,id).deck).includes(k),id+' '+k)
+ }
+ startBattle(g,programmer)
+ const saved=upgradeProfile(copy(m)).run.b.enemyDeck
+ assert.deepEqual(saved.filter(c=>c.id==='pi').map(c=>c.s).sort(),['C','D','H','S'])
+ assert.equal(ids(saved).filter(k=>k==='booster').length,1)
+})
+test('2.0 difficulty replacements preserve deck sizes at the Triple / Quadruple boundary',()=>{
+ const g=run().run
+ assert.ok(!ids(enemy(g,'bard').deck).includes('D10'))
+ for(const [id,removed,added] of [
+  ['floor',['SA','throw'],['throw','chess']],['rain',['CQ'],['stone']],
+  ['shark',['D2'],['number52']],['slime',['S8','S8'],['victim','thistle']]
+ ]){
+  g.level=2;const low=enemy(g,id).deck
+  g.level=3;const high=enemy(g,id).deck
+  const expected=ids(low)
+  for(const k of removed){const i=expected.indexOf(k);assert.ok(i>=0);expected.splice(i,1)}
+  assert.deepEqual(ids(high).sort(),expected.concat(added).sort())
+  if(id==='floor'){
+   assert.ok(!low.find(c=>c.id==='vaccine').foil)
+   assert.ok(high.find(c=>c.id==='vaccine').foil)
+  }
+ }
+})
+test('shop placement follows the small smoothed sample only on the two recorded floors',()=>{
+ for(const sampled of [true,false]){
+  const g={seed:761},counts=Array(9).fill(0)
+  for(let i=0;i<30000;i++)counts[rollShop(g,sampled)]++
+  const expected=sampled?[0,0,5,5,0,2,1,2,0]:[0,0,3,3,0,3,3,3,0]
+  counts.forEach((n,i)=>assert.ok(expected[i]?Math.abs(n-2000*expected[i])<350:n===0))
+ }
+})
+test('two events may appear together on the middle hard fork and declined events can return',()=>{
+ const g={region:'lab',seed:983,step:6,path:['lab','early','shop','early','charm','late','late','late','director'],visited:['regular','monkey','failed']}
+ let found=false
+ for(let i=0;i<500;i++){
+  const pair=lateOptions(g,'late')
+  if(!pair.includes('labFlip')||!pair.includes('teleport'))continue
+  const next={...g,step:7,visited:g.visited.concat('labFlip')}
+  const restored=copy(next),last=lateOptions(next,'late')
+  assert.deepEqual(last,lateOptions(restored,'late'))
+  assert.ok(!last.includes('labFlip'))
+  if(last.includes('teleport'))found=true
+ }
+ assert.ok(found)
+})
+test('all normal floors have five forks and a shop, crossing the passage preserves the remaining slots',()=>{
+ for(const [region,pool] of Object.entries(encounterPools)){
+  const m=run(),g=m.run
+  if(region==='tavern'){
+   begin(m,'H',0,981);act(m,'pick',0)
+   assert.deepEqual(m.run.path,['bar','early','early','early','chip','late','shop','late','manager'])
+   continue
+  }
+  Object.assign(g,{depth:1,phase:'route',options:[region],charms:[],picks:[]})
+  act(m,'pick',0)
+  const path=g.path
+  assert.equal(path.filter(k=>['early','late'].includes(k)).length,5)
+  assert.equal(path.filter(k=>k==='shop').length,1)
+  assert.equal(path[4],'charm')
+  assert.equal(path.at(-1),floors[region][3])
+  assert.equal(new Set([...pool.easy,...pool.hard,...pool.events]).size,pool.easy.length+pool.hard.length+pool.events.length)
+  if(['vip','casino'].includes(region)){
+   assert.equal(path[5],'passage')
+   g.step=5;event(g,'passage');act(m,'cross')
+   assert.notEqual(g.region,region);assert.equal(g.step,6)
+   assert.equal(path.at(-1),floors[g.region][3])
+   const dest=encounterPools[g.region]
+   if(g.phase==='fight')assert.ok(g.options.every(k=>dest.hard.includes(k)||dest.events.includes(k)))
+  }
+ }
 })
 test('all five physical pockets and misses are reachable without shaking',()=>{
  const seen=new Set()

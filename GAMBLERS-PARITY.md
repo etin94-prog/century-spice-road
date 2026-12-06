@@ -4,7 +4,7 @@
 
 ## 영상에서 확인할 수 있었던 내용
 
-[지정 영상](https://www.youtube.com/watch?v=9-StBErSAsY), [GothicLordUK의 2.0 플레이](https://www.youtube.com/watch?v=wRrw2YkD93g), [Byron의 2.0 플레이](https://www.youtube.com/watch?v=hqGSWQbiqLA)를 다시 찾았다. 공개 자막 요청에서 본문을 얻지 못했다. 두 신규 경로의 덱을 영상 프레임별로 확인하지 못했다.
+[지정 영상](https://www.youtube.com/watch?v=9-StBErSAsY), [GothicLordUK의 2.0 플레이](https://www.youtube.com/watch?v=wRrw2YkD93g), [Byron의 2.0 플레이](https://www.youtube.com/watch?v=hqGSWQbiqLA)를 다시 찾았다. 후속 조사에서 영어·독일어 영상의 덱 목록과 갈림길 화면을 대조했다. 확인한 카드와 추정 매수, 상점 위치 표본은 [후반 지역 대조 기록](GAMBLERS-LATE.md)에 정리했다.
 
 다른 플레이 영상의 [공개 대본](https://nlquotes.com/video/x_VNvBByJVw)에서는 [24분 7초 전리품 상자](https://www.youtube.com/watch?v=x_VNvBByJVw&t=1447s)의 99칩 비용과 [33분 36초 왕관과 닻](https://www.youtube.com/watch?v=x_VNvBByJVw&t=2016s)의 특수 그림 카드 선택을 확인했다. 이 장면을 반영해 일반 J·Q·K와 함께 특수 그림 카드도 후보에 넣었다. 이전 판본 플레이이므로 패치와 충돌하는 부분은 후속 공지를 따랐다.
 
@@ -55,7 +55,7 @@
 | 일반 보상 포일 | [1.1 공지](https://steamdb.info/patchnotes/15443050/)의 1.21% | 난수 판정 20만 회에서 1.194%, 바텐더 보상 8천 장에서 1.25% |
 | CEO 승리 | 특수 포일 보상 | 8천 장 모두 특수 포일 |
 | 세운 젓가락 | 상대 덱에서 받고 포일 제외 | 바텐더 보상 8천 장 중 포일 0장 |
-| 동전 던지기 | 절반 확률로 복제 | 2만 회 중 50.285% |
+| 동전 던지기 | 절반 확률로 복제 | 2만 회 중 50.41% |
 | 앨버트로스 | 타로가 등장한다는 효과만 확인했다. 비율은 25%로 추정했다. | 8천 장 중 25.3125% |
 | 일반 카드 비율 | 특수 전용이 아닌 기본 추첨에서 39%로 추정했다. | 바텐더 보상 8천 장 중 39.0375% |
 

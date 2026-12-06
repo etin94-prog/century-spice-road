@@ -56,7 +56,7 @@ function help(){
  <p>♥ 체력 회복　♠ 실드　♣ 추가 피해　♦ 칩 획득<br>✦ 모든 문양　○ 보너스 없음</p>
  <h3>이점과 손패</h3><p>고유 칩으로 이점(AP)을 얻습니다. 손패를 내면 이점 1과 한 턴을 씁니다. 포일은 대전 시작부터 손에 있고 이점이 들지 않습니다. 테이블의 활용 버튼은 이점 1을 쓰며 턴을 넘기지 않습니다. 카드를 눌러 효과를 확인하세요.</p>
  <p>라운드가 끝나면 잠긴 카드를 빼고 버립니다. 뽑을 카드가 없으면 버림패를 섞습니다. 소각한 카드는 다음 대전에 돌아옵니다. 영구 제거한 카드는 돌아오지 않습니다. 실드는 대전마다 초기화됩니다. 다람쥐와 병 속의 칩은 남은 이점을 다음 대전으로 넘깁니다.</p>
- <h3>진행과 저장</h3><p>부적을 고르고 블루칩으로 바텐더와 대전합니다. 첫 승리 보상을 받거나 건너뛴 뒤 고유 칩을 고릅니다. 상대 초상화를 누르면 시작 덱을, 기록에서는 최근 라운드 정산을 볼 수 있습니다. 주점의 칩은 이 모험에서만 씁니다. 행동할 때 자동 저장하며 테이블 계정으로 로그인하면 공용 동기화를 사용합니다. 다른 기기로 이동하기 전에 서버 저장 완료 표시를 확인하세요. 단축키 H 히트, S 스탠드, N 다음 라운드.</p>
+ <h3>진행과 저장</h3><p>부적을 고르고 블루칩으로 바텐더와 대전합니다. 주점 중간에 고유 칩을 고릅니다. 상대 초상화를 누르면 시작 덱을, 기록에서는 최근 라운드 정산을 볼 수 있습니다. 주점의 칩은 이 모험에서만 씁니다. 행동할 때 자동 저장하며 테이블 계정으로 로그인하면 공용 동기화를 사용합니다. 다른 기기로 이동하기 전에 서버 저장 완료 표시를 확인하세요. 단축키 H 히트, S 스탠드, N 다음 라운드.</p>
  <p class="muted">공개 규칙을 바탕으로 만든 비공식 한국어판입니다. 카드·이벤트와 난이도, 일부 상대 구성은 원작과 다릅니다.</p>`)
 }
 function chooseDeck(){
@@ -111,8 +111,8 @@ function stage(g){
  case 'mark':return page('LUCKY CHARM',charms[g.picks[0]][0],charms[g.picks[0]][1],group(g.deck.map((c,i)=>tile(c,'select',i,'지정')).join('')))
  case 'chip':return page('UNIQUE CHIP','고유 칩을 고르세요','이점(AP)을 얻는 방법이 결정됩니다. 이점은 손패와 카드 능력에 씁니다.',options((k,i)=>opt(i,chips[k][0],chipText(k,g.level),'<i class="token">◆</i>'))+btn('reroll','다시 뽑기 · 100칩','','',g.money<100))
  case 'swap':return page('UNIQUE CHIP','새 고유 칩','기존 고유 칩을 교체합니다.',options((k,i)=>opt(i,chips[k][0],chipText(k,g.level))))
- case 'charm':return page('LUCKY CHARM','행운의 부적',g.depth===1?'블루칩을 들고 시작합니다. 첫 상대를 이기면 고유 칩을 고를 수 있습니다.':'모험 내내 효과가 이어집니다.',options((k,i)=>opt(i,...charms[k],'<i class="token charm">✦</i>'))+(g.depth===1||g.swapped?'':btn('swap','고유 칩 교체 · 모험당 한 번 · 500칩','','',g.money<500)))
- case 'fight':return page('NEXT','다음 선택',g.options.some(k=>events[k])?'대전 또는 이벤트 중 하나를 고르세요.':'상대를 고르면 대전이 시작됩니다.',options((k,i)=>{if(events[k])return opt(i,events[k][0],events[k][1],'이벤트');const [name,f,h,c,t]=foes[k];return opt(i,name,'체력 '+(k==='fan'?g.hp:h)+' · '+(t+Number(g.charms.includes('salt')))+'점 스탠드 · '+c+'칩',face(f))}))
+ case 'charm':return page('LUCKY CHARM','행운의 부적',g.depth===1?'블루칩을 들고 시작합니다. 주점 중간에 고유 칩을 고를 수 있습니다.':'모험 내내 효과가 이어집니다.',options((k,i)=>opt(i,...charms[k],'<i class="token charm">✦</i>'))+(g.depth===1||g.swapped?'':btn('swap','고유 칩 교체 · 모험당 한 번 · 500칩','','',g.money<500)))
+ case 'fight':return page('NEXT','다음 선택',g.options.every(k=>events[k])?'이벤트 하나를 고르세요.':g.options.some(k=>events[k])?'대전 또는 이벤트 중 하나를 고르세요.':'상대를 고르면 대전이 시작됩니다.',options((k,i)=>{if(events[k])return opt(i,events[k][0],events[k][1],'이벤트');const [name,f,h,c,t]=foes[k];return opt(i,name,'체력 '+(k==='fan'?g.hp:h)+' · '+(t+Number(g.charms.includes('salt')))+'점 스탠드 · '+c+'칩',face(f))}))
  case 'route':return page('CHOOSE A PATH','어디로 갈까요?','다음 지역의 첫 상대와 맞붙습니다.',options((k,i)=>opt(i,floors[k][0],'첫 상대 · '+foes[floors[k][1]][0],face(foes[floors[k][1]][1]))))
  case 'event':case 'shop':return page('JACK’S TAVERN',g.phase==='shop'?'상점 거리':'잠시 쉬어 갈 곳','한 곳을 선택하세요.',options((k,i)=>opt(i,...events[k])))
  case 'reward':return page('VICTORY',g.lastFoe+' 격파 · '+chip(g.payout),esc(g.log.slice(-4,-1).join('　·　'))+'<br>덱에 넣을 한 장을 고르세요. 숨은 카드를 공개한 뒤에도 다른 카드를 고를 수 있습니다.',group(g.offers.map((c,i)=>i===3&&!g.open?btn('reveal',back+'<b>'+(g.charms.includes('bird')?esc(c.name):'숨은 카드')+' 공개 · '+revealPrice(g)+'칩</b>','','option',g.money<revealPrice(g)):tile(c,'pick',i,'덱에 추가')).join(''))+btn('skip','보상 건너뛰기'))
