@@ -22,7 +22,7 @@ function play(seed,board,smart,trace){
    const list=empty.length?empty:slots
    const s=smart?[...list].sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-250)-Math.abs(b.x-180)-Math.abs(b.y-250))[0]:list[Math.floor(r()*list.length)]
    assert(G.place(run,s.i))
-  }else if(run.phase==='relic'){
+  }else if(run.phase==='relic'||run.phase==='condition'){
    assert(G.pick(run,Math.floor(r()*run.offer.length)))
   }else{
    const before=run.total
@@ -36,6 +36,49 @@ function play(seed,board,smart,trace){
 }
 
 const games=Number(process.argv[2])||200
+
+// 일반 판의 제약과 저장 복원, 기존 판과 연습판의 분기.
+{
+ const run=G.newRun(31,'yard')
+ run.stage=2;run.earned=G.quota(run);run.phase='aim'
+ const first=G.layout('yard').slots[0]
+ run.grid[first.i]={id:'candle',st:{n:2}}
+ const before=JSON.stringify(run),sim=G.startDrop(run,first.x)
+ while(!sim.done)G.stepDrop(sim)
+ assert.equal(JSON.stringify(run),before,'정산 전에 저장 데이터를 바꿈')
+ G.endDrop(run,sim)
+ assert.equal(run.phase,'condition')
+ assert.equal(new Set(run.offer).size,2)
+ assert(G.pick(run,0))
+ const restored=JSON.parse(JSON.stringify(run))
+ assert.equal(restored.phase,'relic')
+ assert.equal(G.activeCondition(restored,2),null)
+ assert.equal(G.activeCondition(restored,3),G.CONDITIONS[restored.pendingCondition.id])
+ assert(G.pick(restored,0))
+ assert.equal(restored.stage,3)
+ assert.equal(G.activeCondition(restored,4),G.CONDITIONS[restored.condition.id])
+ assert.equal(G.activeCondition(restored,5),null)
+ const legacy=G.newRun(31,'yard')
+ delete legacy.mode;delete legacy.history
+ legacy.stage=2;legacy.earned=G.quota(legacy);legacy.phase='aim'
+ G.runDrop(legacy,180)
+ assert.equal(legacy.phase,'relic')
+ assert.equal(legacy.history.length,1)
+ const practice=G.newRun(31,'canal','practice')
+ assert(G.practicePick(practice,'twin'))
+ assert(G.practicePick(practice,'candle'))
+ assert(G.place(practice,first.i))
+ const result=G.runDrop(practice,first.x)
+ assert(result.balls>=2)
+ assert.equal(practice.phase,'aim')
+ assert(G.practicePick(practice,'twin'))
+ assert.equal(G.has(practice,'twin'),false)
+ const wheel=G.startDrop(practice,130)
+ assert.equal(wheel.bodies.filter(o=>o.direction).length,2)
+ Object.assign(wheel.balls[0],{y:211,vy:160})
+ while(!wheel.done)G.stepDrop(wheel)
+ assert(wheel.events.some(e=>e.k==='wheel'))
+}
 
 // 같은 씨앗은 같은 판.
 const a=[],b=[]
@@ -62,7 +105,7 @@ assert.deepEqual(a,b,'같은 씨앗의 결과가 다름')
 }
 
 for(const smart of [false,true])for(const board of Object.keys(G.BOARDS)){
- const reach=Array(G.STAGES+2).fill(0),income=Array(G.STAGES).fill(0),count=Array(G.STAGES).fill(0)
+ const reach=Array(G.STAGES+1).fill(0)
  for(let seed=1;seed<=games;seed++){
   const run=play(seed,board,smart)
   const cleared=run.phase==='won'?G.STAGES:run.stage-1

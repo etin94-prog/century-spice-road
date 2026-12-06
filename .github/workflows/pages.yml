@@ -86,6 +86,7 @@ jobs:
           node qa/salon-lesson.mjs
           node qa/ww-rules.mjs
           node qa/ww-sports-draw.mjs
+          node qa/guseulbi-run.mjs 25
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -98,6 +99,7 @@ jobs:
       - name: Check mobile touch and previous release rooms before publishing
         run: |
           node qa/serve.cjs &
+          node qa/guseulbi-browser.cjs
           node qa/catan-map-touch.cjs
           node qa/review-mobile.cjs
           node qa/guild-mobile.cjs
