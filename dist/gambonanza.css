@@ -421,3 +421,17 @@ dialog .catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1
 .sigBless{clip-path:polygon(40% 0,60% 0,60% 40%,100% 40%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 40%,40% 40%)}
 .sigRipple{border:3px solid currentColor;border-radius:50%}
 .signature .sigName{color:#fff1ca}
+
+/* Touch screens: keep every control at least about 44px to the finger, even
+   when the landscape layout shrinks the drawn button, and stop fixed
+   backgrounds from repainting the whole page while scrolling. */
+@media(pointer:coarse){
+ body,body[data-scene=home]{background-attachment:scroll}
+ .pinLock:after{inset:-9px}
+ .top button,.top .button,.controls button,.expansion button,.marketFoot button,.listing button:not(.offer){min-height:42px}
+ .cell,.pocket,.rack .card,.offer{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
+}
+@media(pointer:coarse) and (min-width:721px) and (max-height:560px){
+ .top{min-height:48px}.controls button{padding:4px 10px}
+ .expansion button,.marketFoot button{padding:4px 12px}
+}

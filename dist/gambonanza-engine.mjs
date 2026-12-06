@@ -793,6 +793,8 @@ function check(g){
  if(team.some(p=>moves(g,p).some(i=>!g.warning.includes(i))))return
  if(!team.length&&stock(g).some(p=>targets(g,p).length))return
  if(++g.draws>=3){end(g,'이번 스테이지에서 세 번 교착됐습니다.');return}
+ // An old save without a restore point cannot roll back; end cleanly instead of erasing the run.
+ if(!g.checkpoint){end(g,'교착됐지만 되돌릴 배치 기록이 없습니다.');return}
  const saved=g.checkpoint,draws=g.draws,progress=g.progress,seen=g.seen
  for(const key of Object.keys(g))delete g[key]
  Object.assign(g,saved,{draws,progress,seen,checkpoint:null})
