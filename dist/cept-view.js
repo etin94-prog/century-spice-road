@@ -21,7 +21,8 @@ if(C.edition==='revolt')hints.spell='주문이나 크리처 비술을 쓰거나 
 labels.shrineChoice='성소 효과 선택';hints.shrineChoice='성소에서 받을 효과를 고르세요.';
 let room=null,customBook=null,draft=[],draftEvos=[],s=null,pending=false,timer,focusCard=-1,inspect=-1;
 // Who made the last move, and whether a computer's turn is played briefly (null: on in the expedition, off elsewhere).
-let lastActor=-1,briefRivals=null;
+let lastActor=-1,briefRivals=null,ceptRevealHands=false;
+try{ceptRevealHands=localStorage.getItem('cept-reveal-hands')==='1';}catch{}
 try{const kept=localStorage.getItem('cept-brief-rivals');if(kept==='1'||kept==='0')briefRivals=kept==='1';}catch{}
 const briefWanted=()=>!!s&&!room&&(briefRivals??!!s.newVoyage);
 // A computer's own moving about: its plate, its draw, its steps.
@@ -973,7 +974,8 @@ function paintHandRail(mine,openSeat,reader=mine){
     const p=s.players[seat];
     // Left to itself the reader's own row is folded, since that hand is at the foot of the screen, and on a narrow
     // screen only the cepter whose turn it is shows its cards.
-    const folded=railFolded[seat]??(seat===mine||narrow&&seat!==s.turn);
+    // Reveal Hands (the setting, as in Culdcept The First on Steam) keeps every rival's row open on any screen.
+    const folded=railFolded[seat]??(seat===mine||!ceptRevealHands&&narrow&&seat!==s.turn);
     const row=el('section',null,'rail-row'+(seat===s.turn?' turn':'')+(folded?' folded':'')+(seat===reader?' mine':''));
     row.dataset.seat=seat;row.style.setProperty('--seat',colors[seat]);
     const head=btn('',()=>{railFolded[seat]=!folded;render();},'rail-head'),name=seat===reader?'내 손패':p.name.split(' · ')[0];
@@ -1511,6 +1513,8 @@ function setPace(pace){
 speedButton.onclick=()=>setPace({slow:'normal',normal:'fast',fast:'slow'}[gamePace]);
 $('paceChoice').onchange=e=>setPace(e.target.value);
 $('briefRivalsChoice').checked=briefRivals??new URLSearchParams(location.search).get('mode')==='new';
+$('revealHandsChoice').checked=ceptRevealHands;
+$('revealHandsChoice').onchange=e=>{ceptRevealHands=e.target.checked;try{localStorage.setItem('cept-reveal-hands',ceptRevealHands?'1':'0');}catch{}if(s&&!$('game').hidden)render();};
 $('briefRivalsChoice').onchange=e=>{briefRivals=e.target.checked;try{localStorage.setItem('cept-brief-rivals',briefRivals?'1':'0');}catch{}};
 setPace(gamePace);$('matchSound').before(speedButton);
 // The whole map can be drawn larger or smaller than the view chosen for it.

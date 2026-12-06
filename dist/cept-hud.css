@@ -1186,3 +1186,13 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game .atlas:has(#map[data-edition-board="begins"]){--edition-ground:#4c6e38;--edition-glow:#c9e29a40}
 #game .atlas:has(#map.begins-garden) #mapViewport{background:linear-gradient(#0000 60%,#0003),var(--begins-garden) center / cover no-repeat #4c6e38}
 #map.begins-garden .map-scenery{display:none}
+/* Rewind and Quick Save (cept-quick.js). */
+#quickDialog{width:min(30rem,calc(100% - 20px));max-height:84dvh;overflow:auto;padding:12px;color:#fff0d6;background:#202731;border:1px solid #b69a64;border-radius:12px;overscroll-behavior:contain}
+#quickDialog::backdrop{background:#0c1119c2}
+#quickDialog .sound-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#quickDialog .sound-heading button{min-height:44px;min-width:64px}
+#quickDialog h3{margin:12px 0 2px;font-size:15px;color:#efc675}
+#quickDialog .option-note{margin:2px 0 6px;font-size:12px;line-height:1.4;color:#c9c2b2}
+#quickDialog .quick-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #ffffff1c}
+#quickDialog .quick-row span{flex:1;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+#quickDialog .quick-row button{min-height:44px;padding:0 12px;touch-action:manipulation}

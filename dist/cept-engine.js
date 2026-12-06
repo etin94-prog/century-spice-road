@@ -767,6 +767,8 @@ function createCepter(edition="ps2"){
         if(m.reward&&!preview){
           const counts=m.reward.counts.slice();
           if(s.ps2Story&&!s.ps2Story.trial){if(m.stage===1)counts[0]++;if(m.stage===16)counts[0]+=2;}
+          // Bonus Pack (Culdcept The First's option): half as many cards again of every rarity, rounded up.
+          if(s.bonusPack)counts.forEach((count,k)=>{counts[k]=count+Math.ceil(count/2);});
           s.reward=counts.flatMap((count,k)=>{
             const pool=cards.flatMap((card,id)=>card.catalog?.rarity===['N','S','R'][k]&&m.reward.categories.includes(card.catalog.category)?[id]:[]);
             return Array.from({length:count},()=>pool[Math.floor(Math.random()*pool.length)]);
