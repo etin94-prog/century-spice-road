@@ -22,7 +22,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: Check CloverPit rules, saves and both escape routes
-        run: node qa/cloverpit.cjs
+        run: |
+          node qa/cloverpit.cjs
+          node qa/cloverpit-expansion.cjs
       - name: Check rules and replay 2–4 player games
         run: node qa/rules.cjs
       - name: Replay Eastern Wonders and A New World

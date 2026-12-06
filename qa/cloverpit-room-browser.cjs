@@ -1,0 +1,30 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url'),path=require('node:path')
+;(async()=>{
+ const b=await chromium.launch({channel:process.env.CLOVER_BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
+ try{
+  for(const width of [1280,390]){
+   const p=await b.newPage({viewport:{width,height:800},hasTouch:width===390})
+   p.setDefaultTimeout(30000)
+   const errors=[];p.on('pageerror',e=>errors.push(e.message))
+   await p.goto(process.env.GAME_URL||pathToFileURL(path.resolve(__dirname,'../dist/cloverpit.html')).href)
+   await p.click('[data-a=room]')
+   await p.waitForFunction(()=>document.querySelector('.interact:not(:disabled)'))
+   const snap=()=>p.locator('canvas').screenshot()
+   const first=await snap()
+   if(process.env.CLOVER_SHOTS)await p.screenshot({path:path.join(process.env.CLOVER_SHOTS,'cell-'+width+'.png')})
+   await p.keyboard.down('ArrowRight');await p.waitForTimeout(350);await p.keyboard.up('ArrowRight')
+   await p.keyboard.down('KeyW');await p.waitForTimeout(300);await p.keyboard.up('KeyW')
+   assert(!first.equals(await snap()),'camera did not move')
+   await p.locator('[data-room=shop]').click()
+   assert.equal(await p.locator('.display .item').count(),4)
+   await p.locator('dialog[open] [data-k=surgery]').click()
+   assert(await p.getByText('조합표').isVisible())
+   await p.keyboard.press('Escape')
+   await p.click('[data-k=menu]');await p.click('dialog[open] [data-k=collection]')
+   await p.fill('#search','다이나모')
+   assert.equal(await p.locator('.entry:visible').count(),1)
+   assert.deepEqual(errors,[]);console.log(width,'room, movement, shop, surgery, search passed');await p.close()
+  }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

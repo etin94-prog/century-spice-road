@@ -53,7 +53,7 @@ for(const white of [false,true]){
 }
 // Carry only legitimately unlocked drawers, memory cards and stored items between runs.
 function play(s){
-  const second=s.meta.loop
+  const second=s.meta.loop;doIt(s,'filter','기존')
   const priority=['reel','hand','horseshoe','mirror','purse','lens','cell','ruler','echo','last','jam','mint','spring','heart','stamp','press']
   while(!s.end&&s.day<=16){
     if(s.expires){doIt(s,'fall');break}
@@ -68,7 +68,7 @@ function play(s){
       const options=['light','sky','luck','line','fruit','green','tickets','gem','space','seven','rate']
       doIt(s,'answer',s.call.kind==='red'?(second?'skip':'greed'):options.find(k=>s.call.choices.includes(k))||'skip')
     }
-    for(const k of priority)if(s.shop.includes(k)&&s.tickets>=D.charms[k][1]&&s.bag.length<s.slots)doIt(s,'buy',k)
+    for(const k of priority)if(E.X.canBuy(s,k))doIt(s,'buy',k)
     if(s.opened&&s.bag.length>=s.meta.drawers){
       for(const k of [...s.bag])E.act(s,'store',k)
       break
