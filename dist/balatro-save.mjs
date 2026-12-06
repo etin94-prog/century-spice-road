@@ -36,6 +36,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
  let current=null,conflict=null,active=true,running,again=false,timer,started=false
  let verified=false
  const resetKey='__'+root+'-reset:'+owner
+ const damagedKey='__'+root+'-damaged:'+owner
  const valid=()=>active&&(wallet?.name||'')===owner
  const announce=message=>{status=message;if(started&&valid())notify()}
  const failed=()=>announce('저장 실패 · 기기 저장 공간을 확인하세요')
@@ -70,9 +71,21 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
   if(!valid()||!latest())return
   if(!navigator.onLine)throw Error('offline')
   const wire=await wallet.loadRecord(slot)
-  const remote=wire&&game?.decode?await game.decode(wire):wire,base=remote?.rev??null
+  // Only an unreadable record counts as damaged. A browser that cannot unzip keeps retrying.
+  if(wire?.gzip&&game?.decode&&typeof DecompressionStream==='undefined')throw Error('unsupported browser')
+  let remote=null,damaged=!!wire?.damaged
+  if(wire&&!damaged){try{remote=game?.decode?await game.decode(wire):wire}catch{damaged=true}}
+  if(remote&&(!remote.rev||!remote.data||typeof remote.data!=='object'||game&&!game.valid(remote.data)))damaged=true
+  let base=damaged?(typeof wire?.rev==='string'&&wire.rev?wire.rev:'damaged'):remote?.rev??null
   if(!valid())return
-  if(!remote){
+  if(damaged){
+   // Keep the raw record on this device, then replace the server copy with this device's save.
+   remote=null
+   try{put(damagedKey,{at:Date.now(),wire})}catch{}
+   announce('서버 기록 손상 · 이 기기 기록으로 복구 중')
+   if(current&&current.base!==base)write({...current,base,sending:null})
+  }
+  if(!remote&&!damaged){
    const oldCloud=(await wallet.loadRecord(game?.legacyRecord||'sync-bt-balatro'))?.keys
    const data=game?game.legacy(oldCloud):legacy(k=>parse(oldCloud?.[old+k]?.v))
    if(data&&valid()){
@@ -84,14 +97,13 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
    }
   }
   if(!valid()||!latest())return
-  if(remote&&(!remote.rev||!remote.data||typeof remote.data!=='object'||game&&!game.valid(remote.data)))throw Error('invalid save')
   conflict=null
   if(remote&&(!current||same(current.data,remote.data)||(!dirty(current)&&base!==current.base))){
    const different=!same(current?.data,remote.data)
    write({...payload(remote),base})
    if(different&&!lobby){changed();return}
   }
-  if(!current){verified=true;announce('서버 연결됨 · 첫 플레이부터 자동 저장');return}
+  if(!current){verified=true;announce(damaged?'서버 기록 손상 · 첫 플레이부터 새로 저장':'서버 연결됨 · 첫 플레이부터 자동 저장');return}
   // The page may have closed between the server commit and its acknowledgement.
   if(base&&current.sending===base)write({...current,base,sending:null})
   if(current.base!==base){

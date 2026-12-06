@@ -115,7 +115,7 @@ dialog::backdrop{background:#09051dd9}
 input{width:100%;background:#171326;border:1px solid #847098;border-radius:6px;padding:12px;margin:18px 0 0}
 output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#171326;border:2px solid var(--gold);padding:10px 20px;border-radius:8px;z-index:5;pointer-events:none;width:max-content;max-width:90vw}
 @keyframes reel{0%{transform:translateY(-140%);filter:blur(3px)}65%{transform:translateY(18%)}100%{transform:none}}
-@media(prefers-reduced-motion:no-preference){.rolling .cell>*{animation:reel .27s calc(var(--col)*.085s) both}.rolling .blank:before{animation:reel .27s calc(var(--col)*.085s) both}}
+@media(prefers-reduced-motion:no-preference){.rolling .cell>*{animation:reel calc(.27s * var(--game-speed, 1)) calc(var(--col)*.085s * var(--game-speed, 1)) both}.rolling .blank:before{animation:reel calc(.27s * var(--game-speed, 1)) calc(var(--col)*.085s * var(--game-speed, 1)) both}}
 @media(max-width:1050px){
  main{padding-inline:12px}.game{gap:12px;grid-template-columns:170px minmax(320px,1fr) 245px}.panel{padding:10px}.choice{gap:5px}.cabinet{padding-inline:9px}
 }
@@ -143,8 +143,8 @@ output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%
 @keyframes roll{0%{transform:translateY(0);filter:blur(2px)}85%{transform:translateY(-84%)}100%{transform:translateY(-83.333%);filter:none}}
 @keyframes payout{0%{opacity:0;transform:translateY(10px) scale(.8)}60%{transform:translateY(-4px) scale(1.2)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- .rolling .reel>span{animation:roll calc(.35s + var(--col)*.1s) cubic-bezier(.28,.1,.2,1) both}
- .settled .cell b{animation:payout .28s calc(var(--col)*.045s) both}
+ .rolling .reel>span{animation:roll calc((.35s + var(--col)*.1s) * var(--game-speed, 1)) cubic-bezier(.28,.1,.2,1) both}
+ .settled .cell b{animation:payout calc(.28s * var(--game-speed, 1)) calc(var(--col)*.045s * var(--game-speed, 1)) both}
 }
 @media(max-width:800px){
  .machine{display:contents}.cabinet,.rack{width:100%}.rack{order:5;margin:0}

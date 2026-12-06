@@ -51,9 +51,12 @@
     },
     "wallets": {
       "$token": {
-        ".read": "auth != null && $token.matches(/^[a-f0-9]{64}$/)",
-        ".write": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && newData.exists()",
-        ".validate": "newData.hasChildren(['name','chips','at'])",
+        ".read": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && root.child('walletAccess').child($token).child(auth.uid).exists()",
+        ".write": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && newData.exists() && newData.parent().parent().child('walletAccess').child($token).child(auth.uid).exists()",
+        ".validate": "newData.hasChildren(['name','chips','at']) && (!data.child('key').exists() || newData.child('key').val() === data.child('key').val())",
+        "key": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)"
+        },
         "name": {
           ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 12 && (!data.exists() || data.val() === newData.val())"
         },
@@ -75,9 +78,9 @@
     },
     "accountData": {
       "$token": {
-        ".read": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && root.child('wallets').child($token).exists()",
+        ".read": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && root.child('walletAccess').child($token).child(auth.uid).exists()",
         "$record": {
-          ".write": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && $record.matches(/^[a-z0-9-]{1,32}$/) && root.child('wallets').child($token).exists() && newData.exists()",
+          ".write": "auth != null && $token.matches(/^[a-f0-9]{64}$/) && $record.matches(/^[a-z0-9-]{1,32}$/) && root.child('wallets').child($token).exists() && root.child('walletAccess').child($token).child(auth.uid).exists() && newData.exists()",
           ".validate": "newData.hasChildren(['data','at'])",
           "data": {
             ".validate": "newData.isString() && newData.val().length <= 200000"
@@ -95,6 +98,25 @@
       "$name": {
         ".read": "auth != null && $name.matches(/^[a-f0-9]{64}$/)",
         ".write": "auth != null && $name.matches(/^[a-f0-9]{64}$/) && !data.exists() && newData.val() === true"
+      }
+    },
+    "walletAccess": {
+      "$token": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && $token.matches(/^[a-f0-9]{64}$/) && newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/) && newData.parent().parent().parent().child('wallets').child($token).child('key').val() === newData.val() && ((!root.child('wallets').child($token).exists() && !root.child('walletNames').child(newData.val()).exists() && newData.parent().parent().parent().child('walletNames').child(newData.val()).val() === true) || (root.child('wallets').child($token).exists() && root.child('walletTry').child(newData.val()).child('uid').val() === auth.uid && root.child('walletTry').child(newData.val()).child('token').val() === $token))"
+        }
+      }
+    },
+    "walletTry": {
+      "$key": {
+        ".write": "auth != null && $key.matches(/^[a-f0-9]{64}$/) && ((newData.exists() && root.child('walletNames').child($key).val() === true && (!data.exists() || now >= data.child('at').val() + (data.child('n').val() >= 10 ? 60000 : 2000))) || (!newData.exists() && data.child('uid').val() === auth.uid && newData.parent().parent().child('wallets').child(data.child('token').val()).child('key').val() === $key && newData.parent().parent().child('walletAccess').child(data.child('token').val()).child(auth.uid).val() === $key))",
+        ".validate": "newData.hasChildren(['uid','token','at','n'])",
+        "uid": { ".validate": "newData.val() === auth.uid" },
+        "token": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)" },
+        "at": { ".read": "auth != null", ".validate": "newData.val() === now" },
+        "n": { ".read": "auth != null", ".validate": "newData.isNumber() && ((newData.val() === 1 && (!data.exists() || now >= data.parent().child('at').val() + 3600000)) || (data.exists() && newData.val() === data.val() + 1))" },
+        "$other": { ".validate": false }
       }
     },
     "rooms": {

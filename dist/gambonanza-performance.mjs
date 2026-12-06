@@ -49,8 +49,11 @@ const voices={
  wood:['triangle',.31,1.47,.36,.07],metal:['square',.75,2.38,.52,.048],
  electric:['sawtooth',.45,1.5,.45,.06],ember:['triangle',.74,.51,.75,.052]
 }
+// The site-wide game speed (game-speed.js) multiplies on top of the replay tempo.
+const pace=speed=>speed/(globalThis.GameSpeed?.factor||1)
 export function score(ctx,id,speed=1,signal){
  if(!ctx||signal?.aborted)return
+ speed=pace(speed)
  const {motion,travel,hold,notes}=signatures[id]
  const [wave,bend,ratio,decay,noise]=voices[motions[motion].voice]
  const start=ctx.currentTime+.006,impact=start+travel/1000/speed,tail=hold/1000/speed
@@ -117,7 +120,7 @@ export function duration(id,speed=1){const p=signatures[id];return (p.travel+p.h
 // Coordinates are relative to the host (viewport in play, preview strip in the book).
 export function perform(host,from,to,id,{audio,signal,speed=1,label='',quietMotion=false}={}){
  if(signal?.aborted)return
- const p=signatures[id],{flight,path}=motions[p.motion],a=p.travel/speed,h=p.hold/speed
+ const p=signatures[id],{flight,path}=motions[p.motion],a=p.travel/pace(speed),h=p.hold/pace(speed)
  score(audio,id,speed,signal)
  const fx=part(host,'signature sig-'+p.motion)
  const size=Math.max(34,Math.min(78,to.size||54))

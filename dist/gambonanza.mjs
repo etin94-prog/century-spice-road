@@ -12,7 +12,14 @@ const root=document.querySelector('#game'),dialog=document.querySelector('dialog
 document.body.style.setProperty('--motif',wallpaper())
 const account=connectGame(updateSave)
 const data={run:null,unlocked:0,best:0,clears:0,seen:[],progress:{counts:{},open:[]},sound:true,danger:false}
-Object.assign(data,R.migrate(structuredClone(account.data||{})))
+try{Object.assign(data,R.migrate(structuredClone(account.data||{})))}
+catch(error){
+ // A damaged run must not lock the player out: keep records and unlocks, drop only the run.
+ console.warn('Gambonanza save could not be read; the current run was set aside.',error)
+ const kept=structuredClone(account.data||{})
+ try{Object.assign(data,R.migrate({...kept,run:null}))}catch{Object.assign(data,{best:+kept.best||0,clears:+kept.clears||0,unlocked:+kept.unlocked||0})}
+ data.run=null
+}
 let enhanced=false
 let g=data.run,home=true,selected=null,level=data.unlocked,info='',audio,timer
 let idleTimer,idleTurn
@@ -340,7 +347,7 @@ function pending(){
    dialog.querySelector('p').textContent='구슬이 내려오는 중…'
   }
   const path=a.path.map((x,y)=>({left:(2+x*96)+'%',top:(6+88*y/Math.max(1,a.path.length-1))+'%',easing:'ease-in'}))
-  const bounce=ball.animate(path,{duration:reduced()?0:1050,fill:'forwards'})
+  const bounce=ball.animate(path,{duration:reduced()?0:slow(1050),fill:'forwards'})
   bounce.finished.then(()=>{
    if(!ball.isConnected||g.pending!==a)return
    landing.disabled=false;exit?.classList.add('winner')
@@ -350,6 +357,7 @@ function pending(){
   },()=>{})
  }
 }
+const slow=ms=>globalThis.GameSpeed?GameSpeed.ms(ms):ms
 const reduced=()=>data.quietMotion||matchMedia('(prefers-reduced-motion: reduce)').matches
 function summary(){
  if(g.phase==='lost')return title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
@@ -422,6 +430,8 @@ document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')showTip(e
 document.addEventListener('focusin',e=>showTip(e.target))
 document.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest?.('.tipTarget'))tooltip.hidden=true})
 window.addEventListener('scroll',()=>tooltip.hidden=true,true)
+// A touch outside the previewed item closes its tip and cancels the pending purchase.
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest?.('.tipTarget')){tooltip.hidden=true;previewBuy=null}},true)
 let previewBuy=null,drag=null,suppressClick=false,playing=null
 root.addEventListener('pointerdown',e=>{
  if(e.button!==0||playing||home||g.pending)return
@@ -459,6 +469,14 @@ function endDrag(e){
 document.addEventListener('pointerup',endDrag)
 document.addEventListener('pointercancel',endDrag)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){tooltip.hidden=true;if(playing){e.preventDefault();playing.abort()}}})
+// Background tabs throttle timers, so a replay would still be running on return.
+// The result is already saved; finish it at once and drop any half-made drag.
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ playing?.abort()
+ if(drag?.ghost){drag.ghost.remove();drag.el.classList.remove('dragOrigin');root.querySelectorAll('.dragTarget').forEach(el=>el.classList.remove('dragTarget'))}
+ drag=null
+})
 function rolling(){
  return '<strong class="rolling">'+[...'PNBRQK'].map(t=>pic(t)).join('')+'</strong>'
 }
@@ -503,7 +521,7 @@ async function present(a,events,old,spin){
   const to={x:r.left+r.width/2,y:r.top+r.height/2,size:Math.min(52,r.height)}
   const layer=document.createElement('div');layer.className='fxLayer';document.body.append(layer)
   perform(layer,to,to,e.id,{audio:audioContext(),quietMotion:reduced()})
-  setTimeout(()=>layer.remove(),900)
+  setTimeout(()=>layer.remove(),slow(900))
  }
 }
 document.addEventListener('click',e=>{
@@ -529,7 +547,8 @@ document.addEventListener('click',e=>{
  if(a==='bossBook'||a==='bossPage'){bossBook(v);return}
  if(a==='settings'||a==='setting'){
   if(v){data[v]=!data[v];save();discover('witch');document.body.classList.toggle('quietMotion',!!data.quietMotion)}
-  modal(title('설정')+secretButton('witch',found.witch)+btn('setting:sound',data.sound?'소리 켬':'소리 끔')+btn('setting:danger',data.danger?'위협 표시 켬':'위협 표시 끔')+btn('setting:quietMotion',data.quietMotion?'연출 생략 중':'연출 재생 중')+close());return
+  modal(title('설정')+secretButton('witch',found.witch)+btn('setting:sound',data.sound?'소리 켬':'소리 끔')+btn('setting:danger',data.danger?'위협 표시 켬':'위협 표시 끔')+btn('setting:quietMotion',data.quietMotion?'연출 생략 중':'연출 재생 중')+close())
+  globalThis.GameSpeed?.mount(dialog,{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다.',before:dialog.querySelector('[data-act="close"]')});return
  }
  if(a==='credits'){modal(title('제작 정보')+'<p>Gambonanza의 공개 규칙을 재현한 독립판입니다.</p>'+btn('thanks','원작 감사 명단 단서')+close());return}
  if(a==='thanks'){modal(title('Special Thanks')+btn('secret:lavender','Bastinus Rex')+close());return}

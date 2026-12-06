@@ -1,5 +1,5 @@
-import {hands,jokers,rank,suits} from './balatro-data.mjs?v=b15'
-import {rules} from './balatro-progress.mjs?v=b15'
+import {hands,jokers,rank,suits} from './balatro-data.mjs?v=p3-1'
+import {rules} from './balatro-progress.mjs?v=p3-1'
 export const active=s=>s.blind===2&&!s.disabled&&!has(s,'chicot')?s.boss:'',has=(s,k)=>s.j.some((j,i)=>j.k===k&&!j.expired&&i!==s.off)
 export const slots=s=>s.challenge===20?0:(s.typecast?0:rules(s).slots??5)+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
 export const face=c=>c.e!=='stone'&&c.r>=11&&c.r<=13
@@ -72,9 +72,18 @@ export function effects(s){
   return {card,j:card,k:'',idx}
  }).filter(x=>x.idx!==s.off&&!x.card.expired)
 }
-function covers(s,cards,suits){
- if(!suits.length)return true
- return cards.some((c,i)=>matches(s,c,suits[0])&&covers(s,cards.filter((_,j)=>j!==i),suits.slice(1)))
+// Flower Pot needs four separate cards. Seeing Double counts both
+// black suits of a single Smeared card. A Wild fills only one gap.
+function suitCoverage(s,cards,flower){
+ const found=new Set(),order=flower?[1,3,0,2]:[2,3,0,1]
+ for(const wild of [false,true])for(const c of cards){
+  if((c.e==='wild')!==wild||((wild||!flower)&&dead(s,c)))continue
+  for(const suit of order)if(!found.has(suit)&&matches(s,c,suit)){
+   found.add(suit)
+   if(flower||wild)break
+  }
+ }
+ return flower?found.size===4:found.has(2)&&found.size>=2
 }
 export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const fx=effects(s),count=k=>fx.filter(x=>x.k===k).length,last=s.left===1
@@ -84,8 +93,12 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
 
  const ox=b==='ox'&&s.ox===i,arm=b==='arm'&&s.level[i]>1
  if(ox)s.money=0
+ // Vagabond reads the bank before this hand's payouts land (the original checks G.GAME.dollars, not the buffer).
+ const bank=s.money
  if(b&&(h.blocked||b==='flint'||arm||ox||scoring.some(c=>dead(s,c))))s.money+=8*count('matador')
  s.seen.push(i);s.played[i]++
+ // Loyalty Card counts every played hand since it arrived, debuffed or blocked included (G.GAME.hands_played).
+ for(const j of s.j)if(j.k==='loyal')j.n++
  if(h.blocked)return {name,i,steps,broken,total:0,reason:'보스 조건 위반'}
  // Blind penalties precede "before" Jokers. Walk physical slots once:
  // copies can create cards and roll Space, but never grow their target twice.
@@ -93,9 +106,6 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const drained=new Set(),before=[]
  for(const {k,j,card,idx} of fx){
   if(k==='space'&&chance('space',.25)){s.level[i]++;before.push({joker:idx,label:'우주 조커 · 레벨 +1'})}
-  if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
-  if(k==='seance'&&i===8)create('spectral','sea')
-  if(k==='vagabond'&&s.money<=4)create('tarot','vag')
   if(k==='todo'&&i===(j.todo??s.todo))s.money+=4
   if(card!==j)continue
   if(k==='obelisk')j.n=favorite?0:j.n+1
@@ -108,7 +118,6 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(j.k==='square'&&cards.length===4)j.n+=4
   if(j.k==='runner'&&flags[3])j.n+=15
   if(j.k==='pants'&&flags[2])j.n+=2
-  if(j.k==='loyal')j.n++
  }
  let [c,m]=base(s,i)
  if(b==='flint'){c=Math.max(0,Math.round(c/2));m=Math.max(1,Math.round(m/2))}
@@ -183,11 +192,15 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
     if(k==='fist'&&card===lowest)add('치켜든 주먹',0,value(card)*2,1,0,card.id,idx)
     if(k==='parking'&&isFace(card)&&chance('parking',.5))add('지정 주차',0,0,1,1,card.id,idx)
     if(k==='baron'&&card.e!=='stone'&&card.r===13)add('남작',0,0,1.5,0,card.id,idx)
-    if(k==='queen'&&card.e!=='stone'&&card.r===12)add('활짝 핀 조커',0,13,1,0,card.id,idx)
+    if(k==='queen'&&card.e!=='stone'&&card.r===12)add('달 쏘기',0,13,1,0,card.id,idx)
    }
   }
  }
  for(const {k,j,card,idx} of fx){
+  // Main Joker effects compete for slots after played and held cards resolve.
+  if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
+  if(k==='seance'&&i===8)create('spectral','sea')
+  if(k==='vagabond'&&bank<=4)create('tarot','vag')
   const hit=(a,b,x)=>add(jokers[card.k][0],a,b,x,0,null,idx)
   if(card.ed==='foil')hit(50)
   if(card.ed==='holo')hit(0,10)
@@ -211,8 +224,8 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(k==='boots')hit(0,2*Math.max(0,Math.floor(s.money/5)))
   if(k==='swash')hit(0,s.j.reduce((n,a)=>n+(a===j?0:sale(s,a)),0))
   if(k==='throwback')hit(0,0,1+s.skips*.25)
-  if(k==='flower'&&covers(s,scoring,[0,1,2,3]))hit(0,0,3)
-  if(k==='seeing'&&[0,1,3].some(i=>covers(s,scoring,[2,i])))hit(0,0,2)
+  if(k==='flower'&&suitCoverage(s,scoring,true))hit(0,0,3)
+  if(k==='seeing'&&suitCoverage(s,scoring,false))hit(0,0,2)
   if(k==='stunt')hit(250)
   if(k==='misprint')hit(0,Math.floor(random('misprint')*24))
   const p=Number(k[1])

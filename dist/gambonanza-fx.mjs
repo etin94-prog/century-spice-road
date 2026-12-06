@@ -18,7 +18,9 @@ function at(el,p){
  return el
 }
 const ease='cubic-bezier(.18,.78,.23,1)'
-const play=(el,frames,duration,delay=0)=>el?.animate(frames,{duration,delay,easing:ease,fill:'backwards'})
+// The site-wide game speed (game-speed.js) stretches every motion and the waits that follow it.
+const slow=ms=>globalThis.GameSpeed?GameSpeed.ms(ms):ms
+const play=(el,frames,duration,delay=0)=>el?.animate(frames,{duration:slow(duration),delay:slow(delay),easing:ease,fill:'backwards'})
 const punch=[{transform:'scale(1)'},{transform:'scale(1.28) rotate(-6deg)',filter:'brightness(1.9)'},{transform:'scale(1)'}]
 // Short white puffs linger behind the captured piece, then drift apart.
 function dust(layer,p,speed){
@@ -55,7 +57,7 @@ export function spinReels(host,results,sound,signal){
  reels.forEach((box,i)=>{
   const t=results[i]
   if(!t||box.dataset.act==='cycle')return
-  const end=470+i*180
+  const end=slow(470+i*180)
   longest=end
   const strip=node(box,'strip')
   for(const type of [...'PNBRQKPNBRQK',t])strip.insertAdjacentHTML('beforeend','<span>'+figurine({t:type,s:1})+'</span>')
@@ -67,17 +69,17 @@ export function spinReels(host,results,sound,signal){
   },()=>{})
   signal.addEventListener('abort',()=>{motion.cancel();strip.remove()},{once:true})
  })
- return longest+210
+ return longest+slow(210)
 }
 export function reveal(dialog,a,sound){
  if(reduced())return
  if(a.kind==='choose'){
   const egg=node(dialog,'capsuleShow '+a.rarity,'<div></div><div></div><b>✦</b>')
   for(const [i,half] of [...egg.children].slice(0,2).entries()){
-   half.animate([{transform:'rotate(-8deg)'},{transform:'rotate(9deg)',offset:.2},{transform:'rotate(-6deg)',offset:.36},{transform:'none',offset:.54},{transform:'translateY('+(i?110:-110)+'px) rotate('+(i?18:-18)+'deg)',opacity:0}],{duration:730,fill:'forwards'})
+   half.animate([{transform:'rotate(-8deg)'},{transform:'rotate(9deg)',offset:.2},{transform:'rotate(-6deg)',offset:.36},{transform:'none',offset:.54},{transform:'translateY('+(i?110:-110)+'px) rotate('+(i?18:-18)+'deg)',opacity:0}],{duration:slow(730),fill:'forwards'})
   }
   play(egg.lastChild,[{opacity:0,transform:'scale(.1)'},{opacity:1,transform:'scale(2.6)'},{opacity:0}],400,325)
-  egg.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],740).finished.then(()=>{if(egg.isConnected)sound(790);egg.remove()},()=>{})
+  egg.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],slow(740)).finished.then(()=>{if(egg.isConnected)sound(790);egg.remove()},()=>{})
   dialog.querySelectorAll('.card').forEach((c,i)=>play(c,[{opacity:0,transform:'translateY(28px) rotateY(85deg)'},{opacity:1,transform:'none'}],330,430+i*95))
  }
  if(a.kind==='promote')dialog.querySelectorAll('.choice').forEach((c,i)=>play(c,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],190,i*38))
@@ -106,7 +108,7 @@ export function enter(root,action,old,sound){
    const layer=node(document.body,'fxLayer')
    fly(layer,old.item,old.from,center(dest),350,52)
    burst(layer,center(dest),'#ffdf72')
-   setTimeout(()=>layer.remove(),530)
+   setTimeout(()=>layer.remove(),slow(530))
   }
  }
  if(q('.receipt')&&action!=='resume'){
@@ -134,7 +136,7 @@ export async function replay(root,events,{signal,sound,audio,win,loss,speed=1}){
  const tempo=speed*Math.min(2.4,1+Math.max(0,count-3)*.16)
  const wait=ms=>new Promise(resolve=>{
   if(signal.aborted)return resolve()
-  const id=setTimeout(done,ms/speed)
+  const id=setTimeout(done,slow(ms/speed))
   function done(){clearTimeout(id);signal.removeEventListener('abort',done);resolve()}
   signal.addEventListener('abort',done,{once:true})
  })
@@ -198,7 +200,7 @@ export async function replay(root,events,{signal,sound,audio,win,loss,speed=1}){
     const square=cell(e.to)
     if(!square)continue
     burst(layer,center(square),'#be8266',8)
-    square.animate([{transform:'scale(1)'},{transform:'translateY(28%) scale(.42) rotate(12deg)',opacity:0}],{duration:250/speed,fill:'forwards'})
+    square.animate([{transform:'scale(1)'},{transform:'translateY(28%) scale(.42) rotate(12deg)',opacity:0}],{duration:slow(250/speed),fill:'forwards'})
     sound(75);await wait(90)
    }else if(e.kind==='skip'){
     float(layer,{...focus,y:focus.y+48},'상대 차례 생략','skipFx');await wait(220)

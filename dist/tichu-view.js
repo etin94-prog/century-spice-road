@@ -109,19 +109,19 @@ function matches(options){return options.filter(m=>m.cards.length===sel.length&&
 function isBombWindow(){return g.phase==='play'&&g.turn!==0&&!skipBomb&&moves().length>0;}
 function schedule(){
   clearTimeout(timer);if(!g||$('modal').open)return;
-  if(g.phase==='dragon'&&g.turn!==0){timer=setTimeout(()=>{const targets=[(g.turn+1)%4,(g.turn+3)%4];Tichu.gift(g,targets.sort((a,b)=>g.p[b].hand.length-g.p[a].hand.length)[0]);changed(['slide',{gain:.7}]);},500);return;}
+  if(g.phase==='dragon'&&g.turn!==0){timer=setTimeout(()=>{const targets=[(g.turn+1)%4,(g.turn+3)%4];Tichu.gift(g,targets.sort((a,b)=>g.p[b].hand.length-g.p[a].hand.length)[0]);changed(['slide',{gain:.7}]);},GameSpeed.ms(500));return;}
   if(g.phase!=='play'||isBombWindow())return;
   // AI may interrupt opposing plays, even when another seat is due to act.
   if(g.top){for(let k=1;k<=4;k++){const i=(g.leader+k)%4;if(!i||i===g.turn||i%2===g.leader%2)continue;
     const bomb=Tichu.legal(g,i)[0];if(bomb&&(g.p[i].hand.length===bomb.cards.length||g.p[g.leader].hand.length<=2)){
-      timer=setTimeout(()=>{const before=snap();if(Tichu.play(g,i,bomb))changed(moveSound(i,bomb,before));},600);return;
+      timer=setTimeout(()=>{const before=snap();if(Tichu.play(g,i,bomb))changed(moveSound(i,bomb,before));},GameSpeed.ms(600));return;
     }
   }}
   if(g.turn!==0)timer=setTimeout(()=>{
     const i=g.turn,m=Tichu.ai(g,i,botDifficulty.value),before=snap();
     if(m)Tichu.play(g,i,m,m.cards.includes(Tichu.M)?14:0);else Tichu.pass(g,i);
     changed(moveSound(i,m,before));
-  },500);
+  },GameSpeed.ms(500));
 }
 function render(){
   clearTimeout(timer);const phase=g.phase,options=moves(),windowOpen=isBombWindow(),local=g.turn===0||windowOpen;

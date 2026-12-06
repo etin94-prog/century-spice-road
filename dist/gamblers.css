@@ -91,7 +91,7 @@ dialog .option{padding:10px;gap:3px}
 .deckgrid .option:disabled{opacity:.75;color:#cfbfae}
 .deckgrid .option small{font-size:12px}
 #notice:not(:empty){position:fixed;bottom:12px;left:50%;transform:translateX(-50%);padding:12px;background:#301b22;border:1px solid #e3995b;z-index:5}
-@media(prefers-reduced-motion:no-preference){.spread .slot:last-child .paper{animation:deal .16s ease-out}@keyframes deal{from{transform:translate(18px,-5px) rotate(4deg);opacity:.65}}}
+@media(prefers-reduced-motion:no-preference){.spread .slot:last-child .paper{animation:deal calc(.16s * var(--game-speed,1)) ease-out}@keyframes deal{from{transform:translate(18px,-5px) rotate(4deg);opacity:.65}}}
 @media(max-width:930px){
  .side{grid-template-columns:150px minmax(0,1fr) 76px;gap:6px}.piles{grid-column:1/-1;display:flex;justify-content:end}.id{flex-direction:column;align-items:start}.id .face{width:55px}.title{background-position:62% center}
 }

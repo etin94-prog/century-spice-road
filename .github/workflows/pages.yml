@@ -15,29 +15,76 @@ jobs:
     permissions:
       contents: read
       pages: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Only the games whose files changed since the last successful deploy are checked
+      # (tools/deploy-scope.sh). The rest of the site was checked when it last changed, so
+      # it is published as it is. A shared file (wallet.js, card-motion.js, this workflow …),
+      # a pull request, a manual run or an unknown last deploy checks every game.
+      # A [guseulbi-only] push overlays its verified files on the existing public Pages artifact.
+      - name: Decide which games changed since the last deploy
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          GUSEULBI_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[guseulbi-only]') }}
+        run: |
+          echo "guseulbi_only=$GUSEULBI_ONLY" >> "$GITHUB_OUTPUT"
+          if [ "$GUSEULBI_ONLY" = true ]; then
+            git cat-file -e "$PUSH_BEFORE^{commit}"
+            changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
+            if [ -z "$changed" ] || grep -qvE '^(dist/guseulbi(\.html|\.css|\.mjs|-engine\.mjs)|qa/guseulbi-(browser\.cjs|run\.mjs)|\.github/workflows/pages\.yml)$' <<< "$changed"; then
+              echo "::error::The push includes files outside the Guseulbi release."
+              exit 1
+            fi
+            git diff --name-only "$PUSH_BEFORE" HEAD -- dist > "$RUNNER_TEMP/guseulbi-release-files"
+            test -s "$RUNNER_TEMP/guseulbi-release-files"
+            published=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&per_page=20" --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | max_by(.updated_at) | .id // empty')
+            test -n "$published"
+            echo "published_run=$published" >> "$GITHUB_OUTPUT"
+            echo "Updating the public artifact from run $published:"
+            cat "$RUNNER_TEMP/guseulbi-release-files"
+            # Nothing else runs for this push.
+            for g in cloverpit century splendor catan cept balatro second salon cards ww lesson lobby landlord guseulbi gambonanza ins rh dng passant lessons browser; do echo "$g=false" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          base=
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
+             [[ "$(git log -1 --format=%B "$last")" != *'[guseulbi-only]'* ]]; then
+            base=$last
+            echo "Changed since the last deploy ($last):"; git diff --name-only "$last" HEAD
+          fi
+          bash tools/deploy-scope.sh "$base" | tee -a "$GITHUB_OUTPUT"
       - name: Check CloverPit rules, saves and both escape routes
+        if: steps.scope.outputs.cloverpit == 'true'
         run: |
           node qa/cloverpit.cjs
           node qa/cloverpit-expansion.cjs
           node qa/cloverpit-progress.cjs
           node qa/cloverpit-reference.cjs
       - name: Check rules and replay 2–4 player games
+        if: steps.scope.outputs.century == 'true'
         run: node qa/rules.cjs
       - name: Replay Eastern Wonders and A New World
+        if: steps.scope.outputs.century == 'true'
         run: node qa/expeditions.cjs
       - name: Replay all three combined games
+        if: steps.scope.outputs.century == 'true'
         run: node qa/combinations.cjs
       - name: Verify Splendor decks, payments and replay
+        if: steps.scope.outputs.splendor == 'true'
         run: node qa/splendor.cjs
       - name: Replay four Splendor expansions with 2–4 seats
+        if: steps.scope.outputs.splendor == 'true'
         run: node qa/splendor-expansions.cjs
       - name: Verify Culdcept cards, alliances and edition maps
+        if: steps.scope.outputs.cept == 'true'
         run: |
           node qa/cept-original.cjs
           node qa/cept-alliance.cjs
@@ -67,7 +114,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Balatro rules, scoring, replays and progress
+        if: steps.scope.outputs.balatro == 'true'
+        run: node --test qa/balatro.mjs qa/balatro-parity.mjs qa/balatro-progress.mjs qa/balatro-replay.mjs qa/balatro-goals.mjs
       - name: Replay Second 51 competitive games and solo puzzles
+        if: steps.scope.outputs.second == 'true'
         run: |
           node qa/second-games.mjs
           node qa/second-solo.mjs
@@ -76,41 +127,110 @@ jobs:
           node qa/second-undo.mjs
           node qa/second-order.mjs
           node qa/second-solver.mjs
-      - name: Replay salon matches and card-table rule fixtures
+      - name: Replay salon matches
+        if: steps.scope.outputs.salon == 'true'
         run: |
           node qa/salon-matches.mjs
-          node qa/poker-short-allin.cjs
-          node qa/hula-thanks.cjs
           node qa/salon-santorini.mjs
           node qa/salon-sample.mjs
           node qa/salon-lesson.mjs
+      - name: Check card-table rule fixtures
+        if: steps.scope.outputs.cards == 'true'
+        run: |
+          node qa/poker-short-allin.cjs
+          node qa/hula-thanks.cjs
+      - name: Check world-table rules
+        if: steps.scope.outputs.ww == 'true'
+        run: |
           node qa/ww-rules.mjs
           node qa/ww-sports-draw.mjs
+      - name: Replay Guseulbi Workshop
+        if: steps.scope.outputs.guseulbi == 'true'
+        run: node qa/guseulbi-run.mjs 25
+      - name: Check Luck be a Landlord rules, payouts and collection links
+        if: steps.scope.outputs.landlord == 'true'
+        run: |
+          node qa/landlord.mjs
+          node qa/landlord-parity.mjs
+          node qa/landlord-interactions.mjs
+          node qa/landlord-links.mjs
+      - name: Check Gambonanza rules and runs
+        if: steps.scope.outputs.gambonanza == 'true'
+        run: |
+          node qa/gambonanza.mjs
+          node qa/gambonanza-run.mjs
+      - name: Check Inscryption rules and effects
+        if: steps.scope.outputs.ins == 'true'
+        run: |
+          node qa/ins.mjs
+          node qa/ins-effects.mjs
+      - name: Check Rogue Hwatu rules
+        if: steps.scope.outputs.rh == 'true'
+        run: node qa/rh-rules.mjs
+      - name: Check Gamblers rules
+        if: steps.scope.outputs.dng == 'true'
+        run: node qa/dng.mjs
+      - name: Check Passant runs
+        if: steps.scope.outputs.passant == 'true'
+        run: node qa/passant-run.mjs
       - uses: actions/setup-java@v4
+        if: steps.scope.outputs.browser == 'true'
         with:
           distribution: temurin
           java-version: '21'
       - name: Install mobile browser and Firebase emulator tools
+        if: steps.scope.outputs.browser == 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.55.0 firebase-tools@14.15.2
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/qa/node_modules" >> "$GITHUB_ENV"
-      - name: Check mobile touch and previous release rooms before publishing
+          node qa/serve.cjs > "$RUNNER_TEMP/serve.log" 2>&1 &
+      - name: Check Luck be a Landlord on phone screens
+        if: steps.scope.outputs.landlord == 'true'
         run: |
-          node qa/serve.cjs &
-          node qa/catan-map-touch.cjs
-          node qa/review-mobile.cjs
-          node qa/guild-mobile.cjs
-          node qa/combination-mobile.cjs
+          node tools/build-landlord-local.mjs
+          node qa/landlord-touch.cjs
+      - name: Check Guseulbi in the browser
+        if: steps.scope.outputs.guseulbi == 'true'
+        run: node qa/guseulbi-browser.cjs
+      - name: Check Century, Splendor and Catan on phone screens
+        if: steps.scope.outputs.century == 'true' || steps.scope.outputs.splendor == 'true' || steps.scope.outputs.catan == 'true' || steps.scope.outputs.lobby == 'true'
+        env:
+          CENTURY: ${{ steps.scope.outputs.century }}
+          SPLENDOR: ${{ steps.scope.outputs.splendor }}
+          CATAN: ${{ steps.scope.outputs.catan }}
+          LOBBY: ${{ steps.scope.outputs.lobby }}
+        run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
+          if [ "$CATAN" = true ]; then node qa/catan-map-touch.cjs; fi
+          if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ]; then node qa/review-mobile.cjs; fi
+          if [ "$SPLENDOR" = true ]; then node qa/guild-mobile.cjs; fi
+          if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ] || [ "$LOBBY" = true ]; then node qa/combination-mobile.cjs; fi
+      - name: Check Second 51 two-player play on phones
+        if: steps.scope.outputs.second == 'true'
+        run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
           node qa/second-duo.cjs
           node qa/second-duo-cards.cjs
+      - name: Check world-table two-player and touch play
+        if: steps.scope.outputs.ww == 'true'
+        run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
           ONLY=33,38 node qa/ww-duo-sports.cjs
           ONLY=21,24,19,5,28 node qa/ww-duo-cards.cjs
           ONLY=41,39,42,40 MS=150000 node qa/ww-duo-arcade.cjs
           node qa/ww-speed-duo-touch.cjs
           node qa/ww-riichi-touch.cjs
+      - name: Check lessons on wide and phone screens
+        if: steps.scope.outputs.lessons == 'true'
+        run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
           node qa/lesson-wide.cjs
           ONLY='^(ww-4|ww-16|ww-48|second-15|second-31|tichu|spice|splendor-base|catan-sea|azul|santorini|go)$' node qa/lesson-mobile.cjs
+      - name: Check Culdcept in the browser
+        if: steps.scope.outputs.cept == 'true'
+        run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
           node qa/cept-ps2-progress.cjs
           node qa/cept-ps2-audit-route.cjs
           node qa/cept-ps2-progress-browser.cjs
@@ -121,34 +241,72 @@ jobs:
           node qa/cept-edition-story-browser.cjs
           node qa/cept-campaign-mobile.cjs
           node qa/cept-hotseat.cjs
-          node qa/cept-ps2-audit-ui.cjs > "$RUNNER_TEMP/cept-ps2-audit-ui.log" 2>&1 || { cat "$RUNNER_TEMP/cept-ps2-audit-ui.log"; echo "::error title=cept-ps2-audit-ui::$(tail -c 1200 "$RUNNER_TEMP/cept-ps2-audit-ui.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-ps2-sim-fixes.cjs > "$RUNNER_TEMP/cept-ps2-sim-fixes.log" 2>&1 || { cat "$RUNNER_TEMP/cept-ps2-sim-fixes.log"; echo "::error title=cept-ps2-sim-fixes::$(tail -c 1200 "$RUNNER_TEMP/cept-ps2-sim-fixes.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-ps2-polish.cjs > "$RUNNER_TEMP/cept-ps2-polish.log" 2>&1 || { cat "$RUNNER_TEMP/cept-ps2-polish.log"; echo "::error title=cept-ps2-polish::$(tail -c 1200 "$RUNNER_TEMP/cept-ps2-polish.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-hand-use.cjs > "$RUNNER_TEMP/cept-hand-use.log" 2>&1 || { cat "$RUNNER_TEMP/cept-hand-use.log"; echo "::error title=cept-hand-use::$(tail -c 1200 "$RUNNER_TEMP/cept-hand-use.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-overlaps.cjs > "$RUNNER_TEMP/cept-overlaps.log" 2>&1 || { cat "$RUNNER_TEMP/cept-overlaps.log"; echo "::error title=cept-overlaps::$(tail -c 1200 "$RUNNER_TEMP/cept-overlaps.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-has-flags.cjs > "$RUNNER_TEMP/cept-has-flags.log" 2>&1 || { cat "$RUNNER_TEMP/cept-has-flags.log"; echo "::error title=cept-has-flags::$(tail -c 1200 "$RUNNER_TEMP/cept-has-flags.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-redraw.cjs > "$RUNNER_TEMP/cept-redraw.log" 2>&1 || { cat "$RUNNER_TEMP/cept-redraw.log"; echo "::error title=cept-redraw::$(tail -c 1200 "$RUNNER_TEMP/cept-redraw.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-preload.cjs > "$RUNNER_TEMP/cept-preload.log" 2>&1 || { cat "$RUNNER_TEMP/cept-preload.log"; echo "::error title=cept-preload::$(tail -c 1200 "$RUNNER_TEMP/cept-preload.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-perf-panel.cjs > "$RUNNER_TEMP/cept-perf-panel.log" 2>&1 || { cat "$RUNNER_TEMP/cept-perf-panel.log"; echo "::error title=cept-perf-panel::$(tail -c 1200 "$RUNNER_TEMP/cept-perf-panel.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-new-hub.cjs > "$RUNNER_TEMP/cept-new-hub.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-hub.log"; echo "::error title=cept-new-hub::$(tail -c 1200 "$RUNNER_TEMP/cept-new-hub.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-new-touch.cjs > "$RUNNER_TEMP/cept-new-touch.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-touch.log"; echo "::error title=cept-new-touch::$(tail -c 1200 "$RUNNER_TEMP/cept-new-touch.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-new-guide.cjs > "$RUNNER_TEMP/cept-new-guide.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-guide.log"; echo "::error title=cept-new-guide::$(tail -c 1200 "$RUNNER_TEMP/cept-new-guide.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-load-guard.cjs > "$RUNNER_TEMP/cept-load-guard.log" 2>&1 || { cat "$RUNNER_TEMP/cept-load-guard.log"; echo "::error title=cept-load-guard::$(tail -c 1200 "$RUNNER_TEMP/cept-load-guard.log" | tr '\n' ' ')"; exit 1; }
-          node qa/cept-new-progress.cjs > "$RUNNER_TEMP/cept-new-progress.log" 2>&1 || { cat "$RUNNER_TEMP/cept-new-progress.log"; echo "::error title=cept-new-progress::$(tail -c 1200 "$RUNNER_TEMP/cept-new-progress.log" | tr '\n' ' ')"; exit 1; }
+          for t in cept-ps2-audit-ui cept-ps2-sim-fixes cept-ps2-polish cept-hand-use cept-overlaps cept-has-flags cept-redraw cept-preload cept-perf-panel cept-new-hub cept-new-touch cept-new-guide cept-load-guard cept-new-progress; do
+            node "qa/$t.cjs" > "$RUNNER_TEMP/$t.log" 2>&1 || { cat "$RUNNER_TEMP/$t.log"; echo "::error title=$t::$(tail -c 1200 "$RUNNER_TEMP/$t.log" | tr '\n' ' ')"; exit 1; }
+          done
           node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-wide.log" 2>&1 || echo "::warning title=Browser simulation (wide)::$(tail -c 1200 "$RUNNER_TEMP/sim-wide.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-wide.log"
           node qa/sim/cept-browser-sim.cjs 390x844 ps2-1 2 "$RUNNER_TEMP/sim-tall" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-tall.log" 2>&1 || echo "::warning title=Browser simulation (tall)::$(tail -c 1200 "$RUNNER_TEMP/sim-tall.log" | tr '\n' ' ')"
           head -c 3000 "$RUNNER_TEMP/sim-tall.log"
           node qa/cept-room.cjs --recover-only
-          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century 'node qa/rejoin-release.cjs && node qa/guild-mobile.cjs --rooms && node qa/cept-cloud-room.cjs && node qa/wallet.cjs && node qa/cept-ps2-account.cjs && node qa/account-sync.cjs && node qa/salon-room.cjs && node qa/salon-set-race.cjs'
+      - name: Check rooms, accounts and wallet on the Firebase emulator
+        if: steps.scope.outputs.splendor == 'true' || steps.scope.outputs.cept == 'true' || steps.scope.outputs.lobby == 'true' || steps.scope.outputs.cards == 'true' || steps.scope.outputs.salon == 'true'
+        env:
+          SPLENDOR: ${{ steps.scope.outputs.splendor }}
+          CEPT: ${{ steps.scope.outputs.cept }}
+          ACCOUNT: ${{ steps.scope.outputs.lobby == 'true' || steps.scope.outputs.cards == 'true' }}
+          SALON: ${{ steps.scope.outputs.salon }}
+        run: |
+          checks=()
+          if [ "$SPLENDOR" = true ]; then checks+=("node qa/rejoin-release.cjs" "node qa/guild-mobile.cjs --rooms"); fi
+          if [ "$CEPT" = true ]; then checks+=("node qa/cept-cloud-room.cjs"); fi
+          if [ "$ACCOUNT" = true ]; then checks+=("node qa/wallet.cjs"); fi
+          if [ "$CEPT" = true ]; then checks+=("node qa/cept-ps2-account.cjs"); fi
+          if [ "$ACCOUNT" = true ]; then checks+=("node qa/account-sync.cjs"); fi
+          if [ "$SALON" = true ]; then checks+=("node qa/salon-room.cjs" "node qa/salon-set-race.cjs"); fi
+          joined=$(printf ' && %s' "${checks[@]}"); joined=${joined# && }
+          echo "Emulator checks: $joined"
+          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century "$joined"
+      - name: Install Chromium for Guseulbi
+        if: steps.scope.outputs.guseulbi_only == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/qa" playwright@1.55.0
+          "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/qa/node_modules" >> "$GITHUB_ENV"
+      - name: Check Guseulbi rules and browser play
+        if: steps.scope.outputs.guseulbi_only == 'true'
+        run: |
+          node qa/guseulbi-run.mjs 25
+          node qa/serve.cjs &
+          node qa/guseulbi-browser.cjs
+      - name: Download the currently published Pages artifact
+        if: steps.scope.outputs.guseulbi_only == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: ${{ steps.scope.outputs.published_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/guseulbi-pages
+      - name: Apply only the Guseulbi release files
+        if: steps.scope.outputs.guseulbi_only == 'true'
+        run: |
+          site="$RUNNER_TEMP/guseulbi-pages/site"
+          mkdir "$site"
+          tar -xf "$RUNNER_TEMP/guseulbi-pages/artifact.tar" --no-same-owner -C "$site"
+          test -f "$site/index.html"
+          test -f "$site/guseulbi.html"
+          while IFS= read -r path; do
+            install -m 0644 -- "$path" "$site/${path#dist/}"
+          done < "$RUNNER_TEMP/guseulbi-release-files"
       - name: Stamp Culdcept scripts with this version
+        if: steps.scope.outputs.guseulbi_only != 'true'
         run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
-          path: dist
+          path: ${{ steps.scope.outputs.guseulbi_only == 'true' && format('{0}/guseulbi-pages/site', runner.temp) || 'dist' }}
   deploy:
     if: github.event_name != 'pull_request'
     permissions:

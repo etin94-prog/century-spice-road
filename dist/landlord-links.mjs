@@ -482,7 +482,9 @@ export function choiceCards(g,icon){
    '<button class="take" data-a="choose" data-v="'+k+'"><span class="portrait">'+icon(d.icon)+'</span><span class="offerText"><span class="offerTop">'+kindName(m)+base+(i<3?'<kbd>'+(i+1)+'</kbd>':'')+'</span><strong>'+d.name+'</strong><span class="rule">'+rich(m.desc)+'</span></span></button>'+
    '<button class="inspect" data-a="inspect" data-v="'+k+'" aria-label="'+d.name+' 효과와 보유 조합 상세">'+
    (h?'<span class="matchNote'+(m.warning||m.held[0]?.warning?' caution':'')+'">'+rich(h)+'</span>':'')+progress+
-   '<span class="strip">'+strip(m,icon)+'<span class="more">효과 상세 ›</span></span></button></article>'
+   '<span class="strip">'+strip(m,icon)+'<span class="more">효과 상세 ›</span></span></button>'+
+   // Touch has no hover: this shows the same partner glow on the reels.
+   (m.held.length?'<button class="seeBoard" data-a="seeBoard" data-v="'+k+'" aria-label="'+d.name+'과 조합되는 심볼을 슬롯에서 보기"><span aria-hidden="true">◎</span><span>판에서</span></button>':'')+'</article>'
  }).join('')
 }
 

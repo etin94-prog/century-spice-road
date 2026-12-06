@@ -17,7 +17,7 @@ function value(g,k){
  const d=g.deck,room=g.items.length<2,need=!g.items.some(cut)
  const strong=d.some(c=>has(c,'twice')||has(c,'tri'))
  return ({bag:room&&need?105:room?52:24,shop:room&&need&&!g.boughtSkin&&g.money>=7?145:0,
-  altar:d.some(c=>junk(g,c)&&!c.infused)?98:68,fire:strong?98:57,bone:d.some(c=>junk(g,c))?95:48,
+  altar:d.some(c=>junk(g,c)&&!c.infused)?98:68,fire:(strong?98:57)+(d.some(c=>c.id===main(g)&&c.p<5)?40:0),bone:d.some(c=>junk(g,c))?95:48,
   paint:strong?84:40,merge:strong?73:35,wood:5,trade:G.tradeTier(g)>=0?65:17,
   pick:32,trial:28,cost:18,tribe:12,prospect:10,fight:5})[k]||0
 }
@@ -25,9 +25,24 @@ export function route(g){
  const future=(r,i)=>value(g,g.rows[r][i])+(r+1===g.rows.length?0:.65*Math.max(...ids(g.rows[r+1]).filter(j=>G.connected(g,r,i,j)).map(j=>future(r+1,j))))
  return best(ids(g.rows[g.step]).filter(i=>G.accessible(g,i)),i=>future(g.step,i))
 }
+// Campfire. The 6725ba9 planner left most second heats to the generic event
+// handler, which heated an attack card again in every region. Measured on the
+// tuning seeds, that risk (half the time the card is eaten) pays: a mantis god
+// at attack 3 clears region two about three times as often as one at attack 1.
+// Spending fires on a ring worm to make later fires safe measured worse.
+function fire(g,choose,carry){
+ const e=g.event,d=g.deck,a=G.candidates(g)
+ if(e.source!==undefined){
+  const c=d[e.source]
+  if(g.safeFire||junk(g,c)||c.id==='worm'||e.stat==='p'&&c.p<6)return choose(e.source)
+  return choose.leave()
+ }
+ return choose(best(a,i=>e.stat==='h'&&junk(g,d[i])?300:carry(d[i])+50*(multi(d[i])-1)))
+}
 export function decide(g,click){
  const e=g.event,d=g.deck,a=G.candidates(g),o=e.options
  const choose=i=>{click('choose '+i);G.choose(g,i);return true}
+ choose.leave=()=>{click('leave');G.leave(g);return true}
  const pick=c=>priority(c)-(junk(g,c)?65:0)+(has(c,'split')&&d.some(x=>has(x,'twice'))?45:0)
   +(c.id==='hand'?56:0)+(has(c,'twice')&&d.some(x=>x.id==='hand')?90:0)
  const carry=c=>priority(c)+c.p*multi(c)*6
@@ -48,14 +63,7 @@ export function decide(g,click){
  if(!a.length)return false
  if(e.kind==='bone'&&d.length>1)return choose(best(a,i=>100*junk(g,d[i])-priority(d[i])))
  if(['paint','merge'].includes(e.kind))return choose(best(a,i=>carry(d[i])))
- if(e.kind==='fire'){
-  if(e.source!==undefined){
-   const c=d[e.source]
-   if(g.safeFire||junk(g,c)||e.stat==='p'&&(multi(c)>1||c.id==='direPup')&&c.p<6&&g.zone===0)return choose(e.source)
-   return false
-  }
-  return choose(best(a,i=>e.stat==='h'&&junk(g,d[i])?300:carry(d[i])+50*(multi(d[i])-1)))
- }
+ if(e.kind==='fire')return fire(g,choose,carry)
  if(e.kind==='altar'){
   if(e.source!==undefined){
    const donor=d[e.source]
@@ -132,16 +140,20 @@ function turns(g,width,moves,settle){
  }
  return ends.sort((a,b)=>b.rank-a.rank)
 }
+// Greedy rollout: best reply turn, repeated depth times.
+function rollout(node,depth,width,moves,settle){
+ const h=node.after
+ if(!depth||h.b.result||B.pending(h.b)||h.b.trade)return node.rank
+ const next=turns(h,width,moves,settle)[0]
+ return .25*node.rank+.75*rollout(next,depth-1,width,moves,settle)
+}
 export function tactics(g,width,moves,settle){
  const options=turns(g,width+1,moves,settle),top=options[0],b=g.b
- if(top.after.b.result||!b.boss)return top.actions
- // Compare postponing the wall with actually surviving its first attack.
- const choices=[...new Set([...options.slice(0,3),options.find(x=>x.after.b.phase>b.phase),options.find(x=>x.after.b.phase===b.phase)])].filter(Boolean)
- const forecast=new Map(choices.map(x=>{
-  const h=x.after
-  if(h.b.result||B.pending(h.b)||h.b.trade)return [x,x.rank]
-  const next=turns(h,width,moves,settle)[0]
-  return [x,.25*x.rank+.75*next.rank]
- }))
+ if(top.after.b.result)return top.actions
+ // Look ahead in every battle. A move that looks best now can spend the only
+ // blood source or skip the side deck and lose the next turn. In boss fights
+ // this also compares postponing the wall with surviving it.
+ const choices=[...new Set([...options.slice(0,5),options.find(x=>x.after.b.phase>b.phase),options.find(x=>x.after.b.phase===b.phase)])].filter(Boolean)
+ const forecast=new Map(choices.map(x=>[x,rollout(x,1,width,moves,settle)]))
  return best(choices,x=>forecast.get(x)).actions
 }

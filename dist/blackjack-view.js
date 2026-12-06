@@ -135,7 +135,7 @@ function showShuffle(delay,length){
   const notice=$('shoeNotice');
   notice.textContent='6덱 다시 섞는 중';
   notice.hidden=false;
-  noticeTimer=setTimeout(()=>{notice.hidden=true;},Math.max(650,delay+length));
+  noticeTimer=setTimeout(()=>{notice.hidden=true;},Math.max(GameSpeed.ms(650),delay+length));
 }
 function holdOpening(ms){
   if(!ms)return;
@@ -149,7 +149,7 @@ function holdOpening(ms){
 }
 function scheduleDealer(){
   if(!opening&&['bots','dealer'].includes(g.phase)&&!$('help').open)
-    timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g,botDifficulty.value));},450);
+    timer=setTimeout(()=>{if(fresh())updateWithAudio(()=>Blackjack.dealerStep(g,botDifficulty.value));},GameSpeed.ms(450));
 }
 
 // A refused tap says why in the status line, with the refusal sound and pulse.

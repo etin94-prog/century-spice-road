@@ -96,7 +96,7 @@ output:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%
  .shop{padding:8px}.goods{gap:5px}.pins button{padding:5px;min-width:34px}
 }
 @media(prefers-reduced-motion:no-preference){
- .last .piece,.reels>*{animation:land .23s ease-out}
+ .last .piece,.reels>*{animation:land calc(.23s * var(--game-speed, 1)) ease-out}
  @keyframes land{from{transform:translateY(-9px);opacity:.5}}
 }
 
@@ -110,7 +110,7 @@ output:not(:empty){position:fixed;bottom:16px;left:50%;transform:translateX(-50%
 .pegboard{height:220px;position:relative;background:radial-gradient(circle,#dbc999 2px,transparent 3px) 0 0/20% 31px,#371f2d;border:3px solid #ae905c}
 .pegboard i{position:absolute;width:19px;height:19px;transform:translate(-50%,-50%);border:2px solid #fff3b2;background:#fdaa31;border-radius:50%;box-shadow:0 0 12px #ffbe58}
 .reveal .winner{border-color:#ffe774;box-shadow:0 0 14px #ffd364}
-@media(prefers-reduced-motion:no-preference){.reveal span{animation:roll .5s ease-out}.reveal span:nth-child(2){animation-duration:.65s}.reveal span:nth-child(3){animation-duration:.8s}@keyframes roll{from{transform:rotateX(540deg)}}}
+@media(prefers-reduced-motion:no-preference){.reveal span{animation:roll calc(.5s * var(--game-speed, 1)) ease-out}.reveal span:nth-child(2){animation-duration:calc(.65s * var(--game-speed, 1))}.reveal span:nth-child(3){animation-duration:calc(.8s * var(--game-speed, 1))}@keyframes roll{from{transform:rotateX(540deg)}}}
 
 @media(min-width:721px) and (max-height:520px){
  main{padding:0 12px 10px}.top{min-height:46px;padding:2px 0}.top button{min-height:38px;padding:6px 12px}
@@ -421,3 +421,17 @@ dialog .catalog{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1
 .sigBless{clip-path:polygon(40% 0,60% 0,60% 40%,100% 40%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 40%,40% 40%)}
 .sigRipple{border:3px solid currentColor;border-radius:50%}
 .signature .sigName{color:#fff1ca}
+
+/* Touch screens: keep every control at least about 44px to the finger, even
+   when the landscape layout shrinks the drawn button, and stop fixed
+   backgrounds from repainting the whole page while scrolling. */
+@media(pointer:coarse){
+ body,body[data-scene=home]{background-attachment:scroll}
+ .pinLock:after{inset:-9px}
+ .top button,.top .button,.controls button,.expansion button,.marketFoot button,.listing button:not(.offer){min-height:42px}
+ .cell,.pocket,.rack .card,.offer{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
+}
+@media(pointer:coarse) and (min-width:721px) and (max-height:560px){
+ .top{min-height:48px}.controls button{padding:4px 10px}
+ .expansion button,.marketFoot button{padding:4px 12px}
+}

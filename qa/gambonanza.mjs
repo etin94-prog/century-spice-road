@@ -77,6 +77,21 @@ test('three stalemates end a stage without duplicating start bonuses',()=>{
  R.start(g);assert.equal(g.draws,1);assert.equal(g.cards.length,1)
  R.start(g);R.start(g);assert.equal(g.phase,'lost')
 })
+test('a reserve piece that can still land prevents a stalemate',()=>{
+ const stuck=fixture([['P',5]],[['P',0]])
+ R.start(stuck);assert.equal(stuck.draws,1)
+ const g=fixture([['P',5],['R',null]],[['P',0]])
+ R.start(g);assert.equal(g.draws,0);assert.equal(g.phase,'battle')
+ const p=R.stock(g)[0];assert.ok(R.act(g,p.id,R.targets(g,p)[0]))
+ assert.equal(R.stock(g).length,0)
+})
+test('after a win no surviving piece returns onto a collapsed square',()=>{
+ const g=fixture([['R',20],['N',null]],[['P',0]])
+ R.start(g);g.holes=[20,21];g.warning=[22];move(g,20,0)
+ assert.equal(g.phase,'reward');assert.deepEqual(g.holes,[]);assert.deepEqual(g.warning,[])
+ assert.equal(R.at(g,20).t,'R')
+ for(const p of R.army(g))assert.ok(R.squares(g).includes(p.pos))
+})
 test('all 200 gambits can enter a seeded game, resolve actions and serialize',()=>{
  assert.equal(Object.keys(gambits).length,200)
  for(const id of Object.keys(gambits)){
@@ -251,8 +266,9 @@ test('mask checks the original color, flips after capture and falls after reply'
  const g=fixture([['R',21],['K',24]],[['P',1],['R',0]],['enigma'])
  g.game=5;g.route[0]='mask';assert.equal(R.maskBlack(g),false)
  assert.equal(R.maskBlack({...g,level:3}),true)
- R.start(g);move(g,21,1)
- assert.equal(R.black(g,1),true);assert.ok(g.holes.includes(1))
+ R.start(g);const events=R.record(g,()=>move(g,21,1))
+ // The board is cleared at settlement, so the collapse is checked in the recorded sequence.
+ assert.equal(R.black(g,1),true);assert.ok(events.some(e=>e.kind==='fall'&&e.to===1))
  assert.equal(g.phase,'reward');assert.equal(g.reward.captures,1)
 })
 test('curse stays in the middle three ranks and covers exactly five tiles',()=>{

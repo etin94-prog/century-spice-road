@@ -1,0 +1,54 @@
+{
+  "sha256": "65f15b161cde93d5c622968313c6873654f24034fc644af10e7ade5bee2a0178",
+  "seedList": "5058572cc55f0492240cb1ab0e44b3f25ff1f1cf4e569082dd8746d43cc09cfc",
+  "attempts": [
+    {
+      "seed": 229829619,
+      "screen": "challengeWon",
+      "inputs": 238,
+      "fights": 13
+    },
+    {
+      "seed": 1680815842,
+      "screen": "challengeWon",
+      "inputs": 394,
+      "fights": 13
+    },
+    {
+      "seed": 1024858569,
+      "screen": "challengeWon",
+      "inputs": 249,
+      "fights": 13
+    },
+    {
+      "seed": 172420020,
+      "screen": "challengeWon",
+      "inputs": 211,
+      "fights": 13
+    },
+    {
+      "seed": 1148836810,
+      "screen": "challengeWon",
+      "inputs": 376,
+      "fights": 13
+    },
+    {
+      "seed": 2397667168,
+      "screen": "challengeWon",
+      "inputs": 232,
+      "fights": 13
+    },
+    {
+      "seed": 1489861774,
+      "screen": "challengeWon",
+      "inputs": 399,
+      "fights": 13
+    },
+    {
+      "seed": 164142865,
+      "screen": "challengeWon",
+      "inputs": 654,
+      "fights": 13
+    }
+  ]
+}
