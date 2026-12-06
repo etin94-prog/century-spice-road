@@ -1,5 +1,5 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
-import {connect} from './balatro-save.mjs'
+import {connect} from './balatro-save.mjs?v=account-2'
 import * as P from './balatro-progress.mjs?v=replay-1'
 import * as D from './balatro-data.mjs'
 import * as E from './balatro-engine.mjs?v=replay-1'
@@ -123,8 +123,13 @@ function refreshSave(){
   show('conflict','어떤 기록을 이어갈까요?','<p>두 곳에서 진행했습니다. 런과 해금, 통계, 설정이 함께 바뀝니다. 다른 기록은 이 기기의 설정에서 복구할 수 있습니다.</p>'+describe(local)+btn('localSave','이 기기 기록 사용','blue wide')+describe(remote)+btn('remoteSave','서버 기록 사용','green wide'))
  }
 }
+function accountPanel(){
+ if(storage.file)return '<button class="save-status" data-a="options">'+indicator()+'</button>'
+ if(storage.owner)return '<section class="account-panel signed"><div><strong>내 계정</strong>'+indicator()+'</div>'+btn('options','저장 및 계정 설정')+'</section>'
+ return '<section class="account-panel"><div><strong>로그인하고 이어서 플레이하세요</strong><span>게스트 기록은 이 기기에만 남아요. 처음이라면 아이디를 만들어 진행 상황과 해금을 저장하세요.</span></div><div class="account-actions">'+btn('login','기존 아이디로 로그인','blue')+btn('register','새 아이디 만들기','green')+'</div></section>'
+}
 function title(){
- return '<section class="title"><header><a href="index.html#roguelike">‹ 보드게임 테이블</a>'+btn('help','게임 방법')+'</header><div class="hero"><div class="fan">'+back('red')+art({t:'joker',k:'joker'})+card({r:14,s:0})+'</div>'+logoHTML+'<h1>발라트로</h1></div><nav>'+btn('setup','플레이','blue big')+btn('options','설정','orange')+btn('stats','통계','red')+btn('collection','컬렉션','green')+(resumable()?btn('continue','이어하기　·　앤티 '+s.ante+'　라운드 '+s.round,'green continue'):'')+'</nav><button class="save-status" data-a="options">'+indicator()+'</button></section>'
+ return '<section class="title"><header><a href="index.html#roguelike">‹ 보드게임 테이블</a>'+btn('help','게임 방법')+'</header><div class="hero"><div class="fan">'+back('red')+art({t:'joker',k:'joker'})+card({r:14,s:0})+'</div>'+logoHTML+'<h1>발라트로</h1></div><nav>'+btn('setup','플레이','blue big')+btn('options','설정','orange')+btn('stats','통계','red')+btn('collection','컬렉션','green')+(resumable()?btn('continue','이어하기　·　앤티 '+s.ante+'　라운드 '+s.round,'green continue'):'')+'</nav>'+accountPanel()+'</section>'
 }
 function setup(){
  challenge=0
@@ -387,7 +392,8 @@ function options(){
  (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
- (storage.backup?btn('backup','이전 기록 복구'):'')+'<a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
+ (storage.backup?btn('backup','이전 기록 복구'):'')+
+ '<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
 function inspect(g,i){
  if(g==='choices'){packIndex=i;save();render();return}
@@ -563,7 +569,23 @@ function action(command){
  if(a==='stats')return show('stats','통계',row(btn('usage','사용 기록','blue'),btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>연승 '+(progress.streak||0)+'회　최고 연승 '+(progress.bestStreak||0)+'회</p><p>카드 플레이 '+(progress.counts.played||0)+'장　버리기 '+(progress.counts.discarded||0)+'장</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
- if(a==='account'){close();return Wallet.open()}
+ if(a==='account'||a==='login'||a==='register'){close();return Wallet.open(a==='register'?'register':'login')}
+ if(a==='askReset'||a==='askUndo'){
+  const undo=a==='askUndo',backup=storage.resetBackup
+  if(undo&&!backup)return options()
+  const scope=storage.owner?'<b>'+esc(storage.owner)+'</b> 계정의 변경 사항은 동기화 후 다른 기기에도 적용됩니다.':'이 기기의 발라트로 기록에만 적용됩니다.'
+  return show('reset',undo?'초기화 전 기록을 복구할까요?':'발라트로를 처음부터 시작할까요?',
+   (undo?describe(backup)+'<p>위 기록으로 돌아가며 현재 기록은 이 기기에 대신 보관됩니다.</p>':'<p>진행 중인 런, 덱과 카드 해금, 컬렉션, 챌린지, 업적, 통계를 모두 처음 상태로 되돌립니다. 소리와 화면 설정은 유지됩니다.</p>')+
+   '<p>'+scope+' 테이블 칩과 다른 게임 기록은 그대로입니다.</p><p>이 기기에 직전 기록 한 개를 남깁니다. 브라우저 데이터를 지우면 복구할 수 없습니다.</p>'+
+   (undo?'':'<label>계속하려면 <b>초기화</b>를 입력하세요. <input id="resetWord" autocomplete="off" placeholder="초기화"></label>')+
+   row(btn('options','취소'),btn(undo?'undoReset':'resetNow',undo?'이 기록으로 복구':'전체 기록 초기화','red',!undo)))
+ }
+ if(a==='resetNow'||a==='undoReset'){
+  if(modal.dataset.panel!=='reset'||a==='resetNow'&&$('#resetWord')?.value.trim()!=='초기화')return
+  const data=a==='undoReset'?storage.resetBackup?.data:{run:null,stats:{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}},options:opt,sel:[],packIndex:-1}
+  if(!data||!storage.reset(data))show('resetError','기록을 바꾸지 못했습니다','<p>로그인 중이라면 설정에서 지금 동기화를 누르고 서버 연결이나 저장 완료를 확인한 뒤 다시 시도하세요. 이 기기의 저장 공간도 확인하세요.</p>'+btn('options','설정으로'))
+  return
+ }
  if(a==='sync'){refreshSave();return storage.sync()}
  if(a==='localSave'||a==='remoteSave')return storage.resolve(a==='localSave')
  if(a==='backup')return show('backup','이전 기록 복구',describe(storage.backup)+'<p>현재 기록은 대신 이 기기에 보관됩니다.</p>'+btn('restore','이 기록으로 교체','orange wide'))
@@ -616,6 +638,7 @@ function action(command){
  if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
  update();render()
 }
+document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{

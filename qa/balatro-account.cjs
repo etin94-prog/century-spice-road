@@ -16,6 +16,13 @@ async function lobby(p){await p.goto(url('index.html'));await p.evaluate(()=>Wal
 async function game(p){await p.goto(url('balatro.html'));await p.waitForSelector('.hero')}
 const login=(p,n=name)=>p.evaluate(([n,pw])=>Wallet.login(n,pw),[n,pw])
 const register=(p,n=name)=>p.evaluate(([n,pw])=>Wallet.register(n,pw),[n,pw])
+async function sign(p,mode){
+ await click(p,mode)
+ await p.fill('#walletName',name)
+ await p.fill('#walletPass',pw)
+ await p.click('#walletForm button[type=submit]:visible')
+ await p.waitForSelector('.account-panel.signed')
+}
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome'})
  try{
@@ -32,9 +39,9 @@ const register=(p,n=name)=>p.evaluate(([n,pw])=>Wallet.register(n,pw),[n,pw])
   await click(a,'select '+(await local(a)).data.run.hand[0])
   await click(a,'options');await click(a,'opt quiet');await click(a,'home')
   const guest=(await local(a)).data
-  await lobby(a);await register(a);await game(a);await synced(a)
+  await sign(a,'register');await synced(a)
   assert.deepEqual((await cloud(a)).data,guest)
-  await lobby(c);await login(c);await game(c);await synced(c)
+  await game(c);await sign(c,'login');await synced(c)
   assert.deepEqual((await local(c)).data,guest)
   await click(c,'continue');await click(c,'discard');await click(c,'options');await synced(c)
   const after=(await cloud(c)).data
@@ -64,6 +71,24 @@ const register=(p,n=name)=>p.evaluate(([n,pw])=>Wallet.register(n,pw),[n,pw])
   await lobby(a);await a.evaluate(()=>Wallet.logout());await login(a);await game(a);await synced(a)
   assert.deepEqual((await local(a)).data.sel,[after.run.hand[0]])
   console.log('logout, account isolation, legacy server migration and re-login passed')
+  const before=(await cloud(a)).data,chips=await a.evaluate(()=>Wallet.chips)
+  await click(a,'options');await click(a,'askReset')
+  await a.fill('#resetWord','초기')
+  assert.ok(await a.isDisabled('[data-a=resetNow]'))
+  await a.fill('#resetWord','초기화');await click(a,'resetNow')
+  await a.waitForFunction(()=>!document.querySelector('[data-a=continue]')&&document.querySelector('.hero'))
+  await synced(a)
+  const clean=(await cloud(a)).data
+  assert.equal(clean.run,null);assert.equal(clean.stats.runs,0);assert.deepEqual(clean.options,before.options)
+  assert.equal(await a.evaluate(()=>Wallet.chips),chips)
+  await game(c);await c.waitForFunction(()=>!document.querySelector('[data-a=continue]'));await synced(c)
+  await click(c,'options');assert.equal(await c.locator('[data-a=askUndo]').count(),0)
+  await click(a,'options');await click(a,'askUndo');await click(a,'undoReset')
+  await a.waitForSelector('[data-a=continue]');await synced(a)
+  assert.deepEqual((await cloud(a)).data,before)
+  await game(c);await c.waitForSelector('[data-a=continue]');await synced(c)
+  assert.deepEqual((await local(c)).data,before)
+  console.log('confirmed reset, settings, chips, browser-local undo and second-device restore passed')
   assert.deepEqual(errors,[])
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
