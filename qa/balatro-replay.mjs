@@ -163,3 +163,22 @@ test('Illusion consumes a pool roll for every ordinary slot and an edition roll 
  }
  assert.ok(cards>0)
 })
+
+
+test('spectral creation uses separate destruction, rank/suit and enhancement streams across resume',()=>{
+ for(const [k,count,key] of [['familiar',3,'familiar_create'],['grim',2,'grim_create'],['incant',4,'incantation_create']]){
+  const s=E.start('red','SPCREATE');E.begin(s)
+  s.items=[{t:'spectral',k}]
+  const expected=JSON.parse(JSON.stringify(s)),copy=JSON.parse(JSON.stringify(s))
+  const victim=s.hand[Math.floor(E.rand(expected,'random_destroy')*s.hand.length)]
+  E.rand(copy,'misc')
+  for(const x of [s,copy])E.useItem(x,0,[])
+  assert.deepEqual(copy.cards,s.cards);assert.ok(!s.cards.some(c=>c.id===victim))
+  for(const c of s.cards.slice(-count)){
+   assert.equal(c.r,k==='grim'?14:k==='familiar'?11+Math.floor(E.rand(expected,key)*3):2+Math.floor(E.rand(expected,key)*9))
+   assert.equal(c.s,[0,1,3,2][Math.floor(E.rand(expected,key)*4)])
+   assert.equal(c.e,['bonus','mult','wild','glass','steel','gold','lucky'][Math.floor(E.rand(expected,'spe_card')*7)])
+  }
+  for(const stream of [key,'random_destroy','spe_card'])assert.equal(s.streams[stream],expected.streams[stream])
+ }
+})

@@ -584,8 +584,14 @@ function apply(s,a,ids){
  }
  if(k==='immolate'){remove(s,shuffle(s,[...s.hand].sort((a,b)=>a-b),'immolate').slice(0,5));s.money+=20}
  if(['familiar','grim','incant'].includes(k)){
-  remove(s,[pick(s,s.hand,k)])
-  for(let i=0;i<({familiar:3,grim:2,incant:4}[k]);i++){addCard(s,{...playing(s,false),r:k==='grim'?14:k==='familiar'?pick(s,[11,12,13]):2+Math.floor(rand(s)*9),e:pick(s,keys(enhancements).filter(e=>e!=='stone'))});s.hand.push(s.uid)}
+  remove(s,[pick(s,s.hand,'random_destroy')])
+  const key=(k==='incant'?'incantation':k)+'_create'
+  const pool=['bonus','mult','wild','glass','steel','gold','lucky']
+  for(let i=0;i<({familiar:3,grim:2,incant:4}[k]);i++){
+   const r=k==='grim'?14:k==='familiar'?pick(s,[11,12,13],key):2+Math.floor(rand(s,key)*9)
+   addCard(s,{r,s:pick(s,[0,1,3,2],key),e:pick(s,pool,'spe_card')})
+   s.hand.push(s.uid)
+  }
  }
  if(k==='sigil'||k==='ouija'){
   const r=k==='ouija'?2+Math.floor(rand(s,'ouija')*13):null,suit=k==='sigil'?pick(s,[0,1,3,2],'sigil'):null
