@@ -23,7 +23,9 @@ const CepterEditionFigures={
     'odradek','oldwillow','ouroboros','pan','pyrallis','pyrodrake','pyromancer',
     'quakebeast','redcap','sabreclaw','salamander','sandman','seamonk','selenear',
     'shadefolk','siren','sonascetic','soulcollector','sphinx','steamgear','tengu',
-    'tetramorph'
+    'tetramorph','thunderbeak','tigerbeetle','trampleweed','unseenstalker','valkyria','wallofice',
+    'wallofstone','wereboar','werewolf','willothewisp','wizard','woodfolk','wraith',
+    'wyvern','yowie'
   ]),
   ps2:new Set([]),dc:new Set([]),ps1:new Set([]),'3ds':new Set([]),
   saga:new Set([]),revolt:new Set([]),begins:new Set([])
