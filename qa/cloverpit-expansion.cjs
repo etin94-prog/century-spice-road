@@ -41,3 +41,12 @@ for(const [id,ids] of Object.entries(C.recipes)){
  assert(old.fx);assert.equal(old.spins,2)
 }
 console.log('198 catalog entries, all named recipes, charged effects, forced special, traits and legacy save passed')
+
+{
+ const s=fresh();s.day=1;s.left=0;s.bank=65n;s.cash=10n
+ assert(E.act(s,'roll',null,100));assert.equal(s.expires,15100)
+ s.shop=['case'];assert(E.act(s,'buy','case',200));assert.equal(s.expires,undefined)
+ s.cash=0n;E.reconcile(s,300);assert.equal(s.expires,15300)
+ E.reconcile(s,900);assert.equal(s.expires,15300)
+ E.reconcile(s,15300);assert.equal(s.end,'fall')
+}

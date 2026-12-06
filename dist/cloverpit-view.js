@@ -285,5 +285,5 @@
     document.querySelectorAll('[data-clock]').forEach(el=>el.textContent=left)
   }
   setInterval(tick,200)
-  save();render();if(s.end)show('end')
+  E.reconcile(s);save();render();if(s.end)show('end')
 })()

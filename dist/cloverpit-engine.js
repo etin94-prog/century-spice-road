@@ -174,7 +174,20 @@ const Pit = (() => {
     s.end=id;if(id!=='fall')s.meta[id]=true
     note(s,D.endings[id][0])
   }
+  // Spending, instant charms and surgery can change solvency after the last spin.
+  function reconcile(s,now=Date.now()){
+    if(s.end)return
+    if(s.expires&&now>=s.expires){finish(s,'fall');return}
+    if(s.left||s.bank+s.cash>=debt(s)){delete s.expires;return}
+    if(s.expires&&!has(s,'ankh'))return
+    if(!X.rescue(s))s.expires??=now+15000
+  }
   function act(s,a,k,now=Date.now()){
+    const changed=applyAction(s,a,k,now)
+    if(changed)reconcile(s,now)
+    return changed
+  }
+  function applyAction(s,a,k,now){
     if(s.end)return false
     const x=X.init(s)
     if(s.expires&&now>=s.expires){finish(s,'fall');return true}
@@ -204,7 +217,7 @@ const Pit = (() => {
         s.receipt='정산 +'+fmt(s.pot)+' · 이자 +'+fmt(bonus)+' · 티켓 +'+t
         s.log.unshift(s.receipt);s.cash+=s.pot+bonus;s.tickets+=t;X.roundEnd(s);s.pot=0n;s.left--
         if(s.red&&s.call&&s.call.kind==='normal')ring(s)
-        if(!s.left&&s.bank+s.cash<debt(s)&&!X.rescue(s))s.expires=now+15000
+
       }
     }else if(a==='use'&&s.spins&&has(s,k)&&D.charms[k][4]&&!s.used.includes(k)){
       s.used.push(k);s.usedNext.push(k);note(s,D.charms[k][0]+' 준비 완료')
@@ -235,7 +248,7 @@ const Pit = (() => {
     }else if(a==='store'&&has(s,k)&&s.shelves.length<s.meta.drawers&&!s.shelves.includes(k)){
       s.bag.splice(s.bag.indexOf(k),1);s.shelves.push(k);note(s,'서랍에 넣었다. 다음 판에는 조각으로 변한다.')
     }else if(a==='take'&&s.shelves.includes(k)&&k!=='bone'&&!has(s,k)&&s.bag.length<X.slots(s)){
-      s.shelves.splice(s.shelves.indexOf(k),1);collect(s,k);if(k==='ankh'&&s.expires)X.rescue(s);s.shop=s.shop.filter(x=>x!==k);note(s,'보관한 부적을 꺼냈다.')
+      s.shelves.splice(s.shelves.indexOf(k),1);collect(s,k);s.shop=s.shop.filter(x=>x!==k);note(s,'보관한 부적을 꺼냈다.')
     }else if(a==='bone'&&s.shelves.includes('bone')&&s.parts<4){
       s.shelves.splice(s.shelves.indexOf('bone'),1);s.parts++;if(!s.meta.seen.includes('corpse'))s.meta.seen.push('corpse');piece(s);note(s,'조각을 장착했다. 다음 기한부터 빚 +5%.')
     }else if(a==='skull'&&!s.skull&&s.meta.drawers===4&&s.tickets>=1){
@@ -249,6 +262,6 @@ const Pit = (() => {
     else return false
     return true
   }
-  return {X,C,start,restart,fresh,act,encode,decode,stats,matches,score,generate,debt,cost,reward,rate,interest,risk,reroll,packages,unlocked,fmt}
+  return {X,C,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,debt,cost,reward,rate,interest,risk,reroll,packages,unlocked,fmt}
 })()
 if(typeof module!=='undefined')module.exports=Pit
