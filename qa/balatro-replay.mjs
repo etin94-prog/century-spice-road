@@ -271,3 +271,39 @@ test('Inactive food Jokers do not decay or consume extinction rolls, rental stil
  assert.equal(s.j[3].n,4);assert.ok(s.j[3].expired)
  assert.equal(s.streams.gros_michel,undefined);assert.equal(s.streams.cavendish,undefined)
 })
+
+// https://www.youtube.com/watch?v=glZ0O3Ry1C4 (seed shown at 21:17).
+// Use Purple Stake for the visible scaling and Eternal stickers.
+test('KAY5JLH1 Zodiac opening, both refills, shop and Buffoon choices',()=>{
+ let s=E.start('zodiac','KAY5JLH1',5)
+ assert.equal(s.boss,'head')
+ E.begin(s)
+ assert.equal(hand(s),'A♠ 8♣ 7♦ 5♦ 4♠ 4♦ 3♥ 2♦')
+ E.act(s,ids(s,'8♣ 7♦ 5♦ 4♦ 3♥'),true)
+ assert.equal(hand(s),'A♠ J♥ 10♥ 8♥ 7♥ 4♠ 4♥ 2♦')
+ s=restore(s)
+ E.act(s,ids(s,'A♠ 4♠ 2♦'),true)
+ assert.equal(hand(s),'K♠ K♥ J♥ 10♥ 8♥ 7♥ 4♥ 2♠')
+ assert.equal(E.act(s,ids(s,'K♥ J♥ 10♥ 8♥ 7♥')).total,320)
+ E.cash(s)
+ assert.equal(s.money,7)
+ assert.deepEqual(s.goods.map(a=>a.k),[5,'m3',4])
+ assert.deepEqual(s.packs.map(a=>[a.k,a.big]),[['buffoon',0],['arcana',1]])
+ E.buy(s,'goods',0,true)
+ E.buy(s,'packs',0)
+ assert.deepEqual(s.pack.choices.map(a=>a.k),['spade','blue'])
+ assert.ok(s.pack.choices[0].eternal)
+})
+
+test('KAY5JLH1 Violet Vessel footage at 17:24, first Queen retriggers and copied Photograph',()=>{
+ // Isolate the visible sequence through the holographic bonus. A later
+ // separate +5 in the recording is outside this assertion.
+ const s=game('spade','smile','blueprint','photo','chad')
+ s.level[5]=16;s.j[2].ed='holo'
+ const played=[12,14,12,11,9].map((r,id)=>card(r,{id,...(r===11||r===12?{e:'mult'}:{})}))
+ const result=S.score(s,played,[],()=>1)
+ assert.deepEqual(result.steps.filter(x=>x.x===2).map(x=>x.m),[92,184,392,784,1592,3184])
+ const last=result.steps.at(-1)
+ assert.deepEqual([last.c,last.m],[330,3224])
+ assert.equal(result.total,330*3224)
+})
