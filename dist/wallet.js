@@ -61,8 +61,13 @@ const Wallet=(()=>{
     if(state.token)soon();
     return state.chips;
   }
+  let connecting;
   async function db(){
     if(service)return service;
+    if(!connecting)connecting=connectDatabase().finally(()=>{connecting=null;});
+    return connecting;
+  }
+  async function connectDatabase(){
     const local=['127.0.0.1','localhost'].includes(location.hostname)&&new URL(location.href).searchParams.has('emulator');
     const config=local?{projectId:'demo-century',apiKey:'demo-key',databaseURL:'https://demo-century-default-rtdb.firebaseio.com'}:await fetch('./firebase-config.json').then(r=>{if(!r.ok)throw Error('서버 설정을 불러오지 못했습니다.');return r.json();});
     const base='https://www.gstatic.com/firebasejs/13.0.0/';
@@ -71,7 +76,19 @@ const Wallet=(()=>{
     const a=auth.getAuth(instance),database=d.getDatabase(instance);
     if(local&&!a.emulatorConfig){auth.connectAuthEmulator(a,'http://127.0.0.1:9099',{disableWarnings:true});d.connectDatabaseEmulator(database,'127.0.0.1',9000);}
     await a.authStateReady();if(!a.currentUser)await auth.signInAnonymously(a);
-    service={get:path=>d.get(d.ref(database,path)),update:values=>d.update(d.ref(database),values),transact:(path,change)=>d.runTransaction(d.ref(database,path),change),now:d.serverTimestamp};
+    // An embedded browser can lose its realtime transport while ordinary
+    // HTTPS still works. Reuse the current Firebase session for that path.
+    const recordRequest=async path=>{
+      if(!a.currentUser)throw Error('auth-unavailable');
+      const base=local?'http://127.0.0.1:9000':config.databaseURL;
+      const url=new URL(path+'.json',base+'/');
+      if(local)url.searchParams.set('ns','demo-century-default-rtdb');
+      url.searchParams.set('auth',await a.currentUser.getIdToken());
+      const response=await fetch(url,{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error(response.status===401||response.status===403?'permission-denied':'server-unavailable');
+      return response.json();
+    };
+    service={recordRequest,get:path=>d.get(d.ref(database,path)),update:values=>d.update(d.ref(database),values),transact:(path,change)=>d.runTransaction(d.ref(database,path),change),now:d.serverTimestamp};
     return service;
   }
   const hex=buffer=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('');
@@ -229,9 +246,25 @@ const Wallet=(()=>{
   // Other games keep their own record with the same ID, at accountData/<token>/<record>
   // (for example the Culdcept story's cards and books). Without an ID there is nothing on the server.
   const recordName=name=>{if(!/^[a-z0-9-]{1,32}$/.test(name))throw Error('기록 이름이 올바르지 않습니다.');return name;};
+  function bounded(task,ms){
+    let timer;
+    return Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('sync-timeout')),ms);})]).finally(()=>clearTimeout(timer));
+  }
   async function loadRecord(name){
     read();if(!state.token)return null;
-    const s=await db(),snap=await s.get('accountData/'+state.token+'/'+recordName(name));
+    const token=state.token,path='accountData/'+token+'/'+recordName(name),s=await db();
+    if(name==='balatro-v2'||name==='sync-bt-balatro'){
+      let entry;
+      try{entry=await s.recordRequest(path);}
+      catch(error){
+        if(error.message==='permission-denied')throw error;
+        const connected=await bounded(s.get('.info/connected'),12000);
+        if(!connected.val())throw error;
+        entry=(await bounded(s.get(path),12000)).val();
+      }
+      return entry?JSON.parse(entry.data):null;
+    }
+    const snap=await s.get(path);
     if(!snap.exists())return null;
     try{return JSON.parse(snap.val().data);}catch{return null;}
   }
@@ -286,14 +319,17 @@ const Wallet=(()=>{
     const q=id=>dialog.querySelector('#'+id),say=text=>{q('walletNote').textContent=text;};
     q('walletForm').onsubmit=async e=>{
       e.preventDefault();
-      const make=e.submitter?.value==='register',buttons=dialog.querySelectorAll('button');
+      const make=dialog.dataset.mode?dialog.dataset.mode==='register':e.submitter?.value==='register',buttons=dialog.querySelectorAll('button');
       buttons.forEach(b=>b.disabled=true);say(make?'아이디를 만드는 중…':'로그인하는 중…');
       try{
         await (make?register:login)(q('walletName').value.trim(),q('walletPass').value);
         q('walletPass').value='';say(make?'아이디를 만들었습니다. 칩이 서버에 저장됩니다.':'로그인했습니다. 서버의 칩을 불러왔습니다.');
       }catch(error){say(/PERMISSION_DENIED|permission/i.test(error.message)?'서버가 계정 저장을 아직 허용하지 않습니다.':error.message||'서버에 연결하지 못했습니다.');}
-      buttons.forEach(b=>b.disabled=false);paint();
+      buttons.forEach(b=>b.disabled=b.type==='submit'&&b.hidden);paint();
     };
+    const toggle=document.createElement('button');toggle.type='button';toggle.id='walletSwitch';
+    toggle.onclick=()=>setMode(dialog.dataset.mode==='register'?'login':'register');
+    q('walletForm').append(toggle);
     q('walletRefill').onclick=()=>{say(refill()>=LOW?'칩을 '+REFILL+'개로 채웠습니다.':'진행 중인 판에 건 칩이 있어 지금은 채울 수 없습니다.');};
     q('walletReset').onclick=async()=>{
       if(!window.confirm('칩이 500으로 초기화됩니다.'))return;
@@ -313,6 +349,7 @@ const Wallet=(()=>{
     return dialog;
   }
   function paint(){
+    if(state.name&&dialog?.dataset.mode)setMode('');
     const label=state.name||'게스트';
     document.querySelectorAll('[data-wallet-chips]').forEach(el=>{el.textContent=state.chips.toLocaleString('ko-KR');});
     document.querySelectorAll('[data-wallet-name]').forEach(el=>{el.textContent=state.name?state.name+(note?' · '+note:''):'게스트 · 아이디 만들기';});
@@ -322,7 +359,25 @@ const Wallet=(()=>{
     q('walletWho').textContent=state.name?label+' · 칩·게임 기록 서버 저장'+(note?' ('+note+')':''):'게스트 · 이 기기에만 저장';
     q('walletForm').hidden=!!state.name;q('walletOut').hidden=!state.name;q('walletReset').hidden=!state.name;q('walletRefill').hidden=state.chips>=LOW||holding();
   }
-  function open(){build();paint();dialog.querySelector('#walletNote').textContent='';if(!dialog.open)dialog.showModal();}
+  function setMode(mode){
+    const q=id=>dialog.querySelector('#'+id),split=mode==='login'||mode==='register',make=mode==='register';
+    dialog.dataset.mode=split?mode:'';
+    q('walletTitle').textContent=split?(make?'새 아이디 만들기':'기존 아이디로 로그인'):'내 칩 · 계정';
+    q('walletNote').textContent='';
+    q('walletPass').value='';q('walletPass').autocomplete=make?'new-password':'current-password';
+    q('walletPass').placeholder=make?'6자 이상':'다른 기기에서 쓰던 비밀번호';
+    q('walletName').placeholder=make?'한글·영문·숫자·밑줄 2~12자':'Board Game Table 아이디';
+    for(const button of q('walletForm').querySelectorAll('button[type=submit]')){
+      button.hidden=split&&button.value!==mode;button.disabled=button.hidden;
+      button.classList.toggle('primary',button.value===(make?'register':'login'));
+    }
+    const primary=q('walletForm').querySelector('button.primary');
+    primary.parentElement.prepend(primary);
+    q('walletSwitch').hidden=!split;
+    q('walletSwitch').textContent=make?'이미 아이디가 있어요 · 로그인':'처음 오셨나요? 새 아이디 만들기';
+    if(dialog.open)q('walletName').focus();
+  }
+  function open(mode){build();setMode(state.name?'':mode);paint();if(!dialog.open)dialog.showModal();}
 
   read();
   if(!state.device&&globalThis.crypto?.getRandomValues){

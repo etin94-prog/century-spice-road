@@ -33,6 +33,8 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
  const owner=wallet?.name||'',key=prefix+owner,backup='__balatro-backup:'+owner
  let status=file?'이 파일을 연 기기에 저장':owner?'서버 확인 중':'게스트 · 이 기기에 저장'
  let current=null,conflict=null,active=true,running,again=false,timer,started=false
+ let verified=false
+ const resetKey='__balatro-reset:'+owner
  const valid=()=>active&&(wallet?.name||'')===owner
  const announce=message=>{status=message;if(started&&valid())notify()}
  const failed=()=>announce('저장 실패 · 기기 저장 공간을 확인하세요')
@@ -78,7 +80,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
    write({...payload(remote),base})
    if(different&&!lobby){changed();return}
   }
-  if(!current){announce('계정 연결됨 · 첫 저장 대기');return}
+  if(!current){verified=true;announce('서버 연결됨 · 첫 플레이부터 자동 저장');return}
   // The page may have closed between the server commit and its acknowledgement.
   if(base&&current.sending===base)write({...current,base,sending:null})
   if(current.base!==base){
@@ -87,7 +89,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
    announce('저장 기록 선택 필요')
    return
   }
-  if(!dirty(current)){announce('서버 저장 완료');return}
+  if(!dirty(current)){verified=true;announce('서버 저장 완료');return}
   announce('기기에 저장됨 · 서버 저장 중')
   const outgoing=payload(current)
   if(JSON.stringify(outgoing).length>200000){
@@ -106,17 +108,20 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
   }
   write({...current,base:outgoing.rev,sending:null})
   if(dirty(current))again=true
-  else announce('서버 저장 완료')
+  else {verified=true;announce('서버 저장 완료')}
  }
  function sync(){
   if(!owner||!valid())return
   clearTimeout(timer)
   if(running){again=true;return running}
+  const slow=setTimeout(()=>{if(valid())announce('서버 응답 대기 · 동기화 미확인')},8000)
   const work=()=>reconcile()
-  running=(navigator.locks?navigator.locks.request(key,work):work()).catch(()=>{
-   announce('서버 연결 대기 · 기기 기록 보관 중')
+  running=(navigator.locks?navigator.locks.request(key,work):work()).catch(error=>{
+   verified=false
+   const why=String(error?.code||error?.message||'')
+   announce(/permission/i.test(why)?'서버 저장 권한 확인 필요':/auth|IndexedDB/i.test(why)?'인증 연결 실패 · 계정에서 다시 확인하세요':!navigator.onLine?'오프라인 · 이 기기에 보관 중':'서버 연결 대기 · 동기화 미확인')
    if(valid())timer=setTimeout(sync,15000)
-  }).finally(()=>{running=null;if(again){again=false;sync()}})
+  }).finally(()=>{clearTimeout(slow);running=null;if(again){again=false;sync()}})
   return running
  }
  function save(data){
@@ -131,6 +136,21 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
    if(owner){announce('기기에 저장됨 · 서버 저장 대기');clearTimeout(timer);timer=setTimeout(sync,160)}
   }catch{failed()}
  }
+ // A reset is a new revision, never a database deletion. The backup is
+ // separate from the conflict backup, scoped to this browser and account.
+ function reset(data){
+  try{
+   if(!valid()||conflict||(!file&&!latest())||(owner&&(!verified||dirty(current)||!navigator.onLine)))return false
+   const previous=file?legacy(k=>get(old+k)):current?.data
+   if(previous)put(resetKey,{at:Date.now(),data:previous})
+   else localStorage.removeItem(resetKey)
+   if(file){
+    for(const [k,v] of Object.entries(data))put(old+k,v)
+   }else write(fresh(data,current?.base))
+   changed()
+   return true
+  }catch{failed();return false}
+ }
  const wake=()=>{if(valid()&&!file&&latest())sync()}
  if(!file&&!lobby){
   wallet?.onChange(()=>{if(!valid())changed()})
@@ -141,6 +161,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
   document.addEventListener('visibilitychange',()=>document.hidden?sync():wake())
  }
  return {
+  reset,get resetBackup(){try{return get(resetKey)}catch{return null}},
   owner,file,get status(){return status},get data(){return current?.data||{}},
   get conflict(){return conflict},get backup(){try{return !file&&get(backup)}catch{return null}},
   start(){started=true;return sync()},sync,save,stop(){active=false;clearTimeout(timer)},

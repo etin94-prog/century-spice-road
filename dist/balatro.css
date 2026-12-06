@@ -257,3 +257,34 @@ select,input{max-width:100%;margin:5px;padding:.5em;background:#1c3039}
 .torn-pack,.swept{position:fixed;pointer-events:none;z-index:85}
 .torn-pack{--cw:clamp(80px,15vh,145px);transform:translate(-50%,-50%);display:grid;place-items:center;padding:3px}
 .boss-call{color:#fff4d5;font-size:clamp(16px,2.2vw,31px);font-weight:900;text-shadow:0 3px #481a12}
+.account-panel{display:flex;align-items:center;justify-content:space-between;gap:18px;width:min(92vw,730px);padding:17px 20px 20px;background:#182c38f5;border:3px solid #68818a;border-radius:14px;box-shadow:0 6px #12212b;text-align:left;line-height:1.45}
+.account-panel strong{display:block;font-size:clamp(18px,2.3vh,23px);color:#ffda77}
+.account-panel span{display:block;max-width:38em;font-size:15px;color:#f7f5e9;overflow-wrap:anywhere}
+.account-panel.signed span{font-size:18px;font-weight:800}
+.account-actions{display:grid;gap:10px;min-width:210px}
+.account-panel button{min-height:46px;font-size:17px;padding:8px 15px}
+.reset-panel{border-top:1px solid #788e97;padding:14px 0;margin-top:18px}
+.reset-panel button{margin:5px}
+#resetWord{display:block;margin:10px auto 18px;background:#fff;color:#182c38}
+body #walletDialog{width:min(470px,94vw);padding:23px;background:#1e3541;border:3px solid #738892;text-align:left}
+body #walletDialog h2{font:900 23px/1.35 system-ui;color:#ffda77}
+body #walletDialog label,body #walletDialog #walletNote{font-size:16px;font-weight:700}
+body #walletDialog small{font-size:14px;line-height:1.55;color:#e1ebed}
+body #walletDialog button{min-height:46px;font-weight:800}
+body #walletDialog button.primary{background:#1876bd;color:white;border-color:#448aca}
+body #walletDialog #walletSwitch{width:100%;margin-top:13px;background:#2c5654}
+body #walletDialog [hidden]{display:none!important}
+@media(max-width:660px){
+ .title:has(.account-panel){gap:13px;padding-bottom:22px}
+ .account-panel{display:grid;grid-template-columns:1fr;padding:12px 14px 16px;gap:12px}
+ .account-actions{grid-template-columns:1fr 1fr;min-width:0;gap:7px}
+ .account-panel button{padding:6px;font-size:15px;word-break:keep-all}
+ .account-panel span{font-size:14px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .account-panel{width:min(94vw,730px);display:flex;padding:7px 10px 10px;gap:10px}
+ .account-panel strong,.account-panel.signed span{font-size:15px}
+ .account-panel span{font-size:12px}
+ .account-actions{display:flex;min-width:max-content}
+ .account-panel button{min-height:38px;font-size:14px;padding:5px 8px}
+}
