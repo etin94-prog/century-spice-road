@@ -297,3 +297,18 @@ body #walletDialog [hidden]{display:none!important}
  .screen-blind .blind .chip{width:3em;margin:0 auto .2em}
  .screen-blind .blind button{min-height:44px}
 }
+
+@media(max-height:570px) and (orientation:landscape){
+ .tools button,.sorting button,.actions .big,.adjust button,.blind button,.coach button{min-height:44px;min-width:44px}
+ .actions .pile{min-width:44px}
+ .field:has(.play) .strip:has(>.empty),.field:has(.screen-blind) .strip:has(>.empty){display:none}
+ .field .coach>div{flex-direction:row;gap:6px}
+ .field .coach .joker{display:none}
+ .table .play{gap:2px}
+ .play .hand{padding-bottom:4px}
+ .play .adjust:empty{min-height:0}
+ .play .sorting{display:flex;align-items:center;gap:4px}
+ .play .stage:has(>.hint){min-height:2em}
+ .counts>div{padding:1px}
+ aside{gap:3px}
+}
