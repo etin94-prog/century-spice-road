@@ -123,7 +123,7 @@ export function inspectRun(s,size){
  if(s.j.filter(a=>a.ed).length>=5)unlock(s,'shine2','voucher')
  if(s.redeemed>=10)unlock(s,'sale2','voucher')
  evaluateAwards(s)
- if(s.phase==='lost'&&!s.lossRecorded){s.lossRecorded=true;count(s,'losses');if(!s.won)p.streak=0}
+ if(s.phase==='lost'&&!s.lossRecorded){s.lossRecorded=true;count(s,'losses');if(!s.won)s.profile.streak=0}
 }
 export function recordWin(s){
  const p=s.profile

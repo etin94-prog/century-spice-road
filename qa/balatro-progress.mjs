@@ -7,6 +7,18 @@ import * as D from '../dist/balatro-data.mjs'
 
 const regular=(p=P.profile())=>E.start('red','',0,p)
 const challenge=n=>E.start('red','',0,null,n)
+test('last hand loss records once and resets only a pre-victory streak',()=>{
+ for(const won of [false,true]){
+  const s=regular()
+  s.profile.streak=3;s.won=won;E.begin(s);s.left=1
+  E.act(s,s.hand.slice(0,1))
+  assert.equal(s.phase,'lost')
+  const restored=JSON.parse(JSON.stringify(s))
+  P.inspectRun(restored,E.size(restored))
+  assert.equal(restored.profile.counts.losses,1)
+  assert.equal(restored.profile.streak,won?3:0)
+ }
+})
 function win(s){
  s.ante=8;s.blind=2;s.phase='cash';s.pay=[];E.cash(s)
  assert.equal(s.phase,'won')
