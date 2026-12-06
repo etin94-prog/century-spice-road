@@ -46,6 +46,10 @@ const CepterEditionFigures={
     'grimalkin','harpy','healer','hellhound','holyllama','hornedchameleon','hornet',
     'humbaba','hurricane','hydra','jackalope','jadeidol','juggernaut','kelpie',
     'kingtortoise','kingvaran','knight','kobold','kraken','kudzufolk','landurchin',
-    'larvae'
+    'larvae','lavaworm','lavawurm','leprechaun','leveler','leveller','lilith',
+    'littlegray','lizardman','lunatichare','madclown','mandrake','manes','manticore',
+    'marfolk','mastermonk','mattocktail','medusa','megalodon','merfolk','mermecoleo',
+    'migoal','mothman','mudman','myrmecoleo','nightmare','nike','ninja',
+    'nue','nymph','odradek'
   ])
 };
