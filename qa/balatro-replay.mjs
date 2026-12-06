@@ -405,3 +405,15 @@ test('Ox freezes its tie break at the Ante boundary independently of Telescope',
  E.rerollBoss(s)
  assert.equal(uses(),before+1);assert.equal(s.ox,1)
 })
+
+test('Orbital uses visible Lua hand order and reuses all three choices on an Ante revisit',()=>{
+ let s=game()
+ const ref={seed:s.seed,streams:{}},visible=[6,5,1,0,8,4,2,3,7]
+ const first=Array.from({length:3},()=>visible[Math.floor(E.rand(ref,'orbital')*visible.length)])
+ assert.deepEqual(s.orbits,first)
+ const position=s.streams.orbital
+ s.phase='shop';s.money=20;s.voucher='down';delete s.orbitalChoices
+ E.buy(s,'voucher',0)
+ s=restore(s);s.played[11]=1;s.phase='cash';s.blind=2;E.nextShop(s)
+ assert.equal(s.ante,1);assert.deepEqual(s.orbits,first);assert.equal(s.streams.orbital,position)
+})

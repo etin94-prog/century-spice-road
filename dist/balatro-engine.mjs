@@ -62,7 +62,12 @@ function ante(s){
  const tagPool=keys(tags).filter(k=>allowed(s,'tag',k)&&discovered(k)&&(s.ante>1||!['negative','planet','money','discard','standard','celestial','buffoon','spectral','top'].includes(k)))
  s.tags=s.streams?range(2).map(()=>sample(s,poolOrder.tag,tagPool,'Tag'+s.ante)):shuffle(s,tagPool).slice(0,2)
  if(s.tutorial&&s.ante===1&&s.round===0)s.tags[1]='discard'
- s.orbits=range(3).map(()=>pick(s,planets(s).slice().reverse(),'orbital'));// Lua table traversal can assign different hands across builds. For the
+ // Returning to an Ante via Hieroglyph or Petroglyph reuses its three
+ // choices, even if a secret hand has become visible since the first visit.
+ const history=s.orbitalChoices??={}
+ const visible=handOrder.filter(i=>i<9||s.played[i])
+ s.orbits=history[s.ante]??=range(3).map(()=>pick(s,visible,'orbital'))
+ // Lua table traversal can assign different hands across builds. For the
  // guided run, follow the recorded PC route on its first orbital reward.
  if(s.tutorial&&s.ante===2&&s.tags[0]==='planet')s.orbits[0]=5
  s.orbit=s.orbits[0]
@@ -494,7 +499,11 @@ function do_buy(s,group,i,use=false,ids=[]){
  if(a.t==='voucher'){
   usage(s,'voucher',a.k);s.redeemed=(s.redeemed||0)+1;if(a.k==='blank')count(s,'blank')
   s.v.push(a.k);if(group==='voucher')s.voucher=null;else s.extraV.splice(i,1)
-  if(a.k.startsWith('down'))s.ante--
+  if(a.k.startsWith('down')){
+   // Preserve the current choices when resuming a pre-history save.
+   if(s.orbits)(s.orbitalChoices??={})[s.ante]??=s.orbits
+   s.ante--
+  }
   if(a.k.startsWith('roll'))s.roll=Math.max(0,s.roll-2)
   if(a.k.startsWith('stock'))stock(s,true)
   revealVouchers(s)
