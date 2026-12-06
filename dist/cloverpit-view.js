@@ -1,0 +1,225 @@
+(() => {
+  const D=PitData,E=Pit,f=E.fmt,root=document.querySelector('#game'),dialog=document.querySelector('dialog')
+  const key='board.cloverpit.v1'
+  let s,warning='',page='',busy=false,sound=true,fast=false,ctx,focusBack=''
+  try{
+    const saved=E.decode(localStorage.getItem(key)||'null')
+    if(saved?.version===1){s=saved;sound=s.sound??true;fast=!!s.fast}
+  }catch{warning='저장 데이터를 읽지 못했습니다.'}
+  s??=E.start()
+  function save(){
+    try{s.sound=sound;s.fast=fast;localStorage.setItem(key,E.encode(s))}
+    catch{warning='저장 공간을 사용할 수 없습니다. 창을 닫으면 진행이 사라집니다.'}
+  }
+  function tone(hz,d=.09,type='sine',delay=0){
+    if(!sound||!window.AudioContext)return
+    ctx??=new AudioContext()
+    const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay
+    o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+    o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)
+  }
+  // Hand drawn twelve-pixel reel faces. Each palette runs from shadow to highlight.
+  const faces=[
+    ['ac1530 f93643 ff9570 fff4bd 539c37 a6ef53','.......56.../......55666./.....5.555../....5..5..../...5....5.../.2222..2222./243322124332/232222123222/222221122221/.21111.21111/..111...111.'],
+    ['ae6718 f3b918 ffe340 fff9ae 529d32 95d94a','........566./......5555../....23332.../...3443332../..343333321./.2433333321./.2333333221./.233333221../.12333221.../..122211..../.2111.......'],
+    ['08723d 1ac95b 85fa68 d1ff97','..33....33../.3432..3432./.3322113322./..22111221../33221..12233/4332.22.2333/3322.12.2222/.221.12.111./.....12...../......12..../.......12...'],
+    ['b36913 f6ac19 ffe454 fff9af','.....22...../....3442..../...344332.../..34333221../..34333221../..34333221../..33332221../.3333322221./344444333221/111111111111/.....32...../.....11.....'],
+    ['2768cb 28bdeb 83f6ff f4ffff','..33333333../.3424333423./342234432223/444444444444/.2324333231./..23133231../...213321.../....2131..../.....31...../.....11.....'],
+    ['943421 d16920 ffd141 fff2a4','..33333333../.3442222243./.3222222223./.3111111113./333333333333/121114311121/333333333333/121113311121/121111111121/333333333333'],
+    ['9d1226 f32b31 ff7a45 ffe9a1','333333333333/344444444432/322222222221/32111132221./11...32221../.....3221.../....32221.../....3221..../...32221..../...32221..../...11111....'],
+    ['95122d ff293c ff9784','...333333.../..3222222.../.3221......./.3221......./.32233333.../.3222222221./.3221..3221./.3221..3221./..22222221../...111111...'],
+    ['aa902e ffea81 ffffff','..3333333.../.322222222../.3221..322../.3221..322../..22222222../...1111322../.......322../......3221../..3333221.../..222211....']
+  ]
+  const names=[...D.symbols,'6','9']
+  const icons=faces.map(([palette,map],i)=>{
+    const colors=palette.split(' ')
+    let paths=colors.map(()=> '')
+    map.split('/').forEach((row,y)=>[...row].forEach((v,x)=>{if(+v)paths[v-1]+='M'+x+' '+y+'h1v1h-1Z'}))
+    return '<svg class="icon" viewBox="-1 -1 14 13" role="img" aria-label="'+names[i]+'" shape-rendering="crispEdges">'+paths.map((p,j)=>'<path fill="#'+colors[j]+'" d="'+p+'"/>').join('')+'</svg>'
+  })
+  const btn=(a,label,k='',off=false,cls='')=>'<button data-a="'+a+'" data-k="'+k+'" class="'+cls+'" '+(off?'disabled':'')+'>'+label+'</button>'
+  const nav=(p,t,c='')=>btn('open',t,p,false,c)
+  const badge=k=>'<i class="badge">'+(icons[D.charms[k][3]]||D.charms[k][3])+'</i>'
+  const story=()=>D.story[s.day-1]||'고지서에 더는 날짜가 없다. 남아 있는 동안 빚은 계속 불어난다.'
+  const ready=()=>s.bank>=E.debt(s)
+  const missing=()=>ready()?0n:E.debt(s)-s.bank
+  const money=n=>'<span class="gold">◉ '+f(n)+'</span>'
+  const countdown=()=>s.expires&&!s.end?'<aside role="alert">바닥이 열립니다 · <b data-clock></b>초　서랍에 부적을 맡기거나 열쇠로 탈출하세요.</aside>':''
+  function render(){
+    const debt=E.debt(s),pct=ready()?100:Number(s.bank*100n/debt),active=s.spins>0
+    const hit=new Set(s.hits.flatMap(h=>h.cells)),urgent=!s.left||ready()
+    root.innerHTML=`
+      <header><a href="index.html#roguelike">‹ 게임 목록</a><div class="funds">지갑 ${money(s.cash)}　티켓 <b>♣ ${s.tickets}</b></div>
+      <div>${btn('sound',sound?'소리 켬':'소리 끔')}${nav('guide','배당표')}${nav('menu','메뉴')}</div></header>
+      ${warning?'<aside>'+warning+'</aside>':''}
+      ${countdown()}
+      <main>
+      ${nav('atm','ATM · 입금','hot left')}${nav('phone',s.call?'☎ 전화 받기':'☎ 전화','hot right '+(s.call?'lit':''))}
+      <article>
+        <div class="marquee"><span>♣</span> CLOVER PIT <span>♣</span></div>
+        <div class="screen">
+          <div class="row"><strong>기한 ${String(s.day).padStart(2,'0')}</strong><span class="${s.left<=1?'red':''}">남은 라운드 ${s.left} / 3</span></div>
+          <div class="row"><span>ATM 예금 / 납부액</span><b>${f(s.bank)} / ${f(debt)}</b></div>
+          <div class="meter"><div style="width:${pct}%"></div></div>
+        </div>
+        <div class="strip"><span class="${s.white?'gold':'red'}">${s.white?'999':'666'}　${E.risk(s)}%</span><span>행운 +${E.stats(s).luck}</span><span>상금 ${money(s.pot)}</span></div>
+        <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+icons[busy?(i+1)%7:v]+'</div>').join('')}</div>
+        <div class="readout" aria-live="polite">${busy?'회전 중…':s.msg}
+        ${!s.total&&!busy?'<small>'+D.story[0]+'</small>':''}
+        ${s.left===1&&!active&&!ready()?'<small class="red">마지막 라운드입니다. 납부까지 '+f(missing())+' 코인이 필요합니다.</small>':''}
+        ${!busy&&s.receipt?'<small>'+s.receipt+'</small>':''}
+        ${!busy&&s.hits.length?'<small>'+s.hits.slice(0,3).map(h=>D.symbols[h.id]+' '+h.name+' +'+f(h.amount)).join(' · ')+(s.hits.length>3?' 외 '+(s.hits.length-3)+'개':'')+'</small>':''}</div>
+        <div class="controls">${s.end?nav('end','결과 보기','primary'):busy?btn('spin','회전 중…','',true):active?btn('spin','레버 당기기　·　'+s.spins+'회 남음','','','lever'):
+          s.expires?nav('door','철문 확인 · 추락 임박','lever'):
+          urgent?nav('atm',ready()?'ATM에서 납부하기':'마지막 입금 · ATM 열기','primary'):
+          E.packages(s).map((p,i)=>btn('start',p.count+'회 돌리기<small>'+f(p.price)+' 코인　/　티켓 +'+p.tickets+'</small>',i,false,i===E.packages(s).length-1?'primary':'')).join('')}
+        </div>
+        <div class="rack">${nav('bag','장착 부적 '+s.bag.length+'/'+s.slots)}<div>${s.bag.map(k=>btn('open',badge(k)+'<span class="sr">'+D.charms[k][0]+'</span>','bag',false,s.usedNext.includes(k)?'lit':'')).join('')||'<small>상점에서 티켓으로 구매</small>'}</div></div>
+      </article></main>
+      <footer>${nav('atm','ATM',urgent?'lit':'')}${nav('shop','부적 상점')}${nav('phone','전화'+(s.call?' ●':''),s.call?'lit':'')}${nav('drawer','서랍'+(s.keys?' +'+s.keys:''))}${nav('door','철문',s.door?'lit':'')}${nav('journal','기록')}</footer>`
+  }
+  function item(k,shop){
+    const [name,price,desc,,active]=D.charms[k]
+    return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+desc+'</small></div><div>'+
+      (shop?btn('buy','♣ '+price+' 구매',k,!!s.spins||s.tickets<price||s.bag.length>=s.slots):
+       (active?btn('use',s.usedNext.includes(k)?'준비됨':s.used.includes(k)?'소진':'사용',k,!s.spins||s.used.includes(k),'primary'):'')+
+       btn('sell','판매 +'+Math.floor(price/2),k,!!s.spins))+'</div></section>'
+  }
+  const line=(a,b)=>'<p class="row"><span>'+a+'</span><strong>'+b+'</strong></p>'
+  const lock=()=>s.spins?'<p class="red">진행 중인 스핀을 마치면 이용할 수 있습니다.</p>':''
+  const fragments=['왼팔','오른팔','왼다리','오른다리']
+  function content(p){
+    switch(p){
+      case 'atm':{
+        const n=missing(),take=s.cash<n?s.cash:n
+        return ['ATM · 채무 정산',lock()+line('지갑',money(s.cash))+line('예금',f(s.bank)+' / '+f(E.debt(s)))+
+          line('부족한 금액',f(n))+line('라운드 이자 '+E.rate(s)+'%',f(E.interest(s)*(s.bag.includes('vault')?2n:1n)))+
+          '<p>입금한 코인은 인출할 수 없습니다. 초과 예금은 다음 기한에 남습니다. 스핀 구매 비용을 지갑에 남겨 두세요.</p>'+
+          '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+
+          btn('deposit','부족분 입금',take,!!s.spins||!take)+btn('deposit','전액 입금',s.cash,!!s.spins||!s.cash)+
+          line('지금 납부 시',money(E.reward(s)*BigInt(1+s.left))+' · ♣ '+4*s.left)+
+          (s.call?'<p class="red">납부하면 받지 않은 전화가 사라집니다.</p>':'')+
+          btn('pay','납부하고 다음 기한으로','',!!s.spins||!ready(),'primary wide')+
+          (ready()&&s.left&&!s.spins?'<h3>남은 라운드 진행</h3>'+E.packages(s).map((v,i)=>btn('start',v.count+'회 · '+f(v.price)+' 코인',i)).join(''):'')]
+      }
+      case 'shop':return ['부적 상점　♣ '+s.tickets,lock()+'<p>장착 '+s.bag.length+' / '+s.slots+' · 구매 즉시 장착됩니다. 기한이 바뀌면 새 상품이 들어옵니다.</p>'+s.shop.map(k=>item(k,true)).join('')+
+        (s.meta.drawers===4&&!s.skull?btn('skull','두개골 장착 · ♣ 1 · 다음 기한부터 빚 +5%', '',!!s.spins||!s.tickets,'wide'):'')+
+        btn('roll','재입고 · '+f(E.reroll(s))+' 코인','',!!s.spins||s.cash<E.reroll(s))+nav('bag','장착 관리')]
+      case 'bag':return ['장착 부적　'+s.bag.length+' / '+s.slots,'<p>사용형 부적은 스핀 묶음을 고른 뒤 라운드마다 한 번 쓸 수 있습니다. 판매하면 티켓을 받습니다.</p>'+s.bag.map(k=>item(k,false)).join('')+nav('shop','상점으로')]
+      case 'phone':{
+        const c=s.call
+        return ['벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
+          lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+({normal:'“아직 거기 있군요. 이번에는 뭘 드릴까요?”',red:'“한 번만 더. 대가는 나중에 받지.”',white:'“내 목소리 들려? 이제 수화기를 내려놔도 돼.”'}[c.kind])+'</blockquote>'+
+          c.choices.map(k=>btn('answer',D.offers[k],k,!!s.spins||(k==='gift'&&s.bag.length>=s.slots),'wide')).join('')+
+          btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
+      }
+      case 'drawer':return ['서랍　'+s.meta.drawers+' / 4',lock()+
+        (s.keys?btn('drawer','작은 열쇠로 한 칸 영구 해금','',!!s.spins,'primary'):
+          s.meta.drawers<4?'<p>'+(s.opened?'다음 판에서 ':'')+(5+s.meta.drawers)+'기한을 납부하면 작은 열쇠를 얻습니다. 한 판에 한 칸만 열립니다.</p>':'')+
+        '<h3>보관 중　'+s.shelves.length+' / '+s.meta.drawers+'</h3><p>맡긴 부적은 다음 판에 신체 조각으로 변합니다. 666이나 999가 나와도 조각이 생기며, 자리가 없으면 부적을 덮어씁니다. 조각은 다음 납부 전에 장착하세요.</p>'+
+        s.shelves.map(k=>k==='bone'?btn('bone','조각 장착 · 빚 +5%','',!!s.spins,'primary'):btn('take',D.charms[k][0]+' 꺼내기',k,!!s.spins||s.bag.includes(k)||s.bag.length>=s.slots)).join('')+
+        '<h3>장착 부적 맡기기</h3>'+s.bag.map(k=>btn('store',D.charms[k][0],k,!!s.spins||s.shelves.length>=s.meta.drawers||s.shelves.includes(k))).join('')+
+        '<h3>해골 열쇠</h3><p>조각은 제거할 수 없고 다음 기한부터 하나당 빚이 5% 늘어납니다. 네 칸을 모두 열면 상점에서 두개골을 살 수 있습니다. 두개골은 기한마다 장착한 조각 수만큼 빈 서랍에 부적을 채웁니다.</p>'+
+        line('장착',fragments.slice(0,s.parts).concat(s.skull?['두개골']:[]).join(' · ')||'없음')+
+        (s.keyDay?line('열쇠 지급',s.keyDay+'기한 납부 후'):'')+
+        (s.keyDay&&s.day>s.keyDay?btn('key',s.door?'열쇠 보유 중':(s.white?'흰':'핏빛')+' 해골 열쇠 집기 · 색상 확정','',!!s.spins||!!s.door,'primary')+nav('door','철문으로'):'')]
+      case 'door':return ['철문',lock()+(s.door?'<img width="100%" src="cloverpit-hall.webp" alt="허공에 매달린 감방과 중앙 승강기를 잇는 좁은 철교">':'')+
+        '<blockquote>'+ (s.door?'열쇠가 맞는다. 복도 끝 승강기까지 가면 이번 플레이가 끝난다.':'해골 모양의 구멍이 있다. 서랍 네 칸을 열고 팔다리와 두개골을 장착해야 한다.')+'</blockquote>'+
+        (s.meta.loop?'<p>벽의 메모　붉은 거래를 한 번도 받지 말고 세 번 직접 거절한 뒤 다음 기한을 맞아라. 666도 붉은 전화를 부른다.</p>'+line('거절',s.pact?'이번에는 이미 계약했다':s.refused+' / 3'):'')+
+        (s.door?btn('exit',s.door==='white'?'흰 열쇠로 지상층에 가기':'핏빛 열쇠로 나가기','',!!s.spins,'primary'):nav('drawer','서랍 조사'))+(!s.left&&s.bank+s.cash<E.debt(s)?btn('fall','탈출 포기'):btn('close','계속 플레이'))]
+      case 'chapter':return ['기한 '+s.day+' · 독촉장','<blockquote>'+story()+'</blockquote><p>'+s.msg+'</p>'+(s.keys?nav('drawer','작은 열쇠 받기'):'')+(s.keyDay&&s.day>s.keyDay&&!s.door?nav('drawer','해골 열쇠 확인'):'')+nav('phone','수화기 들기','primary')+btn('close','기계로 돌아가기')]
+      case 'journal':return ['감방 기록','<blockquote>'+story()+'</blockquote>'+line('기억 카드',D.memories[s.memory])+line('영구 상금 배율','×'+f(s.scale*BigInt(s.calendar)))+
+        '<h3>최근 스핀</h3>'+s.hits.map(h=>line(D.symbols[h.id]+' · '+h.name,'+'+f(h.amount))).join('')+
+        '<h3>통화 기록</h3>'+s.calls.map(t=>'<p>'+t+'</p>').join('')+'<h3>독촉장</h3>'+D.story.slice(0,s.day).map((t,i)=>'<details><summary>기한 '+(i+1)+'</summary><p>'+t+'</p></details>').join('')+'<h3>최근 기록</h3>'+s.log.map(t=>'<small>'+t+'</small>').join('')]
+      case 'guide':{
+        const st=E.stats(s),sum=st.weights.reduce((a,b)=>a+b)
+        return ['배당표와 생존 규칙','<p>세 라운드 안에 ATM에 목표액을 입금하고 납부하세요. 짧게 돌리면 티켓을 더 받습니다. 잔액이 부족하면 횟수가 줄고, 한 번도 살 수 없으면 무료로 한 번 돌립니다.</p><p>기본 상금은 무늬 가치 × 칸 수 × 패턴 배당입니다. 큰 모양에 포함된 작은 패턴은 제외하며 잭팟은 별도로 더합니다. 행운은 같은 무늬로 맞출 칸 수입니다.</p>'+
+          D.symbols.map((t,i)=>line(icons[i]+t+' · '+(100*st.weights[i]/sum).toFixed(1)+'%','가치 '+f(st.values[i]))).join('')+
+          [...new Map(D.patterns.map(v=>[v.name,v])).values()].map(v=>line('<span class="mini">'+s.grid.map((_,i)=>'<i class="'+(v.cells.includes(i)?'on':'')+'"></i>').join('')+'</span>'+v.name,'×'+v.m)).join('')+
+          '<p>3기한부터 666은 라운드 상금을 지웁니다. 7기한부터는 지갑도 비웁니다. 999는 라운드 상금을 두 배로 만듭니다. 특수 숫자 세 개가 나오면 다른 패턴은 무효입니다.</p><p>스페이스로 레버를 당기고 Esc로 창을 닫습니다. 기록에서 최근 배당과 이야기를 읽을 수 있습니다.</p>']
+      }
+      case 'menu':return ['클로버핏 · 감방 07','<blockquote>'+story()+'</blockquote>'+btn('speed',fast?'회전 속도 · 빠름':'회전 속도 · 보통')+nav('guide','플레이 방법')+nav('collection','수집 기록')+nav('restart','새 게임')+
+        '<p>이 브라우저에 자동 저장됩니다. 공개된 CloverPit 규칙을 참고한 비공식 재구성입니다. 대사, 그림, 일부 규칙과 수치는 이 버전 전용입니다.</p>']
+      case 'collection':return ['수집 기록',line('최고 납부 기한',s.meta.best)+line('최고 스핀',f(s.meta.high))+line('결말',[s.meta.loop?'다음 고객':'미발견',s.meta.dawn?'지상층':'미발견'].join(' / '))+line('부적',s.meta.seen.length+' / '+Object.keys(D.charms).length)+Object.entries(D.charms).map(([k,v])=>s.meta.seen.includes(k)?line(v[0],v[2]):'<small>미발견</small>').join('')]
+      case 'restart':return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v],i)=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+['','2기한 납부','5기한 납부','일반 결말','지상층 결말'][i]),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
+      case 'end':return [D.endings[s.end][0],'<div class="ending '+s.end+'"><span>'+({fall:'−∞',loop:'☎',dawn:'↑  1F'}[s.end])+'</span></div><blockquote>'+D.endings[s.end][1]+'</blockquote>'+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+    }
+  }
+
+  function show(p){
+    const same=p===page,top=same?dialog.scrollTop:0
+    page=p
+    if(!p){
+      dialog.close()
+      root.querySelector(focusBack||'[data-a="spin"]')?.focus({preventScroll:true})
+      return
+    }
+    const [title,html]=content(p)
+    dialog.innerHTML='<div class="bar"><h2 id="title">'+title+'</h2>'+btn('close','닫기')+'</div>'+countdown()+html
+    if(!dialog.open)dialog.showModal()
+    tick()
+    dialog.scrollTop=top
+  }
+  function spin(){
+    if(!E.act(s,'spin'))return
+    save();busy=true;render();tone(82,.24,'sawtooth')
+    const step=fast||matchMedia('(prefers-reduced-motion: reduce)').matches?0:95
+    const tiles=[...root.querySelectorAll('.tile')]
+    for(let x=0;x<5;x++)setTimeout(()=>{
+      for(let i=x;i<15;i+=5){tiles[i].innerHTML=icons[s.grid[i]];tiles[i].classList.add('stop')}
+      if(step)tone(135+22*x,.07,'square')
+    },step*(x+2))
+    setTimeout(()=>{
+      busy=false;render()
+      if(s.hits.length)[392,494,587,784].forEach((v,i)=>tone(v,.22,'triangle',i*.06))
+      if(s.end){tone(40,1.6,'sawtooth');show('end')}
+      else root.querySelector('[data-a="spin"]')?.focus({preventScroll:true})
+    },step*7)
+  }
+  dialog.addEventListener('cancel',e=>{e.preventDefault();show('')})
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-a]')
+    if(!b||busy)return
+    let {a,k}=b.dataset
+    if(!dialog.open)focusBack='[data-a="'+a+'"][data-k="'+k+'"]'
+    if(a==='spin')return spin()
+    tone(215,.04,'triangle')
+    if(a==='close')return show('')
+    if(a==='open'){if(s.end&&!['end','restart','collection','menu','journal','guide'].includes(k))return show('end');if(k==='phone'&&s.call)tone(490,.4);return show(k)}
+    if(a==='sound')sound=!sound
+    else if(a==='speed')fast=!fast
+    else if(a==='new'){s=E.restart(s,k);page=''}
+    else{
+      if(a==='amount'){a='deposit';k=document.querySelector('#amount').value.trim()}
+      if(!E.act(s,a,k)){
+        if(a==='deposit')document.querySelector('#amount').setCustomValidity('지갑 잔액 이내의 양의 정수를 입력하세요.')
+        document.querySelector('#amount')?.reportValidity()
+        return
+      }
+      if(['start','use','answer','key'].includes(a))page=''
+      if(a==='drawer'||a==='bone'||a==='store'||a==='take')page='drawer'
+      if(a==='pay'){page='chapter';tone(470,.35);tone(470,.35,'sine',.4)}
+      if(s.end)page='end'
+    }
+    save();render();show(page)
+  })
+  dialog.addEventListener('input',e=>e.target.setCustomValidity(''))
+  document.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&!dialog.open&&!busy&&!e.repeat&&s.spins&&
+      (e.target===document.body||e.target.dataset.a==='spin')){
+      e.preventDefault();spin()
+    }
+  })
+  let lastSecond=-1
+  function tick(){
+    if(!s.expires||s.end)return
+    const left=Math.max(0,Math.ceil((s.expires-Date.now())/1000))
+    if(!left){
+      E.act(s,'tick');save();render();show('end');tone(42,1.4,'sawtooth');return
+    }
+    if(left!==lastSecond){tone(130,.18,'square');lastSecond=left}
+    document.querySelectorAll('[data-clock]').forEach(el=>el.textContent=left)
+  }
+  setInterval(tick,200)
+  save();render();if(s.end)show('end')
+})()
