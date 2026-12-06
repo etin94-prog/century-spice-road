@@ -2,7 +2,9 @@
 const PitData = (() => {
   const symbols = ['체리','레몬','클로버','종','다이아','보물','세븐']
   const debts = [75,200,666,2222,12500,33333,66666,200000,1000000,6000000,144000000,13824000000,20000000000000]
-  const prices = [1,2,4,6,8,10,15,20,30,50,100,150,215]
+  // Lever cost per spin and base restock cost follow the original per-deadline table.
+  const prices = [1,2,4,6,8,20,24,28,32,108,180,198,214,78,84,120]
+  const restocks = [3,6,20,69,300,1000,2000,7000,43000,375000,9000000,864000000,1300000000000]
   const rewards = [3,8,20,69,300,800,1500,5000,25000,150000,3600000,345600000,1300000000000]
   const patterns = []
   function add(name,m,cells){patterns.push({name,m,cells})}
@@ -75,7 +77,10 @@ const PitData = (() => {
     loop:['다음 고객','핏빛 열쇠로 문을 연다. 허공에 매달린 감방들이 복도 양옆으로 끝없이 이어진다. 중앙 승강기에 올라탄다. 층을 누를 자리에는 또 하나의 슬롯머신이 있다. 돌아온 방에서 전화가 울린다. “이번만 갚으면 내보내 준대.”'],
     dawn:['지상층','흰 열쇠가 돌아간다. 기계가 있던 자리에 승강기 단추 하나가 남아 있다. 지상층을 누르자 전화선이 끊어진다. 문밖의 햇빛 속에서 처음으로 빈손을 펴 본다.']
   }
-  const memories = {plain:'빈 카드 · 기본 조건',mint:'인쇄소 · 시작 티켓 +4',bank:'금고 · 이율 +8%p',lucky:'꿈 · 행운 +3',white:'새벽 · 상금 ×3'}
-  return {symbols,debts,prices,rewards,patterns,charms,offers,story,endings,memories}
+  const memories = {plain:'빈 카드 · 기본 조건',mint:'인쇄소 · 시작 티켓 +4',bank:'금고 · 이율 +8%p',lucky:'꿈 · 행운 +3',white:'새벽 · 상금 ×3',
+    cold:'차가운 애정 · 티켓 12장으로 시작, 라운드 티켓 없음',wounds:'오래된 상처 · 빚 절반, 예금 15로 시작',sacrifices:'희생 · 장착 6칸, 부적 가격 −1',
+    desperate:'절박한 탐색 · 진열 3칸, 기한마다 무료 재입고 2회',important:'중요한 선택 · 긴 묶음은 666 확률 두 배, 짧은 묶음은 절반',dunce:'꼴찌 · 무작위 두 무늬의 빈도 절반',
+    expensive:'값비싼 사랑 · 진열 부적마다 특성, 티켓 4장으로 시작',recovery:'회복 시도 · 666 확률 두 배, 잭팟이 그 라운드의 666 손실을 되찾음'}
+  return {symbols,debts,prices,restocks,rewards,patterns,charms,offers,story,endings,memories}
 })()
 if(typeof module!=='undefined') module.exports=PitData

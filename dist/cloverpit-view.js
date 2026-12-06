@@ -61,7 +61,7 @@
     const hit=new Set(s.hits.flatMap(h=>h.cells)),urgent=!s.left||ready()
     root.innerHTML=`
       <header><a href="index.html#roguelike">‹ 게임 목록</a><div class="funds">지갑 ${money(s.cash)}　티켓 <b>♣ ${s.tickets}</b></div>
-      <div>${btn('sound',sound?'소리 켬':'소리 끔')}${nav('guide','배당표')}${nav('menu','메뉴')}</div></header>
+      <div>${document.fullscreenEnabled?btn('full',document.fullscreenElement?'창 모드':'전체 화면'):''}${btn('sound',sound?'소리 켬':'소리 끔')}${nav('guide','배당표')}${nav('menu','메뉴')}</div></header>
       ${warning?'<aside>'+warning+'</aside>':''}
       ${countdown()}
       <main>
@@ -85,7 +85,7 @@
         ${active||busy?btn('spin','<span class="sr">레버 당기기</span>','',busy,'handle'):''}
         ${s.day>=3?'<div class="disk '+(s.white?'holy':'')+'">'+(s.white?'999':[0,1,2].map(i=>i<s.refused?'<s>6</s>':'6').join(' '))+'</div>':''}
         <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins,'',busy):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
-        ${btn('activate','<span>발동</span>','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.cap(k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}
+        ${btn('activate','<span>발동</span>','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.need(s,k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}
         </div>
         ${s.unlock&&!busy?'<div class="unlock">♣ 해금　'+s.unlock+'</div>':''}
         <div class="readout" aria-live="polite">${busy?'회전 중…':s.msg}
@@ -98,7 +98,7 @@
       <footer>${btn('room','일어서기 · 3D','','','primary')}${nav('atm','ATM',urgent?'lit':'')}${nav('shop','부적 상점')}${nav('phone','전화'+(s.call?' ●':''),s.call?'lit':'')}${nav('drawer','서랍'+(s.keys?' +'+s.keys:''))}${nav('door','철문',s.door?'lit':'')}${nav('journal','기록')}</footer>`
   }
   function item(k,shop){
-    const [name,,desc,,active,tier]=D.charms[k],cap=X.cap(k),trait=C.traits[(shop?s.fx.offer:s.fx.traits)[k]]
+    const [name,,desc,,active,tier]=D.charms[k],cap=X.need(s,k),trait=C.traits[(shop?s.fx.offer:s.fx.traits)[k]]
     const detail=(tier||'기존')+(trait?' · '+trait[0]+' '+trait[1]:'')
     return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
       (shop?btn('buy','♣ '+X.price(s,k)+' 구매',k,!X.canBuy(s,k)):
@@ -193,7 +193,7 @@
         return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
           lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+voice(c.kind)+'</blockquote>'+
           c.choices.map(k=>btn('answer',D.offers[k],k,!!s.spins||(k==='gift'&&s.bag.length>=X.slots(s)),'wide')).join('')+
-          btn('phoneRoll','제안 교체 · ♣ 1','',!!s.spins||!s.tickets)+btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
+          btn('phoneRoll','제안 교체 · ♣ '+E.phoneCost(s),'',!!s.spins||s.tickets<E.phoneCost(s))+btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
       }
       case 'drawer':return ['서랍　'+s.meta.drawers+' / 4',lock()+
         (s.keys?btn('drawer','작은 열쇠로 한 칸 영구 해금','',!!s.spins,'primary'):
@@ -225,7 +225,7 @@
         '<p>이 브라우저에 자동 저장됩니다. 공개된 CloverPit 규칙을 참고한 비공식 재구성입니다. 대사, 그림, 일부 규칙과 수치는 이 버전 전용입니다.</p>']
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
-      return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v],i)=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+['','2기한 납부','5기한 납부','일반 결말','지상층 결말','일반 결말'][i]),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
+      return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
       case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
@@ -279,6 +279,7 @@
     },step*7)
   }
   dialog.addEventListener('cancel',e=>{e.preventDefault();show('')})
+  document.addEventListener('fullscreenchange',()=>{if(!busy){render();if(page)show(page)}})
   document.addEventListener('click',e=>{
     const b=e.target.closest('button[data-a]')
     if(!b||busy)return
@@ -293,6 +294,12 @@
       return
     }
     if(a==='scene'){s.scene=scene=Number(k);save();tone(92,.45);if(scene===1){tone(48,.9,'sawtooth');tone(570,.22,'sine',.43)}if(scene===2)tone(s.end==='dawn'?784:49,1.4,'sine',.2);return show('end')}
+    if(a==='full'){
+      // Fullscreen also asks for landscape; browsers that cannot lock orientation just stay as they are.
+      if(document.fullscreenElement)document.exitFullscreen()
+      else document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})
+      return
+    }
     if(a==='room')return explore()
     if(a==='catalog'){catalogFilter=k;return show('collection')}
     if(a==='choose'){chosen=chosen.includes(k)?chosen.filter(j=>j!==k):[...chosen,k];return show('surgery')}
