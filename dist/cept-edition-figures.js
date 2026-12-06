@@ -5,7 +5,13 @@
 // shared: a redrawn figure for every edition that prints the classic card art (PS2, DC, PS1, 3DS and the classic cards
 // of Saga and Revolt), at art/cept-figures/shared/<key>.webp. An edition's own figure wins over it.
 const CepterEditionFigures={
-  shared:new Set([]),
+  shared:new Set([
+    'amazon','ambermosquito','ashura','avenger','baldanders','bandicoot','bandit',
+    'banshee','barometz','basaltidol','battlegearalpha','behemoth','berserker','bistair',
+    'brassidol','bundlegear','camazotz','catoblepas','charybdis','chonchon','cleric',
+    'cockatrice','colossus','conjurer','crustacea','dagon','dancingdoll','darkelf',
+    'darkmaster','decoy'
+  ]),
   ps2:new Set([]),dc:new Set([]),ps1:new Set([]),'3ds':new Set([]),
   saga:new Set([]),revolt:new Set([]),begins:new Set([])
 };
