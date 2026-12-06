@@ -2,6 +2,8 @@
 'use strict';
 const $=k=>document.getElementById(k);
 const C=Cepter,colors=['#fa9c80','#85c9ff','#e3c367','#a9d6a4'],storage=typeof NewWorld!=='undefined'?'cept-new-match-'+C.edition:'cept-local-v1'+(C.edition==='ps2'?'':'-'+C.edition);
+// Each edition rolls its own dice (cept-hud.css, "Edition dice").
+document.documentElement.dataset.ceptEdition=C.edition;
 if(C.edition==='revolt'){
   const rules=document.querySelectorAll('#matchRules p');
   rules[0].textContent='턴 시작에 마력을 받고 카드 한 장을 뽑습니다. 주문 한 장이나 크리처 비술 하나를 쓴 뒤 주사위를 굴립니다. 손패가 6장을 넘으면 턴이 끝날 때 버립니다.';
