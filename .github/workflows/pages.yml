@@ -15,29 +15,53 @@ jobs:
     permissions:
       contents: read
       pages: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # A push that only touches Balatro since the last successful deploy runs the Balatro checks
+      # and publishes; any other change, or an unknown last deploy, runs every game's checks.
+      - name: Decide which games changed since the last deploy
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          only=false
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$last" HEAD)
+            echo "Changed since $last:"; echo "$changed"
+            if [ -n "$changed" ] && ! echo "$changed" | grep -vqE '^(dist/balatro[^/]*|qa/balatro[^/]*|qa/review-balatro[^/]*|tools/balatro[^/]*|BALATRO\.md)$'; then only=true; fi
+          fi
+          echo "balatro_only=$only" >> "$GITHUB_OUTPUT"
+          echo "Balatro-only deploy: $only"
       - name: Check CloverPit rules, saves and both escape routes
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node qa/cloverpit.cjs
           node qa/cloverpit-expansion.cjs
           node qa/cloverpit-progress.cjs
           node qa/cloverpit-reference.cjs
       - name: Check rules and replay 2–4 player games
+        if: steps.scope.outputs.balatro_only != 'true'
         run: node qa/rules.cjs
       - name: Replay Eastern Wonders and A New World
+        if: steps.scope.outputs.balatro_only != 'true'
         run: node qa/expeditions.cjs
       - name: Replay all three combined games
+        if: steps.scope.outputs.balatro_only != 'true'
         run: node qa/combinations.cjs
       - name: Verify Splendor decks, payments and replay
+        if: steps.scope.outputs.balatro_only != 'true'
         run: node qa/splendor.cjs
       - name: Replay four Splendor expansions with 2–4 seats
+        if: steps.scope.outputs.balatro_only != 'true'
         run: node qa/splendor-expansions.cjs
       - name: Verify Culdcept cards, alliances and edition maps
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node qa/cept-original.cjs
           node qa/cept-alliance.cjs
@@ -67,7 +91,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Balatro rules, scoring, replays and progress
+        run: node --test qa/balatro.mjs qa/balatro-parity.mjs qa/balatro-progress.mjs qa/balatro-replay.mjs
       - name: Replay Second 51 competitive games and solo puzzles
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node qa/second-games.mjs
           node qa/second-solo.mjs
@@ -77,6 +104,7 @@ jobs:
           node qa/second-order.mjs
           node qa/second-solver.mjs
       - name: Replay salon matches and card-table rule fixtures
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node qa/salon-matches.mjs
           node qa/poker-short-allin.cjs
@@ -88,6 +116,7 @@ jobs:
           node qa/ww-sports-draw.mjs
           node qa/guseulbi-run.mjs 25
       - name: Check Luck be a Landlord rules, payouts and collection links
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node qa/landlord.mjs
           node qa/landlord-parity.mjs
@@ -98,16 +127,20 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install mobile browser and Firebase emulator tools
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.55.0 firebase-tools@14.15.2
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/qa/node_modules" >> "$GITHUB_ENV"
       - name: Check Luck be a Landlord on phone screens
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
           node tools/build-landlord-local.mjs
           node qa/landlord-touch.cjs
       - name: Check mobile touch and previous release rooms before publishing
+        if: steps.scope.outputs.balatro_only != 'true'
         run: |
+          trap 'echo "::error title=Mobile check failed::$BASH_COMMAND"' ERR
           node qa/serve.cjs &
           node qa/guseulbi-browser.cjs
           node qa/catan-map-touch.cjs
