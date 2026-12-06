@@ -347,3 +347,15 @@ body #walletDialog [hidden]{display:none!important}
  aside{max-height:calc(100dvh - 10px);overflow-y:auto;overscroll-behavior:contain}
  .objective .chip{display:none}.round progress{height:5px}
 }
+
+/* Edition badge on the card face. Negative cards are inverted, so the badge inverts back to stay readable. */
+.card .edition-badge{position:absolute;z-index:2;left:2%;top:2%;padding:1px 2px;border-radius:6px;font:900 max(10px,.1em)/1.25 system-ui;letter-spacing:0;white-space:nowrap;text-decoration:none;color:#fff;border:1px solid #fff6;box-shadow:0 2px #102434;pointer-events:none}
+.edition-badge.foil{background:#2f6fbf}.edition-badge.holo{background:#b8338f}.edition-badge.poly{background:linear-gradient(90deg,#d8364f,#c99a1a,#2b9a5b,#2c6fc9,#9a3fc0)}
+.edition-badge.negative{background:#1b1030;color:#e7d7ff;border-color:#b79cff}
+.card.negative .edition-badge{filter:invert(1)}
+/* Phones: shrink joker cards as the row fills so 6+ Jokers stay visible without sideways scrolling */
+@media(max-width:760px) and (orientation:portrait){
+ .tray .strip:has(>.tile:nth-child(6)){gap:2px}.tray .strip:has(>.tile:nth-child(6))>.tile{--cw:8.4vw}
+ .tray .strip:has(>.tile:nth-child(7)){gap:1px}.tray .strip:has(>.tile:nth-child(7))>.tile{--cw:7.3vw}
+ .tray .strip:has(>.tile:nth-child(9))>.tile{--cw:5.6vw}
+}

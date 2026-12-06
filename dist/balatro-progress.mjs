@@ -1,4 +1,4 @@
-import {decks,jokers,vouchers} from './balatro-data.mjs?v=b15'
+import {decks,jokers,vouchers} from './balatro-data.mjs?v=ed-1'
 
 export const deckOrder=['red','blue','yellow','green','black','magic','nebula','ghost','abandoned','check','zodiac','painted','anaglyph','plasma','erratic']
 export const stakeNames=['화이트','레드','그린','블랙','블루','퍼플','오렌지','골드']
@@ -16,7 +16,7 @@ export const challenges=[null,
  {name:'배역 고정',en:'Typecast',rule:'앤티 4 보스 격파 시 보유 조커가 영구 상태가 되고 기본 조커 슬롯이 0이 됩니다.',ban:{boss:['verdant']}},
  {name:'인플레이션',en:'Inflation',rule:'상품을 하나 살 때마다 모든 상품의 가격이 $1 오릅니다.',j:['credit'],ban:{voucher:['sale','sale2']}},
  {name:'브램 포커',en:'Bram Poker',rule:'상점 일반 진열대에 조커가 나오지 않습니다. 여제와 황제를 가지고 시작합니다.',j:['vampire'],eternal:true,v:['card','card2'],items:['empress','emperor'],noShop:true},
- {name:'취급 주의',en:'Fragile',rule:'시작 덱 전부가 유리입니다. 두 음각 조커로 유리가 반드시 깨집니다.',j:['oops','oops'],negative:[0,1],eternal:true,ban:{tarot:['lucky','empress','hier','chariot','devil','tower','lovers'],spectral:['incant','grim','familiar'],pack:['standard'],joker:['marble','vampire','midas','certificate'],voucher:['card','card2'],tag:['standard']}},
+ {name:'취급 주의',en:'Fragile',rule:'시작 덱 전부가 유리입니다. 두 네거티브 조커로 유리가 반드시 깨집니다.',j:['oops','oops'],negative:[0,1],eternal:true,ban:{tarot:['lucky','empress','hier','chariot','devil','tower','lovers'],spectral:['incant','grim','familiar'],pack:['standard'],joker:['marble','vampire','midas','certificate'],voucher:['card','card2'],tag:['standard']}},
  {name:'거석',en:'Monolith',rule:'가장 많이 낸 족보를 피하면서 계속 늘어나는 돌 카드를 활용하세요.',j:['obelisk','marble'],negative:[1],eternal:true},
  {name:'발사!',en:'Blast Off',rule:'핸드 2회, 버리기 2회, 조커 슬롯 4개로 행성을 활용하세요.',j:['constellation','rocket'],eternal:true,v:['planet','planet2'],hands:2,dis:2,slots:4,ban:{voucher:['hand','hand2'],joker:['burglar']}},
  {name:'파이브 카드 드로우',en:'Five-Card Draw',rule:'손 크기 5, 버리기 6회, 조커 슬롯 7개로 시작합니다.',j:['cardsharp','joker'],size:5,dis:6,slots:7,ban:{joker:['juggler','troubadour','bean']}},
@@ -53,7 +53,7 @@ export const jokerGoals={
  ticket:'금 카드 5장을 함께 플레이',seeing:'클럽 7 네 장을 함께 플레이',road:'J 다섯 장을 함께 버리기',brain:'로열 플러시 버리기',chad:'하이 카드로 보스 격파',matador:'버리지 않고 첫 핸드로 보스 격파',queen:'한 라운드에 덱의 모든 하트 플레이',
  smeared:'와일드 3장 보유',glass:'유리 5장 보유',driver:'강화 카드 16장 보유',certificate:'금색 봉인이 붙은 금 카드 보유',
  rough:'다이아 30장 보유',blood:'하트 30장 보유',arrow:'스페이드 30장 보유',onyx:'클럽 30장 보유',
- cartomancer:'타로 22종 발견',astronomer:'행성 12종 발견',satellite:'$400 보유',boots:'다색 조커 2장 동시 보유',throwback:'저장된 일반 런 이어하기',
+ cartomancer:'타로 22종 발견',astronomer:'행성 12종 발견',satellite:'$400 보유',boots:'폴리크롬 조커 2장 동시 보유',throwback:'저장된 일반 런 이어하기',
  ...Object.fromEntries(['canio','triboulet','yorick','chicot','perkeo'].map(k=>[k,'영혼으로 이 전설 조커 획득']))
 }
 export const voucherGoals={stock2:'상점에서 누적 $2,500 사용',sale2:'한 런에서 바우처 10장 교환',shine2:'에디션 조커 5장 동시 보유',roll2:'상점 새로고침 100회',crystal2:'아르카나 팩에서 타로 25장 사용',scope2:'천체 팩에서 행성 25장 사용',hand2:'카드 2,500장 플레이',discard2:'카드 2,500장 버리기',tarot2:'타로 50장 구매',planet2:'행성 50장 구매',interest2:'10라운드 연속 최대 이자 받기',blank2:'공백 10회 교환',card2:'플레잉 카드 20장 구매',down2:'앤티 12 도달',boss2:'블라인드 25종 발견',size2:'손 크기를 5 이하로 줄이기'}
