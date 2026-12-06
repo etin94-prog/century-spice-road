@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=b15'
 import * as D from './balatro-data.mjs?v=b15'
-import * as E from './balatro-engine.mjs?v=b15'
-import * as S from './balatro-score.mjs?v=b15'
+import * as E from './balatro-engine.mjs?v=gp202'
+import * as S from './balatro-score.mjs?v=gp202'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
@@ -13,12 +13,14 @@ function save(){
  // Keep the complete outcome and bound only the optional history of long retrigger chains.
  if(run?.last?.steps.length>180)run.last={...run.last,steps:run.last.steps.slice(-180),shortened:true}
  if(run)delete run.profile
- storage.save({run,stats,options:opt,sel,packIndex})
+ storage.save({run:S.mapScores(run,S.storedScore),stats:{...stats,best:S.storedScore(stats.best)},options:opt,sel,packIndex})
 }
 const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false})
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
 let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=read("sel",[]),busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
 const progress=s?.profile||P.profile(stats)
+stats.best=S.loadedScore(stats.best)??0
+s=S.mapScores(s,S.loadedScore)
 progress.awards??=[]
 stats.progress=progress
 if(s){
@@ -28,7 +30,8 @@ if(s){
 }
 let challenge=0,preview=1,guide=!stats.runs&&!s
 const runName=()=>s.challenge?'챌린지 '+s.challenge+' · '+P.rules(s).name:D.decks[s.deck][0]+' 덱'
-const fmt=n=>n>=1e12?n.toExponential(3):n.toLocaleString('ko-KR',{maximumFractionDigits:3})
+const fmt=n=>n==null?'–':!Number.isFinite(Number(n))?'naneinf':n>=1e12?Number(n).toExponential(3):n.toLocaleString('ko-KR',{maximumFractionDigits:3})
+const meter=n=>Number.isFinite(n)?n:Number.MAX_VALUE
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 const btn=(a,label,cls='',disabled=false,attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled ':'')+attrs+'>'+label+'</button>'
 const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
@@ -193,7 +196,7 @@ function side(){
  const play=s.phase==='play'||busy,h=play&&sel.length&&!sel.some(id=>s.hidden.includes(id))?S.detect(s,E.cards(s,sel)):null
  const b=s.blind,goal=E.target(s),score=play||['cash','lost','won'].includes(s.phase)?s.score:0
  return '<aside><div class="objective b'+b+'">'+badge(b)+'<div>'+blindName(b)+'<strong>'+fmt(goal)+'</strong>'+money(E.reward(s))+'</div></div>'+(b===2?'<small class="rule">'+rule()+'</small>':'')+
- '<div class="round">라운드 점수 <strong id="total">'+fmt(score)+'</strong><progress value="'+score+'" max="'+goal+'"></progress></div>'+
+ '<div class="round">라운드 점수 <strong id="total">'+fmt(score)+'</strong><progress value="'+(Number.isNaN(goal)?0:meter(score))+'" max="'+meter(goal)+'"></progress></div>'+
  '<div class="calc"><div id="handname">'+(h?h.name+' <small>Lv.'+s.level[h.i]+'</small>':play?'카드를 선택하세요':'칩 × 배수')+'</div><div id="formula">'+bar(...(h?S.base(s,h.i):[0,0]))+'</div>'+(h?.blocked?'<small>보스 조건 위반 · 0점</small>':'')+'</div>'+
  '<div class="counts"><div>핸드<b>'+ (play?s.left:'–')+'</b></div><div>버리기<b>'+(play?s.dis:'–')+'</b></div><div class="bank">'+money(s.money)+'</div><div>앤티<b>'+s.ante+'<small>/8</small></b></div><div>라운드<b>'+s.round+'</b></div></div>'+
  '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+'</div></aside>'
@@ -520,7 +523,7 @@ async function submit(){
    if(!fast)for(const id of result.broken)$('[data-id="'+id+'"]')?.animate([{filter:'brightness(2)',scale:'1.12'},{opacity:0,rotate:'22deg',scale:'.35',translate:'0 32px'}],{duration:350/speed(),fill:'forwards'})
   }
   $('#handname').textContent=result.reason||result.name+' +'+fmt(result.total)
-  if(!fast&&result.total){
+  if(!fast&&result.total&&Number.isFinite(old+result.total)){
    const t=performance.now(),duration=315/speed()
    sound('tally')
    while(performance.now()-t<duration&&document.visibilityState==='visible'){
@@ -532,7 +535,7 @@ async function submit(){
    if(s.phase==='cash')burst($('#total'),'#ffcd45',21)
   }
   $('#total').textContent=fmt(old+result.total)
-  $('progress').value=old+result.total
+  $('progress').value=Number.isNaN(E.target(s))?0:meter(old+result.total)
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
   await delay(fast?80:330/speed())

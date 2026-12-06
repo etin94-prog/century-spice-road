@@ -18,6 +18,19 @@ export function base(s,i){
  const [,c,m,dc,dm]=hands[i],l=s.level[i]-1
  return [c+l*dc,m+l*dm]
 }
+
+// Only score fields can overflow. Keep them reversible through JSON without
+// interpreting strings in seeds, labels, or unrelated table saves as numbers.
+export const storedScore=n=>n===Infinity?'Infinity':Number.isNaN(n)?'NaN':n
+export const loadedScore=n=>n==='Infinity'?Infinity:n==='NaN'?NaN:n
+export function mapScores(run,convert){
+ if(!run)return run
+ const out={...run}
+ for(const k of ['score','best'])if(k in out)out[k]=convert(out[k])
+ if(run.last)out.last={...run.last,total:convert(run.last.total),
+  steps:run.last.steps.map(step=>({...step,c:convert(step.c),m:convert(step.m)}))}
+ return out
+}
 export function detect(s,cards){
  const normal=cards.filter(c=>c.e!=='stone'),n=has(s,'four')?4:5
  const groups=Array.from(new Set(normal.map(c=>c.r))).map(r=>normal.filter(c=>c.r===r)).sort((a,b)=>b.length-a.length||b[0].r-a[0].r)

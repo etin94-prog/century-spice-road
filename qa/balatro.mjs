@@ -7,6 +7,17 @@ const run=()=>E.start('red','TABLE')
 const hand=(r,same=false)=>r.map((r,i)=>({r,id:i+1,s:same?1:i%4}))
 const j=k=>({k,n:0,t:'joker'})
 const copy=x=>JSON.parse(JSON.stringify(x))
+test('overflow survives save and resume without changing finite scores or text',()=>{
+ const s=run()
+ s.ante=39
+ assert.ok(Number.isNaN(E.target(s)))
+ s.score=s.best=Infinity
+ s.last={total:Infinity,steps:[{label:'Infinity',c:1e308,m:Infinity},{c:NaN,m:1}]}
+ const saved=copy(S.mapScores(s,S.storedScore))
+ assert.equal(saved.score,'Infinity')
+ assert.deepEqual(S.mapScores(saved,S.loadedScore),s)
+ assert.deepEqual(S.mapScores(run(),S.storedScore),run())
+})
 test('catalog sizes and deck rules',()=>{
  for(const [k,n] of Object.entries({jokers:150,tarot:22,spectral:18,vouchers:32,bosses:28,tags:24,decks:15,hands:12}))assert.equal(Object.keys(D[k]).length,n,k)
  for(const deck of Object.keys(D.decks)){
