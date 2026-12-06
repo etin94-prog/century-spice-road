@@ -18,6 +18,15 @@
 - `C:\Boardgame\spice-road`에도 이전 작업에서 복사한 파일이 있다. 공용 파일과 다른 게임의 미커밋 변경이 많다. `spice-road-claude`에도 별도 작업이 있다. 이 폴더들의 상태를 전용 작업 트리에 덮어쓰지 않는다.
 - 최상위 사본은 `C:\Boardgame\CLAUDE_CLOVERPIT_HANDOFF.md`, 저장소용 원본은 `C:\Boardgame\cloverpit\CLAUDE_CLOVERPIT_HANDOFF.md`다. 이후 수정하면 두 문서의 날짜와 기준 커밋도 맞춘다.
 
+## 2026-12-07 클로드 작업분 (미커밋)
+
+원작 위키 수치로 핵심 규칙을 맞췄다. 자세한 값은 `CLOVERPIT.md`의 "2026-12-07 원작 수치 반영"에 있다. 같은 날 전체 화면 버튼과 가로 화면 전용 배치(`dist/cloverpit-machine.css` 끝부분, `cloverpit-view.js`의 `full` 동작)를 더해 `main`에 배포했다.
+
+- 배당 공식에서 칸 수 곱 제거, 스핀·재입고 비용과 납부 보상을 기한표로 교체, 전화 세 종류의 선택지와 교체 비용, 특성 확률, 기억 카드 8종 추가. 수정 파일은 `dist/cloverpit-{data,catalog,engine,effects,view}.js`.
+- 배당이 3~5배 낮아져 난도가 크게 올랐다. 단순 자동 진행은 300판 중 206판이 1기한에서 끝난다. 원작 체감과 같은지는 실플레이로 확인이 필요하다.
+- `qa/cloverpit-parity.cjs`를 추가했다. `qa/cloverpit.cjs`와 `qa/cloverpit-reference.cjs`의 자동 진행은 새 전화 선택지를 고르고, 서랍 두 칸 뒤 오래된 상처 카드를 쓰며, 흰 전화를 노릴 때 납부액을 채운 뒤 남은 라운드를 돌린다.
+- 남은 차이: 기억 카드 묶음 제안과 나머지 카드, 1기한 행운 스핀 고정 순서, 남긴 라운드의 코인 보상, 부적별 가격·수치 대조(아래 제안 1, 2는 그대로 유효).
+
 ## 마지막 배포에서 확인한 범위
 
 - [26371cc](https://github.com/etin94-prog/century-spice-road/commit/26371cc)에서 해금, 확률, 부적 효과, 전화, 감방과 슬롯을 수정했다. [105df63](https://github.com/etin94-prog/century-spice-road/commit/105df63)에서 철문 밖 3D 통로와 승강기 조작을 추가했다.
@@ -69,7 +78,7 @@
 
 ```powershell
 Set-Location C:\Boardgame\cloverpit
-foreach ($test in 'cloverpit','cloverpit-expansion','cloverpit-progress','cloverpit-reference') {
+foreach ($test in 'cloverpit','cloverpit-expansion','cloverpit-progress','cloverpit-reference','cloverpit-parity') {
   node "qa/$test.cjs"
   if ($LASTEXITCODE) { throw "$test failed" }
 }

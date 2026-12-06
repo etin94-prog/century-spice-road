@@ -65,8 +65,8 @@ function play(s){
       doIt(s,'key');doIt(s,'exit');break
     }
     if(s.call){
-      const options=['light','sky','luck','line','fruit','green','tickets','gem','space','seven','rate']
-      doIt(s,'answer',s.call.kind==='red'?(second?'skip':'greed'):options.find(k=>s.call.choices.includes(k))||'skip')
+      const options=['strong','pattern','again','long','line','long1','short1','fruit','green','gem','seven','tickets','space','jack','fast','sacred']
+      doIt(s,'answer',s.call.kind==='red'?(second?'skip':['money','day','bet3','crypt','shiny','mould','free','head','curse'].find(k=>s.call.choices.includes(k))):options.find(k=>s.call.choices.includes(k))||'skip')
     }
     for(const k of priority)if(E.X.canBuy(s,k))doIt(s,'buy',k)
     if(s.opened&&s.bag.length>=s.meta.drawers){
@@ -75,6 +75,8 @@ function play(s){
     }
     if(s.bank+s.cash>=E.debt(s)+E.cost(s)*7n||(!s.left&&s.bank+s.cash>=E.debt(s))){
       const n=E.debt(s)-s.bank;if(n>0n)doIt(s,'deposit',n)
+      // Chasing the white phone: keep playing paid-up rounds so a late 666 turns the next call red.
+      if(second&&!s.white&&!s.red&&s.left&&s.day>=3&&s.cash>=E.cost(s)){doIt(s,'start',E.packages(s).length-1);while(s.spins)doIt(s,'spin');continue}
       doIt(s,'pay');continue
     }
     const reserve=E.cost(s)*7n
@@ -88,8 +90,8 @@ function play(s){
   return s
 }
 let campaign=run()
-for(let seed=1;seed<=150&&!campaign.meta.dawn;seed++){
-  if(seed>1)campaign=E.restart(campaign,campaign.meta.loop?'lucky':campaign.meta.best>=2?'mint':'plain',seed)
+for(let seed=1;seed<=4000&&!campaign.meta.dawn;seed++){
+  if(seed>1)campaign=E.restart(campaign,campaign.meta.drawers>=2?'wounds':campaign.meta.best>=2?'mint':'plain',seed)
   play(campaign)
   if(campaign.opened||campaign.end==='loop'||campaign.end==='dawn')
     console.log({seed,drawers:campaign.meta.drawers,end:campaign.end,day:campaign.day})

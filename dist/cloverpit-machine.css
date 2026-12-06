@@ -41,7 +41,8 @@ article>small,.rack,.readout{background:#0b0906ef;padding:4px 8px;margin:0;text-
  article .screen{top:30%}article .strip{top:calc(30% + 94px);flex-direction:column;align-items:start}
  main>.hot{top:10%}
 }
-@media(max-width:620px){article{width:92vw}.machine .handle{left:92%;width:12%;top:33%;height:37%}.machine .handle:after{outline:2px solid #efae40}.machine .tile em{font-size:9px}.rack{flex-wrap:wrap}}
+/* Phones: narrow the cabinet so the lever sits beside it, clear of the reels, the red button and the screen edge. */
+@media(max-width:620px){article{width:92vw}.machine{width:85%}.machine .handle{left:102.5%;width:15%;top:27%;height:40%}.machine .counter{right:27.5%}.machine .handle:after{outline:2px solid #efae40}.machine .tile em{font-size:9px}.rack{flex-wrap:wrap}}
 .sequence.ending{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:clamp(285px,53svh,480px);padding:0;font:16px/1.6 sans-serif;letter-spacing:normal;color:white;background:#080604 url(cloverpit-hall.webp) center/cover;animation:walkHall 4s ease-out both}
 .sequence .subtitle{background:linear-gradient(transparent,#080603ed 30%);padding:38px 16px 6px;width:100%;z-index:1}
 .sequence.ending small{color:#ffd077}
@@ -71,3 +72,34 @@ article>small,.rack,.readout{background:#0b0906ef;padding:4px 8px;margin:0;text-
 .machine.blessing{box-shadow:0 0 65px #fff9c2}.blessing .marquee{color:white}
 dialog[data-page=phone] blockquote{background:repeating-linear-gradient(#0001 0 2px,transparent 2px 4px),#10140d;padding:22px 12px;border:5px ridge #594936}
 dialog[data-page=phone] .wide{border-left:4px solid #cc943b}
+
+/* Phones held sideways: status on the left, cabinet in the middle, room shortcuts in a thumb column on the right. Nothing scrolls. */
+@media(orientation:landscape) and (max-height:560px){
+ #game{height:100svh;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr);overflow:hidden}
+ header{grid-area:1/1/2/-1;flex-wrap:nowrap;gap:6px;padding:2px max(10px,env(safe-area-inset-right)) 2px max(10px,env(safe-area-inset-left))}
+ header a,header button{min-height:36px;padding:4px 8px;font-size:13px}
+ header .funds{order:0;width:auto;font-size:15px;padding:0}header>div:last-child{order:0}
+ #game>aside{grid-column:1;padding:2px 10px;font-size:12px}
+ main{grid-area:4/1;min-height:0;padding:4px 4px 4px max(8px,env(safe-area-inset-left));place-items:stretch;container-type:size}
+ article{--m:min(100cqh - 26px,52cqw);width:100%;max-width:none;height:100%;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding-right:calc(var(--m)*1.15 + 10px)}
+ article>*{min-width:0;flex:none}
+ article .placard{display:none}
+ article .screen,article .strip{position:static;width:auto;font-size:13px}
+ article .strip{flex-direction:row;flex-wrap:wrap;align-items:center}
+ .machine{position:absolute;top:0;right:calc(var(--m)*.15);width:var(--m);height:var(--m)}
+ .machine .handle{left:99%;width:14%;top:24%;height:44%}.machine .handle:after{outline:0}.machine .counter{right:23%}
+ .readout{flex:0 1 auto;min-height:36px;overflow:auto;font-size:13px;padding:4px 6px}.readout small{font-size:12px}
+ .unlock{padding:2px;font-size:12px}
+ .rack{margin:0;flex-wrap:wrap;gap:4px;flex:0 1 auto;min-height:44px;overflow:auto}.rack>button{min-height:36px}
+ footer{grid-area:2/2/5/3;display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:6px;width:172px;padding:6px max(8px,env(safe-area-inset-right)) 6px 8px;border-top:0;border-left:1px solid #504a37}
+ footer button{min-width:0;min-height:42px;padding:4px;font-size:13px}footer button:first-child{grid-column:span 2}
+ dialog:not(.cell3d){width:min(780px,94vw);max-height:96svh}
+ .bar{padding:6px 0;margin-bottom:8px}
+ .display{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:560px) and (max-width:700px){
+ footer{grid-template-columns:1fr;width:96px;gap:3px}footer button,footer button:first-child{grid-column:auto;min-height:36px;font-size:12px}
+ article{--m:min(100cqh - 26px,50cqw);gap:3px}
+ article .screen,article .strip{font-size:11px;padding:2px 6px}.screen .meter{margin:2px 0}
+ .readout{font-size:12px}.rack{min-height:38px}.rack>button{min-height:32px;padding:2px 6px;font-size:12px}.rack small{display:none}
+}
