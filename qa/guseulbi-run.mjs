@@ -1,0 +1,74 @@
+// 구슬비 공방 엔진 검사: 화면 없이 여러 판을 끝까지 돌린다.
+//   node qa/guseulbi-run.mjs [판 수]
+// 낙하가 반드시 끝나는지, 같은 씨앗이 같은 결과를 내는지, 저장했다 불러도 이어지는지 확인하고
+// 봇별 장날 통과율을 보여 준다(목표 금액 조정용).
+import assert from 'node:assert/strict'
+import * as G from '../dist/guseulbi-engine.mjs'
+import {GADGETS,RELICS} from '../dist/guseulbi-data.mjs'
+
+function rng(seed){let s=seed|0;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,s|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+
+// 아무렇게나 두는 봇과, 가운데 위쪽부터 채우고 희귀한 장치를 고르는 봇.
+function play(seed,board,smart,trace){
+ const r=rng(seed*7919+1),run=G.newRun(seed,board),{slots}=G.layout(board)
+ let guard=0
+ while(run.phase!=='over'&&run.phase!=='won'){
+  assert(++guard<2000,'판이 끝나지 않음')
+  if(run.phase==='draft'){
+   const i=smart?run.offer.reduce((best,id,j)=>GADGETS[id].rare>GADGETS[run.offer[best]].rare?j:best,0):Math.floor(r()*run.offer.length)
+   assert(G.pick(run,i))
+  }else if(run.phase==='place'){
+   const empty=slots.filter(s=>!run.grid[s.i])
+   const list=empty.length?empty:slots
+   const s=smart?[...list].sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-250)-Math.abs(b.x-180)-Math.abs(b.y-250))[0]:list[Math.floor(r()*list.length)]
+   assert(G.place(run,s.i))
+  }else if(run.phase==='relic'){
+   assert(G.pick(run,Math.floor(r()*run.offer.length)))
+  }else{
+   const before=run.total
+   const result=G.runDrop(run,smart?120+r()*120:20+r()*320)
+   assert(Number.isInteger(result.gain)&&result.gain>=0)
+   assert.equal(run.total,before+result.gain)
+   trace?.push(result.gain)
+  }
+ }
+ return run
+}
+
+const games=Number(process.argv[2])||200
+
+// 같은 씨앗은 같은 판.
+const a=[],b=[]
+play(42,'yard',true,a);play(42,'yard',true,b)
+assert.deepEqual(a,b,'같은 씨앗의 결과가 다름')
+
+// 저장했다 불러도 같은 결과.
+{
+ const one=G.newRun(7,'hill'),two=G.newRun(7,'hill')
+ for(const run of [one,two]){G.pick(run,0);G.place(run,G.layout('hill').slots[5].i)}
+ const saved=JSON.parse(JSON.stringify(two))
+ assert.equal(G.runDrop(one,150).gain,G.runDrop(saved,150).gain,'불러온 판의 결과가 다름')
+}
+
+// 모든 장치를 한 판에 올려도 낙하가 끝난다.
+{
+ const ids=Object.keys(GADGETS)
+ for(const board of Object.keys(G.BOARDS)){
+  const run=G.newRun(99,board),{slots}=G.layout(board)
+  slots.forEach((s,i)=>{run.grid[s.i]={id:ids[i%ids.length],st:{}}})
+  run.relics=Object.keys(RELICS);run.phase='aim';run.offer=[]
+  for(let i=0;i<12;i++){run.phase='aim';run.drop=0;const result=G.runDrop(run,30+i*27);assert(result.gain>0)}
+ }
+}
+
+for(const smart of [false,true])for(const board of Object.keys(G.BOARDS)){
+ const reach=Array(G.STAGES+2).fill(0),income=Array(G.STAGES).fill(0),count=Array(G.STAGES).fill(0)
+ for(let seed=1;seed<=games;seed++){
+  const run=play(seed,board,smart)
+  const cleared=run.phase==='won'?G.STAGES:run.stage-1
+  for(let s=0;s<=cleared;s++)reach[s]++
+ }
+ console.log((smart?'꼼꼼 봇':'무작위 봇')+' · '+G.BOARDS[board].name+' · 장날별 통과율 '+
+  reach.slice(1,G.STAGES+1).map(n=>Math.round(n/games*100)+'%').join(' '))
+}
+console.log('통과')

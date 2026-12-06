@@ -68,7 +68,9 @@ async function logout(p){
   await a.evaluate(()=>document.querySelector('[data-a=sound]').click())
   const final=await local(a)
   await a.goto(url('index.html'))
-  await a.waitForFunction(async()=>{const x=JSON.parse(localStorage.getItem('__dng-v2:'+Wallet.name));return x&&x.base===x.rev})
+  // The predicate must be synchronous: Playwright treats a returned Promise as
+  // truthy and would read the server before the lobby finished its flush.
+  await a.waitForFunction(()=>{const x=JSON.parse(localStorage.getItem('__dng-v2:'+Wallet.name));return !!x&&x.base===x.rev})
   assert.deepEqual(await remote(a),final)
   await a.goto(url());await ready(a);await logout(a)
   await a.goto(url('index.html'))

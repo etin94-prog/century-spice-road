@@ -1,0 +1,91 @@
+// 구슬비 공방 브라우저 검사: 실제 화면에서 장치를 고르고, 놓고, 떨어뜨리며 한 판을 끝까지 둔다.
+//   node qa/serve.cjs 를 띄운 뒤  GAME_URL=http://127.0.0.1:8088 node qa/guseulbi-browser.cjs [캡처 폴더]
+// Playwright와 Chrome이 필요하다(CHROME_BIN으로 경로 지정).
+const assert=require('node:assert/strict'),path=require('node:path')
+const {chromium}=require('playwright')
+const base=process.env.GAME_URL||'http://127.0.0.1:8088',shots=process.argv[2]
+
+async function session(browser,viewport,name,full){
+ const page=await browser.newPage({viewport,hasTouch:viewport.width<600})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(String(e)))
+ page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())})
+ page.on('response',r=>{if(r.status()>=400&&(/guseulbi/.test(r.url())||/guseulbi/.test(page.url())))errors.push(r.status()+' '+r.url())})
+ const shot=async tag=>{if(shots)await page.screenshot({path:path.join(shots,name+'-'+tag+'.png')})}
+ await page.goto(base+'/index.html#roguelike')
+ await page.click('a[href="guseulbi.html"]')
+ await page.waitForSelector('.title h1')
+ await shot('title')
+ await page.click('[data-board="glass"]')
+ await page.click('[data-act="new"]')
+ await page.waitForSelector('dialog[open]')
+ await shot('help')
+ await page.click('dialog [data-act="close"]')
+ const state=()=>page.evaluate(()=>{const g=window.guseulbi;return{phase:g.run.phase,stage:g.run.stage,drop:g.run.drop,total:g.run.total,sim:!!g.sim,grid:Object.keys(g.run.grid).map(Number),board:g.run.board}})
+ const tap=async(x,y)=>{const box=await page.locator('canvas').boundingBox();await page.mouse.click(box.x+x*box.width/360,box.y+y*box.height/560)}
+ const slots=await page.evaluate(async()=>{const G=await import('./guseulbi-engine.mjs');return G.layout('glass').slots.map(s=>({i:s.i,x:s.x,y:s.y}))})
+ const seed=await page.evaluate(()=>window.guseulbi.run.seed)
+ let drops=0,captured={}
+ for(let guard=0;guard<400;guard++){
+  const s=await state()
+  if(s.phase==='over'||s.phase==='won')break
+  if(s.phase==='draft'){if(!captured.draft){captured.draft=1;await shot('draft')}await page.click('[data-pick="0"]')}
+  else if(s.phase==='relic'){if(!captured.relic){captured.relic=1;await shot('relic')}await page.click('[data-pick="0"]')}
+  else if(s.phase==='place'){
+   const free=slots.filter(o=>!s.grid.includes(o.i)).sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-240)-Math.abs(b.x-180)-Math.abs(b.y-240))[0]||slots[0]
+   if(!captured.place){captured.place=1;await shot('place')}
+   await tap(free.x,free.y)
+   if(!free)await tap(slots[0].x,slots[0].y)
+   assert.notEqual((await state()).phase,'place','칸을 눌러도 장치가 놓이지 않음')
+  }else if(s.phase==='aim'&&!s.sim){
+   await tap(150+(drops*37)%70,60)
+   if(drops===2)await shot('aim')
+   await page.click('[data-act="drop"]')
+   drops++
+   if(drops===3||drops===9){await page.waitForTimeout(900);await shot('drop'+drops)}
+   if(!full||drops>3)await page.evaluate(()=>document.querySelector('[data-act="finish"]')?.click())
+   await page.waitForFunction(()=>!window.guseulbi.sim,null,{timeout:60000})
+   if(!full&&drops>=6)break
+  }
+ }
+ const end=await state()
+ await shot('end')
+ if(full){
+  assert(['over','won'].includes(end.phase),'판이 끝나지 않음')
+  await page.waitForSelector('[data-act="again"]')
+ }
+ // 장치 살펴보기, 메뉴, 도감.
+ if(!full){
+  const first=slots.find(o=>end.grid.includes(o.i))
+  if(end.phase==='draft'||end.phase==='aim'){
+   await tap(first.x,first.y)
+   await page.waitForSelector('dialog[open] [data-act="move"]')
+   await shot('inspect')
+   await page.click('dialog [data-act="close"]')
+  }
+  await page.click('[data-act="menu"]');await page.waitForSelector('dialog[open] .ledger');await shot('menu')
+  await page.click('dialog [data-act="codex"]');await page.waitForSelector('.codex');await shot('codex')
+  await page.click('dialog [data-act="close"]')
+  // 새로 열어도 판이 이어진다.
+  await page.reload()
+  if(['over','won'].includes(end.phase))assert.equal(await page.locator('[data-act="resume"]').count(),0,'끝난 판을 이어 할 수 있음')
+  else{
+   await page.click('[data-act="resume"]')
+   const again=await state()
+   assert.equal(again.total,end.total,'이어 하기의 수익이 다름')
+   assert.equal(again.stage,end.stage)
+  }
+ }
+ assert.deepEqual(errors,[],'콘솔 오류')
+ console.log(name,'· 씨앗',seed,'·',drops+'번 낙하 ·',end.stage+'번째 장날 ·',end.total+'냥 ·',end.phase)
+ await page.close()
+}
+
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--autoplay-policy=no-user-gesture-required']})
+ try{
+  await session(browser,{width:390,height:844},'phone',false)
+  await session(browser,{width:1280,height:800},'wide',true)
+ }finally{await Promise.race([browser.close(),new Promise(done=>setTimeout(done,3000))])}
+ console.log('통과');process.exit(0)
+})().catch(e=>{console.error(e);process.exit(1)})

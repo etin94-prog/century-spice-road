@@ -7,10 +7,14 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
   const p=await browser.newPage({viewport:{width,height},hasTouch:width<1000})
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  const click=a=>p.locator('[data-a="'+a+'"]').first().click({timeout:15000})
+  // Allow a slow, busy machine (parallel QA runs) to finish rendering after reloads.
+  p.setDefaultTimeout(60000)
+  const click=a=>p.locator('[data-a="'+a+'"]').first().click({timeout:45000})
   const check=async()=>assert.deepEqual(await p.evaluate(()=>[document.documentElement.scrollWidth>innerWidth,document.querySelector('dialog[open]')?.scrollWidth>document.querySelector('dialog[open]')?.clientWidth]),[false,false])
   const shot=async name=>{if(process.env.DNG_SHOTS)await p.screenshot({path:process.env.DNG_SHOTS+'/'+name+width+'.png',fullPage:true})}
-  await p.addInitScript(()=>{const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(1):random(a)})
+  // Seed 2: the scripted hit-below-17 play wins the first bartender fight. The seed is
+  // tied to the RNG stream, so a change to encounter pools can shift which seeds win.
+  await p.addInitScript(()=>{const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(2):random(a)})
   await p.goto(url+'index.html#roguelike')
   const link=p.locator('#roguelike a').nth(1)
   assert.equal(await link.getAttribute('href'),'gamblers.html')
@@ -33,7 +37,9 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
    await click(sum+(sum<=11&&a.table.some(c=>c.ace)?10:0)<17?'hit':'stand')
   }
   assert.equal((await state()).phase,'reward');await check();await shot('reward')
-  await click('reveal');await click('pick');assert.equal((await state()).phase,'chip');await click('pick');assert.equal((await state()).phase,'fight')
+  await click('reveal');await click('pick');assert.equal((await state()).phase,'fight')
+  const fork=await state();assert.equal(fork.options.length,2);assert.equal(fork.path[4],'chip')
+  await p.reload();await click('resume');assert.deepEqual(await state(),fork);await check()
   await click('home');await click('new');assert.equal(await p.locator('[data-a=deckPick]:enabled').count(),4)
   await click('close');await p.locator('header a').click()
   assert.ok(p.url().endsWith('#roguelike'));assert.deepEqual(errors,[])

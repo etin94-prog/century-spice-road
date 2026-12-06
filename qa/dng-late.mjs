@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profile,begin,act,event,enemy,upgradeProfile,events} from '../dist/dng-world.mjs'
+import {profile,begin,act,event,enemy,upgradeProfile,events,encounterPools,floors,limbChips} from '../dist/dng-world.mjs'
 import {startBattle} from '../dist/dng-battle.mjs'
 import {plain,card} from '../dist/dng-cards.mjs'
-import {latePools,lateOptions,recordTake,recordWin} from '../dist/dng-late.mjs'
+import {latePools,lateOptions,rollShop,recordTake,recordWin,rosterFoes} from '../dist/dng-late.mjs'
 import {cups,bundles,launch,stepBall} from '../dist/dng-arcade.mjs'
 const copy=x=>JSON.parse(JSON.stringify(x))
 function run(){
@@ -95,7 +95,9 @@ test('prize is previewed, limb reduces max HP, identity fully heals once then bl
  const m=run(),g=m.run;event(g,'pachinko')
  assert.equal(new Set(g.game.slots).size,5)
  drop(m,'gift');assert.equal(g.deck.at(-1).id,g.game.gift.id)
- g.max=210;g.hp=1;drop(m,'limb');assert.equal(g.hp,1);assert.equal(g.max,200)
+ g.max=210;g.hp=1;const chips=g.money;drop(m,'limb');assert.equal(g.hp,1);assert.equal(g.max,200)
+ // 2.0 paid 150; the 2.0.7 clip (1.6k to 1.8k) bounds the buff to 151-299.
+ assert.equal(g.money-chips,limbChips);assert.ok(limbChips>150&&limbChips<300)
  drop(m,'identity');assert.equal(g.hp,200);g.hp=20
  drop(m,'limb');drop(m,'identity');assert.equal(g.hp,20)
  event(g,'cart');act(m,'leave');assert.equal(g.hp,20)
@@ -155,6 +157,95 @@ test('late roster uses filmed entry and boss stats and separates Cam Bot from Up
  assert.equal(enemy(g,'chief').deck.filter(c=>c.id==='rain').length,3)
  assert.equal(enemy(g,'one').deck.filter(c=>c.v===0&&c.id==='plain').length,4)
 })
+const ids=deck=>deck.map(c=>c.id==='plain'?c.s+c.face:c.id)
+test('Update has the 14 filmed cards, including numeric ones and all four threshold cards',()=>{
+ const g=run().run,foe=enemy(g,'one')
+ assert.deepEqual(ids(foe.deck),['C0','C1','S0','S1','D0','D1','H0','H1','memory','master','five','four','six','three'])
+ assert.equal(foe.deck.slice(-4).map(c=>c.s).join(''),'SCDH')
+ startBattle(g,foe)
+ assert.deepEqual(ids(g.b.enemyDeck),ids(foe.deck))
+})
+test('lab starting cards exclude generated booster contents and retain special suits on reload',()=>{
+ const m=run(),g=m.run;g.region='lab';g.depth=4
+ const programmer=enemy(g,'programmer'),monkey=enemy(g,'monkey')
+ assert.deepEqual([programmer.hp,programmer.stop,programmer.deck.length],[30,17,9])
+ assert.deepEqual([monkey.hp,monkey.stop],[99,2])
+ assert.equal(ids(monkey.deck).filter(k=>k==='victim').length,3)
+ assert.equal(ids(enemy(g,'specimen').deck).filter(k=>k==='radiation').length,5)
+ for(const [id,keys] of Object.entries({lab:['chess'],regular:['lucky','wild','scratchoff','S10'],subject:['number52','goldCard'],specimen:['print'],failed:['S7','S8','D21','box'],director:['mage','official','scratch']})){
+  for(const k of keys)assert.ok(ids(enemy(g,id).deck).includes(k),id+' '+k)
+ }
+ startBattle(g,programmer)
+ const saved=upgradeProfile(copy(m)).run.b.enemyDeck
+ assert.deepEqual(saved.filter(c=>c.id==='pi').map(c=>c.s).sort(),['C','D','H','S'])
+ assert.equal(ids(saved).filter(k=>k==='booster').length,1)
+})
+test('2.0 difficulty replacements preserve deck sizes at the Triple / Quadruple boundary',()=>{
+ const g=run().run
+ assert.ok(!ids(enemy(g,'bard').deck).includes('D10'))
+ for(const [id,removed,added] of [
+  ['floor',['SA','throw'],['throw','chess']],['rain',['CQ'],['stone']],
+  ['shark',['D2'],['number52']],['slime',['S8','S8'],['victim','thistle']]
+ ]){
+  g.level=2;const low=enemy(g,id).deck
+  g.level=3;const high=enemy(g,id).deck
+  const expected=ids(low)
+  for(const k of removed){const i=expected.indexOf(k);assert.ok(i>=0);expected.splice(i,1)}
+  assert.deepEqual(ids(high).sort(),expected.concat(added).sort())
+  if(id==='floor'){
+   assert.ok(!low.find(c=>c.id==='vaccine').foil)
+   assert.ok(high.find(c=>c.id==='vaccine').foil)
+  }
+ }
+})
+test('shop placement follows the small smoothed sample only on the two recorded floors',()=>{
+ for(const sampled of [true,false]){
+  const g={seed:761},counts=Array(9).fill(0)
+  for(let i=0;i<30000;i++)counts[rollShop(g,sampled)]++
+  const expected=sampled?[0,0,5,5,0,2,1,2,0]:[0,0,3,3,0,3,3,3,0]
+  counts.forEach((n,i)=>assert.ok(expected[i]?Math.abs(n-2000*expected[i])<350:n===0))
+ }
+})
+test('two events may appear together on the middle hard fork and declined events can return',()=>{
+ const g={region:'lab',seed:983,step:6,path:['lab','early','shop','early','charm','late','late','late','director'],visited:['regular','monkey','failed']}
+ let found=false
+ for(let i=0;i<500;i++){
+  const pair=lateOptions(g,'late')
+  if(!pair.includes('labFlip')||!pair.includes('teleport'))continue
+  const next={...g,step:7,visited:g.visited.concat('labFlip')}
+  const restored=copy(next),last=lateOptions(next,'late')
+  assert.deepEqual(last,lateOptions(restored,'late'))
+  assert.ok(!last.includes('labFlip'))
+  if(last.includes('teleport'))found=true
+ }
+ assert.ok(found)
+})
+test('all normal floors have five forks and a shop, crossing the passage preserves the remaining slots',()=>{
+ for(const [region,pool] of Object.entries(encounterPools)){
+  const m=run(),g=m.run
+  if(region==='tavern'){
+   begin(m,'H',0,981);act(m,'pick',0)
+   assert.deepEqual(m.run.path,['bar','early','early','early','chip','late','shop','late','manager'])
+   continue
+  }
+  Object.assign(g,{depth:1,phase:'route',options:[region],charms:[],picks:[]})
+  act(m,'pick',0)
+  const path=g.path
+  assert.equal(path.filter(k=>['early','late'].includes(k)).length,5)
+  assert.equal(path.filter(k=>k==='shop').length,1)
+  assert.equal(path[4],'charm')
+  assert.equal(path.at(-1),floors[region][3])
+  assert.equal(new Set([...pool.easy,...pool.hard,...pool.events]).size,pool.easy.length+pool.hard.length+pool.events.length)
+  if(['vip','casino'].includes(region)){
+   assert.equal(path[5],'passage')
+   g.step=5;event(g,'passage');act(m,'cross')
+   assert.notEqual(g.region,region);assert.equal(g.step,6)
+   assert.equal(path.at(-1),floors[g.region][3])
+   const dest=encounterPools[g.region]
+   if(g.phase==='fight')assert.ok(g.options.every(k=>dest.hard.includes(k)||dest.events.includes(k)))
+  }
+ }
+})
 test('all five physical pockets and misses are reachable without shaking',()=>{
  const seen=new Set()
  for(let power=0;power<=100;power++)for(let i=0;i<25;i++){
@@ -187,4 +278,43 @@ test('rat race uses three selections, replays from the same turn and pays at mos
  assert.deepEqual(copy(m),copy(y));assert.ok(g.game.done)
  assert.equal(g.deck.length,g.game.win?4:3)
  if(g.game.win)assert.equal(g.deck.at(-1).id,'cheese')
+})
+test('2.0 gives each older floor four easy and four hard foes with sourced labels',()=>{
+ for(const [region,p] of Object.entries(encounterPools)){
+  assert.deepEqual([p.easy.length,p.hard.length],[4,4],region)
+  assert.equal(new Set([...p.easy,...p.hard]).size,8,region)
+ }
+ const casino=encounterPools.casino
+ assert.ok(casino.hard.includes('chef')&&casino.easy.includes('accountant'))
+ assert.ok(encounterPools.lounge.hard.includes('photo'))
+ assert.ok(encounterPools.dungeon.easy.includes('treasure'))
+ assert.ok(['debtor','mimic'].every(k=>encounterPools.dungeon.hard.includes(k)))
+ // Event-slot foes start a battle when picked.
+ const m=run(),g=m.run;Object.assign(g,{phase:'fight',options:['collector','dCollector'],region:'basement'})
+ act(m,'pick',0);assert.equal(g.phase,'battle');assert.equal(g.b.sides[1].hp,30)
+})
+test('2.0 roster decks build at both difficulty bands with Quadruple Down swaps and foils',()=>{
+ const g=run().run
+ for(const id of Object.keys(rosterFoes))for(const level of [2,3]){g.level=level;assert.ok(enemy(g,id).deck.length>=4,id)}
+ g.level=2
+ const chef=enemy(g,'chef'),accountant=enemy(g,'accountant')
+ assert.deepEqual([chef.hp,chef.stop,accountant.hp],[40,17,45])
+ assert.deepEqual(ids(chef.deck).sort(),['birthday','cheese','rsup','snail','valentine'])
+ assert.ok(!chef.deck.some(c=>c.foil))
+ g.level=3
+ const hard=enemy(g,'chef')
+ assert.deepEqual(ids(hard.deck).sort(),['birthday','cheese','rsup','snail'])
+ assert.ok(hard.deck.find(c=>c.id==='birthday').foil)
+ assert.ok(ids(enemy(g,'accountant').deck).includes('five'))
+ assert.ok(enemy(g,'accountant').deck.find(c=>c.id==='vault').foil)
+})
+test('Big Brother uses 11 regular and 14 Quadruple Down cards with one foil 21 of Spades',()=>{
+ const g=run().run
+ g.level=2;const low=enemy(g,'chief').deck
+ assert.deepEqual(ids(low).sort(),['C10','C10','H'+'K','N10','S10','S10','S21','S21','rain','rain','rain'].sort())
+ g.level=3;const high=enemy(g,'chief').deck
+ assert.equal(high.length,14)
+ assert.deepEqual(ids(high).filter(k=>/^[SC]0$/.test(k)).sort(),['C0','S0','S0'])
+ assert.ok(!ids(high).includes('HK'))
+ for(const d of [low,high])assert.deepEqual(d.filter(c=>c.foil).map(c=>c.s+c.face),['S21'])
 })

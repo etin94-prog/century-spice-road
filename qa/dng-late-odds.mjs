@@ -1,4 +1,5 @@
-import {lateOptions,latePath,shopSlots} from '../dist/dng-late.mjs'
+import assert from 'node:assert/strict'
+import {lateOptions,latePath,rollShop,weightedShops,forkCandidates,latePools} from '../dist/dng-late.mjs'
 import {pick} from '../dist/dng-battle.mjs'
 import {launch,stepBall} from '../dist/dng-arcade.mjs'
 
@@ -7,7 +8,7 @@ const runs=50000,g={seed:148159,region:'watch'}
 const offered={},chosen={}
 for(let n=0;n<runs;n++){
  g.visited=[]
- g.path=latePath('camera','chief',pick(g,shopSlots))
+ g.path=latePath('camera','chief',rollShop(g))
  const seen=new Set()
  for(g.step=0;g.step<g.path.length;g.step++){
   const node=g.path[g.step]
@@ -21,6 +22,43 @@ for(let n=0;n<runs;n++){
 }
 const pct=(n,d)=>Number((100*n/d).toFixed(2))
 console.table(Object.keys(offered).map(k=>({id:k,offered:pct(offered[k],runs),chosen:pct(chosen[k],runs)})))
+
+// Enumerate both draws and a uniformly random player choice. Once a target
+// appears its "offered" probability is 1 on that branch, even if declined.
+function chances(region,target,shop){
+ const path=latePath('entry','boss',shop).filter(k=>k==='early'||k==='late')
+ const memo=new Map()
+ function visit(visited){
+  const step=visited.length
+  if(step===path.length)return [0,0]
+  const key=[...visited].sort().join(',')
+  if(memo.has(key))return memo.get(key)
+  const {starters,all}=forkCandidates({region,path,step,visited},path[step])
+  const weight=1/(starters.length*(all.length-1)*2)
+  const sum=[0,0]
+  for(const a of starters)for(const b of all)if(a!==b)for(const k of [a,b]){
+   const next=k===target?[1,1]:visit([...visited,k])
+   sum[0]+=weight*(a===target||b===target?1:next[0])
+   sum[1]+=weight*next[1]
+  }
+  memo.set(key,sum)
+  return sum
+ }
+ return visit([])
+}
+const exact=[]
+for(const region of ['lab','watch'])for(const target of latePools[region].events){
+ const slots=new Map([...new Set(weightedShops)].map(s=>[s,chances(region,target,s)]))
+ const [a,b]=[0,1].map(i=>weightedShops.reduce((n,s)=>n+slots.get(s)[i],0)/weightedShops.length)
+ assert.ok(0<b&&b<a&&a<1)
+ if(region==='watch'){
+  assert.ok(Math.abs(offered[target]/runs-a)<.01)
+  assert.ok(Math.abs(chosen[target]/runs-b)<.01)
+ }
+ exact.push({region,target,offered:pct(a,1),chosen:pct(b,1)})
+}
+console.log('Enumerated model probabilities (%)')
+console.table(exact)
 const row=powers=>{
  const slots=[0,0,0,0,0,0]
  for(const power of powers)for(let i=0;i<1000;i++){
