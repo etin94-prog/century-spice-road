@@ -294,10 +294,11 @@ body[data-game="quarto"] .pawnModel[data-shape="원"] {
 /* The new tables render physical pieces inside the original accessible touch targets. */
 [data-original-format] #board [data-key] .piece[data-part],
 [data-original-format] .tableFlight{
-  --pieceTone:#4d8791;
   display:grid;place-items:stretch;position:relative;padding:0;min-width:0;min-height:44px;
   box-shadow:none;background:transparent;border:0;text-shadow:none;overflow:visible;
 }
+/* Default tone sits in :where() so the t1-t4 player/kind tones below can override it. */
+:where([data-original-format] .piece[data-part],[data-original-format] .tableFlight){--pieceTone:#4d8791}
 [data-original-format] :is(.piece,.tableFlight).t1{--pieceTone:#b78237}
 [data-original-format] :is(.piece,.tableFlight).t2{--pieceTone:#a9535d}
 [data-original-format] :is(.piece,.tableFlight).t3{--pieceTone:#5a926d}
