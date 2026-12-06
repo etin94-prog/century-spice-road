@@ -22,7 +22,7 @@ export const lateFoes={
  watchAngel:['천사',20,47,50,17,'H:A,2,4,6,8,10 S:3,5,7,9 sweep'],
  synthetic:['IT 담당자',12,37,50,17,'D:A,2,4,6,8,10 S:3,5,7,9 ai nft rules jimbo kanban'],
  planner:['감시 로봇 21호 · Cam Bot #21',5,52,50,17,'H:A,1,2,3,4,5,6,8,9,10,Q agile lucky cardio blood plus valentine'],
- chief:['빅 브라더',10,52,100,17,'H:K S:10,10,10,10,21,21 N:10 rain rain rain'],
+ chief:['빅 브라더',10,52,100,17,'H:K S:10,10,21*,21 C:10,10 N:10 rain rain rain','S:0,0,10,10,21*,21 C:0,10,10 N:10,10 rain rain rain'],
  sloth:['대죄 · 나태',6,66,100,17,'S:A,2,3,4,5,6,7,8,9,10,J,Q,K H:3,5,7 discard'],
  pulse:['심박',3,66,100,20,'H:A,2,3,4,5,6,7,8,9,10 cardio blood'],
 }
@@ -32,12 +32,40 @@ export const latePools={
 }
 // Translate only unplayed choices in older saves. Never rebuild a live opponent.
 export const retired={labTech:'subject',analyst:'programmer',geneticist:'failed',physicist:'clone',engineer:'programmer',wiretap:'watchAngel',stalker:'planner'}
+// 2.0 additions to the older floors. Stats and decks follow the fan wiki's
+// Encounters and foe pages (Nov 2026), not footage. A seventh entry is the
+// Quadruple Down deck. A trailing * marks a foil. See GAMBLERS-LATE.md.
+export const rosterFoes={
+ sofaSleeper:['소파에서 자는 손님',0,17,50,17,'insurance N:2,3,4,5,6,7,8,9,J* goldCard credit bat member'],
+ dwarf:['드워프',10,21,50,18,'S:1,2,3,4,5,J*,12 rough licence'],
+ investigator:['조사관',9,35,50,12,'fake time licence* finger business','myFake hermit finger business'],
+ cardographer:['카드 지도 제작자',9,33,50,17,'D:12 S:-11 empress* star world music drag suit'],
+ minotaur:['미노타우로스',3,45,50,17,'hall ecu rough scratch fightClub goldCard N:10 S:J dance N:K','hall calamari rough scratch fightClub goldCard credit S:J dance'],
+ goblin:['고블린',5,21,50,15,'thistle* C:12,13 H:12,13'],
+ skeleton:['해골',6,34,50,17,'grave* grave grave killer killer judgment rjudgment','grave* grave killer killer judgment rjudgment victim'],
+ gremlin:['그렘린',5,46,50,17,'proxy proxy proxy glitch glitch glitch business nft* nft nft','proxy proxy proxy glitch glitch glitch fool nft* nft'],
+ fighter:['격투가',10,37,50,19,'fightClub* fightClub fightClub getwell getwell wand wand wand cardio cardio cardio N:J,J,J,J six thistle','fightClub* fightClub getwell getwell wand wand wand cardio cardio cardio all S:J D:J H:J six thistle'],
+ rocker:['로커',4,45,50,17,'S:A*,A,A,A,A,A,A devil D:7,11 fool joker S:8 N:8,A','S:A*,A,A,A,A devil D:7,11 cobra fool joker S:8 C:8,A throw'],
+ investors:['투자자들',11,45,50,17,'nft flower vault jimbo* knife hill finger goldCard rough','nft flower vault knife hill finger goldCard time'],
+ cleaner:['클리너',11,50,100,17,'hermit pope temper* gold six lizard jimbo whale vault official scratchoff time credit knife bat insurance library goldCard agile coin calamari licence number52 ecu nft rough lucky finger finger finger','hermit rtemper temper gold six lizard whale vault official scratchoff time credit knife bat insurance library goldCard agile coin calamari licence number52 nft rough finger finger finger'],
+ chef:['셰프',1,40,50,17,'cheese birthday snail rsup valentine','birthday* cheese snail rsup'],
+ accountant:['회계사',11,45,50,17,'D:A S:10 lizard vault sword','D:A S:10 lizard five vault*'],
+ treasure:['보물 사냥꾼',7,52,50,17,'tower terminate mana flower finger master','tower terminate mana flower finger quad*'],
+ debtor:['채권 추심원',3,45,50,17,'bat bat bat goldCard goldCard goldCard gold licence','gold* N:A bat bat bat goldCard goldCard goldCard licence'],
+ mimic:['미믹',8,52,50,17,'vault ecu trap thistle sword killer D:21','trap* vault ecu thistle sword killer D:21 pope']
+}
 export function lateDeck(id,level){
- return lateFoes[id][5].split(' ').flatMap(token=>{
-  if(token[1]===':')return token.slice(2).split(',').map(r=>plain(r,token[0]))
-  const [k,s]=token.split('@'),c=card(k)
+ const f=lateFoes[id]||rosterFoes[id]
+ return (level>=3&&f[6]||f[5]).split(' ').flatMap(token=>{
+  if(token[1]===':')return token.slice(2).split(',').map(r=>{
+   const c=plain(r.replace('*',''),token[0])
+   if(r.endsWith('*'))c.foil=true
+   return c
+  })
+  const foil=token.endsWith('*'),[k,s]=token.replace('*','').split('@'),c=card(k)
   if(!c.id)throw Error('Unknown late card '+k)
   if(s)c.s=s
+  if(foil)c.foil=true
   if(level>=3&&(id==='cipher'&&k==='priest'||id==='synthetic'&&k==='ai'))c.foil=true
   return c
  })

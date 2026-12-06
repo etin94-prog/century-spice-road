@@ -1,4 +1,4 @@
-import {prompts,lateFoes} from './dng-late.mjs'
+import {prompts,lateFoes,rosterFoes} from './dng-late.mjs'
 import {pins,cups,labels,bundles} from './dng-arcade.mjs'
 import {catalog,card,suits,total,values,bonus,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
 import {handOK,useOK,room,chipOn} from './dng-battle.mjs'
@@ -169,7 +169,7 @@ function pachinko(g){
   pins.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="2" fill="#f7e6b7"/>').join('')+
   cups.map(([x,y],i)=>'<path d="M'+(x-12)+' '+y+'q12 24 24 0" fill="#a25132" stroke="#ffd47a" stroke-width="2"/><text x="'+x+'" y="'+(y+24)+'" fill="#fff" font-size="10" text-anchor="middle">'+labels[g.game.slots[i]]+'</text>').join('')+
   (b?'<circle id="ball" cx="'+b.x+'" cy="'+b.y+'" r="4" fill="#fff" stroke="#ffc437"/>':'')+'</svg>'
- const info={gift:(x.gift.foil?'포일 ':'')+x.gift.name+' 한 장 영구 획득',limb:'최대 체력 −10, 300칩 획득(지급액 추정)',identity:'완전 회복 후 이번 모험 내내 회복 불가',star:'선물 주머니의 카드를 포일로 강화',mystery:'기억 상실 · 무작위 후보 최대 5장 중 한 장 영구 제거'}
+ const info={gift:(x.gift.foil?'포일 ':'')+x.gift.name+' 한 장 영구 획득',limb:'최대 체력 −10, 250칩 획득(지급액 추정)',identity:'완전 회복 후 이번 모험 내내 회복 불가',star:'선물 주머니의 카드를 포일로 강화',mystery:'기억 상실 · 무작위 후보 최대 5장 중 한 장 영구 제거'}
  const guide='<details open><summary>주머니 보상</summary>'+x.slots.map(k=>'<p><b>'+labels[k]+'</b>　'+esc(info[k])+'</p>').join('')+'</details>'
  const controls=!x.chosen?row(bundles.map(([n,cost],i)=>btn('bundle',n+'개 · '+(cost?cost+'칩':'무료'),i,'',!!cost&&g.money<cost)).join('')):
   '<p>남은 공 '+x.balls+'개 · 발사 세기 '+x.power+'</p>'+
@@ -288,7 +288,7 @@ function dispatch(a,i){
  case 'deck':dialog('내 덱 · '+g.deck.length+'장',list(g.deck));return
  case 'log':dialog('모험 기록',history(g)+(veiled(g.b)?'<p>달 효과가 끝나면 기록을 공개합니다.</p>':g.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join(''))||'아직 기록이 없습니다.');return
  case 'gear':dialog('고유 칩과 부적',equipment(g));return
- case 'foeDeck':dialog(q.name+' · 시작 덱','<p class="muted">이번 대전의 실제 시작 구성입니다. '+(lateFoes[q.id]?'영상과 추정으로 재구성했습니다. 이름, 수치, 카드 종류와 매수가 원작과 다를 수 있습니다.':'원작과 대조되지 않은 상대는 일부 수치와 카드가 다를 수 있습니다.')+'</p>'+list(g.b.enemyDeck||[...q.draw,...q.table,...q.bin,...q.ashes]));return
+ case 'foeDeck':dialog(q.name+' · 시작 덱','<p class="muted">이번 대전의 실제 시작 구성입니다. '+(lateFoes[q.id]?'영상과 추정으로 재구성했습니다. 이름, 수치, 카드 종류와 매수가 원작과 다를 수 있습니다.':rosterFoes[q.id]?'2.0 추가 상대로, 팬 위키 자료로 재구성했습니다. 쉬움·어려움 배정과 일부 카드가 원작과 다를 수 있습니다.':'원작과 대조되지 않은 상대는 일부 수치와 카드가 다를 수 있습니다.')+'</p>'+list(g.b.enemyDeck||[...q.draw,...q.table,...q.bin,...q.ashes]));return
  case 'draw':case 'foeDraw':dialog('뽑기 더미 · 순서 비공개',list([...(a==='draw'?p:q).draw].sort((x,y)=>x.name.localeCompare(y.name))));return
  case 'bin':case 'foeBin':dialog('버림패 · 위에서부터',list([...(a==='bin'?p:q).bin].reverse()));return
  case 'myCard':case 'foeCard':case 'held':dialog('카드 정보',list([(a==='held'?p.hand:a==='myCard'?p.table:q.table)[i]]));return

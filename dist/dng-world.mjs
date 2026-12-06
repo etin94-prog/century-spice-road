@@ -1,4 +1,4 @@
-import {lateFoes,latePools,lateDeck,latePath,lateOptions,rollShop,retired,newRecords,questions,recordTake,recordWin} from './dng-late.mjs'
+import {lateFoes,rosterFoes,latePools,lateDeck,latePath,lateOptions,rollShop,retired,newRecords,questions,recordTake,recordWin} from './dng-late.mjs'
 import {launch,stepBall,labels,bundles} from './dng-arcade.mjs'
 import {card,pack,plain,specials,tarots,chips,charms,identity,catalog,flipCard} from './dng-cards.mjs'
 import {random,pick,shuffle,log,startBattle,battleAction,chipOn} from './dng-battle.mjs'
@@ -103,37 +103,43 @@ export const foes={
  dog:['개',16,99,50,2,'C'],floor:['플로어 매니저',10,45,50,17,'D'],hangover:['숙취에 시달리는 손님',0,54,50,17,'H','rules jump'],pro:['프로 포커 선수',6,50,70,17,'CS','yellow business gift'],rain:['레인 맨',9,65,50,19,'S'],fan:['열성 팬',15,50,70,17,'N'],pit:['피트 보스',3,121,100,17,'CS','emperor'],
  zombie:['좀비',17,50,50,17,'H','judgment'],cult:['광신도',31,52,50,16,'C','rdevil'],executioner:['집행자',10,50,50,17,'C','killer wonder gerald'],scientist:['미친 과학자',25,50,50,17,'S','devil'],runner:['스피드러너',2,35,50,17,'C','lucky'],dracon:['드라콘',19,60,100,17,'C','trump judgment'],
  greed:['대죄 · 탐욕',11,66,66,17,'D','bat'],despair:['절망의 신',22,66,166,17,'C','sweep rules business gerald judgment yellow'],
- ...Object.fromEntries(Object.entries(lateFoes).map(([k,v])=>[k,v.slice(0,5)])),
+ ...Object.fromEntries(Object.entries({...lateFoes,...rosterFoes}).map(([k,v])=>[k,v.slice(0,5)])),
  apathy:['무관심의 신',24,77,177,17,'S','rhermit remperor discard'],anxiety:['불안의 신',23,66,166,17,'C','jump rules devil scratch'],
  billionaire:['억만장자',11,52,210,17,'X','sweep yellow business judgment'],landlord:['건물주',26,121,2100,17,'X','emperor sweep yellow business judgment key key key whale big2 lightning']
 }
+// 2.0 gives every older floor four easy and four hard foes. Labels follow the
+// floor pages, 2.0 (Paparazza to hard) and 2.0.6 (Chef hard, Accountant easy).
+// Foes listed only on the wiki's Encounters page fill the remaining slots in
+// that table's order. Gamblers and Collectors that the floor pages mark as
+// events stay as event-slot battles. See GAMBLERS-LATE.md.
+const rosterPools={
+ tavern:[['drunk','gambler','bard','sofaSleeper'],['janitor','poker','squire','dwarf'],[]],
+ lounge:[['wizard','teacher','investigator','cardographer'],['shark','thief','photo','minotaur'],['regular']],
+ basement:[['necro','witch','goblin','skeleton'],['slime','regular','knight','gremlin'],['collector']],
+ vip:[['regular','rapper','actress','fighter'],['dj','racer','actor','rocker'],[]],
+ casino:[['regular','hangover','pro','accountant'],['fan','floor','rain','chef'],[]],
+ office:[['regular','dev','legal','investors'],['hr','marketing','psych','cleaner'],[]],
+ dungeon:[['zombie','regular','executioner','treasure'],['cult','scientist','debtor','mimic'],['dCollector']]
+}
+const roster=region=>rosterPools[region].flat().join(' ')
 // Region, introduction, encounter pool, boss, exits, event pool.
 export const floors={
- tavern:['잭의 주점','bar','drunk bard gambler squire janitor poker','manager',['lounge','basement'],'forge inn drink'],
- lounge:['라운지','luck','shark thief wizard photo teacher regular','bouncer',['vip'],'flip memory sofa'],
- basement:['지하실','rat','necro knight slime witch collector regular','alucard',['casino'],'exchange crypto boxes'],
- vip:['VIP 구역','president','actor actress racer rapper dj regular','celeb',['office','lab'],'trade fish corner'],
- casino:['카지노','dog','floor hangover pro rain fan regular','pit',['dungeon','watch'],'monte crown roulette'],
- office:['본사','reception','dev hr legal marketing psych regular','ceo',['hope'],'printshop layoffs taxes'],
- dungeon:['던전','runner','cult executioner scientist zombie dCollector regular','dracon',['despair'],'duplicate cart surrender'],
+ tavern:['잭의 주점','bar',roster('tavern'),'manager',['lounge','basement'],'forge inn drink'],
+ lounge:['라운지','luck',roster('lounge'),'bouncer',['vip'],'flip memory sofa'],
+ basement:['지하실','rat',roster('basement'),'alucard',['casino'],'exchange crypto boxes'],
+ vip:['VIP 구역','president',roster('vip'),'celeb',['office','lab'],'trade fish corner'],
+ casino:['카지노','dog',roster('casino'),'pit',['dungeon','watch'],'monte crown roulette'],
+ office:['본사','reception',roster('office'),'ceo',['hope'],'printshop layoffs taxes'],
+ dungeon:['던전','runner',roster('dungeon'),'dracon',['despair'],'duplicate cart surrender'],
  lab:['실험실','lab',[...latePools.lab.easy,...latePools.lab.hard].join(' '),'director',['apathy'],latePools.lab.events.join(' ')],
  watch:['감시실','camera',[...latePools.watch.easy,...latePools.watch.hard].join(' '),'chief',['anxiety'],latePools.watch.events.join(' ')],
  hope:['희망','angel','','hope',[],''],despair:['절망','greed','','despair',[],''],
  apathy:['무관심','sloth','','apathy',[],''],anxiety:['불안','pulse','','anxiety',[],''],
  landlord:['건물주의 사무실','billionaire','','landlord',[],'']
 }
-// Use the known roster on older floors. The missing fourth members and
-// some difficulty assignments are unverified (GAMBLERS-LATE.md).
-const hardPools={
- tavern:['squire','janitor','poker'],lounge:['shark','wizard','photo'],
- basement:['necro','witch','slime'],vip:['dj','actress','rapper'],
- casino:['pro','fan','rain'],office:['psych','hr','legal'],dungeon:['zombie','dCollector','scientist']
-}
 export const encounterPools={...latePools}
-for(const [region,hard] of Object.entries(hardPools)){
- const floor=floors[region]
- encounterPools[region]={easy:floor[2].split(' ').filter(k=>!hard.includes(k)),hard,events:floor[5].split(' ')}
-}
+for(const [region,[easy,hard,extra]] of Object.entries(rosterPools))
+ encounterPools[region]={easy,hard,events:[...floors[region][5].split(' '),...extra]}
 const extraEvents={
  "duplicate": [
   "던전 위조자",
@@ -271,7 +277,7 @@ function tarotOffer(g){
 }
 export function enemy(g,id){
  const [name,face,hp,money,stop,ss,extra='']=foes[id]
- let deck=lateFoes[id]?lateDeck(id,g.level):pack('N').map((c,i)=>plain(['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][i],ss[i%ss.length]))
+ let deck=lateFoes[id]||rosterFoes[id]?lateDeck(id,g.level):pack('N').map((c,i)=>plain(['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][i],ss[i%ss.length]))
  if(id==='rat')deck=[...ratDeck(),card('sword')]
  if(id==='wizard')deck=starter(g,'wizard')
  if(id==='dog')deck=[...many(9,()=>plain(2,'N')),...[...'HDCS'].map(s=>plain(21,s))]
@@ -453,6 +459,7 @@ function machine(g,legacy){
  x.slots=legacy?Object.keys(labels):shuffle(g,Object.keys(labels))
  x.gift=card(pick(legacy?{seed:g.seed}:g,specials))
 }
+export const limbChips=250
 function land(g,slot){
  const x=g.game,k=x.slots[slot]
  g.note='빗나갔습니다.'
@@ -460,8 +467,9 @@ function land(g,slot){
  if(k==='limb'){
   const loss=Math.min(10,g.max-1)
   x.limbs++;g.max-=loss;g.hp=Math.min(g.hp,g.max)
-  // The developer's post-buff clip rounds the balance from 1.6k to 1.9k.
-  gain(g,300);g.note='팔다리 상실 · 최대 체력 −'+loss+' · 300칩 획득'
+  // 2.0 paid 150. The 2.0.7 clip counts the balance from 1.6k up to 1.8k,
+  // which bounds the buffed payout to 151-299. 250 is an estimate inside it.
+  gain(g,limbChips);g.note='팔다리 상실 · 최대 체력 −'+loss+' · '+limbChips+'칩 획득'
  }
  if(k==='identity'){
   const n=recover(g,g.max)

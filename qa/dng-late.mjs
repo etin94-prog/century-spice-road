@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {profile,begin,act,event,enemy,upgradeProfile,events,encounterPools,floors} from '../dist/dng-world.mjs'
+import {profile,begin,act,event,enemy,upgradeProfile,events,encounterPools,floors,limbChips} from '../dist/dng-world.mjs'
 import {startBattle} from '../dist/dng-battle.mjs'
 import {plain,card} from '../dist/dng-cards.mjs'
-import {latePools,lateOptions,rollShop,recordTake,recordWin} from '../dist/dng-late.mjs'
+import {latePools,lateOptions,rollShop,recordTake,recordWin,rosterFoes} from '../dist/dng-late.mjs'
 import {cups,bundles,launch,stepBall} from '../dist/dng-arcade.mjs'
 const copy=x=>JSON.parse(JSON.stringify(x))
 function run(){
@@ -95,7 +95,9 @@ test('prize is previewed, limb reduces max HP, identity fully heals once then bl
  const m=run(),g=m.run;event(g,'pachinko')
  assert.equal(new Set(g.game.slots).size,5)
  drop(m,'gift');assert.equal(g.deck.at(-1).id,g.game.gift.id)
- g.max=210;g.hp=1;drop(m,'limb');assert.equal(g.hp,1);assert.equal(g.max,200)
+ g.max=210;g.hp=1;const chips=g.money;drop(m,'limb');assert.equal(g.hp,1);assert.equal(g.max,200)
+ // 2.0 paid 150; the 2.0.7 clip (1.6k to 1.8k) bounds the buff to 151-299.
+ assert.equal(g.money-chips,limbChips);assert.ok(limbChips>150&&limbChips<300)
  drop(m,'identity');assert.equal(g.hp,200);g.hp=20
  drop(m,'limb');drop(m,'identity');assert.equal(g.hp,20)
  event(g,'cart');act(m,'leave');assert.equal(g.hp,20)
@@ -276,4 +278,43 @@ test('rat race uses three selections, replays from the same turn and pays at mos
  assert.deepEqual(copy(m),copy(y));assert.ok(g.game.done)
  assert.equal(g.deck.length,g.game.win?4:3)
  if(g.game.win)assert.equal(g.deck.at(-1).id,'cheese')
+})
+test('2.0 gives each older floor four easy and four hard foes with sourced labels',()=>{
+ for(const [region,p] of Object.entries(encounterPools)){
+  assert.deepEqual([p.easy.length,p.hard.length],[4,4],region)
+  assert.equal(new Set([...p.easy,...p.hard]).size,8,region)
+ }
+ const casino=encounterPools.casino
+ assert.ok(casino.hard.includes('chef')&&casino.easy.includes('accountant'))
+ assert.ok(encounterPools.lounge.hard.includes('photo'))
+ assert.ok(encounterPools.dungeon.easy.includes('treasure'))
+ assert.ok(['debtor','mimic'].every(k=>encounterPools.dungeon.hard.includes(k)))
+ // Event-slot foes start a battle when picked.
+ const m=run(),g=m.run;Object.assign(g,{phase:'fight',options:['collector','dCollector'],region:'basement'})
+ act(m,'pick',0);assert.equal(g.phase,'battle');assert.equal(g.b.sides[1].hp,30)
+})
+test('2.0 roster decks build at both difficulty bands with Quadruple Down swaps and foils',()=>{
+ const g=run().run
+ for(const id of Object.keys(rosterFoes))for(const level of [2,3]){g.level=level;assert.ok(enemy(g,id).deck.length>=4,id)}
+ g.level=2
+ const chef=enemy(g,'chef'),accountant=enemy(g,'accountant')
+ assert.deepEqual([chef.hp,chef.stop,accountant.hp],[40,17,45])
+ assert.deepEqual(ids(chef.deck).sort(),['birthday','cheese','rsup','snail','valentine'])
+ assert.ok(!chef.deck.some(c=>c.foil))
+ g.level=3
+ const hard=enemy(g,'chef')
+ assert.deepEqual(ids(hard.deck).sort(),['birthday','cheese','rsup','snail'])
+ assert.ok(hard.deck.find(c=>c.id==='birthday').foil)
+ assert.ok(ids(enemy(g,'accountant').deck).includes('five'))
+ assert.ok(enemy(g,'accountant').deck.find(c=>c.id==='vault').foil)
+})
+test('Big Brother uses 11 regular and 14 Quadruple Down cards with one foil 21 of Spades',()=>{
+ const g=run().run
+ g.level=2;const low=enemy(g,'chief').deck
+ assert.deepEqual(ids(low).sort(),['C10','C10','H'+'K','N10','S10','S10','S21','S21','rain','rain','rain'].sort())
+ g.level=3;const high=enemy(g,'chief').deck
+ assert.equal(high.length,14)
+ assert.deepEqual(ids(high).filter(k=>/^[SC]0$/.test(k)).sort(),['C0','S0','S0'])
+ assert.ok(!ids(high).includes('HK'))
+ for(const d of [low,high])assert.deepEqual(d.filter(c=>c.foil).map(c=>c.s+c.face),['S21'])
 })
