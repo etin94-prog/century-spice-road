@@ -37,6 +37,10 @@ const CepterEditionFigures={
     'caitsith','camazotz','carbuncle','carbunfly','catoblepas','centaur','cerberus',
     'charon','chimera','chonchon','cleric','clockworkowl','coati','cockatrice',
     'colossus','conjurer','cornfolk','dagon','dancingdoll','darkelf','darkmaster',
-    'deathworm','decoy','domovikha','domovoi'
+    'deathworm','decoy','domovikha','domovoi','doomreaper','doppelganger','dragonzombie',
+    'drool','dryad','efreet','elf','executor','fanatic','fate',
+    'fay','fighter','firebeak','firegiant','flameacolyte','flamegoetia','flamelord',
+    'gargoyle','garuda','gelatinouswall','giantamoeba','giantbat','gianteel','giantnautilus',
+    'giantspider','gigantherium','gladiator','gnome','goblin','goldentotem'
   ])
 };
