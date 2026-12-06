@@ -58,6 +58,7 @@ test('Royal telegraphs, resolves damage on both sides and switches to the ship',
  attack(g);assert.equal(b.targets.length,2)
  g=copy(g);b=g.b
  for(const [t,i] of b.targets)b[t][i]=u('rock',{h:20,hp:20})
+ b.scale=3 // Survive the now immediate attacks while checking the volley.
  B.draw(g,'side');attack(g)
  assert.equal(b.log.filter(x=>x.includes('열에 10 피해')).length,2)
  const n=b.hand.length;phase(g);assert.equal(b.hand.length,n+4)

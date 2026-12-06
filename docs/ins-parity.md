@@ -1,4 +1,6 @@
-# 인스크립션 규칙 재대조
+# 인스크립션 규칙 재대조 기록
+
+**[현재 버전의 지도·보상·전투 순서와 250점 승률](ins-storm-audit.md)**을 먼저 참고한다. 아래의 지도, 대기열, 가면, 도구 설명과 0.1% 측정은 이전 버전의 기록이다. 승리 화면과 입력 파일은 최신 검증 결과로 교체했다.
 
 [250점 승리 화면](ins-storm-proof/06-victory.png) · [새 무작위 1,000판](ins-storm-proof/random.json) · [조우 9만 건](ins-odds.md) · [게임 실행](../inscryption-local.html) · [기본 규칙과 이전 변경](ins-comparison.md) · [카드·인장·아이템 목록](ins-catalog.md)
 

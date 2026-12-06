@@ -81,25 +81,26 @@ function cover(){
  return '<section class="cover">'+eyebrow('A   C A R D   O D Y S S E Y')+'<h1>INSCRYPTION</h1><h2>인스크립션</h2>'+row((g?primary('resume','이어하기'):'')+(g?.mod?btn('story','본편으로'):g?btn('new','새 게임'):primary('start','새 게임'))+btn('challenges','케이시 도전')+btn('scope','구현 범위'))+'<p>'+(g?actName()+' · '+g.meta.runs+'번째 여정':'촛불 두 개. 저울 하나. 당신의 첫 패를 받으세요.')+'</p><div id="insAccount">'+account()+'</div><small>비공식 한국어 웹 재현판</small></section>'
 }
 const symbols={paint:'✎',tribe:'♧',prospect:'◆',pick:'♧',fight:'×',elite:'✶',fire:'♨',altar:'△',bag:'⊞',wood:'♜',shop:'◇',trade:'⇄',merge:'⊕',bone:'☠',trial:'?',boss:'♛',bless:'☆',cost:'◈'}
-function connected(a,b,i,j){return a.length===1||b.length===1||Math.abs((i+.5)/a.length-(j+.5)/b.length)<=.51}
+let fullMap=false
 function trail(){
- const start=Math.max(0,g.step-1),end=Math.min(g.rows.length,g.step+5)
+ const start=fullMap?0:Math.max(0,g.step-1),end=fullMap?g.rows.length:Math.min(g.rows.length,g.step+5)
  let paths='',nodes=''
  for(let r=start;r<end;r++){
   const a=g.rows[r],next=g.rows[r+1],y=(end-1-r)*72+36
   a.forEach((kind,i)=>{
    const x=(i+.5)*100/a.length,active=r===g.step&&G.accessible(g,i)
-   if(r+1<end)next.forEach((_,j)=>{if(connected(a,next,i,j))paths+='<line x1="'+x+'%" y1="'+y+'" x2="'+(j+.5)*100/next.length+'%" y2="'+(y-72)+'"/>'})
-   nodes+='<div class="node" style="left:'+x+'%;top:'+y+'px">'+btn('visit '+i,'<strong>'+(g.path[r]===i?'✓':symbols[kind])+'</strong>'+(kind==='boss'?bossName():events[kind]),active?'current':'',!active)+'</div>'
+   if(r+1<end)next.forEach((_,j)=>{if(G.connected(g,r,i,j))paths+='<line x1="'+x+'%" y1="'+y+'" x2="'+(j+.5)*100/next.length+'%" y2="'+(y-72)+'"/>'})
+   const label=kind==='fight'&&g.challenges?.includes('totems')?'elite':kind
+   nodes+='<div class="node" style="left:'+x+'%;top:'+y+'px">'+btn('visit '+i,'<strong>'+(g.path[r]===i?'✓':symbols[label])+'</strong>'+(kind==='boss'?bossName():events[label]),active?'current':'',!active)+'</div>'
   })
  }
  return head('숲의 지도　 /　 '+(g.step+1)+' of '+g.rows.length,zones[B.area(g)], '촛불 '+ '◆'.repeat(g.lives)+'　·　금니 '+g.money+'　·　길 끝에서 '+bossName()+' 대기')+
- '<div class="map" style="height:'+(end-start)*72+'px"><svg width="100%" height="100%">'+paths+'</svg>'+nodes+'</div><p>빛나는 장소를 골라 위로 이동하세요.</p>'+row(btn('cabin','탁자에서 일어나기')+btn('deck','카드와 짐 살피기'))
+ row(btn('fullMap',fullMap?'주변만 보기':'전체 지도 보기'))+'<div class="map" style="height:'+(end-start)*72+'px"><svg width="100%" height="100%">'+paths+'</svg>'+nodes+'</div><p>빛나는 장소를 골라 위로 이동하세요.</p>'+row(btn('cabin','탁자에서 일어나기')+btn('deck','카드와 짐 살피기'))
 }
 const boon=boons
 function event(){
  const e=g.event,o=e.options,k=e.kind
- let body='',p='',skip=!['pick','rare','cost','boon'].includes(k)
+ let body='',p='',skip=G.canLeave(g)
  if(k==='pick'||k==='rare'){p=k==='rare'&&g.challenges?.includes('noRare')?'도전 조건으로 일반 카드 중 한 장을 고릅니다.':'한 장을 골라 덱에 넣으세요.';body=spread(o,'choose')}
  if(k==='tribe')body=row(o.map((t,i)=>btn('choose '+i,t)).join(''))
  if(k==='prospect'){p='세 바위 중 하나를 고르세요. 황금 가죽 또는 인장이 추가된 곤충을 얻습니다.';body=row(o.map((_,i)=>btn('choose '+i,'바위 '+(i+1))).join(''))}
@@ -164,7 +165,8 @@ function prompt(){
  const action=B.bossAction(g)
  if(action==='gold')return '광부 가면 · 아군을 금으로 바꿉니다.'
  if(action==='trade')return '상인 가면 · 가죽 한 장으로 카드를 교환합니다.'
- return action==='hook'?'상대 공격이 끝나면 표시된 생물을 낚아챕니다.':'손패를 골라 배치하세요. 종을 울리면 왼쪽부터 공격합니다.'
+ if(action==='hook')return g.zone===3?'낚시꾼 가면 · 상대 공격 전에 표시된 생물을 낚아챕니다.':'상대 공격이 끝나면 표시된 생물을 낚아챕니다.'
+ return '손패를 골라 배치하세요. 종을 울리면 왼쪽부터 공격합니다.'
 }
 function battle(){
  const b=g.b,waiting=B.pending(b),play=!waiting&&b.stage==='play'&&!b.trade&&!b.ruleChoice,draw=!waiting&&b.stage==='draw'&&!b.trade&&!b.ruleChoice
@@ -335,7 +337,7 @@ function popup(){
  case 'entry':html=spread([detail])+'<p>'+esc(desc(detail)||'인장 없음')+'</p><p>제단에서 옮길 수 있는 정수 · '+(gMark(detail)||'없음')+'</p>'+btn('catalog','도감으로');break
  case 'scope':html=head('비공식 재현판','플레이 범위','오두막의 네 보스와 필름, 네 필경자, 보토피아와 종막을 순서대로 진행합니다. 원작을 바탕으로 새 그림과 한국어 문장을 사용했습니다.')+'<p>지도와 카드 풀, 퍼즐, 적 배치와 후반 보스 규칙은 축약했습니다. 케이시 도전은 15개 선택 칸, 8개 시작 덱과 로열전을 별도 저장으로 제공합니다. 실사 영상, 자유 이동, 실제 파일·온라인 연동은 포함하지 않습니다.</p>';break
  case 'help':html=head('RULE BOOK','탁자 위의 규칙','왼쪽 숫자는 공격, 오른쪽은 체력입니다. 손패를 누르면 능력이 표시됩니다. 놓인 카드를 누르면 자세히 읽을 수 있습니다.')+
- '<ol><li>첫 턴에는 바로 놓습니다. 다음 턴부터 주 덱이나 보조 덱에서 한 장을 뽑습니다.</li><li>다람쥐를 골라 빈칸에 놓으세요. 피가 필요한 카드를 고르고 아군을 눌러 희생 표시를 한 뒤 빛나는 칸을 누르면 확정됩니다. 취소하면 희생하지 않습니다.</li><li>아군이 죽으면 뼈가 남습니다. 2막부터 전력은 매 턴 최대 6까지 한 칸씩 늘고 다시 찹니다. 목스는 같은 색 보석이 판에 있어야 합니다.</li><li>종을 울리면 내 왼쪽부터 공격하고 상대 전열이 반격합니다. 위쪽 대기열은 그 뒤에 내려옵니다. 정면이 비면 저울에 직접 피해를 줍니다.</li><li>한쪽 공격이 끝날 때 차이가 5 이상이면 촛불이 꺼집니다. 초과 피해는 화폐가 됩니다. 보스전에서는 내 촛불이 하나만 남습니다.</li><li>지도에서 오두막을 조사하세요. 레쉬를 이긴 뒤에는 필름이 필요합니다. 죽음 카드와 퍼즐 진척은 다음 여정에 남습니다.</li></ol><h3>정수와 토템</h3><p>제단에서 원본 카드 한 장을 잃고 다른 카드에 인장을 옮깁니다. 이미 정수를 받은 카드는 다시 사용할 수 없습니다. 파란 표시는 이식된 정수, 보라 표시는 토템 효과입니다. 손패 크기나 개미 수로 정하는 공격력은 옮겨지지 않습니다.</p><h3>보석과 회로</h3><p>복합 목스는 두 색이 모두 필요합니다. 보석은 지불해도 남습니다. 보석 의존 카드만 마지막 보석을 잃을 때 사라집니다. 회로 두 개 사이의 칸에는 연결 효과가 적용됩니다. 직접 발동 능력은 전투 도구 옆에서 선택합니다. 저격 차례에는 상대 전열에서 공격마다 한 칸씩 고릅니다. 같은 곳을 다시 고를 수 있습니다.</p><h3>마지막 시련의 축복</h3>'+Object.entries(boon).filter(([k])=>k!=='scale').map(([,v])=>'<p>'+v+'</p>').join('')+'<h3>도구</h3>'+Object.keys(items).map(k=>'<p>'+items[k]+' · '+itemHelp[k]+(['skin','bleach','clock'].includes(k)?' (케이시 도전)':'')+'</p>').join('')+'<h3>인장</h3>'+Object.entries(sig).map(([k,[n,d]])=>'<p><b>'+n+'</b>　'+d+(k==='leap'?'　✎ 273':'')+'</p>').join('');break
+ '<ol><li>첫 턴에는 바로 놓습니다. 다음 턴부터 주 덱이나 보조 덱에서 한 장을 뽑습니다.</li><li>다람쥐를 골라 빈칸에 놓으세요. 피가 필요한 카드를 고르고 아군을 눌러 희생 표시를 한 뒤 빛나는 칸을 누르면 확정됩니다. 취소하면 희생하지 않습니다.</li><li>아군이 죽으면 뼈가 남습니다. 2막부터 전력은 매 턴 최대 6까지 한 칸씩 늘고 다시 찹니다. 목스는 같은 색 보석이 판에 있어야 합니다.</li><li>종을 울리면 내 왼쪽부터 공격하고 1막과 케이시에서는 상대 대기열이 빈 전열로 내려와 함께 반격합니다. 정면이 비면 저울에 직접 피해를 줍니다.</li><li>한쪽 공격이 끝날 때 차이가 5 이상이면 촛불이 꺼집니다. 초과 피해는 화폐가 됩니다. 보스전에서는 내 촛불이 하나만 남습니다.</li><li>지도에서 오두막을 조사하세요. 레쉬를 이긴 뒤에는 필름이 필요합니다. 죽음 카드와 퍼즐 진척은 다음 여정에 남습니다.</li></ol><h3>정수와 토템</h3><p>제단에서 원본 카드 한 장을 잃고 다른 카드에 인장을 옮깁니다. 이미 정수를 받은 카드는 다시 사용할 수 없습니다. 파란 표시는 이식된 정수, 보라 표시는 토템 효과입니다. 손패 크기나 개미 수로 정하는 공격력은 옮겨지지 않습니다.</p><h3>보석과 회로</h3><p>복합 목스는 두 색이 모두 필요합니다. 보석은 지불해도 남습니다. 보석 의존 카드만 마지막 보석을 잃을 때 사라집니다. 회로 두 개 사이의 칸에는 연결 효과가 적용됩니다. 직접 발동 능력은 전투 도구 옆에서 선택합니다. 저격 차례에는 상대 전열에서 공격마다 한 칸씩 고릅니다. 같은 곳을 다시 고를 수 있습니다.</p><h3>마지막 시련의 축복</h3>'+Object.entries(boon).filter(([k])=>k!=='scale').map(([,v])=>'<p>'+v+'</p>').join('')+'<h3>도구</h3>'+Object.keys(items).map(k=>'<p>'+items[k]+' · '+itemHelp[k]+(['skin','bleach','clock'].includes(k)?' (케이시 도전)':'')+'</p>').join('')+'<h3>인장</h3>'+Object.entries(sig).map(([k,[n,d]])=>'<p><b>'+n+'</b>　'+d+(k==='leap'?'　✎ 273':'')+'</p>').join('');break
  case 'deck':html=head('소지품','내 덱 · '+g.deck.length+'장',coin()+' '+g.money+'　'+g.items.map(x=>items[x]).join(' · '))+(g.totem?'<p>토템 · '+g.totem[0]+' '+sig[g.totem[1]][0]+'</p>':'')+(g.boons||[]).map(x=>boon[x]).join(' · ')+spread(g.deck,'inspectDeck');break
  case 'log':html=head('최근 60건','전투 기록')+g.b.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join('');break
  case 'cabin':html=room();break
@@ -449,6 +451,7 @@ document.addEventListener('click',e=>{
  case 'sig':design[w||'mark']=v;break
  case 'build':if(G.buildBot(g,design))panel='';break
  case 'leave':G.leave(g);break
+ case 'fullMap':fullMap=!fullMap;break
  case 'hand':
   if(g.b.stage!=='play'||g.b.trade||B.pending(g.b)){detail=g.b.hand[i];panel='inspect';break}
   {const prev=selected;clear();selected=prev===i?-1:i}break

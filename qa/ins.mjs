@@ -32,9 +32,9 @@ test('many lives needs a separate space and goat pays three',()=>{
  assert.ok(!B.play(g,1,[0],0));assert.ok(B.play(g,1,[0],2));assert.equal(b.bones,0)
  assert.ok(B.play(g,0,[1],1));assert.equal(b.bones,1)
 })
-test('enemy queue advances after attacks, overkill reaches queued card',()=>{
+test('overkill reaches the queue before surviving enemies advance and attack',()=>{
  const g=setup(),b=g.b;b.me[0]=unit('wolf');b.foe[0]=unit('sq');b.q[0]=unit('pup');b.q[1]=unit('wolf')
- turn(g);assert.equal(b.scale,0);assert.equal(b.foe[0],null);assert.equal(b.foe[1].id,'wolf')
+ turn(g);assert.equal(b.scale,-3);assert.equal(b.foe[0],null);assert.equal(b.foe[1].id,'wolf')
 })
 test('flying bypass, leap, thorns and split lanes',()=>{
  const g=setup(),b=g.b;b.me[0]=unit('raven');b.foe[0]=unit('pine');b.me[1]=unit('mantis');b.me[3]=unit('raven');b.foe[3]=unit('bull')

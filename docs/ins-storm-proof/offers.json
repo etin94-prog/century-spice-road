@@ -1,0 +1,33 @@
+{
+ "n": 10000,
+ "common": 59,
+ "bagPools": [
+  9,
+  12
+ ],
+ "counts": {
+  "map.fire": 9358,
+  "map.altar": 9416,
+  "map.bag": 9376,
+  "map.shop": 5146,
+  "map.trade": 5182,
+  "map.prospect": 2964,
+  "map.trial": 6842,
+  "beforeFirst.fire": 4881,
+  "beforeFirst.bag": 5038,
+  "branchRestricted": 9794,
+  "trade.dire": 1313,
+  "pick.dire": 484,
+  "trade.hand": 1377,
+  "pick.hand": 501,
+  "trade.magpie": 1388,
+  "pick.magpie": 524,
+  "cost.b1": 7508,
+  "tribe.insect": 5924,
+  "prospect.gold": 3378,
+  "bag0.cut": 3282,
+  "bag0.cutOrSkip": 5847,
+  "bag3.cut": 2545,
+  "bag3.cutOrSkip": 4578
+ }
+}

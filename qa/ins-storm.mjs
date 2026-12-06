@@ -5,6 +5,7 @@ import * as B from '../dist/ins-battle.mjs'
 import {skulls} from '../dist/ins-cards.mjs'
 import {writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {route,decide,tactics,priority} from './ins-planner.mjs'
 const all=Object.keys(skulls),keys=a=>a.map((_,i)=>i)
 const best=(a,f)=>a.slice().sort((x,y)=>f(y)-f(x))[0]
 const has=B.has
@@ -62,11 +63,11 @@ function score(g,prepared=false){
   +b.hand.reduce((n,c)=>n+val(c)*.18,0)+g.items.reduce((n,x)=>n+tool(x)*(b.boss&&b.phase>1?.25:1.4),0)
   +(giant?200:0)+(prepared?g.items.reduce((n,x)=>n+(['cut','skin'].includes(x)?35:x==='skip'&&b.phase===1?24:['sq','tooth'].includes(x)&&!b.boss?-12:0),0):0)
 }
-function* moves(g){
+function* moves(g,flex=false){
  const b=g.b
  for(let k=0;k<b.hand.length;k++){
   const c=b.hand[k]
-  if(b.hand.findIndex(x=>x.id===c.id&&x.p===c.p&&x.h===c.h)!==k)continue
+  if(b.hand.findIndex(x=>x.id===c.id&&x.p===c.p&&x.h===c.h&&(!flex||String(x.s)===String(c.s)))!==k)continue
   for(let mask=0;mask<(c.cost[0]==='b'&&c.cost!=='blue'?16:1);mask++){
    const sacs=[0,1,2,3].filter(i=>mask>>i&1)
    if(B.reason(b,c,sacs)||sacs.some(i=>!B.reason(b,c,sacs.filter(j=>j!==i))))continue
@@ -77,7 +78,7 @@ function* moves(g){
  }
  for(const [k,id] of g.items.entries()){
   if(['cut','skin','hook'].includes(id)){
-   if(id!=='hook'&&g.challenges.includes('bears')&&!(b.boss&&b.phase>=2||g.zone===3))continue
+   if(!flex&&id!=='hook'&&g.challenges.includes('bears')&&!(b.boss&&b.phase>=2||g.zone===3))continue
    for(let i=0;i<4;i++)if(b.foe[i])yield [h=>B.item(h,k,i),['item '+k,'slot foe '+i]]
   }else if(id!=='glass')yield [h=>B.item(h,k),['item '+k]]
  }
@@ -111,9 +112,11 @@ function plan(g,width,prepared=false){
 }
 export function run(seed,old,width=2,practice=false,verbose=false,observe,policy='original'){
  const prepared=policy==='prepared'
- const level=practice?13:old?.profile.level||1,flags=selectFlags(level),deck=level>=6?3:0
+ const smart=policy==='planner'||policy==='mantis'
+ const level=practice?13:old?.profile.level||1,flags=selectFlags(level),deck=policy==='planner'?1:level>=6?3:0
  const g=G.nextChallenge(seed,deck,flags,old,!practice),buttons=[],battles=[],click=a=>buttons.push(a)
  const trace={seed,level,flags,deck,buttons,battles}
+ if(policy!=='original')trace.policy=policy
  if(!g)throw Error('locked')
  for(let n=0;n<500;n++){
   if(g.screen==='challengeWon'||g.screen==='challengeLost')return {g,trace}
@@ -121,9 +124,11 @@ export function run(seed,old,width=2,practice=false,verbose=false,observe,policy
    const row=g.rows[g.step],need=!g.items.some(x=>['cut','skin'].includes(x))
    const priority={fire:100,paint:65,altar:55,bone:50,bag:need?80:30,shop:need&&g.money>=7?98:0,merge:0,fight:10,trade:1}
    if(prepared)Object.assign(priority,{bag:need&&g.items.length<2?125:25,shop:need&&g.money>=7&&g.items.length<2?150:0,altar:75,paint:80})
-   const i=best(keys(row).filter(i=>G.accessible(g,i)),j=>priority[row[j]]||0)
+   const i=smart?route(g):best(keys(row).filter(i=>G.accessible(g,i)),j=>priority[row[j]]||0)
    click('visit '+i);G.visit(g,i)
-  }else if(g.screen==='event')event(g,click,prepared)
+  }else if(g.screen==='event'){
+   if(!smart||!decide(g,click))event(g,click,prepared)
+  }
   else if(g.screen==='battle'){
    const b=g.b
    if(!battles.length||battles.at(-1).outcome)battles.push({zone:g.zone,step:g.step,enemy:b.royal?'royal':b.script||b.encounter,phases:[],start:buttons.length})
@@ -135,14 +140,14 @@ export function run(seed,old,width=2,practice=false,verbose=false,observe,policy
    }
    if(b.result){record.outcome=b.result;record.turn=b.turn;record.scale=b.scale;click('settle');G.settle(g);continue}
    if(b.trade){const t=b.foe.some(Boolean)?'foe':'q',i=best(keys(b[t]).filter(j=>b[t][j]),j=>val(b[t][j]));click('slot '+t+' '+i);B.tradeBattle(g,t,i);continue}
-   if(B.pending(b)==='search'){const i=best(keys(b.deck),j=>val(b.deck[j]));click('search');click('pickDraw '+i);B.resolve(g,'deck',i);continue}
+   if(B.pending(b)==='search'){const i=best(keys(b.deck),j=>smart?priority(b.deck[j]):val(b.deck[j]));click('search');click('pickDraw '+i);B.resolve(g,'deck',i);continue}
    if(B.pending(b))return {g,trace}
    if(b.stage==='attack'){B.tick(g);continue}
-   if(b.stage==='draw'){
+   if(!smart&&b.stage==='draw'){
     const side=b.side&&(!b.deck.length||b.hand.some(c=>c.cost.startsWith('b'))&&!b.hand.some(c=>['sq','aqua'].includes(c.id))&&!b.me.some(x=>x&&!x.p&&B.blood(x)))
     const from=side?'side':'deck';click('draw '+from);B.draw(g,from);continue
    }
-   const actions=plan(g,width,prepared)
+   const actions=smart?tactics(g,width,moves,settleTurn):plan(g,width,prepared)
    for(const [apply,ids] of actions){assert.ok(apply(g));buttons.push(...ids)}
    if(!b.result&&!b.trade&&!B.pending(b)){click('bell');assert.ok(settleTurn(g))}
   }else throw Error(g.screen)
@@ -153,10 +158,6 @@ export function run(seed,old,width=2,practice=false,verbose=false,observe,policy
 export function search(level,start,count,width,old,practice){
  let far=0
  for(let seed=start;seed<start+count;seed++){
-  if(level>=6){
-   const map=G.fresh(seed).rows
-   if(!map[1].includes('fire')||level===13&&!map[4].includes('fire')&&!map[9].includes('fire'))continue
-  }
   const r=run(seed,old,width,practice)
   if(r.g.screen==='challengeWon')return r
   const n=r.trace.battles.length
