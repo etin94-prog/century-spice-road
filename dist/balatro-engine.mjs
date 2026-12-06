@@ -392,8 +392,8 @@ function playing(s,enhance=true,shop=false){
   return a
  }
  const a={t:'card',...pick(s,fronts,(shop?'frontsho':'front')+s.ante)}
- if(shop&&enhance){
-  if(rand(s,'illusion')>.6)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsho'+s.ante)
+ if(shop&&v(s,'card2')){
+  if(enhance)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsho'+s.ante)
   if(rand(s,'illusion')>.8)a.ed=edition(s,'illusion')
  }
  return a
@@ -403,13 +403,21 @@ function stock(s,append=false){
  if(!append)s.goods=[]
  const amount=append?1:2+tier(s,'stock')
  for(let i=0;i<amount;i++){
-  let r=rand(s,'cdt'+s.ante)*Object.values(pool).reduce((a,b)=>a+b,0)
-  const t=keys(pool).find(k=>(r-=pool[k])<0),used=s.goods.map(a=>a.k)
+  const used=s.goods.map(a=>a.k)
   s.offerTags??=[]
   const rarity=s.offerTags.findIndex(k=>k==='rare'||k==='uncommon')
   const specialSource=s.offerTags[rarity]==='rare'?'rta':'uta'
-  const a=rarity>=0?{...joker(s,s.offerTags.splice(rarity,1)[0]==='rare'?2:1,used,true,specialSource),free:true}:
-   t==='joker'?joker(s,null,used,true):t==='card'?playing(s,v(s,'card2'),true):consumable(s,t,used,'sho')
+  let a
+  if(rarity>=0){
+   // A rarity tag supplies this slot before the ordinary shop rolls.
+   a={...joker(s,s.offerTags.splice(rarity,1)[0]==='rare'?2:1,used,true,specialSource),free:true}
+  }else{
+   let r=rand(s,'cdt'+s.ante)*Object.values(pool).reduce((a,b)=>a+b,0)
+   // Illusion rolls while constructing the weighted pool, even for a non-card slot.
+   const enhanced=!!v(s,'card2')&&rand(s,'illusion')>.6
+   const t=keys(pool).find(k=>(r-=pool[k])<0)
+   a=t==='joker'?joker(s,null,used,true):t==='card'?playing(s,enhanced,true):consumable(s,t,used,'sho')
+  }
   const ed=s.offerTags.findIndex(k=>['foil','holo','poly','negative'].includes(k))
   if(a.t==='joker'&&!a.ed&&ed>=0){a.ed=s.offerTags.splice(ed,1)[0];a.free=true}
   s.goods.push(a)

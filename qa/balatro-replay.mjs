@@ -137,3 +137,29 @@ test('Standard packs scale all three edition thresholds without changing fronts,
  assert.equal(totals[0],81)
  assert.ok(totals[0]<totals[1]&&totals[1]<totals[2])
 })
+
+
+test('rarity tags bypass ordinary shop type draws, including Illusion',()=>{
+ const s=E.start('red','TAGSHOP')
+ s.v=['card','card2'];s.pending=['rare','uncommon'];s.phase='cash';E.nextShop(s)
+ assert.ok(s.goods.every(a=>a.t==='joker'&&a.free))
+ assert.equal(s.streams.cdt1,undefined);assert.equal(s.streams.illusion,undefined)
+})
+test('Illusion consumes a pool roll for every ordinary slot and an edition roll only for playing cards',()=>{
+ const s=E.start('red','CXQ71'),oracle=E.start('red','CXQ71')
+ s.v=['card','card2'];s.phase='cash';s.money=1e6;E.nextShop(s)
+ let cards=0
+ for(let n=0;n<60;n++){
+  for(const a of s.goods){
+   const enhanced=E.rand(oracle,'illusion')>.6
+   if(a.t!=='card')continue
+   cards++;assert.equal(!!a.e,enhanced)
+   const ed=E.rand(oracle,'illusion')>.8
+   assert.equal(!!a.ed,ed)
+   if(ed){const r=E.rand(oracle,'illusion');assert.equal(a.ed,r>.85?'poly':r>.5?'holo':'foil')}
+  }
+  assert.equal(s.streams.illusion,oracle.streams.illusion)
+  E.reroll(s)
+ }
+ assert.ok(cards>0)
+})
