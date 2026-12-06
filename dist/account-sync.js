@@ -14,7 +14,7 @@ const AccountSync=(()=>{
   // storage probes and backups, and library internals such as Firebase's __sak.
   const skip=/^(__|worldwide-wallet-v1|account-sync-v1|cept-ps2-route-v1|cept-room-seat-|firebase:|worldwide-blackjack-v1$|worldwide-holdem-v1$)|-(backup|probe)$/;
   // Balatro now migrates these legacy keys into one versioned, account-scoped save.
-  const tracked=key=>typeof key==='string'&&key.length>0&&key!=='dng-run-v1'&&key!=='board.inscryption.v1'&&!key.startsWith('bt-balatro-1-')&&!skip.test(key);
+  const tracked=key=>typeof key==='string'&&key.length>0&&key!=='passant-v1'&&key!=='dng-run-v1'&&key!=='board.inscryption.v1'&&!key.startsWith('bt-balatro-1-')&&!skip.test(key);
   const recordOf=key=>('sync-'+key.toLowerCase().replace(/[^a-z0-9]+/g,'-').split('-').filter(Boolean).slice(0,2).join('-')).slice(0,32);
   const proto=Storage.prototype,rawSet=proto.setItem,rawRemove=proto.removeItem,rawGet=proto.getItem;
   const script=document.currentScript,reloadable=script?.dataset.reload!=='off';
