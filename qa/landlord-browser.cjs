@@ -38,7 +38,8 @@ async function main(){
   await click('spin');await p.waitForSelector('[data-a=choose]');await check();await shot('pick')
   const first=await state();assert.equal(first.cash,5)
   await p.reload({waitUntil:'domcontentloaded'});await click('resume');assert.deepEqual(await state(),first)
-  await click('cell');await check();await click('close')
+  await click('cell');if(await p.locator('.tip').count())await p.locator('.tip [data-a=cell]').click()
+  await check();await click('close')
   await click('settings');await click('fast');await click('close')
   await click('bag');await click('detail');await check();await click('close')
   for(let j=0;j<4;j++){

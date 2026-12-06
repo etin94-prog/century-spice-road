@@ -4,7 +4,7 @@ import {fresh,distribution,freeRent,rest,respin,rank,spin,pay,due,turns,choose,r
 import {choiceCards,guideHTML,collectionGuide,ownership,rich,kindName} from './landlord-links.mjs'
 import {felt,playback,describe,formula} from './landlord-show.mjs'
 felt()
-let control=null,previewCash=null,peek=false,armedAt=0,shownOffers='',touch=false
+let control=null,previewCash=null,peek=false,armedAt=0,shownOffers='',touch=false,focus=null,tipCell=-1
 const phone=()=>matchMedia('(max-width:800px)').matches
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 const app=document.querySelector('main'),modal=document.querySelector('dialog'),notice=document.querySelector('output')
@@ -105,7 +105,7 @@ function action(){
  }
  if(p==='won'||p==='lost')return `${icon(p==='won'?126:117)}<h2>${p==='won'?'계약 완료!':g.endless?'무한 모드 종료':'퇴거 통지'}</h2><p>${g.floor}층 · 월세 ${g.paid}회 납부<br>최고 스핀 ${fmt(g.best)}코인<br>${p==='won'?'도전 가능 층 · '+data.max+'층까지':g.reason||'미납액 '+fmt(Math.max(0,due(g)-g.cash))+'코인'}</p>${p==='won'?btn('endless',g.defeated?'무한 모드 · 월세 면제':'무한 모드 계속','','mint')+(g.defeated?btn('endless','월세를 계속 내며 도전','classic'):''):''}${btn('new','새 게임','','coral')}${btn('home','메뉴로')}`
  const kind=labels[p]
- return `<div class="pickhead"><h2>${kind} 선택</h2><small>보관함 ${g.bag.length}개</small>${btn('peek',peek?'선택지 열기 ▴':'슬롯 보기 ▾','','flat peekBtn')}</div>
+ return `<div class="pickhead"><h2>${kind} 선택</h2><small>보관함 ${g.bag.length}개</small>${peek&&focus?'<span class="focusNote" role="status"></span>':''}${btn('peek',peek?(focus?'선택지 ▴':'선택지 열기 ▴'):'슬롯 보기 ▾','','flat peekBtn')}</div>
  <div class="pickHint">위쪽을 누르면 선택 · 아래쪽을 누르면 조합 상세</div><div class="touchHint">카드를 누르면 추가 · ⓘ 줄을 누르면 조합 상세</div>
  ${g.current.bonus?'<small>월세 납부 보상 · 등급 보장</small>':''}
  <div class="choices">${choiceCards(g,icon)}</div>
@@ -130,12 +130,15 @@ function render(){
  const offers=!home&&!busy&&g?.offers.length?g.phase+g.turn+g.paid+g.offers.join():''
  // A finger that lands twice on the spin button must not take the card that
  // appears under it. New choices accept taps only after a short pause.
- if(offers&&offers!==shownOffers){armedAt=performance.now();peek=false}
+ if(offers!==shownOffers){armedAt=performance.now();peek=false;focus=null}
  shownOffers=offers
  document.body.classList.toggle('picking',!!offers)
  document.body.classList.toggle('peeking',!!offers&&peek)
+ document.body.dataset.phase=!home&&!busy&&g?g.phase:''
+ closeTip()
  app.innerHTML=nav()+(home?title():game())
  syncNotice()
+ if(focus)showPartners()
  if(busy)for(const el of app.querySelectorAll('header,.ledger,.rack,.boss'))el.inert=true
 }
 function dialog(title,html,wide=false){
@@ -355,7 +358,11 @@ function present(columns=[],manual=false){
 function act(a,v=''){
  if(storage?.conflict&&!['resolveSave','account','syncNow','accountPanel','close'].includes(a)){accountPanel();return}
  if(busy){control?.(a);return}
- if(a==='peek'){peek=!peek;render();return}
+ if(a==='peek'){peek=!peek;if(!peek)focus=null;render();return}
+ if(a==='seeBoard'){
+  const same=focus===v&&(peek||!phone())
+  focus=same?null:v;peek=!same&&phone();render();return
+ }
  if(touch&&['choose','skip','reroll','inspect'].includes(a)&&performance.now()-armedAt<380)return
  if(a==='replay'&&g.film)return present([],true)
  if(show(a,v)){tone(330,.04);return}
@@ -394,8 +401,39 @@ function act(a,v=''){
  if(!home&&phone())window.scrollTo(0,0)
 }
 // The last reel layout is a visual reference. Only live inventory IDs count.
+function showPartners(){
+ const offer=app.querySelector('.offer:has([data-v="'+focus+'"])')
+ if(!offer){focus=null;return}
+ highlight(offer)
+ const n=app.querySelectorAll('.partnerGlow').length,d=db[g.phase]?.[focus]
+ for(const el of app.querySelectorAll('.offer'))el.classList.toggle('focused',el===offer)
+ const note=app.querySelector('.focusNote')
+ if(note)note.innerHTML=icon(d.icon)+(n?'<b>'+n+'칸</b> 조합':'판에 짝 없음')
+}
+// Phones: a tap on a symbol opens a small note first, a second tap the record.
+function closeTip(){
+ document.querySelector('.tip')?.remove()
+ app.querySelector('.tipped')?.classList.remove('tipped')
+ tipCell=-1
+}
+function showTip(el,i){
+ const x=g.board[i]
+ closeTip()
+ if(!x)return
+ const d=S[x.k],tip=document.createElement('div')
+ tip.className='tip r'+d.r;tip.setAttribute('role','dialog');tip.setAttribute('aria-label',d.name)
+ tip.innerHTML='<span class="portrait">'+icon(d.icon)+'</span><div><small>'+tiers[d.r]+' · 기본 '+(['die','five','wild'].includes(x.k)?'변동':d.v+'코인')+'</small><b>'+d.name+'</b>'+
+  '<p>'+rich(d.desc||'등장할 때 기본 금액을 지급합니다.')+'</p>'+(x.pay!=null?'<p class="tipPay">지난 지급 <strong class="'+(x.pay<0?'negative':'')+'">'+sign(x.pay)+'</strong></p>':'')+
+  btn('cell','상세 · 성장 기록 ›',i,'tipMore')+'</div>'
+ document.body.append(tip)
+ const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight
+ tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'
+ tip.style.top=(r.bottom+h+8<innerHeight?r.bottom+6:Math.max(8,r.top-h-6))+'px'
+ el.classList.add('tipped');tipCell=i
+}
 function highlight(offer){
  const keys=new Set(offer?.dataset.links.split(' ')||[])
+ if(!offer&&focus)return showPartners()
  const live=new Set(g?.bag.filter(s=>keys.has(s.k)).map(s=>s.id))
  for(const el of app.querySelectorAll('.grid [data-a=cell]')){
   el.classList.toggle('partnerGlow',live.has(g.board[+el.dataset.v]?.id))
@@ -410,6 +448,9 @@ for(const [name,enter] of [['pointerover',true],['pointerout',false],['focusin',
 document.addEventListener('click',e=>{
  const b=e.target.closest('button[data-a]')
  touch=e.pointerType==='touch'
+ const quick=b?.dataset.a==='cell'&&b.closest('.grid')&&!busy&&(phone()||matchMedia('(pointer:coarse)').matches)
+ if(quick&&tipCell!==+b.dataset.v){showTip(b,+b.dataset.v);touch=false;return}
+ if(!e.target.closest('.tip'))closeTip()
  if(b&&!b.disabled)act(b.dataset.a,b.dataset.v)
  else if(busy&&e.target.closest('.grid'))control?.('finishFX')
  // Touching the dimmed slot above the draft sheet folds the sheet away.
@@ -418,6 +459,7 @@ document.addEventListener('click',e=>{
  if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}
 })
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&tipCell>=0){closeTip();return}
  if(home||modal.open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  if(busy){
   if(e.code==='Space'||e.key==='Escape'){e.preventDefault();control?.('finishFX')}
@@ -427,6 +469,7 @@ document.addEventListener('keydown',e=>{
  if(e.code==='Space'&&g.phase==='spin'&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();act('spin')}
  if(/^[123]$/.test(e.key)&&g.offers[+e.key-1])act('choose',g.offers[+e.key-1])
 })
+for(const name of ['scroll','resize'])addEventListener(name,()=>{if(tipCell>=0)closeTip()},{passive:true})
 // Give a returning account its first read before showing the new game button.
 // Offline play can continue against the last acknowledged revision.
 if(storage?.owner){
