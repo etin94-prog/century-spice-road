@@ -93,6 +93,8 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
 
  const ox=b==='ox'&&s.ox===i,arm=b==='arm'&&s.level[i]>1
  if(ox)s.money=0
+ // Vagabond reads the bank before this hand's payouts land (the original checks G.GAME.dollars, not the buffer).
+ const bank=s.money
  if(b&&(h.blocked||b==='flint'||arm||ox||scoring.some(c=>dead(s,c))))s.money+=8*count('matador')
  s.seen.push(i);s.played[i]++
  if(h.blocked)return {name,i,steps,broken,total:0,reason:'보스 조건 위반'}
@@ -197,7 +199,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   // Main Joker effects compete for slots after played and held cards resolve.
   if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
   if(k==='seance'&&i===8)create('spectral','sea')
-  if(k==='vagabond'&&s.money<=4)create('tarot','vag')
+  if(k==='vagabond'&&bank<=4)create('tarot','vag')
   const hit=(a,b,x)=>add(jokers[card.k][0],a,b,x,0,null,idx)
   if(card.ed==='foil')hit(50)
   if(card.ed==='holo')hit(0,10)

@@ -214,7 +214,8 @@ test('Joker creation follows scored cards, then physical order including Bluepri
   S.score(s,cards,[],()=>0,(_,source)=>sources.push(source))
   return sources
  }
- assert.deepEqual(run(game('vagabond'),[card(2,{seal:'gold'})]),[])
+ // Vagabond checks G.GAME.dollars without dollar_buffer, so a Gold Seal paid in the same hand does not block it (card.lua Vagabond).
+ assert.deepEqual(run(game('vagabond'),[card(2,{seal:'gold'})]),['vag'])
  assert.deepEqual(run(game('blueprint','seance','eight','vagabond'),[6,7,8,9,10].map(r=>card(r))),['8ba','sea','sea','vag'])
  assert.deepEqual(run(game('seance','superposition'),[10,11,12,13,14].map(r=>card(r))),['sea','sup'])
 })

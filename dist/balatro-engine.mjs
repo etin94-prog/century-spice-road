@@ -1,5 +1,5 @@
 import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=b15'
-import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=parity-phase'
+import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=c-p2'
 import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=b15'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
 import {rand,stream} from './balatro-rng.mjs?v=replay-1'
@@ -420,7 +420,7 @@ function joker(s,rare,exclude=[],store=false,source=store?'sho':'gen'){
  if(!store)return a
  const pack=source==='buf',sticker=1-rand(s,(pack?'packetper':'etperpoll')+s.ante)
  if(s.stake>=3&&sticker<.3&&!['ice','popcorn','banana','cav','ramen','bean','bones','seltzer','cola','lucha','invisible'].includes(k))a.eternal=true
- if(s.stake>=6&&sticker>=.3&&sticker<.6&&!['dagger','ride','runner','constellation','green','redcard','madness','square','vampire','rocket','obelisk','cat','flash','pants','castle','wee'].includes(k))a.life=5
+ if(s.stake>=6&&sticker>=.3&&sticker<.6&&!['dagger','ride','runner','constellation','green','redcard','madness','square','vampire','rocket','obelisk','cat','flash','pants','castle','wee','holo','glass'].includes(k))a.life=5
  if(s.stake>=7&&rand(s,(pack?'packssjr':'ssjr')+s.ante)>.7)a.rental=true
  return a
 }
