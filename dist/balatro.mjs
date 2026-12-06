@@ -186,7 +186,7 @@ function milestones(){
  [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level"><b>'+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
-const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')
+const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')+(s.boss==='mouth'&&s.phase==='play'&&s.seen.length?' · '+D.hands[s.seen[0]][0]:'')
 function blinds(){
  return '<h2>블라인드 선택</h2><div class="blinds">'+[0,1,2].map(b=>{
   const k=s.tags[b],now=b===s.blind,past=b<s.blind
