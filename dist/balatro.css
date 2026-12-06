@@ -317,3 +317,11 @@ body #walletDialog [hidden]{display:none!important}
  .counts,.counts small,.tray>small,.blind>small,.handcount,.pile small,.coach>span>small,.sorting{font-size:12px}
  .counts b{font-size:1.2em}
 }
+
+@media(min-width:901px) and (min-height:521px) and (max-height:900px){
+ .field:has(.coach):has(.play){padding:0;gap:1vh}
+ .field:has(.coach):has(.play) .trays{--cw:min(7vw,9vh)}
+ .field:has(.coach):has(.play) .strip:has(>.empty){min-height:4vh;padding:0}
+ .field:has(.coach) .play{--cw:min(9vw,14vh)}
+ .field:has(.coach) .play .stage:has(>.hint){min-height:5vh}
+}
