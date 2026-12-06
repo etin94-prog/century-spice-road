@@ -234,7 +234,7 @@ function beginsCardFrame(ctx,card,{name,type,stats,colors:[,tone]},painting,mini
   // picture and the card's edge, a tint under the name, and a seal with the element's letter. Begins' own inks
   // are brighter than the shared card colours so fire, water, earth and wind never blur together.
   const category=card.kind==='creature'?(card.catalog?.category||['fire','water','earth','air'][card.element]||'neutral'):card.kind;
-  const ink2={fire:'#c2412d',water:'#2468b0',earth:'#4d8a2e',air:'#8250b8',neutral:'#6e6a62',dual:'#a0527a',item:'#9a6a2a',spell:'#2f3f8f'}[category]||tone;
+  const ink2={fire:'#c2412d',water:'#2468b0',earth:'#4d8a2e',air:'#8250b8',neutral:'#8a8f96',dual:'#a0527a',item:'#b8861c',spell:'#1f7a68'}[category]||tone;
   const letter={fire:'화',water:'수',earth:'지',air:'풍',neutral:'무',dual:'복',item:'도',spell:'주'}[category]||'무';
   ctx.fillStyle=ink2;ctx.globalAlpha=.92;ctx.fillRect(0,0,320,40);ctx.globalAlpha=.16;ctx.fillRect(14,y+h+8,292,104);ctx.globalAlpha=1;
   ctx.strokeStyle=ink2;ctx.lineWidth=10;ctx.strokeRect(5,5,310,390);
