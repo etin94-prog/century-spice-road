@@ -87,6 +87,12 @@ jobs:
           node qa/ww-rules.mjs
           node qa/ww-sports-draw.mjs
           node qa/guseulbi-run.mjs 25
+      - name: Check Luck be a Landlord rules, payouts and collection links
+        run: |
+          node qa/landlord.mjs
+          node qa/landlord-parity.mjs
+          node qa/landlord-interactions.mjs
+          node qa/landlord-links.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -96,6 +102,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/qa" playwright@1.55.0 firebase-tools@14.15.2
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/qa/node_modules" >> "$GITHUB_ENV"
+      - name: Check Luck be a Landlord on phone screens
+        continue-on-error: true
+        run: |
+          node tools/build-landlord-local.mjs
+          node qa/landlord-touch.cjs
       - name: Check mobile touch and previous release rooms before publishing
         run: |
           node qa/serve.cjs &

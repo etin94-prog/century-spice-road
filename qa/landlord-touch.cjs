@@ -3,7 +3,8 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url')
 const base=process.argv[2]||pathToFileURL(path.resolve(__dirname,'../landlord-local.html')).href
 async function main(){
- const b=await chromium.launch({channel:'chrome',headless:true})
+ // Installed Chrome locally, Playwright's Chromium on the deploy runner.
+ const b=await chromium.launch({channel:'chrome',headless:true}).catch(()=>chromium.launch({headless:true}))
  try{
   for(const [width,height] of [[390,844],[375,667],[360,740],[844,390]]){
    const p=await b.newPage({viewport:{width,height},hasTouch:true,isMobile:true})
@@ -74,6 +75,16 @@ async function main(){
    await edit("g.phase='spin';g.won=false;g.left=3;g.ess=[{k:'oilCan',age:0},{k:'swap',age:0}]")
    await p.tap('[data-a=spin]');await onScreen('[data-a=settle]','swap')
    const last=await p.locator('.grid [data-a=swap]').last().boundingBox();if(width<800)assert(last.y+last.height<=(await box('.action')).top+1,width+': swap cell under the dock')
+   // Eight choices: compact cards, and the last one scrolls clear of the buttons.
+   await edit("g.phase='symbol';g.current={kind:'symbol'};g.offers=['cat','egg','bee','sun','rain','milk','cow','flower']")
+   if(width<800){
+    for(const r of await p.locator('.offer').all())assert((await r.boundingBox()).height<110,width+': eight choices stay compact')
+    await p.locator('[data-a=choose]').last().scrollIntoViewIfNeeded()
+    const card=await p.locator('[data-a=choose]').last().boundingBox(),tools=await box('.picktools')
+    assert(card.y+card.height<=tools.top+1,width+': last choice hidden under the buttons')
+   }
+   await p.waitForTimeout(450);await p.locator('[data-a=choose]').last().tap()
+   assert.equal((await run()).bag.at(-1).k,'flower')
    assert.deepEqual(errors,[]);console.log(width+'x'+height,'touch passed');await p.close()
   }
  }finally{await b.close()}
