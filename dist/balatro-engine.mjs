@@ -123,16 +123,17 @@ function do_begin(s){
  usage(s,'decks',s.deck)
  for(const j of s.j)usage(s,'jokers',j.k)
  discover(s,'boss',s.blind===2?s.boss:['small','big'][s.blind])
- Object.assign(s,{roundPlayed:[],phase:'play',disabled:false,round:s.round+1,score:0,seen:[],hand:[],hidden:[],forced:null,sold:false,thrown:0,last:null,pile:shuffle(s,s.cards.map(c=>c.id),'nr'+s.ante)})
+ Object.assign(s,{roundPlayed:[],phase:'play',disabled:false,round:s.round+1,score:0,seen:[],hand:[],hidden:[],forced:null,sold:false,thrown:0,last:null,pile:[]})
  const b=active(s)
  s.off=-1
  if(b==='crimson')crimson(s)
  if(s.blind===2&&has(s,'chicot'))s.disabled=true
+ let certificates=0
  for(const {j,card,k} of effects(s)){
   if(!s.j.includes(j)||!s.j.includes(card)||!k)continue
   if(card!==j&&!['marble','certificate','cartomancer','riff'].includes(k))continue
-  if(j.k==='marble'){addCard(s,{...playing(s,false),e:'stone'});s.pile.push(s.uid);s.pile=shuffle(s,s.pile)}
-  if(j.k==='certificate'){addCard(s,{...playing(s,false),seal:pick(s,keys(seals))});s.hand.push(s.uid)}
+  if(j.k==='marble')addCard(s,{...pick(s,fronts,'marb_fr'),e:'stone'})
+  if(j.k==='certificate')certificates++
   if(j.k==='cartomancer')generate(s,'tarot','car')
   if(j.k==='riff')common(s)
   if(j.k==='road')j.n=0
@@ -151,7 +152,15 @@ function do_begin(s){
  s.removedHands=b==='needle'?s.left-1:0;s.removedDis=b==='water'?s.dis:0
  s.left-=s.removedHands;s.dis-=s.removedDis
  if(copies(s,'burglar')){s.left+=3*copies(s,'burglar');s.dis=0}
+ // Marble joins the one round shuffle. Certificate arrives after the opening deal.
+ s.pile=shuffle(s,s.cards.map(c=>c.id),'nr'+s.ante)
  draw(s)
+ for(let i=0;i<certificates;i++){
+  const front=pick(s,fronts,'cert_fr'),r=rand(s,'certsl')
+  addCard(s,{...front,seal:r>.75?'red':r>.5?'blue':r>.25?'gold':'purple'})
+  s.hand.push(s.uid)
+ }
+ if(certificates)sort(s)
 }
 function remove(s,ids){
  for(const c of cards(s,ids))for(const j of live(s)){
@@ -381,19 +390,19 @@ function joker(s,rare,exclude=[],store=false,source=store?'sho':'gen'){
  if(s.stake>=7&&rand(s,(pack?'packssjr':'ssjr')+s.ante)>.7)a.rental=true
  return a
 }
-function playing(s,enhance=true,shop=false){
- if(enhance&&!shop){
-  const a={t:'card',...pick(s,fronts,'frontsta'+s.ante)}
-  if(rand(s,'stdset'+s.ante)>.6)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsta'+s.ante)
-  if(rand(s,'stdseal'+s.ante)>.8)a.seal=pick(s,['purple','gold','blue','red'],'stdsealtype'+s.ante)
-  const r=rand(s,'standard_edition'+s.ante)
-  // Standard packs double the normal edition thresholds and exclude Negative.
-  const rate=2**tier(s,'shine')
-  if(r>1-.08*rate)a.ed=r>1-.012*rate?'poly':r>1-.04*rate?'holo':'foil'
-  return a
- }
- const a={t:'card',...pick(s,fronts,(shop?'frontsho':'front')+s.ante)}
- if(shop&&v(s,'card2')){
+function standardCard(s){
+ const a={t:'card',...pick(s,fronts,'frontsta'+s.ante)}
+ if(rand(s,'stdset'+s.ante)>.6)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsta'+s.ante)
+ if(rand(s,'stdseal'+s.ante)>.8)a.seal=pick(s,['purple','gold','blue','red'],'stdsealtype'+s.ante)
+ const r=rand(s,'standard_edition'+s.ante)
+ // Standard packs double the normal edition thresholds and exclude Negative.
+ const rate=2**tier(s,'shine')
+ if(r>1-.08*rate)a.ed=r>1-.012*rate?'poly':r>1-.04*rate?'holo':'foil'
+ return a
+}
+function shopCard(s,enhance){
+ const a={t:'card',...pick(s,fronts,'frontsho'+s.ante)}
+ if(v(s,'card2')){
   if(enhance)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsho'+s.ante)
   if(rand(s,'illusion')>.8)a.ed=edition(s,'illusion')
  }
@@ -417,7 +426,7 @@ function stock(s,append=false){
    // Illusion rolls while constructing the weighted pool, even for a non-card slot.
    const enhanced=!!v(s,'card2')&&rand(s,'illusion')>.6
    const t=keys(pool).find(k=>(r-=pool[k])<0)
-   a=t==='joker'?joker(s,null,used,true):t==='card'?playing(s,enhanced,true):consumable(s,t,used,'sho')
+   a=t==='joker'?joker(s,null,used,true):t==='card'?shopCard(s,enhanced):consumable(s,t,used,'sho')
   }
   const ed=s.offerTags.findIndex(k=>['foil','holo','poly','negative'].includes(k))
   if(a.t==='joker'&&!a.ed&&ed>=0){a.ed=s.offerTags.splice(ed,1)[0];a.free=true}
@@ -502,7 +511,7 @@ function openPack(s,{k,big},times=1){
   const t=k==='celestial'?'planet':k==='arcana'&&!(v(s,'crystal2')&&rand(s,'omen'+s.ante)<.2)?'tarot':'spectral'
   const special=key=>allowed(s,'spectral',key)&&(has(s,'showman')||!used.includes(key)&&!s.items.some(a=>a.k===key))&&rand(s,'soul_'+t[0].toUpperCase()+t.slice(1)+s.ante)>.997
   if(k==='buffoon')choices.push(joker(s,null,used,true,'buf'))
-  else if(k==='standard')choices.push(playing(s))
+  else if(k==='standard')choices.push(standardCard(s))
   else if(!i&&k==='celestial'&&v(s,'scope'))choices.push({t,k:most(s)})
   else{
    const soul=t!=='planet'&&special('soul'),hole=t!=='tarot'&&special('blackhole')

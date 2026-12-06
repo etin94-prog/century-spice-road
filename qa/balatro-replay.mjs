@@ -218,3 +218,18 @@ test('Joker creation follows scored cards, then physical order including Bluepri
  assert.deepEqual(run(game('blueprint','seance','eight','vagabond'),[6,7,8,9,10].map(r=>card(r))),['8ba','sea','sea','vag'])
  assert.deepEqual(run(game('seance','superposition'),[10,11,12,13,14].map(r=>card(r))),['sea','sup'])
 })
+
+test('Certificate adds to the complete opening hand and does not disturb the deck shuffle',()=>{
+ const plain=game(),s=game('blueprint','certificate')
+ E.begin(plain);E.begin(s)
+ assert.deepEqual(s.pile,plain.pile)
+ assert.deepEqual(s.hand.filter(id=>id<=52),plain.hand)
+ assert.equal(s.hand.length,10)
+ assert.ok(s.cards.slice(52).every(c=>c.seal))
+ assert.ok('cert_fr' in s.streams && 'certsl' in s.streams)
+ const marble=game('blueprint','marble'),reference=game()
+ reference.cards.push(card(2,{id:53,e:'stone'}),card(2,{id:54,e:'stone'}))
+ E.begin(marble);E.begin(reference)
+ assert.deepEqual(marble.pile,reference.pile)
+ assert.ok('marb_fr' in marble.streams)
+})
