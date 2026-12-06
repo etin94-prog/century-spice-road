@@ -1155,6 +1155,8 @@ function clearReading(){
 // The die spins until the player stops it, as the original's button does, or stops by itself after a while. Where it
 // stops is the engine's roll, which the roll on the board then shows; the spinning faces are only the spin.
 let cancelSpin=null;
+// Set when the player has already seen the die stop, so the board shows the result without spinning it a second time.
+let rollAlreadyShown=false;
 function spinThenRoll(roll){
   if(s.newVoyage||calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
   const sides=s.dieSides||C.board(s).die||6,spin=btn('',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
@@ -1167,7 +1169,7 @@ function spinThenRoll(roll){
     if(event){event.preventDefault();event.stopPropagation();}
     clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();
     if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
-    act(roll);
+    rollAlreadyShown=true;act(roll);
   };
   const auto=setTimeout(()=>stop(),2500);
   cancelSpin=()=>{clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();cancelSpin=null;};
@@ -1191,24 +1193,17 @@ function presentChainInfo(){
   info.style.left=(tile.offsetLeft)+'px';info.style.top=(tile.offsetTop)+'px';
   const lit=grown.tiles.slice();
   readWindow(info,calmMotion()?1800:Math.round(2400*(typeof paceFactor==='number'?Math.max(1,paceFactor*.8):1)),()=>{
-  $('map').append(info);
-  // A land near the edge of the screen keeps its Info inside it: the panel slides along, or drops below the land.
-  // It is kept there frame by frame, since the camera may still be gliding to the land.
+  // The Info stands at the right edge of the screen, clear of the lands and the Cepters on them, and the next tap
+  // anywhere closes it (the tap still does what it was for).
+  info.classList.add('docked');info.style.left=info.style.top='';viewport.append(info);
   {
-    const hud=parseFloat(getComputedStyle(viewport).getPropertyValue('--hud-height'))||0;let looks=0;
-    const keep=()=>{
-      if(!info.isConnected)return;
-      const frame=viewport.getBoundingClientRect(),zoom=info.getBoundingClientRect().width/(info.offsetWidth||1)||1;
-      const was=parseFloat(info.style.marginLeft)||0;info.style.marginLeft='0px';info.classList.remove('below');
-      const box=info.getBoundingClientRect();
-      const rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null;
-      const edge=rail&&box.bottom>rail.top&&box.top<rail.bottom?Math.min(frame.right-6,rail.left-6):frame.right-6;
-      const shift=box.left<frame.left+6?frame.left+6-box.left:box.right>edge?edge-box.right:0;
-      if(shift)info.style.marginLeft=(shift/zoom)+'px';else if(was)info.style.marginLeft='0px';
-      if(box.top<frame.top+hud+4)info.classList.add('below');
-      if(looks++<2)setTimeout(()=>requestAnimationFrame(keep),340);
-    };
-    keep();
+    // Measured against the screen, since the map's own box may be wider or taller than what shows of it.
+    const rail=handRail.offsetWidth&&!handRail.hidden?handRail.getBoundingClientRect():null,w=innerWidth;
+    info.style.right='8px';
+    const box=info.getBoundingClientRect();
+    if(rail&&box.top<rail.bottom&&box.bottom>rail.top&&box.right>rail.left)info.style.right=(w-rail.left+8)+'px';
+    const close=()=>{removeEventListener('pointerdown',close,true);if(reading?.box===info)reading.done();};
+    setTimeout(()=>{if(info.isConnected)addEventListener('pointerdown',close,true);},0);
   }
   for(const n of lit){const land=$('map').children[n];land?.classList.remove('chain-lit');void land?.offsetWidth;land?.classList.add('chain-lit');}
   playEffect('gain');

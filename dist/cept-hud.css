@@ -812,6 +812,8 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game:has(.draw-show:not(.leaving)) .price-notice{visibility:hidden}
 #game:has(.map-fx-badge) .match-intro{visibility:hidden}
 .chain-info.below{translate:-50% 18px}
+/* Docked at the screen's right edge instead of over the land, so it never hides the Cepters. */
+#game .chain-info.docked{position:fixed;left:auto;top:50%;translate:0 -50%;margin-right:env(safe-area-inset-right);font-size:13px;z-index:31}
 /* The name over another cepter's hand stands over the cards themselves, wherever the row sits. */
 #game .hand-peek.watching .peek-owner{left:50%;translate:-50% 0}
 /* Second simulation: the lap window steps aside from a decision and from a battle; the match intro yields to the first move. */
@@ -911,7 +913,6 @@ main:has(#game:not([hidden])) #notice:empty{display:none}
 #game #center .land-peek span{white-space:normal;overflow:visible;text-overflow:clip}
 #game:has(.lap-bonus) .story-bark{visibility:hidden}
 #game:has(.dice-spin) :is(#mapRoll,#matchActionsToggle,aside.match-actions){visibility:hidden}
-#game:has(.chain-info) .story-bark{visibility:hidden}
 /* The frame watch panel (?perf=1). */
 .perf-panel{position:fixed;z-index:9999;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;max-width:calc(100vw - 12px);padding:4px 8px;border-radius:8px;background:#000c;color:#fff;font:600 11px/1.3 system-ui;pointer-events:auto}
 .perf-panel b{font-size:13px;color:#ffd98a}.perf-panel button{min-height:30px;padding:2px 8px;font-size:11px}

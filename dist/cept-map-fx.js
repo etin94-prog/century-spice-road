@@ -29,6 +29,9 @@ function presentMapEffect(event){
   if(event.type==='summon')announceCreatures([s.tiles[event.tile]?.unit?.id]);
   if(event.type==='invade'&&s.battle)announceCreatures([s.battle.inv,s.tiles[s.battle.at]?.unit?.id]);
   const rolling=event.type==='roll',quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // A die the player stopped by hand has been seen already: the board shows where it stopped without a second spin.
+  const stopped=rolling&&typeof rollAlreadyShown!=='undefined'&&rollAlreadyShown;
+  if(rolling&&typeof rollAlreadyShown!=='undefined')rollAlreadyShown=false;
   const layer=el('div',null,'map-effect '+event.type),fx=el('div',null,'map-burst');
   layer.setAttribute('role','status');
   // The isometric tile is translated left by half its width; offsetLeft is its center.
@@ -105,7 +108,7 @@ function presentMapEffect(event){
     const faces=event.faces.map(value=>{const face=el('b',value,'map-die');const rim=el('span',null,'dice-setting');rim.append(face);dice.append(rim);return face;});
     dice.setAttribute('aria-hidden','true');
     layer.append(dice,el('span','이동 '+event.label+'칸','roll-result'));
-    if(!quiet){
+    if(!quiet&&!stopped){
       const started=performance.now(),length=585;
       let previous=-1;
       const rollFrame=now=>{
@@ -215,7 +218,7 @@ function presentMapEffect(event){
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
   // What a computer does on its own, away from the reader's lands, is shown briefly.
   const brief=typeof briefOn==='function'&&briefOn(lastActor)&&!s.battle&&!(s.tiles[event.tile]?.owner>=0&&!C.isComputer(s,s.tiles[event.tile].owner));
-  const end=setTimeout(()=>{cancelMapEffect();render();},quiet?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
+  const end=setTimeout(()=>{cancelMapEffect();render();},quiet||stopped?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
   mapPlayback={layer,end,spin};
   return true;
 }
