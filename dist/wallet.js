@@ -250,6 +250,9 @@ const Wallet=(()=>{
     let timer;
     return Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('sync-timeout')),ms);})]).finally(()=>clearTimeout(timer));
   }
+  const parsed=text=>{try{const v=JSON.parse(text);return v&&typeof v==='object'?v:null;}catch{return null;}};
+  // The revision a stored entry claims, or 'damaged' when it has none.
+  const revision=entry=>{const v=parsed(entry?.data);return typeof v?.rev==='string'&&v.rev?v.rev:'damaged';};
   async function loadRecord(name){
     read();if(!state.token)return null;
     const token=state.token,path='accountData/'+token+'/'+recordName(name),s=await db();
@@ -262,7 +265,8 @@ const Wallet=(()=>{
         if(!connected.val())throw error;
         entry=(await bounded(s.get(path),12000)).val();
       }
-      return entry?JSON.parse(entry.data):null;
+      // A record that cannot be read is reported, not thrown, so the game can replace it.
+      return entry?parsed(entry.data)??{damaged:true,raw:String(entry.data??'').slice(0,200000)}:null;
     }
     const snap=await s.get(path);
     if(!snap.exists())return null;
@@ -295,7 +299,7 @@ const Wallet=(()=>{
     if(state.token!==token)throw Error('로그인 계정이 변경되었습니다.');
     const result=await s.transact(path,current=>{
       const entry=current??initial;
-      if(entry&&JSON.parse(entry.data).rev!==expected)return;
+      if(entry&&revision(entry)!==expected)return;
       if(!entry&&expected!==null)return;
       return {data,at:s.now()};
     });
