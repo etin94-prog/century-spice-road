@@ -13,8 +13,8 @@ const AccountSync=(()=>{
   // a money table's hand in play (its stake is already in the chips), seats in a live room,
   // storage probes and backups, and library internals such as Firebase's __sak.
   const skip=/^(__|worldwide-wallet-v1|account-sync-v1|cept-ps2-route-v1|cept-room-seat-|firebase:|worldwide-blackjack-v1$|worldwide-holdem-v1$)|-(backup|probe)$/;
-  // Balatro now migrates these legacy keys into one versioned, account-scoped save.
-  const tracked=key=>typeof key==='string'&&key.length>0&&!key.startsWith('bt-balatro-1-')&&!skip.test(key);
+  // Balatro and Passant import their legacy keys into separate versioned account saves.
+  const tracked=key=>typeof key==='string'&&key.length>0&&key!=='passant-v1'&&!key.startsWith('bt-balatro-1-')&&!skip.test(key);
   const recordOf=key=>('sync-'+key.toLowerCase().replace(/[^a-z0-9]+/g,'-').split('-').filter(Boolean).slice(0,2).join('-')).slice(0,32);
   const proto=Storage.prototype,rawSet=proto.setItem,rawRemove=proto.removeItem,rawGet=proto.getItem;
   const script=document.currentScript,reloadable=script?.dataset.reload!=='off';
@@ -58,7 +58,12 @@ const AccountSync=(()=>{
       }
     }
     rawSet.call(localStorage,META,JSON.stringify(meta));
-    if(who)rawRemove.call(localStorage,prefix+who);
+    if(who){
+      // Dedicated importers still need legacy saves parked by earlier versions.
+      const retained=Object.fromEntries(Object.entries(readShelf(who)).filter(([k])=>!tracked(k)));
+      if(Object.keys(retained).length)rawSet.call(localStorage,prefix+who,JSON.stringify(retained));
+      else rawRemove.call(localStorage,prefix+who);
+    }
     return changed;
   }
   function activate(who){
