@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 const read=f=>readFileSync(new URL('../dist/'+f,import.meta.url))
 const uri=(mime,bytes)=>'data:'+mime+';base64,'+Buffer.from(bytes).toString('base64')
 const moduleText=f=>String(read(f)).replaceAll("from './","from '")
-const imports={'balatro-save.mjs':uri('text/javascript','export function connect(){throw Error("offline")}')}
+const imports={'balatro-save.mjs?v=dng-2':uri('text/javascript','export function connect(){throw Error("offline")}')}
 for(const part of ['data','odds','art','chess','run','progress','save']){
  const f='passant-'+part+'.mjs'
  imports[f]=uri('text/javascript',moduleText(f))
