@@ -16,7 +16,7 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
   // tied to the RNG stream, so a change to encounter pools can shift which seeds win.
   await p.addInitScript(()=>{const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(2):random(a)})
   await p.goto(url+'index.html#roguelike')
-  const link=p.locator('#roguelike a').nth(1)
+  const link=p.locator('#roguelike a[href="gamblers.html"]')
   assert.equal(await link.getAttribute('href'),'gamblers.html')
   await link.click();await p.waitForSelector('[data-a=new]');await check();await shot('home')
   await click('collection');await p.fill('#lookup','메모리');await p.getByText(/메모리 카드 · 8/).first().waitFor();await check();await click('close')

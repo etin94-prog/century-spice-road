@@ -28,7 +28,7 @@ async function build(){
  const css=read('rh.css').replaceAll('rh-cover.webp',uri('image/webp',fs.readFileSync('rh-cover.webp')))
  const embeddedFaces='const themes='+JSON.stringify({classic,original:cards})+";const art=n=>themes[hwatuPreference('art')][n]"
  const app=read('rh-ui.mjs').replaceAll(/from '\.\/((?:rh-|hwatu-)[\w-]+)\.mjs'/g,"from '$1'").replace('const art=n=>hwatuFace(n)',()=>embeddedFaces).replaceAll('index.html#roguelike','dist/index.html#roguelike')
- const html=read('roguehanafuda.html').replace(/<script data-local>.*?<\/script>/g,'').replace(/<script src="(?:wallet|account-sync|account-settings).*?<\/script>/g,'').replace('<link rel="stylesheet" href="rh.css">',()=>'<style>'+css+'</style>').replace('<script type="module" src="rh-ui.mjs"></script>',()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
+ const html=read('roguehanafuda.html').replace(/<script data-local>.*?<\/script>/g,'').replace(/<script src="(?:wallet|account-sync|account-settings|game-speed|account-panel).*?<\/script>/g,'').replace('<link rel="stylesheet" href="rh.css">',()=>'<style>'+css+'</style>').replace(/<script type="module" src="rh-ui\.mjs(?:\?[^"]*)?"><\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
  fs.writeFileSync('../roguehanafuda-local.html',html)
 }
 build()

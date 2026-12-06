@@ -5,6 +5,24 @@ import {migrate,record,achievements} from './passant-progress.mjs'
 import * as R from './passant-run.mjs'
 import {defs,figurine,emblem,squareIcon} from './passant-art.mjs'
 
+// The site-wide game speed stretches every animation and the AI's pause; this table's own
+// 연출 속도 (data.speed) still speeds it up on top. Without GameSpeed (Node tests) both stay as built.
+const slow=ms=>(globalThis.GameSpeed?GameSpeed.ms(ms):ms)
+const pace=ms=>slow(ms)/data.speed
+// Timed badges (rapid, blitz, bullet) count from when the board is still again: the clock
+// restarts now and is pushed past the move, capture and opening animations once they are drawn,
+// so a slower presentation never costs thinking time.
+let clockAfterShow=false
+function restartClock(){g.b.started=Date.now();clockAfterShow=true}
+function showLeft(){
+ let left=0
+ for(const a of root.getAnimations({subtree:true})){
+  const t=a.effect?.getComputedTiming?.()
+  if(!t||!Number.isFinite(t.endTime)||a.playState==='finished'||a.playState==='idle')continue
+  left=Math.max(left,(t.endTime-(Number(a.currentTime)||0))/(a.playbackRate||1))
+ }
+ return left
+}
 const root=document.querySelector('#game'),modal=document.querySelector('#modal'),toast=document.querySelector('#toast')
 const account=connectPassant({notify:updateAccount})
 let data={run:null,best:0,wins:0,clears:0,sound:true,lines:false,threats:false,palette:'classic',curses:true,extras:false}
@@ -85,7 +103,7 @@ function editorUI(){
 }
 function effects(b){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
- const duration=540/data.speed
+ const duration=pace(540)
  for(const e of b.events||[]){
   const cell=root.querySelector('[data-a="sq:'+e.i+'"]')
   if(!cell)continue
@@ -110,7 +128,7 @@ function effects(b){
     const puff=document.createElement('i'),a=k*2.4
     puff.className='puff';puff.style.background=['#ffad24','#ffed99','#fffce9'][k%3]
     cell.append(puff)
-    puff.animate([{opacity:1,transform:'scale(.15)'},{opacity:1,offset:.35},{opacity:0,transform:'translate('+Math.cos(a)*68+'%,'+Math.sin(a)*68+'%) scale(1.45)'}],{duration:duration*1.14,delay:k*8/data.speed,easing:'ease-out',fill:'backwards'}).onfinish=()=>puff.remove()
+    puff.animate([{opacity:1,transform:'scale(.15)'},{opacity:1,offset:.35},{opacity:0,transform:'translate('+Math.cos(a)*68+'%,'+Math.sin(a)*68+'%) scale(1.45)'}],{duration:duration*1.14,delay:pace(k*8),easing:'ease-out',fill:'backwards'}).onfinish=()=>puff.remove()
    }
   }else if(e.kind==='promote'||e.kind==='ghost'){
    sound(880)
@@ -131,7 +149,7 @@ function effects(b){
 setInterval(()=>{
  const el=document.querySelector('#timer')
  if(!el||!battle()||g.b.side<0||!g.b.badges.some(k=>['rapid','blitz','bullet'].includes(k)))return
- const t=(Date.now()-(g.b.started||Date.now()))/1000
+ const t=Math.max(0,Date.now()-(g.b.started||Date.now()))/1000
  const bonus=g.b.badges.includes('blitz')&&t<=7?1:0
  const rapid=g.b.badges.includes('rapid')?(g.b.rapidMissed||t>10?' · 래피드 −$3':' · 래피드 +$3'):''
  el.textContent=t.toFixed(1)+'초'+(bonus?' · +$'+bonus:'')+rapid+(g.b.badges.includes('bullet')?(g.b.bulletMissed||t>4?' · 불릿 종료':' · 정산 +$5'):'')
@@ -316,7 +334,7 @@ function payout(w){
 function playPayout(){
  const el=modal.querySelector('[data-total]')
  if(!el||matchMedia('(prefers-reduced-motion: reduce)').matches)return
- const total=Number(el.dataset.total),start=performance.now(),duration=(330+110*modal.querySelectorAll('.pay-line').length)/data.speed
+ const total=Number(el.dataset.total),start=performance.now(),duration=pace(330+110*modal.querySelectorAll('.pay-line').length)
  function tick(now){
   if(!el.isConnected||!modal.open)return
   const t=Math.min(1,Math.max(0,(now-start)/duration))
@@ -357,7 +375,7 @@ function dialogUI(){
   const [name,rule]=bosses[g.boss]
   return '<h2>'+name+'</h2><p>'+rule+'</p>'+modifierText(g.boss)+grade('boss',g.boss)+(g.bossChoices?'<p class="odds-note">이번 단계의 추첨 후보 '+g.bossChoices+'종 · 각 '+(100/g.bossChoices).toFixed(2)+'%<br>이 구현은 직전 보스를 제외하고 균등 추첨합니다. 원작의 개별 확률은 미확인입니다.</p>':'')+close()
  }
- if(popup==='settings')return '<h2>설정</h2>'+'<label>기물 색상<select id="palette">'+[['classic','흰색 · 검정'],['teams','파랑 · 빨강']].map(([k,n])=>'<option value="'+k+'" '+(data.palette===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>연출 속도<select id="speed">'+[1,2,3].map(n=>'<option '+(data.speed===n?'selected':'')+' value="'+n+'">'+n+'배</option>').join('')+'</select></label>'+toggle('extras','새 런에 자체 제작 보스 9종 포함',data.extras)+toggle('curses','무한 모드 저주 보스',data.curses)+toggle('sound','효과음',data.sound)+toggle('lines','화면 주사선',data.lines)+toggle('threats','적 공격 칸 표시',data.threats)+(home?'':'<p>시드 '+g.initialSeed+' · AI '+['입문','보통','숙련'][g.level]+'</p><p>'+g.modes.map(k=>modes[k]).join(' · ')+'</p>')+accountPanel()+(account.owner?btn('sync','지금 동기화'):'')+account.backups.map(x=>btn('restore:'+x.rev,'백업과 교체 · '+summary(x))).join('')+(!home&&battle()?btn('askResign','기권','red'):'')+close()
+ if(popup==='settings')return '<h2>설정</h2>'+'<label>기물 색상<select id="palette">'+[['classic','흰색 · 검정'],['teams','파랑 · 빨강']].map(([k,n])=>'<option value="'+k+'" '+(data.palette===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>이 게임 연출<select id="speed">'+[1,2,3].map(n=>'<option '+(data.speed===n?'selected':'')+' value="'+n+'">'+(n===1?'기본':n+'배 빠르게')+'</option>').join('')+'</select></label>'+toggle('extras','새 런에 자체 제작 보스 9종 포함',data.extras)+toggle('curses','무한 모드 저주 보스',data.curses)+toggle('sound','효과음',data.sound)+toggle('lines','화면 주사선',data.lines)+toggle('threats','적 공격 칸 표시',data.threats)+(home?'':'<p>시드 '+g.initialSeed+' · AI '+['입문','보통','숙련'][g.level]+'</p><p>'+g.modes.map(k=>modes[k]).join(' · ')+'</p>')+accountPanel()+(account.owner?btn('sync','지금 동기화'):'')+account.backups.map(x=>btn('restore:'+x.rev,'백업과 교체 · '+summary(x))).join('')+(!home&&battle()?btn('askResign','기권','red'):'')+close()
  if(popup==='book')return galleryUI()
  if(popup==='help'||popup==='intro')return `<h2>${popup==='intro'?'첫 대국을 시작해 보세요':'게임 방법'}</h2>
  <h3>01　진영을 준비하세요</h3><p>아래 두 줄이 내 진영입니다. 기물과 목적지를 차례로 누르거나 끌어서 배치하세요. 기본적으로 아군이 먼저 둡니다. 적 기물을 누르면 이동 규칙을 볼 수 있습니다.</p>
@@ -380,7 +398,7 @@ function dialogUI(){
 function opening(b){
  const turn=root.querySelector('.turn')
  if(!turn)return
- const pulse=(el,frames,start,duration,fill='none')=>el?.animate(frames,{delay:start/data.speed,duration:duration/data.speed,fill,easing:'ease-out'})
+ const pulse=(el,frames,start,duration,fill='none')=>el?.animate(frames,{delay:pace(start),duration:pace(duration),fill,easing:'ease-out'})
  const banner=(text,kind,start,duration)=>{
   const el=document.createElement('span')
   el.className='activation '+kind;el.textContent=text;el.setAttribute('aria-hidden','true');turn.append(el)
@@ -418,6 +436,8 @@ function render(){
  modal.classList.toggle('catalog',popup==='book');const html=dialogUI()
  if(html){
   modal.innerHTML=html
+  const own=popup==='settings'&&modal.querySelector('#speed')?.closest('label')
+  if(own&&globalThis.GameSpeed)GameSpeed.mount(modal,{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다. 위의 「이 게임 연출」은 이 게임에서만 그만큼 더 빠르게 합니다.',before:own.nextElementSibling})
   if(!modal.open)modal.showModal()
   playPayout()
   modal.scrollTop=0
@@ -431,10 +451,10 @@ function render(){
     const projectile=document.createElement('i')
     projectile.className='flight'
     from.append(projectile)
-    projectile.animate([{translate:'0 0'},{translate:(-dx)+'px '+(-dy)+'px'}],{duration:160/data.speed}).onfinish=()=>projectile.remove()
-    from.querySelector('.man')?.animate([{translate:'0 0'},{translate:(dx*.07)+'px '+(dy*.07)+'px'},{translate:'0 0'}],{duration:230/data.speed})
-   }else to.querySelector('.man')?.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:240/data.speed,easing:'ease-out'})
-   if(animation.capture)to.animate([{filter:'brightness(2.2)'},{filter:'none'}],310)
+    projectile.animate([{translate:'0 0'},{translate:(-dx)+'px '+(-dy)+'px'}],{duration:pace(160)}).onfinish=()=>projectile.remove()
+    from.querySelector('.man')?.animate([{translate:'0 0'},{translate:(dx*.07)+'px '+(dy*.07)+'px'},{translate:'0 0'}],{duration:pace(230)})
+   }else to.querySelector('.man')?.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],{duration:pace(240),easing:'ease-out'})
+   if(animation.capture)to.animate([{filter:'brightness(2.2)'},{filter:'none'}],slow(310))
   }
  }
  if(animation&&!home&&battle()){
@@ -443,7 +463,7 @@ function render(){
   if(delta&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const tag=document.createElement('b');tag.className='float-cash';tag.textContent=signed(delta)+' $'
    root.querySelector('.stats')?.append(tag)
-   tag.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -2.5em'}],{duration:800/data.speed}).onfinish=()=>tag.remove()
+   tag.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 -2.5em'}],{duration:pace(800)}).onfinish=()=>tag.remove()
   }
  }
  if(entering&&!home&&battle()){
@@ -456,14 +476,18 @@ function render(){
    for(const el of figures){
     const i=Number(el.closest('.sq').dataset.a.split(':')[1])
     if(b.a[i]?.s!==-1||b.bossChanges?.some(x=>x.i===i))continue
-    el.animate([{opacity:0,scale:'.04'},{opacity:1,scale:'1.11',offset:.8},{opacity:1,scale:'1'}],{duration:190/data.speed,delay:order++*28/data.speed,fill:'backwards'})
+    el.animate([{opacity:0,scale:'.04'},{opacity:1,scale:'1.11',offset:.8},{opacity:1,scale:'1'}],{duration:pace(190),delay:pace(order++*28),fill:'backwards'})
    }
    opening(b)
   }
  }
  animation=null
+ if(clockAfterShow){
+  clockAfterShow=false
+  if(!home&&battle()&&g.b){const wait=showLeft();if(wait>0){g.b.started=Date.now()+wait;save()}}
+ }
  if(!account.conflict&&!home&&battle()&&!g.result&&g.b.side===-1){
-  delay=setTimeout(()=>{const old=g.b;R.reply(g);g.b.started=Date.now();animation={money:old.money,capture:!!old.a[g.b.last[1]],shooter:old.a[g.b.last[1]]&&'AaT'.includes(old.a[g.b.last[0]]?.t)?g.b.last[0]:null};sound(g.result?550:225);save();render()},430/data.speed)
+  delay=setTimeout(()=>{const old=g.b;R.reply(g);restartClock();animation={money:old.money,capture:!!old.a[g.b.last[1]],shooter:old.a[g.b.last[1]]&&'AaT'.includes(old.a[g.b.last[0]]?.t)?g.b.last[0]:null};sound(g.result?550:225);save();render()},pace(430))
  }
 }
 function sellTarget(){
@@ -472,8 +496,8 @@ function sellTarget(){
 }
 function play(a){
  const capture=!!g.b.a[a.j],shooter=capture&&'AaT'.includes(g.b.a[a.i]?.t)?a.i:null
- const money=g.b.money,elapsed=(Date.now()-(g.b.started||Date.now()))/1000
- if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,stationary:a.coin!=null||a.forge};g.b.started=Date.now();reset();sound(g.result?660:405)}
+ const money=g.b.money,elapsed=Math.max(0,Date.now()-(g.b.started||Date.now()))/1000
+ if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,stationary:a.coin!=null||a.forge};restartClock();reset();sound(g.result?660:405)}
  else notice('체크를 해소하는 합법적인 수를 선택하세요.')
 }
 function square(i,enemy=false){
@@ -540,7 +564,7 @@ function action(raw){
  case 'ready':
   if(g.army.some((p,i)=>!R.rankOK(g,p,i))){notice('앞줄에는 폰과 맨만 배치하세요.');break}
   if(!g.army.some(royal)&&!g.badges.includes('noKing')||!g.army.some(p=>normal(p)||royal(p))||g.custom&&!g.enemies.standard.some(royal)){notice('각 진영에 왕을 배치하세요. 왕 없는 군대는 일반 기물이 필요합니다.');break}
-  g.edited=true;reset();if(g.custom){entering=R.start(g,'standard');g.b.started=Date.now()}break
+  g.edited=true;reset();if(g.custom){entering=R.start(g,'standard');restartClock()}break
  case 'forge':play({forge:true});break
  case 'puppet':{const on=!puppet;reset();puppet=on;break}
  case 'lock':R.lockOffer(g,i);reset();break
@@ -551,7 +575,7 @@ function action(raw){
   reset()
   if(arg==='skip')R.skip(g)
   else if(!R.start(g,arg))notice('시작부터 상대 킹이 체크입니다. 기물 배치를 바꿔 주세요.')
-  else {entering=true;g.b.started=Date.now();g.guide=g.tutorial;g.tutorial=false}
+  else {entering=true;restartClock();g.guide=g.tutorial;g.tutorial=false}
   break
  case 'badge':case 'coin':{
   if(battle()&&g.b.side<0)return
@@ -568,7 +592,7 @@ function action(raw){
   break
  }
  case 'use':play({coin:item,i:-1});break
- case 'undo':R.undo(g);if(g.b)g.b.started=Date.now();reset();break
+ case 'undo':R.undo(g);if(g.b)restartClock();reset();break
  case 'askResign':popup='resign';break
  case 'resign':g.result='패배';record(data,g,false);R.settle(g);reset();break
  case 'settle':

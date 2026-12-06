@@ -86,7 +86,7 @@ aside button{font-size:14px;padding:5px 8px;min-height:36px}
 .selected{transform:translateY(-5px)}
 .marked:after{content:'희생';position:absolute;inset:33% 0 auto;background:#860e06e6;color:white;font-weight:bold;padding:6px;transform:rotate(-12deg)}
 .hooked:before{content:'⚓';position:absolute;right:6%;top:13%;color:#8b1506}
-.hit{animation:pulse .32s alternate infinite}
+.hit{animation:pulse calc(.32s * var(--game-speed, 1)) alternate infinite}
 @keyframes pulse{to{transform:translateY(-5px);filter:brightness(1.45)}}
 .commands{margin:8px auto 0;max-width:900px;background:#100907ea;padding:6px 10px;display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;gap:8px;border-block:1px solid #966737}
 .commands div{flex:none;display:flex;gap:6px}

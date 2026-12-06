@@ -173,7 +173,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 .market .bottom>button{font-weight:900}.choice h3{font-size:1.24em}.choice button{min-height:36px;padding:.3em}
 .controls small{display:block;font-size:.76em;margin-top:.3em}.progress{display:grid;grid-template-columns:1fr auto;gap:4px}.progress progress{grid-column:1/-1;width:100%;accent-color:#4cefb2}
 #timer{font-size:.56em;color:#ffe677}
-dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
+dialog[open]{animation:pop calc(.18s * var(--game-speed,1) / var(--speed)) ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}}
 @media(min-width:1001px){
  .table{grid-template-columns:20.5% minmax(0,1fr) 18.3%}
@@ -247,8 +247,8 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
 .token:not(.coin):before{content:'';position:absolute;inset:9%;clip-path:inherit;background:radial-gradient(#393341,#141b23 76%);z-index:-1}
 .token:not(.coin) i{right:15%;bottom:13%}
 @media(prefers-reduced-motion:no-preference){
- .dealing .sq .man{animation:place calc(.26s / var(--speed)) ease-out}
- .offer .token,.offer button:first-child>.man{animation:place calc(.16s / var(--speed)) ease-out}
+ .dealing .sq .man{animation:place calc(.26s * var(--game-speed,1) / var(--speed)) ease-out}
+ .offer .token,.offer button:first-child>.man{animation:place calc(.16s * var(--game-speed,1) / var(--speed)) ease-out}
  .sq.check{animation:alarm .85s ease-in-out infinite alternate}
  .sq .frozen:after{color:#92f8ff}
  @keyframes place{from{translate:0 -18%;opacity:.35}to{translate:0 0;opacity:1}}
@@ -464,9 +464,9 @@ dialog:has(.payout)::backdrop{background:#100d111a}
 .pay-total b{font-size:1.35em;font-variant-numeric:tabular-nums}
 .payout button{width:100%}.payout .muted{font-size:.78em;min-height:1.7em;padding:.25em}
 @media(prefers-reduced-motion:no-preference){
- .pay-line{animation:pay-in calc(.24s / var(--speed)) ease-out backwards;animation-delay:calc(var(--step) * .11s / var(--speed))}
+ .pay-line{animation:pay-in calc(.24s * var(--game-speed,1) / var(--speed)) ease-out backwards;animation-delay:calc(var(--step) * .11s * var(--game-speed,1) / var(--speed))}
  @keyframes pay-in{from{opacity:0;transform:translateY(-7px)}}
- .fight:has(.won) .sq .man.black:has(use[href="#piece-bK"]){animation:yield-king calc(.47s / var(--speed)) ease-in forwards}
+ .fight:has(.won) .sq .man.black:has(use[href="#piece-bK"]){animation:yield-king calc(.47s * var(--game-speed,1) / var(--speed)) ease-in forwards}
  @keyframes yield-king{to{rotate:57deg;translate:0 5%}}
 }
 @media(min-width:1001px) and (min-height:600px){

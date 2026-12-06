@@ -330,7 +330,8 @@ function show(a,v){
  }
  case 'tab':tab=v;view={page:'book',tab,filter:view.filter,query:''};paintLibrary();break
  case 'book':book();break
- case 'settings':dialog('설정',(storage?btn('accountPanel','계정과 저장 · <span data-sync></span>','','full'):'')+btn('mute','효과음 · '+(data.mute?'꺼짐':'켜짐'),'','full')+btn('speed','연출 속도 · '+(data.speed||1)+'배','','full')+btn('fast','빠른 진행 · '+(data.fast?'켜짐':'꺼짐'),'','full')+(navigator.vibrate?btn('haptic','진동 · '+(data.haptic===false?'꺼짐':'켜짐'),'','full'):'')+'<p>매 선택 직후 자동 저장됩니다. 빠른 진행에서는 연출을 생략합니다. 기기의 동작 줄이기 설정도 따릅니다. 정산 내역에서 언제든 한 단계씩 다시 볼 수 있습니다.</p><p>Space로 스핀 또는 연출 건너뛰기 · 좌우 화살표로 정산 단계 이동 · 숫자 1~3으로 선택 · Esc로 창 닫기</p>');break
+ case 'settings':dialog('설정',(storage?btn('accountPanel','계정과 저장 · <span data-sync></span>','','full'):'')+btn('mute','효과음 · '+(data.mute?'꺼짐':'켜짐'),'','full')+btn('speed','이 게임 연출 · '+({1:'기본',2:'2배 빠르게','0.5':'2배 느리게'}[data.speed||1]||(data.speed+'배')),'','full')+btn('fast','빠른 진행 · '+(data.fast?'켜짐':'꺼짐'),'','full')+(navigator.vibrate?btn('haptic','진동 · '+(data.haptic===false?'꺼짐':'켜짐'),'','full'):'')+'<p>매 선택 직후 자동 저장됩니다. 빠른 진행에서는 연출을 생략합니다. 기기의 동작 줄이기 설정도 따릅니다. 정산 내역에서 언제든 한 단계씩 다시 볼 수 있습니다.</p><p>Space로 스핀 또는 연출 건너뛰기 · 좌우 화살표로 정산 단계 이동 · 숫자 1~3으로 선택 · Esc로 창 닫기</p>')
+  globalThis.GameSpeed?.mount(modal.querySelector('.content'),{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다. 위의 「이 게임 연출」은 이 게임에서만 그 위에 더해 적용됩니다.',before:modal.querySelector('.content>p')});break
  case 'guide':dialog('게임 방법',`<h3>월세를 12번 내세요</h3><p>1코인으로 슬롯을 돌립니다. 화면에 나온 모든 심볼이 수익을 냅니다. 첫 월세는 5스핀 뒤 25코인입니다. 기한에 돈이 모자라면 퇴거합니다.</p>
  <h3>조합을 만드세요</h3><p>매 스핀 뒤 셋 중 하나를 추가하거나 건너뛰세요. 인접은 대각선을 포함한 주변 8칸입니다. 고양이 옆의 우유는 사라지며 9코인을 더 줍니다. 꽃 옆에 벌과 태양이 있으면 2 × 5배가 됩니다.</p>
  <h3>20칸을 관리하세요</h3><p>보관함에서 무작위로 최대 20개가 등장합니다. 스핀 중 새로 생긴 심볼은 빈칸에 들어가 같은 스핀에 다시 조합될 수 있습니다. 넘치면 일부가 쉬고, 부족하면 빈칸이 생깁니다. 심볼을 눌러 지급 내역과 성장치를 보세요. 파괴와 토큰 제거는 서로 다른 효과를 냅니다.</p>

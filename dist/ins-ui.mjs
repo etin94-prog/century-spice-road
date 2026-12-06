@@ -4,6 +4,15 @@ import * as B from './ins-battle.mjs'
 import {cards,sig,items,itemHelp,groups,zones,bosses,scribes,bots,events,costText,paintTargets,costKind,marks as transfer,active,boons,trials,actPools,factoryPool,rare,beasts,modBeasts,modRare,modDecks,challenges,skulls,deckLevels,unlocks,capacity} from './ins-cards.mjs'
 const $=id=>document.getElementById(id),table=$('table'),book=$('book'),key='board.inscryption.v1'
 let practiceMode=false
+// The shared site speed (game-speed.js) stretches the combat pacing; it multiplies the ×1/×3 combat button.
+const slow=ms=>(globalThis.GameSpeed?GameSpeed.ms(ms):ms)
+let speedBox
+function mountSpeed(){
+ const slot=$('insSpeed')
+ if(!slot||!globalThis.GameSpeed)return
+ speedBox??=GameSpeed.mount(document.createElement('div'),{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다. 전투 중 속도 버튼(×1·×3)과 함께 곱해집니다.'})
+ slot.append(speedBox)
+}
 let g,story,modSave,mode='story',flags=[],title=true,panel='',selected=-1,sacs=[],tool=-1,notice='',timer,audio,quiet=false,fast=false,storageError=false
 const storage=typeof Wallet==='undefined'?null:(await import('./ins-save.mjs')).openSave(refreshAccount)
 try{
@@ -78,7 +87,7 @@ function refreshAccount(){
  if($('insAccount'))$('insAccount').innerHTML=account()
 }
 function cover(){
- return '<section class="cover">'+eyebrow('A   C A R D   O D Y S S E Y')+'<h1>INSCRYPTION</h1><h2>인스크립션</h2>'+row((g?primary('resume','이어하기'):'')+(g?.mod?btn('story','본편으로'):g?btn('new','새 게임'):primary('start','새 게임'))+btn('challenges','케이시 도전')+btn('scope','구현 범위'))+'<p>'+(g?actName()+' · '+g.meta.runs+'번째 여정':'촛불 두 개. 저울 하나. 당신의 첫 패를 받으세요.')+'</p><div id="insAccount">'+account()+'</div><small>비공식 한국어 웹 재현판</small></section>'
+ return '<section class="cover">'+eyebrow('A   C A R D   O D Y S S E Y')+'<h1>INSCRYPTION</h1><h2>인스크립션</h2>'+row((g?primary('resume','이어하기'):'')+(g?.mod?btn('story','본편으로'):g?btn('new','새 게임'):primary('start','새 게임'))+btn('challenges','케이시 도전')+btn('scope','구현 범위'))+'<p>'+(g?actName()+' · '+g.meta.runs+'번째 여정':'촛불 두 개. 저울 하나. 당신의 첫 패를 받으세요.')+'</p><div id="insSpeed"></div><div id="insAccount">'+account()+'</div><small>비공식 한국어 웹 재현판</small></section>'
 }
 const symbols={paint:'✎',tribe:'♧',prospect:'◆',pick:'♧',fight:'×',elite:'✶',fire:'♨',altar:'△',bag:'⊞',wood:'♜',shop:'◇',trade:'⇄',merge:'⊕',bone:'☠',trial:'?',boss:'♛',bless:'☆',cost:'◈'}
 let fullMap=false
@@ -373,9 +382,10 @@ function render(){
  table.innerHTML=title?cover():combat?battle():'<section class="sheet">'+(g.note?'<p class="note">'+esc(g.note)+'</p>':'')+screen()+'</section>'
  $('notice').textContent=storageError?'저장 공간을 사용할 수 없습니다.':notice
  popup()
+ mountSpeed()
  if(combat&&!panel&&!B.pending(g.b)&&!g.b.trade&&!g.b.ruleChoice&&g.b.stage==='attack'){
   const b=g.b,hit=b[b.sideTurn][b.lane]
-  timer=setTimeout(()=>{B.tick(g);if(hit)tone(90,.17);save();render()},hit?(fast?85:320):45)
+  timer=setTimeout(()=>{B.tick(g);if(hit)tone(90,.17);save();render()},slow(hit?(fast?85:320):45))
  }
 }
 function clear(){selected=-1;sacs=[];tool=-1}

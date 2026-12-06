@@ -6,6 +6,8 @@ import {profile,upgradeProfile,begin,act,decks,levels,unlocked,events,foes,floor
 const root=document.querySelector('#game'),modal=document.querySelector('#detail'),notice=document.querySelector('#notice')
 const gear={...charms,...charmStates}
 const key='dng-run-v1'
+// The site-wide game speed (game-speed.js) paces the pachinko ball and the dealer's turns.
+const slow=ms=>(globalThis.GameSpeed?GameSpeed.ms(ms):ms)
 let toastTimer,home=true,selected='H',level=0,timer,sound
 const panel=document.querySelector('#account')
 const web=location.protocol!=='file:'
@@ -257,8 +259,8 @@ function draw(){
  const g=m.run
  root.innerHTML=header(g)+(home?title(g):'<main>'+status(g)+stage(g)+'</main>')
  if(root.inert)return
- if(!home&&!modal.open&&g.phase==='pachinko'&&g.game?.ball)timer=setTimeout(()=>dispatch('tick'),48)
- if(!home&&!modal.open&&g.phase==='battle'&&g.b.turn&&!g.b.pending&&!g.b.result)timer=setTimeout(()=>{if(!modal.open)dispatch('cpu')},410)
+ if(!home&&!modal.open&&g.phase==='pachinko'&&g.game?.ball)timer=setTimeout(()=>dispatch('tick'),slow(48))
+ if(!home&&!modal.open&&g.phase==='battle'&&g.b.turn&&!g.b.pending&&!g.b.result)timer=setTimeout(()=>{if(!modal.open)dispatch('cpu')},slow(410))
 }
 function dispatch(a,i){
  switch(a){
@@ -276,7 +278,7 @@ function dispatch(a,i){
  if(a!=='sound'&&a!=='cpu'&&a!=='tick')tone(({hit:370,stand:220,cpu:270,pick:550,next:440})[a]||325)
  switch(a){
  case 'close':modal.close();return
- case 'help':help();return
+ case 'help':help();if(globalThis.GameSpeed)GameSpeed.mount(modal,{label:'게임 속도',note:'카드 연출·파칭코 공·바텐더 차례 속도 · 모든 게임에 함께 적용되고 아이디에 저장됩니다.',before:modal.querySelector('.modalhead')?.nextElementSibling});return
  case 'collection':collection();return
  case 'new':selected=g?.key||'H';level=0;chooseDeck();return
  case 'deckPick':selected=i;level=0;chooseDeck();return
@@ -300,7 +302,7 @@ function dispatch(a,i){
   const dot=root.querySelector('#ball')
   if(dot){
    dot.setAttribute('cx',g.game.ball.x);dot.setAttribute('cy',g.game.ball.y)
-   timer=setTimeout(()=>dispatch('tick'),48);return
+   timer=setTimeout(()=>dispatch('tick'),slow(48));return
   }
  }
  draw()
