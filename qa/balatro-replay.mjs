@@ -295,17 +295,23 @@ test('KAY5JLH1 Zodiac opening, both refills, shop and Buffoon choices',()=>{
  assert.ok(s.pack.choices[0].eternal)
 })
 
-test('KAY5JLH1 Violet Vessel footage at 17:24, first Queen retriggers and copied Photograph',()=>{
- // Isolate the visible sequence through the holographic bonus. A later
- // separate +5 in the recording is outside this assertion.
- const s=game('spade','smile','blueprint','photo','chad')
- s.level[5]=16;s.j[2].ed='holo'
- const played=[12,14,12,11,9].map((r,id)=>card(r,{id,...(r===11||r===12?{e:'mult'}:{})}))
- const result=S.score(s,played,[],()=>1)
- assert.deepEqual(result.steps.filter(x=>x.x===2).map(x=>x.m),[92,184,392,784,1592,3184])
- const last=result.steps.at(-1)
- assert.deepEqual([last.c,last.m],[330,3224])
- assert.equal(result.total,330*3224)
+test('KAY5JLH1 Violet Vessel at 17:24–17:47, both flushes and consecutive Misprint rolls',()=>{
+ let s=E.start('zodiac','KAY5JLH1',5)
+ s.j=['spade','smile','blueprint','photo','misprint','chad'].map(k=>joker(k))
+ s.level[5]=16;s.j[2].ed='holo';s.j[4].ed='negative'
+ s.ante=8;s.blind=2;s.boss='violet';s.left=3
+ // The visible +5, +6 pair aligns with rolls 30 and 31. The intervening
+ // rounds were not replayed, so this is an inferred stream position.
+ for(let n=0;n<29;n++)E.rand(s,'misprint')
+ const play=(ranks,mult)=>S.score(s,ranks.map((r,id)=>card(r,{id,e:mult.includes(id)?'mult':undefined})),[],key=>E.rand(s,key))
+ const first=play([12,14,12,11,9],[0,2,3])
+ assert.deepEqual(first.steps.filter(x=>x.x===2).map(x=>x.m),[92,184,392,784,1592,3184])
+ const end=r=>{const {c,m}=r.steps.at(-1);return [c,m,r.total]}
+ assert.deepEqual(end(first),[330,3229,1065570])
+ s=restore(s);s.left--
+ const second=play([13,12,7,5,5],[0])
+ assert.deepEqual(end(second),[317,3217,1019789])
+ assert.equal(first.total+second.total,2085359)
 })
 
 // https://www.youtube.com/watch?v=xgtdiF-n4Ok (Yellow Deck, first Big Blind)
