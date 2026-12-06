@@ -77,6 +77,14 @@ test('three stalemates end a stage without duplicating start bonuses',()=>{
  R.start(g);assert.equal(g.draws,1);assert.equal(g.cards.length,1)
  R.start(g);R.start(g);assert.equal(g.phase,'lost')
 })
+test('a reserve piece that can still land prevents a stalemate',()=>{
+ const stuck=fixture([['P',5]],[['P',0]])
+ R.start(stuck);assert.equal(stuck.draws,1)
+ const g=fixture([['P',5],['R',null]],[['P',0]])
+ R.start(g);assert.equal(g.draws,0);assert.equal(g.phase,'battle')
+ const p=R.stock(g)[0];assert.ok(R.act(g,p.id,R.targets(g,p)[0]))
+ assert.equal(R.stock(g).length,0)
+})
 test('all 200 gambits can enter a seeded game, resolve actions and serialize',()=>{
  assert.equal(Object.keys(gambits).length,200)
  for(const id of Object.keys(gambits)){

@@ -791,7 +791,8 @@ function check(g){
  if(!enemies(g).length){settle(g);return}
  const team=army(g)
  if(team.some(p=>moves(g,p).some(i=>!g.warning.includes(i))))return
- if(!team.length&&stock(g).some(p=>targets(g,p).length))return
+ // A reserve piece that can still enter the board (outside collapsing squares) is a legal move, so it is not a stalemate.
+ if(stock(g).some(p=>targets(g,p).some(i=>!g.warning.includes(i))))return
  if(++g.draws>=3){end(g,'이번 스테이지에서 세 번 교착됐습니다.');return}
  // An old save without a restore point cannot roll back; end cleanly instead of erasing the run.
  if(!g.checkpoint){end(g,'교착됐지만 되돌릴 배치 기록이 없습니다.');return}
