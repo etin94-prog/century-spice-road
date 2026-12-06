@@ -1,0 +1,43 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const url=process.argv[2]||'http://127.0.0.1:8217/'
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ try{
+ for(const [width,height] of [[1366,768],[390,844],[320,640],[844,390]]){
+  const p=await browser.newPage({viewport:{width,height},hasTouch:width<1000})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const click=a=>p.locator('[data-a="'+a+'"]').first().click({timeout:15000})
+  const check=async()=>assert.deepEqual(await p.evaluate(()=>[document.documentElement.scrollWidth>innerWidth,document.querySelector('dialog[open]')?.scrollWidth>document.querySelector('dialog[open]')?.clientWidth]),[false,false])
+  const shot=async name=>{if(process.env.DNG_SHOTS)await p.screenshot({path:process.env.DNG_SHOTS+'/'+name+width+'.png',fullPage:true})}
+  await p.addInitScript(()=>{const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(1):random(a)})
+  await p.goto(url+'index.html#roguelike')
+  const link=p.locator('#roguelike a').nth(1)
+  assert.equal(await link.getAttribute('href'),'gamblers.html')
+  await link.click();await p.waitForSelector('[data-a=new]');await check();await shot('home')
+  await click('collection');await p.fill('#lookup','메모리');await p.getByText(/메모리 카드 · 8/).first().waitFor();await check();await click('close')
+  await click('help');await check();await click('close');await click('new');await check();await click('begin')
+  await click('pick');await click('foeDeck');await check();await click('close');await click('log');await click('close')
+  await p.waitForSelector('[data-a=hit]:enabled');await check();await shot('battle')
+  await click('hit');await p.waitForSelector('[data-a=stand]:enabled')
+  const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__dng-v2:')).data.run)
+  const before=await state()
+  await p.reload();await click('resume');assert.deepEqual(await state(),before)
+  await click('deck');await check();await click('close')
+  for(let step=0;step<180;step++){
+   const g=await state()
+   if(g.phase!=='battle')break
+   if(g.b.result){await click('next');continue}
+   if(g.b.turn){await p.waitForTimeout(170);continue}
+   const a=g.b.sides[0],sum=a.table.reduce((n,c)=>n+c.v,0)
+   await click(sum+(sum<=11&&a.table.some(c=>c.ace)?10:0)<17?'hit':'stand')
+  }
+  assert.equal((await state()).phase,'reward');await check();await shot('reward')
+  await click('reveal');await click('pick');assert.equal((await state()).phase,'chip');await click('pick');assert.equal((await state()).phase,'fight')
+  await click('home');await click('new');assert.equal(await p.locator('[data-a=deckPick]:enabled').count(),4)
+  await click('close');await p.locator('header a').click()
+  assert.ok(p.url().endsWith('#roguelike'));assert.deepEqual(errors,[])
+  console.log(width,'passed');await p.close()
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
