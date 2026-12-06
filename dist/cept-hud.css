@@ -1184,9 +1184,14 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #map[data-edition-board="begins"] .tile.special .tile-surface{background:radial-gradient(circle at 50% 50%,#f1d9a055 0 22%,transparent 64%),linear-gradient(150deg,#6b6256,#33302b 72%)}
 #map[data-edition-board="begins"] .tile.special::after{background:#c9b27e}
 #game .atlas:has(#map[data-edition-board="begins"]){--edition-ground:#4c6e38;--edition-glow:#c9e29a40}
-/* The garden is painted under the board and moves and zooms with it, so the lands always stand in its clearing. */
+/* The board and its painting share a transform while the camera moves. */
 #game .atlas:has(#map.begins-garden) #mapViewport{background:#4c6e38}
 #map.begins-garden::before{content:'';position:absolute;z-index:-1;left:-34%;right:-34%;top:-40%;bottom:-30%;background:var(--begins-garden) center 58% / cover no-repeat;pointer-events:none}
+#map.begins-garden.begins-fitted::before{left:-34%;right:-34%;top:-40%;bottom:-30%;background-size:100% 100%;background-position:0 0}
+/* Continue the landscape behind the aligned painting on tall screens and at low zoom. */
+#game .atlas:has(#map.begins-fitted) #mapViewport{background:#252321;isolation:isolate}
+#mapViewport:has(#map.begins-fitted)::before{content:'';position:absolute;inset:-24px;z-index:-1;pointer-events:none;background:var(--begins-garden) center/cover;filter:blur(16px) brightness(.63)}
+#map.begins-garden.begins-fitted::before{mask-image:linear-gradient(to right,transparent,#000 5% 95%,transparent),linear-gradient(transparent,#000 6% 94%,transparent);mask-composite:intersect}
 #map.begins-garden .map-scenery{display:none}
 /* Rewind and Quick Save (cept-quick.js). */
 #quickDialog{width:min(30rem,calc(100% - 20px));max-height:84dvh;overflow:auto;padding:12px;color:#fff0d6;background:#202731;border:1px solid #b69a64;border-radius:12px;overscroll-behavior:contain}
