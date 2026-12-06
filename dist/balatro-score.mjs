@@ -1,5 +1,5 @@
-import {hands,jokers,rank,suits} from './balatro-data.mjs?v=b14'
-import {rules} from './balatro-progress.mjs?v=b14'
+import {hands,jokers,rank,suits} from './balatro-data.mjs?v=b15'
+import {rules} from './balatro-progress.mjs?v=b15'
 export const active=s=>s.blind===2&&!s.disabled&&!has(s,'chicot')?s.boss:'',has=(s,k)=>s.j.some((j,i)=>j.k===k&&!j.expired&&i!==s.off)
 export const slots=s=>s.challenge===20?0:(s.typecast?0:rules(s).slots??5)+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
 export const face=c=>c.e!=='stone'&&c.r>=11&&c.r<=13
