@@ -1,14 +1,17 @@
+import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=classic-2'
 import {connect} from './balatro-save.mjs'
-import * as P from './balatro-progress.mjs'
+import * as P from './balatro-progress.mjs?v=classic-2'
 import * as D from './balatro-data.mjs'
-import * as E from './balatro-engine.mjs'
-import * as S from './balatro-score.mjs'
-import {audio,sound,background,logo} from './balatro-fx.mjs'
+import * as E from './balatro-engine.mjs?v=classic-2'
+import * as S from './balatro-score.mjs?v=classic-2'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=classic-2'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
 function save(){
  const run=s?{...s}:null
+ // Keep the complete outcome and bound only the optional history of long retrigger chains.
+ if(run?.last?.steps.length>180)run.last={...run.last,steps:run.last.steps.slice(-180),shortened:true}
  if(run)delete run.profile
  storage.save({run,stats,options:opt,sel,packIndex})
 }
@@ -23,7 +26,7 @@ if(s){
  s.profile=progress;s.challenge??=0;s.seeded??=false;s.roundPlayed??=[]
  s.maxJ??=s.j.length;s.inflation??=0;s.redeemed??=0
 }
-let challenge=0,preview=1
+let challenge=0,preview=1,guide=!stats.runs&&!s
 const runName=()=>s.challenge?'챌린지 '+s.challenge+' · '+P.rules(s).name:D.decks[s.deck][0]+' 덱'
 const fmt=n=>n>=1e12?n.toExponential(3):n.toLocaleString('ko-KR',{maximumFractionDigits:3})
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
@@ -31,9 +34,9 @@ const btn=(a,label,cls='',disabled=false,attrs='')=>'<button data-a="'+a+'" clas
 const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
 const money=n=>'<strong class="gold">$'+n+'</strong>'
 const bar=(c,m)=>'<div class="math"><b>'+fmt(c)+'</b> × <b>'+fmt(m)+'</b></div>'
-const badge=(i=0)=>'<span class="chip b'+i+'"><i>'+['♠','♣','♦'][i]+'</i></span>'
-const back=(d=deck)=>'<span class="card back" style="--ink:'+D.decks[d][2]+'"><i>✦</i></span>'
-const sprite=i=>'background-position:'+((i%4)*100/3)+'% '+(Math.floor(i/4)*100/3)+'%'
+const badge=(i=0)=>'<span class="chip b'+i+'" '+(i===2?'style="--accent:hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)"':'')+'><i>'+(i===2?seals[s.boss]:['♠','♣'][i])+'</i></span>'
+const back=(d=deck)=>!home&&s?.challenge?'<span class="card back challenge-back" style="--ink:#775094"><i>♛</i></span>':'<span class="card back" style="--ink:'+D.decks[d][2]+'"><i>✦</i></span>'
+const portraits='joker heart diamond spade club m0 c0 m1 c1 m2 c2 m3 c3 m4 c4 x0 x1 x2 x3 x4 astronomer burnt boots canio triboulet yorick chicot perkeo'.split(' ')
 const colors=['#32445d','#d44349','#32445d','#d44349']
 function card(c,hidden=false){
  if(hidden)return back(s.deck)
@@ -49,11 +52,19 @@ const label=a=>a.t==='card'?(a.e==='stone'?'돌 카드':D.rank(a.r)+D.suits[a.s]
 function desc(a){
  const {t,k}=a
  let d=t==='planet'?D.hands[k][0]+' 레벨 +1 · 칩 +'+D.hands[k][3]+' / 배수 +'+D.hands[k][4]:t==='pack'?(D.packs[k]+' 카드 '+((['spectral','buffoon'].includes(k)?2:3)+(a.big?2:0))+'장 중 '+(a.big===2?2:1)+'장 '+(['buffoon','standard'].includes(k)?'획득':'즉시 사용')):t==='card'?'득점 시 칩 +'+(S.value(a)+(a.extra||0)):catalogs[t][k][1]
+ if(s&&!home&&t==='planet')d+=' · 현재 Lv.'+s.level[k]+' → '+(s.level[k]+1)
+ if(s&&!home&&t==='tarot'&&k==='fool')d+=s.previous&&s.previous.k!=='fool'?' · '+label(s.previous):' · 대상 없음'
+ if(s&&!home&&t==='tarot'&&k==='temper')d+=' · 현재 $'+Math.min(50,s.j.reduce((n,j)=>n+E.sellPrice(s,j),0))
+ if(s&&!home&&t==='tarot'&&k==='hermit')d+=' · 현재 $'+Math.min(20,Math.max(0,s.money))
  if(t==='joker'){
   const n=({ice:100-a.n,popcorn:20-a.n,ramen:(200-a.n)/100,rocket:1+a.n,holo:1+a.n*.25,green:a.n,ride:a.n,square:a.n,runner:a.n,pants:a.n,loyal:a.n%6})[k]
   if(Number.isFinite(n)&&a.n!=null)d+=' · 현재 '+n
   if(a.n!=null&&s){
    const target={todo:D.hands[s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
+   if(['blueprint','brain'].includes(k)&&s.j.includes(a)){
+    const copied=S.effects(s).find(x=>x.card===a)?.k
+    d+=copied?' · 복사 중 · '+D.jokers[copied][0]:' · 복사할 수 없음'
+   }
    if(target)d+=' · 대상 '+target
    if(['dagger','redcard','flash','wee','castle','yorick','invisible'].includes(k))d+=' · 누적 '+a.n
    const scale=({constellation:.1,vampire:.1,madness:.5,road:.5,fire:.25,cat:.25,obelisk:.2,glass:.75,canio:1})[k]
@@ -61,6 +72,10 @@ function desc(a){
   }
  }
  return [d,D.enhancements[a.e],D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
+}
+function marks(a){
+ const marks=[a.eternal&&['∞','영구'],a.rental&&['$','임대'],a.expired?['×','소멸']:a.life&&[a.life,'남은 라운드'],a.pinned&&['◆','고정']].filter(Boolean)
+ return marks.length?'<span class="marks">'+marks.map(([icon,l])=>'<u title="'+l+'">'+icon+'</u>').join('')+'</span>':''
 }
 function art(a){
  const {t,k}=a
@@ -71,10 +86,19 @@ function art(a){
   return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b></span>'
  }
  if(t==='joker'){
-  const id=D.jokers[k][3],index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
+  const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
   const atlas=(file,n)=>'background-image:var(--'+file+');background-size:800% 800%;background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*100/7+'%'
-  const style=index>=5&&index<63?atlas('icons',index-5):offset>=0&&offset<64?atlas('icons2',offset):sprite(id)+';filter:hue-rotate('+Math.floor(index/16)*47+'deg)'
-  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i><b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small></span>'
+  const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
+  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small></span>'
+ }
+ if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small>'+D.hands[k][0]+'</small></span>'
+ if(t==='voucher'){
+  const base=k.replace(/2$/,''),tier=k===base?1:2
+  return '<span class="card special ticket tier'+tier+'" style="--h:'+(keys(tickets).indexOf(base)*67%360)+'"><small>바우처　'+(tier===2?'Ⅱ':'Ⅰ')+'</small><i>'+tickets[base]+'</i><b>'+label(a)+'</b><span class="barcode"></span></span>'
+ }
+ if(t==='pack'){
+  const [icon,hue]=wrappers[k]
+  return '<span class="card special wrapper grade'+a.big+'" style="--h:'+hue+'"><small>'+['기본','점보','메가'][a.big]+'</small><i>'+icon+'</i><b>'+D.packs[k]+' 팩</b></span>'
  }
  const i=keys(catalogs[t]).indexOf(String(k)),symbol=({planet:'◉',tarot:'☀☽♛✶✹♜♡✥⚖✧◈♧♆✦☯♄♖★☾☼◎♢'[i],spectral:'✧',voucher:'✪',pack:['♛','☀','◉','♠','✧'][i],tag:'✦',boss:'♦'})[t]
  return '<span class="card special '+t+'" style="--h:'+((i*49+(t==='spectral'?186:29))%360)+'"><small>'+types[t]+'</small><i>'+symbol+'</i><b>'+label(a)+'</b></span>'
@@ -82,7 +106,7 @@ function art(a){
 function tile(a,g,i,caption=''){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
  if(!hidden&&g==='j'&&progress.stickers[a.k]!=null)caption='✓ '+P.stakeNames[progress.stickers[a.k]]
- return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(g==='j'?'draggable="true"':''))
+ return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(['j','items'].includes(g)?'draggable="true"':''))
 }
 const logoHTML=logo()
 const resumable=()=>s&&s.phase!=='lost'&&!(s.challenge&&s.won)
@@ -115,6 +139,7 @@ function setup(){
  '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' · 잠김':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
  '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' 스테이크'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
  '<p>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
+ (deck==='red'&&!stake?'<p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 짐보의 첫 런 안내</label><small>시드를 비우면 고정된 첫 상점으로 시작합니다. 일반 런 기록에 포함됩니다.</small></p>':'')+
  '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>직접 입력한 시드는 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
 }
 function challengeInfo(n){
@@ -151,7 +176,7 @@ function blinds(){
   (b===2?'<p>'+rule()+'</p>':'<p><b>'+D.tags[k][0]+' 태그</b><br>'+D.tags[k][1]+(k==='planet'?' · '+D.hands[s.orbit][0]:'')+'</p>')+
   btn('begin',past?'통과':now?'선택':'대기',now?'orange':'',!now)+
   (b<2?btn('skip','건너뛰기','skip',!now):s.v.includes('boss')?btn('boss','교체 $10','red',!E.afford(s,10)||s.rerolled&&!s.v.includes('boss2')):'')+'</article>'
- }).join('')+'</div><p class="hint">건너뛰면 보상과 상점 대신 태그를 받습니다.</p>'
+ }).join('')+'</div>'+tagList()+'<p class="hint">건너뛰면 보상과 상점 대신 태그를 받습니다.</p>'
 }
 function side(){
  const play=s.phase==='play'||busy,h=play&&sel.length&&!sel.some(id=>s.hidden.includes(id))?S.detect(s,E.cards(s,sel)):null
@@ -161,6 +186,18 @@ function side(){
  '<div class="calc"><div id="handname">'+(h?h.name+' <small>Lv.'+s.level[h.i]+'</small>':play?'카드를 선택하세요':'칩 × 배수')+'</div><div id="formula">'+bar(...(h?S.base(s,h.i):[0,0]))+'</div>'+(h?.blocked?'<small>보스 조건 위반 · 0점</small>':'')+'</div>'+
  '<div class="counts"><div>핸드<b>'+ (play?s.left:'–')+'</b></div><div>버리기<b>'+(play?s.dis:'–')+'</b></div><div class="bank">'+money(s.money)+'</div><div>앤티<b>'+s.ante+'<small>/8</small></b></div><div>라운드<b>'+s.round+'</b></div></div>'+
  '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+'</div></aside>'
+}
+function coaching(){
+ if(!s.tutorial||s.dismissed||s.ante!==1||['lost','won'].includes(s.phase))return ''
+ const empress=s.items.some(a=>a.k==='empress')
+ const tip={
+  blind:s.blind===0?'스몰 블라인드를 선택하세요. 여러 핸드로 총 300점을 모으면 첫 상점이 열립니다.':s.blind===1?'블라인드를 건너뛰면 태그를 얻어요. 이번에는 빅 블라인드에서 조커를 써 보세요.':'보스마다 다른 규칙이 있어요. 앤티 8의 보스를 이기면 승리합니다.',
+  play:empress?'강화할 카드 한두 장을 고른 뒤 여제를 눌러 사용하세요. 강화는 다음 라운드에도 남아요.':s.seen.length?'버리기로 최대 5장을 교체할 수 있어요. 남은 핸드와 버리기 횟수를 살펴보세요.':s.blind?'카드와 조커는 왼쪽부터 발동해요. 배수를 더하는 조커 뒤에 곱하는 조커를 놓아 보세요.':'카드를 최대 5장 골라 핸드를 플레이하세요. 족보와 카드의 칩에 배수를 곱해요. 런 정보에서 족보를 볼 수 있어요.',
+  cash:'남은 핸드도 돈이 됩니다. 정산해서 상점으로 가세요.',
+  shop:s.shops!==1?'돈을 $5씩 남기면 다음 정산에서 이자를 받습니다.':s.goods.some(a=>a.k==='joker')?'제 카드를 눌러 $2에 사 보세요. 매 핸드에 배수 4를 더해 드릴게요.':s.goods.some(a=>a.k==='empress')?'여제도 구매해 보세요. 타로는 소모품 칸에 보관하다가 손패가 있을 때 쓸 수 있어요.':'다음 라운드로 가세요. 조커는 기본 5장, 소모품은 2장까지 보관할 수 있어요.',
+  pack:'카드를 눌러 효과를 보고 선택하세요. 마음에 드는 카드가 없으면 팩을 건너뛸 수 있어요.'
+ }[s.phase]
+ return '<div class="coach">'+art({t:'joker',k:'joker'})+'<span>'+tip+'</span>'+btn('dismiss','안내 끝내기')+'</div>'
 }
 function tray(){
  return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
@@ -190,23 +227,24 @@ function pack(){
  (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?'획득':'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
 }
 function result(){
- if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+s.pay.filter(([,n],i)=>n||!i).map(([l,n])=>'<p>'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+badge(2)+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
+ return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
- document.body.className=(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
- background(home?'title':s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
- app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
+ document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
+ background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
+ app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  if(home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  let delay=0
  for(const el of app.querySelectorAll('.playing')){
   if(oldCards.has(el.dataset.a))continue
-  el.animate([{opacity:0,translate:'65px 20px',rotate:'10deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:opt.fast?100:220,delay,fill:'backwards',easing:'ease-out'})
-  delay+=opt.fast?9:28
+  el.animate([{opacity:0,translate:'65px 20px',rotate:'10deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:220/speed(),delay,fill:'backwards',easing:'ease-out'})
+  delay+=28/speed()
  }
  const area=app.querySelector('.area')
+ if(s.phase==='pack'&&area.className!==oldScreen)area.querySelectorAll('.choices .tile').forEach((el,i)=>el.animate([{opacity:0,transform:'perspective(520px) rotateY(90deg) translateY(25px)'},{opacity:1,transform:'none'}],{delay:i*65/speed(),duration:330/speed(),fill:'backwards'}))
  if(area&&area.className!==oldScreen)area.animate([{opacity:.25,translate:'0 13px'},{opacity:1,translate:'0 0'}],180)
 }
 
@@ -218,13 +256,29 @@ function show(k,title,body){
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
-function info(){
+function usage(){
+ const names={hands:'플레이한 족보',jokers:'라운드 시작 때 보유한 조커',decks:'덱별 플레이 라운드',tarot:'사용한 타로',planet:'사용한 행성',spectral:'사용한 유령',voucher:'교환한 바우처'}
+ let html='<p>일반 런의 항목별 상위 10개입니다. 이번 업데이트부터 집계됩니다.</p>'
+ for(const [t,title] of Object.entries(names)){
+  const list=Object.entries(progress.usage?.[t]||{}).sort((a,b)=>b[1]-a[1])
+  if(list.length)html+='<h3>'+title+'</h3>'+list.slice(0,10).map(([k,n])=>'<div class="level usage" style="--p:'+100*n/list[0][1]+'%"><b>'+(t==='hands'?D.hands[k][0]:t==='decks'?D.decks[k][0]:t==='jokers'?D.jokers[k][0]:label({t,k}))+'</b>'+fmt(n)+'회</div>').join('')
+ }
+ show('usage','사용 기록',btn('stats','통계로 돌아가기')+html)
+}
+function tagList(){
+ return '<div class="tag-list">'+[s.doubles?'더블 ×'+s.doubles:'',s.invest?'투자 $'+s.invest:'',s.extra?'손 크기 +'+s.extra:'',...s.pending.concat(s.offerTags||[]).map(k=>D.tags[k][0])].filter(Boolean).map(x=>'<small>'+x+'</small>').join('')+'</div>'
+}
+function info(tab='hands'){
  const levels=D.hands.map((h,i)=>i>8&&!s.played[i]?'':'<div class="level"><div><b>'+h[0]+'</b> Lv.'+s.level[i]+' · '+s.played[i]+'회<small>'+h[6]+' / '+h[5]+'</small></div>'+bar(...S.base(s,i))+'</div>').reverse().join('')
- show('info','런 정보',(s.challenge?challengeInfo(s.challenge):'')+'<p>'+runName()+' · '+E.stakes[s.stake].split(' ')[1]+' · 시드 '+esc(s.seed)+'</p>'+levels+'<h3>보스 · '+blindName(2)+'</h3><p>'+rule()+'</p><h3>바우처</h3>'+(s.v.map(k=>'<p>'+D.vouchers[k].join(' · ')+'</p>').join('')||'없음')+'<p>투자 보상 $'+s.invest+' · 더블 태그 '+s.doubles+'개</p>'+btn('collection','컬렉션'))
+ const vouchers=s.v.map(k=>'<div class="level mini-card">'+art({t:'voucher',k})+'<div><b>'+D.vouchers[k][0]+'</b><p>'+D.vouchers[k][1]+'</p></div></div>').join('')||'<p>아직 교환한 바우처가 없습니다.</p>'
+ const blinds=[0,1,2].map(b=>'<div class="level">'+badge(b)+'<div><b>'+blindName(b)+'</b><small>'+(b===2?rule():D.tags[s.tags[b]][0]+' 태그 · '+D.tags[s.tags[b]][1])+'</small></div><strong>'+fmt(E.target(s,b))+'</strong></div>').join('')+tagList()
+ const run=(s.challenge?challengeInfo(s.challenge):'<p>'+D.decks[s.deck][1]+'</p>')+'<p>'+E.difficulty.slice(0,s.stake+1).join(' · ')+'</p><p>최고 핸드 '+fmt(s.best)+' · 버린 카드 '+s.discards+'장 · 새로고침 '+(s.shopRolls||0)+'회</p>'+btn('collection','컬렉션')
+ show('info','런 정보','<p>'+runName()+' · '+P.stakeNames[s.stake]+' · 앤티 '+s.ante+'</p>'+row(...Object.entries({hands:'족보',blinds:'블라인드',vouchers:'바우처',run:'런'}).map(([k,l])=>btn('info '+k,l,tab===k?'blue':'')))+({hands:levels,blinds,vouchers,run})[tab])
 }
 function deckview(all=false){
  const playing=s.phase==='play',pool=playing&&!all?E.cards(s,s.pile):s.cards
  show('deckview','덱 보기 · '+pool.length+'장',(playing?row(btn('deckview','남은 카드',all?'':'blue'),btn('allcards','전체 덱',all?'blue':'')):'')+
+ '<div class="rank-grid">'+Array.from({length:13},(_,i)=>14-i).map(r=>'<span>'+D.rank(r)+'<b>'+pool.filter(c=>c.e!=='stone'&&c.r===r).length+'</b></span>').join('')+'</div>'+row(...[...D.suits].map((x,i)=>'<b>'+x+' '+pool.filter(c=>c.e!=='stone'&&c.s===i).length+'</b>'),'돌 '+pool.filter(c=>c.e==='stone').length)+
  [0,1,2,3,4].map(i=>'<div class="inventory">'+pool.filter(c=>(c.e==='stone'?4:c.s)===i).sort((a,b)=>b.r-a.r).map(c=>btn('view '+c.id,card(c),'tile')).join('')+'</div>').join(''))
 }
 function catalog(){
@@ -242,8 +296,9 @@ function catalog(){
  filter()
 }
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
+const speed=()=>opt.speed??(opt.fast?4:1)
 function options(){
- show('options','설정',Object.entries({sound:'효과음',music:'배경 음악',fast:'빠른 득점 연출',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
+ show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
@@ -256,7 +311,7 @@ function inspect(g,i){
  let actions=''
  if(g==='j'||g==='items'){
   if(g==='j')actions=row(btn('shift -1','← 왼쪽','',!i||a.pinned||s.j[i-1]?.pinned),btn('shift 1','오른쪽 →','',a.pinned||i===s.j.length-1))
-  else actions=btn('use','사용','blue',['cash','won','lost'].includes(s.phase)||!E.usable(s,a,sel,true))
+  else actions=row(btn('shift -1','← 왼쪽','',!i),btn('shift 1','오른쪽 →','',i===s.items.length-1))+btn('use','사용','blue',['cash','won','lost'].includes(s.phase)||!E.usable(s,a,sel,true))
   actions+=btn('sell','판매 '+money(E.sellPrice(s,a)),'red',a.eternal||['cash','won','lost'].includes(s.phase))
  }else{
   const p=E.price(s,a),ok=E.afford(s,p)
@@ -285,6 +340,19 @@ function update(){
  save()
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+function pulse(el,x){
+ const amount=[x.dc&&'+'+x.dc,x.dm&&'+'+x.dm,x.x>1&&'×'+fmt(x.x),x.cash&&'+$'+x.cash].filter(Boolean).join('  ')
+ if(!el||!amount)return
+ const box=el.getBoundingClientRect(),pop=document.createElement('span')
+ pop.className='score-pop '+(x.x>1?'times':x.dm?'mult':x.cash?'coins':'chips')
+ pop.textContent=amount
+ pop.style.left=Math.max(48,Math.min(innerWidth-48,box.left+box.width/2))+'px'
+ pop.style.top=Math.max(45,box.top+box.height*.25)+'px'
+ document.body.append(pop)
+ pop.animate([{opacity:0,transform:'translate(-50%,0) scale(.6)'},{opacity:1,transform:'translate(-50%,-9px) scale(1.15)',offset:.18},{opacity:1,offset:.68},{opacity:0,transform:'translate(-50%,-40px) scale(.98)'}],{duration:Math.max(240,580/speed()),easing:'ease-out'}).finished.finally(()=>pop.remove())
+ const boxEl=document.querySelector('#formula b:'+(x.dc?'first':'last')+'-child')
+ boxEl?.animate([{scale:'1.16',filter:'brightness(1.6)'},{scale:'1',filter:'none'}],170)
+}
 async function submit(){
  if(!sel.length)return
  const played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
@@ -296,19 +364,27 @@ async function submit(){
   sound('deal')
   const fast=opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
   if(!fast)for(const el of document.querySelectorAll('.reveal>div'))el.animate([{translate:'0 70px',opacity:.4},{translate:'0 0',opacity:1}],155)
+  for(const el of document.querySelectorAll('.reveal>div'))if(!result.scoring?.includes(+el.dataset.id))el.classList.add('unscored')
   const steps=fast?result.steps.slice(-1):result.steps
   for(const [i,x] of steps.entries()){
    $('#handname').textContent=x.label;$('#formula').innerHTML=bar(x.c,x.m)
-   const el=x.joker!=null?$('[data-a="inspect j '+x.joker+'"]'):x.id?$('[data-id="'+x.id+'"]'):null
+   $('#formula').classList.toggle('on-fire',old+x.c*x.m>=Number($('progress').max))
+   const el=x.joker!=null?$('[data-a="inspect j '+x.joker+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
-   sound('point',i);await delay(fast?0:Math.min(opt.fast?55:195,3600/steps.length))
+   if(!fast)pulse(el,x)
+   if(fast||steps.length<70||i%Math.ceil(steps.length/70)===0)sound(x.x>1?'multiply':x.dm?'mult':x.cash?'money':'point',i)
+   await delay(fast?0:Math.min(235/speed(),4800/steps.length))
+  }
+  if(result.broken.length){
+   sound('glass')
+   if(!fast)for(const id of result.broken)$('[data-id="'+id+'"]')?.animate([{filter:'brightness(2)',scale:'1.12'},{opacity:0,rotate:'22deg',scale:'.35',translate:'0 32px'}],{duration:350/speed(),fill:'forwards'})
   }
   $('#handname').textContent=result.reason||result.name+' +'+fmt(result.total)
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=old+result.total
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
-  await delay(fast?80:opt.fast?200:550)
+  await delay(fast?80:550/speed())
  }finally{busy=false;app.inert=false;render();refreshSave()}
 }
 function move(list,from,to){
@@ -323,6 +399,8 @@ function action(command){
  const [a,k,n]=command.split(' '),i=Number(k)
  sound('tap')
  if(a==='close')return close()
+ if(a==='copyseed'){navigator.clipboard?.writeText(s.seed).then(()=>toast('시드를 복사했습니다.')).catch(()=>toast('시드 · '+s.seed));return}
+ if(a==='replay'){deck=s.deck;stake=s.stake;guide=!!s.tutorial;seed=s.tutorial?'':s.seed;return show('setup','같은 시드로 플레이',setup())}
  if(a==='awards')return show('awards','업적　'+progress.awards.length+' / 31',btn('progress','해금 현황')+P.awards.slice(1).map((name,i)=>'<div class="level"><b>'+name+'</b><small>'+(progress.awards.includes(i+1)?'✓ 달성':'미달성')+'</small></div>').join(''))
  if(a==='progress')return milestones()
  if(a==='challenges')return challenges()
@@ -332,8 +410,9 @@ function action(command){
  if(a==='setup')return show('setup','플레이',setup())
  if(a==='deck'){const ds=P.deckOrder;deck=ds[(ds.indexOf(deck)+i+ds.length)%ds.length];return show('setup','플레이',setup())}
  if((a==='new'||a==='challenge')&&s&&!['lost'].includes(s.phase))return show('replace','새 런 시작','<p>현재 저장된 런을 새 런으로 교체합니다. 누적 통계는 유지됩니다.</p>'+row(btn('setup','돌아가기'),btn('confirm','새 런 시작','red')))
- if(a==='help')return show('help','게임 방법','<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
- if(a==='stats')return show('stats','통계',row(btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
+ if(a==='help')return show('help','게임 방법','<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 휴대폰에서는 카드를 잠시 누른 뒤 옮기세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
+ if(a==='usage')return usage()
+ if(a==='stats')return show('stats','통계',row(btn('usage','사용 기록','blue'),btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>연승 '+(progress.streak||0)+'회　최고 연승 '+(progress.bestStreak||0)+'회</p><p>카드 플레이 '+(progress.counts.played||0)+'장　버리기 '+(progress.counts.discarded||0)+'장</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
  if(a==='account'){close();return Wallet.open()}
@@ -342,10 +421,10 @@ function action(command){
  if(a==='backup')return show('backup','이전 기록 복구',describe(storage.backup)+'<p>현재 기록은 대신 이 기기에 보관됩니다.</p>'+btn('restore','이 기록으로 교체','orange wide'))
  if(a==='restore')return storage.restore()
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
- if(a==='info')return info()
+ if(a==='info')return info(k)
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
- if(a==='log')return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
+ if(a==='log')return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
  if(a==='selected'||a==='order'){
   if(a==='order'){move(s.hand,s.hand.indexOf(i),s.hand.indexOf(i)+Number(n));update();render()}
   return show('order','손패 순서',E.cards(s,s.hand).map(c=>row(btn('order '+c.id+' -1','↑','',s.hand[0]===c.id),s.hidden.includes(c.id)?'뒷면':label({...c,t:'card'}),btn('order '+c.id+' 1','↓','',s.hand.at(-1)===c.id))).join('<br>'))
@@ -356,7 +435,10 @@ function action(command){
  }
  if(a==='play')return submit()
  close()
- if(a==='new'||a==='challenge'||a==='confirm'){s=E.start(deck,challenge?'':seed,stake,progress,challenge);if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
+ if(a==='new'||a==='challenge'||a==='confirm'){
+  if(s&&P.ordinary(s)&&!s.won)progress.streak=0
+  s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
+ if(a==='dismiss')s.dismissed=true
  if(a==='home')home=true
  if(a==='resume'||a==='continue'){home=false;P.unlock(s,'throwback')}
  if(a==='begin'){E.begin(s);sel=[];sound('deal')}
@@ -375,17 +457,19 @@ function action(command){
  if(a==='endless')E.nextShop(s)
  if(a==='next')E.leaveShop(s)
  if(a==='reroll'){E.reroll(s);sound('deal')}
- if(a==='buy'||a==='buyuse'){E.buy(s,detail.g,detail.i,a==='buyuse',sel);packIndex=-1;sound('money')}
+ if(a==='buy'||a==='buyuse'){E.buy(s,detail.g,detail.i,a==='buyuse',sel);packIndex=-1;sound(s.phase==='pack'?'pack':'money')}
  if(a==='sell'){E.sell(s,detail.g,detail.i);sound('money')}
- if(a==='shift')move(s.j,detail.i,detail.i+i)
- if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('point')}
- if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound('deal')}
+ if(a==='shift')move(s[detail.g],detail.i,detail.i+i)
+ if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
+ if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
  update();render()
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
+ if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);save();return}
+ if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
  if(id==='query'){query=value;filter()}
  if(id==='deck'||id==='stake'){if(id==='deck')deck=value;else stake=Number(value);show('setup','플레이',setup())}
@@ -397,8 +481,51 @@ document.addEventListener('keydown',e=>{
 })
 function source(e){
  const a=e.target.closest('[draggable=true]')?.dataset.a?.split(' ')
- return !a?null:a[0]==='select'?['hand',s.hand.indexOf(+a[1])]:['j',+a[2]]
+ return !a?null:a[0]==='select'?['hand',s.hand.indexOf(+a[1])]:[a[1],+a[2]]
 }
+// A short tap still selects or inspects. Hold before moving to reorder
+// without stealing ordinary scrolling from a wide Joker tray.
+let touch=null,ignoreTapUntil=0
+function endTouch(commit){
+ if(!touch)return
+ const {from,to,ghost,mark,timer}=touch
+ clearTimeout(timer);touch=null
+ if(!ghost)return
+ ghost.remove();mark?.classList.remove('drop-target')
+ ignoreTapUntil=performance.now()+500
+ if(commit&&!busy&&to&&from[0]===to[0]){
+  move(s[from[0]],from[1],to[1]);update();render();sound('deal')
+ }
+}
+app.addEventListener('touchstart',e=>{
+ endTouch(false)
+ const from=source(e)
+ if(!from||busy||e.touches.length!==1)return
+ const el=e.target.closest('[draggable=true]'),p=e.touches[0]
+ touch={from,x:p.clientX,y:p.clientY}
+ touch.timer=setTimeout(()=>{
+  if(!el.isConnected||!touch)return
+  const box=el.getBoundingClientRect(),ghost=el.cloneNode(true)
+  ghost.removeAttribute('data-a');ghost.inert=true;ghost.className='drag-card'
+  ghost.style.cssText='--cw:'+box.width+'px;left:'+box.left+'px;top:'+box.top+'px;width:'+box.width+'px'
+  document.body.append(ghost);touch.ghost=ghost
+ },230)
+},{passive:true})
+app.addEventListener('touchmove',e=>{
+ if(!touch)return
+ const {clientX:x,clientY:y}=e.touches[0]
+ if(!touch.ghost){if(Math.hypot(x-touch.x,y-touch.y)>10)endTouch(false);return}
+ e.preventDefault()
+ touch.ghost.style.transform='translate('+(x-touch.x)+'px,'+(y-touch.y-22)+'px) rotate(6deg)'
+ const target=document.elementFromPoint(x,y)?.closest('[draggable=true]')
+ touch.mark?.classList.remove('drop-target')
+ touch.to=target?source({target}):null
+ if(touch.to?.[0]===touch.from[0]){touch.mark=target;target.classList.add('drop-target')}
+},{passive:false})
+app.addEventListener('touchend',()=>endTouch(true))
+app.addEventListener('touchcancel',()=>endTouch(false))
+app.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
+app.addEventListener('click',e=>{if(performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}},true)
 app.addEventListener('dragstart',e=>{drag=source(e);if(drag)e.dataTransfer.setData('text/plain',drag.join(' '))})
 app.addEventListener('dragover',e=>{if(drag)e.preventDefault()})
 app.addEventListener('drop',e=>{e.preventDefault();const dest=source(e);if(drag&&dest?.[0]===drag[0]){move(s[drag[0]],drag[1],dest[1]);update();render()}drag=null})
