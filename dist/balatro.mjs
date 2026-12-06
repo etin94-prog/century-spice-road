@@ -1,10 +1,10 @@
-import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=classic-2'
+import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs'
-import * as P from './balatro-progress.mjs?v=classic-2'
+import * as P from './balatro-progress.mjs?v=replay-1'
 import * as D from './balatro-data.mjs'
-import * as E from './balatro-engine.mjs?v=classic-2'
-import * as S from './balatro-score.mjs?v=classic-2'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=classic-2'
+import * as E from './balatro-engine.mjs?v=replay-1'
+import * as S from './balatro-score.mjs?v=replay-1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -173,9 +173,9 @@ function blinds(){
  return '<h2>블라인드 선택</h2><div class="blinds">'+[0,1,2].map(b=>{
   const k=s.tags[b],now=b===s.blind,past=b<s.blind
   return '<article class="blind b'+b+(now?' current':past?' past':'')+'"><h3>'+blindName(b)+'</h3>'+badge(b)+'<small>'+(b===2?'보스 블라인드':'목표 점수')+'</small><strong>'+fmt(E.target(s,b))+'</strong>'+money(E.reward(s,b))+
-  (b===2?'<p>'+rule()+'</p>':'<p><b>'+D.tags[k][0]+' 태그</b><br>'+D.tags[k][1]+(k==='planet'?' · '+D.hands[s.orbit][0]:'')+'</p>')+
-  btn('begin',past?'통과':now?'선택':'대기',now?'orange':'',!now)+
-  (b<2?btn('skip','건너뛰기','skip',!now):s.v.includes('boss')?btn('boss','교체 $10','red',!E.afford(s,10)||s.rerolled&&!s.v.includes('boss2')):'')+'</article>'
+  (b===2?'<p>'+rule()+'</p>':s.tutorial&&!s.round?'<p>첫 라운드를 마치면 태그가 열려요.</p>':'<p><b>'+D.tags[k][0]+' 태그</b><br>'+D.tags[k][1]+(k==='planet'?' · '+D.hands[s.orbits?.[b]??s.orbit][0]:'')+'</p>')+
+  btn('begin',past?(s.skipped?.includes(b)?'건너뜀':'통과'):now?'선택':'대기',now?'orange':'',!now)+
+  (b<2?(s.tutorial&&!s.round?'':btn('skip','건너뛰기','skip',!now)):s.v.includes('boss')?btn('boss','교체 $10','red',!E.afford(s,10)||s.rerolled&&!s.v.includes('boss2')):'')+'</article>'
  }).join('')+'</div>'+tagList()+'<p class="hint">건너뛰면 보상과 상점 대신 태그를 받습니다.</p>'
 }
 function side(){
@@ -187,17 +187,79 @@ function side(){
  '<div class="counts"><div>핸드<b>'+ (play?s.left:'–')+'</b></div><div>버리기<b>'+(play?s.dis:'–')+'</b></div><div class="bank">'+money(s.money)+'</div><div>앤티<b>'+s.ante+'<small>/8</small></b></div><div>라운드<b>'+s.round+'</b></div></div>'+
  '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+'</div></aside>'
 }
+// Each scene follows the board, so buying in another order, skipping or
+// losing never strands a player in a scripted action. Save the page per scene.
+function lesson(){
+ if(home||!s.tutorial||s.dismissed||s.ante!==1||['lost','won'].includes(s.phase))return null
+ const button=a=>'[data-a="'+a+'"]:enabled',begin=button('begin'),next=button('next')
+ const item=s.items.findIndex(a=>a.k==='empress'),owned=s.j.some(a=>a.k==='joker')
+ const goods=k=>button('inspect goods '+s.goods.findIndex(a=>a.k===k))
+ let key=s.phase,lines=[]
+ if(s.phase==='blind'){
+  key+=''+s.blind
+  lines=s.blind===0?[
+   ['.objective','안녕! 나는 짐보야. 블라인드가 요구하는 칩을 모으면 라운드를 통과해.'],
+   [begin,'첫 상대는 스몰 블라인드야. 목표는 300점! 선택해서 카드를 받아 봐.']
+  ]:s.blind===1?[
+   ['.blinds','스몰과 빅은 건너뛸 수 있어. 그러면 상점과 보상 대신 태그를 받아.'],
+   [begin,'빅 블라인드의 목표는 450점이야. 이번에는 새로 산 카드를 시험해 볼까?']
+  ]:[
+   ['.objective','이제 보스야. 특수 규칙을 먼저 읽어 봐. 보스는 건너뛸 수 없어.'],
+   ['.counts','보스를 이기면 다음 앤티로 넘어가.'],
+   [begin,'앤티 8의 보스를 이기면 승리야. 행운을 빌어!']
+  ]
+ }else if(s.phase==='play'&&s.blind===0){
+  if(!s.seen.length&&!s.thrown)lines=[
+   ['.hand','포커 족보를 만들어 내면 칩을 얻어. 손패에서 카드를 골라 봐.'],
+   ['.calc','파란 칩에 빨간 배수를 곱한 값이 이번 핸드의 점수야.'],
+   [button('info'),'런 정보에서 족보마다 다른 기본 칩과 배수를 볼 수 있어.'],
+   ['.hand','득점에 쓰인 카드도 칩을 더해 줘. 한 장을 골라 카드 정보를 확인해 봐.'],
+   [button('play'),'한 번에 1~5장을 내면 돼. 원하는 족보가 없다면 먼저 버려도 좋아.']
+  ]
+  else if(!s.thrown){key='discard';lines=[
+   [button('discard'),'필요 없는 카드를 최대 5장 골라 버려 봐. 그만큼 새 카드를 받아.'],
+   ['.counts','버리기는 핸드를 쓰지 않아. 빨간 숫자가 남은 버리기 횟수야.']
+  ]}
+  else{key='budget';lines=[
+   ['.counts','핸드와 버리기는 라운드마다 한도가 있어. 파란 숫자가 0이 되기 전에 목표를 넘겨야 해.'],
+   ['.round','여러 번 낸 점수는 합산돼. 족보를 완성했다면 핸드를 플레이해 봐.']
+  ]}
+ }else if(s.phase==='cash'&&s.round===1)lines=[
+  ['.receipt','해냈어! 블라인드 보상에 남은 핸드당 1달러를 더해 받아.'],
+  [button('cash'),'정산하면 이 돈을 들고 상점으로 갈 수 있어.']
+ ]
+ else if(s.phase==='shop'&&s.shops===1){
+  const buying=!owned&&s.goods.some(a=>a.k==='joker')
+  key=buying?'shop':item>=0?'inventory':owned?'joker':'shelves'
+  if(buying)lines.push(['.bank','여기는 상점이야. 번 돈으로 다음 라운드를 준비해 보자.'],[goods('joker'),'저기 멋진 조커 보이지? 나를 눌러 2달러에 사 봐!'])
+  else{
+   if(owned&&item<0)lines.push(['.tray','나는 이번 런에서 만날 수 있는 조커 150종 중 하나야.'],['.tray','내가 있으면 핸드를 낼 때마다 배수가 4 늘어나.'],['.tray','기본 조커 자리는 다섯 칸이야. 필요 없는 조커는 팔 수 있어.'])
+   if(s.goods.some(a=>a.k==='empress'))lines.push([goods('empress'),'이번엔 여제를 사 봐. 타로로 덱을 바꿀 수 있어.'])
+   if(item>=0)lines.push(['.tray:last-child','타로는 쓰면 사라지는 소모품이야. 다음 손패까지 아껴 두자.'],['.tray:last-child','소모품은 기본 두 장까지 들고 다닐 수 있어.'])
+   lines.push(['.shelves','바우처는 이번 런 내내 효과가 남아. 새 앤티마다 바뀌지.'],[button('inspect packs 0'),'팩을 열면 여러 카드 중에서 고를 수 있어.'],[button('reroll'),'새로고침은 위쪽 상품을 바꿔. 같은 상점에서는 쓸수록 비싸져.'],[next,'준비가 됐으면 다음 라운드로 가자!'])
+  }
+ }else if(s.phase==='pack')lines=[['.choices','팩에서 원하는 카드를 골라 아래 버튼을 눌러 줘. 건너뛰어도 돼.']]
+ else if(s.phase==='play'&&item>=0){key='enhance';lines=[
+  ['.hand','여제를 쓸 시간이야! 강화할 카드 한두 장을 골라 봐.'],
+  [button('inspect items '+item),'이제 여제를 누르고 사용을 골라. 강화는 이번 런 동안 남아.']
+ ]}
+ else if(s.phase==='play'&&s.blind>0&&!s.seen.length){key='order';lines=[
+  ['.tray','조커는 왼쪽부터 발동해. 배수를 더한 다음 곱하면 더 큰 점수를 낼 수 있지.'],
+  ['.tray','카드와 조커를 끌어서 순서를 바꿔 봐. 휴대폰에서는 길게 누르면 돼.'],
+  ['.objective',s.blind===2?'보스의 특수 규칙을 기억해. 앤티 8까지 가 보자!':'이제 네 차례야. 다음 상대는 특수 규칙이 있는 보스야.']
+ ]}
+ if(!lines.length)return null
+ const index=Math.min(s.lessons?.[key]||0,lines.length)
+ if(index===lines.length)return null
+ const [target,message]=lines[index]
+ return {key,index,target,message,length:lines.length}
+}
 function coaching(){
- if(!s.tutorial||s.dismissed||s.ante!==1||['lost','won'].includes(s.phase))return ''
- const empress=s.items.some(a=>a.k==='empress')
- const tip={
-  blind:s.blind===0?'스몰 블라인드를 선택하세요. 여러 핸드로 총 300점을 모으면 첫 상점이 열립니다.':s.blind===1?'블라인드를 건너뛰면 태그를 얻어요. 이번에는 빅 블라인드에서 조커를 써 보세요.':'보스마다 다른 규칙이 있어요. 앤티 8의 보스를 이기면 승리합니다.',
-  play:empress?'강화할 카드 한두 장을 고른 뒤 여제를 눌러 사용하세요. 강화는 다음 라운드에도 남아요.':s.seen.length?'버리기로 최대 5장을 교체할 수 있어요. 남은 핸드와 버리기 횟수를 살펴보세요.':s.blind?'카드와 조커는 왼쪽부터 발동해요. 배수를 더하는 조커 뒤에 곱하는 조커를 놓아 보세요.':'카드를 최대 5장 골라 핸드를 플레이하세요. 족보와 카드의 칩에 배수를 곱해요. 런 정보에서 족보를 볼 수 있어요.',
-  cash:'남은 핸드도 돈이 됩니다. 정산해서 상점으로 가세요.',
-  shop:s.shops!==1?'돈을 $5씩 남기면 다음 정산에서 이자를 받습니다.':s.goods.some(a=>a.k==='joker')?'제 카드를 눌러 $2에 사 보세요. 매 핸드에 배수 4를 더해 드릴게요.':s.goods.some(a=>a.k==='empress')?'여제도 구매해 보세요. 타로는 소모품 칸에 보관하다가 손패가 있을 때 쓸 수 있어요.':'다음 라운드로 가세요. 조커는 기본 5장, 소모품은 2장까지 보관할 수 있어요.',
-  pack:'카드를 눌러 효과를 보고 선택하세요. 마음에 드는 카드가 없으면 팩을 건너뛸 수 있어요.'
- }[s.phase]
- return '<div class="coach">'+art({t:'joker',k:'joker'})+'<span>'+tip+'</span>'+btn('dismiss','안내 끝내기')+'</div>'
+ const l=lesson()
+ if(!l)return ''
+ return '<div class="coach" data-page="'+l.key+l.index+'">'+art({t:'joker',k:'joker'})+
+ '<span role="status"><small>짐보　'+(l.index+1)+' / '+l.length+'</small>'+l.message+'</span><div>'+
+ btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
 }
 function tray(){
  return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
@@ -231,20 +293,43 @@ function result(){
  return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
+ const oldPage=app.querySelector('.coach')?.dataset.page
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
  document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
  background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
+ const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
+ if(coach){
+  const focus=app.querySelector(lesson().target)
+  focus?.classList.add('teaching')
+  if(fresh)sound('jimbo',lesson().index)
+ }
  if(home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(fresh)coach.querySelector('.joker')?.animate([{rotate:'-16deg',translate:'0 5px'},{rotate:'9deg',translate:'0 -5px'},{rotate:'-4deg'}],{duration:360})
+ const pile=app.querySelector('.pile')?.getBoundingClientRect()
  let delay=0
  for(const el of app.querySelectorAll('.playing')){
   if(oldCards.has(el.dataset.a))continue
-  el.animate([{opacity:0,translate:'65px 20px',rotate:'10deg'},{opacity:1,translate:'0 0',rotate:'0deg'}],{duration:220/speed(),delay,fill:'backwards',easing:'ease-out'})
-  delay+=28/speed()
+  const r=el.getBoundingClientRect(),dx=pile?pile.x-r.x:70,dy=pile?pile.y-r.y:35
+  el.animate([{opacity:0,translate:dx+'px '+dy+'px',rotate:'64deg',scale:'.45 1'},{opacity:1,scale:'.12 1',offset:.34},{translate:'0 -5px',rotate:'-4deg',scale:'1',offset:.82},{translate:'0 0',rotate:'0deg'}],{duration:305/speed(),delay,fill:'backwards',easing:'ease-out'})
+  sound('slide',delay/1000)
+  delay+=52/speed()
  }
  const area=app.querySelector('.area')
- if(s.phase==='pack'&&area.className!==oldScreen)area.querySelectorAll('.choices .tile').forEach((el,i)=>el.animate([{opacity:0,transform:'perspective(520px) rotateY(90deg) translateY(25px)'},{opacity:1,transform:'none'}],{delay:i*65/speed(),duration:330/speed(),fill:'backwards'}))
+ if(area.className!==oldScreen&&s.phase==='cash')area.querySelectorAll('.receipt p').forEach((el,i)=>{
+  const wait=i*155/speed()
+  el.style.animationDelay=wait+'ms';sound('coin',wait/1000)
+ })
+ if(area.className!==oldScreen&&s.phase==='shop')area.querySelectorAll('.tile').forEach((el,i)=>el.animate([{opacity:0,translate:'0 55px',rotate:'-17deg'},{opacity:1,translate:'0 -4px',rotate:'3deg',offset:.8},{translate:'0 0',rotate:'0deg'}],{duration:300/speed(),delay:i*65/speed(),fill:'backwards'}))
+ if(s.phase==='pack'&&area.className!==oldScreen)openWrapper(area.querySelector('.choices'))
+ if(s.phase==='play'&&s.blind===2&&area.className!==oldScreen){
+  const banner=document.createElement('div')
+  banner.className='boss-call';banner.textContent=rule()
+  $('#stage').replaceChildren(banner);sound('boss')
+  banner.animate([{opacity:0,scale:'.74'},{opacity:1,scale:'1.05',offset:.17},{opacity:1,scale:'1'}],{duration:750/speed()})
+ }
+ if(s.phase==='pack'&&area.className!==oldScreen)area.querySelectorAll('.choices .tile').forEach((el,i)=>el.animate([{opacity:0,transform:'perspective(520px) rotateY(90deg) translateY(25px)'},{opacity:1,transform:'none'}],{delay:(250+i*65)/speed(),duration:330/speed(),fill:'backwards'}))
  if(area&&area.className!==oldScreen)area.animate([{opacity:.25,translate:'0 13px'},{opacity:1,translate:'0 0'}],180)
 }
 
@@ -340,11 +425,47 @@ function update(){
  save()
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+function openWrapper(el){
+ const r=el.getBoundingClientRect()
+ for(const top of [true,false]){
+  const part=document.createElement('div')
+  part.className='torn-pack';part.setAttribute('aria-hidden','true')
+  part.innerHTML=art({t:'pack',k:s.pack.k,big:s.pack.big})
+  part.style.left=r.x+r.width/2+'px';part.style.top=r.y+r.height/2+'px'
+  part.style.clipPath=top?'polygon(0 0,100% 0,100% 42%,72% 49%,58% 43%,34% 53%,0 47%)':'polygon(0 47%,34% 53%,58% 43%,72% 49%,100% 42%,100% 100%,0 100%)'
+  document.body.append(part)
+  part.animate([{scale:'.65',rotate:'-12deg'},{scale:'1.08',rotate:'4deg',offset:.32},{translate:top?'55px -95px':'-30px 90px',rotate:top?'32deg':'-18deg',opacity:0}],{duration:540/speed(),easing:'ease-in'}).finished.finally(()=>part.remove())
+ }
+ setTimeout(()=>{if(el.isConnected)burst(el,'#ffca59',38)},185/speed())
+}
+function sweep(ids){
+ if(opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const pile=$('.pile')?.getBoundingClientRect()
+ for(const [i,id] of ids.entries()){
+  const el=$('[data-a="select '+id+'"]')
+  if(!el)continue
+  const r=el.getBoundingClientRect(),ghost=document.createElement('div')
+  ghost.className='swept';ghost.setAttribute('aria-hidden','true');ghost.innerHTML=el.innerHTML
+  ghost.style.cssText='left:'+r.x+'px;top:'+r.y+'px;--cw:'+r.width+'px'
+  document.body.append(ghost)
+  ghost.animate([{opacity:1},{translate:((pile?.x??innerWidth)-r.x)+'px '+((pile?.y??innerHeight)-r.y)+'px',rotate:'64deg',scale:'.4',opacity:0}],{duration:280/speed(),delay:i*32/speed(),fill:'forwards',easing:'ease-in'}).finished.finally(()=>ghost.remove())
+ }
+}
+function burst(el,color,n){
+ if(!el)return
+ const r=el.getBoundingClientRect()
+ for(let i=0;i<n;i++){
+  const a=i*2.4,d=36+(i*41%110),p=document.createElement('i')
+  p.className='spark';p.style.cssText='left:'+(r.x+r.width/2)+'px;top:'+(r.y+r.height/2)+'px;background:'+(i%3?color:'#fff')
+  document.body.append(p)
+  p.animate([{scale:0},{opacity:1,scale:1,offset:.2},{translate:Math.cos(a)*d+'px '+(Math.sin(a)*d+42)+'px',rotate:i*37+'deg',opacity:0,scale:.25}],{duration:(410+i%6*60)/speed(),easing:'ease-out'}).finished.finally(()=>p.remove())
+ }
+}
 function pulse(el,x){
- const amount=[x.dc&&'+'+x.dc,x.dm&&'+'+x.dm,x.x>1&&'×'+fmt(x.x),x.cash&&'+$'+x.cash].filter(Boolean).join('  ')
+ const amount=x.again?'다시!':[x.dc&&'+'+x.dc,x.dm&&'+'+x.dm,x.x>1&&'×'+fmt(x.x),x.cash&&'+$'+x.cash].filter(Boolean).join('  ')
  if(!el||!amount)return
  const box=el.getBoundingClientRect(),pop=document.createElement('span')
- pop.className='score-pop '+(x.x>1?'times':x.dm?'mult':x.cash?'coins':'chips')
+ pop.className='score-pop '+(x.again?'coins':x.x>1?'times':x.dm?'mult':x.cash?'coins':'chips')
  pop.textContent=amount
  pop.style.left=Math.max(48,Math.min(innerWidth-48,box.left+box.width/2))+'px'
  pop.style.top=Math.max(45,box.top+box.height*.25)+'px'
@@ -355,15 +476,22 @@ function pulse(el,x){
 }
 async function submit(){
  if(!sel.length)return
- const played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
+ const prior=[...s.hand],played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
  const result=E.act(s,sel);if(!result)return
+ const taken=prior.filter(id=>!sel.includes(id)&&!s.hand.includes(id))
+ sweep(taken)
+ for(const id of taken)$('[data-a="select '+id+'"]').style.visibility='hidden'
  busy=true;sel=[];update();app.inert=true
  try{
   $('#stage').innerHTML='<div class="strip reveal">'+played.map(c=>'<div data-id="'+c.id+'">'+card(c)+'</div>').join('')+'</div>'
   document.querySelectorAll('.playing[aria-pressed=true]').forEach(el=>el.style.visibility='hidden')
   sound('deal')
   const fast=opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
-  if(!fast)for(const el of document.querySelectorAll('.reveal>div'))el.animate([{translate:'0 70px',opacity:.4},{translate:'0 0',opacity:1}],155)
+  if(!fast)for(const [i,el] of [...document.querySelectorAll('.reveal>div')].entries()){
+   const from=$('[data-a="select '+el.dataset.id+'"]').getBoundingClientRect(),to=el.getBoundingClientRect()
+   el.animate([{translate:(from.x-to.x)+'px '+(from.y-to.y)+'px',rotate:'-9deg'},{translate:'0 0',rotate:'0deg'}],{duration:225/speed(),delay:i*42/speed(),fill:'backwards',easing:'ease-out'})
+  }
+  if(!fast)await delay((185+played.length*42)/speed())
   for(const el of document.querySelectorAll('.reveal>div'))if(!result.scoring?.includes(+el.dataset.id))el.classList.add('unscored')
   const steps=fast?result.steps.slice(-1):result.steps
   for(const [i,x] of steps.entries()){
@@ -371,8 +499,8 @@ async function submit(){
    $('#formula').classList.toggle('on-fire',old+x.c*x.m>=Number($('progress').max))
    const el=x.joker!=null?$('[data-a="inspect j '+x.joker+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
-   if(!fast)pulse(el,x)
-   if(fast||steps.length<70||i%Math.ceil(steps.length/70)===0)sound(x.x>1?'multiply':x.dm?'mult':x.cash?'money':'point',i)
+   if(!fast){pulse(el,x);if(x.x>1||x.again)burst(el,x.again?'#ffbf40':'#f35d57',8)}
+   if(fast||steps.length<70||i%Math.ceil(steps.length/70)===0)sound(x.again?'again':x.x>1?'multiply':x.dm?'mult':x.cash?'money':'point',i)
    await delay(fast?0:Math.min(235/speed(),4800/steps.length))
   }
   if(result.broken.length){
@@ -380,11 +508,31 @@ async function submit(){
    if(!fast)for(const id of result.broken)$('[data-id="'+id+'"]')?.animate([{filter:'brightness(2)',scale:'1.12'},{opacity:0,rotate:'22deg',scale:'.35',translate:'0 32px'}],{duration:350/speed(),fill:'forwards'})
   }
   $('#handname').textContent=result.reason||result.name+' +'+fmt(result.total)
+  if(!fast&&result.total){
+   const t=performance.now(),duration=315/speed()
+   sound('tally')
+   while(performance.now()-t<duration&&document.visibilityState==='visible'){
+    const f=Math.min(1,(performance.now()-t)/duration)
+    $('#total').textContent=fmt(old+Math.floor(result.total*(1-(1-f)**3)))
+    await delay(16)
+   }
+   $('#formula').innerHTML=bar(0,0)
+   if(s.phase==='cash')burst($('#total'),'#ffcd45',21)
+  }
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=old+result.total
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
-  await delay(fast?80:550/speed())
+  await delay(fast?80:330/speed())
+  if(!fast){
+   const dest=$('.pile')?.getBoundingClientRect()
+   const leaving=[...document.querySelectorAll('.reveal>div'),...(s.phase==='cash'?[...document.querySelectorAll('.playing[aria-pressed=false]')]:[])]
+   for(const [i,el] of leaving.entries()){
+    const r=el.getBoundingClientRect()
+    el.animate([{opacity:1},{translate:((dest?.x??innerWidth)-r.x)+'px '+((dest?.y??innerHeight)-r.y)+'px',rotate:'55deg',scale:'.52',opacity:0}],{delay:i*22/speed(),duration:245/speed(),fill:'forwards',easing:'ease-in'})
+   }
+   sound('discard');await delay((245+leaving.length*22)/speed())
+  }
  }finally{busy=false;app.inert=false;render();refreshSave()}
 }
 function move(list,from,to){
@@ -438,11 +586,15 @@ function action(command){
  if(a==='new'||a==='challenge'||a==='confirm'){
   if(s&&P.ordinary(s)&&!s.won)progress.streak=0
   s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
+ if(a==='teach'){
+  const l=lesson()
+  if(l)(s.lessons??={})[l.key]=l.index+1
+ }
  if(a==='dismiss')s.dismissed=true
  if(a==='home')home=true
  if(a==='resume'||a==='continue'){home=false;P.unlock(s,'throwback')}
  if(a==='begin'){E.begin(s);sel=[];sound('deal')}
- if(a==='skip'){const tag=s.tags[s.blind];E.skip(s);toast(D.tags[tag].join(' · '));packIndex=-1}
+ if(a==='skip'){if(s.tutorial&&!s.round)return;const tag=s.tags[s.blind];E.skip(s);toast(D.tags[tag].join(' · '));packIndex=-1}
  if(a==='boss')E.rerollBoss(s)
  if(a==='select'){
   if(sel.includes(i))sel=sel.filter(x=>x!==i)
@@ -452,7 +604,7 @@ function action(command){
  if(a==='clear')sel=[]
  if(a==='move')move(s.hand,s.hand.indexOf(sel[0]),s.hand.indexOf(sel[0])+i)
  if(a==='sort')E.sort(s,k)
- if(a==='discard'){E.act(s,sel,true);sel=[];sound('discard')}
+ if(a==='discard'){if(s.dis&&sel.length&&(!s.forced||sel.includes(s.forced)))sweep(sel);E.act(s,sel,true);sel=[];sound('discard')}
  if(a==='cash'){E.cash(s);sound(s.won&&s.phase==='won'?'win':'money')}
  if(a==='endless')E.nextShop(s)
  if(a==='next')E.leaveShop(s)

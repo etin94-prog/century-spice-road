@@ -1,0 +1,117 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as E from '../dist/balatro-engine.mjs'
+import * as S from '../dist/balatro-score.mjs'
+import * as P from '../dist/balatro-progress.mjs'
+import * as D from '../dist/balatro-data.mjs'
+import {poolOrder} from '../dist/balatro-pools.mjs'
+
+const restore=s=>JSON.parse(JSON.stringify(s))
+const name=c=>D.rank(c.r)+D.suits[c.s]
+const hand=s=>E.cards(s,s.hand).map(name).join(' ')
+const ids=(s,names)=>names.split(' ').map(n=>E.cards(s,s.hand).find(c=>name(c)===n).id)
+const joker=(k,extra={})=>({k,t:'joker',n:0,...extra})
+const game=(...ks)=>({...E.start('red','CHECK'),j:ks.map(k=>joker(k)),left:4})
+const card=(r,extra={})=>({id:r,r,s:0,...extra})
+
+test('1.0.1n tutorial recording, first two deals, two discards, shop, Hook and 316 / 630',()=>{
+ let s=E.start('red','',0,P.profile(),0,true)
+ E.skip(s);assert.equal(s.blind,0)
+ E.begin(s)
+ assert.equal(hand(s),'K♠ Q♥ J♠ 9♥ 9♣ 7♦ 5♥ 2♦')
+ E.act(s,ids(s,'J♠ 9♥ 7♦ 5♥ 2♦'),true)
+ assert.equal(hand(s),'K♠ Q♥ J♣ 9♣ 8♦ 7♥ 6♠ 3♠')
+ s=restore(s)
+ E.act(s,ids(s,'7♥ 6♠'),true)
+ assert.equal(hand(s),'K♠ Q♥ J♣ 10♠ 9♣ 8♦ 7♣ 3♠')
+ const first=E.act(s,ids(s,'K♠ Q♥ J♣ 10♠ 9♣'))
+ assert.equal(first.total,316);assert.deepEqual(first.steps.map(x=>x.c),[30,40,50,60,70,79])
+ E.cash(s);assert.equal(s.money,10);assert.equal(s.voucher,'hand')
+ assert.deepEqual(s.goods.map(a=>a.k),['empress','joker'])
+ assert.deepEqual(s.packs.map(a=>a.k),['buffoon','standard'])
+ assert.equal(E.price(s,s.packs[0]),7)
+ E.buy(s,'goods',0);E.buy(s,'packs',0);assert.equal(s.money,0)
+ assert.deepEqual(s.pack.choices.map(a=>a.k),['banana','bean'])
+ E.take(s,0);E.leaveShop(s);const money=s.money;E.skip(s)
+ assert.equal(s.money,money+2);assert.equal(s.boss,'hook')
+ E.begin(s);assert.equal(hand(s),'J♠ J♣ 7♣ 5♣ 4♠ 3♠ 3♥ 2♦')
+ E.useItem(s,0,ids(s,'J♠ 3♥'));s=restore(s)
+ assert.equal(E.act(s,ids(s,'J♠ J♣')).total,630)
+ assert.equal(hand(s),'5♣ 3♠ 3♥ 2♦');assert.equal(s.phase,'cash')
+ E.cash(s);assert.deepEqual(s.tags,['planet','arcana']);assert.equal(s.money,10)
+ E.leaveShop(s);E.skip(s);assert.equal(s.level[5],4);s=restore(s);E.skip(s)
+ assert.equal(hand(s),'A♣ J♠ J♣ J♦ 10♣ 7♠ 5♥ 3♠')
+ assert.deepEqual(s.pack.choices.map(a=>a.k),['hermit','tower','strength','hier','priest'])
+ E.take(s,3,ids(s,'J♦ 3♠'));E.take(s,0);assert.equal(s.money,20)
+ assert.equal(s.boss,'window')
+})
+
+test('pool positions cover all IDs exactly once and match rarity',()=>{
+ for(const [i,pool] of poolOrder.joker.entries())for(const k of pool)assert.equal(D.jokers[k][4]||0,i,k)
+ for(const [k,list] of Object.entries({jokers:poolOrder.joker.flat(),tarot:poolOrder.tarot,spectral:[...poolOrder.spectral.filter(Boolean),'soul','blackhole'],vouchers:poolOrder.voucher,tags:poolOrder.tag,packs:poolOrder.pack}))
+  assert.deepEqual([...list].sort(),Object.keys(D[k]).sort())
+})
+
+// Independent The Soul 1.0.1f reference. Match its unrestricted pool by
+// enabling secret hands and supplying the enhancement required by Glass Joker.
+const shops=[
+ ['AAAAAAA','manacle size boss holo','burglar m2 star face space scholar lovers blue banana heart 9 hermit 5 bull blueprint','c4 pants','emperor hier fool'],
+ ['TUTORIAL','hook down speed boss','sun 11 delay chaos tower lovers hiker queen 6 gold hiker blue odd midas driver','banana astronomer','6♥/gold 10♣ 10♥'],
+ ['ALEEB','window card speed speed','trading rocket empress dagger stencil fist seltzer drunk face foil-smile wee fist popcorn square joker','redcard riff','temper empress soul'],
+ ['1A2B3C4D','head planet uncommon voucher','cola c4 joker c0 chaos redcard glass green square heart empress redcard delay face m1','cardsharp abstract','Q♦ 7♦/lucky 3♥/holo 2♠/foil J♠']
+]
+for(const [seed,blinds,queue,first,second] of shops)test(seed+' independent shop queue, tags, voucher and first two packs',()=>{
+ let s=E.start('red',seed);s.played.fill(1)
+ ;['glass','steel','stone','lucky','gold'].forEach((e,i)=>s.cards[i].e=e)
+ s.phase='cash';s.money=500;E.nextShop(s)
+ assert.equal([s.boss,s.voucher,...s.tags].join(' '),blinds)
+ const offers=[]
+ for(let i=0;i<8;i++){
+  offers.push(...s.goods.map(a=>(a.ed?a.ed+'-':'')+a.k))
+  if(i===3)s=restore(s)
+  E.reroll(s)
+ }
+ assert.equal(offers.slice(0,15).join(' '),queue)
+ for(const expected of [first,second]){
+  E.buy(s,'packs',0)
+  assert.equal(s.pack.choices.map(a=>a.t==='card'?[name(a),a.e,a.ed,a.seal].filter(Boolean).join('/'):a.k).join(' '),expected)
+  E.take(s,-1)
+ }
+})
+
+test('red seal, copied Sock, Chad, Photograph, Triboulet and Glass repeat in source order and break once',()=>{
+ const s=game('blueprint','sock','chad','photo','triboulet'),rolls=[]
+ const r=S.score(s,[card(13,{seal:'red',e:'glass'})],[],k=>{rolls.push(k);return 0})
+ assert.deepEqual(r.steps.filter(x=>x.again).map(x=>x.joker),[undefined,0,1,2,2])
+ assert.equal(r.total,(5+6*10)*8**6)
+ assert.deepEqual(rolls,['glass']);assert.deepEqual(r.broken,[13])
+})
+test('held steel King, Mime, Brainstorm, Baron and seal compound all four passes',()=>{
+ const s=game('mime','brain','baron'),r=S.score(s,[card(2)],[card(13,{e:'steel',seal:'red'})],()=>1)
+ assert.equal(r.total,Math.floor(7*1.5**8))
+ assert.deepEqual(r.steps.filter(x=>x.again).map(x=>x.joker),[undefined,0,1])
+})
+test('a missed lone Parking check does not create extra Mime rolls',()=>{
+ let calls=0
+ S.score(game('parking','mime'),[card(4)],[card(13,{seal:'red'})],()=>{calls++;return .9})
+ assert.equal(calls,1)
+})
+test('Vampire drains a card at most once, copied growth and Midas follow slot order',()=>{
+ const s=game('blueprint','vampire','midas','vampire','ticket'),q=card(12,{e:'bonus'})
+ const r=S.score(s,[q],[],()=>1)
+ assert.deepEqual(s.j.map(j=>j.n),[0,1,0,0,0]);assert.equal(q.e,'gold');assert.equal(s.money,8)
+ assert.equal(r.total,Math.floor(15*1.1*1.1))
+})
+test('Baseball copies react at the uncommon slot with their own source and editions',()=>{
+ const s=game('blueprint','baseball','pants','joker')
+ s.j[0].ed='holo';s.j[2].n=4;s.j[2].ed='poly'
+ const r=S.score(s,[card(2)],[],()=>1)
+ assert.equal(r.total,Math.floor(7*((1+10+4)*1.5**3+4)))
+ assert.deepEqual(r.steps.filter(x=>x.x===1.5).map(x=>x.joker),[0,1,2])
+})
+test('Sixth Sense destroys its glass six before the break roll and awards one spectral',()=>{
+ const s=game('sixth','canio','pareidolia');E.begin(s)
+ const c=E.cards(s,s.hand)[0];Object.assign(c,{r:6,e:'glass'})
+ E.act(s,[c.id]);assert.deepEqual(s.last.broken,[c.id]);assert.equal(s.j[1].n,1)
+ assert.equal(s.streams.glass,undefined);assert.equal(s.items[0].t,'spectral')
+})

@@ -66,10 +66,9 @@ export function play(seed){
  }
  return s
 }
-// Named streams changed the old TABLE2 shop. Keep it as a reproducibility
-// check as well as playing a full winning run on the current distribution.
-if(!process.argv[2])assert.deepEqual(play('TABLE2'),play('TABLE2'))
-const s=play(process.argv[2]||'TABLE9')
+// Preserve both previous seeds as deterministic replays after pool changes.
+if(!process.argv[2])for(const seed of ['TABLE2','TABLE9'])assert.deepEqual(play(seed),play(seed))
+const s=play(process.argv[2]||'RUN31')
 console.log(s.seed,s.phase,s.round,s.ante,s.best,s.j.map(j=>j.k))
 assert.equal(s.phase,'won')
 assert.equal(s.round,24)
