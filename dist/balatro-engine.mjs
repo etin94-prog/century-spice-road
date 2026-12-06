@@ -386,7 +386,9 @@ function playing(s,enhance=true,shop=false){
   if(rand(s,'stdset'+s.ante)>.6)a.e=pick(s,['bonus','mult','wild','glass','steel','stone','gold','lucky'],'Enhancedsta'+s.ante)
   if(rand(s,'stdseal'+s.ante)>.8)a.seal=pick(s,['purple','gold','blue','red'],'stdsealtype'+s.ante)
   const r=rand(s,'standard_edition'+s.ante)
-  if(r>.92)a.ed=r>.988?'poly':r>.96?'holo':'foil'
+  // Standard packs double the normal edition thresholds and exclude Negative.
+  const rate=2**tier(s,'shine')
+  if(r>1-.08*rate)a.ed=r>1-.012*rate?'poly':r>1-.04*rate?'holo':'foil'
   return a
  }
  const a={t:'card',...pick(s,fronts,(shop?'frontsho':'front')+s.ante)}

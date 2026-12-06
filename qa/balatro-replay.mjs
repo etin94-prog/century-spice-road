@@ -115,3 +115,25 @@ test('Sixth Sense destroys its glass six before the break roll and awards one sp
  E.act(s,[c.id]);assert.deepEqual(s.last.broken,[c.id]);assert.equal(s.j[1].n,1)
  assert.equal(s.streams.glass,undefined);assert.equal(s.items[0].t,'spectral')
 })
+
+
+test('Standard packs scale all three edition thresholds without changing fronts, seals or draw count',()=>{
+ const totals=[0,0,0]
+ for(let i=0;i<200;i++){
+  let plain
+  for(let tier=0;tier<3;tier++){
+   const s=E.start('red','ED'+i)
+   s.v=['shine','shine2'].slice(0,tier);s.phase='cash';s.money=100;E.nextShop(s)
+   s.packs=[{t:'pack',k:'standard',big:2}];E.buy(s,'packs',0)
+   const cards=s.pack.choices.map(({ed,...c})=>{
+    if(ed){assert.ok(['foil','holo','poly'].includes(ed));totals[tier]++}
+    return c
+   })
+   const draw=[cards,s.streams.standard_edition1]
+   if(!tier)plain=draw
+   else assert.deepEqual(draw,plain)
+  }
+ }
+ assert.equal(totals[0],81)
+ assert.ok(totals[0]<totals[1]&&totals[1]<totals[2])
+})
