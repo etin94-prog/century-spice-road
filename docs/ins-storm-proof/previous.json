@@ -1,0 +1,3193 @@
+{
+ "seedList": "d0d951157ea411b42e2c5ea03e1372667511720d1c6e944cda924d38e3c92f86",
+ "bundle": "142f075f6ab542693443d9f509b6e5e93af068c21ed62b54fb78bbd533b46f2c",
+ "width": 2,
+ "attempts": [
+  {
+   "seed": 1953311133,
+   "screen": "challengeLost",
+   "inputs": 92,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3803632886,
+   "screen": "challengeLost",
+   "inputs": 96,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 1539048134,
+   "screen": "challengeLost",
+   "inputs": 49,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 4063771018,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 257174719,
+   "screen": "challengeLost",
+   "inputs": 99,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 3428865586,
+   "screen": "challengeLost",
+   "inputs": 164,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2891295652,
+   "screen": "challengeLost",
+   "inputs": 100,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2373787225,
+   "screen": "challengeLost",
+   "inputs": 44,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 2774877324,
+   "screen": "challengeLost",
+   "inputs": 133,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1073473858,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 3379259956,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2502302077,
+   "screen": "challengeLost",
+   "inputs": 58,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 634382762,
+   "screen": "challengeLost",
+   "inputs": 83,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2114492815,
+   "screen": "challengeLost",
+   "inputs": 82,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 348744679,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3650172707,
+   "screen": "challengeLost",
+   "inputs": 109,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2849009730,
+   "screen": "challengeLost",
+   "inputs": 78,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 2792475418,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 293238143,
+   "screen": "challengeLost",
+   "inputs": 72,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 3972613725,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2667437432,
+   "screen": "challengeLost",
+   "inputs": 131,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3000825694,
+   "screen": "challengeLost",
+   "inputs": 70,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2514493876,
+   "screen": "challengeLost",
+   "inputs": 28,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 1818754643,
+   "screen": "challengeLost",
+   "inputs": 116,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1832663135,
+   "screen": "challengeLost",
+   "inputs": 37,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 863714796,
+   "screen": "challengeLost",
+   "inputs": 162,
+   "fights": 8,
+   "zone": 1,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 683415162,
+   "screen": "challengeLost",
+   "inputs": 127,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 3230489191,
+   "screen": "challengeLost",
+   "inputs": 114,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 1354781063,
+   "screen": "challengeLost",
+   "inputs": 131,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 4228243948,
+   "screen": "challengeLost",
+   "inputs": 48,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 4027345577,
+   "screen": "challengeLost",
+   "inputs": 121,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 3141638556,
+   "screen": "challengeLost",
+   "inputs": 44,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 1271337074,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 751407899,
+   "screen": "challengeLost",
+   "inputs": 75,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3828244654,
+   "screen": "challengeLost",
+   "inputs": 40,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 3896504415,
+   "screen": "challengeLost",
+   "inputs": 20,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 2196998912,
+   "screen": "challengeLost",
+   "inputs": 75,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 173690538,
+   "screen": "challengeLost",
+   "inputs": 107,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 885013081,
+   "screen": "challengeLost",
+   "inputs": 108,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 257589840,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 447647680,
+   "screen": "challengeLost",
+   "inputs": 113,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 4023301676,
+   "screen": "challengeLost",
+   "inputs": 67,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 3535989777,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3886400046,
+   "screen": "challengeLost",
+   "inputs": 51,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 230337675,
+   "screen": "challengeLost",
+   "inputs": 80,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2267833625,
+   "screen": "challengeLost",
+   "inputs": 95,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 2722446815,
+   "screen": "challengeLost",
+   "inputs": 51,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 390972063,
+   "screen": "challengeLost",
+   "inputs": 163,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1553039451,
+   "screen": "challengeLost",
+   "inputs": 63,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 2000130177,
+   "screen": "challengeLost",
+   "inputs": 94,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 4012678484,
+   "screen": "challengeLost",
+   "inputs": 38,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 1408476390,
+   "screen": "challengeLost",
+   "inputs": 30,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 97525317,
+   "screen": "challengeLost",
+   "inputs": 112,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 4286179889,
+   "screen": "challengeLost",
+   "inputs": 168,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 2164519304,
+   "screen": "challengeLost",
+   "inputs": 82,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 2625472555,
+   "screen": "challengeLost",
+   "inputs": 24,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 1519198345,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 2683898246,
+   "screen": "challengeLost",
+   "inputs": 118,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 1721918203,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 3391850280,
+   "screen": "challengeLost",
+   "inputs": 81,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3135385046,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3896702564,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 373700037,
+   "screen": "challengeLost",
+   "inputs": 70,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 1598363333,
+   "screen": "challengeLost",
+   "inputs": 86,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1012145901,
+   "screen": "challengeLost",
+   "inputs": 37,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3412116278,
+   "screen": "challengeLost",
+   "inputs": 50,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 4206684722,
+   "screen": "challengeLost",
+   "inputs": 73,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2607082427,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2601798673,
+   "screen": "challengeLost",
+   "inputs": 104,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 239817947,
+   "screen": "challengeLost",
+   "inputs": 67,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 300428344,
+   "screen": "challengeLost",
+   "inputs": 36,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 2396417071,
+   "screen": "challengeLost",
+   "inputs": 70,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 1282987192,
+   "screen": "challengeLost",
+   "inputs": 80,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 1487330292,
+   "screen": "challengeLost",
+   "inputs": 122,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 860538121,
+   "screen": "challengeLost",
+   "inputs": 17,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 71437603,
+   "screen": "challengeLost",
+   "inputs": 45,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 468137978,
+   "screen": "challengeLost",
+   "inputs": 48,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 3234459619,
+   "screen": "challengeLost",
+   "inputs": 92,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 363138846,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1147027190,
+   "screen": "challengeLost",
+   "inputs": 58,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 1817963084,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1712267145,
+   "screen": "challengeLost",
+   "inputs": 41,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 1593333405,
+   "screen": "challengeLost",
+   "inputs": 55,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1944015654,
+   "screen": "challengeLost",
+   "inputs": 111,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 832368334,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 1733518544,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3620889965,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 3036967181,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 44479422,
+   "screen": "challengeLost",
+   "inputs": 65,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 2723421614,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 2640173223,
+   "screen": "challengeLost",
+   "inputs": 62,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 2811793822,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 944805478,
+   "screen": "challengeLost",
+   "inputs": 91,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 3075883301,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 222397522,
+   "screen": "challengeLost",
+   "inputs": 163,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 971755579,
+   "screen": "challengeLost",
+   "inputs": 34,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 4231778545,
+   "screen": "challengeLost",
+   "inputs": 91,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 852467726,
+   "screen": "challengeLost",
+   "inputs": 166,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3909158088,
+   "screen": "challengeLost",
+   "inputs": 42,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 4260868543,
+   "screen": "challengeLost",
+   "inputs": 64,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 2086323943,
+   "screen": "challengeLost",
+   "inputs": 60,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 2400314323,
+   "screen": "challengeLost",
+   "inputs": 44,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2079662598,
+   "screen": "challengeLost",
+   "inputs": 110,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 412989930,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 202232789,
+   "screen": "challengeLost",
+   "inputs": 78,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 4160275135,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 1401114308,
+   "screen": "challengeLost",
+   "inputs": 102,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 953436481,
+   "screen": "challengeLost",
+   "inputs": 48,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2600747691,
+   "screen": "challengeLost",
+   "inputs": 122,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 349088639,
+   "screen": "challengeLost",
+   "inputs": 50,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1883998313,
+   "screen": "challengeLost",
+   "inputs": 96,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 3546183420,
+   "screen": "challengeLost",
+   "inputs": 34,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 4230855105,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 457141409,
+   "screen": "challengeLost",
+   "inputs": 105,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 1765025173,
+   "screen": "challengeLost",
+   "inputs": 69,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 2711027656,
+   "screen": "challengeLost",
+   "inputs": 136,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 739452799,
+   "screen": "challengeLost",
+   "inputs": 69,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 894897905,
+   "screen": "challengeLost",
+   "inputs": 72,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 1026188456,
+   "screen": "challengeLost",
+   "inputs": 83,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 4191385697,
+   "screen": "challengeLost",
+   "inputs": 42,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 3486120547,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 841044761,
+   "screen": "challengeLost",
+   "inputs": 112,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 2872390720,
+   "screen": "challengeLost",
+   "inputs": 66,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 866319611,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 978490078,
+   "screen": "challengeLost",
+   "inputs": 138,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 3893703502,
+   "screen": "challengeLost",
+   "inputs": 92,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 3703073789,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3802505265,
+   "screen": "challengeLost",
+   "inputs": 20,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3067891208,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 3585060419,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 2482043696,
+   "screen": "challengeLost",
+   "inputs": 46,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 3242041470,
+   "screen": "challengeLost",
+   "inputs": 72,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2989402213,
+   "screen": "challengeLost",
+   "inputs": 70,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 1545718677,
+   "screen": "challengeLost",
+   "inputs": 84,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 776792980,
+   "screen": "challengeLost",
+   "inputs": 55,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 3299450931,
+   "screen": "challengeLost",
+   "inputs": 213,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1757934255,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 4112086948,
+   "screen": "challengeLost",
+   "inputs": 58,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 4180649152,
+   "screen": "challengeLost",
+   "inputs": 45,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 2368795065,
+   "screen": "challengeLost",
+   "inputs": 106,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3382529388,
+   "screen": "challengeLost",
+   "inputs": 38,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 3896379455,
+   "screen": "challengeLost",
+   "inputs": 74,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2657612939,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 658835316,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2084288271,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1354315005,
+   "screen": "challengeLost",
+   "inputs": 100,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 955536393,
+   "screen": "challengeLost",
+   "inputs": 58,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 57423072,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 661981925,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 1750156740,
+   "screen": "challengeLost",
+   "inputs": 15,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3022584375,
+   "screen": "challengeLost",
+   "inputs": 93,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 909833571,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1791762096,
+   "screen": "challengeLost",
+   "inputs": 186,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1995135110,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 2906065871,
+   "screen": "challengeLost",
+   "inputs": 83,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 420786851,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 2434579155,
+   "screen": "challengeLost",
+   "inputs": 23,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 3616310001,
+   "screen": "challengeLost",
+   "inputs": 49,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 1748457845,
+   "screen": "challengeLost",
+   "inputs": 272,
+   "fights": 12,
+   "zone": 2,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 3761713409,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 885423495,
+   "screen": "challengeLost",
+   "inputs": 168,
+   "fights": 8,
+   "zone": 1,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 4139099442,
+   "screen": "challengeLost",
+   "inputs": 93,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1374392605,
+   "screen": "challengeLost",
+   "inputs": 43,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 3174491953,
+   "screen": "challengeLost",
+   "inputs": 53,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 3325111545,
+   "screen": "challengeLost",
+   "inputs": 97,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 765249357,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 779540158,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1351271176,
+   "screen": "challengeLost",
+   "inputs": 114,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2548435150,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 2756274014,
+   "screen": "challengeLost",
+   "inputs": 97,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 2271696078,
+   "screen": "challengeLost",
+   "inputs": 43,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 4006469447,
+   "screen": "challengeLost",
+   "inputs": 98,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 3605711383,
+   "screen": "challengeLost",
+   "inputs": 86,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2934457,
+   "screen": "challengeLost",
+   "inputs": 48,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2178015498,
+   "screen": "challengeLost",
+   "inputs": 64,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 4208833349,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 2399633376,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 215837130,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3024257848,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2481041498,
+   "screen": "challengeLost",
+   "inputs": 114,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3506374905,
+   "screen": "challengeLost",
+   "inputs": 94,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 1210216666,
+   "screen": "challengeLost",
+   "inputs": 51,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 1034868711,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 407325036,
+   "screen": "challengeLost",
+   "inputs": 60,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1840637039,
+   "screen": "challengeLost",
+   "inputs": 77,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 3496775448,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 3116263717,
+   "screen": "challengeLost",
+   "inputs": 110,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 170619994,
+   "screen": "challengeLost",
+   "inputs": 63,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 1918948694,
+   "screen": "challengeLost",
+   "inputs": 97,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 1137021483,
+   "screen": "challengeLost",
+   "inputs": 152,
+   "fights": 5,
+   "zone": 1,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 2452640206,
+   "screen": "challengeLost",
+   "inputs": 81,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 4014082343,
+   "screen": "challengeLost",
+   "inputs": 28,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3842892781,
+   "screen": "challengeLost",
+   "inputs": 125,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3773886704,
+   "screen": "challengeLost",
+   "inputs": 64,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 1629357619,
+   "screen": "challengeLost",
+   "inputs": 33,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 3948800086,
+   "screen": "challengeLost",
+   "inputs": 63,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 1503881064,
+   "screen": "challengeLost",
+   "inputs": 48,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 4031899253,
+   "screen": "challengeLost",
+   "inputs": 133,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 614147134,
+   "screen": "challengeLost",
+   "inputs": 128,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 508786791,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 438556356,
+   "screen": "challengeLost",
+   "inputs": 91,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 4197579701,
+   "screen": "challengeLost",
+   "inputs": 151,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1477670072,
+   "screen": "challengeLost",
+   "inputs": 36,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 2458588877,
+   "screen": "challengeLost",
+   "inputs": 103,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 2987218991,
+   "screen": "challengeLost",
+   "inputs": 90,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2808486695,
+   "screen": "challengeLost",
+   "inputs": 98,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3266481970,
+   "screen": "challengeLost",
+   "inputs": 81,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 3165829479,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 1170925822,
+   "screen": "challengeLost",
+   "inputs": 99,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3591124294,
+   "screen": "challengeLost",
+   "inputs": 30,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2643710325,
+   "screen": "challengeLost",
+   "inputs": 55,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 631588379,
+   "screen": "challengeLost",
+   "inputs": 72,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3409529254,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2333191732,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 1783560952,
+   "screen": "challengeLost",
+   "inputs": 143,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2396431011,
+   "screen": "challengeLost",
+   "inputs": 73,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 3894323478,
+   "screen": "challengeLost",
+   "inputs": 116,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 665282342,
+   "screen": "challengeLost",
+   "inputs": 46,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 2741042800,
+   "screen": "challengeLost",
+   "inputs": 93,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 1621575559,
+   "screen": "challengeLost",
+   "inputs": 111,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 2707035886,
+   "screen": "challengeLost",
+   "inputs": 109,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 418774657,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1856303214,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 1585638556,
+   "screen": "challengeLost",
+   "inputs": 38,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 3021072873,
+   "screen": "challengeLost",
+   "inputs": 65,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 426320115,
+   "screen": "challengeLost",
+   "inputs": 51,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 3268933840,
+   "screen": "challengeLost",
+   "inputs": 55,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3516998711,
+   "screen": "challengeLost",
+   "inputs": 41,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 2608767416,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 3392061621,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 86662473,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1607976091,
+   "screen": "challengeLost",
+   "inputs": 91,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2635139490,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 4032790769,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 4015755368,
+   "screen": "challengeLost",
+   "inputs": 33,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 2613561976,
+   "screen": "challengeLost",
+   "inputs": 111,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 2602099314,
+   "screen": "challengeLost",
+   "inputs": 124,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 3147348805,
+   "screen": "challengeLost",
+   "inputs": 80,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3409970495,
+   "screen": "challengeLost",
+   "inputs": 61,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 3590201481,
+   "screen": "challengeLost",
+   "inputs": 84,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 2741612711,
+   "screen": "challengeLost",
+   "inputs": 130,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 239543995,
+   "screen": "challengeLost",
+   "inputs": 92,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 651753195,
+   "screen": "challengeLost",
+   "inputs": 95,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2393824552,
+   "screen": "challengeLost",
+   "inputs": 43,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 2347269233,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2571176510,
+   "screen": "challengeLost",
+   "inputs": 148,
+   "fights": 8,
+   "zone": 1,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2869935095,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 4035116023,
+   "screen": "challengeLost",
+   "inputs": 44,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 3370579712,
+   "screen": "challengeLost",
+   "inputs": 149,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3508124194,
+   "screen": "challengeLost",
+   "inputs": 123,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3336743095,
+   "screen": "challengeLost",
+   "inputs": 93,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 91167101,
+   "screen": "challengeLost",
+   "inputs": 84,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2814098709,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 1367486323,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 3918734688,
+   "screen": "challengeLost",
+   "inputs": 90,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1408976196,
+   "screen": "challengeLost",
+   "inputs": 66,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 1871712919,
+   "screen": "challengeLost",
+   "inputs": 109,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1538321729,
+   "screen": "challengeLost",
+   "inputs": 97,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1025640217,
+   "screen": "challengeLost",
+   "inputs": 74,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 197499023,
+   "screen": "challengeLost",
+   "inputs": 32,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 21214048,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 57763829,
+   "screen": "challengeLost",
+   "inputs": 96,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 1344283020,
+   "screen": "challengeLost",
+   "inputs": 130,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2818014687,
+   "screen": "challengeLost",
+   "inputs": 29,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 130110080,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "bees",
+   "phase": 1
+  },
+  {
+   "seed": 1883406678,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 270835034,
+   "screen": "challengeLost",
+   "inputs": 82,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2936991634,
+   "screen": "challengeLost",
+   "inputs": 39,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 1885955941,
+   "screen": "challengeLost",
+   "inputs": 41,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 1470439608,
+   "screen": "challengeLost",
+   "inputs": 75,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 2345451821,
+   "screen": "challengeLost",
+   "inputs": 72,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1270570148,
+   "screen": "challengeLost",
+   "inputs": 44,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3623058473,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3680216455,
+   "screen": "challengeLost",
+   "inputs": 47,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 228752771,
+   "screen": "challengeLost",
+   "inputs": 108,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2849290401,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 1455222401,
+   "screen": "challengeLost",
+   "inputs": 123,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 644287089,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 2068279660,
+   "screen": "challengeLost",
+   "inputs": 110,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2110592497,
+   "screen": "challengeLost",
+   "inputs": 39,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 1325569034,
+   "screen": "challengeLost",
+   "inputs": 36,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 643235506,
+   "screen": "challengeLost",
+   "inputs": 112,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "flock",
+   "phase": 1
+  },
+  {
+   "seed": 2418361976,
+   "screen": "challengeLost",
+   "inputs": 51,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 1448987998,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3129198033,
+   "screen": "challengeLost",
+   "inputs": 80,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3208283048,
+   "screen": "challengeLost",
+   "inputs": 88,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3786971536,
+   "screen": "challengeLost",
+   "inputs": 74,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "bulls",
+   "phase": 1
+  },
+  {
+   "seed": 3437807810,
+   "screen": "challengeLost",
+   "inputs": 58,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 81705658,
+   "screen": "challengeLost",
+   "inputs": 47,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2188208138,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 930842826,
+   "screen": "challengeLost",
+   "inputs": 34,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3245146131,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 2723790267,
+   "screen": "challengeLost",
+   "inputs": 73,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 1090427155,
+   "screen": "challengeLost",
+   "inputs": 70,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 244304917,
+   "screen": "challengeLost",
+   "inputs": 89,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3201934124,
+   "screen": "challengeLost",
+   "inputs": 55,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 1499906937,
+   "screen": "challengeLost",
+   "inputs": 79,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3254261773,
+   "screen": "challengeLost",
+   "inputs": 83,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 314210740,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 764995973,
+   "screen": "challengeLost",
+   "inputs": 93,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 3684708614,
+   "screen": "challengeLost",
+   "inputs": 80,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2955507889,
+   "screen": "challengeLost",
+   "inputs": 125,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 4188640372,
+   "screen": "challengeLost",
+   "inputs": 45,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "skinks",
+   "phase": 1
+  },
+  {
+   "seed": 2480859892,
+   "screen": "challengeLost",
+   "inputs": 129,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1494461448,
+   "screen": "challengeLost",
+   "inputs": 52,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 258671286,
+   "screen": "challengeLost",
+   "inputs": 164,
+   "fights": 6,
+   "zone": 1,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 794687883,
+   "screen": "challengeLost",
+   "inputs": 41,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 2291894437,
+   "screen": "challengeLost",
+   "inputs": 75,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 873812776,
+   "screen": "challengeLost",
+   "inputs": 71,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dive",
+   "phase": 1
+  },
+  {
+   "seed": 1819493689,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2863739301,
+   "screen": "challengeLost",
+   "inputs": 90,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 297901971,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 157363656,
+   "screen": "challengeLost",
+   "inputs": 87,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 1948344349,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 1461648396,
+   "screen": "challengeLost",
+   "inputs": 17,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 2570811166,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 2272573887,
+   "screen": "challengeLost",
+   "inputs": 54,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "nest",
+   "phase": 1
+  },
+  {
+   "seed": 3346972980,
+   "screen": "challengeLost",
+   "inputs": 65,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2531239271,
+   "screen": "challengeLost",
+   "inputs": 97,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 1591873009,
+   "screen": "challengeLost",
+   "inputs": 29,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1740655952,
+   "screen": "challengeLost",
+   "inputs": 92,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 3426034783,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 185329573,
+   "screen": "challengeLost",
+   "inputs": 67,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 3557033842,
+   "screen": "challengeLost",
+   "inputs": 45,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 1776716403,
+   "screen": "challengeLost",
+   "inputs": 159,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 1127416147,
+   "screen": "challengeLost",
+   "inputs": 76,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 351241080,
+   "screen": "challengeLost",
+   "inputs": 63,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "elk",
+   "phase": 1
+  },
+  {
+   "seed": 2048325680,
+   "screen": "challengeLost",
+   "inputs": 69,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 1123605250,
+   "screen": "challengeLost",
+   "inputs": 56,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2890550607,
+   "screen": "challengeLost",
+   "inputs": 96,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 3467343614,
+   "screen": "challengeLost",
+   "inputs": 34,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 3931931854,
+   "screen": "challengeLost",
+   "inputs": 189,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 1717080370,
+   "screen": "challengeLost",
+   "inputs": 94,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "wolves",
+   "phase": 1
+  },
+  {
+   "seed": 1938942550,
+   "screen": "challengeLost",
+   "inputs": 36,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "reptiles",
+   "phase": 1
+  },
+  {
+   "seed": 3077329442,
+   "screen": "challengeLost",
+   "inputs": 83,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 1
+  },
+  {
+   "seed": 1963256465,
+   "screen": "challengeLost",
+   "inputs": 77,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "ants",
+   "phase": 1
+  },
+  {
+   "seed": 3107562971,
+   "screen": "challengeLost",
+   "inputs": 112,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 2530384666,
+   "screen": "challengeLost",
+   "inputs": 114,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2648051600,
+   "screen": "challengeLost",
+   "inputs": 101,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 3809809419,
+   "screen": "challengeLost",
+   "inputs": 96,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 1
+  },
+  {
+   "seed": 2303780946,
+   "screen": "challengeLost",
+   "inputs": 68,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "coyotes",
+   "phase": 1
+  },
+  {
+   "seed": 3713092967,
+   "screen": "challengeLost",
+   "inputs": 145,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "moose",
+   "phase": 1
+  },
+  {
+   "seed": 572697542,
+   "screen": "challengeLost",
+   "inputs": 20,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "vulture",
+   "phase": 1
+  },
+  {
+   "seed": 2199707588,
+   "screen": "challengeLost",
+   "inputs": 57,
+   "fights": 2,
+   "zone": 0,
+   "enemy": "prong",
+   "phase": 1
+  },
+  {
+   "seed": 3730958497,
+   "screen": "challengeLost",
+   "inputs": 109,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 3593775876,
+   "screen": "challengeLost",
+   "inputs": 17,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "turtles",
+   "phase": 1
+  },
+  {
+   "seed": 1314606188,
+   "screen": "challengeLost",
+   "inputs": 146,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 2771448366,
+   "screen": "challengeLost",
+   "inputs": 103,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 1
+  },
+  {
+   "seed": 995541421,
+   "screen": "challengeLost",
+   "inputs": 126,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "trapper",
+   "phase": 2
+  },
+  {
+   "seed": 778407098,
+   "screen": "challengeLost",
+   "inputs": 37,
+   "fights": 1,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 2184897749,
+   "screen": "challengeLost",
+   "inputs": 85,
+   "fights": 3,
+   "zone": 0,
+   "enemy": "dire",
+   "phase": 1
+  },
+  {
+   "seed": 1449778873,
+   "screen": "challengeLost",
+   "inputs": 112,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "miner",
+   "phase": 2
+  },
+  {
+   "seed": 2490126001,
+   "screen": "challengeLost",
+   "inputs": 99,
+   "fights": 4,
+   "zone": 0,
+   "enemy": "angler",
+   "phase": 2
+  },
+  {
+   "seed": 898608454,
+   "screen": "challengeWon",
+   "inputs": 275,
+   "fights": 13,
+   "zone": 3,
+   "enemy": "royal",
+   "phase": 3
+  }
+ ]
+}

@@ -29,12 +29,13 @@ function migrate(owner,key){
  // guest play available when signed out.
  if(owner&&!get(key)&&get(guest)){put(key,get(guest));localStorage.removeItem(guest)}
 }
-export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}={}){
- const owner=wallet?.name||'',key=prefix+owner,backup='__balatro-backup:'+owner
+export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),game=null}={}){
+ const owner=wallet?.name||'',root=game?.id||'balatro',slot=game?.record||record
+ const key=(game?'__'+slot+':':prefix)+owner,backup='__'+root+'-backup:'+owner
  let status=file?'이 파일을 연 기기에 저장':owner?'서버 확인 중':'게스트 · 이 기기에 저장'
  let current=null,conflict=null,active=true,running,again=false,timer,started=false
  let verified=false
- const resetKey='__balatro-reset:'+owner
+ const resetKey='__'+root+'-reset:'+owner
  const valid=()=>active&&(wallet?.name||'')===owner
  const announce=message=>{status=message;if(started&&valid())notify()}
  const failed=()=>announce('저장 실패 · 기기 저장 공간을 확인하세요')
@@ -42,7 +43,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
  const write=value=>{put(key,value);current=value}
  try{
   if(file)current={data:legacy(k=>get(old+k))}
-  else {migrate(owner,key);current=get(key)}
+  else {if(game)game.migrate(owner,key,fresh);else migrate(owner,key);current=get(key)}
  }catch{failed()}
  function latest(){
   const value=get(key)
@@ -51,7 +52,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
   return valid()
  }
  // Retain the previous single-slot backup when another device writes again.
- const historyKey='__balatro-history:'+owner
+ const historyKey='__'+root+'-history:'+owner
  function backups(){
   if(file)return []
   const entries=[get(backup),...(get(historyKey)||[])]
@@ -68,20 +69,21 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
  async function reconcile(){
   if(!valid()||!latest())return
   if(!navigator.onLine)throw Error('offline')
-  const remote=await wallet.loadRecord(record),base=remote?.rev??null
+  const remote=await wallet.loadRecord(slot),base=remote?.rev??null
   if(!valid())return
   if(!remote){
-   const oldCloud=(await wallet.loadRecord('sync-bt-balatro'))?.keys
-   const data=legacy(k=>parse(oldCloud?.[old+k]?.v))
+   const oldCloud=(await wallet.loadRecord(game?.legacyRecord||'sync-bt-balatro'))?.keys
+   const data=game?game.legacy(oldCloud):legacy(k=>parse(oldCloud?.[old+k]?.v))
    if(data&&valid()){
     // Promote the older server format once, then compare both branches normally.
-    await wallet.compareRecord(record,owner,null,payload(fresh(data)))
+    const imported=payload(fresh(data))
+    await wallet.compareRecord(slot,owner,null,imported)
     again=true
     return
    }
   }
   if(!valid()||!latest())return
-  if(remote&&(!remote.rev||!remote.data||typeof remote.data!=='object'))throw Error('invalid save')
+  if(remote&&(!remote.rev||!remote.data||typeof remote.data!=='object'||game&&!game.valid(remote.data)))throw Error('invalid save')
   conflict=null
   if(remote&&(!current||same(current.data,remote.data)||(!dirty(current)&&base!==current.base))){
    const different=!same(current?.data,remote.data)
@@ -105,7 +107,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
    return
   }
   write({...current,sending:outgoing.rev})
-  const ok=await wallet.compareRecord(record,owner,base,outgoing)
+  const ok=await wallet.compareRecord(slot,owner,base,outgoing)
   if(!valid()||!latest())return
   if(!ok){
    // Re-read after a competing commit. Avoid a tight retry loop on a
@@ -164,7 +166,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload()}
   wallet?.onChange(()=>{if(!valid())changed()})
   addEventListener('storage',e=>{if(active&&(e.key===key||!e.key))latest()})
   addEventListener('online',wake)
-  addEventListener('pageshow',e=>{if(e.persisted)wake()})
+  addEventListener('pageshow',e=>{if(e.persisted){if(!valid())changed();else wake()}})
   addEventListener('pagehide',sync)
   document.addEventListener('visibilitychange',()=>document.hidden?sync():wake())
  }

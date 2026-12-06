@@ -1,0 +1,3 @@
+# Preserve the tested standalone bundle and reproducible random sample.
+inscryption-local.html -text
+qa/ins-fixed-sample.json text eol=lf
