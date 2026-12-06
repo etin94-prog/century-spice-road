@@ -260,3 +260,14 @@ test('To Do List consumes one roll per active copy at settlement, none on shop e
  const resumed=restore(s);E.cash(resumed)
  assert.deepEqual(resumed.j.map(j=>j.todo),expected)
 })
+
+test('Inactive food Jokers do not decay or consume extinction rolls, rental still applies',()=>{
+ const s=game('popcorn','banana','cav','popcorn')
+ for(const j of s.j.slice(0,3))j.expired=true
+ Object.assign(s.j[0],{rental:true,n:16});s.j[3].life=1
+ E.begin(s);s.score=300;E.act(s,[s.hand[0]])
+ assert.equal(s.money,1)
+ assert.equal(s.j[0].n,16)
+ assert.equal(s.j[3].n,4);assert.ok(s.j[3].expired)
+ assert.equal(s.streams.gros_michel,undefined);assert.equal(s.streams.cavendish,undefined)
+})

@@ -288,7 +288,9 @@ function settle(s,rescued=false){
    if(j.k==='fire'&&boss)j.n=0
    if(j.k==='rocket'){if(boss)j.n+=2;pay(1+j.n)}
   }
+  const active=i!==s.off&&!j.expired
   if(j.life&&!--j.life)j.expired=true
+  if(!active)return true
   if(j.k==='banana'&&rand(s,'gros_michel')<odds(s)/6){s.banana=true;return false}
   return !(j.k==='popcorn'&&(j.n+=4)>=20||j.k==='cav'&&rand(s,'cavendish')<odds(s)*.001)
  }))
