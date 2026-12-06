@@ -14,7 +14,11 @@ const CepterEditionFigures={
     'dragonzombie','drainroper','dryad','dullahan','dwarf','efreet','eidolon',
     'executor','fanatic','fighter','firegiant','flamelord','flameweevil','gascloud',
     'generalguan','ghost','giantcrawler','gianteel','giantslug','giantsnake','giantspider',
-    'gladiator','gnome','goblin','golem'
+    'gladiator','gnome','goblin','golem','greenmold','gremlin','harpy',
+    'hellhound','hobgoblin','holyllama','homunculus','hoodlum','hurricane','hydra',
+    'jadeidol','juggernaut','kobold','kraken','kungfumonk','larvae','lavaworm',
+    'leprechaun','leveler','lilith','lionsmane','lizardman','mage','manes',
+    'manticore','marfolk','medusa','megalodon','merfolk','mermecoleo'
   ]),
   ps2:new Set([]),dc:new Set([]),ps1:new Set([]),'3ds':new Set([]),
   saga:new Set([]),revolt:new Set([]),begins:new Set([])
