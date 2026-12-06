@@ -1,5 +1,5 @@
-import {hands,jokers,rank,suits} from './balatro-data.mjs?v=ed-1'
-import {rules} from './balatro-progress.mjs?v=ed-1'
+import {hands,jokers,rank,suits} from './balatro-data.mjs?v=p3-1'
+import {rules} from './balatro-progress.mjs?v=p3-1'
 export const active=s=>s.blind===2&&!s.disabled&&!has(s,'chicot')?s.boss:'',has=(s,k)=>s.j.some((j,i)=>j.k===k&&!j.expired&&i!==s.off)
 export const slots=s=>s.challenge===20?0:(s.typecast?0:rules(s).slots??5)+(s.deck==='black')-(s.deck==='painted')+s.j.filter(j=>j.ed==='negative').length+Number(s.v.includes('blank2'))
 export const face=c=>c.e!=='stone'&&c.r>=11&&c.r<=13
@@ -97,6 +97,8 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const bank=s.money
  if(b&&(h.blocked||b==='flint'||arm||ox||scoring.some(c=>dead(s,c))))s.money+=8*count('matador')
  s.seen.push(i);s.played[i]++
+ // Loyalty Card counts every played hand since it arrived, debuffed or blocked included (G.GAME.hands_played).
+ for(const j of s.j)if(j.k==='loyal')j.n++
  if(h.blocked)return {name,i,steps,broken,total:0,reason:'보스 조건 위반'}
  // Blind penalties precede "before" Jokers. Walk physical slots once:
  // copies can create cards and roll Space, but never grow their target twice.
@@ -116,7 +118,6 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(j.k==='square'&&cards.length===4)j.n+=4
   if(j.k==='runner'&&flags[3])j.n+=15
   if(j.k==='pants'&&flags[2])j.n+=2
-  if(j.k==='loyal')j.n++
  }
  let [c,m]=base(s,i)
  if(b==='flint'){c=Math.max(0,Math.round(c/2));m=Math.max(1,Math.round(m/2))}
@@ -191,7 +192,7 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
     if(k==='fist'&&card===lowest)add('치켜든 주먹',0,value(card)*2,1,0,card.id,idx)
     if(k==='parking'&&isFace(card)&&chance('parking',.5))add('지정 주차',0,0,1,1,card.id,idx)
     if(k==='baron'&&card.e!=='stone'&&card.r===13)add('남작',0,0,1.5,0,card.id,idx)
-    if(k==='queen'&&card.e!=='stone'&&card.r===12)add('활짝 핀 조커',0,13,1,0,card.id,idx)
+    if(k==='queen'&&card.e!=='stone'&&card.r===12)add('달 쏘기',0,13,1,0,card.id,idx)
    }
   }
  }
