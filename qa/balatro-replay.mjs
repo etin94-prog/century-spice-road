@@ -370,3 +370,27 @@ test('Blocked Psychic submissions count as played without scoring or triggering 
  assert.equal(result.total,0);assert.equal(s.played[0],1);assert.deepEqual(s.seen,[0])
  assert.equal(s.j[0].n,0);assert.equal(s.cards.length,52);assert.equal(s.items.length,0)
 })
+
+test('Idol, Mail, Castle and Ancient use Ante streams, creation order and no empty-pool rolls',()=>{
+ let s=game()
+ const ref={seed:s.seed,streams:{}}
+ const pick=(key,list)=>list[Math.floor(E.rand(ref,key)*list.length)]
+ const check=(ante,old)=>{
+  const deck=s.cards.filter(c=>c.e!=='stone').sort((a,b)=>a.id-b.id)
+  const idol=pick('idol'+ante,deck)
+  assert.deepEqual(s.idol,{r:idol.r,s:idol.s})
+  assert.equal(s.mail,pick('mail'+ante,deck).r)
+  assert.equal(s.castle,pick('cas'+ante,deck).s)
+  assert.equal(s.ancient,pick('anc'+ante,[0,1,2,3].filter(i=>i!==old)))
+ }
+ check(1)
+ let old=s.ancient
+ s.cards.reverse();s.cards[2].e='stone';s.phase='cash';E.nextShop(s);check(1,old)
+ old=s.ancient;s=restore(s);s.blind=2;s.phase='cash';E.nextShop(s);check(2,old)
+ for(const c of s.cards)c.e='stone'
+ s.blind=2;s.phase='cash';E.nextShop(s)
+ assert.deepEqual([s.idol,s.mail,s.castle],[{r:14,s:0},14,0])
+ for(const key of ['idol3','mail3','cas3'])assert.equal(s.streams[key],undefined)
+ const legacy=game();legacy.streams={idol:.2};legacy.phase='cash';E.nextShop(legacy)
+ assert.notEqual(legacy.streams.idol,.2);assert.equal(legacy.streams.idol1,undefined)
+})

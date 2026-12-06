@@ -90,10 +90,16 @@ export function start(deck='red',seed='',stake=0,profile=null,challenge=0,tutori
  s.initialSize=s.cards.length;targets(s);ante(s);inspectRun(s,size(s));return s
 }
 function targets(s){
- const c=pick(s,s.cards.filter(a=>a.e!=='stone'),'idol')||{r:14,s:0}
- s.idol={r:c.r,s:c.s};const ranked=s.cards.filter(a=>a.e!=='stone');s.mail=pick(s,ranked,'mail')?.r||14;s.castle=pick(s,ranked,'castle')?.s||0
- s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),'ancient')
-
+ // Older saves have already advanced the shared keys. Keep those positions.
+ const legacy=!s.streams||Object.hasOwn(s.streams,'idol')
+ const key=(name,old=name)=>legacy?old:name+s.ante
+ const ranked=s.cards.filter(a=>a.e!=='stone').sort((a,b)=>a.id-b.id)
+ const fromDeck=name=>ranked.length?pick(s,ranked,name):null
+ const c=fromDeck(key('idol'))||{r:14,s:0}
+ s.idol={r:c.r,s:c.s}
+ s.mail=fromDeck(key('mail'))?.r??14
+ s.castle=fromDeck(key('cas','castle'))?.s??0
+ s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),key('anc','ancient'))
 }
 // Lua pairs(G.GAME.hands) order, including secret hands only once visible.
 function todoHand(s,old){
