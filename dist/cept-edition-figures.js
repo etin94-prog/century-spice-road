@@ -41,6 +41,11 @@ const CepterEditionFigures={
     'drool','dryad','efreet','elf','executor','fanatic','fate',
     'fay','fighter','firebeak','firegiant','flameacolyte','flamegoetia','flamelord',
     'gargoyle','garuda','gelatinouswall','giantamoeba','giantbat','gianteel','giantnautilus',
-    'giantspider','gigantherium','gladiator','gnome','goblin','goldentotem'
+    'giantspider','gigantherium','gladiator','gnome','goblin','goldentotem','golem',
+    'gooba','goobaqueen','greatfossil','greattusker','greenmold','gremlin','griffon',
+    'grimalkin','harpy','healer','hellhound','holyllama','hornedchameleon','hornet',
+    'humbaba','hurricane','hydra','jackalope','jadeidol','juggernaut','kelpie',
+    'kingtortoise','kingvaran','knight','kobold','kraken','kudzufolk','landurchin',
+    'larvae'
   ])
 };
