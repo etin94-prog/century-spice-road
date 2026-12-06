@@ -4,7 +4,7 @@ const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const E=require('../dist/cloverpit-engine')
 ;(async()=>{
-  const browser=await chromium.launch({channel:process.env.CLOVER_BROWSER||'chrome'})
+  const browser=await chromium.launch({channel:process.env.CLOVER_BROWSER||'chrome',args:['--enable-unsafe-swiftshader']})
   try{
     const p=await browser.newPage({viewport:{width:390,height:844}})
     p.setDefaultTimeout(45000)
@@ -28,7 +28,15 @@ const E=require('../dist/cloverpit-engine')
       await load(s);await click('open','drawer');await click('key');await click('open','door')
       await p.waitForFunction(()=>document.querySelector('dialog img')?.naturalWidth>0)
       await click('exit');assert.equal((await state()).end,white?'dawn':'loop')
-      await click('scene');await p.waitForSelector('.liftButton')
+      await click('bridge')
+      await p.waitForSelector('.cell3d canvas')
+      if(white){
+        if(process.env.CLOVER_SHOTS)await p.screenshot({path:path.join(process.env.CLOVER_SHOTS,'pit-bridge.png')})
+        await p.keyboard.down('KeyW')
+        await p.waitForSelector('.interact:enabled',{timeout:30000})
+        await p.keyboard.up('KeyW');await p.keyboard.press('KeyE')
+      }else await p.click('[data-room=lift]')
+      await p.waitForSelector('.liftButton')
       await click('scene');await p.reload();await p.waitForSelector('.sequence.last')
       if(white){await p.waitForSelector('.credits');assert.equal((await state()).meta.wall,1)}
     }
