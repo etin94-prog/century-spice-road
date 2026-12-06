@@ -58,6 +58,7 @@ const CepterEditionFigures={
     'steamgear','stormgiant','succubus','swampspawn','taotieh','terraacolyte','terragoetia',
     'tetramorph','thief','tigerbeetle','trampleweed','triton','trojanhorse','troll',
     'tyrannosaurus','undine','valkyria','valkyrie','vampire','vodyanoi','wallofice',
-    'wallofstone','wendigo','wereboar','willothewisp','witch','wizard','wolf'
+    'wallofstone','wendigo','wereboar','willothewisp','witch','wizard','wolf',
+    'wonderwall','woodfolk','wraith','wyvern','yowie','zombie'
   ])
 };
