@@ -364,3 +364,6 @@ body #walletDialog [hidden]{display:none!important}
 .trays .tray .strip{container-type:inline-size;flex:1 1 auto;min-width:0;width:100%;gap:0!important}
 .trays .tray .strip>.tile+.tile{margin-left:min(var(--g,6px),calc((100cqw - var(--n)*var(--cw)) / (var(--n) - 1)))}
 .trays .tray .strip>.tile:hover,.trays .tray .strip>.tile:focus-visible{z-index:3}
+/* Result screens keep their buttons near the bottom; show unlock notices above them. */
+body.ended #toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
+.receipt .gains{margin:.4em 0;padding:.5em .7em;background:var(--dark);border-radius:6px;color:var(--gold)}.receipt .gains summary{cursor:pointer;font-weight:800;min-height:32px;display:flex;align-items:center}.receipt .gains ul{text-align:left;margin:.3em 0 0;padding-left:1.2em;max-height:30vh;overflow:auto;color:#fff;font-size:.9em}
