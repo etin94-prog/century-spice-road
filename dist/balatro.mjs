@@ -278,7 +278,7 @@ function coaching(){
  btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
 }
 function tray(){
- return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
