@@ -69,7 +69,8 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
  async function reconcile(){
   if(!valid()||!latest())return
   if(!navigator.onLine)throw Error('offline')
-  const remote=await wallet.loadRecord(slot),base=remote?.rev??null
+  const wire=await wallet.loadRecord(slot)
+  const remote=wire&&game?.decode?await game.decode(wire):wire,base=remote?.rev??null
   if(!valid())return
   if(!remote){
    const oldCloud=(await wallet.loadRecord(game?.legacyRecord||'sync-bt-balatro'))?.keys
@@ -77,7 +78,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
    if(data&&valid()){
     // Promote the older server format once, then compare both branches normally.
     const imported=payload(fresh(data))
-    await wallet.compareRecord(slot,owner,null,imported)
+    await wallet.compareRecord(slot,owner,null,game?.encode?await game.encode(imported):imported)
     again=true
     return
    }
@@ -102,12 +103,15 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
   if(!dirty(current)){verified=true;announce('서버 저장 완료');return}
   announce('기기에 저장됨 · 서버 저장 중')
   const outgoing=payload(current)
-  if(JSON.stringify(outgoing).length>200000){
+  const encoded=game?.encode?await game.encode(outgoing):outgoing
+  if(!valid()||!latest())return
+  if(current.rev!==outgoing.rev){again=true;return}
+  if(JSON.stringify(encoded).length>200000){
    announce('서버 용량 초과 · 이 기기에만 저장됨')
    return
   }
   write({...current,sending:outgoing.rev})
-  const ok=await wallet.compareRecord(slot,owner,base,outgoing)
+  const ok=await wallet.compareRecord(slot,owner,base,encoded)
   if(!valid()||!latest())return
   if(!ok){
    // Re-read after a competing commit. Avoid a tight retry loop on a
@@ -172,7 +176,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
  }
  return {
   reset,get resetBackup(){try{return get(resetKey)}catch{return null}},
-  get checked(){return !owner||verified&&!conflict},
+  get pending(){return !!owner&&dirty(current)},get checked(){return !owner||verified&&!conflict},
   get backups(){try{return backups()}catch{return []}},
   owner,file,get status(){return status},get data(){return current?.data||{}},
   get conflict(){return conflict},get backup(){try{return !file&&get(backup)}catch{return null}},
