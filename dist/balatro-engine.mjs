@@ -170,15 +170,16 @@ function generate(s,t,source){
  if(s.items.length<capacity(s))give(s,consumable(s,t,[],source))
 }
 function toss(s,ids){
- const discarded=cards(s,ids)
+ // Rank, suit and face triggers ignore disabled cards. Quantity effects count the whole discard.
+ const discarded=cards(s,ids).filter(c=>!dead(s,c))
  s.money+=5*copies(s,'mail')*discarded.filter(c=>c.r===s.mail&&c.e!=='stone').length
- if(discarded.filter(c=>picture(s,c)&&!dead(s,c)).length>=3)s.money+=5*copies(s,'faceless')
+ if(discarded.filter(c=>picture(s,c)).length>=3)s.money+=5*copies(s,'faceless')
  for(const j of live(s)){
   if(j.k==='castle')j.n+=3*discarded.filter(c=>matches(s,c,s.castle)).length
   if(j.k==='road')j.n+=discarded.filter(c=>c.r===11&&c.e!=='stone').length
   if(j.k==='yorick')j.n+=ids.length
  }
- for(const c of cards(s,ids))if(c.seal==='purple'&&!dead(s,c))generate(s,'tarot','8ba')
+ for(const c of discarded)if(c.seal==='purple')generate(s,'tarot','8ba')
  s.hand=s.hand.filter(id=>!ids.includes(id));s.discards+=ids.length
  // Every discard, including The Hook's, costs Green Joker 1 Mult.
  for(const j of live(s))if(j.k==='green')j.n=Math.max(0,j.n-1)

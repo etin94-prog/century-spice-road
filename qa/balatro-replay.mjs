@@ -182,3 +182,14 @@ test('spectral creation uses separate destruction, rank/suit and enhancement str
   for(const stream of [key,'random_destroy','spe_card'])assert.equal(s.streams[stream],expected.streams[stream])
  }
 })
+
+test('Plant suppresses discarded face, suit and rank effects, but Yorick counts every discard',()=>{
+ for(const disabled of [false,true]){
+  const s=game('blueprint','mail','faceless','castle','road','yorick')
+  E.begin(s);Object.assign(s,{blind:2,boss:'plant',disabled,mail:11,castle:2,money:0})
+  const selected=s.hand.slice(0,3)
+  for(const c of E.cards(s,selected))Object.assign(c,{r:11,s:2,seal:'purple'})
+  E.act(s,selected,true)
+  assert.deepEqual([s.money,...s.j.slice(3).map(j=>j.n),s.items.length],disabled?[35,9,3,3,2]:[0,0,0,3,0])
+ }
+})
