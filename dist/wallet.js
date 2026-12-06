@@ -471,10 +471,3 @@ const Wallet=(()=>{
   const ready=sync();
   return {get chips(){return state.chips;},get name(){return state.name;},loadRecord,loadRecords,saveRecord,compareRecord,set,refill,open,onChange:f=>listeners.add(f),get held(){return holding();},heldBy:own=>holding(own),sync,ready,register,login,logout,START,REFILL,LOW};
 })();
-// The common settings gear (로그인 · 로그아웃 · 이 게임 기록 초기화) for every page with an ID.
-if(typeof document!=='undefined'&&!document.querySelector('script[data-account-settings-loader]')){
-  const s=document.createElement('script');
-  s.src=new URL('account-settings.js?v=1',document.currentScript?.src||location.href).href;
-  s.dataset.accountSettingsLoader='';
-  document.head.appendChild(s);
-}

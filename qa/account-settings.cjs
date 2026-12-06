@@ -1,4 +1,4 @@
-// The common settings gear: guest sees 로그인 / 새 아이디 만들기, a signed-in player sees
+// The account settings gear in 로그 화투: guest sees 로그인 / 새 아이디 만들기, a signed-in player sees
 // 로그아웃 and a reset of the open game's records. The account server is faked in the page
 // (wallet.js is served with in-memory record functions), so no Firebase is needed:
 //   node qa/serve.cjs &   (or any static server on dist/)
@@ -44,41 +44,13 @@ async function until(p,fn,arg,ms=15000){const end=Date.now()+ms;while(Date.now()
   const browser=await chromium.launch({channel:process.env.QA_CHANNEL||'chrome'});
   try{
     // Guest: login buttons, no logout, no reset.
-    let p=await open(browser,'index.html',{signed:false});
+    let p=await open(browser,'roguehanafuda.html',{signed:false});
     await p.click('#acctGear,[data-account-settings] >> nth=0');
     assert.ok(await shown(p,'acctLogin'));assert.ok(await shown(p,'acctJoin'));
     assert.ok(!await shown(p,'acctLogout'));assert.ok(!await shown(p,'acctReset'));
     await p.click('#acctLogin');
     assert.equal(await p.evaluate(()=>document.getElementById('walletDialog')?.open&&document.getElementById('walletDialog').dataset.mode),'login');
     console.log('guest: login and new-ID buttons, login opens the sign-in form');
-    await p.context().close();
-
-    // Signed in on the hub: logout, no game section.
-    p=await open(browser,'index.html');
-    await p.click('#acctGear,[data-account-settings] >> nth=0');
-    assert.ok(await shown(p,'acctLogout'));assert.ok(!await shown(p,'acctLogin'));assert.ok(!await shown(p,'acctGame'));
-    console.log('hub signed in: logout shown, no game reset');
-    await p.context().close();
-
-    // A localStorage game: Catan's table is removed here and on the server; theme stays.
-    p=await open(browser,'catan.html',{setup:{'catan-table-v1':{turn:9},'board-theme-catan':'cept'}});
-    await until(p,()=>!AccountSync.pending.length&&JSON.parse(localStorage.getItem('__fake-server')||'{}')['sync-catan-table']);
-    await p.click('#acctGear,[data-account-settings] >> nth=0');
-    assert.match(await p.textContent('#acctReset'),/카탄/);
-    await Promise.all([p.waitForNavigation(),p.click('#acctReset')]);
-    await p.waitForSelector('#acctGear,[data-account-settings]',{state:'attached'});
-    assert.equal(await p.evaluate(()=>localStorage.getItem('catan-table-v1')),null);
-    assert.equal(await p.evaluate(()=>localStorage.getItem('board-theme-catan')),'cept');
-    assert.equal((await server(p,'sync-catan-table')).keys['catan-table-v1'].v,null);
-    console.log('catan: table cleared on device and server, theme kept');
-    await p.context().close();
-
-    // Blackjack with a hand in play refuses, so the stake is not lost.
-    p=await open(browser,'blackjack.html',{setup:{'worldwide-blackjack-v1':{phase:'play',base:100}}});
-    await p.click('#acctGear,[data-account-settings] >> nth=0');await p.click('#acctReset');
-    await until(p,()=>/칩이 걸려/.test(document.getElementById('acctNote').textContent));
-    assert.ok(await p.evaluate(()=>localStorage.getItem('worldwide-blackjack-v1')));
-    console.log('blackjack: refused while a hand holds chips');
     await p.context().close();
 
     // A module game with its own revisioned record: 로그 화투 starts over, volume kept.
@@ -107,47 +79,13 @@ async function until(p,fn,arg,ms=15000){const end=Date.now()+ms;while(Date.now()
     assert.deepEqual(p.errors,[]);
     await p.context().close();
 
-    // Pages that host many games find the open game's keys.
-    for(const [page,yes,no] of [
-      ['world-table.html?game=4',['ww-save-v1:4','ww-stats-v1:4:2'],['ww-save-v1:41','ww-level-v1:4']],
-      ['second.html?game=7',['second-table-v1-7','second-table-v1-7-2026-12-06-best'],['second-table-v1-70','second-duo-7']],
-      ['card-table.html?game=hula',['worldwide-hula-v1'],['worldwide-holdem-v1']],
-      ['expedition.html?combo=13',['century-expedition-v1-13'],['century-expedition-v1-3']],
-    ]){
-      console.log(' ',page);p=await open(browser,page);
-      const ok=await p.evaluate(([yes,no])=>{const g=AccountSettings.game;return !!g&&yes.every(k=>g.keys.test(k))&&!no.some(k=>g.keys.test(k))},[yes,no]);
-      assert.ok(ok,page);
-      await p.context().close();
+    // Other games do not load the settings.
+    for(const page of ['index.html','catan.html','balatro.html']){
+      const c=await browser.newContext();const q=await c.newPage();await q.goto(new URL(page,base).href);await q.waitForTimeout(2500);
+      assert.equal(await q.evaluate(()=>!!document.getElementById('acctGear')||typeof AccountSettings!=='undefined'),false,page);
+      await c.close();
     }
-    console.log('multi-game pages: reset target found');
-
-    // Every module game with its own record registers a reset that lands on the server.
-    for(const [page,record,title] of [['balatro.html','balatro-v2','발라트로'],['landlord.html','landlord-v2','집주인'],['passant.html','passant-v2','Passant'],
-      ['gambonanza.html','gambonanza-v1','감보난자'],['gamblers.html','dng-v2','Gamblers'],['inscryption.html','inscryption-v2','인스크립션']]){
-      p=await open(browser,page);
-      await until(p,t=>AccountSettings.game?.title.includes(t),title);
-      const end=Date.now()+20000;let done=false;
-      while(!done&&Date.now()<end){
-        done=await Promise.all([p.waitForNavigation({timeout:3000}).then(()=>true,()=>false),p.evaluate(()=>AccountSettings.game.reset()).catch(()=>false)]).then(([nav,ok])=>nav||ok);
-        if(!done)await p.waitForTimeout(500);
-      }
-      assert.ok(done,page+' reset');
-      await p.waitForSelector('#acctGear,[data-account-settings]',{state:'attached'});
-      await until(p,r=>JSON.parse(localStorage.getItem('__fake-server')||'{}')[r],record);
-      assert.deepEqual(p.errors,[],page);
-      console.log('  '+page+': reset reached '+record);
-      await p.context().close();
-    }
-
-    // Culdcept: progress keys go, card books stay, the PS2 record is replaced with a fresh profile.
-    p=await open(browser,'cept-new.html',{setup:{'cept-new-vault':{x:1},'cept-new-clear-3':'1','cept-book-v1':{deck:1},'__fake-server':{'cept-ps2':{data:JSON.stringify({cleared:['a'],wins:5}),at:1}}}});
-    await until(p,()=>AccountSettings.game?.title==='NEW 컬드셉트');
-    await Promise.all([p.waitForNavigation({timeout:20000}),p.evaluate(()=>AccountSettings.game.reset().then(ok=>{if(!ok)throw Error('refused')}).catch(e=>{console.log('RESET '+e.message);throw e}).then(()=>location.reload()))]);
-    await p.waitForSelector('#acctGear,[data-account-settings]',{state:'attached'});
-    assert.equal(await p.evaluate(()=>localStorage.getItem('cept-new-clear-3')),null);
-    assert.ok(await p.evaluate(()=>localStorage.getItem('cept-book-v1')));
-    assert.equal((await server(p,'cept-ps2')).wins,0);
-    console.log('culdcept: travels cleared, books kept, PS2 record fresh');
+    console.log('other games: no settings gear');
     console.log('account-settings: all checks passed');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -16,8 +16,6 @@ function save(){
  storage.save({run:S.mapScores(run,S.storedScore),stats:{...stats,best:S.storedScore(stats.best)},options:opt,sel,packIndex})
 }
 const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false})
-// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
-globalThis.AccountGameReset={title:'발라트로',reset:()=>storage.reset({run:null,stats:{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}},options:opt,sel:[],packIndex:-1})}
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
 let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=read("sel",[]),busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
 const progress=s?.profile||P.profile(stats)

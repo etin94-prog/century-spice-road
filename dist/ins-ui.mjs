@@ -6,8 +6,6 @@ const $=id=>document.getElementById(id),table=$('table'),book=$('book'),key='boa
 let practiceMode=false
 let g,story,modSave,mode='story',flags=[],title=true,panel='',selected=-1,sacs=[],tool=-1,notice='',timer,audio,quiet=false,fast=false,storageError=false
 const storage=typeof Wallet==='undefined'?null:(await import('./ins-save.mjs')).openSave(refreshAccount)
-// The common settings gear (account-settings.js) resets this game's record; sound and speed stay.
-globalThis.AccountGameReset={title:'인스크립션',reset:()=>!!storage?.reset({quiet,fast})}
 try{
  const data=storage?storage.data:JSON.parse(localStorage.getItem(key))||{}
  if(data.g?.version===1)g=data.g

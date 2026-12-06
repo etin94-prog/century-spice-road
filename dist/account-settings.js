@@ -1,5 +1,6 @@
 'use strict';
-// Common settings for every page that uses the site ID (wallet.js loads this file).
+// Account settings for a game page that uses the site ID. For now only 로그 화투
+// (roguehanafuda.html) loads it; the per-page rules below are ready for other games.
 // A small gear opens "설정 · 계정": signed out it offers 로그인 / 새 아이디 만들기,
 // signed in it offers 로그아웃 and a reset of this page's game records.
 // A page can place the gear itself with an element marked [data-account-settings];

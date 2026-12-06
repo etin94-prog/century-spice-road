@@ -20,8 +20,6 @@ catch(error){
  try{Object.assign(data,R.migrate({...kept,run:null}))}catch{Object.assign(data,{best:+kept.best||0,clears:+kept.clears||0,unlocked:+kept.unlocked||0})}
  data.run=null
 }
-// The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
-globalThis.AccountGameReset={title:'감보난자',reset:()=>!!account.reset?.({run:null,unlocked:0,best:0,clears:0,seen:[],progress:{counts:{},open:[]},sound:data.sound,danger:data.danger})}
 let enhanced=false
 let g=data.run,home=true,selected=null,level=data.unlocked,info='',audio,timer
 let idleTimer,idleTurn
