@@ -344,3 +344,29 @@ test('D97VRMNE reproduces the two voucher timings across a save boundary',()=>{
  s=restore(s);E.leaveShop(s);E.begin(s)
  assert.deepEqual([s.ante,s.left,s.dis],[-1,3,2])
 })
+
+test('Hook can trade a lone card but never spends a discard or triggers Burnt Joker',()=>{
+ for(const n of [0,1,2]){
+  const s=game('blueprint','trading','trading','burnt','canio','green')
+  s.blind=2;s.boss='hook';E.begin(s)
+  s.hand=s.hand.slice(0,n+1)
+  const [played,...taken]=s.hand,dis=s.dis
+  for(const c of E.cards(s,taken))c.r=12
+  s.j.at(-1).n=4
+  E.act(s,[played])
+  assert.equal(s.money,n===1?10:4)
+  assert.equal(s.cards.length,n===1?51:52)
+  assert.equal(s.j[4].n,n===1?1:0)
+  assert.equal(s.j.at(-1).n,n?4:5)
+  assert.equal(s.dis,dis);assert.equal(s.thrown,0)
+  assert.ok(s.level.every(l=>l===1))
+ }
+})
+
+test('Blocked Psychic submissions count as played without scoring or triggering normal Jokers',()=>{
+ const s=game('green','dna','vagabond')
+ s.blind=2;s.boss='psychic';E.begin(s)
+ const result=E.act(s,[s.hand[0]])
+ assert.equal(result.total,0);assert.equal(s.played[0],1);assert.deepEqual(s.seen,[0])
+ assert.equal(s.j[0].n,0);assert.equal(s.cards.length,52);assert.equal(s.items.length,0)
+})

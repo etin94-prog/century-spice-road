@@ -184,6 +184,7 @@ function generate(s,t,source){
  if(s.items.length<capacity(s))give(s,consumable(s,t,[],source))
 }
 function toss(s,ids){
+ if(!ids.length)return
  // Rank, suit and face triggers ignore disabled cards. Quantity effects count the whole discard.
  const discarded=cards(s,ids).filter(c=>!dead(s,c))
  s.money+=5*copies(s,'mail')*discarded.filter(c=>c.r===s.mail&&c.e!=='stone').length
@@ -194,6 +195,10 @@ function toss(s,ids){
   if(j.k==='yorick')j.n+=ids.length
  }
  for(const c of discarded)if(c.seal==='purple')generate(s,'tarot','8ba')
+ // Trading Card checks the discarded group, including a lone Hook victim.
+ // Each real copy pays, but destruction and its listeners happen only once.
+ const trades=!s.thrown&&ids.length===1?amount(s,'trading'):0
+ if(trades){s.money+=3*trades;remove(s,ids)}
  s.hand=s.hand.filter(id=>!ids.includes(id));s.discards+=ids.length
  // Every discard, including The Hook's, costs Green Joker 1 Mult.
  for(const j of live(s))if(j.k==='green')j.n=Math.max(0,j.n-1)
@@ -212,7 +217,6 @@ function do_act(s,ids,discard=false){
   s.dis--;s.throws++
   if(!s.thrown&&copies(s,'burnt'))s.level[detect(s,cards(s,ids)).i]+=copies(s,'burnt')
   toss(s,ids)
-  if(!s.thrown&&ids.length===1&&has(s,'trading')){remove(s,ids);s.money+=3}
   s.thrown++
   draw(s,false,true);rescue(s);return
  }
