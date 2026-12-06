@@ -50,6 +50,10 @@ const CepterEditionFigures={
     'littlegray','lizardman','lunatichare','madclown','mandrake','manes','manticore',
     'marfolk','mastermonk','mattocktail','medusa','megalodon','merfolk','mermecoleo',
     'migoal','mothman','mudman','myrmecoleo','nightmare','nike','ninja',
-    'nue','nymph','odradek'
+    'nue','nymph','odradek','oldwillow','onyx','otohime','paleglobster',
+    'pan','pillarofflame','pirate','powdereater','pulgasari','pushpull','pyrallis',
+    'pyrodrake','quakebeast','quetzalcoatl','redcap','roadrunner','sage','sakuya',
+    'salamander','samurai','sandman','sanguivore','seabonze','shamblingvine','sharazad',
+    'skeleton','sonascetic','soulcollector','spectre','sphinx'
   ])
 };
