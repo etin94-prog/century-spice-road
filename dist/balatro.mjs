@@ -4,8 +4,8 @@ import * as P from './balatro-progress.mjs?v=p3-1'
 import * as D from './balatro-data.mjs?v=p3-1'
 import * as E from './balatro-engine.mjs?v=p3-1'
 import * as S from './balatro-score.mjs?v=p3-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=personal-music-1'
-import {musicReady,personalMusicState,savePersonalMusic,unlockPersonalMusic,lockPersonalMusic,removePersonalMusic,updatePersonalMusic} from './balatro-local-music.mjs?v=1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=personal-music-2'
+import {musicReady,personalMusicState,personalMusicIssue,savePersonalMusic,unlockPersonalMusic,lockPersonalMusic,removePersonalMusic,updatePersonalMusic} from './balatro-local-music.mjs?v=2'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -309,6 +309,22 @@ function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
  return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
+function showMusicIssue(){
+ const issue=personalMusicIssue()
+ const field=app.querySelector('.field')
+ let notice=field?.querySelector('.personal-music-notice')
+ if(!issue||!field){notice?.remove();return}
+ if(!notice){
+  notice=document.createElement('div')
+  notice.className='personal-music-notice'
+  notice.setAttribute('role','status')
+  field.prepend(notice)
+ }
+ notice.innerHTML=issue==='gesture'
+  ?btn('retryPersonalMusic','개인 BGM 재생','green wide')
+  :'<p>이 브라우저에서 개인 음원을 재생할 수 없습니다.</p>'+btn('personalMusic','다른 음원 선택','wide')
+}
+document.addEventListener('personal-music-state',showMusicIssue)
 function render(){
  updatePersonalMusic(!home,opt)
  const oldPage=app.querySelector('.coach')?.dataset.page
@@ -318,6 +334,7 @@ function render(){
  background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
+ showMusicIssue()
  if(coach){
   const focus=app.querySelector(lesson().target)
   focus?.classList.add('teaching')
@@ -567,7 +584,7 @@ musicReady.then(()=>{musicLoaded=true})
 function personalMusicPanel(message=''){
  const {configured,unlocked}=personalMusicState()
  show('personalMusic','개인 BGM',
-  '<p>음원과 암호는 이 브라우저에 저장됩니다.</p>'+
+  '<p>'+(configured?'개인 음원이 이 브라우저에 등록되어 있습니다.':'이 브라우저에 등록된 개인 음원이 없습니다. 여기서 파일과 암호를 등록하세요.')+'</p>'+
   (message?'<p role="status">'+esc(message)+'</p>':'')+
   '<label>음원 파일 <input id="personalFile" type="file" accept="audio/*,video/mp4,.mp4"></label>'+
   '<label>새 암호 <input id="personalPassword" type="password" autocomplete="new-password" maxlength="128"></label>'+
@@ -637,6 +654,7 @@ function action(command,localOnly=false){
   musicEntry=null
   return musicReady.then(()=>personalMusicPanel())
  }
+ if(a==='retryPersonalMusic')return updatePersonalMusic(!home,opt,true)
  if(['savePersonalMusic','removePersonalMusic','checkMusicPassword'].includes(a))return changePersonalMusic(a)
  if(a==='lockPersonalMusic'){lockPersonalMusic();return personalMusicPanel()}
  if(a==='askMusicPassword'){musicEntry=null;return askMusicPassword()}

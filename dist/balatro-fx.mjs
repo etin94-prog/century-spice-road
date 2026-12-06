@@ -1,5 +1,5 @@
 // Low-resolution marbling, drawn at a limited frame rate. No external media requests.
-import {personalMusicPlaying} from './balatro-local-music.mjs?v=1'
+import {personalMusicPlaying} from './balatro-local-music.mjs?v=2'
 const canvas=document.querySelector('#felt'),ctx=canvas.getContext('2d'),w=canvas.width=216,h=canvas.height=128
 const img=ctx.createImageData(w,h),motion=matchMedia('(prefers-reduced-motion: reduce)')
 let last=-1000,mode='',reduce=false

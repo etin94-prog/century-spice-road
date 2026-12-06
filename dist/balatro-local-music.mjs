@@ -5,7 +5,14 @@ let player
 let objectUrl
 let inRun = false
 let settings
-let playbackFailed = false
+let playbackIssue = ''
+let playRequest
+
+function setPlaybackIssue(issue) {
+ if (playbackIssue === issue) return
+ playbackIssue = issue
+ document.dispatchEvent(new Event('personal-music-state'))
+}
 
 function openDatabase() {
  if (!database) database = new Promise((resolve, reject) => {
@@ -60,7 +67,7 @@ export async function unlockPersonalMusic(password) {
   return false
  }
  localStorage.setItem(preference, candidate.id)
- playbackFailed = false
+ setPlaybackIssue('')
  updatePersonalMusic(inRun, settings)
  return true
 }
@@ -70,7 +77,8 @@ export function lockPersonalMusic() {
  player?.pause()
  if (objectUrl) URL.revokeObjectURL(objectUrl)
  player = objectUrl = undefined
- playbackFailed = false
+ playRequest = undefined
+ setPlaybackIssue('')
 }
 
 export async function removePersonalMusic() {
@@ -80,24 +88,42 @@ export async function removePersonalMusic() {
 }
 
 export function personalMusicPlaying() {
- return !!player && !player.paused && !playbackFailed
+ return !!player && !player.paused && player.readyState >= 2 && !playbackIssue
 }
 
-export function updatePersonalMusic(playing, options) {
+export function personalMusicIssue() {
+ return inRun && settings?.music && personalMusicState().unlocked ? playbackIssue : ''
+}
+
+export function updatePersonalMusic(playing, options, userGesture = false) {
  inRun = playing
  settings = options
- if (!inRun || !settings?.music || document.hidden || !personalMusicState().unlocked || playbackFailed) {
+ if (!inRun || !settings?.music || document.hidden || !personalMusicState().unlocked) {
   player?.pause()
   return
  }
+ if (playbackIssue === 'file' || (playbackIssue === 'gesture' && !userGesture)) return
  if (!player) {
   objectUrl = URL.createObjectURL(track.file)
   player = new Audio(objectUrl)
   player.loop = true
-  player.addEventListener('error', () => { playbackFailed = true })
+  const media = player
+  media.addEventListener('error', () => {
+   if (player === media) setPlaybackIssue('file')
+  })
  }
  player.volume = (settings.musicVolume ?? 80) / 100
- if (player.paused) player.play().catch(() => {})
+ if (!player.paused || playRequest) return
+ const media = player
+ // Keep play() synchronous with the retry button's click for mobile Safari.
+ playRequest = media.play().then(() => {
+  if (player === media) setPlaybackIssue('')
+ }, error => {
+  if (player !== media || error.name === 'AbortError') return
+  setPlaybackIssue(error.name === 'NotAllowedError' ? 'gesture' : 'file')
+ }).finally(() => {
+  if (player === media) playRequest = undefined
+ })
 }
 
 document.addEventListener('visibilitychange', () => updatePersonalMusic(inRun, settings))
