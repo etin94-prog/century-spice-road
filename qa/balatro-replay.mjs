@@ -394,3 +394,14 @@ test('Idol, Mail, Castle and Ancient use Ante streams, creation order and no emp
  const legacy=game();legacy.streams={idol:.2};legacy.phase='cash';E.nextShop(legacy)
  assert.notEqual(legacy.streams.idol,.2);assert.equal(legacy.streams.idol1,undefined)
 })
+
+test('Ox freezes its tie break at the Ante boundary independently of Telescope',()=>{
+ const s=game()
+ assert.equal(s.ox,0)
+ s.played[1]=s.played[6]=4;s.blind=2;s.phase='cash';E.nextShop(s)
+ assert.equal(s.ox,1);assert.equal(E.most(s),6)
+ E.leaveShop(s);s.played[6]++;s.v.push('boss');s.money=100
+ const uses=()=>Object.values(s.bossUses).reduce((a,b)=>a+b,0),before=uses()
+ E.rerollBoss(s)
+ assert.equal(uses(),before+1);assert.equal(s.ox,1)
+})

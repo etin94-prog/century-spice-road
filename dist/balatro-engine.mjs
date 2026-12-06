@@ -50,9 +50,13 @@ function chooseBoss(s){
  const pool=keys(bosses).filter(k=>allowed(s,'boss',k)&&((bosses[k][2]===8)===final)&&(bosses[k][2]||1)<=Math.max(1,s.ante))
  const least=Math.min(...pool.map(k=>s.bossUses[k]||0))
  s.boss=pick(s,pool.filter(k=>(s.bossUses[k]||0)===least).sort((a,b)=>bossKey(a).localeCompare(bossKey(b))),'boss')
- s.bossUses[s.boss]=least+1;s.ox=most(s)
+ s.bossUses[s.boss]=least+1
 }
 function ante(s){
+ // The Ox freezes the previous boss result. On ties the last Lua table
+ // entry wins, unlike Telescope's ranking order. Rerolls keep the snapshot.
+ const best=Math.max(...s.played)
+ s.ox=best?handOrder.findLast(i=>s.played[i]===best):0
  s.disabled=false;s.blind=0;s.skipped=[];s.used=[];s.rerolled=false;chooseBoss(s)
  const discovered=k=>!s.profile||s.challenge||!['foil','holo','poly','negative'].includes(k)||s.profile.seen.includes('edition/'+k)
  const tagPool=keys(tags).filter(k=>allowed(s,'tag',k)&&discovered(k)&&(s.ante>1||!['negative','planet','money','discard','standard','celestial','buffoon','spectral','top'].includes(k)))
@@ -102,8 +106,9 @@ function targets(s){
  s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),key('anc','ancient'))
 }
 // Lua pairs(G.GAME.hands) order, including secret hands only once visible.
+const handOrder=[10,6,5,1,0,8,4,2,11,9,3,7]
 function todoHand(s,old){
- return pick(s,[10,6,5,1,0,8,4,2,11,9,3,7].filter(i=>i!==old&&(i<9||s.played[i])),'to_do')
+ return pick(s,handOrder.filter(i=>i!==old&&(i<9||s.played[i])),'to_do')
 }
 function common(s,source='rif'){for(let i=0;i<2&&s.j.length<slots(s);i++)s.j.push(joker(s,0,[],false,source))}
 function do_leaveShop(s){
