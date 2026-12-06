@@ -54,6 +54,10 @@ const CepterEditionFigures={
     'pan','pillarofflame','pirate','powdereater','pulgasari','pushpull','pyrallis',
     'pyrodrake','quakebeast','quetzalcoatl','redcap','roadrunner','sage','sakuya',
     'salamander','samurai','sandman','sanguivore','seabonze','shamblingvine','sharazad',
-    'skeleton','sonascetic','soulcollector','spectre','sphinx'
+    'skeleton','sonascetic','soulcollector','spectre','sphinx','sprite','statue',
+    'steamgear','stormgiant','succubus','swampspawn','taotieh','terraacolyte','terragoetia',
+    'tetramorph','thief','tigerbeetle','trampleweed','triton','trojanhorse','troll',
+    'tyrannosaurus','undine','valkyria','valkyrie','vampire','vodyanoi','wallofice',
+    'wallofstone','wendigo','wereboar','willothewisp','witch','wizard','wolf'
   ])
 };
