@@ -531,7 +531,7 @@ body.trayOpen #bank button:not(.nopick):active{transform:translateY(1px) scale(.
 #seats .pile:has(.layers:empty) strong{justify-self:center}
 .reservedPile{position:relative;flex:0 0 clamp(20px,15%,38px);margin:2px 1px 2px 0}
 .reservedPile i{position:absolute;display:grid;place-items:center;inset:calc(var(--pos)*5px) calc((2 - var(--pos))*2px) auto 0;height:calc(100% - 10px);min-height:16px;
-  border:1px solid #dcb779;border-radius:4px;color:#efd495;font:8px/1 system-ui;
+  border:1px solid #dcb779;border-radius:4px;color:#efd495;font:11px/1 system-ui;
   background:repeating-linear-gradient(45deg,#0b2b28 0 3px,#345849 3px 4px);
   box-shadow:inset 0 0 0 1px #182c26,0 1px 1px #000b}
 .reservedPile i:last-child{height:auto;bottom:0}

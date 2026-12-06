@@ -41,7 +41,7 @@ body[data-game="thegame"] { --card-stock: #f2dfba; --card-edge: #8b7355; }
   border-radius: 2px;
   color: var(--card-ink);
   background: var(--pig, var(--card-stock));
-  font: 800 10px/1.2 Georgia, serif;
+  font: 800 11px/1.2 Georgia, serif;
   text-shadow: none;
 }
 [data-object] .card-rank {
@@ -358,13 +358,13 @@ body[data-game="quarto"] .pawnModel[data-shape="원"] {
   box-shadow:0 3px 0 #453126,0 4px 5px #000a;
 }
 .lineMap [data-part="rail"] .model{
-  align-self:center;justify-self:center;width:calc(100% + 11px);height:15px;
-  border:1px solid #e5ccc392;font:800 10px/1 system-ui;color:#fff6df;
+  align-self:center;justify-self:center;width:calc(100% + 11px);height:17px;
+  border:1px solid #e5ccc392;font:800 12px/1 system-ui;color:#fff6df;
   background:repeating-linear-gradient(90deg,#35271d3d 0 3px,transparent 4px 7px),var(--pieceTone);
   box-shadow:inset 0 1px 0 #ffffb275,inset 0 -3px 0 #291f17a8,0 3px 4px #070810b3;
 }
 .lineMap [data-part="rail"][data-axis="vertical"] .model{
-  width:15px;height:calc(100% + 10px);
+  width:17px;height:calc(100% + 10px);
   background:repeating-linear-gradient(0deg,#35271d3d 0 3px,transparent 4px 7px),var(--pieceTone);
 }
 .lineMap [data-part="rail"][data-owner="-1"] .model{
@@ -422,3 +422,5 @@ body[data-game="quarto"] .pawnModel[data-shape="원"] {
 @media(prefers-reduced-motion:reduce){
   [data-original-format] #board button[data-part][data-salon-pressed] .model{translate:none}
 }
+/* A route map needs its full width: on a phone the score panel goes under it instead of beside it. */
+@media (max-width:640px){#board:has(.lineMap){grid-template-columns:minmax(0,1fr)}[data-original-format="routes"] .lineMap{grid-template-columns:repeat(7,minmax(38px,1fr))}}

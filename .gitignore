@@ -1,4 +1,5 @@
 .firebase/
+/reports/balatro-audit/
 *-debug.log*
 /dist/audio/private-themes/
 /dist/art/private-themes/

@@ -253,7 +253,7 @@ const Wallet=(()=>{
   async function loadRecord(name){
     read();if(!state.token)return null;
     const token=state.token,path='accountData/'+token+'/'+recordName(name),s=await db();
-    if(name==='balatro-v2'||name==='sync-bt-balatro'){
+    if(['balatro-v2','sync-bt-balatro','dng-v2','sync-dng-run'].includes(name)){
       let entry;
       try{entry=await s.recordRequest(path);}
       catch(error){
