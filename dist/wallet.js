@@ -449,7 +449,7 @@ const Wallet=(()=>{
     q('walletSwitch').textContent=make?'이미 아이디가 있어요 · 로그인':'처음 오셨나요? 새 아이디 만들기';
     if(dialog.open)q('walletName').focus();
   }
-  function open(mode){build();setMode(state.name?'':mode);paint();if(!dialog.open)dialog.showModal();}
+  function open(mode){build();setMode(state.name?'':mode);paint();dispatchEvent(new CustomEvent('walletopen',{detail:dialog}));if(!dialog.open)dialog.showModal();}
 
   read();
   if(!state.device&&globalThis.crypto?.getRandomValues){

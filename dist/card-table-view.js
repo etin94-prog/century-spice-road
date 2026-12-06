@@ -253,7 +253,7 @@ function schedule(){
     if(!fresh())return;
     const move=engine.ai(game,botDifficulty.value);
     commit(!poker&&move.kind==='draw'&&Hula.caller(game,botDifficulty.value)||move);
-  },wait);
+  },GameSpeed.ms(wait));
 }
 // No-limit sizing: a slider from the minimum raise to all-in, and ½ 팟 / 팟 / 올인 presets.
 // The raise key always names the amount it will put the price to.

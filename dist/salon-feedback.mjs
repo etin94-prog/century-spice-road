@@ -1,4 +1,5 @@
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const speed = () => globalThis.GameSpeed?.factor ?? 1;
 const wood = new Set(["quarto", "quixo", "gobble"]);
 const dice = new Set(["stop", "worms"]);
 
@@ -103,6 +104,7 @@ export function tableMotion(board, status) {
     return { motion, origin:selected?.getBoundingClientRect(), piece:inView(node) && node.dataset.part ? node : null };
   }
   function originalSettle({ motion, origin, piece }) {
+    const k = speed();
     if (motion.type === "roll") {
       motion.targets.forEach((key,i) => {
         const die=find(key);
@@ -111,9 +113,9 @@ export function tableMotion(board, status) {
           {transform:"translate(9px,2px) rotate(29deg) scale(1.06)",offset:.52},
           {transform:"translate(-3px,-4px) rotate(-9deg)",offset:.78},
           {transform:"none"},
-        ],{duration:350,delay:i*35,easing}));
+        ],{duration:350*k,delay:i*35*k,easing}));
       });
-      return 385;
+      return 385*k;
     }
     if (motion.type === "reveal") {
       const cards=board.querySelectorAll('[data-key="reveal"] [data-part="card-face"]');
@@ -122,9 +124,9 @@ export function tableMotion(board, status) {
           {transform:"perspective(440px) rotateY(-88deg) translateY(-6px)",opacity:.35},
           {transform:"perspective(440px) rotateY(8deg)",opacity:1,offset:.8},
           {transform:"none"},
-        ],{duration:305,delay:i*45,easing,fill:"backwards"}));
+        ],{duration:305*k,delay:i*45*k,easing,fill:"backwards"}));
       });
-      return 305+Math.max(0,cards.length-1)*45;
+      return (305+Math.max(0,cards.length-1)*45)*k;
     }
     const destination=find(motion.to), seat=find("seat-"+motion.seat);
     const target=inView(destination) ? destination : inView(seat) ? seat : status;
@@ -151,7 +153,7 @@ export function tableMotion(board, status) {
         width:width+"px",height:height+"px",
       });
       document.body.append(clone);
-      delay=310;
+      delay=310*k;
       track(clone.animate([
         {transform:"translate(0,0) scale(.96)",opacity:1},
         {transform:"translate("+dx*.52+"px,"+(dy*.52-16)+"px) rotate(-7deg) scale(1.08)",offset:.54},
@@ -162,8 +164,8 @@ export function tableMotion(board, status) {
       {transform:travel?"translateY(-5px) scale(.94)":"translateY(-9px) scale(1.06)",opacity:.72},
       {transform:"translateY(2px) scale(.97)",opacity:1,offset:.72},
       {transform:"none",opacity:1},
-    ],{duration:185,delay,easing,fill:"backwards"}));
-    return delay+185;
+    ],{duration:185*k,delay,easing,fill:"backwards"}));
+    return delay+185*k;
   }
   function snapshot(source, move) {
     if (reduced.matches || document.hidden) return;
@@ -218,7 +220,7 @@ export function tableMotion(board, status) {
       {transform:"translate(0,0) scale(1.03)"},
       {transform:"translate("+dx*.63+"px,"+(dy*.63-10)+"px) rotate(-3deg)",offset:.62},
       {transform:"translate("+dx+"px,"+dy+"px) "+scale,opacity:.2},
-    ],{duration:285,easing});
+    ],{duration:285*speed(),easing});
     flights.add(anim);
     const done = () => { moving.remove(); flights.delete(anim); };
     anim.finished.then(done,done);
@@ -258,8 +260,8 @@ export function tableMotion(board, status) {
       if (flew) used = true;
       const isDie = node.dataset.face==="roll";
       component(node).animate(isDie ? tumbling : landing,{
-        duration:isDie ? 300 : 190,
-        delay:flew ? 175 : Math.min(40,i*8),
+        duration:(isDie ? 300 : 190)*speed(),
+        delay:(flew ? 175 : Math.min(40,i*8))*speed(),
         easing, fill:"backwards",
       });
     }

@@ -266,9 +266,9 @@ html[data-table="world"] #result[data-outcome="draw"] {
   --badge-bg: #a9d6cc;
 }
 /* Each outcome lands its own way: a win pops, a loss sinks, a draw and a plain end settle. */
-html[data-table="world"] #result.fx-reveal[data-outcome="win"]::before { animation: ww-fx-pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) 0.04s backwards; }
-html[data-table="world"] #result.fx-reveal[data-outcome="loss"]::before { animation: ww-result-sink 0.24s ease-out backwards; }
-html[data-table="world"] #result.fx-reveal[data-outcome="draw"]::before { animation: ww-fx-flip 0.22s ease-out backwards; }
+html[data-table="world"] #result.fx-reveal[data-outcome="win"]::before { animation: ww-fx-pop calc(0.22s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) 0.04s backwards; }
+html[data-table="world"] #result.fx-reveal[data-outcome="loss"]::before { animation: ww-result-sink calc(0.24s * var(--game-speed, 1)) ease-out backwards; }
+html[data-table="world"] #result.fx-reveal[data-outcome="draw"]::before { animation: ww-fx-flip calc(0.22s * var(--game-speed, 1)) ease-out backwards; }
 @keyframes ww-result-sink {
   0% { translate: 0 -10px; opacity: 0; }
 }
@@ -374,21 +374,21 @@ html[data-table="world"] #dialog form {
    transform properties, so a piece that already has a transform keeps it), nothing lasts longer
    than 240 ms, and neither layout nor input waits for it. The keyframes name no end state: each
    element settles back into whatever it already was. */
-html[data-table="world"] .fx-land { animation: ww-fx-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .fx-pop { animation: ww-fx-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .fx-flip { animation: ww-fx-flip 0.22s ease-out var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .fx-slide { animation: ww-fx-slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .fx-shake { animation: ww-fx-shake 0.22s ease-out var(--fx-delay, 0s); }
-html[data-table="world"] .fx-bump { animation: ww-fx-bump 0.22s ease-out var(--fx-delay, 0s); }
+html[data-table="world"] .fx-land { animation: ww-fx-land calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-pop { animation: ww-fx-pop calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-flip { animation: ww-fx-flip calc(0.22s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-slide { animation: ww-fx-slide calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .fx-shake { animation: ww-fx-shake calc(0.22s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s); }
+html[data-table="world"] .fx-bump { animation: ww-fx-bump calc(0.22s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s); }
 /* The score sits against the right edge: it swells leftward, never past the screen. */
 html[data-table="world"] #score.fx-bump { transform-origin: 100% 50%; }
-html[data-table="world"] .fx-reveal { animation: ww-fx-reveal 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
+html[data-table="world"] .fx-reveal { animation: ww-fx-reveal calc(0.24s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) backwards; }
 /* On a board the square stays where it is; only the piece, drawn by ::before, moves. */
 html[data-table="world"] .board-grid .cell:is(.fx-land, .fx-pop, .fx-flip, .fx-slide) { animation: none; }
-html[data-table="world"] .board-grid .cell.fx-land::before { animation: ww-fx-land 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .board-grid .cell.fx-pop::before { animation: ww-fx-pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .board-grid .cell.fx-flip::before { animation: ww-fx-flip 0.22s ease-out var(--fx-delay, 0s) backwards; }
-html[data-table="world"] .board-grid .cell.fx-slide::before { animation: ww-fx-slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-land::before { animation: ww-fx-land calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-pop::before { animation: ww-fx-pop calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-flip::before { animation: ww-fx-flip calc(0.22s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s) backwards; }
+html[data-table="world"] .board-grid .cell.fx-slide::before { animation: ww-fx-slide calc(0.2s * var(--game-speed, 1)) cubic-bezier(0.2, 0.8, 0.3, 1) var(--fx-delay, 0s) backwards; }
 /* capture and glow are drawn over the target, so they also show on a square a piece has left. */
 html[data-table="world"] .fx-ghost {
   position: fixed;
@@ -400,11 +400,11 @@ html[data-table="world"] .fx-ghost {
 }
 html[data-table="world"] .fx-ghost.fx-capture {
   background: radial-gradient(circle, #fff6dce6 0 26%, #0000 30% 50%, var(--fx-color, #ff9a5c) 54% 62%, #0000 66%);
-  animation: ww-fx-burst 0.23s ease-out var(--fx-delay, 0s) both;
+  animation: ww-fx-burst calc(0.23s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s) both;
 }
 html[data-table="world"] .fx-ghost.fx-glow {
   background: radial-gradient(circle, var(--fx-color, #ffe08a) 0, #0000 68%);
-  animation: ww-fx-glow 0.24s ease-out var(--fx-delay, 0s) both;
+  animation: ww-fx-glow calc(0.24s * var(--game-speed, 1)) ease-out var(--fx-delay, 0s) both;
 }
 /* A refused tap shakes whatever was tapped (ui.reject sets .refused); group files may restyle it. */
 html[data-table="world"] .piece.refused { animation: ww-nudge 0.3s ease-out; }

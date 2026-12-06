@@ -9,7 +9,8 @@ try{
   }
   for(const key of ['music','sound'])if(Number.isFinite(saved[key]))preferences[key]=Math.max(0,Math.min(100,saved[key]));
 }catch{}
-const pace=ms=>ms/preferences.speed;
+// The shared game speed (game-speed.js) replaces this table's own card speed.
+const pace=ms=>typeof GameSpeed!=='undefined'?GameSpeed.ms(ms):ms/preferences.speed;
 const splendorSound=document.documentElement.dataset.table==='splendor';
 let audioEngine,musicBus,soundBus,backgroundMusic;
 let resultMusicActive=false;
@@ -88,11 +89,12 @@ function soundAtResults(board){if(endingCues.delete(board))actionSound('finish')
 function openPreferences(){
   const sliders=[['music','배경음악'],['sound','효과음']].map(([key,label])=>
     '<label class="volume">'+label+' <output id="'+key+'Value">'+preferences[key]+'%</output><input id="'+key+'" type="range" min="0" max="100" value="'+preferences[key]+'"></label>').join('');
-  const speeds=[['speed','카드 진행 속도']];
+  const speeds=typeof GameSpeed!=='undefined'?[]:[['speed','카드 진행 속도']];
   if(document.documentElement.dataset.table==='splendor')speeds.push(['gemSpeed','보석 이동 속도']);
   const selectors=speeds.map(([key,label])=>'<label class="speedChoice">'+label+' <select id="'+key+'">'+
     speedOptions.map(([value,text])=>'<option value="'+value+'" '+(preferences[key]===value?'selected':'')+'>'+text+'</option>').join('')+'</select></label>').join('');
   modal('연출과 소리',selectors+sliders);
+  if(typeof GameSpeed!=='undefined')GameSpeed.mount(el('body'),{note:'모든 게임에 함께 적용되고 아이디에 저장됩니다.'});
   for(const key of [...speeds.map(([key])=>key),'music','sound'])el(key).oninput=e=>{
     preferences[key]=Number(e.target.value);
     try{localStorage.setItem(preferenceKey,JSON.stringify(preferences));}catch{}

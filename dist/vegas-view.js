@@ -23,7 +23,7 @@ function schedule(){
   clearTimeout(timer);
   if(online){scheduleVegasRoom();return;}
   if(!game||$('modal').open||!game.turn||!['roll','place'].includes(game.phase))return;
-  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else Vegas.place(game,Vegas.choose(game));changed();},700);
+  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else Vegas.place(game,Vegas.choose(game));changed();},GameSpeed.ms(700));
 }
 function results(){
   const rows=Vegas.ranking(game);let rank=0;

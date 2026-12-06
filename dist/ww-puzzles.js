@@ -176,6 +176,7 @@ register(
       pickerWatch = false;
     function commit(p, x, flip) {
       if (ui.ended) return;
+      if (!p) resume();
       const b = fields[p], other = fields[1-p], piece = pieces[p];
       const left = slot(b,x), right = slot(b,x+1), double = flip ? right : left;
       if (left<0 || right<0 || double<w) return;
@@ -212,7 +213,34 @@ register(
       }
       if (chains.length) ui.fx('#score','bump',{delay:170});
     }
-    let cpuTime=0, humanTime=0, lastFrame, frame, dropTimer;
+    let cpuTime=0, humanTime=0, lastFrame, frame, dropTimer, paused=false;
+    // Resume after reload: both fields, the scores, the shared ball queue from the slower side on,
+    // the balls in hand and both clocks. The match comes back paused until 계속 or a drop.
+    ui.save(() => {
+      const base = Math.min(...draws);
+      return { fields: fields.map((f) => f.slice()), scores: scores.slice(), queue: queue.slice(base), draws: draws.map((d) => d - base),
+        pieces: [balls.slice(), pieces[1].slice()], inverted, humanTime, cpuTime, gap: preferredGap };
+    });
+    ui.restore((s) => {
+      if (!Array.isArray(s.fields) || s.fields.length !== 2 || s.fields.some((f) => !Array.isArray(f) || f.length !== w * h)) throw Error('saved on another well');
+      s.fields.forEach((f, p) => f.forEach((v, i) => (fields[p][i] = v)));
+      scores.splice(0, 2, ...s.scores);
+      queue.splice(0, queue.length, ...s.queue);
+      draws.splice(0, 2, ...s.draws);
+      pieces.splice(0, 2, ...s.pieces);
+      balls = pieces[0];
+      inverted = !!s.inverted;
+      // Kept short of the drop moments, so nothing falls while the match waits paused.
+      humanTime = Math.min(+s.humanTime || 0, 4);
+      cpuTime = Math.min(+s.cpuTime || 0, 1.4);
+      preferredGap = s.gap ?? preferredGap;
+      paused = true;
+    });
+    const resume = () => {
+      if (!paused) return;
+      paused = false;
+      lastFrame = undefined;
+    };
     // The opponent by difficulty: how often it drops, and how it picks a place. Hard tries each
     // place on a copy of its field and counts what would clear and what would be sent.
     const pace = { easy: 3.6, normal: 2.8, hard: 2.2, hell: 1.54 }[ui.level] || 2.8;
@@ -241,7 +269,7 @@ register(
     };
     function tick(now) {
       if (ui.ended || ui.signal.aborted) return;
-      const dt=lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
+      const dt=paused || lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
       lastFrame=now; cpuTime+=dt; humanTime+=dt;
       if(dropTimer) dropTimer.value=4.2-humanTime;
       if (cpuTime>=pace) {
@@ -269,7 +297,7 @@ register(
       // Top tray: the opponent's field, the next three balls in drop formation, the two tools.
       const top = ui.row();
       top.classList.add('sixball-top');
-      ui.status('동시 대전 · 시간이 차기 전에 열을 고르세요');
+      ui.status(paused ? '멈춘 판을 이어서 해요 · 계속을 누르거나 구슬을 떨어뜨리세요' : '동시 대전 · 시간이 차기 전에 열을 고르세요');
       const opp = element('div', 'sixball-opp');
       const oppLabel = element('span', 'sixball-label', '상대');
       opp.append(oppLabel);
@@ -299,6 +327,11 @@ register(
       balls.forEach((v, k) => ui.button(next, symbols[v], null, 'ball gem' + v + ' next-' + k));
       const tools = element('div', 'sixball-tools');
       top.append(tools);
+      if (paused && !ui.ended)
+        ui.button(tools, '계속', () => {
+          resume();
+          ui.paint();
+        }, 'sixball-tool primary', -1);
       // The tools stay on the table during the AI turn (disabled), so nothing shifts between turns.
       // Their weight is below every drop, so the AI never chooses them.
       ui.button(
@@ -503,7 +536,19 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
   tiles.splice(11,0,null);
   let hole = 11, animal = 0, entry = 3, progress = .5, stalled = 0;
   let elapsed = 0, lastGem = -100, combo = 0, score = 0, gems = 0, running = false, fast = false, ended = false;
-  let frame, previous, grip, holdTimer, holdingAnimal=false;
+  let frame, previous, grip, holdTimer, holdingAnimal=false, touched=false;
+  // Resume after reload: the tiles, the turtle on its path and the walk so far, resumed paused
+  // (출발 goes on). Nothing is kept before the first slide or start.
+  ui.save(() => touched ? {tiles, hole, animal, entry, progress, elapsed, lastGem, combo, score, gems, fast} : null);
+  const resumed = ui.restore(s => {
+    if (!Array.isArray(s.tiles) || s.tiles.length !== 12 || s.tiles[s.hole] !== null || !s.tiles[s.animal]) throw Error('saved on another board');
+    s.tiles.forEach((t,i) => tiles[i] = t && {type:t.type, gem:!!t.gem});
+    ({hole, animal, entry, progress, elapsed, lastGem, combo, score, gems} = s);
+    fast = !!s.fast; touched = true;
+  });
+  // The board changed: kept for resume (the account sync batches the writes).
+  const keepWalk = () => { touched = true; ui.save(); };
+  addEventListener('pagehide', () => { if (touched && !ended) ui.save(); }, {signal: ui.signal});
   const grid = ui.grid(4,'animal-board');
   const cells = tiles.map((_,i) => {
     const btn = document.createElement('button');
@@ -516,22 +561,22 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
     return btn;
   });
   const bar = ui.row(), start = document.createElement('button');
-  start.type='button';start.className='piece primary';start.textContent='출발';start.onclick=begin;bar.append(start);
+  start.type='button';start.className='piece primary';start.textContent=resumed?'이어서 출발':'출발';start.onclick=begin;bar.append(start);
   const speed = document.createElement('button');
   speed.type = 'button'; speed.className = 'piece'; speed.textContent = '빠르게';
-  speed.setAttribute('aria-pressed','false');
+  speed.setAttribute('aria-pressed',String(fast));
   speed.onclick = () => { fast = !fast; speed.setAttribute('aria-pressed',String(fast)); };
   bar.append(speed);
   function begin() {
     if (running || ended) return;
-    running = true; start.hidden = true; previous = undefined;
+    running = true; start.hidden = true; previous = undefined; keepWalk();
     ui.status('거북이 앞의 길을 이으세요'); frame = requestAnimationFrame(tick);
   }
   function move(i) {
     if (ended || !neighbors(hole,4,3,orth).includes(i)) return;
     if (animal === i) animal = hole;
     tiles[hole] = tiles[i]; tiles[i] = null; hole = i;
-    ui.sfx('lock'); ui.buzz('tap'); render();
+    ui.sfx('lock'); ui.buzz('tap'); render(); keepWalk();
   }
   function point(type, side, t) {
     const a = edges[side], b = edges[routes[type][side]];
@@ -613,7 +658,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
     if(progress===1) {
       const exit=routes[tiles[animal].type][entry];
       const [next]=neighbors(animal,4,3,[delta[exit]]);
-      if(tiles[next]) {animal=next;entry=(exit+2)%4;progress=0;stalled=0;ui.status('거북이 앞의 길을 이으세요');}
+      if(tiles[next]) {animal=next;entry=(exit+2)%4;progress=0;stalled=0;ui.status('거북이 앞의 길을 이으세요');keepWalk();}
       else {
         if(!stalled) ui.status('길이 끊겼어요 · 거북이나 빈칸 옆 타일을 옮기세요');
         stalled+=dt;
@@ -631,7 +676,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
     if(!ended) frame=requestAnimationFrame(tick);
   }
   ui.signal.addEventListener('abort',()=>{cancelAnimationFrame(frame);clearTimeout(holdTimer);},{once:true});
-  return () => {ui.board.append(grid,bar);ui.score(score+'점');ui.status('타일을 살펴보고 출발을 누르세요');render();};
+  return () => {ui.board.append(grid,bar);ui.score(score+'점');ui.status(resumed&&!running?'이어서 할 수 있어요 · 길을 살피고 이어서 출발을 누르세요':'타일을 살펴보고 출발을 누르세요');render();};
 });
 register(
   49,
@@ -712,6 +757,28 @@ register(
       },
       { auto: false },
     );
+    // Resume after reload: the layout, the faces and tiles left, the shuffles and the clock.
+    ui.save(() => ({
+      pattern,
+      live: tiles.map((t) => t.live),
+      f: tiles.map((t) => t.f),
+      shuffles,
+      ms: began ? performance.now() - began : 0,
+    }));
+    ui.restore((s) => {
+      if (!patterns[s.pattern]) throw Error('unknown layout');
+      pattern = s.pattern;
+      deal();
+      if (!Array.isArray(s.live) || s.live.length !== tiles.length || !Array.isArray(s.f) || s.f.length !== tiles.length)
+        throw Error('saved on another layout');
+      tiles.forEach((t, k) => {
+        t.live = !!s.live[k];
+        t.f = s.f[k];
+      });
+      shuffles = s.shuffles;
+      // The clock goes on from where it stood (it starts with the first pair).
+      if (s.ms > 0) began = performance.now() - s.ms || -1;
+    });
     // The element each live tile was drawn as in the last paint (for the removal flash).
     const drawn = new Map();
     const at = (x, y, z) => tiles.some((v) => v.live && v.x === x && v.y === y && v.z === z);
@@ -910,6 +977,28 @@ for (const [id, spider] of [
         },
         { auto: false },
       );
+      // Resume after reload: the undo position plus the deal option, the move count and the clock.
+      ui.save(() => ({
+        pos: JSON.stringify({ cols, stock, waste, foundation, sets, setSuits }),
+        draw3,
+        suitCount,
+        moves,
+        ms: began ? performance.now() - began : 0,
+      }));
+      ui.restore((s) => {
+        // A game dealt with another option is not this game: start fresh.
+        if (s.draw3 !== draw3 || s.suitCount !== suitCount) throw Error('saved with another option');
+        const prior = JSON.parse(s.pos);
+        if (!Array.isArray(prior.cols) || prior.cols.length !== cols.length) throw Error('saved on another table');
+        cols.splice(0, cols.length, ...prior.cols);
+        stock.splice(0, stock.length, ...prior.stock);
+        waste.splice(0, waste.length, ...prior.waste);
+        foundation.splice(0, 4, ...prior.foundation);
+        sets = prior.sets;
+        setSuits = Array.isArray(prior.setSuits) ? prior.setSuits.slice(0, sets) : [];
+        moves = s.moves | 0;
+        if (s.ms > 0) began = performance.now() - s.ms || -1;
+      });
       function keep() {
         ui.checkpoint();
         moves++;

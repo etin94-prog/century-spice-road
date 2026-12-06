@@ -451,8 +451,8 @@ function finish(){
 }
 function moveChips(actor, before){
   const opponent=actor!==mySeat();
-  const duration=(opponent?1050:660)/preferences.gemSpeed;
-  const stagger=(opponent?230:105)/preferences.gemSpeed;
+  const duration=pace(opponent?1050:660)/preferences.gemSpeed;
+  const stagger=pace(opponent?230:105)/preferences.gemSpeed;
   let arrived=0;
   let endTime=0;
   g.players[actor].tokens.forEach((count,i)=>{

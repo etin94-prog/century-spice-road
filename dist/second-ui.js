@@ -184,7 +184,7 @@ function paint(){
  const heap={choice:heapChoice,quantity,pick(i,n,quiet){const most=all.filter(m=>m.key.startsWith(i+',')).length;heapChoice=i;quantity=Math.max(1,Math.min(most,n));if(!quiet)cue('tick');else cue('bead');paint();},take(){const o=all.filter(m=>m.key.startsWith(heapChoice+','));if(o[quantity-1])act(o[quantity-1]);}};
  if(veil)controls.className='';
  touch({id:veil?0:id,s,area,controls,prefix,choices,cpu,isCard:!veil&&isCard(id),choose,cancel:()=>{prefix=[];paint();},fresh,heap});
- if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},id===29&&s.scoringLines?.length?1550:480);}
+ if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},GameSpeed.ms(id===29&&s.scoringLines?.length?1550:480));}
 }
 function openingDeal(){
  const cards=document.querySelectorAll('#surface .playing');

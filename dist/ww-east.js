@@ -230,6 +230,41 @@ register(
       fresh.clear();
     }
     deal();
+    // Resume after reload: the stock in its order, both hands, the field, the captures, the koi-koi
+    // calls and the match so far, plus any open choice (two same-month cards, stop or koi-koi).
+    ui.save(() => ({
+      span, round, opener, total: total.slice(), stock: stock.slice(), hand: hand.map((h) => h.slice()), field: field.slice(),
+      won: won.map((w) => w.slice()), previous: previous.slice(), pending: pending && { c: pending.c, matches: pending.matches.slice(), fromDeck: !!pending.fromDeck },
+      prompt, note, flipped, summary,
+    }));
+    ui.restore((s) => {
+      const card = (c) => Number.isInteger(c) && c >= 0 && c < 48,
+        list = (a) => Array.isArray(a) && a.every(card),
+        pair = (a) => Array.isArray(a) && a.length === 2;
+      // A match saved under another length is not this game; every card must be where it was.
+      if (s.span !== span || !(s.round >= 1 && s.round <= span) || !list(s.stock) || !list(s.field) || !pair(s.hand) || !s.hand.every(list) || !pair(s.won) || !s.won.every(list))
+        throw Error('saved under another match');
+      const all = [...s.stock, ...s.field, ...s.hand.flat(), ...s.won.flat(), ...(s.pending ? [s.pending.c] : [])];
+      if (all.length !== 48 || new Set(all).size !== 48) throw Error('saved cards do not add up');
+      if (s.pending && !(list(s.pending.matches) && s.pending.matches.length === 2 && card(s.pending.c))) throw Error('saved choice is broken');
+      round = s.round;
+      opener = s.opener === 1 ? 1 : 0;
+      total[0] = s.total?.[0] | 0;
+      total[1] = s.total?.[1] | 0;
+      stock = s.stock.slice();
+      hand = s.hand.map((h) => h.slice());
+      field = s.field.slice();
+      won = s.won.map((w) => w.slice());
+      previous = [s.previous?.[0] | 0, s.previous?.[1] | 0];
+      pending = s.pending ? { c: s.pending.c, matches: s.pending.matches.slice(), fromDeck: !!s.pending.fromDeck } : null;
+      prompt = !!s.prompt;
+      note = typeof s.note === 'string' ? s.note : '';
+      flipped = card(s.flipped) ? s.flipped : null;
+      summary = s.summary && typeof s.summary === 'object' ? { p: s.summary.p | 0, points: s.summary.points | 0, yaku: String(s.summary.yaku || '') } : null;
+      chosen = null;
+      lastTurn = null;
+      fresh.clear();
+    });
     // The AI by difficulty. Easy plays any card and rarely presses on; normal keeps the table's
     // weights; hard weighs what each capture does for its yaku and against mine, and presses on
     // only with cards in hand, a small score and no yaku one card away for me.

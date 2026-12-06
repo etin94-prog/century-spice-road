@@ -66,10 +66,13 @@ export function buzz(name) {
 // drawn over the element, so it also works on a square whose piece has just left).
 // opts: { delay (ms), color, x, y (px, where a slide starts from) }.
 const overlays = new Set(['capture', 'glow']);
+// The shared game speed (game-speed.js): effect timings and the opponent's pause stretch with it.
+// The CSS side reads --game-speed, which game-speed.js sets on <html>.
+const slow = (ms) => (globalThis.GameSpeed ? globalThis.GameSpeed.ms(ms) : ms);
 export function fx(target, name, opts = {}) {
   if (calm.matches || !target || !name || typeof document === 'undefined') return;
   const list = typeof target === 'string' ? document.querySelectorAll(target) : target instanceof Element ? [target] : target;
-  const delay = Math.max(0, opts.delay || 0);
+  const delay = slow(Math.max(0, opts.delay || 0));
   for (const el of list) {
     if (!(el instanceof Element) || !el.isConnected) continue;
     if (overlays.has(name)) {
@@ -81,7 +84,7 @@ export function fx(target, name, opts = {}) {
       if (opts.color) ring.style.setProperty('--fx-color', opts.color);
       if (delay) ring.style.setProperty('--fx-delay', delay + 'ms');
       document.body.append(ring);
-      setTimeout(() => ring.remove(), delay + 280);
+      setTimeout(() => ring.remove(), delay + slow(280));
       continue;
     }
     const cls = 'fx-' + name;
@@ -91,7 +94,7 @@ export function fx(target, name, opts = {}) {
     if (opts.x !== undefined) el.style.setProperty('--fx-x', opts.x + 'px');
     if (opts.y !== undefined) el.style.setProperty('--fx-y', opts.y + 'px');
     el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), delay + 300);
+    setTimeout(() => el.classList.remove(cls), delay + slow(300));
   }
 }
 export const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -633,7 +636,7 @@ export function runTable(def, signal) {
         .filter((cell) => !cell.classList.contains('empty') && (cell.textContent.trim() || cell.children.length));
       if (arrived.length && arrived.length <= 2 && !calm.matches) {
         for (const cell of arrived) cell.classList.add('fx-land');
-        setTimeout(() => arrived.forEach((cell) => cell.classList.remove('fx-land')), 300);
+        setTimeout(() => arrived.forEach((cell) => cell.classList.remove('fx-land')), slow(300));
       }
     } else lastMove = [];
     previous = snap;
@@ -774,7 +777,7 @@ export function runTable(def, signal) {
     clearTimeout(pending);
     pending = setTimeout(() => {
       if (!signal.aborted) fn();
-    }, ms);
+    }, slow(ms));
   }
   signal.addEventListener('abort', () => clearTimeout(pending), { once: true });
   const ui = {

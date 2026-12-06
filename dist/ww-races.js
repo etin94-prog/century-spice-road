@@ -64,6 +64,19 @@ register(
         }
       return Math.min(1, risk);
     }
+    // Resume after reload: the pawns, the die on the table and what the AI did since my roll.
+    ui.save(() => ({ seated, pos: pos.map((list) => list.slice()), die, again, moved, recap: recap.slice() }));
+    ui.restore((s) => {
+      const square = (n) => Number.isInteger(n) && n >= -1 && n <= 57;
+      // A game saved with another number of seats is not this game.
+      if (s.seated !== seated || !Array.isArray(s.pos) || s.pos.length !== seated || !s.pos.every((list) => Array.isArray(list) && list.length === 4 && list.every(square)))
+        throw Error('saved with another table');
+      s.pos.forEach((list, k) => (pos[k] = list.slice()));
+      die = Number.isInteger(s.die) && s.die >= 0 && s.die <= 6 ? s.die : 0;
+      again = !!s.again;
+      moved = s.moved && s.moved.s >= 0 && s.moved.s < seated && s.moved.i >= 0 && s.moved.i < 4 ? { s: s.moved.s, i: s.moved.i } : null;
+      recap = Array.isArray(s.recap) ? s.recap.filter((t) => typeof t === 'string').slice(-12) : [];
+    });
     // AI: how much it likes moving a pawn from n to dest. Easy: the furthest run. Normal: captures,
     // safe squares, the home column and finishing. Hard: also the risk of being hit where it lands
     // and the risk it leaves behind.
