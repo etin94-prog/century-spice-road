@@ -72,9 +72,18 @@ export function effects(s){
   return {card,j:card,k:'',idx}
  }).filter(x=>x.idx!==s.off&&!x.card.expired)
 }
-function covers(s,cards,suits){
- if(!suits.length)return true
- return cards.some((c,i)=>matches(s,c,suits[0])&&covers(s,cards.filter((_,j)=>j!==i),suits.slice(1)))
+// Flower Pot needs four separate cards. Seeing Double counts both
+// black suits of a single Smeared card. A Wild fills only one gap.
+function suitCoverage(s,cards,flower){
+ const found=new Set(),order=flower?[1,3,0,2]:[2,3,0,1]
+ for(const wild of [false,true])for(const c of cards){
+  if((c.e==='wild')!==wild||((wild||!flower)&&dead(s,c)))continue
+  for(const suit of order)if(!found.has(suit)&&matches(s,c,suit)){
+   found.add(suit)
+   if(flower||wild)break
+  }
+ }
+ return flower?found.size===4:found.has(2)&&found.size>=2
 }
 export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const fx=effects(s),count=k=>fx.filter(x=>x.k===k).length,last=s.left===1
@@ -211,8 +220,8 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
   if(k==='boots')hit(0,2*Math.max(0,Math.floor(s.money/5)))
   if(k==='swash')hit(0,s.j.reduce((n,a)=>n+(a===j?0:sale(s,a)),0))
   if(k==='throwback')hit(0,0,1+s.skips*.25)
-  if(k==='flower'&&covers(s,scoring,[0,1,2,3]))hit(0,0,3)
-  if(k==='seeing'&&[0,1,3].some(i=>covers(s,scoring,[2,i])))hit(0,0,2)
+  if(k==='flower'&&suitCoverage(s,scoring,true))hit(0,0,3)
+  if(k==='seeing'&&suitCoverage(s,scoring,false))hit(0,0,2)
   if(k==='stunt')hit(250)
   if(k==='misprint')hit(0,Math.floor(random('misprint')*24))
   const p=Number(k[1])

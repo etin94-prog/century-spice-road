@@ -193,3 +193,16 @@ test('Plant suppresses discarded face, suit and rank effects, but Yorick counts 
   assert.deepEqual([s.money,...s.j.slice(3).map(j=>j.n),s.items.length],disabled?[35,9,3,3,2]:[0,0,0,3,0])
  }
 })
+
+test('Seeing Double and Flower Pot assign Smeared, Wild and debuffed suits independently',()=>{
+ const score=(ks,cs)=>S.score(game(...ks),cs,[],()=>1)
+ assert.equal(score(['smeared','blueprint','seeing'],[card(2)]).total,28)
+ assert.equal(score(['seeing'],[card(2,{e:'wild'})]).total,7)
+ const four=[0,1,2,3].map((s,i)=>card(2,{s,id:i,spent:s===2}))
+ assert.equal(score(['seeing'],four).total,score([],four).total)
+ assert.equal(score(['flower'],four).total,3*score([],four).total)
+ four[2].e='wild'
+ assert.equal(score(['flower'],four).total,score([],four).total)
+ four[2].spent=false
+ assert.equal(score(['flower','seeing'],four).total,6*score([],four).total)
+})

@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=b15'
 import * as D from './balatro-data.mjs?v=b15'
-import * as E from './balatro-engine.mjs?v=parity-discard'
-import * as S from './balatro-score.mjs?v=gp202'
+import * as E from './balatro-engine.mjs?v=parity-suits'
+import * as S from './balatro-score.mjs?v=parity-suits'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
