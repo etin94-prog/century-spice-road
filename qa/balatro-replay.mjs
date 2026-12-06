@@ -246,3 +246,17 @@ test('Wheel and X-ray Vision each consume a draw per card, only Wheel scales wit
  assert.equal(s.hidden.length,expected.length)
  for(const key of ['wheel','flipped_card'])assert.equal(s.streams[key],ref.streams[key])
 })
+
+test('To Do List consumes one roll per active copy at settlement, none on shop entry for owned cards',()=>{
+ const s=game('todo','todo'),ref=restore(s)
+ assert.equal(s.streams.to_do,undefined)
+ s.j[0].todo=0;s.j[1].todo=1
+ E.begin(s);s.score=300;E.act(s,[s.hand[0]])
+ const expected=[0,1].map(old=>{
+  const choices=[6,5,1,0,8,4,2,3,7].filter(i=>i!==old)
+  return choices[Math.floor(E.rand(ref,'to_do')*choices.length)]
+ })
+ assert.deepEqual(s.j.map(j=>j.todo),expected)
+ const resumed=restore(s);E.cash(resumed)
+ assert.deepEqual(resumed.j.map(j=>j.todo),expected)
+})

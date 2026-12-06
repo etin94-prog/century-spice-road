@@ -93,9 +93,11 @@ function targets(s){
  const c=pick(s,s.cards.filter(a=>a.e!=='stone'),'idol')||{r:14,s:0}
  s.idol={r:c.r,s:c.s};const ranked=s.cards.filter(a=>a.e!=='stone');s.mail=pick(s,ranked,'mail')?.r||14;s.castle=pick(s,ranked,'castle')?.s||0
  s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),'ancient')
- // To Do List rerolls to a different visible hand each round, per card.
- const todo=old=>pick(s,planets(s).filter(i=>i!==old),'to_do')
- s.todo=todo(s.todo);for(const j of s.j)if(j.k==='todo')j.todo=todo(j.todo??s.todo)
+
+}
+// Lua pairs(G.GAME.hands) order, including secret hands only once visible.
+function todoHand(s,old){
+ return pick(s,[10,6,5,1,0,8,4,2,11,9,3,7].filter(i=>i!==old&&(i<9||s.played[i])),'to_do')
 }
 function common(s,source='rif'){for(let i=0;i<2&&s.j.length<slots(s);i++)s.j.push(joker(s,0,[],false,source))}
 function do_leaveShop(s){
@@ -274,6 +276,7 @@ function settle(s,rescued=false){
   if(j.rental)rent+=3
   const pay=n=>{if(n)payouts.push([jokers[j.k][0],n])}
   if(i!==s.off&&!j.expired){
+   if(j.k==='todo')j.todo=todoHand(s,j.todo??s.todo)
    if(j.k==='gold')pay(4)
    if(j.k==='delay'&&!s.thrown)pay(2*s.dis)
    if(j.k==='cloud')pay(s.cards.filter(c=>c.r===9&&c.e!=='stone').length)
@@ -381,7 +384,7 @@ function joker(s,rare,exclude=[],store=false,source=store?'sho':'gen'){
  if(rarity===3)s.legendOffered=true
  const candidates=unstamped.length?unstamped:pool.length?pool:fallback
  const k=sample(s,poolOrder.joker[rarity],candidates,rarity===3?'Joker4':'Joker'+(rarity+1)+key)||'joker',a={t:'joker',k,n:0}
- if(k==='todo')a.todo=pick(s,planets(s),'to_do')
+ if(k==='todo')a.todo=todoHand(s)
  const ed=jokerEdition(1-rand(s,'edi'+key),2**tier(s,'shine'))
  if(ed)a.ed=ed
  if(s.challenge===8)a.eternal=true
