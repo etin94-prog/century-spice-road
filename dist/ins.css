@@ -94,7 +94,7 @@ aside button{font-size:14px;padding:5px 8px;min-height:36px}
 .hand{margin:12px auto 6px}
 .last{color:#efce94;text-shadow:1px 1px 3px black}
 @media(max-width:850px){
- .battle{--card:min(calc((100vw - 330px)/var(--n)),13.8vh)}
+ .battle{--card:min(calc((100vw - 380px)/var(--n)),13.8vh)}
 }
 @media(max-width:720px){
  body,body.title{background-size:auto 100svh;background-position:center top}
@@ -173,3 +173,66 @@ aside button{font-size:14px;padding:5px 8px;min-height:36px}
 .commands>div{flex-wrap:wrap;min-width:0}
 .commands button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Screen options: rotate prompt when the landscape lock cannot hold (iPhone). */
+#rotate{display:none}
+@media(orientation:portrait) and (max-width:760px){body.want-landscape #rotate{display:flex;position:fixed;inset:0;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#0b0705f2;color:#ffe5ba;font-weight:700}body.want-landscape #rotate b{font-size:54px;animation:rotate-hint 1.6s ease-in-out infinite}}
+@keyframes rotate-hint{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+/* Wide battle: three columns that fit one screen. Left: scale and opponent. Centre:
+   board over hand. Right: items, the bell and the prompt, under the right thumb. */
+.battle.wide{--side:clamp(138px,17vw,260px);--card:max(56px,min(calc((100svh - var(--bar,52px) - 54px)/4.44),calc((100vw - 2*var(--side) - 64px)/var(--n)),176px));display:grid;grid-template-columns:minmax(var(--side),1fr) auto minmax(var(--side),1fr);gap:clamp(8px,1.6vw,24px);max-width:none;height:calc(100svh - var(--bar,52px));padding:6px clamp(6px,1.2vw,18px);overflow:hidden}
+.wide .side{display:flex;flex-direction:column;gap:8px;min-height:0;max-width:280px;width:100%;justify-self:center}
+.wide .left{justify-content:center}
+.wide .opponent{padding:0}
+.wide .opponent .eyebrow{display:block;padding:5px 8px;letter-spacing:.06em;font-size:13px}
+.wide aside{max-width:none;padding:8px}
+.wide .mid{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0;min-width:0}
+.wide .board{gap:5px;padding:5px}
+.wide .lane{gap:6px}
+.wide .q .slot,.wide .q .card{height:calc(var(--card)*.42);min-height:28px}
+.wide .hand{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;overflow-y:visible;margin:0;padding:7px 2px 2px;gap:6px;min-height:calc(var(--card)*1.34 + 9px);scrollbar-width:thin}
+.wide .right{justify-content:flex-end}
+.wide .tools{flex:0 1 auto;overflow-y:auto;min-height:0;align-content:start}
+.wide .commands{flex-direction:column;align-items:stretch;margin:0;padding:8px;gap:6px;border:1px solid #966737}
+.wide .commands>div{max-width:none;flex-direction:column;align-items:stretch}
+.wide .commands button{width:100%}
+.wide .commands .primary{min-height:52px;font-size:17px;min-width:0}
+.wide .commands span{text-align:left}
+.wide .last{font-size:12px;max-height:3.2em;overflow:hidden;text-align:left;flex:none}
+.wide .scale svg{max-height:min(90px,18svh)}
+/* Short landscape (phones sideways): the header joins the left column so the
+   board gets the whole height. */
+@media(max-height:560px){
+ body.combat.wide header{position:fixed;z-index:6;top:0;left:max(6px,env(safe-area-inset-left));width:clamp(138px,17vw,260px);flex-wrap:wrap;justify-content:center;gap:3px;padding:4px;border:1px solid #8d6e4544;border-top:0;border-radius:0 0 6px 6px}
+ body.combat.wide header b{display:none}
+ body.combat.wide header a,body.combat.wide header button{font-size:11px;padding:3px 6px;min-height:30px;margin:0}
+ body.combat.wide .battle{height:100svh;--bar:0px}
+ body.combat.wide .left{justify-content:flex-end}
+ .wide .scale small,.wide .tools .eyebrow{display:none}
+ .wide .scale svg{max-height:52px}
+ .wide aside p,.wide .scale b{margin:2px 0;font-size:13px}
+ .wide .meter{margin:3px 0}
+ .wide aside button{min-height:34px;font-size:13px;padding:4px 6px}
+ .wide .commands span{font-size:12px;line-height:1.35;max-height:5.4em;overflow-y:auto}
+ .wide .last{display:none}
+ .wide .card b{font-size:clamp(9px,13cqw,15px)}
+ .wide .marks{font-size:clamp(8px,11cqw,13px)}
+ header{padding:3px 8px}
+ header a,header button{min-height:32px;padding:4px 9px;font-size:12px}
+ .sheet{margin:8px auto 12px;padding:10px 14px}
+ .sheet h2{margin:2px 0 6px;font-size:22px}
+ .sheet p{margin:6px 0}
+ .sheet .row{margin:8px auto}
+}
+/* Wide map: route on the right, heading and buttons on the left. */
+@media(orientation:landscape) and (min-width:640px) and (min-aspect-ratio:13/10){
+ .sheet:has(.trail){width:min(980px,97%)}
+ .trail{display:grid;grid-template-columns:minmax(170px,1fr) minmax(260px,1.5fr);grid-template-areas:"head map" "foot map";gap:0 20px;align-items:center}
+ .trail-head{grid-area:head;align-self:end}
+ .trail-foot{grid-area:foot;align-self:start}
+ .trail .map{grid-area:map;width:100%;margin:0}
+}
+@media(orientation:landscape) and (max-height:560px){
+ .trail .node button{font-size:12px;padding:2px 3px;min-height:0}
+ .trail .node strong{font-size:17px;line-height:1.1}
+}
