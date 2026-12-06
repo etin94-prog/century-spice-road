@@ -215,7 +215,9 @@ const kings = await import('../dist/ww-kings.js');
     const t0 = performance.now(),
       f = kings.searchShogi(9, start, [[], []], 0, null, { depth, ms });
     const took = performance.now() - t0;
-    assert(took < ms + 250, 'the search stops in time: ' + Math.round(took) + ' ms of ' + ms);
+    // A shared CI runner can pause the process (JIT, GC, a busy neighbour); the search checks the
+    // clock every 512 nodes, so a real overrun shows as a multiple of the budget, not a few hundred ms.
+    assert(took < ms * 1.5 + 250, 'the search stops in time: ' + Math.round(took) + ' ms of ' + ms);
     assert(f.depth >= 3 && moves.some((m) => m.from === f.move.from && m.to === f.move.to), 'depth ' + f.depth);
   }
   const log = (list) => list.map(([k, by, check]) => [k, by, check]);

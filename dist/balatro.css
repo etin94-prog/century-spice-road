@@ -78,7 +78,7 @@ footer{font:900 11px monospace;letter-spacing:.17em;text-shadow:0 1px 4px #000;b
 .joker{flex-direction:column;align-items:center;justify-content:space-evenly;padding:.04em}
 .joker i{width:100%;aspect-ratio:1;background:center/400% 400%;border-radius:.035em}
 .joker b,.special b{font-size:.132em;line-height:1.1;letter-spacing:-.045em;text-align:center}
-.joker small,.special small{font-size:.102em;letter-spacing:.12em}
+.joker small,.special small{font-size:max(11px,.102em);letter-spacing:.12em}
 .special{flex-direction:column;align-items:center;justify-content:space-between;padding:.12em .06em;background:repeating-conic-gradient(from 12deg,#fff1 0 6deg,transparent 6deg 14deg),radial-gradient(hsl(var(--h) 65% 52%),#16213a 83%);color:#fff3cf;border:.038em solid #ffe9b5;box-shadow:inset 0 0 0 2px #172536,0 5px #112333}
 .special i{font:.59em Georgia;text-shadow:0 4px #182438;line-height:1}
 .planet i{border-radius:50%;width:1em;height:1em;color:transparent;background:repeating-linear-gradient(-16deg,#fff2 0 8%,transparent 9% 16%),radial-gradient(circle at 34% 25%,#fff,hsl(var(--h) 73% 57%) 32%,#171833 80%);box-shadow:0 0 0 2px #fff8,0 0 .3em #ffe8b977;text-shadow:none}
