@@ -5,6 +5,17 @@ import {GADGETS,RELICS} from './guseulbi-data.mjs'
 
 export const W=360,H=560,RB=7.5,RG=14,RP=3.5,STAGES=8,BASE_DROPS=5,BIN_Y=500,TOP_Y=26
 export const QUOTAS=[35,100,280,800,2000,4500,10000,22000]
+export const DIFFICULTIES={
+ calm:{name:'여유 장날',desc:'목표 75% · 낙하 6번',quota:.75,drops:6,springs:3},
+ normal:{name:'보통 장날',desc:'기본 목표 · 낙하 5번',quota:1,drops:BASE_DROPS,springs:2},
+ busy:{name:'대목 장날',desc:'목표 135% · 태엽 1개로 시작',quota:1.35,drops:BASE_DROPS,springs:1},
+}
+export const STARTERS={
+ basic:{name:'빈 작업대',desc:'빈 판으로 시작합니다.'},
+ gear:{name:'톱니 상자',desc:'톱니바퀴 배치 · 첫 진열에 톱니바퀴 · 태엽 −1',device:'gear',partner:'gear'},
+ pond:{name:'생선 바구니',desc:'생선 배치 · 첫 진열에 고양이 · 태엽 −1',device:'fish',partner:'cat'},
+ tea:{name:'찻집 화로',desc:'촛불 배치 · 첫 진열에 찻물 · 태엽 −1',device:'candle',partner:'tea'},
+}
 export const CONDITIONS={
  rain:{name:'빗줄기',desc:'두 장날 동안 구슬의 중력이 25% 강해집니다.',gravity:1.25},
  frost:{name:'굳은 기름',desc:'두 장날 동안 못과 장치의 반동이 35% 줄어듭니다.',bounce:.65},
@@ -46,19 +57,59 @@ function random(o){
  return((t^t>>>14)>>>0)/4294967296
 }
 export const has=(run,id)=>run.relics.includes(id)
-export const drops=run=>BASE_DROPS+(has(run,'pouch')?1:0)
-export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*(activeCondition(run,stage)?.quota??1))
+export const difficulty=run=>DIFFICULTIES[run.difficulty]??DIFFICULTIES.normal
+export const drops=run=>difficulty(run).drops+(has(run,'pouch')?1:0)
+export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*difficulty(run).quota*(activeCondition(run,stage)?.quota??1))
 export function activeCondition(run,stage=run.stage){
  const condition=stage>run.stage&&run.pendingCondition?run.pendingCondition:run.condition
  return stage<=condition?.until&&stage>condition.until-2?CONDITIONS[condition.id]:null
 }
 
-export function newRun(seed,board='yard',mode='market'){
- const run={v:1,seed,rs:seed|0,board,stage:1,drop:0,earned:0,total:0,springs:2,grid:{},relics:[],
-  phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null,mode,history:[]}
+export function newRun(seed,board='yard',mode='market',level='normal',starter='basic'){
+ const run={v:1,seed,rs:seed|0,board,stage:1,drop:0,earned:0,total:0,grid:{},relics:[],
+  phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null,mode,history:[],difficulty:level,banking:mode==='market'}
+ run.springs=difficulty(run).springs
  if(mode==='practice'){run.phase='aim';return run}
  offerGadgets(run)
+ const kit=STARTERS[starter]
+ if(kit?.device){
+  const [first]=layout(board).slots
+  const slot=layout(board).slots.filter(s=>s.row===first.row)
+   .reduce((best,s)=>Math.abs(s.x-W/2)<Math.abs(best.x-W/2)?s:best,first)
+  run.grid[slot.i]={id:kit.device,st:{}}
+  run.springs--
+  if(!run.offer.includes(kit.partner))run.offer[run.offer.length-1]=kit.partner
+  run.starter=starter
+ }
  return run
+}
+
+export function practiceBlueprint(run,x){
+ const cells=Object.entries(run.grid).map(([slot,cell])=>[Number(slot),cell.id])
+ return JSON.stringify([1,run.board,run.seed,x,cells,run.relics])
+}
+
+export function restorePractice(code){
+ if(typeof code!=='string'||code.length>2200)return null
+ let data
+ try{data=JSON.parse(code)}catch{return null}
+ if(!Array.isArray(data)||data.length!==6)return null
+ const [version,board,seed,x,cells,relics]=data
+ if(version!==1||typeof board!=='string'||!Object.hasOwn(BOARDS,board)||!Number.isInteger(seed)||seed!==(seed|0)||
+  !Number.isFinite(x)||x<RB+2||x>W-RB-2||!Array.isArray(cells)||!Array.isArray(relics))return null
+ const {near,slots}=layout(board)
+ if(cells.length>slots.length||relics.length>Object.keys(RELICS).length||new Set(relics).size!==relics.length||
+  relics.some(id=>typeof id!=='string'||!Object.hasOwn(RELICS,id)))return null
+ const run=newRun(seed,board,'practice')
+ for(const cell of cells){
+  if(!Array.isArray(cell)||cell.length!==2)return null
+  const [slot,id]=cell
+  if(!Number.isInteger(slot)||!Object.hasOwn(near,slot)||Object.hasOwn(run.grid,slot)||
+   typeof id!=='string'||!Object.hasOwn(GADGETS,id))return null
+  run.grid[slot]={id,st:{}}
+ }
+ run.relics=relics
+ return {run,x}
 }
 
 export function practicePick(run,id){
@@ -147,7 +198,7 @@ export function startDrop(run,x){
  const at={}
  for(const s of slots){
   const cell=run.grid[s.i]
-  const g=cell?{slot:s.i,row:s.row,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:{...cell.st},d:{hits:0,used:0}}:null
+  const g=cell?{slot:s.i,row:s.row,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:{...cell.st},d:{hits:0,used:0,earned:0}}:null
   if(g){sim.gs.push(g);at[s.i]=g}
   sim.bodies.push({x:s.x,y:s.y,r:g?RG:RP,g,key:s.i})
  }
@@ -158,6 +209,7 @@ export function startDrop(run,x){
  const tagBonus={},mult=1+(has(run,'heavy')?.5:0),finale=sim.final&&has(run,'finale')?2:1
  for(const id of run.relics)if(RELICS[id].tag)tagBonus[RELICS[id].tag]=1.6
  const note=e=>{if(!sim.quiet)sim.events.push(e)}
+ let source=null
  const E=sim.E={
   rng:()=>random(sim),
   gain:()=>sim.gain,
@@ -177,8 +229,9 @@ export function startDrop(run,x){
    }
    const amount=Math.max(1,Math.round(base*m)),key=g?g.id:b&&!raw?'pin':'etc'
    sim.gain+=amount;sim.ledger[key]=(sim.ledger[key]||0)+amount
+   if(g)g.d.earned+=amount
    if(b)b.earned+=amount
-   note({k:'earn',x:g?g.x:b?b.x:W/2,y:g?g.y:b?b.y:TOP_Y,a:amount,slot:g?.slot})
+   note({k:'earn',x:g?g.x:b?b.x:W/2,y:g?g.y:b?b.y:TOP_Y,a:amount,slot:g?.slot,m})
    return amount
   },
   spawn(x,y,vx,vy,from){
@@ -203,9 +256,12 @@ export function startDrop(run,x){
    if(depth>2)return
    sim.hits++
    g.d.hits++
-   note({k:'hit',slot:g.slot,x:g.x,y:g.y,depth})
+   if(!sim.quiet)note({k:'hit',slot:g.slot,x:g.x,y:g.y,depth,from:depth&&source?{x:source.x,y:source.y}:null})
+   const parent=source
+   source=g
    g.def.hit(E,g,b,depth)
    for(const o of E.near(g))o.def.beside?.(E,o,g)
+   source=parent
   }
  }
  sim.magnets=sim.gs.filter(g=>g.def.pull)
@@ -301,28 +357,47 @@ export function stepDrop(sim){
  if(!sim.balls.length)sim.done=true
 }
 
+function clearStage(run){
+ const result=run.last
+ result.cleared=true;result.spare=drops(run)-run.drop
+ run.springs+=result.spare
+ if(run.stage>=STAGES)run.phase='won'
+ else if(run.mode==='market'&&run.stage%2===0){
+  const ids=Object.keys(CONDITIONS).filter(id=>id!==run.condition?.id)
+  run.offer=[0,1].map(()=>ids.splice(Math.floor(random(run)*ids.length),1)[0])
+  run.phase='condition'
+ }else offerRelics(run)
+}
+
+export function bank(run,keepPlaying=false){
+ if(run.phase!=='bank')return false
+ if(keepPlaying)offerGadgets(run)
+ else clearStage(run)
+ return true
+}
+
 export function endDrop(run,sim){
+ const reachedBefore=run.earned>=quota(run)
  for(const g of sim.gs)if(g.def.end&&g.id!=='crown')g.def.end(sim.E,g)
  for(const g of sim.gs)if(g.id==='crown')g.def.end(sim.E,g)
- for(const g of sim.gs)run.grid[g.slot].st=g.st
+ for(const g of sim.gs){
+  const cell=run.grid[g.slot]
+  cell.st=g.st
+  cell.hits=(cell.hits??0)+g.d.hits
+  cell.earned=(cell.earned??0)+g.d.earned
+ }
  run.rs=sim.rs
  for(const [key,amount] of Object.entries(sim.ledger))run.ledger[key]=(run.ledger[key]||0)+amount
  run.drop++;run.earned+=sim.gain;run.total+=sim.gain;run.best=Math.max(run.best,sim.gain)
- const result={gain:sim.gain,cleared:false,spare:0,hits:sim.hits,balls:sim.spawned}
+ const result=run.last={gain:sim.gain,cleared:false,spare:0,hits:sim.hits,balls:sim.spawned,sources:sim.ledger}
  run.history=[...(run.history??[]),{stage:run.stage,drop:run.drop,gain:sim.gain}].slice(-6)
  if(run.mode==='practice')run.phase='aim'
  else if(run.earned>=quota(run)){
-  result.cleared=true;result.spare=drops(run)-run.drop
-  run.springs+=result.spare
-  if(run.stage>=STAGES)run.phase='won'
-  else if(run.mode==='market'&&run.stage%2===0){
-   const ids=Object.keys(CONDITIONS).filter(id=>id!==run.condition?.id)
-   run.offer=[0,1].map(()=>ids.splice(Math.floor(random(run)*ids.length),1)[0])
-   run.phase='condition'
-  }else offerRelics(run)
+  result.targetReached=!reachedBefore
+  if(run.banking&&run.drop<drops(run)){run.phase='bank';run.offer=[]}
+  else clearStage(run)
  }else if(run.drop>=drops(run))run.phase='over'
  else offerGadgets(run)
- run.last=result
  return result
 }
 

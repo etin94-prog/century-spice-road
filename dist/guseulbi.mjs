@@ -1,5 +1,5 @@
 // 구슬비 공방 · 화면. 규칙과 물리는 guseulbi-engine.mjs에 있다.
-import * as G from './guseulbi-engine.mjs'
+import * as G from './guseulbi-engine.mjs?v=2'
 import {GADGETS,RELICS,TAGS,linksTo} from './guseulbi-data.mjs'
 import {sprite,icon} from './guseulbi-art.mjs'
 
@@ -16,7 +16,9 @@ function load(){
  let data={}
  try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
  return{run:data.run?.v===1&&G.BOARDS[data.run.board]?data.run:null,
-  best:{stage:0,total:0,wins:0,runs:0,...data.best},opt:{speed:1,sound:true,...data.opt},taught:!!data.taught}
+  best:{stage:0,total:0,wins:0,runs:0,...data.best},opt:{speed:1,sound:true,...data.opt,
+   level:Object.hasOwn(G.DIFFICULTIES,data.opt?.level)?data.opt.level:'normal',
+   starter:Object.hasOwn(G.STARTERS,data.opt?.starter)?data.opt.starter:'basic'},taught:!!data.taught}
 }
 function save(){
  try{localStorage.setItem(KEY,JSON.stringify(store))}
@@ -25,7 +27,8 @@ function save(){
 
 const store=load()
 let run=null,sim=null,canvas=null,ctx=null,scale=1,carry=0,dragging=false,inspectCandidate=null,sayTimer=0,audio=null,lastBeep=0,combo=0
-const ui={aim:G.W/2,board:store.run?.board||'yard',moving:null,replace:null,hover:null,fx:[],flash:{}}
+const ui={aim:G.W/2,board:store.run?.board||'yard',moving:null,replace:null,hover:null,touchSlot:null,
+ fx:[],flash:{},paused:false}
 const practice=()=>run.mode==='practice'
 
 function say(text){
@@ -54,7 +57,13 @@ function boardSvg(id){
  const dots=G.layout(id).slots.map(s=>`<circle cx="${s.x}" cy="${s.y}" r="9"/>`).join('')
  return`<svg viewBox="20 80 320 420" aria-hidden="true">${dots}</svg>`
 }
+function setting(id,label,choices){
+ const selected=store.opt[id]
+ return `<div class="level"><label for="${id}">${label}</label><select id="${id}" aria-describedby="${id}Note">${Object.entries(choices).map(([key,item])=>`<option value="${key}" ${selected===key?'selected':''}>${item.name}</option>`).join('')}</select>
+ <small id="${id}Note">${choices[selected].desc}</small></div>`
+}
 function title(){
+ if(run?.mode==='practice'&&location.hash.startsWith('#lab='))history.replaceState(null,'',location.pathname+location.search)
  run=null;sim=null;canvas=null
  const b=store.best
  app.innerHTML=`<section class="title">
@@ -64,6 +73,7 @@ function title(){
  <p class="lead">못 판에 장치를 놓고 구슬을 떨어뜨리세요. 여덟 번의 장날마다 목표 금액을 벌어야 공방을 지킬 수 있습니다.</p>
  <h2>판 고르기</h2>
  <div class="boards">${Object.entries(G.BOARDS).map(([id,board])=>`<button type="button" data-board="${id}" aria-pressed="${ui.board===id}">${boardSvg(id)}<b>${board.name}</b><small>${board.desc}</small></button>`).join('')}</div>
+ <div class="settings">${setting('level','장날 난이도',G.DIFFICULTIES)}${setting('starter','시작 꾸러미',G.STARTERS)}</div>
  <div class="actions">
   ${store.run?`<button type="button" class="primary" data-act="resume">이어 하기 · ${store.run.stage}번째 장날</button>`:''}
   <button type="button" class="${store.run?'':'primary'}" data-act="new">새 판 시작</button>
@@ -95,7 +105,7 @@ function play(){
  canvas.addEventListener('pointermove',e=>{
   const p=point(e)
   if(dragging)aimAt(p.x)
-  if(!sim&&(run.phase==='place'||ui.moving!=null))preview(slotAt(p,25))
+  if(e.pointerType!=='touch'&&!sim&&(run.phase==='place'||ui.moving!=null))preview(slotAt(p,25))
  })
  canvas.addEventListener('pointerup',()=>{dragging=false})
  canvas.addEventListener('pointercancel',()=>{dragging=false;inspectCandidate=null})
@@ -103,7 +113,7 @@ function play(){
   if(inspectCandidate!=null&&slotAt(point(e),G.RG+5)?.i===inspectCandidate)inspect(inspectCandidate)
   inspectCandidate=null
  })
- canvas.addEventListener('pointerleave',()=>{if(document.activeElement!==canvas)preview(null)})
+ canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&document.activeElement!==canvas)preview(null)})
  watcher.disconnect();watcher.observe(canvas.parentElement)
  refresh();fit()
 }
@@ -128,8 +138,8 @@ function relicCard(id,i){
  const d=RELICS[id]
  return`<button type="button" class="card relic" data-pick="${i}"><span class="ico">${d.icon}</span><b>${d.name}</b><p>${d.desc}</p></button>`
 }
-function topEarners(limit){
- return Object.entries(run.ledger).sort((a,b)=>b[1]-a[1]).slice(0,limit)
+function scoreRows(ledger,limit){
+ return Object.entries(ledger??{}).sort((a,b)=>b[1]-a[1]).slice(0,limit)
   .map(([id,n])=>`<li><span>${GADGETS[id]?.name??(id==='pin'?'빈 못':id==='bin'?'출구 보너스':'부적')}</span><b>${won(n)}냥</b></li>`).join('')
 }
 
@@ -148,7 +158,8 @@ function refresh(){
  const upcoming=run.pendingCondition&&G.CONDITIONS[run.pendingCondition.id]
  $('#route').innerHTML=practice()?'<h2>연습 공방</h2><p class="muted">장치와 부적을 자유롭게 조합해 보세요.</p>':`<h2>${G.BOARDS[run.board].name}</h2>
   <div class="route" aria-label="장날 진행">${Array.from({length:G.STAGES},(_,i)=>`<span class="${i+1<run.stage?'past':i+1===run.stage?'current':''}">${i+1}</span>`).join('')}</div>
-  <p class="muted">${next?'다음 장날 '+won(next)+'냥':'마지막 장날'}</p>
+  <p class="muted">${G.difficulty(run).name} · ${next?'다음 목표 '+won(next)+'냥':'마지막 장날'}</p>
+  ${run.starter?`<p class="muted starter-note">${G.STARTERS[run.starter].name}</p>`:''}
   ${upcoming?`<p class="condition">다음 장날 제약 · <b>${upcoming.name}</b><br>${upcoming.desc}</p>`:rule?`<p class="condition"><b>${rule.name}</b> · ${run.condition.until}번째 장날까지<br>${rule.desc}</p>`:''}`
  const history=run.history??[]
  $('#history').innerHTML=`<h2>낙하 장부</h2>${history.length?`<ul class="ledger">${[...history].reverse().map(item=>`<li><span>${practice()?'':item.stage+'장 · '}${item.drop}번째 낙하</span><b>+${won(item.gain)}냥</b></li>`).join('')}</ul>`:'<p class="muted">첫 낙하를 기다리는 중</p>'}`
@@ -159,21 +170,26 @@ function refresh(){
  if(sim){
   html=`<div class="live"><small>이번 낙하</small><b id="live">+0냥</b></div>
   <p id="liveChain" class="muted"></p>
-  <div class="row"><button type="button" data-act="speed">빠르기 ×${store.opt.speed}</button><button type="button" data-act="finish">결과 바로 보기</button></div>`
+  <div class="row playback"><button type="button" data-act="pause">일시 정지</button><button type="button" data-act="speed">빠르기 ×${store.opt.speed}</button><button type="button" data-act="finish">바로 정산</button></div>`
  }else if(ui.moving!=null){
   const d=GADGETS[run.grid[ui.moving].id]
-  html=`<p class="guide"><b>${icon(run.grid[ui.moving].id)} ${josa(d.name,'을','를')}</b> 옮길 빈 칸을 누르세요.</p><p class="muted" id="placementInfo"></p><div class="row"><button type="button" data-act="cancelMove">그만두기</button></div>`
+  html=`<p class="guide"><b>${icon(run.grid[ui.moving].id)} ${josa(d.name,'을','를')}</b> 옮길 빈 칸을 누르세요.</p><p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기로 옮기기</button><button type="button" data-act="cancelMove">그만두기</button></div>`
  }else if(run.phase==='draft'){
   html=`<h3>장치 하나를 고르세요</h3><div class="cards n${run.offer.length}">${run.offer.map(gadgetCard).join('')}</div>
   <div class="row"><button type="button" data-act="reroll" ${run.springs<1?'disabled':''}>다시 뽑기 <small>태엽 −1</small></button><button type="button" data-act="skip">건너뛰기 <small>태엽 +1</small></button></div>`
  }else if(run.phase==='place'){
   const d=GADGETS[run.hand]
-  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p><p class="muted" id="placementInfo"></p><div class="row"><button type="button" data-act="unpick">다시 고르기</button></div>`
+  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p><p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
  }else if(run.phase==='aim'){
   html=`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
   <p class="muted">장치를 누르면 설명을 보고 옮기거나 치울 수 있습니다.</p>
-  ${practice()?'<button type="button" data-act="catalog">장치·부적 고르기</button>':''}`
+  ${practice()?'<div class="row"><button type="button" data-act="catalog">장치·부적 고르기</button><button type="button" data-act="share">배치 링크</button></div>':''}`
+ }else if(run.phase==='bank'){
+  const remaining=G.drops(run)-run.drop
+  html=`<div class="bank-stamp"><h3>장날 목표 달성</h3><b>${won(have)}냥</b></div>
+  <p class="muted">남은 낙하 ${remaining}번을 태엽으로 바꾸거나 수익을 더 쌓을 수 있습니다.</p>
+  <div class="row"><button type="button" class="primary" data-act="bank">장날 정산 <small>태엽 +${remaining}</small></button><button type="button" data-act="extend">한 번 더 낙하</button></div>`
  }else if(run.phase==='condition'){
   html=`<h3>다음 두 장날의 제약</h3><p class="muted">조건 하나를 고른 뒤 보상 부적을 받습니다.</p><div class="cards conditions">${run.offer.map((id,i)=>`<button type="button" class="card" data-pick="${i}"><b>${G.CONDITIONS[id].name}</b><p>${G.CONDITIONS[id].desc}</p></button>`).join('')}</div>`
  }else if(run.phase==='relic'){
@@ -183,12 +199,14 @@ function refresh(){
   const win=run.phase==='won'
   html=`<h3>${win?'여덟 장날을 모두 치렀습니다!':'공방 문을 닫았습니다'}</h3>
   <p class="muted">${win?'공방을 지켜 냈습니다.':run.stage+'번째 장날의 목표 '+won(need)+'냥에 '+won(Math.max(0,need-run.earned))+'냥이 모자랐습니다.'}</p>
-  <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li><li><span>가장 큰 낙하</span><b>${won(run.best)}냥</b></li>${topEarners(3)}</ul>
+  <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li><li><span>가장 큰 낙하</span><b>${won(run.best)}냥</b></li>${scoreRows(run.ledger,3)}</ul>
   <div class="row"><button type="button" class="primary" data-act="again">다시 하기</button><button type="button" data-act="title">처음 화면</button></div>`
  }
  const last=run.last
  panel.innerHTML=html+(!sim&&last?`<details class="receipt"><summary>직전 낙하 <b>+${won(last.gain)}냥</b></summary>
-  <p class="muted">${last.hits==null?'':`장치 발동 ${won(last.hits)}회 · 구슬 ${won(last.balls)}개`}${last.spare?` · 태엽 +${last.spare}`:''}</p></details>`:'')
+  <p class="muted">${last.hits==null?'':`장치 발동 ${won(last.hits)}회 · 구슬 ${won(last.balls)}개`}${last.spare?` · 태엽 +${last.spare}`:''}</p>
+  ${last.sources?`<ul class="ledger" aria-label="직전 낙하 수익 내역">${scoreRows(last.sources)}</ul>`:''}</details>`:'')
+ ui.touchSlot=null
  preview(null)
  if(run.phase==='aim'&&ui.moving==null)aimAt(ui.aim)
 }
@@ -223,10 +241,14 @@ function preview(slot){
  const names=near.filter(i=>i!==ui.moving&&run.grid[i]).map(i=>GADGETS[run.grid[i].id].name)
  const links=slot?placementLinks(slot):[]
  const old=slot&&run.grid[slot.i]
+ const confirm=$('[data-act="confirmPlace"]')
+ confirm.hidden=!slot||ui.touchSlot!==slot.i
+ confirm.disabled=ui.moving!=null&&!!old
+ confirm.textContent=ui.moving!=null?'여기로 옮기기':old?'이 장치 교체':'여기에 놓기'
  info.textContent=slot?`${slot.row+1}행 ${slot.col+1}열 · ${old?GADGETS[old.id].name:'빈 못'} · 인접 장치 ${names.join(', ')||'없음'}${links.length?' · 연계 '+links.length+'개':''}`:'판에서 칸을 가리키면 인접 장치를 볼 수 있습니다.'
  $('#boardhint').textContent=info.textContent
 }
-function selectSlot(s){
+function selectSlot(s,confirmed=false){
  if(ui.moving!=null){
   if(s&&G.move(run,ui.moving,s.i)){ui.moving=null;beep(520);save();refresh()}
   else say('빈 칸을 눌러 주세요.')
@@ -234,7 +256,7 @@ function selectSlot(s){
  }
  if(!s)return
  const old=run.grid[s.i]
- if(old&&ui.replace!==s.i){ui.replace=s.i;say('한 번 더 선택하면 '+josa(GADGETS[old.id].name,'을','를')+' 치우고 놓습니다.');return}
+ if(old&&ui.replace!==s.i&&!confirmed){ui.replace=s.i;say('한 번 더 선택하면 '+josa(GADGETS[old.id].name,'을','를')+' 치우고 놓습니다.');return}
  ui.replace=null
  if(G.place(run,s.i)){ui.flash[s.i]=performance.now();beep(660,.12);save();refresh()}
 }
@@ -242,7 +264,13 @@ function down(e){
  inspectCandidate=null
  if(!run||sim)return
  const p=point(e),s=slotAt(p,24)
- if(ui.moving!=null||run.phase==='place'){preview(s);selectSlot(s);return}
+ if(ui.moving!=null||run.phase==='place'){
+  const touch=e.pointerType==='touch',confirmed=touch&&s&&ui.touchSlot===s.i
+  ui.touchSlot=touch?s?.i??null:null
+  preview(s)
+  if(!touch||confirmed)selectSlot(s,confirmed)
+  return
+ }
  if((run.phase==='aim'||run.phase==='draft')&&s&&run.grid[s.i]&&Math.hypot(s.x-p.x,s.y-p.y)<G.RG+5){inspectCandidate=s.i;return}
  if(run.phase==='aim'){
   dragging=true;aimAt(p.x)
@@ -273,16 +301,17 @@ const closeRow='<div class="row"><button type="button" class="primary" data-act=
 function inspect(slot){
  const cell=run.grid[slot],d=GADGETS[cell.id]
  open(`<h2>${icon(cell.id)} ${d.name}</h2><p class="meta">${tagChip(d.tag)}${stars(d.rare)}</p><p>${d.desc}</p>
- <p class="muted">이 판에서 ${josa(d.name,'이','가')} 번 돈: ${won(run.ledger[cell.id]||0)}냥</p>
+ ${cell.hits!=null?`<p class="muted">이 장치의 기록 · 발동 ${won(cell.hits)}회 · 수익 ${won(cell.earned)}냥</p>`:''}
+ <p class="muted">${d.name} 종류 전체 수익 · ${won(run.ledger[cell.id]||0)}냥</p>
  <div class="row"><button type="button" data-act="move" data-slot="${slot}" ${!practice()&&run.springs<1?'disabled':''}>옮기기${practice()?'':' · 태엽 1'}</button><button type="button" data-act="scrap" data-slot="${slot}">치우기</button><button type="button" class="primary" data-act="close">닫기</button></div>`)
 }
 function help(){
  open(`<h2>놀이 방법</h2><ol class="help">
- <li><b>목표</b> 장날마다 정해진 금액을 낙하 ${G.BASE_DROPS}번 안에 벌어야 합니다. 여덟 번째 장날까지 넘기면 승리합니다.</li>
- <li><b>장치 놓기</b> 낙하 전마다 장치 셋 중 하나를 골라 판의 칸에 놓습니다. 이미 놓인 장치 위에 놓으면 바뀝니다.</li>
+ <li><b>목표</b> 장날마다 제한된 낙하 횟수 안에 정해진 금액을 벌어야 합니다. 여덟 번째 장날까지 넘기면 승리합니다.</li>
+ <li><b>장치 놓기</b> 낙하 전마다 장치 하나를 골라 판에 놓습니다. 터치 화면에서는 칸을 먼저 눌러 연계를 살핀 뒤 배치를 확정합니다.</li>
  <li><b>낙하</b> 판을 눌러 자리를 정하고 구슬을 떨어뜨립니다. 빈 못에 맞으면 1냥, 장치에 맞으면 그 장치가 울립니다.</li>
  <li><b>출구</b> 바닥의 출구마다 배수가 있습니다. 구슬이 빠져나갈 때 그 구슬이 번 돈에 덤이 붙습니다.</li>
- <li><b>태엽</b> 목표를 일찍 채우면 남은 낙하만큼 태엽을 받습니다. 태엽으로 장치를 다시 뽑거나 옮깁니다.</li>
+ <li><b>태엽</b> 새 판에서 목표를 일찍 채우면 한 번 더 떨어뜨리거나, 장날을 정산해 남은 낙하만큼 태엽을 받습니다. 태엽으로 장치를 다시 뽑거나 옮깁니다.</li>
  <li><b>부적</b> 장날을 넘길 때마다 판 전체에 듣는 부적 하나를 고릅니다.</li>
  <li><b>장터 제약</b> 새 판에서 두 번째, 네 번째, 여섯 번째 장날을 넘기면 다음 두 장날에 적용할 제약을 고릅니다.</li>
  </ol>${closeRow}`)
@@ -295,7 +324,7 @@ function codex(){
 }
 function menu(){
  open(`<h2>${practice()?'연습 공방':run.stage+'번째 장날'}</h2>
- <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li>${topEarners(8)}</ul>
+ <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li>${scoreRows(run.ledger,8)}</ul>
  <div class="stack">
   <button type="button" data-act="journal">낙하 장부와 부적</button>
   <button type="button" data-act="help">놀이 방법</button>
@@ -314,10 +343,12 @@ function record(){
  if(run.phase==='won')b.wins++
  store.run=null;save()
 }
-function begin(mode='market'){
- run=G.newRun((Math.random()*2**31)|0,ui.board,mode)
+function begin(mode='market',shared=null){
+ sim=null;dragging=false;inspectCandidate=null
+ if(dialog.open)dialog.close()
+ run=shared?.run??G.newRun((Math.random()*2**31)|0,ui.board,mode,store.opt.level,store.opt.starter)
  if(!practice()){store.run=run;store.best.runs++}
- ui.aim=G.W/2;ui.moving=ui.replace=ui.hover=null;ui.fx=[];ui.flash={}
+ ui.aim=shared?.x??G.W/2;ui.board=run.board;ui.moving=ui.replace=ui.hover=null;ui.fx=[];ui.flash={}
  save();play()
  if(!practice()&&!store.taught)help()
 }
@@ -325,6 +356,21 @@ function begin(mode='market'){
 function catalog(){
  const items=Object.entries({...GADGETS,...RELICS}).map(([id,d])=>`<button type="button" data-lab="${id}" title="${d.desc}" ${d.rare?'':`aria-pressed="${G.has(run,id)}"`}>${d.rare?icon(id):d.icon} ${d.name}</button>`).join('')
  open(`<h2>연습 공방 · 장치와 부적</h2><p class="muted">장치를 고르면 배치할 수 있습니다. 부적을 고르면 효과가 켜지거나 꺼집니다.</p><div class="catalog">${items}</div>${closeRow}`)
+}
+
+function share(){
+ const url=new URL(location.href)
+ url.hash=new URLSearchParams({lab:G.practiceBlueprint(run,ui.aim)}).toString()
+ open(`<h2>연습 공방 배치 링크</h2><p class="muted">판, 장치, 부적, 조준 위치를 담습니다. 링크를 열면 장치 상태와 수익이 초기화된 연습판이 시작됩니다.</p>
+ <label for="shareUrl">배치 링크</label><input id="shareUrl" type="url" readonly><p id="shareResult" class="muted" role="status"></p>
+ <div class="row"><button class="primary" type="button" data-act="copyShare">링크 복사</button><button type="button" data-act="close">닫기</button></div>`)
+ $('#shareUrl').value=url.href
+}
+
+async function copyShare(){
+ const input=$('#shareUrl'),message=$('#shareResult')
+ try{await navigator.clipboard.writeText(input.value);message.textContent='링크를 복사했습니다.'}
+ catch{input.focus();input.select();message.textContent='선택된 링크를 직접 복사하세요.'}
 }
 
 function act(name,el){
@@ -343,16 +389,38 @@ function act(name,el){
   return
  }
  if(name==='title'){dialog.close();title();return}
- if(name==='again'){ui.board=run.board;begin();return}
+ if(name==='again'){
+  ui.board=run.board;store.opt.level=run.difficulty??'normal';store.opt.starter=run.starter??'basic'
+  begin();return
+ }
  if(name==='quit'){
   if(el.dataset.sure){dialog.close();sim=null;if(practice()){title();return}run.phase='over';record();refresh()}
   else{el.dataset.sure=1;el.textContent='정말 포기하려면 한 번 더 누르세요'}
   return
  }
- if(name==='speed'){store.opt.speed=store.opt.speed===1?2:store.opt.speed===2?4:1;save();el.textContent='빠르기 ×'+store.opt.speed;return}
+ if(name==='speed'){
+  const speeds=[1,2,4,.5]
+  store.opt.speed=speeds[(speeds.indexOf(store.opt.speed)+1)%speeds.length]
+  save();el.textContent='빠르기 ×'+store.opt.speed;return
+ }
+ if(name==='pause'&&sim){ui.paused=!ui.paused;el.textContent=ui.paused?'계속 재생':'일시 정지';return}
  if(name==='finish'){if(sim){sim.quiet=true;sim.events.length=0;while(!sim.done)G.stepDrop(sim);settle()}return}
  if(sim)return
  if(name==='catalog'&&practice()){catalog();return}
+ if(name==='share'&&practice()){share();return}
+ if(name==='copyShare'&&practice()){void copyShare();return}
+ if(name==='confirmPlace'){
+  if(ui.touchSlot!=null)selectSlot(G.SLOTS[ui.touchSlot],true)
+  return
+ }
+ if(name==='bank'||name==='extend'){
+  if(G.bank(run,name==='extend')){
+   if(run.phase==='won'){fanfare([0,2,4,5,7,9,10]);record()}
+   else if(name==='bank'){fanfare([2,4,7]);say(run.stage+'번째 장날 통과!')}
+   save();refresh()
+  }
+  return
+ }
  if(name==='left'||name==='right'){aimAt(ui.aim+(name==='left'?-6:6));return}
  if(name==='move'){dialog.close();ui.moving=Number(el.dataset.slot);refresh();canvas.focus();return}
  if(name==='cancelMove'){ui.moving=null;refresh();return}
@@ -366,7 +434,7 @@ function act(name,el){
  if(name==='skip'){if(G.skip(run)){save();refresh()}return}
  if(name==='drop'){
   if(run.phase!=='aim'||ui.moving!=null)return
-  sim=G.startDrop(run,ui.aim);carry=0;combo=0
+  sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false
   consume();refresh()
  }
 }
@@ -374,7 +442,10 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-act],[data-pick],[data-board],[data-relic],[data-lab]')
  if(!el||el.disabled)return
  if(el.dataset.act)act(el.dataset.act,el)
- else if(el.dataset.board){ui.board=el.dataset.board;title()}
+ else if(el.dataset.board){
+  ui.board=el.dataset.board
+  for(const button of app.querySelectorAll('[data-board]'))button.setAttribute('aria-pressed',button===el)
+ }
  else if(el.dataset.relic){const d=RELICS[el.dataset.relic];open(`<h2>${d.icon} ${d.name}</h2><p>${d.desc}</p>${closeRow}`)}
  else if(el.dataset.lab&&G.practicePick(run,el.dataset.lab)){
   refresh()
@@ -385,6 +456,13 @@ document.addEventListener('click',e=>{
   beep(587,.12);save();refresh()
   if(run.phase==='place'&&e.detail===0)canvas.focus()
  }
+})
+app.addEventListener('change',e=>{
+ const id=e.target.id,choices=id==='level'?G.DIFFICULTIES:id==='starter'?G.STARTERS:null
+ if(!choices)return
+ store.opt[id]=e.target.value
+ $('#'+id+'Note').textContent=choices[e.target.value].desc
+ save()
 })
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()})
 
@@ -400,10 +478,14 @@ function consume(){
  for(const e of sim.events){
   if(e.k==='earn'){
    const key=e.slot??Math.round(e.x/12)+'/'+Math.round(e.y/12),sum=sums.get(key)
-   if(sum)sum.a+=e.a;else sums.set(key,{x:e.x,y:e.y,a:e.a,gadget:e.slot!=null})
+   if(sum){sum.a+=e.a;if(sum.m!==e.m)sum.m=1}
+   else sums.set(key,{x:e.x,y:e.y,a:e.a,gadget:e.slot!=null,m:e.m})
   }else if(e.k==='hit'){
    ui.flash[e.slot]=now;beep(note(combo++),.1,e.depth?'sine':'triangle')
-   if(e.depth)ring(e,'#ff8cac',28)
+   if(e.depth){
+    ring(e,'#ff8cac',28)
+    if(e.from&&!reducedMotion.matches&&ui.fx.length<140)ui.fx.push({k:'link',x:e.x,y:e.y,from:e.from,born:now})
+   }
   }else if(e.k==='pin'){ring(e,'#f7ecd2',9);beep(1500+Math.random()*300,.03,'sine',.018)}
   else if(e.k==='exit'){ring(e,'#8fe3c2',30);if(e.a)text(e.x,e.y,'+'+won(e.a),'#8fe3c2',14);beep(196,.16,'sine',.06)}
   else if(e.k==='blast')ring(e,'#ff9660',90)
@@ -411,7 +493,10 @@ function consume(){
   else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12)}
   else if(e.k==='spawn'||e.k==='warp')ring(e,'#ae91ff',24)
  }
- for(const s of sums.values())if(s.gadget||s.a>=3)text(s.x,s.y-16,'+'+won(s.a),s.gadget?'#ffe08a':'#f7ecd2',s.a>=50?16:s.a>=10?13:11)
+ for(const s of sums.values())if(s.gadget||s.a>=3){
+  text(s.x,s.y-16,'+'+won(s.a),s.gadget?'#ffe08a':'#f7ecd2',s.a>=50?16:s.a>=10?13:11)
+  if(s.gadget&&s.m>1)text(s.x,s.y-31,'×'+Number(s.m.toFixed(2)),'#8ff0d5',9)
+ }
  sim.events.length=0
 }
 function ring(event,color,size){
@@ -423,7 +508,11 @@ function settle(){
  text(G.W/2,G.H/2,'+'+won(result.gain)+'냥','#ffe08a',26)
  if(run.phase==='won'){fanfare([0,2,4,5,7,9,10]);record()}
  else if(run.phase==='over'){beep(147,.5,'sawtooth',.05);record()}
- else{if(result.cleared){fanfare([2,4,7]);say(before+'번째 장날 통과!')}save()}
+ else{
+  if(result.cleared){fanfare([2,4,7]);say(before+'번째 장날 통과!')}
+  else if(result.targetReached)fanfare([2,4])
+  save()
+ }
  refresh()
 }
 
@@ -540,6 +629,12 @@ function draw(now){
  for(const f of ui.fx){
   const p=(now-f.born)/(f.k==='text'?900:340)
   if(f.k==='ring'){c.globalAlpha=1-p;c.strokeStyle=f.color;c.lineWidth=1.5;c.beginPath();c.arc(f.x,f.y,4+f.size*p,0,7);c.stroke()}
+  else if(f.k==='link'){
+   c.globalAlpha=1-p;c.strokeStyle='#ffacd2';c.lineWidth=4-p*3
+   c.setLineDash([8,4]);c.lineDashOffset=-p*22
+   c.beginPath();c.moveTo(f.from.x,f.from.y);c.lineTo(f.x,f.y);c.stroke()
+   c.setLineDash([]);c.lineDashOffset=0
+  }
   else{
    c.globalAlpha=p<.7?1:(1-p)/.3;c.font=`800 ${f.size}px Consolas,"Malgun Gothic",monospace`
    c.lineWidth=3;c.strokeStyle='#0d1430';c.strokeText(f.s,f.x,f.y-p*26);c.fillStyle=f.color;c.fillText(f.s,f.x,f.y-p*26)
@@ -556,7 +651,7 @@ function ball(c,x,y,b){
 
 function frame(now){
  if(run&&canvas){
-  if(sim){
+  if(sim&&!ui.paused){
    const elapsed=Math.min(.05,(now-frame.last)/1000)
    carry+=elapsed*store.opt.speed
    let steps=0
@@ -580,7 +675,16 @@ function frame(now){
 }
 frame.last=performance.now()
 requestAnimationFrame(frame)
-title()
+function openSharedPractice(){
+ const code=new URLSearchParams(location.hash.slice(1)).get('lab')
+ if(code==null)return false
+ const shared=G.restorePractice(code)
+ if(shared){begin('practice',shared);return true}
+ say('이 배치 링크를 열 수 없습니다.')
+ return false
+}
+if(!openSharedPractice())title()
+addEventListener('hashchange',openSharedPractice)
 
 // 브라우저 검사에서 상태를 들여다보는 손잡이.
 window.guseulbi={get run(){return run},get sim(){return sim},ui,store}

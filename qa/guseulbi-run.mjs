@@ -22,6 +22,8 @@ function play(seed,board,smart,trace){
    const list=empty.length?empty:slots
    const s=smart?[...list].sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-250)-Math.abs(b.x-180)-Math.abs(b.y-250))[0]:list[Math.floor(r()*list.length)]
    assert(G.place(run,s.i))
+  }else if(run.phase==='bank'){
+   assert(G.bank(run))
   }else if(run.phase==='relic'||run.phase==='condition'){
    assert(G.pick(run,Math.floor(r()*run.offer.length)))
   }else{
@@ -46,7 +48,22 @@ const games=Number(process.argv[2])||200
  const before=JSON.stringify(run),sim=G.startDrop(run,first.x)
  while(!sim.done)G.stepDrop(sim)
  assert.equal(JSON.stringify(run),before,'정산 전에 저장 데이터를 바꿈')
- G.endDrop(run,sim)
+ const firstResult=G.endDrop(run,sim)
+ assert.equal(run.phase,'bank')
+ assert.equal(Object.values(firstResult.sources).reduce((a,b)=>a+b,0),firstResult.gain)
+ assert(run.grid[first.i].hits>0&&run.grid[first.i].earned>0)
+ const springs=run.springs,extra=JSON.parse(JSON.stringify(run))
+ assert(G.bank(extra,true))
+ assert.equal(extra.phase,'draft')
+ assert.equal(extra.springs,springs)
+ assert(G.skip(extra))
+ G.runDrop(extra,first.x)
+ assert.equal(extra.phase,'bank')
+ assert(extra.total>run.total)
+ assert(G.bank(extra))
+ assert.equal(extra.last.spare,G.drops(extra)-2)
+ assert(G.bank(run))
+ assert.equal(run.springs,springs+G.drops(run)-1)
  assert.equal(run.phase,'condition')
  assert.equal(new Set(run.offer).size,2)
  assert(G.pick(run,0))
@@ -59,7 +76,7 @@ const games=Number(process.argv[2])||200
  assert.equal(G.activeCondition(restored,4),G.CONDITIONS[restored.condition.id])
  assert.equal(G.activeCondition(restored,5),null)
  const legacy=G.newRun(31,'yard')
- delete legacy.mode;delete legacy.history
+ delete legacy.mode;delete legacy.history;delete legacy.banking;delete legacy.difficulty
  legacy.stage=2;legacy.earned=G.quota(legacy);legacy.phase='aim'
  G.runDrop(legacy,180)
  assert.equal(legacy.phase,'relic')
@@ -68,7 +85,11 @@ const games=Number(process.argv[2])||200
  assert(G.practicePick(practice,'twin'))
  assert(G.practicePick(practice,'candle'))
  assert(G.place(practice,first.i))
+ const blueprint=G.practiceBlueprint(practice,first.x),shared=G.restorePractice(blueprint)
+ assert.equal(G.practiceBlueprint(shared.run,shared.x),blueprint)
+ assert.equal(G.restorePractice(blueprint.replace('"candle"','"constructor"')),null)
  const result=G.runDrop(practice,first.x)
+ assert.deepEqual(G.runDrop(shared.run,shared.x),result)
  assert(result.balls>=2)
  assert.equal(practice.phase,'aim')
  assert(G.practicePick(practice,'twin'))
@@ -78,6 +99,23 @@ const games=Number(process.argv[2])||200
  Object.assign(wheel.balls[0],{y:211,vy:160})
  while(!wheel.done)G.stepDrop(wheel)
  assert(wheel.events.some(e=>e.k==='wheel'))
+}
+{
+ const calm=G.newRun(5,'yard','market','calm'),busy=G.newRun(5,'yard','market','busy')
+ assert.equal(G.drops(calm),6)
+ assert.equal(G.quota(calm),27)
+ assert.equal(calm.springs,3)
+ assert.equal(G.quota(busy),48)
+ assert.equal(busy.springs,1)
+ const gear=G.newRun(5,'hill','market','busy','gear')
+ assert.equal(gear.springs,0)
+ assert.equal(Object.values(gear.grid)[0].id,'gear')
+ assert.equal(new Set(gear.offer).size,3)
+ assert(gear.offer.includes('gear'))
+ calm.stage=8;calm.phase='aim';calm.earned=G.quota(calm)
+ G.runDrop(calm,180)
+ assert(G.bank(calm))
+ assert.equal(calm.phase,'won')
 }
 
 // 같은 씨앗은 같은 판.

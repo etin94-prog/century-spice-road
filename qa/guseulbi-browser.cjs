@@ -15,6 +15,10 @@ async function session(browser,viewport,name,full){
  await page.goto(base+'/index.html#roguelike')
  await page.click('a[href="guseulbi.html"]')
  await page.waitForSelector('.title h1')
+ if(name==='phone'){
+  const start=await page.locator('[data-act="new"]').boundingBox()
+  assert(start.y+start.height<=viewport.height,'휴대폰 첫 화면에서 시작 버튼이 접힘')
+ }
  await shot('title')
  await page.click('[data-board="glass"]')
  await page.click('[data-act="new"]')
@@ -30,12 +34,16 @@ async function session(browser,viewport,name,full){
   const s=await state()
   if(s.phase==='over'||s.phase==='won')break
   if(s.phase==='draft'){if(!captured.draft){captured.draft=1;await shot('draft')}await page.click('[data-pick="0"]')}
+  else if(s.phase==='bank'){if(!captured.bank){captured.bank=1;await shot('bank')}await page.click('[data-act="bank"]')}
   else if(s.phase==='condition'||s.phase==='relic'){if(!captured[s.phase]){captured[s.phase]=1;await shot(s.phase)}await page.click('[data-pick="0"]')}
   else if(s.phase==='place'){
    const free=slots.filter(o=>!s.grid.includes(o.i)).sort((a,b)=>Math.abs(a.x-180)+Math.abs(a.y-240)-Math.abs(b.x-180)-Math.abs(b.y-240))[0]
    if(!captured.place){captured.place=1;await shot('place')}
    await tap((free||slots[0]).x,(free||slots[0]).y)
-   if(!free)await tap(slots[0].x,slots[0].y)
+   if(viewport.width<900){
+    assert.equal((await state()).phase,'place','터치 첫 입력에서 배치가 확정됨')
+    await page.click('[data-act="confirmPlace"]')
+   }else if(!free)await tap(slots[0].x,slots[0].y)
    assert.notEqual((await state()).phase,'place','칸을 눌러도 장치가 놓이지 않음')
   }else if(s.phase==='aim'&&!s.sim){
    await tap(150+(drops*37)%70,60)
@@ -99,8 +107,14 @@ async function practice(browser){
  await page.keyboard.press('Enter')
  await page.click('[data-act="right"]')
  await page.click('[data-act="drop"]')
+ await page.click('[data-act="pause"]')
+ const elapsed=await page.evaluate(()=>window.guseulbi.sim.t)
+ await page.waitForTimeout(100)
+ assert.equal(await page.evaluate(()=>window.guseulbi.sim.t),elapsed)
  await page.click('[data-act="finish"]')
  assert.equal(await page.evaluate(()=>window.guseulbi.run.last.balls),2)
+ await page.click('.receipt summary')
+ assert(await page.locator('.receipt .ledger li').count()>0)
  await page.click('[data-act="menu"]')
  await page.click('[data-act="journal"]')
  assert.equal(await page.locator('dialog .ledger li').count(),1)
@@ -108,9 +122,59 @@ async function practice(browser){
  await page.click('dialog [data-act="close"]')
  if(shots)await page.screenshot({path:path.join(shots,'landscape-practice.png')})
  assert.equal(await page.evaluate(()=>window.guseulbi.store.run),null)
+ await page.click('[data-act="share"]')
+ const link=await page.locator('#shareUrl').inputValue()
+ await page.goto(link)
+ await page.waitForFunction(()=>window.guseulbi?.run?.total===0)
+ const shared=await page.evaluate(()=>{
+  const {run,store,ui}=window.guseulbi
+  return {board:run.board,mode:run.mode,total:run.total,relics:run.relics,cell:Object.values(run.grid)[0]?.id,aim:ui.aim,saved:store.run}
+ })
+ assert.deepEqual(shared,{board:'canal',mode:'practice',total:0,relics:['twin'],cell:'candle',aim:186,saved:null})
  assert.deepEqual(errors,[])
  await page.close()
- console.log('landscape · 연습판, 부적, 키보드 배치, 조준, 장부 통과')
+ console.log('landscape · 연습판, 부적, 키보드 배치, 일시 정지, 장부, 배치 링크 통과')
+}
+
+async function market(browser){
+ const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
+ await page.goto(base+'/guseulbi.html')
+ await page.selectOption('#level','calm')
+ await page.selectOption('#starter','gear')
+ await page.click('[data-act="new"]')
+ await page.click('dialog [data-act="close"]')
+ const stats=await page.evaluate(()=>{
+  const {run}=window.guseulbi
+  return [run.difficulty,run.springs,Object.values(run.grid)[0].id,run.offer.includes('gear')]
+ })
+ assert.deepEqual(stats,['calm',2,'gear',true])
+ await page.reload()
+ assert.equal(await page.locator('#level').inputValue(),'calm')
+ assert.equal(await page.locator('#starter').inputValue(),'gear')
+ // 목표를 단 한 번의 낙하에서 달성할 수 있는 저장판을 준비한다.
+ await page.evaluate(()=>{
+  const {run}=window.guseulbi.store
+  run.earned=26;run.phase='aim';run.offer=[]
+  localStorage.setItem('guseulbi-v1',JSON.stringify(window.guseulbi.store))
+ })
+ await page.reload()
+ await page.click('[data-act="resume"]')
+ for(let i=0;i<2;i++){
+  await page.click('[data-act="drop"]')
+  await page.click('[data-act="finish"]')
+  await page.waitForSelector('[data-act="bank"]')
+  if(i===0){
+   if(shots)await page.screenshot({path:path.join(shots,'phone-cashout.png')})
+   await page.click('[data-act="extend"]')
+   await page.click('[data-act="skip"]')
+  }
+ }
+ await page.click('[data-act="bank"]')
+ await page.waitForSelector('[data-pick="0"]')
+ assert.equal(await page.evaluate(()=>window.guseulbi.run.last.spare),4)
+ assert.equal(await page.evaluate(()=>window.guseulbi.run.phase),'relic')
+ await page.close()
+ console.log('market · 난이도 저장, 추가 낙하, 장날 정산 통과')
 }
 
 ;(async()=>{
@@ -119,6 +183,7 @@ async function practice(browser){
   await session(browser,{width:390,height:844},'phone',false)
   await session(browser,{width:1280,height:800},'wide',true)
   await practice(browser)
+  await market(browser)
  }finally{await Promise.race([browser.close(),new Promise(done=>setTimeout(done,3000))])}
  console.log('통과');process.exit(0)
 })().catch(e=>{console.error(e);process.exit(1)})
