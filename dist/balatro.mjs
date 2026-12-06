@@ -57,9 +57,11 @@ function desc(a){
  if(s&&!home&&t==='tarot'&&k==='temper')d+=' · 현재 $'+Math.min(50,s.j.reduce((n,j)=>n+E.sellPrice(s,j),0))
  if(s&&!home&&t==='tarot'&&k==='hermit')d+=' · 현재 $'+Math.min(20,Math.max(0,s.money))
  if(t==='joker'){
-  const n=({ice:100-a.n,popcorn:20-a.n,ramen:(200-a.n)/100,rocket:1+a.n,holo:1+a.n*.25,green:a.n,ride:a.n,square:a.n,runner:a.n,pants:a.n,loyal:a.n%6})[k]
+  const n=({ice:100-a.n,popcorn:20-a.n,ramen:(200-a.n)/100,rocket:1+a.n,holo:1+a.n*.25,green:a.n,ride:a.n,square:a.n,runner:a.n,pants:a.n})[k]
   if(Number.isFinite(n)&&a.n!=null)d+=' · 현재 '+n
   if(a.n!=null&&s){
+   if(k==='loyal')d+=' · ×4 발동까지 '+(6-a.n%6)+'핸드'
+   if(k==='yorick')d+=' · 현재 ×'+(1+Math.floor(a.n/23))+' · 다음 강화까지 '+(23-a.n%23)+'장 버리기'
    const target={todo:D.hands[a.todo??s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
    if(['blueprint','brain'].includes(k)&&s.j.includes(a)){
     const copied=S.effects(s).find(x=>x.card===a)?.k
