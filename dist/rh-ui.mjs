@@ -23,7 +23,7 @@ if(location.protocol!=='file:'&&typeof Wallet!=='undefined'){
 }
 try{Object.assign(p,account?account.data:JSON.parse(localStorage.getItem(key)||'{}'))}catch{failed=true}
 // The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
-globalThis.AccountGameReset={title:'로그 화투',reset:()=>!!account?.reset({...profile(),...Object.fromEntries(['haptic','punch','volume','tone','speed','labels'].map(n=>[n,p[n]]))})}
+globalThis.AccountGameReset={title:'로그 화투',reset:()=>!!account?.reset({...profile(),...Object.fromEntries(['haptic','punch','volume','tone','speed','labels','landscape'].map(n=>[n,p[n]]))})}
 let r=p.run,home=!r,tab='족보',floor=p.floor,guide=p.guide,modal='',busy=false,selected=[],timer,drag,ignore=false
 const save=()=>{const before=p.awards.length;syncProgress(p);if(p.awards.length>before)toast('업적 · '+achievements[p.awards.at(-1)]);try{if(account)account.save(p);else localStorage.setItem(key,JSON.stringify(p))}catch{failed=true}}
 const btn=(a,t,cl='',off=false)=>`<button data-a="${a}" class="${cl}" ${off?'disabled':''}>${t}</button>`
@@ -31,7 +31,20 @@ const fmt=n=>n.toLocaleString('ko-KR')
 const gold=n=>`<b class="gold">◉ ${n}냥</b>`
 const petal=n=>`<b class="pink">✿ ${n}</b>`
 const fx=k=>k&&sound(k,p.tone)
-function toast(t){clearTimeout(timer);$('#notice').textContent=t;timer=setTimeout(()=>$('#notice').textContent='',1600)}
+function toast(t,ms=1600){clearTimeout(timer);$('#notice').textContent=t;timer=setTimeout(()=>$('#notice').textContent='',ms)}
+// 전체 화면: 지원 브라우저는 Fullscreen API, 터치 기기는 들어갈 때 가로로 고정(설정에서 끔). 홈 화면 앱으로 연 경우엔 버튼 없음.
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement
+const fsOk=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true
+const fullBtn=()=>standalone?'':`<button data-a="full" class="fullBtn${fsEl()?' active':''}" title="전체 화면" aria-label="전체 화면" aria-pressed="${!!fsEl()}">⛶</button>`
+async function fullscreen(){
+ if(fsEl()){try{screen.orientation?.unlock?.()}catch{}try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch{}return}
+ if(!fsOk)return toast('이 브라우저는 전체 화면을 지원하지 않습니다. 공유 → 홈 화면에 추가로 열면 주소창 없이 가로로 즐길 수 있습니다.',5200)
+ const el=document.documentElement
+ try{await (el.requestFullscreen?el.requestFullscreen({navigationUI:'hide'}):el.webkitRequestFullscreen())}catch{return toast('전체 화면을 열지 못했습니다.')}
+ if(p.landscape!==false&&matchMedia('(pointer:coarse)').matches)try{await screen.orientation.lock('landscape')}catch{}
+}
+for(const ev of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>document.querySelectorAll('[data-a=full]').forEach(b=>{b.classList.toggle('active',!!fsEl());b.setAttribute('aria-pressed',!!fsEl())}))
 const wait=ms=>new Promise(done=>setTimeout(done,ms))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 // The shared site speed (game-speed.js) multiplies this game's own 진행 속도 (p.speed divides).
@@ -47,7 +60,7 @@ const tile=(c,a,cl='',off=false)=>`<button class="tile ${cl}" data-id="${c.id}" 
 const rel=id=>`<span class="relic">${face({n:relics[id][2]},true)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
 const back=()=>'<a href="index.html#roguelike">← 카드 로그라이크</a>'
 function lobby(){
- return `<div class="lobby"><header>${back()}<span class="spacer"></span>${petal(p.petals)}${btn('settings','설정')}</header>
+ return `<div class="lobby"><header>${back()}<span class="spacer"></span>${petal(p.petals)}${fullBtn()}${btn('settings','설정')}</header>
  <section class="hero"><div><small>ROGUE HANAFUDA　 /　 花 札</small><h1>로그 화투</h1><p>한 달에 한 판, 열두 달의 집세.<br>같은 월을 맞추고 족보를 키워 큰 판을 노리세요.</p>
  ${r&&!r.end?btn('resume',r.round+'월 이어하기　→','primary wide'):''}
  ${r?.end?btn('resume','직전 계약 결산 보기','wide'):''}
@@ -84,7 +97,7 @@ function displayScore(){
 function header(){
  const s=displayScore(),m=nextMonth(),season=seasons[Math.min(3,Math.floor((m-1)/3))]
  return `<header class="bar">${btn('home','‹ 홈','quiet')}<b>${season}　${Math.min(12,m)}월${m===13?' 재징수':planning()?' 준비':''}</b><span class="dim desktop" title="${floors.slice(0,r.floor+1).join(' · ')}">${r.floor}층 · ${Math.min(12,m)} / 12</span>
- ${btn('bill','집세 '+fmt(rent(r,m))+'점','bill')}<b class="mobile">${r.go}고 · ${fmt(s.total)}점</b><span class="spacer"></span>${gold(r.gold)}${btn('owned','유물 '+r.relics.length,'desktop')}${btn('help','도움','desktop')}${btn('settings','설정')}</header>`
+ ${btn('bill','집세 '+fmt(rent(r,m))+'점','bill')}<b class="mobile">${r.go}고 · ${fmt(s.total)}점</b><span class="spacer"></span>${gold(r.gold)}${btn('owned','유물 '+r.relics.length,'desktop')}${btn('help','도움','desktop')}${fullBtn()}${btn('settings','설정')}</header>`
 }
 function yaku(x){
  const got=x.cards.map(c=>c.n)
@@ -265,7 +278,7 @@ function detail(a){
  case 'replace':return '<h2>교체할 패</h2><p>선택한 패가 '+label(r.deck.find(c=>c.id===+w))+' 패로 바뀝니다.</p>'+deck(fortuneCards(+v).filter(c=>c.id!==+w),'preview:'+v+':'+w)
  case 'preview':return '<h2>교체 미리보기</h2><div class="picks">'+[+a.split(':')[3],+w].map((id,i)=>'<div style="width:32%">'+face(r.deck.find(c=>c.id===id))+'<p>'+(i?'교체 후':'교체 전')+'</p></div>').join('')+'</div>'+btn('applyCopy:'+a.slice(8),'교체 확정','wide primary')
  case 'setup':return '<h2>새 계약</h2><label>도전 층 <select id="floor">'+floors.slice(0,p.floor+1).map((t,i)=>'<option value="'+i+'" '+(floor===i?'selected':'')+'>'+i+'층 · '+t+'</option>').join('')+'</select></label><p>완주하면 다음 층이 열립니다. 높은 층에는 이전 층의 조건도 적용됩니다.</p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 입문 안내 사용 · 기본 층 첫 달은 연습 배치</label><label><input id="house" type="checkbox" '+(p.house?'checked':'')+'> 자체 추가 유물 '+house.length+'종도 등장</label><p>첫 달부터 꽃잎과 기록이 쌓입니다.</p>'+(r&&!r.end?'<p class="pink">시작하면 진행 중인 계약을 교체합니다. 이미 얻은 꽃잎은 남습니다.</p>':'')+btn('start','패 돌리기','primary wide')
- case 'settings':return `<h2>소리와 조작</h2><label>효과음 <input type="range" id="volume" min="0" max="100" value="${p.volume}"></label><div class="line">${btn('mute',p.volume?'음소거':'소리 켜기')}${btn('test','타격음 듣기','primary')}</div>${hwatuSettings()}<h3>패 소리</h3><div class="line">${[[.78,'묵직하게'],[1,'표준'],[1.24,'경쾌하게']].map(([n,t])=>btn('tone:'+n,t,p.tone===n?'active':'')).join('')}</div><h3>진행 속도</h3><div class="line">${[.65,1,2].map(n=>btn('speed:'+n,n+'배',p.speed===n?'active':'')).join('')}</div><div id="rhGameSpeed"></div>${btn('punch','타격 흔들림 '+(p.punch?'켜짐':'꺼짐'),'wide')}${btn('haptic','진동 '+(p.haptic?'켜짐':'꺼짐')+' · 지원 기기','wide')}${btn('labels','월·종류 표시 '+(p.labels?'켜짐':'꺼짐'),'wide')}${btn('help','치는 법','wide')}${btn('book','화투 도감','wide')}${btn('about','제작 정보','quiet')}`
+ case 'settings':return `<h2>소리와 조작</h2><label>효과음 <input type="range" id="volume" min="0" max="100" value="${p.volume}"></label><div class="line">${btn('mute',p.volume?'음소거':'소리 켜기')}${btn('test','타격음 듣기','primary')}</div>${hwatuSettings()}<h3>패 소리</h3><div class="line">${[[.78,'묵직하게'],[1,'표준'],[1.24,'경쾌하게']].map(([n,t])=>btn('tone:'+n,t,p.tone===n?'active':'')).join('')}</div><h3>진행 속도</h3><div class="line">${[.65,1,2].map(n=>btn('speed:'+n,n+'배',p.speed===n?'active':'')).join('')}</div><div id="rhGameSpeed"></div>${btn('punch','타격 흔들림 '+(p.punch?'켜짐':'꺼짐'),'wide')}${btn('haptic','진동 '+(p.haptic?'켜짐':'꺼짐')+' · 지원 기기','wide')}${btn('labels','월·종류 표시 '+(p.labels?'켜짐':'꺼짐'),'wide')}${standalone?'':btn('landscape','전체 화면에서 가로 고정 '+(p.landscape!==false?'켜짐':'꺼짐')+' · 휴대폰','wide')}${btn('help','치는 법','wide')}${btn('book','화투 도감','wide')}${btn('about','제작 정보','quiet')}`
  case 'about':return '<h2>로그 화투</h2><p>WildBerry의 RogueHanafuda 공개 자료를 참고해 독립적으로 구현한 한국어판입니다. 원작과 점수, 경제, 유물 구성과 연출에 차이가 있습니다.</p><p>화투 그림은 Louie Mantia 원화의 Hanafuda-Louie-Recolor 판입니다. 원본 SVG를 사용하고 표지에 재배치와 색 보정을 적용했습니다. 그림과 표지는 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>입니다.</p><p>공개 패치와 플레이 장면으로 확인한 효과를 바탕으로 제작했습니다. 확인되지 않은 확률과 수치는 별도로 조정했습니다. 자체 추가 유물은 새 계약에서 선택할 수 있습니다.</p><p>패 소리는 실시간 합성입니다. 설정과 진행은 이 브라우저에 자동 저장됩니다.</p>'
  case 'help':return '<h2>한 판 치는 법</h2><h3>① 같은 월 맞추기</h3><p>금색 밑줄이 있는 손패를 누르면 같은 월을 먹습니다. 바닥에 두 장이면 하나를 고르고 세 장이면 모두 가져옵니다. 짝이 없으면 바닥에 놓습니다. 손패를 바닥으로 끌거나 위로 빠르게 튕겨도 됩니다. 득점 표시는 그 패로 점수를 올릴 수 있다는 뜻입니다.</p><h3>② 뒤집기와 낙장</h3><p>더미에서 한 장을 뒤집어 같은 방식으로 먹습니다. 이어 더미가 두 장을 냅니다. 이때 맞은 패는 낙장으로 빠져 내 점수에 들어가지 않습니다. 순풍 유물은 이 순서를 두 장과 한 장으로 바꿉니다.</p><h3>③ 고 또는 스톱</h3><p>족보가 생기거나 점수가 늘면 멈춰 집세를 내거나 고로 다음 배수를 두 배로 올립니다. 고 뒤 다시 득점하지 못하면 나가리입니다. 마지막 패로 득점하면 정산만 가능합니다.</p><p>흔들기 유물을 얻어 같은 월 세 장을 흔들고 그 월을 실제로 내면 두 배와 1냥을 받습니다. 바닥에 같은 월이 있으면 폭탄으로 한꺼번에 먹고 보충패를 받습니다. 열끗 두 배는 해당 유물이 필요합니다. 1층부터 손패로 맞춘 월이 바로 뒤집히면 뻑으로 바닥에 남습니다.</p><h3>④ 열두 달 버티기</h3><p>집세는 매달 새 점수로 냅니다. 기본 수입과 고, 이자로 받은 돈으로 덱을 고치세요. 3개월마다 일부 족보가 봉쇄됩니다. 실패해도 꽃잎은 남습니다.</p><p>패를 길게 누르거나 우클릭하면 확대됩니다. 숫자 1~9로 손패를 낼 수 있습니다.</p>'+btn('book','48장 살펴보기','wide')
  case 'book':return '<h2>화투 48장</h2><p>코이코이 월 순서로 11월은 비, 12월은 오동입니다. 패를 누르면 확대됩니다.</p>'+months.map((m,i)=>'<h3>'+(i+1)+'월 · '+m+'</h3>'+deck(Array.from({length:4},(_,j)=>({n:i*4+j,id:-1-i*4-j})))).join('')
@@ -467,8 +480,9 @@ async function resolve(target){
  }finally{document.querySelectorAll('.fly').forEach(el=>el.remove());busy=false;render()}
 }
 function act(a){
+ if(a==='full')return fullscreen() // 패가 날아가는 중에도 바로 반응
  if(account?.conflict)return
- if(!a||busy||(!home&&r?.rider==='pending'&&!['contract','prize','monthPrize','brightPrize','contractMark','sign','close','home','settings','help','book','about','test','mute','tone','speed','labels','punch','haptic'].includes(a.split(':')[0])))return
+ if(!a||busy||(!home&&r?.rider==='pending'&&!['contract','prize','monthPrize','brightPrize','contractMark','sign','close','home','settings','help','book','about','test','mute','tone','speed','labels','punch','haptic','landscape','full'].includes(a.split(':')[0])))return
  unlock(p.volume)
  const [k,v,w]=a.split(':')
  switch(k){
@@ -511,6 +525,7 @@ function act(a){
  case 'tone':p.tone=+v;fx('hit');break
  case 'speed':p.speed=+v;break
  case 'labels':p.labels=!p.labels;break
+ case 'landscape':p.landscape=p.landscape===false;break
  case 'test':sound('lift',p.tone);sound('pair',p.tone,-.2,.13);sound('doubleTap',p.tone,.2,.41);sound('sweep',p.tone,0,.55);return
  case 'shake':case 'bomb':show(k);return
  case 'arm':shake(r,+v);toast(v+'월을 내면 ×2 · 1냥');break
@@ -548,7 +563,7 @@ function act(a){
  }
  save();render()
  if(['start','next','contract','prize','monthPrize','brightPrize','sign'].includes(k)&&r.rider!=='pending')show('invoice')
- else if(['mute','tone','speed','labels','punch','haptic'].includes(k))show('settings',true)
+ else if(['mute','tone','speed','labels','punch','haptic','landscape'].includes(k))show('settings',true)
  else close()
 }
 document.addEventListener('click',e=>{

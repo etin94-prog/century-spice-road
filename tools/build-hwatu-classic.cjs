@@ -3,6 +3,11 @@ const path = require('node:path')
 const sharp = require('sharp')
 
 // Recolor the CC BY-SA deck already bundled in art/worldwide.
+// hwatu-classic now holds the hand-drawn vivid deck (2026-12-07); this recolor would overwrite it.
+if (!process.argv.includes('--force')) {
+  console.error('hwatu-classic는 새로 그린 선명한 화투입니다. 예전 재채색 그림으로 덮어쓰려면 --force를 붙이세요.')
+  process.exit(1)
+}
 const art = path.resolve(__dirname, '../dist/art/worldwide')
 const paper = '#fffdf5'
 const red = '#c81e25'
