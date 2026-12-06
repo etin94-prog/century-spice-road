@@ -10,6 +10,10 @@ Preview:
 This work is licensed under a
 [Creative Commons Attribution-ShareAlike 4.0 International License][cc-by-sa].
 
+The `hwatu-classic` WebP deck adapts these 48 faces with lighter backgrounds,
+a high-contrast palette, and a red tile edge. The adapted faces are also licensed
+under CC BY-SA 4.0. The original illustrations and card order are preserved.
+
 [![CC BY-SA 4.0][cc-by-sa-image]][cc-by-sa]
 
 [cc-by-sa]: http://creativecommons.org/licenses/by-sa/4.0/

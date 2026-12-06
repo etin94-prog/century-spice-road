@@ -1,3 +1,5 @@
+import {hwatuPreference} from './hwatu-theme.mjs'
+
 // Time-domain contact model. A tile bends, its far edge snaps down,
 // then the loose stack rebounds. The felt damps the high modes first.
 const specs={
@@ -6,7 +8,7 @@ const specs={
  four:[1.18,.86,4],bomb:[1.3,.79,5],kiss:[1.06,1.25,2],doubleTap:[1.15,1.02,3],
  bust:[1.05,.7,3],sweep:[.5,1,0],lift:[.29,1,0],dealTile:[.42,1.2,0]
 }
-export function strike(kind='hit',tone=1,random=Math.random,rate=48000){
+export function strike(kind='hit',tone=1,random=Math.random,rate=48000,style='classic'){
  const [weight,pitch,stack]=specs[kind]||specs.hit
  const out=new Float32Array(Math.ceil(rate*.38)),f=tone*pitch*(.955+random()*.09)
  const tau=2*Math.PI,noise=()=>2*random()-1
@@ -29,7 +31,9 @@ export function strike(kind='hit',tone=1,random=Math.random,rate=48000){
    const w=tau*Math.min(rate*.43,hz*freq*(1+noise()*.045))/rate,k=Math.exp(-Math.PI*bw/rate)
    return [2*Math.cos(w)*k,-k*k,Math.sqrt(1-k*k)*Math.sin(w)*g,0,0]
   })
-  let env=amp,decay=Math.exp(-(stack?26:46)/rate),last=0,low=0
+  const crisp=style==='classic'
+  let env=amp,decay=Math.exp(-(crisp?(stack?72:96):(stack?26:46))/rate),last=0,low=0
+  let slow=0,fast=0
   const cut=1-Math.exp(-tau*(stack?(bright?1620:730):160)/rate)
   for(let i=0;i<rate*.19&&i+off<out.length;i++){
    const n=noise(),drive=n+last*.26
@@ -40,7 +44,9 @@ export function strike(kind='hit',tone=1,random=Math.random,rate=48000){
     m[4]=m[3];m[3]=v;y+=v
    }
    low+=cut*(y-low)
-   out[off+i]+=env*(y-(stack ? .91 : .46)*low)*(bright?1.45:1.13)
+   slow+=.064*(n-slow);fast+=.38*(n-fast)
+   const surface=crisp?(fast-slow)*1.75*Math.exp(-i/rate*135)+slow*body*.51:0
+   out[off+i]+=env*((y-(stack ? .91 : .46)*low)*(bright?1.45:1.13)+surface)
    env*=decay
   }
  }
@@ -52,11 +58,12 @@ export function strike(kind='hit',tone=1,random=Math.random,rate=48000){
    for(let i=0;i<4;i++)contact(.094+i*.016+random()*.005,.17+i*.035,1.3-i*.1,.2,.85)
   }
  }else{
-  const gap=.0017+random()*.002,hard=stack?1:.45
+  const crisp=style==='classic'
+  const gap=(crisp?.0032:.0017)+random()*.002,hard=stack?1:.45
   contact(0,.54,1.18,.12,hard)
   contact(gap,1,1,1,hard)
-  contact(gap+.007+random()*.004,.40,1.09,.52,hard)
-  for(let i=0;i<stack;i++)contact(.018+i*.013+random()*.004,.22/(1+i*.5),1.12-i*.054,.33,1)
+  contact(gap+.007+random()*.004,crisp?.28:.40,1.09,.52,hard)
+  for(let i=0;i<stack;i++)contact(.018+i*.013+random()*.004,(crisp?.11:.22)/(1+i*.5),1.12-i*.054,.33,1)
   if(kind==='doubleTap'||kind==='bomb')contact(.068,.83,.96,.78,1.16)
   if(kind==='bust')contact(.105,.51,.69,.9,.42)
   if(kind==='kiss'||kind==='clear')rub(.012,.068,.31,.07)
@@ -104,9 +111,9 @@ export function prepareStrike(kind,tone=1,pan=0){
  if(!ctx||!master.gain.value)return ()=>{}
  const variant=(lastVariant+1+Math.floor(Math.random()*5))%6
  lastVariant=variant
- const key=kind+tone+variant
+ const style=hwatuPreference('sound'),key=style+kind+tone+variant
  if(!cache.has(key)){
-  const a=strike(kind,tone,Math.random,ctx.sampleRate),b=ctx.createBuffer(1,a.length,ctx.sampleRate)
+  const a=strike(kind,tone,Math.random,ctx.sampleRate,style),b=ctx.createBuffer(1,a.length,ctx.sampleRate)
   b.copyToChannel(a,0);if(cache.size>=96)cache.delete(cache.keys().next().value);cache.set(key,b)
  }
  const src=ctx.createBufferSource();src.buffer=cache.get(key);const stereo=ctx.createStereoPanner()
