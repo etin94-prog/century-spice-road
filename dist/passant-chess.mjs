@@ -5,7 +5,7 @@ export const royal=p=>!!p&&'KY'.includes(p.t)
 export const normal=p=>!!p&&!royal(p)&&!'DXG'.includes(p.t)
 export const atomic=b=>has(b,'atomic')||b.boss==='blast'
 export const tally=(b,k,n=1)=>{b.stats={...b.stats,[k]:(b.stats?.[k]||0)+n}}
-export const stronger=(t,limit=Infinity)=>[...'PMNBARFJLVWQZ'].filter(k=>pieces[k][1]>pieces[t][1]&&pieces[k][1]<=pieces[t][1]+limit).sort((a,c)=>pieces[a][1]-pieces[c][1])
+export const stronger=(t,limit=Infinity)=>[...'PMNBARFJLfWQZ'].filter(k=>pieces[k][1]>pieces[t][1]&&pieces[k][1]<=pieces[t][1]+limit).sort((a,c)=>pieces[a][1]-pieces[c][1])
 export const kings=(b,s)=>indices.filter(i=>royal(b.a[i])&&b.a[i].s===s)
 const armyAlive=(b,s)=>b.a.some(p=>p?.s===s&&(normal(p)||royal(p)))
 const effect=(b,id,s)=>s===1?has(b,id):b.boss===id
@@ -42,10 +42,12 @@ export function promotesTo(b,p){
  if(p.t==='Q'&&has(b,'queenAmazon'))return 'Z'
  if('Nd'.includes(p.t)&&has(b,'knightBuffalo'))return 'U'
  const type=({d:'N',e:'R'})[p.t]||p.t
- for(const k of b.badges)if(transforms[k]?.[0]===type)return transforms[k][1]
+ for(const k of b.badges)if(transforms[k]?.[0]===type&&transforms[k][1]!==p.t)return transforms[k][1]
  return null
 }
-const wall=p=>p&&'DX'.includes(p.t)
+// Rocks block every square. Ducks can be captured but are never pushed or slid.
+const wall=p=>p?.t==='X'
+const anchored=p=>p&&'DX'.includes(p.t)
 // The aura changes movement only. Keep identity, capture value and permanent upgrades intact.
 const aura={g:'P',P:'M',N:'U',B:'J',R:'L',Q:'Z'}
 export function movement(b,i){
@@ -94,15 +96,16 @@ export function pseudo(b,i,attack=false){
   }
  }
  if('KMdeS'.includes(t))leap(all)
- if('NHLZJIUSd'.includes(t))leap(horse)
+ if('NLZJIUSd'.includes(t))leap(horse)
  if(t==='E')leap(diag.flatMap(([x,y])=>[[2*x,3*y],[3*x,2*y]]))
  if(t==='U')leap(camel)
  if(t==='O'){slide(all,2);leap(horse)}
  if(t==='F')leap(camel)
  if('RQLWZTYIe'.includes(t))slide(orth)
- if('BQHVZJIYf'.includes(t))slide(diag,14,t==='B'&&effect(b,'reflect',s))
+ if('BQZJIYf'.includes(t))slide(diag,14,t==='B'&&effect(b,'reflect',s))
  if(t==='W')leap(diag)
- if(t==='V'||t==='f'||(t==='N'&&s===1&&has(b,'knight')))leap(orth)
+ if(t==='f')leap(orth)
+ if(t==='N'&&s===1&&has(b,'knight'))leap(all)
  if(t==='a'){
   slide(diag)
   if(!attack)for(const [x,y] of orth){const j=add(i,x,y);if(j>=0&&!a[j])put(j)}
@@ -136,7 +139,27 @@ export function threatened(b,j,s){
   return (blast||b.a[m.j]?.t==='b'||b.a[m.j]?.bomb)&&b.a[m.j]?.s===s&&around[m.j].includes(j)
  }))
 }
-export const check=(b,s)=>{const ids=kings(b,s);return ids.length===1&&threatened(b,ids[0],s)}
+// A quiet move that would push the last king off the board attacks that king.
+let pushing=false
+function pushes(b,j,s){
+ const x=j%8,y=j>>3,ps=-s
+ if(pushing||x>0&&x<7&&y>0&&y<7)return false
+ pushing=true
+ try{return pushThreat(b,j,s,x,y,ps)}finally{pushing=false}
+}
+function pushThreat(b,j,s,x,y,ps){
+ const area=effect(b,'push',ps),long=ps===1&&has(b,'goLong')
+ const off=c=>add(j,x-c%8,y-(c>>3))<0
+ return b.a.some((p,i)=>p?.s===ps&&(area&&p.t!=='D'||p.t==='S'||long)&&pseudo(b,i).some(m=>{
+  const target=b.a[m.take??m.j]
+  if(m.castle!=null||'AaT'.includes(p.t)&&target)return false
+  const d=landing(b,i,m.j)
+  if(d<0)return false
+  if(!target&&(area&&p.t!=='D'||p.t==='S')&&around[d].includes(j)&&off(d))return true
+  return long&&add(d,Math.sign(m.j%8-i%8),Math.sign((m.j>>3)-(i>>3)))===j&&off(d)
+ }))
+}
+export const check=(b,s)=>{const ids=kings(b,s);return ids.length===1&&(threatened(b,ids[0],s)||pushes(b,ids[0],s))}
 export const free=(b,s)=>indices.find(i=>!b.a[i]&&(s===1?i<16:i>=48))
 export function extraCoin(b){
  if(!b.modes.includes('sealed')&&b.coins.length<coinLimit(b))b.coins.push(pick(b,Object.keys(coins)))
@@ -181,7 +204,7 @@ function resolveSpawns(b){
 }
 function lose(b,i,killer=-1,cause='take'){
  const p=b.a[i],q=b.a[killer]
- if(!p||p.t==='D')return
+ if(!p)return
  b.a[i]=null
  b.events?.push({kind:cause,i,t:p.t,s:p.s})
  if(royal(p)){if(!kings(b,p.s).length)b.fallen=p.s;return}
@@ -198,6 +221,7 @@ function lose(b,i,killer=-1,cause='take'){
  if(cause==='push')tally(b,'pushed')
  if(q?.s===1&&p.s===-1){
   if(has(b,'mineNow')&&!b.prize)b.prize=p.t
+  if(p.twin)b.copies=[...(b.copies||[]),{t:p.t,s:1}]
   if(royal(q)){
    tally(b,'royalTakes')
    if(has(b,'blessed')){
@@ -212,9 +236,9 @@ function lose(b,i,killer=-1,cause='take'){
  }
  if(p.s===1){
   if(cause==='take'&&p.t!=='g'&&has(b,'dummy'))b.dummies=(b.dummies||0)+1
-  if(!b.firstLoss){
-   b.firstLoss=true
-   if(has(b,'trap')){const k=pick(b,indices.filter(j=>b.a[j]?.s===1&&b.a[j].t==='P'));if(k!=null)b.a[k]={...b.a[k],t:'Q'}}
+  if(has(b,'trap')){
+   const k=pick(b,indices.filter(j=>b.a[j]?.s===1&&normal(b.a[j])&&stronger(b.a[j].t).length))
+   if(k!=null){b.a[k]={...b.a[k],t:enhanced(b,stronger(b.a[k].t)[0])};b.events?.push({kind:'promote',i:k,t:b.a[k].t,s:1})}
   }
   b.lost??=[];b.lost.push({...p,ice:0,poison:0})
  }
@@ -282,7 +306,7 @@ export function poison(b,i,kind='venom'){
 function push(b,center,only){
  for(const j of around[center]){
   if(only!=null&&j!==only)continue
-  const p=b.a[j];if(!p||wall(p))continue
+  const p=b.a[j];if(!p||anchored(p))continue
   const k=add(j,j%8-center%8,(j>>3)-(center>>3))
   if(k<0){lose(b,j,-1,'push');continue}
   if(!b.a[k]){b.a[k]={...p,moved:true};b.a[j]=null;b.events?.push({kind:'slide',i:j,j:k});land(b,k)}
@@ -305,18 +329,22 @@ function land(b,j){
  b.events?.push({kind:'tile',i:j,tile})
  if(tile==='positive')grant(b,j,pick(b,['gold','ghost','rainbow']))
  if(tile==='fairy'){
-  const t=({P:'M',N:'U',B:'V',R:'W',Q:'Z',K:'Y'})[p.t]
-  if(t){b.a[j]={...p,t:enhanced(b,t)};positivity(b);b.events.push({kind:'promote',i:j,t:b.a[j].t,s:1})}
+  const ups=normal(p)?stronger(p.t,4).filter(k=>pieces[k][1]>=pieces[p.t][1]+3):[]
+  const t=p.t==='K'?'Y':ups.length?pick(b,ups):normal(p)?stronger(p.t).at(-1):null
+  if(t&&t!==p.t){b.a[j]={...p,t:enhanced(b,t)};positivity(b);b.events.push({kind:'promote',i:j,t:b.a[j].t,s:1})}
  }
  if(tile==='gift')extraCoin(b)
  if(tile==='treasure')b.money+=3
  if(tile==='extra')b.extra=true
  if(tile==='copy'&&normal(p)&&!p.link)b.copies=[...(b.copies||[]),{t:p.t,s:1,m:p.m}]
- if(tile==='revive'&&b.lost.length&&free(b,1)!=null)spawn(b,b.lost.pop())
+ if(tile==='revive'&&b.lost.length&&free(b,1)!=null)spawn(b,b.lost.splice(rand(b,b.lost.length),1)[0])
  if(tile==='upgrade'&&normal(p))b.a[j]={...p,t:enhanced(b,stronger(p.t)[0]||p.t)}
  if(tile==='freeze'&&normal(p)){b.a[j]={...p,ice:3};tally(b,'frozen')}
  if(tile==='blast')explode(b,j,true)
- if(tile==='button')push(b,j)
+ if(tile==='button'){
+  const k=pick(b,indices.filter(i=>b.a[i]?.s===-1&&!royal(b.a[i])&&b.a[i].t!=='X'))
+  if(k!=null)lose(b,k,-1,'button')
+ }
  if(has(b,'refill')){
   const k=pick(b,indices.filter(i=>i>=16&&i<48&&!b.a[i]&&!b.tiles[i]))
   if(k!=null)b.tiles[k]=tile
@@ -420,7 +448,8 @@ export function targets(b,k,first){
   if(k==='promote')return own(i)&&!!promotesTo(b,p)
   if(k==='poison')return p?.s===-1&&vulnerable(b,p)
   if(k==='money')return !!p&&p.t!=='X'
-  if(k==='queen'||k==='demote')return normal(p)
+  if(k==='queen')return normal(p)
+  if(k==='demote')return normal(p)&&(p.s===1?i<56:i>=8)
   if(k==='pawn')return !p&&i<16
   if(k==='rock')return !p
   if(k==='jump'&&first!=null)return !p
@@ -450,12 +479,12 @@ export function useCoin(b,index,i,j){
  if(k==='rock')a[i]=unit('X',0)
  if(k==='freeze'){a[i]={...p,ice:2};tally(n,'frozen')}
  if(k==='poison')a[i]={...p,poison:2}
- if(k==='queen'||k==='demote')a[i]={...p,t:k==='queen'||(p.s===1?i>=56:i<8)?'Q':'P',moved:true}
+ if(k==='queen'||k==='demote')a[i]={...p,t:k==='queen'?'Q':'P',moved:true}
  if(k==='remove')lose(n,i)
  if(k==='copy'){const j=free(n,1);a[j]={...p,link:null,origin:null,exposed:false};welcome(n,j)}
  if(['pawn','knight','rook','bishop','revive'].includes(k))welcome(n,i)
  if(two){a[i]=a[j];a[j]={...p,moved:true};land(n,j);land(n,i)}
- resolveSpawns(n)
+ resolveSpawns(n);n.extra=false
  return check(n,1)?null:n
 }
 export const cleared=b=>!b.a.some(p=>p?.s===-1&&(normal(p)||p.t==='G'))

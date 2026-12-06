@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import * as R from '../dist/passant-run.mjs'
 import * as C from '../dist/passant-chess.mjs'
-const g=R.create({seed:Number(process.argv[2]||7),setup:4,level:0})
+const g=R.create({seed:Number(process.argv[2]||1),setup:4,level:0})
 const worth=(p)=>C.value(p)+(p?.t==='P'?1:0)
 const tie={seed:1}
 let avoid=new Set()

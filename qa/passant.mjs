@@ -6,7 +6,7 @@ import {setups,bosses,badges,coins} from '../dist/passant-data.mjs'
 const u=C.unit
 function board(map){
  const g=R.create({seed:7});R.start(g,'standard')
- const b=g.b;b.a.fill(null);b.badges=[];b.goal=12
+ const b=g.b;b.a.fill(null);b.badges=[];b.tiles={};b.goal=12
  for(const [i,t] of Object.entries(map))b.a[i]=u(t.toUpperCase(),t===t.toUpperCase()?1:-1)
  return b
 }
@@ -165,7 +165,7 @@ test('all scenarios load, timed earnings, shelf life and badge milestones',async
   const g=R.create({scenario,seed:7});assert.equal(g.army.length,16);assert.ok(R.start(g,'standard'))
  }
  const g=R.create({scenario:8});R.start(g,'standard')
- const money=g.b.money;assert.ok(R.act(g,{i:12,j:28,elapsed:3}));assert.equal(g.b.money,money+2);assert.ok(!g.b.bulletMissed)
+ const money=g.b.money;assert.ok(R.act(g,{i:12,j:28,elapsed:3}));assert.equal(g.b.money,money+1);assert.ok(!g.b.bulletMissed);assert.ok(!g.b.rapidMissed)
  const d={run:g};migrate(d);assert.equal(achievements(d).length,47)
  g.b.stats.frozen=120;assert.deepEqual(record(d,g,true),['icePawn']);assert.deepEqual(record(d,g,true),[])
  const h=R.create({modes:['shelf']});h.age=[5];R.shop(h);assert.equal(h.badges.length,1)
@@ -474,9 +474,9 @@ test('free discounted pawn, Window Shopper progression, first resale and migrati
  g.badges=['firstRoll','target'];migrate({run:g});assert.deepEqual(g.badges,['window','hunter'])
 })
 test('boss odds use only eligible candidates and exclude the previous stage',()=>{
- const g=R.create({seed:11});assert.equal(g.bossChoices,18)
- const previous=g.boss;g.round=3;R.select(g);assert.equal(g.bossChoices,17);assert.notEqual(g.boss,previous)
- assert.equal(R.create({extras:true}).bossChoices,27)
+ const g=R.create({seed:11});assert.equal(g.bossChoices,20)
+ const previous=g.boss;g.round=3;R.select(g);assert.equal(g.bossChoices,19);assert.notEqual(g.boss,previous)
+ assert.equal(R.create({extras:true}).bossChoices,29)
 })
 
 
@@ -500,4 +500,78 @@ test('Positivity on promotion, rainbow threshold and Bullet round payout',()=>{
  assert.equal(C.move(a,{i:56,j:8}).a.filter(C.normal).length,1)
  const g=R.create();g.badges=['bullet'];R.start(g,'standard')
  assert.equal(R.winnings(g).income,5);assert.ok(R.act(g,{i:12,j:28,elapsed:4.1}));assert.equal(R.winnings(g).income,0)
+})
+// Regression tests for the independent parity review (research_notes/Passant/independent-review/08).
+test('a push that would drop the last king off the board counts as check',()=>{
+ const b=board({0:'K',15:'P',63:'k',26:'n'});b.boss='push'
+ assert.ok(C.check(b,1))
+ const w=board({1:'K',15:'P',63:'k',26:'n'});w.boss='push'
+ assert.ok(!has(w,1,1,0));assert.ok(has(w,1,1,10))
+ const mine=board({7:'K',56:'k',34:'N'});mine.badges=['push']
+ assert.ok(C.check(mine,-1))
+})
+test('ducks can be captured, rocks still block',()=>{
+ const b=board({4:'K',60:'k',36:'D',44:'r',20:'X',52:'r'})
+ assert.ok(has(b,-1,44,36));const n=C.move(b,{i:44,j:36});assert.equal(n.a[36].t,'R');assert.equal(n.score,0)
+ assert.ok(!has(b,-1,52,20))
+})
+test('rook-men do not promote again on the last rank and selling twins keeps a king',()=>{
+ const b=board({4:'K',60:'k'});b.badges=['rookMan','positivity']
+ assert.equal(C.promotesTo(b,u('e')),null);assert.equal(C.promotesTo(b,u('R')),'e')
+ const g=R.create({seed:9});R.equip(g,'twins');R.start(g,'standard')
+ const a=g.b;a.a.fill(null);a.badges=['court','twins'];a.bonus=[0,0];a.goal=99
+ a.a[5]=u('K',1,{link:'twins'});a.a[8]=u('P');a.a[60]=u('K',-1);a.a[61]=u('R',-1)
+ assert.equal(R.battlePrice(g,'badge',1),null);R.recycle(g,'badge',1);assert.equal(C.kings(g.b,1).length,1)
+})
+test('Unwanted keeps the last kingless unit and Permanent keeps traits gained in the match',()=>{
+ const g=R.create({seed:3,setup:4});g.army=Array(16).fill(null);g.army[3]=u('R');g.badges=['noKing','unwanted'];g.age=[0,0];g.bonus=[0,0]
+ R.start(g,'standard');g.result='전멸 승리';R.settle(g);assert.equal(g.army.filter(Boolean).length,1)
+ const h=R.create({seed:21});R.equip(h,'permanent');R.start(h,'standard')
+ const i=h.b.a.findIndex((p,k)=>k>=8&&k<16&&p?.s===1&&p.t==='P'&&!p.m),o=h.b.a[i].origin
+ h.b.tiles[i+8]='positive';assert.ok(R.act(h,{i,j:i+8}));const m=h.b.a[i+8].m
+ h.result='전멸 승리';R.settle(h);assert.equal(h.army[o].m,m)
+})
+test('pawn coin always makes a pawn and every coin but Time ends the turn',()=>{
+ const b=board({4:'K',60:'k',58:'N',27:'N',51:'p'});b.coins=['demote']
+ assert.ok(!C.targets(b,'demote').includes(58));assert.equal(C.useCoin(b,0,27).a[27].t,'P')
+ const g=R.create({seed:77});R.start(g,'standard');const a=g.b;a.a.fill(null);a.badges=[];a.goal=99
+ Object.assign(a.a,{4:u('K'),12:u('R'),60:u('K',-1),51:u('P',-1)});a.coins=['jump'];a.tiles={27:'extra'};a.side=1
+ assert.ok(R.act(g,{coin:0,i:12,j:27}));assert.equal(g.b.side,-1)
+})
+test('Trap Card, Push the Button, King Knights and Field Promotion follow the original text',()=>{
+ const b=board({4:'K',60:'k',8:'P',9:'N',17:'p'});b.badges=['trap']
+ const n=C.move(b,{i:17,j:8});assert.equal(n.a[9].t,C.stronger('N')[0]);assert.ok(C.value(n.a[9])>3)
+ const t=board({4:'K',60:'k',12:'R',50:'p',51:'p'});t.tiles[28]='button'
+ assert.equal(C.move(t,{i:12,j:28}).a.filter(p=>p?.s===-1&&p.t==='P').length,1)
+ const k=board({4:'K',60:'k',27:'N'});k.badges=['knight'];assert.ok(has(k,1,27,36));assert.ok(has(k,1,27,35))
+ const f=board({4:'K',60:'k',11:'N'});f.tiles[19]='fairy'
+ const v=C.move(f,{i:11,j:19}).a[19];assert.ok(v.t!=='N'&&[6,7].includes(C.value(v)))
+})
+test('timers, capped income and new boss badges',()=>{
+ const g=R.create();g.badges=['rapid'];R.start(g,'standard')
+ assert.ok(R.act(g,{i:12,j:28,elapsed:11}));assert.ok(g.b.rapidMissed);assert.equal(R.winnings(g).income,-3)
+ const r=R.create();r.badges=['bank','noMistakes'];R.start(r,'standard');r.b.money=200
+ assert.equal(R.winnings(r).interest,10);assert.equal(R.winnings(r).income,5)
+ const s=R.create();s.money=50;R.shop(s);s.pack=[{type:'bonus',id:'interest'}];assert.ok(R.buy(s,0));assert.equal(s.money,70)
+ const k=R.create({seed:5});k.round=2;R.select(k);k.boss='kingless';R.start(k,'standard')
+ assert.equal(C.kings(k.b,-1).length,0);assert.ok(!C.check(k.b,-1))
+ const c=R.create({seed:5});c.round=2;R.select(c);c.boss='artillery';R.start(c,'standard')
+ assert.ok(c.b.a.some(p=>p?.s===-1&&p.t==='T'))
+})
+test('endless curses are not guaranteed and always offer a usable choice',()=>{
+ let cursed=0
+ for(let seed=1;seed<=200;seed++){
+  const g=R.create({seed});g.round=17;R.select(g)
+  if(!g.curse)continue
+  cursed++;g.money=0;const list=R.curseOptions(g);assert.equal(list.length,3)
+  const pick=list.find(k=>!['pay'].includes(k)&&(k!=='yard'||R.yardCount(g))&&(k!=='badges'||R.curseBadgeCount(g)))
+  R.payCurse(g,pick);assert.equal(g.curse,false,pick)
+ }
+ assert.ok(cursed>50&&cursed<200)
+})
+test('old archbishops, dragon knights and gift badges migrate',async()=>{
+ const {migrate}=await import('../dist/passant-progress.mjs')
+ const g=R.create();g.army[0]=u('H');g.army[1]=u('V');g.badges=['gift'];g.stock=[{type:'piece',id:'V'}]
+ const d={run:g};migrate(d)
+ assert.equal(g.army[0].t,'J');assert.equal(g.army[1].t,'f');assert.deepEqual(g.badges,['lazy']);assert.equal(g.stock[0].id,'f')
 })

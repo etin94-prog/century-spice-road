@@ -132,8 +132,9 @@ setInterval(()=>{
  const el=document.querySelector('#timer')
  if(!el||!battle()||g.b.side<0||!g.b.badges.some(k=>['rapid','blitz','bullet'].includes(k)))return
  const t=(Date.now()-(g.b.started||Date.now()))/1000
- const bonus=[['rapid',12],['blitz',8]].filter(([k,n])=>g.b.badges.includes(k)&&t<=n).length
- el.textContent=t.toFixed(1)+'초'+(bonus?' · +$'+bonus:'')+(g.b.badges.includes('bullet')?(g.b.bulletMissed||t>4?' · 불릿 종료':' · 정산 +$5'):'')
+ const bonus=g.b.badges.includes('blitz')&&t<=7?1:0
+ const rapid=g.b.badges.includes('rapid')?(g.b.rapidMissed||t>10?' · 래피드 −$3':' · 래피드 +$3'):''
+ el.textContent=t.toFixed(1)+'초'+(bonus?' · +$'+bonus:'')+rapid+(g.b.badges.includes('bullet')?(g.b.bulletMissed||t>4?' · 불릿 종료':' · 정산 +$5'):'')
 },100)
 const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function accountPanel(){
@@ -340,7 +341,14 @@ function dialogUI(){
   const {local,remote}=account.conflict
   return '<h2>어느 기록으로 이어갈까요?</h2><p>두 기기의 진행이 달라졌습니다. 선택하지 않은 기록은 이 기기의 설정에 백업됩니다.</p><p>서버 · '+summary(remote)+'</p>'+btn('useServer','서버 기록 불러오기','green')+'<p>이 기기 · '+summary(local)+'</p>'+btn('useLocal','이 기기 기록을 서버에 저장')
  }
- if(!home&&g.curse)return '<h2>저주받은 보스</h2><p>저주 하나를 선택하세요. 벼룩시장은 무작위 일반 기물을 최대 두 기까지 재활용합니다. 도전을 수락하면 규칙이 하나 추가되고 남은 규칙이 없으면 잔액을 잃습니다.</p>'+btn('curse:pay','$10 지불','amber',g.money<10)+btn('curse:yard','벼룩시장 · '+R.yardCount(g)+'기 판매','red',!R.yardCount(g))+btn('curse:challenge','도전 수락','purple')
+ if(!home&&g.curse)return '<h2>저주받은 보스</h2><p>저주 하나를 선택하세요. 도전 수준이 높을수록 저주받은 보스가 덜 나옵니다.</p>'+R.curseOptions(g).map(k=>({
+  pay:btn('curse:pay','$10 지불','amber',g.money<10),
+  yard:btn('curse:yard','벼룩시장 · 무작위 일반 기물 '+R.yardCount(g)+'기 판매','red',!R.yardCount(g)),
+  badges:btn('curse:badges','무작위 배지 '+R.curseBadgeCount(g)+'개 잃기','red',!R.curseBadgeCount(g)),
+  second:btn('curse:second','도전 수락 · 후공으로 시작','purple'),
+  mate:btn('curse:mate','도전 수락 · 체크메이트로만 승리','purple'),
+  challenge:btn('curse:challenge','도전 수락 · 규칙 하나 추가','purple')
+ })[k]).join('')
  if(popup==='new')return setupUI()
  if(popup==='records')return recordsUI()
  if(popup==='equipment')return equipmentUI()

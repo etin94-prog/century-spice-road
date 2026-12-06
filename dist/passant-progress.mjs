@@ -6,7 +6,7 @@ export function migrate(data){
  data.earned??=[]
  data.speed??=1
  data.palette??='classic'
- const rename=k=>({dividends:'pan',mine:'hiddenBomb',firstRoll:'window',target:'hunter'})[k]||k
+ const rename=k=>({dividends:'pan',mine:'hiddenBomb',firstRoll:'window',target:'hunter',gift:'lazy'})[k]||k
  data.crowns=[...new Set(data.crowns.map(rename))]
  const g=data.run
  if(!g)return
@@ -18,6 +18,17 @@ export function migrate(data){
   delete s.inflation
  }
  delete g.egg
+ // Archbishops and dragon knights duplicated princesses and dragon bishops.
+ const retype={H:'J',V:'f'},seen=new Set()
+ const walk=o=>{
+  if(!o||typeof o!=='object'||seen.has(o))return
+  seen.add(o)
+  if(typeof o.t==='string'&&retype[o.t])o.t=retype[o.t]
+  if(o.type==='piece'&&retype[o.id])o.id=retype[o.id]
+  if(retype[o.prize])o.prize=retype[o.prize]
+  for(const v of Object.values(o))walk(v)
+ }
+ walk(g)
  for(const o of [...(g.stock||[]),...(g.pack||[]),...Object.values(g.frozen||{})])if(o?.type==='badge')o.id=rename(o.id)
  if(g.locked)g.locked=g.locked.map(rename)
  g.stats??={};g.editor??=g.custom;g.scenario??=0;g.frozen??={};g.earned??=data.earned.slice();g.age??=g.badges.map(()=>0)

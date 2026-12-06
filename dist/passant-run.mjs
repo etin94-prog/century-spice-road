@@ -1,5 +1,5 @@
 import {pieces,mods,badges,coins,upgrades,goods,bosses,extraBosses,setups,linked,unlocks,tileBadges,openingTransforms,machines,coinLimit,badgeLimit} from './passant-data.mjs'
-import {atomic,royal,poison,expose,enhanced,welcome,grant,tally,fork,stronger,unit,normal,value,indices,rand,sample,pick,has,check,free,move,legal,finishTurn,useCoin,canRescue,cleared,extraCoin,ai} from './passant-chess.mjs'
+import {kings,atomic,royal,poison,expose,enhanced,welcome,grant,tally,fork,stronger,unit,normal,value,indices,rand,sample,pick,has,check,free,move,legal,finishTurn,useCoin,canRescue,cleared,extraCoin,ai} from './passant-chess.mjs'
 
 import {shopOdds,weights,badgeBand,pieceBand} from './passant-odds.mjs'
 
@@ -9,7 +9,7 @@ export const boss=g=>round(g)===3
 export const reward=g=>boss(g)?8:g.path==='hard'?6:4
 const empty=()=>Array(64).fill(null)
 const keys=Object.keys
-const pool=g=>g.modes.includes('classic')?'PNBRQ':'PNBRQMAFJWVLZUEdef'
+const pool=g=>g.modes.includes('classic')?'PNBRQ':'PNBRQMAFJWLZUEdef'
 const put=(a,p)=>{const i=a.indexOf(null);if(i>=0)a[i]=p}
 const goodsOf=(type,id)=>({type,id})
 export function create({setup=0,level=1,modes=[],seed=Date.now(),custom=false,extras=false,editor=custom,scenario=0,tutorial=false,unlocked=0,earned=[]}={}){
@@ -75,7 +75,7 @@ function enemy(g,hard){
  const slots=[58,62,56,59,61,57,63]
  for(let k=0;k<Math.min(7,strength);k++){
   const tier=Math.max(0,Math.floor((strength-k)/3))
-  a[slots[k]]=unit(pick(g,['BNM','BNARFE','RWVJU','QJLW','QZLJ'][Math.min(4,tier)]),-1)
+  a[slots[k]]=unit(pick(g,['BNM','BNARFE','RWfJU','QJLW','QZLJ'][Math.min(4,tier)]),-1)
  }
  if(hard&&strength>3)a[51]=unit(pick(g,'NAB'),-1)
  // Late endless games have three ranks. The progression between observed boards is interpolated.
@@ -98,7 +98,18 @@ export function select(g){
  g.phase='select';g.b=null;g.history=[];g.result='';g.pack=null
  if(round(g)===1){const pool=bossPool(g);g.bossChoices=pool.length;g.boss=pick(g,pool)}
  g.enemies={standard:enemy(g,false),hard:enemy(g,true)}
- g.curse=!g.disableCurses&&g.round>=15&&boss(g)
+ // Only some endless bosses are cursed. More challenge rules make curses rarer.
+ g.curse=!g.disableCurses&&g.round>=15&&boss(g)&&rand(g,100)<Math.max(25,75-8*g.modes.length)
+ g.curseChoices=g.curse?sample(g,['pay','yard','badges',...['second','mate'].filter(k=>!g.modes.includes(k))],3):null
+}
+const curseBadges=g=>g.badges.map((_,i)=>i).filter(i=>resale(g,'badge',i)!=null)
+export const curseBadgeCount=g=>Math.min(2,curseBadges(g).length)
+// The listed options always include one that can be taken.
+export function curseOptions(g){
+ const list=(g.curseChoices||['pay','yard','challenge']).slice()
+ const usable=k=>k==='pay'?g.money>=10:k==='yard'?yardCount(g)>0:k==='badges'?curseBadgeCount(g)>0:true
+ if(!list.some(usable))list[list.length-1]='challenge'
+ return list
 }
 // Keep the last playable piece in kingless runs. Linked pieces stay with their badge.
 function salePool(g){return g.army.filter(p=>normal(p)&&!p.link)}
@@ -109,6 +120,12 @@ export function yardCount(g){
 export function payCurse(g,choice){
  if(!g.curse)return
  if(choice==='pay'&&g.money>=10)g.money-=10
+ else if(choice==='second'||choice==='mate'){if(!g.modes.includes(choice))g.modes.push(choice)}
+ else if(choice==='badges'&&curseBadgeCount(g)){
+  for(const i of sample(g,curseBadges(g),curseBadgeCount(g)).sort((a,b)=>b-a)){
+   const {money,sold}=g;recycle(g,'badge',i);g.money=money;g.sold=sold
+  }
+ }
  else if(choice==='yard'&&yardCount(g)){
   for(const p of sample(g,salePool(g),yardCount(g))){
    g.money+=Math.max(1,Math.floor(value(p)*rate(g)))
@@ -155,7 +172,7 @@ export function start(g,path){
   }
   if(id==='bet')tag(1,2,{bet:true})
   if(id==='boys'||id==='long')for(const i of group(1)){
-   if(id==='boys'&&a[i].t==='P')a[i].t='M'
+   if(id==='boys'&&a[i].t==='P'){a[i].t='M';if(!a[i].m)grant(b,i,'unstable')}
    if(id==='long'&&a[i].t==='A')a[i].t='a'
   }
   if(id==='gild'){
@@ -167,7 +184,7 @@ export function start(g,path){
   if(tileBadges[id])tile(tileBadges[id],(id==='gift'?2:1)*(has(b,'squared')?2:1))
   if(id==='hunter')tag(-1,2,{bounty:2})
   if(id==='rocktopus')tile('rock',8)
-  if(id==='hire')for(let k=0;k<2;k++)add(unit(pick(b,'NBR'),1,{m:'merc'}))
+  if(id==='hire')add(unit(pick(b,'RfWJL'),1,{m:'merc'}))
   if(id==='exchange'||id==='vip'){
    let budget=id==='vip'?2*(g.stats?.rolls||0):3*(g.stats?.spent||0)
    while(budget>0&&free(b,1)!=null){
@@ -179,12 +196,16 @@ export function start(g,path){
   if(id==='fisher')shuffle(-1)
   if(id==='edges')for(const i of [16,24,32,40,23,31,39,47])poison(b,i,'toxic')
   if(id==='twoForOne'){
-   const pawns=group(1).filter(i=>a[i].t==='P')
-   if(pawns.length>=2){a[pawns[0]]=unit('N');a[pawns[1]]=null}
+   const i=pick(b,group(1).filter(i=>!a[i].link))
+   if(i!=null&&group(1).length>1)a[i]=null
+   tag(-1,2,{twin:true})
   }
   if(id==='bombPawn'||id==='icePawn')for(const i of group(1))if(a[i].t==='P')a[i].t=id==='bombPawn'?'b':'c'
   if(id==='unwanted'){
-   const i=pick(b,group(1).filter(i=>a[i].origin!=null&&!a[i].link))
+   // Keep the last playable piece of a kingless army, as the shop and yard sale do.
+   const choices=group(1).filter(i=>a[i].origin!=null&&!a[i].link)
+   const reserve=!a.some(p=>p?.s===1&&(royal(p)||normal(p)&&p.link))
+   const i=choices.length>(reserve?1:0)?pick(b,choices):null
    if(i!=null){b.removed.push(a[i].origin);b.money+=Math.floor(value(a[i])*1.5)}
   }
  }
@@ -227,14 +248,16 @@ export function start(g,path){
    break
   case 'mercenary':tag(1,5,{m:'merc',temporary:true});break
   case 'unstable':tag(1,3,{m:'unstable',temporary:true});break
-  case 'rainbow':tag(-1,3,{m:'rainbow'});break
+  case 'rainbow':tag(-1,2,{m:'rainbow'});break
+  case 'kingless':for(const i of indices)if(a[i]?.s===-1&&royal(a[i]))a[i]=null;break
+  case 'artillery':{const j=free(b,-1)??group(-1).at(-1);if(j!=null)a[j]=unit('T',-1);break}
   case 'court':for(let k=0;k<2;k++){const j=free(b,-1)??group(-1).at(-1);if(j!=null)a[j]=unit('C',-1)}break
   case 'venom':for(const i of [16,24,32,40,23,31,39,47])b.tiles[i]='toxic';break
   case 'quake':tile('rock',6);break
   case 'toxic':tile('toxic',10);break
   case 'frost':freeze(1,3);break
   case 'ghost':for(const i of group(-1).slice(0,3))a[i]={...a[i],m:'ghost'};break
-  case 'wings':for(const i of group(-1))a[i]={...a[i],t:({R:'W',B:'V'})[a[i].t]||a[i].t};break
+  case 'wings':for(const i of group(-1))a[i]={...a[i],t:({R:'W',B:'f'})[a[i].t]||a[i].t};break
   case 'mirror':{
    const targets=[...indices.filter(i=>i>=48&&!a[i]),...group(-1).reverse()]
    for(const i of group(1).slice(0,2)){
@@ -250,7 +273,6 @@ export function start(g,path){
   if(!normal(p))continue
   if(p.s===1&&p.m&&p.m!==g.army[p.origin]?.m&&!p.temporary)tally(b,'modified')
  }
- b.permanent=a.filter(p=>p?.s===1&&p.origin!=null&&['gold','rainbow','ghost'].includes(p.m)).map(p=>[p.origin,p.m])
  b.bossChanges=b.boss?indices.filter(i=>JSON.stringify(beforeBoss[i])!==JSON.stringify(a[i])).map(i=>({i,from:beforeBoss[i]})):[]
  b.goal=Math.max(2,Math.min(14,Math.ceil(difficulty(a.filter(p=>p?.s===-1))*.5))-(has(b,'score')?3:0))+(atomic(b)||has(b,'cannon')?5:0)
  g.recorded=false;g.path=path;g.b=b;g.history=[];g.phase='battle';g.result=''
@@ -293,7 +315,8 @@ export function act(g,action){
  if(n.fallen){g.result=n.fallen===1?'패배':'왕 격파';return true}
  if(!extra||check(n,-1)){
   const elapsed=action.elapsed??Infinity
-  for(const [key,limit] of [['rapid',12],['blitz',8]])if(has(n,key)&&elapsed<=limit){n.money++;n.clock=(n.clock||0)+1}
+  if(has(n,'blitz')&&elapsed<=7){n.money++;n.clock=(n.clock||0)+1}
+  if(has(n,'rapid')&&!(elapsed<=10))n.rapidMissed=true
  }
  if(!extra||check(n,-1))g.result=finishTurn(n,1)
  else if(!g.modes.includes('mate')&&cleared(n))g.result='전멸 승리'
@@ -316,7 +339,7 @@ export function undo(g){
 }
 export function winnings(g){
  const vacant=has(g.b,'lostCoins')?2*Math.max(0,badgeLimit(g.b)-g.b.badges.length):0
- const base=reward(g),income=vacant+(has(g.b,'bullet')&&!g.b.bulletMissed?5:0)+(has(g.b,'income')?3:0)+(has(g.b,'noMistakes')?4:0),interest=has(g.b,'bank')?Math.floor(g.b.money/5):0
+ const base=reward(g),income=vacant+(has(g.b,'bullet')&&!g.b.bulletMissed?5:0)+(has(g.b,'rapid')?g.b.rapidMissed?-3:3:0)+(has(g.b,'income')?3:0)+(has(g.b,'noMistakes')?5:0),interest=has(g.b,'bank')?Math.min(10,Math.floor(g.b.money/5)):0
  const survivors=g.b.a.reduce((n,p)=>n+(p?.s===1?(p.m==='gold'?1:p.m==='merc'?-1:0):0),0)
  const unused=has(g.b,'pass')?g.b.undos:0
  return {base,income,interest,survivors,unused,total:base+income+interest+survivors+unused}
@@ -329,7 +352,8 @@ export function settle(g){
  g.bonus=g.b.badges.map((_,i)=>g.b.bonus?.[i]||0)
  for(const i of g.b.cleansed||[])if(g.army[i])g.army[i].m=null
  for(const i of g.b.gilded||[])if(g.army[i])g.army[i].m='gold'
- if(has(g.b,'permanent'))for(const [i,m] of g.b.permanent||[])if(g.army[i]&&g.b.a.some(p=>p?.origin===i))g.army[i].m=m
+ // Positive traits held by surviving starting pieces at the end of the match stay.
+ if(has(g.b,'permanent'))for(const p of g.b.a)if(p?.s===1&&p.origin!=null&&!p.temporary&&g.army[p.origin]&&['gold','rainbow','ghost'].includes(p.m))g.army[p.origin].m=p.m
  for(const i of g.b.ghosted||[])if(g.army[i])g.army[i].m='ghost'
  for(const original of [...(g.b.soldBadges||[])].sort((a,b)=>b-a)){
   const id=g.badges[original];g.badges.splice(original,1);g.age?.splice(original,1)
@@ -422,7 +446,7 @@ export function closePack(g){
  g.pack=null
  if(g.phase==='select'){g.round++;select(g)}
 }
-const bonuses={cash:['현금',0,'즉시 $10을 얻습니다.','$'],inflate:['배지 인플레이션',0,'현재 배지의 재활용 가격을 각각 $5 높입니다.','↑'],interest:['저축',0,'보유액이 두 배가 됩니다.','%']}
+const bonuses={cash:['현금',0,'즉시 $10을 얻습니다.','$'],inflate:['배지 인플레이션',0,'현재 배지의 재활용 가격을 각각 $5 높입니다.','↑'],interest:['저축',0,'보유액이 두 배가 됩니다. 최대 $20까지 늘어납니다.','%']}
 export const info=o=>o.type==='bonus'?bonuses[o.id]:o.id==='PPP'?['폰 세트',2,'빈자리에 폰을 최대 세 기 배치합니다.','P']:goods[o.type][o.id]
 export const price=(g,o)=>Math.max(0,info(o)[1]-(has(g,'sale')?1:0)+(['merc','unstable'].includes(o.m)?-2:o.m?1:0))
 export function reason(g,o){
@@ -476,11 +500,11 @@ export function buy(g,i,target){
  if(type==='piece')for(const t of id)put(g.army,unit(t,1,{...(o.m?{m:o.m}:{}),...(g.pack||id==='PPP'?{}:{paid:cost})}))
  if(type==='piece'&&o.m)tally(g,'modified')
  if(id==='cash')g.money+=10
- if(id==='interest')g.money*=2
+ if(id==='interest')g.money+=Math.min(g.money,20)
  if(id==='inflate')g.bonus=g.badges.map((_,i)=>(g.bonus?.[i]||0)+5)
  if(!g.pack&&g.frozen)delete g.frozen[i]
  if(id==='cherry')tally(g,'cherries')
- if(id==='cherry')g.money+=2*++g.cherries
+ if(id==='cherry')g.money+=Math.min(20,2*++g.cherries)
  arrangeRanks(g)
  g.money-=cost;list[i]=null
  if(g.pack)closePack(g)
@@ -519,6 +543,10 @@ export function battlePrice(g,type,i){
  if(type!=='badge')return null
  const k=b.badges[i]
  if(!k||g.locked?.includes(k)||['noKing','forge'].includes(k))return null
+ if(['twins','four'].includes(k)&&!has(b,'noKing')){
+  const all=b.a.filter(p=>p?.s===1&&royal(p)),linkedKings=all.filter(p=>p.link===k).length
+  if(all.length-Math.min(linkedKings,k==='four'?2:1)<1)return null
+ }
  return resale({...g,sold:b.sold,bonus:b.bonus,badges:b.badges,coins:b.coins},type,i)
 }
 export function recycle(g,type,i){
@@ -531,7 +559,7 @@ export function recycle(g,type,i){
   b.soldBadges=[...(b.soldBadges||[]),original];b.badges=b.badges.filter((_,j)=>j!==i)
   let count=id==='four'?2:1
   b.a=b.a.map(p=>p?.link===id&&count-->0?null:id==='dragon'&&p?.s===1&&p.t==='Y'?{...p,t:'K'}:p)
-  if(check(b,1)||!legal(b,1).length)return
+  if(!has(b,'noKing')&&!kings(b,1).length||check(b,1)||!legal(b,1).length)return
   b.money+=cash;g.history.push(g.b);if(g.history.length>12)g.history.shift()
   g.b=b;return
  }
