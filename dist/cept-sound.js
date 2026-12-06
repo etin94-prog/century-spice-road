@@ -147,6 +147,27 @@ const cues={
   card:['triangle',[[0,460,690,.055]]],
   victory:['triangle',[[0,392,392,.14],[.14,494,494,.14],[.28,587,587,.14],[.42,784,784,.35]]]
 };
+// A soft tick under the finger for every control of the table, and a firmer one for the main action, so each tap is
+// heard as taken. It follows the sound-effect switch and volume, and never ducks the music.
+function tapTick(firm){
+  if(document.hidden||!soundContext||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
+  // Its own short voice straight to the speakers at the effect volume, so it never touches the effect bus.
+  const ctx=soundContext,start=ctx.currentTime+.004,level=(Number($('effectVolume').value)/100)**1.4;
+  for(const [wave,from,to,length,volume] of firm?[['triangle',520,780,.05,.12],['sine',260,390,.05,.06]]:[['sine',1180,860,.032,.07]]){
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type=wave;osc.frequency.setValueAtTime(from,start);osc.frequency.exponentialRampToValueAtTime(to,start+length);
+    gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(volume*level,start+.006);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+length);
+    osc.connect(gain).connect(ctx.destination);osc.start(start);osc.stop(start+length+.01);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();};
+  }
+}
+document.addEventListener('pointerdown',e=>{
+  if(!e.isTrusted||!e.isPrimary||e.button>0)return;
+  const target=e.target.closest?.('#game :is(button,summary,.rail-card),#game #map .tile.targetable,#turnPicker button,#quickDialog button,#matchInfo button');
+  if(!target||target.closest(':disabled,[aria-disabled="true"],[inert]'))return;
+  try{tapTick(target.matches('.primary,#mapRoll,.dice-spin,[data-action="roll"]'));}catch{}
+},{capture:true,passive:true});
 // A sound that cannot be made is left out; it never stops the game.
 function playEffect(name){try{soundEffect(name);}catch(error){console.warn(error);}}
 function soundEffect(name){

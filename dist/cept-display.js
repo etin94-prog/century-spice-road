@@ -21,7 +21,11 @@
   }
   full.onclick=async()=>{
     if(busy)return;busy=true;
-    try{if(native()||fallback)await leave();else await enter();}finally{busy=false;paint();}
+    // Play in full screen is played across: entering it also turns the phone to landscape where the browser lets it.
+    try{
+      if(native()||fallback)await leave();
+      else{await enter();landscape=true;try{await screen.orientation.lock('landscape');}catch{/* Portrait-only browsers use the rotated board layout. */}}
+    }finally{busy=false;paint();}
   };
   wide.onclick=async()=>{
     if(busy)return;busy=true;

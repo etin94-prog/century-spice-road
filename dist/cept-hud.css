@@ -1184,7 +1184,9 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #map[data-edition-board="begins"] .tile.special .tile-surface{background:radial-gradient(circle at 50% 50%,#f1d9a055 0 22%,transparent 64%),linear-gradient(150deg,#6b6256,#33302b 72%)}
 #map[data-edition-board="begins"] .tile.special::after{background:#c9b27e}
 #game .atlas:has(#map[data-edition-board="begins"]){--edition-ground:#4c6e38;--edition-glow:#c9e29a40}
-#game .atlas:has(#map.begins-garden) #mapViewport{background:linear-gradient(#0000 60%,#0003),var(--begins-garden) center / cover no-repeat #4c6e38}
+/* The garden is painted under the board and moves and zooms with it, so the lands always stand in its clearing. */
+#game .atlas:has(#map.begins-garden) #mapViewport{background:#4c6e38}
+#map.begins-garden::before{content:'';position:absolute;z-index:-1;left:-34%;right:-34%;top:-40%;bottom:-30%;background:var(--begins-garden) center 58% / cover no-repeat;pointer-events:none}
 #map.begins-garden .map-scenery{display:none}
 /* Rewind and Quick Save (cept-quick.js). */
 #quickDialog{width:min(30rem,calc(100% - 20px));max-height:84dvh;overflow:auto;padding:12px;color:#fff0d6;background:#202731;border:1px solid #b69a64;border-radius:12px;overscroll-behavior:contain}

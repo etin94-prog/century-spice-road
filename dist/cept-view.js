@@ -656,6 +656,9 @@ function placeHandPanel(){
 }
 const mapViewButtons=[...$('mapViews').querySelectorAll('[data-zoom]')];
 let mapZoom='1.8',cameraTile=0,targetZoom=null,pinchZoom=null,presetChosen=false;
+// Screen size (options): auto, small (whole board), medium or large lands. Auto opens a wide screen at medium.
+let ceptMapSize='auto';
+try{const kept=localStorage.getItem('cept-map-size');if(['auto','small','medium','large'].includes(kept))ceptMapSize=kept;}catch{}
 const maxMapZoom=4;
 try{
   const pinched=Number(localStorage.getItem('cept-map-pinch'));
@@ -843,8 +846,13 @@ function focusMapTile(index){
   const preferred=picking?(targetZoom??(selectingTerritoryMove()||inspect<0?'1':mapZoom)):wholeBoard?'1':mapZoom;
   // A pinch sets any zoom. Until the player chooses one, a wide screen opens on a broad view of the board.
   const free0=pinchZoom??(presetChosen||wholeBoard||freeWidth<=freeHeight*1.1?null:1.45);
-  const custom=!picking&&free0?Math.max(fit,Math.min(maxMapZoom,free0)):0;
-  const overview=!custom&&preferred==='1';
+  // A fixed screen size draws every land at one width on any board: medium is easy to tap and shows a wide stretch of
+  // the board, large reads the lands' figures; small shows the whole board. On a wide screen auto means medium.
+  const unit=Math.max(1,tile.offsetWidth),wideFree=freeWidth>freeHeight*1.1;
+  const sizeFixed=ceptMapSize!=='auto'?ceptMapSize:wideFree&&!presetChosen&&!pinchZoom&&!wholeBoard?'medium':null;
+  const sized=!picking&&!pinchZoom&&(sizeFixed==='medium'||sizeFixed==='large')?Math.max(fit,Math.min(maxMapZoom,(sizeFixed==='large'?104:68)/unit)):0;
+  const custom=sized||(!picking&&sizeFixed!=='small'&&free0?Math.max(fit,Math.min(maxMapZoom,free0)):0);
+  const overview=!custom&&(preferred==='1'||!picking&&sizeFixed==='small');
   // While a land is being picked, the whole board is shown unless that would leave its tiles too small to tap;
   // then it is drawn large enough for a finger and can be dragged. Choosing the whole-board view still shows it all.
   const tapWidth=overview&&picking&&targetZoom==null?Math.min(cover*1.2,40/Math.max(1,tile.offsetWidth)):0;
@@ -880,7 +888,8 @@ for(const button of mapViewButtons){
     if(selectingMapTarget()){
       targetZoom=button.dataset.zoom;focusMapTile(cameraTile);return;
     }
-    mapZoom=button.dataset.zoom;
+    mapZoom=button.dataset.zoom;ceptMapSize='auto';$('mapSizeChoice').value='auto';
+    try{localStorage.setItem('cept-map-size','auto');}catch{}
     for(const b of mapViewButtons)b.setAttribute('aria-pressed',String(b===button));
     pinchZoom=null;presetChosen=true;
     try{localStorage.setItem('cept-map-zoom',mapZoom);localStorage.removeItem('cept-map-pinch');}catch{}
@@ -1513,6 +1522,12 @@ function setPace(pace){
 speedButton.onclick=()=>setPace({slow:'normal',normal:'fast',fast:'slow'}[gamePace]);
 $('paceChoice').onchange=e=>setPace(e.target.value);
 $('briefRivalsChoice').checked=briefRivals??new URLSearchParams(location.search).get('mode')==='new';
+$('mapSizeChoice').value=ceptMapSize;
+$('mapSizeChoice').onchange=e=>{
+  ceptMapSize=e.target.value;pinchZoom=null;
+  try{localStorage.setItem('cept-map-size',ceptMapSize);localStorage.removeItem('cept-map-pinch');}catch{}
+  if(s&&!$('game').hidden)focusMapTile(cameraTile);
+};
 $('revealHandsChoice').checked=ceptRevealHands;
 $('revealHandsChoice').onchange=e=>{ceptRevealHands=e.target.checked;try{localStorage.setItem('cept-reveal-hands',ceptRevealHands?'1':'0');}catch{}if(s&&!$('game').hidden)render();};
 $('briefRivalsChoice').onchange=e=>{briefRivals=e.target.checked;try{localStorage.setItem('cept-brief-rivals',briefRivals?'1':'0');}catch{}};
