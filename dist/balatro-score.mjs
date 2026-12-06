@@ -45,7 +45,7 @@ export function detect(s,cards){
  return {i,name,scoring,blocked:!!blocked,flags:[pair,trips,two,st,fl],quad}
 }
 // Copy effects only, never editions. Cycles (e.g. Blueprint next to Brainstorm) do nothing.
-const incompatible=new Set('four shortcut smeared pareidolia splash showman oops astronomer chaos credit moon juggler drunk troubadour andy bean delay egg sixth cloud rocket midas gift gold trading bones invisible satellite chicot'.split(' '))
+const incompatible=new Set('lucha four shortcut smeared pareidolia splash showman oops astronomer chaos credit moon juggler drunk troubadour andy bean delay egg sixth cloud rocket midas gift gold trading bones invisible satellite chicot'.split(' '))
 export function effects(s){
  return s.j.map((card,idx)=>{
   let p=idx
@@ -80,10 +80,10 @@ export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const drained=new Set(),before=[]
  for(const {k,j,card,idx} of fx){
   if(k==='space'&&chance('space',.25)){s.level[i]++;before.push({joker:idx,label:'우주 조커 · 레벨 +1'})}
-  if(k==='superposition'&&flags[3]&&cards.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
+  if(k==='superposition'&&flags[3]&&scoring.some(c=>c.r===14&&c.e!=='stone'))create('tarot','sup')
   if(k==='seance'&&i===8)create('spectral','sea')
   if(k==='vagabond'&&s.money<=4)create('tarot','vag')
-  if(k==='todo'&&i===s.todo)s.money+=4
+  if(k==='todo'&&i===(j.todo??s.todo))s.money+=4
   if(card!==j)continue
   if(k==='obelisk')j.n=favorite?0:j.n+1
   if(k==='midas')for(const a of scoring)if(isFace(a)&&!dead(s,a))a.e='gold'

@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=replay-1'
 import * as D from './balatro-data.mjs'
-import * as E from './balatro-engine.mjs?v=replay-1'
-import * as S from './balatro-score.mjs?v=replay-1'
+import * as E from './balatro-engine.mjs?v=p1-1'
+import * as S from './balatro-score.mjs?v=p1-1'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
@@ -60,7 +60,7 @@ function desc(a){
   const n=({ice:100-a.n,popcorn:20-a.n,ramen:(200-a.n)/100,rocket:1+a.n,holo:1+a.n*.25,green:a.n,ride:a.n,square:a.n,runner:a.n,pants:a.n,loyal:a.n%6})[k]
   if(Number.isFinite(n)&&a.n!=null)d+=' · 현재 '+n
   if(a.n!=null&&s){
-   const target={todo:D.hands[s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
+   const target={todo:D.hands[a.todo??s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
    if(['blueprint','brain'].includes(k)&&s.j.includes(a)){
     const copied=S.effects(s).find(x=>x.card===a)?.k
     d+=copied?' · 복사 중 · '+D.jokers[copied][0]:' · 복사할 수 없음'

@@ -1,5 +1,5 @@
 import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements,seals} from './balatro-data.mjs'
-import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=replay-1'
+import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=p1-1'
 import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=replay-1'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
 import {rand,stream} from './balatro-rng.mjs?v=replay-1'
@@ -92,7 +92,10 @@ export function start(deck='red',seed='',stake=0,profile=null,challenge=0,tutori
 function targets(s){
  const c=pick(s,s.cards.filter(a=>a.e!=='stone'),'idol')||{r:14,s:0}
  s.idol={r:c.r,s:c.s};const ranked=s.cards.filter(a=>a.e!=='stone');s.mail=pick(s,ranked,'mail')?.r||14;s.castle=pick(s,ranked,'castle')?.s||0
- s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),'ancient');s.todo=pick(s,planets(s),'to_do')
+ s.ancient=pick(s,[0,1,2,3].filter(i=>i!==s.ancient),'ancient')
+ // To Do List rerolls to a different visible hand each round, per card.
+ const todo=old=>pick(s,planets(s).filter(i=>i!==old),'to_do')
+ s.todo=todo(s.todo);for(const j of s.j)if(j.k==='todo')j.todo=todo(j.todo??s.todo)
 }
 function common(s,source='rif'){for(let i=0;i<2&&s.j.length<slots(s);i++)s.j.push(joker(s,0,[],false,source))}
 function do_leaveShop(s){
@@ -169,7 +172,7 @@ function generate(s,t,source){
 function toss(s,ids){
  const discarded=cards(s,ids)
  s.money+=5*copies(s,'mail')*discarded.filter(c=>c.r===s.mail&&c.e!=='stone').length
- if(discarded.filter(c=>picture(s,c)).length>=3)s.money+=5*copies(s,'faceless')
+ if(discarded.filter(c=>picture(s,c)&&!dead(s,c)).length>=3)s.money+=5*copies(s,'faceless')
  for(const j of live(s)){
   if(j.k==='castle')j.n+=3*discarded.filter(c=>matches(s,c,s.castle)).length
   if(j.k==='road')j.n+=discarded.filter(c=>c.r===11&&c.e!=='stone').length
@@ -177,6 +180,8 @@ function toss(s,ids){
  }
  for(const c of cards(s,ids))if(c.seal==='purple'&&!dead(s,c))generate(s,'tarot','8ba')
  s.hand=s.hand.filter(id=>!ids.includes(id));s.discards+=ids.length
+ // Every discard, including The Hook's, costs Green Joker 1 Mult.
+ for(const j of live(s))if(j.k==='green')j.n=Math.max(0,j.n-1)
  for(const j of live(s))if(j.k==='ramen')j.n+=ids.length
  replaceJokers(s,s.j.filter(j=>j.k!=='ramen'||j.n<100))
 }
@@ -194,7 +199,6 @@ function do_act(s,ids,discard=false){
   toss(s,ids)
   if(!s.thrown&&ids.length===1&&has(s,'trading')){remove(s,ids);s.money+=3}
   s.thrown++
-  for(const j of live(s))if(j.k==='green')j.n=Math.max(0,j.n-1)
   draw(s,false,true);rescue(s);return
  }
  const played=cards(s,s.hand.filter(id=>ids.includes(id)))
@@ -365,6 +369,7 @@ function joker(s,rare,exclude=[],store=false,source=store?'sho':'gen'){
  if(rarity===3)s.legendOffered=true
  const candidates=unstamped.length?unstamped:pool.length?pool:fallback
  const k=sample(s,poolOrder.joker[rarity],candidates,rarity===3?'Joker4':'Joker'+(rarity+1)+key)||'joker',a={t:'joker',k,n:0}
+ if(k==='todo')a.todo=pick(s,planets(s),'to_do')
  const ed=jokerEdition(1-rand(s,'edi'+key),2**tier(s,'shine'))
  if(ed)a.ed=ed
  if(s.challenge===8)a.eternal=true
