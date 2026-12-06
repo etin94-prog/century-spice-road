@@ -33,6 +33,10 @@ const CepterEditionFigures={
     'anubias','apsaras','aquaacolyte','aquagoetia','archbishop','archer','ares',
     'avenger','baal','baldanders','bandit','banshee','barometz','barong',
     'basaltidol','basilisk','battlegearalpha','battlegearbeta','beacontower','beelzebub','behemoth',
-    'berserker','bloodypudding'
+    'berserker','bloodypudding','blynx','borgess','brassidol','bundlegear','burnacle',
+    'caitsith','camazotz','carbuncle','carbunfly','catoblepas','centaur','cerberus',
+    'charon','chimera','chonchon','cleric','clockworkowl','coati','cockatrice',
+    'colossus','conjurer','cornfolk','dagon','dancingdoll','darkelf','darkmaster',
+    'deathworm','decoy','domovikha','domovoi'
   ])
 };
