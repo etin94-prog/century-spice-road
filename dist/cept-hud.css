@@ -203,6 +203,9 @@ main:has(#game:not([hidden])) #notice:not(:empty){position:absolute;z-index:14;l
 #matchInfoBody>details>summary{display:none}
 #matchInfoBody #log{padding-left:1.7rem}
 main:has(#game:not([hidden])) #notice:empty{display:none}
+/* The notice is only read: a long one that wraps over the hand button lets the tap through to it. */
+main:has(#game:not([hidden])) #notice:not(:empty){pointer-events:none}
+main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:auto}
 
 /* Action menu: a popup that opens beside the active cepter. */
 #game .table aside.match-actions.action-menu{
