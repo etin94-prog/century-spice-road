@@ -1,4 +1,4 @@
-import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements,seals} from './balatro-data.mjs?v=b15'
+import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=b15'
 import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=parity-phase'
 import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=b15'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
@@ -102,6 +102,7 @@ function todoHand(s,old){
 function common(s,source='rif'){for(let i=0;i<2&&s.j.length<slots(s);i++)s.j.push(joker(s,0,[],false,source))}
 function do_leaveShop(s){
  if(s.phase!=='shop')return
+ revealVouchers(s)
  for(let i=copies(s,'perkeo');i>0&&s.items.length;i--)s.items.push({...pick(s,s.items,'perkeo'),ed:'negative'})
  s.goods=[];s.packs=[];s.extraV=[]
  s.phase='blind'
@@ -322,12 +323,10 @@ function do_nextShop(s){
  if(s.tutorial&&s.shops===1)s.goods=[{t:'tarot',k:'empress'},{t:'joker',k:'joker',n:0}]
  else stock(s)
  s.extraV=[]
- for(const k of s.pending){
-  if(k==='voucher'){
-   const key=sample(s,poolOrder.voucher,keys(vouchers).filter(a=>allowed(s,'voucher',a)&&!v(s,a)&&a!==s.voucher&&!s.extraV.some(x=>x.k===a)&&(!a.endsWith('2')||v(s,a.slice(0,-1)))),'Voucher_fromtag')
-   if(key)s.extraV.push({t:'voucher',k:key})
-  }
- }
+ // The base voucher can be redeemed while the tag is arriving. Persist
+ // this choice so touch input and resumed games get the same opportunity.
+ s.voucherTags=s.pending.filter(k=>k==='voucher').length
+ if(!s.voucher||!afford(s,price(s,{t:'voucher',k:s.voucher})))revealVouchers(s)
  s.pending=[]
  // Original pack weights in hundredths, with banned packs removed before the roll.
  const packPool=poolOrder.pack.filter(k=>allowed(s,'pack',k)).flatMap(k=>
@@ -340,6 +339,14 @@ function do_nextShop(s){
   return {t:'pack',k,big}
  })
  if(s.free)for(const a of [...s.goods,...s.packs])a.free=true
+}
+export function revealVouchers(s){
+ if(s.phase!=='shop')return
+ while(s.voucherTags>0){
+  s.voucherTags--
+  const key=sample(s,poolOrder.voucher,keys(vouchers).filter(a=>allowed(s,'voucher',a)&&!v(s,a)&&a!==s.voucher&&!s.extraV.some(x=>x.k===a)&&(!a.endsWith('2')||v(s,a.slice(0,-1)))),'Voucher_fromtag')
+  if(key)s.extraV.push({t:'voucher',k:key})
+ }
 }
 function do_skip(s){
  if(s.phase!=='blind'||s.blind===2||s.tutorial&&s.round===0)return
@@ -452,6 +459,7 @@ export const afford=(s,p)=>p===0||s.money-p>=(has(s,'credit')?-20:0)
 function do_reroll(s){
  const p=s.chaos?0:s.roll
  if(s.phase!=='shop'||!afford(s,p))return
+ revealVouchers(s)
  for(const j of live(s))if(j.k==='flash')j.n+=2
  s.shopRolls=(s.shopRolls||0)+1;count(s,'rerolls');count(s,'spent',p)
  s.money-=p;if(s.chaos)s.chaos--;else s.roll++
@@ -471,10 +479,12 @@ function do_buy(s,group,i,use=false,ids=[]){
  if(a.t==='voucher'){
   usage(s,'voucher',a.k);s.redeemed=(s.redeemed||0)+1;if(a.k==='blank')count(s,'blank')
   s.v.push(a.k);if(group==='voucher')s.voucher=null;else s.extraV.splice(i,1)
-  if(a.k.startsWith('down'))s.ante=Math.max(0,s.ante-1)
+  if(a.k.startsWith('down'))s.ante--
   if(a.k.startsWith('roll'))s.roll=Math.max(0,s.roll-2)
   if(a.k.startsWith('stock'))stock(s,true)
+  revealVouchers(s)
  }else{
+  revealVouchers(s)
   s[group].splice(i,1)
   if(a.t==='pack')openPack(s,a)
   else if(use)apply(s,a,ids)
@@ -489,6 +499,7 @@ function collect(s,a){
 function do_sell(s,group,i){
  if(!['j','items'].includes(group)||['cash','won','lost'].includes(s.phase))return
  const a=s[group][i];if(!a||a.eternal)return
+ revealVouchers(s)
  const soldEffect=group==='j'?effects(s).find(x=>x.card===a)?.k:null
  const previousSize=size(s)
  count(s,'sold');if(group==='j')count(s,'soldJ')
@@ -569,6 +580,7 @@ export function usable(s,a,ids=[],owned=false){
 function do_useItem(s,i,ids){
  if(['cash','won','lost'].includes(s.phase))return
  const a=s.items[i];if(!usable(s,a,ids,true))return
+ revealVouchers(s)
  s.items.splice(i,1);apply(s,a,ids)
 }
 function apply(s,a,ids){
