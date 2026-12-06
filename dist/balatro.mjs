@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=b15'
 import * as D from './balatro-data.mjs?v=b15'
-import * as E from './balatro-engine.mjs?v=gp202'
-import * as S from './balatro-score.mjs?v=gp202'
+import * as E from './balatro-engine.mjs?v=parity-orbit'
+import * as S from './balatro-score.mjs?v=parity-phase'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
@@ -293,7 +293,7 @@ function play(){
 function shop(){
  const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,money(E.price(s,a)))).join('')+'</div>'
  return '<div class="shop"><div class="shophead"><h2>상점</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
- group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
+ group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
 let packIndex=read('packIndex',-1)
 function pack(){
@@ -648,6 +648,7 @@ function action(command,localOnly=false){
  if(a==='discard'){if(s.dis&&sel.length&&(!s.forced||sel.includes(s.forced)))sweep(sel);E.act(s,sel,true);sel=[];sound('discard')}
  if(a==='cash'){E.cash(s);sound(s.won&&s.phase==='won'?'win':'money')}
  if(a==='endless')E.nextShop(s)
+ if(a==='revealVouchers')E.revealVouchers(s)
  if(a==='next')E.leaveShop(s)
  if(a==='reroll'){E.reroll(s);sound('deal')}
  if(a==='buy'||a==='buyuse'){E.buy(s,detail.g,detail.i,a==='buyuse',sel);packIndex=-1;sound(s.phase==='pack'?'pack':'money')}
