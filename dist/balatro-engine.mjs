@@ -1,6 +1,6 @@
-import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=b15'
-import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=parity-phase'
-import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=b15'
+import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=p3-1'
+import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=p3-1'
+import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=p3-1'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
 import {rand,stream} from './balatro-rng.mjs?v=replay-1'
 import {fronts,poolOrder,sample} from './balatro-pools.mjs?v=replay-1'
@@ -60,8 +60,8 @@ function ante(s){
  s.disabled=false;s.blind=0;s.skipped=[];s.used=[];s.rerolled=false;chooseBoss(s)
  const discovered=k=>!s.profile||s.challenge||!['foil','holo','poly','negative'].includes(k)||s.profile.seen.includes('edition/'+k)
  const tagPool=keys(tags).filter(k=>allowed(s,'tag',k)&&discovered(k)&&(s.ante>1||!['negative','planet','money','discard','standard','celestial','buffoon','spectral','top'].includes(k)))
- s.tags=s.streams?range(2).map(()=>sample(s,poolOrder.tag,tagPool,'Tag'+s.ante)):shuffle(s,tagPool).slice(0,2)
- if(s.tutorial&&s.ante===1&&s.round===0)s.tags[1]='discard'
+ // The tutorial forces Handy then Garbage without polling (tutorial_progress.forced_tags).
+ s.tags=s.tutorial&&s.ante===1&&s.round===0?['money','discard']:s.streams?range(2).map(()=>sample(s,poolOrder.tag,tagPool,'Tag'+s.ante)):shuffle(s,tagPool).slice(0,2)
  // Returning to an Ante via Hieroglyph or Petroglyph reuses its three
  // choices, even if a secret hand has become visible since the first visit.
  const history=s.orbitalChoices??={}
@@ -147,7 +147,6 @@ function do_begin(s){
  Object.assign(s,{roundPlayed:[],phase:'play',disabled:false,round:s.round+1,score:0,seen:[],hand:[],hidden:[],forced:null,sold:false,thrown:0,last:null,pile:[]})
  const b=active(s)
  s.off=-1
- if(b==='crimson')crimson(s)
  if(s.blind===2&&has(s,'chicot'))s.disabled=true
  let certificates=0
  for(const {j,card,k} of effects(s)){
@@ -182,6 +181,8 @@ function do_begin(s){
   s.hand.push(s.uid)
  }
  if(certificates)sort(s)
+ // Crimson Heart disables a Joker once the opening hand is drawn, after setting-blind effects (Blind:drawn_to_hand).
+ if(active(s)==='crimson')crimson(s)
 }
 function remove(s,ids){
  for(const c of cards(s,ids))for(const j of live(s)){
@@ -295,7 +296,8 @@ function settle(s,rescued=false){
  const moons=amount(s,'moon')
  replaceJokers(s,s.j.filter((j,i)=>{
   if(j.rental)rent+=3
-  const pay=n=>{if(n)payouts.push([jokers[j.k][0],n])}
+  // Income is counted after the Perishable countdown, so a Joker that perishes this round pays nothing (calculate_dollar_bonus checks debuff).
+  const income=[],pay=n=>{if(n)income.push([jokers[j.k][0],n])}
   if(i!==s.off&&!j.expired){
    if(j.k==='todo')j.todo=todoHand(s,j.todo??s.todo)
    if(j.k==='gold')pay(4)
@@ -311,6 +313,7 @@ function settle(s,rescued=false){
   }
   const active=i!==s.off&&!j.expired
   if(j.life&&!--j.life)j.expired=true
+  if(active&&!j.expired)payouts.push(...income)
   if(!active)return true
   if(j.k==='banana'&&rand(s,'gros_michel')<odds(s)/6){s.banana=true;return false}
   return !(j.k==='popcorn'&&(j.n+=4)>=20||j.k==='cav'&&rand(s,'cavendish')<odds(s)*.001)
@@ -420,7 +423,7 @@ function joker(s,rare,exclude=[],store=false,source=store?'sho':'gen'){
  if(!store)return a
  const pack=source==='buf',sticker=1-rand(s,(pack?'packetper':'etperpoll')+s.ante)
  if(s.stake>=3&&sticker<.3&&!['ice','popcorn','banana','cav','ramen','bean','bones','seltzer','cola','lucha','invisible'].includes(k))a.eternal=true
- if(s.stake>=6&&sticker>=.3&&sticker<.6&&!['dagger','ride','runner','constellation','green','redcard','madness','square','vampire','rocket','obelisk','cat','flash','pants','castle','wee'].includes(k))a.life=5
+ if(s.stake>=6&&sticker>=.3&&sticker<.6&&!['dagger','ride','runner','constellation','green','redcard','madness','square','vampire','rocket','obelisk','cat','flash','pants','castle','wee','holo','glass'].includes(k))a.life=5
  if(s.stake>=7&&rand(s,(pack?'packssjr':'ssjr')+s.ante)>.7)a.rental=true
  return a
 }

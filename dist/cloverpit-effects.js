@@ -15,32 +15,41 @@ function pitEffects(C,D,{rand,draw,has,interest,debt,matches,finish,note,P,settl
  const count=(s,t)=>s.bag.filter(k=>init(s).traits[k]===t).length
  const slots=s=>s.slots+2*has(s,'deed')+3*has(s,'hotel')-has(s,'double')-has(s,'mega')
  const cap=k=>items[k]?.[4]||0
- const charge=(s,k)=>init(s).q[k]??cap(k)
+ const need=(s,k)=>cap(k)?Math.max(1,cap(k)-(init(s).fast||0)):0
+ const charge=(s,k)=>Math.min(need(s,k),init(s).q[k]??need(s,k))
  const chance=(s,n)=>n>0&&(init(s).certain||rand(s)*100<n*(has(s,'shoe')?2:1))
  const pick=(s,a)=>a[Math.floor(rand(s)*a.length)]
  const add=(o,k,n=1)=>o[k]=(o[k]||0)+n
  const grow=(s,i)=>{s.values=s.values.map((v,j)=>i==null||j===i?v+base[j]:v)}
  const up=(s,k)=>{const x=init(s);x[k]=has(s,'grade')?x[k]*2n:x[k]+1n}
- const price=(s,k)=>Math.max(0,(D.charms[k][1]+(traits[init(s).offer[k]]?.[2]||0)-Number(has(s,'member'))-(s.fx.discount||0))*(has(s,'fraud')?2:1))
+ const price=(s,k)=>init(s).gratis?.includes(k)?0:Math.max(0,(D.charms[k][1]+(traits[init(s).offer[k]]?.[2]||0)-Number(has(s,'member'))-Number(s.memory==='sacrifices')-(s.fx.discount||0))*(has(s,'fraud')?2:1))
  const sale=(s,k)=>(Math.floor(D.charms[k][1]/2)+(init(s).sale[k]||0))*(k==='sardine'?2:1)
  const available=(s,k)=>!has(s,k)&&!s.shelves.includes(k)&&!init(s).ban.includes(k)&&!s.fx.voided?.includes(k)&&!s.fx.sold?.includes(k)&&!(k==='odd'&&s.fx.daily.broken)&&(!has(s,'rest')||ingredients.has(k))
  const pool=s=>Object.keys(items).filter(k=>available(s,k)&&P.open(s,k)&&['일반','고급','희귀','전설'].includes(items[k][5]))
  const weight=k=>({일반:100,고급:90,희귀:65,전설:35}[items[k]?.[5]]||3)
  function stock(s,kind=init(s).filter){
   const x=init(s),all=pool(s),old=legacy.filter(k=>available(s,k)),select=kind==='그림'?all.filter(k=>k.startsWith('photo')):kind==='행운'?all.filter(k=>items[k][2].includes('행운')):kind==='기존'?old:all
-  const fixed=x.revive.filter(k=>available(s,k)).slice(0,4);x.revive=[]
-  if(kind==='혼합')fixed.push(...draw(s,old.filter(k=>!fixed.includes(k)),Math.min(2,4-fixed.length)))
-  s.shop=[...fixed,...draw(s,select.filter(k=>!fixed.includes(k)),4-fixed.length,weight)]
+  const size=s.memory==='desperate'?3:4
+  const fixed=x.revive.filter(k=>available(s,k)).slice(0,size);x.revive=[]
+  if(kind==='혼합')fixed.push(...draw(s,old.filter(k=>!fixed.includes(k)),Math.min(2,size-fixed.length)))
+  s.shop=[...fixed,...draw(s,select.filter(k=>!fixed.includes(k)),size-fixed.length,weight)]
   if(s.shop.includes('jimbo'))x.preview=joker(s)
   if(has(s,'greenPep'))add(x.daily,'restock')
-  x.discount=0;x.offer={};for(const k of s.shop)if(rand(s)<.16)x.offer[k]=pick(s,Object.keys(traits))
+  // Store trait odds per charm: florid 2, avid 1.5, ambitious 1, obsessive 1, gambler 2, speculative 1.5, devious 1.5 (%).
+  x.discount=0;x.offer={};x.gratis=[]
+  const love=s.memory==='expensive',table=love?[['florid',19],['avid',14.3],['amb',9.5],['repeat',9.5],['bet',19],['spec',14.3],['devious',14.4]]:[['florid',2],['avid',1.5],['amb',1],['repeat',1],['bet',2],['spec',1.5],['devious',1.5]]
+  for(const k of s.shop){
+   let v=rand(s)*100
+   const t=instant.includes(k)?null:table.find(([id,p])=>(v-=p)<0&&(id!=='devious'||s.meta.drawers>0))
+   if(t)x.offer[k]=t[0]
+  }
   if(has(s,'meter'))recharge(s,1,true)
  }
  function recharge(s,n,one=false){
-  const a=s.bag.filter(k=>cap(k)&&charge(s,k)<cap(k))
+  const a=s.bag.filter(k=>cap(k)&&charge(s,k)<need(s,k))
   for(const k of one&&a.length?[pick(s,a)]:a){
    const before=charge(s,k)
-   init(s).q[k]=Math.min(cap(k),before+n)
+   init(s).q[k]=Math.min(need(s,k),before+n)
    P.record(s,'charge',charge(s,k)-before)
   }
  }
@@ -115,7 +124,7 @@ function pitEffects(C,D,{rand,draw,has,interest,debt,matches,finish,note,P,settl
   give(s,key);note(s,'수술 결과 · '+items[key][0]);return true
  }
  function use(s,k){
-  if(!s.spins||!has(s,k)||!cap(k)||charge(s,k)<cap(k)||k==='possess'&&s.day<3)return false
+  if(!s.spins||!has(s,k)||!cap(k)||charge(s,k)<need(s,k)||k==='possess'&&s.day<3)return false
   const x=init(s),r=x.round,d=x.daily
   if(!has(s,'sacred')||!chance(s,50))x.q[k]=0
   P.record(s,'use');P.record(s,'run:use')
@@ -167,7 +176,7 @@ function pitEffects(C,D,{rand,draw,has,interest,debt,matches,finish,note,P,settl
   }
   if(h('blackPep')&&chance(s,7)){add(r,'luck',3);add(x,'activated')}
   if(h('alien'))recharge(s,99)
-  if(h('capacitor'))for(const k of s.bag.filter(k=>cap(k)&&charge(s,k)===cap(k)))recharge(s,1,true)
+  if(h('capacitor'))for(const k of s.bag.filter(k=>cap(k)&&charge(s,k)===need(s,k)))recharge(s,1,true)
  }
  function shape(s,g,pickSymbol){
   const x=init(s),h=k=>has(s,k),r=x.round
@@ -338,7 +347,7 @@ function pitEffects(C,D,{rand,draw,has,interest,debt,matches,finish,note,P,settl
   recharge(s,s.left)
   if(has(s,'potion'))x.potion=Math.floor(rand(s)*7)
   s.tickets+=j(s,'ticket')
-  x.free+=j(s,'free')+count(s,'bet')+Number(has(s,'cart'))+2*has(s,'evil')
+  x.free+=j(s,'free')+count(s,'bet')+Number(has(s,'cart'))+2*has(s,'evil')+2*(s.memory==='desperate')
   if(has(s,'pot'))s.tickets+=Math.floor(s.tickets/s.day)
   if(x.daily.sin||has(s,'sin')){s.cash=0n;s.tickets=0}
   x.daily={};x.round={}
@@ -348,6 +357,6 @@ function pitEffects(C,D,{rand,draw,has,interest,debt,matches,finish,note,P,settl
   return j(s,'rate')+3*count(s,'spec')+5*has(s,'stocks')+has(s,'granny')*(15-3*(x.wear.granny||0))+(x.daily.rate||0)+(x.round.rate||0)
  }
  function extraRisk(s){return j(s,'risk')+.6*count(s,'devious')+1.5*(+has(s,'dead')+has(s,'shadow'))+3*(+has(s,'lover2')+has(s,'heresy'))+2*has(s,'greed')}
- return {init,recharge,j,limb,limbs,instant,count,slots,cap,charge,price,sale,stock,pool,give,remove,canBuy,buy,fuse,use,modify,pre,shape,special,patterns,beforeScore,payout,afterScore,roundEnd,rescue,paid,extraRate,extraRisk}
+ return {init,recharge,j,limb,limbs,instant,count,slots,cap,need,charge,price,sale,stock,pool,give,remove,canBuy,buy,fuse,use,modify,pre,shape,special,patterns,beforeScore,payout,afterScore,roundEnd,rescue,paid,extraRate,extraRisk}
 }
 if(typeof module!=='undefined')module.exports=pitEffects

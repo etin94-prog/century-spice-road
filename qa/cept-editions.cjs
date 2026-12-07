@@ -10024,3 +10024,16 @@ for(const edition of ['saturn','ps1']){
   }
 }
 console.log('Saturn and PS1 Genie, Blast Sphere, Blood Blade and Blast Horn: battle rules checked.');
+{
+  // Suggested books name cards by slug; a misspelled slug silently swaps its copies for Fire filler.
+  const books=require('../dist/cept-edition-data').books;
+  const absent={ps1:['ashra','hellspawn'],saturn:['ashra','hellspawn','bandicoot']};
+  for(const edition of ['ps1','saturn']){
+    const C=ps2.createEdition(edition),slugs=new Set(C.cards.filter(c=>!c.unlisted).map(c=>c.catalog.path.split('/').pop()));
+    for(const [book,counts] of Object.entries(books))for(const slug of Object.keys(counts))
+      if(!absent[edition].includes(slug))assert.ok(slugs.has(slug),edition+' '+book+' book names unknown card '+slug);
+    const leveller=C.cards.findIndex(c=>!c.unlisted&&c.catalog.path.endsWith('/leveller'));
+    assert.equal(C.presets.Air.filter(id=>id===leveller).length,2,edition+' Air book keeps its two Levellers');
+  }
+}
+console.log('Saturn and PS1 suggested books: every card name resolves.');

@@ -7,7 +7,18 @@ const Pit = (() => {
   D.offers.sacred='성령 부적을 하나 받고 지갑의 절반을 잃는다'
   Object.assign(D.offers,{discount:'다음 재입고까지 가격 −2',energy:'장착한 부적을 모두 충전',jack:'잭팟 가치 두 배',trait:'장착 부적 하나에 무작위 특성 부여',strong:'무늬 배율 +3',pattern:'패턴 배율 +1',again:'모든 패턴을 한 번 더 정산',long:'네 칸 이상 패턴 가치 두 배'})
   ;D.symbols.forEach((v,i)=>D.offers['weight'+i]=v+' 빈도 +1')
-  D.offers.curse='사악한 부적을 하나 받는다'
+  D.offers.curse='사악한 부적을 하나 받고 코인이 0이 된다'
+  D.offers.line='세 칸 이하 패턴 가치 두 배'
+  Object.assign(D.offers,{short1:'세 칸 이하 패턴 가치 +기본값',long1:'네 칸 이상 패턴 가치 +기본값',
+    tr_florid:'장착 부적 하나에 호사 특성',tr_avid:'장착 부적 하나에 열망 특성',tr_amb:'장착 부적 하나에 야망 특성',tr_repeat:'장착 부적 하나에 강박 특성',tr_bet:'장착 부적 하나에 승부사 특성',tr_spec:'장착 부적 하나에 투기 특성',
+    shiny:'진열 부적 전부에 특성 부여, 장착 부적 하나에 기만',crypt:'티켓 두 배, 코인 0',free:'진열 부적 둘이 무료, 티켓 0',head:'다른 선택지를 모두 발동, 장착 부적 하나에 기만',money:'코인 두 배, 티켓 0',
+    mould:'체리와 레몬 빈도 절반, 장착 부적 하나에 기만',day:'클로버와 종 빈도 절반',bet3:'다이아·보물·세븐 빈도 절반',
+    fast:'충전 부적의 필요 충전량 −1 (최소 1)',heal:'진열 부적 전부에 특성 부여, 하나는 무료'})
+  // Relative odds by rarity: uncommon 15%, rare 35%, legendary 75% less often than common.
+  const odds={space:.85,short1:.85,long1:.85,gem:.85,seven:.85,weight2:.85,weight3:.85,weight4:.65,weight5:.65,weight6:.25,
+    tr_florid:.65,tr_bet:.65,tr_avid:.25,tr_amb:.25,tr_repeat:.25,tr_spec:.25,
+    shiny:.25,head:.25,mould:.25,day:.65,bet3:.85,fast:.65,heal:.85,again:.25,line:.85,long:.85}
+  const limits={space:1,fast:2,again:1}
   D.endings.apocalypse=['종말','승강기의 전광판이 꺼진다. 눈을 뜨면 첫 고지서가 돌아와 있다. 이번에는 탁자 위 부적들이 그대로다.']
   const encode=s=>JSON.stringify(s,(_,v)=>typeof v==='bigint'?v+'n':v)
   const decode=s=>JSON.parse(s,(_,v)=>typeof v==='string'&&/^-?\d+n$/.test(v)?BigInt(v.slice(0,-1)):v)
@@ -25,14 +36,23 @@ const Pit = (() => {
     }
     return out
   }
-  const debt=s=>(s.memory==='grand'?2n:1n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/100n
-  const cost=s=>BigInt(D.prices[s.day-1]??215+50*(s.day-13))
-  const reward=s=>D.rewards[s.day-1]?BigInt(D.rewards[s.day-1]):debt(s)/20n
+  const debt=s=>(s.memory==='grand'?2n:1n)*(s.memory==='wounds'?1n:2n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/200n
+  const costAt=d=>BigInt(D.prices[d-1]??120+8*(d-16))
+  const cost=s=>costAt(s.day)
+  const reward=s=>3n*costAt(s.day+1)
   const rate=s=>Math.max(0,(s.rate+(has(s,'bank')?12:0)+X.extraRate(s))*(has(s,'evil')?2:1))
   const interest=s=>s.bank*BigInt(rate(s))/100n
-  const risk=s=>s.day<3?0:Math.min(30,(s.risk+X.extraRisk(s)+(s.usedNext.includes('die')?20:0))*(has(s,'evil')?2:1))
-  const reroll=s=>X.init(s).free?0n:cost(s)*BigInt(2+s.rolls)/(has(s,'fraud')?2n:1n)
-  const unlocked=m=>['plain',...(m.best>=2?['mint']:[]),...(m.best>=5?['bank']:[]),...(m.loop?['lucky','grand']:[]),...(m.dawn?['white']:[])]
+  const risk=s=>s.day<3?0:Math.min(30,(s.risk+X.extraRisk(s)+(s.usedNext.includes('die')?20:0))*(has(s,'evil')?2:1)*(s.memory==='recovery'?2:1)*(s.memory==='important'&&s.spins?(s.award===1?2:.5):1))
+  function reroll(s){
+    if(X.init(s).free)return 0n
+    let c=D.restocks[s.day-1]?BigInt(D.restocks[s.day-1]):debt(s)/16n
+    for(let i=0;i<s.rolls;i++)c=(c*12n+9n)/10n
+    return c/(has(s,'fraud')?2n:1n)
+  }
+  const phoneCost=s=>Math.max(1,s.day-1)+(X.init(s).daily.phoneRolls||0)
+  const extra=['cold','wounds','sacrifices','desperate','important','dunce','expensive','recovery']
+  const lockNote=k=>({mint:'2기한 납부',bank:'5기한 납부',lucky:'일반 결말',grand:'일반 결말',white:'지상층 결말'})[k]||(extra.includes(k)?'서랍 두 칸 열기':'')
+  const unlocked=m=>['plain',...(m.best>=2?['mint']:[]),...(m.best>=5?['bank']:[]),...(m.loop?['lucky','grand']:[]),...(m.dawn?['white']:[]),...(m.drawers>=2?extra:[])]
   const fresh=()=>({drawers:0,bones:0,best:0,runs:0,loop:false,dawn:false,seen:[],high:0n})
   const note=(s,t)=>{s.msg=t;s.log.unshift(t);s.log.length=Math.min(40,s.log.length)}
   const X=factory(C,D,{applyOffer,risk,rand,draw,has,interest,debt,matches,finish,note,P,settle,stats})
@@ -40,13 +60,16 @@ const Pit = (() => {
   function start(meta=fresh(),memory='plain',seed=Date.now()){
     if(!unlocked(meta).includes(memory))throw Error('잠긴 기억')
     const s={version:1,meta,memory,seed:seed>>>0,day:1,left:3,spins:0,total:0,today:0,
-      cash:13n,bank:0n,pot:0n,tickets:memory==='mint'?4:0,rate:memory==='bank'?15:7,
+      cash:13n,bank:memory==='wounds'?15n:0n,pot:0n,tickets:({mint:4,cold:12,expensive:4})[memory]||0,rate:memory==='bank'?15:7,
       luck:memory==='lucky'?3:0,risk:1.5,scale:memory==='white'?3n:1n,short:1n,calendar:1,
-      values:[2n,2n,3n,3n,5n,5n,7n],bag:[],slots:7,used:[],usedNext:[],rolls:0,stash:null,
+      values:[2n,2n,3n,3n,5n,5n,7n],bag:[],slots:memory==='sacrifices'?6:7,used:[],usedNext:[],rolls:0,stash:null,
       grid:[1,3,4,0,2,6,6,6,6,6,2,0,5,3,1],hits:[],log:[],calls:[],call:null,red:false,
       refused:0,pact:false,white:false,parts:0,keys:0,opened:false,skull:false,tax:0,keyDay:0,shelves:Array.from({length:meta.bones||0},()=>"bone"),door:false,end:null,won:false,bonusAt:2,receipt:''}
     meta.bones=0;meta.drawers??=0
-    s.bag=meta.carry||[];delete meta.carry;X.init(s);s.slots=Math.max(s.slots,s.bag.length+Number(has(s,'double'))+Number(has(s,'mega')));P.prepare(s);meta.runs++;s.offset=Math.floor(rand(s)*5);stock(s);note(s,'첫 납부액은 '+fmt(debt(s))+' 코인. 스핀 묶음을 골라라.')
+    s.bag=meta.carry||[];delete meta.carry;X.init(s)
+    if(memory==='dunce'){s.fx.halve=Array(7).fill(0);for(const i of draw(s,[0,1,2,3,4,5,6],2))s.fx.halve[i]=1}
+    if(memory==='desperate')s.fx.free=2
+    s.slots=Math.max(s.slots,s.bag.length+Number(has(s,'double'))+Number(has(s,'mega')));P.prepare(s);meta.runs++;s.offset=Math.floor(rand(s)*5);stock(s);note(s,'첫 납부액은 '+fmt(debt(s))+' 코인. 스핀 묶음을 골라라.')
     return s
   }
   function restart(s,memory,seed){
@@ -68,7 +91,7 @@ const Pit = (() => {
   function stats(s){
     const h=k=>has(s,k)
     return X.modify(s,{
-      weights:[13+24*h('stem'),13+24*h('peel'),10+24*h('herb'),10+24*h('bell'),8+16*h('crown'),8+16*h('crown'),5+24*h('seven')],
+      weights:[13+24*h('stem'),13+24*h('peel'),10+24*h('herb'),10+24*h('bell'),8+16*h('crown'),8+16*h('crown'),5+24*h('seven')].map((w,i)=>w-[13,13,10,10,8,8,5][i]*(1-.5**(s.fx?.halve?.[i]||0))),
       values:s.values.map((v,i)=>(v+BigInt([2,2,3,3,5,5,7][i]*(s.fx?.round.mushroom||0)))*BigInt([h('jam')?3:1,h('mint')?4:1,h('stone')?5:1,h('neon')?10:1][Math.floor(i/2)])),
       luck:s.luck+3*h('horseshoe')+8*h('relic')+7*s.usedNext.includes('hand')
     })
@@ -120,7 +143,7 @@ const Pit = (() => {
       if(h('rosary')){s.bag.splice(s.bag.indexOf('rosary'),1);return '666 · 묵주가 부서져 손실을 막았다.'}
       P.record(s,'loss',s.pot+(s.day>=7?s.cash:0n),true);P.record(s,'run:sixes')
       if(s.fx.lastSpin??(s.spins===1))P.record(s,'lastSix')
-      spawnBone(s);s.red=true;s.pot=0n;if(s.day>=7)s.cash=0n
+      s.fx.round.lost=(s.fx.round.lost||0n)+s.pot+(s.day>=7?s.cash:0n);spawnBone(s);s.red=true;s.pot=0n;if(s.day>=7)s.cash=0n
       return s.day>=7?'666 · 지갑과 상금을 잃었다.':'666 · 라운드 상금을 잃었다.'
     }
     const {values}=stats(s)
@@ -132,13 +155,14 @@ const Pit = (() => {
     const patterns=X.patterns(s,grid)
     for(const p of patterns){
       const id=grid[p.cells[0]],i=s.hits.length,short=p.cells.length===3
-      const factor=BigInt(p.m*p.cells.length*(h('lens')?i+1:1)*(h('echo')&&!i?3:1))*
-        (short?s.short*(h('ruler')?3n:1n):h('wire')?6n:1n)
+      const factor=BigInt(p.m*(h('lens')?i+1:1)*(h('echo')&&!i?3:1))*
+        (short?s.short*BigInt(1+(s.fx.shortAdd||0))*(h('ruler')?3n:1n):BigInt(1+(s.fx.longAdd||0))*(h('wire')?6n:1n))
       const amount=X.payout(s,p,id,values[id]*mult*factor*(p.name==='잭팟'?s.fx.jackValue||1n:1n)*(short?1n:s.fx.long||1n),i,patterns.length)
       if(id===2&&h('press'))s.tickets++
       s.hits.push({...p,id,amount});sum+=amount
     }
     P.scored(s);sum+=X.afterScore(s,grid)
+    if(s.memory==='recovery'&&s.fx.round.lost&&s.hits.some(p=>p.name==='잭팟')){sum+=s.fx.round.lost;s.fx.round.lost=0n}
     s.won=sum>0n;s.pot+=sum
     if(sum>s.meta.high)s.meta.high=sum
     return (boost?'행운 +'+boost+' · ':'')+(sum?s.hits.length+'개 패턴  +'+fmt(sum):'당첨 없음')
@@ -147,11 +171,12 @@ const Pit = (() => {
   function ring(s,keep=false){
     const viewed=keep&&!!s.call?.viewed
     const kind=viewed?s.call.kind:s.white?'white':s.red||[3,7].includes(s.day)?'red':'normal'
-    const pool=kind==='white'?['light','sky','peace','strong','pattern','long',...(!s.fx.again?['again']:[]),...(s.bag.length<X.slots(s)&&['halo','relic'].some(k=>!has(s,k))?['gift']:[])]:
-      kind==='red'?['greed','blood','deal']:['fruit','green','gem','seven','space','rate','tickets','luck','line','discount','energy','jack',...(s.bag.length?['trait']:[]),...D.symbols.map((_,i)=>'weight'+i)]
-    const x=X.init(s)
+    const x=X.init(s),picked=x.picked||{}
+    const pool=(kind==='white'?['strong','pattern','line','long','fast','heal','again']:
+      kind==='red'?['shiny','crypt','free','head','money','mould','day','bet3']:['fruit','green','gem','seven','space','tickets','short1','long1','discount','energy','jack',...(s.bag.length?['tr_florid','tr_avid','tr_amb','tr_repeat','tr_bet','tr_spec']:[]),...D.symbols.map((_,i)=>'weight'+i)])
+      .filter(k=>(picked[k]||0)<(limits[k]||Infinity)&&!(k==='again'&&s.fx.again))
     const bonus=kind==='white'?'sacred':kind==='red'?'curse':null
-    const choices=draw(s,pool.filter(k=>!x.avoid.includes(k)),3+Number(has(s,'diary')))
+    const choices=draw(s,pool.filter(k=>!x.avoid.includes(k)),3+Number(has(s,'diary')),k=>odds[k]||1)
     if(bonus&&!x.avoid.includes(bonus))choices.push(bonus)
     s.call={kind,choices,viewed}
   }
@@ -174,6 +199,7 @@ const Pit = (() => {
     if(c.kind==='red'){if(k==='skip')s.refused++;else s.pact=true}
     if(has(s,'barathrum')&&k!=='skip'&&!s.fx.avoid.length)s.fx.avoid.push(k)
     for(let repeat=0;repeat<(has(s,'mega')?2:1);repeat++)applyOffer(s,k)
+    if(k!=='skip'){s.fx.picked??={};s.fx.picked[k]=(s.fx.picked[k]||0)+1}
     if(k!=='skip')P.record(s,'answer')
     else if(c.viewed){P.record(s,'ignored');s.fx.ignored=(s.fx.ignored||0)+1}
     s.calls.push(s.day+'기한 · '+(D.offers[k]||'통화를 거절했다.'));s.call=null;note(s,s.calls.at(-1));return true
@@ -187,7 +213,7 @@ const Pit = (() => {
     switch(k){
       case 'sacred':case 'curse':{
         const id=draw(s,Object.keys(C.items).filter(j=>C.items[j][5]===(k==='curse'?'사악':'성령')&&!has(s,j)),1)[0]
-        if(id){X.give(s,id);if(k==='sacred')s.cash/=2n}
+        if(id){X.give(s,id);if(k==='sacred')s.cash/=2n;else s.cash=0n}
         break
       }
       case 'fruit':case 'green':case 'gem':case 'seven':
@@ -197,6 +223,19 @@ const Pit = (() => {
       case 'jack':s.fx.jackValue=(s.fx.jackValue||1n)*2n;break
       case 'trait':if(s.bag.length)s.fx.traits[draw(s,s.bag,1)[0]]=draw(s,Object.keys(C.traits).filter(t=>t!=='devious'),1)[0];break
       case 'strong':s.fx.sm+=3n;break
+      case 'short1':s.fx.shortAdd=(s.fx.shortAdd||0)+1;break
+      case 'long1':s.fx.longAdd=(s.fx.longAdd||0)+1;break
+      case 'tr_florid':case 'tr_avid':case 'tr_amb':case 'tr_repeat':case 'tr_bet':case 'tr_spec':if(s.bag.length)s.fx.traits[draw(s,s.bag,1)[0]]=k.slice(3);break
+      case 'shiny':for(const id of s.shop)s.fx.offer[id]=draw(s,Object.keys(C.traits),1)[0];devious(s);break
+      case 'heal':for(const id of s.shop)s.fx.offer[id]=draw(s,Object.keys(C.traits).filter(t=>t!=='devious'),1)[0];s.fx.gratis=draw(s,s.shop,1);break
+      case 'crypt':s.tickets*=2;s.cash=0n;break
+      case 'money':s.cash*=2n;s.tickets=0;break
+      case 'free':s.fx.gratis=draw(s,s.shop,2);s.tickets=0;break
+      case 'head':for(const o of (s.call?.choices||[]).filter(o=>o!=='head'))applyOffer(s,o);devious(s);break
+      case 'mould':halve(s,[0,1]);devious(s);break
+      case 'day':halve(s,[2,3]);break
+      case 'bet3':halve(s,[4,5,6]);break
+      case 'fast':s.fx.fast=(s.fx.fast||0)+1;break
       case 'pattern':s.fx.pm++;break
       case 'again':s.fx.again=(s.fx.again||0)+1;break
       case 'long':s.fx.long=(s.fx.long||1n)*2n;break
@@ -214,6 +253,8 @@ const Pit = (() => {
       case 'peace':s.rate+=25;break
     }
   }
+  function devious(s){if(s.bag.length)s.fx.traits[draw(s,s.bag,1)[0]]='devious'}
+  function halve(s,ids){s.fx.halve??=Array(7).fill(0);for(const i of ids)s.fx.halve[i]++}
   function collect(s,k){s.bag.push(k);if(!s.meta.seen.includes(k))s.meta.seen.push(k)}
   function finish(s,id){
     P.record(s,'drawers',s.meta.drawers,true)
@@ -233,7 +274,7 @@ const Pit = (() => {
   }
   function settle(s){
     s.spins=0;s.usedNext=[];s.fx.certain=false
-    const bonus=interest(s)*(has(s,'vault')?2n:1n),t=(s.award+Number(has(s,'stamp')))*(has(s,'evil')?2:1)
+    const bonus=interest(s)*(has(s,'vault')?2n:1n),t=s.memory==='cold'?0:(s.award+Number(has(s,'stamp')))*(has(s,'evil')?2:1)
     s.receipt='정산 +'+fmt(s.pot)+' · 이자 +'+fmt(bonus)+' · 티켓 +'+t
     s.log.unshift(s.receipt);s.cash+=s.pot+bonus;s.tickets+=t;X.roundEnd(s);s.pot=0n;s.left--
     if(s.call&&!s.call.viewed&&s.call.kind!==(s.white?'white':s.red||[3,7].includes(s.day)?'red':'normal'))ring(s)
@@ -245,7 +286,7 @@ const Pit = (() => {
     const changed=applyAction(s,a,k,now)
     if(changed){
       reconcile(s,now)
-      for(const [key,n] of Object.entries({tickets:s.tickets,risk:risk(s),space:Number(X.slots(s)>7),deed:Number(has(s,'deed')),cards:Number(unlocked(s.meta).length===6)}))P.record(s,key,n,true)
+      for(const [key,n] of Object.entries({tickets:s.tickets,risk:risk(s),space:Number(X.slots(s)>7),deed:Number(has(s,'deed')),cards:Number(['plain','mint','bank','lucky','grand','white'].every(k=>unlocked(s.meta).includes(k)))}))P.record(s,key,n,true)
       for(const v of stats(s).values)P.record(s,'value',v,true)
       const opened=Object.keys(P.rules).filter(id=>!before.has(id)&&P.open(s,id))
       if(opened.length){s.unlock=opened.map(id=>C.items[id][0]).join(' · ');s.log.unshift('해금 · '+s.unlock)}else delete s.unlock
@@ -260,7 +301,7 @@ const Pit = (() => {
     if(a==='filter'&&['혼합','원작','기존'].includes(k)){x.filter=k;return true}
     if(a==='fuse')return X.fuse(s,String(k).split(','))
     if(a==='pickup')return !s.spins&&pickup(s)
-    if(a==='phoneRoll'&&!s.spins&&s.call&&s.tickets>0){s.tickets--;x.phone++;ring(s,true);return true}
+    if(a==='phoneRoll'&&!s.spins&&s.call&&s.tickets>=phoneCost(s)){s.tickets-=phoneCost(s);x.phone++;x.daily.phoneRolls=(x.daily.phoneRolls||0)+1;ring(s,true);return true}
     if(a==='activate'&&s.spins){
       let fired=false
       for(const id of [...s.bag].sort((a,b)=>Number(a==='sacrifice')-Number(b==='sacrifice'))){
@@ -327,6 +368,6 @@ const Pit = (() => {
     else return false
     return true
   }
-  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,debt,cost,reward,rate,interest,risk,reroll,packages,unlocked,fmt}
+  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,debt,cost,reward,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
 })()
 if(typeof module!=='undefined')module.exports=Pit

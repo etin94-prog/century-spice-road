@@ -1070,3 +1070,8 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
 }
 /* A narrow hand tile lifted by the first tap: the second tap on it discards. */
 html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.lifted { translate: 0 -10px; outline: 2px solid #ffd25e; outline-offset: -1px; z-index: 2; }
+.hana-presentation{margin-inline-start:auto;position:relative;z-index:5}
+.hana-presentation summary{cursor:pointer;color:inherit;font-size:.8rem;white-space:nowrap}
+.hana-presentation[open]{padding:.4rem .5rem;border:1px solid #b59a68;border-radius:.5rem;background:#18342a;color:#fff4d8}
+.hana-presentation label{display:flex;gap:.4rem;justify-content:space-between;align-items:center;padding:.2rem 0;font-size:.8rem}
+.hana-presentation select{min-width:7rem;color:#171b17;background:#fffdf5}

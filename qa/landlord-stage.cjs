@@ -9,7 +9,18 @@ for(const width of [1366,390,320]){
  const p=await b.newPage({viewport:{width,height:width===1366?768:844}})
  p.setDefaultTimeout(45000)
  p.on('pageerror',e=>{console.log('ERROR',e.message);errors.push(e.message)})
- const click=a=>p.locator('[data-a='+a+']:visible').first().click()
+
+ // Phones show drafts in a sheet over the slot. Fold or unfold it the way a
+ // player would before touching a control on the other side.
+ const sheet=async sel=>{
+  const need=await p.evaluate(sel=>{
+   const b=document.body;if(!b.classList.contains('picking'))return false
+   const el=document.querySelector(sel);if(!el||el.closest('dialog'))return false
+   const inside=!!el.closest('.action');return b.classList.contains('peeking')?inside&&!el.offsetParent:!inside&&getComputedStyle(document.querySelector('.action')).position==='fixed'
+  },sel)
+  if(need)await p.locator('[data-a=peek]:visible').click()
+ }
+ const click=async a=>{await sheet('[data-a='+a+']');return p.locator('[data-a='+a+']:visible').first().click()}
  const shot=n=>process.env.LL_SHOTS&&p.screenshot({path:path.join(process.env.LL_SHOTS,'slot-'+n+width+'.png'),fullPage:true})
  const check=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  const state=()=>p.evaluate(()=>JSON.parse(localStorage['landlord-run-v1']).run)

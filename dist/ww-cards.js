@@ -216,6 +216,19 @@ const onOff = [[false, '끔'], [true, '켬']];
 function ranking(place, of) {
   return place === 0 ? 'win' : place === of - 1 ? 'loss' : 'draw';
 }
+// Resume after reload (ui.save / ui.restore). A saved state is checked whole before anything is
+// put back; a throw makes the core drop the save and the table starts fresh.
+function need(ok) {
+  if (!ok) throw Error('the saved game does not fit this table');
+}
+const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const isBool = (v) => typeof v === 'boolean';
+const isText = (v) => typeof v === 'string';
+// A list of card ids below max (52 for a deck), no id twice.
+const cardList = (v, max = 52) => Array.isArray(v) && v.every((c) => isInt(c, 0, max - 1)) && new Set(v).size === v.length;
+// Every card of the deck exactly once across the lists.
+const wholeDeck = (list, n = 52) => list.length === n && new Set(list).size === n && list.every((c) => isInt(c, 0, n - 1));
+const fillFrom = (target, list) => target.splice(0, target.length, ...list);
 register(
   21,
   '색·숫자·기호가 같은 카드를 냅니다. 역방향·건너뛰기·두 장·세 장 받기와 색 변경이 있습니다. 두 장 남았을 때 라스트 카드를 선언하고 한 장을 내세요. 먼저 손패를 비우면 승리합니다. 첫 장을 내기 전에 손패 5·7장과 +2·+3 쌓기를 고를 수 있습니다. 난이도마다 AI 성격이 다릅니다(어려움은 공격 카드를 아껴 둡니다).',
@@ -327,6 +340,49 @@ register(
       if (icons[k]) el.append(element('small', 'mark-word', names[k]));
       return el;
     };
+    // Resume: every hand (the AI's too), the deck order, the pile and the call on the table.
+    ui.save(() => ({
+      size,
+      stack,
+      started,
+      stock: stock.slice(),
+      hands: hands.map((h) => h.slice()),
+      pile: pile.slice(),
+      active,
+      dir,
+      debt,
+      declared,
+      choosing,
+      stalls,
+      lastNote,
+      lastBy,
+    }));
+    ui.restore((s) => {
+      need(s && Array.isArray(s.hands) && s.hands.length === seated && s.hands.every((h) => cardList(h)));
+      need(cardList(s.stock) && cardList(s.pile) && s.pile.length > 0);
+      need(wholeDeck([...s.stock, ...s.hands.flat(), ...s.pile]));
+      need([5, 7].includes(s.size) && isBool(s.stack) && isBool(s.started) && isBool(s.declared) && isBool(s.choosing));
+      need(isInt(s.active, 0, 3) && (s.dir === 1 || s.dir === -1) && isInt(s.debt, 0, 52) && isInt(s.stalls, 0, 99));
+      need(isText(s.lastNote) && isInt(s.lastBy, 0, seated - 1));
+      size = s.size;
+      stack = s.stack;
+      started = s.started;
+      stock = s.stock.slice();
+      s.hands.forEach((h, i) => fillFrom(hands[i], h));
+      fillFrom(pile, s.pile);
+      top = pile.at(-1);
+      active = s.active;
+      dir = s.dir;
+      debt = s.debt;
+      declared = s.declared;
+      choosing = s.choosing;
+      stalls = s.stalls;
+      lastNote = s.lastNote;
+      lastBy = s.lastBy;
+      // The table is already dealt: no opening deal, no cards sliding in.
+      opening.dealt = true;
+      fresh.length = 0;
+    });
     return () => {
       const p = ui.turn,
         h = hands[p],
@@ -644,6 +700,58 @@ register(
         ranking(standing.indexOf(0), seated),
       );
     }
+    // Resume: all hands, the trick on the table, who has passed or gone out, and the series so far.
+    ui.save(() => ({
+      series,
+      revo,
+      cut8,
+      hands: hands.map((h) => h.slice()),
+      passed: [...passed],
+      order: order.slice(),
+      top: top && { s: top.s, cards: top.cards.slice() },
+      last,
+      flipped,
+      round,
+      started,
+      between,
+      swapNote,
+      prev: prev.slice(),
+      points: points.slice(),
+      pick,
+      lastNote,
+    }));
+    ui.restore((s) => {
+      const seat = (v) => isInt(v, 0, seated - 1),
+        seatList = (v) => Array.isArray(v) && v.every(seat) && new Set(v).size === v.length;
+      need(s && Array.isArray(s.hands) && s.hands.length === seated && s.hands.every((h) => cardList(h)));
+      need(cardList(s.hands.flat()));
+      need([1, 3, 5].includes(s.series) && isBool(s.revo) && isBool(s.cut8) && isBool(s.flipped));
+      need(isBool(s.started) && isBool(s.between) && isText(s.swapNote) && isText(s.lastNote));
+      need(seatList(s.passed) && seatList(s.order) && seat(s.last));
+      need(seatList(s.prev) && (s.prev.length === 0 || s.prev.length === seated));
+      need(isInt(s.round, 1, s.series) && Array.isArray(s.points) && s.points.length === seated && s.points.every((v) => isInt(v, 0, 999)));
+      need(s.pick === null || isInt(s.pick, 0, 12));
+      need(s.top === null || (s.top && isInt(s.top.s, 0, 12) && cardList(s.top.cards) && s.top.cards.length >= 1 && s.top.cards.length <= 4));
+      series = s.series;
+      revo = s.revo;
+      cut8 = s.cut8;
+      s.hands.forEach((h, i) => fillFrom(hands[i], h));
+      passed.clear();
+      s.passed.forEach((v) => passed.add(v));
+      order = s.order.slice();
+      top = s.top && { s: s.top.s, cards: s.top.cards.slice() };
+      last = s.last;
+      flipped = s.flipped;
+      round = s.round;
+      started = s.started;
+      between = s.between;
+      swapNote = s.swapNote;
+      prev = s.prev.slice();
+      fillFrom(points, s.points);
+      pick = s.pick;
+      lastNote = s.lastNote;
+      opening.dealt = true;
+    });
     return () => {
       const p = ui.turn,
         h = hands[p],
@@ -929,6 +1037,41 @@ register(
       while (out.has(n) && n !== p) n = (n + 1) % seated;
       return n;
     };
+    // Resume: every hand, the ranks laid on each lane (sets kept as lists), passes and who is out.
+    ui.save(() => ({
+      hands: hands.map((h) => h.slice()),
+      placed: placed.map((set) => [...set]),
+      passes: passes.slice(),
+      out: [...out],
+      lastCard,
+      lastBy,
+      lastNote,
+      limit,
+      started,
+    }));
+    ui.restore((s) => {
+      need(s && Array.isArray(s.hands) && s.hands.length === seated && s.hands.every((h) => cardList(h)));
+      need(Array.isArray(s.placed) && s.placed.length === 4 && s.placed.every((l) => Array.isArray(l) && l.every((r) => isInt(r, 1, 13)) && new Set(l).size === l.length));
+      need(wholeDeck([...s.hands.flat(), ...s.placed.flatMap((l, k) => l.map((r) => k * 13 + r - 1))]));
+      need(Array.isArray(s.passes) && s.passes.length === 4 && s.passes.every((v) => isInt(v, 0, 999)));
+      need(Array.isArray(s.out) && s.out.every((v) => isInt(v, 0, seated - 1)));
+      need((s.lastCard === null || isInt(s.lastCard, 0, 51)) && isInt(s.lastBy, 0, seated - 1) && isText(s.lastNote));
+      need([0, 3].includes(s.limit) && isBool(s.started));
+      s.hands.forEach((h, i) => fillFrom(hands[i], h));
+      s.placed.forEach((l, k) => {
+        placed[k].clear();
+        l.forEach((r) => placed[k].add(r));
+      });
+      fillFrom(passes, s.passes);
+      out.clear();
+      s.out.forEach((v) => out.add(v));
+      lastCard = s.lastCard;
+      lastBy = s.lastBy;
+      lastNote = s.lastNote;
+      limit = s.limit;
+      started = s.started;
+      opening.dealt = true;
+    });
     return () => {
       const p = ui.turn,
         h = hands[p],
@@ -1139,6 +1282,9 @@ register(
         settle(ui, () => ui.victor(p));
         if (best > 1) ui.record('최고 연속 내기', best, { text: best + '장' });
       }
+      // A swiped card and the opponent's timed cards are played outside ui.button, so the paint
+      // alone would not keep them: write the position once this game has a move of mine in it.
+      else if (ui.inProgress || !p || duo) ui.save();
     }
     // Swipe a hand card towards the middle: it goes onto the pile nearer the finger (the other if
     // only that fits). 2P's hand is turned over, so its swipe runs down the screen. Each seat keeps
@@ -1210,6 +1356,35 @@ register(
         aim[s] = c;
       });
     }
+    // Resume: both hands and draw piles, the middle deck and the two centre cards. A real-time
+    // table cannot keep a finger mid-swipe or a pending AI reaction: after a reload the table
+    // stands at the saved position and the opponent starts its reaction time over.
+    ui.save(() => ({
+      cards: cards.slice(),
+      stocks: stocks.map((s) => s.slice()),
+      h: h.map((s) => s.slice()),
+      center: center.slice(),
+      by: by.slice(),
+      best,
+      picker,
+    }));
+    ui.restore((s) => {
+      const pair = (v, ok) => Array.isArray(v) && v.length === 2 && v.every(ok);
+      need(s && cardList(s.cards) && pair(s.stocks, (v) => cardList(v)) && pair(s.h, (v) => cardList(v) && v.length <= 4));
+      need(pair(s.center, (c) => isInt(c, 0, 51)) && pair(s.by, (v) => isInt(v, -1, 1)));
+      need(cardList([...s.cards, ...s.stocks.flat(), ...s.h.flat(), ...s.center]));
+      need(isInt(s.best, 0, 99) && isInt(s.picker, 0, 1));
+      // A finished hand would have ended the game; it is not a position to resume.
+      need(s.h[0].length > 0 && s.h[1].length > 0);
+      fillFrom(cards, s.cards);
+      s.stocks.forEach((v, i) => fillFrom(stocks[i], v));
+      s.h.forEach((v, i) => fillFrom(h[i], v));
+      fillFrom(center, s.center);
+      fillFrom(by, s.by);
+      best = s.best;
+      picker = s.picker;
+      opening.dealt = true;
+    });
     return () => {
       ui.score('');
       const opp = options(1),
@@ -1378,6 +1553,85 @@ register(
     const memo = {},
       opening = {};
     const cellAt = (i) => ui.board.querySelector('.memory-grid')?.children[i];
+    // The two turned cards are checked a moment after the second one shows.
+    function check(p) {
+      const ok = rank(cards[picks[0]]) === rank(cards[picks[1]]);
+      const pair = picks.slice();
+      if (!p) flips++;
+      if (ok) {
+        picks.forEach((j) => open.add(j));
+        points[p]++;
+        // A pair: a chime that climbs with each pair found in a row, and a ring
+        // over both cards as they leave the table.
+        streak++;
+        ui.sfx('chime', { pitch: Math.min(streak - 1, 5) * 2 });
+        ui.fx(pair.map(cellAt), 'capture', { color: '#ffd25e' });
+        if (p === ui.me) ui.buzz('capture');
+      } else {
+        // No pair: two falling notes, then both cards turn back over.
+        streak = 0;
+        ui.sfx('miss', { gain: 0.55 });
+        ui.sfx('flick', { delay: 0.12, gain: 0.6, pitch: -2 });
+      }
+      // Each turn the opponent's memory fades a little (less on harder levels).
+      for (const j of [...memory.keys()]) if (!pair.includes(j) && Math.random() < forget) memory.delete(j);
+      note = (solo ? '' : seats[p] + ' · ') + (ok ? '짝!' + (solo ? '' : ' 한 번 더') : '짝이 아니에요');
+      picks = [];
+      ui.paint(ok || solo ? p : 1 - p);
+      if (!ok) {
+        ui.fx(pair.map(cellAt), 'shake');
+        pair.forEach((j) => cellAt(j)?.classList.add('miss'));
+      }
+      if (open.size === cards.length) {
+        if (solo)
+          settle(ui, () => {
+            ui.finish('모두 찾았어요 · ' + flips + '번 뒤집기', 'win');
+            ui.record('최소 뒤집기 ' + cards.length + '장', flips, { better: 'low', text: flips + '번' });
+          });
+        else settle(ui, () => ui.victor(points[0] === points[1] ? -1 : points[0] > points[1] ? 0 : 1));
+      }
+    }
+    // Resume: the layout, the pairs taken, the cards turned now and the opponent's memory.
+    let recheck = false;
+    ui.save(() => ({
+      size,
+      solo,
+      cards: cards.slice(),
+      started,
+      flips,
+      open: [...open],
+      memory: [...memory],
+      points: points.slice(),
+      picks: picks.slice(),
+      note,
+      streak,
+    }));
+    ui.restore((s) => {
+      need(s && [12, 20, 30].includes(s.size) && isBool(s.solo) && !(s.solo && ui.duo));
+      need(Array.isArray(s.cards) && s.cards.length === s.size && s.cards.every((c) => isInt(c, 0, 51)));
+      const spot = (i) => isInt(i, 0, s.size - 1);
+      need(Array.isArray(s.open) && s.open.every(spot) && new Set(s.open).size === s.open.length && s.open.length < s.size);
+      need(Array.isArray(s.memory) && s.memory.every((e) => Array.isArray(e) && e.length === 2 && spot(e[0]) && isInt(e[1], 1, 13)));
+      need(Array.isArray(s.picks) && s.picks.length <= 2 && s.picks.every((i) => spot(i) && !s.open.includes(i)) && new Set(s.picks).size === s.picks.length);
+      need(Array.isArray(s.points) && s.points.length === 2 && s.points.every((v) => isInt(v, 0, 15)));
+      need(isBool(s.started) && isInt(s.flips, 0, 9999) && isText(s.note) && isInt(s.streak, 0, 99));
+      size = s.size;
+      solo = s.solo;
+      cards = s.cards.slice();
+      started = s.started;
+      flips = s.flips;
+      open.clear();
+      s.open.forEach((i) => open.add(i));
+      memory.clear();
+      s.memory.forEach(([i, r]) => memory.set(i, r));
+      fillFrom(points, s.points);
+      picks = s.picks.slice();
+      note = s.note;
+      streak = s.streak;
+      opening.dealt = true;
+      // Saved with two cards face up: their check was still to come.
+      recheck = picks.length === 2;
+    });
     return () => {
       const p = ui.turn;
       scoreLine(
@@ -1416,43 +1670,7 @@ register(
                 ui.paint();
                 ui.fx(cellAt(i), 'flip');
                 if (picks.length === 2) {
-                  ui.later(() => {
-                    const ok = rank(cards[picks[0]]) === rank(cards[picks[1]]);
-                    const pair = picks.slice();
-                    if (!p) flips++;
-                    if (ok) {
-                      picks.forEach((j) => open.add(j));
-                      points[p]++;
-                      // A pair: a chime that climbs with each pair found in a row, and a ring
-                      // over both cards as they leave the table.
-                      streak++;
-                      ui.sfx('chime', { pitch: Math.min(streak - 1, 5) * 2 });
-                      ui.fx(pair.map(cellAt), 'capture', { color: '#ffd25e' });
-                      if (p === ui.me) ui.buzz('capture');
-                    } else {
-                      // No pair: two falling notes, then both cards turn back over.
-                      streak = 0;
-                      ui.sfx('miss', { gain: 0.55 });
-                      ui.sfx('flick', { delay: 0.12, gain: 0.6, pitch: -2 });
-                    }
-                    // Each turn the opponent's memory fades a little (less on harder levels).
-                    for (const j of [...memory.keys()]) if (!pair.includes(j) && Math.random() < forget) memory.delete(j);
-                    note = (solo ? '' : seats[p] + ' · ') + (ok ? '짝!' + (solo ? '' : ' 한 번 더') : '짝이 아니에요');
-                    picks = [];
-                    ui.paint(ok || solo ? p : 1 - p);
-                    if (!ok) {
-                      ui.fx(pair.map(cellAt), 'shake');
-                      pair.forEach((j) => cellAt(j)?.classList.add('miss'));
-                    }
-                    if (open.size === cards.length) {
-                      if (solo)
-                        settle(ui, () => {
-                          ui.finish('모두 찾았어요 · ' + flips + '번 뒤집기', 'win');
-                          ui.record('최소 뒤집기 ' + cards.length + '장', flips, { better: 'low', text: flips + '번' });
-                        });
-                      else settle(ui, () => ui.victor(points[0] === points[1] ? -1 : points[0] > points[1] ? 0 : 1));
-                    }
-                  }, 720);
+                  ui.later(() => check(p), 720);
                 }
               }
             : null,
@@ -1495,6 +1713,10 @@ register(
               ui.paint();
             }]]),
       ], !started && !p && !ui.ended);
+      if (recheck) {
+        recheck = false;
+        ui.later(() => check(ui.turn), 720);
+      }
     };
   },
 );
@@ -1558,6 +1780,40 @@ register(
           if (biggest >= 4) ui.record('가장 큰 판돈', biggest, { text: biggest + '장' });
         });
     }
+    // Resume: both face-down decks in order, the cards won, the stakes and the cards in play.
+    // Auto play is not kept: a resumed game waits for the next tap.
+    ui.save(() => ({
+      h: h.map((s) => s.slice()),
+      won: won.slice(),
+      pot,
+      shown: shown.slice(),
+      note,
+      buried,
+      biggest,
+      started,
+      war3,
+    }));
+    ui.restore((s) => {
+      need(s && Array.isArray(s.h) && s.h.length === 2 && s.h.every((v) => cardList(v)) && s.h[0].length === s.h[1].length);
+      need(s.h[0].length > 0 && cardList([...s.h[0], ...s.h[1], ...(Array.isArray(s.shown) ? s.shown : [])]));
+      need(Array.isArray(s.shown) && (s.shown.length === 0 || s.shown.length === 2));
+      need(Array.isArray(s.won) && s.won.length === 2 && s.won.every((v) => isInt(v, 0, 52)) && isInt(s.pot, 0, 52));
+      need(s.h[0].length * 2 + s.won[0] + s.won[1] + s.pot === 52);
+      need(isText(s.note) && isInt(s.buried, 0, 3) && isInt(s.biggest, 0, 52) && isBool(s.started) && isBool(s.war3));
+      s.h.forEach((v, i) => fillFrom(h[i], v));
+      fillFrom(won, s.won);
+      pot = s.pot;
+      shown = s.shown.slice();
+      note = s.note;
+      buried = s.buried;
+      biggest = s.biggest;
+      started = s.started;
+      war3 = s.war3;
+      auto = 0;
+      // The last battle is already decided: no flip or glow is replayed.
+      taker = -2;
+      opening.dealt = true;
+    });
     return () => {
       scoreLine(ui, memo, ui.duo ? '획득　' + seats[0] + ' ' + won[0] + '장 · ' + seats[1] + ' ' + won[1] + '장' : '획득　나 ' + won[0] + '장 · 상대 ' + won[1] + '장');
       if (!opening.dealt) {
@@ -1657,6 +1913,42 @@ register(
     };
     // The drawn card turns out useless (no slot for it): two falling notes.
     const deadEnd = () => current !== null && !slotsFor(ui.turn, current).length && ui.sfx('miss', { delay: 0.26, gain: 0.5 });
+    // Resume: both rows of ten (open or face down), the deck order, the discard pile, the card in
+    // hand and the rules chosen for this game.
+    ui.save(() => ({
+      bag: bag.slice(),
+      boards: boards.map((b) => b.slice()),
+      open: open.map((set) => [...set]),
+      discard: discard.slice(),
+      current,
+      chain,
+      started,
+      autoPlace,
+      takeDiscard,
+      jWild,
+    }));
+    ui.restore((s) => {
+      need(s && cardList(s.bag) && cardList(s.discard) && (s.current === null || isInt(s.current, 0, 51)));
+      need(Array.isArray(s.boards) && s.boards.length === 2 && s.boards.every((b) => cardList(b) && b.length === 10));
+      need(wholeDeck([...s.bag, ...s.boards.flat(), ...s.discard, ...(s.current === null ? [] : [s.current])]));
+      need(Array.isArray(s.open) && s.open.length === 2 && s.open.every((l) => Array.isArray(l) && l.length < 10 && l.every((i) => isInt(i, 0, 9)) && new Set(l).size === l.length));
+      need(isInt(s.chain, 0, 99) && isBool(s.started) && isBool(s.autoPlace) && isBool(s.takeDiscard) && isBool(s.jWild));
+      fillFrom(bag, s.bag);
+      s.boards.forEach((b, i) => fillFrom(boards[i], b));
+      s.open.forEach((l, i) => {
+        open[i].clear();
+        l.forEach((v) => open[i].add(v));
+      });
+      fillFrom(discard, s.discard);
+      current = s.current;
+      chain = s.chain;
+      started = s.started;
+      autoPlace = s.autoPlace;
+      takeDiscard = s.takeDiscard;
+      jWild = s.jWild;
+      flipped = -1;
+      opening.dealt = true;
+    });
     return () => {
       const p = ui.turn,
         me = ui.me,
@@ -1880,6 +2172,23 @@ register(
     const seen = {},
       memo = {},
       opening = {};
+    // Resume: which card lies at each place of the ring (null once taken), both penalty piles and
+    // the pile in the middle.
+    ui.save(() => ({ ring: ring.slice(), pen: pen.map((l) => l.slice()), pile: pile.slice(), lastNote, lastBy, tip }));
+    ui.restore((s) => {
+      need(s && Array.isArray(s.ring) && s.ring.length === 52 && s.ring.every((c) => c === null || isInt(c, 0, 51)));
+      need(s.ring.some((c) => c !== null));
+      need(Array.isArray(s.pen) && s.pen.length === 2 && s.pen.every((l) => cardList(l)) && cardList(s.pile));
+      need(wholeDeck([...s.ring.filter((c) => c !== null), ...s.pen.flat(), ...s.pile]));
+      need(isText(s.lastNote) && isInt(s.lastBy, 0, 1) && isBool(s.tip));
+      fillFrom(ring, s.ring);
+      s.pen.forEach((l, i) => fillFrom(pen[i], l));
+      fillFrom(pile, s.pile);
+      lastNote = s.lastNote;
+      lastBy = s.lastBy;
+      tip = s.tip;
+      opening.dealt = true;
+    });
     return () => {
       const p = ui.turn,
         me = ui.me,

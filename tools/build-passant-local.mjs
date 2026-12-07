@@ -10,7 +10,7 @@ for(const part of ['data','odds','art','chess','run','progress','save']){
 const css=String(read('passant.css')).replaceAll('passant-cover.webp',uri('image/webp',read('passant-cover.webp')))
 const app=moduleText('passant.mjs').replace('href="index.html#roguelike"','href="dist/index.html#roguelike"')
 const html=String(read('passant.html')).replace(/<script data-local>.*?<\/script>/,'')
- .replace(/<script src="(?:wallet|account-sync).*?<\/script>/g,'')
+ .replace(/<script src="(?:wallet|account-sync|game-speed|account-panel).*?<\/script>/g,'')
  .replace('<link rel="stylesheet" href="passant.css">',()=>'<style>'+css+'</style>')
  .replace('<script type="module" src="passant.mjs"></script>',()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
 writeFileSync(new URL('../passant-local.html',import.meta.url),html)

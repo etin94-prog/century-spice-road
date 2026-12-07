@@ -1,5 +1,7 @@
 import { register, range, shuffle, seats, element } from './ww-core.js';
 import { setting } from './ww-paths.js';
+import { hwatuFace, hwatuPreference, setHwatuPreference } from './hwatu-theme.mjs';
+import { strike } from './rh-sound.mjs';
 const months = [
   '송학',
   '매조',
@@ -117,7 +119,7 @@ function guide(signal) {
   close.type = 'button';
   const mini = (c) => {
     const i = element('i', 'kind' + kinds[c]);
-    i.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
+    i.style.backgroundImage = 'url(' + hwatuFace(c) + ')';
     i.setAttribute('aria-label', months[c >> 2] + ' ' + kindNames[kinds[c]]);
     i.append(element('span', '', kindNames[kinds[c]]));
     return i;
@@ -167,7 +169,24 @@ export function koiScore(base, rivalCalled, rival = '상대') {
 }
 export { yaku, yakuList };
 // A smack of one card onto another: the capture, heavier than a plain throw.
-if (typeof cardAudio !== 'undefined') cardAudio.define?.('hanaHit', { use: 'slap', pitch: -3, gain: 1.3 });
+if (typeof cardAudio !== 'undefined') {
+  cardAudio.define?.('hanaHit', { use: 'slap', pitch: -3, gain: 1.3 });
+  for (const [name, kind] of [['hanaClassicHit', 'pair'], ['hanaClassicDrop', 'miss']]) {
+    const buffers = new WeakMap();
+    cardAudio.define?.(name, (context, output, when) => {
+      if (!buffers.has(context)) {
+        const samples = strike(kind, 1, Math.random, context.sampleRate);
+        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+        buffer.copyToChannel(samples, 0);
+        buffers.set(context, buffer);
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffers.get(context);
+      source.connect(output);
+      source.start(when);
+    });
+  }
+}
 register(
   19,
   '같은 달의 손패와 바닥패를 짝지어 획득합니다. 손패 한 장과 더미 한 장을 차례로 냅니다. 광·띠·열끗 조합을 만들면 멈춰 점수를 얻거나 코이코이를 선언할 수 있습니다. 7점 이상은 두 배, 상대가 코이코이를 부른 뒤에 멈추면 또 두 배입니다. 규칙 창에서 3·6·12월전을 고릅니다. 내 자리의 도감 키로 패와 역을 볼 수 있습니다.',
@@ -211,6 +230,41 @@ register(
       fresh.clear();
     }
     deal();
+    // Resume after reload: the stock in its order, both hands, the field, the captures, the koi-koi
+    // calls and the match so far, plus any open choice (two same-month cards, stop or koi-koi).
+    ui.save(() => ({
+      span, round, opener, total: total.slice(), stock: stock.slice(), hand: hand.map((h) => h.slice()), field: field.slice(),
+      won: won.map((w) => w.slice()), previous: previous.slice(), pending: pending && { c: pending.c, matches: pending.matches.slice(), fromDeck: !!pending.fromDeck },
+      prompt, note, flipped, summary,
+    }));
+    ui.restore((s) => {
+      const card = (c) => Number.isInteger(c) && c >= 0 && c < 48,
+        list = (a) => Array.isArray(a) && a.every(card),
+        pair = (a) => Array.isArray(a) && a.length === 2;
+      // A match saved under another length is not this game; every card must be where it was.
+      if (s.span !== span || !(s.round >= 1 && s.round <= span) || !list(s.stock) || !list(s.field) || !pair(s.hand) || !s.hand.every(list) || !pair(s.won) || !s.won.every(list))
+        throw Error('saved under another match');
+      const all = [...s.stock, ...s.field, ...s.hand.flat(), ...s.won.flat(), ...(s.pending ? [s.pending.c] : [])];
+      if (all.length !== 48 || new Set(all).size !== 48) throw Error('saved cards do not add up');
+      if (s.pending && !(list(s.pending.matches) && s.pending.matches.length === 2 && card(s.pending.c))) throw Error('saved choice is broken');
+      round = s.round;
+      opener = s.opener === 1 ? 1 : 0;
+      total[0] = s.total?.[0] | 0;
+      total[1] = s.total?.[1] | 0;
+      stock = s.stock.slice();
+      hand = s.hand.map((h) => h.slice());
+      field = s.field.slice();
+      won = s.won.map((w) => w.slice());
+      previous = [s.previous?.[0] | 0, s.previous?.[1] | 0];
+      pending = s.pending ? { c: s.pending.c, matches: s.pending.matches.slice(), fromDeck: !!s.pending.fromDeck } : null;
+      prompt = !!s.prompt;
+      note = typeof s.note === 'string' ? s.note : '';
+      flipped = card(s.flipped) ? s.flipped : null;
+      summary = s.summary && typeof s.summary === 'object' ? { p: s.summary.p | 0, points: s.summary.points | 0, yaku: String(s.summary.yaku || '') } : null;
+      chosen = null;
+      lastTurn = null;
+      fresh.clear();
+    });
     // The AI by difficulty. Easy plays any card and rarely presses on; normal keeps the table's
     // weights; hard weighs what each capture does for its yaku and against mine, and presses on
     // only with cards in hand, a small score and no yaku one card away for me.
@@ -268,7 +322,7 @@ register(
         weight,
         label(c),
       );
-      button.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
+      button.style.backgroundImage = 'url(' + hwatuFace(c) + ')';
       button.dataset.card = c;
       button.append(
         element('span', 'hana-kind', kindNames[kinds[c]]),
@@ -345,7 +399,10 @@ register(
       // Picking one of two already happened on screen, so it sounds at once.
       const at = fromDeck && !lastTurn?.picked ? beat : 0;
       if (lastTurn) lastTurn.picked = false;
-      ui.sfx(matches.length ? 'hanaHit' : 'slap', { delay: at, gain: fromDeck ? 0.85 : 1 });
+      const originalSound = hwatuPreference('sound') === 'original';
+      const hitSound = originalSound ? 'hanaHit' : 'hanaClassicHit';
+      const dropSound = originalSound ? 'slap' : 'hanaClassicDrop';
+      ui.sfx(matches.length ? hitSound : dropSound, { delay: at, gain: fromDeck ? 0.85 : 1 });
       if (matches.length) ui.sfx('slide', { delay: at + 0.12, gain: 0.6 });
       if (lastTurn) (lastTurn.steps ||= []).push({ c, matches, at });
       if (p === ui.me && matches.length && !fromDeck) ui.buzz('capture');
@@ -437,7 +494,7 @@ register(
         for (const c of cards.slice(-5)) {
           const mini = element('i', fresh.has(c) ? 'fresh' : '');
           mini.dataset.card = c;
-          mini.style.backgroundImage = 'url(art/worldwide/hana-' + c + '.svg)';
+          mini.style.backgroundImage = 'url(' + hwatuFace(c) + ')';
           group.append(mini);
         }
         group.append(element('small', cards.some((c) => fresh.has(c)) ? 'hana-pile-bump' : '', kindNames[k] + ' ' + cards.length));
@@ -466,10 +523,33 @@ register(
       seat(1 - me, p);
       const head = element('div', 'hana-head');
       head.append(element('b', 'hana-title', '바닥패'), element('span', 'hana-stock', '더미 ' + stock.length));
+      const presentation = element('details', 'hana-presentation');
+      presentation.append(element('summary', '', '화투 설정'));
+      for (const [kind, label, choices] of [
+        ['art', '그림', ['선명한 화투', '기존 그림']],
+        ['sound', '타격음', ['찰싹', '기존 타격음']]
+      ]) {
+        const row = element('label', '', label);
+        const select = element('select');
+        for (const [i, value] of ['classic', 'original'].entries()) {
+          const option = element('option', '', choices[i]);
+          option.value = value;
+          select.append(option);
+        }
+        select.value = hwatuPreference(kind);
+        select.onchange = () => {
+          setHwatuPreference(kind, select.value);
+          if (kind === 'sound') ui.sfx(select.value === 'classic' ? 'hanaClassicHit' : 'hanaHit');
+          else ui.paint();
+        };
+        row.append(select);
+        presentation.append(row);
+      }
+      head.append(presentation);
       const up = pending?.fromDeck ? pending.c : flipped;
       if (up !== null && up !== undefined && !summary) {
         const card = element('i', 'hana-flip');
-        card.style.backgroundImage = 'url(art/worldwide/hana-' + up + '.svg)';
+        card.style.backgroundImage = 'url(' + hwatuFace(up) + ')';
         card.setAttribute('aria-label', '더미에서 뒤집은 패 ' + label(up));
         head.append(card);
       }

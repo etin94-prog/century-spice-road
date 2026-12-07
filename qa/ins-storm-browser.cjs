@@ -5,12 +5,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
 const {createHash}=require('node:crypto')
 const runs=JSON.parse(fs.readFileSync(path.join(__dirname,'ins-victories.json')))
-const out=path.resolve(__dirname,'../docs/ins-storm-proof')
+// --set holdout2 replays the second independent sample (qa/ins-holdout2.mjs).
+const second=process.argv.includes('holdout2')
+const proof=path.resolve(__dirname,'../docs/ins-storm-proof')
+const out=second?path.join(proof,'holdout2'):proof
 const file=path.resolve(__dirname,'../inscryption-local.html')
 async function main(){
  const winsOnly=process.argv.includes('--wins')
  const sample=winsOnly||process.argv.includes('--sample')
- const data=sample?JSON.parse(fs.readFileSync(path.join(out,runs.at(-1).policy+'-holdout.json'))):null
+ const data=sample?JSON.parse(fs.readFileSync(path.join(proof,second?'new-holdout2.json':runs.at(-1).policy+'-holdout.json'))):null
+ const traces=second?JSON.parse(fs.readFileSync(path.join(proof,'new-holdout2-wins.json'))):[runs.at(-1)]
+ const lead=traces[0]
  const player=sample?(await import('./ins-storm.mjs')).run:null
  const browser=await chromium.launch({channel:'chrome',headless:true})
  const page=await browser.newPage({offline:true,viewport:{width:1440,height:960}})
@@ -45,11 +50,11 @@ async function main(){
   assert.equal(runs.length,13)
   const drawLog=[]
   if(sample){
-   const bytes=fs.readFileSync(path.join(__dirname,'ins-holdout.json'))
+   const bytes=fs.readFileSync(path.join(__dirname,second?'ins-holdout2.json':'ins-holdout.json'))
    assert.equal(createHash('sha256').update(bytes).digest('hex'),data.seedList)
    assert.equal(report.sha256,data.bundle)
    assert.deepEqual(data.attempts.map(a=>a.seed),JSON.parse(bytes).slice(0,data.attempts.length))
-   assert.equal(data.attempts.find(x=>x.screen==='challengeWon').seed,runs.at(-1).seed)
+   assert.equal(data.attempts.find(x=>x.screen==='challengeWon').seed,lead.seed)
   }
   const schedule=sample?[...runs.slice(0,12),...data.attempts.filter(x=>!winsOnly||x.screen==='challengeWon')]:runs
   for(const entry of schedule){
@@ -57,9 +62,10 @@ async function main(){
    const loss=sampled&&entry.screen==='challengeLost'
    const run=sampled?player(entry.seed,await state(),data.width,false,false,undefined,data.policy).trace:entry
    if(sampled)assert.equal(run.buttons.length,entry.inputs)
-   if(sampled&&!loss&&entry.seed===runs.at(-1).seed)assert.deepEqual(run,runs.at(-1))
+   const known=traces.find(x=>x.seed===entry.seed)
+   if(sampled&&!loss&&known)assert.deepEqual(run,known)
    const storm=run.level===13
-   capture=!sample||run.seed===runs.at(-1).seed
+   capture=!sample||run.seed===lead.seed
    if(!loss)console.log('starting',run.level)
    await page.evaluate(({level,flags})=>{
     for(const a of [...(level>1?['home']:[]),'challenges','noFlags',...flags.map(k=>'flag '+k)]){
@@ -68,7 +74,7 @@ async function main(){
      button.click()
     }
    },{level:run.level,flags:run.flags})
-   if(storm&&!loss&&run.seed===runs.at(-1).seed)await shot('01-skulls')
+   if(storm&&!loss&&run.seed===lead.seed)await shot('01-skulls')
    await page.evaluate(seed=>{Date.now=()=>seed},run.seed)
    await click('beginMod '+run.deck)
    const start=await state()

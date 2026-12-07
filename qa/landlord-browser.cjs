@@ -13,7 +13,18 @@ async function main(){
   })
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  const click=a=>p.locator('[data-a="'+a+'"]:visible').first().click()
+
+  // Phones show drafts in a sheet over the slot. Fold or unfold it the way a
+  // player would before touching a control on the other side.
+  const sheet=async sel=>{
+   const need=await p.evaluate(sel=>{
+    const b=document.body;if(!b.classList.contains('picking'))return false
+    const el=document.querySelector(sel);if(!el||el.closest('dialog'))return false
+    const inside=!!el.closest('.action');return b.classList.contains('peeking')?inside&&!el.offsetParent:!inside&&getComputedStyle(document.querySelector('.action')).position==='fixed'
+   },sel)
+   if(need)await p.locator('[data-a=peek]:visible').click()
+  }
+  const click=async a=>{await sheet('[data-a="'+a+'"]');return p.locator('[data-a="'+a+'"]:visible').first().click()}
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__landlord-v2:')).data.run)
   const check=async()=>assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth||[...document.querySelectorAll('dialog[open]')].some(d=>d.scrollWidth>d.clientWidth)),false)
   const shot=async name=>{if(process.env.LL_SHOTS)await p.screenshot({path:path.join(process.env.LL_SHOTS,name+width+'.png'),fullPage:true})}
@@ -27,12 +38,13 @@ async function main(){
   await click('spin');await p.waitForSelector('[data-a=choose]');await check();await shot('pick')
   const first=await state();assert.equal(first.cash,5)
   await p.reload({waitUntil:'domcontentloaded'});await click('resume');assert.deepEqual(await state(),first)
-  await click('cell');await check();await click('close')
+  await click('cell');if(await p.locator('.tip').count())await p.locator('.tip [data-a=cell]').click()
+  await check();await click('close')
   await click('settings');await click('fast');await click('close')
   await click('bag');await click('detail');await check();await click('close')
   for(let j=0;j<4;j++){
    const s=await state(),k=s.offers.find(k=>!['magpie','coal','gift','snail','turtle','cult'].includes(k))
-   if(k)await p.locator('[data-a=choose][data-v="'+k+'"]').click()
+   if(k){await sheet('[data-a=choose][data-v="'+k+'"]');await p.locator('[data-a=choose][data-v="'+k+'"]').click()}
    else await click('skip')
    await click('spin')
   }

@@ -1,12 +1,15 @@
 <!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#130d08"><title>인스크립션 · 카드 로그라이크</title>
+<meta name="theme-color" content="#130d08"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><title>인스크립션 · 카드 로그라이크</title>
 <script>if(location.protocol==='file:'&&location.pathname.endsWith('/inscryption.html'))location.replace('../inscryption-local.html')</script>
-<link rel="stylesheet" href="ins.css">
+<link rel="stylesheet" href="ins.css?v=screen-1">
 </head><body>
 <header id="bar"></header><main id="table"></main><dialog id="book"></dialog>
 <div id="notice" role="status"></div>
+<div id="rotate" role="alert"><b aria-hidden="true">📱</b><p>가로 모드 고정이 켜져 있습니다.<br>기기를 가로로 돌려 주세요.</p><button data-a="landscape">가로 모드 고정 끄기</button></div>
+<script src="game-speed.js?v=1"></script>
 <script src="wallet.js?v=ins-2"></script>
-<script type="module" src="ins-ui.mjs"></script>
+<script src="account-panel.js?v=2"></script>
+<script type="module" src="ins-ui.mjs?v=screen-1"></script>
 </body></html>

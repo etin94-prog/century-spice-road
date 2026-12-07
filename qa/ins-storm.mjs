@@ -6,6 +6,7 @@ import {skulls} from '../dist/ins-cards.mjs'
 import {writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {route,decide,tactics,priority} from './ins-planner.mjs'
+export {moves,settleTurn}
 const all=Object.keys(skulls),keys=a=>a.map((_,i)=>i)
 const best=(a,f)=>a.slice().sort((x,y)=>f(y)-f(x))[0]
 const has=B.has
@@ -127,6 +128,7 @@ export function run(seed,old,width=2,practice=false,verbose=false,observe,policy
    const i=smart?route(g):best(keys(row).filter(i=>G.accessible(g,i)),j=>priority[row[j]]||0)
    click('visit '+i);G.visit(g,i)
   }else if(g.screen==='event'){
+   observe?.event?.(g)
    if(!smart||!decide(g,click))event(g,click,prepared)
   }
   else if(g.screen==='battle'){
@@ -147,6 +149,7 @@ export function run(seed,old,width=2,practice=false,verbose=false,observe,policy
     const side=b.side&&(!b.deck.length||b.hand.some(c=>c.cost.startsWith('b'))&&!b.hand.some(c=>['sq','aqua'].includes(c.id))&&!b.me.some(x=>x&&!x.p&&B.blood(x)))
     const from=side?'side':'deck';click('draw '+from);B.draw(g,from);continue
    }
+   observe?.turn?.(g)
    const actions=smart?tactics(g,width,moves,settleTurn):plan(g,width,prepared)
    for(const [apply,ids] of actions){assert.ok(apply(g));buttons.push(...ids)}
    if(!b.result&&!b.trade&&!B.pending(b)){click('bell');assert.ok(settleTurn(g))}

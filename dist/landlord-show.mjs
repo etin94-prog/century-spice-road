@@ -67,7 +67,8 @@ export function playback({root,film,landing,columns,settle,icon,sign,fmt,tone,fi
  const frames=settle?framesFor(film):[],effects=frames.filter(x=>x.kind==='effect').length
  const start=landing.map(k=>k?{k}:null)
  const timers=new Set(),motion=new Set(),lights=[...q('.reelLights').children]
- const duration=ms=>ms/speed
+ // The site-wide game speed (game-speed.js) multiplies on top of this table's own 연출 속도.
+ const duration=ms=>(globalThis.GameSpeed?GameSpeed.ms(ms):ms)/speed
  let index=-1,paused=manual,done=false,rolling=columns.length>0&&!reduced
  const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(!done)fn()},ms);timers.add(id)}
  function animate(el,keys,options){

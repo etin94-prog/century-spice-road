@@ -60,6 +60,8 @@ const CepterEditionFigures={
     'tyrannosaurus','undine','valkyria','valkyrie','vampire','vodyanoi','wallofice',
     'wallofstone','wendigo','wereboar','willothewisp','witch','wizard','wolf',
     'wonderwall','woodfolk','wraith','wyvern','yowie','zombie',
-    'aspidochelone','dhampir','dwarf'
+    'aspidochelone','dhampir','dwarf',
+    'giantrat','gascloud','dragonfly','minotaur','werewolf','dragon','phoenix',
+    'yeti','pegasus','ambermosquito','leviathan','nezha','deathquito'
   ])
 };

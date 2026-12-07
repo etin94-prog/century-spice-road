@@ -8,6 +8,7 @@ body{background:var(--ink);color:var(--text);font:16px/1.5 system-ui,sans-serif;
 a,button,input,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
+#acctGear{min-width:44px}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 h1,h2,h3,p,figure,ol,ul{margin:0}

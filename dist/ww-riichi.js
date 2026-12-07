@@ -107,7 +107,9 @@ register(
     let mode = prefs.get('ww-riichi-mode-v1', 'east') === 'south' ? 'south' : 'east',
       acted = false,
       danger = prefs.get('ww-riichi-danger-v1:' + ui.level, ui.level === 'easy'),
-      engine;
+      engine,
+      // The last position at which the engine waited for me (see snapshot), or null.
+      snap = null;
     const me = () => human._menfeng,
       // Where a seat sits relative to me: 1 right, 2 across, 3 left; others are heard from there.
       rel = (l) => (4 + l - me()) % 4,
@@ -121,7 +123,17 @@ register(
       choices = opts;
       message = text;
       riichiArmed = false;
+      // The table as it stands while it waits for me: what a reload resumes.
+      try {
+        snap = snapshot();
+      } catch (e) {
+        console.error(e);
+        snap = null;
+      }
       if (!ui.signal.aborted) ui.paint();
+      // A discard leaves the table unchanged until the engine answers, so the core reads it as a
+      // pick and never writes the save itself: write it here, once I have played.
+      if (acted && !ui.signal.aborted) ui.save();
     }
     class Computer extends MahjongAI {
       select_dapai(info) {
@@ -286,6 +298,13 @@ register(
       return avg;
     }
     function boot() {
+      reset();
+      const game = table();
+      queueMicrotask(() => {
+        if (!ui.signal.aborted && game === engine) game.kaiju(0);
+      });
+    }
+    function reset() {
       engine?.stop();
       choices = [];
       message = '패를 섞는 중';
@@ -293,6 +312,10 @@ register(
       riichiArmed = false;
       outcome = start = final = rank = null;
       acted = false;
+      snap = null;
+    }
+    // A new engine with me and three computers at the table, for the chosen length.
+    function table() {
       human = new Human();
       const game = (engine = new Mahjong.Game(
         [human, ...range(3).map(() => new Computer())],
@@ -314,11 +337,98 @@ register(
         Mahjong.rule({ 場数: modes[mode].rounds }),
       ));
       game.speed = 1;
-      queueMicrotask(() => {
-        if (!ui.signal.aborted && game === engine) game.kaiju(0);
+      return game;
+    }
+    // Resume after reload. The engine's own state is kept whole (the wall in its order, every
+    // hand, river and score, the riichi, ippatsu and first-turn flags, the dora), with this
+    // hand's log. On resume the players' views (mine and each AI's tile count) are rebuilt by
+    // handing them the hand's messages again, each seeing only what it saw at the table; the
+    // message the engine was waiting on is then sent again, so the AI decide afresh and I am
+    // asked the same question.
+    const internals = ['_status', '_max_jushu', '_diyizimo', '_fengpai', '_dapai', '_gang', '_lizhi', '_yifa', '_n_gang', '_neng_rong', '_hule', '_hule_option', '_no_game', '_lianzhuang', '_changbang', '_fenpei'],
+      waits = ['zimo', 'dapai', 'fulou', 'gang', 'gangzimo', 'hule', 'pingju'],
+      copy = (v) => JSON.parse(JSON.stringify(v ?? null));
+    function snapshot() {
+      const g = engine,
+        m = g._model,
+        log = g._paipu?.log?.at(-1);
+      if (!m.shan || !log?.length || !waits.includes(g._status)) return null;
+      return copy({
+        mode,
+        acted,
+        start,
+        model: {
+          qijia: m.qijia, zhuangfeng: m.zhuangfeng, jushu: m.jushu, changbang: m.changbang, lizhibang: m.lizhibang,
+          defen: m.defen, player_id: m.player_id, lunban: m.lunban,
+        },
+        shan: { pai: m.shan._pai, baopai: m.shan._baopai, fubaopai: m.shan._fubaopai, weikaigang: m.shan._weikaigang, closed: m.shan._closed },
+        shoupai: m.shoupai.map((sp) => ({ bingpai: sp._bingpai, fulou: sp._fulou, zimo: sp._zimo, lizhi: sp._lizhi })),
+        he: m.he.map((h) => ({ pai: h._pai, find: h._find })),
+        game: Object.fromEntries(internals.map((k) => [k, g[k] ?? null])),
+        paipu: { title: g._paipu.title, player: g._paipu.player, qijia: g._paipu.qijia, defen: g._paipu.defen },
+        log,
       });
     }
-    boot();
+    // What seat l was told of a logged event: others' hands and draws stay hidden.
+    function told(event, l) {
+      const msg = copy(event);
+      if (msg.qipai) msg.qipai.shoupai = msg.qipai.shoupai.map((sp, i) => (i === l ? sp : ''));
+      for (const key of ['zimo', 'gangzimo']) if (msg[key] && msg[key].l !== l) msg[key].p = '';
+      return msg;
+    }
+    function resume(s) {
+      const four = (a) => Array.isArray(a) && a.length === 4,
+        tiles = (a) => Array.isArray(a) && a.every((p) => typeof p === 'string'),
+        m = s?.model;
+      // Check the whole shape before anything at the table changes.
+      if (!modes[s?.mode] || !m || !four(m.defen) || !four(m.player_id) || !(m.lunban >= -1 && m.lunban < 4)) throw Error('saved table is broken');
+      if (!s.shan || !tiles(s.shan.pai) || s.shan.pai.length < 14 || !tiles(s.shan.baopai)) throw Error('saved wall is broken');
+      if (!four(s.shoupai) || !s.shoupai.every((sp) => sp && sp.bingpai && ['m', 'p', 's', 'z'].every((k) => Array.isArray(sp.bingpai[k])) && Array.isArray(sp.fulou)))
+        throw Error('saved hands are broken');
+      if (!four(s.he) || !s.he.every((h) => h && tiles(h.pai) && h.find && typeof h.find === 'object')) throw Error('saved rivers are broken');
+      if (!s.game || !waits.includes(s.game._status) || !Array.isArray(s.log) || !s.log[0]?.qipai || !s.paipu) throw Error('saved hand log is broken');
+      const last = s.log.findLastIndex((e) => !e.kaigang);
+      if (last < 1 || !s.log[last][s.game._status]) throw Error('saved hand log does not match');
+      reset();
+      mode = s.mode;
+      acted = !!s.acted;
+      start = four(s.start) ? s.start.slice() : null;
+      const game = table(),
+        model = game._model;
+      Object.assign(model, copy(m));
+      const shan = new Mahjong.Shan(game._rule);
+      Object.assign(shan, { _pai: s.shan.pai.slice(), _baopai: s.shan.baopai.slice(), _fubaopai: s.shan.fubaopai ? s.shan.fubaopai.slice() : null, _weikaigang: !!s.shan.weikaigang, _closed: !!s.shan.closed });
+      model.shan = shan;
+      model.shoupai = s.shoupai.map((sp) =>
+        Object.assign(new Mahjong.Shoupai(), { _bingpai: copy(sp.bingpai), _fulou: sp.fulou.slice(), _zimo: sp.zimo ?? null, _lizhi: !!sp.lizhi }),
+      );
+      model.he = s.he.map((h) => Object.assign(new Mahjong.He(), { _pai: h.pai.slice(), _find: { ...h.find } }));
+      for (const k of internals) game[k] = copy(s.game[k]);
+      game._paipu = { ...copy(s.paipu), log: [copy(s.log)], point: [], rank: [] };
+      // Each player hears the game open, then this hand up to the message the engine waits on.
+      // kaigang is logged after the event that turned it but reaches the players first.
+      const players = game._players,
+        seatOf = (id) => model.player_id.indexOf(id),
+        hear = (event) => players.forEach((p, id) => p.action(told(event, seatOf(id)))),
+        order = [];
+      s.log.forEach((event, i) => {
+        if (event.kaigang) return;
+        for (let k = i + 1; s.log[k]?.kaigang; k++) order.push(s.log[k]);
+        order.push(event);
+      });
+      players.forEach((p, id) => p.action(copy({ kaiju: { id, rule: game._rule, title: s.paipu.title, player: s.paipu.player, qijia: model.qijia } })));
+      const waiting = order.pop();
+      order.forEach(hear);
+      lastDiscard = [...s.log].reverse().find((e) => e.dapai)?.dapai.l ?? -1;
+      message = '이어서 두는 중';
+      // The message the engine was waiting on, sent again: the computers answer it anew and
+      // the same question comes back to me.
+      queueMicrotask(() => {
+        if (!ui.signal.aborted && game === engine) game.call_players(s.game._status, [0, 1, 2, 3].map((l) => told(waiting, l)));
+      });
+    }
+    ui.save(() => snap);
+    if (!ui.restore(resume)) boot();
     ui.signal.addEventListener('abort', () => engine.stop(), { once: true });
     // A long press on a river (or meld or dora) tile shows it large above the finger.
     function zoomable(table) {

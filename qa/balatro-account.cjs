@@ -9,6 +9,8 @@ const click=(p,a)=>p.locator('[data-a="'+a+'"]:visible').first().click()
 const local=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('__balatro-v2:'+Wallet.name)))
 const cloud=p=>p.evaluate(()=>Wallet.loadRecord('balatro-v2'))
 const synced=p=>p.waitForFunction(()=>{
+ // A save choice may reload the page while this waits.
+ if(typeof Wallet==='undefined')return false
  const x=JSON.parse(localStorage.getItem('__balatro-v2:'+Wallet.name))
  return x&&x.rev===x.base&&document.body.textContent.includes('서버 저장 완료')
 })

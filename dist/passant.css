@@ -101,7 +101,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 .palette{display:flex;gap:.35em;flex-wrap:wrap;justify-content:center}.palette button{padding:.35em}.palette .man{width:48px}
 #toast:not(:empty){position:fixed;bottom:6%;left:50%;transform:translateX(-50%);padding:.7em 1em;background:#091821f5;border:1px solid #85afba;border-radius:8px;z-index:10;pointer-events:none;width:max-content;max-width:90%}
 @media(max-width:1000px){.table{grid-template-columns:190px minmax(0,1fr) 156px}aside{padding:9px}.panel{padding:.56em}.slots{gap:4px}.bottom .stock{display:grid;grid-template-columns:1fr 1fr}.explanation{min-height:0}.stats{grid-template-columns:1fr 1fr}.choice{padding:.55em .2em}}
-@media(max-width:760px){
+@media(max-width:760px) and (orientation:portrait){
  .home{background:linear-gradient(0deg,#05121c 6%,#061321ed 42%,transparent 80%),url(passant-cover.webp) 68% top/auto 65% no-repeat,#05121c;align-items:end;padding:36svh 6vw 3svh}
  .intro h1{font-size:clamp(48px,14vw,80px)}.intro>small{font-size:.72em}.menu{margin:1.3em 0;width:100%}
  .table{display:flex;flex-direction:column;min-height:100svh;padding:6px 6px max(12px,env(safe-area-inset-bottom));gap:8px}
@@ -115,7 +115,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
  .market{padding:.32em}.bottom{grid-template-columns:1fr 1fr}.bottom .stock{display:flex;grid-column:1/-1;grid-row:1}.offer button{font-size:.8em}.sold{font-size:.73em}.offer .token{width:39px}.offer button:first-child>.man{width:39px}
  .hint{font-size:.86em}.stage{font-size:1em}.sq.take:after,.sq.aim:after{border-width:2px}
 }
-@media(min-width:761px) and (max-height:550px){
+@media(orientation:landscape) and (max-height:620px){
  .table{grid-template-columns:185px 1fr 155px}.center,aside{gap:4px;padding:4px}.slots>*{min-height:45px}.slots button>span:last-child,.pawnrule{display:none}.token{width:36px}.panel,.left h2{padding:.3em}.goal{margin:0;padding:.25em}.controls button{min-height:36px}.turn{font-size:18px}.board,.boss .fight .board{width:calc(100svh - 80px)}.boss .fight .board{width:calc(100svh - 108px)}.setup .board{width:42vh}.choice .mini,.mystery{height:34px}.choice p,.bossbar,.nextbar,.done{margin:0;padding:.13em}.bottom .stock{display:flex}.offer button{min-height:25px}.stage{font-size:.9em}
 }
 @media(prefers-reduced-motion:reduce){button:active:not(:disabled){transform:none}}
@@ -128,7 +128,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 .slots .rescue{outline:3px solid #6fffaf;box-shadow:0 0 15px #61ff9a}
 .arrow{position:absolute;top:46%;left:50%;height:9%;background:#ff992adb;transform-origin:0 50%;pointer-events:none;z-index:4}
 .arrow:after{content:'';position:absolute;right:-2px;top:50%;transform:translateY(-50%);border:10px solid transparent;border-left:16px solid #ff992a;border-right:0}
-@media(max-width:760px),(max-height:550px){.diagram{float:left;margin:4px 10px 0 0;width:65px}}
+@media(max-width:760px) and (orientation:portrait),(orientation:landscape) and (max-height:620px){.diagram{float:left;margin:4px 10px 0 0;width:65px}}
 
 
 /* Board proportions follow the 16:9 game view. The two side rails collapse below the board on phones. */
@@ -173,7 +173,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 .market .bottom>button{font-weight:900}.choice h3{font-size:1.24em}.choice button{min-height:36px;padding:.3em}
 .controls small{display:block;font-size:.76em;margin-top:.3em}.progress{display:grid;grid-template-columns:1fr auto;gap:4px}.progress progress{grid-column:1/-1;width:100%;accent-color:#4cefb2}
 #timer{font-size:.56em;color:#ffe677}
-dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
+dialog[open]{animation:pop calc(.18s * var(--game-speed,1) / var(--speed)) ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}}
 @media(min-width:1001px){
  .table{grid-template-columns:20.5% minmax(0,1fr) 18.3%}
@@ -195,14 +195,14 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
  .right:has(.slots>:nth-child(5)) .slots{grid-template-columns:repeat(3,minmax(0,1fr))}
  .right:has(.slots>:nth-child(5)) .token{width:min(4vw,8vh)}
 }
-@media(max-width:760px){
+@media(max-width:760px) and (orientation:portrait){
  .wares{grid-column:1/-1;grid-row:1}.offer .lock{position:static;min-height:28px;font-size:.75em;width:90%;margin-bottom:4px}
  .trio .offer .lock{display:none}.slots{row-gap:4px}.home{padding:5rem 1rem 2rem;align-items:center}
  .intro h1{font-size:clamp(44px,13vw,82px)}.intro>small{letter-spacing:.2em}
  .palette button{min-height:36px}.palette{gap:3px}.editable{width:100%}
 }
-@media(min-width:761px) and (max-width:1000px){.bottom .wares .stock{display:flex}.offer .lock{position:static;width:96%}}
-@media(min-width:761px) and (max-height:550px){
+@media(min-width:761px) and (max-width:1000px),(max-width:1000px) and (orientation:landscape){.bottom .wares .stock{display:flex}.offer .lock{position:static;width:96%}}
+@media(orientation:landscape) and (max-height:620px){
  .market .offer .lock{position:static;min-height:19px;font-size:.7em}.market .offer button:first-child{gap:0}.market .trio .offer button:first-child>.man{width:19px}
  .setup .board{width:53vh}.setup:has(.market) .board{width:49vh}.right .panel{max-height:none}
 }
@@ -247,14 +247,14 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
 .token:not(.coin):before{content:'';position:absolute;inset:9%;clip-path:inherit;background:radial-gradient(#393341,#141b23 76%);z-index:-1}
 .token:not(.coin) i{right:15%;bottom:13%}
 @media(prefers-reduced-motion:no-preference){
- .dealing .sq .man{animation:place calc(.26s / var(--speed)) ease-out}
- .offer .token,.offer button:first-child>.man{animation:place calc(.16s / var(--speed)) ease-out}
+ .dealing .sq .man{animation:place calc(.26s * var(--game-speed,1) / var(--speed)) ease-out}
+ .offer .token,.offer button:first-child>.man{animation:place calc(.16s * var(--game-speed,1) / var(--speed)) ease-out}
  .sq.check{animation:alarm .85s ease-in-out infinite alternate}
  .sq .frozen:after{color:#92f8ff}
  @keyframes place{from{translate:0 -18%;opacity:.35}to{translate:0 0;opacity:1}}
  @keyframes alarm{to{box-shadow:inset 0 0 0 4px #ffcf8c,0 0 12px #f05b46}}
 }
-@media(max-width:760px){.offer .price{right:0;font-size:.85em}.offer button.green{width:98%}}
+@media(max-width:760px) and (orientation:portrait){.offer .price{right:0;font-size:.85em}.offer button.green{width:98%}}
 
 
 /* Match the compact stage ladder and the two shop shelves. */
@@ -309,7 +309,7 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
 .tip-card{position:fixed;z-index:22;width:195px;padding:.8em;border-radius:6px;background:#141416f7;border:2px solid #0d0c0f;box-shadow:0 4px 10px #0007;color:white;text-align:center;line-height:1.5;pointer-events:none}
 .tip-card h3{color:#9df6a8;margin:0}
 .tip-card p{margin:.45em 0 0}
-@media(min-width:1001px) and (min-height:620px){
+@media(min-width:1001px) and (min-height:621px){
  .table{grid-template-columns:20.2% minmax(0,1fr) 18.1%}
  .table aside{padding:.9vw;gap:1.2vh}
  .left .explanation{min-height:26vh}
@@ -345,7 +345,7 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
  .detail .diagram{float:left;margin:.6em .7em .35em 0;width:41%}
  .detail p{margin-top:.55em}
 }
-@media(max-width:760px){
+@media(max-width:760px) and (orientation:portrait){
  .active-modes{grid-column:1/-1}
  .market .offer .lock{width:auto;position:absolute;top:0;right:0;min-width:26px;background:#142532e8}
  .market .offer button:first-child{padding-top:.9em}
@@ -368,10 +368,10 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
 .sq.positive{background:#78daba}.sq.fairy{background:#dfadff}.sq.fairy .tile{color:#65338a}
 
 /* Keep the board and editor stationary when a hover preview changes height. */
-@media(min-width:761px){
+@media not all and (max-width:760px) and (orientation:portrait){
  .table .left .explanation{height:clamp(142px,27svh,340px);min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain}
 }
-@media(min-width:761px) and (max-height:550px){
+@media(orientation:landscape) and (max-height:620px){
  .table .left .explanation{height:132px}
  .detail .diagram{width:64px}
 }
@@ -424,7 +424,7 @@ dialog[open]{animation:pop calc(.18s / var(--speed)) ease-out}
 .sq:not(.take) .mod-rainbow,[data-palette=teams] .sq:not(.take) .mod-rainbow{filter:drop-shadow(0 0 1px #241b35) drop-shadow(-2px 3px 3px #18112e88)}
 .token[data-icon=field]:not(.coin){background:#57e5ce}
 .token[data-icon=rainbow]:not(.coin):before{background:#c5c0c6}
-@media(min-width:1001px) and (min-height:600px){
+@media(min-width:1001px) and (min-height:621px){
  .fight .turn{margin-bottom:1.4vh}
  .fight .board,.boss .fight .board{width:min(100%,calc(100svh - 127px),940px)}
  .fight .turn{font-size:clamp(24px,4vh,42px)}
@@ -464,12 +464,12 @@ dialog:has(.payout)::backdrop{background:#100d111a}
 .pay-total b{font-size:1.35em;font-variant-numeric:tabular-nums}
 .payout button{width:100%}.payout .muted{font-size:.78em;min-height:1.7em;padding:.25em}
 @media(prefers-reduced-motion:no-preference){
- .pay-line{animation:pay-in calc(.24s / var(--speed)) ease-out backwards;animation-delay:calc(var(--step) * .11s / var(--speed))}
+ .pay-line{animation:pay-in calc(.24s * var(--game-speed,1) / var(--speed)) ease-out backwards;animation-delay:calc(var(--step) * .11s * var(--game-speed,1) / var(--speed))}
  @keyframes pay-in{from{opacity:0;transform:translateY(-7px)}}
- .fight:has(.won) .sq .man.black:has(use[href="#piece-bK"]){animation:yield-king calc(.47s / var(--speed)) ease-in forwards}
+ .fight:has(.won) .sq .man.black:has(use[href="#piece-bK"]){animation:yield-king calc(.47s * var(--game-speed,1) / var(--speed)) ease-in forwards}
  @keyframes yield-king{to{rotate:57deg;translate:0 5%}}
 }
-@media(min-width:1001px) and (min-height:600px){
+@media(min-width:1001px) and (min-height:621px){
  .route .bossbar{display:flex;align-items:center;justify-content:center;gap:.45em;margin-bottom:.6em;padding:.22em;font-size:1.36em}
  .route .bossbar small,.route .boss-preview>p{display:none}
  .route .bossbar .token{width:1.65em}
@@ -486,7 +486,7 @@ dialog:has(.payout)::backdrop{background:#100d111a}
  .setup:has(.shop-tab[data-row=piece])>.hint{visibility:hidden}
  .offer-flag{font-size:.76rem}
 }
-@media(max-width:760px),(max-height:550px){
+@media(max-width:760px) and (orientation:portrait),(orientation:landscape) and (max-height:620px){
  .stakes{gap:.12em;flex-wrap:wrap;margin:.1em 0 .35em}
  .stakes span{font-size:.7rem}.stakes b{font-size:1.06rem}
  .offer-flag{font-size:.55rem;top:2%;bottom:auto;left:0}
@@ -510,3 +510,80 @@ dialog:has(.payout)::backdrop{background:#100d111a}
 .token[data-icon=twins]:not(.coin):before{background:radial-gradient(#248ec5,#102537)}
 .offer .new-badge{position:absolute;top:2%;left:3%;z-index:2;font: bold .8em system-ui;color:#83ffcd;text-shadow:1px 1px 2px #111;pointer-events:none}
 .transfer-spark{position:absolute;inset:38%;border-radius:50%;background:#efffff;box-shadow:0 0 8px 4px #67ffee;z-index:9;pointer-events:none}
+
+/* Screen mode buttons */
+.screen-row{margin-top:.2em}.screen-row button{font-size:.9em;min-height:40px}
+.tools .screen-btn{flex:0 0 auto;min-width:2.4em;padding-inline:.4em}.tools .screen-btn i{font-style:normal;font-size:1.15em;line-height:1}
+.screen-btn[aria-pressed=true]{background:linear-gradient(#f2d48b,#b98a2e);color:#1d1708;text-shadow:none}
+
+/* Landscape phones and short tablets: everything on one screen. The board uses the full height;
+   side columns and long text scroll inside themselves instead of the page. */
+@media(orientation:landscape) and (max-height:620px){
+ #game .table{height:100dvh;min-height:0;overflow:hidden;grid-template-columns:clamp(148px,23%,236px) minmax(0,1fr) clamp(112px,17%,196px);padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+ #game aside{justify-content:flex-start;gap:5px;padding:5px;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ #game .left h2{font-size:1.05em;padding:.18em .3em;flex:none}
+ #game .table .left .explanation{flex:1 1 0;height:auto;min-height:3.4em;padding:.4em .5em;font-size:.86em}
+ #game .explanation h3{font-size:1em}
+ #game .goal{margin-top:.18em;padding:.22em .3em;font-size:.86em}
+ #game .metrics{flex:none;gap:4px}#game .metrics>.panel{padding:.3em .45em;gap:.15em}
+ #game .metrics>.stats{gap:.15em 1.4em;font-size:.8em}#game .stats b{font-size:1.08em}
+ #game .metrics .stats strong{font-size:1.6em}
+ #game .controls,#game .tools{flex:none;gap:4px}
+ #game .controls button{min-height:38px;padding:.2em;font-size:.86em}#game .controls small{margin-top:0}
+ #game .tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}#game .tools>button{grid-column:span 2}
+ #game .tools>.screen-btn{grid-column:span 3;min-height:30px}#game .tools>.screen-btn:nth-child(4):last-child{grid-column:span 6}
+ #game .tools button{min-height:36px;padding:.2em .1em;font-size:clamp(10px,2.1vw,14px);white-space:nowrap}
+ #game .right .panel{padding:.35em;max-height:none;flex:none}
+ #game .right h3{font-size:.82em}
+ #game .slots{margin-top:.3em;gap:3px}#game .slots>*{min-height:clamp(38px,9dvh,64px)}
+ #game .slots button>span:last-child{display:none}#game .token{width:min(clamp(28px,7.5dvh,48px),100%)}
+ #game .right .book{flex:none;min-height:34px;padding:.2em;font-size:.8em}
+ #game .active-modes{font-size:.7em}
+ /* battle */
+ #game .center{padding:4px 6px;gap:3px;min-height:0;justify-content:center}
+ #game .turn{font-size:clamp(15px,4.6dvh,24px);line-height:1.15;flex:none;margin-bottom:.15em}
+ #game .fight .bossnote{display:none}
+ #game .board,#game .boss .fight .board{width:min(100%,calc(100dvh - 4.3em - 18px));font-size:clamp(10px,2.8dvh,14px);flex:none}
+ #game .fight .hint{font-size:.76em;min-height:0;line-height:1.3;max-height:2.6em;overflow:hidden}
+ #game .hint button{min-height:26px;font-size:.95em}
+ #game .sq small{font-size:9px}
+ /* route, shop and formation */
+ #game .setup{justify-content:flex-start;gap:4px;overflow-y:auto;overscroll-behavior:contain}
+ #game .stage{font-size:.82em;flex:none}
+ #game .setup .hint{font-size:.74em;min-height:0;flex:none}
+ #game .setup .board,#game .setup:has(.market) .board{width:min(100%,calc(46dvh + 74px));font-size:11px;flex:none}
+ #game .route,#game .market{width:min(100%,600px);flex:none}
+ #game .bossbar,#game .nextbar,#game .done{padding:.15em .4em;font-size:.82em}
+ #game .choices>.choice{margin-top:.3em;padding:.3em .25em}
+ #game .choice h3{font-size:.95em}#game .choice p{font-size:.76em;margin:.2em 0}
+ #game .choice .mini,#game .mystery{height:32px;margin:.15em auto}
+ #game .choice button{min-height:32px;font-size:.85em}
+ #game .stakes{margin:.1em 0 .2em;font-size:.78em}
+ #game .boss-preview{padding:.4em}
+ #game .market{padding:.3em}
+ #game .market .offer{padding:.15em 0}
+ #game .market .offer button:first-child{gap:.1em;padding:0}
+ #game .market .offer button:first-child>.man,#game .market .offer .token{width:clamp(24px,8dvh,40px)}
+ #game .market .offer button:first-child>span{font-size:.72em;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #game .market .offer .price{font-size:.78em;right:4%;bottom:30%}
+ #game .market .offer .lock{position:absolute;right:1px;top:1px;width:auto;min-height:20px;padding:0 .3em;font-size:.72em}
+ #game .market .offer button.green{min-height:26px;font-size:.76em;padding:.1em}
+ #game .market .bottom{margin-top:.3em;gap:.3em;grid-template-columns:15% 1fr 15%}
+ #game .market .bottom>button{font-size:.8em}
+ #game .shop-tab{font-size:.75em}
+ #game .trio{margin-top:.2em}#game .trio .offer button.green{min-height:26px}
+ /* dialogs and home */
+ #modal{max-height:94dvh;overflow:auto}
+ .home{padding:max(10px,env(safe-area-inset-top)) 7vw 10px;min-height:100dvh}
+ .home .intro h1{font-size:clamp(40px,15dvh,96px)}
+ .home .menu{margin:.6em 0;gap:.45em}.home .menu>button{min-height:42px;font-size:1.05em}
+ .home .back{top:max(8px,env(safe-area-inset-top));padding:.3em .6em;font-size:.85em}
+}
+
+/* Turned page: a phone held upright shows the landscape layout rotated a quarter turn.
+   passant-screen.mjs answers the size queries for the turned page and maps vh/vw onto it. */
+html.pz-rotated{--pz-vh:1dvw;--pz-vw:1dvh;overflow:hidden}
+html.pz-rotated body{overflow:hidden;position:fixed;inset:0}
+html.pz-rotated #game{position:fixed;top:0;left:0;width:100dvh;height:100dvw;overflow:auto;transform-origin:top left;transform:translateX(100dvw) rotate(90deg)}
+html.pz-rotated dialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;max-width:min(94dvh,640px);max-height:92dvw;overflow:auto;translate:-50% -50%;rotate:90deg}
+html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(90deg);max-width:80dvh}

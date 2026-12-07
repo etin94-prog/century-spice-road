@@ -115,27 +115,27 @@ dialog::backdrop{background:#09051dd9}
 input{width:100%;background:#171326;border:1px solid #847098;border-radius:6px;padding:12px;margin:18px 0 0}
 output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#171326;border:2px solid var(--gold);padding:10px 20px;border-radius:8px;z-index:5;pointer-events:none;width:max-content;max-width:90vw}
 @keyframes reel{0%{transform:translateY(-140%);filter:blur(3px)}65%{transform:translateY(18%)}100%{transform:none}}
-@media(prefers-reduced-motion:no-preference){.rolling .cell>*{animation:reel .27s calc(var(--col)*.085s) both}.rolling .blank:before{animation:reel .27s calc(var(--col)*.085s) both}}
+@media(prefers-reduced-motion:no-preference){.rolling .cell>*{animation:reel calc(.27s * var(--game-speed, 1)) calc(var(--col)*.085s * var(--game-speed, 1)) both}.rolling .blank:before{animation:reel calc(.27s * var(--game-speed, 1)) calc(var(--col)*.085s * var(--game-speed, 1)) both}}
 @media(max-width:1050px){
  main{padding-inline:12px}.game{gap:12px;grid-template-columns:170px minmax(320px,1fr) 245px}.panel{padding:10px}.choice{gap:5px}.cabinet{padding-inline:9px}
 }
 @media(max-width:800px){
- .game{display:flex;flex-direction:column;gap:10px;margin:0 auto;max-width:620px}.game>*{width:100%}
- header{padding:10px 0}.tools{gap:3px}header button,header a{padding:7px 9px;font-size:13px}
- .ledger{grid-template-columns:1fr 1.25fr .9fr;gap:5px;padding:7px}
- .floor{grid-column:1/-1;font-size:14px}.cash,.due,.left{padding:5px}.cash strong,.left strong,.due strong{font-size:21px}
- .due .row{padding:0;justify-content:center;font-size:13px}.due>span{font-size:12px}.meter{height:5px;margin:2px}
- .ledgerButtons{grid-column:1/-1;display:flex;gap:4px}.ledgerButtons button{flex:1;font-size:13px;padding:4px;min-height:40px}
- .tokens{display:none}.rack{margin-top:10px;padding:2px 6px}.rack small{font-size:12px}.rack .flat{min-height:36px;font-size:13px;padding:3px}
- .grid{gap:2px;padding:4px}.cell{height:clamp(47px,14vw,78px)}.cell .sprite{width:min(74%,60px)}.cell:has(b) .sprite{width:min(58%,48px)}
- .marquee{margin:6px 0;font-size:14px}.payout{margin:5px 0 3px}.payout strong{font-size:21px}.payout button{min-height:32px}
- .action{gap:8px}.action h2{font-size:18px}.ready small,.hint,.pickhead small{display:none}.ready p{margin:3px 0;font-size:13px}.spin{min-height:50px;font-size:21px}
- .choices{gap:6px}.choice{padding:7px 9px;gap:10px}.choice .grade{display:inline;margin-right:6px}.desc{font-size:13px}.action>.sprite{width:44px}
- .picktools{order:-1}.pickhead{order:-2}
- body.home{background:linear-gradient(0deg,#120928 10%,#16093299 43%,transparent 67%),url(landlord-cover.webp) 69% top/auto 70svh no-repeat,#120928}
- .title{align-items:end;justify-content:center;padding:30svh 0 0;min-height:calc(100svh - 95px)}.titleBox{width:min(100%,450px)}.title h2{margin:8px 0 13px}.menu{gap:10px}.menu button:not(.flat){min-height:50px;font-size:18px}
+ :where(html:not(.land)) .game{display:flex;flex-direction:column;gap:10px;margin:0 auto;max-width:620px}:where(html:not(.land)) .game>*{width:100%}
+ :where(html:not(.land)) header{padding:10px 0}:where(html:not(.land)) .tools{gap:3px}:where(html:not(.land)) header button,:where(html:not(.land)) header a{padding:7px 9px;font-size:13px}
+ :where(html:not(.land)) .ledger{grid-template-columns:1fr 1.25fr .9fr;gap:5px;padding:7px}
+ :where(html:not(.land)) .floor{grid-column:1/-1;font-size:14px}:where(html:not(.land)) .cash,:where(html:not(.land)) .due,:where(html:not(.land)) .left{padding:5px}:where(html:not(.land)) .cash strong,:where(html:not(.land)) .left strong,:where(html:not(.land)) .due strong{font-size:21px}
+ :where(html:not(.land)) .due .row{padding:0;justify-content:center;font-size:13px}:where(html:not(.land)) .due>span{font-size:12px}:where(html:not(.land)) .meter{height:5px;margin:2px}
+ :where(html:not(.land)) .ledgerButtons{grid-column:1/-1;display:flex;gap:4px}:where(html:not(.land)) .ledgerButtons button{flex:1;font-size:13px;padding:4px;min-height:40px}
+ :where(html:not(.land)) .tokens{display:none}:where(html:not(.land)) .rack{margin-top:10px;padding:2px 6px}:where(html:not(.land)) .rack small{font-size:12px}:where(html:not(.land)) .rack .flat{min-height:36px;font-size:13px;padding:3px}
+ :where(html:not(.land)) .grid{gap:2px;padding:4px}:where(html:not(.land)) .cell{height:clamp(47px,14vw,78px)}:where(html:not(.land)) .cell .sprite{width:min(74%,60px)}:where(html:not(.land)) .cell:has(b) .sprite{width:min(58%,48px)}
+ :where(html:not(.land)) .marquee{margin:6px 0;font-size:14px}:where(html:not(.land)) .payout{margin:5px 0 3px}:where(html:not(.land)) .payout strong{font-size:21px}:where(html:not(.land)) .payout button{min-height:32px}
+ :where(html:not(.land)) .action{gap:8px}:where(html:not(.land)) .action h2{font-size:18px}:where(html:not(.land)) .ready small,:where(html:not(.land)) .hint,:where(html:not(.land)) .pickhead small{display:none}:where(html:not(.land)) .ready p{margin:3px 0;font-size:13px}:where(html:not(.land)) .spin{min-height:50px;font-size:21px}
+ :where(html:not(.land)) .choices{gap:6px}:where(html:not(.land)) .choice{padding:7px 9px;gap:10px}:where(html:not(.land)) .choice .grade{display:inline;margin-right:6px}:where(html:not(.land)) .desc{font-size:13px}:where(html:not(.land)) .action>.sprite{width:44px}
+ :where(html:not(.land)) .picktools{order:-1}:where(html:not(.land)) .pickhead{order:-2}
+ :where(html:not(.land)) body.home{background:linear-gradient(0deg,#120928 10%,#16093299 43%,transparent 67%),url(landlord-cover.webp) 69% top/auto 70svh no-repeat,#120928}
+ :where(html:not(.land)) .title{align-items:end;justify-content:center;padding:30svh 0 0;min-height:calc(100svh - 95px)}:where(html:not(.land)) .titleBox{width:min(100%,450px)}:where(html:not(.land)) .title h2{margin:8px 0 13px}:where(html:not(.land)) .menu{gap:10px}:where(html:not(.land)) .menu button:not(.flat){min-height:50px;font-size:18px}
 }
-@media(max-width:420px){.titleBox svg{height:64px}.titleBox svg+svg{height:73px}.cell b{font-size:12px;bottom:0}.rack small{max-width:68%}.content{padding:13px}.tools button,header a{padding:5px}.marquee{letter-spacing:.03em}}
+@media(max-width:420px){:where(html:not(.land)) .titleBox svg{height:64px}:where(html:not(.land)) .titleBox svg+svg{height:73px}:where(html:not(.land)) .cell b{font-size:12px;bottom:0}:where(html:not(.land)) .rack small{max-width:68%}:where(html:not(.land)) .content{padding:13px}:where(html:not(.land)) .tools button,:where(html:not(.land)) header a{padding:5px}:where(html:not(.land)) .marquee{letter-spacing:.03em}}
 @media(max-height:540px) and (min-width:640px){.title{padding:0}.titleBox svg,.titleBox svg+svg{height:55px}.title h2{margin:3px}.menu{gap:6px}.menu button:not(.flat){min-height:42px}.game{margin-top:0}.cell{height:55px}.cell .sprite,.cell:has(b) .sprite{width:34px}}
 .reel>span{position:absolute;inset:0;display:flex;align-items:center;flex-direction:column}
 .reel>span>.sprite,.reel>span>i{position:static;flex:0 0 auto;width:min(64%,7.5vh);aspect-ratio:1;margin:auto;display:block}
@@ -143,17 +143,17 @@ output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%
 @keyframes roll{0%{transform:translateY(0);filter:blur(2px)}85%{transform:translateY(-84%)}100%{transform:translateY(-83.333%);filter:none}}
 @keyframes payout{0%{opacity:0;transform:translateY(10px) scale(.8)}60%{transform:translateY(-4px) scale(1.2)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:no-preference){
- .rolling .reel>span{animation:roll calc(.35s + var(--col)*.1s) cubic-bezier(.28,.1,.2,1) both}
- .settled .cell b{animation:payout .28s calc(var(--col)*.045s) both}
+ .rolling .reel>span{animation:roll calc((.35s + var(--col)*.1s) * var(--game-speed, 1)) cubic-bezier(.28,.1,.2,1) both}
+ .settled .cell b{animation:payout calc(.28s * var(--game-speed, 1)) calc(var(--col)*.045s * var(--game-speed, 1)) both}
 }
 @media(max-width:800px){
- .machine{display:contents}.cabinet,.rack{width:100%}.rack{order:5;margin:0}
- .action{gap:6px}.action:has(.choices) .pickhead{display:none}
- .picktools{order:1}.events{order:2}.choice .sprite{width:38px}.choice em .sprite{width:16px}
- .choice{padding:5px 8px}.choice .desc{margin-top:1px}
- .marquee{color:#fff4bd;text-shadow:1px 2px #511739}
+ :where(html:not(.land)) .machine{display:contents}:where(html:not(.land)) .cabinet,:where(html:not(.land)) .rack{width:100%}:where(html:not(.land)) .rack{order:5;margin:0}
+ :where(html:not(.land)) .action{gap:6px}:where(html:not(.land)) .action:has(.choices) .pickhead{display:none}
+ :where(html:not(.land)) .picktools{order:1}:where(html:not(.land)) .events{order:2}:where(html:not(.land)) .choice .sprite{width:38px}:where(html:not(.land)) .choice em .sprite{width:16px}
+ :where(html:not(.land)) .choice{padding:5px 8px}:where(html:not(.land)) .choice .desc{margin-top:1px}
+ :where(html:not(.land)) .marquee{color:#fff4bd;text-shadow:1px 2px #511739}
 }
 @media(max-width:800px) and (max-height:710px){
- .ready p,.ready h2{display:none}.ready{display:none}.cell{height:46px}
- .cell .sprite,.reel>span>.sprite{width:35px}.cell:has(b) .sprite{width:31px}
+ :where(html:not(.land)) .ready p,:where(html:not(.land)) .ready h2{display:none}:where(html:not(.land)) .ready{display:none}:where(html:not(.land)) .cell{height:46px}
+ :where(html:not(.land)) .cell .sprite,:where(html:not(.land)) .reel>span>.sprite{width:35px}:where(html:not(.land)) .cell:has(b) .sprite{width:31px}
 }

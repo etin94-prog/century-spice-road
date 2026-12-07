@@ -103,3 +103,12 @@ test('fifth starvation flies and ninth also tips the scale',()=>{
   assert.equal(B.has(b.foe[0],'fly'),n>=5);assert.equal(b.scale,n>=9?-1:0)
  }
 })
+test('a giant strikes submerged cards too, and those blows reach the scale',()=>{
+ const g=board(),b=g.b
+ b.foe[0]=unit('limoncello');b.foe[0].p=7
+ b.me[0]=unit('aqua');b.me[1]=unit('rabbit');b.me[2]=unit('aqua')
+ b.stage='attack';b.sideTurn='foe';b.lane=0
+ for(let n=0;n<8&&b.sideTurn==='foe'&&b.stage==='attack';n++)B.tick(g)
+ assert.equal(b.me[1],null)
+ assert.ok(b.scale<=-14||b.result==='loss')
+})

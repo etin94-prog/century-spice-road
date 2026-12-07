@@ -10,11 +10,13 @@ const cardMotion=(()=>{
   }
   const center=box=>[box.left+box.width/2,box.top+box.height/2];
   const ease='cubic-bezier(.18,.72,.28,1)';
+  // The shared game speed (game-speed.js) stretches every motion; delays passed in are already real ms.
+  const k=()=>typeof GameSpeed!=='undefined'?GameSpeed.factor:1;
 
   function deal(nodes,{from,delay=0,gain=.85,sound=true}={}){
     const cards=[...nodes].filter(node=>node.getClientRects().length);
     const origin=from?.getBoundingClientRect();
-    const quiet=reduce(),step=cards.length>10?26:50,duration=250,wide=rotated();
+    const quiet=reduce(),step=(cards.length>10?26:50)*k(),duration=250*k(),wide=rotated();
     for(const [i,node] of cards.entries()){
       const start=quiet?0:delay+i*step;
       if(sound&&i<10)cue('deal',{delay:(quiet?i*35:start+duration*.72)/1000,gain:gain*Math.pow(.96,i)});
@@ -33,7 +35,7 @@ const cardMotion=(()=>{
   }
 
   function shuffle(anchor,delay=0){
-    const quiet=reduce();
+    const quiet=reduce(),length=360*k();
     cue('riffle',{delay:quiet?0:delay/1000,gain:.88});
     if(quiet||!Element.prototype.animate)return 0;
     if(!anchor?.getClientRects().length)return shuffleStack(delay);
@@ -43,13 +45,13 @@ const cardMotion=(()=>{
       {transform:'translateX(-12px) rotate(-9deg)',offset:.28},
       {transform:'translateX(10px) rotate(7deg)',offset:.62},
       {transform:'translateX(0) rotate(0)'},
-    ],{duration:360,delay,easing:ease});
+    ],{duration:length,delay,easing:ease});
     for(const card of cards)card.animate([
       {translate:'0 0',rotate:'0deg'},
       {translate:'20px -9px',rotate:'12deg',offset:.42},
       {translate:'0 0',rotate:'0deg'},
-    ],{duration:360,delay,easing:ease});
-    return 360;
+    ],{duration:length,delay,easing:ease});
+    return length;
   }
 
   function shuffleStack(delay){
@@ -65,7 +67,7 @@ const cardMotion=(()=>{
       stack.append(back);
     }
     (document.fullscreenElement||document.body).append(stack);
-    const duration=360;
+    const duration=360*k();
     [...stack.children].forEach((back,i)=>back.animate([
       {opacity:0,transform:'translateX(0) rotate(0)'},
       {opacity:1,transform:'translateX('+((i-1)*22)+'px) rotate('+((i-1)*17)+'deg)',offset:.37},
@@ -87,7 +89,7 @@ const cardMotion=(()=>{
     if(!cards.length||reduce())return 0;
     const destination=(target&&!target.hidden?target:fallback)?.getBoundingClientRect();
     if(!destination?.width)return 0;
-    const [x,y]=center(destination),wide=rotated();
+    const [x,y]=center(destination),wide=rotated(),f=k();
     cue('slide',{gain:.68,count:2});
     cards.forEach(({copy,box,width,height},i)=>{
       const [sx,sy]=center(box);
@@ -100,14 +102,14 @@ const cardMotion=(()=>{
         {transform:'translate(0,0) scale(1)',opacity:1},
         {transform:'translate('+(x-sx)+'px,'+(y-sy)+'px) scale(.45)',opacity:.85,offset:.85},
         {transform:'translate('+(x-sx)+'px,'+(y-sy)+'px) scale(.42)',opacity:0},
-      ],{duration:270,delay:i*19,fill:'backwards',easing:ease});
+      ],{duration:270*f,delay:i*19*f,fill:'backwards',easing:ease});
       flight.finished.then(()=>copy.remove(),()=>copy.remove());
     });
-    return 270+(cards.length-1)*19;
+    return (270+(cards.length-1)*19)*f;
   }
   function reveal(node){
     if(!reduce())node?.animate?.([{scale:'.05 1',filter:'brightness(.65)'},{scale:'1 1',filter:'brightness(1)'}],
-      {duration:190,easing:ease});
+      {duration:190*k(),easing:ease});
   }
 
   return {deal,shuffle,capture,collect,reveal};

@@ -4,6 +4,10 @@
 // wallets/<token>, where the token is derived from ID + password on the device,
 // so the same ID restores the balance on another phone. The password itself is
 // never stored or sent.
+// The token alone does not open the account: each Firebase session (one per
+// browser) needs walletAccess/<token>/<uid>, granted only after a password check
+// written to walletTry/<name hash>. The rules allow one check per name every
+// 2 seconds, or every minute after 10 failures, so guessing a password online is slow.
 // Ordinary play uploads only what was won or lost since the device last agreed
 // with the server (chips - base). An explicit reset sets a new server baseline. A phone left open with an old number
 // therefore cannot wipe out what another phone won. Each upload carries an id
@@ -88,7 +92,7 @@ const Wallet=(()=>{
       if(!response.ok)throw Error(response.status===401||response.status===403?'permission-denied':'server-unavailable');
       return response.json();
     };
-    service={recordRequest,get:path=>d.get(d.ref(database,path)),update:values=>d.update(d.ref(database),values),transact:(path,change)=>d.runTransaction(d.ref(database,path),change),now:d.serverTimestamp};
+    service={recordRequest,uid:()=>a.currentUser?.uid||'',offset:()=>new Promise(done=>{setTimeout(()=>done(0),2000);d.onValue(d.ref(database,'.info/serverTimeOffset'),v=>done(v.val()||0),{onlyOnce:true});}),get:path=>d.get(d.ref(database,path)),update:values=>d.update(d.ref(database),values),transact:(path,change)=>d.runTransaction(d.ref(database,path),change),now:d.serverTimestamp};
     return service;
   }
   const hex=buffer=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('');
@@ -98,6 +102,44 @@ const Wallet=(()=>{
     return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:bytes('worldwide-wallet:'+name.toLowerCase()),iterations:150000},material,256));
   }
   const nameKey=async name=>hex(await crypto.subtle.digest('SHA-256',bytes('worldwide-name:'+name.toLowerCase())));
+  // Ask the server to let this Firebase session use the account. A session that was
+  // let in before is remembered by the server; otherwise one password check is spent.
+  let granted='',oldRules=false;
+  const denied=error=>/PERMISSION_DENIED|permission/i.test(error?.message||'');
+  const pause=ms=>new Promise(done=>setTimeout(done,ms));
+  async function grant(s,token,name){
+    const uid=s.uid();
+    if(!uid)throw Error('auth-unavailable');
+    if(granted===token+':'+uid)return;
+    const access='walletAccess/'+token+'/'+uid;
+    // The rules always let a session read its own access entry. A refusal means the
+    // server still runs the older rules, which need no access entry.
+    let known;
+    try{known=(await s.get(access)).exists();}
+    catch(error){if(denied(error)){granted=token+':'+uid;oldRules=true;return;}throw error;}
+    if(known){granted=token+':'+uid;return;}
+    const key=await nameKey(name),attempt='walletTry/'+key;
+    for(let round=0;round<3;round++){
+      const [at,n,offset]=await Promise.all([s.get(attempt+'/at'),s.get(attempt+'/n'),s.offset()]);
+      const last=at.val(),count=Number.isInteger(n.val())?n.val():0;
+      const wait=last?last+(count>=10?60000:2000)-(Date.now()+offset):0;
+      if(wait>4000)throw Error('로그인 시도가 너무 잦습니다. '+Math.ceil(wait/1000)+'초 뒤에 다시 시도하세요.');
+      if(wait>0)await pause(wait+150);
+      const fresh=!last||Date.now()+offset>=last+3600000;
+      try{await s.update({[attempt]:{uid,token,at:s.now(),n:fresh?1:count+1}});}
+      catch(error){
+        if(!denied(error))throw error;
+        // Another tab of this browser may have just been let in.
+        if((await s.get(access)).exists()){granted=token+':'+uid;return;}
+        continue;
+      }
+      try{await s.update({['wallets/'+token+'/key']:key,[access]:key,[attempt]:null});}
+      catch(error){if(denied(error))throw Error('wrong-password');throw error;}
+      granted=token+':'+uid;
+      return;
+    }
+    throw Error('로그인 시도가 너무 잦습니다. 잠시 뒤에 다시 시도하세요.');
+  }
   function check(name,password){
     if(!/^[0-9A-Za-z가-힣_]{2,12}$/.test(name))throw Error('아이디는 한글·영문·숫자 2~12자입니다.');
     if(password.length<6||password.length>64)throw Error('비밀번호는 6자 이상입니다.');
@@ -113,6 +155,8 @@ const Wallet=(()=>{
     if(!token)return;
     try{
       const s=await db(),path='wallets/'+token;
+      await grant(s,token,state.name);
+      const key=await nameKey(state.name);
       let local=state.chips,server;
       if(dirty()){
         // Upload only under an id that is in storage: a reload must find the same id,
@@ -127,7 +171,7 @@ const Wallet=(()=>{
           const ops=wallet&&wallet.op&&typeof wallet.op==='object'?wallet.op:{};
           // A phone that last played before a reset cannot add its old balance delta to the reset wallet.
           if(ops[device]===p.id||(wallet&&epochOf(wallet)!==epoch))return;
-          return {name:wallet?wallet.name:state.name,chips:clamp((wallet?wallet.chips:p.base)+p.chips-p.base),at:s.now(),op:{...ops,[device]:p.id}};
+          return {name:wallet?wallet.name:state.name,...(oldRules?{}:{key:wallet?.key||key}),chips:clamp((wallet?wallet.chips:p.base)+p.chips-p.base),at:s.now(),op:{...ops,[device]:p.id}};
         });
         server=done.snapshot.val();
       }else{
@@ -158,10 +202,13 @@ const Wallet=(()=>{
   async function settleMove(s){
     read();
     if(state.token||!state.moving)return;
-    const token=state.moving,snap=await s.get('wallets/'+token);
+    const token=state.moving;
+    let snap;
+    try{snap=await s.get('wallets/'+token);}
+    catch(error){if(!denied(error))throw error;snap=null;}
     read();
     if(state.token||state.moving!==token)return;
-    const wallet=snap.exists()?snap.val():null;
+    const wallet=snap?.exists()?snap.val():null;
     if(wallet&&Number.isInteger(wallet.chips))Object.assign(state,{name:wallet.name,token,chips:wallet.chips,base:wallet.chips,guest:START,pending:null,moving:'',epoch:epochOf(wallet)});
     else state.moving='';
     store();emit();
@@ -173,7 +220,8 @@ const Wallet=(()=>{
   async function register(name,password){
     check(name,password);
     if(!writable())throw Error('이 브라우저는 저장이 막혀 있어 아이디를 쓸 수 없습니다.');
-    const s=await db(),token=await derive(name,password),taken='walletNames/'+await nameKey(name);
+    const s=await db(),token=await derive(name,password),key=await nameKey(name),taken='walletNames/'+key,uid=s.uid();
+    if(!uid)throw Error('서버에 연결하지 못했습니다.');
     await settleMove(s);
     if(state.token)throw Error('이미 로그인되어 있습니다.');
     if((await s.get(taken)).exists())throw Error('이미 있는 아이디입니다. 로그인하세요.');
@@ -185,8 +233,21 @@ const Wallet=(()=>{
     state.moving=token;store();
     // The ID and its wallet are written together, so a dropped connection cannot
     // leave an ID that nobody can use.
-    try{await s.update({[taken]:true,['wallets/'+token]:{name,chips,at:s.now()}});}
-    catch(error){if(!(await s.get('wallets/'+token)).exists()){read();state.moving='';store();throw error;}}
+    try{
+      try{await s.update({[taken]:true,['wallets/'+token]:{name,key,chips,at:s.now()},['walletAccess/'+token+'/'+uid]:key});}
+      catch(error){
+        // The older rules know neither the access entry nor the name hash.
+        if(!denied(error)||(await s.get(taken).then(v=>v.exists(),()=>true)))throw error;
+        await s.update({[taken]:true,['wallets/'+token]:{name,chips,at:s.now()}});
+        oldRules=true;
+      }
+    }
+    catch(error){
+      let made=false;
+      try{made=(await s.get('wallets/'+token)).exists();}catch{}
+      if(!made){read();state.moving='';store();throw error;}
+    }
+    granted=token+':'+uid;
     // The guest chips moved into the account; logging out later starts a fresh guest.
     read();
     // Another tab logged in meanwhile: keep that login; the guest chips are spent.
@@ -199,11 +260,12 @@ const Wallet=(()=>{
     if(!writable())throw Error('이 브라우저는 저장이 막혀 있어 아이디를 쓸 수 없습니다.');
     const s=await db();
     await settleMove(s);
-    const token=await derive(name,password),snap=await s.get('wallets/'+token);
-    if(!snap.exists()){
-      const known=(await s.get('walletNames/'+await nameKey(name))).exists();
-      throw Error(known?'비밀번호가 다릅니다.':'없는 아이디입니다. 새 아이디로 만들어 주세요.');
-    }
+    const token=await derive(name,password);
+    if(!(await s.get('walletNames/'+await nameKey(name))).exists())throw Error('없는 아이디입니다. 새 아이디로 만들어 주세요.');
+    try{await grant(s,token,name);}
+    catch(error){if(error.message==='wrong-password')throw Error('비밀번호가 다릅니다.');throw error;}
+    const snap=await s.get('wallets/'+token);
+    if(!snap.exists())throw Error('비밀번호가 다릅니다.');
     read();
     const saved=snap.val(),chips=Number.isInteger(saved.chips)?saved.chips:state.chips;
     const guest=state.token?state.guest:state.moving===token?START:state.chips;
@@ -225,13 +287,15 @@ const Wallet=(()=>{
       const {token,device}=state;
       if(!token)throw Error('아이디로 로그인한 뒤 칩을 초기화할 수 있습니다.');
       const s=await db(),path='wallets/'+token;
+      await grant(s,token,state.name);
+      const key=await nameKey(state.name);
       const existing=await s.get(path);
       if(!existing.exists())throw Error('서버에 계정이 없습니다. 다시 로그인해 주세요.');
       const epoch=opId();
       const done=await s.transact(path,wallet=>{
         // The transaction may initially run before Firebase fills its local cache.
         const current=wallet??existing.val();
-        return {name:current.name,chips:REFILL,at:s.now(),op:{...current.op,[RESET_EPOCH]:epoch,[device]:epoch}};
+        return {name:current.name,...(oldRules?{}:{key:current.key||key}),chips:REFILL,at:s.now(),op:{...current.op,[RESET_EPOCH]:epoch,[device]:epoch}};
       });
       const current=done.snapshot.val();
       if(!done.committed||current?.chips!==REFILL||epochOf(current)!==epoch)
@@ -256,6 +320,7 @@ const Wallet=(()=>{
   async function loadRecord(name){
     read();if(!state.token)return null;
     const token=state.token,path='accountData/'+token+'/'+recordName(name),s=await db();
+    await grant(s,token,state.name);
     if(['inscryption-v2','sync-board-inscryption','balatro-v2','sync-bt-balatro','landlord-v2','sync-landlord-run','dng-v2','sync-dng-run','passant-v2','sync-passant-v1','gambonanza-v1','sync-gambonanza-v1'].includes(name)){
       let entry;
       try{entry=await s.recordRequest(path);}
@@ -275,14 +340,16 @@ const Wallet=(()=>{
   // Every record of the ID at once, in one read: {record: value}.
   async function loadRecords(){
     read();if(!state.token)return null;
-    const s=await db(),snap=await s.get('accountData/'+state.token),all=snap.exists()?snap.val():{},out={};
+    const s=await db();await grant(s,state.token,state.name);
+    const snap=await s.get('accountData/'+state.token),all=snap.exists()?snap.val():{},out={};
     for(const [name,entry] of Object.entries(all||{})){try{out[name]=JSON.parse(entry.data);}catch{/* A damaged record is skipped. */}}
     return out;
   }
   async function saveRecord(name,value,owner){
     read();if(!state.token||(owner&&owner!==state.name))return false;
-    const token=state.token,s=await db();
+    const token=state.token,owned=state.name,s=await db();
     if(state.token!==token)return false;
+    await grant(s,token,owned);
     await s.update({['accountData/'+token+'/'+recordName(name)]:{data:JSON.stringify(value),at:s.now()}});
     return true;
   }
@@ -293,6 +360,7 @@ const Wallet=(()=>{
     if(!state.token||state.name!==owner)throw Error('로그인 계정이 변경되었습니다.');
     const token=state.token,path='accountData/'+token+'/'+recordName(name);
     const s=await db(),data=JSON.stringify(value);
+    await grant(s,token,owner);
     if(data.length>200000)throw Error('기록이 서버 저장 한도를 넘었습니다.');
     const initial=(await s.get(path)).val();
     read();
@@ -381,7 +449,7 @@ const Wallet=(()=>{
     q('walletSwitch').textContent=make?'이미 아이디가 있어요 · 로그인':'처음 오셨나요? 새 아이디 만들기';
     if(dialog.open)q('walletName').focus();
   }
-  function open(mode){build();setMode(state.name?'':mode);paint();if(!dialog.open)dialog.showModal();}
+  function open(mode){build();setMode(state.name?'':mode);paint();dispatchEvent(new CustomEvent('walletopen',{detail:dialog}));if(!dialog.open)dialog.showModal();}
 
   read();
   if(!state.device&&globalThis.crypto?.getRandomValues){

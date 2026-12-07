@@ -1,10 +1,10 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
-import * as P from './balatro-progress.mjs?v=b15'
-import * as D from './balatro-data.mjs?v=b15'
-import * as E from './balatro-engine.mjs?v=parity-orbit'
-import * as S from './balatro-score.mjs?v=parity-phase'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
+import * as P from './balatro-progress.mjs?v=p3-1'
+import * as D from './balatro-data.mjs?v=p3-1'
+import * as E from './balatro-engine.mjs?v=p3-1'
+import * as S from './balatro-score.mjs?v=p3-1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=bgm-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -76,8 +76,10 @@ function desc(a){
    if(scale)d+=' · 현재 ×'+fmt(1+scale*a.n)
   }
  }
- return [d,D.enhancements[a.e],D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
+ return [d,D.enhancements[a.e],a.ed==='negative'&&a.t!=='joker'?'네거티브 · 소모품 슬롯 +1':D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
 }
+// Edition name on the card face, so Negative and the rest are visible without opening the card
+const editionBadge=a=>a.ed?'<u class="edition-badge '+a.ed+'" title="'+D.editions[a.ed].split(' · ')[0]+'">'+{foil:'포일',holo:'홀로',poly:'폴리',negative:'네거'}[a.ed]+'</u>':''
 function marks(a){
  const marks=[a.eternal&&['∞','영구'],a.rental&&['$','임대'],a.expired?['×','소멸']:a.life&&[a.life,'남은 라운드'],a.pinned&&['◆','고정']].filter(Boolean)
  return marks.length?'<span class="marks">'+marks.map(([icon,l])=>'<u title="'+l+'">'+icon+'</u>').join('')+'</span>':''
@@ -88,13 +90,13 @@ function art(a){
  if(t==='card')return card(a)
  if(t==='tarot'||t==='spectral'){
   const n=keys(catalogs[t]).indexOf(k)+(t==='spectral'?22:0)
-  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b></span>'
+  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
  }
  if(t==='joker'){
   const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
   const atlas=(file,n)=>'background-image:var(--'+file+');background-size:800% 800%;background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*100/7+'%'
   const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
-  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small></span>'
+  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
  }
  if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small>'+D.hands[k][0]+'</small></span>'
  if(t==='voucher'){
@@ -106,7 +108,7 @@ function art(a){
   return '<span class="card special wrapper grade'+a.big+'" style="--h:'+hue+'"><small>'+['기본','점보','메가'][a.big]+'</small><i>'+icon+'</i><b>'+D.packs[k]+' 팩</b></span>'
  }
  const i=keys(catalogs[t]).indexOf(String(k)),symbol=({planet:'◉',tarot:'☀☽♛✶✹♜♡✥⚖✧◈♧♆✦☯♄♖★☾☼◎♢'[i],spectral:'✧',voucher:'✪',pack:['♛','☀','◉','♠','✧'][i],tag:'✦',boss:'♦'})[t]
- return '<span class="card special '+t+'" style="--h:'+((i*49+(t==='spectral'?186:29))%360)+'"><small>'+types[t]+'</small><i>'+symbol+'</i><b>'+label(a)+'</b></span>'
+ return '<span class="card special '+t+'" style="--h:'+((i*49+(t==='spectral'?186:29))%360)+'"><small>'+types[t]+'</small><i>'+symbol+'</i><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
 }
 function tile(a,g,i,caption=''){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
@@ -182,7 +184,7 @@ function milestones(){
  [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level"><b>'+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
-const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')
+const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')+(s.boss==='mouth'&&s.phase==='play'&&s.seen.length?' · '+D.hands[s.seen[0]][0]:'')
 function blinds(){
  return '<h2>블라인드 선택</h2><div class="blinds">'+[0,1,2].map(b=>{
   const k=s.tags[b],now=b===s.blind,past=b<s.blind
@@ -276,7 +278,7 @@ function coaching(){
  btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
 }
 function tray(){
- return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
@@ -304,13 +306,13 @@ function pack(){
 }
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  const oldPage=app.querySelector('.coach')?.dataset.page
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
- document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
+ document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')
  background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
@@ -396,9 +398,27 @@ function catalog(){
 }
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
 const speed=()=>opt.speed??(opt.fast?4:1)
+// Fullscreen and landscape lock need a tap each time the page opens. iPhone Safari
+// supports neither, so the landscape choice falls back to a rotate prompt.
+const fullscreenTarget=document.documentElement
+const fullscreenSupported=()=>!!(fullscreenTarget.requestFullscreen||fullscreenTarget.webkitRequestFullscreen)
+const fullscreenOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+async function enterFullscreen(){
+ if(fullscreenOn()||!fullscreenSupported())return fullscreenOn()
+ try{await (fullscreenTarget.requestFullscreen?fullscreenTarget.requestFullscreen({navigationUI:'hide'}):fullscreenTarget.webkitRequestFullscreen());return true}catch{return false}
+}
+function exitFullscreen(){if(fullscreenOn())(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}
+async function lockLandscape(){
+ const full=await enterFullscreen()
+ try{await screen.orientation.lock('landscape');return true}catch{return full?'full':false}
+}
+function screenButtons(){
+ return btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),'wide '+(fullscreenOn()?'green':''),false,'aria-pressed="'+fullscreenOn()+'"')+
+  btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
+}
 function options(){
  show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
- (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
+ screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
  (storage.backup?btn('backup','이전 기록 복구'):'')+
@@ -433,7 +453,8 @@ function update(){
  }
  if(progress.notices.length){
   const messages=progress.notices.splice(0)
-  stats.recent=[...messages,...(stats.recent||[])].slice(0,12)
+  stats.recent=[...messages,...(stats.recent||[])].slice(0,30)
+  if(s)(s.gains??=[]).push(...messages)
   toast(messages.slice(0,3).join(' · ')+(messages.length>3?' 외 '+(messages.length-3)+'개':''))
  }
  if(s.notice){toast(s.notice);s.notice=''}
@@ -610,6 +631,18 @@ function action(command,localOnly=false){
  if(a==='backup')return show('backup','이전 기록 복구','<p>이 브라우저에 최근 기록을 최대 5개 보관합니다. 복구하면 현재 기록도 여기에 남고 선택한 판이 계정에 동기화됩니다.</p>'+storage.backups.map((entry,index)=>describe(entry)+btn(index?'restore '+esc(entry.rev):'restore','이 기록으로 교체','orange wide')).join(''))
  if(a==='restore')return storage.restore(k)
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
+ if(a==='fullscreen'){
+  if(fullscreenOn()){if(opt.landscape){opt.landscape=false;save();render()}exitFullscreen()}
+  else if(!fullscreenSupported())toast('이 브라우저는 전체 화면을 지원하지 않습니다. 홈 화면에 추가하거나 가로로 돌리면 화면이 넓어집니다.')
+  else enterFullscreen().then(ok=>{if(!ok)toast('전체 화면을 켜지 못했습니다.');options()})
+  return options()
+ }
+ if(a==='landscape'){
+  opt.landscape=!opt.landscape;save();render()
+  if(opt.landscape)lockLandscape().then(r=>{if(r!==true&&matchMedia('(orientation:portrait)').matches)toast('이 기기는 화면 방향 고정을 지원하지 않습니다. 기기를 가로로 돌려 주세요.');options()})
+  else{try{screen.orientation.unlock()}catch{}exitFullscreen()}
+  return options()
+ }
  if(a==='info')return info(k)
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
@@ -660,10 +693,12 @@ function action(command,localOnly=false){
 }
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
+document.addEventListener('click',e=>{if(opt.landscape&&!fullscreenOn()&&!e.target.closest('[data-a="landscape"],[data-a="fullscreen"]'))lockLandscape()})
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(modal.open&&modal.dataset.panel==='options')options()})
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
- if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);save();return}
+ if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);audio(opt);save();return}
  if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
  if(id==='query'){query=value;filter()}

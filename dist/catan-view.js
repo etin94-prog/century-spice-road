@@ -230,5 +230,5 @@ function render(){
     bar.append(group);
   }
   board(interactive);
-  if(!over&&p.ai)timer=setTimeout(()=>act(Catan.ai(state)),480);
+  if(!over&&p.ai)timer=setTimeout(()=>act(Catan.ai(state)),GameSpeed.ms(480));
 }

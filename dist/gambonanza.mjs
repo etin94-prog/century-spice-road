@@ -5,14 +5,21 @@ import {unlocks,available,count} from './gambonanza-progress.mjs'
 import {figurine,relic,tokenArt,wallpaper} from './gambonanza-art.mjs'
 import {perform,score} from './gambonanza-performance.mjs'
 import {signatures} from './gambonanza-signatures.mjs'
-import {replay,spinReels,reveal,enter,purchaseOrigin} from './gambonanza-fx.mjs'
+import {replay,spinReels,reveal,enter,purchaseOrigin,toLocal,localRect} from './gambonanza-fx.mjs'
 
 const root=document.querySelector('#game'),dialog=document.querySelector('dialog'),notice=document.querySelector('output')
 
 document.body.style.setProperty('--motif',wallpaper())
 const account=connectGame(updateSave)
 const data={run:null,unlocked:0,best:0,clears:0,seen:[],progress:{counts:{},open:[]},sound:true,danger:false}
-Object.assign(data,R.migrate(structuredClone(account.data||{})))
+try{Object.assign(data,R.migrate(structuredClone(account.data||{})))}
+catch(error){
+ // A damaged run must not lock the player out: keep records and unlocks, drop only the run.
+ console.warn('Gambonanza save could not be read; the current run was set aside.',error)
+ const kept=structuredClone(account.data||{})
+ try{Object.assign(data,R.migrate({...kept,run:null}))}catch{Object.assign(data,{best:+kept.best||0,clears:+kept.clears||0,unlocked:+kept.unlocked||0})}
+ data.run=null
+}
 let enhanced=false
 let g=data.run,home=true,selected=null,level=data.unlocked,info='',audio,timer
 let idleTimer,idleTurn
@@ -20,6 +27,44 @@ const btn=(action,label,cls='',disabled=false,title='')=>'<button data-act="'+ac
 const pic=(t,enemy=false)=>figurine({t,s:enemy?-1:1})
 const amount=n=>'<b class="money">$'+n+'</b>'
 const back='<a class="button" href="index.html#roguelike">‹ 카드 로그라이크</a>'
+// Screen modes. Fullscreen uses the browser API where it exists (not on iPhone).
+// Landscape mode locks the orientation in fullscreen when the browser allows it;
+// otherwise, on a phone held upright, the CSS turns the whole frame (html.turned).
+const fullscreenOn=()=>document.fullscreenElement||document.webkitFullscreenElement
+const canFullscreen=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled)
+const upright=matchMedia('(orientation: portrait)')
+const screenIcons={
+ full:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 7.5v-5h5M12.5 2.5h5v5M17.5 12.5v5h-5M7.5 17.5h-5v-5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+ exit:'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 2.5v5h-5M17.5 7.5h-5v-5M12.5 17.5v-5h5M2.5 12.5h5v5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>',
+ turn:'<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="6" width="16" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 3.2a6 6 0 0 1 8 0M14 1.4v2.2h-2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'
+}
+function screenButtons(){
+ const full=fullscreenOn()
+ return '<span class="screens">'+(canFullscreen?btn('fullscreen',full?screenIcons.exit:screenIcons.full,'screenButton',false,full?'전체화면 끝내기':'전체화면'):'')+
+  btn('landscape',screenIcons.turn,'screenButton screenTurn'+(data.landscape?' active':''),false,data.landscape?'가로 모드 끄기':'가로 모드')+'</span>'
+}
+function applyScreen(){
+ const turned=!!data.landscape&&upright.matches
+ if(turned===document.documentElement.classList.contains('turned'))return
+ document.documentElement.classList.toggle('turned',turned)
+ // The tip was placed for the previous frame.
+ const tip=document.querySelector('.itemTip');if(tip)tip.hidden=true
+}
+async function lockOrientation(){
+ if(!fullscreenOn())return
+ try{if(data.landscape)await screen.orientation.lock('landscape');else screen.orientation.unlock()}catch{}
+}
+async function toggleFullscreen(){
+ try{
+  if(fullscreenOn())await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+  else{const el=document.documentElement;await (el.requestFullscreen||el.webkitRequestFullscreen).call(el,{navigationUI:'hide'});await lockOrientation()}
+ }catch{}
+}
+function paintScreenButtons(){
+ for(const el of document.querySelectorAll('.screens'))el.outerHTML=screenButtons()
+}
+upright.addEventListener('change',applyScreen)
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,paintScreenButtons)
 const close=()=>btn('close','닫기')
 const title=s=>'<h2>'+s+'</h2>'
 const tokenNames={slot:'체스 슬롯',pin:'타일 파친코',capsule:'갬빗 캡슐'}
@@ -103,7 +148,7 @@ root.addEventListener('pointerdown',e=>{
  pawn.setPointerCapture(e.pointerId)
  let hold
  pawn.onpointermove=ev=>{
-  const dx=ev.clientX-e.clientX,dy=ev.clientY-e.clientY
+  const from=toLocal(e.clientX,e.clientY),to=toLocal(ev.clientX,ev.clientY),dx=to.x-from.x,dy=to.y-from.y
   pawn.style.transform='translate('+dx+'px,'+dy+'px)'
   if(Math.hypot(dx,dy)>22)hold??=setTimeout(()=>unlockSecret('idol'),2200)
   else{clearTimeout(hold);hold=null}
@@ -111,7 +156,7 @@ root.addEventListener('pointerdown',e=>{
  pawn.onlostpointercapture=()=>{clearTimeout(hold);pawn.style.transform='';pawn.onpointermove=null}
 })
 function homeScreen(){
- return '<div class="top">'+back+btn('guide','게임 방법')+'</div>'+
+ return '<div class="top">'+back+'<div>'+screenButtons()+btn('guide','게임 방법')+'</div></div>'+
  '<section class="marquee"><h1 aria-label="Gambonanza">'+[...'GAMBONANZA'].map((c,i)=>'<span style="--tilt:'+((i-4.5)*2.5)+'deg;--size:'+(1+Math.abs(i-4.5)*.075)+'">'+c+'</span>').join('')+'</h1>'+
  btn('pawn',pic('P',true),'pawnSecret',false,'폰')+
  '<div class="playMenu">'+(g?btn('resume','이어하기 '+tag(rank()+' · '+phaseNames[g.phase]),'primary wide'):'')+
@@ -340,7 +385,7 @@ function pending(){
    dialog.querySelector('p').textContent='구슬이 내려오는 중…'
   }
   const path=a.path.map((x,y)=>({left:(2+x*96)+'%',top:(6+88*y/Math.max(1,a.path.length-1))+'%',easing:'ease-in'}))
-  const bounce=ball.animate(path,{duration:reduced()?0:1050,fill:'forwards'})
+  const bounce=ball.animate(path,{duration:reduced()?0:slow(1050),fill:'forwards'})
   bounce.finished.then(()=>{
    if(!ball.isConnected||g.pending!==a)return
    landing.disabled=false;exit?.classList.add('winner')
@@ -350,6 +395,7 @@ function pending(){
   },()=>{})
  }
 }
+const slow=ms=>globalThis.GameSpeed?GameSpeed.ms(ms):ms
 const reduced=()=>data.quietMotion||matchMedia('(prefers-reduced-motion: reduce)').matches
 function summary(){
  if(g.phase==='lost')return title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
@@ -368,12 +414,13 @@ function trackIdle(){
 }
 function render(){
  trackIdle()
+ applyScreen()
  document.body.classList.toggle('quietMotion',!!data.quietMotion)
  document.body.dataset.scene=home||!g?'home':g.phase
  document.body.dataset.stage=home||!g?'':R.stage(g)
  document.body.classList.toggle('bossFight',!!(!home&&g&&R.boss(g)&&['setup','battle'].includes(g.phase)))
  if(home||!g){root.innerHTML=homeScreen();return}
- const top='<header class="top">'+btn('home','‹ 감보난자')+'<div class="round">'+tag(levels[g.level]+(g.enhanced?' · 강화 AI':'')+' · 스테이지')+'<b>'+rank()+'</b></div><div>'+amount(g.cash)+btn('info','런 정보')+'</div></header>'
+ const top='<header class="top">'+btn('home','‹ 감보난자')+'<div class="round">'+tag(levels[g.level]+(g.enhanced?' · 강화 AI':'')+' · 스테이지')+'<b>'+rank()+'</b></div><div>'+screenButtons()+amount(g.cash)+btn('info','런 정보')+'</div></header>'
  if(g.phase==='wheel'){
   root.innerHTML=top+'<section class="panel center">'+title('기물 휠')+'<div class="reels">'+[...Array(g.level>=2?2:3)].map((_,i)=>!i&&g.level?btn('cycle',pic(g.wheelPiece)+tag('눌러서 변경')):rolling()).join('')+'</div><p>첫 진형에 사용할 기물을 뽑으세요.</p>'+btn('spin','정지','primary')+'</section>';return
  }
@@ -414,14 +461,16 @@ function showTip(target){
  const heading=document.createElement('b');heading.textContent=host.dataset.heading
  const detail=document.createElement('span');detail.textContent=host.dataset.detail
  tooltip.append(heading,detail);tooltip.hidden=false
- const r=host.getBoundingClientRect(),w=tooltip.offsetWidth,h=tooltip.offsetHeight
- tooltip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.x+(r.width-w)/2))+'px'
- tooltip.style.top=(r.top>h+14?r.top-h-9:Math.min(innerHeight-h-8,r.bottom+8))+'px'
+ const r=localRect(host),w=tooltip.offsetWidth,h=tooltip.offsetHeight,W=document.body.clientWidth,H=document.body.clientHeight
+ tooltip.style.left=Math.max(8,Math.min(W-w-8,r.x+(r.width-w)/2))+'px'
+ tooltip.style.top=(r.top>h+14?r.top-h-9:Math.min(H-h-8,r.bottom+8))+'px'
 }
 document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')showTip(e.target)})
 document.addEventListener('focusin',e=>showTip(e.target))
 document.addEventListener('pointerout',e=>{if(!e.relatedTarget||!e.relatedTarget.closest?.('.tipTarget'))tooltip.hidden=true})
 window.addEventListener('scroll',()=>tooltip.hidden=true,true)
+// A touch outside the previewed item closes its tip and cancels the pending purchase.
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&!e.target.closest?.('.tipTarget')){tooltip.hidden=true;previewBuy=null}},true)
 let previewBuy=null,drag=null,suppressClick=false,playing=null
 root.addEventListener('pointerdown',e=>{
  if(e.button!==0||playing||home||g.pending)return
@@ -442,7 +491,8 @@ document.addEventListener('pointermove',e=>{
   for(const i of R.targets(g,g.units.find(p=>p.id===drag.id)))root.querySelector('[data-act="cell:'+i+'"]')?.classList.add('dragTarget')
  }
  if(!drag.ghost)return
- drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px'
+ const at=toLocal(e.clientX,e.clientY)
+ drag.ghost.style.left=at.x+'px';drag.ghost.style.top=at.y+'px'
 })
 function endDrag(e){
  if(!drag||drag.pointer!==e.pointerId)return
@@ -459,6 +509,14 @@ function endDrag(e){
 document.addEventListener('pointerup',endDrag)
 document.addEventListener('pointercancel',endDrag)
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){tooltip.hidden=true;if(playing){e.preventDefault();playing.abort()}}})
+// Background tabs throttle timers, so a replay would still be running on return.
+// The result is already saved; finish it at once and drop any half-made drag.
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ playing?.abort()
+ if(drag?.ghost){drag.ghost.remove();drag.el.classList.remove('dragOrigin');root.querySelectorAll('.dragTarget').forEach(el=>el.classList.remove('dragTarget'))}
+ drag=null
+})
 function rolling(){
  return '<strong class="rolling">'+[...'PNBRQK'].map(t=>pic(t)).join('')+'</strong>'
 }
@@ -498,12 +556,12 @@ async function present(a,events,old,spin){
  for(const e of acquired){
   const card=root.querySelector('[data-act="card:'+e.id+'"]')
   if(!card||dialog.open||account.conflict)continue
-  const r=card.getBoundingClientRect()
+  const r=localRect(card)
   if(!r.height)continue
   const to={x:r.left+r.width/2,y:r.top+r.height/2,size:Math.min(52,r.height)}
   const layer=document.createElement('div');layer.className='fxLayer';document.body.append(layer)
   perform(layer,to,to,e.id,{audio:audioContext(),quietMotion:reduced()})
-  setTimeout(()=>layer.remove(),900)
+  setTimeout(()=>layer.remove(),slow(900))
  }
 }
 document.addEventListener('click',e=>{
@@ -521,6 +579,8 @@ document.addEventListener('click',e=>{
  if(a==='pageBook'){pageBook(n);return}
  if(a==='listen'){listen(v);return}
  if(a==='sampleSound'){audition?.abort();data.sound=!data.sound;button.textContent=data.sound?'소리 켬':'소리 끔';save();return}
+ if(a==='fullscreen'){toggleFullscreen();return}
+ if(a==='landscape'){data.landscape=!data.landscape;save();applyScreen();lockOrientation();paintScreenButtons();return}
  sound(['buy','upgrade','shop','spin','promote'].includes(a)?740:360)
  if(a==='local'||a==='remote'){account.resolve(a==='local');return}
  if(a==='restore'){if(confirm('현재 런과 백업을 교체할까요?'))account.restore(v);return}
@@ -529,7 +589,9 @@ document.addEventListener('click',e=>{
  if(a==='bossBook'||a==='bossPage'){bossBook(v);return}
  if(a==='settings'||a==='setting'){
   if(v){data[v]=!data[v];save();discover('witch');document.body.classList.toggle('quietMotion',!!data.quietMotion)}
-  modal(title('설정')+secretButton('witch',found.witch)+btn('setting:sound',data.sound?'소리 켬':'소리 끔')+btn('setting:danger',data.danger?'위협 표시 켬':'위협 표시 끔')+btn('setting:quietMotion',data.quietMotion?'연출 생략 중':'연출 재생 중')+close());return
+  if(v==='landscape'){applyScreen();lockOrientation();paintScreenButtons()}
+  modal(title('설정')+secretButton('witch',found.witch)+btn('setting:sound',data.sound?'소리 켬':'소리 끔')+btn('setting:danger',data.danger?'위협 표시 켬':'위협 표시 끔')+btn('setting:quietMotion',data.quietMotion?'연출 생략 중':'연출 재생 중')+btn('setting:landscape',data.landscape?'세로 화면에서도 가로 모드':'화면 방향 그대로')+close())
+  globalThis.GameSpeed?.mount(dialog,{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다.',before:dialog.querySelector('[data-act="close"]')});return
  }
  if(a==='credits'){modal(title('제작 정보')+'<p>Gambonanza의 공개 규칙을 재현한 독립판입니다.</p>'+btn('thanks','원작 감사 명단 단서')+close());return}
  if(a==='thanks'){modal(title('Special Thanks')+btn('secret:lavender','Bastinus Rex')+close());return}
@@ -553,7 +615,7 @@ document.addEventListener('click',e=>{
  const spin=a==='spin'||a==='token'&&v==='spin'
  const apply=()=>{
   if(a==='drop'){
-   const box=dialog.querySelector('.pegboard').getBoundingClientRect(),ball=dialog.querySelector('.pegboard i').getBoundingClientRect()
+   const box=localRect(dialog.querySelector('.pegboard')),ball=localRect(dialog.querySelector('.pegboard i'))
    R.token(g,Math.max(0,Math.min(1,(ball.left+ball.width/2-box.left)/box.width)))
   }
   if(!spin)dialog.close()

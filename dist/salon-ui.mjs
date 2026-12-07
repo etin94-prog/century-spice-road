@@ -714,7 +714,7 @@ function render() {
           !s.done
         )
           play(v.moves[action.i]);
-      }, Math.max(480, (motionTime || 0) + 90));
+      }, Math.max(480 * (globalThis.GameSpeed?.factor ?? 1), (motionTime || 0) + 90));
     return;
   }
   for (const k of multi ? [selectedGroup] : names) {

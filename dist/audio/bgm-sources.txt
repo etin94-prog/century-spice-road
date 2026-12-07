@@ -28,3 +28,10 @@ guild · 스플렌더 보드게임 브금 / Splendor Board Game Music
 04  2425.81–2562.70
 
 게임용 파일은 32 kHz 스테레오 MP3(56 kb/s)입니다. 곡마다 음량을 맞추고 시작과 끝에 짧은 페이드를 적용했습니다.
+
+balatro · 발라트로 분위기를 참고해 새로 작곡·합성한 곡 (numpy/scipy 합성, 원곡의 소리·멜로디 사용 안 함)
+01  Ante Up — 메인 메뉴, 스몰·빅 블라인드
+02  Velvet Shop — 상점
+03  Tarot Haze — 카드 팩 열기
+04  Boss Blind — 보스 블라인드
+발라트로 파일은 44.1 kHz 스테레오 MP3(96 kb/s)이며 반복 재생됩니다.
