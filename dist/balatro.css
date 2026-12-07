@@ -384,3 +384,13 @@ dialog[data-panel="info"] .row:first-of-type>button{flex:1 1 0;min-width:0;paddi
 .title .fan .joker small{display:none}
 .hint.list{text-align:left;line-height:1.6}.hint.list b{color:#ffd77a;margin-right:.4em}
 dialog[data-panel="info"] .row:first-of-type>button{font-size:clamp(12px,3.6vw,15px)}
+.hint.list{display:grid;grid-template-columns:max-content 1fr;gap:3px 10px;align-items:baseline;text-align:left;line-height:1.45;padding:8px 10px;background:#0003;border-radius:8px;margin:6px 0}.hint.list b{margin:0;white-space:nowrap}
+.receipt p:has(>.hint){flex-wrap:wrap;row-gap:2px}.receipt p>.hint{flex:1 0 100%;text-align:left;opacity:.85;font-size:12px}
+label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:4px 14px 4px 8px;border-radius:10px;cursor:pointer}label:has(>#guide):hover{background:#ffffff10}
+#guide{width:24px;height:24px;flex:none;margin:0}
+@media(max-width:760px) and (orientation:portrait){
+ .table .play{justify-content:flex-end;gap:10px}
+ .play>.stage{flex:1 1 auto}
+}
+@media(max-width:760px) and (orientation:portrait){.play>.stage .strip{--cw:min(18vw,13vh)}}
+@media(max-width:380px){dialog select{font-size:13px;padding-inline:10px 6px}}
