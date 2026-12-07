@@ -1,54 +1,77 @@
-// Speed at one device, both people swiping at once: 2P's card lands while 1P's finger is still on
-// its own card; the repaint must not drop 1P's swipe, so both cards reach the middle.
+// The cards must fit different piles so 2P's move cannot invalidate 1P's ongoing swipe.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const base = process.env.GAME_URL || "http://127.0.0.1:8088/";
-(async () => {
-  const b = await chromium.launch(process.env.CI ? {} : { channel: process.env.QA_CHANNEL || "msedge" });
-  const ctx = await b.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
-  await ctx.addInitScript(() => localStorage.setItem("lesson-seen", "1"));
-  const p = await ctx.newPage(), errors = [];
-  p.on("pageerror", (e) => errors.push(e.message));
-  const cdp = await ctx.newCDPSession(p);
-  const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) });
-  let tried = 0, both = 0;
-  for (let round = 0; round < 20 && both < 3; round++) {
-    await p.goto(base + "world-table.html?game=26");
-    await p.evaluate(() => { localStorage.setItem("ww-opt-duo:26", "true"); localStorage.removeItem("ww-save-v1:26"); });
-    await p.reload();
-    await p.waitForSelector('.speed-hand[data-seat="1"] .piece');
-    await p.waitForTimeout(500);
-    // A playable card in each hand, onto different piles so neither blocks the other.
-    const plan = await p.evaluate(() => {
-      const rank = (c) => c % 13;
-      const tops = [...document.querySelectorAll(".speed-pile .piece")].map((e) => Number(e.dataset.card ?? -1));
-      const live = (s) => [...document.querySelectorAll('.speed-hand[data-seat="' + s + '"] .piece:not(.unplayable)')]
-        .filter((e) => e.dataset.card !== undefined && !e.disabled);
-      const box = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-      return { one: live(0).map(box), two: live(1).map(box), tops };
+
+async function check(browser, center, cards, expectedNotes) {
+  const ctx = await browser.newContext({
+    viewport: { width: 360, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await ctx.addInitScript(({ center, cards }) => {
+      localStorage.setItem("lesson-seen", "1");
+      localStorage.setItem("ww-opt-duo:26", "true");
+      localStorage.setItem("ww-save-v1:26", JSON.stringify({
+        v: 1, level: "normal", t: Date.now(), duo: true, turn: 0,
+        state: {
+          cards: [], stocks: [[20], [26]], h: [[cards[0], 15], [cards[1], 29]],
+          center, by: [-1, -1], best: 0, picker: 0,
+        },
+      }));
+    }, { center, cards });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, points) => cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map(([x, y, id]) => ({ x, y, id })),
     });
-    if (!plan.one.length || !plan.two.length) continue;
-    tried++;
-    const before = await p.evaluate(() => [...document.querySelectorAll(".speed-pile .last-note")].map((e) => e.textContent).join("|"));
-    const [ax, ay] = plan.one[0], [bx, by] = plan.two[0];
+    await page.goto(base + "world-table.html?game=26");
+    const handCard = (seat, card) => page.locator(
+      '.speed-hand[data-seat="' + seat + '"] button.movable[data-card="' + card + '"]'
+    );
+    const location = async target => {
+      await target.waitFor();
+      const rect = await target.boundingBox();
+      return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+    };
+    const [ax, ay] = await location(handCard(0, cards[0]));
+    const [bx, by] = await location(handCard(1, cards[1]));
     await touch("touchStart", [[ax, ay, 1], [bx, by, 2]]);
-    for (let k = 1; k <= 5; k++) await touch("touchMove", [[ax, ay - 3 * k, 1], [bx, by + 12 * k, 2]]);
-    // 2P lets go first: its card is played and the table repaints under 1P's finger.
-    // (CDP lifts the points a touchEnd lists; finger 1 stays down)
+    for (let k = 1; k <= 5; k++) {
+      await touch("touchMove", [[ax, ay - 3 * k, 1], [bx, by + 12 * k, 2]]);
+    }
+    // Lift 2P while 1P's finger is still down. Verify the repaint happened before releasing 1P.
     await touch("touchEnd", [[bx, by + 60, 2]]);
-    await p.waitForTimeout(150);
-    if (process.env.DEBUG) console.log("  after 2P:", await p.evaluate(() => document.querySelector("#status").textContent + " | " + [...document.querySelectorAll(".speed-pile .last-note")].map((e) => e.textContent).join("|")), plan.two[0], plan.one[0]);
+    const notes = page.locator(".speed-pile .last-note");
+    await notes.filter({ hasText: "2P가 냄" }).waitFor();
+    assert.equal(await notes.filter({ hasText: "1P가 냄" }).count(), 0);
     for (let k = 6; k <= 9; k++) await touch("touchMove", [[ax, ay - 8 * k, 1]]);
     await touch("touchEnd", [[ax, ay - 72, 1]]);
-    await p.waitForTimeout(300);
-    const notes = await p.evaluate(() => [...document.querySelectorAll(".speed-pile .last-note")].map((e) => e.textContent));
-    const hands = await p.evaluate(() => document.querySelector("#status").textContent);
-    console.log("round", round, before, "→", notes.join("|"), "·", hands);
-    if (notes.some((n) => /1P/.test(n)) && notes.some((n) => /2P/.test(n))) both++;
+    await notes.filter({ hasText: "1P가 냄" }).waitFor();
+    assert.deepEqual(await notes.allTextContents(), expectedNotes);
+    assert.deepEqual(errors, []);
+  } finally {
+    await ctx.close();
   }
-  assert(tried >= 3, "found playable cards in both hands");
-  assert(both >= 2, "both swipes landed in " + both + " of " + tried);
-  assert.deepEqual(errors, []);
-  await b.close();
-  console.log("speed: two fingers at once, both cards played (" + both + "/" + tried + ")");
-})().catch((e) => { console.error(e); process.exit(1); });
+}
+
+(async () => {
+  const browser = await chromium.launch(process.env.CI ? {} : {
+    channel: process.env.QA_CHANNEL || "msedge",
+  });
+  try {
+    await check(browser, [4, 9], [3, 8], ["1P가 냄", "2P가 냄"]);
+    await check(browser, [9, 4], [3, 8], ["2P가 냄", "1P가 냄"]);
+    console.log("speed: both simultaneous swipes landed on either pile layout");
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
