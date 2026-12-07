@@ -4,7 +4,7 @@ import * as P from './balatro-progress.mjs?v=p3-1'
 import * as D from './balatro-data.mjs?v=p3-1'
 import * as E from './balatro-engine.mjs?v=p3-1'
 import * as S from './balatro-score.mjs?v=p3-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=replay-1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=bgm-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -306,13 +306,13 @@ function pack(){
 }
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  const oldPage=app.querySelector('.coach')?.dataset.page
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
- document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(home?'menu':'game')
+ document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')
  background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
@@ -398,9 +398,27 @@ function catalog(){
 }
 function filter(){for(const el of document.querySelectorAll('.catalog>div'))el.hidden=!el.textContent.includes(query)}
 const speed=()=>opt.speed??(opt.fast?4:1)
+// Fullscreen and landscape lock need a tap each time the page opens. iPhone Safari
+// supports neither, so the landscape choice falls back to a rotate prompt.
+const fullscreenTarget=document.documentElement
+const fullscreenSupported=()=>!!(fullscreenTarget.requestFullscreen||fullscreenTarget.webkitRequestFullscreen)
+const fullscreenOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+async function enterFullscreen(){
+ if(fullscreenOn()||!fullscreenSupported())return fullscreenOn()
+ try{await (fullscreenTarget.requestFullscreen?fullscreenTarget.requestFullscreen({navigationUI:'hide'}):fullscreenTarget.webkitRequestFullscreen());return true}catch{return false}
+}
+function exitFullscreen(){if(fullscreenOn())(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}
+async function lockLandscape(){
+ const full=await enterFullscreen()
+ try{await screen.orientation.lock('landscape');return true}catch{return full?'full':false}
+}
+function screenButtons(){
+ return btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),'wide '+(fullscreenOn()?'green':''),false,'aria-pressed="'+fullscreenOn()+'"')+
+  btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
+}
 function options(){
  show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
- (!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
+ screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
  (storage.backup?btn('backup','이전 기록 복구'):'')+
@@ -435,7 +453,8 @@ function update(){
  }
  if(progress.notices.length){
   const messages=progress.notices.splice(0)
-  stats.recent=[...messages,...(stats.recent||[])].slice(0,12)
+  stats.recent=[...messages,...(stats.recent||[])].slice(0,30)
+  if(s)(s.gains??=[]).push(...messages)
   toast(messages.slice(0,3).join(' · ')+(messages.length>3?' 외 '+(messages.length-3)+'개':''))
  }
  if(s.notice){toast(s.notice);s.notice=''}
@@ -612,6 +631,18 @@ function action(command,localOnly=false){
  if(a==='backup')return show('backup','이전 기록 복구','<p>이 브라우저에 최근 기록을 최대 5개 보관합니다. 복구하면 현재 기록도 여기에 남고 선택한 판이 계정에 동기화됩니다.</p>'+storage.backups.map((entry,index)=>describe(entry)+btn(index?'restore '+esc(entry.rev):'restore','이 기록으로 교체','orange wide')).join(''))
  if(a==='restore')return storage.restore(k)
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
+ if(a==='fullscreen'){
+  if(fullscreenOn()){if(opt.landscape){opt.landscape=false;save();render()}exitFullscreen()}
+  else if(!fullscreenSupported())toast('이 브라우저는 전체 화면을 지원하지 않습니다. 홈 화면에 추가하거나 가로로 돌리면 화면이 넓어집니다.')
+  else enterFullscreen().then(ok=>{if(!ok)toast('전체 화면을 켜지 못했습니다.');options()})
+  return options()
+ }
+ if(a==='landscape'){
+  opt.landscape=!opt.landscape;save();render()
+  if(opt.landscape)lockLandscape().then(r=>{if(r!==true&&matchMedia('(orientation:portrait)').matches)toast('이 기기는 화면 방향 고정을 지원하지 않습니다. 기기를 가로로 돌려 주세요.');options()})
+  else{try{screen.orientation.unlock()}catch{}exitFullscreen()}
+  return options()
+ }
  if(a==='info')return info(k)
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
@@ -662,10 +693,12 @@ function action(command,localOnly=false){
 }
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
+document.addEventListener('click',e=>{if(opt.landscape&&!fullscreenOn()&&!e.target.closest('[data-a="landscape"],[data-a="fullscreen"]'))lockLandscape()})
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(modal.open&&modal.dataset.panel==='options')options()})
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
- if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);save();return}
+ if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);audio(opt);save();return}
  if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
  if(id==='query'){query=value;filter()}

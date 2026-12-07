@@ -832,6 +832,8 @@ function settle(g){
  pay(g,prize+captures+interest+golden)
  if(g.game===(g.level===5?30:25))g.medalCards=[...g.cards]
  for(const id of [...g.cards])if(++g.age[id]>=5&&g.level>=4)drop(g,id)
+ // The battle is over: its collapsed squares are gone before pieces return, so no piece ends on a hole.
+ g.holes=[];g.warning=[];g.delayedFalls=[];g.crumbling=false
  // Surviving pieces return to their formation slots before the next shop.
  const formation=new Map((g.checkpoint?.units||[]).map(p=>[p.id,p.pos]))
  for(const p of own(g))p.pos=formation.get(p.id)??null

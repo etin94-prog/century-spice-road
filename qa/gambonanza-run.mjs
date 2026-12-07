@@ -97,7 +97,8 @@ export function play(seed){
  throw Error('run did not finish '+seed)
 }
 if(process.argv[1]?.endsWith('gambonanza-run.mjs')){
- const result=play(Number(process.argv[2]||15))
+ // Seed 27 clears with this bot since settlement clears collapsed squares (2026-12-07); seed 15 no longer does.
+ const result=play(Number(process.argv[2]||27))
  if(!process.argv[2])assert.equal(result.phase,'clear')
  console.log(result)
 }

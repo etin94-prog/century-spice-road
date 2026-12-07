@@ -201,7 +201,7 @@ const PitCatalog=(()=>{
   piece6:["튜바 모자",3,"세븐 티켓 확률 +20%p",6,0,"희귀"]
  }
  const recipes=Object.fromEntries([["platinum","discA","discB","discC"],["amalgam","trainer","electric","seer"],["blackPep","chili","pepper"],["spaceCat","cat","fat","muscle"],["hole","abyss","barathrum","vorago"],["ra","bible","ankh"],["toy","food","train"],["ten","rotated","hamsa"],["trophy","runner","midas"],["desire","lover1","lover2"],["emperor","king","dealer","capital"],["express","steam","diesel"],["seal","dead","pentagram"],["poker","aceH","aceS","aceD","aceC"],["alien","meter","potato","capacitor","dynamo"],["vip","diary","member"],["trumpet","shoe","double","sacred"],["potion","scratch","pills"],["drive","cart","fake"],["hotel","deed","sardine"],["grade","collector","lotus"],["booster","jimbo","d20"],["sacrifice","corpse","cross"],["revive","corpse","ankh"],["sin","corpse","evil"],["rest","corpse","odd"],["apocalypse","sacrifice","revive","sin","rest"]].map(([k,...parts])=>[k,parts]))
- const traits={avid:['열망','무늬 배율 +2',2],amb:['야망','패턴 배율 +1',3],repeat:['강박','마지막 패턴 반복',3],florid:['호사','납부 티켓 +3',2],spec:['투기','이율 +3%p',2],bet:['승부사','납부 시 무료 재입고 +1',1],devious:['기만','특수 확률 +0.6%p',-1]}
+ const traits={avid:['열망','무늬 배율 +2',2],amb:['야망','패턴 배율 +1',3],repeat:['강박','마지막 패턴 반복',3],florid:['호사','납부 티켓 +3',1],spec:['투기','이율 +3%p',2],bet:['승부사','납부 시 무료 재입고 +1',1],devious:['기만','특수 확률 +0.6%p',-1]}
  const mods={gold:'황금',chain:'사슬',repeat:'반복',token:'토큰',ticket:'티켓',battery:'배터리',revenge:'복수',copy:'복사',rise:'상승',invest:'투자자'}
  return {items,recipes,traits,mods}
 })()

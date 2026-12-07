@@ -13,16 +13,34 @@ function mountSpeed(){
  speedBox??=GameSpeed.mount(document.createElement('div'),{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다. 전투 중 속도 버튼(×1·×3)과 함께 곱해집니다.'})
  slot.append(speedBox)
 }
-let g,story,modSave,mode='story',flags=[],title=true,panel='',selected=-1,sacs=[],tool=-1,notice='',timer,audio,quiet=false,fast=false,storageError=false
+let g,story,modSave,mode='story',flags=[],title=true,panel='',selected=-1,sacs=[],tool=-1,notice='',timer,audio,quiet=false,fast=false,landscape=false,storageError=false
 const storage=typeof Wallet==='undefined'?null:(await import('./ins-save.mjs')).openSave(refreshAccount)
 try{
  const data=storage?storage.data:JSON.parse(localStorage.getItem(key))||{}
  if(data.g?.version===1)g=data.g
- story=data.story;modSave=data.modSave;mode=g?.mod?'mod':'story';quiet=!!data.quiet;fast=!!data.fast
+ story=data.story;modSave=data.modSave;mode=g?.mod?'mod':'story';quiet=!!data.quiet;fast=!!data.fast;landscape=!!data.landscape
 }catch{storageError=true}
 function save(){
- const data={g,quiet,fast,story:mode==='mod'?story:undefined,modSave:mode==='story'?modSave:undefined}
+ const data={g,quiet,fast,landscape,story:mode==='mod'?story:undefined,modSave:mode==='story'?modSave:undefined}
  try{if(storage)storage.save(data);else localStorage.setItem(key,JSON.stringify(data))}catch{storageError=true}
+}
+// Wide screens (landscape tablets, desktops, phones turned sideways) get a three-column
+// battle that fits one screen: tools left, board and hand centre, commands right.
+const wideQuery=matchMedia('(orientation:landscape) and (min-width:640px) and (min-aspect-ratio:13/10)')
+const shortQuery=matchMedia('(max-height:560px)')
+// Fullscreen and orientation lock both need a tap each time the page opens. iPhone
+// Safari supports neither, so the landscape choice falls back to a rotate prompt.
+const root=document.documentElement
+const fullscreenSupported=()=>!!(root.requestFullscreen||root.webkitRequestFullscreen)
+const fullscreenOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+async function enterFullscreen(){
+ if(fullscreenOn()||!fullscreenSupported())return fullscreenOn()
+ try{await (root.requestFullscreen?root.requestFullscreen({navigationUI:'hide'}):root.webkitRequestFullscreen());return true}catch{return false}
+}
+function exitFullscreen(){if(fullscreenOn())(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch?.(()=>{})}
+async function lockLandscape(){
+ const full=await enterFullscreen()
+ try{await screen.orientation.lock('landscape');return true}catch{return full?'full':false}
 }
 function tone(f=180,d=.12,bell=false){
  if(quiet||!window.AudioContext)return
@@ -68,7 +86,7 @@ const foeName=()=>g.b.royal?'로열 도밍게즈':g.b.dummy?'연습 인형':g.b.
 function bar(){
  const home='<a href="index.html#roguelike">‹ 게임 목록</a>'
  $('bar').innerHTML=home+(title?'':btn('home','메뉴')+'<b>'+actName()+'</b>'+btn('deck','덱 '+g.deck.length)+(g.act===1&&g.screen==='map'?btn('cabin','오두막'):''))
-  +btn('catalog','도감')+btn('help','규칙서')+btn('sound',quiet?'소리 켜기':'소리 끄기')+(title?'':btn('speed',fast?'속도 ×3':'속도 ×1'))
+  +btn('display',fullscreenOn()?'화면 · 전체':'화면')+btn('catalog','도감')+btn('help','규칙서')+btn('sound',quiet?'소리 켜기':'소리 끄기')+(title?'':btn('speed',fast?'속도 ×3':'속도 ×1'))
 }
 function summary(entry){
  const d=entry.data,s=d.g?.mod?d.story:d.g,m=d.g?.mod?d.g:d.modSave
@@ -92,19 +110,20 @@ function cover(){
 const symbols={paint:'✎',tribe:'♧',prospect:'◆',pick:'♧',fight:'×',elite:'✶',fire:'♨',altar:'△',bag:'⊞',wood:'♜',shop:'◇',trade:'⇄',merge:'⊕',bone:'☠',trial:'?',boss:'♛',bless:'☆',cost:'◈'}
 let fullMap=false
 function trail(){
+ const R=wideQuery.matches&&shortQuery.matches?50:72
  const start=fullMap?0:Math.max(0,g.step-1),end=fullMap?g.rows.length:Math.min(g.rows.length,g.step+5)
  let paths='',nodes=''
  for(let r=start;r<end;r++){
-  const a=g.rows[r],next=g.rows[r+1],y=(end-1-r)*72+36
+  const a=g.rows[r],next=g.rows[r+1],y=(end-1-r)*R+R/2
   a.forEach((kind,i)=>{
    const x=(i+.5)*100/a.length,active=r===g.step&&G.accessible(g,i)
-   if(r+1<end)next.forEach((_,j)=>{if(G.connected(g,r,i,j))paths+='<line x1="'+x+'%" y1="'+y+'" x2="'+(j+.5)*100/next.length+'%" y2="'+(y-72)+'"/>'})
+   if(r+1<end)next.forEach((_,j)=>{if(G.connected(g,r,i,j))paths+='<line x1="'+x+'%" y1="'+y+'" x2="'+(j+.5)*100/next.length+'%" y2="'+(y-R)+'"/>'})
    const label=kind==='fight'&&g.challenges?.includes('totems')?'elite':kind
    nodes+='<div class="node" style="left:'+x+'%;top:'+y+'px">'+btn('visit '+i,'<strong>'+(g.path[r]===i?'✓':symbols[label])+'</strong>'+(kind==='boss'?bossName():events[label]),active?'current':'',!active)+'</div>'
   })
  }
- return head('숲의 지도　 /　 '+(g.step+1)+' of '+g.rows.length,zones[B.area(g)], '촛불 '+ '◆'.repeat(g.lives)+'　·　금니 '+g.money+'　·　길 끝에서 '+bossName()+' 대기')+
- row(btn('fullMap',fullMap?'주변만 보기':'전체 지도 보기'))+'<div class="map" style="height:'+(end-start)*72+'px"><svg width="100%" height="100%">'+paths+'</svg>'+nodes+'</div><p>빛나는 장소를 골라 위로 이동하세요.</p>'+row(btn('cabin','탁자에서 일어나기')+btn('deck','카드와 짐 살피기'))
+ return '<div class="trail"><div class="trail-head">'+head('숲의 지도　 /　 '+(g.step+1)+' of '+g.rows.length,zones[B.area(g)], '촛불 '+ '◆'.repeat(g.lives)+'　·　금니 '+g.money+'　·　길 끝에서 '+bossName()+' 대기')+
+ row(btn('fullMap',fullMap?'주변만 보기':'전체 지도 보기'))+'</div><div class="map" style="height:'+(end-start)*R+'px"><svg width="100%" height="100%">'+paths+'</svg>'+nodes+'</div><div class="trail-foot"><p>빛나는 장소를 골라 위로 이동하세요.</p>'+row(btn('cabin','탁자에서 일어나기')+btn('deck','카드와 짐 살피기'))+'</div></div>'
 }
 const boon=boons
 function event(){
@@ -194,7 +213,14 @@ function battle(){
  const draws=btn('draw deck','주 덱 '+b.deck.length,draw?'active':'',!draw||!b.deck.length)+(g.act===2?'':btn('draw side',side+' '+b.side,draw?'active':'',!draw||!b.side))
  const rule=b.when?btn('when','조건 다시 선택')+Object.entries(B.effects).map(([k,l])=>btn('effect '+k,B.triggers[b.when]+' → '+l)).join(''):Object.entries(B.triggers).map(([k,l])=>btn('when '+k,l)).join('')
  const act=B.choices(b).length?B.choices(b).map((s,i)=>btn('bossChoice '+i,s)).join(''):waiting?(waiting==='search'?primary('search','주 덱 펼치기'):'대상 선택'):b.result?primary('settle','계속'):b.trade?btn('stopTrade','교환 종료'):b.ruleChoice?rule:draw?draws:primary('bell','♢　종 울리기',!play)
- return '<section class="battle" style="--n:'+b.me.length+'"><div class="opponent">'+eyebrow(foeName()+(b.boss&&b.elite?' · '+b.tribe+' '+sig[g.enemySig][0]:'')+'　·　'+b.turn+'턴'+(b.boss?'　'+b.phase+'단계　'+'◆'.repeat(b.lives):''))+'</div><div class="arena"><aside>'+scale(b)+'<p>'+resources+'</p>'+btn('log','전투 기록')+'</aside><div class="board">'+lane('q')+lane('foe')+lane('me')+'</div><aside class="tools">'+eyebrow('소지품')+g.items.map((id,i)=>btn('item '+i,items[id],tool===i?'active':'',!play,itemHelp[id])).join('')+extra+(!draw?'<div class="stacks">'+draws+'</div>':'')+'</aside></div><div class="commands"><div>'+act+((selected>=0||tool!==-1)?btn('cancel','취소'):'')+'</div><span aria-live="polite">'+prompt()+'</span></div><div class="hand">'+b.hand.map((c,i)=>face(c,'hand '+i,selected===i?'selected':'')).join('')+'</div><div class="last">'+esc(b.log.at(-1))+'</div></section>'
+ const foeTag=eyebrow(foeName()+(b.boss&&b.elite?' · '+b.tribe+' '+sig[g.enemySig][0]:'')+'　·　'+b.turn+'턴'+(b.boss?'　'+b.phase+'단계　'+'◆'.repeat(b.lives):''))
+ const left='<aside>'+scale(b)+'<p>'+resources+'</p>'+btn('log','전투 기록')+'</aside>'
+ const board='<div class="board">'+lane('q')+lane('foe')+lane('me')+'</div>'
+ const tools='<aside class="tools">'+eyebrow('소지품')+g.items.map((id,i)=>btn('item '+i,items[id],tool===i?'active':'',!play,itemHelp[id])).join('')+extra+(!draw?'<div class="stacks">'+draws+'</div>':'')+'</aside>'
+ const commands='<div class="commands"><div>'+act+((selected>=0||tool!==-1)?btn('cancel','취소'):'')+'</div><span aria-live="polite">'+prompt()+'</span></div>'
+ const hand='<div class="hand">'+b.hand.map((c,i)=>face(c,'hand '+i,selected===i?'selected':'')).join('')+'</div>',last='<div class="last">'+esc(b.log.at(-1))+'</div>'
+ if(wideQuery.matches)return '<section class="battle wide" style="--n:'+b.me.length+'"><div class="side left"><div class="opponent">'+foeTag+'</div>'+left+'</div><div class="mid">'+board+hand+'</div><div class="side right">'+tools+commands+last+'</div></section>'
+ return '<section class="battle" style="--n:'+b.me.length+'"><div class="opponent">'+foeTag+'</div><div class="arena">'+left+board+tools+'</div>'+commands+hand+last+'</section>'
 }
 
 function drawer(id,label){
@@ -348,6 +374,9 @@ function popup(){
  case 'help':html=head('RULE BOOK','탁자 위의 규칙','왼쪽 숫자는 공격, 오른쪽은 체력입니다. 손패를 누르면 능력이 표시됩니다. 놓인 카드를 누르면 자세히 읽을 수 있습니다.')+
  '<ol><li>첫 턴에는 바로 놓습니다. 다음 턴부터 주 덱이나 보조 덱에서 한 장을 뽑습니다.</li><li>다람쥐를 골라 빈칸에 놓으세요. 피가 필요한 카드를 고르고 아군을 눌러 희생 표시를 한 뒤 빛나는 칸을 누르면 확정됩니다. 취소하면 희생하지 않습니다.</li><li>아군이 죽으면 뼈가 남습니다. 2막부터 전력은 매 턴 최대 6까지 한 칸씩 늘고 다시 찹니다. 목스는 같은 색 보석이 판에 있어야 합니다.</li><li>종을 울리면 내 왼쪽부터 공격하고 1막과 케이시에서는 상대 대기열이 빈 전열로 내려와 함께 반격합니다. 정면이 비면 저울에 직접 피해를 줍니다.</li><li>한쪽 공격이 끝날 때 차이가 5 이상이면 촛불이 꺼집니다. 초과 피해는 화폐가 됩니다. 보스전에서는 내 촛불이 하나만 남습니다.</li><li>지도에서 오두막을 조사하세요. 레쉬를 이긴 뒤에는 필름이 필요합니다. 죽음 카드와 퍼즐 진척은 다음 여정에 남습니다.</li></ol><h3>정수와 토템</h3><p>제단에서 원본 카드 한 장을 잃고 다른 카드에 인장을 옮깁니다. 이미 정수를 받은 카드는 다시 사용할 수 없습니다. 파란 표시는 이식된 정수, 보라 표시는 토템 효과입니다. 손패 크기나 개미 수로 정하는 공격력은 옮겨지지 않습니다.</p><h3>보석과 회로</h3><p>복합 목스는 두 색이 모두 필요합니다. 보석은 지불해도 남습니다. 보석 의존 카드만 마지막 보석을 잃을 때 사라집니다. 회로 두 개 사이의 칸에는 연결 효과가 적용됩니다. 직접 발동 능력은 전투 도구 옆에서 선택합니다. 저격 차례에는 상대 전열에서 공격마다 한 칸씩 고릅니다. 같은 곳을 다시 고를 수 있습니다.</p><h3>마지막 시련의 축복</h3>'+Object.entries(boon).filter(([k])=>k!=='scale').map(([,v])=>'<p>'+v+'</p>').join('')+'<h3>도구</h3>'+Object.keys(items).map(k=>'<p>'+items[k]+' · '+itemHelp[k]+(['skin','bleach','clock'].includes(k)?' (케이시 도전)':'')+'</p>').join('')+'<h3>인장</h3>'+Object.entries(sig).map(([k,[n,d]])=>'<p><b>'+n+'</b>　'+d+(k==='leap'?'　✎ 273':'')+'</p>').join('');break
  case 'deck':html=head('소지품','내 덱 · '+g.deck.length+'장',coin()+' '+g.money+'　'+g.items.map(x=>items[x]).join(' · '))+(g.totem?'<p>토템 · '+g.totem[0]+' '+sig[g.totem[1]][0]+'</p>':'')+(g.boons||[]).map(x=>boon[x]).join(' · ')+spread(g.deck,'inspectDeck');break
+ case 'display':html=head('SCREEN','화면','휴대폰은 가로로 돌리면 저울·판·명령이 한 화면에 들어갑니다. 전체 화면과 방향 고정은 페이지를 열 때마다 첫 터치에서 다시 적용됩니다.')+
+  row(btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),fullscreenOn()?'active':'')+btn('landscape','가로 모드 고정　'+(landscape?'켜짐':'꺼짐'),landscape?'active':''))+
+  (fullscreenSupported()?'':'<p>이 브라우저는 전체 화면을 지원하지 않습니다. 공유 메뉴에서 홈 화면에 추가하면 주소창 없이 열 수 있습니다.</p>');break
  case 'log':html=head('최근 60건','전투 기록')+g.b.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join('');break
  case 'cabin':html=room();break
  case 'recycle':html=head('봇 제작','분해할 봇 선택','선택한 봇은 제작 확정 시 새 봇으로 교체됩니다. 전력 비용을 높이면 설계 점수가 늘어납니다.')+spread(g.deck,'design');break
@@ -377,8 +406,9 @@ let detail,design
 function render(){
  clearTimeout(timer)
  const combat=!title&&g.screen==='battle'
- document.body.className=title?'title':('act'+g.act+(combat?' combat':''))
+ document.body.className=(title?'title':('act'+g.act+(combat?' combat':'')+(combat&&wideQuery.matches?' wide':'')))+(landscape?' want-landscape':'')
  bar()
+ root.style.setProperty('--bar',$('bar').offsetHeight+'px')
  table.innerHTML=title?cover():combat?battle():'<section class="sheet">'+(g.note?'<p class="note">'+esc(g.note)+'</p>':'')+screen()+'</section>'
  $('notice').textContent=storageError?'저장 공간을 사용할 수 없습니다.':notice
  popup()
@@ -448,6 +478,17 @@ document.addEventListener('click',e=>{
  case 'close':panel='';if(tool>=0&&g?.items[tool]==='glass')clear();break
  case 'sound':quiet=!quiet;if(g?.act===2&&X.state(g).done.lens){g.travel.done.audio=true;notice='단안경에 발굴 인장이 보인다.'}break
  case 'speed':fast=!fast;break
+ case 'display':panel=a;break
+ case 'fullscreen':
+  if(fullscreenOn()){if(landscape){landscape=false;try{screen.orientation.unlock()}catch{}}exitFullscreen()}
+  else if(!fullscreenSupported())notice='이 브라우저는 전체 화면을 지원하지 않습니다.'
+  else enterFullscreen().then(ok=>{if(!ok){notice='전체 화면을 켜지 못했습니다.';render()}})
+  break
+ case 'landscape':
+  landscape=!landscape;if(landscape)panel=''
+  if(landscape)lockLandscape().then(r=>{if(r!==true&&matchMedia('(orientation:portrait)').matches){notice='이 기기는 화면 방향 고정을 지원하지 않습니다. 기기를 가로로 돌려 주세요.';render()}})
+  else{try{screen.orientation.unlock()}catch{};exitFullscreen()}
+  break
  case 'catalog':case 'new':case 'scope':case 'help':case 'deck':case 'log':case 'cabin':case 'edit':case 'shop':panel=a;break
  case 'entry':detail=cards[v];panel='entry';break
  case 'inspectDeck':detail=g.deck[i];panel='inspect';break
@@ -527,6 +568,12 @@ document.addEventListener('click',e=>{
  if(old!==g?.screen){clear();panel='';window.scrollTo(0,0)}
  save();render()
 })
+// Re-apply the landscape lock on the first tap after a reload; redraw when the screen
+// shape or fullscreen state changes.
+document.addEventListener('click',e=>{if(landscape&&!fullscreenOn()&&!e.target.closest('[data-a="landscape"],[data-a="fullscreen"]'))lockLandscape()},true)
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>render())
+for(const q of [wideQuery,shortQuery])q.addEventListener('change',()=>render())
+addEventListener('resize',()=>root.style.setProperty('--bar',$('bar').offsetHeight+'px'))
 if(storage?.owner){
  table.textContent='계정의 저장 기록을 확인하고 있습니다.'
  await Promise.race([storage.start(),new Promise(resolve=>setTimeout(resolve,9000))])
