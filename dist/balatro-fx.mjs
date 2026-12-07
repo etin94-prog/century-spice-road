@@ -1,5 +1,4 @@
-// Low-resolution marbling, drawn at a limited frame rate. No external media requests.
-import {personalMusicPlaying} from './balatro-local-music.mjs?v=3'
+// Low-resolution marbling, drawn at a limited frame rate.
 const canvas=document.querySelector('#felt'),ctx=canvas.getContext('2d'),w=canvas.width=216,h=canvas.height=128
 const img=ctx.createImageData(w,h),motion=matchMedia('(prefers-reduced-motion: reduce)')
 let last=-1000,mode='',reduce=false
@@ -15,7 +14,7 @@ const palettes={
  boss:['241414','381714','592319','793024','90372a','62201c','411715','2d1616']
 }
 for(const k in palettes)palettes[k]=palettes[k].map(hex=>hex.match(/../g).map(n=>parseInt(n,16)))
-export function background(k,quiet){if(k!==mode||quiet!==reduce){mode=k;reduce=quiet;paint(performance.now())}}
+export function background(k,quiet){if(k!==mode||quiet!==reduce){mode=k;reduce=quiet;paint(performance.now())}music()}
 function paint(time){
  last=time
  const t=time/9500,p=palettes[mode]||palettes.title
@@ -34,7 +33,7 @@ const glyph={B:[30,17,17,30,17,17,30],A:[14,17,17,31,17,17,17],L:[16,16,16,16,16
 export function logo(){
  return '<svg viewBox="0 0 41 8" role="img" aria-label="BALATRO" shape-rendering="crispEdges">'+[1,0].map(d=>[...'BALATRO'].map((g,i)=>glyph[g].map((row,y)=>[0,1,2,3,4].map(x=>row&(16>>x)?'<rect x="'+(6*i+x)+'" y="'+(y+d)+'" width="1.02" height="1.02" fill="'+(d?'#772f41':y===6?'#f6bd83':'#fff4d5')+'"/>':'').join('')).join('')).join('')).join('')+'</svg>'
 }
-let ac,beat=0,settings
+let ac,settings
 function tone(hz,duration,volume,wave='sine',delay=0,end=hz,music=false){
  if(!ac||!(music?settings.music:settings.sound))return
  volume*=(settings[music?'musicVolume':'soundVolume']??80)/80
@@ -49,6 +48,7 @@ export function audio(opts){
  if(!window.AudioContext)return
  ac??=new AudioContext()
  if(ac.state==='suspended')ac.resume().catch(()=>{})
+ music()
 }
 // Filtered paper and impact transients share a short noise buffer. Schedule
 // against the audio clock so rapid dealing stays in time on mobile.
@@ -95,16 +95,38 @@ export function sound(k,n=0){
  else if(k==='lose'){[311,294,247,165].forEach((f,i)=>tone(f,.65,.1,'triangle',i*.16))}
  else [392,494,587,784,988].forEach((f,i)=>tone(f,.44,.09,'triangle',i*.07))
 }
-// Original syncopated electric-piano loop.
-setInterval(()=>{
- if(!ac||!settings.music||document.hidden||personalMusicPlaying())return
- const chords=[[38,53,57,60,64],[43,53,59,62,64],[36,52,55,59,62],[41,52,57,60,64],[35,50,53,57,62],[40,50,56,59,65],[33,48,52,55,59],[45,49,55,58,64]]
- const offset=mode==='boss'?-3:mode==='celestial'?5:mode==='arcana'||mode==='spectral'?-2:0
- const chord=chords[Math.floor(beat/8)%8],step=beat++%8,hz=n=>440*2**((n+offset-69)/12)
- if(mode==='boss'&&step%2===0)tone(85,.23,.08,'sine',0,36,true)
- if(mode==='shop'&&step%2)tone(hz(chord[2]+12),.14,.024,'triangle',.04,undefined,true)
- if(['arcana','spectral','celestial'].includes(mode))tone(hz(chord[1+step%4]+24),1.2,.013,'sine',.08,undefined,true)
- if([0,3,6].includes(step))tone(hz(chord[0]+(step===6?7:0)),.7,.06,'sine',0,undefined,true)
- if([0,3,7].includes(step))chord.slice(1).forEach((n,i)=>tone(hz(n),step===7?.28:1.22,.017,'triangle',i*.014,undefined,true))
- if(step===2||step===5)tone(hz(chord[step===2?4:3]+12),.68,.018,'sine',0,undefined,true)
-},310)
+// Four original synthesized tracks: main, shop, booster packs, boss blind.
+// Each plays through a gain node so the volume slider works on iOS too.
+const trackFor=k=>k==='shop'?2:k==='boss'?4:['arcana','celestial','spectral','buffoon','standard'].includes(k)?3:1
+const tracks={}
+let playing=0
+function track(n){
+ if(!tracks[n]){
+  const el=new Audio('audio/bgm-balatro-0'+n+'.mp3')
+  el.loop=true;el.preload='auto'
+  const gain=ac.createGain();gain.gain.value=0
+  ac.createMediaElementSource(el).connect(gain).connect(ac.destination)
+  tracks[n]={el,gain}
+ }
+ return tracks[n]
+}
+function fade(t,to,time=.8){
+ const g=t.gain.gain,now=ac.currentTime
+ g.cancelScheduledValues(now);g.setValueAtTime(g.value,now);g.linearRampToValueAtTime(to,now+time)
+}
+export function music(){
+ if(!ac)return
+ const want=settings?.music&&!document.hidden&&(settings.musicVolume??80)>0?trackFor(mode):0
+ const level=.55*(settings?.musicVolume??80)/80
+ for(const [n,t] of Object.entries(tracks))if(+n!==want&&!t.el.paused){
+  fade(t,0)
+  clearTimeout(t.stop);t.stop=setTimeout(()=>{if(playing!==+n)t.el.pause()},850)
+ }
+ playing=want
+ if(!want)return
+ const t=track(want)
+ clearTimeout(t.stop)
+ fade(t,level)
+ if(t.el.paused)t.el.play().catch(()=>{})
+}
+document.addEventListener('visibilitychange',music)
