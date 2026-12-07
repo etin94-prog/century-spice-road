@@ -1,6 +1,6 @@
-import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=p3-1'
-import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=p3-1'
-import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=p3-1'
+import {hands,decks,bosses,tags,jokers,tarot,spectral,vouchers,packs,enhancements} from './balatro-data.mjs?v=text-1'
+import {active,has,slots,dead,picture,score,detect,matches,odds,effects} from './balatro-score.mjs?v=text-1'
+import {ordinary,rules,allowed,setupChallenge,challengeLimit,deckLock,maxStake,inspectRun,recordWin,discover,count,unlock,award} from './balatro-progress.mjs?v=text-1'
 const keys=Object.keys,range=n=>Array.from({length:n},(_,i)=>i)
 import {rand,stream} from './balatro-rng.mjs?v=replay-1'
 import {fronts,poolOrder,sample} from './balatro-pools.mjs?v=replay-1'
