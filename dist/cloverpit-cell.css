@@ -48,3 +48,22 @@ dialog[data-page="drawer"]{background:linear-gradient(110deg,#341d13,#1c120b)}
 .sequence{min-height:192px;padding:98px 16px 12px;background:linear-gradient(transparent,#000 88%),url(cloverpit-hall.webp) center/cover;color:white}
 .sequence.fall,.sequence.apocalypse{background:linear-gradient(#1004,#060302),url(cloverpit-room.webp) center/cover}
 .sequence.dawn.last{background:linear-gradient(#78bada,#fff9d5);color:#102331}.sequence.dawn.last small{color:#173845}
+
+/* 3D room on a phone held sideways: shortcuts become a right-hand column, thumbs get the bottom corners */
+@media(orientation:landscape) and (max-height:560px){
+ .roomhud{top:max(6px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));font-size:14px}
+ .roomhud button{padding:5px 10px;min-height:40px}
+ .hint{display:none}
+ .quick{top:calc(max(6px,env(safe-area-inset-top)) + 46px);bottom:calc(max(6px,env(safe-area-inset-bottom)) + 52px);left:auto;right:max(8px,env(safe-area-inset-right));width:156px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,minmax(0,44px));align-content:start;gap:3px;padding:0;overflow:hidden;touch-action:none}
+ .quick button{min-width:0;min-height:0;padding:2px 3px;font-size:12px;line-height:1.1;white-space:normal;word-break:keep-all;background:#100f0dc4}
+ .quick button:only-child{grid-column:1/-1}
+ .stick{left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:104px;height:104px}
+ .stick i{top:27px;left:27px}
+ .interact{left:auto;right:max(8px,env(safe-area-inset-right));bottom:max(6px,env(safe-area-inset-bottom));transform:none;width:156px;max-width:none;min-height:46px;padding:4px 6px;font-size:13px}
+ .interact:active:not(:disabled){transform:translateY(2px)}
+}
+@media(orientation:landscape) and (max-height:560px) and (max-width:700px){
+ .quick,.interact{width:132px}
+ .quick button{font-size:11px}
+ .stick{width:92px;height:92px}.stick i{top:23px;left:23px}
+}
