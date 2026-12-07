@@ -28,6 +28,12 @@ else
       tools/*passant*) on[passant]=1 ;;
       tools/guild-*) on[splendor]=1 ;;
       dist/hwatu-*|tools/build-hwatu*) on[ww]=1; on[rh]=1 ;;
+      # Component art: world-table art also dresses blackjack, poker and Tichu; salon's Las Vegas art
+      # dresses vegas.html (the card-table group).
+      dist/art/components/worldwide/*|dist/ww-component-art.*|dist/worldwide-cards.js|qa/build-worldwide-components.py) on[ww]=1; on[cards]=1 ;;
+      dist/art/components/second/*|qa/build-second-components.py) on[second]=1 ;;
+      dist/art/components/salon/vegas/*|dist/salon-component-art.*) on[salon]=1; on[cards]=1 ;;
+      dist/art/components/salon/*|qa/build-salon-components.py|qa/salon-derive-sources/*) on[salon]=1 ;;
       dist/account-settings.js|qa/account-settings.cjs) on[rh]=1 ;;
       dist/cept*|dist/art/cept*|dist/battle-scripts/*|qa/cept*|qa/sim/*|tools/cept*|qa/stamp-cept.cjs) on[cept]=1 ;;
       dist/balatro*|qa/balatro*|qa/review-balatro*|tools/balatro*|tools/build-balatro*) on[balatro]=1 ;;
