@@ -612,6 +612,7 @@ function do_useItem(s,i,ids){
 }
 function apply(s,a,ids){
  const {t,k}=a,chosen=cards(s,s.hand.filter(id=>ids.includes(id))),plain=s.j.filter(j=>!j.ed)
+ note(s,{t,k,n:chosen.length})
  discover(s,t,k)
  usage(s,t,k)
  if(s.phase==='pack'&&s.pack.k==='arcana'&&t==='tarot')count(s,'arcana')
@@ -666,18 +667,32 @@ function apply(s,a,ids){
  }
 }
 // Evaluate collection and run milestones at action boundaries, including direct pack uses.
-function tracked(action){
+// Run history: each Tarot, Planet and Spectral used, and every hand level
+// change with what caused it. Kept short so saves stay small.
+function note(s,entry){
+ s.history??=[]
+ s.history.push({ante:s.ante,round:s.round,...entry})
+ if(s.history.length>120)s.history.splice(0,s.history.length-120)
+}
+function tracked(action,source){
  return (s,...args)=>{
+  const before=s.level?[...s.level]:null,count=s.history?.length??0
   const result=action(s,...args)
+  const changes=before?s.level.map((l,i)=>[i,before[i],l]).filter(([,a,b])=>a!==b):[]
+  if(changes.length){
+   const last=s.history?.length>count?s.history.at(-1):null
+   if(last&&['planet','spectral'].includes(last.t))last.levels=changes
+   else note(s,{src:typeof source==='function'?source(s,args):source,levels:changes})
+  }
   inspectRun(s,size(s))
   return result
  }
 }
 export const begin=tracked(do_begin)
-export const act=tracked(do_act)
+export const act=tracked(do_act,(s,[,discard])=>discard?'burnt':'play')
 export const cash=tracked(do_cash)
 export const nextShop=tracked(do_nextShop)
-export const skip=tracked(do_skip)
+export const skip=tracked(do_skip,'tag')
 export const rerollBoss=tracked(do_rerollBoss)
 export const reroll=tracked(do_reroll)
 export const buy=tracked(do_buy)

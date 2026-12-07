@@ -2,7 +2,7 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=text-1'
 import * as D from './balatro-data.mjs?v=text-1'
-import * as E from './balatro-engine.mjs?v=text-1'
+import * as E from './balatro-engine.mjs?v=hist-1'
 import * as S from './balatro-score.mjs?v=text-1'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=bgm-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
@@ -373,8 +373,15 @@ function info(tab='hands'){
  const levels=D.hands.map((h,i)=>i>8&&!s.played[i]?'':'<div class="level"><div><b>'+h[0]+'</b> Lv.'+s.level[i]+' · '+s.played[i]+'회<small>'+h[6]+' / '+h[5]+'</small></div>'+bar(...S.base(s,i))+'</div>').reverse().join('')
  const vouchers=s.v.map(k=>'<div class="level mini-card">'+art({t:'voucher',k})+'<div><b>'+D.vouchers[k][0]+'</b><p>'+D.vouchers[k][1]+'</p></div></div>').join('')||'<p>아직 교환한 바우처가 없습니다.</p>'
  const blinds=[0,1,2].map(b=>'<div class="level">'+badge(b)+'<div><b>'+blindName(b)+'</b><small>'+(b===2?rule():D.tags[s.tags[b]][0]+' 태그 · '+D.tags[s.tags[b]][1])+'</small></div><strong>'+fmt(E.target(s,b))+'</strong></div>').join('')+tagList()
+ const sources={tag:'궤도 태그',burnt:'불탄 조커',play:'핸드 플레이'}
+ const change=([i,a,b])=>D.hands[i][0]+' Lv.'+a+' → '+b
+ const history=(s.history||[]).slice().reverse().map(h=>{
+  const what=h.t?label({t:h.t,k:h.k}):h.src==='play'?(h.levels.every(([,a,b])=>b>a)?'우주 조커':'팔 (보스)'):sources[h.src]||'효과'
+  const detail=h.levels?.length===D.hands.length&&h.levels.every(([,a,b])=>b-a===1)?'모든 족보 레벨 +1':h.levels?.map(change).join(', ')||(h.t?desc({t:h.t,k:h.k}).split(' · 현재')[0]:'')
+  return '<div class="level"><div><b>'+esc(what)+'</b><small>'+esc(detail)+'</small></div><small>앤티 '+h.ante+' · '+(h.round?'라운드 '+h.round:'첫 블라인드 전')+'</small></div>'
+ }).join('')||'<p>이번 런에서 사용한 카드나 족보 레벨 변화가 아직 없습니다.</p>'
  const run=(s.challenge?challengeInfo(s.challenge):'<p>'+D.decks[s.deck][1]+'</p>')+'<p>'+E.difficulty.slice(0,s.stake+1).join(' · ')+'</p><p>최고 핸드 '+fmt(s.best)+' · 버린 카드 '+s.discards+'장 · 새로고침 '+(s.shopRolls||0)+'회</p>'+btn('collection','컬렉션')
- show('info','런 정보','<p>'+runName()+' · '+P.stakeNames[s.stake]+' · 앤티 '+s.ante+'</p>'+row(...Object.entries({hands:'족보',blinds:'블라인드',vouchers:'바우처',run:'런'}).map(([k,l])=>btn('info '+k,l,tab===k?'blue':'')))+({hands:levels,blinds,vouchers,run})[tab])
+ show('info','런 정보','<p>'+runName()+' · '+P.stakeNames[s.stake]+' · 앤티 '+s.ante+'</p>'+row(...Object.entries({hands:'족보',history:'기록',blinds:'블라인드',vouchers:'바우처',run:'런'}).map(([k,l])=>btn('info '+k,l,tab===k?'blue':'')))+({hands:levels,history,blinds,vouchers,run})[tab])
 }
 function deckview(all=false){
  const playing=s.phase==='play',pool=playing&&!all?E.cards(s,s.pile):s.cards

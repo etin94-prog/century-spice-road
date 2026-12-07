@@ -267,3 +267,16 @@ test('vouchers change the numbers their text names',()=>{
  const base=S.score({...s,v:[]},[{r:2,s:0,id:1}],[],()=>.99).total
  assert.equal(S.score(s,[{r:2,s:0,id:1}],[],()=>.99).total,Math.floor(base*1.5),'Observatory: ×1.5 for the held Planet')
 })
+test('run history records each card used and every hand level change with its cause',()=>{
+ const s=run()
+ use(s,'planet',2);use(s,'tarot','hermit');use(s,'spectral','blackhole')
+ assert.deepEqual(s.history.map(h=>[h.t,h.k]),[['planet',2],['tarot','hermit'],['spectral','blackhole']])
+ assert.deepEqual(s.history[0].levels,[[2,1,2]])
+ assert.equal(s.history[1].levels,undefined)
+ assert.equal(s.history[2].levels.length,12)
+ const b=E.start('red','TEXTS');b.j=[j('burnt')];E.begin(b);E.act(b,[b.hand[0]],true)
+ assert.deepEqual(b.history.map(h=>h.src),['burnt'])
+ const o=E.start('red','TEXTS');Object.assign(o,{tags:['planet','planet'],orbits:[3,3]});E.skip(o)
+ assert.deepEqual(o.history.map(h=>[h.src,...h.levels[0]]),[['tag',3,1,4]])
+ const restored=JSON.parse(JSON.stringify(s));assert.deepEqual(restored.history,s.history,'history survives saving')
+})
