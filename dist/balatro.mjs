@@ -577,8 +577,19 @@ function move(list,from,to){
  const off=s.j[s.off];list.splice(to,0,...list.splice(from,1))
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
 }
+// Planets, Black Hole, Orbital Tag, Space Joker and Burnt Joker raise hand
+// levels; say which hand changed so a used card does not just vanish.
+function levelUps(before){
+ if(!s||!before||home)return
+ const ups=D.hands.map((h,i)=>[i,before[i],s.level[i]]).filter(([,a,b])=>b>a)
+ if(!ups.length)return
+ if(ups.length===D.hands.length&&ups.every(([,a,b])=>b-a===1))return toast('모든 족보 레벨 +1')
+ toast(ups.map(([i,a,b])=>{const [c0,m0]=S.base({...s,level:{[i]:a}},i),[c1,m1]=S.base(s,i);return D.hands[i][0]+' Lv.'+a+' → Lv.'+b+' · 칩 '+c0+' → '+c1+' · 배수 '+m0+' → '+m1}).join(' / '))
+ app.querySelector('.calc')?.animate?.([{transform:'scale(1.06)'},{transform:'none'}],{duration:320})
+}
 function action(command,localOnly=false){
  if(busy)return
+ const levels=s&&!home?[...s.level]:null
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
  sound('tap')
@@ -690,6 +701,7 @@ function action(command,localOnly=false){
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
  if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
  update();render()
+ levelUps(levels)
 }
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
