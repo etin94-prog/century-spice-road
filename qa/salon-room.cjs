@@ -40,6 +40,14 @@ const { chromium } = require("playwright");
       ),
     );
     let restored = false;
+    const aiSeats = new Set();
+    async function recordAiMoves() {
+      const actors = await host.evaluate(() => g.board.log.flatMap(entry => {
+        const actor = /^AI ([23]) · /.exec(entry);
+        return actor ? [Number(actor[1])] : [];
+      }));
+      for (const actor of actors) aiSeats.add(actor);
+    }
     for (let step = 0; step < 190; step++) {
       await host.waitForFunction(
         () => g.over || (g.turn < 2 && g.turn === g.board.p && !online.pending),
@@ -49,6 +57,7 @@ const { chromium } = require("playwright");
         count: online.count,
         over: g.over,
       }));
+      await recordAiMoves();
       if (over) break;
       const p = phones[turn];
       await p.waitForFunction((n) => online.count === n, count);
@@ -74,10 +83,8 @@ const { chromium } = require("playwright");
     const a = await read(host);
     assert.deepEqual(a, await read(guest));
     assert.deepEqual(a.levels, [null, "친구", "Easy", "Hell"]);
-    assert(
-      a.board.hands[2].length > 0 && a.board.hands[3].length > 0,
-      "both AI seats must acquire cards",
-    );
+    await recordAiMoves();
+    assert.deepEqual([...aiSeats].sort(), [2, 3], "both AI seats must make a legal move");
     assert(restored);
     assert.deepEqual(errors, []);
     console.log(
