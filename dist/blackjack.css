@@ -138,3 +138,18 @@ footer{justify-content:space-between;gap:6px;min-height:50px}.progress{min-width
   #shoe .card{--card:28px}
   #discard .card{--card:24px}
 }
+
+/* Standalone previews in the Blackjack sound settings. */
+#cardAudioDialog .dealer-samples {
+  margin: 12px 0 8px;
+  min-inline-size: 0;
+  border: 1px solid #b99560;
+  border-radius: 10px;
+  padding: 6px 8px 4px;
+}
+.dealer-samples legend { padding: 0 4px; font-weight: 750; }
+.dealer-samples p { margin: 2px 0 6px; font-size: .88rem; }
+.dealer-sample-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+.dealer-sample-options button { min-block-size: 44px; padding: 4px; line-height: 1.22; }
+.dealer-sample-options button[aria-pressed="true"] { background: #edca89; color: #26342d; }
+.dealer-samples [role="status"] { display: block; min-block-size: 1.25em; margin-top: 3px; font-size: .8rem; }
