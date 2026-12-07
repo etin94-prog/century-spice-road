@@ -647,15 +647,17 @@ for (const id of [37, 41])
         }
         const ok = material(q, hockey ? 'hockey-rink' : 'sport-pitch', 1),
           ink = hockey ? '#60899b' : '#e7e4c9aa';
+        // The painted rink already has its rounded rails and goal mouths; square guides would sit off them.
+        const guides = !(hockey && ok);
         q.strokeStyle = ink;
         q.lineWidth = 2;
-        q.strokeRect(10, 10, 580, 340);
-        line(q, 300, 10, 300, 350, hockey ? '#c45f5fb0' : ink, 3);
+        if (guides) q.strokeRect(10, 10, 580, 340);
+        line(q, 300, guides ? 10 : 24, 300, guides ? 350 : 336, hockey ? '#c45f5fb0' : ink, 3);
         circle(q, 300, 180, 48, ink, true);
         circle(q, 300, 180, hockey ? 5 : 3, hockey ? '#c45f5fb0' : ink);
         q.strokeStyle = ink;
         q.lineWidth = 2;
-        for (const x of [0, 556]) q.strokeRect(x, 112, 44, 136);
+        if (guides) for (const x of [0, 556]) q.strokeRect(x, 112, 44, 136);
         if (football) {
           for (const [x,y] of slots) for (const center of [x,600-x]) {
             line(q,center-88,y+1,center+88,y+1,'#172e23',5);

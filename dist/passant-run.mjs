@@ -279,7 +279,8 @@ export function start(g,path){
  if(g.modes.includes('second')||check(b,-1)&&!check(b,1))b.side=-1
  b.tracking=true;expose(b,b.side)
  if(!legal(b,b.side).length){
-  if(b.side===-1)g.result=check(b,-1)?'체크메이트':b.modes.includes('mate')?'패배':'스테일메이트 승리'
+  // A start the player had no hand in is never held against them.
+  if(b.side===-1)g.result=check(b,-1)?'체크메이트':'스테일메이트 승리'
   else if(!canRescue(b))g.result='패배'
  }
  return true
@@ -326,7 +327,12 @@ export function act(g,action){
 export function reply(g){
  if(g.phase!=='battle'||g.result||g.b.side!==-1)return
  const m=ai(g.b,g.level)
- if(!m){g.result=check(g.b,-1)?'체크메이트':g.b.modes.includes('mate')?'패배':'스테일메이트 승리';return}
+ if(!m){
+  if(check(g.b,-1))g.result='체크메이트'
+  else if(g.b.modes.includes('mate')){g.b.draw='stalemate';g.result='무승부'}
+  else g.result='스테일메이트 승리'
+  return
+ }
  const prev=g.b.note
  g.b=move(g.b,m);g.b.note=prev+'  /  '+g.b.note
  g.result=finishTurn(g.b,-1)

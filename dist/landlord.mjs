@@ -5,7 +5,8 @@ import {choiceCards,guideHTML,collectionGuide,ownership,rich,kindName} from './l
 import {felt,playback,describe,formula} from './landlord-show.mjs'
 felt()
 let control=null,previewCash=null,peek=false,armedAt=0,shownOffers='',touch=false,focus=null,tipCell=-1
-const phone=()=>matchMedia('(max-width:800px)').matches
+const root=document.documentElement
+const phone=()=>matchMedia('(max-width:800px)').matches&&!root.classList.contains('land')
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 const app=document.querySelector('main'),modal=document.querySelector('dialog'),notice=document.querySelector('output')
 const key='landlord-run-v1',defaults={max:1,wins:0,best:0,fast:false,mute:false,seen:[],run:null}
@@ -66,8 +67,55 @@ function pixel(word){
  return `<svg aria-hidden="true" viewBox="-1 -1 ${word.length*4+1} 10" preserveAspectRatio="none"><path d="${path}" stroke="#190d2c" stroke-width="1.25" transform="translate(0 .65)"/><path d="${path}" stroke="#190d2c" stroke-width="1.1"/><path d="${path}" fill="#ce483e" transform="translate(0 .52)"/><path d="${path}" fill="currentColor"/></svg>`
 }
 const logo=`<h1 aria-label="Luck be a Landlord">${pixel('LUCK BE A')}${pixel('LANDLORD')}</h1>`
+// Screen modes. Full screen hides the browser bars where the browser allows it.
+// Landscape mode turns the game sideways: the browser's orientation lock where
+// it exists, otherwise the page itself is drawn rotated so a phone with the
+// rotation lock on still plays across. One layout serves both.
+let turnMode=false,locked=false,screenBusy=false
+const nativeFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+const canFull=()=>!!(root.requestFullscreen||root.webkitRequestFullscreen)&&document.fullscreenEnabled!==false&&document.webkitFullscreenEnabled!==false
+const handheld=()=>matchMedia('(pointer:coarse)').matches||Math.min(screen.width,screen.height)<=500
+function screenButtons(){
+ const full=nativeFull()
+ return (canFull()?`<button data-a="full" class="scr" aria-pressed="${full}" aria-label="${full?'전체화면 종료':'전체화면'}">${full?'⤡':'⛶'}<span class="long"> ${full?'창 모드':'전체화면'}</span></button>`:'')+
+  (handheld()?`<button data-a="turn" class="scr" aria-pressed="${turnMode}" aria-label="${turnMode?'가로 모드 끄기':'가로 모드'}">⟲<span class="long"> ${turnMode?'세로로':'가로'}</span></button>`:'')
+}
+function fit(){
+ const turned=turnMode&&!home&&innerHeight>innerWidth
+ const w=turned?innerHeight:innerWidth,h=turned?innerWidth:innerHeight
+ root.classList.toggle('turned',turned)
+ root.classList.toggle('land',!home&&w>=560&&h<=500&&w>h)
+ root.classList.toggle('fullscreen',nativeFull())
+ root.style.setProperty('--vw',w+'px');root.style.setProperty('--vh',h+'px')
+ document.body.dataset.screen=turned?'turned':''
+}
+async function enterFull(){
+ const request=root.requestFullscreen||root.webkitRequestFullscreen
+ try{await request.call(root,{navigationUI:'hide'})}catch{}
+}
+async function leaveFull(){
+ const exit=document.exitFullscreen||document.webkitExitFullscreen
+ if(nativeFull())try{await exit.call(document)}catch{}
+}
+async function screenMode(a){
+ if(screenBusy)return
+ screenBusy=true
+ try{
+  if(a==='full'){
+   if(nativeFull()){if(locked)turnMode=locked=false;await leaveFull()}
+   else if(canFull())await enterFull()
+  }else if(turnMode){
+   turnMode=false
+   if(locked){locked=false;try{screen.orientation.unlock()}catch{}}
+  }else{
+   turnMode=true
+   if(canFull()&&!nativeFull())await enterFull()
+   try{await screen.orientation.lock('landscape');locked=true}catch{/* Drawn rotated instead */}
+  }
+ }finally{screenBusy=false;fit();render();buzz(10)}
+}
 function nav(){
- return `<header>${home?'<a href="index.html#roguelike">‹ 카드 로그라이크</a>':btn('home','‹ 메뉴')}<div class="tools">${btn('guide','게임 방법')}${btn('book','도감')}${btn('settings','설정')}</div></header>`
+ return `<header>${home?'<a href="index.html#roguelike">‹ 카드 로그라이크</a>':btn('home','‹ 메뉴')}<div class="tools">${screenButtons()}${btn('guide','<span class="long">게임 </span>방법')}${btn('book','도감')}${btn('settings','설정')}</div></header>`
 }
 function title(){
  return `<section class="title"><div class="titleBox">${logo}<h2>집주인이 너무해</h2>
@@ -127,6 +175,7 @@ function game(){
 }
 function render(){
  document.body.classList.toggle('home',home)
+ fit()
  const offers=!home&&!busy&&g?.offers.length?g.phase+g.turn+g.paid+g.offers.join():''
  // A finger that lands twice on the spin button must not take the card that
  // appears under it. New choices accept taps only after a short pause.
@@ -358,6 +407,7 @@ function present(columns=[],manual=false){
 }
 function act(a,v=''){
  if(storage?.conflict&&!['resolveSave','account','syncNow','accountPanel','close'].includes(a)){accountPanel();return}
+ if(a==='full'||a==='turn')return screenMode(a)
  if(busy){control?.(a);return}
  if(a==='peek'){peek=!peek;if(!peek)focus=null;render();return}
  if(a==='seeBoard'){
@@ -426,10 +476,14 @@ function showTip(el,i){
  tip.innerHTML='<span class="portrait">'+icon(d.icon)+'</span><div><small>'+tiers[d.r]+' · 기본 '+(['die','five','wild'].includes(x.k)?'변동':d.v+'코인')+'</small><b>'+d.name+'</b>'+
   '<p>'+rich(d.desc||'등장할 때 기본 금액을 지급합니다.')+'</p>'+(x.pay!=null?'<p class="tipPay">지난 지급 <strong class="'+(x.pay<0?'negative':'')+'">'+sign(x.pay)+'</strong></p>':'')+
   btn('cell','상세 · 성장 기록 ›',i,'tipMore')+'</div>'
- document.body.append(tip)
- const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight
- tip.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'
- tip.style.top=(r.bottom+h+8<innerHeight?r.bottom+6:Math.max(8,r.top-h-6))+'px'
+ // Inside the game frame: when the page is drawn rotated, the frame is the
+ // containing block and its own axes are the ones the player reads.
+ app.append(tip)
+ const s=el.getBoundingClientRect(),turned=root.classList.contains('turned')
+ const r=turned?{left:s.top,right:s.bottom,top:innerWidth-s.right,bottom:innerWidth-s.left,width:s.height}:s
+ const W=turned?innerHeight:innerWidth,H=turned?innerWidth:innerHeight,w=tip.offsetWidth,h=tip.offsetHeight
+ tip.style.left=Math.max(8,Math.min(W-w-8,r.left+r.width/2-w/2))+'px'
+ tip.style.top=(r.bottom+h+8<H?r.bottom+6:Math.max(8,r.top-h-6))+'px'
  el.classList.add('tipped');tipCell=i
 }
 function highlight(offer){
@@ -471,6 +525,16 @@ document.addEventListener('keydown',e=>{
  if(/^[123]$/.test(e.key)&&g.offers[+e.key-1])act('choose',g.offers[+e.key-1])
 })
 for(const name of ['scroll','resize'])addEventListener(name,()=>{if(tipCell>=0)closeTip()},{passive:true})
+let fitted=''
+addEventListener('resize',()=>{const was=fitted;fit();fitted=root.className;if(was!==fitted&&!busy)render()},{passive:true})
+for(const name of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(name,()=>{
+ // Leaving full screen with the browser's own gesture also ends the turned view
+ // when the turned view needed full screen for its orientation lock.
+ if(!nativeFull()&&locked)turnMode=locked=false
+ fit();if(!busy)render()
+})
+screen.orientation?.addEventListener?.('change',()=>{fit();if(!busy)render()})
+fit();fitted=root.className
 // Give a returning account its first read before showing the new game button.
 // Offline play can continue against the last acknowledged revision.
 if(storage?.owner){

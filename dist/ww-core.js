@@ -210,7 +210,7 @@ export const suits = ['♠', '♥', '♣', '♦'];
 export const face = (c) =>
   ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'][c % 13] + suits[suit(c)];
 export const cardStyle = (c) => 'playing-card ' + (suit(c) % 2 ? 'red' : 'black') +
-  (rank(c) >= 11 ? ' portrait-' + ['jack', 'queen', 'king'][rank(c) - 11] : '');
+  (rank(c) >= 11 ? ' portrait-' + ['jack', 'queen', 'king'][rank(c) - 11] + ' suit-' + 'shcd'[suit(c)] : '');
 // Touch press feedback for the world tables. board-press.js only knows the card tables'
 // selectors, so every control and board piece here gets the same [data-table-pressed] cue.
 // It never captures the pointer and never performs an action.

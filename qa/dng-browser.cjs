@@ -16,13 +16,16 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
   // tied to the RNG stream, so a change to encounter pools can shift which seeds win.
   await p.addInitScript(()=>{const random=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=a=>a instanceof Uint32Array&&a.length===1?a.fill(2):random(a)})
   await p.goto(url+'index.html#roguelike')
+  // Find the shelf link by address: other roguelikes are added to the same shelf.
   const link=p.locator('#roguelike a[href="gamblers.html"]')
-  assert.equal(await link.getAttribute('href'),'gamblers.html')
+  assert.equal(await link.count(),1)
   await link.click();await p.waitForSelector('[data-a=new]');await check();await shot('home')
   await click('collection');await p.fill('#lookup','메모리');await p.getByText(/메모리 카드 · 8/).first().waitFor();await check();await click('close')
   await click('help');await check();await click('close');await click('new');await check();await click('begin')
   await click('pick');await click('foeDeck');await check();await click('close');await click('log');await click('close')
   await p.waitForSelector('[data-a=hit]:enabled');await check();await shot('battle')
+  // On a landscape phone the felt, actions and hand must fit without vertical scrolling.
+  if(width>height&&height<=560)assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'landscape battle overflows the screen height')
   await click('hit');await p.waitForSelector('[data-a=stand]:enabled')
   const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__dng-v2:')).data.run)
   const before=await state()

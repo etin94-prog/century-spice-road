@@ -1,6 +1,7 @@
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=art-3";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=art-3";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs";
 import { pointName } from "./salon-go.mjs";
@@ -249,6 +250,9 @@ function decorate(node, label) {
       shape.dataset.form = mark;
       shape.dataset.fill = fill;
       symbols.append(shape);
+      const form={"◆":"diamond","●":"oval","≈":"wave"}[mark], shade={산호:"coral",비취:"jade",자수정:"amethyst"}[ink];
+      const pattern={윤곽:"open",줄무늬:"striped",채움:"solid"}[fill];
+      salonArt(shape,"set/sym-"+form+"-"+pattern+"-"+shade);
     }
     node.dataset.ink = ink;
     node.replaceChildren(symbols, element("small", "", ink + " · " + fill));
@@ -295,6 +299,13 @@ function decorate(node, label) {
     piece.dataset.height = height;
     piece.dataset.hole = hole;
     node.prepend(piece);
+    const file=[shade==="흑"?"dark":"light",shape==="원"?"round":"square",height==="높"?"tall":"short",hole==="홈"?"hollow":"solid"].join("-");
+    salonArt(piece,"quarto/piece-"+file);
+    if (!node.hasAttribute("aria-label")) node.setAttribute("aria-label",label);
+    if (!node.title) node.title = label;
+    // Keep the piece's name as real text: hidden on the painted board, read by screen readers.
+    for (const text of [...node.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()))
+      text.replaceWith(element("span", "piece-name", text.textContent));
   }
   if (
     id === "santorini" &&
@@ -313,6 +324,12 @@ function decorate(node, label) {
         element("i", present(label).includes("나") ? "worker mine" : "worker"),
       );
     node.prepend(model);
+    if (level>0) salonArt(model,"santorini/"+(level===4?"dome-on-"+(Number(label.match(/(\d)층/)?.[1]??3)):"tower-"+level));
+    const worker=model.querySelector(".worker");
+    if(worker){
+      model.style.setProperty("--salon-level",Math.min(3,level));
+      salonArt(worker,"santorini/worker-"+(worker.classList.contains("mine")?"mine":"rival"));
+    }
   }
   return node;
 }
@@ -613,7 +630,24 @@ function render() {
     box.dataset.surface = area;
     const row = element("div", g.key==="routes" ? "lineMap" : g.cols ? "grid" : "row");
     if (g.cols) row.style.setProperty("--n", g.cols);
+    salonGroup(box,row,id,g.label);
     g.items.forEach(({ v: label, t, components, part }, i) => {
+      const paintBoard = node => {
+        if (id==="azul" && label==="·" && g.cols===5 && g.label.includes("벽면")) {
+          node.classList.add("wall-print");
+          salonArt(node,"azul/wall-print-"+((i%5-Math.floor(i/5)+5)%5));
+        }
+        if (id==="lucky" && g.cols===4 && label!=="·" && [0,5,10,15].includes(i)) salonArt(node,"lucky/clover-start");
+        if (id==="quixo" && s.from===i) {
+          if(label==="·") salonArt(node,"quixo/cube-lifted");
+          node.classList.add("lifted-cube");
+        }
+        if (id==="stop" && area==="trail") {
+          const peak=Number(g.label.match(/^\d+/)?.[0]);
+          salonTrail(node,label,i,i===s.p&&s.temp[peak]!=null,!!g.label.includes("정복")&&s.closed[peak]===i);
+        }
+        return node;
+      };
       const selected = part?.select;
       if (!observing && selected) {
         const pick = element("button", "piece t"+t, label);
@@ -625,7 +659,7 @@ function render() {
           render();
           board.querySelector("[data-pick][aria-pressed=true]")?.focus({preventScroll:true});
         };
-        row.append(printPart(pick,part));
+        row.append(printPart(pick,part,id,t));
         return;
       }
       const coord =
@@ -672,15 +706,31 @@ function render() {
         b.title = m.group + " " + m.label;
         b.setAttribute("aria-label", present(b.title));
         b.dataset.value = label;
-        row.append(printPart(stylePiece(decorate(b, label), id, area, label, t, components),part));
+        row.append(printPart(paintBoard(stylePiece(decorate(b, label), id, area, label, t, components)),part,id,t));
         direct.add(m);
       } else {
         const face = element("span", "piece t" + t, label);
         face.dataset.value = label;
-        row.append(printPart(stylePiece(decorate(face, label), id, area, label, t, components),part));
+        row.append(printPart(paintBoard(stylePiece(decorate(face, label), id, area, label, t, components)),part,id,t));
       }
     });
     box.append(row);
+    fragment.append(box);
+  }
+  const backPiles = {
+    lost: s.deck, six: s.deck, sale: s.buy?s.houses:s.checks, thanks: s.deck,
+    schotten: s.deck, coloretto: s.deck, society: s.deck, lama: s.deck,
+    red: s.deck, lucky: s.bag, inca: s.deck,
+  };
+  const stock = backPiles[id];
+  if (stock?.length) {
+    const box=element("section","boardgroup stock-deck");
+    box.setAttribute("aria-label","남은 더미 "+stock.length+"장");
+    box.append(element("h3","","남은 더미"));
+    const stack=element("span","piece salon-deck",String(stock.length));
+    stack.style.setProperty("--stack-depth",Math.min(7,Math.ceil(stock.length/10))+"px");
+    salonArt(stack,id+"/"+(id==="lucky"?"clover-back":"card-back"));
+    box.append(stack);
     fragment.append(box);
   }
   board.replaceChildren(fragment);
@@ -721,12 +771,18 @@ function render() {
     const moves = groups[k].filter((m) => !direct.has(m));
     if (!moves.length) continue;
     const box = element("section", "movegroup");
-    box.append(element("h3", "", k));
+    const title=element("h3", "", k);
+    box.append(title);
+    if(id==="gobble" && /^손안의 말/.test(k)) {
+      const size={소:"s",중:"m",대:"l"}[k.at(-1)];
+      if(size) accessory(title,"gobble/gobbler-p"+seat()+"-"+size);
+    }
     const row = element("div", "choices");
     const area = surface(id, k, 0);
     row.append(...moves.map((m) => {
       const button = stylePiece(choose(m), id, area, m.label, m.tone);
       if (area === "rack") button.dataset.value = m.label;
+      if (family==="contest" && /^\d+ 제출$/.test(m.label)) button.prepend(accessory(button,"shared/bid-card-face","salon-accessory bid-icon"));
       return button;
     }));
     box.append(row);

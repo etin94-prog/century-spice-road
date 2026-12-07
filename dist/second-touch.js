@@ -1,3 +1,4 @@
+import { secondArt } from './second-component-art.js?v=art-1';
 // Direct touch for the Second 51 tables: the board itself takes the input.
 // - a choice that follows a picked cell opens beside that cell (digits, S/O, walls on the cell's edges)
 // - a finger dragged across cells picks them in order (dominoes, pawns, amazons, tile triples)
@@ -70,7 +71,7 @@ function hand(c){
  const keys=[...c.controls.querySelectorAll('button[data-token]')];
  if(!keys.length)return;
  c.controls.classList.add('hand');c.controls.classList.remove('bar');
- keys.forEach((b,i)=>{b.classList.add('hand-card');b.style.setProperty('--tilt',((i-(keys.length-1)/2)*2.2)+'deg');});
+ keys.forEach((b,i)=>{b.classList.add('hand-card');if(c.id!==9){secondArt(b,'shared/bid-card');secondArt(b,'shared/bid-card-lifted','--component-lifted','component-lifted');}b.style.setProperty('--tilt',((i-(keys.length-1)/2)*2.2)+'deg');});
  liftPlay(keys,'한 번 더 누르거나 위로 밀면 냅니다',' 내기');
 }
 
@@ -98,7 +99,7 @@ function cardTable(c){
  if(has('1')&&['포기','콜'].includes(key(c,'0')?.textContent)&&key(c,'1').textContent==='콜'){
   const rail=document.createElement('div');rail.className='bet-rail';
   const keys=['0','1','2'].map(t=>key(c,t)).filter(Boolean);
-  keys.forEach(b=>{b.classList.add('bet-chip','legal','bet-'+b.dataset.token);rail.append(b);});
+  keys.forEach(b=>{b.classList.add('bet-chip','legal','bet-'+b.dataset.token);rail.append(b);secondArt(b,'shared/'+(['fold-plaque','chip-call','chip-raise'][Number(b.dataset.token)]||'chip-call'));});
   area.append(rail);
   liftPlay(keys,'한 번 더 누르거나 위로 밀면 확정합니다');
   const mine=tiles[0];if(mine)swipe(mine,null,()=>{cueOf('slide');tap(c,'0');});
@@ -213,7 +214,7 @@ function lamps(c){
  const keys=[...c.controls.querySelectorAll('button[data-token]')].filter(b=>/^[1-6]$/.test(b.dataset.token));
  if(!keys.length)return;
  const pad=document.createElement('div');pad.className='lamp-pad';
- keys.forEach(b=>{const k=Number(b.dataset.token);b.classList.add('lamp','lamp'+k);
+ keys.forEach(b=>{const k=Number(b.dataset.token);b.classList.add('lamp','lamp'+k);secondArt(b,'g44/lamp-'+k);secondArt(b,'g44/lamp-glow','--component-glow','component-glow');
   const run=b.onclick;b.onclick=()=>{pitched('beep',(k-1)*2);if(!reduced())b.animate([{filter:'brightness(1.9)'},{filter:'brightness(1)'}],{duration:220});run();};
   pad.append(b);});
  c.area.append(pad);

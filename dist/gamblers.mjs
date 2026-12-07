@@ -94,7 +94,7 @@ function equipment(g){
  return contents.map(([n,d])=>'<h3>'+n+'</h3><p>'+d+'</p>').join('')+(g.b?.sides[1].charms.length?'<h3>상대 부적</h3>'+g.b.sides[1].charms.map(k=>gear[k].join(' · ')).join('<br>'):'')
 }
 function header(g){
- return '<header><a href="index.html#roguelike">‹ 테이블</a>'+(home?'<span class="brand">BOARD GAME TABLE</span>':btn('home','메뉴'))+'<div class="tools">'+(!home?btn('deck','내 덱 '+g.deck.length)+btn('log','기록'):'')+btn('help','규칙')+btn('sound',m.sound?'소리 켬':'소리 끔')+'</div></header>'
+ return '<header><a href="index.html#roguelike">‹ 테이블</a>'+(home?'<span class="brand">BOARD GAME TABLE</span>':btn('home','메뉴'))+'<div class="tools">'+(!home?btn('deck','내 덱 '+g.deck.length)+btn('log','기록'):'')+btn('help','규칙')+btn('sound',m.sound?'소리 켬':'소리 끔')+(document.fullscreenEnabled?btn('full',document.fullscreenElement?'창 모드':'전체 화면'):'')+'</div></header>'
 }
 function title(g){
  const resume=g&&!['lost','won'].includes(g.phase)
@@ -257,7 +257,7 @@ function showAccount(){
 function draw(){
  clearTimeout(timer)
  const g=m.run
- root.innerHTML=header(g)+(home?title(g):'<main>'+status(g)+stage(g)+'</main>')
+ root.innerHTML=header(g)+(home?title(g):'<main'+(g.phase==='battle'?' class="table"':'')+'>'+status(g)+stage(g)+'</main>')
  if(root.inert)return
  if(!home&&!modal.open&&g.phase==='pachinko'&&g.game?.ball)timer=setTimeout(()=>dispatch('tick'),slow(48))
  if(!home&&!modal.open&&g.phase==='battle'&&g.b.turn&&!g.b.pending&&!g.b.result)timer=setTimeout(()=>{if(!modal.open)dispatch('cpu')},slow(410))
@@ -265,6 +265,11 @@ function draw(){
 function dispatch(a,i){
  switch(a){
  case 'account':Wallet.open('login');return
+ case 'full':
+  // Fullscreen hides the browser bars, which matters most on a landscape phone.
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  else document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>warn('이 브라우저에서는 전체 화면을 열 수 없습니다.'))
+  return
  case 'sync':cloud.sync();return
  case 'offline':offlinePlay=true;showAccount();draw();return
  case 'remoteSave':case 'localSave':cloud.resolve(a==='localSave');return
@@ -314,6 +319,7 @@ document.addEventListener('click',e=>{
  const {a,i}=el.dataset;dispatch(a,i!==''&&Number.isFinite(Number(i))?Number(i):i)
 })
 modal.addEventListener('close',draw)
+document.addEventListener('fullscreenchange',()=>{if(!modal.open)draw()})
 modal.addEventListener('click',e=>{if(e.target===modal&& !modal.matches(':hover'))modal.close()})
 document.addEventListener('keydown',e=>{
  if(home||modal.open||e.repeat||e.ctrlKey||e.altKey||e.metaKey||document.querySelector("#walletDialog[open]")||m.run.phase!=='battle')return

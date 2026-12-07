@@ -16,17 +16,20 @@ function clear(s,ids=s.hand.slice(0,1)){
  E.act(s,ids)
  assert.equal(s.phase,'cash')
 }
+// Unseeded runs draw random bosses; switch the boss off the way Luchador does
+// so a one-card hand always ends the round.
+function calm(s){if(s.blind===2)Object.assign(s,{disabled:true,forced:null,hidden:[]})}
 function toShop(s){E.cash(s);if(s.phase==='shop')return s}
 function finalBoss(s){
  Object.assign(s,{ante:8,blind:2,phase:'blind'})
- E.begin(s);clear(s);E.cash(s)
+ E.begin(s);calm(s);clear(s);E.cash(s)
 }
 
 test('playing to the Ante 8 boss ends the run, records the win and offers endless mode',()=>{
  const s=fresh(),p=s.profile
  for(let a=1;a<=8;a++)for(let b=0;b<3;b++){
   assert.equal(s.ante,a);assert.equal(s.blind,b);assert.equal(s.phase,'blind')
-  E.begin(s);clear(s);E.cash(s)
+  E.begin(s);calm(s);clear(s);E.cash(s)
   if(a===8&&b===2)break
   assert.equal(s.phase,'shop');E.leaveShop(s)
  }
@@ -39,7 +42,7 @@ test('playing to the Ante 8 boss ends the run, records the win and offers endles
  // Endless: the next shop leads to Ante 9 and the win is not recorded again.
  E.nextShop(s);assert.equal(s.phase,'shop');assert.equal(s.ante,9)
  const streak=p.streak
- E.leaveShop(s);E.begin(s);clear(s);E.cash(s)
+ E.leaveShop(s);E.begin(s);calm(s);clear(s);E.cash(s)
  assert.equal(s.phase,'shop');assert.equal(p.streak,streak)
  assert.ok(E.target(s,2)>E.target({...s,ante:8},2))
  // Losing in endless mode keeps the win and the streak.
@@ -83,8 +86,8 @@ test('45 Joker unlocks each come from the matching play',()=>{
   wee(){const s=fresh();s.round=17;finalBoss(s);return s.profile},
   andy(){const s=fresh();s.round=11;finalBoss(s);return s.profile},
   x0(){const s=fresh();finalBoss(s);return s.profile},
-  showman(){const s=fresh();Object.assign(s,{ante:3,blind:2,phase:'blind'});E.begin(s);clear(s);E.cash(s);return s.profile},
-  flower(){const s=fresh();Object.assign(s,{ante:7,blind:2,phase:'blind'});E.begin(s);clear(s);E.cash(s);return s.profile},
+  showman(){const s=fresh();Object.assign(s,{ante:3,blind:2,phase:'blind'});E.begin(s);calm(s);clear(s);E.cash(s);return s.profile},
+  flower(){const s=fresh();Object.assign(s,{ante:7,blind:2,phase:'blind'});E.begin(s);calm(s);clear(s);E.cash(s);return s.profile},
   oops(){const s=fresh();E.begin(s);s.level[0]=400;E.act(s,[s.hand[0]]);assert.ok(s.best>=1e4);return s.profile},
   idol(){const s=fresh();E.begin(s);s.level[0]=1e5;s.level[1]=1e5;E.act(s,[s.hand[0]]);assert.ok(s.best>=1e6,String(s.best));return s.profile},
   stunt(){const s=fresh();E.begin(s);s.level[0]=1e5;s.j=[{t:'joker',k:'joker',n:0}];for(let i=0;i<4;i++)s.j.push({t:'joker',k:'stencil',n:0});E.act(s,[s.hand[0]]);assert.ok(s.best>=1e8,String(s.best));return s.profile},
@@ -135,7 +138,7 @@ test('16 voucher upgrades each come from the matching play',()=>{
   interest2(){const s=fresh();s.profile.counts.interest=9;s.money=30;E.begin(s);clear(s);return s.profile},
   blank2(){const s=shop();s.money=20;s.profile.counts.blank=9;s.voucher='blank';E.buy(s,'voucher');return s.profile},
   card2(){const s=shop();s.money=20;s.profile.counts.card=19;s.goods=[{t:'card',r:5,s:0}];E.buy(s,'goods',0);return s.profile},
-  down2(){const s=fresh();Object.assign(s,{ante:11,blind:2,won:true});E.begin(s);clear(s);E.cash(s);return s.profile},
+  down2(){const s=fresh();Object.assign(s,{ante:11,blind:2,won:true});E.begin(s);calm(s);clear(s);E.cash(s);return s.profile},
   boss2(){const s=fresh();for(const k of Object.keys(D.bosses).slice(0,22))P.discover(s,'boss',k);P.discover(s,'boss','small');P.discover(s,'boss','big');s.boss=Object.keys(D.bosses).find(k=>!s.profile.seen.includes('boss/'+k)&&D.bosses[k][2]!==8);s.blind=2;E.begin(s);return s.profile},
   size2(){const s=fresh();s.items=[{t:'spectral',k:'ectoplasm'}];s.j=[{t:'joker',k:'joker',n:0}];s.shrink=2;E.useItem(s,0,[]);return s.profile},
  }
@@ -150,8 +153,8 @@ test('16 voucher upgrades each come from the matching play',()=>{
 test('31 achievements each come from the matching play',()=>{
  const has=(p,id)=>p.awards.includes(id)
  const cases={
-  1(){const s=fresh();Object.assign(s,{ante:3,blind:2});E.begin(s);clear(s);E.cash(s);return s.profile},
-  2(){const s=fresh();Object.assign(s,{ante:7,blind:2});E.begin(s);clear(s);E.cash(s);return s.profile},
+  1(){const s=fresh();Object.assign(s,{ante:3,blind:2});E.begin(s);calm(s);clear(s);E.cash(s);return s.profile},
+  2(){const s=fresh();Object.assign(s,{ante:7,blind:2});E.begin(s);calm(s);clear(s);E.cash(s);return s.profile},
   3(){const s=fresh();finalBoss(s);return s.profile},
   4(){const p=P.profile();finalBoss(fresh('red',0,p));finalBoss(fresh('red',1,p));return p},
   5(){const p=P.profile();for(let i=0;i<4;i++)finalBoss(fresh('red',i,p));return p},

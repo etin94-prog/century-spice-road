@@ -1,12 +1,13 @@
+import { secondArt } from './second-component-art.js?v=art-1';
 import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js?v=replay-1';
 import {groups} from './second-catalog.js?v=replay-1';
 import {solved} from './second-solve.js?v=replay-1';
 import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=replay-1';
 import {rounds} from './second-cards.js?v=duo-2';
 import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=duo-2';
-import {decorate} from './second-materials.js?v=replay-1';
-import {touch,commitBuzz} from './second-touch.js?v=replay-1';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=duo-2';
+import {decorate} from './second-materials.js?v=art-1';
+import {touch,commitBuzz} from './second-touch.js?v=art-1';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=art-1';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 const requestedDay=new URLSearchParams(location.search).get('day');
@@ -108,6 +109,22 @@ function paint(){
  const tile=selectable?btn('',()=>choose(c.key)):chooseFace?btn('',()=>choose(String(i))):document.createElement('div');
  if(chooseFace)tile.setAttribute('aria-label',c.name+'에 베팅');
  tile.className='playing'+(selectable?' legal':'')+(c.red?' red-suit':'')+(c.value==='?'?' back':'');block(tile,'small',c.name);block(tile,'strong',c.value);
+  if(id===5||id===6) {
+   secondArt(tile,'shared/card-'+(c.value==='?'?'back':'frame')+'-9slice','--component-frame','component-frame');
+   if(c.value!=='?') {
+    const suits=['♣','♦','♥','♠'], symbol=c.value.at(-1), suitIndex=suits.indexOf(symbol);
+    if(id===5&&suitIndex>=0){
+     const rank=tile.querySelector('strong');rank.textContent=c.value.slice(0,-1);
+     const pip=block(rank,'i',symbol);pip.className='suit-pip';
+     tile.setAttribute('aria-label',c.name+' '+c.value);
+     secondArt(pip,'g5/suit-'+['club','diamond','heart','spade'][suitIndex]);
+    }
+    if(id===6){
+     const metal=({흑:'black',동:'bronze',은:'silver',금:'gold'})[c.name.at(-1)];
+     if(metal){tile.dataset.metal=metal;secondArt(tile,'g6/metal-'+metal);}
+    }
+   }
+  }
  const num=Number(c.value);if(num>=1&&num<=10&&id<=8&&!s.equation){
  const pips=block(tile,'span','');pips.className='pips';pips.setAttribute('aria-hidden','true');
  for(let i=0;i<num;i++)block(pips,'i','');

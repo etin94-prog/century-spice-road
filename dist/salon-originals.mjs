@@ -86,7 +86,7 @@ function routes(s, objective) {
   }
   const view = screen("공용 지도의 빈 구간 하나를 차지하세요. 6라운드 뒤 점수를 비교합니다.");
   const points = nodes.map(i => part("station-"+i, "station", label(i), 4, {
-    x:2*(i%side)+1, y:2*Math.floor(i/side)+1,
+    x:2*(i%side)+1, y:2*Math.floor(i/side)+1, bonus:objective==="stations"&&[0,3,5,6,9,10,12,15].includes(i),
   }));
   const links = edges.map(([a,b], i) => {
     const owner = s.links[i], fare = objective === "tolls" ? s.fares[i] : 0;
@@ -125,7 +125,7 @@ function market(s, objective) {
   view.show("현재 주문", s.orders.map(([n, extra], c) =>
     part("contract-"+c, "contract", n + colors[c] + " + 1" + colors[extra] +
       (objective === "daily" && c === s.round % 4 ? " · 특선" : ""), c,
-      { mark:colors[c], index:c })), 0, "orders");
+      { mark:colors[c], index:c, need:n, extra, points:n+2+(objective==="daily"&&c===s.round%4?4:0) })), 0, "orders");
   view.show("공용 재료", colors.map((mark,c) => part("supply-"+c,"goods",mark,c,{mark,count:null})), 0, "supply");
   s.stores.forEach((stock, p) => view.show(pawn(p) + " · " + value(p) + "점", stock.map((n, c) =>
     part("stock-"+p+"-"+c, "goods", colors[c]+n, c, {mark:colors[c],count:n})), 0, "wallet-"+p));

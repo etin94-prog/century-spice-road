@@ -116,7 +116,7 @@ jobs:
           node-version: 22
       - name: Check Balatro rules, scoring, replays and progress
         if: steps.scope.outputs.balatro == 'true'
-        run: node --test qa/balatro.mjs qa/balatro-parity.mjs qa/balatro-progress.mjs qa/balatro-replay.mjs qa/balatro-goals.mjs
+        run: node --test qa/balatro.mjs qa/balatro-parity.mjs qa/balatro-progress.mjs qa/balatro-replay.mjs qa/balatro-goals.mjs qa/balatro-texts.mjs
       - name: Replay Second 51 competitive games and solo puzzles
         if: steps.scope.outputs.second == 'true'
         run: |

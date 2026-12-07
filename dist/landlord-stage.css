@@ -101,16 +101,16 @@ body:not(.home) .bar{background:#293844}
 }
 @media(max-width:1050px){.game{grid-template-columns:170px minmax(320px,1fr) 245px;gap:12px}.cabinet{padding-inline:10px}.marquee{gap:5px}.payout{gap:4px;padding:0 5px}.payout button{padding:4px}.payout:has([data-a=hold]) small{display:none}}
 @media(max-width:800px){
- .game{margin:0 auto;gap:10px}.ledger{gap:5px}.left{display:block;padding:5px}.cash,.due{padding:5px}.due strong{font-size:17px;padding:1px 5px}.meter{height:6px}
- .marquee{margin:5px 0;font-size:16px}.marquee>div{width:65%}.marquee svg{height:22px}.marquee:before,.marquee:after{background-size:11px 12px}
- .reelLights i{height:3px}.cabinet{padding:0 8px 6px}.grid{gap:2px}
- .cell .sprite,.drum .sprite{width:min(80%,64px)}.cell:has(b) .sprite{width:min(64%,50px)}
- .ticker{margin-top:6px;padding:5px;font-size:12px;min-height:30px}.payout{min-height:45px}.payout button{font-size:13px}
- .rack{margin:0;padding:4px 6px}.action h2{font-size:19px}.spin{min-height:51px;font-size:22px}
- .playing{grid-template-columns:1fr 1fr;align-items:center}.playing :is(.stageTitle,.stageStep,.stageCaption,small){display:none}.stageArt{padding:6px;min-height:46px}.stageArt .sprite{width:27px}.stageArt strong{font-size:18px}.track{grid-column:1/-1;grid-row:2}
- .transport button{font-size:13px;padding:4px}
+ :where(html:not(.land)) .game{margin:0 auto;gap:10px}:where(html:not(.land)) .ledger{gap:5px}:where(html:not(.land)) .left{display:block;padding:5px}:where(html:not(.land)) .cash,:where(html:not(.land)) .due{padding:5px}:where(html:not(.land)) .due strong{font-size:17px;padding:1px 5px}:where(html:not(.land)) .meter{height:6px}
+ :where(html:not(.land)) .marquee{margin:5px 0;font-size:16px}:where(html:not(.land)) .marquee>div{width:65%}:where(html:not(.land)) .marquee svg{height:22px}:where(html:not(.land)) .marquee:before,:where(html:not(.land)) .marquee:after{background-size:11px 12px}
+ :where(html:not(.land)) .reelLights i{height:3px}:where(html:not(.land)) .cabinet{padding:0 8px 6px}:where(html:not(.land)) .grid{gap:2px}
+ :where(html:not(.land)) .cell .sprite,:where(html:not(.land)) .drum .sprite{width:min(80%,64px)}:where(html:not(.land)) .cell:has(b) .sprite{width:min(64%,50px)}
+ :where(html:not(.land)) .ticker{margin-top:6px;padding:5px;font-size:12px;min-height:30px}:where(html:not(.land)) .payout{min-height:45px}:where(html:not(.land)) .payout button{font-size:13px}
+ :where(html:not(.land)) .rack{margin:0;padding:4px 6px}:where(html:not(.land)) .action h2{font-size:19px}:where(html:not(.land)) .spin{min-height:51px;font-size:22px}
+ :where(html:not(.land)) .playing{grid-template-columns:1fr 1fr;align-items:center}:where(html:not(.land)) .playing :is(.stageTitle,.stageStep,.stageCaption,small){display:none}:where(html:not(.land)) .stageArt{padding:6px;min-height:46px}:where(html:not(.land)) .stageArt .sprite{width:27px}:where(html:not(.land)) .stageArt strong{font-size:18px}:where(html:not(.land)) .track{grid-column:1/-1;grid-row:2}
+ :where(html:not(.land)) .transport button{font-size:13px;padding:4px}
 }
-@media(max-height:710px) and (max-width:800px){.cell .sprite,.drum .sprite{width:36px}.cell:has(b) .sprite{width:31px}}
+@media(max-height:710px) and (max-width:800px){:where(html:not(.land)) .cell .sprite,:where(html:not(.land)) .drum .sprite{width:36px}:where(html:not(.land)) .cell:has(b) .sprite{width:31px}}
 @media(max-height:540px) and (min-width:640px){.game{margin-top:0}.cell .sprite,.drum .sprite,.cell:has(b) .sprite{width:34px}.marquee svg{height:22px}.ticker{padding:4px;min-height:28px}}
 .reelLights i.turning{background:#ff6c51;box-shadow:0 0 0 2px #7f1e28,0 0 9px #ff584b}
 .reelLights i.lit{background:#ffffcd;box-shadow:0 0 0 2px #994125,0 0 9px 3px #ffcb41}
@@ -226,16 +226,16 @@ dialog:has(.library) .bar button,.library .tabs button,.library summary{min-heig
 .library .row{flex-wrap:wrap}
 .library .full{min-height:44px}
 @media(max-width:620px){
- .library .atlasGrid{grid-template-columns:minmax(0,1fr);gap:8px}
- .library .atlasTile{padding:10px 21px 10px 10px;gap:10px}
- .library .atlasTile>.sprite{width:39px}
- .library .tileBody>b{font-size:17px}
- .library .tabs button{font-size:14px;padding-inline:2px}
- dialog:has(.library) .bar{padding:6px 9px;gap:4px}
- dialog:has(.library) .bar h2{font-size:17px}
- dialog:has(.library) .bar button{font-size:14px;padding:5px}
- .library .guideHero .portrait{width:56px}
- .library .guideHero b{font-size:21px}
+ :where(html:not(.land)) .library .atlasGrid{grid-template-columns:minmax(0,1fr);gap:8px}
+ :where(html:not(.land)) .library .atlasTile{padding:10px 21px 10px 10px;gap:10px}
+ :where(html:not(.land)) .library .atlasTile>.sprite{width:39px}
+ :where(html:not(.land)) .library .tileBody>b{font-size:17px}
+ :where(html:not(.land)) .library .tabs button{font-size:14px;padding-inline:2px}
+ :where(html:not(.land)) dialog:has(.library) .bar{padding:6px 9px;gap:4px}
+ :where(html:not(.land)) dialog:has(.library) .bar h2{font-size:17px}
+ :where(html:not(.land)) dialog:has(.library) .bar button{font-size:14px;padding:5px}
+ :where(html:not(.land)) .library .guideHero .portrait{width:56px}
+ :where(html:not(.land)) .library .guideHero b{font-size:21px}
 }
 
 body:not(.home) .content .guideStatus{color:var(--mint)}
@@ -254,9 +254,9 @@ body:not(.home) .content .guideFoot{color:#c0cdd4}
  .offerText strong{font-size:18px}.partner .sprite{width:22px}
 }
 @media(max-width:800px){
- .action:has(.offer) .picktools{order:1}.action:has(.offer) .events{order:2}
- .pickHint{font-size:12px}.offerTop kbd{display:none}
- .guideActions button{font-size:15px;padding-inline:5px}
+ :where(html:not(.land)) .action:has(.offer) .picktools{order:1}:where(html:not(.land)) .action:has(.offer) .events{order:2}
+ :where(html:not(.land)) .pickHint{font-size:12px}:where(html:not(.land)) .offerTop kbd{display:none}
+ :where(html:not(.land)) .guideActions button{font-size:15px;padding-inline:5px}
 }
 
 

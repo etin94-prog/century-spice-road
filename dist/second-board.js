@@ -82,4 +82,11 @@ export function playBoard(s,m){
  s.turn=1-p;
  if(!s.end&&!boardMoves(s).length){if(id===25)end(s,-1,'만판');else if(id===27||id===26)end(s,id===26?1:1-p,'모든 판 종료');else end(s,p,'상대가 둘 수 없습니다');}
 }
+export function wallSides(s,i){
+ return around(i,7).flatMap(j=>{
+  const index=s.walls.indexOf(edge(i,j));
+  if(index<0)return [];
+  return [{side:j===i+1?'right':j===i-1?'left':j>i?'bottom':'top',owner:index%2}];
+ });
+}
 export function wallStyle(s,i){return around(i,7).filter(j=>s.walls.includes(edge(i,j))).map(j=>'wall-'+(j===i+1?'r':j===i-1?'l':j>i?'b':'t')).join(' ');}

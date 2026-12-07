@@ -520,8 +520,21 @@ export function finishTurn(b,s){
   if(b.hold>=2)return '점수 승리'
  }
  if(!legal(b,-s).length&&!(s===-1&&canRescue(b))){
-  if(!checking)return s===1&&!b.modes.includes('mate')?'스테일메이트 승리':'패배'
+  if(!checking){
+   if(s===-1)return '패배'
+   if(!b.modes.includes('mate'))return '스테일메이트 승리'
+   b.draw='stalemate';return '무승부'
+  }
   return s===1?'체크메이트':'패배'
+ }
+ // Only checkmate wins under 'mate', so a deadlocked match would never end: replay the round instead.
+ if(b.modes.includes('mate')){
+  const key=b.side+b.a.map(p=>p?p.t+p.s+(p.m||''):'.').join()
+  b.seen={...b.seen,[key]:(b.seen?.[key]||0)+1}
+  const count=b.a.filter(Boolean).length
+  b.quiet=count===b.count?(b.quiet||0)+1:0;b.count=count
+  if(b.seen[key]>=3){b.draw='repeat';return '무승부'}
+  if(b.quiet>=100){b.draw='quiet';return '무승부'}
  }
  if(s===-1&&b.modes.includes('rush')&&b.turn>40)return '시간 초과'
  return ''

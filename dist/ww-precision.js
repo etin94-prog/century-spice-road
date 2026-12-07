@@ -1513,7 +1513,14 @@ for (const id of [32, 35])
       }
       // A wooden carrom coin: the artwork when it has loaded, else two lathe rings and a lit edge.
       const coinArt = ['pale-checker', 'dark-checker', 'red-disc'];
+      function carromArt(g, b, name) {
+        const image=window.WWComponentArt?.image('35-carrom/carrom-' + name);
+        if (!image) return false;
+        v.upright(g, b.x, b.y, () => g.drawImage(image, -b.r, -b.r, b.r * 2, b.r * 2));
+        return true;
+      }
       function coin(g, b) {
+        if (carromArt(g, b, ['white','black','queen'][b.side])) return;
         const r = b.r,
           [dx, dy] = v.below,
           [ax, ay] = v.across;
@@ -1750,7 +1757,7 @@ for (const id of [32, 35])
               ring(g, b.x, b.y, b.r + 2.5, '#fff2c48c', 1.2);
           guide(g);
           if (!scratch) {
-            orb(g, v, cue);
+            if (!carrom || !carromArt(g, cue, 'striker')) orb(g, v, cue);
             if (!carrom) {
               // a red training spot shows the cue ball's roll
               rolled(cue);

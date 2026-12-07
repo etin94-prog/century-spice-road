@@ -1,0 +1,183 @@
+/* Artwork becomes active after decoding, so missing files leave the printed fallback visible. */
+html[data-table="world"].ww-component-card-back :is(.card.back,.card-back):not(.ring-center .card-back,.ring-cards > .card-back){
+  background-image:var(--ww-component-card-back);
+  background-size:cover;
+}
+html[data-table="world"].ww-component-card-back .stack .card-back:not(:last-child){
+  background-size:100% auto;
+  background-position:top center;
+}
+/* Pig's tail: each ring button is a transparent target; its ::before is the card, so only that gets the back. */
+html[data-table="world"].ww-component-card-back body[data-game="30"] .ring-cards > .card-back::before,
+/* Face-down piles (war, takoyaki, last card), war stakes and the mini fans of hidden hands. */
+html[data-table="world"].ww-component-card-back :is(.deck-pile:not(.is-empty),.war-stake i,.mini-fan i){
+  background:#124e41 var(--ww-component-card-back) center/cover no-repeat;
+}
+html:is([data-table="blackjack"],[data-table="card-table"]).ww-component-casino-back .card.back{
+  background:var(--ww-component-casino-back) center/cover no-repeat,#701b2d;
+}
+html.ww-component-casino-back .card.back::before{content:none}
+
+html.ww-component-pip-s .card.suit-s .pips:not(.ace) i,
+html.ww-component-ace-s .card.suit-s .pips.ace i{
+  color:transparent;width:.8em;height:.8em;
+  background:var(--ww-component-pip-s) center/contain no-repeat;
+}
+html.ww-component-ace-s .card.suit-s .pips.ace{inset:18% 24.5%}
+html.ww-component-ace-s .card.suit-s .pips.ace i{background-image:var(--ww-component-ace-s);width:100%;height:auto;aspect-ratio:1}
+
+html.ww-component-court-j-s .card .court-jack[data-s="♠"]{background-image:var(--ww-component-court-j-s);background-size:contain}
+html.ww-component-court-j-s .stack .playing-card.portrait-jack.suit-s:last-child{--portrait:var(--ww-component-court-j-s)}
+html.ww-component-court-q-s .card .court-queen[data-s="♠"]{background-image:var(--ww-component-court-q-s);background-size:contain}
+html.ww-component-court-q-s .stack .playing-card.portrait-queen.suit-s:last-child{--portrait:var(--ww-component-court-q-s)}
+html.ww-component-court-k-s .card .court-king[data-s="♠"]{background-image:var(--ww-component-court-k-s);background-size:contain}
+html.ww-component-court-k-s .stack .playing-card.portrait-king.suit-s:last-child{--portrait:var(--ww-component-court-k-s)}
+html.ww-component-pip-h .card.suit-h .pips:not(.ace) i,
+html.ww-component-ace-h .card.suit-h .pips.ace i{
+  color:transparent;width:.8em;height:.8em;
+  background:var(--ww-component-pip-h) center/contain no-repeat;
+}
+html.ww-component-ace-h .card.suit-h .pips.ace{inset:18% 24.5%}
+html.ww-component-ace-h .card.suit-h .pips.ace i{background-image:var(--ww-component-ace-h);width:100%;height:auto;aspect-ratio:1}
+
+html.ww-component-court-j-h .card .court-jack[data-s="♥"]{background-image:var(--ww-component-court-j-h);background-size:contain}
+html.ww-component-court-j-h .stack .playing-card.portrait-jack.suit-h:last-child{--portrait:var(--ww-component-court-j-h)}
+html.ww-component-court-q-h .card .court-queen[data-s="♥"]{background-image:var(--ww-component-court-q-h);background-size:contain}
+html.ww-component-court-q-h .stack .playing-card.portrait-queen.suit-h:last-child{--portrait:var(--ww-component-court-q-h)}
+html.ww-component-court-k-h .card .court-king[data-s="♥"]{background-image:var(--ww-component-court-k-h);background-size:contain}
+html.ww-component-court-k-h .stack .playing-card.portrait-king.suit-h:last-child{--portrait:var(--ww-component-court-k-h)}
+html.ww-component-pip-c .card.suit-c .pips:not(.ace) i,
+html.ww-component-ace-c .card.suit-c .pips.ace i{
+  color:transparent;width:.8em;height:.8em;
+  background:var(--ww-component-pip-c) center/contain no-repeat;
+}
+html.ww-component-ace-c .card.suit-c .pips.ace{inset:18% 24.5%}
+html.ww-component-ace-c .card.suit-c .pips.ace i{background-image:var(--ww-component-ace-c);width:100%;height:auto;aspect-ratio:1}
+
+html.ww-component-court-j-c .card .court-jack[data-s="♣"]{background-image:var(--ww-component-court-j-c);background-size:contain}
+html.ww-component-court-j-c .stack .playing-card.portrait-jack.suit-c:last-child{--portrait:var(--ww-component-court-j-c)}
+html.ww-component-court-q-c .card .court-queen[data-s="♣"]{background-image:var(--ww-component-court-q-c);background-size:contain}
+html.ww-component-court-q-c .stack .playing-card.portrait-queen.suit-c:last-child{--portrait:var(--ww-component-court-q-c)}
+html.ww-component-court-k-c .card .court-king[data-s="♣"]{background-image:var(--ww-component-court-k-c);background-size:contain}
+html.ww-component-court-k-c .stack .playing-card.portrait-king.suit-c:last-child{--portrait:var(--ww-component-court-k-c)}
+html.ww-component-pip-d .card.suit-d .pips:not(.ace) i,
+html.ww-component-ace-d .card.suit-d .pips.ace i{
+  color:transparent;width:.8em;height:.8em;
+  background:var(--ww-component-pip-d) center/contain no-repeat;
+}
+html.ww-component-ace-d .card.suit-d .pips.ace{inset:18% 24.5%}
+html.ww-component-ace-d .card.suit-d .pips.ace i{background-image:var(--ww-component-ace-d);width:100%;height:auto;aspect-ratio:1}
+
+html.ww-component-court-j-d .card .court-jack[data-s="♦"]{background-image:var(--ww-component-court-j-d);background-size:contain}
+html.ww-component-court-j-d .stack .playing-card.portrait-jack.suit-d:last-child{--portrait:var(--ww-component-court-j-d)}
+html.ww-component-court-q-d .card .court-queen[data-s="♦"]{background-image:var(--ww-component-court-q-d);background-size:contain}
+html.ww-component-court-q-d .stack .playing-card.portrait-queen.suit-d:last-child{--portrait:var(--ww-component-court-q-d)}
+html.ww-component-court-k-d .card .court-king[data-s="♦"]{background-image:var(--ww-component-court-k-d);background-size:contain}
+html.ww-component-court-k-d .stack .playing-card.portrait-king.suit-d:last-child{--portrait:var(--ww-component-court-k-d)}
+html.ww-component-die-1 .die.face-1:not(.idle){background-image:var(--ww-component-die-1)}
+html.ww-component-die-1 .die.face-1:not(.idle)::before{content:none}
+html.ww-component-pips-1 .domino.face-1::before,
+html.ww-component-pips-1 .domino.end-1::after{background:var(--ww-component-pips-1) center/contain no-repeat}
+html.ww-component-die-2 .die.face-2:not(.idle){background-image:var(--ww-component-die-2)}
+html.ww-component-die-2 .die.face-2:not(.idle)::before{content:none}
+html.ww-component-pips-2 .domino.face-2::before,
+html.ww-component-pips-2 .domino.end-2::after{background:var(--ww-component-pips-2) center/contain no-repeat}
+html.ww-component-die-3 .die.face-3:not(.idle){background-image:var(--ww-component-die-3)}
+html.ww-component-die-3 .die.face-3:not(.idle)::before{content:none}
+html.ww-component-pips-3 .domino.face-3::before,
+html.ww-component-pips-3 .domino.end-3::after{background:var(--ww-component-pips-3) center/contain no-repeat}
+html.ww-component-die-4 .die.face-4:not(.idle){background-image:var(--ww-component-die-4)}
+html.ww-component-die-4 .die.face-4:not(.idle)::before{content:none}
+html.ww-component-pips-4 .domino.face-4::before,
+html.ww-component-pips-4 .domino.end-4::after{background:var(--ww-component-pips-4) center/contain no-repeat}
+html.ww-component-die-5 .die.face-5:not(.idle){background-image:var(--ww-component-die-5)}
+html.ww-component-die-5 .die.face-5:not(.idle)::before{content:none}
+html.ww-component-pips-5 .domino.face-5::before,
+html.ww-component-pips-5 .domino.end-5::after{background:var(--ww-component-pips-5) center/contain no-repeat}
+html.ww-component-die-6 .die.face-6:not(.idle){background-image:var(--ww-component-die-6)}
+html.ww-component-die-6 .die.face-6:not(.idle)::before{content:none}
+html.ww-component-pips-6 .domino.face-6::before,
+html.ww-component-pips-6 .domino.end-6::after{background:var(--ww-component-pips-6) center/contain no-repeat}
+html.ww-component-domino-body .domino[class*="face-"]{
+  background:var(--ww-component-domino-body) center/100% 100% no-repeat;
+}
+html.ww-component-domino-body .domino[class*="face-"]::before{border-right:0}
+/* The pips sit on the tile's top face, clear of its painted side and shadow (bottom and right). */
+html.ww-component-domino-body .domino[class*="face-"]::before{inset:13% 50% 22% 9%}
+html.ww-component-domino-body .domino[class*="face-"]::after{inset:13% 9% 22% 50%}
+/* My rack stands its tiles upright: an upright body, not the wide one stretched, and no extra line
+   (the body has its own groove). */
+html.ww-component-domino-body-v body[data-game="11"] .domino-rack.mine .domino[class*="face-"]{
+  background:var(--ww-component-domino-body-v) center/100% 100% no-repeat;
+}
+html.ww-component-domino-body-v body[data-game="11"] .domino-rack.mine .domino[class*="face-"]::before{inset:7% 18% 55% 12%;border:0}
+html.ww-component-domino-body-v body[data-game="11"] .domino-rack.mine .domino[class*="face-"]::after{inset:49% 18% 13% 12%}
+html.ww-component-safe-star body[data-game="13"] .ludo-cell.safe:not(.ludo-men){
+  color:transparent;background-image:var(--ww-component-safe-star);background-repeat:no-repeat;background-size:70%;background-position:center;
+}
+
+html.ww-component-hex-red body[data-game="7"] .board-grid.hex .cell.tone1:not(.aim)::before{
+  clip-path:none;background:var(--ww-component-hex-red) center/contain no-repeat;
+}
+html.ww-component-hex-blue body[data-game="7"] .board-grid.hex .cell.tone2:not(.aim)::before{
+  clip-path:none;background:var(--ww-component-hex-blue) center/contain no-repeat;
+}
+html.ww-component-ludo-pawn-jade body[data-game="13"] .ludo-men i.jade-pawn{
+  --pawn-filter:none;background-image:var(--ww-component-ludo-pawn-jade);
+}
+html.ww-component-ludo-pawn-gold body[data-game="13"] .ludo-men i.gold-pawn{
+  --pawn-filter:none;background-image:var(--ww-component-ludo-pawn-gold);
+}
+html.ww-component-ludo-pawn-red body[data-game="13"] .ludo-men i.red-pawn{
+  --pawn-filter:none;background-image:var(--ww-component-ludo-pawn-red);
+}
+html.ww-component-ludo-pawn-blue body[data-game="13"] .ludo-men i.blue-pawn{
+  --pawn-filter:none;background-image:var(--ww-component-ludo-pawn-blue);
+}
+/* A pawn on a square of its own colour: an ivory rim and a darker base shadow keep it readable. */
+html[class*="ww-component-ludo-pawn-"] body[data-game="13"] .ludo-men i{
+  filter:drop-shadow(0 0 1px #fff8e4) drop-shadow(0 0 1px #fff8e4) drop-shadow(0 0 .5px #fff8e4) drop-shadow(1px 2px 1.5px #120b06d0);
+}
+/* My pawn's number: a small disc at the foot, not a numeral across the pawn. */
+html[class*="ww-component-ludo-pawn-"] body[data-game="13"] .ludo-men i[data-n]::after{
+  left:auto;right:-7px;top:auto;bottom:-2px;translate:none;
+  display:grid;place-items:center;width:12px;height:12px;border-radius:50%;
+  font:800 9px/1 system-ui,sans-serif;color:#1c1c1c;text-shadow:none;
+  background:#fff8e6;box-shadow:0 0 0 1px #0007,0 1px 2px #000a;
+}
+@media (max-height:500px),(max-width:500px){
+  html[class*="ww-component-ludo-pawn-"] body[data-game="13"] .ludo-men i[data-n]::after{width:10px;height:10px;right:-7px;font-size:8px}
+}
+html.ww-component-ludo-pawn-jade .pawn-pick.jade::before{background-image:var(--ww-component-ludo-pawn-jade);filter:drop-shadow(0 1px 1px #000a)}
+html.ww-component-ludo-pawn-gold .pawn-pick.gold::before{background-image:var(--ww-component-ludo-pawn-gold);filter:drop-shadow(0 1px 1px #000a)}
+html.ww-component-ludo-pawn-red .pawn-pick.red::before{background-image:var(--ww-component-ludo-pawn-red);filter:drop-shadow(0 1px 1px #000a)}
+html.ww-component-ludo-pawn-blue .pawn-pick.blue::before{background-image:var(--ww-component-ludo-pawn-blue);filter:drop-shadow(0 1px 1px #000a)}
+html[class*="ww-component-ludo-pawn-"] .pawn-pick::before{width:17px;height:23px}
+html.ww-component-checker-light body[data-game="14"] :is(.point,.bar-slot) i:not(.dark-chip){
+  background:var(--ww-component-checker-light) center/100% 100% no-repeat;
+}
+html.ww-component-checker-dark body[data-game="14"] :is(.point,.bar-slot) i.dark-chip{
+  background:var(--ww-component-checker-dark) center/100% 100% no-repeat;
+}
+html.ww-component-disc-black body[data-game="15"] .reversi .cell.tone1::before{
+  background:var(--ww-component-disc-black) center/100% 100% no-repeat;
+}
+html.ww-component-disc-black.ww-component-disc-white.ww-component-disc-edge body[data-game="15"] .reversi .cell.flipped.tone1::before{
+  animation-name:ww-component-turn-black;
+}
+@keyframes ww-component-turn-black{
+  0%{scale:1 1;background-image:var(--ww-component-disc-white)}
+  50%{scale:1 1;background-image:var(--ww-component-disc-edge)}
+  100%{scale:1 1;background-image:var(--ww-component-disc-black)}
+}
+html.ww-component-disc-white body[data-game="15"] .reversi .cell.tone2::before{
+  background:var(--ww-component-disc-white) center/100% 100% no-repeat;
+}
+html.ww-component-disc-white.ww-component-disc-black.ww-component-disc-edge body[data-game="15"] .reversi .cell.flipped.tone2::before{
+  animation-name:ww-component-turn-white;
+}
+@keyframes ww-component-turn-white{
+  0%{scale:1 1;background-image:var(--ww-component-disc-black)}
+  50%{scale:1 1;background-image:var(--ww-component-disc-edge)}
+  100%{scale:1 1;background-image:var(--ww-component-disc-white)}
+}

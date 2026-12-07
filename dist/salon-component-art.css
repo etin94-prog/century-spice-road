@@ -1,0 +1,251 @@
+/* Painted components keep their existing text, outlines and input hit areas. */
+.salon-painted { background: transparent var(--salon-art) center / contain no-repeat !important; }
+.salon-linen:not(.salon-painted) { background-image: var(--salon-linen) !important; }
+:is(.piece,.move).salon-painted:is([data-object="printed-card"],[data-object="cheque"],[data-object="pattern-card"],[data-face="path"],[data-glaze]) {
+  background-size: 100% 100% !important;
+  box-shadow: none;
+}
+.salon-painted .corner-mark,
+.salon-painted .piece-art,
+.salon-painted .worm-engraving,
+.salon-painted[data-object="worm-die"]::before,
+.salon-painted[data-pips]::before,
+.salon-painted[data-pips]::after,
+.salon-painted[data-cup]::before { display: none; }
+.salon-painted[data-pips],
+.salon-painted[data-object="worm-die"],
+.salon-painted[data-object="ceramic"],
+.salon-painted[data-cup],
+.salon-painted.wall-print,
+[data-game="quixo"] .grid .piece.salon-painted {
+  color: transparent;
+  text-shadow: none;
+}
+.salon-painted[data-object="clover"] { border-radius: 5px; aspect-ratio: 1; }
+.salon-painted[data-pips] { min-inline-size: 44px; }
+.salon-painted[data-object="worm-tile"] { align-content: start; }
+.salon-painted .card-rank { align-self: start; text-shadow: 0 1px #fff1d1; }
+[data-game="thanks"] .salon-painted .card-rank { align-self: center; }
+[data-game="coloretto"] .salon-painted .card-rank { font-size: 0; }
+[data-game="coloretto"] .salon-painted[data-stacked] .card-rank { font-size: .65rem; }
+.row.salon-painted { padding: 8px; }
+[data-game="azul"] [data-surface="factory"] .row.salon-painted {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(22px,1fr));
+  justify-content: center;
+  width: max-content;
+  gap: 1px;
+  padding: 8px;
+}
+.lineSlot.salon-painted, .shape.salon-painted { color: transparent; box-shadow: none; border: none; }
+.salon-painted .shape { min-width: 15px; }
+[data-object="pattern-card"].salon-painted small { display: none; }
+.pawnModel.salon-painted { height: 80%; width: 66%; border: 0; box-shadow: none !important; }
+.pawnModel.salon-painted::before, .pawnModel.salon-painted::after { content: none; }
+.towerModel.salon-painted .tier, .towerModel.salon-painted .dome { display: none; }
+.salon-accessory { display: none; }
+.salon-accessory.salon-painted { display: inline-block; width: 23px; height: 23px; vertical-align: middle; flex: none; }
+.salon-accessory.bid-coin { margin-left: -5px; }
+[data-game="schotten"] h3 .salon-accessory { width: 36px; height: 36px; }
+[data-game="thanks"] [data-object="chips"].salon-painted { min-width: 46px; }
+.salon-stairs { display: flex; align-items: center; flex-direction: column; gap: 0; }
+.salon-step.salon-painted { width: 26px; height: 11px; display: block; position: relative; }
+.salon-step .salon-accessory.salon-painted { position: absolute; inset: auto auto 1px 4px; width: 20px; height: 20px; }
+[data-game="stop"] .piece:has(.salon-step.salon-painted)::after { content: none; }
+[data-part] .model.salon-painted { border: 0; box-shadow: none; }
+[data-part="die"] .model.salon-painted i { visibility: hidden; }
+[data-part="well"] .model.salon-painted,
+[data-part="card-back"] .model.salon-painted { color: transparent; }
+[data-part="glaze"] .model.salon-painted { font-size: 9px; place-items: end; padding: 0 4px; }
+[data-part="card-face"] .model.salon-painted { min-width: 40px; min-height: 56px; color: #362818; }
+[data-part="station"] .model.salon-painted { align-items: end; padding-top: 24px; }
+[data-part="rail"][data-axis="vertical"] .model.salon-painted { rotate: 90deg; }
+[data-part="rail"][data-axis="vertical"] .model.salon-painted .rail-fare { display: inline-block; rotate: -90deg; }
+[data-part="rail"] .model.salon-painted .salon-accessory { width: 25px; height: 25px; }
+[data-part="goods"] .model.salon-painted .model-mark { color: transparent; }
+[data-part="contract"] .model.salon-painted { color: #382719; }
+[data-part="contract"] .model.salon-painted b { background: #fff1c8e6; color: #352817; }
+.salon-painted.wall-print { background-size: cover !important; }
+
+
+[data-game="lost"] .rack-card.salon-painted,
+[data-game="schotten"] .rack-card.salon-painted { min-width: 28px; min-height: 36px; color: #2f2018; }
+[data-part="contract"] .model.salon-painted { position: relative; }
+.order-points { background: #f2df9f; border-radius: 1rem; padding: 1px 5px; position: absolute; top: 3px; right: 3px; }
+.order-good.salon-painted { position: relative; margin-right: 2px; }
+.salon-step .salon-accessory.salon-painted { filter: drop-shadow(0 1px 2px #23190bb0); }
+.casino { position: relative; isolation: isolate; }
+.vegas-mat.vegas-painted {
+ position: absolute; inset: 0; z-index: -1;
+ background: linear-gradient(0deg,#223c38 0%,#203b36ba 55%,#1b31279c),var(--salon-art) center / 100% 100% no-repeat;
+ pointer-events: none;
+}
+.vegas-bill.vegas-painted, .vegas-held.vegas-painted, .vegas-die.vegas-painted {
+ background: var(--salon-art) center / contain no-repeat;
+ color: transparent; text-shadow: none; display: inline-block; vertical-align: middle;
+}
+.casino em:has(.vegas-painted) { background: transparent; border: none; box-shadow: none; padding: 0; }
+.vegas-bill.vegas-painted { width: 63px; height: 30px; }
+.vegas-die.vegas-painted { width: clamp(29px,6.3vmin,48px); height: clamp(29px,6.3vmin,48px); transform: rotate(var(--die-angle)); }
+.vegas-held.vegas-painted { width: 20px; height: 20px; margin-left: -6px; }
+.vegas-stack { padding-inline-start: 6px; }
+
+[data-game="quarto"] .move:has(.pawnModel.salon-painted) { min-height: 63px; }
+[data-game="quarto"] .move .pawnModel.salon-painted {
+  width: 34px;
+  height: 36px !important;
+}
+[data-part="goods"] .model.salon-painted .model-mark { visibility:hidden; }
+[data-part="contract"] .model.salon-painted:has(.order-needs .salon-painted) {
+  min-width: 65px;
+  min-height: 54px;
+}
+[data-part="contract"] .model.salon-painted:has(.order-needs .salon-painted) b { display:none; }
+[data-part="contract"] .order-needs, [data-part="contract"] .order-points { display:none; }
+[data-part="contract"] .model.salon-painted:has(.order-needs .salon-painted) :is(.order-needs,.order-points) { display:flex; }
+.order-needs { align-items: end; gap:1px; margin-top: 17px; }
+.order-ingredient { position:relative; min-width:22px; }
+.order-ingredient strong {
+  position:absolute;inset:auto 0 1px auto;
+  font:700 10px/1 system-ui;background:#281c15;color:#fff8e9;
+  border-radius:6px;padding:2px;
+}
+.order-points { font:700 11px/1 system-ui; }
+.lineMap [data-part="rail"][data-axis="vertical"] .model.salon-painted { width:32px;height:17px; }
+.lineMap [data-part="rail"][data-axis="vertical"] .model.salon-painted .salon-accessory { rotate:-90deg; }
+.lineMap [data-part="station"] .model.salon-painted { padding-top:23px; background-position:center 1px !important; background-size:75% 75% !important;color:#fff5d8;text-shadow:0 1px 2px #1b1713; }
+.lifted-cube { transform: translateY(-4px); }
+.salon-deck.salon-painted {
+  width:41px;min-height:53px;
+  box-shadow:0 var(--stack-depth) 0 -2px #846743;
+  color:#fff2cc;
+  text-shadow:0 1px 3px #111;
+}
+/* Azul: every wall (mine and rivals') keeps square cells; factory and centre tiles never stretch. */
+body[data-game="azul"] #board .grid:has(.wall-print) { align-content: start; }
+body[data-game="azul"] #board .boardgroup .grid:has(.wall-print) > .piece { height: auto !important; min-height: 0; aspect-ratio: 1; min-width: 0; align-self: start; }
+body[data-game="azul"] #board .boardgroup[data-surface="factory"] .piece.salon-painted { background-size: contain !important; }
+body[data-game="azul"] #board .boardgroup[data-surface="factory"] .row:not(.salon-painted) {
+  display: flex; flex-wrap: wrap; gap: 3px; justify-content: start;
+}
+body[data-game="azul"] #board .boardgroup[data-surface="factory"] .row:not(.salon-painted) > .piece {
+  flex: none; width: 30px; height: 30px; min-width: 0; min-height: 0; padding: 0;
+}
+@media (orientation:landscape) and (min-width:650px) and (max-height:580px) {
+  body[data-game="azul"] #board:has([data-surface="factory"]) {
+    grid-template-columns: 63px 63px minmax(108px,1.25fr) minmax(84px,1fr);
+  }
+  body[data-game="azul"] #board .grid:has(.wall-print) { gap: 2px; }
+  body[data-game="azul"] #board .boardgroup[data-mine] .grid .piece { width: min(100%,34px); justify-self: center; }
+  body[data-game="azul"] #board .boardgroup[data-surface="factory"] .row.salon-painted {
+    width: 100%; grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  body[data-game="azul"] #board .boardgroup[data-surface="factory"] .row.salon-painted .piece { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; }
+  body[data-game="azul"] #board .boardgroup[data-surface="factory"] .row:not(.salon-painted) > .piece { width: 24px; height: 24px; }
+}
+
+/* --- Review fixes: boards keep square cells so painted holes line up with the touch targets. --- */
+#board .grid .piece-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body[data-game="quarto"] #board .grid.salon-painted {
+  background-size: 100% 100% !important;
+  aspect-ratio: 1; width: min(100%, 440px); margin-inline: auto;
+  /* Track percentages follow the board itself (padding % would follow the panel): holes sit at 20/40/60/80% across, 18/38/58/78% down. */
+  padding: 0; gap: 0; border: 0; box-shadow: none;
+  grid-template-columns: repeat(4, 20%); justify-content: center;
+  grid-template-rows: 8% repeat(4, 20%) 12%;
+}
+body[data-game="quarto"] #board .grid.salon-painted::before { content: ""; grid-column: 1 / -1; }
+body[data-game="quarto"] #board .grid.salon-painted > .piece {
+  width: 100%; height: auto; aspect-ratio: 1; min-height: 0; padding: 0; place-self: center;
+  border: 0; border-radius: 50%; box-shadow: none; background: transparent !important;
+  display: grid; place-items: center; color: transparent; text-shadow: none;
+}
+body[data-game="quarto"] #board .grid.salon-painted > button.piece { outline: 2px solid #f6cf81; outline-offset: -4px; }
+body[data-game="quarto"] #board .grid.salon-painted > button.piece:focus-visible { outline: 3px solid #fff0b3; }
+body[data-game="quarto"] #board .grid .pawnModel.salon-painted {
+  width: 72%; height: auto !important; aspect-ratio: 1; margin: 0;
+}
+
+body[data-game="gobble"] #board .grid { width: min(100%, 372px); margin-inline: auto; }
+body[data-game="gobble"] #board .grid > .piece { height: auto; aspect-ratio: 1; min-height: 0; padding: 0; }
+body[data-game="gobble"] #board .grid > .piece.salon-painted[data-cup] { background-size: 86% 86% !important; background-position: center 40% !important; }
+
+body[data-game="santorini"] #board .grid { width: min(100%, 520px); margin-inline: auto; }
+body[data-game="santorini"] #board .grid > .piece {
+  aspect-ratio: 1; height: auto; min-height: 0; padding: 2px 2px 3px;
+  display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 0;
+  font-size: 11px; line-height: 1.1;
+}
+body[data-game="santorini"] #board .grid > .piece.salon-painted {
+  /* Zoom past the tile's own rim so the grass reaches every edge of the cell. */
+  background-size: 120% 125% !important; background-position: 44% 37% !important; color: #142a1b; text-shadow: 0 1px 2px #f3f6df, 0 0 4px #f3f6df;
+}
+body[data-game="santorini"] #board .grid .towerModel {
+  position: relative; display: block; flex: none; width: 88%; height: auto; aspect-ratio: 1; margin-top: -14%;
+}
+body[data-game="santorini"] #board .grid .towerModel.salon-painted { background-size: contain !important; background-position: center bottom !important; }
+/* Workers stand on the roof of the floor they occupy (0-3); the level comes from the page. */
+body[data-game="santorini"] #board .grid .towerModel .worker.salon-painted {
+  position: absolute; left: 50%; bottom: calc(6% + var(--salon-level, 0) * 14%);
+  width: 56%; height: auto; aspect-ratio: 1; translate: -50% 0; transform: none;
+  margin: 0; border: 0; border-radius: 0; box-shadow: none; z-index: 1;
+}
+
+/* Banked-die wells and auction cards keep their own footprint. */
+[data-original-format] #board .piece[data-part="well"] .model.salon-painted {
+  place-self: center; inline-size: 40px; min-inline-size: 36px; block-size: auto; aspect-ratio: 1;
+}
+[data-original-format] .piece[data-part="contract"] .model.salon-painted { min-width: 92px; min-height: 64px; padding: 4px 4px 3px; }
+[data-original-format] .piece[data-part="contract"] .model.salon-painted > b { padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+[data-original-format] .piece:is([data-part="card-face"],[data-part="card-back"]) .model.salon-painted { width: 40px; height: 56px; min-width: 40px; flex: none; }
+.move .salon-accessory.bid-icon.salon-painted { width: 20px; height: 28px; margin-inline-end: 6px; }
+#actions .move:has(.bid-icon) { display: inline-flex; align-items: center; font-size: 17px; font-weight: 800; }
+/* Plain action buttons that used to borrow the cover crop now look like printed table buttons. */
+body:is([data-game="thanks"],[data-game="set"]) #actions .move[data-face="rack"]:not(.salon-painted),
+#actions .move[data-face="rack"]:has(.bid-icon) {
+  background: linear-gradient(160deg,#fff6dd,#e7cf9f); border: 2px solid #b48b55; color: #2a1c12; text-shadow: none;
+  box-shadow: inset 0 1px #fff, 0 3px 0 #6f5232, 0 5px 6px #0007;
+}
+
+/* Las Vegas: the amount is printed by the page on a legible slip over the bill. */
+.vegas-mat.vegas-painted {
+  background: linear-gradient(0deg,#223c38 0%,#203b36c4 55%,#1b3127a6),var(--salon-art) center 56% / max(118%, 140px) auto no-repeat;
+}
+.vegas-bill.vegas-painted { position: relative; width: 96px; height: 46px; color: #2a1c10; }
+.vegas-bill b {
+  position: absolute; left: 6px; top: 50%; translate: 0 -50%;
+  padding: 3px 5px; border-radius: 6px;
+  font: 800 15px/1 system-ui, sans-serif; letter-spacing: -.02em;
+  color: #2a1c10; background: #fff4d8f2; box-shadow: 0 0 0 1px #b4874a, 0 1px 2px #0005;
+}
+.vegas-bill:not(.vegas-painted) b { position: static; translate: none; }
+
+/* Small component fixes. */
+.salon-accessory.deck-icon.salon-painted { width: 18px; height: 25px; margin-inline-end: 4px; }
+[data-part="glaze"] .model.salon-painted { min-width: 34px; min-height: 34px; font-size: 11px; }
+[data-game="coloretto"] .row.salon-painted { min-height: 74px; min-width: 120px; background-size: 100% 100% !important; }
+body[data-game="thanks"] #actions .move:has(.salon-accessory) { display: inline-flex; align-items: center; gap: 6px; }
+body[data-game="thanks"] #actions .move .salon-accessory.salon-painted { width: 28px; height: 28px; }
+[data-object="pattern-card"].salon-painted .shape.salon-painted { min-width: 0; width: 22px; height: 44px; transform: none; border-radius: 0; }
+body[data-game="set"] :is(.choices,.row) [data-object="pattern-card"].salon-painted { min-width: 92px; min-height: 66px; }
+body:is([data-game="stop"],[data-game="worms"]) .salon-painted[data-pips] { width: 52px; height: 52px; min-inline-size: 52px; background-size: 118% !important; }
+@media (orientation:landscape) and (max-height:580px) {
+  body[data-game="quarto"] #board .grid.salon-painted { width: min(100%, max(230px, calc(100dvh - 120px))); }
+  body[data-game="gobble"] #board .grid { width: min(100%, max(210px, calc(100dvh - 140px))); }
+}
+@media (orientation:landscape) and (max-height:580px) {
+  body[data-game="santorini"] #board .grid { width: min(100%, max(250px, calc(100dvh - 100px))); }
+  body[data-game="santorini"] #board .grid > .piece { font-size: 9px; }
+}
+@media (max-height:580px), (max-width:700px) {
+  .vegas-bill.vegas-painted { width: 80px; height: 38px; }
+  .vegas-bill b { left: 4px; padding: 2px 4px; font-size: 13px; }
+}
+/* Azul pattern lines shrink their slots in a narrow column instead of spilling over the wall. */
+@media (orientation:landscape) and (min-width:650px) and (max-height:580px) {
+  body[data-game="azul"] #board .boardgroup[data-mine][data-surface="tray"] .piece[data-line] { min-width: 0; overflow: hidden; }
+  body[data-game="azul"] #board .boardgroup[data-mine][data-surface="tray"] .piece[data-line] .lineSlots { flex: 1 1 auto; justify-content: flex-end; min-width: 0; max-width: 100%; }
+  body[data-game="azul"] #board .boardgroup[data-mine][data-surface="tray"] .piece[data-line] .lineSlot { width: auto; flex: 0 1 28px; min-width: 10px; }
+}
+[data-original-format="tiles"] #board [data-key="offers"] .piece[data-part="glaze"] { width: 50px; }
+[data-original-format="tiles"] #board [data-key="offers"] [data-part="glaze"] .model.salon-painted { width: 42px; height: 42px; place-self: center; }

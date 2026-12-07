@@ -197,3 +197,6 @@ header button,header a{flex:none}
 #surface.curtain{display:grid;place-content:center;justify-items:center;gap:10px;min-height:180px;text-align:center}
 #surface.curtain b{font-size:2.6rem;line-height:1}
 #surface.curtain p{margin:0}
+/* A lifted black/white bid tile keeps its own ebony/ivory face (the generic lifted card is ivory). */
+#moves.hand .hand-card.black-bid.lifted{background:#252a28 url(art/second/tile-ebony.webp) center/100% 100% no-repeat;color:#fff4cf}
+#moves.hand .hand-card.white-bid.lifted{background:#d2bd93 url(art/second/tile-ivory.webp) center/100% 100% no-repeat;color:#252924}

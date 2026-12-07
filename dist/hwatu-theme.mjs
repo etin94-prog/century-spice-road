@@ -17,5 +17,5 @@ export function setHwatuPreference(kind, choice) {
 export function hwatuFace(n) {
   return hwatuPreference('art') === 'original'
     ? 'art/worldwide/hana-' + n + '.svg'
-    : 'art/worldwide/hwatu-classic/' + n + '.webp'
+    : 'art/worldwide/hwatu-classic/' + n + '.webp?v=vivid-1'
 }

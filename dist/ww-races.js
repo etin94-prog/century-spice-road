@@ -240,6 +240,7 @@ register(
           'ludo-cell ' +
             c.cls +
             (c.home ? ' pawn-socket' : '') +
+            (c.text === '★' ? ' safe' : '') +
             (ready ? ' movable' : '') +
             (c.dest ? ' ludo-dest' + (c.hit ? ' ludo-hit' : '') : '') +
             (moved && c.who?.some((w) => w.s === moved.s && w.i === moved.i) ? ' last-move' : ''),

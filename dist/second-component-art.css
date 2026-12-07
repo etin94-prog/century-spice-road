@@ -1,0 +1,217 @@
+/* A component only replaces its existing material once that image loads. */
+.component-painted {
+  background: transparent var(--component-art) center / 100% 100% no-repeat !important;
+}
+#moves.hand .hand-card.component-painted:not(.white-bid):not(.black-bid),
+.bet-rail .bet-chip.component-painted {
+  border-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 3px #1b1815b0);
+}
+#moves.hand .hand-card.lifted.component-lifted {
+  background-image: var(--component-lifted) !important;
+}
+/* Lifted chips and bid cards: the painted art drops the old box-shadow ring, so the pick is
+   marked by a gold glow that follows the art's own outline. */
+#moves.hand .hand-card.lifted.component-painted:not(.white-bid):not(.black-bid),
+#moves.hand .hand-card.lifted:is(.white-bid,.black-bid),
+.bet-rail .bet-chip.lifted.component-painted {
+  filter: drop-shadow(0 0 1.5px #ffe29a) drop-shadow(0 0 5px #ffcb70) drop-shadow(0 0 10px #ffb64d99) drop-shadow(0 12px 9px #000a);
+}
+#moves.hand .hand-card.lifted.component-lifted { color: #4a2a0e; }
+.bet-rail .bet-chip.component-painted { text-shadow: 0 2px 3px #000; }
+
+#surface:is(.memory-table,.equation-table) .playing.component-frame {
+  background: transparent;
+  border: 4px solid transparent;
+  border-image: var(--component-frame) 40 fill / 7px stretch;
+  box-shadow: none;
+}
+/* Metal tiles (equation poker) show their own plate instead of the ivory card frame. */
+#surface:is(.memory-table,.equation-table) .playing.component-painted[data-metal] {
+  border: 0;
+  border-image: none;
+  filter: drop-shadow(1px 3px 2px #0b1a1499);
+}
+#surface .playing.component-painted[data-metal]:is([data-metal=silver],[data-metal=gold]) { color: #241a12; text-shadow: 0 1px 0 #fff6dc99; }
+#surface .playing.component-painted[data-metal]:is([data-metal=black],[data-metal=bronze]) { color: #fff1d2; text-shadow: 0 1px 2px #120b06, 0 0 4px #120b06aa; }
+#surface .playing.component-painted[data-metal] :is(small,strong) { color: inherit; }
+#surface .playing.component-painted[data-metal] small { font-weight: 700; }
+.suit-pip.component-painted { display: inline-block; width: 1em; height: 1em; vertical-align: -.12em; color: transparent; }
+
+/* Wall go: one rail per edge, owned by the cell to its left/top and centred on the boundary. */
+.component-wall {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+.component-wall:not(.component-painted) { visibility: hidden; }
+.component-wall.right { top: calc(-9% - 1px); bottom: calc(-9% - 1px); right: calc(-9% - 1px); width: 18%; }
+.component-wall.bottom { left: calc(-9% - 1px); right: calc(-9% - 1px); bottom: calc(-12% - 1px); height: 24%; }
+.g1 .cell:has(.component-wall.component-painted), .g2 .cell:has(.component-wall.component-painted) { z-index: 2; }
+:is(.g1,.g2):has(.component-wall.component-painted) .cell:is(.wall-l,.wall-r,.wall-t,.wall-b) { border-width: 0; }
+
+.cell .sculpt.component-painted { background-size: contain !important; }
+.cell .sculpt.fallen { opacity: .55; }
+.cell .sculpt.fallen:not(.component-painted), .river-art:not(.component-painted), .boat-art:not(.component-painted) { visibility: hidden; }
+
+/* Dominoes: each half's art is open on the joined side and reaches across the grid gap. */
+.board .cell.component-domino.domino-half, .cell.component-domino { background: transparent !important; font-size: 0; border: 0; box-shadow: none !important; overflow: visible; }
+.cell.component-domino::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: var(--component-domino) center / 100% 100% no-repeat;
+}
+.cell.component-domino.join-right::before { right: -2px; }
+.cell.component-domino.join-left::before { left: -2px; }
+.cell.component-domino.join-down::before { bottom: -2px; }
+.cell.component-domino.join-up::before { top: -2px; }
+
+.component-painted.ivory-piece.fixed { filter: none; }
+.component-painted.inked-square,
+.component-painted.inlaid-letter[data-engraved],
+.marker.component-painted[data-claimed] { color: transparent; text-shadow: none; }
+.component-painted.peg-hole { color: transparent; background-size: 73% 73% !important; }
+.bingo-board .marker.component-painted { width: 40px; height: 40px; }
+.bingo-board .marker.component-painted:not([data-claimed]) { color: #fff3d6; font-weight: 800; text-shadow: 0 1px 2px #000, 0 0 5px #000c; }
+
+/* Heavy 13: the pedestal is drawn under the weights; the card keeps its ivory face. */
+.rock-stand.component-painted {
+  aspect-ratio: 16 / 9;
+  width: 78px;
+  justify-self: center;
+  padding: 0 8px 15px;
+  border-bottom: 0;
+  background-size: 100% auto !important;
+  background-position: center bottom !important;
+}
+.rock-stand .weight.component-painted { width: 27px; height: 27px; margin: 0 -2px -3px; }
+.rock-stand .weight.component-painted b { color: #fff4d5; font-size: 12px; font-weight: 800; left: 0; right: 0; bottom: 5px; text-align: center; text-shadow: 0 1px 2px #120b06, 0 0 4px #120b06; }
+
+.sim-vertex.component-painted {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  padding: 0; border: 0; box-shadow: none;
+  background-size: contain !important;
+  color: #2b1a0c; font-weight: 800; text-shadow: 0 1px 0 #ffe9b880;
+}
+.sim-vertex.component-painted:disabled { filter: saturate(.55) brightness(.8); }
+
+/* Tower of Hanoi: painted rings carry their own shading; the number sits right of the bore. */
+.spindle.component-painted { background-size: auto 100% !important; height: 78%; min-height: 60px; }
+.spindle .ring.component-painted {
+  height: 32px;
+  min-height: 16px;
+  margin-top: -12px;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 3px 14% 0 0;
+  font: 800 12px/1 system-ui, sans-serif;
+  color: #fff7df;
+  text-shadow: 0 1px 2px #120c08, 0 0 3px #120c08;
+}
+.spindle .ring.component-painted:first-child { margin-top: 0; }
+
+/* River crossing: banks on either side, river in the middle column, boat floating on it. */
+.river-table {
+  position: relative;
+  isolation: isolate;
+  display: grid !important;
+  grid-template-columns: auto minmax(110px, 1.3fr) auto;
+  align-items: stretch;
+  gap: 0;
+  min-width: min(100%, 420px);
+}
+.river-table .shore { position: relative; z-index: 1; grid-row: 1; width: clamp(100px, 15vw, 150px); }
+.river-table > div.shore:nth-of-type(1) { grid-column: 1; }
+.river-table > div.shore:nth-of-type(2) { grid-column: 3; }
+.river-table .shore img { width: clamp(35px, 5vw, 52px); height: clamp(37px, 5.2vw, 54px); }
+.river-art { grid-row: 1; grid-column: 2; position: relative; margin: 4px -10px; pointer-events: none; z-index: 0; }
+.boat-art { grid-row: 1; grid-column: 2; position: relative; z-index: 2; width: 92%; aspect-ratio: 2; align-self: center; pointer-events: none; }
+.boat-art.departure { justify-self: start; margin-left: 2px; }
+.boat-art.arrival { justify-self: end; margin-right: 2px; }
+
+.inlay-shapes { display: none; justify-content: center; align-items: center; gap: 5%; position: absolute; inset: 6%; }
+.inlay-shapes.component-symbols { display: flex; }
+.inlay-shapes i { flex: 0 0 26%; height: 56%; background: var(--component-symbol) center / contain no-repeat; }
+.cell:has(.inlay-shapes.component-symbols) { font-size: 0 !important; color: transparent; text-shadow: none; }
+.cell:has(.inlay-shapes.component-symbols)::after { content: none; }
+
+.lamp-pad .lamp.component-painted { border-color: transparent; position: relative; }
+:is(.lamp-pad .lamp:active,.sequence .bulb):is(.component-glow)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: var(--component-glow) center / contain no-repeat;
+  mix-blend-mode: screen;
+}
+.sequence .bulb.component-painted { position: relative; }
+
+/* Balance: a scale large enough to read, coins resting in their pans. */
+.balance-model.component-painted {
+  width: min(440px, 94%);
+  max-width: none;
+  height: clamp(100px, 17vmin, 136px);
+  margin: 0 0 18px;
+  background-size: 100% 100% !important;
+}
+.balance-model.component-painted::before { content: none; }
+.balance-model.component-painted .beam { top: 16%; height: 14%; left: 4%; right: 4%; transform-origin: center; }
+.balance-model .pan.component-painted {
+  position: relative; top: 30%; width: 36%; height: 240%; border: 0; padding: 0;
+  transform: rotate(var(--upright,0deg)); transform-origin: center top;
+}
+.pan-coins { display: none; }
+.pan.component-painted .pan-coins {
+  display: flex; position: absolute; inset: auto 12% 26%; justify-content: center; align-items: flex-end; flex-wrap: wrap-reverse;
+}
+.pan-coins .coin-relief {
+  position: relative; inset: auto; z-index: auto;
+  width: clamp(16px, 3.4vmin, 24px); height: clamp(16px, 3.4vmin, 24px); margin: 0 -3px -4px;
+}
+.pan.component-painted .pan-count {
+  display: block; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  white-space: nowrap; padding: 1px 7px; border-radius: 7px;
+  background: #142520d9; color: #ffeec6; font: 700 clamp(12px, 2.6vmin, 15px)/1.35 system-ui, sans-serif; text-shadow: none;
+}
+
+/* Skyscraper: towers fill the cell, height shown as a clear badge. */
+.g48 .tower.component-painted,
+.g48 .tower.component-painted.atelier-relief {
+  left: 3%; width: 94%; bottom: 3%; height: 94%;
+  transform: none; border: 0; box-shadow: none;
+  background-size: contain !important; background-position: center bottom !important;
+}
+.g48 .cell:has(.tower.component-painted) { color: transparent; }
+.g48 .cell:has(.tower.component-painted)::before {
+  content: attr(data-height);
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  z-index: 2;
+  min-width: 1.35em;
+  padding: 0 .2em;
+  border-radius: .45em;
+  background: #2b1d12e6;
+  box-shadow: 0 1px 2px #0009, inset 0 0 0 1px #e0b86a;
+  color: #ffe9b8;
+  font: 800 .78em/1.4 Georgia, serif;
+  text-align: center;
+}
+
+.g37 .sculpt.face-left.component-painted { transform: scaleX(-1); }
+.g18 .sculpt.component-painted + .piece-mark,
+.g32 .sculpt.component-painted + .piece-mark { display: none; }
+/* The poison square stretches exactly like its atelier neighbours (400% sprite cells). */
+.g18 .sculpt.component-painted { background-size: 100% 100% !important; }
+/* Target sum: the big number tiles get numbers sized to the tile. */
+.board.g51 .cell { font-size: clamp(20px, 6.2vmin, 46px); }
+@media (max-height: 500px) {
+  .balance-model.component-painted { height: 80px; width: min(330px, 92%); margin-bottom: 14px; }
+  .tray:has(.balance-model) .board.g47 { width: min(100%, 38dvh); }
+}
