@@ -102,7 +102,7 @@ async function main(){
    p.setDefaultTimeout(30000)
    const errors=[];p.on('pageerror',e=>errors.push(e.message))
    await p.goto(base.startsWith('file:')?base:base+'landlord.html');await p.tap('[data-a=new]');await p.tap('[data-a=start]')
-   await p.evaluate(()=>{const d=JSON.parse(localStorage['landlord-run-v1']);d.fast=true;localStorage['landlord-run-v1']=JSON.stringify(d)})
+   await p.evaluate(()=>{const k='__landlord-v2:';if(localStorage[k]){const e=JSON.parse(localStorage[k]);e.data.fast=true;localStorage[k]=JSON.stringify(e)}else{const d=JSON.parse(localStorage['landlord-run-v1']);d.fast=true;localStorage['landlord-run-v1']=JSON.stringify(d)}})
    await p.reload();await p.tap('[data-a=resume]')
    await p.tap('[data-a=turn]');await p.waitForTimeout(300)
    const cls=()=>p.evaluate(()=>document.documentElement.className)
