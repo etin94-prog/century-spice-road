@@ -307,15 +307,27 @@ const cardAudio = (() => {
       buses[name].gain.setTargetAtTime(volume[name]/100, context.currentTime, .02);
     }
   }
-  function loadVoice(result) {
-    if (!clips[result]) {
-      clips[result] = fetch('audio/card-' + result + '.mp3')
-        .then(response => {
-          if (!response.ok) throw Error('Voice clip unavailable');
-          return response.arrayBuffer();
-        }).then(bytes => context.decodeAudioData(bytes)).catch(() => null);
+  function voiceClip(path) {
+    if (!clips[path]) {
+      clips[path] = fetch(path).then(response => {
+        if (!response.ok) throw Error('Voice clip unavailable');
+        return response.arrayBuffer();
+      }).then(bytes => context.decodeAudioData(bytes)).catch(() => {
+        delete clips[path];
+        return null;
+      });
     }
-    return clips[result];
+    return clips[path];
+  }
+
+  async function loadVoice(result) {
+    const { table, dealerVoice } = document.documentElement.dataset;
+    if (table === 'blackjack' && ['casino', 'anime', 'male'].includes(dealerVoice)) {
+      const suffix = result === 'win' ? '' : '-' + result;
+      const clip = await voiceClip('audio/blackjack-dealer-' + dealerVoice + suffix + '.mp3');
+      if (clip) return clip;
+    }
+    return voiceClip('audio/card-' + result + '.mp3');
   }
   // Cues asked for before the context runs (a first tap, or a press that comes before its
   // pointerup) wait here briefly and play as soon as the gesture has unlocked audio.
