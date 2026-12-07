@@ -3,7 +3,7 @@
    Symbol and item drafts rise over the reels as a sheet. */
 .peekBtn,.touchHint,.seeBoard,.focusNote{display:none}
 /* Symbol note on the reels (touch) */
-.tip{position:fixed;z-index:20;width:min(320px,calc(100vw - 16px));display:flex;gap:10px;align-items:flex-start;padding:10px 11px;text-align:left;
+.tip{position:fixed;z-index:20;width:min(320px,calc(var(--vw,100vw) - 16px));display:flex;gap:10px;align-items:flex-start;padding:10px 11px;text-align:left;
  background:#1d2a35;color:#fff5de;border:2px solid #0b141d;border-left:5px solid var(--rarity,#c9a4ff);border-radius:9px;box-shadow:0 6px 0 #0b141d,0 14px 30px #000a;word-break:keep-all;overflow-wrap:anywhere;animation:tipIn .12s ease-out both}
 .tip .portrait{width:46px;--accent:var(--rarity)}
 .tip>div{flex:1;min-width:0}
@@ -30,214 +30,277 @@ button:enabled:active{filter:brightness(.92)}
 .cell[data-a=cell]:active{transform:scale(.95);filter:brightness(1.25)}
 
 @media(max-width:800px){
- body:not(.home) main{padding:0 8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
- /* Header: one slim row */
+ :where(html:not(.land)) body:not(.home) main{padding:0 8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+ :where(html:not(.land)) /* Header: one slim row */
  body:not(.home) header{padding:max(6px,env(safe-area-inset-top)) 0 6px;gap:4px}
- body:not(.home) header button,body:not(.home) header a{min-height:40px;padding:4px 10px;font-size:13px}
- body:not(.home) .tools{gap:4px}
- body:not(.home) .game{gap:8px;min-height:calc(100dvh - 54px);padding-bottom:0}
+ :where(html:not(.land)) body:not(.home) header button,:where(html:not(.land)) body:not(.home) header a{min-height:40px;padding:4px 10px;font-size:13px}
+ :where(html:not(.land)) body:not(.home) .tools{gap:4px}
+ :where(html:not(.land)) body:not(.home) .game{gap:8px;min-height:calc(100dvh - 54px);padding-bottom:0}
 
- /* Rent HUD: floor and shortcuts on the first row, the three numbers below */
+ :where(html:not(.land)) /* Rent HUD: floor and shortcuts on the first row,:where(html:not(.land)) the three numbers below */
  .ledger{grid-template-columns:1fr 1.45fr .85fr;grid-template-areas:"floor btns btns" "cash due left";gap:5px 6px;padding:6px 7px}
- .ledger .floor{grid-area:floor;font-size:15px;padding:0 2px;flex-wrap:wrap;gap:0 6px;justify-content:flex-start;line-height:1.15}
- .ledger .floor small{font-size:11px;letter-spacing:.04em}
- .ledgerButtons{grid-area:btns;display:flex;gap:4px}
- .ledgerButtons button{flex:1 1 auto;min-height:38px;padding:3px 6px;font-size:13px;white-space:nowrap}
- .ledgerButtons .long{display:none}
- .cash{grid-area:cash}.due{grid-area:due}.left{grid-area:left}
- .cash,.due,.left{padding:4px 5px;min-height:52px;display:flex;flex-direction:column;justify-content:center}
- .cash small,.left small{font-size:11px;letter-spacing:.02em}
- .cash strong,.left strong{font-size:22px;line-height:1.15}
- .due .row{font-size:12px;gap:4px}.due strong{font-size:16px}
- .due>span{font-size:11px;line-height:1.2}.meter{height:6px;margin:3px 0}
- .tokens{display:none}
+ :where(html:not(.land)) .ledger .floor{grid-area:floor;font-size:15px;padding:0 2px;flex-wrap:wrap;gap:0 6px;justify-content:flex-start;line-height:1.15}
+ :where(html:not(.land)) .ledger .floor small{font-size:11px;letter-spacing:.04em}
+ :where(html:not(.land)) .ledgerButtons{grid-area:btns;display:flex;gap:4px}
+ :where(html:not(.land)) .ledgerButtons button{flex:1 1 auto;min-height:38px;padding:3px 6px;font-size:13px;white-space:nowrap}
+ :where(html:not(.land)) .ledgerButtons .long{display:none}
+ :where(html:not(.land)) .cash{grid-area:cash}:where(html:not(.land)) .due{grid-area:due}:where(html:not(.land)) .left{grid-area:left}
+ :where(html:not(.land)) .cash,:where(html:not(.land)) .due,:where(html:not(.land)) .left{padding:4px 5px;min-height:52px;display:flex;flex-direction:column;justify-content:center}
+ :where(html:not(.land)) .cash small,:where(html:not(.land)) .left small{font-size:11px;letter-spacing:.02em}
+ :where(html:not(.land)) .cash strong,:where(html:not(.land)) .left strong{font-size:22px;line-height:1.15}
+ :where(html:not(.land)) .due .row{font-size:12px;gap:4px}:where(html:not(.land)) .due strong{font-size:16px}
+ :where(html:not(.land)) .due>span{font-size:11px;line-height:1.2}:where(html:not(.land)) .meter{height:6px;margin:3px 0}
+ :where(html:not(.land)) .tokens{display:none}
 
- /* Reels sized from the remaining height so the lever stays on screen */
+ :where(html:not(.land)) /* Reels sized from the remaining height so the lever stays on screen */
  .cabinet{padding:0 7px 5px;border-width:3px}
- .marquee{margin:4px 0 3px}.marquee svg{height:clamp(14px,2.6dvh,22px)}
- .reelLights{margin:0 8px 3px}
- .grid{padding:3px;gap:3px}
- .cell{height:clamp(44px,calc((100dvh - 470px)/4),21vw)}
- /* Spare height on tall phones goes above and below the slot, not into one gap */
- .cabinet{margin-top:auto}.rack{margin-bottom:auto}
- .cell .sprite,.drum .sprite{width:min(80%,calc(min(18vw,(100dvh - 470px)/4) * .82))}
- .cell:has(b) .sprite{width:min(64%,calc(min(18vw,(100dvh - 470px)/4) * .66))}
- .reel>span>.sprite{width:min(64%,calc((100dvh - 470px)/4 * .7))}
- .ticker{margin-top:5px;padding:4px 6px;font-size:12px;min-height:26px;line-height:1.35}
- .payout{min-height:44px;margin:0}
- .payout small{font-size:11px}
- .payout button{min-height:40px}
+ :where(html:not(.land)) .marquee{margin:4px 0 3px}:where(html:not(.land)) .marquee svg{height:clamp(14px,2.6dvh,22px)}
+ :where(html:not(.land)) .reelLights{margin:0 8px 3px}
+ :where(html:not(.land)) .grid{padding:3px;gap:3px}
+ :where(html:not(.land)) .cell{height:clamp(44px,calc((100dvh - 470px)/4),21vw)}
+ :where(html:not(.land)) /* Spare height on tall phones goes above and below the slot,:where(html:not(.land)) not into one gap */
+ .cabinet{margin-top:auto}:where(html:not(.land)) .rack{margin-bottom:auto}
+ :where(html:not(.land)) .cell .sprite,:where(html:not(.land)) .drum .sprite{width:min(80%,calc(min(18vw,(100dvh - 470px)/4) * .82))}
+ :where(html:not(.land)) .cell:has(b) .sprite{width:min(64%,calc(min(18vw,(100dvh - 470px)/4) * .66))}
+ :where(html:not(.land)) .reel>span>.sprite{width:min(64%,calc((100dvh - 470px)/4 * .7))}
+ :where(html:not(.land)) .ticker{margin-top:5px;padding:4px 6px;font-size:12px;min-height:26px;line-height:1.35}
+ :where(html:not(.land)) .payout{min-height:44px;margin:0}
+ :where(html:not(.land)) .payout small{font-size:11px}
+ :where(html:not(.land)) .payout button{min-height:40px}
 
- .rack{order:1;padding:3px 6px;min-height:44px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
- .rack::-webkit-scrollbar{display:none}
- .rack small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .rack .mini{flex:none;width:44px;min-height:44px}
+ :where(html:not(.land)) .rack{order:1;padding:3px 6px;min-height:44px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ :where(html:not(.land)) .rack::-webkit-scrollbar{display:none}
+ :where(html:not(.land)) .rack small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ :where(html:not(.land)) .rack .mini{flex:none;width:44px;min-height:44px}
 
- /* Action dock: always at the thumb, never scrolled away */
+ :where(html:not(.land)) /* Action dock: always at the thumb,:where(html:not(.land)) never scrolled away */
  .action{order:6;position:sticky;bottom:0;z-index:5;margin-top:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-radius:12px 12px 0 0;gap:7px}
- .action>.events,.action .ready,.action .hint{display:none}
- .action .spin{min-height:62px;font-size:24px}
- .action:has(.spin){display:flex;flex-direction:column}
- .action:has(.spin) [data-a=rest]{min-height:40px;font-size:14px}
- .action>.sprite{width:40px}
- .action h2{font-size:18px;margin:0}
- .action>p{font-size:13px;margin:0}
- .action:not(.playing)>button{min-height:48px}
- .action>[data-a=item]{min-height:44px}
+ :where(html:not(.land)) .action>.events,:where(html:not(.land)) .action .ready,:where(html:not(.land)) .action .hint{display:none}
+ :where(html:not(.land)) .action .spin{min-height:62px;font-size:24px}
+ :where(html:not(.land)) .action:has(.spin){display:flex;flex-direction:column}
+ :where(html:not(.land)) .action:has(.spin) [data-a=rest]{min-height:40px;font-size:14px}
+ :where(html:not(.land)) .action>.sprite{width:40px}
+ :where(html:not(.land)) .action h2{font-size:18px;margin:0}
+ :where(html:not(.land)) .action>p{font-size:13px;margin:0}
+ :where(html:not(.land)) .action:not(.playing)>button{min-height:48px}
+ :where(html:not(.land)) .action>[data-a=item]{min-height:44px}
 
- /* Draft sheet */
+ :where(html:not(.land)) /* Draft sheet */
  body.picking .action{position:fixed;left:0;right:0;bottom:0;max-height:min(74dvh,640px);overflow-y:auto;overscroll-behavior:contain;
   margin:0 auto;max-width:640px;border-radius:16px 16px 0 0;padding:0 9px calc(9px + env(safe-area-inset-bottom));
   box-shadow:0 -10px 30px #000a,inset 0 2px #50606b;animation:sheetUp .2s ease-out both;display:flex;flex-direction:column;gap:8px}
- body.picking .game{padding-bottom:110px}
- body.picking:not(.peeking) .cabinet,body.picking:not(.peeking) .rack{filter:brightness(.6) saturate(.8)}
- body.picking .action .pickhead{display:flex!important;align-items:center;gap:8px;position:sticky;top:0;z-index:2;background:var(--panel);margin:0 -9px;padding:6px 9px 6px 14px;border-radius:16px 16px 0 0;order:-3}
- body.picking .action .pickhead:before{content:"";position:absolute;left:50%;top:4px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#7d8f9c}
- body.picking .action .pickhead h2{font-size:18px;margin:6px 0 0}
- body.picking .action .pickhead small{display:inline;margin:6px auto 0 0;color:#a9c6c0;font-size:12px}
- .peekBtn{display:inline-flex;min-height:44px;font-size:14px;color:#bff7e4;margin-top:4px}
- .pickHint{display:none}
- .touchHint{display:block;font-size:12px;color:#c6d6d4;margin:-4px 0 0;order:-2}
- body.picking .action>small{order:-2;color:#ffe2a0}
- .choices:has(.offer){gap:8px;max-height:none;overflow:visible}
- .offer .take{padding:8px 9px;gap:10px;min-height:68px}
- .offer .portrait{width:52px}
- .offerText strong{font-size:17px;margin:0 0 2px}
- .offer .rule{font-size:13px;line-height:1.4}
- .offer .inspect{padding:5px 9px;gap:3px;min-height:44px}
- .offer .matchNote{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
- .offer .more:before{content:"ⓘ ";font-weight:900}
- .offer .take:active{background:#ffffff1c}
- .offer .inspect:active{background:#123831}
- body.picking .action .picktools{order:5;position:sticky;bottom:calc(-9px - env(safe-area-inset-bottom));margin:0 -9px calc(-9px - env(safe-area-inset-bottom));padding:8px 9px calc(9px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid #4d5d69;z-index:2}
- body.picking .action .picktools button{min-height:50px;font-size:16px}
- /* Peek: fold the sheet to its handle so the whole board is visible */
+ :where(html:not(.land)) body.picking .game{padding-bottom:110px}
+ :where(html:not(.land)) body.picking:not(.peeking) .cabinet,:where(html:not(.land)) body.picking:not(.peeking) .rack{filter:brightness(.6) saturate(.8)}
+ :where(html:not(.land)) body.picking .action .pickhead{display:flex!important;align-items:center;gap:8px;position:sticky;top:0;z-index:2;background:var(--panel);margin:0 -9px;padding:6px 9px 6px 14px;border-radius:16px 16px 0 0;order:-3}
+ :where(html:not(.land)) body.picking .action .pickhead:before{content:"";position:absolute;left:50%;top:4px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:#7d8f9c}
+ :where(html:not(.land)) body.picking .action .pickhead h2{font-size:18px;margin:6px 0 0}
+ :where(html:not(.land)) body.picking .action .pickhead small{display:inline;margin:6px auto 0 0;color:#a9c6c0;font-size:12px}
+ :where(html:not(.land)) .peekBtn{display:inline-flex;min-height:44px;font-size:14px;color:#bff7e4;margin-top:4px}
+ :where(html:not(.land)) .pickHint{display:none}
+ :where(html:not(.land)) .touchHint{display:block;font-size:12px;color:#c6d6d4;margin:-4px 0 0;order:-2}
+ :where(html:not(.land)) body.picking .action>small{order:-2;color:#ffe2a0}
+ :where(html:not(.land)) .choices:has(.offer){gap:8px;max-height:none;overflow:visible}
+ :where(html:not(.land)) .offer .take{padding:8px 9px;gap:10px;min-height:68px}
+ :where(html:not(.land)) .offer .portrait{width:52px}
+ :where(html:not(.land)) .offerText strong{font-size:17px;margin:0 0 2px}
+ :where(html:not(.land)) .offer .rule{font-size:13px;line-height:1.4}
+ :where(html:not(.land)) .offer .inspect{padding:5px 9px;gap:3px;min-height:44px}
+ :where(html:not(.land)) .offer .matchNote{font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ :where(html:not(.land)) .offer .more:before{content:"ⓘ ";font-weight:900}
+ :where(html:not(.land)) .offer .take:active{background:#ffffff1c}
+ :where(html:not(.land)) .offer .inspect:active{background:#123831}
+ :where(html:not(.land)) body.picking .action .picktools{order:5;position:sticky;bottom:calc(-9px - env(safe-area-inset-bottom));margin:0 -9px calc(-9px - env(safe-area-inset-bottom));padding:8px 9px calc(9px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid #4d5d69;z-index:2}
+ :where(html:not(.land)) body.picking .action .picktools button{min-height:50px;font-size:16px}
+ :where(html:not(.land)) /* Peek: fold the sheet to its handle so the whole board is visible */
  body.peeking .game{padding-bottom:76px}
- body.peeking .action{max-height:none;flex-direction:row;align-items:center;gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));animation:none}
- body.peeking .action>:not(.pickhead,.picktools){display:none}
- body.peeking .action .pickhead{position:static;margin:0;padding:0;background:none;flex:none}
- body.peeking .action .pickhead:before,body.peeking .action .pickhead :is(h2,small){display:none}
- body.peeking .action .focusNote{display:flex;align-items:center;gap:4px;font-size:13px;color:#c8ffe9;white-space:nowrap;padding:0 2px}
- body.peeking .action .focusNote .sprite{width:28px}
- body.peeking .action .focusNote b{color:#65ffca}
- body.peeking .action:has(.focusNote) .peekBtn{padding-inline:7px}
- body.peeking .action .picktools button{white-space:nowrap;padding-inline:6px;font-size:15px}
- body.peeking .action:has(.focusNote) .picktools button{font-size:14px;padding-inline:4px}
- body.peeking .action .peekBtn{margin:0;min-height:50px;padding:4px 10px;background:#1f6f5c;color:#eafff6;border-color:#0b141d}
- body.peeking .action .picktools{position:static;flex:1;margin:0;padding:0;border:0;background:none}
+ :where(html:not(.land)) body.peeking .action{max-height:none;flex-direction:row;align-items:center;gap:6px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));animation:none}
+ :where(html:not(.land)) body.peeking .action>:not(.pickhead,.picktools){display:none}
+ :where(html:not(.land)) body.peeking .action .pickhead{position:static;margin:0;padding:0;background:none;flex:none}
+ :where(html:not(.land)) body.peeking .action .pickhead:before,:where(html:not(.land)) body.peeking .action .pickhead :is(h2,small){display:none}
+ :where(html:not(.land)) body.peeking .action .focusNote{display:flex;align-items:center;gap:4px;font-size:13px;color:#c8ffe9;white-space:nowrap;padding:0 2px}
+ :where(html:not(.land)) body.peeking .action .focusNote .sprite{width:28px}
+ :where(html:not(.land)) body.peeking .action .focusNote b{color:#65ffca}
+ :where(html:not(.land)) body.peeking .action:has(.focusNote) .peekBtn{padding-inline:7px}
+ :where(html:not(.land)) body.peeking .action .picktools button{white-space:nowrap;padding-inline:6px;font-size:15px}
+ :where(html:not(.land)) body.peeking .action:has(.focusNote) .picktools button{font-size:14px;padding-inline:4px}
+ :where(html:not(.land)) body.peeking .action .peekBtn{margin:0;min-height:50px;padding:4px 10px;background:#1f6f5c;color:#eafff6;border-color:#0b141d}
+ :where(html:not(.land)) body.peeking .action .picktools{position:static;flex:1;margin:0;padding:0;border:0;background:none}
 
- /* Spin playback in the dock */
+ :where(html:not(.land)) /* Spin playback in the dock */
  .playing{display:grid;grid-template-columns:1fr 1fr;align-items:center}
- .playing .transport button{min-height:44px}
+ :where(html:not(.land)) .playing .transport button{min-height:44px}
 }
 @keyframes sheetUp{from{transform:translateY(40%);opacity:.4}}
-@media(max-width:800px) and (prefers-reduced-motion:reduce){body.picking .action{animation:none}}
+@media(max-width:800px) and (prefers-reduced-motion:reduce){:where(html:not(.land)) body.picking .action{animation:none}}
 /* Rent notice and contract result: a letter over the reels, like the
    landlord's note in the original. Swap keeps all twenty cells reachable. */
 @media(max-width:800px){
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:80dvh;overflow-y:auto;display:flex;
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:80dvh;overflow-y:auto;display:flex;
   flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -10px 30px #000a,inset 0 2px #50606b;animation:sheetUp .2s ease-out both;text-align:left}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .cabinet{filter:brightness(.7)}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>.sprite{width:44px;margin:0}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>h2{flex:1;font-size:20px}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>p{flex-basis:100%;font-size:14px;line-height:1.5}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>button{flex:1 1 40%;margin:0;min-height:50px}
- body[data-phase=rent] .action>[data-a=pay],body[data-phase=won] .action>[data-a=endless]:first-of-type{flex-basis:100%}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .game{padding-bottom:0}
- body[data-phase=swap] .rack,body[data-phase=swap] .ticker,body[data-phase=swap] .action>h2{display:none}
- body[data-phase=swap] .payout{margin-top:5px;border-radius:6px}
- body[data-phase=swap] .action{gap:6px;padding-top:6px}
- body[data-phase=swap] .action>p{font-size:12.5px;line-height:1.35;margin:0}
- body[data-phase=swap] .columns button{min-height:44px}
- body[data-phase=swap] .action>[data-a=settle]{min-height:48px;margin:2px 0 0}
- body[data-phase=swap] .cell{height:clamp(44px,calc((100dvh - 505px)/4),18vw)}
- .boss{min-height:36px;margin:0;padding:3px 10px;font-size:14px}
- .game:has(.boss) .cell{height:clamp(40px,calc((100dvh - 515px)/4),18vw)}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .cabinet{filter:brightness(.7)}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>.sprite{width:44px;margin:0}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>h2{flex:1;font-size:20px}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>p{flex-basis:100%;font-size:14px;line-height:1.5}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>button{flex:1 1 40%;margin:0;min-height:50px}
+ :where(html:not(.land)) body[data-phase=rent] .action>[data-a=pay],:where(html:not(.land)) body[data-phase=won] .action>[data-a=endless]:first-of-type{flex-basis:100%}
+ :where(html:not(.land)) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .game{padding-bottom:0}
+ :where(html:not(.land)) body[data-phase=swap] .rack,:where(html:not(.land)) body[data-phase=swap] .ticker,:where(html:not(.land)) body[data-phase=swap] .action>h2{display:none}
+ :where(html:not(.land)) body[data-phase=swap] .payout{margin-top:5px;border-radius:6px}
+ :where(html:not(.land)) body[data-phase=swap] .action{gap:6px;padding-top:6px}
+ :where(html:not(.land)) body[data-phase=swap] .action>p{font-size:12.5px;line-height:1.35;margin:0}
+ :where(html:not(.land)) body[data-phase=swap] .columns button{min-height:44px}
+ :where(html:not(.land)) body[data-phase=swap] .action>[data-a=settle]{min-height:48px;margin:2px 0 0}
+ :where(html:not(.land)) body[data-phase=swap] .cell{height:clamp(44px,calc((100dvh - 505px)/4),18vw)}
+ :where(html:not(.land)) .boss{min-height:36px;margin:0;padding:3px 10px;font-size:14px}
+ :where(html:not(.land)) .game:has(.boss) .cell{height:clamp(40px,calc((100dvh - 515px)/4),18vw)}
 }
 /* Short phones: one row per card so three fit above the skip button, and the
    top of the reels stays in sight. Full text stays one tap away in ⓘ. */
 @media(max-width:800px) and (max-height:760px){
- body.picking .action{max-height:min(74dvh,calc(100dvh - 228px))}
- body.picking .action .pickhead{padding-block:3px}
- body.picking .action .pickhead h2{font-size:17px;margin-top:5px}
- .touchHint{display:none}
- .offer,.offer:has(.seeBoard){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
- .offer .take,.offer:has(.seeBoard) .take{grid-column:auto;min-height:0;padding:6px 7px;gap:8px;border-radius:5px 0 0 5px}
- .offer .portrait{width:42px}
- .offerText strong{font-size:16px;margin:0}
- .offer .offerTop{font-size:11px}
- .offer .rule{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.38}
- .offer .inspect{order:2;width:46px;min-height:0;padding:0;border-top:0;border-left:1px dashed #60727b;border-radius:0 5px 5px 0;align-items:center;justify-content:center;flex-direction:row}
- .offer .inspect>*{display:none}
- .offer .inspect:before{content:"ⓘ";font-size:21px;font-weight:900;color:#75f0c8}
- .offer .seeBoard{order:1;min-width:46px;border-top:0;border-radius:0;padding:4px 3px;justify-content:center;align-items:center}
- .offer .seeBoard span:last-child{font-size:11px}
- .offer:has(.seeBoard) .inspect{border-radius:0 5px 5px 0}
- body.picking .action .picktools button{min-height:46px}
+ :where(html:not(.land)) body.picking .action{max-height:min(74dvh,calc(100dvh - 228px))}
+ :where(html:not(.land)) body.picking .action .pickhead{padding-block:3px}
+ :where(html:not(.land)) body.picking .action .pickhead h2{font-size:17px;margin-top:5px}
+ :where(html:not(.land)) .touchHint{display:none}
+ :where(html:not(.land)) .offer,:where(html:not(.land)) .offer:has(.seeBoard){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
+ :where(html:not(.land)) .offer .take,:where(html:not(.land)) .offer:has(.seeBoard) .take{grid-column:auto;min-height:0;padding:6px 7px;gap:8px;border-radius:5px 0 0 5px}
+ :where(html:not(.land)) .offer .portrait{width:42px}
+ :where(html:not(.land)) .offerText strong{font-size:16px;margin:0}
+ :where(html:not(.land)) .offer .offerTop{font-size:11px}
+ :where(html:not(.land)) .offer .rule{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.38}
+ :where(html:not(.land)) .offer .inspect{order:2;width:46px;min-height:0;padding:0;border-top:0;border-left:1px dashed #60727b;border-radius:0 5px 5px 0;align-items:center;justify-content:center;flex-direction:row}
+ :where(html:not(.land)) .offer .inspect>*{display:none}
+ :where(html:not(.land)) .offer .inspect:before{content:"ⓘ";font-size:21px;font-weight:900;color:#75f0c8}
+ :where(html:not(.land)) .offer .seeBoard{order:1;min-width:46px;border-top:0;border-radius:0;padding:4px 3px;justify-content:center;align-items:center}
+ :where(html:not(.land)) .offer .seeBoard span:last-child{font-size:11px}
+ :where(html:not(.land)) .offer:has(.seeBoard) .inspect{border-radius:0 5px 5px 0}
+ :where(html:not(.land)) body.picking .action .picktools button{min-height:46px}
 }
 /* Four or more choices: compact cards on every phone */
 @media(max-width:800px){
- .choices:has(>:nth-child(4)) .offer,.choices:has(>:nth-child(4)) .offer:has(.seeBoard){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
- .choices:has(>:nth-child(4)) .offer .take,.choices:has(>:nth-child(4)) .offer:has(.seeBoard) .take{grid-column:auto;min-height:0;padding:6px 7px;gap:8px;border-radius:5px 0 0 5px}
- .choices:has(>:nth-child(4)) .offer .portrait{width:42px}
- .choices:has(>:nth-child(4)) .offerText strong{font-size:16px;margin:0}
- .choices:has(>:nth-child(4)) .offer .offerTop{font-size:11px}
- .choices:has(>:nth-child(4)) .offer .rule{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.38}
- .choices:has(>:nth-child(4)) .offer .inspect{order:2;width:46px;min-height:0;padding:0;border-top:0;border-left:1px dashed #60727b;border-radius:0 5px 5px 0;align-items:center;justify-content:center;flex-direction:row}
- .choices:has(>:nth-child(4)) .offer .inspect>*{display:none}
- .choices:has(>:nth-child(4)) .offer .inspect:before{content:"ⓘ";font-size:21px;font-weight:900;color:#75f0c8}
- .choices:has(>:nth-child(4)) .offer .seeBoard{order:1;min-width:46px;border-top:0;border-radius:0;padding:4px 3px;justify-content:center;align-items:center}
- .choices:has(>:nth-child(4)) .offer .seeBoard span:last-child{font-size:11px}
- .choices:has(>:nth-child(4)) .offer:has(.seeBoard) .inspect{border-radius:0 5px 5px 0}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer,:where(html:not(.land)) .choices:has(>:nth-child(4)) .offer:has(.seeBoard){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .take,:where(html:not(.land)) .choices:has(>:nth-child(4)) .offer:has(.seeBoard) .take{grid-column:auto;min-height:0;padding:6px 7px;gap:8px;border-radius:5px 0 0 5px}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .portrait{width:42px}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offerText strong{font-size:16px;margin:0}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .offerTop{font-size:11px}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .rule{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.38}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .inspect{order:2;width:46px;min-height:0;padding:0;border-top:0;border-left:1px dashed #60727b;border-radius:0 5px 5px 0;align-items:center;justify-content:center;flex-direction:row}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .inspect>*{display:none}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .inspect:before{content:"ⓘ";font-size:21px;font-weight:900;color:#75f0c8}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .seeBoard{order:1;min-width:46px;border-top:0;border-radius:0;padding:4px 3px;justify-content:center;align-items:center}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer .seeBoard span:last-child{font-size:11px}
+ :where(html:not(.land)) .choices:has(>:nth-child(4)) .offer:has(.seeBoard) .inspect{border-radius:0 5px 5px 0}
 }
 /* Very short phones: drop the marquee art and the ticker before shrinking the reels further */
 @media(max-width:800px) and (max-height:640px){
- .marquee,.reelLights{display:none}.cabinet{padding-top:6px}
- .cell{height:clamp(40px,calc((100dvh - 400px)/4),18vw)}
- .cell .sprite,.drum .sprite{width:min(78%,calc(min(18vw,(100dvh - 400px)/4) * .8))}
- .cell:has(b) .sprite{width:min(62%,calc(min(18vw,(100dvh - 400px)/4) * .64))}
+ :where(html:not(.land)) .marquee,:where(html:not(.land)) .reelLights{display:none}:where(html:not(.land)) .cabinet{padding-top:6px}
+ :where(html:not(.land)) .cell{height:clamp(40px,calc((100dvh - 400px)/4),18vw)}
+ :where(html:not(.land)) .cell .sprite,:where(html:not(.land)) .drum .sprite{width:min(78%,calc(min(18vw,(100dvh - 400px)/4) * .8))}
+ :where(html:not(.land)) .cell:has(b) .sprite{width:min(62%,calc(min(18vw,(100dvh - 400px)/4) * .64))}
 }
 /* Phone held sideways: reels in the middle, numbers left, actions right */
-@media(max-height:500px) and (min-width:560px){
- body:not(.home) main{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
- body:not(.home) header{padding:4px 0}
- body:not(.home) header button,body:not(.home) header a{min-height:36px;padding:3px 10px;font-size:13px}
- body:not(.home) .game{margin-top:0;grid-template-columns:168px minmax(0,1fr) minmax(250px,1fr);gap:8px}
- .ledger{gap:5px;padding:6px}
- .ledger .floor{font-size:14px;padding:0 2px;justify-content:flex-start;gap:6px}.ledger .floor small{font-size:11px}
- .cash,.left{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;text-align:left}
- .cash strong,.left strong{font-size:20px;line-height:1.2}
- .cash small,.left small{font-size:11px;letter-spacing:0}
- .due{padding:4px 7px}.due .row{font-size:12px;white-space:nowrap;padding:0}.due strong{font-size:15px;padding:0 6px}
- .due>span{font-size:11px}.meter{height:6px;margin:3px 0}
- .ledgerButtons{display:grid;grid-template-columns:1fr 1fr;gap:4px}
- .ledgerButtons button{min-height:36px;padding:2px 4px;font-size:13px}
- .ledgerButtons button:first-child{grid-column:1/-1}
- .ledgerButtons .long,.tokens{display:none}
- .marquee,.reelLights{display:none}.cabinet{padding-top:6px}
- .cell{height:calc((100dvh - 212px)/4)}
- .cell .sprite,.drum .sprite{width:min(72%,calc((100dvh - 212px)/4 * .78))}
- .cell:has(b) .sprite{width:min(62%,calc((100dvh - 212px)/4 * .66))}
- .ticker{display:none}
- .payout{min-height:40px;margin-top:5px;border-radius:6px}.payout strong{font-size:20px}
- .rack{margin-top:6px;padding:2px 6px;min-height:44px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
- .rack small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.rack .flat{min-height:40px;padding:2px 6px}
- body:not(.home) main{padding-bottom:4px}
- .action{max-height:calc(100dvh - 52px);overflow-y:auto;overscroll-behavior:contain;padding:8px;gap:7px;position:sticky;top:4px}
- .action .ready p,.action .hint,.action>.events{display:none}
- .action .ready h2{margin:2px 0 0;font-size:19px}
- .action .spin{min-height:58px}
- .action:has(.offer) .pickHint{font-size:12px}
- .action:has(.offer) .pickhead{display:flex!important;align-items:baseline;justify-content:center;gap:10px}.action:has(.offer) .pickhead h2{font-size:19px}
- .offer .take{padding:7px 8px}.offer .portrait{width:44px}.offerText strong{font-size:16px}.offer .rule{font-size:13px}
- .offer .inspect{min-height:40px;padding:4px 8px}
- .offerTop kbd{display:none}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;text-align:left}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>.sprite{width:38px;margin:0}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>h2{flex:1;font-size:19px}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>p{flex-basis:100%;font-size:13px;line-height:1.4;margin:0}
- body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>button{flex:1 1 40%;margin:0;min-height:44px}
- body[data-phase=rent] .action>[data-a=pay]{flex-basis:100%}
- body[data-phase=swap] .action>h2{display:none}
- body[data-phase=swap] .action>p{font-size:12.5px;line-height:1.35;margin:0}
-}
+/* LAND */
+ :where(html.land) body:not(.home) main{padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+ :where(html.land) body:not(.home) header{padding:4px 0}
+ :where(html.land) body:not(.home) header button,:where(html.land) body:not(.home) header a{min-height:36px;padding:3px 10px;font-size:13px}
+ :where(html.land) body:not(.home) .game{margin-top:0;grid-template-columns:minmax(118px,.62fr) minmax(0,1.5fr) minmax(212px,1fr);gap:8px}
+ :where(html.land) .ledger{gap:5px;padding:6px}
+ :where(html.land) .ledger .floor{font-size:14px;padding:0 2px;justify-content:flex-start;gap:6px}:where(html.land) .ledger .floor small{font-size:11px}
+ :where(html.land) .cash,:where(html.land) .left{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;text-align:left}
+ :where(html.land) .cash strong,:where(html.land) .left strong{font-size:20px;line-height:1.2}
+ :where(html.land) .cash small,:where(html.land) .left small{font-size:11px;letter-spacing:0}
+ :where(html.land) .due{padding:4px 7px}:where(html.land) .due .row{font-size:12px;white-space:nowrap;padding:0}:where(html.land) .due strong{font-size:15px;padding:0 6px}
+ :where(html.land) .due>span{font-size:11px}:where(html.land) .meter{height:6px;margin:3px 0}
+ :where(html.land) .ledgerButtons{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+ :where(html.land) .ledgerButtons button{min-height:36px;padding:2px 4px;font-size:13px}
+ :where(html.land) .ledgerButtons button:first-child{grid-column:1/-1}
+ :where(html.land) .ledgerButtons .long,:where(html.land) .tokens{display:none}
+ :where(html.land) .marquee,:where(html.land) .reelLights{display:none}:where(html.land) .cabinet{padding-top:6px}
+ :where(html.land) .cell{height:calc((var(--vh) - 212px)/4)}
+ :where(html.land) .cell .sprite,:where(html.land) .drum .sprite{width:min(72%,calc((var(--vh) - 212px)/4 * .78))}
+ :where(html.land) .cell:has(b) .sprite{width:min(62%,calc((var(--vh) - 212px)/4 * .66))}
+ :where(html.land) .ticker{display:none}
+ :where(html.land) .payout{min-height:40px;margin-top:5px;border-radius:6px}:where(html.land) .payout strong{font-size:20px}
+ :where(html.land) .rack{margin-top:6px;padding:2px 6px;min-height:44px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ :where(html.land) .rack small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}:where(html.land) .rack .flat{min-height:40px;padding:2px 6px}
+ :where(html.land) body:not(.home) main{padding-bottom:4px}
+ :where(html.land) .action{max-height:calc(var(--vh) - 52px);overflow-y:auto;overscroll-behavior:contain;padding:8px;gap:7px;position:sticky;top:4px}
+ :where(html.land) .action .ready p,:where(html.land) .action .hint,:where(html.land) .action>.events{display:none}
+ :where(html.land) .action .ready h2{margin:2px 0 0;font-size:19px}
+ :where(html.land) .action .spin{min-height:58px}
+ :where(html.land) .action:has(.offer) .pickHint{font-size:12px}
+ :where(html.land) .action:has(.offer) .pickhead{display:flex!important;align-items:baseline;justify-content:center;gap:10px}:where(html.land) .action:has(.offer) .pickhead h2{font-size:19px}
+ :where(html.land) .offer .take{padding:7px 8px}:where(html.land) .offer .portrait{width:44px}:where(html.land) .offerText strong{font-size:16px}:where(html.land) .offer .rule{font-size:13px}
+ :where(html.land) .offer .inspect{min-height:40px;padding:4px 8px}
+ :where(html.land) .offerTop kbd{display:none}
+ :where(html.land) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;text-align:left}
+ :where(html.land) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>.sprite{width:38px;margin:0}
+ :where(html.land) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>h2{flex:1;font-size:19px}
+ :where(html.land) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>p{flex-basis:100%;font-size:13px;line-height:1.4;margin:0}
+ :where(html.land) body:is([data-phase=rent],[data-phase=won],[data-phase=lost]) .action>button{flex:1 1 40%;margin:0;min-height:44px}
+ :where(html.land) body[data-phase=rent] .action>[data-a=pay]{flex-basis:100%}
+ :where(html.land) body[data-phase=swap] .action>h2{display:none}
+ :where(html.land) body[data-phase=swap] .action>p{font-size:12.5px;line-height:1.35;margin:0}
+
+/* Narrow landscape and the turned view take the same layout as a wide phone
+   held sideways; the base files' portrait rules stay out of it. */
+:where(html.land) .game{display:grid;align-items:start;max-width:none}
+:where(html.land) .game>*{width:auto}
+:where(html.land) .machine{display:block;min-width:0}
+:where(html.land) .tools{gap:4px}
+
+/* Screen modes: full screen and landscape buttons in the header */
+header .scr{min-width:42px;font-size:16px;white-space:nowrap}
+header .scr .long{font-size:13px}
+header .scr[aria-pressed=true]{background:#1f6f5c;color:#eafff6;box-shadow:inset 0 2px #3f9d84,0 3px #0f3e33,0 5px var(--ink)}
+@media(max-width:800px){:where(html:not(.land)) header .scr .long{display:none}}
+@media(max-width:400px){:where(html:not(.land)) header .tools .long{display:none}:where(html:not(.land)) header .tools{gap:3px}:where(html:not(.land)) body:not(.home) header button{padding-inline:8px}}
+/* Full screen: no browser bars, so the slot can use the safe areas fully */
+html.fullscreen body{overscroll-behavior:none}
+/* Turned view: the page is drawn sideways inside the portrait screen */
+html.turned body{overflow:hidden;min-height:0}
+html.turned main{position:fixed;inset:0 auto auto 0;width:var(--vw);height:var(--vh);max-width:none;margin:0;overflow:auto;overscroll-behavior:contain;
+ transform-origin:top left;transform:translateX(var(--vh)) rotate(90deg);
+ padding:0 max(8px,env(safe-area-inset-bottom)) 4px max(8px,env(safe-area-inset-top))}
+html.turned dialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;width:min(480px,calc(var(--vw) - 24px));max-height:calc(var(--vh) - 20px);transform:translate(-50%,-50%) rotate(90deg)}
+html.turned dialog.wide[open]{width:min(740px,calc(var(--vw) - 24px))}
+html.turned output:not(:empty){left:40px;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(90deg);max-width:calc(var(--vw) - 40px)}
+:where(html.land) .rack .flat{white-space:nowrap;flex:none}
+/* Landscape drafts: one-row cards so every choice and the skip button sit beside the reels */
+ :where(html.land) .choices .offer,:where(html.land) .choices .offer:has(.seeBoard){display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:stretch}
+ :where(html.land) .choices .offer .take,:where(html.land) .choices .offer:has(.seeBoard) .take{grid-column:auto;min-height:0;padding:6px 7px;gap:8px;border-radius:5px 0 0 5px}
+ :where(html.land) .choices .offer .portrait{width:42px}
+ :where(html.land) .choices .offerText strong{font-size:16px;margin:0}
+ :where(html.land) .choices .offer .offerTop{font-size:11px}
+ :where(html.land) .choices .offer .rule{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;line-height:1.38}
+ :where(html.land) .choices .offer .inspect{order:2;width:46px;min-height:0;padding:0;border-top:0;border-left:1px dashed #60727b;border-radius:0 5px 5px 0;align-items:center;justify-content:center;flex-direction:row}
+ :where(html.land) .choices .offer .inspect>*{display:none}
+ :where(html.land) .choices .offer .inspect:before{content:"ⓘ";font-size:21px;font-weight:900;color:#75f0c8}
+ :where(html.land) .choices .offer .seeBoard{order:1;min-width:46px;border-top:0;border-radius:0;padding:4px 3px;justify-content:center;align-items:center}
+ :where(html.land) .choices .offer .seeBoard span:last-child{font-size:11px}
+ :where(html.land) .choices .offer:has(.seeBoard) .inspect{border-radius:0 5px 5px 0}
+:where(html.land) .action:has(.offer){gap:6px;padding-top:6px}
+:where(html.land) .action:has(.offer) :is(.pickHint,.touchHint){display:none}
+:where(html.land) .action:has(.offer) .pickhead h2{margin:0;font-size:18px}
+:where(html.land) .action:has(.offer) .pickhead small{font-size:12px;letter-spacing:.05em}
+:where(html.land) .choices:has(.offer){gap:6px;max-height:none;overflow:visible}
+:where(html.land) .offer .take{min-height:58px}
+:where(html.land) .action .picktools{position:sticky;bottom:-8px;z-index:2;margin:0 -8px -8px;padding:6px 8px 8px;background:var(--panel);border-top:1px solid #4d5d69}
+:where(html.land) .action .picktools button{min-height:46px;font-size:15px}
+:where(html.land) .offer .offerText{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;align-items:baseline}
+:where(html.land) .offer .offerText strong{order:-1;font-size:16px;white-space:nowrap}
+:where(html.land) .offer .offerTop{min-width:0;overflow:hidden;white-space:nowrap}
+:where(html.land) .offer .rule{grid-column:1/-1}
+:where(html.land) .offer .take{min-height:0;padding-block:5px}
+:where(html.land) .offer .rule{font-size:12px;line-height:1.32}
+:where(html.land) .offer .portrait{width:38px}
+:where(html.land) .cabinet{container:cab/inline-size}
+:where(html.land) .payout strong{white-space:nowrap}
+@container cab (max-width:290px){.payout small{display:none}.payout{justify-content:space-between}}
+/* Short landscape screens: trim the frame so three two-line cards and the skip button fit */
+:where(html.land) body:not(.home) header{padding:3px 0}
+:where(html.land) body:not(.home) header :is(button,a){min-height:34px}
+:where(html.land) .action:has(.offer){gap:4px;padding-top:4px}
+:where(html.land) .choices:has(.offer){gap:4px}
+:where(html.land) .choices .offer .take{padding-block:4px}
+:where(html.land) .action .picktools{padding:5px 8px 8px}
+:where(html.land) .action .picktools button{min-height:42px}

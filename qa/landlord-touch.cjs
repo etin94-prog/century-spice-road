@@ -6,7 +6,8 @@ async function main(){
  // Installed Chrome locally, Playwright's Chromium on the deploy runner.
  const b=await chromium.launch({channel:'chrome',headless:true}).catch(()=>chromium.launch({headless:true}))
  try{
-  for(const [width,height] of [[390,844],[375,667],[360,740],[844,390]]){
+  for(const [width,height] of [[390,844],[375,667],[360,740],[844,390],[740,360],[667,375]]){
+   const tall=height>width
    const p=await b.newPage({viewport:{width,height},hasTouch:true,isMobile:true})
    p.setDefaultTimeout(30000)
    const errors=[];p.on('pageerror',e=>errors.push(e.message))
@@ -28,7 +29,16 @@ async function main(){
    await p.touchscreen.tap(x,y);await p.touchscreen.tap(x,y)
    const run=()=>p.evaluate(()=>localStorage['__landlord-v2:']?JSON.parse(localStorage['__landlord-v2:']).data.run:JSON.parse(localStorage['landlord-run-v1']).run)
    let g=await run();assert.equal(g.phase,'symbol');assert.equal(g.bag.length,5,width+': double tap took a card')
-   if(width<800){
+   if(!tall){
+    // Landscape: three cards and the skip button beside the reels, no scrolling.
+    await p.waitForTimeout(300)
+    assert(await p.evaluate(()=>document.documentElement.classList.contains('land')),width+': landscape layout')
+    const tools=await box('.picktools'),cards=await p.locator('.offer').all()
+    assert(tools.bottom<=height,width+': skip button off screen')
+    assert((await cards.at(-1).boundingBox()).y+(await cards.at(-1).boundingBox()).height<=tools.top+1,width+': third card under the buttons')
+    assert((await box('.grid')).height>=140,width+': reels squeezed by the draft')
+   }
+   if(tall){
     assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.action')).position==='fixed'),'draft is a sheet')
     await p.waitForTimeout(300);const sheet=await box('.action');assert(sheet.bottom<=height+1&&sheet.top>height*.15)
     await p.tap('.ledger .floor');assert(await p.evaluate(()=>document.body.classList.contains('peeking')),'tap on dimmed slot folds sheet')
@@ -45,7 +55,7 @@ async function main(){
    await p.locator('.seeBoard').first().tap()
    const flowers=(await run()).board.filter(x=>x?.k==='flower').length
    assert(flowers>=2);assert.equal(await p.locator('.partnerGlow').count(),flowers,width+': partner glow')
-   if(width<800){
+   if(tall){
     assert(await p.evaluate(()=>document.body.classList.contains('peeking')),'see on board folds the sheet')
     assert.match(await p.locator('.focusNote').innerText(),new RegExp(flowers+'칸'))
     assert((await box('.grid')).bottom<=(await box('.action')).top)
@@ -53,14 +63,14 @@ async function main(){
    }else await p.locator('.seeBoard').first().tap()
    assert.equal(await p.locator('.partnerGlow').count(),0,width+': glow cleared')
    // A tap on a reel symbol opens a note; a second tap opens the full record.
-   if(width<800)await p.tap('[data-a=peek]')
+   if(tall)await p.tap('[data-a=peek]')
    await p.locator('.grid [data-a=cell]').first().tap()
    assert.equal(await p.locator('.tip').count(),1,width+': symbol note')
    const tip=await box('.tip');assert(tip.top>=0&&tip.bottom<=height)
    await p.locator('.grid [data-a=cell]').first().tap()
    assert.equal(await p.locator('.tip').count(),0);assert(await p.locator('dialog[open]').count())
    await p.tap('dialog [data-a=close]')
-   if(width<800)await p.tap('[data-a=peek]')
+   if(tall)await p.tap('[data-a=peek]')
    await p.waitForTimeout(450)
    await p.locator('[data-a=choose]').first().tap()
    g=await run();assert.equal(g.bag.length,8);assert.equal(g.phase,'spin')
@@ -74,18 +84,45 @@ async function main(){
    await edit("g.phase='won';g.won=true;g.paid=12");await onScreen('[data-a=home]:not(header *)','won')
    await edit("g.phase='spin';g.won=false;g.left=3;g.ess=[{k:'oilCan',age:0},{k:'swap',age:0}]")
    await p.tap('[data-a=spin]');await onScreen('[data-a=settle]','swap')
-   const last=await p.locator('.grid [data-a=swap]').last().boundingBox();if(width<800)assert(last.y+last.height<=(await box('.action')).top+1,width+': swap cell under the dock')
+   const last=await p.locator('.grid [data-a=swap]').last().boundingBox();if(tall)assert(last.y+last.height<=(await box('.action')).top+1,width+': swap cell under the dock')
    // Eight choices: compact cards, and the last one scrolls clear of the buttons.
    await edit("g.phase='symbol';g.current={kind:'symbol'};g.offers=['cat','egg','bee','sun','rain','milk','cow','flower']")
-   if(width<800){
-    for(const r of await p.locator('.offer').all())assert((await r.boundingBox()).height<110,width+': eight choices stay compact')
-    await p.locator('[data-a=choose]').last().scrollIntoViewIfNeeded()
-    const card=await p.locator('[data-a=choose]').last().boundingBox(),tools=await box('.picktools')
-    assert(card.y+card.height<=tools.top+1,width+': last choice hidden under the buttons')
-   }
+   for(const r of await p.locator('.offer').all())assert((await r.boundingBox()).height<110,width+': eight choices stay compact')
+   await p.locator('[data-a=choose]').last().scrollIntoViewIfNeeded()
+   const card=await p.locator('[data-a=choose]').last().boundingBox(),tools=await box('.picktools')
+   assert(card.y+card.height<=tools.top+1,width+': last choice hidden under the buttons')
    await p.waitForTimeout(450);await p.locator('[data-a=choose]').last().tap()
    assert.equal((await run()).bag.at(-1).k,'flower')
    assert.deepEqual(errors,[]);console.log(width+'x'+height,'touch passed');await p.close()
+  }
+  // Landscape mode button on a phone held upright: full screen where allowed,
+  // and the page drawn sideways when the browser will not lock the orientation.
+  for(const [width,height] of [[390,844],[360,740]]){
+   const p=await b.newPage({viewport:{width,height},hasTouch:true,isMobile:true})
+   p.setDefaultTimeout(30000)
+   const errors=[];p.on('pageerror',e=>errors.push(e.message))
+   await p.goto(base.startsWith('file:')?base:base+'landlord.html');await p.tap('[data-a=new]');await p.tap('[data-a=start]')
+   await p.evaluate(()=>{const d=JSON.parse(localStorage['landlord-run-v1']);d.fast=true;localStorage['landlord-run-v1']=JSON.stringify(d)})
+   await p.reload();await p.tap('[data-a=resume]')
+   await p.tap('[data-a=turn]');await p.waitForTimeout(300)
+   const cls=()=>p.evaluate(()=>document.documentElement.className)
+   assert.match(await cls(),/turned/);assert.match(await cls(),/land/)
+   const inView=async s=>{const r=await p.locator(s).first().boundingBox();return r&&r.x>=-1&&r.y>=-1&&r.x+r.width<=width+1&&r.y+r.height<=height+1}
+   // Upright to the player: the game's top edge is on the screen's right.
+   const hd=await p.locator('header').boundingBox(),gr=await p.locator('.grid').boundingBox()
+   assert(hd.x>gr.x+gr.width-1,width+': turned view runs the wrong way')
+   assert(await inView('[data-a=spin]'),width+': spin lever outside the turned view')
+   assert(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1),width+': turned view scrolls')
+   await p.tap('[data-a=spin]');await p.waitForSelector('.offer');await p.waitForTimeout(450)
+   assert(await inView('[data-a=skip]'),width+': skip outside the turned view')
+   assert(await inView('.offer:nth-child(3) [data-a=choose]'),width+': third card outside the turned view')
+   await p.locator('[data-a=choose]').first().tap()
+   await p.locator('.grid [data-a=cell]').nth(2).tap()
+   if(await p.locator('.tip').count())assert(await inView('.tip'),width+': symbol note outside the turned view')
+   await p.tap('[data-a=book]');assert(await inView('dialog[open] [data-a=close]'),width+': dialog close button outside')
+   await p.tap('dialog [data-a=close]')
+   await p.tap('[data-a=turn]');assert.doesNotMatch(await cls(),/turned/,width+': landscape mode does not switch off')
+   assert.deepEqual(errors,[]);console.log(width+'x'+height,'turned view passed');await p.close()
   }
  }finally{await b.close()}
 }
