@@ -586,6 +586,53 @@ function move(list,from,to){
 }
 // Planets, Black Hole, Orbital Tag, Space Joker and Burnt Joker raise hand
 // levels; say which hand changed so a used card does not just vanish.
+// A used Tarot, Planet or Spectral flies to what it changes, shows the change
+// there and then disappears: hand levels on the score panel, enhanced cards in
+// hand, money, the Joker or consumable tray, or the hand for rewritten cards.
+function snapshot(a,from){
+ return {a,from:from?.getBoundingClientRect(),levels:[...s.level],money:s.money,j:s.j.map(x=>x.k+(x.ed||'')).join(),items:s.items.length,cards:s.cards.length,chosen:[...sel]}
+}
+async function cast(b){
+ if(!b?.from||!s||home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const ups=D.hands.map((h,i)=>[i,b.levels[i],s.level[i]]).filter(([,x,y])=>y!==x)
+ const cards=b.chosen.map(id=>$('[data-a="select '+id+'"]')).filter(Boolean)
+ const trays=app.querySelectorAll('.tray')
+ const target=ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:s.money!==b.money?app.querySelector('.bank'):
+  b.j!==s.j.map(x=>x.k+(x.ed||'')).join()?trays[0]:s.items.length>b.items-1?trays[1]:app.querySelector('.hand')||trays[1]
+ if(!target)return
+ busy=true;app.inert=true
+ try{
+  const ghost=document.createElement('div'),r=b.from,to=target.getBoundingClientRect()
+  ghost.className='cast';ghost.setAttribute('aria-hidden','true');ghost.innerHTML=art(b.a)
+  ghost.style.cssText='left:'+r.x+'px;top:'+r.y+'px;width:'+r.width+'px;height:'+r.height+'px'
+  document.body.append(ghost)
+  const dx=to.x+to.width/2-(r.x+r.width/2),dy=to.y+to.height/2-(r.y+r.height/2)
+  await ghost.animate([{scale:'1',rotate:'0deg'},{scale:'1.18',rotate:'-6deg',offset:.22},{translate:dx+'px '+dy+'px',scale:'.55',rotate:'8deg'}],{duration:460/speed(),easing:'cubic-bezier(.5,0,.4,1)',fill:'forwards'}).finished
+  sound('magic')
+  burst(target,b.a.t==='planet'?'#64c8ff':b.a.t==='spectral'?'#9cf0d8':'#c89bff',22)
+  ghost.animate([{scale:'.55',opacity:1,filter:'brightness(1)'},{scale:'.9',opacity:0,filter:'brightness(2.4)'}],{duration:300/speed(),fill:'forwards'}).finished.finally(()=>ghost.remove())
+  if(ups.length){
+   const name=$('#handname'),formula=$('#formula')
+   const all=ups.length===D.hands.length
+   const [i,x,y]=all?[s.played.indexOf(Math.max(...s.played)),0,0]:ups[0]
+   const was=all?S.base({...s,level:b.levels},i):S.base({...s,level:{[i]:x}},i),now=S.base(s,i)
+   name.innerHTML=all?'모든 족보 <small>레벨 +1</small>':esc(D.hands[i][0])+' <small>Lv.'+x+' → <b class="lv-up">Lv.'+y+'</b></small>'
+   formula.innerHTML=bar(...was)
+   target.classList.add('leveling')
+   await delay(330/speed())
+   formula.innerHTML=bar(...now)
+   pulse(target,{dc:now[0]-was[0],dm:now[1]-was[1]})
+   sound('mult',4)
+   target.animate([{scale:'1.08',filter:'brightness(1.5)'},{scale:'1',filter:'none'}],{duration:420/speed()})
+   await delay(1050/speed())
+   target.classList.remove('leveling')
+  }else{
+   for(const el of cards.length?cards:[target])el.animate([{translate:'0 0',filter:'brightness(1)'},{translate:'0 -14px',filter:'brightness(1.9) saturate(1.4)',offset:.35},{translate:'0 0',filter:'brightness(1)'}],{duration:520/speed()})
+   if(s.money!==b.money&&!cards.length)pulse(target,{cash:s.money-b.money})
+   await delay(560/speed())
+  }
+ }finally{busy=false;app.inert=false;render()}
+}
 function levelUps(before){
  if(!s||!before||home)return
  const ups=D.hands.map((h,i)=>[i,before[i],s.level[i]]).filter(([,a,b])=>b>a)
@@ -599,6 +646,7 @@ function action(command,localOnly=false){
  const levels=s&&!home?[...s.level]:null
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
+ const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&['tarot','planet','spectral'].includes(s.pack?.choices[packIndex]?.t)?snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')):a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):null):null
  sound('tap')
  if(a==='localEntry'&&modal.dataset.panel==='checkSave'&&pendingEntry){
   const next=pendingEntry;pendingEntry='';close();return action(next,true)
@@ -707,8 +755,10 @@ function action(command,localOnly=false){
  if(a==='shift')move(s[detail.g],detail.i,detail.i+i)
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
  if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
+ const used=casting&&(a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
  update();render()
  levelUps(levels)
+ if(used)cast(casting)
 }
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})

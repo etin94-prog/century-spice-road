@@ -372,3 +372,5 @@ body.ended #toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 @media(max-width:760px) and (orientation:portrait){body.want-landscape.game #rotate{display:flex;position:fixed;inset:0;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#0b1b24f2;color:#fff;font-weight:800}body.want-landscape.game #rotate b{font-size:56px;display:inline-block;animation:rotate-hint 1.6s ease-in-out infinite}}
 @keyframes rotate-hint{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 body.quiet #rotate b{animation:none}
+.cast{position:fixed;pointer-events:none;z-index:86;display:grid}.cast>*{width:100%;height:100%}
+.calc.leveling{outline:3px solid #64c8ff;outline-offset:2px;border-radius:10px;box-shadow:0 0 26px #64c8ff88}.calc .lv-up{color:#7fe0ff}
