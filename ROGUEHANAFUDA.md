@@ -71,7 +71,7 @@ WildBerry의 [Steam 소개와 시연](https://store.steampowered.com/app/4306590
 
 머리줄의 ⛶ 버튼은 전체 화면을 켜고 끈다. 휴대폰에서는 들어갈 때 가로로 고정하며 설정에서 끌 수 있다. 전체 화면을 막는 아이폰 사파리에서는 홈 화면에 추가하라는 안내를 띄우고, 홈 화면 앱은 주소창 없이 열린다. 높이 550px 이하 가로 화면에서는 먹은 패가 바닥 오른쪽 세로 칸으로 가고 손패 줄이 화면 높이의 약 31%를 쓴다. 노치 쪽 안전 영역을 비우며 저장 표시는 오른쪽 족보 칸 아래에 둔다. `qa/rh-landscape.cjs`가 가로 4종·세로 2종 크기를 검사한다.
 
-기본 그림인 "선명한 화투"(`dist/art/worldwide/hwatu-classic/0~47.webp`, 366×600)는 Codex가 14색 팔레트로 새로 그린 48장이다. 원본 624×1024는 `C:/Boardgame/balatro/dist/art/hwatu`에 있고 `codex-hwatu-art-handoff.cjs --check`로 색 검사를 한다. 광 패에는 光 표시가 있고 홍단·청단 띠에는 글자가 들어간다. 예전 재채색 스크립트 `tools/build-hwatu-classic.cjs`는 이 그림을 덮어쓰므로 `--force` 없이는 실행되지 않는다. 그림 주소에는 캐시를 끊는 `?v=vivid-1`이 붙는다.
+기본 그림인 "선명한 화투"(`dist/art/worldwide/hwatu-classic/0~47.webp`, 366×600)는 Codex가 14색 팔레트로 새로 그린 48장이다. 원본 624×1024는 `C:/Boardgame/balatro/dist/art/hwatu`에 있고 `codex-hwatu-art-handoff.cjs --check`로 색 검사를 한다. 광 패에는 光 표시가 있고 홍단·청단 띠에는 글자가 들어간다. 예전 재채색 스크립트 `tools/build-hwatu-classic.cjs`는 이 그림을 덮어쓰므로 `--force` 없이는 실행되지 않는다. 그림 주소에는 캐시를 끊는 `?v=vivid-1`이 붙는다. 특수 패 10장(48~57번: 보너스 쌍피·삼피, 저주, 푸른 번개, 열끗·띠·피 보너스, 폭탄 보충패)도 같은 화풍에 노란 테두리로 그려 같은 폴더에 두었다. "기존 그림"을 고르면 특수 패는 예전 글자 상자로 나온다.
 
 그림은 기존 [Hanafuda-Louie-Recolor 출처](dist/art/worldwide/hana-sources.md)의 Louie Mantia 기반 SVG를 사용했다. 그림과 재배치·색 보정한 표지에는 [CC BY-SA 4.0](dist/art/worldwide/hana-license.txt)이 적용된다. 원작 영상과 상용 맞고 음원은 포함하지 않았다.
 

@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path')
 process.chdir(path.join(__dirname,'../dist'))
 const read=f=>fs.readFileSync(f,'utf8'),uri=(type,b)=>'data:'+type+';base64,'+Buffer.from(b).toString('base64')
 const cards=Array.from({length:48},(_,i)=>uri('image/svg+xml',read('art/worldwide/hana-'+i+'.svg')))
-const classic=Array.from({length:48},(_,i)=>uri('image/webp',fs.readFileSync('art/worldwide/hwatu-classic/'+i+'.webp')))
+const classic=Array.from({length:58},(_,i)=>uri('image/webp',fs.readFileSync('art/worldwide/hwatu-classic/'+i+'.webp')))
 async function cover(){
  const sharp=require('sharp')
  const bg=Buffer.from(`<svg width="1440" height="800" xmlns="http://www.w3.org/2000/svg"><defs>

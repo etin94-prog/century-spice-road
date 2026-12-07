@@ -3,6 +3,7 @@ import {canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent
 import {unlock,sound,prepareStrike} from './rh-sound.mjs'
 import {hwatuFace,hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
 const art=n=>hwatuFace(n)
+const specialArt=n=>n>=48&&hwatuPreference('art')!=='original' // 특수 패 48~57도 선명한 화투 그림이 있다
 const $=s=>document.querySelector(s),app=$('#app'),panel=$('#panel'),key='roguehanafuda-v1'
 let p=profile(),failed=false
 let account
@@ -53,7 +54,7 @@ const duration=ms=>reduced.matches?0:slow(ms)/p.speed
 let speedBox
 function face(c,mini=false){
  const k=kind(c),m=month(c)
- return `<span class="face k${k}" role="img" aria-label="${label(c)}" title="${label(c)}">${m?`<img draggable="false" src="${art(c.n)}" alt="">`:`<em class="special s${c.n}">${['福','福','厄','雷','열','열','띠','띠','피','爆'][c.n-48]}</em>`}${!mini&&p.labels&&m?`<b class="num">${m}</b><b class="type">${k===1?'열':types[k]}</b>`:''}${c.seal?`<i class="seal ${c.seal}">${c.seal}</i>`:''}${weight(c,r)>1?`<i class="weight">${types[k]} ×${weight(c,r)}</i>`:''}</span>`
+ return `<span class="face k${k}" role="img" aria-label="${label(c)}" title="${label(c)}">${m||specialArt(c.n)?`<img draggable="false" src="${art(c.n)}" alt="">`:`<em class="special s${c.n}">${['福','福','厄','雷','열','열','띠','띠','피','爆'][c.n-48]}</em>`}${!mini&&p.labels&&m?`<b class="num">${m}</b><b class="type">${k===1?'열':types[k]}</b>`:''}${c.seal?`<i class="seal ${c.seal}">${c.seal}</i>`:''}${weight(c,r)>1?`<i class="weight">${types[k]} ×${weight(c,r)}</i>`:''}</span>`
 }
 const strip=cs=>'<span class="strip">'+cs.map(c=>face(c,true)).join('')+'</span>'
 const tile=(c,a,cl='',off=false)=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}</button>`
