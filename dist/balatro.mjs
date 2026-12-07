@@ -148,15 +148,15 @@ function setup(){
  stake=Math.min(stake,limit)
  const resume=resumable()
  const completed=progress.cleared.length
- return (resume?btn('resume','이어하기　·　'+runName()+'　앤티 '+s.ante+'　'+money(s.money),'green wide'):'')+
- row(btn('setup','새 런','blue'),btn('challenges','챌린지 '+completed+'/20','orange'),btn('progress','해금 현황'))+
+ return (resume?btn('resume','이어하기　·　'+runName()+'　앤티 '+s.ante+'　'+money(s.money),'green wide')+'<small class="hint">이어하기 · 저장된 런을 멈춘 곳부터 계속합니다.</small>':'')+
+ row(btn('setup','새 런','blue'),btn('challenges','챌린지 '+completed+'/20','orange'),btn('progress','해금 현황'))+'<small class="hint list"><b>새 런</b> 아래에서 덱과 난이도를 골라 처음부터 시작'+(resume?'. 진행 중인 런은 사라짐':'')+'<br><b>챌린지</b> 특별 규칙이 정해진 도전 런<br><b>해금 현황</b> 덱·조커·바우처를 여는 조건</small>'+
  '<div class="deckselect">'+btn('deck -1','◀','red',false,'aria-label="이전 덱"')+'<div class="deckpic '+(locked?'locked':'')+'">'+back(deck)+'</div>'+btn('deck 1','▶','red',false,'aria-label="다음 덱"')+'</div>'+
  '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p>'+(locked?'<p class="gold">잠김 · '+locked+'</p>':'')+
  '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' · 잠김':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
  '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' 스테이크'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
- '<p>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
+ '<p><small class="hint">스테이크는 난이도입니다. 한 단계 올릴 때마다 아래 규칙이 하나씩 더해집니다.</small>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
  (deck==='red'&&!stake?'<p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 짐보의 첫 런 안내</label><small>시드를 비우면 고정된 첫 상점으로 시작합니다. 일반 런 기록에 포함됩니다.</small></p>':'')+
- '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>직접 입력한 시드는 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
+ '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>시드는 카드 순서·상점·보스·태그를 정하는 판 번호입니다. 같은 시드를 넣으면 똑같은 판이 나와서 다시 도전하거나 친구와 같은 판으로 겨룰 수 있습니다. 비우면 무작위 일반 런이고, 직접 입력한 시드 런은 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
 }
 function challengeInfo(n){
  const c=P.challenges[n]
@@ -306,7 +306,7 @@ function pack(){
 }
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 시드 설정'):'')+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<br><b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<br><b>새 런</b> 무작위 새 판<br><b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  const oldPage=app.querySelector('.coach')?.dataset.page
@@ -659,7 +659,7 @@ function action(command,localOnly=false){
   return
  }
  if(a==='close')return close()
- if(a==='copyseed'){navigator.clipboard?.writeText(s.seed).then(()=>toast('시드를 복사했습니다.')).catch(()=>toast('시드 · '+s.seed));return}
+ if(a==='copyseed'){navigator.clipboard?.writeText(s.seed).then(()=>toast('시드를 복사했습니다. 새 런 설정의 시드 칸에 붙여 넣으면 같은 판을 할 수 있습니다.')).catch(()=>toast('시드 · '+s.seed));return}
  if(a==='replay'){deck=s.deck;stake=s.stake;guide=!!s.tutorial;seed=s.tutorial?'':s.seed;return show('setup','같은 시드로 플레이',setup())}
  if(a==='awards')return show('awards','업적　'+progress.awards.length+' / 31',btn('progress','해금 현황')+P.awards.slice(1).map((name,i)=>'<div class="level"><b>'+name+'</b><small>'+(progress.awards.includes(i+1)?'✓ 달성':'미달성')+'</small></div>').join(''))
  if(a==='progress')return milestones()
