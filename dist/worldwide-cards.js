@@ -8,7 +8,7 @@ function card(id,animate=false,backLabel="뒷면 카드"){
   if(id===null)return '<span class="card back" role="img" aria-label="'+backLabel+'"></span>';
   const rank=id%13,suit=id/13|0,sign=suits[suit],face=ranks[rank],corner='<b>'+face+'</b><small>'+sign+'</small>';
   const center=rank<10?'<span class="pips'+(rank?rank>=6?' dense':'':' ace')+'">'+layouts[rank].map(i=>'<i'+(points[i][1]>50?' class="f"':'')+' style="left:'+points[i][0]+'%;top:'+points[i][1]+'%">'+sign+'</i>').join('')+'</span>':'<span class="center court-'+['jack','queen','king'][rank-10]+'" data-s="'+sign+'">'+['♞','♛','♚'][rank-10]+'</span>';
-  return '<span role="img" aria-label="'+['스페이드','하트','클로버','다이아'][suit]+' '+face+'" class="card tt-tilt '+(suit%2?'red ':'')+(rank===9?'r10 ':'')+(animate?'dealIn':'')+'"><span aria-hidden="true"><span class="corner">'+corner+'</span>'+center+'<span class="corner end">'+corner+'</span></span></span>';
+  return '<span role="img" aria-label="'+['스페이드','하트','클로버','다이아'][suit]+' '+face+'" class="card tt-tilt '+'suit-'+'shcd'[suit]+' '+(suit%2?'red ':'')+(rank===9?'r10 ':'')+(animate?'dealIn':'')+'"><span aria-hidden="true"><span class="corner">'+corner+'</span>'+center+'<span class="corner end">'+corner+'</span></span></span>';
 }
 
 // A face-down pile with a remaining count (shoe, deck, draw pile). The card in it

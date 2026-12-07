@@ -1,3 +1,5 @@
+import { salonArt } from "./salon-component-art.mjs?v=art-3";
+
 // Printed objects are described by the game view. This module only renders them.
 const clover = "☘";
 const piece = (kind, text) => {
@@ -19,7 +21,17 @@ export function furnish(node, id, area, label, tone, components) {
   if (components) {
     const rack = piece("printed-rack", "");
     rack.setAttribute("aria-hidden", "true");
-    for (const mark of components) rack.append(piece("rack-card", mark));
+    for (const mark of components) {
+      const card=piece("rack-card", mark);rack.append(card);
+      if (id==="lost") salonArt(card,"lost/"+(mark==="★"?"wager-":"expedition-")+tone);
+      if (id==="schotten") {
+        const clan=["◆","☀","✿","✦","❖","✣"].indexOf(mark.split(" ")[0]);
+        if(clan>=0) {
+          card.textContent=mark.split(" ").at(-1);
+          salonArt(card,"schotten/clan-"+clan);
+        }
+      }
+    }
     node.classList.add("card-rack");
     if (!components.length) rack.classList.add("rack-empty");
     const name = id === "schotten" ? node.textContent.match(/^(?:AI [1-3]|나|방장|친구 [1-3])/)?.[0] : null;

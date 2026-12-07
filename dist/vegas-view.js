@@ -29,6 +29,21 @@ function results(){
   const rows=Vegas.ranking(game);let rank=0;
   modal('최종 순위',rows.map((r,j)=>{if(!j||r.cash!==rows[j-1].cash||r.notes!==rows[j-1].notes)rank=j+1;return '<p><b>'+rank+'위 · '+name(r.i)+'</b>　'+money(r.cash)+' · 지폐 '+r.notes+'장</p>';}).join('')+'<button id="again">새 대국</button>');$('again').onclick=setup;
 }
+function vegasPicture(path, fallback, className) {
+ const face = document.createElement('span');
+ face.className = className;
+ face.textContent = fallback;
+ const img = new Image();
+ img.src = 'art/components/salon/vegas/' + path + '.webp?v=3';
+ const paint = () => {
+  if (!img.naturalWidth) return;
+  face.style.setProperty('--salon-art', 'url("' + img.src + '")');
+  face.classList.add('vegas-painted');
+ };
+ if (img.complete) paint();
+ else img.addEventListener('load', paint, {once:true});
+ return face;
+}
 function render(){
   if(online){if(!online.initialized)return;game=g.board;}
   $('table').hidden=false;
@@ -36,14 +51,36 @@ function render(){
   $('round').textContent=game.round+' / 4 라운드';
   $('status').textContent=settled?(game.phase==='over'?'대국 종료':'라운드 정산'+(online?' · '+name(g.turn)+' 진행':'')):name(game.turn)+' 차례 · '+(game.phase==='roll'?'굴리기':'카지노 선택');
   $('casinos').innerHTML=game.casinos.map((c,f)=>{
-    const held=c.counts.map((n,i)=>n?'<span class="owner" style="--seat:'+colors[i]+'">'+name(i)+' '+n+'</span>':'').join('');
+    const held=c.counts.map((n,i)=>n?'<span class="owner" data-stack="'+i+'" style="--seat:'+colors[i]+'">'+name(i)+' '+n+'</span>':'').join('');
     const payout=c.winners.map((i,j)=>name(i)+' '+money(c.notes[j])).join(' · ');
     const qty=game.roll.filter(v=>v===f).length,active=(online?myTurn()&&g.turn===game.turn:!game.turn)&&game.phase==='place'&&qty;
-    return '<button class="casino" data-face="'+f+'" '+(active?'':'disabled')+'><b>'+glyph[f]+' 카지노 '+(f+1)+(active?' · '+qty+'개 놓기':'')+'</b><span>'+c.notes.map(v=>'<em>'+money(v)+'</em>').join('')+'</span><span>'+held+'</span>'+(settled?'<small>'+ (payout||'미지급')+'</small>':'')+'</button>';
+    return '<button class="casino" data-face="'+f+'" '+(active?'':'disabled')+'><b>'+glyph[f]+' 카지노 '+(f+1)+(active?' · '+qty+'개 놓기':'')+'</b><span>'+c.notes.map((v,i)=>'<em data-slip="'+i+'">'+money(v)+'</em>').join('')+'</span><span>'+held+'</span>'+(settled?'<small>'+ (payout||'미지급')+'</small>':'')+'</button>';
   }).join('');
   document.querySelectorAll('[data-face]').forEach(el=>el.onclick=()=>{if(online){if(myTurn())submitOnline({kind:'place',i:Number(el.dataset.face)});return;}if(!game.turn){Vegas.place(game,Number(el.dataset.face));changed();}});
   $('seats').innerHTML=game.players.map((p,i)=>'<div class="seat '+(!settled&&i===game.turn?'active':'')+'" style="--seat:'+colors[i]+'"><b>'+name(i)+(levels.includes(p.level)?' · '+p.level:'')+'</b><br>남은 주사위 '+p.left+'</div>').join('');
-  $('dice').textContent=game.roll.slice().sort().map(v=>glyph[v]).join(' ');
+  document.querySelectorAll('.casino[data-face]').forEach(button=>{
+    const face=Number(button.dataset.face), casino=game.casinos[face];
+    const mat=vegasPicture('casino-'+(face+1),'','vegas-mat');
+    mat.setAttribute('aria-hidden','true');button.prepend(mat);
+    button.querySelectorAll('[data-slip]').forEach(note=>{
+      const value=casino.notes[Number(note.dataset.slip)];
+      const bill=vegasPicture('note-'+value,'','vegas-bill');
+      bill.append(Object.assign(document.createElement('b'),{textContent:note.textContent}));
+      bill.setAttribute('aria-label',note.textContent);note.replaceChildren(bill);
+    });
+    button.querySelectorAll('[data-stack]').forEach(owner=>{
+      const player=Number(owner.dataset.stack), stack=document.createElement('span');
+      stack.className='vegas-stack';stack.setAttribute('aria-hidden','true');
+      for(let i=0;i<casino.counts[player];i++) stack.append(vegasPicture('die-p'+player+'-'+(face+1),glyph[face],'vegas-held'));
+      owner.prepend(stack);
+    });
+  });
+  $('dice').replaceChildren(...game.roll.slice().sort().map((v,i)=>{
+    const die=vegasPicture('die-p'+game.turn+'-'+(v+1),glyph[v],'vegas-die');
+    die.style.setProperty('--die-angle',((v*5+i*3)%15-7)+'deg');
+    die.setAttribute('aria-hidden','true');
+    return die;
+  }));
   $('dice').setAttribute('aria-label','굴린 눈 '+game.roll.map(v=>v+1).join(', '));
   $('last').textContent=(storageError?'저장 공간 사용 불가 · ':'')+(online?g.log[0]?.msg||'':game.message);
   const a=$('action');a.hidden=!settled&&(game.turn!==0||game.phase!=='roll');

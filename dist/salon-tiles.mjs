@@ -413,7 +413,7 @@ function santorini(s) {
       s.board.map((h, i) =>
         tile(
           (all.includes(i) ? pawn(s.work[0].includes(i) ? 0 : 1) + " " : "") +
-            (h === 4 ? "돔" : h + "층"),
+            (h === 4 ? (s.domeLevels?.[i]??3)+"층 돔" : h + "층"),
           all.includes(i) ? (own.includes(i) ? 5 : 2) : h === 4 ? 0 : 7,
         ),
       ),
@@ -549,6 +549,7 @@ function santorini(s) {
       )
       .forEach((i) => {
         const raise = (dome) => () => {
+          if (dome || s.board[i] === 3) (s.domeLevels ??= {})[i] = s.board[i];
           s.board[i] = dome ? 4 : s.board[i] + 1;
           if (
             !again &&

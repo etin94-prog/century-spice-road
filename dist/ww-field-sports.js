@@ -32,35 +32,62 @@ function oval(g, x, y, rx, ry, fill) {
   g.fill();
 }
 
-function figure(g, x, y, scale, side, swing = 0, tool = '') {
+function figure(g, x, y, scale, side, swing = 0, tool = '', view = 'front') {
   g.save();
   g.translate(x, y);
   g.scale(scale, scale);
-  if (!shadow(g, 4, 1, 15, 5, .5)) oval(g, 4, 1, 13, 4, '#231c2352');
-  const dark = side ? '#7c2535' : '#164864';
-  const cloth = side ? '#dc5450' : '#48a5b5';
-  for (const dx of [-5, 5]) {
-    line(g, dx * .7, -12, dx, -3, '#eee1c7', 5);
-    oval(g, dx, -2, 4.3, 2.6, '#38363c');
+  const figureArt=window.WWComponentArt?.image('shared/toy-' + (side ? 'red' : 'blue') + '-' + view);
+  if (figureArt) g.drawImage(figureArt, -17, -43, 34, 50);
+  else {
+    if (!shadow(g, 4, 1, 15, 5, .5)) oval(g, 4, 1, 13, 4, '#231c2352');
+    const dark = side ? '#7c2535' : '#164864';
+    const cloth = side ? '#dc5450' : '#48a5b5';
+    for (const dx of [-5, 5]) {
+      line(g, dx * .7, -12, dx, -3, '#eee1c7', 5);
+      oval(g, dx, -2, 4.3, 2.6, '#38363c');
+    }
+    const enamel = gradient(g, 'figure' + side, () => {
+      const paint = g.createLinearGradient(-9, -15, 9, -12);
+      paint.addColorStop(0, dark);
+      paint.addColorStop(.44, cloth);
+      paint.addColorStop(1, dark);
+      return paint;
+    });
+    oval(g, 0, -15, 8, 10, enamel);
+    // a gloss on the lit shoulder, like a painted tin figurine
+    oval(g, -3.4, -19, 2, 3.4, '#ffffff38');
+    oval(g, -1, -29, 6.6, 7.5, '#eebd8a');
+    oval(g, -1, -34, 7.5, 4.2, cloth);
+    line(g, -2, -33, 8, -32, dark, 2.6);
   }
-  const enamel = gradient(g, 'figure' + side, () => {
-    const paint = g.createLinearGradient(-9, -15, 9, -12);
-    paint.addColorStop(0, dark);
-    paint.addColorStop(.44, cloth);
-    paint.addColorStop(1, dark);
-    return paint;
-  });
-  oval(g, 0, -15, 8, 10, enamel);
-  // a gloss on the lit shoulder, like a painted tin figurine
-  oval(g, -3.4, -19, 2, 3.4, '#ffffff38');
-  oval(g, -1, -29, 6.6, 7.5, '#eebd8a');
-  oval(g, -1, -34, 7.5, 4.2, cloth);
-  line(g, -2, -33, 8, -32, dark, 2.6);
-  g.translate(5, -20);
-  g.rotate(swing);
+  // The painted toy has its left arm and only a pin at the right shoulder: the swinging arm hangs
+  // from that pin (mirrored for a figure facing us), painted as a sleeve so it reads as the toy's own.
+  const front = figureArt && view === 'front';
+  if (figureArt) {
+    g.translate(front ? -5.4 : 5, -28.4);
+    if (front) g.scale(-1, 1);
+  } else g.translate(5, -20);
+  // A racket arm rests lower than the old drawing's (racket angle unchanged); an empty hand hangs.
+  const drop = figureArt && tool === 'racket' ? .55 : 0;
+  g.rotate(tool || !figureArt ? swing + drop : .95 + swing * .8);
   g.lineCap = 'round';
-  line(g, 0, 0, 9, 4, '#e8b785', 4);
-  if (tool === 'racket') {
+  if (figureArt) {
+    const sleeve = side ? ['#5a1d10', '#8e2f25'] : ['#163a3c', '#2b6670'];
+    line(g, 0, 0, 10.4, 4.6, sleeve[0], 3.5);
+    line(g, 0, 0, 10.4, 4.6, sleeve[1], 2.5);
+    line(g, 7.1, 3.1, 7.5, 3.3, '#cdb27e', 2.5);
+    oval(g, 11.3, 5, 1.6, 1.5, '#cf9a6a');
+  } else line(g, 0, 0, 9, 4, '#e8b785', 4);
+  const racket=tool === 'racket' && window.WWComponentArt?.image('36-tennis/racket');
+  const bat=tool === 'bat' && window.WWComponentArt?.image('40-baseball/bat');
+  // The new cuts fill their canvas with the grip at the bottom centre: the hand holds that end.
+  if (racket) {
+    g.translate(11.3, 5);g.rotate(.9 - drop);g.drawImage(racket,-5.5,-19.5,11,22);
+    if (figureArt) oval(g, 0, 0, 1.6, 1.5, '#cf9a6a');
+  } else if (bat) {
+    g.translate(11.3, 5);g.rotate(1.03);g.drawImage(bat,-3,-21.5,6,24);
+    if (figureArt) oval(g, 0, 0, 1.6, 1.5, '#cf9a6a');
+  } else if (tool === 'racket') {
     line(g, 9, 4, 18, -1, '#ede2cc', 3);
     g.translate(23, -5);
     g.rotate(.65);
@@ -233,7 +260,7 @@ export function tennis(a) {
     const p = court(players[i], i ? 1.04 : nearDepth-.025);
     const t = clamp((a.time - swingAt[i]) / .34, 0, 1);
     figure(g, p.x - 11 * p.scale * cam.size, p.y, p.scale * 1.32 * cam.size, i,
-      (i ? 1 : direction) * (-.45 + 2.2 * Math.sin(Math.PI * t)), 'racket');
+      (i ? 1 : direction) * (-.45 + 2.2 * Math.sin(Math.PI * t)), 'racket', i ? 'front' : 'back');
   }
   function net(g) {
     const left = court(-1.14, .5), right = court(1.14, .5);
@@ -332,9 +359,11 @@ export function tennis(a) {
         for (const z of [0, 1]) courtLine(q, -1.13, z, 1.13, z, '#fff4df', 2);
         for (const z of [.22, .78]) courtLine(q, -1, z, 1, z, '#fff4df', 1.6);
         courtLine(q, 0, .22, 0, .78, '#fff4df', 1.5);
+        // The players' rails were heavy dark lines just off the service lines, so the court read as
+        // two overlapping sets of lines. Drawn as a faint track they stay a guide, not a second court.
         for (const [back,front] of [[0,.32],[1,.68]]) {
-          for (const z of [back,front]) courtLine(q,-1.05,z,1.05,z,'#253a32',4);
-          for (const x of [-.45,.45]) courtLine(q,x,back,x,front,'#253a32',4);
+          for (const z of [back,front]) courtLine(q,-1.05,z,1.05,z,'#253a3238',2);
+          for (const x of [-.45,.45]) courtLine(q,x,back,x,front,'#253a3238',2);
         }
         vignette(q, 0, 0, 600, deep, .6);
         return ok;
@@ -438,7 +467,7 @@ export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend
   const near = pitch >= 0 ? clamp(1-Math.abs(pitch-1)/.23,0,1) : 0;
   oval(g, home[0],home[1],17+4*near,5,near>.4?'#ffe38fc9':'#ffefcb66');
   g.save(); g.translate(home[0]+batterX,0); g.scale(-stance,1);
-  figure(g, -21, home[1]+2, 1.05, batting, -1.42 + 2.85 * (elapsed < .34 ? Math.sin(Math.PI*elapsed/.34) : 0), 'bat');
+  figure(g, -21, home[1]+2, 1.05, batting, -1.42 + 2.85 * (elapsed < .34 ? Math.sin(Math.PI*elapsed/.34) : 0), 'bat', 'back');
   g.restore();
   let x,y,height,size;
   if (play && progress < 1) {

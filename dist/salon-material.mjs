@@ -1,5 +1,6 @@
 import { newTables } from "./salon-new-data.mjs";
-import { furnish } from "./salon-components.mjs";
+import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=art-3";
+import { furnish } from "./salon-components.mjs?v=art-3";
 
 const rooms = {
   azul: ["#256b7f", "ceramic"], lost: ["#775535", "cards"],
@@ -64,13 +65,14 @@ export function stylePiece(node, id, area, label, tone, components) {
     node.dataset.cup = { 소: "small", 중: "medium", 대: "large" }[label.at(-1)] ?? "medium";
   }
   furnish(node, id, area, label, tone, components);
+  salonPiece(node,id,area,label,tone);
   return node;
 }
 
 const pips = [[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
-export function printPart(node, part) {
+export function printPart(node, part, id, tone) {
   if (!part) return node;
-  const {kind,key,axis,owner,fare,face,mark,count,index,x,y}=part;
+  const {kind,key,axis,owner,fare,face,mark,count,index,x,y,bonus,extra,need,points}=part;
   const picture=document.createElement("span");
   picture.className="model";
   picture.setAttribute("aria-hidden","true");
@@ -84,7 +86,7 @@ export function printPart(node, part) {
   if (axis) {
     node.dataset.axis=axis;
     node.dataset.owner=owner;
-    picture.textContent=fare||"";
+    if (fare) picture.append(Object.assign(document.createElement("span"),{className:"rail-fare",textContent:fare}));
   } else if (kind==="die") {
     for (const position of pips[face]) {
       const pip=document.createElement("i");
@@ -92,7 +94,8 @@ export function printPart(node, part) {
       picture.append(pip);
     }
   } else if (kind==="goods") {
-    picture.textContent=mark;
+    const markLabel=document.createElement("span");
+    markLabel.className="model-mark";markLabel.textContent=mark;picture.append(markLabel);
     if (count!=null) {
       const label=document.createElement("b");
       label.className="modelCount";label.textContent=count;
@@ -114,5 +117,35 @@ export function printPart(node, part) {
     picture.style.setProperty("--crop",((index||0)*23)%100+"%");
   }
   node.replaceChildren(picture);
+  if (axis) {
+    salonArt(picture,'shared/rail-'+(owner>=0?'p'+owner:'empty'));
+    if (fare>0 && id==='tidal-bridges') accessory(picture,id+'/toll-'+fare);
+  } else if (kind==='die' && face) {
+    salonArt(picture,'shared/die-ivory-'+face);
+  } else if (kind==='goods' && tone>=0 && tone<4) {
+    salonArt(picture,id+'/goods-'+tone);
+  } else if (kind==='station') {
+    salonArt(picture,id+'/station'+(bonus?'-bonus':''));
+  } else if (kind==='glaze' && tone>=0 && tone<4) {
+    salonArt(picture,id+'/tile-'+tone);
+  } else if (kind==='well') {
+    salonArt(picture,key.startsWith('banked-die-')?id+'/bank-slot':'shared/slot-well-felt');
+  } else if (kind==='card-back' || kind==='card-face') {
+    salonArt(picture,'shared/bid-card-'+(kind==='card-back'?'back':'face'));
+  } else if (kind==='contract') {
+    salonArt(picture,id+'/'+(key==='lot'?'lot-face':'order-face'));
+    if (Number.isInteger(need) && Number.isInteger(extra)) {
+      const needs=document.createElement('span');
+      needs.className='order-needs';
+      for(const [type,amount] of [[index,need],[extra,1]]){
+        const pile=document.createElement('span');
+        pile.className='order-ingredient';
+        accessory(pile,id+'/goods-'+type);
+        pile.append(Object.assign(document.createElement('strong'),{textContent:amount}));
+        needs.append(pile);
+      }
+      picture.append(needs,Object.assign(document.createElement('span'), {className:'order-points',textContent:points+'점'}));
+    }
+  }
   return node;
 }
