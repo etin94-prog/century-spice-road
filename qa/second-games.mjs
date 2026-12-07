@@ -28,5 +28,6 @@ const {wythoffRank}=await import('../dist/second-strategy.js');assert.equal(wyth
 
 const {cardScene}=await import('../dist/second-cards.js');
 const colour=newGame(9);colour.cpuBid=7;play(colour,'8');assert.equal(colour.leader,0);assert.equal(cardScene(colour)[0].value,'백');assert(!colour.note.includes('상대 7'));
-const face=newGame(4);assert.notEqual(face.cards[0]%2,face.cards[2]%2);assert.notEqual(face.cards[1]%2,face.cards[3]%2);
+// Reseed so this fixed hand does not depend on how many random numbers the AI matches above used.
+seed=834431;const face=newGame(4);assert.notEqual(face.cards[0]%2,face.cards[2]%2);assert.notEqual(face.cards[1]%2,face.cards[3]%2);
 face.cards=[9,2,4,7];play(face,'1');play(face,'1');assert.equal(face.score[0],8);assert.equal(cardScene(face)[3].value,'7');

@@ -1,9 +1,9 @@
 // 같은 기기 2인 for the hidden-hand tables (3-14). Each person is asked in turn behind a curtain
 // and sees the table from their own seat; the choices are opened together at the reveal.
 //   state.pair = { order, at, veil, picks: [p0, p1], eq, face, bet }
-import {action} from './second-catalog.js?v=replay-1';
-import {cardScene,cardMoves,playCards} from './second-cards.js?v=duo-2';
-import {playDuel} from './second-poker-duels.js?v=replay-1';
+import {action} from './second-catalog.js?v=multi-1';
+import {cardScene,cardMoves,playCards} from './second-cards.js?v=multi-1';
+import {playDuel} from './second-poker-duels.js?v=multi-1';
 const betting=s=>s.id===3||s.id===4;
 const stakes={call:2,raise:3};
 export function begin(s){

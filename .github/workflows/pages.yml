@@ -127,6 +127,7 @@ jobs:
           node qa/second-undo.mjs
           node qa/second-order.mjs
           node qa/second-solver.mjs
+          node qa/wallgo-multi.mjs 2
       - name: Replay salon matches
         if: steps.scope.outputs.salon == 'true'
         run: |

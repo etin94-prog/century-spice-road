@@ -1,4 +1,4 @@
-import {action, range, shuffle as mixed} from './second-catalog.js?v=replay-1';
+import {action, range, shuffle as mixed} from './second-catalog.js?v=multi-1';
 import {puzzleRandom} from './second-challenge.js?v=replay-1';
 
 const rank = card => card % 13 + 2;

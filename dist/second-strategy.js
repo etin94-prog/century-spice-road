@@ -8,9 +8,10 @@ export function wallInfluence(state, player) {
       if(j>=0&&j<49&&!walls.has(i+'-'+j)){exits[i].push(j);exits[j].push(i);}
     }
   }
+  // Distances from one side's pieces, through open edges, around every other piece.
   function distance(p){
     const queue=state.units[p].slice(), dist=Array(49).fill(50);
-    const occupied=new Set(state.units[1-p]);queue.forEach(i=>dist[i]=0);
+    const occupied=new Set(state.units.flatMap((u,q)=>q===p?[]:u));queue.forEach(i=>dist[i]=0);
     for(let k=0;k<queue.length;k++){
       const i=queue[k];for(const j of exits[i])if(dist[j]===50&&!occupied.has(j)){
         dist[j]=dist[i]+1;queue.push(j);
@@ -18,8 +19,9 @@ export function wallInfluence(state, player) {
     }
     return dist;
   }
-  const mine=distance(player), other=distance(1-player);
-  return mine.reduce((sum,d,i)=>sum+Math.sign(other[i]-d),0);
+  // +1 for each square this side reaches first, -1 for each a rival reaches first (any number of sides).
+  const mine=distance(player), rivals=state.units.map((u,q)=>q===player?null:distance(q)).filter(Boolean);
+  return mine.reduce((sum,d,i)=>sum+Math.sign(Math.min(...rivals.map(r=>r[i]))-d),0);
 }
 export function wythoffRank(heaps) {
   const [small,large]=heaps.slice().sort((a,b)=>a-b);

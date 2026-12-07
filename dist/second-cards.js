@@ -1,5 +1,5 @@
-import {range,pick,shuffle,action,scored} from './second-catalog.js?v=replay-1';
-import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js?v=replay-1';
+import {range,pick,shuffle,action,scored} from './second-catalog.js?v=multi-1';
+import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js?v=multi-1';
 import {puzzleRandom as rnd} from './second-challenge.js?v=replay-1';
 const accuracy=s=>({Easy:.28,Medium:.75,Hard:.91,Hell:.99}[s.level]??.75);
 const tileColour=n=>n%2?'백':'흑';

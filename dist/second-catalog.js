@@ -68,4 +68,5 @@ export const around=(i,n,diag=false)=> (diag?[[0,1],[1,0],[0,-1],[-1,0],[1,1],[-
 export const action=(key,label,cell=null,rank=0)=>({key:String(key),label:String(label),cell,rank});
 export const end=(s,w,note)=>{s.end=w===-1?'무승부':w===0?'승리':'패배';s.note=note;};
 export const scored=s=>end(s,s.score[0]===s.score[1]?-1:Number(s.score[1]>s.score[0]),s.score.join(' 대 '));
-export const compare=(a,b)=>Math.sign(a-b);
+export const compare=(a,b)=>Math.sign(a-b);// Wall go with 3-4 players (Devil's Plan season 3, 벽바둑Ⅱ three-player round): shown under games 1 and 2.
+export const multiRule=id=>'3~4인전: 미리 놓인 말 없이 1번→마지막, 다시 마지막→1번 순으로 한 개씩 두 말을 배치합니다'+(id===2?'(첫 말은 원형, 둘째 말은 사각)':'')+'. 차례는 1번부터 돌아갑니다. 돌파: 한 판에 한 번, 이동 경로의 벽 하나를 지나갈 수 있고 그 벽은 사라집니다. 도착한 뒤 벽은 평소처럼 세웁니다. 어느 영역에도 두 사람 이상의 말이 함께 있지 않게 되면 끝나고, 내 말만 있는 영역의 넓이 합, 이어 가장 큰 영역으로 순위를 정합니다.';

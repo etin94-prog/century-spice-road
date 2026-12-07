@@ -1,16 +1,50 @@
-import {duelInstruction} from './second-poker-duels.js?v=replay-1';
-import {wallInfluence} from './second-strategy.js?v=replay-1';
-import {solved,perfect} from './second-solve.js?v=replay-1';
-import {catalog,range,pick} from './second-catalog.js?v=replay-1';
-import {boardMoves,playBoard,setupBoard,wallStyle} from './second-board.js?v=art-1';
-import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=duo-2';
-import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=replay-1';
+import {duelInstruction} from './second-poker-duels.js?v=multi-1';
+import {wallInfluence} from './second-strategy.js?v=multi-1';
+import {solved,perfect} from './second-solve.js?v=multi-1';
+import {catalog,range,pick} from './second-catalog.js?v=multi-1';
+import {boardMoves,playBoard,setupBoard,wallStyle,setupCount,squarePiece} from './second-board.js?v=multi-1';
+import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=multi-1';
+import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=multi-1';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;
-export function newGame(id,seed,level="Medium"){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(seed!==undefined&&(id>=33||isCard(id)))s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
+export function newGame(id,seed,level="Medium",options={}){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(id<=2&&options.players>2)s.players=Math.min(4,options.players);if(seed!==undefined&&(id>=33||isCard(id)))s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
 export const legal=s=>s.end?[]:(isCard(s.id)?cardMoves:s.id>=33?puzzleMoves:boardMoves)(s);
 export function move(s,m){(isCard(s.id)?playCards:s.id>=33?playPuzzle:playBoard)(s,m);}
-export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];
+// Wall Go levels, measured with qa/wallgo-levels.mjs so each step beats the one below about
+// three to nine games in ten (Hell is meant to be a clear step up): a share of random moves, how many candidate moves are weighed, noise on
+// their values, and how far ahead the side looks (none, the strongest few replies, or every reply).
+export const WALL_LEVELS={Easy:{random:.62,width:8,noise:9,replies:0},Medium:{random:.36,width:10,noise:5,replies:0},Hard:{random:.12,width:14,noise:3,replies:0},Hell:{random:0,width:18,noise:.3,replies:6,influence:.5}};
+const wallOutcome=(st,p)=>st.winners?(st.winners.includes(p)?(st.winners.length>1?0:1):-1):st.winner!==undefined?(st.winner===p?1:st.winner===-1?0:-1):st.end==='무승부'?0:(st.end==='승리')===(p===0)?1:-1;
+function wallValue(st,p,influence=.4){
+ if(st.end)return wallOutcome(st,p)*1000;
+ const rival=Math.max(...st.score.filter((_,q)=>q!==p));
+ return (st.score[p]-rival)*2+wallInfluence(st,p)*influence;
+}
+// 돌파 is spent only when it clearly pays: it must beat the best ordinary move by this much.
+const BREAK_MARGIN=6;
+const isBreak=m=>m.key.includes('/돌파/');
+function wallComputer(s,options,level){
+ const cfg=WALL_LEVELS[level]||WALL_LEVELS.Medium,me=s.turn;
+ if(options.length===1)return options[0];
+ const plain=options.filter(m=>!isBreak(m)),breaks=options.filter(isBreak);
+ if(Math.random()<cfg.random)return pick(plain.length?plain:options);
+ const byRank=list=>list.slice().sort((a,b)=>b.rank-a.rank||Math.random()-.5);
+ const candidates=byRank(plain.length?plain:options).slice(0,cfg.width);
+ if(plain.length&&breaks.length)candidates.push(...byRank(breaks).slice(0,Math.max(3,cfg.width>>2)));
+ let best=-Infinity,choice=candidates[0];
+ for(const m of candidates){
+ const next=structuredClone(s);move(next,m);let value=wallValue(next,me,cfg.influence);
+ if(cfg.replies&&!next.end&&next.turn!==me){
+ const replies=legal(next).sort((a,b)=>b.rank-a.rank).slice(0,cfg.replies);
+ for(const r of replies){const after=structuredClone(next);move(after,r);value=Math.min(value,wallValue(after,me,cfg.influence));}
+ }
+ if(isBreak(m)&&plain.length)value-=BREAK_MARGIN;
+ value+=Math.random()*cfg.noise;
+ if(value>best){best=value;choice=m;}
+ }
+ return choice;
+}
+export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];
  // Solved games: the top two levels play the proven move whenever the search finishes.
  if((level==="Hard"||level==="Hell")&&solved(s.id)){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
  const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
@@ -36,13 +70,13 @@ export function computer(s,options,level="Medium"){if(level==="Easy"&&Math.rando
  if(value>best){best=value;choice=m;}
  }
  return choice;}
-export function faces(s){const id=s.id;if(id<=2)return range(49).map(i=>{let p=s.units.findIndex(u=>u.includes(i));return {text:p<0?'':(id===2&&s.units[p].indexOf(i)>=2?'■':'●'),cls:wallStyle(s,i)+(p<0?'':' side'+p)};});
+export function faces(s){const id=s.id;if(id<=2)return range(49).map(i=>{let p=s.units.findIndex(u=>u.includes(i));return {text:p<0?'':(id===2&&squarePiece(s,s.units[p].indexOf(i))?'■':'●'),cls:wallStyle(s,i)+(p<0?'':' side'+p)};});
  if(id===36)return s.rods.map(r=>({text:r.join(' · ')||'│',cls:'rod'}));
  return (s.b||[]).map((v,i)=>({text:id>=33?puzzleFace(s,i):v,cls:(id===43?'set'+Math.floor(v/9):id===30?'side'+s.owners[i]:id>=33?'':v==='●'?'side0':v==='◆'?'side1':'')+(s.fixed?.includes(i)?' fixed':'')+(id===45?' box'+(((i/s.n|0)>>1)+(i%s.n/(s.n===6?3:2)|0))%2:'')+(id===27?' sub'+Math.floor(i/9):'')}));
 }
-export function instruction(s,depth){
+export function instruction(s,depth,prefix=[]){
  if(s.end)return s.end;if((s.memory||s.equation)&&s.phase!=="reveal")return duelInstruction(s);if(isCard(s.id))return s.phase==='reveal'?'패 공개':s.phase==='memorize'?'카드 위치를 기억하세요':s.id===4&&s.faceRules&&s.faceChoice==null?'승부할 카드 면을 고르세요':s.id===13?(depth?'받침대를 고르세요':'놓을 바위를 고르세요'):s.id>=9?'입찰패를 고르세요':s.id===6?'표적에 맞는 연산을 고르세요':s.id===7?'높거나 낮을지 선언하세요':s.id===8?'유지하거나 교체하세요':s.id===3&&s.cpuBet?'상대가 먼저 걸었습니다 · 받거나 포기하세요':'포기하거나 승부를 거세요';
- if(s.id<=2)return s.setup<4?'빈칸에 말을 배치하세요':['움직일 말을 고르세요','도착 칸을 고르세요','세울 벽의 방향을 고르세요'][depth];
+ if(s.id<=2)return s.setup<setupCount(s)?(s.id===2&&s.players>2?(s.units[s.turn].length?'사각 말':'원형 말')+'을 빈칸에 배치하세요':'빈칸에 말을 배치하세요'):prefix[1]==='돌파'?(depth<3?'벽을 넘어 지나갈 칸을 고르세요':depth===3?'세울 벽을 고르거나 한 칸 더 가세요':'세울 벽의 방향을 고르세요'):['움직일 말을 고르세요','도착 칸을 고르세요'+(s.players>2&&!s.breaks[s.turn]?' · 돌파 가능':''),'세울 벽의 방향을 고르세요'][depth];
  if(s.id===32)return ['이동할 말을 고르세요','도착 칸을 고르세요','화살을 놓을 칸을 고르세요'][depth];
  if(s.id===43)return (depth+1)+'번째 타일을 고르세요';
  if(s.id===51)return ['첫 숫자를 고르세요','연산을 고르세요','두 번째 숫자를 고르세요'][depth];

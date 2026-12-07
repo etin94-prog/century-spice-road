@@ -47,7 +47,7 @@ else
       dist/passant*|qa/passant*|tools/build-passant*|passant-local.html) on[passant]=1 ;;
       dist/ww-*|dist/world-table.html|qa/ww-*|qa/qa-world*) on[ww]=1 ;;
       dist/art/worldwide/*) on[ww]=1; on[cards]=1; on[rh]=1 ;;
-      dist/second*|dist/art/second*|qa/second*) on[second]=1 ;;
+      dist/second*|dist/art/second*|qa/second*|qa/wallgo-*.mjs) on[second]=1 ;;
       dist/salon*|dist/art/salon/*|qa/salon*) on[salon]=1 ;;
       dist/catan*|qa/catan*) on[catan]=1 ;;
       dist/splendor*|dist/art/splendor*|dist/art/guild*|qa/splendor*|qa/guild*|qa/rejoin*) on[splendor]=1 ;;

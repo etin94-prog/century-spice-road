@@ -1,5 +1,5 @@
 import { secondArt } from './second-component-art.js?v=art-1';
-import { wallSides } from './second-board.js?v=art-1';
+import { wallSides } from './second-board.js?v=multi-1';
 // Supplemental views keep all input on the same native buttons as the board.
 const make=(tag,cls,text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
 function miniature(index, className=''){
@@ -25,10 +25,12 @@ export function decorate(s,area){
   for(const {side,owner} of wallSides(s,i)){
    if(side!=='right'&&side!=='bottom')continue;
    const wall=make('i','component-wall '+side);wall.setAttribute('aria-hidden','true');
-   secondArt(wall,'shared/'+(side==='right'?'vwall-':'wall-')+(owner?'red':'teal'));el.append(wall);
+   // Seats 2 and 3 (3-4 players) recolour the teal and red art with CSS filters (second.css .tint-2/.tint-3).
+   if(owner>1)wall.classList.add('tint-'+owner);
+   secondArt(wall,'shared/'+(side==='right'?'vwall-':'wall-')+([0,1,1,0][owner]?'red':'teal'));el.append(wall);
   }
  });
- if(s.id<=2){cells.forEach((el,i)=>{if(el.textContent){const square=el.textContent==='■';el.firstChild?.remove();el.append(miniature((square?2:0)+(el.classList.contains('side1')?1:0),'stone'+(square?' square':'')));}el.title=String.fromCharCode(65+i%7)+(1+(i/7|0));});}
+ if(s.id<=2){cells.forEach((el,i)=>{if(el.textContent){const square=el.textContent==='■';el.firstChild?.remove();const seat=[1,2,3].find(q=>el.classList.contains('side'+q))||0;el.append(miniature((square?2:0)+[0,1,1,0][seat],'stone'+(square?' square':'')+(seat>1?' tint-'+seat:'')));}el.title=String.fromCharCode(65+i%7)+(1+(i/7|0));});}
  if([18,19,20,23,24,25,26,27,28,31,32,33,34,37,40].includes(s.id)){
  cells.forEach((el,i)=>{const v=s.b[i];let piece;
  if(s.id===18&&v)piece=6;

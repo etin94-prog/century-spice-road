@@ -1,4 +1,4 @@
-import {catalog,groups} from './second-catalog.js?v=replay-1';
+import {catalog,groups} from './second-catalog.js?v=multi-1';
 const section=document.querySelector('#second'), shelf=section.querySelector('nav');
 const input=section.querySelector('input'), filter=section.querySelector('select');
 for(const g of ['전체',...groups])filter.add(new Option(g,g));

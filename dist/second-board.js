@@ -1,12 +1,14 @@
-import {wythoffRank} from './second-strategy.js?v=replay-1';
-import {range,around,action,end,scored} from './second-catalog.js?v=replay-1';
+import {wythoffRank} from './second-strategy.js?v=multi-1';
+import {range,around,action,end,scored} from './second-catalog.js?v=multi-1';
 const edge=(a,b)=>Math.min(a,b)+'-'+Math.max(a,b);
 const line=(a,b,n)=> Math.floor(a/n)===Math.floor(b/n)?1:a%n===b%n?n:Math.abs(a%n-b%n)===Math.abs(Math.floor(a/n)-Math.floor(b/n))?(b-a)/(Math.abs(a%n-b%n)):0;
 const own=p=>p?'◆':'●';
 function board(s,n,fill=''){s.n=n;s.b=Array(n*n).fill(fill);}
 export function setupBoard(s){
  const id=s.id;
- if(id<=2){board(s,7);s.walls=[];s.units=[[8,40],[12,36]];s.setup=0;return;}
+ if(id<=2){board(s,7);s.walls=[];s.setup=0;const n=s.players||2;
+  // 3-4 players start from an empty board: each places a circle then (game 2) a square, in snake order.
+  if(n>2){s.units=range(n).map(()=>[]);s.wallBy=[];s.breaks=Array(n).fill(false);s.score=Array(n).fill(0);}else s.units=[[8,40],[12,36]];return;}
  if(id<=17){s.heaps=id===17?[7,10]:[3,5,7];return;}
  if(id===18){board(s,5,'■');s.b[0]='☠';}
  else if(id<=20){s.n=6;s.b=Array(12).fill('♟');}
@@ -14,24 +16,41 @@ export function setupBoard(s){
  else {board(s,({21:5,22:5,23:5,24:5,25:3,26:6,27:3,28:6,29:5,31:3,32:6})[id]);if(id===27)s.b=Array(27).fill('');if(id===28)s.b=Array(12).fill('');if(id===31)s.b=['◆','◆','◆','','','','●','●','●'];if(id===32){[1,4].forEach(i=>s.b[i]='◆');[31,34].forEach(i=>s.b[i]='●');}}
 }
 function territory(s){
- const seen=new Set(), points=[0,0],largest=[0,0];let shared=false;const ownership=Array(49).fill(-1);
+ const seats=s.units.length,seen=new Set(),points=Array(seats).fill(0),largest=Array(seats).fill(0);let shared=false;const ownership=Array(49).fill(-1);
  for(const i of range(49)){if(seen.has(i))continue;const q=[i];seen.add(i);const owners=new Set();
  for(let j=0;j<q.length;j++){const v=q[j];s.units.forEach((a,p)=>{if(a.includes(v))owners.add(p)});for(const z of around(v,7))if(!seen.has(z)&&!s.walls.includes(edge(v,z))){seen.add(z);q.push(z);}}
- if(owners.size===2)shared=true;else if(owners.size){const [p]=owners;for(const cell of q)ownership[cell]=p;points[p]+=q.length;largest[p]=Math.max(largest[p],q.length);}
+ if(owners.size>=2)shared=true;else if(owners.size){const [p]=owners;for(const cell of q)ownership[cell]=p;points[p]+=q.length;largest[p]=Math.max(largest[p],q.length);}
  }return {points,largest,shared,ownership};
 }
+// Wall go with 3-4 players (s.players): no preset pieces, snake placement, rotating turns and one 돌파 each.
+export const wallSeats=s=>s.players||2;
+export const setupCount=s=>s.players>2?s.players*2:4;
+const setupTurn=(s,k)=>{const n=wallSeats(s);if(n===2)return [0,1,1,0,0][k];return k>=2*n?0:k<n?k:2*n-1-k;};
+// Game 2's square pieces: the two placed ones in a duel, each player's second piece with 3-4 players.
+export const squarePiece=(s,j)=>s.players>2?j===1:j>=2;
 const direction=(a,b)=>b===a+1?'오른쪽 벽':b===a-1?'왼쪽 벽':b>a?'아래쪽 벽':'위쪽 벽';
 function wallActions(s){
  const occupied=s.units.flat(),p=s.turn, moves=[];
- if(s.setup<4)return range(49).filter(i=>!occupied.includes(i)).map(i=>action('c'+i,'배치',i,3-Math.abs(i%7-3)));
- const openings=v=>around(v,7).filter(b=>!s.walls.includes(edge(v,b)));
- function record(a,b){for(const z of openings(b)){
- const pressure=s.units[1-p].reduce((v,k)=>v+1/(1+Math.abs(k%7-z%7)+Math.abs((k/7|0)-(z/7|0))),0);
- moves.push(action('c'+a+'/c'+b+'/'+direction(b,z),direction(b,z),null,pressure+openings(b).length*.14));}}
+ if(s.setup<setupCount(s))return range(49).filter(i=>!occupied.includes(i)).map(i=>action('c'+i,'배치',i,3-Math.abs(i%7-3)));
+ const rivals=s.units.filter((_,q)=>q!==p).flat();
+ const openings=(v,walls=s.walls)=>around(v,7).filter(b=>!walls.includes(edge(v,b)));
+ function record(a,b,list=moves,path='c'+a+'/c'+b,walls=s.walls){for(const z of openings(b,walls)){
+ const pressure=rivals.reduce((v,k)=>v+1/(1+Math.abs(k%7-z%7)+Math.abs((k/7|0)-(z/7|0))),0);
+ list.push(action(path+'/'+direction(b,z),direction(b,z),null,pressure+openings(b,walls).length*.14));}}
+ const shape=(s,j,a,b,c)=>s.id===1||(squarePiece(s,j))===(b-a===c-b);
  s.units[p].forEach((a,j)=>{const dest=new Set(s.id===1?[a]:[]);
- for(const b of openings(a).filter(x=>!occupied.includes(x))){dest.add(b);for(const c of openings(b).filter(x=>!occupied.includes(x))){const straight=b-a===c-b;if(s.id===1||(j>=2)===straight)dest.add(c);}}
+ for(const b of openings(a).filter(x=>!occupied.includes(x))){dest.add(b);for(const c of openings(b).filter(x=>!occupied.includes(x))){if(shape(s,j,a,b,c))dest.add(c);}}
  for(const b of dest)record(a,b);});
  if(!moves.length)for(const a of s.units[p])record(a,a);
+ // 돌파: once per game (3-4 players) a path may cross exactly one wall, which is taken away.
+ // Keys name the path: c<from>/돌파/c<to>/<wall> or c<from>/돌파/c<via>/c<to>/<wall>.
+ if(s.players>2&&!s.breaks[p]){const breaks=[],free=x=>!occupied.includes(x),walled=(x,y)=>s.walls.includes(edge(x,y));
+ const without=e=>s.walls.filter(w=>w!==e);
+ s.units[p].forEach((a,j)=>{for(const b of around(a,7).filter(free)){
+ if(walled(a,b))record(a,b,breaks,'c'+a+'/돌파/c'+b,without(edge(a,b)));
+ for(const c of around(b,7).filter(free)){if(c===a||!shape(s,j,a,b,c)||walled(a,b)===walled(b,c))continue;
+ record(a,c,breaks,'c'+a+'/돌파/c'+b+'/c'+c,without(walled(a,b)?edge(a,b):edge(b,c)));}}});
+ moves.push(...breaks);}
  return moves;
 }
 function rays(s,a,extra=-1,freed=-1){const r=[];for(const b of around(a,s.n,true)){const step=b-a;let k=b,prev=a;while(k>=0&&k<s.b.length&&Math.abs(k%s.n-prev%s.n)<=1&&k!==extra&&(!s.b[k]||k===freed)){r.push(k);prev=k;k+=step;}}return r;}
@@ -61,13 +80,35 @@ export function boardMoves(s){
  add('c'+i+(types.length>1?'/'+t:''),rank);}
  });return out;
 }
+function breakthrough(s,parts){
+ const p=s.turn,cells=parts.filter(t=>/^c\d+$/.test(t)).map(t=>Number(t.slice(1))),[a]=cells,z=cells.at(-1),via=cells.length>2?cells[1]:null;
+ const gone=via===null?edge(a,z):s.walls.includes(edge(a,via))?edge(a,via):edge(via,z),at=s.walls.indexOf(gone);
+ s.walls.splice(at,1);s.wallBy.splice(at,1);s.breaks[p]=true;s.lastBreak=gone.split('-').map(Number);
+ s.units[p][s.units[p].indexOf(a)]=z;const dest=around(z,7).find(v=>direction(z,v)===parts.at(-1));s.walls.push(edge(z,dest));s.wallBy.push(p);
+ s.lastWall=[z,dest];wallTurn(s,territory(s),p);
+}
+// After a move with 3-4 players: finish once no region is shared, else pass to the next seat that can move.
+function wallTurn(s,t,p){
+ s.score=t.points;const n=wallSeats(s);
+ if(!t.shared){
+  s.finalOwnership=t.ownership;s.largest=t.largest;
+  const order=range(n).sort((x,y)=>t.points[y]-t.points[x]||t.largest[y]-t.largest[x]||x-y),head=order[0];
+  const winners=order.filter(q=>t.points[q]===t.points[head]&&t.largest[q]===t.largest[head]);
+  s.ranking=order;s.winners=winners;s.winner=winners.length>1?-1:head;
+  s.end=winners.includes(0)?(winners.length>1?'무승부':'승리'):'패배';
+  s.note=order.map(q=>(q+1)+'번 '+t.points[q]+'칸').join(' · ')+' · 최대 영역 '+order.map(q=>t.largest[q]).join(' / ');
+  return;
+ }
+ for(let k=1;k<=n;k++){s.turn=(p+k)%n;if(wallActions(s).length)return;}
+}
 function triangle(s,i,p){const [a,b]=s.b[i].split('—');return [...'ABCDEF'].some(c=>c!==a&&c!==b&&[a,b].every(x=>s.owners[s.b.indexOf([x,c].sort().join('—'))]===p));}
 export function playBoard(s,m){
  const {id,b,turn:p,n}=s; const parts=m.key.split('/'),[a,z,k]=parts.map(t=>Number(t.slice(1)));
  if(id<=2){
- if(s.setup<4){s.units[p].push(a);s.setup++;s.turn=[0,1,1,0,0][s.setup];return;}
- s.units[p][s.units[p].indexOf(a)]=z;const dest=around(z,7).find(v=>direction(z,v)===parts[2]);s.walls.push(edge(z,dest));const t=territory(s);s.score=t.points;
- s.lastWall=[z,dest];if(!t.shared){s.finalOwnership=t.ownership;const d=t.points[0]-t.points[1]||t.largest[0]-t.largest[1];end(s,d===0?-1:Number(d<0),t.points.join(' 대 ')+'칸 · 최대 영역 '+t.largest.join(' / '));}
+ if(s.setup<setupCount(s)){s.units[p].push(a);s.setup++;s.turn=setupTurn(s,s.setup);return;}
+ if(parts[1]==='돌파')return breakthrough(s,parts);
+ s.units[p][s.units[p].indexOf(a)]=z;const dest=around(z,7).find(v=>direction(z,v)===parts[2]);s.walls.push(edge(z,dest));if(s.wallBy)s.wallBy.push(p);const t=territory(s);s.score=t.points;
+ s.lastWall=[z,dest];delete s.lastBreak;if(s.players>2)return wallTurn(s,t,p);if(!t.shared){s.finalOwnership=t.ownership;const d=t.points[0]-t.points[1]||t.largest[0]-t.largest[1];end(s,d===0?-1:Number(d<0),t.points.join(' 대 ')+'칸 · 최대 영역 '+t.largest.join(' / '));}
  }else if(id<=17){const [h,t]=m.key.split(',').map(Number);s.heaps=s.heaps.map((v,i)=>v-(h===2&&id===17||h===i?t:0));if(!s.heaps.some(Boolean))end(s,id===16?1-p:p,'마지막 돌');}
  else if(id===18){for(const i of range(25))if(i%5>=a%5&&(i/5|0)>=(a/5|0))b[i]='';if(a===0)end(s,1-p,'독 조각');}
  else if(id<=20){b[a]='';if(parts[1]==='두 개')b[a+1]='';}
@@ -86,7 +127,7 @@ export function wallSides(s,i){
  return around(i,7).flatMap(j=>{
   const index=s.walls.indexOf(edge(i,j));
   if(index<0)return [];
-  return [{side:j===i+1?'right':j===i-1?'left':j>i?'bottom':'top',owner:index%2}];
+  return [{side:j===i+1?'right':j===i-1?'left':j>i?'bottom':'top',owner:s.wallBy?s.wallBy[index]:index%2}];
  });
 }
 export function wallStyle(s,i){return around(i,7).filter(j=>s.walls.includes(edge(i,j))).map(j=>'wall-'+(j===i+1?'r':j===i-1?'l':j>i?'b':'t')).join(' ');}
