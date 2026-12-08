@@ -4,7 +4,7 @@ import * as P from './balatro-progress.mjs?v=deck-1'
 import * as D from './balatro-data.mjs?v=deck-1'
 import * as E from './balatro-engine.mjs?v=deck-1'
 import * as S from './balatro-score.mjs?v=deck-1'
-import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=bgm-1'
+import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=bgm-2'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=help-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
@@ -738,7 +738,7 @@ async function submit(){
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=Number.isNaN(E.target(s))?0:meter(old+result.total)
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
-  if(s.phase==='cash'){sound('win');if(s.blind===2)stinger(s.ante===8?'final':'boss')}else if(s.phase==='lost'){sound('lose');stinger('lose')}else sound('money')
+  if(s.phase==='cash'){if(!(s.blind===2&&stinger(s.ante===8?'final':'boss')))sound('win')}else if(s.phase==='lost'){if(!stinger('lose'))sound('lose')}else sound('money')
   await delay(fast?80:330/speed())
   await drama(result,old,goalNow,bestBefore,fast)
   if(before)await explainHand(result,before,played,heldBefore,old)

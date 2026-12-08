@@ -96,7 +96,7 @@ export function sound(k,n=0){
  else [392,494,587,784,988].forEach((f,i)=>tone(f,.44,.09,'triangle',i*.07))
 }
 // Loops: 1 main, 2 shop, 3 booster packs, 4 boss blind, 5 main from ante 4,
-// 6 main from ante 7 and endless, 7 final boss, 8 ending. Stingers play once:
+// 6 main from ante 7 and endless, 7 final boss, 8 ending (plays once). Stingers play once:
 // 9 boss cleared, 10 final boss cleared, 11 game over. A file that is not
 // there yet falls back to the next choice, so slots can be filled later.
 // Each plays through a gain node so the volume slider works on iOS too.
@@ -111,14 +111,14 @@ function choices(k){
 }
 // Slots whose mp3 is in dist/audio. Add a number here when its file lands;
 // the others are never requested and fall back as described above.
-const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4])
+const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4,5,6,7,8,9,10,11]),once=new Set([8,9,10,11])
 const tracks={},missing=new Set([5,6,7,8,9,10,11].filter(n=>!shipped.has(n)))
 const trackFor=k=>choices(k).find(n=>!missing.has(n))||1
 let playing=0,sting=null
-function track(n,loop=true){
+function track(n){
  if(!tracks[n]){
   const el=new Audio('audio/bgm-balatro-'+String(n).padStart(2,'0')+'.mp3')
-  el.loop=loop;el.preload='auto'
+  el.loop=!once.has(n);el.preload=once.has(n)?'metadata':'auto'
   el.addEventListener('error',()=>{if(missing.has(n))return;missing.add(n);if(sting?.n===n)sting=null;music()})
   const gain=ac.createGain();gain.gain.value=0
   ac.createMediaElementSource(el).connect(gain).connect(ac.destination)
@@ -134,7 +134,7 @@ export function music(){
  if(!ac)return
  const want=settings?.music&&!document.hidden&&(settings.musicVolume??80)>0&&!sting?.live?trackFor(mode):0
  const level=.55*(settings?.musicVolume??80)/80
- for(const [n,t] of Object.entries(tracks))if(+n!==want&&!t.el.paused&&sting?.n!==+n){
+ for(const [n,t] of Object.entries(tracks))if(+n!==want){if(sting?.n!==+n)t.finished=false;if(t.el.paused||sting?.n===+n)continue
   fade(t,0)
   clearTimeout(t.stop);t.stop=setTimeout(()=>{if(playing!==+n)t.el.pause()},850)
  }
@@ -142,6 +142,8 @@ export function music(){
  if(!want)return
  const t=track(want)
  if(missing.has(want))return music()
+ if(t.finished)return
+ if(once.has(want)&&!t.el.onended)t.el.onended=()=>{t.finished=true}
  clearTimeout(t.stop)
  fade(t,level)
  if(t.el.paused)t.el.play().catch(()=>{})
@@ -150,7 +152,7 @@ export function music(){
 export function stinger(name){
  const n={boss:9,final:10,lose:11}[name]
  if(!ac||!n||missing.has(n)||!settings?.music||document.hidden||!((settings.musicVolume??80)>0))return
- const t=track(n,false),level=.62*(settings.musicVolume??80)/80
+ const t=track(n),level=.62*(settings.musicVolume??80)/80
  if(sting&&sting.n!==n){sting.t.el.pause()}
  // Duck the loop only once the stinger really plays, so a slot without a
  // file never makes the music dip.
@@ -160,5 +162,6 @@ export function stinger(name){
  t.el.onplaying=()=>{if(sting===s&&!s.live){s.live=true;music()}}
  t.el.onended=done
  t.el.play().catch(done)
+ return true
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&sting){sting.t.el.pause();sting=null}music()})
