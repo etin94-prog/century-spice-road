@@ -1,7 +1,7 @@
 // 구슬비 공방 · 화면. 규칙과 물리는 guseulbi-engine.mjs에 있다.
 import * as G from './guseulbi-engine.mjs?v=3'
 import {GADGETS,RELICS,TAGS,linksTo} from './guseulbi-data.mjs'
-import {sprite,icon,frameProfile} from './guseulbi-art.mjs?v=5'
+import {sprite,icon,frameProfile,deviceArt} from './guseulbi-art.mjs?v=6'
 
 const KEY='guseulbi-v1',STEP=1/240
 const $=s=>document.querySelector(s)
@@ -145,7 +145,7 @@ function play(){
  canvas.addEventListener('pointerup',()=>{dragging=false})
  canvas.addEventListener('pointercancel',()=>{dragging=false;inspectCandidate=null})
  canvas.addEventListener('click',e=>{
-  if(inspectCandidate!=null&&slotAt(point(e),G.RG+5)?.i===inspectCandidate)inspect(inspectCandidate)
+  if(inspectCandidate!=null&&deviceAt(point(e))?.i===inspectCandidate)inspect(inspectCandidate)
   inspectCandidate=null
  })
  canvas.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'&&document.activeElement!==canvas)preview(null)})
@@ -264,6 +264,17 @@ function slotAt(p,reach){
  for(const s of G.layout(run.board).slots){const d=Math.hypot(s.x-p.x,s.y-p.y);if(d<reach){reach=d;best=s}}
  return best
 }
+function deviceAt(p){
+ const aspect=scaleX/scaleY
+ let nearest=null,reach=Infinity
+ for(const s of G.layout(run.board).slots){
+  if(!run.grid[s.i])continue
+  const {size,y}=deviceArt(s,aspect,G.BIN_Y)
+  const distance=Math.hypot((s.x-p.x)*aspect,y-p.y)
+  if(distance<=size*.48+3&&distance<reach){nearest=s;reach=distance}
+ }
+ return nearest
+}
 function aimAt(x){
  const launch=G.launchX(run)
  if(launch!=null){ui.aim=launch;$('#boardhint').textContent='자동 투입구. 스페이스로 구슬을 떨어뜨립니다.';return}
@@ -316,7 +327,10 @@ function down(e){
   if(!touch||confirmed)selectSlot(s,confirmed)
   return
  }
- if((run.phase==='aim'||run.phase==='draft')&&s&&run.grid[s.i]&&Math.hypot(s.x-p.x,s.y-p.y)<G.RG+5){inspectCandidate=s.i;return}
+ if(run.phase==='aim'||run.phase==='draft'){
+  const target=deviceAt(p)
+  if(target){inspectCandidate=target.i;return}
+ }
  if(run.phase==='aim'){
   if(G.launchX(run)!=null){if(p.y<68&&Math.abs(p.x-ui.aim)<33)act('drop');return}
   dragging=true;aimAt(p.x)
@@ -698,25 +712,20 @@ function draw(now){
   const r=G.RG*(1+pop*.22),color=TAGS[g.def.tag].color
   c.globalAlpha=gone?.25:1
   if(pop){c.fillStyle=color;c.globalAlpha=pop*.35;c.beginPath();c.arc(s.x,s.y,r+7,0,7);c.fill();c.globalAlpha=gone?.25:1}
-  if(scaleX>scaleY*1.3){
-   c.fillStyle='#a36d7355';c.strokeStyle=neighbors.includes(s.i)?'#ffe1a0':color+'90';c.lineWidth=1
-   c.beginPath();c.arc(s.x,s.y,r,0,7);c.fill();c.stroke()
-  }
   const id=g.id==='egg'&&g.st.hatched?'chick':g.id==='sprout'&&g.st.n>=8?'shrub':g.id
-  const size=(scaleX>scaleY*1.3?52:31)+pop*8
-  roundMark(c,s.x,s.y,()=>{
-   c.fillStyle='#2a192ee0';c.beginPath();c.ellipse(0,3,size*.43,size*.46,0,0,7);c.fill()
-   c.fillStyle=neighbors.includes(s.i)?'#fff2a9':'#fff0cf'
-   c.beginPath();c.ellipse(0,0,size*.43,size*.46,0,0,7);c.fill()
-   c.strokeStyle=color;c.lineWidth=2.2;c.stroke()
+  const {size,y}=deviceArt(s,scaleX/scaleY,G.BIN_Y,pop)
+  roundMark(c,s.x,y,()=>{
+   c.fillStyle='#27181c66'
+   c.beginPath();c.ellipse(0,size*.33,size*.23,size*.071,0,0,7);c.fill()
    c.drawImage(sprite(id),-size/2,-size/2,size,size)
   })
   const badge=g.def.badge?.(g)
   if(badge){
-   const offset=s.y+size*.56>G.BIN_Y-12?-size*.57:size*.56
-   roundMark(c,s.x,s.y+offset,()=>{
-    c.font='900 14px system-ui,sans-serif';c.lineWidth=4;c.strokeStyle='#321c32';c.strokeText(badge,0,0)
-    c.fillStyle='#fff2ce';c.fillText(badge,0,0)
+   roundMark(c,s.x,y,()=>{
+    c.font='900 14px system-ui,sans-serif'
+    const w=c.measureText(badge).width+10,bx=size*.19,by=size*.36
+    paintedPlate(c,bx-w/2,by-8,w,16,6,'#fff0c7','#55333a',1.4)
+    c.fillStyle='#4c2931';c.fillText(badge,bx,by)
    })
   }
   c.globalAlpha=1

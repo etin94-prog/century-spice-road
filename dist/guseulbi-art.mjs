@@ -8,9 +8,9 @@ export function frameProfile(board,slots,width,bottom){
  const section=(start,end,topWidth,bottomWidth)=>{
   const widths=new Map([[start,topWidth],[end,bottomWidth]])
   for(const slot of slots){
-   if(slot.y+30<start||slot.y-29>end)continue
+   if(slot.y+39<start||slot.y-40>end)continue
    const half=Math.abs(slot.x-center)+29
-   for(const y of [Math.max(start,slot.y-29),Math.min(end,slot.y+30)]){
+   for(const y of [Math.max(start,slot.y-40),Math.min(end,slot.y+39)]){
     widths.set(y,Math.max(widths.get(y)??0,half))
    }
   }
@@ -30,6 +30,11 @@ export function frameProfile(board,slots,width,bottom){
  const upper=section(top,waist,outer,55),lower=section(waist,bottom,55,outer)
  upper.at(-1).half=Math.max(upper.at(-1).half,lower[0].half)
  return [...upper,...lower.slice(1)]
+}
+
+export function deviceArt(slot,aspect,bottom,pop=0){
+ const size=(aspect>1.3?Math.min(96,30*aspect):39)+pop*6
+ return {size,y:Math.min(slot.y,bottom-6-size*.44)}
 }
 
 const ink='#241729',cream='#fff0c9',orange='#ff9660',blue='#7af2e3',pink='#ff8cac',green='#b0f280'

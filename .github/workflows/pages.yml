@@ -38,7 +38,7 @@ jobs:
           if [ "$GUSEULBI_ONLY" = true ]; then
             git cat-file -e "$PUSH_BEFORE^{commit}"
             changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
-            if [ -z "$changed" ] || grep -qvE '^(dist/guseulbi(\.html|\.css|\.mjs|-engine\.mjs)|qa/guseulbi-(browser\.cjs|run\.mjs)|\.github/workflows/pages\.yml)$' <<< "$changed"; then
+            if [ -z "$changed" ] || grep -qvE '^(dist/guseulbi(\.html|\.css|\.mjs|-(art|engine)\.mjs)|dist/art/guseulbi-festival\.webp|qa/guseulbi-(browser\.cjs|run\.mjs)|\.github/workflows/pages\.yml)$' <<< "$changed"; then
               echo "::error::The push includes files outside the Guseulbi release."
               exit 1
             fi
@@ -297,7 +297,7 @@ jobs:
           test -f "$site/index.html"
           test -f "$site/guseulbi.html"
           while IFS= read -r path; do
-            install -m 0644 -- "$path" "$site/${path#dist/}"
+            install -D -m 0644 -- "$path" "$site/${path#dist/}"
           done < "$RUNNER_TEMP/guseulbi-release-files"
       - name: Stamp Culdcept scripts with this version
         if: steps.scope.outputs.guseulbi_only != 'true'
