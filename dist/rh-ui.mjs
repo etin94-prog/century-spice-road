@@ -1,9 +1,9 @@
 import {months,types,month,kind,label,seasons,floors,relics,upgrades,has,combos,score,weight,tier,tiers,odds,rainHalf,sets,house,opening} from './rh-data.mjs'
 import {canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent,targets,choices,canShake,swap,play,advance,decide,rewards,reward,rollPrice,reroll,buy,next,shopOdds,shake,shakeMonths,bomb,bombMonths,peek,known,moveCup,riders,contract,achievements,syncProgress,lockReason,goGold,upgradePrice} from './rh-game.mjs'
 import {unlock,sound,prepareStrike} from './rh-sound.mjs'
-import {hwatuFace,hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
-const art=n=>hwatuFace(n)
-const specialArt=n=>n>=48&&hwatuPreference('art')!=='original' // 특수 패 48~57도 선명한 화투 그림이 있다
+import {hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
+const artMode=()=>p.hwatuArt==='original'?'original':'korean'
+const art=n=>n<48&&artMode()==='korean'?'rh-hwatu-korean/'+n+'.webp':'art/worldwide/hwatu-classic/'+n+'.webp?v=vivid-1'
 const $=s=>document.querySelector(s),app=$('#app'),panel=$('#panel'),key='roguehanafuda-v1'
 let p=profile(),failed=false
 let account
@@ -24,7 +24,7 @@ if(location.protocol!=='file:'&&typeof Wallet!=='undefined'){
 }
 try{Object.assign(p,account?account.data:JSON.parse(localStorage.getItem(key)||'{}'))}catch{failed=true}
 // The common settings gear (account-settings.js) resets this game's record; sound and display settings stay.
-globalThis.AccountGameReset={title:'로그 화투',reset:()=>!!account?.reset({...profile(),...Object.fromEntries(['haptic','punch','volume','tone','speed','labels','landscape'].map(n=>[n,p[n]]))})}
+globalThis.AccountGameReset={title:'로그 화투',reset:()=>!!account?.reset({...profile(),...Object.fromEntries(['haptic','punch','volume','tone','speed','labels','landscape','hwatuArt'].map(n=>[n,p[n]]))})}
 let r=p.run,home=!r,tab='족보',floor=p.floor,guide=p.guide,modal='',busy=false,selected=[],timer,drag,ignore=false
 const save=()=>{const before=p.awards.length;syncProgress(p);if(p.awards.length>before)toast('업적 · '+achievements[p.awards.at(-1)]);try{if(account)account.save(p);else localStorage.setItem(key,JSON.stringify(p))}catch{failed=true}}
 const btn=(a,t,cl='',off=false)=>`<button data-a="${a}" class="${cl}" ${off?'disabled':''}>${t}</button>`
@@ -54,7 +54,7 @@ const duration=ms=>reduced.matches?0:slow(ms)/p.speed
 let speedBox
 function face(c,mini=false){
  const k=kind(c),m=month(c)
- return `<span class="face k${k}" role="img" aria-label="${label(c)}" title="${label(c)}">${m||specialArt(c.n)?`<img draggable="false" src="${art(c.n)}" alt="">`:`<em class="special s${c.n}">${['福','福','厄','雷','열','열','띠','띠','피','爆'][c.n-48]}</em>`}${!mini&&p.labels&&m?`<b class="num">${m}</b><b class="type">${k===1?'열':types[k]}</b>`:''}${c.seal?`<i class="seal ${c.seal}">${c.seal}</i>`:''}${weight(c,r)>1?`<i class="weight">${types[k]} ×${weight(c,r)}</i>`:''}</span>`
+ return `<span class="face k${k}" role="img" aria-label="${label(c)}" title="${label(c)}"><img draggable="false" src="${art(c.n)}" alt="">${!mini&&p.labels&&m?`<b class="num">${m}</b><b class="type">${k===1?'열':types[k]}</b>`:''}${c.seal?`<i class="seal ${c.seal}">${c.seal}</i>`:''}${weight(c,r)>1?`<i class="weight">${types[k]} ×${weight(c,r)}</i>`:''}</span>`
 }
 const strip=cs=>'<span class="strip">'+cs.map(c=>face(c,true)).join('')+'</span>'
 const tile=(c,a,cl='',off=false)=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}</button>`
@@ -247,7 +247,9 @@ function train(k,v){
  show('practice')
 }
 function hwatuSettings(){
- return [['art','화투 그림',['선명한 화투','기존 그림']],['sound','타격음',['찰싹','기존 타격음']]].map(([kind,label,labels])=>'<h3>'+label+'</h3><div class="line">'+['classic','original'].map((choice,i)=>btn('hwatu:'+kind+':'+choice,labels[i],hwatuPreference(kind)===choice?'active':'')).join('')+'</div>').join('')
+ const artChoices=[['korean','한국화투'],['original','Original']].map(([mode,name])=>`<button data-a="hwatu:art:${mode}" class="${artMode()===mode?'active':''}" aria-pressed="${artMode()===mode}">${name}</button>`).join('')
+ const sounds=[['classic','찰싹'],['original','기존 타격음']].map(([mode,name])=>btn('hwatu:sound:'+mode,name,hwatuPreference('sound')===mode?'active':'')).join('')
+ return `<h3>화투 그림</h3><div class="line" role="group" aria-label="화투 그림">${artChoices}</div><h3>타격음</h3><div class="line">${sounds}</div>`
 }
 function detail(a){
  const [k,v,w]=a.split(':')
@@ -483,7 +485,7 @@ async function resolve(target){
 function act(a){
  if(a==='full')return fullscreen() // 패가 날아가는 중에도 바로 반응
  if(account?.conflict)return
- if(!a||busy||(!home&&r?.rider==='pending'&&!['contract','prize','monthPrize','brightPrize','contractMark','sign','close','home','settings','help','book','about','test','mute','tone','speed','labels','punch','haptic','landscape','full'].includes(a.split(':')[0])))return
+ if(!a||busy||(!home&&r?.rider==='pending'&&!['contract','prize','monthPrize','brightPrize','contractMark','sign','close','home','settings','help','book','about','test','hwatu','mute','tone','speed','labels','punch','haptic','landscape','full'].includes(a.split(':')[0])))return
  unlock(p.volume)
  const [k,v,w]=a.split(':')
  switch(k){
@@ -522,7 +524,10 @@ function act(a){
  case 'return':looking=false;break
  case 'up':upgrade(p,v);save();render();show('petals',true);return
  case 'mute':p.volume=p.volume?0:78;unlock(p.volume);break
- case 'hwatu':setHwatuPreference(v,w);if(v==='sound')fx('pair');render();show('settings',true);return
+ case 'hwatu':
+  if(v==='art'&&(w==='korean'||w==='original')){p.hwatuArt=w;save()}
+  if(v==='sound'){setHwatuPreference(v,w);fx('pair')}
+  render();show('settings',true);return
  case 'tone':p.tone=+v;fx('hit');break
  case 'speed':p.speed=+v;break
  case 'labels':p.labels=!p.labels;break

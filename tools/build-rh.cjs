@@ -2,6 +2,7 @@ const fs=require('node:fs'),path=require('node:path')
 process.chdir(path.join(__dirname,'../dist'))
 const read=f=>fs.readFileSync(f,'utf8'),uri=(type,b)=>'data:'+type+';base64,'+Buffer.from(b).toString('base64')
 const cards=Array.from({length:48},(_,i)=>uri('image/svg+xml',read('art/worldwide/hana-'+i+'.svg')))
+const korean=Array.from({length:48},(_,i)=>uri('image/webp',fs.readFileSync('rh-hwatu-korean/'+i+'.webp')))
 const classic=Array.from({length:58},(_,i)=>uri('image/webp',fs.readFileSync('art/worldwide/hwatu-classic/'+i+'.webp')))
 async function cover(){
  const sharp=require('sharp')
@@ -26,8 +27,8 @@ async function build(){
   imports[name]=uri('text/javascript',read(name+'.mjs').replaceAll(/from '\.\/((?:rh-|hwatu-)[\w-]+)\.mjs'/g,"from '$1'"))
  }
  const css=read('rh.css').replaceAll('rh-cover.webp',uri('image/webp',fs.readFileSync('rh-cover.webp')))
- const embeddedFaces='const themes='+JSON.stringify({classic,original:cards})+";const art=n=>themes[hwatuPreference('art')][n]"
- const app=read('rh-ui.mjs').replaceAll(/from '\.\/((?:rh-|hwatu-)[\w-]+)\.mjs'/g,"from '$1'").replace('const art=n=>hwatuFace(n)',()=>embeddedFaces).replaceAll('index.html#roguelike','dist/index.html#roguelike')
+ const embeddedFaces='const themes='+JSON.stringify({korean,classic})+";const art=n=>n<48&&artMode()==='korean'?themes.korean[n]:themes.classic[n]"
+ const app=read('rh-ui.mjs').replaceAll(/from '\.\/((?:rh-|hwatu-)[\w-]+)\.mjs'/g,"from '$1'").replace(/^const art=n=>.+$/m,()=>embeddedFaces).replaceAll('index.html#roguelike','dist/index.html#roguelike')
  const html=read('roguehanafuda.html').replace(/<script data-local>.*?<\/script>/g,'').replace(/<script src="(?:wallet|account-sync|account-settings|game-speed|account-panel).*?<\/script>/g,'').replace(/<link rel="stylesheet" href="rh\.css(?:\?[^"]*)?">/,()=>'<style>'+css+'</style>').replace(/<script type="module" src="rh-ui\.mjs(?:\?[^"]*)?"><\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
  fs.writeFileSync('../roguehanafuda-local.html',html)
 }
