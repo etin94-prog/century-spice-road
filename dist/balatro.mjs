@@ -4,7 +4,8 @@ import * as P from './balatro-progress.mjs?v=text-1'
 import * as D from './balatro-data.mjs?v=text-1'
 import * as E from './balatro-engine.mjs?v=fx-1'
 import * as S from './balatro-score.mjs?v=text-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=bgm-1'
+import {audio,sound,background,logo} from './balatro-fx.mjs?v=story-1'
+import * as T from './balatro-story.mjs?v=story-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -15,7 +16,7 @@ function save(){
  if(run)delete run.profile
  storage.save({run:S.mapScores(run,S.storedScore),stats:{...stats,best:S.storedScore(stats.best)},options:opt,sel,packIndex})
 }
-const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false})
+const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false});opt.story??=true
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
 let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=read("sel",[]),busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
 const progress=s?.profile||P.profile(stats)
@@ -185,7 +186,7 @@ function milestones(){
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
 const targetOnly=()=>['wall','violet'].includes(s.boss)&&S.active({...s,blind:2})
-let bossTold=''
+let bossTold='',reorderOK=false,bestPlan=null
 const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')+(s.boss==='mouth'&&s.phase==='play'&&s.seen.length?' · '+D.hands[s.seen[0]][0]:'')
 function blinds(){
  return '<h2>블라인드 선택</h2><div class="blinds">'+[0,1,2].map(b=>{
@@ -202,7 +203,7 @@ function journey(){
  const left=(8-s.ante)*3+(3-s.blind)
  return '<div class="journey" aria-label="여정 앤티 '+s.ante+'/8">'+'<ol>'+Array.from({length:8},(_,i)=>{const a=i+1,st=a<s.ante?'past':a===s.ante?'now':''
   return '<li class="'+st+(a===8?' goal':'')+'"><b>'+(a===8?'♛':a)+'</b><span>'+[0,1,2].map(j=>'<i class="'+(a<s.ante||a===s.ante&&j<s.blind?'done':a===s.ante&&j===s.blind?'here':'')+(j===2?' boss':'')+'"></i>').join('')+'</span></li>'}).join('')+'</ol>'+
-  '<small>앤티 '+s.ante+' · '+blinds[s.blind]+' 블라인드 · 최종 보스까지 '+left+'번 남음</small></div>'
+  '<small><b>'+T.chapterName(s.ante)+'</b> · '+blinds[s.blind]+' 블라인드 · 하우스까지 '+left+'번 남음</small></div>'
 }
 function side(){
  const play=s.phase==='play'||busy,h=play&&sel.length&&!sel.some(id=>s.hidden.includes(id))?S.detect(s,E.cards(s,sel)):null
@@ -280,12 +281,35 @@ function lesson(){
  const [target,message]=lines[index]
  return {key,index,target,message,length:lines.length}
 }
+function storyKey(){
+ if(home||!s||s.challenge||opt.story===false)return null
+ if(s.phase==='won')return 'won'
+ if(s.phase==='lost')return 'lost'
+ if(s.ante>8)return null
+ if(s.phase==='blind'&&s.blind===0)return s.ante===1?(s.round?null:'intro'):'ch'+s.ante
+ if(s.phase==='blind'&&s.blind===2)return 'boss'+s.ante+s.boss
+ if(s.phase==='cash'&&s.blind===2&&s.ante<8)return 'down'+s.ante
+ return null
+}
+function story(){
+ const key=storyKey()
+ if(!key)return null
+ const lines=T.scene(key.startsWith('boss')?'boss':key.startsWith('down')?'down':key,{ante:s.ante,boss:s.boss,bossName:D.bosses[s.boss][0],rule:rule()})
+ if(!lines)return null
+ const index=s.story?.[key]||0
+ if(index>=lines.length)return null
+ const [who,message]=lines[index]
+ return {story:true,key,index,who,message,length:lines.length,target:key==='intro'||key.startsWith('ch')?'.journey':key.startsWith('boss')||key.startsWith('down')?'.objective':null}
+}
+const talk=()=>story()||lesson()
 function coaching(){
- const l=lesson()
+ const l=talk()
  if(!l)return ''
- return '<div class="coach" data-page="'+l.key+l.index+'">'+art({t:'joker',k:'joker'})+
- '<span role="status"><small>짐보　'+(l.index+1)+' / '+l.length+'</small>'+l.message+'</span><div>'+
- btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
+ const who=l.who||'jimbo',face=who==='jimbo'?art({t:'joker',k:'joker'}):'<span class="speaker">'+badge(2)+'</span>'
+ const name=who==='jimbo'?'짐보':who==='house'?'하우스 · '+D.bosses[s.boss][0]+' 가면':'보스 · '+D.bosses[s.boss][0]
+ return '<div class="coach'+(l.story?' story '+who:'')+'" data-page="'+l.key+l.index+'">'+face+
+ '<span role="status"><small>'+name+'　'+(l.index+1)+' / '+l.length+(l.story&&l.key.startsWith('ch')?'':'')+'</small>'+esc(l.message)+'</span><div>'+
+ btn('teach',l.index+1<l.length?'다음 ›':l.story?'계속':'알겠어','blue')+(l.story?btn('skiptalk','건너뛰기','end-guide'):btn('dismiss','안내 끝내기','end-guide'))+'</div></div>'
 }
 function tray(){
  return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+(g==='j'&&s[g].length?btn('scorehelp','?','qbtn',false,'aria-label="점수 계산 방법" title="조커는 왼쪽부터 적용됩니다"'):'')+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
@@ -325,20 +349,22 @@ function result(){
  return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
+ if(home||!s||s.phase!=='play'||s.left!==1)document.body.classList.remove('crisis')
  const oldPage=app.querySelector('.coach')?.dataset.page
  const oldCards=new Set([...app.querySelectorAll('.playing')].map(el=>el.dataset.a))
  const oldScreen=app.querySelector('.area')?.className
- document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')
+ document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')+(!home&&s.phase==='play'&&s.blind===2?' bossfight':'')+(!home&&s.phase==='play'&&s.left===1&&!busy?' crisis':'')
+ if(!home&&s)document.body.style.setProperty('--boss','hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)')
  background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
  if(coach){
-  const focus=app.querySelector(lesson().target)
+  const l=talk(),focus=l.target&&app.querySelector(l.target)
   focus?.classList.add('teaching')
-  if(fresh)sound('jimbo',lesson().index)
+  if(fresh)sound(l.who&&l.who!=='jimbo'?'boss':'jimbo',l.index)
  }
  if(home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
- if(fresh)coach.querySelector('.joker')?.animate([{rotate:'-16deg',translate:'0 5px'},{rotate:'9deg',translate:'0 -5px'},{rotate:'-4deg'}],{duration:360})
+ if(fresh)coach.querySelector('.joker,.speaker')?.animate([{rotate:'-16deg',translate:'0 5px'},{rotate:'9deg',translate:'0 -5px'},{rotate:'-4deg'}],{duration:360})
  const pile=app.querySelector('.pile')?.getBoundingClientRect()
  let delay=0
  for(const el of app.querySelectorAll('.playing')){
@@ -450,7 +476,7 @@ function screenButtons(){
   btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
 }
 function options(){
- show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
+ show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({story:'스토리 대화',explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
@@ -548,11 +574,12 @@ async function submit(){
  const prior=[...s.hand],played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
  const before=opt.explain?structuredClone(s):null,heldBefore=before?E.cards(s,s.hand.filter(id=>!sel.includes(id))):[]
  const boss=s.blind===2&&S.active(s),killed=boss?played.filter(c=>S.dead(s,c)).map(c=>c.id):[],bossKey=s.ante+':'+s.round
+ const jrefs=[...s.j],bestBefore=s.best,goalNow=E.target(s)
  const result=E.act(s,sel);if(!result)return
  const taken=prior.filter(id=>!sel.includes(id)&&!s.hand.includes(id))
  sweep(taken)
  for(const id of taken)$('[data-a="select '+id+'"]').style.visibility='hidden'
- busy=true;sel=[];update();app.inert=true
+ busy=true;sel=[];update();reorderOK=true;app.classList.add('playing-hand')
  try{
   $('#stage').innerHTML='<div class="strip reveal">'+played.map(c=>'<div data-id="'+c.id+'">'+card(c)+'</div>').join('')+'</div>'
   document.querySelectorAll('.playing[aria-pressed=true]').forEach(el=>el.style.visibility='hidden')
@@ -577,7 +604,7 @@ async function submit(){
   for(const [i,x] of steps.entries()){
    $('#handname').textContent=x.label;$('#formula').innerHTML=bar(x.c,x.m)
    $('#formula').classList.toggle('on-fire',old+x.c*x.m>=Number($('progress').max))
-   const el=x.joker!=null?$('[data-a="inspect j '+x.joker+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
+   const el=x.joker!=null?$('[data-a="inspect j '+(s.j.includes(jrefs[x.joker])?s.j.indexOf(jrefs[x.joker]):x.joker)+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
    if(!fast){pulse(el,x);if(x.x>1||x.again)burst(el,x.again?'#ffbf40':'#f35d57',8)}
    if(fast||steps.length<70||i%Math.ceil(steps.length/70)===0)sound(x.again?'again':x.x>1?'multiply':x.dm?'mult':x.cash?'money':'point',i)
@@ -604,6 +631,7 @@ async function submit(){
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
   await delay(fast?80:330/speed())
+  await drama(result,old,goalNow,bestBefore,fast)
   if(before)await explainHand(result,before,played,heldBefore,old)
   if(!fast){
    const dest=$('.pile')?.getBoundingClientRect()
@@ -614,7 +642,84 @@ async function submit(){
    }
    sound('discard');await delay((245+leaving.length*22)/speed())
   }
- }finally{busy=false;app.inert=false;render();refreshSave()}
+ }finally{busy=false;reorderOK=false;app.classList.remove('playing-hand');render();refreshSave()}
+}
+function redrawTray(){
+ const old=app.querySelector('.trays'),t=document.createElement('div')
+ t.innerHTML=tray()
+ const fresh=t.querySelector('.trays')
+ if(old&&fresh)old.replaceWith(fresh)
+}
+const canMove=from=>!busy||reorderOK&&from?.[0]==='j'
+function applyOrder(){
+ const b=$('[data-a="applyorder"]')
+ if(!bestPlan||!s)return
+ // Match by Joker kind, so an order already changed by hand still works.
+ const want=bestPlan.order.map(i=>bestPlan.keys[i]),pool=[...s.j],next=want.map(k=>{const i=pool.findIndex(a=>a&&a.k===k);if(i<0)return null;const a=pool[i];pool[i]=null;return a})
+ if(next.includes(null)||s.j.length!==want.length||s.j.some(a=>a.pinned)){
+  if(b){b.disabled=true;b.textContent='이번 핸드 뒤 조커가 바뀌어 직접 옮겨 주세요'}
+  return
+ }
+ if(next.every((a,i)=>a===s.j[i])){if(b){b.disabled=true;b.textContent='✓ 이미 추천 순서예요'}return}
+ const off=s.j[s.off]
+ s.j.splice(0,s.j.length,...next);s.off=off?s.j.indexOf(off):-1;bestPlan=null
+ update();redrawTray();sound('deal')
+ app.querySelectorAll('.trays>.tray:first-child .tile').forEach((el,i)=>el.animate?.([{translate:'0 -12px',filter:'brightness(1.8)'},{translate:'0 0',filter:'none'}],{duration:420,delay:i*60}))
+ if(b){b.disabled=true;b.textContent='✓ 추천 순서로 바꿨어요 · 다음 핸드부터 적용'}
+}
+// A boss walks in: its glyph rains over a tinted banner, and a size boss
+// visibly multiplies the target so the bigger number is never a surprise.
+function bossEntrance(){
+ if(home||!s||s.phase!=='play'||s.blind!==2)return
+ const [glyph,kind]=T.bossLook[s.boss]||['✦','hand'],final=s.ante===8
+ const accent='hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)'
+ sound('boss')
+ const el=document.createElement('div')
+ el.className='bossin k-'+kind+(final?' final':'');el.setAttribute('role','status');el.style.setProperty('--accent',accent)
+ el.innerHTML='<div class="rays"></div><div class="plate">'+badge(2)+'<small>'+(final?'최종 보스 · 하우스의 가면':T.chapterName(s.ante)+' 보스')+'</small><b>'+esc(D.bosses[s.boss][0])+'</b><span>'+esc(rule())+'</span></div>'+
+  Array.from({length:14},(_,i)=>'<i style="--x:'+((i*37)%100)+'%;--d:'+(i%5)*.11+'s">'+esc(glyph)+'</i>').join('')
+ document.body.append(el)
+ const still=opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
+ setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),400)},still?1300:1700/Math.min(2,speed()))
+ if(still)return
+ if(kind==='size'){
+  const strong=$('.objective strong'),goal=E.target(s),times=D.bosses[s.boss][3]||1
+  if(strong&&times>1){
+   const t=performance.now(),from=goal/times
+   const step=()=>{const f=Math.min(1,(performance.now()-t)/900);if(!strong.isConnected)return;strong.textContent=fmt(Math.round(from+(goal-from)*f**2));if(f<1)requestAnimationFrame(step)}
+   strong.textContent=fmt(from);setTimeout(()=>requestAnimationFrame(step),500)
+   note($('.objective'),['목표 '+fmt(from)+' × '+times+' = '+fmt(goal),'카드는 그대로 계산돼요'],'#e8505b')
+  }
+ }
+ if(kind==='suit'||kind==='face'||kind==='final'){
+  setTimeout(()=>{for(const el of app.querySelectorAll('.playing.muted'))el.animate([{translate:'0 0'},{translate:'0 -10px',filter:'grayscale(1) brightness(.6)'},{translate:'0 0'}],{duration:520})},600)
+ }
+ if(kind==='hide')setTimeout(()=>{for(const [i,el] of [...app.querySelectorAll('.playing')].entries())el.animate([{rotate:'y 0deg'},{rotate:'y 180deg'},{rotate:'y 360deg'}],{duration:500,delay:i*40})},500)
+}
+// Big hands and close calls get a banner over the table: a one-shot clear,
+// an overkill, a new best hand, a clutch last-hand win, or the last hand left.
+function splash(title,sub,kind){
+ const el=document.createElement('div')
+ el.className='splash '+kind;el.setAttribute('role','status')
+ el.innerHTML='<div class="rays"></div><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')
+ document.body.append(el)
+ const still=opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
+ setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),380)},still?1100:1350/Math.min(2,speed()))
+ if(!still&&kind!=='crisis')$('.table')?.animate([{translate:'0 0'},{translate:'-6px 3px'},{translate:'5px -4px'},{translate:'-3px 2px'},{translate:'0 0'}],{duration:360})
+}
+async function drama(result,old,goal,bestBefore,fast){
+ document.body.classList.toggle('crisis',s.phase==='play'&&s.left===1)
+ const hands=$('.counts>div:first-child b');if(hands&&s.phase==='play')hands.textContent=s.left
+ if(!result.total&&s.phase!=='lost')return
+ const total=result.total||0,ratio=goal>0?total/goal:0,cleared=s.phase==='cash'||s.phase==='won'
+ let shown=false
+ if(cleared&&old===0&&ratio>=3){splash('오버킬 ×'+fmt(Math.floor(ratio)),fmt(total)+'점 · 목표의 '+fmt(Math.floor(ratio))+'배','fire');sound('win');shown=true}
+ else if(cleared&&old===0){splash('한 방 클리어!',fmt(total)+'점','gold');shown=true}
+ else if(cleared&&s.left===0){splash('기사회생!','마지막 핸드로 목표 달성','gold');shown=true}
+ else if(total>bestBefore&&bestBefore>0&&total>=1000){splash('최고 핸드 갱신!',fmt(bestBefore)+' → '+fmt(total),'gold');shown=true}
+ else if(s.phase==='lost'){const miss=goal-old-total;splash(miss>0&&miss<goal*.15?'아깝다!':'게임 오버',miss>0?fmt(miss)+'점 부족':'','broken');sound('glass');shown=true}
+ else if(s.phase==='play'&&s.left===1){splash('마지막 핸드!',fmt(Math.max(0,goal-s.score))+'점 더 필요','crisis');sound('boss');shown=true}
+ if(shown&&!fast){if(ratio>=1)burst($('#total'),'#ff8a3d',28);await delay(700/speed())}
 }
 function move(list,from,to){
  if(list===s.j&&list.slice(Math.min(from,to),Math.max(from,to)+1).some(a=>a.pinned))return
@@ -741,12 +846,11 @@ function mineScore(){
  const quiet=s.j.filter((a,i)=>!used.has(i)&&!a.expired&&i!==s.off)
  if(idle.length)html+='<p class="scorenote">'+idle.map(c=>label({...c,t:'card'})).join(' ')+' 은(는) '+esc(r.name)+'에 들어가지 않아 칩을 주지 않습니다.</p>'
  if(quiet.length)html+='<p class="scorenote">이번 카드에서 효과가 없는 조커: '+quiet.map(a=>esc(label(a))+'('+esc(desc(a))+')').join(', ')+'</p>'
- const times=[...new Set(r.steps.filter(x=>x.joker!=null&&x.x>1).map(x=>x.joker))]
- if(times.length&&!s.j.some(a=>a.pinned)){
-  const rest=s.j.filter((a,i)=>!times.includes(i)),moved=times.map(i=>s.j[i]),alt={...s,j:[...rest,...moved]}
-  const r2=scoreRun(alt,played,held)
-  if(r2.total>r.total)html+='<p class="scoretip">곱하기 조커('+moved.map(a=>label(a)).join(', ')+')를 <b>오른쪽 끝</b>으로 옮기면 <b>'+fmt(r2.total)+'</b>점 (+'+fmt(r2.total-r.total)+')</p>'
-  else html+='<p class="scoretip">곱하기(×) 조커가 이미 좋은 위치에 있습니다.</p>'
+ if(s.j.length>1&&!s.j.some(a=>a.pinned)){
+  const {best}=bestOrder(s,played,held)
+  bestPlan=best?{order:best.order,keys:s.j.map(a=>a.k)}:null
+  if(best)html+='<p class="scoretip">조커를 이 순서로 두면 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
+  else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
  }
  return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
 }
@@ -784,7 +888,7 @@ function explainHand(result,st,played,held,old){
   const {base,best}=bestOrder(st,played,held)
   html+='<h3>조커 순서</h3><p class="scorenote">지금 순서: '+st.j.map((a,i)=>(i+1)+'. '+esc(label(a))).join(' → ')+'</p>'
   if(st.j.some(a=>a.pinned))html+='<p class="scorenote">고정된 조커가 있어 순서를 바꿀 수 없습니다.</p>'
-  else if(best)html+='<p class="scoretip">이 순서로 두면 같은 카드로 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p><p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
+  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">이 순서로 두면 같은 카드로 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
   if(result.steps.some(x=>x.cash||x.again)||best)html+='<small class="hint">확률 효과(1/2 확률 등)는 순서 비교에서 터지지 않은 것으로 계산했습니다.</small>'
  }
@@ -805,6 +909,7 @@ function scoreHelp(){
 }
 function action(command,localOnly=false){
  if(command==='close'&&modal.dataset.panel==='explain'){close();return}
+ if(command==='applyorder'&&['explain','scorehelp'].includes(modal.dataset.panel)){applyOrder();return}
  if(busy)return
  const levels=s&&!home?[...s.level]:null
  audio(opt)
@@ -911,13 +1016,15 @@ function action(command,localOnly=false){
   if(s&&P.ordinary(s)&&!s.won)progress.streak=0
   s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
  if(a==='teach'){
-  const l=lesson()
-  if(l)(s.lessons??={})[l.key]=l.index+1
+  const l=talk()
+  if(l?.story)(s.story??={})[l.key]=l.index+1
+  else if(l)(s.lessons??={})[l.key]=l.index+1
  }
+ if(a==='skiptalk'){const l=story();if(l)(s.story??={})[l.key]=l.length}
  if(a==='dismiss')s.dismissed=true
  if(a==='home')home=true
  if(a==='resume'||a==='continue'){home=false;P.unlock(s,'throwback')}
- if(a==='begin'){E.begin(s);sel=[];sound('deal')}
+ if(a==='begin'){const boss=s.blind===2;E.begin(s);sel=[];sound('deal');if(boss)setTimeout(bossEntrance,30)}
  if(a==='skip'){if(s.tutorial&&!s.round)return;const tag=s.tags[s.blind];E.skip(s);toast(D.tags[tag].join(' · '));packIndex=-1}
  if(a==='boss')E.rerollBoss(s)
  if(a==='select'){
@@ -995,14 +1102,14 @@ function endTouch(commit){
  if(!ghost)return
  ghost.remove();marking(mark)
  ignoreTapUntil=performance.now()+500
- if(commit&&!busy&&to&&from[0]===to[0]){
-  move(s[from[0]],from[1],to[1]);update();render();sound('deal')
+ if(commit&&canMove(from)&&to&&from[0]===to[0]){
+  move(s[from[0]],from[1],to[1]);update();if(busy)redrawTray();else render();sound('deal')
  }
 }
 app.addEventListener('touchstart',e=>{
  endTouch(false)
  const from=source(e)
- if(!from||busy||e.touches.length!==1)return
+ if(!from||!canMove(from)||e.touches.length!==1)return
  const el=e.target.closest('[draggable=true]'),p=e.touches[0]
  touch={from,x:p.clientX,y:p.clientY}
  touch.timer=setTimeout(()=>{
@@ -1029,7 +1136,7 @@ app.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
 app.addEventListener('click',e=>{if(performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}},true)
 app.addEventListener('dragstart',e=>{drag=source(e);if(drag)e.dataTransfer.setData('text/plain',drag.join(' '))})
 app.addEventListener('dragover',e=>{if(!drag)return;e.preventDefault();const hit=landing(drag,e.clientX,e.clientY);dragTo=hit?.to||null;dragMark=marking(dragMark,hit,drag)})
-app.addEventListener('drop',e=>{e.preventDefault();const from=drag,to=dragTo;dragMark=marking(dragMark);drag=dragTo=null;if(from&&to&&!busy&&to[1]!==from[1]){move(s[from[0]],from[1],to[1]);update();render();sound('deal')}})
+app.addEventListener('drop',e=>{e.preventDefault();const from=drag,to=dragTo;dragMark=marking(dragMark);drag=dragTo=null;if(from&&to&&canMove(from)&&to[1]!==from[1]){move(s[from[0]],from[1],to[1]);update();if(busy)redrawTray();else render();sound('deal')}})
 app.addEventListener('dragend',()=>{dragMark=marking(dragMark);drag=dragTo=null})
 render()
 // Give the account its first read before offering to replace a run. A slow
