@@ -465,3 +465,62 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 .tools .quick button{min-height:28px;padding:.2em}
 @media(max-height:570px) and (orientation:landscape){.tools .quick button{font-size:1em}.tools>button{white-space:nowrap;font-size:.74em}}
 @media(min-width:901px) and (max-height:820px){aside{gap:6px;padding-block:8px}.journey small{font-size:.72em}}
+
+/* Phone landscape pass (2026-12-08): the side panel no longer clips at 667px,
+   the selection row shares the action row so nothing falls below the screen,
+   and jokers and small text grow toward the 44px / 12px targets. */
+@media(max-height:570px) and (orientation:landscape){
+ .table{grid-template-columns:clamp(200px,25vw,250px) minmax(0,1fr);padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}
+ aside{min-width:0}
+ .tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .tools>button{font-size:11px;letter-spacing:-.04em;min-height:32px;min-width:0;padding:2px 1px;white-space:nowrap}
+ .tools .quick{gap:4px}.tools .quick button{min-height:32px;min-width:0}
+ .journey b,.counts>div,.round,#handname,.rule{font-size:12px}
+ .trays{--cw:min(14vh,7.4vw)}
+ .tray>small .qbtn{position:relative;width:24px;height:24px}
+ .tray>small .qbtn::after{content:'';position:absolute;inset:-10px}
+ .play{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-content:space-evenly;column-gap:8px}
+ .play>.stage,.play>.hand{grid-column:1/-1}
+ .play>.handcount{grid-column:1;grid-row:3;justify-self:end;align-self:center}
+ .play>.actions{grid-column:2;grid-row:3}
+ .play>.adjust{grid-column:3;grid-row:3;justify-self:start;align-self:center;flex-wrap:wrap;min-height:0;gap:6px}
+ .play>.adjust button{min-height:36px;min-width:36px;padding:2px 8px;font-size:12px}
+}
+@media(max-height:420px) and (orientation:landscape){
+ .tools>button,.tools .quick button{min-height:30px}
+}
+/* Phone landscape title: logo on the left, menu and sign-in on the right, no scrolling. */
+@media(max-height:570px) and (orientation:landscape){
+ .title{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-rows:auto 1fr;align-items:center;justify-items:center;column-gap:3vw;row-gap:6px;padding:max(6px,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) 8px max(3vw,env(safe-area-inset-left))}
+ .title>header{grid-column:1/-1;align-self:start;width:100%}
+ .title>.hero{grid-column:1;grid-row:2}
+ .title>nav,.title>.account-panel,.title>.save-status{grid-column:2;width:100%}
+ .title>nav{grid-row:2;align-self:start;margin-top:4px;grid-template-columns:1fr 1fr}
+ .title:has(.account-panel)>nav{align-self:end}
+ .title>.account-panel{grid-row:3;padding:8px 10px;gap:8px;display:grid;grid-template-columns:1fr}
+ .title>.account-panel strong{font-size:14px}.title>.account-panel span{font-size:12px}
+ .title>.account-panel .account-actions{min-width:0;grid-template-columns:1fr 1fr;gap:6px}
+ .title>.account-panel button{min-height:40px;font-size:13px;padding:4px 8px}
+ .title>.hero{grid-row:2/4}
+ .hero svg{width:min(42vw,60vh)}.fan{--cw:min(13vw,22vh)}
+ .title nav button{min-height:40px}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .trays{--cw:min(14vh,6.8vw)}
+ .play .hand{--cw:min(8.2vw,18.5vh)}
+ .shop{padding:4px 6px}.shophead{margin-bottom:2px}.shelves>div,.shop>.strip{padding:2px 4px}
+ .screen-blind .blind{padding:4px;gap:2px}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .field:has(.screen-blind) .strip:has(>.empty){display:none}
+}
+.tray>small .qbtn{position:relative;min-width:24px;min-height:24px}.tray>small .qbtn::after{content:"";position:absolute;inset:-10px}
+@media(max-height:570px) and (orientation:landscape){
+ .trays{grid-template-columns:minmax(0,2.2fr) minmax(0,1fr)}
+
+ .tray:last-child .strip{gap:3px}
+ .area.pack{--cw:min(22vh,11vw)}
+}
+@media(max-height:570px) and (max-width:760px) and (orientation:landscape){
+ .tray>small{font-size:11px;line-height:1.2}
+}
