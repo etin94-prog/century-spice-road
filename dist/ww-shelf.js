@@ -4,7 +4,8 @@ const panel = document.querySelector('#worldwide'),
   extra = panel.querySelector('.ww-extra');
 const query = panel.querySelector('input[type=search]'),
   category = panel.querySelector('select'),
-  count = panel.querySelector('output');
+  count = panel.querySelector('output'),
+  showAll = panel.querySelector('.ww-show-all');
 const groups = ['전체', '보드', '카드·패', '스포츠·액션', '퍼즐', '추가 게임'];
 for (const name of groups) category.add(new Option(name, name));
 const cards = catalog.map(([, english], i) => {
@@ -28,7 +29,8 @@ const cards = catalog.map(([, english], i) => {
 });
 function filter() {
   const term = query.value.trim().toLowerCase(),
-    g = category.value;
+    g = category.value || groups[0];
+  showAll.hidden = g === groups[0] && !term;
   let n = 0;
   for (const card of cards) {
     const show =
@@ -48,6 +50,20 @@ function filter() {
   count.textContent = '수록작 ' + n + ' / 51' + (added ? '　추가 ' + added : '');
   panel.querySelector('.ww-empty').hidden = n + added !== 0;
 }
+function resetFilters() {
+  query.value = '';
+  category.value = groups[0];
+  filter();
+}
+
+showAll.addEventListener('click', () => {
+  resetFilters();
+  category.focus({ preventScroll: true });
+});
+document.querySelector('#tab-worldwide').addEventListener('click', resetFilters);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) filter();
+});
 query.addEventListener('input', filter);
 category.addEventListener('change', filter);
 filter();

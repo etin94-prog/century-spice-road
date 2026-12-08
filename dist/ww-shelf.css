@@ -6,7 +6,8 @@
   margin: 10px 0 16px;
 }
 .ww-filter input,
-.ww-filter select {
+.ww-filter select,
+#worldwide .ww-show-all {
   min-height: 44px;
   border: 1px solid #839786;
   border-radius: 8px;
