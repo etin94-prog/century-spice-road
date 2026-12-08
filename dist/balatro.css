@@ -694,3 +694,14 @@ body.quiet .reveal-box .flip>div{transition:none}
 @media(max-width:760px) and (orientation:portrait) and (max-height:700px){
  .tools>button{min-height:34px}.tools .quick button{min-height:28px}.sorting button{min-height:34px;min-width:40px}.journey b{font-size:.85em}.journey small{font-size:.8em}
 }
+/* Game over summary (2026-12-09) */
+.losswhy{margin:.4em 0 .8em;padding:.7em .8em;border-radius:10px;background:#3a1d24;border:2px solid #c9545e;text-align:left}
+.losswhy h3{margin:0 0 .45em;font-size:1.05em;color:#ffb3b3}
+.losswhy .goalbar{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;font-size:.92em}
+.losswhy .goalbar b{font-variant-numeric:tabular-nums}
+.losswhy .goalbar i{grid-column:1/-1;height:9px;border-radius:5px;background:linear-gradient(90deg,#f35d57 var(--p),#ffffff1f var(--p))}
+.losswhy .goalbar small{grid-column:1/-1;color:#ffd0c8}
+.losswhy dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:.6em 0;font-size:.9em}
+.losswhy dt{color:#c9d6d2}.losswhy dd{margin:0;font-weight:800;text-align:right}
+.losswhy ul{margin:0;padding-left:1.1em;font-size:.88em;line-height:1.5;color:#fff1d6}
+.losswhy li+li{margin-top:.3em}

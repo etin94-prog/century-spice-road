@@ -374,9 +374,38 @@ function pack(){
  (a?'<p class="packdesc">'+label(a)+' · '+desc(a)+(more(a)?' '+btn('more '+packIndex,'? 자세히','moreinfo',false,'aria-label="'+esc(label(a))+' 자세한 설명"'):'')+'</p>':'<p>카드를 눌러 효과를 확인하세요.</p>')+
  (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?'획득':'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
 }
+// Game over: how far the last blind was, what carried the run, and one or two
+// concrete things to try next time.
+function lossSummary(){
+ const goal=E.target(s),short=Math.max(0,goal-s.score),pct=Number.isFinite(goal)&&goal>0?Math.min(99,Math.floor(s.score/goal*100)):0
+ const most=s.played.indexOf(Math.max(...s.played)),total=s.played.reduce((a,b)=>a+b,0)
+ const lv=s.level[most],high=s.level.indexOf(Math.max(...s.level))
+ // Each Joker's share of the last hand: how much it multiplied chips × mult.
+ const share=new Map();let prev=null
+ for(const x of s.last?.steps||[]){const now=x.c*x.m;if(prev&&x.joker!=null&&now>prev&&Number.isFinite(now)){const k=x.joker;share.set(k,(share.get(k)||1)*now/prev)}if(Number.isFinite(now)&&now>0)prev=now}
+ const [topIdx,topX]=[...share].sort((a,b)=>b[1]-a[1])[0]||[]
+ const topName=topIdx!=null?(s.j[topIdx]?D.jokers[s.j[topIdx].k][0]:null):null
+ const xmult=(s.last?.steps||[]).some(x=>x.joker!=null&&x.x>1)
+ const free=S.slots(s)-s.j.length
+ const tips=[]
+ if(s.last?.reason)tips.push('마지막 핸드가 보스 조건('+rule()+')에 걸려 0점이었어요.');else if(s.blind===2&&S.active(s))tips.push('보스 '+D.bosses[s.boss][0]+': '+rule()+' — 다음엔 이 능력에 맞는 조커나 타로를 미리 준비해 보세요.')
+ if(s.ante>=3&&!xmult)tips.push('마지막 핸드에 ×배수 조커가 없었어요. 앤티가 오를수록 목표가 빠르게 커져서 ×배수가 필요해요.')
+ if(s.ante>=3&&lv<=2&&total>=6)tips.push(D.hands[most][0]+'을(를) '+s.played[most]+'번 썼지만 레벨이 '+lv+'이에요. 행성 카드·천체 팩으로 주력 족보를 키워 보세요.')
+ if(free>=2)tips.push('조커 슬롯이 '+free+'칸 비어 있었어요. 싼 조커라도 채우면 점수가 늘어요.')
+ if(s.dis>0)tips.push('버리기를 '+s.dis+'번 남긴 채 끝났어요. 버리기로 더 좋은 패를 찾을 수 있었어요.')
+ if(s.money>=20)tips.push('$'+s.money+'를 남겼어요. 이자도 좋지만, 위기 땐 조커·리롤에 쓰는 게 나아요.')
+ if(!tips.length)tips.push(pct>=80?'아깝게 졌어요! 같은 시드로 다시 하면 이번엔 넘을 수 있을지도요.':'초반에 칩·배수 조커를 모아 두면 중반이 훨씬 편해져요.')
+ return '<section class="losswhy"><h3>왜 졌을까?</h3>'+
+  '<div class="goalbar"><span>'+esc(blindName(s.blind))+' · 앤티 '+s.ante+'</span><b>'+fmt(s.score)+' / '+fmt(goal)+'점</b><i style="--p:'+pct+'%"></i><small>목표의 '+pct+'% · '+fmt(short)+'점 부족</small></div>'+
+  '<dl><dt>마지막 핸드</dt><dd>'+(s.last?esc(s.last.name||'')+' '+fmt(s.last.total):'–')+'</dd>'+
+  '<dt>가장 많이 쓴 족보</dt><dd>'+D.hands[most][0]+' '+s.played[most]+'회 · Lv.'+lv+'</dd>'+
+  (high!==most&&s.level[high]>lv?'<dt>가장 높은 레벨</dt><dd>'+D.hands[high][0]+' Lv.'+s.level[high]+'</dd>':'')+
+  '<dt>마지막 핸드 주역</dt><dd>'+(topName?topName+' · 점수 '+fmt(Math.round(topX*10)/10)+'배':'조커 기여 없음')+'</dd></dl>'+
+  '<ul>'+tips.slice(0,2).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></section>'
+}
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2><p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+(s.phase==='won'?'멋진 핸드였어요!':'한 판 더 도전해 볼까요?')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 function render(){
  if(home||!s||s.phase!=='play'||s.left!==1)document.body.classList.remove('crisis')
@@ -1283,3 +1312,4 @@ if(storage.owner){
  app.inert=true
  Promise.race([storage.start(),delay(4500)]).finally(()=>{app.inert=false})
 }else storage.start()
+
