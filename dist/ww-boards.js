@@ -9,6 +9,7 @@ import {
   diag,
   seats,
   element,
+  pickByLevel,
 } from './ww-core.js';
 import { deepen, effort, setting, remember, optionRow, optionGap } from './ww-paths.js';
 const hexDirections = [...orth, [1, -1], [-1, 1]];
@@ -420,11 +421,13 @@ for (const [id, w0, h0, k] of [
             value: (s, left) => (s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : dropValue(s.b, p)),
             mine: (s) => s.p === p,
           };
-          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 25 : 0 }).move;
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [2, 4, 6]), slack: ui.level === 'easy' ? 25 : 0, slip: { easy: 0.25, normal: 0.15 }[ui.level] || 0 }).move;
         }
         if (id === 10) {
-          // Easy and normal read one move ahead with the threat patterns; hard searches four plies over the windows.
-          const wide = ui.level === 'hell' ? 12 : ui.level === 'hard' ? 10 : 40;
+          // Easy reads one move ahead with the threat patterns (and plays loosely); from normal the
+          // search runs over the windows, two plies deep, four on hard and six on hell.
+          const deep = ui.level !== 'easy',
+            wide = ui.level === 'hell' ? 12 : deep ? 10 : 40;
           const rules = {
             moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide).filter((i) => !banned(s.b, i, s.p))),
             next: (s, i) => {
@@ -433,12 +436,13 @@ for (const [id, w0, h0, k] of [
               return { b, p: 3 - s.p, n: s.n + 1, won: madeLine(b, i, s.p) ? s.p : 0, i };
             },
             value: (s, left) =>
-              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : (ui.level === 'hard' || ui.level === 'hell') ? goWindows(s.b, p, s.p, left) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
+              s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : deep ? goWindows(s.b, p, s.p, left) : pattern(board, s.i, p) + pattern(board, s.i, 3 - p) * 0.9 - (Math.abs((s.i % w) - 7) + Math.abs(Math.floor(s.i / w) - 7)) * 0.5,
             mine: (s) => s.p === p,
           };
-          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 1, 4]), slack: ui.level === 'easy' ? 2500 : 0, step: ui.level === 'hard' || ui.level === 'hell' ? 2 : 1 }).move;
+          return deepen({ b: board.slice(), p, n: stones, won: 0 }, rules, { ...effort(ui.level, [1, 2, 4]), slack: deep ? 0 : 4500, step: deep ? 2 : 1 }).move;
         }
-        // Hex: the shortest-path race; hard looks at the reply to its ten best cells.
+        // Hex: the shortest-path race; hard looks at the reply to its ten best cells (and one move
+        // in seven plays its second or third), hell at the reply to its sixteen best.
         const rules = {
           moves: (s) => {
             if (s.won) return [];
@@ -465,7 +469,7 @@ for (const [id, w0, h0, k] of [
             s.won ? (s.won === p ? 1e6 + left : -1e6 - left) : hexValue(s.b, p) - (Math.abs((s.i % w) - w / 2) + Math.abs(Math.floor(s.i / w) - h / 2)) * 0.03,
           mine: (s) => s.p === p,
         };
-        return deepen({ b: board.slice(), p, top: ui.level === 'hell' ? 16 : ui.level === 'hard' ? 10 : 200, won: 0 }, rules, { ...effort(ui.level, [1, 1, 2]), slack: ui.level === 'easy' ? 2.5 : 0 }).move;
+        return deepen({ b: board.slice(), p, top: ui.level === 'hell' ? 16 : ui.level === 'hard' ? 10 : 200, won: 0 }, rules, { ...effort(ui.level, [1, 1, 2]), slack: ui.level === 'easy' ? 2 : 0, slip: ui.level === 'hard' ? 0.15 : 0 }).move;
       }
       // Hex swap: the AI takes my first stone (mirrored onto its own axis) when it sits well inside.
       function swapNow() {
@@ -825,6 +829,8 @@ register(
     const moves = (p) => reversiMoves(b, p);
     const fresh = () => b.filter(Boolean).length === 4;
     // Search: alpha-beta over the square table, mobility and, at the end, the disc count.
+    // One more ply decides nearly every game here, so the levels share the depth (three plies,
+    // four from 어려움) and differ by how often they lapse to the second or third best square.
     function best(side) {
       const rules = {
         moves: (s) => {
@@ -856,7 +862,7 @@ register(
         },
         mine: (s) => s.p === side,
       };
-      return deepen({ b: b.slice(), p: side }, rules, { ...effort(ui.level, [1, 3, 6]), slack: ui.level === 'easy' ? 25 : 0 }).move;
+      return deepen({ b: b.slice(), p: side }, rules, { ms: effort(ui.level, [3, 3, 4]).ms, depth: ui.level === 'hard' || ui.level === 'hell' ? 4 : 3, slip: { easy: 0.4, normal: 0.15, hard: 0.1 }[ui.level] || 0 }).move;
     }
     ui.ai(() => {
       if (!moves(colour(1)).size) return null;
@@ -1017,7 +1023,9 @@ register(
           }
       return { pits, path, at, caught, over, swept, store, again: at === store && !over, p };
     }
-    // Search: minimax 2/4/8 plies by difficulty; an extra turn keeps the same side to move.
+    // Search: minimax 2/4/8/10 plies by difficulty; an extra turn keeps the same side to move.
+    // Every ply counts in mancala, so the lower levels also lapse now and then (slip: the second
+    // or third best sowing) to keep each step up the ladder a fair climb rather than a wall.
     function best(side) {
       const extra = (s, i) => (i + s.pits[i]) % 14 === s.p * 7 + 6;
       const rules = {
@@ -1035,7 +1043,7 @@ register(
         },
         mine: (s) => s.p === side,
       };
-      return deepen({ pits: pits.slice(), p: side, over: false }, rules, { ...effort(ui.level, [2, 4, 8]), slack: ui.level === 'easy' ? 3 : 0 }).move;
+      return deepen({ pits: pits.slice(), p: side, over: false }, rules, { ...effort(ui.level, [2, 4, 8]), slack: ui.level === 'easy' ? 1 : 0, slip: { easy: 0.3, normal: 0.2, hard: 0.08 }[ui.level] || 0 }).move;
     }
     const pitEl = (i) => ui.board.querySelector('.mancala [data-pit="' + i + '"]');
     ui.ai(() => {
@@ -1325,10 +1333,11 @@ register(
     // end is worth controlWorth to the other side. The safe line with the best end, or null when
     // too many safe lines are left to read in time (the parity count decides then).
     function controlMove(quiet) {
-      // 지옥 has more time for the same reading as 어려움; both stop at a time cap, as the other
-      // tables' searches do, and the parity count decides then.
+      // 지옥 starts reading the race early (from 24 safe lines left, 어려움 only from 8) and has more
+      // time for it; both stop at a time cap, as the other tables' searches do, and the parity
+      // count decides then.
       const hell = ui.level === 'hell';
-      if (quiet.length > 24) return null;
+      if (quiet.length > (hell ? 24 : 8)) return null;
       const stop = performance.now() + (hell ? 700 : 300);
       // Lines and boxes by compact number; a side count per box; the drawn lines as two bit words.
       const E = allEdges(),
@@ -1516,7 +1525,9 @@ register(
       return pick;
     }
     const lineEl = (e) => ui.board.querySelector('.dots')?.children[e] || null;
-    ui.choose(() => ((ui.level === 'hard' || ui.level === 'hell') ? lineEl(smart()) : null));
+    // 보통 plays the hint's rule (a free box, a safe line, else the smallest chain); 쉬움 plays it
+    // half the time and the line weights otherwise (a free box, a safe line, else any chain).
+    ui.choose((opts, level) => (level === 'easy' && Math.random() < 0.5 ? pickByLevel(opts, 'normal') : lineEl(smart())));
     ui.hint(() => {
       const e = smart();
       return e == null ? null : { el: lineEl(e), message: '빛나는 선이 좋아 보여요' };

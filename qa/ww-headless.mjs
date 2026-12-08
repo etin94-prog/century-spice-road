@@ -472,8 +472,9 @@ export const surface = () => root.querySelector('#surface');
 export const q = (sel) => root.querySelector(sel);
 export const qa = (sel) => [...root.querySelectorAll(sel)];
 let running = null;
-// opts: values of ww-opt-* settings; keep: leave localStorage as it is (resume tests).
-export async function table(id, { level = 'normal', opts = {}, duo = false, keep = false } = {}) {
+// opts: values of ww-opt-* settings; keep: leave localStorage as it is (resume tests);
+// wrap(ui) -> what the module's start() receives instead of the table's ui (ww-ai-ladder.mjs).
+export async function table(id, { level = 'normal', opts = {}, duo = false, keep = false, wrap = null } = {}) {
   running?.abort();
   timers.length = 0;
   if (!keep) storage.clear();
@@ -484,7 +485,8 @@ export async function table(id, { level = 'normal', opts = {}, duo = false, keep
   if (!file) throw Error('No headless module for game ' + id);
   await import('../dist/ww-' + file[0] + '.js');
   running = new AbortController();
-  const ui = core.runTable(core.games.get(id), running.signal);
+  const def = core.games.get(id);
+  const ui = core.runTable(wrap ? { ...def, start: (real) => def.start(wrap(real)) } : def, running.signal);
   const t = {
     ui,
     tick,

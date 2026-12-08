@@ -3,8 +3,9 @@ import { register, range, neighbors, diag, random, shuffle, seats, element } fro
 // cap (ms) runs out; an unfinished ply is thrown away. rules: moves(s) -> list (empty when over),
 // next(s, m) -> new state, value(s, left) -> score for the searching side, mine(s) -> true when
 // the searching side is to move (root must be). Among moves within `slack` of the best one a
-// random one is played, so a weak level makes small mistakes. Returns { move, score, depth }.
-export function deepen(root, rules, { depth = 4, ms = 200, slack = 0, step = 1 } = {}) {
+// random one is played, so a weak level makes small mistakes; with chance `slip` the second or
+// third best is played instead (a lapse a person makes). Returns { move, score, depth }.
+export function deepen(root, rules, { depth = 4, ms = 200, slack = 0, step = 1, slip = 0 } = {}) {
   const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now()),
     start = now(),
     stop = start + ms;
@@ -45,6 +46,10 @@ export function deepen(root, rules, { depth = 4, ms = 200, slack = 0, step = 1 }
     Object.assign(result, { move: pick.move, score: pick.v, depth: d });
     // Decided (a forced win or loss), or the next ply would not finish in time.
     if (Math.abs(order[0].v) >= 1e6 || now() - start > ms * 0.45) break;
+  }
+  if (slip && result.depth && Math.random() < slip) {
+    const o = order[1 + random(Math.min(2, order.length - 1))];
+    Object.assign(result, { move: o.move, score: o.v });
   }
   return result;
 }
@@ -375,25 +380,41 @@ register(
       const more = !promoted && m.cap !== undefined && movesOn(c, s.p, m.to).length;
       return { b: c, p: more ? s.p : -s.p, chain: more ? m.to : null };
     }
-    // Search: men 100, kings 160, a little for advancing and for the back row.
+    // Search: men 100, kings 160, a little for advancing and for the back row. A side a piece up
+    // plays the ending out: it trades down, and its kings close in on what is left (without this
+    // a won game drifted toward the 80-move draw).
     function best(side) {
       const rules = {
         moves: (s) => movesOn(s.b, s.p, s.chain),
         next: stepOn,
         value: (s, left) => {
           if (!movesOn(s.b, s.p, s.chain).length) return s.p === side ? -1e6 - left : 1e6 + left;
-          let v = 0;
+          let v = 0,
+            pieces = 0;
           s.b.forEach((x, i) => {
             if (!x) return;
             const row = Math.floor(i / 8),
               ahead = x > 0 ? 7 - row : row;
+            pieces++;
             v += Math.sign(x) * side * (Math.abs(x) === 2 ? 160 : 100 + ahead * 3 + (ahead === 0 ? 6 : 0));
           });
+          if (Math.abs(v) >= 90) {
+            const lead = Math.sign(v);
+            v += lead * (24 - pieces) * 6;
+            s.b.forEach((x, i) => {
+              if (Math.abs(x) !== 2 || Math.sign(x) * side !== lead) return;
+              let near = 8;
+              s.b.forEach((y, j) => {
+                if (y && Math.sign(y) * side === -lead) near = Math.min(near, Math.max(Math.abs((i % 8) - (j % 8)), Math.abs((i >> 3) - (j >> 3))));
+              });
+              v -= lead * near * 2;
+            });
+          }
           return v;
         },
         mine: (s) => s.p === side,
       };
-      return deepen({ b: b.slice(), p: side, chain }, rules, { ...effort(ui.level, [2, 4, 9]), slack: ui.level === 'easy' ? 40 : 0 }).move;
+      return deepen({ b: b.slice(), p: side, chain }, rules, { ...effort(ui.level, [4, 4, 6]), slip: { easy: 0.35, normal: 0.08 }[ui.level] || 0 }).move;
     }
     let act = null;
     ui.ai(() => {
@@ -585,11 +606,11 @@ register(
         },
         mine: (s) => s.p === who,
       };
-      return deepen({ b: b.slice(), p: who, stalls, done: false }, rules, { ...effort(ui.level, [2, 4, 10]), slack: ui.level === 'easy' ? 8 : 0 }).move;
+      return deepen({ b: b.slice(), p: who, stalls, done: false }, rules, { ...effort(ui.level, [2, 4, 7]), slack: ui.level === 'easy' ? 8 : 0, slip: { normal: 0.1, hard: 0.04 }[ui.level] || 0 }).move;
     }
     let act = null;
     ui.ai(() => {
-      const m = best(side(1));
+      const m = best(side(ui.turn));
       return m && act ? () => act(m) : null;
     });
     const keep = () => ({ b: b.slice(), stalls, me, played });
@@ -825,7 +846,7 @@ register(
         },
         mine: (s) => s.p === side,
       };
-      return deepen({ b: b.slice(), rem: remaining.slice(), cap: capture, p: side }, rules, { ...effort(ui.level, [1, 2, 4]), slack: ui.level === 'easy' ? 30 : 0 }).move;
+      return deepen({ b: b.slice(), rem: remaining.slice(), cap: capture, p: side }, rules, { ...effort(ui.level, [3, 3, 4]), slip: { easy: 0.25, normal: 0.1, hard: 0.03 }[ui.level] || 0 }).move;
     }
     // prospect() on any board.
     function prospectOn(bd, i, q, from) {
@@ -844,7 +865,7 @@ register(
     }
     let act = null;
     ui.ai(() => {
-      const m = best(2);
+      const m = best(ui.turn + 1);
       if (!m || !act) return null;
       if (m.x !== undefined) return ui.board.querySelector('.board-grid')?.children[m.x] || null;
       return () => act(m.to, m.from);
@@ -1129,34 +1150,35 @@ register(
         }
       return sum + worst * 0.6;
     }
-    // AI and hint. Normal: the longest single move. Hard: also the best move that follows it,
-    // so jump ladders are built and used. Easy: often a shorter move.
+    // AI and hint. A move is weighed with the best move that follows it (easy 0.25, normal 0.35,
+    // hard 0.5, hell 0.7), so jump ladders are built and used. Easy: now and then
+    // a shorter move.
+    function ahead(c, p) {
+      const now = spread(c, p);
+      let top = 0;
+      for (const n of movesOn(c, p)) {
+        c[n.from] = 0;
+        c[n.to] = p;
+        top = Math.max(top, now - spread(c, p));
+        c[n.to] = 0;
+        c[n.from] = p;
+      }
+      return top;
+    }
     function best(p) {
       const before = spread(b, p),
         list = movesOn(b, p);
       if (!list.length) return null;
-      const deep = (ui.level === 'hard' || ui.level === 'hell'),
+      const weigh = { easy: 0.25, normal: 0.35, hard: 0.5 }[ui.level] ?? 0.7,
         scored = list.map((m) => {
           const c = b.slice();
           c[m.from] = 0;
           c[m.to] = p;
-          let v = before - spread(c, p);
-          if (deep) {
-            let follow = 0;
-            const now = spread(c, p);
-            for (const n of movesOn(c, p)) {
-              c[n.from] = 0;
-              c[n.to] = p;
-              follow = Math.max(follow, now - spread(c, p));
-              c[n.to] = 0;
-              c[n.from] = p;
-            }
-            v += follow * 0.7;
-          }
+          const v = before - spread(c, p) + ahead(c, p) * weigh;
           return { m, v: v + Math.random() * 0.01 };
         });
       scored.sort((a, c) => c.v - a.v);
-      if (ui.level === 'easy' && Math.random() < 0.4) return scored[random(Math.min(4, scored.length))].m;
+      if (ui.level === 'easy' && Math.random() < 0.25) return scored[random(Math.min(4, scored.length))].m;
       return scored[0].m;
     }
     let act = null;

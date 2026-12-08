@@ -84,6 +84,10 @@ function routes(s, objective) {
       [[0, 15], [3, 12], [5, 10], [6, 9]].filter(([a, b]) => g.nodes.has(a) && g.nodes.has(b)).length * 5));
     return owned.length + Math.max(0, ...groups.map(g => g.size)) * 2;
   }
+  // Stations: grow one network out from the station points rather than scatter single segments.
+  const reach = (p, i) =>
+    (edges.some(([a, b], j) => s.links[j] === p && [a, b].some((n) => edges[i].includes(n))) ? 0.6 : 0) +
+    ([0, 3, 5, 6, 9, 10, 12, 15].some((n) => edges[i].includes(n)) ? 0.4 : 0);
   const view = screen("공용 지도의 빈 구간 하나를 차지하세요. 6라운드 뒤 점수를 비교합니다.");
   const points = nodes.map(i => part("station-"+i, "station", label(i), 4, {
     x:2*(i%side)+1, y:2*Math.floor(i/side)+1, bonus:objective==="stations"&&[0,3,5,6,9,10,12,15].includes(i),
@@ -104,7 +108,7 @@ function routes(s, objective) {
     view.act(description(i) + (objective === "tolls" ? " · " + s.fares[i] + "점" : ""), () => {
       s.links[i] = me;
       turn(s, () => seq(s.n).map(p => value(p)), 6);
-    }, value(me, i) - value(me) + (objective === "stations" && [0, 3, 12, 15].some(n => edges[i].includes(n)) ? 1 : 0), "구간 점유", i % 4, { type:"rail", to:"rail-"+i, seat:me });
+    }, value(me, i) - value(me) + (objective === "stations" ? reach(me, i) : 0), "구간 점유", i % 4, { type:"rail", to:"rail-"+i, seat:me });
   });
   return view;
 }
@@ -219,6 +223,8 @@ function contest(s, objective) {
   if (s.lastBids) view.show("지난 라운드 공개", s.lastBids.map((n, p) =>
     part("reveal-"+p, "card-face", pawn(p) + " · " + n, p, { count:n })), 0, "reveal");
   const choices = objective === "auction" ? seq(Math.min(8, s.wallets[me]) + 1) : seq(7, 1);
+  // Sealed bids are kept flat so a seat's bid varies, as an always-the-same bid is easily read.
+  // The wind target is the exception: matching it can never lose.
   for (const bid of choices) view.act(bid + " 제출", () => {
     s.bids[me] = bid;
     if (me !== s.n - 1) { next(s); return; }
@@ -236,7 +242,7 @@ function contest(s, objective) {
     s.lot = 4 + Math.floor(randomUnit() * 5);
     turn(s, () => seq(s.n).map(value), 6);
   }, objective === "forecast" ? 7 - Math.abs(bid - target) :
-    objective === "second" ? 7 - Math.abs(bid - 4) : 7 - Math.abs(bid - Math.round(s.lot / 2)), "비공개 제출", bid % 4, {type:me===s.n-1?"reveal":"card-back",to:"bid-"+me,seat:me});
+    0.4 * (objective === "second" ? 7 - Math.abs(bid - 4) : 7 - Math.abs(bid - Math.round(s.lot / 2))), "비공개 제출", bid % 4, {type:me===s.n-1?"reveal":"card-back",to:"bid-"+me,seat:me});
   return view;
 }
 

@@ -2,6 +2,8 @@
 // out with the ordinary computer seats, and keep the move with the best average result.
 // Only what the seat could know is used: rivals' hands, undrawn cards and sealed choices are redealt.
 import { seq, copies, shuffle, sum, ai } from "./salon-core.mjs";
+import { newTables } from "./salon-new-data.mjs";
+import { originalEngines } from "./salon-originals.mjs";
 const without = (pool, seen) => {
   const left = new Map();
   for (const x of seen) left.set(x, (left.get(x) ?? 0) + 1);
@@ -84,13 +86,47 @@ const redeal = {
     const d = without(seq(49), [...s.hand[s.p], ...s.pal.flat()]);
     for (const p of rivals(s)) s.hand[p] = d.splice(0, s.hand[p].length);
   },
+  lucky: (s) => (s.bag = shuffle(s.bag)),
+  // Dice are rolled when the rollout gets there; nothing else is hidden.
+  worms() {},
+  stop() {},
 };
+// Original tables: open boards and dice need no redeal. Sealed bids already made this round are
+// hidden, so those seats bid again with the ordinary computer policy.
+for (const [id, , , , , , format] of newTables)
+  redeal[id] =
+    format === "contest"
+      ? (s) => {
+          const me = s.p;
+          s.bids.fill(null);
+          s.p = 0;
+          while (s.p !== me) ai(originalEngines[id](s).moves).run();
+        }
+      : () => {};
+const diceTables = newTables.filter((t) => t[6] === "dice").map((t) => t[0]);
 export const sampled = Object.keys(redeal);
 // Tables scored deal by deal stop at the end of the deal; the rest are played to the end.
 const byDeal = { six: (s) => s.pen.map((x) => -x), lama: (s) => s.pen.map((x) => -x) };
-const scale = { six: 12, lama: 8, thanks: 40, sale: 30, society: 40, coloretto: 30, inca: 40 };
+// Push-your-luck dice tables are judged when the seat's own turn ends: the rest is later dice.
+const byTurn = {
+  // Can't Stop: secured climb, each peak counted as the share of its height, a won peak as a whole.
+  stop: (s) =>
+    s.tracks.map((a, p) =>
+      sum(
+        seq(11, 2).map((x) =>
+          s.closed[x] == null ? a[x] / (13 - 2 * Math.abs(7 - x)) : +(s.closed[x] === p),
+        ),
+      ),
+    ),
+  worms: (s) => s.stacks.map((a) => sum(a.map((x) => 1 + Math.floor((x - 21) / 4)))),
+  ...Object.fromEntries(diceTables.map((id) => [id, (s) => s.banked])),
+};
+const scale = {
+  six: 12, lama: 8, thanks: 40, sale: 30, society: 40, coloretto: 30, inca: 40, worms: 4, stop: 1,
+  ...Object.fromEntries(newTables.map((t) => [t[0], t[6] === "dice" ? 12 : 10])),
+};
 function outcome(s, me) {
-  const v = s.done ? s.values : byDeal[s.id](s),
+  const v = s.done ? s.values : (byDeal[s.id] ?? byTurn[s.id])(s),
     tie = (s.done && s.tie) || [],
     out = (s.done && s.excluded) || [],
     others = seq(s.n).filter((p) => p !== me),
@@ -130,15 +166,16 @@ export function sample(engine, s, ms, policy = ai) {
       const b = structuredClone(deal),
         list = engine(b).moves;
       if (!list[entry.i]) continue;
-      const round = b.round;
+      const round = b.round,
+        over = () =>
+          b.done || (byDeal[s.id] && b.round !== round) || (byTurn[s.id] && b.p !== me);
       list[entry.i].run();
-      for (let n = 0; n < 500 && !b.done; n++) {
-        if (byDeal[s.id] && b.round !== round) break;
+      for (let n = 0; n < 500 && !over(); n++) {
         const next = engine(b).moves;
         if (b.done) break;
         policy(next).run();
       }
-      if (!b.done && !(byDeal[s.id] && b.round !== round)) continue;
+      if (!over()) continue;
       entry.total += outcome(b, me);
       entry.n++;
     }

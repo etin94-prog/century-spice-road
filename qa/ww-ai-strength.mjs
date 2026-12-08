@@ -9,18 +9,27 @@
 import { table, qa, tick } from './ww-headless.mjs';
 const N = Number(process.env.N || 12);
 const ids = (process.env.ONLY || '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,21,24,25,27,28,29,30').split(',').map(Number);
-const levels = (process.env.LEVELS || 'easy,normal,hard').split(',');
+const levels = (process.env.LEVELS || 'easy,normal,hard,hell').split(',');
+// SEATS: the seat count of the tables that have one in the 규칙 dialog (Chinese checkers, Ludo).
+const seatOpts = Number(process.env.SEATS) ? { 12: { 'star-seats': Number(process.env.SEATS) }, 13: { 'ludo-seats': Number(process.env.SEATS) } } : {};
 const any = (list) => list[Math.floor(Math.random() * list.length)];
+// Both wait (null: the next timer runs) on the AI's turn, when only keys outside the core's
+// options (a log, a guide) are live, and never press the setting rows. A table without a 힌트
+// leaves the hint stand-in tapping at random.
+const live = (list, t) => (t.ui.turn !== 0 ? [] : list.filter((b) => !b.closest('.ww-optrow, .card-opts')));
 const players = {
-  random: (list) => any(list.filter((b) => !b.closest('.ww-optrow, .card-opts')) .length ? list.filter((b) => !b.closest('.ww-optrow, .card-opts')) : list),
+  random: (list, t) => {
+    const keys = live(list, t);
+    return keys.length ? any(keys) : null;
+  },
   hint: (list, t) => {
-    const live = list.filter((b) => !b.closest('.ww-optrow, .card-opts'));
-    if (!live.length) return any(list);
+    const keys = live(list, t);
+    if (!keys.length) return null;
     for (const el of qa('#surface .ww-hint')) el.classList.remove('ww-hint');
     try { t.ui.hint(); } catch {}
-    const lit = qa('#surface .ww-hint').filter((el) => live.includes(el));
-    // A hint may light a piece and its target: press the one that can be pressed now.
-    return lit.length ? lit[0] : any(live);
+    const lit = qa('#surface .ww-hint').filter((el) => keys.includes(el));
+    // A hint may light a piece and its target: press the target once the piece is picked up.
+    return lit.find((el) => !el.classList.contains('selected')) || lit[0] || any(keys);
   },
 };
 const quietErr = console.error;
@@ -65,7 +74,7 @@ for (const id of ids) {
       const tally = { win: 0, loss: 0, draw: 0, end: 0, fail: 0 };
       for (let k = 0; k < N; k++) {
         try {
-          const t = await table(id, { level });
+          const t = await table(id, { level, opts: seatOpts[id] || {} });
           console.error = () => {};
           t.play(players[who], 30000);
           console.error = quietErr;

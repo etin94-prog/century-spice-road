@@ -12,6 +12,7 @@ import {
 } from "./salon-core.mjs";
 const dice = (n) => seq(n).map(() => 1 + Math.floor(randomUnit() * 6));
 const seats = (s, f) => seq(s.n).map(f);
+const bustCount = new Map();
 function stop(s) {
   if (!s.tracks) {
     s.tracks = seats(s, () => Array(13).fill(0));
@@ -72,11 +73,22 @@ function stop(s) {
   // Bank when the climb at risk outweighs what one more roll is likely to add: the chance of a
   // failed roll is counted over all 1,296 throws for the runners now on the mountain.
   function stopWeight() {
-    let bust = 0;
-    for (let n = 0; n < 1296; n++)
-      if (!options([n % 6, Math.floor(n / 6) % 6, Math.floor(n / 36) % 6, Math.floor(n / 216)].map((x) => x + 1)).size)
-        bust++;
-    const risk = bust / 1296,
+    // A throw fails exactly when no pair lands on a usable peak, so the count depends on that set alone.
+    const usable = seq(11, 2).filter(
+        (x) =>
+          s.closed[x] == null &&
+          (s.temp[x] != null || Object.keys(s.temp).length < 3) &&
+          (s.temp[x] ?? a[x]) < height(x),
+      ),
+      key = usable.join();
+    if (!bustCount.has(key)) {
+      let bust = 0;
+      for (let n = 0; n < 1296; n++)
+        if (!options([n % 6, Math.floor(n / 6) % 6, Math.floor(n / 36) % 6, Math.floor(n / 216)].map((x) => x + 1)).size)
+          bust++;
+      bustCount.set(key, bust);
+    }
+    const risk = bustCount.get(key) / 1296,
       held = sum(Object.keys(s.temp).map((k) => (s.temp[k] - a[k]) / height(+k)));
     return Math.max(-3, Math.min(7, 2 + (risk * held - (1 - risk) * 0.17) * 30));
   }

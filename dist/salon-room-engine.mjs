@@ -1,4 +1,4 @@
-import { state, withBoardRandom, ai, pawn } from "./salon-core.mjs";
+import { state, withBoardRandom, pawn } from "./salon-core.mjs";
 import { tiles } from "./salon-tiles.mjs";
 import { cards } from "./salon-cards.mjs";
 import { market } from "./salon-market.mjs";
@@ -87,7 +87,7 @@ function lookAhead(s, ms, maxDepth) {
     const list = ordered(b);
     if (!list.length) return 0;
     if (depth <= 0) return (b.p === me ? 1 : -1) * list[0].w;
-    if (++nodes % 64 === 0 && Date.now() > deadline) throw 0;
+    if (++nodes % 16 === 0 && Date.now() > deadline) throw 0;
     const mine = b.p === me;
     let best = mine ? -Infinity : Infinity;
     for (const { i } of list.slice(0, 14)) {
@@ -166,6 +166,24 @@ export const setPace = {
   Hard: [8, 14],
   Hell: [4, 7],
 };
+// Easy plays like Medium but now and then makes any legal move; fewer where one slip ruins a game.
+const easySlip = { lost: 0.1, lama: 0.15 };
+// Tables whose move weights run on a wider scale need wider noise for Medium and Hard to differ.
+const noiseScale = { lost: 3 };
+// Where Hard's search alone would crush Medium, Hard searches only this share of its moves.
+const hardSearch = {
+  azul: 0.5, six: 0.5, quarto: 0.5, quixo: 0.75, gobble: 0.7, worms: 0.5,
+  "postal-loop": 0.5, "glacier-link": 0.5, "herb-consortium": 0.6, "clockwork-bazaar": 0.6,
+  "cloud-kitchen": 0.6, "paper-embassy": 0.5, "tea-train": 0.5, "wind-pearl": 0.5,
+  "museum-auction": 0.5, society: 0.5, sale: 0.5, coloretto: 0.75, thanks: 0.6,
+};
+// Where search is worth far more than the weights (abstract duels, 6 nimmt!, trading, bidding),
+// Medium also searches part of its moves so the gap to Hard and Hell is split into steps.
+const mediumSearch = {
+  santorini: 0.3, quixo: 0.15, gobble: 0.25, six: 0.2, society: 0.2,
+  "herb-consortium": 0.2, "clockwork-bazaar": 0.2, "cloud-kitchen": 0.2, "signal-court": 0.6,
+  "museum-auction": 0.3,
+};
 export function selectAction(g) {
   const s = g.board;
   if (s.duel) {
@@ -178,19 +196,23 @@ export function selectAction(g) {
     level = g.players[s.p].level;
   if (s.id === "go") return { kind: "move", i: goAI(s, level) };
   let m;
-  if (level === "Easy") m = moves[Math.floor(Math.random() * moves.length)];
-  else if (["Hard", "Hell"].includes(level) && s.id === "azul")
+  // Hard searches like Hell on a smaller budget, Easy and Medium only on the tables listed above;
+  // moves not searched are picked by weight.
+  const search =
+    Math.random() < ({ Hard: hardSearch[s.id] ?? 1, Hell: 1 }[level] ?? mediumSearch[s.id] ?? 0);
+  if (level === "Easy" && Math.random() < (easySlip[s.id] ?? 0.3))
+    m = moves[Math.floor(Math.random() * moves.length)];
+  else if (search && s.id === "azul")
     m = moves[playRound(s, level === "Hell" ? 30 : 8)];
-  else if (["Hard", "Hell"].includes(level) && sampled.includes(s.id))
+  else if (search && sampled.includes(s.id))
     m = moves[sample(engines[s.id], s, level === "Hell" ? 320 : 40)];
-  else if (
-    ["Hard", "Hell"].includes(level) &&
-    ["santorini", "quarto", "gobble", "quixo"].includes(s.id)
-  ) {
-    m = moves[lookAhead(s, level === "Hell" ? 900 : 220, level === "Hell" ? 8 : 3)];
-  } else if (level === "Medium") m = ai(moves);
-  else {
-    const jitter = level === "Hard" ? 0.25 : 0.015;
+  else if (search && ["santorini", "quarto", "gobble", "quixo"].includes(s.id)) {
+    // Santorini's Hard reads deeper: at four plies Hell still wins nearly every game.
+    const depth = { Hard: s.id === "santorini" ? 6 : 4, Hell: 8 }[level] ?? 2;
+    m = moves[lookAhead(s, level === "Hell" ? 900 : 220, depth)];
+  } else {
+    const jitter =
+      ({ Easy: 0.85, Medium: 0.85, Hard: 0.25 }[level] ?? 0.015) * (noiseScale[s.id] ?? 1);
     m = moves
       .map((m) => ({ m, value: m.weight + Math.random() * jitter }))
       .sort((a, b) => b.value - a.value)[0].m;

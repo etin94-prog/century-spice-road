@@ -551,11 +551,17 @@ register(
     }
     let cur = null;
     ui.choose(() => {
-      if (cur?.answer) return takes(1) ? cur.answer.take : cur.answer.drop;
-      if (cur?.double) return wantsDouble(1) ? cur.double : cur.roll;
-      if (!dice.length || !cur?.moves.length || ui.level === 'easy') return null;
-      const p = 1,
-        allowed = cur.moves;
+      // The seat to move: the AI's (1) at the table.
+      const p = ui.turn;
+      if (cur?.answer) return takes(p) ? cur.answer.take : cur.answer.drop;
+      if (cur?.double) return wantsDouble(p) ? cur.double : cur.roll;
+      if (!dice.length || !cur?.moves.length) return null;
+      const allowed = cur.moves;
+      // 쉬움 judges a position as 보통 does, but moves one checker in four anywhere it may go.
+      if (ui.level === 'easy' && Math.random() < 0.25) {
+        const any = allowed[random(allowed.length)];
+        return () => cur.play(any);
+      }
       let best = null,
         top = -Infinity;
       for (const path of sequences(points, bar, p, dice)) {

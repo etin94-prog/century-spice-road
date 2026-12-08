@@ -378,10 +378,12 @@ function searchShogi(w, cells, hands, p, roots, { depth = 3, ms = 200, noise = 0
   return pack(best, score, reached);
 }
 // Mini shogi is small enough to look deeper in the same time. The two top levels think for up
-// to 0.7 s and 1.3 s (the search runs on the page's own thread, so it stays under 1.5 s).
+// to 0.7 s and 1 s (the search runs on the page's own thread). lapse: the share of moves a level
+// plays with a quick, noisy glance instead of its own search, so each step up is a climb, not a
+// wall (one more ply of exact search wins nearly every game).
 const levels = {
-  9: { easy: { depth: 1, ms: 150, noise: 320 }, normal: { depth: 3, ms: 200 }, hard: { depth: 8, ms: 700 }, hell: { depth: 16, ms: 1300 } },
-  5: { easy: { depth: 1, ms: 120, noise: 320 }, normal: { depth: 4, ms: 200 }, hard: { depth: 10, ms: 600 }, hell: { depth: 20, ms: 1200 } },
+  9: { glance: { depth: 2, ms: 120, noise: 60 }, easy: { depth: 2, ms: 150, lapse: 0.5 }, normal: { depth: 4, ms: 300, lapse: 0.45 }, hard: { depth: 8, ms: 700, lapse: 0.35 }, hell: { depth: 16, ms: 1000 } },
+  5: { glance: { depth: 1, ms: 120, noise: 80 }, easy: { depth: 2, ms: 120, lapse: 0.5 }, normal: { depth: 4, ms: 200, lapse: 0.35 }, hard: { depth: 8, ms: 500, lapse: 0.25 }, hell: { depth: 20, ms: 1000 } },
 };
 // A short stand-in for a position in the move log (two 32-bit string hashes).
 function shortKey(text) {
@@ -540,15 +542,19 @@ for (const [id, w] of [
           }
         return moves;
       }
-      const think = (p, moves, level) => searchShogi(w, board, hands, p, moves, levels[w][level] || levels[w].normal);
+      // clean: the hint's look, which never lapses.
+      const think = (p, moves, level, clean = false) => {
+        const l = levels[w][level] || levels[w].normal;
+        return searchShogi(w, board, hands, p, moves, !clean && l.lapse && Math.random() < l.lapse ? levels[w].glance : l);
+      };
       ui.ai((level) => {
-        const found = think(1, generate(board, hands, 1), level);
+        const found = think(ui.turn, generate(board, hands, ui.turn), level);
         if (found && typeof window !== 'undefined') window.wwShogiLast = { ...found, move: undefined };
         return found ? () => play(found.move) : null;
       });
       ui.hint(() => {
         if (promos) return { el: ui.board.querySelector('.shogi-promo .primary'), message: '승격하면 대개 더 강해져요' };
-        const found = think(0, generate(board, hands, 0), 'normal');
+        const found = think(0, generate(board, hands, 0), 'normal', true);
         if (!found) return null;
         const m = found.move,
           drop = typeof m.from !== 'number',

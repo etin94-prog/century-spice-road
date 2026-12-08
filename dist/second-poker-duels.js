@@ -1,4 +1,4 @@
-import {action, range, shuffle as mixed} from './second-catalog.js?v=multi-1';
+import {action, range, shuffle as mixed} from './second-catalog.js?v=ladder-1';
 import {puzzleRandom} from './second-challenge.js?v=replay-1';
 
 const rank = card => card % 13 + 2;
@@ -63,7 +63,7 @@ export function dealDuel(s){
  if(s.id===5){
   const deck=shuffle(range(52));
   s.memory={board:deck.slice(0,16),common:deck.slice(16,19),deadline:Date.now()+20000,picks:[],ai:[]};
-  const m=s.memory, recall=shuffle(range(16)).slice(0,({Easy:5,Medium:10,Hard:13,Hell:16}[s.level]??10));
+  const m=s.memory, recall=shuffle(range(16)).slice(0,({Easy:5,Medium:7,Hard:9,Hell:11}[s.level]??7));
   let best=-1;
   for(const [i,a] of recall.entries())for(const b of recall.slice(i+1)){
    const {score}=pokerValue([...m.common,m.board[a],m.board[b]]);

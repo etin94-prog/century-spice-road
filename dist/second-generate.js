@@ -1,7 +1,7 @@
 // Seeded puzzle instances. Every generator takes rand() so a daily seed
 // always rebuilds the same puzzle; grids are kept only when a solver finds
 // exactly one answer.
-import {range,shuffle,pick} from './second-catalog.js?v=multi-1';
+import {range,shuffle,pick} from './second-catalog.js?v=ladder-1';
 const seen=a=>{let top=0,n=0;for(const v of a)if(v>top){top=v;n++;}return n;};
 const runs=a=>{const out=[];let k=0;for(const v of a){if(v)k++;else if(k){out.push(k);k=0;}}if(k)out.push(k);return out;};
 // Completions of a partial Latin square (0 = empty), counted up to limit.

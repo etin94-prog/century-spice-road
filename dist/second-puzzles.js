@@ -1,7 +1,7 @@
 import {puzzleRandom} from './second-challenge.js?v=replay-1';
-import {shuffle as shuffled, pick as picked} from './second-catalog.js?v=multi-1';
-import {range,around,action} from './second-catalog.js?v=multi-1';
-import {latinRandom,carve,boxRule,towerRule,towerClues,cageRule,cageSums,dominoCages,picture,magic,hanoi,hanoiPar,jugs,tourStarts} from './second-generate.js?v=multi-1';
+import {shuffle as shuffled, pick as picked} from './second-catalog.js?v=ladder-1';
+import {range,around,action} from './second-catalog.js?v=ladder-1';
+import {latinRandom,carve,boxRule,towerRule,towerClues,cageRule,cageSums,dominoCages,picture,magic,hanoi,hanoiPar,jugs,tourStarts} from './second-generate.js?v=ladder-1';
 // Free play scales with the chosen level; a daily seed always builds the standard size.
 const tier=s=>s.rng!==undefined?1:({Easy:0,Medium:1,Hard:2,Hell:3}[s.level]??1);
 const legacyCage=range(16).map(i=>i>>1);

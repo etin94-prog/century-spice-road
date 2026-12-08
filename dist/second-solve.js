@@ -2,7 +2,7 @@
 // Each game is reduced to a compact state; value() is a memoised negamax that
 // returns +1 win, 0 draw, -1 loss for the player to move. kids(state) lists
 // [engine move key, child state, immediate result for the mover (optional)].
-import {range,around} from './second-catalog.js?v=multi-1';
+import {range,around} from './second-catalog.js?v=ladder-1';
 const P25=2**25,now=()=>globalThis.performance?performance.now():Date.now();
 const near=range(25).map(i=>around(i,5).reduce((m,j)=>m|1<<j,0));
 const cut=range(25).map(i=>range(25).reduce((m,j)=>j%5>=i%5&&(j/5|0)>=(i/5|0)?m|1<<j:m,0));

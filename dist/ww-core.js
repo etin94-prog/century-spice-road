@@ -24,8 +24,8 @@
    Hint (힌트 key in the dock)
      ui.hint(fn) registers; fn() -> Element | Element[] | selector | { el, message } | null.
        The elements get .ww-hint and a short glow; message (or a default) shows in #status.
-     ui.hint() shows the hint now. While fn runs on 어려움 or 지옥, ui.level reads 'normal': the
-       advice is a medium player's, so following every hint does not match the AI it plays.
+     ui.hint() shows the hint now. While fn runs, ui.level reads 'normal' on every difficulty: the
+       advice is a medium player's, so it beats 쉬움 but does not match the AI on 어려움 or 지옥.
    Resume after reload
      ui.save(fn) registers fn() -> JSON-safe state; it is written after each paint on the
        player's turn once a move was made (ui.save() writes now). Cleared by finish and new games.
@@ -926,7 +926,7 @@ export function runTable(def, signal) {
       ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
     },
     get level() {
-      return hinting && (level === 'hard' || level === 'hell') ? 'normal' : level;
+      return hinting ? 'normal' : level;
     },
     // True when the second seat is a person at this device (같은 기기 2인).
     get duo() {

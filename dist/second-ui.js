@@ -1,13 +1,13 @@
 import { secondArt } from './second-component-art.js?v=art-1';
 import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js?v=replay-1';
-import {groups,multiRule} from './second-catalog.js?v=multi-1';
-import {solved} from './second-solve.js?v=multi-1';
+import {groups,multiRule} from './second-catalog.js?v=ladder-1';
+import {solved} from './second-solve.js?v=ladder-1';
 import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=replay-1';
-import {rounds} from './second-cards.js?v=multi-1';
-import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=multi-1';
-import {decorate} from './second-materials.js?v=multi-1';
+import {rounds} from './second-cards.js?v=ladder-1';
+import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=ladder-1';
+import {decorate} from './second-materials.js?v=ladder-1';
 import {touch,commitBuzz} from './second-touch.js?v=art-1';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=multi-1';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=ladder-1';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 const requestedDay=new URLSearchParams(location.search).get('day');

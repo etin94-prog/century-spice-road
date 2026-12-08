@@ -1,10 +1,10 @@
-import {duelInstruction} from './second-poker-duels.js?v=multi-1';
-import {wallInfluence} from './second-strategy.js?v=multi-1';
-import {solved,perfect} from './second-solve.js?v=multi-1';
-import {catalog,range,pick} from './second-catalog.js?v=multi-1';
-import {boardMoves,playBoard,setupBoard,wallStyle,setupCount,squarePiece} from './second-board.js?v=multi-1';
-import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=multi-1';
-import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=multi-1';
+import {duelInstruction} from './second-poker-duels.js?v=ladder-1';
+import {wallInfluence,amazonTerritory,orderValue} from './second-strategy.js?v=ladder-1';
+import {solved,perfect} from './second-solve.js?v=ladder-1';
+import {catalog,range,pick} from './second-catalog.js?v=ladder-1';
+import {boardMoves,playBoard,setupBoard,wallStyle,setupCount,squarePiece} from './second-board.js?v=ladder-1';
+import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=ladder-1';
+import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=ladder-1';
 export {catalog,cardScene,puzzleHint};
 export const isCard=id=>id>=3&&id<=14;
 export function newGame(id,seed,level="Medium",options={}){if(!catalog[id-1])throw Error('Unknown game');const s={id,level,turn:0,score:[0,0],end:'',note:''};if(id<=2&&options.players>2)s.players=Math.min(4,options.players);if(seed!==undefined&&(id>=33||isCard(id)))s.rng=seed; (isCard(id)?setupCards:id>=33?setupPuzzle:setupBoard)(s);return s;}
@@ -44,28 +44,39 @@ function wallComputer(s,options,level){
  }
  return choice;
 }
-export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);if(level==="Easy"&&Math.random()<.7)return pick(options);if(options.length===1)return options[0];
- // Solved games: the top two levels play the proven move whenever the search finishes.
- if((level==="Hard"||level==="Hell")&&solved(s.id)){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
+// Tables 15-32, measured with qa/second-ladder.mjs: a share of random moves, how often a solved table
+// plays the proven move (Hell always, and it sets traps when lost), how many candidates are weighed
+// and how many of the strongest replies are checked (SOS takes a smaller random share: a random letter
+// there usually hands over a line); look is the share of moves on tables 26 and 32 chosen by
+// scoring the whole board (2: every move, also assuming the best reply on 26).
+export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:0}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
+export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const cfg=TABLE_LEVELS[level]||TABLE_LEVELS.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
+ if(solved(s.id)&&Math.random()<cfg.proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
  const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
- const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>b.m.rank-a.m.rank||b.noise-a.noise).slice(0,level==="Hell"?28:level==="Hard"?18:s.id===32?5:12);
+ // The two open boards are scored as a whole: Amazons by the territory a move leaves (arrow included),
+ // order and chaos by the open windows.
+ const after=m=>{const b=s.b.slice(),[a,z,k]=m.key.split('/');if(s.id===26)b[Number(a.slice(1))]=z;else{b[Number(a.slice(1))]='';b[Number(z.slice(1))]=s.turn?'◆':'●';b[Number(k.slice(1))]='▧';}return b;};
+ const look=cfg.look?.[s.id]||0,judged=Math.random()<look,bonus=new Map(),rank=m=>{if(!judged)return m.rank;if(!bonus.has(m.key))bonus.set(m.key,s.id===32?amazonTerritory(s.n,after(m),s.turn)*.5:orderValue(after(m),s.n,s.turn,look>1)*.3);return m.rank+bonus.get(m.key);};
+ const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>rank(b.m)-rank(a.m)||b.noise-a.noise).slice(0,s.id===32&&!cfg.replies?5:cfg.width);
  const utility=(state,player)=>state.end==='무승부'?0:(state.end==='승리')===(player===0)?100:-100;
+ // In SOS every level at least looks at the best line it would hand over.
+ const watch=cfg.replies||(s.id===29?1:0);
  let best=-Infinity,choice=candidates[0].m;
  for(const {m,noise} of candidates){
- const next=structuredClone(s);move(next,m);let value=m.rank+noise*.12;
+ const next=structuredClone(s);move(next,m);let value=rank(m)+noise*.12;
  if(next.end)value+=utility(next,s.turn);
- else if(s.id<=2){value+=(next.score[s.turn]-next.score[1-s.turn])*2+wallInfluence(next,s.turn)*.4;}
  else if(s.id>=18&&s.id!==32){
  const replies=legal(next);value+=Math.min(20,replies.length)*(next.turn===s.turn?.08:-.08);
- if(next.turn!==s.turn){for(const r of replies.slice().sort((a,b)=>b.rank-a.rank).slice(0,8)){
+ // (the eight strongest replies; skipped when the reply check below already covers them)
+ if(next.turn!==s.turn&&watch<8){for(const r of replies.slice().sort((a,b)=>b.rank-a.rank).slice(0,8)){
  const after=structuredClone(next);move(after,r);if(after.end&&utility(after,s.turn)<0){value-=60;break;}}}
  }
- if((level==="Hard"||level==="Hell")&&!next.end&&next.turn!==s.turn){
- const replies=legal(next).sort((a,b)=>b.rank-a.rank).slice(0,level==="Hell"?8:3);
- let threat=0;for(const reply of replies){const after=structuredClone(next);move(after,reply);
- let danger=after.end?-utility(after,s.turn):s.id<=2?-wallInfluence(after,s.turn)*.5:reply.rank*.2;
- if(level==="Hell"&&!after.end&&s.id<=2)danger+=(after.score[1-s.turn]-after.score[s.turn]);
- threat=Math.max(threat,danger)}value-=threat;
+ if(watch&&!next.end&&next.turn!==s.turn){
+ const replies=legal(next).sort((a,b)=>b.rank-a.rank).slice(0,watch);
+ // In SOS a line handed over is a point, and the rival keeps moving: Hell adds up every cell that scores.
+ let threat=0,chain=0;const cells=new Set();for(const reply of replies){const after=structuredClone(next);move(after,reply);
+ threat=Math.max(threat,after.end?-utility(after,s.turn):reply.rank*(s.id===29?1:.2));
+ const cell=reply.key.split('/')[0];if(s.id===29&&level==='Hell'&&reply.rank>0&&!cells.has(cell)){cells.add(cell);chain+=reply.rank;}}value-=Math.max(threat,chain);
  }
  if(value>best){best=value;choice=m;}
  }

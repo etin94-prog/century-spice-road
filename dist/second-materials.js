@@ -1,5 +1,5 @@
 import { secondArt } from './second-component-art.js?v=art-1';
-import { wallSides } from './second-board.js?v=multi-1';
+import { wallSides } from './second-board.js?v=ladder-1';
 // Supplemental views keep all input on the same native buttons as the board.
 const make=(tag,cls,text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
 function miniature(index, className=''){

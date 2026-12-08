@@ -1,5 +1,5 @@
-import {range,pick,shuffle,action,scored} from './second-catalog.js?v=multi-1';
-import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js?v=multi-1';
+import {range,pick,shuffle,action,scored} from './second-catalog.js?v=ladder-1';
+import {dealDuel,duelScene,duelMoves,playDuel} from './second-poker-duels.js?v=ladder-1';
 import {puzzleRandom as rnd} from './second-challenge.js?v=replay-1';
 const accuracy=s=>({Easy:.28,Medium:.75,Hard:.91,Hell:.99}[s.level]??.75);
 const tileColour=n=>n%2?'백':'흑';
@@ -28,7 +28,7 @@ function deal(s){
  if(s.id===7)s.cpuLow=rnd(s)<accuracy(s)?s.cards[1]<5.5:rnd(s)<.5;
  if(s.id===5||s.id===6)dealDuel(s);
  if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
- if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:rnd(s)*(1-accuracy(s))*12+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
+ if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:rnd(s)*Math.max(.03,1-accuracy(s))*12+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
  if(s.id===9){s.leader??=rnd(s)<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1],()=>rnd(s));}}
 }
 export function cardScene(s){
@@ -77,7 +77,9 @@ export function playCards(s,m){
  if(id>=9){
  const cpu=s.hands[1],prize=s.prize;
  const contested=id===11?bingoLines.filter(line=>line.includes(prize-1)):[];const completesLine=contested.some(line=>[0,1].some(seat=>line.filter(i=>s.fields[i]===seat).length===2));
- if(s.cpuBid===undefined){const weight=id===9?(v%2?.6:.45):id===11?(completesLine ? .99 : contested.filter(line=>!line.some(i=>s.fields[i]===0)).length*.16+.18):Math.min(.95,Math.abs(prize+(id===12?s.carry:0))/10);
+ if(s.cpuBid===undefined){// Bid by the prize's size (debts count by size too); Hard half and Hell fully rank it among the prizes still to come.
+ const worth=Math.abs(prize+(id===12?s.carry:0)),later=s.prizes.slice(s.round).map(Math.abs),plain=Math.min(.95,worth/(id===14?5:10)),ranked=later.filter(x=>x<worth).length/Math.max(1,later.length);
+ const weight=id===9?(v%2?.6:.45):id===11?(completesLine ? .99 : contested.filter(line=>!line.some(i=>s.fields[i]===0)).length*.16+.18):plain+(ranked-plain)*({Hard:.5,Hell:1}[s.level]??0);
  const ordered=cpu.slice().sort((a,b)=>a-b);s.cpuBid=rnd(s)>accuracy(s)?pick(cpu,()=>rnd(s)):ordered[Math.min(cpu.length-1,Math.floor(weight*cpu.length))];}
  const ai=s.cpuBid;s.bid=v;s.hands[0]=s.hands[0].filter(x=>x!==v);s.hands[1]=cpu.filter(x=>x!==ai);
  if(id===11){if(ai!==v)s.fields[s.prize-1]=Number(ai>v);s.score=[0,1].map(p=>s.fields.filter(v=>v===p).length+10*bingoLines.filter(line=>line.every(k=>s.fields[k]===p)).length);

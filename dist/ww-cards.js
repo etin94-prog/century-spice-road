@@ -1539,8 +1539,8 @@ register(
     const open = new Set(),
       memory = new Map(),
       points = [0, 0];
-    // The opponent forgets each remembered card with this chance at every turn (easy, normal, hard).
-    const forget = { easy: 0.4, normal: 0.2, hard: 0.05, hell: 0.035 }[ui.level] ?? 0.2;
+    // The opponent forgets each remembered card with this chance at every turn; hell never forgets.
+    const forget = { easy: 0.4, normal: 0.2, hard: 0.08, hell: 0 }[ui.level] ?? 0.2;
     function setup() {
       cards = shuffle(range(size / 2).flatMap((i) => [i, i + 13]));
       open.clear();
