@@ -1,0 +1,713 @@
+import {
+  start,
+  drawLead,
+  mission,
+  play,
+  choices,
+  score,
+  month,
+  ai,
+} from './gostop-engine.mjs'
+import {
+  connect,
+  roomId,
+  settings,
+  session,
+  advance,
+  required,
+  automatic,
+} from './gostop-room.mjs'
+import { unlock, sound, throwSound } from './gostop-sound.mjs'
+const $ = (id) => document.getElementById(id),
+  wait = (t) => new Promise((r) => setTimeout(r, t))
+const id = new URL(location.href).searchParams.get('go'),
+  key = 'gostop.solo.v1'
+let g,
+  me = 0,
+  level = localStorage.gsLevel || 'Medium',
+  volume = +(localStorage.gsVolume ?? 85),
+  selected = null,
+  flag = '',
+  busy = false,
+  room,
+  api,
+  timer,
+  queue = Promise.resolve(),
+  humans = 1
+const fail = (e) => {
+  $('error').textContent = e.message || String(e)
+}
+const face = (c) =>
+  c < 0
+    ? 'art/worldwide/hwatu-classic/57.webp'
+    : c >= 48
+      ? 'art/worldwide/hwatu-classic/' + (c === 50 ? 48 : c) + '.webp'
+      : 'rh-hwatu-korean/' + c + '.webp?v=sheet-1'
+const image = (c, cls = '') =>
+  '<img class="' +
+  cls +
+  '" src="' +
+  face(c) +
+  '" alt="' +
+  (month(c) ? month(c) + '월' : c < 0 ? '뒤집기' : c === 49 ? '삼피' : '쌍피') +
+  '">'
+const btn = (a, t, cls = '') =>
+  '<button class="' + cls + '" data-act="' + a + '">' + t + '</button>'
+const name = (i) =>
+  i === me ? '나' : i >= humans ? 'AI ' + (i + 1) : '친구 ' + (i + 1)
+const signed = (n) => (n > 0 ? '+' : '') + n.toLocaleString()
+function info(html) {
+  $('info').querySelector('article').innerHTML = html
+  $('info').showModal()
+}
+$('help').onclick = () =>
+  info(
+    '<h2>한게임 모드 · 족보</h2><p>2인 신맞고는 손 10장, 바닥 8장, 7점부터 고·스톱입니다. 3인 고스톱은 손 7장, 바닥 6장, 3점부터입니다.</p><p>노란 점은 짝이 있는 패입니다. 짝이 없으면 빈칸을 누르세요. 손패를 원하는 자리로 끌어 놓아도 됩니다. 점수판을 누르면 모은 패가 보입니다.</p><p>광 3·4·5장은 3·4·15점이며 비 포함 삼광은 2점입니다. 열끗과 띠는 5장부터, 피는 10장부터 한 장에 1점씩입니다. 고도리 5점, 홍단·청단·초단 각 3점.</p><p>고마다 1점, 3고부터 매번 2배입니다. 피박·광박·멍따·흔들기·폭탄도 2배입니다. 3인 고박은 다른 사람 몫도 부담합니다. 나가리는 다음 판 2배입니다.</p><p>이 테이블의 자체 미션은 2인전에서 표시한 조건을 달성하고 승리하면 2배입니다. 첫 판에는 높은 월이 선이며 다음 판부터 승자가 선입니다.</p><p>칩은 판 종료 때 정산됩니다. 로그인하면 공용 지갑에 동기화됩니다. 초대방은 서로 신뢰하는 친구와 사용하세요.</p><a target="_blank" rel="noopener" href="https://mgostop.hangame.com/guide/combine/00_guide.html">공식 가이드 보기</a>',
+  )
+$('audio').onclick = () => {
+  info(
+    '<h2>타격음</h2><label>음량 <input type="range" min="0" max="100" value="' +
+      volume +
+      '"></label><p>' +
+      btn('sample', '찰싹 미리 듣기') +
+      '</p>',
+  )
+  $('info').querySelector('input').oninput = (e) => {
+    volume = +e.target.value
+    localStorage.gsVolume = volume
+    unlock(volume)
+  }
+}
+$('menu').onclick = () => {
+  if (id) {
+    info(
+      '<p>이 링크로 다시 입장할 수 있습니다.</p><input readonly id="link">' +
+        btn('copy', '초대 링크 복사') +
+        ' <a href="gostop.html">대전 선택</a>',
+    )
+    $('link').value = location.href
+  } else setup()
+}
+function setup() {
+  clearTimeout(timer)
+  $('table').hidden = true
+  $('lobby').innerHTML =
+    '<div class="fan">' +
+    [0, 20, 28, 36, 44]
+      .map(
+        (c, i) =>
+          '<span style="--a:' +
+          (i - 2) * 9 +
+          'deg;transform:rotate(var(--a))">' +
+          image(c) +
+          '</span>',
+      )
+      .join('') +
+    '</div><div class="eyebrow">한게임 모드</div><h1>고스톱</h1><p>두 명이면 맞고, 세 명이면 고스톱. 먼저 점수를 내고 고와 스톱을 선택하세요.</p><label>인원<select id="count"><option value="2">2인 · 신맞고</option><option value="3">3인 · 고스톱</option></select></label><label>AI 난이도<select id="level"><option value="Easy">초급</option><option value="Medium">중급</option><option value="Hard">고급</option></select></label><label>점당 칩<select id="stake">' +
+    [1, 5, 10, 50].map((x) => '<option>' + x + '</option>').join('') +
+    '</select></label><div class="row">' +
+    btn('solo', 'AI 대전 시작', 'gold') +
+    btn('invite', '친구 초대') +
+    (localStorage[key] ? btn('resume', '이전 판 계속') : '') +
+    '</div><p>게스트는 이 기기에 저장됩니다. 상단 칩을 눌러 로그인하면 잔액이 서버에 저장됩니다.</p>'
+  $('level').value = level
+}
+function solo(again) {
+  if (!Wallet.chips) {
+    Wallet.open()
+    return
+  }
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0],
+    n = again ? g.n : +$('count').value
+  const stake = again ? g.stake : +$('stake').value
+  g = !again
+    ? drawLead(seed, n, stake, [Wallet.chips, ...Array(n - 1).fill(1e9)])
+    : start(
+        seed,
+        n,
+        stake,
+        again ? (g.winner < 0 ? g.lead : g.winner) : seed % n,
+        again && g.winner < 0,
+        [Wallet.chips, ...Array(n - 1).fill(1e9)],
+      )
+  g.roundId = crypto.randomUUID()
+  g.level = level
+  save()
+  show()
+}
+function settle(game, ref) {
+  const k = 'gs.paid.' + ref + '.' + me
+  if (game.phase !== 'end' || localStorage[k]) return
+  localStorage[k] = '1'
+  Wallet.set(Wallet.chips + game.players[me].delta)
+  Wallet.sync()
+}
+function save() {
+  localStorage[key] = JSON.stringify(g)
+  settle(g, g.roundId)
+}
+function seat(p, i) {
+  const s = score(p)
+  return btn(
+    'seat' + i,
+    (g.lead === i ? '先 ' : '') +
+      name(i) +
+      ' · ' +
+      p.hand.length +
+      '장　<b>' +
+      s.points +
+      '점 ' +
+      (p.go ? p.go + '고' : '') +
+      (p.shake ? ' ×' + 2 ** p.shake : '') +
+      (p.bust ? ' ' + p.bust + '뻑' : '') +
+      '</b><br>광 ' +
+      s.b +
+      '　열 ' +
+      s.a +
+      '　띠 ' +
+      s.r +
+      '　피 ' +
+      s.pi +
+      ' ' +
+      s.labels.join(' ') +
+      ' <span class="strip">' +
+      p.won
+        .slice(-6)
+        .map((c) => image(c))
+        .join('') +
+      '</span>',
+    'seat ' + (g.turn === i ? 'active' : ''),
+  )
+}
+const labels = {
+  go: '고',
+  stop: '스톱',
+  animal: '열끗으로',
+  pi: '쌍피로',
+  win: '총통 승리',
+  hold: '들고 치기',
+}
+function show() {
+  clearTimeout(timer)
+  $('lobby').innerHTML = ''
+  $('table').hidden = false
+  const p = g.players[me],
+    mine = g.turn === me,
+    opts = mine ? choices(g) : [],
+    end = g.phase === 'end'
+  if (g.phase === 'lead') {
+    $('rivals').innerHTML = ''
+    $('mine').innerHTML = ''
+    $('hand').innerHTML = ''
+    $('deck').hidden = true
+    $('meta').textContent = '선 고르기 · 가장 높은 월이 먼저 냅니다'
+    $('field').innerHTML = g.draw
+      .map((c, i) =>
+        g.picks.includes(i)
+          ? '<div class="tile">' +
+            image(c) +
+            '<span class="badge">' +
+            name(g.picks.indexOf(i)) +
+            ' ' +
+            month(c) +
+            '월</span></div>'
+          : btn('draw' + i, '花', 'tile back'),
+      )
+      .join('')
+    $('notice').textContent = mine
+      ? '뒤집을 패를 고르세요'
+      : name(g.turn) + ' 선택 중'
+    $('actions').innerHTML = ''
+    if (!id && !mine) timer = setTimeout(() => submit(ai(g, level)), 650)
+    return
+  }
+  $('deck').hidden = false
+  $('rivals').innerHTML = g.players
+    .map((q, i) => (i === me ? '' : seat(q, i)))
+    .join('')
+  $('mine').innerHTML = seat(p, me)
+  $('meta').textContent =
+    '한게임 모드 · ' +
+    g.n +
+    '인　점당 ' +
+    g.stake +
+    '칩' +
+    (g.carry ? '　나가리 ×2' : '') +
+    (mission(g)
+      ? '　미션 ' +
+        mission(g).label +
+        ' ×2 ' +
+        (mission(g).met(score(p)) ? '✓' : '')
+      : '')
+  $('deck').innerHTML =
+    (g.phase === 'pick' ? image(g.flip, 'mini') : '더미') + ' ' + g.deck.length
+  const moves = opts.filter((a) => a.split(':')[0] === String(selected))
+  const last = Math.max(15, g.board.findLastIndex((v) => v.length) + 1)
+  $('field').innerHTML = g.board
+    .slice(0, last + 1)
+    .map((v, i) => {
+      const target =
+        g.phase === 'pick'
+          ? opts.includes(String(i))
+          : moves.some((a) => +a.split(':')[1] === i)
+      return (
+        '<button data-act="slot' +
+        i +
+        '" aria-label="' +
+        (v.length ? month(v[0]) + '월' : '빈자리') +
+        ' ' +
+        (i + 1) +
+        '" class="tile ' +
+        (target ? 'target ' : '') +
+        (v.length ? '' : 'empty') +
+        '" ' +
+        (target ? '' : 'disabled') +
+        '>' +
+        v
+          .map(
+            (c, j) =>
+              '<span style="position:absolute;inset:0;transform:translateX(' +
+              j * 6 +
+              '%)">' +
+              image(c) +
+              '</span>',
+          )
+          .join('') +
+        (v.length > 1 ? '<span class="badge">' + v.length + '장</span>' : '') +
+        '</button>'
+      )
+    })
+    .join('')
+  $('hand').innerHTML = [...p.hand]
+    .sort((a, b) => month(a) - month(b))
+    .map((c) =>
+      btn(
+        'card' + c,
+        image(c) +
+          '<span class="badge">' +
+          (month(c) || (c < 0 ? '뒤집기' : '보너스')) +
+          '</span>',
+        'tile ' +
+          (selected === c ? 'selected ' : '') +
+          (month(c) && g.board.some((v) => month(v[0]) === month(c))
+            ? 'match'
+            : ''),
+      ),
+    )
+    .join('')
+  let hint = mine
+    ? {
+        play: selected == null ? '낼 패를 고르세요' : '빛나는 자리를 누르세요',
+        pick: '뒤집은 패와 맞출 바닥패를 고르세요',
+        cup: '국진을 어디에 넣을까요?',
+        four: '총통입니다',
+        go: '점수가 났습니다. 계속할까요?',
+      }[g.phase]
+    : name(g.turn) + ' 차례'
+  let actions =
+    mine && ['go', 'four', 'cup'].includes(g.phase)
+      ? opts.map((a) => btn(a, labels[a])).join('')
+      : ''
+  if (moves.some((a) => a.endsWith('shake')))
+    actions += btn('shake', flag ? '흔들기 취소' : '흔들기 ×2')
+  const bomb = moves.find((a) => a.endsWith('bomb'))
+  if (bomb) actions += btn(bomb, '한꺼번에 내기 · 폭탄')
+  if (end) {
+    hint =
+      (g.winner < 0 ? '무승부' : name(g.winner) + ' 승리') +
+      '　' +
+      g.players
+        .map((q, i) => name(i) + ' ' + signed(q.delta) + '칩')
+        .join(' / ')
+    actions = id && room.ready[me] ? '다음 판 대기 중' : btn('next', '다음 판')
+  }
+  if (id && !end && mine && room.k % room.n !== me) hint = '차례 동기화 중…'
+  $('notice').textContent = [...g.log, hint].join(' · ')
+  $('actions').innerHTML = actions
+  if (!id && !mine && !end && !busy)
+    timer = setTimeout(() => submit(ai(g, level)), 620)
+}
+
+const find = (a) => document.querySelector('[data-act="' + a + '"]')
+async function animate(next) {
+  const flying = []
+  for (const e of next.events) {
+    if (e.take) {
+      const dest = find('seat' + e.seat).getBoundingClientRect()
+      for (const el of [
+        ...document.querySelectorAll('#field img'),
+        ...flying,
+      ]) {
+        if (!e.take.some((c) => el.src.endsWith(face(c)))) continue
+        const r = el.getBoundingClientRect()
+        el.animate(
+          [
+            { transform: 'none' },
+            {
+              transform:
+                'translate(' +
+                (dest.x + dest.width / 2 - r.x) +
+                'px,' +
+                (dest.y - r.y) +
+                'px) scale(.24)',
+              opacity: 0.1,
+            },
+          ],
+          { duration: 190, fill: 'forwards' },
+        )
+      }
+      sound('sweep')
+      await wait(194)
+      continue
+    }
+    const target = find('slot' + e.i)
+    if (!target) continue
+    const source =
+      e.from === 'deck'
+        ? $('deck')
+        : e.seat === me
+          ? find('card' + e.c)
+          : find('seat' + e.seat)
+    const a = source.getBoundingClientRect(),
+      b = target.getBoundingClientRect(),
+      pan = Math.max(-1, Math.min(1, (b.x / innerWidth) * 2 - 1))
+    const el = new Image()
+    el.className = 'fly'
+    el.src = face(e.c)
+    Object.assign(el.style, {
+      left: b.x + 'px',
+      top: b.y + 'px',
+      width: b.width + 'px',
+      height: b.height + 'px',
+    })
+    document.body.append(el)
+    flying.push(el)
+    if (source.matches('.tile')) source.style.visibility = 'hidden'
+
+    const dx = a.x + a.width / 2 - b.x - b.width / 2,
+      dy = a.y - b.y
+    throwSound(
+      e.from === 'deck' && next.log.includes('쪽')
+        ? 'kiss'
+        : e.from === 'deck' && next.log.includes('따닥')
+          ? 'doubleTap'
+          : e.sound,
+      pan,
+    )
+    el.animate(
+      [
+        {
+          transform:
+            'translate(' + dx + 'px,' + dy + 'px) rotate(-22deg) scale(.82)',
+        },
+        {
+          offset: 0.4,
+          transform:
+            'translate(' +
+            dx * 0.66 +
+            'px,' +
+            (dy * 0.66 - 24) +
+            'px) rotate(12deg) scale(1.15)',
+        },
+        { offset: 0.8, transform: 'scale(1)' },
+        { offset: 0.88, transform: 'scale(.95)' },
+        { transform: 'none' },
+      ],
+      186,
+    )
+    await wait(150)
+    target.animate([{ filter: 'brightness(1.65)' }, { filter: 'none' }], 135)
+    if (volume && e.sound !== 'miss') navigator.vibrate?.(12)
+    await wait(100)
+  }
+  flying.forEach((el) => el.remove())
+  if (g.phase === 'lead' || next.phase === 'pick') sound('flip')
+  if (next.log.includes('보너스')) sound('coin')
+  if (next.lastGo !== g.lastGo && next.lastGo >= 0) sound('go')
+  if (next.phase === 'end') sound(next.winner === me ? 'win' : 'lose')
+  else if (next.log.some((x) => /쪽|따닥|판쓸이/.test(x))) sound('combo')
+}
+function reset() {
+  selected = null
+  flag = ''
+}
+async function submit(a) {
+  if (busy) return
+  if (id) {
+    if (required(room) !== 'play' || room.k % room.n !== me) return
+    return api.send(room.k, a).catch(fail)
+  }
+  busy = true
+  try {
+    const next = play(g, a)
+    await animate(next)
+    g = next
+    save()
+    reset()
+  } catch (e) {
+    fail(e)
+  } finally {
+    busy = false
+    show()
+  }
+}
+function receive(data, uid, service) {
+  queue = queue
+    .then(async () => {
+      api = service
+      me = [data.host, data.seats?.[1], data.seats?.[2]].indexOf(uid)
+      humans = 1 + Object.keys(data.seats || {}).length
+      const { n, stake } = settings(id)
+      if (!data.config) {
+        $('lobby').innerHTML =
+          '<h2>친구 대전 · ' +
+          n +
+          '인</h2><p>입장 ' +
+          humans +
+          ' / ' +
+          n +
+          '명　점당 ' +
+          stake +
+          '칩</p><input readonly id="link"><p>' +
+          btn('copy', '초대 링크 복사') +
+          btn('share', '공유') +
+          '</p>' +
+          (!me && humans >= 2
+            ? btn(
+                'begin',
+                humans < n ? '빈자리 AI로 시작' : '대전 시작',
+                'gold',
+              )
+            : '친구와 방장을 기다립니다.')
+        $('link').value = location.href
+        return
+      }
+      const first = !room
+      room ??= session(id, data.seed, humans)
+      while (data.moves?.['t' + room.k]) {
+        const old = room.game,
+          act = data.moves['t' + room.k].action
+        advance(room, act)
+        if (room.game !== old) {
+          if (!first && old && old.phase !== 'end') {
+            busy = true
+            try {
+              await animate(room.game)
+            } finally {
+              busy = false
+            }
+          }
+          g = room.game
+          reset()
+          settle(g, id + '.' + room.round)
+        }
+      }
+      if (g) show()
+      else
+        $('lobby').innerHTML =
+          '<h2>대전 준비</h2><p>점당 ' +
+          stake +
+          '칩 · 각자 보유 칩 안에서 정산합니다.</p>' +
+          (room.k % n === me
+            ? btn('next', '참가 준비', 'gold')
+            : '다른 참가자가 준비 중입니다.')
+      if ((room.k % n >= humans ? 0 : room.k % n) === me) {
+        const action = automatic(room)
+        if (action != null) {
+          if (action !== 'pass') await wait(480)
+          await api.send(room.k, action)
+        }
+      }
+    })
+    .catch(fail)
+}
+async function click(a) {
+  unlock(volume)
+  if (a === 'sample') {
+    throwSound('pair')
+    return
+  }
+  if (a === 'copy') {
+    try {
+      await navigator.clipboard.writeText(location.href)
+      find(a).textContent = '복사됨'
+    } catch {
+      $('link').select()
+    }
+    return
+  }
+  if (a === 'share') {
+    if (navigator.share)
+      await navigator.share({ title: '고스톱 친구 대전', url: location.href })
+    else await click('copy')
+    return
+  }
+  if (a === 'begin') return api.begin(humans)
+  if (a === 'solo' || a === 'invite') {
+    localStorage.gsLevel = level = $('level').value
+    if (a === 'solo') {
+      reset()
+      solo(false)
+      return
+    }
+    const url = new URL(location.href)
+    url.searchParams.set(
+      'go',
+      roomId(+$('count').value, +$('stake').value, level),
+    )
+    url.searchParams.set('create', '1')
+    location.assign(url)
+    return
+  }
+  if (a === 'resume') {
+    g = JSON.parse(localStorage[key])
+    level = g.level
+    reset()
+    save()
+    show()
+    return
+  }
+  if (a === 'next') {
+    reset()
+    if (!id) return solo(true)
+    if (!Wallet.chips) return Wallet.open()
+    if (room.k % room.n === me && required(room) === 'ready')
+      return api.send(room.k, String(Wallet.chips))
+    $('error').textContent = '다른 참가자가 먼저 준비할 차례입니다.'
+    return
+  }
+  if (a.startsWith('seat')) {
+    const p = g.players[+a.slice(4)],
+      s = score(p)
+    info(
+      '<h2>' +
+        name(+a.slice(4)) +
+        ' · ' +
+        s.points +
+        '점</h2>' +
+        s.labels.join(' ') +
+        s.groups
+          .map(
+            (v, i) =>
+              '<p>' +
+              ['광', '열끗', '띠', '피'][i] +
+              ' ' +
+              (i === 3 ? s.pi : v.length) +
+              '</p>' +
+              v.map((c) => image(c, 'mini')).join(''),
+          )
+          .join(''),
+    )
+    return
+  }
+  if (
+    !g ||
+    g.turn !== me ||
+    busy ||
+    g.phase === 'end' ||
+    (id && room.k % room.n !== me)
+  )
+    return
+  if (a.startsWith('card')) {
+    if (g.phase !== 'play') return
+    const c = +a.slice(4),
+      opts = choices(g).filter((x) => +x.split(':')[0] === c)
+    if (opts.length === 1) return submit(opts[0])
+    selected = selected === c ? null : c
+    flag = ''
+    show()
+    return
+  }
+  if (a === 'shake') {
+    flag = flag ? '' : ':shake'
+    show()
+    return
+  }
+  if (a.startsWith('slot'))
+    a = g.phase === 'pick' ? a.slice(4) : selected + ':' + a.slice(4) + flag
+  if (choices(g).includes(a)) await submit(a)
+}
+// A drag uses the same legal destinations as tapping. Never auto-discard
+// on a failed drop, and suppress the compatibility click after a drag.
+let drag,
+  ignoreUntil = 0
+$('hand').addEventListener('pointerdown', (e) => {
+  const tile = e.target.closest('[data-act]')
+  if (
+    !tile ||
+    !e.isPrimary ||
+    e.button !== 0 ||
+    busy ||
+    g.phase !== 'play' ||
+    g.turn !== me
+  )
+    return
+  const c = +tile.dataset.act.slice(4)
+  if (!month(c)) return
+  tile.setPointerCapture(e.pointerId)
+  drag = { x: e.clientX, y: e.clientY, c, id: e.pointerId, tile }
+})
+$('hand').addEventListener('pointermove', (e) => {
+  if (!drag || drag.id !== e.pointerId) return
+  if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10) {
+    const img = new Image()
+    img.src = face(drag.c)
+    img.className = 'fly'
+    Object.assign(img.style, {
+      width: '54px',
+      height: '86px',
+      opacity: '.89',
+      transform: 'rotate(9deg)',
+    })
+    drag.ghost = img
+    document.body.append(img)
+    for (const a of choices(g))
+      if (a.startsWith(drag.c + ':'))
+        find('slot' + a.split(':')[1])?.classList.add('target')
+  }
+  if (drag.ghost)
+    Object.assign(drag.ghost.style, {
+      left: e.clientX - 27 + 'px',
+      top: e.clientY - 43 + 'px',
+    })
+})
+function drop(e) {
+  if (!drag || e.pointerId !== drag.id) return
+  const { ghost, c } = drag
+  drag = null
+  if (!ghost) return
+  ghost.remove()
+  ignoreUntil = performance.now() + 350
+  const slot = document
+    .elementFromPoint(e.clientX, e.clientY)
+    ?.closest('#field button')
+  const a = c + ':' + slot?.dataset.act.slice(4) + (selected === c ? flag : '')
+  if (
+    e.type === 'pointerup' &&
+    choices(g).includes(a) &&
+    (!id || room.k % room.n === me)
+  )
+    submit(a)
+  else show()
+}
+$('hand').addEventListener('pointerup', drop)
+$('hand').addEventListener('pointercancel', drop)
+$('hand').addEventListener('dragstart', (e) => e.preventDefault())
+document.addEventListener('click', (e) => {
+  if (performance.now() < ignoreUntil) return
+  const a = e.target.closest('[data-act]')?.dataset.act
+  if (a) {
+    $('error').textContent = ''
+    click(a).catch(fail)
+  }
+})
+document.addEventListener('pointerdown', () => unlock(volume))
+for (let i = 0; i < 50; i++) new Image().src = face(i)
+if (id) {
+  const url = new URL(location.href),
+    create = url.searchParams.has('create')
+  url.searchParams.delete('create')
+  history.replaceState(null, '', url)
+  $('lobby').textContent = '초대방 연결 중…'
+  connect(id, create, receive, fail).catch(fail)
+} else setup()

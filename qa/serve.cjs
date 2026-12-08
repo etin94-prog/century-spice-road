@@ -21,7 +21,7 @@ http.createServer((req,res)=>{
     }
   }
   const file=url.pathname.slice(1)||'index.html';
-  if(!/^(?:(?:(?:art\/(?:[\w-]+\/)*|audio\/(?:private-themes\/)?))?[\w-][\w.-]*|vendor\/gnugo\/gnugo\.(?:mjs|wasm)|vendor\/stockfish\/stockfish-19-lite-single\.(?:js|wasm)|battle-scripts\/cept-(?:edition-battle-router|battle-script-(?:saturn|ps1|dc|ps2|saga|2012|revolt|begins))\.js)$/.test(file)){res.writeHead(404).end();return;}
+  if(!/^rh-hwatu-korean[/][0-9]{1,2}[.]webp$/.test(file) && !/^(?:(?:(?:art\/(?:[\w-]+\/)*|audio\/(?:private-themes\/)?))?[\w-][\w.-]*|vendor\/gnugo\/gnugo\.(?:mjs|wasm)|vendor\/stockfish\/stockfish-19-lite-single\.(?:js|wasm)|battle-scripts\/cept-(?:edition-battle-router|battle-script-(?:saturn|ps1|dc|ps2|saga|2012|revolt|begins))\.js)$/.test(file)){res.writeHead(404).end();return;}
   fs.readFile(path.join(root,file),(err,data)=>{
     if(err){res.writeHead(404).end();return;}
     const type=types[file.split('.').at(-1)]||'application/octet-stream';

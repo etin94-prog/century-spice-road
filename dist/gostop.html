@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>고스톱 · 인기 카드 게임</title>
+    <link rel="stylesheet" href="gostop.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="./#popular-cards">‹ 게임 목록</a><strong>고스톱</strong
+        ><button data-wallet-open>🪙 <span data-wallet-chips></span></button
+        ><button id="help">족보</button><button id="audio">소리</button
+        ><button id="menu">대전</button>
+      </header>
+      <section id="lobby"></section>
+      <section id="table" hidden>
+        <div id="rivals"></div>
+        <div class="line">
+          <span id="meta"></span><button id="deck" disabled></button>
+        </div>
+        <div id="field"></div>
+        <div id="notice" role="status"></div>
+        <div id="actions"></div>
+        <div id="mine"></div>
+        <div id="hand"></div>
+      </section>
+      <p id="error" role="alert"></p>
+    </main>
+    <dialog id="info">
+      <article></article>
+      <form method="dialog"><button>닫기</button></form>
+    </dialog>
+    <script src="wallet.js?v=gambonanza-1"></script>
+    <script type="module" src="gostop.mjs"></script>
+  </body>
+</html>
