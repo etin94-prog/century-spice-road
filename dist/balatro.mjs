@@ -2,7 +2,7 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=text-1'
 import * as D from './balatro-data.mjs?v=text-1'
-import * as E from './balatro-engine.mjs?v=hist-1'
+import * as E from './balatro-engine.mjs?v=fx-1'
 import * as S from './balatro-score.mjs?v=text-1'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=bgm-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
@@ -300,7 +300,7 @@ function shop(){
 let packIndex=read('packIndex',-1)
 function pack(){
  const p=s.pack,a=p.choices[packIndex]
- return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택</h2><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
+ return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택</h2><small class="hint packhint">'+({arcana:'하나 골라 바로 사용합니다 · 카드를 바꾸는 타로는 아래 손패에서 대상을 먼저 고르세요',spectral:'하나 골라 바로 사용합니다 · 카드를 바꾸는 카드는 아래 손패에서 대상을 먼저 고르세요',celestial:'하나 골라 바로 사용하면 그 족보의 레벨이 올라 칩과 배수가 커집니다',buffoon:'조커 하나를 골라 조커 칸에 넣습니다',standard:'카드 하나를 골라 덱에 추가합니다'})[p.k]+' · 고르지 않은 카드는 사라집니다</small><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
  (a?'<p>'+label(a)+' · '+desc(a)+'</p>':'<p>카드를 눌러 효과를 확인하세요.</p>')+
  (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?'획득':'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
 }
@@ -589,16 +589,52 @@ function move(list,from,to){
 // A used Tarot, Planet or Spectral flies to what it changes, shows the change
 // there and then disappears: hand levels on the score panel, enhanced cards in
 // hand, money, the Joker or consumable tray, or the hand for rewritten cards.
+// Numbers a card or voucher can change, with where each one lives on screen.
+const statInfo={hands:['라운드당 핸드','','.counts>div:nth-child(1)'],dis:['라운드당 버리기','','.counts>div:nth-child(2)'],size:['손 크기','장','.counts'],jslots:['조커 칸','칸','.trays>.tray:first-child'],islots:['소모품 칸','칸','.trays>.tray:last-child'],stock:['상점 진열','칸','.shop>.strip'],sale:['상점 할인','%','.shop>.strip'],roll:['새로고침 비용','$','[data-a="reroll"]'],interest:['이자 상한','$','.bank'],ante:['앤티','','.counts'],money:['자금','$','.bank'],deck:['덱','장','.pile'],jokers:['보유 조커','장','.trays>.tray:first-child'],items:['보유 소모품','장','.trays>.tray:last-child']}
+function numbers(){
+ const t=k=>s.v.includes(k)+s.v.includes(k+'2'),[hands,dis]=E.perRound(s)
+ return {hands,dis,size:E.size(s),jslots:S.slots(s),islots:E.capacity(s),stock:2+t('stock'),sale:[0,25,50][t('sale')],roll:s.chaos?0:s.roll,interest:[5,10,20][t('interest')],ante:s.ante,money:s.money,deck:s.cards.length,jokers:s.j.length,items:s.items.length}
+}
+const statText=(k,n)=>statInfo[k][1]==='$'?'$'+n:n+statInfo[k][1]
+const cardState=c=>c&&{r:c.r,s:c.s,e:c.e,ed:c.ed,seal:c.seal,t:'card'}
+const part=(text,tail)=>{const [n,e]=String(text).split(' · ');return n+tail+(e?'('+e+')':'')}
+function changes(b){
+ const now=numbers(),lines=[],keys=[]
+ for(const k in now)if(now[k]!==b.st[k]&&!(k==='money'&&b.a.t==='voucher')&&!(k==='items'&&b.fromItems)){keys.push(k);lines.push(statInfo[k][0]+' '+statText(k,b.st[k])+' → '+statText(k,now[k]))}
+ b.chosenCards.forEach(([id,was])=>{
+  const c=cardState(s.cards.find(x=>x.id===id));if(!c||!was||JSON.stringify(c)===JSON.stringify(was))return
+  const what=[c.r!==was.r||c.s!==was.s?label(was)+' → '+label(c):label(c),c.e!==was.e&&c.e&&part(D.enhancements[c.e],' 카드'),c.ed!==was.ed&&c.ed&&part(D.editions[c.ed],''),c.seal!==was.seal&&c.seal&&part(D.seals[c.seal],' 봉인')].filter(Boolean)
+  lines.push(what.join(' · '))
+ })
+ return {lines,keys}
+}
 function snapshot(a,from){
- return {a,from:from?.getBoundingClientRect(),levels:[...s.level],money:s.money,j:s.j.map(x=>x.k+(x.ed||'')).join(),items:s.items.length,cards:s.cards.length,chosen:[...sel]}
+ return {a,from:from?.getBoundingClientRect(),levels:[...s.level],money:s.money,j:s.j.map(x=>x.k+(x.ed||'')).join(),items:s.items.length,cards:s.cards.length,chosen:[...sel],st:numbers(),v:s.v.length,fromItems:s.items.includes(a),chosenCards:sel.map(id=>[id,cardState(s.cards.find(c=>c.id===id))])}
+}
+// A small label beside what changed, so a used card leaves its numbers behind.
+function note(target,lines,color){
+ if(!lines.length)return
+ const el=document.createElement('div'),r=target.getBoundingClientRect()
+ el.className='castnote';el.setAttribute('role','status');el.style.setProperty('--tone',color)
+ el.innerHTML=lines.map(l=>'<span>'+esc(l)+'</span>').join('')
+ document.body.append(el)
+ const w=el.offsetWidth,h=el.offsetHeight,below=r.bottom+h+12<innerHeight
+ el.style.left=Math.max(6,Math.min(innerWidth-w-6,r.x+r.width/2-w/2))+'px'
+ el.style.top=(below?r.bottom+8:Math.max(6,r.top-h-8))+'px'
+ el.animate([{opacity:0,translate:'0 '+(below?-8:8)+'px'},{opacity:1,translate:'0 0',offset:.12},{opacity:1,translate:'0 0',offset:.85},{opacity:0}],{duration:2600/speed(),fill:'forwards'}).finished.finally(()=>el.remove())
 }
 async function cast(b){
- if(!b?.from||!s||home||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ if(!b||!s||home)return
+ const diff=changes(b),voucher=b.a.t==='voucher'
+ const said=voucher?[label(b.a)+' 적용',...(diff.lines.length?diff.lines:[D.vouchers[b.a.k][1]])]:diff.lines
+ if(said.length)toast((voucher?'':label(b.a)+' · ')+said.join(' · '))
+ if(!b.from||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const ups=D.hands.map((h,i)=>[i,b.levels[i],s.level[i]]).filter(([,x,y])=>y!==x)
  const cards=b.chosen.map(id=>$('[data-a="select '+id+'"]')).filter(Boolean)
  const trays=app.querySelectorAll('.tray')
- const target=ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:s.money!==b.money?app.querySelector('.bank'):
-  b.j!==s.j.map(x=>x.k+(x.ed||'')).join()?trays[0]:s.items.length>b.items-1?trays[1]:app.querySelector('.hand')||trays[1]
+ const statTarget=diff.keys.map(k=>app.querySelector(statInfo[k][2])).find(Boolean)
+ const target=voucher?statTarget||app.querySelector('.shop>.strip')||app.querySelector('.shop'):ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:diff.lines.length>diff.keys.length?app.querySelector('[data-a="deckview"]'):s.money!==b.money?app.querySelector('.bank'):
+  b.j!==s.j.map(x=>x.k+(x.ed||'')).join()?trays[0]:s.items.length>b.items-(b.fromItems?1:0)?trays[1]:statTarget||app.querySelector('.hand')||trays[1]
  if(!target)return
  busy=true;app.inert=true
  try{
@@ -609,7 +645,9 @@ async function cast(b){
   const dx=to.x+to.width/2-(r.x+r.width/2),dy=to.y+to.height/2-(r.y+r.height/2)
   await ghost.animate([{scale:'1',rotate:'0deg'},{scale:'1.18',rotate:'-6deg',offset:.22},{translate:dx+'px '+dy+'px',scale:'.55',rotate:'8deg'}],{duration:460/speed(),easing:'cubic-bezier(.5,0,.4,1)',fill:'forwards'}).finished
   sound('magic')
-  burst(target,b.a.t==='planet'?'#64c8ff':b.a.t==='spectral'?'#9cf0d8':'#c89bff',22)
+  const tone=voucher?'#ffd77a':b.a.t==='planet'?'#64c8ff':b.a.t==='spectral'?'#9cf0d8':'#c89bff'
+  burst(target,tone,22)
+  note(cards.length&&!voucher?cards[0].closest('.hand')||target:target,voucher?said.slice(1):diff.lines,tone)
   ghost.animate([{scale:'.55',opacity:1,filter:'brightness(1)'},{scale:'.9',opacity:0,filter:'brightness(2.4)'}],{duration:300/speed(),fill:'forwards'}).finished.finally(()=>ghost.remove())
   if(ups.length){
    const name=$('#handname'),formula=$('#formula')
@@ -621,6 +659,7 @@ async function cast(b){
    target.classList.add('leveling')
    await delay(330/speed())
    formula.innerHTML=bar(...now)
+   note(target,[(all?'모든 족보 레벨 +1':D.hands[i][0]+' Lv.'+x+' → Lv.'+y),'칩 '+was[0]+' → '+now[0]+' · 배수 '+was[1]+' → '+now[1]],tone)
    pulse(target,{dc:now[0]-was[0],dm:now[1]-was[1]})
    sound('mult',4)
    target.animate([{scale:'1.08',filter:'brightness(1.5)'},{scale:'1',filter:'none'}],{duration:420/speed()})
@@ -646,7 +685,7 @@ function action(command,localOnly=false){
  const levels=s&&!home?[...s.level]:null
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
- const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&['tarot','planet','spectral'].includes(s.pack?.choices[packIndex]?.t)?snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')):a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):null):null
+ const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&['tarot','planet','spectral'].includes(s.pack?.choices[packIndex]?.t)?snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')):a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):a==='buy'&&detail?.g==='voucher'&&s.voucher?snapshot({t:'voucher',k:s.voucher},$('[data-a="inspect voucher 0"]')):a==='buy'&&detail?.g==='extraV'&&s.extraV?.[detail.i]?snapshot(s.extraV[detail.i],$('[data-a="inspect extraV '+detail.i+'"]')):null):null
  sound('tap')
  if(a==='localEntry'&&modal.dataset.panel==='checkSave'&&pendingEntry){
   const next=pendingEntry;pendingEntry='';close();return action(next,true)
@@ -755,7 +794,7 @@ function action(command,localOnly=false){
  if(a==='shift')move(s[detail.g],detail.i,detail.i+i)
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
  if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
- const used=casting&&(a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
+ const used=casting&&(a==='buy'?s.v.length>casting.v:a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
  update();render()
  levelUps(levels)
  if(used)cast(casting)

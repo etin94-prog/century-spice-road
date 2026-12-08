@@ -21,6 +21,8 @@ function crimson(s){
  s.off=pick(s,choices.length>1?choices.filter(i=>i!==s.off):choices,'crimson_heart')??-1
 }
 const live=s=>s.j.filter((a,i)=>i!==s.off&&!a.expired)
+// Hands and discards a blind starts with, before boss effects.
+export const perRound=s=>[Math.max(1,(rules(s).hands??4)-amount(s,'troubadour')+(s.deck==='blue')-(s.deck==='black')+tier(s,'hand')-v(s,'down')),Math.max(0,(rules(s).dis??3)+(s.deck==='red'&&!s.challenge)+tier(s,'discard')-v(s,'down2')-(s.stake>=4)+amount(s,'drunk')+3*amount(s,'andy'))]
 export const capacity=s=>2+s.items.filter(a=>a.ed==='negative').length+v(s,'crystal')-(s.deck==='nebula')
 export const size=s=>Math.max(0,(rules(s).size??8)-(s.challenge===7?Math.floor(Math.max(0,s.money)/5):0)+2*(s.deck==='painted')+tier(s,'size')+amount(s,'juggler')+2*amount(s,'troubadour')-amount(s,'andy')-2*amount(s,'stunt')+live(s).reduce((n,j)=>n+(j.k==='bean'?5-j.n:0),0)+s.extra-s.shrink-(s.phase==='play'&&active(s)==='manacle'))
 export const cards=(s,ids)=>ids.map(id=>s.cards.find(c=>c.id===id)).filter(Boolean)
@@ -167,8 +169,7 @@ function do_begin(s){
   }
  }
  if(b==='amber')s.j=[...s.j.filter(j=>j.pinned),...shuffle(s,s.j.filter(j=>!j.pinned),'aajk')]
- s.left=Math.max(1,(rules(s).hands??4)-amount(s,'troubadour')+(s.deck==='blue')-(s.deck==='black')+tier(s,'hand')-v(s,'down'))
- s.dis=Math.max(0,(rules(s).dis??3)+(s.deck==='red'&&!s.challenge)+tier(s,'discard')-v(s,'down2')-(s.stake>=4)+amount(s,'drunk')+3*amount(s,'andy'))
+ ;[s.left,s.dis]=perRound(s)
  s.removedHands=b==='needle'?s.left-1:0;s.removedDis=b==='water'?s.dis:0
  s.left-=s.removedHands;s.dis-=s.removedDis
  if(copies(s,'burglar')){s.left+=3*copies(s,'burglar');s.dis=0}
