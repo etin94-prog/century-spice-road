@@ -444,7 +444,7 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 .tools .quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:inherit}
 .tools .quick button{display:flex;align-items:center;justify-content:center;gap:.3em;font-size:.85em;padding:.35em .2em;min-height:34px;white-space:nowrap}
 .tools .quick button span{font-size:.92em}
-@media(max-width:760px) and (orientation:portrait){.tools .quick{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px) and (orientation:portrait){.tools .quick{grid-template-columns:repeat(4,1fr)}}
 /* phone landscape: keep the whole left panel on screen without scrolling */
 @media(max-height:570px) and (orientation:landscape){
  .journey{gap:1px}.journey ol{gap:2px}.journey li{padding:1px 0}.journey b{font-size:.8em}.journey i{width:4px;height:4px}
@@ -524,3 +524,13 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 @media(max-height:570px) and (max-width:760px) and (orientation:landscape){
  .tray>small{font-size:11px;line-height:1.2}
 }
+
+/* per-hand calculation window */
+.scoresteps.explain li>span{display:grid;gap:1px;text-align:left}
+.scoresteps.explain li>span small{font-size:12px;opacity:.95}
+.scoresteps.explain em{font-style:normal;font-weight:800;margin-right:6px}
+.scoresteps.explain em.chips{color:#7cc4ff}.scoresteps.explain em.mult{color:#ff8a83}
+.explainlead{font-size:1.05em}.explainround{text-align:center}.explainround .ok{color:#7ee08a}
+dialog[data-panel=explain] [data-a=close].wide{margin-top:10px;min-height:46px;position:sticky;bottom:0}
+.tools .quick{grid-template-columns:repeat(4,1fr)}
+dialog[data-panel=explain] [data-a=close].wide{box-shadow:0 4px #0d4a78,0 0 0 10px var(--panel),0 14px 0 6px var(--panel)}

@@ -441,6 +441,7 @@ function quick(){
  return '<div class="quick">'+
   btn('quick full',(full?'⤡':'⛶')+'<span>'+(full?'창 모드':'전체 화면')+'</span>',full?'green':'',false,'aria-pressed="'+full+'" aria-label="'+(full?'전체 화면 끄기':'전체 화면')+'" title="전체 화면"')+
   btn('quick turn','⟲<span>'+(turn?'가로 끄기':'가로 모드')+'</span>',turn?'green':'',false,'aria-pressed="'+turn+'" aria-label="가로 모드 고정" title="가로 모드 고정"')+
+  btn('quick explain','🧮<span>계산 설명</span>',opt.explain?'green':'',false,'aria-pressed="'+!!opt.explain+'" aria-label="핸드마다 계산 설명" title="핸드를 낼 때마다 점수 계산 과정을 보여 주고 닫을 때까지 기다립니다"')+
   btn('quick mute',(mute?'🔇':'🔊')+'<span>'+(mute?'소리 켜기':'소리 끄기')+'</span>',mute?'':'green',false,'aria-pressed="'+!mute+'" aria-label="'+(mute?'소리 켜기':'소리 끄기')+'" title="효과음·음악 (음량은 설정)"')+
   '</div>'
 }
@@ -449,7 +450,7 @@ function screenButtons(){
   btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
 }
 function options(){
- show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
+ show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
@@ -545,6 +546,7 @@ function pulse(el,x){
 async function submit(){
  if(!sel.length)return
  const prior=[...s.hand],played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
+ const before=opt.explain?structuredClone(s):null,heldBefore=before?E.cards(s,s.hand.filter(id=>!sel.includes(id))):[]
  const boss=s.blind===2&&S.active(s),killed=boss?played.filter(c=>S.dead(s,c)).map(c=>c.id):[],bossKey=s.ante+':'+s.round
  const result=E.act(s,sel);if(!result)return
  const taken=prior.filter(id=>!sel.includes(id)&&!s.hand.includes(id))
@@ -602,6 +604,7 @@ async function submit(){
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
   await delay(fast?80:330/speed())
+  if(before)await explainHand(result,before,played,heldBefore,old)
   if(!fast){
    const dest=$('.pile')?.getBoundingClientRect()
    const leaving=[...document.querySelectorAll('.reveal>div'),...(s.phase==='cash'?[...document.querySelectorAll('.playing[aria-pressed=false]')]:[])]
@@ -747,6 +750,48 @@ function mineScore(){
  }
  return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
 }
+// Every order of the unpinned Jokers, scored with the same cards. Up to 6
+// Jokers is at most 720 tries; beyond that only multiply-last is tried.
+function bestOrder(st,played,held){
+ const base=scoreRun(st,played,held),list=st.j.map((a,i)=>i)
+ if(st.j.length<2||st.j.some(a=>a.pinned)||st.j.some(a=>a.k==='amber'))return {base,best:null}
+ let best={total:base.total,order:list}
+ const tryOrder=order=>{const r=scoreRun({...st,j:order.map(i=>st.j[i]),off:st.off>=0?order.indexOf(st.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order}}
+ if(st.j.length<=6){
+  const perm=(rest,acc)=>{if(!rest.length){tryOrder(acc);return}for(const [k,i] of rest.entries())perm([...rest.slice(0,k),...rest.slice(k+1)],[...acc,i])}
+  perm(list,[])
+ }else{
+  const r=base.steps,times=[...new Set(r.filter(x=>x.joker!=null&&x.x>1).map(x=>x.joker))]
+  tryOrder([...list.filter(i=>!times.includes(i)),...times])
+ }
+ return {base,best:best.order===list?null:best}
+}
+function stepRows(r){
+ let pc=0,pm=0
+ return '<ol class="scoresteps explain">'+r.steps.map(x=>{
+  const dc=x.c-pc,dm=x.m-pm,change=[dc?'<em class="chips">칩 '+(dc>0?'+':'')+fmt(dc)+'</em>':'',x.x>1?'<em class="mult">배수 ×'+fmt(x.x)+'</em>':dm?'<em class="mult">배수 '+(dm>0?'+':'')+fmt(dm)+'</em>':''].filter(Boolean).join(' ')
+  pc=x.c;pm=x.m
+  return '<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+esc(x.label)+(change&&!/[0-9]/.test(x.label)?'<small>'+change+'</small>':'')+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>'}).join('')+'</ol>'
+}
+function explainHand(result,st,played,held,old){
+ const goal=E.target(st),end=result.steps.at(-1),scoring=played.filter(c=>result.scoring?.includes(c.id)),idle=played.filter(c=>!result.scoring?.includes(c.id))
+ let html='<div class="guide scorehelp explainhand"><p class="explainlead"><b>'+esc(result.name||'핸드')+'</b>'+(result.i!=null?' Lv.'+st.level[result.i]:'')+' · 낸 카드 '+played.map(c=>label({...c,t:'card'})).join(' ')+'</p>'
+ if(scoring.length)html+='<p class="scorenote">점수에 들어간 카드: '+scoring.map(c=>label({...c,t:'card'})).join(' ')+(idle.length?' · 들어가지 않은 카드: '+idle.map(c=>label({...c,t:'card'})).join(' '):'')+'</p>'
+ if(!end||result.reason)html+='<p class="scoretip">'+esc(result.reason||'점수 없음')+' → 0점</p>'
+ else html+='<h3>단계별 계산 (위에서 아래로 적용)</h3>'+stepRows(result)+'<p class="scoretotal"><i class="chips">'+fmt(end.c)+'</i> × <i class="mult">'+fmt(end.m)+'</i> = <b>'+fmt(result.total)+'</b>점</p>'
+ html+='<p class="explainround">라운드 점수 '+fmt(old)+' + '+fmt(result.total||0)+' = <b>'+fmt(old+(result.total||0))+'</b> / 목표 '+fmt(goal)+(old+(result.total||0)>=goal?' · <b class="ok">목표 달성!</b>':' · '+fmt(goal-old-(result.total||0))+'점 남음')+'</p>'
+ if(end&&!result.reason&&st.j.length){
+  const {base,best}=bestOrder(st,played,held)
+  html+='<h3>조커 순서</h3><p class="scorenote">지금 순서: '+st.j.map((a,i)=>(i+1)+'. '+esc(label(a))).join(' → ')+'</p>'
+  if(st.j.some(a=>a.pinned))html+='<p class="scorenote">고정된 조커가 있어 순서를 바꿀 수 없습니다.</p>'
+  else if(best)html+='<p class="scoretip">이 순서로 두면 같은 카드로 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p><p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
+  else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
+  if(result.steps.some(x=>x.cash||x.again)||best)html+='<small class="hint">확률 효과(1/2 확률 등)는 순서 비교에서 터지지 않은 것으로 계산했습니다.</small>'
+ }
+ html+='</div>'+btn('close','확인하고 계속','blue wide')
+ show('explain','계산 설명 · +'+fmt(result.total||0)+'점',html)
+ return new Promise(done=>modal.addEventListener('close',done,{once:true}))
+}
 function scoreHelp(){
  const kings=[{r:13,s:0,id:-1},{r:13,s:2,id:-2}],order=helpSwap?['x0','joker']:['joker','x0']
  const make=keys=>{const t=E.start('red','HELP');t.j=keys.map(k=>({t:'joker',k,n:0}));return t}
@@ -759,6 +804,7 @@ function scoreHelp(){
  '<h3>내 카드로 계산</h3>'+mineScore()+'</div>'
 }
 function action(command,localOnly=false){
+ if(command==='close'&&modal.dataset.panel==='explain'){close();return}
  if(busy)return
  const levels=s&&!home?[...s.level]:null
  audio(opt)
@@ -816,6 +862,7 @@ function action(command,localOnly=false){
  if(a==='restore')return storage.restore(k)
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
  if(a==='quick'){
+  if(k==='explain'){opt.explain=!opt.explain;save();render();toast(opt.explain?'계산 설명 켜짐 · 핸드를 낼 때마다 점수 계산 과정을 보여 주고, 창을 닫아야 다음으로 진행합니다':'계산 설명 꺼짐');return}
   if(k==='mute'){
    if(muted()){const m=opt.lastSound||{sound:true,music:true};opt.sound=m.sound;opt.music=m.music;if(!opt.sound&&!opt.music)opt.sound=opt.music=true}
    else{opt.lastSound={sound:opt.sound,music:opt.music};opt.sound=opt.music=false}
@@ -901,7 +948,8 @@ document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="r
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
 document.addEventListener('click',e=>{if(opt.landscape&&!fullscreenOn()&&!e.target.closest('[data-a="landscape"],[data-a="fullscreen"]'))lockLandscape()})
 for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(modal.open&&modal.dataset.panel==='options')options();else if(!home&&!busy)render()})
-modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
+modal.addEventListener('cancel',e=>{if(modal.dataset.panel==='explain')e.preventDefault()})
+modal.addEventListener('click',e=>{if(e.target===modal&&modal.dataset.panel!=='explain'){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
  if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);audio(opt);save();return}
