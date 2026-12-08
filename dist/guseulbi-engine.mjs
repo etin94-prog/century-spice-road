@@ -58,6 +58,12 @@ function random(o){
 }
 export const has=(run,id)=>run.relics.includes(id)
 export const difficulty=run=>DIFFICULTIES[run.difficulty]??DIFFICULTIES.normal
+export function launchX(run){
+ if(run.launch!=='auto')return null
+ const lane={rs:run.seed^Math.imul(run.stage,0x9e3779b1)^Math.imul(run.drop+1,0x85ebca6b)}
+ const spread=run.board==='hill'?27:50
+ return W/2+Math.round((random(lane)*2-1)*spread)
+}
 export const drops=run=>difficulty(run).drops+(has(run,'pouch')?1:0)
 export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*difficulty(run).quota*(activeCondition(run,stage)?.quota??1))
 export function activeCondition(run,stage=run.stage){
@@ -70,6 +76,7 @@ export function newRun(seed,board='yard',mode='market',level='normal',starter='b
   phase:'draft',offer:[],hand:null,ledger:{},best:0,last:null,mode,history:[],difficulty:level,banking:mode==='market'}
  run.springs=difficulty(run).springs
  if(mode==='practice'){run.phase='aim';return run}
+ if(mode==='market')run.launch='auto'
  offerGadgets(run)
  const kit=STARTERS[starter]
  if(kit?.device){
@@ -191,6 +198,7 @@ export function scrap(run,slot){
 // 낙하 한 번. stepDrop을 sim.done이 될 때까지 부르고 endDrop으로 정산한다.
 export function startDrop(run,x){
  if(run.phase!=='aim')return null
+ x=launchX(run)??(Number.isFinite(x)?x:W/2)
  const {slots,near}=layout(run.board),bins=BOARDS[run.board].bins
  const condition=activeCondition(run)
  const sim={run,rs:run.rs,t:0,balls:[],events:[],gain:0,spawned:0,done:false,ledger:{},gs:[],bodies:[],quiet:false,

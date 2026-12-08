@@ -28,7 +28,7 @@ function play(seed,board,smart,trace){
    assert(G.pick(run,Math.floor(r()*run.offer.length)))
   }else{
    const before=run.total
-   const result=G.runDrop(run,smart?120+r()*120:20+r()*320)
+   const result=G.runDrop(run)
    assert(Number.isInteger(result.gain)&&result.gain>=0)
    assert.equal(run.total,before+result.gain)
    trace?.push(result.gain)
@@ -42,6 +42,7 @@ const games=Number(process.argv[2])||200
 // 일반 판의 제약과 저장 복원, 기존 판과 연습판의 분기.
 {
  const run=G.newRun(31,'yard')
+ delete run.launch
  run.stage=2;run.earned=G.quota(run);run.phase='aim'
  const first=G.layout('yard').slots[0]
  run.grid[first.i]={id:'candle',st:{n:2}}
@@ -76,7 +77,7 @@ const games=Number(process.argv[2])||200
  assert.equal(G.activeCondition(restored,4),G.CONDITIONS[restored.condition.id])
  assert.equal(G.activeCondition(restored,5),null)
  const legacy=G.newRun(31,'yard')
- delete legacy.mode;delete legacy.history;delete legacy.banking;delete legacy.difficulty
+ delete legacy.mode;delete legacy.history;delete legacy.banking;delete legacy.difficulty;delete legacy.launch
  legacy.stage=2;legacy.earned=G.quota(legacy);legacy.phase='aim'
  G.runDrop(legacy,180)
  assert.equal(legacy.phase,'relic')
@@ -99,6 +100,18 @@ const games=Number(process.argv[2])||200
  Object.assign(wheel.balls[0],{y:211,vy:160})
  while(!wheel.done)G.stepDrop(wheel)
  assert(wheel.events.some(e=>e.k==='wheel'))
+}
+{
+ const market=G.newRun(81,'hill'),legacy=G.newRun(81,'hill'),practice=G.newRun(81,'hill','practice')
+ assert(G.skip(market));assert(G.skip(legacy))
+ delete legacy.launch
+ const intended=G.launchX(market)
+ assert(intended>=G.W/2-27&&intended<=G.W/2+27)
+ assert.equal(G.startDrop(market,30).x,intended)
+ assert.equal(G.startDrop(JSON.parse(JSON.stringify(market)),300).x,intended)
+ assert.equal(G.startDrop(legacy,30).x,30)
+ assert.equal(G.startDrop(practice,300).x,300)
+ assert(new Set(Array.from({length:6},(_,drop)=>G.launchX({...market,drop}))).size>1)
 }
 {
  const calm=G.newRun(5,'yard','market','calm'),busy=G.newRun(5,'yard','market','busy')
@@ -136,6 +149,7 @@ assert.deepEqual(a,b,'같은 씨앗의 결과가 다름')
  const ids=Object.keys(GADGETS)
  for(const board of Object.keys(G.BOARDS)){
   const run=G.newRun(99,board),{slots}=G.layout(board)
+  delete run.launch
   slots.forEach((s,i)=>{run.grid[s.i]={id:ids[i%ids.length],st:{}}})
   run.relics=Object.keys(RELICS);run.phase='aim';run.offer=[]
   for(let i=0;i<12;i++){run.phase='aim';run.drop=0;const result=G.runDrop(run,30+i*27);assert(result.gain>0)}

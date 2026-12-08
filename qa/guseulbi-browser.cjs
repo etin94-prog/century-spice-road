@@ -7,6 +7,9 @@ const base=process.env.GAME_URL||'http://127.0.0.1:8088',shots=process.argv[2]
 
 async function session(browser,viewport,name,full){
  const page=await browser.newPage({viewport,hasTouch:viewport.width<900})
+ if(name==='phone')await page.addInitScript(()=>{
+  Element.prototype.requestFullscreen=()=>{window.fullscreenRequested=true;return Promise.reject(new Error('unsupported'))}
+ })
  const errors=[]
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())})
@@ -16,24 +19,51 @@ async function session(browser,viewport,name,full){
  await page.click('a[href="guseulbi.html"]')
  await page.waitForSelector('.title h1')
  if(name==='phone'){
+  assert.equal(await page.locator('html').getAttribute('data-layout'),'landscape')
   const start=await page.locator('[data-act="new"]').boundingBox()
-  assert(start.y+start.height<=viewport.height,'휴대폰 첫 화면에서 시작 버튼이 접힘')
+  assert(start.x>=0&&start.x+start.width<=viewport.width&&start.y+start.height<=viewport.height,'회전한 첫 화면에서 시작 버튼이 접힘')
  }
  await shot('title')
  await page.click('[data-board="glass"]')
  await page.click('[data-act="new"]')
+ if(name==='phone'){
+  await page.waitForFunction(()=>window.fullscreenRequested)
+  assert.equal(await page.evaluate(()=>document.fullscreenElement),null)
+ }
  await page.waitForSelector('dialog[open]')
  await shot('help')
  await page.click('dialog [data-act="close"]')
  const state=()=>page.evaluate(()=>{const g=window.guseulbi;return{phase:g.run.phase,stage:g.run.stage,drop:g.run.drop,total:g.run.total,sim:!!g.sim,grid:Object.keys(g.run.grid).map(Number),board:g.run.board}})
- const tap=async(x,y)=>{const box=await page.locator('canvas').boundingBox();const left=box.x+x*box.width/360,top=box.y+y*box.height/560;if(viewport.width<900)await page.touchscreen.tap(left,top);else await page.mouse.click(left,top)}
+ const tap=async(x,y)=>{
+  const box=await page.locator('canvas').boundingBox()
+  const rotated=await page.evaluate(()=>document.documentElement.dataset.layout==='landscape'&&matchMedia('(orientation: portrait)').matches)
+  const left=box.x+(rotated?1-y/560:x/360)*box.width
+  const top=box.y+(rotated?x/360:y/560)*box.height
+  if(viewport.width<900)await page.touchscreen.tap(left,top)
+  else await page.mouse.click(left,top)
+ }
  const slots=await page.evaluate(async()=>{const G=await import('./guseulbi-engine.mjs');return G.layout('glass').slots.map(s=>({i:s.i,x:s.x,y:s.y}))})
  const seed=await page.evaluate(()=>window.guseulbi.run.seed)
  let drops=0,captured={}
  for(let guard=0;guard<400;guard++){
   const s=await state()
   if(s.phase==='over'||s.phase==='won')break
-  if(s.phase==='draft'){if(!captured.draft){captured.draft=1;await shot('draft')}await page.click('[data-pick="0"]')}
+  if(s.phase==='draft'){
+   if(!captured.draft){
+    captured.draft=1
+    if(name==='phone'){
+     const skip=await page.locator('[data-act="skip"]').boundingBox()
+     const side=await page.locator('.side').boundingBox()
+     assert(skip.x>=side.x-1&&skip.x+skip.width<=side.x+side.width+1,'회전 화면에서 건너뛰기 버튼이 가려짐')
+     assert(await page.locator('#panel .card').evaluateAll(cards=>cards.every(card=>{
+      const box=card.getBoundingClientRect(),text=card.querySelector('p').getBoundingClientRect()
+      return text.left>=box.left-1&&text.right<=box.right+1&&text.top>=box.top-1&&text.bottom<=box.bottom+1
+     })),'회전 화면의 카드 설명이 카드 밖으로 나감')
+    }
+    await shot('draft')
+   }
+   await page.click('[data-pick="0"]')
+  }
   else if(s.phase==='bank'){if(!captured.bank){captured.bank=1;await shot('bank')}await page.click('[data-act="bank"]')}
   else if(s.phase==='condition'||s.phase==='relic'){if(!captured[s.phase]){captured[s.phase]=1;await shot(s.phase)}await page.click('[data-pick="0"]')}
   else if(s.phase==='place'){
@@ -46,7 +76,10 @@ async function session(browser,viewport,name,full){
    }else if(!free)await tap(slots[0].x,slots[0].y)
    assert.notEqual((await state()).phase,'place','칸을 눌러도 장치가 놓이지 않음')
   }else if(s.phase==='aim'&&!s.sim){
-   await tap(150+(drops*37)%70,60)
+   const aim=await page.evaluate(()=>window.guseulbi.ui.aim)
+   await tap(25,72)
+   assert.equal(await page.evaluate(()=>window.guseulbi.ui.aim),aim,'장날에서 조준 위치가 바뀜')
+   assert.equal(await page.locator('[data-act="left"]').count(),0)
    if(drops===2)await shot('aim')
    await page.click('[data-act="drop"]')
    drops++
@@ -98,6 +131,7 @@ async function practice(browser){
  await page.click('[data-act="practice"]')
  const box=await page.locator('canvas').boundingBox()
  assert(box.height>275,'가로 화면의 못 판이 너무 작음')
+ assert(box.width>465,'가로 화면에서 못 판이 충분히 넓어지지 않음')
  assert(box.y+box.height<=390,'가로 화면의 못 판이 잘림')
  await page.click('[data-act="catalog"]')
  await page.click('[data-lab="twin"]')
@@ -139,22 +173,27 @@ async function practice(browser){
 async function market(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true})
  await page.goto(base+'/guseulbi.html')
+ await page.click('[data-act="display"]')
+ await page.click('[data-act="portrait"]')
+ await page.click('[data-act="fullscreen"]')
+ await page.click('dialog [data-act="close"]')
+ assert.equal(await page.locator('html').getAttribute('data-layout'),'portrait')
  await page.selectOption('#level','calm')
  await page.selectOption('#starter','gear')
  await page.click('[data-act="new"]')
  await page.click('dialog [data-act="close"]')
  const stats=await page.evaluate(()=>{
-  const {run}=window.guseulbi
-  return [run.difficulty,run.springs,Object.values(run.grid)[0].id,run.offer.includes('gear')]
+  const {run,store}=window.guseulbi
+  return [run.difficulty,run.springs,Object.values(run.grid)[0].id,run.offer.includes('gear'),store.opt.fullscreen]
  })
- assert.deepEqual(stats,['calm',2,'gear',true])
+ assert.deepEqual(stats,['calm',2,'gear',true,false])
  await page.reload()
  assert.equal(await page.locator('#level').inputValue(),'calm')
  assert.equal(await page.locator('#starter').inputValue(),'gear')
  // 목표를 단 한 번의 낙하에서 달성할 수 있는 저장판을 준비한다.
  await page.evaluate(()=>{
   const {run}=window.guseulbi.store
-  run.earned=26;run.phase='aim';run.offer=[]
+  run.earned=27;run.phase='aim';run.offer=[]
   localStorage.setItem('guseulbi-v1',JSON.stringify(window.guseulbi.store))
  })
  await page.reload()

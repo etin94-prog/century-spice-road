@@ -1,11 +1,13 @@
 // 구슬비 공방 · 화면. 규칙과 물리는 guseulbi-engine.mjs에 있다.
-import * as G from './guseulbi-engine.mjs?v=2'
+import * as G from './guseulbi-engine.mjs?v=3'
 import {GADGETS,RELICS,TAGS,linksTo} from './guseulbi-data.mjs'
-import {sprite,icon} from './guseulbi-art.mjs'
+import {sprite,icon} from './guseulbi-art.mjs?v=3'
 
 const KEY='guseulbi-v1',STEP=1/240
 const $=s=>document.querySelector(s)
 const app=$('#app'),dialog=$('dialog'),status=$('output')
+const root=document.documentElement
+const upright=matchMedia('(orientation: portrait)')
 const won=n=>Math.round(n).toLocaleString('ko-KR')
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 // 받침에 맞는 조사: josa('방울','을','를') → '방울을'
@@ -17,6 +19,7 @@ function load(){
  try{data=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
  return{run:data.run?.v===1&&G.BOARDS[data.run.board]?data.run:null,
   best:{stage:0,total:0,wins:0,runs:0,...data.best},opt:{speed:1,sound:true,...data.opt,
+   layout:data.opt?.layout==='portrait'?'portrait':'landscape',fullscreen:data.opt?.fullscreen!==false,
    level:Object.hasOwn(G.DIFFICULTIES,data.opt?.level)?data.opt.level:'normal',
    starter:Object.hasOwn(G.STARTERS,data.opt?.starter)?data.opt.starter:'basic'},taught:!!data.taught}
 }
@@ -26,10 +29,34 @@ function save(){
 }
 
 const store=load()
-let run=null,sim=null,canvas=null,ctx=null,scale=1,carry=0,dragging=false,inspectCandidate=null,sayTimer=0,audio=null,lastBeep=0,combo=0
+root.dataset.layout=store.opt.layout
+let run=null,sim=null,canvas=null,ctx=null,scaleX=1,scaleY=1,carry=0,dragging=false,inspectCandidate=null,sayTimer=0,audio=null,lastBeep=0,combo=0
+let fullscreenTried=false
 const ui={aim:G.W/2,board:store.run?.board||'yard',moving:null,replace:null,hover:null,touchSlot:null,
  fx:[],flash:{},paused:false}
 const practice=()=>run.mode==='practice'
+const isRotated=()=>store.opt.layout==='landscape'&&upright.matches
+
+async function lockOrientation(){
+ if(!document.fullscreenElement)return
+ try{await screen.orientation?.lock?.(store.opt.layout)}catch{}
+}
+
+async function enterFullscreen(){
+ if(!store.opt.fullscreen||fullscreenTried||!root.requestFullscreen)return
+ fullscreenTried=true
+ try{
+  if(!document.fullscreenElement)await root.requestFullscreen({navigationUI:'hide'})
+  await lockOrientation()
+ }catch{}
+}
+
+function displayOptions(){
+ open(`<h2>화면 설정</h2><div class="row">
+ <button type="button" data-act="landscape" aria-pressed="${store.opt.layout==='landscape'}">가로 모드</button>
+ <button type="button" data-act="portrait" aria-pressed="${store.opt.layout==='portrait'}">세로 모드</button></div>
+ <button type="button" data-act="fullscreen" aria-pressed="${store.opt.fullscreen}">${store.opt.fullscreen?'전체화면 해제':'전체화면으로 전환'}</button>${closeRow}`)
+}
 
 function say(text){
  status.textContent=text;status.classList.add('show')
@@ -67,10 +94,11 @@ function title(){
  run=null;sim=null;canvas=null
  const b=store.best
  app.innerHTML=`<section class="title">
- <a class="back" href="index.html#roguelike">‹ 게임 선택</a>
+ <div class="title-intro"><a class="back" href="index.html#roguelike">‹ 게임 선택</a>
  <p class="eyebrow">구슬 낙하 로그라이크</p>
  <h1>구슬비 공방</h1>
- <p class="lead">못 판에 장치를 놓고 구슬을 떨어뜨리세요. 여덟 번의 장날마다 목표 금액을 벌어야 공방을 지킬 수 있습니다.</p>
+ <p class="lead">장치를 엮고 구슬을 떨어뜨려 여덟 번의 장날을 넘기세요.</p></div>
+ <section class="title-config">
  <h2>판 고르기</h2>
  <div class="boards">${Object.entries(G.BOARDS).map(([id,board])=>`<button type="button" data-board="${id}" aria-pressed="${ui.board===id}">${boardSvg(id)}<b>${board.name}</b><small>${board.desc}</small></button>`).join('')}</div>
  <div class="settings">${setting('level','장날 난이도',G.DIFFICULTIES)}${setting('starter','시작 꾸러미',G.STARTERS)}</div>
@@ -80,8 +108,10 @@ function title(){
   <button type="button" data-act="practice">연습 공방</button>
   <button type="button" data-act="help">놀이 방법</button>
   <button type="button" data-act="codex">장치 도감</button>
+  <button type="button" data-act="display">화면 설정</button>
  </div>
  <footer>${b.runs?`최고 ${b.stage}번째 장날 통과 · 최고 수익 ${won(b.total)}냥 · 완주 ${b.wins}번 / ${b.runs}판`:'첫 판을 시작해 보세요.'}</footer>
+ </section>
  </section>`
 }
 
@@ -119,11 +149,15 @@ function play(){
 }
 function fit(){
  if(!canvas)return
- const box=canvas.parentElement,ratio=G.W/G.H
- const height=Math.min(box.clientHeight,box.clientWidth/ratio),width=height*ratio,dpr=Math.min(3,devicePixelRatio||1)
+ const box=canvas.parentElement
+ if(!box.clientWidth||!box.clientHeight)return
+ const wide=store.opt.layout==='landscape'
+ const height=(wide?box.clientHeight:Math.min(box.clientHeight,box.clientWidth/(G.W/G.H)))-4
+ const width=wide?Math.min(box.clientWidth-4,height*2.1):height*G.W/G.H
+ const dpr=Math.min(2,devicePixelRatio||1)
  canvas.style.width=width+'px';canvas.style.height=height+'px'
  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
- scale=canvas.width/G.W
+ scaleX=canvas.width/G.W;scaleY=canvas.height/G.H
 }
 addEventListener('resize',fit)
 const watcher=new ResizeObserver(fit)
@@ -166,6 +200,7 @@ function refresh(){
  $('#relics').setAttribute('aria-label','보유 부적')
  $('#relics').innerHTML=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" title="${RELICS[id].name} · ${RELICS[id].desc}">${RELICS[id].icon}</button>`).join('')
  const panel=$('#panel')
+ panel.dataset.phase=sim?'drop':ui.moving!=null?'move':run.phase
  let html
  if(sim){
   html=`<div class="live"><small>이번 낙하</small><b id="live">+0냥</b></div>
@@ -181,7 +216,7 @@ function refresh(){
   const d=GADGETS[run.hand]
   html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p><p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
  }else if(run.phase==='aim'){
-  html=`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
+  html=G.launchX(run)!=null?`<p class="guide">투입구에서 구슬이 자동으로 떨어집니다.</p><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button>`:`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
   <p class="muted">장치를 누르면 설명을 보고 옮기거나 치울 수 있습니다.</p>
   ${practice()?'<div class="row"><button type="button" data-act="catalog">장치·부적 고르기</button><button type="button" data-act="share">배치 링크</button></div>':''}`
@@ -214,6 +249,7 @@ function refresh(){
 // ---------- 입력 ----------
 function point(e){
  const r=canvas.getBoundingClientRect()
+ if(isRotated())return{x:(e.clientY-r.top)*G.W/r.height,y:(r.right-e.clientX)*G.H/r.width}
  return{x:(e.clientX-r.left)*G.W/r.width,y:(e.clientY-r.top)*G.H/r.height}
 }
 function slotAt(p,reach){
@@ -222,6 +258,8 @@ function slotAt(p,reach){
  return best
 }
 function aimAt(x){
+ const launch=G.launchX(run)
+ if(launch!=null){ui.aim=launch;$('#boardhint').textContent='자동 투입구. 스페이스로 구슬을 떨어뜨립니다.';return}
  ui.aim=clamp(x,G.RB+2,G.W-G.RB-2)
  $('#boardhint').textContent='조준 위치 '+Math.round(ui.aim/G.W*100)+'%.'
 }
@@ -273,6 +311,7 @@ function down(e){
  }
  if((run.phase==='aim'||run.phase==='draft')&&s&&run.grid[s.i]&&Math.hypot(s.x-p.x,s.y-p.y)<G.RG+5){inspectCandidate=s.i;return}
  if(run.phase==='aim'){
+  if(G.launchX(run)!=null){if(p.y<68&&Math.abs(p.x-ui.aim)<33)act('drop');return}
   dragging=true;aimAt(p.x)
   canvas.setPointerCapture?.(e.pointerId)
  }
@@ -292,7 +331,7 @@ addEventListener('keydown',e=>{
   return
  }
  if(run.phase!=='aim'||ui.moving!=null||e.target.closest?.('summary'))return
- if(e.key==='ArrowLeft'||e.key==='ArrowRight'){aimAt(ui.aim+(e.key==='ArrowLeft'?-6:6));e.preventDefault()}
+ if(G.launchX(run)==null&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){aimAt(ui.aim+(e.key==='ArrowLeft'?-6:6));e.preventDefault()}
  if(e.key===' '&&!e.target.closest?.('button')){act('drop');e.preventDefault()}
 })
 
@@ -309,7 +348,7 @@ function help(){
  open(`<h2>놀이 방법</h2><ol class="help">
  <li><b>목표</b> 장날마다 제한된 낙하 횟수 안에 정해진 금액을 벌어야 합니다. 여덟 번째 장날까지 넘기면 승리합니다.</li>
  <li><b>장치 놓기</b> 낙하 전마다 장치 하나를 골라 판에 놓습니다. 터치 화면에서는 칸을 먼저 눌러 연계를 살핀 뒤 배치를 확정합니다.</li>
- <li><b>낙하</b> 판을 눌러 자리를 정하고 구슬을 떨어뜨립니다. 빈 못에 맞으면 1냥, 장치에 맞으면 그 장치가 울립니다.</li>
+ <li><b>낙하</b> 새 장날에서는 구슬이 투입구에서 자동으로 떨어집니다. 연습 공방에서는 직접 조준할 수 있습니다. 빈 못에 맞으면 1냥, 장치에 맞으면 그 장치가 울립니다.</li>
  <li><b>출구</b> 바닥의 출구마다 배수가 있습니다. 구슬이 빠져나갈 때 그 구슬이 번 돈에 덤이 붙습니다.</li>
  <li><b>태엽</b> 새 판에서 목표를 일찍 채우면 한 번 더 떨어뜨리거나, 장날을 정산해 남은 낙하만큼 태엽을 받습니다. 태엽으로 장치를 다시 뽑거나 옮깁니다.</li>
  <li><b>부적</b> 장날을 넘길 때마다 판 전체에 듣는 부적 하나를 고릅니다.</li>
@@ -330,6 +369,7 @@ function menu(){
   <button type="button" data-act="help">놀이 방법</button>
   <button type="button" data-act="codex">장치 도감</button>
   <button type="button" data-act="sound">소리 ${store.opt.sound?'끄기':'켜기'}</button>
+  <button type="button" data-act="display">화면 설정</button>
   <button type="button" data-act="title">${practice()?'연습 끝내기':'처음 화면으로 · 판은 저장됩니다'}</button>
   <button type="button" data-act="quit">이번 판 포기</button>
   <button type="button" class="primary" data-act="close">닫기</button>
@@ -375,11 +415,26 @@ async function copyShare(){
 
 function act(name,el){
  if(name==='close'){dialog.close();return}
+ if(name==='display'){displayOptions();return}
+ if(name==='landscape'||name==='portrait'){
+  store.opt.layout=name;root.dataset.layout=name;save();fit()
+  void lockOrientation();displayOptions();return
+ }
+ if(name==='fullscreen'){
+  store.opt.fullscreen=!store.opt.fullscreen;save()
+  if(store.opt.fullscreen){fullscreenTried=false;dialog.close();void enterFullscreen()}
+  else{
+   try{screen.orientation?.unlock?.()}catch{}
+   if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})
+   displayOptions()
+  }
+  return
+ }
  if(name==='help'){help();return}
  if(name==='codex'){codex();return}
- if(name==='new'){begin();return}
- if(name==='practice'){begin('practice');return}
- if(name==='resume'){run=store.run;ui.board=run.board;ui.aim=G.W/2;ui.moving=ui.replace=null;ui.fx=[];ui.flash={};play();return}
+ if(name==='new'){void enterFullscreen();begin();return}
+ if(name==='practice'){void enterFullscreen();begin('practice');return}
+ if(name==='resume'){void enterFullscreen();run=store.run;ui.board=run.board;ui.aim=G.W/2;ui.moving=ui.replace=null;ui.fx=[];ui.flash={};play();return}
  if(name==='mute'){store.opt.sound=!store.opt.sound;el.setAttribute('aria-pressed',!store.opt.sound);el.textContent=store.opt.sound?'♪':'×';save();return}
  if(name==='sound'){act('mute',$('[data-act="mute"]'));menu();return}
  if(!run)return
@@ -434,6 +489,7 @@ function act(name,el){
  if(name==='skip'){if(G.skip(run)){save();refresh()}return}
  if(name==='drop'){
   if(run.phase!=='aim'||ui.moving!=null)return
+  void enterFullscreen()
   sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false
   consume();refresh()
  }
@@ -523,27 +579,52 @@ function gadgetsNow(){
  for(const s of G.layout(run.board).slots){const cell=run.grid[s.i];if(cell)list.push({slot:s.i,x:s.x,y:s.y,id:cell.id,def:GADGETS[cell.id],st:cell.st,d:{hits:0,used:0}})}
  return list
 }
+// 게임 좌표는 유지하고 가로판에서 구슬, 삽화, 글자의 비율을 보정한다.
+function roundMark(c,x,y,paint){
+ c.save();c.translate(x,y);c.scale(scaleY/scaleX,1);paint();c.restore()
+}
+function paintBoard(c){
+ const cloth=c.createLinearGradient(0,0,0,G.H)
+ cloth.addColorStop(0,'#75404c');cloth.addColorStop(1,'#402d45')
+ c.fillStyle='#522941';c.fillRect(0,0,G.W,G.H)
+ c.fillStyle='#f3b477';c.beginPath();c.roundRect(2,3,G.W-4,G.H-7,16);c.fill()
+ c.strokeStyle='#9f5550';c.lineWidth=1.4;c.beginPath();c.roundRect(4,7,G.W-8,G.H-15,13);c.stroke()
+ c.fillStyle=cloth;c.beginPath();c.roundRect(8,15,G.W-16,G.BIN_Y-10,12);c.fill()
+ c.fillStyle='#ffcf9c1e'
+ for(let i=0;i<135;i++)c.fillRect(13+(i*97)%(G.W-26),22+(i*211)%(G.BIN_Y-30),i%3+1,1)
+ if(run.board==='hill'||run.board==='glass'){
+  c.fillStyle='#ffd18c10';c.strokeStyle='#ffd18c58';c.lineWidth=1
+  const edge=run.board==='hill'?[[152,74],[208,74],[333,470],[27,470]]:[[24,74],[336,74],[214,287],[327,470],[33,470],[146,287]]
+  c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();c.stroke()
+ }
+ c.fillStyle='#381e34';c.beginPath();c.roundRect(23,12,G.W-46,31,12);c.fill()
+ c.strokeStyle='#e2a46b';c.lineWidth=1
+ for(let x=32;x<G.W-26;x+=16){c.beginPath();c.moveTo(x,21);c.lineTo(x,31);c.stroke()}
+}
+const boardBackdrops=new Map()
+function boardBackdrop(){
+ if(!boardBackdrops.has(run.board)){
+  const background=document.createElement('canvas')
+  background.width=G.W*2;background.height=G.H*2
+  const art=background.getContext('2d')
+  art.scale(2,2);paintBoard(art)
+  boardBackdrops.set(run.board,background)
+ }
+ return boardBackdrops.get(run.board)
+}
 function draw(now){
  const c=ctx,{slots,near}=G.layout(run.board),bins=G.BOARDS[run.board].bins,t=reducedMotion.matches?0:now/1000
- c.setTransform(scale,0,0,scale,0,0)
- const sky=c.createLinearGradient(0,0,0,G.H)
- sky.addColorStop(0,'#213e50');sky.addColorStop(.48,'#183d48');sky.addColorStop(1,'#17253c')
- c.fillStyle=sky;c.fillRect(0,0,G.W,G.H)
- c.fillStyle='#f5eac512'
- for(let i=0;i<150;i++)c.fillRect((i*97)%G.W,(i*211)%G.H,i%3+1,1)
- c.strokeStyle='#d7b07f56';c.lineWidth=2
- c.beginPath();c.roundRect(5,5,G.W-10,G.BIN_Y-7,13);c.stroke()
- c.fillStyle='#07192188';c.beginPath();c.roundRect(14,11,G.W-28,31,13);c.fill()
- c.strokeStyle='#92c8c05e';c.beginPath();c.moveTo(23,26);c.lineTo(G.W-23,26);c.stroke()
- c.strokeStyle='#deb67c75';c.lineWidth=1
- for(let x=30;x<G.W-20;x+=15){c.beginPath();c.moveTo(x,16);c.lineTo(x,20);c.stroke()}
+ c.setTransform(scaleX,0,0,scaleY,0,0)
+ c.drawImage(boardBackdrop(),0,0,G.W,G.H)
  // 출구
  const bw=G.W/bins.length
  c.textAlign='center';c.textBaseline='middle'
  bins.forEach((m,i)=>{
-  c.fillStyle=m>1?'#32645c':'#243648';c.fillRect(i*bw,G.BIN_Y,bw,G.H-G.BIN_Y)
-  c.fillStyle=m>1?'#96eac6':'#b4c9df';c.font='800 14px Consolas,monospace'
-  c.fillText('×'+m.toFixed(1),i*bw+bw/2,G.H-17)
+  c.fillStyle=m>1?'#385e58':'#543449'
+  c.beginPath();c.roundRect(i*bw+2,G.BIN_Y+1,bw-4,G.H-G.BIN_Y-7,9);c.fill()
+  roundMark(c,i*bw+bw/2,G.H-27,()=>{
+   c.fillStyle=m>1?'#c4ffce':'#ffdcac';c.font='900 21px system-ui,sans-serif';c.fillText('×'+m.toFixed(1),0,0)
+  })
  })
  c.strokeStyle='#d9b56a';c.lineWidth=3;c.lineCap='round'
  for(let i=1;i<bins.length;i++){c.beginPath();c.moveTo(i*bw,G.BIN_Y+4);c.lineTo(i*bw,G.H);c.stroke()}
@@ -565,7 +646,7 @@ function draw(now){
  }
  const live=Object.fromEntries(gadgetsNow().map(g=>[g.slot,g]))
  for(const wheel of G.BOARDS[run.board].wheels??[]){
-  c.save();c.translate(wheel.x,wheel.y);c.rotate(sim?t*2*wheel.direction:0)
+  c.save();c.translate(wheel.x,wheel.y);c.scale(scaleY/scaleX,1);c.rotate(sim?t*2*wheel.direction:0)
   c.fillStyle='#305b63';c.strokeStyle='#81cdd0';c.lineWidth=3
   c.beginPath();c.arc(0,0,wheel.r,0,7);c.fill();c.stroke()
   for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.fillStyle='#aad8bf';c.fillRect(-3,4,6,14)}
@@ -575,9 +656,11 @@ function draw(now){
  for(const s of slots){
   const g=live[s.i]
   if(!g){
-   c.fillStyle='#11242d';c.beginPath();c.arc(s.x,s.y+2,G.RP+2,0,7);c.fill()
-   c.fillStyle='#e6af6b';c.beginPath();c.arc(s.x,s.y,G.RP,0,7);c.fill()
-   c.fillStyle='#fff1b8';c.beginPath();c.arc(s.x-1,s.y-1,1.2,0,7);c.fill()
+   roundMark(c,s.x,s.y,()=>{
+    c.fillStyle='#312033';c.beginPath();c.arc(0,2,6,0,7);c.fill()
+    c.fillStyle='#efbc86';c.beginPath();c.arc(0,0,4.7,0,7);c.fill()
+    c.fillStyle='#fff1bf';c.beginPath();c.arc(-1.3,-1.3,1.6,0,7);c.fill()
+   })
    if(placing){c.strokeStyle=neighbors.includes(s.i)?'#ffc778':`rgba(143,227,194,${.32+.2*pulse})`;c.lineWidth=1.6;c.beginPath();c.arc(s.x,s.y,11+pulse*2,0,7);c.stroke()}
    continue
   }
@@ -585,17 +668,25 @@ function draw(now){
   const r=G.RG*(1+pop*.22),color=TAGS[g.def.tag].color
   c.globalAlpha=gone?.25:1
   if(pop){c.fillStyle=color;c.globalAlpha=pop*.35;c.beginPath();c.arc(s.x,s.y,r+7,0,7);c.fill();c.globalAlpha=gone?.25:1}
-  const body=c.createRadialGradient(s.x-4,s.y-5,2,s.x,s.y,r)
-  body.addColorStop(0,'#3a5765');body.addColorStop(1,'#192738')
-  c.fillStyle=body;c.beginPath();c.arc(s.x,s.y,r,0,7);c.fill()
-  c.strokeStyle=neighbors.includes(s.i)?'#ffc778':color;c.lineWidth=g.def.rare===3?2.6:1.8;c.stroke()
+  if(scaleX>scaleY*1.3){
+   c.fillStyle='#a36d7355';c.strokeStyle=neighbors.includes(s.i)?'#ffe1a0':color+'90';c.lineWidth=1
+   c.beginPath();c.arc(s.x,s.y,r,0,7);c.fill();c.stroke()
+  }
   const id=g.id==='egg'&&g.st.hatched?'chick':g.id==='sprout'&&g.st.n>=8?'shrub':g.id
-  const size=25+pop*5
-  c.drawImage(sprite(id),s.x-size/2,s.y-size/2,size,size)
+  const size=(scaleX>scaleY*1.3?39:31)+pop*8
+  roundMark(c,s.x,s.y,()=>{
+   c.fillStyle='#2a192ee0';c.beginPath();c.ellipse(0,3,size*.43,size*.46,0,0,7);c.fill()
+   c.fillStyle=neighbors.includes(s.i)?'#fff2a9':'#fff0cf'
+   c.beginPath();c.ellipse(0,0,size*.43,size*.46,0,0,7);c.fill()
+   c.strokeStyle=color;c.lineWidth=2.2;c.stroke()
+   c.drawImage(sprite(id),-size/2,-size/2,size,size)
+  })
   const badge=g.def.badge?.(g)
   if(badge){
-   c.font='700 9px Consolas,monospace';c.lineWidth=3;c.strokeStyle='#0d1430';c.strokeText(badge,s.x,s.y+G.RG+6)
-   c.fillStyle='#f7ecd2';c.fillText(badge,s.x,s.y+G.RG+6)
+   roundMark(c,s.x,s.y+size*.56,()=>{
+    c.font='900 14px system-ui,sans-serif';c.lineWidth=4;c.strokeStyle='#321c32';c.strokeText(badge,0,0)
+    c.fillStyle='#fff2ce';c.fillText(badge,0,0)
+   })
   }
   c.globalAlpha=1
   if(ui.moving===s.i||(run.phase==='place'&&ui.replace===s.i)){c.strokeStyle='#f29a9a';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.arc(s.x,s.y,G.RG+5,0,7);c.stroke();c.setLineDash([])}
@@ -610,10 +701,13 @@ function draw(now){
  // 겨냥
  if(!sim&&run.phase==='aim'&&ui.moving==null){
   c.strokeStyle='#f7ecd255';c.lineWidth=1;c.setLineDash([3,5])
-  c.beginPath();c.moveTo(ui.aim,G.TOP_Y+10);c.lineTo(ui.aim,G.BIN_Y);c.stroke();c.setLineDash([])
+  c.beginPath();c.moveTo(ui.aim,G.TOP_Y+10);c.lineTo(ui.aim,G.launchX(run)==null?G.BIN_Y:85);c.stroke();c.setLineDash([])
+  roundMark(c,ui.aim,G.TOP_Y,()=>{
+   c.fillStyle='#e79075';c.strokeStyle='#ffe5a2';c.lineWidth=3
+   c.beginPath();c.roundRect(-24,-18,48,36,12);c.fill();c.stroke()
+  })
   ball(c,ui.aim,G.TOP_Y+Math.sin(t*4)*2,{})
   if(G.has(run,'twin'))ball(c,ui.aim+(ui.aim<G.W/2?22:-22),G.TOP_Y+Math.cos(t*4)*2,{})
-  c.fillStyle='#f7ecd2';c.font='10px sans-serif';c.fillText('▼',ui.aim,G.TOP_Y-14)
  }
  if(sim)for(const b of sim.balls){
   const speed=Math.hypot(b.vx,b.vy)
@@ -628,7 +722,13 @@ function draw(now){
  ui.fx=ui.fx.filter(f=>now-f.born<(f.k==='text'?900:340))
  for(const f of ui.fx){
   const p=(now-f.born)/(f.k==='text'?900:340)
-  if(f.k==='ring'){c.globalAlpha=1-p;c.strokeStyle=f.color;c.lineWidth=1.5;c.beginPath();c.arc(f.x,f.y,4+f.size*p,0,7);c.stroke()}
+  if(f.k==='ring'){
+   c.globalAlpha=1-p;c.strokeStyle=f.color;c.fillStyle=f.color;c.lineWidth=1.8
+   c.beginPath();c.arc(f.x,f.y,4+f.size*p,0,7);c.stroke()
+   if(f.size>17)roundMark(c,f.x,f.y,()=>{
+    for(let n=0;n<6;n++){c.rotate(Math.PI/3);c.fillRect(8+f.size*p,-1.5,4,3)}
+   })
+  }
   else if(f.k==='link'){
    c.globalAlpha=1-p;c.strokeStyle='#ffacd2';c.lineWidth=4-p*3
    c.setLineDash([8,4]);c.lineDashOffset=-p*22
@@ -636,17 +736,23 @@ function draw(now){
    c.setLineDash([]);c.lineDashOffset=0
   }
   else{
-   c.globalAlpha=p<.7?1:(1-p)/.3;c.font=`800 ${f.size}px Consolas,"Malgun Gothic",monospace`
-   c.lineWidth=3;c.strokeStyle='#0d1430';c.strokeText(f.s,f.x,f.y-p*26);c.fillStyle=f.color;c.fillText(f.s,f.x,f.y-p*26)
+   c.globalAlpha=p<.7?1:(1-p)/.3
+   roundMark(c,f.x,f.y-p*26,()=>{
+    c.font=`900 ${Math.round(f.size*1.48)}px system-ui,sans-serif`
+    c.lineWidth=5;c.strokeStyle='#3b2238';c.strokeText(f.s,0,0);c.fillStyle=f.color;c.fillText(f.s,0,0)
+   })
   }
  }
  c.globalAlpha=1
 }
 function ball(c,x,y,b){
- const fill=c.createRadialGradient(x-2.5,y-3,1,x,y,G.RB)
- fill.addColorStop(0,'#fff');fill.addColorStop(1,b.gold?'#f2c230':'#c9d3ee')
- c.fillStyle=fill;c.beginPath();c.arc(x,y,G.RB,0,7);c.fill()
- if(b.heat||b.frost||b.lens){c.strokeStyle=b.lens?'#fff':b.heat?'#f2875a':'#6fc3e8';c.lineWidth=2;c.stroke()}
+ roundMark(c,x,y,()=>{
+  const fill=c.createRadialGradient(-3,-4,1,0,0,11)
+  fill.addColorStop(0,'#fffdf0');fill.addColorStop(.42,b.heat?'#ffdf9a':'#b9ffec')
+  fill.addColorStop(1,b.gold?'#f0ad3f':b.heat?'#ec7661':'#39c4b0')
+  c.fillStyle=fill;c.beginPath();c.arc(0,0,10.5,0,7);c.fill()
+  c.strokeStyle=b.lens?'#fff':b.frost?'#9ad8ff':'#4a394b';c.lineWidth=1.5;c.stroke()
+ })
 }
 
 function frame(now){

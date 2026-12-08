@@ -15,7 +15,7 @@ const shapes={
  pinwheel:[['M16 16L16 28',null],['M16 16L5 13L5 5L16 9ZM16 16L19 5L27 5L23 16Z',pink],['M16 16L27 19L27 27L16 23ZM16 16L13 27L5 27L9 16Z',blue]],
  balloon:[['M16 23L12 28L17 30',null],['M16 3Q31 3 27 15Q25 21 16 24Q5 20 5 12Q5 3 16 3Z',pink],['M9 11Q10 7 15 7',cream]],
  blossom:[['M16 10Q18 2 23 5Q27 7 24 13Q31 13 29 19Q27 24 21 21Q22 28 16 28Q10 28 11 21Q3 25 3 18Q3 13 10 13Q6 7 11 5Q15 4 16 10Z',pink],['M16 13A3 3 0 1 0 16 19A3 3 0 1 0 16 13Z',cream]],
- cat:[['M5 16L5 5L13 10H19L27 5V16Q31 27 16 28Q1 27 5 16Z',orange],['M9 17H12V19H9ZM20 17H23V19H20ZM14 21H18L16 24Z',ink]],
+ cat:[['M5 16L5 5L13 10H19L27 5V16Q31 27 16 28Q1 27 5 16Z',orange],['M7 8L11 12H7ZM25 8L21 12H25Z',pink],['M9 21Q16 17 23 21Q23 27 16 27Q9 27 9 21Z',cream]],
  prism:[['M16 3L29 16L16 29L3 16Z',blue],['M16 3L20 16L16 29L12 16Z',cream],['M3 16H29',null]],
  magnet:[['M5 7H13V18Q16 24 19 18V7H27V18Q27 28 16 28Q5 28 5 18Z',pink],['M5 7H13V13H5ZM19 7H27V13H19Z',cream]],
  furnace:[['M6 17H26L23 27H9Z',orange],['M14 19Q6 17 12 10Q14 14 16 4Q26 10 22 18Z',cream],['M11 23H21',null]],
@@ -39,6 +39,8 @@ const shapes={
  star:[['M16 3L20 11L29 12L22 19L24 28L16 24L8 28L10 19L3 12L12 11Z',cream],['M16 8V19M12 15H20',null]],
 }
 
+const faces={bell:[16,16],candle:[16,21],cat:[16,18],blossom:[16,16],balloon:[17,13],
+ egg:[16,13],tea:[15,18],vault:[16,16],shrub:[16,15],star:[16,16]}
 const sprites=new Map(),urls=new Map()
 export function sprite(id){
  if(sprites.has(id))return sprites.get(id)
@@ -50,10 +52,28 @@ export function sprite(id){
  c.lineJoin=c.lineCap='round'
  for(const [data,fill=color] of shapes[id]){
   const path=new Path2D(data)
-  if(fill){c.fillStyle=fill;c.fill(path)}
+  if(fill){
+   c.fillStyle=fill
+   if(fill!==ink&&fill!==cream){
+    const glaze=c.createLinearGradient(0,2,0,30)
+    glaze.addColorStop(0,'#fff3cf');glaze.addColorStop(.31,fill);glaze.addColorStop(1,fill)
+    c.fillStyle=glaze
+   }
+   c.fill(path)
+  }
   c.lineWidth=fill?1.6:2.15
   c.strokeStyle=ink;c.stroke(path)
   if(!fill){c.lineWidth=.95;c.strokeStyle=color;c.stroke(path)}
+ }
+ const face=faces[id]
+ if(face){
+  const [x,y]=face
+  c.fillStyle=ink
+  for(const dx of [-2.4,2.4]){c.beginPath();c.ellipse(x+dx,y,1,1.2,0,0,Math.PI*2);c.fill()}
+  c.strokeStyle=ink;c.lineWidth=.8
+  c.beginPath();c.moveTo(x-1.3,y+2);c.quadraticCurveTo(x,y+3.5,x+1.3,y+2);c.stroke()
+  c.fillStyle='#ed777eae'
+  for(const dx of [-4.1,4.1]){c.beginPath();c.ellipse(x+dx,y+1.5,1.2,.6,0,0,Math.PI*2);c.fill()}
  }
  sprites.set(id,art)
  return art
