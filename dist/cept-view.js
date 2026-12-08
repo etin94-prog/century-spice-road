@@ -1261,7 +1261,7 @@ function presentLapBonus(){
   const fresh=lapSeen.game===matchKey();lapSeen={game:matchKey(),sequence:event.sequence};
   if(!fresh||s.battle||pending)return;
   const box=el('div',null,'lap-bonus');box.setAttribute('role','status');box.style.setProperty('--seat',colors[event.seat]);
-  const rows=[['기본',event.base],['영지 '+event.landCount+'곳',event.lands],['호부',event.symbols],...(event.extra?[['추가',event.extra]]:[])];
+  const rows=[['기본',event.base],['영지 '+event.landCount+'곳',event.lands],['호부',event.symbols],...(event.catchUp?[['추격',event.catchUp]]:[]),...(event.extra?[['추가',event.extra]]:[])];
   const table=el('dl');
   for(const [label,value] of rows){table.append(el('dt',label),el('dd',(value>=0?'+':'')+value+'G'));}
   table.append(el('dt','합계','total'),el('dd',(event.total>=0?'+':'')+event.total+'G','total'));

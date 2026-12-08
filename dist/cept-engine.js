@@ -726,6 +726,9 @@ function createCepter(edition="ps2"){
           const landBonus=begins?(s.players.length===2?60:80):handheld?s.players.length*10:20;
           p.cash+=fixed+landBonus*lands;
           const cashAfterLand=p.cash;
+          // A trailing cepter's lap pays a share of the gap to the richest rival, on maps that set it (the NEW duels).
+          const leaderTotal=m.catchUp?Math.max(...s.players.map((_,i)=>i===s.turn||allied(s,s.turn,i)?-Infinity:total(s,i))):0;
+          const catchUp=m.catchUp?Math.min(m.catchUpCap||400,Math.max(0,Math.floor((leaderTotal-total(s,s.turn))*m.catchUp/10)*10)):0;
           if(handheld){
             for(const [k,n] of p.symbols.entries()){
               if(!n)continue;
@@ -748,6 +751,7 @@ function createCepter(edition="ps2"){
             const bonus=p.cash-cashBeforeLap;q.cash+=bonus;
             note(s,q.name+' · 트레스패스 +'+bonus+'G');
           }
+          if(catchUp){p.cash+=catchUp;note(s,p.name+' · 추격 보너스 +'+catchUp+'G');}
           note(s,p.name+' · '+p.lap+'주 완주');
           // What the lap paid, line by line: base, lands, symbols and anything added on top.
           {
@@ -756,7 +760,8 @@ function createCepter(edition="ps2"){
               symbols:cashAfterLand===cashBeforeLap+fixed+landPart?gained-fixed-landPart:0,total:gained,heal:begins?'HP +'+healed:'MHP '+healed+'%'};
             const symbolPart=s.lapEvent.symbols;
             // Feast, triumph and the like are counted apart from the symbol dividend.
-            const extra=gained-fixed-landPart-symbolPart;
+            const extra=gained-fixed-landPart-symbolPart-catchUp;
+            if(catchUp)s.lapEvent.catchUp=catchUp;
             if(extra){s.lapEvent.extra=extra;}
           }
         }
@@ -1367,7 +1372,7 @@ function createCepter(edition="ps2"){
           revolt&&(d.g==='stormshield'&&[1,3].includes(d.element)||d.g==='magmashield'&&[0,2].includes(d.element))||
           !guard?.firstEquipment&&(d.g==='earthshield'&&(d.element===2||a.element===2)||d.g==='windshield'&&(d.element===3||a.element===3))||d.g==='dragonhelm'&&[1,2].includes(a.element)||
           matches(d.c.neutralizes,a)||d.c.neutralizeRaces?.includes(a.c.catalog?.race)||d.c.blocksBaseSTAtMost!=null&&fx.strength(a.u)<=d.c.blocksBaseSTAtMost||
-          d.c.blocksBaseSTAtLeast!=null&&fx.strength(a.u)>=d.c.blocksBaseSTAtLeast||d.c.blocksLarge&&fx.max(a.u)>=(edition==='saga'&&d.n==='rahab'?50:40)||d.c.blocksSmall&&fx.max(a.u)<=30||d.c.blocksFirst&&a.c.first||
+          d.c.blocksBaseSTAtLeast!=null&&fx.strength(a.u)>=d.c.blocksBaseSTAtLeast||d.c.blocksLarge&&fx.max(a.u)>=(edition==='saga'&&d.n==='rahab'||edition==='revolt'&&d.n==='sigurd'?50:40)||d.c.blocksSmall&&fx.max(a.u)<=30||d.c.blocksFirst&&a.c.first||
           d.n==='caitsith'&&fx.strength(a.u)>=40||d.c.blocksWithArmor&&d.gear?.category==='armor'||(revolt||begins||handheld)&&d.n==='apsaras'&&t.level>=3||d.n==='undine'&&a.element===1||d.n==='migoal'&&[0,3].includes(a.element))lines.push('무효화 할 수 없었다');
       }
       if(!scroll&&!muted){
@@ -1380,7 +1385,7 @@ function createCepter(edition="ps2"){
           revolt&&(d.g==='stormshield'&&[1,3].includes(d.element)||d.g==='magmashield'&&[0,2].includes(d.element))||
           !guard?.firstEquipment&&(d.g==='earthshield'&&(d.element===2||a.element===2)||d.g==='windshield'&&(d.element===3||a.element===3))||d.g==='dragonhelm'&&[1,2].includes(a.element)||
           matches(d.c.neutralizes,a)||d.c.neutralizeRaces?.includes(a.c.catalog?.race)||d.c.blocksBaseSTAtMost!=null&&fx.strength(a.u)<=d.c.blocksBaseSTAtMost||
-          d.c.blocksBaseSTAtLeast!=null&&fx.strength(a.u)>=d.c.blocksBaseSTAtLeast||d.c.blocksLarge&&fx.max(a.u)>=(edition==='saga'&&d.n==='rahab'?50:40)||d.c.blocksSmall&&fx.max(a.u)<=30||d.c.blocksFirst&&a.c.first||
+          d.c.blocksBaseSTAtLeast!=null&&fx.strength(a.u)>=d.c.blocksBaseSTAtLeast||d.c.blocksLarge&&fx.max(a.u)>=(edition==='saga'&&d.n==='rahab'||edition==='revolt'&&d.n==='sigurd'?50:40)||d.c.blocksSmall&&fx.max(a.u)<=30||d.c.blocksFirst&&a.c.first||
           d.n==='caitsith'&&fx.strength(a.u)>=40||d.c.blocksWithArmor&&d.gear?.category==='armor'||(revolt||begins||handheld)&&d.n==='apsaras'&&t.level>=3||d.n==='undine'&&a.element===1||d.n==='migoal'&&[0,3].includes(a.element);
         if(!orb&&reflects&&!(revolt&&blocks)){reflectNormal(a,damage);lines.push('반사 '+damage);return 'reflect';}
         if(!orb&&blocks){lines.push(oddTens?d.c.name+' · '+damage+' 피해 무효':'공격 무효');return 'block';}

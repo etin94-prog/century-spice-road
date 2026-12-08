@@ -33,7 +33,6 @@ const CepterCreatureText=(()=>{
     littlefossil:'전투에서 상대에게 격파되면 자이언트 랫으로 변합니다.',
     metalshambler:'내 보유 마력이 상대보다 적으면 전투 ST가 30 오르고 전투 HP가 30 내립니다.',
     ogrelord:'지도에 레드·옐로 오거가 하나라도 있으면 전투 ST가 30 오릅니다. 블루·그린 오거가 하나라도 있으면 전투 HP가 30 오릅니다.',
-    taotieh:'적을 격파해 이기면 기본 ST와 최대 HP가 각각 10 오릅니다. 상한은 100입니다.',
     lukoie:'교전 영지에 인챈트가 없으면 전투 HP가 20 오릅니다.',
     rahab:'최대 HP가 50 이상인 상대의 일반 공격을 무효화합니다. 교전에 참여하지 않고 지도에 있으면 수·풍 속성 크리처의 전투 HP를 10 올립니다.',
     ukobach:'내 보유 마력이 상대보다 적으면 전투 ST와 HP가 20씩 오릅니다.',
@@ -436,7 +435,7 @@ const CepterCreatureText=(()=>{
       burnacle:'고른 영지에 안개를 걸어 통행료를 절반으로 줄입니다.',
       creepingflame:'이 크리처를 인접한 영지 한 곳으로 이동합니다. 상대 영지라면 침략합니다.',
       rockshell:'이 영지의 침략을 막고 통행료를 0G로 바꿉니다.',sakuya:'내 영지 한 곳을 지 속성으로 바꿉니다.'};
-    const begins={goldentotem:'400G를 얻고 이 크리처는 파괴됩니다.',sakuya:'내 영지 한 곳을 지 속성으로 바꿉니다.',fay:'고른 크리처의 기본 ST를 최대 100까지 20 올립니다.',
+    const begins={goldentotem:'400G를 얻고 이 크리처는 파괴됩니다.',witch:'고른 적의 손패에 있는 주문과 장비 한 장당 30G를 빼앗습니다.',sakuya:'내 영지 한 곳을 지 속성으로 바꿉니다.',fay:'고른 크리처의 기본 ST를 최대 100까지 20 올립니다.',
       algasphere:'자신의 HP와 최대 HP를 20 올립니다. 최대 HP는 100까지 오릅니다.',
       burnacle:'고른 영지의 통행료를 절반으로 줄입니다.',sanguivore:'고른 크리처의 최대 HP를 10 낮춥니다.',
       amabie:'고른 크리처의 HP와 최대 HP를 10 올립니다. 최대 HP는 100까지 오릅니다.',
@@ -496,7 +495,7 @@ const CepterCreatureText=(()=>{
     if(C.edition==='3ds'&&key==='generalguan')pieces.push('배치된 최대 HP 50 이상 크리처 한 마리마다 전투 ST +5.');
     if(card.invadeST)pieces.push('침략할 때 전투 ST +'+card.invadeST);
     if(firstEdition&&key==='roadrunner')pieces.push('영지 이동 명령으로 두 칸 떨어진 영지로 이동합니다.');
-    if(card.blocksLarge)pieces.push('최대 HP가 40 이상인 상대의 일반 공격을 무효화합니다.');
+    if(card.blocksLarge&&!(C.edition==='saga'&&key==='rahab'))pieces.push('최대 HP가 '+(C.edition==='revolt'&&key==='sigurd'?50:40)+' 이상인 상대의 일반 공격을 무효화합니다.');
     if(C.edition==='revolt'&&card.innateScroll==='base')pieces.push('장비 없이 공격하면 기본 ST만큼 두루마리 피해를 줍니다.');
     if(C.edition==='begins'&&card.innateScroll)pieces.push('금술. 장비 없이 공격하면 두루마리 피해 '+card.innateScroll+'을 줍니다.');
     if(card.scrollCriticalElements?.length)pieces.push(card.scrollCriticalElements.map(e=>C.elements[e]).join('·')+' 속성 상대에게 두루마리 강타가 적용됩니다.');
@@ -599,7 +598,7 @@ const CepterCreatureText=(()=>{
     if(card.regenerateHitRatio)pieces.push('상대 최대 HP의 '+Math.round(card.regenerateHitRatio*100)+'% 이상을 일반 공격으로 피해 입히고 생존하면 HP를 모두 회복합니다.');
     const special=C.edition==='3ds'&&key==='powdereater'?'영지 이동 명령으로 이동할 때 원래 영지에도 분신을 남깁니다. 주문으로 이동하면 분신이 생기지 않습니다.':
       (C.edition==='revolt'||C.edition==='3ds'&&['chimera','pyromancer','sulfurousballoon'].includes(key))&&revoltBattle[key]?revoltBattle[key]:
-      (C.edition==='begins'||C.edition==='3ds'&&['jackalope','humbaba','golem','leveller'].includes(key))&&beginsBattle[key]?beginsBattle[key]:
+      (C.edition==='begins'||C.edition==='saga'&&key==='humbaba'||C.edition==='3ds'&&['jackalope','humbaba','golem','leveller'].includes(key))&&beginsBattle[key]?beginsBattle[key]:
       C.edition==='begins'&&key==='fate'?'전투에서 격파되면 카드 한 장을 뽑습니다.':
       C.edition==='begins'&&key==='darkmaster'?'지도에 배치되어 전투에 참여하지 않으면 지 크리처의 전투 ST를 10 올립니다. 자신이 전투에 생존하면 100G를 지불합니다.':
       C.edition==='begins'&&key==='beelzebub'?'지도에 배치되어 전투에 참여하지 않으면 풍 크리처의 전투 ST를 10 올립니다. 자신이 전투에 생존하면 100G를 지불합니다.':
@@ -649,6 +648,7 @@ const CepterCreatureText=(()=>{
       firstEdition&&key==='battlegearbeta'?'배틀 기어 α를 지원으로 사용하면 번들 기어로 합체합니다.':
       firstEdition&&key==='ghost'?'상대를 격파하고 생존하면 자신의 HP가 10 감소합니다.':
       C.edition==='3ds'&&key==='deathgaze'?'적을 격파하면 80% 확률로 같은 카드를 상대의 손패와 북에서 모두 제거합니다.':
+      C.edition==='saga'&&key==='taotieh'?'적을 격파하고 생존하면 기본 ST와 최대 HP가 각각 10 오릅니다. 상한은 100입니다.':
       C.edition==='3ds'&&key==='taotieh'?'적을 격파하고 생존하면 기본 ST·최대 HP가 20씩 오릅니다. 상한은 100입니다.':
       C.edition==='3ds'&&key==='igneousfatui'?'일반 공격으로 피해를 준 상대를 70% 확률로 즉사시킵니다.':
       C.edition==='3ds'&&key==='nightfiend'?'전투 기본 ST는 교전 영지 레벨 × 20입니다.':

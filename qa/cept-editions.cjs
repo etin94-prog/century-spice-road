@@ -1738,11 +1738,11 @@ for(const [edition,count,mapCount] of [['dc',459,39],['ps1',361,37],['saturn',36
   step(light,4,[0]);
   assert.equal(light.players[0].cash,cash+200);
   assert.match(light.shrineNotice,/빛의 성소.*200G/);
-  const ordinary=atShrine('saga-2',1);
+  const ordinary=atShrine('saga-2',12);
   ordinary.tiles[2]={type:1,level:1,area:0,owner:1,unit:{id:id('warlock'),hp:25}};
   ordinary.tiles[4]={type:0,level:1,area:1,owner:1,unit:{id:id('minotaur'),hp:5}};
   ordinary.tiles[5]={type:1,level:1,area:0,owner:1,unit:{id:id('frostbeast'),hp:25}};
-  step(ordinary,1,[0,0]);
+  step(ordinary,12,[0,0]);
   assert.equal(ordinary.tiles[2].unit.hp,20);
   assert.equal(ordinary.tiles[4].unit,null);
   assert.equal(ordinary.tiles[5].unit.hp,25);
@@ -10027,7 +10027,7 @@ console.log('Saturn and PS1 Genie, Blast Sphere, Blood Blade and Blast Horn: bat
 {
   // Suggested books name cards by slug; a misspelled slug silently swaps its copies for Fire filler.
   const books=require('../dist/cept-edition-data').books;
-  const absent={ps1:['ashra','hellspawn'],saturn:['ashra','hellspawn','bandicoot']};
+  const absent={ps1:['hellspawn'],saturn:['hellspawn','bandicoot']};
   for(const edition of ['ps1','saturn']){
     const C=ps2.createEdition(edition),slugs=new Set(C.cards.filter(c=>!c.unlisted).map(c=>c.catalog.path.split('/').pop()));
     for(const [book,counts] of Object.entries(books))for(const slug of Object.keys(counts))

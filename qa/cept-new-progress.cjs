@@ -27,6 +27,27 @@ const study=require('../dist/cept-new-field-study.json');
   console.log('charts: 14 shapes, castle first, two forts, no dead end, connected, warps paired');
 }
 
+// The duels pay a trailing cepter's lap a share of the gap to the rival, shown on its own line; later chapters do not.
+{
+  const C=require('../dist/cept-engine').createEdition('ps2');W.install(C);
+  assert.deepEqual([C.maps['new-1'].catchUp,C.maps['new-4'].catchUpCap,C.maps['new-5'].catchUp],[.5,1000,undefined]);
+  const deck=books.find(b=>b.versions.ps2).versions.ps2.deck,random=Math.random;let seen=null;
+  for(let seed=1;seed<40&&!seen;seed++){
+    let r=seed;Math.random=()=>((r=Math.imul(r,1664525)+1013904223>>>0)/4294967296);
+    const g=C.start(2,1,0,'new-1',deck,deck,1,'duel',30);g.players[0].ai=true;let last=0;
+    for(let n=0;n<10000&&g.phase!=='over'&&!seen;n++){
+      const totals=g.players.map((_,i)=>C.total(g,i));C.play(g,C.ai(g));
+      const e=g.lapEvent;if(!e||e.sequence===last)continue;last=e.sequence;
+      if(e.catchUp){seen={e,before:totals};}
+    }
+  }
+  Math.random=random;
+  assert(seen,'a trailing cepter met the catch-up bonus');
+  const {e,before}=seen,gap=before[1-e.seat]-before[e.seat];
+  assert(gap>0&&e.catchUp%10===0&&e.catchUp<=Math.min(1000,gap*.5),'catch-up is half the gap, in tens, at most 1000G');
+  console.log('duels: the lap of a trailing cepter pays half the gap to the rival (+'+e.catchUp+'G)');
+}
+
 (async()=>{
   const server=createServer(process.env.TEMP||process.env.TMPDIR||'/tmp');
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

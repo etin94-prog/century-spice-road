@@ -459,8 +459,8 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 
 /* The match ends on a lit stage. */
 .victory-show{position:absolute;z-index:19;inset:var(--hud-height) 0 auto;height:min(46%,23rem);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;justify-items:center;align-content:start;gap:2px;padding:12px 12px 10px;
-  overflow:hidden;pointer-events:none;text-align:center;background:radial-gradient(ellipse 80% 90% at 50% 0,#fff4c8e6,#f0c86acc 26%,#6a4a1ae6 62%,#14100af2);border-bottom:2px solid #e6c47a;animation:victory-show 5.2s both}
-.victory-show.lost{background:radial-gradient(ellipse 80% 90% at 50% 0,#dfe8f2e6,#8fa8c4cc 26%,#2a3a52e6 62%,#0c1018f2);border-color:#9ab0c8}
+  overflow:hidden;pointer-events:none;text-align:center;background:radial-gradient(ellipse 80% 90% at 50% 0,#fff4c8,#f0c86a 26%,#6a4a1a 62%,#14100a);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:2px solid #e6c47a;animation:victory-show 5.2s both}
+.victory-show.lost{background:radial-gradient(ellipse 80% 90% at 50% 0,#dfe8f2,#8fa8c4 26%,#2a3a52 62%,#0c1018);border-color:#9ab0c8}
 .victory-rays{position:absolute;left:50%;top:-40%;width:160%;aspect-ratio:1;translate:-50% 0;z-index:-1;border-radius:50%;
   background:repeating-conic-gradient(from 0deg,#fff8 0 6deg,#fff0 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 10%,#0000 68%);mask:radial-gradient(circle,#000 10%,#0000 68%);animation:victory-rays 14s linear infinite}
 .victory-show small{font:800 12px/1.2 system-ui;letter-spacing:.3em;color:#3a2408}

@@ -89,8 +89,11 @@ const NewWorld = (() => {
     return {name:titles[index],device:devices[index],...(zone?{zone}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
       ...(Object.keys(transit).length?{transit}:{}),
       forts,checkpoints,castles:[0],gates:Object.fromEntries(checkpoints.map(id=>[id,id])),gateNames:{0:'시작 게이트',[forts[0]]:'북쪽 게이트',[forts[1]]:'남쪽 게이트'},
-      base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,storyGoal:3000+250*index+(goalShift[index]||0)};
+      base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,...(index<4?duel:{}),storyGoal:3000+250*index+(goalShift[index]||0)};
   }
+  // The duels (chapters 1-4) keep a beaten cepter in the race by a rule shown at the castle: each lap pays 40G more
+  // than the last, and a cepter behind the rival gets a share of the gap on top, up to a cap.
+  const duel={lapIncrement:40,catchUp:.5,catchUpCap:1000};
   // The round limit of a chapter: thirty for the three short duels, forty from the wind pass on.
   function rounds(stage){return stage<3?30:40;}
   function install(engine){titles.forEach((_,i)=>{engine.maps['new-'+(i+1)]=board(i,engine.edition);});}
@@ -121,10 +124,10 @@ const NewWorld = (() => {
   // finds is then bounded (0 to 600 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
   // with difficulty, so a harder setting never starts the reader with more.
   const handicap=[
-    [0,300,300,300,0,0,175,300,0,400,600,600,400,600],
-    [-90,130,-20,20,240,290,400,400,-300,340,400,400,-40,400],
-    [-90,10,-20,20,-300,220,160,210,-300,30,330,-300,-60,400],
-    [-90,-150,-20,20,-300,130,160,-40,-300,-270,120,-300,-300,30]
+    [380,600,600,600,0,0,175,300,0,400,600,600,400,600],
+    [-100,320,120,80,240,290,400,400,-300,340,400,400,-40,400],
+    [-100,20,90,80,-300,220,160,210,-300,30,330,-300,-60,400],
+    [-100,-260,-300,-300,-300,130,160,-40,-300,-270,120,-300,-300,30]
   ];
   // The win share aimed at for a player of middling judgement, by the number of rivals.
   const aims={1:[75,60,45,30],2:[62,45,32,20],3:[55,38,25,15]};
