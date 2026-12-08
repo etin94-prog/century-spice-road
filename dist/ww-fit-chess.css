@@ -510,6 +510,7 @@ html[data-table="world"] .hana-card.selected {
 /* Field cards the lifted card can take: a breathing white-gold halo and a "잡기" chip, so
    "can take" never looks like the solid gold ring of the card in my hand. */
 html[data-table="world"] .hana-field .hana-card.match {
+  translate: none;
   border-color: #fff3c8;
   box-shadow: 0 0 0 2px #fff3c8, 0 0 0 4px #ffd25e8c, 0 0 14px 3px #ffd25e88, 0 3px #513524, 2px 7px 8px #0c261c8c;
   animation: hana-take 1.4s ease-in-out infinite;
@@ -545,9 +546,46 @@ html[data-table="world"] .hana-card.has-match::after {
 html[data-table="world"] .hana-card.fresh:not(.match):not(.selected) { box-shadow: 0 0 0 2px #fff3c8b0, 0 1px #e0b36d, 0 3px #513524, 2px 5px 6px #0c261c8c; }
 html[data-table="world"] .hana-card[data-table-pressed] { filter: brightness(1.1); }
 
-.hana-field, .hana-hand { gap: 6px; justify-content: center; }
-html[data-table="world"] body[data-game="19"] #surface { gap: 6px; }
-html[data-table="world"] .hana-field .hana-card { --hw: 54px; }
+.hana-hand { gap: 6px; justify-content: center; }
+html[data-table="world"] #surface > .hana-field {
+  --field-card-width: 54px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, var(--field-card-width)));
+  flex: none;
+  gap: 6px;
+  justify-content: center;
+  align-content: start;
+}
+html[data-table="world"] #surface .hana-field > :is(.hana-card, .hana-empty) {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  aspect-ratio: 0.64;
+  padding: 0;
+}
+html[data-table="world"] #surface .hana-empty {
+  border: 1px dashed #f2dcac32;
+  border-radius: 6px;
+  background: #0c241d38;
+  box-shadow: none;
+}
+html[data-table="world"] #surface button.hana-empty {
+  border-color: #f3cb77;
+  background: #e8bb5830;
+  cursor: pointer;
+}
+html[data-table="world"] #surface button.hana-empty:hover,
+html[data-table="world"] #surface button.hana-empty:focus-visible {
+  background: #e8bb5855;
+}
+@media (orientation: portrait) {
+  html[data-table="world"] #surface > .hana-field {
+    grid-template-columns: repeat(6, minmax(0, var(--field-card-width)));
+  }
+}
+html[data-table="world"] body[data-game="19"] #surface { gap: 6px; justify-content: flex-start; }
+html[data-table="world"] body[data-game="19"] .desk > .rail { height: 55px; flex: none; }
 html[data-table="world"] .hana-hand .hana-card { --hw: 64px; }
 /* My hand on its own walnut rail, with a small header, directly above my seat bar. */
 .hana-rail {
@@ -565,8 +603,9 @@ html[data-table="world"] .hana-hand .hana-card { --hw: 64px; }
 html[data-table="world"] body[data-game="19"] #score { flex: none; white-space: nowrap; max-width: none; }
 .hana-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
   gap: 2px 8px;
   padding: 0 4px;
   color: #f2dcac;
@@ -575,12 +614,12 @@ html[data-table="world"] body[data-game="19"] #score { flex: none; white-space: 
 .hana-head .hana-title { font-size: 14px; }
 .hana-head .hana-stock { padding: 0 6px; border-radius: 6px; background: #0c241d99; color: #ead7b0; font-variant-numeric: tabular-nums; }
 .hana-head .hana-log {
-  flex: 1 1 100%;
+  flex: 1 1 0;
   min-width: 0;
   color: #fff4da;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
 }
 
@@ -631,6 +670,19 @@ html[data-table="world"] .hana-seat .hana-guide-key {
   box-shadow: inset 0 1px #ffe6b23a, inset 0 -1px #0007, 0 2px 4px #0b161280;
   color: #ead7b0;
 }
+.hana-seat.theirs {
+  display: grid;
+  flex: none;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: 30px 28px;
+}
+.hana-seat.theirs .hana-won {
+  grid-column: 1 / -1;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.hana-seat.theirs .hana-group { flex-shrink: 0; }
 .hana-seat.to-move { box-shadow: inset 0 -4px #efc675, inset 0 1px #ffe6b23a, 0 2px 4px #0b161280; }
 .hana-seat .hana-who { display: flex; gap: 6px; align-items: baseline; font: 600 13px/1.25 system-ui, sans-serif; white-space: nowrap; }
 .hana-seat.to-move .hana-who b { color: #ffe09a; }
@@ -703,14 +755,19 @@ html[data-table="world"] body[data-game="19"] .hana-summary ~ .hana-rail { displ
   }
   html[data-table="world"] body[data-game="19"] .hana-seat { padding: 3px 8px; gap: 2px 8px; }
   html[data-table="world"] body[data-game="19"] #surface { gap: 5px 10px; }
+  html[data-table="world"] body[data-game="19"] .desk > .rail { height: 44px; }
   html[data-table="world"] body[data-game="19"] .hana-seat.theirs { grid-area: them; }
   html[data-table="world"] body[data-game="19"] .hana-seat.mine { grid-area: me; }
   html[data-table="world"] body[data-game="19"] .hana-head { grid-area: head; }
   html[data-table="world"] body[data-game="19"] .hana-head .hana-log { -webkit-line-clamp: 1; }
-  html[data-table="world"] body[data-game="19"] .hana-field { grid-area: field; align-content: flex-start; gap: 5px; }
+  html[data-table="world"] body[data-game="19"] #surface > .hana-field {
+    --field-card-width: 50px;
+    grid-area: field;
+    grid-template-columns: repeat(6, minmax(0, var(--field-card-width)));
+    gap: 5px;
+  }
   html[data-table="world"] body[data-game="19"] :is(.hana-rail, .hana-prompt) { grid-area: hand; align-self: center; align-content: center; }
   html[data-table="world"] body[data-game="19"] .hana-prompt ~ .hana-rail { visibility: hidden; }
-  html[data-table="world"] body[data-game="19"] .hana-field .hana-card { --hw: 50px; }
   html[data-table="world"] body[data-game="19"] .hana-hand .hana-card { --hw: 52px; }
   html[data-table="world"] body[data-game="19"] .hana-hand { padding-top: 9px; gap: 9px 5px; }
   html[data-table="world"] body[data-game="19"] #surface .hana-hand .piece.hana-card.selected { translate: 0 -3px; scale: 1.02; }
@@ -1070,8 +1127,8 @@ html[data-table="world"] body[data-game="20"] .riichi-toggle.selected { box-shad
 }
 /* A narrow hand tile lifted by the first tap: the second tap on it discards. */
 html[data-table="world"] body[data-game="20"] .mj-hand .hand-tile.lifted { translate: 0 -10px; outline: 2px solid #ffd25e; outline-offset: -1px; z-index: 2; }
-.hana-presentation{margin-inline-start:auto;position:relative;z-index:5}
+.hana-presentation{order:1;margin-inline-start:auto;position:relative;z-index:5}
 .hana-presentation summary{cursor:pointer;color:inherit;font-size:.8rem;white-space:nowrap}
-.hana-presentation[open]{padding:.4rem .5rem;border:1px solid #b59a68;border-radius:.5rem;background:#18342a;color:#fff4d8}
+.hana-presentation-options{position:absolute;inset:100% 0 auto auto;min-width:max-content;padding:.4rem .5rem;border:1px solid #b59a68;border-radius:.5rem;background:#18342a;color:#fff4d8}
 .hana-presentation label{display:flex;gap:.4rem;justify-content:space-between;align-items:center;padding:.2rem 0;font-size:.8rem}
 .hana-presentation select{min-width:7rem;color:#171b17;background:#fffdf5}

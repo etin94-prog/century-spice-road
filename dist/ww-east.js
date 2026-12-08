@@ -1,6 +1,6 @@
-import { register, range, shuffle, seats, element } from './ww-core.js';
+import { register, range, shuffle, seats, element, readOption, writeOption } from './ww-core.js';
 import { setting } from './ww-paths.js';
-import { hwatuFace, hwatuPreference, setHwatuPreference } from './hwatu-theme.mjs';
+import { hwatuPreference, setHwatuPreference } from './hwatu-theme.mjs';
 import { strike } from './rh-sound.mjs';
 const months = [
   '송학',
@@ -32,6 +32,12 @@ const kinds = [
   'LCCC',
 ].join('');
 const kindNames = { L: '광', A: '열끗', R: '띠', C: '피' };
+const artMode = () => readOption('hana-art', 'korean', ['korean', 'original']);
+function hwatuFace(card) {
+  return artMode() === 'original'
+    ? 'art/worldwide/hwatu-classic/' + card + '.webp?v=vivid-1'
+    : 'rh-hwatu-korean/' + card + '.webp?v=sheet-1';
+}
 function yaku(cards) {
   const count = (k) => cards.filter((c) => kinds[c] === k).length,
     all = (a) => a.every((c) => cards.includes(c));
@@ -213,6 +219,7 @@ register(
       flipped = null,
       summary = null;
     const fresh = new Set();
+    let presentationOpen = false;
     function deal() {
       round++;
       do {
@@ -233,7 +240,7 @@ register(
     // Resume after reload: the stock in its order, both hands, the field, the captures, the koi-koi
     // calls and the match so far, plus any open choice (two same-month cards, stop or koi-koi).
     ui.save(() => ({
-      span, round, opener, total: total.slice(), stock: stock.slice(), hand: hand.map((h) => h.slice()), field: field.slice(),
+      span, round, opener, total: total.slice(), stock: stock.slice(), hand: hand.map((h) => h.slice()), field: field.filter((c) => c !== null), fieldSlots: field.slice(),
       won: won.map((w) => w.slice()), previous: previous.slice(), pending: pending && { c: pending.c, matches: pending.matches.slice(), fromDeck: !!pending.fromDeck },
       prompt, note, flipped, summary,
     }));
@@ -253,7 +260,12 @@ register(
       total[1] = s.total?.[1] | 0;
       stock = s.stock.slice();
       hand = s.hand.map((h) => h.slice());
-      field = s.field.slice();
+      // Old saves list only the occupied places. New saves also keep the empty places.
+      const slots = s.fieldSlots;
+      const occupiedSlots = Array.isArray(slots) && slots.length <= 48 && slots.filter((c) => c !== null);
+      field = occupiedSlots?.length === s.field.length && s.field.every((c, i) => c === occupiedSlots[i])
+        ? slots.slice()
+        : s.field.slice();
       won = s.won.map((w) => w.slice());
       previous = [s.previous?.[0] | 0, s.previous?.[1] | 0];
       pending = s.pending ? { c: s.pending.c, matches: s.pending.matches.slice(), fromDeck: !!s.pending.fromDeck } : null;
@@ -310,7 +322,7 @@ register(
       return best.o;
     });
     const label = (c) => months[c >> 2] + ' ' + kindNames[kinds[c]];
-    const sameMonth = (c) => field.filter((v) => v >> 2 === c >> 2);
+    const sameMonth = (c) => field.filter((v) => v !== null && v >> 2 === c >> 2);
     // A card face: the art fills the card; month and kind sit on a small band so they never
     // cover the picture or wrap.
     const picture = (ui, row, c, fn, weight = 0, extra = '') => {
@@ -370,8 +382,8 @@ register(
       ui.fx(ui.board.querySelectorAll('.hana-card'), 'land');
     }
     const beat = 0.3;
-    function resolve(p, c, fromDeck) {
-      const matches = field.filter((v) => v >> 2 === c >> 2);
+    function resolve(p, c, fromDeck, slot) {
+      const matches = sameMonth(c);
       if (fromDeck) {
         flipped = c;
         if (lastTurn) lastTurn.flip = true;
@@ -386,9 +398,9 @@ register(
         motion();
         return;
       }
-      capture(p, c, matches, fromDeck);
+      capture(p, c, matches, fromDeck, slot);
     }
-    function capture(p, c, matches, fromDeck) {
+    function capture(p, c, matches, fromDeck, slot) {
       lastTurn?.log.push(
         (fromDeck ? '더미 ' : '') +
           label(c) +
@@ -408,8 +420,13 @@ register(
       if (p === ui.me && matches.length && !fromDeck) ui.buzz('capture');
       if (matches.length) {
         won[p].push(c, ...matches);
-        field = field.filter((v) => !matches.includes(v));
-      } else field.push(c);
+        for (const match of matches) field[field.indexOf(match)] = null;
+      } else {
+        // Reuse a vacant slot without shifting any of the remaining field cards.
+        const empty = slot ?? field.indexOf(null);
+        while (field.length < empty) field.push(null);
+        field[empty < 0 ? field.length : empty] = c;
+      }
       pending = null;
       if (!fromDeck) {
         resolve(p, stock.pop(), true);
@@ -449,7 +466,7 @@ register(
     }
     // Playing a hand card. With two same-month cards on the field, a field card the player
     // already tapped is the one taken (the same choice the pending step asks for).
-    function playHand(p, c, pick) {
+    function playHand(p, c, pick, slot) {
       lastTurn = { p, log: [] };
       flipped = null;
       note = '';
@@ -457,7 +474,7 @@ register(
       chosen = null;
       hand[p].splice(hand[p].indexOf(c), 1);
       if (pick !== undefined && sameMonth(c).length === 2) capture(p, c, [pick], false);
-      else resolve(p, c, false);
+      else resolve(p, c, false, slot);
     }
     // One seat: hand (backs for the other seat), captured cards grouped by kind, and current points.
     // The seat shown face up is ui.me (the seat to move when two people share the device).
@@ -524,28 +541,35 @@ register(
       const head = element('div', 'hana-head');
       head.append(element('b', 'hana-title', '바닥패'), element('span', 'hana-stock', '더미 ' + stock.length));
       const presentation = element('details', 'hana-presentation');
-      presentation.append(element('summary', '', '화투 설정'));
+      presentation.open = presentationOpen;
+      presentation.ontoggle = () => { if (presentation.isConnected) presentationOpen = presentation.open; };
+      const options = element('div', 'hana-presentation-options');
+      presentation.append(element('summary', '', '화투 설정'), options);
       for (const [kind, label, choices] of [
-        ['art', '그림', ['선명한 화투', '기존 그림']],
-        ['sound', '타격음', ['찰싹', '기존 타격음']]
+        ['art', '그림', [['korean', '한국화투'], ['original', 'Original']]],
+        ['sound', '타격음', [['classic', '찰싹'], ['original', '기존 타격음']]]
       ]) {
         const row = element('label', '', label);
         const select = element('select');
-        for (const [i, value] of ['classic', 'original'].entries()) {
-          const option = element('option', '', choices[i]);
+        for (const [value, name] of choices) {
+          const option = element('option', '', name);
           option.value = value;
           select.append(option);
         }
-        select.value = hwatuPreference(kind);
+        select.value = kind === 'art' ? artMode() : hwatuPreference('sound');
         select.onchange = () => {
-          setHwatuPreference(kind, select.value);
-          if (kind === 'sound') ui.sfx(select.value === 'classic' ? 'hanaClassicHit' : 'hanaHit');
-          else ui.paint();
+          if (kind === 'art') {
+            writeOption('hana-art', select.value);
+            presentationOpen = true;
+            ui.paint();
+          } else {
+            setHwatuPreference('sound', select.value);
+            ui.sfx(select.value === 'classic' ? 'hanaClassicHit' : 'hanaHit');
+          }
         };
         row.append(select);
-        presentation.append(row);
+        options.append(row);
       }
-      head.append(presentation);
       const up = pending?.fromDeck ? pending.c : flipped;
       if (up !== null && up !== undefined && !summary) {
         const card = element('i', 'hana-flip');
@@ -553,6 +577,7 @@ register(
         card.setAttribute('aria-label', '더미에서 뒤집은 패 ' + label(up));
         head.append(card);
       }
+      head.append(presentation);
       if (note && !(lastTurn && lastTurn.p !== p)) head.append(element('span', 'hana-log', note));
       ui.board.append(head);
       const table = element('div', 'row hana-field');
@@ -567,7 +592,21 @@ register(
         setTimeout(() => toast.remove(), 2600);
       }
       const pickable = chosen !== null ? sameMonth(chosen) : [];
-      for (const c of field) {
+      const canPlace = own && chosen !== null && !pickable.length && !pending && !prompt && !summary && !ui.ended;
+      const slots = Math.max(12, field.length + Number(!field.includes(null)));
+      for (let slot = 0; slot < slots; slot++) {
+        const c = field[slot];
+        if (c == null) {
+          const empty = canPlace
+            ? ui.button(table, '', () => playHand(p, chosen, undefined, slot), 'hana-empty', 0, '빈자리 ' + (slot + 1) + '에 내기')
+            : element('span', 'hana-empty');
+          if (!canPlace) {
+            empty.setAttribute('aria-hidden', 'true');
+            table.append(empty);
+          }
+          empty.dataset.slot = slot;
+          continue;
+        }
         let card;
         if (pending?.matches.includes(c))
           card = picture(
@@ -584,6 +623,7 @@ register(
         else if (pickable.includes(c))
           card = picture(ui, table, c, () => playHand(p, chosen, c), 0, ' match');
         else card = picture(ui, table, c, null);
+        card.dataset.slot = slot;
         if (card.tagName === 'SPAN')
           ui.why(
             card,
@@ -604,7 +644,7 @@ register(
         ui.status(
           pickable.length
             ? label(chosen) + ' · 빛나는 짝을 누르세요'
-            : label(chosen) + ' · 다시 누르면 바닥에 내요',
+            : label(chosen) + ' · 빈자리를 누르면 패를 내려놓아요',
         );
       }
       if (prompt) {

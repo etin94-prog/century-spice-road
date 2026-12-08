@@ -18,7 +18,7 @@ const entry = modules.find(([, ids]) => ids.includes(id));
 if (!entry) {
   location.replace('./#worldwide');
 } else {
-  await import('./ww-' + entry[0] + '.js' + (entry[0] === 'cards' ? '?v=deal-1' : ''));
+  await import('./ww-' + entry[0] + '.js' + (id === 19 ? '?v=hwatu-slots-1' : entry[0] === 'cards' ? '?v=deal-1' : ''));
   const def = games.get(id),
     name = title(id),
     dialog = document.querySelector('#dialog'),
