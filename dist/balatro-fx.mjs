@@ -1,7 +1,7 @@
 // Low-resolution marbling, drawn at a limited frame rate.
 const canvas=document.querySelector('#felt'),ctx=canvas.getContext('2d'),w=canvas.width=216,h=canvas.height=128
 const img=ctx.createImageData(w,h),motion=matchMedia('(prefers-reduced-motion: reduce)')
-let last=-1000,mode='',reduce=false
+let last=-1000,mode='',reduce=false,ante=1
 const palettes={
  celestial:['141f45','182555','21366b','2e4782','47529c','544282','363461','182049'],
  arcana:['271b37','42294f','563566','714680','935980','70406b','45294b','271b37'],
@@ -14,7 +14,7 @@ const palettes={
  boss:['241414','381714','592319','793024','90372a','62201c','411715','2d1616']
 }
 for(const k in palettes)palettes[k]=palettes[k].map(hex=>hex.match(/../g).map(n=>parseInt(n,16)))
-export function background(k,quiet){if(k!==mode||quiet!==reduce){mode=k;reduce=quiet;paint(performance.now())}music()}
+export function background(k,quiet,a=1){ante=a;if(k!==mode||quiet!==reduce){mode=k;reduce=quiet;paint(performance.now())}music()}
 function paint(time){
  last=time
  const t=time/9500,p=palettes[mode]||palettes.title
@@ -95,15 +95,31 @@ export function sound(k,n=0){
  else if(k==='lose'){[311,294,247,165].forEach((f,i)=>tone(f,.65,.1,'triangle',i*.16))}
  else [392,494,587,784,988].forEach((f,i)=>tone(f,.44,.09,'triangle',i*.07))
 }
-// Four original synthesized tracks: main, shop, booster packs, boss blind.
+// Loops: 1 main, 2 shop, 3 booster packs, 4 boss blind, 5 main from ante 4,
+// 6 main from ante 7 and endless, 7 final boss, 8 ending. Stingers play once:
+// 9 boss cleared, 10 final boss cleared, 11 game over. A file that is not
+// there yet falls back to the next choice, so slots can be filled later.
 // Each plays through a gain node so the volume slider works on iOS too.
-const trackFor=k=>k==='shop'?2:k==='boss'?4:['arcana','celestial','spectral','buffoon','standard'].includes(k)?3:1
-const tracks={}
-let playing=0
-function track(n){
+const packs=['arcana','celestial','spectral','buffoon','standard']
+function choices(k){
+ if(k==='shop')return [2]
+ if(packs.includes(k))return [3]
+ if(k==='boss')return ante>=8?[7,4]:[4]
+ if(k==='ending')return [8,1]
+ if(k==='play')return ante>=7?[6,5,1]:ante>=4?[5,1]:[1]
+ return [1]
+}
+// Slots whose mp3 is in dist/audio. Add a number here when its file lands;
+// the others are never requested and fall back as described above.
+const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4])
+const tracks={},missing=new Set([5,6,7,8,9,10,11].filter(n=>!shipped.has(n)))
+const trackFor=k=>choices(k).find(n=>!missing.has(n))||1
+let playing=0,sting=null
+function track(n,loop=true){
  if(!tracks[n]){
-  const el=new Audio('audio/bgm-balatro-0'+n+'.mp3')
-  el.loop=true;el.preload='auto'
+  const el=new Audio('audio/bgm-balatro-'+String(n).padStart(2,'0')+'.mp3')
+  el.loop=loop;el.preload='auto'
+  el.addEventListener('error',()=>{if(missing.has(n))return;missing.add(n);if(sting?.n===n)sting=null;music()})
   const gain=ac.createGain();gain.gain.value=0
   ac.createMediaElementSource(el).connect(gain).connect(ac.destination)
   tracks[n]={el,gain}
@@ -116,17 +132,33 @@ function fade(t,to,time=.8){
 }
 export function music(){
  if(!ac)return
- const want=settings?.music&&!document.hidden&&(settings.musicVolume??80)>0?trackFor(mode):0
+ const want=settings?.music&&!document.hidden&&(settings.musicVolume??80)>0&&!sting?.live?trackFor(mode):0
  const level=.55*(settings?.musicVolume??80)/80
- for(const [n,t] of Object.entries(tracks))if(+n!==want&&!t.el.paused){
+ for(const [n,t] of Object.entries(tracks))if(+n!==want&&!t.el.paused&&sting?.n!==+n){
   fade(t,0)
   clearTimeout(t.stop);t.stop=setTimeout(()=>{if(playing!==+n)t.el.pause()},850)
  }
  playing=want
  if(!want)return
  const t=track(want)
+ if(missing.has(want))return music()
  clearTimeout(t.stop)
  fade(t,level)
  if(t.el.paused)t.el.play().catch(()=>{})
 }
-document.addEventListener('visibilitychange',music)
+// Stingers duck the loop, play once, then the loop fades back in.
+export function stinger(name){
+ const n={boss:9,final:10,lose:11}[name]
+ if(!ac||!n||missing.has(n)||!settings?.music||document.hidden||!((settings.musicVolume??80)>0))return
+ const t=track(n,false),level=.62*(settings.musicVolume??80)/80
+ if(sting&&sting.n!==n){sting.t.el.pause()}
+ // Duck the loop only once the stinger really plays, so a slot without a
+ // file never makes the music dip.
+ const s={n,t,live:false};sting=s;clearTimeout(t.stop)
+ t.el.currentTime=0;t.gain.gain.cancelScheduledValues(ac.currentTime);t.gain.gain.setValueAtTime(level,ac.currentTime)
+ const done=()=>{if(sting!==s)return;sting=null;music()}
+ t.el.onplaying=()=>{if(sting===s&&!s.live){s.live=true;music()}}
+ t.el.onended=done
+ t.el.play().catch(done)
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&sting){sting.t.el.pause();sting=null}music()})

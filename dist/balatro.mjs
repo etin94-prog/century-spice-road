@@ -4,7 +4,7 @@ import * as P from './balatro-progress.mjs?v=deck-1'
 import * as D from './balatro-data.mjs?v=deck-1'
 import * as E from './balatro-engine.mjs?v=deck-1'
 import * as S from './balatro-score.mjs?v=deck-1'
-import {audio,sound,background,logo} from './balatro-fx.mjs?v=story-1'
+import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=bgm-1'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=help-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
@@ -364,7 +364,7 @@ function render(){
  const oldScreen=app.querySelector('.area')?.className
  document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')+(!home&&s.phase==='play'&&s.blind===2?' bossfight':'')+(!home&&s.phase==='play'&&s.left===1&&!busy?' crisis':'')
  if(!home&&s)document.body.style.setProperty('--boss','hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)')
- background(home?'title':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet)
+ background(home?'title':s.phase==='won'?'ending':s.phase==='lost'?'play':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet,home?1:s.ante)
  app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
  if(coach){
@@ -738,7 +738,7 @@ async function submit(){
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=Number.isNaN(E.target(s))?0:meter(old+result.total)
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
-  if(s.phase==='cash')sound('win');else if(s.phase==='lost')sound('lose');else sound('money')
+  if(s.phase==='cash'){sound('win');if(s.blind===2)stinger(s.ante===8?'final':'boss')}else if(s.phase==='lost'){sound('lose');stinger('lose')}else sound('money')
   await delay(fast?80:330/speed())
   await drama(result,old,goalNow,bestBefore,fast)
   if(before)await explainHand(result,before,played,heldBefore,old)
