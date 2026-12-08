@@ -6,6 +6,7 @@ import * as E from './balatro-engine.mjs?v=fx-1'
 import * as S from './balatro-score.mjs?v=text-1'
 import {audio,sound,background,logo} from './balatro-fx.mjs?v=story-1'
 import * as T from './balatro-story.mjs?v=story-1'
+import * as H from './balatro-help.mjs?v=help-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -34,6 +35,9 @@ const runName=()=>s.challenge?'챌린지 '+s.challenge+' · '+P.rules(s).name:D.
 const fmt=n=>n==null?'–':!Number.isFinite(Number(n))?'naneinf':n>=1e12?Number(n).toExponential(3):n.toLocaleString('ko-KR',{maximumFractionDigits:3})
 const meter=n=>Number.isFinite(n)?n:Number.MAX_VALUE
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+// Phones move cards with the long-press code below; the browser's own
+// drag-and-drop would take over a long press and cancel it, so only mice get it.
+const nativeDrag=matchMedia('(hover:hover) and (pointer:fine)').matches
 const btn=(a,label,cls='',disabled=false,attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled ':'')+attrs+'>'+label+'</button>'
 const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
 const money=n=>'<strong class="gold">$'+n+'</strong>'
@@ -114,7 +118,7 @@ function art(a){
 function tile(a,g,i,caption=''){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
  if(!hidden&&g==='j'&&progress.stickers[a.k]!=null)caption='✓ '+P.stakeNames[progress.stickers[a.k]]
- return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(['j','items'].includes(g)?'draggable="true"':''))
+ return btn('inspect '+g+' '+i,(hidden?back(s.deck):art(a))+(caption?'<em>'+caption+'</em>':''),'tile '+(g==='j'&&(s.off===i||a.expired)?'muted':''),false,'aria-label="'+(hidden?'뒤집힌 조커':label(a))+'" title="'+(hidden?'뒤집힌 조커':desc(a))+'" '+(['j','items'].includes(g)?'data-drag draggable="'+nativeDrag+'"':''))
 }
 const logoHTML=logo()
 const resumable=()=>s&&s.phase!=='lost'&&!(s.challenge&&s.won)
@@ -317,7 +321,7 @@ function tray(){
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
   const id=c.id,hidden=s.hidden.includes(id),on=sel.includes(id),dead=s.phase==='play'&&S.dead(s,c)
-  return btn('select '+id,card(c,hidden)+(dead?'<em>무효</em>':s.forced===id?'<em>필수</em>':''),'playing '+(on?'chosen ':'')+(dead?'muted':''),false,'aria-pressed="'+on+'" aria-label="'+(hidden?'뒤집힌 카드':label({...c,t:'card'}))+'" title="'+(hidden?'뒤집힌 카드':desc({...c,t:'card'}))+'" draggable="true" style="--i:'+i+';--tilt:'+(i-(s.hand.length-1)/2)*1.6+'deg"')
+  return btn('select '+id,card(c,hidden)+(dead?'<em>무효</em>':s.forced===id?'<em>필수</em>':''),'playing '+(on?'chosen ':'')+(dead?'muted':''),false,'aria-pressed="'+on+'" aria-label="'+(hidden?'뒤집힌 카드':label({...c,t:'card'}))+'" title="'+(hidden?'뒤집힌 카드':desc({...c,t:'card'}))+'" data-drag draggable="'+nativeDrag+'" style="--i:'+i+';--tilt:'+(i-(s.hand.length-1)/2)*1.6+'deg"')
  }).join('')+'</div>'
 }
 const cardTips={stone:'돌 카드 · 무늬·숫자가 없어 족보에는 안 들어가지만, 함께 내면 항상 점수에 들어가 칩 +50',bonus:'보너스 카드 · 득점하면 칩 +30 추가',mult:'배수 카드 · 득점하면 배수 +4',wild:'와일드 카드 · 모든 무늬로 취급해 플러시에 유리',glass:'유리 카드 · 득점하면 배수 ×2, 1/4 확률로 깨짐',steel:'강철 카드 · 내지 않고 손에 남겨 두면 배수 ×1.5',gold:'금 카드 · 라운드가 끝날 때 손에 남아 있으면 $3',lucky:'행운 카드 · 득점 시 1/5 확률 배수 +20, 1/15 확률 $20'}
@@ -340,8 +344,8 @@ function shop(){
 let packIndex=read('packIndex',-1)
 function pack(){
  const p=s.pack,a=p.choices[packIndex]
- return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택</h2><small class="hint packhint">'+({arcana:'하나 골라 바로 사용합니다 · 카드를 바꾸는 타로는 아래 손패에서 대상을 먼저 고르세요',spectral:'하나 골라 바로 사용합니다 · 카드를 바꾸는 카드는 아래 손패에서 대상을 먼저 고르세요',celestial:'하나 골라 바로 사용하면 그 족보의 레벨이 올라 칩과 배수가 커집니다',buffoon:'조커 하나를 골라 조커 칸에 넣습니다',standard:'카드 하나를 골라 덱에 추가합니다'})[p.k]+' · 고르지 않은 카드는 사라집니다</small><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
- (a?'<p>'+label(a)+' · '+desc(a)+'</p>':'<p>카드를 눌러 효과를 확인하세요.</p>')+
+ return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택 '+btn('more -1','?','qbtn',false,'aria-label="팩 설명" title="팩 설명"')+'</h2><small class="hint packhint">'+({arcana:'하나 골라 바로 사용합니다 · 카드를 바꾸는 타로는 아래 손패에서 대상을 먼저 고르세요',spectral:'하나 골라 바로 사용합니다 · 카드를 바꾸는 카드는 아래 손패에서 대상을 먼저 고르세요',celestial:'하나 골라 바로 사용하면 그 족보의 레벨이 올라 칩과 배수가 커집니다',buffoon:'조커 하나를 골라 조커 칸에 넣습니다',standard:'카드 하나를 골라 덱에 추가합니다'})[p.k]+' · 고르지 않은 카드는 사라집니다</small><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
+ (a?'<p class="packdesc">'+label(a)+' · '+desc(a)+(more(a)?' '+btn('more '+packIndex,'? 자세히','moreinfo',false,'aria-label="'+esc(label(a))+' 자세한 설명"'):'')+'</p>':'<p>카드를 눌러 효과를 확인하세요.</p>')+
  (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?'획득':'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
 }
 function result(){
@@ -483,6 +487,34 @@ function options(){
  (storage.backup?btn('backup','이전 기록 복구'):'')+
  '<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
+// The long form of a Tarot, Spectral or Planet: what it does, how to use it,
+// what is selected right now, and a tip. Empty for other cards.
+const enhanceOf={lucky:'lucky',empress:'mult',hier:'bonus',lovers:'wild',chariot:'steel',justice:'glass',devil:'gold',tower:'stone'}
+function more(a){
+ if(!a||!s)return ''
+ if(a.t==='planet'){
+  const k=a.k,[c0,m0]=S.base(s,k),[c1,m1]=S.base({...s,level:{...s.level,[k]:s.level[k]+1}},k)
+  return '<h3>효과</h3><p>'+esc(D.hands[k][0])+' 족보의 레벨이 1 오릅니다. 이번 런 동안 영구히 적용됩니다.</p><p class="scoretip">Lv.'+s.level[k]+' → Lv.'+(s.level[k]+1)+' · 칩 '+c0+' → <b>'+c1+'</b> · 배수 '+m0+' → <b>'+m1+'</b></p><h3>팁</h3><p>지금까지 '+esc(D.hands[k][0])+'을(를) '+(s.played?.[k]||0)+'번 냈습니다. 자주 내는 족보의 행성이 가장 효과적입니다.</p>'
+ }
+ const text=a.t==='tarot'?H.tarot[a.k]:a.t==='spectral'?H.spectral[a.k]:null
+ if(!text)return ''
+ const need=(a.t==='tarot'?D.tarot:D.spectral)[a.k]?.[2],chosen=s.hand.filter(id=>sel.includes(id))
+ let html='<h3>효과</h3><p>'+esc(text[0])+'</p>'
+ const e=enhanceOf[a.k];if(e&&cardTips[e])html+='<p class="scorenote">'+esc(cardTips[e])+'</p>'
+ html+='<h3>사용 방법</h3><p>'+esc(text[1])+'</p>'
+ if(need)html+='<p class="scoretip">대상 카드: 최대 '+need+'장 · 지금 선택 <b>'+chosen.length+'장</b>'+(chosen.length?' ('+E.cards(s,chosen).map(c=>label({...c,t:'card'})).join(' ')+')':'')+(chosen.length>need?' · 너무 많아요':!chosen.length?' · 아래 손패에서 먼저 고르세요':'')+'</p>'
+ html+='<h3>팁</h3><p>'+esc(text[2])+'</p>'
+ return html
+}
+function moreInfo(i){
+ if(s.phase==='pack'&&i<0){
+  const p=s.pack
+  return show('more',D.packs[p.k]+' 팩 설명','<div class="guide moredetail"><p>'+esc(H.packs[p.k]||'')+'</p><h3>이번 팩의 카드</h3>'+p.choices.map((c,n)=>'<div class="level"><b>'+esc(label(c))+'</b><small>'+esc(desc(c))+'</small>'+(more(c)?btn('more '+n,'자세히','moreinfo'):'')+'</div>').join('')+'<p class="scorenote">고르지 않은 카드는 사라집니다. 아무것도 쓰지 않으려면 팩 건너뛰기를 누르세요.</p></div>'+btn('close','닫기','blue wide'))
+ }
+ const a=s.pack?.choices[i]
+ if(!a)return
+ show('more',label(a),'<div class="large">'+art(a)+'</div><p>'+esc(desc(a))+'</p><div class="guide moredetail">'+more(a)+'</div>'+btn('close','닫기','blue wide'))
+}
 function inspect(g,i){
  if(g==='choices'){packIndex=i;save();render();return}
  const a=g==='voucher'?{t:g,k:s.voucher}:s[g][i];detail={g,i}
@@ -499,7 +531,7 @@ function inspect(g,i){
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
   else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
  }
- show('inspect',hidden?'뒤집힌 조커':label(a),'<div class="large">'+(hidden?back(s.deck):art(a))+'</div><p>'+(hidden?'이번 보스가 조커를 섞고 뒤집었습니다.':desc(a))+'</p>'+row(actions))
+ show('inspect',hidden?'뒤집힌 조커':label(a),'<div class="large">'+(hidden?back(s.deck):art(a))+'</div><p>'+(hidden?'이번 보스가 조커를 섞고 뒤집었습니다.':desc(a))+'</p>'+(!hidden&&more(a)?'<div class="guide moredetail">'+more(a)+'</div>':'')+row(actions))
 }
 function update(){
  if(!s)return
@@ -1001,6 +1033,7 @@ function action(command,localOnly=false){
  if(a==='info')return info(k)
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
+ if(a==='more')return moreInfo(i)
  if(a==='log')return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
  if(a==='selected'||a==='order'){
   if(a==='order'){move(s.hand,s.hand.indexOf(i),s.hand.indexOf(i)+Number(n));update();render()}
@@ -1071,13 +1104,13 @@ document.addEventListener('keydown',e=>{
  if(a&&!(e.key==='Enter'&&e.target.closest('button'))){e.preventDefault();action(a)}
 })
 function source(e){
- const a=e.target.closest('[draggable=true]')?.dataset.a?.split(' ')
+ const a=e.target.closest('[data-drag]')?.dataset.a?.split(' ')
  return !a?null:a[0]==='select'?['hand',s.hand.indexOf(+a[1])]:[a[1],+a[2]]
 }
 // Where a dragged card lands: any point near its row counts, not only the
 // exact face of another card. Passing ~30% into a neighbour claims its slot.
 function landing(from,x,y){
- const els=[...app.querySelectorAll('[draggable=true]')].map(el=>[el,source({target:el})]).filter(([,p])=>p?.[0]===from[0])
+ const els=[...app.querySelectorAll('[data-drag]')].map(el=>[el,source({target:el})]).filter(([,p])=>p?.[0]===from[0])
  if(els.length<2)return null
  const r=els.map(([el])=>el.getBoundingClientRect())
  if(x<Math.min(...r.map(q=>q.left))-48||x>Math.max(...r.map(q=>q.right))+48||y<Math.min(...r.map(q=>q.top))-56||y>Math.max(...r.map(q=>q.bottom))+56)return null
@@ -1111,7 +1144,7 @@ app.addEventListener('touchstart',e=>{
  endTouch(false)
  const from=source(e)
  if(!from||!canMove(from)||e.touches.length!==1)return
- const el=e.target.closest('[draggable=true]'),p=e.touches[0]
+ const el=e.target.closest('[data-drag]'),p=e.touches[0]
  touch={from,x:p.clientX,y:p.clientY,el}
  el.classList.add('pressing')
  touch.timer=setTimeout(()=>{
@@ -1128,7 +1161,7 @@ app.addEventListener('touchstart',e=>{
 app.addEventListener('touchmove',e=>{
  if(!touch)return
  const {clientX:x,clientY:y}=e.touches[0]
- if(!touch.ghost){if(Math.hypot(x-touch.x,y-touch.y)>10)endTouch(false);return}
+ if(!touch.ghost){if(Math.hypot(x-touch.x,y-touch.y)>14)endTouch(false);return}
  e.preventDefault()
  touch.ghost.style.transform='translate('+(x-touch.x)+'px,'+(y-touch.y-22)+'px) rotate(6deg) scale(1.1)'
  const hit=landing(touch.from,x,y)
@@ -1140,7 +1173,7 @@ app.addEventListener('touchcancel',()=>endTouch(false))
 app.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
 app.addEventListener('click',e=>{if(performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}},true)
 let dragEl=null
-app.addEventListener('dragstart',e=>{drag=source(e);if(drag){e.dataTransfer.setData('text/plain',drag.join(' '));dragEl=e.target.closest('[draggable=true]');setTimeout(()=>dragEl?.classList.add('lifted'))}})
+app.addEventListener('dragstart',e=>{if(touch||performance.now()<ignoreTapUntil){e.preventDefault();return}drag=source(e);if(drag){e.dataTransfer.setData('text/plain',drag.join(' '));dragEl=e.target.closest('[data-drag]');setTimeout(()=>dragEl?.classList.add('lifted'))}})
 app.addEventListener('dragover',e=>{if(!drag)return;e.preventDefault();const hit=landing(drag,e.clientX,e.clientY);dragTo=hit?.to||null;dragMark=marking(dragMark,hit,drag)})
 app.addEventListener('drop',e=>{e.preventDefault();const from=drag,to=dragTo;dragMark=marking(dragMark);drag=dragTo=null;if(from&&to&&canMove(from)&&to[1]!==from[1]){move(s[from[0]],from[1],to[1]);update();if(busy)redrawTray();else render();sound('deal')}})
 app.addEventListener('dragend',()=>{dragEl?.classList.remove('lifted');dragEl=null;dragMark=marking(dragMark);drag=dragTo=null})

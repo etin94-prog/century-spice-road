@@ -229,7 +229,7 @@ select,input{max-width:100%;margin:5px;padding:.5em;background:#1c3039}
  .shop h3{margin:.3em}
  .field:has(.coach) .shop{--cw:min(9vw,11.5vh)}
 }
-[draggable=true]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+[data-drag]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .drag-card{position:fixed;z-index:110;pointer-events:none;background:none;padding:0;border:none;box-shadow:none;opacity:.96;filter:drop-shadow(0 9px 6px #09162088)}
 .drop-target{outline:3px solid #ffda61;outline-offset:1px;border-radius:6px}
 .host{display:flex;align-items:center;justify-content:center;gap:16px;--cw:72px}
@@ -596,6 +596,36 @@ dialog [data-a="applyorder"]{scroll-margin:12px 0 90px;margin:6px 0 10px}
 @media(max-height:860px){.field:has(.coach.story) .screen-blind .blind p{display:none}.field:has(.coach.story) .screen-blind .blind .chip{width:2.6em}}
 /* Picking a card up: the press shows at once, and the lifted card leaves an
    empty outlined slot behind instead of a second copy. */
-[draggable=true].pressing{scale:.94;filter:brightness(1.15);transition:scale .2s}
-[draggable=true].lifted{opacity:.18;filter:grayscale(1);outline:2px dashed #ffda61;outline-offset:-2px;border-radius:6px;scale:1}
+[data-drag].pressing{scale:.94;filter:brightness(1.15);transition:scale .2s}
+[data-drag].lifted{opacity:.18;filter:grayscale(1);outline:2px dashed #ffda61;outline-offset:-2px;border-radius:6px;scale:1}
 .drag-card{transition:none;filter:drop-shadow(0 16px 10px #091620aa) brightness(1.05)}
+[data-drag] img,[data-drag] svg{-webkit-user-drag:none;user-drag:none}
+/* "? 자세히" beside a pack choice, and the long explanation it opens */
+.moreinfo{display:inline-flex;align-items:center;min-height:32px;padding:2px 12px;margin-left:6px;font-size:.85em;background:#2d6f9b;border-radius:99px;vertical-align:middle;white-space:nowrap}
+.packdesc{line-height:1.7}
+h2 .qbtn{vertical-align:middle;margin-left:4px}
+.moredetail{text-align:left}.moredetail h3{margin:.7em 0 .2em;color:#ffd77a;font-size:1em}.moredetail p{margin:.3em 0}
+.moredetail .level{align-items:center;gap:8px}.moredetail .level small{flex:1;text-align:left}
+dialog[data-panel=more] .large{--cw:min(26vw,110px)}
+dialog[data-panel=more] [data-a=close].wide{position:sticky;bottom:0;margin-top:10px;box-shadow:0 4px #0d4a78,0 0 0 10px var(--panel)}
+/* The calculation window on a short landscape phone: wide, two columns,
+   compact header, so most of a hand fits without scrolling. */
+@media(orientation:landscape) and (max-height:560px){
+ dialog[data-panel=explain]{width:min(96vw,960px);max-height:calc(100dvh - 12px);padding:6px 14px}
+ dialog[data-panel=explain] header{top:-6px;padding:2px 0 4px}
+ dialog[data-panel=explain] header h2{font-size:17px;margin:0}
+ dialog[data-panel=explain] header [data-a=close]{min-height:36px;min-width:44px;padding:0 10px}
+ dialog[data-panel=explain] .explainhand{columns:2;column-gap:18px;text-align:left}
+ dialog[data-panel=explain] .explainhand>*{break-inside:avoid}
+ dialog[data-panel=explain] .explainhand h3{break-after:avoid;margin:.2em 0 .3em;font-size:15px}
+ dialog[data-panel=explain] .explainhand p{margin:.3em 0;line-height:1.4}
+ dialog[data-panel=explain] .scoresteps.explain{margin:0 0 4px}
+ dialog[data-panel=explain] .scoresteps.explain li{break-inside:avoid;padding-block:3px}
+ dialog[data-panel=explain] [data-a=close].wide{min-height:40px;margin-top:6px}
+ dialog[data-panel=explain] [data-a=applyorder]{min-height:38px;margin:4px 0}
+ dialog[data-panel=more]{width:min(96vw,820px);max-height:calc(100dvh - 12px);padding:6px 14px}
+ dialog[data-panel=more] .large{display:none}
+ dialog[data-panel=more] .moredetail{columns:2;column-gap:18px}
+ dialog[data-panel=more] .moredetail>*{break-inside:avoid}dialog[data-panel=more] .moredetail h3{break-after:avoid}
+}
+@media(orientation:landscape) and (max-height:560px){dialog[data-panel=explain] .explainhand>ol.scoresteps{display:block;break-inside:auto}dialog[data-panel=explain] .scoresteps.explain li{margin-bottom:3px}}
