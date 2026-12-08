@@ -1,7 +1,7 @@
 // 구슬비 공방 · 화면. 규칙과 물리는 guseulbi-engine.mjs에 있다.
 import * as G from './guseulbi-engine.mjs?v=3'
 import {GADGETS,RELICS,TAGS,linksTo} from './guseulbi-data.mjs'
-import {sprite,icon} from './guseulbi-art.mjs?v=3'
+import {sprite,icon} from './guseulbi-art.mjs?v=4'
 
 const KEY='guseulbi-v1',STEP=1/240
 const $=s=>document.querySelector(s)
@@ -119,12 +119,17 @@ function title(){
 function play(){
  app.innerHTML=`<section class="play">
  <header class="hud${practice()?' practice':''}">
-  <button type="button" data-act="menu" aria-label="메뉴">☰</button>
-  <div class="stage"><small>장날</small><b id="hStage"></b></div>
-  <div class="goal"><div class="bar"><i id="hBar"></i></div><span id="hGoal"></span></div>
-  <div class="stat"><small>낙하</small><b id="hDrops"></b></div>
-  <div class="stat"><small>태엽</small><b id="hSprings"></b></div>
-  <button type="button" data-act="mute" aria-label="음소거" aria-pressed="${!store.opt.sound}">${store.opt.sound?'♪':'×'}</button>
+  <div class="hud-plaque hud-ledger">
+   <button type="button" data-act="menu" aria-label="메뉴">${icon('ui-menu')}</button>
+   <div class="stage"><small>장날</small><b id="hStage"></b></div>
+   <div class="goal">${icon('ui-coin')}<span id="hGoal"></span><div class="bar"><i id="hBar"></i></div></div>
+  </div>
+  <div class="relics hud-relics" id="hudRelics" aria-label="보유 부적"></div>
+  <div class="hud-plaque hud-tools">
+   <div class="stat">${icon('ui-ball')}<small>낙하</small><b id="hDrops"></b></div>
+   <div class="stat">${icon('ui-spring')}<small>태엽</small><b id="hSprings"></b></div>
+   <button type="button" data-act="mute" aria-label="음소거" aria-pressed="${!store.opt.sound}">${icon(store.opt.sound?'ui-sound':'ui-mute')}</button>
+  </div>
  </header>
  <div class="board"><canvas tabindex="0" aria-label="못 판. 배치 중에는 방향키와 Enter로 칸을 고릅니다." aria-describedby="boardhint"></canvas><span class="sr-only" id="boardhint"></span></div>
  <aside class="side"><div class="panel" id="panel"></div></aside>
@@ -198,7 +203,8 @@ function refresh(){
  const history=run.history??[]
  $('#history').innerHTML=`<h2>낙하 장부</h2>${history.length?`<ul class="ledger">${[...history].reverse().map(item=>`<li><span>${practice()?'':item.stage+'장 · '}${item.drop}번째 낙하</span><b>+${won(item.gain)}냥</b></li>`).join('')}</ul>`:'<p class="muted">첫 낙하를 기다리는 중</p>'}`
  $('#relics').setAttribute('aria-label','보유 부적')
- $('#relics').innerHTML=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" title="${RELICS[id].name} · ${RELICS[id].desc}">${RELICS[id].icon}</button>`).join('')
+ const relics=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" aria-label="${RELICS[id].name}" title="${RELICS[id].name} · ${RELICS[id].desc}">${RELICS[id].icon}</button>`).join('')
+ $('#relics').innerHTML=relics;$('#hudRelics').innerHTML=relics
  const panel=$('#panel')
  panel.dataset.phase=sim?'drop':ui.moving!=null?'move':run.phase
  let html
@@ -435,7 +441,7 @@ function act(name,el){
  if(name==='new'){void enterFullscreen();begin();return}
  if(name==='practice'){void enterFullscreen();begin('practice');return}
  if(name==='resume'){void enterFullscreen();run=store.run;ui.board=run.board;ui.aim=G.W/2;ui.moving=ui.replace=null;ui.fx=[];ui.flash={};play();return}
- if(name==='mute'){store.opt.sound=!store.opt.sound;el.setAttribute('aria-pressed',!store.opt.sound);el.textContent=store.opt.sound?'♪':'×';save();return}
+ if(name==='mute'){store.opt.sound=!store.opt.sound;el.setAttribute('aria-pressed',!store.opt.sound);el.innerHTML=icon(store.opt.sound?'ui-sound':'ui-mute');save();return}
  if(name==='sound'){act('mute',$('[data-act="mute"]'));menu();return}
  if(!run)return
  if(name==='menu'){menu();return}
@@ -583,23 +589,41 @@ function gadgetsNow(){
 function roundMark(c,x,y,paint){
  c.save();c.translate(x,y);c.scale(scaleY/scaleX,1);paint();c.restore()
 }
+function paintedPlate(c,x,y,w,h,r,fill,line,width=1.5){
+ c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill()
+ if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke()}
+}
 function paintBoard(c){
+ const timber=c.createLinearGradient(0,0,G.W,G.H)
+ timber.addColorStop(0,'#f4c78c');timber.addColorStop(.48,'#b36e4a');timber.addColorStop(1,'#e6a56a')
  const cloth=c.createLinearGradient(0,0,0,G.H)
- cloth.addColorStop(0,'#75404c');cloth.addColorStop(1,'#402d45')
- c.fillStyle='#522941';c.fillRect(0,0,G.W,G.H)
- c.fillStyle='#f3b477';c.beginPath();c.roundRect(2,3,G.W-4,G.H-7,16);c.fill()
- c.strokeStyle='#9f5550';c.lineWidth=1.4;c.beginPath();c.roundRect(4,7,G.W-8,G.H-15,13);c.stroke()
- c.fillStyle=cloth;c.beginPath();c.roundRect(8,15,G.W-16,G.BIN_Y-10,12);c.fill()
- c.fillStyle='#ffcf9c1e'
- for(let i=0;i<135;i++)c.fillRect(13+(i*97)%(G.W-26),22+(i*211)%(G.BIN_Y-30),i%3+1,1)
+ cloth.addColorStop(0,'#604035');cloth.addColorStop(1,'#3c2632')
+ c.fillStyle='#472630';c.fillRect(0,0,G.W,G.H)
+ paintedPlate(c,2,4,G.W-4,G.H-8,13,timber,'#69382e',2)
+ paintedPlate(c,5,8,G.W-10,G.H-16,11,timber,'#ffe1a6',1)
+ paintedPlate(c,12,39,G.W-24,G.BIN_Y-27,8,cloth,'#4a282c',3)
+ c.fillStyle='#ffcc8826'
+ for(let i=0;i<170;i++)c.fillRect(16+(i*97)%(G.W-32),49+(i*211)%(G.BIN_Y-55),i%3+1,1)
  if(run.board==='hill'||run.board==='glass'){
-  c.fillStyle='#ffd18c10';c.strokeStyle='#ffd18c58';c.lineWidth=1
-  const edge=run.board==='hill'?[[152,74],[208,74],[333,470],[27,470]]:[[24,74],[336,74],[214,287],[327,470],[33,470],[146,287]]
+  c.fillStyle='#ffc1781c';c.strokeStyle='#df9f6666';c.lineWidth=1.4
+  const edge=run.board==='hill'?[[152,73],[208,73],[336,478],[24,478]]:[[25,76],[335,76],[215,289],[329,478],[31,478],[145,289]]
   c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();c.stroke()
  }
- c.fillStyle='#381e34';c.beginPath();c.roundRect(23,12,G.W-46,31,12);c.fill()
- c.strokeStyle='#e2a46b';c.lineWidth=1
- for(let x=32;x<G.W-26;x+=16){c.beginPath();c.moveTo(x,21);c.lineTo(x,31);c.stroke()}
+ c.strokeStyle='#704132';c.lineWidth=1
+ for(const x of [8,G.W-8])for(let y=66,i=0;y<G.BIN_Y-5;y+=45,i++){
+  c.beginPath();c.moveTo(x-3,y);c.quadraticCurveTo(x+2,y-9*Math.cos(i),x+3,y+6);c.stroke()
+ }
+ // 옥빛 기와와 단청을 얹은 투입 레일.
+ paintedPlate(c,9,10,G.W-18,36,10,'#225c58','#51303a',2)
+ paintedPlate(c,15,13,G.W-30,20,7,'#429984','#a3d2ac',1)
+ paintedPlate(c,22,20,G.W-44,22,8,'#34232b','#794b40',1.4)
+ c.strokeStyle='#dda878';c.lineWidth=1
+ for(let x=31;x<G.W-29;x+=14){c.beginPath();c.moveTo(x,24);c.lineTo(x,34);c.stroke()}
+ for(const x of [8,G.W-8])for(const y of [53,G.BIN_Y-9]){
+  c.fillStyle='#684235';c.beginPath();c.ellipse(x,y,3,7,0,0,7);c.fill()
+  c.fillStyle='#ffe0a0';c.beginPath();c.ellipse(x,y-1,1.6,3.8,0,0,7);c.fill()
+ }
+ paintedPlate(c,5,G.BIN_Y-4,G.W-10,G.H-G.BIN_Y+1,8,'#a96b48','#52313a',2)
 }
 const boardBackdrops=new Map()
 function boardBackdrop(){
@@ -620,10 +644,11 @@ function draw(now){
  const bw=G.W/bins.length
  c.textAlign='center';c.textBaseline='middle'
  bins.forEach((m,i)=>{
-  c.fillStyle=m>1?'#385e58':'#543449'
-  c.beginPath();c.roundRect(i*bw+2,G.BIN_Y+1,bw-4,G.H-G.BIN_Y-7,9);c.fill()
-  roundMark(c,i*bw+bw/2,G.H-27,()=>{
-   c.fillStyle=m>1?'#c4ffce':'#ffdcac';c.font='900 21px system-ui,sans-serif';c.fillText('×'+m.toFixed(1),0,0)
+  const bonus=m>1,x=i*bw
+  paintedPlate(c,x+5,G.BIN_Y+5,bw-10,G.H-G.BIN_Y-14,6,bonus?'#295d55':'#623e3d','#4c2d32',2)
+  paintedPlate(c,x+9,G.H-38,bw-18,29,6,bonus?'#d3e5a7':'#f5d399',bonus?'#78a682':'#bb8657',1.3)
+  roundMark(c,x+bw/2,G.H-23,()=>{
+   c.fillStyle=bonus?'#284838':'#512c30';c.font='900 20px system-ui,sans-serif';c.fillText('×'+m.toFixed(1),0,0)
   })
  })
  c.strokeStyle='#d9b56a';c.lineWidth=3;c.lineCap='round'
@@ -703,8 +728,8 @@ function draw(now){
   c.strokeStyle='#f7ecd255';c.lineWidth=1;c.setLineDash([3,5])
   c.beginPath();c.moveTo(ui.aim,G.TOP_Y+10);c.lineTo(ui.aim,G.launchX(run)==null?G.BIN_Y:85);c.stroke();c.setLineDash([])
   roundMark(c,ui.aim,G.TOP_Y,()=>{
-   c.fillStyle='#e79075';c.strokeStyle='#ffe5a2';c.lineWidth=3
-   c.beginPath();c.roundRect(-24,-18,48,36,12);c.fill();c.stroke()
+   paintedPlate(c,-23,-19,46,39,11,'#e89473','#582f36',3)
+   paintedPlate(c,-17,-15,34,30,9,'#583638','#ffdb98',2)
   })
   ball(c,ui.aim,G.TOP_Y+Math.sin(t*4)*2,{})
   if(G.has(run,'twin'))ball(c,ui.aim+(ui.aim<G.W/2?22:-22),G.TOP_Y+Math.cos(t*4)*2,{})
