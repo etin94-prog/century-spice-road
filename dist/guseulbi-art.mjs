@@ -1,6 +1,37 @@
 // 공방 장치 삽화. 한 번 그린 비트맵을 카드와 못 판에서 함께 쓴다.
 import {GADGETS,TAGS} from './guseulbi-data.mjs'
 
+// 각 못 주변의 장치 삽화까지 포함하는 판 가장자리.
+export function frameProfile(board,slots,width,bottom){
+ const center=width/2,top=46,outer=center-14
+ if(board!=='hill'&&board!=='glass')return [{y:top,half:outer},{y:bottom,half:outer}]
+ const section=(start,end,topWidth,bottomWidth)=>{
+  const widths=new Map([[start,topWidth],[end,bottomWidth]])
+  for(const slot of slots){
+   if(slot.y+30<start||slot.y-29>end)continue
+   const half=Math.abs(slot.x-center)+29
+   for(const y of [Math.max(start,slot.y-29),Math.min(end,slot.y+30)]){
+    widths.set(y,Math.max(widths.get(y)??0,half))
+   }
+  }
+  const edge=[]
+  for(const [y,half] of [...widths].sort(([a],[b])=>a-b)){
+   while(edge.length>=2){
+    const [a,b]=edge.slice(-2)
+    if((b.half-a.half)*(y-b.y)>(half-b.half)*(b.y-a.y))break
+    edge.pop()
+   }
+   edge.push({y,half})
+  }
+  return edge
+ }
+ if(board==='hill')return section(top,bottom,38,outer)
+ const waist=slots.find(slot=>slot.row===4).y
+ const upper=section(top,waist,outer,55),lower=section(waist,bottom,55,outer)
+ upper.at(-1).half=Math.max(upper.at(-1).half,lower[0].half)
+ return [...upper,...lower.slice(1)]
+}
+
 const ink='#241729',cream='#fff0c9',orange='#ff9660',blue='#7af2e3',pink='#ff8cac',green='#b0f280'
 const shapes={
  bell:[['M7 22H25L22 17V12Q22 6 16 5Q10 6 10 12V17Z'],['M14 25Q16 30 18 25Z',orange],['M14 5V3H18V5',cream]],

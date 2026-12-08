@@ -131,7 +131,7 @@ async function practice(browser){
  await page.click('[data-act="practice"]')
  const box=await page.locator('canvas').boundingBox()
  assert(box.height>275,'가로 화면의 못 판이 너무 작음')
- assert(box.width>465,'가로 화면에서 못 판이 충분히 넓어지지 않음')
+ assert(box.width>775,'가로 화면에서 못 판이 충분히 넓어지지 않음')
  assert(box.y+box.height<=390,'가로 화면의 못 판이 잘림')
  await page.click('[data-act="catalog"]')
  await page.click('[data-lab="twin"]')

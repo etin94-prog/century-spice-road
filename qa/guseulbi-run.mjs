@@ -5,6 +5,20 @@
 import assert from 'node:assert/strict'
 import * as G from '../dist/guseulbi-engine.mjs'
 import {GADGETS,RELICS} from '../dist/guseulbi-data.mjs'
+import {frameProfile} from '../dist/guseulbi-art.mjs'
+
+for(const [board,config] of Object.entries(G.BOARDS)){
+ const {slots}=G.layout(board),profile=frameProfile(board,slots,G.W,G.BIN_Y)
+ for(const {x,y} of [...slots,...(config.wheels??[])]){
+  for(const line of [y-27,y,y+27]){
+   const end=profile.findIndex(point=>point.y>=line)
+   assert(end>0,`${board}의 장치가 틀 높이를 벗어남`)
+   const a=profile[end-1],b=profile[end]
+   const half=a.half+(b.half-a.half)*(line-a.y)/(b.y-a.y)
+   assert(half-4>=Math.abs(x-G.W/2)+23,`${board}의 장치가 틀 너비를 벗어남`)
+  }
+ }
+}
 
 function rng(seed){let s=seed|0;return()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,s|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 

@@ -1,7 +1,7 @@
 // 구슬비 공방 · 화면. 규칙과 물리는 guseulbi-engine.mjs에 있다.
 import * as G from './guseulbi-engine.mjs?v=3'
 import {GADGETS,RELICS,TAGS,linksTo} from './guseulbi-data.mjs'
-import {sprite,icon} from './guseulbi-art.mjs?v=4'
+import {sprite,icon,frameProfile} from './guseulbi-art.mjs?v=5'
 
 const KEY='guseulbi-v1',STEP=1/240
 const $=s=>document.querySelector(s)
@@ -158,7 +158,7 @@ function fit(){
  if(!box.clientWidth||!box.clientHeight)return
  const wide=store.opt.layout==='landscape'
  const height=(wide?box.clientHeight:Math.min(box.clientHeight,box.clientWidth/(G.W/G.H)))-4
- const width=wide?Math.min(box.clientWidth-4,height*2.1):height*G.W/G.H
+ const width=wide?Math.min(box.clientWidth-4,height*2.9):height*G.W/G.H
  const dpr=Math.min(2,devicePixelRatio||1)
  canvas.style.width=width+'px';canvas.style.height=height+'px'
  canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
@@ -207,6 +207,7 @@ function refresh(){
  $('#relics').innerHTML=relics;$('#hudRelics').innerHTML=relics
  const panel=$('#panel')
  panel.dataset.phase=sim?'drop':ui.moving!=null?'move':run.phase
+ panel.parentElement.dataset.phase=panel.dataset.phase
  let html
  if(sim){
   html=`<div class="live"><small>이번 낙하</small><b id="live">+0냥</b></div>
@@ -225,7 +226,7 @@ function refresh(){
   html=G.launchX(run)!=null?`<p class="guide">투입구에서 구슬이 자동으로 떨어집니다.</p><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button>`:`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
   <p class="muted">장치를 누르면 설명을 보고 옮기거나 치울 수 있습니다.</p>
-  ${practice()?'<div class="row"><button type="button" data-act="catalog">장치·부적 고르기</button><button type="button" data-act="share">배치 링크</button></div>':''}`
+  ${practice()?'<div class="row lab-actions"><button type="button" data-act="catalog">장치·부적 고르기</button><button type="button" data-act="share">배치 링크</button></div>':''}`
  }else if(run.phase==='bank'){
   const remaining=G.drops(run)-run.drop
   html=`<div class="bank-stamp"><h3>장날 목표 달성</h3><b>${won(have)}냥</b></div>
@@ -604,10 +605,14 @@ function paintBoard(c){
  paintedPlate(c,12,39,G.W-24,G.BIN_Y-27,8,cloth,'#4a282c',3)
  c.fillStyle='#ffcc8826'
  for(let i=0;i<170;i++)c.fillRect(16+(i*97)%(G.W-32),49+(i*211)%(G.BIN_Y-55),i%3+1,1)
- if(run.board==='hill'||run.board==='glass'){
-  c.fillStyle='#ffc1781c';c.strokeStyle='#df9f6666';c.lineWidth=1.4
-  const edge=run.board==='hill'?[[152,73],[208,73],[336,478],[24,478]]:[[25,76],[335,76],[215,289],[329,478],[31,478],[145,289]]
-  c.beginPath();edge.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill();c.stroke()
+ const center=G.W/2,profile=frameProfile(run.board,G.layout(run.board).slots,G.W,G.BIN_Y)
+ c.beginPath()
+ profile.forEach(({y,half},i)=>i?c.lineTo(center-half,y):c.moveTo(center-half,y))
+ for(const {y,half} of profile.slice().reverse())c.lineTo(center+half,y)
+ c.closePath();c.fillStyle='#c98d5422';c.fill()
+ c.lineJoin='round'
+ for(const [width,color] of [[10,'#40262b'],[7,'#d39a62'],[2,'#f7d495']]){
+  c.lineWidth=width;c.strokeStyle=color;c.stroke()
  }
  c.strokeStyle='#704132';c.lineWidth=1
  for(const x of [8,G.W-8])for(let y=66,i=0;y<G.BIN_Y-5;y+=45,i++){
@@ -698,7 +703,7 @@ function draw(now){
    c.beginPath();c.arc(s.x,s.y,r,0,7);c.fill();c.stroke()
   }
   const id=g.id==='egg'&&g.st.hatched?'chick':g.id==='sprout'&&g.st.n>=8?'shrub':g.id
-  const size=(scaleX>scaleY*1.3?39:31)+pop*8
+  const size=(scaleX>scaleY*1.3?52:31)+pop*8
   roundMark(c,s.x,s.y,()=>{
    c.fillStyle='#2a192ee0';c.beginPath();c.ellipse(0,3,size*.43,size*.46,0,0,7);c.fill()
    c.fillStyle=neighbors.includes(s.i)?'#fff2a9':'#fff0cf'
@@ -708,7 +713,8 @@ function draw(now){
   })
   const badge=g.def.badge?.(g)
   if(badge){
-   roundMark(c,s.x,s.y+size*.56,()=>{
+   const offset=s.y+size*.56>G.BIN_Y-12?-size*.57:size*.56
+   roundMark(c,s.x,s.y+offset,()=>{
     c.font='900 14px system-ui,sans-serif';c.lineWidth=4;c.strokeStyle='#321c32';c.strokeText(badge,0,0)
     c.fillStyle='#fff2ce';c.fillText(badge,0,0)
    })
@@ -772,10 +778,11 @@ function draw(now){
 }
 function ball(c,x,y,b){
  roundMark(c,x,y,()=>{
-  const fill=c.createRadialGradient(-3,-4,1,0,0,11)
+ const radius=scaleX>scaleY*1.3?14:10.5
+ const fill=c.createRadialGradient(-3,-4,1,0,0,radius)
   fill.addColorStop(0,'#fffdf0');fill.addColorStop(.42,b.heat?'#ffdf9a':'#b9ffec')
   fill.addColorStop(1,b.gold?'#f0ad3f':b.heat?'#ec7661':'#39c4b0')
-  c.fillStyle=fill;c.beginPath();c.arc(0,0,10.5,0,7);c.fill()
+ c.fillStyle=fill;c.beginPath();c.arc(0,0,radius,0,7);c.fill()
   c.strokeStyle=b.lens?'#fff':b.frost?'#9ad8ff':'#4a394b';c.lineWidth=1.5;c.stroke()
  })
 }
