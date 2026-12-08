@@ -1097,8 +1097,9 @@ function marking(old,hit,from){
 let touch=null,ignoreTapUntil=0,dragMark=null,dragTo=null
 function endTouch(commit){
  if(!touch)return
- const {from,to,ghost,mark,timer}=touch
+ const {from,to,ghost,mark,timer,el}=touch
  clearTimeout(timer);touch=null
+ el?.classList.remove('pressing','lifted')
  if(!ghost)return
  ghost.remove();marking(mark)
  ignoreTapUntil=performance.now()+500
@@ -1111,13 +1112,17 @@ app.addEventListener('touchstart',e=>{
  const from=source(e)
  if(!from||!canMove(from)||e.touches.length!==1)return
  const el=e.target.closest('[draggable=true]'),p=e.touches[0]
- touch={from,x:p.clientX,y:p.clientY}
+ touch={from,x:p.clientX,y:p.clientY,el}
+ el.classList.add('pressing')
  touch.timer=setTimeout(()=>{
   if(!el.isConnected||!touch)return
+  el.classList.remove('pressing');el.classList.add('lifted')
+  if(!opt.quiet&&navigator.vibrate)try{navigator.vibrate(8)}catch{}
   const box=el.getBoundingClientRect(),ghost=el.cloneNode(true)
   ghost.removeAttribute('data-a');ghost.inert=true;ghost.className='drag-card'
   ghost.style.cssText='--cw:'+box.width+'px;left:'+box.left+'px;top:'+box.top+'px;width:'+box.width+'px'
   document.body.append(ghost);touch.ghost=ghost
+  ghost.style.transform='translate(0,-22px) rotate(6deg) scale(1.1)'
  },230)
 },{passive:true})
 app.addEventListener('touchmove',e=>{
@@ -1125,7 +1130,7 @@ app.addEventListener('touchmove',e=>{
  const {clientX:x,clientY:y}=e.touches[0]
  if(!touch.ghost){if(Math.hypot(x-touch.x,y-touch.y)>10)endTouch(false);return}
  e.preventDefault()
- touch.ghost.style.transform='translate('+(x-touch.x)+'px,'+(y-touch.y-22)+'px) rotate(6deg)'
+ touch.ghost.style.transform='translate('+(x-touch.x)+'px,'+(y-touch.y-22)+'px) rotate(6deg) scale(1.1)'
  const hit=landing(touch.from,x,y)
  touch.to=hit?.to||null
  touch.mark=marking(touch.mark,hit,touch.from)
@@ -1134,10 +1139,11 @@ app.addEventListener('touchend',()=>endTouch(true))
 app.addEventListener('touchcancel',()=>endTouch(false))
 app.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
 app.addEventListener('click',e=>{if(performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}},true)
-app.addEventListener('dragstart',e=>{drag=source(e);if(drag)e.dataTransfer.setData('text/plain',drag.join(' '))})
+let dragEl=null
+app.addEventListener('dragstart',e=>{drag=source(e);if(drag){e.dataTransfer.setData('text/plain',drag.join(' '));dragEl=e.target.closest('[draggable=true]');setTimeout(()=>dragEl?.classList.add('lifted'))}})
 app.addEventListener('dragover',e=>{if(!drag)return;e.preventDefault();const hit=landing(drag,e.clientX,e.clientY);dragTo=hit?.to||null;dragMark=marking(dragMark,hit,drag)})
 app.addEventListener('drop',e=>{e.preventDefault();const from=drag,to=dragTo;dragMark=marking(dragMark);drag=dragTo=null;if(from&&to&&canMove(from)&&to[1]!==from[1]){move(s[from[0]],from[1],to[1]);update();if(busy)redrawTray();else render();sound('deal')}})
-app.addEventListener('dragend',()=>{dragMark=marking(dragMark);drag=dragTo=null})
+app.addEventListener('dragend',()=>{dragEl?.classList.remove('lifted');dragEl=null;dragMark=marking(dragMark);drag=dragTo=null})
 render()
 // Give the account its first read before offering to replace a run. A slow
 // connection must still allow play from the device's durable copy.

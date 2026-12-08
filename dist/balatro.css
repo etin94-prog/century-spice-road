@@ -594,3 +594,8 @@ body.quiet .bossin,body.quiet .bossin *,body.quiet .splash,body.quiet .splash *,
 dialog [data-a="applyorder"]{scroll-margin:12px 0 90px;margin:6px 0 10px}
 .tools .quick button{min-width:0;white-space:normal;line-height:1.1;text-align:center}
 @media(max-height:860px){.field:has(.coach.story) .screen-blind .blind p{display:none}.field:has(.coach.story) .screen-blind .blind .chip{width:2.6em}}
+/* Picking a card up: the press shows at once, and the lifted card leaves an
+   empty outlined slot behind instead of a second copy. */
+[draggable=true].pressing{scale:.94;filter:brightness(1.15);transition:scale .2s}
+[draggable=true].lifted{opacity:.18;filter:grayscale(1);outline:2px dashed #ffda61;outline-offset:-2px;border-radius:6px;scale:1}
+.drag-card{transition:none;filter:drop-shadow(0 16px 10px #091620aa) brightness(1.05)}
