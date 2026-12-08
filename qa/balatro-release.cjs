@@ -7,7 +7,7 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
   for(const [width,height] of [[1366,768],[390,844]]){
-   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500})
+   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500});await page.addInitScript(()=>setInterval(()=>document.querySelector('dialog.reveal-box[open] [data-r]')?.click(),200))
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.on('response',r=>{if(r.url().includes('balatro')&&r.status()>=400)errors.push(r.url())})

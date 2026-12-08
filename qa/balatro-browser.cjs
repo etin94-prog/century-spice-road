@@ -4,7 +4,7 @@ const url=process.env.BALATRO_URL||'http://127.0.0.1:8194/'
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
  for(const [width,height] of [[1366,768],[390,844],[844,390],[320,640]]){
-  const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000})
+  const page=await browser.newPage({viewport:{width,height},hasTouch:width<1000});await page.addInitScript(()=>setInterval(()=>document.querySelector('dialog.reveal-box[open] [data-r]')?.click(),200))
   const errors=[]
   if(process.env.BALATRO_FILES)await page.route('**/*',async route=>{
    const u=new URL(route.request().url()),path=require('node:path')

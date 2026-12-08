@@ -5,7 +5,7 @@ const url=new URL('balatro.html',process.argv[2]||process.env.GAME_URL||'http://
  const browser=await chromium.launch({channel:'chrome'})
  try{
   for(const [width,height] of [[1366,768],[390,844]]){
-   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500})
+   const page=await browser.newPage({viewport:{width,height},hasTouch:width<500});await page.addInitScript(()=>setInterval(()=>document.querySelector('dialog.reveal-box[open] [data-r]')?.click(),200))
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.setDefaultTimeout(12000)

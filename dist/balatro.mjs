@@ -578,6 +578,31 @@ function inspect(g,i){
  }
  show('inspect',hidden?'뒤집힌 조커':label(a),'<div class="large">'+(hidden?back(s.deck):art(a))+'</div>'+(hidden?'':rarity(a))+'<p>'+(hidden?'이번 보스가 조커를 섞고 뒤집었습니다.':desc(a))+'</p>'+(!hidden&&more(a)?'<div class="guide moredetail">'+more(a)+'</div>':'')+row(actions))
 }
+// New unlocks: a card turns over in its own window, one at a time.
+function unlockSet(){
+ return new Set([...progress.unlocked,...P.deckOrder.filter(d=>!P.deckLock(progress,d)).map(d=>'deck/'+d),...progress.awards.map(id=>'award/'+id)])
+}
+let knownUnlocks=unlockSet(),reveals=[]
+const revealBox=document.createElement('dialog')
+revealBox.className='reveal-box';revealBox.setAttribute('aria-labelledby','revealTitle');document.body.append(revealBox)
+revealBox.addEventListener('cancel',e=>{e.preventDefault();nextReveal(true)})
+revealBox.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;if(b.dataset.r==='all')reveals=[];nextReveal(true)})
+function nextReveal(force=false){
+ if(busy){if(reveals.length&&!revealBox.open)setTimeout(nextReveal,500);return}
+ if(revealBox.open&&!force)return
+ if(!reveals.length){if(revealBox.open)revealBox.close();return}
+ const id=reveals.shift(),[t,k]=id.split('/'),left=reveals.length
+ let face,kind,name,text,after
+ if(t==='award'){const n=+k;kind='업적 달성!';name=P.awards[n];face='<span class="medalbig">'+esc(awardIcons[n]||'★')+'</span>';text='통계 › 업적에서 달성 날짜와 함께 볼 수 있어요.'}
+ else if(t==='deck'){kind='새 덱 해금!';name=D.decks[k][0]+' 덱';face=back(k);text=D.decks[k][1];after='새 런에서 고를 수 있어요.'}
+ else{const a={t,k:t==='planet'?+k:k};kind=t==='joker'?'새 조커 해금!':'새 바우처 해금!';name=label(a);face=art(a);text=desc(a);after='다음 런부터 '+(t==='joker'?'상점과 팩':'상점')+'에 나올 수 있어요.'}
+ revealBox.innerHTML='<div class="rays"></div><small class="kind">'+kind+(left?' <i>+'+left+'</i>':'')+'</small><div class="flip"><div class="front">'+back(s?.deck||'red')+'</div><div class="backface">'+face+'</div></div>'+
+  '<h2 id="revealTitle">'+esc(name)+'</h2><p>'+esc(text)+'</p>'+(after?'<small class="hint">'+after+'</small>':'')+
+  '<div class="row">'+(left?'<button data-r="all" class="">모두 넘기기</button>':'')+'<button data-r="next" class="blue">'+(left?'다음 ›':'확인')+'</button></div>'
+ if(!revealBox.open)revealBox.showModal()
+ revealBox.classList.remove('go');void revealBox.offsetWidth;revealBox.classList.add('go')
+ sound('pack');setTimeout(()=>{if(revealBox.open){sound('magic');burst(revealBox.querySelector('.flip'),t==='award'?'#ffcd45':'#9cf0d8',22)}},opt.quiet?0:650)
+}
 function update(){
  if(!s)return
  sel=sel.filter(id=>s.hand.includes(id))
@@ -587,12 +612,19 @@ function update(){
  for(const j of s.j)if(!stats.found.includes(j.k))stats.found.push(j.k)
  if(s.phase==='won'&&!s.recorded){stats.wins++;stats.winsByDeck[s.deck]=(stats.winsByDeck[s.deck]||0)+1;s.recorded=true}
  }
+ const now=unlockSet(),fresh=[...now].filter(x=>!knownUnlocks.has(x))
+ knownUnlocks=now
+ const revealing=fresh.length>0&&fresh.length<=8
+ if(revealing)reveals.push(...fresh)
  if(progress.notices.length){
   const messages=progress.notices.splice(0)
   stats.recent=[...messages,...(stats.recent||[])].slice(0,30)
   if(s)(s.gains??=[]).push(...messages)
-  toast(messages.slice(0,3).join(' · ')+(messages.length>3?' 외 '+(messages.length-3)+'개':''))
+  // Unlocks get their own reveal; only the rest (stakes, challenges) toast.
+  const rest=revealing?messages.filter(m=>!m.startsWith('업적 · ')&&!(m.endsWith(' 해금')&&!/스테이크|챌린지/.test(m))):messages
+  if(rest.length)toast(rest.slice(0,3).join(' · ')+(rest.length>3?' 외 '+(rest.length-3)+'개':''))
  }
+ if(reveals.length)setTimeout(nextReveal,450)
  if(s.notice){toast(s.notice);s.notice=''}
  save()
 }
@@ -719,7 +751,7 @@ async function submit(){
    }
    sound('discard');await delay((245+leaving.length*22)/speed())
   }
- }finally{busy=false;reorderOK=false;app.classList.remove('playing-hand');render();refreshSave()}
+ }finally{busy=false;reorderOK=false;app.classList.remove('playing-hand');render();refreshSave();if(reveals.length)setTimeout(nextReveal,450)}
 }
 function redrawTray(){
  const old=app.querySelector('.trays'),t=document.createElement('div')
