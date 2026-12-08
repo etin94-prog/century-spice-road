@@ -46,7 +46,7 @@ function card(c,hidden=false){
  const {r,s:suit,e,ed,seal}=c,pip=D.suits[suit],corner='<b>'+D.rank(r)+'<br>'+pip+'</b>'
  const spots=[[],[],[1,13],[1,7,13],[0,2,12,14],[0,2,7,12,14],[0,2,6,8,12,14],[0,2,4,6,8,12,14],[0,2,4,6,8,10,12,14],[0,2,3,5,7,9,11,12,14],[0,2,3,4,5,9,10,11,12,14]]
  const center=r===14?'<i class="ace">'+pip+'</i>':r>10?'<i class="court" style="background-position:'+suit*100/3+'% '+(r-11)*50+'%"></i>':'<i class="pips">'+spots[r].map(p=>'<i style="grid-area:'+(1+Math.floor(p/3))+'/'+(p%3+1)+';transform:rotate('+(p>7?180:0)+'deg)">'+pip+'</i>').join('')+'</i>'
- return '<span class="card face '+(ed||'')+' '+(e||'')+' suit'+suit+'" style="--suit:'+colors[suit]+'">'+(e==='stone'?'<i class="ace">◆</i>':corner+center+corner)+(e?'<small>'+D.enhancements[e].split(/[ ·]/)[0]+'</small>':'')+(seal?'<i class="seal '+seal+'">✦</i>':'')+'</span>'
+ return '<span class="card face '+(ed||'')+' '+(e||'')+' suit'+suit+'" style="--suit:'+colors[suit]+'">'+(e==='stone'?'<i class="ace stonechip">+50</i>':corner+center+corner)+(e?'<small>'+D.enhancements[e].split(/[ ·]/)[0]+'</small>':'')+(seal?'<i class="seal '+seal+'">✦</i>':'')+'</span>'
 }
 const modifiers=Object.fromEntries(Object.entries({edition:D.editions,enhancement:D.enhancements,seal:D.seals}).map(([t,all])=>[t,Object.fromEntries(Object.entries(all).map(([k,d])=>[k,[d.split(' · ')[0],d]]))]))
 const catalogs={...modifiers,joker:D.jokers,planet:D.hands,tarot:D.tarot,spectral:D.spectral,voucher:D.vouchers,pack:D.packs,tag:D.tags,boss:{small:['스몰 블라인드','기본 목표 점수'],big:['빅 블라인드','기본 목표 점수의 1.5배'],...D.bosses}}
@@ -184,6 +184,8 @@ function milestones(){
  [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level"><b>'+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
+const targetOnly=()=>['wall','violet'].includes(s.boss)&&S.active({...s,blind:2})
+let bossTold=''
 const rule=()=>!S.active({...s,blind:2})?'보스 효과 해제':D.bosses[s.boss][1]+(s.boss==='ox'?' · '+D.hands[s.ox][0]:'')+(s.boss==='mouth'&&s.phase==='play'&&s.seen.length?' · '+D.hands[s.seen[0]][0]:'')
 function blinds(){
  return '<h2>블라인드 선택</h2><div class="blinds">'+[0,1,2].map(b=>{
@@ -194,14 +196,22 @@ function blinds(){
   (b<2?(s.tutorial&&!s.round?'':btn('skip','건너뛰기','skip',!now)):s.v.includes('boss')?btn('boss','교체 $10','red',!E.afford(s,10)||s.rerolled&&!s.v.includes('boss2')):'')+'</article>'
  }).join('')+'</div>'+tagList()+'<p class="hint">건너뛰면 보상과 상점 대신 태그를 받습니다.</p>'
 }
+function journey(){
+ const blinds=['스몰','빅','보스']
+ if(s.ante>8)return '<div class="journey endless"><span>엔드리스 · 앤티 '+s.ante+' · '+blinds[s.blind]+' 블라인드</span></div>'
+ const left=(8-s.ante)*3+(3-s.blind)
+ return '<div class="journey" aria-label="여정 앤티 '+s.ante+'/8">'+'<ol>'+Array.from({length:8},(_,i)=>{const a=i+1,st=a<s.ante?'past':a===s.ante?'now':''
+  return '<li class="'+st+(a===8?' goal':'')+'"><b>'+(a===8?'♛':a)+'</b><span>'+[0,1,2].map(j=>'<i class="'+(a<s.ante||a===s.ante&&j<s.blind?'done':a===s.ante&&j===s.blind?'here':'')+(j===2?' boss':'')+'"></i>').join('')+'</span></li>'}).join('')+'</ol>'+
+  '<small>앤티 '+s.ante+' · '+blinds[s.blind]+' 블라인드 · 최종 보스까지 '+left+'번 남음</small></div>'
+}
 function side(){
  const play=s.phase==='play'||busy,h=play&&sel.length&&!sel.some(id=>s.hidden.includes(id))?S.detect(s,E.cards(s,sel)):null
  const b=s.blind,goal=E.target(s),score=play||['cash','lost','won'].includes(s.phase)?s.score:0
- return '<aside><div class="objective b'+b+'">'+badge(b)+'<div>'+blindName(b)+'<strong>'+fmt(goal)+'</strong>'+money(E.reward(s))+'</div></div>'+(b===2?'<small class="rule">'+rule()+'</small>':'')+
+ return '<aside>'+journey()+'<div class="objective b'+b+'">'+badge(b)+'<div>'+blindName(b)+'<strong>'+fmt(goal)+'</strong>'+money(E.reward(s))+'</div></div>'+(b===2?'<small class="rule"><b>보스 효과</b> '+rule()+(targetOnly()?' · 카드 차감 없음':'')+'</small>':'')+
  '<div class="round">라운드 점수 <strong id="total">'+fmt(score)+'</strong><progress value="'+(Number.isNaN(goal)?0:meter(score))+'" max="'+meter(goal)+'"></progress></div>'+
  '<div class="calc"><div id="handname">'+(h?h.name+' <small>Lv.'+s.level[h.i]+'</small>':play?'카드를 선택하세요':'칩 × 배수')+'</div><div id="formula">'+bar(...(h?S.base(s,h.i):[0,0]))+'</div>'+(h?.blocked?'<small>보스 조건 위반 · 0점</small>':'')+'</div>'+
  '<div class="counts"><div>핸드<b>'+ (play?s.left:'–')+'</b></div><div>버리기<b>'+(play?s.dis:'–')+'</b></div><div class="bank">'+money(s.money)+'</div><div>앤티<b>'+s.ante+'<small>/8</small></b></div><div>라운드<b>'+s.round+'</b></div></div>'+
- '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+'</div></aside>'
+ '<div class="tools">'+btn('info','런 정보','red')+btn('options','설정','orange')+btn('deckview','덱 보기')+btn('help','게임 방법')+quick()+'</div></aside>'
 }
 // Each scene follows the board, so buying in another order, skipping or
 // losing never strands a player in a scripted action. Save the page per scene.
@@ -286,8 +296,14 @@ function hand(){
   return btn('select '+id,card(c,hidden)+(dead?'<em>무효</em>':s.forced===id?'<em>필수</em>':''),'playing '+(on?'chosen ':'')+(dead?'muted':''),false,'aria-pressed="'+on+'" aria-label="'+(hidden?'뒤집힌 카드':label({...c,t:'card'}))+'" title="'+(hidden?'뒤집힌 카드':desc({...c,t:'card'}))+'" draggable="true" style="--i:'+i+';--tilt:'+(i-(s.hand.length-1)/2)*1.6+'deg"')
  }).join('')+'</div>'
 }
+const cardTips={stone:'돌 카드 · 무늬·숫자가 없어 족보에는 안 들어가지만, 함께 내면 항상 점수에 들어가 칩 +50',bonus:'보너스 카드 · 득점하면 칩 +30 추가',mult:'배수 카드 · 득점하면 배수 +4',wild:'와일드 카드 · 모든 무늬로 취급해 플러시에 유리',glass:'유리 카드 · 득점하면 배수 ×2, 1/4 확률로 깨짐',steel:'강철 카드 · 내지 않고 손에 남겨 두면 배수 ×1.5',gold:'금 카드 · 라운드가 끝날 때 손에 남아 있으면 $3',lucky:'행운 카드 · 득점 시 1/5 확률 배수 +20, 1/15 확률 $20'}
+function cardTip(){
+ const cards=s.hand.map(id=>s.cards.find(c=>c.id===id)).filter(c=>c&&c.e&&cardTips[c.e]&&!s.hidden.includes(c.id))
+ const chosen=cards.filter(c=>sel.includes(c.id)),list=[...new Set((chosen.length?chosen:cards).map(c=>c.e))]
+ return list.length?'<small class="hint cardtip">'+list.slice(0,2).map(e=>'<span><b>'+esc(cardTips[e].split(' · ')[0])+'</b> '+esc(cardTips[e].split(' · ').slice(1).join(' · '))+'</span>').join('')+'</small>':''
+}
 function play(){
- return '<div class="stage" id="stage">'+(s.last?btn('log',s.last.name+'　+'+fmt(s.last.total)+'　›','last'):'<span class="hint">최대 5장을 선택해 플레이하거나 버리세요.</span>')+'</div>'+hand()+
+ return '<div class="stage" id="stage">'+(s.last?btn('log',s.last.name+'　+'+fmt(s.last.total)+'　›','last'):'<span class="hint">최대 5장을 선택해 플레이하거나 버리세요.</span>')+cardTip()+'</div>'+hand()+
  '<small class="handcount">'+s.hand.length+' / '+E.size(s)+'</small><div class="actions">'+btn('play','핸드 플레이','blue big',!sel.length)+
  '<div class="sorting">정렬'+row(btn('sort rank','숫자',s.sort==='rank'?'orange':''),btn('sort suit','무늬',s.sort==='suit'?'orange':''))+'</div>'+btn('discard',s.challenge===18?'버리기 −$1':'버리기','red big',!sel.length||!s.dis)+btn('deckview',back(s.deck)+'<small>'+s.pile.length+'/'+s.cards.length+'</small>','pile')+'</div>'+
  '<div class="adjust">'+(sel.length===1?btn('move -1','←')+btn('cardinfo','카드 정보')+btn('move 1','→'):'')+(sel.length>1?btn('selected','순서 변경'):'')+(sel.length?btn('clear','선택 해제'):'')+'</div>'
@@ -419,6 +435,15 @@ async function lockLandscape(){
  const full=await enterFullscreen()
  try{await screen.orientation.lock('landscape');return true}catch{return full?'full':false}
 }
+const muted=()=>!opt.sound&&!opt.music
+function quick(){
+ const full=fullscreenOn(),turn=!!opt.landscape,mute=muted()
+ return '<div class="quick">'+
+  btn('quick full',(full?'⤡':'⛶')+'<span>'+(full?'창 모드':'전체 화면')+'</span>',full?'green':'',false,'aria-pressed="'+full+'" aria-label="'+(full?'전체 화면 끄기':'전체 화면')+'" title="전체 화면"')+
+  btn('quick turn','⟲<span>'+(turn?'가로 끄기':'가로 모드')+'</span>',turn?'green':'',false,'aria-pressed="'+turn+'" aria-label="가로 모드 고정" title="가로 모드 고정"')+
+  btn('quick mute',(mute?'🔇':'🔊')+'<span>'+(mute?'소리 켜기':'소리 끄기')+'</span>',mute?'':'green',false,'aria-pressed="'+!mute+'" aria-label="'+(mute?'소리 켜기':'소리 끄기')+'" title="효과음·음악 (음량은 설정)"')+
+  '</div>'
+}
 function screenButtons(){
  return btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),'wide '+(fullscreenOn()?'green':''),false,'aria-pressed="'+fullscreenOn()+'"')+
   btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
@@ -520,6 +545,7 @@ function pulse(el,x){
 async function submit(){
  if(!sel.length)return
  const prior=[...s.hand],played=E.cards(s,s.hand.filter(id=>sel.includes(id))),old=s.score
+ const boss=s.blind===2&&S.active(s),killed=boss?played.filter(c=>S.dead(s,c)).map(c=>c.id):[],bossKey=s.ante+':'+s.round
  const result=E.act(s,sel);if(!result)return
  const taken=prior.filter(id=>!sel.includes(id)&&!s.hand.includes(id))
  sweep(taken)
@@ -536,6 +562,15 @@ async function submit(){
   }
   if(!fast)await delay((185+played.length*42)/speed())
   for(const el of document.querySelectorAll('.reveal>div'))if(!result.scoring?.includes(+el.dataset.id))el.classList.add('unscored')
+  if(boss){
+   const name=D.bosses[s.boss][0],rows=[]
+   for(const id of killed){const el=$('[data-id="'+id+'"]');el?.classList.add('bossdead');if(!fast)el?.animate([{translate:'0 0'},{translate:'-5px 0'},{translate:'5px 0'},{translate:'0 0'}],{duration:260/speed(),iterations:2})}
+   if(killed.length)rows.push('보스 '+name+' · '+rule(),played.filter(c=>killed.includes(c.id)).map(c=>label({...c,t:'card'})).join(' ')+' → 무효 (칩·효과 0)')
+   else if(result.reason)rows.push('보스 '+name+' · '+rule(),result.reason)
+   else if(bossTold!==bossKey)rows.push('보스 '+name+' · '+rule(),targetOnly()?'카드는 그대로 계산 · 목표 점수만 높아요':'이번 핸드는 보스 효과에 걸린 카드가 없어요')
+   if(rows.length){bossTold=bossKey;if(killed.length)sound('glass');note($('.rule')||$('.objective'),rows,'#e8505b');if(!fast)$('.objective')?.animate([{boxShadow:'0 0 0 0 #e8505b'},{boxShadow:'0 0 0 6px #e8505b'},{boxShadow:'0 0 0 0 #e8505b'}],{duration:700/speed()})}
+   if(!fast&&rows.length)await delay(500/speed())
+  }
   const steps=fast?result.steps.slice(-1):result.steps
   for(const [i,x] of steps.entries()){
    $('#handname').textContent=x.label;$('#formula').innerHTML=bar(x.c,x.m)
@@ -780,6 +815,25 @@ function action(command,localOnly=false){
  if(a==='backup')return show('backup','이전 기록 복구','<p>이 브라우저에 최근 기록을 최대 5개 보관합니다. 복구하면 현재 기록도 여기에 남고 선택한 판이 계정에 동기화됩니다.</p>'+storage.backups.map((entry,index)=>describe(entry)+btn(index?'restore '+esc(entry.rev):'restore','이 기록으로 교체','orange wide')).join(''))
  if(a==='restore')return storage.restore(k)
  if(a==='opt'){opt[k]=!opt[k];save();render();return options()}
+ if(a==='quick'){
+  if(k==='mute'){
+   if(muted()){const m=opt.lastSound||{sound:true,music:true};opt.sound=m.sound;opt.music=m.music;if(!opt.sound&&!opt.music)opt.sound=opt.music=true}
+   else{opt.lastSound={sound:opt.sound,music:opt.music};opt.sound=opt.music=false}
+   audio(opt);save();render();toast(muted()?'소리 꺼짐 · 설정에서 음량을 조절할 수 있습니다':'소리 켜짐');return
+  }
+  if(k==='full'){
+   if(fullscreenOn()){if(opt.landscape){opt.landscape=false;save();try{screen.orientation.unlock()}catch{}}exitFullscreen();setTimeout(render,200)}
+   else if(!fullscreenSupported())toast('이 브라우저는 전체 화면을 지원하지 않습니다. 홈 화면에 추가하면 화면이 넓어집니다.')
+   else enterFullscreen().then(ok=>{if(!ok)toast('전체 화면을 켜지 못했습니다.');render()})
+   return
+  }
+  if(k==='turn'){
+   opt.landscape=!opt.landscape;save();render()
+   if(opt.landscape)lockLandscape().then(r=>{if(r!==true&&matchMedia('(orientation:portrait)').matches)toast('이 기기는 화면 방향 고정을 지원하지 않습니다. 기기를 가로로 돌려 주세요.');render()})
+   else{try{screen.orientation.unlock()}catch{}exitFullscreen();setTimeout(render,200)}
+   return
+  }
+ }
  if(a==='fullscreen'){
   if(fullscreenOn()){if(opt.landscape){opt.landscape=false;save();render()}exitFullscreen()}
   else if(!fullscreenSupported())toast('이 브라우저는 전체 화면을 지원하지 않습니다. 홈 화면에 추가하거나 가로로 돌리면 화면이 넓어집니다.')
@@ -846,7 +900,7 @@ function action(command,localOnly=false){
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
 document.addEventListener('click',e=>{if(opt.landscape&&!fullscreenOn()&&!e.target.closest('[data-a="landscape"],[data-a="fullscreen"]'))lockLandscape()})
-for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(modal.open&&modal.dataset.panel==='options')options()})
+for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,()=>{if(modal.open&&modal.dataset.panel==='options')options();else if(!home&&!busy)render()})
 modal.addEventListener('click',e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
