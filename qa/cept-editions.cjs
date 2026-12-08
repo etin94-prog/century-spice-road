@@ -10027,13 +10027,16 @@ console.log('Saturn and PS1 Genie, Blast Sphere, Blood Blade and Blast Horn: bat
 {
   // Suggested books name cards by slug; a misspelled slug silently swaps its copies for Fire filler.
   const books=require('../dist/cept-edition-data').books;
-  const absent={ps1:['hellspawn'],saturn:['hellspawn','bandicoot']};
+  const standIns={ps1:{},saturn:{bandicoot:'bandersnatch'}};
   for(const edition of ['ps1','saturn']){
     const C=ps2.createEdition(edition),slugs=new Set(C.cards.filter(c=>!c.unlisted).map(c=>c.catalog.path.split('/').pop()));
     for(const [book,counts] of Object.entries(books))for(const slug of Object.keys(counts))
-      if(!absent[edition].includes(slug))assert.ok(slugs.has(slug),edition+' '+book+' book names unknown card '+slug);
+      assert.ok(slugs.has(standIns[edition][slug]||slug),edition+' '+book+' book names unknown card '+slug);
     const leveller=C.cards.findIndex(c=>!c.unlisted&&c.catalog.path.endsWith('/leveller'));
     assert.equal(C.presets.Air.filter(id=>id===leveller).length,2,edition+' Air book keeps its two Levellers');
+    const slot=slug=>C.cards.findIndex(c=>!c.unlisted&&c.catalog.path.endsWith('/'+slug));
+    assert.equal(C.presets.Stopper.filter(id=>id===slot('acheron')).length,4,edition+' Stopper book holds four Acherons');
+    assert.equal(C.presets.Fire.filter(id=>id===slot(edition==='saturn'?'bandersnatch':'bandicoot')).length,2,edition+' Fire book fills the Bandicoot slot');
   }
 }
 console.log('Saturn and PS1 suggested books: every card name resolves.');

@@ -1340,8 +1340,10 @@ const CepterEditions=(()=>{
       }
       presets.legacyShape=shapes;
     }
+    // The suggested books are written for Expansion (PS1); Saturn has no Bandicoot, so its same-cost fire card stands in.
+    const bookStandIns=edition==='saturn'?{bandicoot:'bandersnatch'}:{};
     if(edition==='saturn'||edition==='ps1')for(const [name,counts] of Object.entries(data.books)){
-      const ids=Object.entries(counts).flatMap(([key,n])=>Array(n).fill(lookup.get(key)));
+      const ids=Object.entries(counts).flatMap(([key,n])=>Array(n).fill(lookup.get(bookStandIns[key]||key)));
       presets[name]=build([...ids,...presets.fire]);
     }
   }
