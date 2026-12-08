@@ -123,6 +123,9 @@ test('Spectral cards that touch Jokers: Wraith, Soul, Ectoplasm, Ankh and Hex',(
  use(s,'spectral','ankh')
  assert.equal(s.j.length,2);assert.equal(s.j[0].k,s.j[1].k)
  assert.ok(s.j.filter(a=>a.ed==='negative').length<=1,'the copy drops Negative')
+ s=run();s.j=[...Array.from({length:4},()=>j('egg',{eternal:true})),j('baron')]
+ assert.equal(E.usable(s,{t:'spectral',k:'ankh'},[],true),true,'Ankh works with four Eternal Jokers and one other Joker')
+ use(s,'spectral','ankh');assert.equal(s.j.length,6,'like the original the copy may pass the slot limit')
  s=run();s.j=[j('joker'),j('baron'),j('egg')]
  use(s,'spectral','hex')
  assert.equal(s.j.length,1);assert.equal(s.j[0].ed,'poly')

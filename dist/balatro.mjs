@@ -2,7 +2,7 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-3'
 import * as P from './balatro-progress.mjs?v=deck-1'
 import * as D from './balatro-data.mjs?v=deck-1'
-import * as E from './balatro-engine.mjs?v=deck-1'
+import * as E from './balatro-engine.mjs?v=gem-1'
 import * as S from './balatro-score.mjs?v=deck-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=bgm-2'
 import * as T from './balatro-story.mjs?v=story-1'
@@ -84,6 +84,27 @@ function desc(a){
    if(['dagger','redcard','flash','wee','castle','yorick','invisible'].includes(k))d+=' · 누적 '+a.n
    const scale=({constellation:.1,vampire:.1,madness:.5,road:.5,fire:.25,cat:.25,obelisk:.2,glass:.75,canio:1})[k]
    if(scale)d+=' · 현재 ×'+fmt(1+scale*a.n)
+  }
+  // Jokers whose value comes from the run itself: show what they give right now.
+  if(s&&!home){
+   const count=e=>s.cards.filter(c=>c.e===e).length,owned=s.j.includes(a)
+   const live={
+    abstract:()=>'배수 +'+3*(s.j.length+(owned?0:1)),
+    stencil:()=>'×'+Math.max(1,S.slots(s)-s.j.length+s.j.filter(j=>j.k==='stencil').length+(owned?0:1)),
+    blue:()=>'칩 +'+2*s.pile.length,
+    banner:()=>'칩 +'+30*(s.dis??0),
+    fortune:()=>'배수 +'+(s.tarots||0),
+    steel:()=>'×'+fmt(1+.2*count('steel')),
+    stone:()=>'칩 +'+25*count('stone'),
+    erosion:()=>'배수 +'+4*Math.max(0,(s.initialSize??(s.deck==='abandoned'?40:52))-s.cards.length),
+    bull:()=>'칩 +'+fmt(2*Math.max(0,s.money)),
+    boots:()=>'배수 +'+2*Math.max(0,Math.floor(s.money/5)),
+    swash:()=>'배수 +'+s.j.reduce((n,j)=>n+(j===a?0:E.sellPrice(s,j)),0),
+    throwback:()=>'×'+fmt(1+.25*(s.skips||0)),
+    driver:()=>'강화 카드 '+s.cards.filter(c=>c.e).length+'/16',
+    cloud:()=>'$'+s.cards.filter(c=>c.r===9&&c.e!=='stone').length
+   }[k]
+   if(live)d+=' · 현재 '+live()
   }
  }
  return [d,D.enhancements[a.e],a.ed==='negative'&&a.t!=='joker'?'네거티브 · 소모품 슬롯 +1':D.editions[a.ed],D.seals[a.seal],a.pinned&&'위치 고정',a.eternal&&'영구 · 판매 불가',a.rental&&'임대 · 라운드당 −$3',a.expired?'소멸 · 효과 없음':a.life&&a.life+'라운드 후 소멸'].filter(Boolean).join(' / ')
@@ -717,7 +738,7 @@ async function submit(){
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
    if(!fast){pulse(el,x);if(x.x>1||x.again)burst(el,x.again?'#ffbf40':'#f35d57',8)}
    if(fast||steps.length<70||i%Math.ceil(steps.length/70)===0)sound(x.again?'again':x.x>1?'multiply':x.dm?'mult':x.cash?'money':'point',i)
-   await delay(fast?0:Math.min(235/speed(),4800/steps.length))
+   await delay(fast?0:Math.min(235,4800/steps.length)/speed())
   }
   if(result.broken.length){
    sound('glass')

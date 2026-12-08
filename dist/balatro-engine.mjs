@@ -601,7 +601,9 @@ export function usable(s,a,ids=[],owned=false){
  if(['priest','emperor'].includes(k))return space
  if(['judge','wraith','soul'].includes(k))return s.j.length<slots(s)
  if(['hex','wheel','ectoplasm'].includes(k))return s.j.some(j=>!j.ed)
- if(k==='ankh')return !!s.j.length&&s.j.every(j=>{const keep=s.j.filter(a=>a===j||a.eternal);return keep.length<slots({...s,j:keep})})
+ // Like the original, Ankh only needs a Joker and more than one slot; with Eternal
+ // Jokers kept, the copy may go past the slot limit.
+ if(k==='ankh')return !!s.j.length&&slots(s)>1
  if(['sigil','ouija','familiar','grim','incant','immolate'].includes(k))return !!s.hand.length
  return true
 }
@@ -659,7 +661,7 @@ function apply(s,a,ids){
  if(k==='ectoplasm'){pick(s,plain,'ectoplasm').ed='negative';s.shrink+=++s.ecto}
  if(k==='ankh'||k==='hex'){
   const j=pick(s,k==='hex'?plain:s.j,k);replaceJokers(s,s.j.filter(a=>a===j||a.eternal))
-  if(k==='hex')j.ed='poly';else if(s.j.length<slots(s))s.j.push({...j,pinned:false,ed:j.ed==='negative'?null:j.ed})
+  if(k==='hex')j.ed='poly';else s.j.push({...j,pinned:false,ed:j.ed==='negative'?null:j.ed})
  }
  if(s.phase==='play'){
   if(active(s)==='cerulean'&&!s.hand.includes(s.forced))s.forced=pick(s,s.hand,'cerulean_bell')??null

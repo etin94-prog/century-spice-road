@@ -682,3 +682,15 @@ dialog.reveal-box::backdrop{background:#05121acc;backdrop-filter:blur(3px)}
 @media(prefers-reduced-motion:reduce){.reveal-box .rays{animation:none}.reveal-box .flip>div{transition:none}.reveal-box.go .flip{animation:none}}
 body.quiet .reveal-box .flip>div{transition:none}
 @media(orientation:landscape) and (max-height:560px){dialog.reveal-box[open]{width:min(92vw,560px);display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center;text-align:left;padding:10px 16px}.reveal-box .kind,.reveal-box .rays{grid-column:1/-1}.reveal-box .flip{grid-row:2/span 5;--cw:min(26vh,110px);margin:6px 0}.reveal-box .row{justify-content:flex-start;margin-top:6px}}
+
+/* Phone portrait (2026-12-09): the play screen has spare height, so the menu,
+   quick and sort buttons grow toward 44px and the journey text reaches 12px. */
+@media(max-width:760px) and (orientation:portrait){
+ .tools>button{min-height:40px}
+ .tools .quick button{min-height:36px}
+ .journey b,.journey small{font-size:12px}
+ .sorting button{min-width:44px;min-height:44px}
+}
+@media(max-width:760px) and (orientation:portrait) and (max-height:700px){
+ .tools>button{min-height:34px}.tools .quick button{min-height:28px}.sorting button{min-height:34px;min-width:40px}.journey b{font-size:.85em}.journey small{font-size:.8em}
+}
