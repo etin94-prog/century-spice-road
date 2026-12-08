@@ -1,16 +1,16 @@
 import { title, catalog, group, href } from './ww-data.js';
 const panel = document.querySelector('#worldwide'),
-  shelf = panel.querySelector('.ww-list'),
-  extra = panel.querySelector('.ww-extra');
+  shelf = panel.querySelector('.ww-list');
 const query = panel.querySelector('input[type=search]'),
   category = panel.querySelector('select'),
   count = panel.querySelector('output'),
   showAll = panel.querySelector('.ww-show-all');
-const groups = ['전체', '보드', '카드·패', '스포츠·액션', '퍼즐', '추가 게임'];
+const groups = ['전체', '보드', '카드·패', '스포츠·액션', '퍼즐', '연주'];
 for (const name of groups) category.add(new Option(name, name));
-const cards = catalog.map(([, english], i) => {
-  const id = i + 1,
-    link = document.createElement('a'),
+const numbered = catalog.flatMap(([, english], i) => {
+  const id = i + 1;
+  if (id === 22 || id === 23) return [];
+  const link = document.createElement('a'),
     photo = document.createElement('img'),
     name = document.createElement('h2');
   link.href = href(id);
@@ -24,9 +24,10 @@ const cards = catalog.map(([, english], i) => {
   original.lang = 'en';
   original.textContent = english;
   link.append(photo, name, original);
-  shelf.append(link);
-  return link;
+  return [link];
 });
+shelf.prepend(...numbered);
+const cards = [...shelf.querySelectorAll('a')];
 function filter() {
   const term = query.value.trim().toLowerCase(),
     g = category.value || groups[0];
@@ -39,16 +40,8 @@ function filter() {
     card.hidden = !show;
     if (show) n++;
   }
-  let added = 0;
-  for (const card of extra.querySelectorAll('a')) {
-    card.hidden =
-      !(g === '전체' || g === '추가 게임') || !card.textContent.toLowerCase().includes(term);
-    if (!card.hidden) added++;
-  }
-  extra.hidden = !added;
-  panel.querySelector('.extra-title').hidden = !added;
-  count.textContent = '수록작 ' + n + ' / 51' + (added ? '　추가 ' + added : '');
-  panel.querySelector('.ww-empty').hidden = n + added !== 0;
+  count.textContent = '게임 ' + n + ' / ' + cards.length;
+  panel.querySelector('.ww-empty').hidden = n !== 0;
 }
 function resetFilters() {
   query.value = '';

@@ -156,6 +156,9 @@ soloLevel.addEventListener("change", () => {
   if (!inviteId) render();
 });
 document.body.dataset.game = id;
+if (id === "go" && new URLSearchParams(location.search).get("from") === "worldwide") {
+  document.querySelector('header a[aria-label="게임 선반으로"]').href = "index.html#worldwide";
+}
 for (const n of counts[id] ?? [defaultN]) {
   const option = document.createElement("option");
   option.value = n;
