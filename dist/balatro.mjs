@@ -782,15 +782,33 @@ function source(e){
  const a=e.target.closest('[draggable=true]')?.dataset.a?.split(' ')
  return !a?null:a[0]==='select'?['hand',s.hand.indexOf(+a[1])]:[a[1],+a[2]]
 }
+// Where a dragged card lands: any point near its row counts, not only the
+// exact face of another card. Passing ~30% into a neighbour claims its slot.
+function landing(from,x,y){
+ const els=[...app.querySelectorAll('[draggable=true]')].map(el=>[el,source({target:el})]).filter(([,p])=>p?.[0]===from[0])
+ if(els.length<2)return null
+ const r=els.map(([el])=>el.getBoundingClientRect())
+ if(x<Math.min(...r.map(q=>q.left))-48||x>Math.max(...r.map(q=>q.right))+48||y<Math.min(...r.map(q=>q.top))-56||y>Math.max(...r.map(q=>q.bottom))+56)return null
+ let to=from[1]
+ els.forEach(([,[,i]],k)=>{const q=r[k],w=q.width*.3
+  if(i>from[1]&&x>q.left+w)to=Math.max(to,i)
+  if(i<from[1]&&x<q.right-w)to=Math.min(to,i)})
+ return {to:[from[0],to],el:els.find(([,p])=>p[1]===to)?.[0],side:to>from[1]?'after':'before'}
+}
+function marking(old,hit,from){
+ old?.classList.remove('drop-target','after','before')
+ if(!hit||hit.to[1]===from[1])return null
+ hit.el?.classList.add('drop-target',hit.side);return hit.el
+}
 // A short tap still selects or inspects. Hold before moving to reorder
 // without stealing ordinary scrolling from a wide Joker tray.
-let touch=null,ignoreTapUntil=0
+let touch=null,ignoreTapUntil=0,dragMark=null,dragTo=null
 function endTouch(commit){
  if(!touch)return
  const {from,to,ghost,mark,timer}=touch
  clearTimeout(timer);touch=null
  if(!ghost)return
- ghost.remove();mark?.classList.remove('drop-target')
+ ghost.remove();marking(mark)
  ignoreTapUntil=performance.now()+500
  if(commit&&!busy&&to&&from[0]===to[0]){
   move(s[from[0]],from[1],to[1]);update();render();sound('deal')
@@ -816,19 +834,18 @@ app.addEventListener('touchmove',e=>{
  if(!touch.ghost){if(Math.hypot(x-touch.x,y-touch.y)>10)endTouch(false);return}
  e.preventDefault()
  touch.ghost.style.transform='translate('+(x-touch.x)+'px,'+(y-touch.y-22)+'px) rotate(6deg)'
- const target=document.elementFromPoint(x,y)?.closest('[draggable=true]')
- touch.mark?.classList.remove('drop-target')
- touch.to=target?source({target}):null
- if(touch.to?.[0]===touch.from[0]){touch.mark=target;target.classList.add('drop-target')}
+ const hit=landing(touch.from,x,y)
+ touch.to=hit?.to||null
+ touch.mark=marking(touch.mark,hit,touch.from)
 },{passive:false})
 app.addEventListener('touchend',()=>endTouch(true))
 app.addEventListener('touchcancel',()=>endTouch(false))
 app.addEventListener('contextmenu',e=>{if(touch)e.preventDefault()})
 app.addEventListener('click',e=>{if(performance.now()<ignoreTapUntil){e.preventDefault();e.stopPropagation()}},true)
 app.addEventListener('dragstart',e=>{drag=source(e);if(drag)e.dataTransfer.setData('text/plain',drag.join(' '))})
-app.addEventListener('dragover',e=>{if(drag)e.preventDefault()})
-app.addEventListener('drop',e=>{e.preventDefault();const dest=source(e);if(drag&&dest?.[0]===drag[0]){move(s[drag[0]],drag[1],dest[1]);update();render()}drag=null})
-app.addEventListener('dragend',()=>drag=null)
+app.addEventListener('dragover',e=>{if(!drag)return;e.preventDefault();const hit=landing(drag,e.clientX,e.clientY);dragTo=hit?.to||null;dragMark=marking(dragMark,hit,drag)})
+app.addEventListener('drop',e=>{e.preventDefault();const from=drag,to=dragTo;dragMark=marking(dragMark);drag=dragTo=null;if(from&&to&&!busy&&to[1]!==from[1]){move(s[from[0]],from[1],to[1]);update();render();sound('deal')}})
+app.addEventListener('dragend',()=>{dragMark=marking(dragMark);drag=dragTo=null})
 render()
 // Give the account its first read before offering to replace a run. A slow
 // connection must still allow play from the device's durable copy.

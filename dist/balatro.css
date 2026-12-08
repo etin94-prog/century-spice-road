@@ -394,3 +394,7 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 }
 @media(max-width:760px) and (orientation:portrait){.play>.stage .strip{--cw:min(18vw,13vh)}}
 @media(max-width:380px){dialog select{font-size:13px;padding-inline:10px 6px}}
+.drop-target{outline:2px dashed #ffda61;outline-offset:2px}
+.drop-target::after{content:'';position:absolute;top:-6%;bottom:-6%;width:5px;border-radius:3px;background:#ffda61;box-shadow:0 0 8px #ffda61;pointer-events:none;z-index:5}
+.drop-target.before::after{left:-7px}.drop-target.after::after{right:-7px}
+.drag-card small{display:none}
