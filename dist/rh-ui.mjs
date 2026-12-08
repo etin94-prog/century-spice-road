@@ -3,7 +3,7 @@ import {canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent
 import {unlock,sound,prepareStrike} from './rh-sound.mjs'
 import {hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
 const artMode=()=>p.hwatuArt==='original'?'original':'korean'
-const art=n=>n<48&&artMode()==='korean'?'rh-hwatu-korean/'+n+'.webp':'art/worldwide/hwatu-classic/'+n+'.webp?v=vivid-1'
+const art=n=>n<48&&artMode()==='korean'?'rh-hwatu-korean/'+n+'.webp?v=sheet-1':'art/worldwide/hwatu-classic/'+n+'.webp?v=vivid-1'
 const $=s=>document.querySelector(s),app=$('#app'),panel=$('#panel'),key='roguehanafuda-v1'
 let p=profile(),failed=false
 let account
