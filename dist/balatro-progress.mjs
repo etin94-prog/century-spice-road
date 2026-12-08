@@ -1,4 +1,4 @@
-import {decks,jokers,vouchers} from './balatro-data.mjs?v=text-1'
+import {decks,jokers,vouchers} from './balatro-data.mjs?v=deck-1'
 
 export const deckOrder=['red','blue','yellow','green','black','magic','nebula','ghost','abandoned','check','zodiac','painted','anaglyph','plasma','erratic']
 export const stakeNames=['화이트','레드','그린','블랙','블루','퍼플','오렌지','골드']
@@ -160,7 +160,7 @@ export function award(s,id){
  const p=s.profile
  if(!p||(!ordinary(s)&&![22,23].includes(id)))return
  p.awards??=[]
- if(!p.awards.includes(id)){p.awards.push(id);p.notices.push('업적 · '+awards[id])}
+ if(!p.awards.includes(id)){p.awards.push(id);(p.awardAt??={})[id]=Date.now();p.notices.push('업적 · '+awards[id])}
 }
 function evaluateAwards(s){
  const p=s.profile

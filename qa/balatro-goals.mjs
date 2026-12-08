@@ -201,10 +201,10 @@ test('31 achievements each come from the matching play',()=>{
 test('typed seeds and challenges never touch the ordinary collection',()=>{
  const p=P.profile()
  for(const d of P.deckOrder.slice(0,5))p.stakes[d]=0
- const before=JSON.stringify({...p,cleared:[],awards:[],notices:[]})
+ const before=JSON.stringify({...p,cleared:[],awards:[],awardAt:undefined,notices:[]})
  finalBoss(E.start('red','ABC',0,p))
  const c=E.start('red','',0,p,3);finalBoss(c)
  assert.deepEqual(p.cleared,[3])
- assert.equal(JSON.stringify({...p,cleared:[],awards:[],notices:[]}),before)
+ assert.equal(JSON.stringify({...p,cleared:[],awards:[],awardAt:undefined,notices:[]}),before)
  E.nextShop(c);assert.equal(c.phase,'won')
 })

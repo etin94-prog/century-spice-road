@@ -32,7 +32,7 @@ const base=process.argv[2]||'http://127.0.0.1:8194/'
    await click('challenges');await click('preview 20');await shot('locked')
    assert.ok(await page.locator('[data-a="challenge 20"]').isDisabled())
    await click('progress');await click('awards')
-   assert.equal(await page.locator('.level').count(),31)
+   assert.equal(await page.locator('.award').count(),31)
    await click('close');await click('setup');await page.selectOption('#deck','red')
    await click('new');await click('begin')
    const first=await read();assert.equal(first.seeded,false)

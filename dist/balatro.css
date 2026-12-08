@@ -506,7 +506,7 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
  .title nav button{min-height:40px}
 }
 @media(max-height:570px) and (orientation:landscape){
- .trays{--cw:min(14vh,6.8vw)}
+ .trays{--cw:min(16.5vh,7.8vw)}
  .play .hand{--cw:min(8.2vw,18.5vh)}
  .shop{padding:4px 6px}.shophead{margin-bottom:2px}.shelves>div,.shop>.strip{padding:2px 4px}
  .screen-blind .blind{padding:4px;gap:2px}
@@ -629,3 +629,36 @@ dialog[data-panel=more] [data-a=close].wide{position:sticky;bottom:0;margin-top:
  dialog[data-panel=more] .moredetail>*{break-inside:avoid}dialog[data-panel=more] .moredetail h3{break-after:avoid}
 }
 @media(orientation:landscape) and (max-height:560px){dialog[data-panel=explain] .explainhand>ol.scoresteps{display:block;break-inside:auto}dialog[data-panel=explain] .scoresteps.explain li{margin-bottom:3px}}
+/* Rarity badge, stake sticker, collection detail */
+.rarity{display:inline-block;margin:4px auto 2px;padding:1px 12px;border-radius:99px;font-size:12px;font-weight:800;color:#fff;background:#3c8ee0}
+.rarity.r1{background:#3fae6a}.rarity.r2{background:#e0464e}.rarity.r3{background:#a35bd9}
+.catalog>div{display:flex;flex-direction:column;align-items:center}
+.catalog .tile.cdetail{position:relative;background:none;border:0;padding:0;box-shadow:none;min-height:44px}
+.stake-sticker{position:absolute;right:-4px;top:-4px;width:18px;height:18px;border-radius:50%;background:var(--sc);border:2px solid #101b22;box-shadow:0 2px #0008,inset 0 -3px #0003}
+.large{position:relative;display:inline-block}.large .stake-sticker{width:26px;height:26px;right:-8px;top:-8px}
+/* Deck view panel */
+.deckpanel{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center;text-align:left;background:#142535;border-radius:10px;padding:8px 12px;margin:10px 0;--cw:46px}
+.deckpanel>div:nth-child(2){display:grid;gap:2px}.deckpanel small{color:#d8e3de}.deckpanel .stakeline{color:#ffd77a}
+.basecount{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.basecount span{display:inline-flex;gap:6px;align-items:center;background:#0d1a24;border-radius:6px;padding:3px 9px;font-size:13px;color:#ffda83}.basecount b{color:#fff}
+.inventory .tile.drawn{opacity:.32;filter:grayscale(.7)}
+/* Profile / statistics */
+.profile{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin:8px 0}
+@media(max-width:560px){.profile{grid-template-columns:1fr}}
+.records{display:grid;gap:5px}
+.rec{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#cfd8dc;color:#1b2a33;border-radius:8px;padding:4px 4px 4px 10px;font-weight:800;font-size:13px;text-shadow:none}
+.rec b{background:#1b2a33;color:#fff;border-radius:6px;padding:3px 10px;min-width:42%;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+.rec b.best{color:#ff5a64}.rec b.gold{color:#ffcd45}.rec small{font-size:11px;opacity:.8}
+.bars{display:grid;gap:5px;align-content:start}
+.bar{display:grid;grid-template-columns:minmax(96px,40%) 1fr;align-items:center;gap:8px;background:#1b2a33;border-radius:8px;padding:4px 8px;font-weight:800;font-size:13px}
+.bar i{position:relative;display:block;height:24px;border-radius:5px;background:linear-gradient(90deg,#1c6fae var(--f),#0d1a24 var(--f));font-style:normal}
+.bar i b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#fff}.bar i small{font-size:11px;opacity:.85}
+.deckwin{display:inline-block;background:#142535;border-radius:6px;padding:2px 8px;margin:2px}
+/* Achievements */
+.awardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:10px 0}
+.award{display:grid;justify-items:center;gap:3px;background:#142535;border-radius:10px;padding:8px 6px;opacity:.6}
+.award .medal{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#2a3a46;border:3px solid #44535d;font-weight:900;font-size:15px;color:#8fa0a8}
+.award.done{opacity:1;background:linear-gradient(#21384a,#142535)}
+.award.done .medal{background:radial-gradient(circle at 35% 30%,#ffe9a8,#e0a52c 60%,#9b6a12);border-color:#fff1c9;color:#3b2405;box-shadow:0 0 14px #ffcd4566}
+.award b{font-size:12px;text-align:center;line-height:1.3}.award small{font-size:11px;color:#bcd}
+.bar i b{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
