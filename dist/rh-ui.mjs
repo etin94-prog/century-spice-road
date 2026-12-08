@@ -125,25 +125,64 @@ function handClass(c){
  const ready=sets.some(t=>score({...r,won:[...r.won,c,...t]}).base>score(r).base)
  return ready?'match ready':'match'
 }
+const fieldBays=12
+let placeCard=null
+function syncFieldSlots(played,requested){
+ const cards=[...r.field,...r.held],ids=new Set(cards.map(c=>c.id))
+ const slots=r.fieldSlotRound===r.round?(r.fieldSlots?.slice()||[]):[]
+ for(const c of cards){
+  if(slots.includes(c.id))continue
+  const vacant=slots.indexOf(null)
+  const slot=c.id===played&&requested!=null&&slots[requested]==null
+   ?requested:vacant<0?slots.length:vacant
+  while(slots.length<slot)slots.push(null)
+  slots[slot]=c.id
+ }
+ r.fieldSlotRound=r.round
+ r.fieldSlots=slots.map(id=>ids.has(id)?id:null)
+ while(r.fieldSlots.at(-1)===null)r.fieldSlots.pop()
+}
+const canPlace=c=>month(c)>0&&!targets(r,c).length
+function fieldSides(valid,choosing){
+ const visible=[...r.field,...r.held],byId=new Map(visible.map(c=>[c.id,c]))
+ const available=r.phase==='hand'&&r.hand.some(c=>c.id===placeCard&&canPlace(c))
+ const vacancy=available&&!Array.from({length:fieldBays},(_,i)=>r.fieldSlots[i]).some(id=>id==null)
+  ?(r.fieldSlots.indexOf(null)<0?r.fieldSlots.length:r.fieldSlots.indexOf(null)):null
+ return [0,1].map(side=>'<div class="side">'+Array.from({length:fieldBays/2},(_,i)=>{
+  const bay=i*2+side
+  const pieces=[]
+  for(let slot=bay;slot<r.fieldSlots.length;slot+=fieldBays){
+   const c=byId.get(r.fieldSlots[slot]);if(!c)continue
+   const sameMonth=visible.filter(t=>month(t)===month(c))
+   const green=sameMonth.length>=4&&sameMonth.some(t=>t.seal==='녹')
+   const chosen=valid.includes(c),held=r.held.includes(c)
+   pieces.push('<div class="field-piece '+(green?'green':'')+'" style="--layer:'+Math.floor(slot/fieldBays)+'">'+tile(c,choosing?'fieldPick:'+c.id:'inspect:'+c.id,chosen?'target':held?'held':'',held||choosing&&!chosen)+'</div>')
+  }
+  const slot=vacancy!=null&&vacancy%fieldBays===bay?vacancy:bay
+  const blank=r.fieldSlots[slot]==null
+   ?available?'<button class="field-empty open" data-slot="'+slot+'" data-a="drop:'+slot+'" aria-label="빈자리 '+(slot+1)+'에 내기"></button>':'<span class="field-empty" data-slot="'+slot+'" aria-hidden="true"></span>'
+   :''
+  return '<div class="pile">'+pieces.join('')+blank+'</div>'
+ }).join('')+'</div>')
+}
 function board(){
  const choosing=r.phase==='choose',valid=choosing?choices(r,r.pending.c):[]
- const visible=[...r.field,...r.held],groups=[...new Set(visible.map(month))].sort((a,b)=>a-b).map(m=>visible.filter(c=>month(c)===m))
- const group=g=>'<div class="pile '+(g.length>=4&&g.some(c=>c.seal==='녹')?'green':'')+'">'+g.map(c=>tile(c,choosing?'fieldPick:'+c.id:'inspect:'+c.id,valid.includes(c)?'target':r.held.includes(c)?'held':'',r.held.includes(c)||choosing&&!valid.includes(c))).join('')+'</div>'
- const half=Math.ceil(groups.length/2),cols=Math.max(2,Math.ceil(half/2))
+ const [left,right]=fieldSides(valid,choosing)
  const guidance=r.guide&&r.floor===0&&r.round===1&&r.phase==='hand'?['','3월 꽃막을 내면 삼광입니다. 첫 득점 뒤 고 또는 스톱을 고르세요.','고를 했다면 다음 족보가 필요합니다. 8월 보름달을 노려 보세요.','낙장으로 빠진 패는 내 점수에 들어가지 않습니다.'][r.turn]:''
- const hint=guidance|| (choosing?label(r.pending.c)+' · 가져갈 바닥패를 고르세요':r.guide&&r.floor===0&&r.round===1&&r.turn===0?'금색 밑줄은 짝이 있는 패입니다. 1월 학을 눌러 보세요.':r.log.at(-1))
+ const placing=r.phase==='hand'&&r.hand.some(c=>c.id===placeCard)
+ const hint=(placing?'짝이 없어요. 빛나는 빈자리에 패를 놓으세요.':guidance)|| (choosing?label(r.pending.c)+' · 가져갈 바닥패를 고르세요':r.guide&&r.floor===0&&r.round===1&&r.turn===0?'금색 밑줄은 짝이 있는 패입니다. 1월 학을 눌러 보세요.':r.log.at(-1))
  const stock=choosing?r.pending.c:known(r)?r.stock[0]:null
  return `<section class="table season${Math.min(3,Math.floor((r.round-1)/3))}">
  <div class="status"><span aria-live="polite">${hint}</span><div class="charms">${r.relics.slice(-6).map(id=>btn('owned',face({n:relics[id][2]},true),'charm')).join('')}</div>${r.bans.length?btn('bill',r.bans.map(b=>sets.find(x=>x[0]===b)?.[1]||b).join('·')+' 봉쇄','danger'):''}</div>
- <div class="field" style="--cols:${cols}"><div class="side">${groups.slice(0,half).map(group).join('')}</div>
+ <div class="field">${left}
  <button class="stock" data-a="stock" aria-label="더미 ${r.stock.length}장">${stock?face(stock):'<span class="back">花</span>'}<small>${choosing?'선택 중':'더미 '+r.stock.length}</small></button>
- <div class="side">${groups.slice(half).map(group).join('')}</div></div>
+ ${right}</div>
  <div class="captures">${[...types,'낙장'].map((t,i)=>{
  const cs=i===4?r.fallen:r.won.filter(c=>kind(c)===i),x=combos(r).find(x=>x.k===i)
  return btn('pile:'+i,strip(cs.slice(-8))+'<span class="spread">'+t+' <b>'+(x?x.count+' / '+x.need:cs.length)+'</b></span>','tray')
  }).join('')}</div>
  <div class="handbar"><b>${choosing?"가져갈 패 선택 · "+valid.length+"장 중 하나":"내 손패 "+r.hand.length+"장"}</b>${canShake(r)?btn('shake',r.shakeMonth?r.shakeMonth+'월 대기':'흔들기','gold',r.phase!=='hand'):''}${bombMonths(r).length?btn('bomb','폭탄','danger',r.phase!=='hand'):''}${has(r,'eye')||has(r,'scry')?btn('stock','예지'):''}${has(r,'swap')&&!r.turn&&!r.swapped?btn('swap','교환'):''}<span class="spacer"></span>${btn('log','기록','quiet')}${btn('rail:족보','족보','mobile')}${btn('rail:덱','덱','mobile')}${btn('owned','유물','mobile')}</div>
- <div class="hand${choosing?' choosing':''}">${choosing?valid.map(c=>tile(c,'pick:'+c.id,'target')).join(''):r.hand.map(c=>tile(c,'play:'+c.id,handClass(c),r.phase!=='hand')).join('')}</div></section>`
+ <div class="hand${choosing?' choosing':''}">${choosing?valid.map(c=>tile(c,'pick:'+c.id,'target')).join(''):r.hand.map(c=>tile(c,'play:'+c.id,(c.id===placeCard?'selected ':'')+handClass(c),r.phase!=='hand')).join('')}</div></section>`
 }
 const breakdown=()=>score(r).rows.map(x=>`<div class="spread row">${x.title} ${x.redSeals?'적 +'+x.redSeals:''} ${x.monthSeals?'월 +'+x.monthSeals:''}<b>${x.points}점</b></div>`).join('')+`<p>${score(r).base}점 × ${score(r).mult}배　${r.go}고 ${r.shake?'· 흔들기':''} ${r.doubled?'· 일곱 장':''}</p>`
 function decision(){
@@ -203,6 +242,7 @@ let looking=false,throwFrom=null,guardUntil=0
 function render(){
  const pos=$('.scroll')?.scrollTop||0
  r=p.run
+ if(!home)syncFieldSlots()
  const box=!home&&overlay()
  app.innerHTML=(failed?'<div class="warning">저장 공간을 사용할 수 없습니다. 창을 닫으면 기록이 사라질 수 있습니다.</div>':'')+(home?lobby():header()+'<div class="game">'+board()+rail()+'</div>'+(box&&!looking?'<div class="shade"><section class="paper '+r.phase+'">'+box+(planning()?'<div class="mobile planTabs">'+btn('rail:족보','족보')+btn('rail:덱','덱')+btn('owned','유물')+btn('bill','집세표')+'</div>':'')+'</section></div>':looking?btn('return','선택으로 돌아가기','floating primary'):''))
  if($('.scroll'))$('.scroll').scrollTop=pos
@@ -431,13 +471,13 @@ async function resolve(target){
    const stock=$('.stock .face,.stock .back')
    const source=throwFrom||rect(!choosing&&pending?.src==='hand'?$('.hand [data-id="'+pending.c.id+'"]')||stock:stock)
    const flick=throwFrom?.speed||0;throwFrom=null
-   const ev=advance(p,target);target=undefined;save();if(r.phase==='decision')guardUntil=performance.now()+170
+   const ev=advance(p,target);target=undefined;syncFieldSlots(ev?.c?.id,pending?.fieldSlot);save();if(r.phase==='decision')guardUntil=performance.now()+170
    if(r.phase==='choose'){clearStacks();render();fx('lift');break}
    if(ev?.c){
     const hitId=ev.event==='bust'?held[0]?.id:ev.taken[0]?.id
     const targetTile=hitId==null?null:onTable({id:hitId}),base=rect(targetTile)||landing(ev.c)||rect(stock)
     // Leave a corner of the matched card visible. The pile stays here through the draw.
-    const dest=targetTile&&!reduced.matches?shift(base,base.width*.21,-base.height*.07):base
+    const dest=(ev.event==='bust'?landing(ev.c):null)||(targetTile&&!reduced.matches?shift(base,base.width*.21,-base.height*.07):base)
     const ms=ev.src==='hand'?Math.round(155-57*flick):ev.src==='flip'?146:103
     const pan=dest?(dest.left+dest.width/2)/innerWidth-.5:0
     const cue=ev.src==='flip'&&!ev.capture&&r.field.includes(ev.c)&&!ev.event?'miss':
@@ -460,7 +500,7 @@ async function resolve(target){
      if(p.haptic)navigator.vibrate?.(heavy?[18,27,12]:11)
      if(p.punch&&!reduced.matches){
       const d=heavy?4:1.8
-      $('.field').animate([{transform:'translateY('+d+'px)'},{transform:'translate('+(-d/2)+'px,'+(-d*.45)+'px)'},{transform:'none'}],{duration:slow(105)})
+      onTable(ev.c)?.animate([{transform:'translateY('+d+'px)'},{transform:'translate('+(-d/2)+'px,'+(-d*.45)+'px)'},{transform:'none'}],{duration:slow(105)})
      }
     }
     const hit=targetTile
@@ -516,9 +556,9 @@ function act(a){
   fx('coin');break
  }
  case 'backpanel':show(previousPanel);return
- case 'home':home=true;looking=false;floor=p.floor;break
+ case 'home':placeCard=null;home=true;looking=false;floor=p.floor;break
  case 'resume':home=false;break
- case 'start':floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
+ case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
  case 'tab':tab=v;break
  case 'look':looking=true;break
  case 'return':looking=false;break
@@ -541,13 +581,18 @@ function act(a){
  case 'swap':selected=[];show(a);return
  case 'toggle':selected=selected.includes(+v)?selected.filter(i=>i!==+v):[...selected,+v];show('swap',true);return
  case 'exchange':swap(r,selected);fx('sweep');break
- case 'play':{
+ case 'drop':case 'play':{
   if(r.rider==='pending'||r.phase!=='hand')return
-  const c=r.hand.find(c=>c.id===+v)
+  const c=r.hand.find(c=>c.id===(k==='drop'?placeCard:+v));if(!c)return
+  const unpaired=canPlace(c)
+  const slot=k==='drop'?+v:unpaired&&w?.startsWith('s')?+w.slice(1):undefined
+  if(slot!==undefined&&(!unpaired||!Number.isInteger(slot)||slot<0||slot>Math.max(fieldBays-1,r.fieldSlots.length)||r.fieldSlots[slot]!=null))return
+  if(unpaired&&slot===undefined&&!throwFrom&&placeCard!==c.id){placeCard=c.id;render();return}
+  placeCard=null
   if(c&&r.floor>=1&&known(r)&&r.stock.length&&month(c)===month(r.stock[0])&&targets(r,c).length===1&&!(r.up.guard&&r.hand.length===1)){
    modal='risk';panel.innerHTML='<h2>뻑이 예상됩니다</h2><p>예지로 보이는 다음 패가 같은 월입니다. 맞춘 패가 바닥에 남습니다.</p><div class="line">'+btn('close','다시 선택')+btn('risk:'+v,'그대로 치기','stop')+'</div>';panel.showModal();return
   }
-  play(r,+v);save();resolve(w?+w:undefined);return
+  play(r,c.id);if(slot!==undefined)r.pending.fieldSlot=slot;save();resolve(w&&!w.startsWith('s')?+w:undefined);return
  }
  case 'risk':close();play(r,+v);save();resolve();return
  case 'fieldPick':case 'pick':resolve(+v);return
@@ -610,7 +655,9 @@ function release(e){
   ignore=true
   const dest=document.elementFromPoint(e.clientX,e.clientY)
   if(e.type==='pointerup'&&(dest?.closest('.field')||(y-e.clientY>54&&speed>.47))){
-   throwFrom={...b.toJSON(),speed};act(t.dataset.a+':'+(dest?.closest('.tile')?.dataset.id||''));throwFrom=null
+   const slot=dest?.closest('.field-empty')?.dataset.slot
+   const target=dest?.closest('.tile')?.dataset.id
+   throwFrom={...b.toJSON(),speed};act(t.dataset.a+':'+(slot!==undefined?'s'+slot:target||''));throwFrom=null
   }
  }
 }
@@ -619,6 +666,7 @@ document.addEventListener('keydown',e=>{
  if(e.repeat||panel.open||home||busy)return
  if(/^[1-9]$/.test(e.key)&&['hand','choose'].includes(r.phase)&&r.rider!=='pending')act($('.hand')?.children[+e.key-1]?.dataset.a)
  if(e.key==='Escape'&&looking)act('return')
+ else if(e.key==='Escape'&&placeCard!==null){placeCard=null;render()}
 })
 if(account?.owner)await Promise.race([account.start(),new Promise(done=>setTimeout(done,2000))])
 render()
