@@ -401,3 +401,17 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 .castnote{position:fixed;z-index:87;pointer-events:none;display:grid;gap:2px;max-width:min(92vw,360px);padding:7px 11px;border-radius:10px;background:#101c24f0;border:2px solid var(--tone,#ffd77a);box-shadow:0 0 14px color-mix(in srgb,var(--tone,#ffd77a) 45%,transparent),0 5px 0 #08131a;color:#fff;font-weight:800;font-size:14px;line-height:1.35;text-align:center}
 .castnote span:first-child{color:var(--tone,#ffd77a)}
 .packhint{display:block;margin:-4px auto 6px;max-width:34em}
+.scorehelp .order{padding-left:1.4em;margin:.3em 0;line-height:1.55}.scorehelp .order li{margin:.25em 0}
+.scorehelp i{font-style:normal;font-weight:800}.scorehelp i.chips{color:#5fb6ff}.scorehelp i.mult{color:#ff7a6e}
+.scoretip{background:#ffd77a1c;border-left:4px solid #ffd77a;padding:6px 10px;border-radius:6px}
+.scorehelp .sample{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:6px 0}.scorehelp .sample small{display:block;text-align:center;opacity:.8;margin-bottom:4px}
+.scorehelp .sample .cards{display:flex;gap:6px;justify-content:center;--cw:min(15vw,64px)}
+.scorehelp figure{margin:0;width:calc(var(--cw)*1.25);text-align:center}.scorehelp figure .card{--cw:min(15vw,64px)}.scorehelp figcaption{font-size:11px;line-height:1.3;margin-top:3px}
+.scoresteps{list-style:none;padding:0;margin:6px 0;display:grid;gap:3px}
+.scoresteps li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 8px;border-radius:6px;background:var(--dark)}
+.scoresteps li.by-hand{border-left:4px solid #9aa7ad}.scoresteps li.by-card{border-left:4px solid #5fb6ff}.scoresteps li.by-joker{border-left:4px solid #ffd77a}
+.scoresteps b{white-space:nowrap;display:flex;gap:4px;align-items:center}.scoresteps b i{min-width:2.4em;text-align:center;padding:1px 5px;border-radius:5px;color:#fff!important}
+.scoresteps b i.chips,.scoretotal i.chips{background:#1d7fd0}.scoresteps b i.mult,.scoretotal i.mult{background:#d8433c}
+.scoretotal{text-align:center;font-size:1.15em}.scoretotal i{padding:1px 7px;border-radius:5px;color:#fff;font-style:normal;font-weight:800}.scoretotal b{color:#ffd77a;font-size:1.2em}
+.tray>small .qbtn{min-height:0;min-width:0;width:1.7em;height:1.7em;padding:0;margin-left:6px;border-radius:50%;font-size:12px;line-height:1;vertical-align:middle;background:#3f5560}
+.scorehelp figure small{display:none}.scorenote{font-size:13px;opacity:.9;margin:4px 0}

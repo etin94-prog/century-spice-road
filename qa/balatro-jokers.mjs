@@ -304,3 +304,9 @@ test('every Joker in the data is checked by this file',()=>{
   assert.deepEqual(missing,[])
  })
 })
+
+test('점수 도움말 예시: 조커는 왼쪽부터 적용되어 순서에 따라 점수가 달라진다', () => {
+ const kings=[c(13,0),c(13,2)]
+ assert.equal(total(['joker','x0'],kings),360,'(2+4)×2=12, 30×12')
+ assert.equal(total(['x0','joker'],kings),240,'2×2+4=8, 30×8')
+})

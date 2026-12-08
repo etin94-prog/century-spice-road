@@ -278,7 +278,7 @@ function coaching(){
  btn('teach',l.index+1<l.length?'다음 ›':'알겠어','blue')+btn('dismiss','안내 끝내기','end-guide')+'</div></div>'
 }
 function tray(){
- return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+(g==='j'&&s[g].length?btn('scorehelp','?','qbtn',false,'aria-label="점수 계산 방법" title="조커는 왼쪽부터 적용됩니다"'):'')+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
@@ -437,7 +437,7 @@ function inspect(g,i){
  const hidden=g==='j'&&s.phase==='play'&&S.active(s)==='amber'
  let actions=''
  if(g==='j'||g==='items'){
-  if(g==='j')actions=row(btn('shift -1','← 왼쪽','',!i||a.pinned||s.j[i-1]?.pinned),btn('shift 1','오른쪽 →','',a.pinned||i===s.j.length-1))
+  if(g==='j')actions=row(btn('shift -1','← 왼쪽','',!i||a.pinned||s.j[i-1]?.pinned),btn('shift 1','오른쪽 →','',a.pinned||i===s.j.length-1))+btn('scorehelp','순서에 따라 점수가 어떻게 바뀌나요?','wide')
   else actions=row(btn('shift -1','← 왼쪽','',!i),btn('shift 1','오른쪽 →','',i===s.items.length-1))+btn('use','사용','blue',['cash','won','lost'].includes(s.phase)||!E.usable(s,a,sel,true))
   actions+=btn('sell','판매 '+money(E.sellPrice(s,a)),'red',a.eternal||['cash','won','lost'].includes(s.phase))
  }else{
@@ -582,6 +582,7 @@ function move(list,from,to){
  if(list===s.j&&list.slice(Math.min(from,to),Math.max(from,to)+1).some(a=>a.pinned))return
  if(from<0||to<0||to>=list.length)return
  const off=s.j[s.off];list.splice(to,0,...list.splice(from,1))
+ if(list===s.j&&from!==to)toast('조커 순서 변경 · 조커는 왼쪽부터 차례로 적용됩니다 (조커 칸의 ? 로 계산 보기)')
  if(list===s.j)s.off=off?s.j.indexOf(off):-1
 }
 // Planets, Black Hole, Orbital Tag, Space Joker and Burnt Joker raise hand
@@ -680,6 +681,48 @@ function levelUps(before){
  toast(ups.map(([i,a,b])=>{const [c0,m0]=S.base({...s,level:{[i]:a}},i),[c1,m1]=S.base(s,i);return D.hands[i][0]+' Lv.'+a+' → Lv.'+b+' · 칩 '+c0+' → '+c1+' · 배수 '+m0+' → '+m1}).join(' / '))
  app.querySelector('.calc')?.animate?.([{transform:'scale(1.06)'},{transform:'none'}],{duration:320})
 }
+// Scoring help. The real scorer works on copies, first for a sample hand and
+// then for the player's own selection, so the steps shown are the game's own.
+let helpSwap=false
+function scoreRun(st,played,held){
+ const t=structuredClone(st)
+ return S.score(t,played.map(c=>({...c})),held.map(c=>({...c})),()=>.99,()=>{},E.sellPrice)
+}
+function scoreRows(r){
+ const end=r.steps.at(-1)
+ if(!end||r.reason)return '<p class="scoretip">'+esc(r.name||'')+' · '+esc(r.reason||'점수 없음')+' (0점)</p>'
+ return '<ol class="scoresteps">'+r.steps.map(x=>'<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+esc(x.label)+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>').join('')+'</ol><p class="scoretotal"><i class="chips">'+fmt(end.c)+'</i> × <i class="mult">'+fmt(end.m)+'</i> = <b>'+fmt(r.total)+'</b>점</p>'
+}
+function mineScore(){
+ if(!s||home)return '<p>런을 시작하면 내 조커와 고른 카드로 계산 과정을 보여 줍니다.</p>'
+ if(s.phase!=='play'||!sel.length)return '<p>플레이 중에 손패에서 카드를 고른 뒤 이 도움말을 열면, 지금 조커 순서로 점수가 어떻게 쌓이는지 단계별로 보여 줍니다.</p>'+(s.last?.steps?.length?btn('log','마지막 핸드 계산 과정 보기'):'')
+ const ids=s.hand.filter(id=>sel.includes(id)),played=E.cards(s,ids),held=E.cards(s,s.hand.filter(id=>!sel.includes(id)))
+ const r=scoreRun(s,played,held)
+ let html='<p>고른 카드 '+played.map(c=>label({...c,t:'card'})).join(' ')+' · 지금 조커 순서 기준</p>'+scoreRows(r)
+ const idle=played.filter(c=>r.scoring&&!r.scoring.includes(c.id)),used=new Set(r.steps.map(x=>x.joker).filter(x=>x!=null))
+ const quiet=s.j.filter((a,i)=>!used.has(i)&&!a.expired&&i!==s.off)
+ if(idle.length)html+='<p class="scorenote">'+idle.map(c=>label({...c,t:'card'})).join(' ')+' 은(는) '+esc(r.name)+'에 들어가지 않아 칩을 주지 않습니다.</p>'
+ if(quiet.length)html+='<p class="scorenote">이번 카드에서 효과가 없는 조커: '+quiet.map(a=>esc(label(a))+'('+esc(desc(a))+')').join(', ')+'</p>'
+ const times=[...new Set(r.steps.filter(x=>x.joker!=null&&x.x>1).map(x=>x.joker))]
+ if(times.length&&!s.j.some(a=>a.pinned)){
+  const rest=s.j.filter((a,i)=>!times.includes(i)),moved=times.map(i=>s.j[i]),alt={...s,j:[...rest,...moved]}
+  const r2=scoreRun(alt,played,held)
+  if(r2.total>r.total)html+='<p class="scoretip">곱하기 조커('+moved.map(a=>label(a)).join(', ')+')를 <b>오른쪽 끝</b>으로 옮기면 <b>'+fmt(r2.total)+'</b>점 (+'+fmt(r2.total-r.total)+')</p>'
+  else html+='<p class="scoretip">곱하기(×) 조커가 이미 좋은 위치에 있습니다.</p>'
+ }
+ return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
+}
+function scoreHelp(){
+ const kings=[{r:13,s:0,id:-1},{r:13,s:2,id:-2}],order=helpSwap?['x0','joker']:['joker','x0']
+ const make=keys=>{const t=E.start('red','HELP');t.j=keys.map(k=>({t:'joker',k,n:0}));return t}
+ const sample=make(order),r=scoreRun(sample,kings,[]),r2=scoreRun(make([...order].reverse()),kings,[])
+ return '<div class="guide scorehelp"><h3>점수 = 칩 × 배수</h3><p>핸드를 내면 아래 순서대로 칩과 배수가 쌓이고, 마지막에 둘을 곱한 값이 점수가 됩니다.</p>'+
+ '<ol class="order"><li><b>족보</b>의 기본 칩과 배수 (행성으로 레벨을 올리면 커짐)</li><li><b>득점 카드</b>가 왼쪽부터 하나씩 칩 추가 (카드 숫자만큼, 강화 카드는 효과 추가)</li><li><b>손에 남은 카드</b> 효과 (강철 카드 등)</li><li><b>조커가 왼쪽부터 차례로</b> 적용<br><i class="chips">+칩</i>은 칩에, <i class="mult">+배수</i>는 배수에 더하고, <i class="mult">×배수</i>는 그때까지 쌓인 배수에 곱합니다</li></ol>'+
+ '<p class="scoretip">그래서 <b>+배수 조커는 왼쪽</b>, <b>×배수 조커는 오른쪽 끝</b>에 둘수록 점수가 커집니다.</p>'+
+ '<h3>예시 · K 페어 + 조커 2장</h3><div class="sample"><div><small>낸 카드</small><div class="cards">'+kings.map(c=>card(c)).join('')+'</div></div><div><small>조커 순서 (왼쪽부터 적용)</small><div class="cards">'+sample.j.map((a,i)=>'<figure>'+art(a)+'<figcaption>'+(i+1)+'. '+esc(label(a))+'<br>'+esc(D.jokers[a.k][1])+'</figcaption></figure>').join('')+'</div></div></div>'+
+ scoreRows(r)+'<p>조커 순서를 반대로 하면 <b>'+fmt(r2.total)+'</b>점 ('+(r2.total>r.total?'+':'')+fmt(r2.total-r.total)+')</p>'+btn('scorehelp swap','예시 조커 순서 바꿔 보기','blue wide')+
+ '<h3>내 카드로 계산</h3>'+mineScore()+'</div>'
+}
 function action(command,localOnly=false){
  if(busy)return
  const levels=s&&!home?[...s.level]:null
@@ -709,7 +752,8 @@ function action(command,localOnly=false){
  if(a==='setup')return show('setup','플레이',setup())
  if(a==='deck'){const ds=P.deckOrder;deck=ds[(ds.indexOf(deck)+i+ds.length)%ds.length];return show('setup','플레이',setup())}
  if((a==='new'||a==='challenge')&&s&&!['lost'].includes(s.phase))return show('replace','새 런 시작','<p>현재 저장된 런을 새 런으로 교체합니다. 누적 통계는 유지됩니다.</p>'+row(btn('setup','돌아가기'),btn('confirm','새 런 시작','red')))
- if(a==='help')return show('help','게임 방법','<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 휴대폰에서는 카드를 잠시 누른 뒤 옮기세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
+ if(a==='scorehelp'){if(k==='swap')helpSwap=!helpSwap;return show('scorehelp','점수 계산 방법',scoreHelp())}
+ if(a==='help')return show('help','게임 방법',btn('scorehelp','점수 계산 방법 · 조커 순서의 영향','blue wide')+'<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 휴대폰에서는 카드를 잠시 누른 뒤 옮기세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
  if(a==='usage')return usage()
  if(a==='stats')return show('stats','통계',row(btn('usage','사용 기록','blue'),btn('progress','해금 현황','green'),btn('awards','업적 '+progress.awards.length+'/31','orange'))+'<p>일반 런 시작 '+stats.runs+'회　승리 '+stats.wins+'회</p><p>연승 '+(progress.streak||0)+'회　최고 연승 '+(progress.bestStreak||0)+'회</p><p>카드 플레이 '+(progress.counts.played||0)+'장　버리기 '+(progress.counts.discarded||0)+'장</p><p>최고 앤티 '+stats.ante+'　최고 핸드 '+fmt(stats.best)+'</p><p>획득한 조커 '+stats.found.length+' / '+keys(D.jokers).length+'</p>'+keys(stats.winsByDeck).map(d=>'<p>'+D.decks[d][0]+' 덱 · '+stats.winsByDeck[d]+'승</p>').join('')+'<h3>최근 해금</h3>'+(stats.recent||[]).map(x=>'<p>'+esc(x)+'</p>').join(''))
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
