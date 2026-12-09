@@ -705,3 +705,7 @@ body.quiet .reveal-box .flip>div{transition:none}
 .losswhy dt{color:#c9d6d2}.losswhy dd{margin:0;font-weight:800;text-align:right}
 .losswhy ul{margin:0;padding-left:1.1em;font-size:.88em;line-height:1.5;color:#fff1d6}
 .losswhy li+li{margin-top:.3em}
+
+/* Stake difficulty words shared with the other games (2026-12-09) */
+em.tier{display:inline-block;font-style:normal;font-weight:900;font-size:.82em;padding:.05em .55em;border-radius:99px;margin-right:.4em;vertical-align:.08em;color:#fff;text-shadow:none}
+em.tier.easy{background:#3f9a5a}em.tier.normal{background:#2f78b7}em.tier.hard{background:#c7612a}em.tier.hell{background:#a3243a;box-shadow:0 0 0 1px #ffcf6a}

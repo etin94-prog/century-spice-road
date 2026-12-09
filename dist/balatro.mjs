@@ -56,6 +56,10 @@ function card(c,hidden=false){
 const rarityNames=['일반','비범','희귀','전설']
 const rarity=a=>a?.t==='joker'&&D.jokers[a.k]?'<span class="rarity r'+(D.jokers[a.k][4]||0)+'">'+rarityNames[D.jokers[a.k][4]||0]+'</span>':''
 const stakeColors=['#e9eef0','#e0464e','#3fae6a','#2b2f3a','#3b7fd6','#8d55c9','#ee8a2c','#f2c94c']
+// The site's shared difficulty words, so stakes read like the other games:
+// White easy, Red–Green normal, Black–Purple hard, Orange–Gold hell.
+const stakeTier=i=>i<=0?['이지','easy']:i<=2?['중간','normal']:i<=5?['하드','hard']:['헬','hell']
+const tierBadge=i=>'<em class="tier '+stakeTier(i)[1]+'">'+stakeTier(i)[0]+'</em>'
 const stickerMark=k=>{const n=progress.stickers[k];return n==null?'':'<span class="stake-sticker" style="--sc:'+stakeColors[n]+'" title="'+P.stakeNames[n]+' 스티커"></span>'}
 const stickerText=k=>{const n=progress.stickers[k];return n==null?'아직 이 조커로 승리한 기록이 없습니다.':'<b>'+P.stakeNames[n]+' 스티커</b> · 이 조커를 가지고 '+P.stakeNames[n]+' 스테이크 난이도에서 승리했습니다.'}
 const modifiers=Object.fromEntries(Object.entries({edition:D.editions,enhancement:D.enhancements,seal:D.seals}).map(([t,all])=>[t,Object.fromEntries(Object.entries(all).map(([k,d])=>[k,[d.split(' · ')[0],d]]))]))
@@ -184,8 +188,8 @@ function setup(){
  '<div class="deckselect">'+btn('deck -1','◀','red',false,'aria-label="이전 덱"')+'<div class="deckpic '+(locked?'locked':'')+'">'+back(deck)+'</div>'+btn('deck 1','▶','red',false,'aria-label="다음 덱"')+'</div>'+
  '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p>'+(locked?'<p class="gold">잠김 · '+locked+'</p>':'')+
  '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' · 잠김':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
- '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' 스테이크'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
- '<p><small class="hint">스테이크는 난이도입니다. 한 단계 올릴 때마다 아래 규칙이 하나씩 더해집니다.</small>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
+ '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' ('+stakeTier(i)[0]+')'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
+ '<p>'+tierBadge(stake)+'<small class="hint">스테이크는 난이도입니다. 이지(화이트) · 중간(레드·그린) · 하드(블랙~퍼플) · 헬(오렌지·골드). 한 단계 올릴 때마다 아래 규칙이 하나씩 더해집니다.</small>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
  (deck==='red'&&!stake?'<p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 짐보의 첫 런 안내</label><small>시드를 비우면 고정된 첫 상점으로 시작합니다. 일반 런 기록에 포함됩니다.</small></p>':'')+
  '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>시드는 카드 순서·상점·보스·태그를 정하는 판 번호입니다. 같은 시드를 넣으면 똑같은 판이 나와서 다시 도전하거나 친구와 같은 판으로 겨룰 수 있습니다. 비우면 무작위 일반 런이고, 직접 입력한 시드 런은 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
 }
@@ -482,13 +486,13 @@ function info(tab='hands'){
   return '<div class="level"><div><b>'+esc(what)+'</b><small>'+esc(detail)+'</small></div><small>앤티 '+h.ante+' · '+(h.round?'라운드 '+h.round:'첫 블라인드 전')+'</small></div>'
  }).join('')||'<p>이번 런에서 사용한 카드나 족보 레벨 변화가 아직 없습니다.</p>'
  const run=(s.challenge?challengeInfo(s.challenge):'<p>'+D.decks[s.deck][1]+'</p>')+'<p>'+E.difficulty.slice(0,s.stake+1).join(' · ')+'</p><p>최고 핸드 '+fmt(s.best)+' · 버린 카드 '+s.discards+'장 · 새로고침 '+(s.shopRolls||0)+'회</p>'+btn('collection','컬렉션')
- show('info','런 정보','<p>'+runName()+' · '+P.stakeNames[s.stake]+' · 앤티 '+s.ante+'</p>'+row(...Object.entries({hands:'족보',history:'기록',blinds:'블라인드',vouchers:'바우처',run:'런'}).map(([k,l])=>btn('info '+k,l,tab===k?'blue':'')))+({hands:levels,history,blinds,vouchers,run})[tab])
+ show('info','런 정보','<p>'+runName()+' · '+P.stakeNames[s.stake]+' '+tierBadge(s.stake)+' · 앤티 '+s.ante+'</p>'+row(...Object.entries({hands:'족보',history:'기록',blinds:'블라인드',vouchers:'바우처',run:'런'}).map(([k,l])=>btn('info '+k,l,tab===k?'blue':'')))+({hands:levels,history,blinds,vouchers,run})[tab])
 }
 function deckview(all=false){
  const playing=s.phase==='play',pool=playing&&!all?E.cards(s,s.pile):s.cards,left=new Set(pool.map(c=>c.id))
  const base=pool.filter(c=>c.e!=='stone'),aces=base.filter(c=>c.r===14).length,faces=base.filter(c=>c.r>10&&c.r<14).length
  const extra=[['강화',pool.filter(c=>c.e).length],['에디션',pool.filter(c=>c.ed).length],['봉인',pool.filter(c=>c.seal).length]].filter(([,n])=>n)
- const panel='<div class="deckpanel">'+back(s.deck)+'<div><b>'+(s.challenge?'챌린지 · '+esc(P.rules(s).name):D.decks[s.deck][0]+' 덱')+'</b><small>'+(s.challenge?'':esc(D.decks[s.deck][1]))+'</small><small class="stakeline">'+P.stakeNames[s.stake]+' 스테이크</small></div><div class="basecount"><span>A<b>'+aces+'</b></span><span>그림<b>'+faces+'</b></span><span>숫자<b>'+(base.length-aces-faces)+'</b></span>'+extra.map(([l,n])=>'<span>'+l+'<b>'+n+'</b></span>').join('')+'</div></div>'
+ const panel='<div class="deckpanel">'+back(s.deck)+'<div><b>'+(s.challenge?'챌린지 · '+esc(P.rules(s).name):D.decks[s.deck][0]+' 덱')+'</b><small>'+(s.challenge?'':esc(D.decks[s.deck][1]))+'</small><small class="stakeline">'+P.stakeNames[s.stake]+' 스테이크 '+tierBadge(s.stake)+'</small></div><div class="basecount"><span>A<b>'+aces+'</b></span><span>그림<b>'+faces+'</b></span><span>숫자<b>'+(base.length-aces-faces)+'</b></span>'+extra.map(([l,n])=>'<span>'+l+'<b>'+n+'</b></span>').join('')+'</div></div>'
  const grid=playing&&!all?s.cards:pool
  show('deckview','덱 보기 · '+(playing&&!all?'남은 '+pool.length+' / '+s.cards.length+'장':pool.length+'장'),(playing?row(btn('deckview','남은 카드',all?'':'blue'),btn('allcards','전체 덱',all?'blue':'')):'')+panel+
  '<div class="rank-grid">'+Array.from({length:13},(_,i)=>14-i).map(r=>'<span>'+D.rank(r)+'<b>'+pool.filter(c=>c.e!=='stone'&&c.r===r).length+'</b></span>').join('')+'</div>'+row(...[...D.suits].map((x,i)=>'<b>'+x+' '+pool.filter(c=>c.e!=='stone'&&c.s===i).length+'</b>'),'돌 '+pool.filter(c=>c.e==='stone').length)+
