@@ -1,4 +1,4 @@
-import {connect} from './balatro-save.mjs?v=dng-2'
+import {connect} from './balatro-save.mjs?v=sync-limit-1'
 
 const legacyKey='roguehanafuda-v1',record='roguehanafuda-v2',guest='__'+record+':'
 const parse=value=>{try{return JSON.parse(value)}catch{return null}}

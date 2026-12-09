@@ -317,11 +317,15 @@ const Wallet=(()=>{
   const parsed=text=>{try{const v=JSON.parse(text);return v&&typeof v==='object'?v:null;}catch{return null;}};
   // The revision a stored entry claims, or 'damaged' when it has none.
   const revision=entry=>{const v=parsed(entry?.data);return typeof v?.rev==='string'&&v.rev?v.rev:'damaged';};
-  async function loadRecord(name){
+  // Game saves (balatro-save.mjs connect(), which passes {save:true}) read over HTTPS first,
+  // with a bounded realtime fallback, and report an unreadable record as {damaged:true}.
+  // The names stay listed for pages still holding an older balatro-save.mjs.
+  const saves=['inscryption-v2','sync-board-inscryption','balatro-v2','sync-bt-balatro','landlord-v2','sync-landlord-run','dng-v2','sync-dng-run','passant-v2','sync-passant-v1','gambonanza-v1','sync-gambonanza-v1','roguehanafuda-v2','sync-roguehanafuda-v1'];
+  async function loadRecord(name,options){
     read();if(!state.token)return null;
     const token=state.token,path='accountData/'+token+'/'+recordName(name),s=await db();
     await grant(s,token,state.name);
-    if(['inscryption-v2','sync-board-inscryption','balatro-v2','sync-bt-balatro','landlord-v2','sync-landlord-run','dng-v2','sync-dng-run','passant-v2','sync-passant-v1','gambonanza-v1','sync-gambonanza-v1'].includes(name)){
+    if(options?.save===true||saves.includes(name)){
       let entry;
       try{entry=await s.recordRequest(path);}
       catch(error){

@@ -115,9 +115,13 @@ const Poker=(()=>{
         for(let r=0;r<rivals;r++){const score=evaluate([take(),take(),...board]).score;best=Math.max(best,score);if(score===own)ties++}
         wins+=own<best?0:1/(ties+1);
       }
+      // The seat's style moves the equity thresholds: how far above a fair share it raises,
+      // how much of the pot odds it demands to call, and how often it bets a weak but live hand
+      // into a small price.
       const eq=wins/trials,cost=Math.min(p.chips,g.price-p.bet),pot=g.players.reduce((n,q)=>n+q.paid,0);
-      if(legal.includes("raise")&&eq>1/(rivals+1)+.22)return "raise";
-      if(cost&&eq<cost/Math.max(1,pot+cost))return "fold";
+      const t=edges[g.styles?.[g.turn]]||edges.basic,fair=1/(rivals+1);
+      if(legal.includes("raise")&&(eq>fair+t.raise||eq<fair&&eq>fair/2&&cost<=10&&Math.random()<t.bluff))return g.noLimit?sized(g,p,eq>fair+t.raise+.15):"raise";
+      if(cost&&eq<t.call*cost/Math.max(1,pot+cost))return "fold";
       return legal[0];
     }
     if(g.styles||g.noLimit)return styled(g);
@@ -131,6 +135,8 @@ const Poker=(()=>{
   // a made pair or better (a pocket pair or two broadway cards before the flop), 1 for an
   // ace, a draw or connected suited cards, else 0. A seat without a style plays 'basic', the
   // fixed-limit table's original odds.
+  // Hard/Hell read the same styles as equity margins (see ai).
+  const edges={basic:{raise:.22,call:1,bluff:0},tight:{raise:.18,call:1.05,bluff:0},loose:{raise:.12,call:.85,bluff:0},bluff:{raise:.15,call:1,bluff:.08}};
   const styles={basic:{raise:[.07,.07,.52],fold:[.23,.23,0]},tight:{raise:[0,.05,.6],fold:[.6,.25,0]},loose:{raise:[.08,.2,.45],fold:[.08,.03,0]},bluff:{raise:[.3,.18,.5],fold:[.18,.12,0]}};
   function strength(g,p){
     const v=p.cards.map(id=>rank(id)===1?14:rank(id)),suited=suit(p.cards[0])===suit(p.cards[1]);
@@ -141,14 +147,16 @@ const Poker=(()=>{
     const straightDraw=[...vals].some(lo=>[0,1,2,3].every(n=>vals.has(lo+n)));
     return g.board.length<5&&(flushDraw||straightDraw)||Math.max(...v)===14?1:0;
   }
+  // A no-limit raise as a share of the pot after calling: a strong hand bets half to the whole
+  // pot and now and then shoves, anything else half to four fifths of it.
+  function sized(g,p,strong){
+    const r=raiseRange(g),pot=g.players.reduce((n,q)=>n+q.paid,0)+g.price-p.bet;
+    const share=strong&&Math.random()<.15?99:strong?.5+Math.random()*.5:.5+Math.random()*.3;
+    return {act:'raise',to:Math.max(r.min,Math.min(r.max,5*Math.round((g.price+pot*share)/5)))};
+  }
   function styled(g){
     const p=g.players[g.turn],options=actions(g),style=styles[g.styles?.[g.turn]]||styles.basic,s=strength(g,p);
-    if(options.includes('raise')&&Math.random()<style.raise[s]){
-      if(!g.noLimit)return 'raise';
-      const r=raiseRange(g),pot=g.players.reduce((n,q)=>n+q.paid,0)+g.price-p.bet;
-      const share=s===2&&Math.random()<.15?99:s===2?.5+Math.random()*.5:.5+Math.random()*.3;
-      return {act:'raise',to:Math.max(r.min,Math.min(r.max,5*Math.round((g.price+pot*share)/5)))};
-    }
+    if(options.includes('raise')&&Math.random()<style.raise[s])return g.noLimit?sized(g,p,s===2):'raise';
     // A big no-limit bet asks more of a hand: fold more often when the call is large.
     const owe=g.price-p.bet,big=g.noLimit&&owe>Math.max(30,p.chips/3)?.25:0;
     if(options[0]==='call'&&s<2&&Math.random()<style.fold[s]+big)return 'fold';

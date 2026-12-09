@@ -95,16 +95,43 @@ const AccountSync=(()=>{
     for(const [k,m] of Object.entries(meta))if(m.by===Wallet.name&&recordOf(k)===name&&rawGet.call(localStorage,k)===null&&tracked(k))out[k]={v:null,at:m.at};
     return out;
   }
-  // Newer per key; a record too big for the server drops its largest values (they stay on this device).
+  // Newer per key wins.
   function combine(a,b){
     const out={...a};
     for(const [k,e] of Object.entries(b||{}))if(!out[k]||e.at>out[k].at)out[k]=e;
-    let size=JSON.stringify(out).length;
-    for(const k of Object.keys(out).sort((x,y)=>(out[y].v?.length||0)-(out[x].v?.length||0))){
-      if(size<=LIMIT)break;
-      size-=JSON.stringify(out[k]).length;delete out[k];note='큰 기록 일부는 이 기기에만 저장';
-    }
     return out;
+  }
+  const sizeOf=v=>JSON.stringify(v).length;
+  // A group over the server's limit moves out only values this device wrote (newer than the
+  // server's, or missing there), largest first; the server's own copy of such a key stays.
+  // Entries that came from the server are never dropped: they may be another device's save.
+  function fit(server,local){
+    const merged=combine(server,local),moved=[];
+    if(sizeOf(merged)<=LIMIT)return {merged,moved};
+    const mine=Object.keys(merged).filter(k=>merged[k]===local[k]).sort((x,y)=>sizeOf(merged[y])-sizeOf(merged[x]));
+    for(const k of mine){
+      if(sizeOf(merged)<=LIMIT)break;
+      if(server[k])merged[k]=server[k];else delete merged[k];
+      moved.push(k);
+    }
+    return {merged,moved};
+  }
+  // A moved value gets a record of its own, sync-x-<hash of the key>; pull reads every sync- record.
+  function solo(key){
+    let a=0x811c9dc5,b=0x9747b28c^key.length;
+    for(let i=0;i<key.length;i++){const c=key.charCodeAt(i);a=Math.imul(a^c,0x01000193)>>>0;b=Math.imul(b^c,0x5bd1e995)>>>0;}
+    return 'sync-x-'+a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0');
+  }
+  // Keys too big even for a record of their own stay on this device, per ID, until they fit.
+  const KEPT='__account-sync-kept';
+  const readKept=()=>{try{return JSON.parse(rawGet.call(localStorage,KEPT))||{};}catch{return {};}};
+  function setKept(who,name,list){
+    const all=readKept(),before=JSON.stringify(all[who]||[]);
+    const mine=(all[who]||[]).filter(k=>recordOf(k)!==name).concat(list);
+    if(JSON.stringify(mine)===before)return;
+    if(mine.length)all[who]=mine;else delete all[who];
+    try{if(Object.keys(all).length)rawSet.call(localStorage,KEPT,JSON.stringify(all));else rawRemove.call(localStorage,KEPT);}catch{}
+    dispatchEvent(new CustomEvent('accountsyncnote'));
   }
   async function push(){
     clearTimeout(timer);
@@ -117,7 +144,17 @@ const AccountSync=(()=>{
         try{
           const server=(await Wallet.loadRecord(name))?.keys||{};
           if(Wallet.name!==who)return;
-          const merged=combine(server,localRecord(name,readMeta()));          await Wallet.saveRecord(name,{v:1,keys:merged},who);
+          const local=localRecord(name,readMeta()),{merged,moved}=fit(server,local),kept=[];
+          for(const k of moved){
+            const own=solo(k),value={v:1,keys:{[k]:local[k]}};
+            if(sizeOf(value.keys)>LIMIT){kept.push(k);continue;}
+            const there=(await Wallet.loadRecord(own))?.keys?.[k];
+            if(Wallet.name!==who)return;
+            if(!there||local[k].at>there.at)await Wallet.saveRecord(own,value,who);
+          }
+          // Left over 'too big' only when the server copy alone already was: nothing new to send.
+          if(sizeOf(merged)<=LIMIT)await Wallet.saveRecord(name,{v:1,keys:merged},who);
+          setKept(who,name,kept);
         }catch{dirty.add(name);note='서버 연결 안 됨 · 이 기기에 보관 중';}
       }
     })().finally(()=>{pushing=null;});
@@ -131,10 +168,12 @@ const AccountSync=(()=>{
     let records;
     try{records=await Wallet.loadRecords();}catch{note='서버 연결 안 됨 · 이 기기에 보관 중';return 0;}
         if(Wallet.name!==who||!records)return 0;
-    const meta=readMeta(),changed=[];
+    const meta=readMeta(),changed=[],remote={};
     for(const [name,record] of Object.entries(records)){
       if(!name.startsWith('sync-'))continue;
       for(const [k,e] of Object.entries(record?.keys||{})){
+        // A key may sit in its group and in a record of its own (sync-x-…): the newest counts.
+        if(e&&!(remote[k]?.at>=e.at))remote[k]=e;
         if(!tracked(k)||!(e.at>localAt(meta,k)))continue;
         const now=rawGet.call(localStorage,k);
         try{if(e.v===null)rawRemove.call(localStorage,k);else if(now!==e.v)rawSet.call(localStorage,k,e.v);}catch{continue;}
@@ -144,10 +183,10 @@ const AccountSync=(()=>{
     }
     writeMeta(meta);
     for(const k of keys()){
-      const name=recordOf(k),theirs=records[name]?.keys?.[k];
+      const name=recordOf(k),theirs=remote[k];
       if(!theirs||localAt(meta,k)>theirs.at||!localAt(meta,k)&&!theirs)dirty.add(name);
     }
-    for(const [k,m] of Object.entries(meta))if(m.by===who&&rawGet.call(localStorage,k)===null&&records[recordOf(k)]?.keys?.[k]?.v!==null&&tracked(k))dirty.add(recordOf(k));
+    for(const [k,m] of Object.entries(meta))if(m.by===who&&rawGet.call(localStorage,k)===null&&remote[k]?.v!==null&&tracked(k))dirty.add(recordOf(k));
     pulled=true;note='';
     if(dirty.size)soon();
     if(changed.length)refresh(changed);
@@ -203,5 +242,5 @@ const AccountSync=(()=>{
   // Another tab of this site wrote a key: its stamp is in the shared meta already.
   const ready=Promise.resolve(Wallet.ready).catch(()=>{}).then(()=>{lastPull=Date.now();return pull();});
   try{if(sessionStorage.getItem('account-sync-reloaded'))setTimeout(()=>{try{sessionStorage.removeItem('account-sync-reloaded');}catch{}},10000);}catch{}
-  return {ready,pull,push,recordOf,tracked,get note(){return note;},get pending(){return [...dirty];}};
+  return {ready,pull,push,recordOf,tracked,get note(){return note;},get kept(){return Wallet.name?(readKept()[Wallet.name]||[]).slice():[];},get pending(){return [...dirty];}};
 })();

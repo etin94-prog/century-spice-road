@@ -70,7 +70,7 @@ const AccountPanel=(()=>{
 
   const css='#walletDialog .acctPart{margin-top:14px;padding-top:10px;border-top:1px solid #476053}#walletDialog .acctPart h3{margin:0 0 6px;font:600 15px system-ui,sans-serif;color:#e6ca90}'
     +'#walletDialog .game-speed-option{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0}#walletDialog .game-speed-option select{min-height:44px;flex:1 1 150px;font:15px system-ui,sans-serif;border-radius:8px;border:1px solid #af996d;background:#fffdf5;color:#18282a;padding:4px 8px}#walletDialog .game-speed-option small{flex-basis:100%;margin-top:2px}'
-    +'#walletDialog .acctSaves{list-style:none;margin:0;padding:0;display:grid;gap:6px}#walletDialog .acctSaves li{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#20332d;border-radius:8px}#walletDialog .acctSaves span{flex:1;min-width:0;font-size:14px}#walletDialog .acctSaves em{display:block;font-style:normal;font-size:12px;color:#b9c2b2}#walletDialog .acctSaves button,#walletDialog .acctSaves .acctOpen{flex:0 0 auto;min-height:44px;min-width:64px}#walletDialog .acctSaves .acctOpen{display:inline-flex;align-items:center;justify-content:center;padding:0 12px;color:inherit;background:#20332d;border:1px solid #476053;border-radius:8px;text-decoration:none}';
+    +'#walletDialog #acctSyncNote{margin:0 0 6px;color:#ffcf8a}#walletDialog .acctSaves{list-style:none;margin:0;padding:0;display:grid;gap:6px}#walletDialog .acctSaves li{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#20332d;border-radius:8px}#walletDialog .acctSaves span{flex:1;min-width:0;font-size:14px}#walletDialog .acctSaves em{display:block;font-style:normal;font-size:12px;color:#b9c2b2}#walletDialog .acctSaves button,#walletDialog .acctSaves .acctOpen{flex:0 0 auto;min-height:44px;min-width:64px}#walletDialog .acctSaves .acctOpen{display:inline-flex;align-items:center;justify-content:center;padding:0 12px;color:inherit;background:#20332d;border:1px solid #476053;border-radius:8px;text-decoration:none}';
   let styled=false;
   function where(k){
     const synced=typeof AccountSync!=='undefined'&&AccountSync?.tracked?.(k);
@@ -96,6 +96,14 @@ const AccountPanel=(()=>{
     }
     const list=box.querySelector('.acctSaves'),titles=readTitles();
     list.replaceChildren();
+    // Sync trouble stays in view until it clears: saves too big for the server, or no connection.
+    let status=box.querySelector('#acctSyncNote');
+    if(!status){status=document.createElement('small');status.id='acctSyncNote';status.setAttribute('role','status');list.before(status);}
+    const sync=typeof AccountSync!=='undefined'?AccountSync:null,kept=sync?.kept||[];
+    const lines=[];
+    if(kept.length)lines.push('서버 저장 한도를 넘는 큰 기록은 이 기기에만 저장됩니다: '+[...new Set(kept.map(k=>titles[k]||fallbackName(k)))].join(', '));
+    if(sync?.note)lines.push(sync.note);
+    status.textContent=lines.join(' · ');status.hidden=!lines.length;
     const keys=saveKeys();
     const own=envelopeSaves();
     if(!keys.length&&!own.length){const li=document.createElement('li');li.textContent='진행 중인 게임이 없습니다.';list.append(li);}
@@ -137,6 +145,7 @@ const AccountPanel=(()=>{
     }
   }
   addEventListener('walletopen',e=>render(e.detail));
+  addEventListener('accountsyncnote',()=>{const d=document.getElementById('walletDialog');if(d?.open)render(d);});
   // Logging in or out changes where each save is kept.
   if(typeof Wallet!=='undefined')Wallet.onChange(()=>{const d=document.getElementById('walletDialog');if(d?.open)render(d);});
   return {render,saveKeys};

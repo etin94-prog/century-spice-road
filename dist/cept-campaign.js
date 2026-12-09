@@ -352,17 +352,21 @@ function ensurePS2Starter(){
   return true;
 }
 let ps2AccountName=null;
+// The ID whose server record this page has read. Until then nothing is uploaded: a failed read must not let
+// this device's progress overwrite what other devices saved under the same ID.
+let ps2Synced='',ps2Retry=null;
 async function syncPS2Account(){
-  const name=ps2Account();ps2AccountName=name;
+  const name=ps2Account();ps2AccountName=name;ps2Synced='';
   loadPS2Profile();
   if(name){
     try{
-      const remote=cleanPS2Profile(await Wallet.loadRecord('cept-ps2'));
+      const remote=cleanPS2Profile(await Wallet.loadRecord('cept-ps2',{save:true}));
       if(ps2Account()!==name)return;
       // A new ID takes over the progress this device made as a guest, like the chips do.
       const base=remote||readPS2Profile(name)?ps2Profile:readPS2Profile('')||ps2Profile;
       ps2Profile=CepterPS2Progress.merge(remote?ps2Profile:base,remote);
-    }catch{$('notice').textContent='계정의 스토리 기록을 불러오지 못했습니다. 이 기기 기록으로 계속합니다.';}
+      ps2Synced=name;
+    }catch{$('notice').textContent='계정의 스토리 기록을 불러오지 못했습니다. 이 기기에 저장하고, 서버와 다시 연결되면 합쳐서 올립니다.';}
   }
   const dealt=ensurePS2Starter();
   if(dealt)$('notice').textContent='초기 북 · '+(ps2Profile.starter==='fire'?'화·지 속성 북':'수·풍 속성 북')+'을 받았습니다. 스토리 북 편집에서 보유 카드로 바꿀 수 있습니다.';
@@ -568,8 +572,27 @@ function savePS2Profile(profile){
   ps2Profile=profile;
   try{localStorage.setItem(ps2StorageKey(),JSON.stringify(profile));}
   catch{$('notice').textContent='스토리 진행을 저장할 수 없어 이 창에서만 유지됩니다.';}
-  if(ps2Account())Wallet.saveRecord('cept-ps2',profile).catch(()=>{$('notice').textContent='스토리 기록을 서버에 저장하지 못했습니다. 이 기기에는 저장되어 있고 다음 저장 때 다시 올립니다.';});
+  const name=ps2Account();
+  if(name&&ps2Synced===name)Wallet.saveRecord('cept-ps2',profile).catch(()=>{$('notice').textContent='스토리 기록을 서버에 저장하지 못했습니다. 이 기기에는 저장되어 있고 다음 저장 때 다시 올립니다.';});
+  else if(name)retryPS2Upload(name);
   paintPS2Story();
+}
+// The server record was never read: read it now, merge it in, and only then upload.
+function retryPS2Upload(name){
+  if(ps2Retry)return;
+  ps2Retry=(async()=>{
+    try{
+      const remote=cleanPS2Profile(await Wallet.loadRecord('cept-ps2',{save:true}));
+      if(ps2Account()!==name||ps2Synced===name)return;
+      ps2Profile=CepterPS2Progress.merge(ps2Profile,remote);
+      try{localStorage.setItem(ps2StorageKey(name),JSON.stringify(ps2Profile));}catch{}
+      ps2Synced=name;
+      await Wallet.saveRecord('cept-ps2',ps2Profile);
+      if(/스토리 기록(을|과)/.test($('notice').textContent))$('notice').textContent='계정의 스토리 기록과 다시 연결해 합쳐 저장했습니다.';
+      paintPS2Story();
+    }catch{$('notice').textContent='계정의 스토리 기록과 아직 연결하지 못했습니다. 이 기기에는 저장되어 있고 다음 저장 때 다시 시도합니다.';}
+    finally{ps2Retry=null;}
+  })();
 }
 function ps2StoryResult(controls,game){
   const story=game.ps2Story;

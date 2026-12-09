@@ -3,13 +3,14 @@ import {profile,start,play} from '../dist/rh-game.mjs'
 
 // Two independent browser storage maps with a shared revision-aware transport.
 let device=new Map(),name='player'
+const reads=[]
 const server=new Map()
 Object.assign(globalThis,{
  location:{protocol:'https:',reload(){}},document:{querySelector:()=>null,addEventListener(){}},addEventListener(){},
  Wallet:{
   get name(){return name},
   onChange(){},
-  async loadRecord(slot){return structuredClone(server.get(name+':'+slot)||null)},
+  async loadRecord(slot,options){reads.push([slot,options?.save]);return structuredClone(server.get(name+':'+slot)||null)},
   async compareRecord(slot,owner,expected,value){
    const key=owner+':'+slot
    if(owner!==name||(server.get(key)?.rev??null)!==expected)return false
@@ -62,3 +63,7 @@ await a.start()
 assert.deepEqual(a.data,{})
 a.stop()
 console.log('Log Hanafuda legacy migration, second-device turn recovery, return and account isolation passed')
+// Every save read asks wallet.js for the bounded HTTPS fallback that reports damaged records.
+assert.ok(reads.some(([slot])=>slot==='roguehanafuda-v2'))
+assert.ok(reads.some(([slot])=>slot==='sync-roguehanafuda-v1'))
+assert.ok(reads.every(([,save])=>save===true),JSON.stringify(reads))

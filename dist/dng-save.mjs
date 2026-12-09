@@ -1,4 +1,4 @@
-import {connect} from './balatro-save.mjs?v=dng-2'
+import {connect} from './balatro-save.mjs?v=sync-limit-1'
 
 const old='dng-run-v1',guest='__dng-v2:'
 const read=k=>JSON.parse(localStorage.getItem(k)||'null')

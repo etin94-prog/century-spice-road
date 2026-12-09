@@ -17,8 +17,17 @@ const Blackjack=(()=>{
     return cards;
   }
   // limit 0 is an open-ended table: nobody is ranked and broke AI seats buy back in.
-  function table(count=1,chips=500,limit=5){return {bots:Array.from({length:count-1},()=>({chips:500,hand:null})),phase:'bet',chips,base:chips,limit,stake:10,round:0,shoe:[],cut:defaultCut,shuffleCount:0,hands:[],dealer:[],index:0,insurance:0,net:0};}
-  function drawCard(g){
+  function table(count=1,chips=500,limit=5){return {bots:Array.from({length:count-1},()=>({chips:500,hand:null})),phase:'bet',chips,base:chips,limit,stake:10,round:0,shoe:[],cut:defaultCut,shuffleCount:0,runningCount:0,holeDown:false,hands:[],dealer:[],index:0,insurance:0,net:0};}
+  // Hi-Lo tag of one card: 2-6 is +1, 10s and aces are -1.
+  const hiLo=id=>{const p=pip(id);return p>=2&&p<=6?1:p===1||p===10?-1:0;};
+  const countCard=(g,id)=>{g.runningCount=(g.runningCount||0)+hiLo(id);};
+  // The dealer's hole card joins the count only once it is turned over.
+  function revealHole(g){
+    if(!g.holeDown)return;
+    g.holeDown=false;
+    if(g.dealer.length>1)countCard(g,g.dealer[1]);
+  }
+  function drawCard(g,faceDown=false){
     if(!g.shoe.length){
       // A long round can reach the end of the shoe. Only cards from previous hands may re-enter play.
       const inUse=g.dealer.concat(...g.hands.map(h=>h.cards),...g.bots.map(bot=>bot.hand?.cards||[]));
@@ -30,8 +39,13 @@ const Blackjack=(()=>{
         return false;
       });
       g.shuffleCount=(g.shuffleCount||0)+1;
+      // Fresh shoe, fresh count: only the face-up cards still on the table are known to be out of it.
+      g.runningCount=0;
+      inUse.forEach((id,i)=>{if(!(g.holeDown&&i===1))countCard(g,id);});
     }
-    return g.shoe.pop();
+    const id=g.shoe.pop();
+    if(!faceDown)countCard(g,id);
+    return id;
   }
   function deal(g,nextCut=g.cut){
     if(g.phase!=='bet'||!Number.isInteger(g.stake)||g.stake<2||g.stake%2||g.stake>g.chips)return false;
@@ -39,7 +53,9 @@ const Blackjack=(()=>{
       g.shoe=shuffle();
       g.cut=cutOf(nextCut);
       g.shuffleCount=(g.shuffleCount||0)+1;
+      g.runningCount=0;
     }
+    g.holeDown=false;
     g.round++;g.before=g.chips;g.chips-=g.stake;g.index=0;g.insurance=0;
     const cards=[];g.hands=[{cards,bet:g.stake}];g.dealer=[];
     for(const bot of g.bots){
@@ -50,8 +66,9 @@ const Blackjack=(()=>{
     }
     for(let i=0;i<2;i++){
       cards.push(drawCard(g));for(const bot of g.bots)if(bot.hand)bot.hand.cards.push(drawCard(g));
-      g.dealer.push(drawCard(g));
+      g.dealer.push(drawCard(g,i===1));
     }
+    g.holeDown=true;
     g.phase=rank(g.dealer[0])===0?'insurance':'play';
     if(g.phase==='play')peek(g);return true;
   }
@@ -61,6 +78,7 @@ const Blackjack=(()=>{
     else g.phase='play';
   }
   function settle(g){
+    revealHole(g);
     const dealer=score(g.dealer).total,natural=dealer===21&&g.dealer.length===2;
     const seats=[{hands:g.hands,owner:g},...g.bots.filter(b=>b.hand).map(b=>({hands:[b.hand],owner:b}))];
     for(const {hands,owner} of seats)for(const h of hands){
@@ -128,9 +146,8 @@ const Blackjack=(()=>{
         if(level==="Hard"||level==="Hell"){
           hit=soft?(total<=17||(total===18&&(up>=9||up===1))):total<=11||(total===12?(up<4||up>6):total<17&&(up===1||up>=7));
           if(level==="Hell"&&!soft&&total>=12&&total<=16){
-            // Hi-Lo deviations from the public exposed cards only.
-            const visible=[...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].flatMap(h=>h.cards).concat(g.dealer[0]);
-            const count=visible.reduce((n,c)=>n+(pip(c)>=2&&pip(c)<=6?1:pip(c)===1||pip(c)===10?-1:0),0)/Math.max(1,g.shoe.length/52);
+            // Hi-Lo true count: every card exposed since the last shuffle, per deck left in the shoe.
+            const count=(g.runningCount||0)/Math.max(1,g.shoe.length/52);
             if(total===16&&up===10)hit=count<0;
             if(total===15&&up===10)hit=count<4;
           }
@@ -142,6 +159,7 @@ const Blackjack=(()=>{
       return;
     }
     if(g.phase!=='dealer')return;
+    revealHole(g);
     if([...g.hands,...g.bots.filter(b=>b.hand).map(b=>b.hand)].some(h=>!h.surrendered&&score(h.cards).total<=21 && !(h.cards.length===2&&score(h.cards).total===21&&(g.hands.length===1||!g.hands.includes(h))))&&score(g.dealer).total<17)g.dealer.push(drawCard(g));
     else settle(g);
   }

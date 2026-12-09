@@ -1,4 +1,4 @@
-import {connect} from './balatro-save.mjs?v=dng-2'
+import {connect} from './balatro-save.mjs?v=sync-limit-1'
 
 const legacy='passant-v1',guest='__passant-v2:'
 function read(text){

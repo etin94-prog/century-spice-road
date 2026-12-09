@@ -1,5 +1,5 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
-import {connect} from './balatro-save.mjs?v=sync-3'
+import {connect} from './balatro-save.mjs?v=sync-limit-1'
 import * as P from './balatro-progress.mjs?v=deck-1'
 import * as D from './balatro-data.mjs?v=deck-1'
 import * as E from './balatro-engine.mjs?v=gem-1'

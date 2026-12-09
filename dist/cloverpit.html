@@ -2,4 +2,6 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10110d"><title>클로버핏 · 카드 로그라이크</title>
 <link rel="stylesheet" href="cloverpit.css"><script defer src="cloverpit-data.js"></script><script defer src="cloverpit-catalog.js"></script><script defer src="cloverpit-effects.js"></script><script defer src="cloverpit-room.js"></script><script defer src="cloverpit-progress.js"></script><script defer src="cloverpit-engine.js"></script><script defer src="cloverpit-view.js"></script><link rel="stylesheet" href="cloverpit-cell.css"><link rel="stylesheet" href="cloverpit-machine.css"></head>
-<body><div id="game"></div><dialog aria-labelledby="title"></dialog><noscript>게임을 시작하려면 자바스크립트를 켜 주세요.</noscript></body></html>
+<body><div id="game"></div><dialog aria-labelledby="title"></dialog><noscript>게임을 시작하려면 자바스크립트를 켜 주세요.</noscript>
+<!-- Before the deferred game scripts: account-sync watches board.cloverpit.v1 (group sync-board-cloverpit) and cloverpit-view.js adopts a pulled save in place. -->
+<script src="wallet.js?v=sync-limit-1"></script><script src="account-sync.js?v=sync-limit-1" data-reload="off"></script><script src="account-panel.js?v=sync-limit-1"></script></body></html>

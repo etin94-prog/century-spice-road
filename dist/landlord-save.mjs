@@ -1,5 +1,5 @@
 // Reuse the lobby's loaded module so it only registers its listeners once.
-const {connect}=await import(document.querySelector('script[data-balatro-lobby]')?.src||'./balatro-save.mjs?v=shared-4')
+const {connect}=await import(document.querySelector('script[data-balatro-lobby]')?.src||'./balatro-save.mjs?v=sync-limit-1')
 
 const old='landlord-run-v1',record='landlord-v2',guest='__'+record+':'
 const valid=d=>d&&Array.isArray(d.seen)&&(!d.run||Array.isArray(d.run.bag))

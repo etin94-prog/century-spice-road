@@ -27,6 +27,7 @@ const gameBgm = (() => {
     'blackjack.html': 'cards',
     'card-table.html': 'cards',
     'tichu.html': 'cards',
+    'gostop.html': 'cards',
     'second-piano.html': 'guild',
   };
   const themeTracks = {

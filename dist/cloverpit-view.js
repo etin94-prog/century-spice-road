@@ -221,8 +221,8 @@
           [...new Map(D.patterns.map(v=>[v.name,v])).values()].map(v=>line('<span class="mini">'+s.grid.map((_,i)=>'<i class="'+(v.cells.includes(i)?'on':'')+'"></i>').join('')+'</span>'+v.name,'×'+v.m)).join('')+
           '<p>3기한부터 666은 라운드 상금을 지웁니다. 7기한부터는 지갑도 비웁니다. 999는 라운드 상금을 두 배로 만듭니다. 특수 숫자 세 개가 나오면 다른 패턴은 무효입니다.</p><p>스페이스로 레버를 당기고 Esc로 창을 닫습니다. 기록에서 최근 배당과 이야기를 읽을 수 있습니다.</p>']
       }
-      case 'menu':return ['클로버핏 · 감방 07','<blockquote>'+story()+'</blockquote>'+btn('speed',fast?'회전 속도 · 빠름':'회전 속도 · 보통')+nav('guide','플레이 방법')+nav('collection','수집 기록')+nav('restart','새 게임')+
-        '<p>이 브라우저에 자동 저장됩니다. 공개된 CloverPit 규칙을 참고한 비공식 재구성입니다. 대사, 그림, 일부 규칙과 수치는 이 버전 전용입니다.</p>']
+      case 'menu':return ['클로버핏 · 감방 07','<blockquote>'+story()+'</blockquote>'+btn('speed',fast?'회전 속도 · 빠름':'회전 속도 · 보통')+nav('guide','플레이 방법')+nav('collection','수집 기록')+nav('restart','새 게임')+(typeof Wallet==='object'&&Wallet?btn('account','계정 · 저장 동기화'):'')+
+        '<p>자동 저장됩니다. 아이디로 로그인하면 다른 기기에서도 이어집니다. 공개된 CloverPit 규칙을 참고한 비공식 재구성입니다. 대사, 그림, 일부 규칙과 수치는 이 버전 전용입니다.</p>']
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
       return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
@@ -304,6 +304,7 @@
     if(a==='catalog'){catalogFilter=k;return show('collection')}
     if(a==='choose'){chosen=chosen.includes(k)?chosen.filter(j=>j!==k):[...chosen,k];return show('surgery')}
     if(a==='spin')return spin()
+    if(a==='account'){dialog.close();return Wallet.open()}
     tone(215,.04,'triangle')
     if(a==='close')return show('')
     if(a==='open'){if(s.end&&!['end','restart','collection','menu','journal','guide','tapes'].includes(k))return show('end');if(k==='phone'&&s.call)tone(490,.4);return show(k)}
@@ -331,7 +332,9 @@
   })
   document.addEventListener('keydown',e=>{
     if(PitRoom.active())return
-    if(!dialog.open&&!e.repeat&&['KeyW','KeyA','KeyS','KeyD','KeyF'].includes(e.code)){explore();return}
+    // Browser shortcuts (Ctrl+F, Ctrl+D, ...) and typing in a field are not a step into the room.
+    const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable
+    if(!dialog.open&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!typing&&['KeyW','KeyA','KeyS','KeyD','KeyF'].includes(e.code)){explore();return}
     if(e.code==='Space'&&!dialog.open&&!busy&&!e.repeat&&s.spins&&
       (e.target===document.body||e.target.dataset.a==='spin')){
       e.preventDefault();spin()
@@ -348,5 +351,17 @@
     document.querySelectorAll('[data-clock]').forEach(el=>el.textContent=left)
   }
   setInterval(tick,200)
+  // account-sync.js (data-reload="off") brought this ID's save from another device, or the
+  // ID changed: replace the run in memory before the next save() could write the old one back.
+  function adopt(){
+    if(busy)return setTimeout(adopt,300)
+    let next
+    try{next=E.decode(localStorage.getItem(key)||'null')}catch{return}
+    s=next?.version===1?next:E.start();sound=s.sound??true;fast=!!s.fast;scene=s.scene||0;chosen=[]
+    if(PitRoom.active())PitRoom.close()
+    page='';if(dialog.open)dialog.close()
+    E.reconcile(s);render();if(s.end)show('end')
+  }
+  addEventListener('accountsync',e=>{if(e.detail?.changed?.includes(key))adopt()})
   E.reconcile(s);save();render();if(s.end)show('end')
 })()

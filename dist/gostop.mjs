@@ -19,8 +19,10 @@ import {
   automatic,
 } from './gostop-room.mjs'
 import { unlock, sound, throwSound } from './gostop-sound.mjs'
+// The site-wide game speed (game-speed.js) stretches every pause and flight on the table.
+const pace = (t) => (globalThis.GameSpeed ? GameSpeed.ms(t) : t)
 const $ = (id) => document.getElementById(id),
-  wait = (t) => new Promise((r) => setTimeout(r, t))
+  wait = (t) => new Promise((r) => setTimeout(r, pace(t)))
 const id = new URL(location.href).searchParams.get('go'),
   key = 'gostop.solo.v1'
 let g,
@@ -34,6 +36,62 @@ let g,
   timer,
   queue = Promise.resolve(),
   humans = 1
+// Background music shares the card tables' music level (card-audio.js), so muting it
+// there mutes it here too. It starts on the first tap, like every other table.
+const musicKey = 'worldwide-card-audio-v1'
+function savedMusic() {
+  try {
+    const v = JSON.parse(localStorage.getItem(musicKey))?.music
+    if (Number.isFinite(v)) return Math.min(100, Math.max(0, v))
+  } catch {}
+  return 22
+}
+let music = savedMusic(),
+  bgm,
+  bgmContext,
+  bgmGain
+function startMusic() {
+  // game-bgm.js declares gameBgm with const: a global binding, not a window property.
+  if (typeof gameBgm === 'undefined' || document.hidden) return
+  if (!bgm) {
+    if (!music) return
+    const Engine = globalThis.AudioContext || globalThis.webkitAudioContext
+    bgmContext = Engine ? new Engine() : null
+    if (bgmContext) {
+      bgmGain = bgmContext.createGain()
+      bgmGain.connect(bgmContext.destination)
+      bgm = gameBgm.connect(bgmContext, bgmGain)
+    } else bgm = gameBgm.connect(null, null, music / 100)
+  }
+  if (bgmGain) bgmGain.gain.value = music / 100
+  if (bgmContext && bgmContext.state !== 'running')
+    bgmContext.resume().catch(() => {})
+  bgm.setEnabled(music > 0)
+}
+function setMusic(value) {
+  music = Math.min(100, Math.max(0, +value || 0))
+  let saved = {}
+  try {
+    saved = JSON.parse(localStorage.getItem(musicKey)) || {}
+  } catch {}
+  try {
+    localStorage.setItem(musicKey, JSON.stringify({ ...saved, music }))
+  } catch {}
+  startMusic()
+}
+for (const type of ['click', 'keydown', 'pointerup'])
+  document.addEventListener(
+    type,
+    (e) => {
+      if (e.isTrusted) startMusic()
+    },
+    true,
+  )
+addEventListener('storage', (e) => {
+  if (e.key !== musicKey && e.key !== null) return
+  music = savedMusic()
+  if (bgm) startMusic()
+})
 const fail = (e) => {
   $('error').textContent = e.message || String(e)
 }
@@ -66,17 +124,25 @@ $('help').onclick = () =>
   )
 $('audio').onclick = () => {
   info(
-    '<h2>타격음</h2><label>음량 <input type="range" min="0" max="100" value="' +
+    '<h2>소리</h2><label>배경음악 <input name="music" type="range" min="0" max="100" value="' +
+      music +
+      '"></label><label>타격음 <input name="effects" type="range" min="0" max="100" value="' +
       volume +
       '"></label><p>' +
       btn('sample', '찰싹 미리 듣기') +
       '</p>',
   )
-  $('info').querySelector('input').oninput = (e) => {
+  const box = $('info').querySelector('article')
+  box.querySelector('[name="music"]').oninput = (e) => setMusic(e.target.value)
+  box.querySelector('[name="effects"]').oninput = (e) => {
     volume = +e.target.value
     localStorage.gsVolume = volume
     unlock(volume)
   }
+  globalThis.GameSpeed?.mount(box, {
+    before: box.querySelector('p'),
+    note: '패 이동과 AI 차례 속도 · 모든 게임에 함께 적용됩니다.',
+  })
 }
 $('menu').onclick = () => {
   if (id) {
@@ -312,7 +378,7 @@ function show() {
       : name(g.turn) + ' 선택 중'
     $('actions').innerHTML = ''
     layout()
-    if (!id && !mine) timer = setTimeout(() => submit(ai(g, level)), 650)
+    if (!id && !mine) timer = setTimeout(() => submit(ai(g, level)), pace(650))
     return
   }
   $('deck').hidden = false
@@ -425,7 +491,7 @@ function show() {
   $('actions').innerHTML = actions
   layout()
   if (!id && !mine && !end && !busy)
-    timer = setTimeout(() => submit(ai(g, level)), 620)
+    timer = setTimeout(() => submit(ai(g, level)), pace(620))
 }
 
 const find = (a) => document.querySelector('[data-act="' + a + '"]')
@@ -459,7 +525,7 @@ async function animate(next) {
               opacity: 0.1,
             },
           ],
-          { duration: 190, fill: 'forwards' },
+          { duration: pace(190), fill: 'forwards' },
         )
       }
       sound('sweep')
@@ -519,10 +585,10 @@ async function animate(next) {
         { offset: 0.88, transform: 'scale(.95)' },
         { transform: 'none' },
       ],
-      186,
+      pace(186),
     )
     await wait(150)
-    target.animate([{ filter: 'brightness(1.65)' }, { filter: 'none' }], 135)
+    target.animate([{ filter: 'brightness(1.65)' }, { filter: 'none' }], pace(135))
     if (volume && e.sound !== 'miss') navigator.vibrate?.(12)
     await wait(100)
   }
@@ -544,7 +610,7 @@ async function animate(next) {
         { offset: 0.7, opacity: 1, scale: '1' },
         { opacity: 0, scale: '1.05' },
       ],
-      680,
+      pace(680),
     )
     anim.onfinish = () => label.remove()
   }

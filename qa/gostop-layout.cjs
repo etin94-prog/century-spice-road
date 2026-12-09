@@ -104,6 +104,46 @@ const { chromium } = require('playwright'),
         data.c,
       )
     }
+    // The site-wide game speed stretches the AI pause; music follows the card tables' level.
+    const q = await b.newPage()
+    q.on('pageerror', (e) => errors.push(e.message))
+    q.setDefaultTimeout(8000)
+    await q.addInitScript(() => {
+      const Native = window.Audio
+      window.bgm = () => window.audioElements?.find((x) => x.src.includes('/audio/bgm-'))
+      window.audioElements = []
+      window.Audio = function (...a) {
+        const x = new Native(...a)
+        window.audioElements.push(x)
+        return x
+      }
+      window.Audio.prototype = Native.prototype
+      const later = window.setTimeout
+      window.delays = []
+      window.setTimeout = (f, t, ...r) => (window.delays.push(t), later(f, t, ...r))
+    })
+    await q.goto((process.env.GAME_URL || 'http://127.0.0.1:8088/') + 'gostop.html')
+    await q.evaluate(() => {
+      localStorage.clear()
+      localStorage['game-options-v1'] = JSON.stringify({ speed: 2 })
+      localStorage['worldwide-card-audio-v1'] = JSON.stringify({ music: 0 })
+    })
+    await q.reload()
+    await q.click('[data-act="solo"]')
+    await q.click('[data-act="draw0"]')
+    await q.waitForFunction(() => window.delays.includes(1300))
+    assert(!(await q.evaluate(() => window.delays.includes(650))))
+    assert.equal(await q.evaluate(() => Boolean(window.bgm())), false)
+    await q.click('#audio')
+    assert.equal(await q.locator('#info select[name="gameSpeed"]').inputValue(), '2')
+    await q.locator('#info [name="music"]').fill('30')
+    await q.waitForFunction(() => window.bgm() && !window.bgm().paused)
+    await q.locator('#info [name="music"]').fill('0')
+    await q.waitForFunction(() => window.bgm().paused)
+    assert.equal(
+      await q.evaluate(() => JSON.parse(localStorage['worldwide-card-audio-v1']).music),
+      0,
+    )
     assert.deepEqual(errors, [])
   } finally {
     await b.close()

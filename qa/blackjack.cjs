@@ -31,4 +31,34 @@ for(let id=0;id<52;id++)assert.equal(cards.filter(card=>card===id).length,6);
 g=B.table(1,500,0);g.phase='play';g.hands=[{cards:[0,13],bet:10}];g.dealer=[26,39];
 assert(B.play(g,'hit'));assert.equal(g.shuffleCount,1);
 assert.equal(g.shoe.length,307);assert(Number.isInteger(g.hands[0].cards[2]));
+// Hi-Lo running count: every face-up card since the shuffle, the hole card only once it is turned over.
+const hiLo=id=>{const p=B.pip(id);return p>=2&&p<=6?1:p===1||p===10?-1:0;};
+g=B.table(1,500,0);g.shoe=Array(80).fill(7).concat([1,9,1,4].reverse());assert(B.deal(g));
+assert.equal(g.phase,'play');assert.equal(g.runningCount,1);assert(g.holeDown);
+B.play(g,'stand');finish(g);assert.equal(g.phase,'result');assert.equal(g.runningCount,2);assert(!g.holeDown);
+g.phase='bet';const before=g.shuffleCount;assert(B.deal(g));assert.equal(g.shuffleCount,before);
+assert.equal(g.runningCount,2);
+// Running count must match a recount of all cards exposed since the last shuffle over many rounds.
+g=B.table(3,5000,0);let seen=[],shuffles=g.shuffleCount;
+for(let n=0;n<200;n++){
+  assert(B.deal(g));if(g.shuffleCount!==shuffles){shuffles=g.shuffleCount;seen=[];}
+  while(g.phase!=='result'){
+    if(g.phase==='insurance')B.play(g,'decline');
+    else if(g.phase==='play')B.play(g,B.score(g.hands[g.index].cards).total<16?'hit':'stand');
+    else B.dealerStep(g,'Hell');
+  }
+  assert.equal(g.shuffleCount,shuffles);
+  seen.push(...g.dealer,...g.hands.flatMap(h=>h.cards),...g.bots.flatMap(b=>b.hand?b.hand.cards:[]));
+  assert.equal(g.runningCount,seen.reduce((n,id)=>n+hiLo(id),0));
+  g.phase='bet';
+}
+assert(shuffles>=2);
+// A deal-time shuffle starts the count again from this hand's face-up cards.
+g=B.table(1,500,0);g.runningCount=9;g.shoe=Array(64).fill(9);assert(B.deal(g));assert.equal(g.shuffleCount,1);
+assert.equal(g.runningCount,[g.dealer[0],...g.hands[0].cards].reduce((n,id)=>n+hiLo(id),0));
+// Saved games from before the running count load and play on from zero.
+g=B.table(2,500,0);delete g.runningCount;delete g.holeDown;g.shoe=Array(100).fill(9);assert(B.deal(g));
+while(g.phase!=='result'){if(g.phase==='insurance')B.play(g,'decline');else if(g.phase==='play')B.play(g,'stand');else B.dealerStep(g,'Hell');}
+assert(Number.isInteger(g.runningCount));
+console.log('Hi-Lo running count persists across rounds and resets on shuffle');
 console.log('Payouts, split aces, soft 17, insurance, doubles and 160 five-round tables OK');

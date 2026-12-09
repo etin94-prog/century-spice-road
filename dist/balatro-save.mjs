@@ -70,7 +70,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
  async function reconcile(){
   if(!valid()||!latest())return
   if(!navigator.onLine)throw Error('offline')
-  const wire=await wallet.loadRecord(slot)
+  const wire=await wallet.loadRecord(slot,{save:true})
   // Only an unreadable record counts as damaged. A browser that cannot unzip keeps retrying.
   if(wire?.gzip&&game?.decode&&typeof DecompressionStream==='undefined')throw Error('unsupported browser')
   let remote=null,damaged=!!wire?.damaged
@@ -86,7 +86,7 @@ export function connect({lobby=false,notify=()=>{},reload=()=>location.reload(),
    if(current&&current.base!==base)write({...current,base,sending:null})
   }
   if(!remote&&!damaged){
-   const oldCloud=(await wallet.loadRecord(game?.legacyRecord||'sync-bt-balatro'))?.keys
+   const oldCloud=(await wallet.loadRecord(game?.legacyRecord||'sync-bt-balatro',{save:true}))?.keys
    const data=game?game.legacy(oldCloud):legacy(k=>parse(oldCloud?.[old+k]?.v))
    if(data&&valid()){
     // Promote the older server format once, then compare both branches normally.

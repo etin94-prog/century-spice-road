@@ -1,4 +1,4 @@
-import {connect} from './balatro-save.mjs?v=dng-2'
+import {connect} from './balatro-save.mjs?v=sync-limit-1'
 
 const legacyKey='board.inscryption.v1',guest='__inscryption-v2:'
 const get=k=>JSON.parse(localStorage.getItem(k)||'null')
