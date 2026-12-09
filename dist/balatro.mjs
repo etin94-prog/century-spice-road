@@ -4,7 +4,7 @@ import * as P from './balatro-progress.mjs?v=deck-1'
 import * as D from './balatro-data.mjs?v=deck-1'
 import * as E from './balatro-engine.mjs?v=gem-1'
 import * as S from './balatro-score.mjs?v=deck-1'
-import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=bgm-2'
+import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=help-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys

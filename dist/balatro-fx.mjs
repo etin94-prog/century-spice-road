@@ -97,12 +97,13 @@ export function sound(k,n=0){
 }
 // Loops: 1 main, 2 shop, 3 booster packs, 4 boss blind, 5 main from ante 4,
 // 6 main from ante 7 and endless, 7 final boss, 8 ending (plays once). Stingers play once:
-// 9 boss cleared, 10 final boss cleared, 11 game over. A file that is not
+// 9 boss cleared, 10 final boss cleared, 11 game over; 12 loops in Celestial packs. A file that is not
 // there yet falls back to the next choice, so slots can be filled later.
 // Each plays through a gain node so the volume slider works on iOS too.
 const packs=['arcana','celestial','spectral','buffoon','standard']
 function choices(k){
  if(k==='shop')return [2]
+ if(k==='celestial')return [12,3]
  if(packs.includes(k))return [3]
  if(k==='boss')return ante>=8?[7,4]:[4]
  if(k==='ending')return [8,1]
@@ -111,8 +112,8 @@ function choices(k){
 }
 // Slots whose mp3 is in dist/audio. Add a number here when its file lands;
 // the others are never requested and fall back as described above.
-const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4,5,6,7,8,9,10,11]),once=new Set([8,9,10,11])
-const tracks={},missing=new Set([5,6,7,8,9,10,11].filter(n=>!shipped.has(n)))
+const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4,5,6,7,8,9,10,11,12]),once=new Set([8,9,10,11])
+const tracks={},missing=new Set([5,6,7,8,9,10,11,12].filter(n=>!shipped.has(n)))
 const trackFor=k=>choices(k).find(n=>!missing.has(n))||1
 let playing=0,sting=null
 function track(n){
