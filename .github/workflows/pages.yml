@@ -42,7 +42,7 @@ jobs:
             git cat-file -e "$PUSH_BEFORE^{commit}"
             changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
             if [ "$GOSTOP_ONLY" = true ]; then
-              if [ -z "$changed" ] || grep -qvE '^(dist/(index\.html|gostop(\.html|\.css|\.mjs|-(engine|room|sound)\.mjs))|qa/(gostop\.mjs|gostop-browser\.cjs|serve\.cjs)|docs/gostop\.md|\.github/workflows/pages\.yml)$' <<< "$changed"; then
+              if [ -z "$changed" ] || grep -qvE '^(dist/(index\.html|gostop(\.html|\.css|\.mjs|-(engine|room|sound)\.mjs))|qa/(gostop\.mjs|gostop-(browser|layout)\.cjs|serve\.cjs)|docs/gostop\.md|\.github/workflows/pages\.yml)$' <<< "$changed"; then
                 echo "::error::Unexpected files in Go-Stop release."
                 exit 1
               fi
