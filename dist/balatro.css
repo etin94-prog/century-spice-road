@@ -711,3 +711,15 @@ em.tier{display:inline-block;font-style:normal;font-weight:900;font-size:.82em;p
 em.tier.easy{background:#3f9a5a}em.tier.normal{background:#2f78b7}em.tier.hard{background:#c7612a}em.tier.hell{background:#a3243a;box-shadow:0 0 0 1px #ffcf6a}
 /* Deck back sticker: the highest stake won with this deck (2026-12-09) */
 .deckpic{position:relative;display:inline-block}.deckpic .stake-sticker{right:8px;top:2px;width:24px;height:24px}
+/* Padlocks on locked decks, stakes, challenges and collection cards (2026-12-09) */
+.lockicon{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.16em;margin-right:4px;color:#f2c94c}.lockicon svg{width:100%;height:100%;display:block}
+.deckpic.locked{filter:none}.deckpic.locked .back,.lockwrap .back{filter:grayscale(.84) brightness(.55)}
+.lockwrap{position:relative;display:inline-block}
+.lockmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;padding:9px 10px 6px;border-radius:12px;background:rgba(18,24,28,.86);border:2px solid #f2c94c;color:#f2c94c;box-shadow:0 3px 0 rgba(0,0,0,.35);pointer-events:none}
+.lockmark svg{width:30px;height:30px;display:block}.lockmark b{font-size:12px;line-height:1}
+.catalog .lockmark{padding:6px 7px 4px}.catalog .lockmark svg{width:22px;height:22px}
+.unseenmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(18,24,28,.78);color:#9fd3ff;font-weight:800;font-size:22px;line-height:1;pointer-events:none}
+.catalog .locked-card .lockline{color:#f2c94c}
+.level.lockedrow b{color:#c9d2d2}
+@media (prefers-reduced-motion:no-preference){.lockmark{animation:lockpop .35s ease-out}}
+@keyframes lockpop{from{transform:translate(-50%,-50%) scale(.7);opacity:0}}

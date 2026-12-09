@@ -185,13 +185,13 @@ function setup(){
  const completed=progress.cleared.length
  return (resume?btn('resume','이어하기　·　'+runName()+'　앤티 '+s.ante+'　'+money(s.money),'green wide')+'<small class="hint">이어하기 · 저장된 런을 멈춘 곳부터 계속합니다.</small>':'')+
  row(btn('setup','새 런','blue'),btn('challenges','챌린지 '+completed+'/20','orange'),btn('progress','해금 현황'))+'<small class="hint list"><b>새 런</b> 아래에서 덱과 난이도를 골라 처음부터 시작'+(resume?'. 진행 중인 런은 사라짐':'')+'<b>챌린지</b> 특별 규칙이 정해진 도전 런<b>해금 현황</b> 덱·조커·바우처를 여는 조건</small>'+
- '<div class="deckselect">'+btn('deck -1','◀','red',false,'aria-label="이전 덱"')+'<div class="deckpic '+(locked?'locked':'')+'">'+back(deck)+(progress.stakes[deck]!=null?'<span class="stake-sticker" style="--sc:'+stakeColors[progress.stakes[deck]]+'" title="'+P.stakeNames[progress.stakes[deck]]+' 스테이크 승리"></span>':'')+'</div>'+btn('deck 1','▶','red',false,'aria-label="다음 덱"')+'</div>'+
- '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p>'+(locked?'<p class="gold">잠김 · '+locked+'</p>':'')+
- '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' · 잠김':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
- '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' ('+stakeTier(i)[0]+')'+(i>limit?' · 잠김':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
+ '<div class="deckselect">'+btn('deck -1','◀','red',false,'aria-label="이전 덱"')+'<div class="deckpic '+(locked?'locked':'')+'">'+back(deck)+(locked?lockMark():'')+(progress.stakes[deck]!=null?'<span class="stake-sticker" style="--sc:'+stakeColors[progress.stakes[deck]]+'" title="'+P.stakeNames[progress.stakes[deck]]+' 스테이크 승리"></span>':'')+'</div>'+btn('deck 1','▶','red',false,'aria-label="다음 덱"')+'</div>'+
+ '<h2>'+d[0]+' 덱</h2><p>'+d[1]+'</p>'+(locked?'<p class="gold lockline">'+lockIcon+'잠김 · '+locked+'</p>':'')+
+ '<select aria-label="덱 선택" id="deck">'+P.deckOrder.map(k=>'<option value="'+k+'" '+(k===deck?'selected':'')+'>'+D.decks[k][0]+' 덱'+(P.deckLock(progress,k)?' 🔒':k in progress.stakes?' · ✓':'')+'</option>').join('')+'</select>'+
+ '<select aria-label="스테이크" id="stake">'+P.stakeNames.map((k,i)=>'<option value="'+i+'" '+(i===stake?'selected ':'')+(i>limit?'disabled':'')+'>'+k+' ('+stakeTier(i)[0]+')'+(i>limit?' 🔒':i<=progress.stakes[deck]?' ✓':'')+'</option>').join('')+'</select>'+
  '<p>'+tierBadge(stake)+'<small class="hint">스테이크는 난이도입니다. 이지(화이트) · 중간(레드·그린) · 하드(블랙~퍼플) · 헬(오렌지·골드). 한 단계 올릴 때마다 아래 규칙이 하나씩 더해집니다.</small>'+E.difficulty.slice(0,stake+1).join(' · ')+'</p><small>'+(limit<7?'이 덱으로 '+P.stakeNames[limit]+'에서 승리하면 '+P.stakeNames[limit+1]+'가 열립니다.':'모든 스테이크 해금')+'</small>'+
  (deck==='red'&&!stake?'<p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 짐보의 첫 런 안내</label><small>시드를 비우면 고정된 첫 상점으로 시작합니다. 일반 런 기록에 포함됩니다.</small></p>':'')+
- '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>시드는 카드 순서·상점·보스·태그를 정하는 판 번호입니다. 같은 시드를 넣으면 똑같은 판이 나와서 다시 도전하거나 친구와 같은 판으로 겨룰 수 있습니다. 비우면 무작위 일반 런이고, 직접 입력한 시드 런은 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new','런 시작','blue wide big',!!locked)
+ '<p><label>시드 <input id="seed" maxlength="16" placeholder="비우면 일반 런" value="'+esc(seed)+'"></label><small>시드는 카드 순서·상점·보스·태그를 정하는 판 번호입니다. 같은 시드를 넣으면 똑같은 판이 나와서 다시 도전하거나 친구와 같은 판으로 겨룰 수 있습니다. 비우면 무작위 일반 런이고, 직접 입력한 시드 런은 발견·해금·승리 기록에서 제외됩니다.</small></p>'+btn('new',locked?lockIcon+'잠긴 덱':'런 시작','blue wide big',!!locked)
 }
 function challengeInfo(n){
  const c=P.challenges[n]
@@ -202,21 +202,26 @@ function challengeInfo(n){
  (starting?'<div class="starting">'+starting+'</div><small>'+(c.eternal?'시작 조커는 영구 상태입니다.':'시작 조커')+'</small>':'')+
  (v?'<p>시작 바우처 · '+v+'</p>':'')+(banned?'<details><summary>등장하지 않는 항목</summary>'+banned+'</details>':'')
 }
+// Padlock drawn in SVG so it looks the same on every phone. lockIcon sits in
+// text; lockMark covers a card back so locked and undiscovered never look alike.
+const lockSvg='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4" y="10" width="16" height="12" rx="2.5" fill="currentColor"/><circle cx="12" cy="15.4" r="1.9" fill="#1d2a2e"/><path d="M12 16.4v2.6" stroke="#1d2a2e" stroke-width="1.8" stroke-linecap="round"/></svg>'
+const lockIcon='<i class="lockicon">'+lockSvg+'</i>'
+const lockMark=(text='잠김')=>'<span class="lockmark">'+lockSvg+'<b>'+text+'</b></span>'
 function challenges(){
  const limit=P.challengeLimit(progress),n=P.wins(progress)
  show('challenges','챌린지　'+progress.cleared.length+' / 20',
  row(btn('setup','새 런'),btn('progress','해금 현황'))+
  '<p class="gold">'+(limit?'새 챌린지를 하나 완료할 때마다 다음 챌린지가 열립니다.':'서로 다른 덱 5개로 승리하면 시작할 수 있습니다. 현재 '+n+' / 5')+'</p>'+
- '<div class="numbers">'+P.challenges.slice(1).map((c,i)=>btn('preview '+(i+1),(progress.cleared.includes(i+1)?'✓ ':'')+(i+1),preview===i+1?'orange':i<limit?'green':'dim',false,'aria-label="'+(i+1)+' '+c.name+'" aria-pressed="'+(preview===i+1)+'"')).join('')+'</div>'+
+ '<div class="numbers">'+P.challenges.slice(1).map((c,i)=>btn('preview '+(i+1),(progress.cleared.includes(i+1)?'✓ ':i>=limit?lockIcon:'')+(i+1),preview===i+1?'orange':i<limit?'green':'dim',false,'aria-label="'+(i+1)+' '+c.name+'" aria-pressed="'+(preview===i+1)+'"')).join('')+'</div>'+
  challengeInfo(preview)+'<p><small>일반 런의 해금과 통계에는 영향을 주지 않습니다.</small></p>'+
- btn('challenge '+preview,preview<=limit?'챌린지 시작':limit?'다른 챌린지 '+(preview-5)+'개 완료 필요':'서로 다른 덱 5개로 승리 필요','blue wide',preview>limit))
+ btn('challenge '+preview,preview<=limit?'챌린지 시작':lockIcon+(limit?'다른 챌린지 '+(preview-5)+'개 완료 필요':'서로 다른 덱 5개로 승리 필요'),'blue wide',preview>limit))
 }
 function milestones(){
  const total=Object.values(progress.stakes).reduce((a,n)=>a+n+1,0)
  show('progress','해금 현황',row(btn('setup','새 런','blue'),btn('challenges','챌린지','orange'),btn('collection','컬렉션'),btn('awards','업적','green'))+
  '<p>발견 '+progress.seen.length+' / '+Object.values(P.totals).reduce((a,b)=>a+b,0)+'종　·　스테이크 '+total+' / 120　·　챌린지 '+progress.cleared.length+' / 20</p>'+
- P.deckOrder.map(d=>'<div class="level"><b>'+D.decks[d][0]+' 덱</b><small>'+(P.deckLock(progress,d)||((d in progress.stakes)?'✓ '+P.stakeNames[progress.stakes[d]]+' 승리':'플레이 가능'))+'</small></div>').join('')+
- [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level"><b>'+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
+ P.deckOrder.map(d=>'<div class="level'+(P.deckLock(progress,d)?' lockedrow':'')+'"><b>'+(P.deckLock(progress,d)?lockIcon:'')+D.decks[d][0]+' 덱</b><small>'+(P.deckLock(progress,d)||((d in progress.stakes)?'✓ '+P.stakeNames[progress.stakes[d]]+' 승리':'플레이 가능'))+'</small></div>').join('')+
+ [['joker',P.jokerGoals],['voucher',P.voucherGoals]].map(([t,goals])=>'<h3>'+types[t]+' 해금</h3>'+keys(goals).map(k=>'<div class="level'+(P.lock(progress,t,k)?' lockedrow':'')+'"><b>'+(P.lock(progress,t,k)?lockIcon:'')+label({t,k})+'</b><small>'+(P.lock(progress,t,k)?P.hint(progress,t,k):'✓ 해금')+'</small></div>').join('')).join(''))
 }
 const blindName=b=>['스몰 블라인드','빅 블라인드',D.bosses[s.boss][0]][b]
 const targetOnly=()=>['wall','violet'].includes(s.boss)&&S.active({...s,blind:2})
@@ -535,7 +540,7 @@ function collectionDetail(t,k,big){
  let html='<div class="large">'+art(a)+(j?stickerMark(k):'')+'</div>'+rarity(a)+'<p>'+esc(desc(a))+'</p>'
  if(j)html+='<div class="guide moredetail"><h3>가격</h3><p>상점 기본 가격 $'+j[2]+' · 판매 시 약 $'+Math.max(1,Math.floor(j[2]/2))+'</p><h3>스티커</h3><p>'+stickerText(k)+'</p><p class="scorenote">스티커는 이 조커를 가진 채 런에서 승리하면 그 판의 스테이크 색으로 붙습니다. 8개 스테이크 모두 모으면 조커 스티커 진행률이 올라갑니다.</p><h3>에디션</h3><p>'+Object.values(D.editions).join('<br>')+'</p><p class="scorenote">조커의 네거티브는 조커 칸 +1, 플레잉 카드·소모품의 네거티브는 소모품 칸 +1입니다.</p></div>'
  const more_=more({t,k:a.k});if(more_)html+='<div class="guide moredetail">'+more_+'</div>'
- if(locked)html+='<p class="gold">잠김 · '+esc(P.hint(progress,t,a.k))+'</p>'
+ if(locked)html+='<p class="gold lockline">'+lockIcon+'잠김 · '+esc(P.hint(progress,t,a.k))+'</p>'
  else if(!seen)html+='<p>아직 발견하지 않았습니다. 일반 런에서 얻거나 사용하면 컬렉션에 기록됩니다.</p>'
  show('cdetail',label(a),html+btn('collection','컬렉션으로 돌아가기','blue wide'))
 }
@@ -545,8 +550,8 @@ function catalog(){
  const card=a=>{
   const locked=P.lock(progress,a.t,a.k)
   const sticker=a.t==='joker'?progress.stickers[a.k]:null
-  if(locked)return '<div class="unknown">'+back('black')+'<p>잠김 · '+P.hint(progress,a.t,a.k)+'</p></div>'
-  if(!known(a))return '<div class="unknown">'+back('blue')+'<p>미발견</p></div>'
+  if(locked)return '<div class="unknown locked-card"><div class="lockwrap">'+back('black')+lockMark()+'</div><p class="lockline">'+lockIcon+'잠김 · '+P.hint(progress,a.t,a.k)+'</p></div>'
+  if(!known(a))return '<div class="unknown"><div class="lockwrap">'+back('blue')+'<span class="unseenmark">?</span></div><p>미발견</p></div>'
   return '<div>'+btn('cdetail '+a.t+' '+a.k+' '+(a.big||0),art(a)+(a.t==='joker'?stickerMark(a.k):''),'tile cdetail',false,'aria-label="'+esc(label(a))+' 자세히"')+rarity(a)+(sticker!=null?'<small class="gold">✓ '+P.stakeNames[sticker]+'</small>':'')+'<p>'+desc(a)+'</p></div>'
  }
  show('collection','컬렉션',row(...keys(types).filter(k=>catalogs[k]).map(k=>btn('cat '+k,types[k],k===collection?'orange':'')),btn('progress','해금 현황','green'))+
