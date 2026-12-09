@@ -79,6 +79,7 @@ const url =
     await b.waitForSelector('#field button')
     console.log(pages.length, 'seats joined and restored')
     for (let step = 0; step < 550; step++) {
+      if (errors.length) throw Error(errors.join(' / '))
       if (
         await a
           .locator('#notice')
@@ -102,9 +103,13 @@ const url =
             document.querySelector('.fly')
           )
             return
-          const el = document.querySelector(
-            '[data-act="stop"],[data-act="win"],[data-act="pi"],#field .target,#hand button',
-          )
+          const el =
+            document.querySelector(
+              '[data-act="stop"],[data-act="win"],[data-act="pi"]',
+            ) ||
+            document.querySelector(
+              '#actions button:not([data-act="next"]),#field .target,#hand button',
+            )
           el?.click()
         })
       }

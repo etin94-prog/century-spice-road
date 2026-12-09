@@ -1,6 +1,6 @@
 // All decisions are strings so a whole turn can be replayed by invited seats.
 export const month = (c) =>
-  c < 0 || c >= 48 ? 0 : c >= 44 ? 11 : c >= 40 ? 12 : 1 + (c >> 2)
+  c == null || c < 0 || c >= 48 ? 0 : c >= 44 ? 11 : c >= 40 ? 12 : 1 + (c >> 2)
 export const kind = (c, p) =>
   c === 32 && p?.cup
     ? '3'

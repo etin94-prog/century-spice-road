@@ -5,6 +5,7 @@ import {
   play,
   choices,
   score,
+  kind,
   month,
   ai,
 } from './gostop-engine.mjs'
@@ -27,7 +28,6 @@ let g,
   level = localStorage.gsLevel || 'Medium',
   volume = +(localStorage.gsVolume ?? 85),
   selected = null,
-  flag = '',
   busy = false,
   room,
   api,
@@ -62,7 +62,7 @@ function info(html) {
 }
 $('help').onclick = () =>
   info(
-    '<h2>한게임 모드 · 족보</h2><p>2인 신맞고는 손 10장, 바닥 8장, 7점부터 고·스톱입니다. 3인 고스톱은 손 7장, 바닥 6장, 3점부터입니다.</p><p>노란 점은 짝이 있는 패입니다. 짝이 없으면 빈칸을 누르세요. 손패를 원하는 자리로 끌어 놓아도 됩니다. 점수판을 누르면 모은 패가 보입니다.</p><p>광 3·4·5장은 3·4·15점이며 비 포함 삼광은 2점입니다. 열끗과 띠는 5장부터, 피는 10장부터 한 장에 1점씩입니다. 고도리 5점, 홍단·청단·초단 각 3점.</p><p>고마다 1점, 3고부터 매번 2배입니다. 피박·광박·멍따·흔들기·폭탄도 2배입니다. 3인 고박은 다른 사람 몫도 부담합니다. 나가리는 다음 판 2배입니다.</p><p>이 테이블의 자체 미션은 2인전에서 표시한 조건을 달성하고 승리하면 2배입니다. 첫 판에는 높은 월이 선이며 다음 판부터 승자가 선입니다.</p><p>칩은 판 종료 때 정산됩니다. 로그인하면 공용 지갑에 동기화됩니다. 초대방은 서로 신뢰하는 친구와 사용하세요.</p><a target="_blank" rel="noopener" href="https://mgostop.hangame.com/guide/combine/00_guide.html">공식 가이드 보기</a>',
+    '<h2>한게임 모드 · 족보</h2><p>2인 신맞고는 손 10장, 바닥 8장, 7점부터 고·스톱입니다. 3인 고스톱은 손 7장, 바닥 6장, 3점부터입니다.</p><p>노란 점은 짝이 있는 패입니다. 짝이 없으면 한 번 눌러 빈자리에 냅니다. 두 짝 중 하나를 고를 때는 바닥패를 누르세요. 획득패 줄을 누르면 모두 크게 볼 수 있습니다.</p><p>광 3·4·5장은 3·4·15점이며 비 포함 삼광은 2점입니다. 열끗과 띠는 5장부터, 피는 10장부터 한 장에 1점씩입니다. 고도리 5점, 홍단·청단·초단 각 3점.</p><p>고마다 1점, 3고부터 매번 2배입니다. 피박·광박·멍따·흔들기·폭탄도 2배입니다. 3인 고박은 다른 사람 몫도 부담합니다. 나가리는 다음 판 2배입니다.</p><p>이 테이블의 자체 미션은 2인전에서 표시한 조건을 달성하고 승리하면 2배입니다. 첫 판에는 높은 월이 선이며 다음 판부터 승자가 선입니다.</p><p>칩은 판 종료 때 정산됩니다. 로그인하면 공용 지갑에 동기화됩니다. 초대방은 서로 신뢰하는 친구와 사용하세요.</p><a target="_blank" rel="noopener" href="https://mgostop.hangame.com/guide/combine/00_guide.html">공식 가이드 보기</a>',
   )
 $('audio').onclick = () => {
   info(
@@ -91,6 +91,7 @@ $('menu').onclick = () => {
 function setup() {
   clearTimeout(timer)
   $('table').hidden = true
+  main.classList.remove('playing')
   $('lobby').innerHTML =
     '<div class="fan">' +
     [0, 20, 28, 36, 44]
@@ -146,39 +147,128 @@ function save() {
   localStorage[key] = JSON.stringify(g)
   settle(g, g.roundId)
 }
+
+const hasMatch = (c) =>
+  !!month(c) && g.board.some((v) => v.length && month(v[0]) === month(c))
 function seat(p, i) {
   const s = score(p)
+  const groups = s.groups
+    .map((cards, k) => {
+      const count = [s.b, s.a, s.r, s.pi][k]
+      return (
+        '<span class="group" data-kind="' +
+        k +
+        '" style="--weight:' +
+        Math.max(1, cards.length * 0.78) +
+        '"><span class="category">' +
+        ['광', '열', '띠', '피'][k] +
+        ' <b>' +
+        count +
+        '</b></span><span class="pile">' +
+        cards.map((c) => '<span>' + image(c) + '</span>').join('') +
+        '</span></span>'
+      )
+    })
+    .join('')
   return btn(
     'seat' + i,
-    (g.lead === i ? '先 ' : '') +
+    groups +
+      '<span class="player"><span>' +
+      (g.lead === i ? '선 · ' : '') +
       name(i) +
       ' · ' +
       p.hand.length +
-      '장　<b>' +
+      '장</span><strong>' +
       s.points +
-      '점 ' +
-      (p.go ? p.go + '고' : '') +
-      (p.shake ? ' ×' + 2 ** p.shake : '') +
-      (p.bust ? ' ' + p.bust + '뻑' : '') +
-      '</b><br>광 ' +
-      s.b +
-      '　열 ' +
-      s.a +
-      '　띠 ' +
-      s.r +
-      '　피 ' +
-      s.pi +
-      ' ' +
-      s.labels.join(' ') +
-      ' <span class="strip">' +
-      p.won
-        .slice(-6)
-        .map((c) => image(c))
-        .join('') +
-      '</span>',
+      '점</strong><small>' +
+      [
+        p.go && p.go + '고',
+        p.shake && '흔들기 ×' + 2 ** p.shake,
+        p.bust && p.bust + '뻑',
+        ...s.labels,
+      ]
+        .filter(Boolean)
+        .join(' ') +
+      '</small></span>',
     'seat ' + (g.turn === i ? 'active' : ''),
   )
 }
+const main = document.querySelector('main')
+let wide = localStorage.gsWide === '1',
+  immersive = false
+function layout() {
+  const rotate = wide && innerHeight > innerWidth
+  const horizontal = wide || innerWidth > innerHeight
+  main.classList.toggle('rotate', rotate)
+  main.classList.toggle('horizontal', horizontal)
+  $('wide').setAttribute('aria-pressed', String(wide))
+  $('wide').textContent = wide ? '자동 회전' : '가로'
+  const full = !!(
+    document.fullscreenElement ||
+    document.webkitFullscreenElement ||
+    immersive
+  )
+  $('full').setAttribute('aria-pressed', String(full))
+  $('full').textContent = full ? '전체 해제' : '전체화면'
+  main.classList.toggle('immersive', immersive)
+  // Fixed logical slots radiate from the deck. A capture never compacts the field.
+  const cols = horizontal ? 13 : 7,
+    rows = horizontal ? 2 : 4
+  const cells = Array.from({ length: cols * rows }, (_, i) => ({
+    x: (i % cols) - (cols - 1) / 2,
+    y: Math.floor(i / cols) - (rows - 1) / 2,
+  }))
+    .filter(({ x }) => x !== 0)
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x, a.y * 1.65) - Math.hypot(b.x, b.y * 1.65) ||
+        a.y - b.y ||
+        a.x - b.x,
+    )
+  for (const [i, tile] of [...$('field').children].entries()) {
+    const { x, y } = cells[i]
+    tile.style.gridColumn = x + (cols + 1) / 2
+    tile.style.gridRow = y + (rows + 1) / 2
+  }
+}
+function rect(el) {
+  const r = el.getBoundingClientRect()
+  return main.classList.contains('rotate')
+    ? { x: r.y, y: innerWidth - r.right, width: r.height, height: r.width }
+    : {
+        x: r.x - main.getBoundingClientRect().x,
+        y: r.y - main.getBoundingClientRect().y,
+        width: r.width,
+        height: r.height,
+      }
+}
+$('wide').onclick = () => {
+  wide = !wide
+  localStorage.gsWide = wide ? '1' : '0'
+  layout()
+}
+$('full').onclick = async () => {
+  const root = document.documentElement
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement)
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(
+        document,
+      )
+    else if (immersive) immersive = false
+    else
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root)
+  } catch {
+    immersive = !immersive
+  }
+  layout()
+}
+for (const event of ['fullscreenchange', 'webkitfullscreenchange'])
+  document.addEventListener(event, () => {
+    immersive = false
+    layout()
+  })
+window.addEventListener('resize', layout)
+layout()
 const labels = {
   go: '고',
   stop: '스톱',
@@ -191,6 +281,9 @@ function show() {
   clearTimeout(timer)
   $('lobby').innerHTML = ''
   $('table').hidden = false
+  main.classList.add('playing')
+  main.classList.toggle('three', g.n === 3)
+  main.classList.toggle('drawing', g.phase === 'lead')
   const p = g.players[me],
     mine = g.turn === me,
     opts = mine ? choices(g) : [],
@@ -218,6 +311,7 @@ function show() {
       ? '뒤집을 패를 고르세요'
       : name(g.turn) + ' 선택 중'
     $('actions').innerHTML = ''
+    layout()
     if (!id && !mine) timer = setTimeout(() => submit(ai(g, level)), 650)
     return
   }
@@ -242,14 +336,14 @@ function show() {
   $('deck').innerHTML =
     (g.phase === 'pick' ? image(g.flip, 'mini') : '더미') + ' ' + g.deck.length
   const moves = opts.filter((a) => a.split(':')[0] === String(selected))
-  const last = Math.max(15, g.board.findLastIndex((v) => v.length) + 1)
+  const last = g.board.length - 1
   $('field').innerHTML = g.board
     .slice(0, last + 1)
     .map((v, i) => {
       const target =
         g.phase === 'pick'
           ? opts.includes(String(i))
-          : moves.some((a) => +a.split(':')[1] === i)
+          : v.length && moves.some((a) => +a.split(':')[1] === i)
       return (
         '<button data-act="slot' +
         i +
@@ -289,9 +383,7 @@ function show() {
           '</span>',
         'tile ' +
           (selected === c ? 'selected ' : '') +
-          (month(c) && g.board.some((v) => month(v[0]) === month(c))
-            ? 'match'
-            : ''),
+          (month(c) && hasMatch(c) ? 'match' : ''),
       ),
     )
     .join('')
@@ -308,10 +400,17 @@ function show() {
     mine && ['go', 'four', 'cup'].includes(g.phase)
       ? opts.map((a) => btn(a, labels[a])).join('')
       : ''
-  if (moves.some((a) => a.endsWith('shake')))
-    actions += btn('shake', flag ? '흔들기 취소' : '흔들기 ×2')
+  const shake = moves.find((a) => a.endsWith(':shake'))
+  if (shake) {
+    hint = '흔들까요?'
+    actions = btn(shake, '흔들기 ×2') + btn(moves[0], '그냥 내기')
+  }
   const bomb = moves.find((a) => a.endsWith('bomb'))
-  if (bomb) actions += btn(bomb, '한꺼번에 내기 · 폭탄')
+  if (bomb) {
+    actions += btn(bomb, '폭탄')
+    if (moves.length === 2) actions += btn(moves[0], '한 장만 내기')
+    hint = '폭탄 또는 한 장을 선택하세요'
+  }
   if (end) {
     hint =
       (g.winner < 0 ? '무승부' : name(g.winner) + ' 승리') +
@@ -324,6 +423,7 @@ function show() {
   if (id && !end && mine && room.k % room.n !== me) hint = '차례 동기화 중…'
   $('notice').textContent = [...g.log, hint].join(' · ')
   $('actions').innerHTML = actions
+  layout()
   if (!id && !mine && !end && !busy)
     timer = setTimeout(() => submit(ai(g, level)), 620)
 }
@@ -333,13 +433,19 @@ async function animate(next) {
   const flying = []
   for (const e of next.events) {
     if (e.take) {
-      const dest = find('seat' + e.seat).getBoundingClientRect()
+      const seat = find('seat' + e.seat)
       for (const el of [
         ...document.querySelectorAll('#field img'),
         ...flying,
       ]) {
-        if (!e.take.some((c) => el.src.endsWith(face(c)))) continue
-        const r = el.getBoundingClientRect()
+        const card = e.take.find((c) => el.src.endsWith(face(c)))
+        if (card == null) continue
+        const dest = rect(
+          seat.querySelector(
+            '[data-kind="' + kind(card, next.players[e.seat]) + '"] .pile',
+          ),
+        )
+        const r = rect(el)
         el.animate(
           [
             { transform: 'none' },
@@ -368,8 +474,8 @@ async function animate(next) {
         : e.seat === me
           ? find('card' + e.c)
           : find('seat' + e.seat)
-    const a = source.getBoundingClientRect(),
-      b = target.getBoundingClientRect(),
+    const a = rect(source),
+      b = rect(target),
       pan = Math.max(-1, Math.min(1, (b.x / innerWidth) * 2 - 1))
     const el = new Image()
     el.className = 'fly'
@@ -380,7 +486,7 @@ async function animate(next) {
       width: b.width + 'px',
       height: b.height + 'px',
     })
-    document.body.append(el)
+    main.append(el)
     flying.push(el)
     if (source.matches('.tile')) source.style.visibility = 'hidden'
 
@@ -421,6 +527,27 @@ async function animate(next) {
     await wait(100)
   }
   flying.forEach((el) => el.remove())
+  const call = next.log.find(
+    (x) =>
+      /^(쪽|따닥|판쓸이|뻑|폭탄|수류탄|[0-9]+고)$/.test(x) &&
+      (!g.log.includes(x) || next.events.length),
+  )
+  if (call) {
+    const label = document.createElement('strong')
+    label.className = 'call'
+    label.textContent = call
+    $('arena').append(label)
+    const anim = label.animate(
+      [
+        { opacity: 0, scale: '.65' },
+        { offset: 0.18, opacity: 1, scale: '1.12' },
+        { offset: 0.7, opacity: 1, scale: '1' },
+        { opacity: 0, scale: '1.05' },
+      ],
+      680,
+    )
+    anim.onfinish = () => label.remove()
+  }
   if (g.phase === 'lead' || next.phase === 'pick') sound('flip')
   if (next.log.includes('보너스')) sound('coin')
   if (next.lastGo !== g.lastGo && next.lastGo >= 0) sound('go')
@@ -429,7 +556,6 @@ async function animate(next) {
 }
 function reset() {
   selected = null
-  flag = ''
 }
 async function submit(a) {
   if (busy) return
@@ -612,19 +738,17 @@ async function click(a) {
     if (g.phase !== 'play') return
     const c = +a.slice(4),
       opts = choices(g).filter((x) => +x.split(':')[0] === c)
-    if (opts.length === 1) return submit(opts[0])
+    if (
+      opts.length === 1 ||
+      (!hasMatch(c) && !opts.some((x) => x.endsWith(':shake')))
+    )
+      return submit(opts[0])
     selected = selected === c ? null : c
-    flag = ''
-    show()
-    return
-  }
-  if (a === 'shake') {
-    flag = flag ? '' : ':shake'
     show()
     return
   }
   if (a.startsWith('slot'))
-    a = g.phase === 'pick' ? a.slice(4) : selected + ':' + a.slice(4) + flag
+    a = g.phase === 'pick' ? a.slice(4) : selected + ':' + a.slice(4)
   if (choices(g).includes(a)) await submit(a)
 }
 // A drag uses the same legal destinations as tapping. Never auto-discard
@@ -657,12 +781,14 @@ $('hand').addEventListener('pointermove', (e) => {
       width: '54px',
       height: '86px',
       opacity: '.89',
-      transform: 'rotate(9deg)',
+      transform: main.classList.contains('rotate')
+        ? 'rotate(99deg)'
+        : 'rotate(9deg)',
     })
     drag.ghost = img
     document.body.append(img)
     for (const a of choices(g))
-      if (a.startsWith(drag.c + ':'))
+      if (a.startsWith(drag.c + ':') && g.board[+a.split(':')[1]]?.length)
         find('slot' + a.split(':')[1])?.classList.add('target')
   }
   if (drag.ghost)
@@ -681,9 +807,14 @@ function drop(e) {
   const slot = document
     .elementFromPoint(e.clientX, e.clientY)
     ?.closest('#field button')
-  const a = c + ':' + slot?.dataset.act.slice(4) + (selected === c ? flag : '')
+  const unmatched = !hasMatch(c)
+  const a = unmatched
+    ? choices(g).find((x) => x.startsWith(c + ':'))
+    : c + ':' + slot?.dataset.act.slice(4)
   if (
     e.type === 'pointerup' &&
+    (!unmatched ||
+      document.elementFromPoint(e.clientX, e.clientY)?.closest('#arena')) &&
     choices(g).includes(a) &&
     (!id || room.k % room.n === me)
   )
