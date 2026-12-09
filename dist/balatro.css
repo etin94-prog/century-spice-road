@@ -709,3 +709,5 @@ body.quiet .reveal-box .flip>div{transition:none}
 /* Stake difficulty words shared with the other games (2026-12-09) */
 em.tier{display:inline-block;font-style:normal;font-weight:900;font-size:.82em;padding:.05em .55em;border-radius:99px;margin-right:.4em;vertical-align:.08em;color:#fff;text-shadow:none}
 em.tier.easy{background:#3f9a5a}em.tier.normal{background:#2f78b7}em.tier.hard{background:#c7612a}em.tier.hell{background:#a3243a;box-shadow:0 0 0 1px #ffcf6a}
+/* Deck back sticker: the highest stake won with this deck (2026-12-09) */
+.deckpic{position:relative;display:inline-block}.deckpic .stake-sticker{right:8px;top:2px;width:24px;height:24px}
