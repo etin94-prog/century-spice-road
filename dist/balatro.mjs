@@ -1,12 +1,12 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-limit-1'
-import * as P from './balatro-progress.mjs?v=deck-1'
-import * as D from './balatro-data.mjs?v=deck-1'
-import * as E from './balatro-engine.mjs?v=gem-1'
-import * as S from './balatro-score.mjs?v=deck-1'
+import * as P from './balatro-progress.mjs?v=dur-1'
+import * as D from './balatro-data.mjs?v=dur-1'
+import * as E from './balatro-engine.mjs?v=dur-1'
+import * as S from './balatro-score.mjs?v=dur-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
-import * as H from './balatro-help.mjs?v=help-1'
+import * as H from './balatro-help.mjs?v=dur-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -68,7 +68,7 @@ const types={joker:'조커',planet:'행성',tarot:'타로',spectral:'유령',vou
 const label=a=>a.t==='card'?(a.e==='stone'?'돌 카드':D.rank(a.r)+D.suits[a.s]):a.t==='planet'?D.hands[a.k][5]:a.t==='pack'?['','점보 ','메가 '][a.big]+D.packs[a.k]+' 팩':catalogs[a.t][a.k][0]
 function desc(a){
  const {t,k}=a
- let d=t==='planet'?D.hands[k][0]+' 레벨 +1 · 칩 +'+D.hands[k][3]+' / 배수 +'+D.hands[k][4]:t==='pack'?(D.packs[k]+' 카드 '+((['spectral','buffoon'].includes(k)?2:3)+(a.big?2:0))+'장 중 '+(a.big===2?2:1)+'장 '+(['buffoon','standard'].includes(k)?'획득':'즉시 사용')):t==='card'?'득점 시 칩 +'+(S.value(a)+(a.extra||0)):catalogs[t][k][1]
+ let d=t==='planet'?D.hands[k][0]+' 레벨 +1 · 칩 +'+D.hands[k][3]+' / 배수 +'+D.hands[k][4]:t==='pack'?(D.packs[k]+' 카드 '+((['spectral','buffoon'].includes(k)?2:3)+(a.big?2:0))+'장 중 '+(a.big===2?2:1)+'장 '+(['buffoon','standard'].includes(k)?'획득':'즉시 사용')):t==='card'?'득점 시 칩 +'+(S.value(a)+(a.extra||0)):catalogs[t][k][1]+(t==='voucher'?' · 이번 런 끝까지 유지':'')
  if(s&&!home&&t==='planet')d+=' · 현재 Lv.'+s.level[k]+' → '+(s.level[k]+1)
  if(s&&!home&&t==='tarot'&&k==='fool')d+=s.previous&&s.previous.k!=='fool'?' · '+label(s.previous):' · 대상 없음'
  if(s&&!home&&t==='tarot'&&k==='temper')d+=' · 현재 $'+Math.min(50,s.j.reduce((n,j)=>n+E.sellPrice(s,j),0))
@@ -599,7 +599,28 @@ function options(){
 // The long form of a Tarot, Spectral or Planet: what it does, how to use it,
 // what is selected right now, and a tip. Empty for other cards.
 const enhanceOf={lucky:'lucky',empress:'mult',hier:'bonus',lovers:'wild',chariot:'steel',justice:'glass',devil:'gold',tower:'stone'}
+// Vouchers and Jokers always say how long they last; a few Jokers whose
+// timing or limits are easy to misread get a longer note from balatro-help.
+const runNow=()=>s&&!home&&s.phase!=='lost'&&s.phase!=='won'
+function lasting(a){
+ if(a.t==='voucher'){
+  let now=''
+  if(runNow()){
+   const k=a.k.replace(/2$/,'')
+   if(k==='size')now='지금 손 크기 '+E.size(s)+'장'
+   else if(k==='blank')now='지금 조커 칸 '+S.slots(s)+'칸'
+   else if(k==='crystal')now='지금 소모품 칸 '+E.capacity(s)+'칸'
+   else if(k==='sale')now='지금 할인 '+[0,25,50][['sale','sale2'].filter(x=>s.v.includes(x)).length]+'%'
+  }
+  return '<h3>효과</h3><p>'+esc(H.vouchers[a.k]||'')+'</p>'+(now?'<p class="scoretip">'+esc(now)+'</p>':'')+
+   '<h3>적용 기간</h3><p>교환한 순간부터 <b>이번 런이 끝날 때까지</b> 계속 적용됩니다. 라운드나 앤티가 바뀌어도 사라지지 않고, 되팔 수 없습니다. 새 런을 시작하면 처음부터입니다.</p><p class="scorenote">바우처는 앤티마다 상점에 1장 나옵니다. 사지 않으면 다음 보스를 이긴 뒤 다른 바우처로 바뀝니다.</p>'
+ }
+ if(a.t==='joker')return (H.jokers[a.k]?'<h3>자세히</h3><p>'+esc(H.jokers[a.k])+'</p>':'')+
+  '<h3>적용 기간</h3><p>이 조커를 조커 칸에 가지고 있는 동안 매 라운드 적용됩니다. 팔거나 없어지면 효과도 사라집니다.'+(H.jokers[a.k]?'':' 라운드나 앤티가 바뀌어도 그대로입니다.')+'</p>'
+ return ''
+}
 function more(a){
+ if(a&&(a.t==='voucher'||a.t==='joker'))return lasting(a)
  if(!a||!s)return ''
  if(a.t==='planet'){
   const k=a.k,[c0,m0]=S.base(s,k),[c1,m1]=S.base({...s,level:{...s.level,[k]:s.level[k]+1}},k)
