@@ -723,3 +723,6 @@ em.tier.easy{background:#3f9a5a}em.tier.normal{background:#2f78b7}em.tier.hard{b
 .level.lockedrow b{color:#c9d2d2}
 @media (prefers-reduced-motion:no-preference){.lockmark{animation:lockpop .35s ease-out}}
 @keyframes lockpop{from{transform:translate(-50%,-50%) scale(.7);opacity:0}}
+/* Sale vouchers: struck-through full price and a shop badge (2026-12-10) */
+s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decoration:line-through 2px #e0464e}
+.shophead h2{display:grid;justify-items:center;line-height:1.05}.salebadge{display:block;margin-top:2px;padding:1px 6px;border-radius:8px;background:#e0464e;color:#fff;font-size:11px;letter-spacing:0;white-space:nowrap}

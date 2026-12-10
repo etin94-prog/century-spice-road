@@ -41,6 +41,15 @@ const nativeDrag=matchMedia('(hover:hover) and (pointer:fine)').matches
 const btn=(a,label,cls='',disabled=false,attrs='')=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled ':'')+attrs+'>'+label+'</button>'
 const row=(...a)=>'<div class="row">'+a.join('')+'</div>'
 const money=n=>'<strong class="gold">$'+n+'</strong>'
+// With a sale voucher, shop prices show the full price struck through so the
+// discount stays visible in every later shop, not only right after buying it.
+const saleOff=()=>s?['sale','sale2'].filter(k=>s.v.includes(k)).length*25:0
+function priceTag(a){
+ const p=E.price(s,a)
+ if(!saleOff()||!p)return money(p)
+ const full=E.price({...s,v:s.v.filter(k=>k!=='sale'&&k!=='sale2')},a)
+ return full>p?'<s class="was">$'+full+'</s>'+money(p):money(p)
+}
 const bar=(c,m)=>'<div class="math"><b>'+fmt(c)+'</b> × <b>'+fmt(m)+'</b></div>'
 const badge=(i=0)=>'<span class="chip b'+i+'" '+(i===2?'style="--accent:hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)"':'')+'><i>'+(i===2?seals[s.boss]:['♠','♣'][i])+'</i></span>'
 const back=(d=deck)=>!home&&s?.challenge?'<span class="card back challenge-back" style="--ink:#775094"><i>♛</i></span>':'<span class="card back" style="--ink:'+D.decks[d][2]+'"><i>✦</i></span>'
@@ -372,8 +381,8 @@ function play(){
  '<div class="adjust">'+(sel.length===1?btn('move -1','←')+btn('cardinfo','카드 정보')+btn('move 1','→'):'')+(sel.length>1?btn('selected','순서 변경'):'')+(sel.length?btn('clear','선택 해제'):'')+'</div>'
 }
 function shop(){
- const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,money(E.price(s,a)))).join('')+'</div>'
- return '<div class="shop"><div class="shophead"><h2>상점</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
+ const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,priceTag(a))).join('')+'</div>'
+ return '<div class="shop"><div class="shophead"><h2>상점'+(saleOff()?'<small class="salebadge">전체 '+saleOff()+'% 할인</small>':'')+'</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
  group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
 let packIndex=read('packIndex',-1)
@@ -656,7 +665,7 @@ function inspect(g,i){
   actions+=btn('sell','판매 '+money(E.sellPrice(s,a)),'red',a.eternal||['cash','won','lost'].includes(s.phase))
  }else{
   const p=E.price(s,a),ok=E.afford(s,p)
-  actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+money(p),'green',!ok||!E.room(s,a))
+  actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+priceTag(a),'green',!ok||!E.room(s,a))
   if(['planet','tarot','spectral'].includes(a.t))actions+=btn('buyuse','구매 후 사용 '+money(p),'blue',!ok||!E.usable(s,a,sel))
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
   else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
