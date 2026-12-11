@@ -360,7 +360,7 @@ function coaching(){
  btn('teach',l.index+1<l.length?'다음 ›':l.story?'계속':'알겠어','blue')+(l.story?btn('skiptalk','건너뛰기','end-guide'):btn('dismiss','안내 끝내기','end-guide'))+'</div></div>'
 }
 function tray(){
- return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+(g==='j'&&s[g].length?btn('scorehelp','?','qbtn',false,'aria-label="점수 계산 방법" title="조커는 왼쪽부터 적용됩니다"'):'')+'</small><div class="strip" style="--n:'+Math.max(2,s[g].length)+'">'+(s[g].length?s[g].map((a,i)=>tile(a,g,i)).join(''):'<span class="empty">◇</span>')+'</div></div>').join('')+'</div>'
+ return (s.challenge?btn('info','챌린지 '+s.challenge+' · '+P.rules(s).name+'　›','challengebar'):s.seeded?'<small class="seeded">시드 런 · 해금 기록 제외</small>':'')+'<div class="trays">'+[['j','조커',S.slots(s)],['items','소모품',E.capacity(s)]].map(([g,l,n])=>'<div class="tray"><small>'+l+'　'+s[g].length+' / '+n+(g==='j'&&s[g].length?btn('scorehelp','?','qbtn',false,'aria-label="점수 계산 방법" title="조커는 왼쪽부터 적용됩니다"'):'')+'</small><div class="strip" style="--n:'+Math.max(2,n,s[g].length)+'">'+s[g].map((a,i)=>tile(a,g,i)).join('')+'<span class="tile slotgap" aria-hidden="true"><span class="card"></span></span>'.repeat(Math.max(0,n-s[g].length))+(s[g].length?'':'<span class="empty" hidden></span>')+'</div></div>').join('')+'</div>'
 }
 function hand(){
  return '<div class="hand" style="--n:'+Math.max(1,s.hand.length)+'">'+E.cards(s,s.hand).map((c,i)=>{
@@ -598,13 +598,37 @@ function screenButtons(){
  return btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),'wide '+(fullscreenOn()?'green':''),false,'aria-pressed="'+fullscreenOn()+'"')+
   btn('landscape','가로 모드 고정　'+(opt.landscape?'켜짐':'꺼짐'),'wide '+(opt.landscape?'green':''),false,'aria-pressed="'+!!opt.landscape+'"')
 }
+// Pack picks are kept on this device (last 200) so a card that seems to vanish
+// can be checked later: what was offered, what was picked, and where it went.
+const PACKLOG='__balatro-packlog'
+function packLog(){try{return JSON.parse(localStorage.getItem(PACKLOG))||[]}catch{return []}}
+function packLogStart(a){
+ if(!s?.pack)return null
+ const p=s.pack,c=a==='take'?p.choices[packIndex]:null
+ return {at:new Date().toISOString(),seed:s.seed,ante:s.ante,round:s.round,pack:p.k+(p.big?'-'+['','jumbo','mega'][p.big]:''),offered:p.choices.map(x=>x.t+':'+label(x)+(x.ed?'/'+x.ed:'')),action:a,picked:c?c.t+':'+label(c)+(c.ed?'/'+c.ed:''):null,name:c?label(c):null,ref:c,before:{jokers:s.j.length,slots:S.slots(s),items:s.items.length,cap:E.capacity(s),deck:s.cards.length}}
+}
+function packLogEnd(e){
+ if(!e)return
+ const c=e.ref;delete e.ref
+ e.after={jokers:s.j.length,slots:S.slots(s),items:s.items.length,cap:E.capacity(s),deck:s.cards.length,phase:s.phase}
+ const stillOffered=!!s.pack?.choices.includes(c)
+ e.result=e.action==='pass'?'skipped':stillOffered?'blocked':c.t==='joker'?(s.j.includes(c)?'joker-added':'MISSING'):c.t==='card'?(e.after.deck>e.before.deck?'card-added':'MISSING'):'used'
+ const log=packLog();log.push(e)
+ try{localStorage.setItem(PACKLOG,JSON.stringify(log.slice(-200)))}catch{}
+ if(e.result==='MISSING')console.warn('pack pick missing',e)
+}
+function packLogView(){
+ const log=packLog().slice(-40).reverse(),word={'joker-added':'조커 칸에 들어감','card-added':'덱에 추가','used':'사용됨','skipped':'팩 건너뜀','blocked':'칸이 없어 못 가져감','MISSING':'⚠ 사라짐'}
+ show('packlog','팩 선택 기록','<p class="hint">이 기기에서 최근 200번까지 저장됩니다. 문제가 생기면 복사해서 보내 주세요.</p>'+row(btn('copypacklog','기록 복사','blue'),btn('options','설정으로'))+
+  (log.length?log.map(e=>'<div class="level'+(e.result==='MISSING'?' lockedrow':'')+'"><b>'+esc(new Date(e.at).toLocaleString('ko-KR'))+' · 앤티 '+e.ante+'</b><small>'+esc((D.packs[e.pack.split('-')[0]]||e.pack)+' 팩 · '+(e.name||'선택 없음')+' → '+(word[e.result]||e.result)+' · 조커 '+e.before.jokers+'→'+e.after.jokers+'/'+e.after.slots)+'</small></div>').join(''):'<p>아직 기록이 없습니다.</p>'))
+}
 function options(){
  show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({story:'스토리 대화',explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
  (storage.backup?btn('backup','이전 기록 복구'):'')+
- '<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
+ btn('packlog','팩 선택 기록 보기','wide')+'<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
 // The long form of a Tarot, Spectral or Planet: what it does, how to use it,
 // what is selected right now, and a tip. Empty for other cards.
@@ -974,15 +998,16 @@ function note(target,lines,color){
 }
 async function cast(b){
  if(!b||!s||home)return
- const diff=changes(b),voucher=b.a.t==='voucher'
- const said=voucher?[label(b.a)+' 적용',...(diff.lines.length?diff.lines:[D.vouchers[b.a.k][1]])]:diff.lines
+ const diff=changes(b),voucher=b.a.t==='voucher',kept=b.a.t==='joker'||b.a.t==='card'
+ const said=kept?[b.a.t==='joker'?'조커 칸으로 이동':'덱에 추가 · 덱 '+s.cards.length+'장']:voucher?[label(b.a)+' 적용',...(diff.lines.length?diff.lines:[D.vouchers[b.a.k][1]])]:diff.lines
  if(said.length)toast((voucher?'':label(b.a)+' · ')+said.join(' · '))
  if(!b.from||opt.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
  const ups=D.hands.map((h,i)=>[i,b.levels[i],s.level[i]]).filter(([,x,y])=>y!==x)
  const cards=b.chosen.map(id=>$('[data-a="select '+id+'"]')).filter(Boolean)
  const trays=app.querySelectorAll('.tray')
  const statTarget=diff.keys.map(k=>app.querySelector(statInfo[k][2])).find(Boolean)
- const target=voucher?statTarget||app.querySelector('.shop>.strip')||app.querySelector('.shop'):ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:diff.lines.length>diff.keys.length?app.querySelector('[data-a="deckview"]'):s.money!==b.money?app.querySelector('.bank'):
+ const newJoker=b.a.t==='joker'?[...app.querySelectorAll('.trays .tray:first-child .tile:not(.slotgap)')].find(el=>el.getAttribute('aria-label')===label(b.a)&&el===app.querySelector('[data-a="inspect j '+s.j.indexOf(b.a)+'"]'))||app.querySelector('[data-a="inspect j '+(s.j.length-1)+'"]'):null
+ const target=b.a.t==='joker'?newJoker||trays[0]:b.a.t==='card'?app.querySelector('[data-a="deckview"]')||app.querySelector('.pile')||trays[0]:voucher?statTarget||app.querySelector('.shop>.strip')||app.querySelector('.shop'):ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:diff.lines.length>diff.keys.length?app.querySelector('[data-a="deckview"]'):s.money!==b.money?app.querySelector('.bank'):
   b.j!==s.j.map(x=>x.k+(x.ed||'')).join()?trays[0]:s.items.length>b.items-(b.fromItems?1:0)?trays[1]:statTarget||app.querySelector('.hand')||trays[1]
  if(!target)return
  busy=true;app.inert=true
@@ -992,11 +1017,21 @@ async function cast(b){
   ghost.style.cssText='left:'+r.x+'px;top:'+r.y+'px;width:'+r.width+'px;height:'+r.height+'px'
   document.body.append(ghost)
   const dx=to.x+to.width/2-(r.x+r.width/2),dy=to.y+to.height/2-(r.y+r.height/2)
-  await ghost.animate([{scale:'1',rotate:'0deg'},{scale:'1.18',rotate:'-6deg',offset:.22},{translate:dx+'px '+dy+'px',scale:'.55',rotate:'8deg'}],{duration:460/speed(),easing:'cubic-bezier(.5,0,.4,1)',fill:'forwards'}).finished
+  if(b.fromPack){
+   // A pack pick stops in the middle first so the player sees what they took,
+   // then flies to where it now lives (Joker row, consumables, deck or the hand level).
+   const cx=innerWidth/2-(r.x+r.width/2),cy=innerHeight/2-(r.y+r.height/2),big=Math.min(2,Math.max(1.3,innerHeight*.3/r.height))
+   if(kept&&target!==trays[0])target.style.visibility='hidden'
+   await ghost.animate([{translate:'0 0',scale:'1',rotate:'0deg'},{translate:cx+'px '+cy+'px',scale:String(big),rotate:'-4deg'}],{duration:380/speed(),easing:'cubic-bezier(.2,.8,.3,1)',fill:'forwards'}).finished
+   ghost.classList.add('held');sound('deal')
+   await delay(420/speed())
+   await ghost.animate([{translate:cx+'px '+cy+'px',scale:String(big),rotate:'-4deg'},{translate:dx+'px '+dy+'px',scale:kept?String(Math.max(.4,to.height/r.height)):'.55',rotate:'0deg'}],{duration:480/speed(),easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).finished
+   target.style.visibility=''
+  }else await ghost.animate([{scale:'1',rotate:'0deg'},{scale:'1.18',rotate:'-6deg',offset:.22},{translate:dx+'px '+dy+'px',scale:'.55',rotate:'8deg'}],{duration:460/speed(),easing:'cubic-bezier(.5,0,.4,1)',fill:'forwards'}).finished
   sound('magic')
-  const tone=voucher?'#ffd77a':b.a.t==='planet'?'#64c8ff':b.a.t==='spectral'?'#9cf0d8':'#c89bff'
+  const tone=b.a.t==='joker'?'#7ee0a0':b.a.t==='card'?'#ffffff':voucher?'#ffd77a':b.a.t==='planet'?'#64c8ff':b.a.t==='spectral'?'#9cf0d8':'#c89bff'
   burst(target,tone,22)
-  note(cards.length&&!voucher?cards[0].closest('.hand')||target:target,voucher?said.slice(1):diff.lines,tone)
+  note(cards.length&&!voucher?cards[0].closest('.hand')||target:target,kept?said:voucher?said.slice(1):diff.lines,tone)
   ghost.animate([{scale:'.55',opacity:1,filter:'brightness(1)'},{scale:'.9',opacity:0,filter:'brightness(2.4)'}],{duration:300/speed(),fill:'forwards'}).finished.finally(()=>ghost.remove())
   if(ups.length){
    const name=$('#handname'),formula=$('#formula')
@@ -1119,7 +1154,7 @@ function action(command,localOnly=false){
  const levels=s&&!home?[...s.level]:null
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
- const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&['tarot','planet','spectral'].includes(s.pack?.choices[packIndex]?.t)?snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')):a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):a==='buy'&&detail?.g==='voucher'&&s.voucher?snapshot({t:'voucher',k:s.voucher},$('[data-a="inspect voucher 0"]')):a==='buy'&&detail?.g==='extraV'&&s.extraV?.[detail.i]?snapshot(s.extraV[detail.i],$('[data-a="inspect extraV '+detail.i+'"]')):null):null
+ const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&s.pack?.choices[packIndex]?{...snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')),fromPack:true}:a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):a==='buy'&&detail?.g==='voucher'&&s.voucher?snapshot({t:'voucher',k:s.voucher},$('[data-a="inspect voucher 0"]')):a==='buy'&&detail?.g==='extraV'&&s.extraV?.[detail.i]?snapshot(s.extraV[detail.i],$('[data-a="inspect extraV '+detail.i+'"]')):null):null
  sound('tap')
  if(a==='localEntry'&&modal.dataset.panel==='checkSave'&&pendingEntry){
   const next=pendingEntry;pendingEntry='';close();return action(next,true)
@@ -1150,6 +1185,8 @@ function action(command,localOnly=false){
  if(a==='cdetail')return collectionDetail(k,n,command.split(' ')[3])
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
+ if(a==='packlog')return packLogView()
+ if(a==='copypacklog'){navigator.clipboard?.writeText(JSON.stringify(packLog(),null,1)).then(()=>toast('팩 기록을 복사했습니다.'),()=>toast('복사하지 못했습니다.'));return}
  if(a==='account'||a==='login'||a==='register'){close();return Wallet.open(a==='register'?'register':'login')}
  if(a==='askReset'||a==='askUndo'){
   const undo=a==='askUndo',backup=storage.resetBackup
@@ -1253,7 +1290,7 @@ function action(command,localOnly=false){
  if(a==='shift')move(s[detail.g],detail.i,detail.i+i)
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
  if(a==='take'&&packIndex<0)return
- if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
+ if(a==='take'||a==='pass'){const logged=packLogStart(a);E.take(s,a==='pass'?-1:packIndex,sel);packLogEnd(logged);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
  const used=casting&&(a==='buy'?s.v.length>casting.v:a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
  update();render()
  levelUps(levels)
