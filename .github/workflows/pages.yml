@@ -26,22 +26,30 @@ jobs:
       # (tools/deploy-scope.sh). The rest of the site was checked when it last changed, so
       # it is published as it is. A shared file (wallet.js, card-motion.js, this workflow …),
       # a pull request, a manual run or an unknown last deploy checks every game.
-      # A [guseulbi-only] push overlays its verified files on the existing public Pages artifact.
+      # Game-only pushes overlay verified files on the last public Pages artifact.
       - name: Decide which games changed since the last deploy
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
           GOSTOP_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[gostop-only]') }}
+          SPIRE_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[spire-only]') }}
           PUSH_BEFORE: ${{ github.event.before }}
           GUSEULBI_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[guseulbi-only]') }}
         run: |
           echo "guseulbi_only=$GUSEULBI_ONLY" >> "$GITHUB_OUTPUT"
           echo "gostop_only=$GOSTOP_ONLY" >> "$GITHUB_OUTPUT"
-          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ]; then
+          echo "spire_only=$SPIRE_ONLY" >> "$GITHUB_OUTPUT"
+          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ] || [ "$SPIRE_ONLY" = true ]; then
             echo "overlay=true" >> "$GITHUB_OUTPUT"
             git cat-file -e "$PUSH_BEFORE^{commit}"
             changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
-            if [ "$GOSTOP_ONLY" = true ]; then
+            if [ "$SPIRE_ONLY" = true ]; then
+              if [ -z "$changed" ] || grep -qvE '^(dist/spire/.+|qa/spire-pages\.cjs|\.github/workflows/pages\.yml)$' <<< "$changed"; then
+                echo "::error::Unexpected files in Spire release."
+                exit 1
+              fi
+              node qa/spire-pages.cjs dist/spire
+            elif [ "$GOSTOP_ONLY" = true ]; then
               if [ -z "$changed" ] || grep -qvE '^(dist/(index\.html|gostop(\.html|\.css|\.mjs|-(engine|room|sound)\.mjs))|qa/(gostop\.mjs|gostop-(browser|layout)\.cjs|serve\.cjs)|docs/gostop\.md|\.github/workflows/pages\.yml)$' <<< "$changed"; then
                 echo "::error::Unexpected files in Go-Stop release."
                 exit 1
@@ -52,10 +60,14 @@ jobs:
               echo "::error::The push includes files outside the Guseulbi release."
               exit 1
             fi
-            git diff --name-only "$PUSH_BEFORE" HEAD -- dist > "$RUNNER_TEMP/overlay-release-files"
-            test -s "$RUNNER_TEMP/overlay-release-files"
             published=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&per_page=20" --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | max_by(.updated_at) | .id // empty')
             test -n "$published"
+            if [ "$SPIRE_ONLY" = true ]; then
+              git ls-files -- dist/spire/ > "$RUNNER_TEMP/overlay-release-files"
+            else
+              git diff --name-only "$PUSH_BEFORE" HEAD -- dist > "$RUNNER_TEMP/overlay-release-files"
+            fi
+            test -s "$RUNNER_TEMP/overlay-release-files"
             echo "published_run=$published" >> "$GITHUB_OUTPUT"
             echo "Updating the public artifact from run $published:"
             cat "$RUNNER_TEMP/overlay-release-files"
@@ -66,7 +78,7 @@ jobs:
           base=
           last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
           if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
-             [[ "$(git log -1 --format=%B "$last")" != *'[guseulbi-only]'* ]]; then
+             ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire)-only\]'; then
             base=$last
             echo "Changed since the last deploy ($last):"; git diff --name-only "$last" HEAD
           fi
@@ -310,12 +322,18 @@ jobs:
             for f in wallet.js rh-sound.mjs hwatu-theme.mjs firebase-config.json rh-hwatu-korean/{0..47}.webp art/worldwide/hwatu-classic/{48,49,57}.webp; do
               test -s "$site/$f"
             done
+          elif [ "${{ steps.scope.outputs.spire_only }}" = true ]; then
+            test -f "$site/spire/index.html"
           else
             test -f "$site/guseulbi.html"
           fi
           while IFS= read -r path; do
             install -D -m 0644 -- "$path" "$site/${path#dist/}"
           done < "$RUNNER_TEMP/overlay-release-files"
+          if [ "${{ steps.scope.outputs.spire_only }}" = true ]; then
+            node qa/spire-pages.cjs "$site/spire"
+            cmp dist/spire/index.html "$site/spire/index.html"
+          fi
       - name: Stamp Culdcept scripts with this version
         if: steps.scope.outputs.overlay != 'true'
         run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"
