@@ -1,12 +1,12 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-limit-1'
-import * as P from './balatro-progress.mjs?v=poly-1'
-import * as D from './balatro-data.mjs?v=poly-1'
-import * as E from './balatro-engine.mjs?v=poly-1'
-import * as S from './balatro-score.mjs?v=poly-1'
+import * as P from './balatro-progress.mjs?v=blank-1'
+import * as D from './balatro-data.mjs?v=blank-1'
+import * as E from './balatro-engine.mjs?v=blank-1'
+import * as S from './balatro-score.mjs?v=blank-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
-import * as H from './balatro-help.mjs?v=sten-1'
+import * as H from './balatro-help.mjs?v=blank-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -687,7 +687,8 @@ function lasting(a){
    else if(k==='crystal')now='지금 소모품 칸 '+E.capacity(s)+'칸'
    else if(k==='sale')now='지금 할인 '+[0,25,50][['sale','sale2'].filter(x=>s.v.includes(x)).length]+'%'
   }
-  return '<h3>효과</h3><p>'+esc(H.vouchers[a.k]||'')+'</p>'+(now?'<p class="scoretip">'+esc(now)+'</p>':'')+
+  const up=!a.k.endsWith('2')&&D.vouchers[a.k+'2']
+  return (a.k==='blank'?'<p class="packfull">주의: 공백은 사도 바로 생기는 효과가 없습니다. 조커 칸 +1은 다음 단계인 반물질의 효과입니다.</p>':'')+'<h3>효과</h3><p>'+esc(H.vouchers[a.k]||'')+'</p>'+(now?'<p class="scoretip">'+esc(now)+'</p>':'')+(up?'<h3>상위 바우처</h3><p><b>'+esc(up[0])+'</b> · '+esc(up[1])+'<br><small>이 바우처를 산 뒤, 다음 앤티부터 상점 바우처 자리에 나올 수 있습니다.</small></p>':'')+
    '<h3>적용 기간</h3><p>교환한 순간부터 <b>이번 런이 끝날 때까지</b> 계속 적용됩니다. 라운드나 앤티가 바뀌어도 사라지지 않고, 되팔 수 없습니다. 새 런을 시작하면 처음부터입니다.</p><p class="scorenote">바우처는 앤티마다 상점에 1장 나옵니다. 사지 않으면 다음 보스를 이긴 뒤 다른 바우처로 바뀝니다.</p>'
  }
  if(a.t==='joker')return (H.jokers[a.k]?'<h3>자세히</h3><p>'+esc(H.jokers[a.k])+'</p>':'')+
@@ -1048,7 +1049,7 @@ async function cast(b){
  const trays=app.querySelectorAll('.tray')
  const statTarget=diff.keys.map(k=>app.querySelector(statInfo[k][2])).find(Boolean)
  const newJoker=b.a.t==='joker'?[...app.querySelectorAll('.trays .tray:first-child .tile:not(.slotgap)')].find(el=>el.getAttribute('aria-label')===label(b.a)&&el===app.querySelector('[data-a="inspect j '+s.j.indexOf(b.a)+'"]'))||app.querySelector('[data-a="inspect j '+(s.j.length-1)+'"]'):null
- const target=b.a.t==='joker'?newJoker||trays[0]:b.a.t==='card'?app.querySelector('[data-a="deckview"]')||app.querySelector('.pile')||trays[0]:voucher?statTarget||app.querySelector('.shop>.strip')||app.querySelector('.shop'):ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:diff.lines.length>diff.keys.length?app.querySelector('[data-a="deckview"]'):s.money!==b.money?app.querySelector('.bank'):
+ const target=voucher&&!statTarget?app.querySelector('[data-a="info"]')||app.querySelector('.shop'):b.a.t==='joker'?newJoker||trays[0]:b.a.t==='card'?app.querySelector('[data-a="deckview"]')||app.querySelector('.pile')||trays[0]:voucher?statTarget||app.querySelector('.shop>.strip')||app.querySelector('.shop'):ups.length?app.querySelector('.calc'):cards.length?cards[Math.floor(cards.length/2)]:diff.lines.length>diff.keys.length?app.querySelector('[data-a="deckview"]'):s.money!==b.money?app.querySelector('.bank'):
   b.j!==s.j.map(x=>x.k+(x.ed||'')).join()?trays[0]:s.items.length>b.items-(b.fromItems?1:0)?trays[1]:statTarget||app.querySelector('.hand')||trays[1]
  if(!target)return
  busy=true;app.inert=true
