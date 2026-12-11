@@ -1,4 +1,4 @@
-import {decks,jokers,vouchers} from './balatro-data.mjs?v=blank-1'
+import {decks,jokers,vouchers} from './balatro-data.mjs?v=chain-1'
 
 export const deckOrder=['red','blue','yellow','green','black','magic','nebula','ghost','abandoned','check','zodiac','painted','anaglyph','plasma','erratic']
 export const stakeNames=['화이트','레드','그린','블랙','블루','퍼플','오렌지','골드']

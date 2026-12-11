@@ -1,12 +1,12 @@
 import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-limit-1'
-import * as P from './balatro-progress.mjs?v=blank-1'
-import * as D from './balatro-data.mjs?v=blank-1'
-import * as E from './balatro-engine.mjs?v=blank-1'
-import * as S from './balatro-score.mjs?v=blank-1'
+import * as P from './balatro-progress.mjs?v=chain-1'
+import * as D from './balatro-data.mjs?v=chain-1'
+import * as E from './balatro-engine.mjs?v=chain-1'
+import * as S from './balatro-score.mjs?v=chain-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
-import * as H from './balatro-help.mjs?v=blank-1'
+import * as H from './balatro-help.mjs?v=chain-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
 const storage=connect({notify:refreshSave})
 const read=(k,d)=>storage.data[k]??d
@@ -383,7 +383,7 @@ function play(){
 function shop(){
  const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,priceTag(a))).join('')+'</div>'
  return '<div class="shop"><div class="shophead"><h2>상점'+(saleOff()?'<small class="salebadge">전체 '+saleOff()+'% 할인</small>':'')+'</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
- group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
+ group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(()=>{const open=s.v.filter(k=>!k.endsWith('2')&&D.vouchers[k+'2']&&!s.v.includes(k+'2')).map(k=>D.vouchers[k+'2'][0]);return open.length?'<p class="vopen">열린 2단계: <b>'+esc(open.join(', '))+'</b><br><small>다음 앤티부터 나올 수 있어요</small></p>':''})()+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
 let packIndex=read('packIndex',-1)
 function pack(){
@@ -677,6 +677,17 @@ const enhanceOf={lucky:'lucky',empress:'mult',hier:'bonus',lovers:'wild',chariot
 // Vouchers and Jokers always say how long they last; a few Jokers whose
 // timing or limits are easy to misread get a longer note from balatro-help.
 const runNow=()=>s&&!home&&s.phase!=='lost'&&s.phase!=='won'
+// Two-step vouchers: step 1 must be bought before step 2 can show up in a
+// later Ante's shop. Drawn as two linked cards with where the run stands.
+function voucherChain(k){
+ const base=k.replace(/2$/,''),top=base+'2'
+ if(!D.vouchers[top])return ''
+ const own1=!!s&&!home&&s.v.includes(base),own2=!!s&&!home&&s.v.includes(top),inRun=!!s&&!home
+ const box=(key,step,state,cls)=>'<div class="vstep '+cls+(key===k?' here':'')+'"><small>'+step+'</small><div class="vart">'+art({t:'voucher',k:key})+'</div><b>'+esc(D.vouchers[key][0])+'</b><span>'+esc(D.vouchers[key][1])+'</span><em>'+state+'</em></div>'
+ const s1=own1?'✓ 보유':inRun?'아직 안 삼':'1단계',s2=own2?'✓ 보유':own1?'열림 · 다음 앤티부터 등장 가능':inRun?'🔒 1단계를 사야 열림':'1단계를 산 뒤 등장'
+ return '<h3>2단계 바우처</h3><div class="vchain">'+box(base,'1단계',s1,own1?'owned':'')+'<i class="varrow" aria-hidden="true">→</i>'+box(top,'2단계',s2,own2?'owned':own1?'open':'locked')+'</div>'+
+  '<p class="scorenote">1단계를 사야 2단계가 상점 바우처 자리에 나올 수 있습니다. 바우처 자리는 앤티마다 1장이고 무작위라, 2단계가 바로 다음 앤티에 나온다는 보장은 없습니다.</p>'
+}
 function lasting(a){
  if(a.t==='voucher'){
   let now=''
@@ -688,7 +699,7 @@ function lasting(a){
    else if(k==='sale')now='지금 할인 '+[0,25,50][['sale','sale2'].filter(x=>s.v.includes(x)).length]+'%'
   }
   const up=!a.k.endsWith('2')&&D.vouchers[a.k+'2']
-  return (a.k==='blank'?'<p class="packfull">주의: 공백은 사도 바로 생기는 효과가 없습니다. 조커 칸 +1은 다음 단계인 반물질의 효과입니다.</p>':'')+'<h3>효과</h3><p>'+esc(H.vouchers[a.k]||'')+'</p>'+(now?'<p class="scoretip">'+esc(now)+'</p>':'')+(up?'<h3>상위 바우처</h3><p><b>'+esc(up[0])+'</b> · '+esc(up[1])+'<br><small>이 바우처를 산 뒤, 다음 앤티부터 상점 바우처 자리에 나올 수 있습니다.</small></p>':'')+
+  return (a.k==='blank'?'<p class="packfull">주의: 공백은 사도 바로 생기는 효과가 없습니다. 조커 칸 +1은 다음 단계인 반물질의 효과입니다.</p>':'')+'<h3>효과</h3><p>'+esc(H.vouchers[a.k]||'')+'</p>'+(now?'<p class="scoretip">'+esc(now)+'</p>':'')+voucherChain(a.k)+
    '<h3>적용 기간</h3><p>교환한 순간부터 <b>이번 런이 끝날 때까지</b> 계속 적용됩니다. 라운드나 앤티가 바뀌어도 사라지지 않고, 되팔 수 없습니다. 새 런을 시작하면 처음부터입니다.</p><p class="scorenote">바우처는 앤티마다 상점에 1장 나옵니다. 사지 않으면 다음 보스를 이긴 뒤 다른 바우처로 바뀝니다.</p>'
  }
  if(a.t==='joker')return (H.jokers[a.k]?'<h3>자세히</h3><p>'+esc(H.jokers[a.k])+'</p>':'')+
@@ -756,6 +767,7 @@ function nextReveal(force=false){
  const id=reveals.shift(),[t,k]=id.split('/'),left=reveals.length
  let face,kind,name,text,after
  if(t==='award'){const n=+k;kind='업적 달성!';name=P.awards[n];face='<span class="medalbig">'+esc(awardIcons[n]||'★')+'</span>';text='통계 › 업적에서 달성 날짜와 함께 볼 수 있어요.'}
+ else if(t==='upgrade'){const base=k.replace(/2$/,'');kind='2단계 바우처가 열렸어요!';name=D.vouchers[k][0];face=art({t:'voucher',k});text=D.vouchers[base][0]+'을(를) 샀기 때문에 이제 '+D.vouchers[k][0]+'('+D.vouchers[k][1]+')이(가) 상점에 나올 수 있어요.';after='다음 앤티부터 상점 바우처 자리에 나올 수 있어요. 무작위라 바로 안 나올 수도 있어요.'}
  else if(t==='deck'){kind='새 덱 해금!';name=D.decks[k][0]+' 덱';face=back(k);text=D.decks[k][1];after='새 런에서 고를 수 있어요.'}
  else{const a={t,k:t==='planet'?+k:k};kind=t==='joker'?'새 조커 해금!':'새 바우처 해금!';name=label(a);face=art(a);text=desc(a);after='다음 런부터 '+(t==='joker'?'상점과 팩':'상점')+'에 나올 수 있어요.'}
  revealBox.innerHTML='<div class="rays"></div><small class="kind">'+kind+(left?' <i>+'+left+'</i>':'')+'</small><div class="flip"><div class="front">'+back(s?.deck||'red')+'</div><div class="backface">'+face+'</div></div>'+
@@ -1197,7 +1209,7 @@ function action(command,localOnly=false){
  const levels=s&&!home?[...s.level]:null
  audio(opt)
  const [a,k,n]=command.split(' '),i=Number(k)
- const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&s.pack?.choices[packIndex]?{...snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')),fromPack:true}:a==='buyuse'?snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')):a==='buy'&&detail?.g==='voucher'&&s.voucher?snapshot({t:'voucher',k:s.voucher},$('[data-a="inspect voucher 0"]')):a==='buy'&&detail?.g==='extraV'&&s.extraV?.[detail.i]?snapshot(s.extraV[detail.i],$('[data-a="inspect extraV '+detail.i+'"]')):null):null
+ const casting=s&&!home&&!busy?(a==='use'?snapshot(s.items[detail?.i],$('[data-a="inspect items '+detail?.i+'"]')):a==='take'&&s.phase==='pack'&&s.pack?.choices[packIndex]?{...snapshot(s.pack.choices[packIndex],$('[data-a="inspect choices '+packIndex+'"]')),fromPack:true}:a==='buyuse'?{...snapshot(s[detail?.g]?.[detail?.i],$('[data-a="inspect '+detail?.g+' '+detail?.i+'"]')),fromPack:true}:a==='buy'&&detail?.g==='goods'&&s.goods[detail.i]?{...snapshot(s.goods[detail.i],$('[data-a="inspect goods '+detail.i+'"]')),fromPack:true}:a==='buy'&&detail?.g==='voucher'&&s.voucher?{...snapshot({t:'voucher',k:s.voucher},$('[data-a="inspect voucher 0"]')),fromPack:true}:a==='buy'&&detail?.g==='extraV'&&s.extraV?.[detail.i]?{...snapshot(s.extraV[detail.i],$('[data-a="inspect extraV '+detail.i+'"]')),fromPack:true}:null):null
  sound('tap')
  if(a==='localEntry'&&modal.dataset.panel==='checkSave'&&pendingEntry){
   const next=pendingEntry;pendingEntry='';close();return action(next,true)
@@ -1336,10 +1348,11 @@ function action(command,localOnly=false){
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
  if(a==='take'&&packIndex<0)return
  if(a==='take'||a==='pass'){const logged=packLogStart(a);E.take(s,a==='pass'?-1:packIndex,sel);packLogEnd(logged);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
- const used=casting&&(a==='buy'?s.v.length>casting.v:a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
+ const used=casting&&(a==='buy'?(casting.a.t==='voucher'?s.v.length>casting.v:!s.goods.includes(casting.a)):a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
  update();render()
  levelUps(levels)
  if(used)cast(casting)
+ if(used&&casting.a.t==='voucher'&&!casting.a.k.endsWith('2')&&D.vouchers[casting.a.k+'2']){reveals.push('upgrade/'+casting.a.k+'2');setTimeout(nextReveal,400)}
 }
 document.addEventListener('input',e=>{if(e.target.id==='resetWord')$('[data-a="resetNow"]').disabled=e.target.value.trim()!=='초기화'})
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)action(b.dataset.a)})
