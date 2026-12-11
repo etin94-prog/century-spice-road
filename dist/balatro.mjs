@@ -601,6 +601,47 @@ function screenButtons(){
 // Pack picks are kept on this device (last 200) so a card that seems to vanish
 // can be checked later: what was offered, what was picked, and where it went.
 const PACKLOG='__balatro-packlog'
+// Problem reports: the last 60 taps and the last 10 errors stay on this device.
+// 문제 신고 copies them with the whole run, so a pasted report can be replayed
+// as it was instead of guessed from a screenshot.
+const TRAIL='__balatro-trail'
+const trailData=(()=>{try{return JSON.parse(localStorage.getItem(TRAIL))||{taps:[],errors:[]}}catch{return {taps:[],errors:[]}}})()
+const keepTrail=()=>{try{localStorage.setItem(TRAIL,JSON.stringify(trailData))}catch{}}
+function trail(command){
+ if(['report','copyreport'].includes(command))return
+ trailData.taps.push([new Date().toISOString().slice(11,19),command,s&&!home?s.phase+' a'+s.ante+' r'+s.round+' $'+s.money:'home'])
+ trailData.taps=trailData.taps.slice(-60);keepTrail()
+}
+function trailError(message,where){
+ trailData.errors.push([new Date().toISOString(),String(message).slice(0,300),String(where||'').slice(0,200)])
+ trailData.errors=trailData.errors.slice(-10);keepTrail()
+}
+addEventListener('error',e=>trailError(e.message,(e.filename||'').split('/').pop()+':'+e.lineno))
+addEventListener('unhandledrejection',e=>trailError(e.reason?.message||e.reason,'promise'))
+function reportView(){
+ show('report','문제 신고','<p>무슨 일이 있었는지 짧게 적고 <b>신고 내용 복사</b>를 누르세요. 복사된 내용을 채팅에 붙여 넣어 보내 주시면, 지금 판의 상태와 최근 조작 기록으로 같은 상황을 다시 만들어 확인합니다.</p>'+
+  '<textarea id="reportText" rows="4" maxlength="600" placeholder="예) 광대 팩에서 조커를 골랐는데 조커 칸에 안 들어오고 사라졌어요"></textarea>'+
+  btn('copyreport','신고 내용 복사','blue wide')+'<p class="hint">담기는 것: 설명, 게임 버전, 기기 화면 크기, 지금 판의 상태(덱·조커·돈·시드), 최근 조작 60개, 오류 기록, 팩 선택 기록. 계정 정보와 비밀번호는 담기지 않습니다.</p><textarea id="reportOut" rows="5" readonly hidden></textarea>')
+}
+function reportText(){
+ const said=($('#reportText')?.value||'').trim()||'(설명 없음)'
+ const ver=(import.meta.url.split('?')[1]||'').replace('v=','')
+ const portrait=matchMedia('(orientation: portrait)').matches
+ const r=s&&!home?s:null
+ const head=['[발라트로 문제 신고]','설명: '+said,'시각: '+new Date().toLocaleString('ko-KR'),'버전: '+ver,
+  '기기: '+innerWidth+'×'+innerHeight+' · '+(portrait?'세로':'가로')+' · dpr '+devicePixelRatio+' · '+navigator.userAgent,
+  r?'판: 앤티 '+r.ante+' · 라운드 '+r.round+' · 단계 '+r.phase+' · 시드 '+r.seed+' · 덱 '+r.deck+' · 스테이크 '+r.stake+' · $'+r.money+' · 조커 '+r.j.map(j=>label(j)).join(', '):'판: 진행 중인 런 없음(메인 화면)',
+  '최근 조작: '+trailData.taps.slice(-12).map(t=>t[1]).join(' > '),
+  '오류: '+(trailData.errors.length?trailData.errors.slice(-3).map(e=>e[1]).join(' / '):'없음')]
+ const data={v:ver,run:r,sel,packIndex,taps:trailData.taps,errors:trailData.errors,packs:packLog().slice(-20),opt}
+ return head.join('\n')+'\n--- DATA ---\n'+JSON.stringify(data)
+}
+function copyReport(){
+ const text=reportText(),out=$('#reportOut')
+ const fallback=()=>{if(out){out.hidden=false;out.value=text;out.focus();out.select()}toast('자동 복사가 막혔어요. 아래 칸을 길게 눌러 전체 선택 후 복사해 주세요.')}
+ if(!navigator.clipboard?.writeText)return fallback()
+ navigator.clipboard.writeText(text).then(()=>{toast('신고 내용을 복사했어요. 채팅에 붙여 넣어 주세요. ('+Math.round(text.length/1024)+'KB)');if(out){out.hidden=false;out.value=text}},fallback)
+}
 function packLog(){try{return JSON.parse(localStorage.getItem(PACKLOG))||[]}catch{return []}}
 function packLogStart(a){
  if(!s?.pack)return null
@@ -628,7 +669,7 @@ function options(){
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
  (storage.backup?btn('backup','이전 기록 복구'):'')+
- btn('packlog','팩 선택 기록 보기','wide')+'<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
+ btn('report','문제 신고','wide red')+btn('packlog','팩 선택 기록 보기','wide')+'<section class="reset-panel"><h3>발라트로 진행 기록</h3><p>해금과 통계를 남기고 한 판만 다시 하려면 플레이에서 새 런을 시작하세요.</p>'+btn('setup','새 런 설정','blue')+btn('askReset','발라트로 기록 초기화')+(storage.resetBackup?btn('askUndo','초기화 전 기록 복구','orange'):'')+'</section><a href="index.html#roguelike">보드게임 테이블로 돌아가기</a>')
 }
 // The long form of a Tarot, Spectral or Planet: what it does, how to use it,
 // what is selected right now, and a tip. Empty for other cards.
@@ -1148,6 +1189,7 @@ function scoreHelp(){
  '<h3>내 카드로 계산</h3>'+mineScore()+'</div>'
 }
 function action(command,localOnly=false){
+ trail(command)
  if(command==='close'&&modal.dataset.panel==='explain'){close();return}
  if(command==='applyorder'&&['explain','scorehelp'].includes(modal.dataset.panel)){applyOrder();return}
  if(busy)return
@@ -1186,6 +1228,8 @@ function action(command,localOnly=false){
  if(a==='collection'||a==='cat'){if(k)collection=k;query='';return catalog()}
  if(a==='options')return options()
  if(a==='packlog')return packLogView()
+ if(a==='report')return reportView()
+ if(a==='copyreport')return copyReport()
  if(a==='copypacklog'){navigator.clipboard?.writeText(JSON.stringify(packLog(),null,1)).then(()=>toast('팩 기록을 복사했습니다.'),()=>toast('복사하지 못했습니다.'));return}
  if(a==='account'||a==='login'||a==='register'){close();return Wallet.open(a==='register'?'register':'login')}
  if(a==='askReset'||a==='askUndo'){
