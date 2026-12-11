@@ -390,7 +390,8 @@ function pack(){
  const p=s.pack,a=p.choices[packIndex]
  return '<h2>'+D.packs[p.k]+' 팩 · '+p.count+'장 선택 '+btn('more -1','?','qbtn',false,'aria-label="팩 설명" title="팩 설명"')+'</h2><small class="hint packhint">'+({arcana:'하나 골라 바로 사용합니다 · 카드를 바꾸는 타로는 아래 손패에서 대상을 먼저 고르세요',spectral:'하나 골라 바로 사용합니다 · 카드를 바꾸는 카드는 아래 손패에서 대상을 먼저 고르세요',celestial:'하나 골라 바로 사용하면 그 족보의 레벨이 올라 칩과 배수가 커집니다',buffoon:'조커 하나를 골라 조커 칸에 넣습니다',standard:'카드 하나를 골라 덱에 추가합니다'})[p.k]+' · 고르지 않은 카드는 사라집니다</small><div class="strip choices">'+p.choices.map((c,i)=>tile(c,'choices',i,i===packIndex?'선택 중':'')).join('')+'</div>'+
  (a?'<p class="packdesc">'+label(a)+' · '+desc(a)+(more(a)?' '+btn('more '+packIndex,'? 자세히','moreinfo',false,'aria-label="'+esc(label(a))+' 자세한 설명"'):'')+'</p>':'<p>카드를 눌러 효과를 확인하세요.</p>')+
- (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?'획득':'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
+ (a?.t==='joker'&&!E.room(s,a)?'<p class="packfull">조커 칸이 가득 찼어요 ('+s.j.length+' / '+S.slots(s)+'). 위 조커 줄에서 하나를 눌러 <b>판매</b>하면 칸이 비어 가져갈 수 있어요. 팩 건너뛰기를 누르면 이 카드는 사라집니다.</p>':'')+
+ (s.hand.length?hand():'')+row(btn('take',a&&['joker','card'].includes(a.t)?(a.t==='joker'&&!E.room(s,a)?'칸 가득 참':'획득'):'사용','blue',!a||(['joker','card'].includes(a.t)?!E.room(s,a):!E.usable(s,a,sel))),btn('pass','팩 건너뛰기','red'))
 }
 // Game over: how far the last blind was, what carried the run, and one or two
 // concrete things to try next time.
@@ -667,6 +668,7 @@ function inspect(g,i){
   const p=E.price(s,a),ok=E.afford(s,p)
   actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+priceTag(a),'green',!ok||!E.room(s,a))
   if(['planet','tarot','spectral'].includes(a.t))actions+=btn('buyuse','구매 후 사용 '+money(p),'blue',!ok||!E.usable(s,a,sel))
+  if(a.t==='pack'&&a.k==='buffoon'&&s.j.length>=S.slots(s))actions+='<p class="packfull">조커 칸이 가득 찼어요. 팩을 열어도 조커를 받으려면 먼저 하나를 판매해야 합니다.</p>'
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
   else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
  }
@@ -1250,6 +1252,7 @@ function action(command,localOnly=false){
  if(a==='sell'){E.sell(s,detail.g,detail.i);sound('money')}
  if(a==='shift')move(s[detail.g],detail.i,detail.i+i)
  if(a==='use'){E.useItem(s,detail.i,sel);sel=[];sound('magic')}
+ if(a==='take'&&packIndex<0)return
  if(a==='take'||a==='pass'){E.take(s,a==='pass'?-1:packIndex,sel);sel=[];packIndex=-1;sound(a==='take'?'magic':'deal')}
  const used=casting&&(a==='buy'?s.v.length>casting.v:a==='use'?!s.items.includes(casting.a):a==='take'?!s.pack?.choices.includes(casting.a):!(s[detail?.g]||[]).includes(casting.a))
  update();render()

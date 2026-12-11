@@ -726,3 +726,5 @@ em.tier.easy{background:#3f9a5a}em.tier.normal{background:#2f78b7}em.tier.hard{b
 /* Sale vouchers: struck-through full price and a shop badge (2026-12-10) */
 s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decoration:line-through 2px #e0464e}
 .shophead h2{display:grid;justify-items:center;line-height:1.05}.salebadge{display:block;margin-top:2px;padding:1px 6px;border-radius:8px;background:#e0464e;color:#fff;font-size:11px;letter-spacing:0;white-space:nowrap}
+/* Full Joker row while a Buffoon pack is open (2026-12-11) */
+.packfull{margin:6px auto;max-width:34em;padding:8px 10px;border-radius:10px;background:rgba(224,70,78,.18);border:2px solid #e0464e;color:#ffe3e3;font-size:13px;line-height:1.45}
