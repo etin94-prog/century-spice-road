@@ -142,7 +142,7 @@ function art(a){
   const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
   return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
  }
- if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small>'+D.hands[k][0]+'</small></span>'
+ if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small class="handname"><span>'+D.hands[k][0]+'</span></small></span>'
  if(t==='voucher'){
   const base=k.replace(/2$/,''),tier=k===base?1:2
   return '<span class="card special ticket tier'+tier+'" style="--h:'+(keys(tickets).indexOf(base)*67%360)+'"><small>바우처　'+(tier===2?'Ⅱ':'Ⅰ')+'</small><i>'+tickets[base]+'</i><b>'+label(a)+'</b><span class="barcode"></span></span>'
@@ -431,6 +431,21 @@ function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
  return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+jimboLine(s.phase==='won')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
+// Hand names under a planet stay on one line: squeezed a little when slightly
+// too wide, slid sideways when a squeeze would make them unreadable.
+function fitNames(root=document){
+ for(const el of root.querySelectorAll('.handname')){
+  const t=el.firstElementChild;if(!t||!el.clientWidth)continue
+  el.classList.remove('squeeze','slide');t.style.removeProperty('--fit');el.style.removeProperty('--shift')
+  const fit=el.clientWidth/t.scrollWidth
+  if(fit>=1)continue
+  if(fit>=.6){el.classList.add('squeeze');t.style.setProperty('--fit',fit.toFixed(3))}
+  else{el.classList.add('slide');el.style.setProperty('--shift',(el.clientWidth-t.scrollWidth-4)+'px')}
+ }
+}
+let fitQueued=false
+new MutationObserver(()=>{if(fitQueued)return;fitQueued=true;requestAnimationFrame(()=>{fitQueued=false;fitNames()})}).observe(document.body,{childList:true,subtree:true})
+addEventListener('resize',()=>fitNames())
 function render(){
  if(home||!s||s.phase!=='play'||s.left!==1)document.body.classList.remove('crisis')
  const oldPage=app.querySelector('.coach')?.dataset.page

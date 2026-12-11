@@ -742,3 +742,11 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .vstep .vart{--cw:62px}.vstep.here{border-color:#f2c94c}.vstep.owned em{color:#7ee0a0}.vstep.open{border-color:#7ee0a0}.vstep.open em{color:#7ee0a0}.vstep.locked .vart{filter:grayscale(.8) brightness(.6)}.vstep.locked em{color:#f2c94c}
 .varrow{align-self:center;font-style:normal;font-size:22px;color:#f2c94c}
 .vopen{margin:6px 0 0;font-size:12px;line-height:1.4;color:#bfe9cc}.vopen b{color:#7ee0a0}
+/* Planet hand names on one line: squeeze or slide instead of clipping (2026-12-11) */
+.card .handname{flex:none;line-height:1.1;display:block;width:92%;margin:0 auto;overflow:hidden;white-space:nowrap;letter-spacing:0;text-align:center}
+.card .handname>span{display:inline-block;white-space:nowrap}
+.card .handname.squeeze{text-align:left}.card .handname.squeeze>span{transform:scaleX(var(--fit));transform-origin:left}
+.card .handname.slide{text-align:left;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.card .handname.slide>span{padding-left:2px;animation:handslide 3.6s ease-in-out infinite alternate}
+@keyframes handslide{0%,18%{transform:none}82%,100%{transform:translateX(var(--shift))}}
+@media (prefers-reduced-motion:reduce){.card .handname.slide>span{animation:none;transform:scaleX(.62);transform-origin:left}}
