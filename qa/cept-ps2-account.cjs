@@ -39,7 +39,10 @@ const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.
 
     // The guest makes an ID: the story moves with it to the server.
     await first.evaluate(([n,p])=>Wallet.register(n,p),[name,secret]);
-    await first.waitForFunction(n=>ps2Account()===n,name);
+    // The wallet name changes before syncPS2Account finishes reading the
+    // server. Don't write a chapter into the temporary, empty profile.
+    await first.waitForFunction(n=>ps2Account()===n&&ps2Synced===n,name);
+    assert.equal((await profile(first)).starter,guest.starter,'the starter survived registration before the first save');
     await first.evaluate(()=>savePS2Profile({...ps2Profile,cleared:[1],cards:{...ps2Profile.cards,dragon:1},updatedAt:Date.now()}));
     await until(first,async()=>{const r=await Wallet.loadRecord('cept-ps2');return r?.cleared?.includes(1)&&r.cards.dragon===1;});
     const mine=await profile(first);

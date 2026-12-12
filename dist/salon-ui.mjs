@@ -1,9 +1,9 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=art-3";
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=studio-1";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=art-3";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=studio-1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
-import { lessons, seatsFor } from "./salon-lesson.mjs";
+import { lessons, seatsFor } from "./salon-lesson.mjs?v=studio-1";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs";
