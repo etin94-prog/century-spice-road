@@ -743,7 +743,7 @@ register(
           el.setAttribute('aria-label', el.getAttribute('aria-label') + ' · ' + { genbutsu: '현물', suji: '스지', danger: '위험' }[mark]);
         }
         if (keeps.has(code) && option) el.classList.add('keeps-tenpai');
-        // Tiles narrower than a fingertip (a phone held upright): the first tap lifts the tile,
+        // Keep confirmation on portrait phones even when the hand wraps into two rows.
         // a second tap on it discards; a tap on another tile lifts that one instead.
         const key = code + (drawn ? '_' : '');
         if (option) {
@@ -751,7 +751,7 @@ register(
           el.addEventListener(
             'click',
             (e) => {
-              if (lifted === key || el.getBoundingClientRect().width >= 36) return (lifted = null);
+              if (lifted === key || (window.innerWidth >= 500 && el.getBoundingClientRect().width >= 36)) return (lifted = null);
               e.stopImmediatePropagation();
               lifted = key;
               for (const t of hand.querySelectorAll('.lifted')) t.classList.remove('lifted');
