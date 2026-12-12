@@ -1,4 +1,4 @@
-import { salonArt } from "./salon-component-art.mjs?v=studio-1";
+import { salonArt } from "./salon-component-art.mjs?v=touch-2";
 
 // Printed objects are described by the game view. This module only renders them.
 const clover = "☘";

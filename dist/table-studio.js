@@ -2,7 +2,7 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Keep the optional recordings off the initial download path.
   window.tableClip = key => {
-    if (!['ww-15','second-29','salon-azul'].includes(key)) return null;
+    if (!/^(salon-[a-z0-9-]+|ww-\d+|second-\d+|blackjack|poker)$/.test(key)) return null;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'film-clip';
@@ -21,26 +21,6 @@
     };
     return button;
   };
-  // Independent of each engine's pointer capture, drag thresholds and sound settings.
-  let press;
-  function release() {
-    if (!press) return;
-    press.node.removeAttribute('data-pushed');
-    press = null;
-  }
-  const observe = (name, fn) => window.addEventListener(name, fn, {capture:true, passive:true});
-  observe('pointerdown', e => {
-    release();
-    if (!e.isPrimary || e.button !== 0) return;
-    const node = e.target.closest?.(':is(#board,#actions,#surface,#moves) :is(button,.card,.tile,.piece,.cell,[role=button])');
-    if (!node || node.closest(':disabled,[aria-disabled=true],[inert]')) return;
-    node.dataset.pushed = '';
-    press = {node, x:e.clientX, y:e.clientY};
-  });
-  observe('pointermove', e => {
-    if (press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>9) release();
-  });
-  for (const name of ['scroll','blur','pointerup','pointercancel','visibilitychange']) observe(name,release);
 
   window.showTableScene = (key, begin) => {
     const {start, steps} = window.tableScenes[key];
@@ -90,6 +70,7 @@
       cell.onclick = () => {
         if (!practice || index >= steps.length || steps[index].result) return;
         if (i !== steps[index].tap) {
+          window.tableStepSound?.(false);
           caption.textContent = '금색 테두리를 짚어 보세요. ' + steps[index].caption;
           return;
         }
@@ -147,9 +128,11 @@
         (practice?'잘했어요! 이제 실제 판에서 해 보세요.':'따라 하기를 누르면 직접 짚어 볼 수 있어요.');
       play.textContent = !step || practice ? '다시 보기' : paused ? '계속 보기' : '일시정지';
       tryIt.textContent = practice ? '처음부터' : '따라 하기';
-      if (step && (!practice || step.result) && !paused) timer = setTimeout(advance,step.result?950:2300);
+      if (step && (!practice || step.result) && !paused)
+        timer = setTimeout(advance,step.result?950:Math.min(2300,7000/steps.length));
     }
     function advance() {
+      if (practice) window.tableStepSound?.(true,steps[index].change.includes('>'));
       update(steps[index++].change);
       cue();
     }

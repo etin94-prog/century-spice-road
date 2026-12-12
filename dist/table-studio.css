@@ -1,4 +1,119 @@
 /* Material layers stay inside the game's original hit boxes. */
+body[data-game="azul"] #board .piece.salon-painted[data-object="ceramic"][data-glaze] {
+  color:transparent; text-shadow:none;
+  filter:drop-shadow(0 1px 0 #b78a54) drop-shadow(1px 2px 2px #1c0b0596);
+}
+.surface-reflection {
+  position:fixed; z-index:46; pointer-events:none;
+  width:38px; height:38px; margin:-19px; border-radius:50%;
+  background:radial-gradient(ellipse at 40% 28%,#fff9db94,transparent 64%);
+  box-shadow:inset 0 1px 1px #fff4c6cc,0 1px 1px #4027104f;
+}
+:root {
+  --slate-face:url(art/tactile-slate.webp);
+  --shell-face:url(art/tactile-shell.webp);
+  --teal-face:url(art/tactile-teal.webp);
+  --cherry-face:url(art/tactile-cherry.webp);
+}
+body[data-game="go"] #board .grid .t3::after,
+body[data-game="10"] #surface .cell.tone1::before,
+body[data-game="15"] #surface .reversi .cell.tone1:not(.flipped)::before {
+  background:var(--slate-face) center/100% 100% no-repeat;
+}
+body[data-game="go"] #board .grid .t4::after,
+body[data-game="10"] #surface .cell.tone2::before,
+body[data-game="15"] #surface .reversi .cell.tone2:not(.flipped)::before {
+  background:var(--shell-face) center/100% 100% no-repeat;
+}
+#surface.board .cell .sculpt.lacquer-0:not(.square),
+#surface.board .cell .sculpt.lacquer-1:not(.square) {
+  background:var(--teal-face) center/80% 80% no-repeat;
+  box-shadow:none;
+}
+#surface.board .cell .sculpt.lacquer-1:not(.square) { background-image:var(--cherry-face) }
+body[data-game="4"] #surface .drop .cell.tone1::before {
+  background:var(--cherry-face) center/contain no-repeat;
+}
+body[data-game="4"] #surface .drop .cell.tone2::before {
+  background:url(art/tactile-honey.webp) center/contain no-repeat;
+}
+/* Preserve printed numbers, corner suits and legal-move outlines above the stock. */
+html[data-material] :is(#board,#surface,#myCards,#hands,#moves) :is(.playing,.card,.hand-card,[data-object="printed-card"]):not(.back,.selected,.lifted,.picked,.unplayable):not(:disabled) {
+  filter:drop-shadow(0 1px 0 #d2b888) drop-shadow(0 2px 0 #73552f) drop-shadow(1px 3px 2px #120f0b66);
+}
+html[data-material] #board [data-part="glaze"] .model.salon-painted,
+html[data-material] #board [data-part="die"] .model.salon-painted {
+  filter:drop-shadow(0 1px 0 #704931) drop-shadow(1px 3px 2px #16080585);
+}
+html[data-material] #surface .board-grid .cell.occupied::before,
+html[data-material] #surface .cell .sculpt:not(.tint-2,.tint-3,.fallen,.face-left) {
+  filter:drop-shadow(0 1px 0 #180c0780) drop-shadow(1px 3px 2px #24120380);
+}
+html[data-material] .film-board :is([data-ink="K"],[data-ink="W"],[data-ink="R"]) {
+  background:var(--slate-face) center/contain no-repeat;
+  box-shadow:none;filter:drop-shadow(1px 3px 2px #0008);
+}
+html[data-material] .film-board [data-ink="W"] { background-image:var(--shell-face) }
+html[data-material] .film-board [data-ink="R"] { background-image:var(--cherry-face) }
+#surface.instrument .sequence .bulb {
+  width:clamp(38px,11vmin,54px);height:clamp(38px,11vmin,54px);
+  display:grid;place-items:center;flex:none;font-size:clamp(21px,6vmin,32px);
+  color:white;text-shadow:0 1px 3px #1f1407,0 0 3px #241b0b;
+}
+#surface.instrument .sequence .bulb::after { z-index:-1 }
+#surface.board:is(.g45,.g49,.g50) .cell {
+  font-size:clamp(17px,5.5vmin,26px);
+  text-shadow:0 1px #fff7cb; font-variant-numeric:tabular-nums;
+}
+#surface.board.g49 .cell { font-size:clamp(22px,8vmin,38px) }
+@media (orientation:portrait) and (max-width:540px) {
+  html:not(.card-landscape) .tray:not(.enlarged) > #surface.board:is(.g19,.g20,.g28) .cell {
+    aspect-ratio:auto; height:clamp(56px,16vw,76px); width:100%;
+  }
+  html:not(.card-landscape) .tray:not(.enlarged) > #surface.board:is(.g19,.g20) .sculpt {
+    height:100%; width:100%; background-size:140% auto !important;
+    filter:drop-shadow(1px 3px 2px #45290b66);
+  }
+  html:not(.card-landscape) .tray:not(.enlarged) > #surface.board:is(.g21,.g22,.g23,.g24,.g25,.g26,.g27,.g31,.g32,.g33,.g34) {
+    transform:perspective(1200px) rotateX(14deg) scale(.947);
+  }
+}
+/* Show only choices exposed by the current engine. The controls stay live. */
+body:has(.lesson-card[data-practice]) #surface :is(.movable,.legal,.playable):not(:disabled,.unplayable,.selected,.picked),
+body:has(.lesson-card[data-practice]) #moves button:not(:disabled,[aria-disabled=true]) {
+  outline:2px solid #ffdf8c; outline-offset:-2px;
+}
+body:has(.lesson-card[data-practice]) #surface .hand .movable {
+  filter:drop-shadow(0 -3px 4px #f7c87eaa);
+}
+/* The task names coordinates, so keep them legible even after the well art loads. */
+body[data-original-format="tiles"] #board .piece[data-part="well"] .model.salon-painted {
+  color:#f7ecd0; text-shadow:0 1px 3px #021c16; font:700 13px/1 system-ui;
+  display:grid; place-items:center; filter:none;
+}
+body[data-original-format="tiles"] #board .piece[data-part="well"].lesson-goal {
+  background:#82572b; outline:3px solid #ffda74 !important; outline-offset:-2px;
+}
+body[data-original-format="tiles"] #board [data-key="offers"] .row {
+  display:flex; flex-wrap:wrap; gap:5px;
+}
+body[data-game="quarto"] #actions .move:has(.pawnModel.salon-painted) {
+  min-height:80px;
+  background:linear-gradient(135deg,#533c29b3,#25190cd9),var(--studio-wood) center/cover;
+  color:#fff6dd; border:1px solid #ccac72;
+}
+body[data-game="quarto"] #actions .move .pawnModel.salon-painted {
+  width:52px; height:50px !important; filter:drop-shadow(1px 3px 2px #0e0704a6);
+}
+body[data-game="six"] #board .salon-painted .card-rank {
+  color:#261606; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums;
+}
+body:has(.felt) .felt {
+  background-image:radial-gradient(ellipse at top,#16544242,#061c18ac),var(--studio-felt);
+  background-size:cover,360px;
+}
+.felt :is(.card,.chip):not(.selected,.lifted) { filter:drop-shadow(1px 3px 2px #0b090769) }
+:is(.felt,#controls) [data-pushed] { outline:2px solid #ffe19e; outline-offset:-2px }
 :root {
   --studio-wood:url(art/coach-walnut.webp);
   --studio-felt:url(art/coach-baize.webp);
@@ -39,10 +154,7 @@ html[data-table="world"].ww-component-card-back body { --ww-component-card-back:
   outline-offset:-2px;
 }
 @media (prefers-reduced-motion:no-preference) {
-  :is(#board,#actions,#surface,#moves) [data-pushed]:not(.cell) {
-    scale:.967;
-    transition:scale 75ms ease-out;
-  }
+  [data-pushed] :is(.model,.sculpt,.worker,.pawnModel) { will-change:translate }
   .demo-touch,.film-board button.cue::after { animation:tap-glint .82s ease-in-out infinite alternate }
   .film-board span { animation:seat-piece .3s ease-out }
 }

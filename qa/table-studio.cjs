@@ -5,7 +5,7 @@ const root = path.resolve(__dirname,'../dist');
 global.window={};
 require('../dist/lesson-texts.js');
 require('../dist/table-scenes.js');
-const scenes = Object.keys(window.lessonTexts).filter(k=>/^(ww|second)-/.test(k));
+const scenes = Object.keys(window.lessonTexts).filter(k=>/^(ww-|second-|blackjack$|poker$)/.test(k));
 assert.deepEqual(Object.keys(window.tableScenes).sort(),scenes.sort());
 (async()=>{
   const {games} = await import('../dist/salon-core.mjs');

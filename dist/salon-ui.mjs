@@ -1,7 +1,7 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=studio-1";
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=touch-2";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=studio-1";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=touch-2";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=studio-1";
 import { pointName } from "./salon-go.mjs";
@@ -282,7 +282,7 @@ function decorate(node, label) {
   const line = id === "azul" && /^(\d)단 (\S+) (\d)\/\d$/.exec(label);
   if (line) {
     const [, size, mark, held] = line,
-      tone = /t(\d)/.exec(node.className)?.[1] ?? "7",
+      tone = /\bt(\d)\b/.exec(node.className)?.[1] ?? "7",
       slots = element("span", "lineSlots");
     slots.setAttribute("aria-hidden", "true");
     for (let k = Number(size); k >= 1; k--) {
@@ -888,6 +888,7 @@ function previewMove() {
     motion.snapshot(target, move);
     target?.classList.remove("demo-touch");
     move.run();
+    playFeedback(cardAudio, id, move, false);
     s.done = false;
     s.p = 0;
     lesson.hint = false;

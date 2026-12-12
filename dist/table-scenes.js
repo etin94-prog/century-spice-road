@@ -2,6 +2,17 @@
 // board update. A bare position clears it, "a>b" carries a physical piece.
 window.tableScenes = (() => {
   const scenes = {};
+  // Original shelf positions 22 and 23 now open the standalone card tables.
+  scenes.blackjack = { start:'6:10 7:5 11:히트 13:스탠드', steps:[
+    {tap:11, caption:'합이 15예요. 히트로 한 장을 받아 볼게요.', change:'8:4'},
+    {tap:13, caption:'이제 19예요. 스탠드로 멈춰요.', change:'2:19'},
+    {tap:2, caption:'21을 넘지 않았으니 딜러의 결과를 기다려요.', change:'13:완료', result:true}
+  ]};
+  scenes.poker = { start:'2:10 6:A♠ 8:A♥ 11:폴드 13:콜', steps:[
+    {tap:13, caption:'상대가 10을 걸었어요. 콜로 같은 금액을 내요.', change:'12:10'},
+    {tap:12, caption:'베팅이 끝나면 공용 카드 세 장이 열려요.', change:'2 12 1:A♦ 2:4♠ 3:8♥', result:true},
+    {tap:1, caption:'내 A 두 장과 공용 A 한 장을 합쳐 트리플이에요.', change:'12:AAA', result:true}
+  ]};
   function add(prefix, rows) {
     for (const row of rows.trim().split('\n')) {
       const [ids, start, ...steps] = row.split('|');

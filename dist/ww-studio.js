@@ -155,6 +155,26 @@ export function sphere(g, x, y, r, turn = 0) {
       q.lineWidth = Math.max(1, px / 48);
       oval(q, R, R, R - q.lineWidth / 2, R - q.lineWidth / 2);
       q.stroke();
+      // Bake seams and the reflected strip light once per resolution.
+      const game = Number(g.canvas?.dataset?.game || globalThis.document?.body?.dataset?.game);
+      q.save();
+      q.translate(R,R);
+      q.scale(R,R);
+      if (game === 36) {
+        q.strokeStyle='#fffde8';
+        q.lineWidth=.135;
+        for(let i=0;i<2;i++){
+          q.beginPath();q.arc(0,-1.06,.71,.36,Math.PI-.36);q.stroke();
+          q.rotate(Math.PI);
+        }
+      } else if (game === 41) {
+        q.strokeStyle='#fceabd9c';q.lineWidth=.065;
+        for(const a of [.64,.79]){q.beginPath();q.arc(0,0,a,0,2*Math.PI);q.stroke()}
+      } else if (game === 32 || game === 33) {
+        q.strokeStyle='#ffffffad';q.lineWidth=.105;q.lineCap='round';
+        q.beginPath();q.arc(0,0,.76,4.54,5.4);q.stroke();
+      }
+      q.restore();
       return c;
     });
   if (!c) return false;

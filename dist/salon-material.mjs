@@ -1,6 +1,6 @@
 import { newTables } from "./salon-new-data.mjs";
-import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=studio-1";
-import { furnish } from "./salon-components.mjs?v=studio-1";
+import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=touch-2";
+import { furnish } from "./salon-components.mjs?v=touch-2";
 
 const rooms = {
   azul: ["#256b7f", "ceramic"], lost: ["#775535", "cards"],

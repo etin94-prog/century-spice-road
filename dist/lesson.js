@@ -98,6 +98,7 @@
     else key('다음', () => show(k + 1), 'lesson-next');
     head.onclick = () => card.classList.toggle('folded');
     card.classList.remove('folded');
+    card.toggleAttribute('data-practice',Boolean(film && live));
     card.replaceChildren(head, say, keys);
     placed = -1;
     before = live ? read() : null;
@@ -116,6 +117,7 @@
     if (before == null || !pressed || read() === before) return;
     pressed = false;
     before = null;
+    card.removeAttribute('data-practice');
     card.classList.remove('folded');
     const say = card.querySelector('.lesson-say'),
       keys = card.querySelector('.lesson-keys'),
