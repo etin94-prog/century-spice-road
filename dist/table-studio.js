@@ -1,0 +1,177 @@
+(() => {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Keep the optional recordings off the initial download path.
+  window.tableClip = key => {
+    if (!['ww-15','second-29','salon-azul'].includes(key)) return null;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'film-clip';
+    button.textContent = '첫 수 영상 보기 · 8초';
+    button.onclick = () => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'clip-player';
+      dialog.innerHTML = '<video controls playsinline muted aria-label="첫 수 자막 영상"></video><button type="button">닫기</button>';
+      document.body.append(dialog);
+      const video = dialog.querySelector('video');
+      video.src = 'art/tutorial-'+key+'.mp4';
+      dialog.querySelector('button').onclick = () => dialog.close();
+      dialog.onclose = () => { video.pause(); dialog.remove(); };
+      dialog.showModal();
+      video.play().catch(()=>{});
+    };
+    return button;
+  };
+  // Independent of each engine's pointer capture, drag thresholds and sound settings.
+  let press;
+  function release() {
+    if (!press) return;
+    press.node.removeAttribute('data-pushed');
+    press = null;
+  }
+  const observe = (name, fn) => window.addEventListener(name, fn, {capture:true, passive:true});
+  observe('pointerdown', e => {
+    release();
+    if (!e.isPrimary || e.button !== 0) return;
+    const node = e.target.closest?.(':is(#board,#actions,#surface,#moves) :is(button,.card,.tile,.piece,.cell,[role=button])');
+    if (!node || node.closest(':disabled,[aria-disabled=true],[inert]')) return;
+    node.dataset.pushed = '';
+    press = {node, x:e.clientX, y:e.clientY};
+  });
+  observe('pointermove', e => {
+    if (press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>9) release();
+  });
+  for (const name of ['scroll','blur','pointerup','pointercancel','visibilitychange']) observe(name,release);
+
+  window.showTableScene = (key, begin) => {
+    const {start, steps} = window.tableScenes[key];
+    const [goal, act] = window.lessonTexts[key];
+    const panel = document.createElement('dialog');
+    panel.className = 'table-film';
+    panel.setAttribute('aria-label','동작 시범');
+    panel.innerHTML = `<header><strong></strong><button aria-label="시범 닫기">닫기</button></header>
+      <p></p><div class="film-board"></div><output aria-live="polite"></output>
+      <div class="film-controls"><button>일시정지</button><button>따라 하기</button><button>실전으로</button></div>`;
+    const board = panel.querySelector('.film-board'), caption = panel.querySelector('output');
+    const [close, play, tryIt, live] = panel.querySelectorAll('button');
+    const title = panel.querySelector('strong'), summary = panel.querySelector('p');
+    const draggable = /^(ww-(33|35|36|37|38|41|44|45|48)|second-35)$/.test(key);
+    let drag;
+    function clearDrag() {
+      if (drag) drag.piece.style.translate = '';
+      drag = null;
+    }
+    const cells = Array.from({length:15}, (_,i) => {
+      const cell = document.createElement('button');
+      cell.onpointerdown = e => {
+        if (!cell.classList.contains('slide') || !practice || !e.isPrimary) return;
+        const to = cells[Number(cell.dataset.to)].getBoundingClientRect();
+        const from = cell.getBoundingClientRect();
+        drag = {id:e.pointerId, piece:cell.firstChild, x:e.clientX, y:e.clientY,
+          dx:to.x-from.x, dy:to.y-from.y};
+        cell.setPointerCapture(e.pointerId);
+      };
+      cell.onpointermove = e => {
+        if (drag?.id!==e.pointerId) return;
+        const {dx,dy,x,y,piece} = drag;
+        const t = Math.max(0,Math.min(1,((e.clientX-x)*dx+(e.clientY-y)*dy)/(dx*dx+dy*dy)));
+        if (!reduced.matches) piece.style.translate = dx*t+'px '+dy*t+'px';
+      };
+      cell.onpointercancel = cell.onlostpointercapture = clearDrag;
+      cell.onpointerup = e => {
+        if (drag?.id!==e.pointerId) return;
+        const {dx,dy,x,y} = drag;
+        clearDrag();
+        if (Math.hypot(e.clientX-x,e.clientY-y)<8) return;
+        // The subsequent compatibility click must not also perform the next beat.
+        cell.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true,signal:AbortSignal.timeout(400)});
+        if (((e.clientX-x)*dx+(e.clientY-y)*dy) > .4*(dx*dx+dy*dy)) advance();
+        else caption.textContent = '금색 칸에서 점선 칸 쪽으로 밀어 보세요.';
+      };
+      cell.onclick = () => {
+        if (!practice || index >= steps.length || steps[index].result) return;
+        if (i !== steps[index].tap) {
+          caption.textContent = '금색 테두리를 짚어 보세요. ' + steps[index].caption;
+          return;
+        }
+        advance();
+      };
+      board.append(cell);
+      return cell;
+    });
+    const colors = {R:'빨강',B:'파랑',K:'검정',W:'흰색',Y:'노랑',G:'초록','?':'뒷면'};
+    function update(change) {
+      for (const item of change.split(' ')) {
+        if (item.includes('>')) {
+          const [a,b] = item.split('>').map(Number), piece = cells[a].firstChild;
+          const from = cells[a].getBoundingClientRect(), to = cells[b].getBoundingClientRect();
+          cells[b].replaceChildren(piece);
+          if (!reduced.matches) piece.animate([
+            {transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scale(1.1)'},
+            {transform:'none'}], {duration:480,easing:'ease-out'});
+        } else {
+          const [pos,value] = item.split(':');
+          const cell = cells[pos];
+          cell.replaceChildren();
+          if (!value) continue;
+          const piece = document.createElement('span');
+          piece.dataset.ink = value;
+          piece.textContent = colors[value] ? '' : value;
+          const die = '⚀⚁⚂⚃⚄⚅'.indexOf(value);
+          if (die >= 0) {
+            piece.style.background = 'center/contain no-repeat url(art/coach-die-'+(die+1)+'.webp)';
+            piece.style.color = 'transparent';
+          }
+          cell.append(piece);
+        }
+      }
+    }
+    let index, timer, practice, paused;
+    function cue() {
+      clearTimeout(timer);
+      clearDrag();
+      const step = steps[index];
+      const slide = draggable && step && !step.result && step.change.split(' ').find(item=>item.startsWith(step.tap+'>'));
+      const destination = slide ? Number(slide.split('>')[1]) : -1;
+      title.textContent = step ? (step.result?'결과':practice?'따라 하기':'동작 시범')+'  '+(index+1)+' / '+steps.length : '시범 끝 · 실전 준비';
+      summary.textContent = step ? goal : act;
+      cells.forEach((cell,i) => {
+        const ink = cell.firstChild?.dataset.ink;
+        cell.disabled = !practice || !step || !!step.result;
+        cell.classList.toggle('cue',step?.tap===i && !step.result);
+        cell.classList.toggle('slide',destination>=0 && step.tap===i);
+        cell.classList.toggle('landing',i===destination);
+        cell.dataset.to = destination;
+        cell.setAttribute('aria-label', (Math.floor(i/5)+1)+'행 '+(i%5+1)+'열 '+(colors[ink]||ink||'빈칸')+(step?.tap===i?' · 여기':''));
+      });
+      caption.textContent = step ? step.caption + (practice && slide?' · 점선 쪽으로 밀기':'') :
+        (practice?'잘했어요! 이제 실제 판에서 해 보세요.':'따라 하기를 누르면 직접 짚어 볼 수 있어요.');
+      play.textContent = !step || practice ? '다시 보기' : paused ? '계속 보기' : '일시정지';
+      tryIt.textContent = practice ? '처음부터' : '따라 하기';
+      if (step && (!practice || step.result) && !paused) timer = setTimeout(advance,step.result?950:2300);
+    }
+    function advance() {
+      update(steps[index++].change);
+      cue();
+    }
+    function reset(manual) {
+      practice = manual;
+      paused = false;
+      index = 0;
+      cells.forEach(c => c.replaceChildren());
+      update(start);
+      cue();
+    }
+    play.onclick = () => {
+      if (practice || index===steps.length) return reset(false);
+      paused = !paused;
+      cue();
+    };
+    tryIt.onclick = () => reset(true);
+    close.onclick = () => panel.close();
+    live.onclick = () => { panel.close(); begin(); };
+    panel.onclose = () => { clearTimeout(timer); panel.remove(); };
+    document.body.append(panel);
+    reset(false);
+    panel.showModal();
+  };
+})();

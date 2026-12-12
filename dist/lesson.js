@@ -21,6 +21,7 @@
   const frame = frames[page];
   if (!frame || !window.lessonTexts?.[frame.key]) return;
   const done = 'lesson-done-' + frame.key;
+  const film = window.tableScenes?.[frame.key] && window.showTableScene;
   let steps, at, card, timer, before, placed;
   const read = () =>
     [...document.querySelectorAll(frame.watch)].map((n) => (frame.key === 'ww-48' ? n.innerHTML : n.textContent) + n.childElementCount).join('|');
@@ -91,6 +92,7 @@
     };
     key('접기', () => card.classList.add('folded'));
     key('그만하기', stop);
+    if (film && k < 2) key('시범', () => film(frame.key, () => show(1)));
     if (live) key('건너뛰기', () => show(k + 1));
     else if (k === steps.length - 1) key('배우기 마침', stop, 'lesson-next');
     else key('다음', () => show(k + 1), 'lesson-next');
@@ -118,7 +120,7 @@
     const say = card.querySelector('.lesson-say'),
       keys = card.querySelector('.lesson-keys'),
       k = at;
-    say.textContent = '좋아요, 그렇게 조작합니다.';
+    say.textContent = film ? '좋아요, 판이 바뀌었어요. 다음을 눌러 요령을 확인하세요.' : '좋아요, 그렇게 조작합니다.';
     keys.lastChild.textContent = '다음';
     keys.lastChild.className = 'lesson-next';
     keys.lastChild.onclick = () => show(k + 1);
@@ -165,9 +167,9 @@
     return;
   }
   // Rule dialogs are rebuilt by some pages, so the entry is put in each time one opens.
-  let button;
+  let button, watch, clip;
   const tidy = (e) => {
-    if (!e.target.open) button.remove();
+    if (!e.target.open) { button.remove(); watch?.remove(); clip?.remove(); }
   };
   const opener = q(frame.opener);
   opener.addEventListener('click', () => {
@@ -177,6 +179,15 @@
       if (!d?.open) return;
       button ??= entry();
       (d.querySelector('.heading, .modalhead') ?? d.querySelector('h2')).after(button);
+      if (film) {
+        watch ??= entry();
+        watch.textContent = '▶ 동작 시범 · 따라 하기';
+        watch.onclick = () => film(frame.key, () => { begin(); show(1); });
+        watch.className = 'film-open';
+        button.before(watch);
+        clip ??= window.tableClip(frame.key);
+        if (clip) button.after(clip);
+      }
       // A close event from just before this opening must not take the button away.
       d.addEventListener('close', tidy);
     }, 0);

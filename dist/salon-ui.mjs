@@ -831,6 +831,7 @@ function startLesson() {
   lessonMove(0);
 }
 function endLesson() {
+  clearTimeout(lesson.demoTimer);
   s = lesson.kept;
   lesson = null;
   $("lesson").hidden = true;
@@ -844,7 +845,7 @@ function endLesson() {
   render();
 }
 function lessonPlay(m, source) {
-  if (lesson.right) return;
+  if (lesson.right || lesson.preview) return;
   if (!lesson.step.want.test(m.group + "|" + m.label)) {
     lesson.note = lesson.step.no;
     cardAudio.cue("tick");
@@ -868,6 +869,46 @@ function showGoal() {
   for (const b of document.querySelectorAll("[data-goal]")) b.classList.add("lesson-goal");
   document.querySelector("#actions [data-goal]")?.scrollIntoView({ block: "nearest" });
 }
+// Keep the exercise state intact, including random hands and dice. Run the
+// demonstration on a copy, then give the same position back to the player.
+function previewMove() {
+  lesson.preview = s;
+  s = structuredClone(s);
+  const move = engines[id](s).moves.find(m => lesson.step.want.test(m.group + "|" + m.label));
+  if (!move) return retryMove();
+  selectedGroup = move.group;
+  lesson.hint = true;
+  lesson.note = "";
+  render();
+  const target = document.querySelector(".play-area [data-goal]");
+  target?.classList.add("demo-touch");
+  target?.scrollIntoView({block:"center",inline:"nearest"});
+  lessonStrip();
+  lesson.demoTimer = setTimeout(() => {
+    motion.snapshot(target, move);
+    target?.classList.remove("demo-touch");
+    move.run();
+    s.done = false;
+    s.p = 0;
+    lesson.hint = false;
+    lesson.note = lesson.step.yes;
+    selectedGroup = null;
+    render();
+    lessonStrip();
+    $("lesson").scrollIntoView({block:"nearest"});
+  }, 1600);
+}
+function retryMove() {
+  clearTimeout(lesson.demoTimer);
+  s = lesson.preview;
+  lesson.preview = null;
+  lesson.note = "";
+  lesson.hint = true;
+  selectedGroup = engines[id](s).moves.find(m => lesson.step.want.test(m.group + "|" + m.label))?.group;
+  motion.clear();
+  render();
+  lessonStrip();
+}
 function lessonStrip() {
   const { at, step, right, note } = lesson,
     last = at === lessons[id].length - 1,
@@ -883,22 +924,31 @@ function lessonStrip() {
     return b;
   };
   key("그만하기", endLesson);
-  if (right)
+  if (lesson.preview) {
+    head.textContent = "동작 시범 · " + (at + 1) + " / " + lessons[id].length;
+    say.textContent = note || step.say;
+    key("직접 해보기", retryMove, "lesson-next");
+  } else if (right)
     key(last ? "배우기 마침" : "다음", last ? endLesson : () => lessonMove(at + 1), "lesson-next");
-  else
+  else {
+    key("▶ 시범", previewMove, "lesson-next");
     key("어디인가요?", () => {
       // The asked-for move may sit on another tab of actions.
       selectedGroup = engines[id](s).moves.find((m) => step.want.test(m.group + "|" + m.label))?.group;
       lesson.hint = true;
       render();
     });
+  }
   const strip = $("lesson");
-  strip.dataset.state = right ? "right" : note ? "wrong" : "ask";
-  strip.replaceChildren(head, say, ...(note && !right ? [element("p", "lesson-no", note)] : []), keys);
+  strip.dataset.state = lesson.preview ? "demo" : right ? "right" : note ? "wrong" : "ask";
+  strip.dataset.previewResult = String(Boolean(lesson.preview && note));
+  strip.replaceChildren(head, say, ...(note && !right && !lesson.preview ? [element("p", "lesson-no", note)] : []), keys);
   if (right) strip.scrollIntoView({ block: "nearest" });
 }
 $("learn").hidden = Boolean(inviteId) || !lessons[id];
 $("learn").onclick = startLesson;
+const clip = window.tableClip?.("salon-" + id);
+if (clip && !$("learn").hidden) $("learn").after(clip);
 if (!inviteId) {
   try {
     if (!localStorage.getItem("lesson-done-salon-" + id)) $("help").classList.add("lesson-new");

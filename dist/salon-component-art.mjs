@@ -9,7 +9,9 @@ export function salonArt(node, path, variable = '--salon-art', ready = 'salon-pa
   let img = files.get(path);
   if (!img) {
     img = new Image();
-    img.src = 'art/components/salon/' + path + '.webp?v=3';
+    img.src = /^shared\/die-ivory-[1-6]$/.test(path)
+      ? 'art/coach-die-' + path.at(-1) + '.webp'
+      : 'art/components/salon/' + path + '.webp?v=3';
     files.set(path, img);
   }
   const apply = () => {

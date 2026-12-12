@@ -6,7 +6,9 @@
   function image(name) {
     if (!images.has(name)) {
       const img = new Image();
-      img.src = 'art/components/worldwide/' + name + '.webp';
+      img.src = /^shared\/die-[1-6]$/.test(name)
+        ? 'art/coach-die-' + name.at(-1) + '.webp'
+        : 'art/components/worldwide/' + name + '.webp';
       images.set(name, img);
     }
     const img = images.get(name);

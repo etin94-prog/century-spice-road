@@ -717,4 +717,29 @@ const practice = {
     { put(s) { s.bids.fill(null); }, say:"다음 예제에서는 5를 제출하세요.", want:/\|5 제출$/, yes:"마지막 숫자가 들어오면 한꺼번에 공개하여 보상의 주인을 정합니다.", no:"5 제출을 고르세요." },
   ],
 };
-for (const [id,,,,,,format] of newTables) lessons[id] = practice[format];
+// Use a fixed offer so the scoring pattern can be reproduced on retry.
+const tileGoals = {
+  groups: [0, "A2", "같은 토양을 위아래로 이으면 2점이에요."],
+  rainbow: [1, "A2", "서로 다른 두 색이 한 열에 있어 2점이에요. 같은 색이 겹치면 이 열은 0점이에요."],
+  mirror: [0, "D1", "A1과 D1은 거울처럼 마주 보는 한 쌍이에요. 유약이 같아 4점이에요."],
+  steps: [1, "A2", "바로 옆 산호와 높이가 하나 차이 나서 2점이에요."],
+};
+for (const [id,, ,goal,,,format,objective] of newTables) {
+  const list = practice[format].map(step => ({...step}));
+  if (format === "tiles") {
+    const [color, cell, yes] = tileGoals[objective];
+    list[0] = {
+      put(s) { s.offer = [0, color, 3]; },
+      say: "첫 번째 공용 타일을 고르고 내 판 왼쪽 위 A1에 놓으세요.",
+      want: /^1번째 .*\|A1$/, yes: "이 타일을 기준으로 점수를 만들어 볼게요.",
+      no: "첫 번째 타일을 고른 뒤 A1을 누르세요.",
+    };
+    list[1] = {
+      say: "남은 타일 중 첫 번째를 " + cell + "에 놓으세요.",
+      want: new RegExp("^1번째 .*\\|" + cell + "$"), yes,
+      no: "지금 맨 앞에 있는 타일과 " + cell + " 칸을 찾아보세요.",
+    };
+  }
+  list[0].say = goal + " " + list[0].say;
+  lessons[id] = list;
+}
