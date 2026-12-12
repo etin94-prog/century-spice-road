@@ -6,10 +6,20 @@ import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=repla
 import {rounds} from './second-cards.js?v=ladder-1';
 import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=ladder-1';
 import {decorate} from './second-materials.js?v=ladder-1';
-import {touch,commitBuzz} from './second-touch.js?v=art-1';
+import {touch,commitBuzz} from './second-touch.js?v=wall-2';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=ladder-1';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
+if(id===1 || id===2){
+ const compact=matchMedia('(orientation:landscape) and (max-height:580px)');
+ const portrait=matchMedia('(orientation:portrait)');
+ const fit=()=>$('main').classList.toggle('wall-wide',compact.matches ||
+  (portrait.matches && document.documentElement.classList.contains('card-landscape')));
+ fit();
+ compact.addEventListener('change',fit);
+ portrait.addEventListener('change',fit);
+ new MutationObserver(fit).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+}
 const requestedDay=new URLSearchParams(location.search).get('day');
 const day=dailyGames.has(id)&&/^\d{4}-\d{2}-\d{2}$/.test(requestedDay||'')?requestedDay:null;
 const solo=id>=33;
@@ -60,13 +70,24 @@ function block(parent,name,text){const el=document.createElement(name);el.textCo
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
 function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))history.push(structuredClone(state));history=history.slice(-20);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const prior=reduced?null:rememberTable(),previousPhase=state.phase,previousRound=state.round;
+ const prior=reduced||id<=2?null:rememberTable(),previousPhase=state.phase,previousRound=state.round;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
  const bounds=i=>sites[i]?.getBoundingClientRect();
  const source=Number(m.key.split('/')[0].slice(1)),from=/^c\d+/.test(m.key)?bounds(source):null;
  const hole=id===35?state.b.indexOf(0):id===37?state.b.indexOf(''):null;
  const oldLights=id===40?state.b.slice():null;
  const cells=m.key.split('/').filter(k=>/^c\d+$/.test(k)).map(k=>Number(k.slice(1)));
+ // A two-step turn has no waypoint in the ordinary move key. Reconstruct it
+ // before applying the new wall, while the original route is still open.
+ let via=cells.length===3?cells[1]:null;
+ if(id<=2&&cells.length===2){
+   const [a,b]=cells;
+   if(Math.abs(a%7-b%7)===1&&Math.abs(Math.floor(a/7)-Math.floor(b/7))===1){
+     const clear=(u,v)=>!state.walls.includes(Math.min(u,v)+'-'+Math.max(u,v));
+     via=[a-a%7+b%7,b-b%7+a%7].find(i=>
+       !state.units.some(group=>group.includes(i))&&clear(a,i)&&clear(i,b));
+   }
+ }
  heapChoice=null;quantity=1;if(pair)pairPlay(state,m);else move(state,m);
  if(isCard(id)&&state.phase==='reveal'&&!state.end){
  state.ledger??=[];state.ledger.push({round:state.round,note:state.note});
@@ -74,12 +95,13 @@ function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))
  if(!solo&&!isCard(id)){
  const loc=i=>[19,20,28].includes(id)?(i+1)+'번':String.fromCharCode(65+i%(state.n||7))+(1+Math.floor(i/(state.n||7)));
  const label=cells.length?m.key.split('/').map(k=>/^c\d+$/.test(k)?loc(Number(k.slice(1))):k).join(' → '):m.label;
- state.lastMove={actor,cells,label};animateMove=true;
+ state.lastMove={actor,cells,label,...(id<=2&&via!=null?{via}:{})};animateMove=true;
  }
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
  prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(duo&&state.end!=='무승부'||['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{if(!isCard(id)||previousRound===state.round)cue(tableSound(state,m.key,previousPhase));commitBuzz(duo?0:actor);}paint();
  if(isCard(id)&&previousRound!==state.round)openingDeal();
- if(prior)settleTable(state,prior);
+ // Wall Go already animates the moving stone. Do not bounce the cell or its walls too.
+ if(prior&&id>2)settleTable(state,prior);
  if(!reduced&&solo){
  const parts=m.key.split('/'),target=[34,36].includes(id)?Number(parts[1]?.slice(1)):id===33?source:hole;
  const targetCell=target==null?null:document.querySelectorAll('#surface .cell')[target];
@@ -188,8 +210,15 @@ function paint(){
  animateMove=false;
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&s.lastMove?.cells.length){
  const from=s.lastMove.cells[0],to=s.lastMove.cells.at(-1),source=area.children[from],target=area.children[to],stone=target?.querySelector('.stone');
- if(stone&&from!==to){stone.animate([{transform:'translate('+(source.offsetLeft-target.offsetLeft)+'px,'+(source.offsetTop-target.offsetTop)+'px) scale(1.1)'},{transform:'translate(0,0) scale(1)'}],{duration:320,easing:'cubic-bezier(.2,.8,.3,1)'});}
- else area.querySelector('.landed')?.animate([{filter:'brightness(1.45)'},{filter:'brightness(1)'}],{duration:380});
+ if(stone&&from!==to){
+   const path=[source];
+   if(s.lastMove.via!=null)path.push(area.children[s.lastMove.via]);
+   path.push(target);
+   stone.animate(path.map(cell=>({
+     transform:'translate('+(cell.offsetLeft-target.offsetLeft)+'px,'+(cell.offsetTop-target.offsetTop)+'px)'
+   })),{duration:path.length===3?360:280,easing:'ease-in-out'});
+ }
+ else (stone||area.querySelector('.landed'))?.animate([{filter:'brightness(1.45)'},{filter:'brightness(1)'}],{duration:380});
  }
  }
  if(!s.heaps&&!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;const key=btn(id===41?m.label+' '+['●','▲','◆','✦'][Number(token)]:m.key.includes('/')?token:m.label,()=>choose(token));key.dataset.token=token;controls.append(key);}

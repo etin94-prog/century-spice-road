@@ -35,6 +35,11 @@ function popover(c,cell,tokens){
   pop.append(b);
  }
  if(!pop.childElementCount)return;
+ if(wall){
+  // Keep all directions clear of the occupied cells, including on a rotated board.
+  c.controls.prepend(pop);
+  return;
+ }
  tray.append(pop);
  const tr=tray.getBoundingClientRect(),r=cell.getBoundingClientRect();
  const w=pop.offsetWidth,h=pop.offsetHeight;

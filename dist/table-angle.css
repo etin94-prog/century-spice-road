@@ -234,7 +234,6 @@ html[data-camera] #surface .ww-optrow{flex-wrap:wrap}
 html[data-kit=salon-quixo] #board .grid .piece,
 html[data-camera] [data-original-format=tiles] #board .grid .piece{min-height:50px!important}
 html[data-kit=salon-azul] #board .row button.piece{min-height:46px!important;min-width:44px!important}
-html[data-camera] #surface:is(.g1,.g2) .cell{min-height:48px}
 
 html[data-camera] #surface .chess-side button.side-key,
 html[data-camera] #surface .sixball-tools button.sixball-tool,

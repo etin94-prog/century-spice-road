@@ -1,0 +1,86 @@
+/* Wall Go: stone, shadow and wall belong to separate parts of the same cell. */
+html[data-camera] #surface:is(.g1,.g2) .cell {
+  min-height: 0;
+  aspect-ratio: 1;
+}
+html[data-camera] #surface:is(.g1,.g2) .cell > .stone.sculpt {
+  --light: #61dfd0;
+  --middle: #088f90;
+  --base: #063e4b;
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+  margin: 0;
+  translate: none;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 25% 14% at 33% 19%, #ffffffc9, transparent),
+              radial-gradient(circle at 37% 28%, var(--light), var(--middle) 43%, var(--base) 82%) !important;
+  box-shadow: inset 0 1px 1px #ffffffe0, inset 0 -1px 1px #0003, 0 2px 2px #24140b70;
+  filter: none;
+  animation: none;
+  pointer-events: none;
+}
+html[data-camera] #surface:is(.g1,.g2) .cell.side1 > .stone {
+  --light: #ffac82; --middle: #de4947; --base: #821629;
+}
+html[data-camera] #surface:is(.g1,.g2) .cell.side2 > .stone {
+  --light: #fff29e; --middle: #eab332; --base: #8b4b08;
+}
+html[data-camera] #surface:is(.g1,.g2) .cell.side3 > .stone {
+  --light: #e0bfff; --middle: #a269d6; --base: #512274;
+}
+html[data-camera] #surface.g2 .cell > .stone.sculpt.square { border-radius: 21%; }
+#moves.bar .wall-directions {
+  position: static;
+  grid-column: 1 / -1;
+  justify-content: center;
+  padding: 2px;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+main.wall-wide aside:has(.wall-directions) :is(#last,#notice,#hint) { display:none; }
+main.wall-wide aside:has(.wall-directions) #stage { font-size: 16px; margin: 0 0 6px; }
+html[data-camera] .tray.enlarged #surface:is(.g1,.g2) {
+  grid-template-columns: repeat(7, minmax(50px, 1fr));
+}
+
+/* Put controls beside the board instead of reserving two extra rows above/below it. */
+@media (orientation:landscape) and (max-height:580px) {
+  html:is([data-kit="second-1"],[data-kit="second-2"]) main { --wall-height: 100dvh; }
+}
+@media (orientation:portrait) {
+  html.card-landscape:is([data-kit="second-1"],[data-kit="second-2"]) main { --wall-height: 100dvw; }
+}
+@media (orientation:landscape) and (max-height:580px), (orientation:portrait) {
+  html[data-camera] main.wall-wide {
+    display: grid;
+    height: var(--wall-height);
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.25fr) minmax(190px, 1fr);
+    grid-template-rows: auto auto minmax(0,1fr) auto;
+    grid-template-areas: "head head" "tray meta" "tray info" "tray foot";
+    gap: 4px 10px;
+    padding-block: 4px;
+  }
+  main.wall-wide > header { grid-area: head; }
+  main.wall-wide .layout { display: contents; }
+  main.wall-wide .meta { grid-area: meta; margin: 0; flex-wrap: wrap; }
+  main.wall-wide .tray {
+    grid-area: tray;
+    min-width: 0;
+    min-height: 0;
+    padding: 6px;
+    container-type: size;
+  }
+  html[data-camera] main.wall-wide .tray:not(.enlarged) #surface:is(.g1,.g2) {
+    width: min(98cqw, 98cqh);
+    max-width: none;
+    aspect-ratio: 1;
+    grid-template-rows: repeat(7, minmax(0,1fr));
+  }
+  main.wall-wide .tray.enlarged { max-height: none; }
+  main.wall-wide aside { grid-area: info; overflow: auto; min-height: 0; }
+  main.wall-wide footer { grid-area: foot; margin: 0; }
+}
