@@ -92,17 +92,46 @@ export function go(s) {
     s.ply = 0;
     s.moves = [];
   }
+  if (s.review) {
+    const dead=new Set(s.review.dead);
+    const totals=area(s.board.map((x,i)=>dead.has(i)?0:x));
+    const v=screen("사석으로 볼 돌을 눌러 무리를 표시하거나 해제하세요. 흑 "+totals[0]+" · 백 "+totals[1]+(s.review.accepted?" · 상대가 동의했습니다.":""));
+    v.show("사석 확인 · ×는 제거할 돌",s.board.map((x,i)=>tile(dead.has(i)?"×": ["·","●","○"][x],x===1?3:x===2?4:7)),9);
+    let disputed=false;
+    for(const i of points)if(s.board[i]){
+      const chain=group(s.board,i);
+      if(dead.has(i) && s.board[i]===s.p+1 && chain.libs.size>1)disputed=true;
+      v.act(pointName(i),()=>{
+        for(const j of chain.stones)dead.has(j)?dead.delete(j):dead.add(j);
+        s.review={dead:[...dead],accepted:false};
+      },-20,"사석 표시");
+    }
+    v.act("대국 재개",()=>{delete s.review;s.passes=0;},disputed?20:-10,"차례");
+    v.act("계가 동의",()=>{
+      if(s.review.accepted){
+        for(const i of dead)s.board[i]=0;
+        delete s.review;
+        finish(s,totals,"사석 합의 · 면적 계가 · 백 덤 6.5집");
+      }else{s.review.accepted=true;s.p=1-s.p;}
+    },10,"차례");
+    return v;
+  }
   const v = screen(
-    "빈 교차점을 눌러 착수하세요. 두 번 연속 통과하면 계가합니다.",
+    "빈 교차점을 눌러 착수하세요. 연속 통과 후 사석을 확인합니다.",
   );
   v.show(
     "9줄 바둑",
     s.board.map((x) => tile(["·", "●", "○"][x], x === 1 ? 3 : x === 2 ? 4 : 7)),
     9,
   );
+  const lead=b=>{const t=area(b);return t[s.p]-t[1-s.p]};
+  const estimatePass=Boolean(s.passes || s.board.filter(Boolean).length>=45);
+  const margin=estimatePass?lead(s.board):0;
+  let gain=-Infinity;
   for (const i of points) {
     const a = place(s.board, i, s.p + 1, s.seen);
     if (!a) continue;
+    if(estimatePass && a.score>0)gain=Math.max(gain,lead(a.b)-margin);
     v.act(
       pointName(i),
       () => {
@@ -124,9 +153,9 @@ export function go(s) {
       s.passes++;
       s.ply++;
       s.p = 1 - s.p;
-      if (s.passes === 2) finish(s, area(s.board), "면적 계가 · 백 덤 6.5집");
+      if (s.passes === 2) s.review={dead:[],accepted:false};
     },
-    s.ply > 46 && s.passes ? 3.2 : s.ply > 80 ? 3 : -12,
+    gain<=0 && estimatePass ? 12 : -12,
     "차례",
   );
   return v;
@@ -134,7 +163,8 @@ export function go(s) {
 export function goAI(s, level) {
   const v = go(s),
     pass = v.moves.length - 1;
-  if (!pass) return pass;
+  if(s.review)return v.moves[pass-1].weight>10?pass-1:pass;
+  if (!pass || v.moves[pass].weight>0) return pass;
   if (level === "Easy")
     return Math.random() < 0.65
       ? Math.floor(Math.random() * pass)

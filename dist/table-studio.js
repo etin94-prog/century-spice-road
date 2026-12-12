@@ -13,7 +13,7 @@
       dialog.innerHTML = '<video controls playsinline muted aria-label="첫 수 자막 영상"></video><button type="button">닫기</button>';
       document.body.append(dialog);
       const video = dialog.querySelector('video');
-      video.src = 'art/tutorial-'+key+'.mp4';
+      video.src = 'art/tutorial-'+key+'.mp4'+(['salon-six','salon-lucky','salon-azul'].includes(key)?'?v=3':'');
       dialog.querySelector('button').onclick = () => dialog.close();
       dialog.onclose = () => { video.pause(); dialog.remove(); };
       dialog.showModal();

@@ -147,7 +147,7 @@ html[data-table="world"].ww-component-card-back body { --ww-component-card-back:
 #surface :is(.playing,.card):not(.selected,.lifted,.back):where(:not(button:disabled)) {
   box-shadow:inset 0 1px 1px #fffb, inset 0 -2px 2px #51321c44,0 1px #d7c599,0 2px #8b714e,1px 5px 6px #11090466;
 }
-:is(#actions,#moves) button:not(.card,.move,.hand-card,[disabled]) { min-height:42px }
+:is(#actions,#moves) button:not(.card,.move,.hand-card,[disabled]) { min-height:44px }
 :is(#board,#actions,#surface,#moves) [data-pushed] {
   filter:brightness(1.15) drop-shadow(0 1px 1px #050e0e99);
   outline:2px solid #ffe19e;

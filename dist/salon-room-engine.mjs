@@ -202,6 +202,25 @@ export function selectAction(g) {
     Math.random() < ({ Hard: hardSearch[s.id] ?? 1, Hell: 1 }[level] ?? mediumSearch[s.id] ?? 0);
   if (level === "Easy" && Math.random() < (easySlip[s.id] ?? 0.3))
     m = moves[Math.floor(Math.random() * moves.length)];
+  else if(s.id==="thegame" && ["Hard","Hell"].includes(level)){
+    // Only search this hand. Never inspect the replacement cards or teammates.
+    function best(board,list,depth){
+      let choice,score=-Infinity;
+      for(const [index,move] of list.entries()){
+        let value=move.weight;
+        if(depth>1 && !move.label.includes("턴 종료")){
+          const copy=structuredClone(board);
+          engines.thegame(copy).moves[index].run();
+          const replies=copy.done?[]:engines.thegame(copy).moves;
+          if(copy.done)value+=copy.hands.every(h=>!h.length)?100:-100;
+          else value+=.55*(best(copy,replies,depth-1).score-7);
+        }
+        if(value>score){choice=move;score=value;}
+      }
+      return {choice,score};
+    }
+    m=best(s,moves,level==="Hell"?3:2).choice??moves[0];
+  }
   else if (search && s.id === "azul")
     m = moves[playRound(s, level === "Hell" ? 30 : 8)];
   else if (search && sampled.includes(s.id))
@@ -224,7 +243,7 @@ export async function browserAction(g) {
   const s = g.board,
     level = g.players[s.p].level;
   if (
-    s.id !== "go" ||
+    s.id !== "go" || s.review ||
     s.p !== g.turn ||
     !["Hard", "Hell"].includes(level) ||
     s.moves?.length !== s.ply

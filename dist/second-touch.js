@@ -26,22 +26,17 @@ function picked(){cueOf('tick');buzz('tap');}
 function popover(c,cell,tokens){
  const tray=c.area.parentElement,pop=document.createElement('div');
  const wall=tokens.every(t=>/벽$/.test(t));
- pop.className='pick-pop'+(wall?' wall-pop':'')+(tokens.length>4?' wide':'');
+ pop.className='pick-pop'+(wall?' wall-directions':'')+(tokens.length>4?' wide':'');
  pop.setAttribute('role','group');pop.setAttribute('aria-label','선택');
  const sides={'위쪽 벽':'n','아래쪽 벽':'s','왼쪽 벽':'w','오른쪽 벽':'e'};
  for(const t of tokens){
   const b=c.controls.querySelector('[data-token="'+CSS.escape(t)+'"]');if(!b)continue;
-  b.classList.add('pop-key');if(wall){b.dataset.side=sides[t];b.setAttribute('aria-label',t);}
+  b.classList.add('pop-key');if(wall){b.dataset.side=sides[t];b.textContent=({n:'↑',s:'↓',e:'→',w:'←'})[sides[t]];b.setAttribute('aria-label',t);}
   pop.append(b);
  }
  if(!pop.childElementCount)return;
  tray.append(pop);
  const tr=tray.getBoundingClientRect(),r=cell.getBoundingClientRect();
- if(wall){
-  // Edge handles sit on the four sides of the landing cell.
-  Object.assign(pop.style,{left:(r.left-tr.left+tray.scrollLeft)+'px',top:(r.top-tr.top+tray.scrollTop)+'px',width:r.width+'px',height:r.height+'px'});
-  return;
- }
  const w=pop.offsetWidth,h=pop.offsetHeight;
  let x=r.left-tr.left+r.width/2-w/2,y=r.top-tr.top-h-6;
  if(y<2)y=r.bottom-tr.top+6;

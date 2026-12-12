@@ -172,7 +172,7 @@ function lost(s) {
             : !me[i].length && potential(i) + n(s.dis[i].at(-1)) >= 24
               ? 2.4
               : // Stall the last draws while playable cards remain in hand.
-                turns <= 3 && a.some((x) => me[c(x)].length && n(x) > top(me[c(x)]))
+                turns <= 3 && me[i].length && a.some((x) => me[c(x)].length && n(x) > top(me[c(x)]))
                 ? 2.3
                 : 0,
         "카드 보충",
@@ -304,7 +304,7 @@ function thanks(s) {
   v.show("경매 카드", [tile(x, 2), tile("칩 " + s.pot, 1)]);
   s.hands.forEach((a, i) =>
     v.show(
-      pawn(i) + " · 칩 " + s.chips[i],
+      pawn(i) + " · 칩 " + (i===s.p ? s.chips[i] : "비공개"),
       a.map((x) => tile(x)),
     ),
   );

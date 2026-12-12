@@ -48,7 +48,17 @@ const redeal = {
     for (const p of rivals(s)) s.hands[p] = d.splice(0, s.hands[p].length);
     s.deck = d.slice(0, s.deck.length);
   },
+  lost(s) {
+    // Keep the three investment cards per colour distinct by multiplicity.
+    const unseen=shuffle([...s.hands[1-s.p], ...s.deck]);
+    s.hands[1-s.p]=unseen.splice(0,s.hands[1-s.p].length);
+    s.deck=unseen;
+  },
   thanks(s) {
+    const seats=rivals(s);
+    const count=(s.n===6?9:11)*s.n-s.pot-s.chips[s.p];
+    for(const p of seats)s.chips[p]=0;
+    for(let i=0;i<count;i++)s.chips[seats[Math.floor(Math.random()*seats.length)]]++;
     const top = s.deck.at(-1);
     s.deck = [
       ...without(seq(33, 3), [...s.hands.flat(), top]).slice(
@@ -83,7 +93,7 @@ const redeal = {
     s.decisions = {};
   },
   red(s) {
-    const d = without(seq(49), [...s.hand[s.p], ...s.pal.flat()]);
+    const d = without(seq(49), [...s.hand[s.p], ...s.pal.flat(), ...(s.canvas??[])]);
     for (const p of rivals(s)) s.hand[p] = d.splice(0, s.hand[p].length);
   },
   lucky: (s) => (s.bag = shuffle(s.bag)),
@@ -106,7 +116,7 @@ for (const [id, , , , , , format] of newTables)
 const diceTables = newTables.filter((t) => t[6] === "dice").map((t) => t[0]);
 export const sampled = Object.keys(redeal);
 // Tables scored deal by deal stop at the end of the deal; the rest are played to the end.
-const byDeal = { six: (s) => s.pen.map((x) => -x), lama: (s) => s.pen.map((x) => -x) };
+const byDeal = { lost:s=>s.total, six: (s) => s.pen.map((x) => -x), lama: (s) => s.pen.map((x) => -x) };
 // Push-your-luck dice tables are judged when the seat's own turn ends: the rest is later dice.
 const byTurn = {
   // Can't Stop: secured climb, each peak counted as the share of its height, a won peak as a whole.
@@ -122,7 +132,7 @@ const byTurn = {
   ...Object.fromEntries(diceTables.map((id) => [id, (s) => s.banked])),
 };
 const scale = {
-  six: 12, lama: 8, thanks: 40, sale: 30, society: 40, coloretto: 30, inca: 40, worms: 4, stop: 1,
+  lost: 30, six: 12, lama: 8, thanks: 40, sale: 30, society: 40, coloretto: 30, inca: 40, worms: 4, stop: 1,
   ...Object.fromEntries(newTables.map((t) => [t[0], t[6] === "dice" ? 12 : 10])),
 };
 function outcome(s, me) {

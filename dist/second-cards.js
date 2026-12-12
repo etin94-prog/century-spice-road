@@ -29,7 +29,9 @@ function deal(s){
  if(s.id===5||s.id===6)dealDuel(s);
  if(s.id>=9){s.prize=s.prizes[s.round-1];s.cpuBid=undefined;
  if(s.id===13){const choices=s.hands[1].flatMap(num=>range(3).map(stand=>{const pile=s.stacks[stand],sum=pile.reduce((a,b)=>a+b,0)+num;return {num,stand,priority:rnd(s)*Math.max(.03,1-accuracy(s))*12+(sum>=13?-pile.length:sum/10)};}));s.cpuRock=choices.sort((a,b)=>b.priority-a.priority)[0];}
- if(s.id===9){s.leader??=rnd(s)<.5?0:1;if(s.leader===1)s.cpuBid=pick(s.hands[1],()=>rnd(s));}}
+ if(s.id===9){s.leader??=rnd(s)<.5?0:1;if(s.leader===1)s.cpuBid=[...s.hands[1]].map(x=>({x,
+  value:rnd(s)*(1.05-accuracy(s))+(x/8)*accuracy(s)*(s.score[1]<=s.score[0]?.55:.2)
+ })).sort((a,b)=>b.value-a.value)[0].x;}}
 }
 export function cardScene(s){
  if(s.memory||s.equation)return duelScene(s);
@@ -64,7 +66,7 @@ export function playCards(s,m){
  if(id===4&&s.faceRules){
  if(s.faceChoice==null){s.faceChoice=v;return;}
  const theirBack=rnd(s)<accuracy(s)?d>b:rnd(s)<.5,other=theirBack?d:b,mine=s.faceChoice===2?Math.min(a,c):s.faceChoice===0?a:c;
- const fold=v===2&&other<a&&rnd(s)<.7;s.showBack=!!(theirBack&&v!==0&&!fold);
+ const fold=v===2&&other<a&&rnd(s)<accuracy(s);s.showBack=!!(theirBack&&v!==0&&!fold);
  delta=v===0?-1:fold?1:(s.faceChoice===2?(mine>other?1:-1):Math.sign(mine-other))*(s.faceChoice===2?4:v===2?3:2);
  detail=v===0?'내 포기':fold?'상대 포기':['앞면','뒷면','양면'][s.faceChoice]+' '+mine+' 대 상대 '+(theirBack?'뒷면 ':'앞면 ')+other;
  s.score[0]+=delta;s.score[1]-=delta;s.note=detail+' · 내 칩 '+(delta>0?'+':'')+delta;s.phase='reveal';return;

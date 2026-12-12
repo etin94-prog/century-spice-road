@@ -29,9 +29,37 @@ function results(){
   const rows=Vegas.ranking(game);let rank=0;
   modal('최종 순위',rows.map((r,j)=>{if(!j||r.cash!==rows[j-1].cash||r.notes!==rows[j-1].notes)rank=j+1;return '<p><b>'+rank+'위 · '+name(r.i)+'</b>　'+money(r.cash)+' · 지폐 '+r.notes+'장</p>';}).join('')+'<button id="again">새 대국</button>');$('again').onclick=setup;
 }
+function cube(player,n) {
+ const ink=['#bd233a','#1759ae','#edb327','#693e9e','#24202b'][player];
+ const pip=player===2?'#291a12':'#fff5de';
+ const spots=k=>[...['','4','08','048','0268','02468','023568'][k]].map(v=>
+   '<circle cx="'+(12+v%3*14)+'" cy="'+(12+Math.floor(v/3)*14)+'" r="5" fill="'+pip+'"/>').join('');
+ return '<svg viewBox="0 0 64 66" aria-hidden="true"><g fill="'+ink+'">'+
+  '<path d="M2 7Q2 2 7 2H49L62 13V60Q62 64 56 64H14L2 53Z"/>'+
+  '<path d="M51 3L62 13V59L51 52Z" fill="#0004"/><path d="M3 52H51L61 62H14Z" fill="#0007"/>'+
+  '<rect x="2" y="2" width="50" height="51" rx="9" stroke="#fff9" stroke-width="2"/>'+
+  '<path d="M4 15Q3 3 15 4H44L4 30Z" fill="#fff3"/>'+spots(n)+
+  '<g transform="matrix(.19 .18 0 .88 52 4)">'+spots(n%6+1)+'</g>'+
+  '<g transform="matrix(.88 0 .18 .17 4 54)">'+spots((n+1)%6+1)+'</g></g></svg>';
+}
 function vegasPicture(path, fallback, className) {
  const face = document.createElement('span');
  face.className = className;
+ const die=path.match(/^die-p(\d)-(\d)$/);
+ if(die){
+   face.innerHTML=cube(className==='night-emblem'?4:+die[1],+die[2]);
+   face.classList.add('vegas-painted');
+   return face;
+ }
+ if(path.startsWith('note-')){
+   const n=Number(path.slice(5));
+   const ink=['','#40764a','#a63757','#29659e','#77539b','#aa4330','#356a74','#87511b','#414674','#6a3744'][n];
+   face.style.setProperty('--ink',ink);
+   face.classList.add('vegas-painted');
+   const rose=Array.from({length:15},(_,i)=>'<ellipse rx="7" ry="27" transform="rotate('+i*12+')"/>').join('');
+   face.innerHTML='<svg viewBox="0 0 180 76" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="'+ink+'"><rect x="3" y="3" width="174" height="70" stroke-width="6"/><rect x="10" y="10" width="160" height="56" stroke-width="2"/><g transform="translate(31 38)">'+rose+'</g><g transform="translate(149 38)">'+rose+'</g><ellipse cx="90" cy="38" rx="48" ry="28" stroke-width="3"/></g></svg>';
+   return face;
+ }
  face.textContent = fallback;
  const img = new Image();
  img.src = 'art/components/salon/vegas/' + path + '.webp?v=3';
@@ -45,6 +73,8 @@ function vegasPicture(path, fallback, className) {
  return face;
 }
 function render(){
+  const oldDice=[...document.querySelectorAll('#dice [data-roll]')].map(d=>({value:d.dataset.roll,rect:d.getBoundingClientRect()}));
+  const oldStacks=new Map([...document.querySelectorAll('.casino .owner')].map(el=>[el.closest('.casino').dataset.face+'-'+el.dataset.stack,el.querySelectorAll('.vegas-held').length]));
   if(online){if(!online.initialized)return;game=g.board;}
   $('table').hidden=false;
   const settled=['settled','over'].includes(game.phase);
@@ -60,7 +90,15 @@ function render(){
   $('seats').innerHTML=game.players.map((p,i)=>'<div class="seat '+(!settled&&i===game.turn?'active':'')+'" style="--seat:'+colors[i]+'"><b>'+name(i)+(levels.includes(p.level)?' · '+p.level:'')+'</b><br>남은 주사위 '+p.left+'</div>').join('');
   document.querySelectorAll('.casino[data-face]').forEach(button=>{
     const face=Number(button.dataset.face), casino=game.casinos[face];
-    const mat=vegasPicture('casino-'+(face+1),'','vegas-mat');
+    const mat=document.createElement('span');
+    mat.className='night-mat';
+    mat.style.backgroundPosition=(face%3)*50+'% '+Math.floor(face/3)*100+'%';
+    const emblem=vegasPicture('die-p0-'+(face+1),glyph[face],'night-emblem');
+    mat.append(emblem);
+    button.querySelector('b').className='night-title';
+    button.querySelector('span').className='bills';
+    button.querySelector(':scope > span:last-of-type').classList.add('occupants');
+    button.setAttribute('aria-label',button.textContent);
     mat.setAttribute('aria-hidden','true');button.prepend(mat);
     button.querySelectorAll('[data-slip]').forEach(note=>{
       const value=casino.notes[Number(note.dataset.slip)];
@@ -72,12 +110,38 @@ function render(){
       const player=Number(owner.dataset.stack), stack=document.createElement('span');
       stack.className='vegas-stack';stack.setAttribute('aria-hidden','true');
       for(let i=0;i<casino.counts[player];i++) stack.append(vegasPicture('die-p'+player+'-'+(face+1),glyph[face],'vegas-held'));
-      owner.prepend(stack);
+      owner.title=owner.textContent;
+      owner.replaceChildren(stack);
+      const added=[...stack.children].slice(oldStacks.get(face+'-'+player)||0);
+      if(added.length && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        requestAnimationFrame(()=>added.forEach((die,i)=>{
+          const from=oldDice.filter(d=>Number(d.value)===face)[i]?.rect;
+          if(!from||!die.isConnected)return;
+          const to=die.getBoundingClientRect();
+          die.animate([{transform:'translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px) rotate(-90deg) scale(1.6)'},{transform:'none'}],{duration:410,delay:50*i,easing:'ease-out',fill:'backwards'});
+        }));
+      }
     });
+  });
+  document.querySelectorAll('#seats .seat').forEach((node,i)=>{
+    const reserve=document.createElement('span');
+    reserve.className='reserve';
+    reserve.innerHTML=cube(i,1).repeat(game.players[i].left);
+    node.lastChild.replaceWith(reserve);
+    reserve.setAttribute('aria-label','남은 주사위 '+game.players[i].left);
   });
   $('dice').replaceChildren(...game.roll.slice().sort().map((v,i)=>{
     const die=vegasPicture('die-p'+game.turn+'-'+(v+1),glyph[v],'vegas-die');
+    die.dataset.roll=v;
     die.style.setProperty('--die-angle',((v*5+i*3)%15-7)+'deg');
+    if(game.phase==='place' && (online?myTurn()&&g.turn===game.turn:!game.turn)){
+      const pick=document.createElement('button');
+      pick.className='roll-pick';
+      pick.setAttribute('aria-label',(v+1)+' 눈 모두 놓기');
+      pick.append(die);
+      pick.onclick=()=>document.querySelector('.casino[data-face="'+v+'"]:enabled')?.click();
+      return pick;
+    }
     die.setAttribute('aria-hidden','true');
     return die;
   }));

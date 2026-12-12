@@ -38,7 +38,7 @@ if(seatSecond){const field=document.createElement('label');field.append('내 순
  order.onchange=()=>{try{localStorage.setItem('second-order-'+id,order.value);}catch{}restart();};$('#help').append(field);}
 const fresh=()=>{const s=newGame(id,day?seedFor(id,day):undefined,level.value,{players});if(seatSecond&&order.value==='1')s.turn=1;return pair?begin(s):s;};
 let zoomed=false,best=null;
-try{zoomed=localStorage.getItem('second-zoom-'+id)==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
+try{zoomed=(localStorage.getItem('second-zoom-'+id)??([19,20,27,28].includes(id)?'on':'off'))==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
 let animateMove=false,heapChoice=null,quantity=1;
 document.body.dataset.genre=groups.indexOf(game.group);
 document.body.style.setProperty('--genre-art','url(art/second-table-'+groups.indexOf(game.group)+'.webp)');

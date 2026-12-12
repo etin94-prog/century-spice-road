@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import {state} from '../dist/salon-core.mjs';
+import {engines,selectAction} from '../dist/salon-room-engine.mjs';
+import {goAI} from '../dist/salon-go.mjs';
+const moves=s=>engines[s.id](s).moves;
+function start(id,n=2){const s=state(id,n);moves(s);return s}
+function play(s,pattern){
+  const move=moves(s).find(m=>pattern.test(m.label));
+  assert(move,s.id+' '+pattern+' '+moves(s).map(m=>m.label));
+  move.run();
+}
+const go=start('go');
+go.ply=81;
+assert.notEqual(goAI(go,'Medium'),moves(go).length-1);
+play(go,/^A9$/);play(go,/^B9$/);
+play(go,/통과/);play(go,/통과/);
+assert(go.review&&!go.done);
+play(go,/^A9$/);play(go,/계가 동의/);
+assert(!go.done);
+play(go,/대국 재개/);
+assert.equal(go.board[0],1);
+play(go,/통과/);play(go,/통과/);
+play(go,/^A9$/);play(go,/계가 동의/);play(go,/계가 동의/);
+assert(go.done);assert.equal(go.board[0],0);
+const regatta=start('monsoon-regatta',3);
+for(const n of [3,3,5])play(regatta,new RegExp('^'+n+' 제출'));
+assert.deepEqual(regatta.prizes.map(p=>p.length),[0,0,1]);
+const bridges=start('tidal-bridges');
+const base=bridges.fares.slice();
+moves(bridges)[0].run();moves(bridges)[0].run();
+assert.equal(bridges.fares[0],base[0]+2);
+assert.equal(bridges.round,2);
+assert(moves(bridges).some(m=>m.label.startsWith('A2–B2')&&m.label.includes((base[7]+2)+'점')));
+const sale=start('sale',3);
+sale.bids[0]=5;
+const money=sale.money[0];play(sale,/패스/);assert.equal(sale.money[0],money-3);
+const lucky=start('lucky');
+lucky.bag=[8];lucky.open=[3];
+play(lucky,/새 클로버/);assert(!lucky.done);
+moves(lucky)[0].run();assert(lucky.done);
+const worms=start('worms');
+worms.held=Array(8).fill(1);
+worms.roll=null;
+play(worms,/실패/);
+assert.equal(worms.grill.length,16);
+const santorini=start('santorini');
+moves(santorini)[1].run();assert.equal(santorini.p,0);
+moves(santorini)[0].run();assert.equal(santorini.p,1);
+assert.equal(moves(santorini).length,2);
+moves(santorini)[0].run();assert.equal(santorini.gods[1],santorini.offer[0]);
+assert.equal(santorini.phase,'setup');
+santorini.phase='build';
+santorini.gods=[null,null];
+santorini.work=[[0,1],[2,3]];
+santorini.board=Array(25).fill(1);
+for(const i of [5,6,24])santorini.board[i]=0;
+santorini.worker=0;
+assert(!moves(santorini).some(m=>m.label.includes('1층')));
+for(const id of ['lost','thegame','thanks','red']){
+  const board=start(id);
+  const action=selectAction({turn:0,board,players:[{level:'Hard'},{level:'Hell'}]});
+  assert(moves(board)[action.i],id);
+}
+console.log('Scoring, bidding, tide, auction refund, last draw, draft and AI checks passed');

@@ -1,0 +1,251 @@
+html[data-camera]{--tilt:15deg;--lip:3px;--lift:4px}
+html[data-camera="55"]{--tilt:35deg;--lip:6px;--lift:8px}
+html[data-camera="90"]{--tilt:0deg;--lip:1px;--lift:1px}
+header #tableAngle{flex:0 0 44px;display:grid;place-items:center;padding:0;width:44px;height:44px;min-width:0;color:#ffe3a1;background:#142f2d;border:1px solid #ad9169;border-radius:9px}
+#cameraMenu{margin:auto;width:min(340px,90vw);padding:20px;border:1px solid #b69259;border-radius:20px;background:#142e2a;color:#f8ebcb;font:16px system-ui}
+#cameraMenu::backdrop{background:#061111aa}
+#cameraMenu p{font-size:14px}
+#cameraMenu button{display:flex;gap:16px;align-items:center;width:100%;padding:12px;margin-top:9px;background:#ffffff09;color:inherit;border:1px solid #ffffff35;border-radius:12px;font:inherit}
+#cameraMenu button[aria-pressed=true]{background:#eac888;color:#231e18}
+#cameraMenu i{width:32px;height:28px;border:2px solid currentColor;box-shadow:0 3px;border-radius:4px}
+#cameraMenu small{margin-left:auto}
+#cameraMenu button:last-child{justify-content:center}
+html[data-camera] :is(#board .boardgroup>.lineMap,#board .boardgroup>.row,#surface>.tiles:not(.board-grid),#surface>.row,#surface>.card-zone,#surface>.mahjong-stack,#surface>.mj-table,#surface>.hana-field,#surface>.chess,#surface>.sixball-play,#surface>.peg-history,#surface>.arena,#surface.instrument,#surface.cards,#surface.sim-table,.felt){
+ rotate:x var(--tilt);
+ transform-origin:center;
+}
+html[data-camera] :is(#surface.board,#surface .board-grid,#board .grid,#surface>.tiles,.felt){box-shadow:0 var(--lip) #684024,0 calc(var(--lip) + 2px) #311d12,1px 10px 15px #0006}
+html[data-camera] :is(#board,#actions,#surface,.felt) :is(.playing,.hand-card,.card,.mah-tile,.salon-deck,.salon-painted[data-object="printed-card"]):not(.picked,.selected,.lifted,.unplayable){filter:drop-shadow(0 var(--lip) 0 #785835) drop-shadow(1px var(--lift) 3px #0a070853)}
+html[data-camera] #board .stock-deck .salon-deck{box-shadow:1px 2px #fbdfaf,2px 3px #5f3e29,3px 5px #f8deb8,4px 6px #6b4f39,4px 8px #f5d8a9,5px 11px 6px #0009}
+html[data-camera] #board .stock-deck{padding-bottom:17px}
+html[data-camera] #surface :is(.sculpt,.koma-face,.ring,.peg,.domino,.animal-tile,.bulb):not(.fallen){translate:0 calc(-.25 * var(--lift))}
+html[data-camera] #surface .arena{box-shadow:0 var(--lip) #654328,0 9px 13px #0007}
+@media(max-width:500px){header:has(#tableAngle){gap:3px}header:has(#tableAngle) :is(h1,#title){min-width:0;font-size:14px}header #tableAngle{width:32px;flex-basis:32px}}
+/* A garden, shared bag and uncovered pieces. Numbers are live text. */
+html[data-kit="salon-lucky"] #board{display:flex;flex-wrap:wrap;justify-content:center;align-content:start;gap:10px;padding:4px 5px 12px}
+html[data-kit="salon-lucky"] #board .boardgroup{width: min(30%,160px);padding:0;border:0;box-shadow:none;background:none}
+html[data-kit="salon-lucky"] #board .boardgroup[data-mine]{order:1;width:min(100%,350px)}
+html[data-kit="salon-lucky"] #board .garden-tray{order:2;flex-basis:100%;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:5px}
+html[data-kit="salon-lucky"] #board .boardgroup:not([data-mine]){order:3;width:min(43%,170px)}
+html[data-kit="salon-lucky"] #board .boardgroup h3{text-align:center;margin:0;font-size:12px;color:#ffeab9}
+html[data-kit="salon-lucky"] #board .grid{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:1%;padding:3%;border:2px solid #b5bc61;border-radius:12px;background:linear-gradient(140deg,#7cb34688,#00573190),url(art/coach-baize.webp) center/cover}
+html[data-kit="salon-lucky"] #board .grid .piece:is(.garden-hole,.garden-token),html[data-kit="salon-lucky"] #board .garden-tray .garden-token{
+ display:grid;place-items:center;box-sizing:border-box;width:100%;height:auto;min-width:0;min-height:0;aspect-ratio:1;padding:0;margin:0;border:0;border-image:none!important;box-shadow:none;border-radius:24%;background:transparent url(art/garden-leaf.svg) center/100% 100% no-repeat!important;
+ color:#362006;text-shadow:0 1px #fff9be;font:bold clamp(19px,6vw,29px)/1 Georgia;
+ filter:drop-shadow(0 var(--lip) #885321) drop-shadow(1px var(--lift) 3px #0008)
+}
+html[data-kit="salon-lucky"] #board .grid .piece.garden-hole{opacity:.23;filter:grayscale(.55);font-size:0}
+html[data-kit="salon-lucky"] #board .grid button.piece.garden-hole{opacity:.52;filter:grayscale(.9);font:700 13px system-ui}
+html[data-kit="salon-lucky"] #board .grid button.piece{outline:2px dashed #fff3aa;outline-offset:-2px}
+html[data-kit="salon-lucky"] #board .boardgroup:not([data-mine]) .grid .garden-token{font-size:13px}
+html[data-kit="salon-lucky"] #board .garden-tray .garden-token{width:56px;font-size:22px}
+html[data-kit="salon-lucky"] #board .garden-tray .garden-bag{display:grid;place-items:end center;width:90px;height:85px;padding:0 0 14px;background:transparent url(art/clover-bag.webp) center/contain no-repeat!important;filter:drop-shadow(2px 6px 4px #0009);color:#ffe08f;font:bold 17px Georgia;border:0;box-shadow:none}
+.garden-tray span.garden-token:not(.in-hand){opacity:.52}
+.garden-tray button,.garden-tray .in-hand{cursor:pointer}
+.garden-tray .in-hand{outline:2px solid #ffd476;rotate:-7deg}
+body[data-game=lucky] #actions:empty{display:none}
+body[data-game=lucky] .play-area{background:linear-gradient(#281a1355,#180e0966),url(art/coach-walnut.webp) center/cover}
+
+
+html[data-table=vegas] body{background:linear-gradient(#04071199,#10151eb0),url(art/coach-baize.webp) center/cover}
+#table #casinos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;padding:10px 2px 16px;isolation:isolate}
+#table #casinos button.casino{border:0;display:flex;flex-direction:column;justify-content:start;align-items:center;position:relative;background:none;box-shadow:none;padding:0;gap:0;min-width:0;overflow:visible}
+#casinos .night-mat{display:block;width:100%;aspect-ratio:1.14;background-image:url(art/night-strip.webp);background-size:300% 200%;border-radius:25% 9% 25% 9%;border:3px solid #f4c480;box-shadow:0 var(--lip) #803f24,0 calc(var(--lip) + 2px) #241614,2px 10px 9px #0008;position:relative}
+.night-mat:after{content:"";position:absolute;inset:2px;border:2px dotted #fff0b2;border-radius:inherit}
+#casinos .night-emblem{position:absolute;z-index:1;top:-5px;left:-2px;width:29%;aspect-ratio:1;background:#fff3cd var(--salon-art) center/95% no-repeat;border-radius:50%;box-shadow:0 2px 3px #000a;font-size:0}
+#casinos .night-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#casinos button:enabled .night-mat{outline:3px solid #ffe18c;outline-offset:1px;filter:brightness(1.13) drop-shadow(0 0 6px #ffa938)}
+#casinos:has(button:enabled) button:disabled .night-mat{filter:brightness(.66)}
+#casinos .bills{display:flex;flex-direction:column;align-items:center;margin-top:10px;width:100%}
+#casinos .casino .bills em{width:92%;display:block;margin:0;padding:0;border:0;background:none;box-shadow:none}
+#casinos .bills em+em{margin-top:-12%}
+#casinos .vegas-bill{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:2.34;filter:drop-shadow(1px 2px 1px #000b);rotate:-3deg}
+#casinos .vegas-bill b{background:#fff2d3e8;color:#302012;font:bold clamp(12px,3vw,20px) Georgia;padding:0 3px;border-radius:4px}
+#casinos .occupants{display:flex;position:absolute;inset:12% 0 auto;flex-direction:column;align-items:center;gap:1px;pointer-events:none}
+#casinos .owner{padding:0;border:0;background:none}
+#casinos .vegas-stack{display:flex;padding:0}
+#casinos .vegas-held{width:clamp(17px,5.1vw,34px);height:auto;aspect-ratio:1;margin-left:-3px;filter:drop-shadow(1px 3px 1px #160d0cb5)}
+#casinos .vegas-held:nth-child(odd){rotate:7deg}
+#dice{display:flex;flex-wrap:wrap;gap:4px}
+#dice button.roll-pick{border:0;min-width:0;padding:0;background:transparent;box-shadow:none}
+#dice .vegas-die{height:auto;width:clamp(35px,10vw,57px);aspect-ratio:1;filter:drop-shadow(0 4px 2px #000a)}
+@media(min-width:800px){#table #casinos{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+ #dice .vegas-die{animation:tumble .48s ease-out}
+ .garden-tray .in-hand{animation:pick-leaf .38s ease-out}
+ @keyframes tumble{from{opacity:.1;transform:translateY(-33px) rotate(165deg)}70%{transform:translateY(3px) rotate(-12deg)}}
+ @keyframes pick-leaf{from{transform:translateX(-45px) rotateY(90deg)}}
+}
+
+html[data-camera] #surface.sim-table{transform:none!important}
+html[data-camera] #surface.board .sculpt{rotate:none}
+html[data-camera="75"]{--lens:perspective(1850px) rotateX(15deg) scale(.975)}
+html[data-camera="55"]{--lens:perspective(1550px) rotateX(35deg) scale(.94)}
+html[data-camera="90"]{--lens:none}
+html[data-camera] #board .boardgroup>.grid,html[data-camera] #surface>.board-grid,html[data-camera] #casinos{rotate:none!important;transform:var(--lens)}
+html[data-camera][data-kit="salon-lucky"] #board .grid .piece:is(.garden-token,.garden-hole)[data-value],
+html[data-camera][data-kit="salon-lucky"] #board .garden-tray :is(button,span).garden-token{
+ background:transparent url(art/garden-leaf.svg) center/contain no-repeat!important;border-image:none!important;max-width:none;max-height:none
+}
+html[data-camera][data-kit="salon-lucky"] #board .garden-tray :is(.move,.in-hand,.garden-token){border-image:none!important;box-shadow:none;flex:none}
+html[data-camera][data-kit="salon-lucky"] #board .garden-tray .garden-token{height:56px;width:56px;min-width:56px}
+html[data-camera][data-kit="salon-lucky"] #board .grid .piece.garden-hole{color:transparent;text-shadow:none}
+html[data-camera][data-kit="salon-lucky"] #board .grid .piece.garden-token[data-tint="1"]{filter:hue-rotate(-26deg) drop-shadow(0 var(--lip) #976038) drop-shadow(1px var(--lift) 3px #0009)}
+html[data-camera][data-kit="salon-lucky"] #board .grid .piece.garden-token[data-tint="2"]{filter:hue-rotate(32deg) drop-shadow(0 var(--lip) #765028) drop-shadow(1px var(--lift) 3px #0009)}
+#table .casino .vegas-bill{background:#f9eccd;display:grid;place-items:center;border:2px solid #ede2c0;border-radius:4px;position:relative;overflow:hidden}
+#table .casino .vegas-bill svg{position:absolute;width:100%;height:100%;inset:0}
+#table .casino .vegas-bill b{z-index:1;color:var(--ink);text-shadow:0 1px #fff;background:#fff4d8ee;line-height:1.1}
+#table .casino .bills em+em{margin-top:-10%}
+#table :is(.night-emblem,.vegas-die,.vegas-held){background:none;display:inline-block;line-height:0;font-size:0}
+#table .night-emblem{background:#f8eab8;padding:2px}
+#table :is(.night-emblem,.vegas-held,.vegas-die) svg{display:block;width:100%;height:100%}
+#table .vegas-held{filter:drop-shadow(0 3px 2px #130d0e)}
+#table .seat{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#table .seat .reserve{display:flex}
+#table .seat .reserve svg{width:17px;height:18px;margin-right:-3px}
+#table .seat br{display:none}
+#table #dice{padding:10px 4px}
+#table #dice:empty{padding:0}
+#table footer{padding-bottom:10px}
+#table footer>div{min-width:0}
+#table .seat.active{border-radius:7px}
+
+
+html[data-camera] #surface.heaps{rotate:x var(--tilt)}
+html[data-camera] #surface.board{--pitch:0deg!important;rotate:none!important;transform:var(--lens)!important}
+html[data-camera] #surface.board .cell:empty:not(.ivory-piece):not(.legal),html[data-camera] #board .piece[data-value="·"]{border-image:none!important}
+html[data-camera] #surface .card-back:not(.ring-cards>.card-back),html[data-camera] #board .salon-deck{filter:drop-shadow(1px var(--lip) #e6c996) drop-shadow(1px var(--lift) 3px #1007028c)}
+html[data-camera] #surface .arena{transform-origin:50% 50%}
+html[data-camera] #surface.board:is(.g21,.g22,.g23,.g24,.g25,.g26,.g27,.g31,.g32,.g33,.g34){transform:var(--lens)!important}
+
+
+html[data-kit="salon-lucky"] body[data-lesson] #board .grid button.piece.garden-hole{color:#092822;opacity:.85;text-shadow:0 1px white}
+html[data-kit="salon-lucky"] #board .garden-token[data-tint="1"]:not(.piece){filter:hue-rotate(-26deg) drop-shadow(0 3px #875129)}
+html[data-kit="salon-lucky"] #board .garden-token[data-tint="2"]:not(.piece){filter:hue-rotate(32deg) drop-shadow(0 3px #765028)}
+#table .vegas-held{position:relative}
+#table .casino:has(.vegas-held){z-index:2}
+#table .casino .vegas-bill b{justify-self:center}
+
+
+/* The circular supply dishes are independent of the player boards. */
+@media (orientation:portrait), (min-width:900px){
+ html[data-kit="salon-azul"] #board .boardgroup[data-surface="factory"]:has(.row.salon-painted){
+   background:none!important;border:none;box-shadow:none;text-align:center;padding:3px;overflow:visible
+ }
+ html[data-kit="salon-azul"] #board [data-surface="factory"] .row.salon-painted{
+   margin:auto;border-radius:50%;padding:clamp(13px,4vw,23px);border:3px solid #efd9a6;border-image:none!important;
+   background:radial-gradient(circle,#e8dbbd 56%,transparent 57%),repeating-conic-gradient(#1d6270 0 6deg,#edc272 6deg 9deg,#173f57 9deg 15deg)!important;
+   box-shadow:inset 0 0 0 3px #1f3763,0 var(--lip) #96603f,0 var(--lift) 8px #120a04ab
+ }
+ html[data-kit="salon-azul"] #board [data-surface="factory"] .piece{width:clamp(35px,10vw,46px);height:auto;aspect-ratio:1}
+}
+html[data-camera] body[data-game="lucky"] #board .garden-tray button.garden-bag:active{scale:.94}
+html[data-camera] body[data-game="lucky"] #board .garden-tray .in-hand{cursor:default}
+
+
+/* Keep the action rail distinct from the pieces on the felt. */
+html[data-camera] :is(#actions:not(:empty),#moves:not(:empty):not(.hand),footer:has(#controls),footer:has(#reset)){
+ background:linear-gradient(112deg,#183d37f5,#0a2423f5),url(art/coach-baize.webp) center/cover;
+ border-radius:13px;box-shadow:inset 0 1px #ffdd9080,inset 0 -2px #06151388,0 3px 10px #10090630;
+ color:#fff3db;font-variant-numeric:tabular-nums;word-break:keep-all
+}
+html[data-camera] :is(#controls,footer,#moves:not(.hand),#surface>.row) button:not(.piece,.playing,.hand-card,.lamp,.bet-chip,.component-painted,.studio-key,.legal,.primary,.active,.selected,[aria-pressed=true],:disabled){
+ border-radius:11px;border:1px solid #a7c4b279;box-shadow:inset 0 1px #ffffff30,0 2px #031c17; background:linear-gradient(#30534a,#183a35);color:#fff3da;font-weight:600
+}
+html[data-camera] :is(#controls,#moves,#actions,footer,.tools) button:focus-visible {outline:3px solid #ffe09f;outline-offset:2px}
+html[data-camera] :is(#controls,#moves,footer) button:not(.piece,.hand-card,.lamp,.playing,.bet-chip):active{translate:0 2px}
+html[data-camera] :is(#actions .movegroup h3,footer .progress,#moves small){color:#ffe4aa;line-height:1.4;word-break:keep-all}
+html[data-table=world][data-camera] #status{color:#fff0cd;line-height:1.4;word-break:keep-all;text-shadow:0 1px 2px #16201f}
+
+
+html[data-camera] :is(#status,#prompt,#actions h3,#last,footer p,#moves small,.section-label,#board .boardgroup h3,#lesson small){font-size:max(14px,.9rem)!important}
+html[data-camera] :is(#controls,footer,#actions,#moves:not(.hand)) button:not(.playing,.card,.hand-card,.piece,.cell,.bet-chip),html[data-camera] #actions .choices button.move{min-height:44px!important;min-width:44px!important;box-sizing:border-box}
+html[data-camera] #actions .choices{flex-wrap:wrap}
+html[data-camera] .wall-directions .pop-key{width:48px;height:48px;font:700 26px system-ui}
+html[data-camera] .wall-directions{max-width:100%;flex-wrap:wrap}
+html[data-kit="salon-tidal-garden"] #board{--stamp:'❧';--felt:#245940;--profile:50%;--grain:0deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-lantern-blocks"] #board{--stamp:'◉';--felt:#782f22;--profile:20% 20% 40% 40%;--grain:10deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-ceramic-echo"] #board{--stamp:'◈';--felt:#22476a;--profile:7%;--grain:20deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-coral-terraces"] #board{--stamp:'≋';--felt:#944b42;--profile:45% 8%;--grain:30deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-copper-lines"] #board{--stamp:'⚙';--felt:#694125;--profile:50%;--grain:40deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-postal-loop"] #board{--stamp:'✉';--felt:#693548;--profile:20% 20% 40% 40%;--grain:50deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-glacier-link"] #board{--stamp:'❄';--felt:#245878;--profile:7%;--grain:60deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-tidal-bridges"] #board{--stamp:'⚓';--felt:#155967;--profile:45% 8%;--grain:70deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-herb-consortium"] #board{--stamp:'⚘';--felt:#2f5932;--profile:50%;--grain:80deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-clockwork-bazaar"] #board{--stamp:'⚙';--felt:#574029;--profile:20% 20% 40% 40%;--grain:90deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-cloud-kitchen"] #board{--stamp:'♨';--felt:#764124;--profile:7%;--grain:100deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-paper-embassy"] #board{--stamp:'✎';--felt:#585347;--profile:45% 8%;--grain:110deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-comet-vault"] #board{--stamp:'☄';--felt:#343360;--profile:50%;--grain:120deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-tea-train"] #board{--stamp:'▤';--felt:#395333;--profile:20% 20% 40% 40%;--grain:130deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-wind-pearl"] #board{--stamp:'◌';--felt:#1c625e;--profile:7%;--grain:140deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-volcano-post"] #board{--stamp:'▲';--felt:#752617;--profile:45% 8%;--grain:150deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-museum-auction"] #board{--stamp:'♜';--felt:#553954;--profile:50%;--grain:160deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-signal-court"] #board{--stamp:'♛';--felt:#822d31;--profile:20% 20% 40% 40%;--grain:170deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+html[data-kit="salon-monsoon-regatta"] #board{--stamp:'⛵';--felt:#165066;--profile:7%;--grain:180deg;background:repeating-linear-gradient(var(--grain),#ffffff08 0 1px,transparent 1px 9px),radial-gradient(ellipse at top,var(--felt),#100e0a);border:2px solid #c4985d;border-radius:16px}
+
+#board .boardgroup h3:before{content:var(--stamp,none);color:#ffda84;margin-inline-end:5px}
+html[data-kit=salon-copper-lines] #board .lineMap{background:repeating-linear-gradient(90deg,#573824 0 4px,#744527 5px 7px);border:4px ridge #c38956}
+html[data-kit=salon-postal-loop] #board .lineMap{background:#553342;border:5px dashed #eecd9c}
+html[data-kit=salon-glacier-link] #board .lineMap{background:linear-gradient(35deg,#34668a,#acd8ec,#355368);border:4px groove #d5ebee}
+html[data-kit=salon-tidal-bridges] #board .lineMap{background:repeating-radial-gradient(ellipse at bottom,#155467 0 9px,#237788 10px 12px);border:4px double #e5c992}
+html[data-kit=second-19] #surface{border:4px solid #754322;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#754322}html[data-kit=second-19] #surface>button{border-radius:50% 50% 6% 6%}
+html[data-kit=second-20] #surface{border:4px solid #313853;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#313853}html[data-kit=second-20] #surface>button{border-radius:10%}
+html[data-kit=second-21] #surface{border:4px solid #175744;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#175744}html[data-kit=second-21] #surface>button{border-radius:4px}
+html[data-kit=second-22] #surface{border:4px solid #793c2a;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#793c2a}html[data-kit=second-22] #surface>button{border-radius:18%}
+html[data-kit=second-23] #surface{border:4px solid #53501c;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#53501c}html[data-kit=second-23] #surface>button{border-radius:50%}
+html[data-kit=second-24] #surface{border:4px solid #254968;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#254968}html[data-kit=second-24] #surface>button{border-radius:8% 45%}
+html[data-kit=second-25] #surface{border:4px solid #762128;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#762128}html[data-kit=second-25] #surface>button{border-radius:16%}
+html[data-kit=second-26] #surface{border:4px solid #413065;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#413065}html[data-kit=second-26] #surface>button{border-radius:50% 6%}
+html[data-kit=second-29] #surface{border:4px solid #2b4841;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#2b4841}html[data-kit=second-29] #surface>button{border-radius:25%}
+html[data-kit=second-41] #surface{border:4px solid #105578;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#105578}html[data-kit=second-41] #surface>button{border-radius:50%}
+html[data-kit=second-42] #surface{border:4px solid #643357;box-shadow:0 4px #281b14,inset 0 0 16px #0007;background-color:#643357}html[data-kit=second-42] #surface>button{border-radius:10%}
+
+html[data-kit=second-21] #surface>button:nth-child(odd),html[data-kit=second-22] #surface>button:nth-child(2n){box-shadow:inset 0 0 0 3px #87532470}
+html[data-kit=second-25] #surface>button:nth-child(5){box-shadow:inset 0 0 0 4px #a83930}
+html[data-kit=second-41] #surface>button:first-child{outline:3px double gold;outline-offset:-4px}
+
+#finePick:not([hidden]){position:fixed;z-index:99999;left:50%;transform:translateX(-50%);bottom:max(8px,env(safe-area-inset-bottom));width:min(94vw,340px);padding:10px;background:#132f2b;color:#fff4cf;border:2px solid #deb877;border-radius:16px;box-shadow:0 6px 26px #0009;text-align:center}
+#finePick.above{top:max(8px,env(safe-area-inset-top));bottom:auto}
+#finePick output{display:block;font:700 21px/1.25 system-ui;max-height:3em;overflow:auto;margin-bottom:7px}
+#finePick div{display:flex;gap:8px}
+#finePick button{flex:1;min-width:44px;min-height:48px;border-radius:10px;background:#365952;color:white;font:700 17px system-ui}
+#finePick button:last-child{background:#ffdc8e;color:#342319}
+html[data-camera] button.fine-target{outline:3px solid #ffbd27!important;outline-offset:-2px;filter:brightness(1.3)!important;z-index:4}
+
+html[data-camera] #board .boardgroup>.lineMap{grid-template-columns:repeat(7,minmax(46px,1fr));grid-auto-rows:47px}
+html[data-camera] [data-original-format] #board button:is([data-pick],[data-part=goods],[data-part=glaze]){min-height:48px!important;min-width:46px!important}
+html[data-camera] [data-original-format] #board [data-part=goods] .model{border-radius:var(--profile);width:44px;height:44px}
+html[data-camera] [data-original-format] #board [data-part=contract] .model{border-top:4px solid var(--felt)}
+html[data-camera] [data-original-format=tiles] #board [data-key^=plot] .grid{background:radial-gradient(ellipse at top,var(--felt),#171309)}
+html[data-kit=ww-20] #surface .mj-hand{display:flex;justify-content:center;flex-wrap:wrap;padding:6px 0 10px;gap:6px 2px}
+html[data-kit=ww-20] #surface .mj-hand .hand-tile.engraved-tile{flex:0 0 44px;min-width:44px}
+html[data-kit=ww-20] #surface .mj-hand .hand-tile.drawn{margin-left:0}
+html[data-camera] #surface:is(.g19,.g20,.g28) .cell{min-width:46px}
+html[data-camera] .tray.enlarged #surface:is(.g19,.g20,.g28){grid-template-columns:repeat(12,47px)}
+html[data-camera] .tray.enlarged #surface.g27{min-width:450px}
+html[data-camera] #moves.hand button.hand-card{min-width:44px}
+html[data-camera] #moves.hand{overflow-x:auto;justify-content:safe center}
+html[data-camera] #controls button:not(.piece,.card),html[data-camera] footer button{min-height:46px!important;min-width:46px!important}
+
+/* Keep action strips level. Only pieces follow the tilt of their playing surface. */
+html[data-camera] #surface>.row:is(.ww-optrow,.komadai,.mah-keys,:has(.studio-key),:has(button.primary)){rotate:none}
+html[data-camera] #surface :is(button.opt-key,button.koma-lang,button.side-key,button.sixball-tool,button.mah-key,button.studio-key,.row>button.primary){min-width:44px!important;min-height:44px!important}
+html[data-camera] #surface .ww-optrow{flex-wrap:wrap}
+html[data-kit=salon-quixo] #board .grid .piece,
+html[data-camera] [data-original-format=tiles] #board .grid .piece{min-height:50px!important}
+html[data-kit=salon-azul] #board .row button.piece{min-height:46px!important;min-width:44px!important}
+html[data-camera] #surface:is(.g1,.g2) .cell{min-height:48px}
+
+html[data-camera] #surface .chess-side button.side-key,
+html[data-camera] #surface .sixball-tools button.sixball-tool,
+html[data-camera] #surface.sim-table button.sim-vertex{min-height:48px!important;min-width:46px!important}
+html[data-camera] .tray:not(.enlarged) #surface:is(.g1,.g2){padding:1px;gap:0;border-width:2px}
+
+#finePick .fine-neighbors:not(:empty){display:grid;gap:3px;grid-template-columns:repeat(3,48px);justify-content:center;margin-bottom:8px}
+#finePick .fine-neighbors:empty{display:none}
+#finePick .fine-neighbors button{background:#254540;color:#ffedcf;font:700 13px system-ui;padding:0}
+#finePick .fine-neighbors button[aria-pressed=true]{background:#ffdc8e;color:#21150b}
+#finePick .fine-neighbors button:disabled{opacity:.4}
+@media(max-height:520px){#finePick .fine-neighbors:not(:empty){display:none}}
+html[data-camera] #surface .sixball-aim button.drop{min-height:48px!important;min-width:44px!important}
+html[data-camera] #surface .sixball-tour button.tour-close{min-height:46px!important;min-width:46px!important}
