@@ -177,7 +177,7 @@ function worms(s) {
       const last = a.pop();
       if (last) s.grill.push(last);
       const hi = Math.max(...s.grill);
-      if (hi !== last && s.grill.length) s.grill.splice(s.grill.indexOf(hi), 1);
+      if (last && hi !== last && s.grill.length) s.grill.splice(s.grill.indexOf(hi), 1);
     }
     s.grill.sort((a, b) => a - b);
     s.held = [];
@@ -367,7 +367,7 @@ function inca(s) {
       },
       leave
         ? (s.bag[s.p] + s.loose) *
-            s.path.filter((x) => typeof x === "string").length *
+            s.path.filter((x) => typeof x === "string" && !x.startsWith("유물")).length *
             0.09
         : 2,
     );

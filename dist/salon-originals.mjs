@@ -62,12 +62,14 @@ function routes(s, objective) {
   const edges = nodes.flatMap(i => nodes.filter(j => j > i && adjacent(i, j, side)).map(j => [i, j]));
   s.links ??= Array(edges.length).fill(-1);
   s.fares ??= shuffle(seq(24).map(i => 1 + i % 4));
+  const tide=(i,r)=>Math.floor(edges[i][0]/side)===(r-1)%side;
+  const fareAt=(i)=>s.fares[i]+(objective==="tolls"&&s.links[i]<0&&tide(i,s.round)?2:0);
   const label = (i) => coordinate(i, side);
   const description = (i) => edges[i].map(label).join("–");
   function value(p, extra = -1) {
     const owned = edges.filter((_, i) => s.links[i] === p || i === extra);
     if (objective === "tolls")
-      return sum(s.links.map((owner, i) => owner === p || i === extra ? s.fares[i] : 0));
+      return sum(s.links.map((owner, i) => owner === p || i === extra ? fareAt(i) : 0));
     const groups = [];
     for (const [a, b] of owned) {
       const joined = groups.filter(group => group.nodes.has(a) || group.nodes.has(b));
@@ -93,19 +95,20 @@ function routes(s, objective) {
     x:2*(i%side)+1, y:2*Math.floor(i/side)+1, bonus:objective==="stations"&&[0,3,5,6,9,10,12,15].includes(i),
   }));
   const links = edges.map(([a,b], i) => {
-    const owner = s.links[i], fare = objective === "tolls" ? s.fares[i] : 0;
+    const owner = s.links[i], fare = objective === "tolls" ? fareAt(i) : 0;
     const name = description(i) + (fare ? " · " + fare + "점" : "");
     return part("rail-"+i, "rail", owner < 0 ? name : name + " · " + pawn(owner), owner < 0 ? 4 : owner, {
       x:a%side+b%side+1, y:Math.floor(a/side)+Math.floor(b/side)+1,
       axis:b-a===1 ? "horizontal" : "vertical", owner, fare, move:owner < 0 ? name : null,
     });
   });
-  view.show(objective === "tolls" ? "전체 노선 · 숫자는 통행료" : "전체 노선", [...points, ...links], 0, "routes");
+  view.show(objective === "tolls" ? "밀물 "+((s.round-1)%4+1)+"행 출발 +2점"+(s.round<6?" · 다음 "+(s.round%4+1)+"행":"") : "전체 노선", [...points, ...links], 0, "routes");
   view.show("점수", seq(s.n).map(p => tile(pawn(p) + " " + value(p), p)));
   s.links.forEach((p, i) => {
     if (p >= 0) return;
     const me = s.p;
-    view.act(description(i) + (objective === "tolls" ? " · " + s.fares[i] + "점" : ""), () => {
+    view.act(description(i) + (objective === "tolls" ? " · " + fareAt(i) + "점" : ""), () => {
+      if(objective==="tolls")s.fares[i]=fareAt(i);
       s.links[i] = me;
       turn(s, () => seq(s.n).map(p => value(p)), 6);
     }, value(me, i) - value(me) + (objective === "stations" ? reach(me, i) : 0), "구간 점유", i % 4, { type:"rail", to:"rail-"+i, seat:me });
@@ -224,13 +227,13 @@ function contest(s, objective) {
     part("reveal-"+p, "card-face", pawn(p) + " · " + n, p, { count:n })), 0, "reveal");
   const choices = objective === "auction" ? seq(Math.min(8, s.wallets[me]) + 1) : seq(7, 1);
   // Sealed bids are kept flat so a seat's bid varies, as an always-the-same bid is easily read.
-  // The wind target is the exception: matching it can never lose.
+  // Equal-distance bids cancel. Choose among nearby numbers without seeing sealed bids.
   for (const bid of choices) view.act(bid + " 제출", () => {
     s.bids[me] = bid;
     if (me !== s.n - 1) { next(s); return; }
     const strength = (n) => objective === "forecast" ? -Math.abs(target - n) : n;
     const ranking = [...new Set(s.bids.map(strength))].sort((a, b) => b - a);
-    const top = ranking[objective === "second" ? 1 : 0];
+    const top = objective==="forecast" ? ranking.find(v=>s.bids.filter(x=>strength(x)===v).length===1) : ranking[objective === "second" ? 1 : 0];
     const winners = seq(s.n).filter(p => strength(s.bids[p]) === top);
     if (winners.length === 1) {
       const winner = winners[0];
@@ -241,7 +244,7 @@ function contest(s, objective) {
     s.bids.fill(null);
     s.lot = 4 + Math.floor(randomUnit() * 5);
     turn(s, () => seq(s.n).map(value), 6);
-  }, objective === "forecast" ? 7 - Math.abs(bid - target) :
+  }, objective === "forecast" ? 7 - Math.abs(bid - target) + 3*randomUnit() :
     0.4 * (objective === "second" ? 7 - Math.abs(bid - 4) : 7 - Math.abs(bid - Math.round(s.lot / 2))), "비공개 제출", bid % 4, {type:me===s.n-1?"reveal":"card-back",to:"bid-"+me,seat:me});
   return view;
 }

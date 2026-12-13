@@ -21,3 +21,14 @@ for(let n=0;n<40;n++){
   assert.equal(t.phase,'result');
 }
 console.log('hula out-of-turn thanks ok');
+
+// 4–5 has no live ends once 3 and 6 are out. Keep 10–Q for the unseen J.
+const byRank=n=>spade.find(card=>rank(card)===n);
+const table=H.start(2);
+table.phase='arrange';
+table.players[0].cards=[4,5,10,12].map(byRank);
+table.discard=[3,6].map(byRank);
+assert.equal(H.ai(table,'Hard').cards[0],byRank(12));
+assert.equal(H.ai(table,'Hell').cards[0],byRank(5));
+table.discard.push(byRank(11));
+assert.equal(H.ai(table,'Hell').cards[0],byRank(12));

@@ -687,6 +687,13 @@ register(
           v = 20 - pw * 1.5 + (n === sizes.get(s) ? 6 : -8) + n;
           if (pw >= 11 && !endgame) v -= top ? 18 : 30;
           if (endgame) v += pw;
+          if(level==='hell'){
+            const danger=hands.some((a,i)=>i!==ui.turn&&a.length>0&&a.length<=2);
+            if(n===h.length)v+=200;
+            if(n===4)v+=h.reduce((sum,c)=>sum+(strength(c)===s?0:6-power(strength(c))),0);
+            if(danger && top)v+=pw*3;
+            if(n<sizes.get(s)&&sizes.get(s)===4)v-=12;
+          }
         }
         if (v > score) [best, score] = [o, v];
       }
@@ -995,6 +1002,10 @@ register(
           el.classList.add('illustrated');
           el.innerHTML = cards.map((c) => window.card(c)).join('');
         }
+        if(act){
+          el.dataset.s=strength(cards[0]);
+          el.dataset.n=count??cards.length;
+        }
         el.style.setProperty('--fan', cards.length);
         // A badge only where it tells something: several cards, or a choice of how many.
         if (count && (count > 1 || cards.length > 1)) el.dataset.count = count + '장';
@@ -1011,14 +1022,14 @@ register(
 );
 register(
   25,
-  '무늬마다 7을 중심으로 작은 숫자는 왼쪽, 큰 숫자는 오른쪽에 이어 냅니다. 낼 수 있는 패가 없으면 차례를 넘깁니다. 먼저 손을 비우세요. 첫 수 전에 패스 3회 제한을 켜면 언제든 패스할 수 있지만 네 번째 패스에서 탈락하고, 탈락한 사람의 패는 제자리에 깔립니다.',
+  '시작할 때 네 장의 7을 펼칩니다. 무늬마다 7을 중심으로 작은 숫자는 왼쪽, 큰 숫자는 오른쪽에 이어 냅니다. 낼 수 있는 패가 없으면 차례를 넘깁니다. 먼저 손을 비우세요. 첫 수 전에 패스 3회 제한을 켜면 언제든 패스할 수 있지만 네 번째 패스에서 탈락하고, 탈락한 사람의 패는 제자리에 깔립니다.',
   (ui) => {
-    // Two people at one device split the whole deck (26 each), so every lane can still close.
+    // Start all lanes before distributing the remaining 48 cards equally.
     const seated = ui.duo ? 2 : 4,
-      cards = deck(),
-      hands = range(seated).map(() => cards.splice(0, 52 / seated)),
+      cards = deck().filter(c=>rank(c)!==7),
+      hands = range(seated).map(() => cards.splice(0, 48 / seated)),
       // The ranks laid on each suit's lane (a set, so an eliminated hand can leave gaps).
-      placed = range(4).map(() => new Set()),
+      placed = range(4).map(() => new Set([7])),
       passes = [0, 0, 0, 0],
       out = new Set();
     let lastCard = null,
@@ -1176,7 +1187,12 @@ register(
           s = suit(c),
           legal = fits(r, s);
         if (legal) count++;
-        const el = card(ui, ai || row, c, legal ? playCard(c, i, r, s) : null, Math.abs(r - 7), !own);
+        const nextRank=r+(r<7?-1:1);
+        const extendsOwn=h.some(other=>suit(other)===s&&rank(other)===nextRank);
+        const advanced=['hard','hell'].includes(ui.level);
+        const weight=Math.abs(r-7)+(advanced&&extendsOwn?5:0)
+          -(ui.level==='hell'&&!extendsOwn&&Math.abs(r-7)===1?3:0);
+        const el = card(ui, ai || row, c, legal ? playCard(c, i, r, s) : null, weight, !own);
         if (!own) continue;
         if (legal) ready(el);
         else
@@ -1190,7 +1206,7 @@ register(
       }
       if (!own) {
         ui.status(subject(p) + ' 고르는 중');
-        if (!count) ui.button(ai, '패스', pass);
+        if (!count || (limit && passes[p]<limit && ui.level==='hell' && h.length>3)) ui.button(ai, '패스', pass, '', -1);
         label(ui, handName(ui) + ' ' + hands[me].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
         const mine = fitHand(hand(ui, 'sevens-hand'), hands[me].length);
         hands[me]

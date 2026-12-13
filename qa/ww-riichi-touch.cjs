@@ -1,5 +1,5 @@
-// Riichi mahjong (game 20) by touch. On a phone held upright the 14 hand tiles narrow to about
-// 24 px: the first tap lifts a tile, a tap on another tile lifts that one instead, and a second tap
+// Riichi mahjong (game 20) by touch. On a phone held upright the 14 hand tiles wrap.
+// The first tap lifts a tile, a tap on another tile lifts that one instead, and a second tap
 // on the lifted tile discards it. On a wide screen one tap discards. Several discards in a row
 // keep the round going without page errors.
 const { chromium } = require("playwright");
@@ -25,6 +25,10 @@ const base = process.env.GAME_URL || "http://127.0.0.1:8088/";
       // A call (pon, chi, kan) may be offered first: pass it.
       const pass = await p.$(".mj-actions button:has-text('넘기기'), .mj-actions button:has-text('계속')");
       if (pass && !(await p.$(".mj-hand .hand-tile:enabled"))) { await pass.tap(); await p.waitForTimeout(300); turn--; continue; }
+      // The drawn tile scales in. Measure after the deal finishes.
+      await p.waitForFunction(() => [...document.querySelectorAll('.mj-hand .hand-tile')].every(
+        el => !el.getAnimations().some(a => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime))
+      ), null, {timeout:5000});
       const width = await p.evaluate(() => document.querySelector(".mj-hand .hand-tile:enabled").getBoundingClientRect().width);
       const before = await river();
       const tiles = await p.$$(".mj-hand .hand-tile:enabled");
@@ -33,7 +37,10 @@ const base = process.env.GAME_URL || "http://127.0.0.1:8088/";
       let pick = kinds.findIndex((k, i) => i > turn && k !== kinds[0]);
       if (pick < 0) pick = kinds.findIndex((k) => k !== kinds[0]);
       if (narrow) {
-        assert(width < 36, "upright hand tiles are narrow: " + width);
+        assert(width >= 44, "portrait tile target is at least 44px: " + width);
+        const rects = await p.$$eval(".mj-hand .hand-tile", els => els.map(el => el.getBoundingClientRect().toJSON()));
+        assert(rects.every(r => r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= w), "all hand tiles fit within the viewport");
+        if (rects.length === 14) assert(new Set(rects.map(r=>Math.round(r.top))).size >= 2, "the full hand wraps");
         await tiles[0].tap();
         assert.equal(await lifted(), (await p.$$eval(".mj-hand .hand-tile", (l) => l.findIndex((e) => !e.disabled))), "first tap lifts the tile");
         assert.equal(await river(), before, "a first tap discards nothing");

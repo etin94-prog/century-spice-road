@@ -1819,6 +1819,8 @@ arcade(
           // Drawn larger than the slot spacing on purpose: the cars read on a phone; the lanes stay put.
           shadow(g, 1, 3, 26, 17, 0.5);
           if (!miniature(g, i ? 'red-car' : 'cream-car', 0, 0, 46, 29)) stamp(g, 'car' + i, 0, 0, 46, 29, carArt[i]);
+          g.fillStyle=i?'#fff0c8':'#852839';
+          for(const y of [-3,1])g.fillRect(9,y,9,2);
           g.restore();
         });
         // Speed gauge in the infield: the red end is too fast for a curve.
@@ -2609,6 +2611,8 @@ for (const [id, team] of [
             g.translate(u.x, u.y);
             g.rotate(u.angle);
             if (!miniature(g, u.p ? 'red-tank' : 'teal-tank', 0, 0, 61, 46)) stamp(g, 'tank' + u.p, 0, 0, 61, 46, tankArt[u.p]);
+            g.fillStyle='#ffe4ab';
+            for(const y of [-12,10])g.fillRect(-14,y,team ? 12 : 6,2);
             g.restore();
             if (u === me) a.tag(g, '나', ...a.above(u.x, u.y, 38), 14, '#2a2a1f', '#f3cf7ae6');
             else if (!u.p) a.tag(g, '팀', ...a.above(u.x, u.y, 34), 13, '#e9fbff', '#1d5560dd');
@@ -2887,6 +2891,10 @@ arcade(
           if (kind === 'balloon') stamp(g, 'tg-balloon', x, y, 52, 100, paintBalloon);
           else if (kind.endsWith('Ufo')) stamp(g, 'tg-' + kind, x, y, 66, 46, ufos[kind]);
           else stamp(g, 'tg-' + kind, x, y, kind === 'giant' ? 78 : 62, kind === 'giant' ? 78 : 62, plates[kind]);
+            if(plates[kind]){
+              g.strokeStyle='#ffe3af';g.lineWidth=1.4;g.beginPath();
+              g.arc(x,y,kind==='giant'?34:26,3.48,5.52);g.stroke();
+            }
           g.restore();
           // about to drop: a thin warning ring (also the cue under reduced motion, where nothing blinks)
           if (UP - t.up < 0.5) circle(g, x, y, kind === 'giant' ? 40 : 32, '#e0603ccc', true);

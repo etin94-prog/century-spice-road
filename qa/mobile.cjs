@@ -30,12 +30,12 @@ async function mobile() {
       assert((await page.locator('#body').innerText()).includes('첫 수'));
       await page.locator('#close').tap();
       await page.locator('#options').tap();
-      await page.locator('#speed').selectOption('1.6');
+      await page.locator('select[name=gameSpeed]').selectOption('1.5');
       for(const [id,value] of [['music',0],['sound',20]]) {
         await page.locator('#'+id).fill(String(value));
       }
       await page.reload();
-      assert.deepEqual(await page.evaluate(()=>[preferences.speed,preferences.music,preferences.sound]),[1.6,0,20]);
+      assert.deepEqual(await page.evaluate(()=>[GameSpeed.factor,preferences.music,preferences.sound]),[1.5,0,20]);
       await page.locator('#fullscreen').tap();
       await page.waitForFunction(()=>document.getElementById('fullscreen').getAttribute('aria-pressed')==='true');
       await page.setViewportSize({width:height,height:width});

@@ -430,7 +430,8 @@ function santorini(s) {
     if (god && s.phase !== "gods") v.prompt += " " + gods[god][0] + ": " + gods[god][1];
   }
   if (s.phase === "gods") {
-    if (!s.gods.length)
+    v.prompt=s.p===1?"제시된 두 신 중 하나를 먼저 고르세요.":s.offer?.length?gods[s.offer[0]][0]+"와 함께 제시할 두 번째 신을 고르세요.":"기본전을 택하거나 서로 다른 신 두 장을 제시하세요.";
+    if (!s.gods.length && !s.offer?.length)
       v.act(
         "기본전 · 능력 없이",
         () => {
@@ -441,13 +442,18 @@ function santorini(s) {
         "대국 방식",
       );
     for (const [key, [name, text]] of Object.entries(gods))
-      if (!s.gods.includes(key))
+      if (s.p===0 ? !s.offer?.includes(key) : !s.gods.includes(key) && (!s.offer || s.offer.includes(key)))
         v.act(
           name + " — " + text,
           () => {
-            s.gods[s.p] = key;
-            if (s.gods[0] && s.gods[1]) s.phase = "setup";
-            next(s);
+            if (s.p===0) {
+              (s.offer??=[]).push(key);
+              if(s.offer.length===2)next(s);
+            } else {
+              s.gods=[s.offer?.find(g=>g!==key)??s.gods[0],key];
+              s.phase="setup";
+              next(s);
+            }
           },
           1,
           "신 고르기",
@@ -537,6 +543,13 @@ function santorini(s) {
     v.act("이동 마치기", () => (s.phase = "build"), 1.5, "이동");
   if (s.phase === "build" || s.phase === "build2") {
     const again = s.phase === "build2";
+    const stock=[22,18,14,18];
+    s.board.forEach((h,i)=>{
+      if(h===4)stock[3]--;
+      const floors=h===4?s.domeLevels?.[i]??3:h;
+      for(let floor=0;floor<floors;floor++)stock[floor]--;
+    });
+    v.prompt+=" 남은 1·2·3층과 돔 "+stock.join(" / ");
     neighbors(s.worker, 5)
       .filter(
         (i) =>
@@ -565,7 +578,7 @@ function santorini(s) {
             s.board[i] === 3 && foe.some((w) => near(w) && s.board[w] === 2),
           gift =
             s.board[i] === 2 && foe.some((w) => near(w) && s.board[w] >= 2);
-        v.act(
+        if(stock[s.board[i]]>0) v.act(
           pos(i, 5) + " · " + (s.board[i] === 3 ? "돔" : s.board[i] + 1 + "층"),
           raise(false),
           threat
@@ -579,7 +592,7 @@ function santorini(s) {
                   : 0),
           "건축",
         );
-        if (god === "atlas" && s.board[i] < 3)
+        if (god === "atlas" && s.board[i] < 3 && stock[3]>0)
           v.act(pos(i, 5) + " · 돔 덮기", raise(true), gift ? 5 : -1, "아틀라스의 돔");
       });
     if (again) v.act("건축 마치기", endTurn, 0.8, "건축");

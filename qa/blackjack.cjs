@@ -55,7 +55,7 @@ for(let n=0;n<200;n++){
 assert(shuffles>=2);
 // A deal-time shuffle starts the count again from this hand's face-up cards.
 g=B.table(1,500,0);g.runningCount=9;g.shoe=Array(64).fill(9);assert(B.deal(g));assert.equal(g.shuffleCount,1);
-assert.equal(g.runningCount,[g.dealer[0],...g.hands[0].cards].reduce((n,id)=>n+hiLo(id),0));
+assert.equal(g.runningCount,[...(g.holeDown ? g.dealer.slice(0,1) : g.dealer),...g.hands[0].cards].reduce((n,id)=>n+hiLo(id),0));
 // Saved games from before the running count load and play on from zero.
 g=B.table(2,500,0);delete g.runningCount;delete g.holeDown;g.shoe=Array(100).fill(9);assert(B.deal(g));
 while(g.phase!=='result'){if(g.phase==='insurance')B.play(g,'decline');else if(g.phase==='play')B.play(g,'stand');else B.dealerStep(g,'Hell');}

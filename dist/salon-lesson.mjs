@@ -197,12 +197,17 @@ export const lessons = {
       put: (s) => {
         s.rows = [[12], [20, 21], [45], [60, 61, 62, 63, 64]];
         s.hands[0] = [13, 50, 65, 70];
+        // Complete this simultaneous round with known legal replies.
+        s.hands[1] = [22, 72, 73, 74];
+        s.hands[2] = [46, 75, 76, 77];
+        s.hands[3] = [47, 78, 79, 80];
         s.bids = [];
         delete s.queue;
       },
       say: "카드는 자기보다 작은 끝 카드 중 가장 가까운 줄에 붙습니다. 12 바로 다음이라 아무도 끼어들 수 없는 13을 내세요.",
       want: /^내 카드\|13$/,
-      yes: "13은 반드시 1열 두 번째에 들어갑니다. 65나 70을 냈다면 다섯 장이 찬 4열의 여섯 번째가 될 수 있습니다.",
+      replies: [22, 46, 47],
+      yes: "작은 수부터 놓아요. 내 13은 12 옆에, 상대의 22는 21 옆에, 46과 47은 45 옆에 붙어요. 내 벌점은 0점!",
       no: "4열은 이미 다섯 장입니다. 확실히 안전한 카드는 13입니다.",
     },
     {
@@ -688,8 +693,8 @@ export const lessons = {
       },
       say: "경계가 모두 정해졌습니다. 더 둘 곳이 없으면 통과합니다.",
       want: /\|통과$/,
-      yes: "양쪽이 연달아 통과하면 돌과 둘러싼 집을 세고, 백은 덤 6.5집을 받습니다. 잡은 것처럼 보이는 돌은 실제로 잡아낸 뒤 통과하세요.",
-      no: "내 집을 메우면 손해입니다. 통과를 누르세요.",
+      yes: "연속 통과 뒤 사석을 눌러 ×로 표시하세요. 양쪽이 동의하면 사석을 빼고 돌과 둘러싼 집을 합합니다. 백은 덤 6.5집을 받습니다.",
+      no: "더 둘 곳이 없다면 통과를 눌러 계가를 준비하세요.",
     },
   ],
 };
@@ -717,4 +722,29 @@ const practice = {
     { put(s) { s.bids.fill(null); }, say:"다음 예제에서는 5를 제출하세요.", want:/\|5 제출$/, yes:"마지막 숫자가 들어오면 한꺼번에 공개하여 보상의 주인을 정합니다.", no:"5 제출을 고르세요." },
   ],
 };
-for (const [id,,,,,,format] of newTables) lessons[id] = practice[format];
+// Use a fixed offer so the scoring pattern can be reproduced on retry.
+const tileGoals = {
+  groups: [0, "A2", "같은 토양을 위아래로 이으면 2점이에요."],
+  rainbow: [1, "A2", "서로 다른 두 색이 한 열에 있어 2점이에요. 같은 색이 겹치면 이 열은 0점이에요."],
+  mirror: [0, "D1", "A1과 D1은 거울처럼 마주 보는 한 쌍이에요. 유약이 같아 4점이에요."],
+  steps: [1, "A2", "바로 옆 산호와 높이가 하나 차이 나서 2점이에요."],
+};
+for (const [id,, ,goal,,,format,objective] of newTables) {
+  const list = practice[format].map(step => ({...step}));
+  if (format === "tiles") {
+    const [color, cell, yes] = tileGoals[objective];
+    list[0] = {
+      put(s) { s.offer = [0, color, 3]; },
+      say: "첫 번째 공용 타일을 고르고 내 판 왼쪽 위 A1에 놓으세요.",
+      want: /^1번째 .*\|A1$/, yes: "이 타일을 기준으로 점수를 만들어 볼게요.",
+      no: "첫 번째 타일을 고른 뒤 A1을 누르세요.",
+    };
+    list[1] = {
+      say: "남은 타일 중 첫 번째를 " + cell + "에 놓으세요.",
+      want: new RegExp("^1번째 .*\\|" + cell + "$"), yes,
+      no: "지금 맨 앞에 있는 타일과 " + cell + " 칸을 찾아보세요.",
+    };
+  }
+  list[0].say = goal + " " + list[0].say;
+  lessons[id] = list;
+}

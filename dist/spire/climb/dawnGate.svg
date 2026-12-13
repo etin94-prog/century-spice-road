@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<defs>
+<linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#ffffba"/><stop offset=".36" stop-color="#ffbd52"/><stop offset="1" stop-color="#ae4050"/></linearGradient>
+<linearGradient id="iron" x2=".7" y2="1"><stop stop-color="#83cfce"/><stop offset=".44" stop-color="#405b82"/><stop offset="1" stop-color="#161531"/></linearGradient>
+<g id="wing" stroke="#191632" stroke-width="4" stroke-linejoin="round">
+<path fill="url(#iron)" d="M110 107 48 65 6 14 18 82 40 113 9 100 21 139 43 158 24 155 51 190 73 190 48 222 97 216 121 183Z"/>
+<path fill="url(#gold)" d="M104 103 33 59 16 32 33 91 69 116 22 96 47 138 93 149 37 145 61 175 99 169Z"/>
+<path fill="url(#iron)" d="m112 103-28-23-31 16 18 29-9 25 14 26 9-30 16-1z"/>
+<path stroke="#ffa855" stroke-width="3" fill="none" d="m98 104-16-14-20 8 19 8-3 20"/>
+</g></defs>
+<ellipse cx="120" cy="223" rx="95" ry="11" fill="#120e20" opacity=".6"/>
+<circle cx="120" cy="89" r="72" fill="#4a253d" stroke="#ffc45c" stroke-width="5"/>
+<circle cx="120" cy="89" r="61" stroke="#ffb153" stroke-width="13" stroke-dasharray="3 9" fill="#ff9144" fill-opacity=".2"/>
+<use href="#wing"/><use href="#wing" transform="translate(240) scale(-1 1)"/>
+<path fill="url(#iron)" stroke="#100c26" stroke-width="5" d="m120 31 27 45-12 33 28 58-43 63-43-63 26-58-13-33z"/>
+<path fill="url(#gold)" stroke="#38162d" stroke-width="4" d="m120 5 12 60 28-30-18 59-22 31-24-34-16-56 28 30zM92 138l28 16 28-16-28 65z"/>
+<path fill="#25132e" d="m96 71 24 10 24-10-24 38Z"/>
+<path fill="#fffcc4" d="m104 78 16 6 16-6-16 17zm16 50 12 11-12 23-12-23z"/>
+</svg>

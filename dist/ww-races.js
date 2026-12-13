@@ -531,7 +531,7 @@ register(
       return ((theirs - mine + 4) * 100) / Math.max(1, mine) + bar[1 - p] * (2 + made(p)) * 2 - bar[p] * (2 + made(1 - p)) * 2;
     }
     // [the lead at which the AI doubles, the lead up to which it still takes].
-    const cubeAt = { easy: [14, 22], normal: [10, 14], hard: [8, 12], hell: [8, 12] };
+    const cubeAt = { easy: [14, 22], normal: [10, 14], hard: [8, 12], hell: [9, 13] };
     function wantsDouble(p) {
       // After the Crawford game the trailer has nothing to lose: it doubles at once.
       if (crawford === 2 && tally[1 - p] === goal - 1) return true;
@@ -564,6 +564,7 @@ register(
       }
       let best = null,
         top = -Infinity;
+      const finals=new Map();
       for (const path of sequences(points, bar, p, dice)) {
         if (!path.length || !allowed.some((m) => m.from === path[0].from && m.to === path[0].to && m.d === path[0].d)) continue;
         const b = points.slice(),
@@ -571,7 +572,27 @@ register(
           o = off.slice();
         for (const m of path) apply(b, c, o, p, m);
         const v = judge(b, c, o, p);
+        if(ui.level==='hell')finals.set(b.join(',')+'|'+c.join(','),{b,c,o,v,move:path[0]});
         if (v > top) (top = v), (best = path[0]);
+      }
+      // Compare the strongest positions against the opponent's best first die
+      // across all 36 rolls, without reading the actual future dice.
+      if(finals.size>1){
+        top=-Infinity;
+        for(const {b,c,o,v,move} of [...finals.values()].sort((a,b)=>b.v-a.v).slice(0,6)){
+          const values=range(6).map(i=>{
+            const replies=advances(b,c,1-p,i+1);
+            return replies.length?Math.min(...replies.map(m=>{
+              const bb=b.slice(),cc=c.slice(),oo=o.slice();
+              apply(bb,cc,oo,1-p,m);
+              return judge(bb,cc,oo,p);
+            })):v;
+          });
+          let total=0;
+          for(const a of values)for(const z of values)total+=Math.min(a,z);
+          const result=o[p]===15?Infinity:.35*v+.65*total/36;
+          if(result>top){top=result;best=move;}
+        }
       }
       return best ? () => cur.play(best) : null;
     });

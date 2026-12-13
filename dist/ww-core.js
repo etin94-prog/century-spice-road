@@ -182,15 +182,17 @@ export function optionRows(def) {
 export function clearSave(id) {
   store.drop('ww-save-v1:' + id);
 }
-// The generic AI pick: normal and hard take the highest weight (ties at random), easy takes any
+// Normal and hard may choose a close alternative, easy takes any
 // legal option half of the time. A module chooser may call it for its fallback.
 export function pickByLevel(options, level = 'normal') {
   if (!options?.length) return null;
   if (level === 'easy' && Math.random() < 0.5) return options[random(options.length)];
   const best = Math.max(...options.map((o) => o.weight));
-  const ranked=options.slice().sort((a,b)=>b.weight-a.weight);
-  if(level==='normal'&&ranked.length>1&&best-ranked[1].weight<.5&&Math.random()<.15)return ranked[1];
-  if(level==='hard'&&ranked.length>1&&best-ranked[1].weight<.15&&Math.random()<.03)return ranked[1];
+  const tolerance={normal:Math.max(2,Math.abs(best)*.3),hard:Math.max(1,Math.abs(best)*.1)}[level];
+  if(tolerance && Math.random()<(level==='normal'?.18:.04)){
+    const close=options.filter(o=>o.weight<best && best-o.weight<=tolerance && (best<0||o.weight>=0));
+    if(close.length)return close[random(close.length)];
+  }
   const top = options.filter((o) => o.weight === best);
   return top[random(top.length)];
 }

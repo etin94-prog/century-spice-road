@@ -76,8 +76,33 @@ const Hula=(()=>{
     if(g.phase==='draw'){if(level==='Easy'&&Math.random()<.55)return {kind:'draw'};if(canStop(g)&&points(p.cards)<=6)return {kind:'stop'};const best=thanks(g)[0];return best?{kind:'thanks',cards:best.filter(c=>c!==g.discard.at(-1))}:{kind:'draw'};}
     const best=groups(p.cards)[0];if(best)return {kind:'meld',cards:best};
     if(p.open)for(const c of p.cards){const group=g.groups.findIndex(m=>fits(m.cards,c));if(group>=0)return {kind:'attach',cards:[c],group};}
-    const value=c=>rank(c)+(level==='Easy'?Math.random()*20:0)+(level==='Hell'?groups(p.cards.filter(x=>x!==c)).length*3:0)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*(level==="Hard"||level==="Hell"?8:5);
+    if(level==='Hell')return {kind:'discard',cards:[chooseDiscard(g,p.cards)]};
+    const value=c=>rank(c)+(level==='Easy'?Math.random()*20:0)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*(level==='Hard'?8:5);
     return {kind:'discard',cards:[p.cards.slice().sort((a,b)=>value(b)-value(a))[0]]};
+  }
+
+  // All existing melds have been played. Count distinct unseen draws that
+  // would complete a triple, without looking at opponents or the draw pile.
+  function chooseDiscard(g,hand){
+    const visible=new Set([...hand,...g.discard,...g.groups.flatMap(group=>group.cards)]);
+    const outs=hand.map(()=>new Set());
+    for(let i=0;i<hand.length;i++){
+      for(let j=0;j<i;j++){
+        const a=hand[i],b=hand[j];
+        if(rank(a)!==rank(b)&&suit(a)!==suit(b))continue;
+        for(let draw=0;draw<52;draw++){
+          if(visible.has(draw)||!meld([a,b,draw]))continue;
+          for(let k=0;k<hand.length;k++){
+            if(k!==i&&k!==j)outs[k].add(draw);
+          }
+        }
+      }
+    }
+    // A live draw is worth keeping a pair over most high deadwood.
+    const value=i=>rank(hand[i])+9*outs[i].size;
+    let best=0;
+    for(let i=1;i<hand.length;i++)if(value(i)>value(best))best=i;
+    return hand[best];
   }
   return {start,deal,play,ai,caller,groups,thanks,canStop,points,rank,meld,fits};
 })();

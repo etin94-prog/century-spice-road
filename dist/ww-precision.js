@@ -1516,7 +1516,11 @@ for (const id of [32, 35])
       function carromArt(g, b, name) {
         const image=window.WWComponentArt?.image('35-carrom/carrom-' + name);
         if (!image) return false;
-        v.upright(g, b.x, b.y, () => g.drawImage(image, -b.r, -b.r, b.r * 2, b.r * 2));
+        v.upright(g, b.x, b.y, () => {
+          g.drawImage(image, -b.r, -b.r, b.r * 2, b.r * 2);
+          ring(g,0,0,b.r*.69,name==='striker'?'#ca7636':'#f9cb87aa',.86);
+          ring(g,0,0,b.r*.82,'#32140770',.6);
+        });
         return true;
       }
       function coin(g, b) {
@@ -2514,7 +2518,12 @@ sport(
       shadow(q, 307, 192, 196, 196, 0.85);
       // number ring
       circle(q, 300, 180, 174, '#161b1c');
-      ring(q, 300, 180, 172.5, '#c9cfcf55', 1);
+      ring(q, 300, 180, 172.5, '#dfb87a', 2);
+      for(let i=0;i<20;i++){
+        const a=(i+.5)*Math.PI/10,x=300+169*Math.cos(a),y=180+169*Math.sin(a);
+        circle(q,x,y,1.9,'#734226');
+        circle(q,x-.45,y-.55,1.25,'#f5dba3');
+      }
       const black = '#1d2323',
         ivory = '#ecdcb4',
         scarlet = '#c83c30',

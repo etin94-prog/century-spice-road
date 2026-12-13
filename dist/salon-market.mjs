@@ -447,6 +447,7 @@ function red(s) {
         () => {
           if (x != null) pal.push(x);
           s.hand[s.p] = a.filter((z) => z !== x && z !== y);
+          if(y!=null) (s.canvas??=[]).push(y);
           s.rule = r;
           next(s, alive);
         },

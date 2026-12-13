@@ -32,7 +32,25 @@ export function setupPuzzle(s){const id=s.id,t=tier(s),rand=()=>puzzleRandom(s);
  if(id===38){const made=jugs(rand,t);s.jug=made.jug.slice();s.goal=made.goal;s.par=made.par;s.water=[0,0];}
  if(id===39)s.bank=[0,0,0,0];
  if(id===40){s.n=5;s.b=Array(25).fill(0);for(const i of shuffle(s,range(25)).slice(0,8))toggled(s,i);}
- if(id===41||id===42){s.n=6;s.b=range(36).map(()=>Math.floor(puzzleRandom(s)*4));if(id===42)s.b[1]=s.b[0];}
+ if(id===41||id===42){s.n=6;s.b=range(36).map(()=>Math.floor(puzzleRandom(s)*4));if(id===42)s.b[1]=s.b[0];
+ else {
+  // Only ship deals with a witnessed solution. A greedy miss triggers a new deal.
+  for(let trial=0;trial<32;trial++){
+   const b=s.b.slice();
+   for(let step=0;step<14;step++){
+    const cells=region({n:6,b},0);
+    if(cells.length===36)break;
+    const candidates=range(4).filter(x=>x!==b[0]).map(x=>{
+     const next=b.slice();for(const j of cells)next[j]=x;
+     return {x,size:region({n:6,b:next},0).length};
+    });
+    const best=candidates.sort((a,b)=>b.size-a.size)[0].x;
+    for(const j of cells)b[j]=best;
+   }
+   if(b.every(x=>x===b[0]))break;
+   s.b=trial===31?range(36).map(i=>(i%6+Math.floor(i/6))%4):range(36).map(()=>Math.floor(puzzleRandom(s)*4));
+  }
+ }}
  if(id===43){s.n=3;setRound(s);}
  if(id===44)seqRound(s);
  if([45,48,50].includes(id)){// A random Latin square, then givens are removed while a solver still finds one answer.

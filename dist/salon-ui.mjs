@@ -1,9 +1,9 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=art-3";
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=touch-2";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=art-3";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=touch-2";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
-import { lessons, seatsFor } from "./salon-lesson.mjs";
+import { lessons, seatsFor } from "./salon-lesson.mjs?v=six-2";
 import { pointName } from "./salon-go.mjs";
 import { tiles } from "./salon-tiles.mjs";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs";
@@ -94,10 +94,10 @@ const guides = [
   "같은 공방에서 한 무늬를 모두 가져오면 나머지는 중앙으로 갑니다. 준비 줄을 완성하면 벽면에 한 장을 붙입니다. 연결된 타일은 점수를 얻고 바닥 타일은 감점됩니다. 가로줄을 완성한 라운드에 끝납니다.",
   "손패 한 장을 같은 색 원정에 오름차순으로 내거나 버린 뒤 한 장을 뽑습니다. 시작한 원정은 −20점에서 출발하고 투자 카드는 배수를 올립니다. 세 판을 합산합니다.",
   "네 주사위를 두 쌍으로 나눕니다. 한 턴에 최대 세 봉우리를 오릅니다. 캠프를 확보하기 전에 이동에 실패하면 그 턴의 전진을 잃습니다.",
-  "정원의 빈칸에 놓거나 기존 숫자를 교체합니다. 빈칸을 건너뛰더라도 같은 줄과 열에서 숫자가 증가해야 합니다. 비공개로 뽑은 클로버는 버릴 수 있습니다.",
+  "정원의 빈칸에 놓거나 기존 숫자를 교체합니다. 빈칸을 건너뛰더라도 같은 줄과 열에서 숫자가 증가해야 합니다. 비공개로 뽑은 클로버는 버릴 수 있습니다. 마지막 비공개 타일을 뽑은 차례까지 마치면 빈칸이 가장 적은 사람이 이깁니다.",
   "모두 한 장씩 고른 뒤 작은 카드부터 처리합니다. 내 숫자보다 작은 끝 카드 중 가장 가까운 줄에 붙입니다. 여섯 번째로 들어가면 앞의 다섯 장을 받습니다. 가장 낮으면 받을 줄을 직접 고릅니다.",
-  "기본전 또는 신의 능력 8종(아폴로·아르테미스·아테나·아틀라스·데메테르·헤파이스토스·미노타우로스·판) 가운데 골라 둡니다. 위로 올라 3층에 서면 승리합니다. 각자 두 일꾼을 놓고 한 일꾼을 이웃 칸으로 이동한 뒤 그 주변에 건축합니다. 한 층까지만 올라가며 돔은 통과할 수 없습니다.",
-  "전반에는 부동산에 입찰하고 후반에는 동시에 건물을 골라 수표를 받습니다. 패스하면 가장 낮은 매물을 가져가며 입찰액 절반을 올림해 냅니다. 최종 낙찰자는 전액을 냅니다.",
+  "기본전 또는 신의 능력 8종(아폴로·아르테미스·아테나·아틀라스·데메테르·헤파이스토스·미노타우로스·판) 가운데 골라 둡니다. 위로 올라 3층에 서면 승리합니다. 신을 쓸 때는 선공이 두 장을 제시하고 후공이 먼저 한 장을 고릅니다. 각자 두 일꾼을 놓고 한 일꾼을 이웃 칸으로 이동한 뒤 그 주변에 건축합니다. 한 층까지만 올라가며 돔은 통과할 수 없습니다.",
+  "전반에는 부동산에 입찰하고 후반에는 동시에 건물을 골라 수표를 받습니다. 패스하면 가장 낮은 매물을 가져가며 입찰액 절반을 내림해 돌려받습니다. 예를 들어 5를 걸면 2를 돌려받고 3을 냅니다. 최종 낙찰자는 전액을 냅니다.",
   "카드와 쌓인 칩을 모두 가져오거나 칩 하나를 내고 넘깁니다. 칩이 없으면 받아야 합니다. 연속된 카드 묶음은 가장 낮은 수만 벌점입니다.",
   "같은 색 연속 숫자, 같은 숫자 셋, 같은 색, 연속 숫자, 단순 합 순으로 강합니다. 공개된 카드만으로 승리를 입증하면 먼저 선점할 수 있고 동률이면 먼저 완성한 쪽이 얻습니다. 연속 세 돌 또는 총 다섯 돌로 승리합니다.",
   "카드를 뽑아 최대 세 장인 줄에 놓거나 한 줄을 받습니다. 받은 사람은 그 라운드에서 빠집니다. 가장 많은 세 색은 가점, 다른 색은 감점이며 조커는 유리하게 배분합니다.",
@@ -177,7 +177,7 @@ let onlineSource = null;
 document.title = name + " · 모바일 보드게임";
 $("rule").textContent =
   tableGuides[id] ?? guides[catalog.indexOf(game)] ??
-  "흑 선공, 백 덤 6.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 죽은 돌은 잡아낸 뒤 통과하세요. 양쪽이 연속 통과하면 돌과 둘러싼 빈집을 합산합니다.";
+  "흑 선공, 백 덤 6.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 양쪽이 연속 통과하면 사석을 표시하고 두 사람이 계가에 동의합니다. 이견이 있으면 대국을 재개하세요. 남은 돌과 둘러싼 빈집을 합산합니다.";
 $("more").hidden = Boolean(family);
 $("more").href =
   "https://boardgamearena.com/gamepanel?game=" +
@@ -282,7 +282,7 @@ function decorate(node, label) {
   const line = id === "azul" && /^(\d)단 (\S+) (\d)\/\d$/.exec(label);
   if (line) {
     const [, size, mark, held] = line,
-      tone = /t(\d)/.exec(node.className)?.[1] ?? "7",
+      tone = /\bt(\d)\b/.exec(node.className)?.[1] ?? "7",
       slots = element("span", "lineSlots");
     slots.setAttribute("aria-hidden", "true");
     for (let k = Number(size); k >= 1; k--) {
@@ -620,6 +620,10 @@ function render() {
     ]
     : visibleGroups;
   for (const g of ordered) {
+    if (id==="thanks" && g.label.includes(" · 칩 ")) {
+      const owner=s.chips.findIndex((_,i)=>g.label.startsWith(pawn(i)+" · "));
+      if(owner>=0) g.label=pawn(owner)+" · 칩 "+(owner===seat()||s.done?s.chips[owner]:"비공개");
+    }
     if (observing && ["내 패", "내 카드", "선택한 카드"].includes(g.label))
       continue;
     const box = element("section", "boardgroup" + (g.cols ? " gridgroup" : ""));
@@ -726,7 +730,45 @@ function render() {
     red: s.deck, lucky: s.bag, inca: s.deck,
   };
   const stock = backPiles[id];
-  if (stock?.length) {
+  let plant;
+  if (id === "lucky") {
+    const held=board.querySelector(".garden-tray .in-hand");
+    const oldGarden=board.querySelectorAll("[data-mine] .grid .piece");
+    const tray = element("section", "garden-tray");
+    const take = (test, cls, text, label) => {
+      const m = !observing && v.moves.find(test);
+      const token = m ? choose(m) : element("span", "");
+      if (m) direct.add(m);
+      token.classList.add(cls);
+      token.textContent = text;
+      token.setAttribute("aria-label",label);
+      token.title = label;
+      tray.append(token);
+      return token;
+    };
+    take(m=>m.label==="새 클로버 뽑기","garden-bag",String(stock.length),"새 클로버 뽑기 · 남은 "+stock.length+"개");
+    if (s.draw && !observing) {
+      const picked=take(()=>false,"garden-token",String(s.draw),"선택한 클로버 "+s.draw);
+      picked.classList.add("in-hand");
+    }
+    for(const x of s.open){
+      take(m=>m.group==="공개 클로버" && m.label==="클로버 "+x,"garden-token",String(x),"공개 클로버 "+x);
+    }
+    if (!lesson && !observing && !s.open.length && !s.draw) tray.append(element("small","","주머니를 눌러 뽑으세요"));
+    fragment.prepend(tray);
+    for (const cell of fragment.querySelectorAll(".grid .piece")) {
+      const value=Number(cell.dataset.value);
+      cell.classList.add(value ? "garden-token" : "garden-hole");
+      if (value) {
+        cell.textContent=String(value);
+        if (held && cell.closest("[data-mine]") && held.textContent===String(value)) {
+          const old=oldGarden[Array.from(cell.parentElement.children).indexOf(cell)];
+          if(old?.dataset.value!==cell.dataset.value) plant={cell,from:held.getBoundingClientRect()};
+        }
+      }
+    }
+    for(const tile of fragment.querySelectorAll(".garden-token")) tile.dataset.tint=Number(tile.textContent)%4;
+  } else if (stock?.length) {
     const box=element("section","boardgroup stock-deck");
     box.setAttribute("aria-label","남은 더미 "+stock.length+"장");
     box.append(element("h3","","남은 더미"));
@@ -739,6 +781,16 @@ function render() {
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
   const motionTime = motion.settle();
+  if(plant && !matchMedia("(prefers-reduced-motion: reduce)").matches){
+    const {cell,from}=plant, to=cell.getBoundingClientRect();
+    const x=from.left-to.left,y=from.top-to.top;
+    cell.style.zIndex="3";
+    cell.animate([
+      {transform:"translate("+x+"px,"+y+"px) scale(.8) rotate(-12deg)"},
+      {transform:"translate("+x*.52+"px,"+y*.52+"px) scale(1.15) rotate(6deg)",offset:.52},
+      {transform:"none"}
+    ],{duration:lesson?1450:420,easing:"ease-in-out"}).onfinish=()=>cell.style.removeProperty("z-index");
+  }
   if (endMotion) {
     timer=setTimeout(results,motionTime || 0);
     return;
@@ -831,6 +883,7 @@ function startLesson() {
   lessonMove(0);
 }
 function endLesson() {
+  clearTimeout(lesson.demoTimer);
   s = lesson.kept;
   lesson = null;
   $("lesson").hidden = true;
@@ -843,16 +896,45 @@ function endLesson() {
   motion.clear();
   render();
 }
+function playLessonMove(move, source) {
+  const replies = lesson.step.replies;
+  const start = replies && source?.getBoundingClientRect();
+  if (!replies) motion.snapshot(source, move);
+  move.run();
+  if (!replies) return;
+  for (const value of replies) {
+    const reply = engines[id](s).moves.find(m => m.group === "내 카드" && String(m.label) === String(value));
+    reply.run();
+  }
+  return () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    [move.label, ...replies].forEach((value, index) => {
+      const card = $("board").querySelector('[data-value="' + value + '"]');
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      const x = (index ? innerWidth * .83 : start?.left ?? 0) - box.left;
+      const y = (index ? $("lesson").getBoundingClientRect().bottom : start?.top ?? innerHeight) - box.top;
+      card.style.zIndex = "10";
+      card.animate([
+        {transform:"translate("+x+"px,"+y+"px) scale(1.12)",opacity:0},
+        {transform:"translate("+x+"px,"+y+"px) scale(1.12)",opacity:1,offset:.12},
+        {transform:"translate("+x*.48+"px,"+y*.5+"px) rotate(-8deg) scale(1.36)",opacity:1,offset:.52},
+        {transform:"none",opacity:1,boxShadow:"0 0 0 3px #ffe688",offset:.87},
+        {transform:"none",opacity:1}
+      ],{duration:1100,delay:index*1160,fill:"backwards",easing:"ease-in-out"})
+        .onfinish = () => card.style.removeProperty("z-index");
+    });
+  };
+}
 function lessonPlay(m, source) {
-  if (lesson.right) return;
+  if (lesson.right || lesson.preview) return;
   if (!lesson.step.want.test(m.group + "|" + m.label)) {
     lesson.note = lesson.step.no;
     cardAudio.cue("tick");
     lessonStrip();
     return;
   }
-  motion.snapshot(source, m);
-  m.run();
+  const reveal = playLessonMove(m, source);
   lesson.right = true;
   lesson.hint = false;
   lesson.note = lesson.step.yes;
@@ -863,10 +945,52 @@ function lessonPlay(m, source) {
   actionFeedback(0, m);
   render();
   lessonStrip();
+  reveal?.();
 }
 function showGoal() {
   for (const b of document.querySelectorAll("[data-goal]")) b.classList.add("lesson-goal");
   document.querySelector("#actions [data-goal]")?.scrollIntoView({ block: "nearest" });
+}
+// Keep the exercise state intact, including random hands and dice. Run the
+// demonstration on a copy, then give the same position back to the player.
+function previewMove() {
+  lesson.preview = s;
+  s = structuredClone(s);
+  const move = engines[id](s).moves.find(m => lesson.step.want.test(m.group + "|" + m.label));
+  if (!move) return retryMove();
+  selectedGroup = move.group;
+  lesson.hint = true;
+  lesson.note = "";
+  render();
+  const target = document.querySelector(".play-area [data-goal]");
+  target?.classList.add("demo-touch");
+  target?.scrollIntoView({block:"center",inline:"nearest"});
+  lessonStrip();
+  lesson.demoTimer = setTimeout(() => {
+    target?.classList.remove("demo-touch");
+    const reveal = playLessonMove(move, target);
+    playFeedback(cardAudio, id, move, false);
+    s.done = false;
+    s.p = 0;
+    lesson.hint = false;
+    lesson.note = lesson.step.yes;
+    selectedGroup = null;
+    render();
+    lessonStrip();
+    $("lesson").scrollIntoView({block:"nearest"});
+    reveal?.();
+  }, 1600);
+}
+function retryMove() {
+  clearTimeout(lesson.demoTimer);
+  s = lesson.preview;
+  lesson.preview = null;
+  lesson.note = "";
+  lesson.hint = true;
+  selectedGroup = engines[id](s).moves.find(m => lesson.step.want.test(m.group + "|" + m.label))?.group;
+  motion.clear();
+  render();
+  lessonStrip();
 }
 function lessonStrip() {
   const { at, step, right, note } = lesson,
@@ -883,22 +1007,31 @@ function lessonStrip() {
     return b;
   };
   key("그만하기", endLesson);
-  if (right)
+  if (lesson.preview) {
+    head.textContent = "동작 시범 · " + (at + 1) + " / " + lessons[id].length;
+    say.textContent = note || step.say;
+    key("직접 해보기", retryMove, "lesson-next");
+  } else if (right)
     key(last ? "배우기 마침" : "다음", last ? endLesson : () => lessonMove(at + 1), "lesson-next");
-  else
+  else {
+    key("▶ 시범", previewMove, "lesson-next");
     key("어디인가요?", () => {
       // The asked-for move may sit on another tab of actions.
       selectedGroup = engines[id](s).moves.find((m) => step.want.test(m.group + "|" + m.label))?.group;
       lesson.hint = true;
       render();
     });
+  }
   const strip = $("lesson");
-  strip.dataset.state = right ? "right" : note ? "wrong" : "ask";
-  strip.replaceChildren(head, say, ...(note && !right ? [element("p", "lesson-no", note)] : []), keys);
+  strip.dataset.state = lesson.preview ? "demo" : right ? "right" : note ? "wrong" : "ask";
+  strip.dataset.previewResult = String(Boolean(lesson.preview && note));
+  strip.replaceChildren(head, say, ...(note && !right && !lesson.preview ? [element("p", "lesson-no", note)] : []), keys);
   if (right) strip.scrollIntoView({ block: "nearest" });
 }
 $("learn").hidden = Boolean(inviteId) || !lessons[id];
 $("learn").onclick = startLesson;
+const clip = window.tableClip?.("salon-" + id);
+if (clip && !$("learn").hidden) $("learn").after(clip);
 if (!inviteId) {
   try {
     if (!localStorage.getItem("lesson-done-salon-" + id)) $("help").classList.add("lesson-new");

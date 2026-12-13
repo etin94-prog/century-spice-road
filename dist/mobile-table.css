@@ -309,3 +309,78 @@ html.card-landscape:is([data-table="blackjack"], [data-table="card-table"], [dat
   @keyframes tableBump { 40% { transform: translateY(-3px) scale(1.12); } }
   @keyframes tableNudge { 25% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
 }
+
+/* Reserve the action row even while cards are dealt or the hand grows. */
+@media (orientation: landscape) and (max-height: 420px) {
+  html:is([data-table="blackjack"], [data-table="tichu"], [data-table="card-table"]) main {
+    height: 100dvh;
+  }
+  html:is([data-table="blackjack"], [data-table="tichu"], [data-table="card-table"]) main > .felt {
+    min-height: 0;
+    overflow: auto;
+    justify-content: safe center;
+    padding-block: 4px;
+  }
+  html[data-table="blackjack"] .felt:has(.hand) .rail { display: none; }
+  html[data-table="blackjack"] .felt:has(.hand) { --card: clamp(38px, 12dvh, 50px); }
+  html[data-table="blackjack"] #hands:has(.hand:only-child) .hand {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    column-gap: 10px;
+  }
+  html[data-table="blackjack"] #hands:has(.hand:only-child) .cards {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+  html[data-table="blackjack"] #hands .handMeta { justify-content: center; }
+  :is(.hula, .tichu) #myCards {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    padding-block: 12px 6px;
+  }
+  :is(.hula, .tichu) #myCards .handBtn { flex-shrink: 0; }
+  .hula .localSeat { max-width: 100%; }
+  .hula .localSeat > div:first-child { flex: none; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  :is(.hula, .tichu) .felt {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    align-content: safe center;
+  }
+  :is(.hula, .tichu) .localSeat { grid-column: 1 / -1; justify-self: center; }
+  :is(.hula, .tichu) .centerBoard { min-width: 0; }
+  :is(.hula, .tichu) .boardTitle { gap: 4px; font-size: 12px; }
+  :is(.hula, .tichu) .opponent { padding-inline: 2px; }
+  .tichu #boardCards { max-height: 54px; overflow: auto; }
+}
+
+@media (orientation: landscape) and (max-width: 720px) {
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header > label:has(select) {
+    font-size: 0;
+    flex: none;
+  }
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > header select {
+    font-size: 13px;
+    padding-inline: 2px;
+    width: 76px;
+  }
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > .dock {
+    gap: 3px;
+  }
+  html:is([data-table="blackjack"], [data-table="card-table"], [data-table="tichu"]) main > .dock button {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .poker #controls { gap: 3px; }
+  .poker #controls button { font-size: 13px; padding-inline: 5px; min-width: 44px; }
+  .poker #controls [data-act="fold"] { margin-inline-end: 6px; }
+  .poker #controls .betSizer { flex: 1 1 204px; gap: 3px; }
+  .poker #controls .betSizer input { min-width: 56px; width: 56px; }
+  .poker #myCards { flex-wrap: nowrap; flex-shrink: 0; }
+  .poker .felt .localSeat { padding-inline: 4px; gap: 3px; }
+  .poker .opponent { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .poker .opponent .miniCards { grid-area: 1 / 2 / 3 / 3; }
+  .poker .opponent small { font-size: 12px; }
+}

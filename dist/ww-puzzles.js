@@ -937,7 +937,7 @@ for (const [id, spider] of [
       : '열의 노출된 카드를 선택한 뒤 색이 다르고 한 단계 높은 카드 위에 쌓습니다. 빈 열에는 K만 놓을 수 있습니다. A부터 무늬별 기초 더미를 완성하세요. 카드를 누르면 기초 더미, 그다음 열 순서로 가장 좋은 자리로 옮겨집니다. 첫 수 전에 1장·3장 넘기기를 고릅니다.',
     (ui) => {
       // Options before the first move: draw one or three (Klondike), one, two or four suits (Spider).
-      let draw3 = !spider && (ui.level==='normal'?setting('klondike-draw',1,[1,3])===3:['hard','hell'].includes(ui.level)),
+      let draw3 = !spider && setting('klondike-draw',['hard','hell'].includes(ui.level)?3:1,[1,3])===3,
         suitCount = spider ? (ui.level==='normal'?setting('spider-suits',1,[1,2,4]):{easy:1,hard:2,hell:4}[ui.level]) : 4;
       const stock = [],
         cols = [];

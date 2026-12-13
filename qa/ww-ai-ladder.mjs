@@ -90,6 +90,11 @@ async function game(id, a, b, seats) {
     const live = list.filter(opener);
     if (!live.length) return null;
     // Last card: the AI seats call it by themselves; the bottom seat has a key for it.
+    // The bottom seat must confirm the rank it picked before choosing another.
+    if(id===24){
+      const counts=live.filter(el=>el.classList.contains('count-pick'));
+      if(counts.length)return counts.at(-1);
+    }
     const call = live.find((el) => el.classList.contains('last-call'));
     if (call) return call;
     ctl.opts = ctl.opts.filter((o) => o.el.isConnected);
