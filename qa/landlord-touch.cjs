@@ -37,6 +37,19 @@ async function main(){
     assert(tools.bottom<=height,width+': skip button off screen')
     assert((await cards.at(-1).boundingBox()).y+(await cards.at(-1).boundingBox()).height<=tools.top+1,width+': third card under the buttons')
     assert((await box('.grid')).height>=140,width+': reels squeezed by the draft')
+    // Long rules must not push the third card underneath the sticky controls.
+    assert(await p.evaluate(()=>{
+     const rules=[...document.querySelectorAll('.offer .rule')]
+     const saved=rules.map(el=>el.innerHTML)
+     try{
+      for(const el of rules)el.textContent='인접한 심볼이 다섯 개 이상일 때 이번 스핀에 획득하는 코인이 두 배가 됩니다. '.repeat(4)
+      const top=document.querySelector('.picktools').getBoundingClientRect().top
+      return rules.length===3&&rules.every(el=>{
+       const target=el.closest('.take').getBoundingClientRect()
+       return target.height>=40&&target.bottom<=top+1&&el.getBoundingClientRect().bottom<=target.bottom+1
+      })
+     }finally{rules.forEach((el,i)=>{el.innerHTML=saved[i]})}
+    }),width+': long description overlaps draft controls')
    }
    if(tall){
     assert(await p.evaluate(()=>getComputedStyle(document.querySelector('.action')).position==='fixed'),'draft is a sheet')

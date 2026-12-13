@@ -304,3 +304,25 @@ html.turned output:not(:empty){left:40px;bottom:auto;top:50%;transform:translate
 :where(html.land) .choices .offer .take{padding-block:4px}
 :where(html.land) .action .picktools{padding:5px 8px 8px}
 :where(html.land) .action .picktools button{min-height:42px}
+
+/* Keep the three draft targets above the action row, even with long Korean
+   rules and a board-preview button. --vh also covers the turned phone view. */
+html.land .action:has(.offer:nth-child(3):last-child) .choices {
+  grid-template-rows: repeat(3, clamp(48px, calc((var(--vh) - 196px) / 3), 78px));
+}
+html.land .choices:has(.offer:nth-child(3):last-child) .offer {
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  container-type: size;
+}
+html.land .choices:has(.offer:nth-child(3):last-child) .offer .take {
+  padding-block: 2px;
+}
+html.land .choices .offer .offerText strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.land .choices .offer .rule { line-height: 1.25; }
+@container (max-height: 57px) {
+  html.land .choices .offer .rule { -webkit-line-clamp: 1; }
+}
