@@ -247,8 +247,98 @@ const Catan = (() => {
     if(points(s,s.turn)>=target(s)){s.winner=s.turn;s.phase='over';}
     return true;
   }
-  function ai(s){
+  // Estimate construction tempo from public production, our own resources
+  // and the bank. Hidden development cards never count towards rival scores.
+  function islandPlan(s,i){
+    const h=s.players[i].hand,production=zeros(),pip=t=>Math.max(0,6-Math.abs(7-t.num));
+    const level=s.players.map((_,j)=>points(s,j,false));
+    const mine=s.nodes.filter(v=>v.owner===i);
+    for(const v of mine)for(const j of v.tiles){
+      const t=s.tiles[j];if(t.res>=0&&t.res<5)production[t.res]+=pip(t)*v.level;
+    }
+    const sea=s.mode==='sea',ports=s.mode==='ports',knights=s.mode==='knights';
+    const weights=sea?[1.35,.9,1.3,1.24,1.14]:[1,.99,1,1.42,1.43];
+    const site=n=>{
+      const v=s.nodes[n];
+      let value=0;
+      for(const j of v.tiles){
+        const t=s.tiles[j],r=t.res;
+        if(r<0)continue;
+        value+=pip(t)*(r===8?2:weights[r]+(production[r]?0:.44));
+        if(sea&&t.island>0&&!s.players[i].islands.includes(t.island))value+=8;
+      }
+      if(v.port!==null)value+=(ports?6:0)+(v.port===-1?3:Math.min(4,(production[v.port]||0)*.55));
+      return value;
+    };
+    const legal=n=>s.nodes[n].owner<0&&!s.nodes[n].knight&&s.nodes[n].edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0);
+    const connected=n=>s.nodes[n].edges.some(j=>s.edges[j].owner===i);
+    const build=s.nodes.some((_,n)=>legal(n)&&connected(n));
+    const goals=[];
+    if(mine.some(v=>v.level===1))goals.push([costs.city,10]);
+    if(build)goals.push([costs.village,ports||sea?11:9]);
+    else goals.push([costs.road,4]);
+    if(!knights&&s.deck.length)goals.push([costs.buy,6]);
+    function quality(bag){
+      return Math.max(...goals.map(([cost,reward])=>{
+        const missing=cost.reduce((v,num,k)=>v+Math.max(0,num-bag[k])*(1+2/(2+production[k])),0);
+        return reward/(1+missing);
+      }));
+    }
+    const base=quality(h);
+    const delta=(x,n,y)=>{
+      const bag=h.slice();bag[x]+=n;if(y!=null)bag[y]++;
+      return quality(bag)-base;
+    };
+    let route,threshold;
+    function road(x,ship){
+      const edge=s.edges[x];
+      const access=n=>{
+        if(connected(n)||s.nodes[n].owner>=0)return 0;
+        if(legal(n))return site(n);
+        return Math.max(0,...s.nodes[n].edges.map(j=>{
+          const v=other(s.edges[j],n);
+          return s.edges[j].owner<0&&legal(v)&&!connected(v)?site(v)*.55:0;
+        }));
+      };
+      route??=longest(s,i);
+      threshold??=Math.max(4,...s.players.map((_,j)=>j===i?0:longest(s,j)));
+      const edges=s.edges.slice();edges[x]={...edge,owner:i,ship};
+      const length=longest({...s,edges},i);
+      if(length>threshold&&s.awards.road!==i)return 95;
+      const growth=Math.max(access(edge.a),access(edge.b));
+      return 3+growth+(length>route?6:0)-(build?9:0);
+    }
+    return ([k,x,y,z])=>{
+      switch(k){
+        case 'village':return 80+site(x);
+        case 'city':return 84+site(x)+(ports&&s.nodes[x].port!==null?5:0);
+        case 'road':case 'ship':return road(x,k==='ship');
+        case 'robber':{
+          const t=s.tiles[x];
+          return (1+pip(t))*t.ns.reduce((v,n)=>{
+            const node=s.nodes[n];
+            if(node.owner<0)return v;
+            return v+node.level*(node.owner===i?-6:1+level[node.owner]*.28);
+          },0);
+        }
+        case 'steal':return level[x];
+        case 'bank':{
+          const gain=delta(x,-z,y);
+          return gain>.1?gain*5+3:-4;
+        }
+        case 'accept':return level[s.offer.from]<target(s)-2&&delta(s.offer.want,-1,s.offer.give)>0?5:-2;
+        case 'gold':case 'gain':case 'water':return delta(x,1)*8+(weights[x]||1)/(1+h[x]);
+        case 'discard':return delta(x,-1)*5+h[x];
+        case 'take':return 19-s.bank[x]-h[x]+delta(x,1);
+        case 'buy':return 32;
+        case 'alchemy':return s.tiles.reduce((v,t)=>v+(t.num===y+z?t.ns.reduce((n,j)=>n+(s.nodes[j].owner===i?s.nodes[j].level:0),0):0),0);
+      }
+    };
+  }
+  function ai(s,level=s.difficulty||'Medium'){
     const opts=choices(s),i=actor(s),h=s.players[i].hand;
+    if(opts.length===1)return opts[0];
+    const plan=level==='Hell'?islandPlan(s,i):null;
     const fertility=n=>s.nodes[n].tiles.reduce((a,j)=>a+Math.max(0,6-Math.abs(7-s.tiles[j].num)),0);
     function rank([k,x,y,z]){
       switch(k){
@@ -277,7 +367,7 @@ const Catan = (() => {
         case 'bank':return h[x]>=z && h[x]>h[y]+1 && h[y]<2?26-h[y]:-5;
         case 'offer':return -10;
         case 'accept':return h[s.offer.want]>h[s.offer.give]?2:-1;
-        case 'discard':case 'take':return k==='discard'?h[x]:s.players.reduce((v,p,j)=>v+(i===j?0:p.hand[x]),0);
+        case 'discard':case 'take':return k==='discard'?h[x]:19-s.bank[x]-h[x];
         case 'gain':return 5-h[x];
         case 'robber':return s.tiles[x].ns.reduce((n,v)=>n+s.nodes[v].level*(s.nodes[v].owner===i?-3:1),0);
         default:return 0;
@@ -285,7 +375,9 @@ const Catan = (() => {
     }
     let best, bestScore=-Infinity;
     for(const action of opts){
-      const score=rank(action)+Math.random();
+      const rating=plan?.(action)??rank(action);
+      const noise=level==='Easy'?12:level==='Medium'?3:1;
+      const score=rating+Math.random()*(rating>0?noise:1);
       if(score>bestScore){best=action;bestScore=score;}
     }
     return best;

@@ -84,14 +84,31 @@ function expert(g,hell){
         let value=net+worth(after)*.38+node.investment+10-depth*2.6-risk;
         if(hell){
           // An opponent who can deliver now may remove this order before our next turn.
-          if(depth===0&&race[i]===0)value+=net*.45;
+          if(depth===0&&race[i]===0)value+=net*.6;
           // Keeping a productive card ready can save an entire rest after delivery.
           const readyPower=q.hand.reduce((v,c)=>v+(!sum(c.cost)?worth(c.gain):c.up||Math.min(4,worth(c.gain)-worth(c.cost))),0);
           value+=Math.min(12,readyPower)*.27;
           // A nearby delivery frees the caravan and starts the next scoring cycle sooner.
-          value+=net/(depth+1)*.75;
+          value+=net/(depth+1)*.45+worth(after)*.48;
         }
-        if(terminal)value+=lead>=0?14:-5;
+        if(hell&&!terminal){
+          // Keep surplus aimed at a second distinct contract. Never assume a refill.
+          let follow=0;
+          for(let j=0;j<g.orders.length;j++){
+            if(j===i||race[j]<=depth)continue;
+            const order=g.orders[j];
+            const deficit=order.cost.reduce((n,v,t)=>n+Math.max(0,v-after[t])*(1+t*.45),0);
+            follow=Math.max(follow,Math.min(8,order.vp*.45)/(1+deficit));
+          }
+          value+=follow+Math.min(3,net/(depth+1)*.4);
+          // Points per turn matter more than nominal order size early on.
+          value-=depth*.35;
+          if(depth>0&&race[i]<depth)value-=4;
+        }
+        if(terminal){
+          const winning=lead>0||lead===0&&g.players.every((r,i)=>i<=g.turn||score(r)<rivalScore);
+          value+=hell?(winning?80:-14):(lead>=0?14:-5);
+        }
         if(last)value=net+sum(after.slice(1));
         remember(value,node.first||{kind:'order',i});
       });
@@ -109,6 +126,14 @@ function expert(g,hell){
           const card=g.market[a.i],owned=hand.length+used.length;
           const sameOutput=[...hand,...used].some(c=>c.gain.join()===card.gain.join()&&c.up===card.up);
           investment=((hell?engineFit(card,[...hand,...used]):engineStrength(card))-(sameOutput?2:0)-Math.max(0,owned-4)*1.6)*Math.min(1,remaining/3);
+          if(hell){
+            // Discount late engine building and reward a usable multi-batch trade.
+            const lift=worth(card.gain)-worth(card.cost);
+            const batches=sum(card.cost)?Math.min(...card.cost.map((n,t)=>n?Math.floor(bag[t]/n):Infinity)):0;
+            const repeatable=!sum(card.cost)?worth(card.gain):Math.min(6,lift*batches);
+            investment=Math.min(7,investment*.6)+Math.min(4,repeatable)*Math.min(1,remaining/3)-Math.max(0,owned-4);
+            if(sum(card.cost)&&covers(bag,card.cost))investment+=Math.min(2,remaining);
+          }
           hand.push(card);
         }
         let pursuit=-Infinity;
@@ -122,7 +147,7 @@ function expert(g,hell){
           const risk=depth>=race[i]?(hell?9:2):0;
           pursuit=Math.max(pursuit,(c.vp+coinPoints(g,i))*.64-1.55*missing+surplus*.26-risk);
         });
-        const position=pursuit+worth(bag)*.21+investment+hand.length*.20;
+        const position=pursuit+worth(bag)*(hell?.53:.21)+investment+hand.length*.20;
         const value=position-depth*1.65;
         remember(value,first);
         const key=bag.join()+'/'+hand.map(c=>c.cost.join('')+c.gain.join('')+c.up).sort().join('.');

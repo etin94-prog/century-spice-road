@@ -197,17 +197,102 @@ function guildAI(g,level){
     })):0;
     return score(q)*6+sum(q.bonus)*2.9+city*2+Math.max(0,...[...ids,...q.held].map(k=>progress(catalog[k])))+sum(q.tokens)*.48+q.tokens[5]*.8-q.held.length*.8+(q.city!=null?200:0);
   }
+  // A duel gives the opponent the very next pick. Check for visible wins
+  // and compare the two players' access to discounted cards.
+  const duel=g.cities&&g.players.length===2&&level==='Hell';
+  const danger=new Map();
+  if(duel){
+    const rival=g.players[1-g.turn];
+    for(const id of ids){
+      const c=catalog[id];
+      if(payment(rival,c)[5]>rival.tokens[5])continue;
+      const bonus=rival.bonus.slice();bonus[c.color]++;
+      const wins=g.cities.some(n=>cityEligible({...rival,bonus,cards:rival.cards.concat(id)},n));
+      danger.set(id,wins?90:(c.vp+1)*0.55);
+    }
+  }
+  function cityDuel(q){
+    const vp=score(q);
+    if(q.city!=null)return 1000+vp;
+    const missing=(bonus,points)=>Math.min(...g.cities.map(i=>{
+      const c=cityFaces[i],other=Math.max(0,...bonus.filter((_,k)=>!c.cost[k]));
+      const colors=sum(c.cost.map((v,k)=>Math.max(0,v-bonus[k])))+Math.max(0,c.wild-other);
+      return colors+Math.max(0,c.vp-points)*.5;
+    }));
+    const left=missing(q.bonus,vp);
+    let access=0;
+    for(const id of new Set([...ids,...q.held])){
+      if(q.cards.includes(id))continue;
+      const c=catalog[id];
+      const due=c.cost.map((v,i)=>Math.max(0,v-q.bonus[i]));
+      const need=Math.max(0,sum(due.map((v,i)=>Math.max(0,v-q.tokens[i])))-q.tokens[5]);
+      const cost=sum(due);
+      access+=(2+c.vp)/(1+cost)*3+(2+c.vp)/(1+need)*0.55;
+    }
+    return vp*7+sum(q.bonus)*7-left*3+access+sum(q.tokens)+q.tokens[5]-.8*q.held.length;
+  }
+  function expertPosition(q){
+    if(duel)return cityDuel(q);
+    const vp=score(q),bonuses=sum(q.bonus);
+    const deficit=n=>sum(patrons[n].map((v,i)=>Math.max(0,v-q.bonus[i])));
+    const noble=Math.max(0,...g.nobles.map(n=>6/(1+deficit(n))));
+    if(g.cities){
+      // Once the engine is built, avoid buying irrelevant zero-point cards.
+      // A permanent discount has value across the whole visible market.
+      if(q.city!=null)return 1000+vp;
+      const demand=q.bonus.reduce((v,count,k)=>v+ids.reduce((n,id)=>n+Math.min(count,catalog[id].cost[k]),0),0);
+      const left=Math.min(...g.cities.map(i=>{
+        const c=cityFaces[i],other=Math.max(0,...q.bonus.filter((_,k)=>!c.cost[k]));
+        const colors=sum(c.cost.map((v,k)=>Math.max(0,v-q.bonus[k])))+Math.max(0,c.wild-other);
+        return colors+Math.max(0,c.vp-vp)*.5;
+      }));
+      const options=ids.concat(q.held).filter(id=>!q.cards.includes(id)).map(id=>{
+        const c=catalog[id];
+        const need=Math.max(0,sum(c.cost.map((v,k)=>Math.max(0,v-q.bonus[k]-q.tokens[k])))-q.tokens[5]);
+        return (2+c.vp*2)/(1+need);
+      }).sort((a,b)=>b-a);
+      return position(q)+demand*.85-left*1.5+sum(options.slice(0,4))*.6;
+    }
+    let first=0,second=0;
+    const posts=q.posts?Math.min(q.bonus[4],2)*1.6+Math.min(q.bonus[3],3)*.8+q.posts.length*3:0;
+    for(const id of [...new Set([...ids,...q.held])]){
+      if(q.cards.includes(id)||g.forts?.[id]&&g.forts[id].seat!==g.turn)continue;
+      const c=catalog[id],need=c.cost.map((v,i)=>Math.max(0,v-q.bonus[i]-q.tokens[i]));
+      for(let gold=q.tokens[5];gold>0;gold--){
+        const i=need.indexOf(Math.max(...need));if(!need[i])break;need[i]--;
+      }
+      const turns=Math.max(Math.ceil(sum(need)/3),...need.map((v,i)=>g.bank[i]>=4?Math.ceil(v/2):v));
+      const visit=g.nobles.some(n=>deficit(n)===1&&patrons[n][c.color]>q.bonus[c.color]);
+      const utility=(4+c.vp*2.8+(visit?6:0)+(c.ability?2:0))/(1+turns+.25*Math.max(0,sum(need)-turns));
+      if(utility>first){second=first;first=utility;}else second=Math.max(second,utility);
+    }
+    const finish=vp>=15;
+    return vp*(g.last?100:8)+bonuses*4.5+posts+first+second*.31+noble+
+      sum(q.tokens)*.58+q.tokens[5]*.8-q.held.length*.9+(finish?1000:0);
+  }
   let best,max=-Infinity;
   for(const a of actions){
     const result=guildTurn(g,a,true);if(!result)continue;
-    let value=position(result.board.players[g.turn])+Math.random()*({Easy:7,Medium:2,Hard:.7,Hell:.12}[level]??1);
+    let value=level==='Hell'?expertPosition(result.board.players[g.turn]):position(result.board.players[g.turn])+Math.random()*({Easy:7,Medium:2,Hard:.7,Hell:.12}[level]??1);
+    if(level==='Hell'&&g.cities&&a.kind==='reserve')value-=1;
+    if(level==='Hell'&&!g.cities){
+      if(a.kind==='reserve')value-=2;
+      if(a.kind==='buy'||a.kind==='held'){
+        const card=catalog[a.i];
+        value+=6+Math.min(3,ids.filter(id=>catalog[id].cost[card.color]>p.bonus[card.color]).length*.4);
+      }
+    }
     if(['Hard','Hell'].includes(level)&&['reserve','buy'].includes(a.kind)){
       const c=catalog[a.i];
       for(const rival of g.players)if(rival!==p&&payment(rival,c)[5]<=rival.tokens[5]){
         value+=c.vp*.55;
-        if(level==='Hell'&&!g.cities&&score(rival)+c.vp>=15)value+=14;
+        if(level==='Hell'&&!g.cities){
+          const visit=g.nobles.some(n=>patrons[n].every((v,i)=>v<=rival.bonus[i]+Number(i===c.color)));
+          if(score(rival)+c.vp+(visit?3:0)>=15)value+=26;
+        }
       }
     }
+    if(duel&&(a.kind==='buy'||a.kind==='reserve'))value+=danger.get(a.i)||0;
     if(value>max){best={...a,choices:result.choices};max=value;}
   }
   if(best)return best;

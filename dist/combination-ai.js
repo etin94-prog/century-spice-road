@@ -3,10 +3,61 @@ function mixAI(g,level='Medium',considerRefresh=true){
   const actor=g.turn,p=g.players[actor];
   const sites=mixSites(g),orders=g.tiles.map((t,i)=>t.order?{cost:unitBag(t.order[0]),vp:t.order[1],i}:null).filter(Boolean);
   if(g.departures){
+    if(level==='Hell'){
+      const option=g.departures.indexOf(2),i=g.tiles.findIndex(t=>t.recipe==='00/11'||t.recipe==='000/12');
+      if(i>=0&&option>=0)return {edition:g.edition,combo:g.combo,kind:'depart',i,option};
+    }
     const i=g.tiles.findIndex(t=>t.recipe&&(t.recipe.startsWith('00/')||t.recipe.startsWith('01/')));
     return {edition:g.edition,combo:g.combo,i:i<0?g.tiles.findIndex(t=>t.recipe):i,kind:'depart',option:(actor+1)%g.departures.length};
   }
   const experienced=level==='Hard'||level==='Hell',expert=level==='Hell';
+  const sea=g.combo===12,advanced=expert&&g.combo!==13;
+  const goal=sea?4:8;
+  const finalRound=advanced&&g.players.some(q=>q.won.length>=goal);
+  const merchantValue=id=>{
+    const card=mixCards[id];
+    if(!total(card.cost))return card.up||value(card.gain);
+    return fits(p.bag,card.cost)?Math.min(3,value(card.gain)-value(card.cost)):0;
+  };
+  function tempo(t,c){
+    if(sea){
+      // Price sailing in playable cards. Used cards can pay before fresh ones.
+      let utility=-.7*Math.max(0,(c.fuel?.length||0)-p.used.length);
+      if(c.kind==='buyCard')utility+=merchantValue(g.market[t.slot])*2.3-4;
+      if(c.kind==='recover')utility+=p.hand.length?0:1.6;
+      if(c.prize?.startsWith('card'))utility+=merchantValue(g.market[+c.prize.at(-1)]);
+      if(c.build)utility+=p.tracks[t.suit]>=2?1:0;
+      return utility;
+    }
+    const workers=c.kind==='recover'?p.crew:p.ready-workerCost(p,t);
+    let utility=Math.min(4,workers)*.6;
+    if(c.build)utility+=2.5;
+    if(c.reward>=0){
+      const pile=g.prizes[t.special==='market'?'market':'outpost'][c.reward];
+      const earned={...p,bonus:p.bonus.concat(pile.at(-1))};
+      utility+=2*(mixScore(g,earned)-mixScore(g,p));
+    }
+    if(c.kind==='useMerchant')utility+=1.5;
+    return utility;
+  }
+  // Board geometry is constant during a decision. Use the same neighbor
+  // order as seaPath, once per origin instead of once per destination.
+  const routes=new Map();
+  function options(board,i){
+    if(!sea||!expert||i>=board.tiles.length)return mixOptions(board,i);
+    const from=board.players[actor].boat;
+    if(!routes.has(from)){
+      const paths=[],queue=[from];paths[from]=[];
+      for(const at of queue){
+        for(let j=0;j<board.tiles.length;j++){
+          if(paths[j]||!neighbors(board,at,j))continue;
+          paths[j]=paths[at].concat(j);queue.push(j);
+        }
+      }
+      routes.set(from,paths);
+    }
+    return mixOptions(board,i,{path:routes.get(from)[i]});
+  }
   const recent=g.log.filter(x=>x.who===actor).slice(0,expert?8:5);
   const evaluate=(bag,boat)=>{
     let best=-100;for(const o of orders){
@@ -16,11 +67,25 @@ function mixAI(g,level='Medium',considerRefresh=true){
     }return best+value(bag)*.28;
   };
   const ranked=[];
-  for(const [i,t] of sites.entries())for(const [option,c] of mixOptions(g,i).entries()){
+  for(const [i,t] of sites.entries())for(const [option,c] of options(g,i).entries()){
     if(c.kind==='refresh')continue;
     const boat=g.combo===12&&!t.special?i:p.boat,bag=trimBag(c.bag,capacity(p));
     let score=evaluate(bag,boat);
+    if(advanced)score+=tempo(t,c)+value(bag)*(sea ? .6 : .35)+total(bag)*(sea ? .7 : .55);
+    if(finalRound){
+      const a={edition:g.edition,combo:g.combo,i,kind:c.kind,option};
+      const trial=structuredClone(g);
+      if(mixApply(trial,a))ranked.push({a,score:mixScore(trial,trial.players[actor])});
+      continue;
+    }
     if(c.kind==='order')score+=150+g.tiles[i].order[1]*.7;
+    if(expert&&c.kind==='order'){
+      const trial=structuredClone(g);
+      mixApply(trial,{edition:g.edition,combo:g.combo,i,kind:c.kind,option});
+      score+=(mixScore(trial,trial.players[actor])-mixScore(g,p))*2;
+      if(g.players.some((q,j)=>j!==actor&&fits(q.bag,unitBag(t.order[0]))))score+=5;
+      if(trial.players[actor].won.length>=(g.combo===12?4:8)&&expRanks(trial)[0].i===actor)score+=200;
+    }
     if(c.build)score+=2.2+(c.prize?4:0);
     if(c.kind==='recover')score+=g.combo===12?(p.used.length+p.discards.length)*1.2-p.hand.length:2-p.ready*.6;
     if(c.kind==='buyCard')score+=Math.max(-4,5-(p.hand.length+p.used.length+p.discards.length)*.6);
@@ -35,7 +100,9 @@ function mixAI(g,level='Medium',considerRefresh=true){
   }
   ranked.sort((a,b)=>b.score-a.score);
   if(!ranked.length)throw Error('선택할 수 있는 행동이 없습니다.');
-  if(considerRefresh&&g.combo!==12&&level!=='Easy'&&ranked[0].a.kind!=='order'&&p.ready>=3){
+  // The refresh prompt needs a second action. Hell must not inspect the
+  // face-down refill to decide whether to take it.
+  if(considerRefresh&&!expert&&g.combo!==12&&level!=='Easy'&&ranked[0].a.kind!=='order'&&p.ready>=3){
     const preview=structuredClone(g);
     if(refreshMarket(preview)){
       const after=mixAI(preview,level,false),trial=structuredClone(preview);
@@ -45,14 +112,22 @@ function mixAI(g,level='Medium',considerRefresh=true){
       }
     }
   }
-  if(!experienced||ranked[0].a.kind==='order')return ranked[0].a;
+  if(finalRound||!experienced||ranked[0].a.kind==='order')return ranked[0].a;
   let best=ranked[0].a,max=-Infinity;
-  for(const item of ranked.slice(0,expert?5:3)){
-    const next=structuredClone(g);mixApply(next,item.a);next.turn=actor;
+  for(const item of ranked.slice(0,advanced?8:expert?5:3)){
+    const next=structuredClone(g);
+    // Do not score unrevealed merchant refills as next-turn options.
+    if(expert)next.merchantDeck=[];
+    mixApply(next,item.a);next.turn=actor;
     let future=-Infinity;
-    for(const [i,t] of mixSites(next).entries())for(const c of mixOptions(next,i)){
+    for(const [i,t] of mixSites(next).entries())for(const c of options(next,i)){
       if(c.kind==='refresh')continue;
-      future=Math.max(future,c.kind==='order'?90:evaluate(trimBag(c.bag,capacity(p)),g.combo===12&&!t.special?i:next.players[actor].boat));
+      const contested=expert&&c.kind==='order'&&g.players.some((q,j)=>j!==actor&&fits(q.bag,unitBag(t.order[0])));
+      const reward=expert&&c.kind==='order'?85+t.order[1]*1.5-(contested?36:0):90;
+      const bag=trimBag(c.bag,capacity(p));
+      const potential=evaluate(bag,sea&&!t.special?i:next.players[actor].boat);
+      const extra=advanced?value(bag)*.45+total(bag)*.5+(c.build?3:0)+(c.reward>=0?4:0):0;
+      future=Math.max(future,c.kind==='order'?reward:potential+extra);
     }
     const score=item.score+.52*future;if(score>max){max=score;best=item.a;}
   }

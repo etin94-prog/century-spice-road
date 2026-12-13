@@ -90,12 +90,16 @@ function expertMove(g){
   const p=g.players[g.turn],market=g.market.flat(),targets=[...market,...p.held];
   const points=score(p),late=points>=10||g.players.some(q=>score(q)>=12);
   const threat=new Map();
+  const missing=(n,bonus)=>sum(patrons[n].map((v,i)=>Math.max(0,v-bonus[i])));
+  const contested=n=>g.players.some(q=>q!==p&&missing(n,q.bonus)<=1);
   for(const id of market){
     const c=catalog[id];
     for(const q of g.players){
       if(q===p||payment(q,c)[5]>q.tokens[5])continue;
       const visit=g.nobles.some(n=>patrons[n].every((v,i)=>v<=q.bonus[i]+Number(i===c.color)));
-      if(score(q)+c.vp+3*Number(visit)>=15)threat.set(id,true);
+      const swing=c.vp+3*Number(visit);
+      const danger=score(q)+swing>=15?32:swing>=3?1.25*swing:0;
+      threat.set(id,Math.max(threat.get(id)||0,danger));
     }
   }
   function prospects(tokens,bonus,exclude){
@@ -107,7 +111,9 @@ function expertMove(g){
       while(gold-->0){const k=need.indexOf(Math.max(...need));if(!need[k])break;need[k]--;}
       const scarce=need.some((n,i)=>n>g.bank[i]);
       const turns=Math.max(Math.ceil(sum(need)/3),...need.map((n,i)=>g.bank[i]>=4?Math.ceil(n/2):n));
-      const value=(2.5+c.vp*3.4+Number(points+c.vp>=15)*6)/(1+turns+.65*Number(scarce));
+      const visit=g.nobles.some(n=>missing(n,bonus)===1&&patrons[n][c.color]>bonus[c.color]);
+      const vp=c.vp+(visit?3:0);
+      const value=(3+vp*3.8+Number(points+vp>=15)*8)/(1+turns+.65*Number(scarce));
       if(value>first){second=first;first=value;}else second=Math.max(second,value);
     }
     return first+.35*second;
@@ -125,7 +131,7 @@ function expertMove(g){
       after[color]--;a.drop[color]++;
     }
     const gained=(c?.vp||0)+(next.visits.length?3:0);
-    let value=prospects(after,next.bonus,buying?a.i:null)+sum(after)*.48+after[5]*.8+gained*4;
+    let value=prospects(after,next.bonus,buying?a.i:null)+sum(after)*.48+after[5]*.8+gained*4.5;
     if(c){
       const useful=targets.filter(id=>catalog[id].cost[c.color]>p.bonus[c.color]).length;
       const noble=Math.max(0,...g.nobles.filter(n=>patrons[n][c.color]>p.bonus[c.color]).map(n=>
@@ -133,8 +139,12 @@ function expertMove(g){
       value+=(late?1.4:3.8)+Math.min(1.8,useful*.19)+noble*4;
     }
     if(a.kind==='reserve')value-=1.25+p.held.length*.9;
-    if(a.kind!=='take'&&threat.has(a.i))value+=18;
-    if(points+gained>=15||g.last)value+=gained*12+(points+gained>=15?70:0);
+    if(next.visits.length){
+      a.noble=next.visits.find(contested)??next.visits[0];
+      if(contested(a.noble))value+=4;
+    }
+    if(a.kind!=='take')value+=threat.get(a.i)||0;
+    if(points+gained>=15||g.last)value+=gained*100+(points+gained>=15?1000:0);
     if(value>high){high=value;best=a;}
   }
   return best;

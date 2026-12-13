@@ -19,10 +19,12 @@ function lobby(){
   $('summary').textContent=[description[$('edition').value],loadNotice].filter(Boolean).join(' ');
   if(state)$('resume').textContent=modes[state.mode]+' 이어하기';
 }
-function seats(){const prior=$('humans').value;$('humans').replaceChildren();for(let i=1;i<=+$('count').value;i++)$('humans').add(new Option(i+'명 · AI '+(+$('count').value-i)+'명',i));if(prior&&+prior<=+$('count').value)$('humans').value=prior;}
+function showDifficulty(){$('difficultyRow').hidden=$('humans').value===$('count').value;}
+$('humans').onchange=showDifficulty;
+function seats(){const prior=$('humans').value;$('humans').replaceChildren();for(let i=1;i<=+$('count').value;i++)$('humans').add(new Option(i+'명 · AI '+(+$('count').value-i)+'명',i));if(prior&&+prior<=+$('count').value)$('humans').value=prior;showDifficulty();}
 function enter(){district=null;waiting=state.phase!=='over'&&!state.players[Catan.actor(state)].ai&&state.players.filter(p=>!p.ai).length>1;$('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=false;render();}
 $('settings').onclick=lobby;$('edition').onchange=lobby;$('count').onchange=seats;
-$('config').onsubmit=e=>{e.preventDefault();if(state&&state.phase!=='over'&&!confirm('저장한 대국을 새 게임으로 교체할까요?'))return;state=Catan.start($('edition').value,+$('count').value,+$('humans').value);loadNotice='';save();enter();};
+$('config').onsubmit=e=>{e.preventDefault();if(state&&state.phase!=='over'&&!confirm('저장한 대국을 새 게임으로 교체할까요?'))return;state=Catan.start($('edition').value,+$('count').value,+$('humans').value);state.difficulty=$('difficulty').value;loadNotice='';save();enter();};
 const requestedMode=new URLSearchParams(location.search).get('mode');
 if(Object.hasOwn(modes,requestedMode))$('edition').value=requestedMode;
 $('resume').onclick=enter;seats();lobby();
