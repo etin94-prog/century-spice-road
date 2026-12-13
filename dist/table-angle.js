@@ -126,6 +126,11 @@
     if(target?.isConnected && !target.disabled && target.getClientRects().length)target.click();
   };
   document.addEventListener('click',e=>{
+    // A lesson handles incorrect taps itself and expects exactly one tap per step.
+    if(document.body.hasAttribute('data-lesson')||document.querySelector('.lesson-card:not([hidden])')){
+      if(selected)clear();
+      return;
+    }
     if(panel.contains(e.target)||e.target.closest('dialog'))return;
     const b=e.target.closest(selector);
     // Only intercept touch on very dense boards, never keyboard, timed actions or a saved opt-out.
@@ -141,7 +146,7 @@
       e.preventDefault();e.stopImmediatePropagation();choose(b);
     }else clear();
   },true);
-  new MutationObserver(()=>{if(selected&&(!selected.isConnected||selected.disabled||!selected.getClientRects().length))clear()})
+  new MutationObserver(()=>{if(selected&&(document.body.hasAttribute("data-lesson")||!selected.isConnected||selected.disabled||!selected.getClientRects().length))clear()})
     .observe(document.body,{childList:true,subtree:true});
   const close=document.createElement('button');
   close.textContent='닫기';close.onclick=()=>menu.close();menu.append(close);
