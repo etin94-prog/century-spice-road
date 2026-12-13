@@ -32,3 +32,27 @@ assert.equal(H.ai(table,'Hard').cards[0],byRank(12));
 assert.equal(H.ai(table,'Hell').cards[0],byRank(5));
 table.discard.push(byRank(11));
 assert.equal(H.ai(table,'Hell').cards[0],byRank(12));
+
+// Splitting 3-4-5-6 into 3-4-5 and three sixes wins with a final discard.
+const winning=H.start(2);
+winning.players[0].cards=[2,3,4,5,18,31,12];
+winning.phase='arrange';
+assert.equal(H.ai(winning,'Hard').cards.length,4);
+for(let i=0;i<3;i++)assert(H.play(winning,H.ai(winning,'Hell')));
+assert.equal(winning.phase,'result');
+assert.deepEqual(winning.winners,[0]);
+
+// A 14-point stop is legal at four seats. Never read hidden card values.
+const stop=H.start(4);
+stop.players[0].open=true;
+stop.players[0].cards=[4,8];
+const hidden=new Proxy([],{get(_,key){
+  if(key==='length')return 7;
+  throw Error('inspected a hidden card');
+}});
+for(const p of stop.players.slice(1))p.cards=hidden;
+stop.deck=hidden;
+assert.equal(H.ai(stop,'Hell').kind,'stop');
+stop.phase='arrange';
+assert.equal(H.ai(stop,'Hell').kind,'discard');
+console.log('Hell tactics and hidden information ok');
