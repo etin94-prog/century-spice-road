@@ -731,7 +731,7 @@ function renderBattle(center,state){
     const choreo=motion.resolve(C,strikeForm,strikeItem,strike,fatal);
     const kind=choreo.fx,ranged=choreo.motion.ranged,stopped=['block','reflect','heal','miss'].includes(strike.effect);
     const projectile=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
-    const embodiment=edition==='ps2'?ps2StrikeStyle(strike,choreo,projectile):null;
+    const embodiment=(edition==='ps2'||state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite'))?ps2StrikeStyle(strike,choreo,projectile):null;
     const actionLabel=!previous?'선공':previous.side===strike.side?'연속 공격':'반격';
     later(beat.start,()=>{
       attacker.show(strikeForm);
@@ -789,6 +789,16 @@ function renderBattle(center,state){
       const impactCue=embodiment==='bite'?'bite':embodiment==='slam'?'crush':choreo.sound.impact||'hit';
       if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');
       playEffect(strike.effect==='hit'?(strike.critical?'critical':impactCue):strike.effect==='miss'?'step':strike.effect||'hit');
+      if(state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite')){
+        const focus=strike.effect==='reflect'?attacker.face:defender.face;
+        if(strike.critical&&!stopped){
+          field.style.transformOrigin=(strike.side?'32%':'68%')+' 50%';
+          field.animate([{scale:'1'},{scale:'1.065',offset:.24},{scale:'1'}],{duration:350*speed,easing:'ease-out'});
+        }else if(strike.effect==='reflect'||strike.effect==='block'){
+          const tint=strike.effect==='reflect'?'#f4a7ff':'#77e4ff';
+          focus.animate([{boxShadow:'0 0 0 transparent'},{boxShadow:'0 0 16px 3px '+tint,offset:.25},{boxShadow:'0 0 0 transparent'}],{duration:360*speed});
+        }
+      }
       if(strike.effect==='block'){
         fx.ward(at);defender.say('무효화','ward');
         if(edition==='ps2')fx.ring(at.x,at.y,at.w*.75,'#a0eaff',{life:.40*speed,width:3,from:.64});

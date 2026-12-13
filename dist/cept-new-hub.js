@@ -172,6 +172,14 @@
      const evidence=sample?.edition===book.sourceEdition?W.strategies[axis]+' '+sample.all[axis]+'/'+sample.games+'경기':'';
      return {id:book.id,edition:book.sourceEdition,approach:name,reason,evidence};
    });
+   const last=vault?.career().last;
+   if(last&&!last.won&&last.stage===state.stage){
+     const pick=state.recs.find(r=>r.approach===W.approaches[last.prefer]&&r.id!==last.book);
+     if(pick){
+       state.recs.splice(state.recs.indexOf(pick),1);state.recs.unshift(pick);
+       pick.reason=['초반 영지 부족','연쇄 붕괴 대비','이동 선택 확대'][last.prefer]+' · '+pick.reason;
+     }
+   }
    state.recKey=key;return state.recs;
  }
  function pickDefault(){
@@ -261,7 +269,22 @@
    }else ui('fieldStats').textContent='이 덱의 모의전 기록이 아직 없습니다.';
    const rivals=W.rivals(pool(edition),chosen.book,map,stage,level,1+Number(stage>=4)+Number(stage>=9));
    const [own,ai]=W.reserves(level,stage);
-   ui('enemy').textContent='상대 전략 · '+rivals.map(r=>W.intent(r)+' ('+r.style+')').join(' / ')+' · 출전 지원금 '+(own?'내 덱 +'+own+'G':ai?'상대당 +'+ai+'G':'없음')+(level===0?' · 가능하면 시작 손패에 저비용 크리처 확보 · 빈 영지 선점 두 번까지 각 120G 지원':'');
+   ui('enemy').textContent='상대 전략 · '+rivals.map(r=>W.intent(r)+' ('+r.style+')').join(' / ')+' · 출전 지원금 '+(own?'내 덱 +'+own+'G':ai?'상대당 +'+ai+'G':'없음')+(level===0?' · 가능하면 시작 손패에 저비용 크리처 '+(stage===10?'2장':'1장')+' 확보 · 빈 영지 선점 두 번까지 각 120G 지원':'');
+   if(vault){
+     const c=vault.career(),row=c.books[edition+'/'+chosen.book.id];
+     const rival=c.rivals[edition+'/'+level+'/'+stage];
+     const elite=level>=2&&cleared(level)>=14;
+     const mark=c.marks[(elite?'elite/':'trial/')+stage];
+     const quest=(mark?'✓ ':'')+(elite?'등대지기 · 의뢰와 함께 ':'도전 · ')+vault.trials[stage]+' 후 승리';
+     ui('record').textContent=ui('record').textContent.split(' ｜ ')[0]+' ｜ '+quest;
+     ui('stats').textContent+=' · '+(row?row.games+'전 '+row.wins+'승'+(row.wins>=5?' · 숙련':''):'첫 출전');
+     if(rival&&rivals.some(b=>b.id===rival.id))ui('enemy').textContent='복수전 · '+rival.name+' · '+ui('enemy').textContent;
+     const box=ui('stamps').parentElement;
+     let extra=box.querySelector('.career-history');
+     if(!extra){extra=el('p','career-history','');box.append(extra);}
+     extra.textContent='현재 '+c.streak+'연승 · 최고 '+c.best+'연승 · '+W.strategies.map((name,i)=>name+' '+c.styles[i]+'회').join(' / ')+
+       ' · 등대지기 '+Object.keys(c.marks).filter(k=>k.startsWith('elite/')).length+'/14 · 어려움 또는 헬 14장 완주 후 해당 난이도에서 도전과 의뢰 동시 달성 승리';
+   }
  }
 
  // ── 다른 덱 찾기(두 번째 시트) ──

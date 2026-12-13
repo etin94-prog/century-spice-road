@@ -258,7 +258,9 @@ function beginVoyage(books,row,deck,stage,level,run,query,daily){
       rivals.forEach((r,i)=>{if(!C.setOpeningBook(state,i+1,r.deck,true))throw Error('상대 덱 설정 실패');state.players[i+1].name=['항로지기','봉화 수호자','군도 제독'][i]+' · '+r.style;});
       NewWorld.provision(C,state,level);return state;
     });
-    s.newVoyage={stage,level,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
+    let elite=false;
+    try{elite=!daily&&level>=2&&Number(localStorage.getItem('cept-new-clear-'+level))>=14;}catch{}
+    s.newVoyage={stage,level,elite,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
     if(daily)NewVault.startDaily(daily,voyageRun(s));
     try{localStorage.setItem('cept-new-last',C.edition);}catch{/* A device that keeps nothing still plays. */}
     enter();
@@ -274,8 +276,22 @@ function voyageRewards(controls,state,won){
   }
   // A win brings the beaten cepters' decks into the collection and a key for any other deck; the first clearing
   // of a chapter brings one key more.
+  if(!v.result){
+    const result=NewVault.recordMatch(voyageRun(state),v,C.edition,won,state.winner,NewWorld.signals(v.review||{}));
+    if(result){v.result=result;save();}
+  }
+  const result=v.result;
+  if(result){
+    const progress=el('details',null,'voyage-career');
+    const gained=result.badges.length?' · '+result.badges.join(' / '):result.revenge?' · 설욕 성공':'';
+    progress.append(el('summary','이 덱 '+result.games+'전 '+result.wins+'승 · '+result.streak+'연승'+gained));
+    const feats=NewWorld.strategies.filter((_,i)=>result.feats[i]);
+    progress.append(el('p','최고 '+result.best+'연승 · '+(feats.join(' · ')||'전술 기록 없음')),
+      el('p',NewVault.trials[v.stage]+' · '+(result.met&&won?'도전 성공':'조건을 달성하고 승리하세요')));
+    controls.append(progress);
+  }else controls.append(el('p','기기 저장 공간을 확인하세요. 이번 대국의 숙련 기록이 저장되지 않았습니다.'));
   if(!v.spoils){
-    const paid=won?NewVault.pay(voyageRun(state),{deckIds:(v.rivalBooks||[]).map(r=>r.id),keyCount:1+Number(!!v.firstClear)}):{decks:[],keys:0};
+    const paid=won?NewVault.pay(voyageRun(state),{deckIds:(v.rivalBooks||[]).map(r=>r.id),keyCount:1+Number(!!v.firstClear)+Number(!!result?.badges.length)}):{decks:[],keys:0};
     if(paid){v.spoils=paid;save();}
   }
   if(won&&!v.spoils)controls.append(el('p','이 기기에 저장할 수 없어 덱과 열쇠를 받지 못했습니다. 저장 공간을 비운 뒤 이 결과를 다시 여세요.','voyage-spoils'));
@@ -292,7 +308,9 @@ function voyageRewards(controls,state,won){
     }
     const picks=Math.min(pool.length,(won?2:1)+Number(!!v.claimed?.[0]));
     const order=id=>NewVault.hash((v.seed??0)+':'+id);
-    pool.sort((a,b)=>order(a)-order(b)||a-b);
+    // Bias the offer toward the tactic that decided the game, keeping the number of picks fixed.
+    const favorite=won&&result?.feats[2]?'item':won&&result?.feats[4]?'spell':won&&result?.feats[0]?'creature':null;
+    pool.sort((a,b)=>Number(C.cards[b].kind===favorite)-Number(C.cards[a].kind===favorite)||order(a)-order(b)||a-b);
     v.reward={offers:pool.slice(0,picks?picks+2:0),picks,taken:[]};save();
   }
   const r=v.reward;r.taken=NewVault.payment(voyageRun(state))?.taken?.slice()||r.taken;if(!r.offers.length)return;

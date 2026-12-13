@@ -131,6 +131,19 @@ function presentMapEffect(event){
       const card=cardSeal(summoned),model=creatureFigure(summoned);
       card.alt='';model.alt='';
       card.classList.add('map-fx-card');model.classList.add('map-fx-figure');
+      if(s.newVoyage&&!document.documentElement.classList.contains('cept-lite')){
+        const e=C.cards[summoned].element,style=['fire','water','earth','wind'][e]||'star';
+        anchor.dataset.affinity=style;
+        anchor.style.setProperty('--crest-tint',['#ff803b','#79eaff','#bcf476','#edbeff'][e]||'#fff1c1');
+        for(let i=0;i<8;i++){
+          const spark=el('i',null,'crest-spark '+style),a=i*Math.PI/4;
+          spark.setAttribute('aria-hidden','true');
+          spark.style.setProperty('--dx',Math.cos(a)*radius*(style==='wind'?.8:.53)+'px');
+          spark.style.setProperty('--dy',radius*(Math.sin(a)*.38-(style==='fire'?.85:.45))+'px');
+          spark.style.setProperty('--twist',(i*45+(style==='earth'?135:0))+'deg');
+          spark.style.animationDelay=(.18+(i%3)*.052)+'s';anchor.prepend(spark);
+        }
+      }
       anchor.append(card,model);
       target.classList.add('summon-reveal');
       layer.summonTarget=target;

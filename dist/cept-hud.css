@@ -1254,3 +1254,28 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 :root:is([data-cept-edition="ps1"],[data-cept-edition="saga"],[data-cept-edition="3ds"],[data-cept-edition="revolt"]) .dice-setting::before,:root:is([data-cept-edition="ps1"],[data-cept-edition="saga"],[data-cept-edition="3ds"],[data-cept-edition="revolt"]) .dice-setting::after{display:none}
 :root[data-cept-edition] .map-effect .roll-result{border-color:var(--die-trim,#ceab65)}
 :root[data-cept-edition="begins"] .map-effect .roll-result{background:#f4ead2f0;color:#2b2118;border:2px solid #2b2118;font-weight:800}
+
+/* Decorative parts are owned by the tile or transient effect layer. */
+.voyage-career summary{min-height:44px;padding:10px 4px;color:#ffe09b;cursor:pointer}
+#game #map .tile .citadel-rim{position:absolute;pointer-events:none;left:16%;width:68%;bottom:11%;height:18%;border-radius:50%;border:1px solid #ffd991;box-shadow:0 2px #84581c,0 4px #382210,0 0 7px var(--seat,#fdd590);background:linear-gradient(100deg,#5e360eaa,#ffd67777,#804822bb)}
+#game #map .tile .citadel-rim.high{box-shadow:0 2px #865628,0 4px #ffe6a3,0 6px #673618,0 0 10px #ffbb4a}
+#game #map .tile.chain-peer .tile-surface{outline:2px solid #ffe7a4;outline-offset:-2px}
+.crest-spark{position:absolute;pointer-events:none;left:0;top:0;width:7px;height:16px;transform-origin:center;color:var(--crest-tint);background:currentColor;box-shadow:0 0 7px currentColor;border-radius:90% 0;animation:crest-rise .68s ease-out both}
+.crest-spark.water{border:2px solid currentColor;border-radius:50%;width:10px;height:10px;background:none}
+.crest-spark.earth{border-radius:90% 0;width:11px;height:15px}
+.crest-spark.wind{height:3px;width:24px;border-radius:100%}
+.crest-spark.star{width:7px;height:7px;border-radius:0}
+@keyframes crest-rise{0%{opacity:0;transform:translate(0,0) scale(.2)}24%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--twist)) scale(.65)}}
+.chain-thread{position:absolute;height:2px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,#ffefb8 45%,#fff,transparent);box-shadow:0 0 5px #ffc75e;pointer-events:none;z-index:15;animation:thread-pulse .88s ease-out both}
+@keyframes thread-pulse{0%{scale:0 1;opacity:.1}48%{scale:1 1;opacity:1}100%{scale:1 1;opacity:0}}
+.victory-show.comeback .victory-rays{background:repeating-conic-gradient(#ffe87f 0 3deg,transparent 3deg 13deg,#80fff78c 13deg 18deg,transparent 18deg 28deg)}
+.victory-show.comeback>small{color:#ffe89b;text-shadow:0 0 10px #ffa83f}
+@media(prefers-reduced-motion:reduce){.crest-spark,.chain-thread{display:none}}
+.cept-lite :is(.crest-spark,.chain-thread){display:none}
+
+@media(prefers-reduced-motion:no-preference){
+  #map .tile .summoned.living-figure:not([data-tuft]){animation-duration:var(--breath-span);animation-delay:var(--idle-offset)}
+  .new-voyage #map .tile[data-stance] .summoned.living-figure.frame-idle:not([data-tuft]){animation:voyage-breath var(--breath-span) ease-in-out var(--idle-offset) infinite}
+  @keyframes voyage-breath{50%{transform:translateY(var(--breath-lift))}}
+}
+.cept-lite #map .tile .summoned.living-figure{animation:none!important}

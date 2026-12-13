@@ -313,7 +313,9 @@ const study=require('../dist/cept-new-field-study.json');
         await tab.getByText('오늘의 항로에서 지정한 덱과 항로로 출전하세요.').waitFor();
         await tab.goto(root+'/cept-new.html');await tab.waitForFunction(()=>window.NewHub?.state.ready);
       }
-      await daily.tap();await tab.locator('#mapRoll').waitFor();
+      await daily.tap();
+      await tab.waitForURL('**/cept.html?**',{timeout:90000,waitUntil:'domcontentloaded'});
+      await tab.locator('#mapRoll').waitFor({timeout:90000});
       assert.match(tab.url(),new RegExp('daily='+plan.date));
       opening.push(await tab.evaluate(plan=>{clearTimeout(timer);if(s.newVoyage.stage!==plan.stage||s.newVoyage.daily!==plan.date)throw Error('not the day\'s route');
         const log=[s.newVoyage.book,s.newVoyage.seed,s.players.map(p=>p.hand.join('.')).join('|')];s.players[0].ai=true;

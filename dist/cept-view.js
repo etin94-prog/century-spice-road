@@ -1246,6 +1246,16 @@ function presentChainInfo(){
     const close=()=>{removeEventListener('pointerdown',close,true);if(reading?.box===info)reading.done();};
     setTimeout(()=>{if(info.isConnected)addEventListener('pointerdown',close,true);},0);
   }
+  if(voyageMotion(s)&&!calmMotion()){
+    const from=tile.getBoundingClientRect(),frame=viewport.getBoundingClientRect();
+    const points=lit.filter(i=>i!==at).slice(0,4).map(i=>$('map').children[i]?.getBoundingClientRect()).filter(Boolean);
+    for(const dest of points){
+      const dx=dest.left+dest.width/2-from.left-from.width/2,dy=dest.top+dest.height/2-from.top-from.height/2;
+      const arc=el('i',null,'chain-thread');arc.setAttribute('aria-hidden','true');
+      Object.assign(arc.style,{left:(from.left+from.width/2-frame.left)+'px',top:(from.top+from.height/2-frame.top)+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'});
+      viewport.append(arc);setTimeout(()=>arc.remove(),950);
+    }
+  }
   for(const n of lit){const land=$('map').children[n];land?.classList.remove('chain-lit');void land?.offsetWidth;land?.classList.add('chain-lit');}
   playEffect('gain');
   });
@@ -1516,8 +1526,10 @@ function presentVictory(){
   const totals=s.players.map((p,j)=>[j,C.total(s,j)]).sort((a,b)=>Number(verdict.winners.includes(b[0]))-Number(verdict.winners.includes(a[0]))||b[1]-a[1]);
   const first=totals[0][0],viewer=room?room.seat:s.players.filter(p=>!p.ai).length===1?s.players.findIndex(p=>!p.ai):-1;
   const won=viewer>=0&&verdict.winners.includes(viewer);
+  const comeback=won&&viewer===0&&s.newVoyage?.review?.comebacks>0;
+  show.classList.toggle('comeback',!!comeback);
   show.classList.toggle('lost',viewer>=0&&!won&&!verdict.tie);
-  show.append(el('i',null,'victory-rays'),el('small',verdict.tie?'승자 없음':viewer<0?'우승':won?'승리':'패배'),
+  show.append(el('i',null,'victory-rays'),el('small',verdict.tie?'승자 없음':viewer<0?'우승':comeback?'역전승':won?'승리':'패배'),
     el('strong',verdict.tie?'무승부':sideName(first)));
   const stage=el('div',null,'victory-cast'),list=el('ol');
   totals.forEach(([j,wealth],rank)=>{
@@ -1778,6 +1790,11 @@ function map(){
     }
     title.append(tileName);
     b.append(surface,title);
+    if(s.newVoyage&&t.unit&&t.level>=3){
+      const rim=el('i',null,'citadel-rim'+(t.level>=4?' high':''));
+      rim.setAttribute('aria-hidden','true');b.append(rim);
+    }
+
     let compactLabel=checkpoint?String(n+1)+shortName:String(n+1);
     if(switchInfo){
       const [toRow,toCol]=m.position[switchInfo.to];
@@ -1819,7 +1836,7 @@ function map(){
       if(s.newVoyage){
         const card=C.cards[t.unit.id],key=miniature.dataset.creature;
         const idle=voyageIdleFile(key);
-        if(idle&&voyageMotion(s)){
+        if(idle&&moving){
           const still=miniature.src, fallback=miniature.onerror;
           miniature.classList.add('frame-idle');
           miniature.onerror=()=>{
@@ -1829,6 +1846,12 @@ function map(){
           miniature.src=idle;
         }
         b.dataset.stance=voyageIdlePose(key,card);
+        if(moving){
+          const heavy=card.hp>=60,air=card.element===3;
+          miniature.style.setProperty('--breath-span',(heavy?3.8:air?2.25:2.9)+(t.unit.id%5)*.16+'s');
+          miniature.style.setProperty('--breath-lift',air?'-5%':heavy?'-1%':'-2.5%');
+          miniature.classList.add('living-figure');
+        }
         b.style.setProperty('--idle-offset',-(n%11)*.31+'s');
         const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
       }

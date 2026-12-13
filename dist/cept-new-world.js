@@ -124,9 +124,9 @@ const NewWorld = (() => {
   // finds is then bounded (0 to 600 on easy, -300 to 400 above) and, from the middle difficulty up, made to fall
   // with difficulty, so a harder setting never starts the reader with more.
   const handicap=[
-    [380,600,600,600,0,0,175,300,0,400,600,600,400,600],
-    [-100,320,120,80,240,290,400,400,-300,340,400,400,-40,400],
-    [-100,20,90,80,-300,220,160,210,-300,30,330,-300,-60,400],
+    [380,600,600,600,0,0,175,300,80,570,600,600,330,600],
+    [80,320,120,-15,300,290,400,400,-240,340,400,400,-110,400],
+    [80,-60,90,-15,-300,220,160,210,-240,90,330,-300,-110,400],
     [-100,-260,-300,-300,-300,130,160,-40,-300,-270,120,-300,-300,30]
   ];
   // The win share aimed at for a player of middling judgement, by the number of rivals.
@@ -140,9 +140,14 @@ const NewWorld = (() => {
     if(level===0){
       const player=game.players[0];
       const ready=id=>{const c=engine.cards[id];return c.kind==='creature'&&c.cost<=80&&!c.catalog?.additionalCost;};
-      if(!player.hand.some(ready)){
+      // The fortress chapter rewards a second cheap defender in a four-seat opening.
+      const minimum=stage===10?2:1;
+      while(player.hand.filter(ready).length<minimum){
         const i=player.book.findIndex(ready);
-        if(i>=0){const slot=player.hand.length-1;[player.hand[slot],player.book[i]]=[player.book[i],player.hand[slot]];}
+        let slot=player.hand.length-1;
+        while(slot>=0&&ready(player.hand[slot]))slot--;
+        if(i<0||slot<0)break;
+        [player.hand[slot],player.book[i]]=[player.book[i],player.hand[slot]];
       }
     }
     game.players.forEach((p,i)=>{p.cash+=funds[i===0?0:1];});

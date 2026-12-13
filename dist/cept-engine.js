@@ -3245,7 +3245,7 @@ function createCepter(edition="ps2"){
         return s.cloudGizmo&&allied(s,seat,s.spellTarget)?-card.cost:card.cost;
       }
       if(k==='sacrifice'||k==='discard'&&groups.length){
-        const reserved=plan.ready(n)?25:groups.some(g=>g.some(part=>part.includes(n)))?8:0;
+        const reserved=skill>=2?plan.reserve(n):plan.ready(n)?25:groups.some(g=>g.some(part=>part.includes(n)))?8:0;
         const pending=k==='sacrifice'?cards[p.hand[s.pendingCard.index]]:null;
         let synthesis=0;
         if(matchesSynthesis(pending,c)){
@@ -3378,8 +3378,37 @@ function createCepter(edition="ps2"){
     const homeward=!s.newVoyage&&isComputer(s,seat)&&skill&&!revolt&&total(s,seat)>=s.target?homeDistance(s,p.pos):0;
     let best,bestScore=-Infinity;
     // Explicit styles (local setup profiles, story seats) win; otherwise a computer leans with its own book outside the voyage, whose rivals have roles.
+    // Infer pressure only from public holdings. Never read an opponent's hand or book.
+    let intel;
+    function pressure(action,base){
+      const [kind,x,y]=action;
+      if(skill<2||base<0||!['invade','transfer','summon','level','targetLand'].includes(kind))return 0;
+      if(!intel){
+        const own=total(s,seat),rivals=s.players.map((_,i)=>allied(s,seat,i)?-1:total(s,i));
+        const top=Math.max(...rivals),support=s.teams&&s.players.some((_,i)=>i<seat&&allied(s,i,seat));
+        const colors=s.players.map(()=>[0,0,0,0]);
+        for(const t of s.tiles)if(t.owner>=0&&t.unit){
+          const e=cards[t.unit.id]?.element;
+          if(Number.isInteger(e)&&e>=0&&e<4)colors[t.owner][e]++;
+        }
+        intel={rivals,top,support,colors,chasing:top-own>=500};
+      }
+      const {rivals,top,support,colors,chasing}=intel;
+      const t=s.tiles[kind==='transfer'?y:kind==='targetLand'||kind==='level'?x:s.towerAt??p.pos];
+      if(!t)return 0;
+      if(kind==='summon'||kind==='level'){
+        const guard=cards[kind==='summon'?p.hand[x]:t.unit?.id];
+        if(!guard||!combo.matchesTerrain(guard,t.type))return 0;
+        return (support?8:2)+(chasing&&kind==='summon'?5:0);
+      }
+      if(kind==='targetLand'&&!['bolt','evilblast','shrink','weakness','senility'].includes(s.spellEffect))return 0;
+      if(!t.unit||t.owner<0||allied(s,seat,t.owner))return 0;
+      const core=colors[t.owner][t.type]>=2&&chain(s,t)>=2;
+      const priority=(rivals[t.owner]===top?6:0)+(core?5:0)+(t.level>=3?4:0);
+      return priority*(chasing?1.4:support?.7:1);
+    }
     const leaning=!p.aiStyle&&!s.newVoyage&&isComputer(s,seat)&&p.template?deckStyle(p.template):null;
-    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const lean=leaning?styleBias(s,seat,a,baseScore,leaning):0;const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const hurry=homeward>6&&a[0]==='cast'&&['fly','haste','magicdie','magicdice'].includes(cards[p.hand[a[1]]]?.effect)&&baseScore>-25?18+homeward/2:0;const n=baseScore+bias+lean+hurry+tactic+Math.random();if(n>bestScore){best=a;bestScore=n;}}
+    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const lean=leaning?styleBias(s,seat,a,baseScore,leaning):0;const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const hurry=homeward>6&&a[0]==='cast'&&['fly','haste','magicdie','magicdice'].includes(cards[p.hand[a[1]]]?.effect)&&baseScore>-25?18+homeward/2:0;const n=baseScore+bias+lean+hurry+tactic+pressure(a,baseScore)+Math.random();if(n>bestScore){best=a;bestScore=n;}}
     return best;
   }
   const byKey=new Map(cards.flatMap((c,id)=>c.catalog&&!c.catalogOnly?[[key(c),id]]:[]));

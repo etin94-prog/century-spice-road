@@ -61,7 +61,7 @@ function voyageIdleFile(key){
   return slug?'art/cept-idle-'+slug+'.webp':null;
 }
 function voyageMotion(game){
-  return !!game.newVoyage&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return !!game.newVoyage&&!document.documentElement.classList.contains('cept-lite')&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 function cepterWalkImage(game,seat){
   if(!game.newVoyage)return 'art/cept-walk-'+seat+'.webp';

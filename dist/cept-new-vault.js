@@ -195,6 +195,41 @@ const NewVault = (() => {
       return false;
     }
   }
+  // Store the summary alongside the existing per-run receipt. A remounted result
+  // panel or a second visit to the same save cannot count as a new victory.
+  function career() {
+    const c=load().career;
+    return plain(c)&&plain(c.books)&&plain(c.marks)&&plain(c.rivals)&&Array.isArray(c.styles)&&c.styles.length===5&&c.styles.every(Number.isSafeInteger)&&Number.isSafeInteger(c.best)&&Number.isSafeInteger(c.streak)?c:
+      {books:{},marks:{},rivals:{},streak:0,best:0,styles:[0,0,0,0,0]};
+  }
+  const trials=['6라운드 이내 두 곳 선점','레벨 3 영지 달성','침략 성공','이동 주문 두 번','호부 5개 확보','수비 성공','레벨 4 영지 달성','이동 주문 세 번','침략 두 번','호부 10개 확보','레벨 5 영지 달성','침략 후 수비 성공','두 곳 선점과 이동 주문 두 번','침략과 레벨 4 영지 달성'];
+  function recordMatch(run,v,edition,won,winner,signals){
+    if(!run||v.practice||!trials[v.stage])return null;
+    const data=load(),entry=data.paid[run]??={at:Date.now()};
+    if(entry.result)return entry.result;
+    const c=data.career=career(),r=v.review||{},f=v.feats||{};
+    const id=edition+'/'+v.book,route=edition+'/'+v.level+'/'+v.stage;
+    const book=c.books[id]??={wins:0,games:0};
+    const enemies=v.rivalBooks||[],rival=c.rivals[route];
+    const revenge=!!(won&&rival&&enemies.some(b=>b.id===rival.id));
+    if(revenge)delete c.rivals[route];
+    if(!won&&enemies[winner-1])c.rivals[route]=enemies[winner-1];
+    book.games++;if(won)book.wins++;
+    c.streak=won?c.streak+1:0;c.best=Math.max(c.best,c.streak);
+    const feats=signals.map((hit,i)=>{if(hit)c.styles[i]++;return !!hit;});
+    const [early,hold,raid,trade]=feats;
+    const meet=[early,r.defense>=3,raid,f.travel>=2,trade,hold,r.defense>=4,f.travel>=3,r.raids>=2,r.symbols>=10,r.defense>=5,raid&&hold,early&&f.travel>=2,raid&&r.defense>=4][v.stage];
+    const badges=[];
+    function earn(key,label,ok){if(ok&&!c.marks[key]){badges.push(label);c.marks[key]=true;}}
+    earn('trial/'+v.stage,trials[v.stage],won&&meet);
+    earn('revenge','설욕',revenge);
+    earn('streak','3연승',c.streak>=3);
+    earn('master/'+id,'덱 숙련',book.wins>=5);
+    earn('elite/'+v.stage,'등대지기 '+(v.stage+1)+'장',won&&v.elite&&meet&&v.claimed?.[0]);
+    c.last={won,stage:v.stage,book:v.book,prefer:!early?0:r.break?1:2};
+    const result=entry.result={games:book.games,wins:book.wins,streak:c.streak,best:c.best,badges,revenge,met:!!meet,feats};
+    trim(data);return save(data)?result:null;
+  }
   function unlockWithKey(id) {
     const data = decks();
     if (data.decks[id]) return true;
@@ -202,6 +237,6 @@ const NewVault = (() => {
     data.keys--; data.decks[id] = 1;
     return save(data);
   }
-  return { open, owned, collection, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, migrateDecks, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
+  return { trials, career, recordMatch, open, owned, collection, grant, book, setBook, summary, covers, today, hash, dailyPlan, dailyResult, startDaily, recordDaily, payment, pay, take, exportText, importText, migrateDecks, hasDeck, deckCount, keys, grantDecks, addKeys, unlockWithKey };
 })();
 if (typeof module !== 'undefined') module.exports = NewVault;

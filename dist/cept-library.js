@@ -344,14 +344,36 @@ function nextTrack(fade){
     pool=[...fieldMusic,...battleMusic].map(key=>'shared:'+key).filter(key=>!missingTracks.has(key));
   }
   const available=pool.length>1?pool.filter(key=>key!==currentTrack):pool;
-  const key=available[Math.floor(Math.random()*available.length)];
+  const key=String(musicScene).startsWith('voyage-')?available[0]:available[Math.floor(Math.random()*available.length)];
   if(!key){$('audioStatus').textContent='재생 가능한 배경음악이 없습니다.';return;}
   const shared=key.startsWith('shared:'),track=shared?key.slice(7):key;
   setMusicTrack(key,(shared?'art/cept-':directory)+track+'.mp3',trackTitles[track],fade);
 }
+// Lock the cue for the duration of a battle. A rerender or a revealed item
+// must not restart it. Only use public base stats and land, never hidden gear.
+let lastDuel=null,duelMood='battle',lastExpedition=null,finalLap=false;
+function expeditionScore(game){
+  if(lastExpedition!==game){lastExpedition=game;lastDuel=null;finalLap=false;}
+  if(game.phase==='over')return 'over';
+  const b=game.battle;
+  if(b){
+    if(lastDuel===b)return duelMood;
+    lastDuel=b;
+    const land=game.tiles[b.at],attack=C.cards[b.inv],guard=C.cards[land?.unit?.id];
+    if(!attack||!guard||game.turn!==0&&land.owner!==0)return duelMood='battle';
+    const guardHP=land.unit.hp+(C.combo.matchesTerrain(guard,land.type)?10*land.level:0);
+    const gap=(attack.st||0)-guardHP;
+    if(game.turn!==0)return duelMood=gap>=0?'voyage-peril':gap<=-20?'voyage-push':'battle';
+    return duelMood=gap>=0?'voyage-push':gap<=-20?'voyage-peril':'battle';
+  }
+  lastDuel=null;
+  if(!finalLap&&game.target>0&&game.players.some((_,i)=>C.total(game,i)>=.9*game.target))finalLap=true;
+  return finalLap?'voyage-race':'field';
+}
+Object.assign(musicScenes,{'voyage-push':[battleMusic[0],battleMusic[1]],'voyage-peril':[battleMusic[2],battleMusic[1]],'voyage-race':[fieldMusic[2],battleMusic[1]]});
 function syncStageMusic(){
   if(!$('musicOn').checked||(!musicChoice.value&&!$('stageMusic').checked)||!s)return;
-  const scene=musicChoice.value?'fixed:'+musicChoice.value:s.phase==='over'?'over':s.battle?'battle':'field';
+  const scene=musicChoice.value?'fixed:'+musicChoice.value:s.newVoyage?expeditionScore(s):s.phase==='over'?'over':s.battle?'battle':'field';
   if(musicScene===scene&&audio.src)return;
   const previous=musicScene;musicScene=scene;
   nextTrack(!!previous);

@@ -37,7 +37,7 @@ function duckMusic(seconds){
   lastDuckFrame=performance.now();
   function refresh(now){
     const level=$('effectsOn').checked?Number($('effectVolume').value)/100:0;
-    const target=now<duckUntil?(typeof NewWorld!=='undefined'?Math.min(.4,level*.62):Math.min(.66,level*.9)):0;
+    const target=now<duckUntil?(typeof NewWorld!=='undefined'?Math.min(.54,level*.78):Math.min(.66,level*.9)):0;
     const elapsed=now-lastDuckFrame;
     lastDuckFrame=now;
     duckLevel=target+(duckLevel-target)*Math.exp(-elapsed/(target>duckLevel?44:(typeof NewWorld!=='undefined'?300:150)));
@@ -119,6 +119,10 @@ $('effectVolume').addEventListener('change',previewEffect);
 setLevels();
 // Frequencies are swept from start to end, with each voice fading before it stops.
 const cues={
+  snap:['triangle',[[0,245,74,.072],[.058,330,85,.09],[.094,136,54,.16]]],
+  parry:['sine',[[0,740,554,.095],[.048,1109,880,.12],[.092,1480,1109,.18]]],
+  ricochet:['triangle',[[0,740,294,.09],[.085,294,1175,.16],[.16,1175,1480,.155]]],
+  comeback:['sine',[[0,330,330,.2],[.1,494,494,.2],[.22,659,659,.27],[.35,784,784,.29],[.46,988,988,.38]]],
   roll:['triangle',[[0,830,320,.07],[.10,910,360,.07],[.20,1030,410,.07],[.30,920,390,.07],[.44,1110,510,.09],[.59,740,1110,.16]]],
   step:['sine',[[0,145,54,.085]]],
   warp:['sine',[[0,250,1200,.16],[.15,1100,430,.22]]],
@@ -181,6 +185,9 @@ function soundEffect(name){
     }
     return;
   }
+  if(typeof NewWorld!=='undefined'&&name==='bite')name='snap';
+  if(typeof NewWorld!=='undefined'&&name==='block')name='parry';
+  if(typeof NewWorld!=='undefined'&&name==='reflect')name='ricochet';
   const cue=cues[name]||cues[({word:'cast',fly:'warp',gain:'coin',magic:'cast'})[name]];
   if(!cue)return;
   duckMusic(Math.max(...cue[1].map(([delay,,,duration])=>delay+duration)));
@@ -221,7 +228,8 @@ function effectTone(wave,start,from,to,duration,volume,ended){
 }
 // lost: the player watching this screen did not win, so the match end sounds as a loss.
 function syncActionSound(state,lost=false){
-  if(state.actionSound&&state.actionSound.sequence!==seenActionSound){seenActionSound=state.actionSound.sequence;playEffect(lost&&state.actionSound.cue==='victory'?'battleLoss':state.actionSound.cue);}
+  if(state.actionSound&&state.actionSound.sequence!==seenActionSound){seenActionSound=state.actionSound.sequence;const cue=state.actionSound.cue;
+    playEffect(cue==='victory'?(lost?'battleLoss':state.newVoyage?.review?.comebacks?'comeback':cue):cue);}
 }
 
 // The numbered local clips were recorded for the original PS2 card index.
@@ -256,7 +264,12 @@ function creatureCue(card,start){
   const element=card.elements?.[0]??card.element;
   const wave=['triangle','sine','triangle','square'][element]||'sine';
   const pitch=[170,208,110,248][element]||152;
-  const first=pitch+(tone%45),last=first+34+(tone>>>7)%80;
+  const register=card.hp>=60?.76:card.st>=50?.9:card.hp<=20?1.24:1;
+  const first=(pitch+(tone%45))*register,last=first+34+(tone>>>7)%80;
+  if(typeof NewWorld!=='undefined'){
+    const lift=element===1?1.5:element===3?2:element===2?.5:1.25;
+    playingVoices.push(effectTone('sine',start+.12,first*lift,last*lift,.23,.055,forgetVoice));
+  }
   playingVoices.push(effectTone(wave,start,first,last,.12,.10,forgetVoice),
     effectTone(wave,start+.10,last,first*.75+(tone>>>15)%60,.18,.09,forgetVoice));
   return .4;

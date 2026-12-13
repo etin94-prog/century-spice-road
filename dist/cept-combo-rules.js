@@ -1098,7 +1098,25 @@ const CepterCombos = (() => {
       }
       return bonus;
     }
-    return {pair,ready,scoreTarget,cast,sequence};
+    // Reserve a unique piece of a long recipe even before the last piece arrives.
+    function reserve(n){
+      const remaining=available.slice(),at=remaining.indexOf(n);
+      if(at<0)return 0;
+      remaining.splice(at,1);
+      let keep=0;
+      for(const g of deckGroups){
+        if(!g.some(row=>row.includes(n)))continue;
+        keep=Math.max(keep,8);
+        if(matches(g,remaining))continue;
+        if(matches(g,available))return g.length>=3?34:25;
+        if(g.length>=3&&g.some((_,i)=>{
+          const partial=g.filter((_,j)=>i!==j);
+          return matches(partial,available)&&!matches(partial,remaining);
+        }))keep=Math.max(keep,18);
+      }
+      return keep;
+    }
+    return {pair,ready,reserve,scoreTarget,cast,sequence};
   }
   function beginsCombos(cards,canEquip){
     const usable=cards.filter(c=>!c.unlisted&&!c.catalogOnly&&!c.generatedOnly),byName=new Map(usable.map(card=>[key(card),card]));
