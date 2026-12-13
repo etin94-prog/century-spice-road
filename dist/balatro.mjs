@@ -1271,7 +1271,7 @@ function action(command,localOnly=false){
  if(a==='deck'){const ds=P.deckOrder;deck=ds[(ds.indexOf(deck)+i+ds.length)%ds.length];return show('setup','플레이',setup())}
  if((a==='new'||a==='challenge')&&s&&!['lost'].includes(s.phase))return show('replace','새 런 시작','<p>현재 저장된 런을 새 런으로 교체합니다. 누적 통계는 유지됩니다.</p>'+row(btn('setup','돌아가기'),btn('confirm','새 런 시작','red')))
  if(a==='scorehelp'){if(k==='swap')helpSwap=!helpSwap;return show('scorehelp','점수 계산 방법',scoreHelp())}
- if(a==='help')return show('help','게임 방법',btn('scorehelp','점수 계산 방법 · 조커 순서의 영향','blue wide')+'<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 휴대폰에서는 카드를 잠시 누른 뒤 옮기세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
+ if(a==='help')return show('help','게임 방법','<rogue-lesson data-game="balatro"></rogue-lesson>'+btn('scorehelp','점수 계산 방법 · 조커 순서의 영향','blue wide')+'<div class="guide"><h3>1　앤티 8의 보스를 이기세요</h3><p>스몰 → 빅 → 보스 순서로 진행합니다. 앞의 두 블라인드는 건너뛰고 태그를 받을 수 있습니다. 보스의 특수 규칙을 먼저 확인하세요.</p><h3>2　1~5장을 선택하세요</h3><p>핸드를 플레이하면 점수가 누적됩니다. 버리기는 핸드를 쓰지 않고 카드를 교체합니다. 사용한 카드는 다음 라운드에 돌아옵니다.</p>'+bar(32,2)+'<p>예를 들어 A 두 장은 페어 기본 칩 10에 11씩 더해 32 × 2 = 64점입니다. 족보 밖의 카드는 보통 점수에 포함되지 않습니다.</p><h3>3　왼쪽부터 효과가 발동합니다</h3><p>득점 카드 → 손에 남은 카드 → 조커 순서입니다. 드래그하거나 카드를 골라 화살표로 순서를 바꾸세요. 휴대폰에서는 카드를 잠시 누른 뒤 옮기세요. 배수를 더한 뒤 곱하면 유리합니다.</p><h3>4　상점에서 덱을 키우세요</h3><p>기본 이자는 $5마다 $1, 최대 $5입니다. 조커는 지속 효과, 행성은 족보 강화, 타로와 유령은 일회성 효과입니다. 팩에서 고른 소모품은 즉시 사용합니다.</p><p>런 정보에서 족보와 레벨을 확인하세요. Enter로 플레이, D로 버리기, Esc로 선택 해제가 가능합니다.</p></div>')
  if(a==='usage')return usage()
  if(a==='stats')return statsScreen()
  if(a==='cdetail')return collectionDetail(k,n,command.split(' ')[3])
@@ -1339,7 +1339,10 @@ function action(command,localOnly=false){
  if(a==='deckview'||a==='allcards')return deckview(a==='allcards')
  if(a==='inspect')return inspect(k,Number(n))
  if(a==='more')return moreInfo(i)
- if(a==='log')return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
+ if(a==='log'){
+  const peak=window.rogueReview?.('balatro',s.last)
+  return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(peak?'<p class="scoretip">'+peak+'</p>':'')+(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
+ }
  if(a==='selected'||a==='order'){
   if(a==='order'){move(s.hand,s.hand.indexOf(i),s.hand.indexOf(i)+Number(n));update();render()}
   return show('order','손패 순서',E.cards(s,s.hand).map(c=>row(btn('order '+c.id+' -1','↑','',s.hand[0]===c.id),s.hidden.includes(c.id)?'뒷면':label({...c,t:'card'}),btn('order '+c.id+' 1','↓','',s.hand.at(-1)===c.id))).join('<br>'))
@@ -1493,3 +1496,8 @@ if(storage.owner){
  Promise.race([storage.start(),delay(4500)]).finally(()=>{app.inert=false})
 }else storage.start()
 
+
+if(typeof window!=="undefined"){
+ window.deskVolume=()=>Number(opt.sound)
+ window.lessonVolume=()=>opt.sound?(opt.soundVolume??80)/100:0
+}

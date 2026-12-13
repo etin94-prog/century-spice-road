@@ -941,7 +941,7 @@ sport(
           if (duo) { seat(0); clubIndex=0; clubKey.textContent='클럽 · '+club(); }
           Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
           a.aim={x:cup().x,y:cup().y}; score(); prompt();
-        } else if (!b.vx && !b.vy) { moving=false; prompt(); }
+        } else if (!b.vx && !b.vy) { moving=false; prompt(); a.status(club()+" · 바람 "+windText()+" · 홀까지 "+Math.round(near)+" 남음"); }
       },
       draw(g) {
         v.begin(g);
@@ -1149,20 +1149,32 @@ for (const id of [32, 35])
       // every own piece at carrom), aim error a third as wide, power from the distance.
       function ai() {
         const level = a.ui?.level;
-        let obj = carrom
+        // The last disk cannot end the game while the queen is uncovered.
+        const seekQueen = carrom && queenOwner === null && pieces[0].live && left(turn)<=3;
+        let obj = seekQueen ? pieces[0] : carrom
           ? pieces.find((b) => b.live && b.side === turn)
           : pieces.find((b) => b.live);
         if (!obj) return;
         let pocket = pockets.reduce((b, p) => (dist(obj, b) < dist(obj, p) ? b : p));
-        if ((level === 'hard' || level === 'hell')) {
+        if ((carrom && level !== 'easy') || level === 'hard' || level === 'hell') {
           let bestCut = -Infinity;
-          for (const o of carrom ? pieces.filter((b) => b.live && b.side === turn) : [obj])
+          const candidates = carrom && !seekQueen && level!=='normal' ? pieces.filter(b=>b.live && b.side===turn) : [obj];
+          for (const o of candidates)
             for (const p of pockets) {
               const l = dist(o, p),
-                gx = o.x + ((o.x - p.x) * 16) / l,
-                gy = o.y + ((o.y - p.y) * 16) / l,
+                gx = o.x + ((o.x - p.x) * (cue.r+o.r)) / l,
+                gy = o.y + ((o.y - p.y) * (cue.r+o.r)) / l,
                 cut = ((gx - cue.x) * (p.x - o.x) + (gy - cue.y) * (p.y - o.y)) / ((Math.hypot(gx - cue.x, gy - cue.y) || 1) * l) - l / 1500;
-              if (cut > bestCut) { bestCut = cut; obj = o; pocket = p; }
+              const blocked = (from,to,r) => {
+                const dx=to.x-from.x,dy=to.y-from.y;
+                return pieces.some(b=>{
+                  if(!b.live||b===o)return false;
+                  const t=clamp(((b.x-from.x)*dx+(b.y-from.y)*dy)/(dx*dx+dy*dy||1),0,1);
+                  return Math.hypot(from.x+t*dx-b.x,from.y+t*dy-b.y)<r+b.r;
+                });
+              };
+              const value = carrom ? cut - (blocked(cue,{x:gx,y:gy},cue.r)?1.4:0) - (blocked(o,p,o.r)?.8:0) : cut;
+              if (value > bestCut) { bestCut = value; obj = o; pocket = p; }
             }
         }
         const len = dist(obj, pocket),
@@ -1170,13 +1182,14 @@ for (const id of [32, 35])
           power = level === 'easy' ? 0.6 + Math.random() * 0.32 : (level === 'hard' || level === 'hell') ? clamp(0.6 + (dist(cue, obj) + len) / 1400, 0.62, 0.92) : 0.77;
         shot(
           {
-            x: obj.x + ((obj.x - pocket.x) * 16) / len + (random(7) - 3) * spread,
-            y: obj.y + ((obj.y - pocket.y) * 16) / len + (level === 'easy' ? (random(7) - 3) * 4 : 0),
+            x: obj.x + ((obj.x - pocket.x) * (cue.r+obj.r)) / len + (random(7) - 3) * spread,
+            y: obj.y + ((obj.y - pocket.y) * (cue.r+obj.r)) / len + (level === 'easy' ? (random(7) - 3) * 4 : 0),
           },
           power,
         );
       }
       function restore(b) {
+        b.returnedAt=a.time;
         b.live = true;
         b.x = 300;
         b.y = 180;
@@ -1524,6 +1537,7 @@ for (const id of [32, 35])
         return true;
       }
       function coin(g, b) {
+        if(b.returnedAt!=null&&a.time-b.returnedAt<1.2)ring(g,b.x,b.y,b.r+4,'#ffda78',2.6);
         if (carromArt(g, b, ['white','black','queen'][b.side])) return;
         const r = b.r,
           [dx, dy] = v.below,
@@ -1757,7 +1771,7 @@ for (const id of [32, 35])
           // own pieces (carrom) or the ball that must be hit first (nine-ball)
           if (goal) ring(g, goal.x, goal.y, goal.r + 4, gold, 2, [3, 3]);
           if (carrom && !theirs() && !moving && !v.ended)
-            for (const b of pieces.filter((p) => p.live && (p.side === turn || (cover === turn && p.side === 2))))
+            for (const b of pieces.filter((p) => p.live && (p.side === turn || (queenOwner === null && p.side === 2))))
               ring(g, b.x, b.y, b.r + 2.5, '#fff2c48c', 1.2);
           guide(g);
           if (!scratch) {
@@ -1955,7 +1969,7 @@ sport(
             : spare
               ? '스페어!'
               : knocked.length
-                ? knocked.length + '핀'
+                ? knocked.length + '핀 · 남은 '+pins.filter(p=>p.live).length+'핀'
                 : '거터';
       if (spare) marks.spare++;
       else if (knocked.length === 10) marks.strike++;
@@ -2291,6 +2305,24 @@ sport(
     });
     const order = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5],
       left = [301, 301];
+    function checkout(remaining,turns){
+      if(remaining<=0||remaining>60*turns)return '';
+      const zones=new Map([[50,'불 50'],[25,'불 25']]);
+      for(let mult=1;mult<=3;mult++)for(let i=20;i;i--){
+        if(!zones.has(i*mult))zones.set(i*mult,['','', 'D','T'][mult]+i);
+      }
+      let paths=new Map([[0,[]]]);
+      for(let n=1;n<=turns;n++){
+        const next=new Map();
+        for(const [sum,path] of paths)for(const [score,label] of zones){
+          const total=sum+score;
+          if(total===remaining)return ' · '+[...path,label].join(' → ');
+          if(total<remaining&&!next.has(total))next.set(total,[...path,label]);
+        }
+        paths=next;
+      }
+      return '';
+    }
     let p = 0,
       n = 0,
       start = 301,
@@ -2313,7 +2345,7 @@ sport(
     }
     function info() {
       tally();
-      a.status((note ? note + ' · ' : '') + (p ? foe + ' ' : my + ' ') + (n + 1) + '번째 다트');
+      a.status((note ? note + ' · ' : '') + (p ? foe + ' ' : my + ' ') + (n + 1) + '번째 다트'+checkout(left[p],3-n));
     }
     info();
     // The hand sways by a varying amount (3.5 to 7 units). 숨 참기 steadies it for 1.4 s; right
@@ -2678,7 +2710,7 @@ sport(
 );
 sport(
   38,
-  '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 인턴(오른쪽)·아웃턴(왼쪽) 회전을 고르면 스톤이 멈출 즈음 그쪽으로 휩니다. 내 스톤이 미끄러지는 동안 화면을 빠르게 문지르거나 스위핑 키를 누르면 덜 감속하고 덜 휩니다. 마지막에 중앙에 가장 가까운 스톤의 팀이 승리합니다.',
+  '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 인턴(오른쪽)·아웃턴(왼쪽) 회전을 고르면 스톤이 멈출 즈음 그쪽으로 휩니다. 내 스톤이 미끄러지는 동안 화면을 빠르게 문지르거나 스위핑 키를 누르면 덜 감속하고 덜 휩니다. 한 엔드 약식 경기입니다. 하우스에 닿은 스톤 중 상대의 가장 가까운 스톤보다 중앙에 가까운 스톤마다 1점입니다. 양 팀 최단 거리가 같거나 모두 밖이면 무승부입니다.',
   (a) => {
     const duo = !!a.ui?.duo, me = duo ? '1P' : '나', my = duo ? '1P' : '내', foe = duo ? '2P' : '상대';
     // The computer's turn; with 같은 기기 2인 both seats throw from the near end.
@@ -2750,10 +2782,14 @@ sport(
       }
       return true;
     }
-    const shotRock = () =>
-      stones
-        .slice()
-        .sort((x, y) => dist(x, target) - dist(y, target))[0];
+    const shotRock = () => {
+      const all=stones.filter(inHouse).sort((x,y)=>dist(x,target)-dist(y,target));
+      if(!all.length)return;
+      const gap=dist(all[0],target);
+      if(all.some(b=>b.p!==all[0].p&&Math.abs(dist(b,target)-gap)<1e-7))return;
+      return all[0];
+    };
+    function inHouse(b){return dist(b,target)<=86+(b.r??0)}
     const board = scoreboard(a);
     function tally() {
       const mine = stones.filter((b) => !b.p).length,
@@ -2765,7 +2801,7 @@ sport(
         [0, 1].map((q) => ({
           name: q ? foe + ' · 파랑' : me + ' · 빨강',
           big: String(10 - (q ? theirs : mine)),
-          sub: '하우스 ' + stones.filter((b) => b.p === q && dist(b, target) <= 86).length + (lead && lead.p === q ? ' · 샷 스톤' : ''),
+          sub: '하우스 ' + stones.filter((b) => b.p === q && inHouse(b)).length + (lead && lead.p === q ? ' · 샷 스톤' : ''),
           on: stones.length < 20 && turn === q,
         })),
       );
@@ -2966,11 +3002,11 @@ sport(
           }
           if (stones.length === 20) {
             const all = stones
-              .slice()
+              .filter(inHouse)
               .sort((x, y) => dist(x, target) - dist(y, target));
-            const inHouse = (q) => all.filter((b) => b.p === q).length,
-              house = '하우스 안 스톤 ' + me + ' ' + inHouse(0) + ' · ' + foe + ' ' + inHouse(1);
-            if (!all.length) {
+            const countInHouse = (q) => all.filter((b) => b.p === q).length,
+              house = '하우스 안 스톤 ' + me + ' ' + countInHouse(0) + ' · ' + foe + ' ' + countInHouse(1);
+            if (!leader) {
               a.finish('무승부', house);
               if (typeof cardAudio !== 'undefined') cardAudio.result?.('draw');
               return;
@@ -2978,7 +3014,7 @@ sport(
             const p = all[0].p,
               other = all.find((b) => b.p !== p),
               points = all.filter((b) => b.p === p && (!other || dist(b, target) < dist(other, target))).length;
-            a.finish((p ? foe : me) + ' · 중앙에 가장 가까운 스톤으로 승리', house);
+            a.finish((p ? foe : me) + ' · '+points+'점으로 승리', house);
             // the counting stones light up one by one, then the result
             all.filter((b) => b.p === p).slice(0, points).forEach((b, k) => {
               const at = camera.project(b.x, b.y);
@@ -2989,9 +3025,12 @@ sport(
             buzz(p && !duo ? 'lose' : 'win');
           } else {
             const lead = leader;
+            const houseNow=stones.filter(inHouse);
+            const rival=lead?Math.min(Infinity,...houseNow.filter(b=>b.p!==lead.p).map(b=>dist(b,target))):0;
+            const pts=lead?houseNow.filter(b=>b.p===lead.p&&dist(b,target)<rival).length:0;
             a.status(
               (theirs() ? '상대가 던져요' : (duo ? (turn ? foe : me) : '내') + ' 차례 · 하우스로 던지세요') +
-                (lead ? ' · ' + (lead.p ? foe : my) + ' 스톤이 가장 가까워요' : ''),
+                ' · 남은 '+(20-stones.length)+'투'+(lead&&pts?' · 현재 '+(lead.p?foe:my)+' '+pts+'점':' · 현재 0점'),
             );
             if (!theirs()) v.sound('turn', { gain: 0.6, delay: 0.15 });
             if (theirs())

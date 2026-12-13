@@ -55,7 +55,7 @@ function arrange(g){
  }
  R.start(g)
 }
-function bestAction(g){
+function bestAction(g,warningCost){
  let best=-Infinity,choice
  const candidates=R.own(g).flatMap(p=>R.targets(g,p).map(i=>[p.id,i]))
  if(R.canWait(g))candidates.push([null,null])
@@ -69,7 +69,7 @@ function bestAction(g){
   score+=next.cash*0.08-Math.min(6,next.turn)*0.002
   if(next.phase==='battle')score+=Math.min(4,R.stock(next).length)*0.3
   for(const p of R.army(next)){
-   if(next.warning.includes(p.pos))score-=prices[p.t]*0.6
+   if(next.warning.includes(p.pos))score-=prices[p.t]*warningCost
    score+=R.moves(next,p).length*0.03
    if(p.t==='P')score+=(4-Math.floor(p.pos/next.w))*0.6
   }
@@ -79,26 +79,34 @@ function bestAction(g){
  assert.ok(choice,'no usable action at game '+g.game)
  return choice
 }
-export function play(seed){
+export function play(seed,report,warningCost=0.6){
  const g=R.newRun(0,seed)
  for(let actions=0;actions<2500;actions++){
   assert.ok(Number.isFinite(g.cash)&&g.cash>=0)
   assert.equal(new Set(g.units.filter(p=>p.pos!==null).map(p=>p.pos)).size,g.units.length-R.stock(g).length)
+  if(report&&['reward','clear'].includes(g.phase))report.push({won:g.won,cash:g.cash,stock:R.stock(g).length,...g.reward})
   if(g.phase==='clear'||g.phase==='lost')return {seed,won:g.won,phase:g.phase,actions,reason:g.reason}
   if(g.phase==='wheel')R.spin(g)
   else if(g.phase==='setup')arrange(g)
-  else if(g.phase==='reward')R.shop(g)
+  else if(g.phase==='reward'){
+   const restored=JSON.parse(JSON.stringify(g))
+   R.shop(restored);R.shop(g)
+   assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(g)),'shop after restore')
+  }
   else if(g.phase==='shop')shop(g)
   else if(g.pending)R.promote(g,'Q')
   else{
-   assert.ok(R.act(g,...bestAction(g)))
+   assert.ok(R.act(g,...bestAction(g,warningCost)))
   }
  }
  throw Error('run did not finish '+seed)
 }
 if(process.argv[1]?.endsWith('gambonanza-run.mjs')){
  // Seed 27 clears with this bot since settlement clears collapsed squares (2026-12-07); seed 15 no longer does.
- const result=play(Number(process.argv[2]||27))
+ const report=[]
+ const result=play(Number(process.argv[2]||27),report)
+ if(process.argv.includes('--report'))console.log(JSON.stringify(report))
  if(!process.argv[2])assert.equal(result.phase,'clear')
  console.log(result)
+ if(process.argv.includes('--compare'))console.log({avoidCollapse:play(result.seed,null,1.2)})
 }

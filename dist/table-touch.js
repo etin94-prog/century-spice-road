@@ -132,8 +132,10 @@
   }
   const controls=':is(#board,#surface,#actions,#moves,.felt,#controls,#hands,#wager,.film-board) :is(button,.card,.piece,.chip,.tile,.cell,[role=button],canvas,.hand-card,.playing,.stone,.die)';
   function release(e) {
+    if(e?.type==='blur'&&e.target!==window)return;
     if(!active || (e?.pointerId!=null && e.pointerId!==active.pointer))return;
-    const {node,art,anim,name}=active;
+    const {node,art,anim,name,lean}=active;
+    lean?.cancel();
     active=null;
     node.removeAttribute('data-pushed');
     if (!anim) return;
@@ -174,11 +176,26 @@
   });
   on('pointermove',e=>{
     if(!active||e.pointerId!==active.pointer)return;
+    const profile=window.tableRelief;
+    if(profile&&active.anim&&!calm.matches&&active.art!==active.node){
+      // Add rotation to the art only. Stable hit rectangles keep clicks and grid drags aligned.
+      const r=active.node.getBoundingClientRect();
+      const tilt=(a,b,size)=>Math.max(-1,Math.min(1,2*(a-b)/Math.max(size,1)-1))*profile.flex;
+      const ry=tilt(e.clientX,r.left,r.width),rx=-tilt(e.clientY,r.top,r.height);
+      const frame='perspective(360px) rotateX('+rx+'deg) rotateY('+ry+'deg)';
+      active.lean?.cancel();
+      active.lean=active.art.animate([{transform:active.frame||'perspective(360px) rotateX(0deg) rotateY(0deg)'},{transform:frame}],
+        {duration:52,fill:'forwards',composite:'add',easing:'ease-out'});
+      active.frame=frame;
+    }
     const dist=Math.hypot(e.clientX-active.x,e.clientY-active.y);
     if(dist<12)return;
     const now=performance.now();
     const direct=active.surface||active.node.closest('[draggable=true],.slide,.hand-card,.movable,.heap-picker');
-    if(!direct)return release(e);
+    if(!direct){
+      if(!active.node.contains(document.elementFromPoint(e.clientX,e.clientY)))release(e);
+      return;
+    }
     if(unlocked && now-lastRub>98 && dist>=20){
       lastRub=now;
       cardAudio.cue('brush-'+active.name,{pan,gain:Math.min(.39,dist/135),pitch:pitch(),rate:1.16});
@@ -186,12 +203,12 @@
     }
   });
   document.addEventListener('pointerup',release,{capture:true,passive:true});
-  for(const type of ['pointercancel','scroll','visibilitychange'])on(type,release);
+  for(const type of ['pointercancel','scroll','visibilitychange','resize','blur'])on(type,release);
   window.addEventListener('blur',release);
   // Miniature steps have no engine of their own. Use the same sound bus for
-  // their contacts, but leave prerecorded video and noninteractive autoplay quiet.
-  window.tableStepSound=(correct,travel)=>{
-    cardAudio.cue(correct?'seat-'+material:'deny',{gain:correct?.82:.44,pan,pitch:pitch(),delay:travel&&!calm.matches?.24:0});
-    cardAudio.buzz(correct?'commit':'refuse');
+  // their contacts, but avoid vibration in automatic demonstrations.
+  window.tableStepSound=(correct,travel,demo=false)=>{
+    cardAudio.cue(correct?'seat-'+material:'deny',{gain:demo?.38:correct?.82:.44,pan,pitch:pitch(),delay:travel&&!calm.matches?.24:0});
+    if(!demo)cardAudio.buzz(correct?'commit':'refuse');
   };
 })();

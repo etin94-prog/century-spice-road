@@ -166,6 +166,15 @@ export function moveBoard(ui, cells, w, moves, chosen, setChosen, apply, style =
       weight,
       '칸 ' + (i + 1) + (cell ? ' ' + cell : ''),
     );
+    if(act&&ui.mine&&['checker','hound','star','mill'].includes(style))slot.addEventListener('table-preview',({detail})=>{
+      const opts=destinations.length?destinations:sources;
+      const path=destinations[0]?.path;
+      detail.marks=[...new Set(path||opts.flatMap(m=>[m.to,m.cap].filter(Number.isInteger)))].map(j=>grid.children[j]);
+      const count=opts.length;
+      if(style==='checker')detail.message=opts.some(m=>m.cap!=null)?'강제 잡기 · 뛰어넘을 말과 도착 칸':'이동 가능 '+count+'곳';
+      if(style==='star')detail.message=path?'연속 점프 '+(path.length-1)+'회 · '+path.map(x=>x+1).join(' → '):'도착 후보 '+count+'곳';
+      if(style==='hound')detail.message='토끼는 왼쪽으로 탈출 · 사냥개는 길을 봉쇄';
+    });
     if (style === 'star') {
       // Positions are stored on half-columns in the staggered star lattice.
       slot.style.gridColumn = (i % w + 1) + ' / span 2';
@@ -965,6 +974,12 @@ register(
           (i) => (b[i] ? '' : 'empty'),
         );
         trays(grid);
+        if(!over&&ui.mine&&selected!=null)for(const m of moves.filter(m=>m.from===selected)){
+          grid.children[m.to]?.addEventListener('table-preview',({detail})=>{
+            const closed=lines.filter(row=>row.includes(m.to)&&row.every(j=>j===m.to||j!==selected&&b[j]===p)).flat();
+            if(closed.length){detail.marks=closed.map(k=>grid.children[k]);detail.message='이동 후 밀 완성 · 상대 말 제거'}
+          })
+        }
         if (over) {
           const who = word(p);
           verdict(ui, 2 - p, own.length < 3 ? who + ' 말이 둘만 남았어요' : who + ' 말이 더 움직일 수 없어요');
@@ -1019,6 +1034,11 @@ register(
                 (v === '●' ? 'black-stone' : v === '○' ? 'white-stone' : 'empty'),
           legal ? (capture ? threat(i) : prospect(i, p)) : 0,
         );
+        if(legal&&ui.mine)cell.addEventListener('table-preview',({detail})=>{
+          const trio=lines.filter(row=>row.includes(i)&&row.every(k=>k===i||b[k]===p)).flat();
+          if(capture)detail.message='이 상대 말을 제거합니다';
+          else if(trio.length){detail.marks=trio.map(k=>grid.children[k]);detail.message='밀 완성 · 상대 말 하나 제거'}
+        });
         if (v === null || legal || !ui.mine) return;
         if (capture)
           ui.why(
@@ -1151,7 +1171,7 @@ register(
       return sum + worst * 0.6;
     }
     // AI and hint. A move is weighed with the best move that follows it (easy 0.25, normal 0.35,
-    // hard 0.5, hell 0.7), so jump ladders are built and used. Easy: now and then
+    // hard 0.5, hell 0.52 with a reply penalty), so jump ladders are built and used. Easy: now and then
     // a shorter move.
     function ahead(c, p) {
       const now = spread(c, p);
@@ -1169,12 +1189,13 @@ register(
       const before = spread(b, p),
         list = movesOn(b, p);
       if (!list.length) return null;
-      const weigh = { easy: 0.25, normal: 0.35, hard: 0.5 }[ui.level] ?? 0.7,
+      const weigh = { easy: 0.25, normal: 0.35, hard: 0.5 }[ui.level] ?? 0.52,
         scored = list.map((m) => {
           const c = b.slice();
           c[m.from] = 0;
           c[m.to] = p;
-          const v = before - spread(c, p) + ahead(c, p) * weigh;
+          const block = ui.level==='hell' ? Math.max(...range(count).map(i=>i+1).filter(side=>side!==p && c.includes(side)).map(side=>ahead(c,side)),0) : 0;
+          const v = before - spread(c, p) + ahead(c, p) * weigh - .16*block;
           return { m, v: v + Math.random() * 0.01 };
         });
       scored.sort((a, c) => c.v - a.v);
@@ -1333,14 +1354,14 @@ function snake(track) {
 }
 register(
   11,
-  '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우거나 모두 패스하기 직전에 마지막으로 놓은 사람이 상대 손의 남은 눈을 얻습니다. 35점 선취입니다. 같은 기기 2인은 둘이서 합니다.',
+  '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우면 상대 손의 남은 눈을 얻습니다. 전원 패스하면 남은 눈 합이 가장 작은 사람이 이기고, 최소 합이 같으면 무득점입니다. 35점 선취입니다. 같은 기기 2인은 일곱 장씩 들고 시작합니다.',
   (ui) => {
     // Two people at one device play heads-up; against the computer the table seats four.
     const scores = ui.duo ? [0,0] : [0,0,0,0], chain = [], seated = scores.length;
     let bag, hands, round = 0, lastSeat = 0;
     function deal() {
       bag = shuffle(range(7).flatMap(a=>range(a+1).map(b=>[a,b])));
-      hands = scores.map(()=>bag.splice(0,5));
+      hands = scores.map(()=>bag.splice(0,seated === 2 ? 7 : 5));
       chain.length=0; round++;
     }
     deal();
@@ -1478,6 +1499,10 @@ register(
           tile[0] + tile[1],
           tile[0] + '-' + tile[1],
         );
+        if(act)el.addEventListener('table-preview',({detail})=>{
+          detail.marks=sides.map(n=>endRow.children[n]);
+          detail.message=sides.map(n=>(n?'오른쪽 ':'왼쪽 ')+(ends[n]??'시작')).join(' · ');
+        });
         if (!act && own)
           ui.why(el, '이 도미노는 양 끝(' + ends[0] + ', ' + ends[1] + ')에 맞지 않아요.');
       });
@@ -1521,7 +1546,15 @@ register(
           ui.seq('thock', 2, { step: 0.11, gain: 0.5 });
           if (own) ui.buzz('tap');
           ui.paint((p+1)%seated);
-          if (passes === seated) finishRound(lastSeat);
+          if (passes === seated) {
+            const totals = hands.map(pips);
+            const low = Math.min(...totals);
+            if (totals.indexOf(low) === totals.lastIndexOf(low)) finishRound(totals.indexOf(low));
+            else {
+              deal(); passes=0; picked=drawn=placed=null; dealt=false;
+              ui.paint(lastSeat); ui.status('최저 눈 합 동점 · 득점 없이 다음 라운드');
+            }
+          }
         }, 'primary');
       }
     };

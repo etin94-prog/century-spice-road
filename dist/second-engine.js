@@ -51,7 +51,9 @@ function wallComputer(s,options,level){
 // scoring the whole board (2: every move, also assuming the best reply on 26).
 export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:0}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
 export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const cfg=TABLE_LEVELS[level]||TABLE_LEVELS.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
- if(solved(s.id)&&Math.random()<cfg.proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
+ // On the two pin rows, mobility alone misses splits into losing subgames.
+ const proof=level==='Medium'&&(s.id===19||s.id===20)?.38:cfg.proof;
+ if(solved(s.id)&&Math.random()<proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
  const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
  // The two open boards are scored as a whole: Amazons by the territory a move leaves (arrow included),
  // order and chaos by the open windows.

@@ -37,6 +37,8 @@ const url=process.env.INS_URL||'http://127.0.0.1:8198/'
   await click('visit 0');await click('choose 0');await click('visit 0')
   if((await state()).screen==='event')await click('leave')
   await click('visit 0');await shot('battle')
+  const firstBattle=(await state()).b
+  assert((await page.locator('.scale small').textContent()).includes('패배까지 '+(5+firstBattle.scale)+'점'))
   await click('hand 0');await click('slot me 0')
   let g=await state(),i=g.b.hand.findIndex(x=>x.cost==='b1')
   if(i<0){await click('item 0');i=(await state()).b.hand.findIndex(x=>x.id==='sq')}

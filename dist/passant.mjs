@@ -216,7 +216,7 @@ function details(p){
 }
 function goals(b){
  const rows=['체크메이트']
- if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>')
+ if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':''))
  const achieved=[g.result==='체크메이트',g.result==='전멸 승리',b.streak>=checkGoal(b),b.hold>=2]
  return '<h3>승리 조건</h3>'+rows.map((x,i)=>'<div class="goal'+(achieved[i]?' met':'')+'">'+x+'</div>').join('')
 }
@@ -333,7 +333,7 @@ function center(){
 function payout(w){
  const rows=[[R.boss(g)?'보스전':g.path==='hard'?'도전전':'일반전',w.base],['배지 보상',w.income],['남은 무르기',w.unused],['이자',w.interest],['생존 기물',w.survivors]].filter(([,v])=>v)
  const next=g.custom||g.round===14?'결과 보기':'상점으로'
- return '<section class="payout"><h2>대국 상금</h2><details open><summary>정산 내역</summary>'+
+ return '<section class="payout"><h2>대국 상금</h2><details open><summary>정산 내역</summary><small>'+(window.rogueReview?.('passant',{result:g.result,score:g.b.score,goal:g.b.goal,turn:g.b.turn,mate:g.modes.includes('mate')})||'')+'</small>'+
   rows.map(([name,v],i)=>'<div class="pay-line" style="--step:'+i+'"><span>'+name+'</span><b>'+(v<0?'−':'')+'$'+Math.abs(v)+'</b></div>').join('')+
   '</details><div class="pay-total"><strong>총 보상</strong><b class="gold" data-total="'+w.total+'">$'+w.total+'</b></div>'+
   btn('settle',next,'blue')+btn('undo','한 수 무르기 ('+g.b.undos+')','muted',!g.history.length||!g.b.undos||g.b.badges.includes('forge'))+'</section>'
@@ -386,7 +386,7 @@ function dialogUI(){
  if(popup==='settings')return '<h2>설정</h2>'+'<label>기물 색상<select id="palette">'+[['classic','흰색 · 검정'],['teams','파랑 · 빨강']].map(([k,n])=>'<option value="'+k+'" '+(data.palette===k?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>이 게임 연출<select id="speed">'+[1,2,3].map(n=>'<option '+(data.speed===n?'selected':'')+' value="'+n+'">'+(n===1?'기본':n+'배 빠르게')+'</option>').join('')+'</select></label>'+toggle('extras','새 런에 자체 제작 보스 9종 포함',data.extras)+toggle('curses','무한 모드 저주 보스',data.curses)+toggle('sound','효과음',data.sound)+toggle('lines','화면 주사선',data.lines)+toggle('threats','적 공격 칸 표시',data.threats)+(screenButtons().length?'<div class="row screen-row">'+screenButtons()+'</div>':'')+(home?'':'<p>시드 '+g.initialSeed+' · AI '+['입문','보통','숙련'][g.level]+'</p><p>'+g.modes.map(k=>modes[k]).join(' · ')+'</p>')+accountPanel()+(account.owner?btn('sync','지금 동기화'):'')+account.backups.map(x=>btn('restore:'+x.rev,'백업과 교체 · '+summary(x))).join('')+(!home&&battle()?btn('askResign','기권','red'):'')+close()
  if(popup==='book')return galleryUI()
  if(popup==='help'||popup==='intro')return `<h2>${popup==='intro'?'첫 대국을 시작해 보세요':'게임 방법'}</h2>
- <h3>01　진영을 준비하세요</h3><p>아래 두 줄이 내 진영입니다. 기물과 목적지를 차례로 누르거나 끌어서 배치하세요. 기본적으로 아군이 먼저 둡니다. 적 기물을 누르면 이동 규칙을 볼 수 있습니다.</p>
+ <rogue-lesson data-game="passant"></rogue-lesson><h3>01　진영을 준비하세요</h3><p>아래 두 줄이 내 진영입니다. 기물과 목적지를 차례로 누르거나 끌어서 배치하세요. 기본적으로 아군이 먼저 둡니다. 적 기물을 누르면 이동 규칙을 볼 수 있습니다.</p>
  <h3>02　한 가지 조건을 달성하세요</h3><p>체크메이트, 킹 외 적 기물 전멸, 6회 연속 체크, 목표 점수 2턴 유지 중 하나로 이깁니다. 점수는 잡은 가치에서 잃은 가치를 뺀 값입니다. 배지와 도전 규칙에 따라 조건이 달라집니다.</p>
  <p>폰은 기본적으로 2행에서 두 칸 전진할 수 있고 승진 행에 닿으면 퀸이 됩니다. 배지로 전진 행이나 승진 기물이 바뀔 수 있습니다.</p><h3>03　배지와 코인을 활용하세요</h3><p>배지는 계속 효과를 냅니다. 코인은 한 번 쓰면 턴이 넘어갑니다. 시간 코인은 예외입니다. 궁정인 편성에서는 궁정인으로 주변 적을 묶거나 퀸 코인으로 폰을 승격해 보세요. 체크를 풀 수 있는 코인이 있으면 패배하지 않습니다.</p>
  <h3>04　다섯 번째 보스를 넘어보세요</h3><p>단계마다 일반전 또는 도전전 두 번과 보스전 한 번을 치릅니다. 건너뛰면 팩만 받습니다. 상점 상품 그림을 누르면 설명이 나옵니다. 편성 중 기물이나 소지품을 선택해 재활용할 수 있습니다.</p>
@@ -751,3 +751,5 @@ document.addEventListener('click',async e=>{
 // Screen.init renders once and again whenever fullscreen or orientation changes.
 Screen.init(render)
 account.start()
+
+if(typeof window!=="undefined") window.deskVolume=()=>Number(data.sound);

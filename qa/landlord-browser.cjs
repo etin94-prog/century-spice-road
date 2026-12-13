@@ -46,6 +46,7 @@ async function main(){
    const s=await state(),k=s.offers.find(k=>!['magpie','coal','gift','snail','turtle','cult'].includes(k))
    if(k){await sheet('[data-a=choose][data-v="'+k+'"]');await p.locator('[data-a=choose][data-v="'+k+'"]').click()}
    else await click('skip')
+   if(j===0)assert.match(await p.locator('.ready').textContent(),/스핀당 평균 5코인 순수익/)
    await click('spin')
   }
   assert.equal((await state()).phase,'rent')

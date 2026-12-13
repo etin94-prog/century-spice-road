@@ -15,6 +15,7 @@ const Hula=(()=>{
   }
   function fits(group,card){return group.length===1?run([...group,card]):(group.length===2?run([...group,card]):meld([...group,card]));}
   function groups(cards){
+    if(!cards.some(c=>completes(cards,c)))return cards.filter(c=>rank(c)===7).map(c=>[c]);
     const out=[];
     for(let mask=1;mask<2**cards.length;mask++){const set=cards.filter((_,i)=>mask&(1<<i));if(meld(set))out.push(set);}
     return out.sort((a,b)=>b.length-a.length||points(b)-points(a));
@@ -28,14 +29,16 @@ const Hula=(()=>{
   function thanks(g,k=g.turn){
     if(g.phase!=='draw'||!g.discard.length||k===g.thrower)return [];
     const top=g.discard.at(-1);
+    if(!completes(g.players[k].cards,top))return [];
     return groups([...g.players[k].cards,top]).filter(m=>m.length>=3&&m.includes(top));
   }
   // The first computer seat after the turn seat that wants the thrown card.
   function caller(g,level="Medium"){
     if(g.phase!=='draw')return null;
     for(let i=1;i<g.players.length;i++){
-      const k=(g.turn+i)%g.players.length,best=k?thanks(g,k)[0]:null;
-      if(best&&!(level==='Easy'&&Math.random()<.55))return {kind:'thanks',seat:k,cards:best.filter(c=>c!==g.discard.at(-1))};
+      const k=(g.turn+i)%g.players.length;
+      const call=k&&callMove(g,k,level);
+      if(call&&!(level==='Easy'&&Math.random()<.55))return {...call,seat:k};
     }
     return null;
   }
@@ -73,37 +76,101 @@ const Hula=(()=>{
   }
   function ai(g,level="Medium"){
     const p=g.players[g.turn];
+    if(level==='Hell')return expert(g,p);
     if(g.phase==='draw'){if(level==='Easy'&&Math.random()<.55)return {kind:'draw'};if(canStop(g)&&points(p.cards)<=6)return {kind:'stop'};const best=thanks(g)[0];return best?{kind:'thanks',cards:best.filter(c=>c!==g.discard.at(-1))}:{kind:'draw'};}
     const best=groups(p.cards)[0];if(best)return {kind:'meld',cards:best};
     if(p.open)for(const c of p.cards){const group=g.groups.findIndex(m=>fits(m.cards,c));if(group>=0)return {kind:'attach',cards:[c],group};}
-    if(level==='Hell')return {kind:'discard',cards:[chooseDiscard(g,p.cards)]};
     const value=c=>rank(c)+(level==='Easy'?Math.random()*20:0)-p.cards.filter(d=>d!==c&&(rank(d)===rank(c)||suit(d)===suit(c)&&Math.abs(rank(d)-rank(c))<=2)).length*(level==='Hard'?8:5);
     return {kind:'discard',cards:[p.cards.slice().sort((a,b)=>value(b)-value(a))[0]]};
   }
 
-  // All existing melds have been played. Count distinct unseen draws that
-  // would complete a triple, without looking at opponents or the draw pile.
-  function chooseDiscard(g,hand){
-    const visible=new Set([...hand,...g.discard,...g.groups.flatMap(group=>group.cards)]);
-    const outs=hand.map(()=>new Set());
-    for(let i=0;i<hand.length;i++){
-      for(let j=0;j<i;j++){
-        const a=hand[i],b=hand[j];
-        if(rank(a)!==rank(b)&&suit(a)!==suit(b))continue;
-        for(let draw=0;draw<52;draw++){
-          if(visible.has(draw)||!meld([a,b,draw]))continue;
-          for(let k=0;k<hand.length;k++){
-            if(k!==i&&k!==j)outs[k].add(draw);
-          }
+  // Three-card index also covers Q-K-A. Every longer legal meld contains
+  // a triple through each member, so impossible calls can be skipped safely.
+  const triples=Array.from({length:52},()=>[]);
+  for(let a=0;a<52;a++)for(let b=0;b<a;b++){
+    if(rank(a)!==rank(b)&&suit(a)!==suit(b))continue;
+    for(let c=0;c<b;c++)if(meld([a,b,c])){
+      triples[a].push([b,c]);triples[b].push([a,c]);triples[c].push([a,b]);
+    }
+  }
+  const completes=(cards,c)=>triples[c].some(([a,b])=>cards.includes(a)&&cards.includes(b));
+
+  // Search only our own turn. Prefer going out now, then a low stop score.
+  // Keep candidates in the same order as the normal AI on equal scores.
+  function plan(cards,table,open,calls=null){
+    const moves=[];
+    for(const set of calls||groups(cards))moves.push({kind:calls?'thanks':'meld',cards:set});
+    if(!calls&&open)for(const c of cards)for(let group=0;group<table.length;group++){
+      if(fits(table[group],c))moves.push({kind:'attach',group,cards:[c]});
+    }
+    if(!moves.length){
+      const left=Math.max(0,cards.length-1);
+      return {score:left?points(cards)-Math.max(...cards.map(rank))+2*left:0};
+    }
+    let score=Infinity,move;
+    for(const m of moves){
+      const rest=cards.filter(c=>!m.cards.includes(c));
+      const next=table.slice();
+      if(m.kind==='attach')next[m.group]=next[m.group].concat(m.cards);
+      else next.push(m.cards);
+      const cost=rest.length<=1?0:plan(rest,next,true).score;
+      if(cost<score){score=cost;move=m;}
+      if(!score)break;
+    }
+    return {score,move};
+  }
+
+  function callMove(g,k,level){
+    const calls=thanks(g,k);
+    if(!calls.length)return null;
+    const best=level==='Hell'
+      ?plan(g.players[k].cards,g.groups.map(m=>m.cards),false,calls).move.cards
+      :calls[0];
+    return {kind:'thanks',cards:best.filter(c=>c!==g.discard.at(-1))};
+  }
+
+  function expert(g,p){
+    const rivals=g.players.filter(q=>q!==p);
+    if(g.phase==='draw'){
+      const call=callMove(g,g.turn,'Hell');
+      if(call&&call.cards.length>=p.cards.length-1)return call;
+      // Opponents tend to shed high cards. One remaining card means they
+      // can finish on the next draw, so take even a contested stop now.
+      if(canStop(g)&&rivals.every(q=>q.cards.length===1||points(p.cards)<=4*q.cards.length))return {kind:'stop'};
+      return call||{kind:'draw'};
+    }
+    const move=plan(p.cards,g.groups.map(m=>m.cards),p.open).move;
+    if(move)return move;
+    return {kind:'discard',cards:[chooseDiscard(g,p,rivals)]};
+  }
+
+  function chooseDiscard(g,p,rivals){
+    const hand=p.cards,duel=rivals.length===1;
+    const visible=new Set([...hand,...g.discard,...g.groups.flatMap(m=>m.cards)]);
+    const canCall=rivals.some(q=>q.cards.length>=2);
+    // High cards are often thrown early, while sevens can be played alone.
+    // Once open in a duel, shed points quickly to beat the opponent's stop.
+    const drawValue=c=>rank(c)===7?0:rank(c)>=10?13:rank(c)>=8?7:3;
+    const weight=p.open?(duel?0.15:0.6):1;
+    const value=drop=>{
+      if(g.deck.length===0)return rank(drop);
+      const outs=new Set();
+      for(const c of hand)if(c!==drop){
+        for(const [a,b] of triples[c]){
+          if(a!==drop&&hand.includes(a)&&!visible.has(b))outs.add(b);
+          if(b!==drop&&hand.includes(b)&&!visible.has(a))outs.add(a);
         }
       }
-    }
-    // A live draw is worth keeping a pair over most high deadwood.
-    const value=i=>rank(hand[i])+9*outs[i].size;
-    let best=0;
-    for(let i=1;i<hand.length;i++)if(value(i)>value(best))best=i;
-    return hand[best];
+      let potential=0,danger=0;
+      for(const c of outs)potential+=drawValue(c);
+      if(canCall)for(const [a,b] of triples[drop])if(!visible.has(a)&&!visible.has(b))danger++;
+      const attachable=!p.open&&g.groups.some(m=>fits(m.cards,drop));
+      return rank(drop)+weight*potential-0.15*danger-(attachable?(duel?8:1):0);
+    };
+    let best=hand[0],score=-Infinity;
+    for(const c of hand){const v=value(c);if(v>score){best=c;score=v;}}
+    return best;
   }
-  return {start,deal,play,ai,caller,groups,thanks,canStop,points,rank,meld,fits};
+  return {start,deal,play,ai,caller,callMove,groups,thanks,canStop,points,rank,meld,fits};
 })();
 if(typeof module!=='undefined')module.exports=Hula;

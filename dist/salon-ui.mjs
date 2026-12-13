@@ -339,6 +339,13 @@ function decorate(node, label) {
 function choose(m, cls = "move") {
   const b = element("button", cls + " t" + m.tone, m.label);
   if (lesson && !lesson.right && lesson.step.want.test(m.group + "|" + m.label)) b.dataset.goal = "";
+  b.dataset.craftLabel = m.group + " · " + m.label;
+  b.addEventListener('table-preview',({detail})=>{
+    detail.message=m.motion?.forecast || (m.group==="선택"?"":m.group);
+    if(id==="six"&&m.motion?.row>=0) detail.marks=[...document.querySelectorAll('#board [data-key]')].filter(n=>n.dataset.key===(m.motion.row+1)+"열");
+    if(m.motion?.trace)detail.marks=m.motion.trace.map(i=>document.querySelector('#board .grid')?.children[i]);
+    if(m.motion?.to)detail.marks=[...document.querySelectorAll('[data-part]')].filter(n=>n.dataset.pieceKey===m.motion.to||m.motion.targets?.includes(n.dataset.pieceKey));
+  });
   b.onclick = () => play(m, b);
   return decorate(b, m.label);
 }
@@ -551,11 +558,24 @@ function render() {
   if (!names.includes(selectedGroup)) selectedGroup = names[0];
   const actions = $("actions");
   actions.replaceChildren();
-  const multi = (family === "tiles" || names.length > 3) && !(id === "azul" && !s.pick);
-  if (multi && family !== "tiles") {
+  if(id==="azul"){
+    const overview=element("button","groupTab","공방 축소");
+    const boardEl=$("board");
+    const sync=()=>{const compact=boardEl.classList.contains("overview");overview.textContent=compact?"원래 크기":"공방 축소";overview.setAttribute("aria-pressed",String(compact))};
+    sync();overview.onclick=()=>{boardEl.classList.toggle("overview");boardEl.scrollTop=0;sync()};
+    $("round").parentElement.querySelector(".factory-size")?.remove();
+    overview.classList.add("factory-size");
+    $("round").after(overview);
+  }
+  const multi = (id==="gobble" || family === "tiles" || names.length > 3) && !(id === "azul" && !s.pick);
+  if (multi && (family !== "tiles" || id==="gobble")) {
     let nav = element("div", "tabs");
     names.forEach((k) => {
       const b = element("button", "groupTab", k);
+      if(id==="gobble"&&/^손안의 말/.test(k)){
+        const size={소:"s",중:"m",대:"l"}[k.at(-1)];
+        if(size)accessory(b,"gobble/gobbler-p"+seat()+"-"+size)
+      }
       b.setAttribute("aria-pressed", String(k === selectedGroup));
       b.onclick = () => {
         selectedGroup = k;
@@ -633,6 +653,7 @@ function render() {
       .replace(/^(\d+열) · \d+벌점$/, "$1")
       .replace(/( · 벽면) \d+점$/, "$1");
     if (g.label.startsWith(pawn(seat()) + " ·")) box.dataset.mine = "";
+    if(g.key==='dice-tray'&&s.chosen?.length)box.dataset.risk='';
     const area = surface(id, g.label, g.cols);
     box.dataset.surface = area;
     const row = element("div", g.key==="routes" ? "lineMap" : g.cols ? "grid" : "row");
@@ -640,6 +661,9 @@ function render() {
     salonGroup(box,row,id,g.label);
     g.items.forEach(({ v: label, t, components, part }, i) => {
       const paintBoard = node => {
+        if(part?.key)node.dataset.part=part.key;
+        if(g.key==='reveal'&&s.lastBids?.filter(x=>x===part.count).length>1&&id==='signal-court')node.dataset.tie='';
+        if(id==='tidal-bridges'&&part?.kind==='rail'&&part.owner<0&&s.round<6&&Math.floor((part.y-1)/2)===s.round%4)node.dataset.nextTide='';
         if (id==="azul" && label==="·" && g.cols===5 && g.label.includes("벽면")) {
           node.classList.add("wall-print");
           salonArt(node,"azul/wall-print-"+((i%5-Math.floor(i/5)+5)%5));
@@ -679,13 +703,17 @@ function render() {
         g.cols &&
         (!["azul", "lucky"].includes(id) ||
           (id === "lucky" && g.label.startsWith(pawn(seat()) + " ·"))) &&
-        (family !== "tiles" || g.label.startsWith(pawn(seat()) + " ·"))
+        (id==="gobble" || family !== "tiles" || g.label.startsWith(pawn(seat()) + " ·"))
           ? v.moves.filter(
               (m) =>
                 (!multi || m.group === selectedGroup) &&
                 (m.label === coord || m.label.startsWith(coord + " ")),
             )
           : [];
+      if(!observing&&id==="worms"&&g.label==="주사위"){
+        const hit=v.moves.find(m=>m.group==="확보"&&m.label.startsWith(String(label)+" ×"));
+        if(hit)candidates.push(hit);
+      }
       if (!observing && part?.move) {
         const move = v.moves.find(m => m.label===part.move);
         if (move) candidates.push(move);
@@ -860,6 +888,11 @@ function render() {
 // Lessons: real positions of this game, one right move at a time.
 function lessonMove(k) {
   const list = lessons[id];
+  clearTimeout(lesson.demoTimer);
+  lesson.positions ??= [];
+  if (lesson.positions[k]) s = structuredClone(lesson.positions[k]);
+  else lesson.positions[k] = structuredClone(s);
+  lesson.preview = null;
   lesson.at = k;
   lesson.step = list[k];
   lesson.right = lesson.hint = false;
@@ -949,7 +982,7 @@ function lessonPlay(m, source) {
 }
 function showGoal() {
   for (const b of document.querySelectorAll("[data-goal]")) b.classList.add("lesson-goal");
-  document.querySelector("#actions [data-goal]")?.scrollIntoView({ block: "nearest" });
+  document.querySelector(".play-area [data-goal]")?.scrollIntoView({ block: "nearest" });
 }
 // Keep the exercise state intact, including random hands and dice. Run the
 // demonstration on a copy, then give the same position back to the player.
@@ -1007,6 +1040,9 @@ function lessonStrip() {
     return b;
   };
   key("그만하기", endLesson);
+  if(at>0)key("이전 단계",()=>lessonMove(at-1));
+  if(lesson.preview && note)key("다시 시범",()=>{retryMove();previewMove()});
+  if(lesson.preview && note && !last)key("다음 시범",()=>{lessonMove(at+1);previewMove()});
   if (lesson.preview) {
     head.textContent = "동작 시범 · " + (at + 1) + " / " + lessons[id].length;
     say.textContent = note || step.say;

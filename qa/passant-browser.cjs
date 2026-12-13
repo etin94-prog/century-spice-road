@@ -5,12 +5,14 @@ const root=path.resolve(__dirname,'../dist')
  try{
  for(const [width,height] of [[844,390],[1366,768],[390,844],[320,640],[768,1024],[410,820]]){
   const offline=width===410
+  if(process.argv.includes('--offline-only')&&!offline)continue
   const p=await browser.newPage({viewport:{width,height},hasTouch:width<1000,offline})
   p.setDefaultTimeout(30000)
   const errors=[]
   p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   if(!offline)await p.route('**/*',async route=>{
    const u=new URL(route.request().url()),file=path.resolve(root,'.'+decodeURIComponent(u.pathname))
+   if(route.request().resourceType()==='image'&&p.url().includes('index.html'))return route.abort()
    if(u.origin!=='http://table.test'||!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort()
    await route.fulfill({path:file,...(file.endsWith('.mjs')?{contentType:'text/javascript'}:{})})
   })
@@ -23,7 +25,7 @@ const root=path.resolve(__dirname,'../dist')
   }
   if(offline)await p.goto(pathToFileURL(path.join(root,'../passant-local.html')).href)
   else{
-   await p.goto('http://table.test/index.html#roguelike')
+   await p.goto('http://table.test/index.html#roguelike',{waitUntil:'domcontentloaded',timeout:90000})
    const link=p.locator('#roguelike a[href="passant.html"]')
    assert.equal(await link.getAttribute('href'),'passant.html')
    await link.click()
@@ -31,6 +33,13 @@ const root=path.resolve(__dirname,'../dist')
   await p.waitForSelector('[data-a=new]');await shot('home')
   await click('new');await p.click('summary:visible');await p.fill('#seed','42');await click('begin');await click('close');await shot('route')
   await click('path:standard');await shot('battle')
+  // A square under the pointer temporarily replaces the goal panel with piece details.
+  await p.locator('.stats').hover()
+  const {b,modes}=await state()
+  if(!modes.includes('mate')&&b.goal>b.score){
+   const goals=await p.locator('.explanation').textContent()
+   assert(goals.includes((b.goal-b.score)+'점 부족'),width+' '+goals)
+  }
   await click('coin:0');await click('sq:12');assert.equal((await state()).b.a[12].t,'Q')
   await p.waitForFunction(()=>(location.protocol==='file:'?JSON.parse(localStorage.getItem('passant-v1')):JSON.parse(localStorage.getItem('__passant-v2:')).data).run.b.side===1);await click('undo');assert.equal((await state()).b.a[12].t,'P')
   await click('sq:12');await click('sq:28')

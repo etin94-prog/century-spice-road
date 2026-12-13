@@ -78,6 +78,7 @@ export function printPart(node, part, id, tone) {
   picture.setAttribute("aria-hidden","true");
   node.dataset.part=kind;
   node.dataset.pieceKey=key;
+  if(key.startsWith("reveal-"))picture.style.setProperty("--reveal-delay",Number(key.split("-")[1])*110+"ms");
   if (!node.hasAttribute("aria-label")) node.setAttribute("aria-label",node.textContent);
   if (x) {
     node.style.gridColumn=x;

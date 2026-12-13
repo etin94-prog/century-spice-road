@@ -29,7 +29,8 @@ async function build(){
  const css=read('rh.css').replaceAll('rh-cover.webp',uri('image/webp',fs.readFileSync('rh-cover.webp')))
  const embeddedFaces='const themes='+JSON.stringify({korean,classic})+";const art=n=>n<48&&artMode()==='korean'?themes.korean[n]:themes.classic[n]"
  const app=read('rh-ui.mjs').replaceAll(/from '\.\/((?:rh-|hwatu-)[\w-]+)\.mjs'/g,"from '$1'").replace(/^const art=n=>.+$/m,()=>embeddedFaces).replaceAll('index.html#roguelike','dist/index.html#roguelike')
- const html=read('roguehanafuda.html').replace(/<script data-local>.*?<\/script>/g,'').replace(/<script src="(?:wallet|account-sync|account-settings|game-speed|account-panel).*?<\/script>/g,'').replace(/<link rel="stylesheet" href="rh\.css(?:\?[^"]*)?">/,()=>'<style>'+css+'</style>').replace(/<script type="module" src="rh-ui\.mjs(?:\?[^"]*)?"><\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
+ const html=read('roguehanafuda.html').replace('<script defer src="spire/desk.js"></script>','')
+ .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>').replace(/<script data-local>.*?<\/script>/g,'').replace(/<script src="(?:wallet|account-sync|account-settings|game-speed|account-panel).*?<\/script>/g,'').replace(/<link rel="stylesheet" href="rh\.css(?:\?[^"]*)?">/,()=>'<style>'+css+'</style>').replace(/<script type="module" src="rh-ui\.mjs(?:\?[^"]*)?"><\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+app+'</script>')
  fs.writeFileSync('../roguehanafuda-local.html',html)
 }
 build()

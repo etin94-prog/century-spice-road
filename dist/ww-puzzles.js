@@ -92,7 +92,7 @@ register(
             [0, 1],
             [1, 1],
             [0, 2],
-          ]),
+          ]) || fits(i, [[0,0],[-1,0],[-2,0],[0,-1],[-1,-1],[0,-2]]),
         )
       )
         return 4;
@@ -269,7 +269,7 @@ register(
     };
     function tick(now) {
       if (ui.ended || ui.signal.aborted) return;
-      const dt=paused || lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
+      const dt=tour || paused || lastFrame===undefined || document.hidden || document.querySelector('dialog[open]') ? 0 : Math.min(.1,(now-lastFrame)/1000);
       lastFrame=now; cpuTime+=dt; humanTime+=dt;
       if(dropTimer) dropTimer.value=4.2-humanTime;
       if (cpuTime>=pace) {
@@ -475,7 +475,7 @@ register(
       }, true);
       if (tour && !ui.ended) {
         const card = element('div', 'sixball-tour');
-        card.append(element('b', '', '같은 색 6개로 모양을 만들면 공격!'));
+        card.append(element('b', '', '같은 색 6개로 공격 · 닫으면 시작'));
         const shapes = element('div', 'tour-shapes');
         for (const [name, bonus, dots] of [
           ['직선', '+3', [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0]]],
@@ -656,6 +656,15 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
     const old=progress, oldCell=animal;
     let refill=false;
     progress=Math.min(1,progress+dt*(fast||holdingAnimal?1.4:.52)*(1+Math.floor(score/500)*.12));
+    if(old<.52&&progress>=.52){
+      const out=routes[tiles[animal].type][entry];
+      const [ahead]=neighbors(animal,4,3,[delta[out]]);
+      if(!tiles[ahead]){
+        const at=cells[ahead??animal];
+        ui.status('앞길이 끊겨요 · 빈칸 옆 타일을 밀어 주세요');
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)at?.animate?.([{boxShadow:'inset 0 0 0 4px #ffbf54'},{boxShadow:'inset 0 0 0 2px #ffbf5477'}],{duration:680,iterations:2});
+      }
+    }
     if(old<=.5 && progress>=.5 && tiles[animal].gem) {
       tiles[animal].gem=false; gems++; combo=elapsed-lastGem<=10?combo+1:1; lastGem=elapsed;score+=10*combo;
       ui.score(score+'점 · '+combo+'연속');ui.sfx('bead');
@@ -689,7 +698,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
 });
 register(
   49,
-  '위에 다른 패가 없고 왼쪽이나 오른쪽 한쪽이 열린 같은 패 두 개를 제거하세요. 모든 패를 제거하면 성공합니다. 짝이 없으면 섞기(한 판에 두 번)나 무르기를 쓸 수 있습니다. 배치마다 가장 빠른 시간이 기록됩니다.',
+  '위에 다른 패가 없고 왼쪽이나 오른쪽 한쪽이 열린 같은 패 두 개를 제거하세요. 모든 패를 제거하면 성공합니다. 짝이 없으면 섞기(난이도 순으로 4·2·1·0회)나 무르기를 쓸 수 있습니다. 배치마다 가장 빠른 시간이 기록됩니다.',
   (ui) => {
     const tiles = [];
     const patterns = [
@@ -749,7 +758,7 @@ register(
       gone = [],
       streak = 0,
       lastPair = 0,
-      shuffles = {easy:4,normal:2,hard:1,hell:0}[ui.level]??2,
+      shuffleLimit = () => ({easy:4,normal:2,hard:1,hell:0}[ui.level]??2), shuffles = shuffleLimit(),
       mixed = false,
       began = 0;
     // Undo through the dock key: the faces and the tiles still on the table, kept before each pair.
@@ -829,7 +838,7 @@ register(
         layout.setAttribute('aria-label','마작 솔리테어 패 배치');
         ['초급 · 마름모 32패','중급 · 단상 44패','상급 · 삼층 56패'].forEach((name,i)=>layout.add(new Option(name,String(i))));
         layout.value=String(pattern);layout.disabled=left.length!==tiles.length || !!selected;
-        layout.onchange=()=>{pattern=Number(layout.value);deal();selected=null;gone=[];shuffles=2;ui.paint();};
+        layout.onchange=()=>{pattern=Number(layout.value);deal();selected=null;gone=[];shuffles=shuffleLimit();ui.paint();};
         ui.board.append(layout);
       }
       const grid = ui.grid(8, 'mahjong-stack' + (left.length ? '' : ' cleared'));
@@ -939,6 +948,7 @@ for (const [id, spider] of [
       // Options before the first move: draw one or three (Klondike), one, two or four suits (Spider).
       let draw3 = !spider && setting('klondike-draw',['hard','hell'].includes(ui.level)?3:1,[1,3])===3,
         suitCount = spider ? (ui.level==='normal'?setting('spider-suits',1,[1,2,4]):{easy:1,hard:2,hell:4}[ui.level]) : 4;
+      let previousRecycle='';
       const stock = [],
         cols = [];
       function dealCards() {
@@ -1140,7 +1150,7 @@ for (const [id, spider] of [
           let v = place.found !== undefined ? 10 : col < 0 ? 6 : under && !under.up ? 8 : at === 0 ? 2 : 3;
           if (place.col !== undefined && under?.up && chain(under, cols[col][at])) {
             // Already on a fitting card: only worth it to complete a suit in Spider.
-            if (!(spider && suit(cols[place.col].at(-1).c) === suit(cols[col][at].c) && suit(under.c) !== suit(cols[col][at].c))) return;
+            if (!(spider && cols[place.col].length && suit(cols[place.col].at(-1).c) === suit(cols[col][at].c) && suit(under.c) !== suit(cols[col][at].c))) return;
             v = 4;
           }
           if (place.col !== undefined && !cols[place.col].length && at === 0) return;
@@ -1169,7 +1179,11 @@ for (const [id, spider] of [
       ui.hint(() => {
         const [m] = usefulMoves();
         if (!m) {
-          if (canDeal()) return { el: '.sol-stock', message: spider ? '새 줄을 받아 보세요' : '더미를 넘겨 보세요' };
+          if (spider && stock.length && cols.some(c=>!c.length)) {
+            const from = cols.findIndex(c=>c.length>1);
+            if (from>=0) return {el:[stackEl(from).lastElementChild,stackEl(cols.findIndex(c=>!c.length)).lastElementChild],message:'새 줄을 받기 전에 맨 위 카드 한 장으로 빈 열을 채우세요'};
+          }
+          if (canDeal() && !stuck()) return { el: '.sol-stock', message: spider ? '새 줄을 받아 보세요' : '더미를 넘겨 보세요' };
           return { message: '둘 수 있는 수가 없어요 · 무르기를 써 보세요' };
         }
         const src = m.col < 0 ? document.querySelector('#surface .sol-waste') : stackEl(m.col)?.children[m.at];
@@ -1271,7 +1285,11 @@ for (const [id, spider] of [
                   landed = { waste: true };
                   ui.sfx('flick');
                 } else {
+                  const loop=JSON.stringify([waste,cols,foundation]);
+                  const repeated=loop===previousRecycle;
+                  previousRecycle=loop;
                   stock.push(...waste.splice(0).reverse());
+                  if(repeated)queueMicrotask(()=>ui.status('같은 더미가 돌아왔어요 · 무르거나 다른 열을 먼저 옮겨 보세요'));
                   landed = null;
                   ui.sfx('riffle', { gain: 0.6 });
                 }
@@ -1402,6 +1420,11 @@ for (const [id, spider] of [
               0, o.up ? face(o.c) : '뒷면 카드',
             );
             if (o.up && last) show(el, o.c);
+            if(spider&&movable&&!dest)el.addEventListener('table-preview',({detail})=>{
+              const empty=cols.flatMap((a,k)=>a.length?[]:[k+1]);
+              detail.marks=[...stack.children].slice(j);
+              detail.message=(col.length-j)+'장 묶음 · '+(empty.length?empty.join('·')+'열 채운 뒤 보충':'빈 열 없음');
+            });
             if (dest) return;
             if (!o.up) why(ui, el, '뒤집힌 카드예요. 위 카드를 옮기면 열려요.');
             else if (!movable)

@@ -7,6 +7,7 @@
     if(saved?.version===1){s=saved;sound=s.sound??true;fast=!!s.fast}
   }catch{warning='저장 데이터를 읽지 못했습니다.'}
   s??=E.start()
+  window.deskVolume=()=>Number(sound)
   function save(){
     try{s.sound=sound;s.fast=fast;localStorage.setItem(key,E.encode(s))}
     catch{warning='저장 공간을 사용할 수 없습니다. 창을 닫으면 진행이 사라집니다.'}
@@ -171,7 +172,8 @@
       case 'atm':{
         const n=missing(),take=s.cash<n?s.cash:n
         return ['ATM · 채무 정산',lock()+line('지갑',money(s.cash))+line('예금',f(s.bank)+' / '+f(E.debt(s)))+
-          line('부족한 금액',f(n))+line('라운드 이자 '+E.rate(s)+'%',f(E.interest(s)*(s.bag.includes('vault')?2n:1n)))+
+          line('부족한 금액',f(n))+
+          (n>0n?line(take<n?'전액 입금 후 부족액':'부족분 입금 후 지갑',f(take<n?n-take:s.cash-take)):'')+line('라운드 이자 '+E.rate(s)+'%',f(E.interest(s)*(s.bag.includes('vault')?2n:1n)))+
           '<p>입금한 코인은 인출할 수 없습니다. 초과 예금은 다음 기한에 남습니다. 스핀 구매 비용을 지갑에 남겨 두세요.</p>'+
           '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+
           btn('deposit','부족분 입금',take,!!s.spins||!take)+btn('deposit','전액 입금',s.cash,!!s.spins||!s.cash)+
@@ -216,7 +218,7 @@
         '<h3>통화 기록</h3>'+s.calls.map(t=>'<p>'+t+'</p>').join('')+'<h3>독촉장</h3>'+D.story.slice(0,s.day).map((t,i)=>'<details><summary>기한 '+(i+1)+'</summary><p>'+t+'</p></details>').join('')+'<h3>최근 기록</h3>'+s.log.map(t=>'<small>'+t+'</small>').join('')]
       case 'guide':{
         const st=E.stats(s),sum=st.weights.reduce((a,b)=>a+b)
-        return ['배당표와 생존 규칙','<p>세 라운드 안에 ATM에 목표액을 입금하고 납부하세요. 짧게 돌리면 티켓을 더 받습니다. 잔액이 부족하면 횟수가 줄고, 한 번도 살 수 없으면 무료로 한 번 돌립니다.</p><p>기본 상금은 무늬 가치 × 칸 수 × 패턴 배당입니다. 큰 모양에 포함된 작은 패턴은 제외하며 잭팟은 별도로 더합니다. 행운은 같은 무늬로 맞출 칸 수입니다.</p>'+
+        return ['배당표와 생존 규칙','<rogue-lesson data-game="cloverpit"></rogue-lesson><p>세 라운드 안에 ATM에 목표액을 입금하고 납부하세요. 짧게 돌리면 티켓을 더 받습니다. 잔액이 부족하면 횟수가 줄고, 한 번도 살 수 없으면 무료로 한 번 돌립니다.</p><p>기본 상금은 무늬 가치 × 칸 수 × 패턴 배당입니다. 큰 모양에 포함된 작은 패턴은 제외하며 잭팟은 별도로 더합니다. 행운은 같은 무늬로 맞출 칸 수입니다.</p>'+
           D.symbols.map((t,i)=>line(icons[i]+t+' · '+(100*st.weights[i]/sum).toFixed(1)+'%','가치 '+f(st.values[i]))).join('')+
           [...new Map(D.patterns.map(v=>[v.name,v])).values()].map(v=>line('<span class="mini">'+s.grid.map((_,i)=>'<i class="'+(v.cells.includes(i)?'on':'')+'"></i>').join('')+'</span>'+v.name,'×'+v.m)).join('')+
           '<p>3기한부터 666은 라운드 상금을 지웁니다. 7기한부터는 지갑도 비웁니다. 999는 라운드 상금을 두 배로 만듭니다. 특수 숫자 세 개가 나오면 다른 패턴은 무효입니다.</p><p>스페이스로 레버를 당기고 Esc로 창을 닫습니다. 기록에서 최근 배당과 이야기를 읽을 수 있습니다.</p>']
@@ -226,7 +228,7 @@
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
       return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
-      case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+      case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
 
@@ -327,6 +329,7 @@
     save();render();show(page)
   })
   dialog.addEventListener('input',e=>{
+    if(!(e.target instanceof HTMLInputElement))return
     e.target.setCustomValidity('')
     if(e.target.id==='search')for(const el of dialog.querySelectorAll('.entry'))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())
   })

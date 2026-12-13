@@ -93,7 +93,7 @@ export function puzzleFace(s,i){const v=s.b[i],id=s.id;
  if(id===43)return sign[v%3].repeat(1+Math.floor(v/3)%3);
  if(id===46)return v?'■':'·';
  if(id===47)return (i+1)+(v?' '+v:'');
- if(id===50)return String.fromCharCode(65+(s.cage||legacyCage)[i])+' '+(v||'·');
+ if(id===50){const cages=s.cage||legacyCage,k=cages[i];return String.fromCharCode(65+k)+cageSums(s.answer,cages)[k]+' · '+(v||'□');}
  return v||'';
 }
 const calc=(a,op,b)=>op==='+'?a+b:op==='−'?a-b:op==='×'?a*b:b!==0&&a%b===0?a/b:NaN;
@@ -135,11 +135,11 @@ export function playPuzzle(s,m){const {id,b,n}=s,key=m.key,seg=key.split('/'),[a
  if(id===40){toggled(s,a);if(!b.some(Boolean))win(s,'모두 껐습니다');}
  if(id===41){for(const j of region(s,0))b[j]=Number(key);if(b.every(x=>x===b[0]))win(s,'모든 칸 흡수');else if(s.steps>=14)lose(s,'14수 소진');}
  if(id===42){const cluster=region(s,a);s.score[0]+=(cluster.length-1)**2;s.note='누적 '+s.score[0]+'점';cluster.forEach(j=>b[j]=-1);const cols=range(n).map(x=>range(n).map(y=>b[x+y*n]).filter(v=>v!==-1)).filter(c=>c.length);b.fill(-1);cols.forEach((col,x)=>col.forEach((v,y)=>b[x+(n-col.length+y)*n]=v));if(b.every(x=>x===-1))win(s,'전부 제거');}
- if(id===43){if(triples(b).some(t=>[a,z,k].every(v=>t.includes(v)))){if(++s.round>5)win(s,'다섯 결합 발견');else {setRound(s);s.note='결합 성공';}}else s.note='모양·개수·색을 다시 비교하세요';}
- if(id===44){if(key==='hide')s.phase='input';else {s.entered.push(Number(key));if(s.entered.at(-1)!==s.pattern[s.entered.length-1])lose(s,'정답 '+s.pattern.join(' '));else if(s.entered.length===s.pattern.length){if(++s.round>5)win(s,'다섯 수열 완성');else seqRound(s);}}}
+ if(id===43){if(triples(b).some(t=>[a,z,k].every(v=>t.includes(v)))){if(++s.round>5)win(s,'다섯 결합 발견');else {setRound(s);s.note='결합 성공';}}else s.note=['모양','개수','색'].filter((name,index)=>new Set([a,z,k].map(i=>Math.floor(b[i]/3**index)%3)).size===2).join(' · ')+' 속성에서 두 장만 일치합니다';}
+ if(id===44){if(key==='hide')s.phase='input';else {s.entered.push(Number(key));if(s.entered.at(-1)!==s.pattern[s.entered.length-1])lose(s,s.entered.length+'번째 입력 '+s.entered.at(-1)+' → '+s.pattern[s.entered.length-1]+' · 정답 '+s.pattern.join(' '));else if(s.entered.length===s.pattern.length){if(++s.round>5)win(s,'다섯 수열 완성');else seqRound(s);}}}
  if([45,48,49,50].includes(id)){b[a]=Number(seg[1]);if(validGrid(s))win(s,'모든 단서 일치');}
  if(id===46){b[a]^=1;const [r,c]=clues({...s,answer:b}),[rr,cc]=clues(s);if(r.every((v,i)=>runs(v)===runs(rr[i]))&&c.every((v,i)=>runs(v)===runs(cc[i])))win(s,'그림 완성');}
- if(id===47){if(key==='계량'){s.weighs++;s.last=b[s.heavy]==='L'?'왼쪽이 무겁습니다':b[s.heavy]==='R'?'오른쪽이 무겁습니다':'균형입니다';b.fill('');if(s.weighs===2)s.mode='지목';}
+ if(id===47){if(key==='계량'){s.weighs++;const prior=s.last,loaded=x=>b.flatMap((t,i)=>t===x?[i+1]:[]).join(',');s.last=b[s.heavy]==='L'?'왼쪽이 무겁습니다':b[s.heavy]==='R'?'오른쪽이 무겁습니다':'균형입니다';s.last=(prior?prior+' / ':'')+loaded('L')+' 대 '+loaded('R')+' '+s.last;b.fill('');if(s.weighs===2)s.mode='지목';}
  else if(key[0]!=='c')s.mode=key;else if(s.mode==='지목'){if(a===s.heavy)win(s,'무거운 동전 발견');else lose(s,'무거운 동전은 '+(s.heavy+1)+'번');}
  else {const v=s.mode==='왼팔'?'L':'R';b[a]=b[a]===v?'':v;}}
  if(id===51){const val=calc(b[a],seg[1],b[k]);s.b=b.filter((_,i)=>i!==a&&i!==k);s.b.push(val);if(s.b.length===1){if(val===s.target)win(s,'표적 도달');else lose(s,'결과 '+val+' · 목표 '+s.target);}}

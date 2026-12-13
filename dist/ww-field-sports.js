@@ -373,6 +373,11 @@ export function tennis(a) {
       if (flight) {
         const f = flight, t = Math.min(1.15, f.age / f.duration);
         depth = f.z + (f.endZ-f.z) * t;
+        if(receiver===0&&!duo&&t>1-nearDepth-.24&&t<=1-nearDepth+.065){
+          const dx=f.x+(f.to-f.x)*t-players[0];
+          const ready=Math.abs(dx)<=.255;
+          a.tag(g,(dx<0?'← ':'→ ')+(ready?'스윙':'이동'),300,court(0,1.12).y,17,'#fff9dd',ready?'#125643ed':'#603718ed');
+        }
         floor = court(f.x + (f.to - f.x) * t, depth);
         pos = sample(t);
         oval(g, floor.x+2, floor.y+1, 7*floor.scale, 2.5*floor.scale, '#36232077');

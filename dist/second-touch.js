@@ -112,7 +112,12 @@ function cardTable(c){
   [front,back].forEach(t=>t.classList.add('legal'));
   let from=null;
   const at=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.playing');return el===front?0:el===back?1:null;};
-  for(const t of [front,back]){t.style.touchAction='none';
+  for(const t of [front,back]){
+   t.addEventListener('table-preview',({detail})=>{
+     detail.message=t===front?'앞면 · 상대도 이 숫자를 봅니다':'뒷면 · 승부 전까지 상대에게 숨겨집니다';
+     detail.marks=[t]
+   });
+   t.style.touchAction='none';
    t.addEventListener('pointerdown',e=>{from=at(e);try{t.releasePointerCapture(e.pointerId);}catch{}});
    t.addEventListener('pointermove',e=>{const to=at(e);if(from!=null&&to!=null&&to!==from){from=null;swallow=performance.now();picked();tap(c,'2');}});}
   controls.classList.add('folded');say('승부할 면을 누르세요 · 두 장을 가로질러 밀면 양면');
@@ -124,6 +129,11 @@ function cardTable(c){
   const b=document.createElement('button');b.type='button';b.className=mine.className+' legal call-card';b.append(...mine.childNodes);
   b.setAttribute('aria-label','내 숫자 · 위쪽은 높다, 아래쪽은 낮다');mine.replaceWith(b);
   for(const [cls,text] of [['hi','▲ 높다'],['lo','▼ 낮다']]){const m=document.createElement('i');m.className='call-mark '+cls;m.textContent=text;m.setAttribute('aria-hidden','true');b.append(m);}
+  b.addEventListener('table-preview',({detail})=>{
+    const total=[b,tiles[1]].reduce((sum,el)=>sum+Number(el.querySelector('strong')?.textContent),0);
+    if(Number.isFinite(total))detail.message='내 합 '+total+' · 상대와 같은 합은 무승부';
+    detail.marks=[tiles[1]];
+  });
   swipe(b,()=>tap(c,'0'),()=>tap(c,'1'));
   b.onclick=e=>{if(performance.now()-swallow<350)return;const r=b.getBoundingClientRect();tap(c,e.clientY<r.top+r.height/2?'0':'1');};
   controls.classList.add('folded');say('내 카드의 위·아래를 누르거나 밀어 선언하세요');
@@ -134,6 +144,9 @@ function cardTable(c){
   const keys=[];
   tiles.slice(0,2).forEach((t,i)=>{const k=key(c,String(i+1));if(!k)return;
    const b=document.createElement('button');b.type='button';b.className=t.className+' legal';b.append(...t.childNodes);b.setAttribute('aria-label',k.textContent);
+   b.addEventListener('table-preview',({detail})=>{
+     detail.marks=[keys[1-i]];detail.message=(i?'B':'A')+' 교체 · '+(i?'A':'B')+' 유지';
+   });
    b.onclick=()=>tap(c,String(i+1));t.replaceWith(b);keys.push(b);k.hidden=true;});
   liftPlay(keys,'한 번 더 누르거나 위로 밀면 그 카드를 바꿉니다');
   say('바꿀 카드를 누르세요 · 그대로 두려면 유지');
@@ -159,7 +172,7 @@ function heaps(c){
   tokens.forEach((t,j)=>{t.classList.toggle('taking',chosen&&j>=tokens.length-chosen);});
   const count=e=>{const j=nearest(tokens,e.clientX,e.clientY);return j<0?null:tokens.length-j;};
   pile.onclick=null;
-  pile.addEventListener('pointerdown',e=>{drag={kind:'heap',pile:i,start:count(e),moved:false};});
+  pile.addEventListener('pointerdown',e=>{drag={kind:'heap',pile:i,start:count(e),moved:false,x:e.clientX,y:e.clientY,owner:e.pointerId};});
   pile.addEventListener('click',e=>{
    const n=count(e)??(c.heap.choice===i?c.heap.quantity:1);
    if(c.heap.choice===i&&n===c.heap.quantity&&count(e)!=null){c.heap.take();return;}
@@ -268,7 +281,10 @@ document.addEventListener('pointerdown',e=>{
 },true);
 document.addEventListener('pointermove',e=>{
  const d=drag,c=ctx;if(!d||!c)return;
- if(d.kind==='heap'){const pile=c.area.querySelectorAll('.heap-choice')[d.pile],all=pile?[...pile.querySelectorAll('.heap-token')]:[],j=nearest(all,e.clientX,e.clientY);
+ if(d.kind==='heap'){
+  // A slight tremor while tapping must not rebuild the pile and swallow the release.
+  if(e.pointerId!==d.owner||(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8))return;
+  const pile=c.area.querySelectorAll('.heap-choice')[d.pile],all=pile?[...pile.querySelectorAll('.heap-token')]:[],j=nearest(all,e.clientX,e.clientY);
   if(j>=0){const n=all.length-j;if(c.heap.choice!==d.pile||c.heap.quantity!==n){d.moved=true;c.heap.pick(d.pile,n,true);}}return;}
  if(d.kind!=='cells')return;
  if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<12)return;
@@ -278,12 +294,13 @@ document.addEventListener('pointermove',e=>{
  if(ctx.choices.has(next)){d.last=i;ctx.choose(next);}
 },{passive:true});
 document.addEventListener('pointerup',e=>{
- const d=drag;drag=null;const c=ctx;if(!d||!c)return;
+ const d=drag;if(d?.kind==='heap'&&d.owner!==e.pointerId)return;
+ drag=null;const c=ctx;if(!d||!c)return;
  if(d.kind==='pour'){const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.glass-hit');const all=[...c.area.querySelectorAll('.glass-hit')],to=all.indexOf(t);
   if(to>=0&&to!==d.from){swallow=performance.now();const key=[...c.controls.querySelectorAll('[data-token]')].find(b=>b.textContent===(([A,B])=>d.from?B+'L → '+A+'L':A+'L → '+B+'L')(c.s.jug||[3,5]));key?key.click():refuse(t,'부을 수 없습니다');}return;}
  if(d.moved){swallow=performance.now();}
 },true);
 document.addEventListener('click',e=>{if(performance.now()-swallow<350&&e.target.closest?.('#surface .cell, #surface .heap-choice')){e.stopPropagation();e.preventDefault();}},true);
-document.addEventListener('pointercancel',()=>{drag=null;},true);
+document.addEventListener('pointercancel',e=>{if(drag?.kind!=='heap'||drag.owner===e.pointerId)drag=null;},true);
 // A tap away from an open choice closes it.
 document.addEventListener('click',e=>{const c=ctx;if(!c||!c.prefix.length||c.isCard)return;if(e.target.closest('#surface,.pick-pop,#moves,header,footer,dialog'))return;c.cancel();},true);

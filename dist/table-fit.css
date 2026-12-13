@@ -1,0 +1,116 @@
+html.table-wide{--play-h:100dvh}
+@media (orientation:portrait){html.table-wide{--play-h:100dvw}}
+html[data-shelf] main header #tableAngle{min-width:44px;height:44px}
+html[data-camera] body[data-game="47"] #surface .sixball-aim button.drop{min-width:0!important;width:100%!important;margin:0!important;min-height:var(--chip)!important}
+html[data-camera] #board .boardgroup>.lineMap{grid-template-columns:repeat(7,minmax(0,1fr));width:100%;box-sizing:border-box}
+html[data-camera] #board .lineMap>*{min-width:0!important;max-width:100%}
+html[data-camera] #surface :is(.row.hand,.mj-actions,.card-actions){rotate:none!important}
+html[data-camera] .keys{rotate:x var(--tilt);box-shadow:0 var(--lip) #674832}
+html[data-shelf] dialog[open]{overscroll-behavior:contain;max-height:90dvh;overflow:auto}
+html.card-landscape.table-wide dialog[open]{max-height:90dvw}
+dialog .quick-close{position:sticky;float:right;top:0;z-index:12;min-width:48px;min-height:44px;background:#153932;color:#fff3da;border:1px solid #c5a06e;border-radius:12px}
+html.table-wide:is([data-shelf=second],[data-shelf=salon],[data-shelf=vegas],[data-shelf=second-piano]) main{
+ display:grid!important;height:var(--play-h)!important;max-height:var(--play-h)!important;min-height:0!important;max-width:none!important;box-sizing:border-box;gap:4px!important;padding:4px!important;grid-template-rows:auto minmax(0,1fr);overflow:auto;margin:0}
+html.table-wide:not([data-shelf=world-table]) main>header{display:flex!important;flex-wrap:nowrap!important;overflow:auto;gap:4px!important;margin:0!important;padding:0!important;min-width:0;align-items:center}
+html.table-wide:not([data-shelf=world-table]) main>header :is(button,a){flex-shrink:0;white-space:nowrap;min-height:44px;padding:4px 7px;font-size:13px}
+html.table-wide main header :is(h1,#title){white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:36px;font-size:15px}
+html.table-wide[data-shelf=salon] main .layout{display:grid!important;grid-template-columns:clamp(106px,19%,205px) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);min-height:0;gap:4px;margin:0}
+html.table-wide[data-shelf=salon] main aside{overflow:auto;min-height:0;max-height:100%;padding:4px;position:relative;isolation:isolate}
+html.table-wide[data-shelf=salon] main article{display:flex!important;flex-flow:column;min-width:0;min-height:0;padding:4px;gap:3px}
+html.table-wide[data-shelf=salon] article :is(.status,#prompt,#lesson){margin:0;max-height:18%;overflow:auto;font-size:13px;padding:2px}
+html.table-wide[data-shelf=salon] main article .play-area{flex:1;display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(156px,1fr)!important;grid-template-rows:minmax(0,1fr);min-height:0;gap:4px}
+html.table-wide[data-shelf=salon] .play-area :is(#board,#actions){min-width:0;min-height:0!important;max-height:100%!important;overflow:auto!important;align-content:start;padding:4px;margin:0}
+html.table-wide[data-shelf=salon] #board:has(+#actions:empty){grid-column:1/-1}
+html.table-wide[data-shelf=second] main{grid-template-areas:"head head" "tray meta" "tray info" "tray foot"!important;grid-template-columns:minmax(0,56fr) minmax(0,44fr)!important;grid-template-rows:auto auto minmax(0,1fr) auto!important}
+html.table-wide[data-shelf=second] main>header{grid-area:head}
+html.table-wide[data-shelf=second] main .layout{display:contents!important}
+html.table-wide[data-shelf=second] main .tray{grid-area:tray;container-type:size;min-width:0;min-height:0;max-height:none;padding:4px;overflow:auto;align-content:safe center;justify-items:safe center}
+html.table-wide[data-shelf=second] main :is(aside,footer,.meta){min-width:0;min-height:0;overflow:auto;gap:4px;margin:0;padding:3px}
+html.table-wide[data-shelf=second] main .meta{grid-area:meta;flex-wrap:nowrap;font-size:12px}
+html.table-wide[data-shelf=second] main aside{grid-area:info;align-self:stretch;position:relative;isolation:isolate}
+html.table-wide[data-shelf=second] main aside :is(h2,p){font-size:13px;margin:3px}
+html.table-wide[data-shelf=second] main footer{grid-area:foot;flex-wrap:nowrap}
+html.table-wide[data-shelf=second] main :is(footer,.meta) button{min-height:44px;font-size:12px;padding:4px;flex-shrink:0}
+html.table-wide[data-shelf=second] main .tray:not(.enlarged) #surface.board{width:min(97cqw,97cqh);max-width:100%;min-width:0;margin:auto}
+html[data-camera] main .tray:not(.enlarged) #surface:is(.g19,.g20,.g28) .cell{min-width:0!important}
+html.table-wide[data-shelf=vegas] main #table:not([hidden]){display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:auto minmax(0,1fr) auto;gap:4px;min-height:0}
+html.table-wide #table .head{grid-column:span 2}
+html.table-wide #casinos{grid-row:2/4;overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr))}
+html.table-wide #table :is(#seats,footer){overflow:auto;max-height:calc(var(--play-h)*.36);padding:3px;position:static}
+html.table-wide[data-shelf=second-piano] main{grid-template-rows:auto auto minmax(0,1fr)}
+html.table-wide[data-shelf=second-piano] main .keys{height:100%;margin:0}
+
+.table-film .film-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.table-film .film-controls button,.clip-player button{min-height:44px;min-width:44px}
+.table-film .film-controls button:disabled{opacity:.48}
+html.table-wide .table-film .film-board{max-width:calc(var(--play-h)*.55);margin:auto}
+@media(prefers-reduced-motion:no-preference){
+ .table-film .film-board .cue{animation:lesson-focus 1.2s infinite alternate}
+ @keyframes lesson-focus{to{box-shadow:inset 0 0 0 3px #ffdb7c,0 4px 14px #ebb43ca6;translate:0 -3px}}
+}
+
+html.table-wide[data-table=world] body:is([data-game="21"],[data-game="24"],[data-game="25"],[data-game="49"]) main .desk #surface{
+ min-height:0!important;max-height:calc(var(--play-h) - 110px)!important;overflow:auto!important;align-content:safe center;justify-content:safe center
+}
+html.table-wide[data-table=world] body[data-game="47"] main #surface{
+ --cell:clamp(14px,calc((var(--play-h) - 181px)/10),44px)!important;
+}
+html.table-wide[data-shelf=second] main .tray:not(.enlarged) #surface:not(.board){max-height:98cqh;overflow:auto;align-content:safe center}
+html.table-wide[data-shelf=vegas] #table #seats{display:flex;flex-wrap:wrap;gap:4px;align-content:start}
+html.table-wide[data-shelf=vegas] #table #seats>*{min-width:0;flex:1 0 96px}
+html.table-wide[data-shelf=vegas] #table #casinos{align-content:start}
+html.table-wide[data-shelf=vegas] #table #save{display:none}
+html.table-wide[data-shelf=second-piano] main p{margin:0}
+
+html.table-wide[data-table=world] body:is([data-game="21"],[data-game="24"],[data-game="25"]) main .desk #surface{
+ grid-template-rows:max-content max-content max-content max-content max-content!important;align-content:start!important;row-gap:5px
+}
+html.table-wide[data-table=world] body:is([data-game="21"],[data-game="24"],[data-game="25"]) main .desk #surface>.ww-optrow{min-height:46px;position:static;transform:none;margin:0}
+html.table-wide[data-table=world] body:is([data-game="16"],[data-game="17"],[data-game="18"],[data-game="19"]) header .tools{flex-wrap:wrap;max-width:100%}
+
+html.table-wide[data-table=world] body[data-game="19"] main .desk #surface{min-height:0!important;max-height:calc(var(--play-h) - 126px)!important;overflow:auto!important;align-content:start!important;grid-template-rows:max-content max-content max-content!important}
+html.table-wide[data-shelf=second] main .tray:not(.enlarged) #surface.g47{width:min(96cqw,calc(96cqh - 91px))}
+html.table-wide[data-kit=salon-set] main article .play-area{grid-template-columns:minmax(88px,1fr) minmax(0,3fr)!important}
+html.table-wide[data-shelf=salon] main article #lesson:not([hidden]){display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-height:50px;max-height:31%;overflow:auto}
+html.table-wide #lesson .lesson-keys{display:flex;flex-wrap:nowrap;flex:none}
+html.table-wide #lesson .lesson-keys button{white-space:nowrap;min-height:44px}
+html.table-wide #lesson .lesson-say{min-width:160px}
+html.table-wide #lesson .lesson-step{min-width:68px}
+html.table-wide[data-shelf=vegas] main header #cardAudioSettings{flex-shrink:0}
+
+/* Preserve each stack's footprint even when three or more notes share a casino. */
+html.table-wide[data-table=vegas] main #table #casinos{
+  grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:10px 7px;padding:7px 4px 12px;min-height:0
+}
+html.table-wide #table #casinos button.casino{height:auto;min-height:0;overflow:visible}
+html.table-wide #table #casinos .night-mat{height:clamp(50px,calc(var(--play-h)*.17),92px);aspect-ratio:auto;flex:none}
+html.table-wide #table #casinos .night-emblem{max-width:32px}
+html.table-wide #table #casinos .bills{margin-top:4px;flex:none}
+html.table-wide #table #casinos .vegas-bill{height:30px;max-width:85px;margin:auto;aspect-ratio:auto}
+html.table-wide #table #casinos .vegas-bill b{font-size:13px;line-height:16px}
+html.table-wide #table #casinos .bills em+em{margin-top:-9px}
+@media(max-height:430px){
+ html.table-wide[data-shelf=vegas] main #table #casinos{gap:5px;padding-block:4px 8px}
+ html.table-wide[data-shelf=vegas] #table #casinos .night-mat{height:clamp(40px,calc(var(--play-h)*.14),58px)}
+ html.table-wide[data-shelf=vegas] #table #casinos .bills{margin-top:2px}
+ html.table-wide[data-shelf=vegas] #table #casinos .vegas-bill{height:25px}
+ html.table-wide[data-shelf=vegas] #table #casinos .vegas-bill+.vegas-bill{margin-top:-8px}
+ html.table-wide[data-shelf=vegas] #table #casinos .vegas-bill b{font-size:12px;line-height:14px}
+}
+html.table-wide #table #seats .seat .reserve{flex-wrap:wrap}
+html.table-wide #table #seats .seat .reserve svg{width:14px;height:16px}
+html.table-wide #table #seats .seat{box-sizing:border-box;padding:3px;font-size:11px}
+html.table-wide #table #casinos .occupants{top:3px;max-height:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center}
+html.table-wide #table #casinos .vegas-stack{flex-wrap:wrap;max-width:100%}
+html.table-wide #table #casinos .vegas-held{width:17px;height:18px}
+
+@media (orientation:portrait) and (max-width:600px){
+  html:not(.card-landscape)[data-shelf=second] main:has(#surface:is(.g1,.g2)) .tray:not(.enlarged){
+    min-height:0;height:auto;max-height:96vw;align-self:start;aspect-ratio:auto;padding:6px
+  }
+  html:not(.card-landscape)[data-shelf=second] main:has(#surface:is(.g1,.g2)) .layout{
+    grid-template-rows:auto auto;min-height:0;gap:5px
+  }
+  html:not(.card-landscape)[data-shelf=second] main:has(#surface:is(.g1,.g2)) aside{padding:5px}
+  html:not(.card-landscape)[data-shelf=second] main:has(#surface:is(.g1,.g2)) #stage{font-size:16px;margin:0}
+}

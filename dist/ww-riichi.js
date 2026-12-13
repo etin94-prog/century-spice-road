@@ -605,7 +605,11 @@ register(
           for (const p of waits) face(list, p, 'wait-tile');
           info.append(list);
         }
-        if (furiten) info.append(element('b', 'mj-furiten', '후리텐'));
+        if(furiten){
+          const own=waits.filter(p=>human.he.find(p)).map(tile);
+          const reason=own.length?'내 버림패 '+own.join('·'):'론 기회 보류';
+          info.append(element('b','mj-furiten','후리텐 · '+reason));
+        }
       }
       assist.append(info);
       const key = (text, on, label, act) => {

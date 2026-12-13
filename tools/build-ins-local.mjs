@@ -9,8 +9,9 @@ const imports=Object.fromEntries(['cards','encounters','battle','explore','game'
  return [name,uri('text/javascript',source(name))]
 }))
 const ui=inline(source('ins-ui.mjs')).replace('href="index.html#roguelike"','href="dist/index.html#roguelike"')
-const html=String(read('inscryption.html'))
+const html=String(read('inscryption.html')).replace('<script defer src="spire/desk.js"></script>','')
+ .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>')
  .replace(/<script src="(?:wallet|account-sync|game-speed|account-panel)\.js[^"]*"><\/script>/g,'')
  .replace(/<link rel="stylesheet" href="ins\.css(?:\?[^"]*)?">/,()=>'<style>'+inline(String(read('ins.css')))+'</style>')
  .replace(/<script type="module" src="ins-ui\.mjs(?:\?[^"]*)?"><\/script>/,()=>'<script type="importmap">'+JSON.stringify({imports})+'</script><script type="module">'+ui+'</script>')
-writeFileSync(process.argv[2]||'inscryption-local.html',html)
+writeFileSync(process.argv[2]||'inscryption-local.html',html.replaceAll('\r\n','\n'))

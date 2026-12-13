@@ -2,21 +2,69 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Keep the optional recordings off the initial download path.
   window.tableClip = key => {
-    if (!/^(salon-[a-z0-9-]+|ww-\d+|second-\d+|blackjack|poker)$/.test(key)) return null;
+    if (!/^(salon-[a-z0-9-]+|ww-\d+|second-\d+|blackjack|poker|vegas|piano)$/.test(key)) return null;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'film-clip';
-    button.textContent = '첫 수 영상 보기 · 8초';
+    button.textContent = '첫 수 영상 보기';
     button.onclick = () => {
       const dialog = document.createElement('dialog');
       dialog.className = 'clip-player';
       dialog.innerHTML = '<video controls playsinline muted aria-label="첫 수 자막 영상"></video><button type="button">닫기</button>';
       document.body.append(dialog);
       const video = dialog.querySelector('video');
-      video.src = 'art/tutorial-'+key+'.mp4'+(['salon-six','salon-lucky','salon-azul'].includes(key)?'?v=3':'');
+      video.src = 'art/tutorial-'+key+'.mp4?v=lesson4';
+      const speed=document.createElement('button');
+      speed.textContent='천천히 보기';
+      speed.onclick=()=>{
+        video.playbackRate=video.playbackRate===1?.65:1;
+        speed.textContent=video.playbackRate===1?'천천히 보기':'기본 속도로';
+      };
+      const back=document.createElement('button');
+      back.textContent='3초 전으로';
+      back.onclick=()=>{video.currentTime=Math.max(0,video.currentTime-3)};
+      const loop=document.createElement('button'),tip=document.createElement('p');
+      tip.className='clip-tip';
+      tip.textContent=window.tableRelief?.tip||window.lessonTexts?.[key]?.[0]||'먼저 움직이는 구성품을 살펴보세요.';
+      loop.textContent='이 구간 반복';
+      loop.disabled=true;
+      loop.setAttribute('aria-pressed','false');
+      let from=null,to=0;
+      const resume=()=>video.play().catch(()=>{tip.textContent='재생 버튼을 눌러 이어 보세요.'});
+      video.onloadedmetadata=()=>{loop.disabled=!Number.isFinite(video.duration)||!video.duration};
+      loop.onclick=()=>{
+        if(from===null){
+          from=Math.max(0,Math.min(video.currentTime-1,video.duration-3));
+          to=Math.min(video.duration,from+3);
+          video.currentTime=from;
+          resume();
+        }else from=null;
+        loop.setAttribute('aria-pressed',String(from!==null));
+        loop.textContent=from===null?'이 구간 반복':'반복 해제';
+      };
+      const rewind=()=>{
+        if(from!==null&&!video.seeking&&(video.ended||video.currentTime>=to||video.currentTime<from-.05)){
+          video.currentTime=from;
+          if(video.ended||video.paused)resume();
+        }
+      };
+      video.ontimeupdate=rewind;
+      video.addEventListener('ended',rewind);
+      video.onerror=()=>{tip.textContent='영상을 불러오지 못했어요. 닫고 판 위에서 연습해 보세요.'};
+      back.addEventListener('click',()=>{if(from!==null)loop.click()});
+      dialog.append(speed,back,loop,tip);
+      dialog.setAttribute('aria-label','첫 수 영상');
       dialog.querySelector('button').onclick = () => dialog.close();
-      dialog.onclose = () => { video.pause(); dialog.remove(); };
+      dialog.onclose = () => { from=null;video.pause();video.removeAttribute('src');video.load();dialog.remove(); };
       dialog.showModal();
+      const learn = document.querySelector("#learn:not([hidden])");
+      if (learn || (window.tableScenes?.[key] && window.lessonTexts?.[key])) {
+        const demo=document.createElement('button');
+        demo.textContent='한 수씩 따라 보기';
+        demo.onclick=()=>{dialog.close();if(learn)return learn.click();window.showTableScene(key,()=>document.querySelector('dialog[open]')?.close())};
+        dialog.append(demo);
+        video.onended=()=>{if(from===null)demo.focus()};
+      }
       video.play().catch(()=>{});
     };
     return button;
@@ -35,7 +83,19 @@
     const [close, play, tryIt, live] = panel.querySelectorAll('button');
     const title = panel.querySelector('strong'), summary = panel.querySelector('p');
     const draggable = /^(ww-(33|35|36|37|38|41|44|45|48)|second-35)$/.test(key);
-    let drag;
+    let drag,guide;
+    function demonstrate(){
+      const step=steps[index],cell=cells[step?.tap];
+      if(!cell||!practice||step.result)return;
+      guide?.cancel();
+      const dest=cells[Number(cell.dataset.to)];
+      caption.textContent=(Math.floor(step.tap/5)+1)+'행 '+(step.tap%5+1)+'열'+(dest?'에서 점선까지 밀기':'을 눌러 보세요')+' · '+step.caption;
+      if(reduced.matches)return;
+      if(dest&&cell.firstChild){
+        const r=cell.getBoundingClientRect(),to=dest.getBoundingClientRect();
+        guide=cell.firstChild.animate([{translate:'0 0'},{translate:(to.x-r.x)+'px '+(to.y-r.y)+'px',offset:.68},{translate:'0 0'}],{duration:1100,easing:'ease-in-out'});
+      }else guide=cell.animate([{boxShadow:'inset 0 0 0 5px #ffd972'},{boxShadow:'inset 0 0 0 1px #ffd972'}],{duration:480,iterations:2});
+    }
     function clearDrag() {
       if (drag) drag.piece.style.translate = '';
       drag = null;
@@ -43,6 +103,7 @@
     const cells = Array.from({length:15}, (_,i) => {
       const cell = document.createElement('button');
       cell.onpointerdown = e => {
+        guide?.cancel();
         if (!cell.classList.contains('slide') || !practice || !e.isPrimary) return;
         const to = cells[Number(cell.dataset.to)].getBoundingClientRect();
         const from = cell.getBoundingClientRect();
@@ -65,13 +126,13 @@
         // The subsequent compatibility click must not also perform the next beat.
         cell.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true,signal:AbortSignal.timeout(400)});
         if (((e.clientX-x)*dx+(e.clientY-y)*dy) > .4*(dx*dx+dy*dy)) advance();
-        else caption.textContent = '금색 칸에서 점선 칸 쪽으로 밀어 보세요.';
+        else demonstrate();
       };
       cell.onclick = () => {
         if (!practice || index >= steps.length || steps[index].result) return;
         if (i !== steps[index].tap) {
           window.tableStepSound?.(false);
-          caption.textContent = '금색 테두리를 짚어 보세요. ' + steps[index].caption;
+          demonstrate();
           return;
         }
         advance();
@@ -107,9 +168,26 @@
       }
     }
     let index, timer, practice, paused;
-    function cue() {
+    function seek(position) {
       clearTimeout(timer);
-      clearDrag();
+      paused=true;
+      practice=false;
+      cells.forEach(c=>c.replaceChildren());
+      update(start);
+      index=0;
+      while(index<position) update(steps[index++].change);
+      cue();
+    }
+    const previous=document.createElement('button'), next=document.createElement('button');
+    previous.textContent='이전 수';next.textContent='다음 수';
+    previous.onclick=()=>seek(index-1);
+    next.onclick=()=>seek(index+1);
+    play.before(previous); play.after(next);
+    function cue() {
+      previous.disabled=index===0;
+      next.disabled=index===steps.length;
+      clearTimeout(timer);
+      guide?.cancel();clearDrag();
       const step = steps[index];
       const slide = draggable && step && !step.result && step.change.split(' ').find(item=>item.startsWith(step.tap+'>'));
       const destination = slide ? Number(slide.split('>')[1]) : -1;
@@ -129,10 +207,10 @@
       play.textContent = !step || practice ? '다시 보기' : paused ? '계속 보기' : '일시정지';
       tryIt.textContent = practice ? '처음부터' : '따라 하기';
       if (step && (!practice || step.result) && !paused)
-        timer = setTimeout(advance,step.result?950:Math.min(2300,7000/steps.length));
+        timer = setTimeout(advance,step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700)));
     }
     function advance() {
-      if (practice) window.tableStepSound?.(true,steps[index].change.includes('>'));
+      window.tableStepSound?.(true,steps[index].change.includes('>'),!practice);
       update(steps[index++].change);
       cue();
     }
@@ -152,7 +230,9 @@
     tryIt.onclick = () => reset(true);
     close.onclick = () => panel.close();
     live.onclick = () => { panel.close(); begin(); };
-    panel.onclose = () => { clearTimeout(timer); panel.remove(); };
+    const suspend=()=>{if(document.hidden&&!practice){paused=true;cue()}};
+    document.addEventListener('visibilitychange',suspend);
+    panel.onclose = () => { document.removeEventListener('visibilitychange',suspend);guide?.cancel();clearTimeout(timer); panel.remove(); };
     document.body.append(panel);
     reset(false);
     panel.showModal();

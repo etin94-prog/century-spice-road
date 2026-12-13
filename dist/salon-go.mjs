@@ -100,7 +100,7 @@ export function go(s) {
     let disputed=false;
     for(const i of points)if(s.board[i]){
       const chain=group(s.board,i);
-      if(dead.has(i) && s.board[i]===s.p+1 && chain.libs.size>1)disputed=true;
+      if(dead.has(i) && s.board[i]===s.p+1)disputed=true;
       v.act(pointName(i),()=>{
         for(const j of chain.stones)dead.has(j)?dead.delete(j):dead.add(j);
         s.review={dead:[...dead],accepted:false};

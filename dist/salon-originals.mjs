@@ -51,7 +51,7 @@ function tiles(s, objective) {
         turn(s, () => s.grids.map(value), 10);
       }, 1 + value(after) - before + (objective === "mirror" ? (i % side === 1 || i % side === 2 ? .2 : 0) : 0),
       (offerIndex + 1) + "번째 · " + describe(color), color,
-      { type:"glaze", from:"offer-"+offerIndex, to:"cell-"+s.p+"-"+i, seat:s.p });
+      { type:"glaze", from:"offer-"+offerIndex, to:"cell-"+s.p+"-"+i, seat:s.p, targets:cells.filter(j=>objective==="mirror"?j===i+side-1-2*(i%side):objective==="rainbow"?j!==i&&(j%side===i%side||Math.floor(j/side)===Math.floor(i/side)):adjacent(j,i,side)&&grid[j]>=0).map(j=>"cell-"+s.p+"-"+j),forecast:"배치 점수 "+before+" → "+value(after)+"점" });
     }
   }
   return view;
@@ -111,7 +111,7 @@ function routes(s, objective) {
       if(objective==="tolls")s.fares[i]=fareAt(i);
       s.links[i] = me;
       turn(s, () => seq(s.n).map(p => value(p)), 6);
-    }, value(me, i) - value(me) + (objective === "stations" ? reach(me, i) : 0), "구간 점유", i % 4, { type:"rail", to:"rail-"+i, seat:me });
+    }, value(me, i) - value(me) + (objective === "stations" ? reach(me, i) : 0), "구간 점유", i % 4, { type:"rail", to:"rail-"+i, seat:me, targets:edges[i].map(n=>"station-"+n), forecast:"노선 점수 "+value(me)+" → "+value(me,i)+"점" });
   });
   return view;
 }
@@ -148,18 +148,18 @@ function market(s, objective) {
       s.contracts[me][c]++;
       s.orders[c] = [2 + Math.floor(randomUnit() * 2), (c + 1 + Math.floor(randomUnit() * 3)) % 4];
       end();
-    }, points + (objective === "specialty" ? 2 * s.contracts[me][c] : 0), "납품", c, {type:"contract",from:"stock-"+me+"-"+c,to:"contract-"+c,seat:me});
+    }, points + (objective === "specialty" ? 2 * s.contracts[me][c] : 0), "납품", c, {type:"contract",from:"stock-"+me+"-"+c,to:"contract-"+c,seat:me, forecast:"납품 후 "+colors[c]+(store[c]-n)+" · "+colors[extra]+(store[extra]-1)});
     if (store[c] <= 4) view.act(describe(c) + " ×2", () => {
       store[c] += 2;
       end();
-    }, 1 + (store[c] < n ? 1 : 0), "수집", c, {type:"goods",from:"supply-"+c,to:"stock-"+me+"-"+c,seat:me});
+    }, 1 + (store[c] < n ? 1 : 0), "수집", c, {type:"goods",from:"supply-"+c,to:"stock-"+me+"-"+c,seat:me, forecast:"수집 후 "+colors[c]+(store[c]+2)+" · 부족 "+colors[c]+Math.max(0,n-store[c]-2)+" "+colors[extra]+Math.max(0,1-store[extra])});
     for (const source of seq(4)) {
       if (source === c || store[source] < 2 || store[c] >= 6) continue;
       view.act(colors[source] + " 2 → " + colors[c] + " 1", () => {
         store[source] -= 2;
         store[c]++;
         end();
-      }, store[source] - store[c] - 2, "교환", c, {type:"goods",from:"stock-"+me+"-"+source,to:"stock-"+me+"-"+c,seat:me});
+      }, store[source] - store[c] - 2, "교환", c, {type:"goods",from:"stock-"+me+"-"+source,to:"stock-"+me+"-"+c,seat:me, forecast:"교환 후 "+colors[source]+(store[source]-2)+" · "+colors[c]+(store[c]+1)+" · 부족 "+colors[c]+Math.max(0,n-store[c]-1)+" "+colors[extra]+Math.max(0,1-store[extra]+(extra===source?2:0))});
     }
   }
   if (!view.moves.length) view.act("준비", () => { store[s.round % 4]--; end(); }, 1, "정리");
@@ -170,16 +170,19 @@ function dice(s, objective) {
   s.banked ??= seq(s.n).map(() => 0);
   s.chosen ??= [];
   const current = sum(s.chosen);
-  const award = () => {
+  const awardFor = (values) => {
+    const current=sum(values);
     if (objective === "exact") return current === 12 ? current + 9 : current > 12 ? Math.max(0, 14 - current) : current;
-    if (objective === "variety") return current + new Set(s.chosen).size ** 2;
-    if (objective === "chain") return current + s.chosen.length * (s.chosen.length - 1);
-    return current + s.chosen.filter(n => n <= 3).length * 3;
+    if (objective === "variety") return current + new Set(values).size ** 2;
+    if (objective === "chain") return current + values.length * (values.length - 1);
+    return current + values.filter(n => n <= 3).length * 3;
   };
+  const award = ()=>awardFor(s.chosen);
   const view = screen("주사위 두 개 중 하나를 골라 누적하세요. 위험 눈이 겹치기 전에 확보하세요.");
+  view.prompt += " 현재 확보 가능 "+(s.chosen.length?award():0)+"점 · "+(5-s.chosen.length)+"개 더 모으면 자동 확보";
   view.show("점수", s.banked.map((n, p) => tile(pawn(p) + " · " + n, p)));
   view.show("누적 · 확보 시 " + award() + "점", Array.from({length:5}, (_, i) =>
-    part("banked-die-"+i, s.chosen[i] ? "die" : "well", s.chosen[i] ?? "·", i % 4, {face:s.chosen[i]})), 0, "banked-dice");
+    part("banked-die-"+i, s.chosen[i] ? "die" : "well", s.chosen[i] ?? "·", i % 4, {face:s.chosen[i],stage:i})), 0, "banked-dice");
   view.show("주사위", (s.roll || s.lastRoll || [0,0]).map((n,i) =>
     part("roll-"+i, n ? "die" : "well", n || "·", i, {face:n || null})), 0, "dice-tray");
   const end = (points) => {
@@ -194,7 +197,7 @@ function dice(s, objective) {
       s.roll = null;
       if (s.chosen.length === 5) end(award());
     }, objective === "exact" ? 12 - Math.abs(current + n - 12) : objective === "safe" ? n + (n <= 3 ? 3 : 0) : n,
-    "주사위 선택", n % 4, {type:"die",from:"roll-"+s.roll.indexOf(n),to:"banked-die-"+s.chosen.length,seat:s.p});
+    "주사위 선택", n % 4, {type:"die",from:"roll-"+s.roll.indexOf(n),to:"banked-die-"+s.chosen.length,seat:s.p,forecast:"확보 가치 "+award()+" → "+awardFor([...s.chosen,n])+"점 · "+(4-s.chosen.length)+"칸 남음"});
   } else {
     view.act("주사위 굴리기", () => {
       const roll = seq(2).map(() => 1 + Math.floor(randomUnit() * 6));
@@ -245,7 +248,7 @@ function contest(s, objective) {
     s.lot = 4 + Math.floor(randomUnit() * 5);
     turn(s, () => seq(s.n).map(value), 6);
   }, objective === "forecast" ? 7 - Math.abs(bid - target) + 3*randomUnit() :
-    0.4 * (objective === "second" ? 7 - Math.abs(bid - 4) : 7 - Math.abs(bid - Math.round(s.lot / 2))), "비공개 제출", bid % 4, {type:me===s.n-1?"reveal":"card-back",to:"bid-"+me,seat:me});
+    0.4 * (objective === "second" ? 7 - Math.abs(bid - 4) : 7 - Math.abs(bid - Math.round(s.lot / 2))), "비공개 제출", bid % 4, {type:me===s.n-1?"reveal":"card-back",to:"bid-"+me,seat:me, forecast:"현재 보상 "+s.lot+"점 · "+(objective==="forecast"?"풍향 차이 "+Math.abs(bid-target)+" · 같은 차이는 제외":objective==="second"?"두 번째 높은 값의 단독 입찰이 승리":"제출 "+bid+" · 전원 제출 후 공개")});
   return view;
 }
 

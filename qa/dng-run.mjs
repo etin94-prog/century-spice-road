@@ -3,12 +3,19 @@ import {profile,begin,act,events} from '../dist/dng-world.mjs'
 import {total,bust} from '../dist/dng-cards.mjs'
 import {handOK,room} from '../dist/dng-battle.mjs'
 // No state overrides. The player sees the table, hand and visible offers only.
-function play(seed){
+function play(seed,standAt=17,restore=false){
+ let previous
  let round='',moves=0
- const m=profile();begin(m,'H',0,seed)
+ let m=profile();begin(m,'H',0,seed)
  for(let step=0;step<12000;step++){
+  if(restore)m=JSON.parse(JSON.stringify(m))
   const g=m.run
-  if(['won','lost'].includes(g.phase))return {seed,result:g.phase,region:g.region,foes:g.won,step}
+  if(['won','lost'].includes(g.phase)){
+   const p=g.b?.sides[0]
+   return {seed,result:g.phase,region:g.region,foes:g.won,step,previous,depth:g.depth,
+    finish:g.phase==='won'?'win':!p?'event':bust(p)?'battleOverLimit':'battleWithinLimit'}
+  }
+  previous=g.phase
   if(g.phase==='battle'){
    const b=g.b,[p,q]=b.sides
    assert.ok(Number.isFinite(total(p))&&Number.isFinite(total(q)))
@@ -20,8 +27,8 @@ function play(seed){
     if(now!==round){round=now;moves=0}
     if(++moves>24){act(m,'stand');continue}
     const hand=p.hand.findIndex(c=>handOK(p,c)&&total(p)+c.v<=p.limit)
-    if(hand>=0&&total(p)<17)act(m,'hand',hand)
-    else if(!room(p)||bust(p)||total(p)===p.limit||bust(q)&&total(p)>0||q.stood&&total(p)>=total(q)||!q.stood&&total(p)>=17)act(m,'stand')
+    if(hand>=0&&total(p)<standAt)act(m,'hand',hand)
+    else if(!room(p)||bust(p)||total(p)===p.limit||bust(q)&&total(p)>0||q.stood&&total(p)>=total(q)||!q.stood&&total(p)>=standAt)act(m,'stand')
     else act(m,'hit')
    }
   }else if(g.phase==='mark')act(m,'select',0)
@@ -48,3 +55,16 @@ const runs=Array.from({length:Number(process.argv[2]||2048)},(_,i)=>play(i+1))
 const wins=runs.filter(r=>r.result==='won')
 console.log({runs:runs.length,wins:wins.length,examples:['hope','despair','apathy','anxiety'].map(k=>wins.find(r=>r.region===k))})
 assert.ok(wins.length)
+if(process.argv.includes('--compare')){
+ for(const seed of [1,124,1493,18,723]){
+  if(seed<=runs.length)assert.deepEqual(play(seed,17,true),runs[seed-1],'restore seed '+seed)
+ }
+ const summarize=rows=>{
+  const tally=key=>rows.reduce((counts,r)=>{counts[r[key]]=(counts[r[key]]||0)+1;return counts},{})
+  return {finish:tally('finish'),depth:tally('depth'),lastPhase:tally('previous')}
+ }
+ const alternate=runs.map(r=>play(r.seed,15))
+ console.log(JSON.stringify({stand17:summarize(runs),stand15:summarize(alternate),
+  only17:runs.filter((r,i)=>r.result==='won'&&alternate[i].result==='lost').length,
+  only15:alternate.filter((r,i)=>r.result==='won'&&runs[i].result==='lost').length}))
+}

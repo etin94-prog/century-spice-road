@@ -200,7 +200,11 @@ export function selectAction(g) {
   // moves not searched are picked by weight.
   const search =
     Math.random() < ({ Hard: hardSearch[s.id] ?? 1, Hell: 1 }[level] ?? mediumSearch[s.id] ?? 0);
-  if (level === "Easy" && Math.random() < (easySlip[s.id] ?? 0.3))
+  if (s.id === "lost" && (level === "Hard" || level === "Hell")) {
+    // Complete expedition payoffs matter more than short sampled leads.
+    const jitter = level === "Hard" ? .6 : .02;
+    m = moves.map(m => ({m, value:m.weight + Math.random()*jitter})).sort((a,b)=>b.value-a.value)[0].m;
+  } else if (level === "Easy" && Math.random() < (easySlip[s.id] ?? 0.3))
     m = moves[Math.floor(Math.random() * moves.length)];
   else if(s.id==="thegame" && ["Hard","Hell"].includes(level)){
     // Only search this hand. Never inspect the replacement cards or teammates.

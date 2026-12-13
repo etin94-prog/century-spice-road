@@ -29,7 +29,7 @@ function guard(el, since) {
 }
 register(
   13,
-  '6을 굴려 말을 출발시킵니다. 상대 말을 잡으면 시작점으로 돌려보냅니다. 정확한 눈으로 네 말을 모두 완주시키세요. 6이 나오면 한 번 더 굴립니다. 규칙 창에서 2~4인을 고를 수 있고, 나머지 자리는 AI가 맡습니다.',
+  '6을 굴려 말을 출발시킵니다. 이 판은 출발 칸을 0으로 세고 바깥길 51칸과 홈 6칸을 지나 57번째에 완주합니다. 상대 말을 잡으면 시작점으로 돌려보냅니다. 정확한 눈으로 네 말을 모두 완주시키세요. 6이 나오면 한 번 더 굴립니다. 규칙 창에서 2~4인을 고를 수 있고, 나머지 자리는 AI가 맡습니다.',
   (ui) => {
     // Two to four seats. Each seat starts from one arm of the cross (quarter turns from mine,
     // clockwise: jade, gold, coral, blue); two seats sit opposite each other.
@@ -89,7 +89,20 @@ register(
         if (struck.length && !safe.includes(spot)) v += 35 + Math.max(...struck) * 0.4;
         if (safe.includes(spot)) v += 8;
       }
-      if ((ui.level === 'hard' || ui.level === 'hell')) v += (danger(p, n) - danger(p, dest)) * (25 + Math.max(0, n));
+      if (ui.level==='hell') {
+        const risk=danger(p,dest);
+        // Account for every pawn that would be sent home by the same hit.
+        const group=pos[p].filter(x=>x===dest).length+1;
+        v += danger(p,n)*(18+Math.max(0,n)) - risk*group*(18+dest);
+        if (dest<52 && !safe.includes(ring(p,dest))) {
+          const trapped=rivals(p).flatMap(r=>pos[r].filter(o=>o>=0 && o<52 && ring(r,o)===ring(p,dest)));
+          if(trapped.length) v+= trapped.reduce((a,x)=>a+x,0)*.65 + 9*(trapped.length-1);
+        }
+        // A six grants another roll. Taking a reserve out now avoids a later wait.
+        if(n<0)v+=14;
+        if(dest>=52 && dest!==57)v+=4;
+        if(dest===57 && pos[p].filter(x=>x!==57).length===1)return 1000;
+      } else if (ui.level === 'hard') v += (danger(p, n) - danger(p, dest)) * (25 + Math.max(0, n));
       return v;
     }
     return () => {
@@ -251,6 +264,18 @@ register(
               ? c.dest.i + 1 + '번 말이 갈 칸'
               : undefined,
         );
+        if(go) cell.addEventListener('table-preview',({detail})=>{
+          const at=where(p,go.dest,go.i),spot=ring(p,go.dest);
+          detail.marks=[track.children[at]];
+          const protectedSpot=go.dest>=52||safe.includes(spot);
+          const risk=new Set();
+          if(!protectedSpot)pos.forEach((row,q)=>{
+            if(p===q)return;
+            for(const n of row)if(n>=0&&n<52)for(let d=1;d<=6&&n+d<52;d++)
+              if(ring(q,n+d)===spot)risk.add(d);
+          });
+          detail.message=protectedSpot?'안전 칸':risk.size?'한 번에 잡힐 수 있는 눈 '+[...risk].sort().join(' · '):'현재 한 번에 닿는 상대 말 없음';
+        });
         if (c.spot) cell.style.backgroundPosition = c.spot;
         if (c.pieces) {
           cell.classList.add('ludo-men');
@@ -503,10 +528,24 @@ register(
       const s = p ? -1 : 1,
         home = (i) => (p ? 23 - i : i),
         hard = (ui.level === 'hard' || ui.level === 'hell');
+      if(ui.level==='hell'){
+        // Once contact is impossible there is no value in building blocks.
+        const last=b.reduce((at,n,i)=>n>0?i:at,-1);
+        const first=b.findIndex(n=>n<0);
+        if(!c[0]&&!c[1]&&(first<0||last<first)){
+          const wasted=b.reduce((n,x,i)=>n+Math.max(0,x*s-2)*(home(i)<3?1:.2),0);
+          return pipsOf(b,c,1-p)-pipsOf(b,c,p)+o[p]*2-wasted;
+        }
+      }
       let v = pipsOf(b, c, 1 - p) - pipsOf(b, c, p) + o[p] * 6 + c[1 - p] * 10;
       for (let i = 0; i < 24; i++) {
         const n = b[i] * s;
         if (n >= 2) v += 3 + (home(i) < 6 ? 4 : 0);
+        if (ui.level==='hell' && n>=2) {
+          if(home(i)<6)v+=c[1-p]*5;
+          if(b[i+s]*s>=2)v+=3;
+          v-=Math.max(0,n-3)*1.5;
+        }
         if (n !== 1) continue;
         if (!hard) {
           v -= 5;
@@ -590,7 +629,7 @@ register(
           });
           let total=0;
           for(const a of values)for(const z of values)total+=Math.min(a,z);
-          const result=o[p]===15?Infinity:.35*v+.65*total/36;
+          const result=o[p]===15?Infinity:.68*v+.32*total/36;
           if(result>top){top=result;best=move;}
         }
       }
@@ -806,6 +845,12 @@ register(
           i + 1 + '번 지점' + (n ? (points[i] > 0 ? ' 흰 말 ' : ' 검은 말 ') + n : ''),
         );
         el.dataset.place = i + 1;
+        if(me&&sources.has(i))el.addEventListener('table-preview',({detail})=>{
+          const routes=sequences(points,bar,p,dice).filter(path=>path[0]?.from===i&&moves.some(m=>m.from===i&&m.d===path[0].d));
+          const orders=[...new Set(routes.map(path=>path.map(m=>m.d).join(' → ')))];
+          detail.marks=[...new Set(routes.map(path=>grid.querySelector('[data-place="'+(path[0].to+1)+'"]')))].filter(Boolean);
+          detail.message='사용 순서 '+orders.join(' / ');
+        });
         el.style.gridArea = (slot < 12 ? 1 : 2) + ' / ' + ((slot % 12) + 1 + (slot % 12 >= 6));
         chips(el, n, points[i] > 0, slot < 12 ? 'end' : 'start', arrived(i), left(i));
         if (me && !act) ui.why(el, reason(i, points[i] * mark > 0));

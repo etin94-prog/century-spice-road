@@ -551,7 +551,13 @@ register(
             ui.button(row, text(c), ok ? playCard(c, i) : null, 'last-face shade' + color(c), k === 12 ? -2 : k),
             c,
           );
-          if (ok) ready(el);
+          if (ok){
+            ready(el);
+            el.addEventListener('table-preview',({detail})=>{
+              detail.message=k===10||k===11?'다음 사람 +'+(debt+k-8)+'장 · 쌓기 '+(stack?'허용':'금지'):names[k];
+              if(h.length===2&&!declared)detail.message+=' · 먼저 라스트 카드 선언';
+            });
+          }
           else deny(ui, el, reason);
           shownHand.push([c, el]);
         }
@@ -984,7 +990,7 @@ register(
       if (pick !== null) {
         const cards = groups.get(pick);
         for (const count of legal(pick, cards))
-          ui.button(bar, countName(count) + ' 장 내기', play(pick, cards, count), 'primary count-pick', count * 20 - pick);
+          ui.button(bar, rankName(cards[0])+' ×'+count+' · 남음 '+(h.length-count), play(pick, cards, count), 'primary count-pick', count * 20 - pick);
       } else if (any && !top) caption(bar, '여러 장인 숫자는 누른 뒤 장수를 고르세요.', 'hint');
       if (top) ui.button(bar, any ? '패스' : '낼 수 있는 조합이 없어요 · 패스', pass, any ? '' : 'primary', -20);
       dealIn(ui, opening, row.children, h.length);
@@ -1089,7 +1095,7 @@ register(
         me = ui.me,
         own = p === me;
       ui.score(
-        !limit ? '' : ui.duo ? '패스 ' + range(seated).map((s) => seats[s] + ' ' + passes[s] + '/' + limit).join(' · ') : '패스 나 ' + passes[0] + '/' + limit,
+        !limit ? '' : ui.duo ? '패스 ' + range(seated).map((s) => seats[s] + ' ' + passes[s] + '/' + limit).join(' · ') : '남은 패스 '+Math.max(0,limit-passes[0])+'회',
       );
       seatStrip(
         ui,
@@ -1459,6 +1465,9 @@ register(
           const mark = (el) => {
             if (c === refill[s]) arrive([el]);
             el.dataset.card = c;
+            if(fits.length)el.addEventListener('table-preview',({detail})=>{
+              detail.message=fits.map(j=>(j?'오른쪽 ':'왼쪽 ')+rankName(center[j])+' → '+rankName(c)).join(' · ');
+            });
             if (c === late[s]) missed.push([s, el]);
             return el;
           };
@@ -1686,7 +1695,7 @@ register(
                 ui.paint();
                 ui.fx(cellAt(i), 'flip');
                 if (picks.length === 2) {
-                  ui.later(() => check(p), 720);
+                  ui.later(() => check(p), typeof matchMedia==='function'&&matchMedia('(max-width:600px),(max-height:430px)').matches?1200:720);
                 }
               }
             : null,
@@ -1731,7 +1740,7 @@ register(
       ], !started && !p && !ui.ended);
       if (recheck) {
         recheck = false;
-        ui.later(() => check(ui.turn), 720);
+        ui.later(() => check(ui.turn), typeof matchMedia==='function'&&matchMedia('(max-width:600px),(max-height:430px)').matches?1200:720);
       }
     };
   },
@@ -2013,7 +2022,10 @@ register(
           );
           if (open[side].has(i)) printedCard(el, boards[side][i]);
           else el.dataset.slot = i + 1;
-          if (side === p && i === flipped) ui.fx(el, 'flip', { delay: 60 });
+          if(side===p&&i===flipped)ui.fx(el,'flip',{delay:60});
+          if(playable&&flipped>=0)el.addEventListener('table-preview',({detail})=>{
+            detail.message=(flipped+1)+'번 자리에서 나온 패 → '+(i+1)+'번 자리';
+          });
           if (playable) {
             ready(el);
             only = fits.length === 1 ? el : null;

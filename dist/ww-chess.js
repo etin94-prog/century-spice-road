@@ -441,6 +441,14 @@ register(
       cells.forEach((cell, i) => {
         const pc = board[i];
         cell.setAttribute('aria-label', square(i) + (pc ? ' ' + color(pc.color) + ' ' + names[pc.type] : ''));
+        if(ui.mine&&!promos)cell.addEventListener('table-preview',({detail})=>{
+          const hits=moves.filter(m=>m.from===selected&&m.to===i);
+          const routes=hits.length?hits:moves.filter(m=>m.from===i);
+          detail.marks=[...new Set(routes.map(m=>cells[m.to]))];
+          const forcing=routes.filter(m=>/[+#]/.test(m.m.san));
+          if(forcing.length){detail.marks=forcing.map(m=>cells[m.to]);detail.message='체크 · '+forcing.map(m=>m.m.san).join(' / ')}
+          else detail.message=hits.length?hits.map(m=>m.m.san).join(' / '):'이동 가능 '+detail.marks.length+'곳';
+        });
         if (pc?.type === 'k' && pc.color === game.turn() && check) cell.classList.add('in-check', ...(mated ? ['mated'] : []));
         if (promos) return void ui.why(cell, '판 위에 뜬 승격 말을 먼저 고르세요.');
         if (cell.matches('button')) return;

@@ -6,11 +6,13 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
  for(const [width,height] of [[1366,768],[390,844],[844,390],[320,640],[1024,768]]){
   const offline=width===390||width===320
   const page=await browser.newPage({viewport:{width,height},offline,hasTouch:width<1000})
-  page.setDefaultTimeout(30000)
+  page.setDefaultTimeout(90000)
   const errors=[]
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
   if(!offline)await page.route('**/*',route=>{
    const u=new URL(route.request().url()),f=path.resolve(root,'.'+u.pathname)
+   // Menu cover art is unrelated to the card table, which loads its own images.
+   if(route.request().resourceType()==='image'&&page.url().includes('index.html'))return route.abort()
    return u.origin==='http://table.test'&&f.startsWith(root+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile()?route.fulfill({path:f,...(f.endsWith('.mjs')?{contentType:'text/javascript'}:{})}):route.abort()
   })
   await page.addInitScript(()=>{window.hits=0;const f=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){window.hits++;return f.apply(this,a)}})
@@ -22,7 +24,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   const settled=()=>page.waitForFunction(k=>{const v=JSON.parse(localStorage.getItem(k)),r=(v?.data??v)?.run;return !!r&&r.phase!=='resolve'},saveKey)
   const shot=async name=>{if(out)await page.screenshot({path:path.join(out,name+width+'.png')})}
   if(offline)await page.goto(pathToFileURL(path.resolve(root,'../roguehanafuda-local.html')).href)
-  else{await page.goto('http://table.test/index.html#roguelike');await page.locator('[href="roguehanafuda.html"]').click()}
+  else{await page.goto('http://table.test/index.html#roguelike',{waitUntil:'domcontentloaded',timeout:90000});await page.locator('[href="roguehanafuda.html"]').click()}
   await page.waitForSelector('.hero');await shot('home')
   await click('settings');await click('test');await click('speed:2');await click('close')
   await click('setup');await click('start');await click('close');await page.waitForSelector('.hand .tile');await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth))

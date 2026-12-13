@@ -52,7 +52,7 @@ function dialog(title,html){
  modal.scrollTop=0
 }
 function help(){
- dialog('주점의 블랙잭',`<h3>상대 체력을 먼저 0으로 만드세요</h3><p>각자 자기 덱에서 한 장씩 번갈아 뽑습니다. 히트로 한 장을 더 내거나 스탠드로 이번 점수를 확정하세요. 상대 이름 아래에 스탠드 기준이 표시됩니다. A는 1 또는 11, J·Q·K는 10입니다.</p>
+ dialog('주점의 블랙잭',`<rogue-lesson data-game="gamblers"></rogue-lesson><h3>상대 체력을 먼저 0으로 만드세요</h3><p>각자 자기 덱에서 한 장씩 번갈아 뽑습니다. 히트로 한 장을 더 내거나 스탠드로 이번 점수를 확정하세요. 상대 이름 아래에 스탠드 기준이 표시됩니다. A는 1 또는 11, J·Q·K는 10입니다.</p>
  <p>한계는 보통 21입니다. 넘으면 버스트로 0점이 되고, 양쪽이 멈추면 낮은 쪽이 점수 차만큼 피해를 받습니다. 실드부터 줄어듭니다. 둘 다 멈추기 전이라면 특수 효과로 버스트에서 벗어날 수 있습니다.</p>
  <h3>블랙잭으로 이기면</h3><p>한계와 정확히 같은 점수로 이기면 각 문양의 점수 합계만큼 보너스를 받습니다. 동점이면 기본적으로 피해와 보너스가 없습니다.</p>
  <p>♥ 체력 회복　♠ 실드　♣ 추가 피해　♦ 칩 획득<br>✦ 모든 문양　○ 보너스 없음</p>
@@ -119,7 +119,11 @@ function stage(g){
  case 'event':case 'shop':return page('JACK’S TAVERN',g.phase==='shop'?'상점 거리':'잠시 쉬어 갈 곳','한 곳을 선택하세요.',options((k,i)=>opt(i,...events[k])))
  case 'reward':return page('VICTORY',g.lastFoe+' 격파 · '+chip(g.payout),esc(g.log.slice(-4,-1).join('　·　'))+'<br>덱에 넣을 한 장을 고르세요. 숨은 카드를 공개한 뒤에도 다른 카드를 고를 수 있습니다.',group(g.offers.map((c,i)=>i===3&&!g.open?btn('reveal',back+'<b>'+(g.charms.includes('bird')?esc(c.name):'숨은 카드')+' 공개 · '+revealPrice(g)+'칩</b>','','option',g.money<revealPrice(g)):tile(c,'pick',i,'덱에 추가')).join(''))+btn('skip','보상 건너뛰기'))
  case 'tarot':return page('FORTUNE TELLER','타로 점술',g.depth===5?'마지막 한 장을 공개해 체력 10을 회복하세요. 건물주가 이 카드를 가져갑니다.':'한 장을 공개할 때마다 체력 10을 회복합니다. 선택하지 않은 타로는 다음 점술에 다시 등장합니다.',group(g.offers.map((c,i)=>g.revealed.includes(i)?tile(c,'pick',i,g.depth===5?'건물주에게 넘기기':'가져가기'):btn('turn',back+'뒤집기 · 체력 +10',i,'option')).join('')))
- case 'won':case 'lost':return page('END OF RUN',g.phase==='won'?'주점을 정복했습니다':'모험이 끝났습니다',floors[g.region][0]+' · '+g.won+'명 격파 · 최종 덱 '+g.deck.length+'장<br>'+esc(g.log.slice(-3).join('　·　')),row(btn('new','새 모험','','primary')+btn('collection','수집과 기록')+btn('home','메뉴로')))
+ case 'won':case 'lost':{
+  const last=g.phase==='lost'&&g.b?.sides[0]
+  const recap=last&&!veiled(g.b)?'<br>마지막 패 '+total(last)+' / 한도 '+last.limit+' · '+(bust(last)?'버스트 · ':'')+(window.rogueReview?.('gamblers',{sum:total(last),limit:last.limit})||''):''
+  return page('END OF RUN',g.phase==='won'?'주점을 정복했습니다':'모험이 끝났습니다',floors[g.region][0]+' · '+g.won+'명 격파 · 최종 덱 '+g.deck.length+'장'+recap+'<br>'+esc(g.log.slice(-3).join('　·　')),row(btn('new','새 모험','','primary')+btn('collection','수집과 기록')+btn('home','메뉴로')))
+ }
  case 'battle':return battle(g)
  default:return shop(g)
  }
@@ -329,3 +333,5 @@ document.addEventListener('keydown',e=>{
 if(cloud){showAccount();cloud.start()}
 else window.addEventListener('storage',e=>{if(e.key===key||!e.key){m=load();home=true;modal.close();draw()}})
 draw()
+
+if(typeof window!=="undefined") window.deskVolume=()=>Number(m.sound);
