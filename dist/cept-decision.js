@@ -122,7 +122,7 @@ function actionCard(action,p){
 // text for a place that already shows them.
 function cardInfo(c,holder,brief){
   const info=el('div',null,'card-info '+c.kind),entry=c.catalog||c;
-  const titles=typeof s==='object'&&s?.newVoyage?{creature:'크리처 카드',item:'아이템 카드',spell:'주문 카드'}:{creature:'CreatureCard',item:'ItemCard',spell:'SpellCard'},gear={weapon:'무기',armor:'방어구',tool:'도구',scroll:'두루마리'};
+  const titles={creature:'크리처 카드',item:'아이템 카드',spell:'주문 카드'},gear={weapon:'무기',armor:'방어구',tool:'도구',scroll:'두루마리'};
   const gem=e=>{const mark=el('i',C.elements[e]||'무','info-gem');mark.dataset.element=C.elements[e]?e:'none';return mark;};
   const row=(label,nodes,kind)=>{
     const line=el('div',null,'info-row '+(kind||''));
@@ -415,6 +415,28 @@ function closeCardPopup(){
   for(const card of $('hand').querySelectorAll('.card')){card.classList.remove('active');card.setAttribute('aria-pressed','false');}
 }
 
+// Explain the phase before the price. A cheap item can still be unusable outside battle.
+function handTiming(card,holder){
+  const combat=s.phase==='attack'||s.phase==='defend';
+  const atLand=s.phase==='land'||s.phase==='towerDeploy';
+  if(!combat&&!atLand&&s.phase!=='spell')return '';
+  if(card.kind==='item'&&!combat)return '전투에서 장비를 고를 때 사용합니다.';
+  if(card.kind==='spell'&&s.phase!=='spell')return '내 차례에 주사위를 굴리기 전에 사용합니다.';
+  if(card.kind==='creature'&&s.phase==='spell')return '이동한 뒤 빈 땅에 소환하거나 상대 영지를 침략할 수 있습니다.';
+  if(atLand&&card.kind==='creature'){
+    const tile=s.tiles[s.towerAt??holder.pos],seat=C.actor(s);
+    if(!tile||!C.territoryType(tile.type))return '일반 영지에서 소환하거나 침략할 수 있습니다.';
+    if(tile.owner>=0&&C.allied(s,seat,tile.owner))return '점유한 영지에서는 영지 명령을 확인하세요.';
+    const problem=C.creatureProblem(s,seat,holder.hand[focusCard],tile,tile.owner<0?'summon':'invade');
+    if(problem)return problem;
+  }
+  const deficit=C.price(holder,card,s,!s.battle)-holder.cash;
+  if(deficit>0)return '현재 마력 '+holder.cash+'G · 사용 비용까지 '+deficit+'G 부족';
+  if(combat&&card.kind==='item')return '이번 전투에서는 장비 제한과 아이템 사용 조건을 확인하세요.';
+  if(atLand&&card.kind==='creature')return '도착한 칸의 소유자와 소환 조건, 배치 제한을 확인하세요.';
+  if(card.kind==='spell')return '주문 대상과 사용 조건을 확인하세요.';
+  return '';
+}
 function showHandSelection(p,choices){
   const panel=$('detail');panel.replaceChildren();
   // Over the map the bubble floats above the tray; in battle it stays inside the tray.
@@ -425,8 +447,9 @@ function showHandSelection(p,choices){
   const actions=choices.filter(([k,x])=>['cast','summon','invade','equip','discard','sacrifice'].includes(k)&&x===focusCard);
   const name=el('strong',c.name),buttons=el('div',null,'hand-actions');
   panel.append(name,cardInfo(c,p,true),el('span',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
-  if(!actions.length&&C.price(p,c,s,!s.battle)>p.cash){
-    panel.append(el('small','현재 마력 '+p.cash+'G · 사용 비용까지 '+(C.price(p,c,s,!s.battle)-p.cash)+'G 부족'));
+  if(!actions.length&&s.players[C.actor(s)]===p&&!pending){
+    const reason=handTiming(c,p);
+    if(reason)panel.append(el('small',reason,'hand-timing'));
   }
   buttons.append(btn('카드 상세',()=>showCatalogCard(c,id)));
   for(const action of actions)buttons.append(btn(labels[action[0]],()=>act(action),'primary'));

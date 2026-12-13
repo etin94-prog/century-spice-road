@@ -1,4 +1,4 @@
-// node qa/cept-new-study.cjs curve | transitions | policy | decks | limits [output.json]
+// node qa/cept-new-study.cjs catchup | curve | transitions | policy | decks | limits [output.json]
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const W=require('../dist/cept-new-world'),base=require('../dist/cept-engine');
@@ -40,7 +40,51 @@ function batch(stage,level,book,enemies,options={},n=samples){
   for(let i=0;i<n;i++)wins+=Number(play(C,stage,level,book,enemies,seedStart+i,options).win);
   return wins;
 }
-if(mode==='limits'){
+if(mode==='catchup'){
+  // Pair identical starts and reverse both books. Count a comeback only if the
+  // outright winner trailed by 500G or more at the start of a prior round.
+  Object.assign(out,{seedStart,samples,stages:[]});
+  for(let stage=0;stage<4;stage++){
+    const mapId='new-'+(stage+1),map=C.maps[mapId],rate=map.catchUp;
+    assert(rate>0);
+    const row={chapter:stage+1};
+    for(const enabled of [false,true]){
+      map.catchUp=enabled?rate:0;
+      const stats={played:0,limited:0,comebacks:0,firstWins:0,draws:0};
+      for(let n=0;n<samples;n++)for(const reverse of [false,true]){
+        let random=seedStart+n;
+        Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
+        const pair=[player,plans[1+n%(plans.length-1)]];
+        if(reverse)pair.reverse();
+        const s=C.start(2,1,0,mapId,pair[0].deck,pair[1].deck,1,'duel',W.rounds(stage));
+        assert(C.setOpeningBook(s,1,pair[1].deck,true));
+        s.newVoyage={stage,level:1,roles:[null,null]};
+        s.players[0].ai=true;
+        const behind=[false,false];let round=-1;
+        for(let i=0;i<10000&&s.phase!=='over';i++){
+          if(s.round!==round){
+            round=s.round;
+            const gap=C.total(s,0)-C.total(s,1);
+            if(Math.abs(gap)>=500)behind[gap<0?0:1]=true;
+          }
+          assert(C.play(s,C.ai(s)));
+        }
+        assert.equal(s.phase,'over');
+        const winners=C.outcome(s).winners;
+        stats.played++;
+        if(s.endReason==='roundLimit')stats.limited++;
+        if(winners.length!==1)stats.draws++;
+        else{
+          if(behind[winners[0]])stats.comebacks++;
+          if(winners[0]===0)stats.firstWins++;
+        }
+      }
+      row[enabled?'on':'off']=stats;
+    }
+    map.catchUp=rate;
+    out.stages.push(row);
+  }
+}else if(mode==='limits'){
   const stage=3,level=1,roundLimits=Array.from(new Set([30,W.rounds(stage)]));
   Object.assign(out,{stage:stage+1,level:W.difficulties[level],seedStart,seedsPerBook:samples,edition:C.edition,
     commit:process.env.CEPT_BUILD||null,results:[]});

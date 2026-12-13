@@ -3,7 +3,7 @@
 // sudden death, final board, battle, medal, win, lose, ending), the switch goes through the existing player, and with
 // the music turned off, or the screen-following option off, nothing new plays.
 const assert=require('node:assert/strict');
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path');
 const Roles=require('../dist/cept-music-roles.js');
 
 // The roles, their arrangements and their files, without a browser.
@@ -41,10 +41,13 @@ assert.equal(Roles.plan(lobby,{...on,stageMusic:false}),null,'screen-following o
 assert.equal(Roles.plan({...match,phase:'shop'},{...on,fixed:true}),null,'a match on its chosen track keeps it');
 assert.equal(Roles.plan(lobby,{...on,fixed:true}),'title','the chosen match track does not follow onto the title');
 
-const serve=()=>new Promise(ok=>{const root=path.resolve(__dirname,'../dist'),types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.json':'application/json','.mp3':'audio/mpeg'};
-  const server=http.createServer((q,r)=>{const file=path.join(root,decodeURIComponent(q.url.split('?')[0]));if(!file.startsWith(root)){r.writeHead(403);r.end();return;}
-    fs.readFile(file,(e,d)=>{if(e){r.writeHead(404);r.end();return;}r.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});r.end(d);});});
-  server.listen(0,'127.0.0.1',()=>ok(server));});
+// Use the game server's byte-range support so Chrome can seek to the end of the fanfare.
+const serve=()=>new Promise(ok=>{
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'cept-music-'));
+  const server=require('../cept-server.cjs').createServer(dir);
+  server.once('close',()=>fs.rmSync(dir,{recursive:true,force:true}));
+  server.listen(0,'127.0.0.1',()=>ok(server));
+});
 
 // The page half needs Playwright; a run before the browser is installed checks the roles and their files only.
 let playwright=null;

@@ -153,12 +153,14 @@ let menuState={game:null,key:'',open:false};
 const territoryKinds=['level','element','exchange','transfer','ability','totem'];
 let landCommands=new Map(),landMoves=new Map(),moveSource=-1;
 // Letters for the forts or gates of the board, lit once the cepter has passed them this lap.
+function checkpointSymbol(name){
+  return /북/.test(name)?'N':/남/.test(name)?'S':/동/.test(name)?'E':/서/.test(name)?'W':/해/.test(name)?'☀':/달/.test(name)?'☾':/별/.test(name)?'★':/산/.test(name)?'▲':'◆';
+}
 function checkpointMarks(seat){
   const m=C.board(s),points=m.checkpoints||m.forts||[];
   if(!points.length)return null;
   const row=el('span',null,'seat-forts'),p=s.players[seat];
-  const letter=at=>{const name=String(m.gateNames?.[m.gates?.[at]]||s.tiles[at]?.type||'');
-    return /북/.test(name)?'N':/남/.test(name)?'S':/동/.test(name)?'E':/서/.test(name)?'W':/해/.test(name)?'☀':/달/.test(name)?'☾':/별/.test(name)?'★':/산/.test(name)?'▲':'◆';};
+  const letter=at=>checkpointSymbol(m.gateNames?.[m.gates?.[at]]||s.tiles[at]?.type||'');
   for(const at of points){const mark=el('i',letter(at));if(p.flags.includes(at))mark.className='on';row.append(mark);}
   row.setAttribute('aria-label','요새 '+p.flags.filter(at=>points.includes(at)).length+'/'+points.length);
   return row;
@@ -259,9 +261,33 @@ function paintRulePresets(){
 {
   const box=el('div',null,'rule-presets');box.id='rulePresets';
   $('roundLimit')?.closest('label')?.after(box);paintRulePresets();
+  if(C.edition==='revolt'){
+    const picker=$('mapChoice'),hint=el('small',null,'pace-hint');
+    hint.setAttribute('aria-live','polite');
+    picker.closest('label').append(hint);
+    const describe=()=>{
+      const map=C.maps[picker.value];
+      hint.hidden=!['revolt-33','revolt-34'].includes(picker.value)||!map;
+      hint.textContent=hint.hidden?'':'이 게임의 변형 지도 · 속성별 '+map.types.filter(t=>t===0).length+'칸 · 전송진 '+map.types.filter(t=>t==='전송진').length+'곳';
+    };
+    $('config').addEventListener('change',describe);
+    describe();
+  }
   // How long matches between computers run on this edition's maps, measured by simulation (checklist CHK-154).
-  const pace={ps2:'AI 대국 기준 목표 도달은 보통 33~37라운드',dc:'AI 대국 기준 목표 도달은 보통 38라운드 안팎',ps1:'AI 대국은 40라운드 제한에 자주 닿습니다',saga:'AI 대국은 40라운드 제한에 자주 닿습니다'}[C.edition];
-  if(pace)$('roundLimit')?.closest('label')?.append(el('small',pace,'pace-hint'));
+  const pace={ps2:'AI 대국 기준 목표 도달은 보통 33~37라운드',dc:'AI 대국 기준 목표 도달은 보통 38라운드 안팎',ps1:'AI 대국은 40라운드 제한에 자주 닿습니다',saga:'목표 마력 승리를 노리면 60라운드나 제한 없음을 권장합니다.'}[C.edition];
+  if(pace){
+    const hint=el('small',pace,'pace-hint');
+    roundLimit.closest('label').append(hint);
+    if(C.edition==='saga'){
+      const updatePace=()=>{
+        hint.textContent=+roundLimit.value>0&&+roundLimit.value<=40
+          ?'이 제한에서는 총마력 순위로 끝나기 쉽습니다. 목표 달성 후 귀환하려면 60라운드 이상을 권장합니다.'
+          :'목표 총마력에 도달하면 성으로 돌아오세요.';
+      };
+      $('config').addEventListener('change',updatePace);
+      updatePace();
+    }
+  }
 }
 $('config').onsubmit=e=>{
   e.preventDefault();
@@ -1743,9 +1769,16 @@ function map(){
     }
     const surface=el('span',null,'tile-surface');surface.setAttribute('aria-hidden','true');
     const title=el('b',null);
-    title.append(el('span',(n+1)+' · '+name,'tile-name'));
+    const checkpoint=m.gates?.[n]!=null||m.forts.includes(n);
+    const shortName=checkpoint?checkpointSymbol(name):switchInfo?'전환':name;
+    const tileName=el('span',(n+1)+' · '+name,'tile-name');
+    if(checkpoint||switchInfo){
+      title.classList.add('route-label');
+      title.append(el('span',(n+1)+' · '+shortName,'tile-route'));
+    }
+    title.append(tileName);
     b.append(surface,title);
-    let compactLabel=String(n+1);
+    let compactLabel=checkpoint?String(n+1)+shortName:String(n+1);
     if(switchInfo){
       const [toRow,toCol]=m.position[switchInfo.to];
       const right=toCol-toRow>c-r,down=toCol+toRow>c+r;

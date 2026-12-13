@@ -153,7 +153,12 @@ function newVoyageResult(controls,state){
     words.append(el('b',who.title+' '+who.name),el('span','“'+line+'”'));quote.style.setProperty('--seat',colors[seat]);quote.append(figure(seat,''),words);controls.append(quote);
   }
   const review=el('details'),summary=el('summary','대국 복기 · 승부처'),list=el('ul');
-  lines.forEach(line=>list.append(el('li',line)));review.append(summary,list);controls.append(review);
+  const details=lines.filter(line=>won||line!==clue);
+  for(const line of details)list.append(el('li',line));
+  if(details.length){
+    review.append(summary,list);
+    controls.append(review);
+  }
   if(state.newVoyage.bestPoint){
     const p=state.newVoyage.bestPoint;
     controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 같은 주사위 순서로 다시 둡니다'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));

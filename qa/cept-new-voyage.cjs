@@ -123,6 +123,21 @@ assert.equal(new Set(books.map(b=>b.id)).size,books.length);
   assert.equal(W.deviceBias({newVoyage:{stage:5},round:1,tiles:[],players:[{pos:0}]},0,['invade',0],{zone:[0]},C.cards,null,-5),0,'a losing invasion is not made tempting');
   assert.equal(W.rounds(2),30);assert.equal(W.rounds(3),40);
 }
+// Chapter 12: pursue the missing beacon without losing the only copy of a color.
+{
+  const state={newVoyage:{stage:11},round:4,target:5500,players:[{cash:720,pos:0}],
+    tiles:[0,0,1,2,3,1].map((type,i)=>({type,owner:i<4?0:-1,level:1}))};
+  const bias=action=>W.deviceBias(state,0,action,{},[],()=>({at:action[1],phase:'land'}),0);
+  assert(bias(['direction',4])>bias(['direction',5]));
+  assert(bias(['element',0,3])>0);
+  assert.equal(bias(['element',2,3]),0);
+  assert.equal(bias(['element',0,2]),0);
+  state.players[0].cash=350;
+  assert.equal(bias(['element',0,3]),0);
+  state.players[0].cash=720;
+  state.newVoyage.claimed={0:true};
+  assert.equal(bias(['element',0,3]),0);
+}
 let starts=0,finished=0;
 const claimed=Array(14).fill(0);
 for(const edition of ['ps2','dc','saturn','ps1','saga','3ds','revolt','begins']){

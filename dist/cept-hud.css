@@ -112,7 +112,7 @@ body:has(#game:not([hidden])){overscroll-behavior:none}
 .hand-glyph{font-size:18px;color:#f1d18d}
 #handCount{font-size:12px;font-weight:700}
 #mapViewport #handPanel:not([open]) #handTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#game #mapViewport #handPanel[open] summary{justify-content:flex-start;min-height:40px;padding:2px 92px 2px 10px;font-size:13px}
+#game #mapViewport #handPanel[open] summary{justify-content:flex-start;min-height:48px;padding:2px 132px 2px 10px;font-size:13px}
 #game #mapViewport #handPanel[open] #handCount{display:none}
 #game #mapViewport #handSeatInfo{position:absolute;right:3px;top:2px;z-index:2;min-height:36px;padding:2px 9px;font-size:11px}
 #game #mapViewport #handPanel[open] #hand{padding:2px 8px 8px;gap:6px}
@@ -136,10 +136,11 @@ body:has(#game:not([hidden])){overscroll-behavior:none}
 }
 #game #mapViewport #detail.card-popup:empty{display:none}
 #game #detail.card-popup::after{content:"";position:absolute;left:var(--arrow,50%);bottom:-7px;width:12px;height:12px;margin-left:-6px;rotate:45deg;background:#171d27;border:solid #d7b87a;border-width:0 1px 1px 0}
-#game #detail.card-popup>strong{padding-right:34px;font-size:14px;color:#ffe2a4}
+#game #detail .hand-timing{display:block;color:#ffda91;font-size:13px;line-height:1.45}
+#game #detail.card-popup>strong{padding-right:44px;font-size:14px;color:#ffe2a4}
 #game #detail.card-popup>span{max-height:4.3em;overflow:auto;overscroll-behavior:contain;color:#e6dcc6}
 #game #detail.card-popup>small{letter-spacing:0;color:#ffc6bd}
-#game #detail .card-popup-close{position:absolute;top:1px;right:1px;min-width:38px;min-height:38px;padding:0;border:0;background:transparent;font-size:15px;color:#f0cf88}
+#game #detail .card-popup-close{position:absolute;top:1px;right:1px;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;font-size:15px;color:#f0cf88}
 
 /* Turn facts and tile details sit under the top bar, away from the thumbs. */
 #game .atlas:not(.in-battle) #center{
@@ -248,7 +249,11 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game #map{--label:calc(1px / var(--camera-zoom,1))}
 #game #map .tile .chain-mark{padding:calc(var(--label) * 1) calc(var(--label) * 4);border-width:var(--label);border-radius:calc(var(--label) * 4);font-size:calc(var(--label) * 10)}
 #game #map .tile>b,#game #map .tile>small{padding:0 calc(var(--label) * 3);border-radius:calc(var(--label) * 3);font-size:calc(var(--label) * 10.5)}
-#game #map .tile-compact{display:none}
+#game #map .tile-compact,#game #map .tile-route{display:none}
+@media(max-width:440px),(max-height:520px){
+  #game #map .route-label .tile-name{display:none}
+  #game #map:not(.compact-labels) .tile-route{display:inline}
+}
 #game #map.compact-labels .tile :is(.tile-name,.chain-mark),#game #map.compact-labels .tile>small{display:none}
 #game #map.compact-labels .tile>b{top:50%;translate:-50% -50%;z-index:2;max-width:calc(100% - var(--label) * 3);overflow:hidden;text-overflow:ellipsis;
   padding:0 calc(var(--label) * 2);letter-spacing:0;background:#1b1920e8;pointer-events:none}
@@ -399,9 +404,9 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game #map.source-map .tile:is(.chosen,.targetable,.exit) .toll-mark{display:none}
 
 /* While a card is being chosen, the ones that cannot be used now are dark. */
-#game #hand .card.unusable>*{filter:brightness(.5) saturate(.55)}
+#game #hand .card.unusable>*{filter:brightness(.74) saturate(.88)}
 #game #hand .card.unusable{border-color:#5a5448}
-#game .hand-peek .peek-card.unusable img{filter:brightness(.45) saturate(.5)}
+#game .hand-peek .peek-card.unusable img{filter:brightness(.72) saturate(.85)}
 #game .hand-peek .peek-card.ready{translate:0 -6px}
 
 /* Each command carries a small picture of what it does. */
@@ -752,7 +757,7 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game #seats .seat-forts i{font:800 8.5px/1.2 system-ui;font-style:normal;padding:0 2px;border-radius:2px;color:#ffffff40;background:#0005}
 #game #seats .seat-forts i.on{color:#1b1406;background:#ffe39e}
 /* The hand at the foot of the screen shows whole cards, larger, as on the original. */
-#game .hand-peek{left:6px;height:auto;max-height:calc(var(--peek-card-height,94px) + 14px + env(safe-area-inset-bottom));align-items:flex-end;padding:10px 4px calc(4px + env(safe-area-inset-bottom)) 14px;overflow:visible;justify-content:center}
+#game .hand-peek{left:6px;bottom:4px;height:auto;max-height:calc(var(--peek-card-height,94px) + 14px + env(safe-area-inset-bottom));align-items:flex-end;padding:10px 4px calc(4px + env(safe-area-inset-bottom)) 14px;overflow:visible;justify-content:center}
 #game .hand-peek .peek-card{flex:0 1 86px;width:auto;min-width:22px;max-width:86px;height:auto;aspect-ratio:4/5;margin-left:-10px;transition:translate .18s ease-out}
 #game .hand-peek .peek-card img{object-fit:cover;object-position:center;border-radius:6px;box-shadow:0 0 0 1px #cdb07a,0 4px 8px #000b}
 @container(max-width:400px){#game .hand-peek{height:auto}#game .hand-peek .peek-card{width:auto;height:auto;flex-basis:76px;max-width:76px;margin-left:-12px}}

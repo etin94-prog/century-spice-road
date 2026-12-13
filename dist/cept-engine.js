@@ -90,8 +90,20 @@ function createCepter(edition="ps2"){
     const land=['fire','water','earth','air'][terrain]||(color==='N'?'neutral':null);
     return c.landBan!==terrain&&!banned.includes(color)&&!(land&&words.includes('no'+land));
   }
-  const allowed=(s,i,c,target)=>canOccupy(c,target,s.players[i].status==='release')&&(s.players[i].status==='aetherflash'||combo.activeWorld(s)==='brightworld'||fx.idol(s,'goldidol')||
-    [...'RBGY'].every((v,e)=>s.tiles.filter(t=>(handheld?allied(s,i,t.owner):t.owner===i)&&t.type===e&&(edition!=='ps1'||t.area===target.area)).length>=(c.catalog?.additionalCost||'').split(',').filter(k=>k===v).length));
+  function placementProblem(s,i,c,target){
+    if(!canOccupy(c,target,s.players[i].status==='release'))return '이 지형에는 배치할 수 없습니다.';
+    if(s.players[i].status==='aetherflash'||combo.activeWorld(s)==='brightworld'||fx.idol(s,'goldidol'))return '';
+    const required=c.catalog?.additionalCost?.split(',')||[];
+    for(const [element,color] of [...'RBGY'].entries()){
+      const count=required.filter(k=>k===color).length;
+      if(!count)continue;
+      const owned=s.tiles.filter(t=>t.type===element&&(handheld?allied(s,i,t.owner):t.owner===i)&&
+        (edition!=='ps1'||t.area===target.area)).length;
+      if(owned<count)return (edition==='ps1'?'이 지역에 ':'')+['불','물','땅','바람'][element]+' 영지가 '+(count-owned)+'곳 더 필요합니다.';
+    }
+    return '';
+  }
+  const allowed=(s,i,c,target)=>!placementProblem(s,i,c,target);
   const sacrificeRequired=(s,c)=>c.catalog?.additionalCost?.includes('+[]')&&!(c.kind==='creature'&&(s.players[s.turn].status==='aetherflash'||combo.activeWorld(s)==='brightworld'||fx.idol(s,'goldidol')));
   const canEquip=(unit,gear,active,unlock=false,state)=>gear.kind==='item'?(unlock||!unit.ban?.includes(gear.category||(gear.st?'weapon':'armor')))&&
     !((begins||revolt)&&active?.enchant==='metalform'&&gear.category==='armor'):
@@ -901,10 +913,21 @@ function createCepter(edition="ps2"){
     if(p.status==='enlightenment'||type==='성'||edition==='saga'&&type==='신전'||board(s).forts.includes(p.pos))return s.tiles.flatMap((v,n)=>commandable(v)?[n]:[]);
     return [...new Set([...s.visited,p.pos])].filter(n=>commandable(s.tiles[n]));
   }
-  function usableCreature(s,seat,id,tile,kind){
+  function creatureProblem(s,seat,id,tile,kind){
     const p=s.players[seat],c=cards[id];
-    return c.kind==='creature'&&p.status!=='silence'&&deployable(s,id)&&allowed(s,seat,c,tile)&&
-      (kind!=='invade'||!c.stationary)&&price(p,c,s)<=p.cash&&(s.cardPaid||!sacrificeRequired(s,c)||p.hand.length>=2);
+    if(c.kind!=='creature')return '크리처를 고르세요.';
+    if(p.status==='silence')return '침묵이 풀린 뒤 소환할 수 있습니다.';
+    if(!deployable(s,id))return '이미 보드에 같은 크리처가 있어 소환할 수 없습니다.';
+    const problem=placementProblem(s,seat,c,tile);
+    if(problem)return problem;
+    if(kind==='invade'&&c.stationary)return '방어형 크리처는 침략할 수 없습니다.';
+    const deficit=price(p,c,s)-p.cash;
+    if(deficit>0)return '마력이 '+deficit+'G 부족합니다.';
+    if(!s.cardPaid&&sacrificeRequired(s,c)&&p.hand.length<2)return '추가 비용으로 버릴 손패가 한 장 더 필요합니다.';
+    return '';
+  }
+  function usableCreature(s,seat,id,tile,kind){
+    return !creatureProblem(s,seat,id,tile,kind);
   }
   function towerCards(s,at){
     const tile=s.tiles[at],p=s.players[s.turn];
@@ -3370,7 +3393,7 @@ function createCepter(edition="ps2"){
     return book;
   }
   const territoryAbilityCost=card=>revolt?undefined:key(card)==='goldentotem'?0:fx.territoryCost({edition},key(card));
-  return {edition,canEquip,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names??ps2Shrine?.wishNames,shrineDetails:shrineModule?.details??ps2Shrine?.wishDetails,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
+  return {edition,creatureProblem,canEquip,bookSize,copyLimit,evo,synthesizedCreature,synthesizedUnit,secretArt:fx.secretArt,limitAllianceEvos,territoryType,claimTerrain,territoryAbilityCost,hasLandDamage,spellRevival,timeBombRounds,shrineNames:shrineModule?.names??ps2Shrine?.wishNames,shrineDetails:shrineModule?.details??ps2Shrine?.wishDetails,price,spellHP,isComputer,owedToll,tollRange,spellDescriptions:extraSpells?.descriptions,spellActions:extraSpells?.actions,spellHints:extraSpells?.hints,soltisOptions:extraSpells?.soltis,zeromnOptions:extraSpells?.zeromn,routePreview,pathSwitch,gemQuote,gemUnitPrice,shopStock,shopCost,battleGround,battleForecast,combo,storyAlliances,battleCombos,practiceBook,start,setOpeningBook,configureMatch,deckStyle,armClock,expire,choices,play,ai,actor,allied,outcome,personalTotal,total,toll,value,debtSaleValue,levelCost,elementCost,chain,chainRate,chainName,sameChain,cards,elements,maps,board,presets,validBook,validLegacyBook,forts:maps.classic?.forts||[]};
  }
 // Saturn is no longer a game of its own (its cards and story are the PS1 Expansion's): plain Saturn links open PS1,
 // while NEW Culdcept (mode=new) still plays its Saturn decks.

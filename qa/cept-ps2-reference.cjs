@@ -22,10 +22,16 @@ const REFERENCE={
 const CAP=120;
 
 function seeded(seed){let r=seed>>>0;Math.random=()=>((r=Math.imul(r,1664525)+1013904223>>>0)/4294967296);}
-function profileAll(){return {cleared:Array.from({length:16},(_,i)=>i+1),played:{},wins:0,soloWins:0,starterSaved:true,cards:{},extra:[],medals:[],recent:null,companion:'selena'};}
+const archive=require('../dist/cept-archive-data');
+function firstVisit(stage,seed){
+  const profile=Story.begin(C,Story.initial(),archive,seed%2?'water':'fire');
+  profile.cleared=Story.stages().filter(id=>id<stage);
+  return profile;
+}
 function playStage(stage,seed){
   seeded(seed);
-  const s=Story.start(C,profileAll(),stage,C.presets.intro.slice(),{},'selena');
+  const profile=firstVisit(stage,seed);
+  const s=Story.start(C,profile,stage,Story.storyBook(C,profile),{},'selena');
   s.players[0].ai=true;
   for(let i=0;i<40000&&s.phase!=='over'&&s.round<=CAP;i++)if(!C.play(s,C.ai(s)))throw Error('illegal at stage '+stage);
   const over=s.phase==='over';

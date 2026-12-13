@@ -249,7 +249,21 @@ const NewWorld = (() => {
       case 8:return takes&&here?4:kind==='level'&&zone.includes(x)?3:0;
       case 9:return ['level','buySymbol'].includes(kind)&&waiting(state)===1?3:0;
       case 10:return kind==='level'&&action[2]>=3&&(state.tiles[x]?.unit?.hp||0)<=30?-5*soon:0;
-      case 11:return takes&&Number.isInteger(state.tiles[at].type)&&!mine.some(i=>state.tiles[i].type===state.tiles[at].type)?6*soon:0;
+      case 11:{
+        const colors=new Set(mine.map(i=>state.tiles[i].type).filter(Number.isInteger));
+        const missing=e=>Number.isInteger(e)&&!colors.has(e);
+        const reward=state.newVoyage.claimed?.[seat]?0:colors.size===3?18:7;
+        if(takes&&missing(state.tiles[at].type))return reward+6*soon;
+        if(!reward||p.cash>=state.target)return 0;
+        if(kind==='direction'||kind==='route'){
+          const route=preview(state,action),dest=state.tiles[route.at];
+          if(route.phase==='land'&&dest.owner<0&&missing(dest.type))return reward;
+        }
+        // Complete the four beacons from a spare low-level territory without breaking another beacon.
+        if(kind==='element'&&colors.size===3&&missing(action[2])&&p.cash>=650&&state.tiles[x].level===1&&
+          mine.some(i=>i!==x&&state.tiles[i].type===state.tiles[x].type))return 14;
+        return 0;
+      }
     }
     return 0;
   }
