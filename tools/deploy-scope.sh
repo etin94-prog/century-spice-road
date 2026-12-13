@@ -20,6 +20,9 @@ else
       *.md|docs/*|reports/*|research_notes/*|.gitignore|mobile-qr.png|dist/favicon.svg) ;;
       # Room and account rules on the Firebase emulator.
       firebase.json|database.rules.json|.firebaserc) on[splendor]=1; on[cept]=1; on[salon]=1; on[lobby]=1 ;;
+      # Spire ships only through [spire-only] pushes, which run their own Spire check, and no
+      # game check below covers it, so it never turns other games on.
+      dist/spire/*|qa/spire-pages.cjs) ;;
       dist/welcome.*) on[lobby]=1 ;;
       cept-server.cjs|tools/*cept*|tools/build-new-books*) on[cept]=1 ;;
       GAMBONANZA-*) on[gambonanza]=1 ;;

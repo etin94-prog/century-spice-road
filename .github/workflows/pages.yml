@@ -76,7 +76,7 @@ jobs:
             exit 0
           fi
           base=
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].head_sha' 2>/dev/null || true)
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=30" --jq '[.workflow_runs[] | select(.head_commit.message | test("\\[(guseulbi|gostop|spire)-only\\]") | not)][0].head_sha // empty' 2>/dev/null || true)
           if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
              ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire)-only\]'; then
             base=$last
