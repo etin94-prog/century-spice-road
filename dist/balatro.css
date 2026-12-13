@@ -750,3 +750,7 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .card .handname.slide>span{padding-left:2px;animation:handslide 3.6s ease-in-out infinite alternate}
 @keyframes handslide{0%,18%{transform:none}82%,100%{transform:translateX(var(--shift))}}
 @media (prefers-reduced-motion:reduce){.card .handname.slide>span{animation:none;transform:scaleX(.62);transform-origin:left}}
+/* Score boxes under scoring cards and Jokers (2026-12-13) */
+.score-tag{position:fixed;z-index:30;pointer-events:none;padding:2px 7px;border-radius:7px;font:900 13px/1.25 system-ui;white-space:nowrap;color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85)}
+.score-tag.chips{background:#2f8fe0}.score-tag.mult{background:#e0464e}.score-tag.times{background:#c4232c;border-color:#ffd77a}.score-tag.cash{background:#d4a017;color:#2a1d00}.score-tag.again{background:#e08a1c}
+@media (max-width:420px){.score-tag{font-size:12px;padding:1px 5px}}
