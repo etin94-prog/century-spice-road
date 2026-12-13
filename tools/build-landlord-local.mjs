@@ -8,7 +8,8 @@ const imports=Object.fromEntries(['data','items','effects','spin','run','show','
  return [f,uri('text/javascript',source(f))]
 }))
 const back=process.argv.includes('--beside-index')?'index.html#roguelike':'dist/index.html#roguelike'
-const html=String(read('landlord.html'))
+const html=String(read('landlord.html')).replace('<script defer src="spire/desk.js"></script>','')
+ .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>')
  .replace(/<script data-local>.*?<\/script>/,'')
  .replace('<link rel="stylesheet" href="landlord.css">',()=>'<style>'+read('landlord.css')+'</style>')
  .replace('<link rel="stylesheet" href="landlord-stage.css">',()=>'<style>'+read('landlord-stage.css')+'</style>')

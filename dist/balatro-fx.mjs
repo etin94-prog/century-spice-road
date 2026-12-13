@@ -114,11 +114,11 @@ function choices(k){
 // the others are never requested and fall back as described above.
 const shipped=new Set(globalThis.__balatroBgm||[1,2,3,4,5,6,7,8,9,10,11,12]),once=new Set([8,9,10,11])
 const tracks={},missing=new Set([5,6,7,8,9,10,11,12].filter(n=>!shipped.has(n)))
-const trackFor=k=>choices(k).find(n=>!missing.has(n))||1
+const trackFor=k=>choices(k).find(n=>!missing.has(n))||(missing.has(1)?0:1)
 let playing=0,sting=null
 function track(n){
  if(!tracks[n]){
-  const el=new Audio('audio/bgm-balatro-'+String(n).padStart(2,'0')+'.mp3')
+  const el=new Audio(globalThis.__balatroLocalTracks?.[n]??'audio/bgm-balatro-'+String(n).padStart(2,'0')+'.mp3')
   el.loop=!once.has(n);el.preload=once.has(n)?'metadata':'auto'
   el.addEventListener('error',()=>{if(missing.has(n))return;missing.add(n);if(sting?.n===n)sting=null;music()})
   const gain=ac.createGain();gain.gain.value=0
@@ -142,7 +142,7 @@ export function music(){
  playing=want
  if(!want)return
  const t=track(want)
- if(missing.has(want))return music()
+ if(missing.has(want))return
  if(t.finished)return
  if(once.has(want)&&!t.el.onended)t.el.onended=()=>{t.finished=true}
  clearTimeout(t.stop)

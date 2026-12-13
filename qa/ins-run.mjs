@@ -169,7 +169,7 @@ function explore(g){
 export function run(seed,mod=false){
  const flags=process.argv.includes('--royal')?['royal']:[]
  let g=mod?G.challenge(seed,0,flags):G.fresh(seed),battles=0,losses=0,attempts=1
- const seen=new Set()
+ const seen=new Set(),zones={}
  for(let n=0;n<(mod?24000:6000);n++){
   // Exercise the same JSON boundary as browser autosave.
   g=JSON.parse(JSON.stringify(g))
@@ -177,14 +177,16 @@ export function run(seed,mod=false){
   switch(g.screen){
   case 'map':{
    if(!mod)room(g)
-   const row=g.rows[g.step],priority=['fire','paint','wood','altar','pick','bag','fight','trade']
+   const row=g.rows[g.step],priority=process.argv.includes('--supplies')?['bag','fire','paint','wood','altar','pick','fight','trade']:['fire','paint','wood','altar','pick','bag','fight','trade']
    G.visit(g,best(keys(row).filter(i=>G.accessible(g,i)),i=>priority.includes(row[i])?10-priority.indexOf(row[i]):0));break
   }
   case 'event':event(g);break
   case 'battle':
    combat(g);battles++
+   const zone=zones[g.act+'-'+g.zone]??={battles:0,losses:0,emptyBagAtLoss:0}
+   zone.battles++
    if(g.b.result==='loss'){
-    losses++
+    losses++;zone.losses++;if(g.items?.length===0)zone.emptyBagAtLoss++
     if(process.env.INS_TRACE)console.log(g.zone,g.step,g.b.phase,g.deck.map(c=>c.id+' '+c.p),g.b.log.slice(-6))
    }
    G.settle(g);break
@@ -203,7 +205,7 @@ export function run(seed,mod=false){
   case 'pack':g.screen='world';break
   case 'module':g.deck.push(g.options[0]);g.screen='world';break
   case 'finale':G.goodbye(g);break
-  case 'end':assert.deepEqual([...seen],[1,2,3,4]);return {seed,battles,losses,runs:g.meta.runs,film:g.meta.film,end:g.meta.complete}
+  case 'end':if(process.argv.includes('--report'))console.log(JSON.stringify(zones));assert.deepEqual([...seen],[1,2,3,4]);return {seed,battles,losses,runs:g.meta.runs,film:g.meta.film,end:g.meta.complete}
   default:throw Error(g.screen)
   }
  }

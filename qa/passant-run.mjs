@@ -15,7 +15,7 @@ function choose(b){
   if(!replies.length&&check||C.cleared(n))return m
   const risk=Math.max(0,...replies.map(r=>worth(n.a[r.take??r.j])))
   const gain=n.score-b.score+(m.up?9:0)
-  const score=(n.fallen===-1?100:0)+gain-risk*.85+(check?2+b.streak:0)+(b.a[m.i].t==='P'?.15:0)-(!replies.length?40:0)+C.rand(tie,100)/200
+  const score=(n.fallen===-1?100:0)+gain-risk*.85+(check&&!process.argv.includes('--material')?2+b.streak:0)+(b.a[m.i].t==='P'?.15:0)-(!replies.length?40:0)+C.rand(tie,100)/200
   if(score>best){best=score;answer=m}
  }
  return answer
@@ -29,6 +29,7 @@ function shopping(){
  }
  R.select(g)
 }
+const finishes={},rounds=[]
 for(let matches=0;matches<30&&g.phase!=='win';matches++){
  avoid=new Set();assert.ok(R.start(g,'standard'))
  if(g.b.side===1&&g.b.coins.includes('queen')){
@@ -47,8 +48,15 @@ for(let matches=0;matches<30&&g.phase!=='win';matches++){
  console.log(g.round+1,g.result,g.b.turn+' turns','$'+g.b.money)
  assert.ok(g.result)
  assert.ok(!R.lost(g))
+ rounds.push({round:g.round+1,turns:g.b.turn,result:g.result,goal:g.b.goal,score:g.b.score,hold:g.b.hold,badges:g.b.badges})
+ finishes[g.result]=(finishes[g.result]||0)+1
+ const restored=JSON.parse(JSON.stringify(g))
+ R.settle(restored)
  R.settle(g)
+ assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(g)),'settlement after restore')
  if(g.phase==='shop')shopping()
 }
 assert.equal(g.phase,'win')
 assert.equal(g.wins,15)
+console.log({finishes})
+if(process.argv.includes('--report'))console.log(JSON.stringify(rounds))

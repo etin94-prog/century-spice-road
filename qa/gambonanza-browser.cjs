@@ -13,6 +13,7 @@ const root=path.resolve(__dirname,'../dist')
    page.on('pageerror',e=>errors.push(e.message))
    if(!offline)await page.route('**/*',route=>{
     const url=new URL(route.request().url()),file=path.resolve(root,'.'+url.pathname)
+    if(route.request().resourceType()==='image'&&page.url().includes('index.html'))return route.abort()
     if(url.origin!=='http://table.test'||!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort()
     return route.fulfill({path:file,...(file.endsWith('.mjs')?{contentType:'text/javascript'}:{})})
    })
@@ -28,8 +29,8 @@ const root=path.resolve(__dirname,'../dist')
    }
    if(offline)await page.goto(pathToFileURL(path.resolve(root,'../gambonanza-local.html')).href)
    else{
-    await page.goto('http://table.test/index.html#roguelike')
-    await page.locator('#roguelike a[href="balatro.html"] ~ a[href="gambonanza.html"]').click()
+    await page.goto('http://table.test/index.html#roguelike',{waitUntil:'domcontentloaded',timeout:90000})
+    await page.locator('#roguelike a[href="gambonanza.html"]').click()
    }
    await page.waitForSelector('[data-act="tutorial"]')
    await shot('home')

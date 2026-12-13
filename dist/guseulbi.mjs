@@ -245,9 +245,16 @@ function refresh(){
   <div class="row"><button type="button" class="primary" data-act="again">다시 하기</button><button type="button" data-act="title">처음 화면</button></div>`
  }
  const last=run.last
+ const placements=G.layout(run.board).slots.flatMap(slot=>{
+  const cell=run.grid[slot.i]
+  return cell?.hits!=null?[{slot,cell}]:[]
+ }).sort((a,b)=>b.cell.earned-a.cell.earned)
+ const ledger=placements.map(({slot,cell})=>
+  `<li><span>${slot.row+1}행 ${slot.col+1}열 · ${GADGETS[cell.id].name} ×${won(cell.hits)}<br><small>${window.rogueReview?.('guseulbi',cell)||''}</small></span><b>${won(cell.earned??0)}냥</b></li>`).join('')
  panel.innerHTML=html+(!sim&&last?`<details class="receipt"><summary>직전 낙하 <b>+${won(last.gain)}냥</b></summary>
   <p class="muted">${last.hits==null?'':`장치 발동 ${won(last.hits)}회 · 구슬 ${won(last.balls)}개`}${last.spare?` · 태엽 +${last.spare}`:''}</p>
-  ${last.sources?`<ul class="ledger" aria-label="직전 낙하 수익 내역">${scoreRows(last.sources)}</ul>`:''}</details>`:'')
+  ${last.sources?`<ul class="ledger" aria-label="직전 낙하 수익 내역">${scoreRows(last.sources)}</ul>`:''}</details>`:'')+
+  (ledger&&!sim?`<details class="receipt"><summary>현재 장치별 누적 수익</summary><ul class="ledger">${ledger}</ul></details>`:'')
  ui.touchSlot=null
  preview(null)
  if(run.phase==='aim'&&ui.moving==null)aimAt(ui.aim)
@@ -366,7 +373,7 @@ function inspect(slot){
  <div class="row"><button type="button" data-act="move" data-slot="${slot}" ${!practice()&&run.springs<1?'disabled':''}>옮기기${practice()?'':' · 태엽 1'}</button><button type="button" data-act="scrap" data-slot="${slot}">치우기</button><button type="button" class="primary" data-act="close">닫기</button></div>`)
 }
 function help(){
- open(`<h2>놀이 방법</h2><ol class="help">
+ open(`<h2>놀이 방법</h2><rogue-lesson data-game="guseulbi"></rogue-lesson><ol class="help">
  <li><b>목표</b> 장날마다 제한된 낙하 횟수 안에 정해진 금액을 벌어야 합니다. 여덟 번째 장날까지 넘기면 승리합니다.</li>
  <li><b>장치 놓기</b> 낙하 전마다 장치 하나를 골라 판에 놓습니다. 터치 화면에서는 칸을 먼저 눌러 연계를 살핀 뒤 배치를 확정합니다.</li>
  <li><b>낙하</b> 새 장날에서는 구슬이 투입구에서 자동으로 떨어집니다. 연습 공방에서는 직접 조준할 수 있습니다. 빈 못에 맞으면 1냥, 장치에 맞으면 그 장치가 울립니다.</li>
@@ -835,3 +842,5 @@ addEventListener('hashchange',openSharedPractice)
 
 // 브라우저 검사에서 상태를 들여다보는 손잡이.
 window.guseulbi={get run(){return run},get sim(){return sim},ui,store}
+
+if(typeof window!=="undefined") window.deskVolume=()=>Number(store.opt.sound);

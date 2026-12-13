@@ -52,7 +52,7 @@ for(const white of [false,true]){
   assert.equal(s.end,white?'dawn':'loop')
 }
 // Carry only legitimately unlocked drawers, memory cards and stored items between runs.
-function play(s){
+function play(s,saveSpins=7n){
   const second=s.meta.loop;doIt(s,'filter','기존')
   const priority=['reel','hand','horseshoe','mirror','purse','lens','cell','ruler','echo','last','jam','mint','spring','heart','stamp','press']
   while(!s.end&&s.day<=16){
@@ -77,9 +77,12 @@ function play(s){
       const n=E.debt(s)-s.bank;if(n>0n)doIt(s,'deposit',n)
       // Chasing the white phone: keep playing paid-up rounds so a late 666 turns the next call red.
       if(second&&!s.white&&!s.red&&s.left&&s.day>=3&&s.cash>=E.cost(s)){doIt(s,'start',E.packages(s).length-1);while(s.spins)doIt(s,'spin');continue}
-      doIt(s,'pay');continue
+      const restored=E.decode(E.encode(s))
+      doIt(restored,'pay');doIt(s,'pay')
+      assert.deepEqual(restored,s,'payment after restore')
+      continue
     }
-    const reserve=E.cost(s)*7n
+    const reserve=E.cost(s)*saveSpins
     if(s.cash>reserve)doIt(s,'deposit',s.cash-reserve)
     doIt(s,'start',E.packages(s).length-1)
     while(s.spins){
@@ -89,13 +92,26 @@ function play(s){
   }
   return s
 }
+if(process.argv.includes('--compare')){
+ for(const reserve of [7n,4n]){
+  const sample=Array.from({length:50},(_,i)=>play(run(i+1),reserve))
+  console.log({reserve,secondDay:sample.filter(s=>s.day>=2).length,days:sample.reduce((n,s)=>n+s.day,0)})
+ }
+}
+const deadlines={}
 let campaign=run()
 for(let seed=1;seed<=4000&&!campaign.meta.dawn;seed++){
   if(seed>1)campaign=E.restart(campaign,campaign.meta.drawers>=2?'wounds':campaign.meta.best>=2?'mint':'plain',seed)
   play(campaign)
+  const day=deadlines[campaign.day]??={attempts:0,ends:{},short:0}
+  day.attempts++
+  const ending=campaign.end||'stored'
+  day.ends[ending]=(day.ends[ending]||0)+1
+  if(campaign.bank+campaign.cash<E.debt(campaign))day.short++
   if(campaign.opened||campaign.end==='loop'||campaign.end==='dawn')
     console.log({seed,drawers:campaign.meta.drawers,end:campaign.end,day:campaign.day})
   campaign=E.decode(E.encode(campaign))
 }
+if(process.argv.includes('--report'))console.log(JSON.stringify(deadlines))
 assert(campaign.meta.loop&&campaign.meta.dawn)
 console.log('CloverPit rules, saves and routes passed')

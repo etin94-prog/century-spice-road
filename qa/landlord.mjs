@@ -74,19 +74,32 @@ function score(g,k){
  if(is(k,'diamondSuit spade heart club'))return 1+g.bag.filter(s=>is(s.k,'suits')).length*.8
  return d.v+(is(k,'rabbit wine')?1.5:0)
 }
-function play(floor,seed){
+function play(floor,seed,report,keepAll=false){
+ let lastSpin=0
  const g=fresh(floor,seed)
  for(let step=0;step<700;step++){
+  if(report&&g.film&&g.film.turn!==lastSpin){
+   lastSpin=g.film.turn
+   for(const paid of g.film.paid){
+    const entry=report.symbols[paid.k]??={count:0,payout:0}
+    entry.count++;entry.payout+=paid.pay
+   }
+  }
   if(g.phase==='won'||g.phase==='lost')return g
   if(g.phase==='spin'){
-   while(g.remove&&g.bag.length>=20&&!g.prints.includes('block')){
+   while(!keepAll&&g.remove&&g.bag.length>=20&&!g.prints.includes('block')){
     const s=g.bag.filter(s=>removable(g,s)).sort((a,b)=>score(g,a.k)-score(g,b.k))[0]
     if(!s||score(g,s.k)>1)break
     remove(g,s.id)
    }
    spin(g)
   }else if(g.phase==='swap')swap(g)
-  else if(g.phase==='rent')pay(g)
+  else if(g.phase==='rent'){
+   report?.rent.push({turn:g.turn,cash:g.cash,due:due(g)})
+   const copy=JSON.parse(JSON.stringify(g))
+   pay(copy);pay(g)
+   assert.deepEqual(JSON.parse(JSON.stringify(copy)),JSON.parse(JSON.stringify(g)),'rent after restore')
+  }
   else if(g.phase==='symbol'){
    const k=[...g.offers].sort((a,b)=>score(g,b)-score(g,a))[0]
    if(score(g,k)<3&&g.reroll>=1+Number(g.prints.includes("rerollCost")))reroll(g)
@@ -100,7 +113,18 @@ for(const floor of campaignFloors){
  let run
  for(const seed of new Set([9,49,274,15,38,111,295,323,136,436,58,...Array.from({length:2000},(_,i)=>i+1)])){run=play(floor,seed);if(run.won)break}
  assert(run.won,'no winning seed on floor '+floor)
+ if(process.argv.includes('--report')){
+  const report={floor,seed:run.seed,symbols:{},rent:[]}
+  assert(play(floor,run.seed,report).won)
+  console.log(JSON.stringify(report))
+ }
  console.log({floor,seed:run.seed,turn:run.turn,paid:run.paid,best:run.best})
  assert(run.turn>=(floor>=10?91:90));endless(run);assert(run.endless&&run.phase!=='won')
+}
+if(process.argv.includes('--compare')){
+ for(const keepAll of [false,true]){
+  const sample=Array.from({length:50},(_,i)=>play(1,i+1,null,keepAll))
+  console.log({keepAll,wins:sample.filter(r=>r.won).length,paid:sample.reduce((n,r)=>n+r.paid,0)})
+ }
 }
 console.log('Landlord rules and campaigns passed')

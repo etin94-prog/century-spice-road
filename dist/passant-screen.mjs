@@ -73,7 +73,7 @@ function answer(text,w,h){
 }
 const original=new WeakMap()
 const viewportUnit=/(-?\d*\.?\d+)(?:s|d|l)?v(h|w)\b/g
-function sheets(){return [...document.styleSheets].filter(s=>{try{return /passant\.css/.test(s.href||'')&&s.cssRules}catch{return false}})}
+function sheets(){return [...document.styleSheets].filter(s=>{try{return (/passant\.css/.test(s.href||'')||s.ownerNode?.hasAttribute('data-passant-css'))&&s.cssRules}catch{return false}})}
 function remap(on){
  const w=innerHeight,h=innerWidth
  const walk=rules=>{

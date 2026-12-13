@@ -171,12 +171,17 @@ assert.deepEqual(a,b,'같은 씨앗의 결과가 다름')
 }
 
 for(const smart of [false,true])for(const board of Object.keys(G.BOARDS)){
- const reach=Array(G.STAGES+1).fill(0)
+ const reach=Array(G.STAGES+1).fill(0),devices={}
  for(let seed=1;seed<=games;seed++){
   const run=play(seed,board,smart)
+  if(process.argv.includes('--report'))for(const cell of Object.values(run.grid)){
+   const d=devices[cell.id]??={placedAtEnd:0,hits:0,income:0}
+   d.placedAtEnd++;d.hits+=cell.hits??0;d.income+=cell.earned??0
+  }
   const cleared=run.phase==='won'?G.STAGES:run.stage-1
   for(let s=0;s<=cleared;s++)reach[s]++
  }
+ if(process.argv.includes('--report'))console.log(JSON.stringify({board,smart,devices}))
  console.log((smart?'꼼꼼 봇':'무작위 봇')+' · '+G.BOARDS[board].name+' · 장날별 통과율 '+
   reach.slice(1,G.STAGES+1).map(n=>Math.round(n/games*100)+'%').join(' '))
 }

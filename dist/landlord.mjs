@@ -146,7 +146,7 @@ function action(){
  const p=g.phase
  if(busy)return `<div class="stageStep"></div><h2 class="stageTitle"></h2><div class="stageArt"></div><p class="stageCaption"></p><div class="track"><i></i></div><div class="transport">${btn('backFrame','◀ 이전')}${btn('nextFrame','다음 ▶')}</div><small>Space · 연출 건너뛰기</small>`
  if(p==='swap')return `<h2>정산 전 배치</h2>${g.canOil?'<p>기름통으로 다시 돌릴 열을 고르세요. 남은 횟수 '+(g.oilLeft||1)+'회. 새 심볼의 지급액이 두 배가 됩니다.</p><div class="columns">'+[0,1,2,3,4].map(i=>btn('respin',(i+1)+'열',i)).join('')+'</div>':''}${g.canSwap!==false?'<p>교환할 두 칸을 차례로 누르세요. 같은 칸을 다시 누르면 선택을 취소합니다.</p>':''}${btn('settle','현재 배치로 정산','','mint')}`
- if(p==='spin')return `<div class="ready">${tag('SPIN  /  '+String(g.turn+1).padStart(3,'0'))}<h2>${g.turn?'다음 스핀':'첫 월세 계약'}</h2><p>${g.turn?'심볼을 누르면 효과와 지난 지급액을 볼 수 있습니다.':'5스핀 안에 25코인을 모으세요. 스핀마다 심볼 하나를 추가하거나 건너뛸 수 있습니다.'}</p></div>${btn('spin','돌리기 <em>−1 '+coin+'</em>','','coral spin')}<div class="hint">Space · 스핀</div>${!freeRent(g)&&g.left===1&&has(g,'pillow')?btn('rest','마지막 스핀 생략 · 희귀 보장'):''}${!freeRent(g)&&g.left===2&&active(g,'pillow')?btn('rest','2스핀 생략 · 전설 보장','ess'):''}`
+ if(p==='spin')return `<div class="ready">${tag('SPIN  /  '+String(g.turn+1).padStart(3,'0'))}<h2>${g.turn?'다음 스핀':'첫 월세 계약'}</h2><p>${g.turn?(!freeRent(g)&&g.left>0&&due(g)>g.cash?'월세까지 스핀당 평균 '+fmt(Math.ceil((due(g)-g.cash)/g.left))+'코인 순수익이 필요합니다.':'심볼을 누르면 효과와 지난 지급액을 볼 수 있습니다.'):'5스핀 안에 25코인을 모으세요. 스핀마다 심볼 하나를 추가하거나 건너뛸 수 있습니다.'}</p></div>${btn('spin','돌리기 <em>−1 '+coin+'</em>','','coral spin')}<div class="hint">Space · 스핀</div>${!freeRent(g)&&g.left===1&&has(g,'pillow')?btn('rest','마지막 스핀 생략 · 희귀 보장'):''}${!freeRent(g)&&g.left===2&&active(g,'pillow')?btn('rest','2스핀 생략 · 전설 보장','ess'):''}`
  if(p==='rent'){
   const short=due(g)-g.cash
   return `${icon(117)}<h2>월세 납부일</h2><p>${fmt(due(g))}코인을 내세요. ${short>0?(has(g,'insurance')?'임대 보험으로 차액을 냅니다.':fmt(short)+'코인이 모자랍니다. 보관함에서 쓸 수 있는 아이템을 확인하세요.'):'남은 코인은 다음 회차로 이월됩니다.'}</p>${['bank','jar','coffee','deal'].filter(k=>usable(g,k)).map(k=>btn('item',I[k].name+' 사용',k)).join('')}${btn('pay',short>0&&!has(g,'insurance')?'퇴거 확인':'월세 내기','','coral')}`
@@ -342,11 +342,12 @@ function oddsView(){
 function receipt(){
  const f=g.film
  if(!f)return null
+ const leader=window.rogueReview?.('landlord',{paid:f.paid,names:S})
  const entries=f.events.map(e=>'<div class="effectRow">'+icon(S[e.source].icon)+(e.source!==e.k||e.from!==e.i?' → '+icon(S[e.k].icon):'')+'<span>'+describe(e)+'</span></div>').join('')
  const rows=f.paid.map(x=>'<div class="receiptRow">'+icon(S[x.k].icon)+'<div><b>'+S[x.k].name+(x.gone?' · 사라짐':'')+'</b><small>'+(x.i%5+1)+'열 '+(Math.floor(x.i/5)+1)+'행</small></div><strong>'+formula(x)+'</strong></div>').join('')
  const empty=f.empty.reduce((a,b)=>a+b,0),remaining=f.misc-f.other.reduce((n,x)=>n+x.n,0)
  return '<div class="balance">'+row('총 지급',sign(f.total))+row('스핀 비용','−1')+row('순수익',sign(f.total-1))+'</div>'+btn('replay','↻ 한 단계씩 다시 보기','','mint full')+
-  (entries?'<h3>발동 순서</h3>'+entries:'')+'<h3>심볼별 계산</h3><p>같은 칸이 교체되면 교체 전 심볼의 지급액도 포함합니다.</p>'+rows+
+  (leader?'<p>'+leader+'</p>':'')+(entries?'<h3>발동 순서</h3>'+entries:'')+'<h3>심볼별 계산</h3><p>같은 칸이 교체되면 교체 전 심볼의 지급액도 포함합니다.</p>'+rows+
   (empty?row('빈칸',sign(empty)):'')+f.other.map(x=>row(x.name,sign(x.n))).join('')+(remaining?row('기타 효과',sign(remaining)):'')+
   (g.log.length?'<details><summary>전체 기록</summary><p>'+g.log.join('<br>')+'</p></details>':'')
 }
@@ -381,7 +382,7 @@ function show(a,v){
  case 'book':book();break
  case 'settings':dialog('설정',(storage?btn('accountPanel','계정과 저장 · <span data-sync></span>','','full'):'')+btn('mute','효과음 · '+(data.mute?'꺼짐':'켜짐'),'','full')+btn('speed','이 게임 연출 · '+({1:'기본',2:'2배 빠르게','0.5':'2배 느리게'}[data.speed||1]||(data.speed+'배')),'','full')+btn('fast','빠른 진행 · '+(data.fast?'켜짐':'꺼짐'),'','full')+(navigator.vibrate?btn('haptic','진동 · '+(data.haptic===false?'꺼짐':'켜짐'),'','full'):'')+'<p>매 선택 직후 자동 저장됩니다. 빠른 진행에서는 연출을 생략합니다. 기기의 동작 줄이기 설정도 따릅니다. 정산 내역에서 언제든 한 단계씩 다시 볼 수 있습니다.</p><p>Space로 스핀 또는 연출 건너뛰기 · 좌우 화살표로 정산 단계 이동 · 숫자 1~3으로 선택 · Esc로 창 닫기</p>')
   globalThis.GameSpeed?.mount(modal.querySelector('.content'),{label:'게임 속도',note:'모든 게임에 함께 적용되고 아이디에 저장됩니다. 위의 「이 게임 연출」은 이 게임에서만 그 위에 더해 적용됩니다.',before:modal.querySelector('.content>p')});break
- case 'guide':dialog('게임 방법',`<h3>월세를 12번 내세요</h3><p>1코인으로 슬롯을 돌립니다. 화면에 나온 모든 심볼이 수익을 냅니다. 첫 월세는 5스핀 뒤 25코인입니다. 기한에 돈이 모자라면 퇴거합니다.</p>
+ case 'guide':dialog('게임 방법',`<rogue-lesson data-game="landlord"></rogue-lesson><h3>월세를 12번 내세요</h3><p>1코인으로 슬롯을 돌립니다. 화면에 나온 모든 심볼이 수익을 냅니다. 첫 월세는 5스핀 뒤 25코인입니다. 기한에 돈이 모자라면 퇴거합니다.</p>
  <h3>조합을 만드세요</h3><p>매 스핀 뒤 셋 중 하나를 추가하거나 건너뛰세요. 인접은 대각선을 포함한 주변 8칸입니다. 고양이 옆의 우유는 사라지며 9코인을 더 줍니다. 꽃 옆에 벌과 태양이 있으면 2 × 5배가 됩니다.</p>
  <h3>20칸을 관리하세요</h3><p>보관함에서 무작위로 최대 20개가 등장합니다. 스핀 중 새로 생긴 심볼은 빈칸에 들어가 같은 스핀에 다시 조합될 수 있습니다. 넘치면 일부가 쉬고, 부족하면 빈칸이 생깁니다. 심볼을 눌러 지급 내역과 성장치를 보세요. 파괴와 토큰 제거는 서로 다른 효과를 냅니다.</p>
  <h3>납부 보상과 우편</h3><p>납부 직후 등급 보장 심볼과 아이템을 고릅니다. 세 번째 납부부터 한 번 걸러 토큰을 받습니다. 보유한 정수 토큰은 다음 납부 때 하나당 정수 선택 1회로 교환됩니다. 다시 뽑기는 심볼 후보를 바꾸며, 제거는 보관함에서 씁니다. 소모품은 보관함의 아이템 탭에서 사용하세요.</p>
@@ -543,3 +544,5 @@ if(storage?.owner){
 }else storage?.start()
 render()
 if(bad)tell('저장 데이터를 읽지 못했습니다.')
+
+if(typeof window!=="undefined") window.deskVolume=()=>Number(!data.mute);
