@@ -11,6 +11,7 @@ export function secondArt(element, path, variable = '--component-art', ready = '
     if (!image.naturalWidth) return;
     element.style.setProperty(variable, 'url("' + image.src + '")');
     element.classList.add(ready);
+    globalThis.tableSurface?.(element,image,path,variable);
   };
   if (image.complete) paint();
   else image.addEventListener('load', paint, { once: true });

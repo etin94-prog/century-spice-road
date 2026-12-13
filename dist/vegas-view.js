@@ -47,6 +47,7 @@ function vegasPicture(path, fallback, className) {
  face.className = className;
  const die=path.match(/^die-p(\d)-(\d)$/);
  if(die){
+   face.dataset.cube=(className==='night-emblem'?4:+die[1])+'/'+die[2];
    face.innerHTML=cube(className==='night-emblem'?4:+die[1],+die[2]);
    face.classList.add('vegas-painted');
    return face;
@@ -160,6 +161,23 @@ function render(){
     die.setAttribute('aria-hidden','true');
     return die;
   }));
+  // The engine has already fixed the result. Only animate arrivals, never saved rerenders.
+  const rollKey=[game.round,game.turn,game.phase,game.roll.join(',')].join('/');
+  if($('dice').dataset.thrown && $('dice').dataset.thrown!==rollKey && game.roll.length && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const dice=[...$('dice').querySelectorAll('.vegas-die')];
+    for(const [i,die] of dice.entries()){
+      const side=i%2?-1:1,delay=i*23;
+      die.animate([
+        {translate:side*(20+i*3)+'px -25px',rotate:side*82+'deg',scale:'.8'},
+        {translate:'0px 1px',rotate:side*16+'deg',scale:'1.04 .91',offset:.47},
+        {translate:side*3+'px -7px',rotate:-side*8+'deg',scale:'1',offset:.66},
+        {translate:'0px 0px',rotate:'0deg',scale:'1'}
+      ],{duration:315,delay,fill:'backwards',easing:'ease-out',composite:'add'});
+      if(i%3===0&&typeof cardAudio!=='undefined'&&cardAudio.voices?.['contact-110'])
+        cardAudio.cue('contact-110',{gain:.24,delay:.115+delay/1000,rate:.92+i*.028,pan:(i/(dice.length||1)-.5)*.7});
+    }
+  }
+  $('dice').dataset.thrown=rollKey;
   $('dice').setAttribute('aria-label','굴린 눈 '+game.roll.map(v=>v+1).join(', '));
   $('last').textContent=(storageError?'저장 공간 사용 불가 · ':'')+(online?g.log[0]?.msg||'':game.message);
   const a=$('action');a.hidden=!settled&&(game.turn!==0||game.phase!=='roll');

@@ -67,16 +67,30 @@
     b.classList.add('fine-target');
     const r=b.getBoundingClientRect();
     panel.classList.toggle('above',r.top>innerHeight/2);
+    panel.classList.toggle('to-left',r.left>innerWidth/2);
     const siblings=Array.from(b.parentElement.children);
     const i=siblings.indexOf(b);
-    const cols=getComputedStyle(b.parentElement).gridTemplateColumns.split(' ').length;
+    const layout=getComputedStyle(b.parentElement);
+    const cols=layout.display.includes('grid')?layout.gridTemplateColumns.split(' ').length:1;
     const location=cols>1?((Math.floor(i/cols)+1)+'행 '+(i%cols+1)+'열'):(i+1)+'번째';
     const label=b.getAttribute('aria-label')||b.title||b.innerText.trim()||b.querySelector('img')?.alt||'';
     output.textContent=label.startsWith(location)?label:location+'  '+label;
     // Project a local 3 by 3 area onto 44px buttons without cloning any
     // listeners, hidden card values or IDs from the game.
     vicinity.replaceChildren();
-    if(cols>=3 && b.parentElement.children.length>=9){
+    if(cols<3||b.parentElement.children.length<9){
+      const choices=siblings.filter(c=>c.matches('button:enabled')&&small(c));
+      const offset=choices.indexOf(b);
+      if(offset>=0&&choices.length>1)for(const cell of choices.slice(Math.max(0,offset-1),offset+2)){
+        const key=document.createElement('button');
+        key.type='button';
+        const text=cell.getAttribute('aria-label')||cell.title||cell.innerText.trim()||String(siblings.indexOf(cell)+1);
+        key.textContent=text.slice(0,3);key.setAttribute('aria-label',text);
+        key.setAttribute('aria-pressed',String(b===cell));
+        key.onclick=()=>{if(cell.isConnected&&!cell.disabled)choose(cell);else clear()};
+        vicinity.append(key);
+      }
+    }else{
       const row=Math.floor(i/cols), col=i%cols;
       for(let y=row-1;y<=row+1;y++)for(let x=col-1;x<=col+1;x++){
         const cell=x>=0 && x<cols && y>=0?siblings[y*cols+x]:null;
@@ -89,7 +103,7 @@
         key.textContent=cell?(!face||/^(빈칸|빈 칸|빈 교차점)$/.test(face)?(y+1)+'·'+(x+1):face.slice(0,3)):'';
         key.setAttribute('aria-label',text||coord);
         key.setAttribute('aria-pressed',String(cell===b));
-        key.onclick=()=>{if(cell?.isConnected)choose(cell);else clear()};
+        key.onclick=()=>{if(cell?.isConnected&&!cell.disabled)choose(cell);else clear()};
         vicinity.append(key);
       }
     }
@@ -104,7 +118,7 @@
     setConfirmation();
     clear();
     menu.close();
-    if(armed){
+    if(armed&&!document.body.hasAttribute('data-lesson')&&!document.querySelector('.lesson-card:not([hidden])')){
       const first=Array.from(document.querySelectorAll(selector)).find(small);
       if(first)choose(first);
     }

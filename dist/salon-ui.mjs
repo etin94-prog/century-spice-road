@@ -894,12 +894,14 @@ function lessonMove(k) {
   else lesson.positions[k] = structuredClone(s);
   lesson.preview = null;
   lesson.at = k;
+  lesson.recalling = false;
   lesson.step = list[k];
   lesson.right = lesson.hint = false;
   lesson.note = "";
   s.done = false;
   s.p = 0;
   lesson.step.put?.(s);
+  lesson.prepared=structuredClone(s);
   selectedGroup = null;
   render();
   lessonStrip();
@@ -907,7 +909,7 @@ function lessonMove(k) {
 function startLesson() {
   if (lesson || inviteId || !lessons[id]) return;
   $("guide").close();
-  lesson = { kept: s };
+  lesson = { kept: s, helps:0, recalled:new Set() };
   s = state(id, seatsFor[id] ?? allowed.find((n) => n > 1));
   engines[id](s);
   $("lesson").hidden = false;
@@ -916,6 +918,7 @@ function startLesson() {
   lessonMove(0);
 }
 function endLesson() {
+  const completed=lesson.right&&lesson.at===lessons[id].length-1;
   clearTimeout(lesson.demoTimer);
   s = lesson.kept;
   lesson = null;
@@ -923,7 +926,7 @@ function endLesson() {
   delete document.body.dataset.lesson;
   for (const b of ["restart", "setupTop"]) $(b).disabled = false;
   try {
-    localStorage.setItem("lesson-done-salon-" + id, "1");
+    if(completed)localStorage.setItem("lesson-done-salon-" + id, "1");
   } catch {}
   selectedGroup = null;
   motion.clear();
@@ -962,6 +965,8 @@ function playLessonMove(move, source) {
 function lessonPlay(m, source) {
   if (lesson.right || lesson.preview) return;
   if (!lesson.step.want.test(m.group + "|" + m.label)) {
+    lesson.helps++;
+    lesson.recalling=false;
     lesson.note = lesson.step.no;
     cardAudio.cue("tick");
     lessonStrip();
@@ -970,7 +975,9 @@ function lessonPlay(m, source) {
   const reveal = playLessonMove(m, source);
   lesson.right = true;
   lesson.hint = false;
+  if(lesson.recalling)lesson.recalled.add(lesson.at);
   lesson.note = lesson.step.yes;
+  if(lesson.recalling)lesson.note+=' · 복습 성공';
   // The table stays mine to look at: no reply, no new round and no result sheet.
   s.done = false;
   s.p = 0;
@@ -1031,6 +1038,8 @@ function lessonStrip() {
     head = element("b", "lesson-step", "배우기 " + (at + 1) + " / " + lessons[id].length),
     say = element("p", "lesson-say", right ? note : step.say),
     keys = element("div", "lesson-keys");
+  if(lesson.recalling&&!right&&!lesson.preview)say.textContent='방금 성공한 수를 다시 해 보세요. 막히면 위치를 확인하세요.';
+  if(last&&right)say.textContent+=' · 복습 '+lesson.recalled.size+'회, 도움 '+lesson.helps+'회';
   say.setAttribute("aria-live", "polite");
   const key = (label, run, cls = "") => {
     const b = element("button", cls, label);
@@ -1047,11 +1056,21 @@ function lessonStrip() {
     head.textContent = "동작 시범 · " + (at + 1) + " / " + lessons[id].length;
     say.textContent = note || step.say;
     key("직접 해보기", retryMove, "lesson-next");
-  } else if (right)
+  } else if (right) {
+    key("혼자 복습",()=>{
+      // Restore the prepared position. Do not re-run a random step setup.
+      clearTimeout(lesson.demoTimer);
+      s=structuredClone(lesson.prepared);
+      lesson.recalling=true;
+      lesson.right=lesson.hint=false;
+      lesson.note="";
+      selectedGroup=null;motion.clear();render();lessonStrip()
+    });
     key(last ? "배우기 마침" : "다음", last ? endLesson : () => lessonMove(at + 1), "lesson-next");
-  else {
-    key("▶ 시범", previewMove, "lesson-next");
+  } else {
+    key("▶ 시범",()=>{lesson.helps++;lesson.recalling=false;previewMove()}, "lesson-next");
     key("어디인가요?", () => {
+      lesson.helps++;lesson.recalling=false;lessonStrip();
       // The asked-for move may sit on another tab of actions.
       selectedGroup = engines[id](s).moves.find((m) => step.want.test(m.group + "|" + m.label))?.group;
       lesson.hint = true;

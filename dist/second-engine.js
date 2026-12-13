@@ -50,7 +50,46 @@ function wallComputer(s,options,level){
 // there usually hands over a line); look is the share of moves on tables 26 and 32 chosen by
 // scoring the whole board (2: every move, also assuming the best reply on 26).
 export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:0}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
+// Exact margin over the remaining SOS moves. Scoring keeps the turn.
+// The memo stores future points, independent of the current score and seat.
+function sosFinish(s,options){
+ const board=s.b.slice(),n=s.n,free=[];
+ board.forEach((v,i)=>{if(!v)free.push(i)});
+ if(!free.length||free.length>7)return;
+ const groups=board.map(()=>[]);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1]]){
+   if(x+2*dx>=n||x+2*dx<0||y+2*dy>=n)continue;
+   const i=y*n+x,j=i+dx+dy*n,k=j+dx+dy*n,triplet=[i,j,k];
+   for(const pos of triplet)groups[pos].push(triplet);
+ }
+ const memo=new Map();
+ function take(i,letter){
+   board[i]=letter;
+   let earned=0;
+   for(const [a,b,c] of groups[i])if(board[a]==='S'&&board[b]==='O'&&board[c]==='S')earned++;
+   const rest=best();
+   board[i]='';
+   return earned?earned+rest:-rest
+ }
+ function best(){
+   let key=0;
+   for(const i of free)key=key*3+(board[i]==='S'?1:board[i]==='O'?2:0);
+   if(memo.has(key))return memo.get(key);
+   let value=-Infinity;
+   for(const i of free)if(!board[i])value=Math.max(value,take(i,'S'),take(i,'O'));
+   if(value===-Infinity)value=0;
+   memo.set(key,value);return value
+ }
+ let chosen,score=-Infinity;
+ for(const option of options){
+   const [cell,letter]=option.key.split('/');
+   const value=take(+cell.slice(1),letter);
+   if(value>score||(value===score&&option.rank>chosen.rank)){chosen=option;score=value}
+ }
+ return chosen
+}
 export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const cfg=TABLE_LEVELS[level]||TABLE_LEVELS.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
+ if(s.id===29&&level==='Hell'&&s.b.filter(x=>!x).length<=7)return sosFinish(s,options);
  // On the two pin rows, mobility alone misses splits into losing subgames.
  const proof=level==='Medium'&&(s.id===19||s.id===20)?.38:cfg.proof;
  if(solved(s.id)&&Math.random()<proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}

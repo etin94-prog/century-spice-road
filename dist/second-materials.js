@@ -50,6 +50,9 @@ export function decorate(s,area){
  }
  sculptedCell(el,piece,v==='◀'?'face-left':'');
  const art=el.querySelector('.sculpt');
+ if([18,19,20,23,24,25,26,27,28,31,32,33,40].includes(s.id)&&!(s.id===18&&i===0)&&!(s.id===32&&v==='▧')){
+   art.dataset.lathe=({18:'cocoa',19:'pin',20:'pin',40:v?'lit':'off'})[s.id]||(v==='◆'?'b':'a');
+ }
  if([19,20].includes(s.id))secondArt(art,'shared/pin-standing');
  if(s.id===37)secondArt(art,'g37/frog-'+(v==='◀'?'amber':'jade'));
  if(s.id===32&&v!=='▧')secondArt(art,'g32/queen-'+(v==='◆'?'ebony':'ivory'));
@@ -68,7 +71,7 @@ export function decorate(s,area){
  } }}
  if(s.id===41||s.id===42){
   cells.forEach((el,i)=>{const v=s.b[i];if(v<0)return;
-   const gem=make('i','cut-gem','');gem.setAttribute('aria-hidden','true');setRelief(gem,[0,1,1,2][v]);gem.style.setProperty('--shift',[0,-75,0,-58][v]+'deg');el.prepend(gem);
+   const gem=make('i','cut-gem','');gem.setAttribute('aria-hidden','true');setRelief(gem,[0,1,1,2][v]);gem.dataset.lathe='gem'+v;gem.style.setProperty('--shift',[0,-75,0,-58][v]+'deg');el.prepend(gem);
   });
  }
  if(s.id===47){cells.forEach(el=>{const coin=make('i','coin-relief','');coin.setAttribute('aria-hidden','true');setRelief(coin,12);el.prepend(coin);});}

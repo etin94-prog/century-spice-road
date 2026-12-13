@@ -1,0 +1,225 @@
+
+html body dialog.model-case{width:min(92vw,380px)!important;max-width:94vw!important;box-sizing:border-box;overflow-x:hidden}
+html body dialog.model-case>div{width:100%;min-width:0;margin:0}
+html body dialog.model-case canvas{min-width:0;max-width:100%}
+@media(orientation:landscape) and (max-height:530px){
+ html body dialog.model-case{width:min(94vw,660px)!important}
+}
+html[data-sculpt] main #surface .checker:not(.chess) .black-stone,html[data-sculpt] #surface :is(.goban,.reversi,.mill) .cell.tone1{--cast:var(--cast-dark)}
+html[data-sculpt] main #surface .checker:not(.chess) .white-stone,html[data-sculpt] #surface :is(.goban,.reversi,.mill) .cell.tone2{--cast:var(--cast-light)}
+html[data-sculpt] #surface .star .black-stone{--cast:var(--cast-blue)}
+html[data-sculpt] #surface .star .white-stone,html[data-sculpt] #surface .drop .tone1{--cast:var(--cast-red)}
+html[data-sculpt] #surface .drop .tone2{--cast:var(--cast-gold)}
+html[data-sculpt] #surface :is(.star,.checker:not(.chess)) .cell:is(.black-stone,.white-stone)::before,
+html[data-sculpt] #surface :is(.goban,.drop,.reversi,.mill) .cell.occupied:is(.tone1,.tone2)::before{
+ background:var(--cast) center/contain no-repeat!important;
+ filter:drop-shadow(1px 2px 1.5px #1b100f66)
+}
+html[data-sculpt] #surface .cell.side0 i.stone.lacquer-0{background:var(--cast-teal) center/contain no-repeat!important}
+html[data-sculpt] #surface .cell.side1 i.stone.lacquer-1{background:var(--cast-red) center/contain no-repeat!important}
+html[data-sculpt] #table .cast-cube{background:var(--cube-side) center/contain no-repeat!important}
+html[data-sculpt] #table .cast-cube svg{opacity:0}
+html[data-sculpt] #table .cast-cube:is(.vegas-die,.night-emblem){filter:drop-shadow(1px 3px 2px #0008)}
+html[data-sculpt] .film-controls{flex-wrap:wrap;gap:4px}
+html[data-sculpt] .film-controls button{min-height:44px;min-width:44px}
+html[data-sculpt] .film-controls .film-quiz{background:#67421f;color:#fff1c9;border-color:#e9b666}
+html[data-sculpt] dialog.clip-player button{padding:4px 6px;font-size:14px}
+@media(max-height:450px){
+ html[data-sculpt] .film-controls button{padding:4px 8px;font-size:13px}
+}
+@media(orientation:landscape) and (min-width:500px) and (max-height:520px){
+ html #finePick:not([hidden]){display:grid;grid-template-columns:144px 1fr;gap:5px;width:min(430px,92vw);box-sizing:border-box;left:auto;right:6px;transform:none;max-height:96dvh;overflow:auto;align-items:center}
+ html #finePick.to-left:not([hidden]){left:6px;right:auto}
+ html #finePick .fine-neighbors:not(:empty){display:grid;grid-area:1/1/3/2;grid-template-columns:repeat(3,44px);margin:0}
+ html #finePick .fine-neighbors button{min-height:44px}
+ html #finePick output{font-size:16px;grid-area:1/2}
+ html #finePick div:last-child{grid-area:2/2;gap:3px}
+ html #finePick:not(:has(.fine-neighbors:not(:empty))){grid-template-columns:0 1fr;width:260px}
+ html #finePick div:last-child button{padding:1px;font-size:14px}
+}
+@media (orientation:landscape) and (max-height:530px){
+ html body[data-game=quarto] #board .grid.salon-painted{
+   width:min(100%,max(136px,calc(100dvh - 178px)))!important;
+   margin-block:0!important
+ }
+ html body[data-game=quarto] #actions .move:has(.pawnModel){min-height:62px;padding-block:2px}
+ html body[data-game=quarto] #actions .move .pawnModel.salon-painted{height:38px;width:38px}
+}
+html.table-wide[data-shelf=salon] #gameName{font-size:clamp(15px,2vw,20px);word-break:keep-all;text-wrap:balance}
+html.table-wide[data-shelf=second] main .meta{min-height:27px;align-items:center;line-height:1.35}
+html.table-wide[data-shelf=vegas] #table #casinos .bills em+em{margin-top:-6px}
+html.table-wide[data-shelf=vegas] #table #casinos .vegas-bill b{transform:translateY(-2px)}
+html.table-wide[data-profile="117"] #actions .choices{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(82px,100%),1fr))!important;gap:6px;align-content:start}
+html.table-wide[data-profile="117"] #actions .choices button.move{width:100%!important;min-width:0!important;min-height:86px;white-space:normal;line-height:1.25;font-size:13px;padding:6px 3px!important;word-break:keep-all}
+html body .model-case footer button{white-space:nowrap;padding-inline:4px}
+html[data-sculpt] body main header>a[href]{min-height:44px!important;min-width:44px!important;box-sizing:border-box;align-items:center}
+html[data-shelf=second-piano] main select:is(#tone,#oct){min-width:44px;min-height:44px;font-size:15px}
+@media(max-width:520px){
+ html[data-shelf=second] body main>header button:is(#rules,#cardFull,#cardWide,#cardAudioSettings){font:600 12px/1.15 system-ui!important;letter-spacing:-1px;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;flex:0 0 44px;min-height:44px;min-width:44px;padding:0!important}
+ html[data-shelf=second] body main>header button:is(#rules,#cardFull,#cardWide,#cardAudioSettings)::before{font:700 18px/1 system-ui!important}
+ html[data-shelf=second] body main>header #cardAudioSettings::before{content:'♪'!important}
+ html[data-shelf=second] body main>header #rules::before{content:'?'!important}
+ html[data-shelf=second] body main>header #cardFull::before{content:'⛶'!important}
+ html[data-shelf=second] body main>header #cardWide::before{content:'⟲'!important}
+ html[data-shelf=second] body main>header h1{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+}
+/* Cast parts never change layout, legal cells or tap geometry. */
+html[data-sculpt] #cameraMenu{max-height:94dvh;overflow:auto}
+#cameraMenu .inspect-kit span,.sculpt-trace{background:var(--sculpt) no-repeat center/contain;filter:drop-shadow(0 4px 3px #05080980)}
+#cameraMenu .inspect-kit span{width:40px;height:40px;margin:-6px 0}
+dialog.model-case{margin:auto;padding:0;background:#102826;color:#ffefcd;border:1px solid #a78d5b;border-radius:18px;box-shadow:0 20px 80px #040c11ad;max-height:96dvh;overflow:auto;max-width:94vw}
+.model-case::backdrop{background:#040e13bd}
+.model-case>div{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;width:min(92vw,380px);padding:14px;gap:10px;box-sizing:border-box}
+.model-case header,.model-case footer{display:flex;align-items:center;justify-content:space-between;gap:6px;position:static;margin:0;padding:0;background:none}
+.model-case button{min-height:44px;min-width:44px;padding:6px 10px;font:600 14px system-ui;color:#ffe9bf;background:#22463e;border:1px solid #8e926f;border-radius:10px}
+.model-case footer button{flex:1}
+.model-case header strong{font:700 20px system-ui}
+.model-case canvas{display:block;cursor:grab;touch-action:none;width:min(100%,40dvh);aspect-ratio:1;margin:auto;filter:drop-shadow(3px 14px 10px #031715bb)}
+.model-case canvas:active{cursor:grabbing}
+.model-case section{padding:8px 0 0}
+.model-case p{font:500 16px/1.55 system-ui;margin:0;word-break:keep-all}
+.model-case small{display:block;color:#b4cdc2;font:14px/1.4 system-ui;margin:6px 0 14px}
+@media(orientation:landscape) and (max-height:530px){
+ .model-case>div{grid-template-columns:minmax(130px,1fr) minmax(236px,1.5fr);width:min(90vw,660px);gap:6px 16px}
+ .model-case header{grid-column:1/-1}
+ .model-case canvas{width:min(100%,62dvh)}
+}
+html[data-sculpt] :is(.craft-lens small,.table-film header strong,.clip-tip)::before{background-image:var(--sculpt)!important}
+html[data-sculpt] main :is(.playing.back,.card-back:not(.hana-card),.sol-stock:not(.empty)):not(.target){
+ background-image:var(--sculpt),repeating-linear-gradient(45deg,#fff1 0 1px,transparent 1px 5px),linear-gradient(137deg,#2b5564,#0f2430)!important
+}
+html[data-sculpt] .seeds .amber{--cast:var(--cast-amber)}
+html[data-sculpt] .seeds .emerald{--cast:var(--cast-emerald)}
+html[data-sculpt] .seeds .sapphire{--cast:var(--cast-sapphire)}
+html[data-sculpt] .seeds .turquoise{--cast:var(--cast-turquoise)}
+html[data-sculpt] .ludo-men .jade-pawn{--cast:var(--cast-jade)}
+html[data-sculpt] .ludo-men .red-pawn{--cast:var(--cast-ruby)}
+html[data-sculpt] :is(.dark-chip,.black .tray-stone,.lacquer-0){--cast:var(--cast-dark)}
+html[data-sculpt] :is(.light-chip,.white .tray-stone,.lacquer-1){--cast:var(--cast-light)}
+html[data-sculpt] .heap-token{--cast:var(--cast-glass)}
+html[data-sculpt][data-profile] main #surface :is(.seeds :is(.amber,.emerald,.sapphire,.turquoise),.heap-choice .heap-token,.dark-chip,.light-chip,.tray-stone),
+html[data-sculpt] main :is(.seeds :is(.amber,.emerald,.sapphire,.turquoise),.ludo-men .jade-pawn,.ludo-men .red-pawn,.dark-chip,.light-chip,.stone.lacquer-0,.stone.lacquer-1,.tray-stone,.heap-token:not(.taking)){
+ background:var(--cast) center/contain no-repeat!important;
+ border-color:transparent;box-shadow:none!important;filter:drop-shadow(1px 2px 1px #130c096e)
+}
+html[data-profile="85"] main .cell .sculpt{background:var(--cast-glass) no-repeat center/contain!important}
+
+html[data-sculpt] main .playing.back:not(.target){background-position:center!important}
+html[data-sculpt] main :is(.koma-face,.garden-token,.salon-accessory,.salon-stairs,.sculpt,.towerModel,.model,.garden-bag,.die:not(.die-empty),.vegas-held,.night-emblem,.domino,.playing-card,.cut-gem,.vegas-bill,.hand-card,.hana-card,.mah-tile,.ivory-piece):not([data-grip],.taking,.hint,.selected,.legal:disabled){
+ filter:drop-shadow(0 var(--mould-edge) 0 var(--relief-rim)) drop-shadow(1px var(--mould-shade) 2px #1209095c)
+}
+html[data-sculpt]{--mould-edge:1px;--mould-shade:2px}
+html[data-sculpt][data-camera="55"]{--mould-edge:2px;--mould-shade:3px}
+html[data-sculpt][data-camera="90"]{--mould-edge:0px;--mould-shade:1px}
+html[data-relief="card"]{--mould-edge:.55px}
+html[data-shelf=second-piano] main p button{min-height:44px!important}
+@media(max-width:600px){
+ html[data-shelf=second-piano] main .keys .black{
+  width:clamp(8%,44px,12.25%);margin-left:min(0px,max(-2.125%,calc(4% - 22px)));height:46%;
+  border-inline:3px solid #373134;border-radius:0 0 6px 6px
+ }
+}
+html[data-sculpt] main #surface select,html[data-sculpt] main #moves select,html[data-sculpt] main #actions select,
+html[data-sculpt] main :is(#demoNotes,#phrase,#recallPhrase,select){min-height:44px!important}
+html[data-sculpt] main :is(.groupTab,.studio-key,.opt-key,.mah-key,.koma-lang,.sixball-precise button){min-block-size:44px;min-inline-size:44px}
+html[data-sculpt][data-shelf=salon] #actions .tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scroll-snap-type:x proximity;scrollbar-width:thin}
+html[data-sculpt][data-shelf=salon] #actions .tabs .groupTab{scroll-snap-align:start;min-height:44px;flex-shrink:0}
+@media(min-height:700px){html[data-sculpt][data-shelf=salon] #actions .tabs{flex-wrap:wrap;row-gap:5px}}
+html[data-sculpt][data-shelf=salon] .tabs button.groupTab{white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+.sculpt-trace{position:fixed;z-index:2147483644;width:44px;height:44px;pointer-events:none;will-change:transform}
+@media(prefers-reduced-motion:no-preference){
+ html[data-sculpt] main :is(.cell.last-move,.landed,.playing.played,.salon-step.active,.stone.last,.vegas-held:last-child) {transition:filter .15s ease}
+}
+
+/* The bed belongs to the play surface, never to dialogs, rules or the model viewer. */
+html[data-stock] main :is(#surface,#board,#table,.keys){
+ background-color:#332419;
+ background-image:var(--live-bed);
+ background-size:100% 100%;
+ background-position:center;
+ background-repeat:no-repeat;
+ box-shadow:inset 0 1px 1px #ffeacc73,inset 0 -2px 4px #1d0e0994,0 var(--mould-shade) 0 #251711,0 4px 6px #150b094a;
+}
+html[data-stock] main #surface .arena{box-shadow:0 0 0 1px #dbb375,0 2px 0 2px #352419,0 4px 6px #150c0959}
+html[data-stock] main #surface .chess :is(.ivory,.ebony)::before,
+html[data-stock] main #surface :is(.shogi .koma-face,.last-face,.playing-card,.mah-tile,.animal-tile),
+html[data-stock] main #board .garden-token{
+ filter:drop-shadow(0 var(--mould-edge) 0 #43221185) drop-shadow(1px var(--mould-shade) 1.6px #13090668)
+}
+html[data-stock] main #surface .gem0{--glass:var(--live-gem0)}
+html[data-stock] main #surface .gem1{--glass:var(--live-gem1)}
+html[data-stock] main #surface .gem2{--glass:var(--live-gem2)}
+html[data-stock] main #surface .gem3{--glass:var(--live-gem3)}
+html[data-stock] main #surface .gem4{--glass:var(--live-gem4)}
+html[data-stock] main #surface .gem5{--glass:var(--live-gem5)}
+html[data-stock] main #surface .dots .dot{background:var(--live-rivet) center/contain no-repeat!important}
+html[data-stock] #surface .hex .tone1{--animal:var(--live-a)}
+html[data-stock] #surface .hex .tone2{--animal:var(--live-b)}
+html[data-stock] main #surface .hound :is(.black-stone,.white-stone)::before{filter:drop-shadow(1px 3px 2px #32120999)}
+html[data-stock] main #surface .shogi .engraved::before{background:var(--live-wedge) center/100% 100% no-repeat!important;clip-path:none}
+html[data-stock] main #surface .chess .cell:is(.ivory,.ebony)::before{content:""!important;position:absolute!important;inset:1%!important;width:auto!important;height:auto!important;background:var(--live-chess) center bottom/contain no-repeat!important;pointer-events:none;z-index:1;filter:drop-shadow(0 2px 1px #160b0866)}
+html[data-stock] .chess .ivory.man-p{--live-chess:var(--live-ivory-p)}
+html[data-stock] .chess .ivory.man-r{--live-chess:var(--live-ivory-r)}
+html[data-stock] .chess .ivory.man-n{--live-chess:var(--live-ivory-n)}
+html[data-stock] .chess .ivory.man-b{--live-chess:var(--live-ivory-b)}
+html[data-stock] .chess .ivory.man-q{--live-chess:var(--live-ivory-q)}
+html[data-stock] .chess .ivory.man-k{--live-chess:var(--live-ivory-k)}
+html[data-stock] .chess .ebony.man-p{--live-chess:var(--live-ebony-p)}
+html[data-stock] .chess .ebony.man-r{--live-chess:var(--live-ebony-r)}
+html[data-stock] .chess .ebony.man-n{--live-chess:var(--live-ebony-n)}
+html[data-stock] .chess .ebony.man-b{--live-chess:var(--live-ebony-b)}
+html[data-stock] .chess .ebony.man-q{--live-chess:var(--live-ebony-q)}
+html[data-stock] .chess .ebony.man-k{--live-chess:var(--live-ebony-k)}
+html[data-stock] main #surface .hex .occupied:is(.tone1,.tone2)::before{
+ background:var(--animal) center/contain no-repeat!important
+}
+html[data-stock] main #surface :is(.playing,.hand-card,.playing-card,.last-face,.ivory-piece,.mah-tile,.animal-tile):not(.selected,.target,.chosen,.hint,[data-grip],.empty-slot,:focus-visible,:active),
+html[data-stock] main #board :is(.model,.card-rack,.salon-painted.piece):not(.selected,.garden-hole,.garden-token,.legal,.hint,[data-grip],:focus-visible,:active){
+ box-shadow:inset 0 1px 0 #ffffff68,inset 0 -1px 1px #28131155,0 var(--mould-edge) 0 var(--relief-rim),0 var(--mould-shade) 2px #1b0d0963;
+}
+html[data-stock] main #surface .cell [data-lathe],html[data-stock] main #surface .cell .coin-relief{
+ background:var(--machined) center/contain no-repeat!important;
+ mask:none!important;filter:drop-shadow(0 var(--mould-edge) 1px #1d0d0a78)!important
+}
+[data-lathe="lit"]{--machined:var(--live-lit)}
+[data-lathe="off"]{--machined:var(--live-off)}
+[data-lathe="cocoa"]{--machined:var(--live-cocoa)}
+[data-lathe="pin"]{--machined:var(--live-pin)}
+[data-lathe="a"]{--machined:var(--live-a)}
+[data-lathe="b"]{--machined:var(--live-b)}
+[data-lathe="gem0"]{--machined:var(--live-gem0)}
+[data-lathe="gem1"]{--machined:var(--live-gem1)}
+[data-lathe="gem2"]{--machined:var(--live-gem2)}
+[data-lathe="gem3"]{--machined:var(--live-gem3)}
+html[data-profile="98"] .coin-relief{--machined:var(--live-coin)}
+html[data-stock] main #surface .sim-vertex{background-image:var(--live-stud);background-size:contain}
+html[data-stock] main #surface .keys button.on{box-shadow:inset 0 5px 8px #553404b0}
+html[data-stock] main .keys button:not(.on){background-image:linear-gradient(92deg,#0001,#fff2 30%,#0000 63%,#0002),var(--live-white);background-size:100% 100%,285% 110%;background-position:center;background-color:#eedec9}
+html[data-stock] main .keys button.black:not(.on){background-image:linear-gradient(100deg,#0004,#fff2 55%,#0003),var(--live-black);background-color:#252323}
+@media(prefers-reduced-motion:no-preference){
+ html[data-stock] main .keys button{transition:translate .065s,box-shadow .07s}
+ html[data-stock] main .keys button.on{translate:0 3px}
+}
+
+@media(orientation:landscape) and (min-width:720px) and (max-width:940px){
+ html[data-table=world] body:not(:is([data-game="16"],[data-game="17"],[data-game="18"],[data-game="19"])) main>header :is(button,a){
+   min-width:44px;min-height:44px;padding-inline:5px!important;font-size:13px!important;letter-spacing:-.25px
+ }
+ html[data-table=world] body main>header .tools{gap:4px}
+}
+html[data-profile="12"][data-stock] main #surface:has(.star){background-image:var(--live-bed)!important;background-size:100% 100%!important}
+
+html[data-profile="106"] main #board .garden-token.salon-painted:not(.garden-hole){
+ --salon-art:var(--live-honey)!important;
+ background:var(--salon-art) center/contain no-repeat!important;
+ text-shadow:0 1px 0 #fff9dc,1px 0 0 #fff1bf,-1px 0 0 #fff1bf;
+}
+html[data-profile="106"] main #board .garden-token.salon-painted:is(.t1,.t2,.t3,.t4){--salon-art:var(--live-leaf)!important}
+html[data-profile="110"] main #casinos .casino[data-face="0"] .night-mat{background-image:var(--venue-1)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #casinos .casino[data-face="1"] .night-mat{background-image:var(--venue-2)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #casinos .casino[data-face="2"] .night-mat{background-image:var(--venue-3)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #casinos .casino[data-face="3"] .night-mat{background-image:var(--venue-4)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #casinos .casino[data-face="4"] .night-mat{background-image:var(--venue-5)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #casinos .casino[data-face="5"] .night-mat{background-image:var(--venue-6)!important;background-size:100% 100%!important}
+html[data-profile="110"] main #table .vegas-bill{box-shadow:0 1px #d0b481,0 2px #eee3c2,1px 3px 3px #12090592;transform-origin:center bottom}
+html[data-profile="110"] main #table .vegas-bill:nth-child(even){rotate:-2deg}

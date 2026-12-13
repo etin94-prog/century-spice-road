@@ -460,6 +460,7 @@ function orb(g, v, o) {
     [dx, dy] = v.below,
     [rx, ry] = v.across;
   shadow(g, x + (rx * 0.2 + dx * 0.42) * r, y + (ry * 0.2 + dy * 0.42) * r, r * 1.3, r * 1.3, 0.45);
+  if(globalThis.tableCast?.(g,globalThis.tableRelief?.id===29?'golf':'glass',x,y,r,color))return;
   g.fillStyle = color;
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
@@ -1502,6 +1503,7 @@ for (const id of [32, 35])
         g.beginPath();
         g.arc(b.x, b.y, r, 0, Math.PI * 2);
         g.fill();
+        globalThis.tableCast?.(g,'glass',b.x,b.y,r,nine?'#f6efdc':b.color);
         if (nine) {
           // the striped ball: a band across an ivory ball
           g.save();
@@ -1538,6 +1540,10 @@ for (const id of [32, 35])
       }
       function coin(g, b) {
         if(b.returnedAt!=null&&a.time-b.returnedAt<1.2)ring(g,b.x,b.y,b.r+4,'#ffda78',2.6);
+        if(globalThis.tableCast?.(g,'striker',b.x,b.y,b.r,['#efd9b4','#372e32','#ac2921'][b.side])){
+          ring(g,b.x,b.y,b.r*.64,b.side===0?'#945221':'#f9cb87',.9);
+          return;
+        }
         if (carromArt(g, b, ['white','black','queen'][b.side])) return;
         const r = b.r,
           [dx, dy] = v.below,
@@ -2161,6 +2167,7 @@ sport(
       g.beginPath();
       g.arc(x, y, R, 0, Math.PI * 2);
       g.fill();
+      globalThis.tableCast?.(g,'glass',x,y,R,'#2c5fa6');
       g.fillStyle = '#0b1526';
       for (const [hx, hy] of holes) {
         const lift = phase + hy * 1.4,
@@ -3086,7 +3093,8 @@ sport(
           }
           contact(g,v,p.x,p.y,size*.46);
           if(stone===leader) ring(g,p.x,p.y,size*.56,gold,2);
-          if(!miniature(g,stone.p?'blue-curling':'red-curling',p.x,p.y-size*.2,size,size))
+          if(!globalThis.tableCast?.(g,'curl',p.x,p.y-size*.15,size*.5,stone.p?'#188eae':'#cf4535') &&
+             !miniature(g,stone.p?'blue-curling':'red-curling',p.x,p.y-size*.2,size,size))
             stamp(g,'stone'+(stone.p?1:0),p.x,p.y-size*.2,size,size,stoneArt[stone.p?1:0]);
         }
         flash(g,a,v);

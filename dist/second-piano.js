@@ -27,6 +27,9 @@ function wave(midi,tone){
 }
 
 let phraseActive=false,phraseIndex=0,phraseTime=0;
+let solo=false,accurate=0,mistakes=0;
+const recall=document.createElement('button');
+recall.textContent='혼자 연주';recall.hidden=true;recall.id='recallPhrase';
 const phrase=[0,4,7,12,7,4,0];
 const follow=document.createElement('button'),timing=document.createElement('output');
 follow.id='phrase';follow.textContent='박자 따라 치기';timing.id='timing';timing.setAttribute('aria-live','polite');
@@ -37,22 +40,30 @@ function endPhrase(){
 }
 function checkNote(value,now){
  const target=phrase[phraseIndex],error=phraseIndex?Math.round(now-phraseTime-620):0;
- if(target!==value){timing.textContent=notes[target]+' 건반을 눌러 보세요';return}
+ if(target!==value){mistakes++;keys.children[target].dataset.guide='';timing.textContent=notes[target]+' 건반을 눌러 보세요';return}
  delete keys.children[target].dataset.guide;
  phraseTime=now;phraseIndex++;
  const feedback=phraseIndex===1?'시작':Math.abs(error)<90?'정박':Math.abs(error)+'ms '+(error>0?'늦음':'빠름');
- if(phraseIndex===phrase.length){timing.textContent='완주 · '+feedback;endPhrase();return}
- keys.children[phrase[phraseIndex]].dataset.guide='';
- timing.textContent=phraseIndex+' / 7 · '+feedback+' · 다음 '+notes[phrase[phraseIndex]];
+ if(phraseIndex>1&&Math.abs(error)<90)accurate++;
+ if(phraseIndex===phrase.length){
+   timing.textContent=(solo?'혼자 완주':'완주')+' · 정박 '+accurate+'/6 · 틀린 음 '+mistakes;
+   endPhrase();recall.hidden=false;return
+ }
+ if(!solo)keys.children[phrase[phraseIndex]].dataset.guide='';
+ timing.textContent=phraseIndex+' / 7 · '+feedback+ (solo?'':' · 다음 '+notes[phrase[phraseIndex]]);
 }
 follow.onclick=()=>{
  if(phraseActive){endPhrase();timing.textContent='';return}
- stopDemo();phraseActive=true;follow.textContent='연습 종료';
+ stopDemo();solo=false;accurate=mistakes=0;phraseActive=true;follow.textContent='연습 종료';
  keys.children[0].dataset.guide='';timing.textContent='낮은 도부터 · 한 박자 0.62초';
 };
 window.addEventListener('blur',()=>{endPhrase();timing.textContent=''});
 const demoNotes=document.querySelector('#demoNotes');
-demoNotes.after(follow,timing);
+demoNotes.after(follow,recall,timing);
+recall.onclick=()=>{
+ stopDemo();endPhrase();solo=true;accurate=mistakes=0;
+ phraseActive=true;follow.textContent='연습 종료';timing.textContent='혼자 연주 · 같은 일곱 음을 기억해 보세요';
+};
 let beat;
 function stopDemo(){
   clearTimeout(beat);

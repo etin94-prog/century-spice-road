@@ -20,6 +20,7 @@ export function salonArt(node, path, variable = '--salon-art', ready = 'salon-pa
     if (!img.naturalWidth || latest.get(variable)!==request) return;
     node.style.setProperty(variable, 'url("' + img.src + '")');
     node.classList.add(ready);
+    globalThis.tableSurface?.(node,img,path,variable);
   };
   if (img.complete) apply();
   else img.addEventListener('load', apply, { once: true });

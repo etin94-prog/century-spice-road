@@ -886,13 +886,13 @@ for (const id of [37, 41])
             // the puck rides on a cushion of light, brighter the faster it goes
             const pace = calm.matches ? 0 : clamp(Math.hypot(b.vx, b.vy) / 500, 0, 1);
             glow(g, b.x, b.y, b.r * (2.6 + pace), '#6fe6ff', 0.4 + 0.35 * pace);
-            puck(g, b.x, b.y, b.r, b.color, turn);
+            if(!globalThis.tableCast?.(g,'puck',b.x,b.y,b.r,b.color))puck(g, b.x, b.y, b.r, b.color, turn);
             g.strokeStyle = '#8fe9ff';
             g.lineWidth = 1.2;
             g.beginPath();
             g.ellipse(b.x, b.y, b.r * 0.58, b.r * 0.58, 0, 0, Math.PI * 2);
             g.stroke();
-          } else if (!miniature(g, 'football', b.x, b.y, b.r * 2, b.r * 2)) puck(g, b.x, b.y, b.r, b.color, turn);
+          } else if (!globalThis.tableCast?.(g,'soccer',b.x,b.y,b.r,'#ffeeca') && !miniature(g, 'football', b.x, b.y, b.r * 2, b.r * 2)) puck(g, b.x, b.y, b.r, b.color, turn);
         },
       };
     },

@@ -49,7 +49,8 @@ export function miniature(g, name, x, y, width, height) {
   if (!image) return false;
   const scale = Math.min(width / image.width, height / image.height);
   const w = image.width * scale, h = image.height * scale;
-  g.drawImage(finish(name,image), x - w / 2, y - h / 2, w, h);
+  const face=finish(name,image);
+  if(!globalThis.tableMiniature?.(g,name,face,x,y,w,h))g.drawImage(face, x - w / 2, y - h / 2, w, h);
   return true;
 }
 export function material(g, name, opacity, x = 0, y = 0, width = 600, height = 360) {

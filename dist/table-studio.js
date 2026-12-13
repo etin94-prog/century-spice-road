@@ -25,6 +25,23 @@
       back.onclick=()=>{video.currentTime=Math.max(0,video.currentTime-3)};
       const loop=document.createElement('button'),tip=document.createElement('p');
       tip.className='clip-tip';
+      const predict=document.createElement('button');
+      predict.type='button';predict.textContent='다음 수 맞혀 보기';
+      let predictAt=null;
+      predict.onclick=()=>{
+        if(from!==null)loop.click();
+        if(predictAt!==null){predictAt=null;predict.textContent='다음 수 맞혀 보기';return}
+        video.currentTime=0;predictAt=Math.max(.55,video.duration*.37);
+        predict.textContent='자동 멈춤 취소';resume();
+      };
+      predict.disabled=true;
+      video.addEventListener('loadedmetadata',()=>{predict.disabled=!Number.isFinite(video.duration)});
+      video.addEventListener('timeupdate',()=>{
+        if(predictAt===null||video.currentTime<predictAt)return;
+        video.pause();predictAt=null;predict.textContent='다음 수 맞혀 보기';
+        tip.textContent='어떤 행동이 이어질까요? 재생해서 확인하세요.';
+      });
+      video.addEventListener('playing',()=>{tip.textContent=window.tableRelief?.tip||window.lessonTexts?.[key]?.[0]||'다음 수를 살펴보세요.'});
       tip.textContent=window.tableRelief?.tip||window.lessonTexts?.[key]?.[0]||'먼저 움직이는 구성품을 살펴보세요.';
       loop.textContent='이 구간 반복';
       loop.disabled=true;
@@ -34,6 +51,7 @@
       video.onloadedmetadata=()=>{loop.disabled=!Number.isFinite(video.duration)||!video.duration};
       loop.onclick=()=>{
         if(from===null){
+          predictAt=null;predict.textContent='다음 수 맞혀 보기';
           from=Math.max(0,Math.min(video.currentTime-1,video.duration-3));
           to=Math.min(video.duration,from+3);
           video.currentTime=from;
@@ -52,7 +70,7 @@
       video.addEventListener('ended',rewind);
       video.onerror=()=>{tip.textContent='영상을 불러오지 못했어요. 닫고 판 위에서 연습해 보세요.'};
       back.addEventListener('click',()=>{if(from!==null)loop.click()});
-      dialog.append(speed,back,loop,tip);
+      dialog.append(speed,back,loop,predict,tip);
       dialog.setAttribute('aria-label','첫 수 영상');
       dialog.querySelector('button').onclick = () => dialog.close();
       dialog.onclose = () => { from=null;video.pause();video.removeAttribute('src');video.load();dialog.remove(); };
@@ -83,10 +101,15 @@
     const [close, play, tryIt, live] = panel.querySelectorAll('button');
     const title = panel.querySelector('strong'), summary = panel.querySelector('p');
     const draggable = /^(ww-(33|35|36|37|38|41|44|45|48)|second-35)$/.test(key);
-    let drag,guide;
+    let drag,guide,challenge=false,misses=0,reveal=false;
+    const quiz=document.createElement('button');
+    quiz.type='button';quiz.className='film-quiz';quiz.textContent='혼자 풀기';
+    quiz.onclick=()=>{challenge=true;misses=0;reset(true)};
+    tryIt.after(quiz);
     function demonstrate(){
       const step=steps[index],cell=cells[step?.tap];
       if(!cell||!practice||step.result)return;
+      if(challenge){misses++;reveal=true;cue()}
       guide?.cancel();
       const dest=cells[Number(cell.dataset.to)];
       caption.textContent=(Math.floor(step.tap/5)+1)+'행 '+(step.tap%5+1)+'열'+(dest?'에서 점선까지 밀기':'을 눌러 보세요')+' · '+step.caption;
@@ -169,6 +192,7 @@
     }
     let index, timer, practice, paused;
     function seek(position) {
+      challenge=false;reveal=false;
       clearTimeout(timer);
       paused=true;
       practice=false;
@@ -189,33 +213,40 @@
       clearTimeout(timer);
       guide?.cancel();clearDrag();
       const step = steps[index];
+      const hiddenHint=challenge&&practice&&!reveal&&!step?.result;
+      quiz.textContent=challenge?'다시 도전':'혼자 풀기';
       const slide = draggable && step && !step.result && step.change.split(' ').find(item=>item.startsWith(step.tap+'>'));
       const destination = slide ? Number(slide.split('>')[1]) : -1;
-      title.textContent = step ? (step.result?'결과':practice?'따라 하기':'동작 시범')+'  '+(index+1)+' / '+steps.length : '시범 끝 · 실전 준비';
+      title.textContent = step ? (step.result?'결과':challenge?'혼자 풀기':practice?'따라 하기':'동작 시범')+'  '+(index+1)+' / '+steps.length : '시범 끝 · 실전 준비';
       summary.textContent = step ? goal : act;
       cells.forEach((cell,i) => {
         const ink = cell.firstChild?.dataset.ink;
         cell.disabled = !practice || !step || !!step.result;
-        cell.classList.toggle('cue',step?.tap===i && !step.result);
-        cell.classList.toggle('slide',destination>=0 && step.tap===i);
-        cell.classList.toggle('landing',i===destination);
+        cell.classList.toggle('cue',!hiddenHint&&step?.tap===i && !step.result);
+        cell.classList.toggle('slide',!hiddenHint&&destination>=0 && step.tap===i);
+        cell.classList.toggle('landing',!hiddenHint&&i===destination);
         cell.dataset.to = destination;
-        cell.setAttribute('aria-label', (Math.floor(i/5)+1)+'행 '+(i%5+1)+'열 '+(colors[ink]||ink||'빈칸')+(step?.tap===i?' · 여기':''));
+        cell.setAttribute('aria-label', (Math.floor(i/5)+1)+'행 '+(i%5+1)+'열 '+(colors[ink]||ink||'빈칸')+(!hiddenHint&&step?.tap===i?' · 여기':''));
       });
       caption.textContent = step ? step.caption + (practice && slide?' · 점선 쪽으로 밀기':'') :
         (practice?'잘했어요! 이제 실제 판에서 해 보세요.':'따라 하기를 누르면 직접 짚어 볼 수 있어요.');
       play.textContent = !step || practice ? '다시 보기' : paused ? '계속 보기' : '일시정지';
-      tryIt.textContent = practice ? '처음부터' : '따라 하기';
+      if(challenge&&practice){
+        if(!step)caption.textContent=misses?'도움 '+misses+'회 · 다시 도전해 보세요.':'도움 없이 마쳤어요. 실전에서 한 수 두어 보세요.';
+        else if(hiddenHint)caption.textContent=act;
+      }
+      tryIt.textContent = practice&&!challenge ? '처음부터' : '따라 하기';
       if (step && (!practice || step.result) && !paused)
         timer = setTimeout(advance,step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700)));
     }
     function advance() {
+      reveal=false;
       window.tableStepSound?.(true,steps[index].change.includes('>'),!practice);
       update(steps[index++].change);
       cue();
     }
     function reset(manual) {
-      practice = manual;
+      practice = manual;reveal=false;if(!manual)challenge=false;
       paused = false;
       index = 0;
       cells.forEach(c => c.replaceChildren());
@@ -227,7 +258,7 @@
       paused = !paused;
       cue();
     };
-    tryIt.onclick = () => reset(true);
+    tryIt.onclick = () => {challenge=false;reset(true)};
     close.onclick = () => panel.close();
     live.onclick = () => { panel.close(); begin(); };
     const suspend=()=>{if(document.hidden&&!practice){paused=true;cue()}};

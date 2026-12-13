@@ -204,6 +204,7 @@ sail 2 6`.split('\n');
  if(kind==='domino')motif=path('M16 4V28')+'<g transform="translate(1 8) scale(.5)" fill="currentColor">'+pips(n)+'</g><g transform="translate(15 8) scale(.5)" fill="currentColor">'+pips(3)+'</g>';
  if(kind==='bead'||kind==='disc'||kind==='chip'||kind==='target')motif=circle(16,16,10)+repeat(n,()=>path('M16 4V7'))+(kind==='target'?circle(16,16,6):'')+circle(16,16,2);
  if(['flower','clover','wheel'].includes(kind))motif=repeat(n,()=>kind==='wheel'?path('M16 4V13'):path('M16 15Q9 7 16 5Q23 7 16 15Z'))+circle(16,16,2.4)+(kind==='wheel'?circle(16,16,9):'');
+ window.tableInlayArt=Object.freeze({motif,paint,ink:+tint===8?'#502d1c':'#ffe7a6'});
  const inset=form==='card'?.84:1;
  function model(view){
    const pitch=Math.sin(view*Math.PI/180),lift=1+Math.cos(view*Math.PI/180)*depth*.72;

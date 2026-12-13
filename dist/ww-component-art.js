@@ -23,6 +23,7 @@
         const id = path.split('/').at(-1);
         root.style.setProperty('--ww-component-' + id, 'url("' + img.src + '")');
         root.classList.add('ww-component-' + id);
+        window.tableWorldFace?.(id,img);
       };
       if (img.complete) ready();
       else img.addEventListener('load', ready, { once: true });
@@ -34,7 +35,9 @@
     images.get(name).addEventListener('load', callback, { once: true, signal });
   }
 
-  window.WWComponentArt = { image, onReady };
+  window.WWComponentArt = { image, onReady, refreshFaces(){
+    for(const [name,img] of images)if(img.naturalWidth)window.tableWorldFace?.(name.split('/').at(-1),img);
+  } };
   const table = root.dataset.table;
   const money = table === 'blackjack' || table === 'card-table';
   const cardGames = [21,24,25,26,27,28,29,30,50,51];

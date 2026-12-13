@@ -8,7 +8,13 @@
  const targets='button:not(:disabled),[role=button],.hand-card,.playing,.legal,.movable,canvas';
  const paper=form==='card'||form==='ink', round=form==='orb'||form==='disc';
  const bus=typeof cardAudio==='undefined'?null:cardAudio;
- const contact='contact-'+p.id, drag='travel-'+p.id;
+ const contact='contact-'+p.id, drag='travel-'+p.id, lift='pickup-'+p.id;
+ const hard=['m','c','g','s'].includes(p.finish);
+ const pickupGain=paper?.21:hard?.28:.26;
+ // Same material response in the follow animation, friction and settling sound.
+ const inertia=Math.max(.58,Math.min(1.55,(paper?.55:hard?1.18:round?.9:1)*(.7+depth*.05)));
+ const glide=Math.round(46*inertia);
+ const rebound=Math.round((108+depth*8)*Math.sqrt(inertia));
  if(bus){
    const decay=p.tail/1000;
    const body=[
@@ -22,6 +28,20 @@
    if(p.finish==='p')body.push({src:'noise',cut:3600,cutTo:900,at:.018,dur:.054,gain:.094,a:.006});
    if(p.finish==='g'||p.finish==='m')body.push({f:hz*1.43,at:.007,dur:decay*1.12,gain:.028});
    if(p.finish==='w'||p.finish==='h')body.push({f:hz*.49,to:hz*.4,dur:.052,gain:.074});
+   // Separate short pickup, rolling contact and longer board resonance.
+   if(round)body.push({f:hz*.57,to:hz*.52,dur:.042,gain:.047,at:.045,rep:2,fall:.48,gap:.04});
+   if(paper)body.push({src:'noise',cut:3900,cutTo:850,at:.032,dur:.059,gain:.071});
+   if(hard)body.push({f:hz*1.8,to:hz*1.77,dur:.112,a:.002,gain:.025});
+   bus.define(lift,[{src:'noise',cut:paper?3600:hard?2200:1350,cutTo:paper?7100:850,dur:paper?.067:.024,a:.003,gain:.15},
+     {f:hz*.85,to:hz*(paper?1.25:1),dur:.042,gain:paper?.02:.054}]);
+   // The striking object and the board resonate at different pitches.
+   const boardPitch=hz/(1.5+p.partial*.45);
+   const resonance=Math.min(.15,decay*.8+.02);
+   body.push({f:boardPitch,to:boardPitch*.93,at:.009,dur:resonance,gain:paper?.018:round?.036:.043});
+   if(p.id===1||p.id===45||[66,67,68].includes(p.id))
+     body.push({f:hz*1.21,to:hz*.83,at:.055,dur:.034,gain:.032,rep:2,fall:.62,gap:.032});
+   if(p.id===13||p.id===110||p.id===118)
+     body.push({src:'noise',cut:hz*2.1,cutTo:490,dur:.02,gain:.075,at:.06,rep:3,gap:.043,fall:.52});
    bus.define(contact,body);
    bus.define(drag,[{src:'noise',cut:paper?4800:hz*1.9,cutTo:paper?2400:hz*.7,dur:.068,gain:.15,a:.012,q:.76},
     {f:hz*.72,to:hz*.64,dur:.051,gain:.019}]);
@@ -37,17 +57,17 @@
      {translate:'0px '+hop+'px',rotate:'0deg',offset:.5},
      {translate:'0px '+(-hop*.4)+'px',rotate:'0deg',offset:.74},
      {translate:'0px 0px',rotate:'0deg'}],
-     {composite:'add',duration:valid?115+depth*9:125,easing:'ease-out'});
+     {composite:'add',duration:valid?rebound:Math.round(96+32*inertia),easing:'ease-out'});
  }
  function drift(s,e){
    if(calm.matches||!s.art||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
    const x=Math.min(1,Math.max(-1,(e.clientX-s.startX)/30));
    const y=Math.min(1,Math.max(-1,(e.clientY-s.startY)/30));
-   s.dx=x*(paper?6:3);s.dy=y*3;s.tilt=x*p.flex*.55;
+   s.dx=x*(paper?5:3)/inertia;s.dy=y*3/inertia;s.tilt=x*p.flex*.52/inertia;
    const frame={translate:s.dx+'px '+s.dy+'px',rotate:s.tilt+'deg'};
    s.follow?.cancel();
    s.follow=s.art.animate([s.previous||{translate:'0px 0px',rotate:'0deg'},frame],
-     {duration:52,composite:'add',fill:'forwards',easing:'ease-out'});
+     {duration:glide,composite:'add',fill:'forwards',easing:'ease-out'});
    s.previous=frame;
  }
  const pan=x=>Math.max(-.65,Math.min(.65,(x/innerWidth-.5)*1.3));
@@ -58,12 +78,23 @@
    current=null;
    s.el.removeAttribute('data-grip');
    s.bead?.remove();
+   if(s.trace){
+     const el=s.trace;
+     if(e.type==='pointerup'&&!calm.matches){
+       const rect=s.el.getBoundingClientRect();
+       const back=!s.el.contains(document.elementFromPoint(e.clientX,e.clientY));
+       const stop=back&&s.el.isConnected?[rect.x+rect.width/2,rect.y+rect.height/2]:[e.clientX,e.clientY];
+       const bounce=el.animate([{opacity:.95},{left:(stop[0]-22)+'px',top:(stop[1]-22)+'px',scale:'.72',rotate:'0deg',opacity:0}],{duration:back?160:115,easing:'ease-in'});
+       bounce.onfinish=bounce.oncancel=()=>el.remove();
+       setTimeout(()=>el.remove(),210)
+     }else el.remove()
+   }
    s.follow?.cancel();
    if(s.follow)settle(s,e.type==='pointerup'&&s.el.contains(document.elementFromPoint(e.clientX,e.clientY)));
    if(e.type!=='pointerup'||!s.el.isConnected||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
    const speed=performance.now()-s.last<95?s.velocity:0;
    if(e.pointerType==='touch'&&e.isTrusted&&s.distance>12)bus?.buzz?.(depth>=7?'heavy':'commit');
-   bus?.cue(contact,{gain:.40+.28*speed,pan:pan(e.clientX),rate:.98+.12*speed,delay:calm.matches?0:(135+depth*10)*.0004});
+   bus?.cue(contact,{gain:.40+.28*speed,pan:pan(e.clientX),rate:(.98+.12*speed)/Math.pow(inertia,.12),delay:calm.matches?0:(135+depth*10)*.0004});
    if(calm.matches)return;
    const pos=s.el.getBoundingClientRect();
    // Detached translucent edge catches the contact even if the engine replaces the tile.
@@ -88,6 +119,8 @@
    el.dataset.grip='';
    const s=current={pointer:e.pointerId,el,x:e.clientX,y:e.clientY,distance:0,last:performance.now(),velocity:0};
    s.startX=e.clientX;s.startY=e.clientY;
+   s.piece=el.matches('.cell,.piece,.move,.playing,.hand-card,.heap-choice,.movable,.glass-hit,.animal-tile,.sim-vertex,.rider,.roll,.vegas-die,.casino,.mah-tile,.garden-token,.last-face,.ivory-piece,.gem,[data-roll]')&&!el.matches('.opt-key,.primary:not(.roll),.empty:not(.legal),.card-back,.back,[draggable=true]');
+   if(s.piece&&e.isTrusted)bus?.cue(lift,{gain:pickupGain,rate:1.05,pan:pan(e.clientX)});
    if(!el.matches('[draggable=true],canvas'))s.art=el.querySelector('.stone,.card-rank,.piece-art,.sculpt,.garden-token,.worker,.pawnModel,.cut-gem,.salon-accessory,.koma-face,.heap-token,.model');
    if(el.matches('canvas')&&!calm.matches){
      const bead=document.createElement('i');bead.className='contact-point';bead.ariaHidden='true';
@@ -102,9 +135,27 @@
    s.velocity=Math.min(1,d/Math.max(8,now-s.last));
    drift(s,e);
    s.last=now;s.x=e.clientX;s.y=e.clientY;s.distance+=d;
+   if(s.piece&&!calm.matches&&s.distance>=9&&s.el.isConnected&&!s.el.hasPointerCapture(e.pointerId)&&!document.querySelector('.finger-preview')){
+     if(!s.trace){
+       s.trace=document.createElement('i');s.trace.className='sculpt-trace';s.trace.ariaHidden='true';
+       // Keep the actual face and colour when available, never reveal hidden data.
+       const face=s.art?.isConnected?s.art:s.el;
+       const css=getComputedStyle(face);
+       if(css.backgroundImage.startsWith('url("data:image/png')&&!face.closest('.back,.card-back,[aria-hidden="true"]')){
+         s.trace.style.backgroundImage=css.backgroundImage;
+         const rect=face.getBoundingClientRect();
+         if(rect.width&&rect.height)s.trace.style.backgroundSize=rect.width>rect.height?'100% auto':'auto 100%';
+       }
+       (document.fullscreenElement||document.body).append(s.trace)
+     }
+     s.trace.style.left=Math.max(0,Math.min(innerWidth-44,s.x-22))+'px';
+     s.trace.style.top=(s.y<62?s.y+18:s.y-59)+'px';
+     const turn=round?(s.x-s.startX)*1.15:Math.max(-14,Math.min(14,(s.x-s.startX)*.18/inertia));
+     s.trace.style.rotate=turn+'deg'
+   }
    if(s.bead){s.bead.style.left=e.clientX+'px';s.bead.style.top=e.clientY+'px'}
-   if(performance.now()-travelAt>105&&s.distance>12&&(s.bead||s.follow||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
-     bus?.cue(drag,{gain:Math.min(.45,.14+d/80),rate:.9+Math.min(.28,d/150),pan:pan(e.clientX)});
+   if(performance.now()-travelAt>105&&s.distance>12&&(s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
+     bus?.cue(drag,{gain:Math.min(.45,.14+d/80),rate:(.9+Math.min(.28,d/150))/Math.pow(inertia,.23),pan:pan(e.clientX)});
      travelAt=performance.now()
    }
  },{passive:true});

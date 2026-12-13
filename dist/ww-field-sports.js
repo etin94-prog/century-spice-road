@@ -384,7 +384,7 @@ export function tennis(a) {
       }
       const age = a.time - bounceAt;
       if (age < .25) oval(g, bounce.x, bounce.y, 7+age*24, 2, '#fce0a9aa');
-      const paintBall = () => disc(g, ball(pos.x, pos.y, (4.3+2*pos.scale) * cam.size, '#eaf644'));
+      const paintBall = () => globalThis.tableCast?.(g,'tennis',pos.x,pos.y,(4.3+2*pos.scale)*cam.size,'#eaf644') || disc(g, ball(pos.x, pos.y, (4.3+2*pos.scale) * cam.size, '#eaf644'));
       if (pos && depth > .5) paintBall();
       net(g);
       player(g, 0);
@@ -392,7 +392,7 @@ export function tennis(a) {
       if (!flight && !a.over()) {
         const server = servingPlayer();
         const at = court(players[server]+.14,server ? 1 : nearDepth,12);
-        disc(g,ball(at.x,at.y,5*at.scale*cam.size,'#eaf644'));
+        if(!globalThis.tableCast?.(g,'tennis',at.x,at.y,5*at.scale*cam.size,'#eaf644'))disc(g,ball(at.x,at.y,5*at.scale*cam.size,'#eaf644'));
         if (active) a.tag(g,wait>0 ? lastPoint : '서브',300,court(0,1.12).y,18);
       }
     },
@@ -485,5 +485,5 @@ export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend
     size = 4+2.9*pitch;
   } else return;
   oval(g,x+2,y+1,size+1,2.5,'#192f2f77');
-  if (!miniature(g,'baseball',x,y-height,size*2.4,size*2.4)) disc(g,ball(x,y-height,size,'#f9eac9'));
+  if (!globalThis.tableCast?.(g,'baseball',x,y-height,size,'#f9eac9') && !miniature(g,'baseball',x,y-height,size*2.4,size*2.4)) disc(g,ball(x,y-height,size,'#f9eac9'));
 }
