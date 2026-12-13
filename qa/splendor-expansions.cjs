@@ -26,27 +26,43 @@ try{
   const game=newGame(['Medium','Medium','Medium'],()=>((boardSeed=next(boardSeed))/4294967296),'forts');
   const replay=structuredClone(game);
   assert.equal(guildTurn(game,passAction,true),null);
-  let passed=false;
   for(let turn=0;turn<600&&!game.over;turn++){
     const move=chooseMove(game,['Medium','Hard','Hell','Easy'][game.turn]);
     assert(move,'four-seat fort replay must keep moving');
-    if(!move.take?.length&&move.kind==='take'){
-      passed=true;
-      assert(canGuildPass(game));
-      const probe=structuredClone(game);
-      probe.players[probe.turn].held.pop();
-      assert.equal(guildTurn(probe,passAction,true),null,'reserving a card is still possible');
-      probe.players[probe.turn].bonus.fill(10);
-      assert.equal(guildTurn(probe,passAction,true),null,'buying a card is still possible');
-      assert.equal(guildTurn(game,move,true).board.log[0].msg,'가능한 행동 없음 · 턴 넘김');
-    }
     assert(apply(game,move));
     assert(apply(replay,move));
     assert.deepEqual(replay,game);
   }
-  assert(passed,'the original stalled position must exercise the forced pass');
   assert(game.over);
 }finally{Math.random=decisionRandom;}
+
+// Freeze the actual seed 37 / board 415 deadlock from before 66c8487.
+// Strategy changes must not decide whether the pass assertions execute.
+{
+  const game=structuredClone(require('./splendor-fort-pass.json'));
+  const replay=structuredClone(game);
+  const move=chooseMove(game,['Medium','Hard','Hell','Easy'][game.turn]);
+  assert.deepEqual(move,{...passAction,choices:[]});
+  assert(canGuildPass(game));
+  const probe=structuredClone(game);
+  probe.players[probe.turn].held.pop();
+  assert.equal(guildTurn(probe,passAction,true),null,'reserving a card is still possible');
+  probe.players[probe.turn].bonus.fill(10);
+  assert.equal(guildTurn(probe,passAction,true),null,'buying a card is still possible');
+  assert.equal(guildTurn(game,move,true).board.log[0].msg,'가능한 행동 없음 · 턴 넘김');
+  const seat=game.turn;
+  assert(apply(game,move));
+  assert(apply(replay,move));
+  assert.deepEqual(replay,game);
+  assert.equal(game.turn,(seat+1)%game.players.length);
+  for(let turn=0;turn<600&&!game.over;turn++){
+    const action=chooseMove(game,['Medium','Hard','Hell','Easy'][game.turn]);
+    assert(apply(game,action));
+    assert(apply(replay,action));
+    assert.deepEqual(replay,game);
+  }
+  assert(game.over,'the original stalled game must finish');
+}
 
 // Exercise expansion decisions independently of which cards a random match exposes.
 const city=newGame(['Medium'],()=>.4,'cities'),p=city.players[0];
