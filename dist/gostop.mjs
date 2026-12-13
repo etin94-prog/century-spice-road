@@ -459,7 +459,7 @@ function show() {
         pick: '뒤집은 패와 맞출 바닥패를 고르세요',
         cup: '국진을 어디에 넣을까요?',
         four: '총통입니다',
-        go: '점수가 났습니다. 계속할까요?',
+        go: g.phase === 'go' ? score(p).points + '점 · 스톱은 정산, 고는 계속' : '',
       }[g.phase]
     : name(g.turn) + ' 차례'
   let actions =
