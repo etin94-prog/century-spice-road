@@ -223,3 +223,34 @@ html[data-profile="110"] main #casinos .casino[data-face="4"] .night-mat{backgro
 html[data-profile="110"] main #casinos .casino[data-face="5"] .night-mat{background-image:var(--venue-6)!important;background-size:100% 100%!important}
 html[data-profile="110"] main #table .vegas-bill{box-shadow:0 1px #d0b481,0 2px #eee3c2,1px 3px 3px #12090592;transform-origin:center bottom}
 html[data-profile="110"] main #table .vegas-bill:nth-child(even){rotate:-2deg}
+
+/* Printed tabletop art. Do not replace ranks, action labels or player-specific marks. */
+html[data-stock] main :is(#surface,#board,#table,.keys){background-image:var(--mill-board,var(--live-bed))}
+html[data-stock][data-profile="12"] main #surface:has(.star){background-image:var(--mill-board,var(--live-bed))!important}
+html[data-stock] main #surface .dots .dot{--live-rivet:url(art/table-mill/brass.webp)}
+html[data-stock] main #surface .goban,html[data-stock] main #surface .reversi,html[data-stock] main #surface .mill{
+ --cast-dark:url(art/table-mill/onyx.webp);--cast-light:url(art/table-mill/pearl.webp)
+}
+html[data-stock] main #surface .stone:not(.square){
+ --cast-teal:url(art/table-mill/teal.webp);--cast-red:url(art/table-mill/coral.webp)
+}
+html[data-stock] main #surface .checker:not(.chess){--cast-dark:url(art/table-mill/onyx.webp);--cast-light:url(art/table-mill/pearl.webp)}
+html[data-stock] main #surface .star{--cast-blue:url(art/table-mill/blue.webp);--cast-red:url(art/table-mill/red.webp)}
+html[data-stock]:is([data-profile="5"],[data-profile="45"]) #surface{
+ --live-gem0:url(art/table-mill/white.webp);--live-gem1:url(art/table-mill/red.webp);
+ --live-gem2:url(art/table-mill/amber.webp);--live-gem3:url(art/table-mill/green.webp);
+ --live-gem4:url(art/table-mill/blue.webp);--live-gem5:url(art/table-mill/violet.webp)
+}
+html[data-stock] main #surface [data-lathe=pin]{--machined:url(art/table-mill/pin.webp)}
+html[data-stock] main #surface [data-lathe=cocoa]{--machined:url(art/table-mill/cocoa.webp)}
+html[data-stock] main #surface:is(.g35,.g45,.g50) .ivory-piece:not(.selected,.hint,.invalid){background-image:url(art/table-mill/ivory.webp);background-size:100% 100%}
+html[data-stock] main #surface .hex .occupied.tone2{--animal:url(art/table-mill/hex.webp)}
+html[data-stock][data-kit="salon-lucky"][data-camera] main #board :is(.grid,.garden-tray) .garden-token:not(.garden-hole){
+ background:transparent url(art/table-mill/clover.webp) center/contain no-repeat!important;
+ color:#fff5ce!important;text-shadow:0 1px 2px #130d05,1px 0 1px #231c0d!important
+}
+html[data-stock] #surface .heap-token{--cast-glass:var(--mill-piece,var(--sculpt))}
+html[data-stock]:is([data-profile="25"],[data-profile="26"],[data-profile="27"],[data-profile="28"],[data-profile="48"],[data-profile="49"]) main #surface .card-back:not(.hana-back,.mj-back,.empty-slot){
+ background-image:var(--mill-piece),var(--ww-component-card-back);
+ background-size:42% auto,100% 100%;background-repeat:no-repeat;background-position:center
+}

@@ -660,6 +660,10 @@ function tracks(){
 }
 
 tracks();
+const millBoard=new Image();
+millBoard.onload=()=>root.style.setProperty('--mill-board','url("'+millBoard.src+'")');
+millBoard.src='art/table-mill/board-'+p.id+'.webp';
+root.style.setProperty('--mill-piece','url("art/table-mill/piece-'+p.id+'.webp")');
 seal.onload=seal.onerror=()=>{milling();refresh()};seal.src='data:image/svg+xml,'+encodeURIComponent(svg);
 new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['data-camera']});
 })();
