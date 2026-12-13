@@ -2105,10 +2105,16 @@ function scoreRun(st,played,held){
  const t=structuredClone(st)
  return S.score(t,played.map(c=>({...c})),held.map(c=>({...c})),()=>.99,()=>{},E.sellPrice)
 }
+function stepLabel(x,previous){
+ const owner=x.joker!=null?'조커 '+(x.joker+1)+'번 · ':''
+ const op=x.again?'재발동':x.dm&&x.x&&x.x!==1?'더한 뒤 곱하기':x.dm?'배수 더하기':x.x&&x.x!==1?'배수 곱하기':''
+ const change=previous&&previous.m!==x.m?' · '+fmt(previous.m)+' → '+fmt(x.m):''
+ return (owner||op?'<strong>'+owner+op+'</strong> ':'')+esc(x.label)+(change?'<small>'+change+'</small>':'')
+}
 function scoreRows(r){
  const end=r.steps.at(-1)
  if(!end||r.reason)return '<p class="scoretip">'+esc(r.name||'')+' · '+esc(r.reason||'점수 없음')+' (0점)</p>'
- return '<ol class="scoresteps">'+r.steps.map(x=>'<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+esc(x.label)+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>').join('')+'</ol><p class="scoretotal"><i class="chips">'+fmt(end.c)+'</i> × <i class="mult">'+fmt(end.m)+'</i> = <b>'+fmt(r.total)+'</b>점</p>'
+ return '<ol class="scoresteps">'+r.steps.map((x,i)=>'<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+stepLabel(x,r.steps[i-1])+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>').join('')+'</ol><p class="scoretotal"><i class="chips">'+fmt(end.c)+'</i> × <i class="mult">'+fmt(end.m)+'</i> = <b>'+fmt(r.total)+'</b>점</p>'
 }
 function mineScore(){
  if(!s||home)return '<p>런을 시작하면 내 조커와 고른 카드로 계산 과정을 보여 줍니다.</p>'
@@ -2123,7 +2129,7 @@ function mineScore(){
  if(s.j.length>1&&!s.j.some(a=>a.pinned)){
   const {best}=bestOrder(s,played,held)
   bestPlan=best?{order:best.order,keys:s.j.map(a=>a.k)}:null
-  if(best)html+='<p class="scoretip">조커를 이 순서로 두면 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
+  if(best)html+='<p class="scoretip">현재 '+fmt(r.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
  }
  return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
@@ -2146,10 +2152,10 @@ function bestOrder(st,played,held){
 }
 function stepRows(r){
  let pc=0,pm=0
- return '<ol class="scoresteps explain">'+r.steps.map(x=>{
+ return '<ol class="scoresteps explain">'+r.steps.map((x,i)=>{
   const dc=x.c-pc,dm=x.m-pm,change=[dc?'<em class="chips">칩 '+(dc>0?'+':'')+fmt(dc)+'</em>':'',x.x>1?'<em class="mult">배수 ×'+fmt(x.x)+'</em>':dm?'<em class="mult">배수 '+(dm>0?'+':'')+fmt(dm)+'</em>':''].filter(Boolean).join(' ')
   pc=x.c;pm=x.m
-  return '<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+esc(x.label)+(change&&!/[0-9]/.test(x.label)?'<small>'+change+'</small>':'')+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>'}).join('')+'</ol>'
+  return '<li class="'+(x.joker!=null?'by-joker':x.id!=null?'by-card':'by-hand')+'"><span>'+stepLabel(x,r.steps[i-1])+(change&&!/[0-9]/.test(x.label)?'<small>'+change+'</small>':'')+'</span><b><i class="chips">'+fmt(x.c)+'</i>×<i class="mult">'+fmt(x.m)+'</i></b></li>'}).join('')+'</ol>'
 }
 function explainHand(result,st,played,held,old){
  const goal=E.target(st),end=result.steps.at(-1),scoring=played.filter(c=>result.scoring?.includes(c.id)),idle=played.filter(c=>!result.scoring?.includes(c.id))
@@ -2162,7 +2168,7 @@ function explainHand(result,st,played,held,old){
   const {base,best}=bestOrder(st,played,held)
   html+='<h3>조커 순서</h3><p class="scorenote">지금 순서: '+st.j.map((a,i)=>(i+1)+'. '+esc(label(a))).join(' → ')+'</p>'
   if(st.j.some(a=>a.pinned))html+='<p class="scorenote">고정된 조커가 있어 순서를 바꿀 수 없습니다.</p>'
-  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">이 순서로 두면 같은 카드로 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
+  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">같은 조건에서 '+fmt(base.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
   if(result.steps.some(x=>x.cash||x.again)||best)html+='<small class="hint">확률 효과(1/2 확률 등)는 순서 비교에서 터지지 않은 것으로 계산했습니다.</small>'
  }
@@ -2284,7 +2290,7 @@ function action(command,localOnly=false){
  if(a==='more')return moreInfo(i)
  if(a==='log'){
   const peak=window.rogueReview?.('balatro',s.last)
-  return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(peak?'<p class="scoretip">'+peak+'</p>':'')+(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map(x=>'<div class="level">'+x.label+bar(x.c,x.m)+'</div>').join(''))
+  return show('log',s.last.name+' · '+fmt(s.last.total),s.last.reason||(peak?'<p class="scoretip">'+peak+'</p>':'')+(s.last.shortened?'<p>마지막 180개 효과를 표시합니다.</p>':'')+s.last.steps.map((x,i)=>'<div class="level"><span>'+stepLabel(x,s.last.steps[i-1])+'</span>'+bar(x.c,x.m)+'</div>').join(''))
  }
  if(a==='selected'||a==='order'){
   if(a==='order'){move(s.hand,s.hand.indexOf(i),s.hand.indexOf(i)+Number(n));update();render()}

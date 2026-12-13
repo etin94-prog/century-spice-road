@@ -146,7 +146,7 @@ function action(){
  const p=g.phase
  if(busy)return `<div class="stageStep"></div><h2 class="stageTitle"></h2><div class="stageArt"></div><p class="stageCaption"></p><div class="track"><i></i></div><div class="transport">${btn('backFrame','◀ 이전')}${btn('nextFrame','다음 ▶')}</div><small>Space · 연출 건너뛰기</small>`
  if(p==='swap')return `<h2>정산 전 배치</h2>${g.canOil?'<p>기름통으로 다시 돌릴 열을 고르세요. 남은 횟수 '+(g.oilLeft||1)+'회. 새 심볼의 지급액이 두 배가 됩니다.</p><div class="columns">'+[0,1,2,3,4].map(i=>btn('respin',(i+1)+'열',i)).join('')+'</div>':''}${g.canSwap!==false?'<p>교환할 두 칸을 차례로 누르세요. 같은 칸을 다시 누르면 선택을 취소합니다.</p>':''}${btn('settle','현재 배치로 정산','','mint')}`
- if(p==='spin')return `<div class="ready">${tag('SPIN  /  '+String(g.turn+1).padStart(3,'0'))}<h2>${g.turn?'다음 스핀':'첫 월세 계약'}</h2><p>${g.turn?(!freeRent(g)&&g.left>0&&due(g)>g.cash?'월세까지 스핀당 평균 '+fmt(Math.ceil((due(g)-g.cash)/g.left))+'코인 순수익이 필요합니다.':'심볼을 누르면 효과와 지난 지급액을 볼 수 있습니다.'):'5스핀 안에 25코인을 모으세요. 스핀마다 심볼 하나를 추가하거나 건너뛸 수 있습니다.'}</p></div>${btn('spin','돌리기 <em>−1 '+coin+'</em>','','coral spin')}<div class="hint">Space · 스핀</div>${!freeRent(g)&&g.left===1&&has(g,'pillow')?btn('rest','마지막 스핀 생략 · 희귀 보장'):''}${!freeRent(g)&&g.left===2&&active(g,'pillow')?btn('rest','2스핀 생략 · 전설 보장','ess'):''}`
+ if(p==='spin')return `<div class="ready">${tag('SPIN  /  '+String(g.turn+1).padStart(3,'0'))}<h2>${g.turn?'다음 스핀':'첫 월세 계약'}</h2><p>${g.turn?(!freeRent(g)&&g.left>0&&due(g)>g.cash?(g.left===1?'마지막 스핀 · ':'')+'월세까지 스핀당 평균 '+fmt(Math.ceil((due(g)-g.cash)/g.left))+'코인 순수익이 필요합니다.':'심볼을 누르면 효과와 지난 지급액을 볼 수 있습니다.'):'5스핀 안에 25코인을 모으세요. 스핀마다 심볼 하나를 추가하거나 건너뛸 수 있습니다.'}</p></div>${btn('spin','돌리기 <em>−1 '+coin+'</em>','','coral spin')}<div class="hint">Space · 스핀</div>${!freeRent(g)&&g.left===1&&has(g,'pillow')?btn('rest','마지막 스핀 생략 · 희귀 보장'):''}${!freeRent(g)&&g.left===2&&active(g,'pillow')?btn('rest','2스핀 생략 · 전설 보장','ess'):''}`
  if(p==='rent'){
   const short=due(g)-g.cash
   return `${icon(117)}<h2>월세 납부일</h2><p>${fmt(due(g))}코인을 내세요. ${short>0?(has(g,'insurance')?'임대 보험으로 차액을 냅니다.':fmt(short)+'코인이 모자랍니다. 보관함에서 쓸 수 있는 아이템을 확인하세요.'):'남은 코인은 다음 회차로 이월됩니다.'}</p>${['bank','jar','coffee','deal'].filter(k=>usable(g,k)).map(k=>btn('item',I[k].name+' 사용',k)).join('')}${btn('pay',short>0&&!has(g,'insurance')?'퇴거 확인':'월세 내기','','coral')}`
@@ -158,6 +158,16 @@ function action(){
  ${g.current.bonus?'<small>월세 납부 보상 · 등급 보장</small>':''}
  <div class="choices">${choiceCards(g,icon)}</div>
  <div class="picktools">${p==='symbol'?btn('reroll','다시 뽑기 '+g.reroll+(tokenCost(g,'reroll')>1?' (−2)':''),'','',g.reroll<tokenCost(g,'reroll')):''}${btn('skip','건너뛰기','','',p==='symbol'&&g.must)}</div>`
+}
+function offerPlan(){
+ if(g.phase!=='symbol'||freeRent(g))return ''
+ const gap=due(g)-g.cash
+ const pressure=gap<=0?'현재 월세 확보':!g.left?'납부까지 '+fmt(gap)+'코인 부족':
+  '남은 '+g.left+'스핀 · 비용 포함 스핀당 평균 '+fmt(Math.ceil(gap/g.left)+1)+'코인 지급 필요'
+ return '<p class="guideStatus" data-offer-plan>'+pressure+'</p><p>'+
+  (g.left===1?'마지막 스핀입니다. 성장에 여러 번의 발동이 필요한지 확인하세요. ':'')+
+  (g.prints.includes('vertical')?'바로 위아래는 인접에서 제외됩니다.':'인접 효과는 대각선을 포함합니다.')+
+  ' 보유 조합도 실제 배치에 따라 달라집니다. 생성은 새 심볼 추가, 변신은 기존 심볼 교체입니다. 파괴와 토큰 제거는 구분됩니다.</p>'
 }
 function summaryLine(){
  const f=g.film,e=f.events.find(x=>x.from!==x.i&&x.value)||f.events.find(x=>x.from!==x.i)||f.events[0]
@@ -367,7 +377,7 @@ function show(a,v){
  case 'cell':details(g.board[+v],true);break
  case 'detail':details(g.bag.find(x=>x.id===+v));break
  case 'item':itemInfo(v);break
- case 'inspect':if(g.offers.includes(v))dialog('효과와 조합',guideHTML(g,g.phase,v,icon),true);break
+ case 'inspect':if(g.offers.includes(v))dialog('효과와 조합',offerPlan()+guideHTML(g,g.phase,v,icon),true);break
  case 'essInfo':visit({page:'profile',kind:'ess',k:v,manage:true},true);break
  case 'related':{const [kind,k]=v.split('/');visit({page:'profile',kind,k},true);break}
  case 'backLink':if(trail.length){view=trail.pop();paintLibrary()}break

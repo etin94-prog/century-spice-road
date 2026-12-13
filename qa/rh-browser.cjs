@@ -41,7 +41,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
     const c=r.hand.find(c=>c.n===8)||r.hand.find(c=>r.field.some(t=>(t.n>>2)===(c.n>>2)))||r.hand[0]
     await click('play:'+c.id)
    }else if(r.phase==='choose')await page.locator('.hand .target').first().click()
-   else if(r.phase==='decision'){await shot('decision');await click('stop')}
+   else if(r.phase==='decision'){assert.match(await page.locator('[data-stop-preview]').innerText(),/스톱 확정/);if(r.hand.length)assert.match(await page.locator('[data-go-risk]').innerText(),/몰수/);await shot('decision');await click('stop')}
    else if(r.phase==='report'){assert(r.report.paid);await click('reward')}
    else if(r.phase==='reward')await click('reward:'+r.options[0])
    else if(r.phase==='shop'){await shot('shop');await click('next');break}

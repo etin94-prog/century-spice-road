@@ -431,7 +431,7 @@ function collapse(g,i){
  if(i===undefined||g.holes.includes(i))return
  const p=at(g,i)
  if(p)lose(g,p,true)
- emit(g,'fall',{to:i})
+ emit(g,'fall',{to:i,ally:p&&!p.enemy?p.t:null})
  g.holes.push(i)
  log(g,coord(g,i)+' 붕괴')
 }

@@ -27,6 +27,14 @@ const {pathToFileURL}=require('node:url'),path=require('node:path')
         await click('close',undefined,'dialog')
       }
       await click('open','atm')
+      if((await state()).cash!=='0n'){
+        await p.fill('#amount','1')
+        assert.match(await p.locator('#depositPlan').innerText(),/입금 후 지갑/)
+        for(const bad of ['0','9999999999999999999']){
+          await p.fill('#amount',bad)
+          assert.match(await p.locator('#depositPlan').innerText(),/잔액 안/)
+        }
+      }
       assert.match(await p.locator('dialog[open]').innerText(),/전액 입금 후 부족액|부족분 입금 후 지갑/)
       assert(await p.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth),'ATM width')
       if((await state()).cash!=='0n')await click('deposit',(await state()).cash.slice(0,-1),'dialog')

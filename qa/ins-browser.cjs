@@ -43,7 +43,13 @@ const url=process.env.INS_URL||'http://127.0.0.1:8198/'
   let g=await state(),i=g.b.hand.findIndex(x=>x.cost==='b1')
   if(i<0){await click('item 0');i=(await state()).b.hand.findIndex(x=>x.id==='sq')}
   await click('hand '+i)
-  if((await state()).b.hand[i].cost==='b1'){await click('slot me 0');await click('slot me 0');assert.equal((await state()).b.bones,1)}
+  if((await state()).b.hand[i].cost==='b1'){
+   assert.match(await page.locator('.commands span').first().textContent(),/피 0\/1/)
+   await click('slot me 0')
+   assert.match(await page.locator('.commands span').first().textContent(),/피 1\/1/)
+   assert.equal(await page.locator('.board .marked').count(),1)
+   await click('slot me 0');assert.equal((await state()).b.bones,1)
+  }
   else await click('slot me 1')
   await click('bell');await page.reload();await click('resume')
   await page.waitForSelector('[data-a="draw side"]:enabled')

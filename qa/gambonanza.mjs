@@ -302,7 +302,8 @@ test('simultaneous crumble pays for golden allies and only direct captures count
  const g=fixture([['R',20],['K',24]],[['P',0]])
  R.at(g,20).gold=true
  R.start(g);g.crumbling=true;g.warning=[0,20];g.skip=true
- R.act(g,null)
+ const falls=R.record(g,()=>R.act(g,null)).filter(e=>e.kind==='fall')
+ assert.deepEqual(falls.map(e=>e.ally),[null,'R'])
  assert.equal(g.phase,'reward');assert.equal(g.reward.golden,2);assert.equal(g.reward.captures,0)
 })
 test('legacy paid capsule resumes without charging again',()=>{

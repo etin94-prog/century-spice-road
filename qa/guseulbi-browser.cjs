@@ -101,6 +101,7 @@ async function session(browser,viewport,name,full){
   if(end.phase==='draft'||end.phase==='aim'){
    await tap(first.x,first.y)
    await page.waitForSelector('dialog[open] [data-act="move"]')
+   assert.match(await page.locator('dialog [data-links]').innerText(),/인접 연계/)
    await shot('inspect')
    await page.click('dialog [data-act="close"]')
   }

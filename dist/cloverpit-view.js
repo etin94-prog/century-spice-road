@@ -91,7 +91,7 @@
         ${s.unlock&&!busy?'<div class="unlock">♣ 해금　'+s.unlock+'</div>':''}
         <div class="readout" aria-live="polite">${busy?'회전 중…':s.msg}
         ${!s.total&&!busy?'<small>'+D.story[0]+'</small>':''}
-        ${s.left===1&&!active&&!ready()?'<small class="red">마지막 라운드입니다. 납부까지 '+f(missing())+' 코인이 필요합니다.</small>':''}
+        ${s.left===1&&!active&&!ready()?'<small class="red">마지막 라운드 · '+(s.cash>=missing()?'지갑으로 충당 가능, ATM에서 입금하세요.':'전액 입금해도 '+f(missing()-s.cash)+'코인 부족합니다.')+'</small>':''}
         ${!busy&&s.receipt?'<small>'+s.receipt+'</small>':''}
         ${!busy&&s.hits.length?'<small>'+s.hits.slice(0,3).map(h=>D.symbols[h.id]+' '+h.name+' +'+f(h.amount)).join(' · ')+(s.hits.length>3?' 외 '+(s.hits.length-3)+'개':'')+'</small>':''}</div>
         <div class="rack">${nav('bag','장착 부적 '+s.bag.length+'/'+X.slots(s))}<div>${s.bag.map(k=>btn('open',badge(k)+'<span class="sr">'+D.charms[k][0]+'</span>','bag',false,s.usedNext.includes(k)?'lit':'')).join('')||'<small>상점에서 티켓으로 구매</small>'}</div></div>
@@ -167,6 +167,17 @@
     if(s.opened)return '보관한 물건은 여기 남습니다. 다음에 꺼낼 때 모양이 좀 달라져도 놀라지 마세요.'
     return ['잔액을 확인했습니다. 다음 납부 전에 필요한 게 있나요?','통화가 녹음됩니다. 잡음 사이로 방금 한 말이 한 박자 늦게 돌아온다.','기계가 멈춘 동안만 연결됩니다. 어느 쪽을 고르시겠어요?'][s.day%3]
   }
+  function depositPlan(amount){
+    if(s.spins)return '남은 스핀 '+s.spins+'회를 마친 뒤 입금할 수 있습니다.'
+    if(!s.cash)return '지갑이 비어 있어 입금할 수 없습니다.'
+    if(!/^\d+$/.test(amount)||BigInt(amount)<=0n||BigInt(amount)>s.cash)return '지갑 잔액 안에서 1코인 이상 입력하세요.'
+    const paid=BigInt(amount),wallet=s.cash-paid,gap=missing()-paid
+    const status=gap<=0n?'납부 가능':f(gap)+' 부족'
+    const cost=E.cost(s)
+    return '입금 후 지갑 '+f(wallet)+' · '+status+'<br>'+(s.left?
+      '유료 1회 '+f(cost)+'코인 · '+(wallet<cost?'유료 구매 불가, 무료 회전만 가능':'기본 '+f(wallet/cost>7n?7n:wallet/cost)+'회까지 구매 가능'):
+      '마지막 입금 기회 · 남은 라운드 없음')
+  }
   function content(p){
     switch(p){
       case 'atm':{
@@ -176,6 +187,7 @@
           (n>0n?line(take<n?'전액 입금 후 부족액':'부족분 입금 후 지갑',f(take<n?n-take:s.cash-take)):'')+line('라운드 이자 '+E.rate(s)+'%',f(E.interest(s)*(s.bag.includes('vault')?2n:1n)))+
           '<p>입금한 코인은 인출할 수 없습니다. 초과 예금은 다음 기한에 남습니다. 스핀 구매 비용을 지갑에 남겨 두세요.</p>'+
           '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+
+          '<p id="depositPlan" aria-live="polite">'+(ready()&&!s.spins?'목표액을 확보했습니다. 납부할 수 있습니다.':depositPlan(String(take)))+'</p>'+
           btn('deposit','부족분 입금',take,!!s.spins||!take)+btn('deposit','전액 입금',s.cash,!!s.spins||!s.cash)+
           line('지금 납부 시',money(E.reward(s)*BigInt(1+s.left))+' · ♣ '+4*s.left)+
           (s.call?'<p class="red">납부하면 받지 않은 전화가 사라집니다.</p>':'')+
@@ -218,7 +230,7 @@
         '<h3>통화 기록</h3>'+s.calls.map(t=>'<p>'+t+'</p>').join('')+'<h3>독촉장</h3>'+D.story.slice(0,s.day).map((t,i)=>'<details><summary>기한 '+(i+1)+'</summary><p>'+t+'</p></details>').join('')+'<h3>최근 기록</h3>'+s.log.map(t=>'<small>'+t+'</small>').join('')]
       case 'guide':{
         const st=E.stats(s),sum=st.weights.reduce((a,b)=>a+b)
-        return ['배당표와 생존 규칙','<rogue-lesson data-game="cloverpit"></rogue-lesson><p>세 라운드 안에 ATM에 목표액을 입금하고 납부하세요. 짧게 돌리면 티켓을 더 받습니다. 잔액이 부족하면 횟수가 줄고, 한 번도 살 수 없으면 무료로 한 번 돌립니다.</p><p>기본 상금은 무늬 가치 × 칸 수 × 패턴 배당입니다. 큰 모양에 포함된 작은 패턴은 제외하며 잭팟은 별도로 더합니다. 행운은 같은 무늬로 맞출 칸 수입니다.</p>'+
+        return ['배당표와 생존 규칙','<rogue-lesson data-game="cloverpit"></rogue-lesson><p>슬롯에서 코인과 티켓을 얻고 ATM에서 입금·납부하세요. 전화에 불이 들어오면 납부 전에 확인하세요. 부적 상점에서는 티켓을 씁니다.</p><p>세 라운드 안에 ATM에 목표액을 입금하고 납부하세요. 짧게 돌리면 티켓을 더 받습니다. 잔액이 부족하면 횟수가 줄고, 한 번도 살 수 없으면 무료로 한 번 돌립니다.</p><p>기본 상금은 무늬 가치 × 칸 수 × 패턴 배당입니다. 큰 모양에 포함된 작은 패턴은 제외하며 잭팟은 별도로 더합니다. 행운은 같은 무늬로 맞출 칸 수입니다.</p>'+
           D.symbols.map((t,i)=>line(icons[i]+t+' · '+(100*st.weights[i]/sum).toFixed(1)+'%','가치 '+f(st.values[i]))).join('')+
           [...new Map(D.patterns.map(v=>[v.name,v])).values()].map(v=>line('<span class="mini">'+s.grid.map((_,i)=>'<i class="'+(v.cells.includes(i)?'on':'')+'"></i>').join('')+'</span>'+v.name,'×'+v.m)).join('')+
           '<p>3기한부터 666은 라운드 상금을 지웁니다. 7기한부터는 지갑도 비웁니다. 999는 라운드 상금을 두 배로 만듭니다. 특수 숫자 세 개가 나오면 다른 패턴은 무효입니다.</p><p>스페이스로 레버를 당기고 Esc로 창을 닫습니다. 기록에서 최근 배당과 이야기를 읽을 수 있습니다.</p>']
@@ -331,6 +343,7 @@
   dialog.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement))return
     e.target.setCustomValidity('')
+    if(e.target.id==='amount')dialog.querySelector('#depositPlan').innerHTML=depositPlan(e.target.value.trim())
     if(e.target.id==='search')for(const el of dialog.querySelectorAll('.entry'))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())
   })
   document.addEventListener('keydown',e=>{

@@ -167,12 +167,21 @@ function lane(t){
  const b=g.b,c=b.hand[selected],ready=c&&!B.reason(b,c,sacs)
  if(t==='foe'&&B.giant(b.foe[0]))return '<div class="lane foe giant">'+face(b.foe[0],'slot foe 0','',B.power(b,'foe',0))+'</div>'
  return '<div class="lane '+t+'">'+b[t].map((x,i)=>{
-  const a='slot '+t+' '+i,mark=sacs.includes(i),target=t==='me'&&ready&&!B.reason(b,c,sacs,i),hit=b.stage==='attack'&&t===b.sideTurn&&b.lane===i
+  const a='slot '+t+' '+i,mark=t==='me'&&sacs.includes(i),target=t==='me'&&ready&&!B.reason(b,c,sacs,i),hit=b.stage==='attack'&&t===b.sideTurn&&b.lane===i
   const aimed=B.pending(b)==='aim'&&t==='foe'
   const danger=b.targets?.some(([r,j])=>r===t&&j===i)
   const cls=(danger?'danger ':'')+(aimed?'target ':'')+(mark?'marked ':'')+(target?'target ':'')+(hit?'hit ':'')+(t==='me'&&B.bossAction(g)==='hook'&&i===B.hookLane(b)?'hooked ':'')
   return x?face(x,a,cls,t==='q'?x.p:B.power(b,t,i)):btn(a,(danger?'◎ 10':target?'놓기':t==='q'?'↓':i+1),'slot '+cls,!target&&!aimed)
  }).join('')+'</div>'
+}
+function sacrificeHint(b,c){
+ const need=Number(c.cost.slice(1))
+ const paid=sacs.reduce((n,i)=>n+B.blood(b.me[i]),0)
+ const options=b.me.flatMap((x,i)=>x&&!sacs.includes(i)&&B.blood(x)?[(i+1)+'열 +'+B.blood(x)]:[])
+ const prefix='피 '+paid+'/'+need+' · '
+ if(paid<need)return prefix+(options.length?'희생 선택 '+options.join(', '):'희생할 아군이 부족합니다. 취소 후 다른 카드를 고르세요.')
+ const open=b.me.some((_,i)=>!B.reason(b,c,sacs,i))
+ return prefix+(open?'놓을 칸을 누르면 소환됩니다.':'빈칸이 필요합니다. 희생 대상을 바꾸세요.')
 }
 function prompt(){
  const b=g.b,c=b.hand[selected]
@@ -189,11 +198,16 @@ function prompt(){
  if(b.stage==='draw')return '뽑을 덱을 고르세요. 남은 횟수 '+(b.draws||1)
  if(tool==='hammer')return '제거할 아군을 고르세요.'
  if(tool>=0)return '도구를 쓸 상대 카드를 고르세요.'
+ if(c&&costKind(c.cost)==='b'&&Number(c.cost.slice(1))>0)return esc(c.name)+' · '+sacrificeHint(b,c)+' '+esc(desc(c))
  if(c)return esc(c.name)+' · '+(B.reason(b,c,sacs)||'빛나는 칸에 놓으세요.')+' '+esc(desc(c))
  const action=B.bossAction(g)
  if(action==='gold')return '광부 가면 · 아군을 금으로 바꿉니다.'
  if(action==='trade')return '상인 가면 · 가죽 한 장으로 카드를 교환합니다.'
  if(action==='hook')return g.zone===3?'낚시꾼 가면 · 상대 공격 전에 표시된 생물을 낚아챕니다.':'상대 공격이 끝나면 표시된 생물을 낚아챕니다.'
+ if(!b.life&&!(b.deleting&&b.turn>=3)&&g.act===1){
+  const open=b.me.findIndex((x,i)=>x&&B.power(b,'me',i)>0&&!b.foe[i]&&!B.giant(b.foe[0])&&!['split','sniper','tri'].some(s=>B.has(x,s)))
+  if(open>=0)return (open+1)+'열 정면이 비었습니다. 직접 피해 1당 저울 +1 · 인장에 따라 대상이 바뀔 수 있습니다.'
+ }
  return '손패를 골라 배치하세요. 종을 울리면 왼쪽부터 공격합니다.'
 }
 function battle(){
@@ -295,7 +309,7 @@ function screen(){
  case 'event':return event()
  case 'death':return g.parts.length<3?head('죽음 카드', ['비용','공격과 체력','인장'][g.parts.length]+'을 물려줄 카드', '당신이 남긴 카드는 다음 여정에 다시 나타날 수 있습니다.')+spread(g.options,'part'):
  head('죽음 카드','이름을 남기세요.')+'<input id="name" maxlength="12" placeholder="여행자" aria-label="죽음 카드 이름">'+primary('part','초상 남기기')
- case 'lost':return head('불이 꺼졌다','다음 여행자에게')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')
+ case 'lost':return head('불이 꺼졌다','다음 여행자에게','새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')
  case 'eye':return head('유물','어떤 눈을 고르겠습니까?')+row(btn('eye plain','평범한 눈')+btn('eye magic','빛나는 눈'))
  case 'camera':return head('달이 졌다','탁자 위의 카메라',g.meta.film?'필름이 들어 있다.':'필름이 없다. 오두막의 시계에 비밀이 남아 있다.')+primary('photo',g.meta.film?'레쉬 촬영':'다음 여정에 흔적 남기기')
  case 'starter':return head('ACT II','첫 덱을 고르세요.','야수는 피, 망자는 뼈, 기계는 전력, 마법은 목스를 사용합니다. 이제 보조 덱이 없습니다.')+row(groups.map(([n],i)=>btn('starter '+i,n+' 덱')).join(''))
@@ -377,7 +391,8 @@ function popup(){
  case 'display':html=head('SCREEN','화면','휴대폰은 가로로 돌리면 저울·판·명령이 한 화면에 들어갑니다. 전체 화면과 방향 고정은 페이지를 열 때마다 첫 터치에서 다시 적용됩니다.')+
   row(btn('fullscreen','전체 화면　'+(fullscreenOn()?'켜짐':fullscreenSupported()?'꺼짐':'미지원'),fullscreenOn()?'active':'')+btn('landscape','가로 모드 고정　'+(landscape?'켜짐':'꺼짐'),landscape?'active':''))+
   (fullscreenSupported()?'':'<p>이 브라우저는 전체 화면을 지원하지 않습니다. 공유 메뉴에서 홈 화면에 추가하면 주소창 없이 열 수 있습니다.</p>');break
- case 'log':html=head('최근 60건','전투 기록')+'<p>'+(window.rogueReview?.('inscryption',g.b)||'')+'</p>'+g.b.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join('');break
+ case 'log':html=head('최근 60건','전투 기록')+
+   (g.b.life||g.b.deleting&&g.b.turn>=3?'':'<p>정면에 생물이 있으면 보통 그 생물을 공격합니다. 직접 피해는 내 공격이면 저울 +1씩, 상대 공격이면 −1씩 움직입니다. 비행은 높은 도약이 없는 생물을 넘고, 빈 열도 굴 파기 생물이 막을 수 있습니다.</p>')+'<p>'+(window.rogueReview?.('inscryption',g.b)||'')+'</p>'+g.b.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join('');break
  case 'cabin':html=room();break
  case 'recycle':html=head('봇 제작','분해할 봇 선택','선택한 봇은 제작 확정 시 새 봇으로 교체됩니다. 전력 비용을 높이면 설계 점수가 늘어납니다.')+spread(g.deck,'design');break
  case 'design':{

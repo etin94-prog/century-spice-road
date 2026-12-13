@@ -299,6 +299,10 @@ function traitHelp(p){
 }
 function hint(){
  const p=current()
+ if(p&&!p.enemy&&p.pos===null&&g.phase==='battle'){
+  const landing=R.targets(g,p),safe=landing.filter(i=>!g.warning.includes(i))
+  return names[p.t]+' 투입 · '+(landing.length?'붕괴 예고 없는 칸 '+safe.length+'개 / 가능 '+landing.length+'개 · ! 칸은 붕괴 예정':'투입 불가 · 보스 제한, 정원과 빈칸을 확인하세요.')
+ }
  if(p&&!concealed(p))return (g.phase==='battle'&&g.warning.includes(p.pos)?'붕괴 예정 칸 · ':'')+names[p.t]+' · '+flags(p)+' '+movesText[p.t]+traitHelp(p)+(p.pos!==null&&g.tiles[p.pos]?' '+tiles[g.tiles[p.pos]][0]+' 칸':'')
  if(info)return info
  if(g.tutorial&&g.phase==='shop'&&g.game===2&&!g.traded)return '천둥 갬빗을 구매해 보세요. 다음 대국에서 폰으로 잡으면 한 번 더 움직일 수 있습니다.'
@@ -309,7 +313,7 @@ function hint(){
  if(g.tutorial&&g.game===1&&g.turn===0)return '가운데 흰 폰을 누르고 표시된 앞 칸으로 이동하세요. 폰은 앞 대각선으로 잡습니다.'
  if(g.phase==='battle'&&g.warning.length){
   const risk=R.army(g).filter(u=>g.warning.includes(u.pos))
-  if(risk.length)return '붕괴 예정 칸의 아군 '+risk.length+'개 · '+risk.map(u=>R.coord(g,u.pos)).join(', ')
+  return '! 다음 붕괴 '+g.warning.map(i=>R.coord(g,i)).join(', ')+' · '+(risk.length?'아군 '+risk.map(u=>R.coord(g,u.pos)).join(', ')+' 이동 권장':'현재 아군 없음')
  }
  return g.log.slice(0,2).join('  /  ')
 }
@@ -610,7 +614,7 @@ document.addEventListener('click',e=>{
  if(a==='enhanced'){enhanced=!enhanced;setupMenu();return}
  if(a==='level'){level=n;setupMenu();return}
  if(a==='card'){
-  modal(title(gambits[v].name)+cardText(v,true)+'<p>'+gambits[v].en+'</p>'+btn('sellCard:'+v,'판매 '+amount(R.cardValue(g,v)),'',!!g.pending||!['setup','battle','shop'].includes(g.phase))+close());return
+  modal(title(gambits[v].name)+'<p>발동 조건과 효과</p>'+cardText(v,true)+(g.log.some(x=>x.startsWith('갬빗 · ')&&x.slice(5).split(' → ').includes(gambits[v].name))?'<p>최근 기록에 발동 내역이 있습니다.</p>':'')+'<p>'+gambits[v].en+'</p>'+btn('sellCard:'+v,'판매 '+amount(R.cardValue(g,v)),'',!!g.pending||!['setup','battle','shop'].includes(g.phase))+close());return
  }
  if(a==='sound'||a==='danger'){
   data[a]=!data[a];save();render();if(dialog.open)runInfo();return
@@ -644,6 +648,8 @@ document.addEventListener('click',e=>{
   }
  }
  const events=g?R.record(g,apply):(apply(),[])
+ const losses=events.filter(e=>e.kind==='fall'&&e.ally).map(e=>R.coord(g,e.to)+' '+names[e.ally])
+ if(losses.length)g.log=['붕괴로 잃은 아군 · '+losses.join(', '),...g.log].slice(0,24)
  const triggered=events.filter(e=>e.kind==='gambit').map(e=>gambits[e.id].name)
  if(triggered.length)g.log=['갬빗 · '+triggered.join(' → '),...g.log].slice(0,24)
  save()

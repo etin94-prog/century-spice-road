@@ -222,6 +222,23 @@ function side(g,p){
  const stat=over?'버스트 → 0':p.stood?'스탠드':bj?'블랙잭':'진행 중'
  return '<section class="side"><div class="id">'+(ai?btn('foeDeck',face(p.face)+'<small>상대 덱</small>','','bare portrait'):face(g.lostIdentity?6:15))+'<div><b>'+p.name+'</b><span class="life">♥ '+Math.max(0,p.hp)+' / '+p.max+'</span><meter min="0" max="'+p.max+'" value="'+Math.max(0,p.hp)+'"></meter><small>실드 '+p.shield+' · '+(ai?p.stop+'점 스탠드 · '+p.money+'칩':'이점 '+p.ap)+'</small></div></div><div class="spread">'+(hidden?p.table.map((c,i)=>back+(!ai&&c.active?btn('use','활용 · 1',i,'tiny',!ready||!useOK(p,c)):'')).join(''):(cards||'<span class="empty">카드를 놓는 곳</span>'))+'</div><div class="score '+(hidden?'':over?'over':bj?'bj':'')+'"><b>'+(hidden?'?':t)+'</b> / '+p.limit+'<small>'+(hidden?'뒷면':stat)+'</small></div><div class="piles">'+btn(ai?'foeDraw':'draw','뽑기 '+p.draw.length+(!ai&&p.draw.at(-1)?.sticker?' · '+p.draw.at(-1).sticker:''))+btn(ai?'foeBin':'bin','버림 '+p.bin.length)+'</div></section>'
 }
+function decisionHint(b){
+ const [p]=b.sides
+ if(veiled(b))return '달 효과로 이번 라운드의 기록이 가려집니다.'
+ if(bust(p))return '한도 '+(total(p)-p.limit)+' 초과 · 정산 전 효과로 회복하지 못하면 0점'
+ if(!room(p))return '테이블이 가득 찼습니다. 히트 불가'
+ return '여유 '+(p.limit-total(p))+'점 · 히트 +1장 / 스탠드 종료'
+}
+function roundGuide(b){
+ if(!b||veiled(b))return ''
+ const [p,q]=b.sides
+ const sums=values(p).map(v=>v<0?'('+v+')':v).join(' + ')||'0'
+ return '<section data-round-guide><h3>이번 라운드</h3><p>내 카드 '+esc(sums)+' = '+total(p)+' / 한도 '+p.limit+
+  ' · 실드 '+p.shield+' · 체력 '+Math.max(0,p.hp)+'</p><p>상대 '+total(q)+' / 한도 '+q.limit+(q.stood?' · 스탠드':'')+'</p>'+
+  '<p>히트 → 한 장을 뽑아 카드 효과를 처리합니다. 손패로 들어간 카드는 내기 전까지 합계에서 빠집니다.</p>'+
+  '<p>스탠드 → 뽑기를 멈추고 스탠드 효과를 처리합니다. 상대가 행동하면 점수가 바뀔 수 있습니다.</p>'+
+  '<p>정산 → 한도를 넘긴 쪽은 0점입니다. 기본 피해는 두 점수의 차이이며, 추가 효과와 실드에 따라 실제 체력 손실이 달라집니다.</p></section>'
+}
 function battle(g){
  const b=g.b,[p,q]=b.sides,ready=!b.turn&&!b.pending&&!b.result
  const peek=Math.max(p.peek,Number(p.table.some(c=>c.id==='priest')))
@@ -233,7 +250,7 @@ function battle(g){
  const hand=p.hand.map((c,i)=>'<div class="slot">'+btn('held',paper(c),i,'bare')+btn('hand','내기 · '+(c.foil?'무료':'1 AP'),i,'tiny',!ready||!handOK(p,c))+'</div>').join('')
  const bonusNow=bonus(p)
  return '<section class="felt">'+side(g,q)+'<div class="line"><span>ROUND '+b.round+'</span><b aria-live="polite">'+(b.result|| (b.pending?'카드 효과를 선택하세요':b.turn?q.name+'의 차례':bust(p)?'버스트 · 효과 사용 또는 스탠드':'내 차례'))+'</b>'+btn('log','대전 기록')+'</div>'+side(g,p)+'</section>'+
- '<div class="controls'+(b.pending?' choosing':'')+'">'+row(actions)+'<div class="hint">'+esc(veiled(b)?'달 효과로 이번 라운드의 기록이 가려집니다.':b.result?g.log.slice(-3).join('　·　'):g.log.at(-1)||'')+'</div></div>'+
+ '<div class="controls'+(b.pending?' choosing':'')+'">'+row(actions)+'<div class="hint">'+esc(ready?decisionHint(b):veiled(b)?'달 효과로 이번 라운드의 기록이 가려집니다.':b.result?g.log.slice(-3).join('　·　'):g.log.at(-1)||'')+'</div></div>'+
  '<div class="rack"><div><b>손패 '+p.hand.length+'　·　이점 '+p.ap+'</b><small>'+(b.rolled||[g.chip]).map(k=>chips[k][0]+' · '+chipText(k,g.level)).join('<br>')+'</small></div><div class="spread">'+hand+'</div><small>'+(concealed(b,p)?'달 · 보너스 비공개':'블랙잭 승리 시　♥ '+bonusNow.H+'　♠ '+bonusNow.S+'　♣ '+bonusNow.C+'　♦ '+bonusNow.D)+'</small></div>'+
  (peek?'<p class="peek">다음 카드　'+p.draw.slice(-peek).reverse().map(c=>esc(c.name)).join(' → ')+'</p>':'')
 }
@@ -297,7 +314,7 @@ function dispatch(a,i){
  case 'resume':home=false;break
  case 'sound':m.sound=!m.sound;break
  case 'deck':dialog('내 덱 · '+g.deck.length+'장',list(g.deck));return
- case 'log':dialog('모험 기록',history(g)+(veiled(g.b)?'<p>달 효과가 끝나면 기록을 공개합니다.</p>':g.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join(''))||'아직 기록이 없습니다.');return
+ case 'log':dialog('모험 기록',roundGuide(g.b)+history(g)+(veiled(g.b)?'<p>달 효과가 끝나면 기록을 공개합니다.</p>':g.log.slice().reverse().map(x=>'<p>'+esc(x)+'</p>').join(''))||'아직 기록이 없습니다.');return
  case 'gear':dialog('고유 칩과 부적',equipment(g));return
  case 'foeDeck':dialog(q.name+' · 시작 덱','<p class="muted">이번 대전의 실제 시작 구성입니다. '+(lateFoes[q.id]?'영상과 추정으로 재구성했습니다. 이름, 수치, 카드 종류와 매수가 원작과 다를 수 있습니다.':rosterFoes[q.id]?'2.0 추가 상대로, 팬 위키 자료로 재구성했습니다. 쉬움·어려움 배정과 일부 카드가 원작과 다를 수 있습니다.':'원작과 대조되지 않은 상대는 일부 수치와 카드가 다를 수 있습니다.')+'</p>'+list(g.b.enemyDeck||[...q.draw,...q.table,...q.bin,...q.ashes]));return
  case 'draw':case 'foeDraw':dialog('뽑기 더미 · 순서 비공개',list([...(a==='draw'?p:q).draw].sort((x,y)=>x.name.localeCompare(y.name))));return

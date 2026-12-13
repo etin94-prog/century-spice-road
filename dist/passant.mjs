@@ -215,8 +215,8 @@ function details(p){
  return `<div class="detail detail-${p.m||'plain'}"><strong>${label(p)}</strong><b class="worth">가치 ${value(p)}</b><div class="diagram">${diagram}</div><p>${pieces[p.t][2]}</p>${p.m?'<p>'+mods[p.m][1]+'</p>':''}${p.ice?'빙결 '+p.ice+'턴 ':''}${p.exposed?'이번 턴에 독 칸을 벗어나세요. ':''}${p.bet?'승부수 대상 · 동급 이하 포획 시 $2 ':''}${p.poison?'중독 '+p.poison+'턴':''}${p.timer?'부활까지 '+p.timer+'턴':''}</div>`
 }
 function goals(b){
- const rows=['체크메이트']
- if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':''))
+ const rows=[g.modes.includes('mate')?'체크메이트 전용 · 점수승 없음':'체크메이트']
+ if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':' · '+Math.max(0,2-b.hold)+'턴 더')+'<br><small>상대 턴 종료 때 판정 · 목표 미달 시 유지 횟수 초기화</small>')
  const achieved=[g.result==='체크메이트',g.result==='전멸 승리',b.streak>=checkGoal(b),b.hold>=2]
  return '<h3>승리 조건</h3>'+rows.map((x,i)=>'<div class="goal'+(achieved[i]?' met':'')+'">'+x+'</div>').join('')
 }
@@ -269,6 +269,7 @@ function right(){
 function board(){
  const f=battle(),b=g.b,a=f?b.a:g.army
  const moves=f&&sel!=null?(legal(b,puppet?-1:1,sel)):[],aim=f&&item!=null?targets(b,b.coins[item],first):[]
+ const standard=moves.length&&b.badges.length&&!puppet?new Set(legal({...b,badges:[]},1,sel).map(m=>m.j)):null
  const checked=f?[1,-1].filter(s=>check(b,s)).flatMap(s=>kings(b,s).filter(i=>threatened(b,i,s))):[]
  const enemy=f&&inspect?.type==='piece'&&a[inspect.i]?.s===-1?legal(b,-1,inspect.i):[]
  let html=''
@@ -278,8 +279,9 @@ function board(){
    const i=x+y*8,p=a[i],m=moves.find(m=>m.j===i),tile=f&&b.tiles[i]
    const classes=['sq',(x+y)%2?'light':'dark',f&&b.last.includes(i)&&'last',checked.includes(i)&&'check',sel===i||first===i?'selected':'',m&&(p||m.take!=null)?'take':m?'move':'',aim.includes(i)&&'aim',!f&&upgrade!=null&&R.canUpgrade(g,p,g.stock[upgrade].id)&&'aim',tile,f&&data.threats&&threatened(b,i,1)&&'danger'].filter(Boolean).join(' ')
    const aura=f&&p&&movement(b,i)!==p.t?movement(b,i):null
-   const status=m&&landing(b,m.i,m.j)<0?'탈락':p&&(p.exposed?'독!':p.bet?'★ $2':p.bomb?'✹':p.bounty?'◎ $'+p.bounty:p.ice?'❄'+p.ice:p.poison?'☠'+p.poison:p.timer?'↶'+p.timer:f&&blocked(b,i)?'봉쇄':aura?'↑ '+pieces[aura][0]:mods[p.m]?.[0])
-   html+=btn('sq:'+i,(f?lastMarker(b,i):'')+(f&&b.graves?.[i]?'<i class="grave">†</i>':'')+(tile?'<i class="tile" title="'+squares[tile][2]+'">'+squareIcon(tile)+'</i>':'')+(p?figurine(p):'')+(status?'<small>'+status+'</small>':''),classes+(enemy.some(m=>m.j===i)?' enemyMove':''),false,'aria-label="'+pos(i)+' '+label(p)+(tile?' · '+squares[tile][0]:'')+'" title="'+pos(i)+' '+label(p)+(tile?' · '+squares[tile][2]:'')+(m&&landing(b,m.i,m.j)!==i?' → '+(landing(b,m.i,m.j)<0?'판 밖으로 탈락':pos(landing(b,m.i,m.j))):'')+(p?' · '+pieces[p.t][2]:'')+(aura?' · 왕의 위엄으로 '+pieces[aura][0]+' 이동 적용':'')+'" draggable="'+!!p+'"')
+   const badgeMove=m&&standard&&!standard.has(i)
+   const status=m&&landing(b,m.i,m.j)<0?'탈락':badgeMove?'배지':p&&(p.exposed?'독!':p.bet?'★ $2':p.bomb?'✹':p.bounty?'◎ $'+p.bounty:p.ice?'❄'+p.ice:p.poison?'☠'+p.poison:p.timer?'↶'+p.timer:f&&blocked(b,i)?'봉쇄':aura?'↑ '+pieces[aura][0]:mods[p.m]?.[0])
+   html+=btn('sq:'+i,(f?lastMarker(b,i):'')+(f&&b.graves?.[i]?'<i class="grave">†</i>':'')+(tile?'<i class="tile" title="'+squares[tile][2]+'">'+squareIcon(tile)+'</i>':'')+(p?figurine(p):'')+(status?'<small>'+status+'</small>':''),classes+(enemy.some(m=>m.j===i)?' enemyMove':''),false,'aria-label="'+pos(i)+' '+label(p)+(badgeMove?' · 배지로 열린 수':'')+(tile?' · '+squares[tile][0]:'')+'" title="'+pos(i)+' '+label(p)+(tile?' · '+squares[tile][2]:'')+(m&&landing(b,m.i,m.j)!==i?' → '+(landing(b,m.i,m.j)<0?'판 밖으로 탈락':pos(landing(b,m.i,m.j))):'')+(p?' · '+pieces[p.t][2]:'')+(aura?' · 왕의 위엄으로 '+pieces[aura][0]+' 이동 적용':'')+'" draggable="'+!!p+'"')
   }
  }
  return '<div class="board">'+html+'<i></i>'+[...'abcdefgh'].map(x=>'<i>'+x+'</i>').join('')+'</div>'
@@ -387,7 +389,7 @@ function dialogUI(){
  if(popup==='book')return galleryUI()
  if(popup==='help'||popup==='intro')return `<h2>${popup==='intro'?'첫 대국을 시작해 보세요':'게임 방법'}</h2>
  <rogue-lesson data-game="passant"></rogue-lesson><h3>01　진영을 준비하세요</h3><p>아래 두 줄이 내 진영입니다. 기물과 목적지를 차례로 누르거나 끌어서 배치하세요. 기본적으로 아군이 먼저 둡니다. 적 기물을 누르면 이동 규칙을 볼 수 있습니다.</p>
- <h3>02　한 가지 조건을 달성하세요</h3><p>체크메이트, 킹 외 적 기물 전멸, 6회 연속 체크, 목표 점수 2턴 유지 중 하나로 이깁니다. 점수는 잡은 가치에서 잃은 가치를 뺀 값입니다. 배지와 도전 규칙에 따라 조건이 달라집니다.</p>
+ <h3>02　한 가지 조건을 달성하세요</h3><p>기물을 고르면 현재 배지를 모두 뺐을 때 갈 수 없는 칸에 ‘배지’가 표시됩니다. 점수는 상대 턴이 끝날 때 두 번 연속 목표 이상이어야 합니다. 체크메이트 전용 도전에서는 점수로 이길 수 없습니다.</p><p>체크메이트, 킹 외 적 기물 전멸, 6회 연속 체크, 목표 점수 2턴 유지 중 하나로 이깁니다. 점수는 잡은 가치에서 잃은 가치를 뺀 값입니다. 배지와 도전 규칙에 따라 조건이 달라집니다.</p>
  <p>폰은 기본적으로 2행에서 두 칸 전진할 수 있고 승진 행에 닿으면 퀸이 됩니다. 배지로 전진 행이나 승진 기물이 바뀔 수 있습니다.</p><h3>03　배지와 코인을 활용하세요</h3><p>배지는 계속 효과를 냅니다. 코인은 한 번 쓰면 턴이 넘어갑니다. 시간 코인은 예외입니다. 궁정인 편성에서는 궁정인으로 주변 적을 묶거나 퀸 코인으로 폰을 승격해 보세요. 체크를 풀 수 있는 코인이 있으면 패배하지 않습니다.</p>
  <h3>04　다섯 번째 보스를 넘어보세요</h3><p>단계마다 일반전 또는 도전전 두 번과 보스전 한 번을 치릅니다. 건너뛰면 팩만 받습니다. 상점 상품 그림을 누르면 설명이 나옵니다. 편성 중 기물이나 소지품을 선택해 재활용할 수 있습니다.</p>
  <p>잡힌 기물과 대국 중 변신은 다음 판에 초기화됩니다. 구매와 소모는 유지됩니다. 무르기는 직전 행동과 상대 응수를 함께 되돌립니다. 둘 수가 없는 쪽은 패배합니다. 체크메이트로만 이기는 규칙에서는 상대가 둘 수 없거나, 같은 배치가 세 번 나오거나, 50턴 동안 잡힌 기물이 없으면 무승부로 같은 라운드를 다시 둡니다. 상점에서 보관을 누르면 다음 상점까지 상품이 유지됩니다.</p>${btn('close','확인','green')}`

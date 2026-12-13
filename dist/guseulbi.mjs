@@ -227,6 +227,7 @@ function refresh(){
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
   <p class="muted">장치를 누르면 설명을 보고 옮기거나 치울 수 있습니다.</p>
   ${practice()?'<div class="row lab-actions"><button type="button" data-act="catalog">장치·부적 고르기</button><button type="button" data-act="share">배치 링크</button></div>':''}`
+  if(!practice()&&left>0&&need>have)html+='<p class="muted" data-drop-goal>목표까지 '+won(need-have)+'냥 · 남은 '+left+'회 평균 '+won(Math.ceil((need-have)/left))+'냥 필요</p>'
  }else if(run.phase==='bank'){
   const remaining=G.drops(run)-run.drop
   html=`<div class="bank-stamp"><h3>장날 목표 달성</h3><b>${won(have)}냥</b></div>
@@ -288,8 +289,7 @@ function aimAt(x){
  ui.aim=clamp(x,G.RB+2,G.W-G.RB-2)
  $('#boardhint').textContent='조준 위치 '+Math.round(ui.aim/G.W*100)+'%.'
 }
-function placementLinks(slot){
- const id=run.hand??run.grid[ui.moving]?.id
+function placementLinks(slot,id=run.hand??run.grid[ui.moving]?.id){
  const neighbors=G.layout(run.board).near[slot.i]
  return neighbors.filter(i=>{
   const neighbor=run.grid[i]?.id
@@ -308,7 +308,7 @@ function preview(slot){
  confirm.hidden=!slot||ui.touchSlot!==slot.i
  confirm.disabled=ui.moving!=null&&!!old
  confirm.textContent=ui.moving!=null?'여기로 옮기기':old?'이 장치 교체':'여기에 놓기'
- info.textContent=slot?`${slot.row+1}행 ${slot.col+1}열 · ${old?GADGETS[old.id].name:'빈 못'} · 인접 장치 ${names.join(', ')||'없음'}${links.length?' · 연계 '+links.length+'개':''}`:'판에서 칸을 가리키면 인접 장치를 볼 수 있습니다.'
+ info.textContent=slot?`${slot.row+1}행 ${slot.col+1}열 · ${old?GADGETS[old.id].name:'빈 못'} · 인접 장치 ${names.join(', ')||'없음'}${links.length?' · 연계 '+links.map(i=>GADGETS[run.grid[i].id].name).join(', '):''}`:'판에서 칸을 가리키면 인접 장치를 볼 수 있습니다.'
  $('#boardhint').textContent=info.textContent
 }
 function selectSlot(s,confirmed=false){
@@ -367,8 +367,12 @@ function open(html){dialog.innerHTML=html;if(!dialog.open)dialog.showModal()}
 const closeRow='<div class="row"><button type="button" class="primary" data-act="close">닫기</button></div>'
 function inspect(slot){
  const cell=run.grid[slot],d=GADGETS[cell.id]
+ const position=G.layout(run.board).slots.find(x=>x.i===slot)
+ const partners=placementLinks(position,cell.id).map(i=>GADGETS[run.grid[i].id].name)
  open(`<h2>${icon(cell.id)} ${d.name}</h2><p class="meta">${tagChip(d.tag)}${stars(d.rare)}</p><p>${d.desc}</p>
  ${cell.hits!=null?`<p class="muted">이 장치의 기록 · 발동 ${won(cell.hits)}회 · 수익 ${won(cell.earned)}냥</p>`:''}
+ <p data-links>인접 연계 · ${partners.join(', ')||'없음'}<br>${practice()?'연습 중 무료 이동':run.springs?'이동 후 태엽 '+(run.springs-1)+'개':'태엽 1개가 있어야 이동할 수 있습니다.'}</p>
+ ${cell.hits===0?'<p>아직 발동하지 않았습니다. 구슬이 이 위치를 지나는지, 위 발동 조건을 만족하는지 확인하세요.</p>':''}
  <p class="muted">${d.name} 종류 전체 수익 · ${won(run.ledger[cell.id]||0)}냥</p>
  <div class="row"><button type="button" data-act="move" data-slot="${slot}" ${!practice()&&run.springs<1?'disabled':''}>옮기기${practice()?'':' · 태엽 1'}</button><button type="button" data-act="scrap" data-slot="${slot}">치우기</button><button type="button" class="primary" data-act="close">닫기</button></div>`)
 }

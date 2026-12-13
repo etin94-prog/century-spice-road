@@ -57,7 +57,7 @@ function face(c,mini=false){
  return `<span class="face k${k}" role="img" aria-label="${label(c)}" title="${label(c)}"><img draggable="false" src="${art(c.n)}" alt="">${!mini&&p.labels&&m?`<b class="num">${m}</b><b class="type">${k===1?'열':types[k]}</b>`:''}${c.seal?`<i class="seal ${c.seal}">${c.seal}</i>`:''}${weight(c,r)>1?`<i class="weight">${types[k]} ×${weight(c,r)}</i>`:''}</span>`
 }
 const strip=cs=>'<span class="strip">'+cs.map(c=>face(c,true)).join('')+'</span>'
-const tile=(c,a,cl='',off=false)=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}</button>`
+const tile=(c,a,cl='',off=false,tag='')=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}${tag?'<b style="position:absolute;bottom:0;left:0;background:#211c15;color:white;font-size:12px;padding:2px 4px">'+tag+'</b>':''}</button>`
 const rel=id=>`<span class="relic">${face({n:relics[id][2]},true)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
 const back=()=>'<a href="index.html#roguelike">← 카드 로그라이크</a>'
 function lobby(){
@@ -170,10 +170,10 @@ function board(){
  const [left,right]=fieldSides(valid,choosing)
  const guidance=r.guide&&r.floor===0&&r.round===1&&r.phase==='hand'?['','3월 꽃막을 내면 삼광입니다. 첫 득점 뒤 고 또는 스톱을 고르세요.','고를 했다면 다음 족보가 필요합니다. 8월 보름달을 노려 보세요.','낙장으로 빠진 패는 내 점수에 들어가지 않습니다.'][r.turn]:''
  const placing=r.phase==='hand'&&r.hand.some(c=>c.id===placeCard)
- const hint=(placing?'짝이 없어요. 빛나는 빈자리에 패를 놓으세요.':guidance)|| (choosing?label(r.pending.c)+' · 가져갈 바닥패를 고르세요':r.guide&&r.floor===0&&r.round===1&&r.turn===0?'금색 밑줄은 짝이 있는 패입니다. 1월 학을 눌러 보세요.':r.log.at(-1))
+ const hint=(placing?'짝이 없어요. 빛나는 빈자리에 패를 놓으세요.':guidance)|| (choosing?label(r.pending.c)+' · '+valid.map(t=>types[kind(t)]).join(' / ')+' 중 선택':r.guide&&r.floor===0&&r.round===1&&r.turn===0?'금색 밑줄은 짝이 있는 패입니다. 1월 학을 눌러 보세요.':r.log.at(-1))
  const stock=choosing?r.pending.c:known(r)?r.stock[0]:null
  return `<section class="table season${Math.min(3,Math.floor((r.round-1)/3))}">
- <div class="status"><span aria-live="polite">${hint}</span><div class="charms">${r.relics.slice(-6).map(id=>btn('owned',face({n:relics[id][2]},true),'charm')).join('')}</div>${r.bans.length?btn('bill',r.bans.map(b=>sets.find(x=>x[0]===b)?.[1]||b).join('·')+' 봉쇄','danger'):''}</div>
+ <div class="status"><span aria-live="polite" data-hand-hint>${hint}</span><div class="charms">${r.relics.slice(-6).map(id=>btn('owned',face({n:relics[id][2]},true),'charm')).join('')}</div>${r.bans.length?btn('bill',r.bans.map(b=>sets.find(x=>x[0]===b)?.[1]||b).join('·')+' 봉쇄','danger'):''}</div>
  <div class="field">${left}
  <button class="stock" data-a="stock" aria-label="더미 ${r.stock.length}장">${stock?face(stock):'<span class="back">花</span>'}<small>${choosing?'선택 중':'더미 '+r.stock.length}</small></button>
  ${right}</div>
@@ -182,16 +182,18 @@ function board(){
  return btn('pile:'+i,strip(cs.slice(-8))+'<span class="spread">'+t+' <b>'+(x?x.count+' / '+x.need:cs.length)+'</b></span>','tray')
  }).join('')}</div>
  <div class="handbar"><b>${choosing?"가져갈 패 선택 · "+valid.length+"장 중 하나":"내 손패 "+r.hand.length+"장"}</b>${canShake(r)?btn('shake',r.shakeMonth?r.shakeMonth+'월 대기':'흔들기','gold',r.phase!=='hand'):''}${bombMonths(r).length?btn('bomb','폭탄','danger',r.phase!=='hand'):''}${has(r,'eye')||has(r,'scry')?btn('stock','예지'):''}${has(r,'swap')&&!r.turn&&!r.swapped?btn('swap','교환'):''}<span class="spacer"></span>${btn('log','기록','quiet')}${btn('rail:족보','족보','mobile')}${btn('rail:덱','덱','mobile')}${btn('owned','유물','mobile')}</div>
- <div class="hand${choosing?' choosing':''}">${choosing?valid.map(c=>tile(c,'pick:'+c.id,'target')).join(''):r.hand.map(c=>tile(c,'play:'+c.id,(c.id===placeCard?'selected ':'')+handClass(c),r.phase!=='hand')).join('')}</div></section>`
+ <div class="hand${choosing?' choosing':''}">${choosing?valid.map(c=>tile(c,'pick:'+c.id,'target',false,types[kind(c)])).join(''):r.hand.map(c=>tile(c,'play:'+c.id,(c.id===placeCard?'selected ':'')+handClass(c),r.phase!=='hand')).join('')}</div></section>`
 }
 const breakdown=()=>score(r).rows.map(x=>`<div class="spread row">${x.title} ${x.redSeals?'적 +'+x.redSeals:''} ${x.monthSeals?'월 +'+x.monthSeals:''}<b>${x.points}점</b></div>`).join('')+`<p>${score(r).base}점 × ${score(r).mult}배　${r.go}고 ${r.shake?'· 흔들기':''} ${r.doubled?'· 일곱 장':''}</p>`
 function decision(){
- const s=score(r)
+ const s=score(r),due=rent(r),safe=has(r,'safe')?Math.floor(s.total/2):0
+ const outcome=n=>n>=due?'납부 가능':fmt(due-n)+'점 부족 · '+(canUseCoupon(r)?'면제권 사용':'퇴거')
+ const atRisk=Math.max(0,r.gold-(r.monthGold??r.gold))
  return `<small>족보 완성　·　손패 ${r.hand.length}장</small>${s.rows.filter(x=>r.newRows.includes(x.id)).map(x=>'<h2>'+x.title+'</h2>'+strip(x.cards)).join('')}${breakdown()}<h2 class="gold">${fmt(s.total)}점 / 집세 ${rent(r)}점</h2>
  <progress max="${rent(r)}" value="${Math.min(s.total,rent(r))}"></progress>
  <div class="goCompare"><span>지금 스톱<b>${s.total>=rent(r)||canUseCoupon(r)?goldPreview(r).total:0}냥</b><small>추가 유물 ${Math.round(100*rewardChance(r.go))}%</small></span>${r.hand.length?'<span>다음 고 성공 시<b>'+goldPreview(r,r.go+1).total+'냥</b><small>추가 유물 '+Math.round(100*rewardChance(r.go+1))+'%</small></span>':''}</div><small>현재 보유금과 납부 성공 기준 · 유물 확률은 자체 조정 · 나가리 시 이번 달 골드 몰수</small>
- <p>${s.total>=rent(r)?'지금 멈추면 집세를 냅니다.':canUseCoupon(r)?'지금 멈추면 집세 면제권을 사용합니다.':'지금 멈추면 집세가 부족해 퇴거합니다.'}</p>
- ${r.hand.length?'<p>다음 고 보너스 합계 '+goGold(r.go+1)+'냥 · 고를 하면 다음 득점의 배수가 ×'+(s.mult*2*(has(r,'go')&&!r.go?2:1))+'입니다. 더 득점하지 못하면 '+(has(r,'safe')?'보험으로 '+fmt(Math.floor(s.total/2))+'점을 지킵니다.':'나가리로 0점입니다.')+'</p>':''}
+ <p data-stop-preview>스톱 확정 ${fmt(s.total)}점 · ${outcome(s.total)}</p>
+ ${r.hand.length?'<p>다음 고 보너스 합계 '+goGold(r.go+1)+'냥 · 고를 하면 다음 득점의 배수가 ×'+(s.mult*2*(has(r,'go')&&!r.go?2:1))+'입니다.</p><p data-go-risk>추가 득점 실패 시 '+(has(r,'safe')?'보험 적용 ':'')+fmt(safe)+'점 · '+outcome(safe)+'<br>이번 달 골드 몰수 · 현재 '+fmt(atRisk)+'냥</p>':''}
  <div class="line">${btn('stop',r.hand.length?'스톱 · 정산':'마지막 패 정산','stop')}${r.hand.length?btn('go','고!　×'+(s.mult*2*(has(r,'go')&&!r.go?2:1)),'primary'):''}</div>${btn('look','판 살펴보기','quiet')}`
 }
 function receipt(){
@@ -629,6 +631,12 @@ document.addEventListener('input',e=>{if(e.target.id==='volume'){p.volume=+e.tar
 function highlight(el){
  document.querySelectorAll('.lit').forEach(e=>e.classList.remove('lit'))
  const c=r?.hand.find(c=>c.id===+el?.dataset.id)
+ const hint=$('[data-hand-hint]')
+ if(hint&&r.phase==='hand'){
+  hint.dataset.original??=hint.textContent
+  const matches=c?targets(r,c):[]
+  hint.textContent=c&&month(c)?month(c)+'월 '+types[kind(c)]+' · '+(matches.length?matches.map(t=>types[kind(t)]).join(' / ')+(matches.length===2?' 중 한 장 선택':' 함께 획득'):'짝 없음 · 바닥에 놓기'):hint.dataset.original
+ }
  if(c)for(const t of targets(r,c))$('.field [data-id="'+t.id+'"]')?.classList.add('lit')
 }
 for(const name of ['pointerover','focusin'])document.addEventListener(name,e=>{if(!drag)highlight(e.target.closest('.hand .tile'))})

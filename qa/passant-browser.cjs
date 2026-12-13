@@ -38,6 +38,7 @@ const root=path.resolve(__dirname,'../dist')
   const {b,modes}=await state()
   if(!modes.includes('mate')&&b.goal>b.score){
    const goals=await p.locator('.explanation').textContent()
+   assert.match(goals,/상대 턴 종료/)
    assert(goals.includes((b.goal-b.score)+'점 부족'),width+' '+goals)
   }
   await click('coin:0');await click('sq:12');assert.equal((await state()).b.a[12].t,'Q')
