@@ -174,7 +174,8 @@ export function sample(engine, s, ms, policy = ai) {
     redeal[s.id](deal);
     for (const entry of live) {
       const b = structuredClone(deal),
-        list = engine(b).moves;
+        list = b.id === "schotten" ? engine(Object.assign(b,{sim:false})).moves : engine(b).moves;
+      if (b.id === "schotten") b.sim = true;
       if (!list[entry.i]) continue;
       const round = b.round,
         over = () =>

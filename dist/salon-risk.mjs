@@ -22,7 +22,7 @@ function stop(s) {
   const v = screen(
       s.dice
         ? "두 주사위의 합으로 등반하세요."
-        : "계속 굴리거나 현재 위치를 확보하세요.",
+        : "실패 시 잃는 진척 "+Object.entries(s.temp).reduce((n,[k,x])=>n+x-s.tracks[s.p][k],0)+"칸 · "+Object.entries(s.temp).map(([k,x])=>k+"봉 "+x+"/"+(13-2*Math.abs(7-k))).join(" · "),
     ),
     a = s.tracks[s.p],
     height = (x) => 13 - 2 * Math.abs(7 - x);
@@ -205,7 +205,7 @@ function worms(s) {
           s.roll = null;
         },
         taken.length * (x === 6 ? 5 : x) + (x === 6 ? 4 : 0),
-        "확보",
+        "확보",0,{forecast:(()=>{const score=total+taken.length*(x===6?5:x);const value=Math.max(0,...s.grill.filter(v=>v<=score));return "합계 "+score+(!(x===6||s.held.includes(6))?" · 벌레 필요":(value?" · 그릴 "+value:" · 그릴 없음")+(s.stacks.some((a,p)=>p!==s.p&&a.at(-1)===score)?" · 상대 타일 가능":""))})()},
       );
     }
   } else {
@@ -315,7 +315,8 @@ function inca(s) {
     s.claimed = 0;
     start();
   }
-  const v = screen("동시에 결정합니다. 귀환하면 확보한 보석을 보관합니다.");
+  const risks=s.path.filter(x=>typeof x==="string"&&!x.startsWith("유물"));
+  const v = screen("가방 "+s.bag[s.p]+"개 · "+(risks.length?"다시 만나면 잃는 위험 "+risks.join("·"):"아직 공개된 위험 없음"));
   v.show(
     "사원 통로",
     s.path.map((x) => tile(x, typeof x === "number" ? 1 : 2)),
@@ -458,6 +459,7 @@ function sets(s) {
       ? "먼저 찾는 쪽이 가져갑니다. 틀리면 1점을 잃습니다."
       : "세 장의 개수·색·채움·모양이 각각 모두 같거나 모두 달라야 합니다.",
   );
+  if(s.setMistake&&!s.pick?.length&&!s.duel)v.prompt=s.setMistake;
   // The dealer adds three cards whenever the table holds no set.
   let match = findSet(s.table);
   while (!match && s.deck.length) {
@@ -507,6 +509,7 @@ function sets(s) {
         s.pick.push(x);
         if (s.pick.length === 3 && !s.duel) {
           const ok = setOk(s.pick);
+          s.setMistake=ok?'':['개수','색','채움','모양'].filter((name,i)=>uniq(s.pick.map(x=>props(x)[i])).length===2).join(' · ')+' 속성에서 두 장만 일치합니다.';
           if (ok) take(s.pick, s.p);
           else s.score[s.p]--;
           s.log.push(pawn(s.p) + (ok ? " · 세트 +1" : " · 세트가 아닙니다 −1"));

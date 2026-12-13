@@ -2,7 +2,7 @@
   if (new URLSearchParams(location.search).get('game') === 'hula') return;
   const root=document.documentElement;
   const storage='table-camera-v1';
-  const views=[['75','살짝 쿼터뷰'],['55','쿼터뷰'],['90','정면뷰']];
+  const views=[['75','하이 쿼터뷰'],['55','쿼터뷰'],['90','정면뷰']];
   const trigger=document.createElement('button');
   trigger.type='button';
   trigger.id='tableAngle';
@@ -43,7 +43,15 @@
   vicinity.className='fine-neighbors';
   panel.insertBefore(vicinity,output.nextSibling);
   const selector=':is(#surface,#board,#actions,#controls,#moves,footer) button:not(:disabled)';
-  let armed=false, selected=null;
+  const precisionKey='table-confirm:'+location.pathname+':'+(new URLSearchParams(location.search).get('game')||'');
+  let armed=false, selected=null, preference=null;
+  try{preference=localStorage.getItem(precisionKey);armed=preference==='1'}catch{}
+  function setConfirmation(){
+    precision.textContent=armed?'선택 후 확정 끄기':'작은 칸 확대 · 선택 후 확정';
+    precision.setAttribute('aria-pressed',String(armed));
+  }
+  setConfirmation();
+
   const small=b=>{
     const r=b.getBoundingClientRect();
     return r.width>0&&r.height>0&&Math.min(r.width,r.height)<44 && !b.closest('[hidden],.ai-tray,[aria-hidden=true]');
@@ -77,20 +85,23 @@
         key.disabled=!cell?.matches('button:not(:disabled)');
         const coord=(y+1)+'행 '+(x+1)+'열';
         const text=cell?.getAttribute('aria-label')||cell?.innerText?.trim()||'';
-        key.textContent=cell?(text.replace(coord,'').trim().slice(0,3)||((y+1)+'·'+(x+1))):'';
+        const face=text.replace(coord,'').replace(/^착수\s*/,'').trim();
+        key.textContent=cell?(!face||/^(빈칸|빈 칸|빈 교차점)$/.test(face)?(y+1)+'·'+(x+1):face.slice(0,3)):'';
         key.setAttribute('aria-label',text||coord);
         key.setAttribute('aria-pressed',String(cell===b));
         key.onclick=()=>{if(cell?.isConnected)choose(cell);else clear()};
         vicinity.append(key);
       }
     }
+    const host=document.fullscreenElement||document.body;
+    if(panel.parentElement!==host)host.append(panel);
     panel.hidden=false;
     b.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   precision.onclick=()=>{
-    armed=!armed;
-    precision.textContent=armed?'선택 후 확정 끄기':'작은 칸 확대 · 선택 후 확정';
-    precision.setAttribute('aria-pressed',String(armed));
+    armed=!armed;preference=armed?'1':'0';
+    try{localStorage.setItem(precisionKey,armed?'1':'0')}catch{}
+    setConfirmation();
     clear();
     menu.close();
     if(armed){
@@ -106,19 +117,31 @@
     choose(items[(pos+items.length+d)%items.length]);
   };
   cancel.onclick=clear;
+  window.addEventListener('resize',clear);
+  document.addEventListener('fullscreenchange',clear);
+  document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape')clear()});
   commit.onclick=()=>{
     const target=selected;
     clear();
     if(target?.isConnected && !target.disabled && target.getClientRects().length)target.click();
   };
   document.addEventListener('click',e=>{
-    if(!armed||panel.contains(e.target))return;
+    if(panel.contains(e.target)||e.target.closest('dialog'))return;
     const b=e.target.closest(selector);
+    // Only intercept touch on very dense boards, never keyboard, timed actions or a saved opt-out.
+    if(!armed&&preference===null&&e.pointerType==='touch'&&b?.closest('#board,#surface')&&
+       !b.closest('[draggable=true]')&&b.parentElement.children.length>=9&&small(b)){
+      const rect=b.getBoundingClientRect();
+      if(Math.min(rect.width,rect.height)<24&&getComputedStyle(b.parentElement).gridTemplateColumns.split(' ').length>=3){
+        armed=true;setConfirmation();
+      }
+    }
+    if(!armed)return;
     if(e.isTrusted&&b&&small(b)){
       e.preventDefault();e.stopImmediatePropagation();choose(b);
     }else clear();
   },true);
-  new MutationObserver(()=>{if(selected&&!selected.isConnected)clear()})
+  new MutationObserver(()=>{if(selected&&(!selected.isConnected||selected.disabled||!selected.getClientRects().length))clear()})
     .observe(document.body,{childList:true,subtree:true});
   const close=document.createElement('button');
   close.textContent='닫기';close.onclick=()=>menu.close();menu.append(close);

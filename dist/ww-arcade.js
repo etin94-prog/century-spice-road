@@ -571,8 +571,8 @@ for (const id of [37, 41])
         function kick(sign) { start(); kickSign = sign; kickAt = a.time; kickUsed = false; }
         kickNow = kick;
         if (!duo) {
-          a.button('반시계 킥',()=>kick(-1));
-          a.button('시계 킥',()=>kick(1));
+          a.button('↺ 반시계 킥',()=>kick(-1));
+          a.button('↻ 시계 킥',()=>kick(1));
         }
       } else if (!duo) {
         a.button('스매시',()=>{
@@ -853,7 +853,10 @@ for (const id of [37, 41])
               const swing = p ? (duo ? rk.at : -10) : kickAt;
               if (football && a.time-swing < .23) {
                 const angle = (p ? -rk.sign : kickSign)*(a.time-swing)*26;
-                line(g,o.x,o.y,o.x+30*Math.cos(angle),o.y+30*Math.sin(angle),gold,5);
+                const dx=Math.cos(angle),dy=Math.sin(angle),x=o.x+30*dx,y=o.y+30*dy;
+                const tint=p?'#ff9a80':gold;
+                line(g,o.x,o.y,x,y,tint,5);
+                for(const side of [-1,1])line(g,x,y,x-8*dx+side*5*dy,y-8*dy-side*5*dx,tint,3);
               }
               if (!p || duo) {
                 g.save();
@@ -1172,7 +1175,7 @@ arcade(
             void mine.offsetWidth;
             mine.classList.add('hurt');
           } else {
-            a.status('가드 성공');
+            a.status('가드 성공 · 가드를 놓고 반격하세요');
             a.sfx('block', { gain: 1.1, delay: 0.05 });
             a.burst(268, gy, { color: ['#8fe0b0', '#fff6dc'], count: 7, speed: 100, life: 0.25, angle: 0, spread: 1.6 });
             a.shake(2, 0.1);
@@ -1572,7 +1575,7 @@ arcade(
       warned = -1,
       warnAt = -10,
       warnSide = 0,
-      lapStart = 0,
+      slips = [0,0,0], lapStart = 0,
       bestLap = 0;
     // 같은 기기 2인: 2P drives the red car by holding a finger on the other half of the field
     // (a.split); it has its own speed (v2) and skids (skid2) on the same curves.
@@ -1711,7 +1714,8 @@ arcade(
             skid = 0.55;
             fast = false;
             recover = true;
-            a.status('미끄러짐 · 다시 가속하세요');
+            slips[lap()-1]++;
+            a.status(lap()+'랩 · 커브 진입 과속 · 이탈 횟수 '+slips.join(' / '));
             // Tyres hiss off the slot, then the car knocks against the rail.
             const angle = s * Math.PI * 2,
               cx = 300 + 225 * Math.cos(angle),
@@ -2096,7 +2100,9 @@ arcade(
           }
           f.tension -= 0.9 * dt;
           f.tension = clamp(f.tension, 0, 1.05);
+          if(f.tension<RED-.08&&f.warned){f.warned=false;a.status('장력 안정 · 다시 감으세요');}
           if (f.tension >= RED) {
+            if(!f.warned){f.warned=true;a.buzz('heavy');a.status('장력 위험 · 손을 떼세요');}
             f.red += dt;
             // The rod creaks while the line is in the red.
             if ((f.strain -= dt) <= 0) {
@@ -2596,6 +2602,7 @@ for (const [id, team] of [
             if (duo && u === units[1]) glowRing(g, u.x, u.y, 27, '#ff9a80', 3);
             if (u === me) {
               glowRing(g, u.x, u.y, 27, gold, 3);
+              a.tag(g,duo?'1P':'나',u.x,u.y<50?u.y+39:u.y-39,14,'#fff9dd','#193f39eb');
               const k = clamp((a.time - last) / 0.36, 0, 1);
               if (k < 1) {
                 g.save();

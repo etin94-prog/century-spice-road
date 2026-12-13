@@ -371,7 +371,19 @@ for (const [id, w0, h0, k] of [
         }
         if (!near.length) return [Math.floor(bd.length / 2)];
         near.sort((a, b) => b.v - a.v);
-        return near.slice(0, limit).map((c) => c.i);
+        // Forbidden black moves must not consume the search budget.
+        const legal = [];
+        for (const {i} of near) {
+          if (!banned(bd, i, p)) legal.push(i);
+          if (legal.length === limit) break;
+        }
+        // In Renju every local continuation may be illegal. Look further away
+        // before treating this as a terminal position.
+        if (!legal.length) {
+          const far = bd.findIndex((stone,i) => !stone && !banned(bd,i,p));
+          if (far >= 0) legal.push(far);
+        }
+        return legal;
       }
       // Gomoku (어려움, 지옥): every five-cell window holding one colour only, so split shapes
       // (X X _ X) count like solid ones; mover is the side to play. A mover with a four plays the
@@ -429,7 +441,7 @@ for (const [id, w0, h0, k] of [
           const deep = ui.level !== 'easy',
             wide = ui.level === 'hell' ? 12 : deep ? 10 : 40;
           const rules = {
-            moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide).filter((i) => !banned(s.b, i, s.p))),
+            moves: (s) => (s.won || s.n === w * h ? [] : candidates(s.b, s.p, wide)),
             next: (s, i) => {
               const b = s.b.slice();
               b[i] = s.p;
@@ -534,7 +546,24 @@ for (const [id, w0, h0, k] of [
           cells[j]?.classList.add('win');
           stagger(cells[j], winFrom + n * (id === 7 ? Math.min(40, 500 / winCells.length) : 80));
         });
-        if (id === 4) grid.classList.add('no-land');
+        if (id === 4){
+          grid.classList.add('no-land');
+          // Evaluate the next legal landings, including the new space above the selected stone.
+          cells.forEach((cell,i)=>cell.addEventListener('table-preview',({detail})=>{
+            const mine=ui.turn+1,b=board.slice(),landing=x=>{
+              if(b[x])return -1;
+              while(x+w<b.length&&!b[x+w])x+=w;
+              return x;
+            };
+            const j=landing(i%w);
+            if(j<0)return;
+            b[j]=mine;
+            const wins=lineOn(b,j,mine)>=4;
+            const threat=wins?[]:range(w).map(landing).filter(k=>k>=0&&lineOn(b,k,3-mine)>=4);
+            detail.marks=[cells[j],...threat.map(k=>cells[k])];
+            detail.message=wins?'사목 완성':threat.length?'상대가 바로 이길 열 '+threat.map(k=>k%w+1).join(' · '):'상대의 즉시 승리 없음';
+          }));
+        }
         if (id === 7) {
           // The layout scales from the side length: 3n-1 half-columns by n rows, 2n by 2n-1 as a diamond.
           grid.dataset.size = w;
@@ -544,11 +573,19 @@ for (const [id, w0, h0, k] of [
           const x = i % w,
             y = Math.floor(i / w);
           if (id === 7) {
+            if(!board[i])cell.addEventListener('table-preview',({detail})=>{
+              const pie=swap&&!board.some(Boolean)&&!ui.turn;
+              detail.marks=pie?[cells[x*w+y]]:[];
+              detail.message=pie?'스왑 시 파랑 · '+(x+1)+'행 '+(y+1)+'열':ui.turn?'파란 두 변 연결':'빨간 두 변 연결';
+            });
             // Portrait lays the rhombus out as a diamond: row q+r, half-column q-r.
             cell.style.setProperty('--dr', x + y + 1);
             cell.style.setProperty('--dc', x - y + w);
           }
           if (id === 10) {
+            cell.addEventListener('table-preview',({detail})=>{
+              detail.message=(y+1)+'행 '+(x+1)+'열 · '+(board[i]?'이미 놓인 자리':cell.classList.contains('forbidden')?'렌주 금수 · 3-3, 4-4 또는 장목':'빈 교차점');
+            });
             if (x === 0) cell.classList.add('gx0');
             if (x === w - 1) cell.classList.add('gxn');
             if (y === 0) cell.classList.add('gy0');
@@ -728,7 +765,11 @@ for (const [id, w0, h0, k] of [
             remember('hex-swap', v);
             ui.paint();
           }).classList.add('hex-swap');
-        else if (id === 7) optionGap(ui);
+        else if (id === 7 && ui.duo && ui.turn===1 && swap && !swapped && !ui.ended && board.filter(Boolean).length===1) {
+          const row=ui.row();
+          row.classList.add('ww-optrow');
+          ui.button(row,'첫 돌 스왑',swapNow,'opt-key');
+        } else if (id === 7) optionGap(ui);
         holdTaps(ui);
       };
     },
@@ -1167,6 +1208,11 @@ register(
             '개',
         );
         el.dataset.pit = i;
+        el.addEventListener('table-preview',({detail})=>{
+          const move=sowing(pits,i);
+          detail.marks=[ui.board.querySelector('[data-pit="'+move.at+'"]')];
+          detail.message=(move.at===move.store?'창고':(move.at%7+1)+'번 구덩이')+(move.again?' · 추가 차례':move.caught?' · '+move.caught+'개 잡기':'');
+        });
         const mark = changed.get(i);
         if (mark) el.classList.add(mark);
         if (legal && ui.mine && !ui.ended) el.classList.add('movable');
@@ -1557,6 +1603,13 @@ register(
       const grid = ui.grid(side, 'dots');
       grid.style.setProperty('--dots-aspect', (side / rows).toFixed(3));
       grid.dataset.size = size;
+      grid.addEventListener('table-preview',({target,detail})=>{
+        const i=[...grid.children].indexOf(target);
+        if(i<0||edges.has(i)||!target.classList.contains('guide'))return;
+        const boxes=boxesBy(i),made=boxes.filter(j=>sides(edges,j)===3),risk=boxes.filter(j=>sides(edges,j)===2);
+        detail.marks=[...made,...risk].map(j=>grid.children[j]);
+        detail.message=made.length?made.length+'칸 완성 · 한 번 더':risk.length?'상대가 바로 닫을 수 있는 상자 '+risk.length+'개':'세 번째 변이 생기지 않아요';
+      });
       for (const i of range(side * rows)) {
         const x = i % side,
           y = Math.floor(i / side);
@@ -1848,6 +1901,11 @@ register(
           );
         };
         el.replaceChildren(element('span', 'name', n), seat(0), seat(1));
+        if(open)el.addEventListener('table-preview',({detail})=>{
+          const next=sheets[p].slice();next[i]=value(i);
+          const left=Math.max(0,63-upper(next));
+          detail.message=value(i)+'점 · 상단 '+upper(next)+'점 · '+(left?'보너스까지 '+left+'점':'보너스 +35점');
+        });
         if (!open)
           ui.why(
             el,

@@ -415,7 +415,7 @@ for (const [id, w] of [
 ])
   register(
     id,
-    '기물을 선택한 뒤 목적지를 누릅니다. 잡은 기물은 자기 차례에 빈칸에 놓을 수 있습니다. 적진에 들어가거나 나올 때 승격할 수 있고, 상대 왕을 외통수로 만들면 승리합니다. 기물을 길게 누르면 이름과 움직임이 보입니다.',
+    '기물을 선택한 뒤 목적지를 누릅니다. 잡은 기물은 자기 차례에 빈칸에 놓을 수 있습니다. 적진에 들어가거나 나올 때 승격할 수 있고, 상대 왕을 외통수로 만들면 승리합니다. 기물을 길게 누르면 이름과 움직임이 보입니다. 연속 왕수로 네 번 반복하면 왕수를 건 쪽이 집니다.' + (w===5?' 그 외 네 번 반복은 선수 패입니다.':' 그 외 네 번 반복은 무승부입니다. 두 왕 모두 적진 3단 안에 있고 왕수가 아니면 합의로 입옥 판정을 할 수 있습니다. 왕을 제외하고 비차·각행은 5점, 나머지는 1점이며 양쪽 모두 24점 이상이면 무승부입니다.'),
     (ui) => {
       let board = Array(w * w).fill(null),
         hands = [[], []],
@@ -621,10 +621,10 @@ for (const [id, w] of [
         if (m.promote) ui.fx(cell, 'glow', { color: '#ff7a5c', delay: 140 });
         if (check) ui.fx(ui.board.querySelector('.board-grid .cell.in-check'), 'glow', { color: '#ff5a3a', delay: 200 });
         if (seen.get(key) >= 4) {
-          // Repeating by checking every move loses; any other repetition is a draw, with the
-          // draw jingle like any other result.
-          const loser = perpetualChecker(log),
-            why = loser < 0 ? '동일 국면 네 번 · 무승부' : '연속 왕수로 같은 국면 네 번 · ' + seats[1 - loser] + ' 승리';
+          const checker = perpetualChecker(log);
+          const loser = checker >= 0 ? checker : w === 5 ? 0 : -1;
+          const why = loser < 0 ? '동일 국면 네 번 · 무승부' :
+            (checker >= 0 ? '연속 왕수' : '미니 쇼기 · 동일 국면 네 번 · 선수 패') + ' · ' + seats[1 - loser] + ' 승리';
           ui.victor(loser < 0 ? -1 : 1 - loser);
           document.querySelector('#result').textContent = why;
           ui.status(why);
@@ -700,6 +700,10 @@ for (const [id, w] of [
             ko[r] + ' ' + count + '개 · 놓기',
           );
           badge();
+          if(list.length&&ui.mine)piece.addEventListener('table-preview',({detail})=>{
+            const grid=ui.board.querySelector('.board-grid');
+            detail.marks=list.map(m=>grid?.children[m.to]);detail.message=ko[r]+' 재투입 '+list.length+'곳';
+          });
           if (!list.length)
             ui.why(
               piece,
@@ -827,6 +831,21 @@ for (const [id, w] of [
             w - (i % w) + '筋 ' + (Math.floor(i / w) + 1) + '段' +
               (v ? ' ' + (ui.duo ? seats[v.p] + ' ' : v.p ? '상대 ' : '내 ') + kind + (v.r === v.r.toLowerCase() ? '(승격)' : '') : ''),
           );
+          if(ui.mine&&!promos)cell.addEventListener('table-preview',({detail})=>{
+            const opts=moves.filter(m=>m.from===selected&&m.to===i);
+            if(!opts.length){
+              const targets=[...new Set(moves.filter(m=>m.from===i).map(m=>m.to))];
+              detail.marks=targets.map(j=>cells[j]);detail.message='이동 가능 '+targets.length+'곳';return
+            }
+            detail.message=opts.map(m=>{
+              const b=board.slice(),h=hands.map(a=>a.slice());
+              if(b[i])h[p].push(b[i].r.toUpperCase());
+              if(typeof m.from==='number')b[m.from]=null;else h[p].splice(h[p].indexOf(m.from),1);
+              b[i]={r:m.promote?m.r.toLowerCase():m.r,p};
+              const n=1+(seen.get(JSON.stringify([b,h.map(a=>a.sort()),1-p]))||0);
+              return (m.promote?'승격 ':'')+face(b[i].r)+(n>=3?' · 동일 국면 '+n+'회'+(w===5?' (4회 시 연속 왕수 외 선수 패)':''):'');
+            }).join(' / ');
+          });
           if (v?.r === 'K' && v.p === p && check) cell.classList.add('in-check');
           // The kanji rides in its own box so it can slide with the wedge (::before).
           if (v) cell.replaceChildren(element('span', 'koma-face', cell.textContent));
@@ -853,6 +872,19 @@ for (const [id, w] of [
             );
         });
         komadai(0, p, moves);
+        if (w===9 && moves.length && !ui.ended && !check && !inCheck(board,1-p) &&
+          [0,1].every(q=>board.some((v,i)=>v?.p===q && v.r==='K' && depth(i,q)<3))) {
+          const pts=[0,1].map(q=>hands[q].concat(board.filter(v=>v?.p===q).map(v=>v.r))
+            .reduce((n,r)=>n+(r==='K'?0:'RB'.includes(r.toUpperCase())?5:1),0));
+          const row=ui.row();
+          const result=pts[0]>=24 && pts[1]>=24 ? -1 : pts[0]>pts[1]?0:1;
+          const title='입옥 점수 '+pts.join(' 대 ')+' · '+(result<0?'무승부':seats[result]+' 승리');
+          if (ui.mine) ui.button(row,'입옥 판정 · '+pts.join(' 대 '),()=>{
+            if(!window.confirm(title+'로 대국을 끝낼까요?'+(ui.duo?' 두 분 모두 동의해야 합니다.':'')))return;
+            ui.victor(result);ui.status(title);
+            document.querySelector('#result').textContent=title;
+          },'opt-key',-1e9);
+        }
         if (typeof selected === 'string' && !promos && ui.mine)
           ui.status((check ? '왕수! ' : '') + face(selected) + '(' + ko[selected] + ') · 놓을 빈칸을 고르세요');
         if (promos) {

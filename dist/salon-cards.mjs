@@ -127,6 +127,11 @@ function lost(s) {
           play ? playWeight(x) : discardWeight(x),
           play ? "원정에 놓기" : "버리기",
           c(x),
+          play ? { forecast:(()=>{
+            const cards=[...r,x],mult=1+cards.filter(y=>!n(y)).length;
+            const total=sum(cards.map(n)),score=(total-20)*mult+(cards.length>=8?20:0);
+            return "투자 "+mult+"배 · 숫자 합 "+total+" / 20 · 현재 "+score+"점"+(score<0?" · 손익분기까지 "+Math.ceil(-score/mult):"");
+          })() } : undefined,
         );
       }
     });
@@ -287,6 +292,8 @@ function six(s) {
           : 5 - s.rows[dest(x)].length - (x - s.rows[dest(x)].at(-1)) * 0.04,
         "내 카드",
         x % 5 ? 0 : 2,
+        { forecast:dest(x)<0?"모든 줄보다 작아요 · 인수할 줄 선택":
+          "현재 "+(dest(x)+1)+"열 · "+(s.rows[dest(x)].length===5?"인수 "+sum(s.rows[dest(x)].map(bulls))+"벌점":(s.rows[dest(x)].length+1)+"번째 자리")+" · 상대 패에 따라 변동", row:dest(x) },
       ),
     );
   return v;
@@ -323,7 +330,7 @@ function thanks(s) {
           "남은 칩 − 연속 묶음의 최솟값",
         );
     },
-    s.pot - diff * 0.36 + 1,
+    s.pot - diff * 0.36 + 1,"선택",0,{forecast:"카드 벌점 변화 "+diff+" · 칩 +"+s.pot+" · 순점수 "+(s.pot-diff)},
   );
   if (s.chips[s.p])
     v.act(
@@ -355,7 +362,7 @@ function schotten(s) {
   }
   const v = screen(
       s.card == null
-        ? "경계석에 보낼 카드를 고르세요."
+        ? "경계석 "+s.stones.map(z=>z.owner==null?"◇":z.owner===s.p?"●":"×").join("")+" · ● 내 돌 × 상대"
         : "카드를 놓을 경계석을 고르세요.",
     ),
     name = (x) => sig[Math.floor(x / 9)] + " " + (1 + (x % 9));
@@ -446,7 +453,7 @@ function schotten(s) {
           : a.length && Math.floor(a[0] / 9) === Math.floor(x / 9)
             ? 3
             : 1,
-        "경계석",
+        "경계석",0,{forecast:"내 패 "+(a.length+1)+"/3 · 상대 "+z.a[1-s.p].length+"/3"+(z.first!=null?" · 동점은 먼저 완성한 쪽 승리":"")},
       );
     });
   if (!v.moves.length && !s.done) v.act("차례 넘기기", () => next(s));
@@ -469,6 +476,7 @@ function lama(s) {
   const a = s.hands[s.p],
     v = screen("같은 숫자나 다음 숫자를 내세요. 라마 다음은 1입니다."),
     label = (x) => (x === 7 ? "라마" : String(x));
+  v.prompt+=" 지금 이탈 시 "+sum(uniq(a).map(x=>x===7?10:x))+"벌점 · 중복 "+(a.length-uniq(a).length)+"장 제외";
   v.show("버림 더미", [tile(label(s.top), 1)]);
   v.show(
     "벌점",
@@ -578,7 +586,7 @@ function thegame(s) {
             (a.includes(x + (i < 2 ? -10 : 10)) ? 1.4 : 0) -
             (s.tops.some((u, j) => j !== i && (i < 2) === (j < 2) && (x - u) * (i < 2 ? 1 : -1) > 0 && (x - u) * (i < 2 ? 1 : -1) < d) ? 2 : 0),
         i + 1 + "더미 " + (i < 2 ? "↑ " : "↓ ") + t,
-        i < 2 ? 0 : 2,
+        i < 2 ? 0 : 2,{forecast:(d===-10?"10 역행 · ":i<2?"오름 · ":"내림 · ")+t+" → "+x+(a.includes(x+(i<2?-10:10))?" · 다음 역행 "+(x+(i<2?-10:10)):"")},
       );
     }),
   );

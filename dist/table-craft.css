@@ -1,0 +1,69 @@
+/* Keep the hit plane still. Material lighting lives on the model. */
+html main :is(header,.meta,footer,#moves) :is(button,select):not(.cell):not(.key){
+ min-height:44px;min-width:44px;font-size:max(12px,.8rem);touch-action:manipulation
+}
+html main :is(#surface,.play-area,#casinos) button:focus-visible{outline:3px solid #ffe29a;outline-offset:-3px}
+html main [data-holding],html main [data-forecast]{outline:3px solid #ffda78!important;outline-offset:-3px}
+html main [data-forecast]{outline-color:#69fbe1!important;background-color:#11766d!important}
+.craft-lens{
+ position:fixed;z-index:2147483646;pointer-events:none;
+ min-width:78px;max-width:min(310px,88vw);max-height:40dvh;overflow:hidden;
+ padding:10px 14px;border:1px solid #e8c386;border-radius:15px;
+ background:linear-gradient(142deg,#284443,#0a2023);box-shadow:0 7px 16px #060e1499,inset 0 1px #fff5;
+ color:#fff1d3;font:17px/1.35 system-ui;text-align:center;overflow-wrap:anywhere
+}
+.craft-lens :is(svg,img){width:52px;height:52px;object-fit:contain;display:block;margin:auto}
+.craft-lens span{display:block;color:#8defdb;font-size:15px}
+html[data-material] main :is(.piece-art,.sculpt,.pawnModel,.salon-accessory,.garden-token,.worker,.vegas-held){
+ filter:drop-shadow(0 1px 0 #382215a6) drop-shadow(1px 3px 2px #160c084d)
+}
+html:is([data-material=glass],[data-material=ceramic],[data-material=brass]) main :is(.cut-gem,.piece-art,.garden-token){
+ filter:drop-shadow(-1px -1px 0 #fff7) drop-shadow(1px 2px 0 #51372288) drop-shadow(1px 3px 2px #150e0966)
+}
+html main [data-holding] :is(img,.model,.pawnModel,.sculpt,.piece-art,.cut-gem,.worker,.salon-accessory,.stone){
+ filter:brightness(1.12) drop-shadow(2px 7px 4px #0007)
+}
+@media(prefers-reduced-motion:no-preference){
+ .craft-lens{animation:craftRise .14s ease-out}
+ @keyframes craftRise{from{opacity:.2;transform:translateY(6px) scale(.92)}}
+}
+html dialog.clip-player[open]{display:grid;grid-template-columns:1fr 1fr;gap:6px;box-sizing:border-box;width:min(96vw,500px);max-height:99dvh;overflow:auto}
+html dialog.clip-player video{grid-column:1/-1;width:auto;max-width:100%;height:min(112vw,calc(96dvh - 124px));object-fit:contain}
+html dialog.clip-player button{margin:0;font-size:14px;min-height:44px;white-space:normal}
+html[data-shelf=second-piano] main header .film-clip{width:auto;flex:none}
+@media(orientation:landscape){
+ html dialog.clip-player[open]{grid-template-columns:auto minmax(118px,154px);grid-template-rows:repeat(4,1fr);width:max-content;max-width:98vw}
+ html dialog.clip-player video{grid-area:1/1/5/2;height:min(91dvh,calc(123vw - 232px));max-width:60vw}
+}
+html[data-shelf=second] main #surface.g36 .cell.rod{aspect-ratio: .68;min-height:0}
+html.table-wide[data-shelf=second] main .tray:not(.enlarged) #surface.board:is(.g19,.g20,.g28,.g37){width:97cqw;max-width:97cqw}
+html[data-shelf=second] main #surface.g27 .cell:nth-child(9n+1),
+html[data-shelf=second] main #surface.g27 .cell:nth-child(9n+4),
+html[data-shelf=second] main #surface.g27 .cell:nth-child(9n+7){border-left:3px solid #e9b96c}
+html[data-shelf=second] main #surface.g35 .cell{font-size:clamp(16px,5vmin,27px)}
+html[data-shelf=second] main #surface .cell.legal{cursor:pointer}
+html[data-shelf=second] main #surface.g36 .cell.picked{outline:3px solid #ffcf74;outline-offset:-3px}
+
+html[data-shelf=second] main #surface.g36 .cell.rod{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
+html[data-shelf=second] main #surface.g36 .spindle{flex:0 1 80px;min-height:0;align-items:center;margin:0;width:100%}
+html[data-shelf=second] main #surface.g36 .spindle .ring{margin:0 auto;max-height:20%;min-width:0;flex-shrink:1}
+html.table-wide:is([data-kit=salon-go],[data-kit=salon-santorini],[data-kit=salon-lucky],[data-kit=salon-quixo]) main .play-area #board{container-type:size;height:100%!important;align-self:stretch!important;box-sizing:border-box}
+html.table-wide:is([data-kit=salon-go],[data-kit=salon-santorini],[data-kit=salon-lucky],[data-kit=salon-quixo]) main .play-area #board .grid{width:min(96cqw,calc(96cqh - 30px))!important;margin:auto;min-width:0!important}
+html.table-wide:is([data-kit=salon-go],[data-kit=salon-santorini],[data-kit=salon-lucky],[data-kit=salon-quixo]) main .play-area #board .grid>*{min-width:0!important;min-height:0!important;max-width:100%}
+html.table-wide[data-kit=salon-six] main .play-area #board [data-key$='열']{display:flex;align-items:center;gap:3px;padding:2px;min-height:0}
+html.table-wide[data-kit=salon-six] main .play-area #board [data-key$=열] .row{flex-wrap:nowrap;overflow-x:auto}
+html[data-shelf=second-piano] #demoNotes+.film-clip{display:inline-block;width:auto;padding:6px}
+
+html.table-wide[data-kit=salon-go] main .play-area #board .grid{
+ height:min(96cqw,calc(96cqh - 30px))!important;
+ aspect-ratio:1;box-sizing:border-box;grid-template-rows:repeat(9,minmax(0,1fr))!important;
+ grid-template-columns:repeat(9,minmax(0,1fr))!important
+}
+html.table-wide[data-kit=salon-go] main .play-area #board .grid>*{
+ width:100%!important;height:100%!important;box-sizing:border-box;padding:0!important;aspect-ratio:1
+}
+body[data-game=go] main .grid .piece{
+ background-image:radial-gradient(circle,var(--star,transparent) 0 2px,transparent 2.6px),
+ linear-gradient(90deg,transparent calc(50% - .75px),#79512e calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .75px)),
+ linear-gradient(transparent calc(50% - .75px),#79512e calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .75px))
+}

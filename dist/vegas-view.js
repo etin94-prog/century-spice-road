@@ -72,7 +72,11 @@ function vegasPicture(path, fallback, className) {
  else img.addEventListener('load', paint, {once:true});
  return face;
 }
+let lastPhase;
 function render(){
+  if(lastPhase==='roll' && game?.phase==='place')cardAudio.cue('roll');
+  if(lastPhase==='place' && game?.phase!=='place')cardAudio.cue('chipStack');
+  lastPhase=game?.phase;
   const oldDice=[...document.querySelectorAll('#dice [data-roll]')].map(d=>({value:d.dataset.roll,rect:d.getBoundingClientRect()}));
   const oldStacks=new Map([...document.querySelectorAll('.casino .owner')].map(el=>[el.closest('.casino').dataset.face+'-'+el.dataset.stack,el.querySelectorAll('.vegas-held').length]));
   if(online){if(!online.initialized)return;game=g.board;}
@@ -90,6 +94,14 @@ function render(){
   $('seats').innerHTML=game.players.map((p,i)=>'<div class="seat '+(!settled&&i===game.turn?'active':'')+'" style="--seat:'+colors[i]+'"><b>'+name(i)+(levels.includes(p.level)?' · '+p.level:'')+'</b><br>남은 주사위 '+p.left+'</div>').join('');
   document.querySelectorAll('.casino[data-face]').forEach(button=>{
     const face=Number(button.dataset.face), casino=game.casinos[face];
+    button.addEventListener('table-preview',({detail})=>{
+      const counts=casino.counts.slice();
+      counts[game.turn]+=game.roll.filter(n=>n===face).length;
+      const rank=counts.map((n,i)=>i).filter(i=>counts[i]&&counts.lastIndexOf(counts[i])===counts.indexOf(counts[i])).sort((a,b)=>counts[b]-counts[a]);
+      const pos=rank.indexOf(game.turn);
+      detail.message='배치 후 '+counts[game.turn]+'개 · '+(pos<0?'동수 제외':pos>=casino.notes.length?'지급권 밖':(pos+1)+'위 · '+money(casino.notes[pos]))+' 예상';
+      detail.marks=[...document.querySelectorAll('#dice [data-roll]')].filter(d=>+d.dataset.roll===face);
+    });
     const mat=document.createElement('span');
     mat.className='night-mat';
     mat.style.backgroundPosition=(face%3)*50+'% '+Math.floor(face/3)*100+'%';
@@ -110,7 +122,10 @@ function render(){
       const player=Number(owner.dataset.stack), stack=document.createElement('span');
       stack.className='vegas-stack';stack.setAttribute('aria-hidden','true');
       for(let i=0;i<casino.counts[player];i++) stack.append(vegasPicture('die-p'+player+'-'+(face+1),glyph[face],'vegas-held'));
-      owner.title=owner.textContent;
+      const count=casino.counts[player];
+      const tied=count>0&&casino.counts.indexOf(count)!==casino.counts.lastIndexOf(count);
+      owner.classList.toggle('tied',tied);
+      owner.title=owner.textContent+(tied?' · 현재 동수 제외':'');
       owner.replaceChildren(stack);
       const added=[...stack.children].slice(oldStacks.get(face+'-'+player)||0);
       if(added.length && !matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -156,6 +171,6 @@ function render(){
 $('close').onclick=()=>$('modal').close();
 $('modal').onclose=schedule;
 $('modal').oncancel=e=>{if(!game)e.preventDefault();};
-$('guide').onclick=()=>modal('플레이 방법','<p>남은 주사위를 모두 굴리고 눈 하나를 고르세요. 그 눈이 나온 주사위는 전부 같은 번호 카지노에 놓습니다.</p><p>모두 배치를 마치면 카지노별로 정산합니다. 같은 개수를 놓은 사람은 모두 제외하고, 남은 사람이 개수 순서대로 가장 큰 지폐부터 한 장씩 받습니다.</p><p>4라운드 합계가 가장 크면 우승합니다. 동점이면 지폐가 많은 사람이 앞서고, 장수도 같으면 공동 순위입니다.</p>');
+$('guide').onclick=()=>modal('플레이 방법','<button type="button" id="vegasDemo">주사위 배치 시범</button><div id="demoRoll" aria-live="polite"></div><p>남은 주사위를 모두 굴리고 눈 하나를 고르세요. 그 눈이 나온 주사위는 전부 같은 번호 카지노에 놓습니다.</p><p>모두 배치를 마치면 카지노별로 정산합니다. 같은 개수를 놓은 사람은 모두 제외하고, 남은 사람이 개수 순서대로 가장 큰 지폐부터 한 장씩 받습니다.</p><p>4라운드 합계가 가장 크면 우승합니다. 동점이면 지폐가 많은 사람이 앞서고, 장수도 같으면 공동 순위입니다.</p>');
 $('setupTop').onclick=setup;
 if(roomIdFromUrl()){if(roomIdFromUrl().startsWith('ce000005'))enterOnline(roomIdFromUrl());else location.replace('index.html'+location.search);}else if(game)render();else setup();

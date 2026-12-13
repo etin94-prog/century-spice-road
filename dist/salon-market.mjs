@@ -46,6 +46,7 @@ function sale(s) {
     ),
   );
   if (s.buy) {
+    v.prompt+=" 포기하면 "+Math.ceil(s.bids[s.p]/2)+" 지불 · "+Math.floor(s.bids[s.p]/2)+" 반환";
     const hi = Math.max(...s.bids);
     for (let x = hi + 1; x <= s.money[s.p]; x++)
       v.act(
@@ -199,6 +200,7 @@ function society(s) {
   const hi = Math.max(...s.bid.map(sum)),
     own = sum(s.bid[s.p]),
     amount = own + sum(s.extra);
+  v.prompt+=" 현재 입찰 "+amount+" · 지불 시 잔액 "+(sum(s.hand[s.p])-amount)+" · 최저 현금은 탈락";
   s.hand[s.p]
     .filter((x) => !s.bid[s.p].includes(x) && !s.extra.includes(x))
     .forEach((x) =>
@@ -254,18 +256,18 @@ function society(s) {
 }
 function coloretto(s) {
   const colors = s.n === 3 ? 6 : 7,
-    joker = 7,
+    joker = 7, golden = 9,
     bonus = 8;
   const points = (a) => {
     let n = seq(colors).map((c) => a.filter((x) => x === c).length);
-    let wild = a.filter((x) => x === joker).length;
+    let wild = a.filter((x) => x === joker||x===golden).length;
     while (wild--) {
       let best = n
         .map((v, i) => ({ v, i }))
         .sort((a, b) => b.v - a.v)
         .slice(0, 3)
         .find((o) => o.v < 6);
-      n[best?.i ?? 0]++;
+      n[best?.i ?? n.indexOf(Math.max(...n))]++;
     }
     return (
       sum(
@@ -284,7 +286,7 @@ function coloretto(s) {
       ...copies(9, seq(colors)),
       joker,
       joker,
-      joker,
+      golden,
       ...copies(10, [bonus]),
     ]);
     s.hand = shuffle(seq(colors))
@@ -297,10 +299,10 @@ function coloretto(s) {
     s.out = [];
     s.draw = null;
   }
-  const label = (x) => (x === bonus ? "+2" : x === joker ? "조커" : color(x)),
+  const label = (x) => (x === bonus ? "+2" : x === joker ? "조커" : x===golden?"황금 조커":color(x)),
     v = screen(
       s.draw == null
-        ? "카드를 한 장 뽑거나 한 줄 전체를 가져오세요."
+        ? (s.last?"마지막 라운드 · 줄을 모두 받으면 정산합니다":s.rows.some(r=>r?.includes(golden))?"황금 조커가 있는 줄을 받으면 한 장 더 공개합니다":"카드를 한 장 뽑거나 한 줄 전체를 가져오세요.")
         : "뽑은 카드를 놓을 줄을 고르세요.",
     );
   s.hand.forEach((a, i) =>
@@ -333,6 +335,10 @@ function coloretto(s) {
         i + 1 + "열 받기",
         () => {
           s.hand[s.p].push(...r);
+          if(r.includes(golden)&&s.deck.length){
+            if(s.deck.length<=16)s.last=true;
+            s.hand[s.p].push(s.deck.pop());
+          }
           s.rows[i] = null;
           s.out.push(s.p);
           if (s.out.length === s.n) {
@@ -345,14 +351,14 @@ function coloretto(s) {
           } else next(s, (p) => !s.out.includes(p));
         },
         points([...s.hand[s.p], ...r]) - points(s.hand[s.p]),
-        "수집",
+        "수집",0,{forecast:(r.includes(golden)?"추가 공개 전 ":"조커 포함 ")+points(s.hand[s.p])+" → "+points([...s.hand[s.p],...r])+"점 · 상위 세 색만 가산"},
       );
   });
   if (s.draw == null && s.deck.length && s.rows.some((r) => r && r.length < 3))
     v.act(
       "카드 뽑기",
       () => {
-        if (s.deck.length <= 15) s.last = true;
+        if (s.deck.length <= 16) s.last = true;
         s.draw = s.deck.pop();
       },
       2,
@@ -453,7 +459,7 @@ function red(s) {
         },
         (x != null && y != null ? -1 : 1) + Math.min(margin / 200, 1),
         x == null ? "규칙만 변경" : redName(x) + " 놓기",
-        r,
+        r,{forecast:rules[r]+" · "+Math.floor(rate(mine,r)/100)+"장 우세 · 최고 "+redName(rate(mine,r)%100-1)},
       );
     };
     for (const x of a) {

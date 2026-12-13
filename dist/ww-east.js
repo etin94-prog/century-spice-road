@@ -336,6 +336,10 @@ register(
       );
       button.style.backgroundImage = 'url(' + hwatuFace(c) + ')';
       button.dataset.card = c;
+      if(fn)button.addEventListener('table-preview',({detail})=>{
+        detail.marks=sameMonth(c).map(x=>ui.board.querySelector('.hana-field [data-card="'+x+'"]')).filter(Boolean);
+        detail.message=months[c>>2]+' · 바닥 짝 '+detail.marks.length+'장';
+      });
       button.append(
         element('span', 'hana-kind', kindNames[kinds[c]]),
         element('span', 'hana-month', months[c >> 2]),

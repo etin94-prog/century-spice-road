@@ -12,6 +12,7 @@
   function paint() {
     root.classList.toggle('card-expanded', expanded || Boolean(fullscreen()));
     root.classList.toggle('card-landscape', landscape);
+    root.classList.toggle('table-wide', innerWidth < innerHeight ? landscape : innerHeight <= 580);
     full.setAttribute('aria-pressed', String(expanded || Boolean(fullscreen())));
     wide.setAttribute('aria-pressed', String(landscape));
   }
@@ -43,6 +44,8 @@
     }
   }
 
+  window.addEventListener('resize', paint);
+  paint();
   full.addEventListener('click', toggleFull);
   wide.addEventListener('click', () => {
     landscape = !landscape;

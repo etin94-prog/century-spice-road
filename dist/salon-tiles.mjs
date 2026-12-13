@@ -348,6 +348,7 @@ function quarto(s) {
         s.board.some((v, i) => v == null && win(i, x)) ? -5 : 1,
         "건넬 말",
         x & 2 ? 3 : 1,
+        {forecast:attr(x)+" · 상대 즉시 완성 "+s.board.filter((cell,i)=>cell==null&&win(i,x)).length+"곳"},
       ),
     );
   else
@@ -669,7 +670,7 @@ function quixo(s) {
             : Math.max(
                 ...rows.map((l) => l.filter((k) => b[k] === mark).length),
               ),
-        "밀어 넣기",
+        "밀어 넣기",0,{forecast:(step===1?"←":step===-1?"→":step===5?"↑":"↓")+(winner===mark?" 다섯 개 완성":winner?" 상대 줄 완성":" "+Math.abs((j-i)/step)+"칸 이동"),trace:seq(Math.abs((j-i)/step)+1).map(k=>i+step*k)},
       );
     }
   }
@@ -739,7 +740,10 @@ function gobble(s) {
                   : 1,
           (from == null ? "손안의 말" : pos(from, 3)) +
             " · " +
-            ["소", "중", "대"][size],
+            ["소", "중", "대"][size],0,
+          {forecast:(top(i)?"덮을 말 "+["소","중","대"][top(i).size]:"빈칸")+
+            (from!=null&&s.board[from].length>1?" · 드러날 말 "+["소","중","대"][s.board[from].at(-2).size]:"")+
+            (w==null?"":w===s.p?" · 세 말 연결":" · 상대 세 말 연결")},
         );
       });
   }
