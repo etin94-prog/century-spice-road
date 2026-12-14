@@ -761,6 +761,7 @@ function inspect(g,i){
   actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+priceTag(a),'green',!ok||!E.room(s,a))
   if(['planet','tarot','spectral'].includes(a.t))actions+=btn('buyuse','구매 후 사용 '+money(p),'blue',!ok||!E.usable(s,a,sel))
   if(a.t==='pack'&&a.k==='buffoon'&&s.j.length>=S.slots(s))actions+='<p class="packfull">조커 칸이 가득 찼어요. 팩을 열어도 조커를 받으려면 먼저 하나를 판매해야 합니다.</p>'
+  if(ok)actions+='<p data-budget>결제 후 '+money(s.money-p)+' · 잔액만 반영한 기본 이자 '+money(E.baseInterest(s))+' → '+money(E.baseInterest(s,s.money-p))+'</p>'
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
   else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
  }

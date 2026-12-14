@@ -375,3 +375,19 @@ test('all gambits have artwork, choreography and a playable score',async()=>{
  }
  assert.equal(icons.size,200)
 })
+
+test('long games telegraph before collapse and resume at the same squares',()=>{
+ const g=fixture([['R',20],['K',24]],[['P',4]],['coconut'])
+ R.start(g);g.turn=R.crumbleLimit(g)-2;g.skip=true
+ R.act(g,null)
+ assert.equal(g.crumbling,false)
+ g.skip=true
+ const restored=JSON.parse(JSON.stringify(g))
+ for(const a of [g,restored]){
+  R.act(a,null)
+  assert.equal(a.crumbling,true)
+  assert.equal(a.warning.length,2)
+  assert.equal(a.holes.length,0)
+ }
+ assert.deepEqual(g.warning,restored.warning)
+})

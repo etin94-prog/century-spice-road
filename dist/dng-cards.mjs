@@ -301,6 +301,15 @@ export function values(p){
 }
 export const total=p=>values(p).reduce((a,b)=>a+b,0)
 export const bust=p=>total(p)>p.limit
+// Unordered composition only. On-play effects and the next shuffle are unknown.
+export function hitCounts(p){
+ let over=0,hand=0
+ for(const c of p.draw){
+  if(c.handy||c.foil)hand++
+  else if(bust({...p,table:[...p.table,c]}))over++
+ }
+ return {over,hand,size:p.draw.length}
+}
 export const score=p=>bust(p)?0:total(p)
 export function bonus(p){
  const out={H:0,S:0,C:0,D:0},v=values(p)

@@ -28,7 +28,10 @@ const url=process.env.INS_URL||'http://127.0.0.1:8198/'
   assert.equal(await page.locator('#roguelike nav a[href="inscryption.html"]').count(),1)
   await page.click('a[href="inscryption.html"]')
   await page.waitForSelector('.cover');await shot('title')
+  const assisted=width===390
+  if(assisted)await page.check('#squirrelAid')
   await click('start');await shot('map')
+  assert.equal(!!(await state()).squirrelAid,assisted)
   await click('fullMap')
   assert.equal(await page.locator('.map .node').count(),(await state()).rows.flat().length)
   await shot('full map');await click('fullMap')
@@ -38,6 +41,7 @@ const url=process.env.INS_URL||'http://127.0.0.1:8198/'
   if((await state()).screen==='event')await click('leave')
   await click('visit 0');await shot('battle')
   const firstBattle=(await state()).b
+  if(assisted)assert.equal(firstBattle.hand.at(-1).id,'sq')
   assert((await page.locator('.scale small').textContent()).includes('패배까지 '+(5+firstBattle.scale)+'점'))
   await click('hand 0');await click('slot me 0')
   let g=await state(),i=g.b.hand.findIndex(x=>x.cost==='b1')

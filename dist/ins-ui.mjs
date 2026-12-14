@@ -104,8 +104,9 @@ function refreshAccount(){
  if(storage?.conflict&&!title){title=true;panel='';render();return}
  if($('insAccount'))$('insAccount').innerHTML=account()
 }
+const aidChoice='<label><input type="checkbox" id="squirrelAid" style="width:20px;height:20px;min-height:0;vertical-align:middle"> 입문 지원 · 본편 1막 매 전투 첫 손패에 다람쥐 1장 추가</label>'
 function cover(){
- return '<section class="cover">'+eyebrow('A   C A R D   O D Y S S E Y')+'<h1>INSCRYPTION</h1><h2>인스크립션</h2>'+row((g?primary('resume','이어하기'):'')+(g?.mod?btn('story','본편으로'):g?btn('new','새 게임'):primary('start','새 게임'))+btn('challenges','케이시 도전')+btn('scope','구현 범위'))+'<p>'+(g?actName()+' · '+g.meta.runs+'번째 여정':'촛불 두 개. 저울 하나. 당신의 첫 패를 받으세요.')+'</p><div id="insSpeed"></div><div id="insAccount">'+account()+'</div><small>비공식 한국어 웹 재현판</small></section>'
+ return '<section class="cover">'+eyebrow('A   C A R D   O D Y S S E Y')+'<h1>INSCRYPTION</h1><h2>인스크립션</h2>'+row((g?primary('resume','이어하기'):'')+(g?.mod?btn('story','본편으로'):g?btn('new','새 게임'):primary('start','새 게임'))+btn('challenges','케이시 도전')+btn('scope','구현 범위'))+(g?'':aidChoice)+'<p>'+(g?actName()+' · '+g.meta.runs+'번째 여정':'촛불 두 개. 저울 하나. 당신의 첫 패를 받으세요.')+'</p><div id="insSpeed"></div><div id="insAccount">'+account()+'</div><small>비공식 한국어 웹 재현판</small></section>'
 }
 const symbols={paint:'✎',tribe:'♧',prospect:'◆',pick:'♧',fight:'×',elite:'✶',fire:'♨',altar:'△',bag:'⊞',wood:'♜',shop:'◇',trade:'⇄',merge:'⊕',bone:'☠',trial:'?',boss:'♛',bless:'☆',cost:'◈'}
 let fullMap=false
@@ -309,7 +310,7 @@ function screen(){
  case 'event':return event()
  case 'death':return g.parts.length<3?head('죽음 카드', ['비용','공격과 체력','인장'][g.parts.length]+'을 물려줄 카드', '당신이 남긴 카드는 다음 여정에 다시 나타날 수 있습니다.')+spread(g.options,'part'):
  head('죽음 카드','이름을 남기세요.')+'<input id="name" maxlength="12" placeholder="여행자" aria-label="죽음 카드 이름">'+primary('part','초상 남기기')
- case 'lost':return head('불이 꺼졌다','다음 여행자에게','새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')
+ case 'lost':return head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')
  case 'eye':return head('유물','어떤 눈을 고르겠습니까?')+row(btn('eye plain','평범한 눈')+btn('eye magic','빛나는 눈'))
  case 'camera':return head('달이 졌다','탁자 위의 카메라',g.meta.film?'필름이 들어 있다.':'필름이 없다. 오두막의 시계에 비밀이 남아 있다.')+primary('photo',g.meta.film?'레쉬 촬영':'다음 여정에 흔적 남기기')
  case 'starter':return head('ACT II','첫 덱을 고르세요.','야수는 피, 망자는 뼈, 기계는 전력, 마법은 목스를 사용합니다. 이제 보조 덱이 없습니다.')+row(groups.map(([n],i)=>btn('starter '+i,n+' 덱')).join(''))
@@ -378,7 +379,7 @@ function popup(){
  const scroll=book.open?book.scrollTop:0
  let html=''
  switch(panel){
- case 'new':html=head('새 게임','본편을 처음부터 시작할까요?','본편 진행과 해금이 초기화됩니다. 로그인 중이면 서버에도 반영됩니다. 케이시 기록은 유지됩니다.')+primary('start','본편 초기화 후 시작');break
+ case 'new':html=head('새 게임','본편을 처음부터 시작할까요?','본편 진행과 해금이 초기화됩니다. 로그인 중이면 서버에도 반영됩니다. 케이시 기록은 유지됩니다.')+aidChoice+primary('start','본편 초기화 후 시작');break
  case 'challenges':html=challengeMenu();break
  case 'catalog':html=head('FIELD GUIDE','카드와 정수','카드를 누르면 비용, 인장 효과와 제단에서 옮길 수 있는 정수를 확인할 수 있습니다.')+
   '<input type="search" id="filter" placeholder="카드명 또는 인장" aria-label="도감 검색">'+
@@ -487,7 +488,7 @@ document.addEventListener('click',e=>{
  }
  case 'story':modSave=g;g=story;mode='story';panel='';title=true;clear();break
  case 'skin':G.buySkin(g);break
- case 'start':g=G.fresh();title=false;panel='';clear();break
+ case 'start':g=G.fresh();if(document.getElementById('squirrelAid')?.checked)g.squirrelAid=true;title=false;panel='';clear();break
  case 'resume':title=false;break
  case 'home':title=true;clear();break
  case 'close':panel='';if(tool>=0&&g?.items[tool]==='glass')clear();break

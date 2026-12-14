@@ -110,3 +110,16 @@ test('ordinary defeat costs a candle and boss defeat starts a death card',()=>{
  g.lives=2;B.fight(g,true);assert.equal(g.lives,1)
  g.b.result='loss';G.settle(g);assert.equal(g.screen,'death')
 })
+
+test('optional opening squirrel survives restart, preserves fair draw and does not enter challenges',()=>{
+ const base=G.fresh(42),aid=G.fresh(42)
+ aid.squirrelAid=true
+ B.fight(base);B.fight(aid)
+ assert.deepEqual(aid.b.hand.slice(0,-1),base.b.hand)
+ assert.equal(aid.b.hand.at(-1).id,'sq')
+ assert.equal(new Set(aid.b.hand.map(c=>c.uid)).size,aid.b.hand.length)
+ G.restart(aid);assert.equal(aid.squirrelAid,true)
+ const first=G.challenge(42,0,[]),second=structuredClone(first)
+ second.squirrelAid=true
+ B.fight(first);B.fight(second);assert.deepEqual(second.b.hand,first.b.hand)
+})

@@ -1,0 +1,13 @@
+diff --git a/dist/cloverpit-data.js b/dist/cloverpit-data.js
+index 2f9b193..5918b2f 100644
+--- a/dist/cloverpit-data.js
++++ b/dist/cloverpit-data.js
+@@ -1,7 +1,7 @@
+ // Content IDs persist across saves. Append new IDs instead of renumbering symbols.
+ const PitData = (() => {
+   const symbols = ['체리','레몬','클로버','종','다이아','보물','세븐']
+-  const debts = [75,200,666,2222,12500,33333,66666,200000,1000000,6000000,144000000,13824000000,20000000000000]
++  const debts = [60,200,666,2222,12500,33333,66666,200000,1000000,6000000,144000000,13824000000,20000000000000]
+   // Lever cost per spin and base restock cost follow the original per-deadline table.
+   const prices = [1,2,4,6,8,20,24,28,32,108,180,198,214,78,84,120]
+   const restocks = [3,6,20,69,300,1000,2000,7000,43000,375000,9000000,864000000,1300000000000]

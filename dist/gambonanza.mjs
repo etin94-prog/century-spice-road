@@ -173,7 +173,7 @@ function begin(tutorial){
  g=R.newRun(tutorial?0:level,Date.now(),tutorial,data.progress,enhanced);home=false;selected=null;info='';dialog.close()
 }
 function guide(){
- modal(title('첫 대국 안내')+'<rogue-lesson data-game="gambonanza"></rogue-lesson><ol><li>아래 두 줄에 흰 기물을 놓습니다. 기물과 목적지를 차례로 누르세요. 배치 중에는 서로 자리를 바꾸거나 예비로 돌릴 수 있습니다.</li><li>전투에서는 이동, 예비 투입, 대기 중 하나를 고릅니다. 검은 기물을 모두 잡으면 승리합니다. 적을 누르면 이동 범위가 보입니다.</li><li>잡힌 기물은 편성에서 사라집니다. 예비가 있으면 다시 투입하세요. 기본 대기는 세 번입니다.</li><li>일반 AI는 다섯 턴, 강화 AI는 열 턴 동안 포획이 없으면 붕괴가 시작됩니다. 빗금 칸은 다음 턴 뒤 사라집니다. 교착이 세 번이면 런이 끝납니다.</li><li>정산 후 기물, 갬빗, 토큰을 삽니다. 매 다섯 번째 대국은 보스전입니다. 폰부터 퀸은 25승, 킹은 30승이 목표입니다.</li><li>상품을 고정하면 다음 상점에도 남습니다. 새로 뽑기는 기물과 갬빗만 바꾸며 같은 상점에서 쓸 때마다 $2씩 비싸집니다.</li><li>포획 하나당 $1, 남은 황금 기물마다 $2를 받습니다. 이자는 폰에서 $5당, 그 외에는 $15당 $1이며 최대 $5입니다.</li></ol>'+
+ modal(title('첫 대국 안내')+'<rogue-lesson data-game="gambonanza"></rogue-lesson><ol><li>아래 두 줄에 흰 기물을 놓습니다. 기물과 목적지를 차례로 누르세요. 배치 중에는 서로 자리를 바꾸거나 예비로 돌릴 수 있습니다.</li><li>전투에서는 이동, 예비 투입, 대기 중 하나를 고릅니다. 검은 기물을 모두 잡으면 승리합니다. 적을 누르면 이동 범위가 보입니다.</li><li>잡힌 기물은 편성에서 사라집니다. 예비가 있으면 다시 투입하세요. 기본 대기는 세 번입니다.</li><li>일반 AI는 다섯 턴, 강화 AI는 열 턴 동안 포획이 없으면 붕괴가 시작됩니다. 포획이 계속돼도 판의 전체 칸 수 × 2턴이 지나면 붕괴합니다. 빗금 칸은 다음 턴 뒤 사라집니다. 교착이 세 번이면 런이 끝납니다.</li><li>정산 후 기물, 갬빗, 토큰을 삽니다. 매 다섯 번째 대국은 보스전입니다. 폰부터 퀸은 25승, 킹은 30승이 목표입니다.</li><li>상품을 고정하면 다음 상점에도 남습니다. 새로 뽑기는 기물과 갬빗만 바꾸며 같은 상점에서 쓸 때마다 $2씩 비싸집니다.</li><li>포획 하나당 $1, 남은 황금 기물마다 $2를 받습니다. 이자는 폰에서 $5당, 그 외에는 $15당 $1이며 최대 $5입니다.</li></ol>'+
  Object.entries(movesText).map(([t,s])=>'<p class="line">'+pic(t)+'<b>'+names[t]+'</b> '+s+'</p>').join('')+tileGuide()+close())
 }
 function tileGuide(){return title('특수 칸')+'<p>이동해서 들어갈 때 발동합니다. 인접은 상하좌우입니다.</p>'+Object.entries(tiles).map(([k,[n,s,d]])=>'<p><b class="mark '+k+'">'+s+' '+n+'</b> '+d+'</p>').join('')}
@@ -436,7 +436,7 @@ function render(){
  if(['reward','lost','clear'].includes(g.phase)){root.innerHTML=top+'<section class="table results">'+reserve()+'<section class="panel center receipt">'+summary()+'</section>'+cards()+'</section>';return}
  const shopping=g.phase==='shop',placing=g.pending?.kind==='tile'
  const meta=shopping?'다음 대국 준비':phaseNames[g.phase]+' · 아군 '+R.army(g).length+'/'+R.cap(g)+(R.boss(g)==='blind'&&g.phase==='setup'?'':' · 적 '+R.enemies(g).length)
- const clock=g.phase==='battle'?'<span>'+g.turn+'턴 · '+(g.crumbling?'붕괴 진행 중':'붕괴까지 '+(R.crumbleAfter(g)-g.quiet)+'턴')+(R.boss(g)==='freeze'?' · 해제 대기 '+Math.min(3,g.stasisWaits)+'/3':'')+'</span>':''
+ const clock=g.phase==='battle'?'<span>'+g.turn+'턴 · '+(g.crumbling?'붕괴 진행 중':(R.crumbleLimit(g)-g.turn<=R.crumbleAfter(g)?'강제 붕괴까지 '+Math.max(0,R.crumbleLimit(g)-g.turn):'무포획 '+(R.crumbleAfter(g)-g.quiet))+'턴')+(R.boss(g)==='freeze'?' · 해제 대기 '+Math.min(3,g.stasisWaits)+'/3':'')+'</span>':''
  root.innerHTML=top+'<section style="--files:'+g.w+'" class="table '+(shopping&&!placing?'shopping':'')+'">'+reserve()+
  '<div class="arena"><div class="meta"><b>'+meta+'</b>'+clock+'</div>'+board()+controls()+
  (shopping||R.boss(g)?bossInfo():'')+'</div>'+(shopping&&!placing?shopPanel():'')+cards()+'</section>'

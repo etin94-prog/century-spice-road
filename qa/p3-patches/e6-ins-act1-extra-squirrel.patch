@@ -1,0 +1,12 @@
+diff --git a/dist/ins-battle.mjs b/dist/ins-battle.mjs
+index 213fc3c..59252c2 100644
+--- a/dist/ins-battle.mjs
++++ b/dist/ins-battle.mjs
+@@ -257,6 +257,7 @@ export function fight(g,boss=false,elite=false){
+  if(g.act===3&&g.vessels)b.vessels=shuffle(g,Array.from({length:10},(_,i)=>({...g.vessel,s:[...g.vessel.s,gems[i%3]]})))
+  const start=b.hand.length // Smoke is outside the opening-hand check.
+  if(g.act!==2)draw(g,'side',true)
++ if(g.act===1)give(g,'sq')
+  for(let i=0;i<(g.act===2?3:2);i++)draw(g,'deck',true)
+  draw(g,'deck',true,fairIndex(b.deck,b.hand.slice(start)))
+  if(g.boons?.includes('forest'))b.me=b.me.map(()=>unit(g,'fir'))

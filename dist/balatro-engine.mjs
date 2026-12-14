@@ -276,9 +276,13 @@ function rescue(s){
  const bones=live(s).find(j=>j.k==='bones')
  if(bones){replaceJokers(s,s.j.filter(j=>j!==bones));settle(s,true)}
 }
+const interestCap=s=>[5,10,20][tier(s,'interest')]
+export function baseInterest(s,balance=s.money){
+ return s.deck==='green'||[1,6].includes(s.challenge)?0:Math.min(interestCap(s),Math.floor(Math.max(0,balance)/5))
+}
 function settle(s,rescued=false){
  const green=s.deck==='green',boss=s.blind===2,noIncome=[1,6].includes(s.challenge)
- const cap=[5,10,20][tier(s,'interest')]
+ const cap=interestCap(s)
  count(s,'single',s.seen.length===1?1:0,s.seen.length!==1)
  if(boss&&s.last.i===0)unlock(s,'chad')
  if(boss&&s.seen.length===1&&!s.thrown)unlock(s,'matador')
@@ -322,7 +326,7 @@ function settle(s,rescued=false){
  // Gold and rental charges resolve before interest. The remaining receipt
  // is paid once by cash(), including when a saved cash-out is resumed.
  s.money+=gold-rent;s.adjustments=[['금 카드',gold],['임대료',-rent]].filter(([,n])=>n)
- const interest=green||noIncome?0:Math.min(cap,Math.floor(Math.max(0,s.money)/5))
+ const interest=baseInterest(s)
  count(s,'interest',interest===cap?1:0,interest!==cap)
  s.pay=[[rescued?'미스터 본즈 · 구조':'블라인드 보상',rescued?0:reward(s)],['남은 핸드 × '+s.left,noIncome?0:s.left*(green?2:1)],['남은 버리기',green?s.dis:0],['이자',(1+moons)*interest],...payouts,['투자 태그',boss?s.invest:0]]
  if(boss){s.invest=0;if(s.deck==='anaglyph')s.doubles++}

@@ -309,6 +309,7 @@ export function memorial(g,i,name){
 }
 export function restart(g){
  const next=fresh(g.seed,g.meta)
+ if(g.squirrelAid&&!g.mod)next.squirrelAid=true
  for(const k of Object.keys(g))delete g[k]
  Object.assign(g,next)
 }

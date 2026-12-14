@@ -1,0 +1,13 @@
+diff --git a/dist/rh-game.mjs b/dist/rh-game.mjs
+index 435b704..661bedf 100644
+--- a/dist/rh-game.mjs
++++ b/dist/rh-game.mjs
+@@ -19,7 +19,7 @@ export function start(p,floor=0,seed=Date.now(),guide=false){
+  const r=p.run={floor,shakeNeedsRelic:!p.house,house:!!p.house,seed:seed>>>0,initial:seed>>>0,uid:0,round:1,gold:p.up.cash||0,up:{...p.up},levels:{},relics:[],earned:0,guide,history:[],deck:[]}
+  r.deck=Array.from({length:48},(_,n)=>add(r,n))
+  if(floor>=5)r.deck.push(add(r,50))
+- Object.assign(r,{coupon:!!p.up.coupon,unlockBust:!!p.stats?.bust,buys:0,rolls:0,opened:{},rider:p.up.rider?'pending':'',stats:{}})
++ Object.assign(r,{coupon:true,unlockBust:!!p.stats?.bust,buys:0,rolls:0,opened:{},rider:p.up.rider?'pending':'',stats:{}})
+  r.riderOptions=[...sample(r,['seed','wayfarer','clean','reweave','promise','plain','animal','ribbon'],2),sample(r,['debt','risk','monthPack','heavyLight','curseLight','heavyChange'],1)[0]]
+  r.monthOptions=sample(r,Array.from({length:12},(_,i)=>i+1),3)
+  r.brightOptions=sample(r,[0,8,28,40,44],3)

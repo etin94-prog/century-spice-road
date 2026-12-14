@@ -27,7 +27,10 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   else{await page.goto('http://table.test/index.html#roguelike',{waitUntil:'domcontentloaded',timeout:90000});await page.locator('[href="roguehanafuda.html"]').click()}
   await page.waitForSelector('.hero');await shot('home')
   await click('settings');await click('test');await click('speed:2');await click('close')
-  await click('setup');await click('start');await click('close');await page.waitForSelector('.hand .tile');await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth))
+  await click('setup')
+  assert.equal(await page.isChecked('#trialCoupon'),false)
+  if(width===390||width===1366)await page.check('#trialCoupon')
+  await click('start');await click('close');await page.waitForSelector('.hand .tile');await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth))
   await shot('board')
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   assert.equal(await page.locator('.hand .tile').count(),8)
@@ -35,6 +38,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   await settled()
   assert(await page.evaluate(()=>window.hits>=4))
   await page.reload();await page.waitForSelector('.hand');assert.equal((await state()).run.turn,1)
+  assert.equal(!!(await state()).run.trialCoupon,width===390||width===1366)
   for(let n=0;n<36;n++){
    const r=(await state()).run
    if(r.phase==='hand'){

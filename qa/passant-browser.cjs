@@ -76,6 +76,7 @@ const root=path.resolve(__dirname,'../dist')
    await p.reload();await click('resume')
    await p.hover('.boss-icon');await p.locator('.tip-card .tier4').waitFor();await p.mouse.move(1,1)
   }
+  assert.match(await p.locator('[data-boss-plan]').innerText(),/기본 전력.*상대/)
   await shot('boss-route')
   await click('path:standard')
   if(width===1366){

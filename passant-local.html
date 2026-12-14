@@ -1053,6 +1053,14 @@ function stakes(power,cash){
  return '<div class="stakes"><span><b>'+power+'</b>전력</span><span><b class="gold">$'+cash+'</b>승리 보상</span></div>'
 }
 const mystery='<div class="mystery pack-shape" aria-hidden="true"><svg viewBox="0 0 70 94"><g stroke="#0d0c10" stroke-width="3"><path fill="#a8a9ab" d="M18 29 30 18H40L52 29 44 44 54 68 59 75 55 86 35 92 15 86 11 75 16 68 26 44Z"/><path d="M18 29 35 35 52 29M26 44H44M16 68 35 73 54 68M35 73V91" fill="none" opacity=".45"/><circle cx="35" cy="13" r="10" fill="#67656c"/><circle cx="35" cy="13" r="4" fill="#142431"/></g></svg><b>?</b></div>'
+function bossPlan(){
+ const mine=R.difficulty(g.army),hidden=g.modes.includes('blind')
+ const other=hidden?null:R.difficulty(g.enemies.standard)
+ const hint=g.modes.includes('mate')?'메이트 전용 · 킹의 도주 칸부터 막으세요.'
+  :hidden||mine<other?'체크 전에 상대가 되잡을 기물의 가치를 확인하세요.'
+  :'목표 점수에 닿으면 상대 턴 종료 두 번까지 지키세요.'
+ return '<small data-boss-plan>기본 전력 · 나 '+mine+(hidden?'':' / 상대 '+other)+'<br>'+hint+'</small>'
+}
 function choices(){
  const boss=R.boss(g),d=bosses[g.boss]
  const card=(path,name,cls)=>{
@@ -1062,9 +1070,9 @@ function choices(){
  }
  if(g.editor&&!g.edited&&g.round===0)return editorUI()
  if(boss)return `<div class="route boss-route"><article class="boss-preview">
- <h3>보스</h3><div class="boss-row">${stakes(R.difficulty(g.enemies.standard),R.reward(g))}
+ <h3>보스</h3><div class="boss-row">${g.modes.includes('blind')?stakes('?',R.reward(g)):stakes(R.difficulty(g.enemies.standard),R.reward(g))}
  ${g.modes.includes('blind')?'<div class="mystery">?</div>':mini(g.enemies.standard,true)}
- <div>${bossIcon(g.boss)}<br>보스 효과</div></div><p>${d[0]} · ${d[1]}</p>${btn('path:standard','보스 도전','blue')}</article>
+ <div>${bossIcon(g.boss)}<br>보스 효과</div></div><p>${d[0]} · ${d[1]}</p>${bossPlan()}${btn('path:standard','보스 도전','blue')}</article>
  <div class="done">라운드 2 완료</div><div class="done">라운드 1 완료</div></div>`
  return `<div class="route"><div class="bossbar">보스 ${bossIcon(g.boss)} <small>${d[0]} · ${d[1]}</small></div>
  ${!boss&&R.round(g)===1?'<div class="nextbar">라운드 2</div>':''}

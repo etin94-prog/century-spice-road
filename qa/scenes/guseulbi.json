@@ -1,0 +1,9 @@
+{
+ "game": "guseulbi",
+ "page": "guseulbi.html",
+ "task": "첫 장날입니다. 제안된 장치 중 하나를 골라 어디에 놓을지, 왜 그 자리인지 말해 주세요.",
+ "captured": "2026-12-14",
+ "storage": {
+  "guseulbi-v1": "{\"run\":{\"v\":1,\"seed\":728528049,\"rs\":-1166978961,\"board\":\"glass\",\"stage\":1,\"drop\":0,\"earned\":0,\"total\":0,\"grid\":{},\"relics\":[],\"phase\":\"draft\",\"offer\":[\"candle\",\"clover\",\"cat\"],\"hand\":null,\"ledger\":{},\"best\":0,\"last\":null,\"mode\":\"market\",\"history\":[],\"difficulty\":\"normal\",\"banking\":true,\"springs\":2,\"launch\":\"auto\"},\"best\":{\"stage\":0,\"total\":0,\"wins\":0,\"runs\":1},\"opt\":{\"speed\":1,\"sound\":true,\"layout\":\"landscape\",\"fullscreen\":true,\"level\":\"normal\",\"starter\":\"basic\"},\"taught\":true}"
+ }
+}

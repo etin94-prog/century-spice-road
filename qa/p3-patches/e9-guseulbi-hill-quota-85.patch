@@ -1,0 +1,13 @@
+diff --git a/dist/guseulbi-engine.mjs b/dist/guseulbi-engine.mjs
+index ec0ea54..b2fe5c9 100644
+--- a/dist/guseulbi-engine.mjs
++++ b/dist/guseulbi-engine.mjs
+@@ -65,7 +65,7 @@ export function launchX(run){
+  return W/2+Math.round((random(lane)*2-1)*spread)
+ }
+ export const drops=run=>difficulty(run).drops+(has(run,'pouch')?1:0)
+-export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*difficulty(run).quota*(activeCondition(run,stage)?.quota??1))
++export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*difficulty(run).quota*(run.board==='hill'?.85:1)*(activeCondition(run,stage)?.quota??1))
+ export function activeCondition(run,stage=run.stage){
+  const condition=stage>run.stage&&run.pendingCondition?run.pendingCondition:run.condition
+  return stage<=condition?.until&&stage>condition.until-2?CONDITIONS[condition.id]:null

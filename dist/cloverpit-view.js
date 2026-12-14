@@ -66,7 +66,7 @@
       ${warning?'<aside>'+warning+'</aside>':''}
       ${countdown()}
       <main>
-      ${nav('atm','ATM · 입금','hot left')}${nav('phone',s.call?'☎ 전화 받기':'☎ 전화','hot right '+(s.call?'lit':''))}
+      ${nav('atm',E.canEase(s)?'ATM · 입문 지원':'ATM · 입금','hot left')}${nav('phone',s.call?'☎ 전화 받기':'☎ 전화','hot right '+(s.call?'lit':''))}
       <article>
         <aside class="placard"><b>PAY TABLE</b>${D.symbols.map((t,i)=>'<div>'+icons[i]+t+'<b>'+f(E.stats(s).values[i])+'</b></div>').join('')}${nav('guide','패턴 보기')}</aside>
 
@@ -184,6 +184,7 @@
         const n=missing(),take=s.cash<n?s.cash:n
         return ['ATM · 채무 정산',lock()+line('지갑',money(s.cash))+line('예금',f(s.bank)+' / '+f(E.debt(s)))+
           line('부족한 금액',f(n))+
+          (E.canEase(s)?btn('firstAid',s.firstAid?'입문 지원 해제 · 첫 목표 75':'입문 지원 · 첫 목표 60')+'<small>첫 구매·입금 전 선택합니다. 둘째 기한부터 기본 목표로 돌아갑니다.</small>':'')+
           (n>0n?line(take<n?'전액 입금 후 부족액':'부족분 입금 후 지갑',f(take<n?n-take:s.cash-take)):'')+line('라운드 이자 '+E.rate(s)+'%',f(E.interest(s)*(s.bag.includes('vault')?2n:1n)))+
           '<p>입금한 코인은 인출할 수 없습니다. 초과 예금은 다음 기한에 남습니다. 스핀 구매 비용을 지갑에 남겨 두세요.</p>'+
           '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+

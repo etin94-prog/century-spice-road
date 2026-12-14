@@ -44,7 +44,7 @@ async function main(){
   await click('cell');if(await p.locator('.tip').count())await p.locator('.tip [data-a=cell]').click()
   await check();await click('close')
   await click('settings');await click('fast');await click('close')
-  await click('bag');await click('detail');await check();await click('close')
+  await click('bag');await click('detail');assert.match(await p.locator('[data-removal]').innerText(),/토큰/);await check();await click('close')
   for(let j=0;j<4;j++){
    const s=await state(),k=s.offers.find(k=>!['magpie','coal','gift','snail','turtle','cult'].includes(k))
    if(k){await sheet('[data-a=choose][data-v="'+k+'"]');await p.locator('[data-a=choose][data-v="'+k+'"]').click()}

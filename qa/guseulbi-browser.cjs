@@ -128,6 +128,7 @@ async function practice(browser){
  const errors=[]
  page.on('pageerror',e=>errors.push(String(e)))
  await page.goto(base+'/guseulbi.html')
+ assert.match(await page.locator('[data-board="canal"]').innerText(),/입문 추천/)
  await page.click('[data-board="canal"]')
  await page.click('[data-act="practice"]')
  const box=await page.locator('canvas').boundingBox()
@@ -209,6 +210,8 @@ async function market(browser){
   await page.click('[data-act="drop"]')
   await page.click('[data-act="finish"]')
   await page.waitForSelector('[data-act="bank"]')
+  const expected=await page.evaluate(()=>{const r=window.guseulbi.run;return r.springs+' → '+(r.springs+6-r.drop)+'개'})
+  assert((await page.locator('[data-bank-plan]').textContent()).includes(expected))
   if(i===0){
    if(shots)await page.screenshot({path:path.join(shots,'phone-cashout.png')})
    await page.click('[data-act="extend"]')

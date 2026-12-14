@@ -100,7 +100,7 @@ function title(){
  <p class="lead">장치를 엮고 구슬을 떨어뜨려 여덟 번의 장날을 넘기세요.</p></div>
  <section class="title-config">
  <h2>판 고르기</h2>
- <div class="boards">${Object.entries(G.BOARDS).map(([id,board])=>`<button type="button" data-board="${id}" aria-pressed="${ui.board===id}">${boardSvg(id)}<b>${board.name}</b><small>${board.desc}</small></button>`).join('')}</div>
+ <div class="boards">${Object.entries(G.BOARDS).map(([id,board])=>`<button type="button" data-board="${id}" aria-pressed="${ui.board===id}">${boardSvg(id)}<b>${board.name}</b><small>${({canal:'입문 추천 · ',hill:'빠른 낙하 · ',glass:'중앙 집중 · ',yard:'기본 판 · '})[id]}${board.desc}</small></button>`).join('')}</div>
  <div class="settings">${setting('level','장날 난이도',G.DIFFICULTIES)}${setting('starter','시작 꾸러미',G.STARTERS)}</div>
  <div class="actions">
   ${store.run?`<button type="button" class="primary" data-act="resume">이어 하기 · ${store.run.stage}번째 장날</button>`:''}
@@ -231,7 +231,7 @@ function refresh(){
  }else if(run.phase==='bank'){
   const remaining=G.drops(run)-run.drop
   html=`<div class="bank-stamp"><h3>장날 목표 달성</h3><b>${won(have)}냥</b></div>
-  <p class="muted">남은 낙하 ${remaining}번을 태엽으로 바꾸거나 수익을 더 쌓을 수 있습니다.</p>
+  <p class="muted" data-bank-plan>지금 정산하면 태엽 ${run.springs} → ${run.springs+remaining}개. 더 진행하면 장치를 한 번 더 고르고 정산용 낙하는 ${remaining-1}회 남습니다.</p>
   <div class="row"><button type="button" class="primary" data-act="bank">장날 정산 <small>태엽 +${remaining}</small></button><button type="button" data-act="extend">한 번 더 낙하</button></div>`
  }else if(run.phase==='condition'){
   html=`<h3>다음 두 장날의 제약</h3><p class="muted">조건 하나를 고른 뒤 보상 부적을 받습니다.</p><div class="cards conditions">${run.offer.map((id,i)=>`<button type="button" class="card" data-pick="${i}"><b>${G.CONDITIONS[id].name}</b><p>${G.CONDITIONS[id].desc}</p></button>`).join('')}</div>`

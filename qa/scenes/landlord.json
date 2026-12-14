@@ -1,0 +1,9 @@
+{
+ "game": "landlord",
+ "page": "landlord.html",
+ "task": "첫 월세 전입니다. 남은 스핀 안에 월세를 낼 수 있을지, 무엇을 고를지 말해 주세요.",
+ "captured": "2026-12-14",
+ "storage": {
+  "__landlord-v2:": "{\"rev\":\"78c14b7b563d650e22aedc4e98d19c6d\",\"at\":1797265465422,\"base\":null,\"data\":{\"max\":1,\"wins\":0,\"best\":0,\"fast\":false,\"mute\":false,\"seen\":[\"coin\",\"cherry\",\"cat\",\"flower\",\"pearl\"],\"run\":{\"floor\":1,\"seed\":1086234832,\"rng\":1086234832,\"serial\":5,\"bag\":[{\"k\":\"coin\",\"id\":1,\"age\":0,\"plus\":0,\"hits\":0},{\"k\":\"cherry\",\"id\":2,\"age\":0,\"plus\":0,\"hits\":0},{\"k\":\"cat\",\"id\":3,\"age\":0,\"plus\":0,\"hits\":0},{\"k\":\"flower\",\"id\":4,\"age\":0,\"plus\":0,\"hits\":0},{\"k\":\"pearl\",\"id\":5,\"age\":0,\"plus\":0,\"hits\":0}],\"items\":[],\"off\":[],\"since\":{},\"ess\":[],\"perks\":[],\"dead\":[],\"lost\":{},\"removed\":{},\"board\":[null,{\"k\":\"coin\",\"id\":1,\"age\":0,\"plus\":0,\"hits\":0,\"notes\":[]},null,null,{\"k\":\"pearl\",\"id\":5,\"age\":0,\"plus\":0,\"hits\":0,\"notes\":[]},null,null,null,{\"k\":\"cherry\",\"id\":2,\"age\":0,\"plus\":0,\"hits\":0,\"notes\":[]},null,null,null,{\"k\":\"cat\",\"id\":3,\"age\":0,\"plus\":0,\"hits\":0,\"notes\":[]},null,null,null,{\"k\":\"flower\",\"id\":4,\"age\":0,\"plus\":0,\"hits\":0,\"notes\":[]},null,null,null],\"log\":[],\"mail\":[\"집주인 · 입주를 환영합니다. 5스핀 뒤 첫 월세 25코인을 받겠습니다.\"],\"queue\":[],\"offers\":[],\"phase\":\"spin\",\"turn\":0,\"paid\":0,\"left\":5,\"cash\":1,\"earned\":0,\"best\":0,\"reroll\":0,\"remove\":0,\"tokens\":0,\"bank\":0,\"sevens\":0,\"luck\":1,\"prints\":[],\"boss\":null,\"won\":false,\"essOK\":false,\"bossOK\":false}}}"
+ }
+}

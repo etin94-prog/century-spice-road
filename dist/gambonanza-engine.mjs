@@ -743,15 +743,19 @@ function threats(g){
   }
  }
 }
+// Recycled reserves can reset quiet indefinitely. Allow two turns per
+// original square before forcing the normal warning and collapse sequence.
+export const crumbleLimit=g=>10*g.w
 function crumble(g){
- if(g.pauseCrumble&&!g.crumbling)return
+ const limit=g.turn>=crumbleLimit(g)
+ if(g.pauseCrumble&&!g.crumbling&&!limit)return
  g.quiet=g.captured?0:g.quiet+1
- if(!g.crumbling&&g.quiet>=crumbleAfter(g)){
+ if(!g.crumbling&&(limit||g.quiet>=crumbleAfter(g))){
   g.crumbling=true;track(g,'crumble')
   if(ofType(g,'B').length>=4)track(g,'crumbleB')
   if(active(g,'scepter'))grant(g,'B')
   if(active(g,'chamber'))for(const p of ofType(g,'B'))gold(g,p)
-  log(g,'붕괴 시작 · 빗금 칸을 피하세요.')
+  log(g,(limit?'장기전 · ':'')+'붕괴 시작 · 빗금 칸을 피하세요.')
  }
  if(!g.crumbling)return
  collapseBatch(g,g.warning)

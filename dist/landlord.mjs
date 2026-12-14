@@ -1,7 +1,7 @@
 import {S,I,E,tiers} from './landlord-data.mjs'
 import {active,tokenCost,ages,reserves} from './landlord-effects.mjs'
 import {fresh,distribution,freeRent,rest,respin,rank,spin,pay,due,turns,choose,reroll,remove,removable,use,usable,swap,endless,floors,fine,has} from './landlord-run.mjs'
-import {choiceCards,guideHTML,collectionGuide,ownership,rich,kindName} from './landlord-links.mjs'
+import {choiceCards,guideFor,guideHTML,collectionGuide,ownership,rich,kindName} from './landlord-links.mjs'
 import {felt,playback,describe,formula} from './landlord-show.mjs'
 felt()
 let control=null,previewCash=null,peek=false,armedAt=0,shownOffers='',touch=false,focus=null,tipCell=-1
@@ -289,6 +289,17 @@ function fillCatalog(){
  })
  modal.querySelector('#entries').innerHTML='<div class="resultCount">'+labels[t]+' '+rows.length+'종</div><div class="atlasGrid">'+rows.join('')+'</div>'+(rows.length?'':'<p>조건에 맞는 항목이 없습니다.</p>')
 }
+function removalPreview(g,s){
+ if(s.k==='dud')return '<p>이 심볼은 토큰으로 제거할 수 없습니다.</p>'
+ const cost=tokenCost(g,'remove'),left=g.remove-cost
+ if(!removable(g,s))return '<p data-removal>제거 토큰 '+g.remove+'개 · '+(left<0?(-left)+'개 부족':'현재 제거 불가')+'</p>'
+ const {counts,held}=guideFor(g,'symbol',s.k)
+ const partners=held.filter(t=>t.k!==s.k).map(t=>S[t.k].name)
+ const copies=counts[s.k]-1
+ return '<p data-removal>제거 후 토큰 '+left+'개 · 보관함 '+(g.bag.length-1)+'개<br>'+
+  (copies?'같은 심볼 '+copies+'개 남음':'마지막 1개 제거')+
+  (partners.length?' · 관련 심볼 '+partners.slice(0,3).join(', ')+(partners.length>3?' 외 '+(partners.length-3)+'종':''):'')+'</p>'
+}
 function details(x,board=false){visit({page:'profile',kind:'symbol',k:x.k,id:x.id,board:board?g.board.indexOf(x):-1},!board)}
 function itemInfo(k){visit({page:'profile',kind:'item',k,manage:true},true)}
 function controls(){
@@ -298,7 +309,7 @@ function controls(){
   return '<details data-group="stats" '+(board>=0?'open':'')+'><summary>개별 기록과 지급 내역</summary>'+
    (s?row('등장 횟수',s.age)+row('영구 추가',sign(s.plus))+(s.mult?row('영구 배율','×'+s.mult):'')+(s.k==='dud'?row('소멸까지',33-s.hits+'스핀'):'')+(s.k==='bulb'?row('강화 횟수',s.hits):''):'<p>보관함에서 사라진 심볼입니다.</p>')+
    (x?.pay!=null?row('지난 지급액',sign(x.pay))+(g.film?.paid.filter(t=>t.i===board&&t.k===k).slice(-1).map(t=>'<p class="equation">'+formula(t)+'</p>').join('')||'')+'<p>'+x.notes.join('<br>')+'</p>':'')+'</details>'+
-   (s?btn('remove','이 심볼 제거 · 토큰 '+tokenCost(g,'remove')+'개',s.id,'coral full',!removable(g,s)):'')
+   (s?removalPreview(g,s)+btn('remove','이 심볼 제거 · 토큰 '+tokenCost(g,'remove')+'개',s.id,'coral full',!removable(g,s)):'')
  }
  if(!manage)return ''
  if(kind==='ess'){

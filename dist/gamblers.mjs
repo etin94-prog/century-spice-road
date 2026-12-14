@@ -1,6 +1,6 @@
 import {prompts,lateFoes,rosterFoes} from './dng-late.mjs'
 import {pins,cups,labels,bundles} from './dng-arcade.mjs'
-import {catalog,card,suits,total,values,bonus,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
+import {catalog,card,suits,total,values,bonus,hitCounts,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
 import {handOK,useOK,room,chipOn} from './dng-battle.mjs'
 import {profile,upgradeProfile,begin,act,decks,levels,unlocked,events,foes,floors,numeric,revealPrice,removalPrice,wagerNames,duplicatePrice,roulettePrice,wakeChance} from './dng-world.mjs'
 const root=document.querySelector('#game'),modal=document.querySelector('#detail'),notice=document.querySelector('#notice')
@@ -227,14 +227,17 @@ function decisionHint(b){
  if(veiled(b))return '달 효과로 이번 라운드의 기록이 가려집니다.'
  if(bust(p))return '한도 '+(total(p)-p.limit)+' 초과 · 정산 전 효과로 회복하지 못하면 0점'
  if(!room(p))return '테이블이 가득 찼습니다. 히트 불가'
- return '여유 '+(p.limit-total(p))+'점 · 히트 +1장 / 스탠드 종료'
+ const {over,size}=hitCounts(p)
+ return '여유 '+(p.limit-total(p))+'점 · '+(size?'효과 전 초과 '+over+'/'+size+'장':p.bin.length?'다음 뽑기 전 재섞기':'뽑을 카드 없음')
 }
 function roundGuide(b){
  if(!b||veiled(b))return ''
  const [p,q]=b.sides
+ const {over,hand,size}=hitCounts(p)
  const sums=values(p).map(v=>v<0?'('+v+')':v).join(' + ')||'0'
  return '<section data-round-guide><h3>이번 라운드</h3><p>내 카드 '+esc(sums)+' = '+total(p)+' / 한도 '+p.limit+
   ' · 실드 '+p.shield+' · 체력 '+Math.max(0,p.hp)+'</p><p>상대 '+total(q)+' / 한도 '+q.limit+(q.stood?' · 스탠드':'')+'</p>'+
+  (size&&room(p)&&!bust(p)?'<p>뽑기 더미 '+size+'장 중 숫자만으로 한도 초과 '+over+'장 · 손패행 '+hand+'장. 에이스 조정은 포함하며 효과와 뽑는 순서는 반영하지 않습니다.</p>':'')+
   '<p>히트 → 한 장을 뽑아 카드 효과를 처리합니다. 손패로 들어간 카드는 내기 전까지 합계에서 빠집니다.</p>'+
   '<p>스탠드 → 뽑기를 멈추고 스탠드 효과를 처리합니다. 상대가 행동하면 점수가 바뀔 수 있습니다.</p>'+
   '<p>정산 → 한도를 넘긴 쪽은 0점입니다. 기본 피해는 두 점수의 차이이며, 추가 효과와 실드에 따라 실제 체력 손실이 달라집니다.</p></section>'

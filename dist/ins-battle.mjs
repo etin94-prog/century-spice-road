@@ -259,6 +259,8 @@ export function fight(g,boss=false,elite=false){
  if(g.act!==2)draw(g,'side',true)
  for(let i=0;i<(g.act===2?3:2);i++)draw(g,'deck',true)
  draw(g,'deck',true,fairIndex(b.deck,b.hand.slice(start)))
+ // Deal after the fair-hand draw to preserve the normal opening selection.
+ if(g.act===1&&!g.mod&&g.squirrelAid)give(g,'sq')
  if(g.boons?.includes('forest'))b.me=b.me.map(()=>unit(g,'fir'))
  if(g.boons?.includes('goat'))b.me[1]=unit(g,'goat',true)
  if(g.boons?.includes('bone'))b.bones+=8

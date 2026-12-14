@@ -36,7 +36,8 @@ const Pit = (() => {
     }
     return out
   }
-  const debt=s=>(s.memory==='grand'?2n:1n)*(s.memory==='wounds'?1n:2n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/200n
+  const canEase=s=>!s.end&&s.memory==='plain'&&s.day===1&&!s.total&&!s.spins&&s.left===3&&!s.bank
+  const debt=s=>(s.memory==='grand'?2n:1n)*(s.memory==='wounds'?1n:2n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(s.day===1&&s.memory==='plain'&&s.firstAid?60:D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/200n
   const costAt=d=>BigInt(D.prices[d-1]??120+8*(d-16))
   const cost=s=>costAt(s.day)
   const reward=s=>3n*costAt(s.day+1)
@@ -297,6 +298,10 @@ const Pit = (() => {
     if(s.end)return false
     const x=X.init(s)
     if(s.expires&&now>=s.expires){finish(s,'fall');return true}
+    if(a==='firstAid'&&canEase(s)){
+      s.firstAid=!s.firstAid
+      return true
+    }
     if(a==='toilet'&&!s.spins&&['small','large'].includes(k)){P.record(s,k);note(s,D.charms[k][0]+' 해금 · 물이 내려간다.');return true}
     if(a==='filter'&&['혼합','원작','기존'].includes(k)){x.filter=k;return true}
     if(a==='fuse')return X.fuse(s,String(k).split(','))
@@ -368,6 +373,6 @@ const Pit = (() => {
     else return false
     return true
   }
-  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,debt,cost,reward,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
+  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,canEase,debt,cost,reward,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
 })()
 if(typeof module!=='undefined')module.exports=Pit

@@ -15,11 +15,13 @@ function shuffle(r,a){
 }
 const take=(a,c)=>a.splice(a.indexOf(c),1)[0]
 const add=(r,n,extra={})=>({id:++r.uid,n,...extra})
-export function start(p,floor=0,seed=Date.now(),guide=false){
+export function start(p,floor=0,seed=Date.now(),guide=false,assist=false){
  const r=p.run={floor,shakeNeedsRelic:!p.house,house:!!p.house,seed:seed>>>0,initial:seed>>>0,uid:0,round:1,gold:p.up.cash||0,up:{...p.up},levels:{},relics:[],earned:0,guide,history:[],deck:[]}
  r.deck=Array.from({length:48},(_,n)=>add(r,n))
  if(floor>=5)r.deck.push(add(r,50))
- Object.assign(r,{coupon:!!p.up.coupon,unlockBust:!!p.stats?.bust,buys:0,rolls:0,opened:{},rider:p.up.rider?'pending':'',stats:{}})
+ const trial=assist&&floor===0&&!p.up.coupon
+ if(trial)r.trialCoupon=true
+ Object.assign(r,{coupon:!!p.up.coupon||trial,unlockBust:!!p.stats?.bust,buys:0,rolls:0,opened:{},rider:p.up.rider?'pending':'',stats:{}})
  r.riderOptions=[...sample(r,['seed','wayfarer','clean','reweave','promise','plain','animal','ribbon'],2),sample(r,['debt','risk','monthPack','heavyLight','curseLight','heavyChange'],1)[0]]
  r.monthOptions=sample(r,Array.from({length:12},(_,i)=>i+1),3)
  r.brightOptions=sample(r,[0,8,28,40,44],3)
@@ -42,6 +44,7 @@ export function embargo(r,m=r.round){
  return shuffle(rng,end===12?Object.keys(blocked):['hong','blue','trio','moon','flower','bright','animal','ribbon','plain']).slice(0,r.floor>=6&&end<12?2:1)
 }
 export function deal(r){
+ if(r.trialCoupon&&r.round>2)r.coupon=false
  const repeat=r.round===13?r.bans:null
  Object.assign(r,{phase:'hand',hand:[],field:[],won:[],fallen:[],go:0,shake:false,doubled:false,turn:0,prev:0,prevBase:0,pending:null,queue:[],held:[],busts:[],swapped:false,peeked:false,log:[],last:null,report:null,offers:[],bans:[],monthGold:r.gold,passGift:false,monthly:null,continueMult:null})
  if(r.round%3===0||r.round===13)r.bans=repeat?.length?repeat:embargo(r)
@@ -330,7 +333,7 @@ export function next(r){
 const isBonusTop=r=>r.stock.length&&isBonus(r.stock[0])
 export const shopOdds=r=>odds[Math.min(3,Math.floor(r.round/3))]
 export const removePrice=r=>(r.floor>=7?3:5)+2*(r.removals||0)
-export const canUseCoupon=r=>!!r.coupon&&r.round<12&&r.round%3!==0
+export const canUseCoupon=r=>!!r.coupon&&(!r.trialCoupon||r.round<=2)&&r.round<12&&r.round%3!==0
 export const goGold=n=>n<3?n:n<5?2+3*(n-2):14+3*(n-5)
 export function goldPreview(r,go=r.go){
  const cap=2+(r.up.cap||0)+(has(r,'interest')?5:0)
