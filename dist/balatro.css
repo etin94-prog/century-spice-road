@@ -754,3 +754,8 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .score-tag{position:fixed;z-index:30;pointer-events:none;padding:2px 7px;border-radius:7px;font:900 13px/1.25 system-ui;white-space:nowrap;color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.85)}
 .score-tag.chips{background:#2f8fe0}.score-tag.mult{background:#e0464e}.score-tag.times{background:#c4232c;border-color:#ffd77a}.score-tag.cash{background:#d4a017;color:#2a1d00}.score-tag.again{background:#e08a1c}
 @media (max-width:420px){.score-tag{font-size:12px;padding:1px 5px}}
+/* Box wider than its card: two lines, smaller, card-wide (narrow portrait Jokers) */
+.score-tag.tight{white-space:normal;padding:1px 2px;font-size:10.5px;line-height:1.12;text-align:center;border-width:1.5px;border-radius:5px;box-sizing:border-box}
+.score-tag.tight>span{display:block}.score-tag.tight>span+span{margin-top:2px;padding-top:2px;border-top:1px solid rgba(255,255,255,.45)}
+.score-tag.tight b{display:block;font-size:12.5px;letter-spacing:-.02em}
+.score-tag{z-index:200}.score-tag.fit{padding:2px 1px;text-align:center;box-sizing:border-box;overflow:hidden;letter-spacing:-.03em}

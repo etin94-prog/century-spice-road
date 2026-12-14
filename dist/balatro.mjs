@@ -17,7 +17,7 @@ function save(){
  if(run)delete run.profile
  storage.save({run:S.mapScores(run,S.storedScore),stats:{...stats,best:S.storedScore(stats.best)},options:opt,sel,packIndex})
 }
-const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false});opt.story??=true;opt.scoreTag??='stay'
+const opt=read('options',{sound:true,music:true,fast:false,quiet:false,contrast:false});opt.story??=true;if(!opt.scoreTagChosen)opt.scoreTag='brief';opt.scoreTagSec??=1
 const stats=read('stats',{runs:0,wins:0,best:0,ante:0,found:[],winsByDeck:{}})
 let s=read('run',null),home=true,deck=s?.deck||'red',stake=0,seed='',sel=read("sel",[]),busy=false,detail=null,toastTimer,collection='joker',query='',drag=null
 const progress=s?.profile||P.profile(stats)
@@ -679,7 +679,7 @@ function packLogView(){
   (log.length?log.map(e=>'<div class="level'+(e.result==='MISSING'?' lockedrow':'')+'"><b>'+esc(new Date(e.at).toLocaleString('ko-KR'))+' · 앤티 '+e.ante+'</b><small>'+esc((D.packs[e.pack.split('-')[0]]||e.pack)+' 팩 · '+(e.name||'선택 없음')+' → '+(word[e.result]||e.result)+' · 조커 '+e.before.jokers+'→'+e.after.jokers+'/'+e.after.slots)+'</small></div>').join(''):'<p>아직 기록이 없습니다.</p>'))
 }
 function options(){
- show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label><label>점수 상자 <select id="scoreTag">'+[['stay','카드 아래 표시'],['brief','잠깐 표시'],['off','끄기 (숫자만 떠오름)']].map(([v,l])=>'<option value="'+v+'" '+(opt.scoreTag===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({story:'스토리 대화',explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
+ show('options','설정','<div class="controls"><label>게임 속도 <select id="speed">'+[.5,1,1.5,2,4].map(v=>'<option value="'+v+'" '+(v===speed()?'selected':'')+'>'+v+'×</option>').join('')+'</select></label><label>점수 상자 <select id="scoreTag">'+[['stay','카드 아래 표시'],['brief','잠깐 표시 (기본)'],['off','끄기 (숫자만 떠오름)']].map(([v,l])=>'<option value="'+v+'" '+(opt.scoreTag===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>잠깐 표시 시간 <select id="scoreTagSec">'+[.5,1,2,3,4,5].map(v=>'<option value="'+v+'" '+(opt.scoreTagSec===v?'selected':'')+'>'+v+'초'+(v===1?' (기본)':'')+'</option>').join('')+'</select></label>'+['music','sound'].map(k=>'<label>'+(k==='music'?'음악':'효과음')+' 음량 <input type="range" min="0" max="100" id="'+k+'Volume" value="'+(opt[k+'Volume']??80)+'"></label>').join('')+'</div>'+Object.entries({story:'스토리 대화',explain:'핸드마다 계산 설명',sound:'효과음',music:'배경 음악',crt:'브라운관 효과',quiet:'움직임 줄이기',contrast:'무늬별 색상'}).map(([k,l])=>btn('opt '+k,l+'　'+(opt[k]?'켜짐':'꺼짐'),'wide '+(opt[k]?'green':''),false,'aria-pressed="'+opt[k]+'"')).join('')+
  screenButtons()+(!home?btn('home','저장하고 메인 메뉴로','orange wide'):'')+'<p>'+indicator()+'</p>'+
  (storage.file?'':row(btn('account',storage.owner?'계정 관리':'로그인 · 아이디 만들기'),storage.owner?btn('sync','지금 동기화','blue'):'')+
  '<p>로그인하면 런, 해금, 통계와 설정이 자동 저장됩니다. 다른 기기에서 이어하려면 서버 저장 완료를 확인하세요.</p>')+
@@ -855,22 +855,33 @@ function burst(el,color,n){
  }
 }
 // Score boxes: when a card or Joker scores, a coloured box under it says what
-// changed ("×3 배수", "+4 배수", "+30 칩"). It stays until the hand is tallied
-// (or about a second with "잠깐 표시"); "끄기" keeps the old floating numbers.
+// changed ("×3 배수", "+4 배수", "+30 칩"). "잠깐 표시" (default) removes it after
+// the chosen 0.5–5 s; "카드 아래 표시" keeps it until the hand is tallied; "끄기"
+// keeps the old floating numbers. A box wider than its card (narrow portrait
+// Jokers) wraps to two lines in a smaller font so neighbours do not overlap.
 const tags=new Map()
-function clearTags(){for(const t of tags.values())t.remove();tags.clear()}
+function clearTags(all=true){for(const [el,t] of tags)if(all||!t.keep){clearTimeout(t.timer);t.remove();tags.delete(el)}}
 function scoreTag(el,x){
  const text=x.again?'다시!':[x.dc&&'+'+fmt(x.dc)+' 칩',x.dm&&(x.dm>0?'+':'')+fmt(x.dm)+' 배수',x.x>1&&'×'+fmt(x.x)+' 배수',x.cash&&'+$'+x.cash].filter(Boolean).join(' · ')
  if(!el||!text)return false
  const kind=x.again?'again':x.x>1?'times':x.dm?'mult':x.cash?'cash':'chips',box=el.getBoundingClientRect()
  let tag=tags.get(el)
  if(!tag){tag=document.createElement('span');tag.setAttribute('aria-hidden','true');document.body.append(tag);tags.set(el,tag)}
- tag.className='score-tag '+kind;tag.textContent=text
+ tag.className='score-tag '+kind;tag.textContent=text;tag.style.width='';tag.style.fontSize=''
+ // Landscape (room to spare): one line, the card's width, font shrunk to fit, as in the original.
+ if(innerWidth>innerHeight&&tag.offsetWidth>box.width+2){
+  tag.classList.add('fit');tag.style.width=Math.max(40,box.width)+'px'
+  for(let fs=12;fs>=8.5&&tag.scrollWidth>tag.clientWidth;fs-=.5)tag.style.fontSize=fs+'px'
+ }else if(tag.offsetWidth>box.width+6){
+  tag.classList.add('tight');tag.style.width=Math.max(34,box.width+4)+'px'
+  tag.innerHTML=text.split(' · ').map(p=>{const i=p.lastIndexOf(' ');return '<span>'+(i>0?'<b>'+esc(p.slice(0,i))+'</b> '+esc(p.slice(i+1)):'<b>'+esc(p)+'</b>')+'</span>'}).join('')
+ }
  const w=tag.offsetWidth,h=tag.offsetHeight
  tag.style.left=Math.max(4,Math.min(innerWidth-w-4,box.left+box.width/2-w/2))+'px'
  tag.style.top=Math.min(innerHeight-h-4,box.bottom+4)+'px'
  tag.animate([{transform:'scale(.6)',opacity:.3},{transform:'scale(1.12)',opacity:1,offset:.5},{transform:'none',opacity:1}],{duration:180})
- if(opt.scoreTag==='brief'){clearTimeout(tag.timer);tag.timer=setTimeout(()=>{tag.remove();if(tags.get(el)===tag)tags.delete(el)},Math.max(700,1100/speed()))}
+ // Joker boxes may outlive the hand (Jokers stay put); played cards fly away, so theirs go with them.
+ if(opt.scoreTag==='brief'){tag.keep=!!el.closest('[data-a^="inspect j"]');clearTimeout(tag.timer);tag.timer=setTimeout(()=>{tag.remove();if(tags.get(el)===tag)tags.delete(el)},(opt.scoreTagSec||1)*1000)}
  return true
 }
 function pulse(el,x){
@@ -950,7 +961,7 @@ async function submit(){
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
   if(s.phase==='cash'){if(!(s.blind===2&&stinger(s.ante===8?'final':'boss')))sound('win')}else if(s.phase==='lost'){if(!stinger('lose'))sound('lose')}else sound('money')
   await delay(fast?80:330/speed())
-  clearTags()
+  clearTags(opt.scoreTag!=='brief')
   await drama(result,old,goalNow,bestBefore,fast)
   if(before)await explainHand(result,before,played,heldBefore,old)
   if(!fast){
@@ -962,7 +973,7 @@ async function submit(){
    }
    sound('discard');await delay((245+leaving.length*22)/speed())
   }
- }finally{clearTags();busy=false;reorderOK=false;app.classList.remove('playing-hand');render();refreshSave();if(reveals.length)setTimeout(nextReveal,450)}
+ }finally{clearTags(opt.scoreTag!=='brief');busy=false;reorderOK=false;app.classList.remove('playing-hand');render();refreshSave();if(reveals.length)setTimeout(nextReveal,450)}
 }
 function redrawTray(){
  const old=app.querySelector('.trays'),t=document.createElement('div')
@@ -1409,7 +1420,8 @@ modal.addEventListener('click',e=>{if(e.target===modal&&modal.dataset.panel!=='e
 modal.addEventListener('input',e=>{
  const {id,value}=e.target
  if(['speed','musicVolume','soundVolume'].includes(id)){opt[id]=Number(value);audio(opt);save();return}
- if(id==='scoreTag'){opt.scoreTag=value;save();return}
+ if(id==='scoreTag'){opt.scoreTag=value;opt.scoreTagChosen=true;save();return}
+ if(id==='scoreTagSec'){opt.scoreTagSec=Number(value);save();return}
  if(id==='guide')guide=e.target.checked
  if(id==='seed')seed=value.trim()
  if(id==='query'){query=value;filter()}
