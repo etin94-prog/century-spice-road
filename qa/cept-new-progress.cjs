@@ -129,7 +129,8 @@ const study=require('../dist/cept-new-field-study.json');
     await editor.locator('button.primary').tap();assert.match(await editor.locator('.book-status').innerText(),/저장했습니다/);
     assert(await page.evaluate(id=>NewVault.book('ps2').includes(id)&&NewVault.covers('ps2',NewVault.book('ps2')),won));
     await editor.locator('.book-close').tap();await editor.waitFor({state:'detached'});
-    await page.goto(root+'/cept-new.html?level=1');await page.waitForFunction(()=>window.NewHub?.state.ready);
+    // Open the same edition that earned the reward, independent of the recommended deck.
+    await page.goto(root+'/cept-new.html?level=1&origin=ps2');await page.waitForFunction(()=>window.NewHub?.state.ready);
     await page.locator('.isle[data-stage="0"]').tap();await page.locator('#launch:enabled').waitFor();
     // The back button closes the card and stays on the chart.
     await page.goBack();await page.waitForFunction(()=>!document.getElementById('sheet').open);
