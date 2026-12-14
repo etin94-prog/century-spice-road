@@ -1,5 +1,5 @@
 // P3 diagnosis for 로그 화투. QA only: the shipped rules and numbers are not edited here.
-// node qa/rh-p3.mjs [count=100] [firstSeed=1] [--house] [--rent=i:v,...] [--cash=n] [--detail]
+// node qa/rh-p3.mjs [count=100] [firstSeed=1] [--house] [--rent=i:v,...] [--cash=n] [--detail] [--assist] [--check]
 // Policies read only public state (hand, field, won, fallen, relics, rent). The stock order is never inspected.
 import {profile,canUseCoupon,start,play,advance,targets,choices,canShake,shake,shakeMonths,moveCup,decide,rewards,reward,buy,next,rent} from '../dist/rh-game.mjs'
 import {score,combos,kind,month,rents} from '../dist/rh-data.mjs'

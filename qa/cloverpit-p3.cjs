@@ -1,5 +1,5 @@
 // P3 diagnosis for 클로버핏. QA only: shipped rules and numbers stay as they are.
-// node qa/cloverpit-p3.cjs [count=200] [firstSeed=1] [--debt=day:n] [--cost=day:n] [--check]
+// node qa/cloverpit-p3.cjs [count=200] [firstSeed=1] [--debt=day:n] [--cost=day:n] [--assist] [--check]
 // Every run starts from a fresh profile, so this is the first-session condition.
 // Policies read the wallet, deposit, debt, spin price, shelf and phone choices only.
 const assert=require('node:assert/strict'),E=require('../dist/cloverpit-engine'),D=require('../dist/cloverpit-data')
