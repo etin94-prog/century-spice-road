@@ -23,8 +23,9 @@ for(const [stage,want] of Object.entries(expect)){
   assert.equal(Math.max(...most),C.maps['ps2-6'].die);
 }
 
-// The Temple of the Medium 1 pays 600G at a fort in the story, and the map's value in a free battle.
-for(const [game,pay] of [[story(5),600],[C.start(2,1,0,'ps2-5',C.presets.fire,C.presets.fire),C.maps['ps2-5'].fortBonus]]){
+// The Temple of the Medium 1 pays the map's fort bonus in the story as in a free battle (a 600G fort, once read from
+// the footage, ended computer matches in a third of the recorded 40 rounds).
+for(const [game,pay] of [[story(5),C.maps['ps2-5'].fortBonus],[C.start(2,1,0,'ps2-5',C.presets.fire,C.presets.fire),C.maps['ps2-5'].fortBonus]]){
   const m=C.board(game),p=game.players[game.turn],fort=m.checkpoints[0];
   const before=m.links[fort].find(n=>n!==fort&&typeof game.tiles[n].type==='number')??m.links[fort][0];
   p.pos=before;p.previous=null;p.flags=[];game.phase='roll';game.fixed=1;
@@ -50,4 +51,4 @@ for(const [game,pay] of [[story(5),600],[C.start(2,1,0,'ps2-5',C.presets.fire,C.
     const g=structuredClone(s);C.play(g,choice);return before-g.players[0].cash;};
   assert.equal(cost(0,1),300);assert.equal(cost(0,2),400);
 }
-console.log('PS2 story values: start magic, goals, Rabbid die 1-10 and Temple fort 600G in the story; map values in free battles');
+console.log('PS2 story values: start magic, goals, Rabbid die 1-10 in the story; the Temple fort pays the map bonus; map values in free battles');

@@ -2270,7 +2270,8 @@ function paintTable(){
     const name=el('b',v.name);name.title=v.name+(s.teams?' · '+String.fromCharCode(65+s.teams[j])+'팀':'');
     if(s.teams)name.append(el('em',String.fromCharCode(65+s.teams[j])+'팀','seat-team'));
     const cash=el('span',null,'seat-cash');cash.append(el('i','마력 '),v.cash+'G');
-    box.append(seatFace(j,v.name),name,cash,el('span',(s.teams?'팀 총 ':'총 ')+wealth+'G','seat-wealth'));
+    const total=el('span',null,'seat-wealth');total.append(el('i',s.teams?'팀 총 ':'총 '),wealth+'G');
+    box.append(seatFace(j,v.name),name,cash,total);
     if(wealth>=s.target)box.append(el('small','성 귀환 시 승리','castle-goal'));
     const symbols=v.symbols.reduce((a,b)=>a+b,0);if(symbols)box.append(el('small',(C.board(s).gemStore?'속성석 ':'호부 ')+symbols));
     // The original's score panel: a rank in the cepter's colour and a letter for every fort or gate passed this lap.

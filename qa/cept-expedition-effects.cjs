@@ -4,7 +4,9 @@ const base=process.env.CEPT_BASE||'http://127.0.0.1:8099/';
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,args:['--autoplay-policy=no-user-gesture-required']});
  try{
- for(const [edition,width,height] of [['begins',844,390],['ps2',390,844]]){
+ // CEPT_EFFECT_SAMPLES="begins:390x844,dc:844x390" checks other decks and orientations than the two kept in CI.
+ const samples=process.env.CEPT_EFFECT_SAMPLES?process.env.CEPT_EFFECT_SAMPLES.split(',').map(x=>{const [edition,size]=x.split(':'),[w,h]=size.split('x').map(Number);return [edition,w,h];}):[['begins',844,390],['ps2',390,844]];
+ for(const [edition,width,height] of samples){
    const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
    page.setDefaultTimeout(90000);
    const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});

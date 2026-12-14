@@ -99,7 +99,8 @@ const {createServer}=require('../cept-server.cjs');
     if(edition==='saga')assert.equal(await p.locator('.duel-resonance').count(),1);
     else await p.waitForFunction(()=>window.specialOverlay,null,{timeout:5000});
     if(edition==='begins')assert.ok(special.innateScroll,special.card);
-    await p.locator('.battle-stage').tap();
+    // In landscape the action panel overlaps the middle of the stage, so the skip tap goes to the stage's top edge.
+    await p.locator('.battle-stage').tap({position:{x:150,y:20}});
     await p.locator('.battle-stage[data-phase=complete][data-skipped="1"]').waitFor();
    }
    if(edition==='revolt'){

@@ -40,7 +40,7 @@ body:has(#game:not([hidden])){overscroll-behavior:none}
 #matchHud .seat span{display:inline;margin:0}
 #matchHud .seat .seat-wealth{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #matchHud .seat small{display:none}
-#matchHud .seat-cash i{font-style:normal}
+#matchHud :is(.seat-cash,.seat-wealth) i{font-style:normal}
 #matchHud .seat-team{margin-left:4px;font-style:normal;font-weight:700;color:#f0cf88}
 .match-tools{display:flex;gap:4px;align-items:center}
 #matchMenu{position:relative;margin:0;padding:0;border:0}
@@ -1159,6 +1159,11 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
   :root #matchHud .seat.active{flex:1.6 1 0;column-gap:4px}
   :root #matchHud .seat.active .seat-wealth{font-size:13px}
 }
+/* Three or four seats: the rank sits at the lower right of a seat, so the total keeps clear of it and
+   gives up its label rather than its figure. */
+html:not(.new-voyage) #matchHud.many-seats .seat-wealth{padding-right:20px}
+html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
+@container(max-width:550px){html:not(.new-voyage) #matchHud.many-seats .seat.active .seat-wealth{font-size:12px}}
 /* Three or four seats from 340px: title and tools share the top line, the seats take the full width below
    (the same rows as before, so the board does not move). */
 @container(min-width:340px) and (max-width:550px){
@@ -1173,6 +1178,12 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
   :root #matchHud .seat.active .cept-figure{display:none}
   :root #matchHud .seat.active .seat-wealth{font-size:12px}
   .new-voyage #matchHud.many-seats .seat.active{display:grid;grid-template-columns:minmax(0,1fr) 15px}
+  /* Four seats in 320px leave each about 36px: the rank moves beside the name and the total drops its
+     label, so the rank no longer sits on the figure it ranks. */
+  html:not(.new-voyage) #matchHud.many-seats .seat-wealth{padding-right:0}
+  html:not(.new-voyage) #matchHud.many-seats .seat>b{padding-right:13px}
+  html:not(.new-voyage) #matchHud.many-seats :is(.seat,.seat.active) :is(.seat-cash,.seat-wealth){font-size:9.5px;letter-spacing:-.05em}
+  html:not(.new-voyage) #matchHud.many-seats #seats .seat-rank{top:4px;right:2px;bottom:auto;width:12px;height:12px;border-radius:3px;font-size:10px}
 }
 /* The face is the panel's anchor: a drawn face fills its square; until one exists, the standing figure is
    cropped to its head (object-view-box; browsers without it show the whole figure). */

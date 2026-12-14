@@ -57,7 +57,8 @@ async function verify(){
         return {catalog:catalog.length,redrawn:dedicated.length,figures:figures.every(Boolean),
           others:others.length,missing:images.filter(Boolean),shared,ready:stages.every(width=>width===1440)};
       });
-      assert.ok(coverage.figures&&coverage.redrawn>0&&coverage.ready,edition);
+      // An edition whose creatures all have their own edition figures has no redrawn ones left to count.
+      assert.ok(coverage.figures&&(coverage.redrawn>0||coverage.others===coverage.catalog)&&coverage.ready,edition);
       assert.deepEqual([coverage.missing,coverage.shared],[[],[]],edition);
       console.log(edition,coverage.redrawn+coverage.others+'/'+coverage.catalog,'dedicated transparent figures decoded');
       if(edition!=='ps2'){
@@ -79,7 +80,8 @@ async function verify(){
         return {at,reveal:rise?.getAttribute('src'),source:rise?.dataset.model};
       });
       const summoned=page.locator('#map .tile').nth(summon.at).locator('img.summoned[data-creature=fighter]');
-      assert.equal(summon.source,'redrawn');
+      // The fighter's figure is the one drawn for this edition's own card when there is one, else the redrawn standing model.
+      assert.ok(['edition','redrawn'].includes(summon.source),'summoned figure model: '+summon.source);
       await page.locator('.map-effect').waitFor({state:'detached'});
       await summoned.waitFor({state:'visible'});
       assert.equal(await summoned.getAttribute('src'),summon.reveal);
@@ -110,7 +112,8 @@ async function verify(){
         await page.waitForFunction(()=>window.figuresSeen.sprite);
         const motion=await page.evaluate(()=>window.figuresSeen.sprite);
         assert.equal(motion.style,style,name);
-        assert.equal(motion.src,'art/cept-standing-'+name+'-sd.webp');
+        // The edition's own figure is preferred over the older redrawn standing sprite.
+        assert.ok(motion.src==='art/cept-standing-'+name+'-sd.webp'||(motion.src.startsWith('art/cept-figures/')&&motion.src.endsWith('/'+name+'.webp')),name+' '+motion.src);
         await page.locator('.battle-stage[data-phase=complete]').waitFor();
         assert.equal(await page.evaluate(()=>window.figuresSeen.critical),critical,name);
       }

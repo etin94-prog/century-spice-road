@@ -55,11 +55,18 @@ if(seek){
   }
 }
 
-const seedOffset=5300000,rows=[],gaps=[],inversions=[];
+// --seed-offset=N evaluates on other seeds; the default stays the original held-out start.
+// --stages=11,14 limits the run to those chapters (neighbour gaps are then only checked between consecutive ones).
+const arg=name=>process.argv.find(a=>a.startsWith('--'+name+'='))?.split('=')[1];
+const seedOffset=Number(arg('seed-offset')??5300000),rows=[],gaps=[],inversions=[];
+assert(Number.isSafeInteger(seedOffset)&&seedOffset>=0,'--seed-offset must be a non-negative integer');
+const only=arg('stages')?.split(',').map(Number);
+assert(!only||only.every(n=>Number.isInteger(n)&&n>=1&&n<=14),'--stages takes chapter numbers 1-14');
 let worst=0;
 console.log('win share, got(aim) and wins by book · '+plans.length*seeds+' games a cell');
 console.log(plans.map(book=>book.id+' '+book.name).join(' · '));
 for(let stage=0;stage<14;stage++){
+  if(only&&!only.includes(stage+1))continue;
   const levels=W.difficulties.map((name,level)=>({
     name,aim:W.aims[rivalsOf(stage)][level],...simulate(stage,level,seedOffset)
   }));
@@ -67,7 +74,7 @@ for(let stage=0;stage<14;stage++){
     const actual=Math.round(result.winPct);
     worst=Math.max(worst,Math.abs(actual-result.aim));
     if(level>0&&actual>Math.round(levels[level-1].winPct)+12)inversions.push({stage:stage+1,level:result.name});
-    if(stage>0){
+    if(rows.at(-1)?.stage===stage){
       const previous=rows.at(-1).levels[level].winPct;
       const gap=Math.abs(result.winPct-previous);
       if(gap>15)gaps.push({from:stage,to:stage+1,level:result.name,gap:+gap.toFixed(1)});

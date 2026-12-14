@@ -38,8 +38,9 @@ const CepterPS2Progress=(()=>{
     if(startCash)for(const p of game.players)p.cash=startCash;
     if(stage===12)game.target=8000;
     // What the Korean PS2 story screens show and the free-battle map tables do not (full video audit, 2026-11-30):
-    // the Temple of the Medium 1 pays 600G at each fort, and the Rabbid mine rolls up to 10.
-    if(stage===5)game.fortBonus=600;
+    // the Rabbid mine rolls up to 10. The Temple of the Medium 1 keeps the map's fort bonus: a 600G fort ended every
+    // computer match by round 10-19 with the last seat above 5,000G, while the recorded match ran 40 rounds and its
+    // last seat held 862G; the map's own bonus gives a median of 38 rounds.
     if(stage===6)game.dieSides=10;
     return track(engine,profile,game,{stage,ally,lineup:opponents,teams,revisit,retry:!!retry,opening:true},options);
   }

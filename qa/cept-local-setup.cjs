@@ -35,7 +35,10 @@ const path=require('node:path');
     });
     const panel=page.locator('#ps2StoryPanel');
     await panel.locator('summary').first().tap();
-    await panel.getByText('카드 보관함 · 1종',{exact:true}).tap();
+    // A cepter who already holds a starter book owns more kinds than the fighter set above.
+    const binder=panel.getByText(/^카드 보관함 · \d+종$/);
+    assert.ok(Number((await binder.innerText()).match(/\d+/)[0])>=1);
+    await binder.tap();
     assert.match(await panel.getByText(/파이터.*2장|Fighter.*2장/i).first().innerText(),/2장/);
     await panel.getByText('자체 아트 갤러리',{exact:true}).tap();
     await page.getByLabel('전투 배경 작품').selectOption('fire-ps2');
