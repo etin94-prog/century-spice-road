@@ -168,11 +168,11 @@ function render(){
     for(const [i,die] of dice.entries()){
       const side=i%2?-1:1,delay=i*23;
       die.animate([
-        {translate:side*(20+i*3)+'px -25px',rotate:side*82+'deg',scale:'.8'},
+        {transform:'perspective(240px) rotateX(-110deg)',translate:side*(20+i*3)+'px -25px',rotate:side*82+'deg',scale:'.8'},
         {translate:'0px 1px',rotate:side*16+'deg',scale:'1.04 .91',offset:.47},
         {translate:side*3+'px -7px',rotate:-side*8+'deg',scale:'1',offset:.66},
         {translate:'0px 0px',rotate:'0deg',scale:'1'}
-      ],{duration:315,delay,fill:'backwards',easing:'ease-out',composite:'add'});
+      ],{duration:435,delay,fill:'backwards',easing:'ease-out',composite:'add'});
       if(i%3===0&&typeof cardAudio!=='undefined'&&cardAudio.voices?.['contact-110'])
         cardAudio.cue('contact-110',{gain:.24,delay:.115+delay/1000,rate:.92+i*.028,pan:(i/(dice.length||1)-.5)*.7});
     }

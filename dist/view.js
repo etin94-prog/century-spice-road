@@ -25,7 +25,7 @@ function card(kind,c,i,disabled=false){
     const recipe=c.up?'↑ '+c.up:trade?chips(c.cost)+' → '+chips(c.gain):chips(c.gain);
     const resources=bag=>bag.map((n,t)=>n?names[t]+' '+n+'개':'').filter(Boolean).join(' ');
     const effectLabel=c.up?'최대 '+c.up+'단계 승급':(trade?resources(c.cost)+' 지불, ':'')+resources(c.gain)+' 획득';
-    const artwork='<span class="illustration '+artOf(c)+'"></span>';
+    const artwork=smallPrint(c,'illustration');
     const symbols='<span class="marketRecipe">'+recipe+'</span>';
     if(kind!=='buy'){
       const target=kind==='collection'?'data-hand-index="'+i+'"':'data-kind="play" data-i="'+i+'"';

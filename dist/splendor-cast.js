@@ -87,9 +87,12 @@ const SplendorCast=(()=>{
         loads[previous.actor]++;kept++;used.add(previous.slot);
       }
       for(const key of unseated){
+        // When the roster is smaller than the market, spread repeats across rows.
+        const row=keys.slice(Math.floor(keys.indexOf(key)/4)*4,Math.floor(keys.indexOf(key)/4)*4+4);
+        const nearby=new Set(row.filter(k=>k!==key&&used.has(assigned.get(k))).map(k=>slots.get(assigned.get(k)).actor));
         const free=actor=>groups[actor][1].some(slot=>!used.has(slot));
         const actors=groups.map((_,actor)=>actor).sort((a,b)=>
-          Number(free(b))-Number(free(a))||loads[a]-loads[b]||rank(key,a)-rank(key,b));
+          Number(free(b))-Number(free(a))||loads[a]-loads[b]||Number(nearby.has(a))-Number(nearby.has(b))||rank(key,a)-rank(key,b));
         const actor=actors[0],slot=pick(key,actor,used);
         if(assigned.get(key)!==slot)changed=true;
         assigned.set(key,slot);loads[actor]++;used.add(slot);

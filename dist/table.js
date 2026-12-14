@@ -1,10 +1,20 @@
 "use strict";
 const artOf=c=>c.vp?'order':c.up?'upgrade':sum(c.cost)?'trade':'produce';
-function face(c,label,market,index){
-  const portrait=Number.isInteger(index)?tableTheme.centuryPortrait(market,index):null;
+// Card faces must survive market shifts, JSON restores and action replays.
+function spicePrint(c){
   const art=artOf(c);
   const fingerprint=(c.vp||c.up||0)+[...(c.cost||[]),...(c.gain||[])].reduce((n,v,i)=>n+v*(i+1),0);
   const image=tableTheme.spice(art,fingerprint);
+  return {art,fingerprint,image};
+}
+function smallPrint(c,cls){
+  if(tableTheme.theme!=='original')return '<span class="'+cls+' '+artOf(c)+'"></span>';
+  const {art,image}=spicePrint(c);
+  return '<span class="'+cls+' '+art+'" style="background-image:url('+image+')"></span>';
+}
+function face(c,label,market,index){
+  const portrait=Number.isInteger(index)?tableTheme.centuryPortrait(market,index):null;
+  const {art,fingerprint,image}=spicePrint(c);
   const name=c.vp?c.vp+'점':'';
   return '<span class="illustration '+art+'" style="background-image:url('+image+')">'+(portrait ?? (tableTheme.portrait(fingerprint)+tableTheme.prop(fingerprint)))+(label?'<small>'+label+'</small>':'')+'</span><span class="cardtext">'+(name?'<strong>'+name+'</strong>':'')+'<span class="recipe">'+(c.vp?chips(c.cost):c.up?'↑ '+c.up:sum(c.cost)?chips(c.cost)+' → '+chips(c.gain):chips(c.gain))+'</span></span>';
 }
@@ -202,7 +212,7 @@ function showRest(entry){
   const total=pace(1850),spread=count===1?0:Math.min(30,150/(count-1));
   restCards.forEach((c,i)=>{
     const tile=document.createElement('div');tile.className='restTile';
-    tile.innerHTML='<span class="restFlip"><span class="restFront '+artOf(c)+'"></span><span class="restBack"></span></span>';
+    tile.innerHTML='<span class="restFlip">'+smallPrint(c,'restFront')+'<span class="restBack"></span></span>';
     layer.append(tile);
     const pile=[center[0]+(i-(count-1)/2)*spread,center[1]];
     const w=tile.offsetWidth,h=tile.offsetHeight;

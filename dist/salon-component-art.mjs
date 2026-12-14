@@ -1,3 +1,34 @@
+// Render the thirty property elevations as small scenic prints below the price.
+const elevations=new Map();
+function estatePrint(n){
+  if(elevations.has(n))return elevations.get(n);
+  const variant=(n-1)%5,tier=Math.floor((n-1)/5);
+  const roof=['#953b24','#4d646a','#4a7463','#794056','#245778'][variant];
+  const wall=['#ffe2a4','#f9d5ad','#fff2cf','#f7dea5','#f7eecc','#e1eced'][tier];
+  function wing(x,y,w,floors){
+    const h=10*floors+4,top=y-h,columns=Math.max(1,Math.floor(w/9));
+    const facade=Array.from({length:floors*columns},(_,i)=>{
+      const door=i===Math.floor(columns/2);
+      return '<rect x="'+(x+(i%columns+.5)*w/columns-2)+'" y="'+(y-8-10*Math.floor(i/columns))+'" width="4" height="'+(door?8:5)+'" rx="1" fill="'+(door?'#763520':'#215168')+'" stroke="#fff3cd" stroke-width=".65"/>';
+    }).join('');
+    return '<g stroke="#54301d" stroke-width=".8"><path fill="'+wall+'" d="M'+x+' '+y+'v-'+h+'h'+w+'v'+h+'z"/>'+
+      '<path fill="#af7951" d="M'+(x+w)+' '+y+'l6-4v-'+h+'l-6 4z"/>'+
+      '<path fill="'+roof+'" d="M'+(x-2)+' '+top+'l7-9h'+(w-4)+'l5 6-5 3z"/>'+
+      '<path stroke="#fee9b0" d="M'+x+' '+top+'h'+w+'"/>'+facade+'</g>';
+  }
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 74">'+
+    '<path fill="#95b3a2" d="M0 52Q22 24 51 39T80 32V69H0Z"/>'+
+    '<ellipse cx="40" cy="61" rx="40" ry="11" fill="#577747"/>'+
+    '<path d="M5 64L65 68 80 58 46 53Z" fill="#2e423b" opacity=".65"/>'+
+    (tier>0?wing(38,58,26,1+Math.floor(tier/2)):'')+
+    wing(10+variant*2,63,24+variant*3,1+Math.floor((tier+1)/2))+
+    (tier>=3?wing(48,65,16,tier===5?5:2):'')+
+    '<path d="M9 65v-9" stroke="#653515" stroke-width="3"/><ellipse fill="#22584a" cx="9" cy="51" rx="6" ry="11"/><ellipse fill="#78a040" cx="7" cy="48" rx="3" ry="7"/></svg>';
+  const url='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+  elevations.set(n,url);
+  return url;
+}
+
 const files = new Map();
 const requests = new WeakMap();
 
@@ -133,6 +164,20 @@ export function salonPiece(node, id, area, label, tone) {
   }
   if (!path && area==='board' && node.dataset.face==='slot' && id!=='go') path='shared/slot-well-wood';
   if (!path) return;
+  if (path.startsWith('six/face-bulls-')) {
+    const cost=+path.split('-').pop();
+    const badge=token('penalty-seal',String(cost));
+    badge.style.setProperty('--enamel',({1:'#356356',2:'#275488',3:'#7c4a12',5:'#672f73',7:'#a62225'})[cost]);
+    node.append(badge);
+    node.setAttribute('aria-label',(node.getAttribute('aria-label')||label)+' · '+cost+'점');
+  }
+  if(path.startsWith('sale/property-')){
+    node.dataset.estate=String(n);
+    node.style.setProperty('--estate-print',estatePrint(n));
+    const rank=node.querySelector('.card-rank');
+    if(rank)rank.textContent=String(n);
+    node.style.setProperty('--estate-sun',(15+(n%5)*16)+'%');
+  }
   if (node.dataset.object || area==='path') node.setAttribute('aria-label',node.getAttribute('aria-label')||label);
   salonArt(node,path);
 }

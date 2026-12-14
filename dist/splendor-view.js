@@ -426,6 +426,13 @@ function captureMove(actor,a,animate){
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
+// Start decoding on contact, before the card is cloned into the stage.
+function primePrint(event){
+  const portrait=event.target.closest('.card,.nobleTile,.guildPatron')?.querySelector('[data-cast-actor]');
+  if(portrait)window.boardPrivateCloseup?.(Number(portrait.dataset.castActor));
+}
+document.addEventListener('pointerdown',primePrint,{passive:true,capture:true});
+document.addEventListener('focusin',primePrint);
 function playCast(card,delay,hold=Infinity){
   const portrait=card.querySelector('.castStill[data-cast-slot]');
   const duration=Math.min(2000,hold-delay);

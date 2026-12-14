@@ -1,0 +1,29 @@
+/* Directional light is confined to edges, never above the printed costs. */
+[data-table="splendor"] :is(#bank,.choices,.directChip) .gem {
+  position:relative;isolation:isolate;
+}
+[data-table="splendor"] :is(#bank,.choices,.directChip) .gem::after {
+  content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  box-shadow:inset 1px 1px 1px #fffcebc7,inset -1px -2px 2px #26142760;
+  background:conic-gradient(from 15deg,#fff0 63%,#fff9 83%,#fff0 92%);
+  mask:radial-gradient(circle,transparent 56%,#000 58%);
+}
+[data-table="splendor"] #stage .sFront :is(.card,.nobleTile),
+[data-table="spice"] .detailFace{
+  outline:1px solid #f8d594;outline-offset:-2px;
+  box-shadow:inset 0 1px 2px #fff9e7,0 2px #ad8144,0 4px #63401e,0 12px 22px -5px #080605b3;
+}
+[data-table="spice"] .cube{
+  background-image:linear-gradient(142deg,#fff9 0%,#fff2 32%,transparent 36%),
+    conic-gradient(from 45deg at 64% 36%,#220c0325 0 25%,#1a0a0012 0 50%,transparent 0 75%,#ffefb641 0);
+  box-shadow:inset 1px 1px #fff9, inset -1px -2px #340b0044,0 1px #35190699,0 2px 2px #210e0a45;
+}
+[data-table="spice"] .coin{
+  --rim:#82511e;--mint:#edba4b;--flash:#fff5c0;
+  background:radial-gradient(circle at 38% 28%,var(--flash),var(--mint) 51%,transparent 53%),
+    repeating-conic-gradient(var(--flash) 0deg 4deg,var(--mint) 5deg 11deg,var(--rim) 12deg);
+  box-shadow:inset 0 1px 2px #fff9cd,0 2px var(--rim),0 4px 4px #180c0580;
+  text-shadow:0 1px var(--flash);
+}
+[data-table="spice"] .coin.silver{--rim:#41586a;--mint:#bed0d8;--flash:#f4ffff}
+[data-table="catan"] .rel-detail{pointer-events:none}

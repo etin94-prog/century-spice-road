@@ -125,7 +125,7 @@ function lit(col,light,spec=0){
 function spots(ctx,n,light){
  for(const k of ['','4','08','048','0268','02468','023568'][n]){
    const x=(k%3-1)*.5,y=(Math.floor(k/3)-1)*.5;
-   for(const [dy,r,col] of [[.02,.151,'#ffffff52'],[-.012,.147,'#20121ca8'],[0,.126,light]]){
+   for(const [dy,r,col] of [[.02,.178,'#ffffff52'],[-.012,.167,'#20121ca8'],[0,.15,light]]){
      ctx.beginPath();ctx.arc(x,y+dy,r,0,2*PI);ctx.fillStyle=col;ctx.fill()
    }
  }
@@ -336,7 +336,7 @@ function projectPrint(img,material,view){
  const id=img.src+'|'+material+'|'+view;
  if(printed.has(id))return printed.get(id);
  const canvas=document.createElement('canvas');
- const s=Math.min(1,216/Math.max(img.naturalWidth,img.naturalHeight));
+ const s=Math.min(1,(devicePixelRatio>1?384:256)/Math.max(img.naturalWidth,img.naturalHeight));
  const w=canvas.width=Math.max(12,Math.round(img.naturalWidth*s));
  const h=canvas.height=Math.max(12,Math.round(img.naturalHeight*s));
  const ctx=canvas.getContext('2d');
@@ -414,7 +414,7 @@ window.tableWorldFace=(id,img)=>{
    root.style.setProperty('--ww-component-'+id,face)
  }catch{root.style.setProperty('--ww-component-'+id,'url("'+img.src+'")')}
 };
-window.WWComponentArt?.refreshFaces();
+window.WWComponentArt?.refreshFaces?.();
 function refreshPrint(){
  for(const [id,img] of worldFaces)window.tableWorldFace(id,img);
  for(const el of document.querySelectorAll('[data-cast-face]')){

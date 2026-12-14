@@ -23,7 +23,7 @@ const islandRelief = (() => {
   const defs = '<defs><clipPath id="rel-surface"><polygon points="'+surface+'"/></clipPath>'+shapes+'<linearGradient id="rel-light" x2=".85" y2="1"><stop stop-color="#fff2bb" stop-opacity=".22"/><stop offset="1" stop-color="#253a2f" stop-opacity=".18"/></linearGradient>'+
     '<pattern id="rel-grain" width="13" height="11" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".65" fill="#fff2cd"/><circle cx="9" cy="8" r=".65" fill="#292f28"/><path d="M5 6l2 1m3-5l2-1" stroke="#fff2cd" stroke-width=".5"/></pattern><linearGradient id="rel-cliff-lit" x2="0" y2="1"><stop stop-color="#9d7651"/><stop offset="1" stop-color="#453227"/></linearGradient>'+
     '<linearGradient id="rel-cliff-shade" x2="0" y2="1"><stop stop-color="#6c5139"/><stop offset="1" stop-color="#322b23"/></linearGradient>'+
-    scenes.map((scene,i)=>'<g id="rel-tile'+i+'"><polygon points="'+surface+'" fill="'+base[i]+'"/><image class="rel-terrain" href="'+tableTheme.terrain(i)+'" x="-45" y="-52" width="90" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#rel-surface)" opacity=".92"/><polygon points="'+surface+'" fill="url(#rel-light)" stroke="#fff2c4" stroke-opacity=".58"/><polygon points="'+surface+'" fill="url(#rel-grain)" opacity=".26"/><g opacity=".22">'+scene+'</g></g>').join('')+'</defs>';
+    scenes.map((scene,i)=>'<g id="rel-tile'+i+'"><polygon points="'+surface+'" fill="'+base[i]+'"/><image class="rel-terrain" href="'+tableTheme.terrain(i)+'" x="-45" y="-52" width="90" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#rel-surface)" opacity=".92"/><polygon points="'+surface+'" fill="url(#rel-light)" stroke="#fff2c4" stroke-opacity=".58"/><polygon points="'+surface+'" fill="url(#rel-grain)" opacity=".26"/><g opacity=".10">'+scene+'</g></g>').join('')+'</defs>';
   // Project artwork and hit regions together so edges and intersections still align.
   function angle([x,y,width,height]){
     const shear=.14, rise=.72, pivot=277;
@@ -32,11 +32,26 @@ const islandRelief = (() => {
       view:[x+(y-pivot)*shear,y*rise+pivot*(1-rise),width+height*shear,height*rise].join(' ')
     };
   }
+  // A small, fixed arrangement per tile. Keep the centre open for labels and dice.
+  const details=[
+    tree(-15,-11,.60)+tree(-4,-12,.76)+tree(9,-16,.49),
+    '<path d="M-20-11l5-12 13-2 6 7-7 10z" fill="#a44c2c"/><path d="M-20-11l5-12 13-2-6 8z" fill="#efa867"/><path d="M-8-17l6-8 6 7-7 10z" fill="#783621"/>',
+    sheep(-10,-16,.75)+sheep(6,-9,.56),
+    '<path fill="#e0ad52" stroke="#795432" d="M-11-10v-16h14v16z"/><path fill="#8c432b" d="M-14-25l10-6 10 6z"/><path d="M-4-14v-8m-9-8 18 14m-16 1 14-17" stroke="#fff3c9" stroke-width="2.5"/>',
+    ridge(-6,-10,.82)+ridge(11,-9,.49),
+    '<path d="M-28-12Q-13-28 11-23L-9-12Z" fill="#ffd38b"/><path d="M11-23L-9-12H23Z" fill="#ba7449"/>'
+  ];
+  function detail(kind,x,y){
+    const seed=Math.abs(Math.round(x*13+y*17));
+    const side=seed%2?-1:1;
+    const scale=.78+seed%7*.045;
+    return '<g class="rel-detail" aria-hidden="true" transform="translate('+(seed%13-6)+' 0) scale('+side*scale+' '+scale+')"><ellipse cy="-10" rx="17" ry="3" fill="#281806" opacity=".24"/>'+details[kind]+'</g>';
+  }
   function tile(t,x,y,robbed,merchant,name,pirate,angled) {
     if(t.res===-2)return '<g transform="translate('+x+' '+y+')"><polygon points="'+surface+'" fill="#387f84" stroke="#70a4a0" stroke-width=".7"/><path d="M-22 -5q6 -4 12 0t12 0m2 10q5 -3 10 0t10 0" fill="none" stroke="#8cbab4"/>'+(pirate?'<text fill="white">해적</text>':'')+'</g>';
     const kind=t.res===8?4:t.res<0?5:t.res;
     const edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'<path d="M-45 26L0 52l45-26v4L0 56l-45-26Z" fill="#654c34"/>';
-    return '<g transform="translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+
+    return '<g transform="translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+
       (t.res===8?'<path d="M-16 -3l5 -6 6 3 -2 6zM5 -4l3 -7 7 4 -2 6z" fill="#ffd75e" stroke="#a27627"/>':'')+
       '<text y="8" fill="#fff9e4" stroke="#384031" stroke-width="3" paint-order="stroke" font-size="12">'+(merchant?'상인 · ':'')+name+'</text>'+
       (robbed||t.num?'<ellipse cy="27" rx="13" ry="12" fill="#78664c"/><ellipse cy="25" rx="13" ry="12" fill="'+(robbed?'#31433e':'#fff0c8')+'"/><text y="25" fill="'+(robbed?'white':[6,8].includes(t.num)?'#ad392c':'#283632')+'" font-size="'+(robbed?11:16)+'">'+(robbed?'도둑':t.num)+'</text>':'')+'</g>';
@@ -52,7 +67,7 @@ const islandRelief = (() => {
       '<path d="'+side+'" fill="#161a22" opacity=".43"/>'+
       '<path class="rel-roof" d="'+roof+'" fill="'+color+'" stroke="#28312d"/>'+
       '<path d="'+roof+'" fill="#fff8e1" opacity=".22"/>'+
-      '<path d="M-6 0v4m3-2v4" stroke="#ffe7ad" stroke-width="1" opacity=".8"/>'+
+      '<path d="'+(city?'M-15-5L-8-14 0-12 1 0Z M0-12L7-21 10-8Z':'M-12-5L-5-15 0 0Z')+'" fill="#fff0b2" opacity=".44"/><path d="'+(city?'M-12-5L0 0 14-7':'M-10-5L0-1 10-6')+'" fill="none" stroke="#4b2415" stroke-width="1.4"/><path d="M-9-1v4" stroke="#3b2419" stroke-width="2.2"/><path d="M-6 0v4m3-2v4" stroke="#ffe7ad" stroke-width="1" opacity=".8"/>'+
       '<text x="4" y="2" fill="#fff7dc" stroke="#192421" stroke-width="2" paint-order="stroke" font-size="8">'+(owner+1)+'</text></g>';
   }
   return {defs,tile,building,angle};

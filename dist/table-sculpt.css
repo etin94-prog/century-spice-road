@@ -254,3 +254,45 @@ html[data-stock]:is([data-profile="25"],[data-profile="26"],[data-profile="27"],
  background-image:var(--mill-piece),var(--ww-component-card-back);
  background-size:42% auto,100% 100%;background-repeat:no-repeat;background-position:center
 }
+
+/* Keep the rank and penalty on opposite edges, with no extra hit targets. */
+html[data-profile="107"] :is(#board,#actions) :is(.piece,.move):has(.penalty-seal) {
+  position:relative;display:grid;place-items:center;align-content:center;
+  padding:0 1px 0 0!important;box-shadow:0 1px #b4844e,0 2px #603824,0 4px 4px #180c0770;
+}
+html[data-profile="107"] :is(#board,#actions) .penalty-seal{
+  position:absolute;bottom:0;right:0;pointer-events:none;
+  background:var(--enamel);border-radius:50% 0 26% 0;color:#fff;
+  font:bold 11px/13px system-ui;min-width:13px;text-align:center;
+  box-shadow:0 0 0 1px #ffe8bc; text-shadow:none
+}
+html[data-profile="107"] :is(#board,#actions) :has(>.penalty-seal)>.card-rank{align-self:center;padding:0 2px;line-height:1.1;transform:translate(-2px,-3px)}
+html[data-profile="109"] :is(#board,#actions) [data-estate].salon-painted{
+  position:relative;min-height:66px;min-width:48px;
+  background:var(--estate-print) center 85% / 88% auto no-repeat,radial-gradient(circle at var(--estate-sun) 28%,#fff9cf,transparent 40%),linear-gradient(#cfdbd8,#f9e4bd 73%,#cd9453) !important;
+  border:2px solid #b7834b;
+  box-shadow:inset 0 1px #fff0bd,0 1px #aa793b,0 2px #583319,0 4px 5px #0007;
+}
+html[data-profile="109"] :is(#board,#actions) [data-estate]>.card-rank{
+  position:absolute;top:2px;left:2px;padding:1px 3px;border-radius:3px 2px 7px 2px;
+  background:#fff0cb;color:#422510;font:bold 14px/1.1 Georgia;box-shadow:0 1px 2px #33160080;
+}
+html[data-profile="103"] #board .piece[data-object="ceramic"].salon-painted,
+html[data-profile="106"] #board .garden-token,
+html:is([data-profile="52"],[data-profile="53"]) #surface .component-wall{
+  filter:drop-shadow(0 1px 0 #39281c) drop-shadow(1px 2px 1px #10130c6e)
+}
+html[data-sculpt] #board .piece[data-object="printed-card"]:not(.selected,.active,.picked){border-bottom-color:#80502d}
+
+/* Small tableau cards keep both numbers legible even when a row fills. */
+html[data-profile="107"] :is(#board,#actions) :is(.move,.piece):has(>.penalty-seal){position:relative!important}
+html[data-profile="107"] :is(#board,#actions) .move>.penalty-seal,
+html[data-profile="107"] :is(#board,#actions) .piece>.penalty-seal{
+  position:absolute!important;inset:auto 0 0 auto!important;
+  line-height:12px!important;font-size:10px!important;min-width:12px;
+}
+html[data-profile="107"] :is(#board,#actions) .piece:has(>.penalty-seal)>.card-rank{
+  position:absolute;left:1px;top:1px;transform:none;
+  padding:0 1px;font-size:12px;line-height:13px;
+}
+html[data-profile="131"] #board .salon-accessory+.salon-accessory{translate:55% 0}

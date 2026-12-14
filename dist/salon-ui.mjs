@@ -1,7 +1,7 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=touch-2";
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=print-3";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=touch-2";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=print-3";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=six-2";
 import { pointName } from "./salon-go.mjs";

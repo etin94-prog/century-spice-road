@@ -1,6 +1,6 @@
 import { newTables } from "./salon-new-data.mjs";
-import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=touch-2";
-import { furnish } from "./salon-components.mjs?v=touch-2";
+import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=print-3";
+import { furnish } from "./salon-components.mjs?v=print-3";
 
 const rooms = {
   azul: ["#256b7f", "ceramic"], lost: ["#775535", "cards"],
@@ -120,7 +120,9 @@ export function printPart(node, part, id, tone) {
   node.replaceChildren(picture);
   if (axis) {
     salonArt(picture,'shared/rail-'+(owner>=0?'p'+owner:'empty'));
-    if (fare>0 && id==='tidal-bridges') accessory(picture,id+'/toll-'+fare);
+    if (fare>0 && id==='tidal-bridges') {
+      for(let left=fare;left>0;left-=4) accessory(picture,id+'/toll-'+Math.min(4,left));
+    }
   } else if (kind==='die' && face) {
     salonArt(picture,'shared/die-ivory-'+face);
   } else if (kind==='goods' && tone>=0 && tone<4) {
