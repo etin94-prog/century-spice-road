@@ -1,0 +1,173 @@
+{
+ "key": "salon-schotten",
+ "errors": [],
+ "free": 802,
+ "phone": {
+  "all": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 2,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 214,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 112,
+  "seen": {
+   "span.piece.t0.card-rack": [
+    9,
+    "none",
+    38,
+    42
+   ],
+   "span.piece.t2.card-rack": [
+    9,
+    "none",
+    38,
+    42
+   ],
+   "span.piece.salon-deck.salon-painted": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    41,
+    53
+   ],
+   "button.move.t1.salon-painted": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    44
+   ],
+   "button.move.t0.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    44
+   ],
+   "button.move.t4.salon-painted": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    44
+   ]
+  },
+  "decorated": 19,
+  "assets": 7,
+  "bed": true,
+  "canvas": false,
+  "mark": "flags"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.15662996470928192,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 595.34375,
+  "y": 183.875,
+  "tag": "move t1 salon-painted",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

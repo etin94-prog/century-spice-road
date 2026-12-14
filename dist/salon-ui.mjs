@@ -320,6 +320,7 @@ function decorate(node, label) {
     const level = label.includes("돔")
       ? 4
       : Number(label.match(/(\d)층/)?.[1] ?? 0);
+    model.dataset.stage=String(level);
     for (let j = 0; j < level; j++)
       model.append(element("i", j === 3 ? "dome" : "tier"));
     if (label.includes("나") || label.includes("AI"))
@@ -966,6 +967,7 @@ function lessonPlay(m, source) {
   if (lesson.right || lesson.preview) return;
   if (!lesson.step.want.test(m.group + "|" + m.label)) {
     lesson.helps++;
+    if(lesson.recalling)window.studioSession?.complete(false);
     lesson.recalling=false;
     lesson.note = lesson.step.no;
     cardAudio.cue("tick");
@@ -977,7 +979,10 @@ function lessonPlay(m, source) {
   lesson.hint = false;
   if(lesson.recalling)lesson.recalled.add(lesson.at);
   lesson.note = lesson.step.yes;
-  if(lesson.recalling)lesson.note+=' · 복습 성공';
+  if(lesson.recalling){
+    const run=window.studioSession?.complete(true);
+    lesson.note+=' · 복습 성공'+(run?' · 연속 '+run+'회':'')
+  }
   // The table stays mine to look at: no reply, no new round and no result sheet.
   s.done = false;
   s.p = 0;

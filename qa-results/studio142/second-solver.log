@@ -1,0 +1,39 @@
+1 reference agreement 1.6s
+2 move consistency 8.2s
+3 opening book 1.3s
+4 Hard and Hell 72.5s
+5 first player 1.2s
+6 lower levels 62.2s
+position checks 5040 · first player wins from the start in 15,16,17,18,19,20,23,27
+Hard 15 games 20 reached a won position 10 drawn 0 CPU wins 10 moves that gave value back 1 slowest cold move 3ms
+Hard 16 games 20 reached a won position 10 drawn 0 CPU wins 9 moves that gave value back 3 slowest cold move 0ms
+Hard 17 games 20 reached a won position 10 drawn 0 CPU wins 10 moves that gave value back 0 slowest cold move 1ms
+Hard 18 games 20 reached a won position 8 drawn 0 CPU wins 9 moves that gave value back 2 slowest cold move 1ms
+Hard 19 games 20 reached a won position 10 drawn 0 CPU wins 7 moves that gave value back 8 slowest cold move 1ms
+Hard 20 games 20 reached a won position 7 drawn 0 CPU wins 7 moves that gave value back 2 slowest cold move 0ms
+Hard 21 games 20 reached a won position 20 drawn 0 CPU wins 13 moves that gave value back 10 slowest cold move 7ms
+Hard 22 games 8 reached a won position 8 drawn 0 CPU wins 7 moves that gave value back 5 slowest cold move 42ms
+Hard 23 games 8 reached a won position 4 drawn 0 CPU wins 4 moves that gave value back 0 slowest cold move 4ms
+Hard 24 games 8 reached a won position 8 drawn 0 CPU wins 4 moves that gave value back 6 slowest cold move 163ms
+Hard 25 games 20 reached a won position 10 drawn 10 CPU wins 8 moves that gave value back 5 slowest cold move 2ms
+Hard 27 games 8 reached a won position 4 drawn 0 CPU wins 4 moves that gave value back 4 slowest cold move 50ms
+Hard 28 games 20 reached a won position 20 drawn 0 CPU wins 12 moves that gave value back 11 slowest cold move 1ms
+Hard 30 games 20 reached a won position 20 drawn 0 CPU wins 13 moves that gave value back 12 slowest cold move 11ms
+Hard 31 games 20 reached a won position 20 drawn 0 CPU wins 20 moves that gave value back 0 slowest cold move 0ms
+Hell 15 games 20 reached a won position 10 drawn 0 CPU wins 10  slowest cold move 0ms
+Hell 16 games 20 reached a won position 10 drawn 0 CPU wins 10  slowest cold move 0ms
+Hell 17 games 20 reached a won position 10 drawn 0 CPU wins 10  slowest cold move 0ms
+Hell 18 games 20 reached a won position 8 drawn 0 CPU wins 10  slowest cold move 0ms
+Hell 19 games 20 reached a won position 10 drawn 0 CPU wins 10  slowest cold move 0ms
+Hell 20 games 20 reached a won position 8 drawn 0 CPU wins 8  slowest cold move 0ms
+Hell 21 games 20 reached a won position 20 drawn 0 CPU wins 20  slowest cold move 3ms
+Hell 22 games 8 reached a won position 8 drawn 0 CPU wins 8  slowest cold move 32ms
+Hell 23 games 8 reached a won position 4 drawn 0 CPU wins 4  slowest cold move 30ms
+Hell 24 games 8 reached a won position 8 drawn 0 CPU wins 8  slowest cold move 191ms
+Hell 25 games 20 reached a won position 10 drawn 10 CPU wins 10  slowest cold move 0ms
+Hell 27 games 8 reached a won position 4 drawn 0 CPU wins 4  slowest cold move 2ms
+Hell 28 games 20 reached a won position 20 drawn 0 CPU wins 20  slowest cold move 0ms
+Hell 30 games 20 reached a won position 20 drawn 0 CPU wins 20  slowest cold move 18ms
+Hell 31 games 20 reached a won position 20 drawn 0 CPU wins 20  slowest cold move 0ms
+perfect player wins out of 3 vs lower levels E15:3 E16:3 E17:3 E18:3 E19:3 E20:3 E21:3 E22:3 E23:3 E24:3 E25:2 E27:3 E28:3 E30:3 E31:3 M15:3 M16:3 M17:3 M18:3 M19:3 M20:3 M21:3 M22:3 M23:3 M24:3 M25:2 M27:3 M28:3 M30:3 M31:0
+Solved-game AI: reference agreement, book, value never dropped at Hell

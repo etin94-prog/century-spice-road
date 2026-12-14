@@ -1,0 +1,171 @@
+{
+ "key": "ww-48",
+ "errors": [],
+ "free": 2178,
+ "phone": {
+  "all": {
+   "seen": 22,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 22,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 22,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 46,
+  "seen": {
+   "button.animal-tile": [
+    9,
+    "linear-gradient(rgba(240, 195, 132, ",
+    66,
+    64
+   ],
+   "button.animal-tile.movable-tile": [
+    2,
+    "linear-gradient(rgba(240, 195, 132, ",
+    66,
+    64
+   ],
+   "button.animal-tile.open": [
+    1,
+    "none",
+    66,
+    64
+   ],
+   "button.piece.primary": [
+    1,
+    "linear-gradient(rgb(240, 220, 179), ",
+    58,
+    44
+   ],
+   "button.piece": [
+    1,
+    "none",
+    74,
+    44
+   ]
+  },
+  "decorated": 12,
+  "assets": 11,
+  "bed": true,
+  "canvas": false,
+  "mark": "mosaic"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.18662908673286438,
+  "samples": 13604
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 381.5,
+  "y": 348.734375,
+  "tag": "piece primary",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": false,
+ "feedback": {
+  "contact": 1,
+  "lift": 0,
+  "travel": 0,
+  "notes": 6,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

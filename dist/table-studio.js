@@ -106,10 +106,25 @@
     quiz.type='button';quiz.className='film-quiz';quiz.textContent='혼자 풀기';
     quiz.onclick=()=>{challenge=true;misses=0;reset(true)};
     tryIt.after(quiz);
+    const notebook=window.studioSession;
+    let retryAt=notebook?.snapshot().revisit??-1,reviewing=false,noted=false;
+    const retry=document.createElement('button');
+    retry.type='button';retry.className='studio-revisit';retry.textContent='틀린 수 복습';
+    retry.onclick=()=>{
+      if(!steps[retryAt]||steps[retryAt].result)return;
+      seek(retryAt);challenge=true;practice=true;paused=false;misses=0;noted=false;reviewing=true;cue()
+    };
+    quiz.after(retry);
+    const pace=document.createElement('button');
+    pace.type='button';pace.textContent='천천히 보기';pace.setAttribute('aria-pressed','false');
+    let slow=false;
+    pace.onclick=()=>{slow=!slow;pace.textContent=slow?'기본 속도':'천천히 보기';pace.setAttribute('aria-pressed',String(slow));cue()};
+    play.after(pace);
+
     function demonstrate(){
       const step=steps[index],cell=cells[step?.tap];
       if(!cell||!practice||step.result)return;
-      if(challenge){misses++;reveal=true;cue()}
+      if(challenge){misses++;retryAt=index;notebook?.flag(index);reveal=true;cue()}
       guide?.cancel();
       const dest=cells[Number(cell.dataset.to)];
       caption.textContent=(Math.floor(step.tap/5)+1)+'행 '+(step.tap%5+1)+'열'+(dest?'에서 점선까지 밀기':'을 눌러 보세요')+' · '+step.caption;
@@ -208,6 +223,8 @@
     next.onclick=()=>seek(index+1);
     play.before(previous); play.after(next);
     function cue() {
+      retry.hidden=retryAt<0||!steps[retryAt]||!!steps[retryAt].result||index===retryAt&&challenge&&!reveal;
+      pace.hidden=!!practice;
       previous.disabled=index===0;
       next.disabled=index===steps.length;
       clearTimeout(timer);
@@ -234,10 +251,20 @@
       if(challenge&&practice){
         if(!step)caption.textContent=misses?'도움 '+misses+'회 · 다시 도전해 보세요.':'도움 없이 마쳤어요. 실전에서 한 수 두어 보세요.';
         else if(hiddenHint)caption.textContent=act;
+        if(!step&&!noted){
+          noted=true;
+          if(!reviewing){
+            const run=notebook?.complete(misses===0);
+            if(!misses){retryAt=-1;retry.hidden=true;if(run)caption.textContent+=' · 연속 '+run+'회'}
+          }else if(!misses){
+            notebook?.flag(-1);retryAt=-1;retry.hidden=true;
+            caption.textContent='복습 성공! 처음부터 혼자 풀어 보세요.'
+          }
+        }
       }
       tryIt.textContent = practice&&!challenge ? '처음부터' : '따라 하기';
       if (step && (!practice || step.result) && !paused)
-        timer = setTimeout(advance,step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700)));
+        timer = setTimeout(advance,(slow?1.65:1)*(step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700))));
     }
     function advance() {
       reveal=false;
@@ -246,7 +273,7 @@
       cue();
     }
     function reset(manual) {
-      practice = manual;reveal=false;if(!manual)challenge=false;
+      reviewing=noted=false;practice = manual;reveal=false;if(!manual)challenge=false;
       paused = false;
       index = 0;
       cells.forEach(c => c.replaceChildren());

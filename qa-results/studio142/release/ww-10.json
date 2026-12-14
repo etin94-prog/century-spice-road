@@ -1,0 +1,152 @@
+{
+ "key": "ww-10",
+ "errors": [],
+ "free": 989,
+ "phone": {
+  "all": {
+   "seen": 236,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 225,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 236,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 225,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 236,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 225,
+   "blocked": 0,
+   "small": 225,
+   "tiny": 225,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 10,
+  "seen": {
+   "button.piece.cell.empty": [
+    225,
+    "radial-gradient(circle, rgb(122, 82,",
+    19,
+    18
+   ]
+  },
+  "decorated": 225,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "go"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell empty legal gx0 gy0",
+   "piece cell empty legal gy0",
+   "piece cell empty legal gy0",
+   "piece cell empty legal gy0"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1480645388364792,
+  "samples": 14862
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 288.9189910888672,
+  "y": 91.42024993896484,
+  "tag": "piece cell empty legal gx0 gy0",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 28,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

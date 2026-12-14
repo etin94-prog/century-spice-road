@@ -1,0 +1,153 @@
+{
+ "key": "second-38",
+ "errors": [],
+ "free": 1146,
+ "phone": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "seen": 2,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 2,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 2,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 89,
+  "seen": {
+   "button.glass.short.glass-hit": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    72,
+    91
+   ],
+   "button.glass.tall.glass-hit": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    72,
+    116
+   ]
+  },
+  "decorated": 2,
+  "assets": 2,
+  "bed": true,
+  "canvas": false,
+  "mark": "jug"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.14013931155204773,
+  "samples": 18263
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 190.953125,
+  "y": 232.05704498291016,
+  "tag": "glass short glass-hit legal",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 17,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

@@ -88,7 +88,41 @@ function sosFinish(s,options){
  }
  return chosen
 }
+// Order wins as soon as either mark connects five. Chaos needs a full
+// board with no such line. Solve only small public endgames, without mutating s.
+function orderFinish(s,options){
+ const board=s.b.slice(),n=s.n,free=[],windows=board.map(()=>[]);
+ board.forEach((v,i)=>{if(!v)free.push(i)});
+ if(!free.length||free.length>6)return;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1]]){
+   if(x+4*dx<0||x+4*dx>=n||y+4*dy>=n)continue;
+   const line=Array.from({length:5},(_,k)=>x+y*n+k*(dx+n*dy));
+   for(const pos of line)windows[pos].push(line)
+ }
+ const memo=new Map();
+ function after(pos,t,player,left){
+   const blank=board[pos];board[pos]=t;
+   const win=windows[pos].some(line=>line.every(k=>board[k]===t));
+   const result=win?0:left===1?1:solve(1-player,left-1);
+   board[pos]=blank;return result
+ }
+ function solve(player,left){
+   let key=0;
+   for(const i of free)key=key*3+(!board[i]?0:board[i]==='●'?1:2);
+   if(memo.has(key))return memo.get(key);
+   for(const i of free)if(!board[i])for(const t of ['●','◆']){
+     if(after(i,t,player,left)===player){memo.set(key,player);return player}
+   }
+   memo.set(key,1-player);return 1-player
+ }
+ const ordered=options.slice().sort((a,b)=>b.rank-a.rank);
+ return ordered.find(m=>{
+   const [cell,t]=m.key.split('/');
+   return after(+cell.slice(1),t,s.turn,free.length)===s.turn
+ })||ordered[0]
+}
 export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const cfg=TABLE_LEVELS[level]||TABLE_LEVELS.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
+ if(s.id===26&&level==='Hell'&&s.b.filter(x=>!x).length<=6)return orderFinish(s,options);
  if(s.id===29&&level==='Hell'&&s.b.filter(x=>!x).length<=7)return sosFinish(s,options);
  // On the two pin rows, mobility alone misses splits into losing subgames.
  const proof=level==='Medium'&&(s.id===19||s.id===20)?.38:cfg.proof;

@@ -1,0 +1,171 @@
+{
+ "key": "second-37",
+ "errors": [],
+ "free": 713,
+ "phone": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 7,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "seen": 7,
+   "blocked": 0,
+   "small": 7,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 7,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 7,
+   "blocked": 0,
+   "small": 7,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 88,
+  "seen": {
+   "button.cell.legal.sculpt-cell": [
+    4,
+    "linear-gradient(145deg, rgba(236, 20",
+    60,
+    56
+   ],
+   "i.sculpt.component-painted": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    60,
+    61
+   ],
+   "button.cell": [
+    1,
+    "linear-gradient(145deg, rgba(236, 20",
+    59,
+    56
+   ],
+   "i.sculpt.face-left.component-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    59,
+    61
+   ],
+   "button.cell.sculpt-cell": [
+    2,
+    "linear-gradient(145deg, rgba(236, 20",
+    59,
+    56
+   ]
+  },
+  "decorated": 13,
+  "assets": 13,
+  "bed": true,
+  "canvas": false,
+  "mark": "frog"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.18546777963638306,
+  "samples": 13292
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 55.50116539001465,
+  "y": 219.81951904296875,
+  "tag": "cell legal sculpt-cell",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

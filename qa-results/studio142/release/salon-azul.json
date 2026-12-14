@@ -1,0 +1,179 @@
+{
+ "key": "salon-azul",
+ "errors": [],
+ "free": 1512,
+ "phone": {
+  "all": {
+   "seen": 29,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 1256,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 21,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 29,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 103,
+  "seen": {
+   "button.piece.t3.salon-painted": [
+    5,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t4.salon-painted": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t2.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t0.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t1.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "span.piece.t7.wall-print": [
+    50,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    18,
+    17
+   ],
+   "span.piece.t7": [
+    10,
+    "linear-gradient(140deg, rgb(61, 44, ",
+    117,
+    35
+   ]
+  },
+  "decorated": 80,
+  "assets": 70,
+  "bed": true,
+  "canvas": false,
+  "mark": "glaze"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.14481283724308014,
+  "samples": 16213
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 214.84375,
+  "y": 194.025146484375,
+  "tag": "piece t3 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 15,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

@@ -46,6 +46,7 @@ function checkNote(value,now){
  const feedback=phraseIndex===1?'시작':Math.abs(error)<90?'정박':Math.abs(error)+'ms '+(error>0?'늦음':'빠름');
  if(phraseIndex>1&&Math.abs(error)<90)accurate++;
  if(phraseIndex===phrase.length){
+   if(solo)window.studioSession?.complete(mistakes===0);
    timing.textContent=(solo?'혼자 완주':'완주')+' · 정박 '+accurate+'/6 · 틀린 음 '+mistakes;
    endPhrase();recall.hidden=false;return
  }

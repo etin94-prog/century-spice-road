@@ -1,0 +1,185 @@
+{
+ "key": "salon-monsoon-regatta",
+ "errors": [],
+ "free": 2352,
+ "phone": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 74,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 142,
+  "seen": {
+   "span.piece.t1": [
+    3,
+    "none",
+    92,
+    62
+   ],
+   "span.model.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    92,
+    62
+   ],
+   "span.piece.t0": [
+    2,
+    "linear-gradient(155deg, rgba(255, 25",
+    54,
+    29
+   ],
+   "span.piece.t2": [
+    2,
+    "linear-gradient(155deg, rgba(255, 25",
+    66,
+    29
+   ],
+   "button.move.t1": [
+    2,
+    "linear-gradient(160deg, rgb(255, 246",
+    102,
+    46
+   ],
+   "button.move.t2": [
+    2,
+    "linear-gradient(160deg, rgb(255, 246",
+    102,
+    46
+   ],
+   "button.move.t3": [
+    2,
+    "linear-gradient(160deg, rgb(255, 246",
+    102,
+    46
+   ],
+   "button.move.t0": [
+    1,
+    "linear-gradient(160deg, rgb(255, 246",
+    102,
+    46
+   ]
+  },
+  "decorated": 11,
+  "assets": 4,
+  "bed": true,
+  "canvas": false,
+  "mark": "sail"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13765522837638855,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 624.265625,
+  "y": 184.875,
+  "tag": "move t1",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 1,
+  "notes": 15,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

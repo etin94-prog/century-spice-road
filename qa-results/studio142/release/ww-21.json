@@ -1,0 +1,189 @@
+{
+ "key": "ww-21",
+ "errors": [],
+ "free": 1821,
+ "phone": {
+  "all": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 3
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 21,
+  "seen": {
+   "span.piece.last-face.pile-top": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/worl",
+    88,
+    128
+   ],
+   "span.piece.opt-key.on": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    44,
+    44
+   ],
+   "button.piece.opt-key": [
+    1,
+    "none",
+    44,
+    44
+   ],
+   "button.piece.opt-key.opt-toggle": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    88,
+    44
+   ],
+   "span.piece.last-face.shade0": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/worl",
+    76,
+    114
+   ],
+   "span.piece.last-face.shade1": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/worl",
+    76,
+    114
+   ],
+   "button.piece.last-face.shade2": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/worl",
+    76,
+    114
+   ],
+   "button.piece.last-face.shade4": [
+    2,
+    "conic-gradient(rgb(64, 110, 136), rg",
+    76,
+    114
+   ]
+  },
+  "decorated": 6,
+  "assets": 4,
+  "bed": true,
+  "canvas": false,
+  "mark": "season"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.14901019632816315,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 595.84375,
+  "y": 262.3125,
+  "tag": "piece last-face shade2 season-face movable",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 15,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

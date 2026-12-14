@@ -1,0 +1,190 @@
+{
+ "key": "salon-postal-loop",
+ "errors": [],
+ "free": 1505,
+ "phone": {
+  "all": {
+   "seen": 32,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 26,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 74,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 32,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 26,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 32,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 26,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 129,
+  "seen": {
+   "span.piece.t4": [
+    16,
+    "none",
+    43,
+    27
+   ],
+   "span.model.salon-painted": [
+    40,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    34,
+    26
+   ],
+   "button.piece.t0": [
+    6,
+    "none",
+    43,
+    27
+   ],
+   "button.piece.t1": [
+    6,
+    "none",
+    43,
+    27
+   ],
+   "button.piece.t2": [
+    6,
+    "none",
+    43,
+    27
+   ],
+   "button.piece.t3": [
+    6,
+    "none",
+    43,
+    27
+   ],
+   "span.piece.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    41,
+    29
+   ],
+   "span.piece.t1": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    53,
+    29
+   ]
+  },
+  "decorated": 82,
+  "assets": 40,
+  "bed": true,
+  "canvas": false,
+  "mark": "stamp"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0",
+   "piece t1",
+   "piece t2",
+   "piece t3"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13625657558441162,
+  "samples": 12437
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 251.875,
+  "y": 171.86327362060547,
+  "tag": "piece t0",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 23,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

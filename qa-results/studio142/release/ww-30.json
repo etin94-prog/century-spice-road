@@ -1,0 +1,164 @@
+{
+ "key": "ww-30",
+ "errors": [],
+ "free": 1178,
+ "phone": {
+  "all": {
+   "seen": 61,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 53,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 61,
+   "blocked": 0,
+   "small": 53,
+   "tiny": 1,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 53,
+   "blocked": 0,
+   "small": 53,
+   "tiny": 1,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 61,
+   "blocked": 0,
+   "small": 53,
+   "tiny": 1,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 53,
+   "blocked": 0,
+   "small": 53,
+   "tiny": 1,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 28,
+  "seen": {
+   "span.piece.empty-slot": [
+    1,
+    "none",
+    30,
+    41
+   ],
+   "button.piece.ring-draw": [
+    1,
+    "linear-gradient(rgb(250, 232, 196), ",
+    115,
+    21
+   ],
+   "button.piece.card-back": [
+    52,
+    "none",
+    56,
+    43
+   ]
+  },
+  "decorated": 52,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "ring"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece ring-draw",
+   "piece card-back",
+   "piece card-back",
+   "piece card-back"
+  ],
+  "ring": 52
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.15423554182052612,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 596.9921875,
+  "y": 236.9924545288086,
+  "tag": "piece ring-draw",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 17,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

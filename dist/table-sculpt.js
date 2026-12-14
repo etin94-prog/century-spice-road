@@ -99,10 +99,89 @@ function solid(type,base,detail=true){
    else {sphere(type==='pin'?.32:.48,.49,z+.42);if(type==='royal')sphere(.15,.16,z+.99,brass)}
    break
  }
- case 'frog':case 'glove':case 'boat':
-   sphere(.96,.6,.61);for(const x of [-.42,.42])sphere(.31,.27,1,cream,x,-.37);break;
- case 'pottery':case 'cup':case 'bowl':case 'jug':case 'lantern':case 'column':case 'weight':
-   lathe([[.54,0],[.68,.11],[.72,.21],[type==='column'?.73:.96,.69],[.88,1.06],[type==='cup'?.54:.7,1.51],[.76,1.65]],base,circle(type==='lantern'?8:40),0,0,'seal');lip(.76,1.65);break;
+ case 'ship':{
+   const outline=[[-1.25,0],[-.8,-.48],[.86,-.4],[1.26,.06],[.6,.47],[-.85,.46]];
+   lathe([[.8,0],[1,.31],[.89,.43]],'#92492a',outline);
+   slab(block(.042,.042,.01),1.6,.03,brass,.31);
+   for(let j=0;j<12;j++){
+     const area=(12-j)/12;
+     slab(block(.49*area,.055,.015),.106,.03,cream,.56+j*.105,-.54*area,.04);
+     slab(block(.37*area,.05,.02),.082,.04,base,.56+j*.08,.43*area,-.03)
+   }break
+ }
+ case 'temple1':case 'temple2':case 'temple3':case 'temple4':{
+   const count=Number(type.slice(-1));
+   for(let j=0;j<Math.min(count,3);j++){
+     const size=1-j*.17,z=j*.63;
+     slab(block(size,size,.08),.56,.08,j===0?'#efc993':'#fae7c9',z);
+     slab(block(size+.025,size+.025,.07),.10,.05,'#fffaec',z+.54);
+     for(const x of [-.32,.32])slab(block(.082,.035,.016),.26,.09,'#245779',z+.16,x,size);
+     slab(block(.035,.12,.03),.31,.06,'#274463',z+.06,size,0)
+   }
+   if(count===4)sphere(.65,.74,1.98,'#157ec6');
+   break
+ }
+ case 'envelope':
+   slab(block(1.2,.78,.09),.19,.06,cream);
+   lathe([[1,.2],[1,.28]],'#d3b07e',[[-1.1,-.73],[1.1,-.73],[0,.22]]);
+   lathe([[.23,.27],[.24,.36],[.21,.4]],'#bd4035',circle(14));break;
+ case 'tea':
+   lathe([[.29,0],[.46,.16],[.63,.82],[.65,.87]],'#bad785');
+   lathe([[.56,.86],[.57,.91]],'#764014');lip(.64,.88);
+   for(let j=0;j<9;j++)sphere(.09,.085,.56+.28*Math.sin((j/8-.5)*PI),cream,.56+.29*Math.cos((j/8-.5)*PI),0);
+   break;
+ case 'stamp':
+   slab(block(.85,.97,.04),.18,.04,cream);
+   slab(block(.72,.83,.04),.1,.06,base,.17,0,0,'seal');break;
+ case 'comet':
+   sphere(.61,.61,.66,'#e88f49',-.49,0);
+   for(const y of [-.35,0,.35])slab(block(.68,.085,.05),.28,.1,brass,.16,.49,y);
+   break;
+ case 'volcano':
+   lathe([[1,0],[.9,.28],[.41,1.15],[.32,1.22]],'#673328',circle(10));
+   lathe([[.32,1.21],[.3,1.24]],'#ff7d1f',circle(10));break;
+ case 'boat':{
+   const hull=[[-1.42,0],[-.8,-.49],[.54,-.53],[1.38,0],[.54,.53],[-.8,.49]];
+   lathe([[.6,0],[.87,.13],[1,.54],[.87,.59],[.73,.28]],'#a25229',hull);
+   for(const x of [-.54,.04,.57])slab(block(.105,.42,.05),.08,.06,cream,.48,x);
+   break
+ }
+ case 'frog':
+   sphere(.78,.51,.53);sphere(.55,.35,.84,base,0,-.47);
+   for(const x of [-1,1]){
+     sphere(.29,.19,.22,base,x*.65,.47);
+     sphere(.17,.19,1.09,cream,x*.31,-.63);
+     sphere(.098,.08,1.24,'#152321',x*.31,-.66)
+   }break;
+ case 'glove':
+   sphere(.86,.74,.84);sphere(.42,.5,.61,base,.63,.38);
+   slab(block(.54,.35,.14),.73,.14,base,0,0,.89);
+   slab(block(.56,.12,.07),.76,.1,cream,0,0,1);break;
+ case 'column':
+   slab(block(.81,.82,.08),.21,.05,base);
+   lathe([[.74,.21],[.74,.37],[.59,.43],[.5,1.81],[.74,1.88],[.74,2]],cream,circle(12));
+   slab(block(.83,.83,.06),.2,.08,base,2,0,0,'seal');break;
+ case 'weight':
+   lathe([[.92,0],[1,.13],[.81,.88],[.62,.96],[.32,.96],[.25,1.09],[.41,1.18],[.41,1.37],[.32,1.46]],base,circle(24),0,0,'seal');break;
+ case 'pottery':case 'cup':case 'bowl':case 'jug':case 'lantern':{
+   const pots={
+     pottery:[[.48,0],[.5,.12],[.84,.41],[.93,.84],[.77,1.19],[.4,1.47],[.48,1.64]],
+     cup:[[.49,0],[.53,.14],[.78,.87],[.84,1.2]],
+     bowl:[[.33,0],[.44,.12],[.88,.44],[1,.8]],
+     jug:[[.51,0],[.84,.31],[.91,.88],[.78,1.3],[.34,1.58],[.32,1.87],[.41,2.02]],
+     lantern:[[.44,0],[.48,.21],[.88,.41],[.93,1.2],[.46,1.56],[.48,1.7]]
+   };
+   const rings=pots[type], [r,z]=rings.at(-1);
+   lathe(rings,base,circle(type==='lantern'?8:40));
+   if(type==='lantern'){
+     lathe([[.67,z],[.77,z+.09],[.4,z+.4],[.13,z+.48]],brass,circle(8));
+     for(let j=0;j<8;j++)lathe([[.044,.4],[.044,1.2]],brass,circle(8),.89*Math.cos(j*PI/4),.89*Math.sin(j*PI/4))
+   }else{
+     lip(r,z);
+     lathe([[r*.88,z+.056],[r*.8,z+.06]],'#3a211b');
+     if(type==='cup'||type==='jug')for(let j=0;j<=15;j++)sphere(.102,.1,z*.47+.39*Math.sin((j/15-.5)*PI),base,.69+.48*Math.cos((j/15-.5)*PI),0)
+   }break
+ }
  default:{
    const h=({flip:.24,puck:.47,striker:.32,chip:.22,curl:.67,draught:.42,ring:.31})[type]||.28+mod;
    lathe([[.94,0],[1,.055],[1,h-.07],[.975,h-.02],[.93,h],[.78,h],[.75,h-.045]],base,circle(),0,0,'seal');
@@ -224,7 +303,9 @@ function render(parts,yaw,pitch,size,seal,die=0,sport=''){
      const low=rings[j-1];
      line.forEach((point,i)=>{const k=(i+1)%line.length;face([low[i],low[k],line[k],point],part.tone)})
    }
-   const cap=rings.at(-1);
+   const cap=rings.at(-1).slice();
+   // Orient the normal on the outer crest of a scalloped tile.
+   if(cap.length===96)cap.push(...cap.splice(0,9));
    if(part.rings.at(-1)[0]>.01)face(cap,part.tone,true,part.face&&seal&&!die?part.rings.at(-1)[1]:0)
  }
  const xs=pts.map(a=>a[0]),ys=pts.map(a=>a[1]),left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
@@ -332,34 +413,58 @@ view.onkeydown=e=>{
 // thickness, with a warm undercoat and a top bevel. Never modify text or hit areas.
 const castRecords=new WeakMap();
 const printed=new Map();
+// Scaled height field for embossed prints. Input alpha defines the outline;
+// only the visible bevel is shaded, leaving printed ranks and suit pips intact.
+function stampFace(source,material,view,limit=240){
+ const iw=source.naturalWidth||source.width,ih=source.naturalHeight||source.height;
+ const factor=Math.min(1,limit/Math.max(iw,ih));
+ const c=document.createElement('canvas'),w=c.width=Math.max(8,Math.round(iw*factor)),h=c.height=Math.max(8,Math.round(ih*factor));
+ const g=c.getContext('2d',{willReadFrequently:true});
+ const paper=material==='paper',thick=material==='cube',radius=Math.min(w,h);
+ const pitch=Math.cos(view*rad);
+ const dz=Math.max(0,Math.round(radius*(paper?.046:thick?.22:.105)*pitch));
+ const top=h-dz;
+ g.drawImage(source,0,0,w,top);
+ const pixels=g.getImageData(0,0,w,h),src=pixels.data.slice(),dst=pixels.data;
+ const step=Math.max(1,Math.round(radius*(paper?.008:.017))),soft=Math.min(1,.5+p.gloss);
+ const alpha=(x,y)=>x<0||y<0||x>=w||y>=top?0:src[(y*w+x)*4+3]/255;
+ // Walk columns down from the top so interior cutouts also get an inside wall.
+ for(let x=0;x<w;x++){
+   let edge=-dz-1;
+   for(let y=0;y<h;y++){
+     const offset=(y*w+x)*4,opacity=src[offset+3];
+     if(opacity>=128)edge=y;
+     if(y>edge&&y-edge<=dz){
+       const row=(edge*w+x)*4,depth=(y-edge)/dz;
+       const gleam=.55+.13*Math.cos(x*.075)+.10*Math.cos(depth*8);
+       for(let ch=0;ch<3;ch++){
+         const tone=src[row+ch]*gleam+(paper?66:9);
+         dst[offset+ch]=tone+(src[offset+ch]-tone)*opacity/255
+       }
+       dst[offset+3]=Math.max(opacity,src[row+3]);continue
+     }
+     if(!opacity)continue;
+     const nx=alpha(x+step,y)-alpha(x-step,y),ny=alpha(x,y+step)-alpha(x,y-step);
+     const spec=(nx*.64+ny*.86)*soft;
+     if(spec===0)continue;
+     for(let ch=0;ch<3;ch++){
+       const f=src[offset+ch];
+       dst[offset+ch]=spec>0?f+(255-f)*Math.min(.72,spec*.62):f*Math.max(.5,1+spec*.44)
+     }
+   }
+ }
+ g.putImageData(pixels,0,0);
+ const sheen=g.createLinearGradient(0,0,w,h*.78);
+ sheen.addColorStop(0,'#fff6cf30');sheen.addColorStop(.3,'#fff7ef08');
+ sheen.addColorStop(.67,'#ffffff00');sheen.addColorStop(1,'#17090622');
+ g.globalCompositeOperation='source-atop';g.fillStyle=sheen;g.fillRect(0,0,w,h);
+ return c
+}
 function projectPrint(img,material,view){
  const id=img.src+'|'+material+'|'+view;
  if(printed.has(id))return printed.get(id);
- const canvas=document.createElement('canvas');
- const s=Math.min(1,(devicePixelRatio>1?384:256)/Math.max(img.naturalWidth,img.naturalHeight));
- const w=canvas.width=Math.max(12,Math.round(img.naturalWidth*s));
- const h=canvas.height=Math.max(12,Math.round(img.naturalHeight*s));
- const ctx=canvas.getContext('2d');
- const thin=material==='paper';
- const thickness=Math.max(1,Math.round(Math.min(w,h)*(thin?.035:material==='cube'?.19:.105)*Math.cos(view*rad)));
- const height=h-thickness;
- const face=height*Math.sin((90-(90-view)*.55)*rad);
- const y=(height-face)*.5;
- for(let d=thickness;d>0;d--){
-   ctx.drawImage(img,0,y+d,w,face)
- }
- ctx.globalCompositeOperation='source-atop';
- const side=ctx.createLinearGradient(0,0,w,0);
- side.addColorStop(0,'#160d09d9');side.addColorStop(.22,thin?'#b887508a':'#61351388');side.addColorStop(.86,'#261508a6');side.addColorStop(1,'#170d09cb');
- ctx.fillStyle=side;ctx.fillRect(0,0,w,h);
- ctx.globalCompositeOperation='source-over';
- ctx.drawImage(img,0,y,w,face);
- ctx.globalCompositeOperation='source-atop';
- const gloss=ctx.createLinearGradient(0,y,w*.5,y+face);
- gloss.addColorStop(0,'#fff5d54d');gloss.addColorStop(.25,'#ffffff0d');gloss.addColorStop(.56,'#ffffff00');gloss.addColorStop(1,'#230d0822');
- ctx.fillStyle=gloss;ctx.fillRect(0,0,w,h);
- const result=url(canvas);
- if(printed.size>180)printed.delete(printed.keys().next().value);
+ const result=url(stampFace(img,material,view));
+ if(printed.size>=96)printed.delete(printed.keys().next().value);
  printed.set(id,result);return result
 }
 function applyPrint(el,record){
@@ -393,7 +498,7 @@ function applyPrint(el,record){
 }
 window.tableSurface=(el,img,path,prop)=>{
  if(!img.naturalWidth||!['--salon-art','--component-art','--component-domino'].includes(prop))return;
- if(!el.matches('.piece,.move,.model,.pawnModel,.lineSlot,.worker,.garden-token,.salon-step,.hand-card,.playing,.cell.legal,.cell.domino-half,.atelier-relief,.sculpt,.cut-gem,.routeCard,.bet-chip,.towerModel,.salon-accessory,.sim-vertex,.ivory-piece,.component-wall,.spindle,.ring,.bulb,.boat-art,.marker,.coin-relief')||
+ if(!el.matches('.piece,.move,.model,.pawnModel,.lineSlot,.worker,.garden-token,.salon-step,.hand-card,.playing,.cell.legal,.cell.domino-half,.atelier-relief,.sculpt,.cut-gem,.routeCard,.bet-chip,.towerModel,.salon-accessory,.sim-vertex,.ivory-piece,.component-wall,.tower,.weight,.spindle,.ring,.bulb,.boat-art,.marker,.coin-relief')||
     /(?:slot-well|empty|board-|floor|grass|hole|blank-cell)/.test(path)||el.closest('.heap-choice')||el.matches('.heap-token,.stone'))return;
  const material=/die-|cube-|gobbler|tower-|worker-/.test(path)?'cube':p.form==='card'||/card-|cheque|contract/.test(path)?'paper':'tile';
  const record={img,path,prop,material};
@@ -450,6 +555,7 @@ function refresh(){
    }).observe(document.getElementById('table'),{childList:true,subtree:true})
  }
  root.dataset.sculpt=shape;
+ frameTable();
  liveSet();
  refreshPrint();
  if(plate.open)redraw()
@@ -516,15 +622,7 @@ window.tableMiniature=(g,name,face,x,y,w,h)=>{
  if(p.id<29||p.id>44||!face.width||!face.height)return false;
  const key=name+'/'+angle;
  if(!sceneCache.has(key)){
-   const c=document.createElement('canvas');
-   const width=c.width=Math.max(8,face.width),height=c.height=Math.max(8,face.height);
-   const ctx=c.getContext('2d'),z=Math.ceil(Math.min(width,height)*Math.cos(angle*rad)*(.07+.012*p.depth));
-   ctx.drawImage(face,0,z,width,height-z);
-   ctx.globalCompositeOperation='source-in';
-   const metal=ctx.createLinearGradient(0,0,width,0);
-   metal.addColorStop(0,'#301d18');metal.addColorStop(.38,p.rim);metal.addColorStop(.46,'#cca777');metal.addColorStop(1,'#291a18');
-   ctx.fillStyle=metal;ctx.fillRect(0,0,width,height);
-   ctx.globalCompositeOperation='source-over';ctx.drawImage(face,0,0,width,height-z);
+   let c;try{c=stampFace(face,'cube',angle,256)}catch{return false}
    if(sceneCache.size>=48)sceneCache.delete(sceneCache.keys().next().value);
    sceneCache.set(key,c)
  }
@@ -534,6 +632,16 @@ window.tableMiniature=(g,name,face,x,y,w,h)=>{
 
 function liveSet(){
  const make=(key,kind,tone,view=angle)=>root.style.setProperty('--live-'+key,board(kind,tone,view));
+ if(p.id>=124){
+   const type=['leaf','lantern','pottery','coral','rail','stamp','peak','bridge','leaf','cog','bowl','envelope','comet','tea','pearl','volcano','jug','flag','ship'][p.id-124];
+   const light=['#15806a','#b53430','#944017','#ea5035','#674024','#9d553b','#469acb','#875744','#4c8539','#cb8d30','#488cc2','#efdeae','#d9672b','#bb8750','#edddd1','#794537','#4e7688','#bd2917','#125d9e'][p.id-124];
+   make('bid',type,light,Math.max(34,angle-24))
+ }
+ if(p.id===108){
+   for(let i=1;i<=4;i++)make('tower-'+i,'temple'+i,cream,Math.max(30,angle-32));
+   make('worker-a','worker','#006aa6',Math.max(30,angle-30));
+   make('worker-b','worker','#df4723',Math.max(30,angle-30))
+ }
  if(p.id===2)make('rivet','peg','#e6bd7c');
  if(p.id===5||p.id===45){
    ['#eae4d8','#cf3231','#ebbe35','#2a9877','#2787be','#9457ba'].forEach((c,i)=>make('gem'+i,'glass',c))
@@ -659,9 +767,111 @@ function tracks(){
  collect()
 }
 
+
+// One material recipe for each game in shelf order. Keep generated play surfaces
+// independent of event regions and game state; only redraw on camera changes.
+const toolsByGame=(`seed rivet die disc bead mill hex check hare go bone marble pawn point flip chess wedge wedge
+flower bamboo season court suit race memory war tray ring
+green pool lane dart carrom tennis pitch ice boxing diamond hockey track water dune field fair well mosaic ivory waste stock goban keys
+wall fort poker flipcard memory maths high pair black bid bingo carry weights auction
+heap heap heap cocoa pins twins link link disc disc cross order cross cross letter network soldier queen horse peg slide pole frog jug boat light flood gems set lamps sudoku ink scales towers square cage formula
+glaze expedition summit clover herd temple property casino chips flags row quarto cheque llama rainbow cubes sequence slide cup cavern set
+pond lantern pottery reef rail stamp peak bridge herb clock bowl letter comet tea pearl volcano bids signal sail`).split(/\s+/);
+const kit=toolsByGame[p.id-1];
+root.dataset.studio=kit;
+const fabric=['poker','bingo','race','court','suit','casino','memory','cards','bid','bids','waste','stock','pair','herd','cheque','flipcard','auction','chips','black','row','high','war','season','ring','property','llama','rainbow','sequence','expedition','flags'].includes(kit);
+const groove=['pins','twins','seed','heap','bead','peg','marble','pole','juk','jug','keys','weights','light','lamps'].includes(kit);
+const edgeCache=new Map();
+function frameTable(){
+ if(!millBoard.naturalWidth)return;
+ if(!edgeCache.has(angle)){
+   const c=document.createElement('canvas');c.width=960;c.height=600;
+   const g=c.getContext('2d'),h=2+Math.round((90-angle)*.16);
+   g.drawImage(millBoard,0,0,960,600);
+   const metal=g.createLinearGradient(0,0,960,600);
+   ['#7c5236','#ffdaa0','#6c3d24','#ecbf79','#62311c'].forEach((k,i)=>metal.addColorStop(i*.25,k));
+   const box=(d,col,w,off=0)=>{
+     g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.roundRect(d,d+off,960-2*d,600-2*d-h,Math.min(42,groove?34:fabric?24:14));g.stroke()
+   };
+   box(9,'#180f0cc4',10,h);
+   box(8,metal,3);box(12,'#170c09ab',4);
+   if(fabric){g.setLineDash([7,6]);box(20,'#f5dda790',1.8);g.setLineDash([])}
+   if(groove){
+     for(const x of [26,934])for(const y of [105,490]){
+       const radial=g.createRadialGradient(x-1,y-1,.2,x,y,5);
+       radial.addColorStop(0,'#fff5c7');radial.addColorStop(.6,'#c08038');radial.addColorStop(1,'#231209');
+       g.fillStyle=radial;g.beginPath();g.arc(x,y,5,0,2*Math.PI);g.fill()
+     }
+   }
+   const shadow=g.createLinearGradient(0,0,0,600);
+   shadow.addColorStop(0,'#08040a8a');shadow.addColorStop(.08,'#0000000a');shadow.addColorStop(.8,'#00000000');shadow.addColorStop(1,'#09030052');
+   g.fillStyle=shadow;g.fillRect(0,0,960,600);
+   // Fine engraved edge marks echo the number and type of components in this set.
+   const count=({die:6,quarto:4,clover:4,cubes:6,wall:7,fort:7,chess:8,goban:9,order:6,herd:5,pins:13,twins:13,casino:6,glaze:5})[kit]||3+p.id%7;
+   g.strokeStyle='#f5d49c85';g.lineWidth=1.8;
+   for(let i=0;i<count;i++){
+     const x=480+14*(i-(count-1)/2);
+     for(const y of [11,589-h]){
+       g.beginPath();g.moveTo(x-3,y);g.lineTo(x,y-3);g.lineTo(x+3,y);g.lineTo(x,y+3);g.closePath();g.stroke()
+     }
+   }
+   const pitch=angle;
+   edgeCache.set(pitch,'url("'+millBoard.src+'")');
+   // Decode once. Asynchronous encoding avoids stalling the first touch or camera change.
+   try{
+     c.toBlob(blob=>{
+       if(!blob)return;
+       const value='url("'+URL.createObjectURL(blob)+'")';
+       edgeCache.set(pitch,value);
+       if(pitch===angle)root.style.setProperty('--mill-board',value)
+     },'image/webp',.89)
+   }catch{}
+ }
+ root.style.setProperty('--mill-board',edgeCache.get(angle));
+ root.style.setProperty('--studio-z',Math.max(1,Math.round(p.depth*Math.cos(angle*rad)*.85))+'px');
+}
+
+// Per-title training notes stay separate from the game's own save.
+const notebook='studio-practice-v1-'+p.id;
+let record={solo:0,assisted:0,streak:0,best:0,revisit:-1,lastDay:''};
+try{const saved=JSON.parse(localStorage.getItem(notebook));if(saved&&typeof saved==='object')Object.assign(record,saved)}catch{}
+const drawer=document.createElement('details');drawer.className='studio-practice';
+drawer.innerHTML='<summary>손맛과 연습 기록</summary><label>조작 반응<select><option value="soft">가볍게</option><option value="normal">기본</option><option value="heavy">묵직하게</option></select></label><p class="mission"></p><output></output><p class="strategy"></p>';
+const preference=drawer.querySelector('select');
+const strengthKey='studio-pressure-v1';
+try{preference.value=localStorage.getItem(strengthKey)||'normal'}catch{}
+function applyStrength(){
+ root.dataset.pressure=preference.value||'normal';
+ window.dispatchEvent(new Event('studio-pressure'))
+}
+preference.onchange=()=>{applyStrength();try{localStorage.setItem(strengthKey,preference.value)}catch{}};
+applyStrength();
+function saveNote(){
+ try{localStorage.setItem(notebook,JSON.stringify(record))}catch{}
+}
+const today=()=>new Date().toLocaleDateString('sv-SE');
+function refreshNote(){
+ drawer.querySelector('.strategy').textContent=p.tip;
+ drawer.querySelector('output').textContent='도움 없이 성공 '+record.solo+'회 · 연속 '+record.streak+'회 · 최고 '+record.best+'회';
+ drawer.querySelector('.mission').textContent=record.revisit>=0?'다시 볼 수 · '+(record.revisit+1)+'번째 동작':
+   record.lastDay===today()?'오늘의 복습 완료 · 내일 같은 수를 기억해 보세요.':'오늘의 목표 · 시범을 보고 한 번 혼자 풀어 보세요.'
+}
+drawer.ontoggle=refreshNote;
+menu?.insertBefore(drawer,menu.lastElementChild);
+window.studioSession=Object.freeze({
+ snapshot:()=>({...record}),
+ flag(index){record.revisit=index;saveNote();refreshNote()},
+ complete(clean){
+   if(clean){record.solo++;record.streak++;record.best=Math.max(record.streak,record.best);record.lastDay=today();record.revisit=-1}
+   else {record.streak=0;record.assisted++}
+   saveNote();refreshNote();return record.streak
+ }
+});
+refreshNote();
+
 tracks();
 const millBoard=new Image();
-millBoard.onload=()=>root.style.setProperty('--mill-board','url("'+millBoard.src+'")');
+millBoard.onload=frameTable;
 millBoard.src='art/table-mill/board-'+p.id+'.webp';
 root.style.setProperty('--mill-piece','url("art/table-mill/piece-'+p.id+'.webp")');
 seal.onload=seal.onerror=()=>{milling();refresh()};seal.src='data:image/svg+xml,'+encodeURIComponent(svg);

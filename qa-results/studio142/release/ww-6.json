@@ -1,0 +1,158 @@
+{
+ "key": "ww-6",
+ "errors": [],
+ "free": 1563,
+ "phone": {
+  "all": {
+   "seen": 33,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 34,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 34,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 6,
+  "seen": {
+   "button.piece.cell.legal": [
+    24,
+    "radial-gradient(circle, rgb(74, 46, ",
+    33,
+    31
+   ],
+   "span.piece.void": [
+    25,
+    "none",
+    33,
+    31
+   ]
+  },
+  "decorated": 24,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "mill"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell legal empty",
+   "piece cell legal empty",
+   "piece cell legal empty",
+   "piece cell legal empty"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.16038289666175842,
+  "samples": 14862
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 324.6853790283203,
+  "y": 143.05776977539062,
+  "tag": "piece cell legal empty",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 27,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

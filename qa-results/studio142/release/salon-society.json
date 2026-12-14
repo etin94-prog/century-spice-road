@@ -1,0 +1,161 @@
+{
+ "key": "salon-society",
+ "errors": [],
+ "free": 2404,
+ "phone": {
+  "all": {
+   "seen": 20,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 74,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 20,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 115,
+  "seen": {
+   "span.piece.t2.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    65,
+    63
+   ],
+   "span.piece.salon-deck.salon-painted": [
+    1,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    41,
+    53
+   ],
+   "button.move.t1": [
+    11,
+    "linear-gradient(155deg, rgba(255, 25",
+    44,
+    44
+   ],
+   "button.move.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    54,
+    44
+   ]
+  },
+  "decorated": 2,
+  "assets": 2,
+  "bed": true,
+  "canvas": false,
+  "mark": "cheque"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.12652699649333954,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 595.34375,
+  "y": 183.875,
+  "tag": "move t1",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

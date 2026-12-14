@@ -1,0 +1,155 @@
+{
+ "key": "vegas",
+ "errors": [],
+ "free": 1405,
+ "phone": {
+  "all": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 110,
+  "seen": {
+   "button.casino": [
+    6,
+    "none",
+    157,
+    110
+   ],
+   "span.night-emblem.vegas-painted.cast-cube": [
+    6,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    32,
+    29
+   ],
+   "span.vegas-bill.vegas-painted": [
+    11,
+    "none",
+    83,
+    27
+   ]
+  },
+  "decorated": 17,
+  "assets": 6,
+  "bed": true,
+  "canvas": false,
+  "mark": "casino"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.11402829736471176,
+  "samples": 16582
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 785.328125,
+  "y": 361,
+  "tag": "",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": false,
+ "feedback": {
+  "contact": 4,
+  "lift": 0,
+  "travel": 0,
+  "notes": 32,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

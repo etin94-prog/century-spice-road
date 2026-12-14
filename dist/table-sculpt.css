@@ -296,3 +296,96 @@ html[data-profile="107"] :is(#board,#actions) .piece:has(>.penalty-seal)>.card-r
   padding:0 1px;font-size:12px;line-height:13px;
 }
 html[data-profile="131"] #board .salon-accessory+.salon-accessory{translate:55% 0}
+
+/* Material thickness is purely visual. Preserve legal, selected and focus states. */
+html[data-studio] main :is(#surface,#board,#table,.keys){
+ --studio-contact:color-mix(in srgb,var(--relief-rim) 77%,black);
+ --studio-cut:inset 1px 1px 1px #fff7e599,inset -1px -1px 1px #29150d61;
+ --studio-shelf:0 var(--studio-z,2px) 0 var(--studio-contact),1px calc(var(--studio-z,2px) + 2px) 3px #10090660;
+}
+html[data-studio] main #surface :is(.playing,.hand-card,.playing-card,.flower,.last-face,.mah-tile,.domino,.score-cell,.animal-tile,.glass-hit,.ivory-piece,.ring,.bulb,.rider,.sim-vertex,.weight,.coin-relief),
+html[data-studio] main #board :is(.piece,.model,.towerModel,.salon-accessory,.worker,.pawnModel,.card-rack,.salon-step),
+html[data-studio] main #table :is(.vegas-held,.vegas-die,.night-emblem,.vegas-bill,.night-mat){
+ --studio-surface:print;
+}
+html[data-studio] main #surface :is(.pit,.dot,.peg,.cell,.ludo-cell,.point,.ball,.sculpt,.heap-choice,.cut-gem,.boat-art,.wall,.component-wall,.well,.card-back,.gem,.arena),
+html[data-studio] main .keys button{--studio-surface:cast}
+html[data-studio] main #surface :is(.playing,.hand-card,.playing-card,.flower,.last-face,.mah-tile,.domino,.animal-tile,.ivory-piece):not(.target,.legal.selected,.chosen,.selected,.hint,.hot,.empty-slot,.open,.fixed,.active,.frontier,.advised,[data-grip],:focus-visible,:active),
+html[data-studio] main #board :is(.card-rack,.model.salon-painted):not(.grid *,.selected,.garden-hole,.garden-token,.hint,[data-grip],:focus-visible,:active){
+ box-shadow:var(--studio-cut),var(--studio-shelf)
+}
+html[data-studio] main #surface .playing:is(.back,.component-frame),html[data-studio] main #surface .hand-card{
+ border-radius:clamp(5px,.6vw,10px)
+}
+html[data-studio] main #surface :is(.playing,.playing-card,.hand-card,.flower,.last-face,.card-back),
+html[data-studio] main #board .card-rack{--studio-z:1px}
+html[data-studio] main #surface .pit{box-shadow:inset 0 5px 7px #130a06b8,inset 2px 1px 3px #17070090,0 1px 1px #ffde92}
+html[data-studio] main #surface :is(.peg,.chip,.heap-token,.ring,.sculpt,.spindle,.sim-vertex,.bulb,.weight,.tower,.coin-relief):not(.taking,.fallen,.hint,.selected,.component-glow,.tint-2,.tint-3){
+ filter:drop-shadow(0 var(--studio-z,1px) 1px #1a0a085e)
+}
+html[data-studio] main :is(.g21,.g22,.g23,.g24,.g25,.g26,.g27,.g28,.g29,.g31,.g32,.g33,.g34,.g40)>.cell:not(.selected,.hint,.active,.last,.domino-half,[data-grip],:focus-visible,:active){
+ box-shadow:inset 0 1px 3px #210f0a55,inset 0 -1px 1px #fff7d259
+}
+html[data-studio=lamps] #surface .bulb.component-painted,html[data-studio=boat] #surface .boat-art{--studio-surface:instrument}
+html[data-studio] #surface :is(.g19,.g20) .sculpt:not(.fallen){transform-origin:50% 85%}
+html[data-studio] #surface .g40 .sculpt[data-lathe=lit]{filter:drop-shadow(0 0 4px #ffd057)!important}
+html[data-studio] main #table .vegas-held{transform-origin:bottom center}
+html[data-studio] main #table .vegas-held:nth-child(3n+2){rotate:6deg}
+html[data-studio] main #table .vegas-held:nth-child(3n){rotate:-4deg}
+html[data-studio=ring] main #surface .ring-cards>.card-back{
+ background:none!important;box-shadow:none!important;overflow:visible;
+}
+html[data-studio=ring] main #surface .ring-cards>.card-back::before{
+ pointer-events:none;box-sizing:border-box;max-width:100%;max-height:100%;
+ background-image:var(--mill-piece),var(--ww-component-card-back)!important;
+ background-position:center!important;background-size:54% auto,100% 100%!important;background-repeat:no-repeat!important
+}
+@media(orientation:landscape) and (max-height:510px){
+ html[data-studio=ring] body[data-game="30"] main #surface>.ring-cards.tiles{
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;grid-template-rows:repeat(6,minmax(0,1fr))!important;gap:2px!important;
+ }
+ html[data-studio=ring] body[data-game="30"] main #surface .ring-cards>.card-back{
+  grid-column:var(--lx)!important;grid-row:var(--ly)!important;
+  width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;position:relative!important;
+  inset:auto!important;translate:none!important;rotate:none!important;transform:none!important;margin:0!important;
+ }
+ html[data-studio=ring] body[data-game="30"] main #surface .ring-cards>.ring-draw{min-height:0;max-height:100%;margin:0;padding:2px}
+}
+
+#cameraMenu{box-sizing:border-box;max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+#cameraMenu .studio-practice{margin-top:8px;padding:0 10px;border:1px solid #d0b98755;border-radius:12px}
+#cameraMenu .studio-practice summary{cursor:pointer;padding:12px 0;min-height:44px;box-sizing:border-box}
+#cameraMenu .studio-practice label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#cameraMenu .studio-practice select{min-height:44px;padding-inline:10px;background:#f8e7bf;color:#302517;border-radius:8px;font-size:15px}
+#cameraMenu .studio-practice output{font-size:14px;color:#ffe6a4}
+#cameraMenu .studio-practice p{margin:9px 0;line-height:1.45}
+.sculpt-trace.ranked{display:grid;place-items:center;font:bold 16px Georgia;color:#211507;text-shadow:0 0 3px #fff4d6}
+html[data-studio=casino] main #table .head{background:#221728dc;padding-inline:8px;border-radius:8px;isolation:isolate}
+html[data-studio=casino] main #table .casino{min-width:0}
+html[data-studio=casino] main #table .vegas-bill{filter:drop-shadow(0 2px 1px #120b099a)}
+html[data-studio] .film-controls .studio-revisit{background:#a96931;color:white}
+html[data-studio] .film-controls .studio-revisit[hidden]{display:none!important}
+
+html[data-stock][data-studio] body main #actions .salon-accessory.bid-icon.salon-painted{
+ background:var(--live-bid,var(--salon-art)) center/contain no-repeat!important;
+ filter:drop-shadow(1px 2px 1px #200c0788);
+}
+html[data-studio=temple] body[data-game="santorini"] main #board .grid .towerModel[data-stage]:not([data-stage="0"]){
+ background:var(--building,var(--salon-art)) center/contain no-repeat!important;
+}
+html[data-studio=temple] .towerModel[data-stage="1"]{--building:var(--live-tower-1)}
+html[data-studio=temple] .towerModel[data-stage="2"]{--building:var(--live-tower-2)}
+html[data-studio=temple] .towerModel[data-stage="3"]{--building:var(--live-tower-3)}
+html[data-studio=temple] .towerModel[data-stage="4"]{--building:var(--live-tower-4)}
+html[data-studio=temple] body[data-game="santorini"] main #board .grid .towerModel .worker.salon-painted{background:var(--live-worker-b) center/contain no-repeat!important}
+html[data-studio=temple] body[data-game="santorini"] main #board .grid .towerModel .worker.salon-painted.mine{background-image:var(--live-worker-a)!important}
+html[data-studio=temple] body[data-game="santorini"] main #board .grid .piece[data-value="0층"]{font-size:0!important;text-shadow:none}
+html[data-studio=temple] body[data-game="santorini"] #board .gridgroup{
+ background:radial-gradient(ellipse at center,#85cfc5 0%,#175463 62%,#122b43 100%);border-color:#aed7c6
+}
+html[data-studio=rainbow] body #actions button.move[data-face=command]{min-width:44px!important;min-height:46px!important}
+html[data-studio=rainbow] body #actions .choices{display:flex;flex-wrap:wrap}
+html[data-studio=rainbow] body #actions .choices button.move{flex:1 0 58px;max-width:112px}
+html[data-studio=ring] body main>header,html[data-studio=ring] body main>.meta{max-width:calc(100vw - 16px);box-sizing:border-box}
+html[data-studio=ring] body main>header .tools{min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+html[data-studio=ring] body main>header h1{min-width:0;overflow:hidden;text-overflow:ellipsis}

@@ -1,0 +1,176 @@
+{
+ "key": "ww-49",
+ "errors": [],
+ "free": 2392,
+ "phone": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 12,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 47,
+  "seen": {
+   "button.piece.mah-tile.layer-0": [
+    8,
+    "linear-gradient(132deg, rgb(255, 248",
+    38,
+    44
+   ],
+   "span.piece.mah-tile.layer-0": [
+    24,
+    "linear-gradient(132deg, rgb(255, 248",
+    38,
+    44
+   ],
+   "button.piece.mah-tile.layer-1": [
+    4,
+    "linear-gradient(132deg, rgb(255, 248",
+    38,
+    44
+   ],
+   "span.piece.mah-tile.layer-1": [
+    8,
+    "linear-gradient(132deg, rgb(255, 248",
+    38,
+    44
+   ],
+   "button.piece.mah-key": [
+    1,
+    "none",
+    82,
+    44
+   ]
+  },
+  "decorated": 44,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "ivory"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece mah-tile layer-0 is-free engraved-tile",
+   "piece mah-tile layer-0 is-free engraved-tile",
+   "piece mah-tile layer-0 is-free engraved-tile",
+   "piece mah-tile layer-0 is-free engraved-tile"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1526995599269867,
+  "samples": 16213
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 281.8515625,
+  "y": 194.54926300048828,
+  "tag": "piece mah-tile layer-0 is-free engraved-tile",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 10,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

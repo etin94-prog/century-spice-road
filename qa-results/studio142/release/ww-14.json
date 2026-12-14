@@ -1,0 +1,171 @@
+{
+ "key": "ww-14",
+ "errors": [],
+ "free": 1634,
+ "phone": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 1,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 1,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 1,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 14,
+  "seen": {
+   "span.piece.point": [
+    24,
+    "url(\"http://127.0.0.1:58828/art/worl",
+    35,
+    116
+   ],
+   "span.piece.bar-slot": [
+    1,
+    "linear-gradient(90deg, rgba(0, 0, 0,",
+    16,
+    243
+   ],
+   "span.piece.bear-off.dark": [
+    1,
+    "linear-gradient(90deg, rgba(0, 0, 0,",
+    24,
+    116
+   ],
+   "span.piece.bear-off.light": [
+    1,
+    "linear-gradient(90deg, rgba(0, 0, 0,",
+    24,
+    116
+   ],
+   "button.piece.primary": [
+    1,
+    "linear-gradient(rgb(240, 220, 179), ",
+    128,
+    44
+   ]
+  },
+  "decorated": 24,
+  "assets": 27,
+  "bed": true,
+  "canvas": false,
+  "mark": "point"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.10106109082698822,
+  "samples": 14862
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 706.421875,
+  "y": 234.5,
+  "tag": "piece primary",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": false,
+ "feedback": {
+  "contact": 1,
+  "lift": 0,
+  "travel": 0,
+  "notes": 36,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

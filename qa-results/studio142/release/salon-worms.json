@@ -1,0 +1,154 @@
+{
+ "key": "salon-worms",
+ "errors": [],
+ "free": 1664,
+ "phone": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 2,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 2,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 84,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 16,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 118,
+  "seen": {
+   "button.piece.t0.salon-painted": [
+    8,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    43
+   ],
+   "span.piece.t1.salon-painted": [
+    16,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    33,
+    47
+   ]
+  },
+  "decorated": 24,
+  "assets": 24,
+  "bed": true,
+  "canvas": false,
+  "mark": "cubes"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1273084580898285,
+  "samples": 16582
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 429.90625,
+  "y": 188.42855834960938,
+  "tag": "piece t0 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

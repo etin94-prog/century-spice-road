@@ -1,0 +1,159 @@
+{
+ "key": "second-18",
+ "errors": [],
+ "free": 1492,
+ "phone": {
+  "all": {
+   "seen": 33,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 33,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 25,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 33,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 69,
+  "seen": {
+   "button.cell.legal.sculpt-cell": [
+    25,
+    "linear-gradient(150deg, rgb(255, 240",
+    57,
+    54
+   ],
+   "i.sculpt.atelier-relief.component-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    57,
+    58
+   ],
+   "i.sculpt.atelier-relief": [
+    24,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    57,
+    58
+   ]
+  },
+  "decorated": 50,
+  "assets": 25,
+  "bed": true,
+  "canvas": false,
+  "mark": "cocoa"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.18936048448085785,
+  "samples": 12786
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 119.98788452148438,
+  "y": 107.92684936523438,
+  "tag": "cell legal sculpt-cell",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 12,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

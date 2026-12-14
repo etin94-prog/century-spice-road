@@ -1,0 +1,154 @@
+{
+ "key": "salon-quixo",
+ "errors": [],
+ "free": 1464,
+ "phone": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 18,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 74,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 16,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 18,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 16,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 24,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 18,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 120,
+  "seen": {
+   "button.piece.t0.salon-painted": [
+    16,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    38,
+    34
+   ],
+   "span.piece.t7.salon-painted": [
+    9,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    38,
+    34
+   ]
+  },
+  "decorated": 25,
+  "assets": 25,
+  "bed": true,
+  "canvas": false,
+  "mark": "slide"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.15146854519844055,
+  "samples": 14201
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 424.9351501464844,
+  "y": 191.2552947998047,
+  "tag": "piece t0 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 3,
+  "notes": 18,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

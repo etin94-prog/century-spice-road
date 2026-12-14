@@ -1,0 +1,164 @@
+{
+ "key": "ww-7",
+ "errors": [],
+ "free": 1409,
+ "phone": {
+  "all": {
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 1,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 121,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 121,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 7,
+  "seen": {
+   "button.piece.cell.empty": [
+    121,
+    "none",
+    26,
+    28
+   ],
+   "span.piece.opt-key.on": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    57,
+    44
+   ],
+   "button.piece.opt-key": [
+    1,
+    "none",
+    57,
+    44
+   ]
+  },
+  "decorated": 121,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "hex"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell empty legal",
+   "piece cell empty legal",
+   "piece cell empty legal",
+   "piece cell empty legal"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13522736728191376,
+  "samples": 15092
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 233.15724182128906,
+  "y": 112.04249572753906,
+  "tag": "piece cell empty legal",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

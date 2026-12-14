@@ -1,0 +1,176 @@
+{
+ "key": "second-1",
+ "errors": [],
+ "free": 2920,
+ "phone": {
+  "all": {
+   "seen": 57,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "seen": 49,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 57,
+   "blocked": 0,
+   "small": 49,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 49,
+   "blocked": 0,
+   "small": 49,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 57,
+   "blocked": 0,
+   "small": 49,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 49,
+   "blocked": 0,
+   "small": 49,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 52,
+  "seen": {
+   "button.cell.legal": [
+    45,
+    "linear-gradient(145deg, rgba(236, 20",
+    43,
+    40
+   ],
+   "button.cell.side0": [
+    2,
+    "linear-gradient(145deg, rgba(236, 20",
+    43,
+    40
+   ],
+   "i.sculpt.stone.lacquer-0": [
+    2,
+    "url(\"http://127.0.0.1:58828/art/tabl",
+    31,
+    29
+   ],
+   "button.cell.side1": [
+    2,
+    "linear-gradient(145deg, rgba(236, 20",
+    43,
+    40
+   ],
+   "i.sculpt.stone.lacquer-1": [
+    2,
+    "url(\"http://127.0.0.1:58828/art/tabl",
+    31,
+    29
+   ]
+  },
+  "decorated": 53,
+  "assets": 53,
+  "bed": true,
+  "canvas": false,
+  "mark": "wall"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "cell  legal",
+   "cell  legal",
+   "cell  legal",
+   "cell  legal"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1686001420021057,
+  "samples": 13292
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 110.22638320922852,
+  "y": 98.42371368408203,
+  "tag": "cell  legal",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

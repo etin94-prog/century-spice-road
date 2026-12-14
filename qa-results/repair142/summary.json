@@ -1,0 +1,2557 @@
+[
+  {
+    "key": "ww-1",
+    "name": "만칼라",
+    "slot": "world/01",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 48",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-2",
+    "name": "점과 상자",
+    "slot": "world/02",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-3",
+    "name": "요트 다이스",
+    "slot": "world/03",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 134",
+    "play": "종료 감지",
+    "note": "기록 버튼을 따로 선택해 재검 · 135초 재시도"
+  },
+  {
+    "key": "ww-4",
+    "name": "사목",
+    "slot": "world/04",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 75",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-5",
+    "name": "히트 앤 블로",
+    "slot": "world/05",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": "마지막 정답 공개 문구 확인 · 135초 재시도"
+  },
+  {
+    "key": "ww-6",
+    "name": "나인 멘스 모리스",
+    "slot": "world/06",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 43",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-7",
+    "name": "헥스",
+    "slot": "world/07",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 30",
+    "play": "종료 감지",
+    "note": "2인 스왑 켠 뒤 둘째 차례 선택"
+  },
+  {
+    "key": "ww-8",
+    "name": "체커",
+    "slot": "world/08",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-9",
+    "name": "토끼와 사냥개",
+    "slot": "world/09",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 36",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-10",
+    "name": "오목",
+    "slot": "world/10",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 30",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-11",
+    "name": "도미노",
+    "slot": "world/11",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 20",
+    "play": "종료 감지",
+    "note": "2인 7장 · 막힘 시 최소 합 판정"
+  },
+  {
+    "key": "ww-12",
+    "name": "차이니즈 체커",
+    "slot": "world/12",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "상대의 연속 점프 가능성 평가"
+  },
+  {
+    "key": "ww-13",
+    "name": "루도",
+    "slot": "world/13",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 67",
+    "play": "종료 감지",
+    "note": "57칸 판본 유지 · Hell 차이 불확실"
+  },
+  {
+    "key": "ww-14",
+    "name": "백개먼",
+    "slot": "world/14",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 74",
+    "play": "종료 감지",
+    "note": "접촉 종료 뒤 경주 평가 분리"
+  },
+  {
+    "key": "ww-15",
+    "name": "리버시",
+    "slot": "world/15",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 71",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-16",
+    "name": "체스",
+    "slot": "world/16",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-17",
+    "name": "쇼기",
+    "slot": "world/17",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "입옥 24점 합의 옵션 · 135초 재시도"
+  },
+  {
+    "key": "ww-18",
+    "name": "미니 쇼기",
+    "slot": "world/18",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 16",
+    "play": "종료 감지",
+    "note": "일반 반복은 선수 패"
+  },
+  {
+    "key": "ww-19",
+    "name": "하나후다 · 코이코이",
+    "slot": "world/19",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 16",
+    "play": "종료 감지",
+    "note": "도감·손패 내부 스크롤"
+  },
+  {
+    "key": "ww-20",
+    "name": "리치 마작",
+    "slot": "world/20",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 48",
+    "play": "종료 감지",
+    "note": "135초 재시도"
+  },
+  {
+    "key": "ww-21",
+    "name": "라스트 카드",
+    "slot": "world/21",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-24",
+    "name": "대부호",
+    "slot": "world/22",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 36",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-25",
+    "name": "세븐스",
+    "slot": "world/23",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 20",
+    "play": "종료 감지",
+    "note": "패스 설정과 손패 행 분리"
+  },
+  {
+    "key": "ww-26",
+    "name": "스피드",
+    "slot": "world/24",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 22",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-27",
+    "name": "짝 맞추기",
+    "slot": "world/25",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 11",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-28",
+    "name": "전쟁",
+    "slot": "world/26",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 37",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-29",
+    "name": "타코야키",
+    "slot": "world/27",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-30",
+    "name": "돼지 꼬리",
+    "slot": "world/28",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 67",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-31",
+    "name": "골프",
+    "slot": "world/29",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 16",
+    "play": "종료 감지",
+    "note": "135초 재시도 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-32",
+    "name": "당구",
+    "slot": "world/30",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": "135초 재시도"
+  },
+  {
+    "key": "ww-33",
+    "name": "볼링",
+    "slot": "world/31",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 161",
+    "play": "종료 감지",
+    "note": "135초 재시도"
+  },
+  {
+    "key": "ww-34",
+    "name": "다트",
+    "slot": "world/32",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 46",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-35",
+    "name": "캐롬",
+    "slot": "world/33",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 37",
+    "play": "종료 감지",
+    "note": "물리 프레임 가속 재시도"
+  },
+  {
+    "key": "ww-36",
+    "name": "토이 테니스",
+    "slot": "world/34",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 35",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-37",
+    "name": "토이 축구",
+    "slot": "world/35",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 45",
+    "play": "종료 감지",
+    "note": "235초 재시도"
+  },
+  {
+    "key": "ww-38",
+    "name": "토이 컬링",
+    "slot": "world/36",
+    "sizes": [
+      100,
+      96,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 16",
+    "play": "종료 감지",
+    "note": "하우스 중심 거리 86 기준 · 135초 재시도"
+  },
+  {
+    "key": "ww-39",
+    "name": "토이 복싱",
+    "slot": "world/37",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 39",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-40",
+    "name": "토이 야구",
+    "slot": "world/38",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 20",
+    "play": "종료 감지",
+    "note": "135초 재시도"
+  },
+  {
+    "key": "ww-41",
+    "name": "에어 하키",
+    "slot": "world/39",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 22",
+    "play": "종료 감지",
+    "note": "235초 재시도"
+  },
+  {
+    "key": "ww-42",
+    "name": "슬롯 카",
+    "slot": "world/40",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": "235초 재시도"
+  },
+  {
+    "key": "ww-43",
+    "name": "낚시",
+    "slot": "world/41",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 27",
+    "play": "종료 감지",
+    "note": "235초 재시도"
+  },
+  {
+    "key": "ww-44",
+    "name": "배틀 탱크",
+    "slot": "world/42",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 22",
+    "play": "종료 감지",
+    "note": "135초 재시도 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-45",
+    "name": "팀 탱크",
+    "slot": "world/43",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 39",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-46",
+    "name": "사격 갤러리",
+    "slot": "world/44",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "ww-47",
+    "name": "6볼 퍼즐",
+    "slot": "world/45",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 100",
+    "play": "종료 감지",
+    "note": "삼각형 양방향 4점 · 6개 열 선택"
+  },
+  {
+    "key": "ww-48",
+    "name": "슬라이딩 퍼즐",
+    "slot": "world/46",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "ww-49",
+    "name": "마작 솔리테어",
+    "slot": "world/47",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "배치 변경 시 섞기 횟수 유지"
+  },
+  {
+    "key": "ww-50",
+    "name": "클론다이크 솔리테어",
+    "slot": "world/48",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "힌트 8판 중 완성 1판 · 막힘 후 포기 2판 · 오류 0판"
+  },
+  {
+    "key": "ww-51",
+    "name": "스파이더 솔리테어",
+    "slot": "world/49",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 30",
+    "play": "종료 감지",
+    "note": "힌트 8판 중 완성 2판 · 막힘 후 포기 5판 · 오류 0판"
+  },
+  {
+    "key": "salon-go",
+    "name": "9줄 바둑",
+    "slot": "world/50",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": "단수 사석 표시 시 AI 이의 · 덤 6.5"
+  },
+  {
+    "key": "piano",
+    "name": "테이블 피아노",
+    "slot": "world/51",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "sound": "신호 4",
+    "play": "자유 연주",
+    "note": "시범 중 건반 점등 · 자유 연주 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-1",
+    "name": "벽바둑",
+    "slot": "second/01",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 23",
+    "play": "종료 감지",
+    "note": "36개 조합 · 착수 초반"
+  },
+  {
+    "key": "second-2",
+    "name": "벽바둑 2",
+    "slot": "second/02",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 39",
+    "play": "종료 감지",
+    "note": "36개 조합 · 세로 여백 축소"
+  },
+  {
+    "key": "second-3",
+    "name": "이마 포커",
+    "slot": "second/03",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 47",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-4",
+    "name": "양면 포커",
+    "slot": "second/04",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-5",
+    "name": "기억 포커",
+    "slot": "second/05",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 27",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-6",
+    "name": "방정식 포커",
+    "slot": "second/06",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 22",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-7",
+    "name": "하이로 포커",
+    "slot": "second/07",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 59",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-8",
+    "name": "페어 드로 포커",
+    "slot": "second/08",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 59",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-9",
+    "name": "흑과 백",
+    "slot": "second/09",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 54",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-10",
+    "name": "공개 현상금",
+    "slot": "second/10",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 54",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-11",
+    "name": "경매 빙고",
+    "slot": "second/11",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 48",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-12",
+    "name": "이월 경매",
+    "slot": "second/12",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 60",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-13",
+    "name": "무거운 13",
+    "slot": "second/13",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-14",
+    "name": "양날의 경매",
+    "slot": "second/14",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 54",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-15",
+    "name": "님",
+    "slot": "second/15",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 19",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-16",
+    "name": "미제르 님",
+    "slot": "second/16",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 19",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-17",
+    "name": "위토프의 게임",
+    "slot": "second/17",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 29",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-18",
+    "name": "촘프",
+    "slot": "second/18",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 25",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-19",
+    "name": "케일스",
+    "slot": "second/19",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-20",
+    "name": "도슨 케일스",
+    "slot": "second/20",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 23",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-21",
+    "name": "도미니어링",
+    "slot": "second/21",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-22",
+    "name": "크램",
+    "slot": "second/22",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-23",
+    "name": "스노트",
+    "slot": "second/23",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 23",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-24",
+    "name": "콜",
+    "slot": "second/24",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 23",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-25",
+    "name": "미제르 삼목",
+    "slot": "second/25",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-26",
+    "name": "오더 앤 카오스",
+    "slot": "second/26",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-27",
+    "name": "노택토",
+    "slot": "second/27",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-28",
+    "name": "트레블크로스",
+    "slot": "second/28",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 23",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-29",
+    "name": "SOS",
+    "slot": "second/29",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-30",
+    "name": "심 삼각형",
+    "slot": "second/30",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-31",
+    "name": "헥사페시",
+    "slot": "second/31",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-32",
+    "name": "아마존",
+    "slot": "second/32",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-33",
+    "name": "기사의 여행",
+    "slot": "second/33",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-34",
+    "name": "페그 솔리테어",
+    "slot": "second/34",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-35",
+    "name": "15 퍼즐",
+    "slot": "second/35",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-36",
+    "name": "하노이의 탑",
+    "slot": "second/36",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-37",
+    "name": "개구리 건너기",
+    "slot": "second/37",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-38",
+    "name": "물통 계량",
+    "slot": "second/38",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 16",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-39",
+    "name": "강 건너기",
+    "slot": "second/39",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-40",
+    "name": "라이트 아웃",
+    "slot": "second/40",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 19",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-41",
+    "name": "색 홍수",
+    "slot": "second/41",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 27",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-42",
+    "name": "사메게임",
+    "slot": "second/42",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 27",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-43",
+    "name": "결합 탐정",
+    "slot": "second/43",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-44",
+    "name": "수열 기억",
+    "slot": "second/44",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "second-45",
+    "name": "미니 스도쿠",
+    "slot": "second/45",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 13",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "second-46",
+    "name": "네모 로직",
+    "slot": "second/46",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-47",
+    "name": "천칭 추론",
+    "slot": "second/47",
+    "sizes": [
+      99,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 37",
+    "play": "종료 감지",
+    "note": "저울과 동전판 높이 분리"
+  },
+  {
+    "key": "second-48",
+    "name": "마천루",
+    "slot": "second/48",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 9",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-49",
+    "name": "마방진",
+    "slot": "second/49",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 6",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-50",
+    "name": "켄켄 미니",
+    "slot": "second/50",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": "생성 퍼즐 정답 경로로 성공"
+  },
+  {
+    "key": "second-51",
+    "name": "표적 수식",
+    "slot": "second/51",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 12",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-azul",
+    "name": "아줄",
+    "slot": "salon/azul",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-lost",
+    "name": "로스트 시티",
+    "slot": "salon/lost",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": "원정 점수 평가 · Hard 대 Medium 58%"
+  },
+  {
+    "key": "salon-stop",
+    "name": "캔트 스탑",
+    "slot": "salon/stop",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 72",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-lucky",
+    "name": "럭키 넘버스",
+    "slot": "salon/lucky",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 37",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-six",
+    "name": "젝스님트",
+    "slot": "salon/six",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": "시범 후 직접 해보기 복귀 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-santorini",
+    "name": "산토리니",
+    "slot": "salon/santorini",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 33",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-sale",
+    "name": "포 세일",
+    "slot": "salon/sale",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 20",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "vegas",
+    "name": "라스베가스",
+    "slot": "salon/las-vegas",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 27",
+    "play": "종료 감지",
+    "note": "③ 두 개 이동 연습과 소리 설정 추가"
+  },
+  {
+    "key": "salon-thanks",
+    "name": "노 땡스!",
+    "slot": "salon/thanks",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-schotten",
+    "name": "쇼텐토텐",
+    "slot": "salon/schotten",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 31",
+    "play": "종료 감지",
+    "note": "시뮬레이션 첫 수 선점 보존"
+  },
+  {
+    "key": "salon-coloretto",
+    "name": "컬러레또",
+    "slot": "salon/coloretto",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 41",
+    "play": "종료 감지",
+    "note": "포화된 3색과 조커 62점"
+  },
+  {
+    "key": "salon-quarto",
+    "name": "쿼토",
+    "slot": "salon/quarto",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 22",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-society",
+    "name": "하이 소사이어티",
+    "slot": "salon/society",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-lama",
+    "name": "라마",
+    "slot": "salon/lama",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 28",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-red",
+    "name": "레드 세븐",
+    "slot": "salon/red",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 15",
+    "play": "종료 감지",
+    "note": "135초 재시도"
+  },
+  {
+    "key": "salon-worms",
+    "name": "픽꼬미노",
+    "slot": "salon/worms",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 56",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-thegame",
+    "name": "더 게임",
+    "slot": "salon/thegame",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-quixo",
+    "name": "퀵소",
+    "slot": "salon/quixo",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-gobble",
+    "name": "고블렛 고블러스",
+    "slot": "salon/gobble",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 43",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-inca",
+    "name": "잉카의 황금",
+    "slot": "salon/inca",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 24",
+    "play": "종료 감지",
+    "note": "소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-set",
+    "name": "세트",
+    "slot": "salon/set",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": "카드 선택 영역을 점수보다 넓게 배치"
+  },
+  {
+    "key": "salon-tidal-garden",
+    "name": "조수 정원",
+    "slot": "salon/tidal-garden",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "세로 스크롤 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-lantern-blocks",
+    "name": "등롱 골목",
+    "slot": "salon/lantern-blocks",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "세로 스크롤 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-ceramic-echo",
+    "name": "메아리 도예",
+    "slot": "salon/ceramic-echo",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "세로 스크롤 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-coral-terraces",
+    "name": "산호 계단",
+    "slot": "salon/coral-terraces",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 10",
+    "play": "종료 감지",
+    "note": "세로 스크롤 · 소리 검사 중 판 HTML 변화 없음"
+  },
+  {
+    "key": "salon-copper-lines",
+    "name": "구리 철도",
+    "slot": "salon/copper-lines",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-postal-loop",
+    "name": "달빛 우편국",
+    "slot": "salon/postal-loop",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-glacier-link",
+    "name": "빙하 관측소",
+    "slot": "salon/glacier-link",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-tidal-bridges",
+    "name": "밀물 다리",
+    "slot": "salon/tidal-bridges",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 40",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-herb-consortium",
+    "name": "약초 상회",
+    "slot": "salon/herb-consortium",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 50",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-clockwork-bazaar",
+    "name": "태엽 시장",
+    "slot": "salon/clockwork-bazaar",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 50",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-cloud-kitchen",
+    "name": "구름 주방",
+    "slot": "salon/cloud-kitchen",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 50",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-paper-embassy",
+    "name": "종이 대사관",
+    "slot": "salon/paper-embassy",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 50",
+    "play": "종료 감지",
+    "note": "세로 스크롤"
+  },
+  {
+    "key": "salon-comet-vault",
+    "name": "혜성 금고",
+    "slot": "salon/comet-vault",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 72",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-tea-train",
+    "name": "찻잎 열차",
+    "slot": "salon/tea-train",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 72",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-wind-pearl",
+    "name": "바람 진주",
+    "slot": "salon/wind-pearl",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 72",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-volcano-post",
+    "name": "화산 우체국",
+    "slot": "salon/volcano-post",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 72",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-museum-auction",
+    "name": "자정 경매",
+    "slot": "salon/museum-auction",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-signal-court",
+    "name": "신호의 궁정",
+    "slot": "salon/signal-court",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": ""
+  },
+  {
+    "key": "salon-monsoon-regatta",
+    "name": "계절풍 레가타",
+    "slot": "salon/monsoon-regatta",
+    "sizes": [
+      100,
+      100,
+      100,
+      100
+    ],
+    "scene": true,
+    "camera": true,
+    "full": true,
+    "close": true,
+    "sound": "신호 34",
+    "play": "종료 감지",
+    "note": ""
+  }
+]

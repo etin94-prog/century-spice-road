@@ -43,12 +43,13 @@ document.querySelector('#modal #body')?.addEventListener('click',e=>{
       const quiz=document.createElement('section');
       quiz.className='tie-quiz';
       quiz.innerHTML='<p>정산 연습 · 내 주사위 2개, 파랑 2개, 노랑 1개입니다. 가장 큰 지폐를 누가 받나요?</p><button>나</button><button>파랑</button><button>노랑</button><output aria-live="polite"></output>';
-      const answer=quiz.querySelector('output');
+      const answer=quiz.querySelector('output');let hinted=false;
       quiz.querySelectorAll('button').forEach((b,i)=>{
         b.type='button';b.style.cssText='min-height:44px;min-width:52px;margin:4px';
         b.onclick=()=>{
-          if(i!==2){answer.textContent='같은 개수로 동점인 두 사람을 빼고 다시 골라 보세요.';cardAudio.cue('tick');return}
+          if(i!==2){hinted=true;answer.textContent='같은 개수로 동점인 두 사람을 빼고 다시 골라 보세요.';cardAudio.cue('tick');return}
           quiz.querySelectorAll('button').forEach(c=>c.disabled=true);
+          window.studioSession?.complete(!hinted);
           answer.textContent='정답! 두 명이 함께 제외되어 1개만 놓은 노랑이 가장 큰 지폐를 받아요.';
           cardAudio.cue('chipStack')
         }

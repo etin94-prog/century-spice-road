@@ -1,0 +1,161 @@
+{
+ "key": "salon-quarto",
+ "errors": [],
+ "free": 1752,
+ "phone": {
+  "all": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 531,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 8,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 114,
+  "seen": {
+   "span.piece.t7.salon-painted": [
+    16,
+    "none",
+    41,
+    39
+   ],
+   "button.move.t1": [
+    8,
+    "linear-gradient(135deg, rgba(83, 60,",
+    81,
+    79
+   ],
+   "i.pawnModel.salon-painted": [
+    16,
+    "url(\"http://127.0.0.1:58828/art/edit",
+    38,
+    50
+   ],
+   "button.move.t3": [
+    8,
+    "linear-gradient(135deg, rgba(83, 60,",
+    81,
+    79
+   ]
+  },
+  "decorated": 16,
+  "assets": 32,
+  "bed": true,
+  "canvas": false,
+  "mark": "quarto"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.17637762427330017,
+  "samples": 13292
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 614.0546875,
+  "y": 201.5703125,
+  "tag": "move t1",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

@@ -1,0 +1,164 @@
+{
+ "key": "ww-8",
+ "errors": [],
+ "free": 1115,
+ "phone": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 4,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 4,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 4,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 4,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 15,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 4,
+   "blocked": 0,
+   "small": 4,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 8,
+  "seen": {
+   "span.piece.cell.light": [
+    32,
+    "linear-gradient(135deg, rgba(255, 24",
+    30,
+    28
+   ],
+   "span.piece.cell.dark": [
+    28,
+    "linear-gradient(135deg, rgba(138, 90",
+    30,
+    28
+   ],
+   "button.piece.cell.dark": [
+    4,
+    "linear-gradient(135deg, rgba(138, 90",
+    31,
+    29
+   ]
+  },
+  "decorated": 64,
+  "assets": 64,
+  "bed": true,
+  "canvas": false,
+  "mark": "check"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell dark black-stone movable",
+   "piece cell dark black-stone movable",
+   "piece cell dark black-stone movable",
+   "piece cell dark black-stone movable"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.16538430750370026,
+  "samples": 14862
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 312.4798889160156,
+  "y": 282.3555603027344,
+  "tag": "piece cell dark black-stone movable",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 16,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

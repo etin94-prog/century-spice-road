@@ -1,0 +1,171 @@
+{
+ "key": "ww-51",
+ "errors": [],
+ "free": 1212,
+ "phone": {
+  "all": {
+   "seen": 23,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 23,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 49,
+  "seen": {
+   "button.piece.card-back.sol-stock": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    103,
+    68
+   ],
+   "span.piece.card-back": [
+    44,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    68,
+    10
+   ],
+   "button.piece.playing-card.black": [
+    10,
+    "linear-gradient(125deg, rgba(255, 25",
+    68,
+    91
+   ],
+   "span.piece.opt-key.on": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    52,
+    44
+   ],
+   "button.piece.opt-key": [
+    2,
+    "none",
+    44,
+    44
+   ]
+  },
+  "decorated": 55,
+  "assets": 55,
+  "bed": true,
+  "canvas": false,
+  "mark": "stock"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.12680062651634216,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 777.5,
+  "y": 133.2096290588379,
+  "tag": "piece card-back sol-stock",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": false,
+ "feedback": {
+  "contact": 1,
+  "lift": 0,
+  "travel": 0,
+  "notes": 34,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

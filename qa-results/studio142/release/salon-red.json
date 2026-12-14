@@ -1,0 +1,161 @@
+{
+ "key": "salon-red",
+ "errors": [],
+ "free": 1917,
+ "phone": {
+  "all": {
+   "seen": 17,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 74,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "seen": 12,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "id": 117,
+  "seen": {
+   "span.piece.t6.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    100,
+    48
+   ],
+   "span.piece.t4.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    55,
+    48
+   ],
+   "span.piece.t1.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    55,
+    48
+   ],
+   "button.move.t2": [
+    2,
+    "linear-gradient(155deg, rgba(255, 25",
+    124,
+    46
+   ]
+  },
+  "decorated": 3,
+  "assets": 3,
+  "bed": true,
+  "canvas": false,
+  "mark": "rainbow"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.14514458179473877,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 633.5,
+  "y": 229.71875,
+  "tag": "move t2",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 15,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}
