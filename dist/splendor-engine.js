@@ -130,6 +130,10 @@ function expertMove(g){
       after.forEach((count,i)=>{if(!count)return;after[i]--;const v=prospects(after,next.bonus,null)+after[5]*.6;after[i]++;if(v>bestDrop){bestDrop=v;color=i;}});
       after[color]--;a.drop[color]++;
     }
+    // Buying or denying a card that wins this round takes priority over engine growth.
+    const denied=a.kind==='take'?0:(threat.get(a.i)||0);
+    const nextWins=targets.some(id=>id!==(buying?a.i:-1)&&points+catalog[id].vp>=15&&
+      catalog[id].cost.reduce((s,v,i)=>s+Math.max(0,v-after[i]-next.bonus[i]),0)<=after[5]);
     const gained=(c?.vp||0)+(next.visits.length?3:0);
     let value=prospects(after,next.bonus,buying?a.i:null)+sum(after)*.48+after[5]*.8+gained*4.5;
     if(c){
@@ -143,7 +147,8 @@ function expertMove(g){
       a.noble=next.visits.find(contested)??next.visits[0];
       if(contested(a.noble))value+=4;
     }
-    if(a.kind!=='take')value+=threat.get(a.i)||0;
+    value+=denied+(nextWins&&!g.last?5:0);
+    if(denied>=32&&!g.last)value+=10;
     if(points+gained>=15||g.last)value+=gained*100+(points+gained>=15?1000:0);
     if(value>high){high=value;best=a;}
   }

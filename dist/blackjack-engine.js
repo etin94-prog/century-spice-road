@@ -141,6 +141,16 @@ const Blackjack=(()=>{
       let hit=false;
       if(h){
         const {total,soft}=score(h.cards),up=pip(g.dealer[0])||10;
+        if(level==='Hell'&&h.cards.length===2&&bot.chips>=h.bet&&up!==1){
+          const double=soft
+            ? total>=13&&total<=18&&up<=6&&up>=(total>=17?3:total>=15?4:5)
+            : total===11||total===10&&up<=9||total===9&&up>=3&&up<=6;
+          if(double){
+            bot.chips-=h.bet;h.bet*=2;h.cards.push(drawCard(g));g.botIndex++;
+            if(g.botIndex===g.bots.length)g.phase='dealer';
+            return;
+          }
+        }
         hit=total<17;
         if(level==="Easy")hit=total<12||(total<19&&Math.random()<.45);
         if(level==="Hard"||level==="Hell"){
@@ -150,6 +160,11 @@ const Blackjack=(()=>{
             const count=(g.runningCount||0)/Math.max(1,g.shoe.length/52);
             if(total===16&&up===10)hit=count<0;
             if(total===15&&up===10)hit=count<4;
+            // Count deviations use exposed cards only; the dealer still follows the table rule.
+            if(total===16&&up===9)hit=count<5;
+            if(total===13&&up===2)hit=count< -1;
+            if(total===13&&up===3)hit=count< -2;
+            if(total===12&&up>=2&&up<=6)hit=count<[3,2,0,-2,-1][up-2];
           }
         }
       }

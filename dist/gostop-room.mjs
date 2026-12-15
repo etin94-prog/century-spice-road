@@ -1,5 +1,5 @@
-import { start, drawLead, play, ai } from './gostop-engine.mjs'
-const levels = ['Easy', 'Medium', 'Hard'],
+import { start, drawLead, play, ai } from './gostop-engine.mjs?v=p4-hell-1'
+const levels = ['Easy', 'Medium', 'Hard', 'Hell'],
   stakes = [1, 5, 10, 50]
 export function roomId(n, stake, level) {
   return (
@@ -11,7 +11,7 @@ export function roomId(n, stake, level) {
   )
 }
 export function settings(id) {
-  if (!/^ab61[23][0-3][0-2][a-f0-9]{25}$/.test(id))
+  if (!/^ab61[23][0-3][0-3][a-f0-9]{25}$/.test(id))
     throw Error('잘못된 초대 링크입니다')
   return { n: +id[4], stake: stakes[id[5]], level: levels[id[6]] }
 }

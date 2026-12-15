@@ -74,11 +74,22 @@ const Tichu=(()=>{
     g.phase='exchange';return true;
   }
   function small(g,i){const p=g.p[i];if(!['exchange','play'].includes(g.phase)||p.played||p.call)return false;p.call=100;return true;}
-  function exchange(g,picks){
+  function giftsFor(p,level){
+    const value=c=>c===DR?17:c===PH?16:rank(c);
+    const v=p.hand.slice().sort((a,b)=>value(a)-value(b));
+    if(level!=='Hell')return [v[0],v.at(-1),v[1]];
+    // Preserve runs and sets. Never hand a rival the lead via Mahjong or Dog unless forced.
+    const groups=pool(p.hand).filter(m=>m.cards.length>=2&&!m.cards.includes(PH));
+    const keep=c=>value(c)+(c===M||c===DOG?16:0)+Math.max(0,...groups.filter(m=>m.cards.includes(c)).map(m=>m.type==='bomb'?40:m.cards.length+2));
+    const partner=(p.call||strength(p.hand)>=6)?(v.includes(DOG)?DOG:v.find(c=>rank(c)===13)??v.at(-1)):v.at(-1);
+    const low=v.filter(c=>c!==partner).sort((a,b)=>keep(a)-keep(b));
+    return [low[0],partner,low[1]];
+  }
+  function exchange(g,picks,level="Medium"){
     if(g.phase!=='exchange'||picks.length!==3||new Set(picks).size!==3||!picks.every(c=>g.p[0].hand.includes(c)))return false;
-    const gifts=[picks,...g.p.slice(1).map(p=>{
+    const gifts=[picks,...g.p.slice(1).map((p,j)=>{
       if(!p.call&&strength(p.hand)>=8)p.call=100;
-      const v=p.hand.slice().sort((a,b)=>(a===DR?17:a===PH?16:rank(a))-(b===DR?17:b===PH?16:rank(b)));return [v[0],v.at(-1),v[1]];
+      return giftsFor(p,typeof level==="function"?level(j+1):level);
     })];
     gifts.forEach((v,i)=>{g.p[i].hand=g.p[i].hand.filter(c=>!v.includes(c));});
     gifts.forEach((v,i)=>v.forEach((c,j)=>{const dest=g.p[(i+j+1)%4];dest.hand.push(c);dest.received.push({from:i,c});}));
@@ -127,9 +138,40 @@ const Tichu=(()=>{
     const moves=legal(g,i),obey=required(g,i);
     if(!moves.length||g.top&&g.leader%2===i%2&&!obey&&!moves.some(m=>m.cards.length===g.p[i].hand.length))return null;
     if(level==="Easy"&&Math.random()<.5)return moves[Math.floor(Math.random()*moves.length)];
+    if(level==='Hell'){
+      const hand=g.p[i].hand,partner=g.p[(i+2)%4],danger=g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1);
+      // Exact minimum leads to exhaust this hand. Only branch on combinations containing the lowest remaining bit.
+      const bits=new Map(hand.map((c,j)=>[c,1<<j])),mask=m=>m.cards.reduce((v,c)=>v|bits.get(c),0);
+      const parts=hand.map(()=>new Set()),memo=new Map([[0,0]]);
+      for(const m of pool(hand)){const v=mask(m);for(const c of m.cards)parts[hand.indexOf(c)].add(v)}
+      function leads(v){
+        if(memo.has(v))return memo.get(v);
+        let best=15;
+        for(const a of parts[31-Math.clz32(v&-v)])if((v&a)===a)best=Math.min(best,1+leads(v^a));
+        memo.set(v,best);return best;
+      }
+      const rate=m=>{
+        const left=((1<<hand.length)-1)^mask(m);
+        if(!left)return -1000;
+        const turns=leads(left),single=m.type==='one';
+        if(m.type==='dog'&&partner.hand.length&&(partner.call||partner.hand.length<=3))return -100;
+        return turns*11+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
+          +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.65:m.high)
+          +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:2*m.cards.length);
+      };
+      let best=null,low=Infinity;
+      for(const m of moves){const v=rate(m);if(v<low){best=m;low=v}}
+      // Keep a control card or an intact run when a low-value trick can safely pass.
+      if(g.top&&!obey&&best.cards.length<hand.length&&!danger&&g.p[g.leader].hand.length>3){
+        const all=(1<<hand.length)-1;
+        if(leads(all^mask(best))>leads(all)&&points(g.pile)<15)return null;
+        if(best.type==='bomb'&&leads(all^mask(best))>1&&points(g.pile)<20)return null;
+      }
+      return best;
+    }
     const cost=m=>((level==="Hard"||level==="Hell")?m.cards.reduce((v,c)=>v+(g.p[i].hand.filter(k=>rank(k)===rank(c)).length>m.cards.filter(k=>rank(k)===rank(c)).length?2:0),0):0)+(level==="Hell"&&g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1)&&m.cards.length===1?-2*m.high:0)+(m.cards.length===g.p[i].hand.length?-200:0)+(m.type==='bomb'?40:0)+(m.cards.includes(PH)?12:0)+m.high-(g.top?0:6*m.cards.length);
     return moves.reduce((a,b)=>cost(a)<=cost(b)?a:b);
   }
-  return {start,deal,grand,exchange,small,legal,required,play,pass,gift,ai,pool,rank,points,labels,M,DOG,PH,DR};
+  return {start,deal,grand,giftsFor,exchange,small,legal,required,play,pass,gift,ai,pool,rank,points,labels,M,DOG,PH,DR};
 })();
 if(typeof module!=='undefined')module.exports=Tichu;

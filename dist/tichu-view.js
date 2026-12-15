@@ -163,7 +163,7 @@ document.addEventListener('click',e=>{
   if(a==='start'){cardAudio.stopVoice();g=Tichu.start();$('modal').close();changed(null,'open');return;}
   let ok=false,m;const before=g&&snap();
   if(a==='grand'||a==='continue')ok=Tichu.grand(g,a==='grand');
-  if(a==='exchange')ok=Tichu.exchange(g,sel);
+  if(a==='exchange')ok=Tichu.exchange(g,sel,botDifficulty.value);
   if(a==='small')ok=Tichu.small(g,0);
   if(a==='pass')ok=Tichu.pass(g,0);
   if(a==='skip'){skipBomb=true;sel=[];render();return;}

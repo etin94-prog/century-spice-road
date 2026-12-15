@@ -162,7 +162,7 @@ function schedule(){
     const publicBoard={players:g.players,turn:g.turn,orders:g.orders,market:g.market,gold:g.gold,silver:g.silver};
     const fallback=()=>{stopAI();advance(chooseMove(publicBoard));};
     try{
-      worker=new Worker('ai-worker.js?v=mobile-audit');
+      worker=new Worker('ai-worker.js?v=p4-hell-1');
       worker.onmessage=({data})=>{stopAI();advance(data);};
       worker.onerror=fallback;
       worker.postMessage(publicBoard);

@@ -151,7 +151,10 @@ const Hula=(()=>{
     // High cards are often thrown early, while sevens can be played alone.
     // Once open in a duel, shed points quickly to beat the opponent's stop.
     const drawValue=c=>rank(c)===7?0:rank(c)>=10?13:rank(c)>=8?7:3;
-    const weight=p.open?(duel?0.15:0.6):1;
+    // After opening, a low stop total matters more than another long run.
+    const weight=p.open?(duel?0.08:0.38):1;
+    const exposed=g.groups.map(m=>m.cards);
+    const imminent=rivals.some(q=>q.open&&q.cards.length<=2);
     const value=drop=>{
       if(g.deck.length===0)return rank(drop);
       const outs=new Set();
@@ -165,7 +168,13 @@ const Hula=(()=>{
       for(const c of outs)potential+=drawValue(c);
       if(canCall)for(const [a,b] of triples[drop])if(!visible.has(a)&&!visible.has(b))danger++;
       const attachable=!p.open&&g.groups.some(m=>fits(m.cards,drop));
-      return rank(drop)+weight*potential-0.15*danger-(attachable?(duel?8:1):0);
+      const left=points(hand)-rank(drop);
+      const ready=p.open&&left<=[0,0,7,10,15][g.players.length];
+      // A seven can open the hand, then release any cards fitting public melds.
+      const release=attachable&&hand.some(c=>rank(c)===7)?10:0;
+      const blocked=hand.length>3&&!p.open&&exposed.length&&danger===0;
+      return rank(drop)+weight*potential-(imminent?1.8:.48)*danger
+        -(attachable?(duel?8:2):0)-release+(ready?6:0)+(blocked?1:0);
     };
     let best=hand[0],score=-Infinity;
     for(const c of hand){const v=value(c);if(v>score){best=c;score=v;}}

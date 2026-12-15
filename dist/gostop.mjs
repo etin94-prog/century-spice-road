@@ -8,7 +8,7 @@ import {
   kind,
   month,
   ai,
-} from './gostop-engine.mjs'
+} from './gostop-engine.mjs?v=p4-hell-1'
 import {
   connect,
   roomId,
@@ -17,7 +17,7 @@ import {
   advance,
   required,
   automatic,
-} from './gostop-room.mjs'
+} from './gostop-room.mjs?v=p4-hell-1'
 import { unlock, sound, throwSound } from './gostop-sound.mjs'
 // The site-wide game speed (game-speed.js) stretches every pause and flight on the table.
 const pace = (t) => (globalThis.GameSpeed ? GameSpeed.ms(t) : t)
@@ -170,7 +170,7 @@ function setup() {
           '</span>',
       )
       .join('') +
-    '</div><div class="eyebrow">한게임 모드</div><h1>고스톱</h1><p>두 명이면 맞고, 세 명이면 고스톱. 먼저 점수를 내고 고와 스톱을 선택하세요.</p><label>인원<select id="count"><option value="2">2인 · 신맞고</option><option value="3">3인 · 고스톱</option></select></label><label>AI 난이도<select id="level"><option value="Easy">초급</option><option value="Medium">중급</option><option value="Hard">고급</option></select></label><label>점당 칩<select id="stake">' +
+    '</div><div class="eyebrow">한게임 모드</div><h1>고스톱</h1><p>두 명이면 맞고, 세 명이면 고스톱. 먼저 점수를 내고 고와 스톱을 선택하세요.</p><label>인원<select id="count"><option value="2">2인 · 신맞고</option><option value="3">3인 · 고스톱</option></select></label><label>AI 난이도<select id="level"><option value="Easy">초급</option><option value="Medium">중급</option><option value="Hard">고급</option><option value="Hell">Hell</option></select></label><label>점당 칩<select id="stake">' +
     [1, 5, 10, 50].map((x) => '<option>' + x + '</option>').join('') +
     '</select></label><div class="row">' +
     btn('solo', 'AI 대전 시작', 'gold') +

@@ -120,6 +120,19 @@ const Poker=(()=>{
       // into a small price.
       const eq=wins/trials,cost=Math.min(p.chips,g.price-p.bet),pot=g.players.reduce((n,q)=>n+q.paid,0);
       const t=edges[g.styles?.[g.turn]]||edges.basic,fair=1/(rivals+1);
+      if(level==='Hell'){
+        // Discount raw equity against repeated aggression. Do not price chips outside the eligible side pots.
+        const eligible=g.players.reduce((s,q)=>s+Math.min(q.paid,p.paid+cost),0);
+        const odds=cost/Math.max(1,eligible+cost);
+        const pressure=Math.max(0,g.raises-(g.street===0?1:0));
+        const adjusted=eq/(1+(1-eq)*pressure*(g.street===3?1.35:.8));
+        const position=g.players.filter(q=>q!==p&&q.pending&&!q.fold).length;
+        const value=adjusted>fair+t.raise-.06+(pressure?.12:0);
+        const steal=!pressure&&position<=1&&cost===0&&g.street>=1&&eq<fair&&Math.random()<(rivals===1?.42:.08);
+        if(legal.includes('raise')&&(value||steal))return g.noLimit?sized(g,p,adjusted>.76):'raise';
+        if(cost&&adjusted<odds*t.call*(rivals>1?.84:1))return 'fold';
+        return legal[0];
+      }
       if(legal.includes("raise")&&(eq>fair+t.raise||eq<fair&&eq>fair/2&&cost<=10&&Math.random()<t.bluff))return g.noLimit?sized(g,p,eq>fair+t.raise+.15):"raise";
       if(cost&&eq<t.call*cost/Math.max(1,pot+cost))return "fold";
       return legal[0];

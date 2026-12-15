@@ -67,7 +67,16 @@ function expert(g,hell){
   const race=raceTimes(g,hell),locked=remaining===0;
   const likelyLast=hell&&rivals.some(r=>r.won.length===finish-1&&g.orders.some(c=>covers(r.bag,c.cost)));
   const last=locked||likelyLast;
-  const rivalScore=Math.max(...rivals.map(score));
+  // A rival still to play can cash in before the round ends. Estimate their best public score.
+  const closingScore=(r,index)=>{
+    if(!hell||(!last&&p.won.length+1!==finish)||index<=g.turn)return score(r);
+    let best=score(r);
+    g.orders.forEach((o,j)=>{
+      if(covers(r.bag,o.cost))best=Math.max(best,score(r)+o.vp+coinPoints(g,j)-sum(o.cost.slice(1)));
+    });
+    return best;
+  };
+  const rivalScore=Math.max(...rivals.map(r=>closingScore(r,g.players.indexOf(r))));
   let frontier=[{p,first:null,investment:0}],best=null,bestValue=-Infinity;
   const remember=(value,first)=>{if(value>bestValue){bestValue=value;best=first;}};
   const horizon=last?1:hell?7:5;

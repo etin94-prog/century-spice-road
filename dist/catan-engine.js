@@ -258,6 +258,8 @@ const Catan = (() => {
     }
     const sea=s.mode==='sea',ports=s.mode==='ports',knights=s.mode==='knights';
     const weights=sea?[1.35,.9,1.3,1.24,1.14]:[1,.99,1,1.42,1.43];
+    // Diversify dice outcomes and value both halves of city production.
+    const frequencies=new Set(mine.flatMap(v=>v.tiles.map(k=>s.tiles[k].num)));
     const site=n=>{
       const v=s.nodes[n];
       let value=0;
@@ -265,6 +267,11 @@ const Catan = (() => {
         const t=s.tiles[j],r=t.res;
         if(r<0)continue;
         value+=pip(t)*(r===8?2:weights[r]+(production[r]?0:.44));
+        if(v.owner<0){
+          if(!frequencies.has(t.num))value+=pip(t)*.16;
+          if((r===3||r===4)&&production[7-r]&&!production[r])value+=pip(t)*.38;
+          if(v.edges.some(k=>s.edges[k].owner>=0&&s.edges[k].owner!==i))value+=1.2;
+        }
         if(sea&&t.island>0&&!s.players[i].islands.includes(t.island))value+=8;
       }
       if(v.port!==null)value+=(ports?6:0)+(v.port===-1?3:Math.min(4,(production[v.port]||0)*.55));

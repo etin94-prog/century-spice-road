@@ -430,8 +430,9 @@ export function play(state, action) {
 export function ai(g, level = 'Medium', random = Math.random) {
   const options = choices(g),
     p = g.players[g.turn],
-    hard = level === 'Hard'
+    hard = level === 'Hard'||level==='Hell'
   if (g.phase === 'lead') return options[Math.floor(random() * options.length)]
+  if(g.phase==='go'&&level==='Hell')return 'stop'
   if (g.phase === 'go')
     return hard &&
       p.hand.length > 2 &&
@@ -459,6 +460,17 @@ export function ai(g, level = 'Medium', random = Math.random) {
     const [c, i, f] = a.split(':')
     if (+c >= 48 || f === 'bomb') return 40
     if (+c < 0) return 0
+    if(level==='Hell'&&g.board[i].length){
+      // Public scoring swing and denial. Never include an opponent's hand.
+      const take=[+c,...g.board[i]];
+      const margin=(q,cards)=>score({...q,won:q.won.concat(cards)}).points-score(q).points;
+      const swing=margin(p,take);
+      const deny=Math.max(...g.players.filter(q=>q!==p).map(q=>margin(q,g.board[i])));
+      const pi=take.reduce((s,k)=>s+(kind(k,p)==='3'?value(k):0),0);
+      const finish=score(p).points+swing>=(g.n===2?7:3)&&score(p).points+swing>p.last;
+      const scarce=take.reduce((s,k)=>s+Object.values(sets).filter(set=>set.includes(k)&&g.players.some(q=>q!==p&&set.filter(z=>q.won.includes(z)).length===2)).length,0);
+      return weight(+c)+weight(g.board[i][0])+g.board[i].length+pi*1.8+7*swing+5*deny+8*scarce+(finish?45:0);
+    }
     return g.board[i].length
       ? weight(+c) + weight(g.board[i][0]) + g.board[i].length
       : f === 'shake'
