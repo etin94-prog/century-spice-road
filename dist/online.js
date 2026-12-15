@@ -256,7 +256,7 @@ function scheduleRoomAI(){
     if(g.edition===5||g.edition===6)move=await chooseMove(board);
     else try{
       move=await new Promise((resolve,reject)=>{
-        const ai=new Worker(g.edition===4?'splendor-worker.js?v=routes-1':g.edition?'expedition-worker.js?v=routes-1':'ai-worker.js?v=p4-hell-1');
+        const ai=new Worker(g.edition===4?'splendor-worker.js?v=routes-1':g.edition?'expedition-worker.js?v=voyage-2':'ai-worker.js?v=voyage-2');
         ai.onmessage=e=>{ai.terminate();resolve(e.data);};
         ai.onerror=e=>{ai.terminate();reject(e);};ai.postMessage(board);
       });

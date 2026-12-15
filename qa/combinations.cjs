@@ -50,3 +50,21 @@ for(const combo of [13,123]){
  assert.deepEqual(board.players[0].bag,[0,0,0,1]);
  assert.equal(board.tiles[i].occupant.seat,0);
 }
+
+// Spent merchants should be exhausted before a fresh hand for the winning voyage.
+{
+  const g=newMix(12,['Hell'],()=>.4);
+  while(g.departures)assert(apply(g,chooseMove(g,"Hell")));
+  g.turn=1;
+  for(const i of g.ports)g.tiles[i].order=null;
+  g.tiles[0].order=['01',14];
+  const p=g.players[1];p.boat=1;p.bag=[1,1,0,0];p.used=[p.hand.pop()];
+  p.won=Array(3).fill(['01',10]);
+  const before=structuredClone(g),a=chooseMove(g,'Hell');
+  assert.deepEqual(g,before);
+  before.deck.reverse();before.merchantDeck.reverse();
+  assert.deepEqual(chooseMove(before,'Hell'),a);
+  assert.deepEqual(a.fuel,p.used);
+  assert(apply(g,a)&&g.over);
+  assert.equal(p.hand.length,1);
+}

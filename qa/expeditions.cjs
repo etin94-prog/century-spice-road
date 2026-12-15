@@ -24,3 +24,19 @@ for(const edition of [2,3])for(const n of [2,3,4]){
  const build=actionsAt(g,i,{path:[]}).find(c=>c.kind==='build');
  assert(build&&!build.prize,'build blocked by empty bonus stock');
 }
+
+// A two-step delivery must pay with surplus, keeping the yellow order cube.
+{
+  const g=newExpedition(2,['Hell'],()=>.4);
+  while(g.departures)assert(apply(g,chooseMove(g,"Hell")));
+  g.turn=1;
+  for(const i of g.ports)g.tiles[i].order=null;
+  g.tiles[0].order=['01',14];
+  g.players[1].boat=2;g.players[1].bag=[1,1,1,0];
+  g.players[1].won=Array(3).fill(['01',10]);
+  const before=structuredClone(g),a=chooseMove(g,'Hell');
+  assert.deepEqual(g,before);
+  before.deck.reverse();assert.deepEqual(chooseMove(before,'Hell'),a);
+  assert.deepEqual(a.pay,[2]);
+  assert(apply(g,a)&&g.over);assert.equal(expRanks(g)[0].i,1);
+}

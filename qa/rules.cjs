@@ -68,3 +68,17 @@ function tournament() {
   console.log('96 games',wins);
 }
 rules();if(process.argv.includes('--tournament'))tournament();
+
+// A later seat wins ties. End the game now even if another turn looks attractive.
+{
+  const board=newGame(['Hell'],seeded(701));
+  board.turn=1;
+  board.players[1].won=Array(5).fill({vp:10});
+  board.players[0].won=Array(5).fill({vp:12});
+  board.players[1].bag=[2,0,0,0];
+  board.orders=[{cost:[2,0,0,0],vp:7},{cost:[0,0,0,5],vp:20}];
+  const action=chooseMove(board,'Hell');
+  assert.equal(action.kind,'order');
+  assert(apply(board,action)&&board.over);
+  assert.equal(standings(board)[0].i,1);
+}

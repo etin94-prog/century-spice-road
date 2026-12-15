@@ -64,6 +64,18 @@ function engineFit(card,cards){
 function expert(g,hell){
   const p=g.players[g.turn],rivals=g.players.filter(x=>x!==p);
   const finish=target(g),remaining=finish-Math.max(...g.players.map(x=>x.won.length));
+  // On the final seat a winning delivery is certain. Never trade it for
+  // a higher projected score on a later turn that may never happen.
+  if(hell&&g.turn===g.players.length-1&&p.won.length+1===finish){
+    const threshold=Math.max(...rivals.map(score));
+    let pick=null,top=threshold;
+    g.orders.forEach((c,i)=>{
+      if(!covers(p.bag,c.cost))return;
+      const points=score(p)+c.vp+coinPoints(g,i)-sum(c.cost.slice(1));
+      if(points>=top){top=points;pick={kind:'order',i};}
+    });
+    if(pick)return pick;
+  }
   const race=raceTimes(g,hell),locked=remaining===0;
   const likelyLast=hell&&rivals.some(r=>r.won.length===finish-1&&g.orders.some(c=>covers(r.bag,c.cost)));
   const last=locked||likelyLast;
@@ -79,7 +91,9 @@ function expert(g,hell){
   const rivalScore=Math.max(...rivals.map(r=>closingScore(r,g.players.indexOf(r))));
   let frontier=[{p,first:null,investment:0}],best=null,bestValue=-Infinity;
   const remember=(value,first)=>{if(value>bestValue){bestValue=value;best=first;}};
-  const horizon=last?1:hell?7:5;
+  // Extend the horizon only for endgame races where no one can cash in now.
+  const chase=hell&&!last&&remaining===1&&rivals.some(r=>score(r)>score(p));
+  const horizon=last?1:hell?(chase?8:7):5;
   for(let depth=0;depth<horizon;depth++){
     const next=new Map();
     for(const node of frontier){

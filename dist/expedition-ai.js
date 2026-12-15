@@ -69,6 +69,8 @@ function colonyPlan(g){
   const last=g.players.some(q=>q.won.length>=expeditionInfo[3].goal);
   const recent=g.log.filter(r=>r.who===seat).slice(0,5);
   const rivals=g.players.filter(q=>q!==p);
+  const pressure=tablePressure(g);
+  const remaining=expeditionInfo[3].goal-Math.max(...g.players.map(q=>q.won.length));
   function rate(board,x,future){
     const {a,c}=x,t=board.tiles[a.i],q=board.players[seat];
     const bag=trimBag(c.bag,capacity(q));
@@ -84,7 +86,15 @@ function colonyPlan(g){
         if(finish&&expRanks(trial)[0].i===seat)return 1000;
         const risk=rivals.some(r=>fits(r.bag,unitBag(t.order[0])));
         const growth=trial.players[seat].crew-q.crew+(t.order[2]===1?1:0);
-        return 24+gain*2.1+ready+growth*1.7+(risk?(future?-18:5):0)+(finish?-25:0);
+        // A delivery can fund the next order via permanent production.
+        const earned=trial.players[seat];
+        const chain=board.tiles.slice(0,4).some((f,j)=>j!==a.i&&f.order&&
+          fits(earned.bag,unitBag(f.order[0]))&&earned.ready>=workerCost(earned,f));
+        const returns=t.occupant?.n||0;
+        const sustain=total(bag)+value(bag)*.25;
+        return 24+gain*2.1+ready+growth*Math.min(3,remaining*.6)+(chain?4:0)
+          +sustain*.65+Number(t.order[2]===1)*Math.min(5,remaining)*.8
+          +(risk?(future?-17-2*pressure:5+pressure):0)+(finish?-25:0)-returns*.45;
       }
       return gain*1.5+ready;
     }
@@ -95,22 +105,172 @@ function colonyPlan(g){
       const lack=cost.reduce((v,n,i)=>v+Math.max(0,n-bag[i])*(1+i*.45),0);
       const short=Math.max(0,workerCost(q,fort)-workers);
       const contested=rivals.some(r=>r.ready>=workerCost(r,fort)&&fits(r.bag,cost));
-      best=Math.max(best,fort.order[1]*.47-lack*2.1-Math.min(3,short)*.8-(contested?2:0));
+      best=Math.max(best,fort.order[1]*.56-lack*2.1-Math.min(3,short)*.8-(contested?2:0));
     }
     return best+ready+value(bag)*(seat%3===1?.57:.52)+total(bag)*(seat%3===2?.58:.52)-repeat*.65;
   }
   const ranked=candidates(g).map(x=>({x,v:rate(g,x,false)})).sort((a,b)=>b.v-a.v);
   if(last||ranked[0].x.a.kind==='order')return ranked[0].x.a;
   let best=-Infinity,move=ranked[0].x.a;
-  for(const {x,v} of ranked.slice(0,9)){
+  for(const {x,v} of ranked.slice(0,13)){
     const next=structuredClone(g);apply(next,x.a);next.turn=seat;
     const future=Math.max(...candidates(next).map(y=>rate(next,y,true)));
-    const score=v+.82*future;
+    const score=v+.97*future;
     if(score>best){best=score;move=x.a;}
   }
   return move;
 }
+// Search only visible contracts. Replan on each turn, since other ships may
+// take the contract or the cargo we intended to collect.
+function voyagePlan(g){
+  const seat=g.turn,me=g.players[seat],mixed=g.combo===12;
+  const rivals=g.players.filter(q=>q!==me),pressure=tablePressure(g);
+  const closing=g.players.some(q=>q.won.length>=4);
+  const routes=new Map();
+  function path(from,to){
+    if(!routes.has(from)){
+      const paths=[],queue=[from];paths[from]=[];
+      for(const i of queue)for(let j=0;j<g.tiles.length;j++){
+        if(paths[j]||!neighbors(g,i,j))continue;
+        paths[j]=paths[i].concat(j);queue.push(j);
+      }
+      routes.set(from,paths);
+    }
+    return routes.get(from)[to];
+  }
+  const orders=g.ports.flatMap(i=>{
+    const order=g.tiles[i].order;if(!order)return [];
+    const cost=unitBag(order[0]);
+    const contested=rivals.some(q=>{
+      const d=path(q.boat,i).length-q.bonus.filter(b=>b==='move').length;
+      return fits(q.bag,cost)&&(mixed?q.hand.length+q.used.length>=d:total(q.bag)-total(cost)>=d-1);
+    });
+    return [{i,cost,vp:order[1],contested}];
+  });
+  const cardPower=id=>{
+    const c=mixCards[id];
+    if(!total(c.cost))return c.up?c.up*1.1:1+value(c.gain);
+    return Math.min(3,(value(c.gain)-value(c.cost))*.65);
+  };
+  const history=g.log.filter(r=>r.who===seat).slice(0,6);
+  const points=[0,0,1,3,5,8],maxRival=Math.max(...rivals.map(p=>expScore(g,p)));
+  const initial=expScore(g,me)-total(me.bag.slice(1));
+  const root={...g,deck:[],merchantDeck:[],log:[]};
+  // Score after the move without simulating the unseen refill. Expand only
+  // the best distinct positions rather than cloning a board for every option.
+  function expand(node,depth){
+    const b=node.board,p=b.players[seat],sites=mixed?mixSites(b):b.tiles;
+    const free=p.bonus.filter(x=>x==='move').length;
+    const fuel=mixed?[...p.used,...p.hand.slice().sort((a,b)=>cardPower(a)-cardPower(b))]:[];
+    const permanent=expScore(b,p)-total(p.bag.slice(1))-initial;
+    const ready=mixed?p.hand.reduce((v,id)=>v+cardPower(id),0):0;
+    const development=mixed?p.hand.concat(p.used,p.discards).reduce((v,id)=>v+cardPower(id),0):
+      p.bonus.reduce((v,t)=>v+(t==='harvest'?6:t==='move'?5:t==='upgrade'?2:0),0);
+    const turnsLeft=4-Math.max(...g.players.map(q=>q.won.length));
+    const early=Math.min(1,turnsLeft/2);
+    const moves=[];
+    for(const [i,t] of sites.entries()){
+      const route=t.special?[]:path(p.boat,i),boat=t.special?p.boat:i;
+      const args={path:route};
+      if(mixed&&!t.special)args.fuel=fuel.slice(0,Math.max(0,route.length-free));
+      // Keep the exact payment for a contract, even when the cheapest cube
+      // is itself part of that contract.
+      if(!mixed&&t.order){
+        const left=combine(p.bag,unitBag(t.order[0]),-1);
+        args.pay=left.flatMap((n,k)=>Array(Math.max(0,n)).fill(k)).slice(0,Math.max(0,route.length-1-free));
+      }
+      const choices=actionsAt(b,i,args);
+      for(const [option,c] of choices.entries()){
+        if(c.kind==='sail'&&!closing)continue;
+        const a={edition:2,i,kind:c.kind,option};
+        if(mixed)a.combo=12;
+        if(args.fuel?.length)a.fuel=args.fuel;
+        if(args.pay?.length)a.pay=args.pay;
+        const first=node.first||a;
+        if(closing){
+          const q=structuredClone(b);
+          if(apply(q,a))moves.push({first,a,rank:expScore(q,q.players[seat]),end:true});
+          continue;
+        }
+        const bag=trimBag(c.bag,capacity(p)+(c.prize==='cargo'?3:0));
+        const count=total(bag),delivered=c.kind==='order';
+        let earned=permanent,assets=development,hand=ready;
+        let range=fuel.length-(c.fuel?.length||0);
+        if(mixed){
+          for(const id of c.fuel||[])if(p.hand.includes(id))hand-=cardPower(id);
+          if(c.kind==='playCard')hand-=cardPower(p.hand[t.slot]);
+          if(c.kind==='recover'){range+=p.discards.length;hand=assets;}
+          const card=c.kind==='buyCard'?b.market[t.slot]:c.prize?.startsWith('card')?b.market[+c.prize.at(-1)]:null;
+          if(card!=null){range++;assets+=cardPower(card);hand+=cardPower(card);}
+        }
+        if(c.build){
+          const n=p.tracks[t.suit];
+          earned+=mixed?[1,2,2,3][n]:points[n+1]-points[n];
+          if(c.prize==='points')earned+=2+b.stocks[4];
+          if(c.prize==='harvest'){assets+=6;earned++;}
+          if(c.prize==='move')assets+=5;
+          if(c.prize==='upgrade'){assets+=2;earned+=2;}
+        }
+        const repeat=history.filter(r=>r.site===i&&r.kind===c.kind).length;
+        let plan=-12;
+        for(const o of orders){
+          if(delivered&&o.i===i)continue;
+          const d=Math.max(0,path(boat,o.i).length-free-Number(c.prize==='move'));
+          let lack=0,extra=0;
+          for(let j=0;j<4;j++){lack+=Math.max(0,o.cost[j]-bag[j])*(1+j*.48);extra+=Math.max(0,bag[j]-o.cost[j]);}
+          const short=mixed?Math.max(0,d-range):Math.max(0,d-1-extra);
+          plan=Math.max(plan,o.vp*.28-lack*1.6-short*1.7-d*.48+(lack+short===0?5:0)-(o.contested?2+pressure:0));
+        }
+        let rank=earned*1.55+plan+value(bag)*.53+count*.5+assets*early*(mixed?.79:1)+
+          (mixed?Math.min(4,range)*.71+hand*.22:0)-repeat*1.3;
+        if(delivered){
+          const order=orders.find(o=>o.i===i);
+          const net=initial+earned+order.vp+count-bag[0];
+          rank=18+earned*1.5+order.vp*1.8+value(bag)*.45+count*.35+assets*early*.5;
+          if(order.contested)rank+=depth===0?6+pressure:-20;
+          if(me.won.length===3){
+            const wins=rivals.every(q=>net>expScore(g,q)||net===expScore(g,q)&&g.players.indexOf(q)<seat);
+            rank+=wins?85:Math.min(-30,net-maxRival-25);
+          }
+        }
+        moves.push({a,first,rank,end:delivered,position:[boat,...bag,c.build?t.suit:'',c.prize||'',range,c.kind,c.kind==='buyCard'||c.kind==='playCard'?i:''].join('/')});
+      }
+    }
+    return moves;
+  }
+  let frontier=[{board:root}],best=null,top=-Infinity;
+  for(let depth=0;depth<3;depth++){
+    const pool=[];
+    for(const node of frontier)for(const m of expand(node,depth)){
+      const score=m.rank-depth*(m.end?6:3.5)+(node.carry||0);
+      if(score>top){top=score;best=m.first;}
+      if(!m.end&&depth<2)pool.push({...m,node,score});
+    }
+    if(closing||top>95||!pool.length)break;
+    frontier=[];
+    const seen=new Set();
+    for(const m of pool.sort((a,b)=>b.score-a.score)){
+      if(seen.has(m.position))continue;
+      seen.add(m.position);
+      const next=structuredClone(m.node.board);
+      if(!apply(next,m.a))continue;
+      next.turn=seat;
+      frontier.push({board:next,first:m.first,carry:(m.node.carry||0)+m.rank*.08});
+      if(frontier.length>=8)break;
+    }
+  }
+  return best;
+}
+function tablePressure(g){
+  const recent=g.log.filter(r=>r.who!==g.turn).slice(0,12);
+  return Math.min(3,recent.filter(r=>r.kind==='order').length+
+    Number(g.players.some((p,i)=>i!==g.turn&&p.won.length>g.players[g.turn].won.length)));
+}
+
 function chooseMove(g,level=g.players[g.turn].level||'Medium'){
+  if(level==='Hell'&&g.edition===2&&!g.departures){
+    const move=voyagePlan(g);if(move)return move;
+  }
   if(g.combo)return mixAI(g,level);
   if(level==='Hell'&&g.edition===3)return colonyPlan(g);
   if(g.departures){
