@@ -190,7 +190,7 @@ let saveStatus='';
 function save(){
   if(online)return;
   resumed=true;
-  try{localStorage.setItem(soloKey,JSON.stringify(g));saveStatus='';}
+  try{window.MatchHistory?.ensure(g);localStorage.setItem(soloKey,JSON.stringify(g));saveStatus='';}
   catch{saveStatus='저장 공간 사용 불가 · 이번 대국만 플레이';}
 }
 const guildCardArt=id=>tableTheme.art('art/guild/'+id+'.webp',1,id);
@@ -239,7 +239,7 @@ function render(){
     const leaders=g.over?rankings(g).filter(row=>row.rank===1):[];
     window.TableNotes?.update('splendor',g.mode||'base',score(self)+'점 · 할인 '+sum(self.bonus)+'개 · 예약 '+self.held.length+'장',
       eligible?'시장 '+eligible+'장의 기본 비용이 충족됩니다. 구매 후 귀족 조건도 확인하세요.':self.held.length>=3?'예약이 가득 찼어요. 할인으로 완성할 수 있는 예약 카드부터 보세요.':'여러 카드에 공통으로 필요한 색을 먼저 모으세요.',
-      g.over?(leaders.some(r=>r.i===mySeat())?(leaders.length>1?'draw':'win'):'loss'):null,TableNotes.level(g,mySeat()));
+      g.over?(leaders.some(r=>r.i===mySeat())?(leaders.length>1?'draw':'win'):'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?score(self):null));
   }
   const salt=online?'room:'+location.search:(g.castSeed||g.decks.map(deck=>deck[0]).join('-')+'-'+g.players.length);
   tableTheme.planSplendor([...g.market.flat().map(id=>'d'+id),

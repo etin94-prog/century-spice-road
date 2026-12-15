@@ -173,12 +173,14 @@ function draw(changed=false){
   clearTimeout(timer);
   if(g.phase==='bet'&&g.stake>g.chips)g.stake=Math.max(2,2*Math.floor(g.chips/2));
   if(changed)Wallet.set(g.chips);
+  window.MatchHistory?.ensure(g);
   if(changed)try{const text=JSON.stringify(g);localStorage.setItem(key,text);lastSaved=text;saveFailed=false;}catch{saveFailed=true;}
   const bet=g.phase==='bet',end=g.phase==='result',open=['dealer','result'].includes(g.phase);
   const activeHand=g.hands[g.index],points=activeHand&&Blackjack.score(activeHand.cards);
   window.TableNotes?.update('blackjack',g.bots.length+1,'R'+(g.round+Number(bet))+' · '+g.chips+'칩'+(end?' · 순변동 '+g.net:!bet&&points?' · 내 패 '+points.total:''),
     bet?'이번 베팅 '+g.stake+'칩 · 더블과 스플릿에 쓸 칩을 남겨 두세요.':g.phase==='insurance'?'보험은 본 베팅과 별도로 딜러의 블랙잭에 거는 선택입니다.':points?.soft?'소프트 핸드입니다. 에이스를 1로 바꿀 수 있어 한 장 더 받아도 버스트되지 않아요.':'딜러가 공개한 한 장과 내 합계를 비교하세요.',
-    end?(g.net>0?'win':g.net<0?'loss':'draw'):null,botDifficulty.value);
+    end?(g.net>0?'win':g.net<0?'loss':'draw'):null,botDifficulty.value,
+    {game:g,n:g.bots.length+1,round:g.round+Number(bet),points:g.net,level:g.bots.length?botDifficulty.value:'딜러'});
   const nextPaint=new Map();
   function spread(key,ids){
     nextPaint.set(key,ids.slice());
@@ -256,7 +258,11 @@ $('chips').onclick=$('controls').onclick=e=>{
       cardAudio.stopVoice();
       g.phase='bet';g.stake=Math.min(g.stake,2*Math.floor(g.chips/2));
     }
-    if(g.phase==='bet')g.surrender=prefs.surrender;
+    if(g.phase==='bet'){
+      g.surrender=prefs.surrender;
+      // Repeat can settle immediately on a dealer natural, without rendering play.
+      window.MatchHistory?.capture('blackjack',g.bots.length+1,'',null,null,{game:g,round:g.round+1});
+    }
     if(updateWithAudio(()=>Blackjack.deal(g,prefs.cut),'deal'))confirmCardTouch(e);
     else refuse(g.phase!=='bet'?'이미 판이 진행 중입니다.':'베팅이 내 칩 '+g.chips+'보다 많습니다. 칩을 낮추세요.',b);
     return;

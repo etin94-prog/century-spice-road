@@ -35,6 +35,7 @@ let g,
   api,
   timer,
   queue = Promise.resolve(),
+  opponents = [],
   humans = 1
 // Background music shares the card tables' music level (card-audio.js), so muting it
 // there mutes it here too. It starts on the first tap, like every other table.
@@ -356,7 +357,8 @@ function show() {
     end = g.phase === 'end'
   window.TableNotes?.update('gostop',g.n,score(p).points+'점 · 손패 '+p.hand.length+'장',
     g.phase==='go'?'고를 외치기 전에 상대가 한 번에 완성할 족보를 확인하세요.':'같은 달을 먹을 때 피와 족보 중 어느 쪽이 점수에 더 가까운지 보세요.',
-    end?(g.winner<0?'draw':g.winner===me?'win':'loss'):null,id?'친구':level)
+    end?(g.winner<0?'draw':g.winner===me?'win':'loss'):null,id&&humans===g.n?'사람':level,
+    {game:g,n:g.n,points:score(p).points,room:id,round:id?room?.round:0,friend:!!id,peers:opponents.filter((v,i)=>v&&i!==me)})
   if (g.phase === 'lead') {
     $('rivals').innerHTML = ''
     $('mine').innerHTML = ''
@@ -650,6 +652,7 @@ function receive(data, uid, service) {
   queue = queue
     .then(async () => {
       api = service
+      opponents = window.MatchHistory?.seats(data) || []
       me = [data.host, data.seats?.[1], data.seats?.[2]].indexOf(uid)
       humans = 1 + Object.keys(data.seats || {}).length
       const { n, stake } = settings(id)

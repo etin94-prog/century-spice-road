@@ -1,4 +1,4 @@
-// Table notes are local to this browser. Only accept public counts and own results.
+// Strategy hints stay local. Only public counts and own results go to match history.
 (() => {
   const labels={win:'승',draw:'무',loss:'패'};
   const date=()=>new Date().toLocaleDateString('sv-SE');
@@ -6,7 +6,7 @@
   function load(){
     try{return JSON.parse(localStorage.getItem(key))||{};}catch{return {};}
   }
-  function update(id,mode,summary,hint,result,level){
+  function update(id,mode,summary,hint,result,level,ctx){
     const next='table-notes.v1.'+id+'.'+mode;
     if(key!==next){
       key=next;now=null;history=[];stats=load();
@@ -14,6 +14,11 @@
     if(now?.result&&!result)history=[];
     if(history[0]!==summary)history=[summary,...history].slice(0,6);
     // Reloading a finished match or repainting during an animation isn't a new finish.
+    if(ctx&&window.MatchHistory){
+      MatchHistory.capture(id,mode,summary,result,level,ctx);
+      now={summary,hint,result,level,id,mode};
+      return;
+    }
     if(result&&now&&!now.result){
       const s=load();
       s[result]=(s[result]||0)+1;
@@ -34,7 +39,8 @@
     function line(tag,text){
       const item=document.createElement(tag);item.textContent=text;panel.append(item);return item;
     }
-    const today=stats.date===date()?stats.today:0;
+    if(now.id)stats=MatchHistory.stats(now.id,now.mode);
+    const today=(stats.day||stats.date)===date()?stats.today:0;
     line('summary','전략 노트  ·  '+(now.result?'결과 복기':'지금 한 수')+'  ›');
     line('strong',now.summary);
     line('div',now.result?'이번 결과  ·  '+labels[now.result]+'  ·  '+now.level:now.hint);
@@ -42,7 +48,11 @@
       line('strong','최근 흐름');
       history.slice(1,4).forEach(t=>line('div',t));
     }
-    line('strong','이 기기 기록  ·  '+(stats.win||0)+'승 '+(stats.draw||0)+'무 '+(stats.loss||0)+'패');
+    if(now.id){
+      const link=line('button','내 전적 · 상세 보기');
+      link.type='button';link.onclick=()=>MatchHistory.open(now.id);
+    }
+    line('strong',(now.id&&typeof Wallet!=='undefined'&&Wallet.name?'계정 기록':'이 기기 기록')+'  ·  '+(stats.win||0)+'승 '+(stats.draw||0)+'무 '+(stats.loss||0)+'패');
     line('div','오늘 완주 '+Math.min(3,today)+'/3  ·  현재 '+(stats.run||0)+'연승  ·  최고 '+(stats.record||0)+'연승');
     if(today>=3||stats.record>=3)line('div',[today>=3?'✦ 오늘의 완주자':'',stats.record>=3?'✦ 연승 달인':''].filter(Boolean).join('  '));
     if(navigator.vibrate){

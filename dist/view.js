@@ -10,7 +10,7 @@ const seatName=i=>i===mySeat()?'나':online?(onlineAI(i)?'AI '+(i+1):'친구 '+(
 const levelOf=p=>levels.includes(p.level)?p.level:'Medium';
 let worker=null;
 
-function save(){if(online)return;try{localStorage.setItem(key,JSON.stringify(g));el('save').textContent='이 기기에 자동 저장됨';}catch{el('save').textContent='저장 공간 사용 불가';}}
+function save(){if(online)return;try{window.MatchHistory?.ensure(g);localStorage.setItem(key,JSON.stringify(g));el('save').textContent='이 기기에 자동 저장됨';}catch{el('save').textContent='저장 공간 사용 불가';}}
 const cube=t=>'<i aria-hidden="true" class="cube s'+t+'"></i>';
 const chips=(bag,all=false)=>'<span class="chips">'+bag.map((n,t)=>n||all?'<span class="chip" aria-label="'+names[t]+' '+n+'개" title="'+names[t]+'">'+cube(t)+'<span class="stockCount">'+n+'</span></span>':'').join('')+'</span>';
 const type=c=>c.up?'승급':sum(c.cost)?'교환':'생산';
@@ -65,7 +65,7 @@ function render(){
   const ready=g.orders.filter(o=>covers(p.bag,o.cost)).length;
   window.TableNotes?.update('century',1,'주문 '+p.won.length+'/'+goal+' · 손패 '+p.hand.length+'장',
     ready?'지금 주문 '+ready+'장을 달성할 수 있어요. 동전 보너스와 점수를 비교하세요.':p.hand.length<2?'휴식으로 사용한 상인을 회수할 시점입니다.':'목표 주문에 부족한 색부터 교환하세요.',
-    g.over?(standings(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()));
+    g.over?(standings(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?standings(g).find(r=>r.i===mySeat())?.points:null));
   el('mode').textContent='센추리 Ⅰ  /  '+g.players.length+'인 대국';
   el('rival').innerHTML=g.players.map((ai,i)=>{
     if(i===mySeat())return '';

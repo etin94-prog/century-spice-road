@@ -1,0 +1,24 @@
+#walletDialog .mhOpen,#matchHistory button,#matchHistory select{font:600 14px/1.25 system-ui;color:#f7eee1;background:#193e39;border:1px solid #56736a;border-radius:10px;padding:8px;min-height:42px;cursor:pointer;touch-action:manipulation}
+#walletDialog .mhOpen{width:100%;margin:6px 0;color:#ffdc98}
+#matchHistory{box-sizing:border-box;width:min(640px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;overscroll-behavior:contain;padding:0 14px 16px;color:#f8f1de;background:#0f2626;border:1px solid #b59255;border-radius:16px;box-shadow:0 15px 54px #0009;font:14px/1.45 system-ui;text-align:left;white-space:normal}
+#matchHistory:not([open]){display:none}
+#matchHistory[open]{display:block}
+#matchHistory::backdrop{background:#050f11b8}
+#matchHistory .mhHead{display:flex;align-items:center;gap:6px;background:#0f2626;position:sticky;top:0;z-index:1;padding:10px 0 6px}
+#matchHistory .mhHead>b{font-size:18px;color:#ffdf98}
+#matchHistory select{flex:1;min-width:0}
+#matchHistory .mhStats,#matchHistory .mhTabs{display:grid;gap:4px;grid-template-columns:repeat(4,1fr)}
+#matchHistory .mhStats>div{background:#193937;text-align:center;border-radius:10px;padding:7px 1px;overflow-wrap:anywhere}
+#matchHistory .mhStats b{display:block;color:#ffe4a3;font-size:clamp(14px,3vw,21px)}
+#matchHistory .mhTabs{grid-template-columns:repeat(5,1fr)}
+#matchHistory .mhTabs button{padding:5px 1px;font-size:13px;min-width:0}
+#matchHistory [aria-pressed=true]{background:#eed59a;color:#182c26}
+#matchHistory small,#matchHistory time,#matchHistory .mhStatus{font:13px/1.45 system-ui;display:block;color:#b5d1c7;margin:3px 0}
+#matchHistory time{max-width:88px;text-align:right}
+#matchHistory p{margin:6px 0;font-size:14px;text-align:center}
+#matchHistory .mhRow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff24;padding:8px 3px;overflow-wrap:anywhere}
+#matchHistory .mhRow div{flex:1}
+#matchHistory .win{color:#8aebbb}#matchHistory .loss{color:#ffae9b}
+#matchHistory .mhReset{width:100%;margin-top:15px;color:#ffc4b7;background:#3b2728;border-color:#8c6058}
+#matchHistory button:disabled{opacity:.5}
+@media(max-width:385px){#matchHistory{padding-inline:8px}#matchHistory .mhHead>b{display:none}}

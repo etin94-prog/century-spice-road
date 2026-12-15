@@ -28,7 +28,7 @@ const series=()=>'<nav class="series" aria-label="시리즈"><a href="index.html
 function modal(title,body){if(!online)stopAI();el('title').textContent=title;el('body').innerHTML=body;if(!el('modal').open)el('modal').showModal();}
 function close(){el('modal').close();draft=null;}
 el('close').onclick=close;
-function save(){if(!online)try{localStorage.setItem(storageKey,JSON.stringify(g));}catch{}}
+function save(){if(!online)try{window.MatchHistory?.ensure(g);localStorage.setItem(storageKey,JSON.stringify(g));}catch{}}
 let nextPriority=null;
 function inventory(i){
   const p=g.players[i],own=i===mySeat(),hide=edition===2&&!own&&!g.over;
@@ -48,7 +48,7 @@ function render(){
   const mine=g.players[mySeat()]||g.players[0],cargo=total(mine.bag);
   window.TableNotes?.update('century',g.combo||g.edition,'주문 '+mine.won.length+'장 · 재료 '+cargo+'개',
     g.edition===2||g.combo===12?'먼 항구까지 갈 때 낼 재료를 주문 비용에서 따로 빼 두세요.':mine.ready<=1?'남은 일꾼이 적습니다. 회수 전에 할인 장소부터 살펴보세요.':'주문을 놓치지 않도록 정착민을 남겨 두세요.',
-    g.over?(expRanks(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()));
+    g.over?(expRanks(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?expRanks(g).find(r=>r.i===mySeat())?.points:null));
   announcePlayerTurn(myTurn());
   if(g.combo)return renderMix();
   const active=flightActor??g.turn,p=g.players[mySeat()]||g.players[0];

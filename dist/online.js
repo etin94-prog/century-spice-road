@@ -95,6 +95,7 @@ async function enterOnline(id){
 }
 function syncRoom(room){
   if(!room||![1,2].includes(room.format))throw Error('현재 버전과 호환되지 않는 방입니다.');
+  online.opponents=window.MatchHistory?.seats(room);
   if(room.format===2){
     online.people=1+Object.keys(room.seats||{}).length;
     online.config=room.config;
