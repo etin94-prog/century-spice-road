@@ -1083,6 +1083,8 @@ const CepterEditions=(()=>{
       const format=(arr,lookup)=>arr.map(k=>lookup[k]).filter(Boolean).join(',');
       const catalog={name:localized||base?.catalog.name||name,path,category,rarity:r.rarity,number:i+1,source:edition==='3ds'?handheldRefs.cards:modernSets[edition]?'https://culdceptcentral.com/'+modernSets[edition]+'/'+modernSets[edition]+'-card-lists/'+modernSets[edition]+'-complete-card-list':'https://card.culdcept.net/'+({dc:'2nd',saturn:'1st',ps1:'1ex'}[edition])+'/'+encodeURIComponent(r.name)+'/',stats:(kind==='creature'?'ST '+r.st+' · HP '+r.hp+' · ':'')+r.cost+'G',
         ability:r.shared&&base?base.catalog.ability:r.ability,additionalCost:format(r.req,land),placement:format(r.land,land),equipment:format(r.ban,equipment),race:r.race};
+      // Descriptive only: a spell that removes an enchantment is not a lasting spell.
+      if(edition==='begins'&&kind==='spell')catalog.timing=/Adds \[enchant\]/i.test(catalog.ability)?'지속 주문':'즉시 주문';
       const c={...(compatible?base:{}),name,catalog,element,kind,category,cost:r.cost,ban:r.ban.map(k=>equipment[k].toLowerCase()),catalogOnly:!(compatible||variant||simple),unlisted:false,hasArt:!!base,...(modernSets[edition]?{editionArt:r.image}:{firstArt:r.image})};
       if(kind==='spell'){
         const effect=legacySpellEffects[edition]?.[slug]||modernSpellEffects[edition]?.[slug]||

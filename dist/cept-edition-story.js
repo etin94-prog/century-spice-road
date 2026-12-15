@@ -89,6 +89,26 @@ const CepterEditionStory=(()=>{
     if(first)for(const name of reward.guaranteed||[]){const id=cardId(engine,name);if(id>=0)out.push(id);}
     return out;
   }
+  // Local story distinctions. Recalculate from the collection so old saves qualify too.
+  function titles(engine,p){
+    if(engine.edition!=='begins')return [];
+    const owned=engine.cards.filter(c=>c.catalog&&!c.unlisted&&!c.generatedOnly&&p.cards[engine.combo.key(c)]>0);
+    const rows=[['start','첫 발걸음','스토리 시작',true]];
+    for(const [n,name] of [[1,'첫 승의 증표'],[4,'길을 여는 자'],[8,'황혼의 순례자'],[12,'별길의 수호자'],[16,'여정의 완성자']])
+      rows.push(['chapter'+n,name,n+'장 클리어',p.cleared.includes(n)]);
+    for(const [n,name] of [[50,'기록가'],[100,'북 연구가'],[200,'비전 수집가']])
+      rows.push(['cards'+n,name,'카드 '+n+'종 수집',owned.length>=n]);
+    const regular=engine.cards.filter(c=>c.catalog&&!c.unlisted&&!c.generatedOnly&&!c.catalogOnly&&['N','S','R'].includes(c.catalog.rarity));
+    rows.push(['library','대도서관장','N·S·R 카드 '+regular.length+'종 수집',regular.length>0&&regular.every(c=>p.cards[engine.combo.key(c)]>0)]);
+    for(const [element,name] of ['홍염','심해','대지','창공'].entries())
+      rows.push(['element'+element,name+'의 소환사',name+' 계열 크리처 10종 수집',owned.filter(c=>c.kind==='creature'&&c.element===element).length>=10]);
+    rows.push(['arcane','금술 연구자','금술 크리처 3종 수집',owned.filter(c=>c.innateScroll).length>=3]);
+    return rows.map(([id,name,goal,open])=>({id,name,goal,open}));
+  }
+  function receipt(engine,profile,ids){
+    const reward=ids.map(id=>key(engine,id));
+    return {reward,fresh:[...new Set(reward.filter(k=>!profile.cards[k]))]};
+  }
   function finish(engine,profile,game,random){
     const tag=game.editionStory,verdict=engine.outcome(game);
     if(!tag||tag.edition!==engine.edition||!verdict.over||Object.hasOwn(profile.played,tag.id))return null;
@@ -106,7 +126,7 @@ const CepterEditionStory=(()=>{
       const gp=story(engine.edition).stages[tag.stage-1].reward?.gp||0;
       if(gp)updated.gp=(updated.gp||0)+Math.round(first?gp:gp*(story(engine.edition).repeatGp??.8));
     }
-    updated.recent={id:tag.id,first,reward:reward.map(id=>key(engine,id))};
+    updated.recent={id:tag.id,first,...receipt(engine,profile,reward)};
     updated.updatedAt=Date.now();
     return updated;
   }
@@ -120,9 +140,9 @@ const CepterEditionStory=(()=>{
     const cards=draw(engine,pack,false,random),updated=structuredClone(profile);
     updated.gp-=pack.price;
     for(const id of cards){const k=key(engine,id);updated.cards[k]=(updated.cards[k]||0)+1;}
-    updated.recent={pack:index,reward:cards.map(id=>key(engine,id))};updated.updatedAt=Date.now();
+    updated.recent={pack:index,...receipt(engine,profile,cards)};updated.updatedAt=Date.now();
     return updated;
   }
-  return {data,has,packs,packOpen,buy,cardId,initial,stages,canStart,next,missing,starterBook,begin,storyBook,start,draw,finish};
+  return {data,has,titles,packs,packOpen,buy,cardId,initial,stages,canStart,next,missing,starterBook,begin,storyBook,start,draw,finish};
 })();
 if(typeof module!=='undefined')module.exports=CepterEditionStory;

@@ -90,7 +90,6 @@ const CepterPS2Progress=(()=>{
     }
     // Soltis: own all 480 cards other than the 12 E cards (medal reward cards count; FAQ 'Collect all 480 cards').
     const ownsCard=card=>has(card)||extra.has(engine.combo.key(card));
-    if(engine.cards.filter(card=>card.catalog&&!card.unlisted&&(card.catalog.rarity!=='E'||card.catalog.path.startsWith('medal/'))).every(ownsCard))extra.add('soltis');
     const achieved=[[1,profile.cleared.length===16],[2,count>=500],[3,count>=1000],[4,hasAll('creature')],[5,hasAll('item')],[6,hasAll('spell')],
       [12,profile.wins>=50],[13,profile.wins>=100]];
     const trial=game.ps2Story.trial;
@@ -124,6 +123,8 @@ const CepterPS2Progress=(()=>{
     for(const [id,earned] of achieved)if(earned&&!profile.medals.includes(id))profile.medals.push(id);
     for(const [threshold,cards] of Object.entries(milestones))if(profile.medals.length>=Number(threshold))
       for(const card of cards)extra.add(card);
+    // Include cards unlocked by this very match.
+    if(engine.cards.filter(card=>card.catalog&&!card.unlisted&&(card.catalog.rarity!=='E'||card.catalog.path.startsWith('medal/'))).every(ownsCard))extra.add('soltis');
     profile.extra=[...extra];
   }
   function finish(engine,profile,game){

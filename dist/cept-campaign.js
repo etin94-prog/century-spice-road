@@ -688,17 +688,36 @@ function paintEditionStory(){
   const notes=el('details');
   notes.append(el('summary','이 판본의 스토리 자료'),el('p',info.source||''));
   panel.replaceChildren(heading,account,choices,...editionShop(),editionCollection(),notes);
+  if(C.edition==='begins'){
+    const rows=CepterEditionStory.titles(C,editionProfile),active=rows.find(r=>r.open&&r.id===editionProfile.title);
+    const box=el('details'),select=el('select'),list=el('ul');
+    select.id='beginsTitle';select.setAttribute('aria-label','스토리 칭호');
+    select.add(new Option('표시 안 함',''));
+    for(const row of rows){
+      if(row.open)select.add(new Option(row.name,row.id));
+      list.append(el('li',(row.open?'획득':'잠김')+' · '+row.name+' · '+row.goal));
+    }
+    select.value=active?.id||'';
+    select.onchange=()=>saveEditionProfile({...editionProfile,title:select.value,updatedAt:Date.now()});
+    box.append(el('summary','스토리 칭호 · '+rows.filter(r=>r.open).length+'/'+rows.length+(active?' · '+active.name:'')),select,list);
+    panel.insertBefore(box,choices);
+  }
 }
 // The card shop of editions that sell packs (Begins coins, Revolt Gp): packs open with the chapters.
+function rewardNames(recent){
+  const fresh=new Set(recent.fresh||[]);
+  return recent.reward.map(k=>(fresh.delete(k)?'［신규］':'')+(C.cards.find(card=>!card.unlisted&&C.combo.key(card)===k)?.name||k));
+}
 function editionShop(){
   const packs=CepterEditionStory.packs(C.edition);if(!packs.length)return [];
   const info=CepterEditionStory.data[C.edition],panel=el('details'),list=el('div',null,'campaign-chapters'),result=el('p',null,'chain-notice');
   panel.append(el('summary','카드 숍 · '+(editionProfile.gp||0).toLocaleString('ko-KR')+' '+info.currency),list,result);
+  if(editionProfile.recent?.pack!=null)result.textContent=rewardNames(editionProfile.recent).join(' · ');
   packs.forEach((pack,index)=>{
     const open=CepterEditionStory.packOpen(C.edition,editionProfile,pack);
     const buy=btn(pack.name+' · '+pack.price.toLocaleString('ko-KR')+' '+info.currency+(open?'':' · '+pack.unlock+'장 클리어 후'),()=>{
       try{const updated=CepterEditionStory.buy(C,editionProfile,index);saveEditionProfile(updated);
-        const names=updated.recent.reward.map(k=>C.cards.find(card=>C.combo.key(card)===k)?.name||k);
+        const names=rewardNames(updated.recent);
         $('notice').textContent=pack.name+' · '+names.join(' · ');}
       catch(error){$('notice').textContent=error.message;}
     });
@@ -721,6 +740,8 @@ function startEditionStory(n,previous=null){
   const book=previous?.players[0].template||editionStoryBookFor(chosenBook()),options=previous?{...previous,recordReplay:true}:matchOptions();
   try{s=applyCepterName(CepterEditionStory.start(C,editionProfile,n,book,options));}
   catch(error){$('notice').textContent=error.message;return;}
+  const title=CepterEditionStory.titles(C,editionProfile).find(r=>r.open&&r.id===editionProfile.title);
+  if(title)s.editionStory.title=title.name;
   save();enter();
 }
 function editionStoryResult(controls,game){
@@ -729,9 +750,10 @@ function editionStoryResult(controls,game){
   const won=C.outcome(game).winners.includes(0),info=CepterEditionStory.data[C.edition],total=info.stages.length;
   controls.append(el('p',won?(tag.stage===total?(editionTitles[C.edition]||'')+' 스토리 완료':tag.stage+'장 클리어'):'같은 북으로 다시 도전할 수 있습니다.','campaign-notice'));
   const recent=editionProfile.recent?.id===tag.id?editionProfile.recent:null;
+  if(tag.title)controls.append(el('p','스토리 칭호 · '+tag.title,'chain-notice'));
   if(updated&&C.outcome(game).winners.includes(0)&&CepterEditionStory.data[C.edition].stages[tag.stage-1].reward?.gp)controls.append(el('p',CepterEditionStory.data[C.edition].currency+' 획득 · 보유 '+(editionProfile.gp||0).toLocaleString('ko-KR'),'chain-notice'));
   if(recent?.reward?.length){
-    const names=recent.reward.map(k=>C.cards.find(card=>C.combo.key(card)===k)?.name||k);
+    const names=rewardNames(recent);
     controls.append(el('p','보상 카드 · '+names.join(' · '),'chain-notice'));
   }
   if(won)for(const n of CepterEditionStory.next(C.edition,editionProfile))controls.append(btn('다음 스토리 · '+info.stages[n-1].title,()=>startEditionStory(n),'primary'));

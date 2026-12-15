@@ -968,7 +968,11 @@ function createCepter(edition="ps2"){
     if(s.phase==='teleMove'&&s.spellEffect==='chariot')return extra.chariotExits(s,s.teleFrom).map(n=>['teleTo',n]);
     if(['runeHand','lemuresHand'].includes(s.phase))return fx.secretHandChoices(s);
     if(s.phase==='bookWorm')return s.players[s.spellTarget].hand.map((_,j)=>['wormDiscard',j]);
-    if(s.phase==='sacrifice')return s.players[s.turn].hand.flatMap((_,j)=>j===s.pendingCard.index?[]:[['sacrifice',j]]);
+    if(s.phase==='sacrifice'){
+      const pay=s.players[s.turn].hand.flatMap((_,j)=>j===s.pendingCard.index?[]:[['sacrifice',j]]);
+      if(begins&&!isComputer(s,s.turn))pay.push(['sacrificeCancel']);
+      return pay;
+    }
     if(s.phase==='mindseeker')return Array.from({length:Math.min(6,(s.players[s.spellTarget].book?.length??s.players[s.spellTarget].bookCount??0))},(_,j)=>['eraseDraw',j]);
     if(s.phase==='secretTarget')return [...fx.secretTargets(s,s.secretFrom,s.borrowedSecret),['secretCancel']];
     if(s.phase==='territoryTarget')return fx.territoryTargets(s,s.abilityFrom,s.borrowedAbility);
@@ -2292,6 +2296,9 @@ function createCepter(edition="ps2"){
     if(cardIndex!=null&&!s.cardPaid&&sacrificeRequired(s,cards[p.hand[cardIndex]])){
       s.pendingCard={phase:s.phase,action:a.slice(),index:cardIndex};s.phase='sacrifice';return true;
     }
+    if(k==='sacrificeCancel'){
+      s.phase=s.pendingCard.phase;delete s.pendingCard;return true;
+    }
     if(k==='sacrifice'){
       const pending=s.pendingCard,[discarded]=p.hand.splice(x,1);
       if(x<pending.index)pending.action[pending.action[0]==='exchange'?2:1]--;
@@ -3412,7 +3419,7 @@ function createCepter(edition="ps2"){
       return priority*(chasing?1.4:support?.7:1);
     }
     const leaning=!p.aiStyle&&!s.newVoyage&&isComputer(s,seat)&&p.template?deckStyle(p.template):null;
-    for(const a of choices(s)){const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const lean=leaning?styleBias(s,seat,a,baseScore,leaning):0;const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const hurry=homeward>6&&a[0]==='cast'&&['fly','haste','magicdie','magicdice'].includes(cards[p.hand[a[1]]]?.effect)&&baseScore>-25?18+homeward/2:0;const n=baseScore+bias+lean+hurry+tactic+pressure(a,baseScore)+Math.random();if(n>bestScore){best=a;bestScore=n;}}
+    for(const a of choices(s)){if(a[0]==='sacrificeCancel')continue;const bias=p.aiStyle==='pressure'&&a[0]==='invade'?10:p.aiStyle==='builder'&&['level','summon'].includes(a[0])?8:0;const baseScore=score(a);const lean=leaning?styleBias(s,seat,a,baseScore,leaning):0;const tactic=s.newVoyage?voyageRules().tactics(s,seat,a,board(s),cards,routePreview,baseScore):0;const hurry=homeward>6&&a[0]==='cast'&&['fly','haste','magicdie','magicdice'].includes(cards[p.hand[a[1]]]?.effect)&&baseScore>-25?18+homeward/2:0;const n=baseScore+bias+lean+hurry+tactic+pressure(a,baseScore)+Math.random();if(n>bestScore){best=a;bestScore=n;}}
     return best;
   }
   const byKey=new Map(cards.flatMap((c,id)=>c.catalog&&!c.catalogOnly?[[key(c),id]]:[]));

@@ -106,7 +106,41 @@ function createCeptLab(C,expedition=false){
     if(c.kind==='spell'){
       const control=find(k==='manna'?'holyword6':'manna');
       add('주문 연출 ID (효과 수치 별도)',{spell:id,left:gear,right:gear,level:5},{spell:control},r=>r.events[0].event.spellId,id,control);
+      const setup={left:gear,right:gear,level:5};
+      const contrast=(label,read,yes,no)=>add(label,{...setup,spell:id},{...setup,spell:control},read,yes,no);
+      const onBoard=r=>r.game.tiles.filter(t=>t.unit);
+      const guard=r=>onBoard(r).find(t=>t.owner===1);
+      if(k==='drainmagic')contrast('상대 마력 30% 흡수',r=>r.game.players[1].cash,6300,9000);
+      if(k==='fly')contrast('추가 주사위',r=>!!r.game.fly,true,false);
+      if(k==='shatter')contrast('상대 장비 파괴',r=>r.game.players[1].hand.length,0,1);
+      if(/^holyword\d+$/.test(k))contrast('고정 이동 수',r=>r.game.players[1].word??0,Number(k.slice(8)),0);
+      if(k==='magicbolt'||k==='evilblast')contrast('대상 HP 감소',r=>C.cards[fighter].hp-guard(r).unit.hp,k==='magicbolt'?20:30,0);
+      if(k==='growthbody'||k==='mutation'||k==='massgrowth'){
+        const amount={growthbody:10,mutation:20,massgrowth:5}[k];
+        contrast('최대 HP 상승',r=>Math.max(...onBoard(r).map(t=>(t.unit.mhp??C.cards[fighter].hp)-C.cards[fighter].hp)),amount,0);
+      }
+      if(k==='meteor')contrast('5레벨 영지 하락',r=>r.game.tiles[r.actions.find(a=>a[0]==='targetLand')?.[1]]?.level??guard(r).level,1,5);
+      if('barrier bind blackout fairylight haste haunt mistletoe silence slow soulsteal torture triumph waste magicdie aetherflash magicbooster uniformity conspiracy holdcurse innocence'.split(' ').includes(k))
+        contrast('셉터 상태 부여',r=>r.game.players.some(p=>p.status===k),true,false);
+      const enchant=({bindingmist:'paralysis',paralyzer:'paralysis',illness:'disease',massphantasm:'phantasm',mimicry:'camouflage',fistfight:'vortex',diselement:'antielement'})[k]||k;
+      if('antielement barricade paralysis camouflage disease dullness fog greed landprotection peace phantasm quicksand regeneration senility simulacrum soulhunt spiritwalk vitality vortex wing solitude reflection hustle liquidform blasttrap bountyhunt dominantgrowth energyfield hyperactive immobilize magicshelter metalform'.split(' ').includes(enchant))
+        contrast('영지 상태 부여',r=>onBoard(r).some(t=>t.unit.enchant===enchant),true,false);
     }
+    if(c.kind==='creature'&&c.last&&!c.first)add('후공 순서',{attacker:id},{},r=>r.battle.strikes[0]?.side,1,0);
+    if(c.kind==='creature'&&c.support){
+      const aid=creatures.find(i=>!C.cards[i].itemCreature&&C.canEquip(c,C.cards[i])&&!C.canEquip(C.cards[fighter],C.cards[i]));
+      if(aid!=null)add('원호 가능 · '+C.cards[aid].name,{attacker:id},{},r=>C.canEquip(C.cards[r.battle.presentation.initialForms[0]],C.cards[aid]),true,false);
+    }
+    if(c.kind==='creature'&&c.stationary)add('방어형 침략 제한',{attacker:id},{},r=>{
+      const g=structuredClone(r.game),unit=r.battle.presentation.initialForms[0];
+      g.players[0].cash=9000;g.players[0].status='aetherflash';g.players[0].hand=[unit,gear];
+      for(const t of g.tiles){t.owner=-1;t.unit=null}
+      return [0,1,2,3].some(type=>C.creatureProblem(g,0,unit,{...g.tiles[0],type},'invade').includes('방어형'));
+    },true,false);
+    if(k==='gascloud')add('물리 피해 절반',{defender:id},{},r=>r.battle.startHP[1]-r.battle.strikes[0].hp[1],20,40);
+    if(k==='cornfolk')add('격파 후 마력 유산',{defender:id},{},r=>r.game.players[1].cash,9200,9000);
+    const forbidden=text.match(/Forbidden Art: (\d+) damage/);
+    if(forbidden)add('금술 피해',{attacker:id},{},r=>r.battle.strikes.find(t=>t.side===0)?.innateScroll?r.battle.attackST:0,Number(forbidden[1]),0);
     if(k==='prismaticwand'&&/different/i.test(text))add('속성 차이 HP',{attacker:find('phoenix'),right:id},{right:id},r=>r.battle.startHP[1],C.cards[fighter].hp+40,C.cards[fighter].hp);
     for(const stats of c.kind==='item'&&k!=='prismaticwand'?text.matchAll(/(?:^|[;/])\s*(ST|AT|HP)\s*\+\s*(\d+)(?=\s*(?:[;/]|\.?$))/gi):[]){
       const st=stats[1].toUpperCase()!=='HP',v=C.cards[fighter][st?'st':'hp'];

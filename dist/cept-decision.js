@@ -472,6 +472,7 @@ function seatSummary(seat){
   const missing=(map.checkpoints||map.forts).filter(id=>!p.flags.includes(id)).map(id=>map.gateNames?.[id]||map.types[id]);
   const land=s.tiles.filter(t=>t.owner===seat);
   const rows=[
+    ...(seat===0&&s.editionStory?.title?[['스토리 칭호',s.editionStory.title]]:[]),
     ['보유 마력',p.cash+'G'],
     ['보유 영지',land.length+'곳 · '+land.reduce((sum,t)=>sum+C.value(s,t),0)+'G'],
     [s.teams?'동맹 총마력':'총마력',total+' / '+s.target+'G'],

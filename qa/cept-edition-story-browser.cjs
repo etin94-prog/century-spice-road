@@ -23,6 +23,17 @@ const path=require('node:path');
     });
     for(const [edition,first,second] of [['saga','산타나 마을','콜로세움'],['3ds','듀난','돔우드'],['ps1',null,null],['begins',null,null]]){
       await page.goto(base+'?edition='+edition);
+      if(edition==='3ds'){
+        assert.equal(await page.locator('#mapChoice option').count(),6);
+        assert.equal(await page.locator('[aria-label="2012 지도 자료"] option').count(),41);
+        assert.match(await page.locator('#handheldMapScope').textContent(),/창작 지도 6개.*원작 지도 41개/);
+      }
+      if(edition==='saga'){
+        await page.selectOption('#roundLimit','40');
+        assert.match(await page.locator('.pace-hint').first().textContent(),/60라운드/);
+        await page.selectOption('#roundLimit','60');
+        assert.match(await page.locator('.pace-hint').first().textContent(),/성으로/);
+      }
       const profile=await page.evaluate(()=>editionProfile);
       assert.ok(profile.starterSaved,edition+' starter dealt');
       const owned=Object.values(profile.cards).reduce((a,b)=>a+b,0);
@@ -61,13 +72,25 @@ const path=require('node:path');
     await pack.tap();
     await page.waitForFunction(n=>Object.values(editionProfile.cards).reduce((a,b)=>a+b,0)>n,before);
     assert.ok(await page.evaluate(()=>editionProfile.gp<100000),'coins spent');
-    console.log('begins  pack bought with coins');
+    const receipt=await page.evaluate(()=>editionProfile.recent);
+    assert.deepEqual(await page.evaluate(()=>rewardNames({reward:['fighter','fighter'],fresh:['fighter']}).map(n=>n.includes('신규'))),[true,false]);
+    await panel.locator('details summary').filter({hasText:/스토리 칭호/}).first().tap();
+    await page.selectOption('#beginsTitle','chapter16');
+    await page.reload();
+    assert.equal(await page.locator('#beginsTitle').inputValue(),'chapter16');
+    assert.deepEqual(await page.evaluate(()=>editionProfile.recent),receipt);
+    console.log('begins  pack, new cards and story title survived reload');
     // Saturn is not a game of its own: an old Saturn link opens the PS1 Expansion, NEW Culdcept keeps its Saturn decks.
     await page.goto(base+'?edition=saturn');
     assert.equal(await page.evaluate(()=>C.edition),'ps1');
+    assert.match(await page.locator('#editionRedirect').innerText(),/PS1/);
+    const saved=await page.evaluate(()=>[storage,editionStoryKey,localStorage.getItem(editionStoryKey)]);
+    assert.equal(saved[0],'cept-local-v1-ps1');
+    assert.deepEqual(JSON.parse(saved[2]).cleared,[1]);
     assert.equal(await page.locator('#editionChoice option[value=saturn]').count(),0);
     await page.goto(base+'?mode=new&edition=saturn&stage=0&level=1&preload=0');
     assert.equal(await page.evaluate(()=>C.edition),'saturn');
+    assert.deepEqual(await page.evaluate(key=>[storage,editionStoryKey,localStorage.getItem(key)],saved[1]),['cept-new-match-saturn','cept-story-v1-saturn',saved[2]]);
     console.log('saturn  old links open PS1, NEW Culdcept keeps Saturn decks');
     assert.deepEqual(errors,[]);
     console.log('edition story browser: starters, chapter wins, Saga routes and Begins packs OK');

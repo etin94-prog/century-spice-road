@@ -20,6 +20,9 @@ else{
   const list=el('p');
   if(C.edition==='3ds'){
     const ref=CepterEditions.handheldRefs,maps=CepterEditions.handheldMaps;
+    const scope=el('small','대전용 창작 지도 '+stageSelect.options.length+'개 · 원작 지도 '+maps.length+'개는 판본 자료에서 수치만 열람할 수 있습니다.','pace-hint');
+    scope.id='handheldMapScope';
+    stageSelect.closest('label').append(scope);
     list.append(sourceLink(ref.cards,'2012 카드 도감'),' · ',sourceLink(ref.maps,'2012 지도 목록'),' · ',
       sourceLink(ref.rules,'공식 매뉴얼'),' · ',sourceLink(ref.decks,'공개 플레이어 북'));
     const archive=el('details');archive.append(el('summary','원작 지도 수치 · '+maps.length+'개'));
@@ -204,14 +207,17 @@ function editionComboArchive(label,edition,source){
   hint.setAttribute('aria-live','polite');
   const choose=btn('콤보 연습 북으로 선택',()=>{
     const select=$('bookChoice');
+    if(choose.disabled)return;
     select.value='combo-'+picker.value;
     refreshMatchup();lobby();$('config').scrollIntoView({block:'center'});
     select.focus({preventScroll:true});
   });
   const update=()=>{
     const {groups,hint:text}=recipes[Number(picker.value)];
-    hint.textContent=text;
-    choose.disabled=!C.validBook(C.practiceBook(Number(picker.value)));
+    const deck=C.practiceBook(Number(picker.value));
+    const ready=!!deck&&C.validBook(deck)&&Array.from($('bookChoice').options).some(o=>o.value==='combo-'+picker.value);
+    hint.textContent=(ready?'대전 가능 · ':'자료 열람 · ')+text;
+    choose.disabled=!ready;
     grid.replaceChildren(...groups.flatMap(group=>group.slice(0,4)).map(n=>archiveCard(pathByName.get(n))));
   };
   picker.onchange=update;
