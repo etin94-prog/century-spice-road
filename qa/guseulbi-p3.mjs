@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 // P3 diagnosis for 구슬비 공방. QA only: shipped rules and numbers stay as they are.
 // node qa/guseulbi-p3.mjs [count=100] [firstSeed=1] [--board=id] [--quota=scale] [--springs=n] [--check]
 // Policies read the offer, the board, springs, the target and what each device has paid so far.
@@ -82,6 +83,8 @@ export function summarize(rows){
   hitsPerDrop:mean(rows,r=>r.stat.hits/r.stat.drops),ballsPerDrop:mean(rows,r=>r.stat.balls/r.stat.drops),
   replaced:{devices:mean(rows,r=>r.stat.replacedCount),incomeShare:+(gone/Math.max(1,gone+kept)).toFixed(3)},skips:mean(rows,r=>r.stat.skips),rerolls:mean(rows,r=>r.stat.rerolls),springsLeft:mean(rows,r=>r.springs)}
 }
+export {policies}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1]
 const count=+(process.argv[2]||100),from=+(process.argv[3]||1),only=arg('board')
 // One-variable experiments, in this process only.
@@ -109,4 +112,5 @@ if(process.argv.includes('--check')){
  const saved=JSON.parse(JSON.stringify(two))
  assert.equal(G.runDrop(one,150).gain,G.runDrop(saved,150).gain)
  console.log('same-seed drops and restore OK')
+}
 }

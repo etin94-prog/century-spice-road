@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 // P3 strategy comparison for the Plasma Deck run. QA only: the game modules are imported, never edited.
 // node qa/balatro-p3.mjs [count=20] [firstSeed=1] [--prefix=P3A] [--policy=name] [--price=joker:n] [--check]
 // Policies use only what the player sees: hand, jokers, shop shelf, money. No draw-pile order, no future shop.
@@ -123,6 +124,7 @@ export function play(seed,name='joker'){
  }
  return{s,m}
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 if(args.includes('--check')){
  const wallet={money:25,v:[]}
  assert.deepEqual([-1,0,4,5,24,25,100].map(n=>E.baseInterest(wallet,n)),[0,0,0,1,4,5,5])
@@ -157,3 +159,4 @@ for(const name of Object.keys(policies).filter(n=>!only||n===only)){
   winJokers:Object.entries(out.top).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,n])=>k+':'+n).join(' '),winSeeds:out.seeds.join(' ')})
 }
 for(const r of rows)console.log(JSON.stringify(r))
+}

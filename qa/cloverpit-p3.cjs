@@ -20,11 +20,13 @@ const policies={
 }
 function play(seed,o){
  const s=E.start(E.fresh(),'plain',seed),deadlines=[]
- if(process.argv.includes('--assist'))doIt(s,'firstAid')
+ if(o.assist??process.argv.includes('--assist'))doIt(s,'firstAid')
  let bought=0,answers=[]
  doIt(s,'filter','기존')
  const record=end=>deadlines.push({day:s.day,end,left:s.left,cash:s.cash,bank:s.bank,debt:E.debt(s),cost:E.cost(s),charms:s.bag.length,tickets:s.tickets,short:E.debt(s)-s.bank-s.cash})
+ let guard=0
  while(!s.end&&s.day<=16){
+  assert(++guard<=3000,'cloverpit stuck '+seed)
   if(s.expires){record('fall');doIt(s,'fall');break}
   if(s.call){
    const k=s.call.kind==='red'?['money','day','bet3','crypt','shiny','mould','free','head','curse'].find(k=>s.call.choices.includes(k)):calls.find(k=>s.call.choices.includes(k))||'skip'
@@ -67,6 +69,8 @@ function summarize(rows){
   day1Fall:{wallet:mean(first,d=>d.cash),deposit:mean(first,d=>d.bank),short:mean(first,d=>d.short),charms:mean(first,d=>d.charms),ticketsLeft:mean(first,d=>d.tickets)},
   charmsBought:mean(rows,r=>r.bought)}
 }
+module.exports={play,policies}
+if(require.main===module){
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1]
 const count=+(process.argv[2]||200),from=+(process.argv[3]||1)
 const original={debts:[...D.debts],prices:[...D.prices]}
@@ -102,4 +106,5 @@ if(process.argv.includes('--check')){
   doIt(u,'key');doIt(u,'exit');assert.equal(u.end,white?'dawn':'loop')
  }
  console.log('free spin, last deposit, loop, dawn and restore OK')
+}
 }

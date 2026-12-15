@@ -42,6 +42,8 @@ article>small,.rack,.readout{background:#0b0906ef;padding:4px 8px;margin:0;text-
  main>.hot{top:10%}
 }
 /* Phones: narrow the cabinet so the lever sits beside it, clear of the reels, the red button and the screen edge. */
+/* Keep room for the rotating lever beyond the right edge of the cabinet. */
+@media(min-width:621px) and (max-width:1049px){.machine{max-width:73vw}}
 @media(max-width:620px){article{width:92vw}.machine{width:85%}.machine .handle{left:102.5%;width:15%;top:27%;height:40%}.machine .counter{right:27.5%}.machine .handle:after{outline:2px solid #efae40}.machine .tile em{font-size:9px}.rack{flex-wrap:wrap}}
 .sequence.ending{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:clamp(285px,53svh,480px);padding:0;font:16px/1.6 sans-serif;letter-spacing:normal;color:white;background:#080604 url(cloverpit-hall.webp) center/cover;animation:walkHall 4s ease-out both}
 .sequence .subtitle{background:linear-gradient(transparent,#080603ed 30%);padding:38px 16px 6px;width:100%;z-index:1}

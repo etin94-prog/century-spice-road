@@ -52,6 +52,29 @@ async function verify(browser,name){
   await slider.press('End')
   assert.notDeepEqual(await lesson.locator('article strong').allTextContents(),min)
   assert.equal(await page.evaluate(()=>window.lessonInputs),0,'practice input reached game')
+  if(process.env.ROGUE_SOAK==='1'){
+   // Same tab, repeated real inputs. No reload or storage reset during measurement.
+   const cdp=await page.context().newCDPSession(page)
+   const sample=async()=>{
+    await cdp.send('HeapProfiler.collectGarbage')
+    const {usedSize}=await cdp.send('Runtime.getHeapUsage')
+    const {nodes,jsEventListeners}=await cdp.send('Memory.getDOMCounters')
+    return {usedSize,nodes,jsEventListeners}
+   }
+   const initial=await sample()
+   for(let i=0;i<100;i++){
+    await slider.press('Home')
+    if(i%10===0)assert.deepEqual(await lesson.locator('article strong').allTextContents(),min)
+    await slider.press('End')
+   }
+   const final=await sample()
+   assert.notDeepEqual(await lesson.locator('article strong').allTextContents(),min)
+   assert.equal(await page.evaluate(()=>window.lessonInputs),0)
+   const delta=Object.fromEntries(Object.keys(final).map(k=>[k,final[k]-initial[k]]))
+   console.log('SOAK',name,JSON.stringify(delta))
+   assert(delta.usedSize<8*1024*1024&&delta.nodes<500&&delta.jsEventListeners<100,'inspect retained objects')
+   await cdp.detach()
+  }
   assert(await lesson.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
   await page.setViewportSize({width:844,height:390})
   await page.waitForTimeout(200)

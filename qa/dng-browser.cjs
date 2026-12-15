@@ -25,7 +25,10 @@ const url=process.argv[2]||'http://127.0.0.1:8217/'
   await click('pick');await click('foeDeck');await check();await click('close');await click('log');await click('close')
   await p.waitForSelector('[data-a=hit]:enabled');await check();await shot('battle')
   assert.match(await p.locator('.controls .hint').innerText(),/여유/)
-  await click('log');assert.match(await p.locator('[data-round-guide]').innerText(),/실드.*체력[\s\S]*손패행/);await click('close')
+  await click('log');assert.match(await p.locator('[data-round-guide]').innerText(),/실드.*체력[\s\S]*손패행/)
+  const gap=(await p.locator('[data-shield-gap]').innerText()).match(/기본 피해 (\d+)점 · 실드로 (\d+)점 흡수 · 체력 손실 (\d+)점/)
+  assert(gap&&+gap[1]===+gap[2]+ +gap[3])
+  await click('close')
   // On a landscape phone the felt, actions and hand must fit without vertical scrolling.
   if(width>height&&height<=560)assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'landscape battle overflows the screen height')
   await click('hit');await p.waitForSelector('[data-a=stand]:enabled')

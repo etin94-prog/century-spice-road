@@ -598,6 +598,10 @@ function sacrificeHint(b,c){
  const paid=sacs.reduce((n,i)=>n+B.blood(b.me[i]),0)
  const options=b.me.flatMap((x,i)=>x&&!sacs.includes(i)&&B.blood(x)?[(i+1)+'열 +'+B.blood(x)]:[])
  const prefix='피 '+paid+'/'+need+' · '
+ if(paid<need&&!options.length){
+  const next=b.hand.find(h=>B.blood(h)>0&&b.me.some((_,i)=>!B.reason(b,h,[],i)))
+  if(next)return prefix+'희생할 아군이 부족합니다. 손에서 '+esc(next.name)+' 카드를 골라 빈칸에 먼저 놓으세요.'
+ }
  if(paid<need)return prefix+(options.length?'희생 선택 '+options.join(', '):'희생할 아군이 부족합니다. 취소 후 다른 카드를 고르세요.')
  const open=b.me.some((_,i)=>!B.reason(b,c,sacs,i))
  return prefix+(open?'놓을 칸을 누르면 소환됩니다.':'빈칸이 필요합니다. 희생 대상을 바꾸세요.')

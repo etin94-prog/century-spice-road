@@ -240,10 +240,11 @@ export function run(seed,options={}){
   case 'pack':if(O.edit)editDeck(g);g.screen='world';break
   case 'module':g.deck.push(g.options[0]);g.screen='world';break
   case 'finale':G.goodbye(g);break
-  case 'end':assert.deepEqual([...seen],[1,2,3,4]);return {seed,battles,losses,runs:g.meta.runs,film:g.meta.film,end:g.meta.complete,zones,lives}
+  case 'end':assert.deepEqual([...seen],[1,2,3,4]);return {seed,steps:n+1,battles,losses,runs:g.meta.runs,film:g.meta.film,end:g.meta.complete,zones,lives}
   default:throw Error(g.screen)
   }
  }
+ if(O.recordLimit)return {seed,battles,losses,runs:g.meta.runs,steps:O.cap,end:false,act:g.act,screen:g.screen}
  throw Error(JSON.stringify({seed,act:g.act,screen:g.screen,runs:g.meta.runs,progress:g.progress,zone:g.zone,battles,losses}))
 }
 if(import.meta.url===pathToFileURL(process.argv[1]).href){

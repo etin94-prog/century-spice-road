@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 // P3 strategy comparison for Passant. QA only: the game modules are imported, never edited.
 // node qa/passant-p3.mjs [count=20] [firstSeed=1] [--policy=name] [--level=n] [--badgeprice=id:n] [--check]
 // Policies read the board, the score goal and the shop shelf through public actions only.
@@ -65,9 +66,27 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
     if(hold>0&&g.b.hold===0&&!g.result)m.holdFail++
     hold=g.b.hold
    }else{
-    const mv=choose(g.b,pol,tie,avoid,m)
+    let mv=choose(g.b,pol,tie,avoid,m)
     if(!mv&&g.history.length&&g.b.undos){R.undo(g);m.undos++;continue}
-    if(!mv)break
+    // With no undo left, previously tried legal moves are still playable.
+    if(!mv)mv=choose(g.b,pol,tie,new Set(),m)
+    if(!mv){
+     // No normal move: try only coins that the public rules allow as a rescue.
+     const b=g.b
+     for(const [coin,k] of b.coins.entries()){
+      if(!C.rescueCoin(b,coin))continue
+      for(const i of C.targets(b,k)){
+       for(const j of ['jump','swap'].includes(k)?C.targets(b,k,i):[undefined]){
+        const n=C.useCoin(b,coin,i,j)
+        if(n&&(k!=='time'||C.legal(n,1).length)){mv={coin,i,j};break}
+       }
+       if(mv)break
+      }
+      if(mv)break
+     }
+    }
+    assert(mv,'no ordinary move or rescue coin at seed '+seed)
+    if(mv.coin!=null){assert(R.act(g,mv));continue}
     avoid.add(key(g.b,mv));assert.ok(R.act(g,mv))
    }
    if(R.lost(g)&&g.history.length&&g.b.undos){R.undo(g);m.undos++}
@@ -84,10 +103,14 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
  }
  return{seed,phase:g.phase==='win'?'win':'open',wins:g.wins,round:g.round,finishes,rounds,m,g}
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 if(args.includes('--check')){
  // The recorded 15-win path for both baseline policies.
  const a=play(1,'check');assert.equal(a.phase,'win');assert.equal(a.wins,15);assert.deepEqual(a.finishes,{'체크메이트':12,'점수 승리':3})
  const b=play(1,'material');assert.equal(b.phase,'win');assert.deepEqual(b.finishes,{'체크메이트':10,'점수 승리':5})
+ const exhausted=play(31,'check')
+ assert.notEqual(exhausted.result,'미완료')
+ assert.notEqual(exhausted.phase,'open')
  // Undo returns the exact previous board.
  const g=R.create({seed:1,setup:4,level:0});R.start(g,'standard')
  const before=JSON.stringify(g.b),undos=g.b.undos,mv=C.legal(g.b,1)[0]
@@ -116,4 +139,5 @@ for(const name of Object.keys(policies).filter(n=>!only||n===only)){
  console.log(JSON.stringify({policy:name,runs:count,win:t.win,avgWins:+(t.wins/count).toFixed(1),lostAtRound:Object.entries(t.lostRound).map(([a,n])=>a+':'+n).join(' '),finishes:t.fin,
   legalPerTurn:+(sum.legal/Math.max(1,sum.turns)).toFixed(1),ownLost:per('ownLost'),foesTaken:per('foesTaken'),holdFail:per('holdFail'),undos:per('undos'),
   spent:per('spent'),badgeSpent:per('badgeSpent'),pieceSpent:per('pieceSpent'),rerolls:per('rerolls'),badgesBought:top(t.badge),winBadges:top(t.winBadge),winSeeds:t.seeds.join(' ')}))
+}
 }

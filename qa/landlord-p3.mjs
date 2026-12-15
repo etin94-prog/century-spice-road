@@ -1,3 +1,4 @@
+import {pathToFileURL} from 'node:url'
 // P3 diagnosis for 집주인이 너무해. QA only: shipped rules and numbers stay as they are.
 // node qa/landlord-p3.mjs [count=200] [firstSeed=1] [--floor=n] [--tokens=n] [--check]
 // Policies read the bag, the three offers, cash, rent due and tokens. The next spin layout is never read.
@@ -80,6 +81,7 @@ export function summarize(rows){
   incomePerSpin:mean(rows,r=>r.stats.income/r.stats.spins),emptySlotsPerSpin:mean(rows,r=>r.stats.empty/r.stats.spins),destroyed:mean(rows,r=>r.destroyed),
   removed:mean(rows,r=>r.stats.removed),tokensLeft:mean(rows,r=>r.tokensLeft),skipped:mean(rows,r=>r.stats.skipped),bagAtEnd:mean(rows,r=>r.bag)}
 }
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
 const arg=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.split('=')[1]
 const count=+(process.argv[2]||200),from=+(process.argv[3]||1),floor=+(arg('floor')||1),tokens=+(arg('tokens')||0)
 console.log(JSON.stringify({seeds:from+'..'+(from+count-1),floor,extraRemovalTokens:tokens}))
@@ -94,4 +96,5 @@ if(process.argv.includes('--check')){
   assert(r.won,'floor '+f);assert.equal(r.turn,turn);endless(r.g);assert(r.g.endless&&r.g.phase!=='won')
  }
  console.log('floors 1 10 20 clear, rent restore and endless switch OK')
+}
 }

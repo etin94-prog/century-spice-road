@@ -3,3 +3,5 @@
 *-debug.log*
 /dist/audio/private-themes/
 /dist/art/private-themes/
+
+/.rogue-qa/
