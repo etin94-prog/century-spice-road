@@ -10,6 +10,28 @@ const server=http.createServer((req,res)=>{
  res.setHeader('Cache-Control','public,max-age=600');
  const stream=fs.createReadStream(f);res.on('close',()=>stream.destroy());stream.on('error',()=>res.end()).pipe(res)
 });
+function testLens(){
+ const opener=document.getElementById('tableAngle'),mode=document.getElementById('confirmSmall');
+ if(!opener||!mode)return {error:'no menu'};
+ const panel=document.getElementById('finePick');
+ opener.click();mode.click();
+ const target=document.querySelector('.fine-target');
+ const keys=[...panel.querySelectorAll('button:enabled')],boxes=keys.map(el=>el.getBoundingClientRect());
+ const sizes=boxes.map(b=>Math.min(b.width,b.height));
+ const reachable=keys.every((el,i)=>{const b=boxes[i];return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))});
+ const result={open:!!target&&!panel.hidden,keys:keys.length,min:Math.min(...sizes),reachable,
+  nearby:panel.querySelectorAll('.fine-neighbors button').length};
+ if(target){
+   const first=target;
+   panel.querySelector('.fine-actions button:nth-child(2)').click();
+   result.step=!!document.querySelector('.fine-target');
+   panel.querySelector('.fine-actions button:nth-child(3)').click();
+   result.clear=panel.hidden&&!document.querySelector('.fine-target')
+ }
+ opener.click();mode.click();
+ opener.click();document.querySelector('#cameraMenu .direct-touch').click();
+ return result
+}
 const wait=n=>new Promise(r=>setTimeout(r,n));
 function snapshot(){
  const candidates=[...document.querySelectorAll('main :is(.piece,.cell,.playing,.hand-card,.move,.heap-choice,.vegas-held,.night-emblem,.casino,.animal-tile,.keys button,.sim-vertex,.arena,.glass-hit,.sculpt,.model,.pawnModel,.garden-token,.garden-bag,.boat-art,.rider,.bulb,.vegas-bill,.cut-gem,.die,.domino,.heap-token,.component-wall)')];
@@ -24,7 +46,77 @@ function snapshot(){
    if(getComputedStyle(e).getPropertyValue('--studio-surface').trim()||e.dataset.crafted)decorated++;
    if(bg.includes('url('))assets++;
  }
- return {id:window.tableRelief?.id,seen,decorated,assets,bed:board&&(/table-mill\/board-|blob:/.test(getComputedStyle(board).backgroundImage)),canvas:!!document.querySelector('canvas.arena'),mark:document.documentElement.dataset.studio}
+ const drawn={};
+ if(window.meshImages){
+   for(const e of document.querySelectorAll('main :is(#surface,#table,#board,.keys,#dice,#actions) *')){
+     const b=e.getBoundingClientRect();
+     if(!b.width||!b.height||b.bottom<=0||b.top>=innerHeight||b.right<=0||b.left>=innerWidth||e.closest('[hidden],dialog'))continue;
+     if(e.dataset.playMesh)drawn['canvas '+e.dataset.playMesh]=1;
+     for(const pseudo of [null,'::before','::after']){
+       const css=getComputedStyle(e,pseudo);
+       if(css.visibility==='hidden'||css.opacity==='0'||pseudo&&css.content==='none')continue;
+       for(const m of css.backgroundImage.matchAll(/url\("([^"]+)"\)/g)){
+         const type=window.meshImages.get(m[1]);if(!type)continue;
+         const key=type+' '+e.localName+'.'+[...e.classList].slice(0,2).join('.');
+         drawn[key]=(drawn[key]||0)+1
+       }
+     }
+   }
+ }
+ return {drawn,mesh:window.tableMesh?.stats(),meshBoard:document.documentElement.dataset.meshBoard,id:window.tableRelief?.id,seen,decorated,assets,bed:board&&(/table-mill\/board-|blob:/.test(getComputedStyle(board).backgroundImage)),canvas:!!document.querySelector('canvas.arena'),mark:document.documentElement.dataset.studio}
+}
+async function checkTouch(page,x,t){
+ const sizes=[[568,320,'small'],[390,844,'phone'],[844,390,'wide']];
+ if(t.key==='ww-20'){
+   sizes.unshift([390,844,'opening']);
+   sizes.push([320,568,'compact'],[360,740,'phone2'],[640,360,'landscape2'])
+ }
+ for(const [width,height,k] of sizes){
+   if(k!=='opening'){await page.setViewportSize({width,height});await wait(t.key==='ww-30'?1600:400)}
+   const spot=await page.evaluate(()=>{
+     const all=[...document.querySelectorAll('main :is(#surface,#board,#moves,#actions,#controls) button:enabled')];
+     const hits=all.filter(e=>!e.closest('[hidden],dialog,[inert],.opt-key,[aria-disabled=true]')).map(el=>{
+       const b=el.getBoundingClientRect();
+       return {el,x:b.left+b.width/2,y:b.top+b.height/2,min:Math.min(b.width,b.height)}
+     }).filter(o=>o.min>0&&o.min<43.9&&o.el.contains(document.elementFromPoint(o.x,o.y)));
+     const best=hits.sort((a,b)=>a.min-b.min)[0];
+     if(!best)return null;
+     const {el,x,y,min}=best;
+     window.testTarget=el;window.clickTally=0;
+     el.addEventListener('click',()=>window.clickTally++,true);
+     return {x,y,min,name:el.className}
+   });
+   if(!spot){
+     if(t.key==='ww-20')x[k]=await page.evaluate(()=>[...document.querySelectorAll('main button:enabled,main select,main a[href],main [role="button"]')].filter(e=>{
+       const b=e.getBoundingClientRect();return b.width&&b.height&&Math.min(b.width,b.height)<43.9&&b.y+b.height/2<innerHeight&&b.x+b.width/2<innerWidth&&!e.closest('dialog,[hidden]')
+     }).map(e=>[e.id,e.className,e.parentElement.className,e.getBoundingClientRect().width]));
+     continue
+   }
+   if(t.key==='ww-47'){
+     await page.evaluate(()=>{document.getElementById('tableAngle').click();document.getElementById('confirmSmall').click();document.querySelector('#finePick .fine-actions button:nth-child(3)').click()});
+     x.optIn=true
+   }
+   x.where=k;x.spot=spot;
+   const tap=()=>page.touchscreen.tap(spot.x,spot.y);
+   await tap();await wait(170);
+   x.open=await page.locator('#finePick').isVisible();
+   if(!x.open)return;
+   x.panel=await page.evaluate(()=>{
+     const panel=document.querySelector('#finePick'),rect=panel.getBoundingClientRect();
+     const keys=[...panel.querySelectorAll('button')].map(k=>k.getBoundingClientRect());
+     return {inside:keys.every(b=>b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&b.left>=rect.left&&b.right<=rect.right&&b.top>=rect.top&&b.bottom<=rect.bottom),min:Math.min(...keys.map(b=>Math.min(b.width,b.height))),gap:keys.every((a,i)=>keys.slice(i+1).every(b=>a.right<=b.left||a.left>=b.right||a.top>=b.bottom||a.bottom<=b.top))}
+   });
+   await page.screenshot({path:out+'/'+t.key+'.jpg',quality:82});
+   const keys=page.locator('#finePick .fine-actions button');
+   await keys.nth(2).tap({timeout:2200});await wait(70);
+   x.cancel=await page.evaluate(()=>document.querySelector('#finePick').hidden&&testTarget.isConnected&&clickTally===0);
+   if(!x.cancel)return;
+   await tap();await wait(125);
+   if(!await page.locator('#finePick').isVisible())return;
+   await keys.nth(3).tap({timeout:2200});await wait(80);
+   x.confirm=await page.evaluate(()=>document.querySelector('#finePick').hidden&&clickTally===1);
+   return
+ }
 }
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -43,13 +135,32 @@ async function main(){
    page.on('pageerror',e=>x.errors.push(e.message.slice(0,135)));
    try{
      await page.addInitScript(()=>{try{localStorage.clear();sessionStorage.clear()}catch{}});
+     if(tag==='flat-preview')await page.addInitScript(()=>{
+       const original=HTMLCanvasElement.prototype.getContext;
+       HTMLCanvasElement.prototype.getContext=function(type,...args){
+         return type==='webgl2'?null:original.call(this,type,...args)
+       }
+     });
+     if(/^p[23]/.test(tag))await page.addInitScript(()=>{
+       const save=HTMLCanvasElement.prototype.toDataURL;
+       window.meshImages=new Map();
+       HTMLCanvasElement.prototype.toDataURL=function(...args){
+         const value=save.apply(this,args);
+         if(this.dataset.meshKind)window.meshImages.set(value,this.dataset.meshKind);
+         return value
+       }
+     });
      await page.goto(url+t.url,{waitUntil:'domcontentloaded',timeout:45000});
      await page.waitForFunction(()=>window.tableRelief&&document.documentElement.dataset.sculpt);
      await startGame(page,t);
      if(await page.locator('.tour-close').isVisible())await page.locator('.tour-close').click();
+     if(tag==='touch3'){
+       await checkTouch(page,x,t)
+     }else{
      x.phone=await page.evaluate(probe);
+     if(tag.startsWith('p3')&&x.phone.all.small)x.phone.lens=await page.evaluate(testLens);
      for(const [width,height,k] of [[568,320,'small'],[844,390,'wide']]){
-       await page.setViewportSize({width,height});await wait(240);x[k]=await page.evaluate(probe);if(tag==='debug'||x[k].all.blocked){console.log(x[k].all.obscured);await page.screenshot({path:out+'/'+t.key+'-'+k+'.png'})}
+       await page.setViewportSize({width,height});await wait(240);x[k]=await page.evaluate(probe);if(tag.startsWith('p3')&&x[k].all.small)x[k].lens=await page.evaluate(testLens);if(tag==='debug'||x[k].all.blocked){console.log(x[k].all.obscured);await page.screenshot({path:out+'/'+t.key+'-'+k+'.png'})}
      }
      if(t.key==='ww-30')await wait(1950);
      x.live=await page.evaluate(snapshot);
@@ -59,7 +170,7 @@ async function main(){
        ring:[...document.querySelectorAll('.ring-cards>.card-back')].filter(el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))}).length
      }));
      if(tag!=='base'||[1,16,50,66,106,107,110].includes(x.live.id))await page.screenshot({path:out+'/'+t.key+'.jpg',quality:76,timeout:16000});
-     if(tag!=='base'){
+     if(tag!=='base'&&tag!=='model-preview'&&tag!=='p2-preview'&&tag!=='flat-preview'){
 const full=page.locator('#cardFull');
  if(await full.isVisible()){
    try{
@@ -74,9 +185,12 @@ const full=page.locator('#cardFull');
  x.wave=await page.evaluate(async()=>{
    if(typeof cardAudio==='undefined'||!cardAudio.voices['contact-'+window.tableRelief?.id]||!window.tableRelief)return null;
    const wave=await cardAudio.render('contact-'+tableRelief.id,{dry:true});
-   return {peak:wave.reduce((a,b)=>Math.max(a,Math.abs(b)),0),samples:wave.length}
+   const rms=Math.sqrt(wave.reduce((a,b)=>a+b*b,0)/wave.length);
+   const model=window.tableResonance?.synth(window.tableRelief,44100,0);
+   return {peak:wave.reduce((a,b)=>Math.max(a,Math.abs(b)),0),samples:wave.length,rms,
+     model:model?.reduce((a,b)=>(Math.imul(a,31)+Math.round(b*32767))|0,7)}
  });
- if(t.key==='ww-47'||t.key==='ww-33'){
+ if(t.key==='ww-47'||t.key==='ww-33'||t.key==='ww-26'){
    // Start a fresh round after checking rotation so that a timed auto-drop cannot replace a held control.
    await page.reload({waitUntil:'load',timeout:90000});
    await page.waitForTimeout(360);
@@ -85,12 +199,27 @@ const full=page.locator('#cardFull');
 
        try{x.training=await practice(page,t)}catch(err){x.studyError=err.message.slice(0,170)}
        await exercise(page,x,t,wait);
+       if(/^p[23]/.test(tag)&&!Object.keys(x.live.drawn||{}).length){
+         const continuation={'ww-34':'button','second-21':'#surface .cell.legal','second-22':'#surface .cell.legal','second-26':'.pick-pop button','second-29':'.pick-pop button'}[t.key];
+         if(continuation){
+           const step=t.key==='ww-34'?page.getByRole('button',{name:'던지기',exact:true}):page.locator(continuation);
+           if(await step.first().isVisible()){await step.first().click({timeout:3000});x.followup=continuation}
+         }
+         await wait(t.key==='ww-34'?1350:630);
+         x.after=await page.evaluate(snapshot);
+         await page.screenshot({path:out+'/'+t.key+'-post.jpg',quality:82});
+         if(!Object.keys(x.after.drawn).length){
+           x.renderProbe=await page.evaluate(()=>[...document.querySelectorAll('main :is(#surface,#board,#actions,#moves) :is(.card-back,.playing,.cell,.piece,.model,.sculpt,.move,.movegroup button)')].filter(e=>e.getBoundingClientRect().width).filter((e,i,a)=>a.findIndex(k=>k.className===e.className)===i).slice(0,15).map(e=>[e.className,...[null,'::before'].map(p=>getComputedStyle(e,p).backgroundImage.slice(0,95))]));
+
+         }
+       }
        if(t.key.startsWith('salon-')||['vegas','piano'].includes(t.key)){
          try{
            await page.reload({waitUntil:'domcontentloaded',timeout:45000});await startGame(page,t);
            x.review=await repeatSession(page,t)
          }catch(err){x.reviewError=err.message.slice(0,170)}
        }
+     }
      }
    }catch(e){x.error=e.message.slice(0,200)}
    finally{await page.close()}

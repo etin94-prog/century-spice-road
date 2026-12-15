@@ -1,0 +1,202 @@
+{
+ "key": "second-34",
+ "errors": [],
+ "free": 3216,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 34,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 34,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 5,
+   "min": 48,
+   "reachable": true,
+   "nearby": 1,
+   "step": true,
+   "clear": true
+  }
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 34,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "pieces i.sculpt.atelier-relief": 12
+  },
+  "mesh": {
+   "pieces": 3,
+   "prints": 0,
+   "boards": 1,
+   "triangles": 5514,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 85,
+  "seen": {
+   "button.cell": [
+    4,
+    "linear-gradient(145deg, rgba(236, 20",
+    57,
+    54
+   ],
+   "button.cell.peg-hole.component-painted": [
+    9,
+    "url(\"http://127.0.0.1:50209/art/comp",
+    57,
+    54
+   ],
+   "button.cell.sculpt-cell": [
+    7,
+    "linear-gradient(145deg, rgba(236, 20",
+    58,
+    54
+   ],
+   "i.sculpt.atelier-relief": [
+    12,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    58,
+    59
+   ],
+   "button.cell.legal.sculpt-cell": [
+    5,
+    "linear-gradient(145deg, rgba(236, 20",
+    57,
+    54
+   ]
+  },
+  "decorated": 37,
+  "assets": 37,
+  "bed": true,
+  "canvas": false,
+  "mark": "peg"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.23748226463794708,
+  "samples": 26203,
+  "rms": 0.01916675184850791,
+  "model": 945517958
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 236.94556427001953,
+  "y": 163.77582550048828,
+  "tag": "cell legal sculpt-cell",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 18,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

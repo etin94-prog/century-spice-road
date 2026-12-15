@@ -1,0 +1,20 @@
+{
+ "key": "salon-glacier-link",
+ "errors": [],
+ "free": 3314,
+ "where": "small",
+ "spot": {
+  "x": 221.5859375,
+  "y": 155.86387634277344,
+  "min": 17.673431396484375,
+  "name": "piece t0"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

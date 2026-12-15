@@ -1,0 +1,20 @@
+{
+ "key": "ww-2",
+ "errors": [],
+ "free": 3988,
+ "where": "small",
+ "spot": {
+  "x": 209.3828125,
+  "y": 127.35411071777344,
+  "min": 14.413421630859375,
+  "name": "piece guide h"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

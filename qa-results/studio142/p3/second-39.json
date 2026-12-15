@@ -1,0 +1,175 @@
+{
+ "key": "second-39",
+ "errors": [],
+ "free": 3082,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "pieces i.boat-art.departure": 1
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 1,
+   "boards": 1,
+   "triangles": 6300,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 90,
+  "seen": {
+   "i.boat-art.departure.component-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    128,
+    62
+   ],
+   "button.rider.legal": [
+    4,
+    "none",
+    53,
+    51
+   ]
+  },
+  "decorated": 5,
+  "assets": 1,
+  "bed": true,
+  "canvas": false,
+  "mark": "boat"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.26603958010673523,
+  "samples": 21190,
+  "rms": 0.018445780914823608,
+  "model": -331968678
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 75.6015625,
+  "y": 200.3701400756836,
+  "tag": "rider legal",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

@@ -82,10 +82,10 @@ function figure(g, x, y, scale, side, swing = 0, tool = '', view = 'front') {
   const bat=tool === 'bat' && window.WWComponentArt?.image('40-baseball/bat');
   // The new cuts fill their canvas with the grip at the bottom centre: the hand holds that end.
   if (racket) {
-    g.translate(11.3, 5);g.rotate(.9 - drop);g.drawImage(racket,-5.5,-19.5,11,22);
+    g.translate(11.3, 5);g.rotate(.9 - drop);if(!globalThis.tableMiniature?.(g,'court-racket',racket,0,-8.5,11,22))g.drawImage(racket,-5.5,-19.5,11,22);
     if (figureArt) oval(g, 0, 0, 1.6, 1.5, '#cf9a6a');
   } else if (bat) {
-    g.translate(11.3, 5);g.rotate(1.03);g.drawImage(bat,-3,-21.5,6,24);
+    g.translate(11.3, 5);g.rotate(1.03);if(!globalThis.tableMiniature?.(g,'batter-bat',bat,0,-9.5,6,24))g.drawImage(bat,-3,-21.5,6,24);
     if (figureArt) oval(g, 0, 0, 1.6, 1.5, '#cf9a6a');
   } else if (tool === 'racket') {
     line(g, 9, 4, 18, -1, '#ede2cc', 3);

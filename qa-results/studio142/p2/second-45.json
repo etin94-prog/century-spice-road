@@ -1,0 +1,185 @@
+{
+ "key": "second-45",
+ "errors": [],
+ "free": 2324,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints button.cell.fixed": 6
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 3926,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 96,
+  "seen": {
+   "button.cell.box0.legal": [
+    5,
+    "url(\"http://127.0.0.1:49677/art/edit",
+    74,
+    69
+   ],
+   "button.cell.box1.legal": [
+    5,
+    "url(\"http://127.0.0.1:49677/art/edit",
+    73,
+    69
+   ],
+   "button.cell.fixed.box1": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    74,
+    69
+   ],
+   "button.cell.fixed.box0": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    75,
+    70
+   ]
+  },
+  "decorated": 16,
+  "assets": 16,
+  "bed": true,
+  "canvas": false,
+  "mark": "sudoku"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1605851948261261,
+  "samples": 11422
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 124.98507690429688,
+  "y": 112.88422012329102,
+  "tag": "cell box0 legal ivory-piece component-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 8,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

@@ -1,0 +1,167 @@
+{
+ "key": "second-51",
+ "errors": [],
+ "free": 2988,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 4,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints button.cell.legal": 4
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 1,
+   "boards": 1,
+   "triangles": 2108,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 102,
+  "seen": {
+   "button.cell.legal.ivory-piece": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    75,
+    71
+   ]
+  },
+  "decorated": 4,
+  "assets": 4,
+  "bed": true,
+  "canvas": false,
+  "mark": "formula"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.1823485642671585,
+  "samples": 13292
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 123.02188110351562,
+  "y": 219.92459869384766,
+  "tag": "cell legal ivory-piece component-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 9,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

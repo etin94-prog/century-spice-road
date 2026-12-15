@@ -1,0 +1,20 @@
+{
+ "key": "ww-30",
+ "errors": [],
+ "free": 3326,
+ "where": "small",
+ "spot": {
+  "x": 413.4921875,
+  "y": 201.9924545288086,
+  "min": 20.661758422851562,
+  "name": "piece ring-draw"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

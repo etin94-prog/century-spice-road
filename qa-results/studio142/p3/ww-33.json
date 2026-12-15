@@ -1,0 +1,168 @@
+{
+ "key": "ww-33",
+ "errors": [],
+ "free": 2988,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "canvas glass": 1
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 1,
+   "boards": 1,
+   "triangles": 10624,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 31,
+  "seen": {
+   "canvas.arena": [
+    1,
+    "none",
+    443,
+    257
+   ]
+  },
+  "decorated": 1,
+  "assets": 0,
+  "bed": true,
+  "canvas": true,
+  "mark": "lane"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.23871415853500366,
+  "samples": 25589,
+  "rms": 0.012126797214094234,
+  "model": 3910014
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 316.2421875,
+  "y": 236.9921875,
+  "tag": "arena",
+  "rank": 1
+ },
+ "grip": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 0,
+  "travel": 0,
+  "notes": 37,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

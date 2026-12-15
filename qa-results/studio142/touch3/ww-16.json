@@ -1,0 +1,20 @@
+{
+ "key": "ww-16",
+ "errors": [],
+ "free": 3371,
+ "where": "small",
+ "spot": {
+  "x": 185.5929412841797,
+  "y": 225.40997314453125,
+  "min": 28.919342041015625,
+  "name": "piece cell light ivory man-p movable"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

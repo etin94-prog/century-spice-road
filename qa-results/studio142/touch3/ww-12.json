@@ -1,0 +1,20 @@
+{
+ "key": "ww-12",
+ "errors": [],
+ "free": 3362,
+ "where": "small",
+ "spot": {
+  "x": 263.14061737060547,
+  "y": 258.0901641845703,
+  "min": 14.132781982421875,
+  "name": "piece cell black-stone movable"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

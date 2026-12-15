@@ -1,0 +1,185 @@
+{
+ "key": "ww-17",
+ "errors": [],
+ "free": 3892,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 29,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 18,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 29,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 18,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 29,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 18,
+   "blocked": 0,
+   "small": 17,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "pieces span.piece.cell": 23,
+   "pieces button.piece.cell": 17
+  },
+  "mesh": {
+   "pieces": 7,
+   "prints": 0,
+   "boards": 1,
+   "triangles": 2950,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 17,
+  "seen": {
+   "span.piece.cell.engraved": [
+    23,
+    "linear-gradient(rgba(255, 242, 202, ",
+    38,
+    35
+   ],
+   "span.piece.cell.empty": [
+    41,
+    "linear-gradient(rgba(255, 242, 202, ",
+    39,
+    36
+   ],
+   "button.piece.cell.engraved": [
+    17,
+    "linear-gradient(rgba(255, 242, 202, ",
+    40,
+    38
+   ]
+  },
+  "decorated": 81,
+  "assets": 81,
+  "bed": true,
+  "canvas": false,
+  "mark": "wedge"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell engraved koma-P movable",
+   "piece cell engraved koma-P movable",
+   "piece cell engraved koma-P movable",
+   "piece cell engraved koma-P movable"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.16490915417671204,
+  "samples": 13292
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 266.87955474853516,
+  "y": 268.9539489746094,
+  "tag": "piece cell engraved koma-P movable",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 10,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

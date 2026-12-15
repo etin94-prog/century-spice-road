@@ -1,0 +1,205 @@
+{
+ "key": "ww-11",
+ "errors": [],
+ "free": 3393,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints button.piece.domino": 5
+  },
+  "mesh": {
+   "pieces": 6,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 13958,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 11,
+  "seen": {
+   "span.piece.domino-end.left": [
+    1,
+    "none",
+    102,
+    44
+   ],
+   "span.piece.domino-end.right": [
+    1,
+    "none",
+    116,
+    44
+   ],
+   "button.piece.domino.face-5": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    62
+   ],
+   "button.piece.domino.face-6": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    62
+   ],
+   "button.piece.domino.face-3": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    62
+   ],
+   "button.piece.domino.face-2": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    62
+   ],
+   "span.piece.primary.idle": [
+    1,
+    "none",
+    105,
+    46
+   ]
+  },
+  "decorated": 5,
+  "assets": 5,
+  "bed": true,
+  "canvas": false,
+  "mark": "bone"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.22804635763168335,
+  "samples": 21804,
+  "rms": 0.01714667190617954,
+  "model": -960583662
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 311,
+  "y": 261.1703796386719,
+  "tag": "piece domino face-5 end-0 movable",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

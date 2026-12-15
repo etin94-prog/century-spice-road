@@ -1,0 +1,20 @@
+{
+ "key": "second-34",
+ "errors": [],
+ "free": 3521,
+ "where": "small",
+ "spot": {
+  "x": 113.99029541015625,
+  "y": 97.33141326904297,
+  "min": 41.59529113769531,
+  "name": "cell legal sculpt-cell"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

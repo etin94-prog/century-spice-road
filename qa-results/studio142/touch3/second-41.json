@@ -1,0 +1,20 @@
+{
+ "key": "second-41",
+ "errors": [],
+ "free": 3528,
+ "where": "small",
+ "spot": {
+  "x": 63.06357955932617,
+  "y": 92.14250946044922,
+  "min": 34.90968322753906,
+  "name": "cell flooded"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

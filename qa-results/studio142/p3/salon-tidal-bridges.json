@@ -1,0 +1,231 @@
+{
+ "key": "salon-tidal-bridges",
+ "errors": [],
+ "free": 2649,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 32,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 26,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 60,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 32,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 26,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 24,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 9,
+   "min": 48,
+   "reachable": true,
+   "nearby": 5,
+   "step": true,
+   "clear": true
+  }
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 32,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 26,
+   "blocked": 0,
+   "small": 24,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 9,
+   "min": 48,
+   "reachable": true,
+   "nearby": 5,
+   "step": true,
+   "clear": true
+  }
+ },
+ "live": {
+  "drawn": {
+   "prints span.model.salon-painted": 16,
+   "prints span.salon-accessory.salon-painted": 28
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 5,
+   "boards": 1,
+   "triangles": 18316,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 131,
+  "seen": {
+   "span.piece.t4": [
+    16,
+    "none",
+    44,
+    28
+   ],
+   "span.model.salon-painted": [
+    40,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    34,
+    26
+   ],
+   "button.piece.t0": [
+    6,
+    "none",
+    44,
+    28
+   ],
+   "button.piece.t1": [
+    6,
+    "none",
+    44,
+    28
+   ],
+   "button.piece.t2": [
+    6,
+    "none",
+    44,
+    28
+   ],
+   "button.piece.t3": [
+    6,
+    "none",
+    44,
+    28
+   ],
+   "span.piece.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    41,
+    29
+   ],
+   "span.piece.t1": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    53,
+    29
+   ]
+  },
+  "decorated": 82,
+  "assets": 40,
+  "bed": true,
+  "canvas": false,
+  "mark": "bridge"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0",
+   "piece t1",
+   "piece t2",
+   "piece t3"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.21780963242053986,
+  "samples": 21190,
+  "rms": 0.016750951702808662,
+  "model": -445475384
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 251.296875,
+  "y": 171.0331802368164,
+  "tag": "piece t0",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 24,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

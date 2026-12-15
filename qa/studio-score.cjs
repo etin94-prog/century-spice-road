@@ -16,6 +16,10 @@ function score(prev,x){
  const areas=[.12*h+.13*Math.min(80,j),.12*b+.08*i,.15*Math.min(80,d),.12*e+.08*g,.06*c+.04*Math.min(80,f),.1*a];
  return {scores,total:round(scores.reduce((s,k,i)=>s+k*weights[i],0)/100),public:areas.reduce((s,v)=>s+v,0),areas,block,overflow,small:views.some(v=>v.all.small),tiny:views.some(v=>v.all.tiny)}
 }
+if(require.main!==module){
+ module.exports={score,header,round};
+ return
+}
 const rows=original.map(prev=>{
  const {id,name,key,group,note}=prev,base=get(dir+'base/'+key+'.json'),x=get(dir+'release/'+key+'.json');
  if(!x.live||!x.wide)throw Error(key+' '+x.error);

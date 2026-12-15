@@ -1,0 +1,20 @@
+{
+ "key": "salon-gobble",
+ "errors": [],
+ "free": 3477,
+ "where": "small",
+ "spot": {
+  "x": 197.78358459472656,
+  "y": 165.8547592163086,
+  "min": 42.41590881347656,
+  "name": "piece t0 salon-painted"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

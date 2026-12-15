@@ -1,0 +1,20 @@
+{
+ "key": "ww-27",
+ "errors": [],
+ "free": 3358,
+ "where": "small",
+ "spot": {
+  "x": 209.09375,
+  "y": 156.34414672851562,
+  "min": 40.28125,
+  "name": "piece card-back"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

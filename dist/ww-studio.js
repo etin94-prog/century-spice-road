@@ -374,6 +374,7 @@ export function stamp(g, key, x, y, w, h, paint, turn = 0) {
     g.restore();
     return false;
   }
+  if (!turn && key.startsWith('tg-') && globalThis.tableMiniature?.(g,key,c,x,y,w,h)) return true;
   if (turn) {
     g.save();
     g.translate(x, y);

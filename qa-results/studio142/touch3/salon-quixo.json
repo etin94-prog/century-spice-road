@@ -1,0 +1,20 @@
+{
+ "key": "salon-quixo",
+ "errors": [],
+ "free": 3446,
+ "where": "small",
+ "spot": {
+  "x": 290.9129180908203,
+  "y": 180.82049560546875,
+  "min": 19.140899658203125,
+  "name": "piece t0 salon-painted"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

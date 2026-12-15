@@ -1,0 +1,177 @@
+{
+ "key": "salon-thegame",
+ "errors": [],
+ "free": 3394,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 19,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 101,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 18,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints span.piece.t0": 10,
+   "prints span.piece.t2": 2,
+   "prints button.move.t0": 7
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 4,
+   "boards": 1,
+   "triangles": 6770,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 119,
+  "seen": {
+   "span.piece.t0.salon-painted": [
+    10,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    53,
+    48
+   ],
+   "span.piece.t2.salon-painted": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    57,
+    48
+   ],
+   "button.move.t0.salon-painted": [
+    7,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    44
+   ]
+  },
+  "decorated": 12,
+  "assets": 19,
+  "bed": true,
+  "canvas": false,
+  "mark": "sequence"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.15555407106876373,
+  "samples": 13275
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 595.34375,
+  "y": 234.875,
+  "tag": "move t0 salon-painted",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

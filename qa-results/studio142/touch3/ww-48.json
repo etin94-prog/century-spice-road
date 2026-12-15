@@ -1,0 +1,20 @@
+{
+ "key": "ww-48",
+ "errors": [],
+ "free": 3483,
+ "where": "small",
+ "spot": {
+  "x": 216.765625,
+  "y": 219.82691192626953,
+  "min": 41.36878967285156,
+  "name": "animal-tile"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

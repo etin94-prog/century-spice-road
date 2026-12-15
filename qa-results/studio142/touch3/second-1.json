@@ -1,0 +1,20 @@
+{
+ "key": "second-1",
+ "errors": [],
+ "free": 3449,
+ "where": "small",
+ "spot": {
+  "x": 60.349802017211914,
+  "y": 89.53730773925781,
+  "min": 31.460311889648438,
+  "name": "cell  legal"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

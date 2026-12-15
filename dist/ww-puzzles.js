@@ -603,7 +603,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
       }
       if(tile.gem) {
         const art=window.WWComponentArt?.image('48-sliding/gem');
-        if(art)g.drawImage(art,.32,.32,.36,.36);
+        if(art){if(!globalThis.tableMiniature?.(g,'path-jewel',art,.5,.5,.36,.36))g.drawImage(art,.32,.32,.36,.36);}
         else {
         g.fillStyle='#287e91'; g.beginPath(); g.moveTo(.5,.32); g.lineTo(.65,.5);
         g.lineTo(.5,.68); g.lineTo(.35,.5); g.closePath(); g.fill();
@@ -615,7 +615,7 @@ register(48, '거북이가 지나가는 길을 이어 보석을 모으세요. �
         g.save();g.translate(x,y);
         const [nx,ny]=point(tile.type,entry,progress+.01);g.rotate(Math.atan2(ny-y,nx-x));
         const art=window.WWComponentArt?.image('48-sliding/turtle');
-        if(art){g.drawImage(art,-.22,-.22,.44,.44);g.restore();return;}
+        if(art){if(!globalThis.tableMiniature?.(g,'path-turtle',art,0,0,.44,.44))g.drawImage(art,-.22,-.22,.44,.44);g.restore();return;}
         g.fillStyle='#577a3e';
         for(const [u,v] of [[.07,.11],[-.08,.11],[.07,-.11],[-.08,-.11],[.16,0]]) {
           g.beginPath();g.arc(u,v,.052,0,Math.PI*2);g.fill();

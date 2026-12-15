@@ -1,0 +1,183 @@
+{
+ "key": "salon-society",
+ "errors": [],
+ "free": 3171,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 20,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 14,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 60,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 19,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints span.piece.t1": 1
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 3702,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 115,
+  "seen": {
+   "span.piece.t1.salon-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    64,
+    63
+   ],
+   "span.piece.salon-deck.salon-painted": [
+    1,
+    "url(\"http://127.0.0.1:50209/art/edit",
+    41,
+    53
+   ],
+   "button.move.t1": [
+    11,
+    "linear-gradient(155deg, rgba(255, 25",
+    44,
+    44
+   ],
+   "button.move.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    54,
+    44
+   ]
+  },
+  "decorated": 2,
+  "assets": 2,
+  "bed": true,
+  "canvas": false,
+  "mark": "cheque"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.21282945573329926,
+  "samples": 18939,
+  "rms": 0.014101967526554939,
+  "model": -859580534
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 595.34375,
+  "y": 204.75,
+  "tag": "move t1",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 11,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

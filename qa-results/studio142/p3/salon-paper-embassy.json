@@ -1,0 +1,214 @@
+{
+ "key": "salon-paper-embassy",
+ "errors": [],
+ "free": 2759,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 174,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 5,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints span.model.salon-painted": 12,
+   "prints span.salon-accessory.salon-painted": 8
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 5,
+   "boards": 1,
+   "triangles": 28004,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 135,
+  "seen": {
+   "span.piece.t0": [
+    4,
+    "none",
+    92,
+    62
+   ],
+   "span.model.salon-painted": [
+    20,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    92,
+    62
+   ],
+   "span.piece.t1": [
+    4,
+    "none",
+    92,
+    62
+   ],
+   "span.piece.t2": [
+    4,
+    "none",
+    92,
+    62
+   ],
+   "span.piece.t3": [
+    4,
+    "none",
+    92,
+    62
+   ],
+   "button.piece.t0": [
+    1,
+    "none",
+    46,
+    46
+   ],
+   "button.piece.t1": [
+    1,
+    "none",
+    46,
+    46
+   ],
+   "button.piece.t2": [
+    1,
+    "none",
+    46,
+    46
+   ],
+   "button.piece.t3": [
+    1,
+    "none",
+    46,
+    46
+   ]
+  },
+  "decorated": 40,
+  "assets": 20,
+  "bed": true,
+  "canvas": false,
+  "mark": "letter"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.17873989045619965,
+  "samples": 18939,
+  "rms": 0.012998387249344628,
+  "model": -532148129
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 208.828125,
+  "y": 302.46875,
+  "tag": "piece t0",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 24,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

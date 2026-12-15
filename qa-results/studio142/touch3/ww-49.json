@@ -1,0 +1,20 @@
+{
+ "key": "ww-49",
+ "errors": [],
+ "free": 3442,
+ "where": "small",
+ "spot": {
+  "x": 188.875,
+  "y": 182.55010986328125,
+  "min": 25.59375,
+  "name": "piece mah-tile layer-0 is-free engraved-tile"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

@@ -1,0 +1,20 @@
+{
+ "key": "ww-51",
+ "errors": [],
+ "free": 3380,
+ "where": "small",
+ "spot": {
+  "x": 35,
+  "y": 170.12445068359375,
+  "min": 40,
+  "name": "piece playing-card black portrait-king suit-s illustrated whole-card"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

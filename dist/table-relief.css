@@ -88,18 +88,6 @@ html[data-profile="121"] #actions .tabs .groupTab[aria-pressed="true"]{outline:2
  }
  html.table-wide[data-profile="118"] main article #board [data-label="주사위"] .row>.piece{margin:0!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
 }
-@media(orientation:landscape) and (max-height:520px) and (min-width:520px){
- #finePick:not([hidden]):has(.fine-neighbors:not(:empty)){
-   display:grid;grid-template-columns:142px minmax(0,1fr);grid-template-rows:auto auto;gap:8px;
-   width:min(90vw,414px);box-sizing:border-box;padding:8px;align-items:center;
- }
- #finePick:not([hidden]) .fine-neighbors:not(:empty){
-   display:grid;grid-area:1 / 1 / 3 / 2;grid-template-columns:repeat(3,44px);gap:4px
- }
- #finePick:not([hidden]) .fine-neighbors button{min-height:44px}
- #finePick:not([hidden]) output{font-size:16px;line-height:1.3;overflow-wrap:anywhere;margin:0}
- #finePick:not([hidden]) div:last-child button{padding:2px;font-size:15px}
-}
 /* Optional overview trades physical size for seeing all sources at once. */
 html[data-profile="103"] body[data-game="azul"] main article #board.overview:has([data-surface="factory"]){
   display:grid!important;grid-template-columns:repeat(auto-fit,minmax(76px,1fr))!important;gap:3px!important;align-content:start!important;

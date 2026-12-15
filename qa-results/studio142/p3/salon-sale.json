@@ -1,0 +1,201 @@
+{
+ "key": "salon-sale",
+ "errors": [],
+ "free": 2944,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 24,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 18,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 277,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 7,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 25,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 19,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "pieces span.salon-accessory.salon-painted": 3
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 4,
+   "boards": 1,
+   "triangles": 10098,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 109,
+  "seen": {
+   "span.piece.t1.salon-painted": [
+    3,
+    "url(\"data:image/svg+xml,%3Csvg%20xml",
+    48,
+    64
+   ],
+   "span.piece.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    103,
+    52
+   ],
+   "span.piece.t1": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    116,
+    52
+   ],
+   "span.piece.t2": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    116,
+    52
+   ],
+   "span.piece.salon-deck.salon-painted": [
+    1,
+    "url(\"http://127.0.0.1:50209/art/edit",
+    41,
+    53
+   ],
+   "button.move.t1": [
+    18,
+    "linear-gradient(155deg, rgba(255, 25",
+    54,
+    44
+   ],
+   "button.move.t0": [
+    1,
+    "linear-gradient(155deg, rgba(255, 25",
+    98,
+    44
+   ]
+  },
+  "decorated": 7,
+  "assets": 4,
+  "bed": true,
+  "canvas": false,
+  "mark": "property"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.15988142788410187,
+  "samples": 18939,
+  "rms": 0.012930787895617593,
+  "model": 1663277192
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 602.328125,
+  "y": 186.875,
+  "tag": "move t1",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 1,
+  "notes": 14,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

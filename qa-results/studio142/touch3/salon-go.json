@@ -1,0 +1,20 @@
+{
+ "key": "salon-go",
+ "errors": [],
+ "free": 3390,
+ "where": "small",
+ "spot": {
+  "x": 189.66609954833984,
+  "y": 179.58075714111328,
+  "min": 13.178298950195312,
+  "name": "piece t0"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

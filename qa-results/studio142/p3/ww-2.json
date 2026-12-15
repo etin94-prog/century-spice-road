@@ -1,0 +1,231 @@
+{
+ "key": "ww-2",
+ "errors": [],
+ "free": 3757,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 71,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 61,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 9,
+   "min": 48,
+   "reachable": true,
+   "nearby": 5,
+   "step": true,
+   "clear": true
+  }
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 71,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 61,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 9,
+   "min": 48,
+   "reachable": true,
+   "nearby": 5,
+   "step": true,
+   "clear": true
+  }
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 71,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 61,
+   "blocked": 0,
+   "small": 58,
+   "tiny": 58,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 9,
+   "min": 48,
+   "reachable": true,
+   "nearby": 5,
+   "step": true,
+   "clear": true
+  }
+ },
+ "live": {
+  "drawn": {
+   "pieces span.piece.dot": 35
+  },
+  "mesh": {
+   "pieces": 7,
+   "prints": 0,
+   "boards": 1,
+   "triangles": 4458,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 2,
+  "seen": {
+   "span.piece.dot": [
+    35,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    20,
+    20
+   ],
+   "button.piece.guide.h": [
+    30,
+    "none",
+    20,
+    20
+   ],
+   "button.piece.guide.v": [
+    28,
+    "none",
+    20,
+    20
+   ],
+   "span.piece.box": [
+    24,
+    "none",
+    20,
+    20
+   ],
+   "button.piece.opt-key": [
+    3,
+    "none",
+    52,
+    44
+   ],
+   "span.piece.opt-key.on": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    52,
+    44
+   ]
+  },
+  "decorated": 35,
+  "assets": 35,
+  "bed": true,
+  "canvas": false,
+  "mark": "rivet"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece guide h",
+   "piece guide h",
+   "piece guide h",
+   "piece guide h"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.23705406486988068,
+  "samples": 18478,
+  "rms": 0.01597009572764984,
+  "model": 1204109867
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 320.453125,
+  "y": 141.51852416992188,
+  "tag": "piece guide h",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 7,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

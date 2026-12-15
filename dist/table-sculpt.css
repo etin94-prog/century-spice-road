@@ -27,16 +27,6 @@ html[data-sculpt] dialog.clip-player button{padding:4px 6px;font-size:14px}
 @media(max-height:450px){
  html[data-sculpt] .film-controls button{padding:4px 8px;font-size:13px}
 }
-@media(orientation:landscape) and (min-width:500px) and (max-height:520px){
- html #finePick:not([hidden]){display:grid;grid-template-columns:144px 1fr;gap:5px;width:min(430px,92vw);box-sizing:border-box;left:auto;right:6px;transform:none;max-height:96dvh;overflow:auto;align-items:center}
- html #finePick.to-left:not([hidden]){left:6px;right:auto}
- html #finePick .fine-neighbors:not(:empty){display:grid;grid-area:1/1/3/2;grid-template-columns:repeat(3,44px);margin:0}
- html #finePick .fine-neighbors button{min-height:44px}
- html #finePick output{font-size:16px;grid-area:1/2}
- html #finePick div:last-child{grid-area:2/2;gap:3px}
- html #finePick:not(:has(.fine-neighbors:not(:empty))){grid-template-columns:0 1fr;width:260px}
- html #finePick div:last-child button{padding:1px;font-size:14px}
-}
 @media (orientation:landscape) and (max-height:530px){
  html body[data-game=quarto] #board .grid.salon-painted{
    width:min(100%,max(136px,calc(100dvh - 178px)))!important;
@@ -227,29 +217,29 @@ html[data-profile="110"] main #table .vegas-bill:nth-child(even){rotate:-2deg}
 /* Printed tabletop art. Do not replace ranks, action labels or player-specific marks. */
 html[data-stock] main :is(#surface,#board,#table,.keys){background-image:var(--mill-board,var(--live-bed))}
 html[data-stock][data-profile="12"] main #surface:has(.star){background-image:var(--mill-board,var(--live-bed))!important}
-html[data-stock] main #surface .dots .dot{--live-rivet:url(art/table-mill/brass.webp)}
-html[data-stock] main #surface .goban,html[data-stock] main #surface .reversi,html[data-stock] main #surface .mill{
+html[data-stock]:not([data-mesh]) main #surface .dots .dot{--live-rivet:url(art/table-mill/brass.webp)}
+html[data-stock]:not([data-mesh]) main #surface .goban,html[data-stock]:not([data-mesh]) main #surface .reversi,html[data-stock]:not([data-mesh]) main #surface .mill{
  --cast-dark:url(art/table-mill/onyx.webp);--cast-light:url(art/table-mill/pearl.webp)
 }
-html[data-stock] main #surface .stone:not(.square){
+html[data-stock]:not([data-mesh]) main #surface .stone:not(.square){
  --cast-teal:url(art/table-mill/teal.webp);--cast-red:url(art/table-mill/coral.webp)
 }
-html[data-stock] main #surface .checker:not(.chess){--cast-dark:url(art/table-mill/onyx.webp);--cast-light:url(art/table-mill/pearl.webp)}
-html[data-stock] main #surface .star{--cast-blue:url(art/table-mill/blue.webp);--cast-red:url(art/table-mill/red.webp)}
-html[data-stock]:is([data-profile="5"],[data-profile="45"]) #surface{
+html[data-stock]:not([data-mesh]) main #surface .checker:not(.chess){--cast-dark:url(art/table-mill/onyx.webp);--cast-light:url(art/table-mill/pearl.webp)}
+html[data-stock]:not([data-mesh]) main #surface .star{--cast-blue:url(art/table-mill/blue.webp);--cast-red:url(art/table-mill/red.webp)}
+html[data-stock]:not([data-mesh]):is([data-profile="5"],[data-profile="45"]) #surface{
  --live-gem0:url(art/table-mill/white.webp);--live-gem1:url(art/table-mill/red.webp);
  --live-gem2:url(art/table-mill/amber.webp);--live-gem3:url(art/table-mill/green.webp);
  --live-gem4:url(art/table-mill/blue.webp);--live-gem5:url(art/table-mill/violet.webp)
 }
-html[data-stock] main #surface [data-lathe=pin]{--machined:url(art/table-mill/pin.webp)}
-html[data-stock] main #surface [data-lathe=cocoa]{--machined:url(art/table-mill/cocoa.webp)}
-html[data-stock] main #surface:is(.g35,.g45,.g50) .ivory-piece:not(.selected,.hint,.invalid){background-image:url(art/table-mill/ivory.webp);background-size:100% 100%}
-html[data-stock] main #surface .hex .occupied.tone2{--animal:url(art/table-mill/hex.webp)}
-html[data-stock][data-kit="salon-lucky"][data-camera] main #board :is(.grid,.garden-tray) .garden-token:not(.garden-hole){
+html[data-stock]:not([data-mesh]) main #surface [data-lathe=pin]{--machined:url(art/table-mill/pin.webp)}
+html[data-stock]:not([data-mesh]) main #surface [data-lathe=cocoa]{--machined:url(art/table-mill/cocoa.webp)}
+html[data-stock]:not([data-mesh]) main #surface:is(.g35,.g45,.g50) .ivory-piece:not(.selected,.hint,.invalid){background-image:url(art/table-mill/ivory.webp);background-size:100% 100%}
+html[data-stock]:not([data-mesh]) main #surface .hex .occupied.tone2{--animal:url(art/table-mill/hex.webp)}
+html[data-stock]:not([data-mesh])[data-kit="salon-lucky"][data-camera] main #board :is(.grid,.garden-tray) .garden-token:not(.garden-hole){
  background:transparent url(art/table-mill/clover.webp) center/contain no-repeat!important;
  color:#fff5ce!important;text-shadow:0 1px 2px #130d05,1px 0 1px #231c0d!important
 }
-html[data-stock] #surface .heap-token{--cast-glass:var(--mill-piece,var(--sculpt))}
+html[data-stock]:not([data-mesh]) #surface .heap-token{--cast-glass:var(--mill-piece,var(--sculpt))}
 html[data-stock]:is([data-profile="25"],[data-profile="26"],[data-profile="27"],[data-profile="28"],[data-profile="48"],[data-profile="49"]) main #surface .card-back:not(.hana-back,.mj-back,.empty-slot){
  background-image:var(--mill-piece),var(--ww-component-card-back);
  background-size:42% auto,100% 100%;background-repeat:no-repeat;background-position:center
@@ -389,3 +379,100 @@ html[data-studio=rainbow] body #actions .choices button.move{flex:1 0 58px;max-w
 html[data-studio=ring] body main>header,html[data-studio=ring] body main>.meta{max-width:calc(100vw - 16px);box-sizing:border-box}
 html[data-studio=ring] body main>header .tools{min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 html[data-studio=ring] body main>header h1{min-width:0;overflow:hidden;text-overflow:ellipsis}
+
+/* Separate the reserve dice without adding another row to short tables. */
+html[data-studio=casino] #table .seat .reserve{display:flex;align-items:center;min-width:0;max-width:100%;gap:1px}
+html[data-studio=casino] #table .reserve .reserve-cube{display:block;flex:0 1 23px;min-width:0;aspect-ratio:1;filter:drop-shadow(1px 2px 1px #13071199)}
+html[data-studio=casino] #table .reserve .reserve-cube:nth-child(even){rotate:9deg}
+html[data-studio=casino] #table .reserve .reserve-cube svg{display:block;width:100%;height:100%;margin:0}
+html[data-studio=casino] #table .casino .vegas-bill{background-image:var(--bank-paper);background-size:100% 100%}
+
+html[data-mesh] #surface .heap-choice .heap-token{--cast:var(--live-nim)}
+html[data-mesh] main #surface .cell.side0 i.stone.square.lacquer-0{background-image:var(--live-fort-a)!important}
+html[data-mesh] main #surface .cell.side1 i.stone.square.lacquer-1{background-image:var(--live-fort-b)!important}
+html[data-mesh][data-profile="85"] main #surface .cell .sculpt{background-image:var(--live-post)!important}
+html[data-mesh] main #surface .playing-card:not(.illustrated,.card-back,.selected,.chosen,.advised,.empty-slot,.hint,.back),
+html[data-mesh] main #surface .playing:not(.back,.component-painted,.selected,.chosen,.hint,.active,.advised,.red-suit,.black-bid,.white-bid,.component-frame){
+ background-image:var(--paper-face);background-size:100% 100%;background-repeat:no-repeat
+}
+
+html[data-mesh][data-stock][data-studio=clover][data-camera] body main #board :is(.grid,.garden-tray) .garden-token:not(.garden-hole){
+ background:transparent var(--live-leaf) center/contain no-repeat!important;
+ color:#213515!important;text-shadow:0 1px 1px #fff9d1
+}
+html[data-mesh][data-profile="106"][data-camera] body main #board :is(.grid,.garden-tray) .garden-token:is([data-tint="0"],[data-tint="1"]):not(.garden-hole){
+ background-image:var(--live-honey)!important
+}
+html[data-mesh] #surface .playing-card.illustrated .card:not(.back,.face-down,.flipped){
+ background-image:var(--paper-face);background-size:100% 100%;background-position:center
+}
+
+html[data-mesh][data-profile="1"] main #surface .pit .amber{--stone-body:var(--cast-amber)}
+html[data-mesh][data-profile="1"] main #surface .pit .sapphire{--stone-body:var(--cast-sapphire)}
+html[data-mesh][data-profile="1"] main #surface .pit .turquoise{--stone-body:var(--cast-turquoise)}
+html[data-mesh][data-profile="1"] main #surface .pit .emerald{--stone-body:var(--cast-emerald)}
+html[data-mesh][data-profile="1"] main #surface .pit :is(.amber,.sapphire,.turquoise,.emerald){background:var(--stone-body) center/contain no-repeat!important}
+html[data-mesh][data-profile="5"] main #surface .gem[class*="gem"]:not(.slot)::before,
+html[data-mesh][data-profile="45"] main #surface .ball[class*="gem"]{background:var(--glass) center/contain no-repeat!important}
+html[data-mesh][data-profile="9"] main #surface .hound .black-stone{--figure:var(--mesh-hound)}
+html[data-mesh][data-profile="9"] main #surface .hound .hare{--figure:var(--mesh-hare)}
+html[data-mesh][data-profile="7"] main #surface .hex .cell.occupied:is(.tone1,.tone2):not(.aim)::before{background-image:var(--animal)!important}
+html[data-mesh][data-profile="4"] main #surface .drop .cell:is(.tone1,.tone2)::before{background-image:var(--cast)!important}
+html[data-mesh]:is([data-profile="20"],[data-profile="47"]) main #surface .mah-tile:not(.target,.selected,.hint,.advised,.picked,.mj-back){
+ background-image:var(--porcelain);background-size:100% 100%
+}
+html[data-mesh][data-table="world"] main #surface .die.face-1:not(.idle,.die-empty){background-image:var(--ww-component-die-1)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem0{--glass:var(--live-gem0)}
+html[data-mesh][data-profile="21"] main #surface .season-face.shade0{background-image:var(--mesh-season-0)!important}
+html[data-mesh][data-table="world"] main #surface .die.face-2:not(.idle,.die-empty){background-image:var(--ww-component-die-2)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem1{--glass:var(--live-gem1)}
+html[data-mesh][data-profile="21"] main #surface .season-face.shade1{background-image:var(--mesh-season-1)!important}
+html[data-mesh][data-table="world"] main #surface .die.face-3:not(.idle,.die-empty){background-image:var(--ww-component-die-3)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem2{--glass:var(--live-gem2)}
+html[data-mesh][data-profile="21"] main #surface .season-face.shade2{background-image:var(--mesh-season-2)!important}
+html[data-mesh][data-table="world"] main #surface .die.face-4:not(.idle,.die-empty){background-image:var(--ww-component-die-4)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem3{--glass:var(--live-gem3)}
+html[data-mesh][data-profile="21"] main #surface .season-face.shade3{background-image:var(--mesh-season-3)!important}
+html[data-mesh][data-table="world"] main #surface .die.face-5:not(.idle,.die-empty){background-image:var(--ww-component-die-5)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem4{--glass:var(--live-gem4)}
+html[data-mesh][data-table="world"] main #surface .die.face-6:not(.idle,.die-empty){background-image:var(--ww-component-die-6)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="45"] main #surface .ball.gem5{--glass:var(--live-gem5)}
+
+html[data-mesh] main #surface:is(.memory-table,.equation-table) .playing.component-frame:not(.back,[data-metal]){
+ background:#fff1d8 var(--paper-face) center/100% 100% no-repeat!important;
+ border-image-slice:40!important
+}
+html[data-mesh][data-profile="50"] body main #board .grid .piece:is(.t3,.t4){
+ color:transparent!important;text-shadow:none!important;
+ background-position:center;background-size:contain;background-repeat:no-repeat
+}
+html[data-mesh][data-profile="50"] body main #board .grid .piece.t3{background-image:var(--live-a)!important}
+html[data-mesh][data-profile="50"] body main #board .grid .piece.t4{background-image:var(--live-b)!important}
+
+/* Preserve glyphs and move highlights; replace only static material layers. */
+html[data-mesh][data-profile] body main #surface .cell .sculpt[data-lathe]:not(.fallen),
+html[data-mesh][data-profile] body main #surface .cell[data-gem] .cut-gem[data-lathe]{
+ background:var(--machined) center/contain no-repeat!important
+}
+html[data-mesh][data-profile][data-camera][data-studio] body main #surface .cell.ivory-piece.component-painted:not(.selected,.picked,.hint,.invalid,[data-grip]){
+ background-image:var(--component-art)!important;background-size:100% 100%!important
+}
+html[data-mesh][data-profile="81"] body main #surface .sim-vertex.component-painted{background-image:var(--live-stud)!important}
+html[data-mesh][data-profile="89"] body main #surface .glass.short{background-image:var(--mesh-short)!important}
+html[data-mesh][data-profile="89"] body main #surface .glass.tall{background-image:var(--mesh-tall)!important}
+html[data-mesh][data-profile="90"] body main #surface .boat-art{background:var(--live-boat) center/contain no-repeat!important}
+html[data-mesh][data-profile] body main #board [data-part="glaze"] .model.salon-painted,
+html[data-mesh][data-profile] body main #board [data-part="die"] .model.salon-painted,
+html[data-mesh][data-profile] body main #board [data-part="goods"] .model.salon-painted,
+html[data-mesh][data-profile] body main :is(#board,#actions) .pawnModel.salon-painted[data-shape][data-height][data-hole][data-shade]{
+ background-image:var(--salon-art)!important;background-size:contain!important;background-repeat:no-repeat!important;background-position:center!important
+}
+
+html[data-mesh][data-studio=ring][data-table=world] body[data-game="30"] main #surface .ring-cards>.card-back::before{
+ background-image:var(--mill-piece),var(--mesh-ringback,var(--ww-component-card-back))!important
+}
+
+html[data-mesh][data-kit=salon-lucky] main #board .garden-tray .garden-bag{
+ background-image:var(--mesh-bag,url(art/clover-bag.webp))!important;
+ text-shadow:0 1px 2px #180e0a
+}

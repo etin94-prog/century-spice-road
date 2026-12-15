@@ -1,0 +1,20 @@
+{
+ "key": "salon-lantern-blocks",
+ "errors": [],
+ "free": 3532,
+ "where": "small",
+ "spot": {
+  "x": 425.86793518066406,
+  "y": 221.8773193359375,
+  "min": 40.607208251953125,
+  "name": "piece t1"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

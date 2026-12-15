@@ -1,0 +1,20 @@
+{
+ "key": "ww-5",
+ "errors": [],
+ "free": 3385,
+ "where": "small",
+ "spot": {
+  "x": 298.2734375,
+  "y": 212.88282012939453,
+  "min": 41.390625,
+  "name": "piece gem gem0"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

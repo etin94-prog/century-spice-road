@@ -1,0 +1,188 @@
+{
+ "key": "second-9",
+ "errors": [],
+ "free": 3801,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 43,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 17,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 17,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints div.playing.white-tile": 1,
+   "prints div.playing": 1
+  },
+  "mesh": {
+   "pieces": 3,
+   "prints": 1,
+   "boards": 1,
+   "triangles": 2108,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 60,
+  "seen": {
+   "div.playing.white-tile": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    85,
+    81
+   ],
+   "div.playing": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    111,
+    147
+   ],
+   "button.black-bid.hand-card": [
+    5,
+    "url(\"http://127.0.0.1:50209/art/seco",
+    44,
+    52
+   ],
+   "button.white-bid.hand-card": [
+    4,
+    "url(\"http://127.0.0.1:50209/art/seco",
+    44,
+    52
+   ]
+  },
+  "decorated": 2,
+  "assets": 11,
+  "bed": true,
+  "canvas": false,
+  "mark": "black"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.22082066535949707,
+  "samples": 23799,
+  "rms": 0.013344332318369448,
+  "model": 380014754
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 177.77554321289062,
+  "y": 216.64996337890625,
+  "tag": "playing white-tile",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 8,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

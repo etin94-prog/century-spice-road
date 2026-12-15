@@ -1,0 +1,21 @@
+{
+ "key": "ww-47",
+ "errors": [],
+ "free": 3447,
+ "optIn": true,
+ "where": "small",
+ "spot": {
+  "x": 249,
+  "y": 275.4103698730469,
+  "min": 14,
+  "name": "piece drop"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

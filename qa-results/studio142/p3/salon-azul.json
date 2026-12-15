@@ -1,0 +1,206 @@
+{
+ "key": "salon-azul",
+ "errors": [],
+ "free": 3845,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 29,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 1242,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 21,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 29,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints button.piece.t3": 3,
+   "prints button.piece.t4": 4,
+   "prints button.piece.t2": 6,
+   "prints button.piece.t1": 4,
+   "prints button.piece.t0": 3,
+   "prints span.piece.t7": 40
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 10,
+   "boards": 1,
+   "triangles": 58350,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 103,
+  "seen": {
+   "button.piece.t3.salon-painted": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t4.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t2.salon-painted": [
+    6,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t1.salon-painted": [
+    4,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "button.piece.t0.salon-painted": [
+    3,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    46,
+    46
+   ],
+   "span.piece.t7.wall-print": [
+    50,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    18,
+    17
+   ],
+   "span.piece.t7": [
+    10,
+    "linear-gradient(140deg, rgb(61, 44, ",
+    117,
+    35
+   ]
+  },
+  "decorated": 80,
+  "assets": 70,
+  "bed": true,
+  "canvas": false,
+  "mark": "glaze"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.22261548042297363,
+  "samples": 23799,
+  "rms": 0.01640318554095437,
+  "model": -1361354783
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 214.84375,
+  "y": 194.025146484375,
+  "tag": "piece t3 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 1,
+  "notes": 14,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

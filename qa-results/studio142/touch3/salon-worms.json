@@ -1,0 +1,20 @@
+{
+ "key": "salon-worms",
+ "errors": [],
+ "free": 3489,
+ "where": "small",
+ "spot": {
+  "x": 155.796875,
+  "y": 188.42855834960938,
+  "min": 42.500732421875,
+  "name": "piece t0 salon-painted"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

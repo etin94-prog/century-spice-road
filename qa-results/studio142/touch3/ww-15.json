@@ -1,0 +1,20 @@
+{
+ "key": "ww-15",
+ "errors": [],
+ "free": 3382,
+ "where": "small",
+ "spot": {
+  "x": 270.8270568847656,
+  "y": 146.9144744873047,
+  "min": 24.333160400390625,
+  "name": "piece cell empty legal"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

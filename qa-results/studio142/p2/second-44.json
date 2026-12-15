@@ -1,0 +1,174 @@
+{
+ "key": "second-44",
+ "errors": [],
+ "free": 3491,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 9,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints i.bulb.component-painted": 2,
+   "prints i.bulb.component-glow": 1
+  },
+  "mesh": {
+   "pieces": 1,
+   "prints": 3,
+   "boards": 1,
+   "triangles": 5150,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 95,
+  "seen": {
+   "i.bulb.component-painted.component-glow": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    43,
+    41
+   ],
+   "i.bulb.component-glow.component-painted": [
+    1,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    43,
+    41
+   ]
+  },
+  "decorated": 3,
+  "assets": 3,
+  "bed": true,
+  "canvas": false,
+  "mark": "lamps"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13782767951488495,
+  "samples": 12375
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 656.9453125,
+  "y": 169,
+  "tag": "",
+  "rank": 0
+ },
+ "grip": true,
+ "trace": false,
+ "feedback": {
+  "contact": 1,
+  "lift": 0,
+  "travel": 0,
+  "notes": 8,
+  "animations": 1,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "key": "salon-santorini",
+ "errors": [],
+ "free": 3547,
+ "where": "small",
+ "spot": {
+  "x": 293.6405334472656,
+  "y": 184.87540435791016,
+  "min": 19.061294555664062,
+  "name": "piece t0 salon-painted"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

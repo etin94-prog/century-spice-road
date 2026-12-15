@@ -1,0 +1,20 @@
+{
+ "key": "ww-17",
+ "errors": [],
+ "free": 3428,
+ "where": "small",
+ "spot": {
+  "x": 173.93256378173828,
+  "y": 212.17127990722656,
+  "min": 26.77740478515625,
+  "name": "piece cell engraved koma-P movable"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

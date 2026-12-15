@@ -32,6 +32,14 @@
   precision.type='button';
   precision.textContent='작은 칸 확대 · 선택 후 확정';
   menu.append(precision);
+  const direct=document.createElement('button');direct.type='button';direct.className='direct-touch';
+  menu.append(direct);
+  precision.id='confirmSmall';
+    direct.onclick=()=>{
+      preference=preference==='0'?null:'0';armed=false;
+      try{if(preference===null)localStorage.removeItem(precisionKey);else localStorage.setItem(precisionKey,'0')}catch{}
+      setConfirmation();clear();menu.close()
+    };
   const panel=document.createElement('aside');
   panel.id='finePick';
   panel.hidden=true;
@@ -39,6 +47,8 @@
   document.body.append(panel);
   const [prev,next,cancel,commit]=panel.querySelectorAll('button');
   const output=panel.querySelector('output');
+  panel.setAttribute('role','group');panel.setAttribute('aria-label','확대 선택');
+  panel.lastElementChild.className='fine-actions';
   const vicinity=document.createElement('div');
   vicinity.className='fine-neighbors';
   panel.insertBefore(vicinity,output.nextSibling);
@@ -47,7 +57,9 @@
   let armed=false, selected=null, preference=null;
   try{preference=localStorage.getItem(precisionKey);armed=preference==='1'}catch{}
   function setConfirmation(){
-    precision.textContent=armed?'선택 후 확정 끄기':'작은 칸 확대 · 선택 후 확정';
+    precision.textContent=armed?'모든 작은 칸 확인 중 · 끄기':'작은 칸 확대 · 선택 후 확정';
+    direct.textContent=preference==='0'?'작은 칸 자동 확대 켜기':'한 번에 두기 · 자동 확대 끄기';
+    direct.setAttribute('aria-pressed',String(preference==='0'));
     precision.setAttribute('aria-pressed',String(armed));
   }
   setConfirmation();
@@ -68,49 +80,43 @@
     const r=b.getBoundingClientRect();
     panel.classList.toggle('above',r.top>innerHeight/2);
     panel.classList.toggle('to-left',r.left>innerWidth/2);
-    const siblings=Array.from(b.parentElement.children);
-    const i=siblings.indexOf(b);
-    const layout=getComputedStyle(b.parentElement);
-    const cols=layout.display.includes('grid')?layout.gridTemplateColumns.split(' ').length:1;
-    const location=cols>1?((Math.floor(i/cols)+1)+'행 '+(i%cols+1)+'열'):(i+1)+'번째';
-    const label=b.getAttribute('aria-label')||b.title||b.innerText.trim()||b.querySelector('img')?.alt||'';
-    output.textContent=label.startsWith(location)?label:location+'  '+label;
-    // Project a local 3 by 3 area onto 44px buttons without cloning any
-    // listeners, hidden card values or IDs from the game.
+    // Use screen coordinates: hex, rotated grids, edges and wrapped hands do
+    // not share a row-major DOM order. Never copy a card's hidden content.
+    const parent=b.closest('.board-grid,.grid,.lineMap,.hand,.ring-cards,#surface,#board,#moves,#actions')||b.parentElement;
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const group=[...parent.querySelectorAll('button:enabled')].filter(el=>small(el)&&!el.closest('[inert],[aria-disabled=true]'));
+    const slots=Array(9).fill(null);
+    const caption=(cell,i)=>cell.getAttribute('aria-label')||cell.title||
+      (cell.matches('.back,.card-back,[data-hidden=true]')?'뒷면':cell.innerText.trim())||'선택 '+(i+1);
+    for(const [i,cell] of group.entries()){
+      const box=cell.getBoundingClientRect();
+      const dx=box.x+box.width/2-cx,dy=box.y+box.height/2-cy;
+      const x=Math.abs(dx)<Math.min(10,r.width*.34)?0:Math.sign(dx);
+      const y=Math.abs(dy)<Math.min(10,r.height*.34)?0:Math.sign(dy);
+      const idx=cell===b?4:4+x+y*3,dist=dx*dx+dy*dy;
+      if(cell!==b&&(idx===4||dist>Math.max(95,Math.max(r.width,r.height)*2.2)**2))continue;
+      if(!slots[idx]||slots[idx].dist>dist)slots[idx]={cell,dist,i};
+    }
+    const index=group.indexOf(b);
+    slots[4]={cell:b,dist:0,i:index};
+    const label=caption(b,index);
+    output.textContent=label;
     vicinity.replaceChildren();
-    if(cols<3||b.parentElement.children.length<9){
-      const choices=siblings.filter(c=>c.matches('button:enabled')&&small(c));
-      const offset=choices.indexOf(b);
-      if(offset>=0&&choices.length>1)for(const cell of choices.slice(Math.max(0,offset-1),offset+2)){
-        const key=document.createElement('button');
-        key.type='button';
-        const text=cell.getAttribute('aria-label')||cell.title||cell.innerText.trim()||String(siblings.indexOf(cell)+1);
-        key.textContent=text.slice(0,3);key.setAttribute('aria-label',text);
-        key.setAttribute('aria-pressed',String(b===cell));
-        key.onclick=()=>{if(cell.isConnected&&!cell.disabled)choose(cell);else clear()};
-        vicinity.append(key);
-      }
-    }else{
-      const row=Math.floor(i/cols), col=i%cols;
-      for(let y=row-1;y<=row+1;y++)for(let x=col-1;x<=col+1;x++){
-        const cell=x>=0 && x<cols && y>=0?siblings[y*cols+x]:null;
-        const key=document.createElement('button');
-        key.type='button';
-        key.disabled=!cell?.matches('button:not(:disabled)');
-        const coord=(y+1)+'행 '+(x+1)+'열';
-        const text=cell?.getAttribute('aria-label')||cell?.innerText?.trim()||'';
-        const face=text.replace(coord,'').replace(/^착수\s*/,'').trim();
-        key.textContent=cell?(!face||/^(빈칸|빈 칸|빈 교차점)$/.test(face)?(y+1)+'·'+(x+1):face.slice(0,3)):'';
-        key.setAttribute('aria-label',text||coord);
-        key.setAttribute('aria-pressed',String(cell===b));
-        key.onclick=()=>{if(cell?.isConnected&&!cell.disabled)choose(cell);else clear()};
-        vicinity.append(key);
-      }
+    for(const [i,entry] of slots.entries()){
+      if(!entry){const blank=document.createElement('span');blank.setAttribute('aria-hidden','true');vicinity.append(blank);continue}
+      const {cell,i:n}=entry,key=document.createElement('button'),text=caption(cell,n);
+      key.type='button';key.title=text;
+      key.setAttribute('aria-label',text);
+      key.setAttribute('aria-pressed',String(cell===b));
+      const pos=text.match(/(?:[A-Z]\d+|\d+행\s*\d+열)/)?.[0];
+      key.textContent=pos?pos.replace(/행\s*/,'·').replace('열',''):i===4?'●':['↖','↑','↗','←','','→','↙','↓','↘'][i];
+      key.onclick=()=>{if(cell.isConnected&&!cell.disabled&&cell.getClientRects().length)choose(cell);else clear()};
+      vicinity.append(key)
     }
     const host=document.fullscreenElement||document.body;
     if(panel.parentElement!==host)host.append(panel);
     panel.hidden=false;
-    b.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   precision.onclick=()=>{
     armed=!armed;preference=armed?'1':'0';
@@ -147,15 +153,12 @@
     }
     if(panel.contains(e.target)||e.target.closest('dialog'))return;
     const b=e.target.closest(selector);
-    // Only intercept touch on very dense boards, never keyboard, timed actions or a saved opt-out.
-    if(!armed&&preference===null&&e.pointerType==='touch'&&b?.closest('#board,#surface')&&
-       !b.closest('[draggable=true]')&&b.parentElement.children.length>=9&&small(b)){
-      const rect=b.getBoundingClientRect();
-      if(Math.min(rect.width,rect.height)<24&&getComputedStyle(b.parentElement).gridTemplateColumns.split(' ').length>=3){
-        armed=true;setConfirmation();
-      }
-    }
-    if(!armed)return;
+    // Auto assist is touch-only. Timed controls, drag gestures and explicit
+    // opt-outs retain direct input. Do not arm future unrelated clicks.
+    const auto=preference===null&&e.pointerType==='touch'&&b?.closest('#surface,#board')&&
+      !b.closest('[draggable=true],.speed-table,.speed-hand,.arena,.sixball-aim,button.drop,button.roll,button.primary')&&
+      ![24,45].includes(window.tableRelief?.id)&&small(b);
+    if(!armed&&!auto){if(selected)clear();return}
     if(e.isTrusted&&b&&small(b)){
       e.preventDefault();e.stopImmediatePropagation();choose(b);
     }else clear();

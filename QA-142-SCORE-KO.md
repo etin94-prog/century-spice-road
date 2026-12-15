@@ -1803,3 +1803,345 @@ R2 [게임 상태 예고 테스트](qa/relief-rules.mjs)에서 쿼토, 퀵소, �
 |142|[계절풍 레가타](qa-results/studio142/release/salon-monsoon-regatta.jpg)|89|84|74|70|85|84|85|81|78|75|80.3|80.3|실기기 |보상 패는 보이나 항해 분위기가 약하다. 매 라운드 달라진 목표와 점수 변화를 항로에 표시|
 
 </details>
+
+## P2 · 플레이용 3D 전환 · 2026-12-15 · Codex
+기준 버전 9ecab5e. 조작 위치와 게임 판정은 기존 엔진에서 유지한다. 검사는 한 탭으로 순차 실행한다. P2-1 렌더러 → 2 구성품 → 3 인기 40 → 4 월드 51 → 5 Second 51 → 6 판 → 7 효과 → 8 최적화 및 재검사 순이다. 각 구현과 실제 확인 범위를 아래에 구분한다.
+
+- [x] P2-1 WebGL 2 공용 깊이 버퍼, 삼각형 조립, 광택·측면 조명 및 기존 렌더러 대체 경로 구현. Edge 한 탭에서 체스·케일스·아줄·라스베가스 4종 초기 렌더 오류 0건.
+- [x] P2-2 공용 회전체, 인쇄물의 투명 영역과 구멍을 따른 벽, 앞뒷면, 게임판 프레임을 브라우저에서 생성한다. [렌더러](dist/table-mesh.js). 조각에 따라 실제 입체 형상과 인쇄물 돌출 방식을 혼용한다.
+
+- [x] P2-3 인기 보드 40종의 인쇄면·색상별 조각·공용 형상 연결. 라스베가스 보유 주사위 16개와 카지노 주사위 6개를 모델로 표시한 표본 확인. 아줄 타일과 젝스님트 손패 등에 원래 그림과 숫자를 유지했다. 럭키 넘버스는 기존 그림 우선순위 수정 후 재검사 대상.
+- [x] P2-4 월드 모델·인쇄면과 경기용 캔버스 경로 연결. 체스 말 32개와 캐롬의 경기용 조각 확인. 대부호의 묶음 카드 종이 재질을 별도 연결했다.
+- [x] P2-5 Second의 벽바둑 돌과 성곽, 님 3종, 핀, 카드, 퍼즐 등 공용 경로 연결. 개구리 건너기는 왼쪽 방향 이중 반전을 발견해 수정했다. 3~5단계 개별 전용 모델의 전체 수량은 아직 확인되지 않았다.
+
+- [x] P2-6 게임별 판 이미지와 깊이, 펠트·홈·일반 프레임의 단면을 결합했다. 판정용 바닥 좌표를 유지했다.
+- [x] P2-7 체스·주사위·클로버·님은 공개된 조각에 한해 수평 이동량에 맞춰 회전 투영을 갱신한다. 공용 이동에는 그림자 높이와 기울기, 유리·목재·도자기·주사위는 접촉음을 보강했다. 실기기 체감 미확인.
+
+### P2-8 · 142종 화면별 검증
+
+- [x] Edge 한 탭에서 390×844, 568×320, 844×390 순차 측정. 검사 142종, 공통 검사 전체 통과 142종. 75° 판 메시 142종, 초기 또는 첫 입력 후 가로 화면에서 모델로 만든 조각 렌더 결과 감지 142종. 44px 미만 53종, 24px 미만 19종.
+- [x] 확인 경로별 분포는 형상 49종, 인쇄 68종, 형상+인쇄 8종, 경기장 17종. 초기 화면에서 조각이 확인되지 않은 17종은 해당 수를 실행하고 선택이 필요한 경우 선택을 마친 뒤 추가 캡처했다. 공통 검사는 최종 재시도 결과이며 스피드의 중앙 더미 갱신 중 입력 표시가 끊겨 수정했다.
+- [x] WebGL 2를 사용하지 못하는 경우의 체스·벽바둑·럭키 넘버스 초기 화면도 별도 실행했다. [예시](qa-results/studio142/flat-preview/ww-16.jpg). 한 화면에서 렌더링 캔버스 하나를 재사용하고 생성된 투영 이미지를 캐시한다. Blender나 외부 라이브러리 설치는 없었다.
+- 형상은 회전체·다각형 메시, 인쇄는 앞뒤와 외곽을 만든 텍스처 메시, 경기장은 캔버스에 그린 모델을 뜻한다. 뷰어·판 바탕·CSS 변수 보유만으로는 조각을 집계하지 않았다. 화면 안의 배경 주소나 캔버스 그리기 기록으로 분류한다. 빈 판과 뒤집힌 손패는 진행 후 별도 관찰이 필요하다.
+- [ ] 142종 모든 구성품의 독립 모델 전환, 상태별 수량 대조, 실기기 발열·프레임·손 조작·청감, 상용작과 비교 재채점. 기존 평점은 참고값으로 유지한다.
+[집계 파일](qa-results/studio142/p2-summary.json) · [검사 코드](qa/studio142.cjs) · [집계 코드](qa/p2-summary.cjs)
+
+|번호|게임 및 캡처|판|조각 확인 유형|공통 검사 미통과|터치|
+|---|---|---|---|---|---|
+|1|[만칼라](qa-results/studio142/p2/ww-1.jpg)|확인|형상|없음|44px 이상|
+|2|[점과 상자](qa-results/studio142/p2/ww-2.jpg)|확인|형상|없음|24px 미만|
+|3|[요트 다이스](qa-results/studio142/p2/ww-3.jpg) [첫 수](qa-results/studio142/p2/ww-3-post.jpg)|확인|형상|없음|44px 이상|
+|4|[사목](qa-results/studio142/p2/ww-4.jpg) [첫 수](qa-results/studio142/p2/ww-4-post.jpg)|확인|형상|없음|44px 미만|
+|5|[히트 앤 블로](qa-results/studio142/p2/ww-5.jpg)|확인|형상|없음|44px 미만|
+|6|[나인 멘스 모리스](qa-results/studio142/p2/ww-6.jpg)|확인|형상|없음|24px 미만|
+|7|[헥스](qa-results/studio142/p2/ww-7.jpg) [첫 수](qa-results/studio142/p2/ww-7-post.jpg)|확인|형상|없음|24px 미만|
+|8|[체커](qa-results/studio142/p2/ww-8.jpg)|확인|형상|없음|24px 미만|
+|9|[토끼와 사냥개](qa-results/studio142/p2/ww-9.jpg)|확인|인쇄|없음|44px 이상|
+|10|[오목](qa-results/studio142/p2/ww-10.jpg) [첫 수](qa-results/studio142/p2/ww-10-post.jpg)|확인|형상|없음|24px 미만|
+|11|[도미노](qa-results/studio142/p2/ww-11.jpg)|확인|인쇄|없음|44px 이상|
+|12|[차이니즈 체커](qa-results/studio142/p2/ww-12.jpg)|확인|형상|없음|24px 미만|
+|13|[루도](qa-results/studio142/p2/ww-13.jpg)|확인|형상+인쇄|없음|44px 이상|
+|14|[백개먼](qa-results/studio142/p2/ww-14.jpg)|확인|형상|없음|44px 이상|
+|15|[리버시](qa-results/studio142/p2/ww-15.jpg)|확인|형상|없음|44px 미만|
+|16|[체스](qa-results/studio142/p2/ww-16.jpg)|확인|형상|없음|44px 미만|
+|17|[쇼기](qa-results/studio142/p2/ww-17.jpg)|확인|형상|없음|44px 미만|
+|18|[미니 쇼기](qa-results/studio142/p2/ww-18.jpg)|확인|형상|없음|44px 이상|
+|19|[하나후다 · 코이코이](qa-results/studio142/p2/ww-19.jpg)|확인|형상|없음|44px 이상|
+|20|[리치 마작](qa-results/studio142/p2/ww-20.jpg)|확인|인쇄|없음|44px 미만|
+|21|[라스트 카드](qa-results/studio142/p2/ww-21.jpg)|확인|인쇄|없음|44px 이상|
+|22|[대부호](qa-results/studio142/p2/ww-24.jpg)|확인|인쇄|없음|44px 이상|
+|23|[세븐스](qa-results/studio142/p2/ww-25.jpg)|확인|인쇄|없음|44px 이상|
+|24|[스피드](qa-results/studio142/p2/ww-26.jpg)|확인|인쇄|없음|44px 이상|
+|25|[짝 맞추기](qa-results/studio142/p2/ww-27.jpg)|확인|형상|없음|44px 미만|
+|26|[전쟁](qa-results/studio142/p2/ww-28.jpg)|확인|형상|없음|44px 이상|
+|27|[타코야키](qa-results/studio142/p2/ww-29.jpg)|확인|형상|없음|44px 이상|
+|28|[돼지 꼬리](qa-results/studio142/p2/ww-30.jpg)|확인|인쇄|없음|24px 미만|
+|29|[골프](qa-results/studio142/p2/ww-31.jpg)|확인|경기장|없음|44px 이상|
+|30|[당구](qa-results/studio142/p2/ww-32.jpg)|확인|경기장|없음|44px 이상|
+|31|[볼링](qa-results/studio142/p2/ww-33.jpg)|확인|경기장|없음|44px 이상|
+|32|[다트](qa-results/studio142/p2/ww-34.jpg) [첫 수](qa-results/studio142/p2/ww-34-post.jpg)|확인|경기장|없음|44px 이상|
+|33|[캐롬](qa-results/studio142/p2/ww-35.jpg)|확인|경기장|없음|44px 이상|
+|34|[토이 테니스](qa-results/studio142/p2/ww-36.jpg)|확인|경기장|없음|44px 이상|
+|35|[토이 축구](qa-results/studio142/p2/ww-37.jpg)|확인|경기장|없음|44px 이상|
+|36|[토이 컬링](qa-results/studio142/p2/ww-38.jpg)|확인|경기장|없음|44px 이상|
+|37|[토이 복싱](qa-results/studio142/p2/ww-39.jpg)|확인|경기장|없음|44px 이상|
+|38|[토이 야구](qa-results/studio142/p2/ww-40.jpg)|확인|경기장|없음|44px 이상|
+|39|[에어 하키](qa-results/studio142/p2/ww-41.jpg)|확인|경기장|없음|44px 이상|
+|40|[슬롯 카](qa-results/studio142/p2/ww-42.jpg)|확인|경기장|없음|44px 이상|
+|41|[낚시](qa-results/studio142/p2/ww-43.jpg)|확인|경기장|없음|44px 이상|
+|42|[배틀 탱크](qa-results/studio142/p2/ww-44.jpg)|확인|경기장|없음|44px 이상|
+|43|[팀 탱크](qa-results/studio142/p2/ww-45.jpg)|확인|경기장|없음|44px 이상|
+|44|[사격 갤러리](qa-results/studio142/p2/ww-46.jpg)|확인|경기장|없음|44px 이상|
+|45|[6볼 퍼즐](qa-results/studio142/p2/ww-47.jpg)|확인|형상|없음|24px 미만|
+|46|[슬라이딩 퍼즐](qa-results/studio142/p2/ww-48.jpg)|확인|경기장|없음|44px 미만|
+|47|[마작 솔리테어](qa-results/studio142/p2/ww-49.jpg)|확인|인쇄|없음|44px 미만|
+|48|[클론다이크 솔리테어](qa-results/studio142/p2/ww-50.jpg)|확인|형상+인쇄|없음|44px 미만|
+|49|[스파이더 솔리테어](qa-results/studio142/p2/ww-51.jpg)|확인|형상+인쇄|없음|44px 미만|
+|50|[9줄 바둑](qa-results/studio142/p2/salon-go.jpg) [첫 수](qa-results/studio142/p2/salon-go-post.jpg)|확인|형상|없음|24px 미만|
+|51|[테이블 피아노](qa-results/studio142/p2/piano.jpg)|확인|형상|없음|44px 이상|
+|52|[벽바둑](qa-results/studio142/p2/second-1.jpg)|확인|형상|없음|44px 미만|
+|53|[벽바둑 2](qa-results/studio142/p2/second-2.jpg)|확인|형상|없음|44px 미만|
+|54|[이마 포커](qa-results/studio142/p2/second-3.jpg)|확인|인쇄|없음|44px 이상|
+|55|[양면 포커](qa-results/studio142/p2/second-4.jpg)|확인|인쇄|없음|44px 이상|
+|56|[기억 포커](qa-results/studio142/p2/second-5.jpg)|확인|인쇄|없음|44px 이상|
+|57|[방정식 포커](qa-results/studio142/p2/second-6.jpg)|확인|인쇄|없음|44px 이상|
+|58|[하이로 포커](qa-results/studio142/p2/second-7.jpg)|확인|인쇄|없음|44px 이상|
+|59|[페어 드로 포커](qa-results/studio142/p2/second-8.jpg)|확인|인쇄|없음|44px 이상|
+|60|[흑과 백](qa-results/studio142/p2/second-9.jpg)|확인|인쇄|없음|44px 이상|
+|61|[공개 현상금](qa-results/studio142/p2/second-10.jpg)|확인|인쇄|없음|44px 이상|
+|62|[경매 빙고](qa-results/studio142/p2/second-11.jpg)|확인|인쇄|없음|44px 이상|
+|63|[이월 경매](qa-results/studio142/p2/second-12.jpg)|확인|인쇄|없음|44px 이상|
+|64|[무거운 13](qa-results/studio142/p2/second-13.jpg)|확인|인쇄|없음|44px 이상|
+|65|[양날의 경매](qa-results/studio142/p2/second-14.jpg)|확인|인쇄|없음|44px 이상|
+|66|[님](qa-results/studio142/p2/second-15.jpg)|확인|형상|없음|44px 이상|
+|67|[미제르 님](qa-results/studio142/p2/second-16.jpg)|확인|형상|없음|44px 이상|
+|68|[위토프의 게임](qa-results/studio142/p2/second-17.jpg)|확인|형상|없음|44px 이상|
+|69|[촘프](qa-results/studio142/p2/second-18.jpg)|확인|인쇄|없음|44px 미만|
+|70|[케일스](qa-results/studio142/p2/second-19.jpg)|확인|형상|없음|24px 미만|
+|71|[도슨 케일스](qa-results/studio142/p2/second-20.jpg)|확인|형상|없음|24px 미만|
+|72|[도미니어링](qa-results/studio142/p2/second-21.jpg) [첫 수](qa-results/studio142/p2/second-21-post.jpg)|확인|인쇄|없음|44px 미만|
+|73|[크램](qa-results/studio142/p2/second-22.jpg) [첫 수](qa-results/studio142/p2/second-22-post.jpg)|확인|인쇄|없음|44px 미만|
+|74|[스노트](qa-results/studio142/p2/second-23.jpg) [첫 수](qa-results/studio142/p2/second-23-post.jpg)|확인|형상|없음|44px 미만|
+|75|[콜](qa-results/studio142/p2/second-24.jpg) [첫 수](qa-results/studio142/p2/second-24-post.jpg)|확인|형상|없음|44px 미만|
+|76|[미제르 삼목](qa-results/studio142/p2/second-25.jpg) [첫 수](qa-results/studio142/p2/second-25-post.jpg)|확인|형상|없음|44px 이상|
+|77|[오더 앤 카오스](qa-results/studio142/p2/second-26.jpg) [첫 수](qa-results/studio142/p2/second-26-post.jpg)|확인|형상|없음|44px 미만|
+|78|[노택토](qa-results/studio142/p2/second-27.jpg) [첫 수](qa-results/studio142/p2/second-27-post.jpg)|확인|형상|없음|24px 미만|
+|79|[트레블크로스](qa-results/studio142/p2/second-28.jpg) [첫 수](qa-results/studio142/p2/second-28-post.jpg)|확인|형상|없음|24px 미만|
+|80|[SOS](qa-results/studio142/p2/second-29.jpg) [첫 수](qa-results/studio142/p2/second-29-post.jpg)|확인|인쇄|없음|44px 미만|
+|81|[심 삼각형](qa-results/studio142/p2/second-30.jpg)|확인|형상|없음|44px 이상|
+|82|[헥사페시](qa-results/studio142/p2/second-31.jpg)|확인|형상|없음|44px 이상|
+|83|[아마존](qa-results/studio142/p2/second-32.jpg)|확인|형상|없음|44px 미만|
+|84|[기사의 여행](qa-results/studio142/p2/second-33.jpg)|확인|형상|없음|44px 미만|
+|85|[페그 솔리테어](qa-results/studio142/p2/second-34.jpg)|확인|형상|없음|44px 미만|
+|86|[15 퍼즐](qa-results/studio142/p2/second-35.jpg)|확인|인쇄|없음|44px 이상|
+|87|[하노이의 탑](qa-results/studio142/p2/second-36.jpg)|확인|인쇄|없음|44px 이상|
+|88|[개구리 건너기](qa-results/studio142/p2/second-37.jpg)|확인|형상|없음|44px 미만|
+|89|[물통 계량](qa-results/studio142/p2/second-38.jpg)|확인|인쇄|없음|44px 이상|
+|90|[강 건너기](qa-results/studio142/p2/second-39.jpg)|확인|형상|없음|44px 이상|
+|91|[라이트 아웃](qa-results/studio142/p2/second-40.jpg)|확인|형상|없음|44px 미만|
+|92|[색 홍수](qa-results/studio142/p2/second-41.jpg)|확인|형상|없음|44px 미만|
+|93|[사메게임](qa-results/studio142/p2/second-42.jpg)|확인|형상|없음|44px 미만|
+|94|[결합 탐정](qa-results/studio142/p2/second-43.jpg)|확인|인쇄|없음|44px 이상|
+|95|[수열 기억](qa-results/studio142/p2/second-44.jpg)|확인|인쇄|없음|44px 이상|
+|96|[미니 스도쿠](qa-results/studio142/p2/second-45.jpg)|확인|인쇄|없음|44px 이상|
+|97|[네모 로직](qa-results/studio142/p2/second-46.jpg)|확인|인쇄|없음|44px 미만|
+|98|[천칭 추론](qa-results/studio142/p2/second-47.jpg)|확인|형상+인쇄|없음|44px 이상|
+|99|[마천루](qa-results/studio142/p2/second-48.jpg)|확인|인쇄|없음|44px 이상|
+|100|[마방진](qa-results/studio142/p2/second-49.jpg)|확인|인쇄|없음|44px 이상|
+|101|[켄켄 미니](qa-results/studio142/p2/second-50.jpg)|확인|인쇄|없음|44px 이상|
+|102|[표적 수식](qa-results/studio142/p2/second-51.jpg)|확인|인쇄|없음|44px 이상|
+|103|[아줄](qa-results/studio142/p2/salon-azul.jpg)|확인|인쇄|없음|44px 이상|
+|104|[로스트 시티](qa-results/studio142/p2/salon-lost.jpg)|확인|인쇄|없음|44px 이상|
+|105|[캔트 스탑](qa-results/studio142/p2/salon-stop.jpg)|확인|인쇄|없음|44px 이상|
+|106|[럭키 넘버스](qa-results/studio142/p2/salon-lucky.jpg)|확인|형상+인쇄|없음|44px 이상|
+|107|[젝스님트](qa-results/studio142/p2/salon-six.jpg)|확인|인쇄|없음|44px 이상|
+|108|[산토리니](qa-results/studio142/p2/salon-santorini.jpg) [첫 수](qa-results/studio142/p2/salon-santorini-post.jpg)|확인|형상|없음|24px 미만|
+|109|[포 세일](qa-results/studio142/p2/salon-sale.jpg)|확인|인쇄|없음|44px 이상|
+|110|[라스베가스](qa-results/studio142/p2/vegas.jpg)|확인|형상|없음|44px 이상|
+|111|[노 땡스!](qa-results/studio142/p2/salon-thanks.jpg)|확인|인쇄|없음|44px 이상|
+|112|[쇼텐토텐](qa-results/studio142/p2/salon-schotten.jpg)|확인|인쇄|없음|44px 이상|
+|113|[컬러레또](qa-results/studio142/p2/salon-coloretto.jpg)|확인|인쇄|없음|44px 이상|
+|114|[쿼토](qa-results/studio142/p2/salon-quarto.jpg)|확인|형상|없음|44px 이상|
+|115|[하이 소사이어티](qa-results/studio142/p2/salon-society.jpg)|확인|인쇄|없음|44px 이상|
+|116|[라마](qa-results/studio142/p2/salon-lama.jpg)|확인|인쇄|없음|44px 이상|
+|117|[레드 세븐](qa-results/studio142/p2/salon-red.jpg)|확인|인쇄|없음|44px 이상|
+|118|[픽꼬미노](qa-results/studio142/p2/salon-worms.jpg)|확인|인쇄|없음|44px 미만|
+|119|[더 게임](qa-results/studio142/p2/salon-thegame.jpg)|확인|인쇄|없음|44px 이상|
+|120|[퀵소](qa-results/studio142/p2/salon-quixo.jpg)|확인|인쇄|없음|24px 미만|
+|121|[고블렛 고블러스](qa-results/studio142/p2/salon-gobble.jpg)|확인|인쇄|없음|44px 미만|
+|122|[잉카의 황금](qa-results/studio142/p2/salon-inca.jpg)|확인|인쇄|없음|44px 이상|
+|123|[세트](qa-results/studio142/p2/salon-set.jpg)|확인|인쇄|없음|44px 이상|
+|124|[조수 정원](qa-results/studio142/p2/salon-tidal-garden.jpg)|확인|인쇄|없음|44px 미만|
+|125|[등롱 골목](qa-results/studio142/p2/salon-lantern-blocks.jpg)|확인|인쇄|없음|44px 미만|
+|126|[메아리 도예](qa-results/studio142/p2/salon-ceramic-echo.jpg)|확인|인쇄|없음|44px 미만|
+|127|[산호 계단](qa-results/studio142/p2/salon-coral-terraces.jpg)|확인|인쇄|없음|44px 미만|
+|128|[구리 철도](qa-results/studio142/p2/salon-copper-lines.jpg)|확인|인쇄|없음|24px 미만|
+|129|[달빛 우편국](qa-results/studio142/p2/salon-postal-loop.jpg)|확인|인쇄|없음|24px 미만|
+|130|[빙하 관측소](qa-results/studio142/p2/salon-glacier-link.jpg)|확인|인쇄|없음|24px 미만|
+|131|[밀물 다리](qa-results/studio142/p2/salon-tidal-bridges.jpg)|확인|인쇄|없음|24px 미만|
+|132|[약초 상회](qa-results/studio142/p2/salon-herb-consortium.jpg)|확인|인쇄|없음|44px 이상|
+|133|[태엽 시장](qa-results/studio142/p2/salon-clockwork-bazaar.jpg)|확인|인쇄|없음|44px 이상|
+|134|[구름 주방](qa-results/studio142/p2/salon-cloud-kitchen.jpg)|확인|인쇄|없음|44px 이상|
+|135|[종이 대사관](qa-results/studio142/p2/salon-paper-embassy.jpg)|확인|인쇄|없음|44px 이상|
+|136|[혜성 금고](qa-results/studio142/p2/salon-comet-vault.jpg)|확인|인쇄|없음|44px 이상|
+|137|[찻잎 열차](qa-results/studio142/p2/salon-tea-train.jpg) [첫 수](qa-results/studio142/p2/salon-tea-train-post.jpg)|확인|형상|없음|44px 이상|
+|138|[바람 진주](qa-results/studio142/p2/salon-wind-pearl.jpg)|확인|인쇄|없음|44px 이상|
+|139|[화산 우체국](qa-results/studio142/p2/salon-volcano-post.jpg)|확인|인쇄|없음|44px 이상|
+|140|[자정 경매](qa-results/studio142/p2/salon-museum-auction.jpg)|확인|형상+인쇄|없음|44px 이상|
+|141|[신호의 궁정](qa-results/studio142/p2/salon-signal-court.jpg)|확인|형상+인쇄|없음|44px 이상|
+|142|[계절풍 레가타](qa-results/studio142/p2/salon-monsoon-regatta.jpg)|확인|형상+인쇄|없음|44px 이상|
+<!-- end P2 verification -->
+
+## 2026-12-15 · P2 후속 고도화 · Codex
+실기기 검사 제외. 기준은 P2 마지막 실행이다. 현재 브라우저에서 게임판의 빈칸·보유·사용·배치 단계가 다르므로 1개 검출을 전체 교체로 보지 않는다.
+- [x] 작은 칸의 실제 중심 간 거리를 사용해 3×3 확대 선택을 구성했다. 짧은 가로 화면에서 숨겨졌던 이웃 칸을 다시 표시하고 확정과 취소 버튼을 분리했다. 자동 확대와 직접 두기를 선택할 수 있다. 원본 칸 크기와 확대 후 버튼 크기는 별도 집계한다.
+
+- [x] P2 후속 모델. 인쇄 표면의 밝기·모서리·재질을 반영한 높이, 두꺼운 조각의 단면 3단, 주사위의 6면 입체 눈, 칩·깃발·중첩 말·보석·경계석 등 전용 형상을 추가했다. [형상 코드](dist/table-sculpt.js) 및 [렌더러](dist/table-mesh.js).
+- [x] 반발과 음향. 힘과 속도에 따른 14단계 감쇠 운동과 게임별 접촉음 3가지 변주를 구현했다. [효과음 코드](dist/table-resonance.js). 동일 효과음 버스의 음소거와 음량을 따른다. 피아노는 고유 건반 소리를 유지했다.
+- [x] 8종 예비 실행. 오목·케일스·산토리니·고블렛의 568×320에서 확대 패널 내 최소 48px 및 버튼 중심 도달 검사 통과.
+
+### P3 · 실기기 제외 후속 재검증
+
+Edge 한 탭으로 390×844, 568×320, 844×390에서 각 게임 초기 상태를 열었다. 이후 전체화면 전환과 75°→55°→90°→75° 변경, 대표 입력, 음향 신호, 연습 경로를 확인했다. 재시도가 있으면 마지막 결과를 기록한다. [전체 점수표](QA-142-P3-KO.csv) · [검사 근거](qa-results/studio142/p3-summary.json) · [집계](qa/p3-score.cjs)
+
+- [x] 대표 경로 통과 142/142. 판 142종, 조각 142종, 애니메이션 142종, 효과음 또는 건반 142종이다. 접촉음 합성 신호의 표본 해시는 141종이다. 신호 차이는 음질이나 청취 구분 능력의 증명이 아니다.
+- [x] 원래 판에서 44px 미만 53종, 24px 미만 19종. 확대 선택 패널에서 44px 이상 버튼과 중심 도달, 다음 항목 이동, 취소를 확인한 게임은 53종, 해당 화면 조합은 100/100이다. 메뉴에서 선택 모드를 켜고 표본 버튼을 검사했다. 모든 원래 칸이 커졌다는 뜻은 아니다.
+- [x] 가로 확대 패널의 이전 스타일 충돌을 제거한 뒤 터치 시뮬레이션을 별도로 재실행했다. 원래 버튼의 클릭 전달 횟수는 취소 시 0회, 확정 시 1회였다. 버튼 경계·겹침·화면 안쪽·최소 48px까지 확인된 게임은 52종이다. 6볼 퍼즐은 시간 제한 때문에 메뉴로 켠 상태에서 검사했다. 리치 마작은 재실행 시 해당 크기 칸이 사라져 터치 확정 판정을 보류했다. 첫 화면·입력별 검사와 한 판 완주를 구분한다.
+- [x] [8초 음향 비교](qa-results/studio142/p3-contact.wav)에서 만칼라, 체스, 9줄 바둑, 아줄, 젝스님트, 라스베가스, 럭키 넘버스, 벽바둑 순서로 매초 두 번의 추가 접촉음을 재생한다. [검사 코드](qa/p3-audio.cjs)로 141종 × 3가지 파형의 유한 범위와 중복 여부, 첫 변주의 브라우저 기록 일치를 검사했다. 배경음과 기존 효과음을 제외한 합성층이다.
+- [ ] 조각은 대표 상태의 이미지·캔버스 표시를 검사했다. 전 상태의 구성품 목록 대조, 각각의 독립 조형 완성도와 체감 음질·재미는 미확인이다. 실기기 측정은 이번 범위에서 제외했다.
+
+#### 상용작과의 기능 비교
+
+|비교 대상|공개된 비교 요소|현재 빌드에서 확인한 차이|
+|---|---|---|
+|[Clubhouse Games](https://www.nintendo.com/us/store/products/clubhouse-games-51-worldwide-classics-switch/)|도움말, 튜토리얼, 일부 게임의 수 되돌리기, CPU 난이도|시범·연습 진입 및 복습을 확인했다. 난이도별 전체 승률과 무도움 완주 비교는 남았다.|
+|[Tabletop Simulator](https://store.steampowered.com/app/286160/Tabletop_Simulator/)|물리 시뮬레이션과 물체 간 상호작용|판정은 각 엔진이 담당하고 공개된 조각의 투영과 손을 뗀 뒤 감쇠 동작을 구현했다. 자유 충돌과 쌓기의 범위가 더 제한적이다.|
+|[Wingspan](https://store.steampowered.com/app/1054490/Wingspan/)|다양한 개별 애니메이션과 실제 녹음|접촉음은 재질·두께·주파수에 맞춰 합성했다. 실제 녹음이나 모든 조각별 독립 음원은 없다.|
+
+상용작은 공개 자료를 기준으로 비교했다. 동일 기기에서 양쪽을 플레이한 결과가 아니므로 상대 점수와 우열은 보류한다. 기존 10항목 배점과 공용 6영역은 유지하고 완성도·조작감·편의성의 자동 측정치만 갱신했다. 같은 공식의 가중 평균 82.2 → 82.2점, 공용 환산 81.6점. 자동식의 완성도 상한은 89점이다. 90점 달성을 판정할 수 없다.
+
+|번호|게임 및 캡처|적용 방식|작은 칸 확대 통과/화면|터치 확인|기존|현재|미통과|
+|---|---|---|---|---|---|---|---|
+|1|[만칼라](qa-results/studio142/p3/ww-1.jpg)|형상|대상 없음|—|87.1|87.1|없음|
+|2|[점과 상자](qa-results/studio142/p3/ww-2.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-2.jpg)|80.5|80.5|없음|
+|3|[요트 다이스](qa-results/studio142/p3/ww-3.jpg) [진행 후](qa-results/studio142/p3/ww-3-post.jpg)|형상|대상 없음|—|84.3|84.3|없음|
+|4|[사목](qa-results/studio142/p3/ww-4.jpg) [진행 후](qa-results/studio142/p3/ww-4-post.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/ww-4.jpg)|84.7|84.7|없음|
+|5|[히트 앤 블로](qa-results/studio142/p3/ww-5.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/ww-5.jpg)|85.2|85.2|없음|
+|6|[나인 멘스 모리스](qa-results/studio142/p3/ww-6.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/ww-6.jpg)|83.6|83.6|없음|
+|7|[헥스](qa-results/studio142/p3/ww-7.jpg) [진행 후](qa-results/studio142/p3/ww-7-post.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-7.jpg)|81.9|81.9|없음|
+|8|[체커](qa-results/studio142/p3/ww-8.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-8.jpg)|84.1|84.1|없음|
+|9|[토끼와 사냥개](qa-results/studio142/p3/ww-9.jpg)|인쇄 메시|대상 없음|—|84.5|84.5|없음|
+|10|[오목](qa-results/studio142/p3/ww-10.jpg) [진행 후](qa-results/studio142/p3/ww-10-post.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-10.jpg)|81.6|81.6|없음|
+|11|[도미노](qa-results/studio142/p3/ww-11.jpg)|인쇄 메시|대상 없음|—|84|84|없음|
+|12|[차이니즈 체커](qa-results/studio142/p3/ww-12.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-12.jpg)|82.3|82.3|없음|
+|13|[루도](qa-results/studio142/p3/ww-13.jpg)|형상 + 인쇄 메시|대상 없음|—|79.3|79.3|없음|
+|14|[백개먼](qa-results/studio142/p3/ww-14.jpg)|형상|대상 없음|—|85.5|85.5|없음|
+|15|[리버시](qa-results/studio142/p3/ww-15.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-15.jpg)|85.4|85.4|없음|
+|16|[체스](qa-results/studio142/p3/ww-16.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/ww-16.jpg)|85.9|85.9|없음|
+|17|[쇼기](qa-results/studio142/p3/ww-17.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-17.jpg)|84.9|84.9|없음|
+|18|[미니 쇼기](qa-results/studio142/p3/ww-18.jpg)|형상|대상 없음|—|85.1|85.1|없음|
+|19|[하나후다 · 코이코이](qa-results/studio142/p3/ww-19.jpg)|형상|대상 없음|—|83.6|83.6|없음|
+|20|[리치 마작](qa-results/studio142/p3/ww-20.jpg)|인쇄 메시|1/1 · 48px|작은 칸 미재현|82.8|82.8|없음|
+|21|[라스트 카드](qa-results/studio142/p3/ww-21.jpg)|인쇄 메시|대상 없음|—|82.7|82.7|없음|
+|22|[대부호](qa-results/studio142/p3/ww-24.jpg)|인쇄 메시|대상 없음|—|80.1|80.1|없음|
+|23|[세븐스](qa-results/studio142/p3/ww-25.jpg)|인쇄 메시|대상 없음|—|79.8|79.8|없음|
+|24|[스피드](qa-results/studio142/p3/ww-26.jpg)|인쇄 메시|대상 없음|—|82.4|82.4|없음|
+|25|[짝 맞추기](qa-results/studio142/p3/ww-27.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/ww-27.jpg)|80.9|80.9|없음|
+|26|[전쟁](qa-results/studio142/p3/ww-28.jpg)|형상|대상 없음|—|77.5|77.5|없음|
+|27|[타코야키](qa-results/studio142/p3/ww-29.jpg)|형상|대상 없음|—|79.8|79.8|없음|
+|28|[돼지 꼬리](qa-results/studio142/p3/ww-30.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/ww-30.jpg)|76.5|76.5|없음|
+|29|[골프](qa-results/studio142/p3/ww-31.jpg)|경기장|대상 없음|—|85.1|85.1|없음|
+|30|[당구](qa-results/studio142/p3/ww-32.jpg)|경기장|대상 없음|—|84.3|84.3|없음|
+|31|[볼링](qa-results/studio142/p3/ww-33.jpg)|경기장|대상 없음|—|86.1|86.1|없음|
+|32|[다트](qa-results/studio142/p3/ww-34.jpg) [진행 후](qa-results/studio142/p3/ww-34-post.jpg)|경기장|대상 없음|—|83.6|83.6|없음|
+|33|[캐롬](qa-results/studio142/p3/ww-35.jpg)|경기장|대상 없음|—|84.1|84.1|없음|
+|34|[토이 테니스](qa-results/studio142/p3/ww-36.jpg)|경기장|대상 없음|—|83.7|83.7|없음|
+|35|[토이 축구](qa-results/studio142/p3/ww-37.jpg)|경기장|대상 없음|—|83.2|83.2|없음|
+|36|[토이 컬링](qa-results/studio142/p3/ww-38.jpg)|경기장|대상 없음|—|84.2|84.2|없음|
+|37|[토이 복싱](qa-results/studio142/p3/ww-39.jpg)|경기장|대상 없음|—|83.3|83.3|없음|
+|38|[토이 야구](qa-results/studio142/p3/ww-40.jpg)|경기장|대상 없음|—|83.9|83.9|없음|
+|39|[에어 하키](qa-results/studio142/p3/ww-41.jpg)|경기장|대상 없음|—|84.8|84.8|없음|
+|40|[슬롯 카](qa-results/studio142/p3/ww-42.jpg)|경기장|대상 없음|—|82.8|82.8|없음|
+|41|[낚시](qa-results/studio142/p3/ww-43.jpg)|경기장|대상 없음|—|83.7|83.7|없음|
+|42|[배틀 탱크](qa-results/studio142/p3/ww-44.jpg)|경기장|대상 없음|—|82.1|82.1|없음|
+|43|[팀 탱크](qa-results/studio142/p3/ww-45.jpg)|경기장|대상 없음|—|81.8|81.8|없음|
+|44|[사격 갤러리](qa-results/studio142/p3/ww-46.jpg)|경기장|대상 없음|—|83.6|83.6|없음|
+|45|[6볼 퍼즐](qa-results/studio142/p3/ww-47.jpg)|형상|3/3 · 48px|[설정 후 통과](qa-results/studio142/touch3/ww-47.jpg)|80.6|80.6|없음|
+|46|[슬라이딩 퍼즐](qa-results/studio142/p3/ww-48.jpg)|경기장|1/1 · 48px|[통과](qa-results/studio142/touch3/ww-48.jpg)|81.8|81.8|없음|
+|47|[마작 솔리테어](qa-results/studio142/p3/ww-49.jpg)|인쇄 메시|3/3 · 48px|[통과](qa-results/studio142/touch3/ww-49.jpg)|82.4|82.4|없음|
+|48|[클론다이크 솔리테어](qa-results/studio142/p3/ww-50.jpg)|형상 + 인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/ww-50.jpg)|83|83|없음|
+|49|[스파이더 솔리테어](qa-results/studio142/p3/ww-51.jpg)|형상 + 인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/ww-51.jpg)|82.2|82.2|없음|
+|50|[9줄 바둑](qa-results/studio142/p3/salon-go.jpg) [진행 후](qa-results/studio142/p3/salon-go-post.jpg)|형상|3/3 · 44px|[통과](qa-results/studio142/touch3/salon-go.jpg)|82.5|82.5|없음|
+|51|[테이블 피아노](qa-results/studio142/p3/piano.jpg)|형상|대상 없음|—|80.6|80.6|없음|
+|52|[벽바둑](qa-results/studio142/p3/second-1.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/second-1.jpg)|84.5|84.5|없음|
+|53|[벽바둑 2](qa-results/studio142/p3/second-2.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/second-2.jpg)|84.9|84.9|없음|
+|54|[이마 포커](qa-results/studio142/p3/second-3.jpg)|인쇄 메시|대상 없음|—|82.9|82.9|없음|
+|55|[양면 포커](qa-results/studio142/p3/second-4.jpg)|인쇄 메시|대상 없음|—|82.4|82.4|없음|
+|56|[기억 포커](qa-results/studio142/p3/second-5.jpg)|인쇄 메시|대상 없음|—|80.4|80.4|없음|
+|57|[방정식 포커](qa-results/studio142/p3/second-6.jpg)|인쇄 메시|대상 없음|—|81.5|81.5|없음|
+|58|[하이로 포커](qa-results/studio142/p3/second-7.jpg)|인쇄 메시|대상 없음|—|80.9|80.9|없음|
+|59|[페어 드로 포커](qa-results/studio142/p3/second-8.jpg)|인쇄 메시|대상 없음|—|81.4|81.4|없음|
+|60|[흑과 백](qa-results/studio142/p3/second-9.jpg)|인쇄 메시|대상 없음|—|79.2|79.2|없음|
+|61|[공개 현상금](qa-results/studio142/p3/second-10.jpg)|인쇄 메시|대상 없음|—|79.1|79.1|없음|
+|62|[경매 빙고](qa-results/studio142/p3/second-11.jpg)|인쇄 메시|대상 없음|—|82|82|없음|
+|63|[이월 경매](qa-results/studio142/p3/second-12.jpg)|인쇄 메시|대상 없음|—|79.9|79.9|없음|
+|64|[무거운 13](qa-results/studio142/p3/second-13.jpg)|인쇄 메시|대상 없음|—|80.6|80.6|없음|
+|65|[양날의 경매](qa-results/studio142/p3/second-14.jpg)|인쇄 메시|대상 없음|—|79.4|79.4|없음|
+|66|[님](qa-results/studio142/p3/second-15.jpg)|형상|대상 없음|—|83.9|83.9|없음|
+|67|[미제르 님](qa-results/studio142/p3/second-16.jpg)|형상|대상 없음|—|83.7|83.7|없음|
+|68|[위토프의 게임](qa-results/studio142/p3/second-17.jpg)|형상|대상 없음|—|84.5|84.5|없음|
+|69|[촘프](qa-results/studio142/p3/second-18.jpg)|형상 + 인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/second-18.jpg)|84.8|84.8|없음|
+|70|[케일스](qa-results/studio142/p3/second-19.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/second-19.jpg)|78.7|78.7|없음|
+|71|[도슨 케일스](qa-results/studio142/p3/second-20.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/second-20.jpg)|78.4|78.4|없음|
+|72|[도미니어링](qa-results/studio142/p3/second-21.jpg) [진행 후](qa-results/studio142/p3/second-21-post.jpg)|인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/second-21.jpg)|83.2|83.2|없음|
+|73|[크램](qa-results/studio142/p3/second-22.jpg) [진행 후](qa-results/studio142/p3/second-22-post.jpg)|인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/second-22.jpg)|83|83|없음|
+|74|[스노트](qa-results/studio142/p3/second-23.jpg) [진행 후](qa-results/studio142/p3/second-23-post.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-23.jpg)|83.3|83.3|없음|
+|75|[콜](qa-results/studio142/p3/second-24.jpg) [진행 후](qa-results/studio142/p3/second-24-post.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-24.jpg)|82.9|82.9|없음|
+|76|[미제르 삼목](qa-results/studio142/p3/second-25.jpg) [진행 후](qa-results/studio142/p3/second-25-post.jpg)|형상|대상 없음|—|81.8|81.8|없음|
+|77|[오더 앤 카오스](qa-results/studio142/p3/second-26.jpg) [진행 후](qa-results/studio142/p3/second-26-post.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-26.jpg)|81.5|81.5|없음|
+|78|[노택토](qa-results/studio142/p3/second-27.jpg) [진행 후](qa-results/studio142/p3/second-27-post.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/second-27.jpg)|79.5|79.5|없음|
+|79|[트레블크로스](qa-results/studio142/p3/second-28.jpg) [진행 후](qa-results/studio142/p3/second-28-post.jpg)|형상|3/3 · 48px|[통과](qa-results/studio142/touch3/second-28.jpg)|77.9|77.9|없음|
+|80|[SOS](qa-results/studio142/p3/second-29.jpg) [진행 후](qa-results/studio142/p3/second-29-post.jpg)|인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/second-29.jpg)|82.2|82.2|없음|
+|81|[심 삼각형](qa-results/studio142/p3/second-30.jpg)|형상|대상 없음|—|84.3|84.3|없음|
+|82|[헥사페시](qa-results/studio142/p3/second-31.jpg)|형상|대상 없음|—|84.3|84.3|없음|
+|83|[아마존](qa-results/studio142/p3/second-32.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-32.jpg)|83.9|83.9|없음|
+|84|[기사의 여행](qa-results/studio142/p3/second-33.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-33.jpg)|83.5|83.5|없음|
+|85|[페그 솔리테어](qa-results/studio142/p3/second-34.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-34.jpg)|84.5|84.5|없음|
+|86|[15 퍼즐](qa-results/studio142/p3/second-35.jpg)|인쇄 메시|대상 없음|—|84.7|84.7|없음|
+|87|[하노이의 탑](qa-results/studio142/p3/second-36.jpg)|인쇄 메시|대상 없음|—|79.2|79.2|없음|
+|88|[개구리 건너기](qa-results/studio142/p3/second-37.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/second-37.jpg)|80.5|80.5|없음|
+|89|[물통 계량](qa-results/studio142/p3/second-38.jpg)|인쇄 메시|대상 없음|—|83.3|83.3|없음|
+|90|[강 건너기](qa-results/studio142/p3/second-39.jpg)|형상|대상 없음|—|83.2|83.2|없음|
+|91|[라이트 아웃](qa-results/studio142/p3/second-40.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-40.jpg)|84.7|84.7|없음|
+|92|[색 홍수](qa-results/studio142/p3/second-41.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-41.jpg)|83.2|83.2|없음|
+|93|[사메게임](qa-results/studio142/p3/second-42.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/second-42.jpg)|83|83|없음|
+|94|[결합 탐정](qa-results/studio142/p3/second-43.jpg)|인쇄 메시|대상 없음|—|84.7|84.7|없음|
+|95|[수열 기억](qa-results/studio142/p3/second-44.jpg)|인쇄 메시|대상 없음|—|80.5|80.5|없음|
+|96|[미니 스도쿠](qa-results/studio142/p3/second-45.jpg)|인쇄 메시|대상 없음|—|84.5|84.5|없음|
+|97|[네모 로직](qa-results/studio142/p3/second-46.jpg)|인쇄 메시|1/1 · 48px|[통과](qa-results/studio142/touch3/second-46.jpg)|83.3|83.3|없음|
+|98|[천칭 추론](qa-results/studio142/p3/second-47.jpg)|형상 + 인쇄 메시|대상 없음|—|85.5|85.5|없음|
+|99|[마천루](qa-results/studio142/p3/second-48.jpg)|인쇄 메시|대상 없음|—|83.1|83.1|없음|
+|100|[마방진](qa-results/studio142/p3/second-49.jpg)|인쇄 메시|대상 없음|—|83.4|83.4|없음|
+|101|[켄켄 미니](qa-results/studio142/p3/second-50.jpg)|인쇄 메시|대상 없음|—|81.4|81.4|없음|
+|102|[표적 수식](qa-results/studio142/p3/second-51.jpg)|인쇄 메시|대상 없음|—|83.1|83.1|없음|
+|103|[아줄](qa-results/studio142/p3/salon-azul.jpg)|인쇄 메시|대상 없음|—|85.9|85.9|없음|
+|104|[로스트 시티](qa-results/studio142/p3/salon-lost.jpg)|인쇄 메시|대상 없음|—|84.2|84.2|없음|
+|105|[캔트 스탑](qa-results/studio142/p3/salon-stop.jpg)|인쇄 메시|대상 없음|—|80.5|80.5|없음|
+|106|[럭키 넘버스](qa-results/studio142/p3/salon-lucky.jpg)|형상 + 인쇄 메시|대상 없음|—|81.3|81.3|없음|
+|107|[젝스님트](qa-results/studio142/p3/salon-six.jpg)|인쇄 메시|대상 없음|—|83.2|83.2|없음|
+|108|[산토리니](qa-results/studio142/p3/salon-santorini.jpg) [진행 후](qa-results/studio142/p3/salon-santorini-post.jpg)|형상|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-santorini.jpg)|81.7|81.7|없음|
+|109|[포 세일](qa-results/studio142/p3/salon-sale.jpg)|형상|대상 없음|—|82.5|82.5|없음|
+|110|[라스베가스](qa-results/studio142/p3/vegas.jpg)|형상|대상 없음|—|84.5|84.5|없음|
+|111|[노 땡스!](qa-results/studio142/p3/salon-thanks.jpg)|형상 + 인쇄 메시|대상 없음|—|83.7|83.7|없음|
+|112|[쇼텐토텐](qa-results/studio142/p3/salon-schotten.jpg)|형상 + 인쇄 메시|대상 없음|—|81.8|81.8|없음|
+|113|[컬러레또](qa-results/studio142/p3/salon-coloretto.jpg)|인쇄 메시|대상 없음|—|81.9|81.9|없음|
+|114|[쿼토](qa-results/studio142/p3/salon-quarto.jpg)|형상|대상 없음|—|83.4|83.4|없음|
+|115|[하이 소사이어티](qa-results/studio142/p3/salon-society.jpg)|인쇄 메시|대상 없음|—|82.7|82.7|없음|
+|116|[라마](qa-results/studio142/p3/salon-lama.jpg)|인쇄 메시|대상 없음|—|82.3|82.3|없음|
+|117|[레드 세븐](qa-results/studio142/p3/salon-red.jpg)|인쇄 메시|대상 없음|—|81.9|81.9|없음|
+|118|[픽꼬미노](qa-results/studio142/p3/salon-worms.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-worms.jpg)|84|84|없음|
+|119|[더 게임](qa-results/studio142/p3/salon-thegame.jpg)|인쇄 메시|대상 없음|—|81.6|82|없음|
+|120|[퀵소](qa-results/studio142/p3/salon-quixo.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-quixo.jpg)|81.3|81.3|없음|
+|121|[고블렛 고블러스](qa-results/studio142/p3/salon-gobble.jpg)|형상|1/1 · 48px|[통과](qa-results/studio142/touch3/salon-gobble.jpg)|80.3|80.3|없음|
+|122|[잉카의 황금](qa-results/studio142/p3/salon-inca.jpg)|형상 + 인쇄 메시|대상 없음|—|80.3|80.3|없음|
+|123|[세트](qa-results/studio142/p3/salon-set.jpg)|인쇄 메시|대상 없음|—|84.1|84.1|없음|
+|124|[조수 정원](qa-results/studio142/p3/salon-tidal-garden.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-tidal-garden.jpg)|78.9|78.9|없음|
+|125|[등롱 골목](qa-results/studio142/p3/salon-lantern-blocks.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-lantern-blocks.jpg)|79|79|없음|
+|126|[메아리 도예](qa-results/studio142/p3/salon-ceramic-echo.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-ceramic-echo.jpg)|78.8|78.8|없음|
+|127|[산호 계단](qa-results/studio142/p3/salon-coral-terraces.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-coral-terraces.jpg)|78.6|78.6|없음|
+|128|[구리 철도](qa-results/studio142/p3/salon-copper-lines.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-copper-lines.jpg)|80|80|없음|
+|129|[달빛 우편국](qa-results/studio142/p3/salon-postal-loop.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-postal-loop.jpg)|79.9|79.9|없음|
+|130|[빙하 관측소](qa-results/studio142/p3/salon-glacier-link.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-glacier-link.jpg)|80.5|80.5|없음|
+|131|[밀물 다리](qa-results/studio142/p3/salon-tidal-bridges.jpg)|인쇄 메시|2/2 · 48px|[통과](qa-results/studio142/touch3/salon-tidal-bridges.jpg)|81.3|81.3|없음|
+|132|[약초 상회](qa-results/studio142/p3/salon-herb-consortium.jpg)|인쇄 메시|대상 없음|—|81|81|없음|
+|133|[태엽 시장](qa-results/studio142/p3/salon-clockwork-bazaar.jpg)|인쇄 메시|대상 없음|—|80.6|80.6|없음|
+|134|[구름 주방](qa-results/studio142/p3/salon-cloud-kitchen.jpg)|인쇄 메시|대상 없음|—|81.2|81.2|없음|
+|135|[종이 대사관](qa-results/studio142/p3/salon-paper-embassy.jpg)|인쇄 메시|대상 없음|—|79.9|79.9|없음|
+|136|[혜성 금고](qa-results/studio142/p3/salon-comet-vault.jpg)|인쇄 메시|대상 없음|—|78.5|78.5|없음|
+|137|[찻잎 열차](qa-results/studio142/p3/salon-tea-train.jpg) [진행 후](qa-results/studio142/p3/salon-tea-train-post.jpg)|형상|대상 없음|—|78.5|78.5|없음|
+|138|[바람 진주](qa-results/studio142/p3/salon-wind-pearl.jpg)|인쇄 메시|대상 없음|—|78.7|78.7|없음|
+|139|[화산 우체국](qa-results/studio142/p3/salon-volcano-post.jpg)|인쇄 메시|대상 없음|—|78.4|78.4|없음|
+|140|[자정 경매](qa-results/studio142/p3/salon-museum-auction.jpg)|형상 + 인쇄 메시|대상 없음|—|79.8|79.8|없음|
+|141|[신호의 궁정](qa-results/studio142/p3/salon-signal-court.jpg)|형상 + 인쇄 메시|대상 없음|—|79.8|79.8|없음|
+|142|[계절풍 레가타](qa-results/studio142/p3/salon-monsoon-regatta.jpg)|형상 + 인쇄 메시|대상 없음|—|80.3|80.3|없음|
+<!-- p3-end -->

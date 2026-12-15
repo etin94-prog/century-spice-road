@@ -1,0 +1,219 @@
+{
+ "key": "salon-santorini",
+ "errors": [],
+ "free": 3544,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 33,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 25
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 27,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 25
+  },
+  "overflow": 0,
+  "scroll": 60,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 33,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 25,
+   "compact": 25
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 27,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 25,
+   "compact": 25
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 8,
+   "min": 48,
+   "reachable": true,
+   "nearby": 4,
+   "step": true,
+   "clear": true
+  }
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 33,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 25
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 27,
+   "blocked": 0,
+   "small": 25,
+   "tiny": 0,
+   "compact": 25
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 8,
+   "min": 48,
+   "reachable": true,
+   "nearby": 4,
+   "step": true,
+   "clear": true
+  }
+ },
+ "live": {
+  "drawn": {},
+  "mesh": {
+   "pieces": 7,
+   "prints": 0,
+   "boards": 1,
+   "triangles": 20402,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 108,
+  "seen": {
+   "button.piece.t0.salon-painted": [
+    25,
+    "url(\"http://127.0.0.1:59302/art/comp",
+    36,
+    34
+   ]
+  },
+  "decorated": 25,
+  "assets": 25,
+  "bed": true,
+  "canvas": false,
+  "mark": "temple"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.23422442376613617,
+  "samples": 22213,
+  "rms": 0.01742857687263263,
+  "model": -156186482
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 426.11376953125,
+  "y": 184.63104248046875,
+  "tag": "piece t0 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 14,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "after": {
+  "drawn": {
+   "pieces i.worker.mine": 1
+  },
+  "mesh": {
+   "pieces": 22,
+   "prints": 1,
+   "boards": 3,
+   "triangles": 70244,
+   "errors": 0
+  },
+  "meshBoard": "90",
+  "id": 108,
+  "seen": {
+   "span.piece.t5.salon-painted": [
+    1,
+    "url(\"http://127.0.0.1:59302/art/comp",
+    36,
+    34
+   ],
+   "button.piece.t0.salon-painted": [
+    24,
+    "url(\"http://127.0.0.1:59302/art/comp",
+    36,
+    34
+   ]
+  },
+  "decorated": 25,
+  "assets": 25,
+  "bed": true,
+  "canvas": false,
+  "mark": "temple"
+ },
+ "review": true
+}

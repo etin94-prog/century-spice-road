@@ -142,7 +142,11 @@ function render(){
   document.querySelectorAll('#seats .seat').forEach((node,i)=>{
     const reserve=document.createElement('span');
     reserve.className='reserve';
-    reserve.innerHTML=cube(i,1).repeat(game.players[i].left);
+    for(let j=0;j<game.players[i].left;j++){
+      const spare=vegasPicture('die-p'+i+'-1','','reserve-cube');
+      spare.setAttribute('aria-hidden','true');
+      reserve.append(spare);
+    }
     node.lastChild.replaceWith(reserve);
     reserve.setAttribute('aria-label','남은 주사위 '+game.players[i].left);
   });

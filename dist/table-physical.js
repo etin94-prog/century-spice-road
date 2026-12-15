@@ -16,6 +16,27 @@
  const inertia=Math.max(.58,Math.min(1.55,(paper?.55:hard?1.18:round?.9:1)*(.7+depth*.05)));
  const glide=Math.round(46*inertia);
  const rebound=Math.round((108+depth*8)*Math.sqrt(inertia));
+ const dynamics=window.tableResonance?.design(p);
+ const elasticity=dynamics?.bounce??.22;
+ function landingFrames(s,valid){
+   const dx=s.dx||0,dy=s.dy||0,tilt=s.tilt||0;
+   const momentum=valid?Math.min(1,s.velocity||0):0;
+   const hop=valid?Math.min(4,depth*.27+momentum*2.1):0;
+   const count=valid?14:8,frames=[];
+   for(let i=0;i<=count;i++){
+     const u=i/count;
+     // A damped spring returns to the exact original pose. Heavier pieces
+     // overshoot later; paper loses its energy in the first bend.
+     const loss=Math.exp(-(paper?8.2:5.3)*u)*(1-u*u);
+     const cycle=u*Math.PI*(2.2+elasticity*3);
+     const q=Math.cos(cycle)*loss;
+     const h=hop*Math.sin(cycle)*loss;
+     const skew=(s.vx||0)*momentum*loss*Math.sin(cycle)*2;
+     frames.push({translate:(dx*q+skew)+'px '+(dy*q+h)+'px',
+       rotate:(tilt*q+(round?skew*2:skew))+'deg',offset:u})
+   }
+   return frames
+ }
  // Acceleration, decay and sliding response follow the material and profile.
  const kit=document.documentElement.dataset.studio;
  const glass=/^(marble|gems|bead|go|goban|well|pool|peg|light|flood|lamps)$/.test(kit);
@@ -80,6 +101,12 @@
      {f:hz*.85,to:hz*(paper?1.25:1),dur:.042,gain:paper?.02:.054}]);
    // The striking object and the board resonate at different pitches.
    const boardPitch=hz/(1.5+p.partial*.45);
+   // High-frequency edge contact is short on felt, double on a rigid die.
+   if(tumbler||wood||ceramic||glass)body.push({
+     src:'noise',cut:Math.min(7900,hz*(glass?5.3:ceramic?4:2.4)),cutTo:hz*.68,
+     dur:wood?.038:.015,a:.001,gain:felt?.023:.043,at:.012,
+     rep:tumbler?2:1,gap:.025,fall:.41
+   });
    const resonance=Math.min(.15,decay*.8+.02);
    body.push({f:boardPitch,to:boardPitch*.93,at:.009,dur:resonance,gain:paper?.018:round?.036:.043});
    if(p.id===1||p.id===45||[66,67,68].includes(p.id))
@@ -87,6 +114,7 @@
    if(p.id===13||p.id===110||p.id===118)
      body.push({src:'noise',cut:hz*2.1,cutTo:490,dur:.02,gain:.075,at:.06,rep:3,gap:.043,fall:.52});
    addGrain(body);bus.define(contact,body);
+   if(p.id!==51)window.tableResonance?.install(bus,p,contact);
    bus.define(drag,[{src:'noise',cut:paper?4800:hz*1.9,cutTo:paper?2400:hz*.7,dur:.068,gain:.15,a:.012,q:.76},
     {f:hz*.72,to:hz*.64,dur:.051,gain:.019}]);
  }
@@ -94,14 +122,10 @@
  // Select on the same hit plane throughout a press. Rebound only the artwork.
  function settle(s,valid){
    if(calm.matches||!s.art?.isConnected)return;
-   const dx=s.dx||0,dy=s.dy||0;
-   const hop=valid?Math.min(3,depth*.32):0;
-   s.art.animate([
-     {translate:dx+'px '+dy+'px',rotate:(s.tilt||0)+'deg'},
-     {translate:'0px '+hop+'px',rotate:'0deg',offset:.5},
-     {translate:'0px '+(-hop*.4)+'px',rotate:'0deg',offset:.74},
-     {translate:'0px 0px',rotate:'0deg'}],
-     {composite:'add',duration:valid?rebound*weight():Math.round(96+32*inertia),easing:'ease-out'});
+   s.art.animate(landingFrames(s,valid),{
+     composite:'add',duration:valid?rebound*weight()*(1+elasticity+.2*s.velocity):Math.round(96+32*inertia),
+     easing:'linear'
+   });
  }
  function drift(s,e){
    if(calm.matches||!s.art||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
@@ -117,18 +141,20 @@
  const pan=x=>Math.max(-.65,Math.min(.65,(x/innerWidth-.5)*1.3));
  // A quantity preview may replace the heap before release.
  function followHeap(s){
-   if(s.heap==null||s.el.isConnected)return;
-   const replacement=document.querySelectorAll('#surface .heap-choice')[s.heap];
+   if(s.el.isConnected)return;
+   if(s.heap==null&&s.pile==null)return;
+   const replacement=s.pile!=null?document.querySelectorAll('#surface .speed-pile .pile-top')[s.pile]:document.querySelectorAll('#surface .heap-choice')[s.heap];
    if(!replacement||replacement.disabled)return;
    s.el.removeAttribute('data-grip');s.follow?.cancel();s.follow=null;
    s.el=replacement;s.el.dataset.grip='';
-   s.art=replacement.querySelector('.heap-token.taking,.heap-token')
+   s.art=replacement.querySelector('.heap-token.taking,.heap-token,.card-rank')
  }
  function done(e){
    if(e.type==='blur'&&e.target!==window)return;
    const s=current;
    if(!s||e.pointerId!=null&&s.pointer!==e.pointerId)return;
    current=null;
+   s.watch?.disconnect();
    if(e.type==='pointerup')followHeap(s);
    s.el.removeAttribute('data-grip');
    s.bead?.remove();
@@ -175,6 +201,13 @@
    el.style.setProperty('--shine',Math.round(100*(e.clientX-r.left)/Math.max(1,r.width))+'%');
    el.dataset.grip='';
    const s=current={pointer:e.pointerId,el,x:e.clientX,y:e.clientY,distance:0,last:performance.now(),velocity:0};
+   if(el.matches('.speed-pile .pile-top')){
+     // The real-time opponent can rebuild the centre while a pointer is down.
+     // Follow the same pile for feedback only. Never replay the move.
+     s.pile=[...document.querySelectorAll('#surface .speed-pile .pile-top')].indexOf(el);
+     s.watch=new MutationObserver(()=>followHeap(s));
+     s.watch.observe(document.getElementById('surface'),{childList:true,subtree:true})
+   }
    if(el.matches('.heap-choice'))s.heap=[...document.querySelectorAll('#surface .heap-choice')].indexOf(el);
    s.began=performance.now();s.startX=e.clientX;s.startY=e.clientY;
    s.piece=el.matches('.cell,.piece,.move,.playing,.hand-card,.heap-choice,.movable,.glass-hit,.animal-tile,.sim-vertex,.rider,.roll,.vegas-die,.casino,.mah-tile,.garden-token,.last-face,.ivory-piece,.gem,[data-roll]')&&!el.matches('.opt-key,.primary:not(.roll),.empty:not(.legal),.card-back,.back,[draggable=true]');
@@ -192,6 +225,7 @@
    followHeap(s);
    const now=performance.now();
    s.velocity=Math.min(1,d/Math.max(8,now-s.last));
+   s.vx=(e.clientX-s.x)/Math.max(1,d);
    drift(s,e);
    s.last=now;s.x=e.clientX;s.y=e.clientY;s.distance+=d;
    if(s.piece&&!calm.matches&&s.distance>=9*weight()&&s.el.isConnected&&!s.el.hasPointerCapture(e.pointerId)&&!document.querySelector('.finger-preview')){
@@ -204,7 +238,15 @@
      s.trace.style.left=Math.max(0,Math.min(innerWidth-44,s.x-22))+'px';
      s.trace.style.top=Math.min(innerHeight-44,Math.max(0,s.y<62?s.y+18:s.y-59))+'px';
      const turn=round?(s.x-s.startX)*1.15:Math.max(-14,Math.min(14,(s.x-s.startX)*.18/inertia));
-     s.trace.style.rotate=turn+'deg'
+     const projected=window.tableLiftMesh?.(s.el,s.x-s.startX);
+     if(projected){
+       Object.assign(s.trace.style,{backgroundImage:projected,backgroundSize:'contain',backgroundRepeat:'no-repeat',backgroundPosition:'center'});
+       if(s.el.matches('.garden-token')){s.trace.textContent=s.el.textContent;s.trace.classList.add('ranked')}
+     }
+     s.trace.style.rotate=(projected?0:turn)+'deg';
+     const rise=Math.min(10,3+s.velocity*6);
+     s.trace.style.transform='perspective(230px) rotateX('+(paper?-10:4)+'deg) rotateY('+Math.max(-13,Math.min(13,(s.x-s.startX)*.22))+'deg)';
+     s.trace.style.filter='drop-shadow(1px '+rise+'px '+Math.round(rise*.68)+'px #190d086e)'
    }
    if(s.bead){s.bead.style.left=e.clientX+'px';s.bead.style.top=e.clientY+'px'}
    if(performance.now()-travelAt>105&&s.distance>12&&(s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){

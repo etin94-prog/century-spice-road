@@ -1,0 +1,184 @@
+{
+ "key": "ww-1",
+ "errors": [],
+ "free": 4111,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "pieces i.amber": 12,
+   "pieces i.emerald": 12,
+   "pieces i.sapphire": 12,
+   "pieces i.turquoise": 12
+  },
+  "mesh": {
+   "pieces": 5,
+   "prints": 0,
+   "boards": 1,
+   "triangles": 6890,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 1,
+  "seen": {
+   "span.piece.pit.mancala-store": [
+    2,
+    "radial-gradient(at 48% 16%, rgba(43,",
+    67,
+    199
+   ],
+   "span.piece.pit.theirs": [
+    6,
+    "radial-gradient(at 48% 16%, rgba(43,",
+    83,
+    97
+   ],
+   "button.piece.pit.mine": [
+    6,
+    "radial-gradient(at 48% 16%, rgba(43,",
+    83,
+    97
+   ]
+  },
+  "decorated": 14,
+  "assets": 14,
+  "bed": true,
+  "canvas": false,
+  "mark": "seed"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.250451922416687,
+  "samples": 21190,
+  "rms": 0.016895485081169552,
+  "model": 1955761109
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 199.09375,
+  "y": 288.1940689086914,
+  "tag": "piece pit mine movable",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 49,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

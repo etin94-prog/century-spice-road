@@ -1,0 +1,186 @@
+{
+ "key": "salon-ceramic-echo",
+ "errors": [],
+ "free": 2780,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 27,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 21,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 271,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 19,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 27,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 21,
+   "blocked": 0,
+   "small": 16,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints span.model.salon-painted": 3
+  },
+  "mesh": {
+   "pieces": 2,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 5606,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 126,
+  "seen": {
+   "button.piece.t2": [
+    18,
+    "none",
+    50,
+    46
+   ],
+   "span.model.salon-painted": [
+    35,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    42,
+    41
+   ],
+   "button.piece.t0": [
+    1,
+    "none",
+    50,
+    46
+   ],
+   "span.piece.t4": [
+    16,
+    "none",
+    41,
+    46
+   ]
+  },
+  "decorated": 70,
+  "assets": 35,
+  "bed": true,
+  "canvas": false,
+  "mark": "pottery"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t2",
+   "piece t2",
+   "piece t2",
+   "piece t2"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13970761001110077,
+  "samples": 16213
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 213.828125,
+  "y": 192.59375,
+  "tag": "piece t2",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 1,
+  "notes": 8,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

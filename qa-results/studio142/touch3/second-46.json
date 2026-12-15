@@ -1,0 +1,20 @@
+{
+ "key": "second-46",
+ "errors": [],
+ "free": 3476,
+ "where": "small",
+ "spot": {
+  "x": 98.89444732666016,
+  "y": 119.423583984375,
+  "min": 35.94671630859375,
+  "name": "cell legal ivory-piece component-painted"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

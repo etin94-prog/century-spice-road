@@ -1,0 +1,244 @@
+{
+ "key": "ww-7",
+ "errors": [],
+ "free": 3568,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 1,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 8,
+   "min": 48,
+   "reachable": true,
+   "nearby": 4,
+   "step": true,
+   "clear": true
+  }
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 121,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 121,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 7,
+   "min": 48,
+   "reachable": true,
+   "nearby": 3,
+   "step": true,
+   "clear": true
+  }
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 133,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 122,
+   "blocked": 0,
+   "small": 121,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75",
+  "lens": {
+   "open": true,
+   "keys": 7,
+   "min": 48,
+   "reachable": true,
+   "nearby": 3,
+   "step": true,
+   "clear": true
+  }
+ },
+ "live": {
+  "drawn": {},
+  "mesh": {
+   "pieces": 8,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 14930,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 7,
+  "seen": {
+   "button.piece.cell.empty": [
+    121,
+    "none",
+    26,
+    28
+   ],
+   "span.piece.opt-key.on": [
+    1,
+    "linear-gradient(rgb(248, 220, 147), ",
+    57,
+    44
+   ],
+   "button.piece.opt-key": [
+    1,
+    "none",
+    57,
+    44
+   ]
+  },
+  "decorated": 121,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "hex"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell empty legal",
+   "piece cell empty legal",
+   "piece cell empty legal",
+   "piece cell empty legal"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.2273671180009842,
+  "samples": 23799,
+  "rms": 0.013668297310840922,
+  "model": -495588753
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 233.15724182128906,
+  "y": 112.04249572753906,
+  "tag": "piece cell empty legal",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ },
+ "after": {
+  "drawn": {
+   "pieces span.piece.cell": 2
+  },
+  "mesh": {
+   "pieces": 25,
+   "prints": 6,
+   "boards": 3,
+   "triangles": 44850,
+   "errors": 0
+  },
+  "meshBoard": "90",
+  "id": 7,
+  "seen": {
+   "span.piece.cell.occupied": [
+    2,
+    "none",
+    26,
+    28
+   ],
+   "button.piece.cell.empty": [
+    119,
+    "none",
+    26,
+    28
+   ]
+  },
+  "decorated": 121,
+  "assets": 0,
+  "bed": true,
+  "canvas": false,
+  "mark": "hex"
+ }
+}

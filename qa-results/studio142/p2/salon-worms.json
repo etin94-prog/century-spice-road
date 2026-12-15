@@ -1,0 +1,174 @@
+{
+ "key": "salon-worms",
+ "errors": [],
+ "free": 3477,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 84,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 16,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 6,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 10,
+   "blocked": 0,
+   "small": 8,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints span.piece.t1": 16
+  },
+  "mesh": {
+   "pieces": 4,
+   "prints": 4,
+   "boards": 1,
+   "triangles": 7706,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 118,
+  "seen": {
+   "button.piece.t0.salon-painted": [
+    8,
+    "url(\"http://127.0.0.1:64331/art/edit",
+    44,
+    43
+   ],
+   "span.piece.t1.salon-painted": [
+    16,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    33,
+    47
+   ]
+  },
+  "decorated": 24,
+  "assets": 24,
+  "bed": true,
+  "canvas": false,
+  "mark": "cubes"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted",
+   "piece t0 salon-painted"
+  ],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.13485410809516907,
+  "samples": 16582
+ },
+ "training": {
+  "pressure": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 429.90625,
+  "y": 188.42855834960938,
+  "tag": "piece t0 salon-painted",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 2,
+  "notes": 20,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 0,
+   "assisted": 0,
+   "streak": 0,
+   "best": 0,
+   "revisit": -1,
+   "lastDay": ""
+  }
+ },
+ "review": true
+}

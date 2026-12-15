@@ -1,0 +1,144 @@
+{
+ "key": "ww-16",
+ "errors": [],
+ "free": 3491,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 23,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 23,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 23,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 11,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 12,
+   "blocked": 0,
+   "small": 10,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {},
+  "mesh": {
+   "pieces": 0,
+   "prints": 0,
+   "boards": 0,
+   "triangles": 0,
+   "errors": 0
+  },
+  "id": 16,
+  "seen": {
+   "span.piece.cell.light": [
+    27,
+    "linear-gradient(rgba(255, 244, 214, ",
+    42,
+    39
+   ],
+   "span.piece.cell.dark": [
+    27,
+    "linear-gradient(rgba(156, 122, 88, 0",
+    41,
+    39
+   ],
+   "button.piece.cell.light": [
+    5,
+    "linear-gradient(rgba(255, 244, 214, ",
+    43,
+    42
+   ],
+   "button.piece.cell.dark": [
+    5,
+    "linear-gradient(rgba(156, 122, 88, 0",
+    43,
+    42
+   ]
+  },
+  "decorated": 64,
+  "assets": 64,
+  "bed": true,
+  "canvas": false,
+  "mark": "chess"
+ },
+ "details": {
+  "header": [],
+  "controls": [
+   "piece cell light ivory man-p movable",
+   "piece cell dark ivory man-p movable",
+   "piece cell light ivory man-p movable",
+   "piece cell dark ivory man-p movable"
+  ],
+  "ring": 0
+ }
+}

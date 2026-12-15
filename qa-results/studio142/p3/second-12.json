@@ -1,0 +1,181 @@
+{
+ "key": "second-12",
+ "errors": [],
+ "free": 3489,
+ "phone": {
+  "all": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 15,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 1
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 43,
+  "angle": "75"
+ },
+ "small": {
+  "all": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 13,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "wide": {
+  "all": {
+   "obscured": [],
+   "seen": 17,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "controls": {
+   "obscured": [],
+   "seen": 17,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "board": {
+   "obscured": [],
+   "seen": 0,
+   "blocked": 0,
+   "small": 0,
+   "tiny": 0,
+   "compact": 0
+  },
+  "overflow": 0,
+  "scroll": 0,
+  "angle": "75"
+ },
+ "live": {
+  "drawn": {
+   "prints div.playing": 2
+  },
+  "mesh": {
+   "pieces": 3,
+   "prints": 2,
+   "boards": 1,
+   "triangles": 3446,
+   "errors": 0
+  },
+  "meshBoard": "75",
+  "id": 63,
+  "seen": {
+   "div.playing": [
+    2,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    85,
+    113
+   ],
+   "div.playing.back": [
+    1,
+    "url(\"http://127.0.0.1:50209/art/edit",
+    86,
+    114
+   ],
+   "button.hand-card.component-painted.component-lifted": [
+    9,
+    "url(\"data:image/png;base64,iVBORw0KG",
+    44,
+    52
+   ]
+  },
+  "decorated": 3,
+  "assets": 12,
+  "bed": true,
+  "canvas": false,
+  "mark": "carry"
+ },
+ "details": {
+  "header": [],
+  "controls": [],
+  "ring": 0
+ },
+ "full": true,
+ "restored": true,
+ "wave": {
+  "peak": 0.17821234464645386,
+  "samples": 18939,
+  "rms": 0.012533527346799613,
+  "model": 1376958250
+ },
+ "training": {
+  "pressure": true,
+  "pace": true,
+  "blind": true,
+  "guided": true,
+  "retry": true,
+  "finished": true
+ },
+ "angles": [
+  "55",
+  "90",
+  "75"
+ ],
+ "entry": {
+  "x": 143.6936149597168,
+  "y": 217.01637268066406,
+  "tag": "playing",
+  "rank": 1
+ },
+ "grip": true,
+ "trace": true,
+ "feedback": {
+  "contact": 1,
+  "lift": 1,
+  "travel": 1,
+  "notes": 6,
+  "animations": 2,
+  "clean": true,
+  "studio": {
+   "solo": 1,
+   "assisted": 0,
+   "streak": 1,
+   "best": 1,
+   "revisit": -1,
+   "lastDay": "2026-12-15"
+  }
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "key": "ww-50",
+ "errors": [],
+ "free": 3398,
+ "where": "small",
+ "spot": {
+  "x": 36.640625,
+  "y": 133.7060203552246,
+  "min": 43.28125,
+  "name": "piece playing-card red illustrated whole-card"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}

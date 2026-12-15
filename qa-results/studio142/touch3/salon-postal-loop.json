@@ -1,0 +1,20 @@
+{
+ "key": "salon-postal-loop",
+ "errors": [],
+ "free": 3251,
+ "where": "small",
+ "spot": {
+  "x": 222.1640625,
+  "y": 156.69396209716797,
+  "min": 17.401748657226562,
+  "name": "piece t0"
+ },
+ "open": true,
+ "panel": {
+  "inside": true,
+  "min": 48,
+  "gap": true
+ },
+ "cancel": true,
+ "confirm": true
+}
