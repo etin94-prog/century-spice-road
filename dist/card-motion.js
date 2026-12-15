@@ -36,7 +36,9 @@ const cardMotion=(()=>{
 
   function shuffle(anchor,delay=0){
     const quiet=reduce(),length=360*k();
-    cue('riffle',{delay:quiet?0:delay/1000,gain:.88});
+    // On the short Second deals the shuffle and both card impacts overlap.
+    const quickDeal=document.documentElement.dataset.shelf==='second'&&document.querySelector('#surface.cards');
+    cue('riffle',{delay:quiet?0:delay/1000,gain:quickDeal?.59:.88});
     if(quiet||!Element.prototype.animate)return 0;
     if(!anchor?.getClientRects().length)return shuffleStack(delay);
     const cards=anchor.querySelectorAll('.card');

@@ -265,6 +265,9 @@ export function tennis(a) {
   function net(g) {
     const left = court(-1.14, .5), right = court(1.14, .5);
     const y = left.y, k = cam.size;
+    // Painted shadow anchors the net to the court without changing the hit plane.
+    g.fillStyle='#1020163a';g.beginPath();g.moveTo(left.x,y);g.lineTo(right.x,y);
+    g.lineTo(right.x+6*k,y+6*k);g.lineTo(left.x+6*k,y+6*k);g.fill();
     g.fillStyle = '#1b302c78';
     g.fillRect(left.x, y - 13 * k, right.x - left.x, 13 * k);
     for (let x = left.x; x < right.x; x += 5) line(g, x, y, x, y - 13 * k, '#dae2d477', .6);
@@ -453,6 +456,12 @@ export function pitchPosition(pitch,bend){
 export function baseballField(g, a, bases, pitch, contactAt, play, batting, bend, batterX, stance) {
   still(a, g, 'park', park);
   const home = basesXY[0], mound = [300, 209];
+  for(const [x,y] of basesXY.slice(1,4)){
+    g.save();g.translate(x,y);g.scale(1,.58);g.rotate(Math.PI/4);
+    g.fillStyle='#683f24';g.fillRect(-3,-3,10,10);
+    g.fillStyle='#fff0d5';g.fillRect(-5,-5,10,10);
+    g.fillStyle='#c9ae81';g.fillRect(-5,4,10,1);g.restore()
+  }
   const elapsed = a.time - contactAt;
   for (const [x,y] of [[192,170],[400,172],[286,118],[118,134],[486,138]])
     figure(g, x, y, .53, 1-batting);

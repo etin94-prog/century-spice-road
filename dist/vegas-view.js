@@ -216,6 +216,6 @@ function render(){
 $('close').onclick=()=>$('modal').close();
 $('modal').onclose=schedule;
 $('modal').oncancel=e=>{if(!game)e.preventDefault();};
-$('guide').onclick=()=>modal('플레이 방법','<button type="button" id="vegasDemo">주사위 배치 시범</button><div id="demoRoll" aria-live="polite"></div><p>남은 주사위를 모두 굴리고 눈 하나를 고르세요. 그 눈이 나온 주사위는 전부 같은 번호 카지노에 놓습니다.</p><p>모두 배치를 마치면 카지노별로 정산합니다. 같은 개수를 놓은 사람은 모두 제외하고, 남은 사람이 개수 순서대로 가장 큰 지폐부터 한 장씩 받습니다.</p><p>4라운드 합계가 가장 크면 우승합니다. 동점이면 지폐가 많은 사람이 앞서고, 장수도 같으면 공동 순위입니다.</p>');
+$('guide').onclick=()=>modal('플레이 방법','<button type="button" id="vegasDemo">주사위 배치 시범</button><div id="demoRoll" aria-live="polite"></div><p>남은 주사위를 모두 굴리고 눈 하나를 고르세요. 그 눈이 나온 주사위는 전부 같은 번호 카지노에 놓습니다.</p><p>모두 배치를 마치면 카지노별로 정산합니다. 같은 개수를 놓은 사람은 모두 제외하고, 남은 사람이 개수 순서대로 가장 큰 지폐부터 한 장씩 받습니다.</p><p>예를 들어 주사위 수가 3개, 3개, 1개라면 3개씩 놓은 두 명은 빠지고 1개를 놓은 사람이 가장 큰 지폐를 받습니다.</p><p>4라운드 합계가 가장 크면 우승합니다. 동점이면 지폐가 많은 사람이 앞서고, 장수도 같으면 공동 순위입니다.</p>');
 $('setupTop').onclick=setup;
 if(roomIdFromUrl()){if(roomIdFromUrl().startsWith('ce000005'))enterOnline(roomIdFromUrl());else location.replace('index.html'+location.search);}else if(game)render();else setup();

@@ -91,7 +91,7 @@ window.tableParts=`씨앗홈판 amber=호박씨 sapphire=청색씨 emerald=녹�
 등판 light=켜진등 off=꺼진등
 색판 hex=색칸 gem=색선택말
 제거판 gem=색보석
-추리판 card=단서카드 ring=원형 diamond=마름모 square=사각
+추리판 card=단서카드 ring=원형 triangle=삼각 square=사각
 기억등판 light=순서등 keycap=입력키
 수독판 ivory=고정수 panel=숫자패
 노노그램판 ink=칠한칸 cross=제외표식 bar=단서띠

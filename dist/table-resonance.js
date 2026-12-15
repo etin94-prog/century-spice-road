@@ -8,9 +8,10 @@ function design(p){
  const stack=[1,13,14,52,53,66,67,68,109,111,116].includes(p.id);
  const modes=paper?[.56,1.48,3.36]:ring?[1,1.571,2.404,3.081]:[.63,1,1.927,2.641];
  const tail=Math.min(.34,.065+p.tail*.00116);
- const impact=paper?.017:ring?.0035:.007;
- const gap=dice?.049:stack?.024:paper?.028:.016;
- const bounce=dice?.54:stack?.43:paper?.29:ring?.24:.15;
+ const thickness=Math.min(1,p.depth/4);
+ const impact=paper?.009+.016*thickness:ring?.0035:.007;
+ const gap=dice?.049:stack?.024:paper?.018+thickness*.026:.016;
+ const bounce=dice?.54:stack?.43:paper?.19+thickness*.23:ring?.24:.15;
  return {modes,tail,impact,gap,bounce,impacts:dice?4:stack?3:2,paper,ring};
 }
 function synth(p,rate=44100,variant=0){
@@ -24,12 +25,15 @@ function synth(p,rate=44100,variant=0){
    const pitch=base*(1+.028*noise());
    const duration=Math.min(out.length-offset,Math.ceil(rate*m.tail));
    let slow=0,fast=0;
-   const damp=m.paper?.21:m.ring?.07:.13;
+   const damp=m.paper?Math.min(.36,.09+base/2300):m.ring?.07:.13;
    for(let i=0;i<duration;i++){
      const t=i/rate,n=noise();
      slow+=damp*(n-slow);fast+=.63*(n-fast);
      const tick=(fast-slow)*Math.exp(-t/m.impact)*(m.paper?.9:.52);
-     out[i+offset]+=amp*tick*Math.min(1,t*6500);
+     // Paper bends before the trailing edge brushes the cloth.
+     const bend=m.paper?Math.max(0,t-.012-p.depth*.003):0;
+     const brush=bend>0?slow*Math.min(1,bend*140)*Math.exp(-bend/(.016+.006*p.depth))*.45:0;
+     out[i+offset]+=amp*(tick*Math.min(1,t*(m.paper?920:6500))+brush);
    }
    for(const [k,r] of m.modes.entries()){
      const freq=Math.min(rate*.41,pitch*r);

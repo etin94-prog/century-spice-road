@@ -958,7 +958,14 @@ sport(
           g.fillStyle='#e9f3c866'; g.beginPath(); g.ellipse(0,0,7.4,3.9,0,0,Math.PI*2); g.fill();
           g.fillStyle='#10160c'; g.beginPath(); g.ellipse(0,0.3,6,3,0,0,Math.PI*2); g.fill();
           line(g,0,0,15,5,'#0b1a1050',2);
-          line(g,0,0,0,-29,'#fff5d4',2);
+          // Raised cup rim, shaded ferrule and flagpole. Keep the real cup coordinates.
+          g.save();
+          g.lineWidth=1.2;g.strokeStyle='#e9eda7';
+          g.beginPath();g.ellipse(0,0,6.9,3.7,0,0,Math.PI);g.stroke();
+          line(g,.8,0,.8,-29,'#53351d',2.3);
+          line(g,0,0,0,-29,'#fff5d4',1.5);
+          line(g,0,-1,0,-6,'#c87231',1.7);
+          g.restore();
           // the flag stirs in the wind (still when less motion is asked for)
           const wave=calm.matches ? 0 : Math.sin(a.time*3.1)*1.8;
           g.fillStyle='#b73437'; g.beginPath(); g.moveTo(0,-30);
@@ -973,6 +980,15 @@ sport(
           const f=plan(stage ? target : a.aim,{ wind:false, power: stage ? Math.max(.05,needle) : .75 });
           dash(g,b.x,b.y,f.landX,f.landY,'#fff6cdbb',1.6,[2,6]);
           reticle(g,f.x,f.y);
+          // The head follows the aim, with a short backswing while setting power.
+          const heading=Math.atan2(f.landY-b.y,f.landX-b.x);
+          g.save();g.translate(b.x,b.y);g.rotate(heading);
+          g.translate(-13-(stage?10*needle:0),0);
+          const metal=g.createLinearGradient(-4,0,4,0);
+          metal.addColorStop(0,'#43352c');metal.addColorStop(.4,'#f5edda');metal.addColorStop(1,'#746764');
+          line(g,0,4,-17,28,'#1d231e65',3.5);line(g,0,4,-17,28,'#cfc8b7',2);
+          line(g,-13,22,-18,29,'#673725',3.4);
+          g.fillStyle=metal;g.beginPath();g.ellipse(0,0,clubIndex===2?2.6:4,7,0,0,Math.PI*2);g.fill();g.restore();
         }
         windFlag(g);
         if (verdict && a.time-verdict.t < 1 && !v.ended) {
@@ -1471,7 +1487,11 @@ for (const id of [32, 35])
         circle(g, p.x, p.y, 15, gradient(g, p.key || (p.key = 'hole' + p.x + ':' + p.y), () => {
           const hole = g.createRadialGradient(p.x - 3, p.y - 4, 2, p.x, p.y, 15);
           hole.addColorStop(0, '#000');
-          hole.addColorStop(0.7, '#070d0b');
+          hole.addColorStop(0.64, '#070d0b');
+          hole.addColorStop(0.73, '#15231c');
+          hole.addColorStop(0.81, '#060705');
+          hole.addColorStop(0.86, carrom?'#805126':'#65432a');
+          hole.addColorStop(0.89, carrom?'#f7c275':'#b88247');
           hole.addColorStop(1, '#2b3a33');
           return hole;
         }));
@@ -1652,6 +1672,11 @@ for (const id of [32, 35])
           line(g, sx + 2, sy + 3, sx - dir.x * 230 + 2, sy - dir.y * 230 + 3, '#0b1a1455', 7);
           line(g, sx, sy, sx - dir.x * 230, sy - dir.y * 230, '#6b4325', 6);
           line(g, sx, sy, sx - dir.x * 150, sy - dir.y * 150, '#e2c08a', 4.5);
+          line(g,sx-dir.x*7+dir.y,sy-dir.y*7-dir.x,sx-dir.x*147+dir.y,sy-dir.y*147-dir.x,'#ffedbd',.85);
+          for(let i=160;i<221;i+=6){
+            const x=sx-dir.x*i,y=sy-dir.y*i;
+            line(g,x+dir.y*2.6,y-dir.x*2.6,x-dir.y*2.6,y+dir.x*2.6,i%12===4?'#c99759':'#412724',1.3);
+          }
           line(g, sx, sy, sx - dir.x * 5, sy - dir.y * 5, '#f6f1e4', 4.5);
           line(g, sx, sy, sx - dir.x * 1.5, sy - dir.y * 1.5, '#3c6f8e', 4.5);
         }
@@ -3088,6 +3113,12 @@ sport(
           if (swept && stone === slider) {
             // two brushes working the ice just ahead of the stone
             const ahead=camera.project(stone.x + 26*Math.sign(stone.vx || 1),stone.y), wag=calm.matches ? 0 : Math.sin(a.time*40)*size*.25;
+            for(const side of [-1,1]){
+              const bx=ahead.x+side*(size*.25-wag);
+              line(g,bx,ahead.y,bx+side*size*.52,ahead.y-size*.8,'#613d26',2.5);
+              line(g,bx,ahead.y-1,bx+side*size*.52,ahead.y-size*.8-1,'#f0bb71',1);
+              line(g,bx-size*.2,ahead.y-size*.1+2,bx+size*.2,ahead.y+size*.1+2,'#30363a',5);
+            }
             line(g,ahead.x-size*.45+wag,ahead.y-size*.1,ahead.x-size*.05+wag,ahead.y+size*.1,'#f6e7c8',4);
             line(g,ahead.x+size*.05-wag,ahead.y-size*.1,ahead.x+size*.45-wag,ahead.y+size*.1,'#f6e7c8',4);
           }

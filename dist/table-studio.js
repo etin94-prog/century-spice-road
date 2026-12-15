@@ -118,8 +118,16 @@
     const pace=document.createElement('button');
     pace.type='button';pace.textContent='천천히 보기';pace.setAttribute('aria-pressed','false');
     let slow=false;
+    const help=document.createElement('button');
+    help.type='button';help.className='film-hint';help.textContent='힌트 보기';
+    help.onclick=()=>{
+      if(!challenge||!practice||!steps[index]||steps[index].result)return;
+      demonstrate(null);
+      if(!reasons[key]?.[index])summary.textContent=goal;
+    };
+    caption.setAttribute('aria-live','polite');
     pace.onclick=()=>{slow=!slow;pace.textContent=slow?'기본 속도':'천천히 보기';pace.setAttribute('aria-pressed',String(slow));cue()};
-    play.after(pace);
+    play.after(pace,help);
 
     const reasons={
       'ww-7':['지금은 빨간 돌 두 개 사이의 빈 육각형을 찾으세요.','다음 돌은 이미 놓인 빨간 돌과 변을 맞대야 길이 이어져요.'],
@@ -257,7 +265,11 @@
     const previous=document.createElement('button'), next=document.createElement('button');
     previous.textContent='이전 수';next.textContent='다음 수';
     previous.onclick=()=>seek(index-1);
-    next.onclick=()=>seek(index+1);
+    next.onclick=()=>{
+      if(practice)return seek(index+1);
+      if(index>=steps.length)return;
+      clearTimeout(timer);paused=true;advance();
+    };
     play.before(previous); play.after(next);
     // Demonstrate the next press or drag without intercepting input or giving
     // away the answer during an unassisted attempt.
@@ -270,7 +282,7 @@
     let preview,frame;
     function previewStep(){
       cancelAnimationFrame(frame);preview?.cancel();cursor.remove();
-      if(!panel.open||paused||practice||reduced.matches||!steps[index]||steps[index].result)return;
+      if(!panel.open||practice||reduced.matches||!steps[index]||steps[index].result)return;
       frame=requestAnimationFrame(()=>{
         if(!panel.open||!steps[index])return;
         const step=steps[index],start=cells[step.tap],to=step.change.split(' ').find(t=>t.startsWith(step.tap+'>'));
@@ -291,6 +303,7 @@
     function cue() {
       retry.hidden=retryAt<0||!steps[retryAt]||!!steps[retryAt].result||index===retryAt&&challenge&&!reveal;
       pace.hidden=!!practice;
+      help.hidden=!challenge||!practice||reveal||!steps[index]||!!steps[index].result;
       previous.disabled=index===0;
       next.disabled=index===steps.length;
       clearTimeout(timer);
@@ -308,12 +321,17 @@
         cell.classList.toggle('cue',!hiddenHint&&step?.tap===i && !step.result);
         cell.classList.toggle('slide',!hiddenHint&&destination>=0 && step.tap===i);
         cell.classList.toggle('landing',!hiddenHint&&i===destination);
-        cell.dataset.to = destination;
+        cell.dataset.to = hiddenHint ? -1 : destination;
         cell.setAttribute('aria-label', (Math.floor(i/5)+1)+'행 '+(i%5+1)+'열 '+(colors[ink]||ink||'빈칸')+(!hiddenHint&&step?.tap===i?' · 여기':''));
       });
       caption.textContent = step ? step.caption + (practice && slide?' · 점선 쪽으로 밀기':'') :
         (practice?'잘했어요! 이제 실제 판에서 해 보세요.':'따라 하기를 누르면 직접 짚어 볼 수 있어요.');
       play.textContent = !step || practice ? '다시 보기' : paused ? '계속 보기' : '일시정지';
+      if(practice&&!challenge&&step&&!step.result){
+        const coord=n=>(Math.floor(n/5)+1)+'행 '+(n%5+1)+'열';
+        const direction=destination>=0?coord(step.tap)+' → '+coord(destination):coord(step.tap)+' 누르기';
+        summary.textContent=direction+' · '+goal;
+      }
       if(challenge&&practice){
         if(!step)caption.textContent=misses?'도움 '+misses+'회 · 다시 도전해 보세요.':'도움 없이 마쳤어요. 실전에서 한 수 두어 보세요.';
         else if(hiddenHint)caption.textContent=act;

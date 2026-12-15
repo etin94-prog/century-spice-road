@@ -1,4 +1,4 @@
-import { tennis, baseballField, pitchPosition } from './ww-field-sports.js';
+import { tennis, baseballField, pitchPosition } from './ww-field-sports.js?v=p5c';
 import { miniature, material } from './ww-scenery.js';
 import { range, random, games, addDuo } from './ww-core.js';
 // 같은 기기 2인: the face-to-face fields where each person steers a half (a.split).
@@ -805,6 +805,18 @@ for (const id of [37, 41])
         },
         draw(g) {
           still(a, g, 'field' + (a.turned() ? 't' : ''), field);
+          // Inset goal mouths and brushed posts sit outside the scoring line.
+          g.save();
+          for(const end of [0,1]){
+            g.save();if(end){g.translate(600,0);g.scale(-1,1)}
+            g.fillStyle='#16151390';g.fillRect(0,118,7,124);
+            for(const y of [118,242]){
+              g.fillStyle='#594b36';g.fillRect(0,y-2,13,6);
+              g.fillStyle=hockey?'#f0d997':'#fff8dc';g.fillRect(0,y-2,13,3)
+            }
+            g.restore()
+          }
+          g.restore();
           const turn = a.turned() ? Math.PI / 2 : 0;
           // Big faint score on each half: readable without looking up at the status rail.
           g.save();
@@ -1218,7 +1230,8 @@ arcade(
           if (drawn) {
             if (lunging) {
               line(g, x + s * 26, y - 9, x + s * 84, y - (high ? 5 : 35), c, 14);
-              disc(g, ball(x + s * 92, y - (high ? 5 : 35), 16, c));
+              if(!globalThis.tableCast?.(g,'glove',x+s*92,y-(high?5:35),18,p?'#cf3a2e':'#087c83'))
+                  disc(g, ball(x + s * 92, y - (high ? 5 : 35), 16, c));
             }
             continue;
           }
@@ -1793,6 +1806,14 @@ arcade(
       },
       draw(g) {
         still(a, g, 'circuit', circuit);
+          // Chequered pennant just inside the kerb.
+          line(g,503,192,503,162,'#36302a',3);
+          line(g,502,192,502,162,'#f9dbad',1);
+          for(let i=0;i<4;i++)for(let j=0;j<3;j++){
+            const wave=calm.matches?0:Math.sin(a.time*3+i)*1.1;
+            g.fillStyle=(i+j)%2?'#222327':'#fff6e1';
+            g.fillRect(503+i*4,162+j*4+wave,4,4.1)
+          }
         // Curve zones on my lane: too fast here means a skid.
         for (const mid of [0, Math.PI]) {
           g.beginPath();
@@ -2118,6 +2139,18 @@ arcade(
       },
       draw(g) {
         still(a, g, 'pond', pond);
+          // Tension bends the tip, and the line points at the visible float.
+          const bend=phase==='fight'&&fight?Math.min(1,fight.tension):0;
+          g.save();g.translate(300,360);
+          if(phase!=='idle'){
+            line(g,25, -65+bend*17,at.x-300,at.y-360,'#e7f6f070',.8)
+          }
+          for(const [dx,width,tone] of [[1,5,'#16272b88'],[0,3,'#81411e'],[-.7,1,'#f6c070']]){
+            g.strokeStyle=tone;g.lineWidth=width;g.beginPath();g.moveTo(dx,0);
+            g.quadraticCurveTo(11+dx,-48,25+dx,-65+bend*17);g.stroke()
+          }
+          line(g,0,0,4,-16,'#28232b',8);
+          g.restore();
         for (const i of range(22)) {
           const x = ((i * 83 + a.time * 8) % 660) - 30,
             y = 30 + ((i * 53) % 300);
@@ -2620,6 +2653,11 @@ for (const [id, team] of [
             if (!miniature(g, u.p ? 'red-tank' : 'teal-tank', 0, 0, 61, 46)) stamp(g, 'tank' + u.p, 0, 0, 61, 46, tankArt[u.p]);
             g.fillStyle='#ffe4ab';
             for(const y of [-12,10])g.fillRect(-14,y,team ? 12 : 6,2);
+            g.restore();
+            // Brass team marker, readable without distinguishing the two body colours.
+            g.save();g.translate(u.x+15,u.y-15);
+            circle(g,1,2,8,'#25180f99');circle(g,0,0,8,'#f6cd79');circle(g,0,0,6.5,u.p?'#8b3736':'#175e62');
+            g.fillStyle='#fff4d9';g.fillRect(-3,-1,6,2);if(!u.p)g.fillRect(-1,-3,2,6);
             g.restore();
             if (u === me) a.tag(g, '나', ...a.above(u.x, u.y, 38), 14, '#2a2a1f', '#f3cf7ae6');
             else if (!u.p) a.tag(g, '팀', ...a.above(u.x, u.y, 34), 13, '#e9fbff', '#1d5560dd');

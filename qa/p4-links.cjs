@@ -19,7 +19,7 @@ function inspect(){
    }
    const v={hits,art};cache.set(el,v);return v
  }
- for(const e of root.querySelectorAll('.piece,.cell,.playing,.hand-card,.move,.heap-choice,.casino,.animal-tile,.arena,.rider,.model,.sculpt,.pawnModel,.garden-token,.glass-hit,.die,.domino,.heap-token,.component-wall,.tower,.bulb,.boat-art,.cut-gem,.sim-vertex,.vegas-held,.vegas-bill')){
+ for(const e of root.querySelectorAll('.piece,.cell,.playing,.hand-card,.move,.heap-choice,.casino,.animal-tile,.arena,.rider,.model,.sculpt,.pawnModel,.garden-token,.glass-hit,.die,.domino,.heap-token,.component-wall,.tower,.bulb,.boat-art,.cut-gem,.sim-vertex,.vegas-held,.vegas-bill,.row,.deck,.pile,.stock,.card-back,.mah-tile,.keys button,.stack,.tray-stone,.point,.hand,.sculpt.fallen,.component-painted,.tally,.chip,.pit,.wall,.flag,.peg,.key,.rail,.lineMap,.pawn,.ball,.slot')){
    const b=e.getBoundingClientRect();if(!b.width||!b.height||e.closest('[hidden],dialog'))continue;
    const selector=e.localName+'.'+[...e.classList].slice(0,3).join('.');
    const {hits,art}=check(e),sub=[],children=[];

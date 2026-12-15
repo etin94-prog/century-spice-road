@@ -273,6 +273,7 @@ export function touch(c){
 }
 
 // Dragging a finger across the board picks each cell it enters, in order.
+document.addEventListener('board-pan-start',()=>{if(drag?.kind==='cells'){drag=null;swallow=performance.now();}});
 function cellAt(x,y){const el=document.elementFromPoint(x,y)?.closest('#surface .cell');if(!el)return null;return [...el.parentElement.children].indexOf(el);}
 document.addEventListener('pointerdown',e=>{
  if(drag?.kind)return;const c=ctx;if(!c||c.cpu||c.s.end)return;

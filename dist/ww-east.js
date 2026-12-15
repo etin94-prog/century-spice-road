@@ -543,7 +543,7 @@ register(
       if (chosen !== null && (!own || !hand[me].includes(chosen) || pending || prompt)) chosen = null;
       seat(1 - me, p);
       const head = element('div', 'hana-head');
-      head.append(element('b', 'hana-title', '바닥패'), element('span', 'hana-stock', '더미 ' + stock.length));
+      head.append(element('b', 'hana-title', '바닥패'), element('span', stock.length?'hana-stock has-stock':'hana-stock', '더미 ' + stock.length));
       const presentation = element('details', 'hana-presentation');
       presentation.open = presentationOpen;
       presentation.ontoggle = () => { if (presentation.isConnected) presentationOpen = presentation.open; };

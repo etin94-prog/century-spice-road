@@ -166,7 +166,8 @@ register(
         // My draw: one light tick as the tile stands up.
         ui.sfx('tick', { gain: 0.5, pitch: 4 });
         ask(this, opts, '내 차례 · 버릴 패를 누르세요');
-        ui.fx(ui.board.querySelector('.mj-hand .drawn'), 'pop');
+        // Highlight the face without shrinking the tap target on the draw frame.
+        ui.board.querySelector('.mj-hand .drawn')?.classList.add('fresh-draw');
       }
       action_dapai(data) {
         // Every discard redraws the table so the rivers stay current between my turns.

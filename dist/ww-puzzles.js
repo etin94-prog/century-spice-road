@@ -724,7 +724,10 @@ register(
           x:(8-width)/2+col, y:(4-rows.length)/2+row,z,live:true
         });
       }));
-      const faces=shuffle(range(tiles.length/2).map(i=>i%27));
+      // Deal pairs before assigning positions. Existing saves retain their original faces.
+      const suitPool=shuffle(range(27)), pairCount=tiles.length/2;
+      const faces=shuffle([27+random(7),34,
+        ...range(pairCount-2).map(i=>suitPool[i%27])]);
       while(faces.length) {
         const options=shuffle(tiles.filter(free)), a=options[0];
         const b=options.find(t=>t.z===a.z && t.y===a.y && t!==a);
@@ -865,7 +868,7 @@ register(
       tiles.forEach((t) => {
         if (!t.live) return;
         const f = t.f,
-          label = (f % 9) + 1 + names[Math.floor(f / 9)],
+          label = f===34?'매화':f>=27?'東南西北白發中'[f-27]:(f % 9) + 1 + names[Math.floor(f / 9)],
           open = free(t),
           partner = open && selected && selected !== t && selected.f === f;
         const el = ui.button(
@@ -910,7 +913,12 @@ register(
         drawn.set(t, el);
         el.style.gridColumn = t.x + 1;
         el.style.gridRow = t.y + 1;
-        decorateTile(el, 'mps'[Math.floor(f / 9)] + (f % 9 + 1));
+        if(f===34){
+          el.classList.add('blossom-tile');
+          const seal=element('i','plum-roundel');
+          seal.setAttribute('aria-hidden','true');
+          el.replaceChildren(seal);
+        }else decorateTile(el, f>=27?'z'+(f-26):'mps'[Math.floor(f / 9)] + (f % 9 + 1));
         if (!open)
           why(ui, el, at(t.x, t.y, t.z + 1) ? '위에 다른 패가 얹혀 있어서 뺄 수 없어요.' : '왼쪽이나 오른쪽이 비어야 뺄 수 있어요.');
       });

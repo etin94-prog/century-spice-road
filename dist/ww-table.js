@@ -18,7 +18,7 @@ const entry = modules.find(([, ids]) => ids.includes(id));
 if (!entry) {
   location.replace('./#worldwide');
 } else {
-  await import('./ww-' + entry[0] + '.js' + (id === 19 ? '?v=hwatu-slots-1' : entry[0] === 'cards' ? '?v=deal-1' : entry[0] === 'boards' ? '?v=p4g-1' : ''));
+  await import('./ww-' + entry[0] + '.js' + (['precision','arcade','puzzles'].includes(entry[0])?'?v=p5c':id === 20 ? '?v=draw-2' : id === 19 ? '?v=hwatu-p5c' : entry[0] === 'cards' ? '?v=deal-1' : entry[0] === 'boards' ? '?v=p4g-1' : ''));
   const def = games.get(id),
     name = title(id),
     dialog = document.querySelector('#dialog'),

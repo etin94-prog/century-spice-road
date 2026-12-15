@@ -22,6 +22,7 @@ module.exports=async(page,t,x,wait,out,snapshot,probe,startGame)=>{
    const layout=await page.evaluate(probe);
    const v={sample:fixture.samples[phase]?.index??null,read:await page.evaluate(()=>!!window.readPhase),mesh:state.drawn,id:state.id,blocked:layout.all.obscured.slice(0,5),overflow:layout.overflow};
    x.stages.push(v);
+   if(out.endsWith('p5bparts'))v.detail=await page.evaluate(require('./p5b-material.cjs'));
    if(t.key==='ww-30'){
      v.reach=await page.evaluate(async()=>{
        const strip=document.querySelector('.ring-pen');
@@ -93,8 +94,12 @@ module.exports=async(page,t,x,wait,out,snapshot,probe,startGame)=>{
    }
    if(pos){
      const {x:a,y:b}=pos;
+     if(out.endsWith('p5bparts'))await page.evaluate(()=>{traceMix.frames=[];traceMix.on=true});
      await page.mouse.move(a,b);await page.mouse.down();await wait(60);
-     await page.mouse.move(a+(a>400?-22:22),b-5,{steps:3});
+     if(t.key==='piano'){
+       const key=await page.evaluate(({a,b})=>[...document.querySelectorAll('.keys button[data-note]')].map(e=>e.getBoundingClientRect()).map(r=>({x:r.x+r.width/2,y:r.top+r.height*.78})).find(r=>Math.abs(r.x-a)>36&&document.elementFromPoint(r.x,r.y)?.matches('[data-note]')),{a,b});
+       if(key)await page.mouse.move(key.x,key.y,{steps:6});
+     }else await page.mouse.move(a+(a>400?-22:22),b-5,{steps:3});
      await page.evaluate(()=>{
        const back=document.querySelector('.deck-lift');
        if(back){fx.back=true;fx.leak=!!(back.textContent||back.children.length||back.hasAttribute('aria-label'))}
@@ -114,7 +119,25 @@ module.exports=async(page,t,x,wait,out,snapshot,probe,startGame)=>{
      }
      await page.mouse.up();await wait(550);
    }
+   if(out.endsWith('p5bparts')){
+     const {pcm,...meter}=await page.evaluate(()=>traceEnd());
+     v.mix=meter;
+     if(pcm)fs.writeFileSync(out+'/'+t.key+'-'+phase+'.pcm',Buffer.from(pcm,'base64'));
+   }
    v.input=await page.evaluate(()=>({...fx,clean:!document.querySelector('.deck-lift,.sculpt-trace,.contact-point,[data-grip],.piece-contact')}));
+   if(/p5b?parts$/.test(out)){
+     v.after=(await page.evaluate(snapshot)).drawn;
+     if(out.includes('p5c'))v.paint=await page.evaluate(()=>[...paintLog]);
+     v.changed=JSON.stringify(v.after)!==JSON.stringify(v.mesh);
+     if(out.endsWith('p5bparts')&&t.key.startsWith('salon-')){
+       const target=page.locator('#board .salon-deck, #board [data-part=card-back], #board [data-part=well], #board .boardgroup:last-child .piece:last-child').last();
+       if(await target.count()){
+         await target.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center',inline:'center'}));
+         await wait(180);v.scroll=await page.evaluate(require('./p5b-material.cjs'));
+       }
+     }
+     continue;
+   }
    const contact=v.input.cues.find(k=>String(k).startsWith('contact-'));
    const layer=v.input.cues.find(k=>String(k).startsWith('seat-'));
    if(contact&&(!x.sample||layer&&!x.sample.layer)&&t.key!=='piano'){

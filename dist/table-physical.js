@@ -28,8 +28,9 @@
      const u=i/count;
      // A damped spring returns to the exact original pose. Heavier pieces
      // overshoot later; paper loses its energy in the first bend.
-     const loss=Math.exp(-(s.material==='paper'||s.material==='felt'?8.2:5.3)*u)*(1-u*u);
-     const cycle=u*Math.PI*(2.2+elasticity*3);
+     const damping=({paper:8.5,felt:10,wood:5.4,glass:4.1,stone:6.8,dice:4.5,metal:5,ceramic:5.9})[s.material]||5.3;
+     const loss=Math.exp(-damping*u)*(1-u*u);
+     const cycle=u*Math.PI*(2.2+elasticity*3)*Math.sqrt(give);
      const q=Math.cos(cycle)*loss;
      const h=-hop*Math.abs(Math.sin(cycle))*loss;
      const skew=(s.vx||0)*momentum*loss*Math.sin(cycle)*2;
@@ -116,6 +117,10 @@
      body.push({f:hz*1.21,to:hz*.83,at:.055,dur:.034,gain:.032,rep:2,fall:.62,gap:.032});
    if(p.id===13||p.id===110||p.id===118)
      body.push({src:'noise',cut:hz*2.1,cutTo:490,dur:.02,gain:.075,at:.06,rep:3,gap:.043,fall:.52});
+   if(p.id===49)bus.define('spider-edges',[
+     {src:'noise',cut:3850,cutTo:980,dur:.046,a:.004,gain:.18,q:.7,rep:2,gap:.024,fall:.56},
+     {f:370,to:195,a:.002,dur:.049,gain:.093}
+   ]);
    addGrain(body);bus.define(contact,body);
    if(p.id!==51)window.tableResonance?.install(bus,p,contact);
    bus.define(drag,[{src:'noise',cut:paper?4800:hz*1.9,cutTo:paper?2400:hz*.7,dur:.068,gain:.15,a:.012,q:.76},
@@ -205,7 +210,8 @@
    if(calm.matches||!s.art||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
    const x=Math.min(1,Math.max(-1,(e.clientX-s.startX)/30));
    const y=Math.min(1,Math.max(-1,(e.clientY-s.startY)/30));
-   s.dx=x*(paper?5:3)/inertia;s.dy=y*3/inertia;s.tilt=x*p.flex*.52/inertia;
+   const grip=({felt:.63,paper:1.12,stone:.72,glass:1.18,metal:.8,dice:1.06})[s.material]||1;
+   s.dx=x*(paper?5:3)*grip/inertia;s.dy=y*3*grip/inertia;s.tilt=x*p.flex*.52*grip/inertia;
    const frame={translate:s.dx+'px '+s.dy+'px',rotate:s.tilt+'deg'};
    s.follow?.cancel();
    s.follow=s.art.animate([s.previous||{translate:'0px 0px',rotate:'0deg'},frame],
@@ -296,6 +302,12 @@
    const strength=Math.min(.72,(.35+.22*speed+.08*held)*weight()*(felt?.88:1));
    if(e.pointerType==='touch'&&e.isTrusted&&s.distance>12)bus?.buzz?.(depth>=7?'heavy':'commit');
    bus?.cue(contact,{gain:strength,pan:pan(e.clientX),rate:(.98+.12*speed-.025*held)*Math.pow(stiffness,.16)/Math.pow(inertia*weight(),.17),delay:calm.matches?0:(135+depth*10)*.0004});
+   if(p.id===49&&s.el.matches('.playing-card,.sol-stock')){
+     const pile=s.el.closest('.stack');
+     const count=pile?Math.min(6,pile.querySelectorAll('.playing-card').length):1;
+     // A short flutter of card edges, bounded even in a long column.
+     bus?.cue('spider-edges',{gain:.19+.025*count,rate:1.10-count*.038,pan:pan(e.clientX),delay:.038})
+   }
    // Tray animations and explicit confirmations have their own arrival time.
    if(e.isTrusted&&s.material&&!s.el.matches('.roll-pick,.garden-hole,.garden-token'))impact(s.material,e.clientX,.15+speed*.12,calm.matches?0:.047);
    if(speed>.18||held>.52)bus?.cue(echo,{gain:Math.min(.32,strength*(paper?.33:.4+elasticity)),pan:pan(e.clientX),
@@ -334,6 +346,13 @@
    s.began=performance.now();s.startX=e.clientX;s.startY=e.clientY;
    s.piece=el.matches('.cell,.piece,.move,.playing,.hand-card,.heap-choice,.movable,.glass-hit,.animal-tile,.sim-vertex,.rider,.roll,.vegas-die,.casino,.mah-tile,.garden-token,.last-face,.ivory-piece,.gem,[data-roll]')&&!el.matches('.opt-key,.primary:not(.roll),.empty:not(.legal),.card-back,.back,[draggable=true]');
    s.material=material(el);
+   // A die, light or dial stays in its socket. Let the cap rock under drag
+   // without lifting a second piece or changing the action's hit area.
+   if((el.matches('.roll-pick,.lamp')||[13,26,45,46].includes(p.id)&&el.matches('.piece.primary,.sixball-tool'))&&e.isTrusted){
+     s.pad=true;
+     if(p.id===13)s.material='dice';
+     if(p.id===46)s.material='wood';
+   }
    if(e.isTrusted&&el.matches('.playing.back,.card-back,.sol-stock,.hana-card.back')){
      // Lift the public back only. Never clone the hand or use its text.
      bus?.cue(lift,{gain:.19,rate:1.1,pan:pan(e.clientX)});
@@ -397,6 +416,11 @@
      s.trace.style.transform='perspective(230px) rotateX('+(paper?-10:4)+'deg) rotateY('+Math.max(-13,Math.min(13,(s.x-s.startX)*.22))+'deg)';
      s.trace.style.filter='drop-shadow(1px '+rise+'px '+Math.round(rise*.68)+'px #190d086e)'
    }
+   if(s.pad&&!calm.matches&&s.el.isConnected){
+     const tilt=Math.max(-8,Math.min(8,(e.clientX-s.startX)*.35));
+     s.rock?.cancel();
+     s.rock=s.el.animate([{rotate:tilt+'deg',scale:.96},{rotate:'0deg',scale:1}],{duration:175,easing:'ease-out'});
+   }
    if(s.flap){
      const dx=e.clientX-s.startX,dy=e.clientY-s.startY;
      const pull=Math.min(.42,14/Math.max(1,Math.hypot(dx,dy)));
@@ -412,7 +436,7 @@
        s.bead.style.boxShadow='0 0 0 1px #15222b99, inset '+(-Math.round(3+length*6))+'px 0 7px #ffd88477'
      }
    }
-   if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.flap||s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
+   if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.pad||s.flap||s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
      const grain=surfaces[s.material];
      const rough=grain?Math.min(1.25,Math.max(.75,grain[1]/3600)):1;
      bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(s.material==='felt'?.72:1),rate:(.86+.36*s.velocity)*rough/Math.pow(inertia,.23),pan:pan(e.clientX)});

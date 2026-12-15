@@ -7,9 +7,9 @@ import {solved} from './second-solve.js?v=ladder-1';
 import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=replay-1';
 import {rounds} from './second-cards.js?v=ladder-1';
 import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=ladder-1';
-import {decorate} from './second-materials.js?v=p4c';
-import {touch,commitBuzz} from './second-touch.js?v=p4g-1';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p4e';
+import {decorate} from './second-materials.js?v=p5c';
+import {touch,commitBuzz} from './second-touch.js?v=p5b';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p5b';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){
@@ -48,6 +48,8 @@ const order=document.createElement('select'),seatSecond=solved(id)&&!day&&!duo;
 if(seatSecond){const field=document.createElement('label');field.append('내 순서 ',order);order.add(new Option('선공','0'));order.add(new Option('후공 · AI 먼저','1'));
  try{order.value=localStorage.getItem('second-order-'+id)==='1'?'1':'0';}catch{}
  order.onchange=()=>{try{localStorage.setItem('second-order-'+id,order.value);}catch{}restart();};$('#help').append(field);}
+const exclusions=new Set();
+let marking=false;
 const fresh=()=>{const s=newGame(id,day?seedFor(id,day):undefined,level.value,{players});if(seatSecond&&order.value==='1')s.turn=1;return pair?begin(s):s;};
 let zoomed=false,best=null;
 try{zoomed=(localStorage.getItem('second-zoom-'+id)??'off')==='on';if(day){const record=localStorage.getItem(key+'-best');if(record!==null)best=Number(record);}}catch{}
@@ -150,6 +152,16 @@ function paint(){
  if(id===16&&!s.end&&s.heaps.reduce((a,b)=>a+b,0)===1)$('#stage').textContent='마지막 한 알 · 가져가면 패배';
  $('#count').textContent=isCard(id)?'라운드 '+s.round+' / '+rounds(id):solo?s.steps+'수':multi?'':seats[0]+' ●　'+seats[1]+' ◆';
  $('#notice').textContent=multi?(s.end?s.ranking.map((q,r)=>(r+1)+'위 '+seats[q]+' '+s.score[q]+'칸'+(s.score.filter(v=>v===s.score[q]).length>1?'(최대 '+s.largest[q]+')':'')).join(' · '):''):pair?seatText(s.note):duo?(s.note||'').replace('상대가',seats[s.end==='승리'?1:0]+'가'):s.note||'';$('#score').textContent=isCard(id)||id<=2||id===29?seats[0]+' '+s.score[0]+'　·　'+seats[1]+' '+s.score[1]:'';
+ if(id>=5&&id<=8){
+   const bank=$('#score');bank.replaceChildren();
+   s.score.slice(0,2).forEach((score,i)=>{
+     if(i)bank.append(' · ');
+     const pile=block(bank,'span',seats[i]+' '+score);
+     pile.className='bank-pile bank-'+i;
+     pile.style.setProperty('--layers',Math.max(0,Math.min(4,Math.floor(score/3)))+'px');
+     if(score<=0)pile.classList.add('empty');
+   });
+ }
  if(multi)scoreChips(s);
  const ledger=$('#ledger');ledger.hidden=!s.ledger?.length;
  if(!ledger.hidden){const list=ledger.querySelector('ol');list.replaceChildren();for(const item of s.ledger.slice().reverse())block(list,'li',item.round+'회　'+item.note);}
@@ -194,7 +206,18 @@ function paint(){
  if(id===4&&s.faceRules&&s.faceChoice!=null&&i<2&&(s.faceChoice===i||s.faceChoice===2)){
  const chip=block(tile,'i','');chip.className='wager-chip';chip.setAttribute('aria-label','베팅한 면');
  }
- area.append(tile);}}
+ if(!i&&id===12&&s.carry){
+   const stock=block(tile,'span',(s.carry>0?'+':'')+s.carry);
+   stock.className='reserve-pack';
+   stock.setAttribute('aria-label','이월 '+s.carry+'점');
+ }
+ area.append(tile);}
+ if(id===8&&s.phase==='choose'){
+   const deck=block($('#stage'),'span','덱');
+   deck.className='reserve-pack swap-stock';
+   deck.setAttribute('role','img');deck.setAttribute('aria-label','교체용 더미 · A와 B 중 한 장을 눌러 교체');
+ }
+ }
  else if(s.heaps){
   area.className='heaps heap-picker';
   const selectHeap=(i)=>{heapChoice=i;quantity=1;cue('bead');paint();};
@@ -218,8 +241,14 @@ function paint(){
  pieces.forEach((v,i)=>{const token='c'+i, active=!cpu&&!s.end&&choices.has(token), selected=prefix.includes(token);
  const tile=btn(v.text,()=>choose(token),'cell '+v.cls+(selected?' picked':'')+(active?' legal':''));
  if(id===41)tile.dataset.hue=s.b[i];
+ if(id===37&&!s.b[i])tile.classList.add('frog-well');
+ if(id===31&&(!Math.floor(i/s.n)||Math.floor(i/s.n)===s.n-1))tile.classList.add(i<s.n?'goal-top':'goal-bottom');
  if(id===50&&s.cage){
   const group=s.cage[i];
+  tile.dataset.cage=String(group);
+  for(const [edge,j] of [['left',i%s.n?i-1:-1],['right',i%s.n===s.n-1?-1:i+1],['top',i-s.n],['bottom',i+s.n]]){
+    if(s.cage[j]!==group)tile.style.setProperty('--cage-'+edge,'3px')
+  }
   if(i%s.n===0||s.cage[i-1]!==group)tile.style.borderLeft='2px solid #ffd373';
   if(i<s.n||s.cage[i-s.n]!==group)tile.style.borderTop='2px solid #ffd373';
  }
@@ -311,6 +340,28 @@ function paint(){
  }
  area.append(tile);});
  if(!pieces.length&&hint){block(area,'strong',hint);$('#hint').textContent='';}}
+ if(id===46&&!s.end&&!reviewing){
+   const key=document.createElement('button');
+   key.type='button';key.className='mark-mode';
+   const label=()=>{key.textContent=marking?'× 표시 중 · 칠하기로 전환':'× 빈칸 표시';key.setAttribute('aria-pressed',String(marking))};
+   key.onclick=()=>{marking=!marking;label()};label();controls.append(key);
+   [...area.querySelectorAll('.cell')].forEach((el,i)=>{
+     const name=el.getAttribute('aria-label')||'';
+     const sync=()=>{
+       el.toggleAttribute('data-excluded',exclusions.has(i));
+       el.setAttribute('aria-label',name+(exclusions.has(i)?' · 빈칸 표시':''))
+     };
+     if(s.b[i])exclusions.delete(i);
+     sync();
+     el.addEventListener('click',e=>{
+       if(!marking)return;
+       e.stopImmediatePropagation();e.preventDefault();
+       if(s.b[i])return;
+       if(exclusions.has(i))exclusions.delete(i);else exclusions.add(i);
+       sync()
+     },true);
+   })
+ }
  if(id===30&&!s.end&&!cpu)$('#stage').textContent=(duo?seats[s.turn]+' · ':'')+'선 또는 양 끝 꼭짓점을 누르세요';
  const hasGrid=id!==30&&area.classList.contains('board');$('#zoom').hidden=!hasGrid;
  $('#zoom').textContent=zoomed?'판 맞춤':'판 확대';$('#zoom').setAttribute('aria-pressed',String(zoomed));
@@ -333,6 +384,7 @@ function paint(){
  }
  }
  if(!s.heaps&&!cpu&&!s.end)for(const [token,m] of choices){if(/^c\d+$/.test(token))continue;const key=btn(id===41?m.label+' '+['●','▲','◆','✦'][Number(token)]:m.key.includes('/')?token:m.label,()=>choose(token));key.dataset.token=token;
+ if((id===51||id===6)&&['+','−','×','÷'].includes(token))key.classList.add('math-key');
  if(!pair&&isCard(id)&&s.phase==='choose')key.addEventListener('table-preview',({detail})=>{
     const pick=Number(token),cards=[...area.children];
     if(id===3)detail.message=pick?'승패 ±'+(pick+1+Number(!!s.cpuBet))+'칩'+(pick===2?' · 상대 포기 시 +'+(1+Number(!!s.cpuBet)):''):'포기 −1칩';
@@ -394,7 +446,7 @@ function openingDeal(){
  const delay=cardMotion.shuffle();
  cardMotion.deal(cards,{delay});
 }
-function restart(){if(reviewing)return;heapChoice=null;quantity=1;state=fresh();if(log)log=matchLog.freshLog(state);history=[];prefix=[];save();paint();if(isCard(id))openingDeal();}
+function restart(){if(reviewing)return;heapChoice=null;quantity=1;marking=false;exclusions.clear();state=fresh();if(log)log=matchLog.freshLog(state);history=[];prefix=[];save();paint();if(isCard(id))openingDeal();}
 $('#undo').onclick=()=>{if(reviewing)return;const limited=level.value==='Hard';if(history.length){state=history.pop();log=matchLog.rewind(log,state);state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;

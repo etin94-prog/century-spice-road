@@ -49,7 +49,7 @@ function wallComputer(s,options,level){
 // and how many of the strongest replies are checked (SOS takes a smaller random share: a random letter
 // there usually hands over a line); look is the share of moves on tables 26 and 32 chosen by
 // scoring the whole board (2: every move, also assuming the best reply on 26).
-export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:.2}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
+export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:.2}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.68}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
 // Exact margin over the remaining SOS moves. Scoring keeps the turn.
 // The memo stores future points, independent of the current score and seat.
 function sosFinish(s,options){
@@ -136,6 +136,22 @@ export function computer(s,options,level="Medium"){if(s.id<=2)return wallCompute
  const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
  // The two open boards are scored as a whole: Amazons by the territory a move leaves (arrow included),
  // order and chaos by the open windows.
+ // Col: taking a shared square costs the opponent a move. Prefer edges
+ // where the adjacent squares are already inaccessible to our colour.
+ if(s.id===24&&level!=='Easy'&&(level!=='Medium'||Math.random()<.66)){
+   const own=new Set(options.map(m=>Number(m.key.slice(1))));
+   const rival=s.turn?'●':'◆',n=s.n;
+   const scores=options.map(m=>{
+     const i=Number(m.key.slice(1));
+     const adjacent=[i-n,i+n];
+     if(i%n)adjacent.push(i-1);
+     if(i%n<n-1)adjacent.push(i+1);
+     const shared=!adjacent.some(j=>s.b[j]===rival);
+     return (shared?1.5:0)-adjacent.filter(j=>own.has(j)).length;
+   });
+   const best=Math.max(...scores);
+   return pick(options.filter((_,i)=>scores[i]===best));
+ }
  const after=m=>{const b=s.b.slice(),[a,z,k]=m.key.split('/');if(s.id===26)b[Number(a.slice(1))]=z;else{b[Number(a.slice(1))]='';b[Number(z.slice(1))]=s.turn?'◆':'●';b[Number(k.slice(1))]='▧';}return b;};
  const look=cfg.look?.[s.id]||0,judged=Math.random()<look,bonus=new Map(),rank=m=>{if(!judged)return m.rank;if(!bonus.has(m.key))bonus.set(m.key,s.id===32?amazonTerritory(s.n,after(m),s.turn)*.5:orderValue(after(m),s.n,s.turn,look>1)*.3);return m.rank+bonus.get(m.key);};
  const candidates=options.map(m=>({m,noise:Math.random()})).sort((a,b)=>rank(b.m)-rank(a.m)||b.noise-a.noise).slice(0,s.id===32&&!cfg.replies?5:cfg.width);

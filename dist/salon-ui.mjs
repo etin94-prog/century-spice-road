@@ -1,4 +1,4 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=print-3";
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=p5c";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=print-3";
@@ -665,6 +665,24 @@ function render() {
     g.items.forEach(({ v: label, t, components, part }, i) => {
       const paintBoard = node => {
         if(part?.key)node.dataset.part=part.key;
+        if(id==="red"&&g.label==="현재 규칙"){
+          node.classList.add("rule-stack");
+          node.style.setProperty("--layers",Math.min(5,s.canvas?.length||0)+"px");
+          node.setAttribute("aria-label",label+" · 규칙 더미 "+(s.canvas?.length||0)+"장");
+          node.dataset.stack=String(s.canvas?.length||0);
+        }
+        if(id==="six"&&g.label==="누적 벌점"&&s.pen[i]>0){
+          accessory(node,"six/card-back","salon-accessory penalty-pack");
+          node.style.setProperty("--layers",Math.min(5,Math.ceil(s.pen[i]/4))+"px");
+        }
+        if(id==="go"&&g.cols===9&&i===0&&Array.isArray(s.moves)){
+          const count=s.moves.filter(m=>Number.isInteger(m)&&m>=0).length-s.board.filter(Boolean).length;
+          if(count>0){
+            const cup=element("span","stone-cup","잡은 돌 "+count);
+            cup.title="양쪽이 잡은 돌 합계 · 면적 계가에 별도 가산하지 않습니다";
+            box.querySelector("h3").append(cup);
+          }
+        }
         if(g.key==='reveal'&&s.lastBids?.filter(x=>x===part.count).length>1&&id==='signal-court')node.dataset.tie='';
         if(id==='tidal-bridges'&&part?.kind==='rail'&&part.owner<0&&s.round<6&&Math.floor((part.y-1)/2)===s.round%4)node.dataset.nextTide='';
         if (id==="azul" && label==="·" && g.cols===5 && g.label.includes("벽면")) {
@@ -763,7 +781,7 @@ function render() {
     fragment.append(box);
   }
   const backPiles = {
-    lost: s.deck, six: s.deck, sale: s.buy?s.houses:s.checks, thanks: s.deck,
+    set: s.deck, lost: s.deck, six: s.deck, sale: s.buy?s.houses:s.checks, thanks: s.deck,
     schotten: s.deck, coloretto: s.deck, society: s.deck, lama: s.deck,
     red: s.deck, lucky: s.bag, inca: s.deck,
   };
@@ -784,7 +802,8 @@ function render() {
       tray.append(token);
       return token;
     };
-    take(m=>m.label==="새 클로버 뽑기","garden-bag",String(stock.length),"새 클로버 뽑기 · 남은 "+stock.length+"개");
+    const bag=take(m=>m.label==="새 클로버 뽑기","garden-bag",String(stock.length),"새 클로버 뽑기 · 남은 "+stock.length+"개");
+    if(stock.length)accessory(bag,"lucky/clover-back","salon-accessory bag-lid");
     if (s.draw && !observing) {
       const picked=take(()=>false,"garden-token",String(s.draw),"선택한 클로버 "+s.draw);
       picked.classList.add("in-hand");
@@ -812,9 +831,21 @@ function render() {
     box.append(element("h3","","남은 더미"));
     const stack=element("span","piece salon-deck",String(stock.length));
     stack.style.setProperty("--stack-depth",Math.min(7,Math.ceil(stock.length/10))+"px");
-    salonArt(stack,id+"/"+(id==="lucky"?"clover-back":"card-back"));
+    if(id==="set")stack.classList.add("pattern-pack");
+    else salonArt(stack,id+"/card-back");
     box.append(stack);
     fragment.append(box);
+  }
+  if(id==="worms"){
+    const turned=16-s.grill.length-s.stacks.flat().length;
+    if(turned>0){
+      const title=fragment.querySelector("h3");
+      if(title){
+        const marker=element("span","turned-count","제외 "+turned);
+        accessory(marker,"worms/tile-back","salon-accessory turned-worm");
+        title.append(marker);
+      }
+    }
   }
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
@@ -1012,7 +1043,7 @@ function showGoal() {
 }
 // Keep the exercise state intact, including random hands and dice. Run the
 // demonstration on a copy, then give the same position back to the player.
-function previewMove() {
+function previewMove(manual=false) {
   lesson.preview = s;
   s = structuredClone(s);
   const move = engines[id](s).moves.find(m => lesson.step.want.test(m.group + "|" + m.label));
@@ -1028,7 +1059,10 @@ function previewMove() {
   ],{duration:680,iterations:2,easing:"ease-in-out"});
   target?.scrollIntoView({block:"center",inline:"nearest"});
   lessonStrip();
-  lesson.demoTimer = setTimeout(() => {
+  const current=lesson;
+  const finishDemo=()=>{
+    if(lesson!==current||!lesson.preview||lesson.note)return;
+    clearTimeout(lesson.demoTimer);
     target?.classList.remove("demo-touch");
     const reveal = playLessonMove(move, target);
     playFeedback(cardAudio, id, move, false);
@@ -1041,7 +1075,16 @@ function previewMove() {
     lessonStrip();
     $("lesson").scrollIntoView({block:"nearest"});
     reveal?.();
-  }, 1600);
+  };
+  const hold=element('button','lesson-next',manual?'결과 보기':'잠깐 멈추기');
+  hold.type='button';
+  hold.onclick=()=>{
+    clearTimeout(lesson.demoTimer);
+    if(hold.textContent==='결과 보기')return finishDemo();
+    hold.textContent='결과 보기';
+  };
+  $("lesson").querySelector('.lesson-keys')?.append(hold);
+  if(!manual)lesson.demoTimer=setTimeout(finishDemo,1600);
 }
 function retryMove() {
   clearTimeout(lesson.demoTimer);

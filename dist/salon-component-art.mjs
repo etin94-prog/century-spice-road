@@ -116,8 +116,8 @@ export function salonPiece(node, id, area, label, tone) {
   } else if (id === 'lama' && /^(나|AI [1-3]) \d+$/.test(label)) {
     const score = Number(label.split(' ').at(-1));
     if (score>0) {
-      for (let i=0;i<Math.min(9,Math.floor(score/10));i++) accessory(node,'lama/chip-black');
-      for (let i=0;i<Math.min(9-Math.floor(score/10),score%10);i++) accessory(node,'lama/chip-white');
+      for (let i=0;i<Math.min(9,Math.floor(score/10));i++) accessory(node,'lama/chip-black','salon-accessory black-counter');
+      for (let i=0;i<Math.min(9-Math.floor(score/10),score%10);i++) accessory(node,'lama/chip-white','salon-accessory white-counter');
     }
   } else if (id === 'sale' && label.includes('입찰') && area === 'score') {
     const bid = Number(label.match(/입찰 (\d+)/)?.[1] || 0);
@@ -148,7 +148,7 @@ export function salonPiece(node, id, area, label, tone) {
       if (label.startsWith('스캔들')) path='society/scandal';
       if (label.startsWith('추문')) path='society/gossip';
       if (label.startsWith('실수')) path='society/faux-pas';
-      if (/^\d+ 내기$/.test(label)) path='society/money-face';
+      if (/^(?:\+\d+|\d+ 내기)$/.test(label)) path='society/money-face';
     }
     if (id==='lama' && /^(라마|[1-6])(?: 내기)?$/.test(label)) path='lama/face-'+(n||'llama');
     if (id==='red' && Number.isInteger(tone) && tone>=0 && tone<7 && !node.dataset.face?.includes('command'))

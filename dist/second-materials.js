@@ -26,6 +26,7 @@ export function decorate(s,area){
    if(side!=='right'&&side!=='bottom')continue;
    const wall=make('i','component-wall '+side);wall.setAttribute('aria-hidden','true');
    // Seats 2 and 3 (3-4 players) recolour the teal and red art with CSS filters (second.css .tint-2/.tint-3).
+   wall.dataset.finish=[0,1,1,0][owner]?'red':'teal';
    if(owner>1)wall.classList.add('tint-'+owner);
    secondArt(wall,'shared/'+(side==='right'?'vwall-':'wall-')+([0,1,1,0][owner]?'red':'teal'));el.append(wall);
   }
@@ -39,6 +40,10 @@ export function decorate(s,area){
  if(s.id===31&&v)piece=v==='◆'?9:8;
  if(s.id===32&&v)piece=v==='▧'?17:10;
  if(s.id===33&&i===s.pos)piece=11;
+ if(s.id===33&&v&&i!==s.pos){
+   const stamp=make('i','visited-stud');stamp.setAttribute('aria-hidden','true');
+   el.replaceChildren(stamp);el.setAttribute('aria-label',(el.getAttribute('aria-label')||el.title||String(i+1))+' 방문 완료');
+ }
  if(s.id===34&&v===1)piece=12;
  if(s.id===37&&v)piece=13;
  if(s.id===40)piece=v?15:16;
@@ -148,13 +153,14 @@ export function decorate(s,area){
   const drawing=svg('svg',{viewBox:'0 0 '+s.n+' '+s.n,preserveAspectRatio:'none','aria-hidden':'true',class:'sos-lines'});
   for(const [i,cells] of s.scoringLines.entries()){
    const first=cells[0],last=cells.at(-1);
-   const line=svg('line',{x1:first%s.n+.5,y1:(first/s.n|0)+.5,x2:last%s.n+.5,y2:(last/s.n|0)+.5});
+   const line=svg('line',{class:'sos-rail',x1:first%s.n+.5,y1:(first/s.n|0)+.5,x2:last%s.n+.5,y2:(last/s.n|0)+.5});
    line.style.animationDelay=i*140+'ms';drawing.append(line);
   }
   area.append(drawing);
  }
  if(s.id===36){cells.forEach((el,i)=>{el.replaceChildren();const peg=make('span','spindle');secondArt(peg,'g36/rod');for(const v of s.rods[i].slice().reverse()){const ring=make('i','ring r'+v,String(v));ring.style.width=(20+v*Math.min(17,68/s.rods.flat().length))+'%';peg.append(ring);secondArt(ring,'g36/disc-'+v);}el.append(peg,make('small','',String.fromCharCode(65+i)));});}
- if(s.id===38){area.replaceChildren();for(const [i,capacity] of (s.jug||[3,5]).entries()){const glass=make('div','glass');glass.classList.add(i?'tall':'short');glass.style.setProperty('--fill',s.water[i]/capacity*100+'%');glass.append(make('strong','',s.water[i]+' L'),make('small','',capacity+' L'));area.append(glass);}}
+ if(s.id===38){area.replaceChildren();for(const [i,capacity] of (s.jug||[3,5]).entries()){const glass=make('div','glass');glass.classList.add(i?'tall':'short');glass.style.setProperty('--fill',s.water[i]/capacity*100+'%');if(s.water[i]>0)glass.append(make('i','water-rim'));
+ glass.append(make('strong','',s.water[i]+' L'),make('small','',capacity+' L'));area.append(glass);}}
  if(s.id===39){area.replaceChildren();area.classList.add('river-table');const river=make('i','river-art');const boat=make('i','boat-art '+(s.bank[0]?'arrival':'departure'));area.append(river,boat);secondArt(river,'g39/river');secondArt(boat,'g39/boat');for(const bank of [0,1]){const shore=make('div','shore');shore.append(make('small','',bank?'맞은편':'출발지'));['farmer','wolf','goat','cabbage'].forEach((v,i)=>{if(s.bank[i]===bank){const img=document.createElement('img');img.src='art/second/'+v+'.webp';img.alt=['농부','늑대','염소','양배추'][i];shore.append(img);}});area.append(shore);}}
  if(s.id===15||s.id===16||s.id===17){area.querySelectorAll('strong').forEach((el,i)=>{el.replaceChildren();for(let j=0;j<s.heaps[i];j++)el.append(miniature(s.id===16?5:4,'heap-token'));});}
  if(s.id===46||s.id===48){const n=s.n,clues=[];const f=v=>s.id===46?v.join('').split('0').filter(Boolean).map(a=>a.length).join('·')||'0':v.filter((a,j)=>a>Math.max(0,...v.slice(0,j))).length;
@@ -179,7 +185,12 @@ function drawSim(s,area){
  s.b.forEach((pair,i)=>{
   const [p,q]=pair.split('—').map(c=>points[c.charCodeAt(0)-65]);
   const pos={x1:p[0],y1:p[1],x2:q[0],y2:q[1]};
-  const ink=svg('line',{...pos,class:'ink owner'+s.owners[i]});drawing.append(ink);
+  const owner=s.owners[i];
+ const ink=svg('line',{...pos,class:'ink owner'+owner});
+ if(owner===0||owner===1){
+   drawing.append(svg('line',{...pos,class:'cord-shadow',transform:'translate(0 1.8)'}),ink,
+    svg('line',{...pos,class:'cord-glint',transform:'translate(0 -.75)'}));
+ }else drawing.append(ink);
  });
  s.b.forEach((pair,i)=>{
   if(actions[i].disabled)return;

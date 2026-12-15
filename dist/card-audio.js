@@ -2,6 +2,7 @@
 
 const cardAudio = (() => {
   const key = 'worldwide-card-audio-v1';
+  window.deskVolume=()=>volume.effects/100;
   const volume = {music:22, effects:65, voice:85};
   let haptic = true;
   try {
@@ -406,12 +407,18 @@ const cardAudio = (() => {
       const voice = voices[known ? kind : 'tick'];
       const start = context.currentTime + .008 + o.delay;
       sounding = sounding.filter(span => span[1] > context.currentTime);
-      if (sounding.filter(span => span[0] <= start && span[1] > start).length >= 12) return;
-      const play = known ? o : {...o, gain: o.gain * .6};
+      const active = sounding.filter(span => span[0] <= start && span[1] > start);
+      if (active.length >= 12) return;
+      const tactile = /^(seat|settle|pickup|travel|skid|contact|return)-/.test(kind);
+      const voicesAtHit = tactile ? active.filter(span => span[2]).length : 0;
+      // Keep the first attack clear and attenuate overlapping tails, never the melody.
+      const factor = 1 / Math.sqrt(1 + .52 * voicesAtHit);
+      const play = {...o, gain: o.gain * (known ? 1 : .6) * factor};
+      if (tactile) entry.mixGain = play.gain;
       try {
         for (let i = 0; i < o.count; i++) voice(context, buses.effects, start + i*.054, play);
       } catch { return; }
-      sounding.push([start, start + voice.len / o.rate + (o.count - 1)*.054]);
+      sounding.push([start, start + voice.len / o.rate + (o.count - 1)*.054, tactile]);
       entry.played = true;
     });
     return true;
