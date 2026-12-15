@@ -17,7 +17,7 @@ jobs:
       pages: read
       actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -229,6 +229,9 @@ jobs:
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ]; then node qa/review-mobile.cjs; fi
           if [ "$SPLENDOR" = true ]; then node qa/guild-mobile.cjs; fi
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ] || [ "$LOBBY" = true ]; then node qa/combination-mobile.cjs; fi
+      - name: Check strategy notes on eight mobile tables
+        if: steps.scope.outputs.century == 'true' || steps.scope.outputs.splendor == 'true' || steps.scope.outputs.catan == 'true' || steps.scope.outputs.cards == 'true'
+        run: node qa/table-notes.cjs
       - name: Check Second 51 two-player play on phones
         if: steps.scope.outputs.second == 'true'
         run: |

@@ -299,6 +299,11 @@ function paintPokerBalance(){
 }
 function render(){
   const g=game,end=g.phase==='result',mine=g.players[0],local=!end&&g.turn===0;
+  const owed=poker?Math.max(0,g.price-mine.bet):0,pool=poker?g.players.reduce((n,p)=>n+p.paid,0):0;
+  window.TableNotes?.update(poker?'poker':'hula',g.players.length,'R'+g.round+' · '+(poker?'팟 '+pool+'칩 · 보유 '+mine.chips+'칩':'손패 '+mine.cards.length+'장 · '+mine.wins+'승'),
+    poker?(local&&owed&&mine.chips>=owed?'콜 '+owed+'칩 · 추가 베팅이 없을 때 필요한 승률은 약 '+Math.ceil(100*owed/(pool+owed))+'%입니다.':'남은 인원과 상대가 올린 금액을 함께 보세요.'):
+    local&&Hula.canStop(g)?'지금 스톱할 수 있어요. 상대의 남은 장수와 비교해 보세요.':'같은 숫자 묶음과 연속 무늬에 모두 쓸 수 있는 패를 남기세요.',
+    end?outcomeOf():null,botDifficulty.value);
   $('name').textContent=title;if(poker)paintPokerBalance();else $('balance').textContent='내 승수 '+mine.wins;
   $('round').textContent='ROUND '+g.round+(g.limit?' / '+g.limit:' · 무제한');$('msg').textContent=end?resultSummary():poker?CardTable.seat(g.turn)+' 차례':local&&g.phase==='arrange'?'등록·붙이기를 하거나 한 장을 골라 버리세요.':(g.last?g.last+(local?' · ':''):'')+(local?'내 차례 · 한 장 받으세요.':'');
   clearTimeout(refusal);delete $('msg').dataset.refused;

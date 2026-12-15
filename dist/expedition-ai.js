@@ -21,7 +21,7 @@ function prospect(g,item,seat){
   const repeat=g.log.filter(x=>x.who===seat).slice(0,4).filter(x=>x.kind===a.kind&&x.site===a.i).length;
   return best+value(bag)*.34+total(bag)*.14-repeat*.65;
 }
-function expertValue(g,item,seat){
+function expertValue(g,item,seat,distances=new Map()){
   const {a,c}=item,p=g.players[seat],t=g.tiles[a.i];
   const last=g.players.some(q=>q.won.length>=expeditionInfo[g.edition].goal);
   if(last||a.kind==='order'){
@@ -42,14 +42,24 @@ function expertValue(g,item,seat){
   let quality=prospect(g,item,seat);
   if(c.build){
     quality+=([0,1,2,2,3][p.tracks[t.suit]]||0)*.6;
-    if(c.prize==='points')quality+=2;
+    if(c.prize==='points')quality+=seat%3===1?2.6:2;
+    if(seat%3===2&&p.won.length<2)quality+=.6;
     if(c.prize==='harvest')quality+=p.won.length<3?6:1;
     if(c.prize==='move')quality+=p.won.length<3?4:1;
   }
   // Prefer a route to a valuable contract another player cannot already fill.
   const safe=g.tiles.filter(x=>x.order&&fits(c.bag,unitBag(x.order[0]))&&
     !g.players.some((q,j)=>j!==seat&&fits(q.bag,unitBag(x.order[0]))));
-  if(safe.length)quality+=Math.max(...safe.map(x=>x.order[1]))*.25;
+  if(safe.length){
+    // Compare the shortest routes that can actually be paid after this move.
+    quality+=Math.max(...safe.map(x=>{
+      const to=g.tiles.indexOf(x),key=a.i*g.tiles.length+to;
+      if(!distances.has(key))distances.set(key,seaPath(g,a.i,to).length);
+      const distance=distances.get(key),toll=Math.max(0,distance-1);
+      const surplus=total(c.bag)-total(unitBag(x.order[0]));
+      return x.order[1]*.25-Math.max(0,toll-surplus)*1.6-distance*.32;
+    }));
+  }
   return quality;
 }
 // Compare complete worker cycles. Collecting, resting and claiming are
@@ -83,9 +93,11 @@ function colonyPlan(g){
       if(!fort.order)continue;
       const cost=unitBag(fort.order[0]);
       const lack=cost.reduce((v,n,i)=>v+Math.max(0,n-bag[i])*(1+i*.45),0);
-      best=Math.max(best,fort.order[1]*.47-lack*2.1);
+      const short=Math.max(0,workerCost(q,fort)-workers);
+      const contested=rivals.some(r=>r.ready>=workerCost(r,fort)&&fits(r.bag,cost));
+      best=Math.max(best,fort.order[1]*.47-lack*2.1-Math.min(3,short)*.8-(contested?2:0));
     }
-    return best+ready+value(bag)*.52+total(bag)*.52-repeat*.65;
+    return best+ready+value(bag)*(seat%3===1?.57:.52)+total(bag)*(seat%3===2?.58:.52)-repeat*.65;
   }
   const ranked=candidates(g).map(x=>({x,v:rate(g,x,false)})).sort((a,b)=>b.v-a.v);
   if(last||ranked[0].x.a.kind==='order')return ranked[0].x.a;
@@ -111,7 +123,8 @@ function chooseMove(g,level=g.players[g.turn].level||'Medium'){
     const i=g.tiles.findIndex(t=>!t.port&&t.recipe==='00/2');
     return {edition:2,kind:'depart',i:i>=0?i:g.tiles.findIndex(t=>!t.port),option:(g.turn+1)%g.departures.length};
   }
-  const seat=g.turn,evaluate=level==='Hell'?expertValue:prospect;
+  const seat=g.turn,distances=new Map();
+  const evaluate=level==='Hell'?(state,item,i)=>expertValue(state,item,i,distances):prospect;
   const ranked=candidates(g).map(x=>({...x,rank:evaluate(g,x,seat)})).sort((a,b)=>b.rank-a.rank);
   if(!ranked.length)throw Error('진행할 행동이 없습니다.');
   if(ranked[0].a.kind==='order'||level==='Easy'||(level==='Hell'&&g.players.some(q=>q.won.length>=expeditionInfo[g.edition].goal)))return ranked[0].a;

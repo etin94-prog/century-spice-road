@@ -233,6 +233,14 @@ function seatTableau(p, i){
     '<span class="wallet" aria-label="보유 토큰">'+wallet+'</span></button>';
 }
 function render(){
+  const self=g.players[mySeat()];
+  if(self){
+    const eligible=g.market.flat().filter(id=>catalog[id]&&(!g.forts?.[id]||g.forts[id].seat===mySeat())&&payment(self,catalog[id])[5]<=self.tokens[5]).length;
+    const leaders=g.over?rankings(g).filter(row=>row.rank===1):[];
+    window.TableNotes?.update('splendor',g.mode||'base',score(self)+'점 · 할인 '+sum(self.bonus)+'개 · 예약 '+self.held.length+'장',
+      eligible?'시장 '+eligible+'장의 기본 비용이 충족됩니다. 구매 후 귀족 조건도 확인하세요.':self.held.length>=3?'예약이 가득 찼어요. 할인으로 완성할 수 있는 예약 카드부터 보세요.':'여러 카드에 공통으로 필요한 색을 먼저 모으세요.',
+      g.over?(leaders.some(r=>r.i===mySeat())?(leaders.length>1?'draw':'win'):'loss'):null,TableNotes.level(g,mySeat()));
+  }
   const salt=online?'room:'+location.search:(g.castSeed||g.decks.map(deck=>deck[0]).join('-')+'-'+g.players.length);
   tableTheme.planSplendor([...g.market.flat().map(id=>'d'+id),
     ...(g.cities?g.cities.map(id=>'p'+id):g.nobles.map(id=>'n'+id))],salt,!online);

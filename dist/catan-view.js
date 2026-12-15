@@ -32,6 +32,8 @@ function save(){try{localStorage.setItem(key,JSON.stringify(state));saveFailed=f
 function act(a){
   const prior=Catan.actor(state);
   if(!Catan.play(state,a))return;
+  if(['village','road','city','ship','roll','recruit','activate'].includes(a[0]))
+    window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
   selected=null;district=null;save();
   const next=Catan.actor(state);waiting=state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
 }
@@ -190,6 +192,10 @@ function render(){
   clearTimeout(timer);
   const s=state,i=Catan.actor(s),p=s.players[i],over=s.phase==='over',interactive=!over&&!p.ai&&!waiting;
   const visible=over?i:interactive?i:s.players.filter(q=>!q.ai).length===1?0:-1;
+  const solo=s.players.filter(q=>!q.ai).length===1;
+  window.TableNotes?.update('catan',s.mode+(solo?'':'-shared'),s.players.map((_,j)=>Catan.points(s,j,false)).join(' · ')+'점 / 목표 '+Catan.target(s)+'점',
+    s.mode==='knights'&&s.invaders>=4?'침략이 가까워요. 도시 수와 활성 기사 방어력을 비교하세요.':s.mode==='sea'?'새 섬 도착 보너스와 선박 비용을 비교하세요.':s.mode==='ports'?'항구의 마을을 도시로 올리면 항구 경쟁에도 유리해요.':'자주 나오는 숫자를 분산해 자원 수급을 안정시키세요.',
+    solo&&over?(s.winner===s.players.findIndex(q=>!q.ai)?'win':'loss'):null,s.difficulty||'Medium');
   $('title').textContent=modes[s.mode];$('target').textContent='목표 '+Catan.target(s)+'점';$('variant').textContent=description[s.mode];
   const ck=s.mode==='knights';
   $('expansion').textContent=ck?'야만인 접근 '+s.invaders+'/7　·　'+(s.eventName||'첫 항해 전')+'　·　기사 방어력 '+s.nodes.reduce((a,n)=>a+(n.knight?.active?n.knight.level:0),0)+' / 도시 '+s.nodes.filter(n=>n.level===2).length:s.mode==='sea'?'본섬과 세 외딴섬　·　새 섬 첫 정착 +2점':'';

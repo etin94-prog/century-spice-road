@@ -257,6 +257,8 @@ const Catan = (() => {
       const t=s.tiles[j];if(t.res>=0&&t.res<5)production[t.res]+=pip(t)*v.level;
     }
     const sea=s.mode==='sea',ports=s.mode==='ports',knights=s.mode==='knights';
+    const harborCount=ports?mine.reduce((n,v)=>n+(v.port===null?0:v.level),0):0;
+    const targetHarbors=ports?Math.max(3,...s.players.map((_,seat)=>seat===i?0:1+s.nodes.reduce((n,v)=>n+(v.owner===seat&&v.port!==null?v.level:0),0))):0;
     const weights=sea?[1.35,.9,1.3,1.24,1.14]:[1,.99,1,1.42,1.43];
     // Diversify dice outcomes and value both halves of city production.
     const frequencies=new Set(mine.flatMap(v=>v.tiles.map(k=>s.tiles[k].num)));
@@ -272,9 +274,18 @@ const Catan = (() => {
           if((r===3||r===4)&&production[7-r]&&!production[r])value+=pip(t)*.38;
           if(v.edges.some(k=>s.edges[k].owner>=0&&s.edges[k].owner!==i))value+=1.2;
         }
-        if(sea&&t.island>0&&!s.players[i].islands.includes(t.island))value+=8;
+        if(sea&&t.island>0&&!s.players[i].islands.includes(t.island)&&v.owner<0)value+=8/v.tiles.length;
       }
-      if(v.port!==null)value+=(ports?6:0)+(v.port===-1?3:Math.min(4,(production[v.port]||0)*.55));
+      if(v.port!==null){
+        // Don't sacrifice the first two productive settlements for a distant award.
+        const opening=s.phase==='setupVillage';
+        const ratio=v.port===-1?2:Math.min(4,(production[v.port]||0)*.55);
+        if(ports){
+          const swing=harborCount+1>=targetHarbors&&s.awards.port!==i;
+          value+=swing?18:opening?.4:s.awards.port===i?0:4;
+          if(v.owner<0&&!mine.some(a=>a.port===v.port))value+=ratio;
+        }else value+=v.port===-1?3:ratio;
+      }
       return value;
     };
     const legal=n=>s.nodes[n].owner<0&&!s.nodes[n].knight&&s.nodes[n].edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0);
@@ -312,13 +323,15 @@ const Catan = (() => {
       const edges=s.edges.slice();edges[x]={...edge,owner:i,ship};
       const length=longest({...s,edges},i);
       if(length>threshold&&s.awards.road!==i)return 95;
-      const growth=Math.max(access(edge.a),access(edge.b));
+      const growth=Math.max(access(edge.a),access(edge.b))*(i%3===2?1.05:1);
       return 3+growth+(length>route?6:0)-(build?9:0);
     }
     return ([k,x,y,z])=>{
       switch(k){
+        case 'activate':return knights&&s.invaders>=5&&mine.some(v=>v.level===2)?98:72;
+        case 'recruit':return knights&&s.invaders>=4&&!s.nodes.some(v=>v.knight?.owner===i)?88:undefined;
         case 'village':return 80+site(x);
-        case 'city':return 84+site(x)+(ports&&s.nodes[x].port!==null?5:0);
+        case 'city':return 84+site(x);
         case 'road':case 'ship':return road(x,k==='ship');
         case 'robber':{
           const t=s.tiles[x];

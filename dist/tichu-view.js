@@ -125,6 +125,9 @@ function schedule(){
 }
 function render(){
   clearTimeout(timer);const phase=g.phase,options=moves(),windowOpen=isBombWindow(),local=g.turn===0||windowOpen;
+  window.TableNotes?.update('tichu',4,'R'+g.round+' · 우리 '+g.totals[0]+'점 · 상대 '+g.totals[1]+'점',
+    phase==='exchange'?'파트너의 선언을 보고 높은 패를 건넬지 판단하세요.':g.p[2].hand.length<=2?'파트너가 '+g.p[2].hand.length+'장 남았어요. 파트너가 잡은 선을 지켜 주세요.':'상대가 한 장만 남기기 전에 단독 패부터 정리하세요.',
+    phase==='result'?outcome():null,botDifficulty.value);
   $('round').textContent='ROUND '+g.round;$('balance').textContent='우리 '+g.totals[0]+' · 상대 '+g.totals[1];
   $('opponents').innerHTML=[1,2,3].map(i=>'<div class="opponent '+(g.turn===i&&phase==='play'?'active':'')+'"><b>'+who[i]+'</b><small>'+g.p[i].hand.length+'장'+(g.p[i].call?' · 티츄 '+g.p[i].call:'')+(g.order.includes(i)?' · '+(g.order.indexOf(i)+1)+'등':'')+'</small></div>').join('');
   const phaseNames={grand:'그랜드 티츄',exchange:'교환할 카드',play:g.top?who[g.leader]+' · '+Tichu.labels[g.top.type]:who[g.turn]+' 선',dragon:'용 트릭 전달',result:'라운드 정산'};

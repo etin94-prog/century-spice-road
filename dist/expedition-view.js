@@ -45,6 +45,10 @@ function siteFace(t,i){
 }
 function exploreName(x){return /^\d+$/.test(x)?wordBag(unitBag(x)):x==='points'?'3점':x==='crew'?'정착민 +1':benefitNames[+x.at(-1)]+' 문양';}
 function render(){
+  const mine=g.players[mySeat()]||g.players[0],cargo=total(mine.bag);
+  window.TableNotes?.update('century',g.combo||g.edition,'주문 '+mine.won.length+'장 · 재료 '+cargo+'개',
+    g.edition===2||g.combo===12?'먼 항구까지 갈 때 낼 재료를 주문 비용에서 따로 빼 두세요.':mine.ready<=1?'남은 일꾼이 적습니다. 회수 전에 할인 장소부터 살펴보세요.':'주문을 놓치지 않도록 정착민을 남겨 두세요.',
+    g.over?(expRanks(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()));
   announcePlayerTurn(myTurn());
   if(g.combo)return renderMix();
   const active=flightActor??g.turn,p=g.players[mySeat()]||g.players[0];
@@ -222,7 +226,7 @@ document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){
 function stopAI(){clearTimeout(timer);if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null;}}
 function schedule(){
   stopAI();if(online||g.over||!g.turn||flightActor!==null||el('modal').open)return;
-  timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=mobile-audit');worker.onmessage=e=>{stopAI();advance(e.data);};
+  timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=routes-1');worker.onmessage=e=>{stopAI();advance(e.data);};
     worker.onerror=()=>{stopAI();advance(chooseMove(g));};worker.postMessage(g);},pace(650));
 }
 function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?createOnline:setup;}

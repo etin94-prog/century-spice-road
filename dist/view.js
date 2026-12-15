@@ -62,6 +62,10 @@ addEventListener('resize',()=>{for(const id of ['hand','rival'])document.getElem
 function render(){
   clearGesture();
   const p=g.players[mySeat()],goal=target(g);
+  const ready=g.orders.filter(o=>covers(p.bag,o.cost)).length;
+  window.TableNotes?.update('century',1,'주문 '+p.won.length+'/'+goal+' · 손패 '+p.hand.length+'장',
+    ready?'지금 주문 '+ready+'장을 달성할 수 있어요. 동전 보너스와 점수를 비교하세요.':p.hand.length<2?'휴식으로 사용한 상인을 회수할 시점입니다.':'목표 주문에 부족한 색부터 교환하세요.',
+    g.over?(standings(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()));
   el('mode').textContent='센추리 Ⅰ  /  '+g.players.length+'인 대국';
   el('rival').innerHTML=g.players.map((ai,i)=>{
     if(i===mySeat())return '';

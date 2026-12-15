@@ -201,14 +201,14 @@ function guildAI(g,level){
   // and compare the two players' access to discounted cards.
   const duel=g.cities&&g.players.length===2&&level==='Hell';
   const danger=new Map();
-  if(duel){
-    const rival=g.players[1-g.turn];
+  if(g.cities&&level==='Hell')for(const rival of g.players){
+    if(rival===p)continue;
     for(const id of ids){
       const c=catalog[id];
       if(payment(rival,c)[5]>rival.tokens[5])continue;
       const bonus=rival.bonus.slice();bonus[c.color]++;
       const wins=g.cities.some(n=>cityEligible({...rival,bonus,cards:rival.cards.concat(id)},n));
-      danger.set(id,wins?90:(c.vp+1)*0.55);
+      danger.set(id,Math.max(danger.get(id)||0,wins?90:(c.vp+1)*0.55));
     }
   }
   function cityDuel(q){
@@ -220,16 +220,19 @@ function guildAI(g,level){
       return colors+Math.max(0,c.vp-points)*.5;
     }));
     const left=missing(q.bonus,vp);
-    let access=0;
+    let access=0,delivery=0;
     for(const id of new Set([...ids,...q.held])){
       if(q.cards.includes(id))continue;
       const c=catalog[id];
       const due=c.cost.map((v,i)=>Math.max(0,v-q.bonus[i]));
       const need=Math.max(0,sum(due.map((v,i)=>Math.max(0,v-q.tokens[i])))-q.tokens[5]);
       const cost=sum(due);
+      const after=q.bonus.slice();after[c.color]++;
+      const next=missing(after,vp+c.vp);
+      delivery=Math.max(delivery,((next===0?19:0)+(left-next)*3+c.vp)/(1+need));
       access+=(2+c.vp)/(1+cost)*3+(2+c.vp)/(1+need)*0.55;
     }
-    return vp*7+sum(q.bonus)*7-left*3+access+sum(q.tokens)+q.tokens[5]-.8*q.held.length;
+    return vp*7+sum(q.bonus)*7-left*3+delivery+access+sum(q.tokens)+q.tokens[5]-.8*q.held.length;
   }
   function expertPosition(q){
     if(duel)return cityDuel(q);
@@ -276,6 +279,17 @@ function guildAI(g,level){
     let value=level==='Hell'?expertPosition(result.board.players[g.turn]):position(result.board.players[g.turn])+Math.random()*({Easy:7,Medium:2,Hard:.7,Hell:.12}[level]??1);
     if(level==='Hell'&&g.cities&&a.kind==='reserve')value-=1;
     if(level==='Hell'&&!g.cities){
+      const q=result.board.players[g.turn];
+      // Small tie-breaks: race for prestige, or invest in discounts.
+      if(g.turn%3===1)value+=(score(q)-score(p))*.35;
+      if(g.turn%3===2)value+=(sum(q.bonus)-sum(p.bonus))*.35;
+      if(q.posts)value+=3*(q.posts.length-p.posts.length);
+      if(g.mode==='orient')value+=3*Math.max(0,q.cards.length-p.cards.length-1);
+      if(g.forts)for(const id of ids){
+        const before=g.forts[id],after=result.board.forts[id];
+        if(before?.seat!==g.turn&&before?.n===2&&!after)value+=4;
+        if(after?.seat===g.turn&&after.n===3&&payment(q,catalog[id])[5]<=q.tokens[5])value+=5;
+      }
       if(a.kind==='reserve')value-=2;
       if(a.kind==='buy'||a.kind==='held'){
         const card=catalog[a.i];
@@ -292,7 +306,7 @@ function guildAI(g,level){
         }
       }
     }
-    if(duel&&(a.kind==='buy'||a.kind==='reserve'))value+=danger.get(a.i)||0;
+    if(danger.size&&(a.kind==='buy'||a.kind==='reserve'))value+=danger.get(a.i)||0;
     if(value>max){best={...a,choices:result.choices};max=value;}
   }
   if(best)return best;

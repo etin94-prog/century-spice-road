@@ -177,6 +177,23 @@ const gameBgm = (() => {
       player.setEnabled(true);
     }
 
+    // A short pair of wooden impacts through the existing audio switch.
+    window.addEventListener('island-piece',({detail})=>{
+      if(!enabled||context?.state!=='running'||document.hidden)return;
+      const roll=detail==='roll';
+      const notes=roll?[480,340,515,310]:detail==='city'?[250,420]:[370,570];
+      notes.forEach((frequency,i)=>{
+        const t=context.currentTime+i*(roll?.064:.028);
+        const tone=context.createOscillator(),amp=context.createGain();
+        tone.frequency.setValueAtTime(frequency,t);
+        tone.frequency.exponentialRampToValueAtTime(frequency*.62,t+.06);
+        amp.gain.setValueAtTime(.0001,t);
+        amp.gain.exponentialRampToValueAtTime(level*(i?.24:.39),t+.003);
+        amp.gain.exponentialRampToValueAtTime(.0001,t+.08);
+        tone.connect(amp).connect(context.destination);
+        tone.start(t);tone.stop(t+.09);
+      });
+    });
     updateToggle();
     toggle.addEventListener('click', event => {
       enabled = !enabled;

@@ -354,6 +354,9 @@ function show() {
     mine = g.turn === me,
     opts = mine ? choices(g) : [],
     end = g.phase === 'end'
+  window.TableNotes?.update('gostop',g.n,score(p).points+'점 · 손패 '+p.hand.length+'장',
+    g.phase==='go'?'고를 외치기 전에 상대가 한 번에 완성할 족보를 확인하세요.':'같은 달을 먹을 때 피와 족보 중 어느 쪽이 점수에 더 가까운지 보세요.',
+    end?(g.winner<0?'draw':g.winner===me?'win':'loss'):null,id?'친구':level)
   if (g.phase === 'lead') {
     $('rivals').innerHTML = ''
     $('mine').innerHTML = ''

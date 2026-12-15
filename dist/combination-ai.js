@@ -11,7 +11,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
     return {edition:g.edition,combo:g.combo,i:i<0?g.tiles.findIndex(t=>t.recipe):i,kind:'depart',option:(actor+1)%g.departures.length};
   }
   const experienced=level==='Hard'||level==='Hell',expert=level==='Hell';
-  const sea=g.combo===12,advanced=expert&&g.combo!==13;
+  const sea=g.combo===12,advanced=expert;
   const goal=sea?4:8;
   const finalRound=advanced&&g.players.some(q=>q.won.length>=goal);
   const merchantValue=id=>{
@@ -43,9 +43,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
   // Board geometry is constant during a decision. Use the same neighbor
   // order as seaPath, once per origin instead of once per destination.
   const routes=new Map();
-  function options(board,i){
-    if(!sea||!expert||i>=board.tiles.length)return mixOptions(board,i);
-    const from=board.players[actor].boat;
+  function pathsFrom(board,from){
     if(!routes.has(from)){
       const paths=[],queue=[from];paths[from]=[];
       for(const at of queue){
@@ -56,13 +54,17 @@ function mixAI(g,level='Medium',considerRefresh=true){
       }
       routes.set(from,paths);
     }
-    return mixOptions(board,i,{path:routes.get(from)[i]});
+    return routes.get(from);
+  }
+  function options(board,i){
+    if(!sea||!expert||i>=board.tiles.length)return mixOptions(board,i);
+    return mixOptions(board,i,{path:pathsFrom(board,board.players[actor].boat)[i]});
   }
   const recent=g.log.filter(x=>x.who===actor).slice(0,expert?8:5);
   const evaluate=(bag,boat)=>{
     let best=-100;for(const o of orders){
       const missing=total(o.cost.map((n,j)=>Math.max(0,n-bag[j])*(1+j*.48)));
-      const distance=g.combo===12?Math.max(Math.abs(g.tiles[boat].col-g.tiles[o.i].col),Math.abs(g.tiles[boat].y-g.tiles[o.i].y)/2):0;
+      const distance=sea&&expert?pathsFrom(g,boat)[o.i].length:g.combo===12?Math.max(Math.abs(g.tiles[boat].col-g.tiles[o.i].col),Math.abs(g.tiles[boat].y-g.tiles[o.i].y)/2):0;
       best=Math.max(best,(missing===0?10:0)-missing*3-distance*(missing===0?2:.25)+o.vp*.12);
     }return best+value(bag)*.28;
   };
@@ -86,7 +88,12 @@ function mixAI(g,level='Medium',considerRefresh=true){
       if(g.players.some((q,j)=>j!==actor&&fits(q.bag,unitBag(t.order[0]))))score+=5;
       if(trial.players[actor].won.length>=(g.combo===12?4:8)&&expRanks(trial)[0].i===actor)score+=200;
     }
-    if(c.build)score+=2.2+(c.prize?4:0);
+    if(expert&&!sea&&t.need&&c.kind!=='recover'){
+      const spare=p.ready-workerCost(p,t);
+      if(orders.some(o=>fits(bag,o.cost)&&spare>=workerCost(p,g.tiles[o.i])))score+=3;
+      if(spare===0&&c.kind!=='order')score-=1;
+    }
+    if(c.build)score+=2.2+(c.prize?4:0)+(expert&&actor%3===2?.6:0);
     if(c.kind==='recover')score+=g.combo===12?(p.used.length+p.discards.length)*1.2-p.hand.length:2-p.ready*.6;
     if(c.kind==='buyCard')score+=Math.max(-4,5-(p.hand.length+p.used.length+p.discards.length)*.6);
     if(c.kind==='extend')score+=p.route.length<2?3:0;
