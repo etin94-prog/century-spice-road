@@ -175,9 +175,10 @@ const study=require('../dist/cept-new-field-study.json');
     if(!await next.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
     assert.match(await next.innerText(),/다음 장으로 · 2장 밀물의 봉인/);
     assert.equal(await page.evaluate(()=>localStorage.getItem('cept-new-clear-1')),'1');
-    // The spoils of a win: the beaten cepters' decks are owned, and a key (two on a first clearing).
-    const spoils=await page.evaluate(()=>({keys:NewVault.keys(),given:s.newVoyage.spoils.keys,first:!!s.newVoyage.firstClear,decks:s.newVoyage.rivalBooks.every(r=>NewVault.hasDeck(r.id)),line:document.querySelector('#buttons .voyage-spoils')?.textContent||''}));
-    assert.equal(spoils.given,1+Number(spoils.first));assert.equal(spoils.keys,keysBefore+spoils.given);assert(spoils.decks,'the rivals\' decks are owned');
+    // The spoils of a win: the beaten cepters' decks are owned, and one key each for winning, first clear and earning any new badges.
+    const spoils=await page.evaluate(()=>({keys:NewVault.keys(),given:s.newVoyage.spoils.keys,first:!!s.newVoyage.firstClear,badges:s.newVoyage.result.badges,decks:s.newVoyage.rivalBooks.every(r=>NewVault.hasDeck(r.id)),line:document.querySelector('#buttons .voyage-spoils')?.textContent||''}));
+    assert.ok(Array.isArray(spoils.badges));
+    assert.equal(spoils.given,1+Number(spoils.first)+Number(spoils.badges.length>0));assert.equal(spoils.keys,keysBefore+spoils.given);assert(spoils.decks,'the rivals\' decks are owned');
     assert.match(spoils.line,new RegExp('열쇠 \\+'+spoils.given+' \\(보유 '+spoils.keys+'개\\)'));
     await page.reload();await page.locator('#buttons .voyage-spoils').waitFor({state:'attached'});
     assert.equal(await page.evaluate(()=>NewVault.keys()),spoils.keys,'a reload gives no second key');
