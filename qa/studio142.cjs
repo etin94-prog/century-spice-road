@@ -48,7 +48,7 @@ function snapshot(){
  }
  const drawn={};
  if(window.meshImages){
-   for(const e of document.querySelectorAll('main :is(#surface,#table,#board,.keys,#dice,#actions) *')){
+   for(const e of document.querySelectorAll('main :is(#surface,#table,#board,.keys,#dice,#actions,#moves) *')){
      const b=e.getBoundingClientRect();
      if(!b.width||!b.height||b.bottom<=0||b.top>=innerHeight||b.right<=0||b.left>=innerWidth||e.closest('[hidden],dialog'))continue;
      if(e.dataset.playMesh)drawn['canvas '+e.dataset.playMesh]=1;
@@ -128,20 +128,45 @@ async function main(){
  let n=0;
  for(const t of targets()){
    const file=t.key+'.json';if(!process.env.ONLY&&fs.existsSync(out+'/'+file))continue;
+   if(tag.startsWith('p4d')){
+     const total=()=>os.cpus().reduce(([i,a],{times})=>[i+times.idle,a+Object.values(times).reduce((s,v)=>s+v,0)],[0,0]);
+     for(;;){
+       const [i,a]=total();await wait(800);const [j,z]=total();
+       const load=Math.round(100*(1-(j-i)/Math.max(1,z-a)));
+       if(load<86&&os.freemem()>1500*1048576)break;
+       console.log('pause',t.key,load,Math.round(os.freemem()/1048576));await wait(6500)
+     }
+   }
+   if(tag.startsWith('p4c')){
+     const ticks=()=>os.cpus().reduce(([idle,total],{times})=>[idle+times.idle,total+Object.values(times).reduce((a,b)=>a+b,0)],[0,0]);
+     const [a,b]=ticks();await wait(480);
+     const [c,d]=ticks(),busy=1-(c-a)/Math.max(1,d-b);
+     if(busy>.9)await wait(3300);
+     else if(busy>.75)await wait(1200);
+     while(os.freemem()<900*1048576)await wait(10000)
+   }
    const free=os.freemem()/1048576;
-   if(free<700)await wait(5000);
+   if(free<1450)await wait(8000);
    const page=await ctx.newPage(),x={key:t.key,errors:[],free:Math.round(free)};
    page.setDefaultTimeout(8500);
    page.on('pageerror',e=>x.errors.push(e.message.slice(0,135)));
    try{
-     await page.addInitScript(()=>{try{localStorage.clear();sessionStorage.clear()}catch{}});
+     await page.addInitScript(fixture=>{
+       try{
+         if(fixture==='replay'&&sessionStorage.p4d)return;
+       localStorage.clear();sessionStorage.clear();
+       if(fixture==='replay'){sessionStorage.p4d='1';return}
+         if(Array.isArray(fixture))localStorage.setItem(fixture[0],JSON.stringify(fixture[1]));
+       else if(fixture)localStorage.setItem('salon-v1-go',JSON.stringify(fixture))
+       }catch{}
+     },tag==='p4c-go'?await require('./p4-go.cjs').fixture():tag==='p4d-browser'?'replay':tag==='p4d-special'?await require('./p4d-special.cjs').fixture(t.key):null);
      if(tag==='flat-preview')await page.addInitScript(()=>{
        const original=HTMLCanvasElement.prototype.getContext;
        HTMLCanvasElement.prototype.getContext=function(type,...args){
          return type==='webgl2'?null:original.call(this,type,...args)
        }
      });
-     if(/^p[23]/.test(tag))await page.addInitScript(()=>{
+     if(/^p[234]/.test(tag))await page.addInitScript(()=>{
        const save=HTMLCanvasElement.prototype.toDataURL;
        window.meshImages=new Map();
        HTMLCanvasElement.prototype.toDataURL=function(...args){
@@ -154,16 +179,43 @@ async function main(){
      await page.waitForFunction(()=>window.tableRelief&&document.documentElement.dataset.sculpt);
      await startGame(page,t);
      if(await page.locator('.tour-close').isVisible())await page.locator('.tour-close').click();
-     if(tag==='touch3'){
+     if(tag==='p4d-hana'){await require('./p4d-hana.cjs')(page,t,x,wait)}
+     else if(tag==='p4d-feedback'){await require('./p4d-feedback.cjs')(page,t,x,wait)}
+     else if(tag==='p4d-special'){await require('./p4d-special.cjs').test(page,t,x,wait)}
+     else if(tag==='p4d-browser'){await require('./p4d-browser.cjs')(page,t,x,wait)}
+     else if(tag==='p4d-turns'||tag==='p4d-detail'){await require('./p4-turns.cjs')(page,t,x,wait)}
+     else if(tag==='p4c-go'){await require('./p4-go.cjs').test(page,x,wait)}
+     else if(tag==='p4c-map'){await require('./p4-map.cjs')(page,t,x,wait)}
+     else if(tag==='p4c-turns'||tag==='p4c-confirm'){await require('./p4-turns.cjs')(page,t,x,wait)}
+     else if(tag==='p4b-drag'){await require('./p4-drag.cjs')(page,t,x,wait)}
+     else if(tag==='p4b-extra'){await require('./p4-more.cjs')(page,t,x,wait)}
+     else if(tag==='p4-links'){
+       await page.setViewportSize({width:844,height:390});await wait(420);
+       x.links=await page.evaluate(require('./p4-links.cjs'))
+     }else if(tag==='touch3'||tag==='touch4'||tag==='touch4b'||tag==='p4d-touch'){
        await checkTouch(page,x,t)
      }else{
      x.phone=await page.evaluate(probe);
-     if(tag.startsWith('p3')&&x.phone.all.small)x.phone.lens=await page.evaluate(testLens);
+     if(/^p[34]/.test(tag)&&x.phone.all.small)x.phone.lens=await page.evaluate(testLens);
      for(const [width,height,k] of [[568,320,'small'],[844,390,'wide']]){
-       await page.setViewportSize({width,height});await wait(240);x[k]=await page.evaluate(probe);if(tag.startsWith('p3')&&x[k].all.small)x[k].lens=await page.evaluate(testLens);if(tag==='debug'||x[k].all.blocked){console.log(x[k].all.obscured);await page.screenshot({path:out+'/'+t.key+'-'+k+'.png'})}
+       await page.setViewportSize({width,height});await wait(240);x[k]=await page.evaluate(probe);if(/^p[34]/.test(tag)&&x[k].all.small)x[k].lens=await page.evaluate(testLens);if(tag==='debug'||x[k].all.blocked||tag==='p4'&&k==='small'&&['salon-red','second-1','second-2','second-29'].includes(t.key)){console.log(x[k].all.obscured);await page.screenshot({path:out+'/'+t.key+'-'+k+'.png'})}
      }
      if(t.key==='ww-30')await wait(1950);
      x.live=await page.evaluate(snapshot);
+     if(tag.startsWith('p4'))x.links=await page.evaluate(require('./p4-links.cjs'));
+     if(tag.startsWith('p4'))x.models=await page.evaluate(()=>{
+       const d=document.querySelector('.model-case'),c=d.querySelector('canvas'),s=d.querySelector('select'),results=[];
+       d.showModal();
+       try{
+         for(const o of [...s.options].slice(1)){
+           s.value=o.value;s.onchange();
+           const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+           let visible=0;for(let i=3;i<bytes.length;i+=64)if(bytes[i]>64)visible++;
+           results.push({kind:o.value,engine:c.dataset.engine,vertices:+c.dataset.geometry,visible,ok:c.dataset.model===o.value&&+c.dataset.geometry>0&&visible>8&&c.dataset.engine==='pieces'})
+         }
+       }finally{s.value='';s.onchange();d.close()}
+       return results
+     });
      x.details=await page.evaluate(()=>({
        header:[...document.querySelectorAll('main header button')].filter(el=>el.getBoundingClientRect().right>innerWidth+1).map(el=>el.id),
        controls:[...document.querySelectorAll('main button:enabled')].filter(el=>{const b=el.getBoundingClientRect();return b.width&&b.height&&Math.min(b.width,b.height)<43.9&&!el.closest('[hidden],dialog')}).slice(0,4).map(el=>el.className),
@@ -199,7 +251,7 @@ const full=page.locator('#cardFull');
 
        try{x.training=await practice(page,t)}catch(err){x.studyError=err.message.slice(0,170)}
        await exercise(page,x,t,wait);
-       if(/^p[23]/.test(tag)&&!Object.keys(x.live.drawn||{}).length){
+       if(/^p[234]/.test(tag)&&!Object.keys(x.live.drawn||{}).length){
          const continuation={'ww-34':'button','second-21':'#surface .cell.legal','second-22':'#surface .cell.legal','second-26':'.pick-pop button','second-29':'.pick-pop button'}[t.key];
          if(continuation){
            const step=t.key==='ww-34'?page.getByRole('button',{name:'던지기',exact:true}):page.locator(continuation);
@@ -207,6 +259,7 @@ const full=page.locator('#cardFull');
          }
          await wait(t.key==='ww-34'?1350:630);
          x.after=await page.evaluate(snapshot);
+         if(tag.startsWith('p4'))x.postLinks=await page.evaluate(require('./p4-links.cjs'));
          await page.screenshot({path:out+'/'+t.key+'-post.jpg',quality:82});
          if(!Object.keys(x.after.drawn).length){
            x.renderProbe=await page.evaluate(()=>[...document.querySelectorAll('main :is(#surface,#board,#actions,#moves) :is(.card-back,.playing,.cell,.piece,.model,.sculpt,.move,.movegroup button)')].filter(e=>e.getBoundingClientRect().width).filter((e,i,a)=>a.findIndex(k=>k.className===e.className)===i).slice(0,15).map(e=>[e.className,...[null,'::before'].map(p=>getComputedStyle(e,p).backgroundImage.slice(0,95))]));

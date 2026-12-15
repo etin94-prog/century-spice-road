@@ -57,6 +57,35 @@ function rays(s,a,extra=-1,freed=-1){const r=[];for(const b of around(a,s.n,true
 function lines(b,n,k,pattern,completed,at){let count=0;for(let a=0;a<b.length;a++)for(const [x,y] of [[1,0],[0,1],[1,1],[-1,1]]){
  let ex=a%n+x*(k-1),ey=(a/n|0)+y*(k-1);if(ex<0||ex>=n||ey<0||ey>=Math.ceil(b.length/n))continue;
  if(range(k).every(i=>b[a+i*(x+y*n)]===pattern[i])){count++;if(completed){const cells=range(k).map(i=>a+i*(x+y*n));if(cells.includes(at))completed.push(cells);}}}return count;}
+// Only lines through the newly placed symbol can change on these two boards.
+// Preserve the original scan order for SOS animations and multi-line scoring.
+const windows=new Map();
+function through(n,k){
+ const key=n+'/'+k;
+ if(!windows.has(key)){
+   const rows=Array.from({length:n*n},()=>[]);
+   for(let a=0;a<n*n;a++)for(const [x,y] of [[1,0],[0,1],[1,1],[-1,1]]){
+     const end=a%n+x*(k-1);
+     if(end<0||end>=n||Math.floor(a/n)+y*(k-1)>=n)continue;
+     const line=Array.from({length:k},(_,j)=>a+j*(x+y*n));
+     for(const i of line)rows[i].push(line)
+   }
+   windows.set(key,rows)
+ }
+ return windows.get(key)
+}
+function formed(board,paths,i,t,sos,completed){
+ let count=0;
+ outer:for(const line of paths[i]){
+   for(let j=0;j<line.length;j++){
+     const at=line[j];
+     if((at===i?t:board[at])!==(sos?'SOS'[j]:t))continue outer
+   }
+   count++;
+   if(completed)completed.push(line.slice())
+ }
+ return count
+}
 const trio=b=>lines(b,3,3,['●','●','●']);
 export function boardMoves(s){
  const {id,n,b,turn:p}=s, out=[]; const add=(path,rank=0)=>out.push(action(path,path,null,rank));
@@ -67,14 +96,18 @@ export function boardMoves(s){
  if(id===30)return b.flatMap((v,i)=>s.owners[i]===-1?[action('c'+i,v,i,triangle(s,i,p)?-10:0)]:[]);
  if(id===31){b.forEach((v,i)=>{if(v!==own(p))return;for(const j of around(i,n,true)){const dy=(j/n|0)-(i/n|0);if(dy!==(p?1:-1))continue;if(i%n===j%n?!b[j]:b[j]===own(1-p))add('c'+i+'/c'+j,(b[j]?2:0)+(j<3||j>=6?5:0));}});return out;}
  if(id===32){b.forEach((v,i)=>{if(v===own(p))for(const j of rays(s,i))for(const k of rays(s,j,-1,i))add('c'+i+'/c'+j+'/c'+k,around(k,n,true).some(a=>b[a]===own(1-p))?1:0);});return out;}
+ const paths=id===26||id===29?through(n,id===26?5:3):null;
  b.forEach((v,i)=>{if(v)return;
  if(id===21||id===22){for(const j of around(i,n))if(!b[j]&&(id===22?j>i:p?j===i+1:j===i+n))add('c'+i+'/c'+j);return;}
  if((id===23||id===24)&&around(i,n).some(j=>b[j]===own(id===23?1-p:p)))return;
  if(id===27&&trio(b.slice(i-i%9,i-i%9+9)))return;
  const types=id===29?['S','O']:id===26?['●','◆']:[id===27||id===28?'●':own(p)];
- for(const t of types){const trial=b.slice();trial[i]=t;let rank=0;
- if(id===29)rank=lines(trial,n,3,'SOS')-lines(b,n,3,'SOS');
- if(id===26)rank=lines(trial,n,5,Array(5).fill(t))*(p?-20:20);
+ for(const t of types){
+ if(paths){
+   const count=formed(b,paths,i,t,id===29);
+   add('c'+i+'/'+t,id===29?count:count*(p?-20:20));continue
+ }
+ const trial=b.slice();trial[i]=t;let rank=0;
  if(id===25)rank=-lines(trial,n,3,Array(3).fill(t))*12;
  if(id===28)rank=trial.join(' ').includes('● ● ●')?10:0;
  add('c'+i+(types.length>1?'/'+t:''),rank);}
@@ -117,11 +150,11 @@ export function playBoard(s,m){
  else if(id===31||id===32){b[a]='';b[z]=own(p);if(id===32)b[k]='▧';else if((z/n|0)===(p?2:0))end(s,p,'끝줄 도착');}
  else {const token=parts[1]||([27,28].includes(id)?'●':own(p));b[a]=token;
  if(id===25&&lines(b,n,3,Array(3).fill(token)))end(s,1-p,'같은 돌 셋');
- if(id===26&&lines(b,n,5,Array(5).fill(token)))end(s,0,'같은 돌 다섯');
+ if(id===26&&formed(b,through(n,5),a,token,false))end(s,0,'같은 돌 다섯');
  if(id===28&&b.join(' ').includes('● ● ●'))end(s,p,'연속 세 돌');
- if(id===29){s.scoringLines=[];lines(b,n,3,'SOS',s.scoringLines,a);const gained=s.scoringLines.length;if(gained)s.scoringSeat=p;s.score[p]+=gained;if(!b.includes(''))scored(s);if(gained)return;}}
+ if(id===29){s.scoringLines=[];formed(b,through(n,3),a,token,true,s.scoringLines);const gained=s.scoringLines.length;if(gained)s.scoringSeat=p;s.score[p]+=gained;if(!b.includes(''))scored(s);if(gained)return;}}
  s.turn=1-p;
- if(!s.end&&!boardMoves(s).length){if(id===25)end(s,-1,'만판');else if(id===27||id===26)end(s,id===26?1:1-p,'모든 판 종료');else end(s,p,'상대가 둘 수 없습니다');}
+ if(!s.end&&((id===26||id===29)?!b.includes(''):!boardMoves(s).length)){if(id===25)end(s,-1,'만판');else if(id===27||id===26)end(s,id===26?1:1-p,'모든 판 종료');else end(s,p,'상대가 둘 수 없습니다');}
 }
 export function wallSides(s,i){
  return around(i,7).flatMap(j=>{

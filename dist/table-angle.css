@@ -264,3 +264,10 @@ html[data-camera] #surface .sixball-tour button.tour-close{min-height:46px!impor
  #finePick .fine-actions{display:grid;grid-template-columns:1fr 1fr;grid-area:2/2;gap:5px}
  #finePick .fine-actions button{font-size:15px}
 }
+
+#finePick{box-sizing:border-box;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px);overflow:auto;overscroll-behavior:contain}
+#finePick button{min-width:44px;min-height:44px}
+@media (orientation:landscape) and (max-height:420px){
+ #cameraMenu[open]{max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+ #cameraMenu button,dialog.model-case button{min-height:44px}
+}

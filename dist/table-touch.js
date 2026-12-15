@@ -135,6 +135,7 @@
     if(e?.type==='blur'&&e.target!==window)return;
     if(!active || (e?.pointerId!=null && e.pointerId!==active.pointer))return;
     const {node,art,anim,name,lean}=active;
+    const momentum=(active.speed||0)*Math.exp(-(performance.now()-active.sample)/85);
     lean?.cancel();
     active=null;
     node.removeAttribute('data-pushed');
@@ -143,10 +144,11 @@
     anim.cancel();
     if (!art.isConnected || calm.matches || e?.type!=='pointerup') return;
     const [, , , ,lift,ms]=materials[name];
+    const rebound=art===node?0:Math.min(1.3,lift*.18*momentum);
     art.animate([
       {translate:'0 '+(-lift*progress)+'px',scale:String(1+.044*progress)},
-      {translate:'0 1px',scale:'.985',offset:.56},
-      {translate:'0 -0.4px',scale:'1.006',offset:.78},
+      {translate:'0 '+(1+rebound)+'px',scale:String(.985-.007*rebound),offset:.56},
+      {translate:'0 '+(-.4-.45*rebound)+'px',scale:'1.006',offset:.78},
       {translate:'0 0',scale:'1'}
     ],{duration:ms,easing:'ease-out'});
   }
@@ -172,10 +174,15 @@
         {duration:104,fill:'forwards',easing:'ease-out'});
     }
     if(!surface)node.dataset.pushed='';
-    active={node,art,name,anim,pointer:e.pointerId,x:e.clientX,y:e.clientY,surface};
+    active={node,art,name,anim,pointer:e.pointerId,sample:now,sx:e.clientX,sy:e.clientY,speed:0,x:e.clientX,y:e.clientY,surface};
   });
   on('pointermove',e=>{
     if(!active||e.pointerId!==active.pointer)return;
+    const clock=performance.now(),elapsed=Math.max(4,clock-active.sample);
+    const step=Math.hypot(e.clientX-active.sx,e.clientY-active.sy);
+    const inertia=Math.exp(-elapsed/45);
+    active.speed=active.speed*inertia+Math.min(2.5,step/elapsed)*(1-inertia);
+    active.sx=e.clientX;active.sy=e.clientY;active.sample=clock;
     const profile=window.tableRelief;
     if(profile&&active.anim&&!calm.matches&&active.art!==active.node){
       // Add rotation to the art only. Stable hit rectangles keep clicks and grid drags aligned.
@@ -196,9 +203,11 @@
       if(!active.node.contains(document.elementFromPoint(e.clientX,e.clientY)))release(e);
       return;
     }
-    if(unlocked && now-lastRub>98 && dist>=20){
+    pan=Math.max(-.55,Math.min(.55,(e.clientX/innerWidth-.5)*1.1));
+    const force=Math.min(1,active.speed/1.4);
+    if(unlocked && now-lastRub>130-48*force && dist>=20){
       lastRub=now;
-      cardAudio.cue('brush-'+active.name,{pan,gain:Math.min(.39,dist/135),pitch:pitch(),rate:1.16});
+      cardAudio.cue('brush-'+active.name,{pan,gain:.11+.28*force,pitch:pitch(),rate:.88+.34*force});
       active.x=e.clientX;active.y=e.clientY;
     }
   });

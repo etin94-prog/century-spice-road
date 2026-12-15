@@ -138,7 +138,7 @@ function enamelDots(data,die,h,tone){
 }
 function pieces(ctx,parts,cam,frame,finish,die){
  const data=[];
- for(const {rings,outline,x,y,tone} of parts){
+ for(const {rings,outline,x,y,tone,open} of parts){
    const color=rgb(tone);
    let prev;
    for(const [scale,z] of rings){
@@ -147,8 +147,8 @@ function pieces(ctx,parts,cam,frame,finish,die){
      next.forEach((point,i)=>{
        const k=(i+1)%next.length;
        if(prev)quad(data,prev[i],prev[k],next[k],point);
-       else data.push(...center,...next[k],...point);
-       if(z===rings.at(-1)[1]&&scale===rings.at(-1)[0])data.push(...center,...point,...next[k])
+       else if(!open)data.push(...center,...next[k],...point);
+       if(!open&&z===rings.at(-1)[1]&&scale===rings.at(-1)[0])data.push(...center,...point,...next[k])
      });
      prev=next
    }
@@ -162,8 +162,9 @@ function print(ctx,img,kind,angle,finish){
  const {width:w,height:h}=ctx.canvas;
  const a=angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
  const profile=window.tableRelief;
+ const pack=/^pack[1-7]$/.test(kind)?+kind.at(-1):0;
  const depthScale=Math.min(1.14,.85+(profile?.depth||5)*.03);
- const unit=Math.max(w,h),thickness=Math.min(w,h)*depthScale*(kind==='cube'?.26:kind==='paper'?.055:kind==='token'?.21:kind==='enamel'?.18:.14);
+ const unit=Math.max(w,h),thickness=Math.min(w,h)*depthScale*(pack?.04+.049*pack:kind==='lacquer'?.088:kind==='cube'?.26:kind==='paper'?.055:kind==='token'?.21:kind==='enamel'?.18:.14);
  const depth=thickness/unit,front=(h-cs*thickness)/unit/sn;
  const pixels=ctx.getImageData(0,0,w,h).data,data=[];
  const lum=(x,y)=>{
@@ -177,6 +178,12 @@ function print(ctx,img,kind,angle,finish){
    const edge=Math.min(1,Math.max(0,(1-Math.max(Math.abs(u),Math.abs(v)))*9));
    const imprint=(lum(x,y)-.5)*edge;
    const bevel=.11*(1-edge)**2;
+   if(kind==='socket'){
+     const q=Math.max(Math.abs(u),Math.abs(v));
+     return .21+.79*Math.min(1,Math.max(0,(q-.59)*4.7))-.24*(1-edge)+.05*imprint
+   }
+   if(pack)return 1+.025*imprint-.032*(1-edge)**2;
+   if(kind==='lacquer')return 1+.042*(1-u**8)*(1-v**8)+imprint*.04-bevel;
    if(kind==='paper')return 1-.18*(1-u*u)+imprint*.037;
    if(kind==='token')return 1+.27*(1-u*u)*(1-v*v)+imprint*.13-bevel;
    if(kind==='enamel')return 1+.10*(1-u**8)*(1-v**8)+imprint*.085-bevel;
@@ -184,13 +191,14 @@ function print(ctx,img,kind,angle,finish){
    return 1+imprint*.09-bevel
  }
  const corner=(x,y,z,k,u=x,v=y)=>[x/unit,y/h*front,z*relief(x,y),k,k,k,u/w,v/h];
+ const layers=pack?Array.from({length:2*pack+1},(_,i)=>[i/(2*pack),i===2*pack?1:i%2?.92:.39]):null;
  const solid=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&pixels[(y*w+x)*4+3]>125;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    if(!solid(x,y))continue;
    const edge=(a,b,c,d)=>{
      const p=(i,j,z,k)=>corner(i,j,z,k,x+.5,y+.5);
      // Three bands on thick parts form a recessed foot, body and rolled rim.
-     const bands=kind==='paper'?[[0,.59],[1,.94]]:[[0,.32],[.16,.51],[.78,.75],[1,.99]];
+     const bands=layers||(kind==='paper'?[[0,.59],[1,.94]]:[[0,.32],[.16,.51],[.78,.75],[1,.99]]);
      for(let j=1;j<bands.length;j++){
        const [lo,l]=bands[j-1],[hi,k]=bands[j];
        quad(data,p(a,b,lo*depth,l),p(c,d,lo*depth,l),p(c,d,hi*depth,k),p(a,b,hi*depth,k))
@@ -203,7 +211,7 @@ function print(ctx,img,kind,angle,finish){
  }
  for(const z of [0,depth]){
    const v=(x,y)=>corner(x,y,z,z?.99:.42);
-   const n=!z?1:kind==='paper'?12:Math.max(12,Math.min(28,Math.ceil(unit/6)));
+   const n=!z?1:kind==='paper'?16:Math.max(16,Math.min(48,Math.ceil(unit/4)));
    for(let row=0;row<n;row++)for(let col=0;col<n;col++){
      const x=col*w/n,y=row*h/n,x1=(col+1)*w/n,y1=(row+1)*h/n;
      quad(data,v(x,y),v(x1,y),v(x1,y1),v(x,y1))
@@ -213,10 +221,17 @@ function print(ctx,img,kind,angle,finish){
 }
 // Raised double rail and recessed bed, textured with the title's own board.
 function board(ctx,img,angle,depth,fabric,groove){
+ const kit=window.tableParts?.[window.tableRelief?.id-1];
+ const pieces=new Set(kit?.parts.map(p=>p.kind));
+ const pocket=pieces.has('pit')||pieces.has('tray'),rack=pieces.has('deck')||pieces.has('ivory');
+ const track=pieces.has('rail')||pieces.has('station')||pieces.has('racer');
  const data=[],a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
  const z=.025+.0015*depth;
  let prev;
- const profile=fabric?[[0,0,.46],[.006,z*.72,.6],[.014,z,1.1],[.021,z*.82,.94],[.03,z*.42,.66],[.04,z*.42,1]]:
+ const profile=pocket?[[0,0,.38],[.004,z*.86,.64],[.009,z*1.14,1.12],[.019,z*1.14,.98],[.023,z*.96,.8],[.026,z*.51,.44],[.032,z*.35,.62],[.044,z*.35,1]]:
+ rack?[[0,0,.48],[.006,z,.85],[.011,z,1.14],[.015,z*.62,.53],[.023,z*.62,.92],[.026,z*.91,1.15],[.03,z*.91,.82],[.038,z*.28,.67],[.044,z*.28,1]]:
+ track?[[0,0,.34],[.005,z*.58,.82],[.009,z,1.17],[.013,z*.58,.58],[.02,z*.58,.88],[.024,z,1.13],[.028,z*.58,.66],[.04,z*.58,1]]:
+ fabric?[[0,0,.46],[.006,z*.72,.6],[.014,z,1.1],[.021,z*.82,.94],[.03,z*.42,.66],[.04,z*.42,1]]:
    groove?[[0,0,.35],[.006,z,.93],[.012,z,1.1],[.016,z*.65,.43],[.021,z*.89,1.13],[.033,z*.52,.63],[.041,z*.52,1]]:
    [[0,0,.39],[.003,z*.7,.55],[.01,z,1.16],[.018,z,.96],[.024,z*.65,.51],[.03,z*.61,.9],[.04,z*.61,1]];
  for(const [d,t,k] of profile){

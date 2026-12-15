@@ -121,12 +121,21 @@
     pace.onclick=()=>{slow=!slow;pace.textContent=slow?'기본 속도':'천천히 보기';pace.setAttribute('aria-pressed',String(slow));cue()};
     play.after(pace);
 
-    function demonstrate(){
+    const reasons={
+      'ww-2':['세 변이 이미 채워져 있어요. 마지막 빈 변을 찾으세요.'],
+      'ww-6':['세 번째 검은 돌을 놓으면 한 줄이 완성돼요.','지금은 이동이 아니라 흰 돌 하나를 빼는 차례예요.'],
+      'ww-8':['뛰어넘을 수 있는 내 말부터 선택하세요.','상대 말을 넘어 대각선의 빈칸에 도착해야 해요.'],
+      'ww-29':['먼저 덱에서 패를 공개하세요.','숫자 3은 왼쪽에서 세 번째 칸이에요.','새로 뒤집은 2를 놓을 위치를 찾으세요.'],
+      'second-32':['빈칸을 누르기 전에 내 말부터 선택하세요.','이동은 직선 또는 대각선이에요. 이번에는 표시된 칸으로 가세요.','한 번 이동한 뒤에는 도착한 자리에서 빈칸을 봉쇄해야 해요.']
+    };
+    function demonstrate(wrong,dragMiss=false){
       const step=steps[index],cell=cells[step?.tap];
       if(!cell||!practice||step.result)return;
       if(challenge){misses++;retryAt=index;notebook?.flag(index);reveal=true;cue()}
       guide?.cancel();
       const dest=cells[Number(cell.dataset.to)];
+      const why=dragMiss?'이동 방향을 따라 점선 칸 쪽으로 더 밀어 보세요.':reasons[key]?.[index];
+      summary.textContent=why||((wrong?.firstChild?'누른 말':'누른 칸')+'은 이번 시범의 선택과 달라요.');
       caption.textContent=(Math.floor(step.tap/5)+1)+'행 '+(step.tap%5+1)+'열'+(dest?'에서 점선까지 밀기':'을 눌러 보세요')+' · '+step.caption;
       if(reduced.matches)return;
       if(dest&&cell.firstChild){
@@ -163,14 +172,16 @@
         if (Math.hypot(e.clientX-x,e.clientY-y)<8) return;
         // The subsequent compatibility click must not also perform the next beat.
         cell.addEventListener('click',event=>event.stopImmediatePropagation(),{capture:true,once:true,signal:AbortSignal.timeout(400)});
-        if (((e.clientX-x)*dx+(e.clientY-y)*dy) > .4*(dx*dx+dy*dy)) advance();
-        else demonstrate();
+        const a=e.clientX-x,b=e.clientY-y,d2=dx*dx+dy*dy;
+        const progress=(a*dx+b*dy)/d2,lateral=Math.abs(a*dy-b*dx)/Math.sqrt(d2);
+        if(progress>.4&&progress<1.65&&lateral<=Math.max(22,cell.offsetWidth*.62))advance();
+        else{window.tableStepSound?.(false);demonstrate(cell,true)}
       };
       cell.onclick = () => {
         if (!practice || index >= steps.length || steps[index].result) return;
         if (i !== steps[index].tap) {
           window.tableStepSound?.(false);
-          demonstrate();
+          demonstrate(cell);
           return;
         }
         advance();
@@ -179,19 +190,21 @@
       return cell;
     });
     const colors = {R:'빨강',B:'파랑',K:'검정',W:'흰색',Y:'노랑',G:'초록','?':'뒷면'};
-    function update(change) {
+    function update(change,animate=false) {
       for (const item of change.split(' ')) {
         if (item.includes('>')) {
           const [a,b] = item.split('>').map(Number), piece = cells[a].firstChild;
           const from = cells[a].getBoundingClientRect(), to = cells[b].getBoundingClientRect();
           cells[b].replaceChildren(piece);
-          if (!reduced.matches) piece.animate([
+          if (animate&&!reduced.matches) piece.animate([
             {transform:'translate('+(from.x-to.x)+'px,'+(from.y-to.y)+'px) scale(1.1)'},
-            {transform:'none'}], {duration:480,easing:'ease-out'});
+            {transform:'translate('+((from.x-to.x)*.48)+'px,'+((from.y-to.y)*.48-10)+'px) scale(1.14)',offset:.5},
+            {transform:'none'}], {duration:slow?920:560,easing:'ease-in-out'});
         } else {
           const [pos,value] = item.split(':');
           const cell = cells[pos];
           cell.replaceChildren();
+          if(animate&&!reduced.matches)cell.animate([{boxShadow:'inset 0 0 0 3px #ffcf68'},{boxShadow:'inset 0 0 0 0 transparent'}],{duration:slow?1100:730});
           if (!value) continue;
           const piece = document.createElement('span');
           piece.dataset.ink = value;
@@ -201,7 +214,22 @@
             piece.style.background = 'center/contain no-repeat url(art/coach-die-'+(die+1)+'.webp)';
             piece.style.color = 'transparent';
           }
+          const face=window.tableLessonFace?.(value);
+          if(face){
+            piece.style.setProperty('background','transparent '+face+' center/contain no-repeat','important');
+            piece.style.boxShadow='none';piece.style.borderRadius='0';
+            piece.style.filter='drop-shadow(0 2px 2px #140a0870)';
+            piece.dataset.meshLesson='1';
+            if(['개','토끼','◎','핀','━','┃','♙','♟','♞','♛'].includes(value)){
+              piece.style.color='transparent';piece.style.textShadow='none'
+            }else if(!colors[value]&&die<0){
+              piece.style.color=/[♥♦]/.test(value)?'#a21b24':'#291906';
+              piece.style.textShadow='0 1px 1px #fff9';
+              piece.style.fontSize=value.length>2?'12px':'clamp(12px,3.5vw,17px)'
+            }
+          }
           cell.append(piece);
+          if(animate&&!reduced.matches)piece.animate([{transform:'translateY(-12px) scale(1.18)',opacity:.25},{transform:'scale(.96)',offset:.82},{transform:'none',opacity:1}],{duration:slow?760:450});
         }
       }
     }
@@ -267,9 +295,10 @@
         timer = setTimeout(advance,(slow?1.65:1)*(step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700))));
     }
     function advance() {
+      if(!steps[index])return;
       reveal=false;
       window.tableStepSound?.(true,steps[index].change.includes('>'),!practice);
-      update(steps[index++].change);
+      update(steps[index++].change,true);
       cue();
     }
     function reset(manual) {

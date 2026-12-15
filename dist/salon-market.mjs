@@ -351,7 +351,7 @@ function coloretto(s) {
           } else next(s, (p) => !s.out.includes(p));
         },
         points([...s.hand[s.p], ...r]) - points(s.hand[s.p]),
-        "수집",0,{forecast:(r.includes(golden)?"추가 공개 전 ":"조커 포함 ")+points(s.hand[s.p])+" → "+points([...s.hand[s.p],...r])+"점 · 상위 세 색만 가산"},
+        "수집",0,{forecast:(r.includes(golden)?"추가 공개 전 ":r.includes(joker)?"조커 포함 ":"수집 전후 ")+points(s.hand[s.p])+" → "+points([...s.hand[s.p],...r])+"점 · 상위 세 색만 가산"},
       );
   });
   if (s.draw == null && s.deck.length && s.rows.some((r) => r && r.length < 3))

@@ -45,7 +45,9 @@
  const ceramic=/^(glaze|bamboo|ivory|bone|pottery|mosaic|clover|cocoa)$/.test(kit);
  const wood=/^(seed|mill|wall|fort|link|wedge|chess|quarto|temple|horse|queen|pole|column|towers)$/.test(kit);
  const stiffness=glass?1.36:ceramic?1.22:wood?.94:felt?.71:1;
- const skid='skid-'+p.id;
+ const skid='skid-'+p.id,echo='settle-'+p.id;
+ if(bus)bus.define(echo,[{src:'noise',cut:paper?2980:hard?3250:1250,cutTo:480,dur:paper?.052:.021,gain:.067,a:.002},
+ {f:hz*(round?1.23:.84),to:hz*.79,dur:Math.max(.026,p.tail*.00054),gain:paper?.011:.065}]);
  const swish='return-'+p.id;
  function addGrain(body){
    const tail=p.tail*.001;
@@ -61,9 +63,9 @@
    const cell=s.el,face=s.art?.isConnected?s.art:cell;
    if(cell.closest('.back,.card-back,[aria-hidden=true],.curtain,[data-hidden=true]'))return;
    for(const candidate of [face,cell]){
-     for(const pseudo of [null,'::before']){
+     for(const pseudo of [null,'::before','::after']){
        const css=getComputedStyle(candidate,pseudo);
-       if(pseudo&&css.content==='none')continue;
+       if(css.opacity==='0'||pseudo&&css.content==='none')continue;
        if(!css.backgroundImage.includes('url(')||css.visibility==='hidden')continue;
        const r=candidate.getBoundingClientRect();
        if(!r.width||!r.height||r.width/r.height>2.2||r.height/r.width>3)continue;
@@ -164,8 +166,19 @@
        const rect=s.el.getBoundingClientRect();
        const back=!s.el.contains(document.elementFromPoint(e.clientX,e.clientY));
        const stop=back&&s.el.isConnected?[rect.x+rect.width/2,rect.y+rect.height/2]:[e.clientX,e.clientY];
-       if(back&&e.isTrusted)bus?.cue(swish,{gain:.36,pan:pan(e.clientX)});
-       const bounce=el.animate([{opacity:.95},{left:(stop[0]-22)+'px',top:(stop[1]-22)+'px',scale:'.72',rotate:'0deg',opacity:0}],{duration:back?160:115,easing:'ease-in'});
+       if(back&&e.isTrusted){
+         // A returning piece slides home rather than sounding like a committed move.
+         bus?.cue(swish,{gain:.19+.12*s.velocity,rate:1/Math.sqrt(inertia),pan:pan(e.clientX)});
+         if(s.el.isConnected)bus?.cue(drag,{gain:paper?.13:.095,rate:.81,pan:pan(stop[0]),delay:.15})
+       }
+       const box=el.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2;
+       const h=Math.min(22,(4+Math.hypot(stop[0]-x,stop[1]-y)*.09+7*s.velocity)/Math.sqrt(inertia));
+       const frames=Array.from({length:13},(_,i)=>{
+         const u=i/12,t=u*u*(3-2*u),lift=4*h*u*(1-u);
+         return {opacity:.95*(1-u**4),left:(x+(stop[0]-x)*t-22)+'px',top:(y+(stop[1]-y)*t-lift-22)+'px',
+          scale:String(1+lift*.01-.28*u**4),rotate:((s.tilt||0)*(1-u)+Math.sin(Math.PI*u)*(round?16:4)*Math.sign(stop[0]-x))+'deg'}
+       });
+       const bounce=el.animate(frames,{duration:back?185:125,easing:'linear'});
        bounce.onfinish=bounce.oncancel=()=>el.remove();
        setTimeout(()=>el.remove(),210)
      }else el.remove()
@@ -173,11 +186,13 @@
    s.follow?.cancel();
    if(s.follow)settle(s,e.type==='pointerup'&&s.el.contains(document.elementFromPoint(e.clientX,e.clientY)));
    if(e.type!=='pointerup'||!s.el.isConnected||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
-   const speed=performance.now()-s.last<95?s.velocity:0;
+   const speed=s.velocity*Math.exp(-Math.max(0,performance.now()-s.last-28)/65);
    const held=Math.min(1,(performance.now()-s.began)/420);
    const strength=Math.min(.72,(.35+.22*speed+.08*held)*weight()*(felt?.88:1));
    if(e.pointerType==='touch'&&e.isTrusted&&s.distance>12)bus?.buzz?.(depth>=7?'heavy':'commit');
    bus?.cue(contact,{gain:strength,pan:pan(e.clientX),rate:(.98+.12*speed-.025*held)*Math.pow(stiffness,.16)/Math.pow(inertia*weight(),.17),delay:calm.matches?0:(135+depth*10)*.0004});
+   if(speed>.18||held>.52)bus?.cue(echo,{gain:Math.min(.32,strength*(paper?.33:.4+elasticity)),pan:pan(e.clientX),
+     delay:.062+.042*inertia+.02*speed,rate:1+.13*speed-.055*held});
    if(calm.matches)return;
    const pos=s.el.getBoundingClientRect();
    // Detached translucent edge catches the contact even if the engine replaces the tile.
@@ -224,11 +239,15 @@
    if(d<4)return;
    followHeap(s);
    const now=performance.now();
-   s.velocity=Math.min(1,d/Math.max(8,now-s.last));
+   const dt=Math.max(4,now-s.last),alpha=1-Math.exp(-dt/29);
+   s.velocity+=(Math.min(1,d/dt)-s.velocity)*alpha;
    s.vx=(e.clientX-s.x)/Math.max(1,d);
    drift(s,e);
    s.last=now;s.x=e.clientX;s.y=e.clientY;s.distance+=d;
-   if(s.piece&&!calm.matches&&s.distance>=9*weight()&&s.el.isConnected&&!s.el.hasPointerCapture(e.pointerId)&&!document.querySelector('.finger-preview')){
+   const touchFace=e.pointerType==='touch'&&s.el.matches('.cell,.piece,.playing')&&
+     !s.el.closest('.speed-table,.speed-hand,.heap-choice,[draggable=true],.curtain,.back,.card-back,[data-hidden=true]')&&
+     (s.art||s.el.matches('[data-cast-face],.black-stone,.white-stone,.man,.sculpt-cell'));
+   if(s.piece&&!calm.matches&&s.distance>=9*weight()&&s.el.isConnected&&(touchFace||!s.el.hasPointerCapture(e.pointerId))&&!document.querySelector('.finger-preview')){
      if(!s.trace){
        s.trace=document.createElement('i');s.trace.className='sculpt-trace';s.trace.ariaHidden='true';
        // Keep the actual face and colour when available, never reveal hidden data.
@@ -249,8 +268,8 @@
      s.trace.style.filter='drop-shadow(1px '+rise+'px '+Math.round(rise*.68)+'px #190d086e)'
    }
    if(s.bead){s.bead.style.left=e.clientX+'px';s.bead.style.top=e.clientY+'px'}
-   if(performance.now()-travelAt>105&&s.distance>12&&(s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
-     bus?.cue(d>7||s.velocity>.28?skid:drag,{gain:Math.min(.45,.14+d/80),rate:(.9+Math.min(.28,d/150))/Math.pow(inertia,.23),pan:pan(e.clientX)});
+   if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
+     bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(felt?.82:1),rate:(.86+.36*s.velocity)/Math.pow(inertia,.23),pan:pan(e.clientX)});
      travelAt=performance.now()
    }
  },{passive:true});

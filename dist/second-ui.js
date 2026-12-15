@@ -1,3 +1,4 @@
+import * as matchLog from './second-replay.mjs?v=p4d';
 import {wallInfluence} from './second-strategy.js?v=ladder-1';
 import { secondArt } from './second-component-art.js?v=art-1';
 import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js?v=replay-1';
@@ -6,9 +7,9 @@ import {solved} from './second-solve.js?v=ladder-1';
 import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=replay-1';
 import {rounds} from './second-cards.js?v=ladder-1';
 import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=ladder-1';
-import {decorate} from './second-materials.js?v=ladder-1';
+import {decorate} from './second-materials.js?v=p4c';
 import {touch,commitBuzz} from './second-touch.js?v=wall-2';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=ladder-1';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p4d';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){
@@ -59,17 +60,38 @@ if(dailyGames.has(id)){
  a.href='second.html?game='+id+(day?'':'&day='+localDay());
 }
 $('#zoom').onclick=()=>{zoomed=!zoomed;try{localStorage.setItem('second-zoom-'+id,zoomed?'on':'off');}catch{}paint();};
+let replay=null,reviewing=null,log=null;
 let state,history=[],prefix=[],timer=null;
-try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id&&(saved.state.players||2)===players){legal(saved.state);if(!pair||saved.state.pair){state=saved.state;if(pair&&state.phase==='choose'&&!state.end)state.pair.veil=true;}history=saved.history||[];}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(key));if(saved?.state.id===id&&(saved.state.players||2)===players){legal(saved.state);if(!pair||saved.state.pair){state=saved.state;if(matchLog.supported(id)&&saved.log?.initial?.id===id&&Array.isArray(saved.log.turns))log=saved.log;if(pair&&state.phase==='choose'&&!state.end)state.pair.veil=true;}history=saved.history||[];}}catch{}
 state??=fresh();state.level=level.value;
 level.addEventListener('change',()=>{state.level=level.value;save();paint()});
 if(id===9&&!pair){const redact=t=>t.replace(/상대 (\d+)(?= ·)/g,(_,n)=>'상대 '+(Number(n)%2?'백':'흑'));state.note=redact(state.note);for(const item of state.ledger||[])item.note=redact(item.note);}
-const save=()=>{try{localStorage.setItem(key,JSON.stringify({state,history:history.slice(-20)}));}catch{}};
+if(matchLog.supported(id)){
+ log??=matchLog.freshLog(state);
+ replay=matchLog.player({
+   getLog:()=>log,getState:()=>state,
+   show:s=>{
+     reviewing??={state,prefix,heapChoice,quantity};
+     state=s;prefix=[];heapChoice=null;quantity=1;animateMove=false;paint()
+   },
+   restore:()=>{
+     if(!reviewing)return;
+     ({state,prefix,heapChoice,quantity}=reviewing);reviewing=null;animateMove=false;paint()
+   }
+ })
+}
+const save=()=>{
+ if(reviewing)return;
+ replay?.refresh();
+ const payload={state,history:history.slice(-20)};
+ try{localStorage.setItem(key,JSON.stringify(log?{...payload,log}:payload))}
+ catch{try{localStorage.setItem(key,JSON.stringify(payload))}catch{}}
+};
 if(pair||state.memory&&state.phase==='memorize')save();
 function btn(label,on,cls=''){const el=document.createElement('button');el.type='button';el.textContent=label;el.className=cls;el.onclick=on;return el;}
 function block(parent,name,text){const el=document.createElement(name);el.textContent=text;parent.append(el);return el;}
 function cue(type){if(typeof cardAudio!=='undefined')cardAudio.cue(type);}
-function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))history.push(structuredClone(state));history=history.slice(-20);
+function act(m){if(reviewing)return;const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))history.push(structuredClone(state));history=history.slice(-20);
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const prior=reduced||id<=2?null:rememberTable(),previousPhase=state.phase,previousRound=state.round;
  const sites=Array.from(document.querySelectorAll('#surface .cell'));
@@ -98,6 +120,7 @@ function act(m){const actor=state.turn;if(solo||(!isCard(id)&&(duo||actor===0)))
  const label=cells.length?m.key.split('/').map(k=>/^c\d+$/.test(k)?loc(Number(k.slice(1))):k).join(' → '):m.label;
  state.lastMove={actor,cells,label,...(id<=2&&via!=null?{via}:{})};animateMove=true;
  }
+ if(log)matchLog.record(log,m,state);
  if(day&&state.end){best=dailyRecord(state,best);if(best!==null)try{localStorage.setItem(key+'-best',String(best));}catch{}}
  prefix=[];save();if(state.end&&typeof cardAudio!=='undefined')cardAudio.result(duo&&state.end!=='무승부'||['성공','승리'].includes(state.end)?'win':state.end==='무승부'?'draw':'loss');else{if(!isCard(id)||previousRound===state.round)cue(tableSound(state,m.key,previousPhase));commitBuzz(duo?0:actor);}paint();
  if(isCard(id)&&previousRound!==state.round)openingDeal();
@@ -356,7 +379,7 @@ function paint(){
  const heap={choice:heapChoice,quantity,pick(i,n,quiet){const most=all.filter(m=>m.key.startsWith(i+',')).length;heapChoice=i;quantity=Math.max(1,Math.min(most,n));if(!quiet)cue('tick');else cue('bead');paint();},take(){const o=all.filter(m=>m.key.startsWith(heapChoice+','));if(o[quantity-1])act(o[quantity-1]);}};
  if(veil)controls.className='';
  touch({id:veil?0:id,s,area,controls,prefix,choices,cpu,isCard:!veil&&isCard(id),choose,cancel:()=>{prefix=[];paint();},fresh,heap});
- if(cpu){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},GameSpeed.ms(id===29&&s.scoringLines?.length?1550:480));}
+ if(cpu&&!reviewing){timer=setTimeout(()=>{if(!document.hidden){const m=computer(state,all,state.level);if(m)act(m);}},GameSpeed.ms(id===29&&s.scoringLines?.length?1550:480));}
 }
 // 3-4 player wall go: one chip per seat with its colour, area, 돌파 left and whose turn it is.
 function scoreChips(s){
@@ -371,11 +394,11 @@ function openingDeal(){
  const delay=cardMotion.shuffle();
  cardMotion.deal(cards,{delay});
 }
-function restart(){heapChoice=null;quantity=1;state=fresh();history=[];prefix=[];save();paint();if(isCard(id))openingDeal();}
-$('#undo').onclick=()=>{const limited=level.value==='Hard';if(history.length){state=history.pop();state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
+function restart(){if(reviewing)return;heapChoice=null;quantity=1;state=fresh();if(log)log=matchLog.freshLog(state);history=[];prefix=[];save();paint();if(isCard(id))openingDeal();}
+$('#undo').onclick=()=>{if(reviewing)return;const limited=level.value==='Hard';if(history.length){state=history.pop();log=matchLog.rewind(log,state);state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;
-$('#type').textContent=game.group+'　/　'+(solo?'솔로':duo?'같은 기기 '+players+'인':multi?'AI '+(players-1)+'명과 '+players+'인전':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule+(pair?pairRule(id):'')+(id<=2?' '+multiRule(id):'');
+$('#type').textContent=game.group+([1,2,29].includes(id)?' · ':'　/　')+(solo?'솔로':duo?'같은 기기 '+players+'인':multi?'AI '+(players-1)+'명과 '+players+'인전':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule+(pair?pairRule(id):'')+(id<=2?' '+multiRule(id):'');
 $('#origin').textContent=id<=2?'데블스 플랜 시즌 '+(id+1)+' · 1대1 결승 규칙'+(multi?' · 3인전 돌파는 시즌 3 벽바둑Ⅱ 3인 라운드':''):id<=9||id===11||id===13||id===43?'심리·추리 서바이벌에서 착안한 모바일 변형':'모바일 테이블 규칙';
 const source=id<=2?(id===1?'https://www.puzzlthink.com/ko/survival-games/devils-plan-2/wallgo':'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/wallgo-2'):id===4||id===9||id===43?'https://www.youtube.com/watch?v=uU-m1XivK44':id===5?'https://www.netflix.com/title/81653386':null;
 const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',5:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/either-or',6:'https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;

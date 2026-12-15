@@ -656,6 +656,8 @@ function render() {
     if (g.label.startsWith(pawn(seat()) + " ·")) box.dataset.mine = "";
     if(g.key==='dice-tray'&&s.chosen?.length)box.dataset.risk='';
     const area = surface(id, g.label, g.cols);
+    // Floor tiles carry the same glaze as the corresponding supply, with no supply actions.
+    const materialArea=id==="azul"&&g.label==="바닥"?"factory":area;
     box.dataset.surface = area;
     const row = element("div", g.key==="routes" ? "lineMap" : g.cols ? "grid" : "row");
     if (g.cols) row.style.setProperty("--n", g.cols);
@@ -742,12 +744,19 @@ function render() {
         b.title = m.group + " " + m.label;
         b.setAttribute("aria-label", present(b.title));
         b.dataset.value = label;
+        if(id==="go"&&(t===3||t===4)){
+          // The review move and the stone underneath have different colours.
+          b.classList.remove("t"+m.tone);
+          b.classList.add("t"+t);
+          b.setAttribute("aria-pressed",String(label==="×"));
+          b.setAttribute("aria-label",coord+" "+(t===3?"흑돌":"백돌")+(label==="×"?" · 사석 표시 해제":" · 사석으로 표시"));
+        }
         row.append(printPart(paintBoard(stylePiece(decorate(b, label), id, area, label, t, components)),part,id,t));
         direct.add(m);
       } else {
         const face = element("span", "piece t" + t, label);
         face.dataset.value = label;
-        row.append(printPart(paintBoard(stylePiece(decorate(face, label), id, area, label, t, components)),part,id,t));
+        row.append(printPart(paintBoard(stylePiece(decorate(face, label), id, materialArea, label, t, components)),part,id,t));
       }
     });
     box.append(row);
@@ -1009,6 +1018,9 @@ function previewMove() {
   render();
   const target = document.querySelector(".play-area [data-goal]");
   target?.classList.add("demo-touch");
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches)target?.animate([
+    {translate:"0 0",filter:"brightness(1)"},{translate:"0 -6px",filter:"brightness(1.22)"},{translate:"0 0",filter:"brightness(1)"}
+  ],{duration:680,iterations:2,easing:"ease-in-out"});
   target?.scrollIntoView({block:"center",inline:"nearest"});
   lessonStrip();
   lesson.demoTimer = setTimeout(() => {

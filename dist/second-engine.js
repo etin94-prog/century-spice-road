@@ -2,7 +2,7 @@ import {duelInstruction} from './second-poker-duels.js?v=ladder-1';
 import {wallInfluence,amazonTerritory,orderValue} from './second-strategy.js?v=ladder-1';
 import {solved,perfect} from './second-solve.js?v=ladder-1';
 import {catalog,range,pick} from './second-catalog.js?v=ladder-1';
-import {boardMoves,playBoard,setupBoard,wallStyle,setupCount,squarePiece} from './second-board.js?v=ladder-1';
+import {boardMoves,playBoard,setupBoard,wallStyle,setupCount,squarePiece} from './second-board.js?v=p4d';
 import {cardMoves,playCards,setupCards,cardScene} from './second-cards.js?v=ladder-1';
 import {puzzleMoves,playPuzzle,setupPuzzle,puzzleHint,puzzleFace} from './second-puzzles.js?v=ladder-1';
 export {catalog,cardScene,puzzleHint};
@@ -49,7 +49,7 @@ function wallComputer(s,options,level){
 // and how many of the strongest replies are checked (SOS takes a smaller random share: a random letter
 // there usually hands over a line); look is the share of moves on tables 26 and 32 chosen by
 // scoring the whole board (2: every move, also assuming the best reply on 26).
-export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:0}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
+export const TABLE_LEVELS={Easy:{random:.7,proof:0,width:12,replies:0,look:{26:0,32:0}},Medium:{random:.3,proof:0,width:12,replies:0,look:{26:.5,32:.2}},Hard:{random:.1,proof:.75,width:18,replies:3,look:{26:.7,32:.4}},Hell:{random:0,proof:1,width:28,replies:8,look:{26:2,32:1}}};
 // Exact margin over the remaining SOS moves. Scoring keeps the turn.
 // The memo stores future points, independent of the current score and seat.
 function sosFinish(s,options){
@@ -125,7 +125,7 @@ export function computer(s,options,level="Medium"){if(s.id<=2)return wallCompute
  if(s.id===26&&level==='Hell'&&s.b.filter(x=>!x).length<=6)return orderFinish(s,options);
  if(s.id===29&&level==='Hell'&&s.b.filter(x=>!x).length<=7)return sosFinish(s,options);
  // On the two pin rows, mobility alone misses splits into losing subgames.
- const proof=level==='Medium'&&(s.id===19||s.id===20)?.38:cfg.proof;
+ const proof=level==='Medium'?([15,16,17].includes(s.id)?.32:[19,20].includes(s.id)?.38:0):cfg.proof;
  if(solved(s.id)&&Math.random()<proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}
  const top=Math.max(...options.map(m=>m.rank));if(isCard(s.id)||s.id>=33)return pick(options.filter(m=>m.rank===top));
  // The two open boards are scored as a whole: Amazons by the territory a move leaves (arrow included),

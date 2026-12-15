@@ -42,23 +42,73 @@ const Vegas=(()=>{
     do{g.turn=(g.turn+1)%g.players.length;}while(!g.players[g.turn].left);
     g.phase='roll';
   }
+  // Sample legal groups from the next rolls. A simulated player must commit
+  // every die of one face and keep the others for a later turn.
+  function forecast(g,faces,expert){
+    const me=g.turn,n=g.players.length,rolls=Array(6).fill(0),value=faces.map(()=>0);
+    for(const f of g.roll)rolls[f]++;
+    const base=g.casinos.map(c=>c.counts.slice());
+    const worth=(counts,k,seat)=>{
+      const notes=g.casinos[k].notes;
+      if(n===2){
+        const a=counts[seat],b=counts[1-seat];
+        if(a===b)return 0;
+        return (a>b?1:-1)*(notes[0]-(a&&b?notes[1]||0:0))
+      }
+      let score=0;
+      const winners=order(counts);
+      for(let i=0;i<notes.length&&i<winners.length;i++)
+        score+=notes[i]*(winners[i]===seat?1:-1/(n-1));
+      return score
+    };
+    const budget=expert?(n===2?56:14):(n===2?12:5);
+    const left=g.players.map(p=>p.left);
+    const state=base.map(row=>row.slice()),remaining=left.slice(),groups=new Uint8Array(6);
+    const depth=expert?Math.min(12,total(left)):Math.min(n,3);
+    const tape=new Uint8Array(depth*8);
+    for(let sample=0;sample<budget;sample++){
+      for(let t=0;t<tape.length;t++)tape[t]=Math.floor(Math.random()*6);
+      for(let j=0;j<faces.length;j++){
+        const f=faces[j];
+        for(let k=0;k<6;k++)for(let i=0;i<n;i++)state[k][i]=base[k][i];
+        for(let i=0;i<n;i++)remaining[i]=left[i];
+        state[f][me]+=rolls[f];remaining[me]-=rolls[f];
+        let seat=me;
+        for(let step=0;step<depth;step++){
+          let skip=0;
+          do{seat=(seat+1)%n;skip++}while(!remaining[seat]&&skip<n);
+          if(!remaining[seat])break;
+          groups.fill(0);
+          for(let i=0;i<remaining[seat];i++)groups[tape[step*8+i]]++;
+          let best=-Infinity,choice=0;
+          for(let k=0;k<6;k++)if(groups[k]){
+            const row=state[k],was=worth(row,k,seat);
+            row[seat]+=groups[k];
+            const delta=worth(row,k,seat)-was-.53*groups[k]+(row[seat]===2?.34:0);
+            row[seat]-=groups[k];
+            if(delta>best){choice=k;best=delta}
+          }
+          state[choice][seat]+=groups[choice];remaining[seat]-=groups[choice]
+        }
+        let result=0;
+        for(let k=0;k<6;k++)result+=worth(state[k],k,me);
+        for(let i=0;i<n;i++)result+=remaining[i]*(i===me?1.3:-1.3/(n-1));
+        value[j]+=result
+      }
+    }
+    return faces[value.indexOf(Math.max(...value))]
+  }
   function choose(g){
     const faces=[...new Set(g.roll)],level=g.players[g.turn].level;
     if(level==='Easy')return faces[Math.floor(Math.random()*faces.length)];
-    const samples=level==='Hell'?120:level==='Hard'?40:1;
-    // Compare the same possible future placements for every legal choice.
-    const values=faces.map(()=>0);
-    for(let k=0;k<samples;k++){
-      const future=g.casinos.map(c=>c.counts.slice());
-      if(samples>1)g.players.forEach((p,i)=>{
-        if(i!==g.turn)for(let d=0;d<p.left;d++)future[Math.floor(Math.random()*6)][i]++;
-      });
-      faces.forEach((face,f)=>{
-        const c=g.casinos[face],counts=future[face],n=g.roll.filter(v=>v===face).length;
-        const value=()=>{const ranks=order(counts);return ranks.reduce((v,i,r)=>v+(c.notes[r]||0)*(i===g.turn?1:-0.3),0);};
-        const before=value();counts[g.turn]+=n;values[f]+=value()-before+0.25*Math.min(3,n)-0.12*n;counts[g.turn]-=n;
-      });
-    }
+    if(faces.length<2)return faces[0];
+    if(level==='Hard'||level==='Hell')return forecast(g,faces,level==='Hell');
+    const values=faces.map(face=>{
+      const c=g.casinos[face],counts=c.counts.slice(),n=g.roll.filter(v=>v===face).length;
+      const value=()=>order(counts).reduce((v,i,r)=>v+(c.notes[r]||0)*(i===g.turn?1:-.3),0);
+      const before=value();counts[g.turn]+=n;
+      return value()-before+.25*Math.min(3,n)-.12*n
+    });
     return faces[values.indexOf(Math.max(...values))];
   }
   function ranking(g){return g.players.map((p,i)=>({i,cash:total(p.bills),notes:p.bills.length})).sort((a,b)=>b.cash-a.cash||b.notes-a.notes);}

@@ -1,5 +1,5 @@
 import { secondArt } from './second-component-art.js?v=art-1';
-import { wallSides } from './second-board.js?v=ladder-1';
+import { wallSides } from './second-board.js?v=p4d';
 // Supplemental views keep all input on the same native buttons as the board.
 const make=(tag,cls,text='')=>{const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;};
 function miniature(index, className=''){
@@ -50,6 +50,7 @@ export function decorate(s,area){
  }
  sculptedCell(el,piece,v==='◀'?'face-left':'');
  const art=el.querySelector('.sculpt');
+ if(s.id===32&&v==='▧')art.dataset.lathe='barrier';
  if([18,19,20,23,24,25,26,27,28,31,32,33,40].includes(s.id)&&!(s.id===18&&i===0)&&!(s.id===32&&v==='▧')){
    art.dataset.lathe=({18:'cocoa',19:'pin',20:'pin',40:v?'lit':'off'})[s.id]||(v==='◆'?'b':'a');
  }

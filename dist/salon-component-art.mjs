@@ -140,8 +140,8 @@ export function salonPiece(node, id, area, label, tone) {
       path='six/face-bulls-'+(n===55?7:n%11===0?5:n%10===0?3:n%5===0?2:1);
     if (id==='thanks' && area==='rack' && /^\d+$/.test(label)) path='thanks/card-face';
     if (id==='schotten' && tone>=0 && tone<6 && /^[◆☀✿✦❖✣] \d/.test(label)) path='schotten/clan-'+tone;
-    if (id==='coloretto' && Number.isInteger(tone) && tone>=0 && tone<9 && !node.classList.contains('move'))
-      path='coloretto/'+(tone===7?'joker':tone===8?'plus2':'chameleon-'+tone);
+    if (id==='coloretto' && Number.isInteger(tone) && tone>=0 && tone<=9 && !node.classList.contains('move'))
+      path='coloretto/'+(tone===7||tone===9?'joker':tone===8?'plus2':'chameleon-'+tone);
     if (id==='society') {
       if (label.startsWith('사치품 ')) path='society/luxury-'+n;
       if (label.startsWith('명성')) path='society/prestige';

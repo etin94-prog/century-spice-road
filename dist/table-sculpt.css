@@ -259,7 +259,7 @@ html[data-profile="107"] :is(#board,#actions) .penalty-seal{
 html[data-profile="107"] :is(#board,#actions) :has(>.penalty-seal)>.card-rank{align-self:center;padding:0 2px;line-height:1.1;transform:translate(-2px,-3px)}
 html[data-profile="109"] :is(#board,#actions) [data-estate].salon-painted{
   position:relative;min-height:66px;min-width:48px;
-  background:var(--estate-print) center 85% / 88% auto no-repeat,radial-gradient(circle at var(--estate-sun) 28%,#fff9cf,transparent 40%),linear-gradient(#cfdbd8,#f9e4bd 73%,#cd9453) !important;
+  background:var(--estate-print) center 85% / 88% auto no-repeat,radial-gradient(circle at var(--estate-sun) 28%,#fff9cf,transparent 40%),var(--live-estate,linear-gradient(#cfdbd8,#f9e4bd 73%,#cd9453)) center / 100% 100% no-repeat !important;
   border:2px solid #b7834b;
   box-shadow:inset 0 1px #fff0bd,0 1px #aa793b,0 2px #583319,0 4px 5px #0007;
 }
@@ -388,8 +388,8 @@ html[data-studio=casino] #table .reserve .reserve-cube svg{display:block;width:1
 html[data-studio=casino] #table .casino .vegas-bill{background-image:var(--bank-paper);background-size:100% 100%}
 
 html[data-mesh] #surface .heap-choice .heap-token{--cast:var(--live-nim)}
-html[data-mesh] main #surface .cell.side0 i.stone.square.lacquer-0{background-image:var(--live-fort-a)!important}
-html[data-mesh] main #surface .cell.side1 i.stone.square.lacquer-1{background-image:var(--live-fort-b)!important}
+html[data-mesh] main #surface .cell i.stone.square.lacquer-2{background:transparent var(--live-fort-a) center/contain no-repeat!important}
+html[data-mesh] main #surface .cell i.stone.square.lacquer-3{background:transparent var(--live-fort-b) center/contain no-repeat!important}
 html[data-mesh][data-profile="85"] main #surface .cell .sculpt{background-image:var(--live-post)!important}
 html[data-mesh] main #surface .playing-card:not(.illustrated,.card-back,.selected,.chosen,.advised,.empty-slot,.hint,.back),
 html[data-mesh] main #surface .playing:not(.back,.component-painted,.selected,.chosen,.hint,.active,.advised,.red-suit,.black-bid,.white-bid,.component-frame){
@@ -446,8 +446,8 @@ html[data-mesh][data-profile="50"] body main #board .grid .piece:is(.t3,.t4){
  color:transparent!important;text-shadow:none!important;
  background-position:center;background-size:contain;background-repeat:no-repeat
 }
-html[data-mesh][data-profile="50"] body main #board .grid .piece.t3{background-image:var(--live-a)!important}
-html[data-mesh][data-profile="50"] body main #board .grid .piece.t4{background-image:var(--live-b)!important}
+html[data-mesh][data-profile="50"] body main #board .grid .piece.t3::after{background:transparent var(--live-a) center/contain no-repeat!important;inset:0;box-shadow:none}
+html[data-mesh][data-profile="50"] body main #board .grid .piece.t4::after{background:transparent var(--live-b) center/contain no-repeat!important;inset:0;box-shadow:none}
 
 /* Preserve glyphs and move highlights; replace only static material layers. */
 html[data-mesh][data-profile] body main #surface .cell .sculpt[data-lathe]:not(.fallen),
@@ -475,4 +475,166 @@ html[data-mesh][data-studio=ring][data-table=world] body[data-game="30"] main #s
 html[data-mesh][data-kit=salon-lucky] main #board .garden-tray .garden-bag{
  background-image:var(--mesh-bag,url(art/clover-bag.webp))!important;
  text-shadow:0 1px 2px #180e0a
+}
+
+dialog.model-case section select{font:inherit;min-height:44px;max-width:100%;width:100%;color:#ffecc6;background:#183837;border:1px solid #b4986a;border-radius:10px;padding:6px 10px}
+
+html.table-wide[data-shelf=second]:is([data-profile="52"],[data-profile="53"],[data-profile="80"]) main>.meta{column-gap:6px;flex-wrap:wrap;align-content:center}
+html.table-wide[data-shelf=second]:is([data-profile="52"],[data-profile="53"],[data-profile="80"]) main>.meta :is(#type,#count,#score){white-space:nowrap}
+
+html[data-profile="60"][data-mesh] #moves.hand .hand-card.white-bid{background:transparent var(--live-white-bid) center/100% 100% no-repeat!important;color:#211709!important}
+html[data-profile="60"][data-mesh] #moves.hand .hand-card.black-bid{background:transparent var(--live-black-bid) center/100% 100% no-repeat!important;color:#ffefce!important}
+
+@media(orientation:landscape) and (max-height:480px){
+ html.table-wide[data-profile="117"] body[data-game=red] main article #actions{display:block!important;scroll-padding-block:6px}
+ html.table-wide[data-profile="117"] body[data-game=red] main article #actions section.movegroup{width:100%;box-sizing:border-box;overflow:visible}
+ html.table-wide[data-profile="117"] body[data-game=red] main article #actions .movegroup .choices{display:grid!important;grid-auto-rows:auto;gap:5px!important;overflow:visible!important}
+ html.table-wide[data-profile="117"] body[data-game=red] main article #actions .choices button.move{width:100%!important;max-width:none!important;min-width:44px!important;min-height:48px!important;height:auto!important;aspect-ratio:auto!important;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;padding:5px 2px!important;font:600 12px/1.25 system-ui!important}
+ html.table-wide[data-profile="117"] body[data-game=red] main article #actions .move .card-rank{max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:keep-all}
+}
+
+/* Inset hardware is painted inside existing hit boxes. Keep focus and legal-state outlines. */
+html[data-mesh] main #surface .cast-flower{background-image:var(--hana-mesh)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="1"] main #surface .pit{background-image:var(--live-scoop),url(art/worldwide/table/walnut.webp)!important;background-size:100% 100%,cover!important}
+html[data-mesh][data-profile="2"] main #surface .guide.h{background-image:var(--live-link-h);background-size:100% 100%}
+html[data-mesh][data-profile="2"] main #surface .guide.v{background-image:var(--live-link-v);background-size:100% 100%}
+html[data-mesh][data-profile="3"] main #surface .score-cell{background-image:var(--live-sheet),url(art/worldwide/table/paper.webp)!important;background-size:100% 100%,cover!important;color:#382314}
+html[data-mesh]:is([data-profile="3"],[data-profile="13"]) main #surface .die:is(.die-empty,.idle){background-image:var(--live-vacant-die)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="11"] main #surface .domino-end{background-image:var(--live-stop);background-size:100% 100%;color:#362719}
+html[data-mesh][data-profile="14"] main #surface :is(.bar-slot,.bear-off){background-image:var(--live-rail-bed),url(art/worldwide/table/walnut.webp)!important;background-size:100% 100%,cover!important}
+html[data-mesh][data-profile="28"] main #surface .ring-draw{background-image:var(--mesh-ringback),var(--live-stock)!important;background-size:86% 82%,100% 100%!important;background-repeat:no-repeat!important;background-position:center!important}
+html[data-mesh][data-profile="46"] main #surface button.animal-tile:not(.open){background-image:var(--live-route),url(art/worldwide/table/maple.webp)!important;background-size:100% 100%,cover!important}
+html[data-mesh]:is([data-profile="48"],[data-profile="49"]) main #surface .sol-slot:empty{background-image:var(--recess,var(--live-recess));background-size:100% 100%}
+html[data-mesh][data-shelf="second"] body main #surface :is(div,button).playing.back{background-image:var(--mesh-poker-back,var(--sculpt)),linear-gradient(135deg,#29556d,#15213c)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="85"] main #surface .cell.peg-hole,html[data-mesh][data-profile="86"] main #surface .cell.empty-slot{background-image:var(--live-well)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="106"][data-camera] body main #board .grid .piece.garden-hole{background:transparent var(--live-well) center/contain no-repeat!important}
+
+html[data-mesh] body main #board .stock-deck .salon-deck[data-cast-face^="pack"]{background-image:var(--salon-art)!important;background-size:100% 100%!important;box-shadow:0 3px 5px #150c0b66}
+html[data-mesh] main #board .printed-rack{background:var(--live-card-tray) center/100% 100% no-repeat}
+html[data-mesh]:is([data-profile="111"],[data-profile="122"]) main #board [data-object="chips"]:not(.salon-painted):not(:has(.salon-accessory)){background:var(--live-counter) center/contain no-repeat;color:white;text-shadow:0 1px 2px #300}
+html[data-mesh][data-profile="108"] main #board .grid .piece.salon-painted:not(:has(.worker)){background-image:var(--live-field)!important;background-size:100% 100%!important}
+html[data-mesh][data-profile="117"] main #actions button.move[data-face="command"]{background-image:var(--live-rule)!important;background-size:100% 100%!important;color:#302011}
+html[data-mesh][data-profile="114"] body[data-game="quarto"] main #board .grid.salon-painted>.piece.t7:not(:has(.pawnModel)){background:transparent var(--live-well) center/94% 94% no-repeat!important}
+html[data-mesh][data-profile="121"] main #board .grid .piece.salon-painted:not([data-cup]){background:transparent var(--live-well) center/100% 100% no-repeat!important}
+html[data-mesh][data-profile="90"] main :is(.rider,.shore) img[src$="/wolf.webp"]{content:var(--live-wolf)}
+html[data-mesh][data-profile="90"] main :is(.rider,.shore) img[src$="/farmer.webp"]{content:var(--live-worker)}
+html[data-mesh][data-profile="90"] main :is(.rider,.shore) img[src$="/goat.webp"]{content:var(--live-goat)}
+html[data-mesh][data-profile="90"] main :is(.rider,.shore) img[src$="/cabbage.webp"]{content:var(--live-leaf)}
+
+html[data-mesh] body main #board [data-part="rail"] .model[data-cast-face]{background:transparent var(--salon-art) center/100% 100% no-repeat!important}
+html[data-mesh] body main #board [data-part="well"] .model[data-cast-face]{background:transparent var(--salon-art) center/100% 100% no-repeat!important}
+
+html[data-mesh][data-profile="3"] main #surface .score-cell .mark:not(.done):not(.potential){color:#675034}
+html[data-mesh][data-profile="3"] main #surface button.score-cell.open{outline:2px solid #238356;outline-offset:-3px}
+
+#cameraMenu .review-tools,dialog.review-film :is(header,footer){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px}
+#cameraMenu .review-tools button,dialog.review-film button{border:1px solid #af9569;background:#144043;color:#fff1d9;border-radius:9px;min-height:44px;min-width:48px;padding-inline:10px;font:600 14px system-ui}
+#cameraMenu .review-tools button[aria-pressed=true],dialog.review-film button:focus-visible{background:#a9682f}
+dialog.review-film{box-sizing:border-box;background:#102a2a;border:1px solid #b58c52;border-radius:16px;color:#f6ebca;margin:auto;padding:12px;width:min(600px,96vw);max-height:96dvh;overflow:auto;overscroll-behavior:contain}
+dialog.review-film::backdrop{background:#091412cf}
+dialog.review-film .film-board{position:relative;overflow:hidden;background:radial-gradient(#205647,#0a2523);border:1px solid #957c4f;margin:6px auto;border-radius:8px}
+dialog.review-film .film-board i{position:absolute;box-sizing:border-box;display:grid;place-items:center;font:700 11px system-ui;background-position:center;background-repeat:no-repeat;background-size:contain;overflow:hidden;box-shadow:inset 0 0 0 .5px #fff5;color:white;text-shadow:0 1px 3px black}
+dialog.review-film .film-board canvas{width:100%;height:100%}
+dialog.review-film .film-board b{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border:3px solid #fff0ac;border-radius:50%;background:#ff92375c;box-shadow:0 0 0 2px #582915}
+dialog.review-film output{display:block;text-align:center;margin-bottom:5px;font-size:13px}
+
+html[data-mesh][data-profile="4"] main #surface .cell.empty:not(:hover):not(.target){background-image:var(--live-socket);background-size:100% 100%}
+html[data-mesh]:is([data-profile="72"],[data-profile="73"]) main #surface .cell.component-domino[data-cast-face]{background-image:none!important}
+
+dialog.large-actions{width:min(94vw,550px);max-height:94dvh;box-sizing:border-box;margin:auto;padding:12px;border:1px solid #ad8d52;border-radius:16px;color:#fff0ce;background:#133337}
+dialog.large-actions[open]{display:flex;flex-direction:column;gap:8px}
+dialog.large-actions header{display:flex;align-items:center;justify-content:space-between}
+dialog.large-actions p{font:14px/1.35 system-ui;margin:0;max-height:3.9em;overflow:auto}
+dialog.large-actions section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));overflow:auto;overscroll-behavior:contain;gap:6px}
+dialog.large-actions button{min-height:48px;min-width:48px;padding:6px;background:#21494a;border:1px solid #ab915c;color:inherit;border-radius:10px;font:600 14px/1.25 system-ui;overflow-wrap:anywhere}
+dialog.large-actions button[aria-pressed=true],dialog.large-actions>button:enabled{background:#eac987;color:#201909}
+dialog.large-actions::backdrop{background:#060d13cd}
+
+html[data-mesh][data-profile="137"] body main article #board [data-key=banked-dice] .piece[data-part]{background:transparent var(--live-carriage) center/100% 100% no-repeat!important;box-shadow:none!important}
+html[data-mesh][data-profile="137"] body main article #board [data-key=banked-dice] .piece[data-part=well] .model{background:none!important;border:0!important;box-shadow:none!important}
+html[data-mesh][data-profile="137"] main #board [data-key=banked-dice] .piece::after{content:none!important}
+
+/* Enlarged, scrollable action map. Leave the engine's hit boxes intact. */
+dialog.large-actions[open]{max-width:96vw}
+dialog.large-actions header{gap:6px;position:static;flex:none}
+dialog.large-actions header strong{margin-right:auto}
+dialog.large-actions header button[hidden]{display:none}
+dialog.large-actions section.plan{display:block;min-height:56px;touch-action:pan-x pan-y pinch-zoom;border:1px solid #887049;border-radius:10px;background:radial-gradient(ellipse at top,#23514c,#102f2e)}
+dialog.large-actions .plan>div{position:relative;margin:auto}
+dialog.large-actions .plan button{position:absolute;box-sizing:border-box;width:48px;height:48px;padding:0;white-space:nowrap;overflow:hidden;box-shadow:inset 0 2px 2px #fff2,0 2px 3px #0514108c;font-size:13px;font-variant-numeric:tabular-nums}
+dialog.large-actions .plan .with-token{background-image:var(--token);background-size:35px 35px;background-position:50% 0;background-repeat:no-repeat;padding-top:30px;font-size:11px;line-height:14px;text-shadow:0 1px 2px #101a1c}
+dialog.large-actions .plan button[aria-pressed=true]{outline:2px solid #ffda82;outline-offset:1px;text-shadow:none}
+dialog.large-actions>button{flex-shrink:0}
+@media(orientation:landscape) and (max-height:440px){
+ dialog.large-actions[open]{display:grid;grid-template-columns:minmax(0,1fr) 148px;grid-template-rows:auto minmax(0,1fr) auto;gap:6px;width:min(96vw,820px);height:94dvh;padding:8px}
+ dialog.large-actions header{grid-column:2;display:grid;grid-template-columns:1fr 1fr}
+ dialog.large-actions header strong{grid-column:span 2}
+ dialog.large-actions p{grid-area:2/2;max-height:100%;align-self:center}
+ dialog.large-actions section{grid-area:1/1/4/2;min-width:0;min-height:0}
+ dialog.large-actions>button{grid-area:3/2}
+}
+
+/* Placed rails keep their owner's colour and last-move outline. */
+html[data-mesh][data-profile="2"] main #surface .dots .ink.by0{--bar:var(--live-edge-blue)}
+html[data-mesh][data-profile="2"] main #surface .dots .ink.by1{--bar:var(--live-edge-red)}
+html[data-mesh][data-profile="2"] main #surface .dots .ink::before{background-image:var(--bar);background-size:115% 135%;background-position:center;background-repeat:no-repeat}
+html[data-mesh][data-profile="6"] main #surface .mill .cell.black-stone{--placed-mill:var(--live-mill-black)}
+html[data-mesh][data-profile="6"] main #surface .mill .cell.white-stone{--placed-mill:var(--live-mill-ivory)}
+html[data-mesh][data-profile="6"] main #surface .mill .cell:is(.black-stone,.white-stone)::before{background:transparent var(--placed-mill) center/contain no-repeat!important;box-shadow:none!important}
+
+html[data-mesh][data-profile="27"] main #surface .tk-board .card-back.target{
+ background-image:var(--sculpt),linear-gradient(137deg,#2b5564,#0f2430)!important;
+ outline:3px solid #ffd25e;outline-offset:1px
+}
+
+body[data-game="go"] main #board .grid .piece[data-value="×"]::before{
+ content:"";position:absolute;inset:16%;z-index:2;pointer-events:none;
+ background:linear-gradient(45deg,transparent 42%,#ee3b2d 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,#ee3b2d 42% 58%,transparent 58%);
+ filter:drop-shadow(0 0 1px white)
+}
+
+html[data-mesh][data-profile="83"] main #surface .cell i.sculpt[data-lathe=barrier]{--machined:var(--live-barrier);filter:drop-shadow(0 2px 1px #20140777)}
+
+html[data-mesh]:is([data-kit="salon-stop"],[data-kit="salon-worms"]) body main :is(#board,#actions) .piece[data-pips][data-cast-face].salon-painted{
+ background:transparent var(--salon-art) center/contain no-repeat!important
+}
+
+dialog.large-actions .plan i.with-token{position:absolute;display:block;width:48px;height:48px;pointer-events:none;background:var(--token) center/contain no-repeat;padding:0;filter:drop-shadow(1px 3px 2px #001410aa)}
+
+html[data-mesh][data-profile="2"] main #surface .dots .box.own0{--seal:var(--live-seal-blue)}
+html[data-mesh][data-profile="2"] main #surface .dots .box.own1{--seal:var(--live-seal-red)}
+html[data-mesh][data-profile="2"] main #surface .dots .box:is(.own0,.own1){isolation:isolate}
+html[data-mesh][data-profile="2"] main #surface .dots .box:is(.own0,.own1)::before{background:var(--seal) center/contain no-repeat;z-index:-1;pointer-events:none}
+html[data-mesh][data-profile="19"] main #surface .hana-field .hana-empty{background-image:var(--live-pocket);background-size:100% 100%;background-repeat:no-repeat}
+html[data-mesh][data-profile="19"] main #surface .hana-field button.hana-empty{outline:2px solid #ffda84;outline-offset:-2px}
+html[data-mesh][data-profile="95"] main #surface .sequence .bulb:not(.component-painted){background:var(--live-waiting) center/contain no-repeat;color:#fff5ce;text-shadow:0 1px 3px black}
+
+dialog.match-replay{position:fixed;inset:auto 0 max(6px,env(safe-area-inset-bottom));margin:auto;width:min(96vw,400px);box-sizing:border-box;background:#112f30;color:#ffefc4;border:1px solid #bd995f;border-radius:14px;box-shadow:0 4px 28px #00161566;padding:9px}
+dialog.match-replay::backdrop{background:#0623290c}
+dialog.match-replay output{display:block;white-space:nowrap;overflow:auto;font:600 14px/1.6 system-ui}
+dialog.match-replay input{display:block;width:100%;margin:0;min-height:44px;accent-color:#ffd37c}
+dialog.match-replay div{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+dialog.match-replay button{font:600 14px system-ui;padding:0;min-height:44px;min-width:44px;border-radius:9px;background:#285454;border:1px solid #67948d;color:#fff5d8}
+dialog.match-replay button:last-child{background:#ffd37c;color:#372714}
+dialog.match-replay button:disabled{opacity:.55}
+@media(orientation:landscape) and (max-height:540px){dialog.match-replay{left:auto;right:6px;width:min(42vw,340px)}}
+
+/* Keep both hand rows in reach even when the landscape toolbar stays open. */
+@media (orientation:landscape) and (max-height:430px) {
+  html[data-table="world"] body[data-game="19"] #surface .hana-rail {
+    align-self:start; padding:1px 4px 2px; gap:0;
+  }
+  html[data-table="world"] body[data-game="19"] #surface .hana-hand {
+    display:grid; grid-template-columns:repeat(4,52px); gap:5px 4px; padding:4px 0 0;
+  }
+  html[data-table="world"] body[data-game="19"] #surface .hana-hand .hana-card {
+    height:clamp(44px,calc(50dvh - 114px),81px); width:52px;
+  }
+}
+
+@media (orientation:landscape) and (max-height:430px) {
+  html[data-table="world"] body[data-game="19"] #surface > .hana-field { column-gap:2px; row-gap:4px; }
+  html[data-table="world"] body[data-game="19"] #surface .hana-field > :is(.hana-card,.hana-empty) {
+    height:clamp(44px,calc(50dvh - 116px),78px);
+  }
 }

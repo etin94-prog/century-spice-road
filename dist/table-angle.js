@@ -54,7 +54,10 @@
   panel.insertBefore(vicinity,output.nextSibling);
   const selector=':is(#surface,#board,#actions,#controls,#moves,footer) button:not(:disabled)';
   const precisionKey='table-confirm:'+location.pathname+':'+(new URLSearchParams(location.search).get('game')||'');
-  let armed=false, selected=null, preference=null;
+  let armed=false, selected=null, preference=null,stamp='';
+  const identity=el=>[el.className,el.title,el.getAttribute('aria-label'),el.dataset.value,el.textContent].join('|');
+  const available=el=>el?.isConnected&&el.matches(selector)&&el.getClientRects().length&&
+    !el.closest('[hidden],[inert],[aria-hidden=true],[aria-disabled=true],.ai-tray')&&getComputedStyle(el).visibility!=='hidden';
   try{preference=localStorage.getItem(precisionKey);armed=preference==='1'}catch{}
   function setConfirmation(){
     precision.textContent=armed?'모든 작은 칸 확인 중 · 끄기':'작은 칸 확대 · 선택 후 확정';
@@ -77,6 +80,7 @@
     clear();
     selected=b;
     b.classList.add('fine-target');
+    stamp=identity(b);
     const r=b.getBoundingClientRect();
     panel.classList.toggle('above',r.top>innerHeight/2);
     panel.classList.toggle('to-left',r.left>innerWidth/2);
@@ -86,7 +90,7 @@
     const cx=r.left+r.width/2,cy=r.top+r.height/2;
     const group=[...parent.querySelectorAll('button:enabled')].filter(el=>small(el)&&!el.closest('[inert],[aria-disabled=true]'));
     const slots=Array(9).fill(null);
-    const caption=(cell,i)=>cell.getAttribute('aria-label')||cell.title||
+    const caption=(cell,i)=>cell.matches('.back,.card-back,[data-hidden=true]')?'뒷면 '+(i+1):cell.getAttribute('aria-label')||cell.title||
       (cell.matches('.back,.card-back,[data-hidden=true]')?'뒷면':cell.innerText.trim())||'선택 '+(i+1);
     for(const [i,cell] of group.entries()){
       const box=cell.getBoundingClientRect();
@@ -116,6 +120,7 @@
     const host=document.fullscreenElement||document.body;
     if(panel.parentElement!==host)host.append(panel);
     panel.hidden=false;
+    if(innerWidth>innerHeight){const box=panel.getBoundingClientRect();if(box.left<r.right&&box.right>r.left&&box.top<r.bottom&&box.bottom>r.top)panel.classList.toggle('to-left',cx>innerWidth/2)}
     if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   precision.onclick=()=>{
@@ -139,11 +144,19 @@
   cancel.onclick=clear;
   window.addEventListener('resize',clear);
   document.addEventListener('fullscreenchange',clear);
+  window.visualViewport?.addEventListener('resize',()=>{if(selected&&!panel.hidden)clear()});
+  panel.addEventListener('keydown',e=>{
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-3,ArrowDown:3}[e.key];
+    if(!step)return;
+    const item=vicinity.children[4+step];
+    if(item?.matches('button')){e.preventDefault();item.click();vicinity.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}
+  });
   document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape')clear()});
   commit.onclick=()=>{
     const target=selected;
+    const canCommit=available(target)&&stamp===identity(target)&&!document.querySelector('dialog[open]')&&!document.body.hasAttribute('data-lesson');
     clear();
-    if(target?.isConnected && !target.disabled && target.getClientRects().length)target.click();
+    if(canCommit)target.click();
   };
   document.addEventListener('click',e=>{
     // A lesson handles incorrect taps itself and expects exactly one tap per step.
@@ -168,7 +181,7 @@
   const close=document.createElement('button');
   close.textContent='닫기';close.onclick=()=>menu.close();menu.append(close);
   document.body.append(menu);
-  trigger.onclick=()=>menu.showModal();
+  trigger.onclick=()=>{clear();menu.showModal()};
   document.querySelector('header .controls,header .tools,header .card-screen-controls')?.prepend(trigger);
   if (!trigger.isConnected) document.querySelector('header')?.append(trigger);
   let saved;
