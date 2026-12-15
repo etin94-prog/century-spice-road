@@ -156,10 +156,25 @@ async function main(){
          if(fixture==='replay'&&sessionStorage.p4d)return;
        localStorage.clear();sessionStorage.clear();
        if(fixture==='replay'){sessionStorage.p4d='1';return}
-         if(Array.isArray(fixture))localStorage.setItem(fixture[0],JSON.stringify(fixture[1]));
+         if(fixture?.stage){
+         const {store,samples}=fixture.stage;
+         const sample=samples[location.hash==='#late'?1:0];
+         if(sample&&store){
+           if(store.startsWith('ww-save-v1:'))localStorage.setItem(store.replace('save','level'),JSON.stringify(sample.value.level));
+           const original=Storage.prototype.getItem,serialized=JSON.stringify(sample.value);
+           localStorage.setItem(store,serialized);
+           Storage.prototype.getItem=function(k){
+             const v=original.call(this,k);
+             if(k===store&&v===serialized)window.readPhase=true;
+             return v
+           }
+         }
+         return
+       }
+       if(Array.isArray(fixture))localStorage.setItem(fixture[0],JSON.stringify(fixture[1]));
        else if(fixture)localStorage.setItem('salon-v1-go',JSON.stringify(fixture))
        }catch{}
-     },tag==='p4c-go'?await require('./p4-go.cjs').fixture():tag==='p4d-browser'?'replay':tag==='p4d-special'?await require('./p4d-special.cjs').fixture(t.key):null);
+     },tag==='p4d-phases'?{stage:JSON.parse(fs.readFileSync(ROOT+'/qa-results/p4g/states/'+t.key+'.json','utf8'))}:tag==='p4c-go'?await require('./p4-go.cjs').fixture():['p4d-browser','p4d-library'].includes(tag)?'replay':tag==='p4d-special'?await require('./p4d-special.cjs').fixture(t.key):null);
      if(tag==='flat-preview')await page.addInitScript(()=>{
        const original=HTMLCanvasElement.prototype.getContext;
        HTMLCanvasElement.prototype.getContext=function(type,...args){
@@ -179,7 +194,15 @@ async function main(){
      await page.waitForFunction(()=>window.tableRelief&&document.documentElement.dataset.sculpt);
      await startGame(page,t);
      if(await page.locator('.tour-close').isVisible())await page.locator('.tour-close').click();
-     if(tag==='p4d-hana'){await require('./p4d-hana.cjs')(page,t,x,wait)}
+     if(tag==='p4d-phases'){await require('./p4g-phases.cjs')(page,t,x,wait,out,snapshot,probe,startGame)}
+     else if(tag==='p4d-fx'||tag==='p4d-calm'){
+       if(tag==='p4d-calm')await page.emulateMedia({reducedMotion:'reduce'});
+       await require('./p4f-fx.cjs')(page,t,x,wait,out)
+     }
+     else if(tag==='p4d-lanes'){await require('./p4e-lanes.cjs')(page,t,x,wait,out)}
+     else if(tag==='p4d-library'||tag==='p4d-lesson'){await require('./p4e-extra.cjs')(page,t,x,wait,tag)}
+     else if(tag==='p4d-fit'||tag==='p4d-zoom'){await require('./p4e-fit.cjs')(page,t,x,wait,tag)}
+     else if(tag==='p4d-hana'){await require('./p4d-hana.cjs')(page,t,x,wait)}
      else if(tag==='p4d-feedback'){await require('./p4d-feedback.cjs')(page,t,x,wait)}
      else if(tag==='p4d-special'){await require('./p4d-special.cjs').test(page,t,x,wait)}
      else if(tag==='p4d-browser'){await require('./p4d-browser.cjs')(page,t,x,wait)}

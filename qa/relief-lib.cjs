@@ -49,7 +49,10 @@ async function startGame(page, t) {
     if (await start.count() && await start.isVisible().catch(() => false)) await start.click().catch(() => {});
     else await d.evaluate(el => el.close()).catch(() => {});
   }
-  if (t.key === 'salon-santorini') await page.getByText('기본전 · 능력 없이', { exact: true }).first().click().catch(() => {});
+  if (t.key === 'salon-santorini') {
+    const mode = page.getByText('기본전 · 능력 없이', { exact: true }).first();
+    if (await mode.isVisible()) await mode.click({timeout:3000});
+  }
   await page.waitForTimeout(400);
 }
 

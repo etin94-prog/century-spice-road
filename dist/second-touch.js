@@ -277,7 +277,7 @@ function cellAt(x,y){const el=document.elementFromPoint(x,y)?.closest('#surface 
 document.addEventListener('pointerdown',e=>{
  if(drag?.kind)return;const c=ctx;if(!c||c.cpu||c.s.end)return;
  const i=cellAt(e.clientX,e.clientY);if(i==null||!c.area.classList.contains('draw-path'))return;
- drag={kind:'cells',start:i,last:i,moved:false,x:e.clientX,y:e.clientY};
+ drag={kind:'cells',owner:e.pointerId,start:i,last:i,moved:false,x:e.clientX,y:e.clientY};
 },true);
 document.addEventListener('pointermove',e=>{
  const d=drag,c=ctx;if(!d||!c)return;
@@ -286,21 +286,27 @@ document.addEventListener('pointermove',e=>{
   if(e.pointerId!==d.owner||(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8))return;
   const pile=c.area.querySelectorAll('.heap-choice')[d.pile],all=pile?[...pile.querySelectorAll('.heap-token')]:[],j=nearest(all,e.clientX,e.clientY);
   if(j>=0){const n=all.length-j;if(c.heap.choice!==d.pile||c.heap.quantity!==n){d.moved=true;c.heap.pick(d.pile,n,true);}}return;}
- if(d.kind!=='cells')return;
+ if(d.kind!=='cells'||d.owner!==e.pointerId)return;
  if(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<12)return;
  const i=cellAt(e.clientX,e.clientY);if(i==null||i===d.last)return;
  const start='c'+d.start,next='c'+i;
- if(!d.moved){if(!c.prefix.length||c.prefix.at(-1)!==start){if(!c.choices.has(start)){drag=null;return;}c.choose(start);}d.moved=true;}
- if(ctx.choices.has(next)){d.last=i;ctx.choose(next);}
+ if(!d.moved){if(!c.prefix.length||c.prefix.at(-1)!==start){if(!c.choices.has(start)){drag=null;return;}c.choose(start);
+   if(e.isTrusted)window.dispatchEvent(new CustomEvent('table-path-step',{detail:{pointer:e.pointerId,index:d.start}}));
+  }d.moved=true;}
+ if(ctx.choices.has(next)){
+   d.last=i;ctx.choose(next);
+   // Only an accepted cell can become the landing point after paint replaces the grid.
+   if(e.isTrusted)window.dispatchEvent(new CustomEvent('table-path-step',{detail:{pointer:e.pointerId,index:i}}));
+ }
 },{passive:true});
 document.addEventListener('pointerup',e=>{
- const d=drag;if(d?.kind==='heap'&&d.owner!==e.pointerId)return;
+ const d=drag;if(d?.owner!=null&&d.owner!==e.pointerId)return;
  drag=null;const c=ctx;if(!d||!c)return;
  if(d.kind==='pour'){const t=document.elementFromPoint(e.clientX,e.clientY)?.closest('.glass-hit');const all=[...c.area.querySelectorAll('.glass-hit')],to=all.indexOf(t);
   if(to>=0&&to!==d.from){swallow=performance.now();const key=[...c.controls.querySelectorAll('[data-token]')].find(b=>b.textContent===(([A,B])=>d.from?B+'L → '+A+'L':A+'L → '+B+'L')(c.s.jug||[3,5]));key?key.click():refuse(t,'부을 수 없습니다');}return;}
  if(d.moved){swallow=performance.now();}
 },true);
 document.addEventListener('click',e=>{if(performance.now()-swallow<350&&e.target.closest?.('#surface .cell, #surface .heap-choice')){e.stopPropagation();e.preventDefault();}},true);
-document.addEventListener('pointercancel',e=>{if(drag?.kind!=='heap'||drag.owner===e.pointerId)drag=null;},true);
+document.addEventListener('pointercancel',e=>{if(drag?.owner==null||drag.owner===e.pointerId)drag=null;},true);
 // A tap away from an open choice closes it.
 document.addEventListener('click',e=>{const c=ctx;if(!c||!c.prefix.length||c.isCard)return;if(e.target.closest('#surface,.pick-pop,#moves,header,footer,dialog'))return;c.cancel();},true);

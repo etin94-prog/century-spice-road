@@ -71,12 +71,58 @@
     const r=b.getBoundingClientRect();
     return r.width>0&&r.height>0&&Math.min(r.width,r.height)<44 && !b.closest('[hidden],.ai-tray,[aria-hidden=true]');
   };
+  // Keep the actual board and its existing hit geometry. The shield consumes
+  // taps until the player explicitly confirms the highlighted move.
+  const shield=document.createElement('div');
+  shield.className='fine-shield';
+  let plane=null;
+  function unzoom(){
+    if(!plane)return;
+    const key=vicinity.children[4];
+    if(key?.tagName==='BUTTON'){key.textContent='확대';key.setAttribute('aria-label','실제 판 확대')}
+    plane.classList.remove('fine-plane');
+    for(const k of ['--fine-scale','--fine-x','--fine-y'])plane.style.removeProperty(k);
+    shield.remove();panel.classList.remove('fine-zoom');
+    root.classList.remove('fine-focus');
+    plane=null;
+  }
+  function zoom(){
+    if(!available(selected)||identity(selected)!==stamp)return clear();
+    const board=selected.closest('main');
+    if(!board||board.contains(panel))return;
+    const box=selected.getBoundingClientRect();
+    const factor=Math.min(5,Math.max(1.35,52/Math.min(box.width,box.height)));
+    const vw=innerWidth;
+    root.classList.add('fine-focus');
+    plane=board;
+    vicinity.children[4].textContent='축소';
+    vicinity.children[4].setAttribute('aria-label','판 확대 종료');
+    panel.classList.add('fine-zoom');
+    panel.parentElement.insertBefore(shield,panel);
+    plane.style.setProperty('--fine-scale',factor);
+    plane.classList.add('fine-plane');
+    const bounds=panel.getBoundingClientRect(),now=selected.getBoundingClientRect();
+    plane.style.setProperty('--fine-x',Math.round((vw-now.width)/2-now.left)+'px');
+    plane.style.setProperty('--fine-y',Math.round((bounds.top-now.height)/2-now.top)+'px');
+  }
+  shield.onclick=e=>{
+    if(!plane)return;
+    const hit=document.elementsFromPoint(e.clientX,e.clientY).find(el=>plane.contains(el));
+    const cell=hit?.closest(selector);
+    if(!available(cell)||cell===selected)return;
+    const previous=selected;
+    unzoom();
+    if(!small(cell)){if(available(previous))zoom();return}
+    choose(cell);zoom();
+  };
   function clear(){
+    unzoom();
     selected?.classList.remove('fine-target');
     selected=null;
     panel.hidden=true;
   }
   function choose(b){
+    const enlarged=!!plane;
     clear();
     selected=b;
     b.classList.add('fine-target');
@@ -115,13 +161,19 @@
       const pos=text.match(/(?:[A-Z]\d+|\d+행\s*\d+열)/)?.[0];
       key.textContent=pos?pos.replace(/행\s*/,'·').replace('열',''):i===4?'●':['↖','↑','↗','←','','→','↙','↓','↘'][i];
       key.onclick=()=>{if(cell.isConnected&&!cell.disabled&&cell.getClientRects().length)choose(cell);else clear()};
+      if(i===4&&b.closest('main')){
+        key.textContent='확대';key.title='실제 판 확대';
+        key.setAttribute('aria-label','실제 판 확대 · '+text);
+        key.onclick=()=>{if(plane)unzoom();else zoom()};
+      }
       vicinity.append(key)
     }
     const host=document.fullscreenElement||document.body;
     if(panel.parentElement!==host)host.append(panel);
     panel.hidden=false;
     if(innerWidth>innerHeight){const box=panel.getBoundingClientRect();if(box.left<r.right&&box.right>r.left&&box.top<r.bottom&&box.bottom>r.top)panel.classList.toggle('to-left',cx>innerWidth/2)}
-    if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(enlarged)zoom();
+    else if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)b.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   precision.onclick=()=>{
     armed=!armed;preference=armed?'1':'0';
@@ -143,6 +195,8 @@
   };
   cancel.onclick=clear;
   window.addEventListener('resize',clear);
+  window.addEventListener('pagehide',clear);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
   document.addEventListener('fullscreenchange',clear);
   window.visualViewport?.addEventListener('resize',()=>{if(selected&&!panel.hidden)clear()});
   panel.addEventListener('keydown',e=>{
@@ -156,7 +210,10 @@
     const target=selected;
     const canCommit=available(target)&&stamp===identity(target)&&!document.querySelector('dialog[open]')&&!document.body.hasAttribute('data-lesson');
     clear();
-    if(canCommit)target.click();
+    if(canCommit){
+      target.dispatchEvent(new CustomEvent('table-precision-place',{bubbles:true}));
+      target.click();
+    }
   };
   document.addEventListener('click',e=>{
     // A lesson handles incorrect taps itself and expects exactly one tap per step.
@@ -164,7 +221,7 @@
       if(selected)clear();
       return;
     }
-    if(panel.contains(e.target)||e.target.closest('dialog'))return;
+    if(panel.contains(e.target)||e.target===shield||e.target.closest('dialog'))return;
     const b=e.target.closest(selector);
     // Auto assist is touch-only. Timed controls, drag gestures and explicit
     // opt-outs retain direct input. Do not arm future unrelated clicks.

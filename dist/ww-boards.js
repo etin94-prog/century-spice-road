@@ -1902,7 +1902,7 @@ register(
         };
         el.replaceChildren(element('span', 'name', n), seat(0), seat(1));
         if(open)el.addEventListener('table-preview',({detail})=>{
-          const next=sheets[p].slice();next[i]=value(i);
+          const next={...sheets[p],[i]:value(i)};
           const left=Math.max(0,63-upper(next));
           detail.message=value(i)+'점 · 상단 '+upper(next)+'점 · '+(left?'보너스까지 '+left+'점':'보너스 +35점');
         });

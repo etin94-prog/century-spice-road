@@ -122,6 +122,15 @@
     play.after(pace);
 
     const reasons={
+      'ww-7':['지금은 빨간 돌 두 개 사이의 빈 육각형을 찾으세요.','다음 돌은 이미 놓인 빨간 돌과 변을 맞대야 길이 이어져요.'],
+      'ww-10':['검은 돌 네 개가 이어진 가로줄의 오른쪽 끝이 비어 있어요.'],
+      'ww-12':['도착점보다 먼저 왼쪽 아래의 빨간 구슬을 고르세요.','가운데 파란 구슬을 뛰어넘어 같은 방향의 빈자리에 착지하세요.'],
+      'ww-30':['가운데는 이미 공개된 패예요. 고리의 왼쪽 위 뒷면을 선택해 보세요.'],
+      'ww-47':['맨 아래 빨간 공 네 개 옆으로 두 개가 떨어질 열을 찾으세요.'],
+      'second-19':['한 개도 뺄 수 있지만 이번에는 두 번째 핀부터 두 개를 빼 볼게요.','첫 핀 바로 오른쪽에 붙은 핀을 고르세요.'],
+      'second-20':['한 개만 남은 핀은 뺄 수 없어요. 연달아 있는 두 핀 중 왼쪽부터 짚으세요.','사이에 빈자리가 있으면 한 쌍으로 뺄 수 없어요.'],
+      'second-27':['가로로 놓인 두 표시 옆을 짚어 위험한 줄을 먼저 확인해요.','세 개가 이어지면 이 판을 잃어요. 아래쪽의 안전한 칸을 선택하세요.'],
+      'second-28':['앞선 두 돌과 띄우지 말고 바로 옆으로 이어 보세요.'],
       'ww-2':['세 변이 이미 채워져 있어요. 마지막 빈 변을 찾으세요.'],
       'ww-6':['세 번째 검은 돌을 놓으면 한 줄이 완성돼요.','지금은 이동이 아니라 흰 돌 하나를 빼는 차례예요.'],
       'ww-8':['뛰어넘을 수 있는 내 말부터 선택하세요.','상대 말을 넘어 대각선의 빈칸에 도착해야 해요.'],
@@ -250,6 +259,35 @@
     previous.onclick=()=>seek(index-1);
     next.onclick=()=>seek(index+1);
     play.before(previous); play.after(next);
+    // Demonstrate the next press or drag without intercepting input or giving
+    // away the answer during an unassisted attempt.
+    const cursor=document.createElement('i');
+    cursor.setAttribute('aria-hidden','true');
+    cursor.className='lesson-fingertip';
+    Object.assign(cursor.style,{position:'fixed',width:'24px',height:'24px',zIndex:8,
+      pointerEvents:'none',border:'2px solid #fff6ca',borderRadius:'50%',background:'#ffcc5966',
+      boxShadow:'0 1px 5px #42260899,0 0 0 3px #ffc44b80',display:'none'});
+    let preview,frame;
+    function previewStep(){
+      cancelAnimationFrame(frame);preview?.cancel();cursor.remove();
+      if(!panel.open||paused||practice||reduced.matches||!steps[index]||steps[index].result)return;
+      frame=requestAnimationFrame(()=>{
+        if(!panel.open||!steps[index])return;
+        const step=steps[index],start=cells[step.tap],to=step.change.split(' ').find(t=>t.startsWith(step.tap+'>'));
+        const a=start.getBoundingClientRect(),b=to?cells[+to.split('>')[1]].getBoundingClientRect():a;
+        panel.append(cursor);
+        cursor.style.display='block';
+        cursor.style.left=(a.x+a.width/2-12)+'px';cursor.style.top=(a.y+a.height/2-12)+'px';
+        const placed=cursor.getBoundingClientRect();
+        cursor.style.left=(a.x+a.width/2-placed.width/2-(placed.left-parseFloat(cursor.style.left)))+'px';
+        cursor.style.top=(a.y+a.height/2-placed.height/2-(placed.top-parseFloat(cursor.style.top)))+'px';
+        const delta=(b.x-a.x)+'px '+(b.y-a.y)+'px';
+        preview=cursor.animate([{opacity:0,scale:1.65,translate:'0px 9px'},
+          {opacity:1,scale:.85,translate:'0px 0px',offset:.28},
+          {opacity:.92,scale:1,translate:delta,offset:.73},
+          {opacity:0,scale:1.55,translate:delta}],{duration:slow?1590:1080,iterations:2,easing:'ease-in-out',fill:'both'});
+      })
+    }
     function cue() {
       retry.hidden=retryAt<0||!steps[retryAt]||!!steps[retryAt].result||index===retryAt&&challenge&&!reveal;
       pace.hidden=!!practice;
@@ -290,6 +328,7 @@
           }
         }
       }
+      previewStep();
       tryIt.textContent = practice&&!challenge ? '처음부터' : '따라 하기';
       if (step && (!practice || step.result) && !paused)
         timer = setTimeout(advance,(slow?1.65:1)*(step.result?950:Math.min(5300,Math.max(1750,step.caption.length*85+700))));
@@ -319,9 +358,11 @@
     live.onclick = () => { panel.close(); begin(); };
     const suspend=()=>{if(document.hidden&&!practice){paused=true;cue()}};
     document.addEventListener('visibilitychange',suspend);
-    panel.onclose = () => { document.removeEventListener('visibilitychange',suspend);guide?.cancel();clearTimeout(timer); panel.remove(); };
+    window.addEventListener('resize',previewStep);
+    panel.addEventListener('scroll',previewStep,{passive:true});
+    panel.onclose = () => { window.removeEventListener('resize',previewStep);cancelAnimationFrame(frame);preview?.cancel();document.removeEventListener('visibilitychange',suspend);guide?.cancel();clearTimeout(timer); panel.remove(); };
     document.body.append(panel);
     reset(false);
-    panel.showModal();
+    panel.showModal();previewStep();
   };
 })();

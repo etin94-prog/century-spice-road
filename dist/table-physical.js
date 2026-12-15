@@ -21,16 +21,17 @@
  function landingFrames(s,valid){
    const dx=s.dx||0,dy=s.dy||0,tilt=s.tilt||0;
    const momentum=valid?Math.min(1,s.velocity||0):0;
-   const hop=valid?Math.min(4,depth*.27+momentum*2.1):0;
+   const give=({paper:.52,felt:.36,wood:.83,glass:1.18,stone:.73,dice:1.3,metal:.9,ceramic:.64})[s.material]||1;
+   const hop=valid?Math.min(4,(depth*.27+momentum*2.1)*give):0;
    const count=valid?14:8,frames=[];
    for(let i=0;i<=count;i++){
      const u=i/count;
      // A damped spring returns to the exact original pose. Heavier pieces
      // overshoot later; paper loses its energy in the first bend.
-     const loss=Math.exp(-(paper?8.2:5.3)*u)*(1-u*u);
+     const loss=Math.exp(-(s.material==='paper'||s.material==='felt'?8.2:5.3)*u)*(1-u*u);
      const cycle=u*Math.PI*(2.2+elasticity*3);
      const q=Math.cos(cycle)*loss;
-     const h=hop*Math.sin(cycle)*loss;
+     const h=-hop*Math.abs(Math.sin(cycle))*loss;
      const skew=(s.vx||0)*momentum*loss*Math.sin(cycle)*2;
      frames.push({translate:(dx*q+skew)+'px '+(dy*q+h)+'px',
        rotate:(tilt*q+(round?skew*2:skew))+'deg',offset:u})
@@ -120,6 +121,77 @@
    bus.define(drag,[{src:'noise',cut:paper?4800:hz*1.9,cutTo:paper?2400:hz*.7,dur:.068,gain:.15,a:.012,q:.76},
     {f:hz*.72,to:hz*.64,dur:.051,gain:.019}]);
  }
+ // Precision confirmation dispatches a click without a second board pointerup.
+ // Anchor the sound and transient ring at the restored cell, even on redraw.
+ document.addEventListener('table-precision-place',e=>{
+   const cell=e.target;
+   if(!cell.closest(scope)||cell.disabled||cell.closest('[inert],[aria-disabled=true]'))return;
+   const r=cell.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   if(p.id!==106)impact(material(cell),x,.24,.014);
+   bus?.cue(contact,{gain:Math.min(.52,weight()*.39),rate:Math.pow(stiffness/inertia,.12),pan:pan(x)});
+   if(calm.matches||x<0||y<0||x>innerWidth||y>innerHeight)return;
+   const mark=document.createElement('i');
+   mark.setAttribute('aria-hidden','true');
+   const size=Math.max(16,Math.min(48,r.width,r.height));
+   Object.assign(mark.style,{pointerEvents:'none',position:'fixed',zIndex:99993,
+     left:x-size/2+'px',top:y-size/2+'px',width:size+'px',height:size+'px',
+     boxSizing:'border-box',borderRadius:round?'50%':'24%',border:'2px solid #ffe1a0',
+     boxShadow:'0 1px 4px #48240488,inset 0 1px 2px #fff8'});
+   (document.fullscreenElement||document.body).append(mark);
+   const flash=mark.animate([{scale:'.82',opacity:.9},{scale:'1.06',opacity:1,offset:.25},{scale:'1.42',opacity:0}],
+     {duration:Math.round(215*inertia+60),easing:'ease-out'});
+   flash.onfinish=flash.oncancel=()=>mark.remove();
+   setTimeout(()=>mark.remove(),520);
+ });
+ // A press on a banknote and a die on the same table should sound different.
+ // Voices are created on first use, never while painting the board.
+ const surfaces={
+   paper:[.54,4100,.062,.035,.026],felt:[.39,1200,.072,.03,.036],
+   wood:[.79,2100,.032,.078,.031],stone:[1.2,4300,.016,.103,.024],
+   ceramic:[1.47,5500,.013,.148,.042],metal:[1.76,6800,.011,.21,.04],
+   dice:[1.04,3500,.018,.061,.038],glass:[1.6,6100,.012,.165,.047]
+ };
+ const finishSound={w:'wood',i:'paper',d:'dice',s:'stone',g:'glass',c:'ceramic',b:'felt',r:'wood',p:'paper',u:'felt',l:'metal',m:'metal',h:'wood',f:'felt',k:'wood'};
+ const arenaKind=({29:'felt',30:'stone',31:'wood',32:'felt',33:'wood',34:'felt',
+   35:'metal',36:'stone',37:'felt',38:'wood',39:'ceramic',40:'metal',41:'glass',42:'metal',43:'metal',44:'metal'})[p.id];
+ const material=el=>{
+   if(p.id===51)return;
+   if(el.matches('canvas'))return arenaKind;
+   if(p.id===95&&el.matches('.lamp'))return 'wood';
+   if(el.matches('.roll-pick,.vegas-die,.die,.roll,[data-roll],[data-cube]')||el.querySelector('[data-cube]')&&!el.matches('.casino'))return 'dice';
+   if(el.matches('.casino,.garden-bag'))return 'felt';
+   if(el.matches('.heap-choice'))return p.id===66?'glass':p.id===67?'stone':'metal';
+   if(el.matches('.garden-token,.garden-hole,.koma-face,.black-king,.white-king'))return 'wood';
+   if(el.matches('.playing,.playing-card,.card-back,.hand-card,.ww-card,.hana-card,.vegas-bill'))return 'paper';
+   if(el.matches('.mah-tile,.ivory-piece,.domino,.glaze,[data-part="tile"]')||el.querySelector('.mah-tile,.ivory-piece,.domino'))return 'ceramic';
+   if(el.matches('.chip,.coin,.coin-relief,.vegas-chip,.bet-chip')||el.querySelector('.chip,.coin,.bet-chip'))return 'metal';
+   if(el.matches('.gem,.glass-hit,.cut-gem'))return 'glass';
+   if(!el.matches('.piece,.move,.cell,.sculpt-cell,.legal,.movable'))return;
+   return [10,15,50].includes(p.id)?'stone':[6,8,16,17,18,52,53,106].includes(p.id)?'wood':
+     paper?'paper':glass?'glass':ceramic?'ceramic':wood?'wood':felt?'felt':round?'stone':finishSound[p.finish]
+ };
+ let strikes=0;
+ function impact(kind,x,power=.28,delay=0){
+   if(!bus||!Object.hasOwn(surfaces,kind)||document.hidden)return;
+   const name='seat-'+kind+'-'+p.id;
+   if(!bus.voices[name]){
+     const [pitch,cut,friction,ring,gap]=surfaces[kind];
+     const tone=Math.max(120,Math.min(2800,hz*pitch));
+     const soft=kind==='paper'||kind==='felt';
+     const recipe=[
+       {src:'noise',cut,cutTo:cut*.21,dur:friction,a:soft?.009:.001,gain:.15},
+       {f:tone,to:tone*.96,dur:ring,gain:soft?.019:.094,a:.002},
+       {f:tone*(kind==='metal'?2.69:1.52),to:tone*1.49,dur:ring*.66,at:.003,gain:soft?.008:.032},
+       {src:'noise',cut:cut*.61,cutTo:540,at:gap,dur:friction*.8,a:.002,gain:soft?.075:.042}
+     ];
+     if(kind==='dice'||kind==='metal')recipe.push({f:tone*.87,to:tone*.72,at:gap,dur:.03,gain:.053,rep:2,gap:gap*.67,fall:.48});
+     bus.define(name,recipe)
+   }
+   // Deterministic micro-variation, independent of the game's random stream.
+   const rate=[1,.978,1.027,.989,1.013][strikes++%5];
+   bus.cue(name,{gain:Math.min(.5,power*weight()),delay,rate,pan:pan(x)})
+ }
+ window.tableArrival=impact;
  let current,travelAt=0;
  // Select on the same hit plane throughout a press. Rebound only the artwork.
  function settle(s,valid){
@@ -147,24 +219,57 @@
    if(s.heap==null&&s.pile==null)return;
    const replacement=s.pile!=null?document.querySelectorAll('#surface .speed-pile .pile-top')[s.pile]:document.querySelectorAll('#surface .heap-choice')[s.heap];
    if(!replacement||replacement.disabled)return;
-   s.el.removeAttribute('data-grip');s.follow?.cancel();s.follow=null;
+   s.el.removeAttribute('data-grip');
+   s.follow?.cancel();s.follow=null;
    s.el=replacement;s.el.dataset.grip='';
    s.art=replacement.querySelector('.heap-token.taking,.heap-token,.card-rank')
  }
+ window.addEventListener('table-path-step',({detail})=>{
+   if(current&&current.pointer===detail?.pointer&&current.el.matches('.cell')&&Number.isInteger(detail.index))current.path=detail.index;
+ });
  function done(e){
    if(e.type==='blur'&&e.target!==window)return;
    const s=current;
    if(!s||e.pointerId!=null&&s.pointer!==e.pointerId)return;
    current=null;
    s.watch?.disconnect();
+   if(s.flap){
+     const flap=s.flap;
+     if(e.type==='pointerup'&&!calm.matches){
+       const drawn=s.el.isConnected&&s.el.contains(document.elementFromPoint(e.clientX,e.clientY));
+       const flip=flap.animate([{opacity:.88,transform:'perspective(220px) rotateX(15deg) rotate(-4deg) translateY(-5px)'},
+         {opacity:0,transform:drawn?'perspective(220px) translate(6px,-9px) rotateY(72deg)':'none'}],
+         {duration:drawn?165:95,easing:'ease-out'});
+       flip.onfinish=flip.oncancel=()=>flap.remove();
+       setTimeout(()=>flap.remove(),210)
+     }else flap.remove()
+   }
    if(e.type==='pointerup')followHeap(s);
    s.el.removeAttribute('data-grip');
-   s.bead?.remove();
+   if(e.type==='pointerup'&&s.path!=null){
+     const cell=document.querySelector('#surface')?.children[s.path];
+     // The direction chooser can cover the selected cell before release.
+     if(cell?.matches('.cell')){
+       const b=cell.getBoundingClientRect();
+       if(b.width&&b.height&&e.clientX>=b.left&&e.clientX<b.right&&e.clientY>=b.top&&e.clientY<b.bottom){
+         s.el=cell;s.landed=true;
+       }
+     }
+   }
+   if(s.bead){
+     const bead=s.bead;
+     if(s.material&&e.type==='pointerup'&&!calm.matches){
+       const ring=bead.animate([{opacity:.9,scale:1},{opacity:0,scale:1.25+s.velocity*.7}],
+         {duration:145+depth*6,easing:'ease-out'});
+       ring.onfinish=ring.oncancel=()=>bead.remove();
+       setTimeout(()=>bead.remove(),320)
+     }else bead.remove()
+   }
    if(s.trace){
      const el=s.trace;
      if(e.type==='pointerup'&&!calm.matches){
        const rect=s.el.getBoundingClientRect();
-       const back=!s.el.contains(document.elementFromPoint(e.clientX,e.clientY));
+       const back=!s.landed&&!s.el.contains(document.elementFromPoint(e.clientX,e.clientY));
        const stop=back&&s.el.isConnected?[rect.x+rect.width/2,rect.y+rect.height/2]:[e.clientX,e.clientY];
        if(back&&e.isTrusted){
          // A returning piece slides home rather than sounding like a committed move.
@@ -184,13 +289,15 @@
      }else el.remove()
    }
    s.follow?.cancel();
-   if(s.follow)settle(s,e.type==='pointerup'&&s.el.contains(document.elementFromPoint(e.clientX,e.clientY)));
-   if(e.type!=='pointerup'||!s.el.isConnected||!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+   if(s.art&&s.piece)settle(s,e.type==='pointerup'&&s.el.contains(document.elementFromPoint(e.clientX,e.clientY)));
+   if(e.type!=='pointerup'||!s.el.isConnected||!s.landed&&!s.el.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
    const speed=s.velocity*Math.exp(-Math.max(0,performance.now()-s.last-28)/65);
    const held=Math.min(1,(performance.now()-s.began)/420);
    const strength=Math.min(.72,(.35+.22*speed+.08*held)*weight()*(felt?.88:1));
    if(e.pointerType==='touch'&&e.isTrusted&&s.distance>12)bus?.buzz?.(depth>=7?'heavy':'commit');
    bus?.cue(contact,{gain:strength,pan:pan(e.clientX),rate:(.98+.12*speed-.025*held)*Math.pow(stiffness,.16)/Math.pow(inertia*weight(),.17),delay:calm.matches?0:(135+depth*10)*.0004});
+   // Tray animations and explicit confirmations have their own arrival time.
+   if(e.isTrusted&&s.material&&!s.el.matches('.roll-pick,.garden-hole,.garden-token'))impact(s.material,e.clientX,.15+speed*.12,calm.matches?0:.047);
    if(speed>.18||held>.52)bus?.cue(echo,{gain:Math.min(.32,strength*(paper?.33:.4+elasticity)),pan:pan(e.clientX),
      delay:.062+.042*inertia+.02*speed,rate:1+.13*speed-.055*held});
    if(calm.matches)return;
@@ -226,11 +333,34 @@
    if(el.matches('.heap-choice'))s.heap=[...document.querySelectorAll('#surface .heap-choice')].indexOf(el);
    s.began=performance.now();s.startX=e.clientX;s.startY=e.clientY;
    s.piece=el.matches('.cell,.piece,.move,.playing,.hand-card,.heap-choice,.movable,.glass-hit,.animal-tile,.sim-vertex,.rider,.roll,.vegas-die,.casino,.mah-tile,.garden-token,.last-face,.ivory-piece,.gem,[data-roll]')&&!el.matches('.opt-key,.primary:not(.roll),.empty:not(.legal),.card-back,.back,[draggable=true]');
-   if(s.piece&&e.isTrusted)bus?.cue(lift,{gain:pickupGain,rate:1.05,pan:pan(e.clientX)});
+   s.material=material(el);
+   if(e.isTrusted&&el.matches('.playing.back,.card-back,.sol-stock,.hana-card.back')){
+     // Lift the public back only. Never clone the hand or use its text.
+     bus?.cue(lift,{gain:.19,rate:1.1,pan:pan(e.clientX)});
+     if(!calm.matches){
+       const flap=document.createElement('i');
+       flap.ariaHidden='true';flap.className='deck-lift';
+       Object.assign(flap.style,{position:'fixed',left:r.left+'px',top:r.top+'px',
+         width:r.width+'px',height:r.height+'px',pointerEvents:'none',zIndex:9992,
+         borderRadius:'8%',boxSizing:'border-box',border:'2px solid #eed6a2',
+         background:'repeating-linear-gradient(45deg,#254668 0 2px,#335a79 2px 4px)',
+         boxShadow:'inset 0 0 0 2px #173758, inset 0 0 0 3px #cba66c,0 4px 6px #100a0670',
+         transformOrigin:'20% 88%'});
+       const back=rootBack();
+       if(back)flap.style.background=back+' center/contain no-repeat';
+       function rootBack(){
+         const vars=getComputedStyle(document.documentElement);
+         return ['--mesh-ringback','--mesh-poker-back','--ww-component-card-back'].map(name=>vars.getPropertyValue(name).trim()).find(v=>v.startsWith('url('))
+       }
+       (document.fullscreenElement||document.body).append(flap);
+       flap.animate([{opacity:0,transform:'none'},{opacity:.88,transform:'perspective(220px) rotateX(15deg) rotate(-4deg) translateY(-5px)'}],{duration:115,fill:'forwards'});
+       s.flap=flap
+     }
+   }else if(s.piece&&e.isTrusted)bus?.cue(lift,{gain:pickupGain,rate:1.05,pan:pan(e.clientX)});
    if(!el.matches('[draggable=true],canvas'))s.art=el.querySelector('.stone,.card-rank,.piece-art,.sculpt,.garden-token,.worker,.pawnModel,.cut-gem,.salon-accessory,.koma-face,.heap-token,.model');
    if(el.matches('canvas')&&!calm.matches){
      const bead=document.createElement('i');bead.className='contact-point';bead.ariaHidden='true';
-     bead.style.left=e.clientX+'px';bead.style.top=e.clientY+'px';document.body.append(bead);s.bead=bead
+     bead.style.left=e.clientX+'px';bead.style.top=e.clientY+'px';(document.fullscreenElement||document.body).append(bead);s.bead=bead
    }
  },{capture:true,passive:true});
  window.addEventListener('pointermove',e=>{
@@ -246,7 +376,7 @@
    s.last=now;s.x=e.clientX;s.y=e.clientY;s.distance+=d;
    const touchFace=e.pointerType==='touch'&&s.el.matches('.cell,.piece,.playing')&&
      !s.el.closest('.speed-table,.speed-hand,.heap-choice,[draggable=true],.curtain,.back,.card-back,[data-hidden=true]')&&
-     (s.art||s.el.matches('[data-cast-face],.black-stone,.white-stone,.man,.sculpt-cell'));
+     (s.art||s.el.matches('[data-cast-face],.black-stone,.white-stone,.black-king,.white-king,.occupied,.garden-token,.man,.sculpt-cell'));
    if(s.piece&&!calm.matches&&s.distance>=9*weight()&&s.el.isConnected&&(touchFace||!s.el.hasPointerCapture(e.pointerId))&&!document.querySelector('.finger-preview')){
      if(!s.trace){
        s.trace=document.createElement('i');s.trace.className='sculpt-trace';s.trace.ariaHidden='true';
@@ -267,9 +397,25 @@
      s.trace.style.transform='perspective(230px) rotateX('+(paper?-10:4)+'deg) rotateY('+Math.max(-13,Math.min(13,(s.x-s.startX)*.22))+'deg)';
      s.trace.style.filter='drop-shadow(1px '+rise+'px '+Math.round(rise*.68)+'px #190d086e)'
    }
-   if(s.bead){s.bead.style.left=e.clientX+'px';s.bead.style.top=e.clientY+'px'}
-   if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
-     bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(felt?.82:1),rate:(.86+.36*s.velocity)/Math.pow(inertia,.23),pan:pan(e.clientX)});
+   if(s.flap){
+     const dx=e.clientX-s.startX,dy=e.clientY-s.startY;
+     const pull=Math.min(.42,14/Math.max(1,Math.hypot(dx,dy)));
+     s.flap.style.translate=(dx*pull)+'px '+(dy*pull)+'px';
+     s.flap.style.rotate=Math.max(-7,Math.min(7,dx*.18))+'deg';
+   }
+   if(s.bead){
+     s.bead.style.left=e.clientX+'px';s.bead.style.top=e.clientY+'px';
+     if(s.material){
+       const length=Math.min(1,Math.hypot(s.x-s.startX,s.y-s.startY)/110);
+       s.bead.style.transform='rotate('+Math.atan2(s.y-s.startY,s.x-s.startX)+'rad) scale('+(1+.28*length)+')';
+       s.bead.style.borderRightColor='transparent';
+       s.bead.style.boxShadow='0 0 0 1px #15222b99, inset '+(-Math.round(3+length*6))+'px 0 7px #ffd88477'
+     }
+   }
+   if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.flap||s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
+     const grain=surfaces[s.material];
+     const rough=grain?Math.min(1.25,Math.max(.75,grain[1]/3600)):1;
+     bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(s.material==='felt'?.72:1),rate:(.86+.36*s.velocity)*rough/Math.pow(inertia,.23),pan:pan(e.clientX)});
      travelAt=performance.now()
    }
  },{passive:true});

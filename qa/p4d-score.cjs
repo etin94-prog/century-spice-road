@@ -1,12 +1,15 @@
 // Final-run measurements only. Old editorial judgements stay visible in the CSV.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {score,header,round}=require('./studio-score.cjs');
-const read=f=>JSON.parse(fs.readFileSync(f,'utf8')),dir='qa-results/studio142/p4d-final/';
-const prev=read('qa-results/studio142/scores.json'),prior=read('qa-results/studio142/p4b-summary.json').rows;
+const full=process.argv.includes('--p4g');
+const read=f=>JSON.parse(fs.readFileSync(f,'utf8')),dir='qa-results/studio142/'+(full?'p4d-p4g':'p4d-final')+'/';
+const refresh=!full&&process.argv.includes('--p4e');
+const updated='qa-results/studio142/p4d-regression/';
+const prev=read('qa-results/studio142/scores.json'),prior=read(full?'qa-results/p4e/score.json':'qa-results/studio142/p4b-summary.json').rows;
 const inventory=read('qa-results/p4/inventory.json').rows;
 const rows=[];
 for(const game of prev){
- const {key,name,id}=game,path=dir+key+'.json';
+ const {key,name,id}=game,path=(refresh&&fs.existsSync(updated+key+'.json')?updated:dir)+key+'.json';
  if(!fs.existsSync(path))continue;
  const x=read(path),f=x.feedback,t=x.training,b=x.live;
  const screens=[x.phone,x.small,x.wide].filter(Boolean);
@@ -38,8 +41,10 @@ console.log(stats);
 if(!process.argv.includes('--publish'))process.exit();
 assert.equal(new Set(rows.map(x=>x.key)).size,142);
 assert.equal(count(v=>!!v.scores),142);
-for(const r of rows)assert(fs.statSync(dir+r.key+'.jpg').size>1024);
-fs.writeFileSync('qa-results/p4d/score.json',JSON.stringify({stats,rows},null,1));
+for(const r of rows)assert(fs.statSync(r.path.replace(/\.json$/,'.jpg')).size>1024);
+if(full)fs.mkdirSync('qa-results/p4g',{recursive:true});
+if(refresh)fs.mkdirSync('qa-results/p4e',{recursive:true});
+fs.writeFileSync(full?'qa-results/p4g/score.json':refresh?'qa-results/p4e/score.json':'qa-results/p4d/score.json',JSON.stringify({stats,rows},null,1));
 const labels=header.map((name,i)=>name+([0,3,4].includes(i)?' (계측 갱신)':' (기존 평가)'));
-const csv=[['번호','게임',...labels,'이전 가중','가중','6영역','모형','44px 미만','24px 미만','미통과','근거'],...rows.map(x=>[x.id,x.name,...x.scores,x.prior,x.total,round(x.public),x.count,x.small,x.tiny,x.issues.join(' '),x.path])];
-fs.writeFileSync('QA-142-P4D-SCORE-KO.csv','\ufeff'+csv.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n'))
+const csv=[['번호','게임',...(refresh?['공통 계측 회차']:[]),...labels,'이전 가중','가중','6영역','모형','44px 미만','24px 미만','미통과','근거'],...rows.map(x=>[x.id,x.name,...(refresh?[x.path.startsWith(updated)?'P4E':'P4D']:[]),...x.scores,x.prior,x.total,round(x.public),x.count,x.small,x.tiny,x.issues.join(' '),x.path])];
+fs.writeFileSync(full?'QA-142-P4G-SCORE-KO.csv':refresh?'QA-142-P4E-SCORE-KO.csv':'QA-142-P4D-SCORE-KO.csv','\ufeff'+csv.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n'))

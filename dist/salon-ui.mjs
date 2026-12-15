@@ -821,13 +821,18 @@ function render() {
   const motionTime = motion.settle();
   if(plant && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     const {cell,from}=plant, to=cell.getBoundingClientRect();
-    const x=from.left-to.left,y=from.top-to.top;
+    const x=from.left+from.width/2-to.left-to.width/2,y=from.top+from.height/2-to.top-to.height/2;
+    const duration=lesson?1450:420;
+    const height=Math.min(35,Math.hypot(x,y)*.15);
+    window.tableArrival?.('wood',to.left+to.width/2,.30,duration*.00083);
     cell.style.zIndex="3";
     cell.animate([
       {transform:"translate("+x+"px,"+y+"px) scale(.8) rotate(-12deg)"},
-      {transform:"translate("+x*.52+"px,"+y*.52+"px) scale(1.15) rotate(6deg)",offset:.52},
+      {transform:"translate("+x*.52+"px,"+(y*.52-height)+"px) scale(1.15) rotate(6deg)",offset:.46},
+      {transform:"scale(.99) rotate(-2deg)",offset:.83},
+      {transform:"translateY(-2px) rotate(1deg)",offset:.92},
       {transform:"none"}
-    ],{duration:lesson?1450:420,easing:"ease-in-out"}).onfinish=()=>cell.style.removeProperty("z-index");
+    ],{duration,easing:"linear"}).onfinish=()=>cell.style.removeProperty("z-index");
   }
   if (endMotion) {
     timer=setTimeout(results,motionTime || 0);

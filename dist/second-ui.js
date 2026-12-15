@@ -1,4 +1,4 @@
-import * as matchLog from './second-replay.mjs?v=p4d';
+import * as matchLog from './second-replay.mjs?v=p4e';
 import {wallInfluence} from './second-strategy.js?v=ladder-1';
 import { secondArt } from './second-component-art.js?v=art-1';
 import {dailyGames,localDay,seedFor,dailyRecord} from './second-challenge.js?v=replay-1';
@@ -8,8 +8,8 @@ import {rememberTable,settleTable,tableSound} from './second-feedback.js?v=repla
 import {rounds} from './second-cards.js?v=ladder-1';
 import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPrompt,rule as pairRule,seatText} from './second-duo.js?v=ladder-1';
 import {decorate} from './second-materials.js?v=p4c';
-import {touch,commitBuzz} from './second-touch.js?v=wall-2';
-import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p4d';
+import {touch,commitBuzz} from './second-touch.js?v=p4g-1';
+import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p4e';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){
@@ -69,7 +69,7 @@ if(id===9&&!pair){const redact=t=>t.replace(/상대 (\d+)(?= ·)/g,(_,n)=>'상�
 if(matchLog.supported(id)){
  log??=matchLog.freshLog(state);
  replay=matchLog.player({
-   getLog:()=>log,getState:()=>state,
+   archiveKey:key+'-replays',getLog:()=>log,getState:()=>state,
    show:s=>{
      reviewing??={state,prefix,heapChoice,quantity};
      state=s;prefix=[];heapChoice=null;quantity=1;animateMove=false;paint()

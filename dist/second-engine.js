@@ -121,7 +121,13 @@ function orderFinish(s,options){
    return after(+cell.slice(1),t,s.turn,free.length)===s.turn
  })||ordered[0]
 }
-export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const cfg=TABLE_LEVELS[level]||TABLE_LEVELS.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
+// Order and Chaos has asymmetric seats. A single missed block can end a
+// long round. Teach line awareness sooner, keeping endgame search for Hell.
+const orderLevels=Object.fromEntries(Object.entries(TABLE_LEVELS).map(([name,base])=>{
+ const [random,vision]=({Easy:[.32,.40],Medium:[.12,.74],Hard:[.055,.90],Hell:[0,2]})[name];
+ return [name,{...base,random,look:{...base.look,26:vision}}];
+}));
+export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const levels=s.id===26?orderLevels:TABLE_LEVELS;const cfg=levels[level]||levels.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
  if(s.id===26&&level==='Hell'&&s.b.filter(x=>!x).length<=6)return orderFinish(s,options);
  if(s.id===29&&level==='Hell'&&s.b.filter(x=>!x).length<=7)return sosFinish(s,options);
  // On the two pin rows, mobility alone misses splits into losing subgames.

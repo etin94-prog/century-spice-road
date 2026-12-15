@@ -101,12 +101,28 @@ function solid(type,base,detail=true){
    break
  }
  case 'vrail':case 'hrail':slab(block(type==='vrail'?.13:1,type==='vrail'?1:.13,.075),.27,.07);break;
- case 'letterS':case 'letterO':case 'cross':case 'diamond':case 'star':case 'crown':{
-   if(type==='crown'){lathe([[.93,0],[1,.05],[1,.46],[.88,.52]],base);lip(.87,.24)}
+ case 'draught':case 'crown':{
+   const king=type==='crown';
+   for(const z of king?[0,.33]:[0]){
+     lathe([[.89,z],[.99,z+.044],[1,z+.085],[.97,z+.14],[.97,z+.19],[1,z+.245],
+       [.98,z+.30],[.92,z+.35],[.83,z+.36],[.77,z+.30],[.69,z+.30],[.64,z+.33]],base);
+     if(king)lathe([[.97,z+.14],[.989,z+.16],[.97,z+.19]],brass);
+     // A separate centre insert covers the cap of the turned edge.
+     lathe([[.64,z+.33],[.58,z+.354],[.5,z+.36]],base);
+   }
+   if(king){
+     const gold='#ffca56';
+     slab([[-.51,.24],[-.39,-.19],[.39,-.19],[.51,.24],[.19,.045],[0,.39],[-.19,.045]],.072,.05,gold,.7);
+     slab(block(.4,.047,.02),.065,.04,gold,.7,0,-.30);
+     for(const x of [-.50,0,.50])sphere(.063,.045,.754,gold,x,x===0?.41:.26);
+   }
+   break
+ }
+ case 'letterS':case 'letterO':case 'cross':case 'diamond':case 'star':{
    if(type==='letterO')lathe([[1,0],[1,.2],[.94,.25],[.69,.25],[.63,.19],[.63,0]],base,circle(60).map(([x,y])=>[.72*x,y]));
    else if(type==='letterS')for(let j=0;j<2;j++)for(let i=0;i<=21;i++){const a=i*PI*1.45/21-PI*.95,k=j?-1:1;sphere(.15,.13,.13,base,k*.49*Math.cos(a),k*(.42+.42*Math.sin(a)))}
    else if(type==='cross')for(const s of [-1,1])slab([[-.88,-.15],[.88,-.15],[.88,.15],[-.88,.15]].map(([x,y])=>[(x-y)*.707,s*(x+y)*.707]),.26,.05);
-   else slab(type==='diamond'?circle(4):circle(10).map(([x,y],i)=>i%2?[x*.46,y*.46]:[x,y]),.23,.06,type==='crown'?brass:base,type==='crown'?.52:0);
+   else slab(type==='diamond'?circle(4):circle(10).map(([x,y],i)=>i%2?[x*.46,y*.46]:[x,y]),.23,.06,base,0);
    break
  }
  case 'bore':lathe([[.9,0],[1,.08],[1,2],[.94,2.06],[.55,2.06],[.49,2],[.49,1.48]],base);lathe([[.5,1.48],[.49,1.49]],'#331709');break;
@@ -157,7 +173,15 @@ function solid(type,base,detail=true){
  case 'fallen':slab(block(.19,.8,.14),.3,.08);sphere(.18,.17,.15,cream,0,-.93);break;
 
  case 'seed':sphere(.78,.56,.59);parts[0].outline=circle(36).map(([x,y])=>[x*(1+y*.18),y*1.31]);break;
- case 'lens':sphere(1,.37,.38);break;
+ case 'lens':
+   if(p.id===6){
+     lathe([[.84,0],[.97,.06],[1,.14],[.99,.29],[.95,.37],[.85,.43],[.70,.44],[.64,.39]],base);
+     lathe([[.65,.39],[.59,.417],[.54,.42]],brass);
+     lathe([[.54,.42],[.47,.45],[.32,.49],[.16,.50]],base);
+   }else if(p.id===10||p.id===50){
+     lathe([[.41,0],[.68,.055],[.84,.13],[.96,.22],[1,.29],[.99,.35],[.91,.45],[.78,.53],[.58,.60],[.34,.65],[.12,.67]],base,circle(44));
+   }else sphere(1,.37,.38);
+   break;
  case 'glass':case 'pearl':case 'golf':case 'soccer':case 'baseball':case 'cue':case 'tennis':case 'bowling':case 'dot':
   sphere(1,1,1);if(type==='bowling')for(const [x,y] of [[-.35,-.25],[.08,-.35],[-.05,.09]])sphere(.12,.035,1.93,'#161329',x,y);break;
  case 'flag':case 'wall':case 'bridge':case 'rail':case 'key':case 'bar':case 'dart':{
@@ -246,10 +270,50 @@ function solid(type,base,detail=true){
    slab(block(1.48,.63,.047),.045,.028,'#b59163');
    slab(block(1.48,.63,.047),.039,.016,base,.046);break;
  case 'card':tile(block(.75,1.07,.09),.095+mod);break;
- case 'bone':case 'ivory':tile(block(.68,1,.13),type==='bone'?.38:.61);break;
+ case 'bone':case 'ivory':{
+   const contour=block(.68,1,.13),ivory=type==='ivory',h=ivory?.61:.38;
+   slab(contour,h*.32,.085,ivory?'#175749':'#442719');
+   slab(contour,.037,.038,'#c49950',h*.32);
+   slab(contour,h*.68,.068,base,h*.32+.037,0,0,'seal');
+   if(!ivory){
+     slab(block(.56,.016,.01),.012,.04,'#432c21',h+.039);
+     sphere(.062,.034,h+.06,brass)
+   }
+   break
+ }
  case 'shogi':tile([[-.86,1],[-.68,-.68],[0,-1],[.68,-.68],[.86,1]],.31);break;
- case 'hex':tile(circle(6),.38+mod);break;
- case 'clover':tile(petal(4,.39),.21);break;
+ case 'hex':
+   if(p.id===7){
+     const hex=circle(6);
+     lathe([[.88,0],[1,.06],[1,.26],[.93,.36],[.8,.36],[.76,.32]],base,hex);
+     lathe([[.76,.32],[.72,.345],[.68,.346]],brass,hex);
+     lathe([[.68,.346],[.60,.385],[.45,.397]],base,hex);
+   }else tile(circle(6),.38+mod);
+   break;
+ case 'clover':{
+   const outline=petal(4,.42);
+   lathe([[.94,0],[1,.06],[1,.22],[.97,.26]],'#b57d32',outline);
+   lathe([[.98,.26],[.96,.31]],'#ffdf8f',outline);
+   lathe([[.94,.31],[.91,.37],[.85,.39]],base,outline);
+   lathe([[.815,.391],[.79,.4]],base==='#a4d06b'?'#47793c':'#ab6728',outline);
+   lathe([[.755,.4],[.72,.416]],base,outline);
+   for(const sign of [-1,1])for(const side of [-1,1])
+     sphere(.045,.017,.421,'#fff0b0',.41*sign,.41*side);
+   break
+ }
+ case 'chip':case 'coin':{
+   const chip=type==='chip',h=chip?.24:.19;
+   lathe([[.94,0],[1,.038],[1,h-.035],[.96,h],[.83,h],[.78,h-.03]],base);
+   lathe([[.8,h-.025],[.77,h+.007],[.735,h+.01]],chip?cream:brass);
+   lathe([[.74,h],[.70,h+.015]],base,circle(),0,0,'seal');
+   const count=chip?8:24;
+   for(let i=0;i<count;i++){
+     const angle=i*2*PI/count,c=Math.cos(angle),s=Math.sin(angle);
+     const edge=block(chip?.084:.045,chip?.12:.018,.012).map(([x,y])=>[(x+.9)*c-y*s,(x+.9)*s+y*c]);
+     slab(edge,.025,.04,chip?cream:brass,h-.011)
+   }
+   break
+ }
  case 'coral':case 'leaf':tile(petal(type==='leaf'?3:6,.22),.38);break;
  case 'cog':tile(circle(48).map(([x,y],i)=>[x,y].map(t=>t*(i%4<2?1:.78))),.42);break;
  case 'gem':case 'peak':lathe([[.25,0],[1,.59],[1,.68],[.49,1.25]],base,circle(type==='peak'?5:8),0,0,'seal');break;
@@ -834,6 +898,15 @@ window.tableLiftMesh=(cell,turn)=>{
  if(cube&&cube.getClientRects().length){
    const [seat,value]=cube.dataset.cube.split('/').map(Number);
    type='dice';tone=['#bd233a','#1759ae','#edb327','#693e9e','#24202b'][seat];die=value;
+ }else if(p.id===8&&cell.matches('.black-stone,.white-stone,.black-king,.white-king')){
+   type=cell.matches('.white-king,.black-king')?'crown':'draught';
+   tone=cell.matches('.white-king,.white-stone')?'#f3e4c2':'#302934';
+ }else if(p.id===12&&cell.matches('.black-stone,.white-stone')){
+   type='glass';tone=cell.matches('.black-stone')?'#215892':'#c44233';
+ }else if([4,6,7,10,15,50].includes(p.id)&&cell.matches('.occupied:is(.tone1,.tone2)')){
+   type=({4:'draught',7:'hex',15:'flip'})[p.id]||'lens';
+   const pair=({4:['#c44233','#e1a224'],7:['#c9312c','#235ab6']})[p.id]||['#282535','#fbefd1'];
+   tone=pair[cell.matches('.tone2')?1:0];
  }else if(man){
    type='chess-'+[...man.classList].find(k=>k.startsWith('man-'))?.slice(-1);
    tone=man.classList.contains('ivory')?'#f6e0ad':'#39303b'
@@ -916,7 +989,7 @@ function refresh(){
  const stamp=seal.naturalWidth?seal:null;
  root.style.setProperty('--sculpt',url(render(models,shape==='card'?0:-14,angle,190,stamp,dieValue)));
  if(p.id<=18||p.id===50||p.id===52||p.id===53||p.id>=66&&p.id<=68||p.id===85){
-   const piece=({1:'seed',5:'glass',8:'draught',10:'lens',12:'glass',13:'pawn',14:'coin',15:'flip',50:'lens',66:'glass',67:'glass',68:'glass',85:'peg'})[p.id]||'coin';
+   const piece=({1:'seed',4:'draught',5:'glass',6:'lens',7:'hex',8:'draught',10:'lens',12:'glass',13:'pawn',14:'coin',15:'flip',50:'lens',66:'glass',67:'glass',68:'glass',85:'peg'})[p.id]||'coin';
    const colors=p.id===52||p.id===53?{teal:'#0c918e',red:'#d74842'}:p.id===1?{amber:'#d58624',emerald:'#27866a',sapphire:'#2462a4',turquoise:'#399eaa'}:
     p.id===13?{jade:'#00815c',gold:'#edbc43',ruby:'#ad2821',blue:'#166acf'}:
     p.id>=66?{glass:color}: {dark:'#32313a',light:'#efdfbd',red:'#c44233',blue:'#215892',gold:'#e1a224'};
@@ -1081,6 +1154,10 @@ function liveSet(){
    make('edge-blue','panel','#345cb6',86);
    make('edge-red','panel','#ce4e39',86)
  }
+ if(p.id===8){
+   make('king-ebony','crown','#302934');
+   make('king-ivory','crown','#f3e4c2');
+ }
  if(p.id===6){
    make('mill-black','lens','#282535');
    make('mill-ivory','lens','#fbefd1')
@@ -1158,14 +1235,7 @@ function liveSet(){
    const ticket=(tone)=>{
      const key='clover:'+tone+angle;
      if(!cache.has(key)){
-       const outline=petal(4,.42);
-       const parts=[
-        {outline,tone:'#b57d32',rings:[[.94,0],[1,.06],[1,.22],[.97,.26]],x:0,y:0},
-        {outline,tone:'#ffdf8f',rings:[[.98,.26],[.96,.31]],x:0,y:0},
-        {outline,tone,rings:[[.94,.31],[.91,.37],[.85,.39]],x:0,y:0},
-        {outline,tone:tone==='#a4d06b'?'#47793c':'#ab6728',rings:[[.815,.391],[.79,.4]],x:0,y:0},
-        {outline,tone,rings:[[.755,.4],[.72,.416]],x:0,y:0}
-       ];
+       const parts=solid('clover',tone,false);
        cache.set(key,url(render(parts,0,angle,160,null)))
      }
      return cache.get(key)
