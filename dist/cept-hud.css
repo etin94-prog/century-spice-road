@@ -1290,3 +1290,44 @@ html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
   @keyframes voyage-breath{50%{transform:translateY(var(--breath-lift))}}
 }
 .cept-lite #map .tile .summoned.living-figure{animation:none!important}
+
+/* Touch controls shared by the classic and expedition boards. */
+#mapViewport>.shared-picker{position:absolute;left:max(6px,env(safe-area-inset-left));top:calc(var(--hud-height,70px) + 48px);z-index:16;min-height:44px;padding:4px 10px;background:#10192be8;color:#ffe3ab;border:1px solid #b29869;border-radius:12px;font:bold 12px system-ui}
+#mapViewport>.shared-picker[hidden],#mapViewport:has(#handPanel[open])>.shared-picker,.routing .shared-picker{display:none}
+.shared-choices{width:min(330px,90vw);max-height:85dvh;overflow:auto;padding:14px;color:#fff1cf;background:#161f31;border:1px solid #cba768;border-radius:16px}
+.shared-choices button{display:flex;align-items:center;width:100%;min-height:46px;margin-top:8px;gap:10px}
+.shared-choices b{color:var(--seat-ink)}.shared-choices small{margin-left:auto}
+#map .route-stop{position:absolute;pointer-events:none;z-index:80;padding:3px 6px;border:1px solid #80edda;border-radius:6px;white-space:nowrap;color:#b9fff1;background:#102931f2;font:bold 12px system-ui;transform:translate(-50%,-105%) scale(calc(1 / var(--camera-zoom,1)));transform-origin:center bottom}
+#map .route-stop.costly{color:#ffe0b4;border-color:#ed9057;background:#492820}
+#map .tile.chosen{filter:drop-shadow(0 0 5px #ffdb82);z-index:12}
+#map .tile.chosen .summoned{scale:1.12;transform-origin:center bottom}
+
+#hand [data-inspect],#handPeek [data-inspect]{-webkit-touch-callout:none;user-select:none}
+#hand .card.active{scale:1.045;transform-origin:center bottom;outline:2px solid #ffda83;z-index:3}
+#hand .card.ready,#handPeek .peek-card.ready{box-shadow:inset 0 -3px #79efc4,0 0 0 1px #68deb5}
+#hand .combo-ready:before,#handPeek .combo-ready:before{content:"연계";position:absolute;top:2px;left:2px;z-index:5;background:#123e39;color:#acffde;font:700 11px/1.55 system-ui;border:1px solid #80ddb6;border-radius:5px;padding:0 3px;pointer-events:none}
+#detail .land-before,#detail .hand-link{display:block;color:#97f2dc;font-size:13px;line-height:1.42}
+#detail .hand-timing{color:#ffcf93}
+
+#mapViews .strategy-open{grid-column:1/-1;min-height:44px}
+.strategy-sheet{box-sizing:border-box;width:min(420px,94vw);max-height:85dvh;overflow:auto;overscroll-behavior:contain;padding:0 14px 16px;background:#141e2b;color:#f7e9ce;border:1px solid #ba9d6a;border-radius:16px}
+.strategy-sheet header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#141e2b;padding-block:8px;border-bottom:1px solid #6c6048}
+.strategy-sheet button{min-height:44px}
+.strategy-sheet h3{font-size:13px;color:#d5c8b1;margin:16px 0 6px}
+.strategy-sheet .goal-gap{font:700 20px system-ui;color:#ffdb8e;margin:10px 0 2px}
+.strategy-sheet .strategy-land{width:100%;display:grid;grid-template-columns:3em 1fr auto;gap:5px;align-items:center;text-align:left;margin:6px 0;font:500 13px system-ui;background:#202e3f;padding:6px}
+.strategy-land[data-risk=debt] strong,#map .step-mark.over-budget{color:#fff;background:#9a342c}
+.strategy-land[data-risk=high] strong{color:#ffbe7e}.strategy-land[data-risk=own] b{color:#8de4cd}
+
+:is(.strategy-sheet,.shared-choices){max-width:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px)}
+:is(.strategy-sheet,.shared-choices)::backdrop{background:#030916a8}
+:is(.strategy-sheet,.shared-choices,#turnPicker,#seatDialog,#cardDialog) button:active,#game button:active:not(:disabled){filter:brightness(1.25)}
+:is(.strategy-sheet,.shared-choices) button:focus-visible{outline:2px solid #f9ce79;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.cept-lite) :is(.strategy-sheet,.shared-choices,#turnPicker,#seatDialog,#cardDialog)[open]{animation:cept-sheet-in .16s ease-out}
+  html:not(.cept-lite) #hand .card,html:not(.cept-lite) #map .summoned{transition:scale .15s ease-out}
+  @keyframes cept-sheet-in{from{opacity:.3;translate:0 6px}}
+}
+
+#map .tile.chosen .tile-surface{scale:1.08;outline:2px solid #ffe7a8;outline-offset:1px}
+#map .tile.chain-peer .tile-surface{box-shadow:inset 0 0 0 3px #95f6d8}

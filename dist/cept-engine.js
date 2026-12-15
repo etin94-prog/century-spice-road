@@ -1171,7 +1171,11 @@ function createCepter(edition="ps2"){
         if(protection(d)){
           if(edition==='ps2'&&d.gear)lines.push(d.c.name+' · 장비 파괴 방어');
         }else{
-          if(d.gear)lines.push((mimic(a)?.name||a.gear?.name||a.c.name)+' · 장비 파괴 · '+d.gear.name);
+          if(d.gear){
+            const innate=rustCrawler||ability==='gremlin'||penguin||monarch||duchess;
+            const origin=innate?(mimic(a)||a.c):(a.gear||a.c);
+            lines.push(origin.name+' · 장비 파괴 · '+d.gear.name);
+          }
           useGear(d);
         }
       }
@@ -2305,7 +2309,7 @@ function createCepter(edition="ps2"){
     const gemTerrain=board(s).gemStore?s.tiles.map(t=>[t.type,t.level]):null;
     const before=!gemTerrain&&(handheld||begins||edition==='ps2'||edition==='saga'||s.mapId==='market'||board(s).special?.includes('Temple'))?landValues(s):null;
     let visualSpell=['targetLand','targetPlayer','comboArea','plagueArea','breakCard','suppressCard','teleTo','fizzle',
-      'soltisPower','soltisArea','foresightCard','prophecyKind','replaceCard','stealCard','forgeCard','metamorphCard','reformCard','poisonBookCard'].includes(k)?s.mapEffect?.spellId:null;
+      'zeromnPower','soltisPower','soltisArea','foresightCard','prophecyKind','replaceCard','stealCard','forgeCard','metamorphCard','reformCard','poisonBookCard'].includes(k)?s.mapEffect?.spellId:null;
     let visualSynthesis=visualSpell!=null&&s.mapEffect?.synthesis===true;
     function mapEffect(type,label,tile=p.pos,extra={}){
       s.mapEffect={sequence:(s.mapEffect?.sequence||0)+1,type,label,tile,source:p.pos,...extra,...(visualSpell==null?{}:{spellId:visualSpell}),...(visualSynthesis?{synthesis:true}:{})};
@@ -3427,7 +3431,7 @@ function createCepter(edition="ps2"){
 // Saturn is no longer a game of its own (its cards and story are the PS1 Expansion's): plain Saturn links open PS1,
 // while NEW Culdcept (mode=new) still plays its Saturn decks.
 const pageQuery=typeof location==='undefined'?null:new URLSearchParams(location.search);
-const editionParam=pageQuery?.get('edition')==='saturn'&&pageQuery.get('mode')!=='new'?'ps1':pageQuery?.get('edition')??null;
+const editionParam=pageQuery?.get('edition')==='saturn'&&pageQuery.get('mode')!=='new'&&pageQuery.get('lab')!=='1'?'ps1':pageQuery?.get('edition')??null;
 // The newer editions start only when their data file is on the page; otherwise the PS2 game opens.
 const modernEditionsReady=typeof module!=='undefined'||typeof CepterEditionModern!=='undefined';
 const handheldEditionReady=typeof module!=='undefined'||typeof CepterEdition2012!=='undefined';

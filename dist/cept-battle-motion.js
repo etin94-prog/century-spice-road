@@ -35,12 +35,38 @@ const CepterBattleMotion=(()=>{
         prop:element<0?'sword':null,propStyle:element<0?'swing':'shoot',
         palette:data.PALETTES[['fire','water','earth','air'][element]||'neutral']});
     }
+    // Preserve the edition's impact clock and equipment overrides. Shape the wind-up and follow-through by role.
+    if(key&&!fatal&&!strike.scroll&&!choreography.item?.overrideMotion){
+      const small=/^(giantrat|roadrunner|lunatichare|gremlin|heatimp|goblin|coati|gnome|cat|caitsith)$/;
+      const air=/^(dragonfly|chonchon|harpy|gargoyle|clockworkowl|phoenix|pegasus|sphinx|griffon)$/;
+      const shade=/^(vampire|dhampir|banshee|manes|ghost|spectre|willofthewisp|gascloud)$/;
+      const brute=/^(cyclops|.*giant|yeti|steamgear|golem|trojanhorse|tyrannosaurus|leveler|grendel)$/;
+      const role=small.test(key)?'dart':air.test(key)?'swoop':shade.test(key)?'float':brute.test(key)?'weight':
+        card.stationary?'brace':card.first?'quick':card.hp>=50?'heavy':card.hp<=20?'light':null;
+      if(role){
+        const presets={dart:'beast_pounce',swoop:'dive_bomb',weight:'heavy_smash'};
+        const chosen=!choreography.motion.ranged&&presets[role]||choreography.motionName;
+        const source=chosen===choreography.motionName?choreography.motion:data.MOTION_PRESETS[chosen];
+        const [rise,tilt,reach]=({dart:[6,.65,1.08],swoop:[-11,1.15,1],float:[-9,.35,.8],
+          weight:[7,.6,.93],brace:[3,.4,.66],quick:[-4,1.1,1.05],heavy:[4,.78,.96],light:[-6,.9,1]})[role];
+        const keyframes=source.keyframes.map(f=>({...f,dx:f.dx*reach,rot:f.rot*tilt,
+          tyPct:f.tyPct+(f.offset>0&&f.offset<1?rise*Math.sin(Math.PI*f.offset):0)}));
+        choreography.motion={...choreography.motion,keyframes};
+        choreography.motionName=chosen;
+        choreography.role=role;
+      }
+    }
     const visual=choreography.item?.overrideMotion?choreography.item:choreography.creature;
     return {...choreography,signature:(visual?.number||item||0)*492+(choreography.creature?.number||id||0)};
   }
   function spellFor(engine,id){
     const card=engine.cards[id],key=engine.combo.key(card);
     if(card?.kind!=='spell')return null;
+    if(!key&&['cash','one','six'].includes(card.effect)){
+      const gain=card.effect==='cash';
+      return {key:gain?'manna':'holyword'+(card.effect==='one'?1:6),number:id,pattern:gain?'coin_stream':'wind_rings',
+        fx:gain?'gold':'gale',durationMs:680,category:card.category};
+    }
     const native=router?.getScript(engine.edition)?.SPELL_SCRIPTS[key];
     if(native||data.SPELL_SCRIPTS[key])return native||data.SPELL_SCRIPTS[key];
     // The Second-era catalogs put these names on equipment; Saga and Begins use them for spells.

@@ -299,7 +299,7 @@ const CepterExtraBattle=(()=>{
           a.st+=20*(1+higher);
           break;
         }
-        case 'iksear':a.hp+=20*lands.filter(v=>v.type===1).length;break;
+        case 'iksear':if(!firstEdition)a.hp+=20*lands.filter(v=>v.type===1).length;break;
         case 'prismaticwand':if(!combo.sameElements(a,d)){a.hp+=40;a.st+=40;}break;
         case 'shadowarmor':a.hp+=(7-t.level)*10;break;
       }

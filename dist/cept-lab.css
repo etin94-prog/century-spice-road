@@ -1,0 +1,64 @@
+.lab-link{display:inline-flex;align-items:center;min-height:44px;color:#f5d394;font-weight:700}
+body.lab-mode{margin:0;background:#0d1522;color:#f7ecd6;overflow:hidden}
+body.lab-mode>main{display:none!important}
+.lab-shell{position:fixed;inset:0;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template-areas:"bar bar" "screen panel" "play panel";grid-template-columns:minmax(0,1fr) clamp(280px,33vw,410px);grid-template-rows:50px minmax(0,1fr) 56px;font:14px/1.45 system-ui;color:#f3ebdf}
+.lab-shell>header{grid-area:bar;display:flex;align-items:center;gap:12px;padding:0 12px;background:#182333;border-bottom:1px solid #354257}
+.lab-shell>header a{color:#e2c28f;white-space:nowrap;display:flex;align-items:center;min-height:44px}
+.lab-shell>header strong{font-size:16px;white-space:nowrap}
+.lab-shell #labEdition{margin-left:auto;max-width:40%;width:auto}
+.lab-screen{grid-area:screen;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 45% 45%,#2a4153,#101b2a 72%)}
+#labEmpty{position:absolute;inset:45% 0 auto;color:#c3cedd;text-align:center}
+.lab-screen #game,.lab-screen #game .table,.lab-screen #game .atlas,.lab-screen #game #mapViewport{position:absolute!important;inset:0!important;min-height:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;max-height:none!important;transform:none!important}
+.lab-screen #game:not([hidden]),.lab-screen .table,.lab-screen .atlas{display:block!important}
+.lab-screen #game[hidden],.lab-screen #game>:not(.table),.lab-screen #game .table>:not(.atlas),.lab-screen #game #mapViewport>:not(#map,.map-effect),.lab-screen #game .atlas:not(.in-battle) #center{display:none!important}
+.lab-screen #game .atlas.in-battle #center{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;padding:0!important;transform:none!important;overflow:hidden!important}
+.lab-screen #map{pointer-events:none}
+.lab-bar,.lab-tabs,.lab-pair,#labCards,.lab-settings{display:flex;align-items:center;gap:6px}
+.lab-bar{grid-area:play;padding:5px 10px;background:#131d2c}
+.lab-shell :is(.lab-panel,.lab-bar,header) :is(select,button,input){box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;border:1px solid #475469;border-radius:9px;background:#243246;color:#fff1db;font:inherit;padding:5px 8px}
+.lab-bar>*,.lab-tabs>*,.lab-pair>*,.lab-settings>*{flex:1;min-width:0}
+.lab-shell #labPlay,.lab-tabs button[aria-pressed=true]{background:#f0ca87;color:#192130;font-weight:800}
+.lab-shell #labStop{background:#733e36}
+.lab-panel{grid-area:panel;overflow:auto;overscroll-behavior:contain;padding:12px;background:#172231;border-left:1px solid #354257}
+.lab-panel :is(select,input){display:block;width:100%;margin-top:3px}
+.lab-panel label{min-width:0;color:#b5c9de;font-size:13px}
+#labFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.lab-settings,.lab-pair{margin-block:10px}
+#labMessage{display:block;color:#a6edd8;font-weight:700}
+#labCards{padding-block:10px;justify-content:center}
+.lab-panel #labCards button{padding:0;border:none;background:none;width:22%}
+#labCards img{display:block;width:100%;height:min(105px,17dvh);object-fit:contain}
+.lab-panel summary{cursor:pointer;min-height:44px;align-content:center;color:#ffda9e;font-weight:bold}
+.lab-panel details{border-top:1px solid #414e60}
+.lab-panel ol{padding-left:1.6em;margin:0 0 10px}
+.lab-panel p,#labCounts{color:#bdcad6;font-size:13px}
+#labRows a{display:block;min-height:44px;padding:6px;color:#a4efd7}
+#labRows a:not([data-status=pass]){color:#ffd198}
+@media(max-width:680px) and (orientation:portrait){
+.lab-shell{grid-template-areas:"bar" "screen" "play" "panel";grid-template-columns:100%;grid-template-rows:48px 40% 54px minmax(0,1fr)}
+.lab-shell>header{gap:6px;padding:0 6px}.lab-shell>header strong{font-size:14px}
+.lab-panel{padding:8px 12px}.lab-panel #labCards img{height:68px}
+}
+@media(max-height:440px) and (orientation:landscape){.lab-shell{grid-template-rows:46px minmax(0,1fr) 50px}}
+
+/* Leave the field to the duel. The inspector already lists every step. */
+.lab-screen #game .arena .battle-caption{display:none!important}
+.lab-screen #game .arena.battle-stage{grid-template-rows:auto minmax(0,1fr)!important;padding:5px 8px 7px}
+.lab-screen #game .duel-field{grid-row:2;min-height:0}
+.lab-screen #game .duel-verdict{top:0}
+.lab-screen .duel-result{max-width:65%}
+.lab-screen .battle-stage[data-phase=complete] .duel-result{opacity:.6}
+.lab-screen .duel-side{min-width:0}
+.lab-panel .lab-examples{display:flex;gap:6px;margin-bottom:8px}
+.lab-panel .lab-examples select{flex:1;margin:0}
+.lab-panel .lab-examples[hidden]{display:none}
+.lab-panel #labMessage{position:sticky;top:-1px;background:#172231;padding:4px 0;z-index:1}
+
+#labStage{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}
+#labStage>div{display:grid;place-items:center;gap:8px;overflow:hidden;padding:16px 0 8px;border-radius:9px;background:radial-gradient(ellipse at 55% 50%,#37465e,#101827)}
+#labStage img{height:92px;width:72px;object-fit:contain;justify-self:start;margin-left:13%;max-width:48%}
+#labStage small{color:#ffde96;font-size:12px}
+#labGallery .lab-pair{margin-block:6px}
+#labGallery #labFrame{padding:0;accent-color:#ffd685}
+#labGallery #labMemo{box-sizing:border-box;width:100%}
+#labFrameLabel{display:block;text-align:center;color:#b9dbff}

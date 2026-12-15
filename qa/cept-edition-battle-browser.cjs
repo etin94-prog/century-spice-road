@@ -8,21 +8,24 @@ const {createServer}=require('../cept-server.cjs');
  let browser;
  try{
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
-  const editions=['ps2','dc','ps1','3ds','saga','revolt','begins'];
+  const editions=['ps2','dc','ps1','3ds','saga','revolt','begins','saturn'];
   for(const [n,edition] of editions.entries()){
+   if(process.argv.includes('--saturn-only')&&edition!=='saturn')continue;
    const viewport=n%2?{width:844,height:390}:{width:390,height:844};
    const p=await browser.newPage({viewport,isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
    const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(edition,e.stack)});p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
    await p.route('https://**',r=>r.abort('blockedbyclient'));
    await p.route('**/favicon.ico',r=>r.fulfill({status:204}));
-   await p.goto(base+'/cept.html?edition='+edition,{waitUntil:'domcontentloaded'});
-   await p.locator('#config .match-start .primary').tap();
+   const route=edition==='saturn'?'mode=new&edition=saturn&stage=0&level=1&preload=0&book='+encodeURIComponent(require('../dist/cept-new-books.json').find(b=>b.versions.saturn).id):'edition='+edition;
+   await p.goto(base+'/cept.html?'+route,{waitUntil:'domcontentloaded'});
+   assert.equal(await p.evaluate(()=>C.edition),edition);
+   if(edition!=='saturn')await p.locator('#config .match-start .primary').tap();
    await p.locator('#map .tile').first().waitFor({state:'attached'});
    await p.evaluate(()=>document.fonts.ready);
    const setup=await p.evaluate(()=>{
     clearTimeout(timer);cancelMapEffect();stopWalk();
     const id=name=>C.cards.findIndex(c=>!c.unlisted&&!c.catalogOnly&&C.combo.key(c)===name);
-    s=C.start(2,2,5000,Object.keys(C.maps)[0]);pending=false;
+    s={...C.start(2,2,5000,s.newVoyage?s.mapId:Object.keys(C.maps)[0]),newVoyage:s.newVoyage};pending=false;
     const at=s.tiles.findIndex(t=>C.territoryType(t.type)),inv=id('fighter'),guard=id('wallofstone');
     Object.assign(s.tiles[at],{type:1,owner:1,level:1,unit:{id:guard,hp:12}});
     const longsword=id('longsword');
@@ -58,6 +61,9 @@ const {createServer}=require('../cept-server.cjs');
 
    await p.locator('.battle-stage[data-phase=complete]').waitFor();
    assert.equal(await p.locator('.finisher-speedlines').count(),0);
+   assert.deepEqual(await p.locator('.battle-stage .actual-hp').allTextContents(),
+     await p.evaluate(()=>(s.battle.settled?.hp??s.battle.finalHP).map(h=>'HP '+h)));
+   assert.equal(await p.locator('.voyage-battle-recap li').count(),await p.evaluate(()=>s.battle.strikes.length));
    if(edition==='begins')assert.equal(await p.locator('.duel-clash-row').count(),2),assert.equal(await p.locator('.duel-win-emblem').innerText(),'WIN');
    if(edition==='ps2'){
      const tested=await p.evaluate(async()=>{
@@ -74,7 +80,7 @@ const {createServer}=require('../cept-server.cjs');
    }
    await p.evaluate(()=>{
      clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
-     s=C.start(2,2,5000,Object.keys(C.maps)[0]);
+     s={...C.start(2,2,5000,s.newVoyage?s.mapId:Object.keys(C.maps)[0]),newVoyage:s.newVoyage};
      const spell=C.cards.findIndex(c=>!c.unlisted&&!c.catalogOnly&&C.combo.key(c)==='holyword6');
      Object.assign(s.players[0],{cash:2000,hand:[spell]});
      if(!C.play(s,['cast',0]))throw Error('spell action failed');
@@ -84,7 +90,7 @@ const {createServer}=require('../cept-server.cjs');
    if(['saga','begins','revolt'].includes(edition)){
     const special=await p.evaluate(edition=>{
       clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
-      s=C.start(2,2,5000,Object.keys(C.maps)[0]);battlePaceControl.value='normal';
+      s={...C.start(2,2,5000,s.newVoyage?s.mapId:Object.keys(C.maps)[0]),newVoyage:s.newVoyage};battlePaceControl.value='normal';
       const id=name=>C.cards.findIndex(c=>!c.unlisted&&C.combo.key(c)===name);
       const at=s.tiles.findIndex(t=>C.territoryType(t.type)),guard=id('wallofstone');
       const inv=edition==='saga'?C.cards.findIndex(c=>!c.unlisted&&c.elements?.length===2):id(edition==='begins'?'flameacolyte':'nightmare');

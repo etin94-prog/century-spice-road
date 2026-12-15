@@ -47,6 +47,7 @@ hints.shop='이 상점에서 카드 한 장을 살 수 있습니다. 카드를 �
 function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function btn(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;}
 function save(){
+  if(pageQuery?.get('lab')==='1')return;
   if(room||s?.newVoyage?.practice)return;
   try{localStorage.setItem(storage,JSON.stringify(s));}
   catch{
@@ -58,9 +59,11 @@ function save(){
 }
 let obsoleteVoyage=null;
 try{
-  const raw=localStorage.getItem(storage);
+  const raw=pageQuery?.get('lab')==='1'?null:localStorage.getItem(storage);
   if(raw){
     const saved=JSON.parse(raw),voyage=typeof NewWorld!=='undefined'&&NewWorld.sound(saved);
+    // Legacy saves can omit edition. Never decode another edition's card IDs here.
+    if(saved.edition!=null&&saved.edition!==C.edition)throw Error();
     if(saved.version!==1||![2,3,4].includes(saved.players?.length)||!Array.isArray(saved.tiles)||(saved.newVoyage&&!voyage))throw Error();
     if(voyage&&NewWorld.obsoleteChart(saved))obsoleteVoyage=saved.newVoyage;
     else if(C.board(saved)?.types.length===saved.tiles.length&&(saved.phase==='over'||C.choices(saved).length))s=saved;
@@ -326,11 +329,28 @@ function act(a){
   if(room){roomAction(a);return;}
   localAction(a,false);
 }
+const lastTactic=new WeakMap();
+function publicTactic(action,seat){
+  const [kind,x,y]=action,p=s.players[seat],here=s.towerAt??p.pos;
+  if(kind==='level'){
+    const t=s.tiles[x],up={...t,level:y};
+    return (x+1)+'번 강화 · 통행료 '+C.toll(s,t)+' → '+C.toll(s,up)+'G';
+  }
+  if(kind==='summon')return (here+1)+'번 소환 · 빈 땅 확보 시도';
+  if(kind==='invade')return (here+1)+'번 침략 · 상대 영지에 도전';
+  if(kind==='route'||kind==='direction'){
+    const reach=C.routePreview(s,action);
+    return (reach.at+1)+'번 방향 · '+(reach.phase==='fork'?'다음 분기':reach.toll?'통행료 예상 '+reach.toll+'G':'예상 통행료 없음');
+  }
+  return '';
+}
 function localAction(a,timedOut){
   const before=C.actor(s),reading=C.isComputer(s,before)?s.players.find(p=>!p.ai):null,card=reading?.hand[focusCard];
   lastActor=before;
   const track=s.newVoyage&&!s.battle,started=track?performance.now():0;
+  const tactic=!timedOut&&C.isComputer(s,before)?publicTactic(a,before):'';
   if(!(timedOut?C.expire(s):C.play(s,a)))return false;
+  if(tactic)lastTactic.set(s,s.players[before].name+' · '+tactic);
   if(track&&s.battle){window.ceptBattleTiming?.begin(s,started);window.ceptBattleTiming?.mark('rulesReady');}
   if(timedOut)document.querySelector('#turnPicker[open]')?.close();
   pending=before!==C.actor(s)&&handoff();inspect=-1;
@@ -909,7 +929,11 @@ function focusMapTile(index){
   // A wide screen keeps the cepter left of centre and a tall one keeps it high, leaving room for the menu.
   const x=mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX);
   const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,slackY);
-  setMapCamera(root,x,y,drawn);
+  const center=draggedCenter;
+  if(center?.game===s&&center.at===index&&!activeWalk){
+    setMapCamera(root,mapOffset(viewWidth/2-center.x*w*drawn,free.left,free.right,w*drawn,slackX),
+      mapOffset(viewHeight/2-center.y*h*drawn,free.top,free.bottom,h*drawn,slackY),drawn);
+  }else{draggedCenter=null;setMapCamera(root,x,y,drawn);}
 }
 for(const button of mapViewButtons){
   button.setAttribute('aria-pressed',String(button.dataset.zoom===mapZoom));
@@ -926,18 +950,27 @@ for(const button of mapViewButtons){
     focusMapTile(cameraTile);
   };
 }
+// Store a point on the board rather than pixels in the old viewport.
+let draggedCenter=null;
+function rememberBoardCenter(){
+  const root=$('map'),m=new DOMMatrixReadOnly(getComputedStyle(root).transform);
+  if(!root.clientWidth||!root.clientHeight||!m.a)return;
+  draggedCenter={game:s,at:cameraTile,x:(viewport.clientWidth/2-m.e)/m.a/root.clientWidth,
+    y:(viewport.clientHeight/2-m.f)/m.a/root.clientHeight};
+}
 function adjustMatchHud(){
   $('game').style.setProperty('--hud-height',matchHud.offsetHeight+'px');
   focusMapTile(cameraTile);
 }
 // A short pulse confirms a tap on phones that support it; it follows the sound-effect switch.
 document.addEventListener('click',e=>{
-  if(e.isTrusted&&$('effectsOn')?.checked&&e.target.closest?.('#game button,#turnPicker button'))navigator.vibrate?.(8);
+  if(e.isTrusted&&$('effectsOn')?.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&
+    e.target.closest?.('#game button,#turnPicker button,.shared-choices button,.strategy-sheet button'))navigator.vibrate?.(8);
 },true);
 // Sheets and drop-down menus close when the map behind them is tapped.
 document.addEventListener('click',e=>{
   const target=e.target;
-  if(target instanceof HTMLDialogElement&&target.open&&target.matches('#turnPicker,#seatDialog,#cardDialog,#matchInfo,#musicPanel')){
+  if(target instanceof HTMLDialogElement&&target.open&&target.matches('#turnPicker,#seatDialog,#cardDialog,#matchInfo,#musicPanel,.strategy-sheet,.shared-choices')){
     const box=target.getBoundingClientRect();
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)target.close();
   }
@@ -1046,6 +1079,29 @@ const drawnPlaces=(count,seat,held)=>{
 };
 function holdDrawnCards(count,seat){for(const node of drawnPlaces(count,seat,true)[1])node.classList.add('arriving');}
 // Where a card of a hand lies on the screen, for a card that flies from there to the board.
+// Inspect a card without playing it. A scroll, a second finger or a redraw cancels the hold.
+let cardHold,heldCard;
+function cancelCardHold(){clearTimeout(cardHold?.timer);cardHold=null;}
+document.addEventListener('pointerdown',event=>{
+  cancelCardHold();heldCard=null;
+  const card=event.target.closest('#hand .card[data-inspect],#handPeek .peek-card[data-inspect]');
+  if(!card||!event.isPrimary||event.button!==0||pending)return;
+  const id=+card.dataset.inspect,game=s;
+  cardHold={x:event.clientX,y:event.clientY,timer:setTimeout(()=>{
+    cancelCardHold();
+    if(s!==game||pending||!card.isConnected||!card.offsetWidth||+card.dataset.inspect!==id||document.querySelector('dialog[open]'))return;
+    heldCard=card;showCatalogCard(C.cards[id],id);
+  },480)};
+},true);
+document.addEventListener('pointermove',e=>{
+  if(cardHold&&Math.hypot(e.clientX-cardHold.x,e.clientY-cardHold.y)>9)cancelCardHold();
+},true);
+for(const type of ['pointerup','pointercancel','scroll'])document.addEventListener(type,cancelCardHold,true);
+document.addEventListener('click',e=>{
+  // A release over the newly opened backdrop must not dismiss it.
+  if(heldCard&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+  heldCard=null;
+},true);
 function handSlotOf(id,seat){
   const roots=seat===handStripSeat?[handPanel.open?$('hand'):null,handPeek]:[handRail.querySelector('.rail-row[data-seat="'+seat+'"]')];
   for(const root of roots){
@@ -1594,7 +1650,7 @@ matchResize.observe(viewport);matchResize.observe(matchHud);
 let drag=null,ignoreMapClick=false;
 viewport.addEventListener('pointerdown',e=>{
   ignoreMapClick=false;
-  if(!e.isPrimary||e.button!==0||pinch||e.target.closest('#mapViews,#mapRoll,#handPanel')||!viewport.classList.contains('pannable')||s?.battle||activeWalk||mapPlayback)return;
+  if(!e.isPrimary||e.button!==0||pinch||e.target.closest('#mapViews,#mapRoll,#handPanel,.shared-picker')||!viewport.classList.contains('pannable')||s?.battle||activeWalk||mapPlayback)return;
   const matrix=new DOMMatrixReadOnly(getComputedStyle($('map')).transform);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:matrix.e,ty:matrix.f,zoom:matrix.a,started:false};
 });
@@ -1609,7 +1665,7 @@ viewport.addEventListener('pointermove',e=>{
   const y=mapOffset(drag.ty+dy,mapFree.top,mapFree.bottom,map.clientHeight*zoom,(mapFree.bottom-mapFree.top)*.45);
   setMapCamera(map,x,y,zoom);
 });
-function endDrag(e){if(drag?.id===e.pointerId){ignoreMapClick=drag.started;drag=null;viewport.classList.remove('dragging');}}
+function endDrag(e){if(drag?.id===e.pointerId){if(drag.started)rememberBoardCenter();ignoreMapClick=drag.started;drag=null;viewport.classList.remove('dragging');}}
 // Two fingers zoom the board around the point between them.
 const touches=new Map();let pinch=null;
 // Where the page is turned on its side to give an upright phone a wide table, a point on the screen is read in
@@ -1642,7 +1698,7 @@ $('game').addEventListener('pointermove',e=>{
 },true);
 function endTouch(e){
   if(!touches.delete(e.pointerId)||!pinch)return;
-  pinchZoom=pinch.now;pinch=null;ignoreMapClick=true;viewport.classList.remove('dragging');
+  rememberBoardCenter();pinchZoom=pinch.now;pinch=null;ignoreMapClick=true;viewport.classList.remove('dragging');
   for(const b of mapViewButtons)b.setAttribute('aria-pressed','false');
   try{localStorage.setItem('cept-map-pinch',String(+pinchZoom.toFixed(3)));}catch{}
   setTimeout(()=>{ignoreMapClick=false;},350);
@@ -1650,7 +1706,70 @@ function endTouch(e){
 $('game').addEventListener('pointerup',endTouch,true);$('game').addEventListener('pointercancel',endTouch,true);
 viewport.addEventListener('pointerup',endDrag);viewport.addEventListener('pointercancel',endDrag);
 viewport.addEventListener('click',e=>{if(ignoreMapClick){ignoreMapClick=false;e.preventDefault();e.stopPropagation();}},true);
-$('mapHome').onclick=()=>{$('mapViews').open=false;inspect=-1;render();};
+const strategyButton=btn('전략 보기',showStrategy,'strategy-open');
+$('mapHome').after(strategyButton);
+function showStrategy(){
+  $('mapViews').open=false;
+  if(!s||pending||s.battle)return;
+  const game=s,seat=room?.seat??s.turn;
+  if(!s.players[seat])return;
+  const player=s.players[seat],map=C.board(s),left=Math.max(0,s.target-C.total(s,seat));
+  const box=el('dialog',null,'strategy-sheet');
+  box.setAttribute('aria-label','전략 보기');
+  const head=el('header');
+  head.append(el('strong',player.name+' · 전략 보기'),btn('닫기',()=>box.close()));
+  const flags=(map.checkpoints||map.forts||[]).filter(id=>!player.flags.includes(id));
+  const route=flags.map(id=>map.gateNames?.[id]||map.types[id]).join(' · ');
+  box.append(head,el('p',left?'목표까지 '+left+'G':'목표 마력 달성','goal-gap'),
+    el('small',route?'남은 경유지 · '+route:map.gates?'다음 게이트 경유':'성으로 귀환'));
+  const lands=s.tiles.flatMap((t,i)=>{
+    if(!t.unit||t.owner<0)return [];
+    const own=C.allied(s,t.owner,seat);
+    const fee=own?C.toll(s,t):C.owedToll(s,t,seat);
+    const high=own?fee:C.tollRange(s,t,seat)?.[1]??fee;
+    return [{i,t,own,fee,high}];
+  });
+  for(const own of [false,true]){
+    const list=lands.filter(r=>r.own===own).sort((a,b)=>b.high-a.high);
+    box.append(el('h3',(own?'아군 영지 · 기본 통행료':'상대 영지 · 예상 통행료')+' ('+list.length+')'));
+    for(const {i,t,high} of list){
+      const line=btn('',()=>{
+        box.close();
+        if(s!==game||pending||s.battle||selectingMapTarget()||mapTouch?.targets?.size)return;
+        draggedCenter=null;inspect=i;focusMapTile(i);render();
+      },'strategy-land');
+      const risk=own?'own':high>player.cash?'debt':high>0&&high>=player.cash/2?'high':'normal';
+      line.dataset.risk=risk;
+      const chain=C.chain(s,t);
+      line.append(el('b',(i+1)+'번'),el('span',(C.elements[t.type]||t.type)+' Lv.'+t.level+(chain>1?' · '+chain+'연쇄':'')),
+        el('strong',(risk==='debt'?'위험 ':risk==='high'?'주의 ':'')+tollLabel(t,own?undefined:seat)));
+      box.append(line);
+    }
+  }
+  if(lastTactic.has(s))box.append(el('h3','최근 AI 행동'),el('p',lastTactic.get(s)));
+  box.onclose=()=>box.remove();document.body.append(box);box.showModal();
+}
+const sharedPicker=btn('같은 칸 셉터',()=>showSharedSeats(s.players[s.turn].pos),'shared-picker');
+sharedPicker.hidden=true;viewport.append(sharedPicker);
+function showSharedSeats(at){
+  $('mapViews').open=false;
+  const dialog=el('dialog',null,'shared-choices');
+  dialog.setAttribute('aria-label','같은 칸 셉터 선택');
+  dialog.append(el('strong',(at+1)+'번 칸 · 셉터 정보'));
+  s.players.forEach((p,i)=>{
+    if(p.pos!==at)return;
+    const row=btn('',()=>{
+      dialog.close();
+      if(!s||s.players[i]?.pos!==at)return;
+      seatSummary(i);$('seatDialog').dataset.seat=i;$('seatDialog').showModal();
+    });
+    row.dataset.seat=i;row.style.setProperty('--seat-ink',colors[i]);
+    row.append(el('b',(i+1)+'P'),el('span',p.name),el('small',C.total(s,i)+'G'));dialog.append(row);
+  });
+  dialog.append(btn('닫기',()=>dialog.close()));
+  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+$('mapHome').onclick=()=>{draggedCenter=null;$('mapViews').open=false;inspect=-1;render();};
 function drawRouteArrows(actions){
   // While a way is being chosen, the hand strip lets touches through to an arrow that lies under it.
   if(actions.length)$('game').classList.add('routing');
@@ -1662,7 +1781,15 @@ function drawRouteArrows(actions){
     const dx=(to.offsetLeft-from.offsetLeft)/root.clientWidth,dy=(to.offsetTop-from.offsetTop)/root.clientHeight;
     const angle=Math.atan2(dy*root.clientHeight,dx*root.clientWidth);
     const b=btn('➜',()=>act(action),'route-arrow');
+    const preview=C.routePreview(s,action);
+    const landing=root.children[preview.at];
+    if(landing){
+      const pin=el('span',(preview.phase==='fork'?'분기 ':'예상 ')+(preview.at+1)+(preview.toll&&preview.phase==='land'?' · '+tollLabel(s.tiles[preview.at],s.turn):''),'route-stop');
+      pin.style.left=100*landing.offsetLeft/root.clientWidth+'%';pin.style.top=100*landing.offsetTop/root.clientHeight+'%';
+      pin.classList.toggle('costly',!!preview.toll);root.append(pin);
+    }
     b.setAttribute('aria-label',(dest+1)+'번 칸 방향으로 이동');
+    b.setAttribute('aria-description','예상 '+(preview.at+1)+'번 칸'+(preview.toll?' · 통행료 '+preview.toll+'G':''));
     b.style.left=(100*to.offsetLeft/root.clientWidth)+'%';
     b.style.top=(100*(to.offsetTop+to.offsetHeight/2)/root.clientHeight)+'%';
     b.style.setProperty('--angle',angle+'rad');
@@ -1755,6 +1882,9 @@ function map(){
     if(reusable&&facts&&tileFacts.get(present[n])===facts&&!touchedTiles.has(present[n])){fresh.push(present[n]);return;}
     const b=btn('',e=>{
       const {targets,exits,canTarget,reviewingSymbols}=mapTouch;
+      if(occupants.length>1&&e?.target.closest('.pawn:not(.pawn-action),.voyage-occupants')&&!targets.size&&!exits.size&&!s.battle&&!pending){
+        showSharedSeats(n);return;
+      }
       // The whole tile under the active cepter answers for it, so a crowded tile is still easy to hit.
       const mine=!reviewingSymbols&&canTarget&&n===s.players[C.actor(s)]?.pos&&!['fork','direction'].includes(s.phase)&&!s.battle&&s.phase!=='over';
       if((e?.target.closest('.pawn-action')||mine)&&!targets.has(n)){launchPawnActions();return;}if(s.phase==='fork'&&canTarget&&exits.has(n)){act(['route',n]);return;}if(s.phase==='towerTarget'&&targets.has(n)){act(targets.get(n));return;}inspect=n;focusCard=-1;render();},'tile '+(['fire','water','earth','wind'][t.type]||'special')+(n===inspect||n===s.towerAt?' chosen':''));
@@ -1824,6 +1954,9 @@ function map(){
     if(steps){
       const step=el('i',steps.length>2?steps[0]+'–'+steps.at(-1):steps.join('·'),'step-mark'+(due&&due!=='0G'?' due':''));
       step.setAttribute('aria-hidden','true');b.append(step);
+      if(due&&C.owedToll(s,t,s.turn)>s.players[s.turn].cash){
+        step.textContent='! '+step.textContent;step.classList.add('over-budget');
+      }
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 주사위 '+steps.join(', ')+'이면 도착'+(due?' · 낼 통행료 '+due:''));
     }
     // An element is told by its letter as well as by its colour.
@@ -1918,10 +2051,15 @@ function map(){
       }
       mark.append(model,el('i',(i+1)+'P'));pawns.append(mark);
     });
+    if(n===s.players[s.turn].pos){
+      sharedPicker.hidden=occupants.length<2||!!s.battle||pending||!!targets.size||!!exits.size||s.phase==='over';
+      sharedPicker.textContent='같은 칸 '+occupants.length+'명';
+    }
     if(s.newVoyage&&occupants.length>1){
       pawns.classList.add('shared-land');
       const badge=el('span',null,'voyage-occupants');
       badge.setAttribute('aria-hidden','true');
+
       for(const seat of occupants){
         const token=el('b',String(seat+1)+'P');token.style.setProperty('--seat-color',colors[seat]);
         token.classList.toggle('active',seat===s.turn);badge.append(token);
@@ -1944,6 +2082,13 @@ function map(){
     if(scenery&&!keepScenery)root.append(scenery);
     for(const node of [...root.children].slice(fresh.length))if(node!==scenery)node.remove();
   }
+  const selection=s.tiles[inspect];
+  const link=selection?.unit&&selection.owner>=0&&C.chain(s,selection)>1;
+  fresh.forEach((node,i)=>{
+    const t=s.tiles[i];
+    node.classList.toggle('chain-peer',!!(link&&i!==inspect&&t.owner>=0&&t.unit&&
+      C.allied(s,selection.owner,t.owner)&&selection.area===t.area&&C.chainName(s,t)===C.chainName(s,selection)));
+  });
   tileWatch.takeRecords();
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);
@@ -2183,6 +2328,7 @@ function winLabel(){
 }
 // Draws the table. A fault while drawing is told of and tried again; it never leaves a computer's turn waiting for good.
 function render(){
+  if(pageQuery?.get('lab')==='1')return;
   if($('game').hidden){clearTimeout(timer);return;}
   try{paintTable();faults=0;}
   catch(error){
@@ -2220,7 +2366,7 @@ function paintTable(){
   }
   syncStageMusic();
   syncActionSound(s,reader!=null&&s.phase==='over'&&!C.outcome(s).winners.includes(reader));
-  $('map').querySelectorAll('.route-arrow').forEach(b=>b.remove());$('game').classList.remove('routing');
+  $('map').querySelectorAll('.route-arrow,.route-stop').forEach(b=>b.remove());$('game').classList.remove('routing');
   if(presentMapEffect(s.mapEffect))return;
   const move=s.lastMove;
   if(move&&move.sequence!==seenMove){
@@ -2232,7 +2378,10 @@ function paintTable(){
   }
   if(activeWalk)return;
   const i=C.actor(s),p=s.players[i],over=s.phase==='over',local=!C.isComputer(s,i)&&!pending&&!over&&(!room||room.seat===i&&!room.busy);
-  $('mapViews').hidden=!!s.battle;
+  $('mapViews').hidden=!!s.battle;if(s.battle||pending||s.phase==='over'){
+    sharedPicker.hidden=true;
+    for(const modal of document.querySelectorAll('.strategy-sheet[open],.shared-choices[open]'))modal.close();
+  }
   let mapTitle=C.board(s).name;
   if(s.newVoyage){
     const {stage,claimed}=s.newVoyage,contract=NewWorld.contracts[stage];
@@ -2451,7 +2600,7 @@ function paintTable(){
       b.addEventListener('click',preview);
     }
     b.classList.toggle('ready',!!ready);b.classList.toggle('unusable',judging&&!usable.has(j));b.setAttribute('aria-pressed',String(j===focusCard));
-    b.dataset.place=placeOf(id);
+    b.dataset.place=placeOf(id);b.dataset.inspect=id;
     b.append(cardSeal(id),el('span',ready?availability[ready[0]]:type,'card-type'),el('b',c.name),el('span',stats(c)),el('span',C.price(owner,c,s,!s.battle)+' G'));hand.append(b);});
     showHandSelection(owner,choices);if(handScroll)hand.scrollLeft=handScroll;
   }else hand.append(el('span',over?'대국이 끝났습니다.':'본인 차례에 표시됩니다.','muted'));
@@ -2471,7 +2620,9 @@ function paintTable(){
       focusCard=j;handPanel.open=true;render();
     },'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)&&!discardHere?' unusable':'')+(discardHere&&discardPick===j?' picked':''));
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
-    const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.append(face);strip.push(card);
+    const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.dataset.inspect=id;
+    if(hand.children[j]?.classList.contains('combo-ready'))card.classList.add('combo-ready');
+    card.append(face);strip.push(card);
   });
   {
     const now=handPeek.children;

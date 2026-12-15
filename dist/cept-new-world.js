@@ -111,7 +111,15 @@ const NewWorld = (() => {
     for(let seat=0;seat<amount;seat++){
       const diversity=b=>picked.some(p=>p.style===b.style)?0.15:0;
       const deckTier=level===3?2:index<3&&level===0?1:level;
-      const target=Math.min(.99,.07+deckTier*.215+index*.018);
+      // Adjust the terrain-fit percentile, not the player's funds or draws.
+      // On the final board only the opening rival needs a softer matchup.
+      const adjustment=level===0 && index===8 ? .02
+        : level===0 && index===13 && seat===0 ? -.05
+        : level===1 && (index===3||index===6) ? .04
+        : level===1 && index===8 ? -.04
+        : level===1 && index===10 ? -.02
+        : level===2 && index===10 ? .04 : 0;
+      const target=Math.min(.99,.07+deckTier*.215+index*.018+adjustment);
       const ordered=choices.map((b,i)=>({b,cost:Math.abs(i/Math.max(1,choices.length-1)-target)+diversity(b)}))
         .filter(({b})=>!picked.includes(b)).sort((a,b)=>a.cost-b.cost);
       picked.push(ordered[0]?.b||player);

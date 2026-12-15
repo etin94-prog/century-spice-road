@@ -184,6 +184,7 @@ function askSpoils(left,go){
 function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v.seed??0);}
 (async()=>{
   const q=new URLSearchParams(location.search);
+  if(q.get('lab')==='1')return;
   const back=()=>location.assign('cept-new.html?level='+(/^[0-3]$/.test(q.get('level')||'')?q.get('level'):s?.newVoyage?.level??1));
   $('siteHeader').querySelector('a').href='cept-new.html';
   $('setup').onclick=back;$('setup').textContent='원정 지도';$('setup').setAttribute('aria-label','원정 지도');document.title='NEW 컬드셉트 · 등대 군도';

@@ -94,7 +94,7 @@ function decisionText(action,p){
     const trial={...s,tiles:s.tiles.map((tile,i)=>i===at?next:tile)};
     const owed=s.towerAt==null&&here.owner>=0&&!C.allied(s,here.owner,s.turn)?C.owedToll(trial,trial.tiles[p.pos]):0;
     const chain=C.chain(trial,next);
-    return (t.type!==next.type&&kind==='summon'?'모프 → '+(C.elements[next.type]||next.type)+' · ':'')+(chain>1?chain+'연쇄 · ':'')+'통행료 '+(t.owner>=0?C.toll(s,t):0)+' → '+C.toll(trial,next)+'G · 잔액 '+(p.cash-cost-owed)+'G'+(owed?' (지불할 통행료 '+owed+'G 포함)':'');
+    return (kind==='level'?'가치 '+C.value(s,t)+' → '+C.value(trial,next)+'G · ':'')+(t.type!==next.type&&kind==='summon'?'모프 → '+(C.elements[next.type]||next.type)+' · ':'')+(chain>1?chain+'연쇄 · ':'')+'통행료 '+(t.owner>=0?C.toll(s,t):0)+' → '+C.toll(trial,next)+'G · 잔액 '+(p.cash-cost-owed)+'G'+(owed?' (지불할 통행료 '+owed+'G 포함)':'');
   }
   if(kind==='invade'){
     const guard=C.cards[here.unit.id],ground=C.battleGround(s,{at:position,inv:p.hand[x]});
@@ -447,6 +447,11 @@ function showHandSelection(p,choices){
   const actions=choices.filter(([k,x])=>['cast','summon','invade','equip','discard','sacrifice'].includes(k)&&x===focusCard);
   const name=el('strong',c.name),buttons=el('div',null,'hand-actions');
   panel.append(name,cardInfo(c,p,true),el('span',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
+  if(s.players[C.actor(s)]===p&&!pending){
+    const land=actions.find(a=>a[0]==='summon'||a[0]==='invade');
+    if(land)panel.append(el('small',decisionText(land,p),'land-before'));
+    if($('hand').children[focusCard]?.classList.contains('combo-ready'))panel.append(el('small','콤보 재료가 손패에 모였습니다','hand-link'));
+  }
   if(!actions.length&&s.players[C.actor(s)]===p&&!pending){
     const reason=handTiming(c,p);
     if(reason)panel.append(el('small',reason,'hand-timing'));

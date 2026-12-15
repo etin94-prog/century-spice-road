@@ -227,7 +227,8 @@ function paintBattleForecast(panel,state,gear=null){
   const sides=el('div',null,'forecast-sides');
   for(let side=0;side<2;side++){
     const entry=el('div',null,'forecast-side '+(side?'defense':'offense'));
-    const outcome=estimate.finalHP[side]>0?'생존 예상':'격파 위험';
+    const loss=estimate.startHP[side]-estimate.finalHP[side];
+    const outcome=(estimate.finalHP[side]>0?'생존 예상':'격파 위험')+(loss>0?' −'+loss:'');
     entry.append(el('strong',C.cards[estimate.forms[side]].name),
       el('span',outcome,'forecast-badge '+(estimate.finalHP[side]>0?'safe':'lethal')));
     sides.append(entry);
@@ -355,6 +356,12 @@ function warmVoyageEncounter(state,invader){
   }
   const url=(C.edition==='ps2'&&CepterBattleArt.ps2Backdrops?.[tile.type])||CepterBattleArt.backdrops?.[tile.type];
   warm(url,()=>{const image=new Image();image.src=url;return image;});
+}
+function strikeSignal(t,impact='hit'){
+  const special={block:['무효','block'],reflect:['반사','reflect'],heal:['흡수','heal'],miss:['빗나감','step']}[t.effect];
+  if(special)return {kind:t.effect,label:special[0],cue:special[1]};
+  if(t.critical)return {kind:'critical',label:'강타',cue:'critical'};
+  return {kind:'hit',label:'공격',cue:impact};
 }
 function renderBattle(center,state){
   const b=state.battle,tile=state.tiles[b.at],result=state.phase==='result';
@@ -560,7 +567,20 @@ function renderBattle(center,state){
     return;
   }
   const plan=battlePlan(b);
-  const later=(ms,fn)=>setTimeout(()=>{if(stage.isConnected&&!stage.dataset.skipped)fn();},ms);
+  const later=(ms,fn)=>setTimeout(()=>{if(stage.isConnected&&!stage.dataset.skipped&&stage.dataset.phase!=='complete')fn();},ms);
+  const signal=(strike,index,impact,instant=false)=>{
+    const info=strikeSignal(strike,impact);
+    const target=strike.effect==='reflect'?strike.side:1-strike.side;
+    const delta=strike.hp[target]-plan.strikes[index].before[target];
+    playEffect(info.cue);
+    stage.dispatchEvent(new CustomEvent('cept-impact',{bubbles:true,detail:{...info,index,target,delta,instant}}));
+    if(instant)return;
+    const face=fighters[target].face;
+    const glow={critical:'#ffae4d',block:'#85ebff',reflect:'#eba0ff',heal:'#72ffbb'}[info.kind];
+    if(glow&&!document.documentElement.classList.contains('cept-lite')){
+      face.animate([{filter:'brightness(1)'},{filter:'brightness(1.35) drop-shadow(0 0 9px '+glow+')',offset:.2},{filter:'brightness(1)'}],{duration:Math.max(145,360*speed)});
+    }
+  };
   const reveal=instant=>fighters.forEach((f,i)=>{
     const item=C.cards[items[i]];
     if(item){
@@ -657,23 +677,31 @@ function renderBattle(center,state){
     const title=involved&&!draw?(victory?'승리':'패배')+' · '+outcome:outcome;
     const kind=draw?'draw':b.won?'conquest':'defended';
     status.prepend(el('strong',title,'battle-outcome '+kind));
-    if(state.newVoyage&&b.strikes.length){
+    if(b.strikes.length){
       const recap=el('details',null,'voyage-battle-recap');
       recap.append(el('summary','공방 기록 · '+b.strikes.length+'회'));
       const steps=el('ol');
       b.strikes.forEach((strike,j)=>{
         const target=1-strike.side,prior=plan.strikes[j].before;
         const name=C.cards[strike.form??ids[strike.side]].name;
-        const effect={block:'무효화',reflect:'반사',miss:'회피',heal:'회복'}[strike.effect]||(strike.critical?'강타':'공격');
+        const item=C.cards[Object.hasOwn(strike,'item')?strike.item:items[strike.side]];
+        const effect=(item?item.name+' · ':'')+strikeSignal(strike).label;
         const reflected=strike.effect==='reflect'?' · 공격자 HP '+prior[strike.side]+' → '+strike.hp[strike.side]:'';
         const step=el('li',(strike.side?'수비측 ':'침략측 ')+name+' · '+effect+' · 상대 HP '+prior[target]+' → '+strike.hp[target]+reflected);
         const meter=document.createElement('meter');meter.min=0;meter.max=Math.max(1,b.startHP[target],prior[target],strike.hp[target]);meter.value=Math.max(0,strike.hp[target]);meter.setAttribute('aria-label','타격 후 상대 체력');step.append(meter);steps.append(step);
       });
-      recap.append(steps);status.append(recap);
+      const settled=b.settled?.hp??b.finalHP;
+      const detail=el('p','전투 후 HP · 침략 '+settled[0]+' / 수비 '+settled[1],'duel-settlement');
+      if(b.presentation?.retreat)detail.append(el('span',b.from==null?'침략 생존 · 손패 복귀':'침략 생존 · 원래 영지 복귀'));
+      recap.append(steps,detail);status.append(recap);
     }
     fighters.forEach((f,i)=>{
       const sideWon=i===(b.won||empty?0:1);
-      f.side.prepend(el('span',draw?'격파':sideWon?'승리':'패배','duel-verdict '+(sideWon&&!draw?'won':'')));
+      const label=draw?'격파':empty?(i?'격파':'영지 비움'):sideWon?'승리':i===0&&b.presentation?.retreat?'생존 · 후퇴':'패배';
+      const hp=b.settled?.hp?.[i]??b.finalHP[i];
+      const verdict=el('span',label,'duel-verdict '+(sideWon&&!draw&&!empty?'won':''));
+      verdict.append(el('small','HP '+hp,'actual-hp'));
+      f.side.prepend(verdict);
       if(edition==='begins'&&sideWon&&!draw)f.face.append(el('span','WIN','duel-win-emblem'));
       f.side.classList.toggle('victor',sideWon&&!draw);f.side.classList.toggle('vanquished',draw||!sideWon);
       if(sideWon&&!draw)flair?.victory(stage,f.face,seatTint(i));
@@ -692,7 +720,7 @@ function renderBattle(center,state){
     const list=el('ol');for(const line of b.lines.slice(0,-1))list.append(el('li',line));
     if(list.children.length){details.append(list);status.append(details);}
   };
-  if(!fx||!battleReplayDuration(b)){if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');playEffect(b.strikes?.at(-1)?.effect||'hit');reveal(true);settle(true);finish();return;}
+  if(!fx||!battleReplayDuration(b)){if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');if(b.strikes.length)signal(b.strikes.at(-1),b.strikes.length-1,'hit',true);reveal(true);settle(true);finish();return;}
   stage.dataset.phase='replay';status.textContent='전투 준비';
   // A tap on the stage jumps to the result.
   const skip=el('button','결과 보기','battle-skip');skip.type='button';stage.append(skip);
@@ -785,10 +813,15 @@ function renderBattle(center,state){
     });
     later(beat.impact,()=>{
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
-      if(strike.notes.length)status.textContent=strike.notes.join(' · ');
+      const hitSide=strike.effect==='reflect'?strike.side:1-strike.side;
+      const damage=beat.before[hitSide]-strike.hp[hitSide];
+      const effect={block:'무효',reflect:'반사',miss:'회피',heal:'흡수'}[strike.effect]||(strike.critical?'강타':actionLabel);
+      const beatTag=el('strong',(index+1)+'/'+b.strikes.length+' '+effect+(damage?' · HP '+(damage>0?'−':'+')+Math.abs(damage):''),'strike-count');
+      beatTag.dataset.kind=strikeSignal(strike).kind;
+      status.replaceChildren(beatTag,document.createTextNode(strike.notes.join(' · ')));
       const impactCue=embodiment==='bite'?'bite':embodiment==='slam'?'crush':choreo.sound.impact||'hit';
       if(state.newVoyage)window.ceptBattleTiming?.mark('impactCue');
-      playEffect(strike.effect==='hit'?(strike.critical?'critical':impactCue):strike.effect==='miss'?'step':strike.effect||'hit');
+      signal(strike,index,impactCue);
       if(state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite')){
         const focus=strike.effect==='reflect'?attacker.face:defender.face;
         if(strike.critical&&!stopped){
@@ -892,7 +925,7 @@ function renderBattle(center,state){
       motion.cues(fx,fighter,styles[i],'battle_end',event,later,speed);
       motion.cues(fx,fighter,styles[i],'on_death',event,later,speed);
       const prior=b.strikes.at(-1)?.hp[i]??b.startHP[i];
-      if(edition==='ps2'&&prior===0&&b.finalHP[i]>0){
+      if(prior===0&&b.finalHP[i]>0){
         fighter.show(b.settled?.forms?.[i]??b.finalForms?.[i]);
         fighter.face.classList.remove('defeated');
         fighter.setHP(b.finalHP[i],340*speed);

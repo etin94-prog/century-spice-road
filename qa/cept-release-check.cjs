@@ -26,9 +26,12 @@ if(!process.argv[2])console.log('No human data supplied. Replay and device gates
 else{
   const samples=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
   assert(Array.isArray(samples)&&samples.length===10,'Ten distinct first-time participants required');
-  assert.equal(new Set(samples.map(r=>r.id)).size,10);
+  const ids=new Set();
   for(const r of samples){
     assert.equal(typeof r.id,'string');assert(r.id.trim());
+    const id=r.id.trim().normalize('NFC');
+    assert(!ids.has(id),'Duplicate participant ID');
+    ids.add(id);
     for(const k of ['unassisted','replay'])assert.equal(typeof r[k],'boolean');
   }
   const count=k=>samples.filter(r=>r[k]).length;

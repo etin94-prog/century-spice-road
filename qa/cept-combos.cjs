@@ -114,11 +114,54 @@ assert.equal(fight('goblin','bloodypudding',null,'behemoth').tiles[1].unit.mhp,8
  assert.deepEqual(seen,enemy.book.slice(-6).reverse());const old=enemy.book.slice();
  cast(s,'mindseeker',['targetPlayer',1]);play(s,'eraseDraw',2);old.splice(-3,1);assert.deepEqual(enemy.book,old);
 }
+// The four three-group recipes. Separate cast phases isolate board state from dice.
+{
+ const hp=on=>fight('fighter','gascloud',null,'neutralamulet',s=>{if(on)land(s,4,'borgess',1)}).battle.startHP[1];
+ assert.equal(hp(true)-hp(false),20,'61 Borgess after affinity change');
+}
+{
+ const s=C.start(2,2);s.players[0].cash=9000;land(s,1,'wallofstone',1);
+ s.players[0].hand=[id('fighter'),id('goblin')];
+ cast(s,'catastrophe');assert.equal(s.tiles[1].unit.hp,30);
+ cast(s,'tempest');assert.equal(s.tiles[1].unit.hp,10);
+ cast(s,'insectswarm',['comboArea',s.tiles[1].area]);
+ assert.equal(s.tiles[1].unit,null,'72 injured target');
+}
+{
+ const s=C.start(2,2);s.players[0].cash=9000;land(s,1,'leshy',1);land(s,2,'goblin',0);
+ cast(s,'telekinesis',['targetLand',2]);play(s,'teleTo',1);
+ assert.equal(s.phase,'attack');
+ play(s,'bare');s.players[1].hand=[id('silverplow')];play(s,'equip',0);
+ assert.equal(s.tiles[1].level,3,'84 double level');
+}
+{
+ const s=C.start(2,2);s.players[0].cash=9000;land(s,1,'oldwillow',0);land(s,2,'kelpie',0);
+ s.tiles[1].type=1;s.tiles[2].type=0;
+ cast(s,'relief',['targetLand',1]);play(s,'targetLand',2);
+ assert.deepEqual([s.tiles[1].unit.id,s.tiles[2].unit.id],[id('kelpie'),id('oldwillow')],'100 affinity swap');
+}
+const evidence=[];
 for(let i=0;i<108;i++){
+ const groups=C.combo.recipes[i],sample=groups.map(g=>g[0]);
+ assert.ok(C.combo.matches(groups,sample));
+ for(let j=0;j<sample.length;j++)assert.ok(!C.combo.matches(groups,sample.filter((_,k)=>k!==j)));
+ const row={recipe:i+1,groups,heldTogether:false,equippedTogether:false,actions:0};
+ evidence.push(row);
  const book=C.practiceBook(i);assert.ok(C.validBook(book),'book '+(i+1));
  assert.ok(C.combo.matches(C.combo.recipes[i],book.map(v=>C.combo.key(C.cards[v]))),'recipe '+(i+1));
  const s=C.start(2,0,3000,'market',book,C.practiceBook((i+1)%108),2);let steps=0;
+ // With zero humans both seats initially draw the AI book.
+ assert.ok(C.setOpeningBook(s,0,book,true));
+ assert.deepEqual(s.players[0].template,book);
  while(s.phase!=='over'&&steps++<10000){
+   row.actions++;
+   row.heldTogether ||= C.combo.matches(groups,s.players[0].hand.map(i=>C.combo.key(C.cards[i])));
+   if(s.battle?.settled){
+     const b=s.battle;
+     for(const [owner,unit,gear] of [[s.turn,b.inv,b.atkItem],[b.defenderSeat,b.guard,b.defItem]]){
+       if(owner===0&&gear!=null&&C.combo.matches(groups,[unit,gear].map(i=>C.combo.key(C.cards[i]))))row.equippedTogether=true;
+     }
+   }
    const action=C.ai(s);assert.ok(action,'no action '+(i+1)+' '+s.phase);play(s,...action);
    assert.ok(s.players.every(p=>Number.isFinite(p.cash)),'cash '+i);
  }
@@ -186,3 +229,5 @@ for(const [size,expected] of [[9,30],[10,50],[4,30]]){
  assert.equal(q.pos,0);assert.equal(q.lap,0);assert.equal(q.status,'waste');
 }
 console.log('108 combo practice books and seeded matches completed; targeted effect and AI scenarios passed.');
+if(process.argv[2]?.endsWith('.json'))require('node:fs').writeFileSync(process.argv[2],JSON.stringify(evidence,null,2));
+console.log('AI hand co-occurrence',evidence.filter(r=>r.heldTogether).length,'battle pairing',evidence.filter(r=>r.equippedTogether).length);

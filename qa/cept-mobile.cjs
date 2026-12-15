@@ -5,9 +5,118 @@ const fs=require('node:fs');
 const os=require('node:os');
 const {chromium}=require('playwright');
 
+// Touch regression on the real map, then inject three lands for a predictable bill.
+async function checkMapTools(browser){
+  for(const [width,height] of [[320,568],[844,390]]){
+    const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('https://**',r=>r.abort());
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
+    await page.selectOption('#count','4');
+    await page.locator('#config .match-start .primary').tap();
+    const picker=page.locator('.shared-picker');
+    for(const seat of [1,2,3]){
+      await picker.tap({timeout:15000});
+      await page.locator('.shared-choices [data-seat="'+seat+'"]').tap();
+      assert.equal(await page.locator('#seatDialog').getAttribute('data-seat'),String(seat));
+      await page.locator('#seatDialog form button').tap();
+    }
+    const card=page.locator('#handPeek .peek-card').first();
+    const b=await card.boundingBox(),touch=await page.context().newCDPSession(page);
+    const before=await page.evaluate(()=>JSON.stringify(s.players[0].hand));
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
+    await page.locator('#cardDialog[open]').waitFor({timeout:4000});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await page.locator('#closeCard').tap();
+    assert.equal(await page.evaluate(()=>JSON.stringify(s.players[0].hand)),before);
+    await page.evaluate(()=>{
+      const lands=s.tiles.filter(t=>C.territoryType(t.type));
+      const id=C.cards.findIndex(c=>c.kind==='creature'&&!c.unlisted&&!c.catalogOnly);
+      s.players[0].cash=50;
+      lands.slice(0,3).forEach((t,i)=>Object.assign(t,{type:0,owner:i===0?1:0,level:i===0?5:1,unit:{id,hp:C.cards[id].hp}}));
+      render();
+    });
+    await page.locator('#mapViews summary').tap();
+    await page.locator('.strategy-open').tap();
+    assert.equal(await page.locator('.strategy-land').count(),3);
+    assert.equal(await page.locator('.strategy-land[data-risk=debt]').count(),1);
+    await page.locator('.strategy-land').first().tap();
+    assert(await page.evaluate(()=>inspect>=0));
+    assert.deepEqual(errors,[]);
+    console.log(width,height,'seats 2-4, hold for details, risk and land focus OK');
+    await page.close();
+  }
+}
+
+// ALL-01/02/15. Keep one origin, tab and storage for the entire round trip.
+async function checkEditionSaves(browser){
+  const {createServer}=require('../cept-server.cjs');
+  const server=createServer(fs.mkdtempSync(path.join(os.tmpdir(),'cept-saves-')));
+  await new Promise((ok,fail)=>server.once('error',fail).listen(0,'127.0.0.1',ok));
+  const root='http://127.0.0.1:'+server.address().port+'/cept.html?edition=';
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  try{
+    const errors=[],states=new Map();
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('https://**',r=>r.abort());
+    const snapshot=()=>page.evaluate(()=>({
+      edition:C.edition,key:storage,map:s.mapId,round:s.round,turn:s.turn,tiles:s.tiles,
+      players:s.players.map(p=>[p.pos,p.cash,p.hand,p.book,p.template]),
+      catalog:C.cards.map(c=>c&&C.combo.key(c)),maps:Object.keys(C.maps)
+    }));
+    for(const edition of ['ps2','saga','revolt','begins','ps1','dc','3ds']){
+      await page.goto(root+edition);
+      assert.equal(await page.evaluate(()=>C.edition),edition);
+      assert.equal(await page.evaluate(()=>!!s),false,edition+' inherited a save');
+      await page.locator('#config .match-start .primary').tap();
+      await page.locator('#map .tile').first().waitFor({state:'attached'});
+      await page.evaluate(()=>{
+        clearTimeout(timer);
+        for(let i=0;i<500&&s.round===1;i++){
+          if(!C.play(s,C.ai(s)))throw Error(s.phase);
+        }
+        if(s.round!==2)throw Error('incomplete first round');
+        save();
+      });
+      const expected=await snapshot();
+      states.set(edition,expected);
+      await page.reload();
+      assert.deepEqual(await snapshot(),expected,edition+' reload');
+    }
+    assert.equal(new Set([...states.values()].map(x=>x.key)).size,states.size);
+    for(const [edition,expected] of [...states].reverse()){
+      await page.goto(root+edition);
+      assert.deepEqual(await snapshot(),expected,edition+' return');
+    }
+    await page.goto(root+'saturn');
+    assert.deepEqual(await snapshot(),states.get('ps1'));
+    await page.evaluate(()=>{
+      const value=JSON.parse(localStorage.getItem(storage));
+      delete value.edition;
+      localStorage.setItem(storage,JSON.stringify(value));
+    });
+    await page.reload();
+    assert.deepEqual(await snapshot(),states.get('ps1'),'legacy save with no edition');
+    await page.evaluate(()=>{
+      const value=JSON.parse(localStorage.getItem(storage));
+      value.edition='dc';
+      localStorage.setItem(storage,JSON.stringify(value));
+    });
+    await page.reload();
+    assert.equal(await page.evaluate(()=>!!s),false,'foreign edition inside current save slot');
+    assert.deepEqual(errors,[]);
+    console.log('7 standalone editions: one round, reload, same-tab return, Saturn alias and foreign save guard OK');
+  }finally{await page.close();server.close();}
+}
+
 (async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined});
   try{
+    if(!process.argv.includes('--saves-only'))await checkMapTools(browser);
+    if(process.argv.includes('--tools-only'))return;
+    await checkEditionSaves(browser);
+    if(process.argv.includes('--saves-only'))return;
     for(const [edition,width,height] of [['ps2',320,568],['ps2',360,740],['ps1',390,844],['dc',844,390],['ps1',740,360]]){
       const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));

@@ -497,3 +497,16 @@
 }
 
 .new-voyage #map .tile[data-stance] .summoned.standing-model.frame-idle{animation:none}
+
+.arena .duel-verdict .actual-hp{font:700 12px system-ui;display:inline-block;margin-left:6px;padding-left:6px;border-left:1px solid currentColor}
+.arena .duel-verdict{white-space:nowrap}
+.arena .strike-count{display:inline-block;color:#ffedc1;margin-inline-end:6px;font-variant-numeric:tabular-nums}
+.arena .strike-count[data-kind=critical]{color:#ffbe76}
+.arena .strike-count[data-kind=reflect]{color:#ecb2ff}
+.arena .strike-count[data-kind=block]{color:#86eaff}
+.arena .duel-settlement{color:#ffebaf;margin:4px 0}
+.arena .duel-settlement span{display:block;color:#94f5dc}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.cept-lite) .arena .strike-count{animation:beat-label .18s ease-out}
+  @keyframes beat-label{from{opacity:.3;transform:translateY(4px)}}
+}

@@ -11,12 +11,35 @@ const seek=process.argv.includes('--seek'),seeds=Number(process.env.CEPT_SEEDS??
 assert(Number.isSafeInteger(seeds)&&seeds>0,'CEPT_SEEDS must be a positive integer');
 const rivalsOf=stage=>1+Number(stage>=4)+Number(stage>=9);
 
+// Optional on shared laptops. Pause between games without touching the game's RNG.
+function loadGuard(){
+  if(!process.argv.includes('--low-load'))return ()=>{};
+  const os=require('node:os'),wait=new Int32Array(new SharedArrayBuffer(4));
+  os.setPriority(0,os.constants.priority.PRIORITY_BELOW_NORMAL);
+  const sample=()=>os.cpus().reduce(([idle,total],{times})=>[
+    idle+times.idle,total+Object.values(times).reduce((a,b)=>a+b,0)
+  ],[0,0]);
+  let [idle,total]=sample(),last=Date.now();
+  Atomics.wait(wait,0,0,2100);
+  return ()=>{
+    while(Date.now()-last>=2000){
+      const [nextIdle,nextTotal]=sample();
+      const enough=nextIdle-idle >= .18*(nextTotal-total) && os.freemem()>1.6*2**30;
+      idle=nextIdle;total=nextTotal;last=Date.now();
+      if(enough)return;
+      Atomics.wait(wait,0,0,5000);
+    }
+  };
+}
+const waitForCapacity=loadGuard();
+
 function simulate(stage,level,offset){
   const mapId='new-'+(stage+1),map=C.maps[mapId];
   const byBook=plans.map(book=>{
     const rivals=W.rivals(pool,book,map,stage,level,rivalsOf(stage));
     let wins=0;
     for(let n=0;n<seeds;n++){
+      waitForCapacity();
       let random=offset+n*7+stage*131+level*17;
       Math.random=()=>((random=Math.imul(random,1664525)+1013904223>>>0)/4294967296);
       const s=C.start(1+rivals.length,1,0,mapId,book.deck,rivals[0].deck,level,'duel',W.rounds(stage));

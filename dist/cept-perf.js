@@ -35,6 +35,17 @@
   let observes=false;
   const record={since:Date.now(),frames:0,long:0,over100:0,blockedMs:0,worst:0,scenes:{}};
   let last=performance.now(),window10=[];
+  // Ignore background pauses. Slow battle frames count too, but isolated impacts are intentional.
+  function watchLoad(now,gap,sceneName){
+    if(document.hidden||gap>=2000||now<15000)return;
+    if(gap>(sceneName.startsWith('battle')?140:80))window10.push(now);
+    window10=window10.filter(t=>now-t<10000);
+    if(window10.length>=10&&!root.classList.contains('cept-lite')&&store('cept-lite-off')!=='1'){
+      root.classList.add('cept-lite');store('cept-lite','1');window10=[];
+      announceLite();
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{last=performance.now();window10=[];});
   const tick=now=>{
     const gap=now-last;last=now;
     const game=document.getElementById('game');
@@ -45,14 +56,7 @@
       if(!observes&&gap>50){
         record.long++;record.blockedMs+=gap-16.7;if(gap>100)record.over100++;record.worst=Math.max(record.worst,gap);
         const k=scene(),e=record.scenes[k]||(record.scenes[k]={n:0,ms:0,worst:0});e.n++;e.ms+=gap;e.worst=Math.max(e.worst,gap);
-        if(!/battle/.test(k)&&gap>80&&now>15000)window10.push(now);
-      }
-      // Ten frames over 80 ms outside battle within ten seconds, after the first moments of loading: this device is
-      // struggling, so the light mode comes on.
-      if(!observes)window10=window10.filter(t=>now-t<10000);
-      if(!observes&&window10.length>=10&&!root.classList.contains('cept-lite')&&store('cept-lite-off')!=='1'){
-        root.classList.add('cept-lite');store('cept-lite','1');window10=[];
-        announceLite();
+        watchLoad(now,gap,k);
       }
     }
     if(panel)paint(now);
@@ -116,12 +120,7 @@
         record.long++;record.blockedMs+=gap-16.7;if(gap>100)record.over100++;record.worst=Math.max(record.worst,gap);
         const k=scene(),e=record.scenes[k]||(record.scenes[k]={n:0,ms:0,worst:0});e.n++;e.ms+=gap;e.worst=Math.max(e.worst,gap);
         const now=entry.startTime+gap;
-        if(!/battle/.test(k)&&gap>80&&now>15000)window10.push(now);
-        window10=window10.filter(t=>now-t<10000);
-        if(window10.length>=10&&!root.classList.contains('cept-lite')&&store('cept-lite-off')!=='1'){
-          root.classList.add('cept-lite');store('cept-lite','1');window10=[];
-          announceLite();
-        }
+        watchLoad(now,gap,k);
       }
     }).observe({type:'long-animation-frame',buffered:false});
   }

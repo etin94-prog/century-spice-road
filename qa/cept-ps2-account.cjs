@@ -1,11 +1,11 @@
 // PS2 story kept with the site ID, against the Firebase emulators:
-//   node qa/serve.cjs &
+//   The test serves its own loopback page unless GAME_URL is set.
 //   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-ps2-account.cjs"
 // A new guest is dealt a starter book; a new ID takes that story to the server; another phone
 // signing in with the ID gets the same cards, chapters and story book.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=process.env.GAME_URL||'http://127.0.0.1:8088/';
+let base=process.env.GAME_URL;
 const name='셉'+Date.now().toString(36).slice(-6),secret='qa-'+Math.random().toString(36).slice(2,10);
 
 async function phone(browser){
@@ -22,8 +22,15 @@ async function until(p,fn,arg,ms=20000){const end=Date.now()+ms;while(Date.now()
 const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.starter,cleared:ps2Profile.cleared,cards:ps2Profile.cards,storyBook:ps2Profile.storyBook}));
 
 (async()=>{
+  let server;
   const browser=await chromium.launch({channel:process.env.QA_CHANNEL||'chromium',executablePath:process.env.CHROME_BIN||undefined});
   try{
+    if(!base){
+      const dir=require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'cept-account-'));
+      server=require('../cept-server.cjs').createServer(dir);
+      await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+      base='http://127.0.0.1:'+server.address().port+'/';
+    }
     // A new guest gets one of the two original starter books, and it is the story book.
     const first=await phone(browser);
     const guest=await profile(first);
@@ -66,5 +73,5 @@ const profile=page=>page.evaluate(()=>({account:ps2Account(),starter:ps2Profile.
     await second.waitForFunction(()=>ps2Account()===''&&!ps2Profile.cleared.includes(1));
     assert.deepEqual([...first.errors,...second.errors],[]);
     console.log('PS2 story account: starter dealt, moved into a new ID, restored on another phone, story book synced');
-  }finally{await browser.close();}
+  }finally{await browser.close();server?.close();}
 })().catch(error=>{console.error(error);process.exit(1);});

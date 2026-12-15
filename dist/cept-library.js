@@ -273,10 +273,17 @@ function showEntry(){
   else detail.append(sourceLink(row[1],row[0]));
 }
 function showHandCombos(container,hand){
+  const highlight=groups=>{
+    const keys=new Set(groups.flat(2));
+    hand.forEach((id,i)=>{
+      if(keys.has(C.combo.key(C.cards[id])))container.children[i]?.classList.add('combo-ready');
+    });
+  };
   if(C.battleCombos){
     const held=new Set(hand.map(id=>C.combo.key(C.cards[id])));
     const combos=C.battleCombos.filter(({groups})=>groups.every(group=>group.some(n=>held.has(n))));
     if(!combos.length)return;
+    highlight(combos.map(x=>x.groups));
     const details=el('details');details.append(el('summary','손패에 모인 콤보 '+combos.length+'개'));
     for(const {groups,hint} of combos)details.append(el('p',comboLabel(0,groups.map(group=>group.filter(n=>held.has(n))))+' · '+hint));
     container.append(details);return;
@@ -285,6 +292,7 @@ function showHandCombos(container,hand){
   const held=hand.map(id=>C.combo.key(C.cards[id]));
   const matches=C.combo.recipes.flatMap((g,i)=>C.combo.matches(g,held)?[i]:[]);
   if(!matches.length)return;
+  highlight(matches.map(i=>C.combo.recipes[i]));
   const details=el('details');details.append(el('summary','손패에 모인 콤보 '+matches.length+'개'));
   for(const i of matches)details.append(el('p',archive.combos[i][0]+' · '+comboLabel(i)));
   container.append(details);
