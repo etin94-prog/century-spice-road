@@ -1871,13 +1871,14 @@ function map(){
     const links=C.chain(s,t),prior=s.players[s.turn].pos===n?s.players[s.turn].previous:null,switchInfo=C.pathSwitch(s,n,prior),bombRounds=C.timeBombRounds(s,t),steps=ahead?.get(n);
     const occupants=s.players.flatMap((p,i)=>p.pos===n?[i]:[]),acting=!reviewingSymbols&&canTarget&&!s.battle&&s.phase!=='over'?C.actor(s):-1;
     const due=steps&&t.unit&&t.owner>=0&&!C.allied(s,t.owner,s.turn)?tollLabel(t,s.turn):'';
+    const overBudget=!!due&&C.owedToll(s,t,s.turn)>s.players[s.turn].cash;
     // One plate names a chain, on a land of it where no cepter stands, so a crowded stretch is not covered in plates.
     const members=links>=2?s.tiles.map((v,k)=>C.sameChain(t,v,s)?k:-1).filter(k=>k>=0):[],named=members.find(k=>!s.players.some(q=>q.pos===k&&!q.out))??members[0];
     const chainPeer=links>=2&&inspect>=0&&C.sameChain(t,s.tiles[inspect],s);
     // Everything the tile below is drawn from. A ring of light still running on it is drawn anew each time.
     const facts=typeof freshSummon!=='undefined'&&freshSummon?.tile===n?null:JSON.stringify([C.edition,s.mapId,m.stage,voyageStage,moving,name,owner,t.type,t.level,t.trapMagic,t.owner>=0?colors[t.owner]:'',
       t.unit?[t.unit.id,C.cards[t.unit.id].name,t.unit.fatigued,tollLabel(t)]:0,t.owner,links,links>=2?[C.chainName(s,t),C.chainRate(s,t),named===n,chainPeer]:0,
-      switchInfo,bombRounds,!!m.zone?.includes(n),n===standing,steps,due,targets.get(n)?.[0],landMoves.has(n),landCommands.has(n)&&!targets.size,n===moveSource,
+      switchInfo,bombRounds,!!m.zone?.includes(n),n===standing,steps,due,overBudget,targets.get(n)?.[0],landMoves.has(n),landCommands.has(n)&&!targets.size,n===moveSource,
       exits.has(n),n===inspect||n===s.towerAt,occupants.map(i=>[i,s.players[i].name,i===acting,i===s.turn])]);
     if(reusable&&facts&&tileFacts.get(present[n])===facts&&!touchedTiles.has(present[n])){fresh.push(present[n]);return;}
     const b=btn('',e=>{
@@ -1954,7 +1955,7 @@ function map(){
     if(steps){
       const step=el('i',steps.length>2?steps[0]+'–'+steps.at(-1):steps.join('·'),'step-mark'+(due&&due!=='0G'?' due':''));
       step.setAttribute('aria-hidden','true');b.append(step);
-      if(due&&C.owedToll(s,t,s.turn)>s.players[s.turn].cash){
+      if(overBudget){
         step.textContent='! '+step.textContent;step.classList.add('over-budget');
       }
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · 주사위 '+steps.join(', ')+'이면 도착'+(due?' · 낼 통행료 '+due:''));

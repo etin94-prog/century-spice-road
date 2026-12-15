@@ -20,6 +20,24 @@ const {createServer}=require('../cept-server.cjs');
         const shown=()=>[...document.querySelectorAll('#map>.tile'),...$('seats').children,...$('center').children].map(plain);
         game.players.forEach(p=>p.ai=true);game.newVoyage.seed=7;
         const out={steps:0,kept:0,tiles:0,different:[]};
+        // Only cash changes. The same reachable land must gain then lose its warning.
+        const trial=structuredClone(game);
+        trial.phase='roll';trial.players[trial.turn].ai=false;
+        const reach=NewGuide.reach(trial,C);
+        const pick=trial.tiles.findIndex((t,n)=>reach.has(n)&&C.territoryType(t.type));
+        if(pick>=0){
+          const other=trial.players.findIndex((_,j)=>!C.allied(trial,trial.turn,j));
+          const id=C.cards.findIndex(c=>c&&C.combo.key(c)==='fighter');
+          Object.assign(trial.tiles[pick],{type:2,owner:other,level:1,unit:{id,hp:C.cards[id].hp}});
+          s=trial;
+          const fee=C.owedToll(s,s.tiles[pick],s.turn);
+          if(fee>0){
+            out.warning=[fee,fee-1,fee].map(cash=>{
+              s.players[s.turn].cash=cash;render();clearTimeout(timer);
+              return !!document.querySelectorAll('#map>.tile')[pick].querySelector('.step-mark.over-budget');
+            });
+          }
+        }
         for(let i=0;i<150&&game.phase!=='over';i++){
           C.play(game,C.ai(game));game.mapEffect=null;game.lastMove=null;
           if(i<15)continue;
@@ -42,6 +60,7 @@ const {createServer}=require('../cept-server.cjs');
         inspect=-1;render();clearTimeout(timer);document.querySelectorAll('#map>.tile')[3].click();clearTimeout(timer);out.inspected=inspect;
         return out;
       });
+      assert.deepEqual(result.warning,[false,true,false],edition+' toll warning');
       assert.deepEqual(result.different.slice(0,1),[],edition);
       assert(result.steps>40,edition+' steps '+result.steps);
       assert(result.kept/result.tiles>.5,edition+' kept '+result.kept+'/'+result.tiles);
