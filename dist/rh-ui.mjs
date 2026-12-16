@@ -209,11 +209,19 @@ function receipt(){
  return '<section class="receipt"><h3>임대 계약 결산</h3>'+(window.RogueStage?.art(r.report?.win)||'')+(window.rogueReview?.('roguehanafuda',r)||'')+'<div class="stamps">'+Array.from({length:r.floor===10?13:12},(_,i)=>r.history[i]).map((h,i)=>!h?'<b>'+(i===12?'재징수':(i+1)+'월')+'</b>':'<b class="'+(h.coupon?'used':h.paid?'paid':'unpaid')+'">'+(h.coupon?'면제':h.paid?'납부':'미납')+'</b>').join('')+'</div>'+
  [['월 최고 점수',fmt(Math.max(0,...r.history.map(h=>h.total)))+'점'],['최다 족보',top?top[0]+' ×'+top[1]:'없음'],['고 선언',sum('go')+'회'],['획득한 패',sum('captured')+'장'],['상점 구매', (r.buys||0)+'회'],['상점 삭제', (r.removedCards||0)+'장'],['쓴 돈',(r.spentGold||0)+'냥'],['남은 돈',r.gold+'냥'],['경험치',sum('xp')],['꽃잎',r.earned]].map(([k,v])=>'<div class="spread">'+k+'<b>'+v+'</b></div>').join('')+'</section>'
 }
+// E8: separate a Go with no real choice (stopping meant eviction) from an optional Go, and show its net result.
+function goReview(a){
+ const f=a.first
+ if(!f||!r.go)return ''
+ if(!f.pay)return '<p class="goReview forced">강제 고 · 첫 득점 '+fmt(f.total)+'점이 집세 '+rent(r)+'점에 모자라 스톱하면 퇴거였습니다.'+(a.paid&&!a.coupon?' 고 '+r.go+'회로 집세를 채웠습니다.':'')+'</p>'
+ const d=a.total-f.total,g=a.income-f.gold
+ return '<p class="goReview optional">자발 고 · 첫 득점에서 스톱했다면 '+fmt(f.total)+'점·'+f.gold+'냥 → 실제 '+fmt(a.total)+'점·'+a.income+'냥 <b class="'+(g<0||d<0?'pink':'gold')+'">('+(d>=0?'+':'')+fmt(d)+'점 · '+(g>=0?'+':'')+g+'냥)</b></p>'
+}
 function report(){
  const a=r.report
  return `<small>${Math.min(12,r.round)}월 정산　·　${r.floor}층</small><h1 class="${a.paid?'gold':'pink'}">${a.win?'열두 달 완주':a.paid?'납부 완료':'퇴거'}</h1>
  ${a.coupon?'<p>집세 면제권을 사용했습니다.</p>':''}<p>경험치 +${a.xp||0} · 다음 꽃잎 ${p.xp}/35</p><progress max="35" value="${p.xp}"></progress>${a.nagari?'<h2>나가리</h2><p>'+(r.go?'마지막 고 직전 '+fmt(r.prev)+'점에서 추가 득점에 실패했습니다.':'손패를 다 쓸 때까지 새 득점이 없었습니다.')+'</p>':''}
- ${breakdown()}<h2>${fmt(a.total)}점 / 집세 ${rent(r)}점</h2><p>${gold(a.income)} 획득　·　꽃잎 ${petal(a.petals)} 획득</p>
+ ${goReview(a)}${breakdown()}<h2>${fmt(a.total)}점 / 집세 ${rent(r)}점</h2><p>${gold(a.income)} 획득　·　꽃잎 ${petal(a.petals)} 획득</p>
  ${incomeView(a)}
  ${r.end?receipt():''}${btn(r.end?'home':'reward',r.end?'홈으로':'보상 선택　→','primary wide')}${btn('log','이번 계약 기록','quiet')}`
 }

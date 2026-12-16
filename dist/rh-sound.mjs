@@ -76,6 +76,15 @@ export function strike(kind='hit',tone=1,random=Math.random,rate=48000,style='cl
  return out
 }
 let ctx,master,lastVariant=0,cache=new Map()
+// E8: when a bomb, a bright and a finished set (or Go) land together, the most important cue keeps
+// full volume for a moment; lesser chords are skipped and lesser tile strikes are played quietly.
+export const priority={go5:7,go3:6,win:6,lose:6,combo:5,go:5,bomb:4,bust:4,bright:3,four:3,clear:3,big:2,kiss:2,doubleTap:2,sweep:2}
+let hold={until:0,rank:0}
+export function yieldTo(kind,now){
+ const rank=priority[kind]||1,quiet=now<hold.until&&rank<hold.rank
+ if(!quiet&&rank>=2)hold={until:now+.45,rank}
+ return quiet
+}
 export function unlock(volume){
  if(!globalThis.AudioContext)return
  if(!ctx){
@@ -99,6 +108,7 @@ export function sound(kind,tone=1,pan=0,delay=0){
   return
  }
  const notes={near:[988,1318],go3:[330,494,659,988],go5:[392,587,784,988,1175,1568],go:[330,494,659],win:[392,494,587,784,988],lose:[294,247,196],coin:[1175,1568],combo:[587,880,1175],deal:[440,554]}
+ if(notes[kind]&&yieldTo(kind,ctx.currentTime+delay))return
  if(notes[kind])return notes[kind].forEach((hz,i)=>{
   const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.074
   o.frequency.value=hz;o.type='sine';g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.19,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+.46)
@@ -118,6 +128,11 @@ export function prepareStrike(kind,tone=1,pan=0){
  }
  const src=ctx.createBufferSource();src.buffer=cache.get(key);const stereo=ctx.createStereoPanner()
  stereo.pan.value=Math.max(-.6,Math.min(.6,pan))
- src.connect(stereo).connect(master)
- return delay=>src.start(ctx.currentTime+Math.max(0,delay-(ctx.baseLatency||0)-(ctx.outputLatency||0)))
+ const trim=ctx.createGain()
+ src.connect(trim).connect(stereo).connect(master)
+ return delay=>{
+  const at=ctx.currentTime+Math.max(0,delay-(ctx.baseLatency||0)-(ctx.outputLatency||0))
+  trim.gain.value=yieldTo(kind,at)?.35:1
+  src.start(at)
+ }
 }

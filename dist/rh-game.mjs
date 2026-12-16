@@ -48,7 +48,7 @@ export function embargo(r,m=r.round){
 export function deal(r){
  if(r.trialCoupon&&r.round>2)r.coupon=false
  const repeat=r.round===13?r.bans:null
- Object.assign(r,{phase:'hand',hand:[],field:[],won:[],fallen:[],go:0,shake:false,doubled:false,turn:0,prev:0,prevBase:0,pending:null,queue:[],held:[],busts:[],swapped:false,peeked:false,log:[],last:null,report:null,offers:[],bans:[],monthGold:r.gold,passGift:false,monthly:null,continueMult:null})
+ Object.assign(r,{phase:'hand',hand:[],field:[],won:[],fallen:[],go:0,shake:false,doubled:false,turn:0,prev:0,prevBase:0,pending:null,queue:[],held:[],busts:[],swapped:false,peeked:false,log:[],last:null,report:null,offers:[],bans:[],monthGold:r.gold,passGift:false,monthly:null,continueMult:null,firstStop:null})
  if(r.round%3===0||r.round===13)r.bans=repeat?.length?repeat:embargo(r)
  r.stock=shuffle(r,r.deck.map(c=>({...c})))
  Object.assign(r,{omen:has(r,'scry')?4:3,chain:0,known:false,scryUsed:0,shakeMonth:0,turnStart:0,burst:0,bustPiles:[],bomb:false,soldBright:0,openedCup:false,greenReady:[],previous:{},newRows:[]})
@@ -214,6 +214,8 @@ function evaluate(p){
  const s=score(r)
  if(s.base>r.prevBase||(s.base>0&&r.continueMult!=null&&s.mult>r.continueMult)){
   r.newRows=s.rows.filter(x=>x.points>(r.previous?.[x.id]||0)).map(x=>x.id)
+  // E8: what stopping at the month's first chance would have paid, to review a later Go honestly.
+  if(!r.firstStop){const pay=s.total>=rent(r)||canUseCoupon(r);r.firstStop={total:s.total,pay,coupon:s.total<rent(r)&&pay,gold:pay?goldPreview(r).total:0}}
   r.phase='decision';return {sound:'combo',msg:'족보 완성'}
  }
  if(!r.hand.length){settle(p,true);return {sound:r.report.paid?'win':'lose'}}
@@ -239,7 +241,7 @@ function settle(p,nagari){
  const xp=20+Number(paid&&!coupon)*15+r.go*3
  const petals=Math.floor(((p.xp||0)+xp)/35);p.xp=((p.xp||0)+xp)%35
  r.gold+=income;r.earned+=petals;p.petals+=petals;p.best=Math.max(p.best,total)
- r.report={paid,win,nagari,total,income,interest,petals,xp,coupon,forfeited,payout}
+ r.report={paid,win,nagari,total,income,interest,petals,xp,coupon,forfeited,payout,first:r.firstStop||null}
  p.stats??={};p.stats.xp=(p.stats.xp||0)+xp;r.history.push({...r.report,round:r.round,rent:rent(r),go:r.go,captured:r.won.length,sets:s.rows.map(x=>x.title)})
  r.phase='report';r.end=!paid||win
  syncProgress(p)

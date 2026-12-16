@@ -127,3 +127,4 @@ dialog .picks:has(> :nth-child(5)) button{width:100%;min-width:0;padding:5px}
 
 header.bar,.game .meter{background:linear-gradient(#08191899,#061414dc),var(--folio-land),#0b211e}
 .game .meter strong:before{display:inline-block;content:"";width:1em;aspect-ratio:1;margin-right:.25em;background:var(--folio-face);border-radius:50%;vertical-align:middle}
+.goReview{margin:6px 0;padding:6px 9px;border-left:3px solid var(--gold);background:#0003;font-size:14px;text-align:left}.goReview.forced{border-color:#ffaaa6}
