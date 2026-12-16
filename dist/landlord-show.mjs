@@ -13,6 +13,7 @@ export function formula(x){
 }
 // Playback only reads the completed spin. Each frame can be visited in either
 // direction, including the moment before a destroyed cell is filled again.
+export const bigPay=(sum,rent)=>rent?sum>=rent/3:sum>=100
 export function framesFor(f){
  const board=f.start.map(k=>k?{k}:null),frames=[]
  const frame=(kind,more)=>frames.push({kind,board:board.slice(),sum:0,...more})
@@ -179,11 +180,15 @@ export function playback({root,film,landing,columns,settle,icon,sign,fmt,tone,fi
    countUp(counter.querySelector('span'),f.sum-f.delta,f.sum,sign)
    punch(counter);tone([392,440,494,587,659,784][f.col??5],.13,0,'triangle');delay=370
   }else if(last){
-   caption='총 지급 '+sign(f.sum)+'   ·   순수익 '+sign(f.sum-1)
+   // E2: a big payout (a third of the current rent; 100+ without rent) gets its own rising chord and label.
+   const big=bigPay(f.sum,rent)
+   caption=(big?'고액 지급 · ':'')+'총 지급 '+sign(f.sum)+'   ·   순수익 '+sign(f.sum-1)
    artwork=icon(0)+'<strong>'+sign(f.sum)+'</strong>'
    if(f.sum)fly(counter,cash,f.sum<0)
    countUp(cash.querySelector('span'),film.cash-1,film.cash-1+f.sum,fmt)
-   punch(cash);punch(counter);tone(784,.17,0,'triangle');tone(988,.22,.075,'triangle');delay=580
+   punch(cash);punch(counter);tone(784,.17,0,'triangle');tone(988,.22,.075,'triangle')
+   if(big){tone(1175,.24,.15,'triangle');tone(1568,.3,.23,'triangle');counter.classList.add('bigPay');later(()=>counter.classList.remove('bigPay'),900)}
+   delay=big?820:580
   }
   if(f.kind!=='effect')grid.classList.remove('spotlight')
   display(f.title,caption,artwork,(index+1)+' / '+frames.length)

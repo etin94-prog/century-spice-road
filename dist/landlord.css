@@ -167,3 +167,4 @@ output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%
 .sprite[data-stamp]{image-rendering:auto}
 
 .game .ledger .due{background:linear-gradient(#0c1325ca,#180b19dd),var(--folio-land),#201328}
+.bigPay{color:#ffe27a;text-shadow:0 0 12px #ffcf54cc}
