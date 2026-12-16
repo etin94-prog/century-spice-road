@@ -139,6 +139,12 @@ export function threatened(b,j,s){
   return (blast||b.a[m.j]?.t==='b'||b.a[m.j]?.bomb)&&b.a[m.j]?.s===s&&around[m.j].includes(j)
  }))
 }
+// E5: a piece of side s that an enemy special piece (not P N B R Q K) can take next turn.
+// Shown on the board even with the threat overlay off, since these moves are the ones misread.
+export function specialThreat(b,j,s=1){
+ if(b.a[j]?.s!==s)return false
+ return b.a.some((p,i)=>p?.s===-s&&!'PNBRQK'.includes(p.t)&&pseudo(b,i,true).some(m=>m.j===j||m.take===j))
+}
 // A quiet move that would push the last king off the board attacks that king.
 let pushing=false
 function pushes(b,j,s){

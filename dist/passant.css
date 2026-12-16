@@ -597,3 +597,8 @@ html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:transla
 #game .boss-icon .token{background:var(--folio-face);border-radius:50%}
 #game .boss-icon .token>*{visibility:hidden}
 .man[data-stamp]{width:2.4em;height:2.4em}
+
+/* E5-P4b: codex illustration paired with the board figure */
+.fig-pair{position:relative;display:inline-block}.fig-pair>svg.man{position:absolute;right:-6px;bottom:-6px;width:55%;height:55%;filter:drop-shadow(0 0 2px #000)}
+.sq.warned{box-shadow:inset 0 0 0 3px #ffb347cc}.sq.warned:after{content:'!';position:absolute;top:1px;right:3px;font:700 .7em sans-serif;color:#ffb347}
+.warned-note{color:#ffb347;font-weight:700}

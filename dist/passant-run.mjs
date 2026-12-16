@@ -309,6 +309,8 @@ export function act(g,action){
   n=move(b,m)
  }
  if(!n)return false
+ // The player's own move, kept on the board so the undo button can name what it takes back.
+ n.mine=action.coin==null&&!action.forge&&!action.puppet?[action.i,action.j]:null
  g.history.push(b);if(g.history.length>12)g.history.shift()
  g.b=n
  const extra=action.forge||action.coin!=null&&b.coins[action.coin]==='time'||action.coin==null&&b.a[action.i]?.t==='D'||n.extra

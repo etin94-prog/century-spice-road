@@ -1,5 +1,5 @@
 import {pieces,mods,badges,coins,bosses,extraBosses,rarity,setups,modes,scenarios,unlocks,milestones,squares,coinLimit,badgeLimit} from './passant-data.mjs'
-import {indices,unit,royal,kings,movement,landing,normal,value,pos,legal,pseudo,blocked,check,king,targets,rescueCoin,checkGoal,threatened} from './passant-chess.mjs'
+import {indices,unit,royal,kings,movement,landing,normal,value,pos,legal,pseudo,blocked,check,king,targets,rescueCoin,checkGoal,threatened,specialThreat} from './passant-chess.mjs'
 import {connectPassant} from './passant-save.mjs'
 import {migrate,record,achievements} from './passant-progress.mjs'
 import * as R from './passant-run.mjs'
@@ -230,12 +230,21 @@ function left(){
  <section class="panel explanation">${detail|| (f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
  <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn+(b.modes.includes('rush')?' / 40':b.modes.includes('mate')?'':' / 150'):'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
  <section class="panel pawnrule"><div>승진 행 <b>${s.badges.includes('early')?7:8}</b></div><div>최근 포획 <b>${recent(s.lastTaken)}</b></div><div>최근 손실 <b>${recent(s.lastLost)}</b></div></section></div>
- <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
+ <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+undoPath(b)+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
  <div class="row tools">${btn('settings','설정')}${btn('help','도움말')}${btn('home','메뉴')}${screenButtons(true)}</div></aside>`
 }
 function showcase(t){
  const n='PNBRQKUEcY'.indexOf(t)
- return n>=0&&window.RogueStage?.stamp?.(10+n,'man',0)||figurine(unit(t))
+ const art=n>=0&&window.RogueStage?.stamp?.(10+n,'man',0)
+ // E5-P4b: special pieces drawn as an illustration in the codex also show the board figure,
+ // so the codex entry can be matched to the piece in play.
+ return art?(n>=6?'<span class="fig-pair">'+art+figurine(unit(t))+'</span>':art):figurine(unit(t))
+}
+// E5-P4b: what the undo takes back, in short: my last move and the reply after it.
+function undoPath(b){
+ const m=b.mine,l=b.last
+ if(!g.history.length||!b.undos||!m)return ''
+ return '<br>'+pos(m[0])+'→'+pos(m[1])+(l?.length===2&&b.side===1&&(l[0]!==m[0]||l[1]!==m[1])?' · 상대 '+pos(l[0])+'→'+pos(l[1]):'')
 }
 function bossIcon(id){
  const [name,rule,mark]=bosses[id]
@@ -281,7 +290,7 @@ function board(){
   html+='<i class="rank">'+(y+1)+'</i>'
   for(let x=0;x<8;x++){
    const i=x+y*8,p=a[i],m=moves.find(m=>m.j===i),tile=f&&b.tiles[i]
-   const classes=['sq',(x+y)%2?'light':'dark',f&&b.last.includes(i)&&'last',checked.includes(i)&&'check',sel===i||first===i?'selected':'',m&&(p||m.take!=null)?'take':m?'move':'',aim.includes(i)&&'aim',!f&&upgrade!=null&&R.canUpgrade(g,p,g.stock[upgrade].id)&&'aim',tile,f&&data.threats&&threatened(b,i,1)&&'danger'].filter(Boolean).join(' ')
+   const classes=['sq',(x+y)%2?'light':'dark',f&&b.last.includes(i)&&'last',checked.includes(i)&&'check',sel===i||first===i?'selected':'',m&&(p||m.take!=null)?'take':m?'move':'',aim.includes(i)&&'aim',!f&&upgrade!=null&&R.canUpgrade(g,p,g.stock[upgrade].id)&&'aim',tile,f&&data.threats&&threatened(b,i,1)&&'danger',f&&!data.threats&&b.side===1&&specialThreat(b,i)&&'warned'].filter(Boolean).join(' ')
    const aura=f&&p&&movement(b,i)!==p.t?movement(b,i):null
    const badgeMove=m&&standard&&!standard.has(i)
    const status=m&&landing(b,m.i,m.j)<0?'탈락':badgeMove?'배지':p&&(p.exposed?'독!':p.bet?'★ $2':p.bomb?'✹':p.bounty?'◎ $'+p.bounty:p.ice?'❄'+p.ice:p.poison?'☠'+p.poison:p.timer?'↶'+p.timer:f&&blocked(b,i)?'봉쇄':aura?'↑ '+pieces[aura][0]:mods[p.m]?.[0])
@@ -341,7 +350,7 @@ function center(){
  const b=g.b,op=b.side===-1,warning=check(b,1),d=bosses[b.boss]
  const status=g.result|| (op? '상대 차례':warning?'체크! 킹을 지키세요':check(b,-1)?'체크':'내 차례')
  const hint=puppet?'움직일 적 기물과 목적지를 선택하세요.':item!=null?coins[b.coins[item]][0]+' · '+(first!=null?'두 번째 칸 선택':'대상 선택'):b.note||'기물을 선택하면 이동할 칸이 표시됩니다.'
- return `<section class="center fight"><h2 class="turn ${g.result&&!R.lost(g)?'won':op||warning?'warn':''}" aria-live="polite">${status} <small id="timer" aria-label="시간 보상"></small></h2>${d?btn('bossInfo',d[0]+' · '+d[1],'bossnote'):''}${board()}<div class="hint">${g.guide&&b.turn===1&&!b.note?'아군 기물이나 오른쪽 코인을 고르세요. 붉은 테두리는 잡을 수 있는 칸입니다.':hint}${item!=null||inspect?'　'+btn('cancel','선택 해제'):''}</div></section>`
+ return `<section class="center fight"><h2 class="turn ${g.result&&!R.lost(g)?'won':op||warning?'warn':''}" aria-live="polite">${status} <small id="timer" aria-label="시간 보상"></small></h2>${d?btn('bossInfo',d[0]+' · '+d[1],'bossnote'):''}${board()}<div class="hint">${g.guide&&b.turn===1&&!b.note?'아군 기물이나 오른쪽 코인을 고르세요. 붉은 테두리는 잡을 수 있는 칸입니다.':hint}${!data.threats&&b.side===1&&indices.some(i=>specialThreat(b,i))?'<br><span class="warned-note">주황 테두리 ! = 특수 기물이 다음 수에 노리는 아군</span>':''}${item!=null||inspect?'　'+btn('cancel','선택 해제'):''}</div></section>`
 }
 
 function payout(w){
