@@ -33,6 +33,10 @@ const books=require('../dist/cept-new-books.json');
 {
   const tip=x=>G.tip({state:{round:1,target:3000},me:{cash:300,flags:[]},total:300,phase:'spell',wait:5,chain:0,worst:null,has:k=>(x.kinds||[]).includes(k),...x},x.seen||{})?.[0]??null;
   assert.equal(tip({kinds:['roll']}),'roll');assert.equal(tip({kinds:['roll'],seen:{roll:1}}),null);
+  for(const [phase,key] of [['fork','fork'],['attack','attack'],['defend','defend'],['land','toll']]){
+    const x={phase,kinds:phase==='land'?['pay']:[]};
+    assert.equal(tip(x),key);assert.equal(tip({...x,seen:{[key]:1}}),null);
+  }
   assert.equal(tip({phase:'fork'}),'fork');assert.equal(tip({phase:'land',kinds:['pay','invade']}),'toll');
   assert.equal(tip({phase:'land',kinds:['summon']}),'summon');assert.equal(tip({kinds:['roll'],total:3000}),'goal');
   for(let stage=0;stage<14;stage++)for(let level=0;level<4;level++){

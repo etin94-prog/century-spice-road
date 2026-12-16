@@ -762,6 +762,11 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game .hand-peek .peek-card img{object-fit:cover;object-position:center;border-radius:6px;box-shadow:0 0 0 1px #cdb07a,0 4px 8px #000b}
 @container(max-width:400px){#game .hand-peek{height:auto}#game .hand-peek .peek-card{width:auto;height:auto;flex-basis:76px;max-width:76px;margin-left:-12px}}
 @media(orientation:landscape) and (max-height:520px){#game .hand-peek .peek-card{flex-basis:62px;max-width:62px}}
+/* Keep normal hands readable edge to edge on touch screens. */
+@media(max-width:900px),(pointer:coarse){
+  #game .hand-peek:not(:has(:nth-child(8))){padding-inline:4px;gap:3px}
+  #game .hand-peek:not(:has(:nth-child(8))) .peek-card{margin-left:0}
+}
 /* Choosing the card to discard: the hand is raised, the chosen card lifts, and the bar above it discards it. */
 #game .hand-peek.discarding{z-index:8;padding-top:26px;background:linear-gradient(transparent,#0b0e15cc 40%)}
 #game .hand-peek.discarding .peek-card{flex-basis:80px;max-width:80px}

@@ -1102,7 +1102,9 @@ document.addEventListener('pointerdown',event=>{
 document.addEventListener('pointermove',e=>{
   if(cardHold&&Math.hypot(e.clientX-cardHold.x,e.clientY-cardHold.y)>9)cancelCardHold();
 },true);
-for(const type of ['pointerup','pointercancel','scroll'])document.addEventListener(type,cancelCardHold,true);
+for(const type of ['pointerup','pointercancel','scroll','visibilitychange'])document.addEventListener(type,cancelCardHold,true);
+for(const type of ['resize','blur','pagehide'])window.addEventListener(type,cancelCardHold);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelSpin?.()});
 document.addEventListener('click',e=>{
   // A release over the newly opened backdrop must not dismiss it.
   if(heldCard&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
@@ -1261,7 +1263,8 @@ let cancelSpin=null;
 // Set when the player has already seen the die stop, so the board shows the result without spinning it a second time.
 let rollAlreadyShown=false;
 function spinThenRoll(roll){
-  if(s.newVoyage||calmMotion()||fastPlay||document.querySelector('.dice-spin')){act(roll);return;}
+  if(document.hidden||cancelSpin||document.querySelector('.dice-spin'))return;
+  if(s.newVoyage||calmMotion()||fastPlay){act(roll);return;}
   const sides=s.dieSides||C.board(s).die||6,spin=btn('',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
   spin.setAttribute('aria-label','주사위 멈추기');spin.onclick=()=>stop();
   spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
@@ -2085,7 +2088,7 @@ function map(){
     built.prepend(...fresh);if(keepScenery)built.append(scenery);root.replaceChildren(built);
   }else{
     for(const node of present.slice(fresh.length))node.remove();
-    fresh.forEach((node,k)=>{const old=present[k];if(old===node)return;if(sameNode(old,node)){old.onclick=node.onclick;tileFacts.set(old,tileFacts.get(node));touchedTiles.delete(old);}else old.replaceWith(node);});
+    fresh.forEach((node,k)=>{const old=present[k];if(old===node)return;if(sameNode(old,node)){fresh[k]=old;old.onclick=node.onclick;tileFacts.set(old,tileFacts.get(node));touchedTiles.delete(old);}else old.replaceWith(node);});
     if(scenery&&!keepScenery)root.append(scenery);
     for(const node of [...root.children].slice(fresh.length))if(node!==scenery)node.remove();
   }
@@ -2096,6 +2099,8 @@ function map(){
     node.classList.toggle('chain-peer',!!(link&&i!==inspect&&t.owner>=0&&t.unit&&
       C.allied(s,selection.owner,t.owner)&&selection.area===t.area&&C.chainName(s,t)===C.chainName(s,selection)));
   });
+  // Live tile handlers share the draw scope. Don't retain earlier boards through its scratch lists.
+  present.length=0;fresh.length=0;
   tileWatch.takeRecords();
   focusMapTile(inspect>=0?inspect:s.towerAt??s.players[s.turn].pos);
   const center=$('center');center.classList.toggle('market-center',s.mapId==='market'&&!s.battle);

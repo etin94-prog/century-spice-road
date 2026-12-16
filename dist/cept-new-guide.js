@@ -57,10 +57,10 @@ const NewGuide=(()=>{
   const tips=[
     ['goal',x=>x.total>=x.state.target,'목표 총마력에 닿았습니다. 성(1번 칸)으로 돌아가면 승리합니다.'],
     ['sell',x=>x.phase==='sell','마력이 모자랍니다. 영지를 팔아 갚으면 계속할 수 있습니다.'],
-    ['attack',x=>x.phase==='attack','침략입니다. 아이템 한 장을 쓰면 공격이 강해집니다. 예상 결과를 보고 고르세요.'],
-    ['defend',x=>x.phase==='defend','내 영지가 공격받았습니다. 아이템으로 막을 수 있습니다.'],
+    ['attack',x=>x.phase==='attack','무기는 공격력, 방어구는 생존에 유리합니다. 장비 전후의 예상 HP를 비교하세요.'],
+    ['defend',x=>x.phase==='defend','수비할 때는 장비 효과와 전투 후 남을 HP를 확인하세요.'],
     ['discard',x=>x.phase==='discard','손패는 여섯 장까지입니다. 버릴 카드를 한 장 누르세요.'],
-    ['fork',x=>['fork','direction'].includes(x.phase),'갈림길입니다. 화살표나 아래 목록에서 갈 쪽을 고르세요.'],
+    ['fork',x=>['fork','direction'].includes(x.phase),'갈림길입니다. 도착 칸과 통행료를 비교한 뒤 화살표로 방향을 고르세요.'],
     ['toll',x=>x.has('pay'),'상대 영지입니다. 통행료를 내거나, 크리처로 침략해 빼앗을 수 있습니다.'],
     ['summon',x=>x.has('summon'),'빈 영지입니다. 크리처를 소환하면 내 땅이 되어 통행료를 받습니다.'],
     ['level',x=>x.has('level'),'영지 레벨을 올리면 통행료와 총마력이 함께 커집니다.'],
