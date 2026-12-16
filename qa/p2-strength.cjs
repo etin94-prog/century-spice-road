@@ -3,7 +3,7 @@
 'use strict';
 const os=require('os'),fs=require('fs'),assert=require('assert/strict');
 os.setPriority(0,os.constants.priority.PRIORITY_BELOW_NORMAL);
-const ref='1a4bd29e',cache=new Map(),rng=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
+const ref=process.env.P2_REF||'1a4bd29e',cache=new Map(),rng=s=>()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296);
 const [games,N='10',seed0='9393',seats='2,3,4']=process.argv.slice(2);
 assert(Number.isSafeInteger(+N)&&+N>1&&Number.isSafeInteger(+seed0));
 assert(seats.split(',').every(n=>['2','3','4'].includes(n)));
@@ -20,6 +20,16 @@ function load(game,old){
  }
  const file=({nl:'poker',blackjack:'blackjack-engine',catan:'catan-engine',gostop:'gostop-engine.mjs'})[game]||game;
  let src=read(file,old);
+ // Optional acceleration for long runs. Share only the seven-card score
+ // function after checking it against the reference showdown evaluator.
+ if(old&&process.env.P2_FAST==='1'&&file==='poker'){
+   const now=read('poker',false);
+   const fast=now.slice(now.indexOf('  function runHigh('),now.indexOf('  const streets='));
+   assert(fast.includes('function trialScore'));
+   src=src.replace('  const streets=',fast+'  const streets=')
+     .replace('const own=evaluate([...p.cards,...board]).score','const own=trialScore(p.cards[0],p.cards[1],board)')
+     .replace('const score=evaluate([take(),take(),...board]).score','const score=trialScore(take(),take(),board)');
+ }
  // Route all four exchanges through the correct team's policy.
  if(game==='tichu'&&!old){
    const hook='return giftsFor(p,typeof level';
@@ -64,8 +74,13 @@ function hula(seed,h,n){
  }
  return g.winners.includes(h)?1/g.winners.length:0;
 }
+const full=process.env.P2_FULL==='1';
 function tichu(seed,h){
- Math.random=rng(seed);const g=A.start();const strength=hand=>hand.reduce((s,c)=>s+(c===A.DR?3:c===A.PH?2:A.rank(c)>=13?1:0),0);
+ let g;
+ for(let round=0;round<200;round++){
+ Math.random=rng(seed+Math.imul(round,0x9e3779b9));
+ if(!round)g=A.start();else A.deal(g);
+ const strength=hand=>hand.reduce((s,c)=>s+(c===A.DR?3:c===A.PH?2:A.rank(c)>=13?1:0),0);
  A.grand(g,strength(g.p[0].hand)>=6);
  if(strength(g.p[0].hand)>=8)A.small(g,0);
  match.team=h;match.oldGift=B.giftsFor;
@@ -81,14 +96,27 @@ function tichu(seed,h){
  }
  const m=(i%2===h?A:B).ai(g,i,'Hell');assert(m?A.play(g,i,m,m.cards.includes(A.M)?14:0):A.pass(g,i));
  }
- return (1+Math.sign(g.delta[h]-g.delta[1-h]))/2;
+ if(!full)return (1+Math.sign(g.delta[h]-g.delta[1-h]))/2;
+ if(Math.max(...g.totals)>=1000&&g.totals[0]!==g.totals[1])return Number(g.totals[h]>g.totals[1-h]);
+ }
+ throw Error('match timeout '+seed);
 }
 
 function poker(seed,h,n){
- Math.random=rng(seed);const g=A.start(n);g.noLimit=game.startsWith('nl');
+ Math.random=rng(seed);const g=A.start(n,200,full?0:5);g.noLimit=game.startsWith('nl');
  if(g.noLimit)g.lastRaise=10;
- for(let k=0;g.phase==='bet';k++){assert(k<100);Math.random=rng(seed+1234567+k*463);assert(A.play(g,(g.turn===h?A:B).ai(g,'Hell')))}
- const w=g.players.map(p=>p.chips);chips+=w[h]-200;return share(w,h)
+ for(let round=0;round<(full?25:1);round++){
+  const order=seed+Math.imul(round,0x9e3779b9);
+  if(round){
+   Math.random=rng(order);
+   if(!g.players[0].chips){g.players[0].chips=200;g.players[0].buyin+=200;}
+   A.deal(g);
+  }
+  for(let k=0;g.phase==='bet';k++){assert(k<100);Math.random=rng(order+1234567+k*463);assert(A.play(g,(g.turn===h?A:B).ai(g,'Hell')))}
+  assert.equal(g.phase,'result');
+ }
+ const w=g.players.map(p=>p.chips-p.buyin);assert.equal(w.reduce((x,y)=>x+y),0);
+ chips+=w[h]/g.round;return share(w,h)
 }
 function share(w,h){const best=Math.max(...w);return w[h]===best?1/w.filter(x=>x===best).length:0}
 function gostop(seed,h,n){
@@ -98,29 +126,42 @@ function gostop(seed,h,n){
 }
 function bj(seed,n,B){
  Math.random=rng(seed);
- const g=B.table(n,500,20);for(let round=0;round<20;round++){g.phase='bet';assert(B.deal(g,g.cut,'Hell'));
+ const g=B.table(n,500,full?0:20),funds=g.bots.map(()=>500);
+ for(let round=0;round<(full?1000:20);round++){
+ if(full){
+  if(g.chips<10)g.chips=500;
+  g.bots.forEach((bot,i)=>{if(bot.chips<2)funds[i]+=500-bot.chips});
+ }
+ g.phase='bet';assert(B.deal(g,g.cut,'Hell'));
  for(let k=0;g.phase!=='result';k++){
   assert(k<80,g.phase);
   if(g.phase==='insurance')assert(B.play(g,'decline'));
   else if(g.phase==='play')assert(B.play(g,B.score(g.hands[g.index].cards).total<17?'hit':'stand'));
   else B.dealerStep(g,'Hell');
  }
- } const gain=g.bots.reduce((s,b)=>s+b.chips-500,0)/(n-1);
+ } if(full){
+   assert.equal(g.round,1000);assert(g.shuffleCount>1);
+   g.bots.forEach((b,i)=>{b.chips-=funds[i]-500});
+ }
+ const gain=g.bots.reduce((s,b)=>s+b.chips-500,0)/(n-1);
  if(B===A)chips+=gain;else oldChips+=gain;
  return g.bots.reduce((s,b)=>s+(b.chips>500?1:b.chips===500?.5:0),0)/(n-1);
 }
 
+if(process.env.P2_FAST==='1')console.log('Using equivalent seven-card evaluator in both bots');
+if(full)console.log('1000-point Tichu / 25-hand poker / 1000-hand blackjack');
 for(game of games.split(',')){
  if(process.env.P2_HARD){assert(+game);console.log('vs Hard')}
  A=load(game,false);B=process.env.P2_HARD?A:load(game,true);
+ const pooled=Array(+N).fill(0);let groups=0;
  const test={hula,tichu,gostop,poker,nl:poker}[game]||board;
  for(const n of (game==='tichu'?[2]:seats.split(',').map(Number))){
   if(game==='gostop'&&n===4||game==='catan'&&n===2)continue;
-  let sum=0,sq=0;
+  groups++;let sum=0,sq=0,cs=0,css=0;
   chips=oldChips=sessionA=sessionB=0;times=[];
   for(let j=0;j<+N;j++){
    const seed=+seed0+j;
-   let x=0;
+   let x=0;const before=chips-oldChips;
    if(game==='blackjack'){
     const a=bj(seed,n,A),b=bj(seed,n,B);
     sessionA+=a;sessionB+=b;x=a-b;
@@ -129,11 +170,22 @@ for(game of games.split(',')){
     for(let h=0;h<n;h++)x+=test(seed,h,n);
     x=(x-1)/(n-1);
    }
-   sum+=x;sq+=x*x;
+   pooled[j]+=x;sum+=x;sq+=x*x;const profit=(chips-oldChips-before)/(game==='blackjack'?1:n);cs+=profit;css+=profit*profit;
   }
   // Rotation cancels seat advantage. Use the seed, not each seat, as the sampling unit.
   const d=sum/N,ci=1.96*Math.sqrt(Math.max(0,sq-N*d*d)/N/(N-1)),old=(1-d)/n;
+  if(['poker','nl','blackjack'].includes(game)){
+    const avg=cs/N,err=1.96*Math.sqrt(Math.max(0,css-N*avg*avg)/N/(N-1));
+    console.log('chip mean and 95% CI',...[avg,avg-err,avg+err].map(x=>x.toFixed(3)));
+  }
   times.sort((a,b)=>a-b);
   console.log(game,game==='tichu'?'2v2':n,N,seed0,game==='blackjack'?[sessionA,sessionB].map(v=>(v*100/N).toFixed(2)).join('/'): [(old+d)*100,old*100].map(x=>x.toFixed(1)).join('/'),'pp',...[d,d-ci,d+ci].map(x=>(x*100).toFixed(2)),times.length?'p95='+times[Math.floor(times.length*.95)].toFixed(2):game==='blackjack'?'chipDiff='+((chips-oldChips)/N).toFixed(3):['poker','nl'].includes(game)?'chips='+(chips/n/N).toFixed(3):'');
+ }
+
+ if(groups>1){
+  // Give the requested table sizes equal weight and cluster by deal seed.
+  const avg=pooled.reduce((s,v)=>s+v,0)/N/groups;
+  const spread=1.96*Math.sqrt(pooled.reduce((s,v)=>s+(v/groups-avg)**2,0)/N/(N-1));
+  console.log(game,'equal table weights pp',...[avg,avg-spread,avg+spread].map(x=>(x*100).toFixed(2)));
  }
 }

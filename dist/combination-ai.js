@@ -101,7 +101,8 @@ function mixAI(g,level='Medium',considerRefresh=true){
         // Keep useful resources for the next delivery when two orders score alike.
         score+=total(earned.bag)*.7+value(earned.bag)*.26;
         if(orders.some(o=>o.i!==i&&fits(earned.bag,o.cost)&&earned.ready>=workerCost(earned,g.tiles[o.i])))score+=4;
-        if(t.order[2]===1)score+=Math.min(4,goal-p.won.length);
+        if(t.order[2]===1)score+=Math.min(6,goal-p.won.length)*2;
+        if(c.explore>=0&&/^\d+$/.test(g.tiles[c.explore].cover))score+=5;
       }
       if(trial.players[actor].won.length>=(g.combo===12?4:8)&&expRanks(trial)[0].i===actor)score+=200;
     }
@@ -118,6 +119,20 @@ function mixAI(g,level='Medium',considerRefresh=true){
       if(advanced&&p.route.length<2&&!pressure)score+=Math.min(4,merchantValue(g.market[t.slot]));
     }
     if(c.reward>=0||c.kind==='bonus')score+=2;
+    if(expert&&g.combo===13){
+      // Favour conversions that leave a full second shipment. Workers
+      // spent bumping a rival also return workers to that rival.
+      score+=total(bag)*1.2+value(bag)*.6;
+      if(t.occupant)score-=Math.min(3,t.occupant.n);
+      if(c.kind==='extend')score-=6;
+    }
+    if(expert&&g.combo===123){
+      // A combined sail/build/trade keeps pace with deliveries and
+      // scores permanent points. A fourth merchant opens a bonus.
+      if(c.build&&c.n)score+=9;
+      if(c.kind==='useMerchant')score+=p.discards.length%4===3?6:3;
+      if(c.reward>=0)score+=4;
+    }
     if(expert&&g.combo===123&&c.build){
       // Use the marginal score of the actual outpost, not a flat premium.
       const tracks=p.tracks.slice();tracks[g.islands[c.dest].suit]++;
@@ -164,7 +179,8 @@ function mixAI(g,level='Medium',considerRefresh=true){
       if(expert&&!sea&&c.kind==='order'){
         const card=t.order;
         reward+=Math.min(goal-p.won.length,4)*(card[2]===1?1.8:card[2]===2?.7:0);
-        reward+=value(c.bag)*(g.combo===13?.7:.4)+total(c.bag)*(g.combo===13?.9:.6);
+        reward+=value(c.bag)*(g.combo===13?1.35:.4)+total(c.bag)*(g.combo===13?1.85:.6);
+        if(g.combo===13&&card[2]===1)reward+=Math.min(6,goal-p.won.length)*1.5;
         const earned={...next.players[actor],won:next.players[actor].won.concat([card])};
         reward+=3*(mixScore(next,earned)-mixScore(next,next.players[actor])-card[1]);
         if(c.stack>=0){
@@ -174,7 +190,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
       }
       const bag=trimBag(c.bag,capacity(p));
       const potential=evaluate(bag,sea&&!t.special?i:next.players[actor].boat);
-      const extra=advanced?value(bag)*.45+total(bag)*.5+(c.build?3:0)+(c.reward>=0?4:0):0;
+      const extra=advanced?value(bag)*(expert&&g.combo===13?.95:.45)+total(bag)*(expert&&g.combo===13?1.25:.5)+(c.build?3:0)+(c.reward>=0?4:0):0;
       future=Math.max(future,c.kind==='order'?reward:potential+extra);
     }
     const score=item.score+(expert?.86:advanced?.65:.52)*future;if(score>max){max=score;best=item.a;}

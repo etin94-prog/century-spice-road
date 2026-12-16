@@ -93,6 +93,16 @@ function expert(g,hell){
   const remember=(value,first)=>{if(value>bestValue){bestValue=value;best=first;}};
   // Extend the horizon only for endgame races where no one can cash in now.
   const chase=hell&&!last&&remaining===1&&rivals.some(r=>score(r)>score(p));
+  // Cache per decision only. Branches often reach identical bags and
+  // hands in a different play order, especially after upgrades.
+  const keys=new Map([...p.hand,...p.used,...g.market].map(c=>[c,c.cost.join('')+c.gain.join('')+c.up]));
+  const overflow=new Map();
+  function fit(raw){
+    if(sum(raw)<=10)return {bag:raw,drop:zeros()};
+    const key=raw.join();
+    if(!overflow.has(key))overflow.set(key,fitBag(raw,g));
+    return overflow.get(key);
+  }
   const horizon=last?1:hell?(chase?8:7):5;
   for(let depth=0;depth<horizon;depth++){
     const next=new Map();
@@ -112,7 +122,7 @@ function expert(g,hell){
           const readyPower=q.hand.reduce((v,c)=>v+(!sum(c.cost)?worth(c.gain):c.up||Math.min(4,worth(c.gain)-worth(c.cost))),0);
           value+=Math.min(12,readyPower)*.27;
           // A nearby delivery frees the caravan and starts the next scoring cycle sooner.
-          value+=net/(depth+1)*.45+worth(after)*.48;
+          value+=net/(depth+1)*.35+worth(after)*.64;
         }
         if(hell&&!terminal){
           // Keep surplus aimed at a second distinct contract. Never assume a refill.
@@ -152,7 +162,7 @@ function expert(g,hell){
       const moves=playOptions(q);
       if(!depth&&(last||q.hand.length+q.used.length<9))moves.push(...buyOptions(q,g,hell));
       for(const a of moves){
-        const {bag,drop}=fitBag(effect(q,a,g),g);
+        const {bag,drop}=fit(effect(q,a,g));
         const first=node.first||{...a,drop};
         if(last){remember(sum(bag.slice(1)),first);continue;}
         const hand=q.hand.slice(),used=q.used.slice();
@@ -168,7 +178,11 @@ function expert(g,hell){
             const lift=worth(card.gain)-worth(card.cost);
             const batches=sum(card.cost)?Math.min(...card.cost.map((n,t)=>n?Math.floor(bag[t]/n):Infinity)):0;
             const repeatable=!sum(card.cost)?worth(card.gain):Math.min(6,lift*batches);
-            investment=Math.min(7,investment*.6)+Math.min(4,repeatable)*Math.min(1,remaining/3)-Math.max(0,owned-4);
+            // Prioritize reusable engines before the first two deliveries.
+            // Free production and high-yield repeatable conversions compound.
+            const early=p.won.length<2&&remaining>=3;
+            investment=Math.min(early?12:6,investment*(early?1:.5))+Math.min(4,repeatable)*Math.min(1,remaining/3)-Math.max(0,owned-4);
+            if(early&&owned<5&&sum(card.cost)&&lift>=3)investment+=4;
             if(sum(card.cost)&&covers(bag,card.cost))investment+=Math.min(2,remaining);
             // A second dependable producer accelerates every subsequent
             // cycle. In a five-order sprint there is less time to recoup it.
@@ -194,7 +208,7 @@ function expert(g,hell){
         const position=pursuit+worth(bag)*(hell?.53:.21)+investment+hand.length*.20;
         const value=position-depth*1.65;
         remember(value,first);
-        const key=bag.join()+'/'+hand.map(c=>c.cost.join('')+c.gain.join('')+c.up).sort().join('.');
+        const key=bag.join()+'/'+hand.map(c=>keys.get(c)).sort().join('.');
         if(!next.has(key)||next.get(key).position<position)
           next.set(key,{p:{bag,hand,used},first,investment,position});
       }

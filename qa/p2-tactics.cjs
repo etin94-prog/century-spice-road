@@ -12,7 +12,30 @@ function compare(g,hide,policy){
  Math.random=seeded(73411);const b=policy(other);
  assert.deepEqual(a,b);
 }
+function checkFullWarehouse(){
+ const fs=require('node:fs'),path=require('node:path');
+ const src=['data','engine','ai'].map(f=>fs.readFileSync(path.join(__dirname,'../dist/expedition-'+f+'.js'),'utf8')).join('\n');
+ const {newExpedition,apply,chooseMove}=Function(src+';return {newExpedition,apply,chooseMove}')();
+ const g=newExpedition(3,['Hell','Hell'],seeded(118971));
+ // Recreate an overfull production action with one legal worker site.
+ const fixture=structuredClone(g);
+ fixture.players[0].bag=[0,0,9,1];
+ fixture.tiles.forEach((t,i)=>{if(i!==4)t.cover='closed'});
+ const a=chooseMove(fixture,'Hell');
+ assert.equal(a.discard.length,2);
+ assert(apply(fixture,a));
+ assert.equal(fixture.players[0].bag.reduce((x,y)=>x+y),10);
+ for(let j=0;j<700&&!g.over;j++){
+   const a=chooseMove(g,'Hell');
+
+   assert(apply(g,structuredClone(a)));
+   assert(g.players.every(p=>p.bag.every(n=>n>=0)&&p.bag.reduce((s,n)=>s+n)<=10));
+ }
+ assert(g.over,'full warehouse must not stall deliveries');
+
+}
 async function run(){
+ checkFullWarehouse();
  const G=await import('../dist/gostop-engine.mjs');
  Math.random=seeded(38);
  for(let k=0;k<12;k++){

@@ -86,7 +86,23 @@ function colonyPlan(g){
   }
   function rate(board,x,future){
     const {a,c}=x,t=board.tiles[a.i],q=board.players[seat];
-    const bag=trimBag(c.bag,capacity(q));
+    // Keep the ingredients of a reachable contract when over capacity.
+    // Discarding the cheapest cubes blindly can loop forever at ten cubes.
+    const limit=capacity(q);
+    let bag=trimBag(c.bag,limit);
+    if(total(c.bag)>limit&&a.kind!=='order'){
+      let best=-Infinity;
+      for(const fort of board.tiles.slice(0,4)){
+        if(!fort.order)continue;
+        const cost=unitBag(fort.order[0]),discard=[];
+        for(let i=0;i<4;i++)for(let n=cost[i];n<c.bag[i]&&discard.length<total(c.bag)-limit;n++)discard.push(i);
+        const kept=trimBag(c.bag,limit,discard);
+        if(!kept)continue;
+        const lack=cost.reduce((s,n,i)=>s+Math.max(0,n-kept[i])*(1+i*.45),0);
+        const v=fort.order[1]-lack*4+value(kept)*.25;
+        if(v>best){best=v;bag=kept;a.discard=discard;}
+      }
+    }
     const workers=a.kind==='rest'?q.crew:q.ready-workerCost(q,t);
     const ready=Math.min(workers,4)*.55;
     const repeat=recent.filter(r=>r.site===a.i&&r.kind===a.kind).length;
@@ -105,9 +121,12 @@ function colonyPlan(g){
           fits(earned.bag,unitBag(f.order[0]))&&earned.ready>=workerCost(earned,f));
         const returns=t.occupant?.n||0;
         const sustain=total(bag)+value(bag)*.25;
-        return 24+gain*2.1+ready+growth*Math.min(3,remaining*.6)+(chain?4:0)
+        // Include resources consumed by a delivery in its opportunity cost.
+        // Reward an early explorer who can replenish the next shipment.
+        const refill=c.explore>=0&&/^\d+$/.test(board.tiles[c.explore].cover)?4:0;
+        return 22+refill+gain*3.3+ready+growth*Math.min(3,remaining*.6)+(chain?4:0)
           +sustain*.65+Number(t.order[2]===1)*Math.min(5,remaining)*.8
-          +(risk?(future?-17-2*pressure:5+pressure):0)+(finish?-25:0)-returns*.45;
+          +(risk?(future?-17-2*pressure:5+pressure):0)+(finish&&board.round<60?-25:0)-returns*.45;
       }
       return gain*1.5+ready;
     }
@@ -118,9 +137,9 @@ function colonyPlan(g){
       const lack=cost.reduce((v,n,i)=>v+Math.max(0,n-bag[i])*(1+i*.45),0);
       const short=Math.max(0,workerCost(q,fort)-workers);
       const contested=rivals.some(r=>r.ready>=workerCost(r,fort)&&fits(r.bag,cost));
-      best=Math.max(best,fort.order[1]*.56-lack*2.1-Math.min(3,short)*.8-(contested?2:0));
+      best=Math.max(best,fort.order[1]*1.1-lack*2.1-Math.min(3,short)*.8-(contested?2:0));
     }
-    return best+ready+value(bag)*(seat%3===1?.57:.52)+total(bag)*(seat%3===2?.58:.52)-repeat*.65;
+    return best+ready+value(bag)*.72+total(bag)*.94-repeat*.65;
   }
   const ranked=candidates(g).map(x=>({x,v:rate(g,x,false)})).sort((a,b)=>b.v-a.v);
   if(last||threat||ranked[0].x.a.kind==='order')return ranked[0].x.a;
@@ -250,23 +269,33 @@ function voyagePlan(g,depthLimit=3,width=8){
           const short=mixed?Math.max(0,d-range):Math.max(0,d-1-extra);
           plan=Math.max(plan,o.vp*.28-lack*1.6-short*1.7-d*.48+(lack+short===0?5:0)-(o.contested?2+pressure:0));
         }
-        let rank=earned*1.55+plan+value(bag)*.53+count*.5+assets*early*(mixed?1.16:1)+
-          (mixed?Math.min(4,range)*.71+hand*.22:0)-repeat*1.3;
+        let rank=earned*1.55+plan+value(bag)*.53+count*.5+(mixed?Math.min(18,assets)*1.16:assets)*early+
+          (mixed?Math.min(4,range)*.71+Math.min(18,hand)*.22:0)-repeat*1.3;
         // Keep moves that build a flexible cargo and avoid stranding a full boat
         // with no way to pay the next port.
-        if(!mixed&&!delivered)rank+=count*.27;
+        if(!mixed&&!delivered){
+          // The first matching set unlocks a permanent conversion.
+          // Before then value the missing suit more than duplicate posts.
+          rank+=count*.27;
+          if(c.build&&p.tracks[t.suit]===0)rank+=early*4;
+          if(c.prize==='upgrade')rank+=early*6;
+        }
+        if(mixed&&!delivered&&c.build&&p.tracks[t.suit]===0)rank+=early*3;
         if(delivered){
           const order=orders.find(o=>o.i===i);
           const net=initial+earned+order.vp+count-bag[0];
-          rank=18+earned*1.5+order.vp*1.8+value(bag)*.45+count*.35+assets*early*.5;
+          rank=18+earned*1.5+order.vp*1.8+value(bag)*.45+count*.35+(mixed?Math.min(18,assets):assets)*early*.5;
           if(!mixed)rank+=count*.5+value(bag)*.2;
-          if(mixed)rank+=order.vp*.45;
+          if(mixed)rank+=order.vp*.45+count*.55+Math.min(range,4)*.5;
           if(order.contested)rank+=depth===0?6+pressure:-20;
           if(me.won.length===3){
             const wins=rivals.every(q=>net>expScore(g,q)||net===expScore(g,q)&&g.players.indexOf(q)<seat);
             rank+=wins?85:Math.min(-30,net-maxRival-25);
           }
         }
+        // A large fleet of merchants is never worth more than repeated
+        // deliveries. If both players hoard cards, cash in a reachable order.
+        if(mixed&&g.round>=35&&delivered)rank+=100;
         moves.push({a,first,rank,end:delivered,position:[boat,...bag,c.build?t.suit:'',c.prize||'',range,c.kind,c.kind==='buyCard'||c.kind==='playCard'?i:''].join('/')});
       }
     }

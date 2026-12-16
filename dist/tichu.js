@@ -157,8 +157,8 @@ const Tichu=(()=>{
         const turns=leads(left),single=m.type==='one';
         if(m.type==='dog'&&partner.hand.length&&(partner.call||partner.hand.length<=3))return -100;
         // Prefer unloading isolated low singles before leading long runs.
-        const lead=!g.top&&!danger&&turns>1&&single&&m.high<10?-7:0;
-        return lead+turns*18+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
+        const lead=!g.top&&!danger&&turns>1&&single&&m.high<12?-12:0;
+        return lead+turns*22+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
           +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.35:m.high)
           +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:.6*m.cards.length);
       };
@@ -167,7 +167,9 @@ const Tichu=(()=>{
       // Keep a control card or an intact run when a low-value trick can safely pass.
       if(g.top&&!obey&&best.cards.length<hand.length&&!danger&&g.p[g.leader].hand.length>3){
         const all=(1<<hand.length)-1;
-        if(leads(all^mask(best))>leads(all)&&points(g.pile)<15)return null;
+        // Protect runs only if the trick is cheap and the rival has
+        // enough cards left to surrender the lead safely.
+        if(leads(all^mask(best))>leads(all)&&points(g.pile)<5&&g.p[g.leader].hand.length>6)return null;
         if(best.type==='bomb'&&leads(all^mask(best))>1&&points(g.pile)<20)return null;
       }
       return best;

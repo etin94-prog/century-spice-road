@@ -22,6 +22,50 @@ const Poker=(()=>{
     while(value.length<6)value.push(0);
     return {category:names[value[0]],score:value.reduce((s,v)=>s*15+v,0)};
   }
+  // Seven-card simulations need only a sortable score. Rank masks avoid
+  // allocating and sorting groups for every opponent in every trial.
+  function runHigh(mask){
+    if(mask&(1<<14))mask|=2;
+    const end=mask&(mask<<1)&(mask<<2)&(mask<<3)&(mask<<4);
+    return end?31-Math.clz32(end):0;
+  }
+  function topRanks(mask,n){
+    let score=0;
+    for(let i=0;i<n;i++){
+      const hi=31-Math.clz32(mask);
+      score=15*score+hi;mask^=1<<hi;
+    }
+    return score;
+  }
+  function trialScore(a,b,board){
+    let ranks=0,pairs=0,trips=0,quads=0;
+    const suits=[0,0,0,0],counts=[0,0,0,0];
+    for(let j=0;j<7;j++){
+      const id=j<5?board[j]:j===5?a:b,r=rank(id),bit=1<<(r===1?14:r),s=suit(id);
+      quads|=trips&bit;trips|=pairs&bit;pairs|=ranks&bit;ranks|=bit;
+      suits[s]|=bit;counts[s]++;
+    }
+    const unit=15**5,trip=trips?31-Math.clz32(trips):0;
+    for(let s=0;s<4;s++)if(counts[s]>=5){
+      // At most two off-suit cards remain, excluding a full house or quads.
+      const hi=runHigh(suits[s]);
+      return hi?8*unit+hi*15**4:5*unit+topRanks(suits[s],5);
+    }
+    if(quads)return 7*unit+topRanks(quads,1)*15**4+topRanks(ranks^quads,1)*15**3;
+    if(trip&&(pairs^(1<<trip)))return 6*unit+trip*15**4+topRanks(pairs^(1<<trip),1)*15**3;
+    const high=runHigh(ranks);
+    if(high)return 4*unit+high*15**4;
+    if(trip)return 3*unit+trip*15**4+topRanks(ranks^trips,2)*15**2;
+    if(pairs){
+      const first=31-Math.clz32(pairs),rest=pairs^(1<<first);
+      if(rest){
+        const second=31-Math.clz32(rest);
+        return 2*unit+first*15**4+second*15**3+topRanks(ranks^(1<<first)^(1<<second),1)*15**2;
+      }
+      return unit+first*15**4+topRanks(ranks^pairs,3)*15;
+    }
+    return topRanks(ranks,5);
+  }
   const streets=['프리플롭','플롭','턴','리버'];
   // buyin is what a seat has put on the table; chips-buyin is its result. On an
   // open-ended table (limit 0) a broke AI seat buys in again instead of sitting out.
@@ -111,8 +155,8 @@ const Poker=(()=>{
       for(let t=0;t<trials;t++){
         const sample=pool.slice(),take=()=>{const i=Math.floor(Math.random()*sample.length),c=sample[i];sample[i]=sample.at(-1);sample.pop();return c};
         const board=[...g.board];while(board.length<5)board.push(take());
-        const own=evaluate([...p.cards,...board]).score;let best=-1,ties=0;
-        for(let r=0;r<rivals;r++){const score=evaluate([take(),take(),...board]).score;best=Math.max(best,score);if(score===own)ties++}
+        const own=trialScore(p.cards[0],p.cards[1],board);let best=-1,ties=0;
+        for(let r=0;r<rivals;r++){const score=trialScore(take(),take(),board);best=Math.max(best,score);if(score===own)ties++}
         wins+=own<best?0:1/(ties+1);
       }
       // The seat's style moves the equity thresholds: how far above a fair share it raises,
@@ -131,6 +175,18 @@ const Poker=(()=>{
         // their entire stack cannot be driven out of the pot by a bluff.
         const closing=position<=1&&rivals===1;
         const live=g.players.every(q=>q===p||q.fold||q.chips>0);
+        // On four-seat tables an uncontested pot and a late re-raise
+        // imply very different ranges. Keep inexpensive steals, but avoid
+        // committing a stack to marginal equity against a second bet.
+        if(g.players.length===4){
+          if(cost&&pressure){
+            const premium=g.street<2?0:.045;
+            if(adjusted<odds*(g.noLimit?.95:.80)+premium)return 'fold';
+          }
+          if(!pressure&&legal.includes('raise')&&live&&eq>fair+(position<=1?-.05:.025)){
+            return g.noLimit?sized(g,p,eq>.82):'raise';
+          }
+        }
         if(g.noLimit){
           const late=g.street>=2&&!pressure;
           const value=adjusted>fair+t.raise-(late?.11:.06)+(pressure?.12:0);
