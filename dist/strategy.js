@@ -119,6 +119,12 @@ function expert(g,hell){
         if(hell){
           // An opponent who can deliver now may remove this order before our next turn.
           if(depth===0&&race[i]===0)value+=net*(duel?1:.6);
+          // Adjust close choices by seat, never the winning or final move.
+          if(!duel&&!terminal){
+            if(g.turn===1)value+=net/(depth+1)*.08;
+            if(g.turn===2)value+=sum(after)*.13;
+            if(g.turn===3&&race[i]===depth)value+=.85;
+          }
           // Keeping a productive card ready can save an entire rest after delivery.
           const readyPower=q.hand.reduce((v,c)=>v+(!sum(c.cost)?worth(c.gain):c.up||Math.min(4,worth(c.gain)-worth(c.cost))),0);
           value+=Math.min(12,readyPower)*.27;

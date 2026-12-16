@@ -133,14 +133,14 @@ const Poker=(()=>{
       // acted may only call or fold until someone makes a full raise.
       const full=to-g.price>=Math.max(10,g.lastRaise||0);
       if(full)g.lastRaise=to-g.price;
-      p.pending=false;g.price=to;pay(p,to-p.bet);g.raises++;
+      p.aggression=(p.aggression||0)+1;p.pending=false;g.price=to;pay(p,to-p.bet);g.raises++;
       for(const other of g.players)if(other!==p&&!other.fold&&other.chips){if(full)other.capped=false;else if(!other.pending)other.capped=true;other.pending=true;}
       p.last=p.chips?'레이즈':'올인';
       advance(g,g.turn);return true;
     }
     p.pending=false;
     if(a==='fold'){p.fold=true;p.last='폴드';}
-    else if(a==='raise'){g.price+=unit(g);pay(p,g.price-p.bet);g.raises++;for(const other of g.players)if(other!==p&&!other.fold&&other.chips)other.pending=true;p.last=p.chips?'레이즈':'올인';}
+    else if(a==='raise'){p.aggression=(p.aggression||0)+1;g.price+=unit(g);pay(p,g.price-p.bet);g.raises++;for(const other of g.players)if(other!==p&&!other.fold&&other.chips)other.pending=true;p.last=p.chips?'레이즈':'올인';}
     else{pay(p,g.price-p.bet);p.last=p.chips?(a==='check'?'체크':'콜'):'올인';}
     advance(g,g.turn);return true;
   }
@@ -169,7 +169,9 @@ const Poker=(()=>{
         const eligible=g.players.reduce((s,q)=>s+Math.min(q.paid,p.paid+cost),0);
         const odds=cost/Math.max(1,eligible+cost);
         const pressure=Math.max(0,g.raises-(g.street===0?1:0));
-        const adjusted=eq/(1+(1-eq)*pressure*(g.street===3?1.35:.8));
+        // Only use public raises from completed decisions in this session.
+        const frequent=g.round>=5&&g.players.some(q=>q!==p&&!q.fold&&q.bet===g.price&&(q.aggression||0)>g.round*1.4);
+        const adjusted=eq/(1+(1-eq)*pressure*(g.street===3?1.35:.8)*(frequent?.88:1));
         const position=g.players.filter(q=>q!==p&&q.pending&&!q.fold).length;
         // Live opponents can still fold. A player who already committed
         // their entire stack cannot be driven out of the pot by a bluff.
@@ -214,8 +216,8 @@ const Poker=(()=>{
         if(cost&&adjusted<price*(draw?.89:1))return 'fold';
         return legal[0];
       }
-      if(legal.includes("raise")&&(eq>fair+t.raise||eq<fair&&eq>fair/2&&cost<=10&&Math.random()<t.bluff))return g.noLimit?sized(g,p,eq>fair+t.raise+.15):"raise";
-      if(cost&&eq<t.call*cost/Math.max(1,pot+cost))return "fold";
+      if(legal.includes("raise")&&(eq>fair+t.raise-(g.raises===0?.13:.05)||eq<fair&&eq>fair/2&&cost<=10&&Math.random()<t.bluff))return g.noLimit?sized(g,p,eq>fair+t.raise+.15):"raise";
+      if(cost&&eq<t.call*cost/Math.max(1,pot+cost)*(g.noLimit?1:.63))return "fold";
       return legal[0];
     }
     if(g.styles||g.noLimit)return styled(g);

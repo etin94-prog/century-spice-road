@@ -201,6 +201,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Check AI decisions and poker equivalence
+        if: steps.scope.outputs.century == 'true' || steps.scope.outputs.splendor == 'true' || steps.scope.outputs.cards == 'true' || steps.scope.outputs.catan == 'true'
+        run: |
+          node qa/friends-engine.cjs
+          node qa/p2-tactics.cjs
+          node qa/p2-poker-eval.cjs
       - name: Install mobile browser and Firebase emulator tools
         if: steps.scope.outputs.browser == 'true'
         run: |
@@ -288,7 +294,7 @@ jobs:
           if [ "$CEPT" = true ]; then checks+=("node qa/cept-cloud-room.cjs"); fi
           if [ "$ACCOUNT" = true ]; then checks+=("node qa/wallet.cjs"); fi
           if [ "$CEPT" = true ]; then checks+=("node qa/cept-ps2-account.cjs"); fi
-          if [ "$ACCOUNT" = true ]; then checks+=("node qa/account-sync.cjs"); fi
+          if [ "$ACCOUNT" = true ]; then checks+=("node qa/account-sync.cjs" "node qa/match-history.cjs" "FRIEND_TEST=blackjack,hula node qa/friends-browser.cjs"); fi
           if [ "$SALON" = true ]; then checks+=("node qa/salon-room.cjs" "node qa/salon-set-race.cjs"); fi
           joined=$(printf ' && %s' "${checks[@]}"); joined=${joined# && }
           echo "Emulator checks: $joined"

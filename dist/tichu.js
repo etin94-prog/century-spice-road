@@ -157,8 +157,10 @@ const Tichu=(()=>{
         const turns=leads(left),single=m.type==='one';
         if(m.type==='dog'&&partner.hand.length&&(partner.call||partner.hand.length<=3))return -100;
         // Prefer unloading isolated low singles before leading long runs.
+        // Do not open a low single for the player after us to finish on.
+        const block=!g.top&&single&&g.p[(i+1)%4].hand.length===1&&m.high<13?9:0;
         const lead=!g.top&&!danger&&turns>1&&single&&m.high<12?-12:0;
-        return lead+turns*22+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
+        return block+lead+turns*22+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
           +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.35:m.high)
           +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:.6*m.cards.length);
       };

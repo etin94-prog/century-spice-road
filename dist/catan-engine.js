@@ -354,7 +354,9 @@ const Catan = (() => {
             return v+node.level*(node.owner===i?-6:1+level[node.owner]*.28);
           },0);
         }
-        case 'steal':return level[x];
+        case 'steal':return level[x]+Math.min(4,partners[x].size)*.14;
+        case 'pirate':return s.edges.reduce((v,e)=>v+(e.ship&&e.owner>=0&&e.adjacent.includes(x)?
+          (e.owner===i?-5:1+level[e.owner]*.4):0),0);
         case 'bank':{
           const gain=delta(x,-z,y);
           if(needCity&&h[y]<costs.city[y]&&h[x]-z>=costs.city[x])return 60;
@@ -365,7 +367,7 @@ const Catan = (() => {
           if(madeOffer||!partner.size||level[z]>=target(s)-2||x>=5||y>=5||h[x]<2)return -5;
           const gain=delta(x,-1,y);
           if(gain<1||!partner.output[y]||s.bank[y]+h[y]>=19)return -5;
-          return 7+gain*4+Math.min(4,partner.output[y])+.25*partner.size-level[z];
+          return 7+gain*4+Math.min(4,partner.output[y])+.25*partner.size-level[z]-(level[z]>=level[i]+2?2:0);
         }
         case 'card':
           // Roll before spending one-shot production cards. Keep a knight

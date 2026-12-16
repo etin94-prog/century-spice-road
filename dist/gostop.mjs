@@ -8,7 +8,7 @@ import {
   kind,
   month,
   ai,
-} from './gostop-engine.mjs?v=p2-ai-1'
+} from './gostop-engine.mjs?v=eight-rooms-1'
 import {
   connect,
   roomId,
@@ -17,7 +17,7 @@ import {
   advance,
   required,
   automatic,
-} from './gostop-room.mjs?v=p2-ai-1'
+} from './gostop-room.mjs?v=eight-rooms-1'
 import { unlock, sound, throwSound } from './gostop-sound.mjs'
 // The site-wide game speed (game-speed.js) stretches every pause and flight on the table.
 const pace = (t) => (globalThis.GameSpeed ? GameSpeed.ms(t) : t)
@@ -648,7 +648,9 @@ async function submit(a) {
     show()
   }
 }
+let backupTimer
 function receive(data, uid, service) {
+  clearTimeout(backupTimer)
   queue = queue
     .then(async () => {
       api = service
@@ -709,12 +711,21 @@ function receive(data, uid, service) {
           (room.k % n === me
             ? btn('next', '참가 준비', 'gold')
             : '다른 참가자가 준비 중입니다.')
-      if ((room.k % n >= humans ? 0 : room.k % n) === me) {
-        const action = automatic(room)
-        if (action != null) {
-          if (action !== 'pass') await wait(480)
-          await api.send(room.k, action)
+      const i=room.k%n, presence=data.presence?.[i]
+      const backup=i<humans&&i!==me
+      if(backup){
+        if(!presence?.changed||presence.connections||required(room)==='ready')return
+        const delay=presence.changed+8250-api.now()
+        if(delay>0){
+          clearTimeout(backupTimer)
+          backupTimer=setTimeout(()=>receive(data,uid,service),delay)
+          return
         }
+      }
+      const action=automatic(backup?{...room,level:'Medium'}:room,backup)
+      if(action!=null){
+        if(action!=='pass')await wait(480)
+        try{await api.send(room.k,action,backup)}catch(e){if(!backup)throw e}
       }
     })
     .catch(fail)

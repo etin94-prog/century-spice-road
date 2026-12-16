@@ -177,6 +177,10 @@ function expertMove(g){
       if(contested(a.noble))value+=4;
     }
     value+=denied+(nextWins&&!g.last?5:0);
+    if(!late&&c&&buying){
+      const shared=g.nobles.filter(n=>contested(n)&&missing(n,next.bonus)<missing(n,p.bonus));
+      if(shared.length)value+=g.turn===2?1.5:.75;
+    }
     if(denied>=32&&!g.last)value+=10;
     if(points+gained>=15||g.last)value+=gained*100+(points+gained>=15?1000:0);
     if(value>high){high=value;best=a;}

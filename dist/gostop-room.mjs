@@ -1,4 +1,4 @@
-import { start, drawLead, play, ai } from './gostop-engine.mjs?v=p2-ai-1'
+import { start, drawLead, play, ai } from './gostop-engine.mjs?v=eight-rooms-1'
 const levels = ['Easy', 'Medium', 'Hard', 'Hell'],
   stakes = [1, 5, 10, 50]
 export function roomId(n, stake, level) {
@@ -66,9 +66,9 @@ export function advance(s, a) {
   }
   s.k++
 }
-export function automatic(s) {
+export function automatic(s, backup=false) {
   if (required(s) === 'pass') return 'pass'
-  if (s.k % s.n < s.humans) return null
+  if (s.k % s.n < s.humans && (!backup || required(s)==='ready')) return null
   return required(s) === 'ready' ? '1000000000' : ai(s.game, s.level)
 }
 export async function connect(id, create, onRoom, onError) {
@@ -123,6 +123,19 @@ export async function connect(id, create, onRoom, onError) {
       } catch {}
     }
   if (!joined) throw Error('빈자리가 없거나 종료된 초대입니다.')
+  const roster=(await db.get(root)).val()
+  const mine=[roster.host,roster.seats?.[1],roster.seats?.[2]].indexOf(uid)
+  const seat=db.child(root,'presence/'+mine),path='connections/'+crypto.randomUUID()
+  let offset=0,version=0
+  const offTime=db.onValue(db.ref(database,'.info/serverTimeOffset'),v=>offset=v.val()||0)
+  const offConnect=db.onValue(db.ref(database,'.info/connected'),async snap=>{
+    const rev=++version
+    if(!snap.val())return
+    try{
+      await db.onDisconnect(seat).update({[path]:null,changed:db.serverTimestamp()})
+      if(rev===version)await db.update(seat,{[path]:true,changed:db.serverTimestamp()})
+    }catch(e){onError(e)}
+  })
   let pending = false,
     latest
   const api = {
@@ -134,18 +147,22 @@ export async function connect(id, create, onRoom, onError) {
         ...(humans < total ? { level2: level } : {}),
       })
     },
-    async send(n, action) {
+    now:()=>Date.now()+offset,
+    async send(n, action, backup=false) {
       if (pending) return
       pending = true
       try {
-        await put('moves/t' + n, { n, action })
+        const row={n,action}
+        if(backup)Object.assign(row,{substitute:true,subLevel:'Medium'})
+        const target=db.child(root,'moves/t'+n)
+        await db.runTransaction(target,old=>old===null?row:undefined,{applyLocally:false})
       } finally {
         pending = false
         if (latest) onRoom(latest, uid, api)
       }
     },
   }
-  return db.onValue(
+  const offRoom=db.onValue(
     root,
     (snap) => {
       latest = snap.val()
@@ -153,4 +170,5 @@ export async function connect(id, create, onRoom, onError) {
     },
     onError,
   )
+  return ()=>{offRoom();offTime();offConnect()}
 }

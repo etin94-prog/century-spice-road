@@ -229,7 +229,7 @@ function schedule(){
   timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=p2-ai-3');worker.onmessage=e=>{stopAI();advance(e.data);};
     worker.onerror=()=>{stopAI();advance(chooseMove(g));};worker.postMessage(g);},pace(650));
 }
-function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?createOnline:setup;}
+function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?rematchOnline:setup;}
 function setup(){
   if(online){roomMenu();return;}let n=g.players.length;const roles=Array.from({length:3},(_,j)=>g.players[j+1]?.level||'Medium');
   function draw(){modal(info.name+' · 대국 설정',series()+''+(combo?'<p>'+mixGuide[combo]+'</p>':'')+'<div class="choices">'+[2,3,4].map(i=>'<button data-count="'+i+'" aria-pressed="'+(i===n)+'">'+i+'인</button>').join('')+'</div>'+roles.slice(0,n-1).map((l,i)=>'<div class="seat"><label for="l'+i+'">상단 '+(i+2)+'</label><select id="l'+i+'">'+levels.map(v=>'<option '+(l===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>').join('')+'<button class="primary" id="new">AI 대국 시작</button><button id="friend" class="primary">친구 초대 대전</button>');

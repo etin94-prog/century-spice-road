@@ -9,7 +9,7 @@ assert(Number.isSafeInteger(+N)&&+N>1&&Number.isSafeInteger(+seed0));
 assert(seats.split(',').every(n=>['2','3','4'].includes(n)));
 function read(file,old){
  const path='dist/'+file+(file.endsWith('mjs')?'':'.js'),key=old+path;
- if(!cache.has(key))cache.set(key,old?require('child_process').execFileSync('git',['show',ref+':'+path],{encoding:'utf8'}):fs.readFileSync(path,'utf8'));
+ if(!cache.has(key))cache.set(key,old&&!process.env.AGAINST?require('child_process').execFileSync('git',['show',ref+':'+path],{encoding:'utf8'}):fs.readFileSync(path,'utf8'));
  return cache.get(key);
 }
 function load(game,old){
@@ -34,14 +34,18 @@ function load(game,old){
  if(game==='tichu'&&!old){
    const hook='return giftsFor(p,typeof level';
    assert(src.includes(hook));
-   src=src.replace(hook,'return (j+1)%2===match.team?giftsFor(p,"Hell"):match.oldGift(p,typeof level');
+   src=src.replace(hook,'return (j+1)%2===match.team?giftsFor(p,match.grade):match.oldGift(p,typeof level');
  }
  if(game==='gostop')return Function(src.replace(/export /g,'')+'\nreturn {start,ai,play}')();
  const m={exports:{}};
  Function('module','require','match',src)(m,require('module').createRequire(require('path').resolve('dist/'+file+'.js')),match);
  return m.exports;
 }
-const match={};
+const levels=['Easy','Medium','Hard','Hell'];
+const grade=process.env.GRADE||'Hell',base=process.env.AGAINST||'Hell';
+assert(levels.includes(grade)&&levels.includes(base));
+const match={grade};
+if(process.env.AGAINST)console.log(grade,'vs',base);
 let game,A,B,times,chips,oldChips,sessionA,sessionB;
 // Compare combo 13's deterministic decisions once per identical move history.
 // Each rotation replays every action through apply. No cache across seeds.
@@ -78,7 +82,7 @@ function board(seed,h,n){
   Math.random=rng(seed+j*7919);
   const start=performance.now();
   // Same mandatory pass for both versions. The original bot can return null.
-  const a=A.forcedPass?.(g)?{kind:'take',take:[],i:0}:(e.ai||e.chooseMove)(g,!hero&&process.env.P2_HARD?'Hard':'Hell');
+  const a=A.forcedPass?.(g)?{kind:'take',take:[],i:0}:(e.ai||e.chooseMove)(g,hero?grade:process.env.P2_HARD?'Hard':base);
   if(hero)times.push(performance.now()-start);
   Math.random=random;
   assert((A.play||A.apply)(g,a),JSON.stringify({game,seed,h,j,a}));
@@ -90,9 +94,9 @@ function hula(seed,h,n){
  const g=A.start(n);
  for(let j=0;g.phase!=='result';j++){
   assert(j<400);
-  let a=(g.turn===h?A:B).ai(g,'Hell');
+  let a=(g.turn===h?A:B).ai(g,g.turn===h?grade:base);
   if(a.kind==='draw')for(let k=1;k<n;k++){
-   const i=(g.turn+k)%n,call=(i===h?A:B).callMove(g,i,'Hell');
+   const i=(g.turn+k)%n,call=(i===h?A:B).callMove(g,i,i===h?grade:base);
    if(call){a={...call,seat:i};break}
   }
   assert(A.play(g,a));
@@ -109,7 +113,7 @@ function tichu(seed,h){
  A.grand(g,strength(g.p[0].hand)>=6);
  if(strength(g.p[0].hand)>=8)A.small(g,0);
  match.team=h;match.oldGift=B.giftsFor;
- A.exchange(g,(h===0?A:B).giftsFor(g.p[0],'Hell'),'Hell');
+ A.exchange(g,(h===0?A:B).giftsFor(g.p[0],h===0?grade:base),base);
  for(let k=0;g.phase!=='result';k++){
  assert(k<500);const i=g.turn;
  if(g.phase==='dragon'){const a=(g.turn+1)%4,b=(g.turn+3)%4;assert(A.gift(g,g.p[a].hand.length>=g.p[b].hand.length?a:b));continue;}
@@ -119,7 +123,7 @@ function tichu(seed,h){
    });
    if(seat!=null){assert(A.play(g,seat,A.legal(g,seat)[0]));continue}
  }
- const m=(i%2===h?A:B).ai(g,i,'Hell');assert(m?A.play(g,i,m,m.cards.includes(A.M)?14:0):A.pass(g,i));
+ const m=(i%2===h?A:B).ai(g,i,i%2===h?grade:base);assert(m?A.play(g,i,m,m.cards.includes(A.M)?14:0):A.pass(g,i));
  }
  if(!full)return (1+Math.sign(g.delta[h]-g.delta[1-h]))/2;
  if(Math.max(...g.totals)>=1000&&g.totals[0]!==g.totals[1])return Number(g.totals[h]>g.totals[1-h]);
@@ -137,7 +141,7 @@ function poker(seed,h,n){
    if(!g.players[0].chips){g.players[0].chips=200;g.players[0].buyin+=200;}
    A.deal(g);
   }
-  for(let k=0;g.phase==='bet';k++){assert(k<100);Math.random=rng(order+1234567+k*463);assert(A.play(g,(g.turn===h?A:B).ai(g,'Hell')))}
+  for(let k=0;g.phase==='bet';k++){assert(k<100);Math.random=rng(order+1234567+k*463);assert(A.play(g,(g.turn===h?A:B).ai(g,g.turn===h?grade:base)))}
   assert.equal(g.phase,'result');
  }
  const w=g.players.map(p=>p.chips-p.buyin);assert.equal(w.reduce((x,y)=>x+y),0);
@@ -146,7 +150,7 @@ function poker(seed,h,n){
 function share(w,h){const best=Math.max(...w);return w[h]===best?1/w.filter(x=>x===best).length:0}
 function gostop(seed,h,n){
  Math.random=rng(seed);let g=A.start(seed,n);
- for(let k=0;g.phase!=='end';k++){assert(k<120);g=A.play(g,(g.turn===h?A:B).ai(g,'Hell'))}
+ for(let k=0;g.phase!=='end';k++){assert(k<120);g=A.play(g,(g.turn===h?A:B).ai(g,g.turn===h?grade:base))}
  return g.winner==null||g.winner<0?1/n:Number(g.winner===h)
 }
 function bj(seed,n,B){
@@ -157,12 +161,12 @@ function bj(seed,n,B){
   if(g.chips<10)g.chips=500;
   g.bots.forEach((bot,i)=>{if(bot.chips<2)funds[i]+=500-bot.chips});
  }
- g.phase='bet';assert(B.deal(g,g.cut,'Hell'));
+ g.phase='bet';assert(B.deal(g,Number(process.env.CUT)||g.cut,B===A?grade:base));
  for(let k=0;g.phase!=='result';k++){
   assert(k<80,g.phase);
   if(g.phase==='insurance')assert(B.play(g,'decline'));
   else if(g.phase==='play')assert(B.play(g,B.score(g.hands[g.index].cards).total<17?'hit':'stand'));
-  else B.dealerStep(g,'Hell');
+  else B.dealerStep(g,B===A?grade:base);
  }
  } if(full){
    assert.equal(g.round,1000);assert(g.shuffleCount>1);
