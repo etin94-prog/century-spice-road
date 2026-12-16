@@ -25,6 +25,7 @@ try {
     $env:ROGUE_SOAK = '0'
     Invoke-RogueCheck qa/rogue-nine.cjs --bundles
     Invoke-RogueCheck qa/rogue-presentation.cjs
+    Invoke-RogueCheck qa/rogue-stage-audio.cjs
     Invoke-RogueCheck qa/rogue-reviews.cjs
     $env:ROGUE_VERIFY_UI = '1'
     Invoke-RogueCheck qa/rogue-bots.mjs --full --report

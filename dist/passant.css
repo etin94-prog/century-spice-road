@@ -592,3 +592,8 @@ html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:transla
 .fight .sq.check{box-shadow:inset 0 0 0 3px #ffdf73,inset 0 0 14px #921719}
 .fight .sq.last:not(.check):not(.selected){background-image:linear-gradient(135deg,#ffe68a33,#ffe68a00)}
 .fight .sq.selected{box-shadow:inset 0 0 0 2px #fff5ad}
+
+#game .table{background:linear-gradient(#06152a8c,#071428d9),var(--folio-land),var(--sky2)}
+#game .boss-icon .token{background:var(--folio-face);border-radius:50%}
+#game .boss-icon .token>*{visibility:hidden}
+.man[data-stamp]{width:2.4em;height:2.4em}

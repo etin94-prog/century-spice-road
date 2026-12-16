@@ -765,3 +765,7 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 #formula[data-op=again] .math{outline:2px dashed #ffe599;outline-offset:2px}
 #formula[data-op=multiply] .math b:last-child{box-shadow:0 0 12px #ffb74b;outline:2px solid #fff0a3}
 #formula[data-op=add] .math b:last-child{outline:2px solid #ffadcd}
+
+.table[data-stage-mode] .objective{background:linear-gradient(#1718329e,#101424d9),var(--folio-land),var(--accent)}
+body:not(.contrast) :is(.bossin,.objective) .chip.b2{background:var(--folio-face);overflow:hidden}
+body:not(.contrast) :is(.bossin,.objective) .chip.b2 i{opacity:0}

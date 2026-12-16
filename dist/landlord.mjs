@@ -17,7 +17,7 @@ if(data.run){const r=data.run;for(let i=r.items.filter(k=>k==='luckySeven').leng
 let g=data.run,home=true,busy=false,floor=data.max,tab='symbol',audio,timer
 const db={symbol:S,item:I,ess:E},labels={symbol:'심볼',item:'아이템',ess:'정수'}
 const fmt=n=>n.toLocaleString('ko-KR'),sign=n=>(n>=0?'+':'')+fmt(n)
-const icon=i=>`<i class="sprite" aria-hidden="true" style="background-position:${i%8*100/7}% ${Math.floor(i/8)*100/23}%"></i>`
+const icon=i=>(Number.isInteger(i)&&(i>=0&&i<=8||i===11)&&window.RogueStage?.stamp?.(i===11?19:10+i,'sprite',0))||`<i class="sprite" aria-hidden="true" style="background-position:${i%8*100/7}% ${Math.floor(i/8)*100/23}%"></i>`
 const coin=icon(0)
 const btn=(a,t,v='',cls='',disabled=false)=>`<button data-a="${a}" data-v="${v}" class="${cls}" ${disabled?'disabled':''}>${t}</button>`
 const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`
@@ -189,6 +189,8 @@ function game(){
  <aside class="action panel ${busy?'playing':''}" aria-live="polite">${action()}${!busy&&g.turn&&g.log.length?`<div class="events">${g.log.slice(-3).join('<br>')}</div>`:''}</aside></section>`
 }
 function render(){
+ if(home||!g)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor(g.paid/3)),g.boss?g.boss.hp<=g.boss.max/2:g.left<=1&&g.cash<due(g),!!g.boss||g.paid>=9&&!g.won,g.phase==='lost'?-1:g.phase==='won'?1:0)
  document.body.classList.toggle('home',home)
  fit()
  const offers=!home&&!busy&&g?.offers.length?g.phase+g.turn+g.paid+g.offers.join():''

@@ -84,7 +84,7 @@ let galleryPage=0,galleryKind='badge',galleryPick=null
 const categories={badge:['배지',badges],piece:['기물',pieces],coin:['코인',coins],boss:['보스',bosses],mod:['특성',mods],tile:['특수 칸',squares]}
 function galleryUI(){
  const [name,dict]=categories[galleryKind],ids=galleryKind==='badge'?[...unlocks,...Object.keys(dict).filter(k=>!unlocks.includes(k))]:Object.keys(dict)
- const icon=(id,d)=>galleryKind==='piece'?figurine(unit(id)):galleryKind==='mod'?'<b style="color:'+d[2]+'">◆</b>':emblem(galleryKind==='tile'?d[1]:d.at(-1),id,galleryKind==='coin')
+ const icon=(id,d)=>galleryKind==='piece'?showcase(id):galleryKind==='mod'?'<b style="color:'+d[2]+'">◆</b>':emblem(galleryKind==='tile'?d[1]:d.at(-1),id,galleryKind==='coin')
  const description=d=>galleryKind==='tile'?d[2]:typeof d[1]==='number'?d[2]:d[1]
  const chosen=dict[galleryPick],goal=Object.entries(milestones).find(([,v])=>v[2]===galleryPick)
  return '<h2>'+name+' '+(galleryPage+1)+'</h2><div class="palette">'+Object.entries(categories).map(([k,[n]])=>btn('category:'+k,n,k===galleryKind?'blue':'')).join('')+'</div><div class="gallery">'+ids.slice(galleryPage*44,galleryPage*44+44).map(k=>{
@@ -232,6 +232,10 @@ function left(){
  <section class="panel pawnrule"><div>승진 행 <b>${s.badges.includes('early')?7:8}</b></div><div>최근 포획 <b>${recent(s.lastTaken)}</b></div><div>최근 손실 <b>${recent(s.lastLost)}</b></div></section></div>
  <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
  <div class="row tools">${btn('settings','설정')}${btn('help','도움말')}${btn('home','메뉴')}${screenButtons(true)}</div></aside>`
+}
+function showcase(t){
+ const n='PNBRQKUEcY'.indexOf(t)
+ return n>=0&&window.RogueStage?.stamp?.(10+n,'man',0)||figurine(unit(t))
 }
 function bossIcon(id){
  const [name,rule,mark]=bosses[id]
@@ -451,6 +455,8 @@ function render(){
  tip.remove();preview=''
  clearTimeout(delay)
  document.body.classList.toggle('lines',data.lines);document.body.dataset.palette=data.palette;document.body.style.setProperty('--speed',data.speed)
+ if(home)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(R.stage(g)-1,battle()&&(g.b.hold||g.b.streak>0),R.boss(g)&&battle(),g.phase==='win'?1:g.phase==='loss'?-1:0,Object.keys(bosses).indexOf(g.boss))
  const theme=home?'':g.phase==='shop'?'shop':R.boss(g)?'boss':R.round(g)===2?'second':'first'
  root.className=theme
  const focus=document.activeElement?.dataset?.a

@@ -161,3 +161,9 @@ output:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%
 .game[data-rent=middle] .machine{outline:2px solid #73d5ba;outline-offset:-3px}
 .game[data-rent=late] .machine{outline:2px solid #ffd77b;outline-offset:-3px;box-shadow:inset 0 0 16px #ffd5714d}
 .game .payout{background-image:var(--stage-seal);background-size:22px;background-repeat:no-repeat;background-position:center right 6px;padding-right:32px}
+
+.game .cabinet .marquee{background:linear-gradient(#260e28a6,#1b0a21c7),var(--folio-land),#311423}
+.game .marquee>span:first-child{background:var(--folio-face);color:transparent;border-radius:50%;text-shadow:none;aspect-ratio:1}
+.sprite[data-stamp]{image-rendering:auto}
+
+.game .ledger .due{background:linear-gradient(#0c1325ca,#180b19dd),var(--folio-land),#201328}

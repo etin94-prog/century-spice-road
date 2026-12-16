@@ -96,6 +96,7 @@ function setting(id,label,choices){
  <small id="${id}Note">${choices[selected].desc}</small></div>`
 }
 function title(){
+ window.RogueStage?.scene?.()
  if(run?.mode==='practice'&&location.hash.startsWith('#lab='))history.replaceState(null,'',location.pathname+location.search)
  run=null;sim=null;canvas=null
  const b=store.best
@@ -181,13 +182,17 @@ function gadgetCard(id,i){
 }
 function relicCard(id,i){
  const d=RELICS[id]
- return`<button type="button" class="card relic" data-pick="${i}"><span class="ico">${d.icon}</span><b>${d.name}</b><p>${d.desc}</p></button>`
+ return`<button type="button" class="card relic" data-pick="${i}"><span class="ico">${relicPicture(id,34)}</span><b>${d.name}</b><p>${d.desc}</p></button>`
 }
 function scoreRows(ledger,limit){
  return Object.entries(ledger??{}).sort((a,b)=>b[1]-a[1]).slice(0,limit)
   .map(([id,n])=>`<li><span>${GADGETS[id]?.name??(id==='pin'?'빈 못':id==='bin'?'출구 보너스':'부적')}</span><b>${won(n)}냥</b></li>`).join('')
 }
 
+function relicPicture(id,size){
+ const i=['twin','heavy','feather','pouch','smith','shepherd','ember','tide','wizard','pins'].indexOf(id)
+ return i>=0&&window.RogueStage?.stamp?.(10+i,'',size)||RELICS[id].icon
+}
 function refresh(){
  if(!run||!canvas)return
  const need=G.quota(run),have=run.earned+(sim?sim.gain:0),total=G.drops(run)
@@ -196,6 +201,8 @@ function refresh(){
  $('#hBar').parentElement.classList.toggle('full',have>=need)
  $('#hGoal').textContent=practice()?'실험 수익 '+won(have)+'냥':won(have)+' / '+won(need)+'냥'
  const left=total-run.drop-(sim?1:0)
+ const area=run.stage===G.STAGES?4:({yard:0,canal:1,hill:2,glass:3})[run.board]
+ window.RogueStage?.scene?.(area,!practice()&&left<=1&&have<need,!practice()&&run.stage===G.STAGES,run.phase==='over'?-1:run.phase==='won'?1:0,run.stage-1)
  $('#hDrops').textContent=practice()?'∞':left+' / '+total
  $('#hSprings').textContent=practice()?'∞':run.springs
  const next=run.stage<G.STAGES?G.quota(run,run.stage+1):null
@@ -209,7 +216,7 @@ function refresh(){
  const history=run.history??[]
  $('#history').innerHTML=`<h2>낙하 장부</h2>${history.length?`<ul class="ledger">${[...history].reverse().map(item=>`<li><span>${practice()?'':item.stage+'장 · '}${item.drop}번째 낙하</span><b>+${won(item.gain)}냥</b></li>`).join('')}</ul>`:'<p class="muted">첫 낙하를 기다리는 중</p>'}`
  $('#relics').setAttribute('aria-label','보유 부적')
- const relics=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" aria-label="${RELICS[id].name}" title="${RELICS[id].name} · ${RELICS[id].desc}">${RELICS[id].icon}</button>`).join('')
+ const relics=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" aria-label="${RELICS[id].name}" title="${RELICS[id].name} · ${RELICS[id].desc}">${relicPicture(id,23)}</button>`).join('')
  $('#relics').innerHTML=relics;$('#hudRelics').innerHTML=relics
  const panel=$('#panel')
  panel.dataset.phase=sim?'drop':ui.moving!=null?'move':run.phase
@@ -541,7 +548,7 @@ document.addEventListener('click',e=>{
   ui.board=el.dataset.board
   for(const button of app.querySelectorAll('[data-board]'))button.setAttribute('aria-pressed',button===el)
  }
- else if(el.dataset.relic){const d=RELICS[el.dataset.relic];open(`<h2>${d.icon} ${d.name}</h2><p>${d.desc}</p>${closeRow}`)}
+ else if(el.dataset.relic){const d=RELICS[el.dataset.relic];open(`<h2>${relicPicture(el.dataset.relic,36)} ${d.name}</h2><p>${d.desc}</p>${closeRow}`)}
  else if(el.dataset.lab&&G.practicePick(run,el.dataset.lab)){
   refresh()
   if(run.phase==='place'){dialog.close();canvas.focus()}
@@ -638,6 +645,13 @@ function paintBoard(c){
  paintedPlate(c,2,4,G.W-4,G.H-8,13,timber,'#69382e',2)
  paintedPlate(c,5,8,G.W-10,G.H-16,11,timber,'#ffe1a6',1)
  paintedPlate(c,12,39,G.W-24,G.BIN_Y-27,8,cloth,'#4a282c',3)
+ if(landscapes.naturalWidth){
+  const area=run.stage===G.STAGES?4:({yard:0,canal:1,hill:2,glass:3})[run.board]
+  c.save()
+  c.globalAlpha=.17
+  c.drawImage(landscapes,184*area,736,184,184,15,42,G.W-30,G.BIN_Y-33)
+  c.restore()
+ }
  // Inlaid waves, ridges, cut glass and garden rosettes are cached once per board.
  c.save()
  c.strokeStyle='#ffe8ba20';c.lineWidth=1.1
@@ -681,16 +695,19 @@ function paintBoard(c){
  }
  paintedPlate(c,5,G.BIN_Y-4,G.W-10,G.H-G.BIN_Y+1,8,'#a96b48','#52313a',2)
 }
-const boardBackdrops=new Map()
+const boardBackdrops=new Map(),landscapes=new Image()
+landscapes.onload=()=>boardBackdrops.clear()
+landscapes.src='folio-guseulbi.webp'
 function boardBackdrop(){
- if(!boardBackdrops.has(run.board)){
+ const key=run.board+(run.stage===G.STAGES?'-last':'')
+ if(!boardBackdrops.has(key)){
   const background=document.createElement('canvas')
   background.width=G.W*2;background.height=G.H*2
   const art=background.getContext('2d')
   art.scale(2,2);paintBoard(art)
-  boardBackdrops.set(run.board,background)
+  boardBackdrops.set(key,background)
  }
- return boardBackdrops.get(run.board)
+ return boardBackdrops.get(key)
 }
 function draw(now){
  const c=ctx,{slots,near}=G.layout(run.board),bins=G.BOARDS[run.board].bins,t=reducedMotion.matches?0:now/1000

@@ -64,6 +64,11 @@ const desc=c=>c.s.map(s=>(c.totemMark===s?'[토템] ':c.extra?.includes(s)?'[정
 const more='bot drone cell gun flybot tank double heavy bomb wire sk dig zombie mummy ghost king green blue orange mage seer knight ant mole hand'.split(' ')
 function portrait(c){
  if(c.id==='limoncello')return '<svg class="portrait ship" viewBox="0 0 100 80" aria-hidden="true"><path fill="currentColor" d="M7 48L27 56H80L98 38L82 66L31 70L18 63ZM49 5H52V58H49ZM72 17H74V58H72ZM29 22H31V56H29ZM33 23L46 13L45 42L32 47ZM55 11L70 20L68 43L54 42ZM76 25L90 43L76 45ZM14 45L27 27V47ZM52 5L72 6L65 10L71 14L52 11Z"/><path stroke="currentColor" stroke-width="2" fill="none" d="M2 72Q10 69 17 73T33 73T49 73T65 73T81 73T98 73"/></svg>'
+ const creature=['sq','wolf','cat','raven','bear','adder','bull','rabbit','elk','mole'].indexOf(c.id)
+ if(creature>=0){
+  const image=window.RogueStage?.stamp?.(10+creature,'portrait',0)
+  if(image)return image
+ }
  const extra=more.indexOf(({man:'mole',bell:'hand',mirror:'hand'})[c.id]||c.id)
  const n=extra<0?6:5,i=extra<0?c.art:extra
  return '<i class="portrait'+(extra<0?'':' more')+'" style="--x:'+i%n*100/(n-1)+'%;--y:'+Math.floor(i/n)*100/(n-1)+'%"></i>'
@@ -426,6 +431,11 @@ let detail,design
 function render(){
  clearTimeout(timer)
  const combat=!title&&g.screen==='battle'
+ if(title)window.RogueStage?.scene?.()
+ else{
+  const area=g.act===1?Math.min(2,B.area(g)||0):g.act===2?3:4
+  window.RogueStage?.scene?.(area,combat&&(g.b.phase>1||g.b.scale<=-3),combat&&g.b.boss,g.screen==='end'?1:g.screen==='lost'?-1:0,g.act===1&&g.zone>=3?4:g.act===3?3:area)
+ }
  document.body.className=(title?'title':('act'+g.act+(combat?' combat':'')+(combat&&wideQuery.matches?' wide':'')))+(landscape?' want-landscape':'')
  bar()
  root.style.setProperty('--bar',$('bar').offsetHeight+'px')

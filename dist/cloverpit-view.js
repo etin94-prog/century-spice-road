@@ -40,6 +40,10 @@
   })
   const btn=(a,label,k='',off=false,cls='')=>'<button data-a="'+a+'" data-k="'+k+'" class="'+cls+'" '+(off?'disabled':'')+'>'+label+'</button>'
   const nav=(p,t,c='')=>btn('open',t,p,false,c)
+  const reelSymbol=i=>{
+    const art=window.RogueStage?.stamp?.(10+i,'icon',0)
+    return art?art.replace('aria-hidden="true"','role="img" aria-label="'+names[i]+'"'):icons[i]
+  }
   const badge=k=>'<i class="badge">'+(icons[D.charms[k][3]]||D.charms[k][3])+'</i>'
   const story=()=>D.story[s.day-1]||'고지서에 더는 날짜가 없다. 남아 있는 동안 빚은 계속 불어난다.'
   const ready=()=>s.bank>=E.debt(s)
@@ -58,6 +62,9 @@
       id=>{if(id!=='seat')show(id)})
   }
   function render(){
+    const ending=['fall','loop','dawn','apocalypse'].indexOf(s.end)
+    const area=s.end==='dawn'?4:Math.min(3,Math.floor((s.day-1)/3))
+    window.RogueStage?.scene?.(area,!ready()&&s.left<=1,!ready()&&!s.left,s.end?(ending===1||ending===2?1:-1):0,area,ending+1)
     const debt=E.debt(s),pct=ready()?100:Number(s.bank*100n/debt),active=s.spins>0
     const hit=new Set(s.hits.flatMap(h=>h.cells)),urgent=!s.left||ready()
     root.innerHTML=`
@@ -78,7 +85,7 @@
         <div class="strip"><span class="${s.white?'gold':'red'}">${s.white?'999':'666'}　${E.risk(s)}%</span><span>행운 +${E.stats(s).luck}</span><span>상금 ${money(s.pot)}</span></div>
         <div class="machine" data-alarm="${!ready()&&s.left===0?'last':s.day>=3?'late':'normal'}">
         <div class="marquee">${busy?'…':active?'SPIN!!!':s.receipt?'NO SPINS LEFT':'♣ CLOVER PIT ♣'}</div>
-        <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+icons[busy?(i+1)%7:v]+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
+        <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+reelSymbol(busy?(i+1)%7:v)+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
         ${!active&&!busy?'<div class="purchase"><b>'+(s.receipt?'♠　라운드 종료　♠':'스핀을 선택하세요')+'</b><div class="controls">'+(s.end?nav('end','결과 보기','primary'):
           s.expires?nav('door','철문 확인 · 추락 임박','lever'):
           urgent?nav('atm',ready()?'ATM에서 납부하기':'마지막 입금 · ATM 열기','primary'):
@@ -205,7 +212,7 @@
         if(s.call&&!s.call.viewed&&!s.spins){const white=s.white;E.act(s,'pickup');save();render();if(!white&&s.white)[330,494,659].forEach((v,i)=>tone(v,.7,'sine',i*.2))}
         if(s.spins)return ['벽걸이 전화',lock()]
         const c=s.call
-        return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
+        return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?(window.RogueStage?.stamp?.(19)||'')+'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
           lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+voice(c.kind)+'</blockquote>'+
           c.choices.map(k=>btn('answer',D.offers[k],k,!!s.spins||(k==='gift'&&s.bag.length>=X.slots(s)),'wide')).join('')+
           btn('phoneRoll','제안 교체 · ♣ '+E.phoneCost(s),'',!!s.spins||s.tickets<E.phoneCost(s))+btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
@@ -241,7 +248,7 @@
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
       return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
-      case 'end':return [D.endings[s.end][0],(window.RogueStage?.art(['dawn','loop'].includes(s.end))||'')+sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+      case 'end':return [D.endings[s.end][0],(['dawn','loop'].includes(s.end)?window.RogueStage?.stamp?.(s.end==='dawn'?18:17)||'':'')+(window.RogueStage?.art(['dawn','loop'].includes(s.end))||'')+sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
 
@@ -265,9 +272,9 @@
     const step=fast||matchMedia('(prefers-reduced-motion: reduce)').matches?0:95
     const tiles=[...root.querySelectorAll('.tile')]
     let frame=0
-    const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=icons[(i+frame+Math.floor(i/5))%7]})},70):0
+    const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=reelSymbol((i+frame+Math.floor(i/5))%7)})},70):0
     for(let x=0;x<5;x++)setTimeout(()=>{
-      for(let i=x;i<15;i+=5){tiles[i].innerHTML=icons[s.grid[i]];tiles[i].classList.add('stop')}
+      for(let i=x;i<15;i+=5){tiles[i].innerHTML=reelSymbol(s.grid[i]);tiles[i].classList.add('stop')}
       if(step){
        tone(135+22*x,.07,'square')
        window.RogueStage?.cue('move','',tiles[5+x],(x-2)*.38)

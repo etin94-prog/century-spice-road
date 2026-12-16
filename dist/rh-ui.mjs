@@ -58,7 +58,11 @@ function face(c,mini=false){
 }
 const strip=cs=>'<span class="strip">'+cs.map(c=>face(c,true)).join('')+'</span>'
 const tile=(c,a,cl='',off=false,tag='')=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}${tag?'<b style="position:absolute;bottom:0;left:0;background:#211c15;color:white;font-size:12px;padding:2px 4px">'+tag+'</b>':''}</button>`
-const rel=id=>`<span class="relic">${face({n:relics[id][2]},true)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
+function relicImage(id){
+ const index=['basket','vault','rainPlain','eye','purse','light','early','cup','band','month1'].indexOf(id)
+ return index>=0&&window.RogueStage?.stamp?.(10+index,'',34)||face({n:relics[id][2]},true)
+}
+const rel=id=>`<span class="relic">${relicImage(id)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
 const back=()=>'<a href="index.html#roguelike">← 카드 로그라이크</a>'
 function lobby(){
  return `<div class="lobby"><header>${back()}<span class="spacer"></span>${petal(p.petals)}${fullBtn()}${btn('settings','설정')}</header>
@@ -245,6 +249,8 @@ let looking=false,throwFrom=null,guardUntil=0
 function render(){
  const pos=$('.scroll')?.scrollTop||0
  r=p.run
+ if(home||!r)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor((r.round-1)/3)),r.go>=3||r.end&&!r.report?.win,r.round%3===0,r.end?(r.report?.win?1:-1):0)
  if(!home)syncFieldSlots()
  const box=!home&&overlay()
  app.innerHTML=(failed?'<div class="warning">저장 공간을 사용할 수 없습니다. 창을 닫으면 기록이 사라질 수 있습니다.</div>':'')+(home?lobby():header()+'<div class="game">'+board()+rail()+'</div>'+(box&&!looking?'<div class="shade"><section class="paper '+r.phase+'">'+box+(planning()?'<div class="mobile planTabs">'+btn('rail:족보','족보')+btn('rail:덱','덱')+btn('owned','유물')+btn('bill','집세표')+'</div>':'')+'</section></div>':looking?btn('return','선택으로 돌아가기','floating primary'):''))

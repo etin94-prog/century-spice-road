@@ -32,6 +32,15 @@ function tone(f){
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const btn=(a,label,i='',css='',disabled=false)=>'<button class="'+css+'" data-a="'+a+'" data-i="'+esc(i)+'" '+(disabled?'disabled':'')+'>'+label+'</button>'
+const portraits=['manager','bouncer','alucard','ceo','dracon','celeb','pit','director','chief','hope','despair','apathy','anxiety','landlord']
+function rival(k,n,hurt=false){
+ const i=portraits.indexOf(k)
+ return i>=0&&window.RogueStage?.portrait?.(i,hurt,'face boss')||face(n)
+}
+function charmIcon(k){
+ const i=['umbrella','albatross','spot','chain','mirror','loaded','raven','dragon','lamp','medal'].indexOf(k)
+ return i>=0&&window.RogueStage?.stamp?.(10+i,'token charm',0)||'<i class="token charm">✦</i>'
+}
 const face=n=>'<span aria-hidden="true" class="face '+(n>=16?'boss':'')+'" style="background-position:'+n%4*100/3+'% '+Math.floor(n%16/4)*100/3+'%"></span>'
 const chip=n=>'<span class="gold">◈ '+n+'</span>'
 const tags=c=>[c.sticker?'뒷면 '+c.sticker:'',c.flipped?'뒤집힘':'',c.foil?'포일':c.handy?'손패':'',c.active?'활용':'',c.locked||c.lock?'잠금':'',c.burn?'버릴 때 소각':'',c.marked?'경고':'',c.stamps?'적립 '+c.stamps:'',c.tokens?'토큰 '+c.tokens:'',c.candles?'초 '+c.candles:'',c.number?'추첨 '+c.number:'',c.cost?'비용 '+c.cost:'',c.memory?'기억 · '+c.memory.name:'',c.gift?'선물 · '+catalog[c.gift]?.name:'',c.elephant?'흰 코끼리':'',c.modified?'위조':'',c.flex?'유동 10점':'',c.ace?(c.ace===1?'1 또는 11':'−1 또는 −11'):''].filter(Boolean).join(' · ')
@@ -113,8 +122,8 @@ function stage(g){
  case 'mark':return page('LUCKY CHARM',charms[g.picks[0]][0],charms[g.picks[0]][1],group(g.deck.map((c,i)=>tile(c,'select',i,'지정')).join('')))
  case 'chip':return page('UNIQUE CHIP','고유 칩을 고르세요','이점(AP)을 얻는 방법이 결정됩니다. 이점은 손패와 카드 능력에 씁니다.',options((k,i)=>opt(i,chips[k][0],chipText(k,g.level),'<i class="token">◆</i>'))+btn('reroll','다시 뽑기 · 100칩','','',g.money<100))
  case 'swap':return page('UNIQUE CHIP','새 고유 칩','기존 고유 칩을 교체합니다.',options((k,i)=>opt(i,chips[k][0],chipText(k,g.level))))
- case 'charm':return page('LUCKY CHARM','행운의 부적',g.depth===1?'블루칩을 들고 시작합니다. 주점 중간에 고유 칩을 고를 수 있습니다.':'모험 내내 효과가 이어집니다.',options((k,i)=>opt(i,...charms[k],'<i class="token charm">✦</i>'))+(g.depth===1||g.swapped?'':btn('swap','고유 칩 교체 · 모험당 한 번 · 500칩','','',g.money<500)))
- case 'fight':return page('NEXT','다음 선택',g.options.every(k=>events[k])?'이벤트 하나를 고르세요.':g.options.some(k=>events[k])?'대전 또는 이벤트 중 하나를 고르세요.':'상대를 고르면 대전이 시작됩니다.',options((k,i)=>{if(events[k])return opt(i,events[k][0],events[k][1],'이벤트');const [name,f,h,c,t]=foes[k];return opt(i,name,'체력 '+(k==='fan'?g.hp:h)+' · '+(t+Number(g.charms.includes('salt')))+'점 스탠드 · '+c+'칩',face(f))}))
+ case 'charm':return page('LUCKY CHARM','행운의 부적',g.depth===1?'블루칩을 들고 시작합니다. 주점 중간에 고유 칩을 고를 수 있습니다.':'모험 내내 효과가 이어집니다.',options((k,i)=>opt(i,...charms[k],charmIcon(k)))+(g.depth===1||g.swapped?'':btn('swap','고유 칩 교체 · 모험당 한 번 · 500칩','','',g.money<500)))
+ case 'fight':return page('NEXT','다음 선택',g.options.every(k=>events[k])?'이벤트 하나를 고르세요.':g.options.some(k=>events[k])?'대전 또는 이벤트 중 하나를 고르세요.':'상대를 고르면 대전이 시작됩니다.',options((k,i)=>{if(events[k])return opt(i,events[k][0],events[k][1],'이벤트');const [name,f,h,c,t]=foes[k];return opt(i,name,'체력 '+(k==='fan'?g.hp:h)+' · '+(t+Number(g.charms.includes('salt')))+'점 스탠드 · '+c+'칩',rival(k,f))}))
  case 'route':return page('CHOOSE A PATH','어디로 갈까요?','다음 지역의 첫 상대와 맞붙습니다.',options((k,i)=>opt(i,floors[k][0],'첫 상대 · '+foes[floors[k][1]][0],face(foes[floors[k][1]][1]))))
  case 'event':case 'shop':return page('JACK’S TAVERN',g.phase==='shop'?'상점 거리':'잠시 쉬어 갈 곳','한 곳을 선택하세요.',options((k,i)=>opt(i,...events[k])))
  case 'reward':return page('VICTORY',g.lastFoe+' 격파 · '+chip(g.payout),esc(g.log.slice(-4,-1).join('　·　'))+'<br>덱에 넣을 한 장을 고르세요. 숨은 카드를 공개한 뒤에도 다른 카드를 고를 수 있습니다.',group(g.offers.map((c,i)=>i===3&&!g.open?btn('reveal',back+'<b>'+(g.charms.includes('bird')?esc(c.name):'숨은 카드')+' 공개 · '+revealPrice(g)+'칩</b>','','option',g.money<revealPrice(g)):tile(c,'pick',i,'덱에 추가')).join(''))+btn('skip','보상 건너뛰기'))
@@ -220,7 +229,7 @@ function side(g,p){
  const cards=p.table.map((c,i)=>'<div class="slot">'+btn(ai?'foeCard':'myCard',paper(c,v[i]),i,'bare')+(c.active&&!ai?btn('use','활용 · 1',i,'tiny',!ready||!useOK(p,c)):'')+'</div>').join('')
  const hidden=concealed(b,p)
  const stat=over?'버스트 → 0':p.stood?'스탠드':bj?'블랙잭':'진행 중'
- return '<section class="side'+(p.hp<=p.max/4?' critical':'')+'"><div class="id">'+(ai?btn('foeDeck',face(p.face)+'<small>상대 덱</small>','','bare portrait'):face(g.lostIdentity?6:15))+'<div><b>'+p.name+'</b><span class="life">♥ '+Math.max(0,p.hp)+' / '+p.max+'</span><meter min="0" max="'+p.max+'" value="'+Math.max(0,p.hp)+'"></meter><small>실드 '+p.shield+' · '+(ai?p.stop+'점 스탠드 · '+p.money+'칩':'이점 '+p.ap)+'</small></div></div><div class="spread">'+(hidden?p.table.map((c,i)=>back+(!ai&&c.active?btn('use','활용 · 1',i,'tiny',!ready||!useOK(p,c)):'')).join(''):(cards||'<span class="empty">카드를 놓는 곳</span>'))+'</div><div class="score '+(hidden?'':over?'over':bj?'bj':'')+'"><b>'+(hidden?'?':t)+'</b> / '+p.limit+'<small>'+(hidden?'뒷면':stat)+'</small></div><div class="piles">'+btn(ai?'foeDraw':'draw','뽑기 '+p.draw.length+(!ai&&p.draw.at(-1)?.sticker?' · '+p.draw.at(-1).sticker:''))+btn(ai?'foeBin':'bin','버림 '+p.bin.length)+'</div></section>'
+ return '<section class="side'+(p.hp<=p.max/4?' critical':'')+'"><div class="id">'+(ai?btn('foeDeck',rival(p.id,p.face,p.hp<=p.max/2)+'<small>상대 덱</small>','','bare portrait'):face(g.lostIdentity?6:15))+'<div><b>'+p.name+'</b><span class="life">♥ '+Math.max(0,p.hp)+' / '+p.max+'</span><meter min="0" max="'+p.max+'" value="'+Math.max(0,p.hp)+'"></meter><small>실드 '+p.shield+' · '+(ai?p.stop+'점 스탠드 · '+p.money+'칩':'이점 '+p.ap)+'</small></div></div><div class="spread">'+(hidden?p.table.map((c,i)=>back+(!ai&&c.active?btn('use','활용 · 1',i,'tiny',!ready||!useOK(p,c)):'')).join(''):(cards||'<span class="empty">카드를 놓는 곳</span>'))+'</div><div class="score '+(hidden?'':over?'over':bj?'bj':'')+'"><b>'+(hidden?'?':t)+'</b> / '+p.limit+'<small>'+(hidden?'뒷면':stat)+'</small></div><div class="piles">'+btn(ai?'foeDraw':'draw','뽑기 '+p.draw.length+(!ai&&p.draw.at(-1)?.sticker?' · '+p.draw.at(-1).sticker:''))+btn(ai?'foeBin':'bin','버림 '+p.bin.length)+'</div></section>'
 }
 function decisionHint(b){
  const [p]=b.sides
@@ -287,6 +296,13 @@ function showAccount(){
 function draw(){
  clearTimeout(timer)
  const g=m.run
+ if(home)window.RogueStage?.scene?.()
+ else{
+  const q=g.phase==='battle'?g.b.sides[1]:null
+  const zone=({tavern:0,lounge:0,basement:1,vip:2,casino:2,office:3,lab:3,watch:3,hope:2,landlord:3})[g.region]??4
+  const i=portraits.indexOf(q?.id)
+  window.RogueStage?.scene?.(zone,q&&q.hp<=q.max/2,q?.id===floors[g.region][3],g.phase==='won'?1:g.phase==='lost'?-1:0,i<0?zone:i)
+ }
  root.innerHTML=header(g)+(home?title(g):'<main'+(g.phase==='battle'?' class="table"':'')+'>'+status(g)+stage(g)+'</main>')
  if(root.inert)return
  if(!home&&!modal.open&&g.phase==='pachinko'&&g.game?.ball)timer=setTimeout(()=>dispatch('tick'),slow(48))
@@ -346,7 +362,7 @@ function dispatch(a,i){
  if(!home&&window.RogueStage){
   const {cue,theme}=window.RogueStage,run=m.run
   if(run?.phase==='battle'){
-   const b=run.b,enemy=b.sides[1],boss=enemy.face>=16
+   const b=run.b,enemy=b.sides[1],boss=enemy.id===floors[run.region][3]
    theme(boss)
    if(!before)cue(boss?'boss':'deal',boss?'보스 등장':'','.felt .face')
    else if(!veiled(b)){

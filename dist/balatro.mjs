@@ -134,7 +134,8 @@ function art(a){
  if(t==='card')return card(a)
  if(t==='tarot'||t==='spectral'){
   const n=keys(catalogs[t]).indexOf(k)+(t==='spectral'?22:0)
-  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
+  const picture=n>=0&&n<10&&window.RogueStage?.stamp?.(10+n,'',0)
+  return '<span class="card mystic '+t+'">'+(picture||'<i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i>')+'<small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
  }
  if(t==='joker'){
   const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
@@ -455,7 +456,8 @@ function render(){
  document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')+(!home&&s.phase==='play'&&s.blind===2?' bossfight':'')+(!home&&s.phase==='play'&&s.left===1&&!busy?' crisis':'')
  if(!home&&s)document.body.style.setProperty('--boss','hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)')
  background(home?'title':s.phase==='won'?'ending':s.phase==='lost'?'play':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet,home?1:s.ante)
- window.RogueStage?.theme(!home&&s?.blind===2)
+ if(home||!s)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor((s.ante-1)/2)),s.phase==='play'&&s.left===1,s.blind===2,s.phase==='won'?1:s.phase==='lost'?-1:0,Math.min(4,keys(D.bosses).indexOf(s.boss)),s.ante>8?2:0)
  app.innerHTML=home?title():'<div class="table" data-stage-mode="'+(s.ante>8?'endless':s.blind===2?'boss':'regular')+'">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
  if(coach){

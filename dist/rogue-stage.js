@@ -61,6 +61,64 @@
   return '<img alt="" width="480" height="86" style="display:block;width:100%;height:auto;max-height:72px;object-fit:contain;margin:6px auto" src="data:image/svg+xml,'+encodeURIComponent(svg)+'">'
  }
  const ribbons=[illustration(false),illustration(true)]
+ // One 5×5 sheet per game. The first two rows are paired expressions.
+ const sheet='folio-'+id+'.webp'
+ const css=document.documentElement.style
+ css.setProperty('--folio','url("'+sheet+'")')
+ const tile=n=>'var(--folio) '+(n%5*25)+'% '+(Math.floor(n/5)*25)+'% / 500% 500% no-repeat'
+ const extra=id==='gamblers'?9:id==='gambonanza'?3:0
+ if(extra)css.setProperty('--rivals','url("'+('rivals-'+id+'.webp')+'")')
+ function expression(index,hurt){
+  if(index<5||index>=5+extra)return tile(index%5+(hurt?5:0))
+  const i=index-5,rows=extra/3*2,y=Math.floor(i/3)*2+(hurt?1:0)
+  return 'var(--rivals) '+(i%3*50)+'% '+(y*100/(rows-1))+'% / 300% '+(rows*100)+'% no-repeat'
+ }
+ function portrait(i,hurt,cls){
+  if(opts.light||i<0||i>=5+extra)return ''
+  return '<span class="'+cls+'" aria-hidden="true" data-stamp="face-'+i+'" style="background:'+expression(i,hurt)+'"></span>'
+ }
+ let zone=0,role=0,urgent=false,ending=0,variant=0
+ function scene(area=0,warning=false,major=false,end=0,actor=area,chapter=0){
+  const index=n=>Number.isInteger(n)?((n%5)+5)%5:0
+  const next=index(area),cast=Number.isInteger(actor)&&actor>=0&&actor<5+extra?actor:index(actor)
+  if(zone!==next||boss!==!!major||ending!==end||role!==cast||variant!==chapter)beat=0
+  zone=next;role=cast;urgent=!!warning;boss=!!major;ending=end;variant=chapter
+  css.setProperty('--folio-land',tile(20+zone))
+  css.setProperty('--folio-face',expression(role,urgent))
+ }
+ function stamp(n,cls='',size=32){
+  if(opts.light||!Number.isInteger(n)||n<0||n>24)return ''
+  return '<i aria-hidden="true" class="'+cls+'" data-stamp="'+n+'" style="display:inline-block;vertical-align:middle;border-radius:22%;box-shadow:inset 0 0 0 1px #ffd87999;'+(size?'width:'+size+'px;height:'+size+'px;':'')+'background:'+tile(n)+'"></i>'
+ }
+ function album(box){
+  const shelf=document.createElement('details')
+  shelf.innerHTML='<summary>그림 모음 · 표정과 소품, 배경</summary>'
+  const grid=document.createElement('div')
+  grid.style.cssText='display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:8px 0'
+  for(let i=0;i<25;i++){
+   const item=document.createElement('span')
+   item.style.cssText='aspect-ratio:1;border-radius:6px;background:'+tile(i)
+   grid.append(item)
+  }
+  for(let j=0;j<extra*2;j++){
+   const item=document.createElement('span')
+   item.style.cssText='aspect-ratio:1;border-radius:6px;background:'+expression(5+Math.floor(j/2),j%2)
+   grid.append(item)
+  }
+  shelf.append(grid);box.append(shelf)
+ }
+ // Each game has independent boss, victory and defeat melodies.
+ const scores={
+  gamblers:[[0,3,6,7,12,10,6,3],[0,4,7,11,14,12,7,12],[7,6,3,0,-2,-5,-9,-12]],
+  inscryption:[[0,1,7,1,0,-5,-1,6],[0,7,14,15,19,14,12,7],[12,7,3,1,0,-5,-8,-12]],
+  passant:[[0,7,12,3,5,10,6,7],[7,12,16,19,24,19,16,12],[12,10,8,7,3,5,2,0]],
+  guseulbi:[[0,9,7,14,12,7,4,2],[0,4,9,14,16,21,19,12],[9,7,4,2,0,2,-3,-5]],
+  landlord:[[0,3,7,10,9,7,3,-2],[0,7,4,12,9,16,14,12],[4,3,0,-5,-2,-3,-7,-12]],
+  cloverpit:[[0,0,1,-6,0,6,1,-1],[0,3,7,12,15,19,14,12],[0,1,-1,-6,-5,-8,-11,-12]],
+  gambonanza:[[0,5,6,10,12,6,5,3],[0,12,7,16,12,19,21,24],[10,7,5,3,5,0,-2,-5]],
+  balatro:[[0,4,7,10,13,12,6,7],[4,7,10,14,16,12,19,24],[10,9,5,4,0,-2,-5,-8]],
+  roguehanafuda:[[0,2,5,9,7,2,0,-3],[0,7,9,14,12,16,19,12],[12,9,7,2,5,2,0,-5]]
+ }[id]
  const guardian='guardian-'+id+'.webp',vista='vista-'+id+'.webp'
  document.documentElement.style.setProperty('--rogue-vista','url("'+vista+'")')
  // Caption, focal point of the prop (%), musical pulse, timbre, room resonance.
@@ -136,21 +194,24 @@
   if(!(opts.music||opts.room)||!volume()||!open())return
   const v=volume()/100
   const bar=Math.floor(beat/8)%4,step=beat++%8,minor=['inscryption','cloverpit','gamblers'].includes(id)
-  const seq=boss?[0,7,3,7,-1,7,3,10]:({
+  const epilogue=id==='cloverpit'&&ending&&({2:[7,0,3,10,6,7,1,0],4:[1,0,6,1,-5,-6,-11,-12]})[variant]
+  const seq=epilogue|| (ending?scores[ending>0?1:2]:boss?scores[0]:({
    gamblers:[0,3,7,10,12,10,5,7],inscryption:[0,7,12,10,3,7,5,7],
    passant:[0,7,4,11,12,7,4,2],guseulbi:[0,4,9,12,16,12,9,7],
    landlord:[0,4,7,12,9,7,2,4],cloverpit:[0,0,7,1,0,-5,3,1],
    gambonanza:[0,7,10,12,14,10,7,5],balatro:[0,4,10,7,9,12,16,10],
    roguehanafuda:[0,2,7,9,12,9,7,2]
-  })[id]
-  const ms=Math.round(pulse*(boss ? .74 : 1))
-  const base=root*2**((boss?[0,-1,3,-5]:minor?[0,-2,-4,-5]:[0,5,-3,7])[bar]/12)
-  const f=base*2**(seq[bar===2?7-step:step]/12)
+  })[id])
+  const ms=Math.round(pulse*(ending?(ending>0?1.08:1.28):boss ? .74:1))
+  const progression=ending?(ending>0?[0,5,7,0]:[0,-5,-2,0]):boss?[0,-1,3,-5]:minor?[0,-2,-4,-5]:[0,5,-3,7]
+  const shift=ending?variant%5:boss?role:zone
+  const base=root*2**((progression[bar]+shift)/12)
+  const f=base*2**(seq[((bar===2?7-step:step)+(boss||ending?shift:0))%8]/12)
   const music=v*opts.music
   if(step!==7||bar%2===0)note(f,f,0,ms*.0016,wave,music*(wave==='square' ? .011 : .036),step%2 ? .14 : -.14)
   if(step%4===0)note(base/2,base/2,0,ms*.003,'triangle',music*.029)
   if(step===3||step===6)note(f*1.5,f*1.5,ms*.00045,ms*.001,'sine',music*.016)
-  if(boss&&step%2===0)note(root,50,0,.16,'triangle',music*.052)
+  if(boss&&!ending&&step%2===0)note(root,50,0,.16,'triangle',music*.052)
   if(step%2===0)note(band*(1+bar*.08),0,0,ms*.003,'noise',v*opts.room*.062,step<4?-.45:.45)
   timer=setTimeout(safeLoop,ms)
  }
@@ -229,8 +290,10 @@
     if(['coin','combo','rare','win'].includes(kind))frames[1].scale='1.035'
     if(kind==='sacrifice'||kind==='collapse')frames[1].filter='grayscale(1) brightness(.72)'
     if(kind==='shield'||kind==='heal')frames[1].filter='drop-shadow(0 0 9px '+color+')'
-    animate(el,frames,310)
+    if(kind==='rare')frames.splice(1,1,{filter:'drop-shadow(0 0 9px '+gold+') brightness(1.16)',scale:'1.045',offset:.42})
+    animate(el,frames,kind==='rare'?460:310)
    }
+   if(!label&&kind==='rare')label='희귀'
    if(!label)return
    const pop=document.createElement('span')
    pop.dataset.stagePop=kind;pop.setAttribute('aria-hidden','true')
@@ -244,6 +307,10 @@
     const px=face?50:xProp,py=face?34:yProp
     icon.style.cssText='display:block;flex:none;border-radius:50%;width:'+size+'px;height:'+size+'px;box-shadow:0 0 0 1px '+color
     icon.style.background='url("'+guardian+'") '+(50-px*zoom/100)*size/100+'px '+(50-py*zoom/100)*size/100+'px/'+zoom+'% no-repeat,'+mark+' center/cover'
+    if(kind==='boss'||bad||kind==='rare'||kind==='combo'||kind==='win'){
+     const n=kind==='rare'?10+zone:kind==='combo'?15+zone:role+((bad||urgent)&&kind!=='win'?5:0)
+     icon.style.background=kind==='rare'||kind==='combo'?tile(n):expression(role,(bad||urgent)&&kind!=='win')
+    }
     pop.append(icon)
     if(major)animate(icon,[{rotate:bad?'14deg':'-24deg',scale:.6},{scale:1.12,offset:.65},{rotate:'0deg',scale:1}],360)
    }
@@ -260,6 +327,11 @@
      const ray=document.createElement('i'),a=j*Math.PI/4
      ray.style.cssText='position:absolute;pointer-events:none;top:50%;left:50%;width:7px;height:7px;background:'+color+';clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)'
      pop.append(ray)
+     if(kind==='rare'){
+      const motif={gamblers:'♦',inscryption:'✧',passant:'♞',guseulbi:'◉',landlord:'●',cloverpit:'♣',gambonanza:'♜',balatro:'♠',roguehanafuda:'✿'}[id]
+      ray.textContent=motif
+      ray.style.cssText='position:absolute;top:46%;left:48%;color:'+gold+';text-shadow:0 1px 3px #100912;font:700 12px/1 system-ui'
+     }
      const dx=Math.cos(a)*(pop.offsetWidth/2+24),dy=Math.sin(a)*40
      animate(ray,[{opacity:0},{opacity:1,offset:.25},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(1.8)'}],550,()=>ray.remove())
     }
@@ -316,7 +388,7 @@
   const demo=document.createElement('button')
   demo.type='button';demo.textContent='미리 듣기 · 보기'
   demo.onclick=()=>cue('rare','연출 미리보기',demo)
-  box.append(demo);host.append(box)
+  box.append(demo);host.append(box);album(host)
  }
- window.RogueStage={intro,cue,accent,clear,settings,art,theme:danger=>{if(boss!==!!danger){boss=!!danger;beat=0}},still}
+ window.RogueStage={scene,stamp,portrait,intro,cue,accent,clear,settings,art,theme:danger=>{if(boss!==!!danger){boss=!!danger;beat=0}},still}
 })()

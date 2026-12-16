@@ -252,7 +252,7 @@ function bossInfo(){
  const id=g.route[R.stage(g)-1],[name,desc]=bosses[id]
  const index=Object.keys(bosses).indexOf(id)
  const position=(index%4)*100/3+'% '+Math.floor(index/4)*100+'%'
- return '<div class="boss"><span class="portrait" style="background-position:'+position+'"></span><div><b>'+(R.boss(g)?'보스전':'다음 보스')+' · '+name+'</b> '+desc+(R.boss(g)==='mask'?' 현재 '+(R.maskBlack(g)?'검은':'흰')+' 칸.':'')+'</div></div>'
+ return '<div class="boss">'+(window.RogueStage?.portrait?.(index,g.crumbling||g.warning?.length,'portrait')||'<span class="portrait" style="background-position:'+position+'"></span>')+'<div><b>'+(R.boss(g)?'보스전':'다음 보스')+' · '+name+'</b> '+desc+(R.boss(g)==='mask'?' 현재 '+(R.maskBlack(g)?'검은':'흰')+' 칸.':'')+'</div></div>'
 }
 function runInfo(){
  modal(title('런 정보 · '+rank())+'<p>'+levels[g.level]+' 난이도 · '+g.won+'승 · 교착 '+g.draws+'/3</p>'+bossInfo()+
@@ -342,10 +342,12 @@ function offer(o,i){
  if(o.sold)return '<div class="listing sold" aria-label="판매 완료"></div>'
  let icon,name,desc,blocked,tone=''
  if(o.kind==='piece'){
-  icon=pic(o.t);name=names[o.t];desc=movesText[o.t];blocked=pieceFull
+  const n='PNBRQK'.indexOf(o.t)
+  icon=n>=0&&window.RogueStage?.stamp?.(10+n,'',38)||pic(o.t);name=names[o.t];desc=movesText[o.t];blocked=pieceFull
  }else if(o.kind==='card'){
   const c=gambits[o.id]
-  icon=relic(o.id);name=c.name;desc=rarityNames[c.rarity]+' · '+c.desc;tone=c.rarity;blocked=cardFull||R.has(g,o.id)
+  const n=['bug','squirrel','spy','lemon'].indexOf(o.id)
+  icon=n>=0&&window.RogueStage?.stamp?.(16+n,'',38)||relic(o.id);name=c.name;desc=rarityNames[c.rarity]+' · '+c.desc;tone=c.rarity;blocked=cardFull||R.has(g,o.id)
  }else{
   icon=tokenArt(o.kind,o.tier);name=tokenNames[o.kind]+(o.kind==='capsule'?'':' '+['','Ⅰ','Ⅱ','Ⅲ'][o.tier])
   desc={slot:'무작위 기물 '+o.tier+'개 중 하나를 선택합니다.',capsule:'같은 등급의 갬빗 중 하나를 선택합니다.',pin:(o.tier+1)+'개 출구 중 한 곳에 구슬을 떨어뜨려 특수 칸을 놓습니다.'}[o.kind]
@@ -438,7 +440,9 @@ function render(){
  document.body.dataset.scene=home||!g?'home':g.phase
  document.body.dataset.stage=home||!g?'':R.stage(g)
  document.body.classList.toggle('bossFight',!!(!home&&g&&R.boss(g)&&['setup','battle'].includes(g.phase)))
- if(home||!g){root.innerHTML=homeScreen();return}
+ if(home||!g){window.RogueStage?.scene?.();root.innerHTML=homeScreen();return}
+ const rival=Object.keys(bosses).indexOf(g.route[R.stage(g)-1])
+ window.RogueStage?.scene?.(R.stage(g)-1,!!g.crumbling||!!g.warning?.length,!!R.boss(g)&&g.phase==='battle',g.phase==='clear'?1:g.phase==='lost'?-1:0,rival)
  const top='<header class="top">'+btn('home','‹ 감보난자')+'<div class="round">'+tag(levels[g.level]+(g.enhanced?' · 강화 AI':'')+' · 스테이지')+'<b>'+rank()+'</b></div><div>'+screenButtons()+amount(g.cash)+btn('info','런 정보')+'</div></header>'
  if(g.phase==='wheel'){
   root.innerHTML=top+'<section class="panel center">'+title('기물 휠')+'<div class="reels">'+[...Array(g.level>=2?2:3)].map((_,i)=>!i&&g.level?btn('cycle',pic(g.wheelPiece)+tag('눌러서 변경')):rolling()).join('')+'</div><p>첫 진형에 사용할 기물을 뽑으세요.</p>'+btn('spin','정지','primary')+'</section>';return
