@@ -435,7 +435,7 @@ for (const [id, w] of [
       let seen = new Map(),
         // Every position reached, with who moved and whether it was check (for perpetual check).
         log = [];
-      const face = (r) => (korean ? hangul[r] : names[r]);
+      const face = (r,owner) => (r==='K'&&owner===1&&w===9&&!korean?'王':korean ? hangul[r] : names[r]);
       // Undo and resume keep the whole position: board, stands, the last move and the repetition count.
       const snapshot = () => JSON.parse(JSON.stringify({ board, hands, last, seen: [...seen], log }));
       const restore = (s) => {
@@ -646,7 +646,7 @@ for (const [id, w] of [
           if (!ui.ended) return ui.paint();
           [...(ui.board.querySelector('.board-grid.shogi')?.children || [])].forEach((cell, i) => {
             const f = cell.querySelector('.koma-face');
-            if (f && board[i]) f.textContent = face(board[i].r);
+            if (f && board[i]) f.textContent = face(board[i].r,board[i].p);
           });
           key.textContent = korean ? '한글' : '漢字';
           key.setAttribute('aria-pressed', String(korean));
@@ -786,7 +786,7 @@ for (const [id, w] of [
         komadai(1, p, moves);
         moveBoard(
           ui,
-          board.map((v) => (v ? face(v.r) : '')),
+          board.map((v) => (v ? face(v.r,v.p) : '')),
           w,
           promos ? [] : moves,
           selected,

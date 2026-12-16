@@ -51,7 +51,10 @@ void main(){
  if(tex.x>=0.){
    vec4 printColor=texture(artwork,tex);
    if(printColor.a<.05)discard;
-   col=printColor.rgb*base*(.82+.18*soft)+spec*.19;
+   float wall=1.-smoothstep(.12,.8,n.z);
+   float linen=sin(tex.x*800.)*sin(tex.y*760.);
+   col=printColor.rgb*base*(.78+.22*soft+.009*linen)+spec*(.19+.16*wall);
+   col+=wall*vec3(.048,.029,.014)*(1.+grain*.18);
    outColor=vec4(col,printColor.a);
  }else outColor=vec4(col,1.);
 }`;
@@ -88,18 +91,34 @@ const safe=fn=>(...args)=>{
  catch(err){stats.errors++;failed=true;console.warn('Table mesh fallback',err)}
  return false
 };
+// Reuse staging memory for ordinary pieces. Never pin oversized board uploads.
+let staging=new Float32Array(0);
+const locations=new WeakMap();
+function uniforms(p){
+ if(!locations.has(p))locations.set(p,Object.fromEntries(['camera','frame','finish','material'].map(k=>[k,gl.getUniformLocation(p,k)])));
+ return locations.get(p)
+}
 function draw(ctx,data,cam,frame,finish,kind,img){
  const {width:w,height:h}=ctx.canvas;
  if(canvas.width!==w)canvas.width=w;
  if(canvas.height!==h)canvas.height=h;
  if(img)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
  gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STREAM_DRAW);
- gl.uniform4fv(gl.getUniformLocation(program,'camera'),cam);
- gl.uniform4fv(gl.getUniformLocation(program,'frame'),frame);
- gl.uniform1f(gl.getUniformLocation(program,'finish'),finish);
+ let payload=data;
+ if(!(data instanceof Float32Array)){
+   if(data.length>131072)payload=new Float32Array(data);
+   else{
+     if(staging.length<data.length)staging=new Float32Array(2**Math.ceil(Math.log2(data.length)));
+     payload=staging.subarray(0,data.length);payload.set(data);
+   }
+ }
+ gl.bufferData(gl.ARRAY_BUFFER,payload,gl.STREAM_DRAW);
+ const loc=uniforms(program);
+ gl.uniform4fv(loc.camera,cam);
+ gl.uniform4fv(loc.frame,frame);
+ gl.uniform1f(loc.finish,finish);
  const profile=window.tableRelief;
- gl.uniform3f(gl.getUniformLocation(program,'material'),profile?.finish==='w'||profile?.finish==='h'?1:0,profile?.finish==='m'?1:0,(profile?.id||0)*.53);
+ gl.uniform3f(loc.material,profile?.stock?.family==='wood'||profile?.finish==='w'?1:0,profile?.stock?.family==='chime'||profile?.finish==='m'?1:0,(profile?.id||0)*.53);
  gl.drawArrays(gl.TRIANGLES,0,data.length/8);
  if(gl.isContextLost())return false;
  ctx.save();ctx.resetTransform();ctx.clearRect(0,0,w,h);ctx.drawImage(canvas,0,0);ctx.restore();
@@ -163,7 +182,8 @@ function print(ctx,img,kind,angle,finish){
  const a=angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
  const profile=window.tableRelief;
  const pack=/^pack[1-7]$/.test(kind)?+kind.at(-1):0;
- const depthScale=Math.min(1.14,.85+(profile?.depth||5)*.03);
+ const stock=profile?.stock;
+ const depthScale=Math.min(1.32,(.85+(profile?.depth||5)*.03)*(stock?.edge||1));
  const unit=Math.max(w,h),thickness=Math.min(w,h)*depthScale*(pack?.04+.049*pack:kind==='lacquer'?.088:kind==='cube'?.26:kind==='paper'?.055:kind==='token'?.21:kind==='enamel'?.18:.14);
  const depth=thickness/unit,front=(h-cs*thickness)/unit/sn;
  const pixels=ctx.getImageData(0,0,w,h).data,data=[];
@@ -177,20 +197,25 @@ function print(ctx,img,kind,angle,finish){
    const u=x/w*2-1,v=y/h*2-1;
    const edge=Math.min(1,Math.max(0,(1-Math.max(Math.abs(u),Math.abs(v)))*9));
    const imprint=(lum(x,y)-.5)*edge;
-   const bevel=.11*(1-edge)**2;
+   const bevel=(stock?.family==='stone'?.17:.115)*(1-edge)**2;
    if(kind==='socket'){
      const q=Math.max(Math.abs(u),Math.abs(v));
      return .21+.79*Math.min(1,Math.max(0,(q-.59)*4.7))-.24*(1-edge)+.05*imprint
    }
    if(pack)return 1+.025*imprint-.032*(1-edge)**2;
    if(kind==='lacquer')return 1+.042*(1-u**8)*(1-v**8)+imprint*.04-bevel;
-   if(kind==='paper')return 1-.18*(1-u*u)+imprint*.037;
+   if(kind==='paper'){
+     const bend=stock?.material==='parchment'?.27:stock?.material==='satin'?.085:.15;
+     return 1-bend*(1-u*u)+imprint*.037+.038*(1-v*v)*u*u-.09*(1-edge)**2;
+   }
    if(kind==='token')return 1+.27*(1-u*u)*(1-v*v)+imprint*.13-bevel;
    if(kind==='enamel')return 1+.10*(1-u**8)*(1-v**8)+imprint*.085-bevel;
    if(kind==='cube')return 1+.035*imprint-bevel;
    return 1+imprint*.09-bevel
  }
  const corner=(x,y,z,k,u=x,v=y)=>[x/unit,y/h*front,z*relief(x,y),k,k,k,u/w,v/h];
+ const edgeBands=kind==='paper'?[[0,.43],[.18,.91],[.51,.59],[.76,.89],[1,1]]:
+   [[0,.31],[.09,.49],[.18,.43],[.72,.74],[.87,.9],[.95,1.04],[1,.94]];
  const layers=pack?Array.from({length:2*pack+1},(_,i)=>[i/(2*pack),i===2*pack?1:i%2?.92:.39]):null;
  const solid=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&pixels[(y*w+x)*4+3]>125;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -198,7 +223,7 @@ function print(ctx,img,kind,angle,finish){
    const edge=(a,b,c,d)=>{
      const p=(i,j,z,k)=>corner(i,j,z,k,x+.5,y+.5);
      // Three bands on thick parts form a recessed foot, body and rolled rim.
-     const bands=layers||(kind==='paper'?[[0,.59],[1,.94]]:[[0,.32],[.16,.51],[.78,.75],[1,.99]]);
+     const bands=layers||edgeBands;
      for(let j=1;j<bands.length;j++){
        const [lo,l]=bands[j-1],[hi,k]=bands[j];
        quad(data,p(a,b,lo*depth,l),p(c,d,lo*depth,l),p(c,d,hi*depth,k),p(a,b,hi*depth,k))

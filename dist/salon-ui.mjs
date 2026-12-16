@@ -1105,6 +1105,7 @@ function lessonStrip() {
     keys = element("div", "lesson-keys");
   if(lesson.recalling&&!right&&!lesson.preview)say.textContent='방금 성공한 수를 다시 해 보세요. 막히면 위치를 확인하세요.';
   if(last&&right)say.textContent+=' · 복습 '+lesson.recalled.size+'회, 도움 '+lesson.helps+'회';
+  head.style.setProperty('--step-progress',100*(at+1)/lessons[id].length+'%');
   say.setAttribute("aria-live", "polite");
   const key = (label, run, cls = "") => {
     const b = element("button", cls, label);
@@ -1115,6 +1116,7 @@ function lessonStrip() {
   };
   key("그만하기", endLesson);
   if(at>0)key("이전 단계",()=>lessonMove(at-1));
+  if(note&&!right&&!lesson.preview)key("이 수 연습",()=>{lesson.preview=structuredClone(lesson.prepared);lesson.recalling=false;retryMove()});
   if(lesson.preview && note)key("다시 시범",()=>{retryMove();previewMove()});
   if(lesson.preview && note && !last)key("다음 시범",()=>{lessonMove(at+1);previewMove()});
   if (lesson.preview) {
