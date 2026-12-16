@@ -212,7 +212,9 @@ const Poker=(()=>{
           Math.random()<(closing?(g.street===3?.52:.29):.08);
         if(legal.includes('raise')&&(value||steal))return 'raise';
         const draw=g.street<3&&strength(g,p)===1;
-        const price=odds*t.call*(rivals>1?.78:closing?.78:1);
+        // Multi-way limit pots before the flop pay several callers. Folding there
+        // too often gave up first place in single hands without saving chips.
+        const price=odds*t.call*(rivals>1?(g.street===0?.5:.78):closing?.78:1);
         if(cost&&adjusted<price*(draw?.89:1))return 'fold';
         return legal[0];
       }

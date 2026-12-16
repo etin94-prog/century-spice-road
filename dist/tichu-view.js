@@ -126,7 +126,8 @@ function schedule(){
     }
   }}
   if(g.turn!==0)timer=setTimeout(()=>{
-    const i=g.turn,m=Tichu.ai(g,i,botDifficulty.value),before=snap();
+    const i=g.turn;if(Tichu.callSmall?.(g,i,botDifficulty.value))Tichu.small(g,i);
+    const m=Tichu.ai(g,i,botDifficulty.value),before=snap();
     if(m)Tichu.play(g,i,m,m.cards.includes(Tichu.M)?14:0);else Tichu.pass(g,i);
     changed(moveSound(i,m,before));
   },GameSpeed.ms(500));
@@ -174,7 +175,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.a;if(!a)return;
   if(a==='start'){cardAudio.stopVoice();g=Tichu.start();$('modal').close();changed(null,'open');return;}
   let ok=false,m;const before=g&&snap();
-  if(a==='grand'||a==='continue')ok=Tichu.grand(g,a==='grand');
+  if(a==='grand'||a==='continue')ok=Tichu.grand(g,a==='grand',botDifficulty.value);
   if(a==='exchange')ok=Tichu.exchange(g,sel,botDifficulty.value);
   if(a==='small')ok=Tichu.small(g,0);
   if(a==='pass')ok=Tichu.pass(g,0);

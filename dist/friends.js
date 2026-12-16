@@ -6,6 +6,13 @@
  const names={hit:'히트',stand:'스탠드',double:'더블',split:'스플릿',insure:'보험',decline:'보험 패스',check:'체크',call:'콜',raise:'레이즈',fold:'폴드',draw:'한 장 받기',stop:'스톱',meld:'등록',attach:'붙이기',discard:'버리기',thanks:'땡큐',grand:'그랜드 티츄',small:'스몰 티츄',skip:'넘기기',pass:'패스'};
  let mode=id?F.modes[parseInt(id[3],16)]:url.searchParams.get('game'),n=Number(id?.[4]),db,me,data,s,tick=0,busy=false,clock=0,timer,choice=[],last='',notice,stamp='',autoTest=false;
  const levels=Array(4).fill('Medium'),range=n=>Array.from({length:n},(_,i)=>i);
+ // Rules cap a room at 10,000 records. One 4-seat Catan game used up to ~3,500,
+ // so a rematch past this point continues in a fresh room with the same seats.
+ const MOVE_AT=test&&+url.searchParams.get('moveAt')||5000,CAP=10000;
+ const carryKey=key=>'__friends.carry.'+key;
+ let carry=null,next=null,moving=false;
+ try{carry=id&&JSON.parse(sessionStorage.getItem(carryKey(id))||'null')}catch{}
+ if(carry)carry.levels?.forEach((v,i)=>levels[i]=v);
  const options=(items,selected,labels={})=>items.map(x=>'<option value="'+x+'" '+(x===selected?'selected':'')+'>'+(labels[x]||x)+'</option>').join('');
  function warn(e){clearTimeout(notice);$('notice').textContent=e.message||e;notice=setTimeout(()=>$('notice').textContent='',4200)}
  const ref=(path='')=>roomRef(db,id,path,'tables');
@@ -47,7 +54,9 @@
    for(let i=humans;i<n;i++)config['level'+i]=levels[i];
    e.target.disabled=true;
    try{await db.runTransaction(ref('config'),old=>old===null?config:undefined,{applyLocally:false})}catch(err){warn(err);lobby()}
-  }
+  };
+  // A carried rematch starts by itself once every previous player is seated.
+  if(!me&&carry?.humans===humans&&!carry.started){carry.started=true;$('start').click()}
  }
  const human=i=>i<data.config.humans,seat=i=>(i+1)+(i===me?' 나':human(i)?' 친구':' AI'),level=i=>human(i)?data.config.substitutes[i]:data.config['level'+i];
  const can=()=>online.connected&&!busy&&tick%n===me&&F.actor(s)===me;
@@ -59,11 +68,12 @@
   data=room;
   if(!data.config)return lobby();
   if(data.config.total!==n)throw Error('인원 설정 오류');
-  if(!s){s=F.start(mode,n,data.seed);record()}
+  if(!s){s=F.start(mode,n,data.seed,carry?.round||1);record()}
   let changed=false;
   while(data.moves?.['t'+tick]){
    const row=data.moves['t'+tick],i=tick%n,a=JSON.parse(row.action);tick++;
    if(s.scores){
+    if(i===0&&typeof a?.next==='string'&&/^fb9[0-9a-f]{29}$/.test(a.next)&&a.next.slice(3,5)===id.slice(3,5))next=a.next;
     if(a==='again'&&human(i)&&!s.ready.includes(i))s.ready.push(i);
     if(s.ready.length===data.config.humans){s=F.start(mode,n,(s.seed+2654435769)>>>0,s.round+1);last='새 대국';choice=[];record()}
     continue
@@ -74,7 +84,28 @@
    if(s.scores)record();
    changed=true;choice=[];
   }
+  if(next&&!moving)follow();
   paint(changed);schedule()
+ }
+ // Everyone keeps their seat: seat k waits until seat k-1 is taken in the new room.
+ async function follow(){
+  moving=true;
+  const levelsNow=range(n).map(i=>level(i)),round=s.round+1;
+  try{sessionStorage.setItem(carryKey(next),JSON.stringify({levels:levelsNow,humans:data.config.humans,round,seat:me}))}catch{}
+  if(me>1){
+   const until=Date.now()+20000;
+   while(Date.now()<until&&!(await db.get(roomRef(db,next,'seats/'+(me-1),'tables'))).val())await new Promise(r=>setTimeout(r,400))
+  }
+  const target=new URL(location.href);target.searchParams.set('table',next);location.assign(target)
+ }
+ async function moveRoom(){
+  if(moving||busy)return;moving=true;
+  try{
+   const key='fb9'+id.slice(3,5)+crypto.randomUUID().replaceAll('-','').slice(5);
+   await db.set(roomRef(db,key,'','tables'),{host:db.uid,seed:crypto.getRandomValues(new Uint32Array(1))[0],format:2});
+   moving=false;await send({next:key});
+   if(next!==key){moving=false;warn('새 방 안내를 기록하지 못했습니다. 다시 눌러 주세요.')}
+  }catch(e){moving=false;warn(e)}
  }
  async function send(a,sub=false){
   if(busy||!online.connected)return;
@@ -108,7 +139,7 @@
  }).join('');
  function paint(changed=false){
   const g=s.g,t=F.actor(s),on=can(),ready=tick%n===me&&!busy&&online.connected;
-  $('status').textContent=!online.connected?'다시 연결 중':s.scores?'결과 · '+s.round+'전':seat(t)+(on?' 차례':t===me?' 준비 중':' 차례')+' / 내 자리 '+(me+1);
+  $('status').textContent=tick>=CAP-n?'이 방의 기록 한도에 도달했습니다. 새 초대방을 만들어 주세요.':!online.connected?'다시 연결 중':s.scores?'결과 · '+s.round+'전':seat(t)+(on?' 차례':t===me?' 준비 중':' 차례')+' / 내 자리 '+(me+1);
   const key=[s.round,s.steps,on,s.ready.join(''),s.scores&&ready].join(':');
   if(stamp===key)return;stamp=key;
   const map=s.id==='catan'&&!s.scores;
@@ -119,7 +150,7 @@
   }
   if(s.scores){
    desk.innerHTML='<article><h2>'+titles[mode]+' · 최종 순위</h2>'+range(n).sort((a,b)=>s.scores[b]-s.scores[a]).map(i=>'<p>'+(1+s.scores.filter(v=>v>s.scores[i]).length)+'위　'+seat(i)+'　'+s.scores[i]+'</p>').join('')+'<button id="again" '+(!ready||s.ready.includes(me)?'disabled':'')+'>'+(s.ready.includes(me)?'준비 완료':ready?'같은 멤버로 다시':'친구 준비 대기')+'</button></article>';
-   $('again').onclick=()=>send('again');return
+   $('again').onclick=()=>me===0&&tick>=MOVE_AT?moveRoom():send('again');return
   }
   let field='',hand=[],acts='',note='',handlers=[];
   function button(a,title=names[a]){acts+='<button data-a="'+(handlers.push(a)-1)+'">'+title+'</button>'}

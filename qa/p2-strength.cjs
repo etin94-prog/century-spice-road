@@ -32,9 +32,11 @@ function load(game,old){
  }
  // Route all four exchanges through the correct team's policy.
  if(game==='tichu'&&!old){
-   const hook='return giftsFor(p,typeof level';
-   assert(src.includes(hook));
-   src=src.replace(hook,'return (j+1)%2===match.team?giftsFor(p,match.grade):match.oldGift(p,typeof level');
+   const hook='return giftsFor(p,lv)',call="if(!p.call&&lv!=='Hell'&&";
+   assert(src.includes(hook)&&src.includes(call));
+   src=src.replace(hook,'return (j+1)%2===match.team?giftsFor(p,lv):match.oldGift(p,lv)')
+     // Only a policy with callSmall defers Hell's declaration to its first turn.
+     .replace(call,"if(!p.call&&(((j+1)%2===match.team||match.baseNew)?lv!=='Hell':true)&&");
  }
  if(game==='gostop')return Function(src.replace(/export /g,'')+'\nreturn {start,ai,play}')();
  const m={exports:{}};
@@ -110,10 +112,13 @@ function tichu(seed,h){
  Math.random=rng(seed+Math.imul(round,0x9e3779b9));
  if(!round)g=A.start();else A.deal(g);
  const strength=hand=>hand.reduce((s,c)=>s+(c===A.DR?3:c===A.PH?2:A.rank(c)>=13?1:0),0);
- A.grand(g,strength(g.p[0].hand)>=6);
- if(strength(g.p[0].hand)>=8)A.small(g,0);
- match.team=h;match.oldGift=B.giftsFor;
- A.exchange(g,(h===0?A:B).giftsFor(g.p[0],h===0?grade:base),base);
+ match.team=h;match.oldGift=B.giftsFor;match.baseNew=!!B.callSmall;
+ const own=h===0?A:B,lv0=h===0?grade:base;
+ // Each team declares with its own policy. The reference bot always used strength 6.
+ const call=j=>j%2===h||match.baseNew?(j%2===h?grade:base):'Medium';
+ A.grand(g,own.callGrand?own.callGrand(g.p[0].hand,lv0):strength(g.p[0].hand)>=6,call);
+ if(!(own.callSmall&&lv0==='Hell')&&strength(g.p[0].hand)>=8)A.small(g,0);
+ A.exchange(g,own.giftsFor(g.p[0],lv0),j=>j%2===h?grade:base);
  for(let k=0;g.phase!=='result';k++){
  assert(k<500);const i=g.turn;
  if(g.phase==='dragon'){const a=(g.turn+1)%4,b=(g.turn+3)%4;assert(A.gift(g,g.p[a].hand.length>=g.p[b].hand.length?a:b));continue;}
@@ -123,22 +128,27 @@ function tichu(seed,h){
    });
    if(seat!=null){assert(A.play(g,seat,A.legal(g,seat)[0]));continue}
  }
+ if((i%2===h?A:B).callSmall?.(g,i,i%2===h?grade:base))assert(A.small(g,i));
  const m=(i%2===h?A:B).ai(g,i,i%2===h?grade:base);assert(m?A.play(g,i,m,m.cards.includes(A.M)?14:0):A.pass(g,i));
  }
- if(!full)return (1+Math.sign(g.delta[h]-g.delta[1-h]))/2;
- if(Math.max(...g.totals)>=1000&&g.totals[0]!==g.totals[1])return Number(g.totals[h]>g.totals[1-h]);
+ if(!full){chips+=g.delta[h]-g.delta[1-h];return (1+Math.sign(g.delta[h]-g.delta[1-h]))/2}
+ if(Math.max(...g.totals)>=1000&&g.totals[0]!==g.totals[1]){chips+=(g.totals[h]-g.totals[1-h])/g.round;return Number(g.totals[h]>g.totals[1-h])}
  }
  throw Error('match timeout '+seed);
 }
 
+// P2_SESSION=5 replays the friend room: five hands at most, no rebuys,
+// and the session ends early once a single seat holds chips.
+const session=Number(process.env.P2_SESSION)||0;
 function poker(seed,h,n){
  Math.random=rng(seed);const g=A.start(n,200,full?0:5);g.noLimit=game.startsWith('nl');
  if(g.noLimit)g.lastRaise=10;
- for(let round=0;round<(full?25:1);round++){
+ for(let round=0;round<(session||(full?25:1));round++){
   const order=seed+Math.imul(round,0x9e3779b9);
   if(round){
+   if(session&&g.players.filter(p=>p.chips>0).length<2)break;
    Math.random=rng(order);
-   if(!g.players[0].chips){g.players[0].chips=200;g.players[0].buyin+=200;}
+   if(!session&&!g.players[0].chips){g.players[0].chips=200;g.players[0].buyin+=200;}
    A.deal(g);
   }
   for(let k=0;g.phase==='bet';k++){assert(k<100);Math.random=rng(order+1234567+k*463);assert(A.play(g,(g.turn===h?A:B).ai(g,g.turn===h?grade:base)))}
@@ -179,6 +189,7 @@ function bj(seed,n,B){
 
 if(process.env.P2_FAST==='1')console.log('Using equivalent seven-card evaluator in both bots');
 if(full)console.log('1000-point Tichu / 25-hand poker / 1000-hand blackjack');
+if(session)console.log('poker friend-room session of',session,'hands, no rebuy');
 for(game of games.split(',')){
  if(process.env.P2_HARD){assert(+game);console.log('vs Hard')}
  A=load(game,false);B=process.env.P2_HARD?A:load(game,true);
@@ -203,7 +214,7 @@ for(game of games.split(',')){
   }
   // Rotation cancels seat advantage. Use the seed, not each seat, as the sampling unit.
   const d=sum/N,ci=1.96*Math.sqrt(Math.max(0,sq-N*d*d)/N/(N-1)),old=(1-d)/n;
-  if(['poker','nl','blackjack'].includes(game)){
+  if(['poker','nl','blackjack','tichu'].includes(game)){
     const avg=cs/N,err=1.96*Math.sqrt(Math.max(0,css-N*avg*avg)/N/(N-1));
     console.log('chip mean and 95% CI',...[avg,avg-err,avg+err].map(x=>x.toFixed(3)));
   }
