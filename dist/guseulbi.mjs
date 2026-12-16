@@ -66,6 +66,8 @@ function beep(freq,length=.09,type='triangle',volume=.05,x=G.W/2){
  if(!store.opt.sound||document.hidden)return
  const now=performance.now()
  if(now-lastBeep<28)return
+ // While the target bell rings, pins, wheels and chain notes wait (E9-P4b).
+ if(now<(ui.duck||0)&&!ui.bell)return
  lastBeep=now
  try{
   audio??=new AudioContext()
@@ -234,7 +236,7 @@ function refresh(){
   <div class="row"><button type="button" data-act="reroll" ${run.springs<1?'disabled':''}>다시 뽑기 <small>태엽 −1</small></button><button type="button" data-act="skip">건너뛰기 <small>태엽 +1</small></button></div>`
  }else if(run.phase==='place'){
   const d=GADGETS[run.hand]
-  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p><p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
+  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p>${G.launchX(run)!=null?`<p class="muted" data-next-lane>다음 구슬은 투입구 ${Math.round(G.launchX(run)/G.W*100)}% 지점에서 떨어집니다. 판 위 점선을 참고하세요.</p>`:''}<p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
  }else if(run.phase==='aim'){
   html=G.launchX(run)!=null?`<p class="guide">투입구에서 구슬이 자동으로 떨어집니다.</p><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button>`:`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
@@ -536,7 +538,7 @@ function act(name,el){
  if(name==='drop'){
   if(run.phase!=='aim'||ui.moving!=null)return
   void enterFullscreen()
-  sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false
+  sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false;ui.goalRung=false;ui.duck=0
   consume();refresh()
  }
 }
@@ -597,6 +599,16 @@ function consume(){
   else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12,'triangle',.05,e.x)}
   else if(e.k==='spawn'||e.k==='warp')ring(e,'#ae91ff',24)
  }
+ // E9-P4b: the target used to be announced only after the drop, right on top of the last
+ // chain notes and in the same triangle voice. Ring it once, the moment it is crossed,
+ // in a higher bell voice, and hold the chain notes back while it sounds.
+ if(!ui.goalRung&&run.mode!=='practice'&&run.earned<G.quota(run)&&run.earned+sim.gain>=G.quota(run)){
+  ui.goalRung=true;ui.duck=now+480
+  const bell=(f,d)=>{ui.bell=true;lastBeep=0;beep(f,d,'sine',.08);ui.bell=false}
+  bell(1319,.2);setTimeout(()=>bell(1760,.26),130)
+  text(G.W/2,G.TOP_Y+80,'목표 달성','#8ff0d5',17)
+  window.RogueStage?.cue('coin','목표 달성','.board canvas')
+ }
  for(const s of sums.values())if(s.gadget||s.a>=3){
   text(s.x,s.y-16,'+'+won(s.a),s.gadget?'#ffe08a':'#f7ecd2',s.a>=50?16:s.a>=10?13:11)
   if(s.gadget&&s.m>1)text(s.x,s.y-31,'×'+Number(s.m.toFixed(2)),'#8ff0d5',9)
@@ -614,7 +626,7 @@ function settle(){
  else if(run.phase==='over'){beep(147,.5,'sawtooth',.05);record()}
  else{
   if(result.cleared){window.RogueStage?.cue('win','장날 통과');fanfare([2,4,7]);say(before+'번째 장날 통과!')}
-  else if(result.targetReached)fanfare([2,4])
+  else if(result.targetReached&&!ui.goalRung)fanfare([2,4])
   save()
  }
  refresh()
@@ -802,6 +814,16 @@ function draw(now){
   })
   ball(c,ui.aim,G.TOP_Y+Math.sin(t*4)*2,{})
   if(G.has(run,'twin'))ball(c,ui.aim+(ui.aim<G.W/2?22:-22),G.TOP_Y+Math.cos(t*4)*2,{})
+ }
+ // E9: while placing, show where the next auto drop enters so the device can be put under it.
+ const nextLane=!sim&&(run.phase==='place'||ui.moving!=null)?G.launchX(run):null
+ if(nextLane!=null){
+  c.save();c.strokeStyle='#ffd98a99';c.lineWidth=1.5;c.setLineDash([4,5])
+  c.beginPath();c.moveTo(nextLane,G.TOP_Y+4);c.lineTo(nextLane,G.BIN_Y-30);c.stroke();c.setLineDash([])
+  c.fillStyle='#ffd98a';c.beginPath();c.moveTo(nextLane-7,G.TOP_Y);c.lineTo(nextLane+7,G.TOP_Y);c.lineTo(nextLane,G.TOP_Y+10);c.closePath();c.fill()
+  const lx=Math.max(34,Math.min(G.W-34,nextLane)),ly=G.TOP_Y+50
+  c.fillStyle='#2b1d26e6';c.beginPath();c.roundRect?c.roundRect(lx-29,ly-10,58,19,9):c.rect(lx-29,ly-10,58,19);c.fill()
+  c.fillStyle='#ffd98a';c.font='600 11px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('다음 낙하',lx,ly);c.restore()
  }
  if(sim)for(const b of sim.balls){
   const speed=Math.hypot(b.vx,b.vy)
