@@ -587,3 +587,8 @@ html.pz-rotated body{overflow:hidden;position:fixed;inset:0}
 html.pz-rotated #game{position:fixed;top:0;left:0;width:100dvh;height:100dvw;overflow:auto;transform-origin:top left;transform:translateX(100dvw) rotate(90deg)}
 html.pz-rotated dialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;max-width:min(94dvh,640px);max-height:92dvw;overflow:auto;translate:-50% -50%;rotate:90deg}
 html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(90deg);max-width:80dvh}
+
+.boss .fight .board{outline:2px solid #ffc771;outline-offset:-2px;box-shadow:inset 0 0 20px #9c3f24}
+.fight .sq.check{box-shadow:inset 0 0 0 3px #ffdf73,inset 0 0 14px #921719}
+.fight .sq.last:not(.check):not(.selected){background-image:linear-gradient(135deg,#ffe68a33,#ffe68a00)}
+.fight .sq.selected{box-shadow:inset 0 0 0 2px #fff5ad}

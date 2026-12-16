@@ -76,7 +76,7 @@
           <div class="meter"><div style="width:${pct}%"></div></div>
         </div>
         <div class="strip"><span class="${s.white?'gold':'red'}">${s.white?'999':'666'}　${E.risk(s)}%</span><span>행운 +${E.stats(s).luck}</span><span>상금 ${money(s.pot)}</span></div>
-        <div class="machine">
+        <div class="machine" data-alarm="${!ready()&&s.left===0?'last':s.day>=3?'late':'normal'}">
         <div class="marquee">${busy?'…':active?'SPIN!!!':s.receipt?'NO SPINS LEFT':'♣ CLOVER PIT ♣'}</div>
         <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+icons[busy?(i+1)%7:v]+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
         ${!active&&!busy?'<div class="purchase"><b>'+(s.receipt?'♠　라운드 종료　♠':'스핀을 선택하세요')+'</b><div class="controls">'+(s.end?nav('end','결과 보기','primary'):
@@ -241,7 +241,7 @@
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
       return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
-      case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+      case 'end':return [D.endings[s.end][0],(window.RogueStage?.art(['dawn','loop'].includes(s.end))||'')+sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
 
@@ -268,7 +268,10 @@
     const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=icons[(i+frame+Math.floor(i/5))%7]})},70):0
     for(let x=0;x<5;x++)setTimeout(()=>{
       for(let i=x;i<15;i+=5){tiles[i].innerHTML=icons[s.grid[i]];tiles[i].classList.add('stop')}
-      if(step)tone(135+22*x,.07,'square')
+      if(step){
+       tone(135+22*x,.07,'square')
+       window.RogueStage?.cue('move','',tiles[5+x],(x-2)*.38)
+      }
     },step*(x+2))
     setTimeout(()=>{
       clearInterval(reel);busy=false;render()
@@ -288,6 +291,10 @@
         root.querySelector('.machine').classList.add(s.white?'blessing':'omen')
         ;(s.white?[330,494,659]:[115,76,43]).forEach((v,i)=>tone(v,.65,s.white?'sine':'sawtooth',i*.16))
       }
+      window.RogueStage?.theme(!ready()&&s.left===0)
+      if(s.hits.length>=3)window.RogueStage?.cue('rare','동시 당첨 ×'+s.hits.length,'.marquee')
+      else if(s.hits.length)window.RogueStage?.cue('coin','','.tile.hit')
+      else if(s.spins===1&&!ready()&&!s.left)window.RogueStage?.cue('danger','마지막 스핀','.marquee')
       if(s.hits.length)[392,494,587,784].forEach((v,i)=>tone(v,.22,'triangle',i*.06))
       if(s.end){tone(40,1.6,'sawtooth');show('end')}
       else root.querySelector('[data-a="spin"]')?.focus({preventScroll:true})
@@ -340,6 +347,10 @@
       if(s.end)page='end'
     }
     save();render();show(page)
+    if(a==='pay')window.RogueStage?.cue('win','납부 완료','dialog h2')
+    else if(a==='deposit')window.RogueStage?.cue('coin','입금 완료','dialog h2')
+    else if(a==='buy'||a==='fuse')window.RogueStage?.cue('rare',a==='buy'?'부적 획득':'합성','dialog h2')
+    else if(a==='answer')window.RogueStage?.cue('check','','.machine')
   })
   dialog.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement))return

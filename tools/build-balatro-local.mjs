@@ -16,6 +16,7 @@ const html=images(read('balatro.html').toString().replace(/<link rel="stylesheet
  .replace('<link rel="manifest" href="balatro.webmanifest">','')
  .replace('<link rel="apple-touch-icon" href="balatro-icon-180.png">','')
  .replace('</head>',()=>'<script>globalThis.__balatroLocalTracks='+JSON.stringify(tracks)+'</script></head>')
+ .replace('<script defer data-stage="balatro" src="rogue-stage.js"></script>',()=>'<script data-stage="balatro">'+read('rogue-stage.js')+'</script>')
  .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>')
  .replace(/<script src="wallet\.js[^"]*"><\/script>/,'')
  .replace(/<script src="account-sync\.js[^>]*><\/script>/,'')

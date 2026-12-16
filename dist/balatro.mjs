@@ -430,7 +430,7 @@ const jimboWin=['완벽했어요! 하우스가 할 말을 잃었네요!','이 �
 const jimboLine=won=>{const list=won?jimboWin:jimboLose;let h=s.ante*31;for(const ch of String(s.seed))h=(h*33+ch.charCodeAt(0))%9973;return list[h%list.length]}
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+jimboLine(s.phase==='won')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(window.RogueStage?.art(s.won||s.phase==='won')||'')+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+jimboLine(s.phase==='won')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 // Hand names under a planet stay on one line: squeezed a little when slightly
 // too wide, slid sideways when a squeeze would make them unreadable.
@@ -455,7 +455,8 @@ function render(){
  document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')+(!home&&s.phase==='play'&&s.blind===2?' bossfight':'')+(!home&&s.phase==='play'&&s.left===1&&!busy?' crisis':'')
  if(!home&&s)document.body.style.setProperty('--boss','hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)')
  background(home?'title':s.phase==='won'?'ending':s.phase==='lost'?'play':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet,home?1:s.ante)
- app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
+ window.RogueStage?.theme(!home&&s?.blind===2)
+ app.innerHTML=home?title():'<div class="table" data-stage-mode="'+(s.ante>8?'endless':s.blind===2?'boss':'regular')+'">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
  if(coach){
   const l=talk(),focus=l.target&&app.querySelector(l.target)
@@ -935,6 +936,9 @@ async function submit(){
   const steps=fast?result.steps.slice(-1):result.steps
   for(const [i,x] of steps.entries()){
    $('#handname').textContent=x.label;$('#formula').innerHTML=bar(x.c,x.m)
+   const formulaStep=$('#formula')
+   formulaStep.dataset.op=x.again?'again':x.x>1?'multiply':x.dm?'add':'chips'
+   if(!fast&&(x.again||x.x>=2))window.RogueStage?.cue(x.again?'combo':'rare',x.again?'재발동':'×'+fmt(x.x),formulaStep)
    $('#formula').classList.toggle('on-fire',old+x.c*x.m>=Number($('progress').max))
    const el=x.joker!=null?$('[data-a="inspect j '+(s.j.includes(jrefs[x.joker])?s.j.indexOf(jrefs[x.joker]):x.joker)+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
@@ -961,6 +965,7 @@ async function submit(){
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=Number.isNaN(E.target(s))?0:meter(old+result.total)
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
+  if(s.phase==='cash'&&s.blind===2)window.RogueStage?.cue('win',s.ante===8?'최종 앤티 돌파':'보스 돌파','#formula')
   if(s.phase==='cash'){if(!(s.blind===2&&stinger(s.ante===8?'final':'boss')))sound('win')}else if(s.phase==='lost'){if(!stinger('lose'))sound('lose')}else sound('money')
   await delay(fast?80:330/speed())
   clearTags(opt.scoreTag!=='brief')
@@ -1518,6 +1523,6 @@ if(storage.owner){
 
 
 if(typeof window!=="undefined"){
- window.deskVolume=()=>Number(opt.sound)
+ window.deskVolume=()=>opt.sound?(opt.soundVolume??80)/100:0
  window.lessonVolume=()=>opt.sound?(opt.soundVolume??80)/100:0
 }

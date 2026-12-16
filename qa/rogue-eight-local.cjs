@@ -9,6 +9,7 @@ for(const name of entries){
  const html=fs.readFileSync(path.resolve(__dirname,'..',filename),'utf8')
  assert.doesNotMatch(html,/<script[^>]+\bsrc=/i,filename+' requires an external script')
  assert(html.includes('customElements.define(\"rogue-lesson\"')||html.includes("customElements.define('rogue-lesson'"),filename+' missing lesson script')
+ assert(html.includes('data-stage="'+name+'"')&&html.includes('window.RogueStage='),filename+' missing effects')
  assert(html.includes('data-game="'+name+'"'),filename+' missing lesson host')
  const map=html.match(/<script type="importmap">([\s\S]*?)<\/script>/)
  const entry=html.match(/<script type="module">([\s\S]*?)<\/script>/)

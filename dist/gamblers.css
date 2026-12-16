@@ -155,3 +155,15 @@ dialog .option{padding:10px;gap:3px}
  .table .empty{padding:12px 8px;font-size:12px}
  .paper>b{font-size:15px}.paper small{font-size:12px}.paper em{font-size:10px}
 }
+
+.felt[data-region]{--inlay:#d9af63;box-shadow:inset 0 0 0 1px var(--inlay),inset 0 0 55px #001b27a6}
+.felt[data-region="despair"]{--inlay:#ce9bfb;background:radial-gradient(ellipse,#463854,#191c32)}
+.felt[data-region="apathy"]{--inlay:#88d0e4;background:radial-gradient(ellipse,#245361,#101e30)}
+.felt[data-region="anxiety"]{--inlay:#ff996d;background:radial-gradient(ellipse,#65383b,#211b23)}
+.felt .spread .empty{background:var(--stage-seal) left center/30px no-repeat;line-height:34px;padding-left:36px}
+.felt .face.boss{outline:2px solid var(--inlay);box-shadow:0 0 12px #ff994988}
+.felt .life{font-variant-numeric:tabular-nums}
+.felt .line{border-color:var(--inlay)}
+.felt .side.critical .life{color:#ff9b83;text-shadow:0 0 8px #ab2828}
+.felt .side.critical .face{outline:2px solid #ff856d;box-shadow:0 0 12px #dd3c28aa}
+.felt .paper.foil{box-shadow:inset 0 0 0 2px #fff8,0 0 10px #99f8e077}

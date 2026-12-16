@@ -62,8 +62,8 @@ function say(text){
  status.textContent=text;status.classList.add('show')
  clearTimeout(sayTimer);sayTimer=setTimeout(()=>status.classList.remove('show'),2600)
 }
-function beep(freq,length=.09,type='triangle',volume=.05){
- if(!store.opt.sound)return
+function beep(freq,length=.09,type='triangle',volume=.05,x=G.W/2){
+ if(!store.opt.sound||document.hidden)return
  const now=performance.now()
  if(now-lastBeep<28)return
  lastBeep=now
@@ -72,7 +72,13 @@ function beep(freq,length=.09,type='triangle',volume=.05){
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type=type;o.frequency.value=freq
   g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+length)
-  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+length)
+  o.connect(g)
+  if(audio.createStereoPanner){
+   const pan=audio.createStereoPanner()
+   pan.pan.value=Math.max(-.85,Math.min(.85,x*2/G.W-1))
+   g.connect(pan).connect(audio.destination)
+  }else g.connect(audio.destination)
+  o.start(t);o.stop(t+length)
  }catch{}
 }
 const SCALE=[0,2,4,7,9,12,14,16,19,21,24]
@@ -240,7 +246,7 @@ function refresh(){
   html=`<h3>장날 통과! 부적 하나를 고르세요</h3>${spare?`<p class="muted">남은 낙하 ${spare}번을 태엽 ${spare}개로 바꿨습니다.</p>`:''}<div class="cards n${run.offer.length}">${run.offer.map(relicCard).join('')}</div>`
  }else{
   const win=run.phase==='won'
-  html=`<h3>${win?'여덟 장날을 모두 치렀습니다!':'공방 문을 닫았습니다'}</h3>
+  html=`${window.RogueStage?.art(win)||''}<h3>${win?'여덟 장날을 모두 치렀습니다!':'공방 문을 닫았습니다'}</h3>
   <p class="muted">${win?'공방을 지켜 냈습니다.':run.stage+'번째 장날의 목표 '+won(need)+'냥에 '+won(Math.max(0,need-run.earned))+'냥이 모자랐습니다.'}</p>
   <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li><li><span>가장 큰 낙하</span><b>${won(run.best)}냥</b></li>${scoreRows(run.ledger,3)}</ul>
   <div class="row"><button type="button" class="primary" data-act="again">다시 하기</button><button type="button" data-act="title">처음 화면</button></div>`
@@ -321,7 +327,7 @@ function selectSlot(s,confirmed=false){
  const old=run.grid[s.i]
  if(old&&ui.replace!==s.i&&!confirmed){ui.replace=s.i;say('한 번 더 선택하면 '+josa(GADGETS[old.id].name,'을','를')+' 치우고 놓습니다.');return}
  ui.replace=null
- if(G.place(run,s.i)){ui.flash[s.i]=performance.now();beep(660,.12);save();refresh()}
+ if(G.place(run,s.i)){ui.flash[s.i]=performance.now();beep(660,.12);save();refresh();window.RogueStage?.cue('place','','.board canvas')}
 }
 function down(e){
  inspectCandidate=null
@@ -542,6 +548,7 @@ document.addEventListener('click',e=>{
  }
  else if(run&&!sim&&G.pick(run,Number(el.dataset.pick))){
   beep(587,.12);save();refresh()
+  if(run.phase==='place')window.RogueStage?.cue(GADGETS[run.hand]?.rare>1?'rare':'place','','.board canvas')
   if(run.phase==='place'&&e.detail===0)canvas.focus()
  }
 })
@@ -569,16 +576,17 @@ function consume(){
    if(sum){sum.a+=e.a;if(sum.m!==e.m)sum.m=1}
    else sums.set(key,{x:e.x,y:e.y,a:e.a,gadget:e.slot!=null,m:e.m})
   }else if(e.k==='hit'){
-   ui.flash[e.slot]=now;beep(note(combo++),.1,e.depth?'sine':'triangle')
+   ui.flash[e.slot]=now;beep(note(combo++),.1,e.depth?'sine':'triangle',.05,e.x)
+   if(combo===5||combo===10||combo%25===0)window.RogueStage?.cue('combo','장치 '+combo+'회',null,e.x*2/G.W-1)
    if(e.depth){
     ring(e,'#ff8cac',28)
     if(e.from&&!reducedMotion.matches&&ui.fx.length<140)ui.fx.push({k:'link',x:e.x,y:e.y,from:e.from,born:now})
    }
-  }else if(e.k==='pin'){ring(e,'#f7ecd2',9);beep(1500+Math.random()*300,.03,'sine',.018)}
+  }else if(e.k==='pin'){ring(e,'#f7ecd2',9);beep((run.board==='glass'?2050:run.board==='hill'?920:1500)+Math.random()*180,.03,'sine',.018,e.x)}
   else if(e.k==='exit'){ring(e,'#8fe3c2',30);if(e.a)text(e.x,e.y,'+'+won(e.a),'#8fe3c2',14);beep(196,.16,'sine',.06)}
   else if(e.k==='blast')ring(e,'#ff9660',90)
   else if(e.k==='wall')ring(e,'#ffe08a',12)
-  else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12)}
+  else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12,'triangle',.05,e.x)}
   else if(e.k==='spawn'||e.k==='warp')ring(e,'#ae91ff',24)
  }
  for(const s of sums.values())if(s.gadget||s.a>=3){
@@ -597,7 +605,7 @@ function settle(){
  if(run.phase==='won'){fanfare([0,2,4,5,7,9,10]);record()}
  else if(run.phase==='over'){beep(147,.5,'sawtooth',.05);record()}
  else{
-  if(result.cleared){fanfare([2,4,7]);say(before+'번째 장날 통과!')}
+  if(result.cleared){window.RogueStage?.cue('win','장날 통과');fanfare([2,4,7]);say(before+'번째 장날 통과!')}
   else if(result.targetReached)fanfare([2,4])
   save()
  }
@@ -623,11 +631,28 @@ function paintBoard(c){
  const timber=c.createLinearGradient(0,0,G.W,G.H)
  timber.addColorStop(0,'#f4c78c');timber.addColorStop(.48,'#b36e4a');timber.addColorStop(1,'#e6a56a')
  const cloth=c.createLinearGradient(0,0,0,G.H)
- cloth.addColorStop(0,'#604035');cloth.addColorStop(1,'#3c2632')
+ const [light,dark]=({yard:['#604035','#3c2632'],canal:['#144e5d','#142743'],hill:['#305341','#172d30'],glass:['#56426b','#292143']})[run.board]
+ cloth.addColorStop(0,light);cloth.addColorStop(1,dark)
  c.fillStyle='#472630';c.fillRect(0,0,G.W,G.H)
  paintedPlate(c,2,4,G.W-4,G.H-8,13,timber,'#69382e',2)
  paintedPlate(c,5,8,G.W-10,G.H-16,11,timber,'#ffe1a6',1)
  paintedPlate(c,12,39,G.W-24,G.BIN_Y-27,8,cloth,'#4a282c',3)
+ // Inlaid waves, ridges, cut glass and garden rosettes are cached once per board.
+ c.save()
+ c.strokeStyle='#ffe8ba20';c.lineWidth=1.1
+ for(let y=62;y<G.BIN_Y-28;y+=54)for(let x=36;x<G.W-18;x+=48){
+  c.beginPath()
+  if(run.board==='canal'){
+   for(const radius of [8,13,18]){c.moveTo(x-radius,y);c.arc(x,y,radius,Math.PI,Math.PI*2)}
+  }else if(run.board==='hill'){
+   c.moveTo(x-19,y+8);c.lineTo(x-2,y-12);c.lineTo(x+12,y+8);c.lineTo(x+19,y-3)
+  }else if(run.board==='glass'){
+   c.moveTo(x,y-16);c.lineTo(x+10,y);c.lineTo(x,y+16);c.lineTo(x-10,y);c.closePath()
+   c.moveTo(x,y-16);c.lineTo(x,y+16)
+  }else for(let j=0;j<4;j++){c.moveTo(x,y);c.ellipse(x+Math.cos(j*Math.PI/2)*6,y+Math.sin(j*Math.PI/2)*6,6,3,j*Math.PI/2,0,Math.PI*2)}
+  c.stroke()
+ }
+ c.restore()
  c.fillStyle='#ffcc8826'
  for(let i=0;i<170;i++)c.fillRect(16+(i*97)%(G.W-32),49+(i*211)%(G.BIN_Y-55),i%3+1,1)
  const center=G.W/2,profile=frameProfile(run.board,G.layout(run.board).slots,G.W,G.BIN_Y)

@@ -364,7 +364,7 @@ const drawReason={long:'150턴 안에 승부가 나지 않았습니다.',stalema
 function resultUI(){
  if(g.phase==='win'||g.phase==='loss'){
   const win=g.phase==='win'
-  return `<h2>${win?(g.custom?'대국 승리':'그랜드마스터'):'런 종료'}</h2><p>${g.wins}승 · 건너뛰기 ${g.skips}회 · 시드 ${g.initialSeed}</p><div class="row">${btn('home','메뉴')}${win&&!g.custom?btn('endless','무한 모드 계속','green'):btn('new','새 게임','green')}</div>`
+  return `${window.RogueStage?.art(win)||''}<h2>${win?(g.custom?'대국 승리':'그랜드마스터'):'런 종료'}</h2><p>${g.wins}승 · 건너뛰기 ${g.skips}회 · 시드 ${g.initialSeed}</p><div class="row">${btn('home','메뉴')}${win&&!g.custom?btn('endless','무한 모드 계속','green'):btn('new','새 게임','green')}</div>`
  }
  const draw=g.result==='무승부',loss=R.lost(g)
  if(!draw&&!loss)return payout(R.winnings(g))
@@ -416,6 +416,8 @@ function dialogUI(){
 }
 // Visual playback only. A move or undo replaces the board and cancels the sequence.
 function opening(b){
+ window.RogueStage?.theme(R.boss(g))
+ if(R.boss(g))window.RogueStage?.cue('boss','보스전','.fight .board')
  const turn=root.querySelector('.turn')
  if(!turn)return
  const pulse=(el,frames,start,duration,fill='none')=>el?.animate(frames,{delay:pace(start),duration:pace(duration),fill,easing:'ease-out'})
@@ -478,6 +480,14 @@ function render(){
   }
  }
  if(animation&&!home&&battle()){
+  const stage=window.RogueStage,to=root.querySelector('[data-a="sq:'+g.b.last?.[1]+'"]')
+  const king=root.querySelector('.sq.check')
+  if(g.result)stage?.cue(R.lost(g)?'loss':g.result==='무승부'?'stand':'win',g.result,to)
+  else if(animation.promotion)stage?.cue('rare','승진',to)
+  else if(king)stage?.cue('check',g.b.streak>1?'연속 체크':'체크',king)
+  else if(g.b.hold===1&&g.b.side===1)stage?.cue('shield','목표 유지 1 / 2',to)
+  else if(g.b.side===1&&[35,140].includes(g.b.turn)&&g.b.turn===(g.b.modes.includes('rush')?35:140)&&!g.b.modes.includes('mate'))stage?.cue('danger','턴 제한 임박',to)
+  else stage?.cue(animation.capture?'hit':'move','',to)
   effects(g.b)
   const delta=g.b.money-(animation.money??g.b.money)
   if(delta&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -517,7 +527,7 @@ function sellTarget(){
 function play(a){
  const capture=!!g.b.a[a.j],shooter=capture&&'AaT'.includes(g.b.a[a.i]?.t)?a.i:null
  const money=g.b.money,elapsed=Math.max(0,Date.now()-(g.b.started||Date.now()))/1000
- if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,stationary:a.coin!=null||a.forge};restartClock();reset();sound(g.result?660:405)}
+ if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,promotion:!!a.up,stationary:a.coin!=null||a.forge};restartClock();reset();sound(g.result?660:405)}
  else notice('체크를 해소하는 합법적인 수를 선택하세요.')
 }
 function square(i,enemy=false){
@@ -614,7 +624,11 @@ function action(raw){
   break
  }
  case 'use':play({coin:item,i:-1});break
- case 'undo':R.undo(g);if(g.b)restartClock();reset();break
+ case 'undo':{
+  const previous=g.b;R.undo(g);if(g.b)restartClock();reset()
+  if(previous!==g.b)window.RogueStage?.cue('undo','한 수 무르기','.fight .board')
+  break
+ }
  case 'askResign':popup='resign';break
  case 'resign':g.result='패배';record(data,g,false);R.settle(g);reset();break
  case 'settle':

@@ -288,7 +288,7 @@ function board(){
   const mark=t?'<span class="tile '+t+(g.spent.includes(i)?' spent':'')+'">'+tiles[t][1]+'</span>':''
   cells+=btn('cell:'+i,mark+(visible?piece(q):'')+(warn?'<strong class="alert">!</strong>':'')+'<small>'+coord+'</small>',cls,hole,label)
  }
- return '<div class="board" style="--w:'+g.w+'">'+cells+'</div>'
+ return '<div class="board" data-zone="'+Math.min(5,Math.ceil(g.game/5))+'" style="--w:'+g.w+'">'+cells+'</div>'
 }
 function traitHelp(p){
  return (p.elite?' 다른 적을 모두 없앤 뒤 잡을 수 있습니다.':'')+
@@ -416,9 +416,9 @@ function pending(){
 const slow=ms=>globalThis.GameSpeed?GameSpeed.ms(ms):ms
 const reduced=()=>data.quietMotion||matchMedia('(prefers-reduced-motion: reduce)').matches
 function summary(){
- if(g.phase==='lost')return title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
+ if(g.phase==='lost')return (window.RogueStage?.art(false)||'')+title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
  const r=g.reward,clear=g.phase==='clear'
- return title(clear?'런 클리어 · '+g.won+'승':'결과')+
+ return (clear?window.RogueStage?.art(true)||'':'')+title(clear?'런 클리어 · '+g.won+'승':'결과')+
  '<dl>'+[['승리 수당',r.prize],['포획',r.captures],['이자',r.interest],['황금 기물',r.golden],['갬빗',r.extra],['합계',r.prize+r.captures+r.interest+r.golden+r.extra]].map(([s,n])=>'<dt>'+s+'</dt><dd>+$'+n+'</dd>').join('')+'</dl>'+
  '<p>'+(window.rogueReview?.('gambonanza',r)||'')+'</p>'+
  (clear?'<p>'+levels[g.level]+' 난이도를 완료했습니다.</p>'+btn('home','시작 화면'):'')+
@@ -569,6 +569,16 @@ async function present(a,events,old,spin){
   }
  }else render()
  if(!reduced())enter(root,a,old.flight,sound)
+ const stage=window.RogueStage
+ stage?.theme(!!R.boss(g)&&g.phase==='battle')
+ const captures=events.filter(e=>e.kind==='move'&&!e.enemy&&e.victim!=null).length
+ if(win||loss)stage?.cue(win?'win':'loss',loss?'대국 종료':g.phase==='clear'?'25승 완주':'승리', '.receipt')
+ else if(events.some(e=>e.kind==='promote'))stage?.cue('rare','승진','.board')
+ else if(captures>=2)stage?.cue('combo','연속 포획 ×'+captures,'.board')
+ else if(g.phase==='battle'&&g.warning.length&&R.army(g).some(p=>g.warning.includes(p.pos)))stage?.cue('danger','아군 위치 붕괴 예정','.cell.warning')
+ else if(events.some(e=>e.kind==='fall'))stage?.cue('collapse','','.cell.hole')
+ else if(old.phase==='setup'&&g.phase==='battle'&&R.boss(g))stage?.cue('boss','보스 대국','.board')
+ else if(events.some(e=>e.kind==='place'))stage?.cue('place','','.cell.last')
  const acquired=events.filter(e=>e.kind==='card')
  if(reduced())for(const e of events.filter(e=>e.kind==='gambit').slice(0,1))score(audioContext(),e.id)
  // Continuous modifiers also have an acquisition cue, once the new rack exists.

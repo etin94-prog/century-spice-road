@@ -759,3 +759,9 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .score-tag.tight>span{display:block}.score-tag.tight>span+span{margin-top:2px;padding-top:2px;border-top:1px solid rgba(255,255,255,.45)}
 .score-tag.tight b{display:block;font-size:12.5px;letter-spacing:-.02em}
 .score-tag{z-index:200}.score-tag.fit{padding:2px 1px;text-align:center;box-sizing:border-box;overflow:hidden;letter-spacing:-.03em}
+
+.table[data-stage-mode=boss] .field{box-shadow:inset 0 0 50px #a12f4938}
+.table[data-stage-mode=endless] .field{background-image:radial-gradient(ellipse at top,#794caf44,transparent 65%)}
+#formula[data-op=again] .math{outline:2px dashed #ffe599;outline-offset:2px}
+#formula[data-op=multiply] .math b:last-child{box-shadow:0 0 12px #ffb74b;outline:2px solid #fff0a3}
+#formula[data-op=add] .math b:last-child{outline:2px solid #ffadcd}

@@ -150,6 +150,10 @@ export function playback({root,film,landing,columns,settle,icon,sign,fmt,tone,fi
   let caption=f.caption,artwork=icon(0),delay=210
   if(f.kind==='effect'){
    const e=f.events[0],color=gone(e)||e.type==='loss'?'#ff7669':e.type==='multiply'||e.type==='copy'?'#c49bff':e.type==='spawn'||e.type==='transform'?'#65f8bb':'#ffcf54'
+   if(!manual&&!reduced){
+    const soundKind={break:'break',remove:'sacrifice',spawn:'place',transform:'rare',multiply:'combo',copy:'shield'}[e.type]
+    if(soundKind)window.RogueStage?.cue(soundKind,'',cell(e.i))
+   }
    grid.classList.add('spotlight')
    cell(e.from).classList.add('origin')
    artwork=art(e.source)+(e.source!==e.k||e.from!==e.i?'<span>➜</span>'+art(e.k):'')+(e.value?'<strong>'+e.value+'</strong>':'')

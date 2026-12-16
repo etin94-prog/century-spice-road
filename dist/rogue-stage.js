@@ -1,0 +1,248 @@
+// Optional presentation only. No game imports, game RNG, round timers or save writes.
+;(()=>{
+ const id=document.currentScript.dataset.stage
+ // Pitch, accent, enamel and original line art for each game's seal.
+ const themes={
+  gamblers:[146.83,'#ffdc8a','#156255','M13 19L31 12L40 38L22 45ZM30 17L49 20L45 48L26 45Z M39 25L44 33L37 40L32 32Z'],
+  inscryption:[110,'#ffc878','#762e1a','M10 32Q32 5 54 32Q32 59 10 32ZM32 21A11 11 0 1 0 32.1 21M32 26L35 32L32 38L29 32ZM32 9V15M15 14L20 20M49 14L44 20'],
+  passant:[164.81,'#a9ecff','#2c4675','M17 49H48L45 43H23Q37 35 33 27L18 33L14 27L24 17L23 11L33 16Q48 16 45 43M28 22H29M35 19Q43 27 40 36'],
+  guseulbi:[196,'#ffecbc','#146f72','M32 10Q28 19 19 29A16 16 0 1 0 45 29Q36 19 32 10ZM24 32Q20 40 29 44M43 14V24M38 19H48'],
+  landlord:[220,'#ffe299','#862c46','M12 30L32 13L52 30H46V47H18V30ZM26 47V33H38V47M29 25H35'],
+  cloverpit:[98,'#c5ff91','#3c4920','M32 32C8 30 11 10 24 18C32 6 42 22 32 32C33 9 57 17 47 27C60 37 41 45 32 32C52 43 34 59 29 46C12 55 13 34 32 32Q30 45 43 51'],
+  gambonanza:[174.61,'#ffe4a6','#793b58','M14 14H22V21H29V14H35V21H42V14H50V27L43 31L46 43H49V49H15V43H18L21 31L14 27ZM21 31H43M18 43H46M30 37H34'],
+  balatro:[233.08,'#fff2ab','#aa3152','M14 26L24 38L32 17L40 38L50 26L45 44H19ZM21 49H43M32 9V12M11 20L13 21M53 20L51 21'],
+  roguehanafuda:[207.65,'#fff1cc','#983532','M32 25C14 6 50 6 32 25C53 5 61 37 39 32C65 43 35 60 35 39C31 64 5 43 25 35C1 36 12 5 32 25ZM32 27A5 5 0 1 0 32.1 27']
+ }
+ if(!themes[id])return
+ const [root,gold,ink,path]=themes[id],key='stage-v1-'+id
+ const opts={motion:1,light:0,shake:0,effects:55,music:0,room:0}
+ try{
+  const saved=JSON.parse(localStorage.getItem(key))
+  for(const k in opts)if(Number.isFinite(saved?.[k]))opts[k]=Math.min(k==='motion'?2:k==='shake'||k==='light'?1:100,Math.max(0,saved[k]))
+ }catch{}
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+ const still=()=>!opts.motion||reduce.matches||document.body.matches('.quiet,.quietMotion')
+ const seal='<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="'+ink+'" stroke="'+gold+'" stroke-width="2"/><circle cx="32" cy="32" r="26" fill="none" stroke="'+gold+'" stroke-dasharray="1 3"/><path fill="none" stroke="'+gold+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" d="'+path+'"/></svg>'
+ const mark='url("data:image/svg+xml,'+encodeURIComponent(seal)+'")'
+ document.documentElement.style.setProperty('--stage-seal',mark)
+ // Small landscape illustrations inlined in both web and offline receipts.
+ function illustration(win){
+  const sky=win?ink:'#392637',hue=win?gold:'#ecaa8e'
+  const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
+  const buildings=repeat(10,i=>{
+   const h=24+i*13%30,x=i*25
+   return '<path d="M'+x+' 85v-'+h+'l11 -8 11 8v'+h+'Z"/><path stroke="'+hue+'" opacity=".78" stroke-width="4" stroke-dasharray="3 4" d="M'+(x+5)+' '+(92-h)+'h12"/>'
+  })
+  const forest=repeat(16,i=>{
+   const h=12+i*19%40
+   return '<path transform="translate('+i*16+' 84)" d="M-9 0L0 -'+h+'L9 0Z"/>'
+  })
+  const city=['landlord','cloverpit','gamblers'].includes(id)
+  const trees=['inscryption','roguehanafuda'].includes(id)
+  const landscape=city?buildings:trees?forest:repeat(8,i=>'<path d="M'+i*32+' 82v-31h6v6h5v-6h6v6h5v-6h6v31Z"/>')
+  const detail={
+   gamblers:'M40 25l19 -7 9 26 -19 7zM60 22l21 4 -4 28 -21 -4zM65 36l5 -6 4 8 -6 6z',
+   inscryption:'M63 8Q53 22 63 24Q73 22 63 8ZM56 28h14v24H56ZM48 52h30M52 56h22',
+   passant:'M38 52h48M44 47h36l-5 -8 5 -17 -12 7 -6 -14 -7 14 -13 -7 6 17z',
+   guseulbi:'M65 12a20 20 0 1 0 .1 0M65 19a13 13 0 1 0 .1 0M65 9v46M42 32h46M49 16l32 32M49 48l32 -32',
+   landlord:'M58 33a11 11 0 1 0 -6 5L72 56l6 -5 -6 -6 4 -4 -6 -6 -4 4zM46 26a4 4 0 1 0 .1 0',
+   cloverpit:'M42 20h45v26H42ZM57 20v26M72 20v26M46 27h7l-5 12M61 27h7l-5 12M76 27h7l-5 12',
+   gambonanza:'M50 51h30l-5 -7 -5 -2 -2 -10a10 10 0 1 0 -7 0l-2 10 -5 2zM55 37h19',
+   balatro:'M39 38L34 17l19 12 11 -19 11 19 19 -12 -5 21zM44 44h40M49 50h30',
+   roguehanafuda:'M31 47Q50 45 72 13Q72 30 62 39L91 29Q81 46 53 48ZM44 48l-15 9M50 48l-11 11'
+  }[id]
+  const side='<path d="M0 58Q58 9 124 49T242 39V84H0Z" fill="#fff" opacity=".09"/><g fill="#0b101e" opacity=".76">'+landscape+'</g><path fill="'+sky+'" stroke="'+hue+'" stroke-width="1.7" stroke-linejoin="round" d="'+detail+'"/>'
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 86"><defs><radialGradient id="halo"><stop stop-color="'+hue+'"/><stop offset="1" stop-color="'+sky+'"/></radialGradient></defs><rect width="480" height="86" rx="12" fill="'+sky+'"/><ellipse cx="240" cy="48" rx="164" ry="72" fill="url(#halo)" opacity=".65"/>'+
+   repeat(34,i=>'<circle fill="'+hue+'" opacity=".65" cx="'+(7+i*71%460)+'" cy="'+(6+i*17%39)+'" r="'+(i%4===0?1.5:.7)+'"/>')+
+   side+'<g transform="translate(480 0) scale(-1 1)">'+
+   (id==='cloverpit'?side.replace('<path fill="'+sky+'"','<path transform="translate(129 0) scale(-1 1)" fill="'+sky+'"'):side)+'</g>'+
+   '<g stroke="'+hue+'" fill="none"><rect x="2" y="2" width="476" height="82" rx="10"/><path d="M103 41h89l7 4 -7 4h-65M377 41h-89l-7 4 7 4h65"/></g>'+
+   '<g transform="translate(208 11)">'+seal+'</g></svg>'
+  return '<img alt="" width="480" height="86" style="display:block;width:100%;height:auto;max-height:72px;object-fit:contain;margin:6px auto" src="data:image/svg+xml,'+encodeURIComponent(svg)+'">'
+ }
+ const ribbons=[illustration(false),illustration(true)]
+ const art=win=>ribbons[win?1:0]
+ const voices=new Set(),flights=new Set()
+ let ctx,out,noise,beat=0,timer,boss=false,last=-Infinity
+ const volume=()=>document.hidden?0:Math.max(0,Math.min(1,Number(window.deskVolume?.()||0)))
+ function open(){
+  if(!volume()||!window.AudioContext)return false
+  if(!ctx){
+   ctx=new AudioContext()
+   out=ctx.createDynamicsCompressor()
+   out.connect(ctx.destination)
+   noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+   let n=73
+   const samples=noise.getChannelData(0)
+   for(let i=0;i<samples.length;i++){n=n*16807%2147483647;samples[i]=n/1073741824-1}
+  }
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{})
+  return true
+ }
+ function note(freq,end,delay,duration,type,level,pan=0){
+  if(!level||voices.size>=12)return
+  const time=ctx.currentTime+delay,gain=ctx.createGain()
+  const source=type==='noise'?ctx.createBufferSource():ctx.createOscillator()
+  let node=source
+  if(type==='noise'){
+   source.buffer=noise
+   node=ctx.createBiquadFilter();node.type='bandpass';node.frequency.value=freq
+   source.connect(node)
+  }else{
+   source.type=type;source.frequency.setValueAtTime(freq,time)
+   source.frequency.exponentialRampToValueAtTime(end,time+duration)
+  }
+  node.connect(gain)
+  gain.gain.setValueAtTime(.00001,time)
+  gain.gain.exponentialRampToValueAtTime(level,time+Math.min(duration*.18,.08))
+  gain.gain.exponentialRampToValueAtTime(.00001,time+duration)
+  if(ctx.createStereoPanner&&pan){
+   const stereo=ctx.createStereoPanner();stereo.pan.value=pan;gain.connect(stereo);stereo.connect(out)
+  }else gain.connect(out)
+  voices.add(source);source.onended=()=>{voices.delete(source);source.disconnect();gain.disconnect()}
+  source.start(time);source.stop(time+duration+.01)
+ }
+ function hush(){
+  clearTimeout(timer);timer=null
+  for(const v of voices){try{v.stop()}catch{}}
+  voices.clear()
+ }
+ function loop(){
+  clearTimeout(timer);timer=null
+  if(!(opts.music||opts.room)||!volume()||!open())return
+  const v=volume()/100
+  const step=beat++%8,minor=['inscryption','cloverpit','gamblers'].includes(id)
+  const seq=boss?[0,7,3,7,-1,7,3,10]:({
+   gamblers:[0,3,7,10,12,10,5,7],inscryption:[0,7,12,10,3,7,5,7],
+   passant:[0,7,4,11,12,7,4,2],guseulbi:[0,4,9,12,16,12,9,7],
+   landlord:[0,4,7,12,9,7,2,4],cloverpit:[0,0,7,1,0,-5,3,1],
+   gambonanza:[0,7,10,12,14,10,7,5],balatro:[0,4,10,7,9,12,16,10],
+   roguehanafuda:[0,2,7,9,12,9,7,2]
+  })[id]
+  const f=root*2**(seq[step]/12)
+  note(f,f,0,.84,'sine',v*opts.music*.04)
+  if(step%4===0)note(root/2,root/2,0,1.7,'triangle',v*opts.music*.03)
+  if(step%2===0)note(root*(minor?2:6),0,0,1.85,'noise',v*opts.room*.07,step<4?-.45:.45)
+  timer=setTimeout(safeLoop,boss?350:620)
+ }
+ function safeLoop(){try{loop()}catch{hush()}}
+ function sync(){
+  if(!volume())hush()
+  else if(!timer&&(opts.music||opts.room))safeLoop()
+ }
+ document.addEventListener('visibilitychange',sync)
+ window.addEventListener('pagehide',hush)
+ window.addEventListener('pageshow',sync)
+ for(const event of ['pointerup','keyup','click','change'])document.addEventListener(event,()=>queueMicrotask(sync))
+ function play(kind,pan){
+  if(!opts.effects||!volume()||!open())return
+  const v=opts.effects*volume()/100
+  const impact={hit:[720,1.4,68],break:[3400,2.2,136],loss:[400,1,43],bust:[1630,1.8,45],danger:[840,2,98],collapse:[290,1.1,36],sacrifice:[2350,.9,51],pierce:[5100,3.5,125]}[kind]
+  if(impact){
+   const [band,mult,end]=impact
+   note(band,0,0,.18,'noise',v*.22,pan)
+   note(root*mult,end,0,.27,'triangle',v*.18,pan)
+   if(kind!=='hit')note(root,45,.105,.37,'sine',v*.11,pan)
+  }else if(['deal','move','place','undo','stand'].includes(kind)){
+   note(kind==='deal'?3200:1200,0,0,.09,'noise',v*.23,pan)
+   note(kind==='undo'?root:root*2,kind==='undo'?root*3:root,.025,.11,'triangle',v*.09,pan)
+  }else{
+   const offsets=({shield:[12,19],coin:[19,24],combo:[7,12,16],win:[0,7,12,16,19],rare:[12,16,24],heal:[4,12],boss:[0,3,-5],check:[12,11]})[kind]||[7,12]
+   offsets.forEach((n,i)=>{const hz=root*2**(n/12);note(hz,hz,i*.065,.36,'sine',v*.085,pan)})
+  }
+ }
+ function clear(){
+  for(const a of flights)a.cancel()
+  flights.clear()
+  document.querySelectorAll('[data-stage-pop]').forEach(el=>el.remove())
+ }
+ function animate(el,frames,ms,done){
+  const a=el.animate(frames,{duration:ms/(opts.motion===2?1.8:1),easing:'cubic-bezier(.16,.72,.26,1)'})
+  flights.add(a)
+  a.onfinish=a.oncancel=()=>{flights.delete(a);done?.()}
+ }
+ function accent(target,frames,ms){
+  if(still()||opts.light||document.hidden||flights.size>=12)return
+  const el=document.querySelector(target)
+  if(el?.animate)animate(el,frames,ms)
+ }
+ function cue(kind,label,target,position=0){
+  try{
+   if(document.hidden)return
+   const now=performance.now(),major=['win','loss','boss','rare','bust'].includes(kind)
+   if(now-last<65&&!major)return
+   last=now
+   const el=typeof target==='string'?document.querySelector(target):target
+   const rect=el?.getBoundingClientRect()
+   const x=rect?rect.left+rect.width/2:innerWidth/2
+   const pan=Math.max(-.85,Math.min(.85,position||x/innerWidth*2-1))
+   try{play(kind,pan)}catch{}
+   if(still()||flights.size>12||!document.body.animate)return
+   const bad=['loss','bust','break','danger','sacrifice','collapse','hit','pierce'].includes(kind)
+   const color=bad?'#ff8968':kind==='shield'||kind==='heal'?'#8cecff':gold
+   if(rect&&el.isConnected&&!opts.light){
+    const frames=[{filter:'brightness(1)',translate:'0 0'},{filter:'brightness(1.32) drop-shadow(0 0 5px '+color+')',translate:bad&&opts.shake?'3px 0':'0 -2px'},{filter:'brightness(1)',translate:'0 0'}]
+    if(kind==='deal'||kind==='place')frames[0]={opacity:.42,translate:'0 -12px',scale:'.82'}
+    if(kind==='deal')frames[0].transform='perspective(280px) rotateY(78deg)'
+    if(kind==='bust')frames[1].rotate='-6deg'
+    animate(el,frames,310)
+   }
+   if(!label)return
+   const pop=document.createElement('span')
+   pop.dataset.stagePop=kind;pop.setAttribute('aria-hidden','true')
+   const y=rect?rect.top+Math.min(rect.height*.32,48):innerHeight*.27
+   pop.style.cssText='position:fixed;pointer-events:none;user-select:none;z-index:2147483000;display:flex;align-items:center;gap:7px;max-width:88vw;white-space:nowrap;border:1px solid '+color+';border-radius:24px;background:#10151bf5;color:'+color+';padding:4px 13px 4px 6px;box-shadow:0 5px 18px #0007;font:800 14px/1.2 system-ui;letter-spacing:0;left:'+Math.max(0,Math.min(innerWidth-224,x-112))+'px;top:'+Math.min(innerHeight-65,Math.max(45,y))+'px'
+   if(!opts.light)pop.innerHTML=seal
+   if(pop.firstChild)pop.firstChild.style.cssText='display:block;width:'+(major?34:23)+'px;height:auto;flex:none'
+   pop.append(document.createTextNode(label))
+   const host=document.querySelector('dialog[open]')||document.fullscreenElement||document.body
+   host.append(pop)
+   pop.style.left=Math.max(4,Math.min(innerWidth-pop.offsetWidth-4,x-pop.offsetWidth/2))+'px'
+   if(id==='guseulbi'&&host===document.body&&document.documentElement.dataset.layout==='landscape'&&matchMedia('(orientation:portrait)').matches){
+    pop.style.rotate='90deg'
+    pop.style.top='calc(50% - 16px)'
+   }
+   if(major&&!opts.light){
+    for(let j=0;j<8;j++){
+     const ray=document.createElement('i'),a=j*Math.PI/4
+     ray.style.cssText='position:absolute;pointer-events:none;top:50%;left:50%;width:7px;height:7px;background:'+color+';clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)'
+     pop.append(ray)
+     const dx=Math.cos(a)*(pop.offsetWidth/2+24),dy=Math.sin(a)*40
+     animate(ray,[{opacity:0},{opacity:1,offset:.25},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(1.8)'}],550,()=>ray.remove())
+    }
+   }
+   animate(pop,[{opacity:0,translate:'0 8px',scale:.85},{opacity:1,translate:'0 0',scale:1,offset:.19},{opacity:1,translate:'0 -6px',offset:.72},{opacity:0,translate:'0 -22px'}],major?1080:730,()=>pop.remove())
+  }catch{/* Presentation must not interrupt an action. */}
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')clear()})
+ document.addEventListener('pointerdown',()=>{if(flights.size)clear()},{capture:true,passive:true})
+ reduce.addEventListener?.('change',clear)
+ function settings(host){
+  const box=document.createElement('details')
+  box.innerHTML='<summary>추가 연출과 소리</summary><p>이 게임의 추가 효과에 적용됩니다. 기본 소리가 꺼지면 함께 음소거됩니다.</p>'
+  for(const [k,label] of Object.entries({motion:'연출 속도',light:'경량 효과',shake:'피격 흔들림',effects:'추가 효과음',music:'테마 선율',room:'공간 소리'})){
+   const row=document.createElement('label'),select=document.createElement('select')
+   row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;margin:4px 0'
+   select.style.cssText='min-height:44px;color:#fff;background:#223946;border:1px solid #80a5b4;border-radius:8px;font:inherit;padding:4px'
+   select.dataset.channel=k
+   const choices=k==='motion'?['끄기','보통','빠르게']:k==='shake'||k==='light'?['끄기','켜기']:[0,20,35,55,75,100]
+   choices.forEach((name,i)=>{
+    const value=typeof name==='number'?name:i
+    select.add(new Option(typeof name==='number'?name+'%':name,value,false,opts[k]===value))
+   })
+   select.onchange=()=>{
+    opts[k]=Number(select.value)
+    try{localStorage.setItem(key,JSON.stringify(opts))}catch{}
+    clear();hush();sync()
+   }
+   row.append(label,select);box.append(row)
+  }
+  box.insertAdjacentHTML('beforeend',art(true))
+  const demo=document.createElement('button')
+  demo.type='button';demo.textContent='미리 듣기 · 보기'
+  demo.onclick=()=>cue('rare','연출 미리보기',demo)
+  box.append(demo);host.append(box)
+ }
+ window.RogueStage={cue,accent,clear,settings,art,theme:danger=>{boss=!!danger},still}
+})()

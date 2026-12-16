@@ -202,7 +202,7 @@ function receipt(){
  for(const h of r.history)for(const t of h.sets||[])hits[t]=(hits[t]||0)+1
  const top=Object.entries(hits).sort((a,b)=>b[1]-a[1])[0]
  const sum=k=>r.history.reduce((s,h)=>s+(h[k]||0),0)
- return '<section class="receipt"><h3>임대 계약 결산</h3>'+(window.rogueReview?.('roguehanafuda',r)||'')+'<div class="stamps">'+Array.from({length:r.floor===10?13:12},(_,i)=>r.history[i]).map((h,i)=>!h?'<b>'+(i===12?'재징수':(i+1)+'월')+'</b>':'<b class="'+(h.coupon?'used':h.paid?'paid':'unpaid')+'">'+(h.coupon?'면제':h.paid?'납부':'미납')+'</b>').join('')+'</div>'+
+ return '<section class="receipt"><h3>임대 계약 결산</h3>'+(window.RogueStage?.art(r.report?.win)||'')+(window.rogueReview?.('roguehanafuda',r)||'')+'<div class="stamps">'+Array.from({length:r.floor===10?13:12},(_,i)=>r.history[i]).map((h,i)=>!h?'<b>'+(i===12?'재징수':(i+1)+'월')+'</b>':'<b class="'+(h.coupon?'used':h.paid?'paid':'unpaid')+'">'+(h.coupon?'면제':h.paid?'납부':'미납')+'</b>').join('')+'</div>'+
  [['월 최고 점수',fmt(Math.max(0,...r.history.map(h=>h.total)))+'점'],['최다 족보',top?top[0]+' ×'+top[1]:'없음'],['고 선언',sum('go')+'회'],['획득한 패',sum('captured')+'장'],['상점 구매', (r.buys||0)+'회'],['상점 삭제', (r.removedCards||0)+'장'],['쓴 돈',(r.spentGold||0)+'냥'],['남은 돈',r.gold+'냥'],['경험치',sum('xp')],['꽃잎',r.earned]].map(([k,v])=>'<div class="spread">'+k+'<b>'+v+'</b></div>').join('')+'</section>'
 }
 function report(){
@@ -499,6 +499,7 @@ async function resolve(target){
     strike(duration(ms)/1000)
     await Promise.all(throws.map(({c,from,to})=>throwTile(c,from,to,ms,ev.src!=='hand'&&!choosing,flick,heavy,start)))
     impact(ev,dest)
+    if(heavy&&ev.src!=='fall')window.RogueStage?.cue(cue==='bust'?'break':cue==='bomb'?'hit':'combo','',targetTile,pan)
     if(ev.src!=='fall'&&(ev.capture||cue==='bust')){
      if(p.haptic)navigator.vibrate?.(heavy?[18,27,12]:11)
      if(p.punch&&!reduced.matches){
@@ -524,6 +525,10 @@ async function resolve(target){
    }else{render();fx(ev?.sound);if(r.phase==='hand'&&r.bans.length&&r.hand.length<=2&&displayScore().total<rent(r))fx('heart');if(r.phase==='hand'&&r.go&&$('.hand .ready'))fx('near')}
   }
  }finally{document.querySelectorAll('.fly').forEach(el=>el.remove());busy=false;render()}
+ if(r.phase==='decision'){
+  const set=score(r).rows.find(x=>/광$|단$|고도리/.test(x.title))
+  if(set)window.RogueStage?.cue(/광$/.test(set.title)?'rare':'combo',set.title,'.paper.decision')
+ }else if(r.phase==='report'&&r.report.nagari)window.RogueStage?.cue('loss','나가리','.paper.report')
 }
 function act(a){
  if(a==='full')return fullscreen() // 패가 날아가는 중에도 바로 반응
@@ -602,7 +607,7 @@ function act(a){
  case 'go':case 'stop':case 'confirmStop':
  if(r.phase!=='decision')return
  if(k==='stop'&&score(r).total<rent(r)){show('short');return}
- close();decide(p,k==='go');fx(k==='go'?(r.go>=5?'go5':r.go>=3?'go3':'go'):r.report.paid?'win':'lose');if(k==='go'){save();render();if(r.go===3||r.go===5)celebrate(r.go);toast(r.go+'고!　다음 득점 ×'+score(r).mult);resolve();return}break
+ close();decide(p,k==='go');fx(k==='go'?(r.go>=5?'go5':r.go>=3?'go3':'go'):r.report.paid?'win':'lose');if(k==='go'){save();render();window.RogueStage?.cue(r.go>=3?'rare':'combo','','.stock');if(r.go===3||r.go===5)celebrate(r.go);toast(r.go+'고!　다음 득점 ×'+score(r).mult);resolve();return}break
  case 'passGift':r.passGift=!r.passGift;break
  case 'reward':if(v)reward(r,v);else rewards(r);fx('coin');break
  case 'pin':{const o=r.offers[+v];o.pinned=!o.pinned;break}
@@ -616,6 +621,11 @@ function act(a){
  default:show(a);return
  }
  save();render()
+ if(k==='stop'||k==='confirmStop'){
+  const report=r.report
+  if(report)window.RogueStage?.cue(report.win?'win':report.paid?'coin':'loss',report.win?'계약 완료':report.paid?'집세 납부':'미납','.paper.report')
+ }
+ if(['start','next'].includes(k))window.RogueStage?.theme(r.round%3===0)
  if(['start','next','contract','prize','monthPrize','brightPrize','sign'].includes(k)&&r.rider!=='pending')show('invoice')
  else if(['mute','tone','speed','labels','punch','haptic','landscape'].includes(k))show('settings',true)
  else close()

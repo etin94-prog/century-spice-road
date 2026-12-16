@@ -73,7 +73,7 @@ function face(c,a='',cls='',p=c.p){
  const marks=visible.map(s=>'<span class="'+(c.totemMark===s?'totemMark':c.extra?.includes(s)?'extraMark':'')+'">'+sig[s][0]+'</span>').join(' · ')
  const cost=a.startsWith('hand ')&&c.gemified?'e'+B.energyCost(g.b,c):c.cost
  const html=`<b>${esc(c.name)}</b><small class="cost">${c.gemified?'◆ ':''}${costText(cost)}</small>${portrait(c)}<span class="marks">${c.shield?'방패 ':''}${marks||(c.s.includes('fixed')?'희생 불가':'◆')}</span><span class="stats"><strong>${p}</strong><em class="${hp<c.h?'hurt':''}">${hp}</em></span>`
- const css='card '+cls+(c.infused?' infused':'')+(B.giant(c)?' moon':'')
+ const css='card '+cls+(rare.includes(c.id)||modRare.includes(c.id)?' prized':'')+(String(c.id).startsWith('death')?' memorial':'')+(c.infused?' infused':'')+(B.giant(c)?' moon':'')
  const hint=esc(c.name+' · 공격 '+p+' · 체력 '+hp+' · '+costText(cost)+' '+desc(c))
  return a?`<button data-a="${a}" class="${css}" title="${hint}" aria-label="${hint}">${html}</button>`:`<div class="${css}" title="${hint}">${html}</div>`
 }
@@ -234,7 +234,7 @@ function battle(){
  const act=B.choices(b).length?B.choices(b).map((s,i)=>btn('bossChoice '+i,s)).join(''):waiting?(waiting==='search'?primary('search','주 덱 펼치기'):'대상 선택'):b.result?primary('settle','계속'):b.trade?btn('stopTrade','교환 종료'):b.ruleChoice?rule:draw?draws:primary('bell','♢　종 울리기',!play)
  const foeTag=eyebrow(foeName()+(b.boss&&b.elite?' · '+b.tribe+' '+sig[g.enemySig][0]:'')+'　·　'+b.turn+'턴'+(b.boss?'　'+b.phase+'단계　'+'◆'.repeat(b.lives):''))
  const left='<aside>'+scale(b)+'<p>'+resources+'</p>'+btn('log','전투 기록')+'</aside>'
- const board='<div class="board">'+lane('q')+lane('foe')+lane('me')+'</div>'
+ const board='<div class="board" data-act-number="'+g.act+'">'+lane('q')+lane('foe')+lane('me')+'</div>'
  const tools='<aside class="tools">'+eyebrow('소지품')+g.items.map((id,i)=>btn('item '+i,items[id],tool===i?'active':'',!play,itemHelp[id])).join('')+extra+(!draw?'<div class="stacks">'+draws+'</div>':'')+'</aside>'
  const commands='<div class="commands"><div>'+act+((selected>=0||tool!==-1)?btn('cancel','취소'):'')+'</div><span aria-live="polite">'+prompt()+'</span></div>'
  const hand='<div class="hand">'+b.hand.map((c,i)=>face(c,'hand '+i,selected===i?'selected':'')).join('')+'</div>',last='<div class="last">'+esc(b.log.at(-1))+'</div>'
@@ -314,7 +314,7 @@ function screen(){
  case 'event':return event()
  case 'death':return g.parts.length<3?head('죽음 카드', ['비용','공격과 체력','인장'][g.parts.length]+'을 물려줄 카드', '당신이 남긴 카드는 다음 여정에 다시 나타날 수 있습니다.')+spread(g.options,'part'):
  head('죽음 카드','이름을 남기세요.')+'<input id="name" maxlength="12" placeholder="여행자" aria-label="죽음 카드 이름">'+primary('part','초상 남기기')
- case 'lost':return head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+(g.meta.runs<3?'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.':'여정 '+g.meta.runs+'회 · '+(g.meta.film?'필름 확보. 적의 다음 배치를 보고 빈 열을 먼저 막아 보세요.':g.meta.eye?'오두막 시계의 빛나는 자국을 따라 필름을 찾아보세요.':'저울이 불리하면 공격보다 적 앞을 먼저 막아 보세요. 오두막의 단서도 살펴보세요.')))+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')+(g.meta.runs>=3&&!g.mod?btn('comeback','이번 여정만 지원 · 1막 전투 시작 시 저울 +1'):'')
+ case 'lost':return (window.RogueStage?.art(false)||'')+head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+(g.meta.runs<3?'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.':'여정 '+g.meta.runs+'회 · '+(g.meta.film?'필름 확보. 적의 다음 배치를 보고 빈 열을 먼저 막아 보세요.':g.meta.eye?'오두막 시계의 빛나는 자국을 따라 필름을 찾아보세요.':'저울이 불리하면 공격보다 적 앞을 먼저 막아 보세요. 오두막의 단서도 살펴보세요.')))+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')+(g.meta.runs>=3&&!g.mod?btn('comeback','이번 여정만 지원 · 1막 전투 시작 시 저울 +1'):'')
  case 'eye':return head('유물','어떤 눈을 고르겠습니까?')+row(btn('eye plain','평범한 눈')+btn('eye magic','빛나는 눈'))
  case 'camera':return head('달이 졌다','탁자 위의 카메라',g.meta.film?'필름이 들어 있다.':'필름이 없다. 오두막의 시계에 비밀이 남아 있다.')+primary('photo',g.meta.film?'레쉬 촬영':'다음 여정에 흔적 남기기')
  case 'starter':return head('ACT II','첫 덱을 고르세요.','야수는 피, 망자는 뼈, 기계는 전력, 마법은 목스를 사용합니다. 이제 보조 덱이 없습니다.')+row(groups.map(([n],i)=>btn('starter '+i,n+' 덱')).join(''))
@@ -329,7 +329,7 @@ function screen(){
  case 'pack':return head('카드 팩','보관함에 다섯 장 추가')+spread(g.pack)+row(btn('edit','덱 편집')+primary('world','섬으로'))
  case 'module':return head('전투 보상','봇 한 장을 설치하세요.')+spread(g.options,'module')
  case 'finale':return head('FINALE','사라지는 세계',finalNames[g.zone]+'와 마지막 대국을 두세요. 승패와 관계없이 작별할 시간입니다.')+primary('goodbye','마지막 대국')
- case 'end':return head('THE END','탁자에 정적이 내려앉았다.','세 막과 마지막 대국을 마쳤습니다. 여정 '+g.meta.runs+'회 · 남긴 죽음 카드 '+g.meta.dead.length+'장')+row(btn('home','메뉴')+primary('restart','기록을 간직하고 다시 시작'))
+ case 'end':return (window.RogueStage?.art(true)||'')+head('THE END','탁자에 정적이 내려앉았다.','세 막과 마지막 대국을 마쳤습니다. 여정 '+g.meta.runs+'회 · 남긴 죽음 카드 '+g.meta.dead.length+'장')+row(btn('home','메뉴')+primary('restart','기록을 간직하고 다시 시작'))
  default:return ''
  }
 }
@@ -435,7 +435,24 @@ function render(){
  mountSpeed()
  if(combat&&!panel&&!B.pending(g.b)&&!g.b.trade&&!g.b.ruleChoice&&g.b.stage==='attack'){
   const b=g.b,hit=b[b.sideTurn][b.lane]
-  timer=setTimeout(()=>{B.tick(g);if(hit)tone(90,.17);save();render()},slow(hit?(fast?85:320):45))
+  if(hit&&!b.strikes&&!fast&&B.power(b,b.sideTurn,b.lane)>0){
+   const dir=b.sideTurn==='me'?-1:1
+   window.RogueStage?.accent('[data-a="slot '+b.sideTurn+' '+b.lane+'"]',[
+    {translate:'0 0'},{translate:'0 '+(-dir*4)+'px',offset:.27},
+    {translate:'0 '+(dir*18)+'px',scale:'1.06',offset:.6},{translate:'0 0'}
+   ],slow(290))
+  }
+  timer=setTimeout(()=>{
+   const from=b.sideTurn,lane=b.lane,start=b.scale
+   B.tick(g);if(hit)tone(90,.17);save();render()
+   if(!hit)return
+   const delta=b.scale-start,stage=window.RogueStage
+   if(delta){
+    stage?.accent('.scale svg > g',[{rotate:(Math.max(-18,Math.min(18,delta*4)))+'deg',transformOrigin:'50% 30%'},{rotate:'0deg',transformOrigin:'50% 30%'}],300)
+    stage?.cue(delta>0?'combo':'hit','저울 '+(delta>0?'+':'')+delta,'.scale')
+   }
+   else stage?.cue('hit','','[data-a="slot '+(from==='me'?'foe':'me')+' '+lane+'"]')
+  },slow(hit?(fast?85:320):45))
  }
 }
 function clear(){selected=-1;sacs=[];tool=-1}
@@ -478,6 +495,7 @@ document.addEventListener('click',e=>{
  if(storage?.conflict){title=true;panel='';render();return}
  if(panel==='design')design.name=$('botName').value
  notice=''
+ const placed=a==='slot'&&v==='me'?g.b.me[+w]:null,offered=sacs.length
  if(a!=='sound')tone(a==='bell'?430:160,a==='bell'?.95:.07,a==='bell')
  switch(a){
  case 'challenges':panel=a;break
@@ -588,6 +606,18 @@ document.addEventListener('click',e=>{
  }
  if(old!==g?.screen){clear();panel='';window.scrollTo(0,0)}
  save();render()
+ const stage=window.RogueStage
+ stage?.theme(g?.screen==='battle'&&g.b.boss)
+ if(old!==g?.screen){
+  if(g?.screen==='battle'&&g.b.boss)stage?.cue('boss','보스전','.opponent')
+  if(g?.screen==='lost')stage?.cue('loss','촛불 소멸','h2')
+  if(g?.screen==='end')stage?.cue('win','여정 완료','h2')
+  if(g?.screen==='starter'||g?.screen==='factory')stage?.cue('rare',g.act+'막','h2')
+ }else if(a==='slot'&&v==='me'){
+  const target='[data-a="slot me '+w+'"]'
+  if(g.b.me[+w]&&g.b.me[+w]!==placed)stage?.cue(offered?'sacrifice':'place',offered?'희생 ×'+offered:'',target)
+  else if(offered!==sacs.length)stage?.cue('move','','.marked')
+ }else if(a==='bell')stage?.cue('stand','','.opponent')
 })
 // Re-apply the landscape lock on the first tap after a reload; redraw when the screen
 // shape or fullscreen state changes.
