@@ -55,6 +55,21 @@ function comparePractice(){
   dialog.oncancel=e=>{e.preventDefault();returnFromPractice();};
   document.body.append(dialog);dialog.showModal();
 }
+async function repeatOpening(state,button){
+  const v=state.newVoyage;
+  button.disabled=true;
+  try{
+    const res=await fetch('cept-new-books.json');
+    if(!res.ok)throw Error();
+    const books=await res.json();
+    if(s!==state||s.phase!=='over')return;
+    const row={id:v.book};
+    beginVoyage(books,row,v.startDeck.slice(),v.stage,v.level,v.run,null,v.daily,state);
+  }catch{
+    if(voyageOfficial===state)returnFromPractice();
+    button.textContent='같은 조건 연습 다시 열기';button.disabled=false;
+  }
+}
 async function rematchVoyage(state,adjust){
   const v=state.newVoyage;
   try{
@@ -118,6 +133,12 @@ function editVoyageBook(source,used,start,pool={}){
 function newVoyageResult(controls,state){
   const {stage,level}=state.newVoyage,key='cept-new-clear-'+level;
   const won=C.outcome(state).winners.length===1&&C.outcome(state).winners[0]===0;
+  if(state.newVoyage.practice?.full){
+    controls.append(el('p',(won?'연습 승리':'연습 종료')+' · 정식 기록과 보상은 유지됩니다.'),
+      btn('정식 대국 결과로',returnFromPractice,'primary'));
+    for(const line of NewWorld.reviewLines(state))controls.append(el('p',line));
+    return;
+  }
   const keepJSON=(name,fallback)=>{try{const value=JSON.parse(localStorage.getItem(name));return value&&typeof value==='object'&&Array.isArray(value)===Array.isArray(fallback)?value:fallback;}catch{return fallback;}};
   const keep=(name,value)=>{try{localStorage.setItem(name,value);return true;}catch{return false;}};
   // The way to the next chapter is kept first, so a medal that cannot be read or kept never closes it.
@@ -162,6 +183,11 @@ function newVoyageResult(controls,state){
   if(state.newVoyage.bestPoint){
     const p=state.newVoyage.bestPoint;
     controls.append(el('small',p.label+' · 원래 행동 '+p.original+' · 같은 주사위 순서로 다시 둡니다'),btn('승부처에서 다시 두기',()=>playVoyagePoint(state)));
+  }
+  if(Number.isInteger(state.newVoyage.seed)&&state.newVoyage.startDeck){
+    const repeat=btn('같은 조건으로 처음부터 연습',()=>repeatOpening(state,repeat));
+    repeat.dataset.repeatOpening='1';
+    controls.append(repeat,el('small','같은 덱과 상대, 같은 시작 손패와 주사위 순서로 진행합니다. 보상은 추가되지 않습니다.'));
   }
   const ownBook=state.newVoyage.book==='own';
   controls.append(el('p',message),btn(ownBook?'내 북으로 재도전':'같은 덱으로 재도전',leave(()=>rematchVoyage(state,false))),...(ownBook?[]:[btn('카드 교체 후 재도전',leave(()=>rematchVoyage(state,true)))]),
@@ -248,11 +274,11 @@ function voyageRun(state){const v=state.newVoyage;return (v.run||'match')+'-'+(v
 function voyageStudy(){
   return fetch('cept-new-field-study.json').then(r=>r.ok?r.json():{}).then(value=>value&&typeof value==='object'?value:{}).catch(()=>({}));
 }
-function beginVoyage(books,row,deck,stage,level,run,query,daily){
+function beginVoyage(books,row,deck,stage,level,run,query,daily,official=null){
     const pool=books.filter(b=>b.versions[C.edition]||b.compatible?.[C.edition]).map(b=>({id:b.id,...(b.versions[C.edition]||b.compatible[C.edition])}));
-    const mapId='new-'+(stage+1),rivals=NewWorld.rivals(pool,row,C.maps[mapId],stage,level,1+Number(stage>=4)+Number(stage>=9));
+    const mapId='new-'+(stage+1),rivals=official?.newVoyage.rivalBooks?.map(r=>pool.find(b=>b.id===r.id))??NewWorld.rivals(pool,row,C.maps[mapId],stage,level,1+Number(stage>=4)+Number(stage>=9));
     // The day's route takes its seed from the date; any other match takes a fresh one.
-    const seed=daily?NewVault.dailyPlan(daily).seed:crypto.getRandomValues(new Uint32Array(1))[0];
+    const seed=official?.newVoyage.seed??(daily?NewVault.dailyPlan(daily).seed:crypto.getRandomValues(new Uint32Array(1))[0]);
     const dice={rng:seed|0,aiRng:(seed^0x9E3779B9)|0};
     s=voyageSeeded(dice,'rng',()=>{
       const state=C.start(rivals.length+1,1,0,mapId,deck,rivals[0].deck,level,'duel',NewWorld.rounds(stage));
@@ -261,7 +287,15 @@ function beginVoyage(books,row,deck,stage,level,run,query,daily){
     });
     let elite=false;
     try{elite=!daily&&level>=2&&Number(localStorage.getItem('cept-new-clear-'+level))>=14;}catch{}
-    s.newVoyage={stage,level,elite,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
+    s.newVoyage={stage,level,elite,book:row.id,roles:[null,...rivals.map(NewWorld.intent)],run,chart:NewWorld.chartRevision,startDeck:deck.slice(),rivalBooks:rivals.map(r=>({id:r.id,name:r.name})),seed:seed>>>0,rng:dice.rng,aiRng:dice.aiRng,...(daily?{daily}:{})};
+    if(official){
+      voyageOfficial=official;
+      s.newVoyage.elite=official.newVoyage.elite;
+      s.newVoyage.practice={full:true};
+      $('setup').textContent='연습 종료';$('setup').setAttribute('aria-label','연습 종료');$('setup').onclick=returnFromPractice;
+      C.configureMatch(s);enter();return;
+    }
+    C.configureMatch(s);if(query)history.replaceState(null,'','cept.html?'+query);save();
     if(daily)NewVault.startDaily(daily,voyageRun(s));
     try{localStorage.setItem('cept-new-last',C.edition);}catch{/* A device that keeps nothing still plays. */}
     enter();

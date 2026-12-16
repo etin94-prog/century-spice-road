@@ -7,7 +7,7 @@ const {chromium}=require('playwright');
 
 // Touch regression on the real map, then inject three lands for a predictable bill.
 async function checkMapTools(browser){
-  for(const [width,height] of [[320,568],[844,390]]){
+  for(const [width,height] of [[320,568],[390,844],[740,360],[844,390]]){
     const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -23,7 +23,38 @@ async function checkMapTools(browser){
       await page.locator('#seatDialog form button').tap();
     }
     const card=page.locator('#handPeek .peek-card').first();
+    for(const type of ['visibilitychange','resize','pointercancel']){
+      const started=await card.evaluate((c,type)=>{
+        c.dispatchEvent(new PointerEvent('pointerdown',{isPrimary:true,bubbles:true,button:0}));
+        const held=!!cardHold;
+        (type==='resize'?window:document).dispatchEvent(new Event(type));
+        return [held,!!cardHold];
+      },type);
+      assert.deepEqual(started,[true,false],type+' should cancel the pending card hold');
+    }
+    await page.setViewportSize({width:height,height:width});
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(350);
     const b=await card.boundingBox(),touch=await page.context().newCDPSession(page);
+    const overlaps=await page.evaluate(()=>{
+      const failures=[];
+      const visible=sel=>Array.from(document.querySelectorAll(sel)).filter(el=>el.offsetWidth);
+      const hits=(a,b)=>a.right>b.left+1&&a.left<b.right-1&&a.bottom>b.top+1&&a.top<b.bottom-1;
+      const cards=visible('#handPeek .peek-card');
+      if(!cards.length||s.players.length!==4)failures.push('fixture');
+      for(const el of visible('.seat-cash,.seat-wealth')){
+        const r=el.getBoundingClientRect(),rank=el.closest('.seat')?.querySelector('.seat-rank');
+        const range=document.createRange();range.selectNodeContents(el.lastChild);
+        const n=range.getBoundingClientRect(),badge=rank?.getBoundingClientRect();
+        if(n.right>Math.min(innerWidth,r.right)+1||n.left<Math.max(0,r.left)-1||rank?.offsetWidth&&hits(n,badge))failures.push([el.className,el.textContent,n.left,n.right,r.left,r.right,badge?.left]);
+      }
+      for(const [i,c] of cards.entries()){
+        const r=c.getBoundingClientRect();
+        if(r.bottom>innerHeight+1||r.top<0||cards.slice(i+1).some(o=>hits(r,o.getBoundingClientRect())))failures.push('card '+i);
+      }
+      return failures;
+    });
+    assert.deepEqual(overlaps,[],width+' seats and hand');
     const before=await page.evaluate(()=>JSON.stringify(s.players[0].hand));
     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});
     await page.locator('#cardDialog[open]').waitFor({timeout:4000});
@@ -44,6 +75,17 @@ async function checkMapTools(browser){
     await page.locator('.strategy-land').first().tap();
     assert(await page.evaluate(()=>inspect>=0));
     assert.deepEqual(errors,[]);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const clicks=await page.evaluate(()=>{
+      const old=act;let count=0;
+      act=()=>{count++};
+      try{
+        fastPlay=false;spinThenRoll(['roll']);spinThenRoll(['roll']);
+        document.querySelector('.dice-spin')?.click();
+        return count;
+      }finally{act=old;cancelSpin?.()}
+    });
+    assert.equal(clicks,1,'one roll after repeated input');
     console.log(width,height,'seats 2-4, hold for details, risk and land focus OK');
     await page.close();
   }

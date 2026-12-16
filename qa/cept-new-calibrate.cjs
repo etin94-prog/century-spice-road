@@ -33,11 +33,12 @@ function loadGuard(){
 }
 const waitForCapacity=loadGuard();
 
-function simulate(stage,level,offset){
+function simulate(stage,level,offset,shift){
   const mapId='new-'+(stage+1),map=C.maps[mapId];
   const byBook=plans.map(book=>{
-    const rivals=W.rivals(pool,book,map,stage,level,rivalsOf(stage));
-    let wins=0;
+    const rivals=W.rivals(pool,book,map,stage,level,rivalsOf(stage),shift);
+    let wins=0,rounds=0,goal=0;
+    const trials=[];
     for(let n=0;n<seeds;n++){
       waitForCapacity();
       let random=offset+n*7+stage*131+level*17;
@@ -52,12 +53,26 @@ function simulate(stage,level,offset){
       }
       assert.equal(s.phase,'over','calibration match did not finish');
       const o=C.outcome(s);
-      wins+=Number(o.winners.length===1&&o.winners[0]===0);
+      const win=Number(o.winners.length===1&&o.winners[0]===0);
+      wins+=win;rounds+=s.round;goal+=Number(!s.endReason);
+      trials.push([offset+n*7+stage*131+level*17,win,s.round,s.endReason||'goal']);
     }
-    return {id:book.id,name:book.name,wins,games:seeds};
+    return {id:book.id,name:book.name,wins,games:seeds,rounds,goal,rivals:rivals.map(b=>b.id),trials};
   });
   const winPct=100*byBook.reduce((sum,book)=>sum+book.wins,0)/(byBook.length*seeds);
   return {winPct,byBook};
+}
+if(process.argv.includes('--compare-seven')){
+  const scores=[];
+  for(const offset of [16122601,23109701]){
+    for(const shift of [0,-.02,-.01,.01,.02]){
+      const v=simulate(6,0,offset,shift);
+      scores.push({shift,offset,v});
+      console.log(shift,offset,v.winPct);
+      fs.writeFileSync(process.env.CEPT_CALIBRATION_JSON,JSON.stringify(scores));
+    }
+  }
+  process.exit(0);
 }
 if(seek){
   for(let level=0;level<4;level++){
@@ -96,7 +111,7 @@ for(let stage=0;stage<14;stage++){
   for(const [level,result] of levels.entries()){
     const actual=Math.round(result.winPct);
     worst=Math.max(worst,Math.abs(actual-result.aim));
-    if(level>0&&actual>Math.round(levels[level-1].winPct)+12)inversions.push({stage:stage+1,level:result.name});
+    if(level>0&&result.winPct>levels[level-1].winPct+12)inversions.push({stage:stage+1,level:result.name});
     if(rows.at(-1)?.stage===stage){
       const previous=rows.at(-1).levels[level].winPct;
       const gap=Math.abs(result.winPct-previous);

@@ -2227,6 +2227,8 @@ function createCepter(edition="ps2"){
         if(voyageOwners[i]===0&&t.owner===0&&oldTypes[i]!==t.type&&chains[i]>chain(s,t)&&(!log.break||chains[i]>log.break.size))
           log.break={round:actionRound,at:i,size:chains[i],converted:true};
       });
+      if(actionPhase!=='result'&&s.phase==='result'&&actionTurn===0&&s.battle&&!s.battle.won)
+        log.failedAttack={round:actionRound,at:s.battle.at,hp:s.battle.finalHP[1]};
       if(actionPhase!=='result'&&s.phase==='result'&&s.battle?.defenderSeat===0&&!s.battle.won&&s.battle.finalHP?.[1]>0)log.holds=(log.holds||0)+1;
       if(behind)log.chaseRound=actionRound;
       if(log.chaseRound===actionRound&&actionTurn===0){

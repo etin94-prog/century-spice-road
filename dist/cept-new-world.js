@@ -86,7 +86,7 @@ const NewWorld = (() => {
     const about={1:at=>at[0]===3&&inner(at),2:at=>at[1]===4&&inner(at),4:(at,i)=>types[i]===1&&(at[0]===4||at[1]===4),
       5:at=>at[0]===3&&at[1]===5,8:inner,12:at=>at[0]===4&&inner(at)}[index];
     const zone=about?position.flatMap((at,i)=>Number.isInteger(types[i])&&about(at,i)?[i]:[]):null;
-    return {name:titles[index],device:devices[index],...(zone?{zone}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
+    return {name:titles[index],edition,device:devices[index],...(zone?{zone}:{}),graph:true,position,links,types,rows:h,cols:w,areas:types.map(()=>0),areaCount:1,
       ...(Object.keys(transit).length?{transit}:{}),
       forts,checkpoints,castles:[0],gates:Object.fromEntries(checkpoints.map(id=>[id,id])),gateNames:{0:'시작 게이트',[forts[0]]:'북쪽 게이트',[forts[1]]:'남쪽 게이트'},
       base:80+Math.floor(index/4)*10,die:6+Math.floor(index/5),bonus:200,startCash:300,...(index<4?duel:{}),storyGoal:3000+250*index+(goalShift[index]||0)};
@@ -105,7 +105,7 @@ const NewWorld = (() => {
     return 4*affinity/total+Math.min(units/total,.46)+Math.min(gear/total,.18)+Math.min(spells/total,.3)
       +Math.min(book.early/total,.28)+book.power/total/140;
   }
-  function rivals(pool,player,map,index,level,amount){
+  function rivals(pool,player,map,index,level,amount,trialShift){
     const choices=pool.filter(b=>b.id!==player.id).sort((a,b)=>rank(a,map)-rank(b,map)||a.id.localeCompare(b.id));
     const picked=[];
     for(let seat=0;seat<amount;seat++){
@@ -119,7 +119,9 @@ const NewWorld = (() => {
         : level===1 && index===8 ? -.04
         : level===1 && index===10 ? -.02
         : level===2 && index===10 ? .04 : 0;
-      const target=Math.min(.99,.07+deckTier*.215+index*.018+adjustment);
+      // Only the first rival on the PS2 easy twin-forest board changed in the paired trial.
+      const firstShift=trialShift??(map.edition==='ps2'&&index===6&&level===0?-.02:0);
+      const target=Math.min(.99,.07+deckTier*.215+index*.018+adjustment+(seat===0?firstShift:0));
       const ordered=choices.map((b,i)=>({b,cost:Math.abs(i/Math.max(1,choices.length-1)-target)+diversity(b)}))
         .filter(({b})=>!picked.includes(b)).sort((a,b)=>a.cost-b.cost);
       picked.push(ordered[0]?.b||player);
@@ -325,6 +327,7 @@ const NewWorld = (() => {
       return values.lastIndexOf(max)===seat?seat:null;
     };
     const event={round:state.round,at,amount,payer,owner,support,from:leader(before),to:leader(after)};
+    if(payer===0&&(!log.paidToll||amount>log.paidToll.amount))log.paidToll=event;
     if(!log.toll||amount>log.toll.amount)log.toll=event;
     if(event.from!==event.to&&event.to!==null&&(!log.swing||amount>log.swing.amount))log.swing=event;
   }
@@ -347,6 +350,14 @@ const NewWorld = (() => {
   function reviewLines(state){
     const r=state.newVoyage.review;if(!r)return ['복기 기록을 수집하기 전에 저장한 경기입니다.'];
     const lines=[],event=r.swing||r.toll;
+    if(state.winner!==0){
+      lines.push('종료 시 보유 마력 '+state.players[0].cash+'G');
+      if(r.paidToll)lines.push('최대 지출 · '+r.paidToll.round+'라운드 '+(r.paidToll.at+1)+'번 영지 통행료 '+r.paidToll.amount+'G');
+      if(r.failedAttack){
+        const f=r.failedAttack;
+        lines.push('마지막 침략 실패 · '+f.round+'라운드 '+(f.at+1)+'번 영지 · 상대 잔여 HP '+f.hp);
+      }
+    }
     if(event){
       const seat=i=>state.players[i].name;
       lines.push(event.round+'라운드 · '+(event.at+1)+'번 영지에서 '+seat(event.payer)+' → '+seat(event.owner)+' 통행료 '+event.amount+'G'+(event.support?' · 환급 '+event.support+'G':'')+(r.swing?' · '+seat(event.to)+' 단독 선두':''));
@@ -485,7 +496,7 @@ const NewWorld = (() => {
   function finishDecision(s,candidate,total){
     const v=s.newVoyage;
     if(v.practice){
-      if(s.turn!==0||s.round!==v.practice.round||s.phase==='over')v.practice.done=true;
+      if(!v.practice.full&&(s.turn!==0||s.round!==v.practice.round||s.phase==='over'))v.practice.done=true;
       return;
     }
     if(candidate)v.pendingPoint=candidate;
