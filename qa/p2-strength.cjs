@@ -43,7 +43,32 @@ function load(game,old){
 }
 const match={};
 let game,A,B,times,chips,oldChips,sessionA,sessionB;
+// Compare combo 13's deterministic decisions once per identical move history.
+// Each rotation replays every action through apply. No cache across seeds.
+let tree;
+function route(seed,h,n){
+ const random=Math.random=rng(seed);
+ const g=A.newGame(13,Array(n-1).fill('Hell'),random);
+ if(h===0)tree={};
+ let node=tree;
+ for(let j=0;j<3000;j++){
+  if(g.over)return +(A.rank(g)[0].i===h);
+  const hero=g.turn===h,key=hero?'candidate':'reference';
+  Math.random=rng(seed+j*7919);
+  if(!node[key]){
+   const start=performance.now();
+   node[key]=(hero?A:B).chooseMove(g,'Hell');
+   if(hero)times.push(performance.now()-start);
+  }
+  Math.random=random;
+  const a=node[key],path=JSON.stringify(a);
+  assert(A.apply(g,structuredClone(a)),path);
+  node=node[path]??={};
+ }
+ throw Error([seed,h,n].join('/'));
+}
 function board(seed,h,n){
+ if(game==="13"&&process.env.P2_TREE==="1"&&!process.env.P2_HARD)return route(seed,h,n);
  const random=Math.random=rng(seed),roles=Array(n-1).fill('Hell');
  const g=game==='catan'?A.start(process.env.ISLAND||'classic',n):+game>1?A.newGame(+game,roles,random):A.newGame(roles,random);
  for(let j=0;j<3000;j++){
