@@ -15,12 +15,13 @@ function shuffle(r,a){
 }
 const take=(a,c)=>a.splice(a.indexOf(c),1)[0]
 const add=(r,n,extra={})=>({id:++r.uid,n,...extra})
-export function start(p,floor=0,seed=Date.now(),guide=false,assist=false){
+export function start(p,floor=0,seed=Date.now(),guide=false,assist=false,spring=false){
  const r=p.run={floor,shakeNeedsRelic:!p.house,house:!!p.house,seed:seed>>>0,initial:seed>>>0,uid:0,round:1,gold:p.up.cash||0,up:{...p.up},levels:{},relics:[],earned:0,guide,history:[],deck:[]}
  r.deck=Array.from({length:48},(_,n)=>add(r,n))
  if(floor>=5)r.deck.push(add(r,50))
  const trial=assist&&floor===0&&!p.up.coupon
  if(trial)r.trialCoupon=true
+ if(spring&&floor===0)r.springAid=true
  Object.assign(r,{coupon:!!p.up.coupon||trial,unlockBust:!!p.stats?.bust,buys:0,rolls:0,opened:{},rider:p.up.rider?'pending':'',stats:{}})
  r.riderOptions=[...sample(r,['seed','wayfarer','clean','reweave','promise','plain','animal','ribbon'],2),sample(r,['debt','risk','monthPack','heavyLight','curseLight','heavyChange'],1)[0]]
  r.monthOptions=sample(r,Array.from({length:12},(_,i)=>i+1),3)
@@ -31,6 +32,7 @@ export function start(p,floor=0,seed=Date.now(),guide=false,assist=false){
 }
 // Floor surcharges round to the nearest point so the 1-point move-in rent is not doubled by rounding up.
 export function rent(r,m=r.round){
+ if(m===3&&r.floor===0&&r.springAid)return 4
  return Math.round((r.rider==='risk'&&m===1?2:1)*rents[Math.min(11,m-1)]*(r.floor>=8?1.8:r.floor>=4||r.floor>=3&&m%3===0?1.25:1))
 }
 const normal=c=>month(c)>0

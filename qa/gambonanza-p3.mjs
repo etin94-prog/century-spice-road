@@ -134,7 +134,7 @@ function step(g,action,m){
  m.foesOther+=Math.max(0,foes-delta)
 }
 export function play(seed,name='capture',cap=1500){
- const pol=policies[name],g=R.newRun(0,seed)
+ const pol=name==='mixed'?policies.avoid:name==='pivot'?policies.reserve:policies[name],g=R.newRun(0,seed)
  const m={shops:0,shopCash:0,pieces:0,cards:0,pins:0,revives:0,upgrades:0,rerolls:0,deployed:0,captures:0,captureMismatch:0,foesOther:0,lostCapture:0,lostCollapse:0,lostReserve:0,lostPhantom:0,interest:0,rewardCaptures:0,prize:0,restore:0}
  for(let actions=0;actions<cap;actions++){
   assert.ok(Number.isFinite(g.cash)&&g.cash>=0)
@@ -151,7 +151,7 @@ export function play(seed,name='capture',cap=1500){
    assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(g)),'shop after restore')
    m.restore++
   }
-  else if(g.phase==='shop')shop(g,pol,m)
+  else if(g.phase==='shop')shop(g,name==='mixed'&&R.own(g).length<R.cap(g)?policies.reserve:name==='pivot'&&g.game>5?policies.gambit:pol,m)
   else if(g.pending)R.promote(g,'Q')
   else step(g,bestAction(g,pol.warning),m)
  }

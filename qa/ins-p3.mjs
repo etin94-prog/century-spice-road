@@ -191,7 +191,7 @@ function editDeck(g){
 }
 const blank=()=>({n:0,turn:0,armed:0,open:0,foes:0,blocked:0,fodder:0,side:0,hand:0,items:0,scale:0,noAttacker:0,noFodder:0})
 export function run(seed,options={}){
- Object.assign(O,{lane:'direct',supplies:false,trace:null,cap:0,sample:null,edit:false,extraSquirrel:false},options)
+ Object.assign(O,{lane:'direct',supplies:false,trace:null,cap:0,sample:null,edit:false,extraSquirrel:false,comeback:false},options)
  const mod=false,flags=[],lives=[]
  let life={battles:0,wins:0}
  let g=mod?G.challenge(seed,0,flags):G.fresh(seed),battles=0,losses=0,attempts=1
@@ -227,7 +227,7 @@ export function run(seed,options={}){
    G.settle(g);break
   case 'eye':g.meta.eye=true;G.settle(g);break
   case 'death':lives.push({...life,act:g.act,zone:g.zone});life={battles:0,wins:0};G.memorial(g,0,'기억');break
-  case 'lost':G.restart(g);break
+  case 'lost':G.restart(g,O.comeback);break
   case 'challengeLost':g=G.challenge(g.seed,attempts%2?3:attempts%8,flags);attempts++;break
   case 'challengeWon':return {seed,battles,losses,attempts,challenge:true,flags}
   case 'camera':G.photograph(g);break

@@ -308,7 +308,7 @@ function preview(slot){
  confirm.hidden=!slot||ui.touchSlot!==slot.i
  confirm.disabled=ui.moving!=null&&!!old
  confirm.textContent=ui.moving!=null?'여기로 옮기기':old?'이 장치 교체':'여기에 놓기'
- info.textContent=slot?`${slot.row+1}행 ${slot.col+1}열 · ${old?GADGETS[old.id].name:'빈 못'} · 인접 장치 ${names.join(', ')||'없음'}${links.length?' · 연계 '+links.map(i=>GADGETS[run.grid[i].id].name).join(', '):''}`:'판에서 칸을 가리키면 인접 장치를 볼 수 있습니다.'
+ info.textContent=slot?`${slot.row+1}행 ${slot.col+1}열 · ${old?GADGETS[old.id].name+' (발동 '+won(old.hits||0)+'회 · 누적 '+won(old.earned||0)+'냥)':'빈 못'} · 인접 장치 ${names.join(', ')||'없음'}${links.length?' · 연계 '+links.map(i=>GADGETS[run.grid[i].id].name).join(', '):''}`:'판에서 칸을 가리키면 인접 장치를 볼 수 있습니다.'
  $('#boardhint').textContent=info.textContent
 }
 function selectSlot(s,confirmed=false){

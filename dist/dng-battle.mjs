@@ -75,10 +75,20 @@ function coins(g,p,n){
  }
  if(actual<0&&has(p,'six'))coins(g,p,6)
 }
+function pierces(attacker,p,q){
+ return has(attacker,'umbrella')||has(attacker,'macbeth')&&[...p.ashes,...q.ashes].some(c=>c.face==='K')
+}
+export function baseLoss(b){
+ const [p,q]=b.sides
+ const deficit=b.tie?0:Math.max(0,score(q)-score(p))
+ const piercing=!!pierces(q,p,q)
+ const blocked=piercing?0:Math.min(deficit,p.shield)
+ return {deficit,blocked,exposed:deficit-blocked,piercing}
+}
 function hurt(g,p,n,quick=false,self=false){
  if(n<=0)return
  const q=other(g,p),attacker=self?p:q
- const psychic=!self&&(has(attacker,'umbrella')||has(attacker,'macbeth')&&[...p.ashes,...q.ashes].some(c=>c.face==='K'))
+ const psychic=!self&&pierces(attacker,p,q)
  if(!self&&has(attacker,'umbrella'))changeCharm(attacker,'umbrella','closed')
  const id=p.table.find(t=>t.id==='myFake')
  if(id){flipID(g,id,'fake');burn(g,p,id);shield(g,p,n)}

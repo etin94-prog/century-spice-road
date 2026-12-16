@@ -71,12 +71,12 @@ function close(r,cur){
   won:r.won.length,fallen:r.fallen.length,kinds:[0,1,2,3].map(k=>r.won.filter(c=>kind(c)===k).length),
   near:combos(r).filter(x=>!x.locked&&!x.ban&&!x.done).sort((a,b)=>b.count/b.need-a.count/a.need).slice(0,2).map(x=>x.id+' '+x.count+'/'+x.need)})
 }
-export function simulate(seed,{floor=0,bias='value',go='stop',house=false,restore=false,cash=0,assist=false,coupon=false}={}){
+export function simulate(seed,{floor=0,bias='value',go='stop',house=false,restore=false,cash=0,assist=false,coupon=false,spring=false}={}){
  const p=profile()
  if(house)p.house=true
  if(cash)p.up.cash=cash
  if(coupon)p.up.coupon=1
- let r=start(p,floor,seed,false,assist)
+ let r=start(p,floor,seed,false,assist,spring)
  const months=[]
  let cur=null
  for(let step=0;step<4000&&!r.end;step++){

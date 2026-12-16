@@ -29,6 +29,8 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   await click('settings');await click('test');await click('speed:2');await click('close')
   await click('setup')
   assert.equal(await page.isChecked('#trialCoupon'),false)
+  assert.equal(await page.isChecked('#springAid'),false)
+  if(width===390)await page.check('#springAid')
   if(width===390||width===1366)await page.check('#trialCoupon')
   await click('start');await click('close');await page.waitForSelector('.hand .tile');await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth))
   await shot('board')
@@ -39,6 +41,7 @@ const root=path.resolve(__dirname,'../dist'),out=process.env.RH_SHOTS
   assert(await page.evaluate(()=>window.hits>=4))
   await page.reload();await page.waitForSelector('.hand');assert.equal((await state()).run.turn,1)
   assert.equal(!!(await state()).run.trialCoupon,width===390||width===1366)
+  assert.equal(!!(await state()).run.springAid,width===390)
   for(let n=0;n<36;n++){
    const r=(await state()).run
    if(r.phase==='hand'){

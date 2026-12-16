@@ -1,7 +1,7 @@
 import {prompts,lateFoes,rosterFoes} from './dng-late.mjs'
 import {pins,cups,labels,bundles} from './dng-arcade.mjs'
-import {catalog,card,suits,total,values,bonus,hitCounts,bust,score,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
-import {handOK,useOK,room,chipOn} from './dng-battle.mjs'
+import {catalog,card,suits,total,values,bonus,hitCounts,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
+import {baseLoss,handOK,useOK,room,chipOn} from './dng-battle.mjs'
 import {profile,upgradeProfile,begin,act,decks,levels,unlocked,events,foes,floors,numeric,revealPrice,removalPrice,wagerNames,duplicatePrice,roulettePrice,wakeChance} from './dng-world.mjs'
 const root=document.querySelector('#game'),modal=document.querySelector('#detail'),notice=document.querySelector('#notice')
 const gear={...charms,...charmStates}
@@ -228,15 +228,17 @@ function decisionHint(b){
  if(bust(p))return '한도 '+(total(p)-p.limit)+' 초과 · 정산 전 효과로 회복하지 못하면 0점'
  if(!room(p))return '테이블이 가득 찼습니다. 히트 불가'
  const {over,size}=hitCounts(p)
- return '여유 '+(p.limit-total(p))+'점 · '+(size?'효과 전 초과 '+over+'/'+size+'장':p.bin.length?'다음 뽑기 전 재섞기':'뽑을 카드 없음')
+ const {deficit,exposed,piercing}=baseLoss(b)
+ const danger=deficit?' · '+(piercing?'관통 ':'')+(exposed?'기본 피해 −'+exposed+(exposed>=p.hp?' 치명적':''):'실드로 기본 피해 흡수'):''
+ return '여유 '+(p.limit-total(p))+'점'+danger+' · '+(size?'효과 전 초과 '+over+'/'+size+'장':p.bin.length?'다음 뽑기 전 재섞기':'뽑을 카드 없음')
 }
 function roundGuide(b){
  if(!b||veiled(b))return ''
  const [p,q]=b.sides
  const {over,hand,size}=hitCounts(p)
- const deficit=b.tie?0:Math.max(0,score(q)-score(p)),exposed=Math.max(0,deficit-p.shield)
- const margin='<p data-shield-gap>지금 두 점수가 그대로라면 내 기본 피해 '+deficit+'점 · 실드로 '+Math.min(deficit,p.shield)+'점 흡수 · 체력 손실 '+exposed+'점'+
-  (exposed>=p.hp&&p.hp>0?' (치명적)':'')+'<br>상대의 다음 행동, 추가 피해, 배율과 실드 관통 등은 제외합니다.</p>'
+ const {deficit,blocked,exposed,piercing}=baseLoss(b)
+ const margin='<p data-shield-gap>지금 두 점수가 그대로라면 내 기본 피해 '+deficit+'점 · 실드로 '+blocked+'점 흡수 · 체력 손실 '+exposed+'점'+
+  (exposed>=p.hp&&p.hp>0?' (치명적)':'')+(piercing?' · 현재 실드 관통':'')+'<br>현재 점수와 관통 상태 기준입니다. 이후 행동·발동 효과·추가 피해·배율은 제외합니다.</p>'
  const sums=values(p).map(v=>v<0?'('+v+')':v).join(' + ')||'0'
  return '<section data-round-guide><h3>이번 라운드</h3><p>내 카드 '+esc(sums)+' = '+total(p)+' / 한도 '+p.limit+
   ' · 실드 '+p.shield+' · 체력 '+Math.max(0,p.hp)+'</p><p>상대 '+total(q)+' / 한도 '+q.limit+(q.stood?' · 스탠드':'')+'</p>'+

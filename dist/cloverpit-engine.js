@@ -37,7 +37,7 @@ const Pit = (() => {
     return out
   }
   const canEase=s=>!s.end&&s.memory==='plain'&&s.day===1&&!s.total&&!s.spins&&s.left===3&&!s.bank
-  const debt=s=>(s.memory==='grand'?2n:1n)*(s.memory==='wounds'?1n:2n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(s.day===1&&s.memory==='plain'&&s.firstAid?60:D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/200n
+  const debt=s=>(s.memory==='grand'?2n:1n)*(s.memory==='wounds'?1n:2n)*(1n<<BigInt(s.fx?.doublings||0))*BigInt(s.day===1&&s.memory==='plain'&&s.firstAid?60:s.day===2&&s.memory==='plain'&&s.firstAid&&s.secondAid?170:D.debts[Math.min(s.day,D.debts.length)-1])*1000n**BigInt(Math.max(0,s.day-D.debts.length))*BigInt(100+5*(s.tax||0)+(s.fx?.extraDebt||0))/200n
   const costAt=d=>BigInt(D.prices[d-1]??120+8*(d-16))
   const cost=s=>costAt(s.day)
   const reward=s=>3n*costAt(s.day+1)
@@ -300,6 +300,11 @@ const Pit = (() => {
     if(s.expires&&now>=s.expires){finish(s,'fall');return true}
     if(a==='firstAid'&&canEase(s)){
       s.firstAid=!s.firstAid
+      if(!s.firstAid)delete s.secondAid
+      return true
+    }
+    if(a==='secondAid'&&s.firstAid&&canEase(s)){
+      s.secondAid=!s.secondAid
       return true
     }
     if(a==='toilet'&&!s.spins&&['small','large'].includes(k)){P.record(s,k);note(s,D.charms[k][0]+' 해금 · 물이 내려간다.');return true}

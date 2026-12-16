@@ -306,6 +306,7 @@ function hint(){
  if(p&&!concealed(p))return (g.phase==='battle'&&g.warning.includes(p.pos)?'붕괴 예정 칸 · ':'')+names[p.t]+' · '+flags(p)+' '+movesText[p.t]+traitHelp(p)+(p.pos!==null&&g.tiles[p.pos]?' '+tiles[g.tiles[p.pos]][0]+' 칸':'')
  if(info)return info
  if(g.tutorial&&g.phase==='shop'&&g.game===2&&!g.traded)return '천둥 갬빗을 구매해 보세요. 다음 대국에서 폰으로 잡으면 한 번 더 움직일 수 있습니다.'
+ if(g.phase==='shop'&&g.game>5&&R.own(g).length>=R.cap(g)&&g.cards.length<R.slots(g))return '출전 인원 충족 · 갬빗 '+(R.slots(g)-g.cards.length)+'칸 남음. 예비 기물과 갬빗 비용을 비교하세요.'
  if(g.phase==='shop')return '기물이나 갬빗을 선택하면 판매할 수 있습니다.'
  if(g.phase==='setup'&&g.log.slice(0,2).some(s=>s.startsWith('교착')))return g.log.find(s=>s.startsWith('교착'))
  if(g.phase==='setup')return '흰 기물을 선택해 아래 두 줄에 배치하세요. 준비되면 대국을 시작하세요.'
@@ -348,6 +349,11 @@ function offer(o,i){
  }
  if(blocked)desc+=' · 빈 공간이 필요합니다.'
  else if(g.cash<cost)desc+=' · 소지금이 부족합니다.'
+ if(!blocked&&g.cash>=cost){
+  const left=g.cash-cost,interest=n=>Math.min(5,Math.floor(n/(g.level?15:5)))
+  desc+=' · 구매 후 $'+left+' · 잔액 기준 이자 $'+interest(g.cash)+' → $'+interest(left)
+  if(o.kind==='piece'||o.kind==='slot')desc+=' · 구매 후 예비 여유 '+(R.reserveLimit(g)-R.stock(g).length-1)+'칸'
+ }
  const item=btn('buy:'+i,icon+'<span class="itemName">'+name+'</span>'+amount(cost),'offer '+o.kind+'Offer '+tone,false,name+' $'+cost+' 구매').replace('<button ','<button aria-disabled="'+(blocked||g.cash<cost)+'" ')
  return '<div class="listing '+(o.locked?'held':'')+'">'+tip(item,name,desc,tone)+btn('lock:'+i,o.locked?'◆':'＋','pinLock',false,name+(o.locked?' 고정 해제':' 다음 상점까지 고정'))+'</div>'
 }

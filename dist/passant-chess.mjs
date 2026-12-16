@@ -537,6 +537,8 @@ export function finishTurn(b,s){
   if(b.quiet>=100){b.draw='quiet';return '무승부'}
  }
  if(s===-1&&b.modes.includes('rush')&&b.turn>40)return '시간 초과'
+ // Resolve normal victories first. End otherwise unbounded standard games.
+ if(s===-1&&!b.modes.includes('mate')&&b.turn>150){b.draw='long';return '무승부'}
  return ''
 }
 // Search from Black's perspective. Keep a bounded shortlist on crowded boards.

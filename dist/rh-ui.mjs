@@ -77,7 +77,7 @@ const shownRows=()=>planning()?combos({...r,won:[],bans:nextMonth()%3===0||nextM
 function forecast(m){
  const end=Math.min(12,Math.ceil(m/3)*3)
  return '<div class="forecast"><b>'+seasons[end/3-1]+' 청구 일정</b>'+[end-2,end-1,end].map(n=>'<div class="spread '+(m===n?'current':'')+'"><span>'+n+'월　'+months[n-1]+'</span><b>'+fmt(rent(r,n))+'점</b></div>').join('')+
- '<strong>'+end+'월 봉쇄　'+banText(m)+'</strong>'+(end===12&&r.floor===10?'<p>12월과 같은 조건으로 한 번 더 징수합니다.</p>':'')+'</div>'
+ '<strong>'+end+'월 봉쇄　'+banText(m)+'</strong>'+(end===3?'<p>'+(r.springAid?'3월 지원 4점 · ':'')+'봉쇄 달은 면제 불가. 다른 족보를 준비하세요.</p>':'')+(end===12&&r.floor===10?'<p>12월과 같은 조건으로 한 번 더 징수합니다.</p>':'')+'</div>'
 }
 function incomeView(a){
  const g=a.payout
@@ -322,7 +322,7 @@ function detail(a){
  case 'fortunePick':return '<h2>'+fortuneNames[w]+'</h2><p>'+(w==='copy'?'복사할 원본을 고르세요.':['change','remove'].includes(w)?'한 장 또는 두 장을 고르세요.':'한 장을 고르세요.')+'</p>'+deck(fortuneCards(+v).filter(c=>w==='sell'?c.seal:['적','금','녹'].includes(w)?!c.seal&&month(c):true),'fortuneTarget:'+v+':'+w,selected)+(['change','remove'].includes(w)?btn('applyMany:'+v+':'+w,selected.length+'장 적용','wide primary',!selected.length):'')
  case 'replace':return '<h2>교체할 패</h2><p>선택한 패가 '+label(r.deck.find(c=>c.id===+w))+' 패로 바뀝니다.</p>'+deck(fortuneCards(+v).filter(c=>c.id!==+w),'preview:'+v+':'+w)
  case 'preview':return '<h2>교체 미리보기</h2><div class="picks">'+[+a.split(':')[3],+w].map((id,i)=>'<div style="width:32%">'+face(r.deck.find(c=>c.id===id))+'<p>'+(i?'교체 후':'교체 전')+'</p></div>').join('')+'</div>'+btn('applyCopy:'+a.slice(8),'교체 확정','wide primary')
- case 'setup':return '<h2>새 계약</h2><label>도전 층 <select id="floor">'+floors.slice(0,p.floor+1).map((t,i)=>'<option value="'+i+'" '+(floor===i?'selected':'')+'>'+i+'층 · '+t+'</option>').join('')+'</select></label><p>완주하면 다음 층이 열립니다. 높은 층에는 이전 층의 조건도 적용됩니다.</p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 입문 안내 사용 · 기본 층 첫 달은 연습 배치</label>'+(p.up.coupon?'':'<label><input id="trialCoupon" type="checkbox"'+(floor?' disabled':'')+'> 입문 지원 · 0층 1~2월에만 집세 면제권 1장 (3월 소멸)</label>')+'<label><input id="house" type="checkbox" '+(p.house?'checked':'')+'> 자체 추가 유물 '+house.length+'종도 등장</label><p>첫 달부터 꽃잎과 기록이 쌓입니다.</p>'+(r&&!r.end?'<p class="pink">시작하면 진행 중인 계약을 교체합니다. 이미 얻은 꽃잎은 남습니다.</p>':'')+btn('start','패 돌리기','primary wide')
+ case 'setup':return '<h2>새 계약</h2><label>도전 층 <select id="floor">'+floors.slice(0,p.floor+1).map((t,i)=>'<option value="'+i+'" '+(floor===i?'selected':'')+'>'+i+'층 · '+t+'</option>').join('')+'</select></label><p>완주하면 다음 층이 열립니다. 높은 층에는 이전 층의 조건도 적용됩니다.</p><label><input id="guide" type="checkbox" '+(guide?'checked':'')+'> 입문 안내 사용 · 기본 층 첫 달은 연습 배치</label>'+(p.up.coupon?'':'<label><input id="trialCoupon" type="checkbox"'+(floor?' disabled':'')+'> 입문 지원 · 0층 1~2월에만 집세 면제권 1장 (3월 소멸)</label>')+'<label><input type="checkbox" id="springAid"'+(floor?' disabled':'')+'> 0층 첫 봉쇄 지원 · 3월 집세만 6점 → 4점</label><label><input id="house" type="checkbox" '+(p.house?'checked':'')+'> 자체 추가 유물 '+house.length+'종도 등장</label><p>첫 달부터 꽃잎과 기록이 쌓입니다.</p>'+(r&&!r.end?'<p class="pink">시작하면 진행 중인 계약을 교체합니다. 이미 얻은 꽃잎은 남습니다.</p>':'')+btn('start','패 돌리기','primary wide')
  case 'settings':return `<h2>소리와 조작</h2><label>효과음 <input type="range" id="volume" min="0" max="100" value="${p.volume}"></label><div class="line">${btn('mute',p.volume?'음소거':'소리 켜기')}${btn('test','타격음 듣기','primary')}</div>${hwatuSettings()}<h3>패 소리</h3><div class="line">${[[.78,'묵직하게'],[1,'표준'],[1.24,'경쾌하게']].map(([n,t])=>btn('tone:'+n,t,p.tone===n?'active':'')).join('')}</div><h3>진행 속도</h3><div class="line">${[.65,1,2].map(n=>btn('speed:'+n,n+'배',p.speed===n?'active':'')).join('')}</div><div id="rhGameSpeed"></div>${btn('punch','타격 흔들림 '+(p.punch?'켜짐':'꺼짐'),'wide')}${btn('haptic','진동 '+(p.haptic?'켜짐':'꺼짐')+' · 지원 기기','wide')}${btn('labels','월·종류 표시 '+(p.labels?'켜짐':'꺼짐'),'wide')}${standalone?'':btn('landscape','전체 화면에서 가로 고정 '+(p.landscape!==false?'켜짐':'꺼짐')+' · 휴대폰','wide')}${btn('help','치는 법','wide')}${btn('book','화투 도감','wide')}${btn('about','제작 정보','quiet')}`
  case 'about':return '<h2>로그 화투</h2><p>WildBerry의 RogueHanafuda 공개 자료를 참고해 독립적으로 구현한 한국어판입니다. 원작과 점수, 경제, 유물 구성과 연출에 차이가 있습니다.</p><p>화투 그림은 Louie Mantia 원화의 Hanafuda-Louie-Recolor 판입니다. 원본 SVG를 사용하고 표지에 재배치와 색 보정을 적용했습니다. 그림과 표지는 <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>입니다.</p><p>공개 패치와 플레이 장면으로 확인한 효과를 바탕으로 제작했습니다. 확인되지 않은 확률과 수치는 별도로 조정했습니다. 자체 추가 유물은 새 계약에서 선택할 수 있습니다.</p><p>패 소리는 실시간 합성입니다. 설정과 진행은 이 브라우저에 자동 저장됩니다.</p>'
  case 'help':return '<h2>한 판 치는 법</h2><rogue-lesson data-game="roguehanafuda"></rogue-lesson><h3>① 같은 월 맞추기</h3><p>금색 밑줄이 있는 손패를 누르면 같은 월을 먹습니다. 바닥에 두 장이면 하나를 고르고 세 장이면 모두 가져옵니다. 짝이 없으면 바닥에 놓습니다. 손패를 바닥으로 끌거나 위로 빠르게 튕겨도 됩니다. 득점 표시는 그 패로 점수를 올릴 수 있다는 뜻입니다.</p><h3>② 뒤집기와 낙장</h3><p>더미에서 한 장을 뒤집어 같은 방식으로 먹습니다. 이어 더미가 두 장을 냅니다. 이때 맞은 패는 낙장으로 빠져 내 점수에 들어가지 않습니다. 순풍 유물은 이 순서를 두 장과 한 장으로 바꿉니다.</p><h3>③ 고 또는 스톱</h3><p>족보가 생기거나 점수가 늘면 멈춰 집세를 내거나 고로 다음 배수를 두 배로 올립니다. 고 뒤 다시 득점하지 못하면 나가리입니다. 마지막 패로 득점하면 정산만 가능합니다.</p><p>흔들기 유물을 얻어 같은 월 세 장을 흔들고 그 월을 실제로 내면 두 배와 1냥을 받습니다. 바닥에 같은 월이 있으면 폭탄으로 한꺼번에 먹고 보충패를 받습니다. 열끗 두 배는 해당 유물이 필요합니다. 1층부터 손패로 맞춘 월이 바로 뒤집히면 뻑으로 바닥에 남습니다.</p><h3>④ 열두 달 버티기</h3><p>집세는 매달 새 점수로 냅니다. 기본 수입과 고, 이자로 받은 돈으로 덱을 고치세요. 3개월마다 일부 족보가 봉쇄됩니다. 실패해도 꽃잎은 남습니다.</p><p>패를 길게 누르거나 우클릭하면 확대됩니다. 숫자 1~9로 손패를 낼 수 있습니다.</p>'+btn('book','48장 살펴보기','wide')
@@ -560,7 +560,7 @@ function act(a){
  case 'backpanel':show(previousPanel);return
  case 'home':placeCard=null;home=true;looking=false;floor=p.floor;break
  case 'resume':home=false;break
- case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
+ case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked,!!$('#springAid')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
  case 'tab':tab=v;break
  case 'look':looking=true;break
  case 'return':looking=false;break
@@ -629,8 +629,7 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('change',e=>{
  if(e.target.id!=='floor')return
- const trial=$('#trialCoupon')
- if(trial){
+ for(const trial of [$('#trialCoupon'),$('#springAid')].filter(Boolean)){
   trial.disabled=+e.target.value!==0
   if(trial.disabled)trial.checked=false
  }

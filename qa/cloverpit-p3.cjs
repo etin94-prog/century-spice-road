@@ -21,6 +21,7 @@ const policies={
 function play(seed,o){
  const s=E.start(E.fresh(),'plain',seed),deadlines=[]
  if(o.assist??process.argv.includes('--assist'))doIt(s,'firstAid')
+ if(o.second)doIt(s,'secondAid')
  let bought=0,answers=[]
  doIt(s,'filter','기존')
  const record=end=>deadlines.push({day:s.day,end,left:s.left,cash:s.cash,bank:s.bank,debt:E.debt(s),cost:E.cost(s),charms:s.bag.length,tickets:s.tickets,short:E.debt(s)-s.bank-s.cash})

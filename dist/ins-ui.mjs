@@ -314,7 +314,7 @@ function screen(){
  case 'event':return event()
  case 'death':return g.parts.length<3?head('죽음 카드', ['비용','공격과 체력','인장'][g.parts.length]+'을 물려줄 카드', '당신이 남긴 카드는 다음 여정에 다시 나타날 수 있습니다.')+spread(g.options,'part'):
  head('죽음 카드','이름을 남기세요.')+'<input id="name" maxlength="12" placeholder="여행자" aria-label="죽음 카드 이름">'+primary('part','초상 남기기')
- case 'lost':return head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')
+ case 'lost':return head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.')+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')+(g.meta.runs>=3&&!g.mod?btn('comeback','이번 여정만 지원 · 1막 전투 시작 시 저울 +1'):'')
  case 'eye':return head('유물','어떤 눈을 고르겠습니까?')+row(btn('eye plain','평범한 눈')+btn('eye magic','빛나는 눈'))
  case 'camera':return head('달이 졌다','탁자 위의 카메라',g.meta.film?'필름이 들어 있다.':'필름이 없다. 오두막의 시계에 비밀이 남아 있다.')+primary('photo',g.meta.film?'레쉬 촬영':'다음 여정에 흔적 남기기')
  case 'starter':return head('ACT II','첫 덱을 고르세요.','야수는 피, 망자는 뼈, 기계는 전력, 마법은 목스를 사용합니다. 이제 보조 덱이 없습니다.')+row(groups.map(([n],i)=>btn('starter '+i,n+' 덱')).join(''))
@@ -549,6 +549,7 @@ document.addEventListener('click',e=>{
  case 'settle':G.settle(g);break
  case 'eye':if(v==='magic')g.meta.eye=true;G.settle(g);break
  case 'part':G.memorial(g,i,$('name')?.value);break
+ case 'comeback':if(g.screen==='lost'&&!g.mod&&g.meta.runs>=3)G.restart(g,true);break
  case 'restart':G.restart(g);break
  case 'smoke':case 'safe':case 'tile':case 'check':case 'statue':case 'arm':case 'clock':G.cabin(g,a,a==='safe'?$('code').value:i);break
  case 'photo':G.photograph(g);break

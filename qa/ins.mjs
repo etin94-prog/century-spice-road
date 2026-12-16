@@ -120,6 +120,12 @@ test('optional opening squirrel survives restart, preserves fair draw and does n
  assert.equal(new Set(aid.b.hand.map(c=>c.uid)).size,aid.b.hand.length)
  G.restart(aid);assert.equal(aid.squirrelAid,true)
  const first=G.challenge(42,0,[]),second=structuredClone(first)
+ aid.screen='lost';G.restart(aid,true);assert(!aid.comeback)
+ aid.screen='lost';G.restart(aid,true);assert(aid.comeback)
+ const regular=structuredClone(aid);delete regular.comeback
+ B.fight(regular);B.fight(aid);assert.equal(aid.b.scale,regular.b.scale+1)
+ G.restart(aid);assert(!aid.comeback)
+ second.comeback=true
  second.squirrelAid=true
  B.fight(first);B.fight(second);assert.deepEqual(second.b.hand,first.b.hand)
 })

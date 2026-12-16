@@ -307,9 +307,11 @@ export function memorial(g,i,name){
  const c={...card('sk'),id:'death'+g.meta.runs,name:(name||'여행자').trim().slice(0,12)||'여행자',cost:cost.cost,p:stats.p,h:stats.h,s:marks(donor)}
  g.meta.dead.push(c);g.screen='lost'
 }
-export function restart(g){
+export function restart(g,assist=false){
+ const comeback=assist&&!g.mod&&g.screen==='lost'&&g.meta.runs>=3
  const next=fresh(g.seed,g.meta)
  if(g.squirrelAid&&!g.mod)next.squirrelAid=true
+ if(comeback)next.comeback=true
  for(const k of Object.keys(g))delete g[k]
  Object.assign(g,next)
 }

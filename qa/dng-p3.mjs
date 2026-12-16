@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
 import {profile,begin,act,events,floors} from '../dist/dng-world.mjs'
 import {total,bust,plain,hitCounts} from '../dist/dng-cards.mjs'
-import {handOK,room} from '../dist/dng-battle.mjs'
+import {handOK,room,baseLoss} from '../dist/dng-battle.mjs'
 
 const withCard=(p,c)=>total({table:[...p.table,c],limit:p.limit})
 // Result of standing on `mine` against the foe's expected final score, weighted by how much health is left.
@@ -78,6 +78,11 @@ export function play(seed,{standAt=17,policy='fixed',restore=false,innHeal=0,inn
     const now=g.won+'-'+b.round
     if(now!==round){round=now;moves=0}
     if(++moves>24){step('stand');continue}
+    if(policy==='pressure'&&!bust(p)&&room(p)){
+     const {exposed}=baseLoss(b),{size,over}=hitCounts(p)
+     const hit=total(p)<p.limit&&!bust(q)&&((exposed>=p.hp&&size>over)||(!q.stood&&total(p)<18||exposed>0)&&(!size?total(p)<12:over/size<=(exposed?0.6:0.28)))
+     step(hit?'hit':'stand');continue
+    }
     if(policy==='guarded'){
      if(bust(p)||!room(p)){step('stand');continue}
      const [a,,i]=guarded(p,q);step(a,i);continue

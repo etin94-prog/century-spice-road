@@ -164,7 +164,7 @@ function offerPlan(){
  const gap=due(g)-g.cash
  const pressure=gap<=0?'현재 월세 확보':!g.left?'납부까지 '+fmt(gap)+'코인 부족':
   '남은 '+g.left+'스핀 · 비용 포함 스핀당 평균 '+fmt(Math.ceil(gap/g.left)+1)+'코인 지급 필요'
- return '<p class="guideStatus" data-offer-plan>'+pressure+'</p><p>'+
+ return '<p class="guideStatus" data-offer-plan>'+pressure+(g.paid<11?' · 다음 월세 '+fmt(due(g,g.paid+2))+'코인 / 기본 '+turns(g.paid+2)+'스핀':'')+'</p><p>'+
   (g.left===1?'마지막 스핀입니다. 성장에 여러 번의 발동이 필요한지 확인하세요. ':'')+
   (g.prints.includes('vertical')?'바로 위아래는 인접에서 제외됩니다.':'인접 효과는 대각선을 포함합니다.')+
   ' 보유 조합도 실제 배치에 따라 달라집니다. 생성은 새 심볼 추가, 변신은 기존 심볼 교체입니다. 파괴와 토큰 제거는 구분됩니다.</p>'

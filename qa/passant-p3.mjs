@@ -53,7 +53,7 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
  const pol=policies[name],g=R.create({seed,setup:4,level,modes}),tie={seed:1}
  const m={turns:0,legal:0,spent:0,badgeSpent:0,pieceSpent:0,rerolls:0,badgeBuys:{},undos:0,holdFail:0,ownLost:0,foesTaken:0,restore:0,draws:0},finishes={},rounds=[]
  for(let matches=0;matches<40&&g.phase!=='win'&&g.wins<maxRounds;matches++){
-  const avoid=new Set();assert.ok(R.start(g,'standard'))
+  const avoid=new Set(),positions=new Set();assert.ok(R.start(g,'standard'))
   if(g.b.side===1&&g.b.coins.includes('queen')){
    const i=g.b.a.findIndex(p=>p?.s===1&&p.t==='P')
    if(i>=0)R.act(g,{coin:g.b.coins.indexOf('queen'),i})
@@ -66,8 +66,16 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
     if(hold>0&&g.b.hold===0&&!g.result)m.holdFail++
     hold=g.b.hold
    }else{
-    let mv=choose(g.b,pol,tie,avoid,m)
-    if(!mv&&g.history.length&&g.b.undos){R.undo(g);m.undos++;continue}
+    // Avoid cycling through the same moves in a long game. Keep undo history separate.
+    const pos=g.b.a.map(p=>p?p.s+p.t:'').join(',')
+    const seen=level&&g.b.turn>=80?new Set(avoid):avoid
+    if(seen!==avoid)for(const move of C.legal(g.b,1)){
+     if(positions.has(pos+'/'+move.i+'/'+move.j))seen.add(key(g.b,move))
+    }
+    const canUndo=g.history.length&&g.b.undos&&!g.b.badges.includes('forge')
+    let mv=choose(g.b,pol,tie,seen,m)
+    if(!mv&&seen!==avoid)mv=choose(g.b,pol,tie,avoid,m)
+    if(!mv&&canUndo){R.undo(g);m.undos++;continue}
     // With no undo left, previously tried legal moves are still playable.
     if(!mv)mv=choose(g.b,pol,tie,new Set(),m)
     if(!mv){
@@ -87,9 +95,10 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
     }
     assert(mv,'no ordinary move or rescue coin at seed '+seed)
     if(mv.coin!=null){assert(R.act(g,mv));continue}
+    if(level)positions.add(pos+'/'+mv.i+'/'+mv.j)
     avoid.add(key(g.b,mv));assert.ok(R.act(g,mv))
    }
-   if(R.lost(g)&&g.history.length&&g.b.undos){R.undo(g);m.undos++}
+   if(R.lost(g)&&g.history.length&&g.b.undos&&!g.b.badges.includes('forge')){R.undo(g);m.undos++}
   }
   if(!g.result||R.lost(g))return{seed,phase:'lost',wins:g.wins,round:g.round+1,result:g.result||'미완료',finishes,rounds,m,g}
   m.ownLost+=Math.max(0,own0-side(g.b,1));m.foesTaken+=Math.max(0,foe0-side(g.b,-1))

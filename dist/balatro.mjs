@@ -383,6 +383,7 @@ function play(){
 function shop(){
  const group=(g,list)=>!list.length?'':'<div class="strip">'+list.map((a,i)=>tile(a,g,i,priceTag(a))).join('')+'</div>'
  return '<div class="shop"><div class="shophead"><h2>상점'+(saleOff()?'<small class="salebadge">전체 '+saleOff()+'% 할인</small>':'')+'</h2>'+btn('reroll','새로고침 '+money(s.chaos?0:s.roll),'green',!E.afford(s,s.chaos?0:s.roll))+btn('next','다음 라운드 ›','red')+'</div>'+
+ (E.afford(s,s.chaos?0:s.roll)?'<small data-roll-budget>새로고침 후 '+money(s.money-(s.chaos?0:s.roll))+' · 잔액 기준 이자 '+money(E.baseInterest(s))+' → '+money(E.baseInterest(s,s.money-(s.chaos?0:s.roll)))+'</small>':'')+
  group('goods',s.goods)+'<div class="shelves"><div><h3>바우처</h3>'+(s.voucher?group('voucher',[{t:'voucher',k:s.voucher}]):'이번 앤티 구매 완료')+(()=>{const open=s.v.filter(k=>!k.endsWith('2')&&D.vouchers[k+'2']&&!s.v.includes(k+'2')).map(k=>D.vouchers[k+'2'][0]);return open.length?'<p class="vopen">열린 2단계: <b>'+esc(open.join(', '))+'</b><br><small>다음 앤티부터 나올 수 있어요</small></p>':''})()+(s.voucherTags?'<p>기본 바우처를 먼저 구매하면 태그에서 상위 바우처가 나올 수 있습니다.</p>'+btn('revealVouchers','바우처 태그 공개 ×'+s.voucherTags,'green wide'):'')+group('extraV',s.extraV||[])+'</div><div><h3>부스터 팩</h3>'+group('packs',s.packs)+'</div></div></div>'
 }
 let packIndex=read('packIndex',-1)

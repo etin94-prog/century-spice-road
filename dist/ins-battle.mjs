@@ -265,6 +265,7 @@ export function fight(g,boss=false,elite=false){
  if(g.boons?.includes('goat'))b.me[1]=unit(g,'goat',true)
  if(g.boons?.includes('bone'))b.bones+=8
  if(g.boons?.includes('scale'))b.scale++
+ if(g.comeback&&!g.mod&&g.act===1)b.scale++
  let w
  if(g.act===1){
   b.rating=rating(g,boss)
