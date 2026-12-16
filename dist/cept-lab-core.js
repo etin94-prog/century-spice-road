@@ -120,6 +120,54 @@ function createCeptLab(C,expedition=false){
         contrast('최대 HP 상승',r=>Math.max(...onBoard(r).map(t=>(t.unit.mhp??C.cards[fighter].hp)-C.cards[fighter].hp)),amount,0);
       }
       if(k==='meteor')contrast('5레벨 영지 하락',r=>r.game.tiles[r.actions.find(a=>a[0]==='targetLand')?.[1]]?.level??guard(r).level,1,5);
+      // P32: expectations below are parsed from the card text of the edition, so a card whose printed rule differs is skipped.
+      const unit=r=>guard(r)?.unit,base_=C.cards[fighter];
+      const targets=(r,spell)=>{
+        const g=structuredClone(r.game);
+        g.turn=0;g.phase='spell';g.players[0].hand=[spell];g.players[0].cash=9000;
+        if(!C.play(g,['cast',0]))return [];
+        return C.choices(g).filter(a=>a[0]==='targetLand').map(a=>a[1]);
+      };
+      const guardAt=r=>r.game.tiles.findIndex(t=>t.unit&&t.owner===1);
+      let m;
+      if(k==='pain'&&(m=text.match(/loses (\d+)G magic/)))contrast('대상 마력 '+m[1]+'G 감소',r=>r.game.players[1].cash,9000-Number(m[1]),9000);
+      if(k==='weakness'&&/ST=0|base AT of target creature to 0/.test(text))contrast('대상 ST 0',r=>unit(r).st??base_.st,0,base_.st);
+      if(k==='weakness'&&/ST=1\/2/.test(text))contrast('대상 ST 1/2',r=>unit(r).st??base_.st,Math.floor(base_.st/2),base_.st);
+      if(k==='banishingray'&&/neutral creature/.test(text)&&base_.element===-1){
+        contrast('중립 크리처 파괴',r=>!!guard(r),false,true);
+        const other=creatures.find(i=>C.cards[i].element===0&&!C.cards[i].itemCreature);
+        if(other!=null)add('중립 외 대상 제외 · '+C.cards[other].name,{...setup,spell:control},{...setup,spell:control,defender:other},r=>targets(r,id).includes(guardAt(r)),true,false);
+      }
+      if(k==='lifeforce'&&(m=text.match(/1\/2 normal G cost but will be unable to use spells for (\d+) rounds/))){
+        const p1=r=>r.game.players[1];
+        contrast('생물·아이템 반값',r=>C.price(p1(r),C.cards[fighter],r.game)+'/'+C.price(p1(r),C.cards[gear],r.game),Math.floor(base_.cost/2)+'/'+Math.floor(C.cards[gear].cost/2),base_.cost+'/'+C.cards[gear].cost);
+        contrast('주문 사용 불가',r=>{const g=structuredClone(r.game);g.turn=1;g.phase='spell';g.players[1].hand=[control];return C.choices(g).some(a=>a[0]==='cast')},false,true);
+        contrast('지속 '+m[1]+'라운드',r=>{const p=p1(r);return p.status==='lifeforce'?(p.enchantDeadline-C.combo.turnTick(r.game))/r.game.players.length:0},Number(m[1]),0);
+      }
+      if(k==='antimagic'&&/Neutraliz/i.test(text)){
+        const pain=find('pain'),drain=find('landdrain'),next=pain??drain;
+        const loss=pain!=null?100:30*1;
+        if(next!=null)add('다음 대상 주문 무효 · '+C.cards[next].name,{...setup,spell:id,second:next},{...setup,spell:control,second:next},r=>r.game.players[1].cash+'/'+!!r.game.players[1].antiMagic,'9000/false',(9000-loss)+'/false');
+      }
+      if(k==='landdrain'&&(m=text.match(/territories x\s*(?:\[g\]\s*)?(\d+)/)))contrast('영지 1곳 × '+m[1]+'G 흡수',r=>r.game.players[1].cash,9000-Number(m[1]),9000);
+      if(k==='dreadblast'&&(m=text.match(/Deals (\d+) damage to target creature with a different element/))){
+        contrast('속성 불일치 '+m[1]+' 피해',r=>base_.hp-(unit(r)?.hp??0),Number(m[1]),0);
+        const native=creatures.find(i=>C.cards[i].element===1&&!C.cards[i].itemCreature);
+        if(native!=null)add('같은 속성 영지 대상 제외 · '+C.cards[native].name,{...setup,spell:control},{...setup,spell:control,defender:native},r=>targets(r,id).includes(guardAt(r)),true,false);
+      }
+      if(k==='shrink'){
+        const both=/Base AT, HP and MHP by (\d+)/.exec(text),st=/ST & MHP-(\d+)/.exec(text),mhp=/^MHP-(\d+) to target enemy creature/.exec(text);
+        const v=Number((both||st||mhp||[])[1]);
+        if(v)contrast((both?'AT·HP·MHP':st?'ST·MHP':'MHP')+' -'+v,r=>{const u=unit(r);return [u.st??base_.st,u.hp,u.mhp??base_.hp].join('/')},
+          [both||st?base_.st-v:base_.st,base_.hp-v,base_.hp-v].join('/'),[base_.st,base_.hp,base_.hp].join('/'));
+      }
+      if(k==='footrace'&&(m=text.match(/next (\d+) dice rolls to their Rank x(\d+)/))){
+        contrast('전원 주사위 제한 '+m[1]+'회',r=>r.game.players.every(p=>p.status==='footrace'&&p.diceLimitRolls===Number(m[1])),true,false);
+        contrast('순위 × '+m[2]+' 고정',r=>{
+          if(!r.game.players[0].diceLimitRolls)return 'unlimited';
+          return [1,2].map(rank=>{const g=structuredClone(r.game);g.turn=0;g.phase='roll';g.players[1].cash=rank===1?0:99999;C.play(g,['roll']);return g.die}).join('/');
+        },[1,2].map(n=>n*Number(m[2])).join('/'),'unlimited');
+      }
       if('barrier bind blackout fairylight haste haunt mistletoe silence slow soulsteal torture triumph waste magicdie aetherflash magicbooster uniformity conspiracy holdcurse innocence'.split(' ').includes(k))
         contrast('셉터 상태 부여',r=>r.game.players.some(p=>p.status===k),true,false);
       const enchant=({bindingmist:'paralysis',paralyzer:'paralysis',illness:'disease',massphantasm:'phantasm',mimicry:'camouflage',fistfight:'vortex',diselement:'antielement'})[k]||k;

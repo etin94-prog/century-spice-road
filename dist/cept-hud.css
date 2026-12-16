@@ -1336,3 +1336,17 @@ html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
 
 #map .tile.chosen .tile-surface{scale:1.08;outline:2px solid #ffe7a8;outline-offset:1px}
 #map .tile.chain-peer .tile-surface{box-shadow:inset 0 0 0 3px #95f6d8}
+
+/* P32: four seats in a 551-640px header (a 320x568 phone turned sideways) leave the active seat about 37px
+   beside its face, so its total was cut to "9..". The seats keep equal shares there, as under 340px. */
+@container(min-width:551px) and (max-width:640px){
+  html:not(.new-voyage) #matchHud.many-seats .seat.active{display:block;flex:1 1 0}
+  html:not(.new-voyage) #matchHud.many-seats .seat.active .cept-figure{display:none}
+  html:not(.new-voyage) #matchHud.many-seats .seat-wealth{padding-right:0}
+  html:not(.new-voyage) #matchHud.many-seats .seat>b{padding-right:13px}
+  html:not(.new-voyage) #matchHud.many-seats :is(.seat,.seat.active) :is(.seat-cash,.seat-wealth){font-size:10.5px;letter-spacing:-.04em}
+  html:not(.new-voyage) #matchHud.many-seats #seats .seat-rank{top:4px;right:2px;bottom:auto;width:12px;height:12px;border-radius:3px;font-size:10px}
+}
+/* P32: on a landscape phone 360px tall or less the other cepters' hand rail reaches the foot of the screen;
+   the player's own hand stays on top of it so its last cards can still be tapped. */
+@media(orientation:landscape) and (max-height:360px){#game .hand-peek{z-index:5}}
