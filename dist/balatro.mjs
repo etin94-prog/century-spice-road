@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-limit-1'
 import * as P from './balatro-progress.mjs?v=chain-1'
 import * as D from './balatro-data.mjs?v=chain-1'
-import * as E from './balatro-engine.mjs?v=chain-1'
-import * as S from './balatro-score.mjs?v=chain-1'
+import * as E from './balatro-engine.mjs?v=e1-1'
+import * as S from './balatro-score.mjs?v=e1-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=chain-1'
@@ -1206,7 +1206,7 @@ function mineScore(){
  if(s.j.length>1&&!s.j.some(a=>a.pinned)){
   const {best}=bestOrder(s,played,held)
   bestPlan=best?{order:best.order,keys:s.j.map(a=>a.k)}:null
-  if(best)html+='<p class="scoretip">현재 '+fmt(r.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
+  if(best)html+='<p class="scoretip">현재 '+fmt(r.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+splitNote(r,best)+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
  }
  return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
@@ -1217,7 +1217,7 @@ function bestOrder(st,played,held){
  const base=scoreRun(st,played,held),list=st.j.map((a,i)=>i)
  if(st.j.length<2||st.j.some(a=>a.pinned)||st.j.some(a=>a.k==='amber'))return {base,best:null}
  let best={total:base.total,order:list}
- const tryOrder=order=>{const r=scoreRun({...st,j:order.map(i=>st.j[i]),off:st.off>=0?order.indexOf(st.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order}}
+ const tryOrder=order=>{const r=scoreRun({...st,j:order.map(i=>st.j[i]),off:st.off>=0?order.indexOf(st.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order,steps:r.steps}}
  if(st.j.length<=6){
   const perm=(rest,acc)=>{if(!rest.length){tryOrder(acc);return}for(const [k,i] of rest.entries())perm([...rest.slice(0,k),...rest.slice(k+1)],[...acc,i])}
   perm(list,[])
@@ -1226,6 +1226,12 @@ function bestOrder(st,played,held){
   tryOrder([...list.filter(i=>!times.includes(i)),...times])
  }
  return {base,best:best.order===list?null:best}
+}
+function splitNote(base,best){
+ const d=best?.steps&&S.firstSplit(base.steps,best.steps)
+ if(!d)return ''
+ const side=(z,o)=>z?esc(z.label)+' <i class="chips">'+fmt(z.c)+'</i>×<i class="mult">'+fmt(z.m)+'</i>':'(단계 없음)'
+ return '<p class="scorenote splitnote">처음 갈린 지점 · '+(d.i+1)+'번째 단계 ('+d.kind+')<br>지금: '+side(d.now)+'<br>추천: '+side(d.best)+'</p>'
 }
 function stepRows(r){
  let pc=0,pm=0
@@ -1245,7 +1251,7 @@ function explainHand(result,st,played,held,old){
   const {base,best}=bestOrder(st,played,held)
   html+='<h3>조커 순서</h3><p class="scorenote">지금 순서: '+st.j.map((a,i)=>(i+1)+'. '+esc(label(a))).join(' → ')+'</p>'
   if(st.j.some(a=>a.pinned))html+='<p class="scorenote">고정된 조커가 있어 순서를 바꿀 수 없습니다.</p>'
-  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">같은 조건에서 '+fmt(base.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
+  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">같은 조건에서 '+fmt(base.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+splitNote(base,best)+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
   if(result.steps.some(x=>x.cash||x.again)||best)html+='<small class="hint">확률 효과(1/2 확률 등)는 순서 비교에서 터지지 않은 것으로 계산했습니다.</small>'
  }

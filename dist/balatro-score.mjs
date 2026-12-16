@@ -85,6 +85,18 @@ function suitCoverage(s,cards,flower){
  }
  return flower?found.size===4:found.has(2)&&found.size>=2
 }
+// E1: the first scoring step where the two orders stop agreeing, named by what that step does.
+export function firstSplit(a,b){
+ for(let i=0;i<Math.max(a.length,b.length);i++){
+  const x=a[i],y=b[i]
+  if(x&&y&&x.c===y.c&&x.m===y.m)continue
+  const kind=z=>!z?'':z.again?'재발동':z.x&&z.x!==1?'곱연산':z.dm?'배수':z.dc?'칩':'기본'
+  // One order fires a joker where the other is still on a card: an extra (or copied) trigger.
+  const extra=!x||!y||(x.joker==null)!==(y.joker==null),fired=y&&(y.joker!=null||!x)?y:x
+  return {i,now:x||null,best:y||null,kind:extra?'발동 추가 · '+kind(fired):kind(y)}
+ }
+ return null
+}
 export function score(s,cards,held,random,create=()=>{},sale=()=>0){
  const fx=effects(s),count=k=>fx.filter(x=>x.k===k).length,last=s.left===1
  const chance=(key,p)=>random(key)<p*odds(s),isFace=c=>picture(s,c)

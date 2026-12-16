@@ -769,3 +769,4 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .table[data-stage-mode] .objective{background:linear-gradient(#1718329e,#101424d9),var(--folio-land),var(--accent)}
 body:not(.contrast) :is(.bossin,.objective) .chip.b2{background:var(--folio-face);overflow:hidden}
 body:not(.contrast) :is(.bossin,.objective) .chip.b2 i{opacity:0}
+.splitnote{border-left:3px solid #f5b13d;padding-left:6px}
