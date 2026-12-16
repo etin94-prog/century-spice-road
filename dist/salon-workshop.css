@@ -1,0 +1,289 @@
+/* Workshop finishes. No changes to the logical board coordinates or action order. */
+body[data-workshop] {
+ --ws-line:color-mix(in srgb,var(--ws-tint) 55%,#ffe4a3);
+ --ws-rail:inset 0 1px #ffdfac88,inset 0 -3px #060a0d66,0 2px 3px #100c08aa;
+ --ws-lift:drop-shadow(0 1px 0 #633f24) drop-shadow(1px 3px 2px #0b091081);
+ --ws-paper:linear-gradient(115deg,#fff9 0%,#fff3 18%,transparent 42%,#7a381426 100%);
+}
+html[data-shelf] body[data-workshop] main article{
+ border-color:var(--ws-line);background-color:var(--ws-wood);
+}
+html[data-shelf] body[data-workshop] main :is(.boardgroup,.movegroup) {
+ background-color:var(--ws-wood);
+ background-image:linear-gradient(155deg,#ffffff10,transparent 40%,#10090929),var(--ws-cloth),linear-gradient(28deg,var(--ws-wood),color-mix(in srgb,var(--ws-wood) 62%,var(--ws-tint)));
+ background-size:auto,84px 84px,auto;
+ box-shadow:var(--ws-rail);
+ border-color:color-mix(in srgb,var(--ws-line) 58%,#33261b);
+}
+html[data-shelf] body[data-workshop] main :is(.boardgroup,.movegroup)>h3{
+ color:#fff1cd;letter-spacing:.018em;text-shadow:0 1px 2px #100903;
+}
+html[data-shelf] body[data-workshop] main :is(.boardgroup,.movegroup)>h3:before{
+ content:'';display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:4px;
+ background:var(--ws-crest) center/contain no-repeat;filter:drop-shadow(0 1px 1px #1119)
+}
+html[data-shelf] body[data-workshop] main #actions .choices{
+ background:linear-gradient(180deg,#0002,#fff0);border-radius:7px;box-shadow:inset 0 1px #ffe5b536;
+}
+html[data-shelf] body[data-workshop] main #actions button[data-inlay="choice"]:not(.salon-painted):not([aria-pressed=true]){
+ background:linear-gradient(160deg,#fff7d7,#e0bd88)!important;
+ border:1px solid #714c2c;color:#362113!important;text-shadow:0 1px #fff7;
+ box-shadow:inset 0 0 0 2px #fff0be94,inset 0 -3px #73462355,0 2px 1px #1d120ec9;
+}
+html[data-shelf] body[data-workshop] main :is(#board,#actions) [data-inlay]:is(button):focus-visible{
+ outline:3px solid #ffec8c;outline-offset:-3px
+}
+body[data-workshop] :is(.ws-crest,.ws-print){display:block;position:absolute;pointer-events:none;background:var(--stamp,var(--ws-crest)) center/contain no-repeat}
+body[data-workshop] [data-inlay]:is([data-inlay=token],[data-inlay=deck],[data-inlay=rack],[data-inlay=treasure]){
+ box-shadow:inset 0 1px #ffebbe55,0 1px 0 #3a2216,0 3px 3px #0f080775
+}
+html[data-workshop] .ws-crest,body[data-workshop] .ws-crest{z-index:1}
+body[data-workshop] .salon-deck[data-inlay=deck]{border-radius:7px;filter:var(--ws-lift);color:#fff1c5;text-shadow:0 1px 3px #000,1px 0 #322}
+body[data-workshop] .salon-deck[data-inlay=deck]::after{content:"";position:absolute;right:3px;bottom:4px;width:16px;height:16px;background:var(--ws-crest) center/contain no-repeat;pointer-events:none}
+/* Letterpress cards. Printed labels and copy counts remain in the accessibility tree. */
+html[data-shelf] body[data-workshop] main :is(#board,#actions) [data-object="printed-card"]:has(>.ws-print){
+ position:relative!important;isolation:isolate;display:inline-flex!important;flex-flow:column nowrap!important;align-items:center!important;justify-content:flex-start!important;
+ background:var(--ws-paper),linear-gradient(to bottom,#fff2ce 0 39%,var(--enamel-color) 40% 100%)!important;
+ border:1px solid #fff3c7!important;border-radius:6px!important;box-shadow:inset 0 0 0 1px #7f583a9e,0 1px #cdad79,0 2px #705033,1px 4px 4px #150c09aa!important;
+ min-width:40px;min-height:53px;padding:2px 3px!important;line-height:1.1;text-shadow:none;color:#2d1d1b!important
+}
+html[data-shelf] body[data-workshop] main :is(#board,#actions) button[data-object="printed-card"]:has(>.ws-print){min-width:46px!important;min-height:61px!important}
+html[data-shelf] body[data-workshop] main :is(#board,#actions) [data-object="printed-card"]:has(>.ws-print)>.card-rank{
+ position:relative!important;inset:auto!important;align-self:center!important;z-index:2;padding:0 2px!important;line-height:1.14!important;
+ text-align:center;max-width:100%;white-space:normal;background:#fff0ca!important;color:#2e211a!important;font:800 14px/1.14 system-ui!important;border-radius:3px;text-shadow:0 1px white;box-shadow:none!important
+}
+html[data-shelf] body[data-workshop] main :is(#board,#actions) [data-object="printed-card"]:has(>.ws-print)>.corner-mark{display:none}
+body[data-workshop] .ws-print{inset:41% 6% 5%;filter:drop-shadow(0 1px 1px #261211bb)}
+html[data-shelf] body[data-workshop="thanks"] main #board .piece[data-inlay=card]{width:clamp(60px,8vw,88px);height:80px}
+html[data-shelf] body[data-workshop="thanks"] main #board .piece[data-inlay=card] .card-rank{font-size:24px!important}
+body[data-workshop=thanks] [data-inlay=counters],body[data-workshop=inca] .salon-accessory{filter:var(--ws-lift)}
+body[data-workshop=schotten] main #board [data-inlay=rack]{border-inline-start:3px solid #e2bf8f}
+body[data-workshop=schotten] .rack-card{box-shadow:0 1px #381e14,1px 2px 2px #0009}
+body[data-workshop=schotten] #board .boardgroup h3 .salon-accessory{filter:var(--ws-lift)}
+body[data-workshop=coloretto] [data-inlay=colour]{box-shadow:var(--ws-rail);border-radius:6px}
+body[data-workshop=coloretto] [data-inlay=card] .ws-print{background-color:var(--enamel-color);border-radius:15px}
+body[data-workshop=society] [data-inlay=note] .ws-print{border-radius:50%;border:1px solid #d6c189;background-size:auto 90%}
+body[data-workshop=lama] [data-inlay=llama] .ws-print{transform:rotate(-7deg)}
+body[data-workshop=thegame] [data-inlay=rise] .ws-print[data-badge="↓"]{transform:rotate(180deg)}
+body[data-workshop=red] [data-inlay=rule] .ws-print{background:linear-gradient(105deg,#bb3945 14%,#cb5a24 14% 28%,#dfbd32 28% 42%,#347650 42% 57%,#19688d 57% 71%,#343971 71% 85%,#71408d 85%);border-radius:3px}
+html[data-shelf] body[data-workshop=red] #board .rule-stack{box-shadow:1px 2px #e8784f,2px 4px #f1c65f,3px 6px #477e62,4px 8px #325c78!important}
+/* Glazed tile trays and recessed wooden boards. */
+html[data-shelf] body[data-workshop=azul] main #board [data-surface=factory]{
+ background:radial-gradient(ellipse,#18547c,#102f4f);border:1px solid #86aece;box-shadow:inset 0 0 0 2px #0b2441,inset 0 0 0 3px #dfc58166,0 3px 4px #0d1625a1
+}
+body[data-workshop=azul] #board [data-surface=factory] .row.salon-painted{border-radius:45%;box-shadow:inset 0 0 0 1px #faf2cf77,inset 0 2px 7px #112942a8,0 2px 1px #071626}
+body[data-workshop=azul] [data-inlay=azulejo]{filter:drop-shadow(0 1px 0 #e3d0ab) drop-shadow(0 2px 1px #091429b5)}
+body[data-workshop=azul] #board .lineSlot{box-shadow:inset 0 2px 4px #03051991,0 1px #decfa088;border-radius:4px}
+html[data-shelf] body[data-workshop=lucky] main #board .grid{
+ background:radial-gradient(ellipse,#4c8731aa,#183a21dd),var(--ws-cloth);border-radius:10px;box-shadow:inset 0 0 0 2px #c99a50,0 3px #674527,1px 6px 8px #170c09b0
+}
+body[data-workshop=lucky] .garden-hole{box-shadow:inset 0 3px 4px #0f291e80,0 1px #fbe1a278}
+body[data-workshop=lucky] .garden-token{filter:drop-shadow(0 2px 0 #71391f) drop-shadow(1px 3px 2px #0d1f15)}
+body[data-workshop=lucky] .garden-bag{filter:var(--ws-lift);border-radius:15px}
+html[data-shelf] body[data-workshop=lucky] main #board .garden-tray{background:var(--ws-cloth),linear-gradient(110deg,#17331b,#375833);background-size:86px;box-shadow:inset 0 0 0 1px #e4c88b66,inset 0 3px 8px #0b1a0e;border-radius:13px}
+html[data-shelf] body[data-workshop=quarto] main #board .grid{
+ border-radius:12px;box-shadow:0 0 0 3px #b58859,0 0 0 5px #643916,1px 7px 3px #100706ab,inset 0 0 12px #280e09
+}
+body[data-workshop=quarto] .pawnModel{filter:drop-shadow(2px 4px 2px #180b0da6)}
+body[data-workshop=quarto] #actions [data-inlay=pawn]{background:radial-gradient(ellipse at 48% 52%,#a16c3e44,#13070533);border-bottom:1px solid #cc9958}
+body[data-workshop=worms] #board [data-surface=domino]{background:repeating-linear-gradient(90deg,#252123 0 3px,#413737 3px 5px,#191516 5px 11px);box-shadow:inset 0 0 8px #000b;border:1px solid #ba885b}
+html[data-shelf] body[data-workshop=worms] main #board .piece[data-inlay=domino]{
+ box-shadow:0 1px 0 #f9e1b9,0 3px #896438,0 5px 3px #120600b0!important;border-radius:6px
+}
+body[data-workshop=worms] .worm-engraving{color:#992b23;text-shadow:0 1px #ffffd9}
+body[data-workshop=worms] [data-inlay=ivory]{filter:var(--ws-lift)}
+html[data-shelf] body[data-workshop=quixo] main #board .grid{
+ background:repeating-linear-gradient(2deg,#5d331a,#402415 4px,#593219 5px);box-shadow:0 0 0 2px #a97840,0 0 0 4px #361e13,0 6px 6px #08050099
+}
+body[data-workshop=quixo] [data-inlay=block]{filter:drop-shadow(1px 2px 1px #241205b5)}
+html[data-shelf] body[data-workshop=gobble] main #board .grid{background:var(--ws-cloth),#102c44;box-shadow:0 0 0 3px #b6894b,0 0 0 6px #432917,2px 6px 5px #17151b;border-radius:10px}
+html[data-shelf] body[data-workshop=gobble] main #board .piece[data-inlay=nest]{
+ background:radial-gradient(circle,#153454 43%,#0c223a 53%,#d5b27a 55%,#4b2f15 59%,#184567 61%)!important;
+ color:#f6dc93!important;border-radius:12px;box-shadow:inset 0 0 6px #051d33;font-size:13px;text-shadow:0 1px 1px #121e34
+}
+body[data-workshop=gobble] .piece[data-inlay=cup]{filter:var(--ws-lift)}
+body[data-workshop=inca] #board [data-surface=path]{border-style:double;border-color:#e0ba71;background:var(--ws-cloth),linear-gradient(150deg,#532a13,#231911);background-size:70px}
+body[data-workshop=inca] [data-inlay=relic]{box-shadow:0 1px #f1c171,0 3px #6d3216,0 4px 4px #120a02}
+body[data-workshop=inca] [data-inlay=treasure]{background-color:#2b2113;border-radius:9px}
+html[data-shelf] body[data-workshop=set] main #board .piece[data-inlay=pattern]{
+ background:linear-gradient(135deg,#fffdf5,#fff4d5)!important;border-radius:7px!important;
+ box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 3px #94774775,0 2px #c99e6b,1px 4px #5b371e,1px 6px 4px #180b01a8!important
+}
+body[data-workshop=set] [data-inlay=pattern] .setSymbols{filter:drop-shadow(0 1px 0 #fff)}
+/* Place the sculpted originals in individual enamel wells. Do not obscure printed ranks. */
+body[data-workshop] :is([data-part],[data-inlay=bid]) .model{position:relative;isolation:isolate}
+body[data-workshop] [data-inlay=glaze] .model,body[data-workshop] [data-inlay=goods] .model{filter:drop-shadow(1px 3px 1px #100e11aa)}
+body[data-workshop] [data-inlay=glaze] .ws-crest{inset:4% 3% auto auto;width:35%;height:35%;filter:drop-shadow(0 1px 1px #17180c)}
+body[data-workshop] [data-inlay=well] .model{border-radius:13%;box-shadow:inset 0 2px 4px #090e14b5,0 1px #ffe28e70}
+body[data-workshop] [data-inlay=well] .ws-crest{inset:7%;opacity:.28;filter:grayscale(.45);z-index:-1}
+body[data-workshop] [data-inlay=goods] .ws-crest{inset:18% 19% 23%;filter:drop-shadow(0 1px 1px #140704)}
+body[data-workshop] .model :is(.modelCount,.order-points,.order-needs){z-index:3}
+body[data-workshop] [data-inlay=station] .ws-crest{inset:0 20% 38%;filter:drop-shadow(0 2px 2px #17131b)}
+body[data-workshop] [data-inlay=contract] .ws-crest{inset:4% auto auto 7%;width:31%;height:40%;filter:drop-shadow(0 1px 1px #291e13)}
+body[data-workshop] [data-inlay=lot] .ws-crest,body[data-workshop] [data-inlay=card-face] .ws-crest{inset:2% auto auto 3%;width:22%;height:31%}
+body[data-workshop] [data-inlay=card-back] .ws-crest{inset:15%;filter:drop-shadow(0 2px 2px #100a0f)}
+body[data-workshop] [data-inlay=rail] .model{filter:drop-shadow(0 1px 1px #0b0808)}
+body[data-workshop] [data-inlay=die] .model{filter:drop-shadow(0 2px 1px #0d0809af)}
+html[data-shelf] body[data-workshop] main #board [data-part=contract] .model{box-shadow:0 1px #d4b17c,0 3px #6a4121,1px 5px 4px #0b090874;border-radius:6px}
+html[data-shelf] body[data-workshop] main #board .lineMap{
+ background:var(--ws-cloth),radial-gradient(ellipse at 50% 45%,var(--ws-tint),var(--ws-wood));background-size:94px,cover;
+ box-shadow:inset 0 0 0 2px #e1bb7d88,inset 0 0 15px #1308089c,0 2px 0 #231610;border-radius:10px
+}
+body[data-workshop=copper-lines] .lineMap [data-inlay=rail] .model{outline:1px solid #f8b17f99}
+body[data-workshop=postal-loop] .lineMap [data-inlay=station] .ws-crest{rotate:-9deg}
+body[data-workshop=glacier-link] .lineMap [data-inlay=rail] .model{outline:1px solid #bbf6ff8a}
+body[data-workshop=tidal-bridges] .lineMap [data-inlay=rail] .rail-fare{border-radius:50%;box-shadow:0 2px #7a4019}
+html[data-shelf] body[data-workshop] main #board [data-key^=plot-] .grid{box-shadow:0 0 0 1px #dcb98188,0 3px #331f13,inset 0 1px 8px #0c1015;background:var(--ws-wood)}
+body[data-workshop=tidal-garden] [data-inlay=well] .model{border-radius:45% 16%}
+body[data-workshop=lantern-blocks] [data-inlay=well] .model{border-radius:22%;outline:1px solid #d29a524a}
+body[data-workshop=ceramic-echo] [data-inlay=well] .model{border-radius:50%}
+body[data-workshop=coral-terraces] [data-inlay=well] .model{border-radius:20% 47%}
+body[data-workshop=herb-consortium] [data-inlay=goods] .ws-crest{transform:rotate(-16deg)}
+body[data-workshop=clockwork-bazaar] [data-inlay=goods] .ws-crest{inset:10% 13% 17%}
+body[data-workshop=cloud-kitchen] [data-inlay=goods] .ws-crest{inset:13% 16% 19%}
+body[data-workshop=paper-embassy] [data-inlay=goods] .ws-crest{rotate:9deg}
+body[data-workshop] #board [data-key="dice-tray"] .model{border:1px solid #dcb07255}
+body[data-workshop] #board [data-key="dice-tray"] .ws-crest{opacity:.85;inset:18%;z-index:0}
+body[data-workshop] main #actions [data-inlay=bid]{position:relative;box-shadow:0 1px #dbcfa1,0 2px #936a3d,0 4px 3px #160e0f99}
+body[data-workshop] main #actions [data-inlay=bid] .bid-icon{filter:drop-shadow(0 1px 1px #402816)}
+@media(prefers-reduced-motion:no-preference){
+ body[data-workshop] main button[data-inlay]:enabled .ws-print,body[data-workshop] main button[data-inlay]:enabled .model{transition:translate .12s ease-out}
+ body[data-workshop] main button[data-inlay]:active :is(.ws-print,.model){translate:0 -2px}
+}
+
+/* A different engraved skyline for each venue, with the actual die still on top. */
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="0"] .night-mat{background-image:var(--strip-0)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="1"] .night-mat{background-image:var(--strip-1)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="2"] .night-mat{background-image:var(--strip-2)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="3"] .night-mat{background-image:var(--strip-3)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="4"] .night-mat{background-image:var(--strip-4)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino[data-face="5"] .night-mat{background-image:var(--strip-5)!important}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino .night-mat{border-radius:8px;border:1px solid #ffe29b;box-shadow:inset 0 0 0 2px #221633,0 2px #80411b,0 4px 4px #16091a}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .night-emblem{filter:drop-shadow(0 1px 0 #fff4ac) drop-shadow(0 2px 2px #09041b)}
+html[data-profile="110"] body[data-workshop=vegas] main #casinos .casino .vegas-bill{box-shadow:0 1px #f4e1a7,0 2px #71451f,1px 4px 4px #140411a8}
+body[data-workshop=vegas] #casinos .bills [data-slip]:nth-child(even){rotate:2deg}
+body[data-workshop=vegas] #table #action{background:linear-gradient(#fbe9ae,#d59d46);color:#351927;text-shadow:0 1px #fff4c9;border:1px solid #fde9af;box-shadow:inset 0 -2px #955d2c,1px 3px 4px #160810}
+body[data-workshop=vegas] #seats .seat{box-shadow:inset 0 0 0 1px #e4bd8280,0 2px 2px #1a0812}
+
+/* The glass sits above the artwork, below the original touch and focus states. */
+html[data-shelf] body[data-workshop] main #board .boardgroup h3,
+html[data-shelf] body[data-workshop] main #actions .movegroup h3{font-variant-numeric:tabular-nums}
+html[data-shelf] body[data-workshop=society] main #actions button[data-inlay=currency]{
+ background:var(--ws-crest) left 4px center/16px 16px no-repeat,repeating-radial-gradient(ellipse at center,#f5eacf 0 3px,#d0dfca 3.5px 4px)!important;
+ border-radius:5px!important;box-shadow:inset 0 0 0 2px #f2dfbc,inset 0 0 0 4px #4a735e,inset 0 0 0 5px #cd9c56,0 2px #927041,2px 4px 3px #12091199!important;
+ padding-inline:19px 6px!important;min-width:54px!important;min-height:44px!important;color:#183b2b!important;font:bold 16px Georgia!important;text-shadow:0 1px #fff!important
+}
+html[data-shelf] body[data-workshop=society] main #actions button[data-inlay=currency]::before,
+html[data-shelf] body[data-workshop=society] main #actions button[data-inlay=currency]::after{content:none!important}
+html[data-shelf] body[data-workshop=azul] main #board .boardgroup .row[data-inlay=dish]{
+ background:var(--china) center/contain no-repeat!important;border-radius:50%!important;box-shadow:inset 0 1px 1px #ffddac77,0 3px 3px #0409168a
+}
+body[data-workshop=azul] [data-inlay=dish] [data-inlay=azulejo]{border-radius:8px}
+body[data-workshop=lucky] .garden-tray .garden-bag[data-inlay=pouch]{box-shadow:inset 0 -6px 8px #120d0738,2px 4px 4px #00140766}
+body[data-workshop=lucky] .garden-hole[data-inlay=garden]{outline:1px solid #b4d78c47;outline-offset:-3px}
+html[data-shelf] body[data-workshop=thegame] main :is(#board,#actions) [data-inlay=card] .ws-print{opacity:.84}
+html[data-shelf] body[data-workshop] main :is(#board,#actions) :is([data-inlay=card],[data-inlay=rise],[data-inlay=llama]) .ws-print::after{
+ content:"";position:absolute;inset:0;border-bottom:1px solid #ffe19899;border-top:1px solid #ffeac377;pointer-events:none;border-radius:5%
+}
+
+/* Compact play tables. The 4x4 plots keep their physical 44px wells. */
+html[data-camera] body[data-workshop] main #board [data-key=dice-tray] button.piece[data-part=die]{
+ box-sizing:border-box!important;min-width:50px!important;width:50px!important;min-height:52px!important;height:52px!important;flex:0 0 50px!important
+}
+html[data-camera] body[data-workshop] main #board [data-key=dice-tray] .piece[data-part=die] .model{min-height:44px;min-width:44px}
+html[data-camera] body[data-workshop] main #board .boardgroup:has([data-part]){
+ background:linear-gradient(145deg,#0001,#0004),var(--ws-cloth),linear-gradient(115deg,var(--ws-wood),color-mix(in srgb,var(--ws-wood) 60%,var(--ws-tint)))!important;
+ background-size:cover,85px 85px,cover!important
+}
+html[data-camera] body[data-workshop] main #board .boardgroup[data-key=banked-dice] .model .ws-crest{opacity:.64;inset:24%;z-index:0}
+html[data-camera] body[data-workshop] main #board .boardgroup[data-key=banked-dice] [data-inlay=well] .model{border-color:var(--ws-line)}
+html[data-camera] body[data-workshop] main #board [data-part=goods] .model .model-mark{z-index:2;position:absolute;left:0;top:0;font-size:10px;color:#fff;line-height:1.1;text-shadow:0 1px 3px black}
+html[data-camera] body[data-workshop] main #board [data-part=glaze] .ws-crest{width:36%;height:36%;top:3%;right:2%}
+html[data-camera] body[data-workshop] main #board [data-part=station] .model{color:#fff7da;text-shadow:0 1px 2px #000;background-position:center 4%!important;align-items:end!important;line-height:1.12;font-weight:800}
+html[data-camera] body[data-workshop] main #board [data-part=station] .ws-crest{inset:0 16% 48%}
+html[data-camera] body[data-workshop] main #board [data-part=rail][data-axis=horizontal] .model{min-width:35px!important}
+html[data-camera] body[data-workshop] main #board [data-part=rail][data-axis=vertical] .model{min-width:31px!important;max-height:18px!important}
+html[data-camera] body[data-workshop] main #board .piece[data-part=rail]:enabled:active .model{outline:2px solid #fff6be}
+html[data-shelf] body[data-workshop=set] main #actions button.move[data-inlay=pattern]{
+ background:linear-gradient(135deg,#fffffb,#faebce)!important;border:1px solid #f8e8c2!important;border-radius:7px!important;
+ box-shadow:inset 0 0 0 2px #fff4dc,inset 0 0 0 3px #b6965b,0 2px #c2a475,1px 4px #5b371e,1px 6px 4px #180b01a8!important;
+ min-width:76px!important;height:52px!important;flex:0 0 80px!important;padding:3px!important
+}
+html[data-shelf] body[data-workshop=set] main #actions button.move[data-inlay=pattern] .setSymbols{height:38px;gap:3px}
+html[data-shelf] body[data-workshop=set] main #actions button.move[data-inlay=pattern]:is(.chosen,.selected,[aria-pressed=true]){outline:3px solid #50efbb!important;outline-offset:-3px}
+html[data-shelf] body[data-workshop=set] main #actions .choices:has(.setSymbols){gap:7px!important}
+html[data-shelf] body[data-workshop=inca] main #board .piece[data-inlay=relic]{min-width:54px!important;min-height:58px!important;background-size:100% 100%!important}
+html[data-shelf] body[data-workshop=gobble] main #board .grid>.piece[data-inlay=nest].salon-painted{border-image:none!important;background:radial-gradient(circle,#183a57 38%,#0b2638 52%,#c4a66a 54%,#5f4b29 59%,#1f4762 60%)!important}
+html[data-shelf] body[data-workshop] main #actions button[data-inlay=bid]{
+ position:relative!important;background:var(--ws-paper),linear-gradient(120deg,#f9e6bf,#e8ca87)!important;
+ border:1px solid #ac8a4a!important;box-shadow:inset 0 0 0 2px #ffefd1,inset 0 0 0 4px var(--ws-tint),0 3px #613b1e,0 5px 4px #17090a88!important;
+ color:#302016!important;padding:7px 7px 7px 30px!important;min-height:49px!important;text-shadow:0 1px #fff6e6!important
+}
+html[data-shelf] body[data-workshop] main #actions button[data-inlay=bid] .bid-icon{
+ background:var(--ws-crest) center/contain no-repeat!important;width:23px;height:23px;position:absolute;left:5px;top:calc(50% - 12px)
+}
+@media(orientation:landscape) and (max-height:480px){
+ html.table-wide body[data-workshop] main #board [data-key^=plot-]{min-width:0!important;align-self:safe center!important;height:auto!important;overflow:visible!important}
+ html.table-wide body[data-workshop] main #board [data-key^=plot-][data-mine] .grid{
+   display:grid!important;grid-template-columns:repeat(4,46px)!important;grid-template-rows:repeat(4,46px)!important;
+   min-width:0!important;min-height:0!important;width:184px!important;height:184px!important;
+   padding:0!important;gap:0!important;transform:none!important;box-sizing:content-box!important;scale:1!important;translate:none!important;margin:auto!important
+ }
+ html.table-wide body[data-workshop] main #board [data-key^=plot-][data-mine] .grid>.piece{box-sizing:border-box!important;width:46px!important;height:46px!important;min-height:46px!important;padding:0!important}
+ html.table-wide body[data-workshop] main #board [data-key^=plot-][data-mine] .grid .model{max-width:43px!important;max-height:43px!important}
+ html.table-wide[data-kit=salon-quixo] body main .play-area #board .gridgroup{padding:0!important;border:0!important;min-height:0!important;margin:auto!important;height:auto!important;display:block!important}
+ html.table-wide[data-kit=salon-quixo] body main .play-area #board .gridgroup h3{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ html.table-wide[data-kit=salon-quixo] body main .play-area #board .gridgroup .grid{
+   box-sizing:content-box!important;width:clamp(220px,calc(100dvh - 150px),306px)!important;min-width:220px!important;
+   grid-template-columns:repeat(5,minmax(44px,1fr))!important;gap:0!important;transform:none!important;padding:0!important;border:0!important;margin:0 auto!important
+ }
+ html.table-wide[data-kit=salon-quixo] body main .play-area #board .grid .piece{width:100%!important;height:auto!important;aspect-ratio:1!important;min-height:44px!important}
+ html.table-wide body[data-workshop] main article #board .boardgroup:has(.lineMap[data-reach-row]){
+    min-height:0!important;height:auto!important;padding-block:3px!important
+ }
+ html.table-wide body[data-workshop] main article #board .lineMap[data-reach-row]{
+    grid-template-rows:repeat(3,26px 44px) 26px!important;gap:0!important;padding:0!important;
+    height:auto!important;align-items:center!important;grid-auto-rows:auto!important
+ }
+ html.table-wide body[data-workshop] main article #board .lineMap[data-reach-row] button.piece{
+    min-width:44px!important;min-height:44px!important;height:44px!important;width:44px!important;place-self:center!important
+ }
+ html.table-wide body[data-workshop] main article #board .lineMap [data-part=station]{height:26px!important;min-height:0!important;align-self:center!important;overflow:visible!important}
+ html.table-wide body[data-workshop] main article #board .lineMap [data-part=station] .model{
+    height:26px!important;width:46px!important;padding:0 2px 0 19px!important;box-sizing:border-box;min-height:0!important;
+    align-items:center!important;display:grid!important;font-size:11px!important;background:#162723!important;border-radius:10px!important;border:1px solid var(--ws-line)
+ }
+ html.table-wide body[data-workshop] main article #board .lineMap [data-part=station] .ws-crest{inset:1px auto 1px 0;width:19px}
+}
+@media(orientation:landscape) and (max-height:360px){
+ html.table-wide body:is([data-workshop=quixo],[data-original-format=tiles],[data-original-format=routes]) main>header{height:44px!important;min-height:44px!important;padding-block:0!important}
+ html.table-wide body:is([data-workshop=quixo],[data-original-format=tiles],[data-original-format=routes]) main article:not(:has(#lesson:not([hidden]))) .status{position:absolute;top:0;left:0;width:29%;white-space:nowrap;overflow:auto}
+ html.table-wide body:is([data-workshop=quixo],[data-original-format=tiles],[data-original-format=routes]) main article:not(:has(#lesson:not([hidden]))) #prompt{margin:0!important;min-height:24px;padding:1px 0 1px 30%;font-size:12px;line-height:1.2}
+ html.table-wide body[data-workshop] main #board [data-key^=plot-]{padding:0!important}
+ html.table-wide body[data-workshop] main #board [data-key^=plot-] h3{margin:0!important;font-size:12px;line-height:14px}
+}
+
+/* On short screens the stations occupy alternate columns. Rails keep 44px tap boxes. */
+@media(orientation:landscape) and (max-height:360px){
+ html.table-wide[data-camera] body[data-workshop] main article #board:has(.lineMap,[data-key^=plot-]){
+   padding-block:0!important;border-block-width:0!important
+ }
+ html.table-wide[data-camera] body[data-workshop] main article #board .lineMap[data-reach-row]{
+   grid-template-rows:repeat(3,26px 32px) 26px!important;
+   grid-template-columns:repeat(7,minmax(46px,1fr))!important;
+   margin-block:0!important;overflow:visible!important
+ }
+ html.table-wide[data-camera] body[data-workshop] main article #board [data-key=routes]{
+   padding-block:0!important;min-height:0!important
+ }
+ html.table-wide[data-camera] body[data-workshop] main article #board [data-key=routes] h3{
+   margin:0!important;line-height:14px;font-size:12px
+ }
+ html.table-wide[data-camera] body[data-workshop] main article #board [data-key^=plot-] .grid{
+   margin-block:0!important;gap:0!important;grid-template-columns:repeat(4,44px)!important;
+   grid-template-rows:repeat(4,44px)!important;width:176px!important;height:176px!important
+ }
+ html.table-wide[data-camera] body[data-workshop] main article #board [data-key^=plot-] .grid>.piece{
+    width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important
+ }
+}

@@ -1,3 +1,4 @@
+import {workshop} from './salon-workshop.mjs?v=1';
 import { decorateTable, mountain } from './salon-atelier.mjs?v=1';
 import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=atelier1";
 import { tableGuides } from "./salon-new-data.mjs";
@@ -851,7 +852,7 @@ function render() {
   if(id==="stop")mountain(fragment,s,present);
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
-  decorateTable(board,id,s);
+  decorateTable(board,id,s);workshop(board,id);
   const motionTime = motion.settle();
   if(plant && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     const {cell,from}=plant, to=cell.getBoundingClientRect();
@@ -930,7 +931,7 @@ function render() {
     };
     actions.append(cancel);
   }
-  decorateTable(actions,id,s);
+  decorateTable(actions,id,s);workshop(actions,id);
   if (lesson?.hint) showGoal();
   if (!lesson && !actions.children.length && !direct.size)
     throw Error("No available action " + id);
