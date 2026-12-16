@@ -82,10 +82,18 @@ function observation(id,g){
   default:return [g.stage,g.phase,g.total,g.springs]
  }
 }
-const requested=process.argv.slice(2)
+// QA-only options. --first=9101 picks a fresh, non-overlapping seed block; --out writes elsewhere,
+// so the archived 3101/4101 results are never overwritten. --count and --names narrow a run.
+const opt=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.slice(k.length+3)
+const firsts=opt('first')?opt('first').split(',').map(Number):[3101,4101]
+const outDir=opt('out')?new URL(opt('out').replace(/\/?$/,'/'),new URL('../',import.meta.url)):dir
+mkdirSync(outDir,{recursive:true})
+const requested=process.argv.slice(2).filter(a=>!a.startsWith('--'))
 for(const id of requested.length?requested:Object.keys(games)){
- const {names,fn,count}=games[id],rows=[]
- for(const first of [3101,4101]){
+ const {fn}=games[id],count=+(opt('count')||games[id].count),rows=[]
+ const names=opt('names')?opt('names').split(',').filter(n=>games[id].names.includes(n)):games[id].names
+ assert(firsts.every(Number.isInteger)&&names.length&&count>0)
+ for(const first of firsts){
   for(const name of names){
    const a=[]
    for(let seed=first;seed<first+count;seed++){
@@ -103,5 +111,5 @@ for(const id of requested.length?requested:Object.keys(games)){
    console.log(id,first,name,count,...['progress','win','reward'].map(k=>a.reduce((s,x)=>s+x[k],0)))
   }
  }
- writeFileSync(new URL('plus-'+id+'.json',dir),JSON.stringify(rows))
+ writeFileSync(new URL('plus-'+id+'.json',outDir),JSON.stringify(rows))
 }

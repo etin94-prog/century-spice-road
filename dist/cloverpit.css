@@ -61,6 +61,7 @@ blockquote{border-left:3px solid var(--gold);padding:12px 15px;background:#24261
 input{width:100%;padding:10px;background:#080d09;border:1px solid var(--edge)}
 .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #484332}
 .item>div:first-of-type{flex:1}.item>div:last-child{max-width:110px;text-align:right}
+.item small.idle{color:#f0b35a;font-weight:600}.item.later strong::after{content:" · 대기";color:#f0b35a;font-size:.8em}
 .wide{width:100%}
 .mini{display:inline-grid;grid-template-columns:repeat(5,7px);gap:2px;margin-right:14px;vertical-align:middle}
 .mini i{height:7px;background:#464638}.mini .on{background:var(--lime)}
@@ -89,3 +90,4 @@ aside{padding:8px 12px;background:#300d07;text-align:center;font-weight:bold}
  .marquee{font-size:30px}.screen{margin-top:4px;padding-block:3px}.controls{margin:6px 0}.rack{margin-top:7px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.counter button.last{outline:2px solid #ff8968;outline-offset:2px;color:#ffd6c8}

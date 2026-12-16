@@ -92,7 +92,7 @@
           E.packages(s).map((p,i)=>btn('start',p.count+' SPINS<small>'+f(p.price)+' 코인</small><small>♣ 티켓 +'+p.tickets+'</small>',i)).join(''))+'</div>'+(s.receipt?btn('peek','마지막 배열 보기'):'')+'</div>':''}
         ${active||busy?btn('spin','<span class="sr">레버 당기기</span>','',busy,'handle'):''}
         ${s.day>=3?'<div class="disk '+(s.white?'holy':'')+'">'+(s.white?'999':[0,1,2].map(i=>i<s.refused?'<s>6</s>':'6').join(' '))+'</div>':''}
-        <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins,'',busy):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
+        <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins+(s.spins===1&&s.left===1&&!ready()?' · 마지막':''),'',busy,s.spins===1&&s.left===1&&!ready()?'last':''):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
         ${btn('activate','<span>발동</span>','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.need(s,k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}
         </div>
         ${s.unlock&&!busy?'<div class="unlock">♣ 해금　'+s.unlock+'</div>':''}
@@ -108,7 +108,8 @@
   function item(k,shop){
     const [name,,desc,,active,tier]=D.charms[k],cap=X.need(s,k),trait=C.traits[(shop?s.fx.offer:s.fx.traits)[k]]
     const detail=(tier||'기존')+(trait?' · '+trait[0]+' '+trait[1]:'')
-    return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
+    const idle=shop&&E.idleNow(s,k)?'<small class="idle">666은 3번째 기한부터 · 지금 기한에는 효과 없음</small>':''
+    return '<section class="item'+(idle?' later':'')+'">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+idle+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
       (shop?btn('buy','♣ '+X.price(s,k)+' 구매',k,!X.canBuy(s,k)):
        (active?btn('use',cap?'사용 '+X.charge(s,k)+'/'+cap:s.usedNext.includes(k)?'준비됨':s.used.includes(k)?'소진':'사용',k,!s.spins||(cap?X.charge(s,k)<cap:s.used.includes(k))||k==='possess'&&s.day<3,'primary'):'')+
        btn('sell','판매 +'+X.sale(s,k),k,!!s.spins))+'</div></section>'
@@ -182,7 +183,9 @@
     const status=gap<=0n?'납부 가능':f(gap)+' 부족'
     const cost=E.cost(s)
     return '입금 후 지갑 '+f(wallet)+' · '+status+'<br>'+(s.left?
-      '유료 1회 '+f(cost)+'코인 · '+(wallet<cost?'유료 구매 불가, 무료 회전만 가능':'기본 '+f(wallet/cost>7n?7n:wallet/cost)+'회까지 구매 가능'):
+      '유료 1회 '+f(cost)+'코인 · '+(wallet<cost?'유료 구매 불가, 무료 회전만 가능':'기본 '+f(wallet/cost>7n?7n:wallet/cost)+'회까지 구매 가능')+
+      // E3-P5: what the same coins earn in the bank versus what they buy at the lever.
+      '<br>지금 입금분 이자 라운드마다 +'+f(paid*BigInt(E.rate(s))/100n)+' (이율 '+E.rate(s)+'%, 남은 '+s.left+'라운드) · 같은 코인은 스핀 '+f(paid/cost)+'회 값':
       '마지막 입금 기회 · 남은 라운드 없음')
   }
   function content(p){
@@ -301,8 +304,13 @@
       window.RogueStage?.theme(!ready()&&s.left===0)
       if(s.hits.length>=3)window.RogueStage?.cue('rare','동시 당첨 ×'+s.hits.length,'.marquee')
       else if(s.hits.length)window.RogueStage?.cue('coin','','.tile.hit')
-      else if(s.spins===1&&!ready()&&!s.left)window.RogueStage?.cue('danger','마지막 스핀','.marquee')
       if(s.hits.length)[392,494,587,784].forEach((v,i)=>tone(v,.22,'triangle',i*.06))
+      // The deadline warning used to be skipped whenever the spin also paid, and its test
+      // (!s.left) could never hold mid-round. It now follows the win chord in its own slot.
+      if(s.spins===1&&s.left===1&&!ready()&&!s.end){
+        const gap=s.hits.length?Math.min(900,240+60*s.hits.length):0
+        setTimeout(()=>{window.RogueStage?.cue('danger','마지막 스핀','.marquee');tone(660,.16,'sine');tone(440,.24,'sine',.18)},gap)
+      }
       if(s.end){tone(40,1.6,'sawtooth');show('end')}
       else root.querySelector('[data-a="spin"]')?.focus({preventScroll:true})
     },step*7)
@@ -383,7 +391,7 @@
     if(!left){
       PitRoom.close();E.act(s,'tick');save();render();show('end');tone(42,1.4,'sawtooth');return
     }
-    if(left!==lastSecond){tone(130,.18,'square');lastSecond=left}
+    if(left!==lastSecond){tone(988,.09,'sine');tone(740,.11,'sine',.11);lastSecond=left}
     document.querySelectorAll('[data-clock]').forEach(el=>el.textContent=left)
   }
   setInterval(tick,200)

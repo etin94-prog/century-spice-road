@@ -55,6 +55,9 @@ const Pit = (() => {
     for(let i=0;i<s.rolls;i++)c=(c*12n+9n)/10n
     return c/(has(s,'fraud')?2n:1n)
   }
+  // 666 never appears before the third deadline, so these charms do nothing until then.
+  const sixGuards=['rosary','bible','beads']
+  const idleNow=(s,k)=>s.day<3&&sixGuards.includes(k)
   const phoneCost=s=>Math.max(1,s.day-1)+(X.init(s).daily.phoneRolls||0)
   const extra=['cold','wounds','sacrifices','desperate','important','dunce','expensive','recovery']
   const lockNote=k=>({mint:'2기한 납부',bank:'5기한 납부',lucky:'일반 결말',grand:'일반 결말',white:'지상층 결말'})[k]||(extra.includes(k)?'서랍 두 칸 열기':'')
@@ -383,6 +386,6 @@ const Pit = (() => {
     else return false
     return true
   }
-  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,canEase,debt,cost,reward,payment,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
+  return {X,C,P,idleNow,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,canEase,debt,cost,reward,payment,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
 })()
 if(typeof module!=='undefined')module.exports=Pit
