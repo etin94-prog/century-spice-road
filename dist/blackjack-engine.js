@@ -47,7 +47,7 @@ const Blackjack=(()=>{
     if(!faceDown)countCard(g,id);
     return id;
   }
-  function deal(g,nextCut=g.cut){
+  function deal(g,nextCut=g.cut,level='Medium'){
     if(g.phase!=='bet'||!Number.isInteger(g.stake)||g.stake<2||g.stake%2||g.stake>g.chips)return false;
     if(needsShuffle(g)){
       g.shoe=shuffle();
@@ -60,7 +60,12 @@ const Blackjack=(()=>{
     const cards=[];g.hands=[{cards,bet:g.stake}];g.dealer=[];
     for(const bot of g.bots){
       if(!g.limit&&bot.chips<2)bot.chips=500;
-      const bet=Math.min(10,bot.chips);
+      // Size from the visible count before dealing. Ease off on a negative
+      // shoe and protect a lead late in a fixed-length session.
+      const count=(g.runningCount||0)/Math.max(1,g.shoe.length/52);
+      const lead=g.limit&&g.limit-g.round<3&&bot.chips>500;
+      const stake=level!=='Hell'?10:lead?4:count>=3?20:count>=2?14:count< -1?6:10;
+      const bet=Math.min(stake,bot.chips);
       bot.hand=bet>=2?{cards:[],bet}:null;
       if(bot.hand)bot.chips-=bet;
     }
@@ -145,7 +150,7 @@ const Blackjack=(()=>{
           const double=soft
             ? total>=13&&total<=18&&up<=6&&up>=(total>=17?3:total>=15?4:5)
             : total===11||total===10&&up<=9||total===9&&up>=3&&up<=6;
-          if(double){
+          if(double||total===10&&!soft&&up===10&&(g.runningCount||0)>=4*Math.max(1,g.shoe.length/52)){
             bot.chips-=h.bet;h.bet*=2;h.cards.push(drawCard(g));g.botIndex++;
             if(g.botIndex===g.bots.length)g.phase='dealer';
             return;

@@ -432,7 +432,15 @@ export function ai(g, level = 'Medium', random = Math.random) {
     p = g.players[g.turn],
     hard = level === 'Hard'||level==='Hell'
   if (g.phase === 'lead') return options[Math.floor(random() * options.length)]
-  if(g.phase==='go'&&level==='Hell')return 'stop'
+  if(g.phase==='go'&&level==='Hell'){
+    // A secured win takes priority. Only chase a bonus with a safe lead,
+    // several remaining turns and more than one visible scoring capture.
+    const threat=g.players.some(q=>q!==p&&score(q).points>=(g.n===2?4:1));
+    if(threat||p.go||p.hand.length<4||g.n!==2)return 'stop'
+    const ahead=new Set(p.hand.filter(c=>month(c)&&matches(g,c).some(i=>
+      score({...p,won:p.won.concat(c,g.board[i])}).points>score(p).points)).map(month))
+    return ahead.size>=3?'go':'stop'
+  }
   if (g.phase === 'go')
     return hard &&
       p.hand.length > 2 &&
@@ -455,11 +463,19 @@ export function ai(g, level = 'Medium', random = Math.random) {
           .flat()
           .filter((x) => p.won.includes(x)).length * 4
       : 0)
+  const known=level==='Hell'?[...p.hand,...g.board.flat(),...g.players.flatMap(q=>q.won)]:[]
   const rank = (a) => {
     if (g.phase === 'pick') return weight(g.board[+a][0])
     const [c, i, f] = a.split(':')
     if (+c >= 48 || f === 'bomb') return 40
     if (+c < 0) return 0
+    if(level==='Hell'&&!g.board[i].length){
+      // Prefer a dead month to leaving an opponent a live pair or a scoring set.
+      const left=4-known.filter(k=>month(k)===month(+c)).length
+      const danger=Math.max(...g.players.filter(q=>q!==p).map(q=>
+        score({...q,won:q.won.concat(+c)}).points-score(q).points))
+      return -weight(+c)-left*(1+danger*3)+(f==='shake'?.2:0)
+    }
     if(level==='Hell'&&g.board[i].length){
       // Public scoring swing and denial. Never include an opponent's hand.
       const take=[+c,...g.board[i]];
@@ -469,13 +485,31 @@ export function ai(g, level = 'Medium', random = Math.random) {
       const pi=take.reduce((s,k)=>s+(kind(k,p)==='3'?value(k):0),0);
       const finish=score(p).points+swing>=(g.n===2?7:3)&&score(p).points+swing>p.last;
       const scarce=take.reduce((s,k)=>s+Object.values(sets).filter(set=>set.includes(k)&&g.players.some(q=>q!==p&&set.filter(z=>q.won.includes(z)).length===2)).length,0);
-      return weight(+c)+weight(g.board[i][0])+g.board[i].length+pi*1.8+7*swing+5*deny+8*scarce+(finish?45:0);
+      // Prioritize contested months. A pair with all four cards visible
+      // can usually wait. A stack also steals loose pi from each rival.
+      const live=4-known.filter(k=>month(k)===month(+c)).length
+      const stack=g.board[i].length>=3?8:0
+      return weight(+c)+weight(g.board[i][0])+stack+live*(g.n===2?2:1)+pi*(g.n===2?4:2.4)+7*swing+6*deny+8*scarce+(finish?45:0);
     }
     return g.board[i].length
       ? weight(+c) + weight(g.board[i][0]) + g.board[i].length
       : f === 'shake'
         ? 1
         : -weight(+c)
+  }
+  if(level==='Hell'){
+    // Rank a placement once per card (all empty locations are equivalent).
+    const seen=new Set()
+    let best,high=-Infinity
+    for(const a of options){
+      const [card,slot,flag]=a.split(':')
+      const key=slot!=null&&!g.board[slot]?.length?card+'-'+flag:a
+      if(seen.has(key))continue
+      seen.add(key)
+      const v=rank(a)
+      if(v>high){best=a;high=v}
+    }
+    return best
   }
   const unique = options.filter(
     (a, i) =>

@@ -26,12 +26,19 @@ function takeOptions(bank){
   else for(const a of colors)for(const b of colors.filter(i=>i>a))for(const c of colors.filter(i=>i>b))options.push([a,b,c]);
   return options;
 }
+// A depleted bank can leave a seat with three reservations and no purchase.
+function forcedPass(g){
+  if(g.mode||g.over||g.bank.slice(0,5).some(Boolean))return false;
+  const p=g.players[g.turn],ids=g.market.flat();
+  if(p.held.length<3&&(ids.length||g.decks.some(d=>d.length)))return false;
+  return ![...ids,...p.held].some(id=>payment(p,catalog[id])[5]<=p.tokens[5]);
+}
 function preview(g,a){
   if(g.over||!a||!Number.isInteger(a.i)||a.i<0)return null;
   const p=g.players[g.turn],tokens=p.tokens.slice(),bonus=p.bonus.slice();
   let id=null,tier=-1,slot=-1;
   if(a.kind==='take'){
-    if(!Array.isArray(a.take)||!takeOptions(g.bank).some(opt=>opt.length===a.take.length&&opt.every((v,i)=>v===a.take[i])))return null;
+    if(!Array.isArray(a.take)||(a.take.length?!takeOptions(g.bank).some(opt=>opt.length===a.take.length&&opt.every((v,i)=>v===a.take[i])):!forcedPass(g)))return null;
     for(const color of a.take)tokens[color]++;
   }else if(['reserve','blind','buy','held'].includes(a.kind)){
     tier=a.kind==='blind'?a.i:g.market.findIndex(row=>row.includes(a.i));
@@ -69,7 +76,7 @@ function apply(g,a){
   if(a.kind==='buy'||a.kind==='held')p.cards.push(id);
   if(noble!=null){p.nobles.push(noble);g.nobles.splice(g.nobles.indexOf(noble),1);}
   tokens.forEach((v,i)=>{const end=v-drop[i];g.bank[i]+=p.tokens[i]-end;p.tokens[i]=end;});p.bonus=bonus;
-  const msg={take:resourceName+' '+(a.take||[]).map(i=>gemNames[i]).join(' · ')+' 획득',blind:'덱에서 카드 예약',reserve:'공개 카드 예약',buy:'개발 카드 구매',held:'예약 카드 구매'}[a.kind];
+  const msg={take:a.take?.length===0?'가능한 행동 없음 · 차례 넘김':resourceName+' '+(a.take||[]).map(i=>gemNames[i]).join(' · ')+' 획득',blind:'덱에서 카드 예약',reserve:'공개 카드 예약',buy:'개발 카드 구매',held:'예약 카드 구매'}[a.kind];
   const detail=id!=null&&a.kind!=='blind'?' · '+gemNames[catalog[id].color]+' '+catalog[id].vp+'점':'';
   g.log.unshift({actor:g.turn,msg:msg+detail+(noble!=null?' · 귀족 방문 +3점':'')});
   g.last||=score(p)>=15;g.turn=(g.turn+1)%g.players.length;
@@ -88,6 +95,7 @@ function rankings(g){
 // Hidden decks and rival reservations never enter this evaluation.
 function expertMove(g){
   const p=g.players[g.turn],market=g.market.flat(),targets=[...market,...p.held];
+  const duel=g.players.length===2;
   const points=score(p),late=points>=10||g.players.some(q=>score(q)>=12);
   const threat=new Map();
   const missing=(n,bonus)=>sum(patrons[n].map((v,i)=>Math.max(0,v-bonus[i])));
@@ -136,13 +144,34 @@ function expertMove(g){
       catalog[id].cost.reduce((s,v,i)=>s+Math.max(0,v-after[i]-next.bonus[i]),0)<=after[5]);
     const gained=(c?.vp||0)+(next.visits.length?3:0);
     let value=prospects(after,next.bonus,buying?a.i:null)+sum(after)*.48+after[5]*.8+gained*4.5;
+    if(a.kind==='take'&&next.excess)value-=next.excess*(duel?.6:3);
     if(c){
+      // One permanent discount can unlock several targets without a pickup.
+      const chains=duel?0:targets.filter(id=>id!==a.i&&catalog[id].cost[c.color]>p.bonus[c.color]&&
+        payment({tokens:after,bonus:next.bonus},catalog[id])[5]<=after[5]).length;
+      value+=duel?0:Math.min(2,chains)*.75+(late?1:4);
       const useful=targets.filter(id=>catalog[id].cost[c.color]>p.bonus[c.color]).length;
       const noble=Math.max(0,...g.nobles.filter(n=>patrons[n][c.color]>p.bonus[c.color]).map(n=>
         1/sum(patrons[n].map((v,i)=>Math.max(0,v-p.bonus[i])))));
       value+=(late?1.4:3.8)+Math.min(1.8,useful*.19)+noble*4;
     }
-    if(a.kind==='reserve')value-=1.25+p.held.length*.9;
+    if(a.kind==='reserve'){
+      const gap=payment(p,catalog[a.i])[5]-after[5];
+      value-=duel?1.25+p.held.length*.9:2+p.held.length*1.4;
+      if(!duel&&!denied&&gap>3)value-=3;
+      if(duel&&denied&&gap<=1)value+=2;
+      if(denied&&gap<=0)value+=2;
+    }
+    if(duel&&a.kind==='take'){
+      const rival=g.players[1-g.turn];
+      for(const color of new Set(a.take)){
+        const left=g.bank[color]+p.tokens[color]-after[color];
+        if(left>1)continue;
+        // Block a scarce colour only if the rival actually needs it to finish a target.
+        const stalled=market.some(id=>catalog[id].vp>=2&&catalog[id].cost[color]>rival.tokens[color]+rival.bonus[color]+left+rival.tokens[5]&&payment(rival,catalog[id])[5]-rival.tokens[5]<=3);
+        if(stalled)value+=left?.7:1.6;
+      }
+    }
     if(next.visits.length){
       a.noble=next.visits.find(contested)??next.visits[0];
       if(contested(a.noble))value+=4;
@@ -156,6 +185,7 @@ function expertMove(g){
 }
 function chooseMove(g,level=g.players[g.turn].level){
   if(g.mode)return guildAI(g,level);
+  if(forcedPass(g))return {kind:'take',i:0,take:[]};
   if(level==='Hell')return expertMove(g);
   const p=g.players[g.turn],market=g.market.flat(),ids=market.concat(p.held);
   function distance(c,tokens){return Math.max(0,sum(c.cost.map((v,i)=>Math.max(0,v-p.bonus[i]-tokens[i])))-tokens[5]);}

@@ -8,7 +8,7 @@ import {
   kind,
   month,
   ai,
-} from './gostop-engine.mjs?v=p4-hell-1'
+} from './gostop-engine.mjs?v=p2-ai-1'
 import {
   connect,
   roomId,
@@ -17,7 +17,7 @@ import {
   advance,
   required,
   automatic,
-} from './gostop-room.mjs?v=p4-hell-1'
+} from './gostop-room.mjs?v=p2-ai-1'
 import { unlock, sound, throwSound } from './gostop-sound.mjs'
 // The site-wide game speed (game-speed.js) stretches every pause and flight on the table.
 const pace = (t) => (globalThis.GameSpeed ? GameSpeed.ms(t) : t)

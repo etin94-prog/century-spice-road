@@ -307,6 +307,18 @@ const Catan = (() => {
       const bag=h.slice();bag[x]+=n;if(y!=null)bag[y]++;
       return quality(bag)-base;
     };
+    // Estimate trade availability from public production and hand sizes.
+    // Never ask repeatedly after a refusal or expose another player's hand.
+    const madeOffer=s.log[0]?.endsWith('교환 거절')||s.log[0]?.endsWith('교환 수락');
+    const partners=s.players.map((q,j)=>{
+      const output=zeros();
+      for(const node of s.nodes)if(node.owner===j)for(const at of node.tiles){
+        const t=s.tiles[at];if(t.res>=0&&t.res<5)output[t.res]+=pip(t)*node.level;
+      }
+      return {output,size:sum(q.hand)};
+    });
+    const cityGap=costs.city.reduce((n,v,k)=>n+Math.max(0,v-h[k]),0);
+    const needCity=mine.some(v=>v.level===1)&&cityGap===1;
     let route,threshold;
     function road(x,ship){
       const edge=s.edges[x];
@@ -335,7 +347,8 @@ const Catan = (() => {
         case 'road':case 'ship':return road(x,k==='ship');
         case 'robber':{
           const t=s.tiles[x];
-          return (1+pip(t))*t.ns.reduce((v,n)=>{
+          const steal=t.ns.some(n=>s.nodes[n].owner>=0&&s.nodes[n].owner!==i&&partners[s.nodes[n].owner].size);
+          return (steal?18:0)+(1+pip(t))*t.ns.reduce((v,n)=>{
             const node=s.nodes[n];
             if(node.owner<0)return v;
             return v+node.level*(node.owner===i?-6:1+level[node.owner]*.28);
@@ -344,13 +357,26 @@ const Catan = (() => {
         case 'steal':return level[x];
         case 'bank':{
           const gain=delta(x,-z,y);
+          if(needCity&&h[y]<costs.city[y]&&h[x]-z>=costs.city[x])return 60;
           return gain>.1?gain*5+3:-4;
         }
+        case 'offer':{
+          const partner=partners[z];
+          if(madeOffer||!partner.size||level[z]>=target(s)-2||x>=5||y>=5||h[x]<2)return -5;
+          const gain=delta(x,-1,y);
+          if(gain<1||!partner.output[y]||s.bank[y]+h[y]>=19)return -5;
+          return 7+gain*4+Math.min(4,partner.output[y])+.25*partner.size-level[z];
+        }
+        case 'card':
+          // Roll before spending one-shot production cards. Keep a knight
+          // available to clear a block before collecting income.
+          if(!s.rolled&&x!==0)return -1;
+          return x===0&&s.players[i].army>=2&&s.awards.army!==i?96:45;
         case 'accept':return level[s.offer.from]<target(s)-2&&delta(s.offer.want,-1,s.offer.give)>0?5:-2;
         case 'gold':case 'gain':case 'water':return delta(x,1)*8+(weights[x]||1)/(1+h[x]);
         case 'discard':return delta(x,-1)*5+h[x];
         case 'take':return 19-s.bank[x]-h[x]+delta(x,1);
-        case 'buy':return 32;
+        case 'buy':return needCity&&level[i]<target(s)-1&&h[3]<=2&&h[4]<=3&&s.players[i].army<2?-2:32;
         case 'alchemy':return s.tiles.reduce((v,t)=>v+(t.num===y+z?t.ns.reduce((n,j)=>n+(s.nodes[j].owner===i?s.nodes[j].level:0),0):0),0);
       }
     };

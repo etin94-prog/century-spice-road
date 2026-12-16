@@ -81,7 +81,8 @@ const Tichu=(()=>{
     // Preserve runs and sets. Never hand a rival the lead via Mahjong or Dog unless forced.
     const groups=pool(p.hand).filter(m=>m.cards.length>=2&&!m.cards.includes(PH));
     const keep=c=>value(c)+(c===M||c===DOG?16:0)+Math.max(0,...groups.filter(m=>m.cards.includes(c)).map(m=>m.type==='bomb'?40:m.cards.length+2));
-    const partner=(p.call||strength(p.hand)>=6)?(v.includes(DOG)?DOG:v.find(c=>rank(c)===13)??v.at(-1)):v.at(-1);
+    // Preserve the caller's control cards. Otherwise pass a wildcard first.
+    const partner=p.call?(v.includes(DOG)?DOG:v.find(c=>rank(c)===12)??v[2]):v.includes(PH)?PH:v.at(-1);
     const low=v.filter(c=>c!==partner).sort((a,b)=>keep(a)-keep(b));
     return [low[0],partner,low[1]];
   }
@@ -155,9 +156,11 @@ const Tichu=(()=>{
         if(!left)return -1000;
         const turns=leads(left),single=m.type==='one';
         if(m.type==='dog'&&partner.hand.length&&(partner.call||partner.hand.length<=3))return -100;
-        return turns*11+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
-          +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.65:m.high)
-          +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:2*m.cards.length);
+        // Prefer unloading isolated low singles before leading long runs.
+        const lead=!g.top&&!danger&&turns>1&&single&&m.high<10?-7:0;
+        return lead+turns*18+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
+          +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.35:m.high)
+          +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:.6*m.cards.length);
       };
       let best=null,low=Infinity;
       for(const m of moves){const v=rate(m);if(v<low){best=m;low=v}}

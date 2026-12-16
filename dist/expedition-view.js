@@ -226,7 +226,7 @@ document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){
 function stopAI(){clearTimeout(timer);if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null;}}
 function schedule(){
   stopAI();if(online||g.over||!g.turn||flightActor!==null||el('modal').open)return;
-  timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=voyage-2');worker.onmessage=e=>{stopAI();advance(e.data);};
+  timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=p2-ai-1');worker.onmessage=e=>{stopAI();advance(e.data);};
     worker.onerror=()=>{stopAI();advance(chooseMove(g));};worker.postMessage(g);},pace(650));
 }
 function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?createOnline:setup;}

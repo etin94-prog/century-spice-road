@@ -127,10 +127,35 @@ const Poker=(()=>{
         const pressure=Math.max(0,g.raises-(g.street===0?1:0));
         const adjusted=eq/(1+(1-eq)*pressure*(g.street===3?1.35:.8));
         const position=g.players.filter(q=>q!==p&&q.pending&&!q.fold).length;
-        const value=adjusted>fair+t.raise-.06+(pressure?.12:0);
-        const steal=!pressure&&position<=1&&cost===0&&g.street>=1&&eq<fair&&Math.random()<(rivals===1?.42:.08);
-        if(legal.includes('raise')&&(value||steal))return g.noLimit?sized(g,p,adjusted>.76):'raise';
-        if(cost&&adjusted<odds*t.call*(rivals>1?.84:1))return 'fold';
+        // Live opponents can still fold. A player who already committed
+        // their entire stack cannot be driven out of the pot by a bluff.
+        const closing=position<=1&&rivals===1;
+        const live=g.players.every(q=>q===p||q.fold||q.chips>0);
+        if(g.noLimit){
+          const late=g.street>=2&&!pressure;
+          const value=adjusted>fair+t.raise-(late?.11:.06)+(pressure?.12:0);
+          const steal=live&&!pressure&&!cost&&position<=1&&g.street>=1&&eq<fair&&
+            Math.random()<(rivals===1?.46:.1);
+          if(legal.includes('raise')&&(value||steal)){
+            // Size a last-position steal to the eligible pot. Don't bluff
+            // a side pot when a short stack is already committed.
+            if(steal&&position===0){
+              const range=raiseRange(g);
+              const size=5*Math.round(eligible*(g.street===3?.17:.13));
+              return {act:'raise',to:Math.max(range.min,Math.min(range.max,g.price+size))};
+            }
+            return sized(g,p,adjusted>.76);
+          }
+          if(cost&&adjusted<odds*t.call*(rivals>1?.84:1))return 'fold';
+          return legal[0];
+        }
+        const value=adjusted>fair+t.raise-(closing?.14:.1)+(pressure?.1:0);
+        const steal=live&&!pressure&&position<=1&&!cost&&g.street>=1&&eq<fair&&
+          Math.random()<(closing?(g.street===3?.52:.29):.08);
+        if(legal.includes('raise')&&(value||steal))return 'raise';
+        const draw=g.street<3&&strength(g,p)===1;
+        const price=odds*t.call*(rivals>1?.78:closing?.78:1);
+        if(cost&&adjusted<price*(draw?.89:1))return 'fold';
         return legal[0];
       }
       if(legal.includes("raise")&&(eq>fair+t.raise||eq<fair&&eq>fair/2&&cost<=10&&Math.random()<t.bluff))return g.noLimit?sized(g,p,eq>fair+t.raise+.15):"raise";

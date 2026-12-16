@@ -1,4 +1,4 @@
-import { start, drawLead, play, ai } from './gostop-engine.mjs?v=p4-hell-1'
+import { start, drawLead, play, ai } from './gostop-engine.mjs?v=p2-ai-1'
 const levels = ['Easy', 'Medium', 'Hard', 'Hell'],
   stakes = [1, 5, 10, 50]
 export function roomId(n, stake, level) {

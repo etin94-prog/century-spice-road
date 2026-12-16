@@ -132,7 +132,21 @@ function expert(g,hell){
           const winning=lead>0||lead===0&&g.players.every((r,i)=>i<=g.turn||score(r)<rivalScore);
           value+=hell?(winning?80:-14):(lead>=0?14:-5);
         }
-        if(last)value=net+sum(after.slice(1));
+        if(last){
+          value=net+sum(after.slice(1));
+          // Removing the leader's only scoring option can win the last round
+          // even when another order is worth more on its own.
+          if(hell){
+            const denied=Math.max(0,...rivals.map(r=>{
+              const seat=g.players.indexOf(r);
+              if((locked&&seat<g.turn)||!covers(r.bag,c.cost))return 0;
+              const alternative=Math.max(0,...g.orders.map((o,j)=>i!==j&&covers(r.bag,o.cost)?
+                o.vp+coinPoints(g,j)-sum(o.cost.slice(1)):0));
+              return Math.max(0,score(r)+net-sum(c.cost.slice(1))-Math.max(score(p),score(r)+alternative));
+            }));
+            value+=denied;
+          }
+        }
         remember(value,node.first||{kind:'order',i});
       });
       const moves=playOptions(q);
@@ -156,6 +170,13 @@ function expert(g,hell){
             const repeatable=!sum(card.cost)?worth(card.gain):Math.min(6,lift*batches);
             investment=Math.min(7,investment*.6)+Math.min(4,repeatable)*Math.min(1,remaining/3)-Math.max(0,owned-4);
             if(sum(card.cost)&&covers(bag,card.cost))investment+=Math.min(2,remaining);
+            // A second dependable producer accelerates every subsequent
+            // cycle. In a five-order sprint there is less time to recoup it.
+            if(!sum(card.cost)&&!card.up&&remaining>=3&&finish===6){
+              const sources=[...hand,...used].filter(c=>!sum(c.cost)&&!c.up);
+              const unique=card.gain.some((n,t)=>n&&!sources.some(c=>c.gain[t]));
+              if(sources.length<=2&&unique)investment+=Math.min(5,worth(card.gain));
+            }
           }
           hand.push(card);
         }

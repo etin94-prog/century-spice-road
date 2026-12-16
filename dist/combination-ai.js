@@ -11,7 +11,9 @@ function mixAI(g,level='Medium',considerRefresh=true){
     return {edition:g.edition,combo:g.combo,i:i<0?g.tiles.findIndex(t=>t.recipe):i,kind:'depart',option:(actor+1)%g.departures.length};
   }
   const experienced=level==='Hard'||level==='Hell',expert=level==='Hell';
-  const sea=g.combo===12,advanced=expert;
+  // Hard plans worker cycles on the route map. Hell also prices
+  // opponent pressure, delivery chains and bonuses.
+  const sea=g.combo===12,advanced=expert||(level==='Hard'&&g.combo===13);
   const goal=sea?4:8;
   const pressure=expert?tablePressure(g):0;
   const rivals=g.players.filter(q=>q!==p);
@@ -83,6 +85,12 @@ function mixAI(g,level='Medium',considerRefresh=true){
       continue;
     }
     if(c.kind==='order')score+=150+g.tiles[i].order[1]*.7;
+    // Hard recognises an available bonus and printed points. Hell prices
+    // the bonus against its actual icon collection and next delivery.
+    if(advanced&&!expert&&c.kind==='order'&&c.stack>=0){
+      const bonus=t.stacks[c.stack].at(-1);
+      score+=2+(bonus==='fixed'||bonus==='crew'?2:0);
+    }
     if(expert&&c.kind==='order'){
       const trial=structuredClone(g);
       mixApply(trial,{edition:g.edition,combo:g.combo,i,kind:c.kind,option});
@@ -97,7 +105,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
       }
       if(trial.players[actor].won.length>=(g.combo===12?4:8)&&expRanks(trial)[0].i===actor)score+=200;
     }
-    if(expert&&!sea&&t.need&&c.kind!=='recover'){
+    if(advanced&&!sea&&t.need&&c.kind!=='recover'){
       const spare=p.ready-workerCost(p,t);
       if(orders.some(o=>fits(bag,o.cost)&&spare>=workerCost(p,g.tiles[o.i])))score+=3;
       if(spare===0&&c.kind!=='order')score-=1;
@@ -107,9 +115,19 @@ function mixAI(g,level='Medium',considerRefresh=true){
     if(c.kind==='buyCard')score+=Math.max(-4,5-(p.hand.length+p.used.length+p.discards.length)*.6);
     if(c.kind==='extend'){
       score+=p.route.length<2?3:0;
-      if(expert&&p.route.length<2&&!pressure)score+=Math.min(4,merchantValue(g.market[t.slot]));
+      if(advanced&&p.route.length<2&&!pressure)score+=Math.min(4,merchantValue(g.market[t.slot]));
     }
     if(c.reward>=0||c.kind==='bonus')score+=2;
+    if(expert&&g.combo===123&&c.build){
+      // Use the marginal score of the actual outpost, not a flat premium.
+      const tracks=p.tracks.slice();tracks[g.islands[c.dest].suit]++;
+      const gain=mixScore(g,{...p,tracks})-mixScore(g,p);
+      score+=(gain-1)*2-(c.n?0:2);
+    }
+    if(expert&&!sea&&c.kind==='bonus'&&c.stack>=0){
+      const bonus=t.stacks?.[c.stack]?.at(-1);
+      if(bonus!=null)score+=2*(mixScore(g,{...p,bonus:p.bonus.concat(bonus)})-mixScore(g,p));
+    }
     if(experienced&&g.combo!==12&&t.need)score-=workerCost(p,t)*.25;
     const repeat=recent.filter(x=>x.kind===c.kind&&x.site===i).length;
     score-=repeat*(experienced?2.1:1.6);
@@ -121,7 +139,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
   if(!ranked.length)throw Error('선택할 수 있는 행동이 없습니다.');
   // The refresh prompt needs a second action. Hell must not inspect the
   // face-down refill to decide whether to take it.
-  if(considerRefresh&&!expert&&g.combo!==12&&level!=='Easy'&&ranked[0].a.kind!=='order'&&p.ready>=3){
+  if(considerRefresh&&!experienced&&g.combo!==12&&level!=='Easy'&&ranked[0].a.kind!=='order'&&p.ready>=3){
     const preview=structuredClone(g);
     if(refreshMarket(preview)){
       const after=mixAI(preview,level,false),trial=structuredClone(preview);
@@ -133,27 +151,33 @@ function mixAI(g,level='Medium',considerRefresh=true){
   }
   if(finalRound||!experienced||ranked[0].a.kind==='order')return ranked[0].a;
   let best=ranked[0].a,max=-Infinity;
-  for(const item of ranked.slice(0,advanced?12:expert?5:3)){
+  for(const item of ranked.slice(0,expert?12:advanced?7:3)){
     const next=structuredClone(g);
     // Do not score unrevealed merchant refills as next-turn options.
-    if(expert)next.merchantDeck=[];
+    next.merchantDeck=[];
     mixApply(next,item.a);next.turn=actor;
     let future=-Infinity;
     for(const [i,t] of mixSites(next).entries())for(const c of options(next,i)){
       if(c.kind==='refresh')continue;
-      const contested=expert&&c.kind==='order'&&g.players.some((q,j)=>j!==actor&&fits(q.bag,unitBag(t.order[0])));
-      let reward=expert&&c.kind==='order'?85+t.order[1]*1.5-(contested?36+pressure*5:0):90;
+      const contested=advanced&&c.kind==='order'&&g.players.some((q,j)=>j!==actor&&fits(q.bag,unitBag(t.order[0])));
+      let reward=advanced&&c.kind==='order'?85+t.order[1]*1.5-(contested?36+pressure*5:0):90;
       if(expert&&!sea&&c.kind==='order'){
         const card=t.order;
         reward+=Math.min(goal-p.won.length,4)*(card[2]===1?1.8:card[2]===2?.7:0);
-        reward+=value(c.bag)*.4+total(c.bag)*.6;
+        reward+=value(c.bag)*(g.combo===13?.7:.4)+total(c.bag)*(g.combo===13?.9:.6);
+        const earned={...next.players[actor],won:next.players[actor].won.concat([card])};
+        reward+=3*(mixScore(next,earned)-mixScore(next,next.players[actor])-card[1]);
+        if(c.stack>=0){
+          const bonus=t.stacks[c.stack].at(-1);
+          reward+=2*(mixScore(next,{...earned,bonus:earned.bonus.concat(bonus)})-mixScore(next,earned));
+        }
       }
       const bag=trimBag(c.bag,capacity(p));
       const potential=evaluate(bag,sea&&!t.special?i:next.players[actor].boat);
       const extra=advanced?value(bag)*.45+total(bag)*.5+(c.build?3:0)+(c.reward>=0?4:0):0;
       future=Math.max(future,c.kind==='order'?reward:potential+extra);
     }
-    const score=item.score+(expert?.86:.52)*future;if(score>max){max=score;best=item.a;}
+    const score=item.score+(expert?.86:advanced?.65:.52)*future;if(score>max){max=score;best=item.a;}
   }
   return best;
 }

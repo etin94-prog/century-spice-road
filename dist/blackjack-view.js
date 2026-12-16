@@ -263,7 +263,7 @@ $('chips').onclick=$('controls').onclick=e=>{
       // Repeat can settle immediately on a dealer natural, without rendering play.
       window.MatchHistory?.capture('blackjack',g.bots.length+1,'',null,null,{game:g,round:g.round+1});
     }
-    if(updateWithAudio(()=>Blackjack.deal(g,prefs.cut),'deal'))confirmCardTouch(e);
+    if(updateWithAudio(()=>Blackjack.deal(g,prefs.cut,botDifficulty.value),'deal'))confirmCardTouch(e);
     else refuse(g.phase!=='bet'?'이미 판이 진행 중입니다.':'베팅이 내 칩 '+g.chips+'보다 많습니다. 칩을 낮추세요.',b);
     return;
   }

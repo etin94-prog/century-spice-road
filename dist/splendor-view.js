@@ -265,8 +265,8 @@ function render(){
   if(illustratedFood)el('bank').closest('.treasury').setAttribute('aria-label','간식 공급처');
   el('bank').innerHTML=g.bank.map((v,i)=>'<button data-bank="'+i+'" style="--n:'+Math.min(v,7)+'" aria-label="'+gemNames[i]+' '+v+'개'+(i===5?' · 덱에서 카드 예약':'')+'">'+gem(i,v)+'</button>').join('');
   const pass=el('passTurn');
-  pass.hidden=!(g.mode&&myTurn()&&canGuildPass(g));
-  pass.onclick=()=>prepare({kind:'take',i:0,take:[]});
+  pass.hidden=!(myTurn()&&(g.mode?canGuildPass(g):forcedPass(g)));
+  pass.onclick=()=>(g.mode?prepare:commit)({kind:'take',i:0,take:[]});
   el('reserved').textContent='내 예약 카드 · '+g.players[mySeat()]?.held.length+'장';
   el('latestMove').textContent=g.log.length?name(g.log[0].actor)+' · '+g.log[0].msg:'대국 기록';
   if(!online)el('save').textContent=saveStatus;

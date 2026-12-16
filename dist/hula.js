@@ -134,9 +134,13 @@ const Hula=(()=>{
     if(g.phase==='draw'){
       const call=callMove(g,g.turn,'Hell');
       if(call&&call.cards.length>=p.cards.length-1)return call;
-      // Opponents tend to shed high cards. One remaining card means they
-      // can finish on the next draw, so take even a contested stop now.
-      if(canStop(g)&&rivals.every(q=>q.cards.length===1||points(p.cards)<=4*q.cards.length))return {kind:'stop'};
+      // Estimate stop exposure using only public hand sizes and open melds.
+      if(canStop(g)){
+        // An exposed one-card hand is usually very low. Draw for a cheaper
+        // finish instead of handing the pot to it with an expensive stop.
+        const worst=Math.min(...rivals.map(q=>q.cards.length*(rivals.length===1?(q.open?2.65:4.8):3)));
+        if(points(p.cards)<=worst||!g.deck.length)return {kind:'stop'};
+      }
       return call||{kind:'draw'};
     }
     const move=plan(p.cards,g.groups.map(m=>m.cards),p.open).move;
@@ -152,7 +156,7 @@ const Hula=(()=>{
     // Once open in a duel, shed points quickly to beat the opponent's stop.
     const drawValue=c=>rank(c)===7?0:rank(c)>=10?13:rank(c)>=8?7:3;
     // After opening, a low stop total matters more than another long run.
-    const weight=p.open?(duel?0.08:0.38):1;
+    const weight=duel?(p.open?.08:rivals.some(q=>q.open&&q.cards.length<=2)?.18:.58):p.open?.38:1;
     const exposed=g.groups.map(m=>m.cards);
     const imminent=rivals.some(q=>q.open&&q.cards.length<=2);
     const value=drop=>{
