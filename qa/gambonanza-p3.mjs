@@ -4,11 +4,13 @@
 import assert from 'node:assert/strict'
 import * as R from '../dist/gambonanza-engine.mjs'
 import {prices} from '../dist/gambonanza-data.mjs'
-import {rewardByRound} from '../dist/gambonanza-balance.mjs'
+import {rewardByRound,pieceWeights} from '../dist/gambonanza-balance.mjs'
 const args=process.argv.slice(2),flag=n=>args.find(a=>a.startsWith('--'+n+'='))?.split('=')[1]
 const nums=args.filter(a=>/^\d+$/.test(a)).map(Number),count=nums[0]||20,first=nums[1]||1
 // One-variable experiments. Supply: every stage prize +n. Price: one piece type on the shelf.
 if(flag('reward'))rewardByRound.forEach((v,i)=>rewardByRound[i]=v+Number(flag('reward')))
+// Supply: one shelf weight, e.g. --pieceweight=P:0.5 (E4-P3b).
+if(flag('pieceweight')){const[t,n]=flag('pieceweight').split(':');assert(t in pieceWeights.shop);pieceWeights.shop[t]=+n}
 if(flag('pieceprice')){const[t,n]=flag('pieceprice').split(':');assert(prices[t]);prices[t]=+n}
 const preferred=['love','bride','gambler','zen','chrys','recruit','coconut','ghost','hour','diver','falling','mirror','key','discount','catapult','watch','dungeon','stallion','musk','ludo','backup','grave','banana','rage','protector','life','chrono','survivor','jump','porter']
 const priority=id=>preferred.includes(id)?preferred.indexOf(id):999
@@ -27,20 +29,24 @@ function shop(g,pol,m){
  const buy=(i,key)=>{const ok=R.trade(g,'buy',i);if(ok)m[key]++;return ok}
  for(let n=0;n<5;n++){
   const best=g.grave.reduce((j,t,i)=>prices[t]>(prices[g.grave[j]]||0)?i:j,-1)
-  const wantRevive=pol.piecesFirst?best>=0:best>=0&&(prices[g.grave[best]]>=7||R.own(g).length<=2)
+  // E4: a shelf tag "출전 한도 충족" on pieces once the roster reaches the lineup cap (+ tag slack). A reader skips non-queen pieces.
+  const full=()=>pol.tag!=null&&R.own(g).length>=R.cap(g)+pol.tag
+  const wantRevive=full()&&prices[g.grave[best]]<9?false:pol.piecesFirst?best>=0:best>=0&&(prices[g.grave[best]]>=7||R.own(g).length<=2)
   if(wantRevive&&R.reviveCost(g)<=12&&g.cash-R.reviveCost(g)>=floor()&&R.trade(g,'revive',best))m.revives++
   const order=[...g.offers.entries()]
   if(pol.cardsFirst)order.sort((a,b)=>Number(b[1].kind==='card'||b[1].kind==='capsule')-Number(a[1].kind==='card'||a[1].kind==='capsule'))
-  if(pol.piecesFirst)order.sort((a,b)=>Number(b[1].kind==='piece'||b[1].kind==='slot')-Number(a[1].kind==='piece'||a[1].kind==='slot'))
+  if(full())order.sort((a,b)=>Number(b[1].kind==='card'||b[1].kind==='capsule')-Number(a[1].kind==='card'||a[1].kind==='capsule'))
+  else if(pol.piecesFirst)order.sort((a,b)=>Number(b[1].kind==='piece'||b[1].kind==='slot')-Number(a[1].kind==='piece'||a[1].kind==='slot'))
   for(const [i,o] of order){
    if(o.sold||!can(o.cost))continue
+   if((o.kind==='piece'&&o.t!=='Q'||o.kind==='slot')&&full())continue
    if(o.kind==='piece'&&(pol.piecesFirst||'QR'.includes(o.t)||R.own(g).length<4)&&!(pol.cardsFirst&&R.own(g).length>=4&&!'Q'.includes(o.t)))buy(i,'pieces')
-   if(o.kind==='card'&&(preferred.includes(o.id)||pol.cardsFirst)&&!o.sold&&!(pol.piecesFirst&&g.cash<20)){
+   if(o.kind==='card'&&(preferred.includes(o.id)||pol.cardsFirst)&&!o.sold&&!(pol.piecesFirst&&g.cash<20&&!full())){
     const worst=[...g.cards].sort((a,b)=>priority(b)-priority(a))[0]
     if(g.cards.length>=R.slots(g)&&priority(worst)>priority(o.id)&&g.cash+R.cardValue(g,worst)>=R.price(g,o.cost))R.sell(g,worst)
     buy(i,'cards')
    }
-   if(o.kind==='capsule'&&!(pol.piecesFirst&&g.cash<20)&&buy(i,'cards')){
+   if(o.kind==='capsule'&&!(pol.piecesFirst&&g.cash<20&&!full())&&buy(i,'cards')){
     const id=preferred.find(k=>g.pending.choices.includes(k))
     R.token(g,id||(pol.cardsFirst?g.pending.choices[0]:'pass'))
     if(g.pending)R.token(g,'pass')
@@ -134,7 +140,9 @@ function step(g,action,m){
  m.foesOther+=Math.max(0,foes-delta)
 }
 export function play(seed,name='capture',cap=1500,inspect){
- const pol=name==='mixed'?policies.avoid:name==='pivot'?policies.reserve:policies[name],g=R.newRun(0,seed)
+ const at=name.indexOf('@'),tag=at<0?null:+name.slice(at+1);if(at>=0)name=name.slice(0,at)
+ const pick=p=>tag==null?p:{...p,tag}
+ const pol=pick(name==='mixed'?policies.avoid:name==='pivot'?policies.reserve:policies[name]),g=R.newRun(0,seed)
  const m={shops:0,shopCash:0,pieces:0,cards:0,pins:0,revives:0,upgrades:0,rerolls:0,deployed:0,captures:0,captureMismatch:0,foesOther:0,lostCapture:0,lostCollapse:0,lostReserve:0,lostPhantom:0,interest:0,rewardCaptures:0,prize:0,restore:0}
  for(let actions=0;actions<cap;actions++){
   inspect?.(g)
@@ -152,7 +160,7 @@ export function play(seed,name='capture',cap=1500,inspect){
    assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(g)),'shop after restore')
    m.restore++
   }
-  else if(g.phase==='shop')shop(g,name==='mixed'&&R.own(g).length<R.cap(g)?policies.reserve:name==='pivot'&&g.game>5?policies.gambit:pol,m)
+  else if(g.phase==='shop')shop(g,name==='mixed'&&R.own(g).length<R.cap(g)?pick(policies.reserve):name==='pivot'&&g.game>5?pick(policies.gambit):pol,m)
   else if(g.pending)R.promote(g,'Q')
   else step(g,bestAction(g,pol.warning),m)
  }

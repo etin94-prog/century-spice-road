@@ -309,7 +309,8 @@ function hint(){
  if(g.phase==='shop'&&!g.tutorial){
   const missing=R.cap(g)-R.own(g).length,free=R.slots(g)-g.cards.length
   if(missing>0)return '출전 한도까지 '+missing+'개 부족 · 예비 포함. '+(g.grave.length?'부활과 새 기물 가격을 비교하세요.':'기물부터 보충해 보세요.')
-  if(free>0)return '출전 인원 충족 · 갬빗 '+free+'칸 남음. '+(!g.cards.length?'첫 갬빗으로 기물 효과를 늘려 보세요.':'예비 기물과 갬빗 비용을 비교하세요.')
+  if(free>0&&missing===0)return '출전 인원 충족 · 예비 1기를 두면 잡혀도 바로 투입할 수 있습니다. 갬빗 '+free+'칸 남음.'
+  if(free>0)return '출전 인원과 예비 충족 · 갬빗 '+free+'칸 남음. '+(!g.cards.length?'첫 갬빗으로 기물 효과를 늘려 보세요.':'이제 기물보다 갬빗을 비교하세요.')
  }
  if(g.phase==='shop')return '기물이나 갬빗을 선택하면 판매할 수 있습니다.'
  if(g.phase==='setup'&&g.log.slice(0,2).some(s=>s.startsWith('교착')))return g.log.find(s=>s.startsWith('교착'))
@@ -360,7 +361,10 @@ function offer(o,i){
   desc+=' · 구매 후 $'+left+' · 잔액 기준 이자 $'+interest(g.cash)+' → $'+interest(left)
   if(o.kind==='piece'||o.kind==='slot')desc+=' · 구매 후 예비 여유 '+(R.reserveLimit(g)-R.stock(g).length-1)+'칸'
  }
- const item=btn('buy:'+i,icon+'<span class="itemName">'+name+'</span>'+amount(cost),'offer '+o.kind+'Offer '+tone,false,name+' $'+cost+' 구매').replace('<button ','<button aria-disabled="'+(blocked||g.cash<cost)+'" ')
+ // E4: once the lineup is full and one piece already waits in reserve, more pieces only sit on the bench.
+ const surplus=(o.kind==='piece'||o.kind==='slot')&&!blocked&&!g.tutorial&&R.own(g).length>=R.cap(g)+1&&g.cards.length<R.slots(g)
+ if(surplus)desc+=' · 출전 '+R.cap(g)+'기와 예비 '+(R.own(g).length-R.cap(g))+'기가 이미 있습니다. 갬빗 빈칸 '+(R.slots(g)-g.cards.length)+'개'
+ const item=btn('buy:'+i,icon+'<span class="itemName">'+name+'</span>'+amount(cost),'offer '+o.kind+'Offer '+tone+(surplus?' spare':''),false,name+' $'+cost+' 구매').replace('<button ','<button aria-disabled="'+(blocked||g.cash<cost)+'" ')
  return '<div class="listing '+(o.locked?'held':'')+'">'+tip(item,name,desc,tone)+btn('lock:'+i,o.locked?'◆':'＋','pinLock',false,name+(o.locked?' 고정 해제':' 다음 상점까지 고정'))+'</div>'
 }
 function shopPanel(){
