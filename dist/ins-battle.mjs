@@ -832,6 +832,8 @@ export function bell(g){
  const b=g.b
  if(b.stage!=='play'||b.trade||b.ruleChoice||pending(b))return false
  if(b.surrender)surrender(g,false)
+ // The board the player committed to this turn (E6 loss cause): attackers and foes in play.
+ b.rung=[b.me.filter((c,i)=>c&&power(b,'me',i)>0).length,b.foe.filter(Boolean).length]
  b.stage='attack';b.sideTurn='me';b.lane=0
  return true
 }

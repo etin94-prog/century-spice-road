@@ -249,3 +249,8 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .battle .board[data-act-number]{background:linear-gradient(#140e0bcc,#100c09bb),var(--folio-land),#15110c}
 .battle .opponent:before{background:var(--folio-face);border-radius:50%;box-shadow:0 0 0 1px #e9bd77}
 .card .portrait[data-stamp]{mix-blend-mode:normal}
+
+/* E6-P4b: the boss face was 24px, too small to tell the second phase apart. */
+.battle .opponent.boss:before{width:40px;height:40px;box-shadow:0 0 0 2px #e9bd77}
+.battle .opponent.boss.phase2:before,.battle .opponent.boss.phase3:before{box-shadow:0 0 0 2px #ff8968,0 0 10px #ff896888}
+.card .marks .nosig{font-style:normal;opacity:.45}

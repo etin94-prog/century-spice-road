@@ -54,6 +54,9 @@ function tone(f=180,d=.12,bell=false){
  }
 }
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+// E6: one line naming how the last act 1 battle was lost (kept on the lost screen, see 5.21).
+const lostCause=g=>({noAttacker:'지난 패배: 공격할 카드 없이 끝났습니다. 피 비용은 필요한 만큼만 치르고 공격 카드 하나는 남겨 두세요. ',
+ outnumbered:'지난 패배: 적이 더 많은 열을 차지했습니다. 저울이 밀리면 적 앞을 먼저 막아 보세요. '})[g.meta?.lastCause]||''
 const btn=(a,label,cls='',disabled=false,hint='')=>`<button data-a="${a}" class="${cls}" ${disabled?'disabled':''} ${hint?'title="'+esc(hint)+'"':''}>${label}</button>`
 const primary=(a,l,d)=>btn(a,l,'primary',d)
 const row=html=>'<div class="row">'+html+'</div>'
@@ -77,7 +80,7 @@ function face(c,a='',cls='',p=c.p){
  const hp=c.hp??c.h,visible=c.s.filter(s=>s!=='fixed')
  const marks=visible.map(s=>'<span class="'+(c.totemMark===s?'totemMark':c.extra?.includes(s)?'extraMark':'')+'">'+sig[s][0]+'</span>').join(' · ')
  const cost=a.startsWith('hand ')&&c.gemified?'e'+B.energyCost(g.b,c):c.cost
- const html=`<b>${esc(c.name)}</b><small class="cost">${c.gemified?'◆ ':''}${costText(cost)}</small>${portrait(c)}<span class="marks">${c.shield?'방패 ':''}${marks||(c.s.includes('fixed')?'희생 불가':'◆')}</span><span class="stats"><strong>${p}</strong><em class="${hp<c.h?'hurt':''}">${hp}</em></span>`
+ const html=`<b>${esc(c.name)}</b><small class="cost">${c.gemified?'◆ ':''}${costText(cost)}</small>${portrait(c)}<span class="marks">${c.shield?'방패 ':''}${marks||(c.s.includes('fixed')?'희생 불가':'<i class="nosig" title="인장 없음">—</i>')}</span><span class="stats"><strong>${p}</strong><em class="${hp<c.h?'hurt':''}">${hp}</em></span>`
  const css='card '+cls+(rare.includes(c.id)||modRare.includes(c.id)?' prized':'')+(String(c.id).startsWith('death')?' memorial':'')+(c.infused?' infused':'')+(B.giant(c)?' moon':'')
  const hint=esc(c.name+' · 공격 '+p+' · 체력 '+hp+' · '+costText(cost)+' '+desc(c))
  return a?`<button data-a="${a}" class="${css}" title="${hint}" aria-label="${hint}">${html}</button>`:`<div class="${css}" title="${hint}">${html}</div>`
@@ -243,8 +246,8 @@ function battle(){
  const tools='<aside class="tools">'+eyebrow('소지품')+g.items.map((id,i)=>btn('item '+i,items[id],tool===i?'active':'',!play,itemHelp[id])).join('')+extra+(!draw?'<div class="stacks">'+draws+'</div>':'')+'</aside>'
  const commands='<div class="commands"><div>'+act+((selected>=0||tool!==-1)?btn('cancel','취소'):'')+'</div><span aria-live="polite">'+prompt()+'</span></div>'
  const hand='<div class="hand">'+b.hand.map((c,i)=>face(c,'hand '+i,selected===i?'selected':'')).join('')+'</div>',last='<div class="last">'+esc(b.log.at(-1))+'</div>'
- if(wideQuery.matches)return '<section class="battle wide" style="--n:'+b.me.length+'"><div class="side left"><div class="opponent">'+foeTag+'</div>'+left+'</div><div class="mid">'+board+hand+'</div><div class="side right">'+tools+commands+last+'</div></section>'
- return '<section class="battle" style="--n:'+b.me.length+'"><div class="opponent">'+foeTag+'</div><div class="arena">'+left+board+tools+'</div>'+commands+hand+last+'</section>'
+ if(wideQuery.matches)return '<section class="battle wide" style="--n:'+b.me.length+'"><div class="side left"><div class="opponent'+(b.boss?' boss phase'+b.phase:'')+'">'+foeTag+'</div>'+left+'</div><div class="mid">'+board+hand+'</div><div class="side right">'+tools+commands+last+'</div></section>'
+ return '<section class="battle" style="--n:'+b.me.length+'"><div class="opponent'+(b.boss?' boss phase'+b.phase:'')+'">'+foeTag+'</div><div class="arena">'+left+board+tools+'</div>'+commands+hand+last+'</section>'
 }
 
 function drawer(id,label){
@@ -319,7 +322,7 @@ function screen(){
  case 'event':return event()
  case 'death':return g.parts.length<3?head('죽음 카드', ['비용','공격과 체력','인장'][g.parts.length]+'을 물려줄 카드', '당신이 남긴 카드는 다음 여정에 다시 나타날 수 있습니다.')+spread(g.options,'part'):
  head('죽음 카드','이름을 남기세요.')+'<input id="name" maxlength="12" placeholder="여행자" aria-label="죽음 카드 이름">'+primary('part','초상 남기기')
- case 'lost':return (window.RogueStage?.art(false)||'')+head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+(g.meta.runs<3?'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.':'여정 '+g.meta.runs+'회 · '+(g.meta.film?'필름 확보. 적의 다음 배치를 보고 빈 열을 먼저 막아 보세요.':g.meta.eye?'오두막 시계의 빛나는 자국을 따라 필름을 찾아보세요.':'저울이 불리하면 공격보다 적 앞을 먼저 막아 보세요. 오두막의 단서도 살펴보세요.')))+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')+(g.meta.runs>=3&&!g.mod?btn('comeback','이번 여정만 지원 · 1막 전투 시작 시 저울 +1'):'')
+ case 'lost':return (window.RogueStage?.art(false)||'')+head('불이 꺼졌다','다음 여행자에게',(g.squirrelAid?'입문 지원이 유지됩니다. ':'')+lostCause(g)+(g.meta.runs<3?'새 여정에서 다람쥐를 놓고 피 비용을 채우세요. 상대 앞이 빈 열로 공격해 저울 +5를 노리세요.':'여정 '+g.meta.runs+'회 · '+(g.meta.film?'필름 확보. 적의 다음 배치를 보고 빈 열을 먼저 막아 보세요.':g.meta.eye?'오두막 시계의 빛나는 자국을 따라 필름을 찾아보세요.':g.meta.lastCause==='noAttacker'||g.meta.lastCause==='outnumbered'?'오두막의 단서도 살펴보세요.':'저울이 불리하면 공격보다 적 앞을 먼저 막아 보세요. 오두막의 단서도 살펴보세요.')))+spread(g.meta.dead.slice(-1))+primary('restart','새 여정 시작')+(g.meta.runs>=3&&!g.mod?btn('comeback','이번 여정만 지원 · 1막 전투 시작 시 저울 +1'):'')
  case 'eye':return head('유물','어떤 눈을 고르겠습니까?')+row(btn('eye plain','평범한 눈')+btn('eye magic','빛나는 눈'))
  case 'camera':return head('달이 졌다','탁자 위의 카메라',g.meta.film?'필름이 들어 있다.':'필름이 없다. 오두막의 시계에 비밀이 남아 있다.')+primary('photo',g.meta.film?'레쉬 촬영':'다음 여정에 흔적 남기기')
  case 'starter':return head('ACT II','첫 덱을 고르세요.','야수는 피, 망자는 뼈, 기계는 전력, 마법은 목스를 사용합니다. 이제 보조 덱이 없습니다.')+row(groups.map(([n],i)=>btn('starter '+i,n+' 덱')).join(''))
@@ -497,7 +500,7 @@ book.addEventListener('input',e=>{
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-a]')
  if(!el||el.disabled)return
- const [a,v,w]=el.dataset.a.split(' '),i=Number(v),old=g?.screen
+ const [a,v,w]=el.dataset.a.split(' '),i=Number(v),old=g?.screen,candles=g?.lives
  if(a==='account'||a==='register')return Wallet.open(a==='register'?'register':'login')
  if(a==='sync')return storage.sync()
  if(a==='localSave'||a==='remoteSave')return storage.resolve(a==='localSave')
@@ -621,6 +624,13 @@ document.addEventListener('click',e=>{
  if(old!==g?.screen){
   if(g?.screen==='battle'&&g.b.boss)stage?.cue('boss','보스전','.opponent')
   if(g?.screen==='lost')stage?.cue('loss','촛불 소멸','h2')
+  // E6-P4b: one candle going out had no sound of its own, only the 160 Hz click.
+  else if(g?.act===1&&old==='battle'&&g.lives<candles&&g.screen!=='death'){
+   stage?.cue('danger','촛불 하나 꺼짐','.note')
+   if(!quiet&&window.AudioContext){audio??=new AudioContext();const t=audio.currentTime
+    for(const [f,at] of [[523,0],[392,.16],[262,.34]]){const o=audio.createOscillator(),v=audio.createGain();o.type='sine';o.frequency.value=f
+     v.gain.setValueAtTime(.07,t+at);v.gain.exponentialRampToValueAtTime(.0001,t+at+.32);o.connect(v).connect(audio.destination);o.start(t+at);o.stop(t+at+.32)}}
+  }
   if(g?.screen==='end')stage?.cue('win','여정 완료','h2')
   if(g?.screen==='starter'||g?.screen==='factory')stage?.cue('rare',g.act+'막','h2')
  }else if(a==='slot'&&v==='me'){

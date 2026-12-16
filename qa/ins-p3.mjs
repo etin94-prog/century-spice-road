@@ -22,9 +22,13 @@ function place(g){
    const cost=sacs.reduce((n,i)=>n+(B.has(b.me[i],'many')?.1:value(b.me[i])-(b.me[i].id==='cage'?30:5)),0)
    for(const i of keys(b.me))if(!B.reason(b,c,sacs,i)){
     // direct: open lanes first so damage reaches the scale. guard: stand in front of foes and the queue first.
-    let score=value(c)-cost+(O.lane==='guard'?(b.foe[i]?3:b.q[i]?2:-1):(b.foe[i]?-2:1))+(i>0&&i<b.me.length-1?1:0)-sacs.length*3
+    // E6 learner: the cause of the last loss, once the hint line has been read, picks the lane rule.
+    const lane=O.applied==='outnumbered'?'guard':O.applied==='noAttacker'?'direct':O.lane
+    let score=value(c)-cost+(lane==='guard'?(b.foe[i]?3:b.q[i]?2:-1):(b.foe[i]?-2:1))+(i>0&&i<b.me.length-1?1:0)-sacs.length*3
     if(b.foe[i]&&!c.p)score+=6
-    if(O.lane!=='guard'&&b.q[i]&&!b.foe[i]&&c.p)score-=4
+    if(lane!=='guard'&&b.q[i]&&!b.foe[i]&&c.p)score-=4
+    // After a loss with no attacker left: never spend the last creature that can attack on a card that cannot.
+    if(O.applied==='noAttacker'&&!c.p&&sacs.length&&keys(b.me).filter(j=>b.me[j]&&b.me[j].p>0&&!sacs.includes(j)).length===0)score-=30
     if(c.id==='cage'&&(b.foe[i]||b.q[i]))score+=20
     if(sacs.some(j=>b.me[j].p>=c.p&&!B.has(b.me[j],'many')))score-=14
     if(c.id==='cage')score+=50
@@ -36,7 +40,9 @@ function place(g){
  }
  const m=best(moves,x=>x.score)
  if(!m||m.score< -4)return false
- return B.play(g,m.k,m.sacs,m.i)
+ const ok=B.play(g,m.k,m.sacs,m.i)
+ if(ok)O.sacs=(O.sacs||0)+m.sacs.length
+ return ok
 }
 function combat(g){
  const b=g.b
@@ -84,6 +90,7 @@ function combat(g){
     blocked:lanes.filter(i=>b.foe[i]&&b.me[i]).length,fodder:b.me.filter(x=>x&&B.blood(x)&&!x.p).length+b.hand.filter(c=>c.id==='sq').length,
     side:b.side||0,hand:b.hand.length,items:g.items?.length??0,scale:b.scale})
   }
+  O.onTurn?.(g)
   B.bell(g)
  }
  throw Error('battle did not finish '+JSON.stringify(b))
@@ -191,7 +198,7 @@ function editDeck(g){
 }
 const blank=()=>({n:0,turn:0,armed:0,open:0,foes:0,blocked:0,fodder:0,side:0,hand:0,items:0,scale:0,noAttacker:0,noFodder:0})
 export function run(seed,options={}){
- Object.assign(O,{lane:'direct',supplies:false,trace:null,cap:0,sample:null,edit:false,extraSquirrel:false,comeback:false},options)
+ Object.assign(O,{lane:'direct',supplies:false,trace:null,cap:0,sample:null,edit:false,extraSquirrel:false,comeback:false,learn:null,cause:null,applied:null,onTurn:null},options)
  const mod=false,flags=[],lives=[]
  let life={battles:0,wins:0}
  let g=mod?G.challenge(seed,0,flags):G.fresh(seed),battles=0,losses=0,attempts=1
@@ -199,7 +206,7 @@ export function run(seed,options={}){
  const seen=new Set(),zones={}
  for(let n=0;n<(O.cap||6000);n++){
   // Exercise the same JSON boundary as browser autosave.
-  g=JSON.parse(JSON.stringify(g))
+  if(!options.noRoundTrip)g=JSON.parse(JSON.stringify(g))
   seen.add(g.act)
   options.inspect?.(g)
   switch(g.screen){
@@ -211,7 +218,10 @@ export function run(seed,options={}){
   case 'event':event(g);break
   case 'battle':
    if(O.extraSquirrel&&!mod&&g.act===1)assert(g.squirrelAid&&g.b.hand.some(c=>c.id==='sq'&&c.uid))
-   O.trace=[];combat(g);battles++
+   if(O.learn==='battle'&&O.cause)O.applied=O.cause
+   O.trace=[];O.sacs=0;combat(g);battles++
+   options.onBattle?.(g,O.trace,O.sacs)
+   if(g.b.result==='loss'){const t=O.trace.at(-1);O.cause=!t?null:t.armed===0?'noAttacker':t.foes>t.armed+1?'outnumbered':null}
    const zone=zones[g.act+'-'+g.zone]??={battles:0,losses:0,emptyBagAtLoss:0,boss:0,bossLosses:0,won:blank(),lost:blank()}
    zone.battles++;life.battles++
    if(g.b.boss){zone.boss++;if(g.b.result==='loss')zone.bossLosses++}
@@ -228,7 +238,8 @@ export function run(seed,options={}){
    G.settle(g);break
   case 'eye':g.meta.eye=true;G.settle(g);break
   case 'death':lives.push({...life,act:g.act,zone:g.zone});life={battles:0,wins:0};G.memorial(g,0,'기억');break
-  case 'lost':G.restart(g,O.comeback);break
+  // The shipped lost screen names g.meta.lastCause; the learner reads exactly that line.
+  case 'lost':if(O.learn==='lost')O.applied=g.meta.lastCause==='other'?null:g.meta.lastCause??null;G.restart(g,O.comeback);break
   case 'challengeLost':g=G.challenge(g.seed,attempts%2?3:attempts%8,flags);attempts++;break
   case 'challengeWon':return {seed,battles,losses,attempts,challenge:true,flags}
   case 'camera':G.photograph(g);break
