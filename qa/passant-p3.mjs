@@ -49,11 +49,12 @@ function shopping(g,pol,m){
  R.select(g)
 }
 const side=(b,s)=>b.a.filter(p=>p?.s===s&&C.normal(p)).length
-export function play(seed,name='check',modes=[],maxRounds=15,level=0){
+export function play(seed,name='check',modes=[],maxRounds=15,level=0,inspect){
  const pol=policies[name],g=R.create({seed,setup:4,level,modes}),tie={seed:1}
  const m={turns:0,legal:0,spent:0,badgeSpent:0,pieceSpent:0,rerolls:0,badgeBuys:{},undos:0,holdFail:0,ownLost:0,foesTaken:0,restore:0,draws:0},finishes={},rounds=[]
  for(let matches=0;matches<40&&g.phase!=='win'&&g.wins<maxRounds;matches++){
   const avoid=new Set(),positions=new Set();assert.ok(R.start(g,'standard'))
+  inspect?.(g)
   if(g.b.side===1&&g.b.coins.includes('queen')){
    const i=g.b.a.findIndex(p=>p?.s===1&&p.t==='P')
    if(i>=0)R.act(g,{coin:g.b.coins.indexOf('queen'),i})

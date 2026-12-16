@@ -108,13 +108,14 @@ export const policies={
  anyJoker:{reserve:13,table:new Proxy({},{get:()=>50})},
  anyJokerHands:{reserve:13,planets:true,discard:true,table:new Proxy({},{get:()=>50})}
 }
-export function play(seed,name='joker'){
+export function play(seed,name='joker',inspect){
  const policy=policies[name],profile=P.profile()
  profile.stakes.red=4
  profile.unlocked=[...Object.keys(P.jokerGoals).map(k=>'joker/'+k),...Object.keys(P.voucherGoals).map(k=>'voucher/'+k)]
  const s=E.start('plasma',seed,0,profile)
  const m={shops:0,shopMoney:0,spent:0,left:0,joker:0,planet:0,pack:0,reroll:0,rerolls:0,jokersBought:0,levels:0,discards:0,interest:0,byAnte:{},guard:0}
  while(!['lost','won'].includes(s.phase)&&m.guard++<4000){
+  inspect?.(s)
   if(s.phase==='blind')E.begin(s)
   else if(s.phase==='play')turn(s,policy,m)
   else if(s.phase==='cash'){m.interest+=(s.pay||[]).find(p=>p[0]==='이자')?.[1]||0;E.cash(s)}

@@ -1006,7 +1006,7 @@ function details(p){
 }
 function goals(b){
  const rows=[g.modes.includes('mate')?'체크메이트 전용 · 점수승 없음':'체크메이트']
- if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':' · '+Math.max(0,2-b.hold)+'턴 더')+'<br><small>상대 턴 종료 때 판정 · 목표 미달 시 유지 횟수 초기화</small>')
+ if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':' · '+Math.max(0,2-b.hold)+'턴 더')+'<br><small>상대 턴 종료 때 판정 · 목표 미달 시 유지 횟수 초기화'+(b.modes.includes('rush')?' · 40턴 종료 시 시간 초과':b.turn>=100?' · 150턴 종료 시 무승부':'')+'</small>')
  const achieved=[g.result==='체크메이트',g.result==='전멸 승리',b.streak>=checkGoal(b),b.hold>=2]
  return '<h3>승리 조건</h3>'+rows.map((x,i)=>'<div class="goal'+(achieved[i]?' met':'')+'">'+x+'</div>').join('')
 }
@@ -1018,7 +1018,7 @@ function left(){
  let detail=inspect?.type==='piece'?details((f?b.a:g.army)[inspect.i]):inspect?describe(inspect.type,s[inspect.type==='badge'?'badges':'coins'][inspect.i]):''
  return `<aside class="left"><h2>${f&&b.boss?bossIcon(b.boss):''}${f?round():g.phase==='shop'?'상점':'라운드 선택'}</h2>
  <section class="panel explanation">${detail|| (f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
- <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn:'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
+ <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn+(b.modes.includes('rush')?' / 40':b.modes.includes('mate')?'':' / 150'):'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
  <section class="panel pawnrule"><div>승진 행 <b>${s.badges.includes('early')?7:8}</b></div><div>최근 포획 <b>${recent(s.lastTaken)}</b></div><div>최근 손실 <b>${recent(s.lastLost)}</b></div></section></div>
  <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
  <div class="row tools">${btn('settings','설정')}${btn('help','도움말')}${btn('home','메뉴')}${screenButtons(true)}</div></aside>`

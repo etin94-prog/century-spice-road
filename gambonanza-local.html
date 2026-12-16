@@ -981,7 +981,11 @@ function hint(){
  if(p&&!concealed(p))return (g.phase==='battle'&&g.warning.includes(p.pos)?'붕괴 예정 칸 · ':'')+names[p.t]+' · '+flags(p)+' '+movesText[p.t]+traitHelp(p)+(p.pos!==null&&g.tiles[p.pos]?' '+tiles[g.tiles[p.pos]][0]+' 칸':'')
  if(info)return info
  if(g.tutorial&&g.phase==='shop'&&g.game===2&&!g.traded)return '천둥 갬빗을 구매해 보세요. 다음 대국에서 폰으로 잡으면 한 번 더 움직일 수 있습니다.'
- if(g.phase==='shop'&&g.game>5&&R.own(g).length>=R.cap(g)&&g.cards.length<R.slots(g))return '출전 인원 충족 · 갬빗 '+(R.slots(g)-g.cards.length)+'칸 남음. 예비 기물과 갬빗 비용을 비교하세요.'
+ if(g.phase==='shop'&&!g.tutorial){
+  const missing=R.cap(g)-R.own(g).length,free=R.slots(g)-g.cards.length
+  if(missing>0)return '출전 한도까지 '+missing+'개 부족 · 예비 포함. '+(g.grave.length?'부활과 새 기물 가격을 비교하세요.':'기물부터 보충해 보세요.')
+  if(free>0)return '출전 인원 충족 · 갬빗 '+free+'칸 남음. '+(!g.cards.length?'첫 갬빗으로 기물 효과를 늘려 보세요.':'예비 기물과 갬빗 비용을 비교하세요.')
+ }
  if(g.phase==='shop')return '기물이나 갬빗을 선택하면 판매할 수 있습니다.'
  if(g.phase==='setup'&&g.log.slice(0,2).some(s=>s.startsWith('교착')))return g.log.find(s=>s.startsWith('교착'))
  if(g.phase==='setup')return '흰 기물을 선택해 아래 두 줄에 배치하세요. 준비되면 대국을 시작하세요.'

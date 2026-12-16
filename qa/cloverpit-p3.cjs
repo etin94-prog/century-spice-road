@@ -53,6 +53,7 @@ function play(seed,o){
   const bundles=E.packages(s)
   doIt(s,'start',o.small&&s.left===3&&bundles.length>1?0:bundles.length-1)
   while(s.spins){
+   o.inspect?.(s)
    if(s.spins===1)for(const k of ['hand','cell'])if(s.bag.includes(k))E.act(s,'use',k)
    doIt(s,'spin')
   }

@@ -41,6 +41,11 @@ const Pit = (() => {
   const costAt=d=>BigInt(D.prices[d-1]??120+8*(d-16))
   const cost=s=>costAt(s.day)
   const reward=s=>3n*costAt(s.day+1)
+  const payment=s=>({
+    coins:reward(s)*BigInt(1+s.left),
+    tickets:(4*s.left+3*X.count(s,'florid'))*(has(s,'evil')?2:1),
+    nextCost:costAt(s.day+1)
+  })
   const rate=s=>Math.max(0,(s.rate+(has(s,'bank')?12:0)+X.extraRate(s))*(has(s,'evil')?2:1))
   const interest=s=>s.bank*BigInt(rate(s))/100n
   const risk=s=>s.day<3?0:Math.min(30,(s.risk+X.extraRisk(s)+(s.usedNext.includes('die')?20:0))*(has(s,'evil')?2:1)*(s.memory==='recovery'?2:1)*(s.memory==='important'&&s.spins?(s.award===1?2:.5):1))
@@ -340,7 +345,7 @@ const Pit = (() => {
       const n=BigInt(k);if(n<=0n||n>s.cash)return false
       s.cash-=n;s.bank+=n;note(s,fmt(n)+' 코인을 입금했다.')
     }else if(a==='pay'&&s.bank>=debt(s)){
-      const t=(4*s.left+3*X.count(s,'florid'))*(has(s,'evil')?2:1),b=reward(s)*BigInt(1+s.left)
+      const {tickets:t,coins:b}=payment(s)
       if(s.call?.viewed){if(s.call.kind==='red')s.refused++;P.record(s,'ignored');x.ignored=(x.ignored||0)+1}
       P.record(s,'skip',s.left)
       if(s.day===1)s.bonusAt=s.total+1+Math.floor(rand(s)*5)
@@ -378,6 +383,6 @@ const Pit = (() => {
     else return false
     return true
   }
-  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,canEase,debt,cost,reward,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
+  return {X,C,P,natural,reconcile,start,restart,fresh,act,encode,decode,stats,matches,score,generate,canEase,debt,cost,reward,payment,rate,interest,risk,reroll,phoneCost,lockNote,packages,unlocked,fmt}
 })()
 if(typeof module!=='undefined')module.exports=Pit

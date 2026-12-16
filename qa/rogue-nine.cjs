@@ -75,7 +75,16 @@ async function verify(browser,name){
     return {usedSize,nodes,jsEventListeners}
    }
    const initial=await sample()
-   for(let i=0;i<100;i++){
+   const loops=Number(process.env.ROGUE_INPUT_LOOPS??100)
+   assert(Number.isInteger(loops)&&loops>=1&&loops<=2000)
+   for(let i=0;i<loops;i++){
+    if(i%25===0){
+     await buttons.nth(answer).press('Enter')
+     await next.press('Enter')
+     await buttons.nth(1-answer).press('Enter')
+     await next.press('Enter')
+     assert.equal(await read(),before)
+    }
     await slider.press('Home')
     if(i%10===0)assert.deepEqual(await lesson.locator('article strong').allTextContents(),min)
     await slider.press('End')

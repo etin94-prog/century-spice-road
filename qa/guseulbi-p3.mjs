@@ -23,11 +23,12 @@ const policies={
  build:{smart:true,keep:true}
 }
 export function play(seed,board,o,trace){
- const r=rng(seed*7919+1),run=G.newRun(seed,board),{slots,near}=G.layout(board)
+ const r=rng(seed*7919+1),run=G.newRun(seed,board,'market',o.level),{slots,near}=G.layout(board)
  const stages=[],replaced={},stat={skips:0,rerolls:0,replacedCount:0,drops:0,hits:0,balls:0}
  let guard=0,stage=null
  const open=()=>{if(!stage||stage.n!==run.stage)stages.push(stage={n:run.stage,quota:G.quota(run),devices:Object.keys(run.grid).length,springs:run.springs,gain:0,drops:0})}
  while(run.phase!=='over'&&run.phase!=='won'){
+  o.inspect?.(run)
   assert(++guard<4000,'판이 끝나지 않음')
   open()
   if(run.phase==='draft'){

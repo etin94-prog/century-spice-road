@@ -190,7 +190,7 @@
           '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+
           '<p id="depositPlan" aria-live="polite">'+(ready()&&!s.spins?'목표액을 확보했습니다. 납부할 수 있습니다.':depositPlan(String(take)))+'</p>'+
           btn('deposit','부족분 입금',take,!!s.spins||!take)+btn('deposit','전액 입금',s.cash,!!s.spins||!s.cash)+
-          line('지금 납부 시',money(E.reward(s)*BigInt(1+s.left))+' · ♣ '+4*s.left)+
+          line('납부 보상',money(E.payment(s).coins)+' · ♣ '+E.payment(s).tickets)+line('다음 기한 스핀 단가',money(E.payment(s).nextCost))+
           (s.call?'<p class="red">납부하면 받지 않은 전화가 사라집니다.</p>':'')+
           btn('pay','납부하고 다음 기한으로','',!!s.spins||!ready(),'primary wide')+
           (ready()&&s.left&&!s.spins?'<h3>남은 라운드 진행</h3>'+E.packages(s).map((v,i)=>btn('start',v.count+'회 · '+f(v.price)+' 코인',i)).join(''):'')]

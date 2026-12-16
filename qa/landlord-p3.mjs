@@ -36,11 +36,12 @@ const scores={
   return S[k].v
  }
 }
-export function play(floor,seed,{draft='growth',prune=true,tokens=0}={}){
+export function play(floor,seed,{draft='growth',prune=true,tokens=0,inspect}={}){
  const score=draft==='bridge'?((g,k)=>g.paid<2?scores.immediate(g,k):scores.growth(g,k)):scores[draft],g=fresh(floor,seed),rent=[],stats={spins:0,income:0,removed:0,rerolls:0,skipped:0,picked:0,empty:0}
  // Experiment only: extra removal tokens at the start of the contract.
  g.remove+=tokens
  for(let step=0;step<900;step++){
+  inspect?.(g)
   if(g.phase==='won'||g.phase==='lost'){
    const lost=Object.values(g.lost||{}).reduce((a,b)=>a+b,0)
    return {seed,won:g.phase==='won',paid:g.paid,turn:g.turn,rent,stats,destroyed:lost,bag:g.bag.length,tokensLeft:g.remove,g}

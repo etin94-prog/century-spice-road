@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict'
-import {profile,start,upgrade,deal,play,advance,decide,buy,reroll,next,reward,rewards,award,swap,canShake,rent} from '../dist/rh-game.mjs'
+import {visibleRaise,profile,start,upgrade,deal,play,advance,decide,buy,reroll,next,reward,rewards,award,swap,canShake,rent} from '../dist/rh-game.mjs'
 import {kind,score,combos,month} from '../dist/rh-data.mjs'
 import {strike} from '../dist/rh-sound.mjs'
 const cards=(...ns)=>ns.map((n,i)=>({n,id:i+1}))
+{
+ const run=start(profile(),0,31)
+ run.hand=cards(51)
+ run.field=cards(0,8,28)
+ run.won=[]
+ assert.equal(visibleRaise(run),undefined,'the wildcard takes only one card, never all three lights')
+ run.won=cards(0,8)
+ run.field=cards(28,3,7)
+ const snapshot=JSON.stringify(run)
+ assert.equal(visibleRaise(run)?.n,51)
+ assert.equal(JSON.stringify(run),snapshot)
+}
 const p=profile(),r=start(p,0,31)
 assert.deepEqual([0,1,2,3].map(k=>r.deck.filter(c=>kind(c)===k).length),[5,9,10,24])
 assert.equal(new Set([...r.stock,...r.hand,...r.field].map(c=>c.id)).size,48)

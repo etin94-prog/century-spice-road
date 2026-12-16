@@ -133,10 +133,11 @@ function step(g,action,m){
  }
  m.foesOther+=Math.max(0,foes-delta)
 }
-export function play(seed,name='capture',cap=1500){
+export function play(seed,name='capture',cap=1500,inspect){
  const pol=name==='mixed'?policies.avoid:name==='pivot'?policies.reserve:policies[name],g=R.newRun(0,seed)
  const m={shops:0,shopCash:0,pieces:0,cards:0,pins:0,revives:0,upgrades:0,rerolls:0,deployed:0,captures:0,captureMismatch:0,foesOther:0,lostCapture:0,lostCollapse:0,lostReserve:0,lostPhantom:0,interest:0,rewardCaptures:0,prize:0,restore:0}
  for(let actions=0;actions<cap;actions++){
+  inspect?.(g)
   assert.ok(Number.isFinite(g.cash)&&g.cash>=0)
   // Count forced crumble starts independently of the run outcome.
   if(g.phase==='battle'&&g.turn===R.crumbleLimit(g)&&g.crumbling&&!g.holes.length&&!g.pending)m.longGames=(m.longGames||0)+1

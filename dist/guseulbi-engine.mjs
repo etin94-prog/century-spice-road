@@ -7,6 +7,7 @@ export const W=360,H=560,RB=7.5,RG=14,RP=3.5,STAGES=8,BASE_DROPS=5,BIN_Y=500,TOP
 export const QUOTAS=[35,100,280,800,2000,4500,10000,22000]
 export const DIFFICULTIES={
  calm:{name:'여유 장날',desc:'목표 75% · 낙하 6번',quota:.75,drops:6,springs:3},
+ support:{name:'일반판 지원',desc:'수로 제외 · 둘째 장날부터 목표 85% · 낙하 5번',quota:1,drops:BASE_DROPS,springs:2},
  normal:{name:'보통 장날',desc:'기본 목표 · 낙하 5번',quota:1,drops:BASE_DROPS,springs:2},
  busy:{name:'대목 장날',desc:'목표 135% · 태엽 1개로 시작',quota:1.35,drops:BASE_DROPS,springs:1},
 }
@@ -65,7 +66,12 @@ export function launchX(run){
  return W/2+Math.round((random(lane)*2-1)*spread)
 }
 export const drops=run=>difficulty(run).drops+(has(run,'pouch')?1:0)
-export const quota=(run,stage=run.stage)=>Math.ceil(QUOTAS[stage-1]*difficulty(run).quota*(activeCondition(run,stage)?.quota??1))
+export function quota(run,stage=run.stage){
+ const support=run.difficulty==='support'&&run.board!=='canal'&&stage>1
+ const base=QUOTAS[stage-1]
+ const goal=support?Math.ceil(base*.85):base
+ return Math.ceil(goal*difficulty(run).quota*(activeCondition(run,stage)?.quota??1))
+}
 export function activeCondition(run,stage=run.stage){
  const condition=stage>run.stage&&run.pendingCondition?run.pendingCondition:run.condition
  return stage<=condition?.until&&stage>condition.until-2?CONDITIONS[condition.id]:null

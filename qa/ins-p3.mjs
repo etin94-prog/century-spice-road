@@ -201,6 +201,7 @@ export function run(seed,options={}){
   // Exercise the same JSON boundary as browser autosave.
   g=JSON.parse(JSON.stringify(g))
   seen.add(g.act)
+  options.inspect?.(g)
   switch(g.screen){
   case 'map':{
    if(!mod)room(g)

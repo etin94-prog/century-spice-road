@@ -1,5 +1,5 @@
 import {months,types,month,kind,label,seasons,floors,relics,upgrades,has,combos,score,weight,tier,tiers,odds,rainHalf,sets,house,opening} from './rh-data.mjs'
-import {canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent,targets,choices,canShake,swap,play,advance,decide,rewards,reward,rollPrice,reroll,buy,next,shopOdds,shake,shakeMonths,bomb,bombMonths,peek,known,moveCup,riders,contract,achievements,syncProgress,lockReason,goGold,upgradePrice} from './rh-game.mjs'
+import {visibleRaise,canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent,targets,choices,canShake,swap,play,advance,decide,rewards,reward,rollPrice,reroll,buy,next,shopOdds,shake,shakeMonths,bomb,bombMonths,peek,known,moveCup,riders,contract,achievements,syncProgress,lockReason,goGold,upgradePrice} from './rh-game.mjs'
 import {unlock,sound,prepareStrike} from './rh-sound.mjs'
 import {hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
 const artMode=()=>p.hwatuArt==='original'?'original':'korean'
@@ -193,6 +193,7 @@ function decision(){
  <progress max="${rent(r)}" value="${Math.min(s.total,rent(r))}"></progress>
  <div class="goCompare"><span>지금 스톱<b>${s.total>=rent(r)||canUseCoupon(r)?goldPreview(r).total:0}냥</b><small>추가 유물 ${Math.round(100*rewardChance(r.go))}%</small></span>${r.hand.length?'<span>다음 고 성공 시<b>'+goldPreview(r,r.go+1).total+'냥</b><small>추가 유물 '+Math.round(100*rewardChance(r.go+1))+'%</small></span>':''}</div><small>현재 보유금과 납부 성공 기준 · 유물 확률은 자체 조정 · 나가리 시 이번 달 골드 몰수</small>
  <p data-stop-preview>스톱 확정 ${fmt(s.total)}점 · ${outcome(s.total)}</p>
+ ${r.hand.length?'<small>공개 패 기준 · '+(visibleRaise(r)?label(visibleRaise(r))+' 조합에서 기본점 상승 가능':'확인된 추가 득점 조합 없음')+' · 뒤집기 결과에 따라 달라집니다.</small>':''}
  ${r.hand.length?'<p>다음 고 보너스 합계 '+goGold(r.go+1)+'냥 · 고를 하면 다음 득점의 배수가 ×'+(s.mult*2*(has(r,'go')&&!r.go?2:1))+'입니다.</p><p data-go-risk>추가 득점 실패 시 '+(has(r,'safe')?'보험 적용 ':'')+fmt(safe)+'점 · '+outcome(safe)+'<br>이번 달 골드 몰수 · 현재 '+fmt(atRisk)+'냥</p>':''}
  <div class="line">${btn('stop',r.hand.length?'스톱 · 정산':'마지막 패 정산','stop')}${r.hand.length?btn('go','고!　×'+(s.mult*2*(has(r,'go')&&!r.go?2:1)),'primary'):''}</div>${btn('look','판 살펴보기','quiet')}`
 }

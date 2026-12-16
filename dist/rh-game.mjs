@@ -75,6 +75,16 @@ export function deal(r){
  r.log.push(r.bans.length?'이번 달 봉쇄 족보를 확인하세요.':r.guide&&r.round===2?'둘째 달 · 득점 표시가 있는 패로 족보를 완성하세요.':'같은 월의 패를 맞춰 보세요.')
 }
 export function targets(r,c){return r.field.filter(t=>c.n===51||normal(c)&&month(t)===month(c))}
+// Only visible pairs. Never use the next draw to recommend a Go.
+export function visibleRaise(r){
+ const base=score(r).base
+ return r.hand.find(c=>{
+  const a=targets(r,c)
+  if(!a.length||r.floor>=1&&a.length===1&&!(r.up.guard&&r.hand.length===1))return false
+  const groups=c.n===51||a.length===2?a.map(t=>[t]):[a]
+  return groups.some(cards=>score({...r,won:[...r.won,c,...cards]}).base>base)
+ })
+}
 export function choices(r,c){
  const a=targets(r,c)
  return c.n===51||a.length===2?a:[]

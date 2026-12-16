@@ -35,7 +35,7 @@ function guarded(p,q){
  })
  return options.sort((a,b)=>b[1]-a[1])[0]
 }
-export function play(seed,{standAt=17,policy='fixed',restore=false,innHeal=0,innPrice=0}={}){
+export function play(seed,{standAt=17,policy='fixed',restore=false,innHeal=0,innPrice=0,inspect}={}){
  let previous,round='',moves=0
  let m=profile();begin(m,'H',0,seed)
  const loss={bust:0,loss:0,effect:0,event:0},gain={battle:0,event:0},absorbed={n:0},enter={},inn=[]
@@ -58,6 +58,7 @@ export function play(seed,{standAt=17,policy='fixed',restore=false,innHeal=0,inn
  }
  for(let n=0;n<12000;n++){
   if(restore)m=JSON.parse(JSON.stringify(m))
+  inspect?.(m.run)
   const g=m.run
   if(['won','lost'].includes(g.phase)){
    const p=g.b?.sides[0],q=g.b?.sides[1],node=g.path?.[g.step]
