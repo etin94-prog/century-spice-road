@@ -1,0 +1,131 @@
+/* Printed faces occupy the original buttons. No overlay intercepts a tap. */
+html[data-shelf="salon"] body main :is(#actions,#board) [data-atelier]:not([data-atelier="roll"]):not([data-atelier="limestone"]){
+ position:relative!important;isolation:isolate;overflow:visible!important;padding:0!important;
+ text-shadow:none!important;background:none!important;border:0!important;
+ color:transparent!important;box-shadow:none!important;line-height:1!important;
+}
+html[data-shelf="salon"] body main :is(#actions,#board) [data-atelier]:not([data-atelier="roll"]):not([data-atelier="limestone"])>:not(.atelier-print),
+html[data-shelf="salon"] body main :is(#actions,#board) [data-atelier]:not([data-atelier="roll"]):not([data-atelier="limestone"])::before,
+html[data-shelf="salon"] body main :is(#actions,#board) [data-atelier]:not([data-atelier="roll"]):not([data-atelier="limestone"])::after{opacity:0!important}
+html[data-shelf] body main .atelier-print{
+ position:absolute!important;inset:0 1px 3px!important;display:block;pointer-events:none;z-index:4;
+ background-size:100% 100%;border-radius:9%;box-shadow:inset 0 0 0 1px #ffefd9,0 1px #dec195,0 2px #82543c,0 3px #472611,1px 5px 5px #130709ad;
+ font-family:Georgia,serif;font-weight:900;text-align:center;color:#23211d;text-shadow:0 1px #fff9
+}
+html[data-shelf] body main .atelier-print::before{content:attr(data-rank);position:absolute;inset:3% 0 auto;font-size:18px;line-height:1.15}
+html[data-shelf] body main [data-atelier="ranch"] .atelier-print::after{
+ content:attr(data-points);position:absolute;bottom:0;right:-1px;border-radius:45% 0 38% 0;background:#381d17;color:#fff0b3;min-width:14px;font:bold 12px/1.15 system-ui;text-shadow:none;border:1px solid #ebb967
+}
+html[data-shelf] body main #actions button[data-atelier="ranch"]{width:46px!important;height:63px!important}
+html[data-shelf] body main #actions button[data-atelier="ranch"] .atelier-print::before{font-size:22px}
+html[data-shelf] body main #board .piece[data-atelier="ranch"]{width:37px!important;height:45px!important}
+html[data-shelf] body main #actions button[data-atelier="expedition"]{width:46px!important;height:61px!important}
+html[data-shelf] body main [data-atelier="expedition"] .atelier-print::before,
+html[data-shelf] body main [data-atelier="basecamp"] .atelier-print::before{color:#fff8de;text-shadow:0 1px 2px #140d07;inset:0 auto auto 0;background:var(--dye);min-width:50%;padding:2px;border-radius:4px 0 7px;font:bold 15px/1.12 system-ui}
+html[data-shelf] body main [data-atelier="expedition"] .atelier-print::after{content:attr(data-suit);position:absolute;bottom:2px;right:2px;color:#fff6b4;text-shadow:0 2px 2px #111;font:15px/1 system-ui}
+html[data-shelf] body main [data-atelier="basecamp"] .atelier-print{filter:saturate(.62) brightness(.83);box-shadow:inset 0 0 0 2px #6c431b,inset 0 0 9px #191007}
+html[data-shelf] body main [data-atelier="basecamp"] .atelier-print::before{inset:22% 15% auto;border:1px dashed #fff9cf;border-radius:50%;font-size:14px}
+html[data-shelf] body main :is(#board,#actions) [data-atelier="villa"]{width:clamp(49px,8vw,75px)!important;height:clamp(69px,11vw,99px)!important}
+html[data-shelf] body main [data-atelier="villa"] .atelier-print{background:var(--estate-print) center 78%/100% 75% no-repeat,radial-gradient(circle at 70% 26%,#fff6ae 0 10%,transparent 11%),linear-gradient(hsl(var(--hue) 43% 52%),#ffedc5 63%,#81a26b 64%,#2b523c);border:2px solid #fff2ce}
+html[data-shelf] body main [data-atelier="villa"] .atelier-print::before{inset:-2px auto auto -2px;padding:1px 5px;background:#ffefce;color:#3e281e;border-radius:4px 0 9px;font-size:19px}
+html[data-shelf] body main #actions button[data-atelier="tender"]{width:46px!important;height:46px!important}
+html[data-shelf] body main [data-atelier="tender"] .atelier-print{inset:1px 2px 3px!important;border-radius:50%;background:radial-gradient(closest-side,#ffe397 35%,#df9c36 71%,#8e5216 73% 78%,transparent 80%),repeating-conic-gradient(#ffdb6c 0deg 5deg,#c58031 5deg 10deg);box-shadow:inset 1px 2px 2px #ffeca8,inset -2px -1px 2px #95520c,0 2px #ab6724,0 3px #5d300f,1px 5px 5px #190906a8}
+html[data-shelf] body main [data-atelier="tender"] .atelier-print::before{inset:0;display:grid;place-items:center;color:#5d300e;font:bold 19px Georgia}
+html[data-shelf] body[data-game="santorini"] main #board .grid{background:radial-gradient(ellipse,#4cc9be,#178b9d 77%,#105072)!important;padding:5px!important;border:2px solid #caa773;border-radius:10px}
+html[data-shelf] body[data-game="santorini"] main #board .grid .piece[data-atelier="limestone"]{background:var(--rock) center/100% 100% no-repeat!important;border:0!important;border-radius:9%!important;box-shadow:0 2px 1px #463629!important}
+html[data-shelf] body[data-game="santorini"] main #board .grid button[data-atelier="limestone"]:enabled{box-shadow:inset 0 0 0 2px #ffdf73,0 2px 1px #463629!important}
+html[data-shelf] body main #actions [data-atelier="roll"]{padding-inline-start:45px!important;min-height:49px}
+html[data-shelf] body main #actions [data-atelier="roll"] .atelier-print{width:32px;height:32px;inset:calc(50% - 16px) auto auto 6px!important;background:url(art/coach-die-5.webp) center/contain no-repeat;box-shadow:none;rotate:-12deg}
+body[data-game="stop"] .ridge-board{padding:6px;background:linear-gradient(#122e35d9,#112623ed);border:1px solid #cead6c;border-radius:12px;box-shadow:inset 0 2px 6px #071b1a;color:#fff0c7}
+.ridge-roster,.ridge-team,.ridge-step{display:flex;align-items:center;justify-content:center;gap:3px}
+.ridge-roster{gap:10px;flex-wrap:wrap;font:600 12px system-ui}
+.ridge-climb{display:grid;grid-template-columns:repeat(11,1fr);align-items:end;gap:2px;padding:4px 3px 6px;margin-top:3px;border-radius:8px;background:linear-gradient(#1c46589c,#12282ab0),url(art/salon/stop.webp) center/cover}
+.ridge-top{text-align:center;margin:0 auto 3px;border-radius:50%;background:#ffe4a4;color:#342718;font:800 13px/20px system-ui;width:21px;box-shadow:0 2px #81512e}
+.ridge-step{height:clamp(10px,2.4vh,18px);margin:2px auto;background:linear-gradient(#eed298,#bc9059);border-radius:24%;box-shadow:0 1px #5f3921,inset 0 1px #fff2c6;gap:0}
+.ridge-lane:nth-child(even) .ridge-step{background:linear-gradient(#c2dbbf,#779e8a)}
+.ridge-lane.active .ridge-step{outline:1px solid #ffcb49}
+.ridge-lane.claimed .ridge-step{opacity:.7}
+.ridge-peg{order:-1;width:11px;height:12px;border:1px solid #39291d;background:radial-gradient(circle at 33% 22%,white,var(--camp) 42%,#0005 115%),var(--camp);border-radius:6px 6px 4px 4px;box-shadow:0 1px 2px #111a;z-index:1}
+.ridge-peg[data-runner=true]{outline:1px solid #e6a625;border-radius:50%;aspect-ratio:1}
+.ridge-board summary{cursor:pointer;min-height:44px;line-height:44px;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+ html[data-shelf] main button[data-atelier] .atelier-print{transition:translate .14s ease,scale .14s ease}
+ html[data-shelf] main button[data-atelier]:active .atelier-print{translate:0 -4px;scale:1.06}
+}
+
+html[data-mesh][data-profile="108"] body[data-game="santorini"] main #board .grid .piece.salon-painted[data-atelier="limestone"]{
+ background-image:var(--rock)!important;background-size:100% 100%!important
+}
+html[data-shelf] body main #actions button[data-atelier="roll"]{position:relative!important}
+html[data-shelf] body[data-game="six"] main #board .boardgroup[data-surface="rack"]{min-height:52px!important;flex-shrink:0!important;height:auto!important}
+html[data-shelf] body[data-game="six"] main #board .boardgroup[data-surface="rack"] .row{min-height:45px!important;flex-wrap:wrap}
+html[data-shelf] body[data-game="six"] main #board .piece[data-atelier="ranch"] .atelier-print::before{font-size:15px}
+html[data-shelf] body[data-game="stop"] main #board{grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:max-content;min-width:0!important}
+html[data-shelf] body[data-game="stop"] main #board>.boardgroup{grid-column:1/-1;min-width:0;flex-shrink:0}
+html[data-shelf] body[data-game="stop"] main #board .ridge-board{grid-column:1/-1;min-width:0;flex-shrink:0;box-sizing:border-box;width:100%}
+.ridge-climb{grid-template-columns:repeat(11,minmax(0,1fr))}
+.ridge-top{max-width:100%}
+@media (orientation:landscape) and (max-height:500px){
+ html[data-shelf] body[data-game="stop"] main .play-area{grid-template-columns:minmax(0,1fr) minmax(142px,32%)!important}
+ html[data-shelf] body[data-game="stop"] main #board .boardgroup[data-surface="roll"]{display:flex!important;align-items:center;gap:4px;padding:3px}
+ html[data-shelf] body[data-game="stop"] main #board .boardgroup[data-surface="roll"] h3{font-size:12px;margin:0}
+ html[data-shelf] body[data-game="stop"] main #board .piece[data-pips]{min-height:0!important;min-width:0!important;width:clamp(30px,6vw,42px)!important;height:clamp(30px,6vw,42px)!important}
+ .ridge-step{height:clamp(7px,2.45vh,12px);margin-block:1px}
+ .ridge-top{font-size:12px;line-height:17px}
+ .ridge-peg{height:10px}
+ .ridge-board summary{font-size:12px}
+}
+@media (orientation:landscape) and (max-height:350px){
+ html[data-shelf] body[data-game="santorini"] main article:has(.grid) .status{position:absolute;left:0;top:0;max-width:34%}
+ html[data-shelf] body[data-game="santorini"] main article:has(.grid) #prompt{min-height:27px;padding:3px 0 3px 35%;font-size:12px}
+ html[data-shelf] body[data-game="santorini"] main #board .gridgroup{justify-content:flex-start!important;min-height:242px!important}
+ html[data-shelf] body[data-game="santorini"] main #board .gridgroup .grid{width:236px!important;gap:1px!important;padding:3px!important}
+}
+
+@media (orientation:landscape) and (max-height:450px){
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board{
+   padding:0!important;align-content:safe center!important;grid-template-columns:minmax(0,1fr)!important;grid-auto-rows:max-content!important
+ }
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board .gridgroup{
+   height:auto!important;min-height:0!important;max-height:none!important;display:block!important;
+   padding:0!important;border:0!important;margin:0 auto!important;overflow:visible!important
+ }
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board .gridgroup h3{
+   position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden
+ }
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board .gridgroup .grid{
+   box-sizing:content-box!important;width:clamp(224px,calc(100dvh - 145px),298px)!important;min-width:224px!important;
+   grid-template-columns:repeat(5,minmax(44px,1fr))!important;gap:1px!important;transform:none!important;
+   padding:1px!important;border-width:1px!important;margin:0 auto!important
+ }
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board .grid .piece[data-atelier]{
+   width:100%!important;aspect-ratio:1!important;height:auto!important;min-height:44px!important;margin:0!important
+ }
+ html[data-studio=temple] body[data-game=santorini] main #board .grid .piece .towerModel{margin:0!important}
+}
+@media (orientation:landscape) and (max-height:350px){
+ html[data-shelf] body[data-game="stop"] .ridge-climb{margin:0;padding:1px 2px}
+ html[data-shelf] body[data-game="stop"] .ridge-top{line-height:14px;margin-bottom:1px}
+ html[data-shelf] body[data-game="stop"] .ridge-step{height:6px;margin:1px auto}
+ html[data-shelf] body[data-game="stop"] .ridge-peg{height:7px;width:8px}
+ html[data-shelf] body[data-game="stop"] main #board .ridge-board{padding:2px 3px}
+ html[data-shelf] body[data-game="stop"] main #board .boardgroup[data-surface="roll"]{padding:0;min-height:34px}
+}
+
+html[data-shelf] body[data-game="lost"] main #board .piece .rack-card[data-painted-route]{
+ background:var(--route-view) center/100% 100% no-repeat!important;color:#fff!important;
+ font:bold 14px/1 system-ui;text-shadow:0 1px 3px #201308,1px 0 3px #201308,-1px 0 3px #201308
+}
+@media (orientation:landscape) and (max-height:350px){
+ html.table-wide[data-kit=salon-santorini] body main>header{padding-block:0!important;min-height:44px!important;height:44px!important}
+ html.table-wide[data-kit=salon-santorini] body main>.layout{padding-block:0!important}
+ html.table-wide[data-kit=salon-santorini] body main article:has(.grid){padding-block:0!important}
+ html.table-wide[data-kit=salon-santorini] body main article:has(.grid) #prompt{margin:0!important;padding-block:1px!important;min-height:24px!important}
+ html.table-wide[data-kit=salon-santorini] body main article:has(.grid) .play-area{padding-block:0!important;margin-block:0!important}
+}
+
+@media (orientation:landscape) and (max-height:350px){
+ html.table-wide[data-kit=salon-santorini] body main .play-area #board .gridgroup .grid{
+   width:220px!important;min-width:220px!important;gap:0!important;padding:0!important;border-width:0!important
+ }
+}

@@ -3,6 +3,9 @@
  const p=window.tableRelief;
  if(!p)return;
  const {form,depth,hz}=p;
+ const stock=p.stock||{heft:1,grip:1,family:'resin'};
+ const loadFactor=Math.sqrt(stock.heft);
+ const settleTime=Math.round(116+34*loadFactor);
  const calm=matchMedia('(prefers-reduced-motion: reduce)');
  const scope='main :is(#surface,#board,#actions,#moves,#action,#table,#dice,#casinos,.keys,.felt,#controls,#hands,.play-area,#tray)';
  const targets='button:not(:disabled),[role=button],.hand-card,.playing,.legal,.movable,canvas';
@@ -13,7 +16,7 @@
  const weight=()=>({soft:.74,heavy:1.24})[document.documentElement.dataset.pressure]||1;
  const pickupGain=paper?.21:hard?.28:.26;
  // Same material response in the follow animation, friction and settling sound.
- const inertia=Math.max(.58,Math.min(1.55,(paper?.55:hard?1.18:round?.9:1)*(.7+depth*.05)));
+ const inertia=Math.max(.58,Math.min(1.55,(paper?.55:hard?1.18:round?.9:1)*(.7+depth*.05)*(.68+.32*loadFactor)));
  const glide=Math.round(46*inertia);
  const rebound=Math.round((108+depth*8)*Math.sqrt(inertia));
  const dynamics=window.tableResonance?.design(p);
@@ -181,7 +184,7 @@
    const name='seat-'+kind+'-'+p.id;
    if(!bus.voices[name]){
      const [pitch,cut,friction,ring,gap]=surfaces[kind];
-     const tone=Math.max(120,Math.min(2800,hz*pitch));
+     const tone=Math.max(120,Math.min(2800,hz*pitch/Math.pow(stock.heft,.17)));
      const soft=kind==='paper'||kind==='felt';
      const recipe=[
        {src:'noise',cut,cutTo:cut*.21,dur:friction,a:soft?.009:.001,gain:.15},
@@ -190,10 +193,17 @@
        {src:'noise',cut:cut*.61,cutTo:540,at:gap,dur:friction*.8,a:.002,gain:soft?.075:.042}
      ];
      if(kind==='dice'||kind==='metal')recipe.push({f:tone*.87,to:tone*.72,at:gap,dur:.03,gain:.053,rep:2,gap:gap*.67,fall:.48});
+     if(stock.family==='wood'||stock.family==='stone'){
+       recipe.push({f:tone*.53,to:tone*.47,dur:.044*loadFactor,at:.009,gain:.035,a:.003});
+     }else if(stock.family==='chime'){
+       recipe.push({f:Math.min(6800,tone*2.34),dur:.09*loadFactor,at:.005,gain:.022,a:.002});
+     }else if(stock.family==='sheet'){
+       recipe.push({src:'noise',cut:2600,cutTo:700,at:.023,dur:.041,gain:.034,a:.007});
+     }
      bus.define(name,recipe)
    }
    // Deterministic micro-variation, independent of the game's random stream.
-   const rate=[1,.978,1.027,.989,1.013][strikes++%5];
+   const rate=[1,.978,1.027,.989,1.013][strikes++%5]*(.975+Math.min(.055,power*.11));
    bus.cue(name,{gain:Math.min(.5,power*weight()),delay,rate,pan:pan(x)})
  }
  window.tableArrival=impact;
@@ -285,13 +295,16 @@
        const box=el.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2;
        const h=Math.min(22,(4+Math.hypot(stop[0]-x,stop[1]-y)*.09+7*s.velocity)/Math.sqrt(inertia));
        const frames=Array.from({length:13},(_,i)=>{
-         const u=i/12,t=u*u*(3-2*u),lift=4*h*u*(1-u);
+         const u=i/12,flight=Math.min(1,u/.75),t=flight*flight*(3-2*flight);
+         const bounceHeight=back||paper?0:Math.min(3,h*.16*elasticity);
+         const lift=u<=.75?4*h*flight*(1-flight):bounceHeight*Math.sin((u-.75)*Math.PI*4);
+         const compression=paper?0:Math.max(0,1-Math.abs(u-.75)*12)*.06;
          return {opacity:.95*(1-u**4),left:(x+(stop[0]-x)*t-22)+'px',top:(y+(stop[1]-y)*t-lift-22)+'px',
-          scale:String(1+lift*.01-.28*u**4),rotate:((s.tilt||0)*(1-u)+Math.sin(Math.PI*u)*(round?16:4)*Math.sign(stop[0]-x))+'deg'}
+          scale:String(1+lift*.009-compression-.16*u**5),rotate:((s.tilt||0)*(1-u)+Math.sin(Math.PI*u)*(round?16:4)*Math.sign(stop[0]-x))+'deg'}
        });
-       const bounce=el.animate(frames,{duration:back?185:125,easing:'linear'});
+       const bounce=el.animate(frames,{duration:back?settleTime+25:settleTime,easing:'linear'});
        bounce.onfinish=bounce.oncancel=()=>el.remove();
-       setTimeout(()=>el.remove(),210)
+       setTimeout(()=>el.remove(),settleTime+90)
      }else el.remove()
    }
    s.follow?.cancel();
@@ -388,7 +401,7 @@
    if(d<4)return;
    followHeap(s);
    const now=performance.now();
-   const dt=Math.max(4,now-s.last),alpha=1-Math.exp(-dt/29);
+   const dt=Math.max(4,now-s.last),alpha=1-Math.exp(-dt/(25*stock.grip+6*loadFactor));
    s.velocity+=(Math.min(1,d/dt)-s.velocity)*alpha;
    s.vx=(e.clientX-s.x)/Math.max(1,d);
    drift(s,e);
@@ -396,15 +409,19 @@
    const touchFace=e.pointerType==='touch'&&s.el.matches('.cell,.piece,.playing')&&
      !s.el.closest('.speed-table,.speed-hand,.heap-choice,[draggable=true],.curtain,.back,.card-back,[data-hidden=true]')&&
      (s.art||s.el.matches('[data-cast-face],.black-stone,.white-stone,.black-king,.white-king,.occupied,.garden-token,.man,.sculpt-cell'));
-   if(s.piece&&!calm.matches&&s.distance>=9*weight()&&s.el.isConnected&&(touchFace||!s.el.hasPointerCapture(e.pointerId))&&!document.querySelector('.finger-preview')){
+   if(s.piece&&!calm.matches&&s.distance>=Math.max(7,8*stock.grip*weight())&&s.el.isConnected&&(touchFace||!s.el.hasPointerCapture(e.pointerId))&&!document.querySelector('.finger-preview')){
      if(!s.trace){
        s.trace=document.createElement('i');s.trace.className='sculpt-trace';s.trace.ariaHidden='true';
        // Keep the actual face and colour when available, never reveal hidden data.
        faceFor(s);
        (document.fullscreenElement||document.body).append(s.trace)
      }
-     s.trace.style.left=Math.max(0,Math.min(innerWidth-44,s.x-22))+'px';
-     s.trace.style.top=Math.min(innerHeight-44,Math.max(0,s.y<62?s.y+18:s.y-59))+'px';
+     // Offset the held face away from the fingertip. Limit inertial drag to 7px.
+     const lag=Math.min(7,s.velocity*5*loadFactor);
+     const offset=e.pointerType==='touch'?43:25;
+     const above=s.y<offset+24?offset:-offset;
+     s.trace.style.left=Math.max(0,Math.min(innerWidth-44,s.x-22-s.vx*lag))+'px';
+     s.trace.style.top=Math.min(innerHeight-44,Math.max(0,s.y+above-22))+'px';
      const turn=round?(s.x-s.startX)*1.15:Math.max(-14,Math.min(14,(s.x-s.startX)*.18/inertia));
      const projected=window.tableLiftMesh?.(s.el,s.x-s.startX);
      if(projected){
@@ -412,7 +429,7 @@
        if(s.el.matches('.garden-token')){s.trace.textContent=s.el.textContent;s.trace.classList.add('ranked')}
      }
      s.trace.style.rotate=(projected?0:turn)+'deg';
-     const rise=Math.min(10,3+s.velocity*6);
+     const rise=Math.min(12,3+(s.velocity*6+1)/loadFactor);
      s.trace.style.transform='perspective(230px) rotateX('+(paper?-10:4)+'deg) rotateY('+Math.max(-13,Math.min(13,(s.x-s.startX)*.22))+'deg)';
      s.trace.style.filter='drop-shadow(1px '+rise+'px '+Math.round(rise*.68)+'px #190d086e)'
    }
@@ -439,7 +456,7 @@
    if(performance.now()-travelAt>132-44*s.velocity&&s.distance>12&&(s.pad||s.flap||s.bead||s.follow||s.trace||s.el.hasPointerCapture(e.pointerId)||s.el.draggable)){
      const grain=surfaces[s.material];
      const rough=grain?Math.min(1.25,Math.max(.75,grain[1]/3600)):1;
-     bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(s.material==='felt'?.72:1),rate:(.86+.36*s.velocity)*rough/Math.pow(inertia,.23),pan:pan(e.clientX)});
+     bus?.cue(s.velocity>.28?skid:drag,{gain:(.12+.28*s.velocity)*(s.material==='felt'?.72:1),rate:(.86+.36*s.velocity)*rough/Math.pow(inertia*stock.grip,.23),pan:pan(e.clientX)});
      travelAt=performance.now()
    }
  },{passive:true});

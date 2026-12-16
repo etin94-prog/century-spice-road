@@ -26,10 +26,31 @@ function petal(n,amount){return circle(96).map(([x,y],i)=>{const k=1-amount*(1+M
 const forms=new WeakMap();
 function solid(type,base,detail=true){
  const mesh=makeSolid(type,base,detail);
+ // Shape the original playing mesh once, including aliases such as black/lens.
+ if(!forms.has(mesh)&&p.stock){
+   const {edge,family}=p.stock;
+   for(const part of mesh){
+     part.rings=part.rings.map(([radius,z])=>[radius,z*edge]);
+     if(part.open||part.rings.length>12)continue;
+     // Split the vertical wall into a shallow toe and a rolled shoulder.
+     const next=[part.rings[0]];
+     for(const [r,z] of part.rings.slice(1)){
+       const [prev,bottom]=next.at(-1),h=z-bottom;
+       if(h>.075&&Math.abs(prev-r)<.035&&r>.38){
+         const cut=Math.min(.024,h*.085);
+         next.push([prev-cut,bottom+.12*h],[prev,bottom+.24*h],[r+.004,z-.14*h]);
+       }
+       next.push([r,z]);
+     }
+     part.rings=next;
+   }
+ }
  forms.set(mesh,type);
  return mesh;
 }
 function makeSolid(type,base,detail=true){
+ const jadeKing=p.id===17&&type==='shogi~1';
+ const baseRank=type.startsWith('shogi~')?(p.id===18?'KRBGSP':'KKRBGSNLP')[Number(type.split('~')[1])]:null;
  if(type.includes('~'))type=type.split('~')[0];
  const parts=[];
  const lathe=(rings,tone=base,outline=circle(),x=0,y=0,face='')=>parts.push({rings,tone,outline,x,y,face});
@@ -69,6 +90,11 @@ function makeSolid(type,base,detail=true){
  }
  if(alias[type]){
    const copy=solid(alias[type],shades[type]||base,detail);
+   if(p.id===1&&alias[type]==='seed'){
+     const [width,tip,height]={amber:[1,.12,.92],emerald:[.94,.22,1.05],sapphire:[1.06,.07,.89],turquoise:[.98,.16,1.1]}[type];
+     copy[0].outline=circle(36).map(([x,y])=>[width*x*(1+y*tip),y*1.31]);
+     copy[0].rings.forEach(point=>point[1]*=height);
+   }
    if(type==='talljug')for(const m of copy)for(const point of m.rings)point[1]*=1.48;
    return copy
  }
@@ -350,7 +376,14 @@ function makeSolid(type,base,detail=true){
    }
    break
  }
- case 'shogi':tile([[-.86,1],[-.68,-.68],[0,-1],[.68,-.68],[.86,1]],.31);break;
+ case 'shogi':{
+   const rank=baseRank||'K';
+   const size=jadeKing?.984:({K:1,R:.97,B:.96,G:.935,S:.915,N:.89,L:.87,P:.82})[rank]||1;
+   const neck=.65+(size-.9)*.32;
+   const outline=[[-.86,1],[-neck,-.68],[0,-1],[neck,-.68],[.86,1]];
+   lathe([[.93,0],[1,.041],[.994,.23*size],[.966,.29*size],[.925,.32*size]],base,outline,0,0,'seal');
+   break;
+ }
  case 'hex':
    if(p.id===7){
      const hex=circle(6);
@@ -693,7 +726,7 @@ if([29,30,31,33,34,35,36,37,38,39].includes(p.id)){
    if(!/^#[\da-f]{6}$/i.test(tone)||!g?.drawImage||!(r>0))return false;
    if(type==='glass'&&p.id===30&&tone.toLowerCase()==='#fff0cc')type='cue';
    if(type==='glass'&&p.id===31)type='bowling';
-   if(type==='striker'&&p.id===33)type=tone==='#ac2921'?'coin':'draught';
+   if(type==='carrom-coin'&&p.id===33)type=tone==='#ac2921'?'coin':'draught';
    const ball=['golf','tennis','baseball','soccer'].includes(type);
    const spin=ball?Math.round((x+y)/Math.max(2,r)*2)%12:0;
    const key=type+tone+angle+':'+spin;
@@ -998,6 +1031,11 @@ window.tableLiftMesh=(cell,turn)=>{
    const seat=cell.matches('.tone2')?1:0;
    tone=pair[seat];
    if(p.id!==15)type=(p.id===4?['ruby','gold']:p.id===7?['redhex','bluehex']:['black','white'])[seat];
+ }else if((p.id===17||p.id===18)&&cell.matches('.engraved,.koma-hand')&&!cell.matches('.promoted')){
+   const rank=[...cell.classList].find(k=>/^koma-[KRBGSLNP]$/.test(k))?.at(-1);
+   if(!rank)return;
+   const jade=p.id===17&&rank==='K'&&!cell.matches('.rotated');
+   type='shogi~'+(jade?1:(p.id===18?'KRBGSP':'KKRBGSNLP').indexOf(rank));tone=jade?'#e8b575':rank==='K'?'#ffce85':'#efb66d'
  }else if(man){
    type='chess-'+[...man.classList].find(k=>k.startsWith('man-'))?.slice(-1);
    tone=man.classList.contains('ivory')?'#f6e0ad':'#39303b'
@@ -1084,7 +1122,7 @@ function refresh(){
    const colors=p.id===52||p.id===53?{teal:'#0c918e',red:'#d74842'}:p.id===1?{amber:'#d58624',emerald:'#27866a',sapphire:'#2462a4',turquoise:'#399eaa'}:
     p.id===13?{jade:'#00815c',gold:'#edbc43',ruby:'#ad2821',blue:'#166acf'}:
     p.id>=66?{glass:color}: {dark:'#32313a',light:'#efdfbd',red:'#c44233',blue:'#215892',gold:'#e1a224'};
-   for(const [key,tone] of Object.entries(colors))root.style.setProperty('--cast-'+key,board(({4:{red:'ruby',gold:'gold'},6:{dark:'black',light:'white'},7:{red:'redhex',blue:'bluehex'},10:{dark:'black',light:'white'},50:{dark:'black',light:'white'},52:{teal:'teal',red:'ruby'},53:{teal:'teal',red:'ruby'}})[p.id]?.[key]||piece,tone,angle))
+   for(const [key,tone] of Object.entries(colors))root.style.setProperty('--cast-'+key,board(({1:{amber:'amber',emerald:'emerald',sapphire:'sapphire',turquoise:'turquoise'},4:{red:'ruby',gold:'gold'},6:{dark:'black',light:'white'},7:{red:'redhex',blue:'bluehex'},10:{dark:'black',light:'white'},50:{dark:'black',light:'white'},52:{teal:'teal',red:'ruby'},53:{teal:'teal',red:'ruby'}})[p.id]?.[key]||piece,tone,angle))
  }
  if(p.id===110){
    const palette=['#bd233a','#1759ae','#edb327','#693e9e','#24202b'];
@@ -1296,6 +1334,9 @@ function liveSet(){
  }
  if(p.id===17||p.id===18){
    make('wedge','shogi','#efa855');
+   const ranks=p.id===18?'KRBGSP':'KKRBGSNLP';
+   if(p.id===17)make('wedge-jade','shogi~1','#e8b575');
+   for(const rank of new Set(ranks))make('wedge-'+rank,'shogi~'+ranks.indexOf(rank),rank==='K'?'#ffce85':'#efb66d');
    make('promoted','promoted','#ffa055');
  }
  if(p.id===51){
@@ -1589,7 +1630,9 @@ tracks();
 const millBoard=new Image();
 millBoard.onload=frameTable;
 millBoard.src='art/table-mill/board-'+p.id+'.webp';
+window.tableDecode?.(millBoard);
 root.style.setProperty('--mill-piece','url("art/table-mill/piece-'+p.id+'.webp")');
 seal.onload=seal.onerror=()=>{milling();refresh()};seal.src='data:image/svg+xml,'+encodeURIComponent(svg);
+window.tableDecode?.(seal);
 new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['data-camera']});
 })();

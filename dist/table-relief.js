@@ -165,7 +165,22 @@ const finishes={
 };
 const finish=surfaces[id-1];
 const [rim,gloss,flex,tail,partial]=finishes[finish];
-const profile={id,form,depth:+d,hz:+hz,label,tip:tip.join(' '),finish,rim,gloss,flex,tail,partial};
+// Primary stock and relative heft for each title, in shelf order.
+// Heft is an artistic tuning value, never used by a rules engine.
+const stock=`seed9 oak8 bone12 resin8 glass7 oak12 enamel7 oak11 maple9 slate10 bone13 glass9 maple10 amber12 resin9 maple15 maple13 maple10 lacquer6 bone16
+linen5 linen6 linen5 satin4 linen8 linen7 linen6 satin5 ball8 ball15 ball18 brass8 maple12 ball6 resin9 granite18 felt10 ball9 resin7 enamel12 maple6 resin11 resin13 brass7 glass8 maple13 bone14 linen5 satin6 slate13 ivory10
+slate10 slate12 satin5 linen6 satin6 brass7 linen4 linen7 ivory8 linen6 oak8 linen5 brass14 linen7 glass11 crystal10 brass9 oak8 maple8 maple10 bone13 bone11 enamel8 resin9 oak10 amber9 oak12 resin6 ivory7 brass8 maple10 maple14 maple12 oak10 ivory12 oak15 enamel10 glass14 oak13 glass10 enamel6 crystal7 satin6 glass9 bone8 ink5 brass15 granite13 bone10 ivory9 maple9
+ceramic13 parchment6 maple10 enamel12 linen6 granite16 parchment7 resin14 satin7 parchment6 linen5 maple17 satin6 amber8 linen4 bone15 linen6 maple15 resin13 crystal10 satin5 ceramic11 lacquer9 ceramic16 enamel10 brass12 lacquer10 crystal12 oak15 parchment6 brass10 ceramic12 linen7 crystal9 oak12 pearl11 granite15 parchment8 satin6 linen8`.split(/\s+/)[id-1];
+const material=stock.replace(/\d+$/,''),heft=parseInt(stock.slice(material.length),10)/10;
+const family=/^(linen|satin|ink|parchment)$/.test(material)?'sheet':
+ /^(oak|maple|seed)$/.test(material)?'wood':
+ /^(brass|glass|crystal|ceramic|pearl|enamel)$/.test(material)?'chime':
+ /^(slate|granite|bone|ivory)$/.test(material)?'stone':'resin';
+const stockSpec=Object.freeze({material,family,heft,
+ edge:({sheet:.88,wood:1.03,stone:1.09,chime:1.04,resin:1})[family]*(.85+.15*heft),
+ grip:({sheet:.86,wood:1.04,stone:1.14,chime:.92,resin:1})[family]});
+root.dataset.material=material;
+const profile={id,stock:stockSpec,form,depth:+d,hz:+hz,label,tip:tip.join(' '),finish,rim,gloss,flex,tail,partial};
 root.dataset.finish=finish;
 root.style.setProperty('--relief-rim',rim);
 root.style.setProperty('--gloss',gloss);

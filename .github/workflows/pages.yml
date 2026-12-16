@@ -340,6 +340,9 @@ jobs:
       - name: Stamp Culdcept scripts with this version
         if: steps.scope.outputs.overlay != 'true'
         run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"
+      - name: Hash public tabletop resources
+        if: steps.scope.outputs.overlay != 'true'
+        run: node qa/table-assets.cjs dist --stamp
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3

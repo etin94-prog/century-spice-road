@@ -7,7 +7,11 @@ function design(p){
  const dice=p.form==='cube'||[3,110,118].includes(p.id);
  const stack=[1,13,14,52,53,66,67,68,109,111,116].includes(p.id);
  const modes=paper?[.56,1.48,3.36]:ring?[1,1.571,2.404,3.081]:[.63,1,1.927,2.641];
- const tail=Math.min(.34,.065+p.tail*.00116);
+ const stock=p.stock||{family:'resin',heft:1};
+ const tail=Math.min(.34,(.065+p.tail*.00116)*(.85+.15*stock.heft));
+ if(stock.family==='wood')modes.push(2.87);
+ if(stock.family==='chime')modes.push(4.53);
+ if(stock.family==='stone')modes[0]*=.92;
  const thickness=Math.min(1,p.depth/4);
  const impact=paper?.009+.016*thickness:ring?.0035:.007;
  const gap=dice?.049:stack?.024:paper?.018+thickness*.026:.016;
@@ -18,7 +22,7 @@ function synth(p,rate=44100,variant=0){
  const m=design(p),out=new Float32Array(Math.ceil((m.tail+.115)*rate));
  let seed=(p.id*7919+variant*19937)>>>0;
  const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1);
- const base=p.hz*(1+.014*(variant-1)),h=2*Math.PI/rate;
+ const base=p.hz*(1+.014*(variant-1))/Math.pow(p.stock?.heft||1,.14),h=2*Math.PI/rate;
  let at=0;
  for(let j=0;j<m.impacts;j++){
    const offset=Math.round(at*rate),amp=m.bounce**j;

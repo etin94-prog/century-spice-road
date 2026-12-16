@@ -129,7 +129,7 @@ const orderLevels=Object.fromEntries(Object.entries(TABLE_LEVELS).map(([name,bas
 }));
 export function computer(s,options,level="Medium"){if(s.id<=2)return wallComputer(s,options,level);const levels=s.id===26?orderLevels:TABLE_LEVELS;const cfg=levels[level]||levels.Medium;if(Math.random()<cfg.random*(s.id===29?.4:1))return pick(options);if(options.length===1)return options[0];
  if(s.id===26&&level==='Hell'&&s.b.filter(x=>!x).length<=6)return orderFinish(s,options);
- if(s.id===29&&level==='Hell'&&s.b.filter(x=>!x).length<=7)return sosFinish(s,options);
+ if(s.id===29&&s.b.filter(x=>!x).length<=({Medium:2,Hard:4,Hell:7}[level]||0))return sosFinish(s,options);
  // On the two pin rows, mobility alone misses splits into losing subgames.
  const proof=level==='Medium'?([15,16,17].includes(s.id)?.32:[19,20].includes(s.id)?.38:0):cfg.proof;
  if(solved(s.id)&&Math.random()<proof){const proven=perfect(s,options,{traps:level==="Hell"});if(proven&&!Array.isArray(proven))return proven;if(proven?.length)options=proven;if(options.length===1)return options[0];}

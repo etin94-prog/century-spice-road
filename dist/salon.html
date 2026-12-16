@@ -2,6 +2,14 @@
 <html data-shelf="salon" lang="ko">
   <head>
     <meta charset="utf-8" />
+    <style>
+    html[data-preparing]{background:radial-gradient(ellipse at 50% 40%,#224c44,#0b2422);min-height:100%}
+    html[data-preparing] dialog,html[data-preparing] dialog::backdrop,html[data-preparing] body{opacity:0!important;pointer-events:none!important}
+    html[data-preparing]::after{content:'◆   게임판 준비 중';position:fixed;inset:0;display:grid;place-items:center;color:#ffe6ad;font:600 15px system-ui;letter-spacing:.09em;z-index:2147483647;background:radial-gradient(ellipse at 50% 40%,#224c44,#0b2422);pointer-events:all}
+    </style>
+    <script>document.documentElement.dataset.preparing='';document.documentElement.setAttribute('aria-busy','true');setTimeout(()=>{delete document.documentElement.dataset.preparing;document.documentElement.removeAttribute('aria-busy')},15000)</script>
+    <script src="table-entry.js?v=1" defer></script>
+
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <meta
       name="viewport"
@@ -14,7 +22,7 @@
     <link rel="stylesheet" href="salon-tabletop.css" />
     <link rel="stylesheet" href="lesson.css?v=2" />
   <script src="table-ai-level.js"></script><link rel="stylesheet" href="salon-components.css?v=pieces-3">
-  <link rel="stylesheet" href="salon-component-art.css?v=art-3"><link rel="stylesheet" href="table-studio.css?v=p4d-1"><script src="table-studio.js?v=p5"></script><link rel="stylesheet" href="editions.css?v=1"><link rel="stylesheet" href="table-angle.css?v=p4e-1"><script defer src="table-angle.js?v=p5-2"></script><link rel="stylesheet" href="table-fit.css"><script defer src="table-fit.js"></script><link rel="stylesheet" href="table-craft.css"><link rel="stylesheet" href="table-relief.css?v=p3-1"><script defer src="table-relief.js?v=1"></script><link rel="stylesheet" href="table-sculpt.css?v=p5c-1"><script defer src="table-inlay.js?v=2"></script><script defer src="table-mesh.js?v=p4b"></script><script defer src="table-parts.js?v=p4b"></script><script defer src="table-sculpt.js?v=p5c-1"></script><script defer src="table-review.js?v=p4d-1"></script><script defer src="table-resonance.js?v=p5"></script><script defer src="table-physical.js?v=p5-2"></script><script defer src="table-craft.js?v=3"></script><script defer src="table-reach.js?v=p5b-1"></script></head>
+  <link rel="stylesheet" href="salon-component-art.css?v=art-3"><link rel="stylesheet" href="table-studio.css?v=p6"><script src="table-studio.js?v=p6"></script><link rel="stylesheet" href="editions.css?v=1"><link rel="stylesheet" href="table-angle.css?v=p4e-1"><script defer src="table-angle.js?v=p5-2"></script><link rel="stylesheet" href="table-fit.css"><script defer src="table-fit.js"></script><link rel="stylesheet" href="table-craft.css"><link rel="stylesheet" href="table-relief.css?v=p6"><script defer src="table-relief.js?v=p6"></script><link rel="stylesheet" href="table-sculpt.css?v=p6"><script defer src="table-inlay.js?v=2"></script><script defer src="table-mesh.js?v=p6"></script><script defer src="table-parts.js?v=p4b"></script><script defer src="table-sculpt.js?v=entry1"></script><script defer src="table-review.js?v=p4d-1"></script><script defer src="table-resonance.js?v=p6"></script><script defer src="table-physical.js?v=p6"></script><script defer src="table-craft.js?v=3"></script><script defer src="table-reach.js?v=p5b-1"></script><link rel="stylesheet" href="salon-atelier.css?v=1"></head>
   <body>
     <main>
       <header>
@@ -125,6 +133,6 @@
     <script src="card-audio.js?v=p5-2"></script><script src="table-touch.js?v=friction-4b"></script><script src="card-motion.js?v=speed-1"></script>
     <script src="card-display.js"></script>
     <script src="online.js"></script>
-    <script type="module" src="salon-ui.mjs?v=p5c"></script>
+    <script type="module" src="salon-ui.mjs?v=atelier1"></script>
   <script src="game-speed.js?v=1"></script><script src="wallet.js?v=sync-limit-1"></script><script src="account-sync.js?v=sync-limit-1"></script><script src="account-panel.js?v=sync-limit-1"></script></body>
 </html>
