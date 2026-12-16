@@ -8,7 +8,7 @@
 // Real-device touch feel and listening are not covered here.
 // NODE_PATH must include Playwright.  node qa/rogue-p4.cjs [game ...] [--size=1366x768,390x844,844x390]
 const {chromium}=require('playwright'),{spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
-const {games,state,maybe}=require('./scene-games.cjs')
+const {games,state,maybe,until}=require('./scene-games.cjs')
 const novice=process.argv.includes('--novice'),out=path.resolve(process.argv.find(s=>s.startsWith('--out='))?.slice(6)||path.join(__dirname,'../.rogue-qa'))
 fs.mkdirSync(out,{recursive:true})
 const port=Number(process.env.SCENE_PORT||18942),base='http://127.0.0.1:'+port
@@ -48,6 +48,11 @@ const same=(x,y)=>plain(x)===plain(y)
     const tag=id+' '+width+'x'+height,notes=[];let step='open'
     const ctx=await browser.newContext({viewport:{width,height},hasTouch:novice||width<1000}),errors=[]
     let p=await ctx.newPage()
+    // The opponent may still be scheduled after a hit on slower machines.
+    const settled=async()=>{
+     if(id==='dng')await until(p,g,s=>s.phase!=='battle'||!s.b.turn||!!s.b.pending||!!s.b.result)
+     return state(p,g)
+    }
     const report=path.join(out,(novice?'eyes-':'p4-')+id+'-'+width+'x'+height+'.json')
     fs.writeFileSync(report,'null')
     p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message))
@@ -92,8 +97,23 @@ const same=(x,y)=>plain(x)===plain(y)
       return true
      })
      assert(cancelled&&same(start,await state(p,g)),'cancelled gesture failed')
-     step='first action';await g.first(p,g,one);await p.waitForTimeout(500);const single=await state(p,g)
+     step='first action';await g.first(p,g,one);await p.waitForTimeout(500);const single=await settled()
      assert(!same(single,start),'the first action changed nothing')
+     if(width===390){
+      // Use only data already persisted before unload handlers get a chance to run.
+      step='cold restore'
+      const fresh=await browser.newContext({viewport:{width:height,height:width},hasTouch:true,storageState:await ctx.storageState()})
+      try{
+       const restored=await fresh.newPage()
+       restored.on('pageerror',e=>errors.push(e.message))
+       await restored.goto(base+'/'+g.page)
+       await (g.back||g.resume)(restored,g)
+       await restored.waitForTimeout(600)
+       assert(same(single,await state(restored,g)),'cold restore changed saved action')
+       assert(await restored.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'cold restore overflow')
+       notes.push('cold restore')
+      }finally{await fresh.close()}
+     }
      step='reload';await p.reload();await (g.back||g.resume)(p,g);await p.waitForTimeout(600);assert(same(await state(p,g),single),'reload changed the run')
      // hidden / shown
      await p.evaluate(()=>{for(const hidden of [true,false]){Object.defineProperty(document,'visibilityState',{value:hidden?'hidden':'visible',configurable:true});Object.defineProperty(document,'hidden',{value:hidden,configurable:true});document.dispatchEvent(new Event('visibilitychange'));dispatchEvent(new Event(hidden?'pagehide':'pageshow'))}})
@@ -131,11 +151,11 @@ const same=(x,y)=>plain(x)===plain(y)
      // two separate taps, for comparison with the double tap
      let twice=single
      p.setDefaultTimeout(3000)
-     try{await g.first(p,g,one);await p.waitForTimeout(500);twice=await state(p,g)}
+     try{await g.first(p,g,one);await p.waitForTimeout(500);twice=await settled()}
      catch(e){if(e.name!=='TimeoutError')throw e;notes.push('second separate tap not available')}
      finally{p.setDefaultTimeout(60000)}
      // double tap from the same scene
-     step='double tap';await open();await g.first(p,g,two);await p.waitForTimeout(1200);const dbl=await state(p,g)
+     step='double tap';await open();await g.first(p,g,two);await p.waitForTimeout(1200);const dbl=await settled()
      const diff=(x,y,d=0)=>typeof x==='string'?'(text save)':Object.keys({...x,...y}).filter(k=>!same(x?.[k],y?.[k])).map(k=>x?.[k]&&y?.[k]&&typeof x[k]==='object'&&typeof y[k]==='object'&&d<3?k+'{'+diff(x[k],y[k],d+1)+'}':k+': '+JSON.stringify(x?.[k])?.slice(0,60)+' → '+JSON.stringify(y?.[k])?.slice(0,60)).join(' ; ')
      assert(same(dbl,single)||same(dbl,twice),'a double tap reached a state that neither one tap nor two taps reach · vs one tap: '+diff(single,dbl))
      notes.push('double tap = '+(same(dbl,single)?'one tap':'two taps'))

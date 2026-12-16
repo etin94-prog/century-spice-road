@@ -768,25 +768,25 @@ html.land .choices .offer .rule { line-height: 1.25; }
     if(Number.isFinite(diff)&&diff>best){step=i;best=diff}
    }
    if(!step)return ''
-   return (shortened?'표시 구간 중 ':'')+'칩 × 배수가 가장 많이 오른 단계 · '+steps[step].label+' (+'+Number(best.toPrecision(6)).toLocaleString('ko-KR')+')'
+   return (shortened?'표시 구간 중 ':'')+'칩 × 배수가 가장 많이 오른 단계 · '+steps[step].label+' (+'+Number(best.toPrecision(6)).toLocaleString('ko-KR')+') · 덧셈과 곱셈 순서를 확인하세요.'
   },
   landlord({paid,names}){
    const totals=new Map()
    for(const {k,pay} of paid)totals.set(k,(totals.get(k)||0)+pay)
    const first=[...totals].sort((a,b)=>b[1]-a[1])[0]
-   return first&&first[1]>0?'이번 스핀 최다 지급 · '+names[first[0]].name+' 합계 '+first[1]+'코인':''
+   return first&&first[1]>0?'이번 스핀 최다 지급 · '+names[first[0]].name+' 합계 '+first[1]+'코인 · 제거 전 연계 조건도 확인하세요.':''
   },
   cloverpit({bank,cash,goal}){
    const balance=bank+cash-goal
-   if(balance===0n)return '지갑과 예금 합계가 목표와 일치'
-   return balance<0n?'지갑과 예금을 합쳐도 '+(-balance).toLocaleString('ko-KR')+' 부족':'지갑과 예금 합계가 목표보다 '+balance.toLocaleString('ko-KR')+' 많음'
+   if(balance===0n)return '지갑과 예금 합계가 목표와 일치 · 지갑 잔액을 모두 입금해야 합니다.'
+   return balance<0n?'지갑과 예금을 합쳐도 '+(-balance).toLocaleString('ko-KR')+' 부족 · 다음에는 지출 전에 부족액부터 확인하세요.':'지갑과 예금 합계가 목표보다 '+balance.toLocaleString('ko-KR')+' 많음 · 납부 전에 예금 잔액을 확인하세요.'
   },
   gambonanza({captures=0,interest=0,golden=0,extra=0}){
    const amount=captures+interest+golden+extra
-   return '기본 수당 외 수입 $'+amount+(captures>0?' · 포획 '+captures+'회':'')
+   return '기본 수당 외 수입 $'+amount+(captures>0?' · 포획 '+captures+'회':'')+' · 다음 포획 전 붕괴 예고 칸을 확인하세요.'
   },
   passant({result,score,goal,turn,mate}){
-   return result+' · '+turn+'턴'+(mate?'':score>=goal?' · 목표 대비 +'+(score-goal)+'점':' · 점수 목표까지 '+(goal-score)+'점')
+   return result+' · '+turn+'턴'+(mate?'':score>=goal?' · 목표 대비 +'+(score-goal)+'점':' · 점수 목표까지 '+(goal-score)+'점')+(mate?'':score>=goal?' · 목표 유지 턴을 확인하세요.':' · 교환 후 점수를 먼저 계산하세요.')
   },
   inscryption({me,foe}){
    const open=[],exposed=[]
@@ -795,17 +795,17 @@ html.land .choices .offer .rule { line-height: 1.25; }
     if(!me[i]&&foe[i])exposed.push(i+1)
    }
    const lanes=a=>a.length?a.join('·')+'열':'없음'
-   return '아군만 배치 · '+lanes(open)+' / 적만 배치 · '+lanes(exposed)
+   return '아군만 배치 · '+lanes(open)+' / 적만 배치 · '+lanes(exposed)+(exposed.length?' · 적만 있는 열의 직접 피해를 확인하세요.':'')
   },
   gamblers({sum,limit}){
-   return sum>limit?'한도보다 '+(sum-limit)+'점 초과':sum===limit?'한도에 정확히 도달':'한도까지 '+(limit-sum)+'점'
+   return sum>limit?'한도보다 '+(sum-limit)+'점 초과 · 직전 히트의 위험을 확인하세요.':sum===limit?'한도에 정확히 도달':'한도까지 '+(limit-sum)+'점 · 남은 여유와 히트 위험을 비교하세요.'
   },
   roguehanafuda({history}){
    const go=history.filter(h=>h.go>0)
-   return go.length?'고를 선언한 '+go.length+'판 중 나가리 '+go.filter(h=>h.nagari).length+'판 · 몰수 '+go.reduce((s,h)=>s+(h.forfeited||0),0)+'냥':''
+   return go.length?'고를 선언한 '+go.length+'판 중 나가리 '+go.filter(h=>h.nagari).length+'판 · 몰수 '+go.reduce((s,h)=>s+(h.forfeited||0),0)+'냥 · 다음 고 전에 스톱 점수를 확인하세요.':''
   },
   guseulbi({hits,earned=0}){
-   return hits>0?'발동당 '+(earned/hits).toLocaleString('ko-KR',{maximumFractionDigits:1})+'냥':'미발동'
+   return hits>0?'발동당 '+(earned/hits).toLocaleString('ko-KR',{maximumFractionDigits:1})+'냥':'미발동 · 배치 위치 확인'
   }
  }
  const review=(game,data)=>methods[game](data).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -856,6 +856,17 @@ html.land .choices .offer .rule { line-height: 1.25; }
   roguehanafuda:["집세가 20점이고 현재 22점입니다. 지금 납부를 확정하려면?","고","스톱",1,"스톱은 지금 점수를 확정합니다. 고를 고르고 추가 득점이 없으면 나가리가 됩니다."],
   guseulbi:["일반 장날 목표를 달성했고 낙하가 2번 남았습니다. 태엽 2개를 확보하려면?","즉시 정산","한 번 더 낙하",0,"정산할 때 남은 낙하 횟수만큼 태엽을 받습니다. 태엽은 장치 이동과 다시 뽑기에 씁니다."]
  }
+ const followups={
+  balatro:["기본 배수 5에 ×3 다음 +4를 적용했습니다. 두 조커의 순서를 바꾸면 배수는 얼마나 더 커질까요?","4 증가","8 증가",1,"5×3+4는 19, (5+4)×3은 27입니다. 차이는 8입니다."],
+  landlord:["벌 두 마리가 4코인씩, 꽃 한 송이가 7코인을 냈습니다. 종류별 합계가 큰 쪽은?","벌","꽃",0,"벌 합계는 8코인입니다. 제거 전에는 꽃이 벌의 발동 조건인지도 확인하세요."],
+  cloverpit:["기한 직전 목표 200, 예금 165, 지갑 40입니다. 10을 쓰고 남은 돈을 모두 입금하면?","목표 달성","5 부족",1,"165+30은 195입니다. 먼저 35를 입금하면 목표를 채우고 5가 남습니다."],
+  gambonanza:["붕괴 예고 칸에 아군이 있습니다. 다른 효과 없이 대기하면 붕괴 전에 이 기물은 어디로 갈까요?","예고 칸에 그대로","안전 칸으로 이동",0,"대기로는 기물이 움직이지 않습니다. 먼저 안전한 칸을 찾으세요."],
+  passant:["조기 승진 배지를 장착했습니다. 아군 폰이 6행에서 빈 7행으로 합법적으로 전진하면?","8행까지 기다림","7행에서 승진",1,"조기 승진은 아군 승진 행을 8행에서 7행으로 바꿉니다."],
+  inscryption:["저울이 −3입니다. 특수 효과 없이 2열의 적만 공격력 2로 공격합니다. 패배를 피하려면 어디를 막을까요?","2열","빈 1열",0,"2열을 비워 두면 직접 피해 2로 −5가 됩니다."],
+  gamblers:["기본 피해 7, 실드 6입니다. 상대가 실드를 관통하면 다른 효과 없이 체력은 얼마나 줄까요?","1","7",1,"관통 공격은 실드로 줄어들지 않습니다. 히트 전 예상 피해와 남은 체력을 비교하세요."],
+  roguehanafuda:["스톱하면 24점입니다. 고 이후 추가 득점 없이 나가리가 됐습니다. 보험 없이 스톱보다 몇 점을 잃었을까요?","24점","4점",0,"나가리는 0점입니다. 스톱으로 확정할 수 있었던 24점 전부를 잃었습니다."],
+  guseulbi:["이전 장치는 3회 발동에 15냥, 새 장치는 6회에 24냥을 벌었습니다. 발동당 수익이 높은 쪽은?","새 장치","이전 장치",1,"이전은 5냥, 새 장치는 4냥입니다. 다음 배치에서는 발동 횟수와 총수익도 비교하세요."]
+ }
  const scenarios={
   balatro:["시작 배수",1,12,4,"배수 덧셈 먼저","배수 곱셈 먼저",n=>[(n+6)*2+"배",n*2+6+"배"],"두 조커가 모두 발동할 때의 배수입니다. 한쪽이 무효라면 순서에 따른 차이가 사라집니다."],
   landlord:["월세 부족액",0,24,10,"2스핀 남음","4스핀 남음",n=>[2,4].map(k=>"평균 "+(n/k+1)+"코인"),"스핀 비용 1을 포함한 회당 최소 평균 지급액입니다. 월세가 임박하면 다음 스핀 수입부터 확인하세요."],
@@ -870,7 +881,8 @@ html.land .choices .offer .rule { line-height: 1.25; }
  class Lesson extends HTMLElement{
   connectedCallback(){
    if(this.shadowRoot)return
-   const [question,a,b,right,reason]=lessons[this.dataset.game]
+   const game=this.dataset.game
+   let [question,a,b,right,reason]=lessons[game]
    const [label,min,max,value,left,rightLabel,compare,tip]=scenarios[this.dataset.game]
    const root=this.attachShadow({mode:'open'})
    root.innerHTML=`<style>
@@ -896,7 +908,8 @@ html.land .choices .offer .rule { line-height: 1.25; }
     }
    </style><details><summary>한 수 연습</summary><p>${question}</p>
    <section><button type="button">${a}</button><button type="button">${b}</button></section>
-   <output aria-live="polite">선택해도 실제 게임에는 영향을 주지 않습니다.</output></details>
+   <output aria-live="polite">선택해도 실제 게임에는 영향을 주지 않습니다.</output>
+   <button type="button" class="next" hidden>다른 조건으로 연습</button></details>
    <details><summary>조건을 바꿔 비교하기</summary>
     <label>${label} <b></b><input type="range" min="${min}" max="${max}" value="${value}"></label>
     <section aria-live="polite"><article>${left}<strong></strong></article><article>${rightLabel}<strong></strong></article></section>
@@ -910,7 +923,21 @@ html.land .choices .offer .rule { line-height: 1.25; }
    }
    slider.oninput()
    const options=[...root.querySelectorAll('section button')],result=root.querySelector('output')
+   const next=root.querySelector('.next')
+   let second=false
+   next.onclick=()=>{
+    second=!second
+    ;[question,a,b,right,reason]=(second?followups:lessons)[game]
+    root.querySelector('p').textContent=question
+    options.forEach((btn,i)=>{btn.textContent=i?b:a;btn.removeAttribute('aria-pressed')})
+    result.removeAttribute('data-ok')
+    result.textContent='결과를 예상하고 선택하세요.'
+    next.textContent=second?'처음 문제로 돌아가기':'다른 조건으로 연습'
+    next.hidden=true
+    options[0].focus()
+   }
    options.forEach((btn,i)=>btn.onclick=()=>{
+    next.hidden=false
     options.forEach(item=>item.setAttribute('aria-pressed',String(item===btn)))
     feedback(i===right)
     result.dataset.ok=String(i===right)

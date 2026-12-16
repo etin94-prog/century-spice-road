@@ -14,6 +14,7 @@ try {
     $process.PriorityClass = 'BelowNormal'
     Invoke-RogueCheck qa/rogue-bots.mjs --full
     Invoke-RogueCheck qa/gambonanza-stall.mjs
+    Invoke-RogueCheck qa/rogue-transitions.mjs
     Invoke-RogueCheck qa/rogue-p4.cjs --novice
     Invoke-RogueCheck qa/rogue-eight-local.cjs --with-balatro
     Invoke-RogueCheck qa/rogue-p4.cjs
