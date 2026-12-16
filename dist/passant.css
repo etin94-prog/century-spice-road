@@ -132,7 +132,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 
 
 /* Board proportions follow the 16:9 game view. The two side rails collapse below the board on phones. */
-.home{background:radial-gradient(ellipse at 49% 40%,#b44b51,#762c39 64%,#321e31);display:grid;place-items:center;padding:4rem 1rem 2rem}
+.home{background:linear-gradient(#09173026,#0b182ee6 62%,#091329),var(--rogue-vista,none) center top/auto max(52svh,50vw) no-repeat,#091329;display:grid;place-items:center;padding:4rem 1rem 2rem}
 .intro{width:min(96%,680px);max-width:none;text-align:center}
 .intro h1{display:flex;align-items:center;justify-content:center;font-family:Impact,"Arial Black",sans-serif;font-size:clamp(48px,10vw,118px);letter-spacing:-.04em;transform:none;color:#191922;-webkit-text-stroke:0;paint-order:stroke fill;text-shadow:0 6px #17141c,0 11px 14px #190d17}
 .intro h1 span{-webkit-text-stroke:.065em #fff6dc;transform:skew(-10deg)}

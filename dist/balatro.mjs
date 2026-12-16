@@ -1379,7 +1379,7 @@ function action(command,localOnly=false){
  close()
  if(a==='new'||a==='challenge'||a==='confirm'){
   if(s&&P.ordinary(s)&&!s.won)progress.streak=0
-  s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
+  s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal');window.RogueStage?.intro?.();}
  if(a==='teach'){
   const l=talk()
   if(l?.story)(s.story??={})[l.key]=l.index+1

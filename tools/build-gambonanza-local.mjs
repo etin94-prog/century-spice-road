@@ -1,3 +1,4 @@
+import inlineStage from './inline-stage.cjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 const read=name=>readFileSync(new URL('../dist/'+name,import.meta.url))
 const uri=(mime,data)=>'data:'+mime+';base64,'+Buffer.from(data).toString('base64')
@@ -10,7 +11,7 @@ const css=String(read('gambonanza.css'))
 .replaceAll('gambonanza-bosses.webp',uri('image/webp',read('gambonanza-bosses.webp')))
 const app=source('gambonanza.mjs').replace('href="index.html#roguelike"','href="dist/index.html#roguelike"')
 const html=String(read('gambonanza.html')).replace('<script defer src="spire/desk.js"></script>','')
- .replace('<script defer data-stage="gambonanza" src="rogue-stage.js"></script>',()=>'<script data-stage="gambonanza">'+read('rogue-stage.js')+'</script>')
+ .replace('<script defer data-stage="gambonanza" src="rogue-stage.js"></script>',()=>'<script data-stage="gambonanza">'+inlineStage('gambonanza')+'</script>')
  .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>').replace(/<script data-local>.*?<\/script>/,'')
  .replace(/<script src="(?:wallet|account-sync|game-speed|account-panel).*?<\/script>/g,'')
  .replace('<link rel="stylesheet" href="gambonanza.css">',()=>'<style>'+css+'</style>')

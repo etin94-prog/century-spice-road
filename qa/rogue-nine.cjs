@@ -109,9 +109,11 @@ async function verify(browser,name){
    for(const won of [false,true]){
     const host=document.createElement('div')
     host.innerHTML=RogueStage.art(won)
-    const img=host.firstElementChild
-    await img.decode()
-    if(!img.naturalWidth||!img.naturalHeight)return false
+    const images=host.querySelectorAll('[data-panorama] img')
+    if(images.length!==2)return false
+    for(const img of images)await img.decode()
+    if(images[0].naturalWidth!==583||images[1].naturalWidth!==412)return false
+    if(location.protocol==='file:'&&[...images].some(img=>!img.src.startsWith('data:image/webp')))return false
    }
    return true
   }))
@@ -126,8 +128,16 @@ async function verify(browser,name){
   await preview.click()
   assert.equal(await page.evaluate(()=>window.notes),3)
   assert.equal(await read(),savedBefore)
-  await page.emulateMedia({reducedMotion:'no-preference'})
   await stage.locator('[data-channel=effects]').selectOption('0')
+  await page.evaluate(()=>RogueStage.intro())
+  assert.equal(await page.locator('[data-stage-pop]').count(),0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await page.evaluate(()=>RogueStage.intro())
+  const intro=page.locator('[data-stage-pop="intro"]')
+  assert.equal(await intro.locator('img').count(),2)
+  assert.equal(await intro.evaluate(e=>getComputedStyle(e).pointerEvents),'none')
+  await page.evaluate(()=>RogueStage.clear())
+  assert.equal(await intro.count(),0)
   await page.waitForTimeout(100)
   await preview.click()
   assert.equal(await page.evaluate(()=>window.notes),3)
@@ -135,7 +145,14 @@ async function verify(browser,name){
   await stage.locator('[data-channel=light]').selectOption('1')
   await page.waitForTimeout(100)
   await preview.click()
-  assert.equal(await page.locator('[data-stage-pop] svg').count(),0)
+  assert.equal(await page.locator('[data-stage-pop] :is(svg,i)').count(),0)
+  assert(await page.evaluate(async()=>{
+   const box=document.createElement('div')
+   box.innerHTML=RogueStage.art(false)
+   const img=box.firstElementChild
+   await img.decode()
+   return img.src.startsWith('data:image/svg+xml')
+  }))
   assert.equal(await page.locator('[data-stage-pop]').count(),1)
   await stage.locator('[data-channel=motion]').selectOption('0')
   assert.equal(await page.locator('[data-stage-pop]').count(),0)

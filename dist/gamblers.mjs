@@ -320,7 +320,7 @@ function dispatch(a,i){
  case 'new':selected=g?.key||'H';level=0;chooseDeck();return
  case 'deckPick':selected=i;level=0;chooseDeck();return
  case 'level':level=i;chooseDeck();return
- case 'begin':begin(m,selected,level,crypto.getRandomValues(new Uint32Array(1))[0]);home=false;modal.close();break
+ case 'begin':begin(m,selected,level,crypto.getRandomValues(new Uint32Array(1))[0]);window.RogueStage?.intro?.();home=false;modal.close();break
  case 'home':home=true;break
  case 'resume':home=false;break
  case 'sound':m.sound=!m.sound;break

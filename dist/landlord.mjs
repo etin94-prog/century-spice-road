@@ -450,7 +450,7 @@ function act(a,v=''){
  switch(a){
  case 'home':home=true;break
  case 'resume':home=false;break
- case 'start':g=fresh(floor,crypto.getRandomValues(new Uint32Array(1))[0],data);home=false;break
+ case 'start':g=fresh(floor,crypto.getRandomValues(new Uint32Array(1))[0],data);window.RogueStage?.intro?.();home=false;break
  case 'speed':data.speed=data.speed===2?.5:data.speed===.5?1:2;save();show('settings');return
  case 'mute':case 'fast':data[a]=!data[a];save();show('settings');return
  case 'haptic':data.haptic=data.haptic===false;save();show('settings');buzz(20);return

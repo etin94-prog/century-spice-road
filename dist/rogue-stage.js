@@ -61,7 +61,31 @@
   return '<img alt="" width="480" height="86" style="display:block;width:100%;height:auto;max-height:72px;object-fit:contain;margin:6px auto" src="data:image/svg+xml,'+encodeURIComponent(svg)+'">'
  }
  const ribbons=[illustration(false),illustration(true)]
- const art=win=>ribbons[win?1:0]
+ const guardian='guardian-'+id+'.webp',vista='vista-'+id+'.webp'
+ document.documentElement.style.setProperty('--rogue-vista','url("'+vista+'")')
+ // Caption, focal point of the prop (%), musical pulse, timbre, room resonance.
+ const [place,xProp,yProp,pulse,wave,band]={
+  gamblers:['지하 주점',52,76,550,'triangle',330],
+  inscryption:['달빛 오두막',50,74,780,'sine',220],
+  passant:['설산의 성채',51,74,600,'triangle',890],
+  guseulbi:['물안개 정원',51,70,510,'sine',1600],
+  landlord:['황혼의 거리',70,69,470,'triangle',540],
+  cloverpit:['폐쇄된 오락실',46,69,660,'square',130],
+  gambonanza:['황금 축제',52,74,430,'triangle',770],
+  balatro:['별빛 극장',50,75,490,'sine',410],
+  roguehanafuda:['매화 정자',55,78,710,'triangle',1080]
+ }[id]
+ function art(win){
+  if(opts.light)return ribbons[win?1:0]
+  const intro=win===undefined
+  const tint=intro||win?'none':'grayscale(.78) brightness(.68)'
+  const rim=intro||win?gold:'#ce957e'
+  return `<span data-panorama style="position:relative;isolation:isolate;overflow:hidden;display:block;width:100%;max-width:480px;height:clamp(58px,10svh,82px);margin:6px auto;border-radius:12px;background:${ink};box-shadow:inset 0 0 0 1px ${rim};pointer-events:none">
+   <img alt="" src="${vista}" style="position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);border-radius:11px;object-fit:cover;object-position:center ${({gamblers:68,inscryption:70,passant:38,gambonanza:65,balatro:64})[id]||55}%;filter:${tint}">
+   <img alt="" src="${guardian}" style="position:absolute;inset:5% auto auto 3%;width:auto;height:90%;aspect-ratio:1;border:2px solid ${rim};box-sizing:border-box;border-radius:50%;box-shadow:0 2px 7px #0009;filter:${tint}">
+   <span style="position:absolute;right:3%;bottom:10%;font:700 13px/1.5 system-ui;letter-spacing:0;padding:2px 9px;border-radius:8px;color:${rim};background:#100f19e6">${place}</span></span>`
+ }
+
  const voices=new Set(),flights=new Set()
  let ctx,out,noise,beat=0,timer,boss=false,last=-Infinity
  const volume=()=>document.hidden?0:Math.max(0,Math.min(1,Number(window.deskVolume?.()||0)))
@@ -111,7 +135,7 @@
   clearTimeout(timer);timer=null
   if(!(opts.music||opts.room)||!volume()||!open())return
   const v=volume()/100
-  const step=beat++%8,minor=['inscryption','cloverpit','gamblers'].includes(id)
+  const bar=Math.floor(beat/8)%4,step=beat++%8,minor=['inscryption','cloverpit','gamblers'].includes(id)
   const seq=boss?[0,7,3,7,-1,7,3,10]:({
    gamblers:[0,3,7,10,12,10,5,7],inscryption:[0,7,12,10,3,7,5,7],
    passant:[0,7,4,11,12,7,4,2],guseulbi:[0,4,9,12,16,12,9,7],
@@ -119,11 +143,16 @@
    gambonanza:[0,7,10,12,14,10,7,5],balatro:[0,4,10,7,9,12,16,10],
    roguehanafuda:[0,2,7,9,12,9,7,2]
   })[id]
-  const f=root*2**(seq[step]/12)
-  note(f,f,0,.84,'sine',v*opts.music*.04)
-  if(step%4===0)note(root/2,root/2,0,1.7,'triangle',v*opts.music*.03)
-  if(step%2===0)note(root*(minor?2:6),0,0,1.85,'noise',v*opts.room*.07,step<4?-.45:.45)
-  timer=setTimeout(safeLoop,boss?350:620)
+  const ms=Math.round(pulse*(boss ? .74 : 1))
+  const base=root*2**((boss?[0,-1,3,-5]:minor?[0,-2,-4,-5]:[0,5,-3,7])[bar]/12)
+  const f=base*2**(seq[bar===2?7-step:step]/12)
+  const music=v*opts.music
+  if(step!==7||bar%2===0)note(f,f,0,ms*.0016,wave,music*(wave==='square' ? .011 : .036),step%2 ? .14 : -.14)
+  if(step%4===0)note(base/2,base/2,0,ms*.003,'triangle',music*.029)
+  if(step===3||step===6)note(f*1.5,f*1.5,ms*.00045,ms*.001,'sine',music*.016)
+  if(boss&&step%2===0)note(root,50,0,.16,'triangle',music*.052)
+  if(step%2===0)note(band*(1+bar*.08),0,0,ms*.003,'noise',v*opts.room*.062,step<4?-.45:.45)
+  timer=setTimeout(safeLoop,ms)
  }
  function safeLoop(){try{loop()}catch{hush()}}
  function sync(){
@@ -137,6 +166,17 @@
  function play(kind,pan){
   if(!opts.effects||!volume()||!open())return
   const v=opts.effects*volume()/100
+  // Short material transients, independent of the musical loop.
+  if(['deal','move','place','stand','hit','coin','combo','win'].includes(kind)){
+   const [hz,tail]={
+    gamblers:[3500,.12],inscryption:[470,.19],passant:[810,.085],
+    guseulbi:[2150,.29],landlord:[1480,.17],cloverpit:[240,.07],
+    gambonanza:[1120,.14],balatro:[4500,.075],roguehanafuda:[1850,.055]
+   }[id]
+   const paper=['gamblers','balatro','roguehanafuda'].includes(id)
+   note(hz,hz*.98,.012,tail,paper?'noise':'sine',v*(paper ? .16 : .065),pan)
+   if(kind==='coin'||kind==='win')note(hz*.75,hz*.75,.085,tail,'sine',v*.038,-pan)
+  }
   const impact={hit:[720,1.4,68],break:[3400,2.2,136],loss:[400,1,43],bust:[1630,1.8,45],danger:[840,2,98],collapse:[290,1.1,36],sacrifice:[2350,.9,51],pierce:[5100,3.5,125]}[kind]
   if(impact){
    const [band,mult,end]=impact
@@ -147,7 +187,7 @@
    note(kind==='deal'?3200:1200,0,0,.09,'noise',v*.23,pan)
    note(kind==='undo'?root:root*2,kind==='undo'?root*3:root,.025,.11,'triangle',v*.09,pan)
   }else{
-   const offsets=({shield:[12,19],coin:[19,24],combo:[7,12,16],win:[0,7,12,16,19],rare:[12,16,24],heal:[4,12],boss:[0,3,-5],check:[12,11]})[kind]||[7,12]
+   const offsets=({intro:[0,7,12],shield:[12,19],coin:[19,24],combo:[7,12,16],win:[0,7,12,16,19],rare:[12,16,24],heal:[4,12],boss:[0,3,-5],check:[12,11]})[kind]||[7,12]
    offsets.forEach((n,i)=>{const hz=root*2**(n/12);note(hz,hz,i*.065,.36,'sine',v*.085,pan)})
   }
  }
@@ -185,6 +225,10 @@
     if(kind==='deal'||kind==='place')frames[0]={opacity:.42,translate:'0 -12px',scale:'.82'}
     if(kind==='deal')frames[0].transform='perspective(280px) rotateY(78deg)'
     if(kind==='bust')frames[1].rotate='-6deg'
+    if(kind==='move'||kind==='undo')frames[0].translate=(kind==='undo'?-1:1)*pan*12+'px 0'
+    if(['coin','combo','rare','win'].includes(kind))frames[1].scale='1.035'
+    if(kind==='sacrifice'||kind==='collapse')frames[1].filter='grayscale(1) brightness(.72)'
+    if(kind==='shield'||kind==='heal')frames[1].filter='drop-shadow(0 0 9px '+color+')'
     animate(el,frames,310)
    }
    if(!label)return
@@ -192,8 +236,17 @@
    pop.dataset.stagePop=kind;pop.setAttribute('aria-hidden','true')
    const y=rect?rect.top+Math.min(rect.height*.32,48):innerHeight*.27
    pop.style.cssText='position:fixed;pointer-events:none;user-select:none;z-index:2147483000;display:flex;align-items:center;gap:7px;max-width:88vw;white-space:nowrap;border:1px solid '+color+';border-radius:24px;background:#10151bf5;color:'+color+';padding:4px 13px 4px 6px;box-shadow:0 5px 18px #0007;font:800 14px/1.2 system-ui;letter-spacing:0;left:'+Math.max(0,Math.min(innerWidth-224,x-112))+'px;top:'+Math.min(innerHeight-65,Math.max(45,y))+'px'
-   if(!opts.light)pop.innerHTML=seal
-   if(pop.firstChild)pop.firstChild.style.cssText='display:block;width:'+(major?34:23)+'px;height:auto;flex:none'
+   if(!opts.light){
+    const icon=document.createElement('i')
+    const size=major?36:26
+    const face=bad||kind==='boss'
+    const zoom=face?158:214
+    const px=face?50:xProp,py=face?34:yProp
+    icon.style.cssText='display:block;flex:none;border-radius:50%;width:'+size+'px;height:'+size+'px;box-shadow:0 0 0 1px '+color
+    icon.style.background='url("'+guardian+'") '+(50-px*zoom/100)*size/100+'px '+(50-py*zoom/100)*size/100+'px/'+zoom+'% no-repeat,'+mark+' center/cover'
+    pop.append(icon)
+    if(major)animate(icon,[{rotate:bad?'14deg':'-24deg',scale:.6},{scale:1.12,offset:.65},{rotate:'0deg',scale:1}],360)
+   }
    pop.append(document.createTextNode(label))
    const host=document.querySelector('dialog[open]')||document.fullscreenElement||document.body
    host.append(pop)
@@ -218,6 +271,25 @@
  document.addEventListener('keydown',e=>{if(e.key==='Escape')clear()})
  document.addEventListener('pointerdown',()=>{if(flights.size)clear()},{capture:true,passive:true})
  reduce.addEventListener?.('change',clear)
+ // The game finishes rendering synchronously before this noninteractive title appears.
+ function intro(){
+  queueMicrotask(()=>{
+   if(document.hidden||still()||opts.light||!document.body.animate)return
+   const host=document.fullscreenElement||document.body
+   const banner=document.createElement('div')
+   banner.setAttribute('aria-hidden','true')
+   banner.dataset.stagePop='intro'
+   banner.style.cssText='position:fixed;pointer-events:none;z-index:2147482999;top:12%;left:50%;translate:-50% 0;width:min(78vw,360px);filter:drop-shadow(0 4px 10px #0008)'
+   if(id==='guseulbi'&&document.documentElement.dataset.layout==='landscape'&&matchMedia('(orientation:portrait)').matches){
+    banner.style.rotate='90deg'
+    banner.style.top='42%'
+   }
+   banner.innerHTML=art()
+   host.append(banner)
+   animate(banner,[{opacity:0,clipPath:'inset(0 44% round 12px)'},{opacity:1,clipPath:'inset(0 0 round 12px)',offset:.23},{opacity:1,offset:.74},{opacity:0}],1150,()=>banner.remove())
+   try{play('intro',0)}catch{}
+  })
+ }
  function settings(host){
   const box=document.createElement('details')
   box.innerHTML='<summary>추가 연출과 소리</summary><p>이 게임의 추가 효과에 적용됩니다. 기본 소리가 꺼지면 함께 음소거됩니다.</p>'
@@ -238,11 +310,13 @@
    }
    row.append(label,select);box.append(row)
   }
-  box.insertAdjacentHTML('beforeend',art(true))
+  const question=host.querySelector('details > summary')
+  if(question)question.insertAdjacentHTML('afterend',art())
+  box.insertAdjacentHTML('beforeend','<img alt="" src="'+guardian+'" style="display:block;width:min(100%,182px);margin:10px auto;border-radius:16px">')
   const demo=document.createElement('button')
   demo.type='button';demo.textContent='미리 듣기 · 보기'
   demo.onclick=()=>cue('rare','연출 미리보기',demo)
   box.append(demo);host.append(box)
  }
- window.RogueStage={cue,accent,clear,settings,art,theme:danger=>{boss=!!danger},still}
+ window.RogueStage={intro,cue,accent,clear,settings,art,theme:danger=>{if(boss!==!!danger){boss=!!danger;beat=0}},still}
 })()

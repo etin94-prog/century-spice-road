@@ -589,7 +589,7 @@ function action(raw){
  case 'inspect':galleryPick=arg;break
  case 'bossInfo':case 'equipment':case 'records':case 'new':case 'help':case 'settings':case 'book':popup=a;break
  case 'editor':case 'custom':case 'campaign':config.custom=a==='custom';config.editor=a!=='campaign';if(config.editor)config.scenario=0;break
- case 'begin':g=R.create({...config,extras:data.extras,earned:data.earned.slice(),seed:config.seed===''?Date.now():Number(config.seed)});g.disableCurses=!data.curses;home=false;reset();if(config.tutorial)popup='intro';break
+ case 'begin':g=R.create({...config,extras:data.extras,earned:data.earned.slice(),seed:config.seed===''?Date.now():Number(config.seed)});g.disableCurses=!data.curses;home=false;reset();window.RogueStage?.intro?.();if(config.tutorial)popup='intro';break
  case 'curse':R.payCurse(g,arg);break
  case 'equip':R.editorAdd(g,arg,modal.querySelector('#add-'+arg).value);break
  case 'unequip':{const cash=g.money;R.recycle(g,arg.split('-')[0],Number(arg.split('-')[1]));g.money=cash;break}

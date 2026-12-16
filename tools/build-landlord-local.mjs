@@ -1,3 +1,4 @@
+import inlineStage from './inline-stage.cjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 const read=f=>readFileSync(new URL('../dist/'+f,import.meta.url))
@@ -9,7 +10,7 @@ const imports=Object.fromEntries(['data','items','effects','spin','run','show','
 }))
 const back=process.argv.includes('--beside-index')?'index.html#roguelike':'dist/index.html#roguelike'
 const html=String(read('landlord.html')).replace('<script defer src="spire/desk.js"></script>','')
- .replace('<script defer data-stage="landlord" src="rogue-stage.js"></script>',()=>'<script data-stage="landlord">'+read('rogue-stage.js')+'</script>')
+ .replace('<script defer data-stage="landlord" src="rogue-stage.js"></script>',()=>'<script data-stage="landlord">'+inlineStage('landlord')+'</script>')
  .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>')
  .replace(/<script data-local>.*?<\/script>/,'')
  .replace('<link rel="stylesheet" href="landlord.css">',()=>'<style>'+read('landlord.css')+'</style>')

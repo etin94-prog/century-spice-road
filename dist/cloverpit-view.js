@@ -347,6 +347,7 @@
       if(s.end)page='end'
     }
     save();render();show(page)
+    if(a==='start'&&!s.total)window.RogueStage?.intro?.()
     if(a==='pay')window.RogueStage?.cue('win','납부 완료','dialog h2')
     else if(a==='deposit')window.RogueStage?.cue('coin','입금 완료','dialog h2')
     else if(a==='buy'||a==='fuse')window.RogueStage?.cue('rare',a==='buy'?'부적 획득':'합성','dialog h2')

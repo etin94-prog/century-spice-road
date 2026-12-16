@@ -429,6 +429,7 @@ function begin(mode='market',shared=null){
  ui.aim=shared?.x??G.W/2;ui.board=run.board;ui.moving=ui.replace=ui.hover=null;ui.fx=[];ui.flash={}
  save();play()
  if(!practice()&&!store.taught)help()
+ else if(!shared)window.RogueStage?.intro?.()
 }
 
 function catalog(){

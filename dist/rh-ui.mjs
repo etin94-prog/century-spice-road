@@ -566,7 +566,7 @@ function act(a){
  case 'backpanel':show(previousPanel);return
  case 'home':placeCard=null;home=true;looking=false;floor=p.floor;break
  case 'resume':home=false;break
- case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked,!!$('#springAid')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
+ case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked,!!$('#springAid')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');window.RogueStage?.intro?.();break
  case 'tab':tab=v;break
  case 'look':looking=true;break
  case 'return':looking=false;break

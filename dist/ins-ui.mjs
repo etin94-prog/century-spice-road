@@ -510,7 +510,7 @@ document.addEventListener('click',e=>{
  }
  case 'story':modSave=g;g=story;mode='story';panel='';title=true;clear();break
  case 'skin':G.buySkin(g);break
- case 'start':g=G.fresh();if(document.getElementById('squirrelAid')?.checked)g.squirrelAid=true;title=false;panel='';clear();break
+ case 'start':g=G.fresh();window.RogueStage?.intro?.();if(document.getElementById('squirrelAid')?.checked)g.squirrelAid=true;title=false;panel='';clear();break
  case 'resume':title=false;break
  case 'home':title=true;clear();break
  case 'close':panel='';if(tool>=0&&g?.items[tool]==='glass')clear();break

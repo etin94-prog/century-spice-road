@@ -639,7 +639,7 @@ document.addEventListener('click',e=>{
  if(a==='sound'||a==='danger'){
   data[a]=!data[a];save();render();if(dialog.open)runInfo();return
  }
- if(a==='begin'||a==='tutorial'){begin(a==='tutorial');save();render();if(!reduced())enter(root,a,null,sound);return}
+ if(a==='begin'||a==='tutorial'){begin(a==='tutorial');save();render();window.RogueStage?.intro?.();if(!reduced())enter(root,a,null,sound);return}
  const old={phase:g?.phase,flight:purchaseOrigin(button,g?.offers?.[n]&&a==='buy'?g.offers[n]:null,g?.pending)}
  const spin=a==='spin'||a==='token'&&v==='spin'
  const apply=()=>{
