@@ -761,6 +761,14 @@ html.land .choices .offer .rule { line-height: 1.25; }
 @container (max-height: 57px) {
   html.land .choices .offer .rule { -webkit-line-clamp: 1; }
 }
+
+/* Keep the picture beside the result heading so the action rows remain reachable. */
+@media(max-width:800px){
+ body:is([data-phase=won],[data-phase=lost]) .action>:is([data-panorama],img:first-child){
+  flex:0 0 31%;width:31%!important;height:38px!important;margin:0!important;object-fit:cover!important;border-radius:8px
+ }
+ body:is([data-phase=won],[data-phase=lost]) .action>[data-panorama]>span{display:none}
+}
 </style>
 <script data-stage="landlord">// Optional presentation only. No game imports, game RNG, round timers or save writes.
 ;(()=>{
