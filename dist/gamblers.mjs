@@ -1,6 +1,6 @@
 import {prompts,lateFoes,rosterFoes} from './dng-late.mjs'
 import {pins,cups,labels,bundles} from './dng-arcade.mjs'
-import {catalog,card,suits,total,values,bonus,hitCounts,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
+import {catalog,card,suits,total,values,bonus,hitCounts,hitLine,bust,chips,chipText,charms,charmStates,identity} from './dng-cards.mjs'
 import {baseLoss,handOK,useOK,room,chipOn} from './dng-battle.mjs'
 import {profile,upgradeProfile,begin,act,decks,levels,unlocked,events,foes,floors,numeric,revealPrice,removalPrice,wagerNames,duplicatePrice,roulettePrice,wakeChance} from './dng-world.mjs'
 const root=document.querySelector('#game'),modal=document.querySelector('#detail'),notice=document.querySelector('#notice')
@@ -95,7 +95,7 @@ function collection(){
 }
 function history(g){
  const rounds=(g.b?(g.b.history||[]):(g.history||[])).slice().reverse()
- return rounds.map(r=>'<details><summary>'+r.round+'라운드 · '+esc(r.msg)+'</summary>'+r.sides.map(p=>'<p>'+esc(p.name)+' '+p.score+' / '+p.limit+'　'+esc(p.cards.join(' · '))+'</p>').join('')+'</details>').join('')
+ return rounds.map(r=>'<details><summary>'+r.round+'라운드 · '+esc(r.msg)+'</summary>'+r.sides.map(p=>'<p>'+esc(p.name)+' '+p.score+' / '+p.limit+'　'+esc(p.cards.join(' · '))+(hitLine(p.hit)?'<br><small data-hit>'+esc(hitLine(p.hit))+'</small>':'')+'</p>').join('')+'</details>').join('')
 }
 function equipment(g){
  const stats={lamp:'남은 소원 '+g.wishes,well:'적립 '+(g.well||0),crane:'누적 '+(g.crane||0),doll:'핀 '+(g.pins||0),cat:'다음 피해 '+((g.cat||0)+1),seven:'히트 '+((g.hits||0)%7)+' / 7',four:'스탠드 '+((g.fours||0)%4)+' / 4',thirteen:'스탠드 '+((g.stands||0)%13)+' / 13'}
@@ -237,7 +237,9 @@ function decisionHint(b){
  if(bust(p))return '한도 '+(total(p)-p.limit)+' 초과 · 정산 전 효과로 회복하지 못하면 0점'
  if(!room(p))return '테이블이 가득 찼습니다. 히트 불가'
  const {over,size}=hitCounts(p)
- const option=over>0&&p.hand.some(c=>handOK(p,c))?' · 손패 사용 가능':''
+ // E7: the draw risk is counted from public numbers; the hand is what can actually be played now.
+ const usable=p.hand.filter(c=>handOK(p,c)),fit=usable.filter(c=>total({table:[...p.table,c],limit:p.limit})<=p.limit).length
+ const option=usable.length?' · 손패 '+usable.length+'장 사용 가능'+(fit<usable.length?'(숫자로 한도 안 '+fit+'장)':''):''
  const {deficit,exposed,piercing}=baseLoss(b)
  const danger=deficit?' · '+(piercing?'관통 ':'')+(exposed?'기본 피해 −'+exposed+(exposed>=p.hp?' 치명적':''):'실드로 기본 피해 흡수'):''
  return '여유 '+(p.limit-total(p))+'점'+danger+' · '+(size?'효과 전 초과 '+over+'/'+size+'장'+option:p.bin.length?'다음 뽑기 전 재섞기':'뽑을 카드 없음')
