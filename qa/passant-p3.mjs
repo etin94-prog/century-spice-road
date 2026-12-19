@@ -26,7 +26,9 @@ function choose(b,pol,tie,avoid,m){
  m.turns++;m.legal+=moves.length
  for(const mv of moves){
   if(avoid.has(key(b,mv)))continue
-  const n=C.move(b,mv),check=C.check(n,-1),replies=C.legal(n,-1)
+  // Chance effects (unstable, spectral, button …) are rolled on a stand-in seed, so the
+  // bot weighs a plausible outcome without reading the run's real next roll.
+  const n=C.move({...b,seed:Math.imul(b.turn+1,2654435761)>>>0},mv),check=C.check(n,-1),replies=C.legal(n,-1)
   if(!replies.length&&check||C.cleared(n))return mv
   // E5 naive: a player without the move preview only sees black's ordinary chess moves.
   const seen=pol.naive?replies.filter(r=>'PNBRQK'.includes(n.a[r.i]?.t)||pol.hint&&C.specialThreat(n,r.take??r.j)):replies

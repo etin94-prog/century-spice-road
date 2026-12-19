@@ -16,7 +16,7 @@ import * as dungeon from './dng-p3.mjs'
 import * as poker from './balatro-p3.mjs'
 import * as chess from './passant-p3.mjs'
 const checkpoints={
- gambonanza:[inspect=>gamb.play(27,'capture',1500,inspect),g=>g.game>=16&&g.phase==='battle'&&!g.pending],
+ gambonanza:[inspect=>gamb.play(15,'avoid',1500,inspect),g=>g.game>=16&&g.phase==='battle'&&!g.pending],
  guseulbi:[inspect=>peg.play(3101,'canal',{...peg.policies.build,inspect}),g=>g.stage>=6&&g.phase==='draft'],
  ins:[inspect=>story.run(42,{inspect}),g=>g.act===2&&g.screen==='battle'],
  landlord:[inspect=>rent.play(1,9,{inspect}),g=>g.paid>=8&&g.phase==='spin'],

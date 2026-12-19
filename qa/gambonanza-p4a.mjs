@@ -28,7 +28,8 @@ for(let seed=first;seed<first+count;seed++)for(const name of ['capture','mixed',
 // Third stalemate and the 25-win ending, then nothing more can be paid or played.
 for(const [seed,name] of [[27,'capture'],[27,'avoid']]){
  let last
- const r=play(seed,name,1500,g=>{last=g})
+ // The ending is reached with the look-ahead oracle: an engine state check, not a strategy result.
+ const r=play(seed,name,1500,g=>{last=g},true)
  assert.equal(r.phase,'clear');assert.equal(r.won,25)
  const end=pure(last)
  R.shop(last);assert.equal(last.phase,'clear');assert.deepEqual(pure(last),end,'clear → shop pays again')

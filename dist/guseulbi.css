@@ -239,7 +239,8 @@ canvas:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
  [data-layout=landscape] .panel[data-phase=draft] .card b{grid-column:2;grid-row:1;font-size:13px}
  [data-layout=landscape] .panel[data-phase=draft] .card .meta{grid-column:3;grid-row:1;gap:3px}
  [data-layout=landscape] .panel[data-phase=draft] .card p{
-  grid-column:2 / -1;grid-row:2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+  /* Full effect text: the card list already scrolls, so a cut-off rule is never the only copy. */
+  grid-column:2 / -1;grid-row:2;line-height:1.35
  }
 }
 
@@ -269,3 +270,12 @@ output.show{opacity:1;transform:translate(-50%,0)}
 .play .board{background:linear-gradient(#132b3988,#171529bb),var(--folio-land),#182634;border-radius:12px}
 .play .hud .stage{background:linear-gradient(#ffedd5d9,#ffedd5ed),var(--folio-face);border-radius:8px}
 .play .hud .stage small{color:#4b2922}
+/* Short landscape, including the landscape layout turned on a phone held upright: keep the
+   title and its six buttons inside the 390px-high frame instead of scrolling sideways. */
+@media (orientation:portrait) and (max-width:500px),(orientation:landscape) and (max-height:500px){
+ [data-layout=landscape] .title{gap:6px;padding-top:calc(6px + var(--inset-t));padding-bottom:calc(6px + var(--inset-b))}
+ [data-layout=landscape] .title-config{padding:8px 10px;gap:5px}
+ [data-layout=landscape] .title .boards button{padding:3px 6px}
+ [data-layout=landscape] .title .boards small{line-height:1.3}
+ [data-layout=landscape] .title footer{display:none}
+}

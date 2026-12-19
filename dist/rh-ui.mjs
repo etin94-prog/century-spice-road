@@ -8,11 +8,17 @@ const $=s=>document.querySelector(s),app=$('#app'),panel=$('#panel'),key='rogueh
 let p=profile(),failed=false
 let account
 const saveStatus=document.getElementById('save-status')
+let saveFade
 function showSaveStatus(){
  if(!account||!saveStatus)return
  saveStatus.hidden=false
  saveStatus.querySelector('span').textContent=account.status
  saveStatus.querySelector('div').hidden=!account.conflict
+ // A routine notice (guest, saved, connected) fades after a moment so it does not sit on the
+ // hand or the yaku list. Failures, damage and conflicts stay until they change.
+ clearTimeout(saveFade)
+ if(!account.conflict&&/^(게스트 · 이 기기에 저장|서버 저장 완료|이 파일을 연 기기에 저장|서버 연결됨)/.test(account.status))
+  saveFade=setTimeout(()=>{if(!account.conflict)saveStatus.hidden=true},4000)
 }
 if(location.protocol!=='file:'&&typeof Wallet!=='undefined'){
  const {openSave}=await import('./rh-save.mjs')

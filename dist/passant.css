@@ -602,3 +602,5 @@ html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:transla
 .fig-pair{position:relative;display:inline-block}.fig-pair>svg.man{position:absolute;right:-6px;bottom:-6px;width:55%;height:55%;filter:drop-shadow(0 0 2px #000)}
 .sq.warned{box-shadow:inset 0 0 0 3px #ffb347cc}.sq.warned:after{content:'!';position:absolute;top:1px;right:3px;font:700 .7em sans-serif;color:#ffb347}
 .warned-note{color:#ffb347;font-weight:700}
+
+.goal-line{clear:both;margin:.45em 0 0;padding:.3em .4em;border-radius:3px;background:#0005;color:#d6edf2;font-size:.82em;line-height:1.4}.goal-line b{color:var(--mint)}

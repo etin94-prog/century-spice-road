@@ -220,6 +220,12 @@ function goals(b){
  const achieved=[g.result==='체크메이트',g.result==='전멸 승리',b.streak>=checkGoal(b),b.hold>=2]
  return '<h3>승리 조건</h3>'+rows.map((x,i)=>'<div class="goal'+(achieved[i]?' met':'')+'">'+x+'</div>').join('')
 }
+// One-line goal summary kept under a piece description, so the win conditions stay in view
+// while a piece is selected (on phones every move starts by selecting a piece).
+function goalLine(b){
+ if(g.modes.includes('mate'))return '<p class="goal-line">승리 · 체크메이트만</p>'
+ return '<p class="goal-line">승리 · 메이트 · 전멸 · 연속 체크 <b>'+b.streak+'/'+checkGoal(b)+'</b> · +'+b.goal+'점 유지 <b>'+b.hold+'/2</b></p>'
+}
 function recent(p){
  return p?'<span class="recent" title="'+label(p)+'">'+figurine(p)+'</span>':'–'
 }
@@ -227,7 +233,7 @@ function left(){
  const b=g.b,s=state(),f=battle(),re=sellTarget()
  let detail=inspect?.type==='piece'?details((f?b.a:g.army)[inspect.i]):inspect?describe(inspect.type,s[inspect.type==='badge'?'badges':'coins'][inspect.i]):''
  return `<aside class="left"><h2>${f&&b.boss?bossIcon(b.boss):''}${f?round():g.phase==='shop'?'상점':'라운드 선택'}</h2>
- <section class="panel explanation">${detail|| (f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
+ <section class="panel explanation">${detail?detail+(f?goalLine(b):''):(f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
  <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn+(b.modes.includes('rush')?' / 40':b.modes.includes('mate')?'':' / 150'):'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
  <section class="panel pawnrule"><div>승진 행 <b>${s.badges.includes('early')?7:8}</b></div><div>최근 포획 <b>${recent(s.lastTaken)}</b></div><div>최근 손실 <b>${recent(s.lastLost)}</b></div></section></div>
  <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+undoPath(b)+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
@@ -732,7 +738,7 @@ root.addEventListener('pointerover',e=>{
   const [name,rule,mark]=bosses[g.boss]
   html=['buffalo','vampire','dragon','court'].includes(g.boss)?details(unit(mark,-1)):'<h3>'+name+'</h3><p>'+rule+'</p>'+modifierText(g.boss)
  }
- if(kind==='sq')html=details((battle()?g.b.a:g.army)[num])
+ if(kind==='sq')html=details((battle()?g.b.a:g.army)[num])+(battle()?goalLine(g.b):'')
  if(kind==='coin'||kind==='badge')html=describe(kind,state()[kind==='coin'?'coins':'badges'][num])
  if(kind==='info'&&(g.pack||g.stock)?.[num]){
   const o=(g.pack||g.stock)[num],[name,,desc]=R.info(o)
