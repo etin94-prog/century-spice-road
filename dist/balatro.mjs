@@ -765,9 +765,11 @@ function inspect(g,i){
   actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+priceTag(a),'green',!ok||!E.room(s,a))
   if(['planet','tarot','spectral'].includes(a.t))actions+=btn('buyuse','구매 후 사용 '+money(p),'blue',!ok||!E.usable(s,a,sel))
   if(a.t==='pack'&&a.k==='buffoon'&&s.j.length>=S.slots(s))actions+='<p class="packfull">조커 칸이 가득 찼어요. 팩을 열어도 조커를 받으려면 먼저 하나를 판매해야 합니다.</p>'
-  if(ok)actions+='<p data-budget>결제 후 '+money(s.money-p)+' · 잔액만 반영한 기본 이자 '+money(E.baseInterest(s))+' → '+money(E.baseInterest(s,s.money-p))+(E.baseInterest(s)>0?' · 현재 기본 이자를 유지하며 쓸 수 있는 금액 '+money(s.money-5*E.baseInterest(s)):'')+'</p>'
+  // Interest in plain words: what is left, what the round-end interest becomes, and how much can be spent without losing any.
+  if(ok){const now=E.baseInterest(s),after=E.baseInterest(s,s.money-p),free=s.money-5*now
+   actions+='<p data-budget>사면 남는 돈 '+money(s.money-p)+(now||after?'<br>라운드 끝 이자 '+(after<now?money(now)+' → '+money(after)+' <b class="warn">(−$'+(now-after)+')</b><br>'+money(free)+'까지만 쓰면 이자 '+money(now)+' 그대로':money(now)+' 그대로')+'<br><small>이자: 가진 돈 $5마다 $1</small>':'')+'</p>'}
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
-  else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
+  else if(!E.room(s,a))actions+='<p>'+(a.t==='joker'?'조커 칸이 가득 찼어요. 먼저 조커 하나를 판매하세요.':a.t==='card'?'덱에 넣을 수 없어요.':'소모품 칸이 가득 찼어요. 먼저 하나를 쓰거나 판매하세요.')+'</p>'
  }
  show('inspect',hidden?'뒤집힌 조커':label(a),'<div class="large">'+(hidden?back(s.deck):art(a))+'</div>'+(hidden?'':rarity(a))+'<p>'+(hidden?'이번 보스가 조커를 섞고 뒤집었습니다.':desc(a))+'</p>'+(!hidden&&more(a)?'<div class="guide moredetail">'+more(a)+'</div>':'')+row(actions))
 }
