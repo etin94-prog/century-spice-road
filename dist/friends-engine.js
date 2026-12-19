@@ -127,13 +127,14 @@ const FriendRules=(()=>{
    if(id==='blackjack')return B.sharedAI(s,level);
    if(id==='hula')return s.queue.length?(H.callMove(g,i,level)||'skip'):H.ai(g,level);
    const p=g.p[i],power=p.hand.reduce((v,c)=>v+(c===T.DR?3:c===T.PH?2:T.rank(c)>=13?1:0),0);
-   if(g.phase==='grand')return power>=6?'grand':'skip';
-   if(g.phase==='exchange')return !p.call&&power>=8?'small':T.giftsFor(p,level);
+   if(g.phase==='grand')return (T.callGrand?T.callGrand(p.hand,level):power>=6)?'grand':'skip';
+   if(g.phase==='exchange')return !p.call&&level!=='Hell'&&power>=8?'small':T.giftsFor(p,level);
    if(g.phase==='dragon'){const a=(i+1)%4,b=(i+3)%4;return g.p[a].hand.length>=g.p[b].hand.length?a:b}
    if(s.queue.length){
     const bomb=T.legal(g,i)[0];
     return bomb&&g.leader%2!==i%2&&(bomb.cards.length===p.hand.length||g.p[g.leader].hand.length<=2)?bomb:'skip'
    }
+   if(T.callSmall?.(g,i,level))return 'small';
    const m=T.ai(g,i,level);
    return m?{...m,wish:m.cards.includes(T.M)?14:0}:'pass'
   })

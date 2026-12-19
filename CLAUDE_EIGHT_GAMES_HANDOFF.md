@@ -2,6 +2,13 @@
 
 2026-12-17 KST 기준. 먼저 이 문서와 [측정 기록](qa/eight-rooms.ko.md)을 읽고 **티츄의 기존 Hell 대조 실험부터** 진행한다. 사용자는 실기기 검사를 제외했고 노트북 부하를 줄이기 위해 백그라운드 작업을 최대 2개로 제한했다. 기본은 순차 실행이다.
 
+## 2026-12-17 후속 결과
+
+- 티츄 Hell: 선언 정책과 파트너 지원을 넣었다. 새 Hell 대 Hard는 1,000점 완주 500개 시드에서 +37.6%p, 기준 Hell 대비는 +1.6%p로 **불확실**하다. 세부는 [측정 기록](qa/eight-rooms.ko.md)의 후속 측정 절.
+- 포커 리밋: 단판 Hard 대비 −2.04 → +1.46%p, 5판 세션 +5.43%p. 기준 Hell 대비 칩은 판당 0.3~0.8 감소한다. 5판 세션 측정은 `P2_SESSION=5`.
+- 초대방: 경계 상황 5종을 `qa/friends-edges.cjs`로 재현했다. 서버 관리형 방은 비용 결정이 필요해 [설계](docs/friends-secure-rooms.ko.md)만 남겼다.
+- 장기 방: 기록 5,000개 이후 재대국은 같은 좌석으로 새 방에서 한다. `tools/stale-rooms.cjs`는 정리 후보를 출력만 한다.
+
 ## 시작 전
 
 - 저장소는 [etin94-prog/century-spice-road](https://github.com/etin94-prog/century-spice-road), 서비스는 [게임 로비](https://etin94-prog.github.io/century-spice-road/)와 [친구 테이블](https://etin94-prog.github.io/century-spice-road/friends.html)이다.
