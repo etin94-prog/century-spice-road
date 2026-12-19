@@ -1,0 +1,13 @@
+{"sec":0,"turns":1,"games":0,"heapMB":5.9,"documents":1,"nodes":5020,"jsEventListeners":259}
+{"sec":305,"turns":56,"games":0,"heapMB":8.6,"documents":9,"nodes":7046,"jsEventListeners":491}
+{"sec":610,"turns":111,"games":0,"heapMB":9,"documents":10,"nodes":9065,"jsEventListeners":716}
+{"sec":910,"turns":165,"games":0,"heapMB":9.3,"documents":10,"nodes":10899,"jsEventListeners":903}
+{"sec":1212,"turns":219,"games":0,"heapMB":9.6,"documents":10,"nodes":13498,"jsEventListeners":1159}
+{"sec":1514,"turns":273,"games":1,"heapMB":9.7,"documents":8,"nodes":15200,"jsEventListeners":1348}
+{"sec":1817,"turns":327,"games":1,"heapMB":9.8,"documents":10,"nodes":17314,"jsEventListeners":1559}
+{"sec":2119,"turns":381,"games":1,"heapMB":10,"documents":10,"nodes":19844,"jsEventListeners":1886}
+{"sec":2420,"turns":435,"games":1,"heapMB":10.2,"documents":10,"nodes":21584,"jsEventListeners":2065}
+{"sec":2722,"turns":489,"games":1,"heapMB":10.3,"documents":10,"nodes":23601,"jsEventListeners":2295}
+{"sec":3023,"turns":543,"games":2,"heapMB":10.4,"documents":10,"nodes":25681,"jsEventListeners":2522}
+{"sec":3325,"turns":597,"games":2,"heapMB":10.5,"documents":10,"nodes":27945,"jsEventListeners":2750}
+{"sec":3600,"turns":646,"games":2,"heapMB":10.7,"documents":10,"nodes":29369,"jsEventListeners":2903}
