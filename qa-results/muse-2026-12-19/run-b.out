@@ -1,0 +1,9 @@
+=== B seed-offset=16122601 start 2026-12-19T01:44:11+00:00 ===
+exit=0 elapsed=400s end 2026-12-19T01:50:51+00:00
+=== B seed-offset=5300000 start 2026-12-19T01:50:51+00:00 ===
+exit=0 elapsed=395s end 2026-12-19T01:57:26+00:00
+=== B seed-offset=27000001 start 2026-12-19T01:57:26+00:00 ===
+NOTE machine restarted during seed-offset=27000001 run; rerunning that bundle only
+=== B rerun seed-offset=27000001 start 2026-12-19T02:03:10+00:00 ===
+exit=1 elapsed=497s end 2026-12-19T02:11:27+00:00
+B_DONE

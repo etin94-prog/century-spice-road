@@ -1,0 +1,31 @@
+=== soak-before-1 start 2026-12-19T03:02:54+00:00 ===
+NOTE guard threshold 1.55->0.05GB (host freemem 0.1-0.3GB, original script stalls); A restarted 2026-12-19T03:24:51+00:00
+=== soak-before-1 start 2026-12-19T03:24:53+00:00 ===
+NOTE machine restarted, A resumed 2026-12-19T04:02:14+00:00
+=== soak-before-1 start 2026-12-19T04:02:14+00:00 ===
+soak-before-1 exit=0 elapsed=3607s end 2026-12-19T05:02:21+00:00
+=== soak-after-1 start 2026-12-19T05:02:21+00:00 ===
+NOTE machine restarted, A resumed 2026-12-19T05:57:10+00:00
+skip soak-before-1 already complete 2026-12-19T05:57:10+00:00
+=== soak-after-1 start 2026-12-19T05:57:10+00:00 ===
+soak-after-1 exit=0 elapsed=3609s end 2026-12-19T06:57:19+00:00
+=== soak-before-2 start 2026-12-19T06:57:19+00:00 ===
+soak-before-2 exit=0 elapsed=3606s end 2026-12-19T07:57:25+00:00
+=== soak-after-2 start 2026-12-19T07:57:25+00:00 ===
+NOTE machine restarted, A resumed 2026-12-19T08:08:56+00:00
+skip soak-before-1 already complete 2026-12-19T08:08:56+00:00
+skip soak-after-1 already complete 2026-12-19T08:08:56+00:00
+skip soak-before-2 already complete 2026-12-19T08:08:56+00:00
+=== soak-after-2 start 2026-12-19T08:08:56+00:00 ===
+soak-after-2 exit=0 elapsed=3610s end 2026-12-19T09:09:06+00:00
+=== soak-before-3 start 2026-12-19T09:09:06+00:00 ===
+NOTE machine restarted, A resumed 2026-12-19T09:59:03+00:00
+skip soak-before-1 already complete 2026-12-19T09:59:03+00:00
+skip soak-after-1 already complete 2026-12-19T09:59:03+00:00
+skip soak-before-2 already complete 2026-12-19T09:59:03+00:00
+skip soak-after-2 already complete 2026-12-19T09:59:03+00:00
+=== soak-before-3 start 2026-12-19T09:59:03+00:00 ===
+soak-before-3 exit=0 elapsed=3610s end 2026-12-19T10:59:13+00:00
+=== soak-after-3 start 2026-12-19T10:59:13+00:00 ===
+soak-after-3 exit=0 elapsed=3608s end 2026-12-19T11:59:21+00:00
+A_DONE
