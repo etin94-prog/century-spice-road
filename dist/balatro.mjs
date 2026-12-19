@@ -88,7 +88,7 @@ function desc(a){
   if(a.n!=null&&s){
    if(k==='loyal')d+=' · ×4 발동까지 '+(6-a.n%6)+'핸드'
    if(k==='yorick')d+=' · 현재 ×'+(1+Math.floor(a.n/23))+' · 다음 강화까지 '+(23-a.n%23)+'장 버리기'
-   const target={todo:D.hands[a.todo??s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
+   const target=jokerTarget(a)
    if(['blueprint','brain'].includes(k)&&s.j.includes(a)){
     const copied=S.effects(s).find(x=>x.card===a)?.k
     d+=copied?' · 복사 중 · '+D.jokers[copied][0]:' · 복사할 수 없음'
@@ -124,6 +124,21 @@ function desc(a){
 }
 // Edition name on the card face, so Negative and the rest are visible without opening the card
 const editionBadge=a=>a.ed?'<u class="edition-badge '+a.ed+'" title="'+D.editions[a.ed].split(' · ')[0]+'">'+{foil:'포일',holo:'홀로',poly:'폴리',negative:'네거'}[a.ed]+'</u>':''
+// Jokers whose target changes each round (Ancient, Castle, Idol, Mail-In Rebate,
+// To Do List) show it on the card itself, so it can be read while choosing cards.
+// The badge flashes once when the target changes.
+function jokerTarget(a){
+ if(!s||home||a.t!=='joker')return ''
+ const k=a.k
+ return {todo:D.hands[a.todo??s.todo]?.[0],mail:s.mail!=null&&D.rank(s.mail),castle:s.castle!=null&&D.suits[s.castle],ancient:s.ancient!=null&&D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]||''
+}
+const targetSeen=new Map()
+function targetBadge(a){
+ const t=jokerTarget(a);if(!t)return ''
+ const was=targetSeen.get(a.k),changed=was!=null&&was!==t;targetSeen.set(a.k,t)
+ const red=/[♥♦]/.test(t)
+ return '<span class="jtarget'+(red?' red':'')+(changed?' changed':'')+(a.k==='todo'?' wide':'')+'" title="대상">'+esc(a.k==='todo'?t.replace(' ',''):t)+'</span>'
+}
 function marks(a){
  const marks=[a.eternal&&['∞','영구'],a.rental&&['$','임대'],a.expired?['×','소멸']:a.life&&[a.life,'남은 라운드'],a.pinned&&['◆','고정']].filter(Boolean)
  return marks.length?'<span class="marks">'+marks.map(([icon,l])=>'<u title="'+l+'">'+icon+'</u>').join('')+'</span>':''
@@ -141,7 +156,7 @@ function art(a){
   const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
   const atlas=(file,n)=>'background-image:var(--'+file+');background-size:800% 800%;background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*100/7+'%'
   const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
-  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
+  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+targetBadge(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
  }
  if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small class="handname"><span>'+D.hands[k][0]+'</span></small></span>'
  if(t==='voucher'){
