@@ -820,8 +820,24 @@ function placeMapRoll(root,x,y,zoom){
   mapRoll.style.setProperty('--roll-top',top+'px');
   actionMenu.style.setProperty('--menu-left',align(menuWidth)+'px');
   actionMenu.style.setProperty('--menu-top',(top+rollHeight+gap)+'px');
+  // The "same tile" chip keeps the top left corner; when the roll button or the menu sits there, it moves beside them.
+  const chip=viewport.querySelector('.shared-picker');
+  if(chip)chip.style.left=chip.style.top='';
+  if(chip&&!chip.hidden&&chip.offsetWidth){
+    const cl=chip.offsetLeft,ct=chip.offsetTop,cw=chip.offsetWidth,ch=chip.offsetHeight;
+    if(cl<left+stackWidth&&cl+cw>left&&ct<top+stackHeight&&ct+ch>top){
+      if(left+stackWidth+6+cw<=usable-4)chip.style.left=(left+stackWidth+6)+'px';
+      else if(left-6-cw>=4)chip.style.left=(left-6-cw)+'px';
+      else if(top-6-ch>=matchHud.offsetHeight+4)chip.style.top=(top-6-ch)+'px';
+    }
+  }
   // A long menu scrolls inside itself instead of leaving the screen.
-  if(menuShown)actionMenu.style.maxHeight=Math.max(96,Math.min(menuHeight,floor-top-rollHeight-gap))+'px';
+  // On a short phone the space over the hand can be a few pixels too small for the last command:
+  // then the menu may reach over the hand, so "end turn" is never hidden behind a scroll.
+  if(menuShown){
+    const fit=floor-top-rollHeight-gap,whole=actionMenu.scrollHeight;
+    actionMenu.style.maxHeight=Math.max(96,whole>fit&&top+rollHeight+gap+whole<=height-4?whole:Math.min(menuHeight,fit))+'px';
+  }
 }
 function setMapCamera(root,x,y,zoom){
   const tile=root.firstElementChild;
@@ -2573,7 +2589,8 @@ function paintTable(){
   // During another cepter's turn that hand lies open on the table, as every hand does in the original.
   // As on the original, the hand of the cepter whose turn it is rises at the foot of the screen, in that cepter's
   // colour and under its name; the reader's own hand comes back with the reader's turn.
-  const watchSeat=!pending&&!over&&!s.battle&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=watchSeat??handSeat;
+  // When the reader must act during another cepter's turn (a Saga discard over the limit, a debt sale), the reader's own hand rises instead.
+  const watchSeat=!pending&&!over&&!s.battle&&!(local&&i!==s.turn)&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=watchSeat??handSeat;
   handStripSeat=shownSeat;
   const owner=shownSeat==null?null:s.players[shownSeat];
   for(const part of [handPanel,handPeek]){

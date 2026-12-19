@@ -1347,6 +1347,6 @@ html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
   html:not(.new-voyage) #matchHud.many-seats :is(.seat,.seat.active) :is(.seat-cash,.seat-wealth){font-size:10.5px;letter-spacing:-.04em}
   html:not(.new-voyage) #matchHud.many-seats #seats .seat-rank{top:4px;right:2px;bottom:auto;width:12px;height:12px;border-radius:3px;font-size:10px}
 }
-/* P32: on a landscape phone 360px tall or less the other cepters' hand rail reaches the foot of the screen;
+/* P32: on a landscape phone up to 430px tall (568x320, 667x375, 844x390) the other cepters' hand rail reaches the foot of the screen;
    the player's own hand stays on top of it so its last cards can still be tapped. */
-@media(orientation:landscape) and (max-height:360px){#game .hand-peek{z-index:5}}
+@media(orientation:landscape) and (max-height:430px){#game .hand-peek{z-index:5}}

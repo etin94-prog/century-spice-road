@@ -119,8 +119,9 @@ const NewWorld = (() => {
         : level===1 && index===8 ? -.04
         : level===1 && index===10 ? -.02
         : level===2 && index===10 ? .04 : 0;
-      // Only the first rival on the PS2 easy twin-forest board changed in the paired trial.
-      const firstShift=trialShift??(map.edition==='ps2'&&index===6&&level===0?-.02:0);
+      // Only the first rival moves on these PS2 easy boards, found in paired trials: chapter three already gives the
+      // easy reader the 600G cap yet won no more than on normal, chapter six gives nothing and was still too easy.
+      const firstShift=trialShift??(map.edition==='ps2'&&level===0?({2:-.05,5:.04,6:-.02})[index]??0:0);
       const target=Math.min(.99,.07+deckTier*.215+index*.018+adjustment+(seat===0?firstShift:0));
       const ordered=choices.map((b,i)=>({b,cost:Math.abs(i/Math.max(1,choices.length-1)-target)+diversity(b)}))
         .filter(({b})=>!picked.includes(b)).sort((a,b)=>a.cost-b.cost);
