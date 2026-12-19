@@ -39,6 +39,8 @@ else
       dist/art/components/salon/*|qa/build-salon-components.py|qa/salon-derive-sources/*) on[salon]=1 ;;
       dist/account-settings.js|qa/account-settings.cjs) on[rh]=1 ;;
       dist/cept*|dist/art/cept*|dist/battle-scripts/*|qa/cept*|qa/sim/*|tools/cept*|qa/stamp-cept.cjs) on[cept]=1 ;;
+      # Shared stage art is named <kind>-<game>.webp and belongs to that game alone.
+      dist/folio-balatro.webp|dist/guardian-balatro.webp|dist/vista-balatro.webp) on[balatro]=1 ;;
       dist/balatro*|qa/balatro*|qa/review-balatro*|tools/balatro*|tools/build-balatro*) on[balatro]=1 ;;
       dist/cloverpit*|dist/art/cloverpit*|qa/cloverpit*) on[cloverpit]=1 ;;
       dist/guseulbi*|dist/art/guseulbi*|qa/guseulbi*) on[guseulbi]=1 ;;
