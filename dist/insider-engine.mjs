@@ -1,0 +1,766 @@
+// Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
+import { Rng, randomSeedString } from './insider-rng.mjs';
+import {
+  TYPES, CONNECTION_TYPES, DIFFICULTIES, DIFFS_BY_ID,
+  CHARACTERS, CHARS_BY_ID, CARDS, CARDS_BY_ID,
+  PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
+} from './insider-data.mjs';
+import {
+  clampPrice, getPerkCount, addPerkStack, detectCombos,
+  getEffectiveBuff, getMaxInterest, calcDailyInterest,
+  createCardInstance, rollCardDrawValues, resolveQueue
+} from './insider-effects.mjs';
+
+export function getWeeklyTarget(state) {
+  const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
+  let base;
+  if (state.week <= diff.targets.length) {
+    base = diff.targets[state.week - 1];
+  } else {
+    // Endless exponential scaling (matches Intern W6 $80K -> W8 $1.4M -> W9 $10M curve)
+    const last = diff.targets[diff.targets.length - 1];
+    const extra = state.week - diff.targets.length;
+    base = Math.round(last * Math.pow(4.8, extra));
+  }
+  if (state.characterId === 'plutocrat') {
+    base = Math.round(base * 1.45);
+  }
+  if (state.eventId === 'upturn') {
+    base = Math.round(base * 1.25);
+  }
+  return base;
+}
+
+export function getShopPrices(state) {
+  const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
+  const wk = Math.max(0, state.week - 1);
+  let pillPrice = diff.pillBase + wk * diff.pillStep;
+  let perkPrice = diff.perkBase + wk * diff.perkStep;
+  pillPrice += getPerkCount(state, 'pharmacist_plus') * 3;
+  if (state.eventId === 'demand_shock_e') pillPrice += 3;
+  perkPrice = Math.max(5, perkPrice - getPerkCount(state, 'seeker_plus') * 4);
+  return { pillPrice, perkPrice };
+}
+
+export function getQueueSize(state) {
+  let sz = state.baseQueueSize || 10;
+  if (state.eventId === 'holidays') sz = Math.max(4, sz - 2);
+  return sz;
+}
+
+export function getSkipReward(state) {
+  const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
+  let tok = diff.skipTokens + getPerkCount(state, 'antiwork') * 5;
+  if (state.eventId === 'black_friday') {
+    tok += (state.dayInWeek === 5) ? 20 : -5;
+  }
+  return Math.max(0, tok);
+}
+
+export function canShortSell(state) {
+  const ch = CHARS_BY_ID[state.characterId];
+  return !!(ch?.alwaysShort || state.eventId === 'recession' || state.sandbox?.alwaysShort);
+}
+
+export function canSkipDay(state) {
+  if (state.eventId === 'recession') return false;
+  const ch = CHARS_BY_ID[state.characterId];
+  if (ch?.alwaysShort && !ch?.sandbox) return false;
+  return true;
+}
+
+export function getActionCost(state, kind) {
+  // First action each day is FREE (0), then escalates: 1 -> 2 -> 3...
+  if (kind === 'move' && state.freeMovesLeft > 0) return 0;
+  if (kind === 'discard' && state.freeDiscardsLeft > 0) return 0;
+  if (kind === 'upgrade' && state.freeUpgradesLeft > 0) return 0;
+  if (state.actionsUsedToday === 0) return 0;
+  return state.modCost;
+}
+
+export function createRun({ seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
+  const seedStr = (seed && String(seed).trim()) ? String(seed).trim().toUpperCase() : randomSeedString();
+  const rng = new Rng(seedStr);
+  const ch = CHARS_BY_ID[characterId] || CHARACTERS[0];
+  const diff = DIFFS_BY_ID[difficultyId] || DIFFICULTIES[0];
+
+  let totalWeeks = diff.weeks;
+  if (ch.id === 'plutocrat') {
+    totalWeeks = (diff.id === 'trainee' || diff.id === 'intern') ? 4 : 5;
+  }
+
+  let unlockedTypes = ch.startTypes.slice();
+  if (ch.randomTwoTypes) {
+    const pool = CONNECTION_TYPES.filter(t => t !== 'junk');
+    const picked = rng.shuffle(pool).slice(0, 2);
+    unlockedTypes = ['junk', ...picked];
+  }
+
+  const state = {
+    version: 1,
+    seed: seedStr,
+    rngState: rng.state,
+    characterId: ch.id,
+    difficultyId: diff.id,
+    sandbox: sandbox || null,
+    phase: 'market', // 'market' | 'aftermarket' | 'connection' | 'week_summary' | 'victory' | 'gameover'
+    week: 1,
+    totalWeeks,
+    dayInWeek: 1, // 1..5 (MON..FRI)
+    totalDay: 1,
+    endless: false,
+    balance: 1000,
+    price: 100,
+    openPrice: 100,
+    shares: 0,
+    tokens: ch.startTokens ?? 5,
+    maxInterestBase: 5,
+    buffMult: 0,
+    baseQueueSize: 10,
+    maxPillSlots: 2 + (ch.extraPillSlots || 0),
+    unlockedTypes,
+    eventId: null,
+    deck: [],
+    queue: [],
+    nextLockedUids: [],
+    perks: [],
+    pills: [],
+    nextUid: 0,
+    // Daily counters
+    actionsUsedToday: 0,
+    modCost: 1,
+    freeMovesLeft: 0,
+    freeDiscardsLeft: 0,
+    freeUpgradesLeft: 0,
+    iceActiveToday: false,
+    psychedelicNext: false,
+    // Lifetime / character counters
+    discardTotal: 0,
+    markedSelected: 0,
+    contrarianStacks: 0,
+    // Aftermarket & history
+    draft: null,
+    shop: null,
+    perkChoices: null,
+    connectionOffer: null,
+    lastReport: null,
+    weekSummary: null,
+    priceHistory: [100],
+  };
+
+  // Build 14-card starting deck
+  if (ch.randomTwoTypes) {
+    const pool = CARDS.filter(c => unlockedTypes.includes(c.type) && c.rarity !== 'unique');
+    for (let i = 0; i < 12; i++) {
+      state.deck.push(createCardInstance(state, rng.pick(pool).id, rng));
+    }
+  } else {
+    const baseIds = [
+      'bull_1', 'bull_1', 'bull_2', 'bull_2', 'bull_3', 'bull_3',
+      'bear_1', 'bear_1', 'bear_2', 'bear_2', 'bear_3', 'bear_3',
+    ];
+    for (const id of baseIds) state.deck.push(createCardInstance(state, id, rng));
+  }
+  for (const id of (ch.extraCards || [])) {
+    if (CARDS_BY_ID[id]) state.deck.push(createCardInstance(state, id, rng));
+  }
+  if (ch.startRandomPill) {
+    state.pills.push(rng.pick(PILLS).id);
+  }
+  if (diff.week1Event) {
+    state.eventId = rng.pick(EVENTS).id;
+  }
+
+  state.rngState = rng.state;
+  openDay(state);
+  return state;
+}
+
+export function openDay(state) {
+  const rng = new Rng(state.rngState);
+  const ch = CHARS_BY_ID[state.characterId] || CHARACTERS[0];
+
+  state.phase = 'market';
+  state.shares = 0;
+  state.actionsUsedToday = 0;
+  state.modCost = 1;
+  state.freeMovesLeft = (ch.freeMoves || 0) + getPerkCount(state, 'control_freak') * 2;
+  state.freeDiscardsLeft = ch.freeDiscards || 0;
+  state.freeUpgradesLeft = ch.hasUpgrade ? 1 : 0;
+  state.iceActiveToday = false;
+
+  // Event & cursed perk start-of-day injections
+  if (state.eventId === 'uncertainty') {
+    state.deck.push(createCardInstance(state, 'null_card', rng));
+    state.deck.push(createCardInstance(state, 'null_card', rng));
+  }
+  const cursedRapid = getPerkCount(state, 'cursed_rapid');
+  for (let i = 0; i < cursedRapid; i++) {
+    state.deck.push(createCardInstance(state, 'null_card', rng));
+  }
+  if (state.eventId === 'upturn') {
+    state.tokens += 5;
+  }
+
+  // Opening bell micro-tick (+/-0.8% noise like original $100 -> $100.94)
+  const bellDelta = (rng.next() - 0.48) * 0.018;
+  state.price = clampPrice(state.price * (1 + bellDelta));
+  state.openPrice = state.price;
+
+  // Draw queue preserving locked cards from yesterday
+  const qSize = getQueueSize(state);
+  const lockedSet = new Set(state.nextLockedUids || []);
+  const lockedCards = [];
+  const restDeck = [];
+  for (const d of state.deck) {
+    d.locked = lockedSet.has(d.uid);
+    if (d.locked) lockedCards.push(d);
+    else restDeck.push(d);
+  }
+  state.nextLockedUids = [];
+
+  const shuffled = rng.shuffle(restDeck);
+  const drawn = [...lockedCards, ...shuffled].slice(0, Math.min(qSize, state.deck.length));
+  for (const inst of drawn) {
+    rollCardDrawValues(inst, rng);
+    if (CARDS_BY_ID[inst.cardId]?.special === 'humanism') {
+      state.tokens += 5;
+    }
+  }
+  state.queue = drawn;
+  state.rngState = rng.state;
+  return state;
+}
+
+export function moveCard(state, fromIdx, toIdx) {
+  if (state.phase !== 'market') return { ok: false, reason: '장전 단계에서만 이동 가능' };
+  const n = state.queue.length;
+  if (fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx === toIdx) return { ok: false };
+  const cost = getActionCost(state, 'move');
+  if (state.tokens < cost) return { ok: false, reason: '토큰 부족' };
+
+  state.tokens -= cost;
+  if (state.freeMovesLeft > 0) state.freeMovesLeft--;
+  else {
+    if (state.actionsUsedToday > 0) state.modCost++;
+    state.actionsUsedToday++;
+  }
+  const [item] = state.queue.splice(fromIdx, 1);
+  state.queue.splice(toIdx, 0, item);
+  return { ok: true, cost };
+}
+
+export function discardCard(state, idx) {
+  if (state.phase !== 'market') return { ok: false, reason: '장전 단계에서만 버리기 가능' };
+  if (idx < 0 || idx >= state.queue.length) return { ok: false };
+  const cost = getActionCost(state, 'discard');
+  if (state.tokens < cost) return { ok: false, reason: '토큰 부족' };
+
+  const rng = new Rng(state.rngState);
+  state.tokens -= cost;
+  if (state.freeDiscardsLeft > 0) state.freeDiscardsLeft--;
+  else {
+    if (state.actionsUsedToday > 0) state.modCost++;
+    state.actionsUsedToday++;
+  }
+
+  const removed = state.queue[idx];
+  const def = CARDS_BY_ID[removed.cardId];
+  state.discardTotal = (state.discardTotal || 0) + 1;
+
+  // Revolutionism unique effect: resets move/discard cost today (20% self-delete)
+  if (def?.special === 'revolutionism') {
+    state.actionsUsedToday = 0;
+    state.modCost = 1;
+    if (rng.chance(0.2)) {
+      state.deck = state.deck.filter(d => d.uid !== removed.uid);
+    }
+  }
+  // Reformism: every 10th discard grants +1 random non-cursed perk stack
+  if (state.discardTotal % 10 === 0 && state.deck.some(d => CARDS_BY_ID[d.cardId]?.special === 'reformism')) {
+    const p = rng.pick(PERKS.filter(x => !x.cursed));
+    if (p) addPerkStack(state, p.id, 1);
+  }
+
+  // Replace with an undrawn card from deck if available
+  const inQueue = new Set(state.queue.map(q => q.uid));
+  const pool = state.deck.filter(d => !inQueue.has(d.uid));
+  if (pool.length > 0) {
+    const repl = rng.pick(pool);
+    rollCardDrawValues(repl, rng);
+    state.queue.splice(idx, 1, repl);
+  } else {
+    state.queue.splice(idx, 1);
+  }
+
+  state.rngState = rng.state;
+  return { ok: true, cost };
+}
+
+export function upgradeCard(state, idx) {
+  const ch = CHARS_BY_ID[state.characterId];
+  if (!ch?.hasUpgrade || state.phase !== 'market') return { ok: false, reason: '강화 불가' };
+  if (idx < 0 || idx >= state.queue.length) return { ok: false };
+  const cost = getActionCost(state, 'upgrade');
+  if (state.tokens < cost) return { ok: false, reason: '토큰 부족' };
+
+  state.tokens -= cost;
+  if (state.freeUpgradesLeft > 0) state.freeUpgradesLeft--;
+  else {
+    if (state.actionsUsedToday > 0) state.modCost++;
+    state.actionsUsedToday++;
+  }
+  const inst = state.queue[idx];
+  inst.bonusTriggers = (inst.bonusTriggers || 0) + 1;
+  inst.bonusPct = (inst.bonusPct || 0) + 1;
+  return { ok: true, cost };
+}
+
+export function rotCard(state, idx) {
+  const ch = CHARS_BY_ID[state.characterId];
+  if (!ch?.hasRot || state.phase !== 'market') return { ok: false, reason: '부패 불가' };
+  if (idx < 0 || idx >= state.queue.length || state.deck.length <= 4) return { ok: false, reason: '최소 덱 4장 유지' };
+  const inst = state.queue[idx];
+  state.queue.splice(idx, 1);
+  state.deck = state.deck.filter(d => d.uid !== inst.uid);
+  state.tokens += 2;
+  return { ok: true, gained: 2 };
+}
+
+export function usePill(state, slotIdx) {
+  if (slotIdx < 0 || slotIdx >= state.pills.length) return { ok: false };
+  const pillId = state.pills[slotIdx];
+  const def = PILLS_BY_ID[pillId];
+  if (!def) return { ok: false };
+  const rng = new Rng(state.rngState);
+  state.pills.splice(slotIdx, 1);
+  let msg = `[${def.ko}] 사용!`;
+
+  switch (pillId) {
+    case 'narcotic':
+      for (let i = 0; i < Math.min(3, state.queue.length); i++) state.queue[i].locked = true;
+      msg = '큐 앞 3장 잠금 완료';
+      break;
+    case 'stimulant':
+      if (state.queue.length > 0) state.queue[0].bonusTriggers = (state.queue[0].bonusTriggers || 0) + 2;
+      msg = '1번 카드 영구 발동 +2';
+      break;
+    case 'psychedelic':
+      state.psychedelicNext = true;
+      msg = '다음 드래프트 희귀 카드 보장';
+      break;
+    case 'painkiller': {
+      const others = EVENTS.filter(e => e.id !== state.eventId);
+      state.eventId = rng.pick(others).id;
+      msg = `시장 이벤트 변경 → ${EVENTS_BY_ID[state.eventId].ko}`;
+      break;
+    }
+    case 'white_powder': {
+      const count = Math.min(5, state.queue.length);
+      const keep = state.queue.slice(count);
+      const keepSet = new Set(keep.map(q => q.uid));
+      const pool = rng.shuffle(state.deck.filter(d => !keepSet.has(d.uid)));
+      const fresh = pool.slice(0, count);
+      fresh.forEach(inst => rollCardDrawValues(inst, rng));
+      state.queue = [...fresh, ...keep];
+      msg = '큐 앞 5장 재드로우 완료';
+      break;
+    }
+    case 'dewormer': {
+      const redIdx = [...state.queue].reverse().findIndex(q => CARDS_BY_ID[q.cardId]?.color === 'red');
+      const targetIdx = redIdx !== -1 ? (state.queue.length - 1 - redIdx) : (state.queue.length - 1);
+      if (targetIdx >= 0 && state.deck.length > 4) {
+        const [rm] = state.queue.splice(targetIdx, 1);
+        state.deck = state.deck.filter(d => d.uid !== rm.uid);
+        msg = `[${CARDS_BY_ID[rm.cardId]?.ko}] 덱에서 영구 삭제`;
+      }
+      break;
+    }
+    case 'relaxant':
+      state.actionsUsedToday = 0;
+      state.modCost = 1;
+      msg = '오늘 큐 수정 비용 초기화';
+      break;
+    case 'cocktail': {
+      let added = 0;
+      while (state.pills.length < state.maxPillSlots) {
+        state.pills.push(rng.pick(PILLS).id);
+        added++;
+      }
+      msg = `빈 슬롯에 랜덤 알약 ${added}개 생성`;
+      break;
+    }
+    case 'sleeping_pill':
+      state.price = clampPrice((state.price + 100) / 2);
+      msg = `주가 안정화 → $${state.price.toFixed(2)}`;
+      break;
+    case 'poison_pill':
+      state.price = clampPrice(state.price * 0.6);
+      state.tokens += 6;
+      msg = `주가 -40% ($${state.price.toFixed(2)}) · 토큰 +6`;
+      break;
+    case 'ice':
+      state.iceActiveToday = true;
+      msg = '오늘 하락(레드) 효과 전부 무효화';
+      break;
+    case 'digestive': {
+      const before = state.deck.length;
+      state.deck = state.deck.filter(d => d.cardId !== 'null_card');
+      state.queue = state.queue.filter(q => q.cardId !== 'null_card');
+      const rm = before - state.deck.length;
+      state.tokens += rm * 3;
+      msg = `Null ${rm}장 제거 · 토큰 +${rm * 3}`;
+      break;
+    }
+  }
+  state.rngState = rng.state;
+  return { ok: true, msg };
+}
+
+export function sellPill(state, slotIdx) {
+  if (slotIdx < 0 || slotIdx >= state.pills.length) return { ok: false };
+  state.pills.splice(slotIdx, 1);
+  state.tokens += 2;
+  return { ok: true, gained: 2 };
+}
+
+export function executeDay(state, mode = 'trade') {
+  if (state.phase !== 'market') return { ok: false, reason: '거래 단계가 아님' };
+  if (mode === 'skip' && !canSkipDay(state)) return { ok: false, reason: '이번 주는 SKIP 불가' };
+  if (mode === 'short' && !canShortSell(state)) return { ok: false, reason: '공매도 불가 상태' };
+
+  const rng = new Rng(state.rngState);
+  const startBalance = state.balance;
+  const startPrice = state.price;
+  let leftoverCash = state.balance;
+  let boughtShares = 0;
+
+  if (mode === 'trade') {
+    const credit = getPerkCount(state, 'risk_taker') * 1000;
+    const buyingPower = state.balance + credit;
+    boughtShares = Math.floor(buyingPower / state.price);
+    if (boughtShares <= 0) {
+      return { ok: false, reason: `매수 불가! 주가($${state.price.toFixed(2)})가 가용 자금($${buyingPower.toFixed(0)})보다 높습니다.` };
+    }
+    leftoverCash = state.balance - boughtShares * state.price;
+    state.shares = boughtShares;
+  } else if (mode === 'short') {
+    boughtShares = Math.max(1, Math.floor(Math.max(100, state.balance) / state.price));
+    state.shares = boughtShares;
+  } else {
+    // SKIP: 0 shares bought, earn skip tokens, queue still runs and moves price!
+    state.shares = 0;
+    state.tokens += getSkipReward(state);
+  }
+
+  // Run full queue
+  const { ticks, log, comboCount, marketValueBonus } = resolveQueue(state, mode, rng);
+
+  // Settle at closing price
+  const closePrice = state.price;
+  let profit = 0;
+  let pctReturn = 0;
+  if (mode === 'trade') {
+    const grossValue = state.shares * closePrice * (1 + marketValueBonus);
+    state.balance = Math.max(0, Math.round(leftoverCash + grossValue));
+    profit = state.balance - startBalance;
+    pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
+  } else if (mode === 'short') {
+    // Profit when price falls: shares * (open - close) * (1 + mvBonus)
+    const rawDelta = boughtShares * (startPrice - closePrice) * (1 + marketValueBonus);
+    state.balance = Math.max(0, Math.round(startBalance + rawDelta));
+    profit = state.balance - startBalance;
+    pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
+  }
+
+  // End-of-day perks & events
+  const payToWork = getPerkCount(state, 'pay_to_work');
+  if (payToWork > 0) state.tokens = Math.max(0, state.tokens - 10 * payToWork);
+
+  if (state.eventId === 'stampede') {
+    const id = (rng.chance(0.5) ? 'bull_' : 'bear_') + rng.int(1, 4);
+    state.deck.push(createCardInstance(state, id, rng));
+    log.push(`폭주 장세: [${CARDS_BY_ID[id].ko}] 덱 추가`);
+  }
+
+  // Token Interest
+  let interestEarned = 0;
+  if (state.eventId === 'zero_interest') {
+    state.tokens += 3;
+    interestEarned = 3;
+    log.push('제로 금리 이벤트: 이자 대신 +3 토큰');
+  } else {
+    interestEarned = calcDailyInterest(state);
+    if (interestEarned > 0) {
+      state.tokens += interestEarned;
+      log.push(`토큰 이자 +${interestEarned}`);
+    }
+  }
+
+  state.priceHistory.push(closePrice);
+  if (state.priceHistory.length > 60) state.priceHistory.shift();
+
+  state.lastReport = {
+    mode,
+    startBalance,
+    endBalance: state.balance,
+    profit,
+    pctReturn,
+    startPrice,
+    closePrice,
+    shares: state.shares,
+    comboCount,
+    marketValueBonus,
+    interestEarned,
+    ticks,
+    log,
+  };
+
+  // Friday Quota Check vs Mid-week Aftermarket
+  if (state.dayInWeek >= 5) {
+    const target = getWeeklyTarget(state);
+    const passed = state.balance >= target;
+    let overBonus = 0;
+    if (passed && CHARS_BY_ID[state.characterId]?.overachieveBonus) {
+      const ratio = state.balance / Math.max(1, target);
+      overBonus = Math.min(15, Math.max(3, Math.floor((ratio - 1) * 10) + 3));
+      state.tokens += overBonus;
+    }
+    state.weekSummary = {
+      week: state.week,
+      target,
+      balance: state.balance,
+      passed,
+      overBonus,
+      clearedRun: passed && !state.endless && state.week >= state.totalWeeks,
+    };
+    if (!passed) {
+      state.phase = 'gameover';
+    } else if (state.weekSummary.clearedRun) {
+      state.phase = 'victory';
+    } else {
+      state.phase = 'week_summary';
+    }
+  } else {
+    buildAftermarket(state, rng);
+    state.phase = 'aftermarket';
+  }
+
+  state.rngState = rng.state;
+  return { ok: true, report: state.lastReport };
+}
+
+function rollCardOffer(state, rng, color) {
+  const ch = CHARS_BY_ID[state.characterId];
+  const rareProb = state.psychedelicNext ? 0.95 : (ch?.rareBoost ? 0.28 : 0.14);
+  const uncomProb = 0.36;
+  const eligible = CARDS.filter(c => c.color === color && c.rarity !== 'unique' && state.unlockedTypes.includes(c.type));
+  const out = [];
+  for (let i = 0; i < 3; i++) {
+    const r = rng.next();
+    let tier = r < rareProb ? 'rare' : (r < rareProb + uncomProb ? 'uncommon' : 'common');
+    let pool = eligible.filter(c => c.rarity === tier);
+    if (!pool.length) pool = eligible;
+    const picked = rng.pick(pool) || CARDS[0];
+    const marked = (state.characterId === 'black_swan') && rng.chance(0.35);
+    out.push({ cardId: picked.id, marked, picked: false });
+  }
+  return out;
+}
+
+export function buildAftermarket(state, rng) {
+  const ch = CHARS_BY_ID[state.characterId];
+  const optional = !!(ch?.optionalDraft || state.eventId === 'choices_matter');
+  state.draft = {
+    red: rollCardOffer(state, rng, 'red'),
+    green: rollCardOffer(state, rng, 'green'),
+    pickedRed: 0,
+    pickedGreen: 0,
+    optional,
+    maxEach: state.eventId === 'choices_matter' ? 3 : 1,
+    rerollCost: state.eventId === 'choices_matter' ? 4 : 2,
+  };
+  state.psychedelicNext = false;
+
+  const { pillPrice, perkPrice } = getShopPrices(state);
+  state.shop = {
+    pills: [
+      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
+      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
+    ],
+    perkBox: { price: perkPrice, opened: false },
+  };
+  state.perkChoices = null;
+}
+
+export function pickDraftCard(state, side, idx) {
+  if (state.phase !== 'aftermarket' || !state.draft) return { ok: false };
+  const arr = side === 'red' ? state.draft.red : state.draft.green;
+  if (!arr || idx < 0 || idx >= arr.length || arr[idx].picked) return { ok: false };
+  const countKey = side === 'red' ? 'pickedRed' : 'pickedGreen';
+  if (state.draft[countKey] >= state.draft.maxEach) return { ok: false, reason: '이미 선택 완료' };
+
+  const rng = new Rng(state.rngState);
+  const offer = arr[idx];
+  offer.picked = true;
+  state.draft[countKey]++;
+  state.deck.push(createCardInstance(state, offer.cardId, rng, { marked: offer.marked }));
+
+  if (offer.marked && state.characterId === 'black_swan') {
+    state.markedSelected = (state.markedSelected || 0) + 1;
+    if (state.markedSelected % 4 === 0) {
+      state.maxInterestBase = (state.maxInterestBase || 5) + 1;
+    }
+  }
+  state.rngState = rng.state;
+  return { ok: true };
+}
+
+export function rerollDraft(state) {
+  if (state.phase !== 'aftermarket' || !state.draft) return { ok: false };
+  if (state.tokens < state.draft.rerollCost) return { ok: false, reason: '토큰 부족' };
+  const rng = new Rng(state.rngState);
+  state.tokens -= state.draft.rerollCost;
+  state.draft.red = rollCardOffer(state, rng, 'red');
+  state.draft.green = rollCardOffer(state, rng, 'green');
+  state.rngState = rng.state;
+  return { ok: true };
+}
+
+export function buyPill(state, idx) {
+  if (state.phase !== 'aftermarket' || !state.shop) return { ok: false };
+  const item = state.shop.pills[idx];
+  if (!item || item.bought) return { ok: false };
+  if (state.pills.length >= state.maxPillSlots) return { ok: false, reason: '알약 슬롯 가득 참' };
+  if (state.tokens < item.price) return { ok: false, reason: '토큰 부족' };
+
+  const rng = new Rng(state.rngState);
+  state.tokens -= item.price;
+  state.pills.push(item.pillId);
+  const junky = getPerkCount(state, 'junky');
+  if (junky > 0) state.tokens += 2 * junky;
+
+  if (state.eventId === 'demand_shock_e') {
+    item.pillId = rng.pick(PILLS).id; // Refills immediately on Demand Shock!
+  } else {
+    item.bought = true;
+  }
+  state.rngState = rng.state;
+  return { ok: true };
+}
+
+export function openPerkBox(state) {
+  if (state.phase !== 'aftermarket' || !state.shop || state.shop.perkBox.opened) return { ok: false };
+  if (state.tokens < state.shop.perkBox.price) return { ok: false, reason: '토큰 부족' };
+
+  const rng = new Rng(state.rngState);
+  state.tokens -= state.shop.perkBox.price;
+  state.shop.perkBox.opened = true;
+
+  const cursedProb = (state.eventId === 'cursed_week' ? 0.55 : 0.14) + getPerkCount(state, 'seeker_plus') * 0.25;
+  const stdPool = PERKS.filter(p => !p.cursed);
+  const curPool = PERKS.filter(p => p.cursed);
+  const choices = [];
+  const used = new Set();
+  for (let i = 0; i < 3; i++) {
+    const pool = rng.chance(cursedProb) ? curPool : stdPool;
+    const avail = pool.filter(p => !used.has(p.id));
+    const picked = rng.pick(avail.length ? avail : PERKS);
+    used.add(picked.id);
+    choices.push(picked.id);
+  }
+  state.perkChoices = choices;
+  state.rngState = rng.state;
+  return { ok: true, choices };
+}
+
+export function pickPerk(state, idx) {
+  if (!state.perkChoices || idx < 0 || idx >= state.perkChoices.length) return { ok: false };
+  const perkId = state.perkChoices[idx];
+  const ok = addPerkStack(state, perkId, 1);
+  if (!ok) return { ok: false, reason: '특전 슬롯 가득 참(기존 특전 중첩만 가능)' };
+  state.perkChoices = null;
+  return { ok: true, perkId };
+}
+
+export function skipPerkBox(state) {
+  if (!state.perkChoices) return { ok: false };
+  const refund = Math.max(4, Math.floor((state.shop?.perkBox?.price || 15) * 0.52));
+  state.tokens += refund;
+  state.perkChoices = null;
+  return { ok: true, refund };
+}
+
+export function canFinishAftermarket(state) {
+  if (state.phase !== 'aftermarket' || !state.draft) return false;
+  if (state.perkChoices) return false;
+  if (state.draft.optional) return true;
+  return state.draft.pickedRed >= 1 && state.draft.pickedGreen >= 1;
+}
+
+export function finishAftermarket(state) {
+  if (!canFinishAftermarket(state)) return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
+  state.draft = null;
+  state.shop = null;
+  state.dayInWeek++;
+  state.totalDay++;
+  openDay(state);
+  return { ok: true };
+}
+
+export function proceedNextWeek(state, enterEndless = false) {
+  if (state.phase !== 'week_summary' && state.phase !== 'victory') return { ok: false };
+  const rng = new Rng(state.rngState);
+  const ch = CHARS_BY_ID[state.characterId];
+  const prevTarget = state.weekSummary?.target || getWeeklyTarget(state);
+
+  if (enterEndless) state.endless = true;
+
+  // Weekly Balance Reset ($1,000) vs Plutocrat (deduct target only)
+  if (ch?.noWeeklyReset) {
+    state.balance = Math.max(100, state.balance - prevTarget);
+  } else {
+    state.balance = 1000;
+  }
+
+  state.week++;
+  state.dayInWeek = 1;
+  state.totalDay++;
+  state.eventId = rng.pick(EVENTS).id;
+  state.weekSummary = null;
+
+  // Offer NEW CONNECTIONS (unlock new card type + optional pill gift) if types remain
+  const lockedTypes = CONNECTION_TYPES.filter(t => !state.unlockedTypes.includes(t));
+  if (lockedTypes.length > 0) {
+    const offers = rng.shuffle(lockedTypes).slice(0, 3);
+    state.connectionOffer = {
+      types: offers,
+      giftPillId: rng.pick(PILLS).id,
+    };
+    state.phase = 'connection';
+  } else {
+    openDay(state);
+  }
+  state.rngState = rng.state;
+  return { ok: true };
+}
+
+export function pickConnection(state, typeId, acceptGift = true) {
+  if (state.phase !== 'connection' || !state.connectionOffer) return { ok: false };
+  if (!state.connectionOffer.types.includes(typeId)) return { ok: false };
+
+  if (!state.unlockedTypes.includes(typeId)) {
+    state.unlockedTypes.push(typeId);
+  }
+  if (acceptGift && state.pills.length < state.maxPillSlots) {
+    state.pills.push(state.connectionOffer.giftPillId);
+  } else {
+    // Declining gift (or full slots) grants +10 tokens (v1.2 patch rule!)
+    state.tokens += 10;
+  }
+  state.connectionOffer = null;
+  openDay(state);
+  return { ok: true };
+}
+
+export { detectCombos, getEffectiveBuff, getMaxInterest, calcDailyInterest, getPerkCount };

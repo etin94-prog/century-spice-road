@@ -1,0 +1,199 @@
+// Node unit tests for Insider Trading core engine (Phase 1 verification)
+import assert from 'node:assert/strict';
+import {
+  createRun, openDay, moveCard, discardCard, upgradeCard, rotCard,
+  usePill, sellPill, executeDay, pickDraftCard, rerollDraft, finishAftermarket,
+  canFinishAftermarket, buyPill, openPerkBox, pickPerk, skipPerkBox,
+  proceedNextWeek, pickConnection, detectCombos, getWeeklyTarget,
+  getActionCost, getShopPrices, calcDailyInterest, canShortSell, canSkipDay
+} from '../dist/insider-engine.mjs';
+import { CARDS, PERKS, PILLS, EVENTS, CHARACTERS, DIFFICULTIES, TYPES } from '../dist/insider-data.mjs';
+import { addPerkStack } from '../dist/insider-effects.mjs';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log('  [PASS]', name);
+}
+
+console.log('=== Insider Trading Core Engine Unit Tests ===');
+
+test('Data counts match v3.0 Master Spec', () => {
+  assert.equal(Object.keys(TYPES).length, 12);
+  assert.equal(DIFFICULTIES.length, 8);
+  assert.equal(CHARACTERS.length, 11);
+  assert.ok(CARDS.length >= 60, `Expected >=60 cards, got ${CARDS.length}`);
+  assert.equal(PERKS.filter(p => !p.cursed).length, 25);
+  assert.equal(PERKS.filter(p => p.cursed).length, 6);
+  assert.equal(PILLS.length, 12);
+  assert.equal(EVENTS.length, 16);
+});
+
+test('Seeded determinism: identical seed -> identical Day 1 queue & price', () => {
+  const a = createRun({ seed: 'WALLST99', characterId: 'insider', difficultyId: 'intern' });
+  const b = createRun({ seed: 'WALLST99', characterId: 'insider', difficultyId: 'intern' });
+  assert.equal(a.price, b.price);
+  assert.deepEqual(a.queue.map(q => q.cardId), b.queue.map(q => q.cardId));
+  assert.equal(a.balance, 1000);
+  assert.equal(a.tokens, 5);
+  assert.equal(a.deck.length, 14);
+  assert.equal(a.queue.length, 10);
+});
+
+test('Difficulty lengths: Trainee/Intern=6w, Junior=8w, Plutocrat=4w/5w', () => {
+  assert.equal(createRun({ seed: 'A', difficultyId: 'trainee' }).totalWeeks, 6);
+  assert.equal(createRun({ seed: 'A', difficultyId: 'intern' }).totalWeeks, 6);
+  assert.equal(createRun({ seed: 'A', difficultyId: 'junior' }).totalWeeks, 8);
+  assert.equal(createRun({ seed: 'A', characterId: 'plutocrat', difficultyId: 'trainee' }).totalWeeks, 4);
+  assert.equal(createRun({ seed: 'A', characterId: 'plutocrat', difficultyId: 'junior' }).totalWeeks, 5);
+});
+
+test('Daily queue Move/Discard: first action FREE (0), then -1, then -2', () => {
+  const s = createRun({ seed: 'MOVE1', characterId: 'insider', difficultyId: 'trainee' });
+  s.tokens = 10;
+  assert.equal(getActionCost(s, 'move'), 0);
+  assert.equal(moveCard(s, 0, 1).cost, 0);
+  assert.equal(s.tokens, 10);
+  assert.equal(getActionCost(s, 'move'), 1);
+  assert.equal(moveCard(s, 1, 2).cost, 1);
+  assert.equal(s.tokens, 9);
+  assert.equal(getActionCost(s, 'discard'), 2);
+  assert.equal(discardCard(s, 0).cost, 2);
+  assert.equal(s.tokens, 7);
+});
+
+test('Same-TYPE 5+ adjacent combo triggers twice & awards bonus tokens', () => {
+  const s = createRun({ seed: 'COMBO1', characterId: 'insider', difficultyId: 'trainee' });
+  s.tokens = 0;
+  s.price = 100;
+  // Force 5 adjacent Bull III cards followed by 5 Bear I cards
+  s.queue = [
+    ...Array.from({ length: 5 }, (_, i) => ({ uid: 'b' + i, cardId: 'bull_3', bonusPct: 0, bonusTriggers: 0 })),
+    ...Array.from({ length: 5 }, (_, i) => ({ uid: 'r' + i, cardId: 'bear_1', bonusPct: 0, bonusTriggers: 0 })),
+  ];
+  const { comboCount, comboMask } = detectCombos(s, s.queue);
+  assert.equal(comboCount, 2);
+  assert.ok(comboMask.every(Boolean));
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  // Each of 10 combo cards fires twice => 20 ticks!
+  assert.equal(res.report.ticks.length, 20);
+  // 2 combos -> +4 bonus tokens (plus interest if any)
+  assert.ok(s.tokens >= 4);
+});
+
+test('SKIP (+10 Tokens) holds 0 shares, keeps balance unchanged, but STILL moves stock price', () => {
+  const s = createRun({ seed: 'SKIP1', characterId: 'insider', difficultyId: 'trainee' });
+  s.price = 100;
+  s.queue = Array.from({ length: 5 }, (_, i) => ({ uid: 'r' + i, cardId: 'bear_4', bonusPct: 0, bonusTriggers: 0 }));
+  const startBal = s.balance;
+  const startTok = s.tokens;
+  const res = executeDay(s, 'skip');
+  assert.ok(res.ok);
+  assert.equal(s.balance, startBal);
+  assert.ok(s.tokens >= startTok + 10);
+  assert.ok(s.price < 80, `Expected price crash on skip, got ${s.price}`);
+});
+
+test('Pricing Yourself Out guard: cannot Trade when price > balance (without Risk Taker)', () => {
+  const s = createRun({ seed: 'POUT1', characterId: 'insider', difficultyId: 'trainee' });
+  s.price = 1500;
+  s.balance = 1000;
+  const res = executeDay(s, 'trade');
+  assert.equal(res.ok, false);
+  // With Risk Taker (-$1000 credit), buyingPower = 2000 -> can buy 1 share!
+  addPerkStack(s, 'risk_taker', 1);
+  const res2 = executeDay(s, 'trade');
+  assert.equal(res2.ok, true);
+});
+
+test('Recession event disables SKIP and unlocks SHORT SELL (profit on price drop)', () => {
+  const s = createRun({ seed: 'SHORT1', characterId: 'insider', difficultyId: 'trainee' });
+  s.eventId = 'recession';
+  assert.equal(canSkipDay(s), false);
+  assert.equal(canShortSell(s), true);
+  s.price = 100;
+  s.queue = Array.from({ length: 5 }, (_, i) => ({ uid: 'r' + i, cardId: 'bear_5', bonusPct: 0, bonusTriggers: 0 }));
+  const res = executeDay(s, 'short');
+  assert.ok(res.ok);
+  assert.ok(s.balance > 1000, `Expected short profit > 1000, got ${s.balance}`);
+});
+
+test('Forced Dual Draft (Insider) vs Optional Draft (Ape)', () => {
+  const s = createRun({ seed: 'DRAFT1', characterId: 'insider', difficultyId: 'trainee' });
+  executeDay(s, 'skip');
+  assert.equal(s.phase, 'aftermarket');
+  assert.equal(canFinishAftermarket(s), false);
+  pickDraftCard(s, 'red', 0);
+  assert.equal(canFinishAftermarket(s), false);
+  pickDraftCard(s, 'green', 0);
+  assert.equal(canFinishAftermarket(s), true);
+  assert.equal(finishAftermarket(s).ok, true);
+  assert.equal(s.dayInWeek, 2);
+
+  const ape = createRun({ seed: 'DRAFT1', characterId: 'ape', difficultyId: 'trainee' });
+  executeDay(ape, 'skip');
+  assert.equal(canFinishAftermarket(ape), true); // Ape can skip drafting 0 cards!
+});
+
+test('Monday Reset ($1,000), Inflation, NEW CONNECTIONS + declining gift gives +10 Tokens', () => {
+  const s = createRun({ seed: 'WEEK1', characterId: 'insider', difficultyId: 'trainee' });
+  s.dayInWeek = 5;
+  s.balance = 2500; // Exceeds W1 target $1,300
+  executeDay(s, 'skip');
+  assert.equal(s.phase, 'week_summary');
+  assert.equal(s.weekSummary.passed, true);
+  const w1Prices = getShopPrices(s);
+  proceedNextWeek(s);
+  assert.equal(s.week, 2);
+  assert.equal(s.balance, 1000); // Reset to $1,000
+  assert.equal(s.phase, 'connection');
+  const tokBefore = s.tokens;
+  pickConnection(s, s.connectionOffer.types[0], false); // Decline gift -> +10 tokens
+  assert.equal(s.tokens, tokBefore + 10);
+  assert.equal(s.phase, 'market');
+  const w2Prices = getShopPrices(s);
+  assert.ok(w2Prices.perkPrice > w1Prices.perkPrice);
+});
+
+test('Plutocrat keeps balance minus target on Monday', () => {
+  const s = createRun({ seed: 'PLUTO1', characterId: 'plutocrat', difficultyId: 'trainee' });
+  s.dayInWeek = 5;
+  s.balance = 5000;
+  const target = getWeeklyTarget(s);
+  executeDay(s, 'short');
+  s.balance = 5000;
+  s.weekSummary = { week: 1, target, balance: 5000, passed: true, clearedRun: false };
+  s.phase = 'week_summary';
+  proceedNextWeek(s);
+  assert.equal(s.balance, 5000 - target);
+});
+
+test('All 12 pills execute cleanly without NaN or crash', () => {
+  const s = createRun({ seed: 'PILLS1', characterId: 'big_pharma', difficultyId: 'trainee' });
+  s.maxPillSlots = 15;
+  for (const p of PILLS) {
+    s.pills = [p.id];
+    const r = usePill(s, 0);
+    assert.ok(r.ok, `Pill ${p.id} failed`);
+    assert.ok(Number.isFinite(s.price) && s.price > 0);
+    assert.ok(Number.isFinite(s.tokens) && s.tokens >= 0);
+  }
+});
+
+test('Falling Knife Upgrade & Lord of the Flies ROT work', () => {
+  const fk = createRun({ seed: 'FK1', characterId: 'falling_knife', difficultyId: 'trainee' });
+  assert.equal(getActionCost(fk, 'upgrade'), 0);
+  assert.equal(upgradeCard(fk, 0).ok, true);
+  assert.equal(fk.queue[0].bonusTriggers, 1);
+
+  const lf = createRun({ seed: 'LF1', characterId: 'flies', difficultyId: 'trainee' });
+  const beforeDeck = lf.deck.length;
+  const beforeTok = lf.tokens;
+  assert.equal(rotCard(lf, 0).ok, true);
+  assert.equal(lf.deck.length, beforeDeck - 1);
+  assert.equal(lf.tokens, beforeTok + 2);
+});
+
+console.log(`\nALL ${passed} UNIT TESTS PASSED!`);
