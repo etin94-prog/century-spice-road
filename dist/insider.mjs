@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=4';
+} from './insider-data.mjs?v=5';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,9 +11,9 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=4';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=4';
-import { createInsiderSave } from './insider-save.mjs?v=4';
+} from './insider-engine.mjs?v=5';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=5';
+import { createInsiderSave } from './insider-save.mjs?v=5';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -156,7 +156,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=4'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=5'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -319,9 +319,11 @@ function renderGame() {
     <div class="term-shell">
       <!-- ZONE 1: LEFT SIDEBAR -->
       <aside class="term-left">
-        <div class="left-brand">
+        <div class="left-brand" style="flex-wrap:wrap;gap:4px">
           <button class="util-btn" data-act="go-title">← 메뉴</button>
           <span class="char-badge" style="color:${ch.color}">${esc(ch.ko)}</span>
+          <button class="util-btn ${meta.landscape ? 'active' : ''}" style="border-color:var(--cyan);color:var(--cyan)" data-act="toggle-landscape">↔ 가로</button>
+          <button class="util-btn ${fsOn ? 'active' : ''}" style="border-color:var(--gold);color:var(--gold)" data-act="toggle-fs">⛶ 전체</button>
         </div>
 
         <div class="week-box">
@@ -366,8 +368,6 @@ function renderGame() {
         <div class="left-utils">
           <button class="util-btn" data-act="open-deck">덱 (${state.deck.length})</button>
           <button class="util-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
-          <button class="util-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로</button>
-          <button class="util-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체</button>
           <button class="util-btn" data-act="open-codex">도감</button>
           <button class="util-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
