@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=3';
+} from './insider-data.mjs?v=4';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,9 +11,9 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=3';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=3';
-import { createInsiderSave } from './insider-save.mjs?v=3';
+} from './insider-engine.mjs?v=4';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=4';
+import { createInsiderSave } from './insider-save.mjs?v=4';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -152,7 +152,11 @@ function sanitizeRun(s) {
 let meta = saveApi.load();
 if (new URLSearchParams(location.search).has('reset')) {
   meta.run = null;
-  try { localStorage.removeItem('insider-trading-save-v1'); } catch {}
+  try {
+    localStorage.removeItem('insider-trading-save-v1');
+    sessionStorage.removeItem('account-sync-reloaded');
+  } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=4'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
