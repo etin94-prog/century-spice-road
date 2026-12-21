@@ -204,8 +204,8 @@ try {
   const disBefore = await cdp.evalJS(`document.querySelector('[data-act="finish-am"]').disabled`);
   assert.equal(disBefore, true, 'finish-am should be disabled before picking red+green');
   await cdp.evalJS(`(() => {
-    document.querySelector('.offer-card.red').click();
-    document.querySelector('.offer-card.green').click();
+    document.querySelector('.d-card.red').click();
+    document.querySelector('.d-card.green').click();
   })()`);
   const disAfter = await cdp.evalJS(`document.querySelector('[data-act="finish-am"]').disabled`);
   assert.equal(disAfter, false, 'finish-am should be enabled after picking red+green');
