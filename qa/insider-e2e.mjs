@@ -175,11 +175,13 @@ try {
   })()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
 
-  // Close first-run tutorial dialog if open
-  await cdp.evalJS(`(() => {
-    const b = document.querySelector('dialog[open] [data-act="close-modal"]');
-    if (b) b.click();
-  })()`);
+  // Verify 5-step interactive spotlight tutorial opens on first run, capture screenshot, step & skip
+  await cdp.waitFor(`!!document.querySelector('[data-act="tut-next"]')`);
+  await new Promise(r => setTimeout(r, 150));
+  await cdp.screenshot(path.join(SHOT_DIR, '02t-tutorial-1366.png'));
+  await cdp.evalJS(`document.querySelector('[data-act="tut-next"]').click()`);
+  await cdp.waitFor(`document.querySelector('.tut-step')?.textContent.includes('2 / 5')`);
+  await cdp.evalJS(`document.querySelector('[data-act="tut-skip"]').click()`);
   await new Promise(r => setTimeout(r, 150));
   await checkOverflow('Market 1366x768');
   await cdp.screenshot(path.join(SHOT_DIR, '02-market-1366.png'));

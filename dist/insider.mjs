@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=5';
+} from './insider-data.mjs?v=6';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,9 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=5';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=5';
-import { createInsiderSave } from './insider-save.mjs?v=5';
+} from './insider-engine.mjs?v=6';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=6';
+import { createInsiderSave } from './insider-save.mjs?v=6';
+import { createTradingAudio } from './insider-audio.mjs?v=6';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -59,34 +60,21 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
 }
 
-// --- Web Audio Synthesizer ---
-let audioCtx = null;
-function playTone(freq, dur = 0.08, type = 'triangle', vol = 0.12) {
-  if (meta.muted) return;
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + dur);
-  } catch {}
-}
+// --- Procedural Wall Street BGM & Dynamic Balatro-style SFX ---
+const audio = createTradingAudio(() => meta);
 const sfx = {
-  click: () => playTone(520, 0.04, 'square', 0.06),
-  bull: (step = 0) => playTone(440 + Math.min(12, step) * 42, 0.09, 'triangle', 0.12),
-  bear: () => playTone(190, 0.11, 'sawtooth', 0.10),
-  combo: () => { playTone(660, 0.1, 'triangle', 0.14); setTimeout(() => playTone(880, 0.14, 'triangle', 0.14), 70); },
-  token: () => playTone(780, 0.08, 'sine', 0.12),
-  win: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 0.15, 'triangle', 0.14), i * 85)); },
-  lose: () => { [330, 277, 220].forEach((f, i) => setTimeout(() => playTone(f, 0.18, 'sawtooth', 0.11), i * 110)); },
+  click: () => audio.sfx.click(),
+  bell: () => audio.sfx.bell(),
+  combo: () => audio.sfx.combo(),
+  token: () => audio.sfx.token(),
+  pill: () => audio.sfx.pill(),
+  win: () => audio.sfx.win(),
+  lose: () => audio.sfx.lose(),
+  bullTick: (s, big, combo) => audio.sfx.bullTick(s, big, combo),
+  bearTick: (s, big) => audio.sfx.bearTick(s, big),
+  flatTick: () => audio.sfx.flatTick(),
 };
+document.addEventListener('pointerdown', () => audio.unlock(), { once: false, passive: true });
 
 // --- Fullscreen & Landscape Mode Options ---
 function isFullscreen() {
@@ -156,7 +144,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=5'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=6'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -176,6 +164,37 @@ let animTicks = [];
 let animIdx = -1;
 let animPrice = 100;
 let animLog = '장 개장 준비 완료 — 큐를 확인하고 [거래] 또는 [건너뛰기]를 선택하세요.';
+let animPop = null; // { text, cls, id }
+let animFlash = ''; // 'shake-big flash-green' | 'shake-big flash-red' | ''
+let tutStep = -1; // -1 = hidden, 0..4 = active spotlight tutorial step
+
+const TUTORIAL_STEPS = [
+  {
+    target: '.stat-card.quota',
+    title: '① 금요일 목표(QUOTA) & 월요일 리셋',
+    body: '월~금 5거래일 안에 보유 현금을 금요일 목표액 이상으로 불려야 합니다. 매주 월요일 현금은 $1,000으로 리셋되지만 주가는 그대로 이월됩니다!',
+  },
+  {
+    target: '.chart-panel',
+    title: '② 실시간 캔들스틱 차트 & 사운드',
+    body: '거래(TRADE)나 건너뛰기(SKIP)를 실행하면 카드가 한 장씩 발동하며 캔들이 움직이고, 연속 상승/대폭락에 맞춰 효과음·타격감·배속이 함께 반응합니다.',
+  },
+  {
+    target: '.queue-row',
+    title: '③ 10장 카드 큐 & 5장 동종 콤보',
+    body: '같은 타입 카드 5장 이상을 나란히 붙이면 황금 줄무늬 콤보가 켜져 2회 발동 + 보너스 토큰을 받습니다. 카드를 드래그하거나 선택해 순서를 바꾸세요(매일 첫 조작 무료!).',
+  },
+  {
+    target: '.action-bar',
+    title: '④ 거래(TRADE) vs 건너뛰기(SKIP)',
+    body: '거래는 전액 매수 → 장 마감 자동 매도입니다. 건너뛰기는 0주 상태로 +10 토큰을 얻지만 카드가 그대로 발동해 주가를 움직이므로, 고평가된 주가를 낮추는 핵심 전략입니다!',
+  },
+  {
+    target: '.rig-panel',
+    title: '⑤ 특전(PERKS) & 알약(PILLS) · 화면 모드',
+    body: '특전은 최대 10칸(동일 특전 중첩 가능), 보유 알약은 한 화면에 나란히 2개씩 표시되어 즉시 사용/판매할 수 있습니다. 상단 [↔ 가로] · [⛶ 전체]로 편한 화면을 선택하세요!',
+  },
+];
 
 function recordSeen(s) {
   if (!s) return;
@@ -238,8 +257,9 @@ function renderTitle() {
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드 ${meta.landscape ? 'ON' : 'OFF'}</button>
           <button class="pill-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체화면</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
-          <button class="pill-btn" data-act="open-help">규칙</button>
+          <button class="pill-btn" data-act="open-help">튜토리얼</button>
           ${state ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>` : ''}
+          <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM OFF' : '♪ BGM'}</button>
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
       </div>
@@ -368,6 +388,8 @@ function renderGame() {
         <div class="left-utils">
           <button class="util-btn" data-act="open-deck">덱 (${state.deck.length})</button>
           <button class="util-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
+          <button class="util-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
+          <button class="util-btn" data-act="open-help">튜토</button>
           <button class="util-btn" data-act="open-codex">도감</button>
           <button class="util-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
@@ -378,7 +400,10 @@ function renderGame() {
         <!-- ZONE 2: UPPER CHART + PERKS/PILLS -->
         <div class="upper-stage">
           <section class="chart-panel">
-            <div class="chart-wrap"><canvas id="chart-canvas"></canvas></div>
+            <div class="chart-wrap ${animFlash}">
+              <canvas id="chart-canvas"></canvas>
+              ${animPop ? `<div class="chart-pop ${animPop.cls}" data-pop-id="${animPop.id}">${esc(animPop.text)}</div>` : ''}
+            </div>
             <div class="ticker-log">${esc(animLog)}</div>
           </section>
 
@@ -432,6 +457,38 @@ function renderGame() {
     activeIndex: animating ? animIdx : -1,
     mode: state.lastReport?.mode || 'trade',
   });
+
+  renderTutorialOverlay();
+}
+
+function renderTutorialOverlay() {
+  document.querySelectorAll('.tut-spotlight').forEach(el => el.classList.remove('tut-spotlight'));
+  document.getElementById('tut-layer')?.remove();
+  if (tutStep < 0 || tutStep >= TUTORIAL_STEPS.length || uiScreen !== 'play') return;
+  const st = TUTORIAL_STEPS[tutStep];
+  const target = document.querySelector(st.target);
+  if (target) target.classList.add('tut-spotlight');
+
+  const wrap = document.createElement('div');
+  wrap.id = 'tut-layer';
+  wrap.innerHTML = `
+    <div class="tut-backdrop"></div>
+    <div class="tut-card" role="dialog" aria-label="단계별 튜토리얼">
+      <div class="tut-step">TUTORIAL ${tutStep + 1} / ${TUTORIAL_STEPS.length}</div>
+      <h3 class="tut-title">${esc(st.title)}</h3>
+      <p class="tut-body">${esc(st.body)}</p>
+      <div class="tut-actions">
+        <button class="util-btn" data-act="tut-skip">건너뛰기</button>
+        <div style="display:flex;gap:6px">
+          ${tutStep > 0 ? `<button class="util-btn" data-act="tut-prev">← 이전</button>` : ''}
+          <button class="btn-trade" style="min-height:34px;padding:4px 14px;font-size:12.5px" data-act="tut-next">
+            ${tutStep >= TUTORIAL_STEPS.length - 1 ? '시작하기 ✓' : '다음 →'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
 }
 
 function renderMarketLower(ch, comboMask, comboCount, estShares) {
@@ -630,14 +687,15 @@ function renderWeekEndLower() {
   `;
 }
 
-// --- Animated Day Execution ---
+// --- Animated Day Execution (Balatro-style dynamic tick rhythm, shake, flash, popup & BGM boost) ---
 async function runAnimatedDay(mode) {
   if (animating) return;
+  audio.unlock();
   const prevPrice = state.price;
   const res = executeDay(state, mode);
   if (!res.ok) {
     showToast(res.reason || '실행 불가');
-    sfx.bear();
+    sfx.bearTick(0, false);
     return;
   }
   const rep = res.report;
@@ -645,26 +703,61 @@ async function runAnimatedDay(mode) {
   animTicks = rep.ticks;
   animIdx = -1;
   animPrice = prevPrice;
+  animPop = null;
+  animFlash = '';
   selectedSlot = -1;
+  audio.setIntense(true);
 
-  if (rep.comboCount > 0) sfx.combo();
-  else sfx.click();
+  // Opening bell chime!
+  sfx.bell();
+  if (rep.comboCount > 0) setTimeout(() => sfx.combo(), 90);
+  render();
+  const speed = Math.max(1, meta.speed || 1);
+  await new Promise(r => setTimeout(r, Math.round(140 / speed)));
 
-  const delayMs = Math.max(25, Math.round(160 / (meta.speed || 1)));
+  let bullStreak = 0;
+  let bearStreak = 0;
   for (let i = 0; i < animTicks.length; i++) {
     animIdx = i;
     const tk = animTicks[i];
     animPrice = tk.close;
-    animLog = `[${i + 1}/${animTicks.length}] ${tk.name} ${tk.pct >= 0 ? '+' : ''}${tk.pct}% → ${formatPrice(tk.close)}${tk.note ? ` (${tk.note})` : ''}`;
-    if (tk.pct > 0) sfx.bull(i);
-    else if (tk.pct < 0) sfx.bear();
+    const pctVal = Number(tk.pct || 0);
+    const isBig = Math.abs(pctVal) >= 6;
+    const isCombo = !!tk.combo;
+
+    if (pctVal > 0) {
+      bullStreak++;
+      bearStreak = 0;
+      sfx.bullTick(bullStreak - 1, isBig, isCombo);
+      animFlash = isBig ? 'shake-big flash-green' : 'flash-green';
+      animPop = { id: `${i}-${Date.now()}`, text: `${isCombo ? 'COMBO ' : ''}+${pctVal}%`, cls: isCombo ? 'combo' : 'up' };
+    } else if (pctVal < 0) {
+      bearStreak++;
+      bullStreak = 0;
+      sfx.bearTick(bearStreak - 1, isBig);
+      animFlash = isBig ? 'shake-big flash-red' : 'flash-red';
+      animPop = { id: `${i}-${Date.now()}`, text: `${pctVal}%`, cls: 'down' };
+    } else {
+      sfx.flatTick();
+      animFlash = '';
+      animPop = { id: `${i}-${Date.now()}`, text: '0%', cls: 'up' };
+    }
+
+    const modeTag = mode === 'skip' ? '[SKIP]' : (mode === 'short' ? '[SHORT]' : '[TRADE]');
+    animLog = `${modeTag} [${i + 1}/${animTicks.length}] ${tk.name} ${pctVal >= 0 ? '+' : ''}${pctVal}% → ${formatPrice(tk.close)}${tk.note ? ` (${tk.note})` : ''}`;
     render();
-    await new Promise(r => setTimeout(r, delayMs));
+
+    // Dynamic Balatro-style pacing: big moves hit slower for drama, combos snap faster!
+    const baseMs = isBig ? 320 : (isCombo ? 165 : 220);
+    await new Promise(r => setTimeout(r, Math.max(38, Math.round(baseMs / speed))));
   }
 
+  audio.setIntense(false);
   animating = false;
   animTicks = [];
   animIdx = -1;
+  animPop = null;
+  animFlash = '';
   if (state.phase === 'gameover') {
     sfx.lose();
     meta.runsPlayed++;
@@ -672,7 +765,7 @@ async function runAnimatedDay(mode) {
     sfx.win();
     meta.runsPlayed++;
     meta.wins++;
-  } else if (rep.profit > 0) {
+  } else if (rep.profit > 0 || mode === 'skip') {
     sfx.token();
   }
   animLog = rep.log.length ? rep.log.join(' · ') : `마감 완료: ${formatPrice(rep.closePrice)} (${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)})`;
@@ -761,11 +854,33 @@ document.addEventListener('click', (e) => {
   const act = btn.dataset.act;
 
   if (act === 'close-modal') { modal.close(); return; }
-  if (act === 'toggle-mute') { meta.muted = !meta.muted; persist(); render(); return; }
+  if (act === 'toggle-mute') { meta.muted = !meta.muted; audio.syncPrefs(); persist(); render(); return; }
+  if (act === 'toggle-bgm') {
+    meta.bgmMuted = !meta.bgmMuted;
+    if (!meta.bgmMuted) { meta.muted = false; audio.unlock(); audio.startBgm(); }
+    else { audio.stopBgm(); }
+    persist();
+    showToast(meta.bgmMuted ? 'BGM 꺼짐' : '♪ 트레이딩 BGM 켜짐');
+    render();
+    return;
+  }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); return; }
+  if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
+  if (act === 'tut-next') {
+    sfx.click();
+    if (tutStep >= TUTORIAL_STEPS.length - 1) { tutStep = -1; meta.tutorialDone = true; persist(); }
+    else tutStep++;
+    renderTutorialOverlay();
+    return;
+  }
   if (act === 'toggle-fs') { toggleFullscreen(); return; }
   if (act === 'toggle-landscape') { toggleLandscape(); return; }
   if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : 1); persist(); render(); return; }
-  if (act === 'open-help') { showHelpModal(false); return; }
+  if (act === 'open-help') {
+    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    else showHelpModal(false);
+    return;
+  }
   if (act === 'open-codex') { showCodexModal(); return; }
   if (act === 'open-deck' && state) { showDeckModal(); return; }
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
@@ -796,9 +911,10 @@ document.addEventListener('click', (e) => {
     render();
     sfx.click();
     if (!meta.tutorialDone) {
+      tutStep = 0;
       meta.tutorialDone = true;
       persist();
-      showHelpModal(true);
+      renderTutorialOverlay();
     }
     return;
   }
@@ -827,7 +943,7 @@ document.addEventListener('click', (e) => {
     if (r.ok) { selectedSlot = -1; sfx.token(); showToast('부패 완료 (+2 토큰)'); persist(); render(); } else showToast(r.reason || '부패 불가');
   } else if (act === 'use-pill') {
     const r = usePill(state, Number(btn.dataset.idx));
-    if (r.ok) { sfx.combo(); showToast(r.msg); persist(); render(); }
+    if (r.ok) { sfx.pill(); showToast(r.msg); persist(); render(); }
   } else if (act === 'sell-pill') {
     const r = sellPill(state, Number(btn.dataset.idx));
     if (r.ok) { sfx.token(); showToast('알약 판매 (+2 토큰)'); persist(); render(); }
