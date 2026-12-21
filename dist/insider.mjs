@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs';
+} from './insider-data.mjs?v=3';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,9 +11,9 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs';
-import { createInsiderSave } from './insider-save.mjs';
+} from './insider-engine.mjs?v=3';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=3';
+import { createInsiderSave } from './insider-save.mjs?v=3';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -132,8 +132,33 @@ const saveApi = createInsiderSave((remote) => {
   }
 });
 
+function sanitizeRun(s) {
+  if (!s || typeof s !== 'object') return null;
+  if (!Array.isArray(s.deck) || !Array.isArray(s.queue) || !Array.isArray(s.perks) || !Array.isArray(s.pills)) return null;
+  if (!Number.isFinite(s.price) || s.price <= 0 || !Number.isFinite(s.balance)) return null;
+  if (!s.characterId || !CHARS_BY_ID[s.characterId]) s.characterId = 'insider';
+  if (!s.difficultyId || !DIFFS_BY_ID[s.difficultyId]) s.difficultyId = 'trainee';
+  if (!s.maxPerkSlots || s.maxPerkSlots < 1) s.maxPerkSlots = 10;
+  if (!s.maxPillSlots || s.maxPillSlots < 1) s.maxPillSlots = 2;
+  if (!Number.isFinite(s.openPrice) || s.openPrice <= 0) s.openPrice = s.price;
+  if (!Array.isArray(s.priceHistory)) s.priceHistory = [s.price];
+  if (!Array.isArray(s.unlockedTypes) || !s.unlockedTypes.length) s.unlockedTypes = ['bull', 'bear'];
+  if (!['market', 'aftermarket', 'connection', 'week_summary', 'victory', 'gameover'].includes(s.phase)) s.phase = 'market';
+  if (s.phase === 'aftermarket' && (!s.draft || !s.shop)) s.phase = 'market';
+  if (s.phase === 'connection' && (!s.connectionOffer || !Array.isArray(s.connectionOffer.types))) s.phase = 'market';
+  return s;
+}
+
 let meta = saveApi.load();
-let state = meta.run || null;
+if (new URLSearchParams(location.search).has('reset')) {
+  meta.run = null;
+  try { localStorage.removeItem('insider-trading-save-v1'); } catch {}
+}
+let state = sanitizeRun(meta.run);
+if (meta.run && !state) {
+  meta.run = null;
+  saveApi.save(meta);
+}
 document.body.classList.toggle('force-landscape', !!meta.landscape);
 
 let uiScreen = state ? 'play' : 'title';
@@ -169,14 +194,28 @@ function esc(s) {
 
 const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
 
-// --- Rendering ---
+// --- Rendering (with Error Boundary so a bad save can never freeze the page) ---
 function render() {
-  if (uiScreen === 'title' || !state) {
+  try {
+    if (uiScreen === 'title' || !state) {
+      app.classList.remove('is-play');
+      renderTitle();
+    } else {
+      app.classList.add('is-play');
+      renderGame();
+    }
+  } catch (err) {
+    console.error('[Insider Trading] render error, recovering to title:', err);
+    animating = false;
+    animTicks = [];
+    animIdx = -1;
+    state = null;
+    meta.run = null;
+    uiScreen = 'title';
+    try { saveApi.save(meta); } catch {}
     app.classList.remove('is-play');
     renderTitle();
-  } else {
-    app.classList.add('is-play');
-    renderGame();
+    showToast('이전 화면 상태를 초기화해 복구했습니다.');
   }
 }
 
@@ -196,6 +235,7 @@ function renderTitle() {
           <button class="pill-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체화면</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
           <button class="pill-btn" data-act="open-help">규칙</button>
+          ${state ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>` : ''}
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
       </div>
@@ -727,6 +767,18 @@ document.addEventListener('click', (e) => {
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'go-title') { uiScreen = 'title'; render(); return; }
+  if (act === 'reset-save') {
+    state = null;
+    meta.run = null;
+    animating = false;
+    animTicks = [];
+    animIdx = -1;
+    uiScreen = 'title';
+    persist();
+    render();
+    showToast('진행 중이던 저장 데이터를 초기화했습니다.');
+    return;
+  }
   if (act === 'resume-run' && state) { uiScreen = 'play'; render(); return; }
 
   if (act === 'start-run') {

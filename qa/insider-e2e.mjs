@@ -262,11 +262,11 @@ try {
   await cdp.send('Page.navigate', { url: `${baseUrl}/index.html` });
   await cdp.waitFor(`!!document.querySelector('#tab-roguelike')`);
   await cdp.evalJS(`document.querySelector('#tab-roguelike').click()`);
-  await cdp.waitFor(`!!document.querySelector('a[href="insider.html"]')`);
-  const cardText = await cdp.evalJS(`document.querySelector('a[href="insider.html"]').innerText`);
+  await cdp.waitFor(`!!document.querySelector('a[href^="insider.html"]')`);
+  const cardText = await cdp.evalJS(`document.querySelector('a[href^="insider.html"]').innerText`);
   assert.ok(cardText.includes('인사이더 트레이딩'), `Lobby card missing title: ${cardText}`);
   await cdp.screenshot(path.join(SHOT_DIR, '06-lobby-roguelike-1366.png'));
-  await cdp.evalJS(`document.querySelector('a[href="insider.html"]').click()`);
+  await cdp.evalJS(`document.querySelector('a[href^="insider.html"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
   const resumedDeck = await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').textContent`);
   assert.ok(resumedDeck.includes('16'), `Expected lobby->insider resume deck (16), got: ${resumedDeck}`);

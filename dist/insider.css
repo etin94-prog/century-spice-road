@@ -40,7 +40,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .spr-type {
   --spr-sz: 44px;
   display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-types.webp');
+  background-image: url('insider-types.webp?v=3');
   background-repeat: no-repeat;
   background-size: calc(var(--spr-sz) * 12) var(--spr-sz);
   background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
@@ -53,7 +53,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .spr-pill {
   --spr-sz: 32px;
   display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-items.webp');
+  background-image: url('insider-items.webp?v=3');
   background-repeat: no-repeat;
   background-size: calc(var(--spr-sz) * 12) var(--spr-sz);
   background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
@@ -63,7 +63,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 .spr-perk {
   --spr-sz: 34px;
   display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-perks.webp');
+  background-image: url('insider-perks.webp?v=3');
   background-repeat: no-repeat;
   background-size: calc(var(--spr-sz) * 8) var(--spr-sz);
   background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
