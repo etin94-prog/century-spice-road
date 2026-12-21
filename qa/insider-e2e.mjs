@@ -218,7 +218,7 @@ try {
   await cdp.send('Page.reload', {});
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
   const hudText = await cdp.evalJS(`document.body.innerText`);
-  assert.ok(hudText.includes('화'), 'Expected Day 2 (화) restored after reload');
+  assert.ok(hudText.includes('DAY 2') || hudText.includes('TUE'), 'Expected Day 2 (TUE) restored after reload');
   const deckText2 = await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').textContent`);
   assert.ok(deckText2.includes('16'), `Expected deck (16) after reload, got: ${deckText2}`);
   // Also verify menu -> resume button flow
@@ -226,7 +226,7 @@ try {
   await cdp.waitFor(`!!document.querySelector('[data-act="resume-run"]')`);
   const resumeText = await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').textContent`);
   console.log('  [SAVE/RESUME] Resume button:', resumeText.trim());
-  assert.ok(resumeText.includes('1주차 화'), `Expected 1주차 화, got: ${resumeText}`);
+  assert.ok(resumeText.includes('1주차 TUE'), `Expected 1주차 TUE, got: ${resumeText}`);
   await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
 
@@ -242,6 +242,15 @@ try {
   await cdp.setViewport(390, 844);
   await checkOverflow('Market 390x844');
   await cdp.screenshot(path.join(SHOT_DIR, '04-market-390x844.png'));
+
+  console.log('=== 2b. Toggle Forced Landscape on 390x844 ===');
+  await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
+  await new Promise(r => setTimeout(r, 200));
+  const hasFL = await cdp.evalJS(`document.body.classList.contains('force-landscape')`);
+  assert.equal(hasFL, true, 'force-landscape class should be enabled');
+  await cdp.screenshot(path.join(SHOT_DIR, '04b-force-landscape-390x844.png'));
+  await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
+  await new Promise(r => setTimeout(r, 150));
 
   console.log('=== 3. Mobile Landscape 844x390 ===');
   await cdp.setViewport(844, 390);

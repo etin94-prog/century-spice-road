@@ -1,4 +1,5 @@
 // Account-sync + localStorage Save/Resume for Insider Trading
+// Implements full balatro-save.mjs contract (migrate, legacy, encode, decode, valid)
 const LOCAL_KEY = 'insider-trading-save-v1';
 
 const defaultMeta = () => ({
@@ -13,26 +14,55 @@ const defaultMeta = () => ({
   tutorialDone: false,
   muted: false,
   speed: 1,
+  landscape: false,
 });
 
-const valid = (d) => d && typeof d === 'object' && (!d.run || (d.run.seed && Array.isArray(d.run.deck)));
+const valid = (d) => !!(d && typeof d === 'object' && (!d.run || (typeof d.run.seed === 'string' && Array.isArray(d.run.deck))));
 
 let connectFn = null;
 try {
-  const mod = await import(document.querySelector('script[data-balatro-lobby]')?.src || './balatro-save.mjs?v=sync-limit-1');
-  connectFn = mod.connect || null;
+  const src = document.querySelector('script[data-balatro-lobby]')?.src || './balatro-save.mjs?v=sync-limit-1';
+  const mod = await import(src);
+  connectFn = typeof mod.connect === 'function' ? mod.connect : null;
 } catch {
   connectFn = null;
 }
 
+const record = 'insider-v1';
+const guest = '__' + record + ':';
 const game = {
   id: 'insider',
-  record: 'insider-v1',
+  record,
   valid,
+  legacyRecord: 'sync-insider-run',
   async encode(entry) { return entry; },
   async decode(entry) {
     if (!valid(entry?.data)) throw Error('invalid insider save');
     return entry;
+  },
+  legacy(keys) {
+    const raw = keys?.[LOCAL_KEY]?.v;
+    if (!raw) return null;
+    try {
+      const data = JSON.parse(raw);
+      return valid(data) ? data : null;
+    } catch {
+      return null;
+    }
+  },
+  migrate(owner, key, fresh) {
+    try {
+      const get = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+      const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+      if (!get(key)) {
+        const local = get(LOCAL_KEY);
+        if (valid(local)) put(key, fresh(local));
+      }
+      if (owner && !get(key) && get(guest)) {
+        put(key, get(guest));
+        localStorage.removeItem(guest);
+      }
+    } catch {}
   },
 };
 
@@ -46,15 +76,15 @@ export function createInsiderSave(onRemote) {
   };
 
   let handle = null;
-  if (connectFn) {
+  // Never force-reload mid-play from background sync
+  if (connectFn && location.protocol !== 'file:') {
     try {
       handle = connectFn({
         game,
-        onData(data) {
-          if (valid(data)) {
-            try { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); } catch {}
-            onRemote?.({ ...defaultMeta(), ...data });
-          }
+        notify() {},
+        reload() {
+          const fresh = loadLocal();
+          if (valid(fresh)) onRemote?.(fresh);
         },
       });
       handle.start?.();

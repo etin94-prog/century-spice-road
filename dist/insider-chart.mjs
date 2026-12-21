@@ -1,4 +1,4 @@
-// Real-time Candlestick Chart Renderer for Insider Trading
+// Real-time Candlestick Chart Renderer for Insider Trading (Terminal CRT Style)
 export function formatPrice(p) {
   if (!Number.isFinite(p)) return '$0.00';
   if (p >= 1e6) return '$' + (p / 1e6).toFixed(2) + 'M';
@@ -21,8 +21,8 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   if (!canvas) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
-  const w = Math.max(240, Math.floor(rect.width || 600));
-  const h = Math.max(110, Math.floor(rect.height || 180));
+  const w = Math.max(220, Math.floor(rect.width || 600));
+  const h = Math.max(110, Math.floor(rect.height || 220));
   if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
@@ -30,16 +30,16 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Dark Wall Street terminal background
-  ctx.fillStyle = '#090d16';
+  // Deep dark trading terminal CRT background
+  ctx.fillStyle = '#080b12';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle horizontal & vertical terminal grid
-  const padL = 56, padR = 14, padT = 14, padB = 18;
+  const padL = 10, padR = 64, padT = 22, padB = 18;
   const cw = w - padL - padR;
   const ch = h - padT - padB;
 
-  ctx.strokeStyle = 'rgba(72, 98, 140, 0.18)';
+  // Gridlines (subtle terminal green-slate)
+  ctx.strokeStyle = 'rgba(54, 78, 108, 0.28)';
   ctx.lineWidth = 1;
   for (let i = 0; i <= 4; i++) {
     const y = Math.round(padT + (ch * i) / 4) + 0.5;
@@ -48,8 +48,15 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
     ctx.lineTo(w - padR, y);
     ctx.stroke();
   }
+  for (let i = 0; i <= 10; i++) {
+    const x = Math.round(padL + (cw * i) / 10) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, padT);
+    ctx.lineTo(x, padT + ch);
+    ctx.stroke();
+  }
 
-  // Build candle list: either live ticks (during/after day run) or recent price history preview
+  // Build candles
   let candles = [];
   if (ticks.length > 0) {
     candles = ticks;
@@ -71,26 +78,26 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   if (currentPrice < minP) minP = currentPrice;
   if (currentPrice > maxP) maxP = currentPrice;
   const span = Math.max(maxP - minP, Math.max(openPrice * 0.08, 0.001));
-  const lo = Math.max(0, minP - span * 0.14);
-  const hi = maxP + span * 0.14;
+  const lo = Math.max(0, minP - span * 0.16);
+  const hi = maxP + span * 0.16;
   const yOf = (val) => padT + ch - ((val - lo) / Math.max(1e-9, hi - lo)) * ch;
 
-  // Y-axis price labels
-  ctx.fillStyle = '#7f93b2';
-  ctx.font = '11px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'right';
+  // Right Y-axis price labels (like TradingView / Insider Trading)
+  ctx.fillStyle = '#7388a8';
+  ctx.font = '10.5px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   for (let i = 0; i <= 4; i++) {
     const v = hi - ((hi - lo) * i) / 4;
     const y = padT + (ch * i) / 4;
-    ctx.fillText(formatPrice(v), padL - 6, y);
+    ctx.fillText(formatPrice(v), w - padR + 6, y);
   }
 
-  // Dashed Open / Entry price line
+  // Dashed Open / Entry reference line
   const openY = Math.round(yOf(openPrice)) + 0.5;
   ctx.save();
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = mode === 'short' ? 'rgba(241, 196, 15, 0.7)' : 'rgba(120, 210, 255, 0.55)';
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = mode === 'short' ? 'rgba(245, 194, 56, 0.72)' : 'rgba(94, 214, 255, 0.58)';
   ctx.beginPath();
   ctx.moveTo(padL, openY);
   ctx.lineTo(w - padR, openY);
@@ -100,7 +107,7 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   // Draw candlesticks
   const count = Math.max(10, candles.length);
   const step = cw / count;
-  const bodyW = Math.max(4, Math.min(18, Math.floor(step * 0.62)));
+  const bodyW = Math.max(6, Math.min(26, Math.floor(step * 0.62)));
 
   for (let i = 0; i < candles.length; i++) {
     const t = candles[i];
@@ -112,39 +119,60 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
     const up = t.close >= t.open;
     const isActive = i === activeIndex;
 
-    // Combo glow column behind candle
+    // Combo column glow
     if (t.combo) {
-      ctx.fillStyle = up ? 'rgba(46, 204, 113, 0.14)' : 'rgba(231, 76, 60, 0.14)';
+      ctx.fillStyle = up ? 'rgba(38, 212, 112, 0.16)' : 'rgba(240, 72, 72, 0.16)';
       ctx.fillRect(cx - step * 0.45, padT, step * 0.9, ch);
     }
 
     // Wick
-    ctx.strokeStyle = up ? '#2ecc71' : '#e74c3c';
-    ctx.lineWidth = isActive ? 2 : 1;
+    ctx.strokeStyle = isActive ? '#fff8c4' : (up ? '#7ff0a9' : '#ff9898');
+    ctx.lineWidth = isActive ? 2 : 1.5;
     ctx.beginPath();
-    ctx.moveTo(cx + 0.5, yH);
-    ctx.lineTo(cx + 0.5, yL);
+    ctx.moveTo(cx, yH);
+    ctx.lineTo(cx, yL);
     ctx.stroke();
 
     // Body
     const top = Math.min(yO, yC);
-    const bh = Math.max(2, Math.abs(yC - yO));
-    ctx.fillStyle = up ? (isActive ? '#6fffa8' : '#2ecc71') : (isActive ? '#ff8b7b' : '#e74c3c');
-    ctx.fillRect(Math.round(cx - bodyW / 2), Math.round(top), bodyW, Math.round(bh));
+    const bh = Math.max(3, Math.abs(yC - yO));
+    ctx.fillStyle = up ? '#22d06a' : '#ef4444';
+    ctx.fillRect(cx - Math.floor(bodyW / 2), top, bodyW, bh);
 
-    if (isActive) {
-      ctx.strokeStyle = '#fff4b8';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(Math.round(cx - bodyW / 2) - 1, Math.round(top) - 1, bodyW + 2, Math.round(bh) + 2);
+    // Highlight bevel + crisp border
+    ctx.strokeStyle = isActive ? '#fef08a' : (up ? '#116d36' : '#8b1a1a');
+    ctx.lineWidth = isActive ? 2 : 1;
+    ctx.strokeRect(cx - Math.floor(bodyW / 2) + 0.5, top + 0.5, bodyW - 1, bh - 1);
+
+    // Floating % delta label on active tick or big candle
+    if (isActive || (ticks.length > 0 && Math.abs(t.pct || 0) >= 3)) {
+      const pTxt = `${(t.pct || 0) >= 0 ? '+' : ''}${Math.round(t.pct || 0)}%`;
+      ctx.font = isActive ? 'bold 11px ui-monospace, Consolas, monospace' : 'bold 9.5px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = isActive ? '#fef08a' : (up ? '#86efac' : '#fca5a5');
+      ctx.textAlign = 'center';
+      ctx.fillText(pTxt, cx, Math.max(10, Math.min(padT + ch - 4, top - 8)));
     }
   }
 
-  // Current price tag on right edge
-  const curY = Math.max(padT + 8, Math.min(h - padB - 8, yOf(currentPrice)));
-  ctx.fillStyle = currentPrice >= openPrice ? '#1d7a46' : '#a8222a';
-  ctx.fillRect(padL, Math.round(curY) - 0.5, cw, 1);
-  ctx.fillStyle = '#e8f1ff';
+  // Right-edge live current price tag pill
+  const curY = Math.max(padT + 8, Math.min(padT + ch - 8, yOf(currentPrice)));
+  const isUp = currentPrice >= openPrice;
+  ctx.fillStyle = isUp ? '#18964b' : '#c02d2d';
+  ctx.fillRect(w - padR + 2, curY - 9, padR - 4, 18);
+  ctx.strokeStyle = isUp ? '#7ff0a9' : '#fca5a5';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(w - padR + 2.5, curY - 8.5, padR - 5, 17);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(formatPrice(currentPrice), w - padR + 5, curY);
+
+  // Subtle top-left readout
+  const deltaPct = openPrice > 0 ? ((currentPrice - openPrice) / openPrice) * 100 : 0;
+  ctx.fillStyle = '#cbd5e1';
   ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(`OPEN ${formatPrice(openPrice)}  →  NOW ${formatPrice(currentPrice)}`, padL + 6, padT + 8);
+  ctx.textBaseline = 'top';
+  ctx.fillText(`OPEN ${formatPrice(openPrice)}  →  ${formatPrice(currentPrice)}  (${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%)`, padL + 4, 5);
 }
