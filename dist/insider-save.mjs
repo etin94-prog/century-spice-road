@@ -17,6 +17,7 @@ const defaultMeta = () => ({
   bgmVolume: 45,
   sfxVolume: 70,
   popupSize: 'large',
+  lang: 'ko',
   speed: 1,
   landscape: false,
 });

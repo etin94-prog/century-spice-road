@@ -220,7 +220,7 @@ try {
   await cdp.send('Page.reload', {});
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
   const hudText = await cdp.evalJS(`document.body.innerText`);
-  assert.ok(hudText.includes('DAY 2') || hudText.includes('TUE'), 'Expected Day 2 (TUE) restored after reload');
+  assert.ok(hudText.includes('2/30일') || hudText.includes('화 ·') || hudText.includes('TUE'), 'Expected Day 2 restored after reload');
   const deckText2 = await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').textContent`);
   assert.ok(deckText2.includes('16'), `Expected deck (16) after reload, got: ${deckText2}`);
   // Also verify menu -> resume button flow
@@ -245,13 +245,20 @@ try {
   await checkOverflow('Market 390x844');
   await cdp.screenshot(path.join(SHOT_DIR, '04-market-390x844.png'));
 
-  console.log('=== 2b. Toggle Forced Landscape on 390x844 ===');
+  console.log('=== 2b. Open Options Modal & Toggle Forced Landscape on 390x844 ===');
+  await cdp.evalJS(`document.querySelector('[data-act="open-options"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="toggle-landscape"]')`);
+  await cdp.screenshot(path.join(SHOT_DIR, '04o-options-390x844.png'));
   await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
   await new Promise(r => setTimeout(r, 200));
   const hasFL = await cdp.evalJS(`document.body.classList.contains('force-landscape')`);
   assert.equal(hasFL, true, 'force-landscape class should be enabled');
+  await cdp.evalJS(`document.querySelector('[data-act="close-modal"]')?.click()`);
   await cdp.screenshot(path.join(SHOT_DIR, '04b-force-landscape-390x844.png'));
+  await cdp.evalJS(`document.querySelector('[data-act="open-options"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="toggle-landscape"]')`);
   await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
+  await cdp.evalJS(`document.querySelector('[data-act="close-modal"]')?.click()`);
   await new Promise(r => setTimeout(r, 150));
 
   console.log('=== 3. Mobile Landscape 844x390 ===');

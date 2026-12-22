@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=8';
+} from './insider-data.mjs?v=9';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=8';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=8';
-import { createInsiderSave } from './insider-save.mjs?v=8';
-import { createTradingAudio } from './insider-audio.mjs?v=8';
+} from './insider-engine.mjs?v=9';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=9';
+import { createInsiderSave } from './insider-save.mjs?v=9';
+import { createTradingAudio } from './insider-audio.mjs?v=9';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -192,7 +192,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=8'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=9'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -239,9 +239,9 @@ const TUTORIAL_STEPS = [
     body: '[TRADE]는 전액 매수 → 장 마감 자동 매도! [SKIP]은 0주 상태로 +10 토큰을 얻지만 카드가 주가를 그대로 움직이므로, 월요일 $1,000 리셋 전 주가를 낮출 때 쓰면 핵심 전략이 되네!',
   },
   {
-    target: '.crt-footer',
-    title: '사수 · 5/5 하단 바 & 화면 모드',
-    body: '아래 초록 바에서 날짜·토큰 이자·배속·BGM을 확인하고, [↔ 가로] / [⛶ 전체] 버튼으로 원작과 똑같은 와이드 풀스크린을 켜 보게. 행운을 비네!',
+    target: '.chart-head-left',
+    title: '사수 · 5/5 상단 메뉴 · 옵션 · 화면 모드',
+    body: '차트 왼쪽 위 [메뉴] · [⚙ 옵션]에서 언어(한글/English)·BGM·무음·볼륨·가로모드·전체화면·팝업 크기·튜토리얼을 모두 조절할 수 있네. 행운을 비네!',
   },
 ];
 
@@ -264,7 +264,36 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
+const DAY_NAMES_KO = ['월', '화', '수', '목', '금'];
 const DAY_NAMES = ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+
+const L = () => ((meta.lang || 'ko') === 'en'
+  ? {
+      chart: 'CHART', after: 'AFTERMARKET', assets: 'ASSETS', price: 'PRICE', shares: 'SHARES',
+      mv: 'MARKET<br>VALUE', queue: 'QUEUED CARDS', move: 'MOVE', discard: 'DISCARD',
+      perks: 'PERKS', target: 'TARGET', targetSub: "THIS WEEK'S TARGET",
+      balance: 'BALANCE', avail: 'AVAILABLE', viewDeck: 'VIEW DECK',
+      trade: 'TRADE', skip: 'SKIP', short: 'SHORT SELL',
+      menu: '메뉴', opt: '⚙ 옵션',
+      dayName: (i) => DAY_NAMES[i % 5],
+      dayTag: (d, dt, w, wt) => `${d}/${dt}D · W${w}/${wt}`,
+      waiting: 'WAITING FOR MARKET...',
+      queueHint: 'Click a card to inspect full effect and move/discard. 5+ same-type = ⚡×2 combo!',
+      start: 'START',
+    }
+  : {
+      chart: '차트', after: '장 마감 상점', assets: '자산', price: '주가', shares: '보유 주식',
+      mv: '시장<br>가치', queue: '대기열 카드', move: '이동', discard: '버리기',
+      perks: '특전', target: '목표', targetSub: '이번 주 금요일 목표',
+      balance: '잔고', avail: '사용 가능', viewDeck: '덱 보기',
+      trade: '거래', skip: '건너뛰기', short: '공매도',
+      menu: '메뉴', opt: '⚙ 옵션',
+      dayName: (i) => DAY_NAMES_KO[i % 5],
+      dayTag: (d, dt, w, wt) => `${d}/${dt}일 · ${w}/${wt}주`,
+      waiting: '개장 기다리는 중...',
+      queueHint: '카드를 클릭하면 전체 설명과 이동·버리기 버튼이 활성화됩니다. 같은 타입 5장+ 인접 시 ⚡×2 콤보!',
+      start: '다음 날 시작',
+    });
 
 // --- Rendering with Error Boundary ---
 function render() {
@@ -397,8 +426,9 @@ function renderGame() {
   const selInst = (selectedSlot >= 0 && selectedSlot < state.queue.length) ? state.queue[selectedSlot] : null;
   const selDef  = selInst ? CARDS_BY_ID[selInst.cardId] : null;
 
+  const t = L();
   const isChartMode = animating || state.phase === 'market';
-  let topPanelTitle = 'CHART';
+  let topPanelTitle = t.chart;
   let topPanelBody = '';
   if (isChartMode) {
     topPanelBody = `
@@ -407,52 +437,64 @@ function renderGame() {
         ${animPop ? `<div class="chart-pop ${animPop.cls}" data-pop-id="${animPop.id}">${esc(animPop.text)}</div>` : ''}
       </div>
       <div class="chart-status">
-        <span>${esc(diff.en.toUpperCase())}</span>
+        <span>${esc(diff.ko)}</span>
         <span class="mid">${esc(animLog)}</span>
-        <span>${esc(ch.en.toUpperCase())}</span>
+        <span>${esc(ch.ko)}</span>
       </div>
     `;
   } else if (state.phase === 'aftermarket') {
-    topPanelTitle = 'AFTERMARKET';
+    topPanelTitle = t.after;
     topPanelBody = renderAftermarketInside();
   } else if (state.phase === 'connection') {
-    topPanelTitle = 'AFTERMARKET · NEW CONNECTIONS';
+    topPanelTitle = 'NEW CONNECTIONS';
     topPanelBody = renderConnectionInside();
   } else {
-    topPanelTitle = state.phase === 'gameover' ? 'TERMINATED' : (state.phase === 'victory' ? 'VICTORY' : 'WEEK COMPLETE');
+    topPanelTitle = state.phase === 'gameover' ? 'GAME OVER' : (state.phase === 'victory' ? 'VICTORY' : 'WEEK PASSED');
     topPanelBody = renderWeekEndInside();
   }
+
+  const dayStr = t.dayName(state.dayInWeek - 1);
+  const dTotal = state.endless ? '∞' : state.totalWeeks * 5;
+  const wTotal = state.endless ? '∞' : state.totalWeeks;
 
   app.innerHTML = `
     <div class="crt-frame">
       <div class="crt-body">
-        <!-- LEFT / MAIN: CHART/AFTERMARKET + ASSETS + QUEUED CARDS -->
+        <!-- LEFT / MAIN: UNIFIED HEADER + CHART/AFTERMARKET + ASSETS + QUEUED CARDS -->
         <div class="crt-main">
           <!-- ZONE A -->
           <section class="chart-zone">
             <div class="sec-bar">
-              <span class="pipe">${topPanelTitle}</span>
-              <div class="pill-tray" aria-label="보유 알약">${renderPillTray()}</div>
+              <div class="chart-head-left">
+                <button class="hdr-btn" data-act="go-title">${t.menu}</button>
+                <button class="hdr-btn opt" data-act="open-options">${t.opt}</button>
+                <span class="pipe">${topPanelTitle}</span>
+              </div>
+              <div class="chart-head-right">
+                <span class="hdr-chip">${dayStr} · ${t.dayTag(state.totalDay, dTotal, state.week, wTotal)}</span>
+                <span class="hdr-chip tok">● ${state.tokens}T<small>+${interest}/${maxInt}</small></span>
+                <div class="pill-tray" aria-label="보유 알약">${renderPillTray()}</div>
+              </div>
             </div>
             <div class="chart-box">${topPanelBody}</div>
           </section>
 
           <!-- ZONE B: ASSETS -->
           <section class="assets-zone">
-            <div class="sec-bar"><span class="pipe">ASSETS</span><span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? ` · <b style="color:var(--gold)">COMBO ×${comboCount}</b>` : ''}</span></div>
+            <div class="sec-bar"><span class="pipe">${t.assets}</span><span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? ` · <b style="color:var(--gold)">COMBO ×${comboCount}</b>` : ''}</span></div>
             <div class="assets-grid">
               <div class="assets-left">
                 <div class="asset-bar price">
-                  <span>PRICE</span>
+                  <span>${t.price}</span>
                   <span>${formatPrice(displayPrice)} <small style="color:${priceDelta >= 0 ? '#86efac' : '#ff99a0'}">(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(1)}%)</small></span>
                 </div>
                 <div class="asset-bar shares">
-                  <span>SHARES</span>
-                  <span>${activeShares > 0 ? activeShares.toLocaleString() : `매수 가능 ${estShares.toLocaleString()}`}</span>
+                  <span>${t.shares}</span>
+                  <span>${activeShares > 0 ? activeShares.toLocaleString() : `${estShares.toLocaleString()}주`}</span>
                 </div>
               </div>
               <div class="mv-box">
-                <span class="mv-tag">MARKET<br>VALUE</span>
+                <span class="mv-tag">${t.mv}</span>
                 <div class="mv-num">
                   <b>${formatMoney(mv)}</b>
                   <span>(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}%)</span>
@@ -464,13 +506,13 @@ function renderGame() {
           <!-- ZONE C: QUEUED CARDS -->
           <section class="queue-zone">
             <div class="sec-bar">
-              <span class="pipe">QUEUED CARDS (${state.queue.length}) ${getComboProgressText(state, comboCount)}</span>
+              <span class="pipe">${t.queue} (${state.queue.length}) ${getComboProgressText(state, comboCount)}</span>
               <div class="q-btns">
                 ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화 (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
                 ${ch.hasRot ? `<button class="btn-rot" data-act="rot-card" ${!selInst || animating ? 'disabled' : ''}>부패 +2T</button>` : ''}
-                <button class="btn-move" data-act="move-left"  ${!selInst || selectedSlot <= 0 || animating ? 'disabled' : ''}>← MOVE (${moveCost ? `-${moveCost}` : '0'})</button>
-                <button class="btn-move" data-act="move-right" ${!selInst || selectedSlot >= state.queue.length - 1 || animating ? 'disabled' : ''}>MOVE → (${moveCost ? `-${moveCost}` : '0'})</button>
-                <button class="btn-disc" data-act="discard-card" ${!selInst || animating ? 'disabled' : ''}>DISCARD (${discCost ? `-${discCost}` : '0'})</button>
+                <button class="btn-move" data-act="move-left"  ${!selInst || selectedSlot <= 0 || animating ? 'disabled' : ''}>← ${t.move} (${moveCost ? `-${moveCost}` : '0'})</button>
+                <button class="btn-move" data-act="move-right" ${!selInst || selectedSlot >= state.queue.length - 1 || animating ? 'disabled' : ''}>${t.move} → (${moveCost ? `-${moveCost}` : '0'})</button>
+                <button class="btn-disc" data-act="discard-card" ${!selInst || animating ? 'disabled' : ''}>${t.discard} (${discCost ? `-${discCost}` : '0'})</button>
               </div>
             </div>
             <div class="queue-row">
@@ -493,14 +535,14 @@ function renderGame() {
               }).join('')}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
-              ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 클릭하면 전체 설명과 이동·버리기 버튼이 활성화됩니다. 같은 타입 5장+ 인접 시 ⚡×2 콤보!'}
+              ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
             </div>
           </section>
         </div>
 
         <!-- ZONE D: RIGHT SIDEBAR (PERKS -> TARGET -> BALANCE -> VIEW DECK -> TRADE/SKIP) -->
         <aside class="crt-right">
-          <div class="sec-bar"><span class="pipe">PERKS (${state.perks.length + 1}/${state.maxPerkSlots || 10})</span></div>
+          <div class="sec-bar"><span class="pipe">${t.perks} (${state.perks.length + 1}/${state.maxPerkSlots || 10})</span></div>
           <div class="perk-grid">
             <button class="perk-slot passive" data-act="inspect-passive" title="${esc(ch.passiveDesc)}">
               ${perkSpr({ id: 'passive', cursed: false })}
@@ -517,70 +559,47 @@ function renderGame() {
             }).join('')}
           </div>
 
-          <div class="sec-bar red"><span class="pipe">TARGET</span><span>${progress}%</span></div>
+          <div class="sec-bar red"><span class="pipe">${t.target}</span><span>${progress}%</span></div>
           <div class="target-box">
             <div class="big">${formatMoney(target)}</div>
-            <div class="sub">THIS WEEK'S TARGET</div>
+            <div class="sub">${t.targetSub}</div>
             <div class="quota-bar"><div class="quota-fill" style="width:${progress}%"></div></div>
           </div>
 
-          <div class="sec-bar"><span class="pipe">BALANCE</span></div>
+          <div class="sec-bar"><span class="pipe">${t.balance}</span></div>
           <div class="balance-box">
             <div class="big">${formatMoney(state.balance)}</div>
-            <div class="sub"><span>AVAILABLE</span><span>${esc(state.seed)}</span></div>
+            <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
 
           ${ev ? `<div class="event-chip"><b style="color:var(--gold)">⚡ ${esc(ev.ko)}</b><br>${esc(ev.desc)}</div>` : ''}
 
           <div class="deck-strip">
             <button data-act="open-codex" title="도감">?</button>
-            <button data-act="open-deck">VIEW DECK (${state.deck.length})</button>
+            <button data-act="open-deck">${t.viewDeck} (${state.deck.length})</button>
             <button data-act="cycle-speed" title="배속">${meta.speed}×</button>
           </div>
 
           ${isChartMode ? `
             <div class="trade-pair">
               <button class="btn-trade" data-act="exec-trade" ${animating || estShares <= 0 ? 'disabled' : ''}>
-                TRADE<small>${estShares > 0 ? '+0 TOKEN' : '매수 불가'}</small>
+                ${t.trade}<small>${estShares > 0 ? '+0 TOKEN' : '매수 불가'}</small>
               </button>
               <button class="btn-skip" data-act="exec-skip" ${animating || !allowSkip ? 'disabled' : ''}>
-                SKIP<small>+${skipTok} TOKENS</small>
+                ${t.skip}<small>+${skipTok} TOKENS</small>
               </button>
             </div>
-            ${allowShort ? `<button class="btn-short" data-act="exec-short" ${animating ? 'disabled' : ''}>SHORT SELL (공매도)</button>` : ''}
+            ${allowShort ? `<button class="btn-short" data-act="exec-short" ${animating ? 'disabled' : ''}>${t.short}</button>` : ''}
           ` : `
             <div class="trade-pair" style="grid-template-columns:1fr">
-              ${state.phase === 'aftermarket' ? `<button class="btn-trade" data-act="finish-am" ${canFinishAftermarket(state) ? '' : 'disabled'}>START<small>${canFinishAftermarket(state) ? '다음 날 시작' : '레드+그린 선택 필요'}</small></button>` : ''}
-              ${state.phase === 'week_summary' ? `<button class="btn-trade" data-act="next-week">NEXT WEEK →</button>` : ''}
-              ${state.phase === 'victory' ? `<button class="btn-trade" data-act="enter-endless">ENDLESS MODE →</button>` : ''}
-              ${state.phase === 'gameover' ? `<button class="btn-skip" data-act="go-title">NEW RUN</button>` : ''}
+              ${state.phase === 'aftermarket' ? `<button class="btn-trade" data-act="finish-am" ${canFinishAftermarket(state) ? '' : 'disabled'}>${t.start}<small>${canFinishAftermarket(state) ? '선택 완료' : '레드+그린 선택 필요'}</small></button>` : ''}
+              ${state.phase === 'week_summary' ? `<button class="btn-trade" data-act="next-week">다음 주차 →</button>` : ''}
+              ${state.phase === 'victory' ? `<button class="btn-trade" data-act="enter-endless">무한 모드 →</button>` : ''}
+              ${state.phase === 'gameover' ? `<button class="btn-skip" data-act="go-title">새 런 시작</button>` : ''}
             </div>
           `}
         </aside>
       </div>
-
-      <!-- ZONE E: NEON-GREEN FOOTER BAR (Matches YouTube Footer!) -->
-      <footer class="crt-footer">
-        <div class="foot-left">
-          <button class="foot-btn" data-act="go-title">🏠 메뉴</button>
-          <button class="foot-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로</button>
-          <button class="foot-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체</button>
-          <button class="foot-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
-          <button class="foot-btn" data-act="open-options">⚙ 옵션</button>
-          <button class="foot-btn" data-act="open-help">튜토</button>
-          <button class="foot-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
-        </div>
-        <div class="foot-mid">
-          <span>${DAY_NAMES[(state.dayInWeek - 1) % 5]}</span>
-          <div class="day-meta">
-            <div>DAY: ${state.totalDay}/${state.endless ? '∞' : state.totalWeeks * 5}</div>
-            <div>WEEK: ${state.week}/${state.endless ? '∞' : state.totalWeeks}</div>
-          </div>
-        </div>
-        <div class="foot-right">
-          TOKENS: ${state.tokens}<small>+${interest}/${maxInt} INT</small>
-        </div>
-      </footer>
     </div>
   `;
 
@@ -851,14 +870,30 @@ function showOptionsModal() {
   const bVol = Number.isFinite(Number(meta.bgmVolume)) ? Number(meta.bgmVolume) : 45;
   const sVol = Number.isFinite(Number(meta.sfxVolume)) ? Number(meta.sfxVolume) : 70;
   const pSize = meta.popupSize || 'large';
+  const curLang = meta.lang || 'ko';
   openModal('⚙ 옵션 (SETTINGS)', `
     <div class="opt-row">
-      <span><b>♪ BGM 볼륨</b> <small id="opt-bgm-val" style="color:var(--neon)">${bVol}%</small></span>
-      <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" data-opt="bgmVolume">
+      <span><b>언어 (Language)</b></span>
+      <div style="display:flex;gap:6px">
+        <button class="pill-btn ${curLang === 'ko' ? 'active' : ''}" data-act="set-lang" data-lang="ko">한글 (기본)</button>
+        <button class="pill-btn ${curLang === 'en' ? 'active' : ''}" data-act="set-lang" data-lang="en">English</button>
+      </div>
     </div>
     <div class="opt-row">
-      <span><b>🔊 효과음 볼륨</b> <small id="opt-sfx-val" style="color:var(--neon)">${sVol}%</small></span>
-      <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" data-opt="sfxVolume">
+      <span><b>♪ BGM</b></span>
+      <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
+        <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm-opt">${meta.bgmMuted ? 'OFF' : 'ON'}</button>
+        <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" data-opt="bgmVolume">
+        <small id="opt-bgm-val" style="color:var(--neon);width:34px;text-align:right">${bVol}%</small>
+      </div>
+    </div>
+    <div class="opt-row">
+      <span><b>🔊 사운드 / 효과음</b></span>
+      <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
+        <button class="pill-btn ${meta.muted ? '' : 'active'}" data-act="toggle-mute-opt">${meta.muted ? '무음' : 'ON'}</button>
+        <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" data-opt="sfxVolume">
+        <small id="opt-sfx-val" style="color:var(--neon);width:34px;text-align:right">${sVol}%</small>
+      </div>
     </div>
     <div class="opt-row">
       <span><b>특전·카드 설명 팝업 크기</b></span>
@@ -875,8 +910,9 @@ function showOptionsModal() {
       </div>
     </div>
     <div class="opt-row" style="border-bottom:none">
-      <span><b>기타</b></span>
-      <div style="display:flex;gap:6px">
+      <span><b>도움말 · 기타</b></span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+        <button class="pill-btn" data-act="open-help-opt">튜토리얼</button>
         <button class="pill-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
         <button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>
       </div>
@@ -992,6 +1028,34 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'open-codex') { showCodexModal(); return; }
   if (act === 'open-options') { showOptionsModal(); return; }
+  if (act === 'set-lang') {
+    meta.lang = btn.dataset.lang === 'en' ? 'en' : 'ko';
+    persist();
+    render();
+    showOptionsModal();
+    return;
+  }
+  if (act === 'toggle-bgm-opt') {
+    meta.bgmMuted = !meta.bgmMuted;
+    if (!meta.bgmMuted) { meta.muted = false; audio.unlock(); audio.startBgm(); }
+    else audio.stopBgm();
+    persist();
+    showOptionsModal();
+    return;
+  }
+  if (act === 'toggle-mute-opt') {
+    meta.muted = !meta.muted;
+    audio.syncPrefs();
+    persist();
+    showOptionsModal();
+    return;
+  }
+  if (act === 'open-help-opt') {
+    modal.close();
+    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    else showHelpModal();
+    return;
+  }
   if (act === 'set-popup-size') {
     meta.popupSize = btn.dataset.size === 'normal' ? 'normal' : 'large';
     persist();
