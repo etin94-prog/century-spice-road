@@ -837,7 +837,8 @@ function draw(now){
  // 떠오르는 숫자와 고리
  ui.fx=ui.fx.filter(f=>now-f.born<(f.k==='text'?900:340))
  for(const f of ui.fx){
-  const p=(now-f.born)/(f.k==='text'?900:340)
+  // 느린 화면에서는 효과가 프레임 기준 시각보다 늦게 생긴다. 음수가 되면 고리의 반지름 오류로 그리기가 멈춘다.
+  const p=Math.max(0,now-f.born)/(f.k==='text'?900:340)
   if(f.k==='ring'){
    c.globalAlpha=1-p;c.strokeStyle=f.color;c.fillStyle=f.color;c.lineWidth=1.8
    c.beginPath();c.arc(f.x,f.y,4+f.size*p,0,7);c.stroke()
