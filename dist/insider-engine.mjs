@@ -117,6 +117,7 @@ export function createRun({ seed, characterId = 'insider', difficultyId = 'train
     maxInterestBase: 5,
     buffMult: 0,
     baseQueueSize: 10,
+    maxPerkSlots: 10,
     maxPillSlots: 2 + (ch.extraPillSlots || 0),
     unlockedTypes,
     eventId: null,
@@ -552,16 +553,27 @@ export function executeDay(state, mode = 'trade') {
 
 function rollCardOffer(state, rng, color) {
   const ch = CHARS_BY_ID[state.characterId];
-  const rareProb = state.psychedelicNext ? 0.95 : (ch?.rareBoost ? 0.28 : 0.14);
-  const uncomProb = 0.36;
+  const rareProb = state.psychedelicNext ? 0.95 : (ch?.rareBoost ? 0.34 : 0.22);
+  const uncomProb = 0.44;
   const eligible = CARDS.filter(c => c.color === color && c.rarity !== 'unique' && state.unlockedTypes.includes(c.type));
+  const specials = eligible.filter(c => c.special || c.allTypes || c.maxUses);
   const out = [];
+  const pickedIds = new Set();
   for (let i = 0; i < 3; i++) {
-    const r = rng.next();
-    let tier = r < rareProb ? 'rare' : (r < rareProb + uncomProb ? 'uncommon' : 'common');
-    let pool = eligible.filter(c => c.rarity === tier);
-    if (!pool.length) pool = eligible;
+    let pool;
+    // Guarantee slot 2 has a special mechanic card (like Calf/Cub/Trap/Scale/etc.) so early drafts feel varied!
+    if (i === 1 && specials.length > 0) {
+      pool = specials.filter(c => !pickedIds.has(c.id));
+      if (!pool.length) pool = specials;
+    } else {
+      const r = rng.next();
+      const tier = r < rareProb ? 'rare' : (r < rareProb + uncomProb ? 'uncommon' : 'common');
+      pool = eligible.filter(c => c.rarity === tier && !pickedIds.has(c.id));
+      if (!pool.length) pool = eligible.filter(c => !pickedIds.has(c.id));
+      if (!pool.length) pool = eligible;
+    }
     const picked = rng.pick(pool) || CARDS[0];
+    pickedIds.add(picked.id);
     const marked = (state.characterId === 'black_swan') && rng.chance(0.35);
     out.push({ cardId: picked.id, marked, picked: false });
   }

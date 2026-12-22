@@ -78,7 +78,7 @@ export const CHARACTERS = [
     startTypes: ['bull', 'bear'],
     passiveName: '내부 정보',
     passiveDesc: '표준 규칙. 황소·곰 기본 덱으로 시작하며 균형 잡힌 운영에 적합합니다.',
-    extraCards: ['bull_4', 'bear_4'],
+    extraCards: ['calf', 'cub'],
   },
   {
     id: 'black_swan', ko: '블랙 스완', en: 'Black Swan', badge: 'BS', color: '#9b59b6',

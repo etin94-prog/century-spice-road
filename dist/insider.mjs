@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=7';
+} from './insider-data.mjs?v=8';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=7';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=7';
-import { createInsiderSave } from './insider-save.mjs?v=7';
-import { createTradingAudio } from './insider-audio.mjs?v=7';
+} from './insider-engine.mjs?v=8';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=8';
+import { createInsiderSave } from './insider-save.mjs?v=8';
+import { createTradingAudio } from './insider-audio.mjs?v=8';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -50,6 +50,54 @@ function pillSpr(pillId) {
 function perkSpr(perkDef) {
   const idx = perkSpriteIdx(perkDef);
   return `<span class="spr-perk" style="--spr-i:${idx}"></span>`;
+}
+
+function cardShortBadge(def, inst) {
+  const pct = (def.pct || 0) + (inst.bonusPct || 0);
+  switch (def.special) {
+    case 'calf': return '+1%/황소';
+    case 'cub': return '-1%/곰';
+    case 'bull_trap': return '삭제·압축';
+    case 'bear_trap': return '삭제·압축';
+    case 'bull_statue': return '황소변환';
+    case 'bear_statue': return '곰변환';
+    case 'champ': return '+0~10%';
+    case 'chimp': return '-0~10%';
+    case 'scale_in': return '성장+1%';
+    case 'leverage_2': return '주식×1.5';
+    case 'noise': return '±4%랜덤';
+    case 'self_delete': return '자가삭제';
+    case 'reset_price': return '$100리셋';
+    case 'repeater': return '좌2재발동';
+    case 'overcharge': return '우+2회';
+    case 'banker': return '토큰+';
+    case 'humanism': return '드로우+5T';
+    case 'black_swan_u': return 'BUFF+.03';
+    case 'breakthrough': return '희귀알약';
+    case 'chains': return '우+1회';
+    case 'level_up': return '전원+1회';
+    case 'the_mirror': return '복제변환';
+    case 'bribe': return '현금+$';
+    default:
+      if (def.allTypes) return '만능·-5%';
+      return `${pct >= 0 ? '+' : ''}${pct}%`;
+  }
+}
+
+function getComboProgressText(state, comboCount) {
+  if (comboCount > 0) return `<span class="combo-pill active">⚡ 5+ 콤보 ×${comboCount} (2회 발동!)</span>`;
+  const counts = {};
+  for (const q of state.queue) {
+    const d = CARDS_BY_ID[q.cardId];
+    if (!d) continue;
+    counts[d.type] = (counts[d.type] || 0) + 1;
+  }
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (!best) return '';
+  const tp = TYPES[best[0]];
+  const need = Math.max(2, 5 - (state.perks.filter(p => p.id === 'efficient').reduce((a, b) => a + b.stacks, 0)));
+  if (best[1] >= need - 1) return `<span class="combo-pill">${esc(tp?.ko)} ${best[1]}/${need}장 인접 시 콤보</span>`;
+  return '';
 }
 
 let toastTimer = null;
@@ -144,7 +192,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=7'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=8'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -258,6 +306,7 @@ function renderTitle() {
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
           <button class="pill-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체화면</button>
           <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
+          <button class="pill-btn" data-act="open-options">⚙ 옵션</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
           <button class="pill-btn" data-act="open-help">튜토리얼</button>
           ${state ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
@@ -266,7 +315,7 @@ function renderTitle() {
       </div>
 
       <div class="hero-banner">
-        <img class="hero-art" src="insider-cover.webp?v=7" alt="인사이더 트레이딩" onerror="this.style.display='none'">
+        <img class="hero-art" src="insider-cover.webp?v=8" alt="인사이더 트레이딩" onerror="this.style.display='none'">
         <div class="hero-copy">
           <h1>INSIDER TRADING</h1>
           <p>주식 차트를 카드로 조작해 매주 금요일 목표 금액을 달성하는 네온 CRT 덱빌딩 로그라이크.<br>
@@ -415,7 +464,7 @@ function renderGame() {
           <!-- ZONE C: QUEUED CARDS -->
           <section class="queue-zone">
             <div class="sec-bar">
-              <span class="pipe">QUEUED CARDS (${state.queue.length})</span>
+              <span class="pipe">QUEUED CARDS (${state.queue.length}) ${getComboProgressText(state, comboCount)}</span>
               <div class="q-btns">
                 ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화 (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
                 ${ch.hasRot ? `<button class="btn-rot" data-act="rot-card" ${!selInst || animating ? 'disabled' : ''}>부패 +2T</button>` : ''}
@@ -427,8 +476,7 @@ function renderGame() {
             <div class="queue-row">
               ${state.queue.map((inst, i) => {
                 const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
-                const pct = (def.pct || 0) + (inst.bonusPct || 0);
-                const pctTxt = def.special === 'champ' ? '+0~10%' : (def.special === 'chimp' ? '-0~10%' : `${pct >= 0 ? '+' : ''}${pct}%`);
+                const badge = cardShortBadge(def, inst);
                 const trig = 1 + (inst.bonusTriggers || 0) + (comboMask[i] ? 1 : 0);
                 const isTickActive = animating && animTicks[animIdx]?.slot === i;
                 return `
@@ -438,13 +486,15 @@ function renderGame() {
                     ${inst.locked ? `<span class="q-lock">🔒</span>` : ''}
                     <div class="q-name">${esc(def.ko)}</div>
                     ${typeSpr(def.type)}
-                    <div class="q-pct">${pctTxt}</div>
-                    ${trig > 1 ? `<div class="q-trig">×${trig}</div>` : ''}
+                    <div class="q-pct">${esc(badge)}</div>
+                    ${trig > 1 ? `<div class="q-trig">⚡×${trig}</div>` : ''}
                   </div>
                 `;
               }).join('')}
             </div>
-            ${selDef ? `<div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:var(--neon)">${esc(selDef.ko)}</b> — ${esc(selDef.desc)}</div>` : ''}
+            <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
+              ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 클릭하면 전체 설명과 이동·버리기 버튼이 활성화됩니다. 같은 타입 5장+ 인접 시 ⚡×2 콤보!'}
+            </div>
           </section>
         </div>
 
@@ -516,6 +566,7 @@ function renderGame() {
           <button class="foot-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로</button>
           <button class="foot-btn ${fsOn ? 'active' : ''}" data-act="toggle-fs">⛶ 전체</button>
           <button class="foot-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
+          <button class="foot-btn" data-act="open-options">⚙ 옵션</button>
           <button class="foot-btn" data-act="open-help">튜토</button>
           <button class="foot-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
@@ -712,7 +763,7 @@ async function runAnimatedDay(mode) {
   }
   const rep = res.report;
   animating = true;
-  animTicks = rep.ticks;
+  animTicks = rep.ticks || [];
   animIdx = -1;
   animPrice = prevPrice;
   animPop = null;
@@ -720,54 +771,56 @@ async function runAnimatedDay(mode) {
   selectedSlot = -1;
   audio.setIntense(true);
 
-  sfx.bell();
-  if (rep.comboCount > 0) setTimeout(() => sfx.combo(), 90);
-  render();
-  const speed = Math.max(1, meta.speed || 1);
-  await new Promise(r => setTimeout(r, Math.round(140 / speed)));
-
-  let bullStreak = 0;
-  let bearStreak = 0;
-  for (let i = 0; i < animTicks.length; i++) {
-    animIdx = i;
-    const tk = animTicks[i];
-    animPrice = tk.close;
-    const pctVal = Number(tk.pct || 0);
-    const isBig = Math.abs(pctVal) >= 6;
-    const isCombo = !!tk.combo;
-
-    if (pctVal > 0) {
-      bullStreak++;
-      bearStreak = 0;
-      sfx.bullTick(bullStreak - 1, isBig, isCombo);
-      animFlash = isBig ? 'shake-big flash-green' : 'flash-green';
-      animPop = { id: `${i}-${Date.now()}`, text: `${isCombo ? 'COMBO ' : ''}+${pctVal}%`, cls: isCombo ? 'combo' : 'up' };
-    } else if (pctVal < 0) {
-      bearStreak++;
-      bullStreak = 0;
-      sfx.bearTick(bearStreak - 1, isBig);
-      animFlash = isBig ? 'shake-big flash-red' : 'flash-red';
-      animPop = { id: `${i}-${Date.now()}`, text: `${pctVal}%`, cls: 'down' };
-    } else {
-      sfx.flatTick();
-      animFlash = '';
-      animPop = { id: `${i}-${Date.now()}`, text: '0%', cls: 'up' };
-    }
-
-    const modeTag = mode === 'skip' ? 'SKIP' : (mode === 'short' ? 'SHORT' : `BOUGHT ${rep.shares}`);
-    animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${pctVal >= 0 ? '+' : ''}${pctVal}%`;
+  try {
+    sfx.bell();
+    if (rep.comboCount > 0) setTimeout(() => sfx.combo(), 90);
     render();
+    const speed = Math.max(1, meta.speed || 1);
+    await new Promise(r => setTimeout(r, Math.round(140 / speed)));
 
-    const baseMs = isBig ? 320 : (isCombo ? 165 : 220);
-    await new Promise(r => setTimeout(r, Math.max(38, Math.round(baseMs / speed))));
+    let bullStreak = 0;
+    let bearStreak = 0;
+    for (let i = 0; i < animTicks.length; i++) {
+      animIdx = i;
+      const tk = animTicks[i];
+      animPrice = tk.close;
+      const pctVal = Number(tk.pct || 0);
+      const isBig = Math.abs(pctVal) >= 6;
+      const isCombo = !!tk.combo;
+
+      if (pctVal > 0) {
+        bullStreak++;
+        bearStreak = 0;
+        sfx.bullTick(bullStreak - 1, isBig, isCombo);
+        animFlash = isBig ? 'shake-big flash-green' : 'flash-green';
+        animPop = { id: `${i}-${Date.now()}`, text: `${isCombo ? 'COMBO ' : ''}+${pctVal}%`, cls: isCombo ? 'combo' : 'up' };
+      } else if (pctVal < 0) {
+        bearStreak++;
+        bullStreak = 0;
+        sfx.bearTick(bearStreak - 1, isBig);
+        animFlash = isBig ? 'shake-big flash-red' : 'flash-red';
+        animPop = { id: `${i}-${Date.now()}`, text: `${pctVal}%`, cls: 'down' };
+      } else {
+        sfx.flatTick();
+        animFlash = '';
+        animPop = { id: `${i}-${Date.now()}`, text: '0%', cls: 'up' };
+      }
+
+      const modeTag = mode === 'skip' ? 'SKIP' : (mode === 'short' ? 'SHORT' : `BOUGHT ${rep.shares}`);
+      animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${pctVal >= 0 ? '+' : ''}${pctVal}%`;
+      render();
+
+      const baseMs = isBig ? 320 : (isCombo ? 165 : 220);
+      await new Promise(r => setTimeout(r, Math.max(38, Math.round(baseMs / speed))));
+    }
+  } finally {
+    audio.setIntense(false);
+    animating = false;
+    animTicks = [];
+    animIdx = -1;
+    animPop = null;
+    animFlash = '';
   }
-
-  audio.setIntense(false);
-  animating = false;
-  animTicks = [];
-  animIdx = -1;
-  animPop = null;
-  animFlash = '';
   if (state.phase === 'gameover') {
     sfx.lose();
     meta.runsPlayed++;
@@ -794,6 +847,58 @@ function openModal(title, html) {
   `;
   modal.showModal();
 }
+function showOptionsModal() {
+  const bVol = Number.isFinite(Number(meta.bgmVolume)) ? Number(meta.bgmVolume) : 45;
+  const sVol = Number.isFinite(Number(meta.sfxVolume)) ? Number(meta.sfxVolume) : 70;
+  const pSize = meta.popupSize || 'large';
+  openModal('⚙ 옵션 (SETTINGS)', `
+    <div class="opt-row">
+      <span><b>♪ BGM 볼륨</b> <small id="opt-bgm-val" style="color:var(--neon)">${bVol}%</small></span>
+      <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" data-opt="bgmVolume">
+    </div>
+    <div class="opt-row">
+      <span><b>🔊 효과음 볼륨</b> <small id="opt-sfx-val" style="color:var(--neon)">${sVol}%</small></span>
+      <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" data-opt="sfxVolume">
+    </div>
+    <div class="opt-row">
+      <span><b>특전·카드 설명 팝업 크기</b></span>
+      <div style="display:flex;gap:6px">
+        <button class="pill-btn ${pSize === 'normal' ? 'active' : ''}" data-act="set-popup-size" data-size="normal">보통</button>
+        <button class="pill-btn ${pSize === 'large' ? 'active' : ''}" data-act="set-popup-size" data-size="large">크게</button>
+      </div>
+    </div>
+    <div class="opt-row">
+      <span><b>화면 모드</b></span>
+      <div style="display:flex;gap:6px">
+        <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
+        <button class="pill-btn ${isFullscreen() ? 'active' : ''}" data-act="toggle-fs">⛶ 전체화면</button>
+      </div>
+    </div>
+    <div class="opt-row" style="border-bottom:none">
+      <span><b>기타</b></span>
+      <div style="display:flex;gap:6px">
+        <button class="pill-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
+        <button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>
+      </div>
+    </div>
+  `);
+}
+
+function showPerkModal(def, stacks = 1, isPassive = false) {
+  if (!def) return;
+  const lg = (meta.popupSize || 'large') === 'large';
+  openModal(isPassive ? '캐릭터 패시브' : (def.cursed ? '저주 특전 상세' : '특전 상세'), `
+    <div class="perk-detail-box ${lg ? 'large' : ''}">
+      ${perkSpr(def)}
+      <div class="pd-title" style="color:${def.cursed ? 'var(--purple)' : (isPassive ? 'var(--neon)' : 'var(--gold)')}">
+        ${esc(def.ko || def.passiveName)} ${stacks > 1 ? `<span style="font-family:var(--mono)">×${stacks}</span>` : ''}
+      </div>
+      <div style="font-size:12px;color:var(--muted)">${esc(def.en || '')} ${def.rarity ? `· ${esc(def.rarity.toUpperCase())}` : ''}</div>
+      <p class="pd-desc">${esc(def.desc || def.passiveDesc || '')}</p>
+    </div>
+  `);
+}
+
 function showHelpModal() {
   openModal('INSIDER TRADING · 규칙', `
     <p><b>1.</b> 매주 금요일까지 잔고(BALANCE)를 목표(TARGET) 이상으로 맞추세요. 월요일 잔고는 $1,000으로 리셋되지만 주가는 이월됩니다.</p>
@@ -886,6 +991,13 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'open-codex') { showCodexModal(); return; }
+  if (act === 'open-options') { showOptionsModal(); return; }
+  if (act === 'set-popup-size') {
+    meta.popupSize = btn.dataset.size === 'normal' ? 'normal' : 'large';
+    persist();
+    showOptionsModal();
+    return;
+  }
   if (act === 'open-deck' && state) { showDeckModal(); return; }
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
@@ -979,11 +1091,30 @@ document.addEventListener('click', (e) => {
   } else if (act === 'pick-conn') {
     pickConnection(state, btn.dataset.type, btn.dataset.gift === '1'); sfx.combo(); persist(); render();
   } else if (act === 'inspect-perk') {
+    const pk = state.perks.find(x => x.id === btn.dataset.id);
     const p = PERKS_BY_ID[btn.dataset.id];
-    if (p) showToast(`[${p.ko}] ${p.desc}`);
+    if (p) showPerkModal(p, pk?.stacks || 1, false);
   } else if (act === 'inspect-passive') {
     const c = CHARS_BY_ID[state.characterId];
-    if (c) showToast(`[${c.passiveName}] ${c.passiveDesc}`);
+    if (c) showPerkModal({ ko: c.passiveName, en: c.en, desc: c.passiveDesc, cursed: false }, 1, true);
+  }
+});
+
+// Live volume sliders in Options modal
+document.addEventListener('input', (e) => {
+  const opt = e.target?.dataset?.opt;
+  if (opt === 'bgmVolume') {
+    meta.bgmVolume = Number(e.target.value);
+    const lbl = document.getElementById('opt-bgm-val');
+    if (lbl) lbl.textContent = `${meta.bgmVolume}%`;
+    audio.applyVolumes();
+    persist();
+  } else if (opt === 'sfxVolume') {
+    meta.sfxVolume = Number(e.target.value);
+    const lbl = document.getElementById('opt-sfx-val');
+    if (lbl) lbl.textContent = `${meta.sfxVolume}%`;
+    audio.applyVolumes();
+    persist();
   }
 });
 
