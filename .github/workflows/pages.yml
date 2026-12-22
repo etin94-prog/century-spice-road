@@ -82,7 +82,7 @@ jobs:
             echo "Updating the public artifact from run $published:"
             cat "$RUNNER_TEMP/overlay-release-files"
             # Nothing else runs for this push.
-            for g in cloverpit century splendor catan cept balatro second salon cards ww lesson lobby landlord guseulbi gambonanza ins rh dng passant insider lessons browser; do echo "$g=false" >> "$GITHUB_OUTPUT"; done
+            for g in cloverpit century splendor catan cept balatro second salon cards ww lesson lobby landlord guseulbi gambonanza ins rh dng passant insider stockdeck lessons browser; do echo "$g=false" >> "$GITHUB_OUTPUT"; done
             exit 0
           fi
           base=
@@ -96,6 +96,9 @@ jobs:
       - name: Check Insider Trading rules and core engine
         if: steps.scope.outputs.insider == 'true'
         run: node qa/insider-unit.mjs
+      - name: Check Stock Deck Building rules
+        if: steps.scope.outputs.stockdeck == 'true'
+        run: node qa/stock_deck_building-unit.mjs
       - name: Check CloverPit rules, saves and both escape routes
         if: steps.scope.outputs.cloverpit == 'true'
         run: |

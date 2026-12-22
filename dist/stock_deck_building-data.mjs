@@ -1,0 +1,140 @@
+// 스톡 덱빌딩 — 국내 증시 테마 덱빌딩 로그라이크의 데이터.
+// 종목·회사 이름은 모두 가상이다. 금액 단위는 원.
+
+export const DAYS = ['월', '화', '수', '목', '금'];
+export const WEEKS = 8;
+export const HAND_SIZE = 5;
+export const ENERGY = 3;
+export const SELL_FEE = 0.002; // 카드 없이 파는 시장가 매도의 수수료·거래세
+export const PRICE_LIMIT = 0.3; // 가격제한폭 ±30%
+export const INDEX_LIMIT = 0.08; // 지수 서킷브레이커 기준
+
+// 주차별 목표 총자산 (시작 자금 대비 배수)
+export const WEEK_TARGETS = [1.02, 1.05, 1.09, 1.14, 1.2, 1.28, 1.38, 1.5];
+
+// vol: 하루 변동성, beta: 지수 민감도
+export const ASSETS = [
+  { id: 'kospi', name: '코스피', short: '지수', sector: '시장 전체', price: 2600, vol: 0.012, beta: 1, index: true },
+  { id: 'semi', name: '한빛전자', short: '반도체', sector: '반도체', price: 71000, vol: 0.026, beta: 1.3 },
+  { id: 'batt', name: '누리에너지', short: '2차전지', sector: '2차전지', price: 384000, vol: 0.036, beta: 1.4 },
+  { id: 'bio', name: '새봄바이오', short: '바이오', sector: '바이오', price: 92000, vol: 0.042, beta: 0.7 },
+  { id: 'fin', name: '든든금융', short: '금융', sector: '금융', price: 58000, vol: 0.016, beta: 0.8 },
+  { id: 'ship', name: '바다중공업', short: '조선·방산', sector: '조선·방산', price: 143000, vol: 0.03, beta: 1.0 },
+  { id: 'ent', name: '별빛엔터', short: '엔터·게임', sector: '엔터·게임', price: 47000, vol: 0.034, beta: 0.9 },
+];
+
+// target: none | stock(개별 종목) | asset(지수 포함) | pos(보유 포지션)
+// rarity: 0 기본, 1 흔함, 2 드묾, 3 희귀
+export const CARDS = {
+  split: { name: '분할 매수', cost: 1, type: 'order', target: 'stock', rarity: 0, text: '고른 종목을 현금의 20%만큼 삽니다.' },
+  conviction: { name: '뚝심 매수', cost: 1, type: 'order', target: 'stock', rarity: 1, text: '고른 종목을 현금의 40%만큼 삽니다.' },
+  allin: { name: '몰빵', cost: 2, type: 'order', target: 'stock', rarity: 2, text: '고른 종목을 남은 현금 전부로 삽니다.' },
+  avgdown: { name: '물타기', cost: 1, type: 'order', target: 'pos', rarity: 1, text: '손실 중인 주식을 현금의 30%만큼 더 삽니다. 카드 1장을 뽑습니다.' },
+  pyramid: { name: '불타기', cost: 1, type: 'order', target: 'pos', rarity: 1, text: '수익 중인 주식을 현금의 30%만큼 더 삽니다. 오늘 이 포지션의 상승 수익이 1.5배입니다.' },
+  takeprofit: { name: '익절', cost: 0, type: 'order', target: 'pos', rarity: 0, text: '수익 중인 포지션을 수수료 없이 모두 팝니다. 카드 1장을 뽑습니다.' },
+  cutloss: { name: '손절', cost: 0, type: 'order', target: 'pos', rarity: 0, text: '손실 중인 포지션을 수수료 없이 모두 팝니다. 주문권 +1.' },
+  liquidate: { name: '전량 청산', cost: 1, type: 'order', target: 'none', rarity: 1, text: '모든 포지션을 수수료 없이 팝니다. 카드 2장을 뽑습니다.' },
+  daytrade: { name: '단타', cost: 1, type: 'order', target: 'stock', rarity: 1, text: '고른 종목을 현금의 50%만큼 삽니다. 오늘 장 마감에 자동으로 팝니다. 카드 1장을 뽑습니다.' },
+  follow: { name: '수급 추종', cost: 1, type: 'order', target: 'none', rarity: 1, text: '오늘 신호가 가장 강한 종목을 현금의 30%만큼 삽니다.' },
+  contrarian: { name: '역발상', cost: 1, type: 'order', target: 'none', rarity: 2, text: '어제 가장 많이 내린 종목을 현금의 30%만큼 삽니다. 오늘 이 포지션의 상승 수익이 2배입니다.' },
+  sangtta: { name: '상한가 따라잡기', cost: 2, type: 'order', target: 'stock', rarity: 3, text: '고른 종목을 현금의 30%만큼 삽니다. 오늘 +8% 이상 오르면 수익이 3배, 아니면 3%를 더 잃습니다.' },
+
+  etf: { name: 'ETF 적립', cost: 1, type: 'etf', target: 'none', rarity: 0, text: '코스피 ETF를 현금의 25%만큼 삽니다. 지수와 똑같이 움직입니다.' },
+  lev: { name: '레버리지 ETF', cost: 1, type: 'etf', target: 'none', rarity: 1, text: '현금의 25%로 지수 하루 등락의 2배를 따라가는 ETF를 삽니다.' },
+  inverse: { name: '인버스 ETF', cost: 1, type: 'etf', target: 'none', rarity: 1, text: '현금의 25%로 지수와 반대로 움직이는 ETF를 삽니다.' },
+  inv2: { name: '곱버스', cost: 1, type: 'etf', target: 'none', rarity: 2, text: '현금의 25%로 지수 하루 등락의 -2배를 따라가는 ETF를 삽니다.' },
+  divetf: { name: '고배당 ETF', cost: 1, type: 'etf', target: 'none', rarity: 1, text: '현금의 25%를 넣습니다. 지수의 절반만 움직이고 금요일마다 2%를 분배합니다.' },
+  ccetf: { name: '커버드콜 ETF', cost: 1, type: 'etf', target: 'none', rarity: 2, text: '현금의 25%를 넣습니다. 매일 0.5%를 분배하지만 지수 상승은 하루 +1%까지만 반영합니다.' },
+
+  futlong: { name: '선물 매수', cost: 1, type: 'deriv', target: 'none', rarity: 1, text: '현금의 15%를 증거금으로 지수를 6배로 삽니다. 증거금의 80%를 잃으면 강제 청산됩니다.' },
+  futshort: { name: '선물 매도', cost: 1, type: 'deriv', target: 'none', rarity: 1, text: '현금의 15%를 증거금으로 지수 하락에 6배로 겁니다. 증거금의 80%를 잃으면 강제 청산됩니다.' },
+  call: { name: '콜옵션', cost: 1, type: 'deriv', target: 'asset', rarity: 1, text: '현금의 8%를 프리미엄으로 냅니다. 만기일(목)까지 오른 만큼 크게 받고, 못 오르면 프리미엄을 잃습니다.' },
+  put: { name: '풋옵션', cost: 1, type: 'deriv', target: 'asset', rarity: 1, text: '현금의 8%를 프리미엄으로 냅니다. 만기일(목)까지 내린 만큼 크게 받고, 안 내리면 프리미엄을 잃습니다.' },
+  straddle: { name: '스트래들', cost: 2, type: 'deriv', target: 'none', rarity: 2, text: '지수 콜옵션과 풋옵션을 현금의 5%씩 함께 삽니다. 어느 쪽이든 크게 움직이면 법니다.' },
+  protput: { name: '보호 풋', cost: 1, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF와 같은 크기의 풋옵션을 삽니다. 만기일까지 하락 손실을 메워 줍니다.' },
+  coveredcall: { name: '커버드콜', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF의 콜을 팔아 프리미엄을 바로 받습니다. 만기일까지 이 포지션의 상승은 하루 +1%까지만 반영됩니다.' },
+  margin: { name: '신용 매수', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목을 2.5배로 삽니다. 담보의 80%를 잃으면 반대매매됩니다.' },
+  short: { name: '대차 공매도', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 25%를 담보로 고른 종목의 하락에 겁니다. 오르면 그만큼 잃습니다.' },
+
+  report: { name: '증권사 리포트', cost: 0, type: 'info', target: 'asset', rarity: 0, text: '고른 종목의 오늘 신호를 확정합니다. 확정된 신호는 틀리지 않습니다.' },
+  news: { name: '뉴스 속보', cost: 0, type: 'info', target: 'none', rarity: 0, text: '카드 2장을 뽑습니다.' },
+  overtime: { name: '장전 분석', cost: 0, type: 'info', target: 'none', rarity: 2, exhaust: true, text: '주문권 +2. 소멸.' },
+  stoploss: { name: '스탑로스', cost: 0, type: 'manage', target: 'pos', rarity: 1, text: '고른 포지션의 오늘 손실을 -2%로 막습니다.' },
+  cma: { name: 'CMA 파킹', cost: 1, type: 'manage', target: 'none', rarity: 1, text: '남은 현금의 1.5%를 이자로 받습니다.' },
+  payday: { name: '월급날', cost: 1, type: 'manage', target: 'none', rarity: 1, exhaust: true, text: '현금 +30만원. 소멸.' },
+  ipo: { name: '공모주 청약', cost: 1, type: 'manage', target: 'none', rarity: 2, exhaust: true, text: '현금의 20%를 청약합니다. 오늘 장 마감에 상장 결과에 따라 -10% ~ +100%로 돌려받습니다. 소멸.' },
+};
+
+export const TYPE_LABEL = { order: '주문', etf: 'ETF', deriv: '파생·신용', info: '정보', manage: '운용' };
+
+// 투자 원칙 (지속 효과). price: 원
+export const RELICS = {
+  longterm: { name: '장기 투자', price: 700000, text: '3일 넘게 보유한 주식·ETF는 매일 +0.4%p를 더 법니다.' },
+  diversify: { name: '분산 투자', price: 600000, text: '서로 다른 자산을 3개 이상 보유하면 그날 손실이 25% 줄어듭니다.' },
+  monitors: { name: '모니터 3대', price: 900000, text: '매일 카드를 1장 더 뽑습니다.' },
+  scalper: { name: '단타 본능', price: 900000, text: '주문권 +1. 대신 매일 장 마감에 현금의 0.3%를 수수료로 냅니다.' },
+  flow: { name: '수급 탐지기', price: 800000, text: '신호가 맞을 확률이 15%p 올라갑니다.' },
+  dividend: { name: '배당 통장', price: 700000, text: '금요일마다 주식·ETF 평가액의 1.5%를 배당으로 받습니다.' },
+  isa: { name: '절세 계좌', price: 500000, text: '시장가 매도 수수료가 없어지고, 익절할 때 수익의 5%를 더 받습니다.' },
+  optionpro: { name: '옵션 고수', price: 700000, text: '옵션 프리미엄이 25% 싸집니다.' },
+  marginvip: { name: '증거금 우대', price: 800000, text: '선물이 8배로 움직이고, 증거금의 90%를 잃어야 강제 청산됩니다.' },
+  beast: { name: '야수의 심장', price: 800000, text: '레버리지·인버스 ETF로 번 날의 수익이 25% 커집니다.' },
+  safety: { name: '안전마진', price: 600000, text: '주간 목표에 3% 이내로 모자라면 한 번은 통과합니다.' },
+  fear: { name: '공포에 사라', price: 600000, text: '지수가 2% 넘게 내린 다음 날은 주문권 +1.' },
+  compound: { name: '복리의 마법', price: 700000, text: '주간 목표를 넘길 때마다 현금의 2%를 이자로 받습니다.' },
+  research: { name: '리서치센터', price: 600000, text: '매일 처음 쓰는 정보 카드가 카드 1장을 더 뽑아 줍니다.' },
+};
+
+// mu: 그날 기대 등락 추가분(all = 지수), swing: 방향을 알 수 없는 충격, vol: 변동성 배수
+export const EVENTS = [
+  { id: 'export', title: '반도체 수출 호조', hint: '수출 통계가 예상을 웃돌았습니다. 반도체에 훈풍.', mu: { semi: 0.03 } },
+  { id: 'foreign_buy', title: '외국인 순매수', hint: '외국인이 대형주를 쓸어 담고 있습니다.', mu: { all: 0.012, semi: 0.01, fin: 0.008 } },
+  { id: 'foreign_sell', title: '외국인 순매도', hint: '환율이 뛰자 외국인이 빠져나갑니다.', mu: { all: -0.014, semi: -0.01 } },
+  { id: 'rate', title: '금통위 금리 결정일', hint: '기준금리 발표일입니다. 방향은 뚜껑을 열어 봐야 압니다.', swing: { all: 0.018, fin: 0.02 }, vol: 1.3 },
+  { id: 'earnings', title: '실적 시즌', hint: '어닝 서프라이즈와 쇼크가 엇갈립니다. 종목별로 크게 흔들립니다.', vol: 1.7 },
+  { id: 'rights', title: '유상증자 공시', hint: '2차전지 대장주가 대규모 유상증자를 발표했습니다.', mu: { batt: -0.07 } },
+  { id: 'theme', title: '테마주 광풍', hint: '신소재 테마에 개인 매수세가 몰립니다. 엔터·바이오가 들썩입니다.', mu: { ent: 0.035, bio: 0.03 }, vol: 1.3 },
+  { id: 'trial', title: '임상 결과 발표', hint: '바이오 임상 3상 결과가 오늘 나옵니다. 대박 아니면 쪽박.', swing: { bio: 0.12 } },
+  { id: 'order', title: '초대형 수주', hint: '조선·방산이 해외에서 대형 계약을 따냈습니다.', mu: { ship: 0.045 } },
+  { id: 'valueup', title: '밸류업 정책', hint: '주주환원 확대 기대에 금융주가 주목받습니다.', mu: { fin: 0.03, all: 0.004 } },
+  { id: 'shortban', title: '공매도 금지', hint: '공매도가 전면 금지됩니다. 숏커버링이 2차전지·바이오로 몰립니다.', mu: { batt: 0.04, bio: 0.03, all: 0.006 } },
+  { id: 'shortback', title: '공매도 재개', hint: '공매도가 다시 풀립니다. 고평가 종목에 부담.', mu: { batt: -0.035, bio: -0.025 } },
+  { id: 'taxsell', title: '대주주 양도세 매도', hint: '과세 기준일을 앞두고 큰손들이 물량을 덜어냅니다.', mu: { all: -0.008, ent: -0.02, bio: -0.02 } },
+  { id: 'pension', title: '연기금 방어', hint: '연기금이 지수를 받칩니다. 낙폭이 제한될 듯합니다.', mu: { all: 0.008 }, vol: 0.6 },
+  { id: 'comeback', title: '대형 신작 공개', hint: '엔터·게임 기대작이 오늘 공개됩니다. 반응은 미지수.', swing: { ent: 0.08 } },
+  { id: 'warning', title: '투자경고 지정', hint: '급등했던 엔터주가 투자경고 종목이 됐습니다.', mu: { ent: -0.04 } },
+  { id: 'ants', title: '개미 매수 행렬', hint: '개인 투자자의 저가 매수가 이어집니다.', mu: { all: 0.006, batt: 0.015 } },
+  { id: 'global', title: '뉴욕 증시 급락', hint: '간밤 미국 기술주가 크게 밀렸습니다.', mu: { all: -0.02, semi: -0.015 }, vol: 1.2 },
+  { id: 'rally', title: '뉴욕 증시 급등', hint: '간밤 미국 증시가 사상 최고치를 썼습니다.', mu: { all: 0.016, semi: 0.012 } },
+];
+export const WITCHING = { id: 'witching', title: '네 마녀의 날', hint: '선물·옵션 동시 만기일입니다. 선물은 오늘 종가로 정산되고 장이 크게 출렁입니다.', vol: 1.8 };
+
+export const CHARACTERS = {
+  ant: {
+    name: '직장인 개미', cash: 10000000, relics: [],
+    desc: '월급으로 시드를 모은 평범한 투자자. 균형 잡힌 덱으로 시작합니다.',
+    deck: ['split', 'split', 'split', 'conviction', 'etf', 'etf', 'takeprofit', 'cutloss', 'report', 'news', 'payday'],
+  },
+  deriv: {
+    name: '파생 트레이더', cash: 8000000, relics: ['marginvip'],
+    desc: '적은 시드로 선물·옵션을 굴립니다. 크게 벌고 크게 잃습니다.',
+    deck: ['split', 'split', 'futlong', 'futshort', 'call', 'put', 'lev', 'inverse', 'cutloss', 'report', 'report'],
+  },
+  saver: {
+    name: 'ETF 적립러', cash: 11000000, relics: ['dividend'],
+    desc: '지수와 배당을 믿습니다. 느리지만 꾸준합니다.',
+    deck: ['etf', 'etf', 'divetf', 'ccetf', 'lev', 'split', 'conviction', 'takeprofit', 'news', 'cma', 'report'],
+  },
+};
+
+export const GLOSSARY = [
+  ['주문권', '하루에 낼 수 있는 주문 수입니다. 카드 왼쪽 위 숫자만큼 씁니다. 카드 없이 포지션을 눌러 팔 때도 1개를 씁니다.'],
+  ['신호', '종목 타일의 화살표는 오늘 등락 예상입니다. 대체로 맞지만 틀릴 수 있습니다. 증권사 리포트로 확정하면 틀리지 않습니다.'],
+  ['ETF', '지수를 통째로 사는 상품입니다. 개별 종목보다 덜 흔들립니다.'],
+  ['레버리지·인버스', '레버리지는 지수 하루 등락의 2배, 인버스는 반대, 곱버스는 -2배로 움직입니다. 매일 다시 계산되므로 오르락내리락하는 장에서는 조금씩 녹습니다.'],
+  ['선물', '증거금만 내고 지수를 6배 크기로 사거나 팝니다. 진입한 뒤 지수가 불리하게 움직여 증거금 대부분을 잃으면 강제 청산됩니다.'],
+  ['옵션', '프리미엄을 내고 만기일(매주 목요일)의 가격에 겁니다. 콜은 오르면, 풋은 내리면 법니다. 손실은 프리미엄까지입니다. 변동성이 큰 종목일수록 프리미엄이 비쌉니다.'],
+  ['네 마녀의 날', '4주차와 8주차 목요일은 선물과 옵션이 함께 만기입니다. 변동성이 커지고 선물이 그날 정산됩니다.'],
+  ['가격제한폭', '개별 종목은 하루 ±30%(상한가·하한가)까지만 움직입니다. 지수가 8% 내리면 서킷브레이커가 걸려 더 내리지 않습니다.'],
+  ['주간 목표', '금요일 장 마감 때 총자산(현금 + 평가액)이 목표를 넘어야 다음 주로 갑니다. 8주를 버티면 승리합니다.'],
+];
