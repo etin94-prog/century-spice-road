@@ -28,8 +28,25 @@ $('config').onsubmit=e=>{e.preventDefault();if(state&&state.phase!=='over'&&!con
 const requestedMode=new URLSearchParams(location.search).get('mode');
 if(Object.hasOwn(modes,requestedMode))$('edition').value=requestedMode;
 $('resume').onclick=enter;seats();lobby();
-function save(){window.MatchHistory?.ensure(state);try{localStorage.setItem(key,JSON.stringify(state));saveFailed=false;}catch{saveFailed=true;}}
+let lastTable=null;
+try{lastTable=localStorage.getItem(key)}catch{}
+function currentTable(){
+  try{if(localStorage.getItem(key)===lastTable)return true;}catch{return true}
+  clearTimeout(timer);location.reload();return false;
+}
+addEventListener('storage',e=>{if(e.key===key)currentTable()});
+addEventListener('pageshow',e=>{if(e.persisted)currentTable()});
+function save(){if(!currentTable())return;window.MatchHistory?.ensure(state);try{const value=JSON.stringify(state);localStorage.setItem(key,value);lastTable=value;saveFailed=false;}catch{saveFailed=true;}}
+let remote=null;
+if(parent!==window&&new URLSearchParams(location.search).has('remote')){
+ window.showFriendTable=(g,me,on,send)=>{
+  remote={me,on,send};state=structuredClone(g);selected=district=null;waiting=false;
+  $('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=true;render()
+ }
+}
 function act(a){
+  if(remote){if(remote.on)remote.send(a);return}
+  if(!currentTable())return;
   const prior=Catan.actor(state);
   if(!Catan.play(state,a))return;
   if(['village','road','city','ship','roll','recruit','activate'].includes(a[0]))
@@ -190,10 +207,10 @@ function cardChoices(select,p){
 }
 function render(){
   clearTimeout(timer);
-  const s=state,i=Catan.actor(s),p=s.players[i],over=s.phase==='over',interactive=!over&&!p.ai&&!waiting;
-  const visible=over?i:interactive?i:s.players.filter(q=>!q.ai).length===1?0:-1;
+  const s=state,i=Catan.actor(s),p=s.players[i],over=s.phase==='over',interactive=!over&&(remote?remote.on:!p.ai&&!waiting);
+  const visible=remote?remote.me:over?i:interactive?i:s.players.filter(q=>!q.ai).length===1?0:-1;
   const solo=s.players.filter(q=>!q.ai).length===1;
-  window.TableNotes?.update('catan',s.mode+(solo?'':'-shared'),s.players.map((_,j)=>Catan.points(s,j,false)).join(' · ')+'점 / 목표 '+Catan.target(s)+'점',
+  if(!remote)window.TableNotes?.update('catan',s.mode+(solo?'':'-shared'),s.players.map((_,j)=>Catan.points(s,j,false)).join(' · ')+'점 / 목표 '+Catan.target(s)+'점',
     s.mode==='knights'&&s.invaders>=4?'침략이 가까워요. 도시 수와 활성 기사 방어력을 비교하세요.':s.mode==='sea'?'새 섬 도착 보너스와 선박 비용을 비교하세요.':s.mode==='ports'?'항구의 마을을 도시로 올리면 항구 경쟁에도 유리해요.':'자주 나오는 숫자를 분산해 자원 수급을 안정시키세요.',
     over?(s.winner===0?'win':'loss'):null,s.players.some(q=>q.ai)?s.difficulty||'Medium':'사람',
     {game:s,n:s.players.length,points:over?Catan.points(s,0):null,friend:!solo,peers:solo?[]:['같은 기기']});

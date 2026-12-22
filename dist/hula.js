@@ -158,6 +158,7 @@ const Hula=(()=>{
     // After opening, a low stop total matters more than another long run.
     const weight=duel?(p.open?.08:rivals.some(q=>q.open&&q.cards.length<=2)?.18:.58):p.open?.38:1;
     const exposed=g.groups.map(m=>m.cards);
+    const next=g.players[(g.turn+1)%g.players.length];
     const imminent=rivals.some(q=>q.open&&q.cards.length<=2);
     const value=drop=>{
       if(g.deck.length===0)return rank(drop);
@@ -177,7 +178,7 @@ const Hula=(()=>{
       // A seven can open the hand, then release any cards fitting public melds.
       const release=attachable&&hand.some(c=>rank(c)===7)?10:0;
       const blocked=hand.length>3&&!p.open&&exposed.length&&danger===0;
-      return rank(drop)+weight*potential-(imminent?1.8:.48)*danger
+      return rank(drop)+weight*potential-(imminent?1.8:next.open&&next.cards.length<=3?.81:.48)*danger
         -(attachable?(duel?8:2):0)-release+(ready?6:0)+(blocked?1:0);
     };
     let best=hand[0],score=-Infinity;

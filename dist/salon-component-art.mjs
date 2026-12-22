@@ -46,6 +46,7 @@ export function salonArt(node, path, variable = '--salon-art', ready = 'salon-pa
       img.src = 'art/tactile-tile-' + path.at(-1) + '.webp';
     else img.src = 'art/components/salon/' + path + '.webp?v=3';
     files.set(path, img);
+    globalThis.tableDecode?.(img);
   }
   const apply = () => {
     if (!img.naturalWidth || latest.get(variable)!==request) return;

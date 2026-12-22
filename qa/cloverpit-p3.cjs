@@ -16,6 +16,8 @@ const policies={
  charms:{buy:true},
  tickets:{buy:true,small:true},
  lateDeposit:{buy:true,hold:true},
+ // read: charms, but skips what the shelf marks as idle this deadline (E3 UI tag).
+ read:{buy:true,read:true},
  picked:{buy:true,order:['case','food','mushroom','pentagram','fake','chili','train','pepper','stain','cat','granny','stocks']}
 }
 function play(seed,o){
@@ -36,7 +38,7 @@ function play(seed,o){
   for(const k of late)if(E.X.canBuy(s,k)){doIt(s,'buy',k);bought++}
   if(o.buy)for(let n=0;n<8;n++){
    const rank=k=>o.order?(o.order.indexOf(k)+1||99):0
-   const k=s.shop.filter(k=>E.X.canBuy(s,k)).sort((a,b)=>rank(a)-rank(b)||E.X.price(s,a)-E.X.price(s,b))[0]
+   const k=s.shop.filter(k=>E.X.canBuy(s,k)&&!(o.read&&E.idleNow(s,k))).sort((a,b)=>rank(a)-rank(b)||E.X.price(s,a)-E.X.price(s,b))[0]
    if(!k)break
    doIt(s,'buy',k);bought++
   }
@@ -53,6 +55,7 @@ function play(seed,o){
   const bundles=E.packages(s)
   doIt(s,'start',o.small&&s.left===3&&bundles.length>1?0:bundles.length-1)
   while(s.spins){
+   o.inspect?.(s)
    if(s.spins===1)for(const k of ['hand','cell'])if(s.bag.includes(k))E.act(s,'use',k)
    doIt(s,'spin')
   }

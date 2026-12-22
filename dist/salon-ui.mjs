@@ -1,7 +1,9 @@
-import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=p5c";
+import {workshop} from './salon-workshop.mjs?v=1';
+import { decorateTable, mountain } from './salon-atelier.mjs?v=1';
+import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=atelier1";
 import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
-import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=print-3";
+import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=six-2";
 import { pointName } from "./salon-go.mjs";
@@ -847,8 +849,10 @@ function render() {
       }
     }
   }
+  if(id==="stop")mountain(fragment,s,present);
   board.replaceChildren(fragment);
   board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
+  decorateTable(board,id,s);workshop(board,id);
   const motionTime = motion.settle();
   if(plant && !matchMedia("(prefers-reduced-motion: reduce)").matches){
     const {cell,from}=plant, to=cell.getBoundingClientRect();
@@ -927,6 +931,7 @@ function render() {
     };
     actions.append(cancel);
   }
+  decorateTable(actions,id,s);workshop(actions,id);
   if (lesson?.hint) showGoal();
   if (!lesson && !actions.children.length && !direct.size)
     throw Error("No available action " + id);
@@ -1105,6 +1110,7 @@ function lessonStrip() {
     keys = element("div", "lesson-keys");
   if(lesson.recalling&&!right&&!lesson.preview)say.textContent='방금 성공한 수를 다시 해 보세요. 막히면 위치를 확인하세요.';
   if(last&&right)say.textContent+=' · 복습 '+lesson.recalled.size+'회, 도움 '+lesson.helps+'회';
+  head.style.setProperty('--step-progress',100*(at+1)/lessons[id].length+'%');
   say.setAttribute("aria-live", "polite");
   const key = (label, run, cls = "") => {
     const b = element("button", cls, label);
@@ -1115,6 +1121,7 @@ function lessonStrip() {
   };
   key("그만하기", endLesson);
   if(at>0)key("이전 단계",()=>lessonMove(at-1));
+  if(note&&!right&&!lesson.preview)key("이 수 연습",()=>{lesson.preview=structuredClone(lesson.prepared);lesson.recalling=false;retryMove()});
   if(lesson.preview && note)key("다시 시범",()=>{retryMove();previewMove()});
   if(lesson.preview && note && !last)key("다음 시범",()=>{lessonMove(at+1);previewMove()});
   if (lesson.preview) {

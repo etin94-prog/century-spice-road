@@ -75,7 +75,16 @@ async function verify(browser,name){
     return {usedSize,nodes,jsEventListeners}
    }
    const initial=await sample()
-   for(let i=0;i<100;i++){
+   const loops=Number(process.env.ROGUE_INPUT_LOOPS??100)
+   assert(Number.isInteger(loops)&&loops>=1&&loops<=2000)
+   for(let i=0;i<loops;i++){
+    if(i%25===0){
+     await buttons.nth(answer).press('Enter')
+     await next.press('Enter')
+     await buttons.nth(1-answer).press('Enter')
+     await next.press('Enter')
+     assert.equal(await read(),before)
+    }
     await slider.press('Home')
     if(i%10===0)assert.deepEqual(await lesson.locator('article strong').allTextContents(),min)
     await slider.press('End')
@@ -92,9 +101,89 @@ async function verify(browser,name){
   await page.setViewportSize({width:844,height:390})
   await page.waitForTimeout(200)
   assert(await lesson.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'rotated content width')
+  // Extra cues have an independent mix but always obey the game's master mute.
+  const stage=lesson.locator('details').nth(2)
+  await stage.locator('summary').click()
+  assert.equal(await stage.locator('select').count(),6)
+  assert(await page.evaluate(async()=>{
+   const imgFile=new Image()
+   imgFile.src=document.documentElement.style.getPropertyValue('--folio').slice(5,-2)
+   await imgFile.decode()
+   if(imgFile.naturalWidth!==920||location.protocol==='file:'&&!imgFile.src.startsWith('data:image/webp'))return false
+   for(const won of [false,true]){
+    const host=document.createElement('div')
+    host.innerHTML=RogueStage.art(won)
+    const images=host.querySelectorAll('[data-panorama] img')
+    if(images.length!==2)return false
+    for(const img of images)await img.decode()
+    if(images[0].naturalWidth!==583||images[1].naturalWidth!==412)return false
+    if(location.protocol==='file:'&&[...images].some(img=>!img.src.startsWith('data:image/webp')))return false
+   }
+   return true
+  }))
+  const savedBefore=await read()
+  const preview=stage.locator('button')
+  await preview.evaluate(btn=>btn.addEventListener('click',()=>{
+   window.previewState={
+    count:document.querySelectorAll('[data-stage-pop]').length,
+    ornaments:document.querySelectorAll('[data-stage-pop] :is(svg,i)').length
+   }
+  }))
+  await page.evaluate(()=>{window.deskVolume=()=>0;window.notes=0})
+  await preview.click()
+  assert.equal(await page.evaluate(()=>window.notes),0)
+  assert.equal(await page.locator('[data-stage-pop]').count(),0)
+  await page.evaluate(()=>{window.deskVolume=()=>1})
+  await page.waitForTimeout(100)
+  await preview.click()
+  assert.equal(await page.evaluate(()=>window.notes),3)
+  assert.equal(await read(),savedBefore)
+  await stage.locator('[data-channel=effects]').selectOption('0')
+  await page.evaluate(()=>RogueStage.intro())
+  assert.equal(await page.locator('[data-stage-pop]').count(),0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  // Read the ephemeral banner before a slow browser protocol round trip can outlive it.
+  assert.deepEqual(await page.evaluate(async()=>{
+   RogueStage.intro()
+   await Promise.resolve()
+   const el=document.querySelector('[data-stage-pop="intro"]')
+   const result=[el.querySelectorAll('img').length,getComputedStyle(el).pointerEvents]
+   RogueStage.clear()
+   return [...result,el.isConnected]
+  }),[2,'none',false])
+  await page.waitForTimeout(100)
+  await preview.click()
+  assert.equal(await page.evaluate(()=>window.notes),3)
+  assert.equal(await page.evaluate(()=>window.previewState.count),1)
+  await stage.locator('[data-channel=light]').selectOption('1')
+  await page.waitForTimeout(100)
+  await preview.click()
+  assert.equal(await page.evaluate(()=>window.previewState.ornaments),0)
+  assert(await page.evaluate(async()=>{
+   const box=document.createElement('div')
+   box.innerHTML=RogueStage.art(false)
+   const img=box.firstElementChild
+   await img.decode()
+   return img.src.startsWith('data:image/svg+xml')
+  }))
+  assert.equal(await page.evaluate(()=>window.previewState.count),1)
+  await stage.locator('[data-channel=motion]').selectOption('0')
+  assert.equal(await page.locator('[data-stage-pop]').count(),0)
+  const saved=await page.evaluate(id=>JSON.parse(localStorage.getItem('stage-v1-'+id)),name)
+  assert.equal(saved.effects,0);assert.equal(saved.motion,0)
+  await stage.locator('[data-channel=music]').selectOption('20')
+  assert(await page.evaluate(()=>window.notes>3))
+  await stage.locator('[data-channel=music]').selectOption('0')
+  const stopped=await page.evaluate(()=>window.notes)
+  await page.waitForTimeout(710)
+  assert.equal(await page.evaluate(()=>window.notes),stopped)
+  await page.reload({waitUntil:'domcontentloaded'})
+  await page.locator(selectors[name]+':visible').first().click()
+  assert.equal(await lesson.locator('[data-channel=light]').inputValue(),'1')
+  assert.equal(await lesson.locator('[data-channel=motion]').inputValue(),'0')
   assert.deepEqual(errors,[])
   console.log('PASS',name,offline?'offline':'web')
- }catch(e){console.error('FAIL',name,errors,e.message.slice(0,500));process.exitCode=1}
+ }catch(e){console.error('FAIL',name,errors,(e.stack||e.message).slice(0,650));process.exitCode=1}
  finally{await page.close()}
 }
 ;(async()=>{

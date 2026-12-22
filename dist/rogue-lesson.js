@@ -155,6 +155,7 @@
     <section aria-live="polite"><article>${left}<strong></strong></article><article>${rightLabel}<strong></strong></article></section>
     <small>${tip}</small>
    </details>`
+   window.RogueStage?.settings(root)
    const slider=root.querySelector('input')
    slider.oninput=()=>{
     root.querySelector('b').textContent=slider.value

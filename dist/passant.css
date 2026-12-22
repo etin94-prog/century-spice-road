@@ -132,7 +132,7 @@ details{margin:.5em 0}select,input{background:#273c49;max-width:65%}input[type=c
 
 
 /* Board proportions follow the 16:9 game view. The two side rails collapse below the board on phones. */
-.home{background:radial-gradient(ellipse at 49% 40%,#b44b51,#762c39 64%,#321e31);display:grid;place-items:center;padding:4rem 1rem 2rem}
+.home{background:linear-gradient(#09173026,#0b182ee6 62%,#091329),var(--rogue-vista,none) center top/auto max(52svh,50vw) no-repeat,#091329;display:grid;place-items:center;padding:4rem 1rem 2rem}
 .intro{width:min(96%,680px);max-width:none;text-align:center}
 .intro h1{display:flex;align-items:center;justify-content:center;font-family:Impact,"Arial Black",sans-serif;font-size:clamp(48px,10vw,118px);letter-spacing:-.04em;transform:none;color:#191922;-webkit-text-stroke:0;paint-order:stroke fill;text-shadow:0 6px #17141c,0 11px 14px #190d17}
 .intro h1 span{-webkit-text-stroke:.065em #fff6dc;transform:skew(-10deg)}
@@ -587,3 +587,20 @@ html.pz-rotated body{overflow:hidden;position:fixed;inset:0}
 html.pz-rotated #game{position:fixed;top:0;left:0;width:100dvh;height:100dvw;overflow:auto;transform-origin:top left;transform:translateX(100dvw) rotate(90deg)}
 html.pz-rotated dialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;max-width:min(94dvh,640px);max-height:92dvw;overflow:auto;translate:-50% -50%;rotate:90deg}
 html.pz-rotated #toast:not(:empty){left:8%;bottom:auto;top:50%;transform:translate(-50%,-50%) rotate(90deg);max-width:80dvh}
+
+.boss .fight .board{outline:2px solid #ffc771;outline-offset:-2px;box-shadow:inset 0 0 20px #9c3f24}
+.fight .sq.check{box-shadow:inset 0 0 0 3px #ffdf73,inset 0 0 14px #921719}
+.fight .sq.last:not(.check):not(.selected){background-image:linear-gradient(135deg,#ffe68a33,#ffe68a00)}
+.fight .sq.selected{box-shadow:inset 0 0 0 2px #fff5ad}
+
+#game .table{background:linear-gradient(#06152a8c,#071428d9),var(--folio-land),var(--sky2)}
+#game .boss-icon .token{background:var(--folio-face);border-radius:50%}
+#game .boss-icon .token>*{visibility:hidden}
+.man[data-stamp]{width:2.4em;height:2.4em}
+
+/* E5-P4b: codex illustration paired with the board figure */
+.fig-pair{position:relative;display:inline-block}.fig-pair>svg.man{position:absolute;right:-6px;bottom:-6px;width:55%;height:55%;filter:drop-shadow(0 0 2px #000)}
+.sq.warned{box-shadow:inset 0 0 0 3px #ffb347cc}.sq.warned:after{content:'!';position:absolute;top:1px;right:3px;font:700 .7em sans-serif;color:#ffb347}
+.warned-note{color:#ffb347;font-weight:700}
+
+.goal-line{clear:both;margin:.45em 0 0;padding:.3em .4em;border-radius:3px;background:#0005;color:#d6edf2;font-size:.82em;line-height:1.4}.goal-line b{color:var(--mint)}

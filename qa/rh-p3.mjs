@@ -1,7 +1,7 @@
 // P3 diagnosis for 로그 화투. QA only: the shipped rules and numbers are not edited here.
 // node qa/rh-p3.mjs [count=100] [firstSeed=1] [--house] [--rent=i:v,...] [--cash=n] [--detail] [--assist] [--check]
 // Policies read only public state (hand, field, won, fallen, relics, rent). The stock order is never inspected.
-import {profile,canUseCoupon,start,play,advance,targets,choices,canShake,shake,shakeMonths,moveCup,decide,rewards,reward,buy,next,rent} from '../dist/rh-game.mjs'
+import {visibleRaise,profile,canUseCoupon,start,play,advance,targets,choices,canShake,shake,shakeMonths,moveCup,decide,rewards,reward,buy,next,rent} from '../dist/rh-game.mjs'
 import {score,combos,kind,month,rents} from '../dist/rh-data.mjs'
 import assert from 'node:assert/strict'
 import {pathToFileURL} from 'node:url'
@@ -23,7 +23,7 @@ function potential(r,won,bias){
 }
 const gainOf=(r,c,t)=>{
  const a=targets(r,c)
- return a.length===2?[c,t||a[0]]:a.length?[c,...a]:[]
+ return a.length&&(c.n===51||a.length===2)?[c,t||a[0]]:a.length?[c,...a]:[]
 }
 function pickPlay(r,bias){
  if(bias==='value')return best(r.hand,c=>{
@@ -47,13 +47,7 @@ const pickTarget=(r,bias)=>bias==='value'?best(choices(r,r.pending.c),val):best(
 // A hand card whose capture is already on the table raises the base score for certain on floor 0
 // (no bust on your own play). This is what a careful player can verify before calling Go.
 export function sureGain(r){
- const base=score(r).base
- return r.hand.some(c=>{
-  const a=targets(r,c)
-  if(!a.length)return false
-  if(r.floor>=1&&a.length===1&&!(r.up.guard&&r.hand.length===1))return false
-  return (a.length===2?a:[null]).some(t=>score({...r,won:[...r.won,...gainOf(r,c,t)]}).base>base)
- })
+ return !!visibleRaise(r)
 }
 const goRules={
  // Stop as soon as the rent is covered.
@@ -71,7 +65,7 @@ function close(r,cur){
   won:r.won.length,fallen:r.fallen.length,kinds:[0,1,2,3].map(k=>r.won.filter(c=>kind(c)===k).length),
   near:combos(r).filter(x=>!x.locked&&!x.ban&&!x.done).sort((a,b)=>b.count/b.need-a.count/a.need).slice(0,2).map(x=>x.id+' '+x.count+'/'+x.need)})
 }
-export function simulate(seed,{floor=0,bias='value',go='stop',house=false,restore=false,cash=0,assist=false,coupon=false,spring=false}={}){
+export function simulate(seed,{floor=0,bias='value',go='stop',house=false,restore=false,cash=0,assist=false,coupon=false,spring=false,inspect}={}){
  const p=profile()
  if(house)p.house=true
  if(cash)p.up.cash=cash
@@ -80,6 +74,7 @@ export function simulate(seed,{floor=0,bias='value',go='stop',house=false,restor
  const months=[]
  let cur=null
  for(let step=0;step<4000&&!r.end;step++){
+  inspect?.(r)
   switch(r.phase){
    case 'hand':{
     if(!cur||cur.round!==r.round)months.push(cur={round:r.round,rent:rent(r),chances:0,turns:0,first:null,decisions:0,sure:0})

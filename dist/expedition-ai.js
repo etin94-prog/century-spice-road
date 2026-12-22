@@ -158,6 +158,7 @@ function voyagePlan(g,depthLimit=3,width=8){
   const seat=g.turn,me=g.players[seat],mixed=g.combo===12;
   const rivals=g.players.filter(q=>q!==me),pressure=tablePressure(g);
   const closing=g.players.some(q=>q.won.length>=4);
+  const fleet=mixed&&depthLimit>=3&&g.players.length!==3;
   const routes=new Map();
   function path(from,to){
     if(!routes.has(from)){
@@ -281,12 +282,14 @@ function voyagePlan(g,depthLimit=3,width=8){
           if(c.prize==='upgrade')rank+=early*6;
         }
         if(mixed&&!delivered&&c.build&&p.tracks[t.suit]===0)rank+=early*3;
+        if(fleet&&!delivered&&c.build&&c.prize)rank+=2;
         if(delivered){
           const order=orders.find(o=>o.i===i);
           const net=initial+earned+order.vp+count-bag[0];
           rank=18+earned*1.5+order.vp*1.8+value(bag)*.45+count*.35+(mixed?Math.min(18,assets):assets)*early*.5;
           if(!mixed)rank+=count*.5+value(bag)*.2;
           if(mixed)rank+=order.vp*.45+count*.55+Math.min(range,4)*.5;
+          if(fleet&&order.contested&&depth===0)rank+=4;
           if(order.contested)rank+=depth===0?6+pressure:-20;
           if(me.won.length===3){
             const wins=rivals.every(q=>net>expScore(g,q)||net===expScore(g,q)&&g.players.indexOf(q)<seat);
@@ -316,7 +319,13 @@ function voyagePlan(g,depthLimit=3,width=8){
       if(seen.has(m.position))continue;
       seen.add(m.position);
       const parent=m.node.board;
-      const next=mixed?structuredClone(parent):{...parent,log:[],stocks:parent.stocks.slice(),
+      const next=fleet?{
+        ...parent,log:[],stocks:parent.stocks.slice(),market:parent.market.slice(),
+        marketPiles:parent.marketPiles.map(r=>r.slice()),merchantDeck:[],
+        players:parent.players.map(q=>({...q,bag:q.bag.slice(),tracks:q.tracks.slice(),bonus:q.bonus.slice(),
+          hand:q.hand.slice(),used:q.used.slice(),discards:q.discards.slice()})),
+        tiles:parent.tiles.map(t=>({...t,owners:t.owners.slice()}))
+      }:mixed?structuredClone(parent):{...parent,log:[],stocks:parent.stocks.slice(),
         players:parent.players.map(q=>({...q,bag:q.bag.slice(),tracks:q.tracks.slice(),bonus:q.bonus.slice()})),
         tiles:parent.tiles.map(t=>({...t,pile:t.pile.slice(),owners:t.owners.slice()}))};
       if(!apply(next,m.a))continue;
@@ -334,7 +343,7 @@ function tablePressure(g){
 }
 
 function chooseMove(g,level=g.players[g.turn].level||'Medium'){
-  if(level==='Hell'&&g.edition===2&&g.departures&&!g.combo){
+  if(level==='Hell'&&g.edition===2&&g.departures&&(!g.combo||g.combo===12&&g.players.length!==3)){
     // Select cargo and a matching conversion together. Compare the next
     // adjacent recipes, including how much cargo is left after a second trade.
     let high=-Infinity,move;
@@ -352,14 +361,15 @@ function chooseMove(g,level=g.players[g.turn].level||'Medium'){
           const [a,b]=tile.recipe.split('/').map(unitBag);
           if(fits(rest,a))next=Math.max(next,value(b)-value(a)+total(b)-total(a));
         }
-        const v=value(rest)+total(rest)+next*.65;
-        if(v>high){high=v;move={edition:2,kind:'depart',i,option};}
+        const v=value(rest)+total(rest)+next*.65-(g.combo&&g.players.some(q=>q.boat===i)?10:0);
+        if(v>high){high=v;move={edition:2,kind:'depart',i,option,...(g.combo?{combo:g.combo}:{})};}
       }
     }
     if(move)return move;
   }
   if(level==='Hell'&&g.edition===2&&!g.departures){
-    const move=voyagePlan(g);if(move)return move;
+    const wide=g.combo===12&&g.players.length!==3;
+    const move=wide?voyagePlan(g,4,10):voyagePlan(g);if(move)return move;
   }
   if(g.combo===12&&level==='Hard'&&!g.departures){
     const move=voyagePlan(g,2,4);if(move)return move;

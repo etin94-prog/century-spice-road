@@ -252,7 +252,7 @@ function bossInfo(){
  const id=g.route[R.stage(g)-1],[name,desc]=bosses[id]
  const index=Object.keys(bosses).indexOf(id)
  const position=(index%4)*100/3+'% '+Math.floor(index/4)*100+'%'
- return '<div class="boss"><span class="portrait" style="background-position:'+position+'"></span><div><b>'+(R.boss(g)?'보스전':'다음 보스')+' · '+name+'</b> '+desc+(R.boss(g)==='mask'?' 현재 '+(R.maskBlack(g)?'검은':'흰')+' 칸.':'')+'</div></div>'
+ return '<div class="boss">'+(window.RogueStage?.portrait?.(index,g.crumbling||g.warning?.length,'portrait')||'<span class="portrait" style="background-position:'+position+'"></span>')+'<div><b>'+(R.boss(g)?'보스전':'다음 보스')+' · '+name+'</b> '+desc+(R.boss(g)==='mask'?' 현재 '+(R.maskBlack(g)?'검은':'흰')+' 칸.':'')+'</div></div>'
 }
 function runInfo(){
  modal(title('런 정보 · '+rank())+'<p>'+levels[g.level]+' 난이도 · '+g.won+'승 · 교착 '+g.draws+'/3</p>'+bossInfo()+
@@ -288,7 +288,7 @@ function board(){
   const mark=t?'<span class="tile '+t+(g.spent.includes(i)?' spent':'')+'">'+tiles[t][1]+'</span>':''
   cells+=btn('cell:'+i,mark+(visible?piece(q):'')+(warn?'<strong class="alert">!</strong>':'')+'<small>'+coord+'</small>',cls,hole,label)
  }
- return '<div class="board" style="--w:'+g.w+'">'+cells+'</div>'
+ return '<div class="board" data-zone="'+Math.min(5,Math.ceil(g.game/5))+'" style="--w:'+g.w+'">'+cells+'</div>'
 }
 function traitHelp(p){
  return (p.elite?' 다른 적을 모두 없앤 뒤 잡을 수 있습니다.':'')+
@@ -306,7 +306,12 @@ function hint(){
  if(p&&!concealed(p))return (g.phase==='battle'&&g.warning.includes(p.pos)?'붕괴 예정 칸 · ':'')+names[p.t]+' · '+flags(p)+' '+movesText[p.t]+traitHelp(p)+(p.pos!==null&&g.tiles[p.pos]?' '+tiles[g.tiles[p.pos]][0]+' 칸':'')
  if(info)return info
  if(g.tutorial&&g.phase==='shop'&&g.game===2&&!g.traded)return '천둥 갬빗을 구매해 보세요. 다음 대국에서 폰으로 잡으면 한 번 더 움직일 수 있습니다.'
- if(g.phase==='shop'&&g.game>5&&R.own(g).length>=R.cap(g)&&g.cards.length<R.slots(g))return '출전 인원 충족 · 갬빗 '+(R.slots(g)-g.cards.length)+'칸 남음. 예비 기물과 갬빗 비용을 비교하세요.'
+ if(g.phase==='shop'&&!g.tutorial){
+  const missing=R.cap(g)-R.own(g).length,free=R.slots(g)-g.cards.length
+  if(missing>0)return '출전 한도까지 '+missing+'개 부족 · 예비 포함. '+(g.grave.length?'부활과 새 기물 가격을 비교하세요.':'기물부터 보충해 보세요.')
+  if(free>0&&missing===0)return '출전 인원 충족 · 예비 1기를 두면 잡혀도 바로 투입할 수 있습니다. 갬빗 '+free+'칸 남음.'
+  if(free>0)return '출전 인원과 예비 충족 · 갬빗 '+free+'칸 남음. '+(!g.cards.length?'첫 갬빗으로 기물 효과를 늘려 보세요.':'이제 기물보다 갬빗을 비교하세요.')
+ }
  if(g.phase==='shop')return '기물이나 갬빗을 선택하면 판매할 수 있습니다.'
  if(g.phase==='setup'&&g.log.slice(0,2).some(s=>s.startsWith('교착')))return g.log.find(s=>s.startsWith('교착'))
  if(g.phase==='setup')return '흰 기물을 선택해 아래 두 줄에 배치하세요. 준비되면 대국을 시작하세요.'
@@ -338,10 +343,12 @@ function offer(o,i){
  if(o.sold)return '<div class="listing sold" aria-label="판매 완료"></div>'
  let icon,name,desc,blocked,tone=''
  if(o.kind==='piece'){
-  icon=pic(o.t);name=names[o.t];desc=movesText[o.t];blocked=pieceFull
+  const n='PNBRQK'.indexOf(o.t)
+  icon=n>=0&&window.RogueStage?.stamp?.(10+n,'',38)||pic(o.t);name=names[o.t];desc=movesText[o.t];blocked=pieceFull
  }else if(o.kind==='card'){
   const c=gambits[o.id]
-  icon=relic(o.id);name=c.name;desc=rarityNames[c.rarity]+' · '+c.desc;tone=c.rarity;blocked=cardFull||R.has(g,o.id)
+  const n=['bug','squirrel','spy','lemon'].indexOf(o.id)
+  icon=n>=0&&window.RogueStage?.stamp?.(16+n,'',38)||relic(o.id);name=c.name;desc=rarityNames[c.rarity]+' · '+c.desc;tone=c.rarity;blocked=cardFull||R.has(g,o.id)
  }else{
   icon=tokenArt(o.kind,o.tier);name=tokenNames[o.kind]+(o.kind==='capsule'?'':' '+['','Ⅰ','Ⅱ','Ⅲ'][o.tier])
   desc={slot:'무작위 기물 '+o.tier+'개 중 하나를 선택합니다.',capsule:'같은 등급의 갬빗 중 하나를 선택합니다.',pin:(o.tier+1)+'개 출구 중 한 곳에 구슬을 떨어뜨려 특수 칸을 놓습니다.'}[o.kind]
@@ -354,7 +361,10 @@ function offer(o,i){
   desc+=' · 구매 후 $'+left+' · 잔액 기준 이자 $'+interest(g.cash)+' → $'+interest(left)
   if(o.kind==='piece'||o.kind==='slot')desc+=' · 구매 후 예비 여유 '+(R.reserveLimit(g)-R.stock(g).length-1)+'칸'
  }
- const item=btn('buy:'+i,icon+'<span class="itemName">'+name+'</span>'+amount(cost),'offer '+o.kind+'Offer '+tone,false,name+' $'+cost+' 구매').replace('<button ','<button aria-disabled="'+(blocked||g.cash<cost)+'" ')
+ // E4: once the lineup is full and one piece already waits in reserve, more pieces only sit on the bench.
+ const surplus=(o.kind==='piece'||o.kind==='slot')&&!blocked&&!g.tutorial&&R.own(g).length>=R.cap(g)+1&&g.cards.length<R.slots(g)
+ if(surplus)desc+=' · 출전 '+R.cap(g)+'기와 예비 '+(R.own(g).length-R.cap(g))+'기가 이미 있습니다. 갬빗 빈칸 '+(R.slots(g)-g.cards.length)+'개'
+ const item=btn('buy:'+i,icon+'<span class="itemName">'+name+'</span>'+amount(cost),'offer '+o.kind+'Offer '+tone+(surplus?' spare':''),false,name+' $'+cost+' 구매').replace('<button ','<button aria-disabled="'+(blocked||g.cash<cost)+'" ')
  return '<div class="listing '+(o.locked?'held':'')+'">'+tip(item,name,desc,tone)+btn('lock:'+i,o.locked?'◆':'＋','pinLock',false,name+(o.locked?' 고정 해제':' 다음 상점까지 고정'))+'</div>'
 }
 function shopPanel(){
@@ -412,9 +422,9 @@ function pending(){
 const slow=ms=>globalThis.GameSpeed?GameSpeed.ms(ms):ms
 const reduced=()=>data.quietMotion||matchMedia('(prefers-reduced-motion: reduce)').matches
 function summary(){
- if(g.phase==='lost')return title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
+ if(g.phase==='lost')return (window.RogueStage?.art(false)||'')+title('런 종료')+'<p>'+g.reason+'</p><p>'+g.won+'승 · '+rank()+'</p>'+btn('new','새 런','primary')+btn('home','시작 화면')
  const r=g.reward,clear=g.phase==='clear'
- return title(clear?'런 클리어 · '+g.won+'승':'결과')+
+ return (clear?window.RogueStage?.art(true)||'':'')+title(clear?'런 클리어 · '+g.won+'승':'결과')+
  '<dl>'+[['승리 수당',r.prize],['포획',r.captures],['이자',r.interest],['황금 기물',r.golden],['갬빗',r.extra],['합계',r.prize+r.captures+r.interest+r.golden+r.extra]].map(([s,n])=>'<dt>'+s+'</dt><dd>+$'+n+'</dd>').join('')+'</dl>'+
  '<p>'+(window.rogueReview?.('gambonanza',r)||'')+'</p>'+
  (clear?'<p>'+levels[g.level]+' 난이도를 완료했습니다.</p>'+btn('home','시작 화면'):'')+
@@ -434,7 +444,9 @@ function render(){
  document.body.dataset.scene=home||!g?'home':g.phase
  document.body.dataset.stage=home||!g?'':R.stage(g)
  document.body.classList.toggle('bossFight',!!(!home&&g&&R.boss(g)&&['setup','battle'].includes(g.phase)))
- if(home||!g){root.innerHTML=homeScreen();return}
+ if(home||!g){window.RogueStage?.scene?.();root.innerHTML=homeScreen();return}
+ const rival=Object.keys(bosses).indexOf(g.route[R.stage(g)-1])
+ window.RogueStage?.scene?.(R.stage(g)-1,!!g.crumbling||!!g.warning?.length,!!R.boss(g)&&g.phase==='battle',g.phase==='clear'?1:g.phase==='lost'?-1:0,rival)
  const top='<header class="top">'+btn('home','‹ 감보난자')+'<div class="round">'+tag(levels[g.level]+(g.enhanced?' · 강화 AI':'')+' · 스테이지')+'<b>'+rank()+'</b></div><div>'+screenButtons()+amount(g.cash)+btn('info','런 정보')+'</div></header>'
  if(g.phase==='wheel'){
   root.innerHTML=top+'<section class="panel center">'+title('기물 휠')+'<div class="reels">'+[...Array(g.level>=2?2:3)].map((_,i)=>!i&&g.level?btn('cycle',pic(g.wheelPiece)+tag('눌러서 변경')):rolling()).join('')+'</div><p>첫 진형에 사용할 기물을 뽑으세요.</p>'+btn('spin','정지','primary')+'</section>';return
@@ -565,6 +577,16 @@ async function present(a,events,old,spin){
   }
  }else render()
  if(!reduced())enter(root,a,old.flight,sound)
+ const stage=window.RogueStage
+ stage?.theme(!!R.boss(g)&&g.phase==='battle')
+ const captures=events.filter(e=>e.kind==='move'&&!e.enemy&&e.victim!=null).length
+ if(win||loss)stage?.cue(win?'win':'loss',loss?'대국 종료':g.phase==='clear'?'25승 완주':'승리', '.receipt')
+ else if(events.some(e=>e.kind==='promote'))stage?.cue('rare','승진','.board')
+ else if(captures>=2)stage?.cue('combo','연속 포획 ×'+captures,'.board')
+ else if(g.phase==='battle'&&g.warning.length&&R.army(g).some(p=>g.warning.includes(p.pos)))stage?.cue('danger','아군 위치 붕괴 예정','.cell.warning')
+ else if(events.some(e=>e.kind==='fall'))stage?.cue('collapse','','.cell.hole')
+ else if(old.phase==='setup'&&g.phase==='battle'&&R.boss(g))stage?.cue('boss','보스 대국','.board')
+ else if(events.some(e=>e.kind==='place'))stage?.cue('place','','.cell.last')
  const acquired=events.filter(e=>e.kind==='card')
  if(reduced())for(const e of events.filter(e=>e.kind==='gambit').slice(0,1))score(audioContext(),e.id)
  // Continuous modifiers also have an acquisition cue, once the new rack exists.
@@ -625,7 +647,7 @@ document.addEventListener('click',e=>{
  if(a==='sound'||a==='danger'){
   data[a]=!data[a];save();render();if(dialog.open)runInfo();return
  }
- if(a==='begin'||a==='tutorial'){begin(a==='tutorial');save();render();if(!reduced())enter(root,a,null,sound);return}
+ if(a==='begin'||a==='tutorial'){begin(a==='tutorial');save();render();window.RogueStage?.intro?.();if(!reduced())enter(root,a,null,sound);return}
  const old={phase:g?.phase,flight:purchaseOrigin(button,g?.offers?.[n]&&a==='buy'?g.offers[n]:null,g?.pending)}
  const spin=a==='spin'||a==='token'&&v==='spin'
  const apply=()=>{

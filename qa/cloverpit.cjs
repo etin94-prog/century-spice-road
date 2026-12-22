@@ -115,3 +115,15 @@ for(let seed=1;seed<=4000&&!campaign.meta.dawn;seed++){
 if(process.argv.includes('--report'))console.log(JSON.stringify(deadlines))
 assert(campaign.meta.loop&&campaign.meta.dawn)
 console.log('CloverPit rules, saves and routes passed')
+
+for(const bag of [[],['florid'],['evil'],['florid','evil']]){
+ const run=E.start(E.fresh(),'plain',7)
+ run.bag=bag.map(k=>k==='florid'?'food':k)
+ if(bag.includes('florid'))run.fx.traits.food='florid'
+ run.bank=E.debt(run)
+ const before=run.tickets,preview=E.payment(run)
+ assert.equal(preview.tickets,(12+3*Number(bag.includes('florid')))*(bag.includes('evil')?2:1))
+ assert(E.act(run,'pay'))
+ assert.equal(run.tickets-before,preview.tickets)
+ assert.equal(E.cost(run),preview.nextCost)
+}

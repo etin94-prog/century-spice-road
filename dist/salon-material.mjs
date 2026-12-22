@@ -1,6 +1,6 @@
 import { newTables } from "./salon-new-data.mjs";
-import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=print-3";
-import { furnish } from "./salon-components.mjs?v=print-3";
+import { accessory, salonArt, salonPiece } from "./salon-component-art.mjs?v=atelier1";
+import { furnish } from "./salon-components.mjs?v=atelier1";
 
 const rooms = {
   azul: ["#256b7f", "ceramic"], lost: ["#775535", "cards"],
@@ -44,6 +44,7 @@ export function surface(id, label, columns) {
 }
 
 export function stylePiece(node, id, area, label, tone, components) {
+  if(['six','lost','sale','stop','santorini'].includes(id))node.dataset.printLabel=label;
   node.dataset.face = label === "·" || label === "—" ? "slot" : area;
   if (area === "roll" && /^[1-6]$/.test(label)) {
     node.dataset.pips = label;

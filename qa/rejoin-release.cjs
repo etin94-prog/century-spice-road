@@ -42,6 +42,16 @@ async function run(){
           const actor=await pages[0].evaluate(()=>g.turn);
           await pages[actor].evaluate(a=>submitOnline(a),JSON.parse(moves[n].action));await verify(end);
           await Promise.all(pages.map(p=>p.reload()));await verify(end);
+          if(mode===1||mode===4){
+            const [host,guest]=pages;
+            await host.evaluate(()=>rematchOnline());
+            await host.waitForURL(url=>url.searchParams.get('table')!==id);
+            await host.waitForSelector('#invite');
+            await guest.evaluate(()=>rematchOnline());
+            await guest.waitForURL(host.url());
+            await host.waitForFunction(()=>online.people===2);
+            assert.equal(await guest.evaluate(()=>online.seat),1);
+          }
         }
       }
       console.log('Previous release rejoined at start, middle, final turn and settlement:',mode,end);

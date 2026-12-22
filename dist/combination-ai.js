@@ -15,9 +15,23 @@ function mixAI(g,level='Medium',considerRefresh=true){
   // opponent pressure, delivery chains and bonuses.
   const sea=g.combo===12,advanced=expert||(level==='Hard'&&g.combo===13);
   const goal=sea?4:8;
+  const inland=expert&&g.combo===13&&g.players.length>2;
+  const combined=expert&&g.combo===123&&g.players.length!==3;
+  const deep=inland||combined;
+  const remaining=goal-Math.max(...g.players.map(q=>q.won.length));
   const pressure=expert?tablePressure(g):0;
   const rivals=g.players.filter(q=>q!==p);
   const finalRound=advanced&&g.players.some(q=>q.won.length>=goal);
+  // In a worker race, once a later seat can end the round, take the
+  // largest secure score. A speculative follow-up may never happen.
+  const closing=inland&&remaining===1&&g.players.some((q,s)=>s>actor&&q.won.length===goal-1&&
+    orders.some(o=>{
+      const t=g.tiles[o.i];
+      if(t.occupant?.seat===s||q.ready<workerCost(q,t))return false;
+      const stock=q.bag.slice();
+      for(const card of q.won)if(card[2]===1&&card[3]===t.help)stock[card[4]]++;
+      return fits(stock,o.cost);
+    }));
   const merchantValue=id=>{
     const card=mixCards[id];
     if(!total(card.cost))return card.up||value(card.gain);
@@ -78,7 +92,7 @@ function mixAI(g,level='Medium',considerRefresh=true){
     const boat=g.combo===12&&!t.special?i:p.boat,bag=trimBag(c.bag,capacity(p));
     let score=evaluate(bag,boat);
     if(advanced)score+=tempo(t,c)+value(bag)*(sea ? .6 : .35)+total(bag)*(sea ? .7 : .55);
-    if(finalRound){
+    if(finalRound||closing){
       const a={edition:g.edition,combo:g.combo,i,kind:c.kind,option};
       const trial=structuredClone(g);
       if(mixApply(trial,a))ranked.push({a,score:mixScore(trial,trial.players[actor])});
@@ -104,12 +118,24 @@ function mixAI(g,level='Medium',considerRefresh=true){
         if(t.order[2]===1)score+=Math.min(6,goal-p.won.length)*2;
         if(c.explore>=0&&/^\d+$/.test(g.tiles[c.explore].cover))score+=5;
       }
+      if(deep){
+        const earned=trial.players[actor];
+        if(combined)score+=3*(mixScore(trial,earned)-mixScore(g,p));
+        // Avoid ending behind. Bound deferral so a stalled race can finish.
+        if(earned.won.length===goal&&expRanks(trial)[0].i!==actor&&g.round<48)score-=200;
+      }
       if(trial.players[actor].won.length>=(g.combo===12?4:8)&&expRanks(trial)[0].i===actor)score+=200;
     }
     if(advanced&&!sea&&t.need&&c.kind!=='recover'){
       const spare=p.ready-workerCost(p,t);
       if(orders.some(o=>fits(bag,o.cost)&&spare>=workerCost(p,g.tiles[o.i])))score+=3;
       if(spare===0&&c.kind!=='order')score-=1;
+    }
+    if(combined&&c.kind!=='order'){
+      score+=value(bag)*.7+total(bag)*1.2;
+      if(g.players.length===2&&c.build)score+=c.n?5:2;
+      if(c.kind==='recover')score+=p.ready===0?3:0;
+      if(c.kind==='useMerchant')score+=p.bonus.filter(x=>x==='cards').length*3;
     }
     if(c.build)score+=2.2+(c.prize?4:0)+(expert&&actor%3===2?.6:0);
     if(c.kind==='recover')score+=g.combo===12?(p.used.length+p.discards.length)*1.2-p.hand.length:2-p.ready*.6;
@@ -164,10 +190,10 @@ function mixAI(g,level='Medium',considerRefresh=true){
       }
     }
   }
-  if(finalRound||!experienced||ranked[0].a.kind==='order')return ranked[0].a;
+  if(finalRound||closing||!experienced||ranked[0].a.kind==='order')return ranked[0].a;
   let best=ranked[0].a,max=-Infinity;
   for(const item of ranked.slice(0,expert?12:advanced?7:3)){
-    const next=structuredClone(g);
+    const next=deep?structuredClone({...g,log:[],deck:[],merchantDeck:[]}):structuredClone(g);
     // Do not score unrevealed merchant refills as next-turn options.
     next.merchantDeck=[];
     mixApply(next,item.a);next.turn=actor;
@@ -178,6 +204,11 @@ function mixAI(g,level='Medium',considerRefresh=true){
       let reward=advanced&&c.kind==='order'?85+t.order[1]*1.5-(contested?36+pressure*5:0):90;
       if(expert&&!sea&&c.kind==='order'){
         const card=t.order;
+        if(combined){
+          reward+=card[1]*2.4+value(c.bag)*.55+total(c.bag)*.8;
+          if(card[2]===1)reward+=Math.min(remaining,5)*2;
+          if(c.explore>=0&&/^\d+$/.test(next.tiles[c.explore].cover))reward+=6;
+        }
         reward+=Math.min(goal-p.won.length,4)*(card[2]===1?1.8:card[2]===2?.7:0);
         reward+=value(c.bag)*(g.combo===13?1.35:.4)+total(c.bag)*(g.combo===13?1.85:.6);
         if(g.combo===13&&card[2]===1)reward+=Math.min(6,goal-p.won.length)*1.5;

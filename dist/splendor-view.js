@@ -664,7 +664,7 @@ function results(){
     panel.tabIndex=-1;
     panel.focus({preventScroll:true});
   });
-  el('again').onclick=online?createOnline:setup;
+  el('again').onclick=online?rematchOnline:setup;
   if(!ceremony){
     resultMusicActive=true;
     backgroundMusic?.setEnabled(false);

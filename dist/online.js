@@ -32,6 +32,7 @@ async function firebaseService(){
 const roomRef=(s,id,path='',group=online?.group||'rooms')=>s.ref(s.database,group+'/'+id+(path?'/'+path:''));
 function backToSolo(){const url=new URL(location.href);url.searchParams.delete('room');url.searchParams.delete('table');location.replace(url.href);}
 function roomError(e){
+  if(online?.onError)return online.onError(e);
   modal('게임방 연결', '<p id="roomError"></p><button id="retryRoom">다시 연결</button> <button id="solo">AI 대국으로</button>');
   el('roomError').textContent=e.message||'인터넷 연결을 확인해 주세요.';
   el('retryRoom').onclick=()=>location.reload();el('solo').onclick=backToSolo;
@@ -59,6 +60,23 @@ function roomMenu(){
     if(fallback){fallback.hidden=false;el('mailInvite').focus();}
   };
   el('solo').onclick=backToSolo;
+}
+// All participants derive the same next invite without exposing a public index.
+async function rematchOnline(){
+  if(!online?.config)return createOnline();
+  if(openingRoom)return;
+  openingRoom=true;
+  try{
+    const service=await firebaseService(),old=online.id;
+    const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('next:'+old)));
+    const next=old.slice(0,13)+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('').slice(0,19);
+    const key=next.slice(0,16)+'e'+currentRulesVersion.toString(16)+next.slice(18);
+    const root=roomRef(service,key,'','tables'),host=(await service.get(service.child(root,'host'))).val();
+    if(!online.seat&&!host)await service.set(root,{host:service.uid,format:2,seed:crypto.getRandomValues(new Uint32Array(1))[0]});
+    if(online.seat&&!host){el('again').textContent='방장 준비 후 다시 누르세요';openingRoom=false;return}
+    if(!online.seat)try{sessionStorage.setItem('roster:'+key,JSON.stringify(online.config))}catch{}
+    const url=new URL(location.href);url.searchParams.set('table',key);location.assign(url.href)
+  }catch(e){openingRoom=false;roomError(e)}
 }
 async function createOnline(selectedMode){
   if(openingRoom)return;openingRoom=true;stopAI();
@@ -101,6 +119,16 @@ function syncRoom(room){
     online.config=room.config;
     if(room.config&&typeof salonRoom!=='undefined'&&!salonRoom.counts.includes(room.config.total))throw Error('지원하지 않는 게임 인원입니다.');
     if(!room.config){
+      if(!online.inLobby&&!online.seat)try{
+        const prior=JSON.parse(sessionStorage.getItem('roster:'+online.id));
+        if(prior){
+          online.total=prior.total;
+          for(let i=0;i<prior.total;i++){
+            online.levels[i]=prior['level'+i]||'Medium';
+            online.substitutes[i]=prior.substitutes?.[i]||'Medium'
+          }
+        }
+      }catch{}
       if(!online.inLobby){online.inLobby=true;el('setupTop').textContent='초대방';roomMenu();}
       else if(el('lobbySeats'))drawLobby();
       return;
@@ -193,14 +221,14 @@ function trackPresence(s,id){
   s.onValue(s.ref(s.database,'.info/connected'),async snap=>{
     const current=++generation;
     online.connected=false;
-    if(!snap.val()){if(online.initialized)render();return;}
+    if(!snap.val()){online.onConnection?.();if(online.initialized)render();return;}
 
     try{
       await s.onDisconnect(seat).update({[path]:null,changed:s.serverTimestamp()});
       if(generation!==current)return;
       await s.update(seat,{[path]:true,changed:s.serverTimestamp()});
       if(generation!==current)return;
-      online.connected=true;
+      online.connected=true;online.onConnection?.();
       if(online.initialized){render();scheduleRoomAI();}
     }catch(e){if(generation===current)roomError(e);}
   },roomError);
@@ -257,7 +285,7 @@ function scheduleRoomAI(){
     if(g.edition===5||g.edition===6)move=await chooseMove(board);
     else try{
       move=await new Promise((resolve,reject)=>{
-        const ai=new Worker(g.edition===4?'splendor-worker.js?v=p2-ai-1':g.edition?'expedition-worker.js?v=p2-ai-2':'ai-worker.js?v=p2-ai-2');
+        const ai=new Worker(g.edition===4?'splendor-worker.js?v=eight-rooms-1':g.edition?'expedition-worker.js?v=eight-rooms-1':'ai-worker.js?v=eight-rooms-1');
         ai.onmessage=e=>{ai.terminate();resolve(e.data);};
         ai.onerror=e=>{ai.terminate();reject(e);};ai.postMessage(board);
       });

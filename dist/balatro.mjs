@@ -2,8 +2,8 @@ import {planet,seals,tickets,wrappers} from './balatro-art.mjs?v=replay-1'
 import {connect} from './balatro-save.mjs?v=sync-limit-1'
 import * as P from './balatro-progress.mjs?v=chain-1'
 import * as D from './balatro-data.mjs?v=chain-1'
-import * as E from './balatro-engine.mjs?v=chain-1'
-import * as S from './balatro-score.mjs?v=chain-1'
+import * as E from './balatro-engine.mjs?v=e1-1'
+import * as S from './balatro-score.mjs?v=e1-1'
 import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=chain-1'
@@ -88,7 +88,7 @@ function desc(a){
   if(a.n!=null&&s){
    if(k==='loyal')d+=' · ×4 발동까지 '+(6-a.n%6)+'핸드'
    if(k==='yorick')d+=' · 현재 ×'+(1+Math.floor(a.n/23))+' · 다음 강화까지 '+(23-a.n%23)+'장 버리기'
-   const target={todo:D.hands[a.todo??s.todo]?.[0],mail:D.rank(s.mail),castle:D.suits[s.castle],ancient:D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]
+   const target=jokerTarget(a)
    if(['blueprint','brain'].includes(k)&&s.j.includes(a)){
     const copied=S.effects(s).find(x=>x.card===a)?.k
     d+=copied?' · 복사 중 · '+D.jokers[copied][0]:' · 복사할 수 없음'
@@ -124,6 +124,21 @@ function desc(a){
 }
 // Edition name on the card face, so Negative and the rest are visible without opening the card
 const editionBadge=a=>a.ed?'<u class="edition-badge '+a.ed+'" title="'+D.editions[a.ed].split(' · ')[0]+'">'+{foil:'포일',holo:'홀로',poly:'폴리',negative:'네거'}[a.ed]+'</u>':''
+// Jokers whose target changes each round (Ancient, Castle, Idol, Mail-In Rebate,
+// To Do List) show it on the card itself, so it can be read while choosing cards.
+// The badge flashes once when the target changes.
+function jokerTarget(a){
+ if(!s||home||a.t!=='joker')return ''
+ const k=a.k
+ return {todo:D.hands[a.todo??s.todo]?.[0],mail:s.mail!=null&&D.rank(s.mail),castle:s.castle!=null&&D.suits[s.castle],ancient:s.ancient!=null&&D.suits[s.ancient],idol:s.idol&&D.rank(s.idol.r)+D.suits[s.idol.s]}[k]||''
+}
+const targetSeen=new Map()
+function targetBadge(a){
+ const t=jokerTarget(a);if(!t)return ''
+ const was=targetSeen.get(a.k),changed=was!=null&&was!==t;targetSeen.set(a.k,t)
+ const red=/[♥♦]/.test(t)
+ return '<span class="jtarget'+(red?' red':'')+(changed?' changed':'')+(a.k==='todo'?' wide':'')+'" title="대상">'+esc(a.k==='todo'?t.replace(' ',''):t)+'</span>'
+}
 function marks(a){
  const marks=[a.eternal&&['∞','영구'],a.rental&&['$','임대'],a.expired?['×','소멸']:a.life&&[a.life,'남은 라운드'],a.pinned&&['◆','고정']].filter(Boolean)
  return marks.length?'<span class="marks">'+marks.map(([icon,l])=>'<u title="'+l+'">'+icon+'</u>').join('')+'</span>':''
@@ -134,13 +149,14 @@ function art(a){
  if(t==='card')return card(a)
  if(t==='tarot'||t==='spectral'){
   const n=keys(catalogs[t]).indexOf(k)+(t==='spectral'?22:0)
-  return '<span class="card mystic '+t+'"><i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i><small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
+  const picture=n>=0&&n<10&&window.RogueStage?.stamp?.(10+n,'',0)
+  return '<span class="card mystic '+t+'">'+(picture||'<i style="background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*25+'%"></i>')+'<small>'+types[t]+'</small><b>'+label(a)+'</b>'+editionBadge(a)+'</span>'
  }
  if(t==='joker'){
   const id=portraits.indexOf(k),index=keys(D.jokers).indexOf(k),offset=index-keys(D.jokers).indexOf('dagger')
   const atlas=(file,n)=>'background-image:var(--'+file+');background-size:800% 800%;background-position:'+(n%8)*100/7+'% '+Math.floor(n/8)*100/7+'%'
   const style=id>=0?'background-image:var(--portraits);background-size:700% 400%;background-position:'+(id%7)*100/6+'% '+Math.floor(id/7)*100/3+'%':index<63?atlas('icons',index-5):atlas('icons2',offset)
-  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
+  return '<span class="card joker '+(a.ed||'')+'"><i style="'+style+'"></i>'+marks(a)+targetBadge(a)+'<b>'+label(a)+'</b><small>'+['일반','비범','희귀','전설'][D.jokers[k][4]||0]+'</small>'+editionBadge(a)+'</span>'
  }
  if(t==='planet')return '<span class="card special orbit"><small>행성</small><img alt="" src="'+planet(k)+'"><b>'+label(a)+'</b><small class="handname"><span>'+D.hands[k][0]+'</span></small></span>'
  if(t==='voucher'){
@@ -430,7 +446,7 @@ const jimboWin=['완벽했어요! 하우스가 할 말을 잃었네요!','이 �
 const jimboLine=won=>{const list=won?jimboWin:jimboLose;let h=s.ante*31;for(const ch of String(s.seed))h=(h*33+ch.charCodeAt(0))%9973;return list[h%list.length]}
 function result(){
  if(s.phase==='cash')return '<div class="receipt"><h2>라운드 클리어!</h2>'+(s.adjustments||[]).map(([l,n])=>'<small>'+l+' '+(n>0?'+':'')+n+'달러 반영됨　</small>').join('')+s.pay.filter(([,n],i)=>n||!i).map(([l,n],i)=>'<p style="--line:'+i+'">'+l+money(n)+'</p>').join('')+btn('cash','정산하기　'+money(s.pay.reduce((n,p)=>n+p[1],0)),'orange wide big')+'</div>'
- return '<div class="receipt">'+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+jimboLine(s.phase==='won')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
+ return '<div class="receipt">'+(window.RogueStage?.art(s.won||s.phase==='won')||'')+(s.ante>8?badge(2):'<div class="host">'+art({t:'joker',k:'joker'})+'<b>'+jimboLine(s.phase==='won')+'</b></div>')+'<h2>'+(s.won&&s.phase==='won'?(s.challenge?P.rules(s).name+' 완료!':'런 승리!'):'게임 오버')+'</h2>'+(s.phase==='lost'?lossSummary():'')+'<p>최고 핸드 <b>'+fmt(s.best)+'</b></p><p>플레이한 핸드 <b>'+s.played.reduce((a,b)=>a+b,0)+'</b></p><p>시드 <b>'+esc(s.seed)+'</b><small class="hint">이번 판의 카드 순서·상점·보스를 정한 판 번호입니다.</small></p>'+'<p>버린 카드 <b>'+s.discards+'장</b></p><p>건너뛴 블라인드 <b>'+s.skips+'회</b></p>'+(s.gains?.length?'<details class="gains"><summary>이번 런에서 얻은 해금·업적 '+s.gains.length+'개</summary><ul>'+s.gains.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details>':'')+row(btn('copyseed','시드 복사'),!s.challenge?btn('replay','같은 판 다시 하기'):'')+'<small class="hint list"><b>시드 복사</b> 판 번호를 복사해 친구에게 보내거나, 새 런 설정의 시드 칸에 붙여 넣어 같은 판을 다시 합니다'+(!s.challenge?'<b>같은 판 다시 하기</b> 이 시드를 넣은 새 런 설정을 바로 엽니다 (해금 기록 제외)':'')+'<b>새 런</b> 무작위 새 판<b>메인 메뉴</b> 처음 화면</small>'+(s.phase==='won'&&!s.challenge?btn('endless','무한 모드 계속하기','green wide'):'')+btn('setup','새 런','blue wide')+btn('home','메인 메뉴','wide')+'</div>'
 }
 // Hand names under a planet stay on one line: squeezed a little when slightly
 // too wide, slid sideways when a squeeze would make them unreadable.
@@ -455,7 +471,9 @@ function render(){
  document.body.className=(opt.crt?'crt ':'')+(!home&&s.challenge?'challenge ':'')+(opt.quiet?'quiet ':'')+(opt.contrast?'contrast ':'')+(opt.landscape?'want-landscape ':'')+(!home&&['won','lost'].includes(s.phase)?'ended ':'')+(home?'menu':'game')+(!home&&s.phase==='play'&&s.blind===2?' bossfight':'')+(!home&&s.phase==='play'&&s.left===1&&!busy?' crisis':'')
  if(!home&&s)document.body.style.setProperty('--boss','hsl('+(keys(D.bosses).indexOf(s.boss)*47%360)+' 52% 41%)')
  background(home?'title':s.phase==='won'?'ending':s.phase==='lost'?'play':s.phase==='pack'?s.pack.k:s.phase==='shop'?'shop':s.blind===2?'boss':'play',opt.quiet,home?1:s.ante)
- app.innerHTML=home?title():'<div class="table">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
+ if(home||!s)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor((s.ante-1)/2)),s.phase==='play'&&s.left===1,s.blind===2,s.phase==='won'?1:s.phase==='lost'?-1:0,Math.min(4,keys(D.bosses).indexOf(s.boss)),s.ante>8?2:0)
+ app.innerHTML=home?title():'<div class="table" data-stage-mode="'+(s.ante>8?'endless':s.blind===2?'boss':'regular')+'">'+side()+'<section class="field">'+coaching()+tray()+'<div class="area '+(['blind','shop'].includes(s.phase)?'screen-'+s.phase:s.phase)+'">'+({blind:blinds,play,shop,pack}[s.phase]||result)()+'</div></section></div>'
  const coach=app.querySelector('.coach'),fresh=coach&&coach.dataset.page!==oldPage
  if(coach){
   const l=talk(),focus=l.target&&app.querySelector(l.target)
@@ -762,9 +780,11 @@ function inspect(g,i){
   actions=btn('buy',(a.t==='pack'?'개봉':a.t==='voucher'?'교환':'구매')+' '+priceTag(a),'green',!ok||!E.room(s,a))
   if(['planet','tarot','spectral'].includes(a.t))actions+=btn('buyuse','구매 후 사용 '+money(p),'blue',!ok||!E.usable(s,a,sel))
   if(a.t==='pack'&&a.k==='buffoon'&&s.j.length>=S.slots(s))actions+='<p class="packfull">조커 칸이 가득 찼어요. 팩을 열어도 조커를 받으려면 먼저 하나를 판매해야 합니다.</p>'
-  if(ok)actions+='<p data-budget>결제 후 '+money(s.money-p)+' · 잔액만 반영한 기본 이자 '+money(E.baseInterest(s))+' → '+money(E.baseInterest(s,s.money-p))+'</p>'
+  // Interest in plain words: what is left, what the round-end interest becomes, and how much can be spent without losing any.
+  if(ok){const now=E.baseInterest(s),after=E.baseInterest(s,s.money-p),free=s.money-5*now
+   actions+='<p data-budget>사면 남는 돈 '+money(s.money-p)+(after<now?'<br><b class="warn">다음 라운드가 끝날 때 받는 이자가 '+money(now)+' → '+money(after)+'로 줄어요</b>':now?'<br>다음 라운드 끝 이자 '+money(now)+'는 그대로':'')+(now||after?'<br><small>라운드가 끝날 때 남은 돈 $5마다 이자 $1을 받아요</small>':'')+'</p>'}
   if(!ok)actions+='<p>자금이 부족합니다.</p>'
-  else if(!E.room(s,a))actions+='<p>보관 슬롯이 가득 찼습니다.</p>'
+  else if(!E.room(s,a))actions+='<p>'+(a.t==='joker'?'조커 칸이 가득 찼어요. 먼저 조커 하나를 판매하세요.':a.t==='card'?'덱에 넣을 수 없어요.':'소모품 칸이 가득 찼어요. 먼저 하나를 쓰거나 판매하세요.')+'</p>'
  }
  show('inspect',hidden?'뒤집힌 조커':label(a),'<div class="large">'+(hidden?back(s.deck):art(a))+'</div>'+(hidden?'':rarity(a))+'<p>'+(hidden?'이번 보스가 조커를 섞고 뒤집었습니다.':desc(a))+'</p>'+(!hidden&&more(a)?'<div class="guide moredetail">'+more(a)+'</div>':'')+row(actions))
 }
@@ -935,6 +955,9 @@ async function submit(){
   const steps=fast?result.steps.slice(-1):result.steps
   for(const [i,x] of steps.entries()){
    $('#handname').textContent=x.label;$('#formula').innerHTML=bar(x.c,x.m)
+   const formulaStep=$('#formula')
+   formulaStep.dataset.op=x.again?'again':x.x>1?'multiply':x.dm?'add':'chips'
+   if(!fast&&(x.again||x.x>=2))window.RogueStage?.cue(x.again?'combo':'rare',x.again?'재발동':'×'+fmt(x.x),formulaStep)
    $('#formula').classList.toggle('on-fire',old+x.c*x.m>=Number($('progress').max))
    const el=x.joker!=null?$('[data-a="inspect j '+(s.j.includes(jrefs[x.joker])?s.j.indexOf(jrefs[x.joker]):x.joker)+'"]'):x.id?($('[data-id="'+x.id+'"]')||$('[data-a="select '+x.id+'"]')):null
    if(!fast)el?.animate([{transform:'translateY(-14px) scale(1.09)'},{transform:'none'}],200)
@@ -961,6 +984,7 @@ async function submit(){
   $('#total').textContent=fmt(old+result.total)
   $('progress').value=Number.isNaN(E.target(s))?0:meter(old+result.total)
   if(!fast)$('#total').animate([{scale:'1.24',color:'#ffcf58'},{scale:'1',color:'#fff6df'}],380)
+  if(s.phase==='cash'&&s.blind===2)window.RogueStage?.cue('win',s.ante===8?'최종 앤티 돌파':'보스 돌파','#formula')
   if(s.phase==='cash'){if(!(s.blind===2&&stinger(s.ante===8?'final':'boss')))sound('win')}else if(s.phase==='lost'){if(!stinger('lose'))sound('lose')}else sound('money')
   await delay(fast?80:330/speed())
   clearTags(opt.scoreTag!=='brief')
@@ -1199,7 +1223,7 @@ function mineScore(){
  if(s.j.length>1&&!s.j.some(a=>a.pinned)){
   const {best}=bestOrder(s,played,held)
   bestPlan=best?{order:best.order,keys:s.j.map(a=>a.k)}:null
-  if(best)html+='<p class="scoretip">현재 '+fmt(r.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
+  if(best)html+='<p class="scoretip">현재 '+fmt(r.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-r.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(s.j[i]))).join(' → ')+'</p>'+splitNote(r,best)+btn('applyorder','추천 순서로 바로 바꾸기','green wide')
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
  }
  return html+'<small class="hint">확률로 터지는 효과(1/2 확률 등)는 터지지 않은 것으로 계산했습니다.</small>'
@@ -1210,7 +1234,7 @@ function bestOrder(st,played,held){
  const base=scoreRun(st,played,held),list=st.j.map((a,i)=>i)
  if(st.j.length<2||st.j.some(a=>a.pinned)||st.j.some(a=>a.k==='amber'))return {base,best:null}
  let best={total:base.total,order:list}
- const tryOrder=order=>{const r=scoreRun({...st,j:order.map(i=>st.j[i]),off:st.off>=0?order.indexOf(st.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order}}
+ const tryOrder=order=>{const r=scoreRun({...st,j:order.map(i=>st.j[i]),off:st.off>=0?order.indexOf(st.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order,steps:r.steps}}
  if(st.j.length<=6){
   const perm=(rest,acc)=>{if(!rest.length){tryOrder(acc);return}for(const [k,i] of rest.entries())perm([...rest.slice(0,k),...rest.slice(k+1)],[...acc,i])}
   perm(list,[])
@@ -1219,6 +1243,12 @@ function bestOrder(st,played,held){
   tryOrder([...list.filter(i=>!times.includes(i)),...times])
  }
  return {base,best:best.order===list?null:best}
+}
+function splitNote(base,best){
+ const d=best?.steps&&S.firstSplit(base.steps,best.steps)
+ if(!d)return ''
+ const side=(z,o)=>z?esc(z.label)+' <i class="chips">'+fmt(z.c)+'</i>×<i class="mult">'+fmt(z.m)+'</i>':'(단계 없음)'
+ return '<p class="scorenote splitnote">처음 갈린 지점 · '+(d.i+1)+'번째 단계 ('+d.kind+')<br>지금: '+side(d.now)+'<br>추천: '+side(d.best)+'</p>'
 }
 function stepRows(r){
  let pc=0,pm=0
@@ -1238,7 +1268,7 @@ function explainHand(result,st,played,held,old){
   const {base,best}=bestOrder(st,played,held)
   html+='<h3>조커 순서</h3><p class="scorenote">지금 순서: '+st.j.map((a,i)=>(i+1)+'. '+esc(label(a))).join(' → ')+'</p>'
   if(st.j.some(a=>a.pinned))html+='<p class="scorenote">고정된 조커가 있어 순서를 바꿀 수 없습니다.</p>'
-  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">같은 조건에서 '+fmt(base.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
+  else if((bestPlan=best?{order:best.order,keys:st.j.map(a=>a.k)}:null,best))html+='<p class="scoretip">같은 조건에서 '+fmt(base.total)+'점 → 순서 변경 시 <b>'+fmt(best.total)+'</b>점 (+'+fmt(best.total-base.total)+')<br>'+best.order.map((i,n)=>(n+1)+'. '+esc(label(st.j[i]))).join(' → ')+'</p>'+splitNote(base,best)+btn('applyorder','추천 순서로 바로 바꾸기','green wide')+'<p class="scorenote">+칩·+배수 조커를 앞(왼쪽)에, ×배수 조커를 뒤(오른쪽)에 두면 곱하기가 더 큰 값에 적용됩니다. 조커를 길게 눌러 끌면 순서를 바꿀 수 있습니다.</p>'
   else html+='<p class="scoretip">지금 조커 순서가 이 카드에서 가장 높은 점수입니다.</p>'
   if(result.steps.some(x=>x.cash||x.again)||best)html+='<small class="hint">확률 효과(1/2 확률 등)는 순서 비교에서 터지지 않은 것으로 계산했습니다.</small>'
  }
@@ -1374,7 +1404,7 @@ function action(command,localOnly=false){
  close()
  if(a==='new'||a==='challenge'||a==='confirm'){
   if(s&&P.ordinary(s)&&!s.won)progress.streak=0
-  s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal')}
+  s=E.start(deck,challenge?'':seed,stake,progress,challenge,guide);guide=false;if(P.ordinary(s))stats.runs++;home=false;packIndex=-1;sel=[];seed='';sound('deal');window.RogueStage?.intro?.();}
  if(a==='teach'){
   const l=talk()
   if(l?.story)(s.story??={})[l.key]=l.index+1
@@ -1518,6 +1548,6 @@ if(storage.owner){
 
 
 if(typeof window!=="undefined"){
- window.deskVolume=()=>Number(opt.sound)
+ window.deskVolume=()=>opt.sound?(opt.soundVolume??80)/100:0
  window.lessonVolume=()=>opt.sound?(opt.soundVolume??80)/100:0
 }

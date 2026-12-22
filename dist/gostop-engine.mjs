@@ -436,11 +436,13 @@ export function ai(g, level = 'Medium', random = Math.random) {
     // A secured win takes priority. Only chase a bonus with a safe lead,
     // several remaining turns and more than one visible scoring capture.
     const threat=g.players.some(q=>q!==p&&score(q).points>=(g.n===2?4:1));
-    if(threat||p.go||p.hand.length<4||g.n!==2)return 'stop'
+    const exposed=g.players.some(q=>q!==p&&q.go>0);
+    if(threat||exposed||p.go||p.hand.length<4||g.n!==2)return 'stop'
     const ahead=new Set(p.hand.filter(c=>month(c)&&matches(g,c).some(i=>
       score({...p,won:p.won.concat(c,g.board[i])}).points>score(p).points)).map(month))
     return ahead.size>=3?'go':'stop'
   }
+  if (g.phase==='go'&&level==='Hard')return 'stop'
   if (g.phase === 'go')
     return hard &&
       p.hand.length > 2 &&
@@ -465,7 +467,12 @@ export function ai(g, level = 'Medium', random = Math.random) {
       : 0)
   const known=level==='Hell'?[...p.hand,...g.board.flat(),...g.players.flatMap(q=>q.won)]:[]
   const rank = (a) => {
-    if (g.phase === 'pick') return weight(g.board[+a][0])
+    if (g.phase === 'pick'){
+      const pile=g.board[+a];
+      if(level!=='Hell')return weight(pile[0]);
+      const gain=q=>score({...q,won:q.won.concat(pile)}).points-score(q).points;
+      return weight(pile[0])+6*gain(p)+3*Math.max(0,...g.players.filter(q=>q!==p).map(gain));
+    }
     const [c, i, f] = a.split(':')
     if (+c >= 48 || f === 'bomb') return 40
     if (+c < 0) return 0
@@ -490,6 +497,10 @@ export function ai(g, level = 'Medium', random = Math.random) {
       const live=4-known.filter(k=>month(k)===month(+c)).length
       const stack=g.board[i].length>=3?8:0
       return weight(+c)+weight(g.board[i][0])+stack+live*(g.n===2?2:1)+pi*(g.n===2?4:2.4)+7*swing+6*deny+8*scarce+(finish?45:0);
+    }
+    if(level==='Hard'&&g.board[i].length){
+      const taken=p.won.concat(+c,...g.board[i])
+      return weight(+c)+weight(g.board[i][0])+5*(score({...p,won:taken}).points-score(p).points)+g.board[i].length
     }
     return g.board[i].length
       ? weight(+c) + weight(g.board[i][0]) + g.board[i].length

@@ -50,8 +50,10 @@ function wish(g,p,t){
  log(g,'소원 · 다음 카드 '+p.draw.at(-1).name)
 }
 function shield(g,p,n){
+ const was=p.shield
  p.shield+=n
  if(has(p,'shell')&&p.shield>21){const excess=p.shield-21;p.shield=21;hurt(g,other(g,p),excess,true)}
+ const tally=g.b?.tally?.[p.side];if(tally)tally.guard=(tally.guard||0)+p.shield-was
 }
 const remove=(a,c)=>{const i=a.indexOf(c);if(i>=0)a.splice(i,1)}
 const suit=g=>pick(g,'HDCS')
@@ -93,6 +95,8 @@ function hurt(g,p,n,quick=false,self=false){
  const id=p.table.find(t=>t.id==='myFake')
  if(id){flipID(g,id,'fake');burn(g,p,id);shield(g,p,n)}
  const blocked=psychic?0:Math.min(n,p.shield)
+ // E7: during settlement every hit is tallied, so the record can show damage → shield → health.
+ const tally=g.b?.tally?.[p.side];if(tally){tally.dmg+=n;tally.absorbed+=blocked;if(psychic)tally.pierced=true}
  p.shield-=blocked;p.hp-=n-blocked
  log(g,p.name+' 피해 '+n+(psychic?' · 실드 관통':blocked?' · 실드 흡수 '+blocked:''))
  if(n>blocked&&has(p,'closed'))changeCharm(p,'closed','umbrella')
@@ -120,6 +124,7 @@ function heal(g,p,n){
  if(!p.side&&g.lostIdentity)return
  const gain=Math.max(0,Math.min(n,p.max-p.hp))
  p.hp+=gain
+ const tally=g.b?.tally?.[p.side];if(tally)tally.heal=(tally.heal||0)+gain
  if(gain)log(g,p.name+' 체력 +'+gain)
  if(gain>=13&&has(p,'friday'))hurt(g,other(g,p),5,true)
  if(gain&&on(p,'star'))hurt(g,other(g,p),gain,true)
@@ -241,6 +246,7 @@ function finishStand(g,p,ink){
 }
 function settle(g){
  const b=g.b,[p,q]=b.sides,d=b.tie?0:score(p)-score(q)
+ const start=b.sides.map(a=>({hp:a.hp,shield:a.shield}));b.tally=b.sides.map(()=>({dmg:0,absorbed:0,pierced:false,heal:0}))
  const winner=d>0?p:q,loser=d>0?q:p
  const bj=d!==0&&score(winner)===winner.limit
  const msg=(d?winner.name+(bj?' 블랙잭':'')+' 승리':'무승부')+' · '+score(p)+' 대 '+score(q)
@@ -262,7 +268,9 @@ function settle(g){
  for(const a of b.sides)if(on(a,'lucky')&&values(a).filter(v=>v===7).length>=3){coins(g,a,77);hurt(g,other(g,a),7)}
  for(const a of b.sides)if(on(a,'devil')&&!(score(a)===a.limit&&(!d||winner===a)))hurt(g,a,6,false,true)
  b.history??=[]
- b.history.push({round:b.round,msg,sides:b.sides.map(a=>({name:a.name,score:total(a),limit:a.limit,cards:a.table.map((c,i)=>c.name+' '+values(a)[i])}))})
+ const hits=b.tally;delete b.tally
+ b.history.push({round:b.round,msg,sides:b.sides.map((a,i)=>({name:a.name,score:total(a),limit:a.limit,cards:a.table.map((c,i)=>c.name+' '+values(a)[i]),
+  hit:{...hits[i],hp:[start[i].hp,a.hp],shield:[start[i].shield,a.shield]}}))})
  if(b.history.length>12)b.history.shift()
  b.result=msg
 }

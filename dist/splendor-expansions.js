@@ -277,7 +277,12 @@ function guildAI(g,level){
   for(const a of actions){
     const result=guildTurn(g,a,true);if(!result)continue;
     let value=level==='Hell'?expertPosition(result.board.players[g.turn]):position(result.board.players[g.turn])+Math.random()*({Easy:7,Medium:2,Hard:.7,Hell:.12}[level]??1);
-    if(level==='Hell'&&g.cities&&a.kind==='reserve')value-=1;
+    if(level==='Hell'&&g.cities&&a.kind==='reserve')value-=danger.has(a.i)?0:1;
+    if(level==='Hell'&&!g.cities&&['held','buy'].includes(a.kind)){
+      const q=result.board.players[g.turn];
+      const close=b=>g.nobles.filter(id=>sum(patrons[id].map((need,k)=>Math.max(0,need-b[k])))===1).length;
+      if(q.visits===p.visits||score(q)-score(p)<3)value+=.7*Math.max(0,close(q.bonus)-close(p.bonus));
+    }
     if(level==='Hell'&&!g.cities){
       const q=result.board.players[g.turn];
       // Small tie-breaks: race for prestige, or invest in discounts.

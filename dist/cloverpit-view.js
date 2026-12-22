@@ -40,6 +40,10 @@
   })
   const btn=(a,label,k='',off=false,cls='')=>'<button data-a="'+a+'" data-k="'+k+'" class="'+cls+'" '+(off?'disabled':'')+'>'+label+'</button>'
   const nav=(p,t,c='')=>btn('open',t,p,false,c)
+  const reelSymbol=i=>{
+    const art=window.RogueStage?.stamp?.(10+i,'icon',0)
+    return art?art.replace('aria-hidden="true"','role="img" aria-label="'+names[i]+'"'):icons[i]
+  }
   const badge=k=>'<i class="badge">'+(icons[D.charms[k][3]]||D.charms[k][3])+'</i>'
   const story=()=>D.story[s.day-1]||'고지서에 더는 날짜가 없다. 남아 있는 동안 빚은 계속 불어난다.'
   const ready=()=>s.bank>=E.debt(s)
@@ -58,6 +62,9 @@
       id=>{if(id!=='seat')show(id)})
   }
   function render(){
+    const ending=['fall','loop','dawn','apocalypse'].indexOf(s.end)
+    const area=s.end==='dawn'?4:Math.min(3,Math.floor((s.day-1)/3))
+    window.RogueStage?.scene?.(area,!ready()&&s.left<=1,!ready()&&!s.left,s.end?(ending===1||ending===2?1:-1):0,area,ending+1)
     const debt=E.debt(s),pct=ready()?100:Number(s.bank*100n/debt),active=s.spins>0
     const hit=new Set(s.hits.flatMap(h=>h.cells)),urgent=!s.left||ready()
     root.innerHTML=`
@@ -76,16 +83,16 @@
           <div class="meter"><div style="width:${pct}%"></div></div>
         </div>
         <div class="strip"><span class="${s.white?'gold':'red'}">${s.white?'999':'666'}　${E.risk(s)}%</span><span>행운 +${E.stats(s).luck}</span><span>상금 ${money(s.pot)}</span></div>
-        <div class="machine">
+        <div class="machine" data-alarm="${!ready()&&s.left===0?'last':s.day>=3?'late':'normal'}">
         <div class="marquee">${busy?'…':active?'SPIN!!!':s.receipt?'NO SPINS LEFT':'♣ CLOVER PIT ♣'}</div>
-        <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+icons[busy?(i+1)%7:v]+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
+        <div class="reels ${busy?'rolling':''}">${s.grid.map((v,i)=>'<div class="tile '+(hit.has(i)?'hit':'')+'" style="--col:'+i%5+'">'+reelSymbol(busy?(i+1)%7:v)+(!busy&&s.fx.mods[i]?'<em>'+C.mods[s.fx.mods[i]]+'</em>':'')+'</div>').join('')}</div>
         ${!active&&!busy?'<div class="purchase"><b>'+(s.receipt?'♠　라운드 종료　♠':'스핀을 선택하세요')+'</b><div class="controls">'+(s.end?nav('end','결과 보기','primary'):
           s.expires?nav('door','철문 확인 · 추락 임박','lever'):
           urgent?nav('atm',ready()?'ATM에서 납부하기':'마지막 입금 · ATM 열기','primary'):
           E.packages(s).map((p,i)=>btn('start',p.count+' SPINS<small>'+f(p.price)+' 코인</small><small>♣ 티켓 +'+p.tickets+'</small>',i)).join(''))+'</div>'+(s.receipt?btn('peek','마지막 배열 보기'):'')+'</div>':''}
         ${active||busy?btn('spin','<span class="sr">레버 당기기</span>','',busy,'handle'):''}
         ${s.day>=3?'<div class="disk '+(s.white?'holy':'')+'">'+(s.white?'999':[0,1,2].map(i=>i<s.refused?'<s>6</s>':'6').join(' '))+'</div>':''}
-        <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins,'',busy):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
+        <div class="counter">${active||busy?btn('spin',busy?'회전 중…':'당기기　× '+s.spins+(s.spins===1&&s.left===1&&!ready()?' · 마지막':''),'',busy,s.spins===1&&s.left===1&&!ready()?'last':''):s.receipt?btn('backCRT','정산 · 다음 라운드'):money(s.cash)}</div>
         ${btn('activate','<span>발동</span>','',!active||!s.bag.some(k=>X.cap(k)?X.charge(s,k)===X.need(s,k):D.charms[k][4]&&!s.used.includes(k)),'trigger')}
         </div>
         ${s.unlock&&!busy?'<div class="unlock">♣ 해금　'+s.unlock+'</div>':''}
@@ -101,7 +108,8 @@
   function item(k,shop){
     const [name,,desc,,active,tier]=D.charms[k],cap=X.need(s,k),trait=C.traits[(shop?s.fx.offer:s.fx.traits)[k]]
     const detail=(tier||'기존')+(trait?' · '+trait[0]+' '+trait[1]:'')
-    return '<section class="item">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
+    const idle=shop&&E.idleNow(s,k)?'<small class="idle">666은 3번째 기한부터 · 지금 기한에는 효과 없음</small>':''
+    return '<section class="item'+(idle?' later':'')+'">'+badge(k)+'<div><strong>'+name+'</strong><small>'+detail+'</small><small>'+desc+'</small>'+idle+(k==='jimbo'?'<small class="gold">'+((shop?s.fx.preview:s.fx.joker)||[]).map(a=>a[2]).join(' · ')+'</small>':'')+'</div><div>'+
       (shop?btn('buy','♣ '+X.price(s,k)+' 구매',k,!X.canBuy(s,k)):
        (active?btn('use',cap?'사용 '+X.charge(s,k)+'/'+cap:s.usedNext.includes(k)?'준비됨':s.used.includes(k)?'소진':'사용',k,!s.spins||(cap?X.charge(s,k)<cap:s.used.includes(k))||k==='possess'&&s.day<3,'primary'):'')+
        btn('sell','판매 +'+X.sale(s,k),k,!!s.spins))+'</div></section>'
@@ -175,7 +183,9 @@
     const status=gap<=0n?'납부 가능':f(gap)+' 부족'
     const cost=E.cost(s)
     return '입금 후 지갑 '+f(wallet)+' · '+status+'<br>'+(s.left?
-      '유료 1회 '+f(cost)+'코인 · '+(wallet<cost?'유료 구매 불가, 무료 회전만 가능':'기본 '+f(wallet/cost>7n?7n:wallet/cost)+'회까지 구매 가능'):
+      '유료 1회 '+f(cost)+'코인 · '+(wallet<cost?'유료 구매 불가, 무료 회전만 가능':'기본 '+f(wallet/cost>7n?7n:wallet/cost)+'회까지 구매 가능')+
+      // E3-P5: what the same coins earn in the bank versus what they buy at the lever.
+      '<br>지금 입금분 이자 라운드마다 +'+f(paid*BigInt(E.rate(s))/100n)+' (이율 '+E.rate(s)+'%, 남은 '+s.left+'라운드) · 같은 코인은 스핀 '+f(paid/cost)+'회 값':
       '마지막 입금 기회 · 남은 라운드 없음')
   }
   function content(p){
@@ -190,7 +200,7 @@
           '<div class="controls"><input id="amount" aria-label="입금할 코인" inputmode="numeric" value="'+take+'">'+btn('amount','입금','',!!s.spins)+'</div>'+
           '<p id="depositPlan" aria-live="polite">'+(ready()&&!s.spins?'목표액을 확보했습니다. 납부할 수 있습니다.':depositPlan(String(take)))+'</p>'+
           btn('deposit','부족분 입금',take,!!s.spins||!take)+btn('deposit','전액 입금',s.cash,!!s.spins||!s.cash)+
-          line('지금 납부 시',money(E.reward(s)*BigInt(1+s.left))+' · ♣ '+4*s.left)+
+          line('납부 보상',money(E.payment(s).coins)+' · ♣ '+E.payment(s).tickets)+line('다음 기한 스핀 단가',money(E.payment(s).nextCost))+
           (s.call?'<p class="red">납부하면 받지 않은 전화가 사라집니다.</p>':'')+
           btn('pay','납부하고 다음 기한으로','',!!s.spins||!ready(),'primary wide')+
           (ready()&&s.left&&!s.spins?'<h3>남은 라운드 진행</h3>'+E.packages(s).map((v,i)=>btn('start',v.count+'회 · '+f(v.price)+' 코인',i)).join(''):'')]
@@ -205,7 +215,7 @@
         if(s.call&&!s.call.viewed&&!s.spins){const white=s.white;E.act(s,'pickup');save();render();if(!white&&s.white)[330,494,659].forEach((v,i)=>tone(v,.7,'sine',i*.2))}
         if(s.spins)return ['벽걸이 전화',lock()]
         const c=s.call
-        return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
+        return [s.white?'흰 전화 · 999':c?.kind==='red'?'붉은 전화 · 666':'벽걸이 전화',!c?(window.RogueStage?.stamp?.(19)||'')+'<p>잡음만 들린다. 기한을 넘기면 다시 울릴 것이다.</p>':
           lock()+'<blockquote class="'+(c.kind==='red'?'red':'')+'">'+voice(c.kind)+'</blockquote>'+
           c.choices.map(k=>btn('answer',D.offers[k],k,!!s.spins||(k==='gift'&&s.bag.length>=X.slots(s)),'wide')).join('')+
           btn('phoneRoll','제안 교체 · ♣ '+E.phoneCost(s),'',!!s.spins||s.tickets<E.phoneCost(s))+btn('answer','제안을 거절하고 끊기','skip',!!s.spins)+line('붉은 전화 거절',s.refused+' / 3')]
@@ -241,7 +251,7 @@
       case 'collection':return collection()
       case 'restart':if(s.end==='apocalypse')return ['종말 · '+s.meta.wall,btn('new','같은 기억으로 돌아가기',s.memory)]
       return ['기억 카드 선택','<p>카드를 선택하면 현재 플레이를 끝내고 새로 시작합니다. 수집 기록과 해금은 유지됩니다.</p>'+Object.entries(D.memories).map(([k,v])=>btn('new',v+(E.unlocked(s.meta).includes(k)?'':' · '+E.lockNote(k)),k,!E.unlocked(s.meta).includes(k),'wide')).join('')]
-      case 'end':return [D.endings[s.end][0],sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
+      case 'end':return [D.endings[s.end][0],(['dawn','loop'].includes(s.end)?window.RogueStage?.stamp?.(s.end==='dawn'?18:17)||'':'')+(window.RogueStage?.art(['dawn','loop'].includes(s.end))||'')+sequence()+line('기한',s.day)+line('스핀',s.total)+line('예금 / 목표',f(s.bank)+' / '+f(E.debt(s)))+line('지갑',f(s.cash))+(s.end==='fall'?'<p>'+(window.rogueReview?.('cloverpit',{bank:s.bank,cash:s.cash,goal:E.debt(s)})||'')+'</p>':'')+nav('restart','기억 카드를 골라 다시 시작','primary')+nav('collection','수집 기록')]
     }
   }
 
@@ -265,10 +275,13 @@
     const step=fast||matchMedia('(prefers-reduced-motion: reduce)').matches?0:95
     const tiles=[...root.querySelectorAll('.tile')]
     let frame=0
-    const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=icons[(i+frame+Math.floor(i/5))%7]})},70):0
+    const reel=step?setInterval(()=>{frame++;tiles.forEach((t,i)=>{if(!t.classList.contains('stop'))t.innerHTML=reelSymbol((i+frame+Math.floor(i/5))%7)})},70):0
     for(let x=0;x<5;x++)setTimeout(()=>{
-      for(let i=x;i<15;i+=5){tiles[i].innerHTML=icons[s.grid[i]];tiles[i].classList.add('stop')}
-      if(step)tone(135+22*x,.07,'square')
+      for(let i=x;i<15;i+=5){tiles[i].innerHTML=reelSymbol(s.grid[i]);tiles[i].classList.add('stop')}
+      if(step){
+       tone(135+22*x,.07,'square')
+       window.RogueStage?.cue('move','',tiles[5+x],(x-2)*.38)
+      }
     },step*(x+2))
     setTimeout(()=>{
       clearInterval(reel);busy=false;render()
@@ -288,7 +301,16 @@
         root.querySelector('.machine').classList.add(s.white?'blessing':'omen')
         ;(s.white?[330,494,659]:[115,76,43]).forEach((v,i)=>tone(v,.65,s.white?'sine':'sawtooth',i*.16))
       }
+      window.RogueStage?.theme(!ready()&&s.left===0)
+      if(s.hits.length>=3)window.RogueStage?.cue('rare','동시 당첨 ×'+s.hits.length,'.marquee')
+      else if(s.hits.length)window.RogueStage?.cue('coin','','.tile.hit')
       if(s.hits.length)[392,494,587,784].forEach((v,i)=>tone(v,.22,'triangle',i*.06))
+      // The deadline warning used to be skipped whenever the spin also paid, and its test
+      // (!s.left) could never hold mid-round. It now follows the win chord in its own slot.
+      if(s.spins===1&&s.left===1&&!ready()&&!s.end){
+        const gap=s.hits.length?Math.min(900,240+60*s.hits.length):0
+        setTimeout(()=>{window.RogueStage?.cue('danger','마지막 스핀','.marquee');tone(660,.16,'sine');tone(440,.24,'sine',.18)},gap)
+      }
       if(s.end){tone(40,1.6,'sawtooth');show('end')}
       else root.querySelector('[data-a="spin"]')?.focus({preventScroll:true})
     },step*7)
@@ -340,6 +362,11 @@
       if(s.end)page='end'
     }
     save();render();show(page)
+    if(a==='start'&&!s.total)window.RogueStage?.intro?.()
+    if(a==='pay')window.RogueStage?.cue('win','납부 완료','dialog h2')
+    else if(a==='deposit')window.RogueStage?.cue('coin','입금 완료','dialog h2')
+    else if(a==='buy'||a==='fuse')window.RogueStage?.cue('rare',a==='buy'?'부적 획득':'합성','dialog h2')
+    else if(a==='answer')window.RogueStage?.cue('check','','.machine')
   })
   dialog.addEventListener('input',e=>{
     if(!(e.target instanceof HTMLInputElement))return
@@ -364,7 +391,7 @@
     if(!left){
       PitRoom.close();E.act(s,'tick');save();render();show('end');tone(42,1.4,'sawtooth');return
     }
-    if(left!==lastSecond){tone(130,.18,'square');lastSecond=left}
+    if(left!==lastSecond){tone(988,.09,'sine');tone(740,.11,'sine',.11);lastSecond=left}
     document.querySelectorAll('[data-clock]').forEach(el=>el.textContent=left)
   }
   setInterval(tick,200)

@@ -62,17 +62,25 @@ function say(text){
  status.textContent=text;status.classList.add('show')
  clearTimeout(sayTimer);sayTimer=setTimeout(()=>status.classList.remove('show'),2600)
 }
-function beep(freq,length=.09,type='triangle',volume=.05){
- if(!store.opt.sound)return
+function beep(freq,length=.09,type='triangle',volume=.05,x=G.W/2){
+ if(!store.opt.sound||document.hidden)return
  const now=performance.now()
  if(now-lastBeep<28)return
+ // While the target bell rings, pins, wheels and chain notes wait (E9-P4b).
+ if(now<(ui.duck||0)&&!ui.bell)return
  lastBeep=now
  try{
   audio??=new AudioContext()
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type=type;o.frequency.value=freq
   g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+length)
-  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+length)
+  o.connect(g)
+  if(audio.createStereoPanner){
+   const pan=audio.createStereoPanner()
+   pan.pan.value=Math.max(-.85,Math.min(.85,x*2/G.W-1))
+   g.connect(pan).connect(audio.destination)
+  }else g.connect(audio.destination)
+  o.start(t);o.stop(t+length)
  }catch{}
 }
 const SCALE=[0,2,4,7,9,12,14,16,19,21,24]
@@ -90,6 +98,7 @@ function setting(id,label,choices){
  <small id="${id}Note">${choices[selected].desc}</small></div>`
 }
 function title(){
+ window.RogueStage?.scene?.()
  if(run?.mode==='practice'&&location.hash.startsWith('#lab='))history.replaceState(null,'',location.pathname+location.search)
  run=null;sim=null;canvas=null
  const b=store.best
@@ -175,13 +184,17 @@ function gadgetCard(id,i){
 }
 function relicCard(id,i){
  const d=RELICS[id]
- return`<button type="button" class="card relic" data-pick="${i}"><span class="ico">${d.icon}</span><b>${d.name}</b><p>${d.desc}</p></button>`
+ return`<button type="button" class="card relic" data-pick="${i}"><span class="ico">${relicPicture(id,34)}</span><b>${d.name}</b><p>${d.desc}</p></button>`
 }
 function scoreRows(ledger,limit){
  return Object.entries(ledger??{}).sort((a,b)=>b[1]-a[1]).slice(0,limit)
   .map(([id,n])=>`<li><span>${GADGETS[id]?.name??(id==='pin'?'빈 못':id==='bin'?'출구 보너스':'부적')}</span><b>${won(n)}냥</b></li>`).join('')
 }
 
+function relicPicture(id,size){
+ const i=['twin','heavy','feather','pouch','smith','shepherd','ember','tide','wizard','pins'].indexOf(id)
+ return i>=0&&window.RogueStage?.stamp?.(10+i,'',size)||RELICS[id].icon
+}
 function refresh(){
  if(!run||!canvas)return
  const need=G.quota(run),have=run.earned+(sim?sim.gain:0),total=G.drops(run)
@@ -190,6 +203,8 @@ function refresh(){
  $('#hBar').parentElement.classList.toggle('full',have>=need)
  $('#hGoal').textContent=practice()?'실험 수익 '+won(have)+'냥':won(have)+' / '+won(need)+'냥'
  const left=total-run.drop-(sim?1:0)
+ const area=run.stage===G.STAGES?4:({yard:0,canal:1,hill:2,glass:3})[run.board]
+ window.RogueStage?.scene?.(area,!practice()&&left<=1&&have<need,!practice()&&run.stage===G.STAGES,run.phase==='over'?-1:run.phase==='won'?1:0,run.stage-1)
  $('#hDrops').textContent=practice()?'∞':left+' / '+total
  $('#hSprings').textContent=practice()?'∞':run.springs
  const next=run.stage<G.STAGES?G.quota(run,run.stage+1):null
@@ -203,7 +218,7 @@ function refresh(){
  const history=run.history??[]
  $('#history').innerHTML=`<h2>낙하 장부</h2>${history.length?`<ul class="ledger">${[...history].reverse().map(item=>`<li><span>${practice()?'':item.stage+'장 · '}${item.drop}번째 낙하</span><b>+${won(item.gain)}냥</b></li>`).join('')}</ul>`:'<p class="muted">첫 낙하를 기다리는 중</p>'}`
  $('#relics').setAttribute('aria-label','보유 부적')
- const relics=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" aria-label="${RELICS[id].name}" title="${RELICS[id].name} · ${RELICS[id].desc}">${RELICS[id].icon}</button>`).join('')
+ const relics=run.relics.map(id=>`<button type="button" class="chip" data-relic="${id}" aria-label="${RELICS[id].name}" title="${RELICS[id].name} · ${RELICS[id].desc}">${relicPicture(id,23)}</button>`).join('')
  $('#relics').innerHTML=relics;$('#hudRelics').innerHTML=relics
  const panel=$('#panel')
  panel.dataset.phase=sim?'drop':ui.moving!=null?'move':run.phase
@@ -221,7 +236,7 @@ function refresh(){
   <div class="row"><button type="button" data-act="reroll" ${run.springs<1?'disabled':''}>다시 뽑기 <small>태엽 −1</small></button><button type="button" data-act="skip">건너뛰기 <small>태엽 +1</small></button></div>`
  }else if(run.phase==='place'){
   const d=GADGETS[run.hand]
-  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p><p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
+  html=`<p class="guide"><b>${icon(run.hand)} ${josa(d.name,'을','를')}</b> 놓을 칸을 판에서 누르세요.</p><p class="muted">${d.desc}</p>${G.launchX(run)!=null?`<p class="muted" data-next-lane>다음 구슬은 투입구 ${Math.round(G.launchX(run)/G.W*100)}% 지점에서 떨어집니다. 판 위 점선을 참고하세요.</p>`:''}<p class="muted" id="placementInfo"></p><div class="row"><button class="primary" type="button" data-act="confirmPlace" hidden>여기에 놓기</button><button type="button" data-act="unpick">다시 고르기</button></div>`
  }else if(run.phase==='aim'){
   html=G.launchX(run)!=null?`<p class="guide">투입구에서 구슬이 자동으로 떨어집니다.</p><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button>`:`<p class="guide">판을 눌러 떨어뜨릴 자리를 정하세요.</p>
   <div class="row controls"><button type="button" data-act="left" aria-label="왼쪽으로 조준">‹</button><button type="button" class="primary big" data-act="drop">구슬 떨어뜨리기</button><button type="button" data-act="right" aria-label="오른쪽으로 조준">›</button></div>
@@ -240,7 +255,7 @@ function refresh(){
   html=`<h3>장날 통과! 부적 하나를 고르세요</h3>${spare?`<p class="muted">남은 낙하 ${spare}번을 태엽 ${spare}개로 바꿨습니다.</p>`:''}<div class="cards n${run.offer.length}">${run.offer.map(relicCard).join('')}</div>`
  }else{
   const win=run.phase==='won'
-  html=`<h3>${win?'여덟 장날을 모두 치렀습니다!':'공방 문을 닫았습니다'}</h3>
+  html=`${window.RogueStage?.art(win)||''}<h3>${win?'여덟 장날을 모두 치렀습니다!':'공방 문을 닫았습니다'}</h3>
   <p class="muted">${win?'공방을 지켜 냈습니다.':run.stage+'번째 장날의 목표 '+won(need)+'냥에 '+won(Math.max(0,need-run.earned))+'냥이 모자랐습니다.'}</p>
   <ul class="ledger"><li><span>총수익</span><b>${won(run.total)}냥</b></li><li><span>가장 큰 낙하</span><b>${won(run.best)}냥</b></li>${scoreRows(run.ledger,3)}</ul>
   <div class="row"><button type="button" class="primary" data-act="again">다시 하기</button><button type="button" data-act="title">처음 화면</button></div>`
@@ -321,7 +336,7 @@ function selectSlot(s,confirmed=false){
  const old=run.grid[s.i]
  if(old&&ui.replace!==s.i&&!confirmed){ui.replace=s.i;say('한 번 더 선택하면 '+josa(GADGETS[old.id].name,'을','를')+' 치우고 놓습니다.');return}
  ui.replace=null
- if(G.place(run,s.i)){ui.flash[s.i]=performance.now();beep(660,.12);save();refresh()}
+ if(G.place(run,s.i)){ui.flash[s.i]=performance.now();beep(660,.12);save();refresh();window.RogueStage?.cue('place','','.board canvas')}
 }
 function down(e){
  inspectCandidate=null
@@ -423,6 +438,7 @@ function begin(mode='market',shared=null){
  ui.aim=shared?.x??G.W/2;ui.board=run.board;ui.moving=ui.replace=ui.hover=null;ui.fx=[];ui.flash={}
  save();play()
  if(!practice()&&!store.taught)help()
+ else if(!shared)window.RogueStage?.intro?.()
 }
 
 function catalog(){
@@ -522,7 +538,7 @@ function act(name,el){
  if(name==='drop'){
   if(run.phase!=='aim'||ui.moving!=null)return
   void enterFullscreen()
-  sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false
+  sim=G.startDrop(run,ui.aim);carry=0;combo=0;ui.paused=false;ui.goalRung=false;ui.duck=0
   consume();refresh()
  }
 }
@@ -534,7 +550,7 @@ document.addEventListener('click',e=>{
   ui.board=el.dataset.board
   for(const button of app.querySelectorAll('[data-board]'))button.setAttribute('aria-pressed',button===el)
  }
- else if(el.dataset.relic){const d=RELICS[el.dataset.relic];open(`<h2>${d.icon} ${d.name}</h2><p>${d.desc}</p>${closeRow}`)}
+ else if(el.dataset.relic){const d=RELICS[el.dataset.relic];open(`<h2>${relicPicture(el.dataset.relic,36)} ${d.name}</h2><p>${d.desc}</p>${closeRow}`)}
  else if(el.dataset.lab&&G.practicePick(run,el.dataset.lab)){
   refresh()
   if(run.phase==='place'){dialog.close();canvas.focus()}
@@ -542,6 +558,7 @@ document.addEventListener('click',e=>{
  }
  else if(run&&!sim&&G.pick(run,Number(el.dataset.pick))){
   beep(587,.12);save();refresh()
+  if(run.phase==='place')window.RogueStage?.cue(GADGETS[run.hand]?.rare>1?'rare':'place','','.board canvas')
   if(run.phase==='place'&&e.detail===0)canvas.focus()
  }
 })
@@ -569,17 +586,28 @@ function consume(){
    if(sum){sum.a+=e.a;if(sum.m!==e.m)sum.m=1}
    else sums.set(key,{x:e.x,y:e.y,a:e.a,gadget:e.slot!=null,m:e.m})
   }else if(e.k==='hit'){
-   ui.flash[e.slot]=now;beep(note(combo++),.1,e.depth?'sine':'triangle')
+   ui.flash[e.slot]=now;beep(note(combo++),.1,e.depth?'sine':'triangle',.05,e.x)
+   if(combo===5||combo===10||combo%25===0)window.RogueStage?.cue('combo','장치 '+combo+'회',null,e.x*2/G.W-1)
    if(e.depth){
     ring(e,'#ff8cac',28)
     if(e.from&&!reducedMotion.matches&&ui.fx.length<140)ui.fx.push({k:'link',x:e.x,y:e.y,from:e.from,born:now})
    }
-  }else if(e.k==='pin'){ring(e,'#f7ecd2',9);beep(1500+Math.random()*300,.03,'sine',.018)}
+  }else if(e.k==='pin'){ring(e,'#f7ecd2',9);beep((run.board==='glass'?2050:run.board==='hill'?920:1500)+Math.random()*180,.03,'sine',.018,e.x)}
   else if(e.k==='exit'){ring(e,'#8fe3c2',30);if(e.a)text(e.x,e.y,'+'+won(e.a),'#8fe3c2',14);beep(196,.16,'sine',.06)}
   else if(e.k==='blast')ring(e,'#ff9660',90)
   else if(e.k==='wall')ring(e,'#ffe08a',12)
-  else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12)}
+  else if(e.k==='wheel'){ring(e,'#8fe3c2',34);beep(280,.12,'triangle',.05,e.x)}
   else if(e.k==='spawn'||e.k==='warp')ring(e,'#ae91ff',24)
+ }
+ // E9-P4b: the target used to be announced only after the drop, right on top of the last
+ // chain notes and in the same triangle voice. Ring it once, the moment it is crossed,
+ // in a higher bell voice, and hold the chain notes back while it sounds.
+ if(!ui.goalRung&&run.mode!=='practice'&&run.earned<G.quota(run)&&run.earned+sim.gain>=G.quota(run)){
+  ui.goalRung=true;ui.duck=now+480
+  const bell=(f,d)=>{ui.bell=true;lastBeep=0;beep(f,d,'sine',.08);ui.bell=false}
+  bell(1319,.2);setTimeout(()=>bell(1760,.26),130)
+  text(G.W/2,G.TOP_Y+80,'목표 달성','#8ff0d5',17)
+  window.RogueStage?.cue('coin','목표 달성','.board canvas')
  }
  for(const s of sums.values())if(s.gadget||s.a>=3){
   text(s.x,s.y-16,'+'+won(s.a),s.gadget?'#ffe08a':'#f7ecd2',s.a>=50?16:s.a>=10?13:11)
@@ -597,8 +625,8 @@ function settle(){
  if(run.phase==='won'){fanfare([0,2,4,5,7,9,10]);record()}
  else if(run.phase==='over'){beep(147,.5,'sawtooth',.05);record()}
  else{
-  if(result.cleared){fanfare([2,4,7]);say(before+'번째 장날 통과!')}
-  else if(result.targetReached)fanfare([2,4])
+  if(result.cleared){window.RogueStage?.cue('win','장날 통과');fanfare([2,4,7]);say(before+'번째 장날 통과!')}
+  else if(result.targetReached&&!ui.goalRung)fanfare([2,4])
   save()
  }
  refresh()
@@ -623,11 +651,35 @@ function paintBoard(c){
  const timber=c.createLinearGradient(0,0,G.W,G.H)
  timber.addColorStop(0,'#f4c78c');timber.addColorStop(.48,'#b36e4a');timber.addColorStop(1,'#e6a56a')
  const cloth=c.createLinearGradient(0,0,0,G.H)
- cloth.addColorStop(0,'#604035');cloth.addColorStop(1,'#3c2632')
+ const [light,dark]=({yard:['#604035','#3c2632'],canal:['#144e5d','#142743'],hill:['#305341','#172d30'],glass:['#56426b','#292143']})[run.board]
+ cloth.addColorStop(0,light);cloth.addColorStop(1,dark)
  c.fillStyle='#472630';c.fillRect(0,0,G.W,G.H)
  paintedPlate(c,2,4,G.W-4,G.H-8,13,timber,'#69382e',2)
  paintedPlate(c,5,8,G.W-10,G.H-16,11,timber,'#ffe1a6',1)
  paintedPlate(c,12,39,G.W-24,G.BIN_Y-27,8,cloth,'#4a282c',3)
+ if(landscapes.naturalWidth){
+  const area=run.stage===G.STAGES?4:({yard:0,canal:1,hill:2,glass:3})[run.board]
+  c.save()
+  c.globalAlpha=.17
+  c.drawImage(landscapes,184*area,736,184,184,15,42,G.W-30,G.BIN_Y-33)
+  c.restore()
+ }
+ // Inlaid waves, ridges, cut glass and garden rosettes are cached once per board.
+ c.save()
+ c.strokeStyle='#ffe8ba20';c.lineWidth=1.1
+ for(let y=62;y<G.BIN_Y-28;y+=54)for(let x=36;x<G.W-18;x+=48){
+  c.beginPath()
+  if(run.board==='canal'){
+   for(const radius of [8,13,18]){c.moveTo(x-radius,y);c.arc(x,y,radius,Math.PI,Math.PI*2)}
+  }else if(run.board==='hill'){
+   c.moveTo(x-19,y+8);c.lineTo(x-2,y-12);c.lineTo(x+12,y+8);c.lineTo(x+19,y-3)
+  }else if(run.board==='glass'){
+   c.moveTo(x,y-16);c.lineTo(x+10,y);c.lineTo(x,y+16);c.lineTo(x-10,y);c.closePath()
+   c.moveTo(x,y-16);c.lineTo(x,y+16)
+  }else for(let j=0;j<4;j++){c.moveTo(x,y);c.ellipse(x+Math.cos(j*Math.PI/2)*6,y+Math.sin(j*Math.PI/2)*6,6,3,j*Math.PI/2,0,Math.PI*2)}
+  c.stroke()
+ }
+ c.restore()
  c.fillStyle='#ffcc8826'
  for(let i=0;i<170;i++)c.fillRect(16+(i*97)%(G.W-32),49+(i*211)%(G.BIN_Y-55),i%3+1,1)
  const center=G.W/2,profile=frameProfile(run.board,G.layout(run.board).slots,G.W,G.BIN_Y)
@@ -655,16 +707,19 @@ function paintBoard(c){
  }
  paintedPlate(c,5,G.BIN_Y-4,G.W-10,G.H-G.BIN_Y+1,8,'#a96b48','#52313a',2)
 }
-const boardBackdrops=new Map()
+const boardBackdrops=new Map(),landscapes=new Image()
+landscapes.onload=()=>boardBackdrops.clear()
+landscapes.src='folio-guseulbi.webp'
 function boardBackdrop(){
- if(!boardBackdrops.has(run.board)){
+ const key=run.board+(run.stage===G.STAGES?'-last':'')
+ if(!boardBackdrops.has(key)){
   const background=document.createElement('canvas')
   background.width=G.W*2;background.height=G.H*2
   const art=background.getContext('2d')
   art.scale(2,2);paintBoard(art)
-  boardBackdrops.set(run.board,background)
+  boardBackdrops.set(key,background)
  }
- return boardBackdrops.get(run.board)
+ return boardBackdrops.get(key)
 }
 function draw(now){
  const c=ctx,{slots,near}=G.layout(run.board),bins=G.BOARDS[run.board].bins,t=reducedMotion.matches?0:now/1000
@@ -759,6 +814,16 @@ function draw(now){
   })
   ball(c,ui.aim,G.TOP_Y+Math.sin(t*4)*2,{})
   if(G.has(run,'twin'))ball(c,ui.aim+(ui.aim<G.W/2?22:-22),G.TOP_Y+Math.cos(t*4)*2,{})
+ }
+ // E9: while placing, show where the next auto drop enters so the device can be put under it.
+ const nextLane=!sim&&(run.phase==='place'||ui.moving!=null)?G.launchX(run):null
+ if(nextLane!=null){
+  c.save();c.strokeStyle='#ffd98a99';c.lineWidth=1.5;c.setLineDash([4,5])
+  c.beginPath();c.moveTo(nextLane,G.TOP_Y+4);c.lineTo(nextLane,G.BIN_Y-30);c.stroke();c.setLineDash([])
+  c.fillStyle='#ffd98a';c.beginPath();c.moveTo(nextLane-7,G.TOP_Y);c.lineTo(nextLane+7,G.TOP_Y);c.lineTo(nextLane,G.TOP_Y+10);c.closePath();c.fill()
+  const lx=Math.max(34,Math.min(G.W-34,nextLane)),ly=G.TOP_Y+50
+  c.fillStyle='#2b1d26e6';c.beginPath();c.roundRect?c.roundRect(lx-29,ly-10,58,19,9):c.rect(lx-29,ly-10,58,19);c.fill()
+  c.fillStyle='#ffd98a';c.font='600 11px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('다음 낙하',lx,ly);c.restore()
  }
  if(sim)for(const b of sim.balls){
   const speed=Math.hypot(b.vx,b.vy)

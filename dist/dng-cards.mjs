@@ -302,6 +302,13 @@ export function values(p){
 export const total=p=>values(p).reduce((a,b)=>a+b,0)
 export const bust=p=>total(p)>p.limit
 // Unordered composition only. On-play effects and the next shuffle are unknown.
+// E7: settlement damage in the order it is applied: damage → shield absorbs (or is pierced) → health.
+export function hitLine(h){
+ if(!h||!h.dmg&&h.hp[0]===h.hp[1]&&!h.guard)return ''
+ const heal=(h.heal?' · 회복 +'+h.heal:'')+(h.guard?' · 실드 +'+h.guard:''),hearts=' (♥ '+Math.max(0,h.hp[0])+'→'+Math.max(0,h.hp[1])+')'
+ if(!h.dmg)return [h.heal&&'회복 +'+h.heal,h.guard&&'실드 +'+h.guard].filter(Boolean).join(' · ')+hearts
+ return '피해 '+h.dmg+' → '+(h.absorbed?'실드 흡수 '+h.absorbed+' (실드 '+h.shield[0]+'→'+h.shield[1]+')'+(h.pierced?' · 일부 관통':''):h.pierced?'실드 관통':'실드 없음')+' → 체력 −'+(h.dmg-h.absorbed)+heal+hearts
+}
 export function hitCounts(p){
  let over=0,hand=0
  for(const c of p.draw){

@@ -236,3 +236,21 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
  .trail .node button{font-size:12px;padding:2px 3px;min-height:0}
  .trail .node strong{font-size:17px;line-height:1.1}
 }
+
+.board[data-act-number]{box-shadow:inset 0 0 20px #090605;border-radius:6px}
+.board[data-act-number="2"]{border-color:#75c4ac;background:linear-gradient(135deg,#0d2525cc,#143024cc)}
+.board[data-act-number="3"]{border-color:#63b2dd;background:repeating-linear-gradient(0deg,#0b1a28d9 0 4px,#122532d9 4px 6px)}
+.board .card.marked{outline:2px solid #ff9366;box-shadow:0 0 12px #b52113}
+.board .slot.target{background:radial-gradient(#7c4a1b,#25120c);border-color:#efc270}
+.battle .opponent:before{content:"";display:inline-block;width:24px;height:24px;background:var(--stage-seal) center/contain no-repeat;vertical-align:middle;flex:none}
+.card.prized{border-color:#ffed9e;box-shadow:inset 0 0 0 3px #985d23,inset 0 0 13px #feec69}
+.card.memorial{border-color:#dcd5e8;background:linear-gradient(145deg,#f2e8ce,#aa94a8);box-shadow:inset 0 0 0 3px #452d42}
+
+.battle .board[data-act-number]{background:linear-gradient(#140e0bcc,#100c09bb),var(--folio-land),#15110c}
+.battle .opponent:before{background:var(--folio-face);border-radius:50%;box-shadow:0 0 0 1px #e9bd77}
+.card .portrait[data-stamp]{mix-blend-mode:normal}
+
+/* E6-P4b: the boss face was 24px, too small to tell the second phase apart. */
+.battle .opponent.boss:before{width:40px;height:40px;box-shadow:0 0 0 2px #e9bd77}
+.battle .opponent.boss.phase2:before,.battle .opponent.boss.phase3:before{box-shadow:0 0 0 2px #ff8968,0 0 10px #ff896888}
+.card .marks .nosig{font-style:normal;opacity:.45}

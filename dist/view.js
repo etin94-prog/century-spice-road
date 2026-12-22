@@ -166,7 +166,7 @@ function schedule(){
     const publicBoard={players:g.players,turn:g.turn,orders:g.orders,market:g.market,gold:g.gold,silver:g.silver};
     const fallback=()=>{stopAI();advance(chooseMove(publicBoard));};
     try{
-      worker=new Worker('ai-worker.js?v=p2-ai-2');
+      worker=new Worker('ai-worker.js?v=eight-rooms-1');
       worker.onmessage=({data})=>{stopAI();advance(data);};
       worker.onerror=fallback;
       worker.postMessage(publicBoard);
@@ -290,7 +290,7 @@ function results(){
   const ranks=standings(g);
   const rows=ranks.map(({p,i,points},j)=>'<article class="ranking"><b>'+(j+1)+'위 · '+seatName(i)+(i&&(!online||onlineAI(i))?' ('+levelOf(p)+')':'')+' · '+points+'점</b><p>주문 '+sum(p.won.map(c=>c.vp))+' · 금화 '+3*p.gold+' · 은화 '+p.silver+' · 향신료 '+sum(p.bag.slice(1))+'</p></article>').join('');
   modal(ranks[0].i===mySeat()?'나의 승리':seatName(ranks[0].i)+' 승리',rows+'<p>동점이면 차례가 더 늦은 대상단이 앞섭니다.</p><button class="primary" id="again">다음 대국 설정</button>');
-  if(online){el('again').textContent='새 친구 대국 만들기';el('again').onclick=createOnline;}else el('again').onclick=openSetup;
+  if(online){el('again').textContent='같은 방 재대국';el('again').onclick=rematchOnline;}else el('again').onclick=openSetup;
 }
 const descriptions={Easy:'가까운 주문부터 준비합니다.',Medium:'생산·교환·휴식을 연결해 주문을 준비합니다.',Hard:'여러 경로의 점수와 시장 선점 가능성을 비교합니다.',Hell:'상대의 다음 수와 종국의 점수 차까지 계산합니다.'};
 function openSetup(){

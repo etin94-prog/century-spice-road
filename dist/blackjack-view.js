@@ -242,6 +242,7 @@ function draw(changed=false){
   $('newTable').disabled=!bet&&!end;
   scheduleDealer();
 }
+let lastHit=-Infinity;
 $('chips').onclick=$('controls').onclick=e=>{
   if(opening||!fresh())return;
   const b=e.target.closest('button');if(!b)return;
@@ -275,7 +276,9 @@ $('chips').onclick=$('controls').onclick=e=>{
     g.hands=[];g.dealer=[];g.bots.forEach(b=>b.hand=null);
   }else if(b.dataset.action){
     const act=b.dataset.action,advice=advise();
+    if(act==='hit'&&performance.now()-lastHit<260)return;
     if(updateWithAudio(()=>Blackjack.play(g,act),act)){
+      if(act==='hit')lastHit=performance.now();
       if(advice){stats.moves++;if(act===advice)stats.matches++;saveStats();}if(act==='double'||act==='split')buzz('heavy');else confirmCardTouch(e);}
     else refuse(g.phase==='play'||g.phase==='insurance'?'지금 손패로는 '+(labels[act]||act)+'를 할 수 없습니다.':'지금은 내 차례가 아닙니다.',b);
     return;

@@ -1560,7 +1560,7 @@ for (const id of [32, 35])
       }
       function coin(g, b) {
         if(b.returnedAt!=null&&a.time-b.returnedAt<1.2)ring(g,b.x,b.y,b.r+4,'#ffda78',2.6);
-        if(globalThis.tableCast?.(g,'striker',b.x,b.y,b.r,['#efd9b4','#372e32','#ac2921'][b.side])){
+        if(globalThis.tableCast?.(g,'carrom-coin',b.x,b.y,b.r,['#efd9b4','#372e32','#ac2921'][b.side])){
           ring(g,b.x,b.y,b.r*.64,b.side===0?'#945221':'#f9cb87',.9);
           return;
         }
@@ -1806,7 +1806,10 @@ for (const id of [32, 35])
               ring(g, b.x, b.y, b.r + 2.5, '#fff2c48c', 1.2);
           guide(g);
           if (!scratch) {
-            if (!carrom || !carromArt(g, cue, 'striker')) orb(g, v, cue);
+            if(carrom&&globalThis.tableCast?.(g,'striker',cue.x,cue.y,cue.r,'#ffdd9c')){
+              ring(g,cue.x,cue.y,cue.r*.73,'#944522',1.4);
+              ring(g,cue.x,cue.y,cue.r*.39,'#a55827',1);
+            }else if(!carrom||!carromArt(g,cue,'striker'))orb(g,v,cue);
             if (!carrom) {
               // a red training spot shows the cue ball's roll
               rolled(cue);

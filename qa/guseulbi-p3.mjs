@@ -20,14 +20,17 @@ const policies={
  // Saving springs: skip an all-common offer once six devices are placed, reroll with two or more springs for a rarer one.
  thrift:{smart:true,thrift:true},
  // Building: after the target is met keep dropping and drafting instead of closing the market day.
- build:{smart:true,keep:true}
+ build:{smart:true,keep:true},
+ // E9: the upcoming auto lane is shown while placing; put the device under it, upper rows first.
+ lane:{smart:true,lane:true}
 }
 export function play(seed,board,o,trace){
- const r=rng(seed*7919+1),run=G.newRun(seed,board),{slots,near}=G.layout(board)
+ const r=rng(seed*7919+1),run=G.newRun(seed,board,'market',o.level),{slots,near}=G.layout(board)
  const stages=[],replaced={},stat={skips:0,rerolls:0,replacedCount:0,drops:0,hits:0,balls:0}
  let guard=0,stage=null
  const open=()=>{if(!stage||stage.n!==run.stage)stages.push(stage={n:run.stage,quota:G.quota(run),devices:Object.keys(run.grid).length,springs:run.springs,gain:0,drops:0})}
  while(run.phase!=='over'&&run.phase!=='won'){
+  o.inspect?.(run)
   assert(++guard<4000,'판이 끝나지 않음')
   open()
   if(run.phase==='draft'){
@@ -46,7 +49,8 @@ export function play(seed,board,o,trace){
   }else if(run.phase==='place'){
    const empty=slots.filter(s=>!run.grid[s.i]),list=empty.length?empty:slots
    const filled=s=>near[s.i].filter(i=>run.grid[i]).length
-   const s=o.chain?[...list].sort((a,b)=>centre(a)-30*filled(a)-centre(b)+30*filled(b))[0]
+   const lx=o.lane?G.launchX(run):null
+   const s=lx!=null?[...list].sort((a,b)=>Math.abs(a.x-lx)+.3*a.y-Math.abs(b.x-lx)-.3*b.y)[0]:o.chain?[...list].sort((a,b)=>centre(a)-30*filled(a)-centre(b)+30*filled(b))[0]
     :o.smart?[...list].sort((a,b)=>centre(a)-centre(b))[0]:list[Math.floor(r()*list.length)]
    const old=run.grid[s.i]
    if(old){

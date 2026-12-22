@@ -17,7 +17,7 @@ if(data.run){const r=data.run;for(let i=r.items.filter(k=>k==='luckySeven').leng
 let g=data.run,home=true,busy=false,floor=data.max,tab='symbol',audio,timer
 const db={symbol:S,item:I,ess:E},labels={symbol:'심볼',item:'아이템',ess:'정수'}
 const fmt=n=>n.toLocaleString('ko-KR'),sign=n=>(n>=0?'+':'')+fmt(n)
-const icon=i=>`<i class="sprite" aria-hidden="true" style="background-position:${i%8*100/7}% ${Math.floor(i/8)*100/23}%"></i>`
+const icon=i=>(Number.isInteger(i)&&(i>=0&&i<=8||i===11)&&window.RogueStage?.stamp?.(i===11?19:10+i,'sprite',0))||`<i class="sprite" aria-hidden="true" style="background-position:${i%8*100/7}% ${Math.floor(i/8)*100/23}%"></i>`
 const coin=icon(0)
 const btn=(a,t,v='',cls='',disabled=false)=>`<button data-a="${a}" data-v="${v}" class="${cls}" ${disabled?'disabled':''}>${t}</button>`
 const row=(a,b)=>`<div class="row"><span>${a}</span><strong>${b}</strong></div>`
@@ -151,7 +151,7 @@ function action(){
   const short=due(g)-g.cash
   return `${icon(117)}<h2>월세 납부일</h2><p>${fmt(due(g))}코인을 내세요. ${short>0?(has(g,'insurance')?'임대 보험으로 차액을 냅니다.':fmt(short)+'코인이 모자랍니다. 보관함에서 쓸 수 있는 아이템을 확인하세요.'):'남은 코인은 다음 회차로 이월됩니다.'}</p>${['bank','jar','coffee','deal'].filter(k=>usable(g,k)).map(k=>btn('item',I[k].name+' 사용',k)).join('')}${btn('pay',short>0&&!has(g,'insurance')?'퇴거 확인':'월세 내기','','coral')}`
  }
- if(p==='won'||p==='lost')return `${icon(p==='won'?126:117)}<h2>${p==='won'?'계약 완료!':g.endless?'무한 모드 종료':'퇴거 통지'}</h2><p>${g.floor}층 · 월세 ${g.paid}회 납부<br>최고 스핀 ${fmt(g.best)}코인<br>${p==='won'?'도전 가능 층 · '+data.max+'층까지':g.reason||'미납액 '+fmt(Math.max(0,due(g)-g.cash))+'코인'}</p>${p==='won'?btn('endless',g.defeated?'무한 모드 · 월세 면제':'무한 모드 계속','','mint')+(g.defeated?btn('endless','월세를 계속 내며 도전','classic'):''):''}${btn('new','새 게임','','coral')}${btn('home','메뉴로')}`
+ if(p==='won'||p==='lost')return `${window.RogueStage?.art(p==='won')||icon(p==='won'?126:117)}<h2>${p==='won'?'계약 완료!':g.endless?'무한 모드 종료':'퇴거 통지'}</h2><p>${g.floor}층 · 월세 ${g.paid}회 납부<br>최고 스핀 ${fmt(g.best)}코인<br>${p==='won'?'도전 가능 층 · '+data.max+'층까지':g.reason||'미납액 '+fmt(Math.max(0,due(g)-g.cash))+'코인'}</p>${p==='won'?btn('endless',g.defeated?'무한 모드 · 월세 면제':'무한 모드 계속','','mint')+(g.defeated?btn('endless','월세를 계속 내며 도전','classic'):''):''}${btn('new','새 게임','','coral')}${btn('home','메뉴로')}`
  const kind=labels[p]
  return `<div class="pickhead"><h2>${kind} 선택</h2><small>보관함 ${g.bag.length}개</small>${peek&&focus?'<span class="focusNote" role="status"></span>':''}${btn('peek',peek?(focus?'선택지 ▴':'선택지 열기 ▴'):'슬롯 보기 ▾','','flat peekBtn')}</div>
  <div class="pickHint">위쪽을 누르면 선택 · 아래쪽을 누르면 조합 상세</div><div class="touchHint">카드를 누르면 추가 · ⓘ 줄을 누르면 조합 상세</div>
@@ -164,7 +164,12 @@ function offerPlan(){
  const gap=due(g)-g.cash
  const pressure=gap<=0?'현재 월세 확보':!g.left?'납부까지 '+fmt(gap)+'코인 부족':
   '남은 '+g.left+'스핀 · 비용 포함 스핀당 평균 '+fmt(Math.ceil(gap/g.left)+1)+'코인 지급 필요'
- return '<p class="guideStatus" data-offer-plan>'+pressure+(g.paid<11?' · 다음 월세 '+fmt(due(g,g.paid+2))+'코인 / 기본 '+turns(g.paid+2)+'스핀':'')+'</p><p>'+
+ const next=g.paid+2,spins=turns(next)+(has(g,'clock')?1:0)
+ const target=due(g,next)
+ const average=Math.max(0,Math.ceil((target-Math.max(0,-gap))/spins)+1)
+ const plan=next>12?'':' · 다음 월세 '+fmt(target)+'코인 / '+spins+'스핀'+
+  (next>=6&&next<=9&&gap<=0?' · 지금 납부 가정 시 비용 포함 평균 '+fmt(average)+'코인/스핀 필요. 성장 심볼도 비교하세요.':'')
+ return '<p class="guideStatus" data-offer-plan>'+pressure+plan+'</p><p>'+
   (g.left===1?'마지막 스핀입니다. 성장에 여러 번의 발동이 필요한지 확인하세요. ':'')+
   (g.prints.includes('vertical')?'바로 위아래는 인접에서 제외됩니다.':'인접 효과는 대각선을 포함합니다.')+
   ' 보유 조합도 실제 배치에 따라 달라집니다. 생성은 새 심볼 추가, 변신은 기존 심볼 교체입니다. 파괴와 토큰 제거는 구분됩니다.</p>'
@@ -174,7 +179,7 @@ function summaryLine(){
  return (e?describe(e):'스핀 비용 −1')+'　·　순수익 '+sign(f.total-1)
 }
 function game(){
- return `<section class="game">${ledger()}<div class="machine">
+ return `<section class="game" data-rent="${g.paid>=9?'late':g.paid>=5?'middle':'early'}">${ledger()}<div class="machine">
  ${g.boss?btn('mail','집주인 HP '+g.boss.hp+' / '+g.boss.max+' · 특약 '+g.prints.length,'','boss'):''}
  <div class="cabinet"><div class="marquee"><span>★</span><div aria-label="Luck be a Landlord">${pixel('LUCK BE A LANDLORD')}</div><span>★</span></div><div class="reelLights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
  <div class="grid">${busy?'':g.board.map(tile).join('')}</div>
@@ -184,6 +189,8 @@ function game(){
  <aside class="action panel ${busy?'playing':''}" aria-live="polite">${action()}${!busy&&g.turn&&g.log.length?`<div class="events">${g.log.slice(-3).join('<br>')}</div>`:''}</aside></section>`
 }
 function render(){
+ if(home||!g)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor(g.paid/3)),g.boss?g.boss.hp<=g.boss.max/2:g.left<=1&&g.cash<due(g),!!g.boss||g.paid>=9&&!g.won,g.phase==='lost'?-1:g.phase==='won'?1:0)
  document.body.classList.toggle('home',home)
  fit()
  const offers=!home&&!busy&&g?.offers.length?g.phase+g.turn+g.paid+g.offers.join():''
@@ -424,7 +431,9 @@ function present(columns=[],manual=false){
  busy=true;previewCash=(film?.cash??g.spinCash??g.cash+1)-1
  modal.close();render()
  control=playback({root:app,film,landing,columns,settle,icon,sign,fmt,tone,manual,reduced:reduced(),speed:data.speed||1,rent:freeRent(g)?0:due(g),finish(){
-  busy=false;previewCash=null;control=null;render();if(!manual&&g.phase==='won')chime(true)
+  busy=false;previewCash=null;control=null;render()
+  if(!manual&&g.phase==='won'){chime(true);window.RogueStage?.cue('win','계약 완료','.payout')}
+  else if(!manual&&settle&&g.last>=Math.max(25,due(g)/2))window.RogueStage?.cue('combo','+'+fmt(g.last)+' 코인','.payout')
  }})
 }
 function act(a,v=''){
@@ -443,7 +452,7 @@ function act(a,v=''){
  switch(a){
  case 'home':home=true;break
  case 'resume':home=false;break
- case 'start':g=fresh(floor,crypto.getRandomValues(new Uint32Array(1))[0],data);home=false;break
+ case 'start':g=fresh(floor,crypto.getRandomValues(new Uint32Array(1))[0],data);window.RogueStage?.intro?.();home=false;break
  case 'speed':data.speed=data.speed===2?.5:data.speed===.5?1:2;save();show('settings');return
  case 'mute':case 'fast':data[a]=!data[a];save();show('settings');return
  case 'haptic':data.haptic=data.haptic===false;save();show('settings');buzz(20);return
@@ -471,6 +480,10 @@ function act(a,v=''){
  const rolled=a==='spin'&&g.turn!==turn,oil=wasSwap&&a==='respin',settled=wasSwap&&g.phase!=='swap'&&['respin','swap','settle'].includes(a)
  if(!data.fast&&!reduced()&&(rolled||oil||settled))return present(rolled?[0,1,2,3,4]:oil?[+v]:[])
  render()
+ if(!home&&a==='pay'){
+  const failed=g.phase==='lost'
+  window.RogueStage?.cue(failed?'loss':g.won?'win':'coin',failed?'월세 미납':g.won?'계약 완료':'월세 납부','.due')
+ }else if(!home&&a==='choose')window.RogueStage?.cue('place','','.machine')
  if(!home&&phone())window.scrollTo(0,0)
 }
 // The last reel layout is a visual reference. Only live inventory IDs count.

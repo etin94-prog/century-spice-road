@@ -41,6 +41,27 @@ const Tichu=(()=>{
     for(let i=1;i<=14;i++){sequence(i,i,[],1,false);if(i>=2)sequence(i,i,[],2,false);}
     if(cache.size>128)cache.clear();cache.set(key,out);return out;
   }
+  // Minimum number of separate leads needed to empty a hand.
+  function leadCount(hand){
+    const bits=new Map(hand.map((c,j)=>[c,1<<j])),parts=hand.map(()=>new Set()),memo=new Map([[0,0]]);
+    for(const m of pool(hand)){const v=m.cards.reduce((x,c)=>x|bits.get(c),0);for(const c of m.cards)parts[hand.indexOf(c)].add(v)}
+    function leads(v){
+      if(memo.has(v))return memo.get(v);
+      let best=15;
+      for(const a of parts[31-Math.clz32(v&-v)])if((v&a)===a)best=Math.min(best,1+leads(v^a));
+      memo.set(v,best);return best;
+    }
+    return leads((1<<hand.length)-1);
+  }
+  // Hell declares Small Tichu on its first turn from the full 14-card hand.
+  // Thresholds come from measured first-out rates of all-Hell tables.
+  function callSmall(g,i,level){
+    const p=g.p[i];
+    if(level!=='Hell'||g.phase!=='play'||p.played||p.call||g.p[(i+2)%4].call||p.hand.length<14)return false;
+    const h=p.hand,ctl=(h.includes(DR)?1:0)+(h.includes(PH)?1:0)+(pool(h).some(m=>m.type==='bomb')?1:0)+h.filter(c=>rank(c)===14).length;
+    const L=leadCount(h);
+    return ctl>=4&&L<=7||ctl>=3&&L<=4||ctl>=2&&L<=2;
+  }
   function legal(g,i=g.turn){
     const top=g.top,turn=i===g.turn;
     if(g.phase!=='play'||!g.p[i].hand.length)return [];
@@ -68,9 +89,17 @@ const Tichu=(()=>{
     for(const p of g.p)p.later=deck.splice(0,6);
   }
   function strength(h){return h.reduce((v,c)=>v+(c===DR?3:c===PH?2:rank(c)>=13?1:0),0);}
-  function grand(g,yes){
+  // Grand Tichu from the first eight cards. Hell skips marginal calls that
+  // lose more often than they win in all-Hell tables.
+  function callGrand(hand,level){
+    const s=strength(hand);
+    if(level!=='Hell')return s>=6;
+    const ctl=(hand.includes(DR)?1:0)+(hand.includes(PH)?1:0)+hand.filter(c=>rank(c)===14).length+(pool(hand).some(m=>m.type==='bomb')?1:0);
+    return s>=7||s>=6&&ctl>=3;
+  }
+  function grand(g,yes,level='Medium'){
     if(g.phase!=='grand')return false;
-    g.p.forEach((p,i)=>{p.call=(i?strength(p.hand)>=6:yes)?200:0;p.hand.push(...p.later);p.later=[];});
+    g.p.forEach((p,i)=>{p.call=(i?callGrand(p.hand,typeof level==='function'?level(i):level):yes)?200:0;p.hand.push(...p.later);p.later=[];});
     g.phase='exchange';return true;
   }
   function small(g,i){const p=g.p[i];if(!['exchange','play'].includes(g.phase)||p.played||p.call)return false;p.call=100;return true;}
@@ -89,8 +118,9 @@ const Tichu=(()=>{
   function exchange(g,picks,level="Medium"){
     if(g.phase!=='exchange'||picks.length!==3||new Set(picks).size!==3||!picks.every(c=>g.p[0].hand.includes(c)))return false;
     const gifts=[picks,...g.p.slice(1).map((p,j)=>{
-      if(!p.call&&strength(p.hand)>=8)p.call=100;
-      return giftsFor(p,typeof level==="function"?level(j+1):level);
+      const lv=typeof level==="function"?level(j+1):level;
+      if(!p.call&&lv!=='Hell'&&strength(p.hand)>=8)p.call=100;
+      return giftsFor(p,lv);
     })];
     gifts.forEach((v,i)=>{g.p[i].hand=g.p[i].hand.filter(c=>!v.includes(c));});
     gifts.forEach((v,i)=>v.forEach((c,j)=>{const dest=g.p[(i+j+1)%4];dest.hand.push(c);dest.received.push({from:i,c});}));
@@ -140,7 +170,7 @@ const Tichu=(()=>{
     if(!moves.length||g.top&&g.leader%2===i%2&&!obey&&!moves.some(m=>m.cards.length===g.p[i].hand.length))return null;
     if(level==="Easy"&&Math.random()<.5)return moves[Math.floor(Math.random()*moves.length)];
     if(level==='Hell'){
-      const hand=g.p[i].hand,partner=g.p[(i+2)%4],danger=g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1);
+      const hand=g.p[i].hand,p0call=g.p[i].call,partner=g.p[(i+2)%4],danger=g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1);
       // Exact minimum leads to exhaust this hand. Only branch on combinations containing the lowest remaining bit.
       const bits=new Map(hand.map((c,j)=>[c,1<<j])),mask=m=>m.cards.reduce((v,c)=>v|bits.get(c),0);
       const parts=hand.map(()=>new Set()),memo=new Map([[0,0]]);
@@ -157,8 +187,12 @@ const Tichu=(()=>{
         const turns=leads(left),single=m.type==='one';
         if(m.type==='dog'&&partner.hand.length&&(partner.call||partner.hand.length<=3))return -100;
         // Prefer unloading isolated low singles before leading long runs.
+        // Do not open a low single for the player after us to finish on.
+        const block=!g.top&&single&&g.p[(i+1)%4].hand.length===1&&m.high<13?9:0;
         const lead=!g.top&&!danger&&turns>1&&single&&m.high<12?-12:0;
-        return lead+turns*22+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
+        // Partner declared: open low singles so the caller can take control.
+        const assist=!g.top&&partner.call&&partner.hand.length&&!p0call?(single&&m.high<11?-30:single?0:15):0;
+        return assist+block+lead+turns*22+(m.type==='bomb'&&turns>1?28:0)+(m.cards.includes(PH)&&turns>1?7:0)
           +(single&&danger?28-3*m.high:turns===1?-m.high:g.top?m.high*.35:m.high)
           +(m.type==='dog'&&!partner.hand.length?25:0)-(g.top?0:.6*m.cards.length);
       };
@@ -177,6 +211,6 @@ const Tichu=(()=>{
     const cost=m=>((level==="Hard"||level==="Hell")?m.cards.reduce((v,c)=>v+(g.p[i].hand.filter(k=>rank(k)===rank(c)).length>m.cards.filter(k=>rank(k)===rank(c)).length?2:0),0):0)+(level==="Hell"&&g.p.some((p,j)=>j%2!==i%2&&p.hand.length===1)&&m.cards.length===1?-2*m.high:0)+(m.cards.length===g.p[i].hand.length?-200:0)+(m.type==='bomb'?40:0)+(m.cards.includes(PH)?12:0)+m.high-(g.top?0:6*m.cards.length);
     return moves.reduce((a,b)=>cost(a)<=cost(b)?a:b);
   }
-  return {start,deal,grand,giftsFor,exchange,small,legal,required,play,pass,gift,ai,pool,rank,points,labels,M,DOG,PH,DR};
+  return {start,deal,grand,callGrand,giftsFor,exchange,small,callSmall,leadCount,legal,required,play,pass,gift,ai,pool,rank,points,labels,M,DOG,PH,DR};
 })();
 if(typeof module!=='undefined')module.exports=Tichu;

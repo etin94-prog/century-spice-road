@@ -48,7 +48,22 @@ function turn(s,policy,m){
   const spare=E.cards(s,s.hand).filter(c=>!keep.has(c.id)&&!s.hidden.includes(c.id)).sort((a,b)=>a.r-b.r).slice(0,5).map(c=>c.id)
   if(spare.length>=3){const dis=s.dis;E.act(s,spare,true);if(s.dis<dis){m.discards++;return}}
  }
+ if(policy.order)reorder(s,best.ids,m)
  E.act(s,best.ids)
+}
+// E1: the order the game recommends for the chosen cards (same scorer on copies, chance effects off),
+// applied before playing. Mirrors bestOrder in balatro.mjs.
+const scoreCopy=(st,played,held)=>S.score(structuredClone(st),played.map(c=>({...c})),held.map(c=>({...c})),()=>.99,()=>{},E.sellPrice)
+function reorder(s,ids,m){
+ if(s.j.length<2||s.j.length>6||s.j.some(a=>a.pinned||a.k==='amber'))return
+ const played=E.cards(s,ids),held=E.cards(s,s.hand.filter(id=>!ids.includes(id)))
+ const base=scoreCopy(s,played,held).total,list=s.j.map((_,i)=>i)
+ let best={total:base,order:null}
+ const perm=(rest,acc)=>{if(!rest.length){const r=scoreCopy({...s,j:acc.map(i=>s.j[i]),off:s.off>=0?acc.indexOf(s.off):-1},played,held);if(Number.isFinite(r.total)&&r.total>best.total)best={total:r.total,order:acc};return}for(const [k,i] of rest.entries())perm([...rest.slice(0,k),...rest.slice(k+1)],[...acc,i])}
+ perm(list,[])
+ if(!best.order)return
+ const off=s.off;s.j=best.order.map(i=>s.j[i]);if(off>=0)s.off=best.order.indexOf(off)
+ m.reorders=(m.reorders||0)+1
 }
 function spend(s,m,key,fn){const before=s.money;fn();m[key]+=Math.max(0,before-s.money)}
 function shop(s,policy,m){
@@ -108,13 +123,14 @@ export const policies={
  anyJoker:{reserve:13,table:new Proxy({},{get:()=>50})},
  anyJokerHands:{reserve:13,planets:true,discard:true,table:new Proxy({},{get:()=>50})}
 }
-export function play(seed,name='joker'){
+export function play(seed,name='joker',inspect){
  const policy=policies[name],profile=P.profile()
  profile.stakes.red=4
  profile.unlocked=[...Object.keys(P.jokerGoals).map(k=>'joker/'+k),...Object.keys(P.voucherGoals).map(k=>'voucher/'+k)]
  const s=E.start('plasma',seed,0,profile)
  const m={shops:0,shopMoney:0,spent:0,left:0,joker:0,planet:0,pack:0,reroll:0,rerolls:0,jokersBought:0,levels:0,discards:0,interest:0,byAnte:{},guard:0}
  while(!['lost','won'].includes(s.phase)&&m.guard++<4000){
+  inspect?.(s)
   if(s.phase==='blind')E.begin(s)
   else if(s.phase==='play')turn(s,policy,m)
   else if(s.phase==='cash'){m.interest+=(s.pay||[]).find(p=>p[0]==='이자')?.[1]||0;E.cash(s)}

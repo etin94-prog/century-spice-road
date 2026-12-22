@@ -1,5 +1,5 @@
 import {pieces,mods,badges,coins,bosses,extraBosses,rarity,setups,modes,scenarios,unlocks,milestones,squares,coinLimit,badgeLimit} from './passant-data.mjs'
-import {indices,unit,royal,kings,movement,landing,normal,value,pos,legal,pseudo,blocked,check,king,targets,rescueCoin,checkGoal,threatened} from './passant-chess.mjs'
+import {indices,unit,royal,kings,movement,landing,normal,value,pos,legal,pseudo,blocked,check,king,targets,rescueCoin,checkGoal,threatened,specialThreat} from './passant-chess.mjs'
 import {connectPassant} from './passant-save.mjs'
 import {migrate,record,achievements} from './passant-progress.mjs'
 import * as R from './passant-run.mjs'
@@ -84,7 +84,7 @@ let galleryPage=0,galleryKind='badge',galleryPick=null
 const categories={badge:['배지',badges],piece:['기물',pieces],coin:['코인',coins],boss:['보스',bosses],mod:['특성',mods],tile:['특수 칸',squares]}
 function galleryUI(){
  const [name,dict]=categories[galleryKind],ids=galleryKind==='badge'?[...unlocks,...Object.keys(dict).filter(k=>!unlocks.includes(k))]:Object.keys(dict)
- const icon=(id,d)=>galleryKind==='piece'?figurine(unit(id)):galleryKind==='mod'?'<b style="color:'+d[2]+'">◆</b>':emblem(galleryKind==='tile'?d[1]:d.at(-1),id,galleryKind==='coin')
+ const icon=(id,d)=>galleryKind==='piece'?showcase(id):galleryKind==='mod'?'<b style="color:'+d[2]+'">◆</b>':emblem(galleryKind==='tile'?d[1]:d.at(-1),id,galleryKind==='coin')
  const description=d=>galleryKind==='tile'?d[2]:typeof d[1]==='number'?d[2]:d[1]
  const chosen=dict[galleryPick],goal=Object.entries(milestones).find(([,v])=>v[2]===galleryPick)
  return '<h2>'+name+' '+(galleryPage+1)+'</h2><div class="palette">'+Object.entries(categories).map(([k,[n]])=>btn('category:'+k,n,k===galleryKind?'blue':'')).join('')+'</div><div class="gallery">'+ids.slice(galleryPage*44,galleryPage*44+44).map(k=>{
@@ -216,9 +216,15 @@ function details(p){
 }
 function goals(b){
  const rows=[g.modes.includes('mate')?'체크메이트 전용 · 점수승 없음':'체크메이트']
- if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':' · '+Math.max(0,2-b.hold)+'턴 더')+'<br><small>상대 턴 종료 때 판정 · 목표 미달 시 유지 횟수 초기화</small>')
+ if(!g.modes.includes('mate'))rows.push('킹 외 적 기물 전멸','연속 체크 <b>'+b.streak+' / '+checkGoal(b)+'</b>','+'+b.goal+'점 유지 <b>'+b.hold+' / 2턴</b>'+(b.score<b.goal?' · '+(b.goal-b.score)+'점 부족':' · '+Math.max(0,2-b.hold)+'턴 더')+'<br><small>상대 턴 종료 때 판정 · 목표 미달 시 유지 횟수 초기화'+(b.modes.includes('rush')?' · 40턴 종료 시 시간 초과':b.turn>=100?' · 150턴 종료 시 무승부':'')+'</small>')
  const achieved=[g.result==='체크메이트',g.result==='전멸 승리',b.streak>=checkGoal(b),b.hold>=2]
  return '<h3>승리 조건</h3>'+rows.map((x,i)=>'<div class="goal'+(achieved[i]?' met':'')+'">'+x+'</div>').join('')
+}
+// One-line goal summary kept under a piece description, so the win conditions stay in view
+// while a piece is selected (on phones every move starts by selecting a piece).
+function goalLine(b){
+ if(g.modes.includes('mate'))return '<p class="goal-line">승리 · 체크메이트만</p>'
+ return '<p class="goal-line">승리 · 메이트 · 전멸 · 연속 체크 <b>'+b.streak+'/'+checkGoal(b)+'</b> · +'+b.goal+'점 유지 <b>'+b.hold+'/2</b></p>'
 }
 function recent(p){
  return p?'<span class="recent" title="'+label(p)+'">'+figurine(p)+'</span>':'–'
@@ -227,11 +233,24 @@ function left(){
  const b=g.b,s=state(),f=battle(),re=sellTarget()
  let detail=inspect?.type==='piece'?details((f?b.a:g.army)[inspect.i]):inspect?describe(inspect.type,s[inspect.type==='badge'?'badges':'coins'][inspect.i]):''
  return `<aside class="left"><h2>${f&&b.boss?bossIcon(b.boss):''}${f?round():g.phase==='shop'?'상점':'라운드 선택'}</h2>
- <section class="panel explanation">${detail|| (f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
- <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn:'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
+ <section class="panel explanation">${detail?detail+(f?goalLine(b):''):(f?goals(b):'<h3>기물 편성</h3><p>기물을 선택한 뒤 아래 두 줄에서 옮길 칸을 누르세요. 다른 기물과 자리를 바꿀 수도 있습니다.</p><p>다음 대국에는 이 편성으로 돌아옵니다.</p>')}</section>
+ <div class="metrics"><section class="panel stats">${g.phase==='shop'?'<h3>잔액</h3><strong class="gold">$'+s.money+'</strong>':'<div>단계 <b>'+stage()+'</b></div><div>턴 <b>'+(f?b.turn+(b.modes.includes('rush')?' / 40':b.modes.includes('mate')?'':' / 150'):'–')+'</b></div><div>점수 <b>'+(f?signed(b.score):'–')+'</b></div><div>잔액 <b class="gold">$'+s.money+'</b></div>'}</section>
  <section class="panel pawnrule"><div>승진 행 <b>${s.badges.includes('early')?7:8}</b></div><div>최근 포획 <b>${recent(s.lastTaken)}</b></div><div>최근 손실 <b>${recent(s.lastLost)}</b></div></section></div>
- <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
+ <div class="row controls">${f&&b.badges.includes('forge')?btn('forge','강화 $2','blue',b.money<2||b.side<0):btn('undo','무르기 '+(f?'<small>남은 횟수 '+b.undos+undoPath(b)+'</small>':''),'blue',!f||!g.history.length||!b.undos||b.side<0&&!g.result)}${btn('sell','재활용'+(re!=null?' $'+re:''),'',re==null)}</div>
  <div class="row tools">${btn('settings','설정')}${btn('help','도움말')}${btn('home','메뉴')}${screenButtons(true)}</div></aside>`
+}
+function showcase(t){
+ const n='PNBRQKUEcY'.indexOf(t)
+ const art=n>=0&&window.RogueStage?.stamp?.(10+n,'man',0)
+ // E5-P4b: special pieces drawn as an illustration in the codex also show the board figure,
+ // so the codex entry can be matched to the piece in play.
+ return art?(n>=6?'<span class="fig-pair">'+art+figurine(unit(t))+'</span>':art):figurine(unit(t))
+}
+// E5-P4b: what the undo takes back, in short: my last move and the reply after it.
+function undoPath(b){
+ const m=b.mine,l=b.last
+ if(!g.history.length||!b.undos||!m)return ''
+ return '<br>'+pos(m[0])+'→'+pos(m[1])+(l?.length===2&&b.side===1&&(l[0]!==m[0]||l[1]!==m[1])?' · 상대 '+pos(l[0])+'→'+pos(l[1]):'')
 }
 function bossIcon(id){
  const [name,rule,mark]=bosses[id]
@@ -277,7 +296,7 @@ function board(){
   html+='<i class="rank">'+(y+1)+'</i>'
   for(let x=0;x<8;x++){
    const i=x+y*8,p=a[i],m=moves.find(m=>m.j===i),tile=f&&b.tiles[i]
-   const classes=['sq',(x+y)%2?'light':'dark',f&&b.last.includes(i)&&'last',checked.includes(i)&&'check',sel===i||first===i?'selected':'',m&&(p||m.take!=null)?'take':m?'move':'',aim.includes(i)&&'aim',!f&&upgrade!=null&&R.canUpgrade(g,p,g.stock[upgrade].id)&&'aim',tile,f&&data.threats&&threatened(b,i,1)&&'danger'].filter(Boolean).join(' ')
+   const classes=['sq',(x+y)%2?'light':'dark',f&&b.last.includes(i)&&'last',checked.includes(i)&&'check',sel===i||first===i?'selected':'',m&&(p||m.take!=null)?'take':m?'move':'',aim.includes(i)&&'aim',!f&&upgrade!=null&&R.canUpgrade(g,p,g.stock[upgrade].id)&&'aim',tile,f&&data.threats&&threatened(b,i,1)&&'danger',f&&!data.threats&&b.side===1&&specialThreat(b,i)&&'warned'].filter(Boolean).join(' ')
    const aura=f&&p&&movement(b,i)!==p.t?movement(b,i):null
    const badgeMove=m&&standard&&!standard.has(i)
    const status=m&&landing(b,m.i,m.j)<0?'탈락':badgeMove?'배지':p&&(p.exposed?'독!':p.bet?'★ $2':p.bomb?'✹':p.bounty?'◎ $'+p.bounty:p.ice?'❄'+p.ice:p.poison?'☠'+p.poison:p.timer?'↶'+p.timer:f&&blocked(b,i)?'봉쇄':aura?'↑ '+pieces[aura][0]:mods[p.m]?.[0])
@@ -337,7 +356,7 @@ function center(){
  const b=g.b,op=b.side===-1,warning=check(b,1),d=bosses[b.boss]
  const status=g.result|| (op? '상대 차례':warning?'체크! 킹을 지키세요':check(b,-1)?'체크':'내 차례')
  const hint=puppet?'움직일 적 기물과 목적지를 선택하세요.':item!=null?coins[b.coins[item]][0]+' · '+(first!=null?'두 번째 칸 선택':'대상 선택'):b.note||'기물을 선택하면 이동할 칸이 표시됩니다.'
- return `<section class="center fight"><h2 class="turn ${g.result&&!R.lost(g)?'won':op||warning?'warn':''}" aria-live="polite">${status} <small id="timer" aria-label="시간 보상"></small></h2>${d?btn('bossInfo',d[0]+' · '+d[1],'bossnote'):''}${board()}<div class="hint">${g.guide&&b.turn===1&&!b.note?'아군 기물이나 오른쪽 코인을 고르세요. 붉은 테두리는 잡을 수 있는 칸입니다.':hint}${item!=null||inspect?'　'+btn('cancel','선택 해제'):''}</div></section>`
+ return `<section class="center fight"><h2 class="turn ${g.result&&!R.lost(g)?'won':op||warning?'warn':''}" aria-live="polite">${status} <small id="timer" aria-label="시간 보상"></small></h2>${d?btn('bossInfo',d[0]+' · '+d[1],'bossnote'):''}${board()}<div class="hint">${g.guide&&b.turn===1&&!b.note?'아군 기물이나 오른쪽 코인을 고르세요. 붉은 테두리는 잡을 수 있는 칸입니다.':hint}${!data.threats&&b.side===1&&indices.some(i=>specialThreat(b,i))?'<br><span class="warned-note">주황 테두리 ! = 특수 기물이 다음 수에 노리는 아군</span>':''}${item!=null||inspect?'　'+btn('cancel','선택 해제'):''}</div></section>`
 }
 
 function payout(w){
@@ -364,7 +383,7 @@ const drawReason={long:'150턴 안에 승부가 나지 않았습니다.',stalema
 function resultUI(){
  if(g.phase==='win'||g.phase==='loss'){
   const win=g.phase==='win'
-  return `<h2>${win?(g.custom?'대국 승리':'그랜드마스터'):'런 종료'}</h2><p>${g.wins}승 · 건너뛰기 ${g.skips}회 · 시드 ${g.initialSeed}</p><div class="row">${btn('home','메뉴')}${win&&!g.custom?btn('endless','무한 모드 계속','green'):btn('new','새 게임','green')}</div>`
+  return `${window.RogueStage?.art(win)||''}<h2>${win?(g.custom?'대국 승리':'그랜드마스터'):'런 종료'}</h2><p>${g.wins}승 · 건너뛰기 ${g.skips}회 · 시드 ${g.initialSeed}</p><div class="row">${btn('home','메뉴')}${win&&!g.custom?btn('endless','무한 모드 계속','green'):btn('new','새 게임','green')}</div>`
  }
  const draw=g.result==='무승부',loss=R.lost(g)
  if(!draw&&!loss)return payout(R.winnings(g))
@@ -416,6 +435,8 @@ function dialogUI(){
 }
 // Visual playback only. A move or undo replaces the board and cancels the sequence.
 function opening(b){
+ window.RogueStage?.theme(R.boss(g))
+ if(R.boss(g))window.RogueStage?.cue('boss','보스전','.fight .board')
  const turn=root.querySelector('.turn')
  if(!turn)return
  const pulse=(el,frames,start,duration,fill='none')=>el?.animate(frames,{delay:pace(start),duration:pace(duration),fill,easing:'ease-out'})
@@ -449,6 +470,8 @@ function render(){
  tip.remove();preview=''
  clearTimeout(delay)
  document.body.classList.toggle('lines',data.lines);document.body.dataset.palette=data.palette;document.body.style.setProperty('--speed',data.speed)
+ if(home)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(R.stage(g)-1,battle()&&(g.b.hold||g.b.streak>0),R.boss(g)&&battle(),g.phase==='win'?1:g.phase==='loss'?-1:0,Object.keys(bosses).indexOf(g.boss))
  const theme=home?'':g.phase==='shop'?'shop':R.boss(g)?'boss':R.round(g)===2?'second':'first'
  root.className=theme
  const focus=document.activeElement?.dataset?.a
@@ -478,6 +501,14 @@ function render(){
   }
  }
  if(animation&&!home&&battle()){
+  const stage=window.RogueStage,to=root.querySelector('[data-a="sq:'+g.b.last?.[1]+'"]')
+  const king=root.querySelector('.sq.check')
+  if(g.result)stage?.cue(R.lost(g)?'loss':g.result==='무승부'?'stand':'win',g.result,to)
+  else if(animation.promotion)stage?.cue('rare','승진',to)
+  else if(king)stage?.cue('check',g.b.streak>1?'연속 체크':'체크',king)
+  else if(g.b.hold===1&&g.b.side===1)stage?.cue('shield','목표 유지 1 / 2',to)
+  else if(g.b.side===1&&[35,140].includes(g.b.turn)&&g.b.turn===(g.b.modes.includes('rush')?35:140)&&!g.b.modes.includes('mate'))stage?.cue('danger','턴 제한 임박',to)
+  else stage?.cue(animation.capture?'hit':'move','',to)
   effects(g.b)
   const delta=g.b.money-(animation.money??g.b.money)
   if(delta&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -517,7 +548,7 @@ function sellTarget(){
 function play(a){
  const capture=!!g.b.a[a.j],shooter=capture&&'AaT'.includes(g.b.a[a.i]?.t)?a.i:null
  const money=g.b.money,elapsed=Math.max(0,Date.now()-(g.b.started||Date.now()))/1000
- if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,stationary:a.coin!=null||a.forge};restartClock();reset();sound(g.result?660:405)}
+ if(R.act(g,{...a,elapsed})){animation={money,capture,shooter,promotion:!!a.up,stationary:a.coin!=null||a.forge};restartClock();reset();sound(g.result?660:405)}
  else notice('체크를 해소하는 합법적인 수를 선택하세요.')
 }
 function square(i,enemy=false){
@@ -579,7 +610,7 @@ function action(raw){
  case 'inspect':galleryPick=arg;break
  case 'bossInfo':case 'equipment':case 'records':case 'new':case 'help':case 'settings':case 'book':popup=a;break
  case 'editor':case 'custom':case 'campaign':config.custom=a==='custom';config.editor=a!=='campaign';if(config.editor)config.scenario=0;break
- case 'begin':g=R.create({...config,extras:data.extras,earned:data.earned.slice(),seed:config.seed===''?Date.now():Number(config.seed)});g.disableCurses=!data.curses;home=false;reset();if(config.tutorial)popup='intro';break
+ case 'begin':g=R.create({...config,extras:data.extras,earned:data.earned.slice(),seed:config.seed===''?Date.now():Number(config.seed)});g.disableCurses=!data.curses;home=false;reset();window.RogueStage?.intro?.();if(config.tutorial)popup='intro';break
  case 'curse':R.payCurse(g,arg);break
  case 'equip':R.editorAdd(g,arg,modal.querySelector('#add-'+arg).value);break
  case 'unequip':{const cash=g.money;R.recycle(g,arg.split('-')[0],Number(arg.split('-')[1]));g.money=cash;break}
@@ -614,7 +645,11 @@ function action(raw){
   break
  }
  case 'use':play({coin:item,i:-1});break
- case 'undo':R.undo(g);if(g.b)restartClock();reset();break
+ case 'undo':{
+  const previous=g.b;R.undo(g);if(g.b)restartClock();reset()
+  if(previous!==g.b)window.RogueStage?.cue('undo','한 수 무르기','.fight .board')
+  break
+ }
  case 'askResign':popup='resign';break
  case 'resign':g.result='패배';record(data,g,false);R.settle(g);reset();break
  case 'settle':
@@ -703,7 +738,7 @@ root.addEventListener('pointerover',e=>{
   const [name,rule,mark]=bosses[g.boss]
   html=['buffalo','vampire','dragon','court'].includes(g.boss)?details(unit(mark,-1)):'<h3>'+name+'</h3><p>'+rule+'</p>'+modifierText(g.boss)
  }
- if(kind==='sq')html=details((battle()?g.b.a:g.army)[num])
+ if(kind==='sq')html=details((battle()?g.b.a:g.army)[num])+(battle()?goalLine(g.b):'')
  if(kind==='coin'||kind==='badge')html=describe(kind,state()[kind==='coin'?'coins':'badges'][num])
  if(kind==='info'&&(g.pack||g.stock)?.[num]){
   const o=(g.pack||g.stock)[num],[name,,desc]=R.info(o)

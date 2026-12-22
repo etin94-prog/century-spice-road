@@ -167,6 +167,8 @@ const Blackjack=(()=>{
             if(total===15&&up===10)hit=count<4;
             // Count deviations use exposed cards only; the dealer still follows the table rule.
             if(total===16&&up===9)hit=count<5;
+            if(total===16&&up===1)hit=count<8;
+            if(total===15&&up===9)hit=count<8;
             if(total===13&&up===2)hit=count< -1;
             if(total===13&&up===3)hit=count< -2;
             if(total===12&&up>=2&&up<=6)hit=count<[3,2,0,-2,-1][up-2];
@@ -186,6 +188,76 @@ const Blackjack=(()=>{
   const over=g=>g.limit>0&&g.round>=g.limit;
   // Winnings since the table opened: seats are ranked by these, not by bankroll.
   const gains=g=>[g.chips-g.base,...g.bots.map(bot=>bot.chips-500)];
-  return {table,over,gains,score,rank,pip,deal,actions,play,dealerStep,shoeSize,defaultCut,cutChoices,cutOf,remainingToCut};
+  // Friend tables share one shoe and dealer. Stakes belong to the room,
+  // never the solo wallet. Each seat uses the local split and hit rules.
+  function shared(s,a){
+    const g=s.g,n=s.n;
+    if(g.phase==='bet'){
+      const i=s.bets.length;
+      if(!g.seats)g.seats=Array.from({length:n},()=>({chips:500}));
+      if(!Number.isInteger(a)||a<2||a%2||a>g.seats[i].chips)return false;
+      s.bets.push(a);
+      if(s.bets.length<n)return true;
+      if(needsShuffle(g)){g.shoe=shuffle();g.runningCount=0;g.shuffleCount++}
+      g.round++;g.dealer=[];g.bots=[];g.holeDown=false;
+      g.seats.forEach((p,j)=>{
+        p.before=p.chips;p.stake=s.bets[j];p.chips-=p.stake;p.insurance=0;
+        p.hands=[{cards:[],bet:p.stake}];
+      });
+      for(let k=0;k<2;k++){
+        for(const p of g.seats)p.hands[0].cards.push(drawCard(g));
+        g.dealer.push(drawCard(g,k===1));
+      }
+      g.holeDown=true;g.active=0;
+      g.phase=pip(g.dealer[0])===1?'insurance':'peek';
+    }else if(g.phase==='insurance'){
+      const p=g.seats[g.active];
+      if(a==='insure'&&p.chips>=p.stake/2){p.insurance=p.stake/2;p.chips-=p.insurance}
+      else if(a!=='decline')return false;
+      if(++g.active<n)return true;
+      g.active=0;g.phase='peek';
+    }else{
+      if(g.phase!=='play'||!play(g,a))return false;
+      Object.assign(g.seats[g.active],{chips:g.chips,hands:g.hands});
+      if(g.phase==='play')return true;
+      g.active++;
+    }
+    const natural=score(g.dealer).total===21;
+    while(!natural&&g.active<n){
+      const p=g.seats[g.active];
+      if(score(p.hands[0].cards).total<21){
+        Object.assign(g,p,{phase:'play',index:0});return true;
+      }
+      g.active++;
+    }
+    revealHole(g);
+    if(g.seats.some(p=>p.hands.some(h=>score(h.cards).total<=21)))
+      while(score(g.dealer).total<17)g.dealer.push(drawCard(g));
+    for(const p of g.seats){
+      const result={...p,bots:[],dealer:g.dealer};
+      settle(result);p.chips=result.chips;
+    }
+    g.phase='result';
+    if(g.round<5&&g.seats.every(p=>p.chips>=2)){g.phase='bet';s.bets=[]}
+    return true;
+  }
+  function sharedAI(s,level){
+    const g=s.g;
+    if(g.phase==='bet'){
+      const p=g.seats?.[s.bets.length],count=g.runningCount/Math.max(1,g.shoe.length/52);
+      return Math.min(2*Math.floor((p?.chips??500)/2),level==='Hell'&&count>=2?20:10);
+    }
+    if(g.phase==='insurance')return 'decline';
+    const {total,soft}=score(g.hands[g.index].cards),up=pip(g.dealer[0]);
+    if(level==='Easy')return total<13||total<18&&Math.random()<.4?'hit':'stand';
+    if(level==='Medium')return total<17?'hit':'stand';
+    if(level==='Hell'){
+      const legal=actions(g),v=pip(g.hands[g.index].cards[0]);
+      if(legal.includes('split')&&(v===1||v===8))return 'split';
+      if(legal.includes('double')&&!soft&&up!==1&&(total===11||total===10&&up<10))return 'double';
+    }
+    return (soft?total<=17||total===18&&(up>=9||up===1):total<=11||total===12&&(up<4||up>6)||total<17&&(up===1||up>=7))?'hit':'stand';
+  }
+  return {shared,sharedAI,table,over,gains,score,rank,pip,deal,actions,play,dealerStep,shoeSize,defaultCut,cutChoices,cutOf,remainingToCut};
 })();
 if(typeof module!=='undefined')module.exports=Blackjack;

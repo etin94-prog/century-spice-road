@@ -103,6 +103,7 @@ function expert(g,hell){
     if(!overflow.has(key))overflow.set(key,fitBag(raw,g));
     return overflow.get(key);
   }
+  const duel=hell&&g.players.length===2;
   const horizon=last?1:hell?(chase?8:7):5;
   for(let depth=0;depth<horizon;depth++){
     const next=new Map();
@@ -117,12 +118,22 @@ function expert(g,hell){
         let value=net+worth(after)*.38+node.investment+10-depth*2.6-risk;
         if(hell){
           // An opponent who can deliver now may remove this order before our next turn.
-          if(depth===0&&race[i]===0)value+=net*.6;
+          if(depth===0&&race[i]===0)value+=net*(duel?1:.6);
+          // Adjust close choices by seat, never the winning or final move.
+          if(!duel&&!terminal){
+            if(g.turn===1)value+=net/(depth+1)*.08;
+            if(g.turn===2)value+=sum(after)*.13;
+            if(g.turn===3&&race[i]===depth)value+=.85;
+          }
           // Keeping a productive card ready can save an entire rest after delivery.
           const readyPower=q.hand.reduce((v,c)=>v+(!sum(c.cost)?worth(c.gain):c.up||Math.min(4,worth(c.gain)-worth(c.cost))),0);
           value+=Math.min(12,readyPower)*.27;
           // A nearby delivery frees the caravan and starts the next scoring cycle sooner.
           value+=net/(depth+1)*.35+worth(after)*.64;
+          if(duel&&!terminal){
+            // Do not exhaust high-value stock on a cheap early delivery.
+            value+=net*.55+worth(after)*.56+sum(after)*.6-depth*.3;
+          }
         }
         if(hell&&!terminal){
           // Keep surplus aimed at a second distinct contract. Never assume a refill.
@@ -183,6 +194,10 @@ function expert(g,hell){
             const early=p.won.length<2&&remaining>=3;
             investment=Math.min(early?12:6,investment*(early?1:.5))+Math.min(4,repeatable)*Math.min(1,remaining/3)-Math.max(0,owned-4);
             if(early&&owned<5&&sum(card.cost)&&lift>=3)investment+=4;
+            if(duel&&remaining>=3&&owned<7&&sum(card.cost)){
+              const efficient=lift/sum(card.cost);
+              if(efficient>=1.5)investment+=efficient*2;
+            }
             if(sum(card.cost)&&covers(bag,card.cost))investment+=Math.min(2,remaining);
             // A second dependable producer accelerates every subsequent
             // cycle. In a five-order sprint there is less time to recoup it.

@@ -44,7 +44,7 @@ const url=process.env.BALATRO_URL||'http://127.0.0.1:8194/'
   await page.reload();await click('setup');await click('resume')
   for(const id of (await state()).hand.slice(0,5))await click('select '+id)
   await click('play');await click('cash');await shot('shop')
-  await click('inspect packs 0');assert.match(await page.locator('[data-budget]').innerText(),/기본 이자/);await click('buy');await click('inspect choices 0');await click('take')
+  await click('inspect packs 0');assert.match(await page.locator('[data-budget]').innerText(),/남는 돈/);await click('buy');await click('inspect choices 0');await click('take')
   assert.equal((await state()).j.length,1)
   await click('next');await click('begin');await click('options');await click('home');await click('collection');await click('cat planet');await click('close')
   assert.deepEqual(errors,[]);await page.close()

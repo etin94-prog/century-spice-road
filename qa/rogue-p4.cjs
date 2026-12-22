@@ -56,7 +56,7 @@ const same=(x,y)=>plain(x)===plain(y)
     const report=path.join(out,(novice?'eyes-':'p4-')+id+'-'+width+'x'+height+'.json')
     fs.writeFileSync(report,'null')
     p.setDefaultTimeout(60000);p.on('pageerror',e=>errors.push(e.message))
-    const open=async()=>{await p.goto(base+'/__scenes');await p.evaluate(s=>{localStorage.clear();for(const k in s)localStorage.setItem(k,s[k])},scene.storage);await p.goto(base+'/'+g.page);await g.resume(p,g)}
+    const open=async(extra={})=>{await p.goto(base+'/__scenes');await p.evaluate(s=>{localStorage.clear();for(const k in s)localStorage.setItem(k,s[k])},{...scene.storage,...extra});await p.goto(base+'/'+g.page);await g.resume(p,g)}
     const one=l=>width<1000?l.tap():l.click(),two=async l=>{
      if(width>=1000)return l.dblclick({delay:40})
      await l.scrollIntoViewIfNeeded()
@@ -154,6 +154,16 @@ const same=(x,y)=>plain(x)===plain(y)
      try{await g.first(p,g,one);await p.waitForTimeout(500);twice=await settled()}
      catch(e){if(e.name!=='TimeoutError')throw e;notes.push('second separate tap not available')}
      finally{p.setDefaultTimeout(60000)}
+     if(width===390){
+      step='presentation parity'
+      const key='stage-v1-'+g.page.replace('.html','')
+      await open({[key]:JSON.stringify({motion:0,effects:0,music:0,room:0})})
+      assert(await p.evaluate(()=>window.RogueStage?.still()),'missing presentation preferences')
+      await g.first(p,g,one);await p.waitForTimeout(500)
+      assert(same(single,await settled()),'presentation changed persisted state')
+      assert.equal(await p.locator('[data-stage-pop]').count(),0)
+      notes.push('presentation parity')
+     }
      // double tap from the same scene
      step='double tap';await open();await g.first(p,g,two);await p.waitForTimeout(1200);const dbl=await settled()
      const diff=(x,y,d=0)=>typeof x==='string'?'(text save)':Object.keys({...x,...y}).filter(k=>!same(x?.[k],y?.[k])).map(k=>x?.[k]&&y?.[k]&&typeof x[k]==='object'&&typeof y[k]==='object'&&d<3?k+'{'+diff(x[k],y[k],d+1)+'}':k+': '+JSON.stringify(x?.[k])?.slice(0,60)+' → '+JSON.stringify(y?.[k])?.slice(0,60)).join(' ; ')

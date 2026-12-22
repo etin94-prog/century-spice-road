@@ -71,6 +71,12 @@
       video.onerror=()=>{tip.textContent='영상을 불러오지 못했어요. 닫고 판 위에서 연습해 보세요.'};
       back.addEventListener('click',()=>{if(from!==null)loop.click()});
       dialog.append(speed,back,loop,predict,tip);
+      // Pause hint timing during a manual scrub and keep its text synchronized.
+      video.addEventListener('seeking',()=>{
+        if(predictAt!==null&&video.currentTime>predictAt+.35){
+          predictAt=null;predict.textContent='다음 수 맞혀 보기';
+        }
+      });
       dialog.setAttribute('aria-label','첫 수 영상');
       dialog.querySelector('button').onclick = () => dialog.close();
       dialog.onclose = () => { from=null;video.pause();video.removeAttribute('src');video.load();dialog.remove(); };
@@ -271,6 +277,17 @@
       clearTimeout(timer);paused=true;advance();
     };
     play.before(previous); play.after(next);
+    const rehearse=document.createElement('button');
+    rehearse.type='button';rehearse.textContent='이 수 연습';
+    rehearse.onclick=()=>{
+      if(challenge)return;
+      let pos=Math.min(index,steps.length-1);
+      while(pos>=0&&steps[pos].result)pos--;
+      if(pos<0)return;
+      seek(pos);
+      reviewing=noted=false;practice=true;paused=false;misses=0;cue();
+    };
+    live.before(rehearse);
     // Demonstrate the next press or drag without intercepting input or giving
     // away the answer during an unassisted attempt.
     const cursor=document.createElement('i');
@@ -304,6 +321,8 @@
       retry.hidden=retryAt<0||!steps[retryAt]||!!steps[retryAt].result||index===retryAt&&challenge&&!reveal;
       pace.hidden=!!practice;
       help.hidden=!challenge||!practice||reveal||!steps[index]||!!steps[index].result;
+      rehearse.hidden=challenge||practice;
+      title.style.setProperty('--step-progress',(100*Math.min(steps.length,index+1)/steps.length)+'%');
       previous.disabled=index===0;
       next.disabled=index===steps.length;
       clearTimeout(timer);

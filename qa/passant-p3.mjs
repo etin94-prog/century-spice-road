@@ -26,9 +26,13 @@ function choose(b,pol,tie,avoid,m){
  m.turns++;m.legal+=moves.length
  for(const mv of moves){
   if(avoid.has(key(b,mv)))continue
-  const n=C.move(b,mv),check=C.check(n,-1),replies=C.legal(n,-1)
+  // Chance effects (unstable, spectral, button …) are rolled on a stand-in seed, so the
+  // bot weighs a plausible outcome without reading the run's real next roll.
+  const n=C.move({...b,seed:Math.imul(b.turn+1,2654435761)>>>0},mv),check=C.check(n,-1),replies=C.legal(n,-1)
   if(!replies.length&&check||C.cleared(n))return mv
-  const risk=Math.max(0,...replies.map(r=>worth(n.a[r.take??r.j])))
+  // E5 naive: a player without the move preview only sees black's ordinary chess moves.
+  const seen=pol.naive?replies.filter(r=>'PNBRQK'.includes(n.a[r.i]?.t)||pol.hint&&C.specialThreat(n,r.take??r.j)):replies
+  const risk=Math.max(0,...seen.map(r=>worth(n.a[r.take??r.j])))
   const gain=n.score-b.score+(mv.up?9:0)
   const score=(n.fallen===-1?100:0)+gain-risk*(pol.risk??.85)+(check?pol.check*(2+b.streak):0)+(b.a[mv.i].t==='P'?.15:0)-(!replies.length?40:0)
    +(pol.hold&&n.score>=b.goal?pol.hold:0)-(pol.cage?replies.length*pol.cage:0)+C.rand(tie,100)/200
@@ -45,15 +49,20 @@ function shopping(g,pol,m){
   }
   if(g.money<=g.roll+4)break
   R.reroll(g);m.rerolls++
+  reload(g)
  }
  R.select(g)
 }
 const side=(b,s)=>b.a.filter(p=>p?.s===s&&C.normal(p)).length
-export function play(seed,name='check',modes=[],maxRounds=15,level=0){
+// E5-P4a: with play.roundTrip set, the run goes through a JSON save before every step,
+// as if the app were closed and reopened there.
+const reload=g=>{if(!play.roundTrip)return;const c=JSON.parse(JSON.stringify(g));for(const k of Object.keys(g))delete g[k];Object.assign(g,c)}
+export function play(seed,name='check',modes=[],maxRounds=15,level=0,inspect){
  const pol=policies[name],g=R.create({seed,setup:4,level,modes}),tie={seed:1}
  const m={turns:0,legal:0,spent:0,badgeSpent:0,pieceSpent:0,rerolls:0,badgeBuys:{},undos:0,holdFail:0,ownLost:0,foesTaken:0,restore:0,draws:0},finishes={},rounds=[]
  for(let matches=0;matches<40&&g.phase!=='win'&&g.wins<maxRounds;matches++){
   const avoid=new Set(),positions=new Set();assert.ok(R.start(g,'standard'))
+  inspect?.(g)
   if(g.b.side===1&&g.b.coins.includes('queen')){
    const i=g.b.a.findIndex(p=>p?.s===1&&p.t==='P')
    if(i>=0)R.act(g,{coin:g.b.coins.indexOf('queen'),i})
@@ -61,6 +70,7 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
   const own0=side(g.b,1),foe0=side(g.b,-1)
   let hold=0
   for(let step=0;step<410&&!g.result;step++){
+   reload(g)
    if(g.b.side===-1){
     R.reply(g)
     if(hold>0&&g.b.hold===0&&!g.result)m.holdFail++
@@ -94,7 +104,7 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
      }
     }
     assert(mv,'no ordinary move or rescue coin at seed '+seed)
-    if(mv.coin!=null){assert(R.act(g,mv));continue}
+    if(mv.coin!=null){assert(R.act(g,mv));m.rescue=(m.rescue||0)+1;continue}
     if(level)positions.add(pos+'/'+mv.i+'/'+mv.j)
     avoid.add(key(g.b,mv));assert.ok(R.act(g,mv))
    }
@@ -108,6 +118,7 @@ export function play(seed,name='check',modes=[],maxRounds=15,level=0){
   R.settle(restored);R.settle(g)
   assert.deepEqual(JSON.parse(JSON.stringify(restored)),JSON.parse(JSON.stringify(g)),'settlement after restore')
   m.restore++
+  reload(g)
   if(g.phase==='shop')shopping(g,pol,m)
  }
  return{seed,phase:g.phase==='win'?'win':'open',wins:g.wins,round:g.round,finishes,rounds,m,g}

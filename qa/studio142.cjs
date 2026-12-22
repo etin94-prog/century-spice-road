@@ -135,15 +135,18 @@ async function main(){
  try{
  const ctx=await b.newContext({isMobile:true,hasTouch:true,viewport:{width:390,height:844},serviceWorkers:'block'});
  await ctx.route('**/*',route=>route.request().url().startsWith(url)?route.continue():route.abort());
- let n=0;
- for(const t of targets()){
+ let n=0,shared;
+ const p6=tag==='p4d-p6';
+ const order=targets();
+ if(p6)order.sort((a,b)=>Number(/^(ww-35|salon-stop|second-29|ww-17|vegas|piano|salon-azul)$/.test(b.key))-Number(/^(ww-35|salon-stop|second-29|ww-17|vegas|piano|salon-azul)$/.test(a.key)));
+ for(const t of order){
    const file=t.key+'.json';if(!process.env.ONLY&&fs.existsSync(out+'/'+file))continue;
    if(tag.startsWith('p4d')){
      const total=()=>os.cpus().reduce(([i,a],{times})=>[i+times.idle,a+Object.values(times).reduce((s,v)=>s+v,0)],[0,0]);
      for(;;){
        const [i,a]=total();await wait(800);const [j,z]=total();
        const load=Math.round(100*(1-(j-i)/Math.max(1,z-a)));
-       if(load<86&&os.freemem()>1500*1048576)break;
+       if(load<(tag==='p4d-p6'?78:86)&&os.freemem()>(tag==='p4d-p6'?825:1500)*1048576)break;
        console.log('pause',t.key,load,Math.round(os.freemem()/1048576));await wait(6500)
      }
    }
@@ -156,13 +159,13 @@ async function main(){
      while(os.freemem()<900*1048576)await wait(10000)
    }
    const free=os.freemem()/1048576;
-   if(free<1450)await wait(8000);
-   const page=await ctx.newPage(),x={key:t.key,errors:[],free:Math.round(free)};
+   if(free<(tag==='p4d-p6'?920:1450))await wait(8000);
+   const page=shared||await ctx.newPage(),x={key:t.key,errors:[],free:Math.round(free)};
    page.setDefaultTimeout(8500);
    page.on('pageerror',e=>x.errors.push(e.message.slice(0,135)));
    try{
      if(tag.endsWith('p5bparts')||tag==='p4d-p5cpiano')await page.addInitScript(require('./p5b-mix.cjs'));
-     await page.addInitScript(fixture=>{
+     if(!shared)await page.addInitScript(fixture=>{
        try{
          if(fixture==='replay'&&sessionStorage.p4d)return;
        localStorage.clear();sessionStorage.clear();
@@ -192,7 +195,7 @@ async function main(){
          return type==='webgl2'?null:original.call(this,type,...args)
        }
      });
-     if(/^p[234]/.test(tag))await page.addInitScript(()=>{
+     if(!shared&&/^p[234]/.test(tag))await page.addInitScript(()=>{
        const save=HTMLCanvasElement.prototype.toDataURL;
        window.meshImages=new Map();
        // The last sprite is not a complete inventory of a frame.
@@ -260,6 +263,15 @@ async function main(){
      }
      if(t.key==='ww-30')await wait(1950);
      x.live=await page.evaluate(snapshot);
+     if(p6)x.currentSprites=await page.evaluate(()=>[...window.boardSprites]);
+     if(tag==='p4d-p6'){
+       x.material=await page.evaluate(require('./p5b-material.cjs'));
+       x.stock=await page.evaluate(()=>{window.frameProbe=[];let last;
+         requestAnimationFrame(function frame(t){
+           if(last&&!document.hidden)window.frameProbe.push(t-last);
+           last=t;if(window.frameProbe.length<240)requestAnimationFrame(frame)
+         });return window.tableRelief?.stock});
+     }
      if(tag.startsWith('p4'))x.links=await page.evaluate(require('./p4-links.cjs'));
      if(tag.startsWith('p4'))x.models=await page.evaluate(()=>{
        const d=document.querySelector('.model-case'),c=d.querySelector('canvas'),s=d.querySelector('select'),results=[];
@@ -292,7 +304,7 @@ const full=page.locator('#cardFull');
    }catch(e){x.fullError=e.message.slice(0,120)}
    await page.setViewportSize({width:844,height:390});await page.waitForTimeout(450)
  }
- if(tag==='p4d-p5c')x.chain=await page.evaluate(async()=>{
+ if(['p4d-p5c','p4d-p6'].includes(tag))x.chain=await page.evaluate(async()=>{
    const id=window.tableRelief?.id,voices=typeof cardAudio==='undefined'?null:cardAudio.voices;
    if(!id||!voices)return null;
    const seat=Object.keys(voices).find(k=>k.startsWith('seat-')&&k.endsWith('-'+id));
@@ -314,6 +326,7 @@ const full=page.locator('#cardFull');
      model:model?.reduce((a,b)=>(Math.imul(a,31)+Math.round(b*32767))|0,7)}
  });
  if(t.key==='ww-47'||t.key==='ww-33'||t.key==='ww-26'){
+   if(p6)x.frameTimes=await page.evaluate(()=>window.frameProbe);
    // Start a fresh round after checking rotation so that a timed auto-drop cannot replace a held control.
    await page.reload({waitUntil:'load',timeout:90000});
    await page.waitForTimeout(360);
@@ -322,6 +335,15 @@ const full=page.locator('#cardFull');
 
        try{x.training=await practice(page,t)}catch(err){x.studyError=err.message.slice(0,170)}
        await exercise(page,x,t,wait);
+       if(p6){
+         x.frameTimes??=await page.evaluate(()=>window.frameProbe);
+         if(t.key==='salon-stop'){
+           const roll=page.getByRole('button',{name:/주사위 굴리기/}).first();
+           if(await roll.isVisible()){await roll.click();await wait(550)}
+           x.rolled=await page.evaluate(require('./p5b-material.cjs'));
+           await page.screenshot({path:out+'/stop-rolled.jpg'})
+         }
+       }
        if(/^p[234]/.test(tag)&&!Object.keys(x.live.drawn||{}).length){
          const continuation={'ww-34':'button','second-21':'#surface .cell.legal','second-22':'#surface .cell.legal','second-26':'.pick-pop button','second-29':'.pick-pop button'}[t.key];
          if(continuation){
@@ -346,7 +368,12 @@ const full=page.locator('#cardFull');
      }
      }
    }catch(e){x.error=e.message.slice(0,200)}
-   finally{await page.close()}
+   finally{
+     if(p6&&!x.error&&n%12!==11&&!page.isClosed()){
+       page.removeAllListeners('pageerror');
+       await page.goto('about:blank');await page.setViewportSize({width:390,height:844});shared=page;
+     }else{shared=null;await page.close()}
+   }
    writeJSON(out,file,x);n++;
    if(n%10===0||x.error||x.errors.length)console.log(n,t.key,x.free,x.error||x.errors);
    await wait(free<1500?450:100)
@@ -446,6 +473,8 @@ async function practice(page,t){
    try{
      const button=s=>film.querySelector(s),keys=Array.from(film.querySelectorAll('.film-board button'));
      const slow=[...film.querySelectorAll('button')].find(el=>el.textContent==='천천히 보기');
+     const one=[...film.querySelectorAll('button')].find(el=>el.textContent==='이 수 연습');
+     one?.click();const rehearsal=!!one?.hidden&&!!button('.cue');
      slow.click();const pace=slow.getAttribute('aria-pressed')==='true';
      slow.click();button('.film-quiz').click();
      const blind=!button('.cue'),steps=window.tableScenes[key].steps;
@@ -464,7 +493,7 @@ async function practice(page,t){
        else keys[step.tap].click()
      }
      const record=window.studioSession.snapshot();
-     return {pressure,pace,blind,helped,guided,retry,finished:record.solo>0&&record.revisit===-1}
+     return {pressure,rehearsal,pace,blind,helped,guided,retry,finished:record.solo>0&&record.revisit===-1}
    }finally{film.close()}
  },t.key)
 }
@@ -480,7 +509,7 @@ async function repeatSession(page,t){
    await tap('.tie-quiz button:last-of-type');
  }else if(t.key.startsWith('salon-')){
    await tap('#help');await tap('#learn');
-   if(['p4d-p5final','p4d-p5b','p4d-p5c'].includes(tag)){
+   if(['p4d-p5final','p4d-p5b','p4d-p5c','p4d-p6'].includes(tag)){
      await page.getByText('▶ 시범',{exact:true}).tap({timeout:3500});
      await page.getByText('잠깐 멈추기',{exact:true}).tap({timeout:3000});
      await page.getByText('결과 보기',{exact:true}).tap({timeout:3000});

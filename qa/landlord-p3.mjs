@@ -36,19 +36,23 @@ const scores={
   return S[k].v
  }
 }
-export function play(floor,seed,{draft='growth',prune=true,tokens=0}={}){
+export function play(floor,seed,{draft='growth',prune=true,tokens=0,inspect,pruneBy,onRemove}={}){
  const score=draft==='bridge'?((g,k)=>g.paid<2?scores.immediate(g,k):scores.growth(g,k)):scores[draft],g=fresh(floor,seed),rent=[],stats={spins:0,income:0,removed:0,rerolls:0,skipped:0,picked:0,empty:0}
  // Experiment only: extra removal tokens at the start of the contract.
  g.remove+=tokens
  for(let step=0;step<900;step++){
+  inspect?.(g)
   if(g.phase==='won'||g.phase==='lost'){
    const lost=Object.values(g.lost||{}).reduce((a,b)=>a+b,0)
    return {seed,won:g.phase==='won',paid:g.paid,turn:g.turn,rent,stats,destroyed:lost,bag:g.bag.length,tokensLeft:g.remove,g}
   }
   if(g.phase==='spin'){
    while(prune&&g.remove&&g.bag.length>=20&&!g.prints.includes('block')){
-    const s=g.bag.filter(s=>removable(g,s)).sort((a,b)=>score(g,a.k)-score(g,b.k))[0]
-    if(!s||score(g,s.k)>1)break
+    // E2: pruneBy(g,s) ranks by what the contract has shown (lower = remove first); null = not a candidate.
+    const rank=s=>pruneBy?pruneBy(g,s):score(g,s.k)
+    const s=g.bag.filter(s=>removable(g,s)&&rank(s)!=null).sort((a,b)=>rank(a)-rank(b))[0]
+    if(!s||(pruneBy?rank(s)>1:score(g,s.k)>1))break
+    onRemove?.(g,s)
     const before=g.remove;remove(g,s.id);if(g.remove===before&&g.bag.includes(s))break
     stats.removed++
    }

@@ -1,5 +1,5 @@
 import {months,types,month,kind,label,seasons,floors,relics,upgrades,has,combos,score,weight,tier,tiers,odds,rainHalf,sets,house,opening} from './rh-data.mjs'
-import {canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent,targets,choices,canShake,swap,play,advance,decide,rewards,reward,rollPrice,reroll,buy,next,shopOdds,shake,shakeMonths,bomb,bombMonths,peek,known,moveCup,riders,contract,achievements,syncProgress,lockReason,goGold,upgradePrice} from './rh-game.mjs'
+import {visibleRaise,canUseCoupon,embargo,goldPreview,rewardChance,profile,upgrade,start,rent,targets,choices,canShake,swap,play,advance,decide,rewards,reward,rollPrice,reroll,buy,next,shopOdds,shake,shakeMonths,bomb,bombMonths,peek,known,moveCup,riders,contract,achievements,syncProgress,lockReason,goGold,upgradePrice} from './rh-game.mjs'
 import {unlock,sound,prepareStrike} from './rh-sound.mjs'
 import {hwatuPreference,setHwatuPreference} from './hwatu-theme.mjs'
 const artMode=()=>p.hwatuArt==='original'?'original':'korean'
@@ -8,11 +8,17 @@ const $=s=>document.querySelector(s),app=$('#app'),panel=$('#panel'),key='rogueh
 let p=profile(),failed=false
 let account
 const saveStatus=document.getElementById('save-status')
+let saveFade
 function showSaveStatus(){
  if(!account||!saveStatus)return
  saveStatus.hidden=false
  saveStatus.querySelector('span').textContent=account.status
  saveStatus.querySelector('div').hidden=!account.conflict
+ // A routine notice (guest, saved, connected) fades after a moment so it does not sit on the
+ // hand or the yaku list. Failures, damage and conflicts stay until they change.
+ clearTimeout(saveFade)
+ if(!account.conflict&&/^(게스트 · 이 기기에 저장|서버 저장 완료|이 파일을 연 기기에 저장|서버 연결됨)/.test(account.status))
+  saveFade=setTimeout(()=>{if(!account.conflict)saveStatus.hidden=true},4000)
 }
 if(location.protocol!=='file:'&&typeof Wallet!=='undefined'){
  const {openSave}=await import('./rh-save.mjs')
@@ -58,7 +64,11 @@ function face(c,mini=false){
 }
 const strip=cs=>'<span class="strip">'+cs.map(c=>face(c,true)).join('')+'</span>'
 const tile=(c,a,cl='',off=false,tag='')=>`<button class="tile ${cl}" data-id="${c.id}" data-a="${a}" aria-label="${label(c)}" ${off?'disabled':''}>${face(c)}${tag?'<b style="position:absolute;bottom:0;left:0;background:#211c15;color:white;font-size:12px;padding:2px 4px">'+tag+'</b>':''}</button>`
-const rel=id=>`<span class="relic">${face({n:relics[id][2]},true)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
+function relicImage(id){
+ const index=['basket','vault','rainPlain','eye','purse','light','early','cup','band','month1'].indexOf(id)
+ return index>=0&&window.RogueStage?.stamp?.(10+index,'',34)||face({n:relics[id][2]},true)
+}
+const rel=id=>`<span class="relic">${relicImage(id)}<span><strong>${relics[id][0]}</strong><small>${relics[id][1]}</small></span></span>`
 const back=()=>'<a href="index.html#roguelike">← 카드 로그라이크</a>'
 function lobby(){
  return `<div class="lobby"><header>${back()}<span class="spacer"></span>${petal(p.petals)}${fullBtn()}${btn('settings','설정')}</header>
@@ -193,6 +203,7 @@ function decision(){
  <progress max="${rent(r)}" value="${Math.min(s.total,rent(r))}"></progress>
  <div class="goCompare"><span>지금 스톱<b>${s.total>=rent(r)||canUseCoupon(r)?goldPreview(r).total:0}냥</b><small>추가 유물 ${Math.round(100*rewardChance(r.go))}%</small></span>${r.hand.length?'<span>다음 고 성공 시<b>'+goldPreview(r,r.go+1).total+'냥</b><small>추가 유물 '+Math.round(100*rewardChance(r.go+1))+'%</small></span>':''}</div><small>현재 보유금과 납부 성공 기준 · 유물 확률은 자체 조정 · 나가리 시 이번 달 골드 몰수</small>
  <p data-stop-preview>스톱 확정 ${fmt(s.total)}점 · ${outcome(s.total)}</p>
+ ${r.hand.length?'<small>공개 패 기준 · '+(visibleRaise(r)?label(visibleRaise(r))+' 조합에서 기본점 상승 가능':'확인된 추가 득점 조합 없음')+' · 뒤집기 결과에 따라 달라집니다.</small>':''}
  ${r.hand.length?'<p>다음 고 보너스 합계 '+goGold(r.go+1)+'냥 · 고를 하면 다음 득점의 배수가 ×'+(s.mult*2*(has(r,'go')&&!r.go?2:1))+'입니다.</p><p data-go-risk>추가 득점 실패 시 '+(has(r,'safe')?'보험 적용 ':'')+fmt(safe)+'점 · '+outcome(safe)+'<br>이번 달 골드 몰수 · 현재 '+fmt(atRisk)+'냥</p>':''}
  <div class="line">${btn('stop',r.hand.length?'스톱 · 정산':'마지막 패 정산','stop')}${r.hand.length?btn('go','고!　×'+(s.mult*2*(has(r,'go')&&!r.go?2:1)),'primary'):''}</div>${btn('look','판 살펴보기','quiet')}`
 }
@@ -201,14 +212,22 @@ function receipt(){
  for(const h of r.history)for(const t of h.sets||[])hits[t]=(hits[t]||0)+1
  const top=Object.entries(hits).sort((a,b)=>b[1]-a[1])[0]
  const sum=k=>r.history.reduce((s,h)=>s+(h[k]||0),0)
- return '<section class="receipt"><h3>임대 계약 결산</h3>'+(window.rogueReview?.('roguehanafuda',r)||'')+'<div class="stamps">'+Array.from({length:r.floor===10?13:12},(_,i)=>r.history[i]).map((h,i)=>!h?'<b>'+(i===12?'재징수':(i+1)+'월')+'</b>':'<b class="'+(h.coupon?'used':h.paid?'paid':'unpaid')+'">'+(h.coupon?'면제':h.paid?'납부':'미납')+'</b>').join('')+'</div>'+
+ return '<section class="receipt"><h3>임대 계약 결산</h3>'+(window.RogueStage?.art(r.report?.win)||'')+(window.rogueReview?.('roguehanafuda',r)||'')+'<div class="stamps">'+Array.from({length:r.floor===10?13:12},(_,i)=>r.history[i]).map((h,i)=>!h?'<b>'+(i===12?'재징수':(i+1)+'월')+'</b>':'<b class="'+(h.coupon?'used':h.paid?'paid':'unpaid')+'">'+(h.coupon?'면제':h.paid?'납부':'미납')+'</b>').join('')+'</div>'+
  [['월 최고 점수',fmt(Math.max(0,...r.history.map(h=>h.total)))+'점'],['최다 족보',top?top[0]+' ×'+top[1]:'없음'],['고 선언',sum('go')+'회'],['획득한 패',sum('captured')+'장'],['상점 구매', (r.buys||0)+'회'],['상점 삭제', (r.removedCards||0)+'장'],['쓴 돈',(r.spentGold||0)+'냥'],['남은 돈',r.gold+'냥'],['경험치',sum('xp')],['꽃잎',r.earned]].map(([k,v])=>'<div class="spread">'+k+'<b>'+v+'</b></div>').join('')+'</section>'
+}
+// E8: separate a Go with no real choice (stopping meant eviction) from an optional Go, and show its net result.
+function goReview(a){
+ const f=a.first
+ if(!f||!r.go)return ''
+ if(!f.pay)return '<p class="goReview forced">강제 고 · 첫 득점 '+fmt(f.total)+'점이 집세 '+rent(r)+'점에 모자라 스톱하면 퇴거였습니다.'+(a.paid&&!a.coupon?' 고 '+r.go+'회로 집세를 채웠습니다.':'')+'</p>'
+ const d=a.total-f.total,g=a.income-f.gold
+ return '<p class="goReview optional">자발 고 · 첫 득점에서 스톱했다면 '+fmt(f.total)+'점·'+f.gold+'냥 → 실제 '+fmt(a.total)+'점·'+a.income+'냥 <b class="'+(g<0||d<0?'pink':'gold')+'">('+(d>=0?'+':'')+fmt(d)+'점 · '+(g>=0?'+':'')+g+'냥)</b></p>'
 }
 function report(){
  const a=r.report
  return `<small>${Math.min(12,r.round)}월 정산　·　${r.floor}층</small><h1 class="${a.paid?'gold':'pink'}">${a.win?'열두 달 완주':a.paid?'납부 완료':'퇴거'}</h1>
  ${a.coupon?'<p>집세 면제권을 사용했습니다.</p>':''}<p>경험치 +${a.xp||0} · 다음 꽃잎 ${p.xp}/35</p><progress max="35" value="${p.xp}"></progress>${a.nagari?'<h2>나가리</h2><p>'+(r.go?'마지막 고 직전 '+fmt(r.prev)+'점에서 추가 득점에 실패했습니다.':'손패를 다 쓸 때까지 새 득점이 없었습니다.')+'</p>':''}
- ${breakdown()}<h2>${fmt(a.total)}점 / 집세 ${rent(r)}점</h2><p>${gold(a.income)} 획득　·　꽃잎 ${petal(a.petals)} 획득</p>
+ ${goReview(a)}${breakdown()}<h2>${fmt(a.total)}점 / 집세 ${rent(r)}점</h2><p>${gold(a.income)} 획득　·　꽃잎 ${petal(a.petals)} 획득</p>
  ${incomeView(a)}
  ${r.end?receipt():''}${btn(r.end?'home':'reward',r.end?'홈으로':'보상 선택　→','primary wide')}${btn('log','이번 계약 기록','quiet')}`
 }
@@ -244,6 +263,8 @@ let looking=false,throwFrom=null,guardUntil=0
 function render(){
  const pos=$('.scroll')?.scrollTop||0
  r=p.run
+ if(home||!r)window.RogueStage?.scene?.()
+ else window.RogueStage?.scene?.(Math.min(4,Math.floor((r.round-1)/3)),r.go>=3||r.end&&!r.report?.win,r.round%3===0,r.end?(r.report?.win?1:-1):0)
  if(!home)syncFieldSlots()
  const box=!home&&overlay()
  app.innerHTML=(failed?'<div class="warning">저장 공간을 사용할 수 없습니다. 창을 닫으면 기록이 사라질 수 있습니다.</div>':'')+(home?lobby():header()+'<div class="game">'+board()+rail()+'</div>'+(box&&!looking?'<div class="shade"><section class="paper '+r.phase+'">'+box+(planning()?'<div class="mobile planTabs">'+btn('rail:족보','족보')+btn('rail:덱','덱')+btn('owned','유물')+btn('bill','집세표')+'</div>':'')+'</section></div>':looking?btn('return','선택으로 돌아가기','floating primary'):''))
@@ -498,6 +519,7 @@ async function resolve(target){
     strike(duration(ms)/1000)
     await Promise.all(throws.map(({c,from,to})=>throwTile(c,from,to,ms,ev.src!=='hand'&&!choosing,flick,heavy,start)))
     impact(ev,dest)
+    if(heavy&&ev.src!=='fall')window.RogueStage?.cue(cue==='bust'?'break':cue==='bomb'?'hit':'combo','',targetTile,pan)
     if(ev.src!=='fall'&&(ev.capture||cue==='bust')){
      if(p.haptic)navigator.vibrate?.(heavy?[18,27,12]:11)
      if(p.punch&&!reduced.matches){
@@ -523,6 +545,10 @@ async function resolve(target){
    }else{render();fx(ev?.sound);if(r.phase==='hand'&&r.bans.length&&r.hand.length<=2&&displayScore().total<rent(r))fx('heart');if(r.phase==='hand'&&r.go&&$('.hand .ready'))fx('near')}
   }
  }finally{document.querySelectorAll('.fly').forEach(el=>el.remove());busy=false;render()}
+ if(r.phase==='decision'){
+  const set=score(r).rows.find(x=>/광$|단$|고도리/.test(x.title))
+  if(set)window.RogueStage?.cue(/광$/.test(set.title)?'rare':'combo',set.title,'.paper.decision')
+ }else if(r.phase==='report'&&r.report.nagari)window.RogueStage?.cue('loss','나가리','.paper.report')
 }
 function act(a){
  if(a==='full')return fullscreen() // 패가 날아가는 중에도 바로 반응
@@ -560,7 +586,7 @@ function act(a){
  case 'backpanel':show(previousPanel);return
  case 'home':placeCard=null;home=true;looking=false;floor=p.floor;break
  case 'resume':home=false;break
- case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked,!!$('#springAid')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');break
+ case 'start':placeCard=null;floor=+$('#floor').value;guide=$('#guide').checked;p.house=$('#house').checked;r=start(p,floor,Date.now(),guide,!!$('#trialCoupon')?.checked,!!$('#springAid')?.checked);p.guide=false;guide=false;home=false;tab='족보';fx('deal');window.RogueStage?.intro?.();break
  case 'tab':tab=v;break
  case 'look':looking=true;break
  case 'return':looking=false;break
@@ -601,7 +627,7 @@ function act(a){
  case 'go':case 'stop':case 'confirmStop':
  if(r.phase!=='decision')return
  if(k==='stop'&&score(r).total<rent(r)){show('short');return}
- close();decide(p,k==='go');fx(k==='go'?(r.go>=5?'go5':r.go>=3?'go3':'go'):r.report.paid?'win':'lose');if(k==='go'){save();render();if(r.go===3||r.go===5)celebrate(r.go);toast(r.go+'고!　다음 득점 ×'+score(r).mult);resolve();return}break
+ close();decide(p,k==='go');fx(k==='go'?(r.go>=5?'go5':r.go>=3?'go3':'go'):r.report.paid?'win':'lose');if(k==='go'){save();render();window.RogueStage?.cue(r.go>=3?'rare':'combo','','.stock');if(r.go===3||r.go===5)celebrate(r.go);toast(r.go+'고!　다음 득점 ×'+score(r).mult);resolve();return}break
  case 'passGift':r.passGift=!r.passGift;break
  case 'reward':if(v)reward(r,v);else rewards(r);fx('coin');break
  case 'pin':{const o=r.offers[+v];o.pinned=!o.pinned;break}
@@ -615,6 +641,11 @@ function act(a){
  default:show(a);return
  }
  save();render()
+ if(k==='stop'||k==='confirmStop'){
+  const report=r.report
+  if(report)window.RogueStage?.cue(report.win?'win':report.paid?'coin':'loss',report.win?'계약 완료':report.paid?'집세 납부':'미납','.paper.report')
+ }
+ if(['start','next'].includes(k))window.RogueStage?.theme(r.round%3===0)
  if(['start','next','contract','prize','monthPrize','brightPrize','sign'].includes(k)&&r.rider!=='pending')show('invoice')
  else if(['mute','tone','speed','labels','punch','haptic','landscape'].includes(k))show('settings',true)
  else close()

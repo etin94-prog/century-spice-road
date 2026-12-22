@@ -1,3 +1,4 @@
+import inlineStage from './inline-stage.cjs'
 // Build a portable HTML entry point without a server or third-party bundler.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -16,6 +17,7 @@ const html=images(read('balatro.html').toString().replace(/<link rel="stylesheet
  .replace('<link rel="manifest" href="balatro.webmanifest">','')
  .replace('<link rel="apple-touch-icon" href="balatro-icon-180.png">','')
  .replace('</head>',()=>'<script>globalThis.__balatroLocalTracks='+JSON.stringify(tracks)+'</script></head>')
+ .replace('<script defer data-stage="balatro" src="rogue-stage.js"></script>',()=>'<script data-stage="balatro">'+inlineStage('balatro')+'</script>')
  .replace('<script defer src="rogue-lesson.js"></script>',()=>'<script>'+read('rogue-lesson.js')+'</script>')
  .replace(/<script src="wallet\.js[^"]*"><\/script>/,'')
  .replace(/<script src="account-sync\.js[^>]*><\/script>/,'')

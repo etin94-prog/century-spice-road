@@ -989,3 +989,31 @@ html.table-wide[data-shelf=second-piano] main .keys button:not(.black){align-sel
 html[data-mesh][data-profile="19"] #surface .hana-stock.has-stock::before{
  content:"";display:inline-block;width:19px;height:20px;vertical-align:middle;background:var(--live-hana-deck) center/contain no-repeat;filter:drop-shadow(1px 2px 1px #130700a6)
 }
+
+/* Shogi hardwood blanks taper by rank. Preserve the original tap cell. */
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-K:not(.promoted)::before{background-image:var(--live-wedge-K)!important;background-size:100% 100%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-R:not(.promoted)::before{background-image:var(--live-wedge-R)!important;background-size:98.4% 98.75%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-B:not(.promoted)::before{background-image:var(--live-wedge-B)!important;background-size:96.8% 97.5%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-G:not(.promoted)::before{background-image:var(--live-wedge-G)!important;background-size:95.2% 96.25%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-S:not(.promoted)::before{background-image:var(--live-wedge-S)!important;background-size:93.6% 95%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-N:not(.promoted)::before{background-image:var(--live-wedge-N)!important;background-size:92% 93.75%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-L:not(.promoted)::before{background-image:var(--live-wedge-L)!important;background-size:90.4% 92.5%!important;background-position:center!important}
+html[data-stock] main #surface :is(.shogi,.komadai) .koma-P:not(.promoted)::before{background-image:var(--live-wedge-P)!important;background-size:88.8% 91.25%!important;background-position:center!important}
+
+/* P6: preserve printed faces and the existing hit boxes. */
+html[data-stock] :is(#moves.bar,#actions .choices,.film-controls){
+  /* Draw inside the bar so stacked action rows keep their hit centres. */
+  background-image:linear-gradient(180deg,#fff1,transparent 22%,#10090621);
+  box-shadow:inset 0 1px color-mix(in srgb,var(--relief-rim,#aa8855) 65%,transparent),0 -3px 9px #13090620;
+}
+html[data-stock] :is(#moves.bar,#actions,.film-controls,#surface .row) button:not(.salon-painted):not([data-mesh]):not(.piece){
+  -webkit-tap-highlight-color:transparent;
+  font-variant-numeric:tabular-nums;
+  border-block-end-color:var(--relief-rim,#aa8855);
+}
+html[data-stock] :is(#moves.bar,#actions,.film-controls,#surface .row) button:focus-visible{outline:3px solid #f6c765;outline-offset:-3px}
+html[data-stock] :is(#moves.bar,#actions,.film-controls,#surface .row) button:enabled:active{filter:brightness(.88);box-shadow:inset 0 2px 5px #13090580}
+.table-film header strong,#lesson .lesson-step{background:linear-gradient(to right,#e9b75d var(--step-progress,0%),#9994 0) left bottom/100% 2px no-repeat;padding-bottom:4px}
+.table-film .film-controls button[hidden]{display:none!important}
+
+html[data-stock][data-profile="17"] main #surface .shogi .koma-K:not(.promoted):not(.rotated)::before{background-image:var(--live-wedge-jade)!important}

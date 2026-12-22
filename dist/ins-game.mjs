@@ -1,5 +1,5 @@
 import {cards,groups,beasts,rare,list,lootPool,capacity,modBeasts,modRare,modDecks,skulls,deckLevels,unlocks,randomMarks,marks,tribes,belongs,actPools,factoryPool} from './ins-cards.mjs'
-import {add,card,clone,fight,area,pelts,pick,rand,shuffle} from './ins-battle.mjs'
+import {add,card,clone,fight,area,pelts,pick,rand,shuffle,power} from './ins-battle.mjs'
 import * as X from './ins-explore.mjs'
 import {planNodes} from './ins-encounters.mjs'
 const sample=(g,a,n=3)=>shuffle(g,a).slice(0,n)
@@ -296,6 +296,8 @@ function death(g){
  g.screen='death';g.parts=[];g.memorialPool=clone(g.deck.filter(c=>c.id!=='cage'));g.options=sample(g,g.memorialPool.length?g.memorialPool:[card('stoat')])
 }
 export function memorial(g,i,name){
+ // A repeated confirm (double tap, held Enter, replayed save) must not carve a second death card.
+ if(g.screen!=='death')return
  if(g.parts.length<3){
   if(!g.options[i])return
   const chosen=g.options[i];g.parts.push(chosen)
@@ -321,6 +323,11 @@ export function settle(g){
  const win=b.result==='win'
  if(b.takeover){delete g.b;factory(g);return}
  if(g.pendingEye){delete g.pendingEye;g.screen='eye';return}
+ // E6: what the board looked like when an act 1 battle was lost, for the one-line cause on the lost screen.
+ if(!win&&g.act===1&&!g.mod){
+  const [armed,foes]=b.rung||[b.me.filter((c,i)=>c&&power(b,'me',i)>0).length,b.foe.filter(Boolean).length]
+  g.meta.lastCause=armed===0?'noAttacker':foes>armed+1?'outnumbered':'other'
+ }
  delete g.b
  g.note=win?'승리했다.':'패배했다.'
  if(win)g.money+=Math.max(0,b.scale-5)

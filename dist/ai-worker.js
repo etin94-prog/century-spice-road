@@ -1,2 +1,2 @@
-importScripts('game.js?v=mobile-audit','strategy.js?v=p2-ai-2');
+importScripts('game.js?v=mobile-audit','strategy.js?v=eight-rooms-1');
 self.onmessage=({data})=>self.postMessage(chooseMove(data));

@@ -759,3 +759,43 @@ s.was{color:#c3cdcd;font-size:.9em;font-weight:700;margin-right:5px;text-decorat
 .score-tag.tight>span{display:block}.score-tag.tight>span+span{margin-top:2px;padding-top:2px;border-top:1px solid rgba(255,255,255,.45)}
 .score-tag.tight b{display:block;font-size:12.5px;letter-spacing:-.02em}
 .score-tag{z-index:200}.score-tag.fit{padding:2px 1px;text-align:center;box-sizing:border-box;overflow:hidden;letter-spacing:-.03em}
+
+.table[data-stage-mode=boss] .field{box-shadow:inset 0 0 50px #a12f4938}
+.table[data-stage-mode=endless] .field{background-image:radial-gradient(ellipse at top,#794caf44,transparent 65%)}
+#formula[data-op=again] .math{outline:2px dashed #ffe599;outline-offset:2px}
+#formula[data-op=multiply] .math b:last-child{box-shadow:0 0 12px #ffb74b;outline:2px solid #fff0a3}
+#formula[data-op=add] .math b:last-child{outline:2px solid #ffadcd}
+
+.table[data-stage-mode] .objective{background:linear-gradient(#1718329e,#101424d9),var(--folio-land),var(--accent)}
+body:not(.contrast) :is(.bossin,.objective) .chip.b2{background:var(--folio-face);overflow:hidden}
+body:not(.contrast) :is(.bossin,.objective) .chip.b2 i{opacity:0}
+.splitnote{border-left:3px solid #f5b13d;padding-left:6px}
+[data-budget] b.warn{color:#ff7b6e}
+[data-budget]{flex-basis:100%;width:100%;text-align:center}
+/* E1-P4c touch targets (2026-12-19): 44px wherever the layout has room; on short
+   landscape screens the side panel keeps its size and gets a larger invisible tap
+   area instead. Orange buttons darkened to 4.6:1 against white text. */
+.orange{background:#b9590a}
+@media not all and (orientation:landscape) and (max-height:550px){
+ :is(button,select,input,.title a,dialog>a):not(.tile):not(.playing):not(.pile){min-height:44px}
+}
+@media (orientation:landscape) and (max-height:550px){
+ dialog :is(button,select,input,a):not(.tile):not(.playing){min-height:44px}
+ :is(.tools button,.title nav button,.title>.account-panel button,.actions button,.sorting button,.adjust button){position:relative}
+ :is(.tools button,.title nav button,.title>.account-panel button,.actions button,.sorting button,.adjust button)::after{content:'';position:absolute;inset:-6px -3px}
+}
+.pile::after{content:'';position:absolute;inset:-4px -8px}
+/* Portrait: the quick row keeps its height (room is tight in the shop); its tap area reaches 44px. */
+@media not all and (orientation:landscape) and (max-height:550px){
+ .tools .quick button:not(.tile):not(.playing):not(.pile){min-height:36px;position:relative}
+ .tools .quick button::after{content:'';position:absolute;inset:-4px -2px}
+}
+@media not all and (orientation:landscape) and (max-height:550px){
+ .shophead button:not(.tile):not(.playing):not(.pile){min-height:41px;position:relative}.shophead button::after{content:'';position:absolute;inset:-2px -2px}
+}
+/* Round target badge on Ancient, Castle, Idol, Mail-In Rebate, To Do List */
+.card .jtarget{position:absolute;top:3%;right:3%;z-index:3;min-width:1.5em;padding:1px 4px;border-radius:6px;background:#fff8e6;color:#1d2a3a;border:2px solid #1d2a3a;font:900 max(11px,.16em)/1.15 system-ui;text-align:center;box-shadow:0 2px 0 #0007;white-space:nowrap}
+.card .jtarget.red{color:#c8232c}.card .jtarget.wide{font-size:max(9.5px,.12em);letter-spacing:-.04em;max-width:92%;overflow:hidden}
+.card .jtarget.changed{animation:jtarget 1.1s ease-out 2}
+@keyframes jtarget{0%{transform:scale(1.5);background:#ffd75e}60%{transform:scale(1);background:#ffd75e}100%{background:#fff8e6}}
+@media (prefers-reduced-motion:reduce){.card .jtarget.changed{animation:none;outline:2px solid #ffd75e}}

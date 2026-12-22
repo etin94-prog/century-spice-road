@@ -4,6 +4,16 @@
 // 봇별 장날 통과율을 보여 준다(목표 금액 조정용).
 import assert from 'node:assert/strict'
 import * as G from '../dist/guseulbi-engine.mjs'
+for(const board of Object.keys(G.BOARDS)){
+ const normal=G.newRun(42,board),help=JSON.parse(JSON.stringify(G.newRun(42,board,'market','support')))
+ assert.equal(G.drops(help),G.drops(normal))
+ assert.equal(G.quota(help),G.quota(normal))
+ for(let stage=2;stage<=G.STAGES;stage++){
+  const raw=G.QUOTAS[stage-1],condition=G.quota(normal,stage)/raw
+  const adjusted=board==='canal'?raw:Math.ceil(raw*.85)
+  assert.equal(G.quota(help,stage),Math.ceil(adjusted*condition))
+ }
+}
 import {GADGETS,RELICS} from '../dist/guseulbi-data.mjs'
 import {frameProfile} from '../dist/guseulbi-art.mjs'
 
