@@ -36,12 +36,14 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           GUSEULBI_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[guseulbi-only]') }}
           INSIDER_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[insider-only]') }}
+          STOCKDECK_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[stockdeck-only]') }}
         run: |
           echo "guseulbi_only=$GUSEULBI_ONLY" >> "$GITHUB_OUTPUT"
           echo "gostop_only=$GOSTOP_ONLY" >> "$GITHUB_OUTPUT"
           echo "spire_only=$SPIRE_ONLY" >> "$GITHUB_OUTPUT"
           echo "insider_only=$INSIDER_ONLY" >> "$GITHUB_OUTPUT"
-          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ] || [ "$SPIRE_ONLY" = true ] || [ "$INSIDER_ONLY" = true ]; then
+          echo "stockdeck_only=$STOCKDECK_ONLY" >> "$GITHUB_OUTPUT"
+          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ] || [ "$SPIRE_ONLY" = true ] || [ "$INSIDER_ONLY" = true ] || [ "$STOCKDECK_ONLY" = true ]; then
             echo "overlay=true" >> "$GITHUB_OUTPUT"
             git cat-file -e "$PUSH_BEFORE^{commit}"
             changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
@@ -51,6 +53,13 @@ jobs:
                 exit 1
               fi
               node qa/insider-unit.mjs
+            elif [ "$STOCKDECK_ONLY" = true ]; then
+              # 주식 대난투: its own files only. The lobby card and shared scripts need a full deploy.
+              if [ -z "$changed" ] || grep -qvE '^(dist/stock_deck_building(\.html|\.css|\.mjs|-[a-z0-9_-]+\.(mjs|svg|webp))|qa/stock_deck_building-[a-z0-9_-]+\.mjs)$' <<< "$changed"; then
+                echo "::error::Unexpected files in Stock Deck Building release."
+                exit 1
+              fi
+              node qa/stock_deck_building-unit.mjs
             elif [ "$SPIRE_ONLY" = true ]; then
               if [ -z "$changed" ] || grep -qvE '^(dist/spire/.+|qa/spire-pages\.cjs|\.github/workflows/pages\.yml)$' <<< "$changed"; then
                 echo "::error::Unexpected files in Spire release."
@@ -74,6 +83,8 @@ jobs:
               git ls-files -- dist/spire/ > "$RUNNER_TEMP/overlay-release-files"
             elif [ "$INSIDER_ONLY" = true ]; then
               git ls-files -- 'dist/insider*' > "$RUNNER_TEMP/overlay-release-files"
+            elif [ "$STOCKDECK_ONLY" = true ]; then
+              git ls-files -- 'dist/stock_deck_building*' > "$RUNNER_TEMP/overlay-release-files"
             else
               git diff --name-only "$PUSH_BEFORE" HEAD -- dist > "$RUNNER_TEMP/overlay-release-files"
             fi
@@ -86,9 +97,9 @@ jobs:
             exit 0
           fi
           base=
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=30" --jq '[.workflow_runs[] | select(.head_commit.message | test("\\[(guseulbi|gostop|spire|insider)-only\\]") | not)][0].head_sha // empty' 2>/dev/null || true)
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=30" --jq '[.workflow_runs[] | select(.head_commit.message | test("\\[(guseulbi|gostop|spire|insider|stockdeck)-only\\]") | not)][0].head_sha // empty' 2>/dev/null || true)
           if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
-             ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire|insider)-only\]'; then
+             ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire|insider|stockdeck)-only\]'; then
             base=$last
             echo "Changed since the last deploy ($last):"; git diff --name-only "$last" HEAD
           fi
@@ -351,6 +362,8 @@ jobs:
             test -f "$site/spire/index.html"
           elif [ "${{ steps.scope.outputs.insider_only }}" = true ]; then
             test -f "$site/insider.html"
+          elif [ "${{ steps.scope.outputs.stockdeck_only }}" = true ]; then
+            test -f "$site/stock_deck_building.html"
           else
             test -f "$site/guseulbi.html"
           fi
