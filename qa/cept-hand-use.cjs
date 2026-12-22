@@ -15,7 +15,12 @@ const {chromium}=require('playwright');
       await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/cept.html')).href);
       await page.locator('#config .match-start .primary').tap();await page.waitForTimeout(600);
       const labels=await page.evaluate(()=>({cast:window.labels?.cast??labels.cast,summon:labels.summon}));
-      const tapEl=async selector=>{const box=await page.evaluate(sel=>{const n=document.querySelector(sel);if(!n)return null;const r=n.getBoundingClientRect();
+      // The hand slides in for a moment after a render. On a slow machine a tap aimed at a card still on the move lands
+      // on the land behind it, so the tap waits until the element has stayed in place for three frames.
+      const still=selector=>page.evaluate(async sel=>{let last='',same=0;
+        for(let i=0;i<240&&same<3;i++){await new Promise(requestAnimationFrame);const r=document.querySelector(sel)?.getBoundingClientRect(),now=r?[r.left,r.top,r.width].map(Math.round).join():'';
+          same=now&&now===last?same+1:0;last=now;}},selector);
+      const tapEl=async selector=>{await still(selector);const box=await page.evaluate(sel=>{const n=document.querySelector(sel);if(!n)return null;const r=n.getBoundingClientRect();
           const x=r.left+r.width/2,y=Math.min(r.top+r.height/2,innerHeight-6),top=document.elementFromPoint(x,y);return {x,y,hit:!!top&&(n.contains(top)||top===n)};},selector);
         assert.ok(box,label+' '+selector+' is on screen');assert.ok(box.hit,label+' '+selector+' is not covered');await page.touchscreen.tap(box.x,box.y);await page.waitForTimeout(250);};
       const settle=()=>page.evaluate(()=>{cancelMapEffect();stopWalk();clearTimeout(timer);pending=false;clearReading();
