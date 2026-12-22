@@ -2,6 +2,7 @@
 // - with 5 or 7 cards every card of the player's own hand is fully on top of the other cepters' hand rail;
 // - in the land phase on an empty land both commands, "summon" and "end turn", are whole and tappable without scrolling;
 // - at the start, with all four cepters on the castle, the "same tile" chip leaves the roll button clear;
+// - a tapped card's bubble keeps its name below the match bar and its button whole (PS2, Begins, Revolt);
 // - Saga: when the player must discard over the limit during an AI's turn, the player's own hand rises,
 //   and the card tapped there is the one discarded (not the AI's card at the same place).
 // node qa/cept-p32-landscape-turns.cjs [shots-folder]
@@ -58,7 +59,9 @@ const prep=(page,n,phase)=>page.evaluate(([n,phase])=>{
         console.log(label,'start · chip clear of roll',!chip.overlap,'· roll',roll?.k+'/25');
         await page.close();
       }
-      const page=await open(browser,w,h,'ps2');
+      for(const edition of ['ps2','begins','revolt']){
+      const label=edition+' '+w+'x'+h;
+      const page=await open(browser,w,h,edition);
       await page.locator('#config .match-start .primary').tap();await page.waitForTimeout(800);
       for(const n of [5,7]){
         await prep(page,n,'roll');await page.waitForTimeout(300);
@@ -78,8 +81,24 @@ const prep=(page,n,phase)=>page.evaluate(([n,phase])=>{
       if(!menu.some(b=>/행동 마치기/.test(b.text)))fail(label,'no end-turn command in the land menu');
       if(shots)await page.screenshot({path:path.join(shots,label+'-land.png')});
       console.log(label,'land',menu.map(b=>b.text+' '+b.k).join(' · '),'· scroll',scroll);
+      // A tapped card in the open hand panel: its bubble starts under the match bar and its button is whole.
+      await prep(page,7,'spell');
+      await page.evaluate(()=>{handPanel.open=true;render();});await page.waitForTimeout(300);
+      await page.locator('#hand .card').first().click({force:true});await page.waitForTimeout(1200);
+      const bubble=await page.evaluate(()=>{const d=document.getElementById('detail'),n=d.querySelector('strong');
+        if(!n||!d.offsetHeight)return null;return {top:Math.round(n.getBoundingClientRect().top),bar:Math.round(matchHud.getBoundingClientRect().bottom),name:n.textContent};});
+      const name=(await grid(page,'#detail.card-popup>strong'))[0],button=(await grid(page,'#detail .hand-actions button'))[0];
+      if(!bubble)fail(label,'no card bubble after tapping a hand card');
+      else{
+        if(bubble.top<bubble.bar-1)fail(label,'card name starts '+(bubble.bar-bubble.top)+'px under the match bar');
+        if(!name||name.k<20)fail(label,'card name covered '+(name?name.k:0)+'/25');
+        if(!button||button.k<25)fail(label,'card button covered '+(button?button.k:0)+'/25');
+      }
+      if(shots)await page.screenshot({path:path.join(shots,label+'-card.png')});
+      console.log(label,'card bubble · name',name?.k+'/25','· button',button?.k+'/25');
       if(page.errors.length)fail(label,'page errors '+page.errors.join(' | '));
       await page.close();
+      }
     }
     // Saga: a discard over the limit during an AI's turn.
     for(const [w,h] of [[1280,800],[568,320]]){

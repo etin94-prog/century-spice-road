@@ -409,6 +409,13 @@ function placeCardPopup(){
   panel.style.left=left+'px';
   panel.style.bottom=(viewport.clientHeight-handPanel.offsetTop+10)+'px';
   panel.style.setProperty('--arrow',Math.max(16,Math.min(width-16,center-left))+'px');
+  // On a short phone the room over the hand can be lower than the bubble: then the bubble stops under the match bar
+  // and scrolls inside itself, so the card's name never hides behind the bar (its buttons stay pinned at the foot).
+  // While squeezed, the phase strip under the bar gives way to the bubble (cept-hud.css); the bar still names the turn.
+  panel.style.maxHeight='';
+  const over=matchHud.getBoundingClientRect().bottom+4-panel.getBoundingClientRect().top;
+  panel.classList.toggle('squeezed',over>0);
+  if(over>0)panel.style.maxHeight=Math.max(96,panel.offsetHeight-over)+'px';
 }
 function closeCardPopup(){
   focusCard=-1;$('detail').replaceChildren();

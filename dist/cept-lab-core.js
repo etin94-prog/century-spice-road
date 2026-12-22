@@ -168,6 +168,37 @@ function createCeptLab(C,expedition=false){
           return [1,2].map(rank=>{const g=structuredClone(r.game);g.turn=0;g.phase='roll';g.players[1].cash=rank===1?0:99999;C.play(g,['roll']);return g.die}).join('/');
         },[1,2].map(n=>n*Number(m[2])).join('/'),'unlimited');
       }
+      // P34: hand, book and position spells, again read from the edition's own text.
+      let opening;const books=()=>opening??=C.start(2,2,12000,map,undefined,undefined,1,'duel').players.map(p=>p.book.length);
+      // The count of picks the phase offers; 0 when the cast never reached that phase (the control spell).
+      const options=(r,kind,pick=kind)=>{
+        if(!r.actions.some(a=>a[0]===pick))return 0;
+        const g=structuredClone(r.game);g.turn=0;g.phase='spell';g.players[0].hand=[id];g.players[0].cash=9000;
+        for(let n=0;n<4&&C.play(g,n?C.choices(g).find(a=>a[0]==='targetPlayer'&&a[1]===1)||C.choices(g)[0]:['cast',0])&&g.phase!==kind;n++);
+        return g.phase===kind?C.choices(g).filter(a=>a[0]===pick).length:-1;
+      };
+      if(k==='squeeze'&&(m=text.match(/destroys it[\s\S]*?gains (?:\[g\]\s*)?(\d+)/)))
+        contrast('손패 1장 파괴 · 대상 '+m[1]+'G 획득',r=>r.game.players[1].cash+'/'+r.game.players[1].hand.length,(9000+Number(m[1]))+'/0','9000/1');
+      if(k==='thunderstorm'&&(m=text.match(/Deals (\d+) damage to all earth creatures/))){
+        const plainEarth=i=>C.cards[i].element===2&&C.cards[i].hp>Number(m[1])+10&&!C.cards[i].itemCreature;
+        const earth=creatures.find(i=>plainEarth(i)&&!C.cards[i].catalog?.ability)??creatures.find(plainEarth);
+        if(earth!=null)add('지 속성 '+m[1]+' 피해 · '+C.cards[earth].name,{...setup,spell:id,defender:earth},{...setup,spell:control,defender:earth},r=>C.cards[earth].hp-(guard(r)?.unit.hp??0),Number(m[1]),0);
+        contrast('지 속성 외 피해 없음',r=>base_.hp-(unit(r)?.hp??0),0,0);
+      }
+      if(k==='foresight'&&(m=text.match(/top (\d+) cards|上(\d+)枚/))){
+        const n=Number(m[1]??m[2]);
+        contrast('덱 위 '+n+'장 중 선택',r=>options(r,'foresightCard'),Math.min(n,books()[0]),0);
+        contrast('1장 손패로 · 덱 1장 감소',r=>r.game.players[0].hand.length+'/'+r.game.players[0].book.length,'2/'+(books()[0]-1),'1/'+books()[0]);
+      }
+      if(k==='mindseeker'&&(m=text.match(/selects 1 of (\d+) cards in target enemy Cepter's book to destroy/))){
+        contrast('상대 덱 '+m[1]+'장 중 선택',r=>options(r,'mindseeker','eraseDraw'),Math.min(Number(m[1]),books()[1]),0);
+        contrast('상대 덱 1장 파괴',r=>r.game.players[1].book.length+'/'+r.game.players[0].hand.length,(books()[1]-1)+'/1',books()[1]+'/1');
+      }
+      if(c.effect==='firstMindseeker'&&/ブックの1番上のカードを奪う/.test(text))
+        contrast('상대 덱 맨 위 1장 탈취',r=>r.game.players[1].book.length+'/'+r.game.players[0].hand.length,(books()[1]-1)+'/2',books()[1]+'/1');
+      if(k==='escape'&&/nearest vacant (land|territory)/.test(text)&&/cannot roll/i.test(text))
+        contrast('가장 가까운 빈 땅 · 주사위 불가',r=>{const p=r.game.players[0],t=r.game.tiles[p.pos];
+          return (t.owner<0&&!t.unit&&C.territoryType(t.type)?'vacant':'other')+'/'+(C.choices(r.game).some(a=>a[0]==='roll')?'roll':'no roll');},'vacant/no roll','other/roll');
       if('barrier bind blackout fairylight haste haunt mistletoe silence slow soulsteal torture triumph waste magicdie aetherflash magicbooster uniformity conspiracy holdcurse innocence'.split(' ').includes(k))
         contrast('셉터 상태 부여',r=>r.game.players.some(p=>p.status===k),true,false);
       const enchant=({bindingmist:'paralysis',paralyzer:'paralysis',illness:'disease',massphantasm:'phantasm',mimicry:'camouflage',fistfight:'vortex',diselement:'antielement'})[k]||k;
