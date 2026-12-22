@@ -1,4 +1,4 @@
-// 스톡 덱빌딩 규칙 단위 테스트: node qa/stock_deck_building-unit.mjs
+// 주식 대난투 규칙 단위 테스트: node qa/stock_deck_building-unit.mjs
 import assert from 'node:assert/strict';
 import * as E from '../dist/stock_deck_building-engine.mjs';
 import { CARDS, RELICS, CHARACTERS, ASSETS, EVENTS, WEEK_TARGETS, WEEKS } from '../dist/stock_deck_building-data.mjs';

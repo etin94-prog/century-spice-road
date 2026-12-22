@@ -1,4 +1,4 @@
-// 스톡 덱빌딩 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
+// 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
 import * as E from './stock_deck_building-engine.mjs?v=1';
 import { ASSETS, CARDS, RELICS, CHARACTERS, TYPE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=1';
 import { createSave } from './stock_deck_building-save.mjs?v=1';
@@ -85,7 +85,7 @@ function titleScreen() {
       ${c.relics.map((r) => `<em>원칙 · ${RELICS[r].name}</em>`).join('')}
     </button>`).join('');
   return `<section class="title">
-    <header><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>스톡 덱빌딩</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></header>
+    <header><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="title-actions">
       ${st ? `<button type="button" class="btn primary" data-act="continue">이어하기 · ${st.week}주차 ${DAYS[st.day]}요일</button>` : ''}

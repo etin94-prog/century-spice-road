@@ -1,4 +1,4 @@
-// 스톡 덱빌딩 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
+// 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT,
