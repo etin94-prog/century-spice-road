@@ -595,11 +595,9 @@ export function buildAftermarket(state, rng) {
   state.psychedelicNext = false;
 
   const { pillPrice, perkPrice } = getShopPrices(state);
+  const shopPills = rng.shuffle(PILLS).slice(0, 2);
   state.shop = {
-    pills: [
-      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
-      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
-    ],
+    pills: shopPills.map(p => ({ pillId: p.id, price: pillPrice, bought: false })),
     perkBox: { price: perkPrice, opened: false },
   };
   state.perkChoices = null;
@@ -653,7 +651,9 @@ export function buyPill(state, idx) {
   if (junky > 0) state.tokens += 2 * junky;
 
   if (state.eventId === 'demand_shock_e') {
-    item.pillId = rng.pick(PILLS).id; // Refills immediately on Demand Shock!
+    const otherIds = new Set(state.shop.pills.filter((_, j) => j !== idx).map(p => p.pillId));
+    const refillPool = PILLS.filter(p => !otherIds.has(p.id));
+    item.pillId = rng.pick(refillPool.length ? refillPool : PILLS).id; // Refills immediately on Demand Shock without duplicating other slot!
   } else {
     item.bought = true;
   }
@@ -711,7 +711,12 @@ export function canFinishAftermarket(state) {
 }
 
 export function finishAftermarket(state) {
-  if (!canFinishAftermarket(state)) return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
+  if (!canFinishAftermarket(state)) {
+    if (state.perkChoices) {
+      return { ok: false, reason: '특전 상자에서 특전을 선택하거나 건너뛰세요' };
+    }
+    return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
+  }
   state.draft = null;
   state.shop = null;
   state.dayInWeek++;
