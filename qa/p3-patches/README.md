@@ -9,6 +9,8 @@ e8-rh-start-coupon | 면제권을 매 판 시작 시 지급 | 완주 가치 1 �
 e9-guseulbi-hill-quota-85 | 뒷산 장날 목표 85% | 가운데 4 → 6승, 계속 진열 11 → 15승 | 확인(6, 15)
 e6-ins-act1-extra-squirrel | 1막 전투 시작 손패에 다람쥐 1장 추가 | 재도전 직접 290 → 205, 방어 279 → 262 | 미확인(QA 실험은 손패에 직접 넣었고, 패치는 `give`를 쓴다)
 
+**폐기 · e6-ins-act1-extra-squirrel** (2026-12-23). 이 패치는 다람쥐를 공정 손패(`fairIndex`) 계산 앞에 넣어 마지막 뽑기 선택을 바꾼다. 본편의 선택 지원(`squirrelAid`)은 계산 뒤에 넣는다. 적용하지 말고 기록으로만 둔다.
+
 ## 현재 구현 재검사
 
 - E3 첫 기한 선택 지원은 `node qa/cloverpit-p3.cjs 200 1 --assist --check`로 확인한다.

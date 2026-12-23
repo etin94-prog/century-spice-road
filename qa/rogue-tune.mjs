@@ -25,12 +25,12 @@ cases.shield=()=>{
 }
 compare('dng',['fixed','pressure','guarded'],(seed,policy)=>{
  const x=dungeon(seed,{policy});return [+ (x.depth>1),+(x.result==='won'),x.loss.bust]
-},80)
+},80,5001) // 1..4096 belongs to qa/dng-p3.mjs (analysis and holdout).
 const {run:story}=await import('./ins-p3.mjs')
 compare('ins',['regular','aid','return'],(seed,mode)=>{
  const x=story(seed,{lane:'direct',supplies:true,extraSquirrel:mode==='aid',comeback:mode==='return',cap:24000})
  assert(x.end);return [x.runs,x.losses,+ (x.runs<=20),seed===50?x.runs:0]
-},10,Number(process.env.STORY_SEED||46))
+},10,Number(process.env.STORY_SEED||203)) // 42..50 were used for analysis; the 2026-12-15 record used 46..55.
 const pit=require('../dist/cloverpit-engine.js'),clover=require('./cloverpit-p3.cjs')
 cases.atm=()=>{
  const s=pit.start(pit.fresh(),'plain',3)

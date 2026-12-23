@@ -72,7 +72,7 @@ const specialSymbol={
  fruitLady:'인접 바나나·체리·코코넛·반쪽·오렌지·복숭아를 먹습니다. 하나당 기본 지급액이 영구히 1 증가합니다.',
  bomb:'인접한 모든 심볼의 지급액을 7배로 만들고 파괴합니다. 폭탄도 사라지므로 남겨야 할 심볼에 주의하세요.',
  dove:'이웃이 파괴될 때 대신 보호하고 영구 +1을 얻습니다. 파괴해야 받는 보상도 막히며 토큰 제거는 막지 못합니다.',
- gambler:'등장할 때마다 상금이 2씩 쌓입니다. 같은 화면에서 주사위가 1 또는 5를 내면 파괴되고 상금을 받습니다.',
+ gambler:'등장할 때마다 상금이 2씩 쌓입니다. 같은 화면에서 주사위가 1을 내면 파괴되고 상금을 받습니다.',
  die:'등장할 때 1·2·3 중 하나를 같은 확률로 지급합니다. 보정 전 평균은 2코인입니다.',
  five:'등장할 때 1~5 중 하나를 같은 확률로 지급합니다. 보정 전 평균은 3코인입니다.',
  pebble:'화면에 나오면 고급 이상 심볼의 등장 확률에 ×1.1을 적용합니다. 아이템 추첨에는 적용되지 않습니다.',
@@ -223,7 +223,7 @@ function relations(g){
   for(const c of members(on(g,'ace')?'suits':is(b,'red')?'red':'black'))add(b,c,'해당 무늬끼리 인접하면 서로 +1')
  }
  for(const b of members('arrows thief'))add('robin',b,'로빈 후드에 인접하면 '+label(b)+' +3')
- for(const b of ['die','five'])add('gambler',b,'같은 화면에서 1 또는 5가 나오면 도박사가 파괴되고 누적 상금 지급')
+ for(const b of ['die','five'])add('gambler',b,'같은 화면에서 1이 나오면 도박사가 파괴되고 누적 상금 지급')
  for(const b of members('arrows'))add(b,'target','화살이 과녁을 가리키면 과녁 파괴 · 기본 파괴 보상 +10')
  for(const [k,text] of Object.entries({crab:'같은 가로줄의 다른 게마다 +3',cult:'같이 나온 다른 광신도마다 +1, 총 3명 이상이면 추가 +1',ninja:on(g,'katana')?'함께 나온 다른 닌자마다 기본 −1에 카타나 한 개당 +2':S.ninja.desc,gem:S.gem.desc,melon:S.melon.desc,berry:S.berry.desc,ruby:S.ruby.desc,emerald:S.emerald.desc}))add(k,k,text,k==='ninja'&&!on(g,'katana'))
  if(on(g,'ninjaMouse')||active(g,'ninjaMouse'))add('ninja','mouse',on(g,'ninjaMouse')?I.ninjaMouse.desc:E.ninjaMouse.desc)

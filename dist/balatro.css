@@ -774,8 +774,8 @@ body:not(.contrast) :is(.bossin,.objective) .chip.b2 i{opacity:0}
 [data-budget]{flex-basis:100%;width:100%;text-align:center}
 /* E1-P4c touch targets (2026-12-19): 44px wherever the layout has room; on short
    landscape screens the side panel keeps its size and gets a larger invisible tap
-   area instead. Orange buttons darkened to 4.6:1 against white text. */
-.orange{background:#b9590a}
+   area instead. Button colours darkened to at least 5.2:1 against the cream text. */
+.orange{background:#a44d06}.blue{background:#136ba8}.red{background:#b83230}.green{background:#1c7056}
 @media not all and (orientation:landscape) and (max-height:550px){
  :is(button,select,input,.title a,dialog>a):not(.tile):not(.playing):not(.pile){min-height:44px}
 }

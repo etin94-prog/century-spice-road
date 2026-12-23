@@ -334,3 +334,11 @@ html.land .choices .offer .rule { line-height: 1.25; }
  }
  body:is([data-phase=won],[data-phase=lost]) .action>[data-panorama]>span{display:none}
 }
+
+/* Upright phones: 44px touch targets; the reels give up the extra height. */
+@media(max-width:800px) and (min-height:700px){
+ :where(html:not(.land)) body:not(.home) header :is(button,a),:where(html:not(.land)) .ledgerButtons button,:where(html:not(.land)) .payout button,:where(html:not(.land)) .rack .flat{min-width:44px;min-height:44px}
+ :where(html:not(.land)) body:not(.home) header :is(button,a){padding-inline:8px}
+ :where(html:not(.land)) .cell{height:clamp(44px,calc((100dvh - 492px)/4),21vw)}
+ :where(html:not(.land)) body:not(.home) .game{min-height:calc(100dvh - 56px)}
+}

@@ -29,6 +29,9 @@ function board(map,items=[]){
  assert.equal(total,g.board.reduce((a,b)=>a+(b?.pay||0),g.extra))
  return g
 }
+// A die showing 1 destroys the gambler; a five (forced by the lucky dice) does not.
+const gambles=(k,items)=>board({0:'gambler',...Object.fromEntries(Array.from({length:15},(_,i)=>[i+4,k]))},items).bag.some(s=>s.k==='gambler')
+assert(gambles('five',['dice']));assert(!gambles('die'));assert(!gambles('five'))
 assert.equal(board({0:'flower',1:'bee',6:'sun'}).board[0].pay,10)
 assert.equal(board({4:'cat',5:'milk'}).bag.length,2)
 assert.equal(board({4:'cat',5:'milk'},['wrap']).bag.length,1)

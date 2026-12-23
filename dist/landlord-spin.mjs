@@ -414,7 +414,7 @@ export function resolve(g,slots){
   if(k==='comic'&&ess('humor')&&near(a).some(b=>b.k==='peel'))destroy(a)
   if(k==='rich'&&on('guillotine')&&!rule('guillotine'))destroy(a)
   if(k==='target'&&a.hit)destroy(a)
-  if(k==='gambler'&&each.some(b=>b.roll===1||b.roll===5))destroy(a)
+  if(k==='gambler'&&each.some(b=>b.roll===1))destroy(a)
   if(!a.checked){
    a.checked=true
    if(is(k,'urn bigUrn tomb')&&on('robber')&&rand(g)<Math.min(1,.66*qty('robber')))destroy(a)
