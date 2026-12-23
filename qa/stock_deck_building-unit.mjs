@@ -201,6 +201,69 @@ test('소멸 카드는 버린 더미로 가지 않고, 단타는 그날 팔린�
   near(st.cash, 10300000 * 1.025, 5);
 });
 
+test('수급 카드는 장 마감 등락에 더해지고 포지션이 그만큼 번다', () => {
+  const st = fresh(['split', 'bullpush'], { semi: 0.01 });
+  E.playCard(st, 0, 'semi');
+  E.playCard(st, 0, 'semi');
+  near(E.pressureEffect(st, 'semi'), 0.025, 1e-9); // 매수 카드도 황소라 기세 2
+  const r = E.endDay(st);
+  near(r.moves.semi, 0.035, 1e-9);
+  near(st.positions[0].value, 2000000 * 1.035);
+});
+
+test('같은 성향을 이어 내면 기세가 붙고, 반대 성향은 끊는다', () => {
+  const st = fresh(['bullpush', 'bullpush', 'report', 'bullpush', 'bearpush', 'bearpush']);
+  E.playCard(st, 0, 'bio'); E.playCard(st, 0, 'bio');
+  near(st.pressure.bio, 0.02 + 0.02 * 1.25, 1e-9);
+  E.playCard(st, 0, 'fin'); // 중립 카드는 기세를 끊지 않는다
+  E.playCard(st, 0, 'bio');
+  assert.deepEqual(st.streak, { stance: 'bull', n: 3 });
+  near(st.pressure.bio, 0.02 * (1 + 1.25 + 1.5), 1e-9);
+  E.playCard(st, 0, 'ent');
+  assert.deepEqual(st.streak, { stance: 'bear', n: 1 });
+  near(st.pressure.ent, -0.02, 1e-9);
+});
+
+test('하루 5%p를 넘는 수급은 절반만 먹히고, 다음 날 40%가 되돌아온다', () => {
+  const st = fresh(['bullherd', 'bullherd']);
+  E.playCard(st, 0, 'ship'); E.playCard(st, 0, 'ship'); // 4 + 5 = 9%p
+  near(E.pressureEffect(st, 'ship'), 0.05 + 0.04 * 0.5, 1e-9);
+  E.endDay(st);
+  near(st.revert.ship, -0.4 * 0.07, 1e-9);
+  assert.deepEqual(st.pressure, {});
+  assert.equal(st.streak.n, 0);
+});
+
+test('지수를 밀면 종목이 민감도만큼 따라가고 선물이 크게 번다', () => {
+  const st = fresh(['futlong', 'bullindex', 'bullindex']);
+  E.playCard(st, 0);
+  E.playCard(st, 0); E.playCard(st, 0);
+  near(E.pressureEffect(st, 'kospi'), 0.004 * 2.75, 1e-9);
+  near(E.pressureEffect(st, 'batt'), 0.004 * 2.75 * 1.4, 1e-9);
+  const m = st.positions[0].cost;
+  E.endDay(st);
+  near(st.positions[0].value, m * (1 + 6 * 0.011), m * 0.002);
+});
+
+test('반전은 쌓인 수급을 뒤집고, 군단은 덱의 같은 성향 수만큼 민다', () => {
+  const st = fresh(['bearpush', 'flip', 'flip', 'bullarmy']);
+  E.playCard(st, 0, 'fin');
+  assert.ok(E.playCard(st, 0, 'fin').ok);
+  near(st.pressure.fin, 0.02, 1e-9);
+  assert.equal(E.playCard(st, 0, 'bio').ok, false);
+  const bulls = st.deck.filter((id) => CARDS[id].stance === 'bull').length;
+  st.streak = { stance: null, n: 0 };
+  E.playCard(st, 1, 'bio');
+  near(st.pressure.bio, 0.004 * bulls, 1e-9);
+});
+
+test('수급을 아무리 실어도 가격제한폭을 넘지 못한다', () => {
+  const st = fresh(Array(12).fill('bullherd'), { ent: 0.25 });
+  st.energy = 99;
+  for (let i = 0; i < 12; i++) E.playCard(st, 0, 'ent');
+  assert.equal(E.endDay(st).moves.ent, 0.3);
+});
+
 test('금액 표기', () => {
   assert.equal(E.won(10000000), '1,000만원');
   assert.equal(E.won(123456789), '1억 2,346만원');

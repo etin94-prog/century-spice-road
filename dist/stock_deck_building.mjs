@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=1';
-import { ASSETS, CARDS, RELICS, CHARACTERS, TYPE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=1';
-import { createSave } from './stock_deck_building-save.mjs?v=1';
+import * as E from './stock_deck_building-engine.mjs?v=2';
+import { ASSETS, CARDS, RELICS, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=2';
+import { createSave } from './stock_deck_building-save.mjs?v=2';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -9,9 +9,9 @@ const dialog = document.getElementById('modal');
 const toastEl = document.getElementById('toast');
 const { won, pct } = E;
 
-const store = createSave((fresh) => { meta = fresh; st = E.validRun(meta.run) ? meta.run : null; ui.modal = null; ui.sel = null; if (!st) ui.screen = 'title'; render(); });
+const store = createSave((fresh) => { meta = fresh; st = E.validRun(meta.run) ? E.upgrade(meta.run) : null; ui.modal = null; ui.sel = null; if (!st) ui.screen = 'title'; render(); });
 let meta = store.load();
-let st = E.validRun(meta.run) ? meta.run : null;
+let st = E.validRun(meta.run) ? E.upgrade(meta.run) : null;
 const ui = { screen: 'title', sel: null, modal: null, flash: false, busy: false, character: meta.character in CHARACTERS ? meta.character : 'ant' };
 const persist = () => { meta.run = st; store.save(meta); };
 
@@ -59,8 +59,8 @@ function spark(hist, w = 120, h = 34) {
 
 function cardHtml(id, attrs = '', extra = '') {
   const c = CARDS[id];
-  return `<button type="button" class="card t-${c.type} r${c.rarity} ${extra}" ${attrs}>
-    <b class="cost">${c.cost}</b><span class="kind">${TYPE_LABEL[c.type]}</span>
+  return `<button type="button" class="card t-${c.type} r${c.rarity} ${c.stance ? 's-' + c.stance : ''} ${extra}" ${attrs}>
+    <b class="cost">${c.cost}</b><span class="kind">${c.stance ? `<i class="stance">${STANCE_LABEL[c.stance]}</i>` : ''}${TYPE_LABEL[c.type]}</span>
     <strong>${c.name}</strong><p>${c.text}</p></button>`;
 }
 
@@ -106,13 +106,16 @@ function playScreen() {
   const tiles = st.assets.map((a) => {
     const d = DEF[a.id], s = st.signals[a.id], [arrow, word] = SIGNAL[s.v];
     const pick = targets.type === 'asset' && targets.ids.includes(a.id);
+    const mine = E.pressureEffect(st, a.id), back = (st.revert[a.id] ?? 0) + (d.index ? 0 : d.beta * (st.revert.kospi ?? 0));
     const dim = targets.type === 'asset' && !pick;
     return `<button type="button" class="tile ${pick ? 'pick' : ''} ${dim ? 'dim' : ''} ${ui.flash ? 'flash-' + tone(a.lastR) : ''}" data-act="asset" data-arg="${a.id}"
-        aria-label="${d.name} ${d.sector}, 현재가 ${a.price.toLocaleString('ko-KR')}, 전일 대비 ${pct(a.lastR)}, 오늘 신호 ${word}${s.sure ? ' 확정' : ''}">
+        aria-label="${d.name} ${d.sector}, 현재가 ${a.price.toLocaleString('ko-KR')}, 전일 대비 ${pct(a.lastR)}, 오늘 신호 ${word}${s.sure ? ' 확정' : ''}${Math.abs(mine) > 1e-6 ? ', 내 수급 ' + pct(mine, 1) : ''}">
       <span class="t-head"><strong>${d.name}</strong><small>${d.short}</small></span>
       <span class="t-price ${tone(a.lastR)}">${a.price.toLocaleString('ko-KR')} <small>${a.hist.length > 1 ? pct(a.lastR) : '—'}</small></span>
       ${spark(a.hist)}
       <span class="sig ${tone(s.v)} ${s.sure ? 'sure' : ''}">${arrow} ${word}${s.sure ? ' · 확정' : ''}</span>
+      ${Math.abs(mine) > 1e-6 ? `<span class="press ${tone(mine)}">내 수급 ${pct(mine, 1)}p</span>` : ''}
+      ${Math.abs(back) > 1e-6 ? `<span class="back ${tone(back)}">되돌림 ${pct(back, 1)}</span>` : ''}
     </button>`;
   }).join('');
 
@@ -131,11 +134,13 @@ function playScreen() {
   const hand = st.hand.map((id, i) => cardHtml(id, `data-act="card" data-arg="${i}" aria-pressed="${ui.sel === i}"`, `${ui.sel === i ? 'sel' : ''} ${CARDS[id].cost > st.energy ? 'cant' : ''}`)).join('')
     || '<p class="empty">손패가 없습니다. 장을 마감하세요.</p>';
 
-  let guide = '카드를 누르면 설명이 나옵니다.';
+  const sk = st.streak;
+  const streak = sk.n > 0 ? `<span class="streak s-${sk.stance}">${STANCE_LABEL[sk.stance]} 기세 ${sk.n} · 다음 수급 ×${(1 + E.streakStep(st) * sk.n).toFixed(2)}</span>` : '';
+  let guide = `${streak}카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.`;
   if (selId) {
     const c = CARDS[selId];
     const how = targets.type === 'asset' ? '빛나는 종목을 누르세요.' : targets.type === 'pos' ? (targets.ids.length ? '빛나는 포지션을 누르세요.' : '쓸 수 있는 포지션이 없습니다.') : '';
-    guide = `<strong>${c.name}</strong> ${c.text} <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
+    guide = `${streak}<strong>${c.name}</strong> ${c.text} <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
   }
 
   return `<section class="play">
@@ -200,7 +205,7 @@ function modalHtml(m) {
     }
     case 'report': {
       const r = m.report, we = r.weekEnd;
-      const moves = ASSETS.map((a) => `<li><span>${a.name}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
+      const moves = ASSETS.map((a) => `<li><span>${a.name}${Math.abs(r.pushed?.[a.id] ?? 0) > 1e-6 ? ` <small>내 수급 ${pct(r.pushed[a.id], 1)}p</small>` : ''}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
       const items = r.items.map((i) => `<li><span>${i.text}</span>${i.amount ? `<b class="${i.tone}">${won(i.amount)}</b>` : ''}</li>`).join('');
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>
         <ul class="moves">${moves}</ul>${items ? `<ul class="items">${items}</ul>` : ''}
