@@ -82,7 +82,7 @@ export function createRun({ seed = randomSeed(), character = 'ant' } = {}) {
     deck: [...ch.deck], draw: [], discard: [], hand: [], energy: 0,
     relics: [...ch.relics],
     signals: {}, moves: {}, event: null, today: {},
-    pressure: {}, revert: {}, streak: { stance: null, n: 0 },
+    pressure: {}, revert: {}, streak: { stance: null, n: 0 }, hits: {}, up: {}, midweek: false,
     offer: null, shop: null, safetyUsed: false,
     log: [], stats: { days: 0, trades: 0, liquidations: 0, best: ch.cash },
   };
@@ -127,6 +127,7 @@ function startDay(st) {
   // 어제 내가 민 만큼의 되돌림
   for (const [k, v] of Object.entries(st.revert ?? {})) { const key = k === INDEX ? 'all' : k; mu[key] = (mu[key] ?? 0) + v; }
   st.pressure = {};
+  st.hits = {};
   st.streak = { stance: null, n: 0 };
 
   // 시장 자체의 오늘 등락을 미리 정한다. 신호는 여기서 나온다. 내 수급은 장 마감에 더해진다.
@@ -151,21 +152,47 @@ function startDay(st) {
   }
 
   st.today = { infoUsed: false, bull: false, bear: false, hedged: false };
-  st.energy = ENERGY + (has(st, 'scalper') ? 1 : 0) + (has(st, 'fear') && idx.lastR < -0.02 ? 1 : 0);
-  drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0));
+  const stanceCount = (s) => st.deck.filter((id) => CARDS[id].stance === s).length;
+  st.energy = ENERGY + (has(st, 'scalper') ? 1 : 0) + (has(st, 'fear') && idx.lastR < -0.02 ? 1 : 0)
+    + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0);
+  drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0));
 }
 
 // ── 수급
 const soften = (p) => Math.sign(p) * (Math.min(Math.abs(p), PUSH_CAP) + Math.max(0, Math.abs(p) - PUSH_CAP) * 0.5);
-// 오늘 이 자산에 실제로 더해질 내 수급 (지수를 민 몫 포함)
-export function pressureEffect(st, id) {
-  const pi = soften(st.pressure?.[INDEX] ?? 0);
-  return id === INDEX ? pi : DEF[id].beta * pi + soften(st.pressure?.[id] ?? 0);
+// 족보: 오늘 낸 수급 카드의 짜임새가 맞으면 수급이 커진다.
+export function combos(st) {
+  const p = st.pressure ?? {}, hits = st.hits ?? {}, k = has(st, 'combo') ? 2 : 1.5;
+  const list = [], mult = {};
+  const stocks = ASSETS.filter((a) => !a.index);
+  for (const a of stocks) {
+    if (Math.abs(hits[a.id] ?? 0) >= 3) {
+      mult[a.id] = k;
+      list.push({ id: 'lead', name: hits[a.id] > 0 ? '주도주' : '투매', text: `${a.name} 수급 ×${k}` });
+    }
+  }
+  const pi = p[INDEX] ?? 0;
+  if (pi && stocks.some((a) => (p[a.id] ?? 0) * pi > 0)) { mult[INDEX] = k; list.push({ id: 'pair', name: '쌍끌이', text: `코스피 수급 ×${k}` }); }
+  const ups = stocks.filter((a) => (p[a.id] ?? 0) >= 0.02), downs = stocks.filter((a) => (p[a.id] ?? 0) <= -0.02);
+  if (ups.length && downs.length) {
+    for (const a of [...ups, ...downs]) mult[a.id] = (mult[a.id] ?? 1) * 1.25;
+    list.push({ id: 'ls', name: '롱숏', text: '올린 종목과 내린 종목 수급 ×1.25' });
+  }
+  return { list, mult };
 }
+const pushed = (st, id, mult) => soften((st.pressure?.[id] ?? 0) * (mult[id] ?? 1));
+// 오늘 이 자산에 실제로 더해질 내 수급 (지수를 민 몫과 족보 포함)
+export function pressureEffect(st, id, cs = combos(st)) {
+  const pi = pushed(st, INDEX, cs.mult);
+  return id === INDEX ? pi : DEF[id].beta * pi + pushed(st, id, cs.mult);
+}
+// 강화된 카드: 수급 카드는 효과 +50%, 나머지는 비용 -1 (0코스트는 카드 1장 추가)
+export const isUp = (st, id) => !!st?.up?.[id];
+export const cardCost = (st, id) => Math.max(0, CARDS[id].cost - (isUp(st, id) && CARDS[id].type !== 'flow' ? 1 : 0));
 export const streakStep = (st) => (has(st, 'trend') ? 0.4 : STREAK_STEP);
 // 옛 저장에 없는 칸을 채운다.
 export function upgrade(st) {
-  st.pressure ??= {}; st.revert ??= {}; st.streak ??= { stance: null, n: 0 };
+  st.pressure ??= {}; st.revert ??= {}; st.streak ??= { stance: null, n: 0 }; st.hits ??= {}; st.up ??= {};
   return st;
 }
 
@@ -246,7 +273,8 @@ export function playCard(st, handIndex, target = null) {
   const id = st.hand[handIndex];
   const c = CARDS[id];
   if (!c) return { ok: false, msg: '카드가 없습니다.' };
-  if (st.energy < c.cost) return { ok: false, msg: '주문권이 모자랍니다.' };
+  const cost = cardCost(st, id), up = isUp(st, id);
+  if (st.energy < cost) return { ok: false, msg: '주문권이 모자랍니다.' };
   const t = validTargets(st, id);
   if (t.type !== 'none' && !t.ids.includes(target)) {
     return { ok: false, msg: t.ids.length ? '대상을 고르세요.' : '쓸 수 있는 포지션이 없습니다.' };
@@ -256,10 +284,12 @@ export function playCard(st, handIndex, target = null) {
   let msg = c.name, draw = 0;
   const stance = c.stance ?? null;
   const streakN = !stance ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
-  const push = (asset, pp) => {
-    const bonus = has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0;
-    const v = (pp + bonus) * (1 + streakStep(st) * (streakN - 1)) * (stance === 'bear' ? -1 : 1);
+  const push = (asset, pp, hit = true) => {
+    const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
+    const sign = stance === 'bear' ? -1 : 1;
+    const v = (pp + bonus) * (up ? 1.5 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
+    if (hit) st.hits[asset] = (st.hits[asset] ?? 0) + sign;
     return v;
   };
   const stocks = ASSETS.filter((a) => !a.index).map((a) => a.id);
@@ -268,13 +298,14 @@ export function playCard(st, handIndex, target = null) {
     case 'bullpush': case 'bearpush': msg = `${DEF[target].name} ${pct(push(target, 0.02))}p`; break;
     case 'bullherd': case 'bearherd': msg = `${DEF[target].name} ${pct(push(target, 0.04))}p`; break;
     case 'theme': case 'rumor': msg = `${DEF[target].name} ${pct(push(target, 0.01))}p`; draw = 1; break;
-    case 'bullindex': case 'bearindex': msg = `코스피 ${pct(push(INDEX, 0.004))}p`; break;
+    case 'bullindex': case 'bearindex': msg = `코스피 ${pct(push(INDEX, 0.004, false))}p`; break;
     case 'bullarmy': case 'beararmy': msg = `${DEF[target].name} ${pct(push(target, 0.004 * st.deck.filter((d) => CARDS[d].stance === stance).length))}p`; break;
     case 'bulllock': case 'bearlock': msg = `${DEF[target].name} ${pct(push(target, streakN >= 3 ? 0.04 : 0.01))}p`; break;
-    case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015); break;
+    case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015, false); break;
     case 'flip': {
       if (!st.pressure[target]) return { ok: false, msg: '이 종목에는 오늘 쌓인 수급이 없습니다.' };
       st.pressure[target] = -st.pressure[target];
+      if (st.hits[target]) st.hits[target] = -st.hits[target];
       msg = `${DEF[target].name} 수급 반전`; break;
     }
     case 'split': if (!buyStock(st, target, 0.2)) return noCash; break;
@@ -380,7 +411,8 @@ export function playCard(st, handIndex, target = null) {
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
   }
 
-  st.energy -= c.cost;
+  st.energy -= cost;
+  if (up && c.cost === 0 && c.type !== 'flow') draw += 1;
   st.hand.splice(handIndex, 1);
   if (stance) {
     st.streak = { stance, n: streakN };
@@ -401,14 +433,14 @@ export function endDay(st) {
   const before = totalAssets(st);
   const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
   // 시장 자체 등락에 내 수급을 더한다.
-  const moves = {}, pushed = {};
+  const moves = {}, pushedBy = {}, cs = combos(st);
   for (const a of ASSETS) {
     const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
-    pushed[a.id] = pressureEffect(st, a.id);
-    moves[a.id] = clamp(st.moves[a.id] + pushed[a.id], -lim, lim);
+    pushedBy[a.id] = pressureEffect(st, a.id, cs);
+    moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
   }
   st.revert = {};
-  for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * soften(v) * (has(st, 'stamina') ? 0.5 : 1);
+  for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
 
   for (const a of st.assets) {
     a.lastR = moves[a.id];
@@ -499,11 +531,17 @@ export function endDay(st) {
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { week: st.week, day: st.day, moves, pushed, items, pnl: total - before, total, event: st.event };
+  const report = { week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 
-  if (!friday) { st.day += 1; startDay(st); return report; }
+  if (!friday) {
+    const wednesday = st.day === 2;
+    st.day += 1;
+    startDay(st);
+    if (wednesday) { st.phase = 'reward'; st.midweek = true; st.offer = rollOffer(st, 3); report.midweek = true; }
+    return report;
+  }
 
   // 금요일: 주간 목표
   const target = weekTarget(st);
@@ -535,12 +573,16 @@ function rollOffer(st, n) {
   return out;
 }
 
-export function pickReward(st, index) {
+// asUpgrade: 이미 가진 카드라면 한 장 더 넣는 대신 그 카드를 강화한다.
+export function pickReward(st, index, asUpgrade = false) {
   if (st.phase !== 'reward') return false;
-  if (index >= 0 && st.offer?.[index]) st.deck.push(st.offer[index]);
+  const id = index >= 0 ? st.offer?.[index] : null;
+  if (id && asUpgrade && st.deck.includes(id) && !isUp(st, id)) st.up[id] = true;
+  else if (id) { st.deck.push(id); if (st.midweek) st.discard.push(id); }
   st.offer = null;
+  if (st.midweek) { st.midweek = false; st.phase = 'play'; return true; }
   const relics = shuffle(st, Object.keys(RELICS).filter((id) => !has(st, id))).slice(0, 2);
-  st.shop = { relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false };
+  st.shop = { relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false, upgradePrice: 400000, upgraded: false };
   st.phase = 'shop';
   return true;
 }
@@ -574,6 +616,16 @@ export function removeCard(st, deckIndex) {
   const [id] = st.deck.splice(deckIndex, 1);
   st.shop.removed = true;
   return { ok: true, msg: `${CARDS[id].name} 제거` };
+}
+
+export function upgradeCard(st, id) {
+  if (st.phase !== 'shop' || st.shop.upgraded) return { ok: false, msg: '이번 주말에는 더 강화할 수 없습니다.' };
+  if (!st.deck.includes(id) || isUp(st, id)) return { ok: false, msg: '강화할 수 없는 카드입니다.' };
+  if (st.cash < st.shop.upgradePrice) return { ok: false, msg: '현금이 모자랍니다.' };
+  st.cash -= st.shop.upgradePrice;
+  st.up[id] = true;
+  st.shop.upgraded = true;
+  return { ok: true, msg: `${CARDS[id].name} 강화` };
 }
 
 export function nextWeek(st) {

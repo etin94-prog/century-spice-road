@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=2';
-import { ASSETS, CARDS, RELICS, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=2';
-import { createSave } from './stock_deck_building-save.mjs?v=2';
+import * as E from './stock_deck_building-engine.mjs?v=3';
+import { ASSETS, CARDS, RELICS, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=3';
+import { createSave } from './stock_deck_building-save.mjs?v=3';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -59,9 +59,10 @@ function spark(hist, w = 120, h = 34) {
 
 function cardHtml(id, attrs = '', extra = '') {
   const c = CARDS[id];
-  return `<button type="button" class="card t-${c.type} r${c.rarity} ${c.stance ? 's-' + c.stance : ''} ${extra}" ${attrs}>
-    <b class="cost">${c.cost}</b><span class="kind">${c.stance ? `<i class="stance">${STANCE_LABEL[c.stance]}</i>` : ''}${TYPE_LABEL[c.type]}</span>
-    <strong>${c.name}</strong><p>${c.text}</p></button>`;
+  const up = E.isUp(st, id);
+  return `<button type="button" class="card t-${c.type} r${c.rarity} ${c.stance ? 's-' + c.stance : ''} ${up ? 'up' : ''} ${extra}" ${attrs}>
+    <b class="cost">${st ? E.cardCost(st, id) : c.cost}</b><span class="kind">${c.stance ? `<i class="stance">${STANCE_LABEL[c.stance]}</i>` : ''}${TYPE_LABEL[c.type]}</span>
+    <strong>${c.name}${up ? ' ★' : ''}</strong><p>${c.text}${up ? ` <em>강화: ${c.type === 'flow' ? '효과 +50%' : c.cost > 0 ? '주문권 -1' : '카드 1장 더'}</em>` : ''}</p></button>`;
 }
 
 function posTags(p) {
@@ -131,16 +132,17 @@ function playScreen() {
     </li>`;
   }).join('') || '<li class="empty">보유 포지션이 없습니다. 주문 카드를 골라 종목을 눌러 보세요.</li>';
 
-  const hand = st.hand.map((id, i) => cardHtml(id, `data-act="card" data-arg="${i}" aria-pressed="${ui.sel === i}"`, `${ui.sel === i ? 'sel' : ''} ${CARDS[id].cost > st.energy ? 'cant' : ''}`)).join('')
+  const hand = st.hand.map((id, i) => cardHtml(id, `data-act="card" data-arg="${i}" aria-pressed="${ui.sel === i}"`, `${ui.sel === i ? 'sel' : ''} ${E.cardCost(st, id) > st.energy ? 'cant' : ''}`)).join('')
     || '<p class="empty">손패가 없습니다. 장을 마감하세요.</p>';
 
   const sk = st.streak;
   const streak = sk.n > 0 ? `<span class="streak s-${sk.stance}">${STANCE_LABEL[sk.stance]} 기세 ${sk.n} · 다음 수급 ×${(1 + E.streakStep(st) * sk.n).toFixed(2)}</span>` : '';
-  let guide = `${streak}카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.`;
+  const cs = E.combos(st).list.map((c) => `<span class="combo" title="${c.text}">${c.name} · ${c.text}</span>`).join('');
+  let guide = `${streak}${cs}카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.`;
   if (selId) {
     const c = CARDS[selId];
     const how = targets.type === 'asset' ? '빛나는 종목을 누르세요.' : targets.type === 'pos' ? (targets.ids.length ? '빛나는 포지션을 누르세요.' : '쓸 수 있는 포지션이 없습니다.') : '';
-    guide = `${streak}<strong>${c.name}</strong> ${c.text} <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
+    guide = `${streak}${cs}<strong>${c.name}</strong> ${c.text} <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
   }
 
   return `<section class="play">
@@ -187,6 +189,12 @@ function modalHtml(m) {
       <a class="btn" href="index.html">로비로</a></div>`;
     case 'deck': {
       const ids = [...st.deck].map((id, i) => [id, i]).sort((a, b) => CARDS[a[0]].type.localeCompare(CARDS[b[0]].type) || a[0].localeCompare(b[0]));
+      if (m.upgrade) {
+        const kinds = [...new Set(st.deck)].filter((id) => !E.isUp(st, id));
+        return `<h2 id="modal-title">강화할 카드를 고르세요 · ${won(st.shop.upgradePrice)}</h2><p class="note">같은 이름의 카드가 모두 강화됩니다. 수급 카드는 효과 +50%, 나머지는 주문권 1개가 덜 듭니다(0인 카드는 카드 1장 더).</p>
+          <div class="grid">${kinds.map((id) => `<div class="pick">${cardHtml(id, `data-act="upgrade" data-arg="${id}"`)}<small>${st.deck.filter((d) => d === id).length}장</small></div>`).join('')}</div>
+          <button type="button" class="btn primary" data-act="back-shop">돌아가기</button>`;
+      }
       return `<h2 id="modal-title">${m.remove ? `뺄 카드를 고르세요 · ${won(st.shop.removePrice)}` : `내 덱 ${st.deck.length}장`}</h2>
         <div class="grid">${ids.map(([id, i]) => cardHtml(id, m.remove ? `data-act="remove" data-arg="${i}"` : 'disabled')).join('')}</div>
         <button type="button" class="btn primary" data-act="${m.remove ? 'back-shop' : 'close'}">${m.remove ? '돌아가기' : '닫기'}</button>`;
@@ -208,13 +216,13 @@ function modalHtml(m) {
       const moves = ASSETS.map((a) => `<li><span>${a.name}${Math.abs(r.pushed?.[a.id] ?? 0) > 1e-6 ? ` <small>내 수급 ${pct(r.pushed[a.id], 1)}p</small>` : ''}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
       const items = r.items.map((i) => `<li><span>${i.text}</span>${i.amount ? `<b class="${i.tone}">${won(i.amount)}</b>` : ''}</li>`).join('');
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>
-        <ul class="moves">${moves}</ul>${items ? `<ul class="items">${items}</ul>` : ''}
+        <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${items ? `<ul class="items">${items}</ul>` : ''}
         <p class="sum">오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b> · 총자산 <b>${won(r.total)}</b></p>
         ${we ? `<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}</p>` : ''}
-        <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : '다음 날 ▶'}</button>`;
+        <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
     }
-    case 'reward': return `<h2 id="modal-title">주말 스터디 · 새 카드 1장</h2><p class="note">덱에 넣을 카드를 고르세요. 덱이 두꺼워지면 원하는 카드가 덜 나옵니다.</p>
-      <div class="grid">${st.offer.map((id, i) => cardHtml(id, `data-act="reward" data-arg="${i}"`)).join('')}</div>
+    case 'reward': return `<h2 id="modal-title">${st.midweek ? '수요일 중간 보상' : '주말 스터디'} · 새 카드 1장</h2><p class="note">덱에 넣을 카드를 고르세요. 이미 가진 카드는 한 장 더 넣는 대신 강화할 수 있습니다.${st.midweek ? ' 지금 고른 카드는 이번 주에 바로 나옵니다.' : ''}</p>
+      <div class="grid">${st.offer.map((id, i) => `<div class="pick">${cardHtml(id, `data-act="reward" data-arg="${i}"`)}${st.deck.includes(id) && !E.isUp(st, id) ? `<button type="button" class="btn small" data-act="reward-up" data-arg="${i}">★ 강화로 받기</button>` : `<small>${st.deck.includes(id) ? '강화됨' : '새 카드'}</small>`}</div>`).join('')}</div>
       <button type="button" class="btn" data-act="reward" data-arg="-1">건너뛰기</button>`;
     case 'shop': {
       const s = st.shop;
@@ -223,6 +231,7 @@ function modalHtml(m) {
         <ul class="shop">
           ${s.relics.map((id) => `<li><div><strong>투자 원칙 · ${RELICS[id].name}</strong><p>${RELICS[id].text}</p></div><button type="button" class="btn small" data-act="buy-relic" data-arg="${id}" ${st.cash < RELICS[id].price ? 'disabled' : ''}>${won(RELICS[id].price)}</button></li>`).join('')}
           ${s.card ? `<li><div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
+          <li><div><strong>카드 강화</strong><p>카드 한 종류를 강화합니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="upgrade-open" ${s.upgraded || st.cash < s.upgradePrice ? 'disabled' : ''}>${s.upgraded ? '완료' : won(s.upgradePrice)}</button></li>
           <li><div><strong>덱 정리</strong><p>덱에서 카드 1장을 뺍니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="remove-open" ${s.removed || st.cash < s.removePrice ? 'disabled' : ''}>${s.removed ? '완료' : won(s.removePrice)}</button></li>
         </ul>
         <button type="button" class="btn primary" data-act="next-week">${st.week + 1}주차 시작 ▶</button>`;
@@ -342,6 +351,9 @@ const actions = {
   },
   end() { endDay(); return true; },
   reward(i) { E.pickReward(st, Number(i)); persist(); sfx.play(); },
+  'reward-up'(i) { E.pickReward(st, Number(i), true); persist(); sfx.up(); },
+  'upgrade-open'() { ui.modal = { type: 'deck', upgrade: true }; },
+  upgrade(id) { const r = E.upgradeCard(st, id); toast(r.msg); if (r.ok) { persist(); ui.modal = null; sfx.up(); } },
   'buy-relic'(id) { const r = E.buyRelic(st, id); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
   'buy-card'() { const r = E.buyShopCard(st); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
   'remove-open'() { ui.modal = { type: 'deck', remove: true }; },
@@ -360,7 +372,7 @@ document.addEventListener('click', (e) => {
 dialog.addEventListener('cancel', (e) => {
   e.preventDefault();
   const type = (ui.modal ?? phaseModal())?.type;
-  if (['help', 'menu', 'deck', 'relic', 'asset', 'confirm'].includes(type) && !ui.modal?.remove) { ui.modal = null; render(); }
+  if (['help', 'menu', 'deck', 'relic', 'asset', 'confirm'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
 });
 
 render();

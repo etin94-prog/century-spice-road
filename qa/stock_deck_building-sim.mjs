@@ -92,9 +92,17 @@ function run(seed, character, smart) {
   let guard = 200;
   while (guard-- > 0) {
     if (st.phase === 'play') { playDay(st, smart); E.endDay(st); }
-    else if (st.phase === 'reward') E.pickReward(st, smart ? pickBest(st) : 0);
+    else if (st.phase === 'reward') {
+      const dup = smart ? st.offer.findIndex((id) => CARDS[id].type === 'flow' && st.deck.includes(id) && !E.isUp(st, id)) : -1;
+      if (dup >= 0) E.pickReward(st, dup, true); else E.pickReward(st, smart ? pickBest(st) : 0);
+    }
     else if (st.phase === 'shop') {
       if (smart) for (const r of [...st.shop.relics]) if (st.cash > RELICS[r].price * 4) E.buyRelic(st, r);
+      if (smart && st.cash > 1600000) {
+        const flows = st.deck.filter((id) => CARDS[id].type === 'flow' && !E.isUp(st, id));
+        const top = [...new Set(flows)].sort((x, y) => flows.filter((f) => f === y).length - flows.filter((f) => f === x).length)[0];
+        if (top) E.upgradeCard(st, top);
+      }
       E.nextWeek(st);
     } else break;
     const t = E.totalAssets(st);
