@@ -62,12 +62,12 @@ export const CARDS = {
   chase: { name: '추격 매수세', cost: 0, type: 'flow', target: 'stock', rarity: 1, text: '오늘 이미 내 수급으로 오르고 있는 종목을 +1%p 더 밀어 올립니다.' },
   dump: { name: '물량 털기', cost: 0, type: 'flow', target: 'stock', rarity: 1, text: '오늘 이미 내 수급으로 내리고 있는 종목을 -1%p 더 끌어내립니다.' },
   buyback: { name: '자사주 매입', cost: 1, type: 'flow', target: 'none', rarity: 2, text: '내가 주식이나 신용으로 들고 있는 종목을 모두 +1%p씩 밀어 올립니다.' },
-  shortreport: { name: '공매도 리포트', cost: 1, type: 'flow', target: 'none', rarity: 2, text: '내가 공매도나 풋옵션을 잡은 종목을 모두 -1%p씩 끌어내립니다.' },
+  shortreport: { name: '공매도 리포트', cost: 1, type: 'flow', target: 'none', rarity: 2, text: '내가 공매도나 풋옵션을 잡은 종목을 모두 -1%p씩 끌어내립니다. 지수는 -0.4%p.' },
   swap: { name: '손바뀜', cost: 0, type: 'flow', target: 'none', rarity: 2, text: '지금 기세의 성향을 황소↔곰으로 바꿉니다. 쌓인 기세 수치는 그대로입니다.' },
   hype: { name: '기세 몰이', cost: 0, type: 'manage', target: 'none', rarity: 2, exhaust: true, text: '지금 기세 +2. 소멸.' },
   dip: { name: '눌림목 매수', cost: 1, type: 'order', target: 'stock', rarity: 1, text: '어제 내린 종목만 고를 수 있습니다. 현금의 30%만큼 사고 기세가 1 더 오릅니다.' },
   halfsell: { name: '분할 매도', cost: 0, type: 'order', target: 'pos', rarity: 1, text: '고른 포지션의 절반을 수수료 없이 팝니다. 카드 1장을 뽑습니다.' },
-  rollover: { name: '롤오버', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 옵션의 만기를 한 주 미룹니다. 처음 낸 프리미엄의 30%를 현금으로 냅니다.' },
+  rollover: { name: '롤오버', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 옵션의 만기를 5거래일 미룹니다. 처음 낸 프리미엄의 30%를 현금으로 냅니다.' },
   review: { name: '복기', cost: 1, type: 'info', target: 'none', rarity: 1, text: '버린 더미에서 수급 카드 1장을 손으로 가져옵니다.' },
   reserve: { name: '예약 주문', cost: 1, type: 'manage', target: 'none', rarity: 1, text: '내일 주문권 +2.' },
 
@@ -91,10 +91,10 @@ export const CARDS = {
   report: { name: '증권사 리포트', cost: 0, type: 'info', target: 'asset', rarity: 0, text: '고른 종목의 오늘 신호를 확정합니다. 확정된 신호는 틀리지 않습니다.' },
   news: { name: '뉴스 속보', cost: 0, type: 'info', target: 'none', rarity: 0, text: '카드 2장을 뽑습니다.' },
   overtime: { name: '장전 분석', cost: 0, type: 'info', target: 'none', rarity: 2, exhaust: true, text: '주문권 +2. 소멸.' },
-  stoploss: { name: '스탑로스', cost: 0, type: 'manage', target: 'pos', rarity: 1, text: '고른 포지션의 오늘 손실을 -2%로 막습니다.' },
-  cma: { name: 'CMA 파킹', cost: 1, type: 'manage', target: 'none', rarity: 1, text: '남은 현금의 1.5%를 이자로 받습니다.' },
+  stoploss: { name: '스탑로스', cost: 0, type: 'manage', target: 'pos', rarity: 1, text: '고른 포지션의 오늘 손실을 평가액의 -2%로 막고 강제 청산도 막습니다. 옵션에는 쓸 수 없습니다.' },
+  cma: { name: 'CMA 파킹', cost: 1, type: 'manage', target: 'none', rarity: 1, text: '남은 현금의 1.5%를 이자로 받습니다. 하루 한 번.' },
   payday: { name: '월급날', cost: 1, type: 'manage', target: 'none', rarity: 1, exhaust: true, text: '현금 +30만원. 소멸.' },
-  ipo: { name: '공모주 청약', cost: 1, type: 'manage', target: 'none', rarity: 2, exhaust: true, text: '현금의 20%를 청약합니다. 오늘 장 마감에 상장 결과에 따라 -10% ~ +100%로 돌려받습니다. 소멸.' },
+  ipo: { name: '공모주 청약', cost: 1, type: 'manage', target: 'none', rarity: 2, exhaust: true, text: '현금의 20%를 청약합니다. 오늘 장 마감에 상장 결과에 따라 -25% ~ +300%로 돌려받습니다. 소멸.' },
 };
 
 // 성향: 황소는 상승에, 곰은 하락에 거는 카드. 나머지는 중립.
@@ -104,11 +104,11 @@ for (const id of BULL) CARDS[id].stance = 'bull';
 for (const id of BEAR) CARDS[id].stance = 'bear';
 export const STANCE_LABEL = { bull: '황소', bear: '곰' };
 
-export const TYPE_LABEL = { flow: '수급', order: '주문', etf: 'ETF', deriv: '파생·신용', info: '정보', manage: '운용' };
+export const TYPE_LABEL = { flow: '수급', order: '주문', etf: 'ETF', deriv: '파생', info: '정보', manage: '운용' };
 
 // 투자 원칙 (지속 효과). price: 원
 export const RELICS = {
-  longterm: { name: '장기 투자', price: 700000, text: '3일 넘게 보유한 주식·ETF는 매일 +0.4%p를 더 법니다.' },
+  longterm: { name: '장기 투자', price: 700000, text: '3일 이상 보유한 주식·ETF는 오른 날마다 +0.4%p를 더 법니다.' },
   diversify: { name: '분산 투자', price: 600000, text: '서로 다른 자산을 3개 이상 보유하면 그날 손실이 25% 줄어듭니다.' },
   monitors: { name: '모니터 3대', price: 900000, text: '매일 카드를 1장 더 뽑습니다.' },
   scalper: { name: '단타 본능', price: 900000, text: '주문권 +1. 대신 매일 장 마감에 현금의 0.3%를 수수료로 냅니다.' },
@@ -131,7 +131,7 @@ export const RELICS = {
   thin: { name: '소수 정예', price: 700000, text: '덱이 12장 이하면 매일 카드를 1장 더 뽑습니다.' },
   thick: { name: '물량 공세', price: 700000, text: '덱이 20장 이상이면 수급 카드가 0.5%p 더 밉니다.' },
   combo: { name: '작전 설계', price: 900000, text: '주도주·투매·쌍끌이 족보의 배율이 1.5배 대신 2배가 됩니다.' },
-  whale: { name: '지수 큰손', price: 900000, text: '지수를 미는 수급 카드의 효과가 2.5배가 됩니다.' },
+  whale: { name: '지수 큰손', price: 900000, text: '지수를 미는 수급 카드의 효과가 3배가 됩니다.' },
   research: { name: '리서치센터', price: 600000, text: '매일 처음 쓰는 정보 카드가 카드 1장을 더 뽑아 줍니다.' },
 };
 
@@ -208,7 +208,7 @@ export const GLOSSARY = [
   ['되돌림', '내가 민 만큼의 40%는 다음 날 반대로 되돌아옵니다. 올린 다음 날은 팔거나 풋으로, 내린 다음 날은 사서 되돌림까지 먹을 수 있습니다.'],
   ['족보', '수급 카드의 짜임새가 맞으면 수급이 커집니다. 주도주·투매: 하루에 한 종목을 같은 방향 수급 카드 3장 이상으로 밀면 그 종목 수급 1.5배. 쌍끌이: 같은 날 지수와 종목을 같은 방향으로 밀면 지수 수급 1.5배. 롱숏: 같은 날 한 종목은 2%p 이상 올리고 다른 종목은 2%p 이상 내리면 양쪽 수급 1.25배.'],
   ['강화', '보상에서 이미 가진 카드가 나오면 한 장 더 넣는 대신 강화할 수 있고, 주말 상점에서도 한 번 강화할 수 있습니다. 강화하면 그 카드 전부가 바뀝니다. 수급 카드는 효과 +50%, 나머지는 주문권 1개가 덜 들고, 원래 0인 카드는 카드 1장을 더 뽑습니다.'],
-  ['보상', '수요일 장 마감과 금요일 목표 달성 때 카드 3장 중 1장을 고릅니다. 수요일에 고른 카드는 그 주에 바로 나옵니다.'],
+  ['보상', '수요일 장 마감과 금요일 목표 달성 때 카드 3장 중 1장을 고릅니다. 수요일에 고른 카드는 뽑을 더미에 섞여 들어갑니다.'],
   ['찬스', '한 번 쓰면 사라지는 도구입니다. 주말 상점에서 사고, 주간 목표를 넘기면 하나를 받습니다. 최대 3개까지 들 수 있고 주문권 없이 씁니다.'],
   ['포지션으로 키우기', '수급으로 방향을 만들고 포지션으로 크기를 키웁니다. 종목을 밀면 주식·신용·종목 옵션이, 지수를 밀면 레버리지 ETF·선물·지수 옵션이 함께 움직입니다.'],
   ['ETF', '지수를 통째로 사는 상품입니다. 개별 종목보다 덜 흔들립니다.'],
@@ -216,6 +216,6 @@ export const GLOSSARY = [
   ['선물', '증거금만 내고 지수를 6배 크기로 사거나 팝니다. 진입한 뒤 지수가 불리하게 움직여 증거금 대부분을 잃으면 강제 청산됩니다.'],
   ['옵션', '프리미엄을 내고 만기일(매주 목요일)의 가격에 겁니다. 콜은 오르면, 풋은 내리면 법니다. 손실은 프리미엄까지입니다. 변동성이 큰 종목일수록 프리미엄이 비쌉니다.'],
   ['네 마녀의 날', '4주차와 8주차 목요일은 선물과 옵션이 함께 만기입니다. 변동성이 커지고 선물이 그날 정산됩니다.'],
-  ['가격제한폭', '개별 종목은 하루 ±30%(상한가·하한가)까지만 움직입니다. 지수가 8% 내리면 서킷브레이커가 걸려 더 내리지 않습니다.'],
+  ['가격제한폭', '개별 종목은 하루 ±30%(상한가·하한가)까지만 움직입니다. 지수가 8% 내리면 서킷브레이커가 걸려 더 내리지 않습니다. 실제 시장과 달리 이 게임에서는 지수 상승도 하루 +8%까지입니다.'],
   ['주간 목표', '금요일 장 마감 때 총자산(현금 + 평가액)이 목표를 넘어야 다음 주로 갑니다. 8주를 버티면 승리합니다.'],
 ];

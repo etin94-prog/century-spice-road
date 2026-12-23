@@ -292,7 +292,7 @@ export function playCard(st, handIndex, target = null) {
   const push = (asset, pp, hit = true) => {
     const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
     const sign = stance === 'bear' ? -1 : 1;
-    const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 2.5 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
+    const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 3 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
     if (hit) st.hits[asset] = (st.hits[asset] ?? 0) + sign;
     return v;
@@ -321,9 +321,9 @@ export function playCard(st, handIndex, target = null) {
       const mine = id === 'buyback'
         ? st.positions.filter((p) => p.kind === 'stock' || (p.kind === 'fut' && p.sub === 'margin'))
         : st.positions.filter((p) => p.sub === 'short' || (p.kind === 'opt' && p.dir < 0));
-      const ids = [...new Set(mine.map((p) => p.asset))].filter((a) => a !== INDEX);
+      const ids = [...new Set(mine.map((p) => p.asset))];
       if (!ids.length) return { ok: false, msg: '해당하는 포지션이 없습니다.' };
-      for (const a of ids) push(a, 0.01);
+      for (const a of ids) a === INDEX ? push(a, 0.004, false) : push(a, 0.01);
       msg = `${c.name} · ${ids.length}종목`; break;
     }
     case 'swap': {
@@ -454,7 +454,7 @@ export function playCard(st, handIndex, target = null) {
     case 'news': draw = 2; break;
     case 'overtime': st.energy += 2; break;
     case 'stoploss': pos.stop = true; break;
-    case 'cma': { const i = Math.round(st.cash * 0.015); st.cash += i; msg = `CMA 이자 ${won(i)}`; break; }
+    case 'cma': { if (st.today.cma) return { ok: false, msg: 'CMA 이자는 하루 한 번만 받습니다.' }; st.today.cma = true; const i = Math.round(st.cash * 0.015); st.cash += i; msg = `CMA 이자 ${won(i)}`; break; }
     case 'payday': st.cash += 300000; msg = '월급 +30만원'; break;
     case 'ipo': { const amt = spend(st, 0.2); if (!amt) return noCash; addPos(st, { kind: 'ipo', asset: INDEX, cost: amt, entry: 0 }); break; }
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
@@ -527,6 +527,8 @@ export function endDay(st) {
   if (moves[INDEX] <= -INDEX_LIMIT + 1e-9) note('서킷브레이커 발동 · 지수 -8%', 0, 'down');
 
   let dayPnl = 0;
+  const byPos = [];
+  const gain = (p, x) => { dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
   const kinds = new Set(st.positions.map((p) => p.kind + ':' + (p.sub ?? '') + ':' + p.asset + ':' + p.dir));
   for (const p of [...st.positions]) {
     const r = moves[p.asset], price = assetOf(st, p.asset).price, old = p.value;
@@ -551,13 +553,13 @@ export function endDay(st) {
       let v = p.cost * (1 + p.lev * p.dir * (price / p.entry - 1));
       if (p.stop) v = Math.max(v, p.value * 0.98);
       p.value = Math.round(v);
-      if (p.value <= p.cost * p.cut && !st.today.shield) {
+      if (p.value <= p.cost * p.cut && !st.today.shield && !p.stop) {
         const back = closePos(st, p);
         st.stats.liquidations++;
         note(`${posLabel(p)} ${p.sub === 'future' ? '강제 청산' : '반대매매'}`, back - old, 'down');
-        dayPnl += back - old; gone = true;
+        gain(p, back - old); gone = true;
       } else if (witching && p.sub === 'future') {
-        dayPnl += p.value - old;
+        gain(p, p.value - old);
         note(`${posLabel(p)} 만기 정산`, p.value - p.cost);
         closePos(st, p); gone = true;
         continue;
@@ -569,18 +571,18 @@ export function endDay(st) {
         p.value = pay;
         closePos(st, p);
         note(`${posLabel(p)} 만기 ${pay > 0 ? '행사' : '소멸'}`, pay - p.cost);
-        dayPnl += pay - old; gone = true;
+        gain(p, pay - old); gone = true;
       } else p.value = Math.round(optionValue(p, price));
     } else if (p.kind === 'ipo') {
       const x = rnd(st);
-      const ret = x < 0.25 ? -0.1 : x < 0.7 ? 0.15 : x < 0.92 ? 0.4 : 1;
+      const ret = x < 0.3 ? -0.25 : x < 0.7 ? 0.1 : x < 0.9 ? 0.5 : x < 0.98 ? 1.5 : 3;
       p.value = Math.round(p.cost * (1 + ret));
       closePos(st, p);
-      note(ret >= 1 ? '공모주 따상!' : ret < 0 ? '공모주 공모가 하회' : '공모주 상장', p.value - p.cost);
-      dayPnl += p.value - old; gone = true;
+      note(ret >= 3 ? '공모주 따따블!' : ret >= 1 ? '공모주 따상!' : ret < 0 ? '공모주 공모가 하회' : '공모주 상장', p.value - p.cost);
+      gain(p, p.value - old); gone = true;
     }
     if (gone) continue;
-    dayPnl += p.value - old;
+    gain(p, p.value - old);
     if (p.daytrade) { closePos(st, p); note(`${posLabel(p)} 자동 매도`, p.value - p.cost); continue; }
     p.days += 1;
     delete p.gainMult; delete p.sangtta; delete p.stop;
@@ -608,7 +610,7 @@ export function endDay(st) {
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, pnl: total - before, total, event: st.event };
+  const report = { week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 
@@ -657,7 +659,7 @@ export function pickReward(st, index, asUpgrade = false) {
   if (st.phase !== 'reward') return false;
   const id = index >= 0 ? st.offer?.[index] : null;
   if (id && asUpgrade && st.deck.includes(id) && !isUp(st, id)) st.up[id] = true;
-  else if (id) { st.deck.push(id); if (st.midweek) st.discard.push(id); }
+  else if (id) { st.deck.push(id); if (st.midweek) st.draw.splice(Math.floor(rnd(st) * (st.draw.length + 1)), 0, id); }
   st.offer = null;
   if (st.midweek) { st.midweek = false; st.phase = 'play'; return true; }
   const relics = shuffle(st, Object.keys(RELICS).filter((id) => !has(st, id))).slice(0, 2);

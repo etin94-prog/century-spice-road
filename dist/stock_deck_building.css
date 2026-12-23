@@ -169,3 +169,12 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 .tour p { margin: 0; font-size: 14px; } .tour div { display: flex; justify-content: space-between; gap: 8px; } .tour .btn { background: #e4dfd0; border-color: #c9c2ae; color: var(--ink); } .tour .btn.primary { background: var(--ink); color: var(--gold); border-color: var(--ink); }
 .tour-on { outline: 3px solid var(--gold); outline-offset: -3px; border-radius: 10px; position: relative; z-index: 1; }
 @media (max-height: 500px) and (orientation: landscape) { .items { padding: 2px 10px; } .item { min-height: 28px; font-size: 12px; } .tour { padding: 8px 12px; gap: 4px; } .tour p { font-size: 12px; } }
+
+/* v5: 리뷰 보완 */
+.card .kind { margin-left: 26px; max-width: calc(100% - 26px); white-space: nowrap; overflow: hidden; }
+.card p, .guide, .tour p { word-break: keep-all; overflow-wrap: anywhere; }
+.combo.soon { background: transparent; color: var(--gold); border: 1px dashed var(--gold); font-weight: 600; }
+.btn.small { min-height: 44px; min-width: 44px; } .relic { min-height: 36px; padding: 4px 12px; }
+.bypos { margin-top: 0; }
+@media (max-width: 720px) { .card .stance { margin-right: 2px; padding: 0 3px; } .card .kind { padding: 0 4px; font-size: 10.5px; } }
+@media (max-height: 500px) and (orientation: landscape) { .btn.small { min-height: 34px; } .relic { min-height: 28px; } }

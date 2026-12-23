@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=4';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=4';
-import { createSave } from './stock_deck_building-save.mjs?v=4';
+import * as E from './stock_deck_building-engine.mjs?v=5';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=5';
+import { createSave } from './stock_deck_building-save.mjs?v=5';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -38,6 +38,7 @@ const sfx = {
 };
 
 let toastTimer;
+function hideToast() { clearTimeout(toastTimer); toastEl.classList.remove('show'); }
 function toast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -81,6 +82,7 @@ function cardHtml(id, attrs = '', extra = '') {
 function posTags(p) {
   const tags = [];
   if (p.kind === 'opt') tags.push(`만기 D-${p.left}`);
+  if (p.kind === 'fut' && p.entry) { const at = Math.round(p.entry * (1 + (p.cut - 1) / (p.lev * p.dir))), now = E.assetOf(st, p.asset).price; tags.push(`${p.sub === 'future' ? '청산' : '반대매매'} ${at.toLocaleString('ko-KR')} (${pct(at / now - 1, 1)})`); }
   if (p.cap) tags.push('상승 제한');
   if (p.stop) tags.push('스탑로스');
   if (p.gainMult) tags.push(`상승 ×${p.gainMult}`);
@@ -151,7 +153,17 @@ function playScreen() {
 
   const sk = st.streak;
   const streak = sk.n > 0 ? `<span class="streak s-${sk.stance}">${STANCE_LABEL[sk.stance]} 기세 ${sk.n} · 다음 수급 ×${(1 + E.streakStep(st) * sk.n).toFixed(2)}</span>` : '';
-  const cs = E.combos(st).list.map((c) => `<span class="combo" title="${c.text}">${c.name} · ${c.text}</span>`).join('');
+  const done = E.combos(st), hint = [];
+  for (const a of ASSETS) {
+    const h = st.hits?.[a.id] ?? 0;
+    if (!a.index && h && Math.abs(h) < 3) hint.push(`${a.name} ${h > 0 ? '주도주' : '투매'}까지 ${3 - Math.abs(h)}장`);
+  }
+  const pk = st.pressure?.kospi ?? 0, ps = ASSETS.filter((a) => !a.index && st.pressure?.[a.id]);
+  if (!done.list.some((c) => c.id === 'pair')) {
+    if (pk && !ps.some((a) => st.pressure[a.id] * pk > 0)) hint.push(`종목도 ${pk > 0 ? '올리면' : '내리면'} 쌍끌이`);
+    else if (!pk && ps.length) hint.push('코스피도 같은 쪽으로 밀면 쌍끌이');
+  }
+  const cs = done.list.map((c) => `<span class="combo" title="${c.text}">${c.name} · ${c.text}</span>`).join('') + hint.slice(0, 2).map((h) => `<span class="combo soon">${h}</span>`).join('');
   let guide = `${streak}${cs}카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.`;
   if (selId) {
     const c = CARDS[selId];
@@ -168,7 +180,7 @@ function playScreen() {
         <div class="bar"><i style="width:${prog}%" class="${total >= target ? 'ok' : ''}"></i></div>
       </div>
       <div class="cash"><small>현금</small><b>${won(st.cash)}</b></div>
-      <div class="energy" aria-label="주문권 ${st.energy}개"><small>주문권</small><b>${'●'.repeat(Math.min(st.energy, 8))}${st.energy === 0 ? '0' : ''}</b></div>
+      <div class="energy" aria-label="주문권 ${st.energy}개"><small>주문권</small><b>${st.energy > 6 ? '● ×' + st.energy : '●'.repeat(st.energy) || '0'}</b></div>
     </header>
     <div class="board">
       <div class="col">
@@ -232,7 +244,7 @@ function modalHtml(m) {
       const moves = ASSETS.map((a) => `<li><span>${a.name}${Math.abs(r.pushed?.[a.id] ?? 0) > 1e-6 ? ` <small>내 수급 ${pct(r.pushed[a.id], 1)}p</small>` : ''}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
       const items = r.items.map((i) => `<li><span>${i.text}</span>${i.amount ? `<b class="${i.tone}">${won(i.amount)}</b>` : ''}</li>`).join('');
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>
-        <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${items ? `<ul class="items">${items}</ul>` : ''}
+        <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${r.byPos?.length ? `<h3 class="h">포지션별 손익</h3><ul class="items bypos">${[...r.byPos].sort((a, b) => b.pnl - a.pnl).map((b) => `<li><span>${b.label}</span><b class="${tone(b.pnl)}">${won(b.pnl)}</b></li>`).join('')}</ul>` : ''}${items ? `<ul class="items">${items}</ul>` : ''}
         <p class="sum">오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b> · 총자산 <b>${won(r.total)}</b></p>
         ${we ? `<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
         <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
@@ -324,7 +336,7 @@ function tryPlay(target) {
 
 async function endDay() {
   if (ui.busy) return;
-  ui.busy = true; ui.sel = null;
+  ui.busy = true; ui.sel = null; hideToast();
   const report = E.endDay(st);
   persist();
   ui.flash = true;

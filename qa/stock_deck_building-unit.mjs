@@ -300,16 +300,16 @@ test('쌍끌이와 롱숏 족보', () => {
   near(E.pressureEffect(b, 'bio'), -0.025, 1e-9);
 });
 
-test('수요일 장 마감에 중간 보상을 고르고, 고른 카드는 그 주에 나온다', () => {
+test('수요일 장 마감에 중간 보상을 고르고, 고른 카드는 뽑을 더미에 섞인다', () => {
   const st = fresh([]);
   st.day = 2;
   const r = E.endDay(st);
   assert.ok(r.midweek);
   assert.deepEqual([st.phase, st.day, st.offer.length], ['reward', 3, 3]);
   assert.equal(E.endDay(st), null);
-  const id = st.offer[1], n = st.deck.length;
+  const id = st.offer[1], n = st.deck.length, inDraw = st.draw.filter((c) => c === id).length;
   E.pickReward(st, 1);
-  assert.deepEqual([st.phase, st.deck.length, st.discard.at(-1)], ['play', n + 1, id]);
+  assert.deepEqual([st.phase, st.deck.length, st.draw.filter((c) => c === id).length], ['play', n + 1, inDraw + 1]);
 });
 
 test('강화: 수급 카드는 1.5배, 주문 카드는 비용 -1, 0코스트는 드로우', () => {
@@ -439,6 +439,33 @@ test('새 카드: 추격·손바뀜·기세 몰이·눌림목·분할 매도·�
   o.discard = ['split', 'bearherd'];
   E.playCard(o, 0);
   assert.deepEqual(o.hand, ['bearherd']);
+});
+
+test('리뷰 보완: CMA 하루 한 번, 지수 풋 공매도 리포트, 스탑로스는 청산을 막는다, 포지션별 손익', () => {
+  const c = fresh(['cma', 'cma']);
+  const cash = c.cash;
+  assert.ok(E.playCard(c, 0).ok);
+  assert.equal(c.cash, Math.round(cash * 1.015));
+  assert.equal(E.playCard(c, 0).ok, false);
+  close(c);
+  c.hand = ['cma']; c.energy = 3;
+  assert.ok(E.playCard(c, 0).ok);
+
+  const s = fresh(['put', 'shortreport']);
+  E.playCard(s, 0, 'kospi');
+  assert.ok(E.playCard(s, 0).ok);
+  near(s.pressure.kospi, -0.004 * 1.25, 1e-9);
+  assert.equal(s.hits.kospi, undefined);
+
+  const f = fresh(['futlong', 'stoploss', 'split'], { kospi: -0.08, semi: 0.05 });
+  E.playCard(f, 0); E.playCard(f, 1, 'semi');
+  close(f);
+  f.moves.kospi = -0.08; f.hand = ['stoploss']; f.energy = 3;
+  E.playCard(f, 0, f.positions.find((p) => p.kind === 'fut').id);
+  const r = close(f);
+  assert.ok(f.positions.some((p) => p.kind === 'fut'), '스탑로스를 건 날은 청산되지 않는다');
+  assert.ok(r.byPos.length >= 2 && r.byPos.every((b) => b.label && b.pnl));
+  assert.equal(r.byPos.reduce((a, b) => a + b.pnl, 0), r.pnl);
 });
 
 test('금액 표기', () => {
