@@ -228,7 +228,7 @@ try {
   await cdp.waitFor(`!!document.querySelector('[data-act="resume-run"]')`);
   const resumeText = await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').textContent`);
   console.log('  [SAVE/RESUME] Resume button:', resumeText.trim());
-  assert.ok(resumeText.includes('1주차 TUE'), `Expected 1주차 TUE, got: ${resumeText}`);
+  assert.ok(resumeText.includes('1주차 화'), `Expected 1주차 화, got: ${resumeText}`);
   await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
 

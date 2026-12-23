@@ -300,7 +300,7 @@ export const PERKS = [
   { id: 'feeder', ko: '피더', en: 'Feeder', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 1/5 확률로 재발동 (카드당 최대 +5)' },
   { id: 'fomo', ko: '포모 (FOMO)', en: 'FOMO', rarity: 'uncommon', cursed: false, desc: '단일 틱 +5% 이상 상승 시 현금 부족해도 1주 추가 매수' },
   { id: 'hostile_takeover', ko: '적대적 인수', en: 'Hostile Takeover', rarity: 'uncommon', cursed: false, desc: '큐에 제약 카드가 1장뿐이면 발동 후 삭제 + 빈 슬롯에 랜덤 알약' },
-  { id: 'poacher', ko: '밀렵꾼', en: 'Poacher', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 1/5 확률로 덱에서 삭제(덱 압축)' },
+  { id: 'poacher', ko: '밀렵꾼', en: 'Poacher', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 1/5 확률로 덱에서 삭제(덱 압축, 최소 덱 4장 유지)' },
   { id: 'risk_taker', ko: '모험가', en: 'Risk Taker', rarity: 'uncommon', cursed: false, desc: '주식 매수 시 현금 -$1,000까지 대출(레버리지) 허용' },
   { id: 'social_butterfly', ko: '인맥왕', en: 'Social Butterfly', rarity: 'uncommon', cursed: false, desc: '투자자 카드 발동마다 시장가치(Market Value) +2%' },
 
@@ -329,7 +329,7 @@ export const PERKS = [
 export const PERKS_BY_ID = Object.fromEntries(PERKS.map(p => [p.id, p]));
 
 export const PILLS = [
-  { id: 'narcotic',      ko: '마약성 진정제', en: 'Narcotic',      rarity: 'common',   desc: '큐 앞 3장을 잠금(Lock)하여 다음 날에도 유지' },
+  { id: 'narcotic',      ko: '마약성 진정제', en: 'Narcotic',      rarity: 'common',   desc: '큐 앞 3장을 잠금(Lock)하여 다음 날 큐 맨 앞에 유지' },
   { id: 'stimulant',     ko: '흥분제',       en: 'Stimulant',     rarity: 'uncommon', desc: '큐 1번째 카드의 발동 횟수 영구 +2' },
   { id: 'psychedelic',   ko: '환각제',       en: 'Psychedelic',   rarity: 'rare',     desc: '다음 애프터마켓 카드 드래프트를 희귀 카드로 보장' },
   { id: 'painkiller',    ko: '진통제',       en: 'Painkiller',    rarity: 'common',   desc: '현재 주간 시장 이벤트를 즉시 다른 이벤트로 리롤' },

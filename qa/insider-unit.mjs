@@ -253,4 +253,63 @@ test('Draft offers 3 distinct cards per side across 40 seeds (already fixed in v
   }
 });
 
+test('The Mirror transforms queue temporarily and restores original cardIds after day ends', () => {
+  const s = createRun({ seed: 'MIRROR1', characterId: 'insider', difficultyId: 'trainee' });
+  s.queue = [
+    { uid: 'm0', cardId: 'the_mirror', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'm1', cardId: 'bull_5', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'm2', cardId: 'bear_1', bonusPct: 0, bonusTriggers: 0 },
+  ];
+  s.deck = s.queue;
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  assert.equal(s.queue[0].cardId, 'the_mirror');
+  assert.equal(s.queue[1].cardId, 'bull_5');
+  assert.equal(s.queue[2].cardId, 'bear_1');
+});
+
+test('Psychedelic guarantees rare cards across all 3 draft slots when rare pool allows', () => {
+  for (let i = 0; i < 20; i++) {
+    const s = createRun({ seed: 'PSY' + i, characterId: 'insider', difficultyId: 'trainee' });
+    s.unlockedTypes = ['bull', 'bear', 'investor', 'system', 'bird'];
+    s.psychedelicNext = true;
+    executeDay(s, 'skip');
+    for (const o of [...s.draft.red, ...s.draft.green]) {
+      const def = CARDS.find(c => c.id === o.cardId);
+      assert.equal(def?.rarity, 'rare', `Expected rare on PSY${i}, got ${o.cardId} (${def?.rarity})`);
+    }
+  }
+});
+
+test('Computer rare draft rate is strictly higher (~2x) than Insider across 400 drafts', () => {
+  const countRares = (charId) => {
+    let rares = 0, total = 0;
+    for (let i = 0; i < 200; i++) {
+      const s = createRun({ seed: 'CMP' + i, characterId: charId, difficultyId: 'trainee' });
+      executeDay(s, 'skip');
+      // Check slots 0 and 2 (slot 1 is special-guaranteed)
+      for (const side of [s.draft.red, s.draft.green]) {
+        for (const idx of [0, 2]) {
+          total++;
+          const def = CARDS.find(c => c.id === side[idx].cardId);
+          if (def?.rarity === 'rare') rares++;
+        }
+      }
+    }
+    return rares / total;
+  };
+  const baseRate = countRares('insider');
+  const compRate = countRares('computer');
+  assert.ok(compRate > baseRate * 1.5, `Expected Computer rare rate (${compRate.toFixed(3)}) > 1.5x Insider (${baseRate.toFixed(3)})`);
+});
+
+test('Poacher never shrinks deck below 4 cards', () => {
+  const s = createRun({ seed: 'POACH1', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s, 'poacher', 10);
+  s.deck = Array.from({ length: 6 }, (_, i) => ({ uid: 'p' + i, cardId: 'bull_1', bonusPct: 0, bonusTriggers: 0 }));
+  s.queue = [...s.deck];
+  executeDay(s, 'skip');
+  assert.ok(s.deck.length >= 4, `Poacher shrank deck below 4: ${s.deck.length}`);
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);
