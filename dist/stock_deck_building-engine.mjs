@@ -49,7 +49,8 @@ export function posLabel(p) {
   switch (p.kind) {
     case 'stock': return n + (p.daytrade ? ' (단타)' : '');
     case 'etf': return { idx: '코스피 ETF', div: '고배당 ETF', cc: '커버드콜 ETF' }[p.sub];
-    case 'lev': return p.dir > 0 ? '레버리지 ETF 2X' : p.lev === 2 ? '곱버스 -2X' : '인버스 ETF';
+    case 'lev': if (p.sub === 'short') return `${n} 공매도`;
+      return p.dir > 0 ? '레버리지 ETF 2X' : p.lev === 2 ? '곱버스 -2X' : '인버스 ETF';
     case 'fut': return p.sub === 'future' ? (p.dir > 0 ? '선물 매수' : '선물 매도') + ` ${p.lev}배`
       : p.sub === 'margin' ? `${n} 신용 ${p.lev}배` : `${n} 공매도`;
     case 'opt': return `${n} ${p.dir > 0 ? '콜' : '풋'}옵션`;
@@ -345,7 +346,7 @@ export function playCard(st, handIndex, target = null) {
     case 'short': {
       const amt = spend(st, 0.3);
       if (!amt) return noCash;
-      addPos(st, { kind: 'fut', sub: 'short', asset: target, cost: amt, entry: assetOf(st, target).price, dir: -1, lev: 1.5, cut: 0.2 });
+      addPos(st, { kind: 'lev', sub: 'short', asset: target, cost: amt, entry: assetOf(st, target).price, dir: -1, lev: 1.2 });
       break;
     }
     case 'call': if (!buyOption(st, target, 1, 0.08)) return noCash; break;
@@ -435,7 +436,7 @@ export function endDay(st) {
       if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; note('커버드콜 ETF 분배금', d); }
     } else if (p.kind === 'lev') {
       let delta = p.value * p.lev * p.dir * r;
-      if (delta > 0 && has(st, 'beast')) delta *= 1.25;
+      if (delta > 0 && !p.sub && has(st, 'beast')) delta *= 1.25;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
     } else if (p.kind === 'fut') {

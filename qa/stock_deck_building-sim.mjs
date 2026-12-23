@@ -7,7 +7,7 @@ const BUY = new Set(['split', 'conviction', 'allin', 'daytrade', 'margin', 'sang
 
 const sigOf = (st, a) => st.signals[a].v + (st.signals[a].sure ? 0.5 : 0);
 const BULLPOS = (p) => (p.kind === 'stock' || (p.kind === 'fut' && p.dir > 0 && p.sub !== 'future') || (p.kind === 'opt' && p.dir > 0)) && p.asset !== 'kospi';
-const BEARPOS = (p) => ((p.kind === 'fut' && p.dir < 0 && p.sub === 'short') || (p.kind === 'opt' && p.dir < 0)) && p.asset !== 'kospi';
+const BEARPOS = (p) => ((p.dir < 0 && p.sub === 'short') || (p.kind === 'opt' && p.dir < 0)) && p.asset !== 'kospi';
 const big = (st, f) => st.positions.filter(f).sort((a, b) => b.value - a.value)[0]?.asset ?? null;
 
 // 신호 추종 봇: 그날 손패에 많은 성향으로 방향을 정하고, 포지션을 잡은 뒤 수급 카드로 민다.

@@ -264,6 +264,18 @@ test('수급을 아무리 실어도 가격제한폭을 넘지 못한다', () => 
   assert.equal(E.endDay(st).moves.ent, 0.3);
 });
 
+test('공매도는 내리는 날마다 불어난다', () => {
+  const st = fresh(['short'], { bio: -0.1 });
+  E.playCard(st, 0, 'bio');
+  const c = st.positions[0].cost;
+  assert.equal(E.posLabel(st.positions[0]), '새봄바이오 공매도');
+  E.endDay(st);
+  near(st.positions[0].value, c * 1.12);
+  st.moves.bio = -0.1;
+  E.endDay(st);
+  near(st.positions[0].value, c * 1.12 * 1.12, 3);
+});
+
 test('금액 표기', () => {
   assert.equal(E.won(10000000), '1,000만원');
   assert.equal(E.won(123456789), '1억 2,346만원');

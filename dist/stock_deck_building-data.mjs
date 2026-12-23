@@ -74,7 +74,7 @@ export const CARDS = {
   protput: { name: '보호 풋', cost: 1, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF와 같은 크기의 풋옵션을 삽니다. 만기일까지 하락 손실을 메워 줍니다.' },
   coveredcall: { name: '커버드콜', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF의 콜을 팔아 프리미엄을 바로 받습니다. 만기일까지 이 포지션의 상승은 하루 +1%까지만 반영됩니다.' },
   margin: { name: '신용 매수', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목을 2.5배로 삽니다. 담보의 80%를 잃으면 반대매매됩니다.' },
-  short: { name: '대차 공매도', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목의 하락에 1.5배로 겁니다. 오르면 그만큼 잃고, 담보의 80%를 잃으면 강제로 되삽니다.' },
+  short: { name: '대차 공매도', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목의 하루 등락과 반대로 1.2배 움직이는 포지션을 잡습니다. 내리는 날마다 불어나고, 오르면 그만큼 잃습니다.' },
 
   report: { name: '증권사 리포트', cost: 0, type: 'info', target: 'asset', rarity: 0, text: '고른 종목의 오늘 신호를 확정합니다. 확정된 신호는 틀리지 않습니다.' },
   news: { name: '뉴스 속보', cost: 0, type: 'info', target: 'none', rarity: 0, text: '카드 2장을 뽑습니다.' },
