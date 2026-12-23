@@ -250,9 +250,12 @@ test('지수를 밀면 종목이 민감도만큼 따라가고 선물이 크게 �
 test('반전은 쌓인 수급을 뒤집고, 군단은 덱의 같은 성향 수만큼 민다', () => {
   const st = fresh(['bearpush', 'flip', 'flip', 'bullarmy']);
   E.playCard(st, 0, 'fin');
+  const e0 = st.energy;
   assert.ok(E.playCard(st, 0, 'fin').ok);
   near(st.pressure.fin, 0.02, 1e-9);
+  assert.equal(st.energy, e0, '반전은 주문권을 쓰지 않는다');
   assert.equal(E.playCard(st, 0, 'bio').ok, false);
+  st.up.flip = true; E.playCard(st, 0, 'fin'); near(st.pressure.fin, -0.03, 1e-9); st.hand.unshift('flip');
   const bulls = st.deck.filter((id) => CARDS[id].stance === 'bull').length;
   st.streak = { stance: null, n: 0 };
   E.playCard(st, 1, 'bio');
@@ -411,6 +414,7 @@ test('새 카드: 추격·손바뀜·기세 몰이·눌림목·분할 매도·�
   near(st.pressure.semi, 0.02 + 0.01 * 1.25, 1e-9);
   E.playCard(st, 1);
   assert.deepEqual(st.streak, { stance: 'bear', n: 2 });
+  assert.equal(st.hand.length, 4, '손바뀜은 카드 1장을 뽑는다');
   E.playCard(st, 1, 'bio');
   near(st.pressure.bio, -0.02 * 1.5, 1e-9);
   E.playCard(st, 1);

@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=6';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=6';
-import { createSave } from './stock_deck_building-save.mjs?v=6';
+import * as E from './stock_deck_building-engine.mjs?v=7';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=7';
+import { createSave } from './stock_deck_building-save.mjs?v=7';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -150,7 +150,7 @@ function titleScreen() {
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></header>
+    <header class="hero"><img src="stock_deck_building-cover.svg?v=7" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">

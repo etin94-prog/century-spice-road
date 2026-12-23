@@ -1,6 +1,6 @@
 // 주식 대난투 브라우저 검사 (의존성 없음, Chrome DevTools Protocol): node qa/stock_deck_building-e2e.mjs
 // 새 게임 → 처음 안내 → 카드 사용 → 장 마감 → 수요일 보상 → 금요일 상점 → 이어하기, 세 화면 크기의 가로 넘침.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +15,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const server = spawn(process.execPath, [path.join(root, 'qa/serve.cjs')], { env: { ...process.env, QA_HTTP_PORT: String(port) }, stdio: 'ignore' });
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'stockdeck-e2e-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
-const stop = () => { try { chrome.kill(); } catch {} try { server.kill(); } catch {} };
+// Chrome은 자식 프로세스를 여럿 띄운다. 부모만 끝내면 자식이 잠깐 남아 출력 파이프와 프로필 폴더를 붙잡으므로 트리째 끝낸다.
+const stop = () => {
+  try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(chrome.pid), '/T', '/F'], { stdio: 'ignore' }); else chrome.kill('SIGKILL'); } catch {}
+  try { server.kill(); } catch {}
+};
 process.on('exit', stop);
 setTimeout(() => { console.error('FAIL 120초 안에 끝나지 않았습니다.'); process.exit(1); }, 120000).unref();
 
@@ -41,9 +45,18 @@ ws.onmessage = (e) => {
   if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
 };
-const send = (method, params = {}) => new Promise((r) => { const id = ++seq; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+let closed = false;
+ws.onclose = () => { closed = true; for (const [, r] of waiting) r({ dead: true }); waiting.clear(); };
+// 응답이 30초 안에 오지 않으면 어느 명령에서 멈췄는지 밝히고 실패한다.
+const send = (method, params = {}) => new Promise((r, j) => {
+  if (closed) return j(Error('Chrome 연결이 끊겼습니다: ' + method));
+  const id = ++seq, t = setTimeout(() => { waiting.delete(id); j(Error(`30초 동안 응답 없음: ${method} ${String(params.expression ?? params.url ?? '').slice(-160)}`)); }, 30000);
+  waiting.set(id, (m) => { clearTimeout(t); m.dead ? j(Error('Chrome 연결이 끊겼습니다: ' + method)) : r(m); });
+  ws.send(JSON.stringify({ id, method, params }));
+});
 async function js(expression) {
   const r = await send('Runtime.evaluate', { expression: `(async()=>{${expression}})()`, awaitPromise: true, returnByValue: true });
+  if (r.error) throw Error(r.error.message);
   if (r.result.exceptionDetails) throw Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
   return r.result.result.value;
 }
@@ -51,7 +64,14 @@ const HELPERS = `const q=(s)=>document.querySelector(s),qa=(s)=>[...document.que
   const click=async(a)=>{const b=q('[data-act="'+a+'"]:not([disabled])');if(!b)throw Error('버튼 없음: '+a);b.click();await sleep(60)};`;
 const run = (body) => js(HELPERS + body);
 const base = `http://127.0.0.1:${port}`;
-const open = async (file) => { await send('Page.navigate', { url: `${base}/${file}` }); await sleep(900); };
+const open = async (file) => {
+  await send('Page.navigate', { url: `${base}/${file}` });
+  for (let i = 0; i < 60; i++) { // 고정 대기 대신 화면이 그려질 때까지 기다린다
+    await sleep(100);
+    try { if (await js(`return document.readyState==='complete'&&!!document.querySelector('#app')?.firstElementChild`)) break; } catch {}
+  }
+  await sleep(250);
+};
 const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 900 });
 let n = 0;
 const step = async (name, fn) => { await fn(); n++; console.log('PASS', name); };
@@ -91,8 +111,11 @@ try {
   });
 
   await step('장 마감 보고서가 뜨고 다음 날로 넘어간다', async () => {
-    const r = await run(`await click('end');await sleep(150);const closing=qa('.tile.closing').length;await sleep(2600);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
+    const r = await run(`const t0=performance.now();await click('end');await sleep(150);const closing=qa('.tile.closing').length;while(!/장 마감/.test(q('dialog[open] h2')?.textContent??'')&&performance.now()-t0<6000)await sleep(40);window.__closeMs=Math.round(performance.now()-t0);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
     assert.deepEqual(r, ['1주차 월요일 장 마감', 7, '1주차 화요일']);
+    const ms = await run(`return window.__closeMs`);
+    console.log(`   장 마감 연출 ${ms}ms (건너뛰면 0.5초 안)`);
+    assert.ok(ms > 1200 && ms < 3500, '장 마감 연출 시간 ' + ms);
   });
 
   await step('수요일 장 마감에 중간 보상을 고른다', async () => {
@@ -182,6 +205,9 @@ try {
   assert.deepEqual(errors, [], '콘솔·페이지 오류');
   console.log(`\n${n} / ${n} PASS · 콘솔 오류 0`);
 } finally {
-  ws.close(); stop();
-  try { fs.rmSync(profile, { recursive: true, force: true }); } catch {}
+  try { await Promise.race([send('Browser.close'), sleep(1500)]); } catch {}
+  try { ws.close(); } catch {}
+  stop();
+  for (let i = 0; i < 10; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(200); } }
 }
+process.exit(process.exitCode ?? 0);

@@ -310,7 +310,7 @@ export function playCard(st, handIndex, target = null) {
     case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015, false); break;
     case 'flip': {
       if (!st.pressure[target]) return { ok: false, msg: '이 종목에는 오늘 쌓인 수급이 없습니다.' };
-      st.pressure[target] = -st.pressure[target];
+      st.pressure[target] = -st.pressure[target] * (up ? 1.5 : 1);
       if (st.hits[target]) st.hits[target] = -st.hits[target];
       msg = `${DEF[target].name} 수급 반전`; break;
     }
@@ -330,6 +330,7 @@ export function playCard(st, handIndex, target = null) {
     case 'swap': {
       if (!st.streak.n) return { ok: false, msg: '쌓인 기세가 없습니다.' };
       st.streak.stance = st.streak.stance === 'bull' ? 'bear' : 'bull';
+      draw = up ? 2 : 1;
       msg = `기세가 ${st.streak.stance === 'bull' ? '황소' : '곰'}로 넘어갔습니다`; break;
     }
     case 'hype': if (!st.streak.n) return { ok: false, msg: '쌓인 기세가 없습니다.' }; st.streak.n += 2; msg = `기세 ${st.streak.n}`; break;

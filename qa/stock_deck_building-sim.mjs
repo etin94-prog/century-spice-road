@@ -18,7 +18,9 @@ function decide(st, id, mode) {
   const idxBull = st.positions.some((p) => p.asset === 'kospi' && (p.dir ?? 1) > 0 && p.kind !== 'ipo');
   const idxBear = st.positions.some((p) => p.asset === 'kospi' && p.dir < 0);
   if (c.type === 'flow') {
-    if (id === 'flip') return null;
+    const want = mode === 'bull' ? 1 : -1;
+    if (id === 'flip') { const a = (mode === 'bull' ? bullAt : bearAt) ?? (mode === 'bull' ? idxBull : idxBear ? 'kospi' : null); return a && typeof a === 'string' && (st.pressure[a] ?? 0) * want < -0.005 ? { target: a } : null; }
+    if (id === 'swap') return st.streak.n >= 2 && st.streak.stance !== mode && st.hand.some((h) => CARDS[h].type === 'flow' && CARDS[h].stance === mode) ? {} : null;
     if (c.stance !== mode) return null;
     if (c.target === 'stock') { const a = mode === 'bull' ? bullAt : bearAt; return a ? { target: a } : null; }
     return (mode === 'bull' ? idxBull || bullAt : idxBear || bearAt) ? {} : null;
