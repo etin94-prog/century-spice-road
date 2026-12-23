@@ -189,6 +189,7 @@ export function openDay(state) {
   state.freeDiscardsLeft = ch.freeDiscards || 0;
   state.freeUpgradesLeft = ch.hasUpgrade ? 1 : 0;
   state.iceActiveToday = false;
+  state.lastReport = null;
 
   // Event & cursed perk start-of-day injections
   if (state.eventId === 'uncertainty') {

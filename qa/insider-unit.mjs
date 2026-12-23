@@ -312,4 +312,15 @@ test('Poacher never shrinks deck below 4 cards', () => {
   assert.ok(s.deck.length >= 4, `Poacher shrank deck below 4: ${s.deck.length}`);
 });
 
+test('New day clears previous day lastReport candles so yesterday candles do not linger', () => {
+  const s = createRun({ seed: 'CLEAR1', characterId: 'insider', difficultyId: 'trainee' });
+  executeDay(s, 'skip');
+  assert.ok(s.lastReport && Array.isArray(s.lastReport.ticks));
+  pickDraftCard(s, 'red', 0);
+  pickDraftCard(s, 'green', 0);
+  assert.equal(finishAftermarket(s).ok, true);
+  assert.equal(s.lastReport, null);
+  assert.equal(s.dayInWeek, 2);
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=11';
+} from './insider-data.mjs?v=12';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=11';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=11';
-import { createInsiderSave } from './insider-save.mjs?v=11';
-import { createTradingAudio } from './insider-audio.mjs?v=11';
+} from './insider-engine.mjs?v=12';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=12';
+import { createInsiderSave } from './insider-save.mjs?v=12';
+import { createTradingAudio } from './insider-audio.mjs?v=12';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -33,11 +33,16 @@ function perkSpriteIdx(p) {
   if (!p) return 6;
   if (p.cursed) return 4;
   if (/token|interest|antiwork|crowlike|consistent|runner/.test(p.id)) return 2;
-  if (/short|bear|reaper/.test(p.id)) return 1;
-  if (/rapid|sprint|double|control|pay_to/.test(p.id)) return 3;
-  if (/pharma|junky|hostile/.test(p.id)) return 5;
-  if (/lock|risk/.test(p.id)) return 7;
+  if (/short|bear|reaper|contrarian|poacher/.test(p.id)) return 1;
+  if (/rapid|sprint|double|control|pay_to|feeder|one_trick/.test(p.id)) return 3;
+  if (/pharma|junky|hostile|gorilla/.test(p.id)) return 5;
+  if (/lock|risk|fomo|recycler|efficient/.test(p.id)) return 7;
+  if (/harmony|lucky|strategist|social/.test(p.id)) return 6;
   return 0;
+}
+function perkShortLabel(p) {
+  if (!p?.ko) return '';
+  return p.ko.replace(/\s+/g, '').slice(0, 2);
 }
 function typeSpr(typeId, sm = false) {
   const idx = TYPE_IDX[typeId] ?? 0;
@@ -133,19 +138,24 @@ function isFullscreen() {
   return !!(document.fullscreenElement || document.webkitFullscreenElement);
 }
 async function toggleFullscreen() {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!isFullscreen() && !req) {
+    showToast('현재 브라우저는 전체화면 API를 지원하지 않습니다(홈 화면 추가 권장).');
+    return;
+  }
   try {
     if (isFullscreen()) {
       await (document.exitFullscreen?.() || document.webkitExitFullscreen?.());
     } else {
-      const el = document.documentElement;
-      await (el.requestFullscreen?.() || el.webkitRequestFullscreen?.());
+      await req.call(el);
       if (meta.landscape && screen.orientation?.lock) {
         screen.orientation.lock('landscape').catch(() => {});
       }
     }
     showToast(isFullscreen() ? '전체화면 활성화' : '전체화면 종료');
   } catch {
-    showToast('이 브라우저에서는 F11 또는 홈화면 추가로 전체화면을 쓸 수 있습니다.');
+    showToast('브라우저 보안 정책으로 전체화면 전환이 차단되었습니다(F11/홈 화면 추가).');
   }
   render();
 }
@@ -197,7 +207,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=11'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=12'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -335,7 +345,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v11 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v12 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -561,6 +571,7 @@ function renderGame() {
               const def = PERKS_BY_ID[pk.id];
               return `<button class="perk-slot ${def?.cursed ? 'cursed' : 'filled'}" data-act="inspect-perk" data-id="${pk.id}" title="${esc(def?.ko)}: ${esc(def?.desc)}">
                 ${perkSpr(def)}
+                <span class="perk-mini">${esc(perkShortLabel(def))}</span>
                 ${pk.stacks > 1 ? `<span class="perk-stack">×${pk.stacks}</span>` : ''}
               </button>`;
             }).join('')}
@@ -999,8 +1010,42 @@ document.addEventListener('drop', (e) => {
   dragFrom = -1;
 });
 
+// --- Touch / Pointer Drag Reordering (for mobile phones) ---
+let touchDragFrom = -1;
+let touchStartX = 0;
+let touchStartY = 0;
+let suppressClickAfterDrag = false;
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  const card = e.target.closest('.q-card[data-idx]');
+  if (!card || animating || !state || state.phase !== 'market') return;
+  touchDragFrom = Number(card.dataset.idx);
+  touchStartX = e.clientX;
+  touchStartY = e.clientY;
+});
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch' || touchDragFrom < 0) return;
+  const dx = e.clientX - touchStartX;
+  const dy = e.clientY - touchStartY;
+  const from = touchDragFrom;
+  touchDragFrom = -1;
+  if (Math.hypot(dx, dy) < 18) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const target = el?.closest?.('.q-card[data-idx]');
+  if (!target || !state || animating) return;
+  const to = Number(target.dataset.idx);
+  if (to !== from) {
+    suppressClickAfterDrag = true;
+    setTimeout(() => { suppressClickAfterDrag = false; }, 120);
+    const r = moveCard(state, from, to);
+    if (r.ok) { selectedSlot = to; sfx.click(); persist(); render(); }
+    else showToast(r.reason || '이동 불가');
+  }
+});
+
 // --- Click Delegation ---
 document.addEventListener('click', (e) => {
+  if (suppressClickAfterDrag) { suppressClickAfterDrag = false; return; }
   const btn = e.target.closest('[data-act]');
   if (!btn) return;
   const act = btn.dataset.act;
