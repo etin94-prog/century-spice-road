@@ -17,6 +17,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'stockdeck-e2e-'));
 const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${debug}`, `--user-data-dir=${profile}`, '--no-first-run', '--disable-gpu', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
 const stop = () => { try { chrome.kill(); } catch {} try { server.kill(); } catch {} };
 process.on('exit', stop);
+setTimeout(() => { console.error('FAIL 120초 안에 끝나지 않았습니다.'); process.exit(1); }, 120000).unref();
 
 async function connect() {
   for (let i = 0; i < 50; i++) {

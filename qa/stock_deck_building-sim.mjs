@@ -29,8 +29,10 @@ function decide(st, id, mode) {
   if (id === 'call') return sig(bullAt ?? best) >= 1 ? { target: bullAt ?? best } : null;
   if (id === 'put') return sig(bearAt ?? worst) <= 0 ? { target: bearAt ?? worst } : null;
   if (id === 'report') { const u = t.ids.filter((a) => !st.signals[a].sure).sort((a, b) => Math.abs(sig(b)) - Math.abs(sig(a)))[0]; return u ? { target: u } : null; }
-  if (['etf', 'lev', 'futlong', 'divetf', 'ccetf'].includes(id)) return idx >= 0 ? {} : null;
-  if (['inverse', 'inv2', 'futshort'].includes(id)) return idx <= 0 ? {} : null;
+  // 손에 든 지수 수급 카드로 밀 수 있는 만큼은 신호가 약해도 지수 포지션을 잡는다.
+  const idxPush = (card) => st.hand.filter((h) => h === card).length * (E.has(st, 'whale') ? 1 : 0.5);
+  if (['etf', 'lev', 'futlong', 'divetf', 'ccetf'].includes(id)) return idx + idxPush('bullindex') >= 0 ? {} : null;
+  if (['inverse', 'inv2', 'futshort'].includes(id)) return idx - idxPush('bearindex') <= 0 ? {} : null;
   if (id === 'follow') return Math.max(...stocks.map(sig)) >= 1 ? {} : null;
   if (id === 'straddle') return st.event && /금통위|실적|마녀/.test(st.event.title) ? {} : null;
   if (id === 'takeprofit' || id === 'cutloss' || id === 'stoploss') {
