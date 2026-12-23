@@ -87,8 +87,8 @@ function pickBest(st) {
   return i[0] > 0 ? i[1] : -1;
 }
 
-function run(seed, character, smart) {
-  const st = E.createRun({ seed, character });
+function run(seed, character, smart, difficulty = 'normal') {
+  const st = E.createRun({ seed, character, difficulty });
   let guard = 200;
   while (guard-- > 0) {
     if (st.phase === 'play') { playDay(st, smart); E.endDay(st); }
@@ -112,10 +112,13 @@ function run(seed, character, smart) {
 }
 
 const N = Number(process.argv[2] || 300);
-for (const character of Object.keys(CHARACTERS)) for (const smart of [true, false]) {
-  const rs = Array.from({ length: N }, (_, i) => run('SIM' + i, character, smart));
+const line = (label, rs) => {
   const wins = rs.filter((r) => r.won).length;
   const reach = Array.from({ length: 8 }, (_, w) => Math.round(100 * rs.filter((r) => r.week > w + 1 || r.won).length / N));
-  const avg = rs.reduce((s, r) => s + r.total, 0) / N;
-  console.log(`${character.padEnd(6)} ${smart ? '신호 추종' : '무작정  '} 승률 ${(100 * wins / N).toFixed(1).padStart(5)}%  주차별 통과% ${reach.join(' ')}  평균 배수 ${avg.toFixed(2)}`);
+  console.log(`${label} 승률 ${(100 * wins / N).toFixed(1).padStart(5)}%  주차별 통과% ${reach.join(' ')}  평균 배수 ${(rs.reduce((s, r) => s + r.total, 0) / N).toFixed(2)}`);
+};
+const many = (c, smart, d) => Array.from({ length: N }, (_, i) => run('SIM' + i, c, smart, d));
+for (const character of Object.keys(CHARACTERS)) {
+  for (const d of ['easy', 'normal', 'hard']) line(`${character.padEnd(6)} 신호 추종 ${d.padEnd(6)}`, many(character, true, d));
+  line(`${character.padEnd(6)} 무작정   normal`, many(character, false, 'normal'));
 }

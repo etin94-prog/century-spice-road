@@ -1,7 +1,7 @@
 // 주식 대난투 규칙 단위 테스트: node qa/stock_deck_building-unit.mjs
 import assert from 'node:assert/strict';
 import * as E from '../dist/stock_deck_building-engine.mjs';
-import { CARDS, RELICS, CHARACTERS, ASSETS, EVENTS, WEEK_TARGETS, WEEKS } from '../dist/stock_deck_building-data.mjs';
+import { CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, ASSETS, EVENTS, WEEK_TARGETS, WEEKS } from '../dist/stock_deck_building-data.mjs';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('PASS', name); };
@@ -352,6 +352,93 @@ test('덱에 맞물리는 원칙', () => {
   pure.day = 0; close(pure);
   assert.equal(pure.energy, 3);
   assert.equal(pure.hand.length, 5);
+});
+
+test('난이도는 주간 목표의 가파르기를 바꾼다', () => {
+  const t = (d) => E.targetFor(E.createRun({ seed: 'D', difficulty: d }), 8);
+  assert.deepEqual([t('easy'), t('normal'), t('hard')], [19100000, 23000000, 28200000]);
+  assert.equal(E.createRun({ seed: 'D', difficulty: 'nope' }).difficulty, 'normal');
+  for (const d of Object.values(DIFFICULTIES)) assert.ok(d.name && d.scale > 0);
+});
+
+test('찬스: 사고, 쓰고, 세 개까지만 든다', () => {
+  const st = fresh(['bullpush'], { kospi: -0.05, semi: -0.2 });
+  st.items = ['cashcall', 'wire', 'lock'];
+  st.energy = 1;
+  assert.ok(E.useItem(st, 0).ok);
+  assert.equal(st.energy, 3);
+  assert.ok(E.useItem(st, 0).ok);
+  assert.ok(ASSETS.every((a) => st.signals[a.id].sure));
+  assert.equal(st.signals.semi.v, -2);
+  E.playCard(st, 0, 'bio');
+  E.useItem(st, 0);
+  assert.deepEqual(st.items, []);
+  close(st);
+  assert.deepEqual(st.revert, {}, '물량 잠금을 쓰면 되돌림이 없다');
+
+  const shop = fresh([]);
+  shop.cash = 20000000; shop.day = 4;
+  const r = close(shop);
+  assert.ok(ITEMS[r.gift], '목표를 넘기면 찬스를 하나 받는다');
+  E.pickReward(shop, -1);
+  assert.equal(shop.shop.items.length, 2);
+  const cash = shop.cash;
+  assert.ok(E.buyItem(shop, shop.shop.items[0]).ok);
+  assert.ok(E.buyItem(shop, shop.shop.items[0]).ok);
+  assert.equal(shop.items.length, 3);
+  assert.ok(shop.cash < cash);
+});
+
+test('손실 보험과 추가 증거금', () => {
+  const st = fresh(['conviction', 'futlong'], { semi: -0.1, kospi: -0.08 });
+  E.playCard(st, 0, 'semi'); E.playCard(st, 0);
+  st.items = ['insure', 'shield'];
+  E.useItem(st, 0); E.useItem(st, 0);
+  const r = close(st);
+  assert.ok(r.items.some((i) => i.text === '손실 보험' && i.amount > 0));
+  st.moves.kospi = -0.08; st.items = ['shield']; E.useItem(st, 0);
+  close(st);
+  assert.ok(st.positions.some((p) => p.kind === 'fut'), '추가 증거금을 쓴 날은 청산되지 않는다');
+  st.moves.kospi = -0.01;
+  close(st);
+  assert.ok(!st.positions.some((p) => p.kind === 'fut'));
+});
+
+test('새 카드: 추격·손바뀜·기세 몰이·눌림목·분할 매도·롤오버·복기·예약 주문·자사주 매입', () => {
+  const st = fresh(['chase', 'bullpush', 'chase', 'swap', 'bearpush', 'hype']);
+  assert.equal(E.playCard(st, 0, 'semi').ok, false);
+  E.playCard(st, 1, 'semi'); E.playCard(st, 0, 'semi');
+  near(st.pressure.semi, 0.02 + 0.01 * 1.25, 1e-9);
+  E.playCard(st, 1);
+  assert.deepEqual(st.streak, { stance: 'bear', n: 2 });
+  E.playCard(st, 1, 'bio');
+  near(st.pressure.bio, -0.02 * 1.5, 1e-9);
+  E.playCard(st, 1);
+  assert.equal(st.streak.n, 5);
+
+  const b = fresh(['dip', 'dip', 'halfsell', 'buyback', 'reserve']);
+  E.assetOf(b, 'fin').lastR = -0.02;
+  assert.equal(E.playCard(b, 0, 'semi').ok, false);
+  assert.ok(E.playCard(b, 0, 'fin').ok);
+  assert.equal(b.streak.n, 2);
+  E.playCard(b, 2);
+  near(b.pressure.fin, 0.01 * 1.5, 1e-9);
+  const v = b.positions[0].value;
+  E.playCard(b, 1, b.positions[0].id);
+  assert.equal(b.positions[0].value, v / 2);
+  E.playCard(b, b.hand.indexOf('reserve'));
+  close(b);
+  assert.equal(b.energy, 5);
+
+  const o = fresh(['call', 'rollover', 'review']);
+  E.playCard(o, 0, 'ent');
+  const cash = o.cash, cost = o.positions[0].cost;
+  E.playCard(o, 0, o.positions[0].id);
+  assert.equal(o.positions[0].left, 9);
+  assert.equal(o.cash, cash - Math.round(cost * 0.3));
+  o.discard = ['split', 'bearherd'];
+  E.playCard(o, 0);
+  assert.deepEqual(o.hand, ['bearherd']);
 });
 
 test('금액 표기', () => {

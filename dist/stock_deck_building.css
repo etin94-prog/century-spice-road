@@ -159,3 +159,13 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media (max-width: 720px) { .grid .pick { width: calc(50% - 5px); } .grid .pick .card { width: 100%; } }
+
+.diffs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .diffs .btn.on { border-color: var(--gold); color: var(--gold); }
+.items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--line); }
+.item { min-height: 36px; padding: 4px 12px; border-radius: 12px; border: 1px solid #2c6b52; background: #16332a; color: #c9f0dd; font-size: 13px; text-align: left; } .item b { color: #8fe3bd; }
+.candles { width: 100%; height: 130px; display: block; } .candles line { stroke-width: 1.5; } .candles text { fill: var(--mute); font-size: 13px; }
+.candles .up line, .candles .up rect { stroke: var(--up); fill: var(--up); } .candles .down line, .candles .down rect { stroke: var(--down); fill: var(--down); }
+.tour { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); padding: 14px; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 40px #000a; z-index: 50; display: grid; gap: 8px; }
+.tour p { margin: 0; font-size: 14px; } .tour div { display: flex; justify-content: space-between; gap: 8px; } .tour .btn { background: #e4dfd0; border-color: #c9c2ae; color: var(--ink); } .tour .btn.primary { background: var(--ink); color: var(--gold); border-color: var(--ink); }
+.tour-on { outline: 3px solid var(--gold); outline-offset: -3px; border-radius: 10px; position: relative; z-index: 1; }
+@media (max-height: 500px) and (orientation: landscape) { .items { padding: 2px 10px; } .item { min-height: 28px; font-size: 12px; } .tour { padding: 8px 12px; gap: 4px; } .tour p { font-size: 12px; } }

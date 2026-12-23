@@ -1,6 +1,6 @@
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
-  ASSETS, CARDS, RELICS, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
+  ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP,
 } from './stock_deck_building-data.mjs';
 
@@ -41,7 +41,8 @@ export function randomSeed() {
 export const has = (st, relic) => st.relics.includes(relic);
 export const assetOf = (st, id) => st.assets.find((a) => a.id === id);
 export const totalAssets = (st) => Math.round(st.cash + st.positions.reduce((s, p) => s + p.value, 0));
-export const weekTarget = (st) => Math.round(st.startCash * WEEK_TARGETS[st.week - 1]);
+export const targetFor = (st, week) => Math.round(st.startCash * (1 + (WEEK_TARGETS[week - 1] - 1) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+export const weekTarget = (st) => targetFor(st, st.week);
 export const isWitching = (st) => (st.week === 4 || st.week === 8) && st.day === 3;
 
 export function posLabel(p) {
@@ -71,10 +72,11 @@ function optionValue(p, price) {
 }
 
 // ── 판 만들기
-export function createRun({ seed = randomSeed(), character = 'ant' } = {}) {
+export function createRun({ seed = randomSeed(), character = 'ant', difficulty = 'normal' } = {}) {
   const ch = CHARACTERS[character] ?? CHARACTERS.ant;
   const st = {
-    v: 1, seed, character, rng: hashSeed(seed + ':' + character),
+    v: 1, seed, character, difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal', rng: hashSeed(seed + ':' + character),
+    items: [], nextEnergy: 0,
     week: 1, day: 0, phase: 'play',
     cash: ch.cash, startCash: ch.cash,
     assets: ASSETS.map((a) => ({ id: a.id, price: a.price, hist: [a.price], lastR: 0, trend: 0 })),
@@ -154,7 +156,8 @@ function startDay(st) {
   st.today = { infoUsed: false, bull: false, bear: false, hedged: false };
   const stanceCount = (s) => st.deck.filter((id) => CARDS[id].stance === s).length;
   st.energy = ENERGY + (has(st, 'scalper') ? 1 : 0) + (has(st, 'fear') && idx.lastR < -0.02 ? 1 : 0)
-    + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0);
+    + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0) + (st.nextEnergy ?? 0);
+  st.nextEnergy = 0;
   drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0));
 }
 
@@ -192,7 +195,7 @@ export const cardCost = (st, id) => Math.max(0, CARDS[id].cost - (isUp(st, id) &
 export const streakStep = (st) => (has(st, 'trend') ? 0.4 : STREAK_STEP);
 // 옛 저장에 없는 칸을 채운다.
 export function upgrade(st) {
-  st.pressure ??= {}; st.revert ??= {}; st.streak ??= { stance: null, n: 0 }; st.hits ??= {}; st.up ??= {};
+  st.pressure ??= {}; st.revert ??= {}; st.streak ??= { stance: null, n: 0 }; st.hits ??= {}; st.up ??= {}; st.items ??= []; st.nextEnergy ??= 0; st.difficulty ??= 'normal';
   return st;
 }
 
@@ -246,6 +249,8 @@ const POS_RULE = {
   cutloss: (p) => p.kind !== 'ipo' && p.value < p.cost,
   protput: (p) => isEquity(p),
   coveredcall: (p) => isEquity(p) && !p.cap,
+  halfsell: (p) => p.kind !== 'ipo' && p.value >= 20000,
+  rollover: (p) => p.kind === 'opt',
   stoploss: (p) => p.kind !== 'opt' && p.kind !== 'ipo' && !p.stop,
 };
 
@@ -281,13 +286,13 @@ export function playCard(st, handIndex, target = null) {
   }
   const pos = t.type === 'pos' ? st.positions.find((p) => p.id === target) : null;
   const noCash = { ok: false, msg: '현금이 모자랍니다.' };
-  let msg = c.name, draw = 0;
+  let msg = c.name, draw = 0, extraStreak = 0;
   const stance = c.stance ?? null;
-  const streakN = !stance ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
+  const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
   const push = (asset, pp, hit = true) => {
     const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
     const sign = stance === 'bear' ? -1 : 1;
-    const v = (pp + bonus) * (up ? 1.5 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
+    const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 2.5 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
     if (hit) st.hits[asset] = (st.hits[asset] ?? 0) + sign;
     return v;
@@ -308,6 +313,50 @@ export function playCard(st, handIndex, target = null) {
       if (st.hits[target]) st.hits[target] = -st.hits[target];
       msg = `${DEF[target].name} 수급 반전`; break;
     }
+    case 'chase': case 'dump': {
+      if (((st.pressure[target] ?? 0) > 0) !== (id === 'chase') || !st.pressure[target]) return { ok: false, msg: id === 'chase' ? '오늘 내 수급으로 오르는 종목에만 씁니다.' : '오늘 내 수급으로 내리는 종목에만 씁니다.' };
+      msg = `${DEF[target].name} ${pct(push(target, 0.01))}p`; break;
+    }
+    case 'buyback': case 'shortreport': {
+      const mine = id === 'buyback'
+        ? st.positions.filter((p) => p.kind === 'stock' || (p.kind === 'fut' && p.sub === 'margin'))
+        : st.positions.filter((p) => p.sub === 'short' || (p.kind === 'opt' && p.dir < 0));
+      const ids = [...new Set(mine.map((p) => p.asset))].filter((a) => a !== INDEX);
+      if (!ids.length) return { ok: false, msg: '해당하는 포지션이 없습니다.' };
+      for (const a of ids) push(a, 0.01);
+      msg = `${c.name} · ${ids.length}종목`; break;
+    }
+    case 'swap': {
+      if (!st.streak.n) return { ok: false, msg: '쌓인 기세가 없습니다.' };
+      st.streak.stance = st.streak.stance === 'bull' ? 'bear' : 'bull';
+      msg = `기세가 ${st.streak.stance === 'bull' ? '황소' : '곰'}로 넘어갔습니다`; break;
+    }
+    case 'hype': if (!st.streak.n) return { ok: false, msg: '쌓인 기세가 없습니다.' }; st.streak.n += 2; msg = `기세 ${st.streak.n}`; break;
+    case 'dip': {
+      if (assetOf(st, target).lastR >= 0) return { ok: false, msg: '어제 내린 종목만 살 수 있습니다.' };
+      if (!buyStock(st, target, 0.3)) return noCash;
+      extraStreak = 1; break;
+    }
+    case 'halfsell': {
+      const half = Math.round(pos.value / 2);
+      st.cash += half; pos.value -= half; pos.cost = Math.round(pos.cost / 2);
+      if (pos.notional) pos.notional = Math.round(pos.notional / 2);
+      msg = `분할 매도 · ${won(half)}`; draw = 1; break;
+    }
+    case 'rollover': {
+      const fee = Math.round(pos.cost * 0.3);
+      if (st.cash < fee) return noCash;
+      st.cash -= fee; pos.left += 5; pos.days0 += 5;
+      msg = `롤오버 · 만기 D-${pos.left}`; break;
+    }
+    case 'review': {
+      const pool = st.discard.map((d, i) => [d, i]).filter(([d]) => CARDS[d].type === 'flow');
+      if (!pool.length) return { ok: false, msg: '버린 더미에 수급 카드가 없습니다.' };
+      const [got, at] = pool[Math.floor(rnd(st) * pool.length)];
+      st.discard.splice(at, 1); st.hand.push(got);
+      msg = `복기 · ${CARDS[got].name}`; break;
+    }
+    case 'reserve': st.nextEnergy = (st.nextEnergy ?? 0) + 2; msg = '내일 주문권 +2'; break;
     case 'split': if (!buyStock(st, target, 0.2)) return noCash; break;
     case 'conviction': if (!buyStock(st, target, 0.4)) return noCash; break;
     case 'allin': if (!buyStock(st, target, 1)) return noCash; break;
@@ -414,8 +463,8 @@ export function playCard(st, handIndex, target = null) {
   st.energy -= cost;
   if (up && c.cost === 0 && c.type !== 'flow') draw += 1;
   st.hand.splice(handIndex, 1);
-  if (stance) {
-    st.streak = { stance, n: streakN };
+  if (stance && id !== 'swap') {
+    st.streak = { stance, n: streakN + extraStreak };
     st.today[stance] = true;
     if (st.today.bull && st.today.bear && !st.today.hedged && has(st, 'longshort')) { st.today.hedged = true; st.energy += 1; }
   }
@@ -423,6 +472,33 @@ export function playCard(st, handIndex, target = null) {
   if (c.type === 'info' && !st.today.infoUsed) { st.today.infoUsed = true; if (has(st, 'research')) draw += 1; }
   if (draw) drawCards(st, draw);
   return { ok: true, msg };
+}
+
+// ── 찬스
+export function useItem(st, index) {
+  if (st.phase !== 'play') return { ok: false, msg: '지금은 쓸 수 없습니다.' };
+  const id = st.items[index];
+  if (!ITEMS[id]) return { ok: false, msg: '찬스가 없습니다.' };
+  switch (id) {
+    case 'cashcall': st.energy += 2; break;
+    case 'wire': for (const a of ASSETS) st.signals[a.id] = { v: bucket(st.moves[a.id], DEF[a.id].vol), sure: true }; break;
+    case 'lock': st.today.noRevert = true; break;
+    case 'reroll': { const n = st.hand.length; if (!n) return { ok: false, msg: '손패가 없습니다.' }; st.discard.push(...st.hand); st.hand = []; drawCards(st, n); break; }
+    case 'insure': st.today.insure = true; break;
+    case 'shield': st.today.shield = true; break;
+  }
+  st.items.splice(index, 1);
+  return { ok: true, msg: `${ITEMS[id].name} 사용` };
+}
+function gainItem(st, id) { if (st.items.length >= ITEM_LIMIT) return false; st.items.push(id); return true; }
+export function buyItem(st, id) {
+  if (st.phase !== 'shop' || !st.shop.items?.includes(id)) return { ok: false, msg: '살 수 없습니다.' };
+  if (st.items.length >= ITEM_LIMIT) return { ok: false, msg: `찬스는 ${ITEM_LIMIT}개까지만 들 수 있습니다.` };
+  if (st.cash < ITEMS[id].price) return { ok: false, msg: '현금이 모자랍니다.' };
+  st.cash -= ITEMS[id].price;
+  st.items.push(id);
+  st.shop.items.splice(st.shop.items.indexOf(id), 1);
+  return { ok: true, msg: `${ITEMS[id].name} 획득` };
 }
 
 // ── 장 마감
@@ -440,7 +516,7 @@ export function endDay(st) {
     moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
   }
   st.revert = {};
-  for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
 
   for (const a of st.assets) {
     a.lastR = moves[a.id];
@@ -475,7 +551,7 @@ export function endDay(st) {
       let v = p.cost * (1 + p.lev * p.dir * (price / p.entry - 1));
       if (p.stop) v = Math.max(v, p.value * 0.98);
       p.value = Math.round(v);
-      if (p.value <= p.cost * p.cut) {
+      if (p.value <= p.cost * p.cut && !st.today.shield) {
         const back = closePos(st, p);
         st.stats.liquidations++;
         note(`${posLabel(p)} ${p.sub === 'future' ? '강제 청산' : '반대매매'}`, back - old, 'down');
@@ -515,6 +591,7 @@ export function endDay(st) {
     const back = Math.round(-dayPnl * 0.25);
     st.cash += back; note('분산 투자 · 손실 완충', back);
   }
+  if (st.today.insure && dayPnl < 0) { const back = Math.round(-dayPnl * 0.5); st.cash += back; note('손실 보험', back); }
   if (friday) {
     for (const p of st.positions) {
       if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.02); st.cash += d; note('고배당 ETF 분배금', d); }
@@ -551,6 +628,8 @@ export function endDay(st) {
   if (!ok) { st.phase = 'over'; return report; }
   if (has(st, 'compound')) { const i = Math.round(st.cash * 0.02); st.cash += i; report.interest = i; }
   if (st.week >= WEEKS) { st.phase = 'won'; return report; }
+  const ids = Object.keys(ITEMS), gift = ids[Math.floor(rnd(st) * ids.length)];
+  if (gainItem(st, gift)) report.gift = gift;
   st.phase = 'reward';
   st.offer = rollOffer(st, 3);
   return report;
@@ -582,7 +661,7 @@ export function pickReward(st, index, asUpgrade = false) {
   st.offer = null;
   if (st.midweek) { st.midweek = false; st.phase = 'play'; return true; }
   const relics = shuffle(st, Object.keys(RELICS).filter((id) => !has(st, id))).slice(0, 2);
-  st.shop = { relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false, upgradePrice: 400000, upgraded: false };
+  st.shop = { items: shuffle(st, Object.keys(ITEMS)).slice(0, 2), relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false, upgradePrice: 400000, upgraded: false };
   st.phase = 'shop';
   return true;
 }
