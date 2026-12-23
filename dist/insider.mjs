@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=9';
+} from './insider-data.mjs?v=11';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=9';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=9';
-import { createInsiderSave } from './insider-save.mjs?v=9';
-import { createTradingAudio } from './insider-audio.mjs?v=9';
+} from './insider-engine.mjs?v=11';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=11';
+import { createInsiderSave } from './insider-save.mjs?v=11';
+import { createTradingAudio } from './insider-audio.mjs?v=11';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -101,6 +101,10 @@ function getComboProgressText(state, comboCount) {
 }
 
 let toastTimer = null;
+function hideToast() {
+  clearTimeout(toastTimer);
+  toastEl.classList.remove('show');
+}
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -182,6 +186,7 @@ function sanitizeRun(s) {
   if (!['market', 'aftermarket', 'connection', 'week_summary', 'victory', 'gameover'].includes(s.phase)) s.phase = 'market';
   if (s.phase === 'aftermarket' && (!s.draft || !s.shop)) s.phase = 'market';
   if (s.phase === 'connection' && (!s.connectionOffer || !Array.isArray(s.connectionOffer.types))) s.phase = 'market';
+  if (s.phase === 'gameover') return null;
   return s;
 }
 
@@ -192,7 +197,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=9'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=11'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -220,23 +225,23 @@ let tutStep = -1;
 const TUTORIAL_STEPS = [
   {
     target: '.target-box',
-    title: '사수 · 1/5 목표와 잔고',
-    body: '반갑네, 견습생! 팀에 합류한 걸 환영하네. 오른쪽 빨간 박스가 [이번 주 목표], 초록 박스가 [사용 가능 잔고]야. 매주 금요일까지 목표액 이상을 맞추면 통과일세!',
+    title: '사수 · 1/5 목표와 잔고 · 월요일 리셋',
+    body: '반갑네! 매주 금요일까지 목표액 이상을 맞추면 통과일세. 월요일마다 현금은 $1,000으로 초기화되지만 주가는 그대로 이월된다는 점을 꼭 기억하게!',
   },
   {
     target: '.chart-box',
-    title: '사수 · 2/5 실시간 차트 & 알약',
-    body: '여기가 실시간 주가 차트야. 장이 열리면 카드가 한 장씩 발동하며 캔들과 거래량이 움직이고, 연속 상승/대폭락에 맞춰 효과음과 BGM이 반응하네. 오른쪽 위 알약 슬롯에서 보유 알약 2개를 동시에 보고 바로 쓸 수 있어.',
+    title: '사수 · 2/5 실시간 차트 & 알약·토큰',
+    body: '장이 열리면 카드가 한 장씩 발동하며 캔들이 움직이네. 토큰(●)은 카드 이동·버리기·리롤·알약·특전 구매에 쓰고, 매일 5T마다 이자도 붙는다네.',
   },
   {
     target: '.queue-zone',
     title: '사수 · 3/5 대기열 카드 & 콤보',
-    body: '아래 대기열 카드가 왼쪽부터 순서대로 발동하네. 같은 타입 카드 5장 이상을 붙이면 흰 대각선 콤보가 켜져 2회 발동 + 보너스 토큰을 주지! 매일 첫 이동/버리기는 무료라네.',
+    body: '카드가 왼쪽부터 순서대로 발동하네. 같은 타입 5장+ 인접 시 콤보(2회 발동+보너스 토큰)! 카드를 버리면 덱에서 새 카드가 그 자리에 들어오고, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료라네.',
   },
   {
     target: '.trade-pair',
-    title: '사수 · 4/5 TRADE vs SKIP',
-    body: '[TRADE]는 전액 매수 → 장 마감 자동 매도! [SKIP]은 0주 상태로 +10 토큰을 얻지만 카드가 주가를 그대로 움직이므로, 월요일 $1,000 리셋 전 주가를 낮출 때 쓰면 핵심 전략이 되네!',
+    title: '사수 · 4/5 TRADE vs SKIP (주가 관리)',
+    body: '[TRADE]는 전액 매수 → 장 마감 매도! 주가가 현금보다 비싸지면 매수 불가(탈락)가 되네. [SKIP]은 0주 상태로 +10 토큰을 얻지만 카드가 주가를 그대로 움직이니, 레드 카드와 함께 주가를 낮출 때 쓰게!',
   },
   {
     target: '.chart-head-left',
@@ -257,7 +262,7 @@ function recordSeen(s) {
 }
 function persist() {
   recordSeen(state);
-  meta.run = state;
+  meta.run = (state && state.phase !== 'gameover') ? state : null;
   saveApi.save(meta);
 }
 function esc(s) {
@@ -324,12 +329,13 @@ function renderTitle() {
   const ch = CHARS_BY_ID[selChar] || CHARACTERS[0];
   const diff = DIFFS_BY_ID[selDiff] || DIFFICULTIES[0];
   const fsOn = isFullscreen();
+  const canResume = state && state.phase !== 'gameover';
   app.innerHTML = `
     <div class="title-wrap">
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v11 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -338,7 +344,7 @@ function renderTitle() {
           <button class="pill-btn" data-act="open-options">⚙ 옵션</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
           <button class="pill-btn" data-act="open-help">튜토리얼</button>
-          ${state ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
+          ${canResume ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
         </div>
       </div>
@@ -351,7 +357,7 @@ function renderTitle() {
           원작 실플레이 화면과 동일한 구조(상단 차트/애프터마켓 · 중앙 자산가치 · 하단 10장 큐 · 우측 특전/목표/잔고)로 제작되었습니다.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn-trade" style="min-height:42px;padding:6px 20px;font-size:14px" data-act="start-run">▶ 새 런 시작 (${esc(ch.ko)} · ${esc(diff.ko)})</button>
-            ${state ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${DAY_NAMES[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
+            ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
             <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)" value="${esc(seedInput)}" style="background:#040a07;color:var(--neon);border:1.5px solid var(--neon-dim);border-radius:4px;padding:8px 10px;min-height:40px;width:155px;font-family:var(--mono)">
           </div>
         </div>
@@ -457,6 +463,7 @@ function renderGame() {
   const dTotal = state.endless ? '∞' : state.totalWeeks * 5;
   const wTotal = state.endless ? '∞' : state.totalWeeks;
 
+  const canResume = state && state.phase !== 'gameover';
   app.innerHTML = `
     <div class="crt-frame">
       <div class="crt-body">
@@ -583,7 +590,7 @@ function renderGame() {
           ${isChartMode ? `
             <div class="trade-pair">
               <button class="btn-trade" data-act="exec-trade" ${animating || estShares <= 0 ? 'disabled' : ''}>
-                ${t.trade}<small>${estShares > 0 ? '+0 TOKEN' : '매수 불가'}</small>
+                ${t.trade}<small>${estShares > 0 ? '+0 TOKEN' : 'SKIP으로 주가 조정'}</small>
               </button>
               <button class="btn-skip" data-act="exec-skip" ${animating || !allowSkip ? 'disabled' : ''}>
                 ${t.skip}<small>+${skipTok} TOKENS</small>
@@ -592,7 +599,7 @@ function renderGame() {
             ${allowShort ? `<button class="btn-short" data-act="exec-short" ${animating ? 'disabled' : ''}>${t.short}</button>` : ''}
           ` : `
             <div class="trade-pair" style="grid-template-columns:1fr">
-              ${state.phase === 'aftermarket' ? `<button class="btn-trade" data-act="finish-am" ${canFinishAftermarket(state) ? '' : 'disabled'}>${t.start}<small>${canFinishAftermarket(state) ? '선택 완료' : '레드+그린 선택 필요'}</small></button>` : ''}
+              ${state.phase === 'aftermarket' ? `<button class="btn-trade" data-act="finish-am" ${canFinishAftermarket(state) ? '' : 'disabled'}>${t.start}<small>${canFinishAftermarket(state) ? '선택 완료' : (state.perkChoices ? '특전 선택/스킵 필요' : '레드+그린 선택 필요')}</small></button>` : ''}
               ${state.phase === 'week_summary' ? `<button class="btn-trade" data-act="next-week">다음 주차 →</button>` : ''}
               ${state.phase === 'victory' ? `<button class="btn-trade" data-act="enter-endless">무한 모드 →</button>` : ''}
               ${state.phase === 'gameover' ? `<button class="btn-skip" data-act="go-title">새 런 시작</button>` : ''}
@@ -829,8 +836,8 @@ async function runAnimatedDay(mode) {
       animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${pctVal >= 0 ? '+' : ''}${pctVal}%`;
       render();
 
-      const baseMs = isBig ? 320 : (isCombo ? 165 : 220);
-      await new Promise(r => setTimeout(r, Math.max(38, Math.round(baseMs / speed))));
+      const baseMs = mode === 'skip' ? 90 : (isBig ? 320 : (isCombo ? 165 : 220));
+      await new Promise(r => setTimeout(r, Math.max(24, Math.round(baseMs / speed))));
     }
   } finally {
     audio.setIntense(false);
@@ -937,10 +944,10 @@ function showPerkModal(def, stacks = 1, isPassive = false) {
 
 function showHelpModal() {
   openModal('INSIDER TRADING · 규칙', `
-    <p><b>1.</b> 매주 금요일까지 잔고(BALANCE)를 목표(TARGET) 이상으로 맞추세요. 월요일 잔고는 $1,000으로 리셋되지만 주가는 이월됩니다.</p>
-    <p><b>2.</b> <b>TRADE</b>(전액 매수→장 마감 매도) vs <b>SKIP</b>(0주 +10T, <b>단 카드는 발동해 주가를 움직임</b>).</p>
-    <p><b>3.</b> 같은 타입 카드 5장+ 인접 시 흰 대각선 <b>콤보(2회 발동 + 보너스 토큰)</b>! 매일 첫 이동/버리기는 무료입니다.</p>
-    <p><b>4.</b> 하단 초록 바에서 <b>↔ 가로</b> / <b>⛶ 전체</b> / <b>♪ BGM</b> / <b>튜토</b>를 언제든 전환할 수 있습니다.</p>
+    <p><b>1.</b> 매주 금요일까지 잔고(BALANCE)를 목표(TARGET) 이상으로 맞추세요. <b>월요일 잔고는 $1,000으로 리셋되지만 주가는 이월</b>됩니다.</p>
+    <p><b>2.</b> <b>TRADE</b>(전액 매수→장 마감 매도) vs <b>SKIP</b>(0주 +10T, <b>카드는 발동해 주가를 움직임</b>). 주가가 현금보다 비싸지면 매수 불가(탈락)이므로 레드 카드와 SKIP으로 주가를 낮춰야 합니다.</p>
+    <p><b>3.</b> 같은 타입 카드 5장+ 인접 시 흰 대각선 <b>콤보(2회 발동 + 보너스 토큰)</b>! 카드를 버리면 덱에서 새 카드가 들어오며, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료입니다.</p>
+    <p><b>4.</b> <b>토큰(●)</b>은 이동·버리기·리롤·알약·특전 구매에 사용하며 5T당 매일 이자가 붙습니다. 상단 [메뉴]·[⚙ 옵션]에서 화면·소리·언어를 조절할 수 있습니다.</p>
   `);
 }
 function showDeckModal() {
@@ -1065,14 +1072,18 @@ document.addEventListener('click', (e) => {
   if (act === 'open-deck' && state) { showDeckModal(); return; }
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
-  if (act === 'go-title') { uiScreen = 'title'; tutStep = -1; render(); return; }
+  if (act === 'go-title') {
+    hideToast();
+    if (state && state.phase === 'gameover') { state = null; meta.run = null; persist(); }
+    uiScreen = 'title'; tutStep = -1; render(); return;
+  }
   if (act === 'reset-save') {
     state = null; meta.run = null; animating = false; animTicks = []; animIdx = -1; tutStep = -1;
     uiScreen = 'title'; persist(); render();
     showToast('저장 데이터를 초기화했습니다.');
     return;
   }
-  if (act === 'resume-run' && state) { uiScreen = 'play'; render(); return; }
+  if (act === 'resume-run' && state && state.phase !== 'gameover') { uiScreen = 'play'; render(); return; }
 
   if (act === 'start-run') {
     const inp = document.getElementById('seed-input');

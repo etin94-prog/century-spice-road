@@ -340,7 +340,7 @@ export function usePill(state, slotIdx) {
   switch (pillId) {
     case 'narcotic':
       for (let i = 0; i < Math.min(3, state.queue.length); i++) state.queue[i].locked = true;
-      msg = '큐 앞 3장 잠금 완료';
+      msg = '큐 앞 3장 잠금 (다음 날 큐 맨 앞 유지)';
       break;
     case 'stimulant':
       if (state.queue.length > 0) state.queue[0].bonusTriggers = (state.queue[0].bonusTriggers || 0) + 2;
@@ -441,7 +441,7 @@ export function executeDay(state, mode = 'trade') {
     const buyingPower = state.balance + credit;
     boughtShares = Math.floor(buyingPower / state.price);
     if (boughtShares <= 0) {
-      return { ok: false, reason: `매수 불가! 주가($${state.price.toFixed(2)})가 가용 자금($${buyingPower.toFixed(0)})보다 높습니다.` };
+      return { ok: false, reason: `매수 불가! 주가($${state.price.toFixed(2)}) > 가용 자금($${buyingPower.toFixed(0)}). SKIP·레드 카드·독약/수면제로 주가를 낮추세요.` };
     }
     leftoverCash = state.balance - boughtShares * state.price;
     state.shares = boughtShares;
@@ -553,7 +553,7 @@ export function executeDay(state, mode = 'trade') {
 
 function rollCardOffer(state, rng, color) {
   const ch = CHARS_BY_ID[state.characterId];
-  const rareProb = state.psychedelicNext ? 0.95 : (ch?.rareBoost ? 0.34 : 0.22);
+  const rareProb = state.psychedelicNext ? 1.0 : (ch?.rareBoost ? 0.44 : 0.22);
   const uncomProb = 0.44;
   const eligible = CARDS.filter(c => c.color === color && c.rarity !== 'unique' && state.unlockedTypes.includes(c.type));
   const specials = eligible.filter(c => c.special || c.allTypes || c.maxUses);
@@ -561,8 +561,8 @@ function rollCardOffer(state, rng, color) {
   const pickedIds = new Set();
   for (let i = 0; i < 3; i++) {
     let pool;
-    // Guarantee slot 2 has a special mechanic card (like Calf/Cub/Trap/Scale/etc.) so early drafts feel varied!
-    if (i === 1 && specials.length > 0) {
+    // Guarantee slot 2 has a special mechanic card unless Psychedelic guarantees Rare!
+    if (i === 1 && !state.psychedelicNext && specials.length > 0) {
       pool = specials.filter(c => !pickedIds.has(c.id));
       if (!pool.length) pool = specials;
     } else {
@@ -595,11 +595,9 @@ export function buildAftermarket(state, rng) {
   state.psychedelicNext = false;
 
   const { pillPrice, perkPrice } = getShopPrices(state);
+  const shopPills = rng.shuffle(PILLS).slice(0, 2);
   state.shop = {
-    pills: [
-      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
-      { pillId: rng.pick(PILLS).id, price: pillPrice, bought: false },
-    ],
+    pills: shopPills.map(p => ({ pillId: p.id, price: pillPrice, bought: false })),
     perkBox: { price: perkPrice, opened: false },
   };
   state.perkChoices = null;
@@ -653,7 +651,9 @@ export function buyPill(state, idx) {
   if (junky > 0) state.tokens += 2 * junky;
 
   if (state.eventId === 'demand_shock_e') {
-    item.pillId = rng.pick(PILLS).id; // Refills immediately on Demand Shock!
+    const otherIds = new Set(state.shop.pills.filter((_, j) => j !== idx).map(p => p.pillId));
+    const refillPool = PILLS.filter(p => !otherIds.has(p.id));
+    item.pillId = rng.pick(refillPool.length ? refillPool : PILLS).id; // Refills immediately on Demand Shock without duplicating other slot!
   } else {
     item.bought = true;
   }
@@ -711,7 +711,12 @@ export function canFinishAftermarket(state) {
 }
 
 export function finishAftermarket(state) {
-  if (!canFinishAftermarket(state)) return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
+  if (!canFinishAftermarket(state)) {
+    if (state.perkChoices) {
+      return { ok: false, reason: '특전 상자에서 특전을 선택하거나 건너뛰세요' };
+    }
+    return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
+  }
   state.draft = null;
   state.shop = null;
   state.dayInWeek++;
