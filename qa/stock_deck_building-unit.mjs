@@ -240,11 +240,11 @@ test('지수를 밀면 종목이 민감도만큼 따라가고 선물이 크게 �
   const st = fresh(['futlong', 'bullindex', 'bullindex']);
   E.playCard(st, 0);
   E.playCard(st, 0); E.playCard(st, 0);
-  near(E.pressureEffect(st, 'kospi'), 0.004 * 2.75, 1e-9);
-  near(E.pressureEffect(st, 'batt'), 0.004 * 2.75 * 1.4, 1e-9);
+  near(E.pressureEffect(st, 'kospi'), 0.006 * 2.75, 1e-9);
+  near(E.pressureEffect(st, 'batt'), 0.006 * 2.75 * 1.4, 1e-9);
   const m = st.positions[0].cost;
   close(st);
-  near(st.positions[0].value, m * (1 + 6 * 0.011), m * 0.002);
+  near(st.positions[0].value, m * (1 + 6 * 0.0165), m * 0.002);
 });
 
 test('반전은 쌓인 수급을 뒤집고, 군단은 덱의 같은 성향 수만큼 민다', () => {
@@ -292,7 +292,7 @@ test('쌍끌이와 롱숏 족보', () => {
   const a = fresh(['bullindex', 'bullpush']);
   E.playCard(a, 0); E.playCard(a, 0, 'semi');
   assert.deepEqual(E.combos(a).list.map((c) => c.name), ['쌍끌이']);
-  near(E.pressureEffect(a, 'kospi'), 0.004 * 1.5, 1e-9);
+  near(E.pressureEffect(a, 'kospi'), 0.006 * 1.5, 1e-9);
   const b = fresh(['bullpush', 'bearpush']);
   E.playCard(b, 0, 'semi'); E.playCard(b, 0, 'bio');
   assert.deepEqual(E.combos(b).list.map((c) => c.name), ['롱숏']);
@@ -418,6 +418,8 @@ test('새 카드: 추격·손바뀜·기세 몰이·눌림목·분할 매도·�
 
   const b = fresh(['dip', 'dip', 'halfsell', 'buyback', 'reserve']);
   E.assetOf(b, 'fin').lastR = -0.02;
+  assert.ok(E.playCard(fresh(['dip']), 0, 'semi').ok, '첫 거래일은 아무 종목이나');
+  for (const x of b.assets) x.hist.push(x.price);
   assert.equal(E.playCard(b, 0, 'semi').ok, false);
   assert.ok(E.playCard(b, 0, 'fin').ok);
   assert.equal(b.streak.n, 2);
@@ -466,6 +468,79 @@ test('리뷰 보완: CMA 하루 한 번, 지수 풋 공매도 리포트, 스탑�
   assert.ok(f.positions.some((p) => p.kind === 'fut'), '스탑로스를 건 날은 청산되지 않는다');
   assert.ok(r.byPos.length >= 2 && r.byPos.every((b) => b.label && b.pnl));
   assert.equal(r.byPos.reduce((a, b) => a + b.pnl, 0), r.pnl);
+});
+
+test('곰 카드 보강: 데드캣 숏·하락 단타·숏 불타기·공매도 급습·투자의견 하향', () => {
+  const st = fresh(['deadcat', 'shortday', 'bearraid', 'downgrade'], { semi: -0.05, bio: -0.03, fin: -0.02, kospi: 0 });
+  E.assetOf(st, 'semi').lastR = 0.03; E.assetOf(st, 'semi').hist.push(71000, 71000);
+  E.assetOf(st, 'bio').lastR = -0.01; E.assetOf(st, 'bio').hist.push(92000, 92000);
+  assert.equal(E.playCard(st, 0, 'bio').ok, false);
+  st.energy = 5;
+  assert.ok(E.playCard(st, 0, 'semi').ok);
+  assert.deepEqual(st.streak, { stance: 'bear', n: 2 });
+  assert.ok(E.playCard(st, 0, 'bio').ok);
+  assert.ok(E.playCard(st, 0, 'fin').ok);
+  assert.ok(st.pressure.fin < -0.015);
+  assert.ok(E.playCard(st, 0, 'ent').ok);
+  assert.ok(st.signals.ent.sure && st.pressure.ent < 0);
+  const before = E.totalAssets(st);
+  close(st);
+  assert.ok(E.totalAssets(st) > before, '내린 날 공매도는 번다');
+  assert.ok(!st.positions.some((p) => p.daytrade), '하락 단타는 장 마감에 정리된다');
+  st.hand = ['shortadd']; st.energy = 3;
+  const p = st.positions.find((q) => q.sub === 'short' && q.value > q.cost), v = p.value;
+  assert.ok(E.playCard(st, 0, p.id).ok);
+  assert.ok(p.value > v);
+  const bull = Object.values(CARDS).filter((c) => c.stance === 'bull').length, bear = Object.values(CARDS).filter((c) => c.stance === 'bear').length;
+  assert.deepEqual([bull, bear], [30, 21]);
+});
+
+test('전용 카드는 그 투자자에게만 나오고, 덱이 기울면 그쪽 카드가 더 자주 나온다', () => {
+  const only = Object.entries(CARDS).filter(([, c]) => c.only);
+  assert.equal(only.length, 8);
+  for (const [, c] of only) assert.ok(CHARACTERS[c.only]);
+  const seen = (character, deck) => {
+    const out = {};
+    for (let i = 0; i < 300; i++) {
+      const st = E.createRun({ seed: 'OFF' + i, character });
+      if (deck) st.deck = [...deck];
+      st.cash = 99000000; st.day = 4; st.hand = [];
+      E.endDay(st);
+      for (const id of st.offer) out[id] = (out[id] ?? 0) + 1;
+    }
+    return out;
+  };
+  const ant = seen('ant');
+  assert.ok(ant.bigbuy > 0 && ant.rally > 0);
+  assert.ok(!ant.bigshort && !ant.scalp && !ant.indexfund);
+  const share = (o, s) => { let a = 0, t = 0; for (const [id, n] of Object.entries(o)) { t += n; if (CARDS[id].stance === s) a += n; } return a / t; };
+  const mixed = seen('ant', ['split', 'short', 'put', 'etf', 'report', 'news']);
+  const bearish = seen('ant', ['short', 'put', 'bearpush', 'bearpush', 'inverse', 'report']);
+  assert.ok(share(bearish, 'bear') > share(mixed, 'bear') + 0.08, `${share(bearish, 'bear')} vs ${share(mixed, 'bear')}`);
+});
+
+test('전용 카드 효과', () => {
+  const a = fresh(['bigbuy', 'rally']);
+  E.playCard(a, 0, 'semi'); E.playCard(a, 0);
+  assert.equal(a.positions[0].cost, 4000000);
+  near(a.pressure.semi, 0.02, 1e-9);
+  assert.deepEqual(a.streak, { stance: 'bull', n: 3 });
+  const b = fresh(['bearpush', 'bearpush', 'fearspread', 'bigshort'], {}, 'bear');
+  E.playCard(b, 0, 'semi'); E.playCard(b, 0, 'bio'); E.playCard(b, 0);
+  assert.ok(b.pressure.kospi < -0.01);
+  assert.ok(E.playCard(b, 0, 'fin').ok);
+  const v = fresh(['indexfund', 'specialdiv'], {}, 'value');
+  E.playCard(v, 0); const cash = v.cash; E.playCard(v, 0);
+  assert.equal(v.cash, cash + Math.round(v.positions[0].value * 0.02));
+  assert.ok(v.pressure.kospi > 0);
+  const d = fresh(['call', 'gamma', 'scalp'], { kospi: 0.01 }, 'deriv');
+  E.playCard(d, 0, 'ent'); E.playCard(d, 0, 'ent');
+  near(d.pressure.ent, 0.03 * 1.25, 1e-9);
+  E.playCard(d, 0);
+  const f = d.positions.find((p) => p.kind === 'fut');
+  assert.deepEqual([f.lev, f.daytrade], [10, true]);
+  close(d);
+  assert.ok(!d.positions.some((p) => p.kind === 'fut'));
 });
 
 test('금액 표기', () => {

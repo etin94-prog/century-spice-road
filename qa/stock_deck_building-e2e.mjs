@@ -91,12 +91,12 @@ try {
   });
 
   await step('장 마감 보고서가 뜨고 다음 날로 넘어간다', async () => {
-    const r = await run(`await click('end');await sleep(1300);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
+    const r = await run(`await click('end');await sleep(150);const closing=qa('.tile.closing').length;await sleep(2600);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
     assert.deepEqual(r, ['1주차 월요일 장 마감', 7, '1주차 화요일']);
   });
 
   await step('수요일 장 마감에 중간 보상을 고른다', async () => {
-    const r = await run(`await click('end');await sleep(1300);await click('close');await click('end');await sleep(1300);const b=q('dialog [data-act=close]').textContent;await click('close');
+    const r = await run(`await click('end');document.body.click();await sleep(500);await click('close');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
       const t=q('dialog h2').textContent,c=qa('dialog .card').length,d=Number(q('[data-act=deck]')?.textContent.match(/\\d+/)?.[0]);await click('reward');return [b,t,c,q('.when strong').textContent]`);
     assert.deepEqual(r, ['중간 보상 ▶', '수요일 중간 보상 · 새 카드 1장', 3, '1주차 목요일']);
   });
@@ -109,7 +109,7 @@ try {
   await step('금요일 목표 달성 → 보상 → 상점(찬스·강화·정리) → 2주차', async () => {
     await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.cash=30000000;d.run.day=4;localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
-    const r = await run(`await click('continue');await click('end');await sleep(1300);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
+    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
       const rows=qa('dialog .shop li').length;await click('buy-item');await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');await click('next-week');
       return [/달성/.test(v), rows, q('.when strong').textContent, qa('.items .item').length>=1, qa('.hand .card').length>=5]`);
     assert.deepEqual(r, [true, 7, '2주차 월요일', true, true]);
@@ -125,12 +125,58 @@ try {
     }
   });
 
+  await step('세로 390×844: 손패 5장과 포지션 4개가 스크롤 없이 한 화면에 든다', async () => {
+    await size(390, 844);
+    await run(`const E=await import('/stock_deck_building-engine.mjs');const st=E.createRun({seed:'P2',character:'deriv'});st.cash=30000000;st.energy=9;
+      st.hand=['futlong','call','split','short','bullpush'];E.playCard(st,0);E.playCard(st,0,'semi');E.playCard(st,0,'bio');E.playCard(st,0,'fin');E.playCard(st,0,'semi');
+      st.hand=['futlong','call','split','bearpush','bullindex'];st.items=['lock'];st.energy=3;
+      const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k)||'{}');d.run=st;d.helpSeen=true;localStorage.setItem(k,JSON.stringify(d))`);
+    await open('stock_deck_building.html');
+    const m = await run(`await click('continue');await sleep(150);const b=q('.board'),h=q('.hand');
+      return {pos:qa('.pos').length,board:[b.scrollHeight,b.clientHeight],right:Math.max(...qa('.hand .card').map(c=>c.getBoundingClientRect().right)),left:Math.min(...qa('.hand .card').map(c=>c.getBoundingClientRect().left)),
+        cards:qa('.hand .card').length,parts:['.top','.news','.market','.tile','.h','.positions','.pos','.items','.guide','.hand','.foot'].map(x=>x+':'+Math.round(q(x)?.getBoundingClientRect().height??0)).join(' '),over:document.documentElement.scrollWidth-innerWidth,end:q('[data-act=end]').getBoundingClientRect().bottom,ih:innerHeight}`);
+    console.log('  ', JSON.stringify(m));
+    assert.equal(m.pos, 4); assert.equal(m.cards, 5);
+    assert.ok(m.board[0] <= m.board[1] + 1, `보드 세로 스크롤 ${m.board}`);
+    assert.ok(m.left >= 0 && m.right <= 390.5, `손패가 화면 밖 ${m.left}~${m.right}`);
+    assert.ok(m.over <= 0 && m.end <= m.ih + 1);
+    await run(`localStorage.removeItem('stock-deck-building-save-v1')`);
+    await open('stock_deck_building.html');
+    await run(`await click('new');while(q('.tour'))await click('tour-next')`);
+    await size(1366, 768);
+  });
+
+  await step('타이틀: 도감·기록·오늘의 장, 메뉴: 배경 음악·음량', async () => {
+    const r = await run(`await click('menu');const bgm=!!q('[data-act=bgm]'),vol=q('[data-act=volume]').textContent;await click('volume');const vol2=q('[data-act=volume]').textContent;await click('title');
+      await click('codex');const seen=qa('dialog .grid .card:not(.unseen)').length,un=qa('dialog .card.unseen').length;await click('close');
+      await click('records');const rows=qa('dialog .clear-table tbody tr').length;await click('close');
+      return [bgm, vol!==vol2, seen>0, un>0, rows, /오늘의 장/.test(q('[data-act=daily]').textContent), qa('.card .ico').length>=0]`);
+    assert.deepEqual(r, [true, true, true, true, 4, true, true]);
+    await run(`await click('continue')`);
+  });
+
+  await step('8주차 금요일 목표 달성 → 승리 화면과 첫 클리어 기록', async () => {
+    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
+    await open('stock_deck_building.html');
+    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
+      const t=q('dialog h2').textContent,first=q('dialog .banner')?.textContent;await click('title');return [b,t,first,qa('.clears .done').length,q('.records').textContent]`);
+    assert.equal(r[0], '결과 보기'); assert.equal(r[1], '8주 생존 성공!'); assert.match(r[2], /첫 클리어/); assert.equal(r[3], 1); assert.match(r[4], /승리 1회/);
+  });
+
+  await step('네 마녀의 날 표시와 오늘의 장 시작', async () => {
+    const r = await run(`await click('daily');while(q('.tour'))await click('tour-next');const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));const daily=d.run.daily,seed=d.run.seed;
+      d.run.week=4;d.run.day=3;localStorage.setItem(k,JSON.stringify(d));return [daily, seed]`);
+    assert.match(r[0], /^\d{8}$/); assert.equal(r[1], 'DAY-' + r[0]);
+    await open('stock_deck_building.html');
+    assert.match(await run(`await click('continue');return q('.when small').textContent`), /네 마녀의 날/);
+  });
+
   await step('목표 미달이면 탈락하고 타이틀에 이어하기가 남지 않는다', async () => {
     await size(1366, 768);
     await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.cash=1000;d.run.positions=[];d.run.day=4;localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
-    const r = await run(`await click('continue');await click('end');await sleep(1300);await click('close');const t=q('dialog h2').textContent;await click('title');return [t, !!q('[data-act=continue]'), q('.records').textContent]`);
-    assert.match(r[0], /탈락/); assert.equal(r[1], false); assert.match(r[2], /도전 1회/);
+    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);await click('close');const t=q('dialog h2').textContent;await click('title');return [t, !!q('[data-act=continue]'), q('.records').textContent]`);
+    assert.match(r[0], /탈락/); assert.equal(r[1], false); assert.match(r[2], /도전 2회/);
   });
 
   assert.deepEqual(errors, [], '콘솔·페이지 오류');

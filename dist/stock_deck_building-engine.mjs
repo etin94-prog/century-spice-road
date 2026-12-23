@@ -50,7 +50,7 @@ export function posLabel(p) {
   switch (p.kind) {
     case 'stock': return n + (p.daytrade ? ' (단타)' : '');
     case 'etf': return { idx: '코스피 ETF', div: '고배당 ETF', cc: '커버드콜 ETF' }[p.sub];
-    case 'lev': if (p.sub === 'short') return `${n} 공매도`;
+    case 'lev': if (p.sub === 'short') return `${n} 공매도` + (p.daytrade ? ' (단타)' : '');
       return p.dir > 0 ? '레버리지 ETF 2X' : p.lev === 2 ? '곱버스 -2X' : '인버스 ETF';
     case 'fut': return p.sub === 'future' ? (p.dir > 0 ? '선물 매수' : '선물 매도') + ` ${p.lev}배`
       : p.sub === 'margin' ? `${n} 신용 ${p.lev}배` : `${n} 공매도`;
@@ -251,6 +251,7 @@ const POS_RULE = {
   coveredcall: (p) => isEquity(p) && !p.cap,
   halfsell: (p) => p.kind !== 'ipo' && p.value >= 20000,
   rollover: (p) => p.kind === 'opt',
+  shortadd: (p) => p.sub === 'short' && !p.daytrade && p.value > p.cost,
   stoploss: (p) => p.kind !== 'opt' && p.kind !== 'ipo' && !p.stop,
 };
 
@@ -292,7 +293,7 @@ export function playCard(st, handIndex, target = null) {
   const push = (asset, pp, hit = true) => {
     const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
     const sign = stance === 'bear' ? -1 : 1;
-    const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 3 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
+    const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 2 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
     if (hit) st.hits[asset] = (st.hits[asset] ?? 0) + sign;
     return v;
@@ -303,7 +304,7 @@ export function playCard(st, handIndex, target = null) {
     case 'bullpush': case 'bearpush': msg = `${DEF[target].name} ${pct(push(target, 0.02))}p`; break;
     case 'bullherd': case 'bearherd': msg = `${DEF[target].name} ${pct(push(target, 0.04))}p`; break;
     case 'theme': case 'rumor': msg = `${DEF[target].name} ${pct(push(target, 0.01))}p`; draw = 1; break;
-    case 'bullindex': case 'bearindex': msg = `코스피 ${pct(push(INDEX, 0.004, false))}p`; break;
+    case 'bullindex': case 'bearindex': msg = `코스피 ${pct(push(INDEX, 0.006, false))}p`; break;
     case 'bullarmy': case 'beararmy': msg = `${DEF[target].name} ${pct(push(target, 0.004 * st.deck.filter((d) => CARDS[d].stance === stance).length))}p`; break;
     case 'bulllock': case 'bearlock': msg = `${DEF[target].name} ${pct(push(target, streakN >= 3 ? 0.04 : 0.01))}p`; break;
     case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015, false); break;
@@ -333,7 +334,7 @@ export function playCard(st, handIndex, target = null) {
     }
     case 'hype': if (!st.streak.n) return { ok: false, msg: '쌓인 기세가 없습니다.' }; st.streak.n += 2; msg = `기세 ${st.streak.n}`; break;
     case 'dip': {
-      if (assetOf(st, target).lastR >= 0) return { ok: false, msg: '어제 내린 종목만 살 수 있습니다.' };
+      if (assetOf(st, target).lastR >= 0 && assetOf(st, target).hist.length > 1) return { ok: false, msg: '어제 내린 종목만 살 수 있습니다.' };
       if (!buyStock(st, target, 0.3)) return noCash;
       extraStreak = 1; break;
     }
@@ -421,6 +422,58 @@ export function playCard(st, handIndex, target = null) {
       const amt = spend(st, 0.3);
       if (!amt) return noCash;
       addPos(st, { kind: 'fut', sub: 'margin', asset: target, cost: amt, entry: assetOf(st, target).price, dir: 1, lev: 2.5, cut: 0.2 });
+      break;
+    }
+    case 'deadcat': case 'shortday': case 'bearraid': {
+      const a = assetOf(st, target);
+      if (id === 'deadcat' && a.lastR <= 0 && a.hist.length > 1) return { ok: false, msg: '어제 오른 종목만 공매도할 수 있습니다.' };
+      const amt = spend(st, id === 'shortday' ? 0.5 : id === 'bearraid' ? 0.2 : 0.3);
+      if (!amt) return noCash;
+      addPos(st, { kind: 'lev', sub: 'short', asset: target, cost: amt, entry: a.price, dir: -1, lev: 1.2, ...(id === 'shortday' ? { daytrade: true } : {}) });
+      if (id === 'deadcat') extraStreak = 1;
+      if (id === 'shortday') draw = 1;
+      if (id === 'bearraid') msg = `${DEF[target].name} 공매도 · ${pct(push(target, 0.015))}p`;
+      break;
+    }
+    case 'shortadd': {
+      const amt = spend(st, 0.3);
+      if (!amt) return noCash;
+      pos.cost += amt; pos.value += amt; st.stats.trades++; draw = 1; break;
+    }
+    case 'downgrade': {
+      const v = push(target, 0.01);
+      st.signals[target] = { v: bucket(st.moves[target], DEF[target].vol), sure: true };
+      msg = `${DEF[target].name} ${pct(v)}p · 신호 확정`; break;
+    }
+    case 'bigbuy': if (!buyStock(st, target, 0.4)) return noCash; msg = `${DEF[target].name} 매집 · ${pct(push(target, 0.02))}p`; break;
+    case 'bigshort': {
+      const amt = spend(st, 0.4);
+      if (!amt) return noCash;
+      addPos(st, { kind: 'lev', sub: 'short', asset: target, cost: amt, entry: assetOf(st, target).price, dir: -1, lev: 1.2 });
+      msg = `${DEF[target].name} 빅 쇼트 · ${pct(push(target, 0.02))}p`; break;
+    }
+    case 'rally': extraStreak = 1; draw = 2; msg = '랠리 선언'; break;
+    case 'fearspread': {
+      const n = ASSETS.filter((a) => !a.index && (st.pressure[a.id] ?? 0) < 0).length;
+      if (!n) return { ok: false, msg: '오늘 내 수급으로 내리는 종목이 없습니다.' };
+      msg = `코스피 ${pct(push(INDEX, 0.005 * n, false))}p`; break;
+    }
+    case 'indexfund': {
+      const amt = spend(st, 0.25);
+      if (!amt) return noCash;
+      addPos(st, { kind: 'etf', sub: 'idx', asset: INDEX, cost: amt, entry: assetOf(st, INDEX).price });
+      msg = `코스피 ETF · ${pct(push(INDEX, 0.006, false))}p`; break;
+    }
+    case 'specialdiv': {
+      const d = Math.round(st.positions.filter(isEquity).reduce((a, p) => a + p.value, 0) * 0.02);
+      if (!d) return { ok: false, msg: '보유한 주식·ETF가 없습니다.' };
+      st.cash += d; msg = `특별 배당 ${won(d)}`; break;
+    }
+    case 'gamma': msg = `${DEF[target].name} ${pct(push(target, st.positions.some((p) => p.kind === 'opt' && p.dir > 0 && p.asset === target) ? 0.03 : 0.01))}p`; break;
+    case 'scalp': {
+      const amt = spend(st, 0.1);
+      if (!amt) return noCash;
+      addPos(st, { kind: 'fut', sub: 'future', asset: INDEX, cost: amt, entry: assetOf(st, INDEX).price, dir: st.signals[INDEX].v < 0 ? -1 : 1, lev: 10, cut: 0.2, daytrade: true });
       break;
     }
     case 'short': {
@@ -596,7 +649,7 @@ export function endDay(st) {
   if (st.today.insure && dayPnl < 0) { const back = Math.round(-dayPnl * 0.5); st.cash += back; note('손실 보험', back); }
   if (friday) {
     for (const p of st.positions) {
-      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.02); st.cash += d; note('고배당 ETF 분배금', d); }
+      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; note('고배당 ETF 분배금', d); }
     }
     if (has(st, 'dividend')) {
       const d = Math.round(st.positions.filter(isEquity).reduce((s, p) => s + p.value, 0) * 0.015);
@@ -640,14 +693,18 @@ export function endDay(st) {
 // ── 주말: 보상과 상점
 function rollOffer(st, n) {
   const weights = [0, 60 - st.week * 3, 30 + st.week * 2, 8 + st.week * 2];
-  const pool = Object.keys(CARDS).filter((id) => CARDS[id].rarity > 0);
+  const pool = Object.keys(CARDS).filter((id) => CARDS[id].rarity > 0 && (!CARDS[id].only || CARDS[id].only === st.character));
+  // 덱이 한쪽 성향으로 기울면 그쪽 카드가 더 자주, 반대쪽은 덜 나온다. 전용 카드는 조금 더 자주.
+  const cnt = (s) => st.deck.filter((d) => CARDS[d].stance === s).length, bull = cnt('bull'), bear = cnt('bear');
+  const lean = bull + bear >= 4 && Math.max(bull, bear) / (bull + bear) >= 0.6 ? (bull > bear ? 'bull' : 'bear') : null;
+  const w = (id) => weights[CARDS[id].rarity] * (CARDS[id].only ? 1.5 : 1) * (!lean || !CARDS[id].stance ? 1 : CARDS[id].stance === lean ? 1.5 : 0.6);
   const out = [];
   while (out.length < n) {
-    const total = pool.reduce((s, id) => s + (out.includes(id) ? 0 : weights[CARDS[id].rarity]), 0);
+    const total = pool.reduce((s, id) => s + (out.includes(id) ? 0 : w(id)), 0);
     let x = rnd(st) * total;
     for (const id of pool) {
       if (out.includes(id)) continue;
-      x -= weights[CARDS[id].rarity];
+      x -= w(id);
       if (x <= 0) { out.push(id); break; }
     }
   }

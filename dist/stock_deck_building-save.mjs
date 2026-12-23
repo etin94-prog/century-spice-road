@@ -1,6 +1,6 @@
 // 주식 대난투 저장: localStorage + 계정 동기화(balatro-save.mjs의 connect 규격).
 const LOCAL_KEY = 'stock-deck-building-save-v1';
-const defaults = () => ({ run: null, runs: 0, wins: 0, bestWeek: 0, bestTotal: 0, muted: false, helpSeen: false, character: 'ant' });
+const defaults = () => ({ run: null, runs: 0, wins: 0, bestWeek: 0, bestTotal: 0, muted: false, helpSeen: false, character: 'ant', difficulty: 'normal', volume: 1, bgm: true, clears: {}, seen: { cards: {}, relics: {} }, daily: null });
 const valid = (d) => !!(d && typeof d === 'object' && (!d.run || (typeof d.run.seed === 'string' && Array.isArray(d.run.deck))));
 
 let connectFn = null;

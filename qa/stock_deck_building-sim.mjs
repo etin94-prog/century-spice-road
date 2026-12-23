@@ -30,7 +30,7 @@ function decide(st, id, mode) {
   if (id === 'put') return sig(bearAt ?? worst) <= 0 ? { target: bearAt ?? worst } : null;
   if (id === 'report') { const u = t.ids.filter((a) => !st.signals[a].sure).sort((a, b) => Math.abs(sig(b)) - Math.abs(sig(a)))[0]; return u ? { target: u } : null; }
   // 손에 든 지수 수급 카드로 밀 수 있는 만큼은 신호가 약해도 지수 포지션을 잡는다.
-  const idxPush = (card) => st.hand.filter((h) => h === card).length * (E.has(st, 'whale') ? 1 : 0.5);
+  const idxPush = (card) => st.hand.filter((h) => h === card).length * (E.has(st, 'whale') ? 1.2 : 0.6);
   if (['etf', 'lev', 'futlong', 'divetf', 'ccetf'].includes(id)) return idx + idxPush('bullindex') >= 0 ? {} : null;
   if (['inverse', 'inv2', 'futshort'].includes(id)) return idx - idxPush('bearindex') <= 0 ? {} : null;
   if (id === 'follow') return Math.max(...stocks.map(sig)) >= 1 ? {} : null;
@@ -82,21 +82,22 @@ function playDay(st, smart) {
   }
 }
 
-function pickBest(st) {
-  const mine = st.deck.filter((id) => CARDS[id].stance === 'bear').length > st.deck.filter((id) => CARDS[id].stance === 'bull').length ? 'bear' : 'bull';
+function pickBest(st, lean = null) {
+  if (lean === 'deriv') { const k = st.offer.findIndex((id) => CARDS[id].type === 'deriv'); if (k >= 0) return k; }
+  const mine = lean === 'bull' || lean === 'bear' ? lean : st.deck.filter((id) => CARDS[id].stance === 'bear').length > st.deck.filter((id) => CARDS[id].stance === 'bull').length ? 'bear' : 'bull';
   const score = (id) => (CARDS[id].stance === mine ? 2 : CARDS[id].stance ? -2 : 0) + (CARDS[id].type === 'flow' ? 2 : 0) + CARDS[id].rarity * 0.5;
   const i = st.offer.map((id, k) => [score(id), k]).sort((a, b) => b[0] - a[0])[0];
   return i[0] > 0 ? i[1] : -1;
 }
 
-function run(seed, character, smart, difficulty = 'normal') {
+function run(seed, character, smart, difficulty = 'normal', lean = null) {
   const st = E.createRun({ seed, character, difficulty });
   let guard = 200;
   while (guard-- > 0) {
     if (st.phase === 'play') { playDay(st, smart); E.endDay(st); }
     else if (st.phase === 'reward') {
       const dup = smart ? st.offer.findIndex((id) => CARDS[id].type === 'flow' && st.deck.includes(id) && !E.isUp(st, id)) : -1;
-      if (dup >= 0) E.pickReward(st, dup, true); else E.pickReward(st, smart ? pickBest(st) : 0);
+      if (dup >= 0) E.pickReward(st, dup, true); else E.pickReward(st, smart ? pickBest(st, lean) : 0);
     }
     else if (st.phase === 'shop') {
       if (smart) for (const r of [...st.shop.relics]) if (st.cash > RELICS[r].price * 4) E.buyRelic(st, r);
@@ -110,7 +111,8 @@ function run(seed, character, smart, difficulty = 'normal') {
     const t = E.totalAssets(st);
     if (!Number.isFinite(t) || t < 0 || !Number.isFinite(st.cash)) throw Error(`bad state seed=${seed} total=${t} cash=${st.cash}`);
   }
-  return { won: st.phase === 'won', week: st.week, total: E.totalAssets(st) / st.startCash };
+  const sc = (x) => st.deck.filter((id) => CARDS[id].stance === x).length;
+  return { won: st.phase === 'won', week: st.week, total: E.totalAssets(st) / st.startCash, bull: sc('bull') / st.deck.length, bear: sc('bear') / st.deck.length };
 }
 
 const N = Number(process.argv[2] || 300);
@@ -119,6 +121,17 @@ const line = (label, rs) => {
   const reach = Array.from({ length: 8 }, (_, w) => Math.round(100 * rs.filter((r) => r.week > w + 1 || r.won).length / N));
   console.log(`${label} 승률 ${(100 * wins / N).toFixed(1).padStart(5)}%  주차별 통과% ${reach.join(' ')}  평균 배수 ${(rs.reduce((s, r) => s + r.total, 0) / N).toFixed(2)}`);
 };
+// 같은 시드에서 보상 고르는 방향만 바꿔 본다: node qa/stock_deck_building-sim.mjs 100 compare
+if (process.argv[3] === 'compare') {
+  for (const character of Object.keys(CHARACTERS)) {
+    for (const lean of ['bull', 'bear', 'deriv']) {
+      const rs = Array.from({ length: N }, (_, i) => run('CMP' + i, character, true, 'normal', lean));
+      const avg = (k) => Math.round(100 * rs.reduce((s, r) => s + r[k], 0) / N);
+      console.log(`${character.padEnd(6)} 보상 ${lean.padEnd(5)} 승률 ${(100 * rs.filter((r) => r.won).length / N).toFixed(1).padStart(5)}%  평균 도달 ${(rs.reduce((s, r) => s + (r.won ? 9 : r.week), 0) / N).toFixed(2)}주  덱 황소 ${avg('bull')}% 곰 ${avg('bear')}%`);
+    }
+  }
+  process.exit(0);
+}
 const many = (c, smart, d) => Array.from({ length: N }, (_, i) => run('SIM' + i, c, smart, d));
 for (const character of Object.keys(CHARACTERS)) {
   for (const d of ['easy', 'normal', 'hard']) line(`${character.padEnd(6)} 신호 추종 ${d.padEnd(6)}`, many(character, true, d));
