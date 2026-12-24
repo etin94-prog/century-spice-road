@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=12';
+} from './insider-data.mjs?v=13';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=12';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=12';
-import { createInsiderSave } from './insider-save.mjs?v=12';
-import { createTradingAudio } from './insider-audio.mjs?v=12';
+} from './insider-engine.mjs?v=13';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=13';
+import { createInsiderSave } from './insider-save.mjs?v=13';
+import { createTradingAudio } from './insider-audio.mjs?v=13';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -207,7 +207,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=12'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=13'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -310,8 +310,21 @@ const L = () => ((meta.lang || 'ko') === 'en'
       start: '다음 날 시작',
     });
 
+// --- Music follows the screen: scene from the phase, major or minor from the share price ---
+function syncMusic() {
+  const PHASE_SCENE = { aftermarket: 'aftermarket', connection: 'aftermarket', week_summary: 'friday', victory: 'win', gameover: 'lose' };
+  if (uiScreen === 'title' || !state) { audio.setScene('title'); return; }
+  // While the day plays: against today's open. Otherwise: the last close against the one before.
+  const from = animating ? state.openPrice : state.priceHistory.at(-2);
+  const to = animating ? animPrice : state.priceHistory.at(-1);
+  const mood = to < from ? 'down' : 'up';
+  const name = animating ? 'run' : (PHASE_SCENE[state.phase] || (state.dayInWeek === 5 ? 'friday' : 'market'));
+  audio.setScene(name, { mood });
+}
+
 // --- Rendering with Error Boundary ---
 function render() {
+  syncMusic();
   try {
     if (uiScreen === 'title' || !state) {
       app.classList.remove('is-play');
@@ -345,7 +358,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v12 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v13 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
