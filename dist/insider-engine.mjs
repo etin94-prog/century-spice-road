@@ -211,7 +211,8 @@ export function openDay(state) {
 
   // Draw queue preserving locked cards from yesterday
   const qSize = getQueueSize(state);
-  const lockedSet = new Set(state.nextLockedUids || []);
+  const lockedOrder = state.nextLockedUids || [];
+  const lockedSet = new Set(lockedOrder);
   const lockedCards = [];
   const restDeck = [];
   for (const d of state.deck) {
@@ -219,6 +220,7 @@ export function openDay(state) {
     if (d.locked) lockedCards.push(d);
     else restDeck.push(d);
   }
+  lockedCards.sort((a, b) => lockedOrder.indexOf(a.uid) - lockedOrder.indexOf(b.uid));
   state.nextLockedUids = [];
 
   const shuffled = rng.shuffle(restDeck);
@@ -739,6 +741,18 @@ export function proceedNextWeek(state, enterEndless = false) {
     state.balance = Math.max(100, state.balance - prevTarget);
   } else {
     state.balance = 1000;
+  }
+
+  // Monday Stock Split (IP3.2 Option A): prevent carried-over price from bricking Monday reset
+  state.lastSplit = null;
+  if (state.price > state.balance * 0.5 && state.price > 50) {
+    const fromPrice = state.price;
+    let factor = 1;
+    while (state.price > state.balance * 0.5 && state.price > 50) {
+      state.price = clampPrice(state.price / 2);
+      factor *= 2;
+    }
+    state.lastSplit = { from: fromPrice, to: state.price, factor };
   }
 
   state.week++;

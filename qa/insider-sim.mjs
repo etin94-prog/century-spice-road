@@ -84,6 +84,9 @@ const GOOD_PERKS = [
 function runOne(seed, difficultyId, policy) {
   const s = createRun({ seed, characterId: 'insider', difficultyId });
   let steps = 0;
+  let days = 0;
+  let unbuyableDays = 0;
+  let skipOnlyDays = 0;
   const errors = [];
   const MAX_STEPS = 500;
 
@@ -95,6 +98,15 @@ function runOne(seed, difficultyId, policy) {
     }
 
     if (s.phase === 'market') {
+      days++;
+      const riskBonus = s.perks.filter(p => p.id === 'risk_taker').reduce((a, b) => a + b.stacks, 0) * 1000;
+      const pricedOut = s.price > s.balance + riskBonus;
+      const canSkip = canSkipDay(s);
+      const canShort = canShortSell(s);
+      if (pricedOut) {
+        unbuyableDays++;
+        if (canSkip && !canShort) skipOnlyDays++;
+      }
       if (policy === 'smart') {
         // Use helpful pills tactically
         for (let pi = s.pills.length - 1; pi >= 0; pi--) {
@@ -111,9 +123,6 @@ function runOne(seed, difficultyId, policy) {
         }
         optimizeQueue(s);
         const netPct = estimateQueuePct(s);
-        const pricedOut = s.price > s.balance + (s.perks.filter(p => p.id === 'risk_taker').reduce((a, b) => a + b.stacks, 0) * 1000);
-        const canSkip = canSkipDay(s);
-        const canShort = canShortSell(s);
 
         let action = 'trade';
         if (canShort && netPct < -2) {
@@ -252,6 +261,9 @@ function runOne(seed, difficultyId, policy) {
     balance: s.balance,
     tokens: s.tokens,
     perks: s.perks.length,
+    days,
+    unbuyableDays,
+    skipOnlyDays,
     errors,
   };
 }
@@ -266,12 +278,20 @@ for (const diff of ['trainee', 'intern']) {
     let wins = 0;
     let sumWeek = 0;
     let sumBal = 0;
+    let sumDays = 0;
+    let sumUnbuy = 0;
+    let sumSkipOnly = 0;
     let errs = 0;
+    const lossWk = {};
     for (let i = 1; i <= SEEDS; i++) {
       const r = runOne(`SIM_${diff}_${i}`, diff, policy);
       if (r.won) wins++;
+      else lossWk[r.week] = (lossWk[r.week] || 0) + 1;
       sumWeek += r.week;
       sumBal += r.balance;
+      sumDays += r.days;
+      sumUnbuy += r.unbuyableDays;
+      sumSkipOnly += r.skipOnlyDays;
       if (r.errors.length > 0) {
         errs += r.errors.length;
         if (errs <= 3) console.error(`  [ERR] ${policy} seed ${i}:`, r.errors[0]);
@@ -280,8 +300,10 @@ for (const diff of ['trainee', 'intern']) {
     totalErrors += errs;
     const winPct = ((wins / SEEDS) * 100).toFixed(1);
     const avgWeek = (sumWeek / SEEDS).toFixed(2);
-    const avgBal = Math.round(sumBal / SEEDS).toLocaleString();
-    console.log(`  ${policy.padEnd(9)} | Clear: ${String(wins).padStart(3)}/${SEEDS} (${winPct.padStart(5)}%) | Avg Week: ${avgWeek} | Avg Final $: $${avgBal} | Errors: ${errs}`);
+    const unbuyPct = sumDays ? ((sumUnbuy / sumDays) * 100).toFixed(1) : '0.0';
+    const skipPct = sumDays ? ((sumSkipOnly / sumDays) * 100).toFixed(1) : '0.0';
+    const wkDist = Object.keys(lossWk).sort((a,b)=>a-b).map(w => `W${w}:${lossWk[w]}`).join(' ');
+    console.log(`  ${policy.padEnd(9)} | Clear: ${String(wins).padStart(3)}/${SEEDS} (${winPct.padStart(5)}%) | Avg Wk: ${avgWeek} | Unbuy: ${unbuyPct.padStart(4)}% | SkipOnly: ${skipPct.padStart(4)}% | Errors: ${errs}${policy === 'smart' ? ` | Losses: ${wkDist}` : ''}`);
   }
 }
 

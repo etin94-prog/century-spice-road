@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=13';
+} from './insider-data.mjs?v=14';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=13';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=13';
-import { createInsiderSave } from './insider-save.mjs?v=13';
-import { createTradingAudio } from './insider-audio.mjs?v=13';
+} from './insider-engine.mjs?v=14';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=14';
+import { createInsiderSave } from './insider-save.mjs?v=14';
+import { createTradingAudio } from './insider-audio.mjs?v=14';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -207,7 +207,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=13'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=14'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -358,7 +358,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v13 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v14 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -614,10 +614,10 @@ function renderGame() {
           ${isChartMode ? `
             <div class="trade-pair">
               <button class="btn-trade" data-act="exec-trade" ${animating || estShares <= 0 ? 'disabled' : ''}>
-                ${t.trade}<small>${estShares > 0 ? '+0 TOKEN' : 'SKIP으로 주가 조정'}</small>
+                ${t.trade}<small>${estShares > 0 ? ((meta.lang || 'ko') === 'en' ? '+0 TOKEN' : '+0 토큰') : '건너뛰기로 주가 조정'}</small>
               </button>
               <button class="btn-skip" data-act="exec-skip" ${animating || !allowSkip ? 'disabled' : ''}>
-                ${t.skip}<small>+${skipTok} TOKENS</small>
+                ${t.skip}<small>+${skipTok} ${(meta.lang || 'ko') === 'en' ? 'TOKENS' : '토큰'}</small>
               </button>
             </div>
             ${allowShort ? `<button class="btn-short" data-act="exec-short" ${animating ? 'disabled' : ''}>${t.short}</button>` : ''}
@@ -654,12 +654,13 @@ function renderAftermarketInside() {
   const d = state.draft;
   const s = state.shop;
   const ready = canFinishAftermarket(state);
+  const isEn = (meta.lang || 'ko') === 'en';
   if (state.perkChoices) {
     return `
       <div class="am-inside">
         <div class="am-head-strip" style="background:#7c560b">
-          <span>🎁 MYSTERY PERK BOX — 1개 선택</span>
-          <button class="foot-btn" data-act="skip-perk">SKIP (+환급)</button>
+          <span>🎁 ${isEn ? 'MYSTERY PERK BOX — PICK 1' : '특전 상자 — 1개 선택'}</span>
+          <button class="foot-btn" data-act="skip-perk">${isEn ? 'SKIP (+REFUND)' : '건너뛰기 (+환급)'}</button>
         </div>
         <div class="draft-cards">
           ${state.perkChoices.map((pid, idx) => {
@@ -677,21 +678,21 @@ function renderAftermarketInside() {
   return `
     <div class="am-inside">
       <div class="am-head-strip">
-        <span>CHOOSE NEW CARDS (${d.optional ? '선택' : '레드1 + 그린1 필수'})</span>
+        <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 (${d.optional ? '선택' : '레드1 + 그린1 필수'})`}</span>
         <span style="font-size:11px">정산 ${(rep.profit || 0) >= 0 ? '+' : ''}${formatMoney(rep.profit || 0)}</span>
       </div>
       <div class="draft-row">
         <div class="draft-box red">
-          <div style="font-size:9.5px;font-weight:900;color:#ff99a0">CHOOSE ONE NEGATIVE (${d.pickedRed}/${d.maxEach})</div>
+          <div style="font-size:9.5px;font-weight:900;color:#ff99a0">${isEn ? `CHOOSE ONE NEGATIVE (${d.pickedRed}/${d.maxEach})` : `레드 카드 1장 선택 (${d.pickedRed}/${d.maxEach})`}</div>
           <div class="draft-cards">${d.red.map((o, i) => renderOfferCard(o, 'red', i)).join('')}</div>
         </div>
         <div class="draft-box green">
-          <div style="font-size:9.5px;font-weight:900;color:#86efac">CHOOSE ONE POSITIVE (${d.pickedGreen}/${d.maxEach})</div>
+          <div style="font-size:9.5px;font-weight:900;color:#86efac">${isEn ? `CHOOSE ONE POSITIVE (${d.pickedGreen}/${d.maxEach})` : `그린 카드 1장 선택 (${d.pickedGreen}/${d.maxEach})`}</div>
           <div class="draft-cards">${d.green.map((o, i) => renderOfferCard(o, 'green', i)).join('')}</div>
         </div>
         <div class="draft-side">
-          <button class="btn-reroll" data-act="reroll-draft" ${state.tokens < d.rerollCost ? 'disabled' : ''}>↻ REROLL<br><small>-${d.rerollCost} TOKENS</small></button>
-          <button class="btn-confirm" data-act="finish-am" ${ready ? '' : 'disabled'}>CONFIRM</button>
+          <button class="btn-reroll" data-act="reroll-draft" ${state.tokens < d.rerollCost ? 'disabled' : ''}>↻ ${isEn ? 'REROLL' : '리롤'}<br><small>-${d.rerollCost} ${isEn ? 'TOKENS' : '토큰'}</small></button>
+          <button class="btn-confirm" data-act="finish-am" ${ready ? '' : 'disabled'}>${isEn ? 'CONFIRM' : '확인'}</button>
         </div>
       </div>
       <div class="shop-strip">
@@ -728,11 +729,13 @@ function renderConnectionInside() {
   const co = state.connectionOffer;
   const gift = PILLS_BY_ID[co.giftPillId];
   const canAccept = state.pills.length < state.maxPillSlots;
+  const isEn = (meta.lang || 'ko') === 'en';
+  const splitNote = state.lastSplit ? ` · ✂ ${isEn ? 'Split' : '액면 분할'} $${formatPrice(state.lastSplit.from)}→$${formatPrice(state.lastSplit.to)}` : '';
   return `
     <div class="am-inside">
       <div class="am-head-strip" style="background:#6d28d9">
-        <span>🤝 NEW CONNECTIONS — ADD NEW CARD TYPES TO YOUR POOL</span>
-        <span style="font-size:10.5px">선물: ${esc(gift.ko)}</span>
+        <span>🤝 ${isEn ? 'NEW CONNECTIONS — ADD NEW CARD TYPES' : '새 인맥 — 덱 풀에 추가할 카드 타입 선택'}${splitNote}</span>
+        <span style="font-size:10.5px">${isEn ? 'Gift' : '선물'}: ${esc(gift.ko)}</span>
       </div>
       <div class="draft-cards" style="flex:1">
         ${co.types.map(tid => {
@@ -741,7 +744,7 @@ function renderConnectionInside() {
             ${typeSpr(tid)}
             <b style="color:${tp.color};font-size:12px">${esc(tp.ko)}</b>
             <div style="display:flex;gap:4px;width:100%">
-              <button class="btn-confirm" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="1" ${canAccept ? '' : 'disabled'}>ACCEPT</button>
+              <button class="btn-confirm" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="1" ${canAccept ? '' : 'disabled'}>${isEn ? 'ACCEPT' : '수락'}</button>
               <button class="btn-reroll" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="0">+10T</button>
             </div>
           </div>`;
@@ -755,10 +758,11 @@ function renderWeekEndInside() {
   const ws = state.weekSummary || {};
   const isOver = state.phase === 'gameover';
   const isWin = state.phase === 'victory';
+  const isEn = (meta.lang || 'ko') === 'en';
   return `
     <div class="am-inside" style="align-items:center;justify-content:center;text-align:center">
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
-        ${isOver ? 'FIRED · GAME OVER' : (isWin ? '🏆 TARGET CLEARED · VICTORY' : `✓ WEEK ${ws.week} PASSED`)}
+        ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
       <p style="font-size:13px;margin:4px 0">
         보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
@@ -766,7 +770,7 @@ function renderWeekEndInside() {
       </p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         ${state.phase === 'week_summary' ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="next-week">다음 주차 시작 →</button>` : ''}
-        ${isWin ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="enter-endless">무한 모드 (ENDLESS) →</button>` : ''}
+        ${isWin ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="enter-endless">${isEn ? 'ENDLESS MODE →' : '무한 모드 →'}</button>` : ''}
         <button class="btn-primary" style="padding:0 18px" data-act="go-title">메인 메뉴</button>
       </div>
     </div>
@@ -1218,9 +1222,21 @@ document.addEventListener('click', (e) => {
     const r = finishAftermarket(state);
     if (r.ok) { selectedSlot = -1; sfx.click(); persist(); render(); } else showToast(r.reason || '드래프트 미완료');
   } else if (act === 'next-week') {
-    proceedNextWeek(state, false); sfx.win(); persist(); render();
+    proceedNextWeek(state, false);
+    sfx.win();
+    if (state.lastSplit) {
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+    }
+    persist();
+    render();
   } else if (act === 'enter-endless') {
-    proceedNextWeek(state, true); sfx.win(); persist(); render();
+    proceedNextWeek(state, true);
+    sfx.win();
+    if (state.lastSplit) {
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+    }
+    persist();
+    render();
   } else if (act === 'pick-conn') {
     pickConnection(state, btn.dataset.type, btn.dataset.gift === '1'); sfx.combo(); persist(); render();
   } else if (act === 'inspect-perk') {

@@ -24,15 +24,15 @@ export const CONNECTION_TYPES = [
 export const DIFFICULTIES = [
   {
     id: 'trainee', ko: '견습생', en: 'Trainee', weeks: 6,
-    targets: [1200, 1600, 2200, 3200, 4800, 7500],
-    perkBase: 10, pillBase: 3, perkStep: 2, pillStep: 1, skipTokens: 10, week1Event: false,
-    desc: '입문 난이도 · 6주(30일) · 특전 10토큰'
+    targets: [1150, 1450, 1850, 2400, 3200, 4500],
+    perkBase: 8, pillBase: 3, perkStep: 2, pillStep: 1, skipTokens: 10, week1Event: false,
+    desc: '입문 난이도 · 6주(30일) · 특전 8토큰'
   },
   {
     id: 'intern', ko: '인턴', en: 'Intern', weeks: 6,
-    targets: [1300, 1850, 2800, 4500, 7500, 14000],
-    perkBase: 12, pillBase: 3, perkStep: 3, pillStep: 1, skipTokens: 10, week1Event: false,
-    desc: '표준 난이도 · 6주(30일) · 특전 12토큰'
+    targets: [1200, 1600, 2200, 3100, 4400, 6500],
+    perkBase: 10, pillBase: 3, perkStep: 3, pillStep: 1, skipTokens: 10, week1Event: false,
+    desc: '표준 난이도 · 6주(30일) · 특전 10토큰'
   },
   {
     id: 'junior', ko: '주니어', en: 'Junior', weeks: 8,

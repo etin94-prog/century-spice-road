@@ -8,7 +8,8 @@ import {
   getActionCost, getShopPrices, calcDailyInterest, canShortSell, canSkipDay
 } from '../dist/insider-engine.mjs';
 import { CARDS, PERKS, PILLS, EVENTS, CHARACTERS, DIFFICULTIES, TYPES } from '../dist/insider-data.mjs';
-import { addPerkStack } from '../dist/insider-effects.mjs';
+import { addPerkStack, chanceWithLucky } from '../dist/insider-effects.mjs';
+import { Rng } from '../dist/insider-rng.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -321,6 +322,67 @@ test('New day clears previous day lastReport candles so yesterday candles do not
   assert.equal(finishAftermarket(s).ok, true);
   assert.equal(s.lastReport, null);
   assert.equal(s.dayInWeek, 2);
+});
+
+test('IP1.2: Narcotic locks first 3 cards and keeps them at front of next day queue', () => {
+  const s = createRun({ seed: 'NARC1', characterId: 'insider', difficultyId: 'trainee' });
+  const front3 = s.queue.slice(0, 3).map(q => q.uid);
+  s.pills = ['narcotic'];
+  assert.equal(usePill(s, 0).ok, true);
+  assert.ok(s.queue.slice(0, 3).every(q => q.locked));
+  executeDay(s, 'skip');
+  pickDraftCard(s, 'red', 0);
+  pickDraftCard(s, 'green', 0);
+  assert.equal(finishAftermarket(s).ok, true);
+  assert.equal(s.dayInWeek, 2);
+  assert.deepEqual(s.queue.slice(0, 3).map(q => q.uid), front3);
+});
+
+test('IP1.2: Lucky perk multiplies chanceWithLucky trigger rate by ~1.5x per stack (capped 0.95)', () => {
+  const s0 = createRun({ seed: 'LUCK0', characterId: 'insider', difficultyId: 'trainee' });
+  const s1 = createRun({ seed: 'LUCK1', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s1, 'lucky', 1);
+  const s2 = createRun({ seed: 'LUCK2', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s2, 'lucky', 2);
+  const trial = (st, base, n = 4000) => {
+    const rng = new Rng(123456);
+    let hits = 0;
+    for (let i = 0; i < n; i++) if (chanceWithLucky(st, rng, base)) hits++;
+    return hits / n;
+  };
+  const r0 = trial(s0, 0.2);
+  const r1 = trial(s1, 0.2);
+  const r2 = trial(s2, 0.2);
+  assert.ok(r1 > r0 * 1.35 && r1 < r0 * 1.65, `Expected 1x Lucky (~0.30), got ${r1.toFixed(3)} vs base ${r0.toFixed(3)}`);
+  assert.ok(r2 > r1 * 1.35 && r2 < r1 * 1.65, `Expected 2x Lucky (~0.45), got ${r2.toFixed(3)} vs 1x ${r1.toFixed(3)}`);
+});
+
+test('IP1.6: Cub (아기 곰) drops price by -1% per bear card in queue', () => {
+  const s = createRun({ seed: 'CUB1', characterId: 'insider', difficultyId: 'trainee' });
+  s.price = 100;
+  s.queue = [
+    { uid: 'c0', cardId: 'cub', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'c1', cardId: 'bear_0', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'c2', cardId: 'bear_0', bonusPct: 0, bonusTriggers: 0 },
+  ];
+  s.deck = [...s.queue];
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  const cubTick = res.report.ticks.find(t => t.cardId === 'cub');
+  assert.equal(cubTick?.pct, -3, `Expected Cub tick pct=-3 for 3 bears, got ${cubTick?.pct}`);
+});
+
+test('IP3.2: Monday Stock Split halves high carry-over price while keeping mid-week guard', () => {
+  const s = createRun({ seed: 'SPLIT1', characterId: 'insider', difficultyId: 'trainee' });
+  s.dayInWeek = 5;
+  s.balance = 2500;
+  s.price = 3277;
+  s.weekSummary = { week: 3, target: 1850, balance: 2500, passed: true, clearedRun: false };
+  s.phase = 'week_summary';
+  proceedNextWeek(s);
+  assert.equal(s.balance, 1000);
+  assert.ok(s.lastSplit && s.lastSplit.factor === 8, `Expected 1:8 split for $3277->$409.63, got ${JSON.stringify(s.lastSplit)}`);
+  assert.ok(s.price <= 500 && s.price > 250, `Expected post-split price in (250,500], got ${s.price}`);
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);
