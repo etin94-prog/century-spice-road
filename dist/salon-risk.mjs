@@ -177,7 +177,8 @@ function worms(s) {
       const last = a.pop();
       if (last) s.grill.push(last);
       const hi = Math.max(...s.grill);
-      if (last && hi !== last && s.grill.length) s.grill.splice(s.grill.indexOf(hi), 1);
+      // 공식 규칙: 실패하면 (타일이 없어도) 그릴의 최고 타일을 뒤집는다. 돌려놓은 타일이 최고면 뒤집지 않는다.
+      if (hi !== last && s.grill.length) s.grill.splice(s.grill.indexOf(hi), 1);
     }
     s.grill.sort((a, b) => a - b);
     s.held = [];

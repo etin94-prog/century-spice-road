@@ -53,7 +53,7 @@
  html[data-camera] main .gridgroup:has(>[data-board-space]){overflow:visible!important}
  `;
  document.head.append(style);
- let deferred=false,pending=0,dragging=false,overview=false,previous='';
+ let deferred=false,pending=0,dragging=false,overview=false,previous='',fitButton=null,zoomedOnce=false;
  // Navigation never dispatches game actions. Render only the public grid.
  let navigatorBox, tracking, frame=0;
  function mapBoard(host,grid,id){
@@ -145,7 +145,7 @@
    for(const host of document.querySelectorAll('.reach-window')){
      if(host!==container)host.replaceWith(...host.childNodes);
    }
-   if(overview||document.body.hasAttribute('data-lesson')||container.classList.contains('enlarged'))return;
+   if(overview||document.body.hasAttribute('data-lesson')||container.classList.contains('enlarged')){showFit();return}
    if(id>=128&&id<=131){
      for(const row of container.querySelectorAll('.lineMap')){
        row.setAttribute('data-reach-row','');
@@ -182,6 +182,7 @@
      set('dy',Math.max(0,c.top+5-b.top-container.scrollTop)+'px');
      first??=grid;
    }
+   showFit(!!first);
    if(first){
      const key=[id,innerWidth,innerHeight,html.dataset.camera].join('/');
      if(container.matches('.reach-window')&&previous===key&&layout.pan){
@@ -213,6 +214,8 @@
      mapBoard(container,first,id);
    }
  }
+ // 전체 판 버튼: 큰 칸(확대) 배치가 실제로 걸렸거나, 전체 판 보기 중일 때만 보인다.
+ function showFit(active){if(!fitButton)return;if(active)zoomedOnce=true;fitButton.hidden=document.body.hasAttribute('data-lesson')||!(overview?zoomedOnce||active!==false:active)}
  function schedule(){if(!pending)pending=requestAnimationFrame(layout)}
  const observer=new MutationObserver(changes=>{
    if(changes.some(c=>c.type==='attributes'||c.target.closest?.('#board,#surface,.tray')&&[...c.addedNodes,...c.removedNodes].some(n=>n.nodeType===1&&!n.matches('i,.piece-contact,.sculpt-trace'))))schedule();
@@ -246,7 +249,17 @@
    const toggle=document.createElement('button');toggle.type='button';
    const label=()=>{toggle.textContent=overview?'큰 칸으로 전환':'판 전체 맞춤으로 전환';toggle.setAttribute('aria-pressed',String(overview))};
    toggle.className='board-size';label();
-   toggle.onclick=()=>{overview=!overview;try{localStorage.setItem(key,overview?'1':'0')}catch{}label();menu.close();schedule()};
+   // 플레이 중에도 바로 바꿀 수 있도록 머리글(전체화면 버튼 앞)에도 같은 전환 버튼을 둔다.
+   const full=document.getElementById('cardFull');
+   if(full&&!document.getElementById('boardFit')){
+     fitButton=document.createElement('button');fitButton.type='button';fitButton.id='boardFit';fitButton.hidden=true;
+     full.before(fitButton);
+   }
+   const sync=()=>{label();if(fitButton){fitButton.textContent=overview?'큰 칸':'전체 판';fitButton.setAttribute('aria-pressed',String(overview));fitButton.setAttribute('aria-label',overview?'칸을 크게 확대해서 보기':'판 전체를 한 화면에 보기')}};
+   const flip=()=>{overview=!overview;try{localStorage.setItem(key,overview?'1':'0')}catch{}sync();schedule()};
+   toggle.onclick=()=>{flip();menu.close()};
+   if(fitButton)fitButton.onclick=flip;
+   sync();
    menu.insertBefore(toggle,menu.querySelector('#confirmSmall'));
    schedule();
  }
