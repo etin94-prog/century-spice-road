@@ -161,7 +161,7 @@
      const limit=edge&&edge.top>b.top&&edge.left<b.right&&edge.right>b.left?edge.top:innerHeight;
      container.style.setProperty('--reach-limit',Math.max(60,Math.floor(limit-b.top-4))+'px');
    }
-   const groups=new Map();
+   const groups=new Map();let flat=99; // flat: 시점 기울기(rotateX)를 빼고 잰 칸 크기
    for(const el of container.querySelectorAll('button:enabled')){
      if(el.closest('[hidden],dialog,.ai-tray,[inert],.opt-key'))continue;
      const r=rect(el),n=size(r);
@@ -169,9 +169,11 @@
      const grid=el.closest(second?'#surface.board':salon?'.grid,.row,.lineMap':'.tiles');
      if(!grid||grid===container)continue;
      groups.set(grid,Math.max(groups.get(grid)||1,46/n));
+     flat=Math.min(flat,el.offsetWidth&&el.offsetHeight?Math.min(r.width,el.offsetHeight*r.width/el.offsetWidth):n); // 폭은 화면 그대로, 높이만 기울기를 뺀다
    }
    // P7-3: 가로 화면에서 저장된 선택이 없고 판을 그대로 두어도 칸이 30px 이상이면 전체 판을 기본으로 보여 준다(화면 크기가 바뀌면 다시 정하고, 사용자가 버튼을 누르면 그 선택을 저장해 따른다).
-   if(autoFit){let m=99;for(const z of groups.values())m=Math.min(m,46/z);if(groups.size&&m>=FIT_MIN&&innerWidth>innerHeight){overview=true;syncFit?.();zoomedOnce=true;showFit(true);return}syncFit?.()}
+   // P7-3b: 쿼터뷰(55°)는 칸이 납작하게 보여 화면상 높이로 재면 늘 확대 쪽으로 갔다. 전체 판 판단은 기울기를 뺀 칸 크기로 한다.
+   if(autoFit){let m=flat;if(groups.size&&m>=FIT_MIN&&innerWidth>innerHeight){overview=true;syncFit?.();zoomedOnce=true;showFit(true);return}syncFit?.()}
    let first;
    for(const [grid,z] of groups){
      const w=grid.offsetWidth,h=grid.offsetHeight;

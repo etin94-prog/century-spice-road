@@ -25,3 +25,72 @@
   html[data-shelf]:not([data-kit=salon-set]) body main article #actions .tabs { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; overflow: visible !important; height: auto !important; }
   html[data-shelf]:not([data-kit=salon-set]) body main article #actions .tabs > button { flex: 1 1 auto !important; min-height: 44px !important; padding: 2px 6px !important; font-size: 12px !important; }
 }
+/* P7-3b (2026-12-25): 가장 낮은 가로 화면(높이 340px 이하, 568×320)에서는 선택지 묶음 제목을 버튼 줄 안에 넣어 줄 하나를 아끼고,
+   버튼을 44px(최소 기준)로, 왼쪽 열을 72px로 줄이고, 선택지가 7개 이상이면 오른쪽 열을 1.5배로 넓혀 스크롤 없이 보이게 한다. */
+@media (orientation: landscape) and (max-height: 340px) {
+  html[data-shelf]:not([data-kit=salon-set]) body main .layout { grid-template-columns: 72px minmax(0, 1fr); gap: 5px; }
+  html[data-shelf]:not([data-kit=salon-set]) body main aside button, html[data-shelf]:not([data-kit=salon-set]) body main aside summary { font-size: 12px; padding: 3px 4px; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article > .play-area.play-area.play-area:has(#actions :is(.choices, .tabs) > button:nth-child(7)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) !important; column-gap: 5px !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .movegroup.movegroup { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 3px !important; padding: 3px !important; margin-bottom: 3px !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .movegroup.movegroup > h3 { flex: 0 1 auto !important; max-width: 70px; margin: 0 3px 0 1px !important; padding: 0 !important; font-size: 11px !important; line-height: 1.2 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .movegroup.movegroup > .choices.choices { display: contents !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .choices > button.move.move { min-width: 44px !important; min-height: 44px !important; padding: 1px 4px !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .choices > button.move.move[data-face="tray"] { width: 44px !important; height: 44px !important; min-height: 44px !important; }
+}
+/* 포 세일(입찰 동전 18개+포기)과 레드 세븐(규칙 탭 8개+긴 규칙 버튼)은 568×320에서 선택지가 판보다 커서 오른쪽 열을 2배로 넓힌다.
+   포 세일은 두 묶음(입찰 금액·포기)을 한 줄 흐름으로 이어 4줄 안에 넣는다. */
+@media (orientation: landscape) and (max-height: 340px) {
+  html:is([data-kit=salon-sale], [data-kit=salon-red])[data-shelf] body main article > .play-area.play-area.play-area:has(#actions :is(.choices, .tabs) > button:nth-child(7)) { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions#actions { display: flex !important; flex-wrap: wrap !important; align-content: flex-start !important; align-items: center !important; gap: 3px !important; padding: 3px !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup { display: contents !important; }
+  html[data-kit=salon-red][data-shelf] body main article #actions .tabs > button.tabs-btn, html[data-kit=salon-red][data-shelf] body main article #actions .tabs.tabs > button { flex: 1 1 64px !important; padding: 2px 3px !important; font-size: 11.5px !important; }
+  html[data-kit=salon-red][data-shelf] body main article #actions .choices > button.move.move { font-size: 11.5px !important; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  html[data-kit=salon-red][data-shelf] body main article > .play-area.play-area.play-area:has(#actions > *) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) !important; column-gap: 5px !important; align-items: start; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions#actions { gap: 2px !important; padding: 2px !important; }
+}
+/* 레드 세븐: 고른 카드의 놓기 방법(팔레트·규칙 변경 최대 6개)을 한 줄에 3개씩 두고 글자는 줄 바꿈한다.
+   묶음 제목("노랑 7 놓기")은 바로 위에서 강조된 탭과 같은 글이라 이 크기에서만 접는다(스크린리더용으로 남김). */
+@media (orientation: landscape) and (max-height: 340px) {
+  html[data-kit=salon-red][data-shelf] body main article #actions .movegroup.movegroup > h3 { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  html[data-kit=salon-red][data-shelf] body main article #actions .movegroup.movegroup { position: relative !important; }
+  html[data-kit=salon-red][data-shelf] body main article #actions .choices > button.move.move { flex: 1 1 calc(33.3% - 3px) !important; max-width: calc(33.4% - 2px) !important; min-width: 0 !important; height: auto !important; min-height: 44px !important; max-height: 48px !important; padding: 1px 3px !important; white-space: normal !important; font-size: 10.5px !important; line-height: 1.15 !important; overflow: hidden !important; }
+}
+/* 차례 표시가 "AI 1의 차례"처럼 길어지면 안내문과 겹치지 않게 칩 폭을 안내문 왼쪽 여백(152px) 안으로 묶고, 작은 글(라운드·인원)만 말줄임한다. */
+@media (orientation: landscape) and (max-height: 440px) {
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) > .status.status { display: flex !important; align-items: center; max-width: 146px; overflow: hidden; white-space: nowrap; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) > .status > #turn { flex: 0 0 auto; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) > .status > #round { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* 세트(카드 12장 찾기)는 따로 꾸민 탁자라 위 규칙에서 빠져 있다. 568×320에서는 카드를 4열(3줄)로 놓고 표지 그림을 접고
+   차례 칩을 안내문 줄에 올려 12장이 모두 보이게 한다. 카드는 무늬를 알아볼 수 있게 폭 70px 이상을 지킨다. */
+@media (orientation: landscape) and (max-height: 340px) {
+  html[data-kit=salon-set][data-shelf] body main .layout { grid-template-columns: 76px minmax(0, 1fr); gap: 5px; }
+  html[data-kit=salon-set][data-shelf] body main aside .cover { display: none; }
+  html[data-kit=salon-set][data-shelf] body main aside button, html[data-kit=salon-set][data-shelf] body main aside summary { min-height: 44px; padding: 3px 4px; font-size: 12px; }
+  html[data-kit=salon-set][data-shelf] body main article:not(:has(> .status button)) { position: relative; }
+  html[data-kit=salon-set][data-shelf] body main article:not(:has(> .status button)) > .status.status { position: absolute !important; top: 5px; left: 6px; z-index: 2; margin: 0 !important; padding-block: 2px; min-height: 0; display: flex !important; align-items: center; max-width: 146px; overflow: hidden; white-space: nowrap; }
+  html[data-kit=salon-set][data-shelf] body main article:not(:has(> .status button)) > #prompt { min-height: 33px; display: flex; align-items: center; padding-left: 152px !important; padding-right: 4px !important; margin: 0 0 3px !important; font-size: 12px; line-height: 1.25; text-align: left !important; }
+  html[data-kit=salon-set][data-shelf] body main article #board, html[data-kit=salon-set][data-shelf] body main article #actions { max-height: calc(100dvh - 92px) !important; }
+  html[data-kit=salon-set][data-shelf] body main article #actions .movegroup { margin-bottom: 2px !important; padding: 3px !important; }
+  html[data-kit=salon-set][data-shelf] body main article #actions .movegroup > h3 { margin: 0 0 2px !important; font-size: 12px !important; line-height: 1.2 !important; }
+  html[data-kit=salon-set][data-shelf] body main article #actions .choices.choices { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 4px !important; }
+  html[data-kit=salon-set][data-shelf] body main article #actions .choices > button.move.move { width: auto !important; min-width: 0 !important; height: 48px !important; min-height: 44px !important; }
+}
+/* 로스트 시티: 손패 8장이 어떤 패가 와도 묶음당 2줄에 들어가게 카드 폭을 46px로 고정한다("투자" 카드가 넓어 3줄이 되던 경우). */
+@media (orientation: landscape) and (max-height: 340px) {
+  html[data-kit=salon-lost][data-shelf] body main article #actions .choices > button.move.move { width: 46px !important; min-width: 46px !important; max-width: 46px !important; padding: 1px 2px !important; overflow: hidden !important; }
+}
+/* 포 세일: 667×375·740×360에서도 포기 버튼이 밀리지 않게 두 묶음을 한 흐름으로 잇는다. */
+@media (orientation: landscape) and (max-height: 400px) {
+  html[data-kit=salon-sale][data-shelf] body main article #actions#actions { display: flex !important; flex-wrap: wrap !important; align-content: flex-start !important; align-items: center !important; gap: 3px !important; padding: 3px !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup { display: contents !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup > h3 { margin: 0 3px !important; font-size: 11px !important; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup > h3 { flex: 0 0 auto !important; width: auto !important; max-width: 64px !important; line-height: 1.2 !important; padding: 0 !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup:last-child > h3 { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .choices > button.move.move { min-width: 44px !important; min-height: 44px !important; width: 44px !important; height: 44px !important; }
+  html[data-kit=salon-sale][data-shelf] body main article #actions .movegroup.movegroup.movegroup:last-child .choices > button.move.move { width: 66px !important; max-width: 66px !important; white-space: normal !important; font-size: 11px !important; line-height: 1.15 !important; padding: 1px 3px !important; }
+}
