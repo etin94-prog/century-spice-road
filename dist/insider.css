@@ -184,9 +184,12 @@ body.force-landscape #app.is-play {
 .chart-pop.combo { color: #fef08a; background: rgba(90,62,0,0.92); border: 1.5px solid #facc15; }
 
 /* Aftermarket INSIDE Chart Box (EXACTLY like real YouTube frame!) */
+.crt-main.is-panel-mode {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
 .am-inside {
   flex: 1; min-height: 0; padding: 8px; overflow-y: auto;
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
   background: #06140d;
 }
 .am-head-strip {
@@ -214,10 +217,15 @@ body.force-landscape #app.is-play {
 .draft-side { display: flex; flex-direction: column; gap: 5px; width: 102px; }
 .btn-reroll { background: #b91c1c; border-color: #ff6b6b; color: #fff; flex: 1; font-size: 11px; }
 .btn-confirm { background: #16a34a; border-color: #86efac; color: #fff; flex: 1; font-size: 12px; }
-.shop-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.shop-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: stretch; }
 .shop-item {
-  display: flex; align-items: center; gap: 6px; text-align: left; padding: 4px 6px;
-  background: #081812; border: 1.5px solid var(--neon-dim); font-size: 10.5px; min-height: 44px;
+  display: flex; align-items: center; gap: 6px; text-align: left; padding: 6px 8px;
+  background: #081812; border: 1.5px solid var(--neon-dim); font-size: 11px; min-height: 54px;
+}
+.shop-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.shop-desc {
+  font-size: 10px; color: var(--muted); line-height: 1.28;
+  white-space: normal; word-break: keep-all; overflow-wrap: break-word;
 }
 .shop-item.perk { border-color: var(--gold); background: #1a1504; }
 
@@ -360,6 +368,22 @@ body.force-landscape #app.is-play {
 .deck-strip { display: grid; grid-template-columns: 30px 1fr 30px; gap: 4px; }
 .deck-strip button { min-height: 28px; padding: 2px 4px; font-size: 11px; background: #0b2e1e; border-color: var(--neon-dim); }
 
+@keyframes victoryPulse {
+  0%, 100% { box-shadow: 0 0 18px rgba(0, 255, 136, 0.25), inset 0 0 24px rgba(0, 255, 136, 0.08); }
+  50% { box-shadow: 0 0 34px rgba(250, 204, 21, 0.45), inset 0 0 30px rgba(0, 255, 136, 0.16); }
+}
+.am-inside.is-victory {
+  border: 2px solid var(--gold);
+  animation: victoryPulse 2.2s ease-in-out infinite;
+}
+.am-inside.is-gameover {
+  border: 2px solid var(--red);
+  box-shadow: inset 0 0 28px rgba(255, 90, 102, 0.14);
+}
+.q-card.rarity-rare, .d-card.rarity-rare {
+  box-shadow: inset 0 0 0 1.5px rgba(250, 204, 21, 0.65), 0 0 10px rgba(250, 204, 21, 0.18);
+}
+
 .trade-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
 .btn-trade {
   background: #12803e; border: 2px solid #4cff9a; color: #fff;
@@ -487,6 +511,8 @@ dialog#modal::backdrop { background: rgba(0, 6, 3, 0.8); }
   #app.is-play { padding: 3px; }
   .crt-body { grid-template-columns: minmax(0, 1fr) 202px; gap: 5px; padding: 4px 6px; }
   .crt-main { grid-template-rows: minmax(0, 1.15fr) auto minmax(0, 0.9fr); gap: 4px; }
+  .crt-main.is-panel-mode { grid-template-rows: minmax(0, 1fr) auto; }
+  .crt-right { gap: 3px; min-height: 0; overflow: hidden; }
   .sec-bar { font-size: 11px; }
   .asset-bar { padding: 2px 6px; font-size: 11px; }
   .mv-box { padding: 2px 6px; }
@@ -496,18 +522,32 @@ dialog#modal::backdrop { background: rgba(0, 6, 3, 0.8); }
   .queue-row { gap: 3px; min-height: 62px; }
   .q-name { font-size: 8.5px; margin-top: 7px; }
   .q-pct { font-size: 9.5px; }
-  .target-box .big, .balance-box .big { font-size: 18px; }
-  .btn-trade, .btn-skip { min-height: 44px; font-size: 13px; }
+  .target-box, .balance-box { padding: 4px 8px; }
+  .target-box .big, .balance-box .big { font-size: 17px; }
+  .btn-trade, .btn-skip { min-height: 46px; padding: 4px 6px; font-size: 13px; line-height: 1.2; flex-shrink: 0; }
+  .btn-trade small, .btn-skip small { font-size: 9.5px; line-height: 1.15; margin-top: 1px; }
+  .am-inside { padding: 5px 6px; gap: 5px; justify-content: space-between; }
+  .d-card { min-height: 66px; padding: 4px 2px; }
+  .shop-item { min-height: 48px; padding: 5px 6px; }
+  .shop-desc { font-size: 9.5px; line-height: 1.22; }
   .card-detail-bar { font-size: 10.5px; padding: 3px 6px; line-height: 1.25; }
   .hdr-btn, .hdr-chip { font-size: 10px; padding: 2px 5px; min-height: 24px; }
 }
 body.force-landscape .crt-body { grid-template-columns: minmax(0, 1fr) 202px; gap: 5px; padding: 4px 6px; }
 body.force-landscape .crt-main { grid-template-rows: minmax(0, 1.15fr) auto minmax(0, 0.9fr); gap: 4px; }
+body.force-landscape .crt-main.is-panel-mode { grid-template-rows: minmax(0, 1fr) auto; }
+body.force-landscape .crt-right { gap: 3px; min-height: 0; }
 body.force-landscape .sec-bar { font-size: 11px; }
 body.force-landscape .spr-type { --spr-sz: 24px; }
 body.force-landscape .spr-perk { --spr-sz: 19px; }
-body.force-landscape .target-box .big, body.force-landscape .balance-box .big { font-size: 18px; }
-body.force-landscape .btn-trade, body.force-landscape .btn-skip { min-height: 44px; font-size: 13px; }
+body.force-landscape .target-box, body.force-landscape .balance-box { padding: 4px 8px; }
+body.force-landscape .target-box .big, body.force-landscape .balance-box .big { font-size: 17px; }
+body.force-landscape .btn-trade, body.force-landscape .btn-skip { min-height: 46px; padding: 4px 6px; font-size: 13px; line-height: 1.2; flex-shrink: 0; }
+body.force-landscape .btn-trade small, body.force-landscape .btn-skip small { font-size: 9.5px; line-height: 1.15; margin-top: 1px; }
+body.force-landscape .am-inside { padding: 5px 6px; gap: 5px; justify-content: space-between; }
+body.force-landscape .d-card { min-height: 66px; padding: 4px 2px; }
+body.force-landscape .shop-item { min-height: 48px; padding: 5px 6px; }
+body.force-landscape .shop-desc { font-size: 9.5px; line-height: 1.22; }
 body.force-landscape .card-detail-bar { font-size: 10.5px; padding: 3px 6px; line-height: 1.25; }
 body.force-landscape .hdr-btn, body.force-landscape .hdr-chip { font-size: 10px; padding: 2px 5px; min-height: 24px; }
 
@@ -517,6 +557,7 @@ body.force-landscape .hdr-btn, body.force-landscape .hdr-chip { font-size: 10px;
   body:not(.force-landscape) .crt-frame { overflow: visible; }
   body:not(.force-landscape) .crt-body { grid-template-columns: 1fr; padding: 6px; gap: 6px; }
   body:not(.force-landscape) .crt-main { grid-template-rows: auto auto auto; gap: 6px; }
+  body:not(.force-landscape) .crt-main.is-panel-mode { grid-template-rows: auto auto; }
   body:not(.force-landscape) .sec-bar { flex-wrap: wrap; font-size: 11.5px; gap: 4px; }
   body:not(.force-landscape) .chart-box { min-height: 145px; }
   body:not(.force-landscape) .assets-grid { grid-template-columns: 1fr; gap: 5px; }
