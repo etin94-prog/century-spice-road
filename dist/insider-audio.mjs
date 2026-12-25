@@ -119,7 +119,7 @@ export function createTradingAudio(getPrefs) {
     if (!isMuted() && !isBgmOff() && !bgmRunning) startBgm();
   }
 
-  function note(freq, dur, type = 'sine', vol = 0.12, dest = sfxGain, delay = 0, slideTo = null) {
+  function note(freq, dur, type = 'sine', vol = 0.12, dest = sfxGain, delay = 0, slideTo = null, attack = 0.008) {
     if (isMuted()) return;
     const c = ensureCtx();
     if (!c || !dest) return;
@@ -129,13 +129,34 @@ export function createTradingAudio(getPrefs) {
     osc.type = type;
     osc.frequency.setValueAtTime(Math.max(40, freq), t0);
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+    const atk = Math.max(0.002, attack);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.018);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.gain.linearRampToValueAtTime(vol, t0 + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(atk + 0.01, dur));
     osc.connect(g);
     g.connect(dest);
     osc.start(t0);
     osc.stop(t0 + dur + 0.03);
+  }
+
+  // Short crisp CRT transient click so every card trigger punches through like Balatro
+  function tickTransient(freq = 1800, vol = 0.07, delay = 0) {
+    if (isMuted() || !noiseBuf) return;
+    const c = ensureCtx();
+    if (!c || !sfxGain) return;
+    const t0 = c.currentTime + delay;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = freq;
+    bp.Q.value = 2.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+    src.connect(bp); bp.connect(g); g.connect(sfxGain);
+    src.start(t0); src.stop(t0 + 0.035);
   }
 
   // ── BGM: "Opening Bell" ─────────────────────────────────────────────────────
@@ -564,47 +585,88 @@ export function createTradingAudio(getPrefs) {
     if (bgmRunning) bgmTimer = setInterval(schedule, WAKE_MS);
   });
 
-  // Smooth ascending pentatonic scale for Balatro-style bull streaks
-  const BULL_SCALE = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+  // Balatro-style ascending pentatonic/extended scale (16 steps so long combos keep climbing!)
+  const BULL_SCALE = [
+    392.00, 440.00, 493.88, 523.25, 587.33, 659.25, 783.99, 880.00,
+    987.77, 1046.50, 1174.66, 1318.51, 1567.98, 1760.00, 1975.53, 2093.00,
+  ];
 
   const sfx = {
-    click: () => note(520, 0.045, 'triangle', 0.10),
+    click: () => note(620, 0.036, 'triangle', 0.11, sfxGain, 0, 520, 0.003),
     bell: () => {
-      note(880, 0.24, 'sine', 0.18, sfxGain, 0);
-      note(1174.66, 0.28, 'sine', 0.14, sfxGain, 0.08);
+      tickTransient(2400, 0.06, 0);
+      note(880, 0.22, 'triangle', 0.18, sfxGain, 0, null, 0.004);
+      note(1318.51, 0.26, 'sine', 0.14, sfxGain, 0.065, null, 0.004);
+    },
+    buy: () => {
+      note(523.25, 0.06, 'square', 0.06, sfxGain, 0, 659.25, 0.003);
+      note(783.99, 0.08, 'triangle', 0.12, sfxGain, 0.055, null, 0.003);
+    },
+    sell: (profit = 0) => {
+      if (profit >= 0) {
+        tickTransient(2800, 0.08, 0);
+        note(150, 0.14, 'sine', 0.16, sfxGain, 0, 62, 0.003);
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+          note(f, 0.20, 'triangle', 0.13, sfxGain, i * 0.042, null, 0.004)
+        );
+      } else {
+        note(240, 0.20, 'triangle', 0.15, sfxGain, 0, 110, 0.004);
+        note(180, 0.24, 'square', 0.05, sfxGain, 0.05, 88, 0.004);
+      }
+    },
+    discard: () => {
+      tickTransient(1400, 0.055, 0);
+      note(420, 0.075, 'triangle', 0.06, sfxGain, 0, 180, 0.003);
+    },
+    interestTick: (step = 0) => {
+      const f = 987.77 + Math.min(8, step) * 95;
+      tickTransient(3200, 0.04, 0);
+      note(f, 0.09, 'sine', 0.11, sfxGain, 0, f * 1.12, 0.003);
     },
     bullTick: (streak = 0, big = false, combo = false) => {
       const f = BULL_SCALE[Math.min(BULL_SCALE.length - 1, Math.max(0, streak))];
-      note(f, big ? 0.18 : 0.12, 'triangle', big ? 0.20 : 0.15);
+      // Crisp transient + bright pixel pop (Balatro card slam feel)
+      tickTransient(big ? 2800 : 2100, big ? 0.09 : 0.055, 0);
+      note(f, big ? 0.16 : 0.105, 'triangle', big ? 0.21 : 0.16, sfxGain, 0, f * 1.03, 0.003);
+      note(f * 0.5, 0.07, 'square', 0.042, sfxGain, 0, null, 0.002);
       if (big) {
-        note(f * 1.5, 0.22, 'sine', 0.15, sfxGain, 0.04);
-        note(135, 0.13, 'sine', 0.16, sfxGain, 0, 62);
+        note(f * 1.5, 0.20, 'sine', 0.15, sfxGain, 0.032, null, 0.004);
+        note(145, 0.12, 'sine', 0.17, sfxGain, 0, 58, 0.003);
       }
       if (combo) {
-        note(f * 2, 0.14, 'sine', 0.10, sfxGain, 0.04);
+        note(f * 2, 0.11, 'sine', 0.095, sfxGain, 0.025, null, 0.003);
       }
     },
     bearTick: (streak = 0, big = false) => {
-      const base = Math.max(120, 230 - streak * 12);
-      note(base, big ? 0.22 : 0.14, 'triangle', big ? 0.20 : 0.14, sfxGain, 0, base * 0.72);
+      const base = Math.max(115, 250 - streak * 13);
+      tickTransient(big ? 1100 : 950, big ? 0.09 : 0.05, 0);
+      note(base, big ? 0.20 : 0.12, 'triangle', big ? 0.21 : 0.15, sfxGain, 0, base * 0.66, 0.003);
+      note(base * 0.5, big ? 0.16 : 0.08, 'square', big ? 0.055 : 0.035, sfxGain, 0, base * 0.38, 0.002);
       if (big) {
-        note(96, 0.20, 'sine', 0.16, sfxGain, 0.02, 50);
+        note(98, 0.18, 'sine', 0.18, sfxGain, 0.015, 48, 0.003);
       }
     },
-    flatTick: () => note(330, 0.06, 'sine', 0.07),
+    flatTick: () => {
+      tickTransient(1500, 0.035, 0);
+      note(340, 0.055, 'triangle', 0.075, sfxGain, 0, null, 0.003);
+    },
     combo: () => {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => note(f, 0.14, 'triangle', 0.14, sfxGain, i * 0.055));
+      tickTransient(3200, 0.08, 0);
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) =>
+        note(f, 0.15, 'triangle', 0.14, sfxGain, i * 0.038, null, 0.003)
+      );
     },
     token: () => {
-      note(880, 0.09, 'sine', 0.14, sfxGain, 0);
-      note(1174.66, 0.12, 'sine', 0.12, sfxGain, 0.05);
+      tickTransient(3400, 0.05, 0);
+      note(987.77, 0.08, 'sine', 0.13, sfxGain, 0, null, 0.003);
+      note(1318.51, 0.12, 'triangle', 0.12, sfxGain, 0.042, null, 0.003);
     },
-    pill: () => note(580, 0.13, 'sine', 0.14, sfxGain, 0, 920),
+    pill: () => note(580, 0.13, 'sine', 0.14, sfxGain, 0, 920, 0.004),
     win: () => {
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => note(f, 0.22, 'triangle', 0.16, sfxGain, i * 0.08));
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => note(f, 0.22, 'triangle', 0.16, sfxGain, i * 0.08, null, 0.004));
     },
     lose: () => {
-      [293.66, 261.63, 220.00, 174.61].forEach((f, i) => note(f, 0.26, 'triangle', 0.13, sfxGain, i * 0.11));
+      [293.66, 261.63, 220.00, 174.61].forEach((f, i) => note(f, 0.26, 'triangle', 0.13, sfxGain, i * 0.11, null, 0.005));
     },
   };
 

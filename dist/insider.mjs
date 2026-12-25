@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=15';
+} from './insider-data.mjs?v=16';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=15';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=15';
-import { createInsiderSave } from './insider-save.mjs?v=15';
-import { createTradingAudio } from './insider-audio.mjs?v=15';
+} from './insider-engine.mjs?v=16';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=16';
+import { createInsiderSave } from './insider-save.mjs?v=16';
+import { createTradingAudio } from './insider-audio.mjs?v=16';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -127,6 +127,10 @@ const sfx = {
   pill: () => audio.sfx.pill(),
   win: () => audio.sfx.win(),
   lose: () => audio.sfx.lose(),
+  buy: () => audio.sfx.buy?.(),
+  sell: (profit) => audio.sfx.sell?.(profit),
+  discard: () => audio.sfx.discard?.(),
+  interestTick: (step) => audio.sfx.interestTick?.(step),
   bullTick: (s, big, combo) => audio.sfx.bullTick(s, big, combo),
   bearTick: (s, big) => audio.sfx.bearTick(s, big),
   flatTick: () => audio.sfx.flatTick(),
@@ -207,7 +211,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=15'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=16'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -229,6 +233,19 @@ let animPrice = 100;
 let animLog = '개장 기다리는 중...';
 let animPop = null;
 let animFlash = '';
+let animLiveCandle = null;
+let animMvPulse = '';
+let animCardPops = [];
+let animComboFlash = false;
+let animComboBanner = '';
+let animSweepOut = false;
+let animCrtGlitch = '';
+let animBalance = null;
+let animBalanceDiff = null;
+let animTokens = null;
+let animTokenDiff = null;
+let animShares = null;
+let animTiltIdx = 0;
 let tutStep = -1;
 
 // Mentor "사수" 5-Step Spotlight Tutorial (matched to Korean YouTube HG6nwuakWN4!)
@@ -358,7 +375,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v15 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v16 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -422,11 +439,10 @@ function renderPillTray() {
     const pid = state.pills[idx];
     if (!pid) return `<div class="pill-slot empty" title="빈 알약 슬롯">💊</div>`;
     const p = PILLS_BY_ID[pid];
-    return `<div class="pill-slot" title="${esc(p?.ko)}: ${esc(p?.desc)}">
+    return `<button class="pill-slot" data-act="inspect-pill" data-idx="${idx}" ${animating ? 'disabled' : ''} title="${esc(p?.ko)}: ${esc(p?.desc)}">
       ${pillSpr(pid)}
-      <button class="p-act" data-act="use-pill" data-idx="${idx}" ${animating ? 'disabled' : ''}>사용</button>
-      <button class="p-act" data-act="sell-pill" data-idx="${idx}" ${animating ? 'disabled' : ''}>+2</button>
-    </div>`;
+      <span class="p-act">사용</span>
+    </button>`;
   }).join('');
 }
 
@@ -442,7 +458,11 @@ function renderGame() {
   const { comboMask, comboCount } = detectCombos(state, state.queue);
   const displayPrice = animating ? animPrice : state.price;
   const estShares = Math.floor((state.balance + (state.perks.find(p => p.id === 'risk_taker')?.stacks || 0) * 1000) / Math.max(0.0001, state.price));
-  const activeShares = animating ? (state.lastReport?.shares || estShares) : (state.shares > 0 ? state.shares : 0);
+  const activeShares = animating
+    ? (animShares !== null ? animShares : (state.lastReport?.shares || 0))
+    : (state.shares > 0 ? state.shares : 0);
+  const displayBalance = animating && animBalance !== null ? animBalance : state.balance;
+  const displayTokens = animating && animTokens !== null ? animTokens : state.tokens;
   const mv = activeShares * displayPrice;
   const priceDelta = state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0;
   const fsOn = isFullscreen();
@@ -488,7 +508,7 @@ function renderGame() {
 
   const canResume = state && state.phase !== 'gameover';
   app.innerHTML = `
-    <div class="crt-frame">
+    <div class="crt-frame ${animCrtGlitch}">
       <div class="crt-body">
         <!-- LEFT / MAIN: UNIFIED HEADER + CHART/AFTERMARKET + ASSETS + QUEUED CARDS -->
         <div class="crt-main${isChartMode ? '' : ' is-panel-mode'}">
@@ -502,7 +522,7 @@ function renderGame() {
               </div>
               <div class="chart-head-right">
                 <span class="hdr-chip">${dayStr} · ${t.dayTag(state.totalDay, dTotal, state.week, wTotal)}</span>
-                <span class="hdr-chip tok">● ${state.tokens}T<small>+${interest}/${maxInt}</small></span>
+                <span class="hdr-chip tok">● ${displayTokens}T<small>+${interest}/${maxInt}</small>${animTokenDiff ? `<span class="diff-badge tok">${esc(animTokenDiff)}</span>` : ''}</span>
                 <div class="pill-tray" aria-label="보유 알약">${renderPillTray()}</div>
               </div>
             </div>
@@ -523,7 +543,7 @@ function renderGame() {
                   <span>${activeShares > 0 ? activeShares.toLocaleString() : `${estShares.toLocaleString()}주`}</span>
                 </div>
               </div>
-              <div class="mv-box">
+              <div class="mv-box ${animMvPulse}">
                 <span class="mv-tag">${t.mv}</span>
                 <div class="mv-num">
                   <b>${formatMoney(mv)}</b>
@@ -551,9 +571,13 @@ function renderGame() {
                 const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
                 const badge = cardShortBadge(def, inst);
                 const trig = 1 + (inst.bonusTriggers || 0) + (comboMask[i] ? 1 : 0);
-                const isTickActive = animating && animTicks[animIdx]?.slot === i;
+                const isTickActive = animating && !animSweepOut && animTicks[animIdx]?.slot === i;
+                const tiltCls = isTickActive ? (animTiltIdx % 2 === 0 ? 'tilt-l' : 'tilt-r') : '';
+                const comboFlashCls = (animComboFlash && comboMask[i]) ? 'combo-flash' : '';
+                const sweepCls = animSweepOut ? 'sweep-out' : '';
                 return `
-                  <div class="q-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick' : ''}"
+                  <div class="q-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${sweepCls}"
+                       style="${animSweepOut ? `--sweep-delay:${i * 22}ms` : ''}"
                        draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
                     <span class="q-num">${i + 1}</span>
                     ${inst.locked ? `<span class="q-lock">🔒</span>` : ''}
@@ -564,6 +588,12 @@ function renderGame() {
                   </div>
                 `;
               }).join('')}
+              ${animCardPops.map(p => {
+                const qLen = Math.max(1, state.queue.length);
+                const leftPct = ((p.slot + 0.5) / qLen) * 100;
+                return `<div class="q-card-pop ${p.cls}" style="left:${leftPct.toFixed(2)}%" data-cpop="${p.id}">${esc(p.text)}</div>`;
+              }).join('')}
+              ${animComboBanner ? `<div class="queue-combo-banner">${esc(animComboBanner)}</div>` : ''}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
               ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
@@ -600,7 +630,7 @@ function renderGame() {
 
           <div class="sec-bar"><span class="pipe">${t.balance}</span></div>
           <div class="balance-box">
-            <div class="big">${formatMoney(state.balance)}</div>
+            <div class="big">${formatMoney(displayBalance)}${animBalanceDiff ? `<span class="diff-badge ${animBalanceDiff.cls}">${esc(animBalanceDiff.text)}</span>` : ''}</div>
             <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
 
@@ -637,10 +667,13 @@ function renderGame() {
 
   if (isChartMode) {
     const canvas = document.getElementById('chart-canvas');
+    const renderedTicks = animTicks.length
+      ? [...animTicks.slice(0, Math.max(0, animIdx)), ...(animLiveCandle ? [animLiveCandle] : [])]
+      : (state.lastReport?.ticks || []);
     renderCandlestickChart(canvas, {
       openPrice: state.openPrice,
       currentPrice: displayPrice,
-      ticks: animTicks.length ? animTicks.slice(0, animIdx + 1) : (state.lastReport?.ticks || []),
+      ticks: renderedTicks,
       priceHistory: state.priceHistory,
       activeIndex: animating ? animIdx : -1,
       mode: state.lastReport?.mode || 'trade',
@@ -805,11 +838,15 @@ function renderTutorialOverlay() {
   document.body.appendChild(wrap);
 }
 
-// --- Animated Day Execution (Balatro-style dynamic tick rhythm, shake, flash, popup & BGM boost) ---
+// --- Animated Day Execution (1:1 Insider Trading / Balatro-rhythm: Buy/Token burst, accelerating card pops, combo group strobe, sell glitch, sweep-out) ---
 async function runAnimatedDay(mode) {
   if (animating) return;
   audio.unlock();
   const prevPrice = state.price;
+  const prevBalance = state.balance;
+  const prevTokens = state.tokens;
+  const preComboMask = detectCombos(state, state.queue).comboMask;
+  const skipReward = mode === 'skip' ? getSkipReward(state) : 0;
   const res = executeDay(state, mode);
   if (!res.ok) {
     showToast(res.reason || '실행 불가');
@@ -821,60 +858,244 @@ async function runAnimatedDay(mode) {
   animTicks = rep.ticks || [];
   animIdx = -1;
   animPrice = prevPrice;
+  animLiveCandle = null;
   animPop = null;
   animFlash = '';
+  animMvPulse = '';
+  animCardPops = [];
+  animComboFlash = false;
+  animComboBanner = '';
+  animSweepOut = false;
+  animCrtGlitch = '';
+  animBalance = prevBalance;
+  animBalanceDiff = null;
+  animTokens = prevTokens;
+  animTokenDiff = null;
+  animShares = 0;
+  animTiltIdx = 0;
   selectedSlot = -1;
   audio.setIntense(true);
 
-  try {
-    sfx.bell();
-    if (rep.comboCount > 0) setTimeout(() => sfx.combo(), 90);
-    render();
-    const speed = Math.max(1, meta.speed || 1);
-    await new Promise(r => setTimeout(r, Math.round(140 / speed)));
+  const sleep = (ms) => new Promise(r => setTimeout(r, Math.max(12, Math.round(ms))));
+  const speed = Math.max(1, meta.speed || 1);
+  const pushCardPop = (slot, text, cls) => {
+    const id = `${slot}-${animTiltIdx}-${Date.now()}`;
+    animCardPops.push({ id, slot, text, cls });
+    if (animCardPops.length > 4) animCardPops.shift();
+  };
 
+  try {
+    // Phase 1: Opening Bell + Buy Countdown (TRADE/SHORT) OR Instant Token Burst (SKIP)
+    sfx.bell();
+    if (mode === 'skip') {
+      animLog = `SKIP · 관측 보상 +${skipReward}T`;
+      animTokens = prevTokens + skipReward;
+      if (skipReward > 0) {
+        animTokenDiff = `+${skipReward}T`;
+        sfx.token();
+      }
+      render();
+      await sleep(220 / speed);
+      animTokenDiff = null;
+    } else {
+      const shares = rep.shares || 0;
+      const spent = Math.min(prevBalance, shares * prevPrice);
+      const afterBuy = Math.max(0, prevBalance - spent);
+      animLog = mode === 'short' ? `SHORT ${shares.toLocaleString()}주 · 진입 중...` : `BOUGHT ${shares.toLocaleString()}주 · 매수 중...`;
+      sfx.buy();
+      // 2-step balance count-down into shares (matches YouTube $1,060 -> $530 -> $0 rhythm)
+      animShares = shares;
+      animBalance = Math.round(prevBalance - spent * 0.5);
+      render();
+      await sleep(140 / speed);
+      animBalance = Math.round(afterBuy);
+      animLog = mode === 'short' ? `SHORT ${shares.toLocaleString()}주 · 개장!` : `BOUGHT ${shares.toLocaleString()}주 · 개장!`;
+      render();
+      await sleep(200 / speed);
+    }
+
+    // Track combo group re-trigger wave (in original game, combo strobe fires right before repeat wave!)
+    const firstSeenCount = {};
+    let comboBannerFired = false;
     let bullStreak = 0;
     let bearStreak = 0;
+    let runningTokens = animTokens;
+
     for (let i = 0; i < animTicks.length; i++) {
-      animIdx = i;
       const tk = animTicks[i];
-      animPrice = tk.close;
-      const pctVal = Number(tk.pct || 0);
-      const isBig = Math.abs(pctVal) >= 6;
+      const slot = Number.isInteger(tk.slot) ? tk.slot : i;
+      const prevCount = firstSeenCount[slot] || 0;
+      firstSeenCount[slot] = prevCount + 1;
+      const isRepeat = prevCount > 0;
       const isCombo = !!tk.combo;
 
+      // Phase 3 Trigger: Combo strobe + banner right before the first combo re-trigger!
+      if (isRepeat && isCombo && !comboBannerFired && rep.comboCount > 0) {
+        comboBannerFired = true;
+        const comboSlotsCount = new Set(animTicks.filter(t => t.combo).map(t => t.slot)).size;
+        const bannerCount = Math.max(2, comboSlotsCount || preComboMask.filter(Boolean).length || rep.comboCount);
+        animComboFlash = true;
+        animComboBanner = `×${bannerCount} 콤보!`;
+        animLog = `COMBO ×${bannerCount}! 재발동!`;
+        sfx.combo();
+        render();
+        await sleep(360 / speed);
+        animComboFlash = false;
+        animComboBanner = '';
+      }
+
+      animIdx = i;
+      animTiltIdx++;
+      const pctVal = Number(tk.pct || 0);
+      const absPct = Math.abs(pctVal);
+      const isExtreme = absPct >= 10;
+      const isBig = absPct >= 6;
+
+      // Balatro-style progressive acceleration curve:
+      // Starts crisp and readable, accelerates across the deck and even faster on combo re-triggers!
+      let baseBeat;
+      if (mode === 'skip') {
+        baseBeat = isRepeat
+          ? Math.max(155, 225 - i * 4)
+          : Math.max(210, 350 - i * 16);
+      } else {
+        baseBeat = isRepeat
+          ? Math.max(175, 260 - i * 5)
+          : Math.max(265, 455 - i * 18);
+      }
+      // Dramatic hitstop weight on big swings/crashes
+      if (isExtreme) baseBeat += (mode === 'skip' ? 95 : 150);
+      else if (isBig) baseBeat += (mode === 'skip' ? 50 : 85);
+      const beatMs = Math.max(26, Math.round(baseBeat / speed));
+      const sweepSteps = speed >= 8 ? 1 : 2;
+      const sweepMs = Math.max(12, Math.round((beatMs * 0.34) / sweepSteps));
+
+      // Live token delta popup during card trigger
+      if (tk.tokenDelta) {
+        runningTokens += tk.tokenDelta;
+        animTokens = runningTokens;
+        animTokenDiff = `${tk.tokenDelta > 0 ? '+' : ''}${tk.tokenDelta}T`;
+      } else {
+        animTokenDiff = null;
+      }
+
+      const shortPct = `${pctVal >= 0 ? '+' : ''}${Number.isInteger(pctVal) ? pctVal : Number(pctVal.toFixed(2))}%`;
       if (pctVal > 0) {
         bullStreak++;
         bearStreak = 0;
-        sfx.bullTick(bullStreak - 1, isBig, isCombo);
-        animFlash = isBig ? 'shake-big flash-green' : 'flash-green';
-        animPop = { id: `${i}-${Date.now()}`, text: `${isCombo ? 'COMBO ' : ''}+${pctVal}%`, cls: isCombo ? 'combo' : 'up' };
+        sfx.bullTick(bullStreak - 1 + (isRepeat ? 3 : 0), isBig, isCombo);
+        animFlash = isExtreme ? 'shake-extreme flash-extreme-green' : (isBig ? 'shake-big flash-green' : 'flash-green');
+        animMvPulse = 'pulse-up';
+        pushCardPop(slot, shortPct, `up${isBig ? ' big' : ''}${isCombo ? ' combo' : ''}`);
+        animPop = isBig ? { id: `${i}-${Date.now()}`, text: isExtreme ? `▲▲ ${shortPct}` : `▲ ${shortPct}`, cls: isExtreme ? 'extreme-up' : 'up' } : null;
       } else if (pctVal < 0) {
         bearStreak++;
         bullStreak = 0;
-        sfx.bearTick(bearStreak - 1, isBig);
-        animFlash = isBig ? 'shake-big flash-red' : 'flash-red';
-        animPop = { id: `${i}-${Date.now()}`, text: `${pctVal}%`, cls: 'down' };
+        sfx.bearTick(bearStreak - 1 + (isRepeat ? 2 : 0), isBig);
+        animFlash = isExtreme ? 'shake-extreme flash-extreme-red' : (isBig ? 'shake-big flash-red' : 'flash-red');
+        animMvPulse = 'pulse-down';
+        pushCardPop(slot, shortPct, `down${isBig ? ' big' : ''}`);
+        animPop = isBig ? { id: `${i}-${Date.now()}`, text: isExtreme ? `▼▼ ${shortPct}` : `▼ ${shortPct}`, cls: isExtreme ? 'extreme-down' : 'down' } : null;
       } else {
         sfx.flatTick();
         animFlash = '';
-        animPop = { id: `${i}-${Date.now()}`, text: '0%', cls: 'up' };
+        animMvPulse = '';
+        pushCardPop(slot, '0%', 'up');
+        animPop = null;
       }
 
       const modeTag = mode === 'skip' ? 'SKIP' : (mode === 'short' ? 'SHORT' : `BOUGHT ${rep.shares}`);
-      animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${pctVal >= 0 ? '+' : ''}${pctVal}%`;
-      render();
+      animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${shortPct}`;
 
-      const baseMs = mode === 'skip' ? 90 : (isBig ? 320 : (isCombo ? 165 : 220));
-      await new Promise(r => setTimeout(r, Math.max(24, Math.round(baseMs / speed))));
+      // Crisp 2-step snap candle draw (snappy like original Insider Trading)
+      for (let st = 1; st <= sweepSteps; st++) {
+        const t = st / sweepSteps;
+        const eased = 1 - Math.pow(1 - t, 3);
+        const curClose = tk.open + (tk.close - tk.open) * eased;
+        animPrice = curClose;
+        animLiveCandle = {
+          ...tk,
+          close: curClose,
+          high: Math.max(tk.open, curClose, st === sweepSteps ? tk.high : curClose),
+          low: Math.min(tk.open, curClose, st === sweepSteps ? tk.low : curClose),
+          pct: tk.pct * eased,
+        };
+        render();
+        await sleep(sweepMs);
+      }
+
+      animPrice = tk.close;
+      animLiveCandle = tk;
+      const holdMs = Math.max(12, beatMs - sweepMs * sweepSteps);
+      await sleep(holdMs);
+      animFlash = '';
+      animMvPulse = '';
+    }
+
+    // If combo existed in a single-pass report where slot didn't repeat, briefly acknowledge it before close
+    if (!comboBannerFired && rep.comboCount > 0) {
+      animComboFlash = true;
+      animComboBanner = `×${rep.comboCount} 콤보!`;
+      sfx.combo();
+      render();
+      await sleep(240 / speed);
+      animComboFlash = false;
+      animComboBanner = '';
+    }
+
+    // Phase 4: Closing Sell Flash + Balance Roll-up + Diff Badge
+    const daySign = rep.profit >= 0 ? '+' : '';
+    const closeLabel = mode === 'skip'
+      ? `SKIP 마감 · ${formatPrice(rep.closePrice)} (${daySign}${rep.pctReturn}%)`
+      : `${daySign}${rep.pctReturn}%에 판매 완료!!!`;
+    animPop = { id: `close-${Date.now()}`, text: closeLabel, cls: rep.profit >= 0 ? 'up' : 'down' };
+    animLog = closeLabel;
+    animTokens = state.tokens;
+    animTokenDiff = null;
+    if (mode !== 'skip') {
+      sfx.sell(rep.profit);
+      animCrtGlitch = rep.profit >= 0 ? 'crt-glitch-green' : 'crt-glitch-red';
+      animBalance = state.balance;
+      animBalanceDiff = {
+        text: `${daySign}${formatMoney(rep.profit)}`,
+        cls: rep.profit >= 0 ? 'up' : 'down',
+      };
+      animShares = 0;
+    } else {
+      sfx.interestTick(0);
+      animCrtGlitch = 'crt-glitch-skip';
+    }
+    render();
+    await sleep((mode === 'skip' ? 280 : 480) / speed);
+
+    // Phase 5: Rapid Staggered Card Sweep-Out (matches YouTube left-discard wave)
+    if (state.queue.length > 0 && speed <= 4) {
+      animSweepOut = true;
+      animCardPops = [];
+      animCrtGlitch = '';
+      sfx.discard();
+      render();
+      await sleep(Math.round((160 + state.queue.length * 16) / speed));
     }
   } finally {
     audio.setIntense(false);
     animating = false;
     animTicks = [];
     animIdx = -1;
+    animLiveCandle = null;
     animPop = null;
     animFlash = '';
+    animMvPulse = '';
+    animCardPops = [];
+    animComboFlash = false;
+    animComboBanner = '';
+    animSweepOut = false;
+    animCrtGlitch = '';
+    animBalance = null;
+    animBalanceDiff = null;
+    animTokens = null;
+    animTokenDiff = null;
+    animShares = null;
   }
   if (state.phase === 'gameover') {
     sfx.lose();
@@ -951,6 +1172,77 @@ function showOptionsModal() {
         <button class="pill-btn" data-act="open-help-opt">튜토리얼</button>
         <button class="pill-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
         <button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>
+      </div>
+    </div>
+  `);
+}
+
+function getPillPreview(pid) {
+  if (!state) return '';
+  switch (pid) {
+    case 'poison_pill': {
+      const next = Math.max(0.01, state.price * 0.6);
+      return `예상 효과: 주가 ${formatPrice(state.price)} → ${formatPrice(next)} (-40%) · 토큰 +6T`;
+    }
+    case 'sleeping_pill': {
+      const next = Math.max(0.01, (state.price + 100) / 2);
+      return `예상 효과: 주가 ${formatPrice(state.price)} → ${formatPrice(next)} ($100 방향 절반 이동)`;
+    }
+    case 'narcotic': {
+      const names = state.queue.slice(0, 3).map(q => CARDS_BY_ID[q.cardId]?.ko).filter(Boolean);
+      return names.length ? `잠금 대상 (다음 날 맨 앞 유지): ${names.join(', ')}` : '잠글 카드가 없습니다.';
+    }
+    case 'stimulant': {
+      const first = state.queue[0] ? CARDS_BY_ID[state.queue[0].cardId]?.ko : null;
+      return first ? `강화 대상 (영구 발동 +2): [${first}]` : '대기열에 카드가 없습니다.';
+    }
+    case 'painkiller': {
+      const ev = state.eventId ? EVENTS_BY_ID[state.eventId]?.ko : '없음';
+      return `현재 주간 이벤트 [${ev}] → 다른 이벤트로 즉시 변경`;
+    }
+    case 'cocktail': {
+      const empty = Math.max(0, (state.maxPillSlots || 2) - state.pills.length + 1);
+      return `사용 후 빈 알약 슬롯 약 ${empty}개를 랜덤 알약으로 채웁니다.`;
+    }
+    case 'dewormer': {
+      const red = [...state.queue].reverse().find(q => CARDS_BY_ID[q.cardId]?.color === 'red');
+      const tgt = red || state.queue[state.queue.length - 1];
+      return tgt && state.deck.length > 4
+        ? `영구 삭제 대상: [${CARDS_BY_ID[tgt.cardId]?.ko}] (덱 ${state.deck.length} → ${state.deck.length - 1}장)`
+        : '덱 최소 4장 보호로 삭제되지 않습니다.';
+    }
+    case 'digestive': {
+      const cnt = state.deck.filter(d => d.cardId === 'null_card').length;
+      return `덱의 Null 카드 ${cnt}장 제거 · 예상 보상 +${cnt * 3}T`;
+    }
+    case 'relaxant':
+      return `현재 수정 비용(${getActionCost(state, 'move')}T) → 오늘 무료(0T)로 초기화`;
+    case 'ice':
+      return state.iceActiveToday ? '이미 오늘 아이스 효과가 적용 중입니다.' : '오늘 거래/건너뛰기 시 모든 하락(레드) 효과 무효화';
+    case 'psychedelic':
+      return state.psychedelicNext ? '이미 다음 드래프트 희귀 보장이 적용 중입니다.' : '다음 장 마감 상점의 카드 6장 모두 희귀 등급 보장';
+    case 'white_powder':
+      return '큐 앞 5장을 덱에서 새로 뽑아 교체합니다.';
+    default:
+      return '';
+  }
+}
+
+function showPillModal(idx) {
+  const pid = state?.pills?.[idx];
+  const p = PILLS_BY_ID[pid];
+  if (!p) return;
+  const rarLabel = { common: '일반', uncommon: '고급', rare: '희귀' }[p.rarity] || p.rarity;
+  const preview = getPillPreview(pid);
+  openModal(`💊 ${p.ko} (${rarLabel})`, `
+    <div class="pill-modal-box">
+      <div style="transform:scale(1.6);margin:6px 0">${pillSpr(pid)}</div>
+      <div style="font-size:14px;color:var(--text)">${esc(p.desc)}</div>
+      ${preview ? `<div class="pill-preview">${esc(preview)}</div>` : ''}
+      <div class="pill-modal-actions">
+        <button class="btn-trade" data-act="confirm-use-pill" data-idx="${idx}">💊 사용하기</button>
+        <button class="btn-skip" data-act="confirm-sell-pill" data-idx="${idx}">판매 (+2T)</button>
+        <button class="foot-btn" style="min-height:42px;padding:0 16px" data-act="close-modal">취소</button>
       </div>
     </div>
   `);
@@ -1090,7 +1382,7 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'toggle-fs') { toggleFullscreen(); return; }
   if (act === 'toggle-landscape') { toggleLandscape(); return; }
-  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : 1); persist(); render(); return; }
+  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : (meta.speed === 4 ? 8 : 1)); persist(); render(); return; }
   if (act === 'open-help') {
     if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
@@ -1189,6 +1481,16 @@ document.addEventListener('click', (e) => {
   } else if (act === 'rot-card' && selectedSlot >= 0) {
     const r = rotCard(state, selectedSlot);
     if (r.ok) { selectedSlot = -1; sfx.token(); showToast('부패 완료 (+2T)'); persist(); render(); } else showToast(r.reason || '부패 불가');
+  } else if (act === 'inspect-pill') {
+    showPillModal(Number(btn.dataset.idx));
+  } else if (act === 'confirm-use-pill') {
+    const r = usePill(state, Number(btn.dataset.idx));
+    modal.close();
+    if (r.ok) { sfx.pill(); showToast(r.msg); persist(); render(); }
+  } else if (act === 'confirm-sell-pill') {
+    const r = sellPill(state, Number(btn.dataset.idx));
+    modal.close();
+    if (r.ok) { sfx.token(); showToast('알약 판매 (+2T)'); persist(); render(); }
   } else if (act === 'use-pill') {
     const r = usePill(state, Number(btn.dataset.idx));
     if (r.ok) { sfx.pill(); showToast(r.msg); persist(); render(); }

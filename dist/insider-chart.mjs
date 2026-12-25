@@ -184,9 +184,18 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
     ctx.fillText(formatPrice(v), w - padR + 4, y);
   }
 
-  // Current live price pill tag
+  // Current live price laser line + pill tag
   const curY = Math.max(padT + 8, Math.min(padT + ch - 8, yOf(currentPrice)));
   const isUp = currentPrice >= openPrice;
+  ctx.save();
+  ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = isUp ? 'rgba(0, 255, 136, 0.55)' : 'rgba(255, 75, 92, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, Math.round(curY) + 0.5);
+  ctx.lineTo(w - padR, Math.round(curY) + 0.5);
+  ctx.stroke();
+  ctx.restore();
   ctx.fillStyle = isUp ? '#00b84f' : '#c72230';
   ctx.fillRect(w - padR + 2, curY - 8, padR - 4, 16);
   ctx.fillStyle = isUp ? '#04140a' : '#fff';
