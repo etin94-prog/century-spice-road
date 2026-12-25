@@ -69,7 +69,7 @@
   const volume=(window.lessonVolume||window.deskVolume)?.()??0
   if(!(volume>0)||!window.AudioContext)return
   try{
-   context??=new AudioContext()
+   context??=window.sharedAudio??=new AudioContext()
    if(context.state==='suspended')context.resume().catch(()=>{})
    const start=context.currentTime
    const notes=ok?[523.25,783.99]:[329.63]

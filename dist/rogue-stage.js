@@ -150,7 +150,7 @@
  function open(){
   if(!volume()||!window.AudioContext)return false
   if(!ctx){
-   ctx=new AudioContext()
+   ctx=window.sharedAudio??=new AudioContext()
    out=ctx.createDynamicsCompressor()
    out.connect(ctx.destination)
    noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
