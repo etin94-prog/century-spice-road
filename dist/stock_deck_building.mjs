@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=7';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS } from './stock_deck_building-data.mjs?v=7';
-import { createSave } from './stock_deck_building-save.mjs?v=7';
+import * as E from './stock_deck_building-engine.mjs?v=8';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=8';
+import { createSave } from './stock_deck_building-save.mjs?v=8';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -80,6 +80,15 @@ function stopMusic() { clearInterval(music.timer); music.timer = null; }
 
 let toastTimer;
 function hideToast() { clearTimeout(toastTimer); toastEl.classList.remove('show'); }
+// 주말 상점의 노선 전환 줄: 어느 쪽으로 몇 장이 바뀌는지 미리 보여 준다.
+function pivotRow(s) {
+  const price = s.pivotPrice ?? 300000, n = { bear: E.pivotCount(st, 'bear'), bull: E.pivotCount(st, 'bull') };
+  const sample = (to) => [...new Set(st.deck.filter((id) => MIRROR[to][id]))].slice(0, 2).map((id) => `${CARDS[id].name}→${CARDS[MIRROR[to][id]].name}`).join(', ');
+  const btn = (to, label) => `<button type="button" class="btn small" data-act="pivot" data-arg="${to}" ${s.pivoted || !n[to] || st.cash < price ? 'disabled' : ''}>${label} ${n[to]}장</button>`;
+  const hint = n.bear || n.bull ? `예: ${sample(n.bear >= n.bull ? 'bear' : 'bull')}` : '바꿀 수 있는 카드가 없습니다.';
+  return `<li><div><strong>노선 전환 · ${s.pivoted ? '완료' : won(price)}</strong><p>한쪽 성향 카드를 짝이 되는 반대 성향 카드로 모두 바꾸고, 어긋나는 포지션은 수수료 없이 정리합니다. 강화는 유지됩니다. 주말마다 한 번. ${hint}</p></div><span class="pivot-btns">${btn('bear', '곰으로')}${btn('bull', '황소로')}</span></li>`;
+}
+
 function toast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -150,7 +159,7 @@ function titleScreen() {
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=7" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-cover.svg?v=8" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -345,6 +354,7 @@ function modalHtml(m) {
           ${s.card ? `<li><div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
           <li><div><strong>카드 강화</strong><p>카드 한 종류를 강화합니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="upgrade-open" ${s.upgraded || st.cash < s.upgradePrice ? 'disabled' : ''}>${s.upgraded ? '완료' : won(s.upgradePrice)}</button></li>
           <li><div><strong>덱 정리</strong><p>덱에서 카드 1장을 뺍니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="remove-open" ${s.removed || st.cash < s.removePrice ? 'disabled' : ''}>${s.removed ? '완료' : won(s.removePrice)}</button></li>
+          ${pivotRow(s)}
         </ul>
         <button type="button" class="btn primary" data-act="next-week">${st.week + 1}주차 시작 ▶</button>`;
     }
@@ -540,6 +550,7 @@ const actions = {
   upgrade(id) { const r = E.upgradeCard(st, id); toast(r.msg); if (r.ok) { persist(); ui.modal = null; sfx.up(); } },
   'buy-relic'(id) { const r = E.buyRelic(st, id); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
   'buy-card'() { const r = E.buyShopCard(st); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
+  pivot(to) { const r = E.pivotDeck(st, to); toast(r.msg); if (r.ok) { persist(); sfx.up(); } },
   'remove-open'() { ui.modal = { type: 'deck', remove: true }; },
   'back-shop'() { ui.modal = null; },
   remove(i) { const r = E.removeCard(st, Number(i)); toast(r.msg); if (r.ok) { persist(); ui.modal = null; } },

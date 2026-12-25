@@ -13,7 +13,7 @@ export const REVERT = 0.4; // 내가 민 만큼의 40%는 다음 날 반대로 �
 export const STREAK_STEP = 0.25; // 같은 성향을 이어 낼 때마다 수급 효과 +25%
 
 // 주차별 목표 총자산 (시작 자금 대비 배수)
-export const WEEK_TARGETS = [1.03, 1.08, 1.15, 1.25, 1.4, 1.6, 1.9, 2.3];
+export const WEEK_TARGETS = [1.03, 1.08, 1.15, 1.25, 1.4, 1.62, 1.95, 2.45];
 
 // vol: 하루 변동성, beta: 지수 민감도
 export const ASSETS = [
@@ -49,14 +49,14 @@ export const CARDS = {
   bullindex: { name: '지수 견인', cost: 1, type: 'flow', target: 'none', rarity: 1, text: '코스피를 +0.6%p 끌어올립니다. 종목들도 지수 민감도만큼 따라 오릅니다.' },
   bullarmy: { name: '황소 군단', cost: 1, type: 'flow', target: 'stock', rarity: 2, text: '덱의 황소 성향 카드(주문·ETF·파생 포함) 1장마다 고른 종목을 +0.4%p 밀어 올립니다.' },
   bulllock: { name: '상한가 굳히기', cost: 1, type: 'flow', target: 'stock', rarity: 2, text: '고른 종목을 +1%p 밀어 올립니다. 황소 기세가 3 이상이면 +4%p입니다.' },
-  bullrun: { name: '불장', cost: 2, type: 'flow', target: 'none', rarity: 3, text: '모든 종목을 +1.5%p 밀어 올립니다.' },
+  bullrun: { name: '불장', cost: 2, type: 'flow', target: 'none', rarity: 3, text: '모든 종목을 +1.5%p, 코스피를 +0.6%p 밀어 올립니다.' },
   bearpush: { name: '매도세 몰이', cost: 1, type: 'flow', target: 'stock', rarity: 0, text: '고른 종목의 오늘 등락을 -2%p 끌어내립니다.' },
   bearherd: { name: '곰 떼', cost: 2, type: 'flow', target: 'stock', rarity: 1, text: '고른 종목의 오늘 등락을 -4%p 끌어내립니다.' },
   rumor: { name: '악재 흘리기', cost: 1, type: 'flow', target: 'stock', rarity: 1, text: '고른 종목을 -1%p 끌어내립니다. 카드 1장을 뽑습니다.' },
   bearindex: { name: '공포 확산', cost: 1, type: 'flow', target: 'none', rarity: 1, text: '코스피를 -0.6%p 끌어내립니다. 종목들도 지수 민감도만큼 따라 내립니다.' },
   beararmy: { name: '곰 군단', cost: 1, type: 'flow', target: 'stock', rarity: 2, text: '덱의 곰 성향 카드(공매도·인버스·풋 포함) 1장마다 고른 종목을 -0.4%p 끌어내립니다.' },
   bearlock: { name: '하한가 굳히기', cost: 1, type: 'flow', target: 'stock', rarity: 2, text: '고른 종목을 -1%p 끌어내립니다. 곰 기세가 3 이상이면 -4%p입니다.' },
-  bearpanic: { name: '패닉 셀', cost: 2, type: 'flow', target: 'none', rarity: 3, text: '모든 종목을 -1.5%p 끌어내립니다.' },
+  bearpanic: { name: '패닉 셀', cost: 2, type: 'flow', target: 'none', rarity: 3, text: '모든 종목을 -1.5%p, 코스피를 -0.6%p 끌어내립니다.' },
   flip: { name: '반전', cost: 0, type: 'flow', target: 'asset', rarity: 2, text: '고른 종목에 오늘 쌓인 내 수급의 방향을 뒤집습니다. 기세는 끊기지 않습니다. 강화하면 뒤집으면서 1.5배로 키웁니다.' },
 
   chase: { name: '추격 매수세', cost: 0, type: 'flow', target: 'stock', rarity: 1, text: '오늘 이미 내 수급으로 오르고 있는 종목을 +1%p 더 밀어 올립니다.' },
@@ -81,7 +81,7 @@ export const CARDS = {
   bigbuy: { name: '큰손 매집', cost: 2, type: 'order', target: 'stock', rarity: 2, only: 'ant', text: '현금의 40%만큼 사고 그 종목을 +2%p 밀어 올립니다.' },
   rally: { name: '랠리 선언', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'ant', text: '기세 +1. 카드 2장을 뽑습니다.' },
   bigshort: { name: '빅 쇼트', cost: 2, type: 'deriv', target: 'stock', rarity: 2, only: 'bear', text: '현금의 40%로 공매도하고 그 종목을 -2%p 끌어내립니다.' },
-  fearspread: { name: '공포 확산', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'bear', text: '오늘 내 수급으로 내리고 있는 종목 하나마다 코스피를 -0.5%p 끌어내립니다.' },
+  fearspread: { name: '투매 전염', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'bear', text: '오늘 내 수급으로 내리고 있는 종목 하나마다 코스피를 -0.5%p 끌어내립니다.' },
   indexfund: { name: '적립식 펀드', cost: 1, type: 'etf', target: 'none', rarity: 2, only: 'value', text: '현금의 25%로 코스피 ETF를 사고 코스피를 +0.6%p 끌어올립니다.' },
   specialdiv: { name: '특별 배당', cost: 1, type: 'manage', target: 'none', rarity: 2, only: 'value', exhaust: true, text: '보유한 주식·ETF 평가액의 2%를 현금으로 받습니다. 소멸.' },
   gamma: { name: '감마 스퀴즈', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'deriv', text: '고른 종목을 +1%p 밀어 올립니다. 그 종목 콜옵션을 들고 있으면 +3%p.' },
@@ -101,7 +101,7 @@ export const CARDS = {
   straddle: { name: '스트래들', cost: 2, type: 'deriv', target: 'none', rarity: 2, text: '지수 콜옵션과 풋옵션을 현금의 5%씩 함께 삽니다. 어느 쪽이든 크게 움직이면 법니다.' },
   protput: { name: '보호 풋', cost: 1, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF와 같은 크기의 풋옵션을 삽니다. 만기일까지 하락 손실을 메워 줍니다.' },
   coveredcall: { name: '커버드콜', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF의 콜을 팔아 프리미엄을 바로 받습니다. 만기일까지 이 포지션의 상승은 하루 +1%까지만 반영됩니다.' },
-  margin: { name: '신용 매수', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목을 2.5배로 삽니다. 담보의 80%를 잃으면 반대매매됩니다.' },
+  margin: { name: '신용 매수', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목을 2배로 삽니다. 담보의 80%를 잃으면 반대매매됩니다.' },
   short: { name: '대차 공매도', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목의 하루 등락과 반대로 1.2배 움직이는 포지션을 잡습니다. 내리는 날마다 불어나고, 오르면 그만큼 잃습니다.' },
 
   report: { name: '증권사 리포트', cost: 0, type: 'info', target: 'asset', rarity: 0, text: '고른 종목의 오늘 신호를 확정합니다. 확정된 신호는 틀리지 않습니다.' },
@@ -109,7 +109,7 @@ export const CARDS = {
   overtime: { name: '장전 분석', cost: 0, type: 'info', target: 'none', rarity: 2, exhaust: true, text: '주문권 +2. 소멸.' },
   stoploss: { name: '스탑로스', cost: 0, type: 'manage', target: 'pos', rarity: 1, text: '고른 포지션의 오늘 손실을 평가액의 -2%로 막고 강제 청산도 막습니다. 옵션에는 쓸 수 없습니다.' },
   cma: { name: 'CMA 파킹', cost: 1, type: 'manage', target: 'none', rarity: 1, text: '남은 현금의 1.5%를 이자로 받습니다. 하루 한 번.' },
-  payday: { name: '월급날', cost: 1, type: 'manage', target: 'none', rarity: 1, exhaust: true, text: '현금 +30만원. 소멸.' },
+  payday: { name: '월급날', cost: 1, type: 'manage', target: 'none', rarity: 1, exhaust: true, text: '현금 +20만원. 소멸.' },
   ipo: { name: '공모주 청약', cost: 1, type: 'manage', target: 'none', rarity: 2, exhaust: true, text: '현금의 20%를 청약합니다. 오늘 장 마감에 상장 결과에 따라 -25% ~ +300%로 돌려받습니다. 소멸.' },
 };
 
@@ -118,6 +118,12 @@ const BULL = ['split', 'conviction', 'allin', 'avgdown', 'pyramid', 'daytrade', 
 const BEAR = ['inverse', 'inv2', 'futshort', 'put', 'short', 'bearpush', 'bearherd', 'rumor', 'bearindex', 'beararmy', 'bearlock', 'bearpanic', 'dump', 'shortreport', 'deadcat', 'shortday', 'shortadd', 'bearraid', 'downgrade', 'bigshort', 'fearspread'];
 for (const id of BULL) CARDS[id].stance = 'bull';
 for (const id of BEAR) CARDS[id].stance = 'bear';
+
+// 노선 전환: 주말 상점에서 한쪽 성향 카드를 짝이 되는 반대 성향 카드로 바꾼다. 짝이 없는 카드는 그대로 남는다.
+export const MIRROR = {
+  bear: { bullpush: 'bearpush', bullherd: 'bearherd', theme: 'rumor', bullindex: 'bearindex', bullarmy: 'beararmy', bulllock: 'bearlock', bullrun: 'bearpanic', chase: 'dump', buyback: 'shortreport', split: 'short', conviction: 'short', margin: 'short', daytrade: 'shortday', dip: 'deadcat', pyramid: 'shortadd', etf: 'inverse', divetf: 'inverse', lev: 'inv2' },
+  bull: { bearpush: 'bullpush', bearherd: 'bullherd', rumor: 'theme', bearindex: 'bullindex', beararmy: 'bullarmy', bearlock: 'bulllock', bearpanic: 'bullrun', dump: 'chase', shortreport: 'buyback', short: 'conviction', shortday: 'daytrade', deadcat: 'dip', shortadd: 'pyramid', inverse: 'etf', inv2: 'lev' },
+};
 export const STANCE_LABEL = { bull: '황소', bear: '곰' };
 
 export const TYPE_LABEL = { flow: '수급', order: '주문', etf: 'ETF', deriv: '파생', info: '정보', manage: '운용' };
@@ -137,8 +143,8 @@ export const RELICS = {
   safety: { name: '안전마진', price: 600000, text: '주간 목표에 3% 이내로 모자라면 한 번은 통과합니다.' },
   fear: { name: '공포에 사라', price: 600000, text: '지수가 2% 넘게 내린 다음 날은 주문권 +1.' },
   compound: { name: '복리의 마법', price: 700000, text: '주간 목표를 넘길 때마다 현금의 2%를 이자로 받습니다.' },
-  bullhorn: { name: '황소의 뿔', price: 800000, text: '황소 수급 카드가 +0.5%p 더 밉니다.' },
-  bearclaw: { name: '곰의 발톱', price: 800000, text: '곰 수급 카드가 -0.5%p 더 밉니다.' },
+  bullhorn: { name: '황소의 뿔', price: 800000, text: '황소 수급 카드가 +0.3%p 더 밉니다.' },
+  bearclaw: { name: '곰의 발톱', price: 800000, text: '곰 수급 카드가 -0.3%p 더 밉니다.' },
   trend: { name: '추세 추종', price: 900000, text: '기세 1단계마다 수급 효과가 +25% 대신 +40% 커집니다.' },
   longshort: { name: '롱숏 펀드', price: 700000, text: '하루에 황소 카드와 곰 카드를 모두 내면 주문권 +1.' },
   stamina: { name: '뒷심', price: 700000, text: '내가 민 주가의 다음 날 되돌림이 절반으로 줄어듭니다.' },
@@ -195,7 +201,7 @@ export const WITCHING = { id: 'witching', title: '네 마녀의 날', hint: '선
 
 export const CHARACTERS = {
   ant: {
-    name: '황소파 큰손', cash: 10000000, relics: [],
+    name: '황소파 큰손', cash: 10000000, relics: ['bullhorn'],
     desc: '사서 밀어 올립니다. 매수세로 주가를 끌고 가며 주식과 레버리지로 먹습니다.',
     deck: ['bullpush', 'bullpush', 'bullpush', 'split', 'split', 'conviction', 'lev', 'takeprofit', 'cutloss', 'report', 'news'],
   },
@@ -223,6 +229,7 @@ export const GLOSSARY = [
   ['기세', '같은 성향(황소 또는 곰) 카드를 이어서 낼 때마다 기세가 1씩 오르고, 수급 카드 효과가 기세 1단계마다 25%씩 커집니다. 반대 성향을 내면 1로 돌아갑니다. 중립 카드는 기세를 끊지 않습니다.'],
   ['되돌림', '내가 민 만큼의 40%는 다음 날 반대로 되돌아옵니다. 올린 다음 날은 팔거나 풋으로, 내린 다음 날은 사서 되돌림까지 먹을 수 있습니다.'],
   ['족보', '수급 카드의 짜임새가 맞으면 수급이 커집니다. 주도주·투매: 하루에 한 종목을 같은 방향 수급 카드 3장 이상으로 밀면 그 종목 수급 1.5배. 쌍끌이: 같은 날 지수와 종목을 같은 방향으로 밀면 지수 수급 1.5배. 롱숏: 같은 날 한 종목은 2%p 이상 올리고 다른 종목은 2%p 이상 내리면 양쪽 수급 1.25배.'],
+  ['노선 전환', '주말 상점에서 황소 카드를 짝이 되는 곰 카드로(또는 반대로) 한꺼번에 바꿉니다. 매수세 몰이↔매도세 몰이, 분할 매수→대차 공매도, 레버리지 ETF↔곱버스처럼 짝이 정해져 있고, 선물·옵션과 투자자 전용 카드는 바뀌지 않습니다. 새 노선과 어긋나는 포지션은 수수료 없이 정리됩니다.'],
   ['강화', '보상에서 이미 가진 카드가 나오면 한 장 더 넣는 대신 강화할 수 있고, 주말 상점에서도 한 번 강화할 수 있습니다. 강화하면 그 카드 전부가 바뀝니다. 수급 카드는 효과 +50%, 나머지는 주문권 1개가 덜 들고, 원래 0인 카드는 카드 1장을 더 뽑습니다.'],
   ['보상', '수요일 장 마감과 금요일 목표 달성 때 카드 3장 중 1장을 고릅니다. 수요일에 고른 카드는 뽑을 더미에 섞여 들어갑니다.'],
   ['찬스', '한 번 쓰면 사라지는 도구입니다. 주말 상점에서 사고, 주간 목표를 넘기면 하나를 받습니다. 최대 3개까지 들 수 있고 주문권 없이 씁니다.'],

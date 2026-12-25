@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
-  HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP,
+  HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP, MIRROR,
 } from './stock_deck_building-data.mjs';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
@@ -291,7 +291,7 @@ export function playCard(st, handIndex, target = null) {
   const stance = c.stance ?? null;
   const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
   const push = (asset, pp, hit = true) => {
-    const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.005 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
+    const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.003 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
     const sign = stance === 'bear' ? -1 : 1;
     const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 2 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
@@ -307,7 +307,7 @@ export function playCard(st, handIndex, target = null) {
     case 'bullindex': case 'bearindex': msg = `코스피 ${pct(push(INDEX, 0.006, false))}p`; break;
     case 'bullarmy': case 'beararmy': msg = `${DEF[target].name} ${pct(push(target, 0.004 * st.deck.filter((d) => CARDS[d].stance === stance).length))}p`; break;
     case 'bulllock': case 'bearlock': msg = `${DEF[target].name} ${pct(push(target, streakN >= 3 ? 0.04 : 0.01))}p`; break;
-    case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015, false); break;
+    case 'bullrun': case 'bearpanic': for (const a of stocks) push(a, 0.015, false); push(INDEX, 0.006, false); break;
     case 'flip': {
       if (!st.pressure[target]) return { ok: false, msg: '이 종목에는 오늘 쌓인 수급이 없습니다.' };
       st.pressure[target] = -st.pressure[target] * (up ? 1.5 : 1);
@@ -422,7 +422,7 @@ export function playCard(st, handIndex, target = null) {
     case 'margin': {
       const amt = spend(st, 0.3);
       if (!amt) return noCash;
-      addPos(st, { kind: 'fut', sub: 'margin', asset: target, cost: amt, entry: assetOf(st, target).price, dir: 1, lev: 2.5, cut: 0.2 });
+      addPos(st, { kind: 'fut', sub: 'margin', asset: target, cost: amt, entry: assetOf(st, target).price, dir: 1, lev: 2, cut: 0.2 });
       break;
     }
     case 'deadcat': case 'shortday': case 'bearraid': {
@@ -509,7 +509,7 @@ export function playCard(st, handIndex, target = null) {
     case 'overtime': st.energy += 2; break;
     case 'stoploss': pos.stop = true; break;
     case 'cma': { if (st.today.cma) return { ok: false, msg: 'CMA 이자는 하루 한 번만 받습니다.' }; st.today.cma = true; const i = Math.round(st.cash * 0.015); st.cash += i; msg = `CMA 이자 ${won(i)}`; break; }
-    case 'payday': st.cash += 300000; msg = '월급 +30만원'; break;
+    case 'payday': st.cash += 200000; msg = '월급 +20만원'; break;
     case 'ipo': { const amt = spend(st, 0.2); if (!amt) return noCash; addPos(st, { kind: 'ipo', asset: INDEX, cost: amt, entry: 0 }); break; }
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
   }
@@ -653,7 +653,8 @@ export function endDay(st) {
       if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; note('고배당 ETF 분배금', d); }
     }
     if (has(st, 'dividend')) {
-      const d = Math.round(st.positions.filter(isEquity).reduce((s, p) => s + p.value, 0) * 0.015);
+      // 레버리지·인버스·곱버스도 ETF이므로 배당 대상이다.
+      const d = Math.round(st.positions.filter((p) => isEquity(p) || (p.kind === 'lev' && !p.sub)).reduce((s, p) => s + p.value, 0) * 0.015);
       if (d > 0) { st.cash += d; note('배당 통장', d); }
     }
   }
@@ -697,7 +698,9 @@ function rollOffer(st, n) {
   const pool = Object.keys(CARDS).filter((id) => CARDS[id].rarity > 0 && (!CARDS[id].only || CARDS[id].only === st.character));
   // 덱이 한쪽 성향으로 기울면 그쪽 카드가 더 자주, 반대쪽은 덜 나온다. 전용 카드는 조금 더 자주.
   const cnt = (s) => st.deck.filter((d) => CARDS[d].stance === s).length, bull = cnt('bull'), bear = cnt('bear');
-  const lean = bull + bear >= 4 && Math.max(bull, bear) / (bull + bear) >= 0.6 ? (bull > bear ? 'bull' : 'bear') : null;
+  // 최근 보상 두 번을 같은 성향으로 골랐다면 덱 비율보다 그 뜻을 따른다.
+  const picks = st.picks ?? [], intent = picks.length >= 2 && picks[picks.length - 1] === picks[picks.length - 2] ? picks[picks.length - 1] : null;
+  const lean = intent ?? (bull + bear >= 4 && Math.max(bull, bear) / (bull + bear) >= 0.6 ? (bull > bear ? 'bull' : 'bear') : null);
   const w = (id) => weights[CARDS[id].rarity] * (CARDS[id].only ? 1.5 : 1) * (!lean || !CARDS[id].stance ? 1 : CARDS[id].stance === lean ? 1.5 : 0.6);
   const out = [];
   while (out.length < n) {
@@ -716,12 +719,13 @@ function rollOffer(st, n) {
 export function pickReward(st, index, asUpgrade = false) {
   if (st.phase !== 'reward') return false;
   const id = index >= 0 ? st.offer?.[index] : null;
+  if (id && CARDS[id].stance) st.picks = [...(st.picks ?? []), CARDS[id].stance].slice(-2);
   if (id && asUpgrade && st.deck.includes(id) && !isUp(st, id)) st.up[id] = true;
   else if (id) { st.deck.push(id); if (st.midweek) st.draw.splice(Math.floor(rnd(st) * (st.draw.length + 1)), 0, id); }
   st.offer = null;
   if (st.midweek) { st.midweek = false; st.phase = 'play'; return true; }
   const relics = shuffle(st, Object.keys(RELICS).filter((id) => !has(st, id))).slice(0, 2);
-  st.shop = { items: shuffle(st, Object.keys(ITEMS)).slice(0, 2), relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false, upgradePrice: 400000, upgraded: false };
+  st.shop = { items: shuffle(st, Object.keys(ITEMS)).slice(0, 2), relics, card: rollOffer(st, 1)[0], cardPrice: 250000, removePrice: 300000, removed: false, pivotPrice: 300000, pivoted: false, upgradePrice: 400000, upgraded: false };
   st.phase = 'shop';
   return true;
 }
@@ -755,6 +759,26 @@ export function removeCard(st, deckIndex) {
   const [id] = st.deck.splice(deckIndex, 1);
   st.shop.removed = true;
   return { ok: true, msg: `${CARDS[id].name} 제거` };
+}
+
+// 노선 전환: to 성향의 반대쪽 카드 가운데 짝이 있는 것을 모두 바꾼다. 강화도 따라간다.
+export function pivotCount(st, to) { return st.deck.filter((id) => MIRROR[to]?.[id]).length; }
+export function pivotDeck(st, to) {
+  if (st.phase !== 'shop' || st.shop.pivoted) return { ok: false, msg: '이번 주말에는 더 바꿀 수 없습니다.' };
+  const n = pivotCount(st, to);
+  if (!n) return { ok: false, msg: '바꿀 카드가 없습니다.' };
+  const price = st.shop.pivotPrice ?? 300000; // 이전 버전에서 저장한 상점에는 값이 없다
+  if (st.cash < price) return { ok: false, msg: '현금이 모자랍니다.' };
+  st.cash -= price;
+  const map = MIRROR[to];
+  for (const id of new Set(st.deck)) if (map[id] && st.up[id]) { st.up[map[id]] = true; }
+  st.deck = st.deck.map((id) => map[id] ?? id);
+  st.picks = [to, to];
+  st.shop.pivoted = true;
+  // 새 노선과 어긋나는 포지션은 수수료 없이 정리한다.
+  const want = to === 'bear' ? -1 : 1, old = st.positions.filter((p) => p.kind !== 'ipo' && (p.dir ?? 1) * want < 0);
+  for (const p of old) closePos(st, p, 0);
+  return { ok: true, msg: `${to === 'bear' ? '곰' : '황소'} 노선으로 카드 ${n}장을 바꿨습니다.${old.length ? ` 반대 방향 포지션 ${old.length}개를 정리했습니다.` : ''}` };
 }
 
 export function upgradeCard(st, id) {

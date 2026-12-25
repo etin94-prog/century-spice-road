@@ -3,7 +3,8 @@ import * as E from '../dist/stock_deck_building-engine.mjs';
 import { CARDS, RELICS, ASSETS, CHARACTERS } from '../dist/stock_deck_building-data.mjs';
 
 const stocks = ASSETS.filter((a) => !a.index).map((a) => a.id);
-const BUY = new Set(['split', 'conviction', 'allin', 'daytrade', 'margin', 'sangtta']);
+const BUY = new Set(['split', 'conviction', 'allin', 'daytrade', 'margin', 'sangtta', 'bigbuy', 'dip']);
+const SHORT = new Set(['short', 'deadcat', 'shortday', 'bearraid', 'bigshort']);
 
 const sigOf = (st, a) => st.signals[a].v + (st.signals[a].sure ? 0.5 : 0);
 const BULLPOS = (p) => (p.kind === 'stock' || (p.kind === 'fut' && p.dir > 0 && p.sub !== 'future') || (p.kind === 'opt' && p.dir > 0)) && p.asset !== 'kospi';
@@ -27,7 +28,9 @@ function decide(st, id, mode) {
   }
   if (c.stance && c.stance !== mode && !['takeprofit', 'cutloss'].includes(id)) return null;
   if (BUY.has(id)) { const a = bullAt && sig(bullAt) >= 0 ? bullAt : best; return sig(a) >= 0 ? { target: a } : null; }
-  if (id === 'short') { const a = bearAt && sig(bearAt) <= 0 ? bearAt : worst; return sig(a) <= 0 ? { target: a } : null; }
+  if (SHORT.has(id)) { const a = bearAt && sig(bearAt) <= 0 ? bearAt : worst; return sig(a) <= 0 ? { target: a } : null; }
+  if (id === 'shortadd') { const p = st.positions.find((p) => t.ids.includes(p.id) && sig(p.asset) <= 0); return p ? { target: p.id } : null; }
+  if (id === 'contrarian') return mode === 'bull' && idx >= 0 ? {} : null;
   if (id === 'call') return sig(bullAt ?? best) >= 1 ? { target: bullAt ?? best } : null;
   if (id === 'put') return sig(bearAt ?? worst) <= 0 ? { target: bearAt ?? worst } : null;
   if (id === 'report') { const u = t.ids.filter((a) => !st.signals[a].sure).sort((a, b) => Math.abs(sig(b)) - Math.abs(sig(a)))[0]; return u ? { target: u } : null; }
@@ -42,7 +45,7 @@ function decide(st, id, mode) {
     return p ? { target: p.id } : null;
   }
   if (id === 'pyramid' || id === 'avgdown') { const p = st.positions.find((p) => t.ids.includes(p.id) && sig(p.asset) >= 0); return p ? { target: p.id } : null; }
-  if (['liquidate', 'contrarian', 'protput', 'coveredcall'].includes(id)) return null;
+  if (['liquidate', 'protput', 'coveredcall'].includes(id)) return null;
   return t.type === 'none' ? {} : null;
 }
 
@@ -71,7 +74,7 @@ function playDay(st, smart) {
         if ((c.type === 'flow') !== flowPass || c.cost > st.energy) continue;
         if (!flowPass && c.cost > 0 && st.energy - c.cost < reserve && st.positions.length) continue;
         const d = decide(st, id, mode);
-        if (d) acted = E.playCard(st, i, d.target ?? null).ok;
+        if (d) { acted = E.playCard(st, i, d.target ?? null).ok; if (acted) PLAYED[id] = (PLAYED[id] ?? 0) + 1; }
       }
       if (!acted) break;
     }
@@ -92,18 +95,26 @@ function pickBest(st, lean = null) {
   return i[0] > 0 ? i[1] : -1;
 }
 
-function run(seed, character, smart, difficulty = 'normal', lean = null) {
+const PLAYED = {}, HELD = {};
+function run(seed, character, smart, difficulty = 'normal', lean = null, extra = null) {
   const st = E.createRun({ seed, character, difficulty });
+  if (extra) { st.deck.push(extra); st.draw.push(extra); }
   let guard = 200;
   while (guard-- > 0) {
-    if (st.phase === 'play') { playDay(st, smart); E.endDay(st); }
+    if (st.phase === 'play') { for (const id of st.hand) HELD[id] = (HELD[id] ?? 0) + 1; playDay(st, smart); E.endDay(st); }
     else if (st.phase === 'reward') {
       const dup = smart ? st.offer.findIndex((id) => CARDS[id].type === 'flow' && st.deck.includes(id) && !E.isUp(st, id)) : -1;
       if (dup >= 0) E.pickReward(st, dup, true); else E.pickReward(st, smart ? pickBest(st, lean) : 0);
     }
     else if (st.phase === 'shop') {
-      if (smart) for (const r of [...st.shop.relics]) if (st.cash > RELICS[r].price * 4) E.buyRelic(st, r);
-      if (smart && st.cash > 1600000) {
+      // 다음 주 목표까지 남는 여유(총자산 기준)의 절반 안에서만 쓴다. 현금이 많아 보여도 목표를 깎아 먹지 않게.
+      const slack = () => Math.max(0, E.totalAssets(st) - st.startCash * 1.0) * 0.5;
+      if (smart && (lean === 'bull' || lean === 'bear')) { // 고른 노선과 덱이 어긋나면 노선 전환을 산다
+        const cnt = (x) => st.deck.filter((id) => CARDS[id].stance === x).length;
+        if (cnt(lean) < cnt(lean === 'bull' ? 'bear' : 'bull') + 2 && E.pivotCount(st, lean) >= 3) E.pivotDeck(st, lean);
+      }
+      if (smart) for (const r of [...st.shop.relics]) if (st.cash > RELICS[r].price * 4 && RELICS[r].price < slack()) E.buyRelic(st, r);
+      if (smart && st.cash > 1600000 && st.shop.upgradePrice < slack()) {
         const flows = st.deck.filter((id) => CARDS[id].type === 'flow' && !E.isUp(st, id));
         const top = [...new Set(flows)].sort((x, y) => flows.filter((f) => f === y).length - flows.filter((f) => f === x).length)[0];
         if (top) E.upgradeCard(st, top);
@@ -132,6 +143,26 @@ if (process.argv[3] === 'compare') {
       console.log(`${character.padEnd(6)} 보상 ${lean.padEnd(5)} 승률 ${(100 * rs.filter((r) => r.won).length / N).toFixed(1).padStart(5)}%  평균 도달 ${(rs.reduce((s, r) => s + (r.won ? 9 : r.week), 0) / N).toFixed(2)}주  덱 황소 ${avg('bull')}% 곰 ${avg('bear')}%`);
     }
   }
+  process.exit(0);
+}
+// 카드별 기여: 시작 덱에 그 카드 1장을 더 넣고 같은 시드의 승률·평균 도달 주차가 얼마나 달라지는지 본다.
+// 사용률은 손에 들어온 날 가운데 봇이 실제로 낸 비율이다. 0에 가까우면 봇이 못 쓰는 카드라 기여 수치를 믿을 수 없다.
+// node qa/stock_deck_building-sim.mjs 150 cards
+if (process.argv[3] === 'cards') {
+  const chars = Object.keys(CHARACTERS), reach = (rs) => rs.reduce((s, r) => s + (r.won ? 9 : r.week), 0) / rs.length, win = (rs) => 100 * rs.filter((r) => r.won).length / rs.length;
+  const base = Object.fromEntries(chars.map((c) => [c, Array.from({ length: N }, (_, i) => run('CRD' + i, c, true))]));
+  const rows = [];
+  const only = process.argv[4]?.split(',');
+  for (const id of Object.keys(CARDS)) {
+    if (only && !only.includes(id)) continue;
+    const who = chars.filter((c) => !CARDS[id].only || CARDS[id].only === c);
+    for (const k of Object.keys(PLAYED)) delete PLAYED[k];
+    for (const k of Object.keys(HELD)) delete HELD[k];
+    const per = who.map((c) => { const rs = Array.from({ length: N }, (_, i) => run('CRD' + i, c, true, 'normal', null, id)); return [c, win(rs) - win(base[c]), reach(rs) - reach(base[c])]; });
+    rows.push({ id, use: (PLAYED[id] ?? 0) / Math.max(1, HELD[id] ?? 0), dWin: per.reduce((s, x) => s + x[1], 0) / per.length, dReach: per.reduce((s, x) => s + x[2], 0) / per.length, per });
+  }
+  rows.sort((a, b) => a.dReach - b.dReach);
+  for (const r of rows) console.log(`${(CARDS[r.id].name + ' (' + r.id + ')').padEnd(26)} 사용률 ${(100 * r.use).toFixed(0).padStart(3)}%  승률 ${(r.dWin >= 0 ? '+' : '') + r.dWin.toFixed(1).padStart(5)}%p  도달 ${(r.dReach >= 0 ? '+' : '') + r.dReach.toFixed(2)}주  ${r.per.map((x) => x[0] + ' ' + (x[1] >= 0 ? '+' : '') + x[1].toFixed(0)).join(' / ')}`);
   process.exit(0);
 }
 const many = (c, smart, d) => Array.from({ length: N }, (_, i) => run('SIM' + i, c, smart, d));

@@ -237,3 +237,6 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 /* v7: 표지 */
 .hero { display: flex; align-items: center; gap: 16px; } .hero img { flex: none; width: clamp(84px, 22vw, 132px); height: auto; aspect-ratio: 1; border-radius: 18px; border: 2px solid var(--line); box-shadow: 0 8px 24px #0008; }
 .hero > div { min-width: 0; }
+
+/* v8: 노선 전환 버튼 두 개 */
+.pivot-btns { display: flex; flex-direction: column; gap: 6px; }

@@ -1,7 +1,7 @@
 // 주식 대난투 규칙 단위 테스트: node qa/stock_deck_building-unit.mjs
 import assert from 'node:assert/strict';
 import * as E from '../dist/stock_deck_building-engine.mjs';
-import { CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, ASSETS, EVENTS, WEEK_TARGETS, WEEKS } from '../dist/stock_deck_building-data.mjs';
+import { CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, ASSETS, EVENTS, WEEK_TARGETS, WEEKS, MIRROR } from '../dist/stock_deck_building-data.mjs';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('PASS', name); };
@@ -9,6 +9,7 @@ const test = (name, fn) => { fn(); n++; console.log('PASS', name); };
 const fresh = (hand, moves = {}, character = 'ant') => {
   const st = E.createRun({ seed: 'UNIT', character });
   st.hand = [...hand]; st.energy = 9; st.day = 0;
+  if (character === 'ant') st.relics = []; // 카드 수치만 보려고 황소파의 시작 원칙(황소의 뿔)은 뺀다
   for (const a of ASSETS) st.moves[a.id] = moves[a.id] ?? 0;
   return st;
 };
@@ -196,11 +197,11 @@ test('소멸 카드는 버린 더미로 가지 않고, 단타는 그날 팔린�
   const before = st.discard.length;
   E.playCard(st, 0);
   assert.equal(st.discard.length, before);
-  assert.equal(st.cash, 10300000);
+  assert.equal(st.cash, 10200000);
   E.playCard(st, 0, 'ent');
   close(st);
   assert.equal(st.positions.length, 0);
-  near(st.cash, 10300000 * 1.025, 5);
+  near(st.cash, 10200000 * 1.025, 5);
 });
 
 test('수급 카드는 장 마감 등락에 더해지고 포지션이 그만큼 번다', () => {
@@ -359,7 +360,7 @@ test('덱에 맞물리는 원칙', () => {
 
 test('난이도는 주간 목표의 가파르기를 바꾼다', () => {
   const t = (d) => E.targetFor(E.createRun({ seed: 'D', difficulty: d }), 8);
-  assert.deepEqual([t('easy'), t('normal'), t('hard')], [19100000, 23000000, 28200000]);
+  assert.deepEqual([t('easy'), t('normal'), t('hard')], [20150000, 24500000, 30300000]);
   assert.equal(E.createRun({ seed: 'D', difficulty: 'nope' }).difficulty, 'normal');
   for (const d of Object.values(DIFFICULTIES)) assert.ok(d.name && d.scale > 0);
 });
@@ -545,6 +546,61 @@ test('전용 카드 효과', () => {
   assert.deepEqual([f.lev, f.daytrade], [10, true]);
   close(d);
   assert.ok(!d.positions.some((p) => p.kind === 'fut'));
+});
+
+test('노선 전환은 짝이 있는 카드를 바꾸고 어긋나는 포지션을 정리한다', () => {
+  for (const to of ['bull', 'bear']) for (const [a, b] of Object.entries(MIRROR[to])) {
+    assert.ok(CARDS[a] && CARDS[b], a + b);
+    assert.equal(CARDS[b].stance, to, b);
+    assert.ok(!CARDS[a].only && !CARDS[b].only && CARDS[a].stance !== to, a);
+  }
+  const st = fresh(['split', 'lev'], { semi: 0.02 });
+  E.playCard(st, 0, 'semi'); E.playCard(st, 0, null);
+  assert.equal(E.pivotDeck(st, 'bear').ok, false); // 상점에서만
+  st.up.bullpush = true;
+  st.phase = 'shop'; st.shop = { pivotPrice: 300000, pivoted: false };
+  const before = E.totalAssets(st), n = E.pivotCount(st, 'bear');
+  assert.equal(n, 7); // 매수세 몰이 3, 분할 매수 2, 뚝심 매수 1, 레버리지 1
+  const r = E.pivotDeck(st, 'bear');
+  assert.ok(r.ok, r.msg);
+  assert.equal(st.deck.filter((id) => id === 'bearpush').length, 3);
+  assert.equal(st.deck.filter((id) => id === 'short').length, 3);
+  assert.ok(st.deck.includes('inv2') && !st.deck.some((id) => CARDS[id].stance === 'bull'));
+  assert.ok(st.up.bearpush); // 강화가 따라간다
+  assert.equal(st.positions.length, 0); // 황소 포지션은 수수료 없이 정리
+  assert.equal(E.totalAssets(st), before - 300000);
+  assert.equal(E.pivotDeck(st, 'bull').ok, false); // 주말마다 한 번
+  // 선물·옵션은 바뀌지 않는다
+  const d = E.createRun({ seed: 'PV', character: 'deriv' });
+  d.phase = 'shop'; d.shop = { pivoted: false }; // 이전 저장에는 가격이 없다
+  const cash = d.cash;
+  assert.ok(E.pivotDeck(d, 'bull').ok);
+  assert.equal(d.cash, cash - 300000);
+  assert.ok(d.deck.includes('futshort') && d.deck.includes('put') && !d.deck.includes('bearpush') && !d.deck.includes('bearindex'));
+});
+
+test('보상은 최근 두 번 고른 성향을 따라간다', () => {
+  const count = (picks) => {
+    let bear = 0, bull = 0;
+    for (let i = 0; i < 300; i++) {
+      const st = E.createRun({ seed: 'INT' + i, character: 'ant' });
+      st.picks = picks; st.day = 4; st.week = 2;
+      for (const p of st.positions) p.value = 0;
+      st.cash = st.startCash * 3; st.hand = [];
+      E.endDay(st);
+      for (const id of st.offer ?? []) { if (CARDS[id].stance === 'bear') bear++; if (CARDS[id].stance === 'bull') bull++; }
+    }
+    return bear / (bear + bull);
+  };
+  const base = count([]), intent = count(['bear', 'bear']);
+  assert.ok(intent > base + 0.2, `${base} -> ${intent}`);
+});
+
+test('불장과 패닉 셀은 지수도 함께 민다', () => {
+  const st = fresh(['bullrun']);
+  assert.ok(E.playCard(st, 0, null).ok);
+  near(st.pressure.kospi, 0.006, 0.0001);
+  near(st.pressure.semi, 0.015, 0.0001);
 });
 
 test('금액 표기', () => {
