@@ -240,3 +240,9 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 
 /* v8: 노선 전환 버튼 두 개 */
 .pivot-btns { display: flex; flex-direction: column; gap: 6px; }
+
+/* v9: 처음 만나는 상품·상황 도움말. 손패를 가리지 않게 위쪽에 띄운다. */
+.coach { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 40px #000a; z-index: 40; display: grid; gap: 6px; }
+.coach p { margin: 0; font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+.coach .btn { justify-self: end; background: var(--ink); color: var(--gold); border-color: var(--ink); }
+@media (max-height: 500px) and (orientation: landscape) { .coach { top: 8px; padding: 8px 12px; } .coach p { font-size: 12px; } }

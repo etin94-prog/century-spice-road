@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=8';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=8';
-import { createSave } from './stock_deck_building-save.mjs?v=8';
+import * as E from './stock_deck_building-engine.mjs?v=9';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=9';
+import { createSave } from './stock_deck_building-save.mjs?v=9';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -159,7 +159,7 @@ function titleScreen() {
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=8" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-cover.svg?v=9" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -392,12 +392,30 @@ function tourHtml() {
     <div><button type="button" class="btn small" data-act="tour-skip">건너뛰기</button><button type="button" class="btn small primary" data-act="tour-next">${ui.tour === TOUR.length - 1 ? '시작하기' : '다음'}</button></div></aside>`;
 }
 
+// 처음 만나는 상품·상황을 그 자리에서 한 번만 설명한다. 본 것은 meta.tips에 남는다.
+const COACH = [
+  ['fut', '선물은 처음이네요', '증거금만 내고 지수를 6배 크기로 겁니다. 지수가 1% 움직이면 증거금이 6% 움직입니다. 증거금의 80%를 잃으면 강제 청산되어 남은 돈만 돌아오니, 지수 수급 카드로 방향을 만들 수 있는 날에 쓰세요.', (h) => h.some((id) => ['futlong', 'futshort', 'scalp'].includes(id))],
+  ['opt', '옵션은 처음이네요', '프리미엄만 내고 겁니다. 이번 주 목요일(만기)까지 고른 방향으로 크게 움직이면 몇 배로 받고, 아니면 프리미엄을 잃습니다. 잃어도 낸 프리미엄까지만 잃습니다.', (h) => h.some((id) => ['call', 'put', 'straddle'].includes(id))],
+  ['short', '공매도·신용은 처음이네요', '공매도는 내리는 날 벌고 오르는 날 잃습니다. 신용 매수는 2배로 움직이는 대신 담보의 80%를 잃으면 반대매매됩니다. 둘 다 곰·황소 수급 카드로 같은 방향을 밀어 줄 때 가장 잘 법니다.', (h) => h.some((id) => ['short', 'margin', 'deadcat', 'shortday', 'bearraid', 'bigshort'].includes(id))],
+  ['lev', '레버리지·인버스 ETF', '레버리지는 코스피 하루 등락의 2배, 인버스는 반대로, 곱버스는 반대로 2배 움직입니다. 종목이 아니라 지수를 따라가므로 지수 견인·공포 확산처럼 코스피를 미는 카드와 짝입니다.', (h) => h.some((id) => ['lev', 'inverse', 'inv2'].includes(id))],
+  ['revert', '어제 민 만큼 되돌아옵니다', '어제 수급 카드로 민 종목은 오늘 그 40%만큼 반대로 움직이고 시작합니다. 올렸던 종목을 계속 들고 있다면 오늘도 밀어 주거나, 익절로 먼저 챙기세요.', () => st.day > 0 && Object.values(st.revert ?? {}).some((v) => Math.abs(v) >= 0.005) && st.positions.length > 0],
+  ['expiry', '오늘은 옵션 만기일입니다', '들고 있는 옵션은 오늘 장 마감 가격으로 정산됩니다. 방향이 맞았으면 그대로 두고, 틀렸다면 롤오버로 미루거나 손절로 남은 값을 챙길 수 있습니다.', () => st.day === 3 && st.positions.some((p) => p.kind === 'opt')],
+  ['friday', '오늘이 금요일입니다', () => `장 마감 때 총자산(현금 + 포지션 평가액)이 ${won(E.weekTarget(st))}을 넘어야 다음 주로 갑니다. 지금 ${won(E.totalAssets(st))}입니다. 포지션을 팔지 않아도 평가액으로 계산됩니다.`, () => st.day === 4],
+];
+function coachTip() {
+  if (!st || st.phase !== 'play' || ui.tour != null || ui.modal || ui.closing || ui.sel != null) return null;
+  meta.tips ??= {};
+  return COACH.find(([id, , , when]) => !meta.tips[id] && when(st.hand)) ?? null;
+}
+
 function render() {
   app.innerHTML = ui.screen === 'play' && st ? playScreen() : titleScreen();
   if (ui.tour != null && ui.screen === 'play' && st) {
     app.insertAdjacentHTML('beforeend', tourHtml());
     app.querySelector('.' + TOUR[ui.tour][0])?.classList.add('tour-on');
   }
+  const tip = ui.screen === 'play' && !(ui.modal ?? phaseModal()) ? coachTip() : null;
+  if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
     dialog.className = 'm-' + m.type;
@@ -506,6 +524,7 @@ const actions = {
   diff(id) { ui.difficulty = id; meta.difficulty = id; store.save(meta); sfx.tap(); },
   'tour-next'() { ui.tour = ui.tour >= TOUR.length - 1 ? null : ui.tour + 1; sfx.tap(); },
   'tour-skip'() { ui.tour = null; },
+  'coach-ok'(id) { meta.tips ??= {}; meta.tips[id] = 1; persist(); sfx.tap(); },
   'tour-open'() { ui.modal = null; ui.tour = 0; },
   item(i) { const r = E.useItem(st, Number(i)); toast(r.msg); (r.ok ? sfx.up : sfx.bad)(); if (r.ok) persist(); },
   'buy-item'(id) { const r = E.buyItem(st, id); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },

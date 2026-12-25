@@ -132,12 +132,14 @@ try {
   await step('금요일 목표 달성 → 보상 → 상점(찬스·강화·정리·노선 전환) → 2주차', async () => {
     await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.cash=30000000;d.run.day=4;localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
-    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
+    const r = await run(`await click('continue');let tips=0,fri=false;while(q('.coach')&&tips<9){tips++;fri=fri||/금요일/.test(q('.coach').textContent);await click('coach-ok')}
+      const seen=Object.keys(JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).tips||{}).length;
+      await click('end');document.body.click();await sleep(500);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
       const rows=qa('dialog .shop li').length;await click('buy-item');await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');
       const pv=qa('dialog [data-act=pivot]').map(b=>b.textContent.trim()+(b.disabled?' 꺼짐':''));await click('pivot');const done=qa('dialog [data-act=pivot]').every(b=>b.disabled)&&/노선 전환 · 완료/.test(q('dialog .shop').textContent);
       const bears=JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).run.deck.filter(c=>c==='bearpush').length;await click('next-week');
-      return [/달성/.test(v), rows, q('.when strong').textContent, qa('.items .item').length>=1, qa('.hand .card').length>=5, pv.length, /곰으로 [0-9]+장$/.test(pv[0]), done, bears>=2]`);
-    assert.deepEqual(r, [true, 8, '2주차 월요일', true, true, 2, true, true, true]);
+      return [/달성/.test(v), rows, q('.when strong').textContent, qa('.items .item').length>=1, qa('.hand .card').length>=5, pv.length, /곰으로 [0-9]+장$/.test(pv[0]), done, bears>=2, tips>=1&&fri, seen===tips]`);
+    assert.deepEqual(r, [true, 8, '2주차 월요일', true, true, 2, true, true, true, true, true]);
   });
 
   await step('세 화면 크기에서 가로로 넘치지 않는다', async () => {
@@ -159,7 +161,7 @@ try {
     await open('stock_deck_building.html');
     const m = await run(`await click('continue');await sleep(150);const b=q('.board'),h=q('.hand');
       return {pos:qa('.pos').length,board:[b.scrollHeight,b.clientHeight],right:Math.max(...qa('.hand .card').map(c=>c.getBoundingClientRect().right)),left:Math.min(...qa('.hand .card').map(c=>c.getBoundingClientRect().left)),
-        cards:qa('.hand .card').length,parts:['.top','.news','.market','.tile','.h','.positions','.pos','.items','.guide','.hand','.foot'].map(x=>x+':'+Math.round(q(x)?.getBoundingClientRect().height??0)).join(' '),over:document.documentElement.scrollWidth-innerWidth,end:q('[data-act=end]').getBoundingClientRect().bottom,ih:innerHeight}`);
+        cards:qa('.hand .card').length,over:document.documentElement.scrollWidth-innerWidth,end:q('[data-act=end]').getBoundingClientRect().bottom,ih:innerHeight}`);
     console.log('  ', JSON.stringify(m));
     assert.equal(m.pos, 4); assert.equal(m.cards, 5);
     assert.ok(m.board[0] <= m.board[1] + 1, `보드 세로 스크롤 ${m.board}`);

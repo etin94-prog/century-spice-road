@@ -84,6 +84,10 @@ export const CARDS = {
   fearspread: { name: '투매 전염', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'bear', text: '오늘 내 수급으로 내리고 있는 종목 하나마다 코스피를 -0.5%p 끌어내립니다.' },
   indexfund: { name: '적립식 펀드', cost: 1, type: 'etf', target: 'none', rarity: 2, only: 'value', text: '현금의 25%로 코스피 ETF를 사고 코스피를 +0.6%p 끌어올립니다.' },
   specialdiv: { name: '특별 배당', cost: 1, type: 'manage', target: 'none', rarity: 2, only: 'value', exhaust: true, text: '보유한 주식·ETF 평가액의 2%를 현금으로 받습니다. 소멸.' },
+  frenzy: { name: '매수 광풍', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'ant', text: '지금 황소 기세 1마다 고른 종목을 +0.5%p 밀어 올립니다(최대 +3%p). 기세가 쌓인 뒤에 낼수록 셉니다.' },
+  collapse: { name: '지지선 붕괴', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'bear', text: '고른 종목을 -1%p 끌어내립니다. 어제 내린 종목이면 -2.5%p입니다.' },
+  defense: { name: '지수 방어', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'value', text: '코스피를 +0.2%p 끌어올립니다. 오늘 코스피 신호가 하락이면 +0.6%p입니다.' },
+  basis: { name: '차익 거래', cost: 1, type: 'deriv', target: 'none', rarity: 2, only: 'deriv', text: '오르는 쪽과 내리는 쪽 포지션을 함께 들고 있으면 현금의 2%를 받고 카드 1장을 뽑습니다.' },
   gamma: { name: '감마 스퀴즈', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'deriv', text: '고른 종목을 +1%p 밀어 올립니다. 그 종목 콜옵션을 들고 있으면 +3%p.' },
   scalp: { name: '선물 스캘핑', cost: 1, type: 'deriv', target: 'none', rarity: 2, only: 'deriv', text: '현금의 10%를 증거금으로 오늘 지수 신호 방향에 10배로 겁니다. 장 마감에 자동으로 정리합니다.' },
 
@@ -114,8 +118,8 @@ export const CARDS = {
 };
 
 // 성향: 황소는 상승에, 곰은 하락에 거는 카드. 나머지는 중립.
-const BULL = ['split', 'conviction', 'allin', 'avgdown', 'pyramid', 'daytrade', 'follow', 'contrarian', 'sangtta', 'etf', 'lev', 'divetf', 'ccetf', 'futlong', 'call', 'margin', 'bullpush', 'bullherd', 'theme', 'bullindex', 'bullarmy', 'bulllock', 'bullrun', 'chase', 'buyback', 'dip', 'bigbuy', 'rally', 'indexfund', 'gamma'];
-const BEAR = ['inverse', 'inv2', 'futshort', 'put', 'short', 'bearpush', 'bearherd', 'rumor', 'bearindex', 'beararmy', 'bearlock', 'bearpanic', 'dump', 'shortreport', 'deadcat', 'shortday', 'shortadd', 'bearraid', 'downgrade', 'bigshort', 'fearspread'];
+const BULL = ['frenzy', 'defense', 'split', 'conviction', 'allin', 'avgdown', 'pyramid', 'daytrade', 'follow', 'contrarian', 'sangtta', 'etf', 'lev', 'divetf', 'ccetf', 'futlong', 'call', 'margin', 'bullpush', 'bullherd', 'theme', 'bullindex', 'bullarmy', 'bulllock', 'bullrun', 'chase', 'buyback', 'dip', 'bigbuy', 'rally', 'indexfund', 'gamma'];
+const BEAR = ['collapse', 'inverse', 'inv2', 'futshort', 'put', 'short', 'bearpush', 'bearherd', 'rumor', 'bearindex', 'beararmy', 'bearlock', 'bearpanic', 'dump', 'shortreport', 'deadcat', 'shortday', 'shortadd', 'bearraid', 'downgrade', 'bigshort', 'fearspread'];
 for (const id of BULL) CARDS[id].stance = 'bull';
 for (const id of BEAR) CARDS[id].stance = 'bear';
 
@@ -154,6 +158,10 @@ export const RELICS = {
   thick: { name: '물량 공세', price: 700000, text: '덱이 20장 이상이면 수급 카드가 0.5%p 더 밉니다.' },
   combo: { name: '작전 설계', price: 900000, text: '주도주·투매·쌍끌이 족보의 배율이 1.5배 대신 2배가 됩니다.' },
   whale: { name: '지수 큰손', price: 900000, text: '지수를 미는 수급 카드의 효과가 2배가 됩니다.' },
+  earlybird: { name: '장전 시간외', price: 700000, text: '월요일마다 주문권 +2.' },
+  salary: { name: '적립식 습관', price: 500000, text: '월요일마다 현금 +10만원.' },
+  onewell: { name: '한 우물', price: 800000, text: '포지션을 한 종목(또는 지수)에만 들고 있으면 그 종목을 미는 수급 카드가 0.5%p 더 밉니다.' },
+  twoway: { name: '양방향 계좌', price: 800000, text: '덱에 황소 카드와 곰 카드가 각각 4장 이상이면 매일 카드를 1장 더 뽑습니다.' },
   research: { name: '리서치센터', price: 600000, text: '매일 처음 쓰는 정보 카드가 카드 1장을 더 뽑아 줍니다.' },
 };
 
@@ -195,6 +203,12 @@ export const EVENTS = [
   { id: 'warning', title: '투자경고 지정', hint: '급등했던 엔터주가 투자경고 종목이 됐습니다.', mu: { ent: -0.04 } },
   { id: 'ants', title: '개미 매수 행렬', hint: '개인 투자자의 저가 매수가 이어집니다.', mu: { all: 0.006, batt: 0.015 } },
   { id: 'global', title: '뉴욕 증시 급락', hint: '간밤 미국 기술주가 크게 밀렸습니다.', mu: { all: -0.02, semi: -0.015 }, vol: 1.2 },
+  { id: 'aiboom', title: 'AI 투자 붐', hint: '빅테크가 설비 투자를 늘린다는 소식입니다. 반도체가 달립니다.', mu: { semi: 0.035, all: 0.004 } },
+  { id: 'fx', title: '환율 급등', hint: '원화가 크게 약해졌습니다. 지수는 부담, 수출주는 반깁니다.', mu: { all: -0.01, semi: 0.01, ship: 0.012 } },
+  { id: 'strike', title: '조선소 파업', hint: '노사 협상이 결렬됐습니다. 조선·방산 인도 일정에 차질.', mu: { ship: -0.04 } },
+  { id: 'hallyu', title: '한류 흥행', hint: '해외 차트를 휩쓸었습니다. 엔터·게임에 매수세.', mu: { ent: 0.04 } },
+  { id: 'pf', title: '부동산 PF 부실 우려', hint: '건설사 부도설이 돕니다. 금융주에 찬바람.', mu: { fin: -0.035, all: -0.006 } },
+  { id: 'msci', title: '지수 정기 변경', hint: '글로벌 지수 편입·편출이 오늘 반영됩니다. 수급이 크게 쏠립니다.', swing: { all: 0.015 }, vol: 1.2 },
   { id: 'rally', title: '뉴욕 증시 급등', hint: '간밤 미국 증시가 사상 최고치를 썼습니다.', mu: { all: 0.016, semi: 0.012 } },
 ];
 export const WITCHING = { id: 'witching', title: '네 마녀의 날', hint: '선물·옵션 동시 만기일입니다. 선물은 오늘 종가로 정산되고 장이 크게 출렁입니다.', vol: 1.8 };

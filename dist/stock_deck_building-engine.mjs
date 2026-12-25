@@ -156,9 +156,10 @@ function startDay(st) {
   st.today = { infoUsed: false, bull: false, bear: false, hedged: false };
   const stanceCount = (s) => st.deck.filter((id) => CARDS[id].stance === s).length;
   st.energy = ENERGY + (has(st, 'scalper') ? 1 : 0) + (has(st, 'fear') && idx.lastR < -0.02 ? 1 : 0)
-    + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0) + (st.nextEnergy ?? 0);
+    + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0) + (has(st, 'earlybird') && st.day === 0 ? 2 : 0) + (st.nextEnergy ?? 0);
+  if (has(st, 'salary') && st.day === 0) st.cash += 100000;
   st.nextEnergy = 0;
-  drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0));
+  drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0) + (has(st, 'twoway') && stanceCount('bull') >= 4 && stanceCount('bear') >= 4 ? 1 : 0));
 }
 
 // ── 수급
@@ -291,7 +292,8 @@ export function playCard(st, handIndex, target = null) {
   const stance = c.stance ?? null;
   const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
   const push = (asset, pp, hit = true) => {
-    const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.003 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0);
+    const held = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => p.asset));
+    const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.003 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0) + (has(st, 'onewell') && held.size === 1 && held.has(asset) ? 0.005 : 0);
     const sign = stance === 'bear' ? -1 : 1;
     const v = (pp + bonus) * (up ? 1.5 : 1) * (asset === INDEX && has(st, 'whale') ? 2 : 1) * (1 + streakStep(st) * (streakN - 1)) * sign;
     st.pressure[asset] = (st.pressure[asset] ?? 0) + v;
@@ -454,6 +456,14 @@ export function playCard(st, handIndex, target = null) {
       msg = `${DEF[target].name} 빅 쇼트 · ${pct(push(target, 0.02))}p`; break;
     }
     case 'rally': extraStreak = 1; draw = 2; msg = '랠리 선언'; break;
+    case 'frenzy': msg = `${DEF[target].name} ${pct(push(target, 0.005 * Math.min(streakN, 6)))}p`; break;
+    case 'collapse': { const a = assetOf(st, target); msg = `${DEF[target].name} ${pct(push(target, a.lastR < 0 && a.hist.length > 1 ? 0.025 : 0.01))}p`; break; }
+    case 'defense': msg = `코스피 ${pct(push(INDEX, st.signals[INDEX].v < 0 ? 0.006 : 0.002, false))}p`; break;
+    case 'basis': {
+      const dirs = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => Math.sign(p.dir ?? 1)));
+      if (dirs.size < 2) return { ok: false, msg: '오르는 쪽과 내리는 쪽 포지션을 함께 들고 있어야 합니다.' };
+      const g = Math.round(st.cash * 0.02); st.cash += g; draw = 1; msg = `차익 거래 ${won(g)}`; break;
+    }
     case 'fearspread': {
       const n = ASSETS.filter((a) => !a.index && (st.pressure[a.id] ?? 0) < 0).length;
       if (!n) return { ok: false, msg: '오늘 내 수급으로 내리는 종목이 없습니다.' };

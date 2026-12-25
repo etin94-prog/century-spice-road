@@ -497,12 +497,12 @@ test('곰 카드 보강: 데드캣 숏·하락 단타·숏 불타기·공매도 
   assert.ok(E.playCard(st, 0, p.id).ok);
   assert.ok(p.value > v);
   const bull = Object.values(CARDS).filter((c) => c.stance === 'bull').length, bear = Object.values(CARDS).filter((c) => c.stance === 'bear').length;
-  assert.deepEqual([bull, bear], [30, 21]);
+  assert.deepEqual([bull, bear], [32, 22]);
 });
 
 test('전용 카드는 그 투자자에게만 나오고, 덱이 기울면 그쪽 카드가 더 자주 나온다', () => {
   const only = Object.entries(CARDS).filter(([, c]) => c.only);
-  assert.equal(only.length, 8);
+  assert.equal(only.length, 12);
   for (const [, c] of only) assert.ok(CHARACTERS[c.only]);
   const seen = (character, deck) => {
     const out = {};
@@ -601,6 +601,33 @@ test('불장과 패닉 셀은 지수도 함께 민다', () => {
   assert.ok(E.playCard(st, 0, null).ok);
   near(st.pressure.kospi, 0.006, 0.0001);
   near(st.pressure.semi, 0.015, 0.0001);
+});
+
+test('v9 전용 카드와 원칙', () => {
+  const a = fresh(['bullpush', 'bullpush', 'frenzy']);
+  E.playCard(a, 0, 'semi'); E.playCard(a, 0, 'semi'); E.playCard(a, 0, 'semi');
+  near(a.pressure.semi, 0.02 + 0.02 * 1.25 + 0.015 * 1.5, 1e-9); // 기세 3에서 낸 매수 광풍: 0.5%p × 3, 기세 배율 1.5
+  const b = fresh(['collapse', 'collapse'], {}, 'bear'); b.relics = [];
+  b.assets.find((x) => x.id === 'semi').lastR = -0.01; b.assets.find((x) => x.id === 'semi').hist.push(1);
+  b.assets.find((x) => x.id === 'bio').lastR = 0.01;
+  E.playCard(b, 0, 'semi'); near(b.pressure.semi, -0.025, 1e-9);
+  E.playCard(b, 0, 'bio'); near(b.pressure.bio, -0.01 * 1.25, 1e-9);
+  const v = fresh(['defense'], {}, 'value'); v.relics = []; v.signals.kospi.v = -1;
+  E.playCard(v, 0, null); near(v.pressure.kospi, 0.006, 1e-9);
+  const d = fresh(['basis', 'lev', 'inverse', 'basis'], {}, 'deriv');
+  assert.equal(E.playCard(d, 0, null).ok, false); // 한쪽 포지션도 없으면 못 쓴다
+  E.playCard(d, 1, null); E.playCard(d, 1, null);
+  const cash = d.cash;
+  assert.ok(E.playCard(d, 0, null).ok);
+  near(d.cash, cash * 1.02, 2);
+  // 원칙: 장전 시간외·적립식 습관은 월요일에만, 한 우물은 한 종목만 들었을 때
+  const m = E.createRun({ seed: 'RL', character: 'bear' }); m.relics = ['earlybird', 'salary'];
+  m.phase = 'shop'; m.shop = {}; const c0 = m.cash; E.nextWeek(m);
+  assert.equal(m.energy, 5); assert.equal(m.cash, c0 + 100000);
+  close(m); assert.equal(m.energy, 3);
+  const o = fresh(['split', 'bullpush']); o.relics = ['onewell'];
+  E.playCard(o, 0, 'semi'); E.playCard(o, 0, 'semi');
+  near(o.pressure.semi, (0.02 + 0.005) * 1.25, 1e-9);
 });
 
 test('금액 표기', () => {
