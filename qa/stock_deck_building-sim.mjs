@@ -38,6 +38,7 @@ function decide(st, id, mode) {
   const idxPush = (card) => st.hand.filter((h) => h === card).length * (E.has(st, 'whale') ? 1.2 : 0.6);
   if (['etf', 'lev', 'futlong', 'divetf', 'ccetf'].includes(id)) return idx + idxPush('bullindex') >= 0 ? {} : null;
   if (['inverse', 'inv2', 'futshort'].includes(id)) return idx - idxPush('bearindex') <= 0 ? {} : null;
+  if (id === 'invfund') return idx - idxPush('bearindex') - (E.has(st, 'whale') ? 1.2 : 0.6) <= 0 ? {} : null; // 스스로 지수를 누르는 만큼 더 과감히
   if (id === 'follow') return Math.max(...stocks.map(sig)) >= 1 ? {} : null;
   if (id === 'straddle') return st.event && /금통위|실적|마녀/.test(st.event.title) ? {} : null;
   if (id === 'takeprofit' || id === 'cutloss' || id === 'stoploss') {
@@ -143,6 +144,14 @@ if (process.argv[3] === 'compare') {
       console.log(`${character.padEnd(6)} 보상 ${lean.padEnd(5)} 승률 ${(100 * rs.filter((r) => r.won).length / N).toFixed(1).padStart(5)}%  평균 도달 ${(rs.reduce((s, r) => s + (r.won ? 9 : r.week), 0) / N).toFixed(2)}주  덱 황소 ${avg('bull')}% 곰 ${avg('bear')}%`);
     }
   }
+  process.exit(0);
+}
+// 한 투자자의 한 노선만 주차별로 본다: node qa/stock_deck_building-sim.mjs 200 route value bear
+if (process.argv[3] === 'route') {
+  const [c, lean] = [process.argv[4], process.argv[5]];
+  for (const d of ['easy', 'normal', 'hard']) line(`${c} ${lean} ${d.padEnd(6)}`, Array.from({ length: N }, (_, i) => run('CMP' + i, c, true, d, lean)));
+  // 손에 들어온 횟수가 많은 카드와 그 사용률. 낮으면 그 노선에서 죽은 카드다.
+  console.log(Object.entries(HELD).sort((x, y) => y[1] - x[1]).slice(0, 18).map(([id, h]) => `${CARDS[id].name} ${h}회 ${Math.round(100 * (PLAYED[id] ?? 0) / h)}%`).join(' · '));
   process.exit(0);
 }
 // 카드별 기여: 시작 덱에 그 카드 1장을 더 넣고 같은 시드의 승률·평균 도달 주차가 얼마나 달라지는지 본다.

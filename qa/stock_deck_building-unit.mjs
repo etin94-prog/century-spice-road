@@ -497,12 +497,12 @@ test('곰 카드 보강: 데드캣 숏·하락 단타·숏 불타기·공매도 
   assert.ok(E.playCard(st, 0, p.id).ok);
   assert.ok(p.value > v);
   const bull = Object.values(CARDS).filter((c) => c.stance === 'bull').length, bear = Object.values(CARDS).filter((c) => c.stance === 'bear').length;
-  assert.deepEqual([bull, bear], [32, 22]);
+  assert.deepEqual([bull, bear], [32, 24]);
 });
 
 test('전용 카드는 그 투자자에게만 나오고, 덱이 기울면 그쪽 카드가 더 자주 나온다', () => {
   const only = Object.entries(CARDS).filter(([, c]) => c.only);
-  assert.equal(only.length, 12);
+  assert.equal(only.length, 14);
   for (const [, c] of only) assert.ok(CHARACTERS[c.only]);
   const seen = (character, deck) => {
     const out = {};
@@ -552,7 +552,7 @@ test('노선 전환은 짝이 있는 카드를 바꾸고 어긋나는 포지션�
   for (const to of ['bull', 'bear']) for (const [a, b] of Object.entries(MIRROR[to])) {
     assert.ok(CARDS[a] && CARDS[b], a + b);
     assert.equal(CARDS[b].stance, to, b);
-    assert.ok(!CARDS[a].only && !CARDS[b].only && CARDS[a].stance !== to, a);
+    assert.ok(CARDS[a].only === CARDS[b].only && CARDS[a].stance !== to, a); // 전용 카드는 같은 투자자의 전용 카드끼리만 짝이다
   }
   const st = fresh(['split', 'lev'], { semi: 0.02 });
   E.playCard(st, 0, 'semi'); E.playCard(st, 0, null);
@@ -638,3 +638,23 @@ test('금액 표기', () => {
 });
 
 console.log(`\n${n} / ${n} PASS`);
+
+test('가치 투자자의 곰 전용 카드: 거품 경고는 상승 신호에서 세고, 인버스 적립은 사면서 누른다', () => {
+  const st = E.createRun({ seed: 'VB1', character: 'value' });
+  st.relics = []; st.hand = ['bubble', 'bubble', 'invfund', 'specialdiv']; st.energy = 9; st.pressure = {}; st.streak = { n: 0, stance: null };
+  st.signals.kospi = { v: 1, sure: true };
+  assert.ok(E.playCard(st, 0, null).ok);
+  assert.ok(Math.abs(st.pressure.kospi + 0.009) < 1e-9);
+  st.pressure = {}; st.streak = { n: 0, stance: null }; st.signals.kospi = { v: -1, sure: true };
+  assert.ok(E.playCard(st, 0, null).ok);
+  assert.ok(Math.abs(st.pressure.kospi + 0.003) < 1e-9);
+  st.pressure = {}; st.streak = { n: 0, stance: null };
+  const cash = st.cash;
+  assert.ok(E.playCard(st, 0, null).ok);
+  const p = st.positions.find((q) => q.kind === 'lev' && q.dir < 0);
+  assert.ok(p && p.lev === 1 && st.cash < cash && st.pressure.kospi < 0);
+  const c2 = st.cash;
+  assert.ok(E.playCard(st, 0, null).ok); // 특별 배당은 인버스 ETF에도 나온다
+  assert.equal(st.cash - c2, Math.round(p.value * 0.02));
+  assert.equal(MIRROR.bear.indexfund, 'invfund'); assert.equal(MIRROR.bull.bubble, 'defense');
+});

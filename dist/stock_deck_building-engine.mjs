@@ -459,6 +459,13 @@ export function playCard(st, handIndex, target = null) {
     case 'frenzy': msg = `${DEF[target].name} ${pct(push(target, 0.005 * Math.min(streakN, 6)))}p`; break;
     case 'collapse': { const a = assetOf(st, target); msg = `${DEF[target].name} ${pct(push(target, a.lastR < 0 && a.hist.length > 1 ? 0.025 : 0.01))}p`; break; }
     case 'defense': msg = `코스피 ${pct(push(INDEX, st.signals[INDEX].v < 0 ? 0.006 : 0.002, false))}p`; break;
+    case 'bubble': msg = `코스피 ${pct(push(INDEX, st.signals[INDEX].v > 0 ? 0.009 : 0.003, false))}p`; break;
+    case 'invfund': {
+      const amt = spend(st, 0.25);
+      if (!amt) return noCash;
+      addPos(st, { kind: 'lev', asset: INDEX, cost: amt, entry: assetOf(st, INDEX).price, dir: -1, lev: 1 });
+      msg = `인버스 ETF · ${pct(push(INDEX, 0.006, false))}p`; break;
+    }
     case 'basis': {
       const dirs = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => Math.sign(p.dir ?? 1)));
       if (dirs.size < 2) return { ok: false, msg: '오르는 쪽과 내리는 쪽 포지션을 함께 들고 있어야 합니다.' };
@@ -476,7 +483,7 @@ export function playCard(st, handIndex, target = null) {
       msg = `코스피 ETF · ${pct(push(INDEX, 0.006, false))}p`; break;
     }
     case 'specialdiv': {
-      const d = Math.round(st.positions.filter(isEquity).reduce((a, p) => a + p.value, 0) * 0.02);
+      const d = Math.round(st.positions.filter((p) => isEquity(p) || (p.kind === 'lev' && !p.sub && p.dir < 0)).reduce((a, p) => a + p.value, 0) * 0.02);
       if (!d) return { ok: false, msg: '보유한 주식·ETF가 없습니다.' };
       st.cash += d; msg = `특별 배당 ${won(d)}`; break;
     }

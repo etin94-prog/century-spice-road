@@ -83,10 +83,12 @@ export const CARDS = {
   bigshort: { name: '빅 쇼트', cost: 2, type: 'deriv', target: 'stock', rarity: 2, only: 'bear', text: '현금의 40%로 공매도하고 그 종목을 -2%p 끌어내립니다.' },
   fearspread: { name: '투매 전염', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'bear', text: '오늘 내 수급으로 내리고 있는 종목 하나마다 코스피를 -0.5%p 끌어내립니다.' },
   indexfund: { name: '적립식 펀드', cost: 1, type: 'etf', target: 'none', rarity: 2, only: 'value', text: '현금의 25%로 코스피 ETF를 사고 코스피를 +0.6%p 끌어올립니다.' },
-  specialdiv: { name: '특별 배당', cost: 1, type: 'manage', target: 'none', rarity: 2, only: 'value', exhaust: true, text: '보유한 주식·ETF 평가액의 2%를 현금으로 받습니다. 소멸.' },
+  specialdiv: { name: '특별 배당', cost: 1, type: 'manage', target: 'none', rarity: 2, only: 'value', exhaust: true, text: '보유한 주식·ETF(인버스 포함) 평가액의 2%를 현금으로 받습니다. 소멸.' },
   frenzy: { name: '매수 광풍', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'ant', text: '지금 황소 기세 1마다 고른 종목을 +0.5%p 밀어 올립니다(최대 +3%p). 기세가 쌓인 뒤에 낼수록 셉니다.' },
   collapse: { name: '지지선 붕괴', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'bear', text: '고른 종목을 -1%p 끌어내립니다. 어제 내린 종목이면 -2.5%p입니다.' },
   defense: { name: '지수 방어', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'value', text: '코스피를 +0.2%p 끌어올립니다. 오늘 코스피 신호가 하락이면 +0.6%p입니다.' },
+  bubble: { name: '거품 경고', cost: 1, type: 'flow', target: 'none', rarity: 2, only: 'value', text: '코스피를 -0.3%p 끌어내립니다. 오늘 코스피 신호가 상승이면 -0.9%p입니다.' },
+  invfund: { name: '인버스 적립', cost: 1, type: 'etf', target: 'none', rarity: 2, only: 'value', text: '현금의 25%로 인버스 ETF를 사고 코스피를 -0.6%p 끌어내립니다.' },
   basis: { name: '차익 거래', cost: 1, type: 'deriv', target: 'none', rarity: 2, only: 'deriv', text: '오르는 쪽과 내리는 쪽 포지션을 함께 들고 있으면 현금의 2%를 받고 카드 1장을 뽑습니다.' },
   gamma: { name: '감마 스퀴즈', cost: 1, type: 'flow', target: 'stock', rarity: 2, only: 'deriv', text: '고른 종목을 +1%p 밀어 올립니다. 그 종목 콜옵션을 들고 있으면 +3%p.' },
   scalp: { name: '선물 스캘핑', cost: 1, type: 'deriv', target: 'none', rarity: 2, only: 'deriv', text: '현금의 10%를 증거금으로 오늘 지수 신호 방향에 10배로 겁니다. 장 마감에 자동으로 정리합니다.' },
@@ -119,14 +121,14 @@ export const CARDS = {
 
 // 성향: 황소는 상승에, 곰은 하락에 거는 카드. 나머지는 중립.
 const BULL = ['frenzy', 'defense', 'split', 'conviction', 'allin', 'avgdown', 'pyramid', 'daytrade', 'follow', 'contrarian', 'sangtta', 'etf', 'lev', 'divetf', 'ccetf', 'futlong', 'call', 'margin', 'bullpush', 'bullherd', 'theme', 'bullindex', 'bullarmy', 'bulllock', 'bullrun', 'chase', 'buyback', 'dip', 'bigbuy', 'rally', 'indexfund', 'gamma'];
-const BEAR = ['collapse', 'inverse', 'inv2', 'futshort', 'put', 'short', 'bearpush', 'bearherd', 'rumor', 'bearindex', 'beararmy', 'bearlock', 'bearpanic', 'dump', 'shortreport', 'deadcat', 'shortday', 'shortadd', 'bearraid', 'downgrade', 'bigshort', 'fearspread'];
+const BEAR = ['bubble', 'invfund', 'collapse', 'inverse', 'inv2', 'futshort', 'put', 'short', 'bearpush', 'bearherd', 'rumor', 'bearindex', 'beararmy', 'bearlock', 'bearpanic', 'dump', 'shortreport', 'deadcat', 'shortday', 'shortadd', 'bearraid', 'downgrade', 'bigshort', 'fearspread'];
 for (const id of BULL) CARDS[id].stance = 'bull';
 for (const id of BEAR) CARDS[id].stance = 'bear';
 
 // 노선 전환: 주말 상점에서 한쪽 성향 카드를 짝이 되는 반대 성향 카드로 바꾼다. 짝이 없는 카드는 그대로 남는다.
 export const MIRROR = {
-  bear: { bullpush: 'bearpush', bullherd: 'bearherd', theme: 'rumor', bullindex: 'bearindex', bullarmy: 'beararmy', bulllock: 'bearlock', bullrun: 'bearpanic', chase: 'dump', buyback: 'shortreport', split: 'short', conviction: 'short', margin: 'short', daytrade: 'shortday', dip: 'deadcat', pyramid: 'shortadd', etf: 'inverse', divetf: 'inverse', lev: 'inv2' },
-  bull: { bearpush: 'bullpush', bearherd: 'bullherd', rumor: 'theme', bearindex: 'bullindex', beararmy: 'bullarmy', bearlock: 'bulllock', bearpanic: 'bullrun', dump: 'chase', shortreport: 'buyback', short: 'conviction', shortday: 'daytrade', deadcat: 'dip', shortadd: 'pyramid', inverse: 'etf', inv2: 'lev' },
+  bear: { bullpush: 'bearpush', bullherd: 'bearherd', theme: 'rumor', bullindex: 'bearindex', bullarmy: 'beararmy', bulllock: 'bearlock', bullrun: 'bearpanic', chase: 'dump', buyback: 'shortreport', split: 'short', conviction: 'short', margin: 'short', daytrade: 'shortday', dip: 'deadcat', pyramid: 'shortadd', etf: 'inverse', divetf: 'inverse', lev: 'inv2', indexfund: 'invfund', defense: 'bubble' },
+  bull: { bearpush: 'bullpush', bearherd: 'bullherd', rumor: 'theme', bearindex: 'bullindex', beararmy: 'bullarmy', bearlock: 'bulllock', bearpanic: 'bullrun', dump: 'chase', shortreport: 'buyback', short: 'conviction', shortday: 'daytrade', deadcat: 'dip', shortadd: 'pyramid', inverse: 'etf', inv2: 'lev', invfund: 'indexfund', bubble: 'defense' },
 };
 export const STANCE_LABEL = { bull: '황소', bear: '곰' };
 
@@ -243,7 +245,7 @@ export const GLOSSARY = [
   ['기세', '같은 성향(황소 또는 곰) 카드를 이어서 낼 때마다 기세가 1씩 오르고, 수급 카드 효과가 기세 1단계마다 25%씩 커집니다. 반대 성향을 내면 1로 돌아갑니다. 중립 카드는 기세를 끊지 않습니다.'],
   ['되돌림', '내가 민 만큼의 40%는 다음 날 반대로 되돌아옵니다. 올린 다음 날은 팔거나 풋으로, 내린 다음 날은 사서 되돌림까지 먹을 수 있습니다.'],
   ['족보', '수급 카드의 짜임새가 맞으면 수급이 커집니다. 주도주·투매: 하루에 한 종목을 같은 방향 수급 카드 3장 이상으로 밀면 그 종목 수급 1.5배. 쌍끌이: 같은 날 지수와 종목을 같은 방향으로 밀면 지수 수급 1.5배. 롱숏: 같은 날 한 종목은 2%p 이상 올리고 다른 종목은 2%p 이상 내리면 양쪽 수급 1.25배.'],
-  ['노선 전환', '주말 상점에서 황소 카드를 짝이 되는 곰 카드로(또는 반대로) 한꺼번에 바꿉니다. 매수세 몰이↔매도세 몰이, 분할 매수→대차 공매도, 레버리지 ETF↔곱버스처럼 짝이 정해져 있고, 선물·옵션과 투자자 전용 카드는 바뀌지 않습니다. 새 노선과 어긋나는 포지션은 수수료 없이 정리됩니다.'],
+  ['노선 전환', '주말 상점에서 황소 카드를 짝이 되는 곰 카드로(또는 반대로) 한꺼번에 바꿉니다. 매수세 몰이↔매도세 몰이, 분할 매수→대차 공매도, 레버리지 ETF↔곱버스처럼 짝이 정해져 있고, 선물·옵션과 투자자 전용 카드는 바뀌지 않습니다(가치 투자자의 적립식 펀드↔인버스 적립, 지수 방어↔거품 경고만 예외). 새 노선과 어긋나는 포지션은 수수료 없이 정리됩니다.'],
   ['강화', '보상에서 이미 가진 카드가 나오면 한 장 더 넣는 대신 강화할 수 있고, 주말 상점에서도 한 번 강화할 수 있습니다. 강화하면 그 카드 전부가 바뀝니다. 수급 카드는 효과 +50%, 나머지는 주문권 1개가 덜 들고, 원래 0인 카드는 카드 1장을 더 뽑습니다.'],
   ['보상', '수요일 장 마감과 금요일 목표 달성 때 카드 3장 중 1장을 고릅니다. 수요일에 고른 카드는 뽑을 더미에 섞여 들어갑니다.'],
   ['찬스', '한 번 쓰면 사라지는 도구입니다. 주말 상점에서 사고, 주간 목표를 넘기면 하나를 받습니다. 최대 3개까지 들 수 있고 주문권 없이 씁니다.'],
