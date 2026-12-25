@@ -1,0 +1,27 @@
+/* P7-3 (2026-12-25): 낮은 가로 화면(높이 440px 이하)에서 인기 보드게임 패널의 조작이 스크롤 상자 밖으로 밀리지 않게 한다.
+   표지 그림을 접고, 왼쪽 열을 좁히고, 차례 표시와 안내문을 한 줄에 두고, 선택지 버튼을 줄 바꿈 격자로 촘촘히 놓는다.
+   앞선 시트(table-relief·table-sculpt)의 !important 규칙을 이기려고 선택자를 길게 쓴다. 버튼은 44px 이상을 지킨다. */
+@media (orientation: landscape) and (max-height: 440px) {
+  html[data-shelf]:not([data-kit=salon-set]) body main .layout { grid-template-columns: 84px minmax(0, 1fr); gap: 6px; }
+  html[data-shelf]:not([data-kit=salon-set]) body main aside { gap: 5px; }
+  html[data-shelf]:not([data-kit=salon-set]) body main aside .cover { display: none; }
+  html[data-shelf]:not([data-kit=salon-set]) body main aside #seats { flex-wrap: wrap; gap: 3px; }
+  html[data-shelf]:not([data-kit=salon-set]) body main aside button, html[data-shelf]:not([data-kit=salon-set]) body main aside summary { min-height: 44px; padding: 4px 6px; font-size: 13px; }
+  /* 선택지 버튼이 7개 이상인 패널만 오른쪽 열을 넓힌다(바둑·아줄처럼 판이 중심인 화면은 그대로).
+     차례 표시를 안내문 왼쪽에 겹쳐 올려 한 줄로 만든다(앞선 시트가 article의 flex 방향을 고정해 두어 위치 지정으로 처리). */
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) { position: relative; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) > .status { position: absolute !important; top: 5px; left: 6px; z-index: 2; min-height: 0; padding-block: 2px; margin: 0 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article:not(:has(> .status button)) > #prompt { min-height: 33px; display: flex; align-items: center; padding-left: 152px !important; padding-right: 4px !important; font-size: 12.5px; line-height: 1.25; margin: 0 0 3px !important; text-align: left !important; justify-content: flex-start !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article > .play-area.play-area.play-area:has(#actions :is(.choices, .tabs) > button:nth-child(7)) { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) !important; column-gap: 6px !important; align-items: start; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article > .play-area.play-area.play-area > #board { grid-column: 1 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article > .play-area.play-area.play-area > #actions { grid-column: 2 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article > .play-area.play-area.play-area > #board:has(+ #actions:empty) { grid-column: 1 / -1 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #board, html[data-shelf]:not([data-kit=salon-set]) body main article #actions { max-height: calc(100dvh - 92px) !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .movegroup { margin-bottom: 4px !important; padding: 4px !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .choices { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; overflow: visible !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .choices > button.move { flex: 0 0 auto !important; width: auto !important; min-width: 46px !important; max-width: 100% !important;
+    min-height: 46px !important; height: auto !important; padding: 2px 5px !important; font-size: 12px !important; line-height: 1.2 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .choices > button.move[data-face="tray"] { width: 52px !important; height: 52px !important; min-height: 52px !important; padding: 2px !important; font-size: 0 !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .tabs { display: flex !important; flex-wrap: wrap !important; gap: 4px !important; overflow: visible !important; height: auto !important; }
+  html[data-shelf]:not([data-kit=salon-set]) body main article #actions .tabs > button { flex: 1 1 auto !important; min-height: 44px !important; padding: 2px 6px !important; font-size: 12px !important; }
+}

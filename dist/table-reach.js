@@ -53,6 +53,8 @@
  html[data-camera] main .gridgroup:has(>[data-board-space]){overflow:visible!important}
  `;
  document.head.append(style);
+ const FIT_FIRST=new Set([16,17]),FIT_MIN=30;
+ let autoFit=false,syncFit=null;
  let deferred=false,pending=0,dragging=false,overview=false,previous='',fitButton=null,zoomedOnce=false;
  // Navigation never dispatches game actions. Render only the public grid.
  let navigatorBox, tracking, frame=0;
@@ -145,6 +147,7 @@
    for(const host of document.querySelectorAll('.reach-window')){
      if(host!==container)host.replaceWith(...host.childNodes);
    }
+   if(autoFit)overview=false; // 자동 모드는 화면이 바뀔 때마다 원래 칸 크기로 다시 판단한다
    if(overview||document.body.hasAttribute('data-lesson')||container.classList.contains('enlarged')){showFit();return}
    if(id>=128&&id<=131){
      for(const row of container.querySelectorAll('.lineMap')){
@@ -167,6 +170,8 @@
      if(!grid||grid===container)continue;
      groups.set(grid,Math.max(groups.get(grid)||1,46/n));
    }
+   // P7-3: 가로 화면에서 저장된 선택이 없고 판을 그대로 두어도 칸이 30px 이상이면 전체 판을 기본으로 보여 준다(화면 크기가 바뀌면 다시 정하고, 사용자가 버튼을 누르면 그 선택을 저장해 따른다).
+   if(autoFit){let m=99;for(const z of groups.values())m=Math.min(m,46/z);if(groups.size&&m>=FIT_MIN&&innerWidth>innerHeight){overview=true;syncFit?.();zoomedOnce=true;showFit(true);return}syncFit?.()}
    let first;
    for(const [grid,z] of groups){
      const w=grid.offsetWidth,h=grid.offsetHeight;
@@ -245,7 +250,8 @@
    const id=window.tableRelief?.id,menu=document.getElementById('cameraMenu');
    if(!supported.has(id)||!menu)return;
    const key='table-overview:'+id;
-   try{overview=localStorage.getItem(key)==='1'}catch{}
+   // P7-3: 체스(16)·쇼기(17)는 판 전체를 한눈에 보는 쪽을 기본으로 한다. 저장된 선택이 있으면 그것을 따른다.
+   let v=null;try{v=localStorage.getItem(key)}catch{}overview=v==null?FIT_FIRST.has(id):v==='1';autoFit=v==null&&!overview
    const toggle=document.createElement('button');toggle.type='button';
    const label=()=>{toggle.textContent=overview?'큰 칸으로 전환':'판 전체 맞춤으로 전환';toggle.setAttribute('aria-pressed',String(overview))};
    toggle.className='board-size';label();
@@ -256,7 +262,8 @@
      full.before(fitButton);
    }
    const sync=()=>{label();if(fitButton){fitButton.textContent=overview?'큰 칸':'전체 판';fitButton.setAttribute('aria-pressed',String(overview));fitButton.setAttribute('aria-label',overview?'칸을 크게 확대해서 보기':'판 전체를 한 화면에 보기')}};
-   const flip=()=>{overview=!overview;try{localStorage.setItem(key,overview?'1':'0')}catch{}sync();schedule()};
+   syncFit=sync;
+   const flip=()=>{autoFit=false;overview=!overview;try{localStorage.setItem(key,overview?'1':'0')}catch{}sync();schedule()};
    toggle.onclick=()=>{flip();menu.close()};
    if(fitButton)fitButton.onclick=flip;
    sync();

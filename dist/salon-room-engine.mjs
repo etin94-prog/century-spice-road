@@ -1,5 +1,5 @@
 import { state, withBoardRandom, pawn } from "./salon-core.mjs";
-import { tiles } from "./salon-tiles.mjs";
+import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { cards } from "./salon-cards.mjs";
 import { market } from "./salon-market.mjs";
 import { risk, sealSet, sealCode, findSet, setLimit } from "./salon-risk.mjs?v=p7-1";

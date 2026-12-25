@@ -7,7 +7,7 @@ import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-1";
 import { pointName } from "./salon-go.mjs?v=p7-1";
-import { tiles } from "./salon-tiles.mjs";
+import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";
 import {
   engines,
@@ -15,7 +15,7 @@ import {
   applySeat,
   browserAction,
   setPace,
-} from "./salon-room-engine.mjs";
+} from "./salon-room-engine.mjs?v=p7-3";
 const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
 const catalog = [...games.slice(0,20), bonus, ...games.slice(20)];
 const game =
