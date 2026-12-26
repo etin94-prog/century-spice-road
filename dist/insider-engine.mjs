@@ -23,7 +23,7 @@ export function getWeeklyTarget(state) {
     base = Math.round(last * Math.pow(4.8, extra));
   }
   if (state.characterId === 'plutocrat') {
-    base = Math.round(base * 1.45);
+    base = Math.round(base * 1.70);
   }
   if (state.eventId === 'upturn') {
     base = Math.round(base * 1.25);

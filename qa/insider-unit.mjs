@@ -385,4 +385,39 @@ test('IP3.2: Monday Stock Split halves high carry-over price while keeping mid-w
   assert.ok(s.price <= 500 && s.price > 250, `Expected post-split price in (250,500], got ${s.price}`);
 });
 
+test('IP6.1a: Bribe (뇌물) adds exactly +$150 on TRADE settlement', () => {
+  const s = createRun({ seed: 'BRIBE_T', characterId: 'plutocrat', difficultyId: 'trainee' });
+  s.queue = [{ uid: 'b1', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 0 }];
+  s.deck = [...s.queue];
+  const before = s.balance;
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 150, `Expected +$150 on trade, got ${s.balance - before}`);
+  assert.equal(res.report.profit, 150);
+});
+
+test('IP6.1b: Bribe (뇌물) adds exactly +$150 on SHORT settlement', () => {
+  const s = createRun({ seed: 'BRIBE_S', characterId: 'plutocrat', difficultyId: 'trainee' });
+  s.queue = [{ uid: 'b2', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 0 }];
+  s.deck = [...s.queue];
+  const before = s.balance;
+  const res = executeDay(s, 'short');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 150, `Expected +$150 on short, got ${s.balance - before}`);
+});
+
+test('IP6.1c & IP6.2: Bribe adds +$150 on SKIP and streak counts once/day per uid', () => {
+  const s = createRun({ seed: 'BRIBE_K', characterId: 'insider', difficultyId: 'trainee' });
+  const c1 = { uid: 'u1', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 2 };
+  const c2 = { uid: 'u2', cardId: 'bribe', streak: 2, uses: 0, bonusPct: 0, bonusTriggers: 0 };
+  s.queue = [c1];
+  s.deck = [c1, c2];
+  const before = s.balance;
+  const res = executeDay(s, 'skip');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 450, `Expected +$450 (3 triggers x $150 at 1-day streak), got ${s.balance - before}`);
+  assert.equal(c1.streak, 1, '3 triggers in one day must count as 1 day streak');
+  assert.equal(c2.streak, 0, 'Unplayed copy must reset streak to 0');
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

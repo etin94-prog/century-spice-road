@@ -749,18 +749,18 @@ dialog#modal::backdrop { background: rgba(0, 6, 3, 0.8); }
   .spr-type { --spr-sz: 24px; }
   .spr-perk { --spr-sz: 19px; }
   .queue-row { gap: 3px; min-height: 62px; }
-  .q-name { font-size: 8.5px; margin-top: 7px; }
-  .q-pct { font-size: 9.5px; }
+  .q-name { font-size: 10.5px; margin-top: 7px; }
+  .q-pct { font-size: 11px; }
   .target-box, .balance-box { padding: 4px 8px; }
   .target-box .big, .balance-box .big { font-size: 17px; }
   .btn-trade, .btn-skip { min-height: 46px; padding: 4px 6px; font-size: 13px; line-height: 1.2; flex-shrink: 0; }
-  .btn-trade small, .btn-skip small { font-size: 9.5px; line-height: 1.15; margin-top: 1px; }
+  .btn-trade small, .btn-skip small { font-size: 10.5px; line-height: 1.15; margin-top: 1px; }
   .am-inside { padding: 5px 6px; gap: 5px; justify-content: space-between; }
   .d-card { min-height: 66px; padding: 4px 2px; }
   .shop-item { min-height: 48px; padding: 5px 6px; }
-  .shop-desc { font-size: 9.5px; line-height: 1.22; }
-  .card-detail-bar { font-size: 10.5px; padding: 3px 6px; line-height: 1.25; }
-  .hdr-btn, .hdr-chip { font-size: 10px; padding: 2px 5px; min-height: 24px; }
+  .shop-desc { font-size: 10.5px; line-height: 1.22; }
+  .card-detail-bar { font-size: 11px; padding: 3px 6px; line-height: 1.25; }
+  .hdr-btn, .hdr-chip { font-size: 11px; padding: 2px 5px; min-height: 24px; }
 }
 body.force-landscape .crt-body { grid-template-columns: minmax(0, 1fr) 202px; gap: 5px; padding: 4px 6px; }
 body.force-landscape .crt-main { grid-template-rows: minmax(0, 1.15fr) auto minmax(0, 0.9fr); gap: 4px; }
