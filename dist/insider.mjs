@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=17';
+} from './insider-data.mjs?v=18';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=17';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=17';
-import { createInsiderSave } from './insider-save.mjs?v=17';
-import { createTradingAudio } from './insider-audio.mjs?v=17';
+} from './insider-engine.mjs?v=18';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=18';
+import { createInsiderSave } from './insider-save.mjs?v=18';
+import { createTradingAudio } from './insider-audio.mjs?v=18';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -719,27 +719,65 @@ function renderGame() {
   renderTutorialOverlay();
 }
 
+function animateReportCounter(rep) {
+  const el = document.getElementById('report-hero-num');
+  if (!el || !rep) return;
+  const isSkip = rep.mode === 'skip';
+  const target = isSkip ? Number(rep.skipReward || 0) : Number(rep.profit || 0);
+  const start = performance.now();
+  const dur = 520;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const cur = Math.round(target * eased);
+    if (isSkip) {
+      el.textContent = `+${cur} 토큰`;
+    } else {
+      const sign = cur > 0 ? '+' : (cur < 0 ? '-' : (target < 0 ? '-' : '+'));
+      el.textContent = `${sign}${formatMoney(Math.abs(cur))}`;
+    }
+    if (t < 1 && reportScreen) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function renderReportInside() {
   const rep = state.lastReport || {};
   const isSkip = rep.mode === 'skip';
   const profit = Number(rep.profit || 0);
   const pSign = profit >= 0 ? '+' : '';
-  const skipTok = getSkipReward(state);
+  const skipTok = Number.isFinite(rep.skipReward) ? rep.skipReward : getSkipReward(state);
   const intEarned = Number(rep.interestEarned || 0);
   const maxInt = getMaxInterest(state);
   const completedDayInWeek = Math.max(1, Math.min(5, (state.dayInWeek || 2) - 1));
   const fillPct = Math.round((completedDayInWeek / 5) * 100);
   const days = ['월', '화', '수', '목', '금'];
+  const heroCls = isSkip ? 'tok' : (profit >= 0 ? 'up' : 'down');
+  const heroLabel = isSkip
+    ? `${Math.max(1, state.totalDay - 1)}일차 건너뛰기 완료!`
+    : (rep.mode === 'short' ? `${Math.max(1, state.totalDay - 1)}일차 공매도 정산` : `${Math.max(1, state.totalDay - 1)}일차 거래 정산`);
+  const startBal = Number(rep.startBalance ?? state.balance);
+  const endBal = Number(rep.endBalance ?? state.balance);
+  const startPrice = Number(rep.startPrice ?? state.openPrice);
+  const closePrice = Number(rep.closePrice ?? state.price);
+  const pricePct = startPrice > 0 ? ((closePrice - startPrice) / startPrice) * 100 : 0;
+  const priceSign = pricePct >= 0 ? '+' : '';
+  const heroFinal = isSkip
+    ? `+${skipTok} 토큰`
+    : `${profit >= 0 ? '+' : '-'}${formatMoney(Math.abs(profit))}`;
   return `
-    <div class="report-inside" data-act="close-report" style="cursor:pointer" title="눌러서 바로 넘어가기">
-      <div class="report-row">
-        <span>${Math.max(1, state.totalDay - 1)}일 완료!</span>
-        <span class="r-val ${isSkip ? '' : (profit >= 0 ? 'up' : 'down')}">
-          ${isSkip ? `+${skipTok} 토큰` : `${pSign}${formatMoney(profit)} (${pSign}${rep.pctReturn || 0}%)`}
+    <div class="report-inside" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰 상점)으로 이동">
+      <div class="report-hero ${heroCls}">
+        <span class="report-hero-label">${heroLabel}</span>
+        <strong class="report-hero-num" id="report-hero-num">${heroFinal}</strong>
+        <span class="report-hero-sub">
+          ${isSkip
+            ? `주가 ${formatPrice(startPrice)} → ${formatPrice(closePrice)} (${priceSign}${pricePct.toFixed(1)}%)`
+            : `수익률 ${pSign}${rep.pctReturn || 0}% · 잔고 ${formatMoney(startBal)} → ${formatMoney(endBal)}`}
         </span>
       </div>
       <div class="report-row">
-        <span>토큰 5개당 이자 +1(최대 ${maxInt}):</span>
+        <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
         <span class="r-val">+${intEarned} 토큰</span>
       </div>
       <div class="week-prog">
@@ -751,7 +789,9 @@ function renderReportInside() {
         </div>
         <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
       </div>
-      <div style="text-align:center;font-size:10.5px;color:rgba(185,246,202,0.65)">아무 곳이나 누르거나 1.5초 후 애프터마켓으로 이동</div>
+      <div class="report-next-hint">
+        <button class="report-next-btn" data-act="close-report">다음 → (토큰으로 구매)</button>
+      </div>
     </div>
   `;
 }
@@ -1226,14 +1266,15 @@ async function runAnimatedDay(mode) {
     sfx.token();
   }
   if (state.phase === 'aftermarket') {
+    rep.skipReward = skipReward;
     reportScreen = true;
     deckViewTab = null;
     lastDayProfitDiff = mode === 'skip'
       ? { text: `+${skipReward}T`, cls: 'tok' }
       : { text: `${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)}`, cls: rep.profit >= 0 ? 'up' : 'down' };
-    if (rep.interestEarned > 0) setTimeout(() => sfx.interestTick(1), 180);
+    if (rep.interestEarned > 0) setTimeout(() => sfx.interestTick(1), 220);
+    // Keep Report screen visible until player clicks Next ("다음 →") to go to token shop / aftermarket!
     clearReportTimer();
-    reportTimer = setTimeout(() => closeReportScreen(), 1500);
   } else {
     clearReportTimer();
     reportScreen = false;
@@ -1241,6 +1282,7 @@ async function runAnimatedDay(mode) {
   animLog = rep.log.length ? rep.log.join(' · ') : `CLOSE ${formatPrice(rep.closePrice)} (${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)})`;
   persist();
   render();
+  if (reportScreen) animateReportCounter(rep);
 }
 
 // --- Modals ---
