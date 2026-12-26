@@ -12,6 +12,9 @@ const {createServer}=require('../cept-server.cjs');
       const [width,height]=[[320,568],[844,390],[390,844],[740,360]][i%4];
       const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
       const errors=[];page.on('pageerror',err=>errors.push(err.message));
+      // On a slow machine the folded menu may still be on its way in or out: it is pressed only while it stays, and looked at again.
+      const reveal=async target=>{for(const until=Date.now()+20000;!await target.isVisible()&&Date.now()<until;await page.waitForTimeout(60)){
+        const fold=page.locator('#matchActionsToggle[aria-expanded=false]');if(await fold.isVisible())await fold.tap({timeout:600}).catch(()=>{});}};
       await page.goto(root+'/cept-new.html');
       await page.waitForFunction(()=>window.NewHub?.state.ready);
       assert.equal(await page.locator('select').count(),0);
@@ -45,7 +48,7 @@ const {createServer}=require('../cept-server.cjs');
       await page.locator('#matchMenu > summary').tap();await page.getByRole('button',{name:'원정 지도',exact:true}).tap();await page.locator('#resume').tap();await page.locator('#map .tile').first().waitFor();
       await page.evaluate(()=>{clearTimeout(timer);cancelMapEffect();stopWalk();s.players[0].ai=true;for(let n=0;s.phase!=='over'&&n<10000;n++)C.play(s,C.ai(s));if(s.phase!=='over')throw Error('Unfinished replay simulation: '+s.phase);s.players[0].ai=false;pending=false;save();render();});
       const review=page.getByText('대국 복기 · 승부처',{exact:true});
-      await review.waitFor({state:'attached'});if(!await review.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
+      await review.waitFor({state:'attached'});await reveal(review);
       await review.tap();assert.match(await review.locator('..').innerText(),/목표 마력/);
       const saved=await page.evaluate(()=>localStorage.getItem(storage));
       await page.locator('[data-repeat-opening]').tap();
@@ -54,10 +57,10 @@ const {createServer}=require('../cept-server.cjs');
       await page.evaluate(()=>{clearTimeout(timer);s.players[0].ai=true;for(let n=0;s.phase!=='over'&&n<10000;n++)C.play(s,C.ai(s));s.players[0].ai=false;pending=false;save();render();});
       assert.equal(await page.evaluate(()=>localStorage.getItem(storage)),saved);
       const back=page.getByRole('button',{name:'정식 대국 결과로'});
-      if(!await back.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
+      await reveal(back);
       await back.tap();
       const other=page.getByRole('button',{name:'다른 전략으로 재도전'});
-      if(!await other.isVisible()&&await page.locator('#matchActionsToggle').isVisible())await page.locator('#matchActionsToggle').tap();
+      await reveal(other);
       await other.tap();
       // Spoils still to be chosen are asked about before leaving.
       if(await page.locator('.voyage-leave').count())await page.locator('.voyage-leave button').last().tap();
