@@ -5,7 +5,7 @@ import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
-import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-1";
+import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
 import { pointName } from "./salon-go.mjs?v=p7-1";
 import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";

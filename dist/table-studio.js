@@ -13,7 +13,7 @@
       dialog.innerHTML = '<video controls playsinline muted aria-label="첫 수 자막 영상"></video><button type="button">닫기</button>';
       document.body.append(dialog);
       const video = dialog.querySelector('video');
-      video.src = 'art/tutorial-'+key+'.mp4?v=lesson4';
+      video.src = 'art/tutorial-'+key+'.mp4?v=p7-4';
       const speed=document.createElement('button');
       speed.textContent='천천히 보기';
       speed.onclick=()=>{
@@ -143,7 +143,7 @@
       'ww-47':['맨 아래 빨간 공 네 개 옆으로 두 개가 떨어질 열을 찾으세요.'],
       'second-19':['한 개도 뺄 수 있지만 이번에는 두 번째 핀부터 두 개를 빼 볼게요.','첫 핀 바로 오른쪽에 붙은 핀을 고르세요.'],
       'second-20':['한 개만 남은 핀은 뺄 수 없어요. 연달아 있는 두 핀 중 왼쪽부터 짚으세요.','사이에 빈자리가 있으면 한 쌍으로 뺄 수 없어요.'],
-      'second-27':['가로로 놓인 두 표시 옆을 짚어 위험한 줄을 먼저 확인해요.','세 개가 이어지면 이 판을 잃어요. 아래쪽의 안전한 칸을 선택하세요.'],
+      'second-27':['가로로 놓인 두 표시 옆을 짚어 위험한 줄을 먼저 확인해요.','셋이 이어진 판은 닫혀요. 마지막 남은 판(판3)을 닫는 쪽이 지니 그 판을 짚어 확인해요.'],
       'second-28':['앞선 두 돌과 띄우지 말고 바로 옆으로 이어 보세요.'],
       'ww-2':['세 변이 이미 채워져 있어요. 마지막 빈 변을 찾으세요.'],
       'ww-6':['세 번째 검은 돌을 놓으면 한 줄이 완성돼요.','지금은 이동이 아니라 흰 돌 하나를 빼는 차례예요.'],
