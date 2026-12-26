@@ -224,7 +224,12 @@ function buyStock(st, assetId, frac, extra = null) {
   return addPos(st, { kind: 'stock', asset: assetId, cost: amt, entry, ...(extra ?? {}) });
 }
 function closePos(st, pos, fee = 0) {
-  const proceeds = Math.max(0, Math.round(pos.value * (1 - fee)));
+  let proceeds = Math.max(0, Math.round(pos.value * (1 - fee)));
+  // P8.1: Early exit from a Covered Call refunds the unearned pro-rata premium
+  if (pos.cap?.premium > 0 && pos.cap.daysLeft > 0 && pos.cap.days0 > 0) {
+    const refund = Math.round(pos.cap.premium * (pos.cap.daysLeft / pos.cap.days0));
+    proceeds = Math.max(0, proceeds - refund);
+  }
   st.cash += proceeds;
   st.positions = st.positions.filter((p) => p !== pos);
   return proceeds;
@@ -517,9 +522,10 @@ export function playCard(st, handIndex, target = null) {
     }
     case 'coveredcall': {
       const premium = Math.round(pos.value * optionRate(st, pos.asset) * 0.8);
+      const totalDays = st.day <= 3 ? Math.max(1, 4 - st.day) : 5;
       st.cash += premium;
-      pos.cap = { week: st.day <= 3 ? st.week : st.week + 1 };
-      msg = `커버드콜 · 프리미엄 ${won(premium)}`; break;
+      pos.cap = { week: st.day <= 3 ? st.week : st.week + 1, premium, daysLeft: totalDays, days0: totalDays };
+      msg = `커버드콜 · 프리미엄 ${won(premium)} (만기 전 매도 시 잔여 반환)`; break;
     }
     case 'report': st.signals[target] = { v: bucket(st.moves[target], DEF[target].vol), sure: true }; msg = `${DEF[target].name} 신호 확정`; break;
     case 'news': draw = 2; break;
@@ -621,9 +627,15 @@ export function endDay(st) {
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
     } else if (p.kind === 'fut') {
-      let v = p.cost * (1 + p.lev * p.dir * (price / p.entry - 1));
-      if (p.stop) v = Math.max(v, p.value * 0.98);
-      p.value = Math.round(v);
+      const rawV = p.cost * (1 + p.lev * p.dir * (price / p.entry - 1));
+      const floorV = p.value * 0.98;
+      if (p.stop && rawV < floorV) {
+        p.value = Math.round(floorV);
+        p.cost = p.value;
+        p.entry = price;
+      } else {
+        p.value = Math.round(rawV);
+      }
       if (p.value <= p.cost * p.cut && !st.today.shield && !p.stop) {
         const back = closePos(st, p);
         st.stats.liquidations++;
@@ -657,7 +669,10 @@ export function endDay(st) {
     if (p.daytrade) { closePos(st, p); note(`${posLabel(p)} 자동 매도`, p.value - p.cost); continue; }
     p.days += 1;
     delete p.gainMult; delete p.sangtta; delete p.stop;
-    if (p.cap && thursday && p.cap.week === st.week) delete p.cap;
+    if (p.cap) {
+      if (typeof p.cap.daysLeft === 'number') p.cap.daysLeft = Math.max(0, p.cap.daysLeft - 1);
+      if (thursday && p.cap.week === st.week) delete p.cap;
+    }
   }
 
   if (dayPnl < 0 && kinds.size >= 3 && has(st, 'diversify')) {

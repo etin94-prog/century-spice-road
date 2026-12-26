@@ -637,8 +637,6 @@ test('금액 표기', () => {
   assert.equal(E.pct(0.0312), '+3.12%');
 });
 
-console.log(`\n${n} / ${n} PASS`);
-
 test('가치 투자자의 곰 전용 카드: 거품 경고는 상승 신호에서 세고, 인버스 적립은 사면서 누른다', () => {
   const st = E.createRun({ seed: 'VB1', character: 'value' });
   st.relics = []; st.hand = ['bubble', 'bubble', 'invfund', 'specialdiv']; st.energy = 9; st.pressure = {}; st.streak = { n: 0, stance: null };
@@ -658,3 +656,29 @@ test('가치 투자자의 곰 전용 카드: 거품 경고는 상승 신호에�
   assert.equal(st.cash - c2, Math.round(p.value * 0.02));
   assert.equal(MIRROR.bear.indexfund, 'invfund'); assert.equal(MIRROR.bull.bubble, 'defense');
 });
+
+test('P8.1: 커버드콜 직후 바로 매도하면 프리미엄을 전액 반환해 공짜 수익이 0원이다', () => {
+  const st = fresh(['split', 'coveredcall'], { semi: 0 });
+  st.relics = ['isa']; // 수수료 제외하고 순수 프리미엄 반환 확인
+  assert.ok(E.playCard(st, 0, 'semi').ok);
+  const totalBefore = E.totalAssets(st);
+  const posId = st.positions[0].id;
+  assert.ok(E.playCard(st, 0, posId).ok);
+  assert.ok(E.sellPosition(st, posId).ok);
+  assert.equal(E.totalAssets(st), totalBefore);
+});
+
+test('P8.2: 선물 스탑로스 발동 뒤 다음 날 등락이 0%면 손실이 되살아나지 않는다', () => {
+  const st = fresh(['futlong', 'stoploss'], { kospi: -0.05 });
+  st.relics = [];
+  assert.ok(E.playCard(st, 0, null).ok);
+  const posId = st.positions[0].id;
+  assert.ok(E.playCard(st, 0, posId).ok);
+  close(st);
+  const afterStop = st.positions[0].value;
+  st.moves.kospi = 0;
+  close(st);
+  assert.equal(st.positions[0].value, afterStop);
+});
+
+console.log(`\n${n} / ${n} PASS`);
