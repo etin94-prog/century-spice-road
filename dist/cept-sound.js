@@ -97,6 +97,10 @@ function unlockSound(){
   if(retryMusic)startMusic();
   return resume;
 }
+// Whether the browser still holds the sound back until someone presses something on this screen.
+function soundWaiting(){
+  return !document.hidden&&($('effectsOn').checked&&soundContext?.state!=='running'||$('musicOn').checked&&retryMusic);
+}
 function previewEffect(){
   const resume=unlockSound();
   if(resume)resume.then(()=>playEffect('card'));

@@ -145,7 +145,7 @@ const CepterCloudRoom=(()=>{
   }
   async function join(id,book,name){
     const {db,database,uid}=await connect(),meta=(await db.get(path(id,'meta'))).val();
-    if(!meta)throw Error('초대방을 찾을 수 없습니다.');
+    if(!meta){forgetTable(id);throw Error('초대방을 찾을 수 없습니다.');}
     if(meta.edition!==C.edition){const u=new URL(location.href);u.searchParams.set('edition',meta.edition);location.replace(u.href);return;}
     const seatStorage='cept-cloud-seat-'+id;
     const seats=(await db.get(path(id,'seats'))).val()||{};

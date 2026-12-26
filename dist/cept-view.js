@@ -182,6 +182,7 @@ function setActionMenu(open){
 }
 actionToggle.onclick=()=>setActionMenu(actionToggle.getAttribute('aria-expanded')!=='true');
 function lobby(){
+  if(room){leaveRoom();return;}
   cancelMapEffect();stopWalk();
   // Leaving a table ends what was still being shown on it. (The page's first lobby has no table yet.)
   if(!$('game').hidden){
@@ -189,7 +190,6 @@ function lobby(){
     for(const node of document.querySelectorAll('.draw-show,.match-intro,.turn-cue'))node.remove();
     document.querySelector('.battle-stage')?.battleFx?.stop();
   }
-  if(room){location.assign(location.pathname+(C.edition==='ps2'?'':'?edition='+C.edition));return;}
   clearTimeout(timer);$('lobby').hidden=false;$('game').hidden=true;keepAwake();$('setup').hidden=true;setMatchChrome(false);
   $('resume').hidden=!s;$('resume').textContent=s?.phase==='over'?'저장한 대국 결과':'저장한 대국 계속';
   resetScroll();
@@ -206,6 +206,7 @@ function enter(){
   seenMove=s.lastMove?.sequence||0;pending=handoff();focusCard=inspect=-1;
   if(!room?.pad&&typeof CepterBattleFx!=='undefined')CepterBattleFx.preload();
   $('lobby').hidden=true;$('game').hidden=false;keepAwake();$('setup').hidden=false;setMatchChrome(true);
+  if(room){$('setup').textContent='나가기';$('setup').setAttribute('aria-label','대국에서 나가기');}
   if(!room&&!pending&&C.armClock(s))save();
   render();resetScroll();
 }

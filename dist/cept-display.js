@@ -2,6 +2,8 @@
   const page=document.documentElement,full=document.getElementById('full'),wide=document.getElementById('wide');
   let fallback=false,landscape=false,busy=false;
   const native=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  // An iPhone has no full screen for pages; there the controller offers only the sideways layout.
+  page.classList.toggle('no-fullscreen',!(page.requestFullscreen||page.webkitRequestFullscreen));
   function paint(){
     page.classList.toggle('cept-full',fallback||native());
     page.classList.toggle('cept-wide',landscape);
@@ -24,6 +26,7 @@
     // Play in full screen is played across: entering it also turns the phone to landscape where the browser lets it.
     try{
       if(native()||fallback)await leave();
+      else if(document.body.classList.contains('cept-pad'))await enter();// The controller is held either way up.
       else{await enter();landscape=true;try{await screen.orientation.lock('landscape');}catch{/* Portrait-only browsers use the rotated board layout. */}}
     }finally{busy=false;paint();}
   };

@@ -32,11 +32,16 @@ body.cept-pad #game,body.cept-pad #siteHeader{display:none!important}
 .pad-tile text{fill:#fff;font-weight:700;pointer-events:none}.pad-tile:not(.open){opacity:.45}.pad-tile.open{cursor:pointer}.pad-tile.open polygon{stroke:#fff;stroke-width:1}.pad-tile.chosen polygon{fill:#f0cf83;stroke:#fff}.pad-tile.chosen text{fill:#221a0c}
 .pad-list summary{padding:10px 0;color:#c5cedd}.pad-list .pad-action{margin-top:6px}
 .pad-standings{display:flex;flex-direction:column;gap:8px;margin:0;padding:0 0 0 1.4em;font-size:18px}.pad-standings li span{float:right}
-@media (orientation:landscape) and (max-height:520px){
-  #pad{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 38%}.pad-head{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:6px 12px}.pad-state{margin:0 0 0 auto}
-  .pad-commands{max-height:none;border-top:0;border-left:1px solid #2c374c}.pad-hand,.pad-hand.small{grid-template-columns:repeat(7,minmax(0,1fr))}
-  #pad:has(.pad-commands:empty) .pad-body{grid-column:1/-1}.pad-hand .pad-card img{max-height:104px}
-}
+#pad.across{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 38%}
+#pad.across .pad-head{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:6px 12px}#pad.across .pad-state{margin:0 0 0 auto}#pad.across .pad-tools{margin:0}
+#pad.across .pad-commands{max-height:none;border-top:0;border-left:1px solid #2c374c}#pad.across .pad-hand{grid-template-columns:repeat(7,minmax(0,1fr))}
+#pad.across:has(.pad-commands:empty) .pad-body{grid-column:1/-1}#pad.across .pad-hand .pad-card img{max-height:104px}
+/* A phone that stays upright: the page is drawn a quarter turn round, and so are the notches it keeps clear of. */
+#pad.turned{inset:0 auto auto 0;width:100dvh;height:100dvw;box-sizing:border-box;transform-origin:0 0;transform:translateX(100dvw) rotate(90deg);padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)}
+#pad.turned .pad-map{max-height:52vw}
+.pad-head .pad-tools{display:flex;flex-wrap:nowrap;gap:8px;margin-top:8px}
+.pad-tools button{flex:1;min-height:44px;padding:0 12px;border:1px solid #55658a;border-radius:9px;background:#26314a;font-size:14px;white-space:nowrap}
+.no-fullscreen .pad-tools #full{display:none}
 /* The shared screen. */
 .cept-qr{display:block;width:min(46vh,40vw);height:auto;border-radius:12px}
 .recovery-qr .cept-qr{width:220px;margin:0 auto 10px}

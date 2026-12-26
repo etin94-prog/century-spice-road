@@ -18,6 +18,8 @@ function applyRoom(data){
   const clockOffset=data.serverNow!=null?data.serverNow-Date.now():(room?.clockOffset||0);
   room={lanOrigin,clockOffset,id:data.id,seat:data.seat,revision:data.revision,busy:false,started:!!data.game,choices:data.choices||[],recoverable:data.recoverable||[],table:!!data.table,pad:!!data.pad};
   document.body.classList.toggle('cept-table',room.table);document.body.classList.toggle('cept-pad',room.pad);
+  // Nobody presses the shared screen, so its sound cannot wait for a press as it does elsewhere.
+  if(room.table&&!soundContext)unlockSound();
   recoveryControl.hidden=!room.recoverable.length;
   $('roomWait').hidden=!!data.game;$('config').hidden=true;
   $('campaignPanel').hidden=true;$('replayLobby').hidden=true;
@@ -26,6 +28,7 @@ function applyRoom(data){
     const oldCard=s?.players[room.seat]?.hand[focusCard];if(room.pad)padArrived(s,data.game);
     s=data.game;pending=false;
     if(oldCard==null||s.players[room.seat]?.hand[focusCard]!==oldCard)focusCard=-1;
+    if(room.table)rememberTable(s.phase==='over'?null:room.id);
     if(first)enter();else render();return;
   }
   if(data.table||data.pad){tableLobby(data);return;}
@@ -37,6 +40,25 @@ function applyRoom(data){
   if(!recoveryControl.hidden)$('roomWait').append(btn('좌석 복구',showRecoveryDialog));
   $('roomWait').append(btn('로비로',()=>location.assign(location.pathname+(C.edition==='ps2'?'':'?edition='+C.edition))));
 }
+// Leaving stops the match for the others too, so it is asked about first. The address stays good to come back to.
+let leavingRoom=false;
+const roomPlaying=()=>!!room?.started&&!!s&&s.phase!=='over';
+function leaveRoom(){
+  const go=()=>{leavingRoom=true;const url=new URL(location.pathname,location.origin);if(C.edition!=='ps2')url.searchParams.set('edition',C.edition);if(CepterCloudRoom.local)url.searchParams.set('emulator','1');location.assign(url);};
+  if(!roomPlaying()){go();return;}
+  if(document.querySelector('.leave-sheet'))return;
+  const sheet=el('dialog',null,'tv-sheet leave-sheet'),stay=btn('계속하기',()=>sheet.close(),'primary'),out=btn('나가기',go);
+  sheet.append(el('h2','대국에서 나갈까요?'),
+    el('p',room.table?'이 화면이 게임을 진행하고 있어서, 나가면 모든 폰의 게임이 멈춥니다.':'나가면 함께 하던 사람들의 대국도 멈출 수 있습니다.'),
+    el('p',room.table?'다시 하려면 이 기기에서 TV 모드를 누르고 ‘하던 대국 이어 하기’를 고르세요.':'다시 하려면 이 기기에서 같은 초대 주소를 여세요.'),stay,out);
+  sheet.addEventListener('close',()=>sheet.remove());
+  document.body.append(sheet);sheet.showModal();stay.focus();
+}
+// The same question from the browser itself, for its back button, a reload or a closed window.
+addEventListener('beforeunload',e=>{if(!leavingRoom&&roomPlaying()&&(room.table||room.pad)){e.preventDefault();e.returnValue='';}});
+const tableKey='cept-tv-room';
+function rememberTable(id){try{if(id)localStorage.setItem(tableKey,id);else localStorage.removeItem(tableKey);}catch{}}
+function forgetTable(id){try{if(localStorage.getItem(tableKey)===id)localStorage.removeItem(tableKey);}catch{}}
 function roomInviteUrl(id,lan=room.lanOrigin){
   const here=new URL(lan&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)?location.pathname:location.href,lan||location.origin);here.search='';here.hash='';if(C.edition!=='ps2')here.searchParams.set('edition',C.edition);here.searchParams.set('ceptRoom',id);
   if(cloudRoom)here.searchParams.set('ceptCloud','1');

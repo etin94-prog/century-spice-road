@@ -2,10 +2,12 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16}
 iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+#sound{position:absolute;left:50%;top:12px;transform:translateX(-50%);padding:14px 24px;border:2px solid #f6dfa9;border-radius:99px;background:#e6c177;color:#221a0c;font:700 20px system-ui,sans-serif;cursor:pointer}#sound[hidden]{display:none}
 #full{position:absolute;right:12px;bottom:12px;padding:12px 18px;border:1px solid #6d7a94;border-radius:10px;background:#1c2432e6;color:#f4ead2;font:600 18px system-ui,sans-serif;cursor:pointer;transition:opacity .4s}
 :fullscreen #full,#full[hidden]{display:none}
 .idle{cursor:none}.idle iframe{pointer-events:none}.idle #full{opacity:0}
 </style></head><body>
+<button type="button" id="sound" hidden>여기를 눌러 소리 켜기</button>
 <button type="button" id="full">전체 화면</button>
 <script>
 // The shared screen is watched from across a room, or shrunk onto a tablet. The board page is laid out as if the screen
@@ -22,6 +24,10 @@ else{
   // The button and the pointer step aside after a while; moving the mouse brings them back.
   let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),6000);};wake();addEventListener('mousemove',wake);
   frame.addEventListener('load',()=>frame.contentWindow.addEventListener('mousemove',wake));
+  // A press anywhere on this page also lets the board sound. After a reload the browser may wait for one: ask for it.
+  const sound=document.getElementById('sound'),board=()=>{try{return frame.contentWindow.soundWaiting?frame.contentWindow:null;}catch{return null;}};
+  for(const kind of ['click','keydown'])addEventListener(kind,()=>board()?.unlockSound(),true);
+  setInterval(()=>{sound.hidden=!(board()?.document.body.classList.contains('cept-table')&&board().soundWaiting());},700);
   full.onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{full.hidden=true;});
 }
 </script></body></html>

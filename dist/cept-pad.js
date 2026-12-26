@@ -79,6 +79,16 @@ function padGroup(kind,group,p){
 }
 function summaryOf(id){const c=C.cards[id];return c.kind==='creature'?stats(c)+' · '+(localAbility(c)||''):cardSummary(c)||'';}
 
+// Wide and low: a phone held sideways, or one whose browser cannot turn the page and has it drawn turned instead.
+function padShape(){
+  if(!padRoot)return;
+  const turned=tableTurned();
+  padRoot.classList.toggle('turned',turned);
+  padRoot.classList.toggle('across',turned||innerWidth>innerHeight&&innerHeight<=520);
+}
+addEventListener('resize',padShape);
+new MutationObserver(padShape).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+
 function paintPad(){
   clearTimeout(padTimer);
   const mine=room.seat,p=s.players[mine],actor=C.actor(s),over=s.phase==='over',my=!over&&actor===mine;
@@ -100,7 +110,9 @@ function paintPad(){
   const head=el('header',null,'pad-head'+(ready?' my-turn':'')),wealth=C.total(s,mine);
   const who=el('div');who.append(el('b',p.name),el('span','마력 '+p.cash+'G'),el('span','총 '+wealth+' / '+s.target+'G'),el('span',(1+s.players.filter((_,k)=>C.total(s,k)>wealth).length)+'위'));
   const state=el('p',over?winLabel():watching?'TV를 보세요':room.busy?'보내는 중':my?(s.battle&&s.turn!==mine?'방어 차례':'내 차례')+' · '+(padPhases[s.phase]||'선택'):s.players[actor].name+'의 차례','pad-state');
-  head.append(who,state);
+  // The two screen buttons of the page, moved here; they keep their own words and state.
+  const tools=el('div',null,'pad-tools');tools.append($('full'),$('wide'));
+  head.append(who,state,tools);
 
   const body=el('div',null,'pad-body'),away=$('roomConnection').textContent,notice=$('notice').textContent;
   if(away||notice)body.append(el('p',away||notice,'pad-alert'));
@@ -139,22 +151,24 @@ function paintPad(){
     card.append(cardSeal(id),el('b',c.name),el('span',C.price(p,c,s,!s.battle)+'G'));card.setAttribute('aria-pressed',String(padCard===j));hand.append(card);
   });
   body.append(hand);
-  padRoot.replaceChildren(head,body,commands);
+  padRoot.replaceChildren(head,body,commands);padShape();
   body.scrollTop=scroll;
   if(p.hand[padCard]!=null)padRoot.querySelector('.pad-card-sheet').scrollIntoView({block:'nearest'});
 }
 
 // "TV 모드" on the lobby: opens a room without a seat and hands this window over to the shared screen.
 {
+  const openTable=id=>{
+    const url=new URL('cept-table.html',location.href);url.searchParams.set('room',id);
+    if(CepterCloudRoom.local)url.searchParams.set('emulator','1');
+    location.assign(url);
+  };
   const start=async(humans,sheet)=>{
     for(const b of sheet.querySelectorAll('button'))b.disabled=true;
     try{
       const count=Math.max(2,+$('count').value);
       const game=C.start(count,humans,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),selectedAiLevel(),$('alliance').value,+$('roundLimit').value);
-      const id=await CepterCloudRoom.create(C.configureMatch(game,matchOptions()),humans,true);
-      const url=new URL('cept-table.html',location.href);url.searchParams.set('room',id);
-      if(CepterCloudRoom.local)url.searchParams.set('emulator','1');
-      location.assign(url);
+      openTable(await CepterCloudRoom.create(C.configureMatch(game,matchOptions()),humans,true));
     }catch(e){sheet.querySelector('.tv-error').textContent='방을 열 수 없습니다. '+e.message;for(const b of sheet.querySelectorAll('button'))b.disabled=false;}
   };
   // The device that opens the room turns into the board and cannot play, which has to be said before it does.
@@ -163,6 +177,8 @@ function paintPad(){
     const sheet=el('dialog',null,'tv-sheet'),seats=el('div',null,'tv-seats'),error=el('p',null,'tv-error');error.setAttribute('role','alert');
     for(let n=1;n<=count;n++){const b=btn('폰 '+n+'대'+(n<count?' + AI '+(count-n)+'명':''),()=>start(n,sheet));b.dataset.phones=n;seats.append(b);}
     const close=btn('닫기',()=>sheet.close());
+    let last=null;try{last=localStorage.getItem(tableKey);}catch{}
+    if(/^[0-9a-f]{32}$/.test(last||'')){const again=btn('하던 대국 이어 하기',()=>openTable(last),'primary');again.dataset.again='';seats.prepend(again);}
     if(phone){
       seats.hidden=true;
       const invite=btn('초대방 만들기',()=>{sheet.close();$('humans').scrollIntoView({block:'center'});if(+$('humans').value<2)$('roomHelp').textContent='사람 좌석을 고른 뒤 초대방 만들기를 누르세요.';},'primary');
