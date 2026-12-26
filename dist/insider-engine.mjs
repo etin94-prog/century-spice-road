@@ -459,6 +459,7 @@ export function executeDay(state, mode = 'trade') {
 
   // Run full queue
   const { ticks, log, comboCount, marketValueBonus } = resolveQueue(state, mode, rng);
+  const queueCashDelta = state.balance - startBalance;
 
   // Settle at closing price
   const closePrice = state.price;
@@ -466,13 +467,13 @@ export function executeDay(state, mode = 'trade') {
   let pctReturn = 0;
   if (mode === 'trade') {
     const grossValue = state.shares * closePrice * (1 + marketValueBonus);
-    state.balance = Math.max(0, Math.round(leftoverCash + grossValue));
+    state.balance = Math.max(0, Math.round(leftoverCash + grossValue + queueCashDelta));
     profit = state.balance - startBalance;
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   } else if (mode === 'short') {
     // Profit when price falls: shares * (open - close) * (1 + mvBonus)
     const rawDelta = boughtShares * (startPrice - closePrice) * (1 + marketValueBonus);
-    state.balance = Math.max(0, Math.round(startBalance + rawDelta));
+    state.balance = Math.max(0, Math.round(startBalance + rawDelta + queueCashDelta));
     profit = state.balance - startBalance;
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   }

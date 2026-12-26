@@ -196,6 +196,7 @@ export function resolveQueue(state, mode, rng) {
   const tempMult = new Array(n).fill(1);
   const deletedUids = new Set();
   const seenTodayCardIds = new Set();
+  const streakIncrementedToday = new Set();
   const tempCardBackups = new Map();
   const backupCard = (q) => {
     if (!tempCardBackups.has(q.uid)) {
@@ -524,8 +525,11 @@ export function resolveQueue(state, mode, rng) {
         if (chanceWithLucky(state, rng, 0.5)) deleteFromDeck(inst.uid);
         break;
       case 'streak_pct':
-        inst.streak = (inst.streak || 0) + 1;
-        basePct = 2 + inst.streak + (inst.bonusPct || 0);
+        if (!streakIncrementedToday.has(inst.uid)) {
+          streakIncrementedToday.add(inst.uid);
+          inst.streak = (inst.streak || 0) + 1;
+        }
+        basePct = 2 + (inst.streak || 1) + (inst.bonusPct || 0);
         break;
       case 'chains':
         for (let j = idx + 1; j < n; j++) {
@@ -540,13 +544,19 @@ export function resolveQueue(state, mode, rng) {
         }
         break;
       case 'extortion':
-        inst.streak = (inst.streak || 0) + 1;
-        tokenDelta += inst.streak;
-        note = `갈취 +${inst.streak}T`;
+        if (!streakIncrementedToday.has(inst.uid)) {
+          streakIncrementedToday.add(inst.uid);
+          inst.streak = (inst.streak || 0) + 1;
+        }
+        tokenDelta += (inst.streak || 1);
+        note = `갈취 +${inst.streak || 1}T`;
         break;
       case 'martial_law':
-        inst.streak = (inst.streak || 0) + 1;
-        if (inst.streak >= 10) {
+        if (!streakIncrementedToday.has(inst.uid)) {
+          streakIncrementedToday.add(inst.uid);
+          inst.streak = (inst.streak || 0) + 1;
+        }
+        if ((inst.streak || 0) >= 10) {
           const p = rng.pick(PERKS.filter(x => !x.cursed));
           if (p) addPerkStack(state, p.id, 1);
           inst.streak = 0;
@@ -554,8 +564,11 @@ export function resolveQueue(state, mode, rng) {
         }
         break;
       case 'bribe':
-        inst.streak = (inst.streak || 0) + 1;
-        cashDelta += inst.streak * 150;
+        if (!streakIncrementedToday.has(inst.uid)) {
+          streakIncrementedToday.add(inst.uid);
+          inst.streak = (inst.streak || 0) + 1;
+        }
+        cashDelta += (inst.streak || 1) * 150;
         note = `뇌물 +$${cashDelta}`;
         break;
       case 'inflation_c':
@@ -738,11 +751,11 @@ export function resolveQueue(state, mode, rng) {
     deleteFromDeck(queue[n - 1].uid, '구조조정 이벤트: 마지막 카드 삭제');
   }
 
-  // Reset consecutive-day streak on cards not triggered today
+  // Reset consecutive-day streak on cards not triggered today (tracked per card uid)
   for (const d of state.deck) {
     const def = CARDS_BY_ID[d.cardId];
     if (def && ['streak_pct', 'extortion', 'martial_law', 'bribe'].includes(def.special)) {
-      if (!seenTodayCardIds.has(def.id)) d.streak = 0;
+      if (!streakIncrementedToday.has(d.uid)) d.streak = 0;
     }
   }
 

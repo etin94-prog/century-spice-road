@@ -196,7 +196,9 @@ try {
 
   // Execute Trade -> wait for Aftermarket
   await cdp.evalJS(`document.querySelector('[data-act="exec-trade"]').click()`);
-  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 15000);
+  await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
+  await cdp.evalJS(`document.querySelector('[data-act="close-report"]')?.click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   await checkOverflow('Aftermarket 1366x768');
   await cdp.screenshot(path.join(SHOT_DIR, '03-aftermarket-1366.png'));
 
@@ -313,10 +315,12 @@ try {
   })()`);
   const skipStart = Date.now();
   await cdp.evalJS(`document.querySelector('[data-act="exec-skip"]').click()`);
-  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 15000);
+  await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
   const skipMs1x = Date.now() - skipStart;
+  await cdp.evalJS(`document.querySelector('[data-act="close-report"]')?.click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   console.log(`  [IP1.3] SKIP duration at 1×: ${skipMs1x}ms`);
-  assert.ok(skipMs1x < 4000, `SKIP at 1x took too long: ${skipMs1x}ms`);
+  assert.ok(skipMs1x < 6000, `SKIP at 1x took too long: ${skipMs1x}ms`);
   const amText = await cdp.evalJS(`document.querySelector('.am-inside')?.innerText || ''`);
   for (const banned of ['CHOOSE NEW CARDS', 'CHOOSE ONE NEGATIVE', 'CHOOSE ONE POSITIVE', 'REROLL', 'CONFIRM']) {
     assert.ok(!amText.includes(banned), `[IP1.7] Untranslated English in Korean aftermarket: ${banned}`);

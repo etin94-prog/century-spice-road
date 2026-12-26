@@ -248,17 +248,28 @@ let animTokenDiff = null;
 let animShares = null;
 let animTiltIdx = 0;
 let reportScreen = false;
+let reportTimer = null;
 let deckViewTab = null; // null | 'all' | 'remain' | 'queue'
 let deckInspectId = null;
 let lastDayProfitDiff = null;
 let tutStep = -1;
 
+function clearReportTimer() {
+  if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
+}
+function closeReportScreen() {
+  clearReportTimer();
+  if (!reportScreen) return;
+  reportScreen = false;
+  render();
+}
+
 // Mentor "사수" 5-Step Spotlight Tutorial (matched to Korean YouTube HG6nwuakWN4!)
 const TUTORIAL_STEPS = [
   {
     target: '.target-box',
-    title: '사수 · 1/5 목표와 잔고 · 월요일 리셋',
-    body: '반갑네! 매주 금요일까지 목표액 이상을 맞추면 통과일세. 월요일마다 현금은 $1,000으로 초기화되지만 주가는 그대로 이월된다는 점을 꼭 기억하게!',
+    title: '사수 · 1/5 목표와 잔고 · 월요일 액면 분할',
+    body: '반갑네! 매주 금요일까지 목표액 이상을 맞추면 통과일세. 월요일마다 현금은 $1,000으로 초기화되지만 주가는 이월되며, 주가가 너무 높으면 자동으로 액면 분할이 걸린다네!',
   },
   {
     target: '.chart-box',
@@ -272,8 +283,8 @@ const TUTORIAL_STEPS = [
   },
   {
     target: '.trade-pair',
-    title: '사수 · 4/5 TRADE vs SKIP (주가 관리)',
-    body: '[TRADE]는 전액 매수 → 장 마감 매도! 주가가 현금보다 비싸지면 매수 불가(탈락)가 되네. [SKIP]은 0주 상태로 +10 토큰을 얻지만 카드가 주가를 그대로 움직이니, 레드 카드와 함께 주가를 낮출 때 쓰게!',
+    title: '사수 · 4/5 거래 vs 건너뛰기 (주가 관리)',
+    body: '[거래]는 전액 매수 → 장 마감 매도! 주가가 현금보다 비싸지면 매수 불가(월요일 자동 액면 분할)가 되네. [건너뛰기]는 0주 상태로 토큰을 얻지만 카드가 주가를 그대로 움직이니, 레드 카드와 함께 주가를 낮출 때 쓰게!',
   },
   {
     target: '.chart-head-left',
@@ -514,7 +525,7 @@ function renderGame() {
     topPanelTitle = 'NEW CONNECTIONS';
     topPanelBody = renderConnectionInside();
   } else {
-    topPanelTitle = state.phase === 'gameover' ? 'GAME OVER' : (state.phase === 'victory' ? 'VICTORY' : 'WEEK PASSED');
+    topPanelTitle = state.phase === 'gameover' ? '게임 오버' : (state.phase === 'victory' ? '승리' : '주차 통과');
     topPanelBody = renderWeekEndInside();
   }
 
@@ -720,7 +731,7 @@ function renderReportInside() {
   const fillPct = Math.round((completedDayInWeek / 5) * 100);
   const days = ['월', '화', '수', '목', '금'];
   return `
-    <div class="report-inside">
+    <div class="report-inside" data-act="close-report" style="cursor:pointer" title="눌러서 바로 넘어가기">
       <div class="report-row">
         <span>${Math.max(1, state.totalDay - 1)}일 완료!</span>
         <span class="r-val ${isSkip ? '' : (profit >= 0 ? 'up' : 'down')}">
@@ -740,6 +751,7 @@ function renderReportInside() {
         </div>
         <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
       </div>
+      <div style="text-align:center;font-size:10.5px;color:rgba(185,246,202,0.65)">아무 곳이나 누르거나 1.5초 후 애프터마켓으로 이동</div>
     </div>
   `;
 }
@@ -901,7 +913,6 @@ function renderWeekEndInside() {
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
       </p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        ${state.phase === 'week_summary' ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="next-week">다음 주차 시작 →</button>` : ''}
         ${isWin ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="enter-endless">${isEn ? 'ENDLESS MODE →' : '무한 모드 →'}</button>` : ''}
         <button class="btn-primary" style="padding:0 18px" data-act="go-title">메인 메뉴</button>
       </div>
@@ -1207,11 +1218,10 @@ async function runAnimatedDay(mode) {
   }
   if (state.phase === 'gameover') {
     sfx.lose();
-    meta.runsPlayed++;
+    if (!state.runCounted) { meta.runsPlayed++; state.runCounted = true; }
   } else if (state.phase === 'victory') {
     sfx.win();
-    meta.runsPlayed++;
-    meta.wins++;
+    if (!state.runCounted) { meta.runsPlayed++; meta.wins++; state.runCounted = true; }
   } else if (rep.profit > 0 || mode === 'skip') {
     sfx.token();
   }
@@ -1222,7 +1232,10 @@ async function runAnimatedDay(mode) {
       ? { text: `+${skipReward}T`, cls: 'tok' }
       : { text: `${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)}`, cls: rep.profit >= 0 ? 'up' : 'down' };
     if (rep.interestEarned > 0) setTimeout(() => sfx.interestTick(1), 180);
+    clearReportTimer();
+    reportTimer = setTimeout(() => closeReportScreen(), 1500);
   } else {
+    clearReportTimer();
     reportScreen = false;
   }
   animLog = rep.log.length ? rep.log.join(' · ') : `CLOSE ${formatPrice(rep.closePrice)} (${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)})`;
@@ -1383,10 +1396,11 @@ function showPerkModal(def, stacks = 1, isPassive = false) {
 
 function showHelpModal() {
   openModal('INSIDER TRADING · 규칙', `
-    <p><b>1.</b> 매주 금요일까지 잔고(BALANCE)를 목표(TARGET) 이상으로 맞추세요. <b>월요일 잔고는 $1,000으로 리셋되지만 주가는 이월</b>됩니다.</p>
-    <p><b>2.</b> <b>TRADE</b>(전액 매수→장 마감 매도) vs <b>SKIP</b>(0주 +10T, <b>카드는 발동해 주가를 움직임</b>). 주가가 현금보다 비싸지면 매수 불가(탈락)이므로 레드 카드와 SKIP으로 주가를 낮춰야 합니다.</p>
+    <p><b>1.</b> 매주 금요일까지 잔고를 목표 이상으로 맞추세요. <b>월요일 잔고는 $1,000으로 리셋</b>되며 주가는 이월되지만, 주가가 높으면 <b>자동 액면 분할</b>이 적용됩니다.</p>
+    <p><b>2.</b> <b>거래</b>(전액 매수→장 마감 매도) vs <b>건너뛰기</b>(0주+토큰, <b>카드는 발동해 주가를 움직임</b>). 레드 카드와 건너뛰기로 주가를 낮춰 관리할 수 있습니다.</p>
     <p><b>3.</b> 같은 타입 카드 5장+ 인접 시 흰 대각선 <b>콤보(2회 발동 + 보너스 토큰)</b>! 카드를 버리면 덱에서 새 카드가 들어오며, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료입니다.</p>
-    <p><b>4.</b> <b>토큰(●)</b>은 이동·버리기·리롤·알약·특전 구매에 사용하며 5T당 매일 이자가 붙습니다. 상단 [메뉴]·[⚙ 옵션]에서 화면·소리·언어를 조절할 수 있습니다.</p>
+    <p><b>4.</b> <b>시스템 상한</b>: 카드 한 장의 하루 최대 발동 횟수는 <b>12회</b>, 대기열 최대 슬롯은 <b>14장</b>입니다.</p>
+    <p><b>5.</b> <b>토큰(●)</b>은 이동·버리기·리롤·알약·특전 구매에 사용하며 5T당 매일 이자가 붙습니다. 상단 [메뉴]·[⚙ 옵션]에서 화면·소리·언어를 조절할 수 있습니다.</p>
   `);
 }
 function showDeckModal() {
@@ -1588,9 +1602,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'close-report') {
-    reportScreen = false;
     sfx.click();
-    render();
+    closeReportScreen();
     return;
   }
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
@@ -1783,9 +1796,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' || e.key === 'Enter') {
     if (reportScreen) {
       e.preventDefault();
-      reportScreen = false;
       sfx.click();
-      render();
+      closeReportScreen();
       return;
     }
     if (state.phase === 'aftermarket' && canFinishAftermarket(state)) {
