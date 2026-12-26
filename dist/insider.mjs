@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=16';
+} from './insider-data.mjs?v=17';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=16';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=16';
-import { createInsiderSave } from './insider-save.mjs?v=16';
-import { createTradingAudio } from './insider-audio.mjs?v=16';
+} from './insider-engine.mjs?v=17';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=17';
+import { createInsiderSave } from './insider-save.mjs?v=17';
+import { createTradingAudio } from './insider-audio.mjs?v=17';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -240,12 +240,17 @@ let animComboFlash = false;
 let animComboBanner = '';
 let animSweepOut = false;
 let animCrtGlitch = '';
+let animDeletedSlots = new Set();
 let animBalance = null;
 let animBalanceDiff = null;
 let animTokens = null;
 let animTokenDiff = null;
 let animShares = null;
 let animTiltIdx = 0;
+let reportScreen = false;
+let deckViewTab = null; // null | 'all' | 'remain' | 'queue'
+let deckInspectId = null;
+let lastDayProfitDiff = null;
 let tutStep = -1;
 
 // Mentor "사수" 5-Step Spotlight Tutorial (matched to Korean YouTube HG6nwuakWN4!)
@@ -464,7 +469,12 @@ function renderGame() {
   const displayBalance = animating && animBalance !== null ? animBalance : state.balance;
   const displayTokens = animating && animTokens !== null ? animTokens : state.tokens;
   const mv = activeShares * displayPrice;
-  const priceDelta = state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0;
+  const priceDelta = animating || state.phase === 'market'
+    ? (state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0)
+    : (Number.isFinite(state.lastReport?.pctReturn) ? state.lastReport.pctReturn : 0);
+  const balDiff = animating && animBalanceDiff
+    ? animBalanceDiff
+    : (!animating && (reportScreen || state.phase === 'aftermarket') && lastDayProfitDiff ? lastDayProfitDiff : null);
   const fsOn = isFullscreen();
   const moveCost = getActionCost(state, 'move');
   const discCost = getActionCost(state, 'discard');
@@ -476,10 +486,16 @@ function renderGame() {
   const selDef  = selInst ? CARDS_BY_ID[selInst.cardId] : null;
 
   const t = L();
-  const isChartMode = animating || state.phase === 'market';
+  const isChartMode = animating || (state.phase === 'market' && !reportScreen);
   let topPanelTitle = t.chart;
   let topPanelBody = '';
-  if (isChartMode) {
+  if (deckViewTab && !animating) {
+    topPanelTitle = deckViewTab === 'all' ? '전체 덱' : (deckViewTab === 'remain' ? '남은 카드' : '대기열 카드');
+    topPanelBody = renderDeckInside();
+  } else if (reportScreen && !animating) {
+    topPanelTitle = '보고서';
+    topPanelBody = renderReportInside();
+  } else if (isChartMode) {
     topPanelBody = `
       <div class="chart-wrap ${animFlash}">
         <canvas id="chart-canvas"></canvas>
@@ -557,7 +573,7 @@ function renderGame() {
           ${isChartMode ? `
           <section class="queue-zone">
             <div class="sec-bar">
-              <span class="pipe">${t.queue} (${state.queue.length}) ${getComboProgressText(state, comboCount)}</span>
+              <span class="pipe">${t.queue} (${state.queue.length}) ${buff > 1 ? `<span class="buff-chip">강화 +${(buff - 1).toFixed(2)}×</span>` : ''} ${getComboProgressText(state, comboCount)}</span>
               <div class="q-btns">
                 ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화 (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
                 ${ch.hasRot ? `<button class="btn-rot" data-act="rot-card" ${!selInst || animating ? 'disabled' : ''}>부패 +2T</button>` : ''}
@@ -571,16 +587,18 @@ function renderGame() {
                 const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
                 const badge = cardShortBadge(def, inst);
                 const trig = 1 + (inst.bonusTriggers || 0) + (comboMask[i] ? 1 : 0);
+                const usesLeft = def.maxUses ? Math.max(0, def.maxUses - (inst.uses || 0)) : null;
                 const isTickActive = animating && !animSweepOut && animTicks[animIdx]?.slot === i;
                 const tiltCls = isTickActive ? (animTiltIdx % 2 === 0 ? 'tilt-l' : 'tilt-r') : '';
                 const comboFlashCls = (animComboFlash && comboMask[i]) ? 'combo-flash' : '';
+                const deletedCls = (animating && animDeletedSlots.has(i)) ? 'card-deleted' : '';
                 const sweepCls = animSweepOut ? 'sweep-out' : '';
                 return `
-                  <div class="q-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${sweepCls}"
+                  <div class="q-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${deletedCls} ${sweepCls}"
                        style="${animSweepOut ? `--sweep-delay:${i * 22}ms` : ''}"
                        draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
                     <span class="q-num">${i + 1}</span>
-                    ${inst.locked ? `<span class="q-lock">🔒</span>` : ''}
+                    ${inst.locked ? `<span class="q-lock">🔒</span>` : (usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : '')}
                     <div class="q-name">${esc(def.ko)}</div>
                     ${typeSpr(def.type)}
                     <div class="q-pct">${esc(badge)}</div>
@@ -630,19 +648,24 @@ function renderGame() {
 
           <div class="sec-bar"><span class="pipe">${t.balance}</span></div>
           <div class="balance-box">
-            <div class="big">${formatMoney(displayBalance)}${animBalanceDiff ? `<span class="diff-badge ${animBalanceDiff.cls}">${esc(animBalanceDiff.text)}</span>` : ''}</div>
+            <div class="big">${formatMoney(displayBalance)}${balDiff ? `<span class="diff-badge ${balDiff.cls}">${esc(balDiff.text)}</span>` : ''}</div>
             <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
 
           ${ev ? `<div class="event-chip"><b style="color:var(--gold)">⚡ ${esc(ev.ko)}</b><br>${esc(ev.desc)}</div>` : ''}
 
           <div class="deck-strip">
-            <button data-act="open-codex" title="도감">?</button>
-            <button data-act="open-deck">${t.viewDeck} (${state.deck.length})</button>
+            <button data-act="cycle-deck-prev" title="이전 덱 보기">◀</button>
+            <button data-act="open-deck">${deckViewTab === 'remain' ? '남은 카드' : (deckViewTab === 'queue' ? '대기열' : t.viewDeck)} (${state.deck.length})</button>
+            <button data-act="cycle-deck-next" title="다음 덱 보기">▶</button>
             <button data-act="cycle-speed" title="배속">${meta.speed}×</button>
           </div>
 
-          ${isChartMode ? `
+          ${reportScreen ? `
+            <div class="trade-pair" style="grid-template-columns:1fr">
+              <button class="btn-trade" data-act="close-report">다음 →<small>애프터마켓</small></button>
+            </div>
+          ` : isChartMode ? `
             <div class="trade-pair">
               <button class="btn-trade" data-act="exec-trade" ${animating || estShares <= 0 ? 'disabled' : ''}>
                 ${t.trade}<small>${estShares > 0 ? ((meta.lang || 'ko') === 'en' ? '+0 TOKEN' : '+0 토큰') : '건너뛰기로 주가 조정'}</small>
@@ -665,22 +688,97 @@ function renderGame() {
     </div>
   `;
 
-  if (isChartMode) {
+  if (isChartMode && !deckViewTab && !reportScreen) {
     const canvas = document.getElementById('chart-canvas');
-    const renderedTicks = animTicks.length
-      ? [...animTicks.slice(0, Math.max(0, animIdx)), ...(animLiveCandle ? [animLiveCandle] : [])]
-      : (state.lastReport?.ticks || []);
-    renderCandlestickChart(canvas, {
-      openPrice: state.openPrice,
-      currentPrice: displayPrice,
-      ticks: renderedTicks,
-      priceHistory: state.priceHistory,
-      activeIndex: animating ? animIdx : -1,
-      mode: state.lastReport?.mode || 'trade',
-    });
+    if (canvas) {
+      const renderedTicks = animTicks.length
+        ? [...animTicks.slice(0, Math.max(0, animIdx)), ...(animLiveCandle ? [animLiveCandle] : [])]
+        : (state.lastReport?.ticks || []);
+      renderCandlestickChart(canvas, {
+        openPrice: state.openPrice,
+        currentPrice: displayPrice,
+        ticks: renderedTicks,
+        priceHistory: state.priceHistory,
+        activeIndex: animating ? animIdx : -1,
+        mode: state.lastReport?.mode || 'trade',
+      });
+    }
   }
 
   renderTutorialOverlay();
+}
+
+function renderReportInside() {
+  const rep = state.lastReport || {};
+  const isSkip = rep.mode === 'skip';
+  const profit = Number(rep.profit || 0);
+  const pSign = profit >= 0 ? '+' : '';
+  const skipTok = getSkipReward(state);
+  const intEarned = Number(rep.interestEarned || 0);
+  const maxInt = getMaxInterest(state);
+  const completedDayInWeek = Math.max(1, Math.min(5, (state.dayInWeek || 2) - 1));
+  const fillPct = Math.round((completedDayInWeek / 5) * 100);
+  const days = ['월', '화', '수', '목', '금'];
+  return `
+    <div class="report-inside">
+      <div class="report-row">
+        <span>${Math.max(1, state.totalDay - 1)}일 완료!</span>
+        <span class="r-val ${isSkip ? '' : (profit >= 0 ? 'up' : 'down')}">
+          ${isSkip ? `+${skipTok} 토큰` : `${pSign}${formatMoney(profit)} (${pSign}${rep.pctReturn || 0}%)`}
+        </span>
+      </div>
+      <div class="report-row">
+        <span>토큰 5개당 이자 +1(최대 ${maxInt}):</span>
+        <span class="r-val">+${intEarned} 토큰</span>
+      </div>
+      <div class="week-prog">
+        <div class="week-prog-labels">
+          ${days.map((d, i) => {
+            const cls = i + 1 === completedDayInWeek ? 'now' : (i + 1 < completedDayInWeek ? 'done' : '');
+            return `<span class="${cls}">${d}</span>`;
+          }).join('')}
+        </div>
+        <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDeckInside() {
+  const qUids = new Set(state.queue.map(q => q.uid));
+  const list = deckViewTab === 'queue'
+    ? state.queue
+    : (deckViewTab === 'remain' ? state.deck.filter(d => !qUids.has(d.uid)) : state.deck);
+  const remainCnt = state.deck.filter(d => !qUids.has(d.uid)).length;
+  const selDef = deckInspectId ? CARDS_BY_ID[deckInspectId] : null;
+  return `
+    <div class="deck-inside">
+      <div class="deck-inside-head">
+        <div class="deck-tabs">
+          <button class="deck-tab ${deckViewTab === 'all' ? 'active' : ''}" data-act="set-deck-tab" data-tab="all">전체 덱 (${state.deck.length})</button>
+          <button class="deck-tab ${deckViewTab === 'remain' ? 'active' : ''}" data-act="set-deck-tab" data-tab="remain">남은 카드 (${remainCnt})</button>
+          <button class="deck-tab ${deckViewTab === 'queue' ? 'active' : ''}" data-act="set-deck-tab" data-tab="queue">대기열 (${state.queue.length})</button>
+        </div>
+        <button class="deck-close-btn" data-act="close-deck">✕</button>
+      </div>
+      <div class="deck-grid">
+        ${list.map(inst => {
+          const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
+          const badge = cardShortBadge(def, inst);
+          const usesLeft = def.maxUses ? Math.max(0, def.maxUses - (inst.uses || 0)) : null;
+          return `<button class="deck-tile ${def.color} ${deckInspectId === def.id ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${def.id}" title="${esc(def.desc)}">
+            ${usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : ''}
+            ${typeSpr(def.type, true)}
+            <span class="dt-name">${esc(def.ko)}</span>
+            <span class="dt-pct">${esc(badge)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="deck-inside-info">
+        ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
+      </div>
+    </div>
+  `;
 }
 
 function renderAftermarketInside() {
@@ -867,6 +965,7 @@ async function runAnimatedDay(mode) {
   animComboBanner = '';
   animSweepOut = false;
   animCrtGlitch = '';
+  animDeletedSlots = new Set();
   animBalance = prevBalance;
   animBalanceDiff = null;
   animTokens = prevTokens;
@@ -1004,8 +1103,16 @@ async function runAnimatedDay(mode) {
         animPop = null;
       }
 
+      // Live special note / deletion callout (mid/late-game synergies!)
+      if (tk.deleted) {
+        animDeletedSlots.add(slot);
+        pushCardPop(slot, '삭제!', 'note');
+      } else if (tk.note) {
+        pushCardPop(slot, tk.note, 'note');
+      }
+
       const modeTag = mode === 'skip' ? 'SKIP' : (mode === 'short' ? 'SHORT' : `BOUGHT ${rep.shares}`);
-      animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${shortPct}`;
+      animLog = `${modeTag} · [${i + 1}/${animTicks.length}] ${tk.name} ${shortPct}${tk.note ? ` · ${tk.note}` : ''}${tk.deleted ? ' · 덱에서 삭제' : ''}`;
 
       // Crisp 2-step snap candle draw (snappy like original Insider Trading)
       for (let st = 1; st <= sweepSteps; st++) {
@@ -1091,6 +1198,7 @@ async function runAnimatedDay(mode) {
     animComboBanner = '';
     animSweepOut = false;
     animCrtGlitch = '';
+    animDeletedSlots = new Set();
     animBalance = null;
     animBalanceDiff = null;
     animTokens = null;
@@ -1106,6 +1214,16 @@ async function runAnimatedDay(mode) {
     meta.wins++;
   } else if (rep.profit > 0 || mode === 'skip') {
     sfx.token();
+  }
+  if (state.phase === 'aftermarket') {
+    reportScreen = true;
+    deckViewTab = null;
+    lastDayProfitDiff = mode === 'skip'
+      ? { text: `+${skipReward}T`, cls: 'tok' }
+      : { text: `${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)}`, cls: rep.profit >= 0 ? 'up' : 'down' };
+    if (rep.interestEarned > 0) setTimeout(() => sfx.interestTick(1), 180);
+  } else {
+    reportScreen = false;
   }
   animLog = rep.log.length ? rep.log.join(' · ') : `CLOSE ${formatPrice(rep.closePrice)} (${rep.profit >= 0 ? '+' : ''}${formatMoney(rep.profit)})`;
   persist();
@@ -1424,16 +1542,68 @@ document.addEventListener('click', (e) => {
     showOptionsModal();
     return;
   }
-  if (act === 'open-deck' && state) { showDeckModal(); return; }
+  if (act === 'open-deck' && state) {
+    sfx.click();
+    deckViewTab = deckViewTab ? null : 'all';
+    deckInspectId = null;
+    render();
+    return;
+  }
+  if (act === 'cycle-deck-prev' && state) {
+    const order = ['all', 'remain', 'queue'];
+    const cur = deckViewTab ? order.indexOf(deckViewTab) : 0;
+    deckViewTab = order[(cur + order.length - 1) % order.length];
+    deckInspectId = null;
+    sfx.click();
+    render();
+    return;
+  }
+  if (act === 'cycle-deck-next' && state) {
+    const order = ['all', 'remain', 'queue'];
+    const cur = deckViewTab ? order.indexOf(deckViewTab) : -1;
+    deckViewTab = order[(cur + 1) % order.length];
+    deckInspectId = null;
+    sfx.click();
+    render();
+    return;
+  }
+  if (act === 'set-deck-tab' && state) {
+    deckViewTab = btn.dataset.tab || 'all';
+    deckInspectId = null;
+    sfx.click();
+    render();
+    return;
+  }
+  if (act === 'close-deck') {
+    deckViewTab = null;
+    deckInspectId = null;
+    sfx.click();
+    render();
+    return;
+  }
+  if (act === 'inspect-deck-card') {
+    deckInspectId = deckInspectId === btn.dataset.id ? null : btn.dataset.id;
+    sfx.click();
+    render();
+    return;
+  }
+  if (act === 'close-report') {
+    reportScreen = false;
+    sfx.click();
+    render();
+    return;
+  }
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'go-title') {
     hideToast();
+    reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     if (state && state.phase === 'gameover') { state = null; meta.run = null; persist(); }
     uiScreen = 'title'; tutStep = -1; render(); return;
   }
   if (act === 'reset-save') {
     state = null; meta.run = null; animating = false; animTicks = []; animIdx = -1; tutStep = -1;
+    reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     uiScreen = 'title'; persist(); render();
     showToast('저장 데이터를 초기화했습니다.');
     return;
@@ -1446,6 +1616,7 @@ document.addEventListener('click', (e) => {
     state = createRun({ seed: seedInput, characterId: selChar, difficultyId: selDiff });
     uiScreen = 'play';
     selectedSlot = -1;
+    reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     animLog = '개장 기다리는 중...';
     persist();
     render();
@@ -1523,9 +1694,10 @@ document.addEventListener('click', (e) => {
     if (r.ok) { sfx.token(); showToast(`특전 건너뛰기 (+${r.refund}T)`); persist(); render(); }
   } else if (act === 'finish-am') {
     const r = finishAftermarket(state);
-    if (r.ok) { selectedSlot = -1; sfx.click(); persist(); render(); } else showToast(r.reason || '드래프트 미완료');
+    if (r.ok) { selectedSlot = -1; reportScreen = false; deckViewTab = null; lastDayProfitDiff = null; sfx.click(); persist(); render(); } else showToast(r.reason || '드래프트 미완료');
   } else if (act === 'next-week') {
     proceedNextWeek(state, false);
+    reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
       showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
@@ -1534,6 +1706,7 @@ document.addEventListener('click', (e) => {
     render();
   } else if (act === 'enter-endless') {
     proceedNextWeek(state, true);
+    reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
       showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
@@ -1574,6 +1747,62 @@ document.addEventListener('fullscreenchange', render);
 document.addEventListener('webkitfullscreenchange', render);
 window.addEventListener('resize', () => {
   if (uiScreen === 'play' && state) render();
+});
+
+// Snappy keyboard shortcuts (Steam-like feel on PC)
+document.addEventListener('keydown', (e) => {
+  if (!state || uiScreen !== 'play') return;
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.key === 'Escape') {
+    if (modal?.open) { modal.close(); return; }
+    if (deckViewTab) { deckViewTab = null; deckInspectId = null; render(); return; }
+    if (selectedSlot >= 0) { selectedSlot = -1; render(); }
+    return;
+  }
+  if (modal?.open || animating) return;
+  if (e.key === 'd' || e.key === 'D') {
+    deckViewTab = deckViewTab ? null : 'all';
+    deckInspectId = null;
+    sfx.click();
+    render();
+    return;
+  }
+  if (e.key === 'ArrowLeft' && selectedSlot > 0 && state.phase === 'market') {
+    e.preventDefault();
+    const r = moveCard(state, selectedSlot, selectedSlot - 1);
+    if (r.ok) { selectedSlot--; sfx.click(); persist(); render(); } else showToast(r.reason || '이동 불가');
+    return;
+  }
+  if (e.key === 'ArrowRight' && selectedSlot >= 0 && selectedSlot < state.queue.length - 1 && state.phase === 'market') {
+    e.preventDefault();
+    const r = moveCard(state, selectedSlot, selectedSlot + 1);
+    if (r.ok) { selectedSlot++; sfx.click(); persist(); render(); } else showToast(r.reason || '이동 불가');
+    return;
+  }
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (reportScreen) {
+      e.preventDefault();
+      reportScreen = false;
+      sfx.click();
+      render();
+      return;
+    }
+    if (state.phase === 'aftermarket' && canFinishAftermarket(state)) {
+      e.preventDefault();
+      const r = finishAftermarket(state);
+      if (r.ok) { selectedSlot = -1; lastDayProfitDiff = null; sfx.click(); persist(); render(); }
+      return;
+    }
+    if (state.phase === 'week_summary') {
+      e.preventDefault();
+      proceedNextWeek(state, false);
+      lastDayProfitDiff = null;
+      sfx.win();
+      persist();
+      render();
+    }
+  }
 });
 
 render();
