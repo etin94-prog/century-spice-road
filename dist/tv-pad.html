@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14201c">
+  <title>TV 모드 컨트롤러</title>
+  <link rel="stylesheet" href="tv-pad.css?v=1">
+</head>
+<body>
+  <main id="pad">
+    <header><strong id="padTitle">TV 모드</strong><span id="padSeat"></span></header>
+    <section id="padJoin">
+      <h1>TV 게임에 참가</h1>
+      <p>TV에 보이는 보드를 같이 보면서, 내 카드와 선택은 이 폰에서 합니다.</p>
+      <label>이름 <input id="padName" maxlength="12" autocomplete="nickname" placeholder="예: 민지"></label>
+      <button id="padEnter" class="primary">참가하기</button>
+      <p id="padError" role="alert"></p>
+    </section>
+    <section id="padWait" hidden></section>
+    <section id="padPlay" hidden>
+      <div id="padTurn" aria-live="polite"></div>
+      <p id="padPrompt"></p>
+      <div id="padHand"></div>
+      <div id="padMoves"></div>
+      <details id="padInfo"><summary>테이블 정보</summary><div></div></details>
+      <ol id="padLog"></ol>
+    </section>
+  </main>
+  <script src="tv-room.js?v=1"></script>
+  <script src="tv-pad.js?v=1"></script>
+</body>
+</html>

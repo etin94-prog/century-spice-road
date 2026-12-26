@@ -1,0 +1,32 @@
+:root{color-scheme:dark;--bg:#14201c;--card:#1f2f29;--ink:#f3ead6;--soft:#b9c4bb;--gold:#e9c46a;--mine:#2a9d8f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+#pad{max-width:640px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+header strong{font-size:18px}#padSeat{color:var(--soft);font-size:14px}
+h1{font-size:24px;margin:8px 0}
+label{display:flex;flex-direction:column;gap:6px;margin:16px 0;font-size:15px}
+input{font:inherit;font-size:20px;min-height:52px;padding:0 14px;border-radius:12px;border:1px solid #3c544b;background:#0f1916;color:var(--ink)}
+button{font:inherit;min-height:48px;padding:6px 14px;border-radius:12px;border:1px solid #3c544b;background:var(--card);color:var(--ink);touch-action:manipulation}
+button.primary{background:var(--gold);color:#1b1407;border-color:var(--gold);font-weight:700;width:100%;font-size:18px;min-height:56px}
+button:disabled{opacity:.45}
+#padError{color:#ffb4a2;min-height:1.4em}
+#padTurn{font-size:22px;font-weight:700;padding:12px 14px;border-radius:14px;background:var(--card)}
+body.mine #padTurn{background:var(--mine);color:#fff}
+#padPrompt{color:var(--soft);margin:10px 2px}
+.pad-group{margin:12px 0}.pad-group h3{font-size:14px;color:var(--soft);margin:0 0 6px;font-weight:600}
+.pad-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pad-chip{background:#0f1916;border:1px solid #3c544b;border-radius:10px;padding:8px 10px;min-width:44px;text-align:center;font-weight:700}
+.pad-hand .pad-chip{background:#f3ead6;color:#1b1407;border-color:#f3ead6;font-size:18px;min-width:52px;padding:12px 10px}
+.pad-moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.pad-moves button{font-weight:700;font-size:17px;min-height:56px}
+.pad-moves.wide{grid-template-columns:1fr}
+#padInfo{margin-top:16px;background:var(--card);border-radius:12px;padding:8px 12px}
+#padInfo summary{min-height:40px;display:flex;align-items:center;color:var(--soft)}
+#padLog{color:var(--soft);font-size:13px;padding-left:18px;margin-top:12px}
+.pad-over{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+.pad-over strong{font-size:22px;display:block;margin-bottom:6px}
+.pad-over.win strong{color:var(--gold)}
+#padWait{background:var(--card);border-radius:14px;padding:16px;margin-top:8px}
+#padWait h2{margin:0 0 6px;font-size:20px}
+.pad-sending{opacity:.6;pointer-events:none}
