@@ -40,7 +40,7 @@ const {chromium}=require('playwright');
       assert.notEqual(await page.evaluate(()=>s.phase),'spell',label+' the spell was cast');
       // The land to aim at is on the screen while it is picked, not only the cepter who cast.
       for(let i=0;i<12&&!await page.evaluate(()=>!!document.querySelector('#map .tile.targetable'));i++)await page.waitForTimeout(150);
-      await page.waitForTimeout(500);
+      await still('#map .tile.targetable');
       const aim=await page.evaluate(()=>{const t=document.querySelector('#map .tile.targetable')?.getBoundingClientRect();return t&&{x:t.left+t.width/2,y:t.top+t.height/2,w:innerWidth,h:innerHeight};});
       assert.ok(aim&&aim.x>0&&aim.x<aim.w&&aim.y>0&&aim.y<aim.h,label+' the target is on screen '+JSON.stringify(aim));
       // A creature: on an empty land in the land phase.

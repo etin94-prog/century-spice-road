@@ -44,10 +44,12 @@
 #map .tile:is(:focus-visible,.chosen,.exit)::after{background:linear-gradient(125deg,#ffedb1,#af874b)}
 #map .tile>b,#map .tile>small{position:absolute;left:50%;translate:-50% 0;white-space:nowrap;font-size:clamp(8px,1.65cqw,13px);line-height:1.1}
 #map .tile>b{top:63%;z-index:0}#map .tile>small{top:85%;z-index:2}
-#map .tile .summoned{inset:auto;left:35%;top:55%;translate:-50% -100%;width:auto;max-width:72%;height:var(--pawn-height);object-fit:contain;object-position:center bottom}
+#map .tile .summoned{inset:auto;left:var(--unit-x,50%);top:var(--unit-y,60%);translate:-50% -100%;width:auto;max-width:84%;height:var(--pawn-height);object-fit:contain;object-position:center bottom}
 #map .current-step .summoned.standing-model{transform-origin:center bottom;animation:cept-model-idle 1.8s steps(4,end) infinite alternate}
 @keyframes cept-model-idle{to{scale:1.025 .96}}
 @media(prefers-reduced-motion:reduce){#map .current-step .summoned.standing-model{animation:none}}
+/* The creature is the land's own and stands in its middle; it steps back while cepters are on the land. */
+#map .tile.hosting{--unit-x:32%;--unit-y:46%}#map .tile.hosting.crowded{--unit-x:50%;--unit-y:34%}
 #map .pawns{position:absolute;inset:0;pointer-events:none}
 #map .pawn{position:absolute;display:block;translate:-50% -100%;height:var(--pawn-height);width:max-content}
 #map .pawn .standing-model,#map .walking-cepter{display:block;height:var(--pawn-height);width:auto;max-width:none;object-fit:contain}
@@ -106,7 +108,7 @@
 .revolt-library-panel .archive-cards{gap:8px}
 .revolt-library-panel .archive-card{min-width:0;overflow-wrap:anywhere}
 .revolt-library-panel .archive-card img{flex:none}
-.atlas #map.source-map{background-size:100% 100%;background-repeat:no-repeat;border-radius:6px;--pawn-height:clamp(22px,calc(var(--half-tile)*1.6),88px)}
+.atlas #map.source-map{background-size:100% 100%;background-repeat:no-repeat;border-radius:6px;--pawn-height:max(22px,min(calc(var(--half-tile)*1.6),max(88px,calc(var(--half-tile)*1.42))))}
 #map.source-map .tile::before,#map.source-map .tile::after,#map.source-map .tile-surface{opacity:0}
 #map.source-map .tile.altered .tile-surface{opacity:.8}
 #map.source-map .tile:is(.exit,.chosen,:focus-visible)::after{opacity:.7}
@@ -131,7 +133,11 @@
 @media(pointer:coarse){#mapViews button{min-height:40px}}
 @media(prefers-reduced-motion:reduce){#mapViewport #map,#mapRoll{transition:none}}
 
-#map .route-arrow{position:absolute;z-index:120;display:grid;place-items:center;width:44px;height:44px;min-width:0;padding:0;border-radius:50%;border:2px solid #ffe6a4;color:#ffe49c;background:#211d2be8;box-shadow:0 2px 6px #0009;font:700 26px/1 sans-serif;translate:-50% -50%;transform:scale(calc(1 / var(--camera-zoom,1))) translate(var(--push-x),var(--push-y)) rotate(var(--angle));cursor:pointer}
+#map .route-arrow{position:absolute;z-index:120;display:grid;place-items:center;width:var(--way,44px);height:var(--way,44px);min-width:0;padding:0;border-radius:50%;border:2px solid #ffe6a4;color:#ffe49c;background:#211d2be8;box-shadow:0 2px 6px #0009;font:800 calc(var(--way,44px)*.55)/1 system-ui,sans-serif;translate:-50% -50%;transform:scale(calc(1 / var(--camera-zoom,1))) translate(var(--push-x),var(--push-y)) rotate(var(--angle));cursor:pointer}
+/* The number stands upright in the disc; the point on its edge shows the way. */
+#map .route-arrow b{transform:rotate(calc(var(--angle)*-1))}
+#map .route-arrow::after{content:"";position:absolute;left:calc(100% - 1px);top:50%;translate:0 -50%;border:solid transparent;border-width:calc(var(--way,44px)*.22) 0 calc(var(--way,44px)*.22) calc(var(--way,44px)*.28);border-left-color:#ffe6a4}
+body.cept-table #map .route-arrow{--way:72px}body.cept-table #map .route-stop{font-size:20px}
 #map .route-arrow:is(:hover,:focus-visible){background:#624723;outline:2px solid white;outline-offset:1px}
 
 #musicPanel{width:min(440px,calc(100% - 16px));max-height:calc(100dvh - 16px);padding:12px 14px;

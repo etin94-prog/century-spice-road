@@ -187,6 +187,8 @@
 @keyframes duel-change{from{background-position:120% 0;opacity:0}20%{opacity:1}to{background-position:-60% 0;opacity:0}}
 /* The weapon or limb that strikes, and the picture that springs out of the card. */
 .arena .duel-prop{position:absolute;z-index:7;pointer-events:none;transform-origin:50% 95%;filter:drop-shadow(0 6px 10px #000b);will-change:transform,opacity}
+.arena .duel-arrow{position:absolute;z-index:8;pointer-events:none;transform-origin:100% 50%;filter:drop-shadow(0 4px 4px #000b);will-change:transform}
+.arena .duel-arrow svg{display:block;width:100%;height:100%;overflow:visible}
 .arena .duel-prop>*{display:block;width:100%;height:100%;object-fit:contain}
 .arena .duel-spirit{position:absolute;z-index:5;pointer-events:none;object-fit:contain;border-radius:7px;filter:brightness(1.5) saturate(1.2);mix-blend-mode:screen;will-change:transform,opacity}
 #game .arena .battle-caption{position:relative;z-index:7;grid-area:auto;align-self:auto;justify-self:center;box-sizing:border-box;width:min(100%,34rem);margin:0;padding:5px 10px;border:1px solid #c9a96a80;border-radius:10px;
@@ -393,7 +395,7 @@
 .map-effect .map-fx-badge{z-index:3}
 
 /* The miniature and its contact shadow share the same foot on the isometric tile. */
-.new-voyage .voyage-contact{position:absolute;left:35%;top:55%;width:48%;height:19%;translate:-50% -62%;border-radius:50%;background:radial-gradient(ellipse,#101322cd 0%,#1619277a 44%,transparent 73%);pointer-events:none}
+.new-voyage .voyage-contact{position:absolute;left:var(--unit-x,50%);top:var(--unit-y,60%);width:48%;height:19%;translate:-50% -62%;border-radius:50%;background:radial-gradient(ellipse,#101322cd 0%,#1619277a 44%,transparent 73%);pointer-events:none}
 .new-voyage #map .tile .summoned.standing-model{transform-origin:50% 96%;filter:drop-shadow(1px 1px 1px #171729ad)}
 .voyage-spell-crest,.voyage-spell-ground{position:absolute;pointer-events:none}
 .voyage-spell-ground{width:72px;height:28px;border-radius:50%;left:-36px;top:-14px;border:2px solid var(--voyage-light);box-shadow:inset 0 0 10px var(--voyage-light),0 0 9px var(--voyage-light)}
@@ -437,49 +439,50 @@
 /* Hold four discrete poses on the existing SD miniature. No extra frame textures are downloaded. */
 .new-voyage #map .summoned[data-tuft]{display:none}
 @media(prefers-reduced-motion:no-preference){
-  .new-voyage #map .tile[data-stance] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance] .summoned.standing-model:not(.frame-idle){
+    transform-origin:50% 96%;
     --idle-2:scale(.99,1.02);
     --idle-3:scale(.985,1.045);
     --idle-4:scale(1.015,1.012) rotate(.6deg);
     animation:voyage-four-poses var(--idle-cycle,2.8s) step-end var(--idle-offset) infinite;
   }
-  .new-voyage #map .tile[data-stance=wing] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=wing] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:1.55s;
     --idle-2:translateY(-4%) scale(1.04,.985);
     --idle-3:translateY(-10%) scale(.96,1.04);
     --idle-4:translateY(-5%) rotate(1deg);
   }
-  .new-voyage #map .tile[data-stance=float] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=float] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:2.35s;
     --idle-2:translate(-2%,-4%) rotate(-2deg);
     --idle-3:translate(0,-8%) scale(1.04);
     --idle-4:translate(2%,-4%) rotate(2deg);
   }
-  .new-voyage #map .tile[data-stance=sway] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=sway] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:3.15s;
     --idle-2:skewX(-2deg);
     --idle-3:scale(1,1.025);
     --idle-4:skewX(2deg);
   }
-  .new-voyage #map .tile[data-stance=braced] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=braced] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:3.4s;
     --idle-2:rotate(-.7deg);
     --idle-3:scale(1.01,.985);
     --idle-4:rotate(.7deg);
   }
-  .new-voyage #map .tile[data-stance=prowl] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=prowl] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:2.25s;
     --idle-2:skewX(-1.5deg) scale(1.02,.98);
     --idle-3:skewX(-3deg) scale(1.035,.945);
     --idle-4:scale(.99,1.02);
   }
-  .new-voyage #map .tile[data-stance=coil] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=coil] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:2.6s;
     --idle-2:skewX(-3deg) scaleY(1.02);
     --idle-3:scale(.96,1.055);
     --idle-4:skewX(3deg);
   }
-  .new-voyage #map .tile[data-stance=bounce] .summoned.standing-model:not(.frame-idle){
+  #map .tile[data-stance=bounce] .summoned.standing-model:not(.frame-idle){
     --idle-cycle:1.9s;
     --idle-2:scale(1.055,.94);
     --idle-3:translateY(-5%) scale(.96,1.04);
@@ -489,6 +492,8 @@
   .new-voyage #map .tile[data-stance] .summoned[data-tuft=left]{display:block;clip-path:inset(0 calc(100% - var(--tuft-left,33%)) 0 0);animation-delay:calc(var(--idle-offset) - .55s)}
   .new-voyage #map .tile[data-stance] .summoned[data-tuft=right]{display:block;clip-path:inset(0 0 0 calc(100% - var(--tuft-right,33%)));animation-delay:calc(var(--idle-offset) - 1.05s)}
 }
+/* Seen large, the poses flow into each other. */
+@media(prefers-reduced-motion:no-preference){body.cept-table #map .tile[data-stance] .summoned.standing-model:not(.frame-idle){animation-timing-function:ease-in-out}}
 @keyframes voyage-four-poses{
   0%,100%{transform:none}
   25%{transform:var(--idle-2)}

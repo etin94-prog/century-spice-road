@@ -85,7 +85,15 @@ async function verify(){
       await page.locator('.map-effect').waitFor({state:'detached'});
       await summoned.waitFor({state:'visible'});
       assert.equal(await summoned.getAttribute('src'),summon.reveal);
-      for(const [name,style,critical] of [['fighter','lunge',false],['wolf','bite',false],['phoenix','pounce',false],['hydra','cast',false],['firegiant','slam',true]]){
+      // A summoned creature is never a still picture, and it stands in the middle of its land once the cepter has left it.
+      const stood=await page.evaluate(at=>{
+        const look=()=>{const tile=document.querySelectorAll('#map .tile')[at],img=tile.querySelector('.summoned'),box=tile.getBoundingClientRect();
+          return {moves:img.getAnimations().some(a=>a.playState==='running'&&a.effect.getKeyframes().length>2),left:parseFloat(getComputedStyle(img).left)/tile.offsetWidth};};
+        const shared=look();s.players[0].pos=(at+1)%s.tiles.length;map();const alone=look();s.players[0].pos=at;map();return {shared,alone};
+      },summon.at);
+      assert.ok(stood.shared.moves&&stood.alone.moves,JSON.stringify(stood));
+      assert.ok(Math.abs(stood.alone.left-.5)<.02&&stood.shared.left<.4,JSON.stringify(stood));
+      for(const [name,style,critical] of [['fighter','lunge',false],['wolf','bite',false],['phoenix','pounce',false],['hydra','cast',false],['archer','cast',false],['firegiant','slam',true]]){
         if(name==='hydra')await page.setViewportSize({width:844,height:390});
         const declared=await page.evaluate(({name,critical})=>{
           clearTimeout(timer);cancelMapEffect();stopWalk();pending=false;
@@ -96,11 +104,12 @@ async function verify(){
           Object.assign(s.tiles[at],{owner:1,level:1,unit:{id:defense,hp:12}});
           s.phase='attack';s.battle={at,inv:attack,atkItem:null,defItem:null};
           if(!C.play(s,['bare'])||!C.play(s,['bare']))throw Error('Battle unavailable');
-          const seen={sprite:null,critical:false};
+          const seen={sprite:null,arrow:null,critical:false};
           window.figuresSeen=seen;
           const observer=new MutationObserver(records=>{
             for(const record of records)for(const node of record.addedNodes){
-              if(node.matches?.('.duel-embodied')&&!seen.sprite&&node.dataset.creature===name)seen.sprite={style:node.dataset.attack,src:node.getAttribute('src')};
+              if(node.matches?.('.duel-embodied'))seen.sprite=node.dataset.creature;
+              if(node.matches?.('.duel-arrow'))seen.arrow=node.classList.contains('stuck')&&record.target.matches('.duel-side.defender .duel-card')?'stuck':seen.arrow||'flying';
               if(node.matches?.('.duel-critical-badge'))seen.critical=true;
             }
           });
@@ -109,20 +118,18 @@ async function verify(){
           return !!s.battle.strikes.find(strike=>strike.side===0)?.critical;
         },{name,critical});
         assert.equal(declared,critical,name+' engine critical result');
-        await page.waitForFunction(()=>window.figuresSeen.sprite);
-        const motion=await page.evaluate(()=>window.figuresSeen.sprite);
-        assert.equal(motion.style,style,name);
-        // The edition's own figure is preferred over the older redrawn standing sprite.
-        assert.ok(motion.src==='art/cept-standing-'+name+'-sd.webp'||(motion.src.startsWith('art/cept-figures/')&&motion.src.endsWith('/'+name+'.webp')),name+' '+motion.src);
+        await page.waitForFunction(style=>document.querySelector('.battle-stage')?.dataset.attack===style,style);
         await page.locator('.battle-stage[data-phase=complete]').waitFor();
         assert.equal(await page.evaluate(()=>window.figuresSeen.critical),critical,name);
+        // The cards stay on their sides: no figure is thrown at the enemy, and an archer's arrow ends up in the enemy's card.
+        assert.deepEqual(await page.evaluate(()=>[window.figuresSeen.sprite,window.figuresSeen.arrow]),[null,name==='archer'?'stuck':null],name);
       }
       await page.emulateMedia({reducedMotion:'reduce'});
       await page.evaluate(()=>{const stage=document.querySelector('.battle-stage');stage.remove();render();});
       await page.locator('.battle-stage[data-phase=complete]').waitFor();
       assert.equal(await page.locator('.duel-embodied,.duel-critical-badge').count(),0);
       assert.deepEqual(errors,[]);
-      console.log('PS2 summon, five strike styles, engine-proven critical and reduced motion passed');
+      console.log('PS2 summon, six strikes without thrown figures, an arrow that sticks, engine-proven critical and reduced motion passed');
       await page.close();
     }
   }finally{

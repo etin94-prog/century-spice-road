@@ -677,9 +677,10 @@ const boardSizeObserver=new ResizeObserver(([entry])=>{
 boardSizeObserver.observe($('map'));
 // Feet are points on the top diamond; all distances are fractions of the tile.
 function pawnFoot(tileId,seat,occupants){
-  const positions=[[],[[.5,.58]],[[.36,.50],[.64,.60]],[[.40,.42],[.64,.52],[.44,.70]],[[.29,.43],[.58,.35],[.45,.66],[.75,.56]]];
-  const [x,y]=positions[occupants.length][occupants.indexOf(seat)];
-  return [s.tiles[tileId].unit ? .60+x*.32 : x,y];
+  // Alone a figure stands in the middle. On a land with a creature the creature stands back and the cepters in front.
+  const free=[[],[[.5,.58]],[[.27,.50],[.73,.64]],[[.20,.50],[.80,.50],[.50,.80]],[[.50,.30],[.16,.54],[.84,.54],[.50,.84]]];
+  const guarded=[[],[[.76,.68]],[[.18,.64],[.82,.64]],[[.12,.56],[.88,.56],[.50,.88]],[[.08,.52],[.92,.52],[.32,.84],[.70,.84]]];
+  return (s.tiles[tileId].unit?guarded:free)[occupants.length][occupants.indexOf(seat)];
 }
 const viewport=$('mapViewport'),mapRoll=$('mapRoll'),matchHud=$('matchHud');
 // While a land is being picked on the map, a line says what for, with the list and the way back beside it.
@@ -902,6 +903,15 @@ function selectingMapTarget(){return selectingSpellMapTarget()||s?.phase==='secr
 // During a redraw the camera is placed once, at its end, when everything is on the board; asking for it in the middle
 // would make the browser lay the page out again after every change made so far.
 let cameraDeferred=false;
+// Where the lands lie on the board, with room for the figures above them, and the zoom that fills the screen with them.
+function tableBoard(root,width,height,screen,picking,fit){
+  const tiles=[...root.children].filter(node=>node.classList.contains('tile')),first=tiles[0],half=first.offsetWidth/2;
+  const xs=tiles.map(t=>t.offsetLeft),ys=tiles.map(t=>t.offsetTop);
+  const left=Math.min(...xs)-half*1.3,right=Math.max(...xs)+half*1.3,top=Math.min(...ys)-half*1.45,bottom=Math.max(...ys)+first.offsetHeight*1.5;
+  const all=Math.min(width/(right-left),height/(bottom-top)),land=screen/first.offsetWidth;
+  const zoom=Math.max(fit,Math.min(land*.12,picking?all:Math.max(all,land*.075)))*(ceptMapSize==='large'&&!picking?1.3:1);
+  return {zoom,whole:zoom<=all*1.001,width:right-left,x:(left+right)/2,y:(top+bottom)/2};
+}
 function focusMapTile(index){
   window.syncHasFlags?.();
   cameraTile=index;
@@ -939,7 +949,10 @@ function focusMapTile(index){
       if(gap<nearest){nearest=gap;anchor=other;}
     }
   }
-  const zoom=custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
+  // The shared screen is watched from a distance and nothing on it is pressed: the lands fill it, not the scenery
+  // around them. A board too wide for that is followed at a size that still reads; picking a land shows all of them.
+  const table=room?.table&&ceptMapSize!=='small'?tableBoard(root,freeWidth,freeHeight,viewWidth,picking,fit):null;
+  const zoom=table?.zoom||custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
   viewport.classList.toggle('pannable',!overview||reach||mapScale>1);
   for(const b of mapViewButtons)b.setAttribute('aria-pressed',String(!custom&&b.dataset.zoom===preferred));
   const drawn=Math.max(fit*.5,Math.min(maxMapZoom*1.5,zoom*mapScale));
@@ -950,6 +963,12 @@ function focusMapTile(index){
   const whole=overview&&!reach&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*.45,slackY=whole||h*drawn<=freeHeight?0:freeHeight*.45;
   // The camera does not move when the menu opens or closes, so nothing slides under the finger.
   // A wide screen keeps the cepter left of centre and a tall one keeps it high, leaving room for the menu.
+  if(table?.whole&&mapScale===1){
+    draggedCenter=null;
+    // Where the board leaves room, it moves clear of the hands listed on the right.
+    const spare=Math.max(0,(freeWidth-table.width*drawn)/2),aside=Math.min(spare,Math.max(0,viewWidth*.2-spare));
+    setMapCamera(root,free.left+freeWidth/2-aside-table.x*drawn,free.top+freeHeight/2-table.y*drawn,drawn);return;
+  }
   const x=mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX);
   const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,slackY);
   const center=draggedCenter;
@@ -1806,15 +1825,16 @@ function drawRouteArrows(actions){
     const to=root.children[dest];
     const dx=(to.offsetLeft-from.offsetLeft)/root.clientWidth,dy=(to.offsetTop-from.offsetTop)/root.clientHeight;
     const angle=Math.atan2(dy*root.clientHeight,dx*root.clientWidth);
-    const b=btn('➜',()=>act(action),'route-arrow');
+    const way=actions.indexOf(action)+1;
+    const b=btn('',()=>act(action),'route-arrow');b.append(el('b',String(way)));
     const preview=C.routePreview(s,action);
     const landing=root.children[preview.at];
     if(landing){
-      const pin=el('span',(preview.phase==='fork'?'분기 ':'예상 ')+(preview.at+1)+(preview.toll&&preview.phase==='land'?' · '+tollLabel(s.tiles[preview.at],s.turn):''),'route-stop');
+      const pin=el('span',way+'번 '+(preview.phase==='fork'?'→ 갈림길':'도착')+(preview.toll&&preview.phase==='land'?' · '+tollLabel(s.tiles[preview.at],s.turn):''),'route-stop');
       pin.style.left=100*landing.offsetLeft/root.clientWidth+'%';pin.style.top=100*landing.offsetTop/root.clientHeight+'%';
       pin.classList.toggle('costly',!!preview.toll);root.append(pin);
     }
-    b.setAttribute('aria-label',(dest+1)+'번 칸 방향으로 이동');
+    b.setAttribute('aria-label',way+'번 방향으로 이동 · '+(dest+1)+'번 칸 쪽');
     b.setAttribute('aria-description','예상 '+(preview.at+1)+'번 칸'+(preview.toll?' · 통행료 '+preview.toll+'G':''));
     b.style.left=(100*to.offsetLeft/root.clientWidth)+'%';
     b.style.top=(100*(to.offsetTop+to.offsetHeight/2)/root.clientHeight)+'%';
@@ -1893,7 +1913,7 @@ function map(){
   mapTouch={targets,exits,canTarget,reviewingSymbols};
   noteTileChanges(tileWatch.takeRecords());
   const present=[...root.children].filter(node=>node!==scenery),reusable=present.length>=s.tiles.length&&present.slice(0,s.tiles.length).every(node=>node.classList.contains('tile'));
-  const fresh=[],moving=voyageMotion(s),voyageStage=s.newVoyage?s.newVoyage.stage:null;
+  const fresh=[],moving=!document.documentElement.classList.contains('cept-lite')&&!calmMotion(),voyageStage=s.newVoyage?s.newVoyage.stage:null;
   s.tiles.forEach((t,n)=>{
     const name=m.gateNames?.[m.gates[n]]||({light:'빛의 성소',dark:'어둠의 성소'}[m.shrineKinds?.[n]])||C.elements[t.type]||t.type,owner=t.owner>=0?s.players[t.owner].name:'미점유';
     const links=C.chain(s,t),prior=s.players[s.turn].pos===n?s.players[s.turn].previous:null,switchInfo=C.pathSwitch(s,n,prior),bombRounds=C.timeBombRounds(s,t),steps=ahead?.get(n);
@@ -1995,9 +2015,9 @@ function map(){
     if(exits.has(n))b.classList.add('exit');
     if(t.unit){
       const miniature=creatureFigure(t.unit.id);miniature.classList.add('summoned');
-      if(s.newVoyage){
+      {
         const card=C.cards[t.unit.id],key=miniature.dataset.creature;
-        const idle=voyageIdleFile(key);
+        const idle=s.newVoyage&&voyageIdleFile(key);
         if(idle&&moving){
           const still=miniature.src, fallback=miniature.onerror;
           miniature.classList.add('frame-idle');
@@ -2007,7 +2027,8 @@ function map(){
           };
           miniature.src=idle;
         }
-        b.dataset.stance=voyageIdlePose(key,card);
+        b.dataset.stance=voyageIdlePose(key||C.combo.key(card)||'',card);
+        b.classList.toggle('hosting',occupants.length>0);b.classList.toggle('crowded',occupants.length>1);
         if(moving){
           const heavy=card.hp>=60,air=card.element===3;
           miniature.style.setProperty('--breath-span',(heavy?3.8:air?2.25:2.9)+(t.unit.id%5)*.16+'s');
@@ -2015,7 +2036,7 @@ function map(){
           miniature.classList.add('living-figure');
         }
         b.style.setProperty('--idle-offset',-(n%11)*.31+'s');
-        const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);
+        if(s.newVoyage){const shadow=el('i',null,'voyage-contact');shadow.setAttribute('aria-hidden','true');b.append(shadow);}
       }
       b.append(miniature);
       if(s.newVoyage&&miniature.dataset.model==='voyage-sd'&&miniature.dataset.creature==='powdereater'){
@@ -2071,6 +2092,7 @@ function map(){
         b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+p.name+' 위치');
       }
       mark.style.left=fx*100+'%';mark.style.top=fy*100+'%';
+      if(i!==acting)mark.style.zIndex=String(1+Math.round(fy*5));
       mark.dataset.seat=i;mark.style.setProperty('--color',colors[i]);
       const model=figure(i,p.name);
       if(voyageMotion(s)){
@@ -2593,7 +2615,7 @@ function paintTable(){
   for(const k of kinds){
     if(k==='buyCard'||k==='roll'||C.edition==='ps2'&&s.phase==='fortune')continue;
     const group=choices.filter(a=>a[0]===k);
-    if(k==='direction'||k==='route'){drawRouteArrows(group);const routes=el('div',null,'route-options');routes.append(...group.map(routeOption));controls.append(routes);continue;}
+    if(k==='direction'||k==='route'){drawRouteArrows(group);const routes=el('div',null,'route-options');routes.append(...group.map((a,n)=>routeOption(a,n+1)));controls.append(routes);continue;}
     if(['buySymbol','sellSymbol','liquidate','buyGem','sellGem','stealGem'].includes(k)){symbolTrade(group,p,controls);continue;}
     commandGroup(group,p,controls);
   }
@@ -2602,7 +2624,8 @@ function paintTable(){
   // colour and under its name; the reader's own hand comes back with the reader's turn.
   // When the reader must act during another cepter's turn (a Saga discard over the limit, a debt sale), the reader's own hand rises instead.
   const watchSeat=!pending&&!over&&!s.battle&&!(local&&i!==s.turn)&&(room?room.seat!==s.turn:C.isComputer(s,s.turn))?s.turn:null,shownSeat=watchSeat??handSeat;
-  handStripSeat=shownSeat;
+  // The shared screen lists every hand at its side, so the strip at the foot does not lie on the lands.
+  handStripSeat=room?.table?null:shownSeat;
   const owner=shownSeat==null?null:s.players[shownSeat];
   for(const part of [handPanel,handPeek]){
     part.classList.toggle('watching',watchSeat!=null);
@@ -2680,7 +2703,7 @@ function paintTable(){
       if(fresh&&(C.isComputer(s,s.turn)||room&&room.seat!==s.turn))turnCue(s.players[s.turn].name+'님의 턴입니다',s.turn);
     }
   }
-  paintHandRail(shownSeat,openSeat,handSeat);
+  paintHandRail(handStripSeat,openSeat,room?.table?null:handSeat);
   presentChainInfo();presentDevice();presentLapBonus();presentGoalReached();presentSymbolPrices();
   presentDraw(handSeat);
   // A draw still waiting to be shown (behind the plate naming the turn, or windows being read) holds the roll and

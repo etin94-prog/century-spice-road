@@ -118,6 +118,13 @@ const {createServer}=require('../cept-server.cjs');
         // The other phones offer nothing to press meanwhile.
         for(const q of bySeat)if(q!==p)assert.equal(await q.locator('.pad-action').count(),0,phase+': only the cepter to act has buttons');
         await snap(phase,p);
+        if(phase==='direction'||phase==='fork'){
+          // The ways are numbered from one, alike on the arrows of the shared screen and on the phone.
+          const count=await p.evaluate(()=>room.choices.length),want=Array.from({length:count},(_,i)=>i+1+'번 방향');
+          assert.deepEqual(await p.locator('.pad-action.route b').allTextContents(),want);
+          await board.waitForFunction(n=>[...document.querySelectorAll('.route-arrow')].map(b=>b.textContent).join()===Array.from({length:n},(_,i)=>i+1).join(),count,{timeout:8000});
+          if(shots&&count>1&&!seen.ways){seen.ways=1;await pc.waitForTimeout(1800);await pc.screenshot({path:path.join(shots,'table-ways.png')});}
+        }
         if(shots&&lands.length&&!seen.glow){await pc.waitForTimeout(1500);seen.glow=1;await pc.screenshot({path:path.join(shots,'table-glow.png')});await p.screenshot({path:path.join(shots,'phone-glow.png')});}
         const [action,at]=await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];
           return [pick,room.choices.filter(a=>a[0]===pick[0]).indexOf(pick)];});

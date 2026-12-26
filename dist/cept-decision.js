@@ -2,11 +2,14 @@ function tollLabel(tile,seat){
   const range=C.tollRange(s,tile,seat);
   return (range?range.join('–'):seat==null?C.toll(s,tile):C.owedToll(s,tile,seat))+'G';
 }
-function routeOption(action){
+// way: the number the board's arrow carries for this choice. The land it leads to is told by name, so that no second
+// number stands beside it.
+function routeOption(action,way){
   const info=C.routePreview(s,action),tile=s.tiles[info.at],name=C.elements[tile.type]||tile.type;
   const button=btn('',()=>act(action),'route-option');
-  const heading=el('strong',info.first+1+'번 방향');
-  let landing=info.at+1+'번 '+name;
+  button.dataset.to=info.first+1;
+  const heading=el('strong',way+'번 방향');
+  let landing=(info.phase==='fork'?'':'도착: ')+name;
   if(info.phase==='fork')landing+=' · 갈림길에서 '+info.remaining+'칸 남음';
   else if(info.phase==='over')landing+=' · 목표 달성';
   else if(info.phase==='shop')landing+=' · 카드 1장 구매 가능';

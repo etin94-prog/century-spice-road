@@ -33,7 +33,7 @@ Object.assign(battlePropShapes,{
   katana:'<path d="M75 4Q74 41 55 133l-15 1Q61 49 61 20Z" fill="#e6f2f5" stroke="#5b6b94" stroke-width="3"/><path d="M32 132h39v10H32z" fill="#c8a35a"/><path d="M43 142h13v48H43z" fill="#25303f"/><path d="m43 146 13 10-13 10 13 10-13 10" fill="none" stroke="#b68e59" stroke-width="4"/>',
   trident:'<path d="M50 193V45m0 39q29 0 29-32m-29 32q-29 0-29-32M50 14 42 52h16ZM21 21l-8 34h16zM79 21l-8 34h16z" fill="#b9edfb" stroke="#447984" stroke-width="5" stroke-linejoin="round"/>',
   jaws:'<path fill="#540f23" stroke="#ffa374" stroke-width="4" d="M9 68 Q50 19 91 68 L84 105 Q50 79 16 105Z"/><path fill="#fff4cc" stroke="#932a2e" stroke-width="2" d="M15 88l11 0-4 31-9-15zm20-9 12-2-7 24zm18-2 12 2-6 22zm21 11h11l2 16-9 15z"/>',
-  bow:'<path d="M62 14Q0 100 62 188" fill="none" stroke="#301a16" stroke-width="11"/><path d="M62 14Q0 100 62 188" fill="none" stroke="#eab56d" stroke-width="5"/><path d="M62 14 58 101 62 188M18 101h76m-13-8 13 8-13 8" fill="none" stroke="#f6e9bb" stroke-width="2"/>',
+  bow:'<path d="M62 14Q0 100 62 188" fill="none" stroke="#301a16" stroke-width="11"/><path d="M62 14Q0 100 62 188" fill="none" stroke="#eab56d" stroke-width="5"/><path d="M62 14 58 101 62 188" fill="none" stroke="#f6e9bb" stroke-width="2"/>',
   staff:'<path d="M49 187 53 62" stroke="#6d4426" stroke-width="12"/><path d="M41 69 24 39 42 12h23l15 28-15 26z" fill="#522f8c" stroke="#e3c582" stroke-width="5"/><path d="M53 19 43 46l10 14 11-14z" fill="#dec7ff"/>',
   tentacle:'<path d="M45 189Q83 149 52 109T63 18Q18 57 33 98T22 164Z" fill="#36617e" stroke="#87e6dc" stroke-width="3"/><path d="M36 161Q65 139 44 109T53 48" fill="none" stroke="#d8f8d7" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 12"/>',
   shield:'<path d="M15 52 50 27 85 52v52q0 28-35 60-35-32-35-60Z" fill="#28455f" stroke="#ebcb87" stroke-width="6"/><path d="M50 46v100m-22-43 22-34 22 34-22 20Z" fill="none" stroke="#a9eaff" stroke-width="3"/>',
@@ -41,6 +41,27 @@ Object.assign(battlePropShapes,{
   bomb:'<path d="M58 62q-4-24 16-32" fill="none" stroke="#cfab65" stroke-width="7"/><circle cx="50" cy="105" r="36" fill="#2d2027" stroke="#f78b55" stroke-width="4"/><path d="m76 14 2 10 11-1-9 6 5 10-10-6-8 8 3-10-10-4 11-2Z" fill="#ffe7a8"/>',
   scroll:'<path d="M25 55q9-15 22-5l22 10q13 5 8 16L74 144 27 141Z" fill="#e8d6a4" stroke="#b3804c" stroke-width="4"/><path d="M24 56q5-10 17-6h29q9 1 8 10-1 7-9 7H39q2-9-5-11zm-4 80q6-9 17-7h40q10 2 7 10-1 7-12 8H29q4-9-6-11z" fill="#f6e4bb" stroke="#b3804c" stroke-width="3"/><path d="m50 78 14 20-14 19-14-19z" fill="none" stroke="#7858aa" stroke-width="3"/>'
 });
+// An arrow leaves the bow, flies tip first and stays in the card it hits; one that misses flies on past it.
+function animateBattleArrow(stage,target,from,to,effect,speed){
+  const dx=to.x-from.x,dy=to.y-from.y,angle=Math.atan2(dy,dx),length=Math.min(to.w*.62,stage.clientWidth*.24),missed=effect==='miss';
+  const arrow=el('i',null,'duel-arrow');arrow.setAttribute('aria-hidden','true');
+  arrow.innerHTML='<svg viewBox="0 0 200 30" xmlns="http://www.w3.org/2000/svg"><path d="M14 13h152v4H14z" fill="#8a5a30"/><path d="M14 13h152v1.5H14z" fill="#d9a566"/><path d="M4 2h22l16 11H18zM4 28h22l16-11H18z" fill="#f3ead2" stroke="#7b3f2b" stroke-width="1.5"/><path d="M160 4 198 15 160 26l8-11z" fill="#eef3fa" stroke="#5f6b80" stroke-width="1.5"/></svg>';
+  Object.assign(arrow.style,{width:length+'px',height:length*.15+'px',left:from.x+'px',top:from.y+'px'});
+  stage.append(arrow);
+  // The tip, not the middle, is what reaches the card.
+  const pose=(t,bend)=>'translate(-100%,-50%) translate('+dx*t+'px,'+(dy*t-Math.sin(Math.PI*Math.min(1,t))*to.h*.07)+'px) rotate('+(angle+bend)+'rad)';
+  const lean=Math.sign(dx||1),flight=arrow.animate([{transform:pose(.16,-.07*lean),opacity:0},{transform:pose(.24,-.06*lean),opacity:1,offset:.12},{transform:pose(missed?1.9:1,.07*lean),opacity:1}],{duration:300*speed,easing:'cubic-bezier(.4,.1,.8,.7)',fill:'forwards'});
+  flight.oncancel=()=>arrow.remove();
+  flight.onfinish=()=>{
+    if(effect!=='hit'||!stage.isConnected||!target.isConnected){arrow.remove();return;}
+    // It now belongs to the card and is knocked about with it.
+    arrow.classList.add('stuck');Object.assign(arrow.style,{left:'50%',top:'50%'});target.append(arrow);
+    const still=turn=>'translate(-100%,-50%) rotate('+(angle+turn)+'rad)';
+    const quiver=arrow.animate([{transform:still(.07*lean)},{transform:still(-.05),offset:.06},{transform:still(.05),offset:.12},{transform:still(0),offset:.2},{transform:still(0),opacity:1,offset:.8},{transform:still(0),opacity:0}],{duration:1050*speed});
+    quiver.onfinish=quiver.oncancel=()=>arrow.remove();
+    flight.oncancel=null;flight.cancel();
+  };
+}
 function animateBattleProp(stage,choreo,from,to,speed){
   const {prop:name,propStyle:style}=choreo;
   if(!name||!battlePropShapes[name])return;
@@ -79,7 +100,9 @@ function animateBattleProp(stage,choreo,from,to,speed){
   }
   const thrust=style==='thrust',swing=style==='swing';
   const prop=place('choreographed',spot,tall/2,tall,lean*(launch?.40:-.72)*spot.w,launch?-spot.h*.05:-tall*.26);
-  const turn=(angle,x=0,scale=1)=>'translateX('+lean*x+'px) rotate('+lean*angle+'deg) scale('+scale+')';
+  // A bow is drawn towards the right, so the side that shoots left holds it mirrored.
+  const flip=name==='bow'&&lean<0?' scaleX(-1)':'';
+  const turn=(angle,x=0,scale=1)=>'translateX('+lean*x+'px) rotate('+lean*angle+'deg) scale('+scale+')'+flip;
   const poses=thrust?[turn(85,-to.w*.45,.76),turn(92,0),turn(86,to.w*.7,1.12),turn(100,to.w*.18,.62)]:
     swing?[turn(-75,0,.72),turn(-110),turn(40,to.w*.16,1.06),turn(67,0,.63)]:
     [turn(-28,0,.72),turn(0,0,1),turn(20,0,1.12),turn(34,0,.75)];
@@ -728,7 +751,7 @@ function renderBattle(center,state){
     if(stage.dataset.phase!=='replay')return;
     stage.dataset.skipped='1';skip.remove();fx.clear();fx.setRate(1);
     for(const animation of stage.getAnimations({subtree:true}))animation.cancel();
-    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-callouts,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
+    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-callouts,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-arrow,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
     for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated','defeated');f.settle();}
     stage.classList.remove('finisher');
     reveal(true);settle(true);finish();
@@ -760,6 +783,9 @@ function renderBattle(center,state){
     const kind=choreo.fx,ranged=choreo.motion.ranged,stopped=['block','reflect','heal','miss'].includes(strike.effect);
     const projectile=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
     const embodiment=(edition==='ps2'||state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite'))?ps2StrikeStyle(strike,choreo,projectile):null;
+    // In Culdcept II the cards face each other and only the weapon, the limb or the shot crosses over.
+    // An expedition sends its own small figures.
+    const figure=!!embodiment&&!!state.newVoyage;
     const actionLabel=!previous?'선공':previous.side===strike.side?'연속 공격':'반격';
     later(beat.start,()=>{
       attacker.show(strikeForm);
@@ -798,15 +824,19 @@ function renderBattle(center,state){
     });
     later(beat.start+220*speed,()=>{
       const from=fx.spot(attacker.face),to=fx.spot(defender.face);
-      beat.animation=embodiment?animatePs2Creature(stage,strikeForm,embodiment,from,to,strike,choreo,speed):null;
-      const cardMotion=motion.runCardMotion(stage,attacker,choreo,from,to,speed,!!beat.animation);
+      beat.animation=figure?animatePs2Creature(stage,strikeForm,embodiment,from,to,strike,choreo,speed):null;
+      const cardMotion=motion.runCardMotion(stage,attacker,choreo,from,to,speed,!!embodiment);
       if(!beat.animation)beat.animation=cardMotion;
       playEffect(choreo.sound.cast||'slash');
-      if(!embodiment||choreo.item?.overrideMotion)animateBattleProp(stage,choreo,from,to,speed);
-      const shot=projectile||(embodiment==='cast'?{type:'orb',arc:.06,speedMs:245}:null);
-      if(shot||choreo.propStyle==='shoot'){
+      // An archer's picture already holds the bow; a bow that is equipped is shown.
+      if(choreo.propStyle==='shoot'&&choreo.prop==='bow'&&!choreo.item?.overrideMotion);
+      else if(!figure||choreo.item?.overrideMotion)animateBattleProp(stage,choreo,from,to,speed);
+      // A body without a weapon of its own (slimes, shape-shifters) throws its stuff rather than itself.
+      const shot=projectile||(embodiment==='cast'&&(figure||!choreo.prop)||!!embodiment&&!figure&&!choreo.prop?{type:'orb',arc:.06,speedMs:245}:null);
+      if(shot?.type==='arrow')later(100*speed,()=>animateBattleArrow(stage,defender.face,from,to,strike.effect||'hit',speed));
+      else if(shot||choreo.propStyle==='shoot'){
         const duration=shot?.speedMs||260;
-        const origin=embodiment==='cast'?{...from,x:from.x+(to.x-from.x)*.12,y:from.y+(to.y-from.y)*.12-from.h*.10}:from;
+        const origin=figure&&embodiment==='cast'?{...from,x:from.x+(to.x-from.x)*.12,y:from.y+(to.y-from.y)*.12-from.h*.10}:from;
         later((400-duration)*speed,()=>fx.shot(origin,to,kind,duration*speed/1000,shot,choreo.palette));
       }else if(!ranged)later(150*speed,()=>fx.rush(from,to,kind));
       if(flair&&!ranged)later(120*speed,()=>flair.rush(stage,from,to,(choreo.palette||motion.palette(kind,choreo.signature))[1],speed));

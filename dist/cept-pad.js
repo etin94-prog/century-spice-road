@@ -53,14 +53,14 @@ function padButton(action,p,text){
   const note=decisionText(action,p);if(note)button.append(el('small',note));
   return button;
 }
-function padRoute(action,p){
-  const info=C.routePreview(s,action),shown=routeOption(action),button=btn('',()=>padAct(action),'pad-action route');
-  button.dataset.action=action[0];button.append(el('b',(info.first+1)+'번 칸 쪽으로'),el('small',shown.querySelector('span')?.textContent||opts(action,p)));
+function padRoute(action,p,way){
+  const shown=routeOption(action,way),button=btn('',()=>padAct(action),'pad-action route');
+  button.dataset.action=action[0];button.append(el('b',way+'번 방향'),el('small',shown.querySelector('span')?.textContent||opts(action,p)));
   return button;
 }
 function padGroup(kind,group,p){
   const box=el('section',null,'pad-group'),title=labels[kind]||kind;
-  if(kind==='route'||kind==='direction'){box.append(...group.map(a=>padRoute(a,p)));return box;}
+  if(kind==='route'||kind==='direction'){box.append(...group.map((a,n)=>padRoute(a,p,n+1)));return box;}
   if(group.length===1&&actionCard(group[0],p)==null){
     const [only]=group;box.append(padButton(only,p,only.length>1?title+' · '+opts(only,p):title));return box;
   }

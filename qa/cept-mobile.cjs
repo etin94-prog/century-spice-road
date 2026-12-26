@@ -597,7 +597,7 @@ async function checkEditionSaves(browser){
         render();
       });
       await page.locator('#mapRoll').tap();
-      const arrow=page.getByRole('button',{name:'21번 칸 방향으로 이동',exact:true});
+      const arrow=page.getByRole('button',{name:/· 21번 칸 쪽$/});
       await arrow.waitFor();
       assert.equal(await page.locator('#matchActionsToggle').getAttribute('aria-expanded'),'false');
       await arrow.tap({timeout:8000});
@@ -796,7 +796,10 @@ async function checkEditionSaves(browser){
       Object.assign(s.players[0],{pos:6,previous:5});inspect=-1;render();
     });
     await sagaPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-    await sagaPage.locator('.route-option').filter({hasText:'8번 방향'}).tap();
+    // The choices are numbered from one, and the arrows on the board carry the same numbers.
+    const ways=await sagaPage.evaluate(()=>[[...document.querySelectorAll('.route-option strong')].map(b=>b.textContent),[...document.querySelectorAll('.route-arrow')].map(b=>b.textContent+'번 방향')]);
+    assert.ok(ways[0].length);assert.deepEqual(ways[0],ways[0].map((_,i)=>i+1+'번 방향'));assert.deepEqual(ways[1],ways[0]);
+    await sagaPage.locator('.route-option[data-to="8"]').tap();
     assert.deepEqual(await sagaPage.evaluate(()=>[s.players[0].pos,s.remaining,s.phase]),[18,1,'fork']);
     await sagaPage.locator('#game:not([inert])').waitFor();
     await sagaPage.evaluate(()=>{
@@ -816,7 +819,7 @@ async function checkEditionSaves(browser){
       s.phase='fork';s.remaining=1;render();
     });
     await sagaPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-    const fountain=sagaPage.locator('.route-option').filter({hasText:'12번 방향'});
+    const fountain=sagaPage.locator('.route-option[data-to="12"]');
     assert.match(await fountain.innerText(),/분수.*손패 교체/);
     await fountain.tap();
     await sagaPage.locator('#game:not([inert])').waitFor();
@@ -970,7 +973,7 @@ async function checkEditionSaves(browser){
       render();
     });
     await trapPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-    const trapRoute=trapPage.locator('.route-option').filter({hasText:'17번 방향'});
+    const trapRoute=trapPage.locator('.route-option[data-to="17"]');
     assert.match(await trapRoute.innerText(),/트랩 −60G/);
     await trapRoute.tap();
     await trapPage.locator('#game:not([inert])').waitFor();
@@ -992,7 +995,7 @@ async function checkEditionSaves(browser){
         render();
       });
       await towerPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-      const towerRoute=towerPage.locator('.route-option').filter({hasText:'19번 방향'});
+      const towerRoute=towerPage.locator('.route-option[data-to="19"]');
       assert.match(await towerRoute.innerText(),/사령탑.*원격 소환/);
       await towerRoute.tap();
       await towerPage.locator('[data-action=towerAim]').tap();
@@ -1018,7 +1021,7 @@ async function checkEditionSaves(browser){
         render();
       });
       await switchPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-      const route=switchPage.locator('.route-option').filter({hasText:'2번 방향'});
+      const route=switchPage.locator('.route-option[data-to="2"]');
       assert.match(await route.innerText(),/분기 스위치.*3번/);
       await route.tap();
       assert.match(await switchPage.locator('#center').innerText(),/분기 스위치.*변경/);
@@ -1043,7 +1046,7 @@ async function checkEditionSaves(browser){
         render();
       });
       await gemPage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-      const route=gemPage.locator('.route-option').filter({hasText:'10번 방향'});
+      const route=gemPage.locator('.route-option[data-to="10"]');
       assert.match(await route.innerText(),/속성석 거래 후 1칸/);
       await route.tap();
       await gemPage.locator('[data-open=stealGem]').tap();
@@ -1069,7 +1072,7 @@ async function checkEditionSaves(browser){
         render();
       });
       await circlePage.locator('#matchActionsToggle[aria-expanded=false]').tap();
-      const route=circlePage.locator('.route-option').filter({hasText:'20번 방향'});
+      const route=circlePage.locator('.route-option[data-to="20"]');
       assert.match(await route.innerText(),/마법진.*무료/);
       await route.tap();
       await circlePage.locator('[data-open=circleCast]').tap();
