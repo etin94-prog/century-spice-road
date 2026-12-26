@@ -1,12 +1,12 @@
 // One shared screen and four phones, on the Firebase emulator: the PC opens the room without a seat, four phones join,
 // decisions are made by touch on the phones, a phone reloads in the middle, and the match is played to its end.
-//   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-table-room.cjs [shots folder] [touched decisions] [--motion] [--ai]"
+//   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-table-room.cjs [shots folder] [touched decisions] [--motion] [--ai | --phones=1..4]"
 // --ai: two phones, the other two seats played by the computer.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');
 const {createServer}=require('../cept-server.cjs');
 (async()=>{
-  const shots=process.argv[2]&&process.argv[2]!=='-'?process.argv[2]:null,touches=+(process.argv[3]||45),motion=process.argv.includes('--motion')?'no-preference':'reduce';let ai=process.argv.includes('--ai'),people=ai?2:4,secrets=0,computer=0,landTurns=0,slowest=0,landHands=0;
+  const shots=process.argv[2]&&process.argv[2]!=='-'?process.argv[2]:null,touches=+(process.argv[3]||45),motion=process.argv.includes('--motion')?'no-preference':'reduce';let people=+(process.argv.find(a=>a.startsWith('--phones='))?.slice(9)||(process.argv.includes('--ai')?2:4)),secrets=0,computer=0,landTurns=0,slowest=0,landHands=0;
   if(shots)fs.mkdirSync(shots,{recursive:true});
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cept-table-qa-')),server=createServer(dir);
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined}),errors=[];
@@ -16,13 +16,21 @@ const {createServer}=require('../cept-server.cjs');
     const base='http://127.0.0.1:'+server.address().port+'/cept.html?emulator=1&edition=ps2';
     const pc=await (await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:motion})).newPage();watch(pc,'table');
     await pc.goto(base);await pc.locator('#openTable:visible').waitFor();
-    await pc.selectOption('#roundLimit','20');if(ai)await pc.selectOption('#humans','2');await pc.locator('#openTable').click();
+    await pc.selectOption('#roundLimit','20');await pc.locator('#openTable').click();
+    assert.equal(await pc.locator('.tv-sheet [data-phones]').count(),4);await pc.locator('.tv-sheet [data-phones="'+people+'"]').click();
     let board=await (await pc.waitForSelector('iframe')).contentFrame();
     await board.locator('.table-join .table-seat').first().waitFor();
     assert.equal(await board.locator('.table-seat').count(),people);
     const invite=await board.locator('.table-join button').getAttribute('data-url');
     if(shots)await pc.screenshot({path:path.join(shots,'table-lobby.png')});
     const sizes=[[390,844],[360,740],[844,390],[412,915]],phones=[];
+    {
+      // On a phone the button first says that this device would become the board, and opens nothing by itself.
+      const page=await (await browser.newContext({viewport:{width:360,height:740},screen:{width:360,height:740},isMobile:true,hasTouch:true})).newPage();watch(page,'lobby phone');
+      await page.goto(base);await page.locator('#openTable:visible').tap();await page.getByText('TV 모드는 컴퓨터에서 여세요').waitFor();
+      assert.equal(await page.locator('.tv-seats').isVisible(),false);if(shots)await page.screenshot({path:path.join(shots,'phone-tv-notice.png')});
+      await page.getByRole('button',{name:'닫기',exact:true}).tap();await page.locator('.tv-sheet').waitFor({state:'detached'});await page.context().close();
+    }
     for(const [i,[width,height]] of sizes.slice(0,people).entries()){
       const page=await (await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:motion})).newPage();watch(page,'phone '+i);
       await page.goto(invite);await page.getByLabel('내 이름').fill('선수'+(i+1));
@@ -54,7 +62,7 @@ const {createServer}=require('../cept-server.cjs');
       const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js');
       return set(ref(getDatabase(),'ceptRooms/'+room.id+tail),value==='uid'?getAuth().currentUser.uid:value).then(()=>'allowed',()=>'refused');
     },[tail,value]);
-    for(const [page,tail,value] of [[bySeat[1],'/seats/s0','uid'],[bySeat[1],'/seats/s'+people,'uid'],[bySeat[1],'/names/s0','가짜'],[bySeat[1],'/meta/table',false],[bySeat[1],'/pending',{seat:0,revision:0,action:'["roll"]'}]])
+    for(const [page,tail,value] of [[bySeat[people-1],'/seats/s0','uid'],[bySeat[people-1],'/seats/s'+people,'uid'],[bySeat[people-1],'/names/s0','가짜'],[bySeat[people-1],'/meta/table',false],...(people>1?[[bySeat[1],'/pending',{seat:0,revision:0,action:'["roll"]'}]]:[])])
       assert.equal(await attempt(page,tail,value),'refused',tail+' by another phone');
     const seen={},kinds=new Set();let decisions=0,small=0;
     const snap=async(name,p)=>{if(shots&&!seen[name]){seen[name]=1;await p.screenshot({path:path.join(shots,'phone-'+name+'.png')});await pc.screenshot({path:path.join(shots,'table-'+name+'.png')});}};
@@ -113,7 +121,7 @@ const {createServer}=require('../cept-server.cjs');
       catch(e){throw Error('stuck at '+phase+' '+await p.evaluate(()=>JSON.stringify(room.choices).slice(0,300)+document.getElementById('notice').textContent),{cause:e});}
       if(decisions===12){
         // A phone that reloads and a board window that reloads both come back to the same match.
-        const again=bySeat[1];await again.reload();await again.waitForFunction(()=>room?.started&&room.seat===1&&document.getElementById('pad'));
+        const last=people>1?1:0,again=bySeat[last];await again.reload();await again.waitForFunction(seat=>room?.started&&room.seat===seat&&document.getElementById('pad'),last);
         cuts+=await board.evaluate(()=>window.cuts);await pc.reload();const next=await (await pc.waitForSelector('iframe')).contentFrame();
         await next.waitForFunction(()=>typeof room!=='undefined'&&room?.started&&!document.getElementById('game').hidden);
         board=next;

@@ -146,16 +146,32 @@ function paintPad(){
 
 // "TV 모드" on the lobby: opens a room without a seat and hands this window over to the shared screen.
 {
-  const open=btn('TV 모드',async()=>{
-    open.disabled=true;
+  const start=async(humans,sheet)=>{
+    for(const b of sheet.querySelectorAll('button'))b.disabled=true;
     try{
-      const humans=Math.max(2,+$('humans').value<2?+$('count').value:+$('humans').value),count=Math.max(humans,+$('count').value);
+      const count=Math.max(2,+$('count').value);
       const game=C.start(count,humans,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),selectedAiLevel(),$('alliance').value,+$('roundLimit').value);
       const id=await CepterCloudRoom.create(C.configureMatch(game,matchOptions()),humans,true);
       const url=new URL('cept-table.html',location.href);url.searchParams.set('room',id);
       if(CepterCloudRoom.local)url.searchParams.set('emulator','1');
       location.assign(url);
-    }catch(e){$('roomHelp').textContent='방을 열 수 없습니다. '+e.message;open.disabled=false;}
+    }catch(e){sheet.querySelector('.tv-error').textContent='방을 열 수 없습니다. '+e.message;for(const b of sheet.querySelectorAll('button'))b.disabled=false;}
+  };
+  // The device that opens the room turns into the board and cannot play, which has to be said before it does.
+  const open=btn('TV 모드',()=>{
+    const count=Math.max(2,+$('count').value),phone=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+    const sheet=el('dialog',null,'tv-sheet'),seats=el('div',null,'tv-seats'),error=el('p',null,'tv-error');error.setAttribute('role','alert');
+    for(let n=1;n<=count;n++){const b=btn('폰 '+n+'대'+(n<count?' + AI '+(count-n)+'명':''),()=>start(n,sheet));b.dataset.phones=n;seats.append(b);}
+    const close=btn('닫기',()=>sheet.close());
+    if(phone){
+      seats.hidden=true;
+      const invite=btn('초대방 만들기',()=>{sheet.close();$('humans').scrollIntoView({block:'center'});if(+$('humans').value<2)$('roomHelp').textContent='사람 좌석을 고른 뒤 초대방 만들기를 누르세요.';},'primary');
+      const anyway=btn('이 폰을 보드로 쓰기',()=>{seats.hidden=false;anyway.hidden=true;});
+      sheet.append(el('h2','TV 모드는 컴퓨터에서 여세요'),el('p','TV 모드를 연 기기는 보드 화면이 되어 게임에 참가할 수 없습니다. 컴퓨터에서 열고, 이 폰은 그 화면의 QR 코드를 찍어 참가하세요.'),
+        el('p','폰끼리만 할 때는 초대방을 만드세요. 방을 만든 폰도 함께 참가합니다.'),invite,anyway,seats,error,close);
+    }else sheet.append(el('h2','폰 몇 대로 할까요?'),el('p','이 기기는 보드 화면이 되고 게임에는 참가하지 않습니다. 할 사람은 모두 폰으로 QR 코드를 찍어 들어옵니다.'),seats,error,close);
+    sheet.addEventListener('close',()=>sheet.remove());
+    document.body.append(sheet);sheet.showModal();
   });
   open.id='openTable';open.title='이 PC 화면을 TV나 태블릿으로 공유하고, 각자 폰으로 조작합니다.';
   $('hostRoom').after(open);
