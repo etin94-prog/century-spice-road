@@ -129,6 +129,12 @@ dialog .picks:has(> :nth-child(5)) button{width:100%;min-width:0;padding:5px}
 header.bar,.game .meter{background:linear-gradient(#08191899,#061414dc),var(--folio-land),#0b211e}
 .game .meter strong:before{display:inline-block;content:"";width:1em;aspect-ratio:1;margin-right:.25em;background:var(--folio-face);border-radius:50%;vertical-align:middle}
 .goReview{margin:6px 0;padding:6px 9px;border-left:3px solid var(--gold);background:#0003;font-size:14px;text-align:left}.goReview.forced{border-color:#ffaaa6}
+/* Upright phones: 44px touch targets. */
+@media(max-width:620px) and (min-height:700px){
+ .bar button,.bar .fullBtn{min-height:44px;min-width:44px}.bar{gap:3px;padding-inline:4px;font-size:12px;letter-spacing:-.03em;white-space:nowrap}.bar button{padding-inline:3px}.bar>:not(.spacer){flex:none}
+ .handbar{padding-block:2px}.handbar button{min-height:44px;min-width:44px}
+}
+@media(max-width:375px) and (min-height:700px){.bar{gap:3px;font-size:11px;padding-inline:2px}.bar button,.bar .fullBtn{min-width:36px;padding-inline:2px}}
 </style><script data-stage="roguehanafuda">// Optional presentation only. No game imports, game RNG, round timers or save writes.
 ;(()=>{
  const id=document.currentScript.dataset.stage

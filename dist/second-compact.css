@@ -1,0 +1,12 @@
+/* P7-3 (2026-12-25): Second 51의 낮은 가로 화면(높이 440px 이하) 보정.
+   1) 경매 손패가 가로 스크롤 상자 밖으로 밀리지 않게 두 줄로 감는다.
+   2) 한 줄 판(케일스·도슨 케일스·트레블크로스, 12칸)은 판을 화면 폭 전체에 두고 안내 패널을 아래로 내려 확대 없이 모든 칸을 보이게 한다. */
+@media (orientation: landscape) and (max-height: 440px) {
+  html[data-shelf=second] body main aside #moves.hand.hand, html.table-wide[data-shelf=second] body main aside #moves.hand.hand:has(.hand-card) { display: flex !important; flex-flow: row wrap !important; justify-content: center !important;
+    overflow: visible !important; max-height: none !important; gap: 4px !important; padding: 3px !important; }
+  html[data-shelf=second] body main aside #moves.hand.hand > button.hand-card { flex: 0 0 44px !important; width: 44px !important; height: 54px !important; margin: 0 !important; }
+  html.table-wide:is([data-kit=second-19],[data-kit=second-20],[data-kit=second-27],[data-kit=second-28])[data-shelf=second] body main { grid-template-areas: "head head" "tray tray" "info meta" "info foot" !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-rows: auto auto minmax(0, 1fr) auto !important; }
+  html.table-wide:is([data-kit=second-19],[data-kit=second-20],[data-kit=second-27],[data-kit=second-28])[data-shelf=second] body main .tray.tray { container-type: normal !important; overflow: visible !important; padding: 2px !important; }
+  html.table-wide:is([data-kit=second-19],[data-kit=second-20],[data-kit=second-27],[data-kit=second-28])[data-shelf=second] body main .tray:not(.enlarged) #surface.board.board { width: 100% !important; max-width: none !important; }
+  html.table-wide:is([data-kit=second-19],[data-kit=second-20],[data-kit=second-27],[data-kit=second-28])[data-shelf=second] body main aside { overflow: hidden !important; }
+}

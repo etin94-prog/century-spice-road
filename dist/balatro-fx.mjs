@@ -46,7 +46,8 @@ function tone(hz,duration,volume,wave='sine',delay=0,end=hz,music=false){
 export function audio(opts){
  settings=opts
  if(!window.AudioContext)return
- ac??=new AudioContext()
+ // One audio device per page: opening a second one froze the page for 0.3-0.7s as the run began (E1-P4g).
+ ac??=window.sharedAudio??=new AudioContext()
  if(ac.state==='suspended')ac.resume().catch(()=>{})
  music()
 }

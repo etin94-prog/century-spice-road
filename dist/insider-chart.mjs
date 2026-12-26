@@ -1,4 +1,4 @@
-// Real-time Candlestick Chart Renderer for Insider Trading (Terminal CRT Style)
+// Real-time Candlestick + Volume Histogram CRT Renderer (Insider Trading 1:1 Style)
 export function formatPrice(p) {
   if (!Number.isFinite(p)) return '$0.00';
   if (p >= 1e6) return '$' + (p / 1e6).toFixed(2) + 'M';
@@ -22,7 +22,7 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(220, Math.floor(rect.width || 600));
-  const h = Math.max(110, Math.floor(rect.height || 220));
+  const h = Math.max(100, Math.floor(rect.height || 200));
   if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
     canvas.width = Math.floor(w * dpr);
     canvas.height = Math.floor(h * dpr);
@@ -30,29 +30,37 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Deep dark trading terminal CRT background
-  ctx.fillStyle = '#080b12';
+  // Pitch-black CRT monitor background
+  ctx.fillStyle = '#040a07';
   ctx.fillRect(0, 0, w, h);
 
-  const padL = 10, padR = 64, padT = 22, padB = 18;
+  // Subtle CRT scanlines
+  ctx.fillStyle = 'rgba(0, 255, 136, 0.025)';
+  for (let y = 0; y < h; y += 3) {
+    ctx.fillRect(0, y, w, 1);
+  }
+
+  const padL = 12, padR = 56, padT = 16, padB = 14;
   const cw = w - padL - padR;
   const ch = h - padT - padB;
 
-  // Gridlines (subtle terminal green-slate)
-  ctx.strokeStyle = 'rgba(54, 78, 108, 0.28)';
+  // Vertical crisp gridlines (exact Insider Trading style)
+  ctx.strokeStyle = 'rgba(180, 255, 215, 0.22)';
   ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const y = Math.round(padT + (ch * i) / 4) + 0.5;
-    ctx.beginPath();
-    ctx.moveTo(padL, y);
-    ctx.lineTo(w - padR, y);
-    ctx.stroke();
-  }
-  for (let i = 0; i <= 10; i++) {
-    const x = Math.round(padL + (cw * i) / 10) + 0.5;
+  for (let i = 1; i <= 3; i++) {
+    const x = Math.round(padL + (cw * i) / 4) + 0.5;
     ctx.beginPath();
     ctx.moveTo(x, padT);
     ctx.lineTo(x, padT + ch);
+    ctx.stroke();
+  }
+  // Faint horizontal baseline grid
+  ctx.strokeStyle = 'rgba(0, 255, 136, 0.11)';
+  for (let i = 0; i <= 3; i++) {
+    const y = Math.round(padT + (ch * i) / 3) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
     ctx.stroke();
   }
 
@@ -65,50 +73,56 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
     for (let i = 0; i < hist.length; i++) {
       const o = i === 0 ? hist[0] : hist[i - 1];
       const c = hist[i];
-      candles.push({ open: o, close: c, high: Math.max(o, c), low: Math.min(o, c), combo: false, pct: o > 0 ? ((c - o) / o) * 100 : 0 });
+      candles.push({
+        open: o, close: c,
+        high: Math.max(o, c), low: Math.min(o, c),
+        combo: false, pct: o > 0 ? ((c - o) / o) * 100 : 0,
+      });
     }
   }
 
   let minP = openPrice;
   let maxP = openPrice;
+  let maxAbsPct = 1;
   for (const t of candles) {
     if (t.low < minP) minP = t.low;
     if (t.high > maxP) maxP = t.high;
+    const ap = Math.abs(t.pct || 0);
+    if (ap > maxAbsPct) maxAbsPct = ap;
   }
   if (currentPrice < minP) minP = currentPrice;
   if (currentPrice > maxP) maxP = currentPrice;
   const span = Math.max(maxP - minP, Math.max(openPrice * 0.08, 0.001));
-  const lo = Math.max(0, minP - span * 0.16);
+  const lo = Math.max(0, minP - span * 0.18);
   const hi = maxP + span * 0.16;
   const yOf = (val) => padT + ch - ((val - lo) / Math.max(1e-9, hi - lo)) * ch;
 
-  // Right Y-axis price labels (like TradingView / Insider Trading)
-  ctx.fillStyle = '#7388a8';
-  ctx.font = '10.5px ui-monospace, Consolas, monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  for (let i = 0; i <= 4; i++) {
-    const v = hi - ((hi - lo) * i) / 4;
-    const y = padT + (ch * i) / 4;
-    ctx.fillText(formatPrice(v), w - padR + 6, y);
-  }
-
-  // Dashed Open / Entry reference line
+  // Dashed Open reference line
   const openY = Math.round(yOf(openPrice)) + 0.5;
   ctx.save();
-  ctx.setLineDash([5, 4]);
-  ctx.strokeStyle = mode === 'short' ? 'rgba(245, 194, 56, 0.72)' : 'rgba(94, 214, 255, 0.58)';
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = mode === 'short' ? 'rgba(255, 196, 0, 0.7)' : 'rgba(0, 255, 136, 0.45)';
   ctx.beginPath();
   ctx.moveTo(padL, openY);
   ctx.lineTo(w - padR, openY);
   ctx.stroke();
   ctx.restore();
 
-  // Draw candlesticks
+  // Volume histogram bars along bottom (signature visual from YouTube frames!)
   const count = Math.max(10, candles.length);
   const step = cw / count;
-  const bodyW = Math.max(6, Math.min(26, Math.floor(step * 0.62)));
+  const bodyW = Math.max(5, Math.min(20, Math.floor(step * 0.58)));
 
+  for (let i = 0; i < candles.length; i++) {
+    const t = candles[i];
+    const cx = Math.round(padL + step * (i + 0.5));
+    const volRatio = Math.min(1, (Math.abs(t.pct || 0) + 0.8) / (maxAbsPct + 1));
+    const vh = Math.max(6, Math.round(ch * 0.38 * volRatio));
+    ctx.fillStyle = t.combo ? 'rgba(255, 224, 64, 0.24)' : 'rgba(180, 195, 185, 0.18)';
+    ctx.fillRect(cx - Math.floor(bodyW / 2), padT + ch - vh, bodyW, vh);
+  }
+
+  // Draw glowing neon-green / crimson candlesticks
   for (let i = 0; i < candles.length; i++) {
     const t = candles[i];
     const cx = Math.round(padL + step * (i + 0.5));
@@ -119,60 +133,73 @@ export function renderCandlestickChart(canvas, { openPrice, currentPrice, ticks 
     const up = t.close >= t.open;
     const isActive = i === activeIndex;
 
-    // Combo column glow
     if (t.combo) {
-      ctx.fillStyle = up ? 'rgba(38, 212, 112, 0.16)' : 'rgba(240, 72, 72, 0.16)';
-      ctx.fillRect(cx - step * 0.45, padT, step * 0.9, ch);
+      ctx.fillStyle = up ? 'rgba(0, 255, 120, 0.14)' : 'rgba(255, 50, 50, 0.14)';
+      ctx.fillRect(cx - step * 0.46, padT, step * 0.92, ch);
     }
 
     // Wick
-    ctx.strokeStyle = isActive ? '#fff8c4' : (up ? '#7ff0a9' : '#ff9898');
+    ctx.strokeStyle = isActive ? '#fff8b0' : (up ? '#4cff9a' : '#ff5555');
     ctx.lineWidth = isActive ? 2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(cx, yH);
     ctx.lineTo(cx, yL);
     ctx.stroke();
 
-    // Body
+    // Body with crisp CRT glow on active candle
     const top = Math.min(yO, yC);
-    const bh = Math.max(3, Math.abs(yC - yO));
-    ctx.fillStyle = up ? '#22d06a' : '#ef4444';
-    ctx.fillRect(cx - Math.floor(bodyW / 2), top, bodyW, bh);
-
-    // Highlight bevel + crisp border
-    ctx.strokeStyle = isActive ? '#fef08a' : (up ? '#116d36' : '#8b1a1a');
-    ctx.lineWidth = isActive ? 2 : 1;
+    const bh = Math.max(4, Math.abs(yC - yO));
+    ctx.fillStyle = up ? '#00ff66' : '#ff2f3f';
+    if (isActive) {
+      ctx.save();
+      ctx.shadowColor = up ? '#00ff88' : '#ff3344';
+      ctx.shadowBlur = 12;
+      ctx.fillRect(cx - Math.floor(bodyW / 2), top, bodyW, bh);
+      ctx.restore();
+    } else {
+      ctx.fillRect(cx - Math.floor(bodyW / 2), top, bodyW, bh);
+    }
+    ctx.strokeStyle = isActive ? '#fff' : (up ? '#009944' : '#88111b');
+    ctx.lineWidth = 1;
     ctx.strokeRect(cx - Math.floor(bodyW / 2) + 0.5, top + 0.5, bodyW - 1, bh - 1);
 
-    // Floating % delta label on active tick or big candle
+    // Floating % tag above active / notable candles
     if (isActive || (ticks.length > 0 && Math.abs(t.pct || 0) >= 3)) {
       const pTxt = `${(t.pct || 0) >= 0 ? '+' : ''}${Math.round(t.pct || 0)}%`;
-      ctx.font = isActive ? 'bold 11px ui-monospace, Consolas, monospace' : 'bold 9.5px ui-monospace, Consolas, monospace';
-      ctx.fillStyle = isActive ? '#fef08a' : (up ? '#86efac' : '#fca5a5');
+      ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+      ctx.fillStyle = isActive ? '#fef08a' : (up ? '#6dff9b' : '#ff7b85');
       ctx.textAlign = 'center';
-      ctx.fillText(pTxt, cx, Math.max(10, Math.min(padT + ch - 4, top - 8)));
+      ctx.fillText(pTxt, cx, Math.max(10, top - 7));
     }
   }
 
-  // Right-edge live current price tag pill
-  const curY = Math.max(padT + 8, Math.min(padT + ch - 8, yOf(currentPrice)));
-  const isUp = currentPrice >= openPrice;
-  ctx.fillStyle = isUp ? '#18964b' : '#c02d2d';
-  ctx.fillRect(w - padR + 2, curY - 9, padR - 4, 18);
-  ctx.strokeStyle = isUp ? '#7ff0a9' : '#fca5a5';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(w - padR + 2.5, curY - 8.5, padR - 5, 17);
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 10px ui-monospace, Consolas, monospace';
+  // Right price labels
+  ctx.fillStyle = 'rgba(0, 255, 136, 0.72)';
+  ctx.font = '9.5px ui-monospace, Consolas, monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(formatPrice(currentPrice), w - padR + 5, curY);
+  for (let i = 0; i <= 3; i++) {
+    const v = hi - ((hi - lo) * i) / 3;
+    const y = padT + (ch * i) / 3;
+    ctx.fillText(formatPrice(v), w - padR + 4, y);
+  }
 
-  // Subtle top-left readout
-  const deltaPct = openPrice > 0 ? ((currentPrice - openPrice) / openPrice) * 100 : 0;
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+  // Current live price laser line + pill tag
+  const curY = Math.max(padT + 8, Math.min(padT + ch - 8, yOf(currentPrice)));
+  const isUp = currentPrice >= openPrice;
+  ctx.save();
+  ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = isUp ? 'rgba(0, 255, 136, 0.55)' : 'rgba(255, 75, 92, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, Math.round(curY) + 0.5);
+  ctx.lineTo(w - padR, Math.round(curY) + 0.5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = isUp ? '#00b84f' : '#c72230';
+  ctx.fillRect(w - padR + 2, curY - 8, padR - 4, 16);
+  ctx.fillStyle = isUp ? '#04140a' : '#fff';
+  ctx.font = 'bold 9.5px ui-monospace, Consolas, monospace';
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(`OPEN ${formatPrice(openPrice)}  →  ${formatPrice(currentPrice)}  (${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%)`, padL + 4, 5);
+  ctx.fillText(formatPrice(currentPrice), w - padR + 4, curY);
 }

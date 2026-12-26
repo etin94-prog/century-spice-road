@@ -21,7 +21,7 @@ body:not(.home) :is(.panel,.rack,dialog){border-radius:10px;box-shadow:inset 0 0
 .due .row{font-weight:bold}.due strong{color:#fff;background:#c43947;border-radius:5px;padding:2px 12px;box-shadow:inset 0 2px #f76b64,0 3px #7d2030;text-shadow:1px 2px #801b2a}
 .meter{background:#101922;border:1px solid #0c151c;height:13px}
 .meter i{background:repeating-linear-gradient(90deg,#54e5ae 0 13px,#29b983 13px 15px);box-shadow:inset 0 2px #9bf9cc;transition:width .3s}
-.left{background:#1d76bb;box-shadow:inset 0 3px #59b9fb,inset 0 -4px #104e8d,0 2px #50626d;padding:7px;display:flex;align-items:center;justify-content:space-evenly}
+.left{background:#17629e;box-shadow:inset 0 3px #59b9fb,inset 0 -4px #104e8d,0 2px #50626d;padding:7px;display:flex;align-items:center;justify-content:space-evenly}
 .left strong{color:white}.left small{text-shadow:1px 2px #115584}
 .ledgerButtons button:first-child{background:#8053bd;box-shadow:inset 0 2px #bc8ef6,0 3px #52337d,0 5px var(--ink)}
 .tokens strong{font:bold 18px monospace;color:var(--mint)}

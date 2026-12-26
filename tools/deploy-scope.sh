@@ -6,7 +6,7 @@
 # game (shared scripts such as wallet.js or card-motion.js, the workflow, the test server) turns
 # every group on, so a change that can affect several games is still checked everywhere.
 set -euo pipefail
-groups=(cloverpit century splendor catan cept balatro second salon cards ww lesson lobby landlord guseulbi gambonanza ins rh dng passant insider)
+groups=(cloverpit century splendor catan cept balatro second salon cards ww lesson lobby landlord guseulbi gambonanza ins rh dng passant insider stockdeck)
 declare -A on=()
 all=false
 base=${1:-}
@@ -46,6 +46,7 @@ else
       dist/guseulbi*|dist/art/guseulbi*|qa/guseulbi*) on[guseulbi]=1 ;;
       dist/landlord*|qa/landlord*|tools/build-landlord*) on[landlord]=1 ;;
       dist/insider*|qa/insider*) on[insider]=1 ;;
+      dist/stock_deck_building*|qa/stock_deck_building*) on[stockdeck]=1 ;;
       dist/gambonanza*|qa/gambonanza*|tools/build-gambonanza*|gambonanza-local.html) on[gambonanza]=1 ;;
       dist/ins-*|dist/ins.css|dist/inscryption*|qa/ins-*|qa/ins.mjs|tools/build-ins*|inscryption-local.html) on[ins]=1 ;;
       dist/rh-*|dist/rh.css|dist/roguehanafuda*|qa/rh-*|tools/build-rh*|roguehanafuda-local.html) on[rh]=1 ;;

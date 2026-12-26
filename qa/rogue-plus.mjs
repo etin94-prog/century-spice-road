@@ -85,6 +85,7 @@ function observation(id,g){
 // QA-only options. --first=9101 picks a fresh, non-overlapping seed block; --out writes elsewhere,
 // so the archived 3101/4101 results are never overwritten. --count and --names narrow a run.
 const opt=k=>process.argv.find(a=>a.startsWith('--'+k+'='))?.slice(k.length+3)
+// 블랙잭 던전: 3101..3220 overlaps the qa/dng-p3.mjs holdout (2049..4096); use --first=5001,6001 for new claims.
 const firsts=opt('first')?opt('first').split(',').map(Number):[3101,4101]
 const outDir=opt('out')?new URL(opt('out').replace(/\/?$/,'/'),new URL('../',import.meta.url)):dir
 mkdirSync(outDir,{recursive:true})

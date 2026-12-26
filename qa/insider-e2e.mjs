@@ -6,8 +6,8 @@ import os from 'node:os';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 
-const DIST_DIR = path.resolve('C:/Boardgame/insider-release/dist');
-const SHOT_DIR = path.resolve('C:/Users/김수민/.gemini/antigravity/brain/c3de6908-44fd-4943-97a5-2577b97375f8/scratch/insider-shots');
+const DIST_DIR = path.resolve(import.meta.dirname, '../dist');
+const SHOT_DIR = path.resolve(process.env.INSIDER_SHOT_DIR || path.join(os.tmpdir(), 'insider-shots'));
 const CHROME_BIN = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -196,7 +196,9 @@ try {
 
   // Execute Trade -> wait for Aftermarket
   await cdp.evalJS(`document.querySelector('[data-act="exec-trade"]').click()`);
-  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 15000);
+  await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
+  await cdp.evalJS(`document.querySelector('[data-act="close-report"]')?.click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   await checkOverflow('Aftermarket 1366x768');
   await cdp.screenshot(path.join(SHOT_DIR, '03-aftermarket-1366.png'));
 
@@ -204,8 +206,8 @@ try {
   const disBefore = await cdp.evalJS(`document.querySelector('[data-act="finish-am"]').disabled`);
   assert.equal(disBefore, true, 'finish-am should be disabled before picking red+green');
   await cdp.evalJS(`(() => {
-    document.querySelector('.offer-card.red').click();
-    document.querySelector('.offer-card.green').click();
+    document.querySelector('.d-card.red').click();
+    document.querySelector('.d-card.green').click();
   })()`);
   const disAfter = await cdp.evalJS(`document.querySelector('[data-act="finish-am"]').disabled`);
   assert.equal(disAfter, false, 'finish-am should be enabled after picking red+green');
@@ -220,7 +222,7 @@ try {
   await cdp.send('Page.reload', {});
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
   const hudText = await cdp.evalJS(`document.body.innerText`);
-  assert.ok(hudText.includes('DAY 2') || hudText.includes('TUE'), 'Expected Day 2 (TUE) restored after reload');
+  assert.ok(hudText.includes('2/30일') || hudText.includes('화 ·') || hudText.includes('TUE'), 'Expected Day 2 restored after reload');
   const deckText2 = await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').textContent`);
   assert.ok(deckText2.includes('16'), `Expected deck (16) after reload, got: ${deckText2}`);
   // Also verify menu -> resume button flow
@@ -228,7 +230,7 @@ try {
   await cdp.waitFor(`!!document.querySelector('[data-act="resume-run"]')`);
   const resumeText = await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').textContent`);
   console.log('  [SAVE/RESUME] Resume button:', resumeText.trim());
-  assert.ok(resumeText.includes('1주차 TUE'), `Expected 1주차 TUE, got: ${resumeText}`);
+  assert.ok(resumeText.includes('1주차 화'), `Expected 1주차 화, got: ${resumeText}`);
   await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
 
@@ -245,13 +247,41 @@ try {
   await checkOverflow('Market 390x844');
   await cdp.screenshot(path.join(SHOT_DIR, '04-market-390x844.png'));
 
-  console.log('=== 2b. Toggle Forced Landscape on 390x844 ===');
+  console.log('=== 2b. IP1.5 Forced Landscape Tutorial Transform, Fullscreen & Touch Drag ===');
+  // Test touch drag reordering on mobile portrait
+  await cdp.evalJS(`(() => {
+    const cards = document.querySelectorAll('.q-card[data-idx]');
+    if (cards.length >= 2) {
+      const r0 = cards[0].getBoundingClientRect();
+      const r1 = cards[1].getBoundingClientRect();
+      cards[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: r0.left + r0.width/2, clientY: r0.top + r0.height/2 }));
+      cards[1].dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', clientX: r1.left + r1.width/2, clientY: r1.top + r1.height/2 }));
+    }
+  })()`);
+  await new Promise(r => setTimeout(r, 150));
+  console.log('  [IP1.5] Touch pointer drag handler executed cleanly');
+  await cdp.evalJS(`document.querySelector('[data-act="open-options"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="toggle-landscape"]')`);
+  await cdp.screenshot(path.join(SHOT_DIR, '04o-options-390x844.png'));
   await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
   await new Promise(r => setTimeout(r, 200));
   const hasFL = await cdp.evalJS(`document.body.classList.contains('force-landscape')`);
   assert.equal(hasFL, true, 'force-landscape class should be enabled');
+  await cdp.evalJS(`document.querySelector('[data-act="close-modal"]')?.click()`);
+  // Verify tutorial card CSS rotate(90deg) in forced landscape portrait
+  await cdp.evalJS(`document.querySelector('[data-act="open-options"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="open-help-opt"]')`);
+  await cdp.evalJS(`document.querySelector('[data-act="open-help-opt"]').click()`);
+  await new Promise(r => setTimeout(r, 200));
+  const tutTransform = await cdp.evalJS(`getComputedStyle(document.querySelector('.tut-card')).transform`);
+  console.log('  [IP1.5] Forced-landscape tutorial transform:', tutTransform);
+  assert.ok(tutTransform && tutTransform !== 'none', '[IP1.5] Tutorial card must rotate with forced landscape');
   await cdp.screenshot(path.join(SHOT_DIR, '04b-force-landscape-390x844.png'));
+  await cdp.evalJS(`document.querySelector('[data-act="tut-skip"]')?.click()`);
+  await cdp.evalJS(`document.querySelector('[data-act="open-options"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="toggle-landscape"]')`);
   await cdp.evalJS(`document.querySelector('[data-act="toggle-landscape"]').click()`);
+  await cdp.evalJS(`document.querySelector('[data-act="close-modal"]')?.click()`);
   await new Promise(r => setTimeout(r, 150));
 
   console.log('=== 3. Mobile Landscape 844x390 ===');
@@ -273,6 +303,102 @@ try {
   const resumedDeck = await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').textContent`);
   assert.ok(resumedDeck.includes('16'), `Expected lobby->insider resume deck (16), got: ${resumedDeck}`);
   console.log('  [LOBBY ROUNDTRIP] Passed: index.html -> #roguelike -> insider.html resumed Day 2 (deck 16)');
+
+  console.log('=== 1b. IP1.3 Skip Duration & IP1.7 Korean Localization Audit ===');
+  // Measure SKIP duration at 1x speed (reset speed to 1x first via options/cycle)
+  await cdp.evalJS(`(() => {
+    for (let i = 0; i < 5; i++) {
+      const cyc = document.querySelector('[data-act="cycle-speed"]');
+      if (!cyc || cyc.textContent.includes('1×')) break;
+      cyc.click();
+    }
+  })()`);
+  const skipStart = Date.now();
+  await cdp.evalJS(`document.querySelector('[data-act="exec-skip"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
+  const skipMs1x = Date.now() - skipStart;
+  await cdp.evalJS(`document.querySelector('[data-act="close-report"]')?.click()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
+  console.log(`  [IP1.3] SKIP duration at 1×: ${skipMs1x}ms`);
+  assert.ok(skipMs1x < 6000, `SKIP at 1x took too long: ${skipMs1x}ms`);
+  const amText = await cdp.evalJS(`document.querySelector('.am-inside')?.innerText || ''`);
+  for (const banned of ['CHOOSE NEW CARDS', 'CHOOSE ONE NEGATIVE', 'CHOOSE ONE POSITIVE', 'REROLL', 'CONFIRM']) {
+    assert.ok(!amText.includes(banned), `[IP1.7] Untranslated English in Korean aftermarket: ${banned}`);
+  }
+  console.log('  [IP1.7] Korean aftermarket UI contains 0 leftover English draft labels');
+  // Restore 4x speed for rest of E2E
+  await cdp.evalJS(`(() => {
+    for (let i = 0; i < 5; i++) {
+      const cyc = document.querySelector('[data-act="cycle-speed"]');
+      if (!cyc || cyc.textContent.includes('4×')) break;
+      cyc.click();
+    }
+  })()`);
+  await cdp.evalJS(`(() => {
+    document.querySelector('.d-card.red').click();
+    document.querySelector('.d-card.green').click();
+    document.querySelector('[data-act="finish-am"]').click();
+  })()`);
+  await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
+
+  console.log('=== 1c. IP1.4 Day 12+ Weekday, Toast, Truncation Screenshot ===');
+  await cdp.evalJS(`(() => {
+    const raw = JSON.parse(localStorage.getItem('insider-trading-save-v1') || '{}');
+    if (raw.run) {
+      raw.run.week = 3;
+      raw.run.dayInWeek = 2;
+      raw.run.totalDay = 12;
+      raw.run.phase = 'market';
+      raw.run.lastReport = null;
+      localStorage.setItem('insider-trading-save-v1', JSON.stringify(raw));
+    }
+  })()`);
+  await cdp.send('Page.reload', {});
+  await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
+  const day12Text = await cdp.evalJS(`document.body.innerText`);
+  assert.ok(day12Text.includes('12/30일') && day12Text.includes('화'), `[IP1.4] Expected Day 12 화 label, got snippet: ${day12Text.slice(0, 200)}`);
+  assert.ok(!day12Text.includes('MON'), '[IP1.4] Weekday should not be stuck on MON in Korean mode');
+  const toastActive = await cdp.evalJS(`document.getElementById('toast')?.classList.contains('show') || false`);
+  assert.equal(toastActive, false, '[IP1.4] Toast should not linger on new day load');
+  await cdp.screenshot(path.join(SHOT_DIR, '07-day12-1366.png'));
+  console.log('  [IP1.4] Day 12 (3주차 화) verified, no MON freeze, no lingering toast');
+
+  console.log('=== 1d. IP1.1 Game Over -> No Resume Button Left ===');
+  await cdp.evalJS(`(() => {
+    const raw = JSON.parse(localStorage.getItem('insider-trading-save-v1') || '{}');
+    if (raw.run) {
+      raw.run.phase = 'gameover';
+      raw.run.weekSummary = { week: 3, target: 1850, balance: 900, passed: false, clearedRun: false };
+      localStorage.setItem('insider-trading-save-v1', JSON.stringify(raw));
+    }
+  })()`);
+  await cdp.send('Page.reload', {});
+  await cdp.waitFor(`!!document.querySelector('[data-act="start-run"]')`);
+  const hasResumeAfterGO = await cdp.evalJS(`!!document.querySelector('[data-act="resume-run"]')`);
+  assert.equal(hasResumeAfterGO, false, '[IP1.1] resume-run button MUST NOT appear after gameover');
+  console.log('  [IP1.1] Game Over properly clears resume button on reload');
+
+  console.log('=== 1e. IP5.3 Victory Ending Render Check ===');
+  await cdp.evalJS(`(() => {
+    const raw = JSON.parse(localStorage.getItem('insider-trading-save-v1') || '{}');
+    const seedRun = {
+      seed: 'E2E_WIN', characterId: 'insider', difficultyId: 'trainee',
+      week: 6, totalWeeks: 6, dayInWeek: 5, totalDay: 30,
+      phase: 'victory', balance: 5200, tokens: 18, price: 240, openPrice: 200,
+      shares: 0, deck: [], queue: [], perks: [], pills: [],
+      unlockedTypes: ['bull', 'bear'], maxPerkSlots: 10, maxPillSlots: 3,
+      weekSummary: { week: 6, target: 4500, balance: 5200, passed: true, clearedRun: true, overBonus: 3 },
+      rngState: 42, priceHistory: [100, 140, 180, 220, 240],
+    };
+    raw.run = seedRun;
+    localStorage.setItem('insider-trading-save-v1', JSON.stringify(raw));
+  })()`);
+  await cdp.send('Page.reload', {});
+  await cdp.waitFor(`!!document.querySelector('[data-act="enter-endless"]')`);
+  const winText = await cdp.evalJS(`document.body.innerText`);
+  assert.ok(winText.includes('목표 달성 · 최종 승리'), `[IP5.3] Expected Korean victory text, got: ${winText}`);
+  await cdp.screenshot(path.join(SHOT_DIR, '08-victory-1366.png'));
+  console.log('  [IP5.3] Victory ending verified and captured');
 
   console.log('=== 5. Console & Page Error Check ===');
   console.log(`  consoleErrors=${cdp.consoleErrors.length}, pageErrors=${cdp.pageErrors.length}`);

@@ -330,8 +330,9 @@ function quarto(s) {
       ? "상대가 놓을 말을 골라 건네세요."
       : attr(s.gift) + " 말을 놓으세요.",
   );
+  // P7-3: 쿼토 판 제목. 예전 "공방"은 아줄 용어였고 아줄 접시 꾸밈(salon-workshop.mjs)까지 잘못 걸렸다.
   v.show(
-    "공방",
+    "판",
     s.board.map((x) =>
       tile(x == null ? "·" : attr(x), x == null ? 7 : x & 2 ? 3 : 1),
     ),

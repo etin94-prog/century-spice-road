@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset=".55" stop-color="#1a2140"/><stop offset="1" stop-color="#3a1f3a"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#ffd34e" stop-opacity=".5"/><stop offset="1" stop-color="#ffd34e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="up" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#c9283a"/><stop offset="1" stop-color="#ff6b78"/></linearGradient>
+    <linearGradient id="dn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6aa8ff"/><stop offset="1" stop-color="#1f5fd0"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e9dfc8"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <!-- 여의도 스카이라인 -->
+  <g fill="#0a0d18">
+    <path d="M0 512V330h34v-26h30v26h22v-70h14v-18h10v18h14v70h26v-44h40v44h20V250h16v-22h12v22h16v112h24v-52h38v52h22v-92h46v92h20v-40h34v40h26V300h44v212z"/>
+  </g>
+  <g fill="#ffd34e" opacity=".55">
+    <rect x="92" y="270" width="6" height="8"/><rect x="104" y="290" width="6" height="8"/><rect x="92" y="312" width="6" height="8"/><rect x="232" y="262" width="6" height="8"/><rect x="246" y="284" width="6" height="8"/><rect x="232" y="308" width="6" height="8"/>
+    <rect x="352" y="282" width="6" height="8"/><rect x="372" y="300" width="6" height="8"/><rect x="352" y="322" width="6" height="8"/><rect x="474" y="316" width="6" height="8"/><rect x="484" y="336" width="6" height="8"/><rect x="24" y="344" width="6" height="8"/>
+  </g>
+  <!-- 뒤로 흐르는 캔들 -->
+  <g stroke-linecap="round" stroke-width="5" opacity=".9">
+    <g stroke="#3f82f0"><path d="M44 176v96"/><path d="M148 150v104"/></g>
+    <rect x="30" y="194" width="28" height="56" rx="4" fill="url(#dn)"/><rect x="134" y="170" width="28" height="62" rx="4" fill="url(#dn)"/>
+    <g stroke="#f04452"><path d="M96 140v108"/><path d="M364 66v112"/><path d="M416 36v108"/><path d="M468 22v84"/></g>
+    <rect x="82" y="160" width="28" height="66" rx="4" fill="url(#up)"/><rect x="350" y="86" width="28" height="70" rx="4" fill="url(#up)"/><rect x="402" y="52" width="28" height="70" rx="4" fill="url(#up)"/><rect x="454" y="34" width="28" height="52" rx="4" fill="url(#up)"/>
+  </g>
+  <path d="M20 262 96 190l52 26 96-84 60 30 64-70 54-34 50-30" fill="none" stroke="#ffd34e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
+  <path d="M492 28l-30 4 20 22z" fill="#ffd34e" opacity=".85"/>
+  <!-- 곰 카드 -->
+  <g transform="rotate(-14 150 370)">
+    <rect x="62" y="268" width="170" height="226" rx="18" fill="#10131a" opacity=".45" transform="translate(6 8)"/>
+    <rect x="62" y="268" width="170" height="226" rx="18" fill="url(#paper)" stroke="#10131a" stroke-width="6"/>
+    <rect x="76" y="282" width="142" height="198" rx="10" fill="none" stroke="#3182f6" stroke-width="3"/>
+    <circle cx="96" cy="302" r="17" fill="#3182f6" stroke="#10131a" stroke-width="4"/>
+    <path d="M89 298h14l-7 12z" fill="#fff"/>
+    <g fill="#2a3a5c"><circle cx="118" cy="352" r="15"/><circle cx="178" cy="352" r="15"/><ellipse cx="148" cy="392" rx="46" ry="42"/></g>
+    <g fill="#8fb4ff"><circle cx="118" cy="352" r="7"/><circle cx="178" cy="352" r="7"/><ellipse cx="148" cy="408" rx="20" ry="15"/></g>
+    <g fill="#10131a"><circle cx="132" cy="384" r="5"/><circle cx="164" cy="384" r="5"/><ellipse cx="148" cy="402" rx="7" ry="5"/></g>
+    <path d="M96 450l26 12 22-10 30 18 26-6" fill="none" stroke="#3182f6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- 황소 카드 -->
+  <g transform="rotate(11 350 360)">
+    <rect x="266" y="246" width="176" height="234" rx="18" fill="#10131a" opacity=".45" transform="translate(6 8)"/>
+    <rect x="266" y="246" width="176" height="234" rx="18" fill="url(#paper)" stroke="#10131a" stroke-width="6"/>
+    <rect x="280" y="260" width="148" height="206" rx="10" fill="none" stroke="#f04452" stroke-width="3"/>
+    <circle cx="300" cy="280" r="17" fill="#f04452" stroke="#10131a" stroke-width="4"/>
+    <path d="M293 285h14l-7-12z" fill="#fff"/>
+    <g fill="none" stroke="#10131a" stroke-width="9" stroke-linecap="round"><path d="M314 338c-22-6-30-24-26-42"/><path d="M394 338c22-6 30-24 26-42"/></g>
+    <g fill="none" stroke="#fff3d0" stroke-width="5" stroke-linecap="round"><path d="M314 338c-22-6-30-24-26-42"/><path d="M394 338c22-6 30-24 26-42"/></g>
+    <path d="M310 340c0-20 88-20 88 0l-8 58c-4 26-68 26-72 0z" fill="#8a2a34"/>
+    <ellipse cx="354" cy="404" rx="30" ry="20" fill="#ffb9a8"/>
+    <g fill="#fff3d0"><circle cx="334" cy="362" r="9"/><circle cx="374" cy="362" r="9"/></g><path d="M322 348l20 7M386 348l-20 7" stroke="#10131a" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#10131a"><circle cx="335" cy="363" r="4.5"/><circle cx="373" cy="363" r="4.5"/><ellipse cx="344" cy="404" rx="4" ry="6"/><ellipse cx="364" cy="404" rx="4" ry="6"/></g>
+    <path d="M343 418a11 11 0 0 0 22 0" fill="none" stroke="#ffd34e" stroke-width="5"/>
+    <path d="M298 452l28-20 20 10 34-28 26 8" fill="none" stroke="#f04452" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- 가운데 충돌 -->
+  <g transform="translate(250 332)">
+    <path d="M0-46 10-14 42-26 20 0 46 16 14 16 8 48-6 20-36 36-20 8-48-6-16-10-28-40z" fill="#ffd34e" stroke="#10131a" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M0-20 5-5 20-8 9 3 19 12 5 10 2 24-4 10-16 16-9 4-20-4-7-6-11-18z" fill="#fff"/>
+  </g>
+</svg>

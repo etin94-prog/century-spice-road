@@ -434,6 +434,7 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
 @media (max-width:760px){aside>.journey{grid-column:1/-1}}
 .cardtip{display:grid;gap:2px;margin-top:4px;font-size:.85em;max-width:34em;text-align:center}
 .cardtip b{color:#ffc44e}
+.discardtip{font-size:max(12px,.85em)}
 
 /* boss feedback while a hand resolves */
 .rule b{color:#ff8a8f;margin-right:.3em}
@@ -456,7 +457,7 @@ label:has(>#guide){display:inline-flex;align-items:center;gap:10px;min-height:44
  .counts>div:nth-child(5){display:none}
  .tools{grid-template-columns:repeat(4,1fr);gap:3px}.tools>button{font-size:.8em;padding:2px;min-height:30px}
  .tools .quick button{min-height:28px;font-size:.78em}.tools .quick button span{display:none}
- .cardtip{font-size:.78em;margin-top:2px}
+ .cardtip{font-size:max(11px,.78em);margin-top:2px}.discardtip{font-size:12px}
 }
 @media(max-height:420px) and (orientation:landscape){
  .journey small{display:none}
@@ -774,8 +775,8 @@ body:not(.contrast) :is(.bossin,.objective) .chip.b2 i{opacity:0}
 [data-budget]{flex-basis:100%;width:100%;text-align:center}
 /* E1-P4c touch targets (2026-12-19): 44px wherever the layout has room; on short
    landscape screens the side panel keeps its size and gets a larger invisible tap
-   area instead. Orange buttons darkened to 4.6:1 against white text. */
-.orange{background:#b9590a}
+   area instead. Button colours darkened to at least 5.2:1 against the cream text. */
+.orange{background:#a44d06}.blue{background:#136ba8}.red{background:#b83230}.green{background:#1c7056}
 @media not all and (orientation:landscape) and (max-height:550px){
  :is(button,select,input,.title a,dialog>a):not(.tile):not(.playing):not(.pile){min-height:44px}
 }

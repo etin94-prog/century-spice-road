@@ -5,17 +5,17 @@ import { tableGuides } from "./salon-new-data.mjs";
 import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
-import { lessons, seatsFor } from "./salon-lesson.mjs?v=six-2";
-import { pointName } from "./salon-go.mjs";
-import { tiles } from "./salon-tiles.mjs";
-import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs";
+import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
+import { pointName } from "./salon-go.mjs?v=p7-1";
+import { tiles } from "./salon-tiles.mjs?v=p7-3";
+import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";
 import {
   engines,
   start,
   applySeat,
   browserAction,
   setPace,
-} from "./salon-room-engine.mjs";
+} from "./salon-room-engine.mjs?v=p7-3";
 const bonus = ["go", "9줄 바둑", "GO", "", null, 2];
 const catalog = [...games.slice(0,20), bonus, ...games.slice(20)];
 const game =
@@ -179,7 +179,7 @@ let onlineSource = null;
 document.title = name + " · 모바일 보드게임";
 $("rule").textContent =
   tableGuides[id] ?? guides[catalog.indexOf(game)] ??
-  "흑 선공, 백 덤 6.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 양쪽이 연속 통과하면 사석을 표시하고 두 사람이 계가에 동의합니다. 이견이 있으면 대국을 재개하세요. 남은 돌과 둘러싼 빈집을 합산합니다.";
+  "흑 선공, 백 덤 7.5집입니다. 활로가 없는 상대 돌을 잡습니다. 자살수와 같은 판 모양의 반복은 금지합니다. 양쪽이 연속 통과하면 사석을 표시하고 두 사람이 계가에 동의합니다. 이견이 있으면 대국을 재개하세요. 남은 돌과 둘러싼 빈집을 합산합니다.";
 $("more").hidden = Boolean(family);
 $("more").href =
   "https://boardgamearena.com/gamepanel?game=" +

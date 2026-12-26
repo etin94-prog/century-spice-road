@@ -103,7 +103,7 @@ function summary(entry){
 function account(){
  if(!storage)return '이 기기에 자동 저장됩니다.'
  const c=storage.conflict
- return '<p role="status">'+esc(storage.owner||'게스트')+' · '+esc(storage.status)+'</p>'+
+ return '<p role="status">'+(storage.owner?esc(storage.owner)+' · ':'')+esc(storage.status)+'</p>'+
   (storage.owner?row(btn('account','계정 관리')+btn('sync','지금 동기화')):row(btn('account','로그인')+btn('register','아이디 만들기')))+
   (c?'<p>두 기기에서 진행했습니다. 이어갈 기록을 고르세요. 다른 기록은 이 기기에 백업됩니다.</p><p>'+summary(c.local)+'</p>'+btn('localSave','이 기기 기록 사용')+'<p>'+summary(c.remote)+'</p>'+btn('remoteSave','서버 기록 사용'):'')+
   (!c&&storage.backups.length?'<details><summary>이전 기록 복원</summary>'+storage.backups.map(x=>'<p>'+summary(x)+'</p>'+btn('restore '+x.rev,'이 기록 복원')).join('')+'</details>':'')

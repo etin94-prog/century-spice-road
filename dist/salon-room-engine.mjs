@@ -1,10 +1,10 @@
 import { state, withBoardRandom, pawn } from "./salon-core.mjs";
-import { tiles } from "./salon-tiles.mjs";
+import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { cards } from "./salon-cards.mjs";
 import { market } from "./salon-market.mjs";
-import { risk, sealSet, sealCode, findSet, setLimit } from "./salon-risk.mjs";
+import { risk, sealSet, sealCode, findSet, setLimit } from "./salon-risk.mjs?v=p7-1";
 import { sample, sampled } from "./salon-sample.mjs";
-import { go, goAI, pointName } from "./salon-go.mjs";
+import { go, goAI, pointName } from "./salon-go.mjs?v=p7-1";
 import { originalEngines, secretOriginals } from "./salon-originals.mjs";
 export const engines = { go, ...tiles, ...cards, ...market, ...risk, ...originalEngines };
 export function start(id, roles, random) {

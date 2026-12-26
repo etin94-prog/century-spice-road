@@ -4,7 +4,7 @@ import * as P from './balatro-progress.mjs?v=chain-1'
 import * as D from './balatro-data.mjs?v=chain-1'
 import * as E from './balatro-engine.mjs?v=e1-1'
 import * as S from './balatro-score.mjs?v=e1-1'
-import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=planet-1'
+import {audio,sound,background,logo,stinger} from './balatro-fx.mjs?v=audio-1'
 import * as T from './balatro-story.mjs?v=story-1'
 import * as H from './balatro-help.mjs?v=chain-1'
 const $=q=>document.querySelector(q),app=$('#app'),modal=$('#modal'),keys=Object.keys
@@ -390,8 +390,22 @@ function cardTip(){
  const chosen=cards.filter(c=>sel.includes(c.id)),list=[...new Set((chosen.length?chosen:cards).map(c=>c.e))]
  return list.length?'<small class="hint cardtip">'+list.slice(0,2).map(e=>'<span><b>'+esc(cardTips[e].split(' · ')[0])+'</b> '+esc(cardTips[e].split(' · ').slice(1).join(' · '))+'</span>').join('')+'</small>':''
 }
+// Until the first win, antes 1-2 remind the player that weak hands can be thrown away for free (E1-P4f:
+// bots that never discard clear ante 1 in 47% of runs, 85% when they follow this line).
+function discardTip(){
+ if(stats.wins||s.challenge||s.ante>2||!s.dis||s.hidden.length||talk()||['delay','banner','green','ramen'].some(k=>S.has(s,k)))return ''
+ const cards=E.cards(s,s.hand),best={i:-1,ids:[]}
+ const visit=(a,start)=>{
+  if(a.length&&(!s.forced||a.some(c=>c.id===s.forced))){const h=S.detect(s,a);if(!h.blocked&&h.i>best.i)Object.assign(best,{i:h.i,ids:a})}
+  if(a.length<5)for(let i=start;i<cards.length;i++)visit([...a,cards[i]],i+1)
+ }
+ visit([],0)
+ if(best.i<0||best.i>1)return ''
+ return '<small class="hint cardtip discardtip"><span>지금 손패는 <b>'+D.hands[best.i][0]+'</b>까지예요. 필요 없는 카드를 <b>버리면</b> 핸드를 쓰지 않고 새 카드를 받아요. (버리기 '+s.dis+'회)</span></small>'
+}
 function play(){
- return '<div class="stage" id="stage">'+(s.last?btn('log',s.last.name+'　+'+fmt(s.last.total)+'　›','last'):'<span class="hint">최대 5장을 선택해 플레이하거나 버리세요.</span>')+cardTip()+'</div>'+hand()+
+ const tip=cardTip()||discardTip()
+ return '<div class="stage" id="stage">'+(s.last?btn('log',s.last.name+'　+'+fmt(s.last.total)+'　›','last'):tip.includes('discardtip')?'':'<span class="hint">최대 5장을 선택해 플레이하거나 버리세요.</span>')+tip+'</div>'+hand()+
  '<small class="handcount">'+s.hand.length+' / '+E.size(s)+'</small><div class="actions">'+btn('play','핸드 플레이','blue big',!sel.length)+
  '<div class="sorting">정렬'+row(btn('sort rank','숫자',s.sort==='rank'?'orange':''),btn('sort suit','무늬',s.sort==='suit'?'orange':''))+'</div>'+btn('discard',s.challenge===18?'버리기 −$1':'버리기','red big',!sel.length||!s.dis)+btn('deckview',back(s.deck)+'<small>'+s.pile.length+'/'+s.cards.length+'</small>','pile')+'</div>'+
  '<div class="adjust">'+(sel.length===1?btn('move -1','←')+btn('cardinfo','카드 정보')+btn('move 1','→'):'')+(sel.length>1?btn('selected','순서 변경'):'')+(sel.length?btn('clear','선택 해제'):'')+'</div>'
@@ -428,7 +442,8 @@ function lossSummary(){
  if(s.ante>=3&&!xmult)tips.push('마지막 핸드에 ×배수 조커가 없었어요. 앤티가 오를수록 목표가 빠르게 커져서 ×배수가 필요해요.')
  if(s.ante>=3&&lv<=2&&total>=6)tips.push(D.hands[most][0]+'을(를) '+s.played[most]+'번 썼지만 레벨이 '+lv+'이에요. 행성 카드·천체 팩으로 주력 족보를 키워 보세요.')
  if(free>=2)tips.push('조커 슬롯이 '+free+'칸 비어 있었어요. 싼 조커라도 채우면 점수가 늘어요.')
- if(s.dis>0)tips.push('버리기를 '+s.dis+'번 남긴 채 끝났어요. 버리기로 더 좋은 패를 찾을 수 있었어요.')
+ // Early losses are mostly unused discards, so that advice comes first there.
+ if(s.dis>0)tips.splice(s.ante<=2&&s.dis>1?(s.last?.reason?1:0):tips.length,0,'버리기를 '+s.dis+'번 남긴 채 끝났어요. 버리기는 핸드를 쓰지 않으니, 약한 패는 버리고 더 좋은 패를 찾아 보세요.')
  if(s.money>=20)tips.push('$'+s.money+'를 남겼어요. 이자도 좋지만, 위기 땐 조커·리롤에 쓰는 게 나아요.')
  if(!tips.length)tips.push(pct>=80?'아깝게 졌어요! 같은 시드로 다시 하면 이번엔 넘을 수 있을지도요.':'초반에 칩·배수 조커를 모아 두면 중반이 훨씬 편해져요.')
  return '<section class="losswhy"><h3>왜 졌을까?</h3>'+

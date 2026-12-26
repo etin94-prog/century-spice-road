@@ -8,7 +8,8 @@ import {
   getActionCost, getShopPrices, calcDailyInterest, canShortSell, canSkipDay
 } from '../dist/insider-engine.mjs';
 import { CARDS, PERKS, PILLS, EVENTS, CHARACTERS, DIFFICULTIES, TYPES } from '../dist/insider-data.mjs';
-import { addPerkStack } from '../dist/insider-effects.mjs';
+import { addPerkStack, chanceWithLucky } from '../dist/insider-effects.mjs';
+import { Rng } from '../dist/insider-rng.mjs';
 
 let passed = 0;
 function test(name, fn) {
@@ -194,6 +195,229 @@ test('Falling Knife Upgrade & Lord of the Flies ROT work', () => {
   assert.equal(rotCard(lf, 0).ok, true);
   assert.equal(lf.deck.length, beforeDeck - 1);
   assert.equal(lf.tokens, beforeTok + 2);
+});
+
+test('Daily queue Move/Discard: discard (0) then move costs 1 token (shared free action)', () => {
+  const s = createRun({ seed: 'FREE1', characterId: 'insider', difficultyId: 'trainee' });
+  assert.equal(s.tokens, 5);
+  assert.equal(getActionCost(s, 'discard'), 0);
+  const d = discardCard(s, 0);
+  assert.equal(d.ok, true);
+  assert.equal(d.cost, 0);
+  assert.equal(s.tokens, 5);
+  assert.equal(getActionCost(s, 'move'), 1);
+  const m = moveCard(s, 0, 1);
+  assert.equal(m.ok, true);
+  assert.equal(m.cost, 1);
+  assert.equal(s.tokens, 4);
+});
+
+test('Aftermarket perk box locks next day until perk picked/skipped with clear reason', () => {
+  const s = createRun({ seed: 'PERKLOCK1', characterId: 'insider', difficultyId: 'trainee' });
+  s.tokens = 50;
+  executeDay(s, 'skip');
+  assert.equal(s.phase, 'aftermarket');
+  assert.equal(pickDraftCard(s, 'red', 0).ok, true);
+  assert.equal(pickDraftCard(s, 'green', 0).ok, true);
+  assert.equal(canFinishAftermarket(s), true);
+  assert.equal(openPerkBox(s).ok, true);
+  assert.equal(canFinishAftermarket(s), false);
+  const blocked = finishAftermarket(s);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.reason, /특전/);
+  assert.equal(skipPerkBox(s).ok, true);
+  assert.equal(canFinishAftermarket(s), true);
+  assert.equal(finishAftermarket(s).ok, true);
+});
+
+test('Shop offers 2 distinct pills (no duplicates) across 40 seeds, including demand shock refill', () => {
+  for (let i = 0; i < 40; i++) {
+    const s = createRun({ seed: 'SHOP' + i, characterId: 'insider', difficultyId: 'trainee' });
+    s.tokens = 50;
+    s.eventId = 'demand_shock_e';
+    executeDay(s, 'skip');
+    assert.equal(s.shop.pills.length, 2);
+    assert.notEqual(s.shop.pills[0].pillId, s.shop.pills[1].pillId, `Duplicate shop pills on seed SHOP${i}`);
+    assert.equal(buyPill(s, 0).ok, true);
+    assert.notEqual(s.shop.pills[0].pillId, s.shop.pills[1].pillId, `Duplicate pill after demand shock refill on seed SHOP${i}`);
+  }
+});
+
+test('Draft offers 3 distinct cards per side across 40 seeds (already fixed in v8)', () => {
+  for (let i = 0; i < 40; i++) {
+    const s = createRun({ seed: 'DRF' + i, characterId: 'insider', difficultyId: 'trainee' });
+    executeDay(s, 'skip');
+    const redIds = s.draft.red.map(o => o.cardId);
+    const greenIds = s.draft.green.map(o => o.cardId);
+    assert.equal(new Set(redIds).size, redIds.length, `Duplicate red draft on DRF${i}: ${redIds}`);
+    assert.equal(new Set(greenIds).size, greenIds.length, `Duplicate green draft on DRF${i}: ${greenIds}`);
+  }
+});
+
+test('The Mirror transforms queue temporarily and restores original cardIds after day ends', () => {
+  const s = createRun({ seed: 'MIRROR1', characterId: 'insider', difficultyId: 'trainee' });
+  s.queue = [
+    { uid: 'm0', cardId: 'the_mirror', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'm1', cardId: 'bull_5', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'm2', cardId: 'bear_1', bonusPct: 0, bonusTriggers: 0 },
+  ];
+  s.deck = s.queue;
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  assert.equal(s.queue[0].cardId, 'the_mirror');
+  assert.equal(s.queue[1].cardId, 'bull_5');
+  assert.equal(s.queue[2].cardId, 'bear_1');
+});
+
+test('Psychedelic guarantees rare cards across all 3 draft slots when rare pool allows', () => {
+  for (let i = 0; i < 20; i++) {
+    const s = createRun({ seed: 'PSY' + i, characterId: 'insider', difficultyId: 'trainee' });
+    s.unlockedTypes = ['bull', 'bear', 'investor', 'system', 'bird'];
+    s.psychedelicNext = true;
+    executeDay(s, 'skip');
+    for (const o of [...s.draft.red, ...s.draft.green]) {
+      const def = CARDS.find(c => c.id === o.cardId);
+      assert.equal(def?.rarity, 'rare', `Expected rare on PSY${i}, got ${o.cardId} (${def?.rarity})`);
+    }
+  }
+});
+
+test('Computer rare draft rate is strictly higher (~2x) than Insider across 400 drafts', () => {
+  const countRares = (charId) => {
+    let rares = 0, total = 0;
+    for (let i = 0; i < 200; i++) {
+      const s = createRun({ seed: 'CMP' + i, characterId: charId, difficultyId: 'trainee' });
+      executeDay(s, 'skip');
+      // Check slots 0 and 2 (slot 1 is special-guaranteed)
+      for (const side of [s.draft.red, s.draft.green]) {
+        for (const idx of [0, 2]) {
+          total++;
+          const def = CARDS.find(c => c.id === side[idx].cardId);
+          if (def?.rarity === 'rare') rares++;
+        }
+      }
+    }
+    return rares / total;
+  };
+  const baseRate = countRares('insider');
+  const compRate = countRares('computer');
+  assert.ok(compRate > baseRate * 1.5, `Expected Computer rare rate (${compRate.toFixed(3)}) > 1.5x Insider (${baseRate.toFixed(3)})`);
+});
+
+test('Poacher never shrinks deck below 4 cards', () => {
+  const s = createRun({ seed: 'POACH1', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s, 'poacher', 10);
+  s.deck = Array.from({ length: 6 }, (_, i) => ({ uid: 'p' + i, cardId: 'bull_1', bonusPct: 0, bonusTriggers: 0 }));
+  s.queue = [...s.deck];
+  executeDay(s, 'skip');
+  assert.ok(s.deck.length >= 4, `Poacher shrank deck below 4: ${s.deck.length}`);
+});
+
+test('New day clears previous day lastReport candles so yesterday candles do not linger', () => {
+  const s = createRun({ seed: 'CLEAR1', characterId: 'insider', difficultyId: 'trainee' });
+  executeDay(s, 'skip');
+  assert.ok(s.lastReport && Array.isArray(s.lastReport.ticks));
+  pickDraftCard(s, 'red', 0);
+  pickDraftCard(s, 'green', 0);
+  assert.equal(finishAftermarket(s).ok, true);
+  assert.equal(s.lastReport, null);
+  assert.equal(s.dayInWeek, 2);
+});
+
+test('IP1.2: Narcotic locks first 3 cards and keeps them at front of next day queue', () => {
+  const s = createRun({ seed: 'NARC1', characterId: 'insider', difficultyId: 'trainee' });
+  const front3 = s.queue.slice(0, 3).map(q => q.uid);
+  s.pills = ['narcotic'];
+  assert.equal(usePill(s, 0).ok, true);
+  assert.ok(s.queue.slice(0, 3).every(q => q.locked));
+  executeDay(s, 'skip');
+  pickDraftCard(s, 'red', 0);
+  pickDraftCard(s, 'green', 0);
+  assert.equal(finishAftermarket(s).ok, true);
+  assert.equal(s.dayInWeek, 2);
+  assert.deepEqual(s.queue.slice(0, 3).map(q => q.uid), front3);
+});
+
+test('IP1.2: Lucky perk multiplies chanceWithLucky trigger rate by ~1.5x per stack (capped 0.95)', () => {
+  const s0 = createRun({ seed: 'LUCK0', characterId: 'insider', difficultyId: 'trainee' });
+  const s1 = createRun({ seed: 'LUCK1', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s1, 'lucky', 1);
+  const s2 = createRun({ seed: 'LUCK2', characterId: 'insider', difficultyId: 'trainee' });
+  addPerkStack(s2, 'lucky', 2);
+  const trial = (st, base, n = 4000) => {
+    const rng = new Rng(123456);
+    let hits = 0;
+    for (let i = 0; i < n; i++) if (chanceWithLucky(st, rng, base)) hits++;
+    return hits / n;
+  };
+  const r0 = trial(s0, 0.2);
+  const r1 = trial(s1, 0.2);
+  const r2 = trial(s2, 0.2);
+  assert.ok(r1 > r0 * 1.35 && r1 < r0 * 1.65, `Expected 1x Lucky (~0.30), got ${r1.toFixed(3)} vs base ${r0.toFixed(3)}`);
+  assert.ok(r2 > r1 * 1.35 && r2 < r1 * 1.65, `Expected 2x Lucky (~0.45), got ${r2.toFixed(3)} vs 1x ${r1.toFixed(3)}`);
+});
+
+test('IP1.6: Cub (아기 곰) drops price by -1% per bear card in queue', () => {
+  const s = createRun({ seed: 'CUB1', characterId: 'insider', difficultyId: 'trainee' });
+  s.price = 100;
+  s.queue = [
+    { uid: 'c0', cardId: 'cub', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'c1', cardId: 'bear_0', bonusPct: 0, bonusTriggers: 0 },
+    { uid: 'c2', cardId: 'bear_0', bonusPct: 0, bonusTriggers: 0 },
+  ];
+  s.deck = [...s.queue];
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  const cubTick = res.report.ticks.find(t => t.cardId === 'cub');
+  assert.equal(cubTick?.pct, -3, `Expected Cub tick pct=-3 for 3 bears, got ${cubTick?.pct}`);
+});
+
+test('IP3.2: Monday Stock Split halves high carry-over price while keeping mid-week guard', () => {
+  const s = createRun({ seed: 'SPLIT1', characterId: 'insider', difficultyId: 'trainee' });
+  s.dayInWeek = 5;
+  s.balance = 2500;
+  s.price = 3277;
+  s.weekSummary = { week: 3, target: 1850, balance: 2500, passed: true, clearedRun: false };
+  s.phase = 'week_summary';
+  proceedNextWeek(s);
+  assert.equal(s.balance, 1000);
+  assert.ok(s.lastSplit && s.lastSplit.factor === 8, `Expected 1:8 split for $3277->$409.63, got ${JSON.stringify(s.lastSplit)}`);
+  assert.ok(s.price <= 500 && s.price > 250, `Expected post-split price in (250,500], got ${s.price}`);
+});
+
+test('IP6.1a: Bribe (뇌물) adds exactly +$150 on TRADE settlement', () => {
+  const s = createRun({ seed: 'BRIBE_T', characterId: 'plutocrat', difficultyId: 'trainee' });
+  s.queue = [{ uid: 'b1', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 0 }];
+  s.deck = [...s.queue];
+  const before = s.balance;
+  const res = executeDay(s, 'trade');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 150, `Expected +$150 on trade, got ${s.balance - before}`);
+  assert.equal(res.report.profit, 150);
+});
+
+test('IP6.1b: Bribe (뇌물) adds exactly +$150 on SHORT settlement', () => {
+  const s = createRun({ seed: 'BRIBE_S', characterId: 'plutocrat', difficultyId: 'trainee' });
+  s.queue = [{ uid: 'b2', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 0 }];
+  s.deck = [...s.queue];
+  const before = s.balance;
+  const res = executeDay(s, 'short');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 150, `Expected +$150 on short, got ${s.balance - before}`);
+});
+
+test('IP6.1c & IP6.2: Bribe adds +$150 on SKIP and streak counts once/day per uid', () => {
+  const s = createRun({ seed: 'BRIBE_K', characterId: 'insider', difficultyId: 'trainee' });
+  const c1 = { uid: 'u1', cardId: 'bribe', streak: 0, uses: 0, bonusPct: 0, bonusTriggers: 2 };
+  const c2 = { uid: 'u2', cardId: 'bribe', streak: 2, uses: 0, bonusPct: 0, bonusTriggers: 0 };
+  s.queue = [c1];
+  s.deck = [c1, c2];
+  const before = s.balance;
+  const res = executeDay(s, 'skip');
+  assert.ok(res.ok);
+  assert.equal(s.balance - before, 450, `Expected +$450 (3 triggers x $150 at 1-day streak), got ${s.balance - before}`);
+  assert.equal(c1.streak, 1, '3 triggers in one day must count as 1 day streak');
+  assert.equal(c2.streak, 0, 'Unplayed copy must reset streak to 0');
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

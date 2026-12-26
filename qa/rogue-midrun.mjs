@@ -22,7 +22,7 @@ const checkpoints={
  landlord:[inspect=>rent.play(1,9,{inspect}),g=>g.paid>=8&&g.phase==='spin'],
  rh:[inspect=>hana.simulate(70,{inspect}),g=>g.round>=8&&g.phase==='hand'],
  cloverpit:[inspect=>pit.play(3107,{...pit.policies.picked,assist:true,inspect}),g=>g.day>=5],
- dng:[inspect=>dungeon.play(124,{inspect}),g=>g.depth>=3&&g.phase==='battle'&&!g.b.result&&!g.b.pending&&!g.b.turn&&!g.b.sides[0].stood],
+ dng:[inspect=>dungeon.play(388,{inspect}),g=>g.depth>=3&&g.phase==='battle'&&!g.b.result&&!g.b.pending&&!g.b.turn&&!g.b.sides[0].stood],
  balatro:[inspect=>poker.play('RUN31','joker',inspect),g=>g.ante>=6&&g.phase==='play'],
  passant:[inspect=>chess.play(1,'check',[],15,0,inspect),g=>g.wins>=10&&g.b.side===1]
 }

@@ -13,6 +13,11 @@ const defaultMeta = () => ({
   bestBalance: 0,
   tutorialDone: false,
   muted: false,
+  bgmMuted: false,
+  bgmVolume: 45,
+  sfxVolume: 70,
+  popupSize: 'large',
+  lang: 'ko',
   speed: 1,
   landscape: false,
 });
