@@ -1,4 +1,4 @@
-// TV mode for the popular board games whose hands or choices are secret. The PC shows the table to everyone and
+// TV mode for the popular board games: first those whose hands or choices are secret, then the open 2-4 player tables. The PC shows the table to everyone and
 // plays the computer seats; each phone (tv-pad.html) holds one player's cards and buttons. Seats 0..phones-1 are
 // phones, the rest are computer players. Rooms and phones go through tv-room.js; this file only knows the salon tables.
 import { pawn } from "./salon-core.mjs";
@@ -7,7 +7,17 @@ import { privateCards } from "./salon-private.mjs?v=1";
 const supported = new Set([
   "lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten",
   "museum-auction", "signal-court", "monsoon-regatta",
+  // Open tables (step 2): the board is on the TV, a phone holds the buttons for its own turn.
+  "azul", "lucky", "thanks", "coloretto", "stop", "worms",
+  "tidal-garden", "lantern-blocks", "ceramic-echo", "coral-terraces", "copper-lines", "postal-loop", "glacier-link",
+  "tidal-bridges", "herb-consortium", "clockwork-bazaar", "cloud-kitchen", "paper-embassy", "comet-vault", "tea-train",
+  "wind-pearl", "volcano-post",
 ]);
+// Counts kept secret in a game whose engine shows them to the player whose turn it is (No Thanks chips): on the TV and
+// on the other phones they read "비공개", on the owner's phone always the number.
+const hiddenCounts = {
+  thanks: { pattern: /^(나|AI [1-9]) · 칩 (?:\d+|비공개)$/, word: "칩", value: (s, i) => s.chips?.[i] },
+};
 // What the engines show only to the player whose turn it is.
 const secret = new Set(["내 패", "내 카드", "선택한 카드", "내 보유 카드"]);
 const params = new URLSearchParams(location.search);
@@ -40,6 +50,12 @@ const human = (p) => !!room?.started && p >= 0 && p < room.phones;
 // The engines name seat 0 "나" and the others "AI n". Each viewer reads its own seat as "나" and the others by name.
 function present(label, viewer) {
   if (typeof label !== "string") return label;
+  const hidden = hiddenCounts[hooks?.id]?.pattern.exec(label) && hiddenCounts[hooks.id];
+  if (hidden) {
+    const token = label.split(" · ")[0], owner = token === "나" ? 0 : Number(token.slice(3));
+    const shown = owner === viewer && room?.started ? hidden.value(hooks.s, owner) : "비공개";
+    label = token + " · " + hidden.word + " " + shown;
+  }
   if (!room?.started) return label.replace(/나(?= ·|의 차례|$| )/g, "1번");
   return label.replace(/AI [1-9]|나(?= ·|의 차례|$| )/g, (token) => {
     const i = token === "나" ? 0 : Number(token.slice(3));

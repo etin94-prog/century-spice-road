@@ -10,7 +10,7 @@
     return e;
   };
   const roomId = new URLSearchParams(location.search).get("room");
-  let seat = -1, view = null, wasMine = false, lock = null;
+  let seat = -1, view = null, wasMine = false, lock = null, picked = null, pickedRev = -1;
   const show = (part) => { for (const id of ["padJoin", "padWait", "padPlay"]) $(id).hidden = id !== part; };
   const fail = (e) => { $("padError").textContent = e.message || String(e); $("padEnter").disabled = false; };
 
@@ -76,6 +76,15 @@
     if (view.hand?.items.length) hand.append(group(view.hand.label, chips(view.hand.items), "pad-hand"));
     for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, chips(g.items), "pad-hand"));
 
+    drawMoves();
+
+    const info = $("padInfo").querySelector("div");
+    info.replaceChildren(...view.info.filter((g) => !g.secret).map((g) => group(g.label, chips(g.items))));
+    $("padLog").replaceChildren(...view.log.map((line) => make("li", "", line)));
+  }
+  // Many choices in several groups (a tile, then where to put it) come in two steps: the group first, then its choices.
+  // Choices named like board squares (A1, B3) are laid out as the board's grid so they match the TV.
+  function drawMoves() {
     const moves = $("padMoves");
     moves.replaceChildren();
     const byGroup = new Map();
@@ -83,23 +92,58 @@
       if (!byGroup.has(m.group)) byGroup.set(m.group, []);
       byGroup.get(m.group).push(m);
     }
-    for (const [name, list] of byGroup) {
-      const grid = make("div", "pad-moves" + (list.some((m) => m.label.length > 9) ? " wide" : ""));
-      for (const m of list) {
-        const b = make("button", "", m.label);
+    if (picked != null && (!byGroup.has(picked) || view.rev !== pickedRev)) picked = null;
+    const steps = view.moves.length > 12 && byGroup.size > 1;
+    if (steps && picked == null) {
+      const grid = make("div", "pad-moves wide");
+      for (const [name, list] of byGroup) {
+        const b = make("button", "pad-step", name + "  ·  " + list.length + "가지");
         b.type = "button";
-        b.onclick = () => choose(m, b);
+        b.onclick = () => { picked = name; pickedRev = view.rev; drawMoves(); };
         grid.append(b);
       }
-      moves.append(group(name === "선택" ? "고르기" : name, grid));
+      moves.append(group("먼저 고르기", grid));
+      return;
     }
-
-    const info = $("padInfo").querySelector("div");
-    info.replaceChildren(...view.info.filter((g) => !g.secret).map((g) => group(g.label, chips(g.items))));
-    $("padLog").replaceChildren(...view.log.map((line) => make("li", "", line)));
+    for (const [name, list] of byGroup) {
+      if (steps && name !== picked) continue;
+      moves.append(group(name === "선택" ? "고르기" : name, squares(list) || buttons(list)));
+    }
+    if (steps) {
+      const back = make("button", "pad-back", "← 다른 것 고르기");
+      back.type = "button";
+      back.onclick = () => { picked = null; drawMoves(); };
+      moves.append(back);
+    }
+  }
+  function moveButton(m) {
+    const b = make("button", "", m.label);
+    b.type = "button";
+    b.onclick = () => choose(m, b);
+    return b;
+  }
+  function buttons(list) {
+    const grid = make("div", "pad-moves" + (list.some((m) => m.label.length > 9) ? " wide" : ""));
+    grid.append(...list.map(moveButton));
+    return grid;
+  }
+  function squares(list) {
+    const at = list.map((m) => /^([A-H])([1-9])$/.exec(m.label));
+    if (list.length < 4 || at.some((x) => !x)) return null;
+    const cols = Math.max(...at.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...at.map((x) => Number(x[2])));
+    const grid = make("div", "pad-squares");
+    grid.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
+    const cells = new Map(list.map((m, k) => [at[k][0], m]));
+    for (let r = 1; r <= rows; r++)
+      for (let c = 1; c <= cols; c++) {
+        const m = cells.get(String.fromCharCode(64 + c) + r);
+        grid.append(m ? moveButton(m) : make("span", "pad-taken", String.fromCharCode(64 + c) + r));
+      }
+    return grid;
   }
   async function choose(m, b) {
     if (!view?.mine) return;
+    picked = null;
     $("padMoves").classList.add("pad-sending");
     b.textContent = m.label + " …";
     try {

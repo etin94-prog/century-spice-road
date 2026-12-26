@@ -30,3 +30,8 @@ body.mine #padTurn{background:var(--mine);color:#fff}
 #padWait{background:var(--card);border-radius:14px;padding:16px;margin-top:8px}
 #padWait h2{margin:0 0 6px;font-size:20px}
 .pad-sending{opacity:.6;pointer-events:none}
+.pad-squares{display:grid;gap:6px}
+.pad-squares button{min-height:52px;padding:4px;font-weight:700;font-size:16px}
+.pad-taken{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:1px dashed #3c544b;color:#5f7268;font-size:13px}
+.pad-step{text-align:left;font-size:18px!important}
+.pad-back{width:100%;margin-top:6px;color:var(--soft)}

@@ -21,7 +21,10 @@ const createServer = () => http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": types[file.split(".").at(-1)] || "application/octet-stream" }).end(data);
   });
 });
-const all = ["lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten", "museum-auction", "signal-court", "monsoon-regatta"];
+// Step 1: hidden hands and secret choices. Step 2: open 2-4 player tables.
+const hidden = ["lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten", "museum-auction", "signal-court", "monsoon-regatta"];
+const open = ["azul", "lucky", "thanks", "coloretto", "stop", "worms", "tidal-garden", "lantern-blocks", "ceramic-echo", "coral-terraces", "copper-lines", "postal-loop", "glacier-link", "tidal-bridges", "herb-consortium", "clockwork-bazaar", "cloud-kitchen", "paper-embassy", "comet-vault", "tea-train", "wind-pearl", "volcano-post"];
+const all = [...hidden, ...open];
 const games = process.argv[2] && process.argv[2] !== "-" ? process.argv[2].split(",") : all;
 const shots = process.argv[3] || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -38,7 +41,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
   for (const id of games) {
     const errors = [], started = Date.now();
     const watch = (page, name) => { page.setDefaultTimeout(30000); page.on("pageerror", (e) => errors.push(name + ": " + e.message)); };
-    const [phonesWanted, total] = plan[id];
+    let [phonesWanted, total] = plan[id] || [];
     const contexts = [];
     let stage = "open";
     try {
@@ -48,6 +51,15 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
       await tv.goto(origin + "/salon.html?game=" + id + "&tv=1&emulator=" + (process.env.TV_EMULATOR || "1") + "");
       await tv.locator(".tv-lobby select").first().waitFor();
       const [phoneSelect, totalSelect, levelSelect] = await tv.locator(".tv-lobby select").all();
+      if (!plan[id]) {
+        // Not listed: the largest table the lobby offers (four at most), all phones but one computer seat when it seats
+        // three or more, so both kinds of turn are played.
+        const most = Math.max(...(await phoneSelect.locator("option").evaluateAll((o) => o.map((x) => Number(x.value)))));
+        await phoneSelect.selectOption(String(most));
+        const totals = await totalSelect.locator("option").evaluateAll((o) => o.map((x) => Number(x.value)));
+        total = Math.max(...totals.filter((n) => n <= 4));
+        phonesWanted = total >= 3 ? total - 1 : total;
+      }
       await phoneSelect.selectOption(String(phonesWanted));
       await totalSelect.selectOption(String(total));
       await levelSelect.selectOption({ index: 0 });
@@ -92,15 +104,20 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         if (over.every(Boolean)) break;
         const tvState = await tv.evaluate(() => ({
           buttons: document.querySelectorAll("#actions button").length,
-          secret: [...document.querySelectorAll("#board [data-label]")].map((e) => e.dataset.label).filter((l) => ["내 패", "내 카드", "선택한 카드", "내 보유 카드"].includes(l)).length,
+          secret: [...document.querySelectorAll("#board [data-label]")].map((e) => e.dataset.label).filter((l) => ["내 패", "내 카드", "선택한 카드", "내 보유 카드"].includes(l) || (/ · 칩 \d/.test(l) && document.body.innerText.includes("의 차례"))).length,
         }));
         if (tvState.buttons || tvState.secret) leaks++;
+        // A phone sees only its own secret counts ("나 · 칩 7"), never another player's.
+        for (const page of phones)
+          if (await page.evaluate(() => [...document.querySelectorAll("#padPlay h3")].some((h) => / · 칩 \d/.test(h.textContent) && !h.textContent.startsWith("나 ")))) leaks++;
         let tapped = false;
         for (const page of phones) {
           if (!(await page.evaluate(() => document.body.classList.contains("mine")))) continue;
           const buttons = page.locator("#padMoves button");
           const n = await buttons.count();
           if (!n) continue;
+          if (shots && taps === 2) await page.screenshot({ path: path.join(shots, id + "-phone-turn.png") });
+          if (shots && taps === 3) await page.screenshot({ path: path.join(shots, id + "-phone-turn2.png") });
           await buttons.nth(Math.floor(Math.random() * n)).tap().catch(() => {});
           taps++; tapped = true;
           await page.waitForTimeout(150);
