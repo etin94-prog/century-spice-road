@@ -1,0 +1,132 @@
+// One shared screen and four phones, on the Firebase emulator: the PC opens the room without a seat, four phones join,
+// decisions are made by touch on the phones, a phone reloads in the middle, and the match is played to its end.
+//   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-table-room.cjs [shots folder] [touched decisions] [--motion] [--ai]"
+// --ai: two phones, the other two seats played by the computer.
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {chromium}=require('playwright');
+const {createServer}=require('../cept-server.cjs');
+(async()=>{
+  const shots=process.argv[2]&&process.argv[2]!=='-'?process.argv[2]:null,touches=+(process.argv[3]||45),motion=process.argv.includes('--motion')?'no-preference':'reduce';let ai=process.argv.includes('--ai'),people=ai?2:4,secrets=0,computer=0,landTurns=0,slowest=0,landHands=0;
+  if(shots)fs.mkdirSync(shots,{recursive:true});
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cept-table-qa-')),server=createServer(dir);
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined}),errors=[];
+  const watch=(page,name)=>{page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(name+': '+e.message));};
+  try{
+    await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
+    const base='http://127.0.0.1:'+server.address().port+'/cept.html?emulator=1&edition=ps2';
+    const pc=await (await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:motion})).newPage();watch(pc,'table');
+    await pc.goto(base);await pc.locator('#openTable:visible').waitFor();
+    await pc.selectOption('#roundLimit','20');if(ai)await pc.selectOption('#humans','2');await pc.locator('#openTable').click();
+    let board=await (await pc.waitForSelector('iframe')).contentFrame();
+    await board.locator('.table-join .table-seat').first().waitFor();
+    assert.equal(await board.locator('.table-seat').count(),people);
+    const invite=await board.locator('.table-join button').getAttribute('data-url');
+    if(shots)await pc.screenshot({path:path.join(shots,'table-lobby.png')});
+    const sizes=[[390,844],[360,740],[844,390],[412,915]],phones=[];
+    for(const [i,[width,height]] of sizes.slice(0,people).entries()){
+      const page=await (await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:motion})).newPage();watch(page,'phone '+i);
+      await page.goto(invite);await page.getByLabel('내 이름').fill('선수'+(i+1));
+      await page.getByRole('button',{name:'이 북으로 참가'}).tap();
+      if(i<people-1)await page.getByText('번 자리에 앉았습니다',{exact:false}).waitFor();
+      phones.push(page);
+      if(i===0){await board.locator('.table-seat.joined').waitFor();assert.equal(await board.locator('.table-seat.joined').textContent(),'선수1');}
+    }
+    await Promise.all(phones.map(p=>p.waitForFunction(()=>room?.started&&document.getElementById('pad'))));
+    await board.waitForFunction(()=>room?.started&&!document.getElementById('game').hidden);
+    const bySeat=[];for(const p of phones)bySeat[await p.evaluate(()=>room.seat)]=p;
+    assert.equal(bySeat.filter(Boolean).length,people);
+    assert.deepEqual(await board.evaluate(()=>s.players.slice(0,+room.names?.length||9).map(p=>[p.name,p.ai]).filter(p=>!p[1])),[1,2,3,4].slice(0,people).map(n=>['선수'+n,false]));
+    assert.equal(await board.evaluate(()=>room.seat),-1);
+    // The phones show no board, and none of them may read the whole room or another seat.
+    for(const p of phones)assert.equal(await p.locator('#game').isVisible(),false);
+    assert.deepEqual(await bySeat[0].evaluate(async()=>{
+      const {getDatabase,ref,get}=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js');
+      return Promise.all(['/state','/views/s1','/views/s0'].map(p=>get(ref(getDatabase(),'ceptRooms/'+room.id+p)).then(()=>true,()=>false)));
+    }),[false,false,true]);
+
+    // Counts the walks that a new state would cut short on the shared screen.
+    const spy=()=>board.evaluate(()=>{window.cuts=0;const paint=applyRoom;applyRoom=data=>{if(activeWalk&&data.revision>room.revision)window.cuts++;return paint(data);};});
+    await spy();let cuts=0;
+    // Nobody gets round the seats: a stranger cannot sit down in a full room, rename a cepter or turn the room into
+    // an ordinary one, nor act for another phone. (The PC that opened the room runs the match, as in every online room.)
+    const attempt=(page,tail,value)=>page.evaluate(async([tail,value])=>{
+      const {getDatabase,ref,set}=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js');
+      const {getAuth}=await import('https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js');
+      return set(ref(getDatabase(),'ceptRooms/'+room.id+tail),value==='uid'?getAuth().currentUser.uid:value).then(()=>'allowed',()=>'refused');
+    },[tail,value]);
+    for(const [page,tail,value] of [[bySeat[1],'/seats/s0','uid'],[bySeat[1],'/seats/s'+people,'uid'],[bySeat[1],'/names/s0','가짜'],[bySeat[1],'/meta/table',false],[bySeat[1],'/pending',{seat:0,revision:0,action:'["roll"]'}]])
+      assert.equal(await attempt(page,tail,value),'refused',tail+' by another phone');
+    const seen={},kinds=new Set();let decisions=0,small=0;
+    const snap=async(name,p)=>{if(shots&&!seen[name]){seen[name]=1;await p.screenshot({path:path.join(shots,'phone-'+name+'.png')});await pc.screenshot({path:path.join(shots,'table-'+name+'.png')});}};
+    while(decisions<4000){
+      const [phase,actor,rev]=await board.evaluate(()=>[s.phase,C.actor(s),room.revision]);
+      if(phase==='over')break;
+      if(!bySeat[actor]){
+        // A computer cepter moves one step at a time, so its walks and battles are seen; later ones are hurried here.
+        if(++computer>25&&!await board.evaluate(()=>!!activeWalk))await board.evaluate(()=>{CepterCloudRoom.computerTurn();});
+        await board.waitForFunction(n=>room.revision>n,rev,{polling:20});
+        assert.equal(await board.evaluate(()=>room.revision),rev+1,'one move of a computer cepter at a time');
+        continue;
+      }
+      if(phase==='defend'){
+        // The invader's item stays unknown to the room until the defender has chosen.
+        assert.deepEqual(await board.evaluate(()=>[s.battle.atkItem??null,s.players[s.turn].hand.length&&s.players[s.turn].hand.some(id=>id!=null&&C.cards[id])||false,document.body.innerText.match(/.{0,40}undefined.{0,20}/)?.[0]||false]),[null,false,false]);secrets++;
+      }
+      const p=bySeat[actor];await p.waitForFunction(n=>room.revision===n&&!room.busy,rev,{polling:20});
+      const lands=await p.evaluate(()=>room.choices.filter(a=>padLandKinds.includes(a[0])).map(a=>a[1]).sort((a,b)=>a-b).filter((n,i,all)=>n!==all[i-1]));
+      if(lands.length){
+        // The shared screen lights exactly the lands the phone lists, each with the phone's number.
+        landTurns++;const lit=()=>[...document.querySelectorAll('#map.table-picking>.tile')].flatMap((t,n)=>t.classList.contains('targetable')?[n]:[]).join(),from=Date.now();
+        try{await board.waitForFunction('('+lit+')()==='+JSON.stringify(lands.join()),null,{polling:20,timeout:15000});}
+        catch{assert.equal(await board.evaluate(lit),lands.join(),'lit lands at '+phase+' '+JSON.stringify(await board.evaluate(()=>[s.phase,room.revision,room.choices.length,!!activeWalk,!!pending])));}
+        assert.equal(await board.evaluate(()=>[...document.querySelectorAll('.table-number')].map(n=>n.textContent-1).join()),lands.join(),'numbers on the lit lands');
+        slowest=Math.max(slowest,Date.now()-from);
+      }
+      const byHand=decisions<touches||!kinds.has(phase)||lands.length&&landHands++<4;decisions++;
+      if(!byHand){
+        await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];roomAction(pick);});
+      }else{
+        kinds.add(phase);
+        await p.waitForFunction(()=>Date.now()>padWaitUntil&&document.querySelector('.pad-head.my-turn'),null,{polling:30});
+        // The other phones offer nothing to press meanwhile.
+        for(const q of bySeat)if(q!==p)assert.equal(await q.locator('.pad-action').count(),0,phase+': only the cepter to act has buttons');
+        await snap(phase,p);
+        if(shots&&lands.length&&!seen.glow){await pc.waitForTimeout(1500);seen.glow=1;await pc.screenshot({path:path.join(shots,'table-glow.png')});await p.screenshot({path:path.join(shots,'phone-glow.png')});}
+        const [action,at]=await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];
+          return [pick,room.choices.filter(a=>a[0]===pick[0]).indexOf(pick)];});
+        const kind=action[0];
+        if(await p.evaluate(k=>padHandKinds.includes(k),kind)){
+          await p.locator('.pad-card').nth(action[1]).tap();
+          if(kind==='summon'||kind==='cast'||kind==='equip')await snap('card-'+kind,p);
+          await p.locator('.pad-uses [data-action="'+kind+'"]').first().tap();
+        }else if(await p.evaluate(k=>padLandKinds.includes(k),kind)){
+          await p.locator('.pad-tile').nth(action[1]).click();await snap('land-chosen',p);
+          await p.locator('.pad-body>.pad-action.primary').tap();
+        }else{
+          const fold=p.locator('.fold[data-open="'+kind+'"][aria-expanded=false]');if(await fold.count()){await fold.tap();await snap('list-'+kind,p);}
+          const button=p.locator('.pad-commands [data-action="'+kind+'"]').nth(at),box=await button.boundingBox();
+          if(!box||box.height<44)small++;
+          await button.tap();
+        }
+      }
+      try{await board.waitForFunction(n=>room.revision>n,rev,{polling:20});}
+      catch(e){throw Error('stuck at '+phase+' '+await p.evaluate(()=>JSON.stringify(room.choices).slice(0,300)+document.getElementById('notice').textContent),{cause:e});}
+      if(decisions===12){
+        // A phone that reloads and a board window that reloads both come back to the same match.
+        const again=bySeat[1];await again.reload();await again.waitForFunction(()=>room?.started&&room.seat===1&&document.getElementById('pad'));
+        cuts+=await board.evaluate(()=>window.cuts);await pc.reload();const next=await (await pc.waitForSelector('iframe')).contentFrame();
+        await next.waitForFunction(()=>typeof room!=='undefined'&&room?.started&&!document.getElementById('game').hidden);
+        board=next;
+        await spy();
+      }
+    }
+    assert.ok(decisions<4000);
+    const totals=()=>[s.phase,s.winner,...s.players.map((_,i)=>C.total(s,i))],final=await board.evaluate(totals);
+    await Promise.all(phones.map(p=>p.waitForFunction(()=>s.phase==='over')));
+    for(const p of phones){assert.deepEqual(await p.evaluate(totals),final);assert.equal(await p.locator('.pad-standings li').count(),4);}
+    if(shots){await phones[0].screenshot({path:path.join(shots,'phone-over.png')});await pc.waitForTimeout(1500);await pc.screenshot({path:path.join(shots,'table-over.png')});}
+    cuts+=await board.evaluate(()=>window.cuts);assert.equal(cuts,0,'a phone never cuts short a walk on the shared screen');
+    assert.equal(small,0,'every button is at least 44 px high');assert.deepEqual(errors,[]);
+    console.log('Shared screen + four phones OK:',decisions,'decisions,',[...kinds].join(' '),'by touch,',landTurns,'land choices matched within '+slowest+' ms; result',final.join(' '),'· hidden items',secrets,'· computer turns',computer,'· walks cut short',cuts);
+  }finally{await browser.close();await new Promise(ok=>server.close(ok));fs.rmSync(dir,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exit(1);});

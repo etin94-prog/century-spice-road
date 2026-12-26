@@ -3,31 +3,37 @@
     "ceptRooms": {
       "$id": {
         ".read": "auth != null && auth.uid === data.child('meta/host').val()",
-        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && ((!data.exists() && newData.child('meta/host').val() === auth.uid && newData.child('seats/s0').val() === auth.uid && newData.child('revision').val() === 0) || data.child('meta/host').val() === auth.uid)",
+        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && ((!data.exists() && newData.child('meta/host').val() === auth.uid && (newData.child('seats/s0').val() === auth.uid || (newData.child('meta/table').val() === true && !newData.child('seats').exists())) && newData.child('revision').val() === 0) || data.child('meta/host').val() === auth.uid)",
         "meta": {
           ".read": "auth != null",
-          ".validate": "newData.hasChildren(['host','edition','needed']) && newData.child('needed').isNumber() && newData.child('needed').val() >= 2 && newData.child('needed').val() <= 4 && (!data.exists() || (data.child('host').val() === newData.child('host').val() && data.child('edition').val() === newData.child('edition').val() && data.child('needed').val() === newData.child('needed').val()))"
+          ".validate": "newData.hasChildren(['host','edition','needed']) && newData.child('needed').isNumber() && newData.child('needed').val() >= 2 && newData.child('needed').val() <= 4 && (!data.exists() || (data.child('host').val() === newData.child('host').val() && data.child('edition').val() === newData.child('edition').val() && data.child('needed').val() === newData.child('needed').val() && data.child('table').val() === newData.child('table').val()))"
         },
         "seats": {
           ".read": "auth != null",
           "$slot": {
-            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('ceptRooms').child($id).child('meta').exists() && !root.child('ceptRooms').child($id).child('formerSeats').child(auth.uid).exists() && ($slot === 's1' || ($slot === 's2' && root.child('ceptRooms').child($id).child('meta/needed').val() >= 3) || ($slot === 's3' && root.child('ceptRooms').child($id).child('meta/needed').val() === 4)) && newData.parent().child('s0').val() !== auth.uid && ($slot === 's1' || newData.parent().child('s1').val() !== auth.uid) && ($slot === 's2' || newData.parent().child('s2').val() !== auth.uid) && ($slot === 's3' || newData.parent().child('s3').val() !== auth.uid)",
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('ceptRooms').child($id).child('meta').exists() && !root.child('ceptRooms').child($id).child('formerSeats').child(auth.uid).exists() && ($slot === 's1' || ($slot === 's0' && root.child('ceptRooms').child($id).child('meta/table').val() === true && root.child('ceptRooms').child($id).child('meta/host').val() !== auth.uid) || ($slot === 's2' && root.child('ceptRooms').child($id).child('meta/needed').val() >= 3) || ($slot === 's3' && root.child('ceptRooms').child($id).child('meta/needed').val() === 4)) && ($slot === 's0' || newData.parent().child('s0').val() !== auth.uid) && ($slot === 's1' || newData.parent().child('s1').val() !== auth.uid) && ($slot === 's2' || newData.parent().child('s2').val() !== auth.uid) && ($slot === 's3' || newData.parent().child('s3').val() !== auth.uid)",
             ".validate": "newData.isString()"
+          }
+        },
+        "names": {
+          "$slot": {
+            ".write": "auth != null && !data.exists() && newData.exists() && $slot.matches(/^s[0-3]$/) && data.parent().parent().child('meta/table').val() === true && !data.parent().parent().child('views').exists() && !data.parent().parent().child('seats').child($slot).exists() && newData.parent().parent().child('seats').child($slot).val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
           }
         },
         "openingBooks": {
           "$slot": {
-            ".write": "auth != null && !data.exists() && newData.exists() && ($slot === 's1' || $slot === 's2' || $slot === 's3') && data.parent().parent().child('meta/openingBooks').val() === true && !data.parent().parent().child('views').exists() && !data.parent().parent().child('seats').child($slot).exists() && newData.parent().parent().child('seats').child($slot).val() === auth.uid",
+            ".write": "auth != null && !data.exists() && newData.exists() && ($slot === 's1' || $slot === 's2' || $slot === 's3' || ($slot === 's0' && data.parent().parent().child('meta/table').val() === true)) && data.parent().parent().child('meta/openingBooks').val() === true && !data.parent().parent().child('views').exists() && !data.parent().parent().child('seats').child($slot).exists() && newData.parent().parent().child('seats').child($slot).val() === auth.uid",
             ".validate": "newData.isString() && (newData.val().matches(/^\\[[0-9]{1,4}(,[0-9]{1,4}){49}\\]$/) || (newData.parent().parent().child('meta/edition').val() === 'begins' && newData.val().matches(/^\\[[0-9]{1,4}(,[0-9]{1,4}){39}\\]$/)))"
           }
         },
         "recoveryTickets": {
           "$slot": {
-            ".validate": "$slot.matches(/^s[1-3]$/) && newData.hasChildren(['proof','expires']) && newData.child('proof').isString() && newData.child('proof').val().matches(/^[0-9a-f]{64}$/) && newData.child('expires').isNumber()",
+            ".validate": "($slot.matches(/^s[1-3]$/) || ($slot === 's0' && data.parent().parent().child('meta/table').val() === true)) && newData.hasChildren(['proof','expires']) && newData.child('proof').isString() && newData.child('proof').val().matches(/^[0-9a-f]{64}$/) && newData.child('expires').isNumber()",
             "claims": {
               "$proof": {
                 ".read": "auth != null && data.val() === auth.uid",
-                ".write": "auth != null && !data.exists() && newData.val() === auth.uid && $slot.matches(/^s[1-3]$/) && $proof === data.parent().parent().child('proof').val() && now < data.parent().parent().child('expires').val() && !data.parent().parent().child('redeemed').exists() && data.parent().parent().parent().parent().child('seats').child($slot).exists() && data.parent().parent().parent().parent().child('seats/s0').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s1').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s2').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s3').val() !== auth.uid",
+                ".write": "auth != null && !data.exists() && newData.val() === auth.uid && ($slot.matches(/^s[1-3]$/) || ($slot === 's0' && root.child('ceptRooms').child($id).child('meta/table').val() === true)) && $proof === data.parent().parent().child('proof').val() && now < data.parent().parent().child('expires').val() && !data.parent().parent().child('redeemed').exists() && data.parent().parent().parent().parent().child('seats').child($slot).exists() && data.parent().parent().parent().parent().child('seats/s0').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s1').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s2').val() !== auth.uid && data.parent().parent().parent().parent().child('seats/s3').val() !== auth.uid",
                 ".validate": "newData.isString()"
               }
             }

@@ -16,17 +16,19 @@ function applyRoom(data){
   if(room?.started&&data.revision!==room.revision)document.querySelector('#turnPicker[open]')?.close();
   const lanOrigin=data.lanOrigin||room?.lanOrigin;
   const clockOffset=data.serverNow!=null?data.serverNow-Date.now():(room?.clockOffset||0);
-  room={lanOrigin,clockOffset,id:data.id,seat:data.seat,revision:data.revision,busy:false,started:!!data.game,choices:data.choices||[],recoverable:data.recoverable||[]};
+  room={lanOrigin,clockOffset,id:data.id,seat:data.seat,revision:data.revision,busy:false,started:!!data.game,choices:data.choices||[],recoverable:data.recoverable||[],table:!!data.table,pad:!!data.pad};
+  document.body.classList.toggle('cept-table',room.table);document.body.classList.toggle('cept-pad',room.pad);
   recoveryControl.hidden=!room.recoverable.length;
   $('roomWait').hidden=!!data.game;$('config').hidden=true;
   $('campaignPanel').hidden=true;$('replayLobby').hidden=true;
   if(data.game&&(data.game.edition||'ps2')!==C.edition){const url=new URL(location.href);url.searchParams.set('edition',data.game.edition||'ps2');location.replace(url);return;}
   if(data.game){
-    const oldCard=s?.players[room.seat]?.hand[focusCard];
+    const oldCard=s?.players[room.seat]?.hand[focusCard];if(room.pad)padArrived(s,data.game);
     s=data.game;pending=false;
-    if(oldCard==null||s.players[room.seat].hand[focusCard]!==oldCard)focusCard=-1;
+    if(oldCard==null||s.players[room.seat]?.hand[focusCard]!==oldCard)focusCard=-1;
     if(first)enter();else render();return;
   }
+  if(data.table||data.pad){tableLobby(data);return;}
   const here=roomInviteUrl(data.id);
   const field=el('input');field.readOnly=true;field.value=here.href;field.setAttribute('aria-label','초대 주소');
   const copy=btn('초대 주소 복사',async()=>{try{await navigator.clipboard.writeText(field.value);copy.textContent='복사됨';}catch{field.focus();field.select();}});
@@ -54,13 +56,15 @@ function showRecoveryDialog(){
     catch{link.focus();link.select();}
   });
   output.append(link,copy);
+  // On a shared screen a link cannot be handed over by copying: the new phone reads it from the screen.
+  const code=el('div',null,'recovery-qr');if(room.table)output.prepend(code);
   const issue=btn('일회용 링크 발급',async()=>{
     issue.disabled=true;select.disabled=true;status.textContent='';output.hidden=true;
     try{
       const seat=Number(select.value);
       const result=cloudRoom?await CepterCloudRoom.issueRecovery(id,seat):await requestRoom('rooms/'+id+'/recovery-link','POST',{seat});
       const url=roomInviteUrl(id,result.lanOrigin||room.lanOrigin);url.hash='recoverSeat='+result.code;
-      link.value=url.href;output.hidden=false;link.focus();link.select();
+      link.value=url.href;if(room?.table)code.replaceChildren(CepterQR.svg(url.href));output.hidden=false;link.focus();link.select();
       status.textContent='선택한 참가자에게만 전달하세요. 링크는 15분 동안 유효합니다.';
     }catch(e){status.textContent=e.message;}finally{issue.disabled=false;select.disabled=false;}
   },'primary');
@@ -101,17 +105,19 @@ async function joinLocalRoom(book){
   const data=await requestRoom('rooms/'+inviteId+'/join','POST',{book});
   remember(inviteId);applyRoom(data);pollRoom();
 }
-function chooseGuestBook(joinRoom=joinLocalRoom){
+function chooseGuestBook(joinRoom=joinLocalRoom,named=false){
   const waiting=$('roomWait'),label=el('label','사용할 북'),book=el('select'),error=el('p');
   addOpeningBookOptions(book);
   label.append(book);
+  const called=el('input'),calledLabel=el('label','내 이름');called.type='text';called.maxLength=12;called.autocomplete='nickname';called.placeholder='셉터';called.value=cepterName();calledLabel.append(called);
   const join=btn('이 북으로 참가',async()=>{
     join.disabled=true;error.textContent='';
     const template=openingBook(book.value)??null;
-    try{await joinRoom(template);}catch(e){error.textContent=e.message;join.disabled=false;}
+    if(named&&called.value.trim())try{localStorage.setItem(cepterNameKey,called.value.trim());}catch{}
+    try{await joinRoom(template,called.value.trim().slice(0,12));}catch(e){error.textContent=e.message;join.disabled=false;}
   },'primary');
   error.setAttribute('role','status');
-  waiting.hidden=false;waiting.replaceChildren(el('h2','친구 대전 참가'),label);
+  waiting.hidden=false;waiting.replaceChildren(el('h2',named?'폰으로 참가':'친구 대전 참가'),...(named?[calledLabel]:[]),label);
   if(C.evo)waiting.append(el('p','동맹전은 팀당 에보 2장까지 출전합니다. 초과분은 기본 크리처로 교체됩니다.','muted'));
   waiting.append(join,error);
 }

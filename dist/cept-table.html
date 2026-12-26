@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>컬드셉트 2 · TV 모드</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+#full{position:absolute;right:12px;bottom:12px;padding:12px 18px;border:1px solid #6d7a94;border-radius:10px;background:#1c2432e6;color:#f4ead2;font:600 18px system-ui,sans-serif;cursor:pointer;transition:opacity .4s}
+:fullscreen #full,#full[hidden]{display:none}
+.idle{cursor:none}.idle iframe{pointer-events:none}.idle #full{opacity:0}
+</style></head><body>
+<button type="button" id="full">전체 화면</button>
+<script>
+// The shared screen is watched from across a room, or shrunk onto a tablet. The board page is laid out as if the screen
+// were about 1100 points wide and then enlarged as a whole, so its words and figures grow together and stay sharp.
+const q=new URLSearchParams(location.search),id=q.get('room')||'',frame=document.createElement('iframe'),full=document.getElementById('full');
+if(!/^[0-9a-f]{32}$/.test(id))location.replace('cept.html');
+else{
+  frame.title='컬드셉트 보드';frame.allow='autoplay; fullscreen; screen-wake-lock; clipboard-write';
+  frame.src='cept.html?edition=ps2&ceptCloud=1&ceptRoom='+id+(q.has('emulator')?'&emulator=1':'');
+  const fit=()=>{const scale=Math.max(1,Math.min(innerWidth/1100,innerHeight/600));frame.style.width=innerWidth/scale+'px';frame.style.height=innerHeight/scale+'px';frame.style.transform='scale('+scale+')';};
+  fit();addEventListener('resize',fit);document.body.prepend(frame);
+  // Leaving the match leaves the shared screen with it.
+  frame.onload=()=>{try{const at=frame.contentWindow.location;if(!new URLSearchParams(at.search).get('ceptRoom'))location.replace(at.href);}catch{}};
+  // The button and the pointer step aside after a while; moving the mouse brings them back.
+  let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>document.body.classList.add('idle'),6000);};wake();addEventListener('mousemove',wake);
+  frame.addEventListener('load',()=>frame.contentWindow.addEventListener('mousemove',wake));
+  full.onclick=()=>document.documentElement.requestFullscreen?.().catch(()=>{full.hidden=true;});
+}
+</script></body></html>

@@ -26,9 +26,9 @@ const CepterRoomState = (() => {
     if(state.battle)delete state.battle.gearPaid;
     return {game:state,choices:engine.actor(game)===seat?engine.choices(game):[]};
   }
-  function runAI(engine,game,now=Date.now()){
+  function runAI(engine,game,now=Date.now(),most=2000){
     let steps=0;
-    while(game.phase!=='over'&&engine.isComputer(game,engine.actor(game))){
+    while((most>=2000||steps<most)&&game.phase!=='over'&&engine.isComputer(game,engine.actor(game))){
       if(++steps>2000||!engine.play(game,engine.ai(game),now))throw Error('AI 진행 오류');
     }
     return steps;

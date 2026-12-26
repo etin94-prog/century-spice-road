@@ -304,7 +304,7 @@ jobs:
         run: |
           checks=()
           if [ "$SPLENDOR" = true ]; then checks+=("node qa/rejoin-release.cjs" "node qa/guild-mobile.cjs --rooms"); fi
-          if [ "$CEPT" = true ]; then checks+=("node qa/cept-cloud-room.cjs"); fi
+          if [ "$CEPT" = true ]; then checks+=("node qa/cept-cloud-room.cjs" "node qa/cept-table-room.cjs - 10 --ai"); fi
           if [ "$ACCOUNT" = true ]; then checks+=("node qa/wallet.cjs"); fi
           if [ "$CEPT" = true ]; then checks+=("node qa/cept-ps2-account.cjs"); fi
           if [ "$ACCOUNT" = true ]; then checks+=("node qa/account-sync.cjs" "node qa/match-history.cjs" "FRIEND_TEST=blackjack,hula node qa/friends-browser.cjs"); fi

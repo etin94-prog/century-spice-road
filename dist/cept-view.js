@@ -197,14 +197,14 @@ function lobby(){
 function handoff(){return !room&&s.phase!=='over'&&!C.isComputer(s,C.actor(s))&&s.players.filter(p=>!p.ai).length>1;}
 function enter(){
   // A served page first fetches what the match will show (cept-preload.js), then comes back here.
-  if(typeof prepareMatch==='function'&&prepareMatch(s,enter))return;
+  if(!room?.pad&&typeof prepareMatch==='function'&&prepareMatch(s,enter))return;
   if(!room&&s.ps2Story?.opening&&s.phase!=='over'){
     delete s.deadlineAt;
     ps2Scene(s,'opening',()=>{s.ps2Story.opening=false;save();enter();});return;
   }
   seenActionSound=s.actionSound?.sequence||0;cancelMapEffect();seenMapEffect=s.mapEffect?.sequence||0;stopWalk();
   seenMove=s.lastMove?.sequence||0;pending=handoff();focusCard=inspect=-1;
-  if(typeof CepterBattleFx!=='undefined')CepterBattleFx.preload();
+  if(!room?.pad&&typeof CepterBattleFx!=='undefined')CepterBattleFx.preload();
   $('lobby').hidden=true;$('game').hidden=false;keepAwake();$('setup').hidden=false;setMatchChrome(true);
   if(!room&&!pending&&C.armClock(s))save();
   render();resetScroll();
@@ -1870,7 +1870,8 @@ function map(){
   root.closest('.atlas').classList.toggle('in-battle',!!s.battle);root.inert=!!s.battle;
   const standing=s.phase==='over'?-1:s.players[s.turn].pos,reviewingSymbols=!!currentSymbolMapTrade();
   const canTarget=!pending&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s)&&!room.busy);
-  const targets=new Map(canTarget&&['spellTarget','secretTarget','territoryTarget','teleMove','towerTarget'].includes(s.phase)?
+  // The shared screen shows every land the phone may choose, a land to be given up among them.
+  const targets=new Map(room?.table?room.choices.filter(a=>padLandKinds.includes(a[0])).map(a=>[a[1],a]):canTarget&&['spellTarget','secretTarget','territoryTarget','teleMove','towerTarget'].includes(s.phase)?
     (room?room.choices:C.choices(s)).filter(a=>['targetLand','secretLand','abilityLand','teleTo','towerTo'].includes(a[0])).map(a=>[a[1],a]):[]);
   root.classList.toggle('spell-targeting',canTarget&&selectingSpellMapTarget());
   landCommands=new Map();
@@ -1886,6 +1887,7 @@ function map(){
   root.classList.toggle('picking',targets.size>0||landMoves.size>0);
   // Before a roll the lands it can stop on carry the number that stops there.
   const ahead=s.newVoyage&&typeof NewGuide!=='undefined'&&canTarget&&!s.battle&&['spell','roll'].includes(s.phase)&&(room?room.choices:C.choices(s)).some(a=>a[0]==='roll')?NewGuide.reach(s,C):null;
+  root.classList.toggle('table-picking',!!room?.table&&targets.size>0);
   const exits=new Set(s.phase==='fork'?(room?room.choices:C.choices(s)).filter(a=>a[0]==='route').map(a=>a[1]):[]);
   mapTouch={targets,exits,canTarget,reviewingSymbols};
   noteTileChanges(tileWatch.takeRecords());
@@ -2358,7 +2360,7 @@ function winLabel(){
 function render(){
   if(pageQuery?.get('lab')==='1')return;
   if($('game').hidden){clearTimeout(timer);return;}
-  try{paintTable();faults=0;}
+  try{if(room?.pad)paintPad();else paintTable();faults=0;}
   catch(error){
     reportFault(error);
     if(++faults>2)showFault();
@@ -2384,7 +2386,8 @@ function paintTable(){
   symbolMapReturn.hidden=!symbolPreview;
   if(symbolPreview)symbolMapReturn.textContent=symbolPreview.label||'호부 거래로 돌아가기';
   // Only a dedicated screen can keep its own hand visible during another seat's turn.
-  const reader=room?room.seat:s.players.filter(q=>!q.ai).length===1?s.players.findIndex(q=>!q.ai):null;
+  // A shared table screen has no reader: it shows the hand of whoever is to move.
+  const reader=room?(room.table?null:room.seat):s.players.filter(q=>!q.ai).length===1?s.players.findIndex(q=>!q.ai):null;
   if(pending||C.isComputer(s,C.actor(s))||room&&room.seat!==C.actor(s)){
     $('buttons').replaceChildren();$('hint').textContent='';
     if(reader==null){
@@ -2394,7 +2397,7 @@ function paintTable(){
   }
   syncStageMusic();
   syncActionSound(s,reader!=null&&s.phase==='over'&&!C.outcome(s).winners.includes(reader));
-  $('map').querySelectorAll('.route-arrow,.route-stop').forEach(b=>b.remove());$('game').classList.remove('routing');
+  $('map').querySelectorAll('.route-arrow,.route-stop,.table-number').forEach(b=>b.remove());$('game').classList.remove('routing');
   if(presentMapEffect(s.mapEffect))return;
   const move=s.lastMove;
   if(move&&move.sequence!==seenMove){
@@ -2578,6 +2581,13 @@ function paintTable(){
     mapRoll.setAttribute('aria-label','주사위 굴리기'+(worst?' · 닿을 수 있는 최고 통행료 '+worst.toll+'G':''));
     focusMapTile(cameraTile);
   }
+  // The shared screen shows the ways and lands being chosen from; the choice itself is made on the phone.
+  if(room?.table&&!s.battle){const ways=room.choices.filter(([kind])=>kind==='direction'||kind==='route');if(ways.length)drawRouteArrows(ways);
+    for(const n of mapTouch.targets.keys()){
+      const map=$('map'),tile=map.children[n],mark=el('span',String(n+1),'table-number');
+      mark.style.left=100*tile.offsetLeft/map.clientWidth+'%';mark.style.top=100*(tile.offsetTop+tile.offsetHeight/2)/map.clientHeight+'%';map.append(mark);
+    }
+  }
   const kinds=[...new Set(choices.map(a=>a[0]))];
   for(const k of kinds){
     if(k==='buyCard'||k==='roll'||C.edition==='ps2'&&s.phase==='fortune')continue;
@@ -2714,9 +2724,9 @@ function paintTable(){
     timer=setTimeout(()=>{if(fastPlay)act(forced);},forced[0]==='continue'?battleReplayDuration(s.battle)+1100:750);
   }
   // A computer waits while the card it drew is being shown.
-  if(!room&&!over&&C.isComputer(s,i)){
+  if((!room||room.table)&&!over&&C.isComputer(s,i)){
     const quick=briefTurn(i),drawStay=quick?650:fastPlay?800:paced(1500);
-    timer=setTimeout(computerMove,(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
+    timer=setTimeout(room?.table?()=>CepterCloudRoom.computerTurn():computerMove,(quick?180:fastPlay?160:paced(520))+(s.phase==='result'?battleReplayDuration(s.battle):0)+(document.querySelector('.draw-show.other')?drawStay:0)+(s.drawEvent&&seenDraw.sequence!==s.drawEvent.sequence&&s.turn===s.drawEvent.seat&&['spell','discard'].includes(s.phase)?Math.max(0,turnCueUntil-Date.now())+drawStay:0)+(quick?Math.min(600,readingLeft()):fastPlay?Math.min(1200,readingLeft()):readingLeft()));
   }
 }
 

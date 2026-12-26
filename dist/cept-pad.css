@@ -1,0 +1,52 @@
+/* The phone as a controller. */
+body.cept-pad #game,body.cept-pad #siteHeader{display:none!important}
+#pad{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#121823;color:#f4ead2;font-size:16px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
+#pad button{font:inherit;color:inherit;touch-action:manipulation}
+.pad-head{padding:10px 14px;border-bottom:3px solid var(--seat);background:#1a2231}
+.pad-head div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:15px}
+.pad-head div b{color:var(--seat);font-size:18px}
+.pad-state{margin:6px 0 0;font-size:18px;font-weight:700;color:#c5cedd}
+.pad-head.my-turn{background:color-mix(in srgb,var(--seat) 30%,#1a2231)}.pad-head.my-turn .pad-state{color:#fff}
+.pad-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.pad-body>*{flex:none}
+.pad-hint,.pad-alert{margin:0;color:#c5cedd;line-height:1.4}.pad-alert{padding:8px 10px;border-radius:8px;background:#5b2a24;color:#fff}
+.pad-hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}
+.pad-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:5px;border:2px solid #37435a;border-radius:10px;background:#1c2535}
+.pad-card img{width:100%;max-width:120px;height:auto;aspect-ratio:4/5;object-fit:contain}
+.pad-card b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.pad-card span{font-size:13px;color:#e3c367}
+.pad-card.ready{border-color:#8fe0a0;box-shadow:0 0 0 1px #8fe0a0}.pad-card.unusable{opacity:.55}.pad-card.active{background:#33425e}
+.pad-hand.small{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.pad-hand.small .pad-card{padding:3px}.pad-hand.small .pad-card b,.pad-hand.small .pad-card span{display:none}
+.pad-card-sheet{display:grid;grid-template-columns:92px 1fr;gap:10px;padding:10px;border:1px solid #4d5c79;border-radius:12px;background:#1e283a}
+.pad-card-sheet>img{width:92px;height:auto}.pad-card-sheet strong{font-size:18px}.pad-card-sheet p{margin:6px 0 0;line-height:1.45;font-size:15px}
+.pad-uses{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pad-uses .pad-action{flex:1 1 60%}
+.pad-close{min-height:52px;padding:0 16px;border:1px solid #4d5c79;border-radius:10px;background:#26314a}
+.pad-commands{max-height:46%;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-top:1px solid #2c374c;background:#1a2231}.pad-commands:empty{display:none}
+.pad-group{display:flex;flex-direction:column;gap:6px}.pad-group h3{margin:0;font-size:14px;color:#c5cedd}
+.pad-action{display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;min-height:52px;padding:8px 14px;border:1px solid #55658a;border-radius:10px;background:#283450;text-align:left}
+.pad-action small{color:#c9d2e2;font-size:13px;line-height:1.35}
+#pad .pad-action.primary{background:#e6c177;border-color:#f6dfa9;color:#221a0c}#pad .pad-action.primary small{color:#4a3a18}
+.pad-action[data-action=roll],.pad-action[data-action=continue]{min-height:72px;align-items:center;font-size:20px}
+.pad-action.pictured{display:grid;grid-template-columns:48px 1fr;column-gap:10px;align-items:center}.pad-action.pictured img{grid-row:span 2;width:48px;height:auto}.pad-action.pictured b:only-of-type:nth-last-child(1){grid-row:span 2}
+.pad-map{width:100%;max-height:52vh;border-radius:12px;background:#0d131d}
+.pad-tile polygon{stroke-width:.7;fill:#4a5262}.pad-tile[data-type="0"] polygon{fill:#8b3226}.pad-tile[data-type="1"] polygon{fill:#2b5196}.pad-tile[data-type="2"] polygon{fill:#2c6e3a}.pad-tile[data-type="3"] polygon{fill:#94752a}
+.pad-tile text{fill:#fff;font-weight:700;pointer-events:none}.pad-tile:not(.open){opacity:.45}.pad-tile.open{cursor:pointer}.pad-tile.open polygon{stroke:#fff;stroke-width:1}.pad-tile.chosen polygon{fill:#f0cf83;stroke:#fff}.pad-tile.chosen text{fill:#221a0c}
+.pad-list summary{padding:10px 0;color:#c5cedd}.pad-list .pad-action{margin-top:6px}
+.pad-standings{display:flex;flex-direction:column;gap:8px;margin:0;padding:0 0 0 1.4em;font-size:18px}.pad-standings li span{float:right}
+@media (orientation:landscape) and (max-height:520px){
+  #pad{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 38%}.pad-head{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:6px 12px}.pad-state{margin:0 0 0 auto}
+  .pad-commands{max-height:none;border-top:0;border-left:1px solid #2c374c}.pad-hand,.pad-hand.small{grid-template-columns:repeat(7,minmax(0,1fr))}
+  #pad:has(.pad-commands:empty) .pad-body{grid-column:1/-1}.pad-hand .pad-card img{max-height:104px}
+}
+/* The shared screen. */
+.cept-qr{display:block;width:min(46vh,40vw);height:auto;border-radius:12px}
+.recovery-qr .cept-qr{width:220px;margin:0 auto 10px}
+body.cept-table #siteHeader,body.cept-table .intro,body.cept-table #ps2StoryPanel,body.cept-table label:has(>#editionChoice){display:none}
+body.cept-table #roomWait:not([hidden]){display:flex;align-items:center;justify-content:center;gap:48px;min-height:92vh;box-sizing:border-box;padding:16px}
+.table-join h2{margin:0 0 8px;font-size:34px}.table-join p{font-size:19px;max-width:24em}
+.table-seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;padding:0;list-style:none}
+.table-seat{padding:12px 16px;border:2px solid #3a465d;border-radius:10px;color:#93a0b8;font-size:20px}.table-seat.joined{border-color:var(--seat);color:var(--seat);font-weight:700}
+.table-join button{opacity:.75}
+/* Nothing on the board is pressed here, so what only invites a press is put away. */
+body.cept-table #matchActionsToggle,body.cept-table #mapRoll,body.cept-table .match-actions.action-menu,body.cept-table .shared-picker,body.cept-table #mapViews,body.cept-table #handPanel>summary,body.cept-table #handSeatInfo{display:none!important}
+/* Lands being chosen from carry the number the phone shows for them. */
+#map .table-number{position:absolute;z-index:60;transform:translate(-50%,-50%);padding:1px 9px;border:2px solid #141a26;border-radius:99px;background:#fff;color:#141a26;font:800 17px/1.3 system-ui,sans-serif;pointer-events:none}
