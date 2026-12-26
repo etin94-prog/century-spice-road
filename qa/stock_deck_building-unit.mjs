@@ -672,13 +672,28 @@ test('P8.2: 선물 스탑로스 발동 뒤 다음 날 등락이 0%면 손실이 
   const st = fresh(['futlong', 'stoploss'], { kospi: -0.05 });
   st.relics = [];
   assert.ok(E.playCard(st, 0, null).ok);
+  const origCost = st.positions[0].cost;
   const posId = st.positions[0].id;
   assert.ok(E.playCard(st, 0, posId).ok);
   close(st);
   const afterStop = st.positions[0].value;
+  assert.equal(st.positions[0].origCost, origCost);
   st.moves.kospi = 0;
   close(st);
   assert.equal(st.positions[0].value, afterStop);
+});
+
+test('P8.1b: 커버드콜 뒤 분할 매도 6회 + 최종 매도해도 공짜 수익이 남지 않는다', () => {
+  const st = fresh(['split', 'coveredcall', 'halfsell', 'halfsell', 'halfsell', 'halfsell', 'halfsell', 'halfsell'], { semi: 0 });
+  st.relics = ['isa'];
+  st.energy = 20;
+  assert.ok(E.playCard(st, 0, 'semi').ok);
+  const totalBefore = E.totalAssets(st);
+  const posId = st.positions[0].id;
+  assert.ok(E.playCard(st, 0, posId).ok);
+  for (let i = 0; i < 6; i++) assert.ok(E.playCard(st, 0, posId).ok);
+  assert.ok(E.sellPosition(st, posId).ok);
+  assert.ok(Math.abs(E.totalAssets(st) - totalBefore) <= 5, `Expected ~0 net gain, got ${E.totalAssets(st) - totalBefore}`);
 });
 
 console.log(`\n${n} / ${n} PASS`);

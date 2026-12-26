@@ -347,8 +347,18 @@ export function playCard(st, handIndex, target = null) {
       extraStreak = 1; break;
     }
     case 'halfsell': {
-      const half = Math.round(pos.value / 2);
-      st.cash += half; pos.value -= half; pos.cost = Math.round(pos.cost / 2);
+      let half = Math.round(pos.value / 2);
+      // Covered call split-sell: deduct exact pro-rata unearned premium share from proceeds
+      if (pos.cap?.premium > 0 && pos.cap.daysLeft > 0 && pos.cap.days0 > 0) {
+        const premShare = pos.cap.premium / 2;
+        const refund = (premShare * pos.cap.daysLeft) / pos.cap.days0;
+        half = Math.max(0, half - Math.round(refund));
+        pos.cap.premium = Math.max(0, pos.cap.premium - premShare);
+      }
+      st.cash += half;
+      pos.value -= Math.round(pos.value / 2);
+      pos.cost = Math.round(pos.cost / 2);
+      if (pos.origCost) pos.origCost = Math.round(pos.origCost / 2);
       if (pos.notional) pos.notional = Math.round(pos.notional / 2);
       msg = `분할 매도 · ${won(half)}`; draw = 1; break;
     }
@@ -630,6 +640,7 @@ export function endDay(st) {
       const rawV = p.cost * (1 + p.lev * p.dir * (price / p.entry - 1));
       const floorV = p.value * 0.98;
       if (p.stop && rawV < floorV) {
+        if (p.origCost == null) p.origCost = p.cost;
         p.value = Math.round(floorV);
         p.cost = p.value;
         p.entry = price;

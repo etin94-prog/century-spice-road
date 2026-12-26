@@ -208,12 +208,13 @@ function playScreen() {
   }).join('');
 
   const rows = st.positions.map((p) => {
-    const gain = p.value - p.cost, pick = targets.type === 'pos' && targets.ids.includes(p.id);
+    const basis = p.origCost ?? p.cost;
+    const gain = p.value - basis, pick = targets.type === 'pos' && targets.ids.includes(p.id);
     const dim = targets.type === 'pos' && !pick;
     return `<li class="pos ${pick ? 'pick' : ''} ${dim ? 'dim' : ''}">
       <button type="button" class="pos-main" data-act="pos" data-arg="${p.id}" ${targets.type === 'pos' && !pick ? 'disabled' : ''}>
         <strong>${E.posLabel(p)}</strong><span class="tags">${posTags(p)}</span>
-        <span class="val">${won(p.value)}</span><span class="pl ${tone(gain)}">${won(gain)} (${pct(p.cost ? gain / p.cost : 0, 1)})</span>
+        <span class="val">${won(p.value)}</span><span class="pl ${tone(gain)}">${won(gain)} (${pct(basis ? gain / basis : 0, 1)})</span>
       </button>
       ${p.kind !== 'ipo' && !selId ? `<button type="button" class="sell" data-act="sell" data-arg="${p.id}" aria-label="${E.posLabel(p)} 시장가 매도, 주문권 1">매도</button>` : ''}
     </li>`;

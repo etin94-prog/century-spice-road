@@ -270,6 +270,11 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
   .hand .card .cost { left: 4px; top: 4px; font-size: 11px; min-width: 18px; height: 18px; }
   .hand .card .kind { margin-left: 20px; font-size: 9.5px; }
 }
+@media (max-width: 380px) and (orientation: portrait) {
+  .board { padding: 4px 8px; gap: 4px; }
+  .hand .card strong { max-width: 48px; font-size: 11px; }
+  .tile { padding: 3px 6px; }
+}
 
 /* P9.4: 가로 휴대폰(844x390)에서 일곱 자산이 스크롤 없이 한눈에 보이게 2줄 압축 */
 @media (max-height: 440px) and (orientation: landscape) {
