@@ -1,10 +1,12 @@
-// TV mode for the Second hidden-hand duels (3-14). The PC runs the same-device pair table (second-duo.js) with no
+// TV mode for the Second hidden-hand duels (3-14) and the open two-player boards (15-32). The PC runs the same-device pair table (second-duo.js) with no
 // curtain: the TV shows only what both players know, and each phone (tv-pad.html) gets its own seat's cards and, on
 // its turn, the buttons. Rooms and phones go through tv-room.js, the same as the popular board tables.
 import { view, scene, moves as pairMoves, prompt as pairPrompt, seatText } from "./second-duo.js?v=ladder-1";
-import { instruction } from "./second-engine.js?v=p6";
+import { instruction, isCard, legal, faces } from "./second-engine.js?v=p6";
 
-const supported = new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+const supported = new Set([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+  // Open boards (step 6): the board is on the TV; a phone picks its squares on a grid, one part of the move at a time.
+  15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]);
 const params = new URLSearchParams(location.search);
 const saveKey = "second-tv-room";
 let hooks = null, room = null, publishing = false, again = false, lastSent = "";
@@ -62,9 +64,86 @@ const open = (s) => { if (s?.pair) s.pair.veil = false; return s; };
 const actor = (s) => (s.end ? -1 : s.turn);
 function seatMoves(s, seat) {
   if (s.end || s.turn !== seat) return [];
+  if (!isCard(s.id)) return boardSteps(s);
   return pairMoves(s).filter((m) => m.key !== "ready");
 }
+// ---- Open boards (15-32) ------------------------------------------------------------------------------------------------
+// A move key is a path ("c31/c32/c33", "c0/한 개"). The phone picks one part at a time; the parts picked so far stay on
+// the PC (room.prefix) and the next view offers the parts that can follow. A square "c12" is named like the TV's board
+// (A1 at the top left, s.n squares a row); 심 삼각형 names its lines (A—B) and the heaps their takes.
+const BACK = "← 다시 고르기";
+const squareName = (s, k) => String.fromCharCode(65 + (k % s.n)) + (1 + Math.floor(k / s.n));
+function partLabel(s, part, m, single) {
+  const cell = /^c(\d+)$/.exec(part);
+  if (cell && s.id !== 30 && s.n) return squareName(s, Number(cell[1]));
+  return single ? String(m.label) : part;
+}
+function boardSteps(s) {
+  const prefix = room?.prefix || [], out = [], seen = new Set();
+  for (const m of legal(s)) {
+    const parts = String(m.key).split("/");
+    if (!prefix.every((p, i) => parts[i] === p) || parts.length <= prefix.length) continue;
+    const part = parts[prefix.length];
+    if (seen.has(part)) continue;
+    seen.add(part);
+    out.push({ part, label: partLabel(s, part, m, parts.length === 1), group: "고르기" });
+  }
+  if (prefix.length) out.push({ part: null, label: BACK, group: "다시" });
+  return out;
+}
+// What stands on each square, for the phone's grid (the TV shows the same board).
+function boardCells(s) {
+  if (s.id === 30 || !s.n || !Array.isArray(s.b)) return null;
+  const cells = {};
+  faces(s).forEach((f, k) => { if (f?.text) cells[squareName(s, k)] = String(f.text); });
+  return cells;
+}
+// The page's own words for the second player where the engine's prompt is written for the first (second-ui paint).
+function boardPrompt(s) {
+  const depth = (room?.prefix || []).length;
+  if (s.turn && s.id === 21) return depth ? "도미노의 끝 칸을 고르세요" : "가로 도미노를 놓으세요";
+  if (s.turn && s.id === 26) return depth ? "놓을 돌 모양을 고르세요" : "다섯 돌의 줄을 막으세요";
+  const picked = (room?.prefix || []).map((p) => partLabel(s, p, { label: p }, false));
+  return String(instruction(s, depth, room?.prefix || [])) + (picked.length ? " (고른 것: " + picked.join(" → ") + ")" : "");
+}
+// Boards the phone cannot draw in the TV's shape (a row of 12, three boards side by side): the phone folds them, and
+// says how its rows match the TV.
+const shapeNote = {
+  19: " · 윗줄이 TV 왼쪽부터 1~6번, 아랫줄이 7~12번",
+  20: " · 윗줄이 TV 왼쪽부터 1~6번, 아랫줄이 7~12번",
+  28: " · 윗줄이 TV 왼쪽부터 1~6칸, 아랫줄이 7~12칸",
+  27: " · 1~3줄 왼쪽 판, 4~6줄 가운데 판, 7~9줄 오른쪽 판",
+};
+function boardView(seat, s) {
+  const mine = actor(s) === seat, marks = ["●", "◆"];
+  const v = {
+    v: 1,
+    title: hooks.name,
+    seat,
+    name: room.names[seat],
+    rev: room.revision,
+    mine,
+    turn: s.end ? "대국 종료" : mine ? "내 차례" : nameOf(s.turn) + "의 차례",
+    prompt: s.end ? verdict(s) : mine ? boardPrompt(s).replace(/상대/g, nameOf(1 - seat)) + (shapeNote[s.id] || "") : nameOf(s.turn) + "님이 고르는 중입니다.",
+    hand: null,
+    info: [{ label: "내 표시", secret: false, items: [marks[seat] + " " + (seat ? "두 번째" : "첫 번째") + " 차례"] }],
+    moves: seatMoves(s, seat).map((m, i) => ({ i, label: m.label, group: m.group, l: m.label.slice(0, 60), ...(m.part === null ? { back: true } : {}) })),
+    // The page names the side the engine calls "상대" the same way (second-ui paint).
+    log: s.note ? [String(s.note).replace("상대가", nameOf(s.end === "승리" ? 1 : 0) + "가")] : [],
+  };
+  if (s.id === 29) v.info.push({ label: "점수", secret: false, items: [0, 1].map((i) => nameOf(i) + " " + s.score[i]) });
+  if (s.heaps) v.info.push({ label: "더미", secret: false, items: s.heaps.map((h, i) => i + 1 + "더미 " + h + "개") });
+  const cells = boardCells(s);
+  if (cells) { v.cells = cells; v.size = { cols: s.n, rows: Math.ceil(s.b.length / s.n) }; }
+  if (s.end) {
+    const winner = s.end === "무승부" ? -1 : s.end === "승리" ? 0 : 1;
+    v.over = { title: winner === seat ? "승리" : winner < 0 ? "무승부" : nameOf(winner) + " 승리", win: winner === seat,
+      lines: s.id === 29 ? [0, 1].map((i) => nameOf(i) + " · " + s.score[i] + "점") : [verdict(s)] };
+  }
+  return v;
+}
 function viewFor(seat, s) {
+  if (!isCard(s.id)) return boardView(seat, s);
   const t = seated(s, seat), mine = actor(s) === seat;
   const own = s.phase === "choose" && !s.end;
   const cards = scene(t).map((c) => (s.phase === "reveal" || s.end ? seatText(c.name) : absolute(c.name, seat)) + " " + c.value);
@@ -102,7 +181,7 @@ async function publish(force = false) {
   if (!room?.started) return;
   if (publishing) { again = true; return; }
   const s = open(hooks.s), who = actor(s);
-  const sign = JSON.stringify(s) + "|" + who;
+  const sign = JSON.stringify(s) + "|" + who + "|" + (room.prefix || []).join("/");
   if (!force && sign === lastSent) return;
   publishing = true;
   try {
@@ -132,6 +211,18 @@ function onRequest(request) {
   const list = seatMoves(s, request.seat);
   const m = request.seat === actor(s) && Number.isInteger(action?.i) ? list[action.i] : null;
   if (!m || (action.l && String(m.label).slice(0, 60) !== action.l)) { publish(true); return; }
+  if (!isCard(s.id)) {
+    // One part of a board move: go back, wait for the next part, or play the whole move.
+    if (m.part === null) room.prefix = [];
+    else {
+      const path = [...(room.prefix || []), m.part], key = path.join("/");
+      const whole = legal(s).find((x) => x.key === key);
+      if (whole) { room.prefix = []; hooks.play(whole); }
+      else room.prefix = path;
+    }
+    publish(true);
+    return;
+  }
   hooks.play(m);
   publish(true);
 }

@@ -340,10 +340,11 @@ const cardAudio = (() => {
     waiting = [];
     for (const item of list) if (now - item.at < 700) item.play();
   }
-  function unlock(event) {
-    if (!event.isTrusted || document.hidden) return;
+  // Opening the sound device holds the page still for a tenth of a second or more. A phone at a TV table does it
+  // while nothing moves yet (tv-pad.js); the first touch then only has to resume the context.
+  function openDevice() {
     const AudioEngine = window.AudioContext || window.webkitAudioContext;
-    if (!AudioEngine) return;
+    if (!AudioEngine) return false;
     if (!context) {
       context = new AudioEngine();
       const master = limiter(context, context.destination);
@@ -371,6 +372,10 @@ const cardAudio = (() => {
       context.onstatechange = flush;
       if (volume.voice) Object.keys(results).forEach(loadVoice);
     }
+    return true;
+  }
+  function unlock(event) {
+    if (!event.isTrusted || document.hidden || !openDevice()) return;
     backgroundMusic.setEnabled(volume.music > 0);
     if (context.state === 'running') return flush();
     if (ready) return;
@@ -541,7 +546,7 @@ const cardAudio = (() => {
     }
   });
   return {
-    cue, seq, define, result, stopVoice, buzz, render, log, buzzLog, voices,
+    cue, seq, define, result, stopVoice, buzz, render, log, buzzLog, voices, warm: openDevice,
     get kinds() { return Object.keys(voices); },
     get count() { return asked; },
     get haptics() { return haptic; },

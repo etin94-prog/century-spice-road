@@ -10,7 +10,7 @@ import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPromp
 import {decorate} from './second-materials.js?v=p5c';
 import {touch,commitBuzz} from './second-touch.js?v=p5b';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p6';
-import {secondTv} from './second-tv.mjs?v=1';
+import {secondTv} from './second-tv.mjs?v=2';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){
@@ -146,7 +146,7 @@ function act(m){if(reviewing)return;const actor=state.turn;if(solo||(!isCard(id)
 function paint(){
  clearTimeout(timer);if(tv){secondTv.open(state);const names=secondTv.seats();seats[0]=names[0];seats[1]=names[1];}
  // The TV shows what both players know: no seat's hand, face choice or formula in progress.
- const s=tv?{...view({...state,turn:0}),faceChoice:null}:pair?view(state):state,veil=pair&&!s.end&&state.pair.veil,prompt=depth=>pair&&pairPrompt(state)?pairPrompt(state):duo&&s.turn&&id===21?(depth?'도미노의 끝 칸을 고르세요':'가로 도미노를 놓으세요'):duo&&s.turn&&id===26?(depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 막으세요'):instruction(s,depth,prefix),cpu=!solo&&!isCard(id)&&!duo&&s.turn!==0&&!s.end;
+ const s=tv&&pair?{...view({...state,turn:0}),faceChoice:null}:pair?view(state):state,veil=pair&&!s.end&&state.pair.veil,prompt=depth=>pair&&pairPrompt(state)?pairPrompt(state):duo&&s.turn&&id===21?(depth?'도미노의 끝 칸을 고르세요':'가로 도미노를 놓으세요'):duo&&s.turn&&id===26?(depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 막으세요'):instruction(s,depth,prefix),cpu=!solo&&!isCard(id)&&!duo&&s.turn!==0&&!s.end;
  document.body.dataset.seat=duo&&!s.end?String(s.turn):'';
  const verdict=multi&&s.end?(duo?(s.winner>=0?seats[s.winner]+' 승리':'공동 1위 '+s.winners.map(q=>seats[q]).join('·')):s.end==='패배'?'패배 · '+(s.ranking.indexOf(0)+1)+'위':s.end==='승리'?'승리 · 1위':'공동 1위'):duo&&s.end&&s.end!=='무승부'?seats[s.end==='승리'?0:1]+' 승리':s.end;
  const all=tv?[]:pair?(s.end?[]:pairMoves(state)):legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
@@ -228,13 +228,14 @@ function paint(){
   area.className='heaps heap-picker';
   const selectHeap=(i)=>{heapChoice=i;quantity=1;cue('bead');paint();};
   const pile=(i,label,count)=>{
-   const el=btn('',()=>selectHeap(i),'heap-choice');el.disabled=cpu||!!s.end||!count;
+   const el=btn('',()=>selectHeap(i),'heap-choice');el.disabled=tv||cpu||!!s.end||!count;
    el.setAttribute('aria-pressed',String(heapChoice===i));el.classList.toggle('legal',!el.disabled);
    block(el,'small',label);if(i<s.heaps.length)block(el,'strong','');area.append(el);
   };
   s.heaps.forEach((h,i)=>pile(i,(i+1)+'더미 · '+h,h));
   if(id===17)pile(2,'양쪽 더미',Math.min(...s.heaps));
-  if(!s.end&&!cpu){
+  // TV mode: the heaps are picked on the phones; the TV keeps its own line (second-tv.mjs stage).
+  if(!s.end&&!cpu&&!tv){
    $('#stage').textContent=(duo?seats[s.turn]+' · ':'')+(heapChoice===null?'가져갈 첫 돌을 누르세요':'한 번 더 누르면 가져갑니다');
    if(heapChoice!==null){
     const options=all.filter(m=>m.key.startsWith(heapChoice+','));

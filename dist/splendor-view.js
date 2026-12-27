@@ -214,6 +214,24 @@ function drawPile(t,mark){
   return '<button class="deck tt-card tier'+t+(n?n<=5?' low':'':' empty')+'" data-deck="'+t+'"><b class="mark">'+mark+'</b><small>'+n+'장</small></button>';
 }
 function bind(attr,fn){document.querySelectorAll('[data-'+attr+']').forEach(b=>b.onclick=()=>fn(Number(b.getAttribute('data-'+attr))));}
+// The shared screen of TV mode (board-tv.html).
+const bigScreen=()=>document.documentElement.hasAttribute('data-tv');
+// On the shared screen only what changed is built again: a whole new table in the middle of a flight costs frames.
+function paint(box,html){
+  if(!bigScreen()){box.innerHTML=html;return;}
+  const next=document.createElement('template');next.innerHTML=html;
+  const sync=(old,fresh)=>[...fresh.childNodes].forEach((node,j)=>{
+    const now=old.childNodes[j],row=node.classList?.contains('row');
+    if(row&&now?.classList?.contains('row')&&now.childNodes.length===node.childNodes.length){sync(now,node);return;}
+    const print=node.outerHTML??node.data;
+    if(now?.printed===print)return;
+    if(row)node.childNodes.forEach(c=>{c.printed=c.outerHTML??c.data;});
+    node.printed=print;
+    if(now)now.replaceWith(node);else old.append(node);
+  });
+  while(box.childNodes.length>next.content.childNodes.length)box.lastChild.remove();
+  sync(box,next.content);
+}
 function seatTableau(p, i){
   const piles=Array.from({length:6},()=>[]);
   for(const id of p.cards){
@@ -225,12 +243,13 @@ function seatTableau(p, i){
     const count=color===5?ids.length:p.bonus[color];
     const label=color===5?'특수 카드 '+count+'장':gemNames[color]+' 할인 '+count+' · '+ids.length+'장';
     const spread=ids.length<2?0:Math.min(58,38+(ids.length-2)*10);
-    const cards=ids.map((id,j)=>{const look=tableTheme.cardLook(id);return '<i aria-hidden="true" style="--pos:'+ (ids.length===1?0:j/(ids.length-1))+';background-image:'+(look?'var(--theme-portrait-'+look.slot+',none),':'')+'url('+guildCardArt(id)+')"></i>';}).join('');
+    const shown=bigScreen()?ids.slice(-4):ids;
+    const cards=shown.map((id,j)=>{const look=tableTheme.cardLook(id);return '<i aria-hidden="true" style="--n:'+shown.length+';--j:'+j+';--pos:'+(shown.length===1?0:j/(shown.length-1))+';background-image:'+(look?'var(--theme-portrait-'+look.slot+',none),':'')+'url('+guildCardArt(id)+')"></i>';}).join('');
     return '<span class="pile g'+color+'" title="'+label+'" aria-label="'+label+'"><span class="layers" style="--spread:'+spread+'%">'+cards+'</span><strong><span class="tableauSymbol">'+tokenMark(color)+'</span>'+count+'</strong></span>';
   }).join('');
   const wallet=p.tokens.map((n,color)=>'<span class="gem g'+color+(n?'':' zero')+foodClass+'" aria-label="'+gemNames[color]+' 토큰 '+n+'개"><span class="tableauSymbol">'+tokenMark(color)+'</span>'+n+'</span>').join('');
   const reserved=p.held.length?'<span class="reservedPile" aria-hidden="true">'+
-    p.held.map((_,j)=>'<i style="--pos:'+j+'"><span>◆</span></i>').join('')+'</span>':'';
+    p.held.map((id,j)=>'<i class="tier'+catalog[id].tier+'" style="--pos:'+j+'"><span>'+(bigScreen()?['Ⅰ','Ⅱ','Ⅲ'][catalog[id].tier%3]:'◆')+'</span></i>').join('')+'</span>':'';
   const classes=[i===mySeat()?'mySeat':'',(flightActor??g.turn)===i?'current':''].filter(Boolean).join(' ');
   return '<button data-seat="'+i+'" class="'+classes+'"><span class="seatHead"><b>'+name(i)+' · '+score(p)+'점</b><small>예약 '+p.held.length+'</small></span>'+
     '<span class="tableauCards"><span class="piles" aria-label="구매 카드와 영구 할인">'+stacks+'</span>'+reserved+'</span>'+
@@ -250,24 +269,20 @@ function render(){
     ...(g.cities?g.cities.map(id=>'p'+id):g.nobles.map(id=>'n'+id))],salt,!online);
   announcePlayerTurn(myTurn());
   el('status').textContent=g.over?'대국 종료':(g.last?'마지막 라운드':g.round+'라운드')+' · '+name(flightActor??g.turn)+' 차례';
-  el('seats').innerHTML=g.players.map(seatTableau).join('');
-  el('market').innerHTML=[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+'</div>').join('');
-  el('patrons').innerHTML=g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+noblePortraitArt(n)+')">'+tableTheme.splendorCast(n,5,true,true)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다';
+  paint(el('seats'),g.players.map(seatTableau).join(''));
+  // The East adds its own cards to each row, with its deck at the end.
+  paint(el('market'),[2,1,0].map(t=>'<div class="row">'+drawPile(t,['Ⅰ','Ⅱ','Ⅲ'][t])+g.market[t].map(id=>card(id,'card')).join('')+
+    (g.mode==='orient'?g.market[t+3].map(id=>card(id,'card')).join('')+drawPile(t+3,'동방'):'')+'</div>').join(''));
+  if(!g.cities)paint(el('patrons'),g.nobles.map((n,j)=>'<span class="patron guildPatron nobleTile tt-card" data-patron="'+j+'" role="button" tabindex="0" aria-label="귀족 3점 · 눌러서 크게 보기" style="--scene:url('+noblePortraitArt(n)+')">'+tableTheme.splendorCast(n,5,true,true)+'<b>3점</b><span class="nobleCost">'+chips(patrons[n])+'</span></span>').join('')||'모두 방문했습니다');
   if(g.mode){
     el('status').textContent=guildNames[g.mode]+' · '+el('status').textContent;
-    if(g.mode==='orient'){
-      document.querySelectorAll('#market .row').forEach((row,j)=>{
-        const t=5-j;
-        row.insertAdjacentHTML('beforeend',g.market[t].map(id=>card(id,'card')).join('')+drawPile(t,'동방'));
-      });
-    }
-    if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.splendorCast(i,5,true)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
-    if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(myPlayer().posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
+    if(g.cities)paint(el('patrons'),g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.splendorCast(i,5,true)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join(''));
+    if(g.mode==='posts'&&!bigScreen())el('patrons').innerHTML+='<p>내 문장　'+(myPlayer().posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');
   document.querySelector('.objectives').setAttribute('aria-label',g.cities?'도시 승리 조건':'귀족 방문 조건');
   if(illustratedFood)el('bank').closest('.treasury').setAttribute('aria-label','간식 공급처');
-  el('bank').innerHTML=g.bank.map((v,i)=>'<button data-bank="'+i+'" style="--n:'+Math.min(v,7)+'" aria-label="'+gemNames[i]+' '+v+'개'+(i===5?' · 덱에서 카드 예약':'')+'">'+gem(i,v)+'</button>').join('');
+  paint(el('bank'),g.bank.map((v,i)=>'<button data-bank="'+i+'" style="--n:'+Math.min(v,7)+'" aria-label="'+gemNames[i]+' '+v+'개'+(i===5?' · 덱에서 카드 예약':'')+'">'+gem(i,v)+'</button>').join(''));
   const pass=el('passTurn');
   pass.hidden=!(myTurn()&&(g.mode?canGuildPass(g):forcedPass(g)));
   pass.onclick=()=>(g.mode?prepare:commit)({kind:'take',i:0,take:[]});
@@ -427,6 +442,7 @@ function captureMove(actor,a,animate){
   if(!animate)return null;
   const lift=launch&&launch.id===a.i&&a.kind!=='take'&&a.kind!=='blind'?launch:null;launch=null;
   const before=g.players[actor].tokens.slice();
+  const held=a.kind==='held'&&bigScreen()?document.querySelector('[data-seat="'+actor+'"] .reservedPile i:last-child'):null;
   const selector=a.kind==='blind'?'[data-deck="'+a.i+'"]':a.kind==='held'?'[data-seat="'+actor+'"]':'[data-card="'+a.i+'"]';
   const node=a.kind==='take'?null:document.querySelector(selector);
   let face=node?.cloneNode(true);
@@ -434,8 +450,13 @@ function captureMove(actor,a,animate){
     const container=document.createElement('div');container.innerHTML=card(a.i,'played');
     face=container.firstElementChild;
   }
+  taken=null;
+  if(bigScreen()&&node?.matches('#market .card')){
+    const row=node.parentElement;
+    taken={id:a.i,row:[...row.parentElement.children].indexOf(row),at:[...row.children].indexOf(node),tier:g.market.findIndex(line=>line.includes(a.i))};
+  }
   if(a.kind==='blind')face?.querySelector('small')?.remove();
-  return {rect:lift?lift.rect:node?.getBoundingClientRect(),node:face,before,lift};
+  return {rect:lift?lift.rect:(held||node)?.getBoundingClientRect(),node:face,before,lift,size:bigScreen()?document.querySelector('#market .card')?.getBoundingClientRect():null};
 }
 function recordMove(){} // The engine records the same description during live play and replay.
 let contactTimer;
@@ -463,9 +484,11 @@ function playCast(card,delay,hold=Infinity){
 function finish(){
   stopPurchaseCast?.();stopPurchaseCast=null;
   clearTimeout(contactTimer);
-  clearTimeout(flightTimer);flight?.remove();flight=null;
+  clearTimeout(flightTimer);flight?.remove();flight=null;flightVeil?.remove();flightVeil=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
+  const place=landed?.();landed=null;
   flightActor=null;render();
+  if(place)document.querySelector(place)?.animate([{transform:'scale(1.18)'},{transform:'none'}],{duration:220,easing:'ease-out'});
   if(pendingVisit){const v=pendingVisit;pendingVisit=null;if(!calm()&&!online?.pending){visitStage(v);return;}}
   if(g.over)results();else schedule();
 }
@@ -520,7 +543,7 @@ function advance(a,remote=false,sub=false){
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
   if(online&&(el('modal').open||trayOpen()))close();
-  stopAI();stopPurchaseCast?.();stopPurchaseCast=null;clearTimeout(flightTimer);flight?.remove();flight=null;
+  stopAI();stopPurchaseCast?.();stopPurchaseCast=null;clearTimeout(flightTimer);flight?.remove();flight=null;flightVeil?.remove();flightVeil=null;landed?.();landed=null;
   for(const token of movingTokens)token.remove();movingTokens.clear();
   flightActor=actor;
   const sound=a.kind==='take'?'gem':['reserve','blind'].includes(a.kind)?'buy':'play';
@@ -541,6 +564,7 @@ function advance(a,remote=false,sub=false){
   const liftHold=slowCast ? .79 : .55;
   const arrivalOpacity=a.kind==='buy'||a.kind==='held'?1:.3;
   contactTimer=setTimeout(()=>actionSound(sound),duration*.15);
+  if(bigScreen()){showCard(actor,a,f,r,motion.size||r,chipDuration);return;}
   if(motion.lift){
     // Already at centre stage: a small press, a held beat, then into the seat.
     const {w0}=motion.lift,scale=w0*.35/r.width;
@@ -563,6 +587,39 @@ function advance(a,remote=false,sub=false){
   if(purchase)stopPurchaseCast=playCast(f,duration*.15,duration*(motion.lift?liftHold:.84));
   flightTimer=setTimeout(finish,Math.max(duration,chipDuration));
 }
+// The shared screen: the card comes to the middle, large and over a dimmed table, stays there to be read,
+// and goes to the very place in the seat where it will lie.
+function showCard(actor,a,f,r,size,chipDuration){
+  const purchase=a.kind==='buy'||a.kind==='held',seat=document.querySelector('[data-seat="'+actor+'"]'),p=g.players[actor];
+  const color=purchase?guildColor(p,a.i):-1;
+  const home=purchase?seat.querySelector('.pile.g'+(color<0?5:color)+' .layers i:last-child'):seat.querySelector('.reservedPile i:last-child');
+  const to=(home||seat).getBoundingClientRect(),w=a.kind==='blind'?r.width:size.width,h=a.kind==='blind'?r.height:size.height;
+  const big=Math.min(innerHeight*.8/h,innerWidth*.42/w),x=(innerWidth-w*big)/2,y=(innerHeight-h*big)/2;
+  const at=(left,top,k)=>'translate('+left+'px,'+top+'px) scale('+k+')';
+  const land=home?to.width/w:.35,end=home?at(to.left,to.top,land):at(to.left+to.width/2-w*land/2,to.top,land);
+  const veil=document.createElement('div');veil.className='cardVeil';veil.setAttribute('aria-hidden','true');
+  Object.assign(f.style,{left:0,top:0,width:w+'px',height:h+'px',transformOrigin:'0 0'});f.classList.add('shownCard');
+  flightVeil=veil;document.body.append(veil,f);
+  if(home)home.style.visibility='hidden';
+  // The first picture of a new layer takes longest: it is drawn where the card lies, and moves a moment later.
+  const delay=90,duration=pace(1750),options={duration,delay,fill:'both'};
+  f.animate([{transform:at(r.left,r.top,r.width/w),easing:'cubic-bezier(.22,.7,.25,1)'},{transform:at(x,y,big),offset:.24},
+    {transform:at(x,y,big),offset:.64,easing:'cubic-bezier(.55,.05,.4,1)'},{transform:end}],options);
+  veil.animate([{opacity:0},{opacity:1,offset:.2},{opacity:1,offset:.66},{opacity:0,offset:.94},{opacity:0}],options);
+  const place='[data-seat="'+actor+'"] '+(purchase?'.pile.g'+(color<0?5:color)+' .layers':'.reservedPile')+' i:last-child';
+  landed=()=>{if(home)home.style.visibility='';return place;};
+  // The empty place is filled from its deck while the taken card is on its way to the seat.
+  const next=document.querySelectorAll('#market .row')[place0(a)?.row]?.children[place0(a).at],pile=next?.closest('.row').querySelector('.deck.tier'+place0(a).tier);
+  if(next&&pile&&next!==pile){
+    const p0=pile.getBoundingClientRect(),n0=next.getBoundingClientRect();
+    next.animate([{opacity:0,transform:'translate('+(p0.left-n0.left)+'px,0) scale(.6)'},{opacity:1,offset:.25},{opacity:1,transform:'none'}],{duration:pace(430),delay:delay+duration*.62,fill:'backwards',easing:'cubic-bezier(.2,.7,.3,1)'});
+  }
+  flightTimer=setTimeout(finish,Math.max(duration+delay,chipDuration||0));
+}
+// Where the market card just taken lay, noted by captureMove before the table changed.
+let taken=null;
+const place0=a=>['buy','reserve'].includes(a.kind)&&taken?.id===a.i?taken:null;
+let flightVeil=null,landed=null;
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopImmediatePropagation();finish();}},true);
 // The result score uses the same volume controls as the table.
 let ceremony=null;

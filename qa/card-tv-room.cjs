@@ -8,7 +8,7 @@
 //   - every phone ends on the final standings and "한 번 더" starts another game; no page error anywhere.
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const { chromium } = require("playwright");
-const root = path.join(__dirname, "../dist"), shots = process.argv[3];
+const root = path.join(__dirname, "../dist"), shots = process.argv[3] !== "-" && process.argv[3];
 const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml" };
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
@@ -138,12 +138,25 @@ async function turn(page, game) {
   }));
   if (!x.mine) return null;
   const press = async (text) => { await page.locator("#padMoves button", { hasText: text }).first().tap({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(40); return "send"; };
+  // GoStop: every other card is pulled up to the field instead of tapped.
+  const pull = async () => {
+    const from = await page.locator(".pc-hand button").nth(Math.floor(Math.random() * x.cards)).boundingBox().catch(() => null), to = await page.locator(".pc-table").boundingBox().catch(() => null);
+    if (!from || !to) return "lift";
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    for (const t of [0.3, 0.7, 1]) await page.mouse.move(from.x + from.width / 2 + (to.x + to.width / 2 - from.x - from.width / 2) * t, from.y + from.height / 2 + (to.y + to.height / 2 - from.y - from.height / 2) * t);
+    await page.mouse.up();
+    await page.waitForTimeout(40);
+    return "lift";
+  };
   const lift = async () => { await page.locator('.pc-hand button[aria-pressed="false"]').nth(Math.floor(Math.random() * (x.cards - x.up))).tap({ timeout: 4000 }).catch(() => {}); return "lift"; };
   const main = await page.locator("#padMoves button.main").count();
   if (main) { await page.locator("#padMoves button.main").first().tap({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(40); return "send"; }
+  // GoStop: a pile that can be taken is touched on the table itself; a card with one place to go is played by the lift.
+  if (await page.locator(".pc-table .aim").count()) { await page.locator(".pc-table .aim").first().tap({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(40); return "send"; }
   if (x.exchange) return lift();
   if (game === "tichu" && x.keys.includes("가능한 패 보기")) return x.keys.includes("패스") && Math.random() < 0.3 ? press("패스") : press("가능한 패 보기").then(() => "lift");
-  if (x.cards && !x.keys.length) return lift();
+  if (x.cards && !x.keys.length) return game === "gostop" && Math.random() < 0.5 ? pull() : lift();
   if (x.keys.some((k) => /버리기/.test(k))) return press("버리기");
   if (x.cards && x.up && game === "hula" && !x.keys.some((k) => /받기|넘기기|땡큐/.test(k))) { await page.locator('.pc-hand [aria-pressed="true"]').first().tap({ timeout: 4000 }).catch(() => {}); return "lift"; }
   // Raises and folds are rarer than calls, so hands reach the showdown.

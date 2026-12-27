@@ -6,7 +6,7 @@
 // the strongest level, a bet is made with the original chips, and both ways of holding the phone fit.
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const { chromium } = require("playwright");
-const root = path.join(__dirname, "../dist"), shots = process.argv[3], [W, H] = (process.argv[4] || "1280x800").split("x").map(Number);
+const root = path.join(__dirname, "../dist"), shots = process.argv[3] !== "-" && process.argv[3], [W, H] = (process.argv[4] || "1280x800").split("x").map(Number);
 const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml", mp3: "audio/mpeg" };
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
@@ -175,6 +175,8 @@ async function step(page, game, stay) {
   if (!x.mine || (stay && x.keys.some((k) => k.includes("순위 보기")))) return;
   const tap = (q) => page.locator(q).first().tap({ timeout: 1500 }).catch(() => {});
   if (await page.locator("#padMoves button.main:not(:disabled)").count()) return tap("#padMoves button.main:not(:disabled)");
+  // GoStop: a pile that can be taken is touched on the table itself.
+  if (await page.locator(".pc-table .aim").count()) return tap(".pc-table .aim");
   if (x.exchange) return tap('.pc-hand button[aria-pressed="false"]');
   const key = (t) => page.locator("#padMoves button", { hasText: t }).first().tap({ timeout: 1500 }).catch(() => {});
   for (const t of ["버리기", "가능한 패", "6장 더", "스탠드", "콜", "체크", "보험 패스", "넘기기", "한 장 받기"]) if (x.keys.some((k) => k.includes(t)) && !(t === "스탠드" && Math.random() < 0.5)) return key(t);

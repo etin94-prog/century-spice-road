@@ -12,6 +12,8 @@ const supported = new Set([
   "tidal-garden", "lantern-blocks", "ceramic-echo", "coral-terraces", "copper-lines", "postal-loop", "glacier-link",
   "tidal-bridges", "herb-consortium", "clockwork-bazaar", "cloud-kitchen", "paper-embassy", "comet-vault", "tea-train",
   "wind-pearl", "volcano-post",
+  // Open two-player boards (step 6): the board is on the TV, each phone picks its own squares on a grid.
+  "santorini", "quarto", "quixo", "gobble",
 ]);
 // Counts kept secret in a game whose engine shows them to the player whose turn it is (No Thanks chips): on the TV and
 // on the other phones they read "비공개", on the owner's phone always the number.
@@ -70,6 +72,24 @@ function standings(s) {
   const winners = order.filter((x) => x.score === order[0]?.score && x.t === order[0]?.t).map((x) => x.i);
   return { winners, lines: s.values.map((x, i) => nameOf(i) + " · " + x + "점" + (s.excluded?.[i] ? " · 탈락" : "")) };
 }
+// Open boards (Santorini, Quixo …): when the choices are squares (A1, B3), the phone's grid also shows what stands on
+// each square, taken from the engine's board of the same size. It is the board the TV shows to everyone.
+function boardCells(s, v, moves, say) {
+  const at = moves.map((m) => /^([A-H])([1-9])$/.exec(m.label));
+  if (!moves.length || at.some((x) => !x)) return null;
+  const cols = Math.max(...at.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...at.map((x) => Number(x[2])));
+  // A full column or row leaves no choice there, so the board may be wider or longer than the choices reach.
+  const fit = (v?.groups || []).filter((g) => g.cols >= cols && g.cols <= 8 && g.items?.length % g.cols === 0 && g.items.length / g.cols >= rows && g.items.length / g.cols <= 9);
+  // Several grids of that size (each player's own, as in 조수 정원): the one of the player to move, named like "나 · 3점".
+  const board = fit.length > 1 ? fit.find((g) => String(g.label).startsWith(pawn(s.p) + " ")) : fit[0];
+  if (!board) return null;
+  const cells = { size: { cols: board.cols, rows: board.items.length / board.cols }, squares: {} };
+  board.items.forEach((x, i) => {
+    const text = say(x?.v ?? "").trim();
+    if (text && text !== "·") cells.squares[String.fromCharCode(65 + (i % board.cols)) + (1 + Math.floor(i / board.cols))] = text;
+  });
+  return cells;
+}
 function viewFor(seat, s, v) {
   const mine = !s.done && s.p === seat;
   const say = (t) => present(String(t ?? ""), seat);
@@ -94,6 +114,8 @@ function viewFor(seat, s, v) {
     moves: mine ? v.moves.map((m, i) => ({ i, label: say(m.label), group: say(m.group), l: m.label.slice(0, 60) })) : [],
     log: s.log.slice(-4).reverse().map(say),
   };
+  const cells = boardCells(s, v, view.moves, say);
+  if (cells) { view.cells = cells.squares; view.size = cells.size; }
   if (s.done) {
     const { winners, lines } = standings(s);
     view.over = {

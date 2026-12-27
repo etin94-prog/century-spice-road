@@ -252,6 +252,8 @@ const phone = {
     const p = g.seats?.[seat], chips = p?.chips ?? 500, playing = mine && g.phase === "play";
     const out = g.phase !== "bet" ? p && !p.hands.length : !s.hold.rounds && chips < 2;
     view.stake = g.phase === "bet" ? s.bets[seat] || 0 : p?.hands.reduce((n, h) => n + h.bet, 0) || 0;
+    // The rules take the money when the cards are dealt; the player has already put the chips down.
+    if (g.phase === "bet" && !mine) view.chips = chips - view.stake;
     if (g.phase !== "bet" && g.dealer.length) {
       const v = Blackjack.score(g.holeDown ? g.dealer.slice(0, 1) : g.dealer);
       view.table = { label: "딜러 " + v.total, cards: g.dealer.map((c, i) => (i === 1 && g.holeDown ? null : c)) };
@@ -263,7 +265,7 @@ const phone = {
       view.hand = h.cards;
       view.prompt = "내 합계 " + (v.soft && v.total < 21 ? "소프트 " : "") + v.total + (p.hands.length > 1 && playing ? " · 손패 " + (g.index + 1) + "/" + p.hands.length : "");
     }
-    view.info.push({ label: "내 칩", items: [chips + "칩"] });
+    view.info.push({ label: "내 칩", items: [view.chips + "칩"] });
     if (!mine) return;
     if (g.phase === "bet") {
       const max = 2 * Math.floor(chips / 2);
@@ -273,7 +275,7 @@ const phone = {
       view.prompt += " · 딜러 카드가 A입니다.";
       move("decline", "보험 패스");
       if (chips >= p.stake / 2) move("insure", "보험 " + p.stake / 2 + "칩");
-    } else for (const a of Blackjack.actions(g)) move(a, { hit: "히트 · 한 장", stand: "스탠드", double: "더블", split: "스플릿", surrender: "서렌더" }[a], "베팅", { lead: a === "hit" });
+    } else for (const a of Blackjack.actions(g)) move(a, { hit: "히트", stand: "스탠드", double: "더블", split: "스플릿", surrender: "서렌더" }[a], "베팅", { lead: a === "hit" });
   },
   hula(s, g, seat, mine, view, move, who) {
     const p = g.players[seat], top = g.discard.at(-1);
@@ -343,11 +345,12 @@ const phone = {
     if (!mine) return;
     const legal = choices(g);
     if (g.phase === "play") {
-      view.prompt = "낼 패를 고르세요. 점이 있는 패는 바닥에 짝이 있습니다.";
+      view.prompt = "낼 패를 누르거나 위로 끌어 놓으세요. 점이 있는 패는 짝이 있습니다.";
       view.select = { game: "hwatu", on: true, options: gostopOptions(g, legal) };
     } else if (g.phase === "pick") {
-      view.prompt = "뒤집은 " + month(g.flip) + "월과 맞출 바닥 패를 고르세요.";
-      for (const a of legal) move(a, kinds[kind(g.board[a][0], p)], "먹을 패", { img: g.board[a][0] });
+      view.prompt = "뒤집은 " + month(g.flip) + "월과 맞출 바닥 패를 누르세요.";
+      view.table.flip = g.flip;
+      for (const a of legal) move(a, kinds[kind(g.board[a][0], p)], "먹을 패", { img: g.board[a][0], on: g.board[a] });
     } else {
       view.prompt = { go: v.points + "점입니다. 스톱하면 정산하고, 고를 하면 계속합니다.", cup: "국진을 어디에 넣을까요?", four: "같은 월 네 장, 총통입니다." }[g.phase];
       for (const a of legal) move(a, { go: p.go + 1 + "고!", stop: "스톱", animal: "열끗으로", pi: "쌍피로", win: "총통으로 승리", hold: "들고 치기" }[a]);
@@ -361,7 +364,7 @@ function gostopOptions(g, legal) {
     const [c, slot, flag] = a.split(":"), list = (options[c] ??= []), pile = slot === undefined ? null : g.board[slot];
     if (!pile) list.push({ a, label: +c < 0 ? "더미만 뒤집기" : "보너스 쓰기" });
     else if (flag === "bomb") list.push({ a, label: "폭탄" });
-    else if (pile.length) list.push({ a, label: month(+c) + "월 먹기", img: pile[0] });
+    else if (pile.length) list.push({ a, label: month(+c) + "월 먹기", img: pile[0], on: pile });
     else {
       const label = flag === "shake" ? "흔들고 내기 ×2" : +c < 0 ? "더미만 뒤집기" : "바닥에 내기";
       if (!list.some((x) => x.label === label)) list.push({ a, label });

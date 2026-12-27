@@ -30,8 +30,9 @@ footer{justify-content:space-between;gap:6px;min-height:50px}.progress{min-width
 }
 .card.red{color:#b0213a}
 .card::before{content:'';position:absolute;inset:1.5px;inset:max(1.5px,3.4cqw);border-radius:max(2px,calc(var(--card,56px)*.06));border:1px solid #9a845a3d;pointer-events:none}
-/* Texture comes from the grain (laid twice, offset, so it reads as stock rather than a grid). */
-.card::after{content:'';position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;background:var(--tt-sheen),var(--tt-grain),var(--tt-grain);background-size:260% 100%,140px 140px,140px 140px;background-position:100% 0,0 0,70px 37px;mix-blend-mode:soft-light}
+/* Texture comes from the grain (laid twice, offset, so it reads as stock rather than a grid). The corners are cut with a
+   clip, not a radius: a tiled picture under a radius makes Chrome paint the whole card again in every frame it flies. */
+.card::after{content:'';position:absolute;inset:0;z-index:3;clip-path:inset(0 round max(4px,calc(var(--card,56px)*.085)));pointer-events:none;background:var(--tt-sheen),var(--tt-grain),var(--tt-grain);background-size:260% 100%,140px 140px,140px 140px;background-position:100% 0,0 0,70px 37px;mix-blend-mode:soft-light}
 .corner{position:absolute;z-index:1;top:max(2px,5cqw);left:max(2px,6.5cqw);font-size:13px;font-size:clamp(13px,25cqw,19px);font-weight:700;line-height:.86;text-align:center;letter-spacing:-.02em;text-shadow:0 0 1px var(--card-stock),0 0 2px var(--card-stock),0 0 3px var(--card-stock)}
 .corner b{display:block;font-weight:700}
 .r10 .corner b{letter-spacing:-.1em;margin-left:-.08em}

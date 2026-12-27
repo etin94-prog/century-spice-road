@@ -30,7 +30,7 @@
       try { localStorage.setItem("tv-pad-name", name); } catch {}
       $("padSeat").textContent = seat + 1 + "번 자리";
       const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
-      if (cards) { cardGame = cards; cardScripts().then(() => TvPadOptions.start()).catch(fail); }
+      if (cards) { cardGame = cards; cardScripts().then(() => { TvPadOptions.start(); try { cardAudio.warm(); } catch {} }).catch(fail); } // full screen first: the browser grants it only shortly after the tap
       const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
       if (table) boardScripts(table).then(() => TvPadOptions.start()).catch(fail);
       waiting(0, joined.meta.needed);
@@ -64,7 +64,7 @@
   // their rules to name what the lifted cards can do. The original stylesheets go into a layer, so everything
   // tv-pad.css and tv-pad-cards.css say wins over them.
   let cardsReady, cardGame;
-  const STYLES = { gostop: ["card-material.css?v=1", "blackjack.css?v=voice-samples-1"], tichu: ["card-material.css?v=1", "blackjack.css?v=cards-world-4", "card-table.css?v=cards-4"] };
+  const STYLES = { gostop: ["card-material.css?v=2", "blackjack.css?v=smooth-1"], tichu: ["card-material.css?v=2", "blackjack.css?v=smooth-1", "card-table.css?v=cards-4"] };
   const loadScript = (src) => new Promise((ok, bad) => {
     const tag = document.createElement("script");
     tag.src = src;
@@ -73,16 +73,16 @@
     document.head.append(tag);
   });
   const cardScripts = () => (cardsReady ??= (async () => {
-    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=1" });
+    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=4" });
     const styled = new Promise((ok) => { own.onload = own.onerror = ok; });
     root.dataset.table = { blackjack: "blackjack", tichu: "tichu", gostop: "gostop" }[cardGame] || "card-table";
     root.dataset.kit = { blackjack: "ww-22", poker: "ww-23" }[cardGame] || "";
-    sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=1", "blackjack.css?v=voice-samples-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
+    sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=2", "blackjack.css?v=smooth-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
     document.head.append(sheet, own);
     await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
-    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=3"]) {
+    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "gostop-drag.js?v=1", "tv-pad-cards.js?v=4"]) {
       // The music player picks its list by the page's address; a phone plays the card tables' music.
       const here = src === "game-bgm.js" && location.href;
       if (here) history.replaceState(null, "", "blackjack.html");
@@ -93,7 +93,7 @@
   // Splendor, Century and Catan bring the original game's page to the phone (tv-pad-board.js).
   let boardReady;
   const boardScripts = (table) => (boardReady ??= (async () => {
-    for (const href of ["tv-pad-cards.css?v=1", "tv-pad-board.css?v=1"]) {
+    for (const href of ["tv-pad-cards.css?v=4", "tv-pad-board.css?v=1"]) {
       const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
       const styled = new Promise((ok) => { sheet.onload = sheet.onerror = ok; });
       document.head.append(sheet);
@@ -103,7 +103,7 @@
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
     $("padSeat").after($("padTurn"));
-    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "tv-pad-board.js?v=1"]) await loadScript(src);
+    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "tv-pad-board.js?v=1"]) await loadScript(src);
     await TvPadBoard.open(table, (message) => request(message));
   })());
   let latest, cardsDone = false, ended = false;
@@ -162,12 +162,14 @@
     const moves = $("padMoves");
     moves.replaceChildren();
     const byGroup = new Map();
-    for (const m of view.moves) {
+    // A "back" choice (contract: back:true) undoes a part picked on the PC; it stays out of the groups and sits below.
+    const backs = view.moves.filter((m) => m.back), list = view.moves.filter((m) => !m.back);
+    for (const m of list) {
       if (!byGroup.has(m.group)) byGroup.set(m.group, []);
       byGroup.get(m.group).push(m);
     }
     if (picked != null && (!byGroup.has(picked) || view.rev !== pickedRev)) picked = null;
-    const steps = view.moves.length > 12 && byGroup.size > 1;
+    const steps = list.length > 12 && byGroup.size > 1;
     if (steps && picked == null) {
       const grid = make("div", "pad-moves wide");
       for (const [name, list] of byGroup) {
@@ -182,6 +184,12 @@
     for (const [name, list] of byGroup) {
       if (steps && name !== picked) continue;
       moves.append(group(name === "선택" ? "고르기" : name, squares(list) || buttons(list)));
+    }
+    for (const m of backs) {
+      const undo = make("button", "pad-back", m.label);
+      undo.type = "button";
+      undo.onclick = () => choose(m, undo);
+      moves.append(undo);
     }
     if (steps) {
       const back = make("button", "pad-back", "← 다른 것 고르기");
@@ -270,15 +278,24 @@
   }
   function squares(list) {
     const at = list.map((m) => /^([A-H])([1-9])$/.exec(m.label));
-    if (list.length < 4 || at.some((x) => !x)) return null;
-    const cols = Math.max(...at.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...at.map((x) => Number(x[2])));
+    // With the board's squares known (view.cells) even one choice is shown on the board, so a later step keeps its place.
+    if ((list.length < 4 && !view.cells) || at.some((x) => !x)) return null;
+    // The squares named in view.cells widen the grid to the whole board (a full column has no choices left).
+    const named = [...at, ...Object.keys(view.cells || {}).map((k) => /^([A-H])([1-9])$/.exec(k)).filter(Boolean)];
+    let cols = Math.max(...named.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...named.map((x) => Number(x[2])));
+    // The board's own size (contract: size {cols, rows}, optional) keeps empty edge columns and rows in place.
+    if (view.size?.cols >= cols && view.size?.rows >= rows && view.size.cols <= 8 && view.size.rows <= 9) ({ cols, rows } = view.size);
     const grid = make("div", "pad-squares");
     grid.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
     const cells = new Map(list.map((m, k) => [at[k][0], m]));
     for (let r = 1; r <= rows; r++)
       for (let c = 1; c <= cols; c++) {
         const m = cells.get(String.fromCharCode(64 + c) + r);
-        grid.append(m ? moveButton(m) : make("span", "pad-taken", String.fromCharCode(64 + c) + r));
+        const name = String.fromCharCode(64 + c) + r, what = view.cells?.[name];
+        const cell = m ? moveButton(m) : make("span", "pad-taken", name);
+        // What stands on the square (tv-pad contract: cells {A1: text}, optional).
+        if (what) { cell.classList.add("pad-cell"); cell.append(make("small", "", what)); }
+        grid.append(cell);
       }
     return grid;
   }

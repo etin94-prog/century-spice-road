@@ -24,9 +24,10 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 .tvName{display:flex;align-items:center;justify-content:center;gap:.4em;font-size:calc(var(--u)*2.7);line-height:1.2;min-width:0;max-width:100%}
 .tvName span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 [data-tv] .seatStyle{flex:none;font-size:calc(var(--u)*1.9);background:#0d3229;border:1px solid #cfb37a80;border-radius:1em;padding:.05em .6em}
-/* The seat to act is unmistakable from the sofa. */
-.tvSeat.active,[data-tv] .opponent.active{outline:max(3px,calc(var(--u)*.5)) solid #ffd98a;outline-offset:1px;box-shadow:0 0 calc(var(--u)*4) #ffd98a73;background:#224f3ccc}
-.tvSeat.winner,[data-tv] .opponent.winner{outline:max(3px,calc(var(--u)*.5)) solid #ffd677;background:#5b4a1da6}
+/* The seat to act is unmistakable from the sofa. Its ring is a shadow: an outline is measured round everything inside, so
+   a card flying to the seat would have the whole seat painted again in every frame. */
+.tvSeat.active,[data-tv] .opponent.active{outline:0;box-shadow:0 0 0 max(4px,calc(var(--u)*.6)) #ffd98a,0 0 calc(var(--u)*4) #ffd98a73;background:#224f3ccc}
+.tvSeat.winner,[data-tv] .opponent.winner{outline:0;box-shadow:0 0 0 max(4px,calc(var(--u)*.6)) #ffd677;background:#5b4a1da6}
 .tvSeat.out,[data-tv] .opponent.out{opacity:.6}
 
 /* Seats and dealt cards keep a layer of their own. Otherwise the browser paints the felt again whenever one card starts
@@ -54,7 +55,7 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 [data-tv=blackjack] .rail{font-size:calc(var(--u)*1.8)}
 [data-tv=blackjack] #shoe .card{--card:calc(var(--u)*9)}[data-tv=blackjack] #discard .card{--card:calc(var(--u)*7)}
 [data-tv=blackjack] .shoeReadout{font-size:calc(var(--u)*1.8)}[data-tv=blackjack] .shoeReadout b{font-size:calc(var(--u)*2.1)}[data-tv=blackjack] #discard small{font-size:calc(var(--u)*1.7)}
-[data-tv=blackjack] #shoeNotice{font-size:calc(var(--u)*2.4)}
+[data-tv=blackjack] #shoeNotice{font-size:calc(var(--u)*2.4);left:auto;right:calc(var(--u)*2.4);top:calc(var(--u)*16);translate:none}
 [data-tv=blackjack] :is(#betArea,#others,#standings){display:none!important}
 [data-tv=blackjack] .players{display:flex!important;flex-direction:row}
 [data-tv=blackjack] #hands{flex:1;flex-wrap:nowrap;gap:calc(var(--u)*1.2);width:100%}
@@ -83,7 +84,7 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 :is(.opponent.top,.opponent.bottom){grid-template-columns:auto auto;column-gap:calc(var(--u)*2)!important;align-items:center}
 :is(.opponent.top,.opponent.bottom) .tvName{grid-column:1/-1}
 [data-tv=poker] :is(.opponent.top,.opponent.bottom) .miniCards{grid-row:2/4}[data-tv=poker] :is(.opponent.top,.opponent.bottom) .tvMoney{align-self:end}[data-tv=poker] :is(.opponent.top,.opponent.bottom) .tvStake{align-self:start}
-[data-tv] .opponent small{font-size:calc(var(--u)*2.2)}
+[data-tv] .opponent>small{font-size:calc(var(--u)*2.2)}
 [data-tv] .opponent .miniCards{margin:0;flex-wrap:nowrap}
 [data-tv] .opponent .miniCards>.card{--card:calc(var(--u)*12.4);margin-left:0}[data-tv] .opponent .miniCards>.card+.card{margin-left:calc(var(--card)*-.28)}
 [data-tv] .centerBoard{grid-area:center;width:100%;min-width:0;border:0;padding:0;display:grid;gap:calc(var(--u)*1.6);justify-items:center}
@@ -103,7 +104,7 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 [data-tv=hula] .centerBoard{align-self:stretch;align-content:center}
 .tvMelds{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*.9)}
 [data-tv=hula] .groupCard{padding:calc(var(--u)*.6) calc(var(--u)*1);background:#0e2f27a6;text-align:center;--card:calc(var(--u)*8.6)}
-[data-tv=hula] .groupCard small{font-size:calc(var(--u)*1.9);color:#f0dcae}
+[data-tv=hula] .groupCard>small{font-size:calc(var(--u)*1.9);color:#f0dcae}
 [data-tv=hula] .groupCard .cards{flex-wrap:nowrap;padding:0}.tvMeld+.tvMeld{margin-left:calc(var(--card)*-.42)}.tvMeld .card{margin:0}
 .tvMelds:has(.groupCard:nth-child(7)) .groupCard{--card:calc(var(--u)*5.8)}
 /* When the round is over every hand lies open; seven cards need a tighter fan. */
@@ -118,8 +119,9 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 /* ---- GoStop: the original table without a hand along the bottom ---- */
 [data-tv=gostop] main.playing{max-width:none;height:100dvh}
 [data-tv=gostop] main:not(.drawing) #table:not([hidden]):not(#x){grid-template:"rivals rivals" auto "arena status" minmax(0,1fr) "mine mine" auto/minmax(0,1fr) 22%}
+[data-tv=gostop] main.three:not(.drawing) #table:not([hidden]):not(#x){grid-template:"top right" auto "arena right" minmax(0,1fr) "arena status" 9cqh "mine status" auto/minmax(0,1fr) 27%}
 [data-tv=gostop] #hand{display:none}
-[data-tv=gostop] main .seat{height:19cqh}[data-tv=gostop] main.three .seat{height:15cqh}
+[data-tv=gostop] main .seat{height:19cqh}[data-tv=gostop] main.three .seat{height:17cqh}
 [data-tv=gostop] main .player{font-size:clamp(12px,2.5cqh,28px)}[data-tv=gostop] main .player strong{font-size:clamp(18px,4.6cqh,52px)}[data-tv=gostop] main .player small{max-width:none;font-size:clamp(11px,2cqh,22px)}
 [data-tv=gostop] main .category{font-size:clamp(11px,2.2cqh,24px)}
 [data-tv=gostop] main #meta{font-size:clamp(12px,2.4cqh,26px)}[data-tv=gostop] main #notice{font-size:clamp(14px,3.3cqh,36px)}
@@ -139,7 +141,7 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 #tvRanks li{display:grid;grid-template-columns:auto 1fr auto auto;gap:calc(var(--u)*2.4);align-items:end;padding:calc(var(--u)*1.2) calc(var(--u)*2);border-radius:calc(var(--u)*1.2);background:#0d2b23;--chip:calc(var(--u)*4.6)}
 #tvRanks li.first{background:#5b4a1d;outline:2px solid #ffd677}#tvRanks li strong{grid-column:4;font-variant-numeric:tabular-nums}
 .notice{position:fixed;left:50%;bottom:12dvh;translate:-50% 0;z-index:60;margin:0;padding:12px 20px;border-radius:12px;background:#5b1f1a;color:#fff;font-size:18px;max-width:90vw}
-#tvLobby{width:min(760px,94vw);max-height:94dvh;overflow:auto;padding:24px 28px;border-radius:18px;border:1px solid #cfb37a;background:#17352bf7;color:#f7efdf;font:17px/1.5 system-ui,sans-serif}
+#tvLobby{width:min(880px,94vw);max-height:94dvh;overflow:auto;padding:24px 28px;border-radius:18px;border:1px solid #cfb37a;background:#17352bf7;color:#f7efdf;font:17px/1.5 system-ui,sans-serif}
 #tvLobby::backdrop{background:#06120e99}
 #tvLobby h2{margin:0 0 8px;color:#f4d69d;font-size:26px}
 #tvLobby label{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0}#tvLobby label[hidden]{display:none}
@@ -148,7 +150,7 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 #tvLobby button.main{background:#edd29c;color:#252e22;font-weight:750;border-color:#edd29c}#tvLobby button:disabled{opacity:.5}
 #tvLobby .keys{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
 #tvLobby .soft,#tvLobby .url{color:#c9d3c5;font-size:15px}#tvLobby .url{word-break:break-all;font-size:13px}#tvLobby .status:empty{display:none}
-#tvLobby .join{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:24px;align-items:center}#tvLobby .join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
+#tvLobby .join{display:grid;grid-template-columns:min(60dvh,46vw,420px) 1fr;gap:28px;word-break:keep-all;align-items:center}#tvLobby .join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
 #tvLobby ol{padding-left:24px;font-size:20px}#tvLobby li{color:#b7c4ba}#tvLobby li.joined{color:#ffe3a3;font-weight:700}
 @media(max-width:620px){#tvLobby .join{grid-template-columns:1fr}#tvLobby .join svg{max-width:260px;margin:auto}}
 @media(orientation:portrait){body[data-tv]{overflow:auto}:root{--u:min(.72dvh,1.05dvw)}.tvHands .hand{--card:calc(var(--u)*9)}}
@@ -156,3 +158,8 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 [data-tv] .tvMoney{white-space:nowrap}
 [data-tv=tichu] .fanBacks{padding-left:calc(var(--u)*7)}[data-tv=tichu] .fanBacks .card{width:calc(var(--u)*6.2);margin-left:calc(var(--u)*-4.95)}
 [data-tv=gostop] header strong{font-size:calc(var(--u)*3)}
+/* A seat at the side is narrow: its tags go under a long name instead of cutting it. */
+[data-tv] .opponent:is(.left,.right) .tvName{flex-wrap:wrap}[data-tv] .opponent:is(.left,.right) .tvName span{max-width:100%}
+[data-tv=gostop] main header button{min-height:40px}
+/* Opened cards at a seat keep the colour of their suit: ".opponent small" is meant for the line under the hand. */
+[data-tv] .opponent .card .corner small{color:inherit;font-size:.78em}

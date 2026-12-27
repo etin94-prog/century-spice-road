@@ -4,7 +4,9 @@
    Each game applies them to its own card elements in its own stylesheet. */
 :root {
   /* Fine paper grain, tiled. Multiply it over a face so prints read as ink on stock. */
-  --tt-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .37 0 0 0 0 .3 0 0 0 .28 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23g)'/%3E%3C/svg%3E");
+  /* Paper grain, a 140px tile. A picture, not an SVG filter: the browser worked the filter out again for every frame of a
+     flying card (feTurbulence .85, 2 octaves, stitched; .42 .37 .3 at .28 of the noise's alpha). */
+  --tt-grain: url(art/worldwide/table/grain.webp);
   /* Linen finish of premium playing cards: fine enough not to read as a grid on white stock. */
   --tt-linen: repeating-linear-gradient(0deg, #0000 0 1px, #00000005 1px 2px), repeating-linear-gradient(90deg, #0000 0 1px, #ffffff08 1px 2px);
   /* A light sweep across a coated face. */

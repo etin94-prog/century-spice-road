@@ -137,6 +137,7 @@ function changed(opening=false){
   try{const text=JSON.stringify(game);localStorage.setItem(key,text);lastSaved=text;}catch{$('msg').textContent+=' · 기기 저장 불가';}
 }
 let raiseRun=0,meldRun=0,refusal;
+cardMotion.tune?.({mix:800,flight:320});
 const buzz=name=>cardAudio.buzz?.(name);
 // One sound per event. My moves play at full level; an AI seat plays at about 0.6,
 // panned toward where it sits. Raises in one street and melds in one turn climb in pitch.

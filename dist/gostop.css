@@ -607,3 +607,81 @@ main > .fly {
     font-size: 13px;
   }
 }
+
+/* Three players sit round the field: me below, the next one on the right, the third across. Each panel holds what that
+   player has taken, so it is plain whose cards are whose. */
+.three:not(.drawing) #rivals {
+  display: contents;
+}
+.three .at2 {
+  grid-area: top;
+}
+.three .at1 {
+  grid-area: right;
+  height: 100% !important;
+  flex-direction: column;
+  min-height: 0;
+}
+.three .at1 .group {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  border-right: 0;
+  border-bottom: 1px solid #c3e78930;
+}
+.three .at1 .player {
+  order: -1;
+  width: 100% !important;
+  flex: none;
+  flex-flow: row wrap !important;
+  gap: 0 8px;
+  padding: 3px 2px;
+}
+.three .at1 .pile {
+  --w: min(38cqw, 62cqh);
+}
+.three .at1 .pile span {
+  flex-basis: var(--w);
+  height: auto;
+}
+.three .at1 .pile span:last-child {
+  flex-basis: var(--w);
+}
+.three .at1 .pile img {
+  width: var(--w);
+  height: calc(var(--w) * 1.6);
+}
+.three:not(.drawing) #table:not([hidden]) {
+  grid-template:
+    'top right' auto 'arena right' minmax(0, 1fr) 'status status' 9%
+    'mine mine' auto 'hand hand' 28% / minmax(0, 1fr) 27%;
+}
+.horizontal.three:not(.drawing) #table:not([hidden]) {
+  grid-template:
+    'top right' auto 'arena right' minmax(0, 1fr) 'mine status' auto
+    'hand status' 25% / minmax(0, 1fr) 24%;
+}
+
+.horizontal.deep #field {
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+}
+.horizontal.deep #field .tile,
+.horizontal.deep #deck {
+  width: min(10cqw, 19cqh);
+  height: min(16cqw, 30.4cqh);
+}
+
+/* Where a pulled card would go (gostop-drag.js). */
+#field .aimable,
+#deck.aimable {
+  outline: 3px solid #ffe262;
+}
+#field .aimed,
+#deck.aimed {
+  outline: 4px solid #fff;
+  box-shadow: 0 0 18px 5px #ffdd62;
+}
+#field .aimed {
+  scale: 1.12;
+  z-index: 3;
+}

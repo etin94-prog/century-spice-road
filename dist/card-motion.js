@@ -14,7 +14,8 @@ const cardMotion=(()=>{
   const k=()=>typeof GameSpeed!=='undefined'?GameSpeed.factor:1;
   // A shared TV screen deals large cards across a wide table: it asks for a longer, evener flight, and for a moment
   // (lead, real ms) in which the browser draws the cards before the first one moves.
-  let pace={lead:0,step:50,many:26,flight:250,ease,show:.27};
+  // mix (ms) turns the short shake of a pile into a riffle of its own cards.
+  let pace={lead:0,step:50,many:26,flight:250,ease,show:.27,mix:0};
   const tune=next=>{pace={...pace,...next};};
 
   function deal(nodes,{from,delay=0,gain=.85,sound=true}={}){
@@ -50,6 +51,8 @@ const cardMotion=(()=>{
     if(!anchor?.getClientRects().length)return shuffleStack(delay);
     const cards=anchor.querySelectorAll('.card');
     delay+=pace.lead;
+    const back=pace.mix&&(anchor.matches('.card')?anchor:cards[0]);
+    if(back)return pace.lead+riffle(anchor,back,delay);
     anchor.animate([
       {transform:'translateX(0) rotate(0)'},
       {transform:'translateX(-12px) rotate(-9deg)',offset:.28},
@@ -62,6 +65,42 @@ const cardMotion=(()=>{
       {translate:'0 0',rotate:'0deg'},
     ],{duration:length,delay,easing:ease});
     return pace.lead+length;
+  }
+
+  // Two packets part, then fall together card by card. Copies of the pile's own back move over it, each on a layer of its
+  // own and by transform alone; they start and end exactly on the pile, so nothing jumps.
+  function riffle(anchor,back,delay){
+    const length=pace.mix*k(),n=10,width=back.offsetWidth,height=back.offsetHeight,[x,y]=center(back.getBoundingClientRect());
+    const lean=[...new Set([anchor,back])].reduce((sum,node)=>sum+(parseFloat(getComputedStyle(node).rotate)||0),rotated()?90:0);
+    const pack=document.createElement('div');
+    pack.setAttribute('aria-hidden','true');
+    pack.className='rifflePack';
+    Object.assign(pack.style,{position:'fixed',left:x-width/2+'px',top:y-height/2+'px',width:width+'px',height:height+'px',
+      rotate:lean+'deg',zIndex:'20',pointerEvents:'none'});
+    const at=(side,lift,turn)=>'translate('+side*width+'px,'+lift*height+'px) rotate('+turn+'deg)';
+    const moves=[];
+    for(let i=0;i<n;i++){
+      const copy=back.cloneNode(true),side=i%2?1:-1,fall=.34+i*.045;
+      copy.classList.remove('dealIn','tableLanding','tt-tilt');
+      copy.removeAttribute('role');copy.removeAttribute('aria-label');
+      Object.assign(copy.style,{position:'absolute',inset:'0',margin:'0',width:width+'px',height:height+'px',rotate:'none',
+        translate:'none',willChange:'transform'});
+      copy.style.setProperty('--card',width+'px');
+      pack.append(copy);
+      const open=at(side*.62,-.02*(i>>1),side*7),lifted=at(side*.5,-.16,side*3);
+      moves.push([copy,[
+        {transform:at(0,0,0),easing:'cubic-bezier(.45,.05,.35,1)'},
+        {transform:open,offset:.26,easing:'linear'},
+        {transform:open,offset:fall,easing:'cubic-bezier(.4,0,.7,.6)'},
+        {transform:lifted,offset:fall+.07,easing:'cubic-bezier(.3,.4,.35,1)'},
+        {transform:at(0,0,0),offset:fall+.21},
+        {transform:at(0,0,0)},
+      ]]);
+    }
+    (document.fullscreenElement||document.body).append(pack);
+    for(const [copy,frames] of moves)copy.animate(frames,{duration:length,delay,fill:'both'});
+    setTimeout(()=>pack.remove(),delay+length+30);
+    return length;
   }
 
   function shuffleStack(delay){

@@ -114,18 +114,19 @@ function board(interactive){
     const x=px(t),y=py(t),robbed=s.robber===j;
     bits.push(islandRelief.tile(t,x,y,robbed,s.merchant?.tile===j,t.res===8?'금광':R[t.res]||'사막',s.pirate===j,angled));
   }
-  for(const e of s.edges){
+  for(const [k,e] of s.edges.entries()){
     const a=s.nodes[e.a],b=s.nodes[e.b];
     if(e.port!=null){
       const v=mid(e),length=Math.hypot(v.x,v.y),x=px(v)+v.x/length*25,y=py(v)+v.y/length*25;
       bits.push(`<path d="M${px(a)},${py(a)} L${x},${y} L${px(b)},${py(b)}" fill="none" stroke="#d8c396" stroke-width="2"/><rect x="${x-24}" y="${y-9}" width="48" height="18" rx="5" fill="#163d43"/><text x="${x}" y="${y}" fill="#fff2bc" font-size="10">${e.port<0?'일반 3:1':R[e.port]+' 2:1'}</text>`);
     }
+    if(e.owner>=0)bits.push(`<g data-edge="${k}">`);
     if(e.owner>=0&&e.ship){const v=mid(e);bits.push(`<path d="M${px(v)-10} ${py(v)-5}h20l-5 10h-10z" fill="${colors[e.owner]}" stroke="#173036" stroke-width="2"/>`);}
-    if(e.owner>=0)bits.push(`<line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="#233235" stroke-width="10"/><line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="${colors[e.owner]}" stroke-width="6"/>`);
+    if(e.owner>=0)bits.push(`<line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="#233235" stroke-width="10"/><line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="${colors[e.owner]}" stroke-width="6"/></g>`);
   }
-  for(const v of s.nodes)if(v.owner>=0){
+  for(const [k,v] of s.nodes.entries())if(v.owner>=0){
     const x=px(v),y=py(v),fill=colors[v.owner];
-    bits.push(islandRelief.building(x,y,v.owner,fill,v.level>1));
+    bits.push(`<g data-node="${k}">`+islandRelief.building(x,y,v.owner,fill,v.level>1)+'</g>');
   }
   for(const v of s.nodes){
     if(v.knight){const k=v.knight;bits.push(`<circle cx="${px(v)}" cy="${py(v)}" r="12" fill="${colors[k.owner]}" stroke="#24333a"/><text x="${px(v)}" y="${py(v)}" font-size="11">${k.active?'▲':'△'}${k.level}</text>`);}
@@ -142,7 +143,10 @@ function board(interactive){
     if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 누르면 확대됩니다.');
   }
   $('mapNavigation').hidden=!aim;
-  $('board').innerHTML=bits.join('')+'</g></svg>';
+  const drawing=bits.join('')+'</g></svg>';
+  // The shared screen keeps an island that did not change: painting it again would cost the frames of whatever moves.
+  if(!remote?.tv||board.drawing!==drawing||!$('board').firstChild)$('board').innerHTML=drawing;
+  board.drawing=drawing;
 }
 $('mapBack').onclick=()=>{aim=null;render();};
 compactMap.addEventListener('change',()=>{

@@ -1,6 +1,7 @@
 // The phone's part of the popular card games (card-tv.mjs): the hand in the original game's own cards, and the player's
-// money in its clay chips. A tap lifts a card and the buttons under the hand say what the lifted cards can do, so
-// nothing is played by a single stray tap. The table checks every request again; the rules used here (hula.js,
+// money in its clay chips. A tap lifts a card and the buttons under the hand say what the lifted cards can do. GoStop
+// plays as at its own table: a tap or a pull forward (gostop-drag.js) plays the card, and a choice between two piles is
+// made on the piles themselves; only a shake, a bomb, go and stop are asked with buttons. The table checks every request again; the rules used here (hula.js,
 // tichu.js) only decide which buttons to show. The shared screen uses TvPadCards.chips for its stacks.
 const TvPadCards = (() => {
   const SUITS = ["♠", "♥", "♣", "♦"], RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
@@ -152,6 +153,7 @@ const TvPadCards = (() => {
   }
   function draw(next, boxes, onSend) {
     awake();
+    if (view?.rev !== next.rev) playing = false;
     view = next;
     send = onSend;
     [handBox, moveBox] = [boxes.hand, boxes.moves];
@@ -170,8 +172,19 @@ const TvPadCards = (() => {
     const order = { n: 0 }, put = (e, id) => { if (arriving) order.n = land(e, id, order); return e; };
     if (view.table) {
       const strip = make("section", "pc-table"), row = make("div", "pc-row");
-      const cards = view.table.cards;
-      cards.forEach((c, k) => row.append(put(face(c), "t" + k + "-" + c)));
+      const cards = view.table.cards, aims = floorAims();
+      cards.forEach((c, k) => {
+        const to = aims.find((m) => m.on.includes(c)), e = face(c, !!to);
+        e.dataset.c = c;
+        if (to) { e.classList.add("aim"); e.onclick = () => playHwatu(to.a, e); }
+        row.append(put(e, "t" + k + "-" + c));
+      });
+      if (view.deck === "hwatu") strip.classList.add("floor");
+      if (view.table.flip !== undefined) {
+        const flip = make("div", "pc-flip");
+        flip.append(make("small", "", "뒤집은 패"), face(view.table.flip));
+        strip.append(flip);
+      }
       for (let k = cards.length; k < (view.table.slots || 0); k++) row.append(make("span", "slot"));
       if (cards.length > 7) row.classList.add("many");
       strip.append(make("h3", "", view.table.label), row);
@@ -197,7 +210,8 @@ const TvPadCards = (() => {
         if (view.select) {
           e.setAttribute("aria-pressed", String(at >= 0));
           if (at >= 0 && view.select.game === "exchange") e.append(make("em", "", String(at + 1)));
-          e.onclick = () => tap(c);
+          e.onclick = () => tap(c, e);
+          if (view.select.game === "hwatu" && view.select.on) e.onpointerdown = (down) => pull(down, c, e);
         }
         row.append(e);
       });
@@ -210,7 +224,8 @@ const TvPadCards = (() => {
     if (view.select) selection();
     if (view.range) sizer();
     const groups = new Map();
-    for (const m of view.moves) groups.set(m.group, [...(groups.get(m.group) || []), m]);
+    // Choices that are piles on the table are taken there, not from a list of buttons.
+    for (const m of view.moves) if (!m.on) groups.set(m.group, [...(groups.get(m.group) || []), m]);
     for (const [name, list] of groups) {
       const box = make("section", "pad-group"), grid = make("div", "pad-moves" + (list.some((m) => m.label.length > 11) ? " wide" : ""));
       if (!["선택", "베팅", "진행"].includes(name)) box.append(make("h3", "", name));
@@ -219,8 +234,43 @@ const TvPadCards = (() => {
       moveBox.append(box);
     }
   }
-  function tap(c) {
-    const game = view.select.game;
+  // ---- GoStop: play by touch ---------------------------------------------------------------------------------------------
+  let playing = false; // one card at a time: the next touch counts when the table has answered
+  const asks = (list) => list.length > 1 && list.some((m) => !m.on);
+  function playHwatu(a, e) {
+    if (playing) return;
+    playing = true;
+    picked = [];
+    feel("commit", "knock");
+    const reply = send(a, e);
+    sent(reply);
+    Promise.resolve(reply).then((ok) => { if (!ok) playing = false; });
+  }
+  // The piles that can be touched now: for the turned-up card, or for the lifted card that fits two of them.
+  function floorAims() {
+    if (view.deck !== "hwatu" || !view.mine) return [];
+    const list = view.moves.filter((m) => m.on);
+    return list.length ? list : (view.select?.on && view.select.options[picked[0]] || []).filter((m) => m.on);
+  }
+  function pull(down, c, tile) {
+    const list = view.select.options[c] || [], floor = handBox.querySelector(".pc-table");
+    if (playing || !list.length) return;
+    const img = tile.querySelector("img");
+    hwatuDrag.start(down, {
+      tile: img, src: img.src, turned: document.documentElement.classList.contains("pad-rotated"),
+      // A card without a partner is laid on the table as a whole; the TV shows the place it gets.
+      aims: () => (asks(list) ? list.slice(0, 1) : list).map((m) => ({ el: m.on ? floor.querySelector('[data-c="' + m.on[0] + '"]') : floor, value: m.a })),
+      done(a) {
+        if (a === undefined) return;
+        if (!asks(list)) return playHwatu(a, tile);
+        picked = [c];
+        paint();
+      },
+    });
+  }
+  function tap(c, e) {
+    const game = view.select.game, list = game === "hwatu" && view.select.on && view.select.options[c];
+    if (list && list.length === 1) return playHwatu(list[0].a, e);
     if (picked.includes(c)) picked = picked.filter((x) => x !== c);
     else if (game === "hwatu") picked = [c];
     else if (game !== "exchange" || picked.length < 3) picked = [...picked, c];
@@ -249,8 +299,8 @@ const TvPadCards = (() => {
     }
     if (s.game === "hwatu") {
       const list = s.options[picked[0]] || [];
-      if (s.on && !picked.length) note.textContent = "패를 누르면 낼 수 있는 방법이 나옵니다.";
-      if (s.on) list.forEach((m, i) => keys.push(key(m.label, m.a, m.img, !i)));
+      if (s.on && asks(list)) list.forEach((m, i) => keys.push(key(m.label, m.a, m.img, !i)));
+      else if (s.on && list.length) note.textContent = "먹을 바닥 패를 누르세요. 끌어서 화살표로 골라도 됩니다.";
     }
     if (s.game === "hula" && s.on) {
       if (!picked.length) note.textContent = "카드를 눌러 고르세요. 여러 장도 고를 수 있습니다.";
