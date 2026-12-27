@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=18';
+} from './insider-data.mjs?v=19';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=18';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=18';
-import { createInsiderSave } from './insider-save.mjs?v=18';
-import { createTradingAudio } from './insider-audio.mjs?v=18';
+} from './insider-engine.mjs?v=19';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=19';
+import { createInsiderSave } from './insider-save.mjs?v=19';
+import { createTradingAudio } from './insider-audio.mjs?v=19';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -482,7 +482,9 @@ function renderGame() {
   const mv = activeShares * displayPrice;
   const priceDelta = animating || state.phase === 'market'
     ? (state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0)
-    : (Number.isFinite(state.lastReport?.pctReturn) ? state.lastReport.pctReturn : 0);
+    : (state.lastReport?.startPrice > 0
+      ? ((state.lastReport.closePrice - state.lastReport.startPrice) / state.lastReport.startPrice) * 100
+      : (Number.isFinite(state.lastReport?.pctReturn) ? state.lastReport.pctReturn : 0));
   const balDiff = animating && animBalanceDiff
     ? animBalanceDiff
     : (!animating && (reportScreen || state.phase === 'aftermarket') && lastDayProfitDiff ? lastDayProfitDiff : null);
@@ -497,15 +499,12 @@ function renderGame() {
   const selDef  = selInst ? CARDS_BY_ID[selInst.cardId] : null;
 
   const t = L();
-  const isChartMode = animating || (state.phase === 'market' && !reportScreen);
+  const isChartMode = animating || state.phase === 'market' || reportScreen;
   let topPanelTitle = t.chart;
   let topPanelBody = '';
   if (deckViewTab && !animating) {
     topPanelTitle = deckViewTab === 'all' ? '전체 덱' : (deckViewTab === 'remain' ? '남은 카드' : '대기열 카드');
     topPanelBody = renderDeckInside();
-  } else if (reportScreen && !animating) {
-    topPanelTitle = '보고서';
-    topPanelBody = renderReportInside();
   } else if (isChartMode) {
     topPanelBody = `
       <div class="chart-wrap ${animFlash}">
@@ -580,8 +579,13 @@ function renderGame() {
             </div>
           </section>
 
-          <!-- ZONE C: QUEUED CARDS (shown only in market/chart mode so aftermarket fits cleanly without scroll) -->
-          ${isChartMode ? `
+          <!-- ZONE C: REPORT (in place of bull/bear cards after day close) OR QUEUED CARDS -->
+          ${reportScreen && !animating ? `
+          <section class="queue-zone report-zone">
+            <div class="sec-bar"><span class="pipe">보고서</span><span style="font-size:10.5px;color:var(--muted)">확인 후 오른쪽 [다음 →]</span></div>
+            ${renderReportInside()}
+          </section>
+          ` : isChartMode ? `
           <section class="queue-zone">
             <div class="sec-bar">
               <span class="pipe">${t.queue} (${state.queue.length}) ${buff > 1 ? `<span class="buff-chip">강화 +${(buff - 1).toFixed(2)}×</span>` : ''} ${getComboProgressText(state, comboCount)}</span>
@@ -699,14 +703,14 @@ function renderGame() {
     </div>
   `;
 
-  if (isChartMode && !deckViewTab && !reportScreen) {
+  if (isChartMode && !deckViewTab) {
     const canvas = document.getElementById('chart-canvas');
     if (canvas) {
       const renderedTicks = animTicks.length
         ? [...animTicks.slice(0, Math.max(0, animIdx)), ...(animLiveCandle ? [animLiveCandle] : [])]
         : (state.lastReport?.ticks || []);
       renderCandlestickChart(canvas, {
-        openPrice: state.openPrice,
+        openPrice: reportScreen && state.lastReport?.startPrice ? state.lastReport.startPrice : state.openPrice,
         currentPrice: displayPrice,
         ticks: renderedTicks,
         priceHistory: state.priceHistory,
@@ -766,7 +770,7 @@ function renderReportInside() {
     ? `+${skipTok} 토큰`
     : `${profit >= 0 ? '+' : '-'}${formatMoney(Math.abs(profit))}`;
   return `
-    <div class="report-inside" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰 상점)으로 이동">
+    <div class="report-inside report-compact" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰으로 구매)으로 이동">
       <div class="report-hero ${heroCls}">
         <span class="report-hero-label">${heroLabel}</span>
         <strong class="report-hero-num" id="report-hero-num">${heroFinal}</strong>
@@ -776,21 +780,23 @@ function renderReportInside() {
             : `수익률 ${pSign}${rep.pctReturn || 0}% · 잔고 ${formatMoney(startBal)} → ${formatMoney(endBal)}`}
         </span>
       </div>
-      <div class="report-row">
-        <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
-        <span class="r-val">+${intEarned} 토큰</span>
-      </div>
-      <div class="week-prog">
-        <div class="week-prog-labels">
-          ${days.map((d, i) => {
-            const cls = i + 1 === completedDayInWeek ? 'now' : (i + 1 < completedDayInWeek ? 'done' : '');
-            return `<span class="${cls}">${d}</span>`;
-          }).join('')}
+      <div class="report-side">
+        <div class="report-row">
+          <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
+          <span class="r-val">+${intEarned} 토큰</span>
         </div>
-        <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
-      </div>
-      <div class="report-next-hint">
-        <button class="report-next-btn" data-act="close-report">다음 → (토큰으로 구매)</button>
+        <div class="week-prog">
+          <div class="week-prog-labels">
+            ${days.map((d, i) => {
+              const cls = i + 1 === completedDayInWeek ? 'now' : (i + 1 < completedDayInWeek ? 'done' : '');
+              return `<span class="${cls}">${d}</span>`;
+            }).join('')}
+          </div>
+          <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
+        </div>
+        <div class="report-next-hint">
+          <button class="report-next-btn" data-act="close-report">다음 → (토큰으로 구매)</button>
+        </div>
       </div>
     </div>
   `;

@@ -10,6 +10,7 @@ import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPromp
 import {decorate} from './second-materials.js?v=p5c';
 import {touch,commitBuzz} from './second-touch.js?v=p5b';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p6';
+import {secondTv} from './second-tv.mjs?v=1';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){
@@ -28,13 +29,15 @@ const solo=id>=33;
 // 같은 기기 2인: the open-information games, and the hidden hands behind a curtain (second-duo.js). Each opponent keeps its own saved table.
 const duoable=!solo&&!day;let duo=false;
 try{duo=duoable&&localStorage.getItem('second-duo-'+id)==='1';}catch{}
+// TV mode: the hidden-hand pair table with each player's cards on their own phone (second-tv.mjs).
+const tv=duoable&&secondTv.active(id);if(tv)duo=true;
 const pair=duo&&isCard(id);
 // Wall go (1, 2) also seats 3 or 4: AI rivals, or everyone on the same device. Each count keeps its own save.
 let players=2;try{players=id<=2&&!day?Math.min(4,Math.max(2,Number(localStorage.getItem('second-players-'+id))||2)):2;}catch{}
 const multi=players>2;
 const seats=duo?['1P','2P','3P','4P'].slice(0,players):multi?['나','AI 1','AI 2','AI 3'].slice(0,players):['나','상대'];
 const marks=['●','◆','▲','✦'];
-const key='second-table-v1-'+id+(day?'-'+day:'')+(duo?'-duo':'')+(multi?'-p'+players:'');
+const key='second-table-v1-'+id+(day?'-'+day:'')+(tv?'-tv':duo?'-duo':'')+(multi?'-p'+players:'');
 const level=tableAI.attach($('#help'),"second-"+id,solo?"퍼즐 난이도":"AI 난이도");
 if(duoable){const field=document.createElement('label'),rival=document.createElement('select');rival.id='rival';field.append('상대 ',rival);
  rival.add(new Option('AI','0'));rival.add(new Option('같은 기기 2인','1'));rival.value=duo?'1':'0';
@@ -141,13 +144,16 @@ function act(m){if(reviewing)return;const actor=state.turn;if(solo||(!isCard(id)
  }
 }
 function paint(){
- clearTimeout(timer);const s=pair?view(state):state,veil=pair&&!s.end&&state.pair.veil,prompt=depth=>pair&&pairPrompt(state)?pairPrompt(state):duo&&s.turn&&id===21?(depth?'도미노의 끝 칸을 고르세요':'가로 도미노를 놓으세요'):duo&&s.turn&&id===26?(depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 막으세요'):instruction(s,depth,prefix),cpu=!solo&&!isCard(id)&&!duo&&s.turn!==0&&!s.end;
+ clearTimeout(timer);if(tv){secondTv.open(state);const names=secondTv.seats();seats[0]=names[0];seats[1]=names[1];}
+ // The TV shows what both players know: no seat's hand, face choice or formula in progress.
+ const s=tv?{...view({...state,turn:0}),faceChoice:null}:pair?view(state):state,veil=pair&&!s.end&&state.pair.veil,prompt=depth=>pair&&pairPrompt(state)?pairPrompt(state):duo&&s.turn&&id===21?(depth?'도미노의 끝 칸을 고르세요':'가로 도미노를 놓으세요'):duo&&s.turn&&id===26?(depth?'놓을 돌 모양을 고르세요':'다섯 돌의 줄을 막으세요'):instruction(s,depth,prefix),cpu=!solo&&!isCard(id)&&!duo&&s.turn!==0&&!s.end;
  document.body.dataset.seat=duo&&!s.end?String(s.turn):'';
  const verdict=multi&&s.end?(duo?(s.winner>=0?seats[s.winner]+' 승리':'공동 1위 '+s.winners.map(q=>seats[q]).join('·')):s.end==='패배'?'패배 · '+(s.ranking.indexOf(0)+1)+'위':s.end==='승리'?'승리 · 1위':'공동 1위'):duo&&s.end&&s.end!=='무승부'?seats[s.end==='승리'?0:1]+' 승리':s.end;
- const all=pair?(s.end?[]:pairMoves(state)):legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
+ const all=tv?[]:pair?(s.end?[]:pairMoves(state)):legal(s),matches=all.filter(a=>prefix.every((p,i)=>a.key.split('/')[i]===p));
  const choices=new Map();for(const a of matches){const token=a.key.split('/')[prefix.length];if(!choices.has(token))choices.set(token,a);}
  const area=$('#surface'),controls=$('#moves');area.replaceChildren();controls.replaceChildren();
  $('#stage').textContent=s.end?'대국 결과':cpu?(multi?seats[s.turn]+' '+marks[s.turn]+' 생각 중':'상대가 생각 중'):(pair&&s.phase!=='choose'?'':duo?seats[s.turn]+' '+marks[s.turn]+' · ':multi?'내 차례 ● · ':'')+prompt(prefix.length);
+ if(tv){$('#stage').textContent=secondTv.stage(state);}
  if(id===25&&!s.end)$('#stage').textContent+=' · 세 개를 이으면 패배';
  if(id===16&&!s.end&&s.heaps.reduce((a,b)=>a+b,0)===1)$('#stage').textContent='마지막 한 알 · 가져가면 패배';
  $('#count').textContent=isCard(id)?'라운드 '+s.round+' / '+rounds(id):solo?s.steps+'수':multi?'':seats[0]+' ●　'+seats[1]+' ◆';
@@ -171,7 +177,7 @@ function paint(){
  const hint=solo?puzzleHint(s):'';if(solo&&level.value==='Easy'&&all.length&&!s.end)$('#notice').textContent='선택 예시 · '+all.slice().sort((a,b)=>b.rank-a.rank)[0].label;$('#hint').textContent=[46,48].includes(id)?'':hint;
  function choose(token){if(cpu||s.end)return;const a=choices.get(token);if(!a)return;prefix.push(token);if(prefix.length===a.key.split('/').length)act(a);else{cue(isCard(id)?'slide':'tick');paint();}}
  if(veil){area.className='cards curtain';block(area,'b',seats[s.turn]);block(area,'p',seats[1-s.turn]+'은(는) 잠시 화면에서 눈을 떼 주세요');}
- else if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of (pair?scene(state):cardScene(s)).entries()){
+ else if(isCard(id)){area.className='cards'+(s.memory?' memory-table':s.equation?' equation-table':'')+(s.phase==='reveal'?' revealed':'');for(const [i,c] of (tv?secondTv.scene(state):pair?scene(state):cardScene(s)).entries()){
  const chooseFace=id===4&&s.faceRules&&s.faceChoice==null&&i<2&&!s.end&&s.phase==='choose';
  const selectable=c.key&&choices.has(c.key);
  const tile=selectable?btn('',()=>choose(c.key)):chooseFace?btn('',()=>choose(String(i))):document.createElement('div');
@@ -417,11 +423,12 @@ function paint(){
  if(id===9&&s.phase==='choose'&&!veil)Array.from(controls.children).forEach(el=>{const n=Number(el.textContent);el.classList.add(n%2?'white-bid':'black-bid');el.setAttribute('aria-label',n+' · '+(n%2?'백':'흑'));});
  if(prefix.length)controls.append(btn('선택 취소',()=>{prefix=[];paint();},'quiet'));
  if(s.end){block(controls,'strong',verdict);controls.append(btn('다시 플레이',restart));}
+ if(tv){$('#notice').textContent=secondTv.note(state);$('#last').textContent='';secondTv.changed();}
  $('#undo').hidden=isCard(id)||!history.length||!duo&&(level.value==='Hell'||(level.value==='Hard'&&s.usedUndo));$('#surface').setAttribute('aria-label',game.name+' 게임판');
  if(s.memory&&s.phase==='memorize'){
   function countdown(){
    const seconds=Math.ceil((s.memory.deadline-Date.now())/1000);
-   if(seconds<=0){act(all.find(m=>m.key==='hide'));return;}
+   if(seconds<=0){act((tv?pairMoves(state):all).find(m=>m.key==='hide'));return;}
    $('#hint').textContent=seconds+'초 뒤 카드가 뒤집힙니다';
    timer=setTimeout(countdown,Math.min(1000,s.memory.deadline-Date.now()));
   }
@@ -450,10 +457,13 @@ function restart(){if(reviewing)return;heapChoice=null;quantity=1;marking=false;
 $('#undo').onclick=()=>{if(reviewing)return;const limited=level.value==='Hard';if(history.length){state=history.pop();log=matchLog.rewind(log,state);state.level=level.value;if(limited)state.usedUndo=true;prefix=[];heapChoice=null;quantity=1;animateMove=false;save();paint();}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paint();else clearTimeout(timer);});
 document.title=game.name+' · Second 51 Worldwide Games';$('#name').textContent=String(id).padStart(2,'0')+' · '+game.name;
-$('#type').textContent=game.group+([1,2,29].includes(id)?' · ':'　/　')+(solo?'솔로':duo?'같은 기기 '+players+'인':multi?'AI '+(players-1)+'명과 '+players+'인전':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule+(pair?pairRule(id):'')+(id<=2?' '+multiRule(id):'');
+$('#type').textContent=game.group+([1,2,29].includes(id)?' · ':'　/　')+(solo?'솔로':tv?'TV 모드 2인':duo?'같은 기기 '+players+'인':multi?'AI '+(players-1)+'명과 '+players+'인전':'AI 대전');$('#helpTitle').textContent=game.name;$('#ruleText').textContent=game.rule+(pair?pairRule(id):'')+(id<=2?' '+multiRule(id):'');
 $('#origin').textContent=id<=2?'데블스 플랜 시즌 '+(id+1)+' · 1대1 결승 규칙'+(multi?' · 3인전 돌파는 시즌 3 벽바둑Ⅱ 3인 라운드':''):id<=9||id===11||id===13||id===43?'심리·추리 서바이벌에서 착안한 모바일 변형':'모바일 테이블 규칙';
 const source=id<=2?(id===1?'https://www.puzzlthink.com/ko/survival-games/devils-plan-2/wallgo':'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/wallgo-2'):id===4||id===9||id===43?'https://www.youtube.com/watch?v=uU-m1XivK44':id===5?'https://www.netflix.com/title/81653386':null;
 const reference=({4:'https://www.youtube.com/watch?v=uU-m1XivK44&t=8744s',9:'https://www.youtube.com/watch?v=uU-m1XivK44&t=3784s',5:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/either-or',6:'https://www.puzzlthink.com/ko/survival-games/devils-plan-1/equation-high-low',11:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/auction-bingo',13:'https://www.puzzlthink.com/ko/survival-games/devils-plan-3/heavy-13'})[id]||source;
 if(reference){const a=document.createElement('a');a.href=reference;a.target='_blank';a.rel='noopener';a.textContent=id<=2?'대조한 방송 규칙':'참고한 방송';$('#origin').append(' · ',a);}
-$('#rules').onclick=()=>$('#help').showModal();$('#reset').onclick=()=>$('#confirm').showModal();$('#yes').onclick=()=>{$('#confirm').close();restart();};paint();
+$('#rules').onclick=()=>$('#help').showModal();$('#reset').onclick=()=>$('#confirm').showModal();$('#yes').onclick=()=>{$('#confirm').close();restart();};
+if(tv)secondTv.install({id,name:game.name,get s(){return state;},set s(v){state=v;history=[];prefix=[];save();},newState:()=>{const s=fresh();if(log)log=matchLog.freshLog(s);return s;},play:act,render:paint});
+else if(duoable)secondTv.offer(id,$('#rules'));
+paint();
 }

@@ -54,7 +54,23 @@
     box.append(make("h3", "", title), body);
     return box;
   }
+  // The popular card games show real cards and need their rules to name what the lifted cards can do.
+  let cardsReady;
+  const cardScripts = () => (cardsReady ??= ["card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=1"].reduce((before, src) => before.then(() => new Promise((ok, bad) => {
+    const tag = document.createElement("script");
+    tag.src = src;
+    tag.onload = ok;
+    tag.onerror = () => { cardsReady = null; bad(Error("카드 화면을 불러오지 못했습니다. 새로고침해 주세요.")); };
+    document.head.append(tag);
+  })), Promise.resolve()));
+  let latest;
   function draw(next) {
+    latest = next;
+    if (next.kind !== "cards" || typeof TvPadCards !== "undefined") return paint(next);
+    // Views that arrive while the scripts load replace each other: only the newest is drawn.
+    cardScripts().then(() => paint(latest)).catch((e) => { show("padJoin"); fail(e); });
+  }
+  function paint(next) {
     view = next;
     show("padPlay");
     $("padTitle").textContent = view.title;
@@ -73,10 +89,11 @@
       for (const line of view.over.lines) box.append(make("div", "", line));
       hand.append(box);
     }
-    if (view.hand?.items.length) hand.append(group(view.hand.label, chips(view.hand.items), "pad-hand"));
+    if (view.hand?.items?.length) hand.append(group(view.hand.label, chips(view.hand.items), "pad-hand"));
     for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, chips(g.items), "pad-hand"));
 
-    drawMoves();
+    if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
+    else drawMoves();
 
     const info = $("padInfo").querySelector("div");
     info.replaceChildren(...view.info.filter((g) => !g.secret).map((g) => group(g.label, chips(g.items))));
@@ -144,10 +161,14 @@
   async function choose(m, b) {
     if (!view?.mine) return;
     picked = null;
-    $("padMoves").classList.add("pad-sending");
     b.textContent = m.label + " …";
+    await request({ i: m.i, l: m.l });
+  }
+  async function request(action) {
+    if (!view?.mine) return;
+    $("padMoves").classList.add("pad-sending");
     try {
-      await TvRoom.send(roomId, seat, view.rev, { i: m.i, l: m.l });
+      await TvRoom.send(roomId, seat, view.rev, action);
     } catch {
       // Refused when the table had already moved on: the fresh view replaces these buttons.
       $("padPrompt").textContent = "TV 화면이 바뀌었습니다. 다시 골라 주세요.";
