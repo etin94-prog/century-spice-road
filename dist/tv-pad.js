@@ -82,7 +82,7 @@
     await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
-    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=2"]) {
+    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=3"]) {
       // The music player picks its list by the page's address; a phone plays the card tables' music.
       const here = src === "game-bgm.js" && location.href;
       if (here) history.replaceState(null, "", "blackjack.html");

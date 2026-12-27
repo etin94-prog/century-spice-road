@@ -136,7 +136,22 @@ const TvPadCards = (() => {
     e.style.animationDelay = Math.min(order.n, 13) * 60 + "ms";
     return order.n + 1;
   }
+  // The next view comes when the table has shown the move. Until then the choices stay dim, so nobody taps twice.
+  let waiting = 0;
+  function sent(reply) {
+    const from = view, box = moveBox;
+    Promise.resolve(reply).then((ok) => {
+      if (!ok || view !== from) return;
+      Object.assign(box.style, { opacity: ".5", pointerEvents: "none" });
+      waiting = setTimeout(awake, 9000);
+    });
+  }
+  function awake() {
+    clearTimeout(waiting);
+    if (moveBox) Object.assign(moveBox.style, { opacity: "", pointerEvents: "" });
+  }
   function draw(next, boxes, onSend) {
+    awake();
     view = next;
     send = onSend;
     [handBox, moveBox] = [boxes.hand, boxes.moves];
@@ -222,7 +237,7 @@ const TvPadCards = (() => {
       b.append(i);
     }
     b.append(make("span", "", label));
-    b.onclick = () => { feel("commit", "knock"); send(typeof action === "function" ? action() : action, b); };
+    b.onclick = () => { feel("commit", "knock"); sent(send(typeof action === "function" ? action() : action, b)); };
     return b;
   }
   function selection() {

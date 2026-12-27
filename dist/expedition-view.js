@@ -199,16 +199,20 @@ function finishMotion(){
   if(g.over)results();else if(online)scheduleRoomAI();else schedule();
 }
 let contactTimer;
+const settleTime=100;
 function playMotion(who,a,m){
   clearTimeout(motionTimer);const layer=el('motion');layer.replaceChildren();
   const sound=['play','useMerchant'].includes(a.kind)?'play':['order','rest','buy'].includes(a.kind)?a.kind:'move';
   clearTimeout(contactTimer);
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){actionSound(sound);motionTimer=setTimeout(finishMotion,pace(200));return;}
-  contactTimer=setTimeout(()=>actionSound(sound),pace(2600*.12));
+  contactTimer=setTimeout(()=>actionSound(sound),settleTime+pace(2600*.12));
   const seat=point(el('seats').children[who]),site=m.origin||(g.combo?mixOrigin(a.i):point(el('atlas').children[a.i])),center=[innerWidth/2,innerHeight/2];
   function fly(cls,html,points,offsets,duration){
     const n=document.createElement('div');n.className=cls;n.innerHTML=html;layer.append(n);
-    n.animate(points.map(([x,y],i)=>({left:x+'px',top:y+'px',offset:offsets[i]})),{duration:pace(duration),fill:'both',easing:'ease-in-out'});
+    // translate runs on the graphics card; left/top would lay the page out again for every frame. The short delay lets
+    // the browser finish drawing the new table before anything moves.
+    Object.assign(n.style,{left:'0',top:'0',willChange:'translate'});
+    n.animate(points.map(([x,y],i)=>({translate:x+'px '+y+'px',offset:offsets[i]})),{duration:pace(duration),delay:settleTime,fill:'both',easing:'ease-in-out'});
   }
   if(m.path.length>1){
     const points=m.path.map(i=>point(el('atlas').children[i]));
@@ -224,7 +228,7 @@ function playMotion(who,a,m){
     const home=point(cell);
     fly('motionCube','<i class="cube s'+i+'"></i> '+(delta>0?'+':'')+delta,delta>0?[mid,mid,home,home]:[home,mid,mid,mid],delta>0?[0,.58,.90,1]:[0,.34,.75,1],2500);
   });
-  motionTimer=setTimeout(finishMotion,pace(2600));
+  motionTimer=setTimeout(finishMotion,settleTime+pace(2600));
 }
 document.addEventListener('click',e=>{if(flightActor!==null&&!el('modal').open){e.stopPropagation();finishMotion();}},true);
 function stopAI(){clearTimeout(timer);if(worker){worker.onmessage=worker.onerror=null;worker.terminate();worker=null;}}
@@ -267,4 +271,6 @@ el('workerPool').onclick=()=>{
 el('modal').addEventListener('close',()=>{if(!el('modal').open)schedule();});
 if(combo){el('guide').onclick=()=>modal(info.name,series()+'<p>'+mixGuide[combo]+'</p>');}
 if(combo&&!tableId&&!window.BoardTv&&g.stagedRefresh){mixRefresh=true;mixRefreshDiscard=g.stagedRefresh;}
+// Drawn once, too faint to see: the first flight then finds its picture ready instead of stopping halfway.
+{const n=document.createElement('div');n.className='motionTile '+(edition===2?'seaFace':'landFace');n.setAttribute('aria-hidden','true');Object.assign(n.style,{left:'50%',top:'50%',opacity:'.004',willChange:'translate'});n.textContent='·';el('motion').append(n);setTimeout(()=>n.remove(),3000);}
 if(window.BoardTv)BoardTv.ready();else render();if(window.BoardTv);else if(tableId)enterOnline(tableId);else if(fresh)setup();else if(g.over)results();else schedule();

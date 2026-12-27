@@ -29,6 +29,13 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 .tvSeat.winner,[data-tv] .opponent.winner{outline:max(3px,calc(var(--u)*.5)) solid #ffd677;background:#5b4a1da6}
 .tvSeat.out,[data-tv] .opponent.out{opacity:.6}
 
+/* Seats and dealt cards keep a layer of their own. Otherwise the browser paints the felt again whenever one card starts
+   or stops moving, and a tablet drops frames in the middle of the deal. */
+[data-tv] :is(.tvSeat,.opponent,#dealer .card,.tvHands .card,#boardCards .card,#shoe,#discard){will-change:transform}
+
+/* Nobody presses anything on this screen: no fading chip shadows and no second entrance while cards fly. */
+[data-tv] :is(.chip,.card){transition:none}[data-tv] .dealIn{animation:none}
+
 /* Clay chips of the original table, stacked. */
 .chipStacks{display:inline-flex;align-items:flex-end;gap:calc(var(--chip)*.12);vertical-align:middle}
 .chipStack{display:inline-flex;flex-direction:column-reverse}

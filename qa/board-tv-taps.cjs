@@ -168,12 +168,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await x.show("pad0");
       const pad = x.pads[0], n = await x.count();
       await x.shot("place", "pad0");
-      const region = pad.locator("#board [data-region]");
-      if (await region.count()) await region.nth(4).tap();
-      const spot = pad.locator("#board [data-index]");
-      await spot.first().waitFor();
-      await spot.nth(Math.floor((await spot.count()) / 2)).tap();
-      if ((await x.count()) === n) { const sure = pad.locator("#controls button.primary, #controls button").first(); if (await sure.count()) await sure.tap(); }
+      // One tap on a rich corner comes closer, the second settles there.
+      const spot = pad.locator("#board [data-good]");
+      assert.equal(await spot.count(), 3);
+      await spot.first().tap();
+      await x.p.waitForTimeout(350);
+      assert.equal(await x.count(), n);
+      await x.shot("aim", "pad0");
+      await pad.locator("#board [data-aimed]").tap();
       await x.moved(n);
       for (let i = 0; i < 160 && !(await x.tv.evaluate(() => state.turn === 0 && Catan.choices(state).some((c) => c[0] === "roll"))); i++) { await x.p.evaluate(() => tv.auto()); await x.p.waitForTimeout(8); }
       const roll = await x.count();
@@ -186,6 +188,43 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await refused(x);
     }, mode === "classic")),
   ];
+  // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.
+  jobs.push(async () => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }), p = await context.newPage();
+    p.setDefaultTimeout(8000);
+    p.on("pageerror", (e) => errors.push("pips: " + e.message));
+    const measure = async () => {
+      await p.waitForFunction(() => document.querySelector("#stage iframe")?.contentWindow.BoardTv && document.querySelector("#stage iframe").contentDocument.querySelectorAll("#market .card .cost .gem").length > 11);
+      return p.evaluate(() => {
+        const d = document.querySelector("#stage iframe").contentDocument, cut = [];
+        for (const e of d.querySelectorAll("#market .card .gem, #patrons .patron .gem")) {
+          const a = e.getBoundingClientRect(), b = e.closest(".card,.patron").getBoundingClientRect();
+          if (a.left < b.left - 1 || a.right > b.right + 1 || a.top < b.top - 1 || a.bottom > b.bottom + 1) cut.push(e.getAttribute("aria-label"));
+        }
+        const size = (q) => parseFloat(getComputedStyle(d.querySelector(q)).fontSize);
+        return { cut, card: size("#market .card .cost .gem"), noble: size("#patrons .patron .gem") };
+      });
+    };
+    for (const mode of ["base", "orient", "cities"]) for (const [width, height] of [[1280, 800], [1024, 768], [800, 1280]]) {
+      await p.setViewportSize({ width, height });
+      await p.goto(origin + "/board-tv.html?game=splendor&mode=" + mode);
+      await measure();
+      const less = p.getByRole("button", { name: "카드 보석 작게" }), more = p.getByRole("button", { name: "카드 보석 크게" }), seen = [];
+      while (await less.isEnabled()) await less.click();
+      for (;;) { seen.push(await measure()); if (!(await more.isEnabled())) break; await more.click(); }
+      assert.equal(seen.length, 5);
+      assert.deepEqual(seen.flatMap((m) => m.cut), [], mode + " " + width);
+      for (let i = 1; i < 5; i++) assert.ok(seen[i].card > seen[i - 1].card && seen[i].noble >= seen[i - 1].noble, mode + " " + width + " step " + (i + 1) + JSON.stringify(seen));
+    }
+    await p.reload();
+    assert.match(await p.locator(".pips output").innerText(), /5\/5/);
+    const kept = await measure();
+    await p.getByRole("button", { name: "카드 보석 작게" }).click();
+    assert.ok((await measure()).card < kept.card);
+    await context.close();
+    done++;
+    console.log("ok gem sizes");
+  });
   let bad = 0;
   // Two tables at a time.
   await Promise.all([0, 1].map(async () => { for (let job; (job = jobs.shift()); ) await job().catch((e) => { bad++; console.log("FAIL " + e.stack.slice(0, 900)); }); }));

@@ -12,24 +12,31 @@ const cardMotion=(()=>{
   const ease='cubic-bezier(.18,.72,.28,1)';
   // The shared game speed (game-speed.js) stretches every motion; delays passed in are already real ms.
   const k=()=>typeof GameSpeed!=='undefined'?GameSpeed.factor:1;
+  // A shared TV screen deals large cards across a wide table: it asks for a longer, evener flight, and for a moment
+  // (lead, real ms) in which the browser draws the cards before the first one moves.
+  let pace={lead:0,step:50,many:26,flight:250,ease,show:.27};
+  const tune=next=>{pace={...pace,...next};};
 
   function deal(nodes,{from,delay=0,gain=.85,sound=true}={}){
     const cards=[...nodes].filter(node=>node.getClientRects().length);
     const origin=from?.getBoundingClientRect();
-    const quiet=reduce(),step=(cards.length>10?26:50)*k(),duration=250*k(),wide=rotated();
+    const quiet=reduce(),step=(cards.length>10?pace.many:pace.step)*k(),duration=pace.flight*k(),wide=rotated();
+    if(!quiet)delay+=pace.lead;
+    // Every place is read before the first card moves: reading and moving in turns lays the page out for each card.
+    const boxes=quiet?[]:cards.map(node=>center(node.getBoundingClientRect()));
     for(const [i,node] of cards.entries()){
       const start=quiet?0:delay+i*step;
       if(sound&&i<10)cue('deal',{delay:(quiet?i*35:start+duration*.72)/1000,gain:gain*Math.pow(.96,i)});
       node.classList.remove('dealIn','tableLanding');
       if(quiet||!node.animate)continue;
-      const [x,y]=center(node.getBoundingClientRect());
+      const [x,y]=boxes[i];
       const [sx,sy]=origin?.width?center(origin):[x+24,y-27];
       const dx=sx-x,dy=sy-y;
       node.animate([
-        {translate:(wide?dy:dx)+'px '+(wide?-dx:dy)+'px',rotate:'-6deg',opacity:0},
-        {opacity:1,offset:.27},
+        {translate:(wide?dy:dx)+'px '+(wide?-dx:dy)+'px',rotate:'-6deg',opacity:pace.lead?.01:0},
+        {opacity:1,offset:pace.show},
         {translate:'0 0',rotate:'0deg',opacity:1},
-      ],{duration,delay:start,fill:'backwards',easing:ease});
+      ],{duration,delay:start,fill:'backwards',easing:pace.ease});
     }
     return quiet||!cards.length?0:delay+(cards.length-1)*step+duration;
   }
@@ -42,6 +49,7 @@ const cardMotion=(()=>{
     if(quiet||!Element.prototype.animate)return 0;
     if(!anchor?.getClientRects().length)return shuffleStack(delay);
     const cards=anchor.querySelectorAll('.card');
+    delay+=pace.lead;
     anchor.animate([
       {transform:'translateX(0) rotate(0)'},
       {transform:'translateX(-12px) rotate(-9deg)',offset:.28},
@@ -53,7 +61,7 @@ const cardMotion=(()=>{
       {translate:'20px -9px',rotate:'12deg',offset:.42},
       {translate:'0 0',rotate:'0deg'},
     ],{duration:length,delay,easing:ease});
-    return length;
+    return pace.lead+length;
   }
 
   function shuffleStack(delay){
@@ -104,15 +112,15 @@ const cardMotion=(()=>{
         {transform:'translate(0,0) scale(1)',opacity:1},
         {transform:'translate('+(x-sx)+'px,'+(y-sy)+'px) scale(.45)',opacity:.85,offset:.85},
         {transform:'translate('+(x-sx)+'px,'+(y-sy)+'px) scale(.42)',opacity:0},
-      ],{duration:270*f,delay:i*19*f,fill:'backwards',easing:ease});
+      ],{duration:270*f,delay:pace.lead+i*19*f,fill:'backwards',easing:ease});
       flight.finished.then(()=>copy.remove(),()=>copy.remove());
     });
-    return (270+(cards.length-1)*19)*f;
+    return pace.lead+(270+(cards.length-1)*19)*f;
   }
   function reveal(node){
     if(!reduce())node?.animate?.([{scale:'.05 1',filter:'brightness(.65)'},{scale:'1 1',filter:'brightness(1)'}],
       {duration:190*k(),easing:ease});
   }
 
-  return {deal,shuffle,capture,collect,reveal};
+  return {tune,deal,shuffle,capture,collect,reveal};
 })();

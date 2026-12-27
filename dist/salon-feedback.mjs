@@ -74,6 +74,15 @@ function finishStyles(node) {
   const style = getComputedStyle(node);
   return Object.fromEntries(materialStyles.map(key => [key,style[key]]));
 }
+// On the shared TV screen every move draws the whole table anew. Motion there starts a moment later, when the picture
+// is ready, instead of stopping halfway; the very first one also waits for the graphics card.
+let first = true;
+function lead() {
+  if (!new URLSearchParams(location.search).has("tv")) return 0;
+  const wait = first ? 180 : 70;
+  first = false;
+  return wait;
+}
 const easing = "cubic-bezier(.2,.72,.35,1)";
 const landing = [
   {transform:"translateY(-9px) scale(1.04)", opacity:.67},
@@ -104,7 +113,7 @@ export function tableMotion(board, status) {
     return { motion, origin:selected?.getBoundingClientRect(), piece:inView(node) && node.dataset.part ? node : null };
   }
   function originalSettle({ motion, origin, piece }) {
-    const k = speed();
+    const k = speed(), wait = lead();
     if (motion.type === "roll") {
       motion.targets.forEach((key,i) => {
         const die=find(key);
@@ -113,9 +122,9 @@ export function tableMotion(board, status) {
           {transform:"translate(9px,2px) rotate(29deg) scale(1.06)",offset:.52},
           {transform:"translate(-3px,-4px) rotate(-9deg)",offset:.78},
           {transform:"none"},
-        ],{duration:350*k,delay:i*35*k,easing}));
+        ],{duration:350*k,delay:wait+i*35*k,easing,fill:"backwards"}));
       });
-      return 385*k;
+      return wait+385*k;
     }
     if (motion.type === "reveal") {
       const cards=board.querySelectorAll('[data-key="reveal"] [data-part="card-face"]');
@@ -124,9 +133,9 @@ export function tableMotion(board, status) {
           {transform:"perspective(440px) rotateY(-88deg) translateY(-6px)",opacity:.35},
           {transform:"perspective(440px) rotateY(8deg)",opacity:1,offset:.8},
           {transform:"none"},
-        ],{duration:305*k,delay:i*45*k,easing,fill:"backwards"}));
+        ],{duration:305*k,delay:wait+i*45*k,easing,fill:"backwards"}));
       });
-      return (305+Math.max(0,cards.length-1)*45)*k;
+      return wait+(305+Math.max(0,cards.length-1)*45)*k;
     }
     const destination=find(motion.to), seat=find("seat-"+motion.seat);
     const target=inView(destination) ? destination : inView(seat) ? seat : status;
@@ -136,7 +145,7 @@ export function tableMotion(board, status) {
     const dx=end.left+end.width/2-start.left-start.width/2;
     const dy=end.top+end.height/2-start.top-start.height/2;
     const travel=source && Math.hypot(dx,dy)>18 && motion.type!=="rail";
-    let delay=0;
+    let delay=wait;
     if (travel) {
       const clone=source.cloneNode(true);
       clone.inert=true;
@@ -153,12 +162,12 @@ export function tableMotion(board, status) {
         width:width+"px",height:height+"px",
       });
       document.body.append(clone);
-      delay=310*k;
       track(clone.animate([
         {transform:"translate(0,0) scale(.96)",opacity:1},
         {transform:"translate("+dx*.52+"px,"+(dy*.52-16)+"px) rotate(-7deg) scale(1.08)",offset:.54},
         {transform:"translate("+dx+"px,"+dy+"px) rotate(1deg) scale(.96)",opacity:.94},
-      ],{duration:delay,easing}),()=>clone.remove());
+      ],{duration:310*k,delay:wait,easing,fill:"both"}),()=>clone.remove());
+      delay=wait+310*k;
     }
     track((target.querySelector(".model") || target).animate([
       {transform:travel?"translateY(-5px) scale(.94)":"translateY(-9px) scale(1.06)",opacity:.72},
@@ -197,7 +206,7 @@ export function tableMotion(board, status) {
     for (const animation of flights) animation.cancel();
     flights.clear();
   }
-  function flight(from, target, boardRoot) {
+  function flight(from, target, boardRoot, wait) {
     const part = component(target);
     const to = part.getBoundingClientRect();
     const {left,top,width,height} = from.rect;
@@ -220,7 +229,7 @@ export function tableMotion(board, status) {
       {transform:"translate(0,0) scale(1.03)"},
       {transform:"translate("+dx*.63+"px,"+(dy*.63-10)+"px) rotate(-3deg)",offset:.62},
       {transform:"translate("+dx+"px,"+dy+"px) "+scale,opacity:.2},
-    ],{duration:285*speed(),easing});
+    ],{duration:285*speed(),delay:wait,easing,fill:"backwards"});
     flights.add(anim);
     const done = () => { moving.remove(); flights.delete(anim); };
     anim.finished.then(done,done);
@@ -252,16 +261,17 @@ export function tableMotion(board, status) {
     for (const items of change.pieces.values()) departed.push(...items.filter(old=>old.rect && old.key));
     const rotated = document.documentElement.classList.contains("card-landscape") && matchMedia("(orientation: portrait)").matches;
     let used = false;
+    const wait = changed.length ? lead() : 0;
     for (const [i,node] of changed.slice(0,9).entries()) {
       const key = signature(node);
       const options = departed.filter(old=>old.key===key);
       const origin = change.source?.key===key ? change.source : options.length===1 ? options[0] : null;
-      const flew = !used && !rotated && node.dataset.face!=="roll" && origin && flight(origin,node,document.body);
+      const flew = !used && !rotated && node.dataset.face!=="roll" && origin && flight(origin,node,document.body,wait);
       if (flew) used = true;
       const isDie = node.dataset.face==="roll";
       component(node).animate(isDie ? tumbling : landing,{
         duration:(isDie ? 300 : 190)*speed(),
-        delay:(flew ? 175 : Math.min(40,i*8))*speed(),
+        delay:wait+(flew ? 175 : Math.min(40,i*8))*speed(),
         easing, fill:"backwards",
       });
     }

@@ -161,7 +161,7 @@
       state.difficulty = level;
       state.players.forEach((p, i) => { p.name = names[i]; });
       remote = { me: -1, on: false, tv: true, changed, drawn, pace: () => (api.fast ? 10 : GameSpeed.ms(900)) };
-      selected = district = null;
+      selected = aim = null;
       waiting = false;
     } else {
       g = saved || (game === "splendor" ? newGame(roles, Math.random, plan.variant || "base") : newGame(roles));
@@ -201,7 +201,7 @@
     if (catan) {
       state = view.state;
       remote = { me: view.seat, on: actor() === view.seat, send: submit, actions: view.actions, drawn };
-      if (moved) { selected = district = null; }
+      if (moved) { selected = aim = null; }
       waiting = false;
     } else {
       g = view.state;
@@ -306,7 +306,7 @@
   // The island as large as its frame: the drawing leaves wide water around it, which a small or far screen cannot spare.
   function catanMap() {
     const svg = document.querySelector("#board svg");
-    if (!svg || svg.querySelector("[data-region]") || district !== null || !svg.getClientRects().length) return;
+    if (!svg || aim || !svg.getClientRects().length) return;
     const b = svg.getBBox();
     if (b.width > 100) svg.setAttribute("viewBox", [b.x - 8, b.y - 8, b.width + 16, b.height + 16].map(Math.round).join(" "));
   }

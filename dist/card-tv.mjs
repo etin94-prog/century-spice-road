@@ -3,7 +3,7 @@
 // through tv-room.js. The rules, the phones' views and all wording about a move come from card-tv-rules.mjs; the table
 // itself is the original game's page, drawn by card-tv-table.mjs.
 import * as T from "./card-tv-rules.mjs?v=2";
-import { openTable } from "./card-tv-table.mjs?v=2";
+import { openTable, speed, speeds, setSpeed } from "./card-tv-table.mjs?v=3";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search), game = T.games[params.get("game")] ? params.get("game") : null;
@@ -42,17 +42,16 @@ const pause = () => {
   if (fast) return 15;
   return s.queue.length ? 350 : GameSpeed.ms(game === "gostop" ? 500 : 550);
 };
-// Motion on the table takes its time, so pictures wait for each other in line. The phones are told at once, except
-// about a finished round: the table shows the last cards first.
+// Motion on the table takes its time, so pictures wait for each other in line. The phones hear of a move when the table
+// has shown it: nobody sees a card in the hand before it has been dealt, and nobody can run ahead of the table.
 function changed(prev, action) {
-  const now = s, over = T.actor(now) < 0;
+  const now = s;
   clearTimeout(timer);
   announce();
-  if (!over) publish();
   line = line.then(() => (room ? table.paint(now, prev, action) : 0)).catch((e) => { console.error(e); notice("화면을 그리지 못했습니다. " + e.message); }).then(() => {
     if (s !== now || !room) return;
     bar();
-    if (over) publish();
+    publish();
     const at = T.actor(s);
     if (at >= 0 && phoneOf(at) < 0) timer = setTimeout(() => take(T.auto(s, room.level)), pause());
   });
@@ -208,10 +207,12 @@ function setup() {
   if (saved?.id && !saved.done) row.append(button("하던 대국 이어 하기", () => resume(saved)));
   row.append(button("일반 모드로", () => location.assign(spec.home)));
   statusLine = el("p", "status");
+  const pace = select(speeds, speed());
+  pace.onchange = () => setSpeed(pace.value);
   lobby.replaceChildren(el("h2", "", spec.name + " · TV 모드"),
     el("p", "", "이 화면을 모두가 보는 곳에 두세요. TV, PC, 태블릿 모두 됩니다. 패와 선택은 각자 폰에서 합니다."),
     field("참가할 폰", phones), field("전체 인원", total), teamField, ...(game === "poker" ? [field("베팅", betting)] : []),
-    field(spec.length[0], length), field("AI 수준", level), row, statusLine);
+    field(spec.length[0], length), field("AI 수준", level), field("카드 속도", pace), row, statusLine);
   if (game === "poker" || game === "blackjack" || game === "gostop") statusLine.before(el("p", "soft", { blackjack: "모두 500칩으로 시작합니다. 돈이 끝날 때까지를 고르면 칩을 잃은 사람은 빠지고 한 명이 남을 때까지 이어집니다.", poker: "모두 같은 칩으로 시작합니다. 돈이 끝날 때까지를 고르면 한 명이 남을 때까지 이어집니다.", gostop: "점당 1칩입니다. 돈이 끝날 때까지를 고르면 100칩씩 들고 시작해 누군가 다 잃으면 끝납니다." }[game] + " 내 지갑의 칩은 바뀌지 않습니다."));
   if (!lobby.open) lobby.showModal();
 }

@@ -28,3 +28,13 @@ button:focus-visible,select:focus-visible{outline:3px solid #ffda83;outline-offs
 #tvLobby .join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
 #tvLobby ol{padding-left:24px;font-size:20px}#tvLobby li{color:#b7c4ba}#tvLobby li.joined{color:#ffe3a3;font-weight:700}
 @media(max-width:620px){#tvLobby .join{grid-template-columns:1fr}#tvLobby .join svg{max-width:260px;margin:auto}#tvLobby select{min-width:180px}#barLatest{display:none}}
+/* Splendor: a taller bar, and the size of the gems printed on the cards. */
+[data-game=splendor] #bar{min-height:max(54px,calc(var(--u)*7.4))}
+[data-game=splendor] #barTurn{font-size:max(21px,calc(var(--u)*3.6))}
+[data-game=splendor] :is(#barRound,#barLatest){font-size:max(16px,calc(var(--u)*2.6))}
+[data-game=splendor] #barKeys button{min-height:max(44px,calc(var(--u)*5.6));font-size:max(15px,calc(var(--u)*2.2))}
+.pips{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pips output{min-width:4.6em;text-align:center;font-size:max(15px,calc(var(--u)*2.1))}
+#barKeys .pips button,#tvLobby .pips button{min-width:46px;padding-inline:0;font-size:22px}
+#barKeys .pips button:disabled{opacity:.45}
+.pipField{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0}

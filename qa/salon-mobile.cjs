@@ -79,7 +79,7 @@ const server = createServer((req, res) => {
           "overflow " + url,
         );
         await p.reload();
-        await p.locator("summary").tap();
+        await p.locator("details:has(#record) > summary").tap();
         await p.locator("#record li").first().waitFor();
       }
       assert.deepEqual(errors, []);

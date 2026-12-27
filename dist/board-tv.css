@@ -11,12 +11,36 @@
 [data-table=splendor]:is([data-tv],[data-pad]) body:not(:has(#modal.withMarket[open])) main{width:100%;max-width:none;height:100dvh;margin:0}
 [data-table=splendor][data-tv] #patrons>p{display:none}
 [data-table=splendor][data-tv] #bank button{pointer-events:none}
-html[data-table=splendor][data-tv] #patrons .nobleTile .nobleCost{gap:0}
-html[data-table=splendor][data-tv] #patrons .nobleTile .nobleCost .gem{font-size:10px;letter-spacing:-.4px}
+/* --pip: the size of the gems printed on cards and nobles, in five steps from the bar (board-tv.mjs), as a share of the width so that a narrow table keeps every gem. */
+html[data-table=splendor][data-tv] body{--size:calc(var(--pip,2.2)*var(--fit,1)*8.8px)}
+html[data-table=splendor][data-tv] body.orient{--fit:.76}
+@media (orientation:landscape){html[data-table=splendor][data-tv] body{--size:calc(var(--pip,2.2)*var(--fit,1)*1vw)}}
+html[data-table=splendor][data-tv] body :is(.card .cost,#patrons .patron :is(.nobleCost,.cityCost)){display:flex;flex-wrap:wrap-reverse;justify-content:flex-start;align-self:stretch;width:100%;gap:2px;padding:0}
+html[data-table=splendor][data-tv] body :is(.card .cost,#patrons .patron :is(.nobleCost,.cityCost)) .gem{flex:none;min-width:0;border:1.5px solid #f8f0da;border-radius:.6em;padding:0 .2em;font:800 var(--size)/1.2 system-ui;letter-spacing:-.02em;box-shadow:0 1px 2px #000c}
+html[data-table=splendor][data-tv] body #market .card .face .gem{width:auto;min-width:min(calc(var(--size)*1.5),var(--badge,30px));height:min(calc(var(--size)*1.5),var(--badge,30px));display:grid;grid-auto-flow:column;place-content:center;align-items:center;padding:0 2px;font-size:min(calc(var(--size)*.95),calc(var(--badge,30px)*.62))}
+html[data-table=splendor][data-tv] body #patrons .patron b{font-size:16px;line-height:1.25}
+html[data-table=splendor][data-tv] body #market .card .face b{white-space:nowrap}
+html[data-table=splendor][data-tv] body.orient{--badge:22px}
+html[data-table=splendor][data-tv] body.orient #market .card .face b{font-size:13px;padding-inline:2px}
+/* Two gems always fit beside each other on a noble, so a third never falls off. */
+html[data-table=splendor][data-tv] body #patrons .patron :is(.nobleCost,.cityCost){background:none}
+html[data-table=splendor][data-tv] body #patrons .patron :is(.nobleCost,.cityCost) .gem{font-size:min(var(--size),21cqw)}
+html[data-table=splendor][data-tv] body #patrons .patron>b{position:absolute;left:0;top:0}
+html[data-table=splendor][data-tv] body #patrons .patron>:is(.nobleCost,.cityCost){margin-top:auto}
+/* The gem row is the top of the table; the nobles stand beside the cards, the players at the far side. */
+[data-table=splendor][data-tv] main aside{display:contents!important}
+html[data-table=splendor][data-tv] .treasury{grid-area:bank;margin:0;min-width:0}
+html[data-table=splendor][data-tv] .objectives{grid-area:nobles;margin:0;min-width:0;min-height:0;container-type:inline-size}
+html[data-table=splendor][data-tv] #market{grid-area:market;min-width:0}
+html[data-table=splendor][data-tv] #seats{grid-area:seats}
+html[data-table=splendor][data-tv] #bank{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:2px 0 4px}
+html[data-table=splendor][data-tv] #bank .gem{width:min(56px,96%);height:auto;aspect-ratio:1;font-size:21px}
+html[data-table=splendor][data-tv] main #patrons{height:100%;display:grid!important;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,136px);align-content:start;align-items:stretch;gap:4px;padding:0;overflow:hidden}
+html[data-table=splendor][data-tv] main #patrons .patron{width:100%!important;height:auto!important;min-height:0;aspect-ratio:auto;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:2px 3px 3px;white-space:normal}
 [data-table=splendor][data-tv] #seats .seatHead b{font-size:15px}
 [data-table=splendor][data-tv] #seats .seatHead small{font-size:13px}
 [data-table=splendor][data-tv] #seats .wallet .gem{font-size:13px;line-height:17px}
-[data-table=splendor][data-tv] #seats .pile{height:28px}
+[data-table=splendor][data-tv] #seats .pile{height:34px}
 /* My components stay in view: gems and bonuses, then the reserved cards nobody else sees. */
 #tvMine{min-width:0;display:grid;gap:4px}
 .tvShelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:0}
@@ -58,16 +82,19 @@ html[data-table=splendor][data-tv] #patrons .nobleTile .nobleCost .gem{font-size
   [data-table=splendor][data-pad] #bank{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
   [data-table=splendor][data-pad] #market{order:4;flex:1 0 auto;grid-template-rows:repeat(3,minmax(82px,1fr))}
   /* Orient: eight places in a row become two rows of four. */
-  [data-table=splendor][data-pad] body.orient:not(:has(#modal.withMarket[open])) #market .row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(82px,1fr);overflow:visible}
-  [data-table=splendor][data-pad] body.orient:not(:has(#modal.withMarket[open])) #market :is(.row,.row>*){grid-area:auto;min-width:0;width:auto;min-inline-size:0}
+  [data-table=splendor]:is([data-tv],[data-pad]) body.orient:not(:has(#modal.withMarket[open])) #market .row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(82px,1fr);overflow:visible}
+  [data-table=splendor]:is([data-tv],[data-pad]) body.orient:not(:has(#modal.withMarket[open])) #market :is(.row,.row>*){grid-area:auto;min-width:0;width:auto;min-inline-size:0}
   [data-table=splendor][data-pad] .objectives{order:5;margin:0}
   [data-table=splendor][data-pad] #patrons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
   [data-table=splendor][data-pad] #patrons .nobleTile{width:auto}
   /* The shared screen on a tablet held upright. */
-  [data-table=splendor][data-tv] main{display:flex;flex-direction:column;gap:6px;padding:8px}
-  [data-table=splendor][data-tv] #seats{order:3;display:grid;grid-template-columns:1fr 1fr}
-  [data-table=splendor][data-tv] main aside{order:1}
-  [data-table=splendor][data-tv] #market{order:2;flex:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+  [data-table=splendor][data-tv] body main{display:grid;grid-template:"bank bank" 74px "market nobles" minmax(0,1fr) "seats seats" auto/minmax(0,1fr) 104px;gap:6px;padding:8px}
+  html[data-table=splendor][data-tv] #bank .gem{width:min(66px,96%);font-size:25px}
+  [data-table=splendor][data-tv] #seats{display:grid;grid-template-columns:1fr 1fr}
+  [data-table=splendor][data-tv] #market{grid-template-rows:repeat(3,minmax(0,1fr))}
+}
+@media (orientation:landscape){
+  html[data-table=splendor][data-tv] body:not(:has(#modal.withMarket[open])) main{grid-template:"market bank bank" auto "market nobles seats" minmax(0,1fr)/minmax(0,1fr) clamp(92px,13.5vw,130px) clamp(214px,29vw,330px)!important;gap:5px}
 }
 
 /* ---- Century I ---- */

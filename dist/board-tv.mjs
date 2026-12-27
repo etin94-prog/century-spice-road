@@ -65,6 +65,7 @@ function openPage(variant) {
       Object.assign(api, { onChange: changed, onStatus: paintBar, onAgain: forward });
       if (fast) api.fast = true;
       table = api;
+      setPip();
       ok(api);
     };
   });
@@ -76,6 +77,26 @@ function openPage(variant) {
   return done;
 }
 document.addEventListener("click", () => table?.unlock(), true);
+
+// Splendor: the gems printed on the cards and nobles come in five sizes; this screen remembers its own.
+const PIPS = [1.6, 1.9, 2.2, 2.45, 2.7], pipKey = "board-tv-pip";
+let pip = 3;
+try { pip = Math.min(5, Math.max(1, Math.round(Number(localStorage.getItem(pipKey))) || 3)); } catch {}
+function setPip(level = pip) {
+  pip = Math.min(PIPS.length, Math.max(1, level));
+  if (game === "splendor") frame?.contentDocument?.documentElement.style.setProperty("--pip", PIPS[pip - 1]);
+  try { localStorage.setItem(pipKey, pip); } catch {}
+  document.querySelectorAll(".pips").forEach((e) => e.paint());
+}
+function pipKeys() {
+  const e = el("span", "pips"), less = button("−", () => setPip(pip - 1)), more = button("+", () => setPip(pip + 1)), now = el("output");
+  less.setAttribute("aria-label", "카드 보석 작게");
+  more.setAttribute("aria-label", "카드 보석 크게");
+  e.paint = () => { now.textContent = "보석 " + pip + "/" + PIPS.length; less.disabled = pip === 1; more.disabled = pip === PIPS.length; };
+  e.append(less, now, more);
+  e.paint();
+  return e;
+}
 
 // ---- Game flow ------------------------------------------------------------------------------------------------------
 async function begin(saved) {
@@ -155,7 +176,7 @@ function paintBar(now) {
   document.body.dataset.actor = at;
   $("barKeys").replaceChildren(
     ...(now.over ? [button("한 번 더", forward, "main")] : phone ? [button("AI가 대신 두기", () => table.auto())] : []), // for a phone that has gone away
-    button("QR", showQR), button("소리", () => table.sound()), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
+    ...(game === "splendor" ? [pipKeys()] : []), button("QR", showQR), button("소리", () => table.sound()), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
 }
 const fullNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 async function toggleFull() {
@@ -211,6 +232,11 @@ function setup() {
   lobby.replaceChildren(el("h2", "", spec.name + " · TV 모드"),
     el("p", "", "이 화면을 모두가 보는 곳에 두세요. TV, PC, 태블릿 모두 됩니다. 내 카드와 자원, 선택은 각자 폰에서 봅니다."),
     field("게임", variant), field("참가할 폰", phones), field("전체 인원", total), field("AI 수준", level), speed, row, statusLine);
+  if (game === "splendor") {
+    const size = el("div", "pipField");
+    size.append(el("span", "", "카드 보석 크기"), pipKeys());
+    speed.before(size);
+  }
   GameSpeed.mount(speed, { note: "카드 이동과 AI 차례의 속도입니다." });
   if (!lobby.open) lobby.showModal();
   openPage(variant.value);
@@ -282,6 +308,7 @@ function showQR() {
 $("tvLobby").addEventListener("cancel", (e) => { if (!room?.started) e.preventDefault(); });
 
 if (spec) {
+  document.body.dataset.game = game;
   document.title = spec.name + " · TV 모드";
   setup();
 } else {
