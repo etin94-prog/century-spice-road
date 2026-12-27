@@ -164,6 +164,8 @@ async function play(browser,edition,[width,height]){
     // Every edition on one size, the first on all of them; two at a time.
     const jobs=[];editions.forEach((edition,n)=>(n||edition==='pad'?[sizes[n%3]]:sizes).forEach(size=>jobs.push([edition,size])));
     await Promise.all([0,1].map(async()=>{for(let job;job=jobs.shift();)await (job[0]==='pad'?pad(browser):play(browser,...job));}));
+    // How the phone of a TV table is laid out, whichever way it is held.
+    if(editions.includes('pad'))await require('./cept-pad-layout.cjs')(browser);
   }finally{await browser.close();server.close();}
   console.log('Play flow OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

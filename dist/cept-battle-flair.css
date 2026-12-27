@@ -7,8 +7,9 @@
 .arena.finisher .flair-land{filter:brightness(.4) saturate(.5)}
 @keyframes flair-drift{from{transform:scale(1) translate(-1.2%,.6%)}to{transform:scale(1.07) translate(1.2%,-.8%)}}
 .flair-light{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none;mix-blend-mode:screen}
-.flair-light>i{position:absolute;top:-25%;height:150%;width:22%;rotate:17deg;will-change:transform,opacity;
-  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--flair-tint) 42%,transparent) 45%,color-mix(in srgb,var(--flair-tint) 20%,transparent) 62%,transparent)}
+.flair-light>i{position:absolute;top:-25%;height:150%;width:22%;rotate:17deg;will-change:transform,opacity}
+/* Painted small in cept-battle-flair.js and stretched over its place. */
+.flair-paint{display:block;width:100%;height:100%}
 .flair-light>i:nth-child(1){left:6%;animation:flair-beam 9s ease-in-out infinite alternate}
 .flair-light>i:nth-child(2){left:44%;width:13%;animation:flair-beam 13s -4s ease-in-out infinite alternate-reverse}
 .flair-light>i:nth-child(3){left:70%;width:28%;animation:flair-beam 11s -7s ease-in-out infinite alternate}
@@ -24,10 +25,7 @@
 .flair-cut{position:absolute;z-index:7;height:7px;border-radius:50%;pointer-events:none;will-change:transform,opacity;
   background:linear-gradient(90deg,transparent,#fff 30%,#fff 70%,transparent);box-shadow:0 0 14px 3px var(--tint)}
 .flair-cut.critical{height:11px;box-shadow:0 0 22px 6px #ffb02a}
-.flair-speed{position:absolute;inset:-35%;z-index:1;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity;
-  background:repeating-linear-gradient(0deg,transparent 0 13px,color-mix(in srgb,var(--tint),#fff 55%) 13px 14.5px,transparent 14.5px 31px,#ffffffb0 31px 32px,transparent 32px 57px,color-mix(in srgb,var(--tint),#fff 20%) 57px 59px,transparent 59px 83px);
-  -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 110px,transparent 110px 170px,#000 170px 330px,transparent 330px 400px),radial-gradient(ellipse 50% 46% at 50% 50%,transparent 22%,#000 70%);
-  -webkit-mask-composite:source-in;mask-image:repeating-linear-gradient(90deg,#000 0 110px,transparent 110px 170px,#000 170px 330px,transparent 330px 400px),radial-gradient(ellipse 50% 46% at 50% 50%,transparent 22%,#000 70%);mask-composite:intersect}
+.flair-speed{position:absolute;inset:-35%;z-index:1;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity}
 /* The cut-in: a slanted band across the middle of the stage. */
 .flair-cutin{position:absolute;left:-2%;right:-2%;top:33%;height:30%;z-index:9;overflow:hidden;pointer-events:none;will-change:clip-path;
   background:var(--band-art,none) center/cover,linear-gradient(100deg,#0a0c14f2,color-mix(in srgb,var(--tint) 34%,#0a0c14) 48%,#0a0c14f2);

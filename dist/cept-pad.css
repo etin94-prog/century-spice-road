@@ -2,14 +2,15 @@
 body.cept-pad #game,body.cept-pad #siteHeader{display:none!important}
 #pad{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#121823;color:#f4ead2;font-size:16px;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none}
 #pad button{font:inherit;color:inherit;touch-action:manipulation}
-.pad-head{padding:10px 14px;border-bottom:3px solid var(--seat);background:#1a2231}
+.pad-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;padding:10px 14px;border-bottom:3px solid var(--seat);background:#1a2231}
 .pad-head div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:15px}
-.pad-head div b{color:var(--seat);font-size:18px}
-.pad-state{margin:6px 0 0;font-size:18px;font-weight:700;color:#c5cedd}
+.pad-head>div:first-child{flex:1 0 100%}.pad-head div b{color:var(--seat);font-size:18px}
+.pad-state{flex:1 1 0;min-width:0;word-break:keep-all;margin:6px 0 0;font-size:18px;font-weight:700;color:#c5cedd}
 .pad-head.my-turn{background:color-mix(in srgb,var(--seat) 30%,#1a2231)}.pad-head.my-turn .pad-state{color:#fff}
 .pad-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;display:flex;flex-direction:column;gap:10px}
 .pad-body>*{flex:none}
 .pad-hint,.pad-alert{margin:0;color:#c5cedd;line-height:1.4}.pad-alert{padding:8px 10px;border-radius:8px;background:#5b2a24;color:#fff}
+.pad-situation{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0;padding:8px 10px;border-radius:9px;background:#0d131d;color:#dfe6f2;font-size:15px}.pad-situation i{font-style:normal}.pad-situation .mine b{color:var(--seat)}
 .pad-hand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:auto}
 .pad-card{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:5px;border:2px solid #37435a;border-radius:10px;background:#1c2535}
 .pad-card img{width:100%;max-width:120px;height:auto;aspect-ratio:4/5;object-fit:contain}
@@ -33,12 +34,20 @@ body.cept-pad #game,body.cept-pad #siteHeader{display:none!important}
 .pad-list summary{padding:10px 0;color:#c5cedd}.pad-list .pad-action{margin-top:6px}
 .pad-standings{display:flex;flex-direction:column;gap:8px;margin:0;padding:0 0 0 1.4em;font-size:18px}.pad-standings li span{float:right}
 #pad.across{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 38%}
-#pad.across .pad-head{grid-column:1/-1;display:flex;gap:16px;align-items:center;padding:6px 12px}#pad.across .pad-state{margin:0 0 0 auto}#pad.across .pad-tools{margin:0}
+#pad.across .pad-head{grid-column:1/-1;display:flex;flex-wrap:nowrap;gap:12px;align-items:center;margin:0;padding:4px 12px 3px}#pad.across .pad-head>div:first-child{flex:1 1 0;min-width:0}#pad.across .pad-state{flex:0 1 auto;margin:0}#pad.across .pad-tools{flex:none;margin:0}
+/* Already held sideways, the phone needs no button to turn the page. */
+#pad.across:not(.turned) #wide[aria-pressed=false]{display:none}
+/* An open card shares the height with the hand: its words scroll, its buttons and the other cards stay in reach. */
+#pad.across.reading .pad-hint{display:none}#pad.across.reading .pad-body{padding-block:6px;gap:6px}#pad.across.reading .pad-situation{padding-block:3px;font-size:14px}#pad.across .pad-card-sheet{padding:6px 8px}
+#pad.across .pad-body>.pad-card-sheet{flex:1 1 0;min-height:0;grid-template:minmax(0,1fr)/72px minmax(0,1fr) 128px;overflow:hidden}
+#pad.across .pad-card-sheet>img{width:72px}#pad.across .pad-card-sheet>div:not(.pad-uses){overflow-y:auto;overscroll-behavior:contain}
+#pad.across .pad-uses{grid-column:3;flex-flow:column;flex-wrap:nowrap;align-items:stretch;overflow-y:auto}#pad.across .pad-uses>*{flex:none}#pad.across :is(.pad-uses .pad-action,.pad-close){min-height:44px}
+#pad.across .pad-map{flex:1 1 0;min-height:0;max-height:none}
+#pad.across .pad-hand.small{grid-template-columns:repeat(7,minmax(0,58px))}
 #pad.across .pad-commands{max-height:none;border-top:0;border-left:1px solid #2c374c}#pad.across .pad-hand{grid-template-columns:repeat(7,minmax(0,1fr))}
 #pad.across:has(.pad-commands:empty) .pad-body{grid-column:1/-1}#pad.across .pad-hand .pad-card img{max-height:104px}
 /* A phone that stays upright: the page is drawn a quarter turn round, and so are the notches it keeps clear of. */
 #pad.turned{inset:0 auto auto 0;width:100dvh;height:100dvw;box-sizing:border-box;transform-origin:0 0;transform:translateX(100dvw) rotate(90deg);padding:env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top)}
-#pad.turned .pad-map{max-height:52vw}
 .pad-head .pad-tools{display:flex;flex-wrap:nowrap;gap:8px;margin-top:8px}
 .pad-tools button{flex:1;min-height:44px;padding:0 12px;border:1px solid #55658a;border-radius:9px;background:#26314a;font-size:14px;white-space:nowrap}
 .no-fullscreen .pad-tools #full{display:none}
@@ -51,6 +60,8 @@ body.cept-table #roomWait:not([hidden]){display:flex;align-items:center;justify-
 .table-seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;padding:0;list-style:none}
 .table-seat{padding:12px 16px;border:2px solid #3a465d;border-radius:10px;color:#93a0b8;font-size:20px}.table-seat.joined{border-color:var(--seat);color:var(--seat);font-weight:700}
 .table-join button{opacity:.75}
+/* Drawn, so that it is ready, but not to be seen. */
+.table-warmup{position:fixed;inset:0;z-index:5;opacity:.004;pointer-events:none;overflow:hidden}.table-warmup>.arena{position:absolute;inset:0;box-sizing:border-box;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:4px;margin:0;padding:6px 10px 14px;isolation:isolate}
 /* Nothing on the board is pressed here, so what only invites a press is put away. */
 body.cept-table #matchActionsToggle,body.cept-table #mapRoll,body.cept-table .match-actions.action-menu,body.cept-table .shared-picker,body.cept-table #mapViews,body.cept-table #handPanel>summary,body.cept-table #handPeek,body.cept-table #handSeatInfo{display:none!important}
 /* Lands being chosen from carry the number the phone shows for them. */

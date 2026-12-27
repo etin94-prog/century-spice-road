@@ -1080,7 +1080,8 @@ document.addEventListener('click',e=>{
 let wakeLock=null;
 async function keepAwake(){
   try{
-    if($('game').hidden||document.visibilityState!=='visible'){wakeLock?.release();return;}
+    // A shared screen and its phones also stay lit while the others are still joining.
+    if($('game').hidden&&!(room&&!room.started&&(room.table||room.pad))||document.visibilityState!=='visible'){wakeLock?.release();return;}
     if(!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}
   }catch{/* Battery saver or an old browser: the match plays on without it. */}
 }

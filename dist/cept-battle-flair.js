@@ -7,6 +7,33 @@ const CepterBattleFlair=(()=>{
   const art=()=>typeof CepterBattleArt==='undefined'?null:CepterBattleArt.flair||null;
   const node=(tag,name)=>{const n=document.createElement(tag);n.className=name;n.setAttribute('aria-hidden','true');return n;};
   const gone=(n,animation)=>{animation.onfinish=animation.oncancel=()=>n.remove();return animation;};
+  // The widest flourishes are painted small and stretched. Left to CSS, the lines of a rush alone would be a layer of
+  // nearly three screens, drawn anew at every blow: on a large TV that costs the graphics chip the blow itself.
+  function canvas(width,height,paint){
+    const c=document.createElement('canvas');c.className='flair-paint';c.width=Math.max(1,Math.round(width));c.height=Math.max(1,Math.round(height));
+    const ctx=c.getContext('2d');if(ctx)paint(ctx,c.width,c.height);
+    return c;
+  }
+  // A colour as red, green and blue, moved towards white by a share.
+  function rgb(ctx,color,white=0){
+    ctx.fillStyle='#fff';ctx.fillStyle=color;
+    const parsed=ctx.fillStyle,parts=parsed[0]==='#'?[1,3,5].map(i=>parseInt(parsed.slice(i,i+2),16)):(parsed.match(/[\d.]+/g)||[255,255,255]).slice(0,3).map(Number);
+    return parts.map(v=>Math.round(v+(255-v)*white)).join();
+  }
+  const beam=tint=>canvas(64,1,(ctx,w,h)=>{
+    const c=rgb(ctx,tint),light=ctx.createLinearGradient(0,0,w,0);
+    for(const [at,alpha] of [[0,0],[.45,.42],[.62,.2],[1,0]])light.addColorStop(at,'rgba('+c+','+alpha+')');
+    ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
+  });
+  // Lines along the rush, broken into lengths and left out around the middle, where the cards are.
+  const streaks=(tint,width,height)=>canvas(width,height,(ctx,w,h)=>{
+    const near=rgb(ctx,tint,.55),far=rgb(ctx,tint,.2);
+    for(let y=0;y<h;y+=83)for(const [at,thick,c] of [[13,1.5,'rgb('+near+')'],[31,1,'#ffffffb0'],[57,2,'rgb('+far+')']]){ctx.fillStyle=c;ctx.fillRect(0,y+at,w,thick);}
+    for(let x=0;x<w;x+=400){ctx.clearRect(x+110,0,60,h);ctx.clearRect(x+330,0,70,h);}
+    ctx.globalCompositeOperation='destination-in';ctx.setTransform(w*.5,0,0,h*.46,w/2,h/2);
+    const hole=ctx.createRadialGradient(0,0,0,0,0,1);hole.addColorStop(.22,'transparent');hole.addColorStop(.7,'#000');
+    ctx.fillStyle=hole;ctx.fillRect(-2,-2,4,4);
+  });
   const tints={0:'#ffb36b',1:'#8fd8ff',2:'#c9f08a',3:'#e6d2ff'};
   // A sheet of frames played once at a point: {src, frames, cols, fps, scale}.
   function sheet(stage,spec,x,y,size,speed=1){
@@ -29,7 +56,7 @@ const CepterBattleFlair=(()=>{
       if(backdrop.style.filter)land.style.filter=backdrop.style.filter;
       land.append(picture);backdrop.after(land);
     }
-    const light=node('div','flair-light');light.append(node('i',''),node('i',''),node('i',''));
+    const light=node('div','flair-light');for(let i=0;i<3;i++){const band=node('i','');band.append(beam(tints[terrain]||'#f3e2b8'));light.append(band);}
     (stage.querySelector('.flair-land')||backdrop)?.after(light);
     const front=art()?.fronts?.[terrain];
     if(front){const near=node('div','flair-front');near.style.backgroundImage='url("'+front+'")';stage.append(near);}
@@ -48,7 +75,8 @@ const CepterBattleFlair=(()=>{
   function rush(stage,from,to,color,speed=1){
     if(calm())return;
     const lines=node('i','flair-speed'),angle=Math.atan2(to.y-from.y,to.x-from.x);
-    lines.style.setProperty('--tint',color||'#fff');lines.style.rotate=angle+'rad';
+    const size=Math.min(1,1400/(stage.clientWidth*1.7||1400));
+    lines.append(streaks(color||'#fff',stage.clientWidth*1.7*size,stage.clientHeight*1.7*size));lines.style.rotate=angle+'rad';
     stage.append(lines);
     gone(lines,lines.animate([{transform:'translateX(12%)',opacity:0},{opacity:.95,offset:.2},{opacity:.8,offset:.7},{transform:'translateX(-12%)',opacity:0}],{duration:380*speed,easing:'linear'}));
   }

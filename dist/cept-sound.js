@@ -177,7 +177,7 @@ document.addEventListener('pointerdown',e=>{
   try{tapTick(target.matches('.primary,#mapRoll,.dice-spin,[data-action="roll"]'));}catch{}
 },{capture:true,passive:true});
 // A sound that cannot be made is left out; it never stops the game.
-function playEffect(name){try{soundEffect(name);}catch(error){console.warn(error);}}
+function playEffect(name){if(typeof tableWarming!=='undefined'&&tableWarming?.box)return;try{soundEffect(name);}catch(error){console.warn(error);}}
 function soundEffect(name){
   if(document.hidden||!soundContext||soundContext.state!=='running'||!$('effectsOn').checked||!Number($('effectVolume').value))return;
   if(name==='tableRoll'){

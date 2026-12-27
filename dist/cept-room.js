@@ -25,13 +25,14 @@ function applyRoom(data){
   $('campaignPanel').hidden=true;$('replayLobby').hidden=true;
   if(data.game&&(data.game.edition||'ps2')!==C.edition){const url=new URL(location.href);url.searchParams.set('edition',data.game.edition||'ps2');location.replace(url);return;}
   if(data.game){
+    coolTable();
     const oldCard=s?.players[room.seat]?.hand[focusCard];if(room.pad)padArrived(s,data.game);
     s=data.game;pending=false;
     if(oldCard==null||s.players[room.seat]?.hand[focusCard]!==oldCard)focusCard=-1;
     if(room.table)rememberTable(s.phase==='over'?null:room.id);
     if(first)enter();else render();return;
   }
-  if(data.table||data.pad){tableLobby(data);return;}
+  if(data.table||data.pad){keepAwake();tableLobby(data);return;}
   const here=roomInviteUrl(data.id);
   const field=el('input');field.readOnly=true;field.value=here.href;field.setAttribute('aria-label','초대 주소');
   const copy=btn('초대 주소 복사',async()=>{try{await navigator.clipboard.writeText(field.value);copy.textContent='복사됨';}catch{field.focus();field.select();}});

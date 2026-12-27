@@ -114,7 +114,7 @@ const {createServer}=require('../cept-server.cjs');
         await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];roomAction(pick);});
       }else{
         kinds.add(phase);
-        await p.waitForFunction(()=>Date.now()>padWaitUntil&&document.querySelector('.pad-head.my-turn'),null,{polling:30});
+        await p.waitForFunction(()=>Date.now()>padWaitUntil&&document.querySelector('.pad-head.my-turn'),null,{polling:30}).catch(async e=>{throw Error('the phone never came to its turn at '+[phase,actor,rev]+' '+await board.evaluate(()=>JSON.stringify([s.phase,C.actor(s),room.revision,s.log?.slice(-6)]))+' '+await p.evaluate(()=>JSON.stringify([padWaitUntil-Date.now(),s.phase,C.actor(s),room.seat,room.busy,room.revision,document.querySelector('.pad-state')?.textContent])),{cause:e});});
         // The other phones offer nothing to press meanwhile.
         for(const q of bySeat)if(q!==p)assert.equal(await q.locator('.pad-action').count(),0,phase+': only the cepter to act has buttons');
         await snap(phase,p);
@@ -135,7 +135,7 @@ const {createServer}=require('../cept-server.cjs');
           await p.locator('.pad-uses [data-action="'+kind+'"]').first().tap();
         }else if(await p.evaluate(k=>padLandKinds.includes(k),kind)){
           await p.locator('.pad-tile').nth(action[1]).click();await snap('land-chosen',p);
-          await p.locator('.pad-body>.pad-action.primary').tap();
+          await p.locator('.pad-commands>.pad-action.primary').tap();
         }else{
           const fold=p.locator('.fold[data-open="'+kind+'"][aria-expanded=false]');if(await fold.count()){await fold.tap();await snap('list-'+kind,p);}
           const button=p.locator('.pad-commands [data-action="'+kind+'"]').nth(at),box=await button.boundingBox();

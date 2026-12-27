@@ -3,7 +3,37 @@
 // for them are those of the ordinary table, so every decision the game can ask for has a button here.
 const padPhases={spell:'주문',roll:'주사위',land:'영지',fork:'갈림길',direction:'방향',attack:'침략 아이템',defend:'방어 아이템',result:'전투 결과',discard:'카드 버리기',sell:'영지 처분',temple:'호부 거래',fortune:'점술관',spellTarget:'주문 대상',secretTarget:'비술 대상',territoryTarget:'능력 대상',teleMove:'이동할 칸'};
 const padHandKinds=['cast','summon','invade','equip','discard','sacrifice'],padLandKinds=['targetLand','secretLand','abilityLand','teleTo','towerTo','sell'];
-let padRoot=null,padCard=-1,padPick=null,padOpen='',padKey='',padWaitUntil=0,padTimer=0,padSeenTurn='';
+let padRoot=null,padCard=-1,padPick=null,padOpen='',padKey='',padWaitUntil=0,padTimer=0,padSeenTurn='',padList=false;
+
+// The first battle of a sitting asks the graphics chip for everything it has not drawn yet, and stutters on a large
+// screen. While the shared screen waits for its phones, one battle is played there unseen and unheard, so the first
+// one that counts finds all of it ready.
+let tableWarming=null;
+function coolTable(){
+  if(!tableWarming?.box)return;
+  clearTimeout(tableWarming.timer);tableWarming.box.remove();tableWarming={done:true};
+}
+function warmTable(){
+  if(tableWarming||calmMotion()||C.edition!=='ps2'||document.documentElement.classList.contains('cept-lite'))return;
+  const box=el('div',null,'table-warmup');box.inert=true;box.setAttribute('aria-hidden','true');
+  const warming=tableWarming={box,timer:0};
+  const next=(run,ms)=>{warming.timer=setTimeout(()=>{if(tableWarming===warming)try{run();}catch(error){console.warn(error);coolTable();}},ms);};
+  next(()=>{
+    const game=C.start(4,0,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),0,'auto',20);let plays=0;
+    // A few plays at a time, so the names of those joining still appear at once.
+    const search=()=>{
+      for(const until=performance.now()+12;performance.now()<until;){
+        if(game.phase==='result'&&game.battle?.strikes?.length>1){
+          document.body.append(box);renderBattle(box,game);next(coolTable,battleReplayDuration(game.battle)+1500);return;
+        }
+        if(game.phase==='over'||++plays>1500){coolTable();return;}
+        const plan=C.ai(game);if(!plan||!C.play(game,plan))C.play(game,C.choices(game)[0]);
+      }
+      next(search,30);
+    };
+    search();
+  },1200);
+}
 
 function tableLobby(data){
   const waiting=$('roomWait');
@@ -18,6 +48,7 @@ function tableLobby(data){
   const link=btn('참가 주소 복사',async()=>{try{await navigator.clipboard.writeText(url);link.textContent='복사됨';}catch{link.textContent=url;}});link.dataset.url=url;
   text.append(link);
   waiting.replaceChildren(CepterQR.svg(url),text);
+  warmTable();
 }
 
 // What the big screen is still showing when a new state reaches the phone: a walk or a battle. The next choice waits
@@ -79,6 +110,23 @@ function padGroup(kind,group,p){
 }
 function summaryOf(id){const c=C.cards[id];return c.kind==='creature'?stats(c)+' · '+(localAbility(c)||''):cardSummary(c)||'';}
 
+// What the choice at hand is about, in one line: who fights whom, or the land stood on. The rest is on the TV.
+function padSituation(p){
+  const b=s.battle;
+  if(b){
+    const tile=s.tiles[b.at],guard=b.guard??tile.unit?.id;if(guard==null)return null;
+    const invader=s.tiles[b.from]?.unit??b.invUnit,line=el('p',null,'pad-situation'),defending=(b.defenderSeat??tile.owner)===room.seat;
+    const one=(id,unit,hp,own)=>{const c=C.cards[id],n=el('span',null,own?'mine':'');n.append(el('b',c.name),' ST '+(unit?.st??c.st)+' · HP '+(hp??unit?.hp??c.hp));return n;};
+    const sides=[one(b.inv,invader,b.invHP,!defending),one(guard,tile.unit,b.guardHP,defending)];
+    line.append(sides[0],el('i','⚔'),sides[1]);line.setAttribute('aria-label',(defending?'방어 ':'침략 ')+line.textContent);
+    return line;
+  }
+  if(s.phase!=='land')return null;
+  const at=p.pos,t=s.tiles[at],element=C.elements[t.type]||t.type;
+  const holder=!(t.owner>=0)?(C.elements[t.type]?'빈 땅':''):t.owner===room.seat?'내 영지 Lv.'+t.level:s.players[t.owner].name+'의 영지 Lv.'+t.level;
+  return el('p',[(at+1)+'번 칸',element,holder,t.unit?C.cards[t.unit.id].name+' HP '+t.unit.hp:''].filter(Boolean).join(' · '),'pad-situation');
+}
+
 // Wide and low: a phone held sideways, or one whose browser cannot turn the page and has it drawn turned instead.
 function padShape(){
   if(!padRoot)return;
@@ -100,7 +148,7 @@ function paintPad(){
   }
   padRoot.style.setProperty('--seat',colors[mine]);
   const key=[room.revision,s.phase,actor].join(':');
-  if(padKey!==key){padKey=key;padCard=-1;padPick=null;padOpen='';}
+  if(padKey!==key){padKey=key;padCard=-1;padPick=null;padOpen='';padList=false;}
   const left=padWaitUntil-Date.now(),watching=left>0&&!over,ready=my&&!room.busy&&!watching;
   if(watching)padTimer=setTimeout(render,left+20);
   const choices=ready?room.choices:[],scroll=padRoot.querySelector('.pad-body')?.scrollTop||0;
@@ -122,18 +170,20 @@ function paintPad(){
     body.append(list);
   }else if(ready)body.append(el('p',(s.phase==='spell'?'주문을 한 장 쓰거나 주사위를 굴리세요.':['direction','fork'].includes(s.phase)?'갈 방향을 고르세요. TV 화면의 화살표와 같은 번호입니다.':padLandKinds.some(k=>choices.some(a=>a[0]===k))?'아래 지도에서 칸을 고르세요. TV 화면에도 같은 칸이 빛납니다.':hints[s.phase]||'할 일을 고르세요.'),'pad-hint'));
 
-  const lands=choices.filter(([kind])=>padLandKinds.includes(kind));
+  const about=ready&&padSituation(p);if(about)body.append(about);
+  const commands=el('div',null,'pad-commands'),lands=choices.filter(([kind])=>padLandKinds.includes(kind));
   if(lands.length){
     body.append(padMap(lands));
-    if(padPick){const confirm=padButton(padPick,p,opts(padPick,p)+' 선택');confirm.classList.add('primary');body.append(confirm);}
-    else body.append(el('p','빛나는 칸 '+lands.length+'곳','pad-hint'));
-    const list=el('details',null,'pad-list');list.append(el('summary','목록에서 고르기'),...lands.map(a=>padButton(a,p)));body.append(list);
+    // The answer stands with the other commands, in sight whatever the map takes.
+    if(padPick){const confirm=padButton(padPick,p,opts(padPick,p)+' 선택');confirm.classList.add('primary');commands.append(confirm);}
+    else commands.append(el('p','빛나는 칸 '+lands.length+'곳 중에서 고르세요.','pad-hint'));
+    const list=el('details',null,'pad-list');list.open=padList;list.append(el('summary','목록에서 고르기'),...lands.map(a=>padButton(a,p)));
+    list.addEventListener('toggle',()=>{padList=list.open;});commands.append(list);
   }
 
   // The hand, always in sight; a tap opens the card with what can be done with it.
   const usable=new Map();for(const a of choices)if(padHandKinds.includes(a[0])){if(!usable.has(a[1]))usable.set(a[1],[]);usable.get(a[1]).push(a);}
   const rest=choices.filter(a=>!padHandKinds.includes(a[0])&&!padLandKinds.includes(a[0]));
-  const commands=el('div',null,'pad-commands');
   for(const kind of [...new Set(rest.map(a=>a[0]))].sort((a,b)=>Number(b==='roll')-Number(a==='roll')))commands.append(padGroup(kind,rest.filter(a=>a[0]===kind),p));
   if(p.hand[padCard]!=null){
     const id=p.hand[padCard],c=C.cards[id],sheet=el('section',null,'pad-card-sheet'),words=el('div');
@@ -145,12 +195,13 @@ function paintPad(){
     row.append(btn('닫기',()=>{padCard=-1;render();},'pad-close'));
     sheet.append(row);body.append(sheet);
   }
-  const hand=el('section',null,'pad-hand'+(p.hand[padCard]!=null?' small':''));hand.setAttribute('aria-label','내 손패 '+p.hand.length+'장');
+  const hand=el('section',null,'pad-hand'+(p.hand[padCard]!=null||lands.length?' small':''));hand.setAttribute('aria-label','내 손패 '+p.hand.length+'장');
   p.hand.forEach((id,j)=>{
     const c=C.cards[id],card=btn('',()=>{padCard=padCard===j?-1:j;render();},'pad-card'+(usable.has(j)?' ready':ready&&usable.size?' unusable':'')+(padCard===j?' active':''));
     card.append(cardSeal(id),el('b',c.name),el('span',C.price(p,c,s,!s.battle)+'G'));card.setAttribute('aria-pressed',String(padCard===j));hand.append(card);
   });
   body.append(hand);
+  padRoot.classList.toggle('reading',p.hand[padCard]!=null);
   padRoot.replaceChildren(head,body,commands);padShape();
   body.scrollTop=scroll;
   if(p.hand[padCard]!=null)padRoot.querySelector('.pad-card-sheet').scrollIntoView({block:'nearest'});
