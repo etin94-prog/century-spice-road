@@ -61,3 +61,7 @@ header:has(#padGear) #padSeat{margin-left:auto}
   body.pad-landscape #padMoves{grid-area:moves}body.pad-landscape #padInfo{grid-area:info}body.pad-landscape #padLog{grid-area:log}
   body.pad-landscape .pad-aim{height:min(78vh,460px)}
 }
+/* open boards: what stands on each square under its name (view.cells) */
+.pad-squares .pad-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1}
+.pad-squares .pad-cell small{font-size:11px;font-weight:600;color:var(--soft);white-space:normal;word-break:keep-all}
+.pad-squares button.pad-cell small{color:var(--gold)}

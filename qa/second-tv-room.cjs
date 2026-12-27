@@ -1,12 +1,14 @@
 // Second 51 hidden-hand duels (3-14) in TV mode, on the Firebase emulator: the PC opens a room without a seat, two
 // phones join from its QR address, every choice is a tap on a phone, and the match is played to its end.
 //   firebase emulators:exec --only auth,database --project demo-century "node qa/second-tv-room.cjs [games] [shots folder]"
-// games: comma list of numbers (default 3-14). Checked on the way:
+// games: comma list of numbers (default 3-14; the open boards 15-32 by name). Checked on the way:
 //   - the TV has no choice button, and while a round is being chosen every hidden card on it is face down
 //     (foreheads, backs, hands, bids, the hidden equation card, the memory squares),
 //   - a phone cannot read the other seat's view, and a tap sent with an old revision is refused by the rules,
 //   - a phone reloaded mid-game takes its seat back, the TV reloaded mid-game picks the match up again,
 //   - no page error on the TV or a phone; both phones end on the result.
+//   - open boards (15-32): what the phone's grid shows on each square is what the TV board shows there, and
+//     "← 다시 고르기" takes back the parts picked so far.
 const assert = require("node:assert/strict"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const { chromium } = require("playwright");
 const http = require("node:http");
@@ -82,7 +84,8 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         return TvRoom.send(room, 0, -5, { i: 0 }).then(() => "accepted", () => "refused");
       });
       assert.equal(stale, "refused", "a stale request was accepted");
-      let taps = 0, reloaded = false, resumed = false, leaks = 0, rounds = 0;
+      let taps = 0, reloaded = false, resumed = false, leaks = 0, rounds = 0, gridMismatch = 0, gridChecks = 0, backChecked = false;
+      const board = Number(id) >= 15;
       while (Date.now() - started < 12 * 60 * 1000) {
         rounds++;
         const over = await Promise.all(phones.map((p) => p.locator(".pad-over").count()));
@@ -97,12 +100,47 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         let tapped = false;
         for (const page of phones) {
           if (!(await page.evaluate(() => document.body.classList.contains("mine")))) continue;
+          if (board) {
+            // The phone's squares against the TV board: same square, same piece.
+            // Right after a move the TV has redrawn and the phone's next view may still be on its way: a square that
+            // differs is read again after a short wait, and only a difference that stays counts.
+            const compare = async () => {
+              const phoneCells = await page.evaluate(() => {
+                const grid = document.querySelector(".pad-squares");
+                if (!grid) return null;
+                return [...grid.children].map((e, k) => ({ k, text: e.querySelector("small")?.textContent || "" }));
+              });
+              if (!phoneCells) return null;
+              const tvCells = await tv.evaluate(() => [...document.querySelectorAll("#surface .cell")].map((e) => e.getAttribute("aria-label") || e.textContent.trim()));
+              const shown = phoneCells.filter((c) => c.text);
+              return { shown, off: shown.filter((c) => !(tvCells[c.k] || "").includes(c.text)).map((c) => [c.k, c.text, tvCells[c.k]]) };
+            };
+            // Compare only when the TV also says it is this phone's turn: then both show the same move.
+            const who = (await page.locator("#padSeat").textContent()).split(" · ")[0];
+            const sameTurn = async () => (await tv.locator("#stage").textContent()).startsWith(who + "님이 폰에서");
+            let seen = (await sameTurn()) ? await compare() : null;
+            if (seen?.off.length) { await page.waitForTimeout(900); seen = (await sameTurn()) ? await compare() : null; }
+            if (seen) {
+              gridChecks += seen.shown.length;
+              gridMismatch += seen.off.length;
+              for (const [k, text, there] of seen.off.slice(0, 2)) console.log("GRID", id, k, JSON.stringify(text), JSON.stringify(there));
+            }
+            const back = page.locator("#padMoves .pad-back", { hasText: "다시 고르기" });
+            if (!backChecked && (await back.count())) {
+              backChecked = true;
+              const rev = await page.evaluate(() => document.getElementById("padPrompt").textContent);
+              await back.first().tap();
+              await page.waitForFunction((before) => document.getElementById("padPrompt").textContent !== before && !/고른 것/.test(document.getElementById("padPrompt").textContent), rev, { timeout: 8000 });
+              taps++; tapped = true;
+              break;
+            }
+          }
           const buttons = page.locator("#padMoves button");
           const n = await buttons.count();
           if (!n) continue;
           // Random taps, but not the undo buttons of the equation table, so a match ends in reasonable time.
           const labels = await buttons.allTextContents();
-          const useful = labels.map((l, k) => (/되돌리기|다시 배열|다른 것 고르기/.test(l) ? -1 : k)).filter((k) => k >= 0);
+          const useful = labels.map((l, k) => (/되돌리기|다시 배열|다른 것 고르기|다시 고르기/.test(l) ? -1 : k)).filter((k) => k >= 0);
           if (shots && taps === 2) await page.screenshot({ path: path.join(shots, id + "-phone-turn.png") });
           if (shots && taps === 3) await page.screenshot({ path: path.join(shots, id + "-phone-turn2.png") });
           const pickIndex = useful.length ? useful[Math.floor(Math.random() * useful.length)] : Math.floor(Math.random() * n);
@@ -119,7 +157,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         }
         if (!resumed && taps >= 10) {
           resumed = true;
-          const before = await phones[0].locator("#padHand .pad-chip").allTextContents();
+          const before = await phones[0].locator(board ? "#padInfo .pad-chip" : "#padHand .pad-chip").allTextContents();
           await tv.reload();
           await tv.getByRole("button", { name: "하던 대국 이어 하기" }).click();
           await tv.locator(".tv-lobby").waitFor({ state: "hidden" });
@@ -138,6 +176,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         await phones[0].screenshot({ path: path.join(shots, id + "-phone-end.png") });
       }
       const row = { id, phones: phonesWanted, total, finished, taps, resumed, leaks, errors: errors.length, seconds: Math.round((Date.now() - started) / 1000) };
+      if (board) Object.assign(row, { gridChecks, gridMismatch, backChecked });
       results.push(row);
       console.log(JSON.stringify(row) + (errors.length ? " " + errors.slice(0, 3).join(" | ") : ""));
     } catch (e) {
@@ -171,7 +210,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
   }
   await browser.close();
   server.close();
-  const bad = results.filter((r) => !r.finished || r.leaks || r.errors);
+  const bad = results.filter((r) => !r.finished || r.leaks || r.errors || r.gridMismatch);
   console.log("Second TV games " + results.length + ", finished " + results.filter((r) => r.finished).length + ", problems " + bad.length);
   process.exit(bad.length ? 1 : 0);
 })();

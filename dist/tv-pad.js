@@ -162,12 +162,14 @@
     const moves = $("padMoves");
     moves.replaceChildren();
     const byGroup = new Map();
-    for (const m of view.moves) {
+    // A "back" choice (contract: back:true) undoes a part picked on the PC; it stays out of the groups and sits below.
+    const backs = view.moves.filter((m) => m.back), list = view.moves.filter((m) => !m.back);
+    for (const m of list) {
       if (!byGroup.has(m.group)) byGroup.set(m.group, []);
       byGroup.get(m.group).push(m);
     }
     if (picked != null && (!byGroup.has(picked) || view.rev !== pickedRev)) picked = null;
-    const steps = view.moves.length > 12 && byGroup.size > 1;
+    const steps = list.length > 12 && byGroup.size > 1;
     if (steps && picked == null) {
       const grid = make("div", "pad-moves wide");
       for (const [name, list] of byGroup) {
@@ -182,6 +184,12 @@
     for (const [name, list] of byGroup) {
       if (steps && name !== picked) continue;
       moves.append(group(name === "선택" ? "고르기" : name, squares(list) || buttons(list)));
+    }
+    for (const m of backs) {
+      const undo = make("button", "pad-back", m.label);
+      undo.type = "button";
+      undo.onclick = () => choose(m, undo);
+      moves.append(undo);
     }
     if (steps) {
       const back = make("button", "pad-back", "← 다른 것 고르기");
@@ -270,15 +278,24 @@
   }
   function squares(list) {
     const at = list.map((m) => /^([A-H])([1-9])$/.exec(m.label));
-    if (list.length < 4 || at.some((x) => !x)) return null;
-    const cols = Math.max(...at.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...at.map((x) => Number(x[2])));
+    // With the board's squares known (view.cells) even one choice is shown on the board, so a later step keeps its place.
+    if ((list.length < 4 && !view.cells) || at.some((x) => !x)) return null;
+    // The squares named in view.cells widen the grid to the whole board (a full column has no choices left).
+    const named = [...at, ...Object.keys(view.cells || {}).map((k) => /^([A-H])([1-9])$/.exec(k)).filter(Boolean)];
+    let cols = Math.max(...named.map((x) => x[1].charCodeAt(0) - 64)), rows = Math.max(...named.map((x) => Number(x[2])));
+    // The board's own size (contract: size {cols, rows}, optional) keeps empty edge columns and rows in place.
+    if (view.size?.cols >= cols && view.size?.rows >= rows && view.size.cols <= 8 && view.size.rows <= 9) ({ cols, rows } = view.size);
     const grid = make("div", "pad-squares");
     grid.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
     const cells = new Map(list.map((m, k) => [at[k][0], m]));
     for (let r = 1; r <= rows; r++)
       for (let c = 1; c <= cols; c++) {
         const m = cells.get(String.fromCharCode(64 + c) + r);
-        grid.append(m ? moveButton(m) : make("span", "pad-taken", String.fromCharCode(64 + c) + r));
+        const name = String.fromCharCode(64 + c) + r, what = view.cells?.[name];
+        const cell = m ? moveButton(m) : make("span", "pad-taken", name);
+        // What stands on the square (tv-pad contract: cells {A1: text}, optional).
+        if (what) { cell.classList.add("pad-cell"); cell.append(make("small", "", what)); }
+        grid.append(cell);
       }
     return grid;
   }
