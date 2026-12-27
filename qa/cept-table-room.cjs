@@ -57,7 +57,7 @@ const {createServer}=require('../cept-server.cjs');
     }),[false,false,true]);
 
     // Counts the walks that a new state would cut short on the shared screen.
-    const spy=()=>board.evaluate(()=>{window.cuts=0;const paint=applyRoom;applyRoom=data=>{if(activeWalk&&data.revision>room.revision)window.cuts++;return paint(data);};});
+    const spy=()=>board.evaluate(()=>{window.cuts=0;window.jumps=0;const paint=applyRoom;applyRoom=data=>{if(data.game&&room?.started&&data.revision>room.revision+1)window.jumps++;if(activeWalk&&data.revision>room.revision)window.cuts++;return paint(data);};});
     // What the battles send to the speakers, measured behind the effect volume.
     const heard={battles:0,peak:0},listen=()=>board.evaluate(()=>{
       const ear=soundContext.createAnalyser(),wave=new Float32Array(ear.fftSize);effectBus.connect(ear);window.heard={battles:0,peak:0};
@@ -94,7 +94,6 @@ const {createServer}=require('../cept-server.cjs');
         // A computer cepter moves one step at a time, so its walks and battles are seen; later ones are hurried here.
         if(++computer>25&&!await board.evaluate(()=>!!activeWalk))await board.evaluate(()=>{CepterCloudRoom.computerTurn();});
         await board.waitForFunction(n=>room.revision>n,rev,{polling:20});
-        assert.equal(await board.evaluate(()=>room.revision),rev+1,'one move of a computer cepter at a time');
         continue;
       }
       if(phase==='defend'){
@@ -113,7 +112,7 @@ const {createServer}=require('../cept-server.cjs');
       }
       const byHand=decisions<touches||!kinds.has(phase)||lands.length&&landHands++<4;decisions++;
       if(!byHand){
-        await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];roomAction(pick);});
+        await p.evaluate(()=>{let plan=null;try{plan=C.ai(s);}catch{/* A phone does not know the books, which some answers are weighed by. */}const pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];roomAction(pick);});
       }else{
         kinds.add(phase);
         await p.waitForFunction(()=>Date.now()>padWaitUntil&&document.querySelector('.pad-head.my-turn'),null,{polling:30}).catch(async e=>{throw Error('the phone never came to its turn at '+[phase,actor,rev]+' '+await board.evaluate(()=>JSON.stringify([s.phase,C.actor(s),room.revision,s.log?.slice(-6)]))+' '+await p.evaluate(()=>JSON.stringify([padWaitUntil-Date.now(),s.phase,C.actor(s),room.seat,room.busy,room.revision,document.querySelector('.pad-state')?.textContent])),{cause:e});});
@@ -128,7 +127,7 @@ const {createServer}=require('../cept-server.cjs');
           if(shots&&count>1&&!seen.ways){seen.ways=1;await pc.waitForTimeout(1800);await pc.screenshot({path:path.join(shots,'table-ways.png')});}
         }
         if(shots&&lands.length&&!seen.glow){await pc.waitForTimeout(1500);seen.glow=1;await pc.screenshot({path:path.join(shots,'table-glow.png')});await p.screenshot({path:path.join(shots,'phone-glow.png')});}
-        const [action,at]=await p.evaluate(()=>{const plan=C.ai(s),pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];
+        const [action,at]=await p.evaluate(()=>{let plan=null;try{plan=C.ai(s);}catch{/* A phone does not know the books, which some answers are weighed by. */}const pick=room.choices.find(a=>JSON.stringify(a)===JSON.stringify(plan))||room.choices[0];
           return [pick,room.choices.filter(a=>a[0]===pick[0]).indexOf(pick)];});
         const kind=action[0];
         if(await p.evaluate(k=>padHandKinds.includes(k),kind)){
@@ -184,6 +183,7 @@ const {createServer}=require('../cept-server.cjs');
     if(shots){await phones[0].screenshot({path:path.join(shots,'phone-over.png')});await pc.waitForTimeout(1500);await pc.screenshot({path:path.join(shots,'table-over.png')});}
     await hear();if(heard.battles)assert.ok(heard.peak>.01,'battles are heard on the shared screen: '+JSON.stringify(heard));
     assert.equal(await board.evaluate(()=>localStorage.getItem('cept-tv-room')),null,'a finished match is not offered again');
+    assert.equal(await board.evaluate(()=>window.jumps),0,'the shared screen shows every move, one at a time');
     cuts+=await board.evaluate(()=>window.cuts);assert.equal(cuts,0,'a phone never cuts short a walk on the shared screen');
     assert.equal(small,0,'every button is at least 44 px high');assert.deepEqual(errors,[]);
     console.log(edition,'shared screen +',people,'phones OK:',decisions,'decisions,',[...kinds].join(' '),'by touch,',landTurns,'land choices matched within '+slowest+' ms; result',final.join(' '),'· hidden items',secrets,'· computer turns',computer,'· walks cut short',cuts,'· battle sounds',heard.battles,'peak',heard.peak.toFixed(3));
