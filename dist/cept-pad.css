@@ -51,10 +51,12 @@ body.cept-pad #game,body.cept-pad #siteHeader{display:none!important}
 .pad-head .pad-tools{display:flex;flex-wrap:nowrap;gap:8px;margin-top:8px}
 .pad-tools button{flex:1;min-height:44px;padding:0 12px;border:1px solid #55658a;border-radius:9px;background:#26314a;font-size:14px;white-space:nowrap}
 .no-fullscreen .pad-tools #full{display:none}
+.pad-action.part{background:#1f2940;border-style:dashed}.pad-action.part[aria-expanded=true]{border-color:#e6c177}
+.pad-count{display:flex;gap:8px;align-items:center;margin:6px 0}.pad-count button{min-width:52px;min-height:52px;font-size:20px}.pad-count button:last-child{font-size:15px}.pad-count output{flex:1;text-align:center;font-size:22px;font-weight:700}
 /* The shared screen. */
 .cept-qr{display:block;width:min(46vh,40vw);height:auto;border-radius:12px}
 .recovery-qr .cept-qr{width:220px;margin:0 auto 10px}
-body.cept-table #siteHeader,body.cept-table .intro,body.cept-table #ps2StoryPanel,body.cept-table label:has(>#editionChoice){display:none}
+body.cept-table #siteHeader,body.cept-table .intro,body.cept-table #ps2StoryPanel,body.cept-table #editionReferences,body.cept-table label:has(>#editionChoice){display:none}
 body.cept-table #roomWait:not([hidden]){display:flex;align-items:center;justify-content:center;gap:48px;min-height:92vh;box-sizing:border-box;padding:16px}
 .table-join h2{margin:0 0 8px;font-size:34px}.table-join p{font-size:19px;max-width:24em}
 .table-seats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;padding:0;list-style:none}

@@ -1,19 +1,20 @@
 // One shared screen and four phones, on the Firebase emulator: the PC opens the room without a seat, four phones join,
 // decisions are made by touch on the phones, a phone reloads in the middle, and the match is played to its end.
-//   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-table-room.cjs [shots folder] [touched decisions] [--motion] [--ai | --phones=1..4]"
+//   firebase emulators:exec --only auth,database --project demo-century "node qa/cept-table-room.cjs [shots folder] [touched decisions] [--motion] [--ai | --phones=1..4] [--edition=ps2|dc|ps1|saga|3ds|revolt|begins]"
 // --ai: two phones, the other two seats played by the computer.
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');
 const {createServer}=require('../cept-server.cjs');
 (async()=>{
   const shots=process.argv[2]&&process.argv[2]!=='-'?process.argv[2]:null,touches=+(process.argv[3]||45),motion=process.argv.includes('--motion')?'no-preference':'reduce';let people=+(process.argv.find(a=>a.startsWith('--phones='))?.slice(9)||(process.argv.includes('--ai')?2:4)),secrets=0,computer=0,landTurns=0,slowest=0,landHands=0;
+  const edition=process.argv.find(a=>a.startsWith('--edition='))?.slice(10)||'ps2';
   if(shots)fs.mkdirSync(shots,{recursive:true});
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'cept-table-qa-')),server=createServer(dir);
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined}),errors=[];
   const watch=(page,name)=>{page.setDefaultTimeout(30000);page.on('pageerror',e=>errors.push(name+': '+e.message));};
   try{
     await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-    const base='http://127.0.0.1:'+server.address().port+'/cept.html?emulator=1&edition=ps2';
+    const base='http://127.0.0.1:'+server.address().port+'/cept.html?emulator=1&edition='+edition;
     const pc=await (await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:motion})).newPage();watch(pc,'table');
     await pc.goto(base);await pc.locator('#openTable:visible').waitFor();
     await pc.selectOption('#roundLimit','20');await pc.locator('#openTable').click();
@@ -45,6 +46,7 @@ const {createServer}=require('../cept-server.cjs');
     assert.equal(bySeat.filter(Boolean).length,people);
     assert.deepEqual(await board.evaluate(()=>s.players.slice(0,+room.names?.length||9).map(p=>[p.name,p.ai]).filter(p=>!p[1])),[1,2,3,4].slice(0,people).map(n=>['선수'+n,false]));
     assert.equal(await board.evaluate(()=>room.seat),-1);
+    assert.deepEqual(await Promise.all([board,...phones].map(p=>p.evaluate(()=>C.edition))),[board,...phones].map(()=>edition));
     // Nobody presses anything on the shared screen, and yet it must sound: the press on "TV 모드" is enough.
     await board.waitForFunction(()=>typeof soundContext!=='undefined'&&soundContext?.state==='running',null,{timeout:8000}).catch(async()=>{throw Error('no sound on the shared screen: '+await board.evaluate(()=>String(soundContext?.state)));});
     // The phones show no board, and none of them may read the whole room or another seat.
@@ -138,7 +140,15 @@ const {createServer}=require('../cept-server.cjs');
           await p.locator('.pad-commands>.pad-action.primary').tap();
         }else{
           const fold=p.locator('.fold[data-open="'+kind+'"][aria-expanded=false]');if(await fold.count()){await fold.tap();await snap('list-'+kind,p);}
-          const button=p.locator('.pad-commands [data-action="'+kind+'"]').nth(at),box=await button.boundingBox();
+          // A long list asks first what it is about, then how many.
+          const [part,trade]=await p.evaluate(a=>[padPartOf(a),padTrades.includes(a[0])],action),heads=p.locator('.part');
+          if(await heads.count()){
+            const head=p.locator('.part[data-part="'+part+'"][aria-expanded=false]');if(await head.count())await head.tap();
+            if(trade)for(let n=1;n<action[2];n++)await p.getByRole('button',{name:'하나 늘리기'}).tap();
+            await snap('part-'+kind,p);
+          }
+          const nth=await heads.count()?await p.evaluate(a=>padTrades.includes(a[0])?0:room.choices.filter(b=>b[0]===a[0]&&padPartOf(b)===padPartOf(a)).findIndex(b=>JSON.stringify(b)===JSON.stringify(a)),action):at;
+          const button=p.locator('.pad-commands [data-action="'+kind+'"]').nth(nth),box=await button.boundingBox();
           if(!box||box.height<44)small++;
           await button.tap();
         }
@@ -176,6 +186,6 @@ const {createServer}=require('../cept-server.cjs');
     assert.equal(await board.evaluate(()=>localStorage.getItem('cept-tv-room')),null,'a finished match is not offered again');
     cuts+=await board.evaluate(()=>window.cuts);assert.equal(cuts,0,'a phone never cuts short a walk on the shared screen');
     assert.equal(small,0,'every button is at least 44 px high');assert.deepEqual(errors,[]);
-    console.log('Shared screen + four phones OK:',decisions,'decisions,',[...kinds].join(' '),'by touch,',landTurns,'land choices matched within '+slowest+' ms; result',final.join(' '),'· hidden items',secrets,'· computer turns',computer,'· walks cut short',cuts,'· battle sounds',heard.battles,'peak',heard.peak.toFixed(3));
+    console.log(edition,'shared screen +',people,'phones OK:',decisions,'decisions,',[...kinds].join(' '),'by touch,',landTurns,'land choices matched within '+slowest+' ms; result',final.join(' '),'· hidden items',secrets,'· computer turns',computer,'· walks cut short',cuts,'· battle sounds',heard.battles,'peak',heard.peak.toFixed(3));
   }finally{await browser.close();await new Promise(ok=>server.close(ok));fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

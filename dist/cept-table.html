@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>컬드셉트 2 · TV 모드</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>컬드셉트 · TV 모드</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0f16}
 iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
@@ -16,7 +16,7 @@ const q=new URLSearchParams(location.search),id=q.get('room')||'',frame=document
 if(!/^[0-9a-f]{32}$/.test(id))location.replace('cept.html');
 else{
   frame.title='컬드셉트 보드';frame.allow='autoplay; fullscreen; screen-wake-lock; clipboard-write';
-  frame.src='cept.html?edition=ps2&ceptCloud=1&ceptRoom='+id+(q.has('emulator')?'&emulator=1':'');
+  frame.src='cept.html?edition='+(/^[a-z0-9]{2,8}$/.test(q.get('edition')||'')?q.get('edition'):'ps2')+'&ceptCloud=1&ceptRoom='+id+(q.has('emulator')?'&emulator=1':'');
   const fit=()=>{const scale=Math.max(1,Math.min(innerWidth/1100,innerHeight/600));frame.style.width=innerWidth/scale+'px';frame.style.height=innerHeight/scale+'px';frame.style.transform='scale('+scale+')';};
   fit();addEventListener('resize',fit);document.body.prepend(frame);
   // Leaving the match leaves the shared screen with it.

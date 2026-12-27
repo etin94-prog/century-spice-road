@@ -1,9 +1,9 @@
 // Playing around one shared screen. The PC that opens the room shows the board (cept-table.html) and takes no seat;
 // each phone is a controller: its own hand and everything its cepter may do now. The rules, the choices and the words
 // for them are those of the ordinary table, so every decision the game can ask for has a button here.
-const padPhases={spell:'주문',roll:'주사위',land:'영지',fork:'갈림길',direction:'방향',attack:'침략 아이템',defend:'방어 아이템',result:'전투 결과',discard:'카드 버리기',sell:'영지 처분',temple:'호부 거래',fortune:'점술관',spellTarget:'주문 대상',secretTarget:'비술 대상',territoryTarget:'능력 대상',teleMove:'이동할 칸'};
+const padPhases={spell:'주문',roll:'주사위',land:'영지',fork:'갈림길',direction:'방향',attack:'침략 아이템',defend:'방어 아이템',result:'전투 결과',discard:'카드 버리기',sell:'영지 처분',temple:'호부 거래',fortune:'점술관',spellTarget:'주문 대상',secretTarget:'비술 대상',territoryTarget:'능력 대상',teleMove:'이동할 칸',shatter:'파괴할 카드',sacrifice:'추가 비용',foresightCard:'예지',shop:'카드 상점',shrineChoice:'성소',gemStore:'속성석 거래',spellCircle:'마법진',pathSwitch:'분기 스위치',towerTarget:'사령탑 목표',towerDeploy:'사령탑 출전'};
 const padHandKinds=['cast','summon','invade','equip','discard','sacrifice'],padLandKinds=['targetLand','secretLand','abilityLand','teleTo','towerTo','sell'];
-let padRoot=null,padCard=-1,padPick=null,padOpen='',padKey='',padWaitUntil=0,padTimer=0,padSeenTurn='',padList=false;
+let padRoot=null,padCard=-1,padPick=null,padOpen='',padPart=null,padCount=1,padKey='',padWaitUntil=0,padTimer=0,padSeenTurn='',padList=false;
 
 // The first battle of a sitting asks the graphics chip for everything it has not drawn yet, and stutters on a large
 // screen. While the shared screen waits for its phones, one battle is played there unseen and unheard, so the first
@@ -14,7 +14,7 @@ function coolTable(){
   clearTimeout(tableWarming.timer);tableWarming.box.remove();tableWarming={done:true};
 }
 function warmTable(){
-  if(tableWarming||calmMotion()||C.edition!=='ps2'||document.documentElement.classList.contains('cept-lite'))return;
+  if(tableWarming||calmMotion()||document.documentElement.classList.contains('cept-lite'))return;
   const box=el('div',null,'table-warmup');box.inert=true;box.setAttribute('aria-hidden','true');
   const warming=tableWarming={box,timer:0};
   const next=(run,ms)=>{warming.timer=setTimeout(()=>{if(tableWarming===warming)try{run();}catch(error){console.warn(error);coolTable();}},ms);};
@@ -59,7 +59,7 @@ function padArrived(before,after){
   if(after.phase==='result'&&after.battle&&before?.phase!=='result')wait=Math.max(wait,Math.min(12000,battlePlan(after.battle).end));
   padWaitUntil=Math.max(padWaitUntil,Date.now()+wait);
 }
-function padAct(action){padCard=-1;padPick=null;padOpen='';act(action);}
+function padAct(action){padCard=-1;padPick=null;padOpen='';padPart=null;act(action);}
 
 function padMap(actions){
   const ns='http://www.w3.org/2000/svg',board=C.board(s),make=(tag,attrs)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
@@ -89,20 +89,53 @@ function padRoute(action,p,way){
   button.dataset.action=action[0];button.append(el('b',way+'번 방향'),el('small',shown.querySelector('span')?.textContent||opts(action,p)));
   return button;
 }
+// Symbols and gems come in up to fifty of each kind, and a cepter with many lands has dozens of commands: first what
+// it is about, then how many or what to do with it.
+const padTrades=['buySymbol','sellSymbol','liquidate','buyGem','sellGem','stealGem'];
+const padPartOf=([kind,x,,seller])=>kind==='stealGem'?x+'/'+seller:String(x);
+function padParts(kind,group,p){
+  const parts=new Map();for(const a of group){const key=padPartOf(a);if(!parts.has(key))parts.set(key,[]);parts.get(key).push(a);}
+  const trade=padTrades.includes(kind);
+  if(!trade&&(!['level','element','exchange','transfer'].includes(kind)||group.length<=8||parts.size<2))return null;
+  const unit=C.board(s).gemStore?'개':'장',out=[];
+  if(parts.size===1&&padPart==null)padPart=parts.keys().next().value;
+  for(const [key,actions] of parts){
+    // One being picked, the others step aside; a second tap brings them back.
+    if(padPart!=null&&padPart!==key)continue;
+    const [,x,,seller]=actions[0],open=padPart===key,t=s.tiles[x];
+    const head=btn('',()=>{padPart=open?null:key;padCount=1;render();},'pad-action part');head.dataset.part=key;head.setAttribute('aria-expanded',String(open));
+    if(trade)head.append(el('b',(open?'‹ ':'')+symbolLabel(x)+(kind==='stealGem'?' · '+s.players[seller].name:'')),el('small',unit+'당 '+(kind==='stealGem'?C.gemUnitPrice(s,kind,x):s.prices[x])+'G · 보유 '+p.symbols[x]+unit));
+    else head.append(el('b',(open?'‹ ':'')+(x+1)+'번 · '+(C.elements[t.type]||t.type)+' Lv.'+t.level),el('small',(t.unit?C.cards[t.unit.id].name+' · ':'')+actions.length+'가지'));
+    out.push(head);
+    if(!open)continue;
+    if(!trade){out.push(...actions.map(a=>padButton(a,p)));continue;}
+    const counts=actions.map(a=>a[2]),most=Math.max(...counts);padCount=Math.min(most,Math.max(1,padCount));
+    const action=actions.find(a=>a[2]===padCount),row=el('div',null,'pad-count'),buys=['buySymbol','buyGem','stealGem'].includes(kind);
+    const step=(text,to,name)=>{const b=btn(text,()=>{padCount=to;render();});b.setAttribute('aria-label',name);b.disabled=to<1||to>most||to===padCount;return b;};
+    row.append(step('−',padCount-1,'하나 줄이기'),el('output',padCount+unit),step('+',padCount+1,'하나 늘리기'),step('최대 '+most,most,'최대 수량'));
+    const cost=kind.endsWith('Gem')?C.gemQuote(s,action).cost:(buys?1:-1)*padCount*s.prices[x];
+    const confirm=btn('',()=>padAct(action),'pad-action primary');confirm.dataset.action=kind;
+    confirm.append(el('b',padCount+unit+' '+(buys?'사기':'팔기')+' · '+Math.abs(cost)+'G'),el('small','거래 후 마력 '+(p.cash-cost)+'G'));
+    out.push(row,confirm);
+  }
+  return out;
+}
 function padGroup(kind,group,p){
-  const box=el('section',null,'pad-group'),title=labels[kind]||kind;
+  const box=el('section',null,'pad-group'),title=kind==='buyCard'?'카드 구매':kind==='liquidate'&&C.board(s).gemStore?'속성석 처분':labels[kind]||kind;
   if(kind==='route'||kind==='direction'){box.append(...group.map((a,n)=>padRoute(a,p,n+1)));return box;}
-  if(group.length===1&&actionCard(group[0],p)==null){
+  if(group.length===1&&actionCard(group[0],p)==null&&!padTrades.includes(kind)){
     const [only]=group;box.append(padButton(only,p,only.length>1?title+' · '+opts(only,p):title));return box;
   }
   // Long lists stay folded under one button until asked for.
-  const long=group.length>4,open=!long||padOpen===kind;
+  const long=group.length>4||padTrades.includes(kind),open=!long||padOpen===kind;
   if(long){
-    const head=btn('',()=>{padOpen=open?'':kind;render();},'pad-action fold');head.dataset.open=kind;head.setAttribute('aria-expanded',String(open));
-    head.append(el('b',title),el('small',open?'접기':group.length+'가지 중에서 고르기'));box.append(head);
+    const head=btn('',()=>{padOpen=open?'':kind;padPart=null;padCount=1;render();},'pad-action fold');head.dataset.open=kind;head.setAttribute('aria-expanded',String(open));
+    head.append(el('b',title),el('small',open?'접기':padTrades.includes(kind)?'종류와 수량 고르기':group.length+'가지 중에서 고르기'));box.append(head);
   }else box.append(el('h3',title));
-  if(open)for(const action of group){
-    const button=padButton(action,p),id=actionCard(action,p);
+  const parts=open&&padParts(kind,group,p);
+  if(parts)box.append(...parts);
+  else if(open)for(const action of group){
+    const id=actionCard(action,p),button=padButton(action,p,kind==='buyCard'?C.cards[id].name+' · '+C.shopCost(id)+'G':'');
     if(id!=null){button.prepend(cardSeal(id));button.classList.add('pictured');const info=summaryOf(id);if(info&&!button.querySelector('small'))button.append(el('small',info));}
     box.append(button);
   }
@@ -148,10 +181,10 @@ function paintPad(){
   }
   padRoot.style.setProperty('--seat',colors[mine]);
   const key=[room.revision,s.phase,actor].join(':');
-  if(padKey!==key){padKey=key;padCard=-1;padPick=null;padOpen='';padList=false;}
+  if(padKey!==key){padKey=key;padCard=-1;padPick=null;padOpen='';padPart=null;padList=false;}
   const left=padWaitUntil-Date.now(),watching=left>0&&!over,ready=my&&!room.busy&&!watching;
   if(watching)padTimer=setTimeout(render,left+20);
-  const choices=ready?room.choices:[],scroll=padRoot.querySelector('.pad-body')?.scrollTop||0;
+  const choices=ready?room.choices:[],scroll=padRoot.querySelector('.pad-body')?.scrollTop||0,listed=padRoot.querySelector('.pad-commands')?.scrollTop||0,same=padRoot.dataset.list===key+padOpen+'/'+padPart;
   const turn=s.round+':'+s.turn+':'+actor+':'+(s.battle?1:0);
   if(ready&&padSeenTurn!==turn){padSeenTurn=turn;try{navigator.vibrate?.(120);}catch{}}
 
@@ -168,7 +201,7 @@ function paintPad(){
     const list=el('ol',null,'pad-standings');
     s.players.map((q,i)=>[q.name,C.total(s,i),i]).sort((a,b)=>Number(C.allied(s,b[2],s.winner))-Number(C.allied(s,a[2],s.winner))||b[1]-a[1]).forEach(([name,total])=>{const row=el('li');row.append(el('b',name),el('span',total+'G'));list.append(row);});
     body.append(list);
-  }else if(ready)body.append(el('p',(s.phase==='spell'?'주문을 한 장 쓰거나 주사위를 굴리세요.':['direction','fork'].includes(s.phase)?'갈 방향을 고르세요. TV 화면의 화살표와 같은 번호입니다.':padLandKinds.some(k=>choices.some(a=>a[0]===k))?'아래 지도에서 칸을 고르세요. TV 화면에도 같은 칸이 빛납니다.':hints[s.phase]||'할 일을 고르세요.'),'pad-hint'));
+  }else if(ready)body.append(el('p',(s.phase==='spell'?'주문을 한 장 쓰거나 주사위를 굴리세요.':['direction','fork'].includes(s.phase)?'갈 방향을 고르세요. TV 화면의 화살표와 같은 번호입니다.':padLandKinds.some(k=>choices.some(a=>a[0]===k))?'아래 지도에서 칸을 고르세요. TV 화면에도 같은 칸이 빛납니다.':(s.phase==='shop'?'카드를 한 장 사거나 그냥 나갈 수 있습니다. 잔액 '+p.cash+'G':s.phase==='towerDeploy'?'손패에서 내보낼 크리처를 고르세요.':hints[s.phase])||'할 일을 고르세요.'),'pad-hint'));
 
   const about=ready&&padSituation(p);if(about)body.append(about);
   const commands=el('div',null,'pad-commands'),lands=choices.filter(([kind])=>padLandKinds.includes(kind));
@@ -204,13 +237,16 @@ function paintPad(){
   padRoot.classList.toggle('reading',p.hand[padCard]!=null);
   padRoot.replaceChildren(head,body,commands);padShape();
   body.scrollTop=scroll;
+  // The commands stay where they were; what was just opened begins at their top.
+  commands.scrollTop=same?listed:0;padRoot.dataset.list=key+padOpen+'/'+padPart;
+  if(!same&&padOpen){const open=commands.querySelector('.fold[aria-expanded=true]');if(open)commands.scrollTop=open.offsetTop-commands.firstChild.offsetTop;}
   if(p.hand[padCard]!=null)padRoot.querySelector('.pad-card-sheet').scrollIntoView({block:'nearest'});
 }
 
 // "TV 모드" on the lobby: opens a room without a seat and hands this window over to the shared screen.
 {
   const openTable=id=>{
-    const url=new URL('cept-table.html',location.href);url.searchParams.set('room',id);
+    const url=new URL('cept-table.html',location.href);url.searchParams.set('room',id);url.searchParams.set('edition',C.edition);
     if(CepterCloudRoom.local)url.searchParams.set('emulator','1');
     location.assign(url);
   };
@@ -242,7 +278,7 @@ function paintPad(){
   });
   open.id='openTable';open.title='이 PC 화면을 TV나 태블릿으로 공유하고, 각자 폰으로 조작합니다.';
   $('hostRoom').after(open);
-  // It needs the online room service, and is tried out on the PS2 edition first.
-  const show=()=>{open.hidden=C.edition!=='ps2'||!cloudRoom||$('hostRoom').disabled;};
+  // It needs the online room service.
+  const show=()=>{open.hidden=!cloudRoom||$('hostRoom').disabled;};
   show();new MutationObserver(show).observe($('hostRoom'),{attributes:true,attributeFilter:['disabled']});
 }

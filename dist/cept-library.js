@@ -16,7 +16,7 @@ else{
   const modernEdition={'3ds':'CULDCEPT 3DS · 2012',saga:'CULDCEPT SAGA',revolt:'CULDCEPT REVOLT',begins:'CULDCEPT BEGINS'}[C.edition];
   document.querySelector('.intro [lang=en]').textContent=modernEdition||(C.edition==='dc'?'CULDCEPT SECOND':'CULDCEPT');
   const profile={dc:'2nd',saturn:'1st',ps1:'1ex'}[C.edition];
-  const references=el('details');references.append(el('summary','판본 자료'));
+  const references=el('details');references.id='editionReferences';references.append(el('summary','판본 자료'));
   const list=el('p');
   if(C.edition==='3ds'){
     const ref=CepterEditions.handheldRefs,maps=CepterEditions.handheldMaps;
