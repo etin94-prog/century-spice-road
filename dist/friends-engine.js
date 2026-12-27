@@ -53,7 +53,9 @@ const FriendRules=(()=>{
  function over(s){
   const {g,id,hold}=s;
   if(id==='tichu')return Math.max(...g.totals)>=hold.target&&(g.totals[0]!==g.totals[1]||!hold.target);
-  return g.round>=hold.rounds||id==='poker'&&g.players.filter(p=>p.chips>0).length<2;
+  // hold.rounds 0: play on until one seat (or, against the dealer, nobody) still has chips.
+  if(id==='blackjack'&&!hold.rounds)return g.seats.filter(p=>p.chips>=2).length<2;
+  return hold.rounds>0&&g.round>=hold.rounds||id==='poker'&&g.players.filter(p=>p.chips>0).length<2;
  }
  function next(s){
   const {g,id}=s;
@@ -63,8 +65,8 @@ const FriendRules=(()=>{
    if(id==='hula')H.deal(g);
    if(id==='tichu'){T.deal(g);s.grand=[];s.exchange=[]}
    if(id==='blackjack'){
-    for(const p of g.seats)if(p.chips<2){p.chips+=500;p.refill=(p.refill||0)+1}
-    g.phase='bet';s.bets=[]
+    if(s.hold.rounds)for(const p of g.seats)if(p.chips<2){p.chips+=500;p.refill=(p.refill||0)+1}
+    g.phase='bet';s.bets=[];B.skipBroke(s)
    }
    s.queue=[];s.steps++;return true
   })

@@ -38,6 +38,7 @@ function roomError(e){
   el('retryRoom').onclick=()=>location.reload();el('solo').onclick=backToSolo;
 }
 function roomMenu(){
+  if(online?.driver)return;
   const url=location.href;
   const name=g.edition===6?salonRoom.name:g.edition===5?'라스베가스':g.edition===4?'스플렌더':'센추리';
   const invite={title:name+' 친구 대전',text:name+' 한 판 같이 해요! 아래 링크로 입장하세요.',url};
@@ -63,6 +64,7 @@ function roomMenu(){
 }
 // All participants derive the same next invite without exposing a public index.
 async function rematchOnline(){
+  if(online?.driver)return online.driver.again();
   if(!online?.config)return createOnline();
   if(openingRoom)return;
   openingRoom=true;
@@ -167,6 +169,8 @@ function syncRoom(room){
   scheduleRoomAI();
 }
 async function submitOnline(action,computer=false,levelUsed=null){
+  // TV mode (board-tv.js): a phone hands its choice to the shared screen instead of a Firebase move list.
+  if(online.driver)return online.driver.submit(action);
   const reportRefusal=!computer&&['spice','expedition'].includes(document.documentElement.dataset.table);
   if(online.pending||g.over||!(computer?canRunRoomAI():myTurn())){
     if(reportRefusal)refuseCenturyTurn();
@@ -270,6 +274,7 @@ function canRunRoomAI(){
   return online?.ready&&online.connected&&!g.over&&g.turn!==online.seat&&(onlineAI(g.turn)||awaySeat(g.turn));
 }
 function scheduleRoomAI(){
+  if(online?.driver)return online.driver.schedule();
   if(!canRunRoomAI()){online.aiJob=null;return;}
   if(review.open||flightActor!==null||online.pending||online.aiJob?.revision===online.count)return;
   const revision=online.count,job={revision};online.aiJob=job;

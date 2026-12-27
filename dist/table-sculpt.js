@@ -683,7 +683,16 @@ const profileScale=1+(p.depth-5)*.018;
 for(const part of models)for(const r of part.rings)r[1]*=profileScale;
 const seal=new Image();
 
-const url=canvas=>'url("'+canvas.toDataURL()+'")';
+// A short blob address instead of the picture itself: every piece on the table carries it in its style, and the browser
+// would read tens of kilobytes again for each of them whenever the table is drawn. The image is kept, so that the
+// address is always painted at once.
+const kept=[];
+const url=canvas=>{
+ const data=canvas.toDataURL(),raw=atob(data.slice(data.indexOf(',')+1)),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const image=new Image();image.src=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));kept.push(image);if(kept.length>400)kept.shift();
+ return 'url("'+image.src+'")'
+};
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 32 32"><g fill="none" stroke="'+(palettes[shape]?'#462a1d':ink)+'" color="'+(palettes[shape]?'#462a1d':ink)+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+motif+'</g></svg>';
 
 function board(type,base,angle){

@@ -76,12 +76,13 @@ async function audit(page, width) {
     await page.locator('#count').selectOption('4');
     await tap('#config .primary');
     await showing('#game');
-    if (await page.locator('[data-region]').count()) {
-      await tap('[data-region]');
-      await tap('#mapBack');
-      await tap('[data-region]');
-    }
+    // One tap comes closer, the second one on the same place settles.
     await tap('[data-index]');
+    await tap('#mapBack');
+    await tap('[data-index]');
+    await page.waitForTimeout(350);
+    await tap('[data-aimed]');
+    await page.waitForFunction(() => state.phase === 'setupRoad');
     for (const details of await page.locator('#game details').all()) {
       await details.locator('summary').tap();
       assert(await details.getAttribute('open') !== null);

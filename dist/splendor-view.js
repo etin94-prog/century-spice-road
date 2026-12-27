@@ -1,8 +1,11 @@
 "use strict";
 const el=id=>document.getElementById(id),levels=['Easy','Medium','Hard','Hell'],review={open:false};
 const mySeat=()=>online?.seat??0;
+// The shared screen of TV mode has no seat of its own: an empty table place stands in for it.
+const nobody={tokens:zeros(),bonus:zeros(5),cards:[],held:[],nobles:[],posts:[]};
+const myPlayer=()=>g.players[mySeat()]||nobody;
 const myTurn=()=>!g.over&&flightActor===null&&g.turn===mySeat()&&(!online||online.ready&&online.connected&&!online.pending);
-const name=i=>i===mySeat()?'나':online&&i<online.config?.humans?'친구 '+(i+1):'AI '+(i+1);
+const name=i=>i===mySeat()?'나':online?.names?online.names[i]:online&&i<online.config?.humans?'친구 '+(i+1):'AI '+(i+1);
 const illustratedFood=tableTheme.resources?.illustrated===true;
 const foodClass=illustratedFood?' woodlandFoodToken':'';
 const tokenMark=i=>illustratedFood?'<span class="woodlandFoodMark" data-food="'+i+'" aria-hidden="true"></span>':gemSigns[i];
@@ -41,7 +44,8 @@ function tray(title,body,dock=false){
 }
 // The tray docks over the patrons strip, right beside the gem row; the market and the bank stay in view.
 function placeTray(t){
-  const a=el('patrons').closest('section').getBoundingClientRect(),m=el('market').getBoundingClientRect(),W=innerWidth,H=innerHeight;
+  // On a phone in TV mode the patrons may stay on the shared screen: the shelf of my reserved cards gives the place.
+  const a=(document.querySelector('#tvMine .tvShelf')||el('patrons').closest('section')).getBoundingClientRect(),m=el('market').getBoundingClientRect(),W=innerWidth,H=innerHeight;
   if(a.width>0){
     let w=Math.min(W-12,Math.max(a.width,250));if(a.left+w>W-6)w=Math.max(a.width,W-6-a.left);
     t.style.maxHeight='';t.style.width=w+'px';
@@ -159,12 +163,12 @@ function takeLaunch(a){
   closeStage(true);
 }
 function commit(a){if(!myTurn())return;close();takeLaunch(a);if(online)submitOnline(a);else advance(a);}
-function nobleInfo(n){
-  const me=g.players[mySeat()],need=patrons[n].map((v,i)=>Math.max(0,v-me.bonus[i]));
+function nobleInfo(n,me=myPlayer()){
+  const need=patrons[n].map((v,i)=>Math.max(0,v-me.bonus[i]));
   return info('귀족 · 3점',[['방문 조건',chips(patrons[n])],['내 할인',patrons[n].map((v,i)=>v?gem(i,Math.min(me.bonus[i],v)+'/'+v):'').join(' ')],['더 필요',sum(need)?chips(need):'<b class="met">조건 충족</b>']],sum(need)?'개발 카드의 영구 할인으로만 채웁니다.':'차례가 끝날 때 이 귀족이 방문합니다.');
 }
 function cityInfo(i){
-  const f=cityFaces[i],me=g.players[mySeat()],need=f.cost.map((v,j)=>Math.max(0,v-(me.bonus[j]||0)));
+  const f=cityFaces[i],me=myPlayer(),need=f.cost.map((v,j)=>Math.max(0,v-(me.bonus[j]||0)));
   return info('도시 · '+f.vp+'점',[['명성',score(me)+' / '+f.vp+'점'],['할인 조건',chips(f.cost)+(f.wild?' · 다른 한 색 '+f.wild:'')],['더 필요',sum(need)?chips(need):'<b class="met">할인 충족</b>']]);
 }
 function patronMenu(j){
@@ -172,23 +176,23 @@ function patronMenu(j){
   const city=!!g.cities,id=city?g.cities[j]:g.nobles[j];
   stage({kind:'patron',items:[{src,front:flat(src.outerHTML),back:city?cityInfo(id):nobleInfo(id),label:city?'도시':'귀족',max:4.2}],hint:'카드를 누르면 조건 · 바깥을 누르면 닫기',onClose:schedule});
 }
-// My own visit: the patron rises once, then walks into my tableau.
+// My own visit (any seat's on the shared screen of TV mode): the patron rises once, then walks into the tableau.
 function visitStage(v){
   let hold;
   const home=()=>{
     clearTimeout(hold);if(stageState?.spec.kind!=='visit')return;
-    const seat=document.querySelector('[data-seat="'+mySeat()+'"]')?.getBoundingClientRect();
+    const seat=document.querySelector('[data-seat="'+v.actor+'"]')?.getBoundingClientRect();
     actionSound('buy');buzz(14);
     closeStage(false,seat?{left:seat.left+seat.width/2-14,top:seat.top+6,width:28,height:28}:null);
   };
-  stage({kind:'visit',title:'귀족 방문 · +3점',items:[{rect:v.rect,front:flat(v.html),back:nobleInfo(v.n),label:'귀족',max:4.2}],hint:'바깥을 누르면 바로 내 자리로',onDismiss:home,onTurn:()=>{clearTimeout(hold);hold=setTimeout(home,2600);},onClose:()=>{if(g.over)results();else schedule();}});
+  stage({kind:'visit',title:(v.actor===mySeat()?'':name(v.actor)+' · ')+'귀족 방문 · +3점',items:[{rect:v.rect,front:flat(v.html),back:nobleInfo(v.n,g.players[v.actor]),label:'귀족',max:4.2}],hint:'바깥을 누르면 바로 내 자리로',onDismiss:home,onTurn:()=>{clearTimeout(hold);hold=setTimeout(home,2600);},onClose:()=>{if(g.over)results();else schedule();}});
   actionSound('play');
   hold=setTimeout(home,1700);
 }
 const soloKey='splendor-solo-v1';
 let saveStatus='';
 function save(){
-  if(online)return;
+  if(online){online.driver?.changed();return;}
   resumed=true;
   try{window.MatchHistory?.ensure(g);localStorage.setItem(soloKey,JSON.stringify(g));saveStatus='';}
   catch{saveStatus='저장 공간 사용 불가 · 이번 대국만 플레이';}
@@ -234,14 +238,14 @@ function seatTableau(p, i){
 }
 function render(){
   const self=g.players[mySeat()];
-  if(self){
+  if(self&&!online?.driver){
     const eligible=g.market.flat().filter(id=>catalog[id]&&(!g.forts?.[id]||g.forts[id].seat===mySeat())&&payment(self,catalog[id])[5]<=self.tokens[5]).length;
     const leaders=g.over?rankings(g).filter(row=>row.rank===1):[];
     window.TableNotes?.update('splendor',g.mode||'base',score(self)+'점 · 할인 '+sum(self.bonus)+'개 · 예약 '+self.held.length+'장',
       eligible?'시장 '+eligible+'장의 기본 비용이 충족됩니다. 구매 후 귀족 조건도 확인하세요.':self.held.length>=3?'예약이 가득 찼어요. 할인으로 완성할 수 있는 예약 카드부터 보세요.':'여러 카드에 공통으로 필요한 색을 먼저 모으세요.',
       g.over?(leaders.some(r=>r.i===mySeat())?(leaders.length>1?'draw':'win'):'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?score(self):null));
   }
-  const salt=online?'room:'+location.search:(g.castSeed||g.decks.map(deck=>deck[0]).join('-')+'-'+g.players.length);
+  const salt=online?'room:'+(online.salt??location.search):(g.castSeed||g.decks.map(deck=>deck[0]).join('-')+'-'+g.players.length);
   tableTheme.planSplendor([...g.market.flat().map(id=>'d'+id),
     ...(g.cities?g.cities.map(id=>'p'+id):g.nobles.map(id=>'n'+id))],salt,!online);
   announcePlayerTurn(myTurn());
@@ -258,7 +262,7 @@ function render(){
       });
     }
     if(g.cities)el('patrons').innerHTML=g.cities.map((i,j)=>'<div class="patron guildPatron cityPatron tt-card" data-patron="'+j+'" role="button" tabindex="0" style="--scene:url('+guildPatronArt(i)+')">'+tableTheme.splendorCast(i,5,true)+'<b>'+cityFaces[i].vp+'점</b><span class="cityCost">'+chips(cityFaces[i].cost)+(cityFaces[i].wild?'<span class="gem" title="다른 한 색" aria-label="다른 한 색 '+cityFaces[i].wild+'개">＋'+cityFaces[i].wild+'</span>':'')+'</span></div>').join('');
-    if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(g.players[mySeat()]?.posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
+    if(g.mode==='posts')el('patrons').innerHTML+='<p>내 문장　'+(myPlayer().posts||[]).map(i=>guildPowers[i]).join(' · ')+'</p>';
   }
   document.body.classList.toggle('orient',g.mode==='orient');
   document.querySelector('.objectives').setAttribute('aria-label',g.cities?'도시 승리 조건':'귀족 방문 조건');
@@ -267,9 +271,10 @@ function render(){
   const pass=el('passTurn');
   pass.hidden=!(myTurn()&&(g.mode?canGuildPass(g):forcedPass(g)));
   pass.onclick=()=>(g.mode?prepare:commit)({kind:'take',i:0,take:[]});
-  el('reserved').textContent='내 예약 카드 · '+g.players[mySeat()]?.held.length+'장';
+  el('reserved').textContent='내 예약 카드 · '+myPlayer().held.length+'장';
   el('latestMove').textContent=g.log.length?name(g.log[0].actor)+' · '+g.log[0].msg:'대국 기록';
   if(!online)el('save').textContent=saveStatus;
+  online?.driver?.drawn();
   bind('card',id=>cardMenu(id,false));bind('patron',patronMenu);
   document.querySelectorAll('#patrons [data-patron]').forEach(t=>t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t.click();}});bind('seat',inventory);bind('deck',t=>{if(!myTurn())refuse(turnNote());else if(!g.decks[t].length)refuse('덱이 비었습니다.');else prepare({kind:'blind',i:t});});
   bind('bank',i=>{
@@ -329,7 +334,7 @@ function inventory(i){
 // A development card rises to centre stage. Its face shows the art; a tap turns it to the numbers.
 function cardMenu(id,held,rect=null){
   const src=rect?null:document.querySelector('[data-card="'+id+'"]');if(!src&&!rect)return;
-  const c=catalog[id],mine=myTurn(),p=g.players[mySeat()],gold=g.bank[5]?' + '+gemNames[5]:'';
+  const c=catalog[id],mine=myTurn(),p=myPlayer(),gold=g.bank[5]?' + '+gemNames[5]:'';
   let back,can,reserve,buy;
   if(g.mode){
     const kind=held?'held':'buy';
@@ -506,11 +511,11 @@ function moveChips(actor, before){
 function advance(a,remote=false,sub=false){
   const actor=g.turn,motion=captureMove(actor,a,true);
   // Remember where each patron sits, so my own visit can rise from its tile.
-  const mine=actor===mySeat(),seen=mine?g.players[actor].nobles.length:0,line=mine?(g.nobles||[]).slice():[];
+  const mine=actor===mySeat()||mySeat()<0,seen=mine?g.players[actor].nobles.length:0,line=mine?(g.nobles||[]).slice():[];
   const tiles=mine?[...document.querySelectorAll('#patrons [data-patron]')].map(t=>({rect:t.getBoundingClientRect(),html:t.outerHTML})):[];
   if(!apply(g,a))return;
   pendingVisit=null;
-  if(mine&&g.players[actor].nobles.length>seen){const n=g.players[actor].nobles.at(-1),t=tiles[line.indexOf(n)];if(t)pendingVisit={n,...t};}
+  if(mine&&g.players[actor].nobles.length>seen){const n=g.players[actor].nobles.at(-1),t=tiles[line.indexOf(n)];if(t)pendingVisit={n,actor,...t};}
   if(stageState)closeStage(true);
   if(g.over)endingCues.add(g);
   if(sub)g.log[0].msg='AI 대행 · '+g.log[0].msg;
@@ -664,7 +669,7 @@ function results(){
     panel.tabIndex=-1;
     panel.focus({preventScroll:true});
   });
-  el('again').onclick=online?rematchOnline:setup;
+  el('again').onclick=online?rematchOnline:setup;online?.driver?.results();
   if(!ceremony){
     resultMusicActive=true;
     backgroundMusic?.setEnabled(false);
@@ -713,7 +718,7 @@ document.addEventListener('fullscreenchange',fullChanged);document.addEventListe
 el('guide').onclick=()=>g.mode?modal('스플렌더 · '+guildNames[g.mode],'<p>'+resourceText(guildRules[g.mode])+'</p>'+(g.mode==='posts'?'<p>빨강 3·흰색 1 → 구매 후 보석 / 흰색 2 → 쌍 보석 보상 / 파랑 3·검정 1 → 황금 강화 / 초록 5·귀족 1 → 5점 / 검정 3 → 문장 점수</p>':'')):modal('스플렌더 기본판',resourceText('<p>내 차례에 보석을 가져오거나, 카드를 사거나, 카드를 예약하세요. 은행의 보석을 누르면 색을 고를 수 있습니다.</p><p>카드 오른쪽 위 보석은 이후 구매에 계속 적용되는 할인입니다. 귀족이 요구하는 할인을 갖추면 3점을 얻습니다. 예약은 3장, 보유 토큰은 10개까지입니다.</p><p>15점이 나오면 같은 횟수로 차례를 마칩니다. 동점이면 구매한 개발 카드가 적은 사람이 앞서고, 그 수도 같으면 공동 순위입니다.</p>'));
 el('latestMove').onclick=()=>g.over?results():modal('대국 기록',g.log.map(r=>'<p>'+name(r.actor)+' · '+r.msg+'</p>').join('')||'첫 차례입니다.');
 const room=roomIdFromUrl();let resumed=false;
-if(!room){
+if(!room&&!window.BoardTv){
   try{
     const data=JSON.parse(localStorage.getItem(soloKey));
     if(data?.edition===4&&Array.isArray(data.players)&&data.players[data.turn]){
@@ -722,4 +727,4 @@ if(!room){
   }catch{saveStatus='저장된 대국을 읽을 수 없음';}
 }
 const requestedMode=new URLSearchParams(location.search).get('mode');
-render();if(room)enterOnline(room);else if(guildModes.includes(requestedMode)&&(!resumed||requestedMode!==(g.mode||'base')))setup(requestedMode);else if(g.over)results();else if(!resumed)setup();else schedule();
+if(window.BoardTv)BoardTv.ready();else render();if(window.BoardTv);else if(room)enterOnline(room);else if(guildModes.includes(requestedMode)&&(!resumed||requestedMode!==(g.mode||'base')))setup(requestedMode);else if(g.over)results();else if(!resumed)setup();else schedule();

@@ -7,10 +7,14 @@
 //     actor(),                        the phone seat that must answer now, or -1
 //     view(seat),                     { turn, prompt, hand, info, moves:[{label, group}], log, over }
 //     answer(seat, i),                play choice i of that seat's moves
+//     aim(seat, shot),                optional: a swipe from the phone's aim pad (view.kind "aim", view.aim set),
+//                                     shot = { s, d, p, h } start -1..1, slope, power 0..1, hook -1..1
+//     computers,                      false when empty seats are not filled by the computer (the lobby says so)
 //     state(), done() }               a JSON string to resume from, and whether the game is over
 // and calls wwTv.changed() whenever the table moved.
-const supported = new Set([20]);
-const params = new URLSearchParams(location.search);
+const supported = new Set([20, 33]);
+// globalThis.location: the rule checks import the game modules in Node, where there is no page.
+const params = new URLSearchParams(globalThis.location?.search || "");
 const saveKey = "ww-tv-room";
 let hooks = null, room = null, publishing = false, again = false, lastSent = "", installed = false;
 
@@ -54,6 +58,15 @@ function onRequest(request) {
   let action;
   try { action = JSON.parse(request.action); } catch {}
   const who = hooks.done() ? -1 : hooks.actor();
+  if (action?.aim && hooks.aim) {
+    const shot = action.aim, nums = ["s", "d", "p", "h"].map((k) => Number(shot[k]));
+    if (who === request.seat && hooks.view(request.seat).aim && nums.every(Number.isFinite)) {
+      const [s, d, p, h] = nums;
+      hooks.aim(request.seat, { s, d, p, h });
+    }
+    publish(true);
+    return;
+  }
   const list = who === request.seat ? hooks.view(request.seat).moves || [] : [];
   const m = Number.isInteger(action?.i) ? list[action.i] : null;
   if (!m || (action.l && String(m.label).slice(0, 60) !== action.l)) { publish(true); return; }
@@ -97,7 +110,7 @@ function styles() {
   .tv-lobby .tv-join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px;box-sizing:border-box}
   .tv-lobby ol{padding-left:22px;font-size:20px}.tv-lobby li.joined{color:#9fe3b8;font-weight:700}
   .tv-lobby .tv-url{font-size:13px;opacity:.75;word-break:break-all}
-  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again{display:none!important}
+  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again,body[data-tv] .pv-shot,body[data-tv] .pv-again,body[data-tv] #surface .force{display:none!important}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
   @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}`;
@@ -105,7 +118,7 @@ function styles() {
 }
 function setupScreen() {
   const phones = $("select");
-  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (n < 4 ? " · AI " + (4 - n) + "명" : ""), n));
+  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (n < 4 && hooks.computers !== false ? " · AI " + (4 - n) + "명" : ""), n));
   phones.value = String(Math.min(hooks.most, Math.max(hooks.least, 2)));
   const saved = (() => { try { return JSON.parse(localStorage.getItem(saveKey)); } catch { return null; } })();
   const resume = saved && saved.game === hooks.id && !saved.done ? button("하던 대국 이어 하기", () => resumeRoom(saved)) : null;
@@ -115,7 +128,7 @@ function setupScreen() {
   lobby.replaceChildren(
     $("h2", "", hooks.name + " · TV 모드"),
     $("p", "", "이 화면은 TV에 띄워 두는 테이블입니다. 손패와 선택은 각자 폰에서 합니다."),
-    $("p", "", "폰은 같은 와이파이가 아니어도 됩니다. QR 코드를 찍으면 바로 참가합니다. 빈자리는 AI가 앉습니다."),
+    $("p", "", "폰은 같은 와이파이가 아니어도 됩니다. QR 코드를 찍으면 바로 참가합니다." + (hooks.computers === false ? "" : " 빈자리는 AI가 앉습니다.")),
     field,
     $("div", "tv-row"),
     statusLine,

@@ -10,12 +10,25 @@
  .map{position:relative;display:flex;flex-direction:column;min-height:0}#board{flex:1;min-height:0}#board svg{height:100%}
  .legend{font-size:10px;line-height:1.1;padding:1px}#game aside{min-height:0;overflow:auto;padding:6px;font-size:13px}#who{font-size:17px}#who,#hint{margin-bottom:4px}#game aside h3{margin:6px 0}
 }
-#board .district{fill:#173e40;stroke:#f6d693;stroke-width:3;cursor:pointer}#board .districtLabel{fill:#fff4d8;font-size:23px}
 
-#board [data-region], #board [data-index], #mapBack { touch-action: manipulation; }
-#board [data-region] { cursor: pointer; }
-#board [data-region]:focus-visible rect { stroke: #ffdd75; stroke-width: 4; }
-.mapNavigation { padding: 2px 8px; text-align: center; }
+#board { touch-action: manipulation; }
+#board [data-index] { cursor: pointer; }
+/* First settlements: the corners whose numbers come up most. */
+#board [data-good] .spot { fill: #e0342b; stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: none; }
+#board [data-good] text { fill: #fff; }
+/* The place the map has moved to; one more tap there settles it. */
+#board .ghost { opacity: .85; pointer-events: none; }
+#board [data-aimed] .spot { fill: #ffdd7533; stroke: #ffe07a; stroke-width: 3.5; stroke-dasharray: none; }
+.spotList { width: 100%; }
+.spotList summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: #d4e1da; }
+@media (prefers-reduced-motion: no-preference) {
+  #board [data-aimed] .spot { animation: aimPulse 1s ease-in-out infinite alternate; }
+  @keyframes aimPulse { from { stroke-opacity: 1; } to { stroke-opacity: .45; } }
+}
+.map { position: relative; }
+/* Beside the view key, so that coming closer moves nothing under the finger. */
+.mapNavigation { position: absolute; left: 6px; top: 4px; z-index: 4; }
+.mapNavigation button { min-height: 44px; padding: 5px 10px; font-size: 13px; }
 
 .mapViewBar { display: flex; justify-content: flex-end; padding: 4px 6px 0; }
 .mapViewBar button { min-height: 44px; padding: 5px 10px; font-size: 13px; }

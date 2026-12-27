@@ -1,7 +1,8 @@
 'use strict';
 
 const cardAudio = (() => {
-  const key = 'worldwide-card-audio-v1';
+  // A TV-mode phone (tv-pad-options.js) keeps its own levels, apart from the games played on that phone.
+  const key = document.documentElement.dataset.audioKey || 'worldwide-card-audio-v1';
   window.deskVolume=()=>volume.effects/100;
   const volume = {music:22, effects:65, voice:85};
   let haptic = true;

@@ -1,7 +1,8 @@
 // 51 Worldwide tables in TV mode, on the Firebase emulator: the PC opens a room without a seat, the phones join from
 // its QR address, every choice is a tap on a phone, and the game is played to its end.
 //   firebase emulators:exec --only auth,database --project demo-century "node qa/ww-tv-room.cjs [runs] [shots folder]"
-// runs: comma list of game:phones (default 20:4,20:2 — riichi with four phones, and with two phones and two AI).
+// runs: comma list of game:phones (default 20:4,20:2 — riichi with four phones, and with two phones and two AI;
+// 33:n is bowling, every throw a swipe up the phone's aim pad).
 // Checked on the way:
 //   - the TV shows no hand tile, no assist (shanten, waits, furiten) and no choice key: every seat's hand is backs,
 //   - a phone cannot read another seat's view, and a tap sent with an old revision is refused by the rules,
@@ -94,6 +95,33 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         let tapped = false;
         for (const page of phones) {
           if (!(await page.evaluate(() => document.body.classList.contains("mine")))) continue;
+          const lane = page.locator(".pad-aim");
+          if (await lane.count()) {
+            // A swipe up the lane: random start, direction, speed and sometimes a curve (the hook).
+            const box = await lane.boundingBox();
+            if (!box) continue;
+            const x0 = box.x + box.width * (0.3 + Math.random() * 0.4), y0 = box.y + box.height * 0.85;
+            const x1 = x0 + box.width * (Math.random() - 0.5) * 0.3, y1 = box.y + box.height * (0.1 + Math.random() * 0.3);
+            const bend = Math.random() < 0.4 ? (Math.random() - 0.5) * box.width * 0.4 : 0, steps = 12;
+            if (shots && taps === 2) await page.screenshot({ path: path.join(shots, id + "-phone-turn.png") });
+            await page.mouse.move(x0, y0);
+            await page.mouse.down();
+            for (let k = 1; k <= steps; k++) {
+              const f = k / steps;
+              await page.mouse.move(x0 + (x1 - x0) * f + bend * f * f, y0 + (y1 - y0) * f);
+              await page.waitForTimeout(10 + Math.random() * 25);
+            }
+            await page.mouse.up();
+            taps++; tapped = true;
+            await page.waitForTimeout(300);
+            if (!reloaded && taps === 6) {
+              reloaded = true;
+              await page.reload();
+              await page.locator("#padPlay:not([hidden])").waitFor();
+              assert.match(await page.locator("#padSeat").textContent(), /선수/);
+            }
+            break;
+          }
           const buttons = page.locator("#padMoves button");
           const n = await buttons.count();
           if (!n) continue;
@@ -116,7 +144,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         }
         if (!resumed && taps >= 10) {
           resumed = true;
-          const before = await phones[0].locator("#padHand .pad-chip").allTextContents();
+          const before = await phones[0].locator(game === 33 ? "#padInfo .pad-chip" : "#padHand .pad-chip").allTextContents();
           await tv.reload();
           await tv.getByRole("button", { name: "하던 대국 이어 하기" }).click();
           await tv.locator(".tv-lobby").waitFor({ state: "hidden" });

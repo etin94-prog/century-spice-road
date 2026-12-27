@@ -126,7 +126,7 @@
     filter: brightness(1.12);
   }
 
-  #board [role="button"][data-table-pressed] :is(.spot, .district) {
+  #board [role="button"][data-table-pressed] .spot {
     stroke: #fff0bc;
     stroke-width: 3px;
   }

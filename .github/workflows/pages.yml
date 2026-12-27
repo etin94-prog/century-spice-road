@@ -64,8 +64,8 @@ jobs:
               node qa/stock_deck_building-unit.mjs
             elif [ "$CARDS_ONLY" = true ]; then
               # Popular card games and their TV mode, with the lobby row and the phone pad they share.
-              cards='dist/(index\.html|ww-shelf\.css|friends-engine\.js|(blackjack|card-table|card-tv|gostop|tichu|tv-pad)[a-z-]*\.(html|css|m?js))'
-              if [ -z "$changed" ] || grep -qvE "^($cards|qa/card-tv-[a-z]+\.(cjs|mjs)|tools/deploy-scope\.sh|\.github/workflows/pages\.yml)$" <<< "$changed"; then
+              cards='dist/(index\.html|ww-shelf\.css|friends(-engine)?\.(html|js)|card-audio\.js|(blackjack|card-table|card-tv|gostop|tichu|tv-pad)[a-z-]*\.(html|css|m?js))'
+              if [ -z "$changed" ] || grep -qvE "^($cards|qa/card-tv-[a-z]+\.(cjs|mjs)|qa/poker-short-allin\.cjs|tools/deploy-scope\.sh|\.github/workflows/pages\.yml)$" <<< "$changed"; then
                 echo "::error::Unexpected files in the popular card game release."
                 exit 1
               fi
@@ -276,6 +276,7 @@ jobs:
           if [ "$CATAN" = true ]; then node qa/catan-map-touch.cjs; fi
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ]; then node qa/review-mobile.cjs; fi
           if [ "$SPLENDOR" = true ]; then node qa/guild-mobile.cjs; fi
+          if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ] || [ "$CATAN" = true ]; then node qa/board-tv-taps.cjs; fi
           if [ "$CENTURY" = true ] || [ "$SPLENDOR" = true ] || [ "$LOBBY" = true ]; then node qa/combination-mobile.cjs; fi
       - name: Check strategy notes on eight mobile tables
         if: steps.scope.outputs.century == 'true' || steps.scope.outputs.splendor == 'true' || steps.scope.outputs.catan == 'true' || steps.scope.outputs.cards == 'true'

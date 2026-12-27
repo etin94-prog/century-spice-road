@@ -14,17 +14,20 @@ globalThis.Blackjack = require("../dist/blackjack-engine.js");
 globalThis.FriendRules = require("../dist/friends-engine.js");
 const T = await import("../dist/card-tv-rules.mjs");
 const only = process.argv[2], who = (i) => "선수" + (i + 1), long = process.argv.includes("--long");
-let views = 0;
+let views = 0, bust = 0;
 const cases = [["blackjack"], ["poker"], ["poker", true], ["hula"], ["gostop"], ["tichu"]];
 for (const [game, noLimit] of cases) if (!only || only === game) for (const n of T.games[game].totals) {
   for (let k = 0; k < (long ? 12 : 3); k++) {
-    const length = game === "tichu" ? [0, 500, 1000][k % 3] : 5;
+    const length = game === "tichu" ? [0, 500, 1000][k % 3] : k === 1 ? 0 : 5;
     let s = T.create(game, { n, seed: 7001 + 97 * k, length, noLimit }), results = 0, steps = 0;
     while (!s.scores) {
       assert(++steps < 6000, game + " stalled");
       const at = T.actor(s);
       if (T.waiting(s)) { assert.equal(at, -1); results++; }
+      // Hula has no chips to run out of: an open-ended table stops when someone says so.
+      if (!length && game === "hula" && results === 7) { T.finish(s); break; }
       if (steps % 3 === 0 || T.waiting(s)) for (let seat = 0; seat < n; seat++) check(s, game, seat);
+      if (!length && game === "blackjack" && T.waiting(s) && results > 150) { T.finish(s); break; }
       if (T.waiting(s)) { assert(T.next(s)); continue; }
       assert(at >= 0);
       const keep = JSON.stringify(s);
@@ -42,11 +45,32 @@ for (const [game, noLimit] of cases) if (!only || only === game) for (const n of
     for (let seat = 0; seat < n; seat++) check(s, game, seat);
     if (game === "poker" || game === "gostop") assert.equal(s.scores.reduce((a, b) => a + b), 0);
     if (game === "tichu" && length) assert(Math.max(...s.scores) >= length);
-    if (game !== "tichu" && game !== "poker") assert.equal(results, 4, game + " paused " + results + " times");
+    if (!length && game === "poker") assert(s.g.players.filter((p) => p.chips > 0).length === 1);
+    if (!length && game === "gostop") assert(s.totals.some((t) => t === -100) && s.totals.every((t) => t >= -100));
+    if (!length && game === "blackjack" && results <= 150) assert(s.g.seats.filter((p) => p.chips >= 2).length < 2);
+    if (length && game !== "tichu" && game !== "poker") assert.equal(results, 4, game + " paused " + results + " times");
     assert.equal(T.finalRanks(s)[0].rank, 1);
   }
   console.log(game + (noLimit ? " 노리밋" : ""), n + "인 OK");
 }
+if (!only || only === "blackjack") for (const n of [2, 3, 4]) for (let k = 0; k < 20; k++) {
+  let s = T.create("blackjack", { n, seed: 11 + k, length: 0 }), out = 0;
+  while (!s.scores) {
+    if (T.waiting(s)) {
+      for (let i = 0; i < n; i++) if (!s.g.seats[i].hands.length) { out++; check(s, "blackjack", i); }
+      T.next(s);
+      continue;
+    }
+    const chips = s.g.seats?.[T.actor(s)].chips ?? 500;
+    // A seat that bet everything still answers the insurance question; one with nothing to bet is never asked at all.
+    assert(s.g.phase === "bet" ? chips >= 2 : s.g.seats[T.actor(s)].hands.length, "a broke seat was asked");
+    s = T.apply(s, s.g.phase === "bet" ? 2 * Math.floor(chips / 2) : T.auto(s, "Medium"));
+    assert(s);
+  }
+  assert(s.g.seats.filter((p) => p.chips >= 2).length < 2);
+  bust += out;
+}
+if (!only || only === "blackjack") assert(bust > 0, "no seat ever sat out");
 console.log("views checked", views);
 
 function check(s, game, seat) {
@@ -55,16 +79,18 @@ function check(s, game, seat) {
   const own = { poker: () => g.players[seat].cards, hula: () => g.players[seat].cards, tichu: () => g.p[seat].hand, gostop: () => (g.phase === "lead" ? [] : g.players[seat].hand), blackjack: () => null }[game]();
   if (own) assert.deepEqual([...v.hand].sort(), [...own].sort());
   if (game === "blackjack") assert(!JSON.stringify(v).includes("holeDown"));
+  if (game === "blackjack" && g.holeDown && v.table) assert.equal(v.table.cards[1], null);
   assert.equal(v.mine, at === seat || (at < 0 && seat === 0));
   assert.equal(v.moves.length > 0 && !v.mine, false);
   // Nothing beyond the declared fields may slip into a view.
-  for (const key of Object.keys(v)) assert(["kind", "mine", "turn", "prompt", "hand", "deck", "moves", "info", "log", "select", "range", "over", "marks"].includes(key), key);
+  for (const key of Object.keys(v)) assert(["kind", "mine", "turn", "prompt", "hand", "deck", "moves", "info", "log", "select", "range", "over", "marks", "chips", "round", "stake", "table", "hands", "bet"].includes(key), key);
   // An out-of-turn question (땡큐, bomb) is not told to the others.
   if (s.queue.length && seat !== at) assert(/확인 중/.test(v.turn) && !v.turn.includes("선수"));
   if (at === seat) {
     for (const m of v.moves) assert(T.apply(s, JSON.parse(JSON.stringify(m.a))), game + " offered but refused " + JSON.stringify(m));
     for (const list of Object.values(v.select?.options || {})) for (const m of list) assert(T.apply(s, m.a));
     if (v.range) for (const [, to] of v.range.presets) assert(T.apply(s, { act: "raise", to }), "raise " + to);
-    if (!v.moves.length && !v.select?.on && !v.range) assert.fail(game + " left seat " + seat + " with nothing to do in " + g.phase);
+    if (v.bet) for (const n of [v.bet.min, v.bet.max, v.bet.last]) assert(T.apply(s, n), "bet " + n);
+    if (!v.moves.length && !v.select?.on && !v.range && !v.bet) assert.fail(game + " left seat " + seat + " with nothing to do in " + g.phase);
   }
 }

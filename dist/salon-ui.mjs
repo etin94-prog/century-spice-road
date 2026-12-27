@@ -2,7 +2,7 @@ import {workshop} from './salon-workshop.mjs?v=1';
 import { decorateTable, mountain } from './salon-atelier.mjs?v=1';
 import { accessory, salonArt, salonGroup, salonTrail } from "./salon-component-art.mjs?v=atelier1";
 import { tableGuides } from "./salon-new-data.mjs";
-import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs";
+import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedback.mjs?v=tv-smooth-1";
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
@@ -827,7 +827,8 @@ function render() {
   }
   if(id==="stop")mountain(fragment,s,present);
   board.replaceChildren(fragment);
-  board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
+  // A new table starts at the top: writing the place it already has would only lay it out once more.
+  if (scroll) board.scrollTop = id === "azul" && s.pick && !observing ? 0 : scroll;
   decorateTable(board,id,s);workshop(board,id);
   const motionTime = motion.settle();
   if(plant && !matchMedia("(prefers-reduced-motion: reduce)").matches){

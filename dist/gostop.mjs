@@ -36,7 +36,9 @@ let g,
   timer,
   queue = Promise.resolve(),
   opponents = [],
-  humans = 1
+  humans = 1,
+  // TV mode (card-tv.mjs): nobody sits at this screen (me is -1), every seat has a name and a balance to show.
+  watched = null
 // Background music shares the card tables' music level (card-audio.js), so muting it
 // there mutes it here too. It starts on the first tap, like every other table.
 const musicKey = 'worldwide-card-audio-v1'
@@ -113,7 +115,9 @@ const image = (c, cls = '') =>
 const btn = (a, t, cls = '') =>
   '<button class="' + cls + '" data-act="' + a + '">' + t + '</button>'
 const name = (i) =>
-  i === me ? '나' : i >= humans ? 'AI ' + (i + 1) : '친구 ' + (i + 1)
+  watched
+    ? watched.names[i]
+    : i === me ? '나' : i >= humans ? 'AI ' + (i + 1) : '친구 ' + (i + 1)
 const signed = (n) => (n > 0 ? '+' : '') + n.toLocaleString()
 function info(html) {
   $('info').querySelector('article').innerHTML = html
@@ -254,6 +258,7 @@ function seat(p, i) {
         p.shake && '흔들기 ×' + 2 ** p.shake,
         p.bust && p.bust + '뻑',
         ...s.labels,
+        watched && watched.money[i],
       ]
         .filter(Boolean)
         .join(' ') +
@@ -352,7 +357,8 @@ function show() {
   main.classList.add('playing')
   main.classList.toggle('three', g.n === 3)
   main.classList.toggle('drawing', g.phase === 'lead')
-  const p = g.players[me],
+  const near = Math.max(me, 0),
+    p = g.players[near],
     mine = g.turn === me,
     opts = mine ? choices(g) : [],
     end = g.phase === 'end'
@@ -379,21 +385,22 @@ function show() {
           : btn('draw' + i, '花', 'tile back'),
       )
       .join('')
-    $('notice').textContent = mine
+    $('notice').innerHTML = mine
       ? '뒤집을 패를 고르세요'
       : name(g.turn) + ' 선택 중'
-    $('actions').innerHTML = ''
+    if (!watched) $('actions').innerHTML = ''
     layout()
-    if (!id && !mine) timer = setTimeout(() => submit(ai(g, level)), pace(650))
+    if (!id && !mine && !watched)
+      timer = setTimeout(() => submit(ai(g, level)), pace(650))
     return
   }
   $('deck').hidden = false
   $('rivals').innerHTML = g.players
-    .map((q, i) => (i === me ? '' : seat(q, i)))
+    .map((q, i) => (i === near ? '' : seat(q, i)))
     .join('')
-  $('mine').innerHTML = seat(p, me)
+  $('mine').innerHTML = seat(p, near)
   $('meta').textContent =
-    '한게임 모드 · ' +
+    (watched ? watched.title + ' · ' : '한게임 모드 · ') +
     g.n +
     '인　점당 ' +
     g.stake +
@@ -444,7 +451,7 @@ function show() {
       )
     })
     .join('')
-  $('hand').innerHTML = [...p.hand]
+  $('hand').innerHTML = [...(watched ? [] : p.hand)]
     .sort((a, b) => month(a) - month(b))
     .map((c) =>
       btn(
@@ -490,13 +497,21 @@ function show() {
       g.players
         .map((q, i) => name(i) + ' ' + signed(q.delta) + '칩')
         .join(' / ')
-    actions = id && room.ready[me] ? '다음 판 대기 중' : btn('next', '다음 판')
+    actions = watched
+      ? ''
+      : id && room.ready[me]
+        ? '다음 판 대기 중'
+        : btn('next', '다음 판')
   }
   if (id && !end && mine && room.k % room.n !== me) hint = '차례 동기화 중…'
-  $('notice').textContent = [...g.log, hint].join(' · ')
-  $('actions').innerHTML = actions
+  $('notice').innerHTML = [...g.log, hint]
+    .map((x) =>
+      watched && x !== hint ? x.replace(/([1-3])번/g, (_, k) => name(k - 1)) : x,
+    )
+    .join(' · ')
+  if (!watched) $('actions').innerHTML = actions
   layout()
-  if (!id && !mine && !end && !busy)
+  if (!id && !mine && !end && !busy && !watched)
     timer = setTimeout(() => submit(ai(g, level)), pace(620))
 }
 
@@ -623,7 +638,8 @@ async function animate(next) {
   if (g.phase === 'lead' || next.phase === 'pick') sound('flip')
   if (next.log.includes('보너스')) sound('coin')
   if (next.lastGo !== g.lastGo && next.lastGo >= 0) sound('go')
-  if (next.phase === 'end') sound(next.winner === me ? 'win' : 'lose')
+  if (next.phase === 'end')
+    sound((watched ? next.winner >= 0 : next.winner === me) ? 'win' : 'lose')
   else if (next.log.some((x) => /쪽|따닥|판쓸이/.test(x))) sound('combo')
 }
 function reset() {
@@ -926,4 +942,17 @@ if (id) {
   history.replaceState(null, '', url)
   $('lobby').textContent = '초대방 연결 중…'
   connect(id, create, receive, fail).catch(fail)
-} else setup()
+} else if (!globalThis.cardTvStage) setup()
+// The same table seen from outside: show a position, or play the move that leads from one to the next.
+export const tv = {
+  show(game, seats) {
+    me = -1
+    watched = seats
+    g = game
+    show()
+  },
+  async play(from, to, seats) {
+    this.show(from, seats)
+    await animate(to)
+  },
+}

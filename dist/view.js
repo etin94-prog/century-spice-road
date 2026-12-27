@@ -1,16 +1,19 @@
 "use strict";
 const el=id=>document.getElementById(id),names=['강황','사프란','카다멈','계피'],key='century-duel-1';
 let g,draft=null,timer;
-try{g=JSON.parse(localStorage.getItem(key));}catch{}
+if(!window.BoardTv)try{g=JSON.parse(localStorage.getItem(key));}catch{}
 const firstVisit=!g?.players;
 if(firstVisit)g=newGame();
 const mySeat=()=>online?.seat??0;
+// The shared screen of TV mode has no seat of its own: an empty hand stands in for it.
+const nobody={bag:zeros(),hand:[],used:[],won:[],gold:0,silver:0};
+const myPlayer=()=>g.players[mySeat()]||nobody;
 const myTurn=()=>flightActor===null&&g.turn===mySeat()&&(!online||online.ready&&online.connected&&!online.pending);
-const seatName=i=>i===mySeat()?'나':online?(onlineAI(i)?'AI '+(i+1):'친구 '+(i+1)):'상단 '+i;
+const seatName=i=>i===mySeat()?'나':online?.names?online.names[i]:online?(onlineAI(i)?'AI '+(i+1):'친구 '+(i+1)):'상단 '+i;
 const levelOf=p=>levels.includes(p.level)?p.level:'Medium';
 let worker=null;
 
-function save(){if(online)return;try{window.MatchHistory?.ensure(g);localStorage.setItem(key,JSON.stringify(g));el('save').textContent='이 기기에 자동 저장됨';}catch{el('save').textContent='저장 공간 사용 불가';}}
+function save(){if(online){online.driver?.changed();return;}try{window.MatchHistory?.ensure(g);localStorage.setItem(key,JSON.stringify(g));el('save').textContent='이 기기에 자동 저장됨';}catch{el('save').textContent='저장 공간 사용 불가';}}
 const cube=t=>'<i aria-hidden="true" class="cube s'+t+'"></i>';
 const chips=(bag,all=false)=>'<span class="chips">'+bag.map((n,t)=>n||all?'<span class="chip" aria-label="'+names[t]+' '+n+'개" title="'+names[t]+'">'+cube(t)+'<span class="stockCount">'+n+'</span></span>':'').join('')+'</span>';
 const type=c=>c.up?'승급':sum(c.cost)?'교환':'생산';
@@ -38,7 +41,7 @@ function card(kind,c,i,disabled=false){
   }
   const reward=kind==='order'&&bonus(g,i);
   const label=kind==='order'?(reward?coinToken(reward):''):'내 손패';
-  const ready=kind==='order'&&covers(g.players[mySeat()].bag,c.cost);
+  const ready=kind==='order'&&covers(myPlayer().bag,c.cost);
   return '<button class="card tt-tilt'+(ready?' affordable':'')+'" data-kind="'+kind+'" data-i="'+i+'">'+face(c,ready?label+'<span class="canOrder" aria-label="달성 가능" title="달성 가능">✓</span>':label,false,i)+'</button>';
 }
 // A face-down pile: thinner once only a few cards remain, an outline when empty.
@@ -61,9 +64,9 @@ function fadeEdge(row){
 addEventListener('resize',()=>{for(const id of ['hand','rival'])document.getElementById(id)?.onscroll?.();});
 function render(){
   clearGesture();
-  const p=g.players[mySeat()],goal=target(g);
+  const p=myPlayer(),goal=target(g);
   const ready=g.orders.filter(o=>covers(p.bag,o.cost)).length;
-  window.TableNotes?.update('century',1,'주문 '+p.won.length+'/'+goal+' · 손패 '+p.hand.length+'장',
+  if(!online?.driver)window.TableNotes?.update('century',1,'주문 '+p.won.length+'/'+goal+' · 손패 '+p.hand.length+'장',
     ready?'지금 주문 '+ready+'장을 달성할 수 있어요. 동전 보너스와 점수를 비교하세요.':p.hand.length<2?'휴식으로 사용한 상인을 회수할 시점입니다.':'목표 주문에 부족한 색부터 교환하세요.',
     g.over?(standings(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?standings(g).find(r=>r.i===mySeat())?.points:null));
   el('mode').textContent='센추리 Ⅰ  /  '+g.players.length+'인 대국';
@@ -71,7 +74,7 @@ function render(){
     if(i===mySeat())return '';
     const order=(!online||g.over)&&ai.won.at(-1);
     const orderLabel=(order?'최근 주문 '+order.vp+'점 · ':'')+'달성한 주문 '+ai.won.length+'장';
-    const role=online&&!onlineAI(i)?(awaySeat(i)?'AI 대행':'온라인'):levelOf(ai);
+    const role=online?.names&&!onlineAI(i)?'폰':online&&!onlineAI(i)?(awaySeat(i)?'AI 대행':'온라인'):levelOf(ai);
     return '<button class="rival" data-seat="'+i+'">'+
       '<span class="rivalhead"><b>'+seatName(i)+'</b><small>'+role+'</small><b>'+(online&&!g.over?'':score(ai)+'점')+'</b></span>'+
       '<span class="seatStock">'+chips(ai.bag,true)+'</span>'+
@@ -111,6 +114,7 @@ function render(){
   refreshTurn();
 }
 function refreshTurn(){
+  online?.driver?.drawn();
   markStockChanges();
   const activeSeat=reviewActor??flightActor??(g.over||(online&&!online.ready)?-1:g.turn);
   const goal=target(g);
@@ -290,7 +294,8 @@ function results(){
   const ranks=standings(g);
   const rows=ranks.map(({p,i,points},j)=>'<article class="ranking"><b>'+(j+1)+'위 · '+seatName(i)+(i&&(!online||onlineAI(i))?' ('+levelOf(p)+')':'')+' · '+points+'점</b><p>주문 '+sum(p.won.map(c=>c.vp))+' · 금화 '+3*p.gold+' · 은화 '+p.silver+' · 향신료 '+sum(p.bag.slice(1))+'</p></article>').join('');
   modal(ranks[0].i===mySeat()?'나의 승리':seatName(ranks[0].i)+' 승리',rows+'<p>동점이면 차례가 더 늦은 대상단이 앞섭니다.</p><button class="primary" id="again">다음 대국 설정</button>');
-  if(online){el('again').textContent='같은 방 재대국';el('again').onclick=rematchOnline;}else el('again').onclick=openSetup;
+  if(online?.driver){el('again').onclick=rematchOnline;online.driver.results();}
+  else if(online){el('again').textContent='같은 방 재대국';el('again').onclick=rematchOnline;}else el('again').onclick=openSetup;
 }
 const descriptions={Easy:'가까운 주문부터 준비합니다.',Medium:'생산·교환·휴식을 연결해 주문을 준비합니다.',Hard:'여러 경로의 점수와 시장 선점 가능성을 비교합니다.',Hell:'상대의 다음 수와 종국의 점수 차까지 계산합니다.'};
 function openSetup(){
@@ -324,4 +329,4 @@ function landscape(){
   ridge(148,'#8c795b',.5);ridge(172,'#4e6257',3);
   const shade=ctx.createLinearGradient(0,0,680,0);shade.addColorStop(0,'#163f3ffc');shade.addColorStop(1,'#163f3f00');ctx.fillStyle=shade;ctx.fillRect(0,0,680,200);
 }
-landscape();save();render();if(roomIdFromUrl())enterOnline(roomIdFromUrl());else if(firstVisit)openSetup();else if(g.over)results();else schedule();
+landscape();if(window.BoardTv)BoardTv.ready();else{save();render();}if(window.BoardTv);else if(roomIdFromUrl())enterOnline(roomIdFromUrl());else if(firstVisit)openSetup();else if(g.over)results();else schedule();

@@ -1,0 +1,118 @@
+/* The phone at a popular card game's TV table: the original game's cards, chips and felt, laid out for one hand.
+   The original sheets sit in the layer "table"; everything here is outside it and therefore wins. .pad-wide is set
+   when the phone is held (or set) sideways, .pad-rotated when the page turns itself because the phone cannot. */
+.pad-cards{background:#0b1d18}
+.pad-cards body{--ink:#f3ead6;--gold:#e9c46a;background:radial-gradient(ellipse at 50% 20%,#1f5a49cc,#0a221bf2 80%),url(art/worldwide/table/felt.webp) center/420px;min-height:100dvh;overflow-x:hidden}
+.pad-cards #pad{display:block;max-width:none;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.pad-cards #pad>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:8px;gap:0 10px}
+.pad-cards #padSeat{grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad-cards #pad>header strong{color:#f4d69d;font:italic 600 20px Georgia,serif}
+#padBar{display:flex;gap:6px;grid-area:1/2/3/3}
+#padBar button{min-height:40px;padding:4px 11px;font-size:14px;border-color:#cfb37a66;background:#10302780}
+#padBar [aria-pressed=true],#cardAudioDialog [aria-pressed=true]{background:#edd29c;color:#252e22;border-color:#edd29c}
+#padBar [hidden]{display:none}
+.pad-cards button{color:var(--ink)}
+.pad-cards #padTurn{border:1px solid #cfb37a59;background:#0c2a22cc;text-align:center;padding:6px 12px;font-size:21px}
+.pad-cards body.mine #padTurn{background:linear-gradient(#f3dca9,#dcb970);color:#2b1d08;border-color:#ffe9b8;animation:padTurn 1.1s ease-out 2}
+@keyframes padTurn{0%{box-shadow:0 0 0 0 #ffd98acc}100%{box-shadow:0 0 0 18px #ffd98a00}}
+.pad-cards #padPrompt{margin:7px 2px;color:#e8dfc6;text-align:center;font-weight:600}
+.pad-cards #padPrompt:empty{display:none}
+.pad-cards #padInfo,.pad-cards #padWait{background:#0c2a22b3}
+.pad-cards .pad-group h3,.pc-table h3{color:#e6ca90;font-size:14px;margin:0 0 5px}.pc-table h3{margin:0}
+
+/* Cards. --card is the width the original card takes everything else from. */
+.pc{position:relative;display:block;flex:none;padding:0;min-height:0;border:0;border-radius:8px;background:none;line-height:1}
+.pc .card{margin:0;display:block;--card:inherit;width:var(--w);--card:var(--w)}
+.pc .card .corner{font-size:clamp(12px,25cqw,34px)}
+.pc .tSpecial{display:flex}.pc .tSpecial b{font-size:44cqw}.pc .tSpecial small{font-size:20cqw;margin-top:2px}
+.pc.deal{animation:pcDeal .3s cubic-bezier(.2,.75,.3,1) backwards}
+@keyframes pcDeal{from{opacity:0;transform:translateY(-60px) rotate(-8deg)}}
+.pc-hand{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 6px;padding:14px 0 8px}
+.pc-hand .pc{transition:transform .14s}
+.pc-hand.pair{--w:min(27vw,150px)}.pc-hand.few{--w:min(17vw,104px)}.pc-hand.some{--w:min(21vw,96px)}.pc-hand.many{--w:calc((100vw - 60px)/7);gap:9px 5px}
+.pc[aria-pressed=true]{transform:translateY(-12px)}
+.pc[aria-pressed=true] :is(.card,img){box-shadow:0 0 0 3px #ffd677,0 10px 16px -4px #000a}
+.pc em{position:absolute;z-index:5;top:-11px;left:-5px;min-width:26px;height:26px;border-radius:13px;background:#ffd677;color:#1b1407;font:700 16px/26px system-ui;text-align:center}
+.pc.hw{width:var(--w)}.pc.hw img{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 0 0 1px #5d1713,0 3px 7px #0008}
+.pc.hw small{display:block;margin-top:3px;text-align:center;color:#f3ead6;font-size:12px}
+.pc-hand:has(.hw){--w:calc((100vw - 60px)/5);max-width:560px;margin:auto}
+.pc.match::after{content:"";position:absolute;z-index:4;top:-5px;right:-4px;width:15px;height:15px;border-radius:50%;background:#ffd677;border:2px solid #2b1d08}
+/* What lies on the table, small: the dealer, the board, the discard. */
+.pc-table{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;margin:4px 0 6px;padding:5px 10px 6px;border-radius:12px;border:1px solid #cfb37a40;background:#07201999;text-align:center}
+.pc-row{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
+.pc-table .pc-row{--w:46px}.pc-table .pc-row.many{--w:34px;gap:4px 3px}.pc-table .slot{width:46px;height:64px;border:1px dashed #eee1bf70;border-radius:5px;background:#00000026}
+.pc-table .pc.hw small{display:none}
+/* Blackjack: every hand of mine with its stake. */
+.pc-hands{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.pc-one{flex:1 1 40%;min-width:0;padding:10px 6px;border-radius:14px;border:2px solid transparent}
+.pc-one.on{border-color:#ffd677;background:#1d4c3c}.pc-one.win{background:#5b4a1d99;border-color:#ffd677}
+.pc-one .pc-row{--w:min(25vw,16dvh,128px);flex-wrap:nowrap}.pc-one .pc-row .pc+.pc{margin-left:calc(var(--w)*-.38)}
+.pc-one .n5 .pc+.pc,.pc-one .n6 .pc+.pc{margin-left:calc(var(--w)*-.58)}
+.pc-hands:not(.k1) .pc-row{--w:min(18vw,84px)}
+.pc-foot{display:flex;align-items:flex-end;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:9px;--chip:26px;font-weight:700}
+.pc-foot strong{font:700 26px/1 Georgia,serif;color:#f4d69d}.pc-foot>b{color:#ffdf8c;font-size:18px}
+
+/* Clay chips, as on the original table (blackjack.css .chip). */
+.chipStacks{display:inline-flex;align-items:flex-end;gap:calc(var(--chip)*.12)}
+.chipStack{display:inline-flex;flex-direction:column-reverse}
+.chipStack .chip{width:var(--chip);height:var(--chip);padding:calc(var(--chip)*.125);flex:none}
+.chipStack .chip+.chip{margin-bottom:calc(var(--chip)*-.86)}
+.chipStack .chip b{font-size:calc(var(--chip)*.32)}.chipStack .chip.wide b{font-size:calc(var(--chip)*.27)}
+.pad-cards .pad-over{background:#0c2a22cc;border:1px solid #cfb37a59;text-align:center}.pad-cards .pad-over.win{border-color:#ffd677;background:#5b4a1d99}
+.pc-money{margin:8px 0;padding:10px;border-radius:16px;border:2px solid #5a4335;background:linear-gradient(#0a2a21d9,#071c16d9);box-shadow:inset 0 0 0 1px #cfb37a80;display:grid;gap:6px;justify-items:center}
+.pc-total{display:flex;align-items:baseline;gap:9px}.pc-total span{color:#d5cdb9}.pc-total strong{font:700 30px/1 Georgia,serif;color:#fff2ce;font-variant-numeric:tabular-nums}.pc-total strong::after{content:"칩";font:600 15px system-ui;margin-left:4px;color:#d5cdb9}
+.pc-rack{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;max-width:460px;--chip:min(13.5vw,60px)}
+.pc-pile{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;min-height:96px;padding:4px 0;border:0;background:none;border-radius:12px}
+.pc-rack.still{--chip:min(11vw,44px)}.still .pc-pile{min-height:64px;gap:4px;padding:0}
+.pc-pile small{color:#e8dcb8;font-size:13px;font-variant-numeric:tabular-nums}
+.pc-pile .none{opacity:.22;filter:grayscale(.7)}.pc-pile .change{opacity:.62}
+button.pc-pile:active .chipStack{translate:0 -6px}button.pc-pile:disabled{opacity:.5}
+.pc-spot{display:grid;justify-items:center;align-content:center;gap:8px;min-width:200px;min-height:112px;padding:10px 26px;border-radius:999px;border:2px dashed #e6ca90b3;background:#0000002b;--chip:46px}
+.pc-spot>b{font:700 20px/1 Georgia,serif;color:#ffe3a3}.pc-spot.empty span{color:#d5cdb9}
+.pc-money.still{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:7px 12px;align-items:center}.pc-money.still .pc-rack{grid-area:1/2/3/3;width:auto;--chip:min(7vw,36px)}#padHand:has(.pc-hands) .pc-money.still .pc-spot{display:none}#padHand:has(.pc-hands) .pc-money.still .pc-total{grid-row:1}.pc-money.still .pc-pile{min-height:52px}
+.pc-spot.still{min-height:0;min-width:0;padding:7px 20px;grid-auto-flow:column;align-items:end;--chip:32px;border-style:solid;border-color:#e6ca9059}
+
+/* Choices */
+.pc-note{margin:8px 2px;color:#e8dfc6;text-align:center}
+.pad-cards .pad-moves{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+.pad-cards .pad-moves.wide{grid-template-columns:1fr}
+.pad-cards .pad-moves button{min-height:60px;font-size:18px;border-color:#cfb37a66;background:linear-gradient(#24483c,#17342b);box-shadow:0 2px 0 #06140f}
+.pad-cards .pad-moves button:active{transform:translateY(2px);box-shadow:none}
+.pad-cards .pad-moves button:is(.main,.lead){background:linear-gradient(#f3dca9,#dcb970);color:#252e22;border-color:#ffe9b8;font-weight:800}
+.pad-cards .pad-moves button.full{grid-column:1/-1;font-size:21px;min-height:66px}
+.pad-moves button:has(img){display:flex;align-items:center;justify-content:center;gap:12px}.pad-moves button img{height:64px;width:auto;border-radius:4px}
+#padMoves>.pad-moves{margin:8px 0}
+.pc-wish{flex-direction:row;align-items:center;justify-content:center;margin:10px 0}.pc-wish select{font:inherit;font-size:18px;min-height:48px;padding:0 12px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid #3c544b}
+#padMoves input[type=range]{width:100%;min-height:48px;padding:0;accent-color:#edd29c;border:0;background:none}
+.pc-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}.pc-presets button{padding:4px}
+
+/* Sideways: my cards and money on the left, the choices under the right thumb. */
+.pad-wide #padPlay:not([hidden]){display:grid;grid-template:"prompt turn" auto "hand moves" auto "hand info" 1fr/minmax(0,1.45fr) minmax(0,1fr);column-gap:16px;align-items:start}
+.pad-wide #padTurn{grid-area:turn;font-size:18px;padding:4px 12px}.pad-wide #padPrompt{grid-area:prompt;margin:0 2px;align-self:center}
+.pad-wide #padHand{grid-area:hand}.pad-wide #padMoves{grid-area:moves}.pad-wide #padInfo{grid-area:info;margin-top:8px}.pad-wide #padLog{display:none}
+.pad-wide #pad>header{margin-bottom:4px}
+.pad-wide{--vw:100vw;--vh:100vh}.pad-rotated{--vw:100vh;--vh:100vw}
+.pad-wide .pc-hand{padding:12px 0 4px}
+.pad-wide .pc-hand.pair{--w:min(calc(var(--vw)*.15),calc(var(--vh)*.22))}.pad-wide .pc-hand:is(.few,.some){--w:min(calc(var(--vw)*.095),calc(var(--vh)*.17))}.pad-wide .pc-hand.many{--w:min(calc((var(--vw)*.55 - 60px)/7),calc(var(--vh)*.2))}
+.pad-wide .pc-hand:has(.hw){--w:calc((var(--vw)*.55 - 70px)/7);max-width:none}
+.pad-wide .pc-table .pc-row{--w:36px}.pad-wide .pc-table .slot{width:36px;height:50px}.pad-wide .pc-table{display:flex;align-items:center;justify-content:center;gap:12px;padding:5px 10px}.pad-wide .pc-table h3{margin:0}.pad-wide .pc-table .pc-row.many{--w:28px}
+.pad-wide .pc-one{padding:2px}.pad-wide .pc-foot{margin-top:4px}.pad-wide .pc-money.still{margin:4px 0;padding:4px 12px}.pad-wide .pc-money.still{grid-template-columns:auto auto minmax(0,1fr)}.pad-wide .pc-money.still .pc-rack{grid-area:1/3;--chip:24px}.pad-wide .pc-money.still .pc-spot{padding:3px 12px;--chip:24px}.pad-wide .pc-money.still .pc-total strong{font-size:24px}.pad-wide .pc-money.still .pc-total span{display:none}.pad-wide .pc-money.still .pc-pile{min-height:0}.pad-wide .pc-one .pc-row{--w:min(calc(var(--vw)*.1),calc(var(--vh)*.2))}.pad-wide .pc-hands:not(.k1) .pc-row{--w:calc(var(--vw)*.07)}
+.pad-wide .pc-money{grid-template-columns:auto auto;align-items:center;padding:6px 10px}.pad-wide .pc-money:not(.still) .pc-rack{grid-column:1/-1;--chip:min(calc(var(--vw)*.06),52px)}.pad-wide .pc-money:not(.still) .pc-pile{min-height:74px}.pad-wide .pc-spot{min-height:82px;min-width:150px;--chip:36px}
+.pad-wide .pc-spot.still{min-height:0}
+.pad-wide .pad-group{margin:4px 0 8px}.pad-wide .pad-moves button{min-height:54px}
+.pad-rotated body{overflow:hidden}
+.pad-rotated #pad{position:fixed;inset:0 auto auto 0;width:100dvh;height:100dvw;margin:0;overflow:auto;overscroll-behavior:contain;transform-origin:top left;transform:translateX(100dvw) rotate(90deg);padding:8px max(12px,env(safe-area-inset-bottom)) 8px max(12px,env(safe-area-inset-top))}
+
+/* Settings */
+#cardAudioDialog{width:min(440px,94vw);max-height:92dvh;overflow:auto;padding:18px;border-radius:18px;border:1px solid #cfb37a;background:#17352b;color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+#cardAudioDialog::backdrop{background:#04120dbf}
+#cardAudioDialog h2{margin:0 0 6px;color:#f4d69d}
+.opt-row{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:10px;margin:10px 0}.opt-row>div{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px}.opt-row button{padding:4px;font-size:15px;font-weight:700}
+#cardAudioDialog .opt-slide{display:grid;grid-template-columns:1fr auto;gap:0 12px;margin:10px 0}
+.opt-slide small{display:block;color:#c9d3c5;font-size:13px}
+.opt-slide input{grid-column:1/-1;width:100%;min-height:40px;padding:0;border:0;background:none;accent-color:#edd29c}
+.opt-note{margin:0 0 8px;color:#c9d3c5;font-size:13px}
+.opt-end{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cardAudioDialog .opt-end .primary{background:linear-gradient(#f3dca9,#dcb970);color:#252e22}#cardAudioDialog .opt-end button{font-size:16px;min-height:52px}
+.pad-rotated #cardAudioDialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;width:min(440px,94dvh);max-height:90dvw;transform:translate(-50%,-50%) rotate(90deg)}
+@media (min-width:700px){html:not(.pad-wide) .pad-cards #pad{max-width:640px;margin:auto}}
+@media (prefers-reduced-motion:reduce){.pc,.pc.deal,.pad-cards body.mine #padTurn{animation:none;transition:none}}
