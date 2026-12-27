@@ -262,6 +262,7 @@
       root.toggleAttribute("data-place", remote.on && locationKinds.includes(selected));
       catanMap();
       catanSeats();
+      if (tv) catanMotion();
       if (!tv) catanMine();
       catanEnd();
     }
@@ -309,6 +310,93 @@
     if (!svg || aim || !svg.getClientRects().length) return;
     const b = svg.getBBox();
     if (b.width > 100) svg.setAttribute("viewBox", [b.x - 8, b.y - 8, b.width + 16, b.height + 16].map(Math.round).join(" "));
+  }
+  // ---- What moves on the shared island. Everything flies in a layer of its own, so that only the graphics card is busy. ----
+  let island = null;
+  const flying = new Set();
+  const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
+  const seatBox = (j, pile = false) => ($("scores").querySelector('[data-seat="' + j + '"]' + (pile ? " .ccPile" : "")) || $("scores")).getBoundingClientRect();
+  const tileAt = (j) => {
+    const t = state.tiles[j], svg = document.querySelector("#board svg"), group = svg?.querySelector(":scope > g:last-of-type");
+    const m = group?.getScreenCTM();
+    return m && new DOMPoint(300 + t.x * 55, 277 + t.y * 55 + 14).matrixTransform(m);
+  };
+  function fly(node, [x, y], [tx, ty], { delay = 0, ms = 620, from = 1, to = 1, lift = 40, land } = {}) {
+    node.classList.add("tvFly");
+    node.setAttribute("aria-hidden", "true");
+    document.body.append(node);
+    const w = node.offsetWidth / 2, h = node.offsetHeight / 2, at = (px, py, k) => "translate(" + (px - w) + "px," + (py - h) + "px) scale(" + k + ")";
+    const steps = [0, .15, .3, .45, .6, .75, .9, 1], ease = (t) => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+    const frames = steps.map((t) => { const k = ease(t); return { offset: t, transform: at(x + (tx - x) * k, y + (ty - y) * k - Math.sin(Math.PI * k) * lift, from + (to - from) * k), opacity: 1 }; });
+    const motion = node.animate(frames, { duration: ms, delay: delay + 90, fill: "both" });
+    const item = { end() { flying.delete(item); motion.cancel(); node.remove(); land?.(); } };
+    flying.add(item);
+    motion.onfinish = item.end;
+  }
+  // A copy of a drawn piece with the very slant it has on the island.
+  function copyOf(piece) {
+    const r = piece.getBoundingClientRect(), m = piece.getScreenCTM(), node = document.createElement("div");
+    if (!r.width || !m) return null;
+    const pad = 4;
+    node.style.width = r.width + pad * 2 + "px";
+    node.style.height = r.height + pad * 2 + "px";
+    node.innerHTML = '<svg width="100%" height="100%"><g transform="matrix(' + [m.a, m.b, m.c, m.d, m.e - r.left + pad, m.f - r.top + pad].join(" ") + ')">' + piece.outerHTML + "</g></svg>";
+    return { node, r };
+  }
+  function catanMotion() {
+    const s = state, now = {
+      salt: plan.salt, tile: s.robber, moves: count, rolled: s.dice.join() + "/" + s.log.length,
+      nodes: s.nodes.map((n) => n.owner + "/" + n.level), edges: s.edges.map((e) => e.owner + "/" + !!e.ship), hands: s.players.map((p) => p.hand.slice()),
+    };
+    const was = island;
+    island = now;
+    if (!was || was.salt !== now.salt || (was.moves === now.moves && was.rolled === now.rolled) || api.fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    for (const item of [...flying]) item.end();
+    const ms = Math.min(1100, GameSpeed.ms(560));
+    // A new piece leaves its owner's seat and is set down on the island.
+    const place = (kind, before, after) => after.forEach((v, k) => {
+      if (v === before[k] || +v.split("/")[0] < 0) return;
+      const piece = document.querySelector("#board [data-" + kind + '="' + k + '"]'), copy = piece && copyOf(piece);
+      if (!copy) return;
+      piece.style.visibility = "hidden";
+      const seat = seatBox(+v.split("/")[0]);
+      fly(copy.node, [seat.left + 30, seat.top + seat.height / 2], centre(copy.r), { ms, from: 1.9, lift: 46, land: () => { piece.style.visibility = ""; } });
+    });
+    place("edge", was.edges, now.edges);
+    place("node", was.nodes, now.nodes);
+    if (was.tile !== now.tile && was.tile >= 0 && now.tile >= 0) {
+      const a = tileAt(was.tile), b = tileAt(now.tile);
+      if (a && b) fly(Object.assign(document.createElement("div"), { className: "tvThief", textContent: "도둑" }), [a.x, a.y], [b.x, b.y], { ms: ms * 1.2, from: 1.25, to: 1.25, lift: 60 });
+    }
+    const gain = now.hands.map((h, j) => h.map((n, r) => n - was.hands[j][r])), size = (j) => gain[j].reduce((x, y) => x + y, 0);
+    // What a roll yields is open to everybody: each card comes from the land that gave it.
+    if (was.rolled !== now.rolled && /주사위/.test(s.log[0] || "") && s.dice.length) {
+      const sum = s.dice[0] + s.dice[1];
+      let n = 0;
+      s.tiles.forEach((t, k) => {
+        if (t.num !== sum || k === s.robber || t.res < 0 || t.res > 4) return;
+        const at = tileAt(k);
+        s.nodes.forEach((v) => {
+          if (v.owner < 0 || !v.tiles.includes(k) || gain[v.owner][t.res] <= 0 || n >= 10 || !at) return;
+          gain[v.owner][t.res] -= 1;
+          const seat = centre(seatBox(v.owner, true)), token = document.createElement("div");
+          token.className = "tvYield";
+          token.append(CatanCards.resource(t.res, Catan.resources[t.res], null));
+          fly(token, [at.x, at.y], seat, { delay: 450 + n++ * 90, ms: ms * 1.25, from: 1.15, to: .8, lift: 34 });
+        });
+      });
+      return;
+    }
+    // A card that changes hands (robber, trade) goes over face down.
+    const giver = gain.findIndex((_, j) => size(j) < 0), taker = gain.findIndex((_, j) => size(j) > 0);
+    if (giver >= 0 && taker >= 0) {
+      const back = $("scores").querySelector('[data-seat="' + taker + '"] .ccPile');
+      if (back) {
+        const node = Object.assign(document.createElement("div"), { className: "tvYield" });
+        node.append(back.querySelector(".ccCard")?.cloneNode(true) || back.cloneNode(true));
+        fly(node, centre(seatBox(giver, true)), centre(seatBox(taker, true)), { ms, lift: 20 });
+      }
+    }
   }
   // My points and pieces on the phone; the hand and the cards are the page's own.
   const pieces = (j) => {

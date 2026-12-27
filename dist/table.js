@@ -311,7 +311,10 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
   Object.assign(node.style,{width:width+'px',height:height+'px',minHeight:'0',transformOrigin:'center'});
   layer.append(node);
   if(order){
-    const seal=node.animate([{boxShadow:'0 0 0 1px #b59858'},{offset:.75,boxShadow:'0 0 0 2px #ffe2a4, 0 4px 9px #492f1599'},{boxShadow:'0 2px 4px #09251c88'}],{duration:pace(collectAfter)});
+    // A shadow that changes is painted again for every frame: too much for a tablet that shows the whole table.
+    const still=document.documentElement.hasAttribute('data-tv');
+    if(still)node.style.boxShadow='0 0 0 2px #ffe2a4, 0 4px 9px #492f1599';
+    const seal=node.animate(still?[{opacity:1},{opacity:1}]:[{boxShadow:'0 0 0 1px #b59858'},{offset:.75,boxShadow:'0 0 0 2px #ffe2a4, 0 4px 9px #492f1599'},{boxShadow:'0 2px 4px #09251c88'}],{duration:pace(collectAfter)});
     seal.onfinish=()=>{if(node.isConnected)actionSound('order');};
   }
   if(marketSource){
