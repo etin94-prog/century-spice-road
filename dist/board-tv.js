@@ -268,7 +268,8 @@
     }
     api.onStatus?.(status());
   }
-  // Splendor on the phone: the cards I reserved lie face up here and nowhere else.
+  // Splendor on the phone: my bought cards lead, in my seat. The cards I reserved lie face up below them and nowhere else,
+  // and take no room before there are any.
   function myShelf() {
     let box = $("tvMine");
     if (!box) {
@@ -277,15 +278,18 @@
       box.setAttribute("aria-label", "내 예약 카드");
       document.querySelector("main").prepend(box);
     }
-    const p = myPlayer(), slots = Array.from({ length: 3 }, (_, i) => {
-      const id = p.held[i];
-      if (id == null) return '<div class="tvSlot" aria-hidden="true">예약</div>';
+    const p = myPlayer(), head = $("seats").querySelector(".mySeat .seatHead");
+    box.hidden = !p.held.length;
+    box.className = "tvShelf held" + p.held.length;
+    box.innerHTML = p.held.map((id) => {
       const ready = heldPurchase(id), gold = ready?.pay?.[5];
-      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + (ready ? "구매" + (gold ? " · " + gemNames[5] + " " + gold : "") : myTurn() ? "부족" : "대기") + "</button></div>";
+      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + (ready ? "구매" + (gold ? " · " + gemNames[5] + " " + gold : "") : myTurn() ? "부족" : "예약 카드") + "</button></div>";
     }).join("");
-    const nobles = p.nobles.map((n) => '<i title="귀족 3점" style="background-image:url(' + noblePortraitArt(n) + ')"></i>').join("");
-    box.innerHTML = '<div class="tvShelf">' + slots + '</div><button id="tvAll"><b>내 카드 ' + p.cards.length + "장</b>" + (nobles ? '<span class="tvNobles">' + nobles + "</span>" : "<small>귀족 0명</small>") + "<small>모두 보기</small></button>";
-    $("tvAll").onclick = () => inventory(mySeat());
+    if (head) {
+      const nobles = p.nobles.map((n) => '<i title="귀족 3점" style="background-image:url(' + noblePortraitArt(n) + ')"></i>').join("");
+      head.querySelector("small").textContent = "카드 " + p.cards.length + "장 · 모두 보기";
+      if (nobles) head.querySelector("b").insertAdjacentHTML("afterend", '<span class="tvNobles">' + nobles + "</span>");
+    }
     bind("mine", (id) => cardMenu(id, true, box.querySelector('[data-mine="' + id + '"]').getBoundingClientRect()));
     bind("buy-mine", (id) => { const a = heldPurchase(id); if (a) prepare(a); });
   }

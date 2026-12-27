@@ -92,6 +92,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     if (await x.count() === n && await pad.locator("#modal[open]").count()) await pad.locator("#modal button.primary").first().tap();
     await x.moved(n);
     assert.equal(await x.tv.evaluate((id) => g.players[0].cards.some((c) => (c.id ?? c) === id) || !g.players[0].held.includes(id), id), true);
+    // Reserving an open card: the shared screen turns it face down and its record does not name it.
+    await x.until(0);
+    await x.tv.evaluate(() => { window.faces = 0; window.backs = 0; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((e) => { if (e.matches?.(".card.flying, .shownCard")) faces++; if (e.matches?.(".keptCard")) backs++; }))).observe(document.body, { childList: true }); });
+    n = await x.count();
+    await pad.evaluate(() => commit({ kind: "reserve", i: g.market[0][0] }));
+    await x.moved(n);
+    const kept = await x.tv.evaluate(() => { const at = g.log.findIndex((r) => r.actor === 0), id = g.players[0].held.at(-1); return { faces, backs, msg: g.log[at].msg, shown: document.querySelectorAll('[data-card="' + id + '"]').length }; });
+    assert.deepEqual([kept.faces, kept.backs, kept.shown, kept.msg], [0, await x.tv.evaluate(() => (matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1)), 0, "공개 카드 예약"], JSON.stringify(kept));
     // A tap on the shared screen shows a card but never buys, reserves or takes.
     await x.show("tv");
     n = await x.count();

@@ -37,6 +37,8 @@ function inspectSeat(i){
     button.onclick=()=>playHandCard(+button.dataset.handIndex);
   });
 }
+// A move starts a moment after its table is drawn, so the first frames of the movement are not lost to the drawing.
+const lead=80;
 function visibleRect(node){
   if(!node)return null;
   const r=node.getBoundingClientRect();
@@ -54,9 +56,9 @@ function captureMove(actor,a,animate=true){
   return {restCards:animate&&a.kind==='rest'?p.used.slice():null,marketSource,following,c,artwork:source?.matches('.card')?source.innerHTML:null,rect:handSource||visibleRect(selected)||visibleRect(source),before:p.bag.slice(),used:p.used.length,coin:a.kind==='order'?bonus(g,a.i):null};
 }
 // Sample a shallow arc; the browser interpolates transforms between these points.
-function flightFrames(from,to,width,height,startScale,endScale,lift){
+function flightFrames(from,to,width,height,startScale,endScale,lift,soft=false){
   return Array.from({length:13},(_,i)=>{
-    const t=i/12,bend=Math.sin(Math.PI*t);
+    const s=i/12,t=soft?s*s*(3-2*s):s,bend=Math.sin(Math.PI*t);
     const x=from[0]+(to[0]-from[0])*t-width/2;
     const y=from[1]+(to[1]-from[1])*t-height/2-lift*bend;
     const scale=startScale+(endScale-startScale)*t;
@@ -68,7 +70,7 @@ const review=document.getElementById('playedCard');
 let reviewTimer,reviewActor=null,flightActor=null,turnTimer;
 function showFlightTurn(actor,duration){
   clearTimeout(turnTimer);flightActor=actor;
-  turnTimer=setTimeout(()=>{flightActor=null;render();if(g.over&&!review.open)results();else if(online)scheduleRoomAI();},duration);
+  turnTimer=setTimeout(()=>{flightActor=null;render();if(g.over&&!review.open)results();else if(online)scheduleRoomAI();else schedule();},duration);
 }
 
 function stockChangeSummary(before,after,drop){
@@ -177,8 +179,8 @@ function animateUpgrade(entry,cells,seat,center,layer,arrival){
     piece.innerHTML=types.map(cube).join('');layer.append(piece);
     const x=center[0]+(i-(paths.length-1)/2)*34,y=center[1];
     const size=piece.offsetWidth;
-    const inward=flightFrames(point(types[0]),[x,y],size,size,.68,1,15);
-    const outward=flightFrames([x,y],point(types.at(-1)),size,size,1,.68,15);
+    const inward=flightFrames(point(types[0]),[x,y],size,size,.68,1,15,true);
+    const outward=flightFrames([x,y],point(types.at(-1)),size,size,1,.68,15,true);
     const frames=[...inward.map((frame,j)=>({...frame,offset:.21*j/12})),
       ...outward.map((frame,j)=>({...frame,offset:.79+.21*j/12}))];
     frames[0].opacity=0;frames[1].opacity=1;frames.at(-2).opacity=1;frames.at(-1).opacity=0;
@@ -194,6 +196,8 @@ function animateUpgrade(entry,cells,seat,center,layer,arrival){
     });
   });
 }
+// A modal makes the whole page inert, which is worked out for every element: the shared screen has nothing to press anyway.
+function openReview(){if(bigScreen())review.show();else review.showModal();}
 function showRest(entry){
   const {actor,restCards,rect,substitute}=entry;
   const count=restCards.length,who=seatName(actor)+(substitute?' · AI 대행':'');
@@ -201,7 +205,7 @@ function showRest(entry){
   button.textContent=who+' · 휴식 · '+count+'장 회수';
   button.setAttribute('aria-label',button.textContent+'. 누르면 닫기');
   review.classList.add('restReview');
-  reviewActor=actor;refreshTurn();review.showModal();
+  reviewActor=actor;refreshTurn();openReview();
   const layer=document.createElement('div');layer.className='conversionLayer';review.append(layer);
   const stack=actor===mySeat()?el('handTitle'):document.querySelector('[data-seat="'+actor+'"] .cardBack');
   const center=[innerWidth/2,innerHeight/2];
@@ -216,9 +220,9 @@ function showRest(entry){
     layer.append(tile);
     const pile=[center[0]+(i-(count-1)/2)*spread,center[1]];
     const w=tile.offsetWidth,h=tile.offsetHeight;
-    const gather=flightFrames(from,pile,w,h,.38,1,14);
-    const collect=flightFrames(pile,to,w,h,1,.3,14);
-    const timing={duration:total,fill:'both',delay:pace(250*i/Math.max(1,count-1))};
+    const gather=flightFrames(from,pile,w,h,.38,1,14,true);
+    const collect=flightFrames(pile,to,w,h,1,.3,14,true);
+    const timing={duration:total,fill:'both',delay:lead+pace(250*i/Math.max(1,count-1))};
     if(reduced){
       tile.style.transform=gather.at(-1).transform;
       tile.firstChild.style.transform='rotateY(180deg)';
@@ -230,7 +234,7 @@ function showRest(entry){
       tile.firstChild.animate([{transform:'rotateY(0deg)',offset:0},{transform:'rotateY(0deg)',offset:.24},{transform:'rotateY(180deg)',offset:.47},{transform:'rotateY(180deg)',offset:1}],timing);
     }
   });
-  reviewTimer=setTimeout(dismissPlayedCard,total+(count>1?pace(250):0));
+  reviewTimer=setTimeout(dismissPlayedCard,lead+total+(count>1?pace(250):0));
 }
 function showPlayedCard(entry){
   if(review.open){reviewQueue.push(entry);return;}
@@ -246,18 +250,18 @@ function showPlayedCard(entry){
   displayedStock=entry;
   card.setAttribute('aria-label',player+' · '+type(c)+' 카드. '+card.querySelector('.changeList').innerText+'. 누르면 닫기');
   reviewActor=actor;refreshTurn();
-  review.showModal();
+  openReview();
   const end=review.querySelector('.playAnchor').getBoundingClientRect();
-  const arrival=rect&&!matchMedia('(prefers-reduced-motion: reduce)').matches?pace(380):0;
+  const arrival=rect&&!matchMedia('(prefers-reduced-motion: reduce)').matches?lead+pace(380):0;
   if(arrival){
     const dx=rect.left+rect.width/2-end.left-end.width/2;
     const dy=rect.top+rect.height/2-end.top-end.height/2;
     card.animate([
-      {transform:'translate('+dx+'px,'+dy+'px) perspective(600px) rotateX(17deg) rotate(-5deg) scale('+Math.min(1,rect.width/end.width)+')',boxShadow:'0 14px 20px #06130e70'},
-      {offset:.75,transform:'translateY(-9px) perspective(600px) rotateX(8deg) rotate(-2deg) scale(1.035)',boxShadow:'0 9px 12px #06130e60'},
-      {offset:.92,transform:'scale(1.008,.99)',boxShadow:'0 2px 3px #06130e90'},
+      {transform:'translate('+dx+'px,'+dy+'px) perspective(600px) rotateX(17deg) rotate(-5deg) scale('+Math.min(1,rect.width/end.width)+')',easing:'cubic-bezier(.3,.1,.3,1)'},
+      {offset:.75,transform:'translateY(-9px) perspective(600px) rotateX(8deg) rotate(-2deg) scale(1.035)',easing:'ease-in-out'},
+      {offset:.92,transform:'scale(1.008,.99)'},
       {transform:'none'}
-    ],{duration:arrival});
+    ],{duration:arrival-lead,delay:lead,fill:'backwards'});
     entry.stockTimers.push(setTimeout(()=>actionSound('play'),arrival*.92));
   }else actionSound('play');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)animateConversion(entry,end,arrival);
@@ -297,12 +301,13 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
   if(!rect&&!end){if(a.kind==='order')actionSound('order');return;}
   const order=a.kind==='order';
   const collectAfter=order?670:0,travelTime=order?830:950;
-  showFlightTurn(actor,pace(collectAfter+travelTime));refreshTurn();
+  showFlightTurn(actor,lead+pace(collectAfter+travelTime));refreshTurn();
   const layer=el('flightLayer');
   const center=(r,defaultY)=>r?[r.left+r.width/2,r.top+r.height/2]:[innerWidth/2,defaultY];
   const from=center(rect,innerHeight/2),to=center(end,actor===mySeat()?innerHeight-32:40);
   // render() has detached the selected card. Carry its original face and dimensions.
-  const node=marketSource||document.createElement('div');
+  // (A twin that took its place on the shared screen is still in the row: then the flight carries a copy.)
+  const node=marketSource?.isConnected?marketSource.cloneNode(true):marketSource||document.createElement('div');
   node.classList.add('card','flying');
   node.removeAttribute('data-kind');node.removeAttribute('data-i');
   node.tabIndex=-1;node.setAttribute('aria-hidden','true');
@@ -314,7 +319,7 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     // A shadow that changes is painted again for every frame: too much for a tablet that shows the whole table.
     const still=document.documentElement.hasAttribute('data-tv');
     if(still)node.style.boxShadow='0 0 0 2px #ffe2a4, 0 4px 9px #492f1599';
-    const seal=node.animate(still?[{opacity:1},{opacity:1}]:[{boxShadow:'0 0 0 1px #b59858'},{offset:.75,boxShadow:'0 0 0 2px #ffe2a4, 0 4px 9px #492f1599'},{boxShadow:'0 2px 4px #09251c88'}],{duration:pace(collectAfter)});
+    const seal=node.animate(still?[{opacity:1},{opacity:1}]:[{boxShadow:'0 0 0 1px #b59858'},{offset:.75,boxShadow:'0 0 0 2px #ffe2a4, 0 4px 9px #492f1599'},{boxShadow:'0 2px 4px #09251c88'}],{duration:pace(collectAfter),delay:lead});
     seal.onfinish=()=>{if(node.isConnected)actionSound('order');};
   }
   if(marketSource){
@@ -322,13 +327,13 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     Array.from(row.children).slice(a.i).forEach((card,j)=>{
       const old=following[j],next=card.getBoundingClientRect();
       const frames=old?[{transform:'translate('+(old.left-next.left)+'px,'+(old.top-next.top)+'px)'},{transform:'none'}]:[{opacity:0},{opacity:1}];
-      card.animate(frames,{delay:pace(collectAfter+180),duration:pace(320),fill:'backwards',easing:'ease-out'});
+      card.animate(frames,{delay:lead+pace(collectAfter+180),duration:pace(320),fill:'backwards',easing:'ease-out'});
     });
   }
   const frames=flightFrames(from,to,width,height,1,.62,22);
   frames[0].opacity=1;frames[frames.length-3].opacity=1;frames[frames.length-1].opacity=0;
   node.style.transform=frames[0].transform;
-  const timing={fill:'both',delay:pace(collectAfter),duration:pace(travelTime),easing:'ease-in-out'};
+  const timing={fill:'both',delay:lead+pace(collectAfter),duration:pace(travelTime),easing:'ease-in-out'};
   const anim=node.animate(frames,timing);
   if(order&&coin){
     const badge=node.querySelector('.coin');
@@ -362,9 +367,9 @@ function animateMove(actor,a,{c,rect,artwork,before,marketSource,following,subst
     const path=flightFrames(gaining?cardPoint:target,gaining?target:cardPoint,token.offsetWidth,token.offsetHeight,1.1,.85,24);
     const amount=stock?.querySelector('b')||stock;
     amount?.animate([{transform:'scale(1)'},{transform:gaining?'scale(1.4)':'scale(.65)',offset:.45},{transform:'scale(1)'}],
-      {duration:pace(490),delay:pace(gaining?delay+400:delay),easing:'ease-in-out'});
+      {duration:pace(490),delay:lead+pace(gaining?delay+400:delay),easing:'ease-in-out'});
     path[0].opacity=0;path[1].opacity=1;path[path.length-1].opacity=1;
-    const flight=token.animate(path,{duration:pace(520),delay:pace(delay),easing:'ease-in-out',fill:'both'});
+    const flight=token.animate(path,{duration:pace(520),delay:lead+pace(delay),easing:'ease-in-out',fill:'both'});
     flight.onfinish=()=>token.remove();
     flight.oncancel=()=>token.remove();
   });
