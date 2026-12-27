@@ -2,7 +2,7 @@
    The original sheets sit in the layer "table"; everything here is outside it and therefore wins. .pad-wide is set
    when the phone is held (or set) sideways, .pad-rotated when the page turns itself because the phone cannot. */
 .pad-cards{background:#0b1d18}
-.pad-cards body{--ink:#f3ead6;--gold:#e9c46a;background:radial-gradient(ellipse at 50% 20%,#1f5a49cc,#0a221bf2 80%),url(art/worldwide/table/felt.webp) center/420px;min-height:100dvh;overflow-x:hidden}
+.pad-cards body{--ink:#f3ead6;--gold:#e9c46a;background:radial-gradient(ellipse at 50% 20%,#1f5a49cc,#0a221bf2 80%),url(art/worldwide/table/felt.webp) center/420px;min-height:100dvh;overflow-x:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .pad-cards #pad{display:block;max-width:none;min-height:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .pad-cards #pad>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:8px;gap:0 10px}
 .pad-cards #padSeat{grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -13,8 +13,13 @@
 #padBar [hidden]{display:none}
 .pad-cards button{color:var(--ink)}
 .pad-cards #padTurn{border:1px solid #cfb37a59;background:#0c2a22cc;text-align:center;padding:6px 12px;font-size:21px}
-.pad-cards body.mine #padTurn{background:linear-gradient(#f3dca9,#dcb970);color:#2b1d08;border-color:#ffe9b8;animation:padTurn 1.1s ease-out 2}
-@keyframes padTurn{0%{box-shadow:0 0 0 0 #ffd98acc}100%{box-shadow:0 0 0 18px #ffd98a00}}
+.pad-cards body.mine #padTurn{background:linear-gradient(#f3dca9,#dcb970);color:#2b1d08;border-color:#ffe9b8;position:relative}
+/* The ring only scales and fades, so the phone does not repaint the felt for every frame of it. */
+.pad-cards:not(.pad-board) body.mine #padTurn::after{content:"";position:absolute;inset:-2px;border-radius:inherit;border:5px solid #ffd98a;pointer-events:none;opacity:0;animation:padTurn 1.1s ease-out 2}
+@keyframes padTurn{0%{opacity:.85;transform:none}100%{opacity:0;transform:scale(1.05,1.6)}}
+/* The original boards clip their turn line (tv-pad-board.css), so there the ring stays a shadow. */
+.pad-board body.mine #padTurn{animation:padTurnBoard 1.1s ease-out 2}
+@keyframes padTurnBoard{0%{box-shadow:0 0 0 0 #ffd98acc}100%{box-shadow:0 0 0 18px #ffd98a00}}
 .pad-cards #padPrompt{margin:7px 2px;color:#e8dfc6;text-align:center;font-weight:600}
 .pad-cards #padPrompt:empty{display:none}
 .pad-cards #padInfo,.pad-cards #padWait{background:#0c2a22b3}
@@ -69,13 +74,14 @@
 button.pc-pile:active .chipStack{translate:0 -6px}button.pc-pile:disabled{opacity:.5}
 .pc-spot{display:grid;justify-items:center;align-content:center;gap:8px;min-width:200px;min-height:112px;padding:10px 26px;border-radius:999px;border:2px dashed #e6ca90b3;background:#0000002b;--chip:46px}
 .pc-spot>b{font:700 20px/1 Georgia,serif;color:#ffe3a3}.pc-spot.empty span{color:#d5cdb9}
-.pc-money.still{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:7px 12px;align-items:center}.pc-money.still .pc-rack{grid-area:1/2/3/3;width:auto;--chip:min(7vw,36px)}#padHand:has(.pc-hands) .pc-money.still .pc-spot{display:none}#padHand:has(.pc-hands) .pc-money.still .pc-total{grid-row:1}.pc-money.still .pc-pile{min-height:52px}
+.pc-money.still{grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:7px 12px;align-items:center}.pc-money.still .pc-rack{grid-area:1/2/3/3;width:auto;--chip:min(7vw,36px)}#padHand:has(.pc-hands) .pc-money.still .pc-spot{display:none}.pc-money.still:not(:has(.pc-spot)) .pc-total{grid-row:1/3}#padHand:has(.pc-hands) .pc-money.still .pc-total{grid-row:1/3}.pc-money.still .pc-pile{min-height:52px}
 .pc-spot.still{min-height:0;min-width:0;padding:7px 20px;grid-auto-flow:column;align-items:end;--chip:32px;border-style:solid;border-color:#e6ca9059}
 
 /* Choices */
 .pc-note{margin:8px 2px;color:#e8dfc6;text-align:center}
 .pad-cards .pad-moves{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
 .pad-cards .pad-moves.wide{grid-template-columns:1fr}
+.pad-cards .pad-moves:not(.wide):not(:has(.full)):has(>button:nth-child(4):last-child){grid-template-columns:1fr 1fr}
 .pad-cards .pad-moves button{min-height:60px;font-size:18px;border-color:#cfb37a66;background:linear-gradient(#24483c,#17342b);box-shadow:0 2px 0 #06140f}
 .pad-cards .pad-moves button:active{transform:translateY(2px);box-shadow:none}
 .pad-cards .pad-moves button:is(.main,.lead){background:linear-gradient(#f3dca9,#dcb970);color:#252e22;border-color:#ffe9b8;font-weight:800}
@@ -115,4 +121,4 @@ button.pc-pile:active .chipStack{translate:0 -6px}button.pc-pile:disabled{opacit
 .opt-end{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}#cardAudioDialog .opt-end .primary{background:linear-gradient(#f3dca9,#dcb970);color:#252e22}#cardAudioDialog .opt-end button{font-size:16px;min-height:52px}
 .pad-rotated #cardAudioDialog[open]{position:fixed;inset:50% auto auto 50%;margin:0;width:min(440px,94dvh);max-height:90dvw;transform:translate(-50%,-50%) rotate(90deg)}
 @media (min-width:700px){html:not(.pad-wide) .pad-cards #pad{max-width:640px;margin:auto}}
-@media (prefers-reduced-motion:reduce){.pc,.pc.deal,.pad-cards body.mine #padTurn{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){.pc,.pc.deal,.pad-cards body.mine #padTurn,.pad-cards:not(.pad-board) body.mine #padTurn::after{animation:none;transition:none}}

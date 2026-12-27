@@ -30,7 +30,7 @@
       try { localStorage.setItem("tv-pad-name", name); } catch {}
       $("padSeat").textContent = seat + 1 + "번 자리";
       const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
-      if (cards) { cardGame = cards; cardScripts().then(() => TvPadOptions.start()).catch(fail); }
+      if (cards) { cardGame = cards; cardScripts().then(() => { TvPadOptions.start(); try { cardAudio.warm(); } catch {} }).catch(fail); } // full screen first: the browser grants it only shortly after the tap
       const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
       if (table) boardScripts(table).then(() => TvPadOptions.start()).catch(fail);
       waiting(0, joined.meta.needed);
@@ -73,7 +73,7 @@
     document.head.append(tag);
   });
   const cardScripts = () => (cardsReady ??= (async () => {
-    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=1" });
+    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=3" });
     const styled = new Promise((ok) => { own.onload = own.onerror = ok; });
     root.dataset.table = { blackjack: "blackjack", tichu: "tichu", gostop: "gostop" }[cardGame] || "card-table";
     root.dataset.kit = { blackjack: "ww-22", poker: "ww-23" }[cardGame] || "";
@@ -82,7 +82,7 @@
     await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
-    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=3"]) {
+    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=3"]) {
       // The music player picks its list by the page's address; a phone plays the card tables' music.
       const here = src === "game-bgm.js" && location.href;
       if (here) history.replaceState(null, "", "blackjack.html");
@@ -93,7 +93,7 @@
   // Splendor, Century and Catan bring the original game's page to the phone (tv-pad-board.js).
   let boardReady;
   const boardScripts = (table) => (boardReady ??= (async () => {
-    for (const href of ["tv-pad-cards.css?v=1", "tv-pad-board.css?v=1"]) {
+    for (const href of ["tv-pad-cards.css?v=3", "tv-pad-board.css?v=1"]) {
       const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
       const styled = new Promise((ok) => { sheet.onload = sheet.onerror = ok; });
       document.head.append(sheet);
@@ -103,7 +103,7 @@
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
     $("padSeat").after($("padTurn"));
-    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "tv-pad-board.js?v=1"]) await loadScript(src);
+    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "tv-pad-board.js?v=1"]) await loadScript(src);
     await TvPadBoard.open(table, (message) => request(message));
   })());
   let latest, cardsDone = false, ended = false;

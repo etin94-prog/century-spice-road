@@ -3,7 +3,7 @@
 // gostop.html as they are, so a change there shows here too. Only the seating differs: nobody sits at the screen, every
 // seat is drawn alike under its phone's name, and there are no choice buttons. card-tv.mjs runs the game and calls
 // paint(session, the session before, the action between them); the promise settles when the motion is over.
-import * as T from "./card-tv-rules.mjs?v=2";
+import * as T from "./card-tv-rules.mjs?v=3";
 
 const $ = (id) => document.getElementById(id);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -167,7 +167,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
     patch($("hands"), range(s.n).map((i) => {
       const p = g.seats?.[i], stake = s.bets[i];
       // Until the dealer has shown the last card, the stacks must not tell how it ends.
-      const own = hush && p.hands.length ? p.before - p.insurance - p.hands.reduce((n, h) => n + h.bet, 0) : p?.chips ?? 500;
+      const own = hush && p.hands.length ? p.before - p.insurance - p.hands.reduce((n, h) => n + h.bet, 0) : (p?.chips ?? 500) - (bet ? stake || 0 : 0);
       const body = bet
         ? '<div class="tvBet">' + (stake ? chips(stake, 6) + "<b>" + stake + "칩 베팅</b>" : own < 2 && !s.hold.rounds ? "<span>쉬는 중</span>" : "<span>" + (at === i ? "베팅 중…" : "대기") + "</span>") + "</div>"
         : p.hands.length ? p.hands.map((h, k) => {

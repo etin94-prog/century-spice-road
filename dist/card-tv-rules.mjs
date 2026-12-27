@@ -252,6 +252,8 @@ const phone = {
     const p = g.seats?.[seat], chips = p?.chips ?? 500, playing = mine && g.phase === "play";
     const out = g.phase !== "bet" ? p && !p.hands.length : !s.hold.rounds && chips < 2;
     view.stake = g.phase === "bet" ? s.bets[seat] || 0 : p?.hands.reduce((n, h) => n + h.bet, 0) || 0;
+    // The rules take the money when the cards are dealt; the player has already put the chips down.
+    if (g.phase === "bet" && !mine) view.chips = chips - view.stake;
     if (g.phase !== "bet" && g.dealer.length) {
       const v = Blackjack.score(g.holeDown ? g.dealer.slice(0, 1) : g.dealer);
       view.table = { label: "딜러 " + v.total, cards: g.dealer.map((c, i) => (i === 1 && g.holeDown ? null : c)) };
@@ -263,7 +265,7 @@ const phone = {
       view.hand = h.cards;
       view.prompt = "내 합계 " + (v.soft && v.total < 21 ? "소프트 " : "") + v.total + (p.hands.length > 1 && playing ? " · 손패 " + (g.index + 1) + "/" + p.hands.length : "");
     }
-    view.info.push({ label: "내 칩", items: [chips + "칩"] });
+    view.info.push({ label: "내 칩", items: [view.chips + "칩"] });
     if (!mine) return;
     if (g.phase === "bet") {
       const max = 2 * Math.floor(chips / 2);
@@ -273,7 +275,7 @@ const phone = {
       view.prompt += " · 딜러 카드가 A입니다.";
       move("decline", "보험 패스");
       if (chips >= p.stake / 2) move("insure", "보험 " + p.stake / 2 + "칩");
-    } else for (const a of Blackjack.actions(g)) move(a, { hit: "히트 · 한 장", stand: "스탠드", double: "더블", split: "스플릿", surrender: "서렌더" }[a], "베팅", { lead: a === "hit" });
+    } else for (const a of Blackjack.actions(g)) move(a, { hit: "히트", stand: "스탠드", double: "더블", split: "스플릿", surrender: "서렌더" }[a], "베팅", { lead: a === "hit" });
   },
   hula(s, g, seat, mine, view, move, who) {
     const p = g.players[seat], top = g.discard.at(-1);
