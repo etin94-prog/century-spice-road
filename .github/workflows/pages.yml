@@ -65,7 +65,7 @@ jobs:
             elif [ "$CARDS_ONLY" = true ]; then
               # Popular card games and their TV mode, with the lobby row and the phone pad they share.
               cards='dist/(index\.html|ww-shelf\.css|friends(-engine)?\.(html|js)|card-audio\.js|(blackjack|card-table|card-tv|gostop|tichu|tv-pad)[a-z-]*\.(html|css|m?js))'
-              if [ -z "$changed" ] || grep -qvE "^($cards|qa/card-tv-[a-z]+\.(cjs|mjs)|tools/deploy-scope\.sh|\.github/workflows/pages\.yml)$" <<< "$changed"; then
+              if [ -z "$changed" ] || grep -qvE "^($cards|qa/card-tv-[a-z]+\.(cjs|mjs)|qa/poker-short-allin\.cjs|tools/deploy-scope\.sh|\.github/workflows/pages\.yml)$" <<< "$changed"; then
                 echo "::error::Unexpected files in the popular card game release."
                 exit 1
               fi

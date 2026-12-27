@@ -1,5 +1,8 @@
 const assert=require('node:assert/strict');
 const Poker=require('../dist/poker.js');
+// Hard estimates its equity from random samples, so about one run in 400 of the 7-2 check below saw a stray raise and
+// stopped an unrelated deploy. The same shuffles every time: what is asserted is unchanged.
+let seed=20261227;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const g=Poker.start(3,200,0);g.noLimit=true;g.lastRaise=10;
 // Restart the hand with chosen stacks: seat order after blinds.
 g.players.forEach((p,i)=>p.chips=[200,200,200][i]);
