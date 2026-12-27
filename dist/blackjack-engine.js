@@ -238,7 +238,7 @@ const Blackjack=(()=>{
       settle(result);p.chips=result.chips;
     }
     g.phase='result';
-    if(g.round<5&&g.seats.every(p=>p.chips>=2)){g.phase='bet';s.bets=[]}
+    if(!s.hold&&g.round<5&&g.seats.every(p=>p.chips>=2)){g.phase='bet';s.bets=[]}
     return true;
   }
   function sharedAI(s,level){

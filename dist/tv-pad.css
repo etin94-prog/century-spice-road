@@ -35,3 +35,24 @@ body.mine #padTurn{background:var(--mine);color:#fff}
 .pad-taken{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:1px dashed #3c544b;color:#5f7268;font-size:13px}
 .pad-step{text-align:left;font-size:18px!important}
 .pad-back{width:100%;margin-top:6px;color:var(--soft)}
+/* Popular card games (tv-pad-cards.js): the hand as cards. A lifted card rises and is outlined in gold. */
+.pc-hand{display:flex;flex-wrap:wrap;gap:8px 6px;padding:12px 0 4px}
+.pc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;min-height:92px;padding:4px;border-radius:9px;border:1px solid #c9bda2;background:#fbf6ea;color:#1d1a16;line-height:1;transition:transform .12s}
+.pc b{font-size:28px}.pc i{font-style:normal;font-size:26px;margin-top:4px}.pc.red{color:#c22f2b}
+.pc small{font-size:12px;margin-top:5px;font-weight:700}
+.pc-hand.many .pc{width:calc((100% - 36px)/7);min-width:44px;min-height:78px;padding:2px}.pc-hand.many .pc b{font-size:23px}.pc-hand.many .pc i{font-size:21px}
+.pc.sp{background:#26324a;color:#ffe3a0;border-color:#e9c46a}.pc.s54{background:#5a2430}.pc.s55{background:#1f4a3a}
+.pc.hw{width:62px;padding:2px;background:#8e2a24;border-color:#5d1713;color:#fff}.pc.hw img{width:100%;height:auto;border-radius:5px;display:block}
+.pc-hand.many .pc.hw{width:calc((100% - 24px)/5);min-width:52px}
+.pc.match::after{content:"";position:absolute;top:-5px;right:-3px;width:14px;height:14px;border-radius:50%;background:var(--gold);border:2px solid var(--bg)}
+.pc[aria-pressed=true]{transform:translateY(-10px);outline:3px solid var(--gold);outline-offset:1px}
+.pc em{position:absolute;top:-10px;left:-4px;min-width:24px;height:24px;border-radius:12px;background:var(--gold);color:#1b1407;font:700 15px/24px system-ui;text-align:center}
+.pc-note{margin:8px 2px;color:var(--soft)}
+.pad-moves button.main{background:var(--gold);color:#1b1407;border-color:var(--gold)}
+.pad-moves button:has(img){display:flex;align-items:center;justify-content:center;gap:12px}.pad-moves button img{height:64px;width:auto;border-radius:4px}
+#padMoves>.pad-moves{margin:10px 0}
+.pc-wish{flex-direction:row;align-items:center;margin:10px 0}.pc-wish select{font:inherit;font-size:18px;min-height:48px;padding:0 12px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid #3c544b}
+#padMoves input[type=range]{width:100%;min-height:44px;padding:0;accent-color:var(--gold)}
+.pc-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}.pc-presets button{padding:4px}
+@media (orientation:landscape) and (max-height:520px){#pad{max-width:none}.pc-hand.many .pc{width:52px}.pc-hand.many .pc.hw{width:52px}}
+@media (prefers-reduced-motion:reduce){.pc{transition:none}}

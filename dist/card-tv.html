@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a22">
+  <title>TV 모드 · 인기 카드 게임</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="card-tv.css?v=1">
+</head>
+<body>
+  <main id="tv">
+    <header><a href="./#popular-cards" id="home">‹ 게임 목록</a><h1 id="name">TV 모드</h1><span id="round"></span><strong id="turn" role="status"></strong></header>
+    <section id="felt"></section>
+    <section id="seats"></section>
+    <footer><ol id="log"></ol><div id="bar"></div></footer>
+    <div id="call" aria-live="polite"></div>
+  </main>
+  <dialog id="lobby"></dialog>
+  <script src="game-speed.js?v=1"></script>
+  <script src="card-table-engine.js"></script>
+  <script src="blackjack-engine.js?v=tv-1"></script>
+  <script src="poker.js?v=eight-followup-1"></script>
+  <script src="hula.js?v=tv-1"></script>
+  <script src="tichu.js?v=tv-1"></script>
+  <script src="catan-cities.js?v=friends1"></script>
+  <script src="catan-engine.js?v=friends1"></script>
+  <script src="friends-engine.js?v=tv-1"></script>
+  <script src="tv-room.js?v=1"></script>
+  <script src="cept-qr.js"></script>
+  <script type="module" src="card-tv.mjs?v=1"></script>
+</body>
+</html>

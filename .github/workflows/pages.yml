@@ -189,6 +189,7 @@ jobs:
         run: |
           node qa/poker-short-allin.cjs
           node qa/hula-thanks.cjs
+          node qa/card-tv-rules.mjs
       - name: Check world-table rules
         if: steps.scope.outputs.ww == 'true'
         run: |

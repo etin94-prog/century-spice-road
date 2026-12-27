@@ -176,6 +176,7 @@ function setup() {
     '</select></label><div class="row">' +
     btn('solo', 'AI 대전 시작', 'gold') +
     btn('invite', '친구 초대') +
+    btn('tv', 'TV 모드') +
     (localStorage[key] ? btn('resume', '이전 판 계속') : '') +
     '</div><p>게스트는 이 기기에 저장됩니다. 상단 칩을 눌러 로그인하면 잔액이 서버에 저장됩니다.</p>'
   $('level').value = level
@@ -751,6 +752,7 @@ async function click(a) {
     else await click('copy')
     return
   }
+  if (a === 'tv') return location.assign('card-tv.html?game=gostop')
   if (a === 'begin') return api.begin(humans)
   if (a === 'solo' || a === 'invite') {
     localStorage.gsLevel = level = $('level').value

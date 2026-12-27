@@ -77,3 +77,10 @@
 
 #worldwide .ww-list h2 { padding-bottom: 2px; }
 #worldwide .ww-list small { padding: 0 10px 10px; color: #d5decf; font-size: 12px; }
+
+/* TV mode of the five popular card games. */
+.card-tv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 16px; padding: 12px 14px; border: 1px solid #839786; border-radius: 10px; background: #183c34; color: #f6ecd5; }
+.card-tv-row p { flex: 1 1 280px; margin: 0; font-size: 15px; line-height: 1.45; word-break: keep-all; }
+.card-tv-row b { color: #f0d49c; margin-right: 6px; }
+.card-tv-row a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #f0d49c; color: #1d2b22; font-weight: 700; text-decoration: none; }
+.card-tv-row a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }

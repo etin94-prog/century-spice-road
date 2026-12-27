@@ -15,9 +15,11 @@ const FriendRules=(()=>{
   try{Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);return work()}
   finally{Math.random=was}
  }
- function start(mode,n,seed,round=1){
+ // hold (TV mode, card-tv-rules.mjs): stop at every round's result until next() deals again, and play to
+ // hold.rounds rounds or, in Tichu, hold.target points. Rooms without it keep their own rules unchanged.
+ function start(mode,n,seed,round=1,hold=null){
   if(!modes.includes(mode)||!sizes(mode).includes(n))throw Error('잘못된 방 설정');
-  const id=gameId(mode),s={id,mode,n,seed,round,steps:0,queue:[],ready:[]};
+  const id=gameId(mode),s={id,mode,n,seed,round,steps:0,queue:[],ready:[],...(hold?{hold}:{})};
   seeded(seed,()=>{
    if(id==='catan')s.g=C.start(mode,n,n);
    if(id==='poker'){s.g=P.start(n,200,5);if(mode==='nl'){s.g.noLimit=true;s.g.lastRaise=10}}
@@ -29,7 +31,7 @@ const FriendRules=(()=>{
  }
  function actor(s){
   const {id,g}=s;
-  if(s.scores)return -1;
+  if(s.scores||s.hold&&g.phase==='result')return -1;
   if(s.queue.length)return s.queue[0];
   if(id==='catan')return C.actor(g);
   if(id==='blackjack')return g.phase==='bet'?s.bets.length:g.active;
@@ -46,7 +48,26 @@ const FriendRules=(()=>{
   if(id==='hula')return g.players.map(p=>p.wins);
   if(id==='tichu')return g.p.map((_,i)=>g.totals[i%2]);
   if(id==='poker')return g.players.map(p=>p.chips-p.buyin);
-  if(id==='blackjack')return g.seats.map(p=>p.chips-500);
+  if(id==='blackjack')return g.seats.map(p=>p.chips-500*(1+(p.refill||0)));
+ }
+ function over(s){
+  const {g,id,hold}=s;
+  if(id==='tichu')return Math.max(...g.totals)>=hold.target&&(g.totals[0]!==g.totals[1]||!hold.target);
+  return g.round>=hold.rounds||id==='poker'&&g.players.filter(p=>p.chips>0).length<2;
+ }
+ function next(s){
+  const {g,id}=s;
+  if(!s.hold||s.scores||g.phase!=='result')return false;
+  return seeded(s.seed+Math.imul(1+s.steps,0x9e3779b9),()=>{
+   if(id==='poker')P.deal(g);
+   if(id==='hula')H.deal(g);
+   if(id==='tichu'){T.deal(g);s.grand=[];s.exchange=[]}
+   if(id==='blackjack'){
+    for(const p of g.seats)if(p.chips<2){p.chips+=500;p.refill=(p.refill||0)+1}
+    g.phase='bet';s.bets=[]
+   }
+   s.queue=[];s.steps++;return true
+  })
  }
  function winner(s,i){
   if(s.id==='catan')return s.g.winner===i?'win':'loss';
@@ -96,7 +117,7 @@ const FriendRules=(()=>{
     if(!C.choices(g).some(x=>eq(x,a))||!C.play(g,a))return false
    }else if(id==='poker'){
     if(!P.play(g,a))return false;
-    if(g.phase==='result'&&g.round<5&&g.players.filter(p=>p.chips>0).length>=2)P.deal(g);
+    if(!s.hold&&g.phase==='result'&&g.round<5&&g.players.filter(p=>p.chips>0).length>=2)P.deal(g);
    }else if(id==='blackjack'){
     if(!B.shared(s,a))return false
    }else if(id==='hula'){
@@ -111,11 +132,11 @@ const FriendRules=(()=>{
     }
    }else{
     if(!tichu(s,a,i))return false;
-    if(g.phase==='result'&&(Math.max(...g.totals)<1000||g.totals[0]===g.totals[1])){
+    if(!s.hold&&g.phase==='result'&&(Math.max(...g.totals)<1000||g.totals[0]===g.totals[1])){
       T.deal(g);s.grand=[];s.exchange=[];s.queue=[]
     }
    }
-   s.steps++;s.scores=score(s);
+   s.steps++;s.scores=s.hold&&(g.phase!=='result'||!over(s))?undefined:score(s);
    return true
   })
  }
@@ -139,6 +160,6 @@ const FriendRules=(()=>{
    return m?{...m,wish:m.cards.includes(T.M)?14:0}:'pass'
   })
  }
- return {start,actor,auto,apply,winner,modes,sizes,levels,gameId}
+ return {start,actor,auto,apply,next,winner,modes,sizes,levels,gameId}
 })();
 if(typeof module!=='undefined')module.exports=FriendRules;
