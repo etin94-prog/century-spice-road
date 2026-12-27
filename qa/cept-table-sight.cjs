@@ -39,16 +39,23 @@ async function board(browser){
   assert.ok(await page.evaluate(()=>performance.now()-walkBegan)>steps*200,'every step was walked');
   // A creature sent to an empty land.
   await page.evaluate(()=>{const take=g=>C.choices(g).find(a=>a[0]==='transfer'&&g.tiles[a[2]].owner<0);G=find(take);window.M=take(G);put(G);});await settled();
-  await page.evaluate(()=>{C.play(G,M);put(G);});
-  const walker=page.locator('.marching-creature');await walker.waitFor();const from=await walker.boundingBox();await page.waitForTimeout(350);const later=await walker.boundingBox();
-  assert.ok(Math.hypot(later.x-from.x,later.y-from.y)>8,'it is on its way');await settled();
+  // Read inside the page, frame by frame: a busy machine would miss a second-long walk from outside.
+  const way=await page.evaluate(async()=>{
+    C.play(G,M);put(G);const at=[],until=performance.now()+15000;
+    while(performance.now()<until){const n=document.querySelector('.marching-creature');if(n){const r=n.getBoundingClientRect();at.push([r.x,r.y]);}else if(at.length)break;await new Promise(requestAnimationFrame);}
+    return at;
+  });
+  assert.ok(way.length>1,'the creature is seen walking');
+  assert.ok(Math.max(...way.map(([x,y])=>Math.hypot(x-way[0][0],y-way[0][1])))>8,'it is on its way');await settled();
   assert.equal(await page.locator('.marching-creature,.tile.marching').count(),0);
   assert.equal(await page.evaluate(()=>!!document.querySelectorAll('#map .tile')[M[2]].querySelector('.summoned')),true);
   // A destroyed card.
   const broken=await page.evaluate(()=>{G=find(g=>C.choices(g).some(a=>a[0]==='breakCard'),shatter);put(G);window.M=C.choices(G).find(a=>a[0]==='breakCard');return C.cards[G.players[G.spellTarget].hand[M[1]]].name;});await settled();
-  await page.evaluate(()=>{C.play(G,M);put(G);});await page.locator('.card-break').waitFor();
-  assert.ok((await page.locator('.card-break strong').textContent()).includes(broken+' 파괴'));assert.equal(await page.locator('.card-shard').count(),8);
-  const face=await page.locator('.card-break-face').boundingBox();assert.ok(Math.abs(face.x+face.width/2-550)<60,'in the middle of the screen');
+  const shown=await page.evaluate(async()=>{
+    C.play(G,M);put(G);let n;for(const until=performance.now()+15000;performance.now()<until&&!(n=document.querySelector('.card-break'));)await new Promise(requestAnimationFrame);
+    const face=n.querySelector('.card-break-face');return {text:n.querySelector('strong').textContent,shards:n.querySelectorAll('.card-shard').length,middle:n.getBoundingClientRect().left+face.offsetLeft+face.offsetWidth/2};
+  });
+  assert.ok(shown.text.includes(broken+' 파괴'));assert.equal(shown.shards,8);assert.ok(Math.abs(shown.middle-550)<60,'in the middle of the screen');
   await settled();assert.equal(await page.locator('.card-break').count(),0);
   // Weapons in the hands of a wolf.
   const flown=await page.evaluate(async()=>{
