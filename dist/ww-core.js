@@ -37,6 +37,7 @@
      ui.duo -> true when the second seat is a person at this device: both turns take taps, no AI
        is asked, no stats are counted. ui.mine -> true when the seat to move is played by taps.
      ui.me -> the seat whose own cards this paint shows: the seat to move in a duo game, else 0.
+     ui.unrecorded = true (set by the module) -> no record or stats line either: a TV table (ww-tv.mjs).
      Hidden-hand games register with feel.secret: in a duo game a curtain then covers the table
      whenever the turn passes to the other person, until that person taps 준비됐어요.
    ui.inProgress -> true while a started game is unfinished. */
@@ -568,8 +569,8 @@ export function runTable(def, signal) {
   }, { signal });
   // Count the finished game once, and show the streak and any new record on the result.
   function tally(kind) {
-    // A game between two people is no record against the computer.
-    if (counted || duo) return;
+    // A game between two people is no record against the computer (also a TV table: ui.unrecorded).
+    if (counted || duo || ui.unrecorded) return;
     counted = true;
     const s = readStats(id, level);
     s.games++;
@@ -586,7 +587,7 @@ export function runTable(def, signal) {
   function showMeta() {
     const text = document.querySelector('#result > .result-text');
     if (!text || !ended) return;
-    const line = duo ? '' : statsLine(readStats(id, level));
+    const line = duo || ui.unrecorded ? '' : statsLine(readStats(id, level));
     if (line) text.dataset.meta = line;
     else delete text.dataset.meta;
     if (fresh) text.dataset.record = '신기록';

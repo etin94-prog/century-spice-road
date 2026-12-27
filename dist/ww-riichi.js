@@ -1,6 +1,7 @@
 import { decorateTile } from './ww-tile-art.js';
 import { register, range, seats, element } from './ww-core.js';
 import { Mahjong, MahjongAI } from './ww-mahjong-engine.js';
+import { wwTv } from './ww-tv.mjs?v=1';
 const zNames = ['', '東', '南', '西', '北', '白', '發', '中'];
 const winds = ['동', '남', '서', '북'];
 function tile(p) {
@@ -110,6 +111,14 @@ register(
       engine,
       // The last position at which the engine waited for me (see snapshot), or null.
       snap = null;
+    // TV mode (ww-tv.mjs): the first seats are phones, the rest computers. A phone's question waits in
+    // line while another phone answers (several seats may be asked about one discard).
+    const tv = wwTv.active(20);
+    let humans = [],
+      pending = [],
+      phones = 0,
+      names = [];
+    const nameOf = (id) => (tv ? (id < phones ? names[id] : 'AI ' + (id - phones + 1)) : seats[id]);
     const me = () => human._menfeng,
       // Where a seat sits relative to me: 1 right, 2 across, 3 left; others are heard from there.
       rel = (l) => (4 + l - me()) % 4,
@@ -120,6 +129,7 @@ register(
       if (meld) ui.fx(ui.board.querySelector('.mj-seat.seat-' + places[rel(l)] + ' .mj-melds .mj-meld:last-child'), 'pop');
     }
     function ask(player, opts, text) {
+      if (tv) return tvAsk(player, opts, text);
       choices = opts;
       message = text;
       riichiArmed = false;
@@ -146,7 +156,7 @@ register(
     class Human extends MahjongAI {
       // A game replaced by a new one (동풍전 ↔ 반장전) may still deliver a message: ignore it.
       action(msg, callback) {
-        if (this === human) super.action(msg, callback);
+        if (this === human || humans.includes(this)) super.action(msg, callback);
       }
       discardOptions() {
         const opts = [];
@@ -202,7 +212,7 @@ register(
         if (ron) ui.seq('bell', 2, { step: 0.09, rise: 5, delay: 0.12, gain: 0.8 });
         else ui.sfx('turn', { delay: 0.12 });
         ui.buzz(ron ? 'heavy' : 'tap');
-        ask(this, opts, seats[this.model.player_id[data.l]] + '의 ' + tile(p) + ' — ' + calls + ' 할까요? (넘기기 가능)');
+        ask(this, opts, nameOf(this.model.player_id[data.l]) + '의 ' + tile(p) + ' — ' + calls + ' 할까요? (넘기기 가능)');
         ui.fx(ui.board.querySelector('.mj-river .latest'), 'glow');
       }
       action_fulou(data) {
@@ -240,14 +250,14 @@ register(
       }
       action_hule(data) {
         const m = this.model,
-          who = seats[m.player_id[data.l]] ?? '',
+          who = nameOf(m.player_id[data.l]) ?? '',
           hand = parseHand(data.shoupai);
         if (!start) start = m.defen.slice();
         const han = (data.hupai || []).reduce((a, h) => a + (h.fanshu > 0 ? h.fanshu : 0), 0);
         outcome = {
           winner: data.l,
           title: who + ' ' + (data.baojia == null ? '쯔모' : '론'),
-          from: data.baojia == null ? '' : seats[m.player_id[data.baojia]] + '에게서',
+          from: data.baojia == null ? '' : nameOf(m.player_id[data.baojia]) + '에게서',
           points: data.defen,
           size: data.damanguan ? '역만' : (han ? han + '판' : '') + (data.fu ? ' ' + data.fu + '부' : ''),
           yaku: (data.hupai || []).map((h) => ko(h.name) + (h.fanshu > 0 ? ' ' + h.fanshu : ' 역만')),
@@ -314,12 +324,14 @@ register(
       outcome = start = final = rank = null;
       acted = false;
       snap = null;
+      pending = [];
     }
     // A new engine with me and three computers at the table, for the chosen length.
     function table() {
-      human = new Human();
+      humans = tv ? range(phones).map(() => new Human()) : [];
+      human = tv ? humans[0] : new Human();
       const game = (engine = new Mahjong.Game(
-        [human, ...range(3).map(() => new Computer())],
+        tv ? [...humans, ...range(4 - phones).map(() => new Computer())] : [human, ...range(3).map(() => new Computer())],
         (result) => {
           if (ui.signal.aborted || game !== engine) return;
           // The seats show the closing totals, the same numbers the result line reports.
@@ -327,6 +339,13 @@ register(
           rank = result.rank.slice();
           choices = [];
           ui.paint();
+          if (tv) {
+            pending = [];
+            const order = range(4).sort((a, b) => rank[a] - rank[b]);
+            ui.finish(order.map((id) => rank[id] + '위 ' + nameOf(id) + ' ' + final[id]).join(' · '), 'draw');
+            wwTv.changed();
+            return;
+          }
           // The end jingle and colour by rank: first wins, last loses, the middle places are a draw.
           const place = result.rank[0],
             avg = tally(place, result.defen[0]);
@@ -428,8 +447,154 @@ register(
         if (!ui.signal.aborted && game === engine) game.call_players(s.game._status, [0, 1, 2, 3].map((l) => told(waiting, l)));
       });
     }
-    ui.save(() => snap);
-    if (!ui.restore(resume)) boot();
+    // ── TV mode ──
+    // The tiles of a hand as codes, the drawn tile apart (the same reading as the hand on the table).
+    function handCodes(shoupai) {
+      const counts = shoupai._bingpai,
+        codes = [];
+      for (const s of 'mpsz')
+        for (let n = 1; n < counts[s].length; n++)
+          for (let i = 0; i < counts[s][n]; i++) codes.push(s + (s !== 'z' && n === 5 && i < counts[s][0] ? 0 : n));
+      const zimo = typeof shoupai._zimo === 'string' && shoupai._zimo.length === 2 ? shoupai._zimo : null;
+      if (zimo && codes.includes(zimo)) codes.splice(codes.lastIndexOf(zimo), 1);
+      return { codes, zimo };
+    }
+    function tvAsk(player, opts, text) {
+      try {
+        snap = snapshot();
+      } catch (e) {
+        console.error(e);
+        snap = null;
+      }
+      if (opts.length === 1 && opts[0][0] === '계속') {
+        // The hand's result stays on the TV a moment, then the next hand deals itself.
+        message = text;
+        const game = engine;
+        setTimeout(() => {
+          if (!ui.signal.aborted && game === engine) player._callback({});
+        }, 4500);
+      } else {
+        pending = pending.filter((p) => p.player !== player);
+        pending.push({ player, opts, text });
+      }
+      if (!ui.signal.aborted) ui.paint();
+      wwTv.changed();
+    }
+    const tvStatus = () =>
+      pending[0]
+        ? nameOf(humans.indexOf(pending[0].player)) + '님이 폰에서 고르는 중'
+        : final
+          ? '대국 종료'
+          : outcome
+            ? message
+            : 'AI가 생각하는 중';
+    const moveOf = (label, reply) =>
+      reply.dapai
+        ? {
+            label: (reply.dapai.endsWith('*') ? '리치 ' : '') + tile(reply.dapai.slice(0, 2)) + (reply.dapai.includes('_') ? ' (뽑은 패)' : ''),
+            group: reply.dapai.endsWith('*') ? '리치하고 버리기' : '버리기',
+          }
+        : { label, group: '선언' };
+    function tvView(k) {
+      const h = humans[k],
+        m = h?.model;
+      if (!m?.shoupai?.[h._menfeng] || !m.he?.[0]) return { turn: '패를 나누는 중', prompt: '', hand: null };
+      const pend = pending[0]?.player === h ? pending[0] : null,
+        sp = h.shoupai,
+        { codes, zimo } = handCodes(sp),
+        wind = winds[m.zhuangfeng] || '동',
+        shown = [];
+      if (!outcome && !final)
+        try {
+          const x = Mahjong.Util.xiangting(sp);
+          shown.push(x === -1 ? '화료형' : x === 0 ? '텐파이' : x + '향청');
+          if (x === 0 && !sp._zimo) {
+            const waits = Mahjong.Util.tingpai(sp) || [];
+            if (waits.length) shown.push('대기 ' + waits.map(tile).join(' '));
+          }
+        } catch {}
+      const points = (l) => (final ? final[m.player_id[l]] : m.defen[m.player_id[l]]);
+      const view = {
+        turn: final ? '대국 종료' : pend ? '내 차례' : outcome ? '국 종료' : m.lunban >= 0 ? nameOf(m.player_id[m.lunban]) + '의 차례' : '패를 나누는 중',
+        prompt: pend ? pend.text : outcome || final ? message : '',
+        hand: { label: '내 손패 · ' + winds[h._menfeng] + '가', items: [...codes.map(tile), ...(zimo ? ['뽑은 패 ' + tile(zimo)] : [])] },
+        info: [
+          ...(shown.length ? [{ label: '내 손 상태', secret: true, items: shown }] : []),
+          { label: wind + (m.jushu + 1) + '국 · 남은 패 ' + (m.shan?.paishu ?? '-'), secret: false, items: ['도라 표시 ' + (m.shan?.baopai || []).filter(Boolean).map(tile).join(' ')] },
+          { label: '점수', secret: false, items: range(4).map((l) => winds[l] + ' ' + nameOf(m.player_id[l]) + ' ' + points(l)) },
+        ],
+        moves: pend ? pend.opts.map(([label, reply]) => moveOf(label, reply)) : [],
+        log: outcome ? [outcome.title + (outcome.points ? ' · ' + outcome.points + '점' : ''), ...(outcome.yaku || [])].slice(0, 4) : [],
+      };
+      if (final && rank)
+        view.over = {
+          title: rank[k] + '위',
+          win: rank[k] === 1,
+          lines: range(4).sort((a, b) => rank[a] - rank[b]).map((id) => rank[id] + '위 ' + nameOf(id) + ' ' + final[id] + '점'),
+        };
+      return view;
+    }
+    function tvAnswer(k, i) {
+      const pend = pending[0];
+      if (!pend || pend.player !== humans[k] || !pend.opts[i]) return;
+      pending.shift();
+      acted = true;
+      const reply = pend.opts[i][1];
+      if (reply.dapai?.endsWith('*')) {
+        ui.sfx('clack');
+        ui.sfx('riichiStick', { delay: 0.1 });
+      } else if (reply.dapai) ui.sfx('clack');
+      else if (reply.fulou || reply.gang) ui.seq('clack', 2, { step: 0.06, rise: 2 });
+      ui.paint();
+      pend.player._callback(reply);
+      wwTv.changed();
+    }
+    function installTv() {
+      // People at phones play each other: no record against the computer on this PC.
+      ui.unrecorded = true;
+      // Every phone seat hears the same table events: one sound per event, not one per seat.
+      const recent = new Set();
+      for (const key of ['sfx', 'seq']) {
+        const raw = ui[key].bind(ui);
+        ui[key] = (...args) => {
+          const sign = key + JSON.stringify(args);
+          if (recent.has(sign)) return;
+          recent.add(sign);
+          setTimeout(() => recent.delete(sign), 60);
+          return raw(...args);
+        };
+      }
+      wwTv.install({
+        id: 20,
+        name: '리치 마작',
+        least: 1,
+        most: 4,
+        begin(p, n) {
+          phones = p;
+          names = n;
+          boot();
+          ui.paint();
+        },
+        resume(state, p, n) {
+          phones = p;
+          names = n;
+          resume(JSON.parse(state));
+          ui.paint();
+          return true;
+        },
+        actor: () => (pending[0] ? humans.indexOf(pending[0].player) : -1),
+        view: tvView,
+        answer: tvAnswer,
+        state: () => (snap ? JSON.stringify(snap) : null),
+        done: () => !!final,
+      });
+    }
+    ui.save(() => (tv ? null : snap));
+    if (tv) installTv();
+    else {
+      wwTv.offer();
+      if (!ui.restore(resume)) boot();
+    }
     ui.signal.addEventListener('abort', () => engine.stop(), { once: true });
     // A long press on a river (or meld or dora) tile shows it large above the finger.
     function zoomable(table) {
@@ -474,8 +639,13 @@ register(
     // left, 하가 (plays after me) on the right, my own river just above my hand.
     const places = ['me', 'right', 'top', 'left'];
     return () => {
+      if (!human) {
+        ui.status('폰이 모이면 시작합니다');
+        ui.section('TV 방을 준비하는 중');
+        return;
+      }
       const m = human.model;
-      ui.status(riichiArmed ? '리치 · 빛나는 패 중 하나를 버리세요' : message);
+      ui.status(tv ? tvStatus() : riichiArmed ? '리치 · 빛나는 패 중 하나를 버리세요' : message);
       if (!m.shoupai?.[human._menfeng] || !m.he?.[0]) {
         ui.section(modes[mode].name + ' 시작 · 패를 나누는 중');
         return;
@@ -517,7 +687,7 @@ register(
               (outcome && outcome.winner === l ? ' winner' : ''),
           ),
           head = element('div', 'mj-seat-head');
-        head.append(element('span', 'mj-wind', winds[l]), element('b', 'mj-name', seats[id]));
+        head.append(element('span', 'mj-wind', winds[l]), element('b', 'mj-name', nameOf(id)));
         if (river.some((p) => p.includes('*'))) head.append(element('span', 'mj-riichi', '리치'));
         head.append(element('span', 'mj-points', String(points(l))));
         const delta = final && start ? final[id] - start[id] : settling ? m._fenpei[l] : 0;
@@ -525,7 +695,7 @@ register(
           head.append(element('span', 'mj-delta ' + (delta > 0 ? 'up' : 'down'), signed(delta)));
         if (final && rank) head.append(element('span', 'mj-rank', rank[id] + '위'));
         block.append(head);
-        if (rel && m.shoupai[l]) {
+        if ((rel || tv) && m.shoupai[l]) {
           // The model uses "_" for concealed tiles; render only anonymous backs.
           const counts=m.shoupai[l]._bingpai;
           const held=(counts._ || 0) + [...'mpsz'].reduce((sum,suit) =>
@@ -584,6 +754,8 @@ register(
         if (outcome.yaku.length) panel.append(element('span', 'mj-yaku', outcome.yaku.join(' · ')));
         table.append(panel);
       }
+      // The TV shows the table only: no hand, assists or keys (each phone has its own).
+      if (tv) return;
       // Assists above my hand: shanten, waits, furiten, the danger switch, and before my first
       // discard the 동풍전 / 반장전 switch.
       const util = Mahjong.Util,
