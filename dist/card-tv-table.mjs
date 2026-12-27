@@ -3,7 +3,7 @@
 // gostop.html as they are, so a change there shows here too. Only the seating differs: nobody sits at the screen, every
 // seat is drawn alike under its phone's name, and there are no choice buttons. card-tv.mjs runs the game and calls
 // paint(session, the session before, the action between them); the promise settles when the motion is over.
-import * as T from "./card-tv-rules.mjs?v=3";
+import * as T from "./card-tv-rules.mjs?v=4";
 
 const $ = (id) => document.getElementById(id);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -98,7 +98,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
   header.append(keys);
   const round = document.createElement("span");
   round.id = "tvRound";
-  if (game === "gostop") { header.querySelector("strong").after(round); return gostop(await import("./gostop.mjs?v=tv-2"), { name, fast }); }
+  if (game === "gostop") { header.querySelector("strong").after(round); return gostop(await import("./gostop.mjs?v=drag-1"), { name, fast }); }
 
   document.body.classList.add({ blackjack: "blackjack", poker: "poker", hula: "hula", tichu: "tichu" }[game]);
   header.querySelector("h1").textContent = title;
@@ -107,7 +107,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
   document.querySelector(".localSeat")?.remove();
   const felt = document.querySelector(".felt"), message = $("message") || $("msg");
   let drawn = new Map(), ranks = 0;
-  cardMotion.tune?.({ lead: 200, step: 80, many: 34, flight: 380, ease: "cubic-bezier(.25,.55,.35,1)", show: 0.12 });
+  cardMotion.tune?.({ lead: 200, step: 90, many: 38, flight: 480, ease: "cubic-bezier(.22,.61,.36,1)", show: 0.1, mix: 1150 });
   if (!fast) warm();
 
   const cue = (...a) => { if (!fast) cardAudio.cue(...a); };
@@ -199,7 +199,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
       if (typeof a === "number") cue("chip");
       const pause = shuffled ? cardMotion.shuffle($("shoePile").firstElementChild) : 0;
       if (shuffled) { $("shoeNotice").textContent = "6덱 다시 섞는 중"; $("shoeNotice").hidden = false; setTimeout(() => { $("shoeNotice").hidden = true; }, GameSpeed.ms(900) + pause); }
-      const time = cardMotion.deal([0, 1].flatMap((k) => rows.map((r) => r.children[k]).filter(Boolean)), { from: $("shoePile"), delay: pause + 120 });
+      const time = cardMotion.deal([0, 1].flatMap((k) => rows.map((r) => r.children[k]).filter(Boolean)), { from: $("shoePile"), delay: pause ? pause - 160 : 120 });
       if (g.seats.some((p) => p.hands[0] && Blackjack.score(p.hands[0].cards).total === 21)) cue("crown", { delay: time / 1000 });
       await settle(time);
     } else {

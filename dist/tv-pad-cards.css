@@ -47,6 +47,16 @@
 .pc-row{display:flex;justify-content:center;flex-wrap:wrap;gap:4px}
 .pc-table .pc-row{--w:46px}.pc-table .pc-row.many{--w:34px;gap:4px 3px}.pc-table .slot{width:46px;height:64px;border:1px dashed #eee1bf70;border-radius:5px;background:#00000026}
 .pc-table .pc.hw small{display:none}
+/* GoStop: the field is played on, so its cards are large enough for a finger. */
+.pc-table.floor .pc-row,.pc-table.floor .pc-row.many{--w:min(calc((100vw - 84px)/7),58px);gap:6px 5px}
+.pad-wide .pc-table.floor .pc-row,.pad-wide .pc-table.floor .pc-row.many{--w:min(calc((var(--vw)*.55 - 70px)/9),48px)}
+.pc.hw{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pc.hw img{pointer-events:none}
+.pc-table.floor .pc.hw{touch-action:auto}
+.pc.aim img,.pc.aimable img{box-shadow:0 0 0 3px #ffd677,0 0 14px 2px #ffd67799}.pc.aim{z-index:2}
+.pc.aimed{scale:1.18;z-index:3}.pc.aimed img{box-shadow:0 0 0 4px #fff,0 0 18px 5px #ffd677}
+.pc-table.floor.aimable{border-color:#ffd677}.pc-table.floor.aimed{border-color:#fff;box-shadow:0 0 0 2px #fff,0 0 18px 4px #ffd67780}
+.pc-flip{display:flex;align-items:center;gap:8px;--w:min(15vw,60px);order:-1;width:100%;justify-content:center;color:#ffe3a3}.pc-flip small{font-size:15px}.pc-flip .pc.hw small{display:none}
+.pad-wide .pc-flip{width:auto;--w:44px}
 /* Blackjack: every hand of mine with its stake. */
 .pc-hands{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 .pc-one{flex:1 1 40%;min-width:0;padding:10px 6px;border-radius:14px;border:2px solid transparent}

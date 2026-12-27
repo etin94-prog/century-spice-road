@@ -175,6 +175,8 @@ async function step(page, game, stay) {
   if (!x.mine || (stay && x.keys.some((k) => k.includes("순위 보기")))) return;
   const tap = (q) => page.locator(q).first().tap({ timeout: 1500 }).catch(() => {});
   if (await page.locator("#padMoves button.main:not(:disabled)").count()) return tap("#padMoves button.main:not(:disabled)");
+  // GoStop: a pile that can be taken is touched on the table itself.
+  if (await page.locator(".pc-table .aim").count()) return tap(".pc-table .aim");
   if (x.exchange) return tap('.pc-hand button[aria-pressed="false"]');
   const key = (t) => page.locator("#padMoves button", { hasText: t }).first().tap({ timeout: 1500 }).catch(() => {});
   for (const t of ["버리기", "가능한 패", "6장 더", "스탠드", "콜", "체크", "보험 패스", "넘기기", "한 장 받기"]) if (x.keys.some((k) => k.includes(t)) && !(t === "스탠드" && Math.random() < 0.5)) return key(t);

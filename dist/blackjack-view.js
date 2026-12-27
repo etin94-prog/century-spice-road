@@ -72,6 +72,7 @@ function recordLine(){
   return parts.join(' · ');
 }
 let painted=new Map(),streak=0,refusal;
+cardMotion.tune?.({mix:800,flight:320});
 const buzz=name=>cardAudio.buzz?.(name);
 function outcome(){
   const [mine,...rivals]=Blackjack.gains(g);

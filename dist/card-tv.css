@@ -24,9 +24,10 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 .tvName{display:flex;align-items:center;justify-content:center;gap:.4em;font-size:calc(var(--u)*2.7);line-height:1.2;min-width:0;max-width:100%}
 .tvName span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 [data-tv] .seatStyle{flex:none;font-size:calc(var(--u)*1.9);background:#0d3229;border:1px solid #cfb37a80;border-radius:1em;padding:.05em .6em}
-/* The seat to act is unmistakable from the sofa. */
-.tvSeat.active,[data-tv] .opponent.active{outline:max(3px,calc(var(--u)*.5)) solid #ffd98a;outline-offset:1px;box-shadow:0 0 calc(var(--u)*4) #ffd98a73;background:#224f3ccc}
-.tvSeat.winner,[data-tv] .opponent.winner{outline:max(3px,calc(var(--u)*.5)) solid #ffd677;background:#5b4a1da6}
+/* The seat to act is unmistakable from the sofa. Its ring is a shadow: an outline is measured round everything inside, so
+   a card flying to the seat would have the whole seat painted again in every frame. */
+.tvSeat.active,[data-tv] .opponent.active{outline:0;box-shadow:0 0 0 max(4px,calc(var(--u)*.6)) #ffd98a,0 0 calc(var(--u)*4) #ffd98a73;background:#224f3ccc}
+.tvSeat.winner,[data-tv] .opponent.winner{outline:0;box-shadow:0 0 0 max(4px,calc(var(--u)*.6)) #ffd677;background:#5b4a1da6}
 .tvSeat.out,[data-tv] .opponent.out{opacity:.6}
 
 /* Seats and dealt cards keep a layer of their own. Otherwise the browser paints the felt again whenever one card starts
@@ -118,8 +119,9 @@ body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;
 /* ---- GoStop: the original table without a hand along the bottom ---- */
 [data-tv=gostop] main.playing{max-width:none;height:100dvh}
 [data-tv=gostop] main:not(.drawing) #table:not([hidden]):not(#x){grid-template:"rivals rivals" auto "arena status" minmax(0,1fr) "mine mine" auto/minmax(0,1fr) 22%}
+[data-tv=gostop] main.three:not(.drawing) #table:not([hidden]):not(#x){grid-template:"top right" auto "arena right" minmax(0,1fr) "arena status" 9cqh "mine status" auto/minmax(0,1fr) 27%}
 [data-tv=gostop] #hand{display:none}
-[data-tv=gostop] main .seat{height:19cqh}[data-tv=gostop] main.three .seat{height:15cqh}
+[data-tv=gostop] main .seat{height:19cqh}[data-tv=gostop] main.three .seat{height:17cqh}
 [data-tv=gostop] main .player{font-size:clamp(12px,2.5cqh,28px)}[data-tv=gostop] main .player strong{font-size:clamp(18px,4.6cqh,52px)}[data-tv=gostop] main .player small{max-width:none;font-size:clamp(11px,2cqh,22px)}
 [data-tv=gostop] main .category{font-size:clamp(11px,2.2cqh,24px)}
 [data-tv=gostop] main #meta{font-size:clamp(12px,2.4cqh,26px)}[data-tv=gostop] main #notice{font-size:clamp(14px,3.3cqh,36px)}

@@ -125,7 +125,7 @@ function info(html) {
 }
 $('help').onclick = () =>
   info(
-    '<h2>한게임 모드 · 족보</h2><p>2인 신맞고는 손 10장, 바닥 8장, 7점부터 고·스톱입니다. 3인 고스톱은 손 7장, 바닥 6장, 3점부터입니다.</p><p>노란 점은 짝이 있는 패입니다. 짝이 없으면 한 번 눌러 빈자리에 냅니다. 두 짝 중 하나를 고를 때는 바닥패를 누르세요. 획득패 줄을 누르면 모두 크게 볼 수 있습니다.</p><p>광 3·4·5장은 3·4·15점이며 비 포함 삼광은 2점입니다. 열끗과 띠는 5장부터, 피는 10장부터 한 장에 1점씩입니다. 고도리 5점, 홍단·청단·초단 각 3점.</p><p>고마다 1점, 3고부터 매번 2배입니다. 피박·광박·멍따·흔들기·폭탄도 2배입니다. 3인 고박은 다른 사람 몫도 부담합니다. 나가리는 다음 판 2배입니다.</p><p>이 테이블의 자체 미션은 2인전에서 표시한 조건을 달성하고 승리하면 2배입니다. 첫 판에는 높은 월이 선이며 다음 판부터 승자가 선입니다.</p><p>칩은 판 종료 때 정산됩니다. 로그인하면 공용 지갑에 동기화됩니다. 초대방은 서로 신뢰하는 친구와 사용하세요.</p><a target="_blank" rel="noopener" href="https://mgostop.hangame.com/guide/combine/00_guide.html">공식 가이드 보기</a>',
+    '<h2>한게임 모드 · 족보</h2><p>2인 신맞고는 손 10장, 바닥 8장, 7점부터 고·스톱입니다. 3인 고스톱은 손 7장, 바닥 6장, 3점부터입니다.</p><p>노란 점은 짝이 있는 패입니다. 짝이 없으면 한 번 눌러 빈자리에 냅니다. 패를 앞으로 끌면 화살표가 먹을 바닥패를 가리키고, 놓으면 그대로 냅니다. 두 짝 중 하나를 고를 때는 화살표를 옮기거나 바닥패를 누르세요. 획득패 줄을 누르면 모두 크게 볼 수 있습니다.</p><p>광 3·4·5장은 3·4·15점이며 비 포함 삼광은 2점입니다. 열끗과 띠는 5장부터, 피는 10장부터 한 장에 1점씩입니다. 고도리 5점, 홍단·청단·초단 각 3점.</p><p>고마다 1점, 3고부터 매번 2배입니다. 피박·광박·멍따·흔들기·폭탄도 2배입니다. 3인 고박은 다른 사람 몫도 부담합니다. 나가리는 다음 판 2배입니다.</p><p>이 테이블의 자체 미션은 2인전에서 표시한 조건을 달성하고 승리하면 2배입니다. 첫 판에는 높은 월이 선이며 다음 판부터 승자가 선입니다.</p><p>칩은 판 종료 때 정산됩니다. 로그인하면 공용 지갑에 동기화됩니다. 초대방은 서로 신뢰하는 친구와 사용하세요.</p><a target="_blank" rel="noopener" href="https://mgostop.hangame.com/guide/combine/00_guide.html">공식 가이드 보기</a>',
   )
 $('audio').onclick = () => {
   info(
@@ -263,7 +263,10 @@ function seat(p, i) {
         .filter(Boolean)
         .join(' ') +
       '</small></span>',
-    'seat ' + (g.turn === i ? 'active' : ''),
+    // The next player sits to the right, the one after that across the table.
+    'seat at' +
+      ((i - Math.max(me, 0) + g.n) % g.n || 0) +
+      (g.turn === i ? ' active' : ''),
   )
 }
 const main = document.querySelector('main')
@@ -285,8 +288,12 @@ function layout() {
   $('full').textContent = full ? '전체 해제' : '전체화면'
   main.classList.toggle('immersive', immersive)
   // Fixed logical slots radiate from the deck. A capture never compacts the field.
-  const cols = horizontal ? 13 : 7,
-    rows = horizontal ? 2 : 4
+  // A wide field has two long rows; one nearer to a square (the shared screen, with a player beside it) has three.
+  const { clientWidth, clientHeight } = $('arena'),
+    three = horizontal && clientWidth < clientHeight * 2.3
+  main.classList.toggle('deep', three)
+  const cols = three ? 9 : horizontal ? 13 : 7,
+    rows = three ? 3 : horizontal ? 2 : 4
   const cells = Array.from({ length: cols * rows }, (_, i) => ({
     x: (i % cols) - (cols - 1) / 2,
     y: Math.floor(i / cols) - (rows - 1) / 2,
@@ -468,7 +475,7 @@ function show() {
     .join('')
   let hint = mine
     ? {
-        play: selected == null ? '낼 패를 고르세요' : '빛나는 자리를 누르세요',
+        play: selected == null ? '낼 패를 누르거나 앞으로 끄세요' : '빛나는 자리를 누르세요',
         pick: '뒤집은 패와 맞출 바닥패를 고르세요',
         cup: '국진을 어디에 넣을까요?',
         four: '총통입니다',
@@ -852,81 +859,41 @@ async function click(a) {
     a = g.phase === 'pick' ? a.slice(4) : selected + ':' + a.slice(4)
   if (choices(g).includes(a)) await submit(a)
 }
-// A drag uses the same legal destinations as tapping. Never auto-discard
-// on a failed drop, and suppress the compatibility click after a drag.
-let drag,
-  ignoreUntil = 0
+// Pulling a card forward plays it (gostop-drag.js). The arrow offers the same legal places as tapping; only a shake or
+// a bomb, which cost or win something of their own, still ask.
 $('hand').addEventListener('pointerdown', (e) => {
   const tile = e.target.closest('[data-act]')
   if (
     !tile ||
-    !e.isPrimary ||
-    e.button !== 0 ||
     busy ||
     g.phase !== 'play' ||
-    g.turn !== me
+    g.turn !== me ||
+    (id && room.k % room.n !== me)
   )
     return
-  const c = +tile.dataset.act.slice(4)
-  if (!month(c)) return
-  tile.setPointerCapture(e.pointerId)
-  drag = { x: e.clientX, y: e.clientY, c, id: e.pointerId, tile }
+  const c = +tile.dataset.act.slice(4),
+    opts = choices(g).filter((a) => +a.split(':')[0] === c)
+  hwatuDrag.start(e, {
+    tile,
+    src: face(c),
+    turned: main.classList.contains('rotate'),
+    aims: () =>
+      opts
+        .filter((a) => !a.split(':')[2])
+        .map((a) => ({
+          el: a.includes(':') ? find('slot' + a.split(':')[1]) : $('deck'),
+          value: a,
+        })),
+    done(a) {
+      if (a === undefined || busy || !choices(g).includes(a)) return
+      if (!opts.some((x) => x.split(':')[2])) return submit(a)
+      selected = c
+      show()
+    },
+  })
 })
-$('hand').addEventListener('pointermove', (e) => {
-  if (!drag || drag.id !== e.pointerId) return
-  if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 10) {
-    const img = new Image()
-    img.src = face(drag.c)
-    img.className = 'fly'
-    Object.assign(img.style, {
-      width: '54px',
-      height: '86px',
-      opacity: '.89',
-      transform: main.classList.contains('rotate')
-        ? 'rotate(99deg)'
-        : 'rotate(9deg)',
-    })
-    drag.ghost = img
-    document.body.append(img)
-    for (const a of choices(g))
-      if (a.startsWith(drag.c + ':') && g.board[+a.split(':')[1]]?.length)
-        find('slot' + a.split(':')[1])?.classList.add('target')
-  }
-  if (drag.ghost)
-    Object.assign(drag.ghost.style, {
-      left: e.clientX - 27 + 'px',
-      top: e.clientY - 43 + 'px',
-    })
-})
-function drop(e) {
-  if (!drag || e.pointerId !== drag.id) return
-  const { ghost, c } = drag
-  drag = null
-  if (!ghost) return
-  ghost.remove()
-  ignoreUntil = performance.now() + 350
-  const slot = document
-    .elementFromPoint(e.clientX, e.clientY)
-    ?.closest('#field button')
-  const unmatched = !hasMatch(c)
-  const a = unmatched
-    ? choices(g).find((x) => x.startsWith(c + ':'))
-    : c + ':' + slot?.dataset.act.slice(4)
-  if (
-    e.type === 'pointerup' &&
-    (!unmatched ||
-      document.elementFromPoint(e.clientX, e.clientY)?.closest('#arena')) &&
-    choices(g).includes(a) &&
-    (!id || room.k % room.n === me)
-  )
-    submit(a)
-  else show()
-}
-$('hand').addEventListener('pointerup', drop)
-$('hand').addEventListener('pointercancel', drop)
 $('hand').addEventListener('dragstart', (e) => e.preventDefault())
 document.addEventListener('click', (e) => {
-  if (performance.now() < ignoreUntil) return
   const a = e.target.closest('[data-act]')?.dataset.act
   if (a) {
     $('error').textContent = ''

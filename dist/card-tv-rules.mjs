@@ -345,11 +345,12 @@ const phone = {
     if (!mine) return;
     const legal = choices(g);
     if (g.phase === "play") {
-      view.prompt = "낼 패를 고르세요. 점이 있는 패는 바닥에 짝이 있습니다.";
+      view.prompt = "낼 패를 누르거나 위로 끌어 놓으세요. 점이 있는 패는 짝이 있습니다.";
       view.select = { game: "hwatu", on: true, options: gostopOptions(g, legal) };
     } else if (g.phase === "pick") {
-      view.prompt = "뒤집은 " + month(g.flip) + "월과 맞출 바닥 패를 고르세요.";
-      for (const a of legal) move(a, kinds[kind(g.board[a][0], p)], "먹을 패", { img: g.board[a][0] });
+      view.prompt = "뒤집은 " + month(g.flip) + "월과 맞출 바닥 패를 누르세요.";
+      view.table.flip = g.flip;
+      for (const a of legal) move(a, kinds[kind(g.board[a][0], p)], "먹을 패", { img: g.board[a][0], on: g.board[a] });
     } else {
       view.prompt = { go: v.points + "점입니다. 스톱하면 정산하고, 고를 하면 계속합니다.", cup: "국진을 어디에 넣을까요?", four: "같은 월 네 장, 총통입니다." }[g.phase];
       for (const a of legal) move(a, { go: p.go + 1 + "고!", stop: "스톱", animal: "열끗으로", pi: "쌍피로", win: "총통으로 승리", hold: "들고 치기" }[a]);
@@ -363,7 +364,7 @@ function gostopOptions(g, legal) {
     const [c, slot, flag] = a.split(":"), list = (options[c] ??= []), pile = slot === undefined ? null : g.board[slot];
     if (!pile) list.push({ a, label: +c < 0 ? "더미만 뒤집기" : "보너스 쓰기" });
     else if (flag === "bomb") list.push({ a, label: "폭탄" });
-    else if (pile.length) list.push({ a, label: month(+c) + "월 먹기", img: pile[0] });
+    else if (pile.length) list.push({ a, label: month(+c) + "월 먹기", img: pile[0], on: pile });
     else {
       const label = flag === "shake" ? "흔들고 내기 ×2" : +c < 0 ? "더미만 뒤집기" : "바닥에 내기";
       if (!list.some((x) => x.label === label)) list.push({ a, label });
