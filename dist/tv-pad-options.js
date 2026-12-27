@@ -56,7 +56,8 @@ const TvPadOptions = (() => {
   addEventListener("resize", layout);
   for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, () => { if (!fullNow() && !document.hidden) left = true; layout(); });
   // A reloaded phone sits down again without a touch, and full screen needs one.
-  document.addEventListener("click", (e) => { if (options.full && canFull && !left && !fullNow() && !e.target.closest("#padBar, dialog")) setFull(true); }, true);
+  const touched = () => { if (options.full && canFull && !left && !fullNow()) setFull(true); };
+  document.addEventListener("click", (e) => { if (!e.target.closest("#padBar, dialog")) touched(); }, true);
 
   // ---- Buttons and dialog ---------------------------------------------------------------------------------------------
   const slider = (name, label, note) => '<label class="opt-slide" for="card-' + name + '"><span>' + label + (note ? "<small>" + note + "</small>" : "") + '</span><output id="card-' + name + '-value" for="card-' + name + '"></output><input name="' + name + '" id="card-' + name + '" type="range" min="0" max="100"></label>';
@@ -103,5 +104,5 @@ const TvPadOptions = (() => {
     box.querySelectorAll("[data-wide]").forEach((b) => press(b, options.wide === (b.dataset.wide === "1")));
     box.querySelectorAll("[data-buzz]").forEach((b) => { press(b, options.buzz === Number(b.dataset.buzz)); b.disabled = !canBuzz; });
   }
-  return { mount, feel, turn, result, pulse, start() { if (options.full && canFull) setFull(true); else turnScreen(); }, get options() { return options; } };
+  return { mount, touched, feel, turn, result, pulse, start() { if (options.full && canFull) setFull(true); else turnScreen(); }, get options() { return options; } };
 })();

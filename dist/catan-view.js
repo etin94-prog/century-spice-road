@@ -9,7 +9,7 @@ const locationKinds=['pillage','village','road','city','robber','pirate','ship',
 const key='catan-table-v1';
 let state=null,timer,selected=null,actions=[],waiting=false,saveFailed=false;
 let loadNotice='';
-try{
+if(!window.BoardTv)try{
   const saved=Catan.readSave(localStorage.getItem(key));
   if(saved.kind==='ready')state=saved.game;
   if(saved.kind==='invalid')loadNotice='저장된 대국을 불러올 수 없습니다. 새 게임을 시작할 수 있습니다.';
@@ -31,12 +31,13 @@ $('resume').onclick=enter;seats();lobby();
 let lastTable=null;
 try{lastTable=localStorage.getItem(key)}catch{}
 function currentTable(){
+  if(remote)return true;
   try{if(localStorage.getItem(key)===lastTable)return true;}catch{return true}
   clearTimeout(timer);location.reload();return false;
 }
 addEventListener('storage',e=>{if(e.key===key)currentTable()});
 addEventListener('pageshow',e=>{if(e.persisted)currentTable()});
-function save(){if(!currentTable())return;window.MatchHistory?.ensure(state);try{const value=JSON.stringify(state);localStorage.setItem(key,value);lastTable=value;saveFailed=false;}catch{saveFailed=true;}}
+function save(){if(remote){remote.changed?.();return;}if(!currentTable())return;window.MatchHistory?.ensure(state);try{const value=JSON.stringify(state);localStorage.setItem(key,value);lastTable=value;saveFailed=false;}catch{saveFailed=true;}}
 let remote=null;
 if(parent!==window&&new URLSearchParams(location.search).has('remote')){
  window.showFriendTable=(g,me,on,send)=>{
@@ -45,14 +46,15 @@ if(parent!==window&&new URLSearchParams(location.search).has('remote')){
  }
 }
 function act(a){
-  if(remote){if(remote.on)remote.send(a);return}
+  // The shared screen of TV mode (remote.tv) plays the moves itself; every other remote table sends them.
+  if(remote&&!remote.tv){if(remote.on)remote.send(a);return}
   if(!currentTable())return;
   const prior=Catan.actor(state);
   if(!Catan.play(state,a))return;
   if(['village','road','city','ship','roll','recruit','activate'].includes(a[0]))
     window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
   selected=null;district=null;save();
-  const next=Catan.actor(state);waiting=state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
+  const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
 }
 function button(txt,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=txt;b.className=cls;b.onclick=fn;return b;}
 function optionText([k,x,y,z]){
@@ -238,11 +240,11 @@ function render(){
   showHand(s,visible,i,ck);
   if(ck&&s.phase==='setupVillage'&&s.step>=s.players.length&&!waiting&&!p.ai)$('hint').textContent='두 번째 정착지에 도시를 세우세요.';
   $('log').replaceChildren(...s.log.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
-  const bar=$('controls');bar.replaceChildren();actions=interactive?Catan.choices(s):[];
+  const bar=$('controls');bar.replaceChildren();actions=interactive?remote?.actions??Catan.choices(s):[];
   const kinds=[...new Set(actions.map(a=>a[0]))];
   if(!kinds.includes(selected))selected=kinds.length===1?kinds[0]:null;
   if(waiting)bar.append(button('내 차례 확인',()=>{waiting=false;render();},'primary'));
-  if(over)bar.append(button('다시 플레이',lobby,'primary'));
+  if(over&&!window.BoardTv)bar.append(button('다시 플레이',lobby,'primary'));
   for(const k of kinds){
     const group=actions.filter(a=>a[0]===k);
     if(group[0].length===1){bar.append(button(label[k],()=>act(group[0]),k==='roll'?'primary':''));continue;}
@@ -256,5 +258,7 @@ function render(){
     bar.append(group);
   }
   board(interactive);
-  if(!over&&p.ai)timer=setTimeout(()=>act(Catan.ai(state)),GameSpeed.ms(480));
+  remote?.drawn?.();
+  if(!over&&p.ai&&(!window.BoardTv||remote.tv))timer=setTimeout(()=>act(Catan.ai(state)),remote?.tv?remote.pace():GameSpeed.ms(480));
 }
+window.BoardTv?.ready();

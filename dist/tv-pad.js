@@ -29,6 +29,8 @@
       $("padSeat").textContent = seat + 1 + "번 자리";
       const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
       if (cards) { cardGame = cards; cardScripts().then(() => TvPadOptions.start()).catch(fail); }
+      const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
+      if (table) boardScripts(table).then(() => TvPadOptions.start()).catch(fail);
       waiting(0, joined.meta.needed);
       show("padWait");
       keepAwake();
@@ -75,7 +77,7 @@
     root.dataset.kit = { blackjack: "ww-22", poker: "ww-23" }[cardGame] || "";
     sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=1", "blackjack.css?v=voice-samples-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
     document.head.append(sheet, own);
-    await loadScript("tv-pad-options.js?v=1");
+    await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
     for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=2"]) {
       // The music player picks its list by the page's address; a phone plays the card tables' music.
@@ -85,9 +87,27 @@
     }
     await styled;
   })());
+  // Splendor, Century and Catan bring the original game's page to the phone (tv-pad-board.js).
+  let boardReady;
+  const boardScripts = (table) => (boardReady ??= (async () => {
+    for (const href of ["tv-pad-cards.css?v=1", "tv-pad-board.css?v=1"]) {
+      const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
+      const styled = new Promise((ok) => { sheet.onload = sheet.onerror = ok; });
+      document.head.append(sheet);
+      await styled;
+    }
+    await loadScript("tv-pad-options.js?v=2");
+    TvPadOptions.mount();
+    $("padSeat").after($("padTurn"));
+    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "tv-pad-board.js?v=1"]) await loadScript(src);
+    await TvPadBoard.open(table, (message) => request(message));
+  })());
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
+    if (next.kind === "board") {
+      return boardReady.then(() => { if (latest !== next) return; view = next; show("padPlay"); $("padTitle").textContent = next.title; TvPadBoard.show(next); }).catch((e) => { show("padJoin"); fail(e); });
+    }
     if (next.kind !== "cards" || cardsDone) return paint(next);
     // Views that arrive while the scripts load replace each other: only the newest is drawn.
     cardScripts().then(() => { cardsDone = true; }).then(() => paint(latest)).catch((e) => { show("padJoin"); fail(e); });
@@ -193,13 +213,15 @@
     await request({ i: m.i, l: m.l });
   }
   async function request(action) {
-    if (!view?.mine) return;
+    if (!view?.mine) return false;
     $("padMoves").classList.add("pad-sending");
     try {
       await TvRoom.send(roomId, seat, view.rev, action);
+      return true;
     } catch {
       // Refused when the table had already moved on: the fresh view replaces these buttons.
       $("padPrompt").textContent = "TV 화면이 바뀌었습니다. 다시 골라 주세요.";
+      return false;
     } finally {
       $("padMoves").classList.remove("pad-sending");
     }

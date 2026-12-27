@@ -2,6 +2,7 @@
 let mixRefresh=false,mixRefreshDiscard,mixTab='board';
 async function startRefresh(discard=[]){
   if(!myTurn())return;
+  if(online?.driver)return online.driver.refresh(discard);
   if(online){
     if(online.refreshSaving)return;
     online.refreshSaving=true;
@@ -23,7 +24,7 @@ function syncRefresh(room){
   render();
 }
 const mixPreview=()=>{if(!mixRefresh)return g;const copy=structuredClone(g);if(refreshMarket(copy,mixRefreshDiscard))return copy;mixRefresh=false;return g;};
-function mixOrigin(i){const n=el('atlas').querySelector('[data-site="'+i+'"]')||el('atlas');return point(n);}
+function mixOrigin(i){const n=document.querySelector('#expBoard [data-site="'+i+'"]')||el('atlas');return point(n);}
 function mixTileName(board,t,i){
   if(t.port)return '항구 '+(board.ports.indexOf(i)+1);
   if(t.fort)return '요새 '+(i+1);
@@ -44,12 +45,17 @@ function mixTileDetail(board,t,i){
 }
 function mixTabs(){return g.combo===12?[['board','항해 지도'],['cards','상인과 손패']]:[['board','개척지'],['cards',g.combo===13?'상인과 교역로':'상인 시장'],...(g.combo===123?[['map','섬 지도']]:[])];}
 function renderMix(){
-  const live=mixPreview(),board={...live,turn:mySeat()},active=flightActor??g.turn,p=board.players[mySeat()]||board.players[0],all=mixSites(board);
+  const live=mixPreview(),board={...live,turn:mySeat()},active=flightActor??g.turn;
+  if(mySeat()<0)board.players=Object.assign(live.players.slice(),{[-1]:nobody});
+  const p=board.players[mySeat()]||board.players[0],all=mixSites(board);
   el('status').textContent='Century '+String(combo).split('').join('+')+' · '+(g.departures?'출항':g.round+'R');
   el('latestMove').textContent=g.log[0]?seatName(g.log[0].who)+' · '+g.log[0].msg:info.name;
   el('seats').innerHTML=board.players.map((q,i)=>'<button class="player '+(!g.over&&active===i?'activeTurn':'')+'" data-seat="'+i+'" style="--seat:'+colors[i]+'"><b>'+seatName(i)+'</b> '+goods(q.bag,true)+' <small>'+q.won.length+'/'+info.goal+'</small></button>').join('');
   el('seats').querySelectorAll('button').forEach(b=>b.onclick=()=>mixInventory(+b.dataset.seat));
-  const sea=combo===12&&mixTab==='board',map=mixTab==='map',atlas=el('atlas');
+  // The shared screen of TV mode has room for every part of the table at once; elsewhere the tab chooses one.
+  const parts=online?.driver?.parts?.(mixTabs().map(([k])=>k))||[[mixTab,el('atlas')]];
+  for(const [tab,atlas] of parts){
+  const sea=combo===12&&tab==='board',map=tab==='map';
   atlas.className=sea?'sea':map?'comboMap':'comboGrid';
   if(map){
     atlas.innerHTML=board.islands.map((t,i)=>'<button class="site" data-island="'+i+'" style="grid-column:'+(t.col+1)+';grid-row:'+(t.y+2)+' / span 2"><strong>'+(t.water?'바다':'섬 '+(i+1))+'</strong>'+(t.recipe?flow(t.recipe):'')+'<small>'+board.players.map((q,j)=>q.boat===i?'⛵'+(j+1):'').join(' ')+' '+t.owners.map(j=>'⌂'+(j+1)).join(' ')+'</small></button>').join('');
@@ -57,7 +63,7 @@ function renderMix(){
   }else{
     const extra=['market','play','buy','route','refresh','swap'];
     atlas.innerHTML=all.map((t,i)=>{
-      if(t.special==='reserve'||t.special==='recover'||(mixTab==='cards')!==extra.includes(t.special))return '';
+      if(t.special==='reserve'||t.special==='recover'||(tab==='cards')!==extra.includes(t.special))return '';
       const name=mixTileName(board,t,i),detail=mixTileDetail(board,t,i),marks=sea?board.players.map((q,j)=>q.boat===i?piece(j,'⛵'):'').join(''):t.occupant?piece(t.occupant.seat,t.occupant.n+'명'):'';
       const position=sea?'style="grid-column:'+(t.col+1)+';grid-row:'+(t.y+1)+' / span 2"':'';
       const cardSite=['market','buy','play','route'].includes(t.special);
@@ -65,6 +71,7 @@ function renderMix(){
       return '<button data-site="'+i+'" class="site '+(t.port?'port':t.fort?'fort':t.special==='market'||t.special==='buy'?'merchant cardTile':t.special==='play'||t.special==='route'?'cardTile':'')+'" '+(position?position.replace('style="','style="--tile-art:url('+background+');'):'style="--tile-art:url('+background+')"')+'>'+(cardSite?tableTheme.portrait(i)+tableTheme.prop(i):'')+'<strong>'+name+'</strong><span class="cardTileEffect">'+detail+'</span><small>'+(t.need?'♟ '+workerCost(p,t):t.owners?.length?'⌂ '+t.owners.map(j=>j+1).join('·'):'')+'</small><span class="pieces">'+marks+'</span></button>';
     }).join('');
     atlas.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>openMix(+b.dataset.site));
+  }
   }
   el('myTitle').textContent=seatName(mySeat())+'의 '+(combo===12?'선창':'정착지');
   el('inventory').innerHTML=p.bag.map((n,i)=>'<span><i class="cube s'+i+'"></i> '+info.goods[i]+' '+n+'</span>').join('');
@@ -75,6 +82,7 @@ function renderMix(){
   el('workerPool').hidden=true;el('rest').hidden=false;el('rest').textContent='휴식';el('rest').disabled=!myTurn()||!mixOptions(board,all.length-1).length;
   el('rest').onclick=()=>openMix(all.length-1);
   el('ledger').textContent=g.over?'최종 결과':'내 보유 현황';el('ledger').onclick=()=>g.over?results():mixInventory(mySeat());
+  online?.driver?.drawn();
   el('save').textContent=online?(online.connected?'초대방':'다시 연결 중'):'이 기기에 자동 저장됨';
 }
 function mixInventory(i){

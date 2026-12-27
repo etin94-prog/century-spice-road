@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f2a22">
+  <title>TV 모드 · 보드게임</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="board-tv-screen.css?v=1">
+</head>
+<body>
+  <header id="bar" hidden>
+    <strong id="barTurn" aria-live="polite"></strong><span id="barRound"></span><span id="barLatest"></span>
+    <nav id="barKeys" aria-label="TV 모드"></nav>
+  </header>
+  <!-- board-tv.mjs puts the original game's own page here. -->
+  <main id="stage"></main>
+  <dialog id="tvLobby"></dialog>
+  <script src="game-speed.js?v=1"></script>
+  <script src="tv-room.js?v=1"></script>
+  <script src="cept-qr.js"></script>
+  <script type="module" src="board-tv.mjs?v=1"></script>
+</body>
+</html>

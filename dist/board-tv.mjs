@@ -1,0 +1,293 @@
+// Splendor, Century and Catan in TV mode: this page is the shared screen (a TV, a PC or a tablet). It takes no seat. The
+// table is the original game's own page in a frame, which runs the game (board-tv.js); here are only the room, the QR
+// code, the phones' views (tv-room.js) and a bar with the turn.
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+// page: the original page of a variant; edition: what the phones open (tv-pad-board.js).
+const GAMES = {
+  splendor: { name: "스플랜더", home: "splendor.html", totals: [2, 3, 4], variants: [["base", "기본판"], ["cities", "도시"], ["posts", "교역소"], ["orient", "동방"], ["forts", "성채"]], page: () => "splendor.html", edition: () => "splendor" },
+  century: { name: "센추리", home: "index.html#century", totals: [2, 3, 4], variants: [["1", "Ⅰ 향신료의 길"], ["2", "Ⅱ 동방의 바다"], ["3", "Ⅲ 신대륙의 개척자"], ["12", "Ⅰ+Ⅱ 모래에서 바다로"], ["13", "Ⅰ+Ⅲ 동쪽에서 서쪽으로"], ["123", "Ⅰ+Ⅱ+Ⅲ 세 시대의 교역"]],
+    page: (v) => (v === "1" ? "spice.html" : "expedition.html?" + (v.length > 1 ? "combo=" : "edition=") + v), edition: (v) => "century" + v },
+  catan: { name: "카탄", home: "index.html#catan", totals: [3, 4], variants: [["classic", "기본 카탄"], ["friendly", "친절한 도둑"], ["ports", "항구왕"], ["sea", "항해자"], ["knights", "도시와 기사"]], page: () => "catan.html", edition: () => "catan" },
+};
+const game = GAMES[params.get("game")] ? params.get("game") : null, spec = GAMES[game], saveKey = "board-tv-room:" + game;
+const fast = TvRoom.local && params.has("fast");
+const range = (n) => Array.from({ length: n }, (_, i) => i);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const button = (text, onclick, cls = "") => {
+  const b = el("button", cls, text);
+  b.type = "button";
+  b.onclick = onclick;
+  return b;
+};
+// room: {id, phones, total, level, variant, names[phone], revision, started}
+let room = null, table = null, frame, publishing = false, again = false, statusLine;
+const status = (text) => { if (statusLine) statusLine.textContent = text; };
+// A name is written by a guest and the original pages print names as HTML.
+const clean = (name) => String(name || "").replace(/[<>&"'`\\]/g, "").trim();
+const seatNames = () => range(room.total).map((i) => (i < room.phones ? clean(room.names[i]) || i + 1 + "번" : "AI " + (i - room.phones + 1)));
+
+// ---- The table ------------------------------------------------------------------------------------------------------
+// The original pages have one layout made to fill a screen edge to edge: the phone held sideways. The frame gets a
+// screen of that height in the shape of this one, and is then enlarged as a whole, so a TV and a tablet show the same
+// full table and every measured flight of a card stays right.
+const HEIGHT = { splendor: 500, spice: 500, expedition: 520, catan: 520 };
+function fit() {
+  if (!frame) return;
+  const W = $("stage").clientWidth, H = $("stage").clientHeight, name = frame.dataset.page;
+  if (!W || !H) return;
+  const upright = H > W, w = upright ? (frame.dataset.variant === "123" ? 840 : 600) : Math.max(700, HEIGHT[name] * W / H), k = W / w;
+  Object.assign(frame.style, { width: Math.round(w) + "px", height: Math.round(H / k) + "px", transform: "scale(" + W / Math.round(w) + ")" });
+}
+addEventListener("resize", fit);
+new ResizeObserver(fit).observe($("stage"));
+let opening = null;
+function openPage(variant) {
+  const page = spec.page(variant);
+  if (opening?.page === page) return opening.done;
+  table?.stop();
+  table = null;
+  frame?.remove();
+  const f = frame = el("iframe");
+  f.title = spec.name;
+  f.dataset.page = page.split(".")[0];
+  f.dataset.variant = variant;
+  f.allow = "autoplay; fullscreen";
+  const done = new Promise((ok, bad) => {
+    f.onload = () => {
+      const api = f.contentWindow.BoardTv;
+      if (!api) return bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요."));
+      Object.assign(api, { onChange: changed, onStatus: paintBar, onAgain: forward });
+      if (fast) api.fast = true;
+      table = api;
+      ok(api);
+    };
+  });
+  done.catch((e) => notice(e.message));
+  f.src = page + (page.includes("?") ? "&" : "?") + "tv";
+  $("stage").append(f);
+  fit();
+  opening = { page, done };
+  return done;
+}
+document.addEventListener("click", () => table?.unlock(), true);
+
+// ---- Game flow ------------------------------------------------------------------------------------------------------
+async function begin(saved) {
+  room.started = true;
+  let api;
+  try { api = await openPage(room.variant); } catch { return; }
+  if (!room) return;
+  const plan = saved?.plan || { names: seatNames(), phones: room.phones, total: room.total, level: room.level, variant: room.variant, salt: room.id.slice(0, 8) + Date.now().toString(36) };
+  if ($("tvLobby").open) $("tvLobby").close();
+  $("bar").hidden = false;
+  document.body.classList.add("playing");
+  fit();
+  api.begin(plan, saved?.s);
+  keepAwake();
+  publish();
+}
+function forward() {
+  if (!room?.started || !table.over()) return;
+  begin();
+}
+const changed = () => publish();
+async function publish() {
+  if (!room?.started || !table) return;
+  if (publishing) { again = true; return; }
+  publishing = true;
+  try {
+    // The phones hear the result once the table has shown the last move.
+    for (let i = 0; i < 60 && table.over() && table.moving() && !fast; i++) await new Promise((ok) => setTimeout(ok, 100));
+    if (!room) return;
+    room.revision += 1;
+    const at = table.actor(), views = {}, revision = room.revision;
+    table.views().forEach((view, seat) => {
+      views[seat] = { v: 1, kind: "board", title: spec.name, seat, name: room.names[seat], rev: revision, mine: at === seat || (at < 0 && !seat), ...view };
+    });
+    await TvRoom.publish(room.id, revision, at < 0 ? 0 : at < room.phones ? at : -1, views, table.save());
+    remember();
+  } catch (e) {
+    notice("폰에 화면을 보내지 못했습니다. " + e.message);
+  } finally {
+    publishing = false;
+    if (again) { again = false; publish(); }
+  }
+}
+function remember() {
+  if (!room) return;
+  const { id, phones, total, level, variant, names, revision } = room;
+  try { localStorage.setItem(saveKey, JSON.stringify({ id, phones, total, level, variant, names, revision, done: table.over() })); } catch {}
+}
+function onRequest(request) {
+  if (request.revision !== room.revision || room.handled === request.revision || again) return;
+  room.handled = request.revision;
+  let a = {};
+  try { a = JSON.parse(request.action) || {}; } catch {}
+  const seat = request.seat;
+  if (table.over()) return a.again && seat === 0 ? forward() : publish();
+  if (seat !== table.actor() || !(a.refresh ? table.refresh(seat, a.refresh) : table.act(seat, a.a))) publish();
+}
+function onRoom(r) {
+  if (!room) return;
+  if (!r) { if (room.started) notice("방이 닫혔습니다. 새 TV 방을 만들어 주세요."); return; }
+  if (room.started) { if (r.pending && table) onRequest(r.pending); return; }
+  const names = range(room.phones).map((i) => (r.seats?.["s" + i] ? r.names?.["s" + i] || i + 1 + "번" : null));
+  const same = names.join("|") === room.names.join("|");
+  room.names = names;
+  if (names.every(Boolean)) begin();
+  else if (!same) waitScreen();
+}
+async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && room?.started) keepAwake(); });
+
+// ---- The bar --------------------------------------------------------------------------------------------------------
+function paintBar(now) {
+  $("barTurn").textContent = now.turn;
+  $("barRound").textContent = now.round;
+  $("barLatest").textContent = now.latest;
+  const at = now.actor, phone = room && at >= 0 && at < room.phones;
+  document.body.dataset.actor = at;
+  $("barKeys").replaceChildren(
+    ...(now.over ? [button("한 번 더", forward, "main")] : phone ? [button("AI가 대신 두기", () => table.auto())] : []), // for a phone that has gone away
+    button("QR", showQR), button("소리", () => table.sound()), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
+}
+const fullNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+async function toggleFull() {
+  const root = document.documentElement;
+  try { await (fullNow() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (root.requestFullscreen || root.webkitRequestFullscreen).call(root)); } catch {}
+}
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(type, () => { if (table && room?.started) paintBar(table.status()); });
+let toast;
+function notice(text) {
+  clearTimeout(toast);
+  document.querySelector(".notice")?.remove();
+  const e = el("p", "notice", text);
+  // An open dialog covers the page, so the message goes inside it.
+  ($("tvLobby").open ? $("tvLobby") : document.body).append(e);
+  toast = setTimeout(() => e.remove(), 6000);
+}
+function quit() {
+  if (!table.over() && !confirm("대국을 끝낼까요? 모든 폰의 게임이 멈춥니다.")) return;
+  TvRoom.drop(room.id);
+  try { localStorage.removeItem(saveKey); } catch {}
+  location.reload();
+}
+
+// ---- Lobby ----------------------------------------------------------------------------------------------------------
+function select(options, value) {
+  const e = el("select");
+  for (const [v, text] of options) e.add(new Option(text, v));
+  if (value != null) e.value = value;
+  return e;
+}
+function setup() {
+  const lobby = $("tvLobby"), asked = params.get("mode"), known = spec.variants.some(([v]) => v === asked);
+  const variant = select(spec.variants, known ? asked : spec.variants[0][0]);
+  const phones = select(range(4).map((i) => [i + 1, i + 1 + "대"]), 2), total = el("select");
+  const level = select([["Easy", "쉬움"], ["Medium", "보통"], ["Hard", "어려움"], ["Hell", "최강"]], "Medium");
+  const field = (text, control) => { const l = el("label", "", text); l.append(control); return l; };
+  const fill = () => {
+    const keep = total.value, p = Number(phones.value);
+    total.replaceChildren(...spec.totals.filter((n) => n >= p).map((n) => new Option(n + "명" + (n > p ? " · AI " + (n - p) + "명" : ""), n)));
+    if ([...total.options].some((o) => o.value === keep)) total.value = keep;
+  };
+  phones.onchange = fill;
+  variant.onchange = () => openPage(variant.value);
+  fill();
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(saveKey)); } catch {}
+  const row = el("div", "keys");
+  row.append(button("TV 방 만들기", () => createRoom({ phones: Number(phones.value), total: Number(total.value), level: level.value, variant: variant.value }), "main"));
+  if (saved?.id && !saved.done) row.append(button("하던 대국 이어 하기", () => resume(saved)));
+  row.append(button("일반 모드로", () => location.assign(spec.home)));
+  statusLine = el("p", "status");
+  const speed = el("div");
+  lobby.replaceChildren(el("h2", "", spec.name + " · TV 모드"),
+    el("p", "", "이 화면을 모두가 보는 곳에 두세요. TV, PC, 태블릿 모두 됩니다. 내 카드와 자원, 선택은 각자 폰에서 봅니다."),
+    field("게임", variant), field("참가할 폰", phones), field("전체 인원", total), field("AI 수준", level), speed, row, statusLine);
+  GameSpeed.mount(speed, { note: "카드 이동과 AI 차례의 속도입니다." });
+  if (!lobby.open) lobby.showModal();
+  openPage(variant.value);
+}
+function padUrl() {
+  const url = new URL("tv-pad.html", location.href);
+  url.search = url.hash = "";
+  url.searchParams.set("room", room.id);
+  if (TvRoom.local) url.searchParams.set("emulator", TvRoom.emulator);
+  return url.href;
+}
+async function createRoom(plan) {
+  status("방을 만드는 중…");
+  document.querySelectorAll("#tvLobby button").forEach((b) => { b.disabled = true; });
+  try {
+    const id = await TvRoom.create("board:" + spec.edition(plan.variant), plan.phones);
+    room = { id, names: [], revision: 0, started: false, ...plan };
+    waitScreen();
+    await TvRoom.watch(id, (r) => { if (room?.id === id) onRoom(r); }, lost);
+  } catch (e) {
+    room = null;
+    setup();
+    status("방을 만들지 못했습니다. " + e.message);
+  }
+}
+const lost = (e) => notice("연결이 끊겼습니다. " + e.message);
+async function resume(saved) {
+  status("이전 방에 다시 연결하는 중…");
+  let first = true;
+  try {
+    await TvRoom.watch(saved.id, (r) => {
+      if (first) {
+        first = false;
+        if (!r?.state || !r.views) { status("이어 할 대국을 찾지 못했습니다."); return; }
+        room = { ...saved, revision: r.revision, started: false };
+        begin(JSON.parse(r.state));
+        return;
+      }
+      if (room?.id === saved.id) onRoom(r);
+    }, lost);
+  } catch (e) {
+    status("다시 연결하지 못했습니다. " + e.message);
+  }
+}
+function join(title, lines, keys) {
+  const url = padUrl(), grid = el("div", "join"), text = el("div"), row = el("div", "keys");
+  const copy = button("참가 주소 복사", async () => {
+    try { await navigator.clipboard.writeText(url); copy.textContent = "복사됨"; } catch { copy.textContent = url; }
+  });
+  copy.dataset.url = url;
+  row.append(copy, ...keys);
+  text.append(el("h2", "", title), ...lines, row, el("p", "url", url));
+  grid.append(CepterQR.svg(url), text);
+  $("tvLobby").replaceChildren(grid);
+  if (!$("tvLobby").open) $("tvLobby").showModal();
+}
+function waitScreen() {
+  const list = el("ol"), joined = room.names.filter(Boolean).length;
+  for (const i of range(room.phones)) list.append(el("li", room.names[i] ? "joined" : "", room.names[i] || "기다리는 중"));
+  const keys = [];
+  // Phones sit down in order, so the ones that came hold the first seats; computer players take the rest.
+  if (joined && joined < room.phones && room.names.slice(0, joined).every(Boolean)) keys.push(button(joined + "명으로 시작", () => { room.phones = joined; room.names = room.names.slice(0, joined); begin(); }));
+  keys.push(button("취소", () => { TvRoom.drop(room.id); room = null; setup(); }));
+  join("폰으로 참가하세요", [el("p", "", "폰 카메라로 QR 코드를 찍고 이름을 적으면 됩니다."), list, el("p", "", joined + " / " + room.phones + "대 · 다 모이면 바로 시작합니다.")], keys);
+}
+function showQR() {
+  join("폰 다시 연결", [el("p", "", "같은 폰으로 다시 찍으면 원래 자리로 돌아갑니다.")], [button("닫기", () => $("tvLobby").close())]);
+}
+$("tvLobby").addEventListener("cancel", (e) => { if (!room?.started) e.preventDefault(); });
+
+if (spec) {
+  document.title = spec.name + " · TV 모드";
+  setup();
+} else {
+  const list = el("div", "keys");
+  for (const [id, x] of Object.entries(GAMES)) list.append(button(x.name, () => { location.search = "?game=" + id; }));
+  $("tvLobby").replaceChildren(el("h2", "", "TV 모드로 할 게임"), list);
+  $("tvLobby").showModal();
+}
+if (TvRoom.local) window.boardTvQA = { get table() { return table; }, get room() { return room; }, get frame() { return frame; } };

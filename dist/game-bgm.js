@@ -151,8 +151,9 @@ const gameBgm = (() => {
   if (toggle) {
     const key = `board-bgm:${route}`;
     const level = Number(toggle.dataset.bgmToggle) / 100;
-    let enabled = true, context, player;
-    try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
+    // A phone in TV mode stays quiet: the shared screen plays the table's sound.
+    let enabled = window.BoardTv?.mode !== 'pad', context, player;
+    if (enabled) try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
 
     function updateToggle() {
       toggle.setAttribute('aria-pressed', enabled);
@@ -195,6 +196,8 @@ const gameBgm = (() => {
       });
     });
     updateToggle();
+    // The shared screen's buttons live outside this page; board-tv.js passes their click on.
+    if (window.BoardTv) BoardTv.unlock = () => unlock({isTrusted: true});
     toggle.addEventListener('click', event => {
       enabled = !enabled;
       try { localStorage.setItem(key, enabled ? 'on' : 'off'); } catch {}

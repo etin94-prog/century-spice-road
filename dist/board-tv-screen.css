@@ -1,0 +1,30 @@
+/* The page around the shared table (board-tv.html): a thin bar, the enlarged original page and the lobby. */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#0c2320;color:#f7efdf;font:16px/1.4 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+body{display:flex;flex-direction:column;--u:min(1dvh,.62dvw);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+[hidden]{display:none!important}
+#stage{flex:1;min-height:0;position:relative;overflow:hidden}
+#stage iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#0c2320}
+#bar{flex:none;display:flex;align-items:center;gap:calc(var(--u)*1.8);min-height:max(46px,calc(var(--u)*5.6));padding:2px calc(var(--u)*1.4);background:#0b1f1c;border-bottom:1px solid #cfb37a59}
+#barTurn{flex:none;font-size:max(18px,calc(var(--u)*2.9));color:#ffdf8c}
+#barRound{flex:none;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:max(14px,calc(var(--u)*2.1))}
+#barLatest{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c9d3c5;font-size:max(14px,calc(var(--u)*2.1))}
+#barKeys{display:flex;gap:6px;margin-left:auto}
+#barKeys button{min-height:40px;padding:2px max(10px,calc(var(--u)*1.4));font:600 max(14px,calc(var(--u)*1.9))/1.2 inherit;font-family:inherit;border-radius:10px;border:1px solid #6d8f7e;background:#1a3831;color:inherit;cursor:pointer;white-space:nowrap}
+#barKeys button.main,#tvLobby button.main{background:#edd29c;color:#252e22;font-weight:750;border-color:#edd29c}
+button:focus-visible,select:focus-visible{outline:3px solid #ffda83;outline-offset:2px}
+.notice{position:fixed;left:50%;bottom:12dvh;translate:-50% 0;z-index:60;margin:0;padding:12px 20px;border-radius:12px;background:#5b1f1a;color:#fff;font-size:18px;max-width:90vw}
+#tvLobby{width:min(760px,94vw);max-height:94dvh;overflow:auto;padding:24px 28px;border-radius:18px;border:1px solid #cfb37a;background:#17352bf7;color:#f7efdf;font-size:17px;line-height:1.5}
+#tvLobby::backdrop{background:#06120e99}
+#tvLobby h2{margin:0 0 8px;color:#f4d69d;font-size:26px}
+#tvLobby label{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;margin:8px 0}
+#tvLobby select{flex:none!important;min-height:46px;min-width:250px;padding:0 12px;border-radius:10px;border:1px solid #6d8f7e;background:#0f241d;color:inherit;font:inherit}
+#tvLobby button{min-height:48px;padding:6px 18px;border-radius:12px;border:1px solid #6d8f7e;background:#20332d;color:inherit;font:inherit;cursor:pointer}
+#tvLobby button:disabled{opacity:.5}
+#tvLobby .keys{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+#tvLobby .url{color:#c9d3c5;word-break:break-all;font-size:13px}
+#tvLobby .status:empty{display:none}
+#tvLobby .join{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:24px;align-items:center}
+#tvLobby .join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
+#tvLobby ol{padding-left:24px;font-size:20px}#tvLobby li{color:#b7c4ba}#tvLobby li.joined{color:#ffe3a3;font-weight:700}
+@media(max-width:620px){#tvLobby .join{grid-template-columns:1fr}#tvLobby .join svg{max-width:260px;margin:auto}#tvLobby select{min-width:180px}#barLatest{display:none}}

@@ -1,0 +1,240 @@
+/* TV mode of Splendor, Century and Catan. [data-tv] is the shared screen (board-tv.html enlarges this page to fill it),
+   [data-pad] the same page on one player's phone (tv-pad.html). Everything not named here is the page's own look. */
+:is([data-tv],[data-pad]) body>header,:is([data-tv],[data-pad]) #save{display:none!important}
+:is([data-tv],[data-pad]) body{overflow:hidden;padding:0}
+:is([data-tv],[data-pad]) :is(.lesson-open,.film-open){display:none!important}
+[data-pad][data-sending] main{opacity:.72;pointer-events:none}
+/* The dialogs were made for a reader at arm's length: on the shared screen the whole page is already enlarged. */
+:is([data-tv],[data-pad]) dialog{max-height:calc(100dvh - 8px)}
+
+/* ---- Splendor ---- */
+[data-table=splendor]:is([data-tv],[data-pad]) body:not(:has(#modal.withMarket[open])) main{width:100%;max-width:none;height:100dvh;margin:0}
+[data-table=splendor][data-tv] #patrons>p{display:none}
+[data-table=splendor][data-tv] #bank button{pointer-events:none}
+html[data-table=splendor][data-tv] #patrons .nobleTile .nobleCost{gap:0}
+html[data-table=splendor][data-tv] #patrons .nobleTile .nobleCost .gem{font-size:10px;letter-spacing:-.4px}
+[data-table=splendor][data-tv] #seats .seatHead b{font-size:15px}
+[data-table=splendor][data-tv] #seats .seatHead small{font-size:13px}
+[data-table=splendor][data-tv] #seats .wallet .gem{font-size:13px;line-height:17px}
+[data-table=splendor][data-tv] #seats .pile{height:28px}
+/* My components stay in view: gems and bonuses, then the reserved cards nobody else sees. */
+#tvMine{min-width:0;display:grid;gap:4px}
+.tvShelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-height:0}
+[data-pad] .tvHeld.row{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:3px;min-width:0;min-height:0}
+.tvHeld .card{width:100%;min-width:0;min-height:0;height:auto}
+.tvHeld [data-buy-mine]{min-height:44px;padding:2px;font-size:14px;font-weight:700}
+.tvHeld [data-buy-mine]:disabled{background:#1c352f;color:#c8d2ca;opacity:1}
+.tvSlot{display:grid;place-items:center;border:2px dashed #ac926266;border-radius:8px;color:#c8d2ca99;font-size:14px}
+#tvAll{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:2px 10px}
+#tvAll small{font-size:13px;color:#d9e0d0}
+.tvNobles{display:flex;gap:3px;flex:1}.tvNobles i{width:32px;height:32px;border-radius:4px;border:1px solid #dcb970;background:center/cover}
+[data-table=splendor][data-pad] #seats>:not(.mySeat){display:none}
+[data-table=splendor][data-pad] #seats .mySeat{padding:4px 8px}
+[data-table=splendor][data-pad] #seats .seatHead b{font-size:16px}
+[data-table=splendor][data-pad] #seats .wallet .gem{font-size:15px;line-height:21px}
+@media (orientation:landscape){
+  [data-table=splendor][data-pad] body:not(:has(#modal.withMarket[open])) main{grid-template:auto auto minmax(0,1fr)/minmax(0,1.15fr) minmax(300px,1fr)!important;gap:4px 8px;padding:4px 6px}
+  [data-table=splendor][data-pad] #market{grid-area:1/1/4/2}
+  [data-table=splendor][data-pad] main aside{grid-area:1/2}
+  [data-table=splendor][data-pad] #seats{grid-area:2/2;display:block;overflow:visible}
+  [data-table=splendor][data-pad] #seats .mySeat{width:100%}
+  [data-table=splendor][data-pad] #tvMine{grid-area:3/2;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+  [data-table=splendor][data-pad] body:has(#modal.withMarket[open]) #tvMine{display:none}
+}
+@media (orientation:landscape) and (max-height:400px){
+  /* The nobles lie on the shared screen; here their height goes to my own cards. */
+  [data-table=splendor][data-pad] .objectives{display:none}
+  [data-table=splendor][data-pad] #tvAll{min-height:38px}
+}
+@media (orientation:portrait){
+  [data-table=splendor][data-pad] body:not(:has(#modal.withMarket[open])) main{display:flex;flex-direction:column;gap:6px;padding:6px;overflow-y:auto}
+  [data-table=splendor][data-pad] main>*{flex:none}
+  [data-table=splendor][data-pad] main aside{display:contents}
+  [data-table=splendor][data-pad] #seats{order:1;display:block}
+  [data-table=splendor][data-pad] #seats .mySeat{width:100%}
+  [data-table=splendor][data-pad] #tvMine{order:2}
+  [data-table=splendor][data-pad] .tvShelf{height:clamp(140px,23dvh,190px)}
+  [data-table=splendor][data-pad] .treasury{order:3;margin:0}
+  [data-table=splendor][data-pad] #bank{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  [data-table=splendor][data-pad] #market{order:4;flex:1 0 auto;grid-template-rows:repeat(3,minmax(82px,1fr))}
+  /* Orient: eight places in a row become two rows of four. */
+  [data-table=splendor][data-pad] body.orient:not(:has(#modal.withMarket[open])) #market .row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(82px,1fr);overflow:visible}
+  [data-table=splendor][data-pad] body.orient:not(:has(#modal.withMarket[open])) #market :is(.row,.row>*){grid-area:auto;min-width:0;width:auto;min-inline-size:0}
+  [data-table=splendor][data-pad] .objectives{order:5;margin:0}
+  [data-table=splendor][data-pad] #patrons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+  [data-table=splendor][data-pad] #patrons .nobleTile{width:auto}
+  /* The shared screen on a tablet held upright. */
+  [data-table=splendor][data-tv] main{display:flex;flex-direction:column;gap:6px;padding:8px}
+  [data-table=splendor][data-tv] #seats{order:3;display:grid;grid-template-columns:1fr 1fr}
+  [data-table=splendor][data-tv] main aside{order:1}
+  [data-table=splendor][data-tv] #market{order:2;flex:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+}
+
+/* ---- Century I ---- */
+[data-table=spice]:is([data-tv],[data-pad]) main{height:100dvh;max-width:none;width:100%}
+html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;min-width:max-content;padding-inline:12px}
+[data-table=spice][data-tv] .caravan,[data-table=spice][data-pad] #rival,[data-table=spice][data-tv] #rival .rivalhead small{display:none}
+[data-table=spice][data-tv] main{display:grid;grid-template:86px minmax(0,1fr)/minmax(0,1fr);gap:8px;padding:8px}
+[data-table=spice][data-tv] #rival{grid-area:1/1;display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:6px;overflow:visible;mask:none;-webkit-mask:none}
+[data-table=spice][data-tv] #rival .rival{padding:4px 9px;display:flex;flex-direction:column;justify-content:space-between}
+[data-table=spice][data-tv] #rival .rivalhead{font-size:16px}
+[data-table=spice][data-tv] #rival .seatStock{font-size:17px}[data-table=spice][data-tv] #rival .chips{gap:10px}
+[data-table=spice][data-tv] #rival .cube{width:14px;height:14px}
+[data-table=spice][data-tv] #rival .seatDecks{font-size:14px;gap:10px}
+[data-table=spice][data-tv] .marketmat{grid-area:2/1;padding:4px 10px 8px}
+[data-table=spice][data-tv] .marketmat .head h2{font-size:17px}[data-table=spice][data-tv] .marketmat .head span{font-size:14px}
+[data-table=spice][data-tv] .marketmat .recipe{font-size:17px}
+[data-table=spice][data-tv] .marketmat .cube{width:14px;height:14px}
+[data-table=spice][data-tv] .marketmat .illustration small{font-size:18px}
+@media (orientation:landscape){
+  [data-table=spice][data-pad] main{grid-template:minmax(0,1fr)/minmax(300px,1fr) minmax(0,1.15fr);gap:8px;padding:5px 7px}
+  html[data-table=spice][data-pad] main>.caravan{grid-area:1/1;grid-template-columns:minmax(0,1fr) max-content}
+  html[data-table=spice][data-pad] .caravan .head:has(#rest){min-width:max-content;overflow:visible}
+  [data-table=spice][data-pad] main>.marketmat{grid-area:1/2}
+}
+@media (orientation:portrait){
+  [data-table=spice][data-pad] main{display:flex;flex-direction:column;gap:8px;padding:6px;overflow-y:auto}
+  [data-table=spice][data-pad] main>*{flex:none;margin:0}
+  [data-table=spice][data-pad] main>.caravan{order:1}
+  [data-table=spice][data-pad] main>.marketmat{order:2}
+  [data-table=spice][data-tv] main{grid-template-rows:184px minmax(0,1fr)}
+  [data-table=spice][data-tv] #rival{grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:minmax(0,1fr)}
+  [data-table=spice][data-tv] .marketmat{display:grid;grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr)}
+  [data-table=spice][data-tv] .marketmat .row{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+  [data-table=spice][data-tv] .marketmat .card{min-width:0;min-height:0}
+  [data-table=spice][data-tv] .marketmat .recipe{font-size:14px}
+}
+
+/* ---- Century II, III and the combined editions ---- */
+[data-table=expedition]:is([data-tv],[data-pad]) .exp #expBoard{max-width:none;height:100dvh}
+[data-table=expedition][data-tv] #manifest{display:none}
+[data-table=expedition][data-tv] .exp #expBoard{grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:6px;padding:7px}
+[data-table=expedition][data-tv] .exp #seats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+[data-table=expedition][data-tv] .player{min-height:52px!important;padding:3px 8px;display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;text-align:left}
+[data-table=expedition][data-tv] .player b{font-size:16px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-table=expedition][data-tv] .player .goods{justify-self:end;font-size:15px}
+[data-table=expedition][data-tv] .player .goods span{font-size:15px}
+[data-table=expedition][data-tv] .player small{display:none}
+[data-table=expedition][data-tv] .player .tvFacts{grid-column:1/-1;font-size:13px;color:#f3e3bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-table=expedition][data-tv] #tvNext{display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:7px;background:#ecdcba;color:#3d230b}
+[data-table=expedition][data-tv] #tvNext .nextOrder{margin:0}
+[data-table=expedition][data-tv] .site{pointer-events:none}
+[data-table=expedition][data-tv] .site strong{font-size:15px}
+[data-table=expedition][data-tv] .site .goods span,[data-table=expedition][data-tv] .site small,[data-table=expedition][data-tv] .exp .land .site small{font-size:14px}
+[data-table=expedition][data-tv] .piece{font-size:14px}
+[data-tv] [data-atlas]{min-width:0;min-height:0;display:grid;overflow:hidden;border:1px solid #92784d;border-radius:10px;padding:4px;gap:3px;box-shadow:inset 0 0 0 2px #17272775,0 3px 0 #0004}
+[data-tv][data-board="12"] .exp #expBoard{grid-template-columns:minmax(0,2.5fr) minmax(0,1fr)}
+[data-tv][data-board="13"] .exp #expBoard{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)}
+[data-tv][data-board="123"] .exp #expBoard{grid-template-columns:minmax(0,1.5fr) minmax(0,.62fr) minmax(0,1.25fr)}
+[data-tv]:is([data-board="12"],[data-board="13"],[data-board="123"]) .exp #seats{grid-column:1/-1}
+[data-tv] .exp #atlas{overflow:hidden}
+[data-tv] .exp #atlas.comboGrid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);align-content:stretch}
+[data-tv][data-board="123"] .exp #atlas.comboGrid{grid-template-rows:minmax(0,1.35fr)}
+[data-tv] .exp [data-atlas].comboGrid{grid-template-columns:1fr;grid-auto-rows:minmax(0,1fr);align-content:stretch}
+[data-tv]:is([data-board="12"],[data-board="13"]) .exp [data-atlas].comboGrid{grid-template-columns:1fr 1fr}
+[data-tv] .exp .comboGrid .site{min-height:0;padding:2px 4px}
+[data-tv] .exp .comboMap .site{padding:1px 2px}
+[data-tv] [data-atlas] .site{position:relative;overflow:hidden;border-radius:9px;background-size:cover;background-position:center;color:#fff9e8;text-shadow:0 1px 3px #192c23}
+[data-tv] [data-atlas] .site.cardTile{justify-content:space-between;align-items:flex-start;gap:2px;padding:4px;background-image:url(art/trade.webp)}
+[data-tv] [data-atlas] .site.cardTile>.cardTileEffect{margin-top:auto}
+[data-tv] [data-atlas] .site.cardTile .goods{flex-wrap:wrap;white-space:normal}
+@media (orientation:portrait){
+  [data-tv]:is([data-board="12"],[data-board="13"],[data-board="123"]) .exp #expBoard{grid-template:auto minmax(0,2fr) minmax(0,1fr)/minmax(0,1fr)}
+  [data-tv][data-board="123"] .exp #expBoard{grid-template:auto minmax(0,1.5fr) minmax(0,.5fr) minmax(0,1.3fr)/minmax(0,1fr)}
+  [data-tv] .exp #seats{grid-auto-flow:row!important;grid-template-columns:1fr 1fr}
+  [data-tv] .exp [data-atlas].comboGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  [data-tv]:is([data-board="13"],[data-board="123"]) .exp [data-atlas].comboGrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))!important}
+}
+/* The phone: my goods and orders before the map, the other seats only on the shared screen. */
+[data-table=expedition][data-pad] .exp #seats{display:none}
+[data-table=expedition][data-pad] #tvStore{display:grid;gap:3px;margin:4px 0;font-size:13px;line-height:1.3;color:#24473d}
+[data-table=expedition][data-pad] #tvStore span{padding:3px 7px;border-radius:6px;background:#fff8e4;box-shadow:inset 0 1px 2px #0002}
+[data-table=expedition][data-pad] #inventory span{font-size:15px;font-weight:700}
+@media (orientation:landscape){
+  [data-table=expedition][data-pad] .exp #expBoard{grid-template:minmax(0,1fr)/clamp(210px,29vw,290px) minmax(0,1fr)}
+  [data-table=expedition][data-pad] .exp #manifest{grid-area:1/1;overflow-y:auto}
+  [data-table=expedition][data-pad] .exp #atlas{grid-area:1/2}
+}
+@media (orientation:portrait){
+  [data-table=expedition][data-pad] .exp #expBoard{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
+  [data-table=expedition][data-pad] .exp #manifest{grid-area:1/1;gap:4px 6px;max-height:44dvh;overflow-y:auto}
+  [data-table=expedition][data-pad] .exp #atlas{grid-area:2/1}
+  [data-table=expedition][data-pad] #manifest h2{display:none}
+  [data-table=expedition][data-pad] .exp #manifest :is(#rest,#ledger){flex:1 1 40%}
+  [data-table=expedition][data-pad] #tvStore{order:-1}
+  [data-table=expedition][data-pad] .exp #inventory{order:-2}
+  [data-table=expedition][data-pad] .exp #inventory{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,1fr)}
+  [data-table=expedition][data-pad] #personal{flex:1 1 60%;margin:0}
+  [data-table=expedition][data-pad] #tvStore{flex:1 0 100%;margin:0}
+}
+
+/* ---- Catan ---- */
+[data-table=catan]:is([data-tv],[data-pad]) :is(main>header,#game .heading,.legend){display:none!important}
+[data-table=catan]:is([data-tv],[data-pad]) main{height:100dvh;max-width:none;margin:0;padding:6px;display:flex;flex-direction:column}
+[data-table=catan]:is([data-tv],[data-pad]) #game:not([hidden]){flex:1;min-height:0}
+[data-table=catan] #board svg{display:block;width:100%;height:100%}
+[data-table=catan][data-tv] #game:not([hidden]){display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) clamp(270px,31vw,340px);gap:5px 7px}
+[data-table=catan][data-tv] aside{display:none}
+[data-table=catan][data-tv] #expansion{grid-area:1/1/2/2;margin:0;font-size:16px;font-weight:700;color:#ffdf9c}
+[data-table=catan][data-tv] #expansion:empty{display:none}
+[data-table=catan][data-tv] #game .table{grid-area:2/1;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);margin:0;min-height:0}
+[data-table=catan][data-tv] .map{position:relative;display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+[data-table=catan][data-tv] #board{flex:1;min-height:0}
+[data-table=catan][data-tv] .mapViewBar{position:absolute;right:4px;top:0;z-index:3}
+[data-table=catan][data-tv] #scores{grid-area:1/2/3/3;display:grid;align-items:stretch;align-content:stretch;grid-auto-rows:minmax(0,1fr);gap:6px;margin:0;min-height:0}
+#scores>section{display:grid;grid-template:auto minmax(0,1fr)/1fr auto;gap:0 8px;min-height:0;padding:6px 10px 6px 18px;border-radius:10px;background:linear-gradient(#2d5657,#1f4243);box-shadow:inset 8px 0 var(--seat),0 2px 5px #0006}
+#scores>section.current{outline:3px solid #ffd277;outline-offset:-3px;background:linear-gradient(#4a6a52,#2b5145)}
+#scores>section>b{font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvPoints{font:700 22px/1.1 Georgia,serif;color:#ffe3a0}
+.tvRow{grid-column:1/-1;display:flex;gap:12px;align-items:center;min-height:0}
+.tvRow .ccCard{flex:none;width:40px;margin-top:2px}.tvRow .ccPile small{display:block;margin-top:1px;font-size:12px;line-height:1.1;color:#e9dfc0}
+.tvRow .ccSlot{height:56px}
+.tvFacts{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:14px;line-height:1.35;color:#e6eadb}
+.tvPrize{padding:0 7px;border-radius:9px;background:#edc66a;color:#2b1d08;font-weight:700}
+#tvDice{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:7px;pointer-events:none}
+#tvDice[hidden]{display:none}
+#tvDice strong{font:700 40px/1 Georgia,serif;color:#fff2c8;text-shadow:0 2px 5px #000}
+#tvDice i{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);width:46px;height:46px;padding:6px;border-radius:9px;background:linear-gradient(#d8432f,#a32718);box-shadow:inset 0 2px #ffffff59,0 4px 8px #0008}
+#tvDice i.white{background:linear-gradient(#fffaf0,#e4d9bd)}
+#tvDice i b{width:9px;height:9px;margin:auto;border-radius:50%;background:#fff6dc}#tvDice i.white b{background:#2a2018}
+#tvDice [data-n="1"] b{grid-area:2/2}
+#tvDice :is([data-n="2"],[data-n="3"],[data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(1){grid-area:1/1}
+#tvDice :is([data-n="2"],[data-n="3"],[data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(2){grid-area:3/3}
+#tvDice [data-n="3"] b:nth-child(3),#tvDice [data-n="5"] b:nth-child(5){grid-area:2/2}
+#tvDice :is([data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(3){grid-area:1/3}
+#tvDice :is([data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(4){grid-area:3/1}
+#tvDice [data-n="6"] b:nth-child(5){grid-area:2/1}#tvDice [data-n="6"] b:nth-child(6){grid-area:2/3}
+@media (prefers-reduced-motion:no-preference){#tvDice .roll{animation:tvRoll .55s cubic-bezier(.2,.8,.3,1.2)}@keyframes tvRoll{0%{transform:translate(-40px,-70px) rotate(-260deg)}}}
+/* My hand and my choices lead; the island comes forward only when a place must be chosen. */
+[data-table=catan][data-pad] :is(#scores,#expansion,#who){display:none}
+[data-table=catan][data-pad] #game:not([hidden]){display:block;height:100%;min-height:0}
+[data-table=catan][data-pad] #game .table{margin:0;height:100%;min-height:0}
+[data-pad] #tvMine:not(section){display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 10px;margin:0 0 5px;padding:3px 10px 3px 15px;border-radius:8px;background:#0c2a2c;box-shadow:inset 6px 0 var(--seat);font-size:14px;color:#e6eadb}
+#tvMine:not(section) b{font:700 22px/1.1 Georgia,serif;color:#ffe3a0}
+[data-table=catan][data-pad] #hint{font-size:16px;font-weight:700;margin:0 0 6px}
+[data-table=catan][data-pad] #hand{grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:10px 7px}
+[data-table=catan][data-pad] #hand .ccCard{max-width:84px}
+@media (orientation:landscape){
+  [data-table=catan][data-pad] #game .table{display:grid;grid-template:minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);gap:6px}
+  [data-table=catan][data-pad] #game aside{grid-area:1/1;min-height:0;overflow-y:auto;font-size:14px}
+  [data-table=catan][data-pad] .map{grid-area:1/2;height:100%;min-height:0;display:flex;flex-direction:column;position:relative}
+  [data-table=catan][data-pad] #board{flex:1;min-height:0}
+  [data-table=catan][data-pad] .mapViewBar{position:absolute;right:2px;top:0;z-index:2}
+  [data-table=catan][data-pad][data-place] #game .table{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}
+}
+@media (orientation:portrait){
+  [data-table=catan][data-pad] #game .table{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+  [data-table=catan][data-pad] #game .table>*{flex:none;width:100%;min-width:0;margin:0}
+  [data-table=catan][data-pad] #game aside{order:1}
+  [data-table=catan][data-pad] .map{order:2}
+  [data-table=catan][data-pad][data-place] .map{order:0}
+  [data-table=catan][data-tv] #game:not([hidden]){grid-template:auto minmax(0,1fr) 250px/minmax(0,1fr)}
+  [data-table=catan][data-tv] #scores{grid-area:3/1;grid-template-columns:1fr 1fr}
+}
+#tvEnd{width:min(430px,94vw);padding:16px 20px;border-radius:16px;border:2px solid #dcb970;background:#17352bf7;color:#f7efdf;text-align:center}
+#tvEnd::backdrop{background:#04120d99}
+#tvEnd h2{margin:0 0 8px;font:italic 700 28px/1.2 Georgia,serif;color:#ffdf8c}
+#tvEnd ol{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:5px}
+#tvEnd li{display:flex;justify-content:space-between;padding:6px 14px;border-radius:9px;background:#0d2b23;box-shadow:inset 6px 0 var(--seat);font-size:17px}
+#tvEnd li:first-child{background:#5b4a1d}
+#tvEnd button{min-height:46px;margin:3px}

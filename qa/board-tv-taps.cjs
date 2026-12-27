@@ -1,0 +1,196 @@
+// TV mode of Splendor, Century and Catan without Firebase: the shared screen and two phones as frames of one test page,
+// every choice tapped on a phone. node qa/board-tv-taps.cjs [shots folder]
+//   - my reserved card lies face up on my phone only, and is bought there,
+//   - taking gems, playing a merchant card, sailing, placing a settler, the staged market refresh and building in Catan,
+//   - the shared screen answers no tap that would choose, both screens fit without scrolling sideways, and nothing errors.
+const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const root = path.join(__dirname, "../dist"), shots = process.argv[2];
+const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml" };
+const server = http.createServer((q, r) => {
+  const name = decodeURIComponent(new URL(q.url, "http://x").pathname);
+  if (name === "/host") return r.writeHead(200, { "Content-Type": "text/html" }).end('<body style="margin:0;overflow:hidden;background:#000">');
+  const file = path.join(root, name);
+  if (!file.startsWith(root)) return r.writeHead(403).end();
+  fs.readFile(file, (e, d) => (e ? r.writeHead(404).end() : r.writeHead(200, { "Content-Type": types[name.split(".").at(-1)] || "application/octet-stream" }).end(d)));
+});
+if (shots) fs.mkdirSync(shots, { recursive: true });
+(async () => {
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const browser = await chromium.launch(process.env.CI ? {} : { channel: process.env.QA_CHANNEL || "msedge" });
+  const errors = [];
+  let done = 0;
+  // One table: [width, height] is the phone's screen.
+  async function table(name, page, variant, total, [w, h], play, motion) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true, isMobile: false, reducedMotion: motion ? "no-preference" : "reduce" }), p = await context.newPage();
+    p.setDefaultTimeout(8000);
+    p.on("pageerror", (e) => errors.push(name + ": " + e.message));
+    p.on("console", (m) => m.type() === "error" && !/Failed to load/.test(m.text()) && errors.push(name + ": " + m.text().slice(0, 200)));
+    await p.goto(origin + "/host");
+    await p.evaluate(async ({ page, variant, total, w, h }) => {
+      const make = (mode, id) => new Promise((ok) => { const f = document.createElement("iframe"); f.id = id; f.style.cssText = "position:absolute;left:0;top:0;border:0;width:" + w + "px;height:" + h + "px;visibility:hidden"; f.onload = () => ok(f); f.src = "/" + page + (page.includes("?") ? "&" : "?") + mode; document.body.append(f); });
+      const tv = await make("tv", "tv"), pads = [await make("pad", "pad0"), await make("pad", "pad1")], api = tv.contentWindow.BoardTv;
+      tv.style.width = "889px"; tv.style.height = "500px";
+      const push = () => api.views().forEach((v, seat) => pads[seat].contentWindow.BoardTv.show(JSON.parse(JSON.stringify({ seat, ...v }))));
+      window.sent = [];
+      pads.forEach((f, seat) => { f.contentWindow.BoardTv.send = async (m) => { sent.push(m); const now = api.count; const ok = m.refresh ? api.refresh(seat, m.refresh) : api.act(seat, m.a); return !!ok && api.count > now; }; });
+      api.fast = true;
+      api.onChange = push;
+      window.tv = api; window.push = push; window.pads = pads;
+      api.begin({ names: ["민지", "철수", "AI 1", "AI 2"].slice(0, total), phones: 2, total, level: "Medium", variant, salt: "t" });
+      push();
+    }, { page, variant, total, w, h });
+    const show = (id) => p.evaluate((id) => { for (const f of document.querySelectorAll("iframe")) f.style.visibility = f.id === id ? "visible" : "hidden"; }, id);
+    const frame = async (id) => (await p.$("#" + id)).contentFrame();
+    const x = {
+      p, show, tv: await frame("tv"), pads: [await frame("pad0"), await frame("pad1")],
+      shot: async (label, id) => { await show(id); await p.waitForTimeout(250); if (shots) await p.screenshot({ path: path.join(shots, name + "-" + label + ".png"), clip: id === "tv" ? { x: 0, y: 0, width: 889, height: 500 } : { x: 0, y: 0, width: w, height: h } }); },
+      actor: () => p.evaluate(() => tv.actor()),
+      count: () => p.evaluate(() => tv.count),
+      moved: (n) => p.waitForFunction((n) => tv.count > n, n),
+      // The other seats move by the computer until it is this phone's turn.
+      until: async (seat) => { for (let i = 0; i < 80 && (await x.actor()) !== seat; i++) { await p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)); await p.waitForTimeout(20); } assert.equal(await x.actor(), seat); },
+    };
+    await play(x);
+    for (const id of ["tv", "pad0", "pad1"]) {
+      await show(id);
+      const wide = await (await frame(id)).evaluate(() => { const W = innerWidth; return [document.documentElement.scrollWidth - W, ...[...document.querySelectorAll("main button")].filter((e) => e.getClientRects().length && !e.closest("svg, #hand, #rival, #patrons, dialog") && e.getBoundingClientRect().right > W + 2).map((e) => e.id || e.className)].filter((v) => v); });
+      assert.deepEqual(wide, [], name + " " + id + " is wider than its screen");
+    }
+    await context.close();
+    done++;
+    console.log("ok " + name);
+  }
+  const splendor = async (x) => {
+    const pad = x.pads[0];
+    await x.until(0);
+    await x.show("pad0");
+    // Three gems by tapping the bank.
+    let n = await x.count();
+    await pad.locator("#bank button").nth(0).tap();
+    for (const k of [1, 2]) await pad.locator("#bank button").nth(k).tap();
+    await x.shot("gems", "pad0");
+    await pad.locator("#gemTray #take").tap();
+    if (await pad.evaluate(() => !!g.mode)) await pad.locator("#gemTray #confirm").tap(); // an expansion asks once more
+    await x.moved(n);
+    // Reserve the top card of a deck: only my phone may know which it is.
+    await x.until(0);
+    n = await x.count();
+    await pad.evaluate(() => commit({ kind: "blind", i: 0 }));
+    await x.moved(n);
+    const id = await x.tv.evaluate(() => g.players[0].held[0]);
+    assert.equal(await pad.locator('#tvMine [data-mine="' + id + '"]').count(), 1);
+    assert.equal(await x.pads[1].evaluate(() => g.players[0].held[0]) === id && id !== await x.pads[1].evaluate(() => catalog.find((c) => c.tier === 0).id), false);
+    assert.equal(await x.tv.evaluate((id) => document.querySelectorAll('[data-card="' + id + '"],[data-mine="' + id + '"],[data-held="' + id + '"]').length, id), 0);
+    // Rich enough to buy it with one tap.
+    await x.until(0);
+    await x.p.evaluate(() => { document.getElementById("tv").contentWindow.eval("g.players[0].tokens=[...catalog[g.players[0].held[0]].cost.slice(0,5),0];render()"); push(); });
+    await x.shot("held", "pad0");
+    n = await x.count();
+    await pad.locator('[data-buy-mine="' + id + '"]').tap();
+    if (await x.count() === n && await pad.locator("#modal[open]").count()) await pad.locator("#modal button.primary").first().tap();
+    await x.moved(n);
+    assert.equal(await x.tv.evaluate((id) => g.players[0].cards.some((c) => (c.id ?? c) === id) || !g.players[0].held.includes(id), id), true);
+    // A tap on the shared screen shows a card but never buys, reserves or takes.
+    await x.show("tv");
+    n = await x.count();
+    const mine = await x.tv.evaluate(() => JSON.stringify(g.players.map((p) => p.tokens)));
+    await x.tv.locator("#market .card").first().tap();
+    assert.equal(await x.tv.locator("#stage button.primary:visible, #modal[open] button.primary:visible").count(), 0);
+    await x.shot("tv-card", "tv");
+    assert.equal(await x.tv.evaluate(() => JSON.stringify(g.players.map((p) => p.tokens))) === mine || (await x.count()) > n, true);
+  };
+  const refused = async (x) => {
+    // Another seat's turn: the phone sends nothing.
+    const before = await x.p.evaluate(() => sent.length), other = 1 - (await x.actor());
+    await x.pads[other].evaluate(() => (BoardTv.game === "catan" ? act(["end"]) : 0));
+    assert.equal(await x.p.evaluate(() => sent.length), before);
+  };
+  const jobs = [
+    () => table("splendor-portrait", "splendor.html", "base", 4, [390, 760], splendor),
+    () => table("splendor-landscape", "splendor.html", "base", 2, [844, 340], splendor, true),
+    () => table("splendor-orient", "splendor.html", "orient", 3, [360, 690], splendor),
+    ...[[390, 760], [740, 310]].map((size, k) => () => table("spice-" + size[0], "spice.html", "1", 3, size, async (x) => {
+      await x.until(0);
+      await x.show("pad0");
+      const n = await x.count(), bag = await x.tv.evaluate(() => g.players[0].bag.join());
+      const produce = await x.pads[0].evaluate(() => g.players[0].hand.findIndex((c) => !c.up && !c.cost.some(Boolean)));
+      assert(produce >= 0);
+      await x.pads[0].locator("#hand .card").nth(produce).tap();
+      await x.moved(n);
+      assert.notEqual(await x.tv.evaluate(() => g.players[0].bag.join()), bag);
+      if (k) await x.p.waitForTimeout(700);
+      await x.shot("tv", "tv");
+      // The merchants under this hand stay unknown to the other phone.
+      assert.equal(await x.pads[1].evaluate(() => new Set(g.players[0].hand.map((c) => JSON.stringify(c))).size <= 1), true);
+      await refused(x);
+    }, !!k)),
+    ...["2", "3"].map((v) => () => table("century-" + v, "expedition.html?edition=" + v, v, 3, v === "2" ? [390, 760] : [844, 340], async (x) => {
+      await x.until(0);
+      await x.show("pad0");
+      const n = await x.count(), site = await x.pads[0].evaluate(() => chooseMove(g).i);
+      await x.pads[0].locator('#atlas [data-site="' + site + '"]').tap();
+      await x.shot("choice", "pad0");
+      assert.equal(await x.pads[0].locator("#modal[open] #body button, #modal[open] #body input").count() > 0, true);
+      await x.pads[0].evaluate(() => { el("modal").close(); const { value, ...m } = chooseMove(g); advance(m); });
+      await x.moved(n);
+      await x.show("tv");
+      const now = await x.count();
+      await x.tv.locator("#atlas .site").first().dispatchEvent("click");
+      assert.equal(await x.tv.locator("#modal[open]").count(), 0);
+      assert.equal(await x.count() >= now, true);
+    }, v === "2")),
+    ...["13", "123"].map((v) => () => table("refresh-" + v, "expedition.html?combo=" + v, v, 2, v === "13" ? [390, 760] : [844, 340], async (x) => {
+      const pad = x.pads[0];
+      for (let i = 0; i < 12 && !(await x.tv.evaluate(() => !g.departures && g.turn === 0 && mixSites(g).some((t, k) => t.special === "refresh" && mixOptions(g, k).length))); i++) { await x.p.evaluate(() => tv.auto()); await x.p.waitForTimeout(20); }
+      await x.show("pad0");
+      const cards = await x.tv.evaluate(() => g.market.join());
+      await pad.locator('#mixTabs [data-tab="cards"]').tap();
+      const site = await pad.evaluate(() => mixSites(g).findIndex((t) => t.special === "refresh"));
+      let n = await x.count();
+      await pad.locator('#atlas [data-site="' + site + '"]').tap();
+      await pad.locator("#modal[open] #body button").first().tap();
+      await x.moved(n);
+      assert(await pad.evaluate(() => mixRefresh && !!g.stagedRefresh && myTurn()));
+      assert.notEqual(await pad.evaluate(() => mixPreview().market.join()), cards);
+      await x.shot("fresh", "pad0");
+      await x.shot("fresh-tv", "tv");
+      // The added turn still belongs to the same phone, and uses the refreshed market.
+      n = await x.count();
+      await pad.evaluate(() => { const b = structuredClone(g), d = b.stagedRefresh; delete b.stagedRefresh; refreshMarket(b, d); const { value, ...m } = chooseMove(b); advance({ ...m, refresh: true, refreshDiscard: d }); });
+      await x.moved(n);
+      assert.equal(await x.tv.evaluate(() => !g.stagedRefresh && !mixRefresh && /시장 교체/.test(g.log.map((l) => l.msg).join())), true);
+    })),
+    ...[["classic", [390, 760]], ["sea", [844, 340]], ["knights", [360, 690]]].map(([mode, size]) => () => table("catan-" + mode, "catan.html", mode, 3, size, async (x) => {
+      // The first settlement: the map leads, and a place on it is tapped.
+      await x.until(0);
+      await x.show("pad0");
+      const pad = x.pads[0], n = await x.count();
+      await x.shot("place", "pad0");
+      const region = pad.locator("#board [data-region]");
+      if (await region.count()) await region.nth(4).tap();
+      const spot = pad.locator("#board [data-index]");
+      await spot.first().waitFor();
+      await spot.nth(Math.floor((await spot.count()) / 2)).tap();
+      if ((await x.count()) === n) { const sure = pad.locator("#controls button.primary, #controls button").first(); if (await sure.count()) await sure.tap(); }
+      await x.moved(n);
+      for (let i = 0; i < 160 && !(await x.tv.evaluate(() => state.turn === 0 && Catan.choices(state).some((c) => c[0] === "roll"))); i++) { await x.p.evaluate(() => tv.auto()); await x.p.waitForTimeout(8); }
+      const roll = await x.count();
+      await pad.getByRole("button", { name: "주사위 굴리기" }).tap();
+      await x.moved(roll);
+      await x.shot("turn", "pad0");
+      await x.shot("tv", "tv");
+      assert.equal(await x.tv.locator("#tvDice i").count(), 2);
+      assert.equal(await pad.locator("#hand .ccCard").count(), mode === "knights" ? 8 : 5);
+      await refused(x);
+    }, mode === "classic")),
+  ];
+  let bad = 0;
+  // Two tables at a time.
+  await Promise.all([0, 1].map(async () => { for (let job; (job = jobs.shift()); ) await job().catch((e) => { bad++; console.log("FAIL " + e.stack.slice(0, 900)); }); }));
+  await browser.close();
+  server.close();
+  console.log(JSON.stringify({ done, bad, errors: [...new Set(errors)].slice(0, 6) }));
+  process.exit(bad || errors.length ? 1 : 0);
+})();

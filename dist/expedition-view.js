@@ -10,11 +10,14 @@ const info={...expeditionInfo[edition],...(combo?{name:mixNames[combo]}:{})}, st
 const newGame=(roles=['Medium'],random=Math.random)=>combo?newMix(combo,roles,random):newExpedition(edition,roles,random);
 const review={get open(){return flightActor!==null;}};
 let g,flightActor=null,timer=null,worker=null,motionTimer=null,draft=null;
-try{g=JSON.parse(localStorage.getItem(storageKey));}catch{}
+if(!window.BoardTv)try{g=JSON.parse(localStorage.getItem(storageKey));}catch{}
 const fresh=!g||g.edition!==edition;if(fresh)g=newGame();
 const mySeat=()=>online?.seat??0;
+// The shared screen of TV mode has no seat of its own: an empty player stands in for it.
+const nobody={bag:blank(),won:[],bonus:[],explored:[],tracks:blank(),boat:-1,crew:0,ready:0,hand:[],used:[],discards:[],route:[]};
+const myPlayer=()=>g.players[mySeat()]||(mySeat()<0?nobody:g.players[0]);
 const myTurn=()=>!g.over&&g.turn===mySeat()&&flightActor===null&&(!online||online.ready&&online.connected&&!online.pending);
-const seatName=i=>i===mySeat()?'나':online&&!onlineAI(i)?'친구 '+(i+1):'상단 '+(i+1);
+const seatName=i=>i===mySeat()?'나':online?.names?online.names[i]:online&&!onlineAI(i)?'친구 '+(i+1):'상단 '+(i+1);
 const colors=['#edc568','#74c8ca','#f69b82','#c7a9df'];
 const bonusLabel=b=>({move:'무료 항해 +1',upgrade:'건설 후 승급',harvest:'수확 고추 +1',cargo:'적재 +3',points:'승점 타일',crew:'정착민 보너스',fixed:'승점 +3'}[b]??(typeof b==='number'?b+'점':b.startsWith('icon')?benefitNames[+b.at(-1)]+' 문양':b.startsWith('pair')?benefitNames[+b[4]]+'·'+benefitNames[+b[5]]+' 한 쌍':b));
 const goods=(bag,all=false)=>'<span class="goods">'+bag.map((n,t)=>n||all?'<span title="'+info.goods[t]+'" aria-label="'+info.goods[t]+' '+n+'"><i class="cube s'+t+'"></i>'+n+'</span>':'').join('')+'</span>';
@@ -28,7 +31,7 @@ const series=()=>'<nav class="series" aria-label="시리즈"><a href="index.html
 function modal(title,body){if(!online)stopAI();el('title').textContent=title;el('body').innerHTML=body;if(!el('modal').open)el('modal').showModal();}
 function close(){el('modal').close();draft=null;}
 el('close').onclick=close;
-function save(){if(!online)try{window.MatchHistory?.ensure(g);localStorage.setItem(storageKey,JSON.stringify(g));}catch{}}
+function save(){if(online)online.driver?.changed();else try{window.MatchHistory?.ensure(g);localStorage.setItem(storageKey,JSON.stringify(g));}catch{}}
 let nextPriority=null;
 function inventory(i){
   const p=g.players[i],own=i===mySeat(),hide=edition===2&&!own&&!g.over;
@@ -45,13 +48,13 @@ function siteFace(t,i){
 }
 function exploreName(x){return /^\d+$/.test(x)?wordBag(unitBag(x)):x==='points'?'3점':x==='crew'?'정착민 +1':benefitNames[+x.at(-1)]+' 문양';}
 function render(){
-  const mine=g.players[mySeat()]||g.players[0],cargo=total(mine.bag);
-  window.TableNotes?.update('century',g.combo||g.edition,'주문 '+mine.won.length+'장 · 재료 '+cargo+'개',
+  const mine=myPlayer(),cargo=total(mine.bag);
+  if(!online?.driver)window.TableNotes?.update('century',g.combo||g.edition,'주문 '+mine.won.length+'장 · 재료 '+cargo+'개',
     g.edition===2||g.combo===12?'먼 항구까지 갈 때 낼 재료를 주문 비용에서 따로 빼 두세요.':mine.ready<=1?'남은 일꾼이 적습니다. 회수 전에 할인 장소부터 살펴보세요.':'주문을 놓치지 않도록 정착민을 남겨 두세요.',
     g.over?(expRanks(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?expRanks(g).find(r=>r.i===mySeat())?.points:null));
   announcePlayerTurn(myTurn());
   if(g.combo)return renderMix();
-  const active=flightActor??g.turn,p=g.players[mySeat()]||g.players[0];
+  const active=flightActor??g.turn,p=myPlayer();
   el('status').textContent='Century '+(edition===2?'Ⅱ':'Ⅲ')+' · '+(g.departures?'출항':g.round+'R');
   el('latestMove').textContent=g.log[0]?seatName(g.log[0].who)+' · '+g.log[0].msg:info.name;
   el('seats').innerHTML=g.players.map((q,i)=>'<button class="player '+(!g.over&&active===i?'activeTurn':'')+'" data-seat="'+i+'" style="--seat:'+colors[i]+'"><b>'+seatName(i)+'</b> '+goods(q.bag,true)+' <small>'+q.won.length+'/'+info.goal+'</small></button>').join('');
@@ -63,6 +66,7 @@ function render(){
     return '<button class="site '+(t.port?'port':t.fort?'fort':t.cover?'covered':'')+(t.order?' siteOrder':'')+'" data-site="'+i+'" '+(pos?pos.replace('style="','style="--tile-art:url('+(t.order?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i))+');'):'style="--tile-art:url('+(t.order?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i))+')"')+'>'+(t.order?tableTheme.portrait(i)+tableTheme.prop(i):"")+siteFace(t,i)+(edition===3?'<small>♟ '+workerCost(p,t)+'</small>':t.owners.length?'<small>교역소 '+t.owners.map(j=>j+1).join('·')+'</small>':'')+'<span class="pieces">'+markers+'</span></button>';
   }).join('');
   el('atlas').querySelectorAll('button').forEach(b=>b.onclick=()=>openSite(+b.dataset.site));
+  online?.driver?.drawn();
   el('myTitle').textContent=edition===2?'나의 선창':'나의 정착지';
   el('inventory').innerHTML=p.bag.map((n,i)=>'<span><i class="cube s'+i+'"></i> '+info.goods[i]+' '+n+'</span>').join('');
   el('personal').innerHTML='<b>'+(g.over?'대국 종료':seatName(active)+'의 차례')+'</b><br>'+expScore(g,p)+'점 · '+(edition===2?'교역소 '+total(p.tracks)+'곳':'정착민 '+p.ready+'/'+p.crew+'명')+' · 납품 '+p.won.length+'/'+info.goal+'<br>'+(g.departures?'시작할 섬과 화물을 선택하세요.':edition===2?'목적지 섬이나 항구를 누르세요.':'일할 장소 또는 요새를 누르세요.')+(edition===3&&g.deck.length?'<span class="nextOrder"><small>다음 승점 · '+g.deck.length+'장</small><span class="vpCard" role="img" aria-label="다음 승점 카드 '+g.deck.at(-1)[1]+'점, '+wordBag(unitBag(g.deck.at(-1)[0]))+'"><b>'+g.deck.at(-1)[1]+'점</b>'+goods(unitBag(g.deck.at(-1)[0]))+'</span></span>':'');
@@ -229,7 +233,7 @@ function schedule(){
   timer=setTimeout(()=>{worker=new Worker('expedition-worker.js?v=p2-ai-3');worker.onmessage=e=>{stopAI();advance(e.data);};
     worker.onerror=()=>{stopAI();advance(chooseMove(g));};worker.postMessage(g);},pace(650));
 }
-function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?rematchOnline:setup;}
+function results(){soundAtResults(g);modal('최종 순위',expRanks(g).map((r,j)=>'<p class="rank"><b>'+(j+1)+'위 · '+seatName(r.i)+' · '+r.points+'점</b>　납품 '+g.players[r.i].won.length+'건</p>').join('')+'<button id="again">새 대국</button>');el('again').onclick=online?rematchOnline:setup;online?.driver?.results();}
 function setup(){
   if(online){roomMenu();return;}let n=g.players.length;const roles=Array.from({length:3},(_,j)=>g.players[j+1]?.level||'Medium');
   function draw(){modal(info.name+' · 대국 설정',series()+''+(combo?'<p>'+mixGuide[combo]+'</p>':'')+'<div class="choices">'+[2,3,4].map(i=>'<button data-count="'+i+'" aria-pressed="'+(i===n)+'">'+i+'인</button>').join('')+'</div>'+roles.slice(0,n-1).map((l,i)=>'<div class="seat"><label for="l'+i+'">상단 '+(i+2)+'</label><select id="l'+i+'">'+levels.map(v=>'<option '+(l===v?'selected':'')+'>'+v+'</option>').join('')+'</select></div>').join('')+'<button class="primary" id="new">AI 대국 시작</button><button id="friend" class="primary">친구 초대 대전</button>');
@@ -262,5 +266,5 @@ el('workerPool').onclick=()=>{
 };
 el('modal').addEventListener('close',()=>{if(!el('modal').open)schedule();});
 if(combo){el('guide').onclick=()=>modal(info.name,series()+'<p>'+mixGuide[combo]+'</p>');}
-if(combo&&!tableId&&g.stagedRefresh){mixRefresh=true;mixRefreshDiscard=g.stagedRefresh;}
-render();if(tableId)enterOnline(tableId);else if(fresh)setup();else if(g.over)results();else schedule();
+if(combo&&!tableId&&!window.BoardTv&&g.stagedRefresh){mixRefresh=true;mixRefreshDiscard=g.stagedRefresh;}
+if(window.BoardTv)BoardTv.ready();else render();if(window.BoardTv);else if(tableId)enterOnline(tableId);else if(fresh)setup();else if(g.over)results();else schedule();
