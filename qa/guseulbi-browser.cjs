@@ -35,6 +35,8 @@ async function session(browser,viewport,name,full){
  await page.click('dialog [data-act="close"]')
  const state=()=>page.evaluate(()=>{const g=window.guseulbi;return{phase:g.run.phase,stage:g.run.stage,drop:g.run.drop,total:g.run.total,sim:!!g.sim,grid:Object.keys(g.run.grid).map(Number),board:g.run.board}})
  const tap=async(x,y)=>{
+  // 장치를 고르면 판이 잠깐 줄었다 돌아온다. 그 연출이 끝난 자리에서 위치를 잰다.
+  await page.waitForFunction(()=>document.querySelector('canvas').getAnimations().every(a=>a.playState!=='running'))
   const box=await page.locator('canvas').boundingBox()
   const rotated=await page.evaluate(()=>document.documentElement.dataset.layout==='landscape'&&matchMedia('(orientation: portrait)').matches)
   const left=box.x+(rotated?1-y/560:x/360)*box.width
