@@ -11,6 +11,8 @@
   };
   const roomId = new URLSearchParams(location.search).get("room");
   let seat = -1, view = null, wasMine = false, lock = null, picked = null, pickedRev = -1;
+  // Sound and vibration go through the ⚙ settings (tv-pad-feel.js); without it the page still plays.
+  const cue = (name) => { try { TvPadFeel.cue(name); } catch {} };
   const show = (part) => { for (const id of ["padJoin", "padWait", "padPlay"]) $(id).hidden = id !== part; };
   const fail = (e) => { $("padError").textContent = e.message || String(e); $("padEnter").disabled = false; };
 
@@ -79,6 +81,7 @@
     document.head.append(sheet, own);
     await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
+    TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
     for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=2"]) {
       // The music player picks its list by the page's address; a phone plays the card tables' music.
       const here = src === "game-bgm.js" && location.href;
@@ -98,6 +101,7 @@
     }
     await loadScript("tv-pad-options.js?v=2");
     TvPadOptions.mount();
+    TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
     $("padSeat").after($("padTurn"));
     for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "tv-pad-board.js?v=1"]) await loadScript(src);
     await TvPadBoard.open(table, (message) => request(message));
@@ -125,7 +129,11 @@
     if (cards) {
       if (over && !ended) TvPadOptions.result(view.over.win);
       else if (view.mine && !wasMine && !over) TvPadOptions.turn();
-    } else if (view.mine && !wasMine) navigator.vibrate?.([60, 40, 60]);
+    } else {
+      // Other tables: the phone's own settings (tv-pad-feel.js). Boards bring the original page and its own signals.
+      if (view.mine && !wasMine) cue("turn");
+      if (over && !ended) cue(view.over.win ? "win" : view.over.win === false ? "lose" : "end");
+    }
     ended = over;
     wasMine = view.mine && !(cards && over);
 
@@ -141,6 +149,7 @@
     for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, chips(g.items), "pad-hand"));
 
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
+    else if (view.kind === "aim") drawAim();
     else drawMoves();
 
     const info = $("padInfo").querySelector("div");
@@ -181,6 +190,73 @@
       moves.append(back);
     }
   }
+  // An aim pad (bowling): the lane seen from the foul line. Put a finger on the ball's spot and push it up the lane;
+  // the speed of the swipe is the power, its end the direction, a curve in it the hook. Sent as numbers for the TV to play:
+  // s where the ball starts (-1..1 across), d the slope (across over along, in lane units), p power 0..1, h hook -1..1.
+  function drawAim() {
+    const box = $("padMoves");
+    if (!view.mine || !view.aim) { box.replaceChildren(); return; }
+    if (box.querySelector(".pad-aim")?.dataset.rev === String(view.rev)) return;
+    const pad = make("div", "pad-aim"), ball = make("span", "pad-aim-ball"), hint = make("span", "pad-aim-hint", "↑ 밀어서 굴리기");
+    pad.dataset.rev = view.rev;
+    const pins = make("div", "pad-aim-pins", "핀 " + view.aim.pins + "개 · " + view.aim.ball + "구째");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), trail = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    svg.append(trail);
+    pad.append(svg, pins, hint, ball);
+    box.replaceChildren(pad);
+    let path = null, sent = false;
+    const at = (e) => { const r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, t: performance.now(), w: r.width, h: r.height }; };
+    const place = (x) => { ball.style.left = x * 100 + "%"; };
+    place(0.5);
+    pad.addEventListener("pointerdown", (e) => {
+      if (sent) return;
+      const p = at(e);
+      if (p.y < 0.45) return;
+      pad.setPointerCapture?.(e.pointerId);
+      path = [p];
+      place(p.x);
+      ball.style.top = p.y * 100 + "%";
+    });
+    pad.addEventListener("pointermove", (e) => {
+      if (!path) return;
+      const p = at(e);
+      path.push(p);
+      if (path.length > 120) path.splice(1, 1);
+      trail.setAttribute("points", path.map((q) => q.x * q.w + "," + q.y * q.h).join(" "));
+      ball.style.left = p.x * 100 + "%";
+      ball.style.top = p.y * 100 + "%";
+    });
+    const cancel = () => { path = null; trail.setAttribute("points", ""); ball.style.top = ""; place(0.5); };
+    pad.addEventListener("pointercancel", cancel);
+    pad.addEventListener("pointerup", async (e) => {
+      if (!path) return;
+      const p = at(e), first = path[0], along = first.y - p.y;
+      if (path[path.length - 1] !== p) path.push(p);
+      if (along < 0.15) { cancel(); hint.textContent = "더 길게 위로 밀어 주세요"; return; }
+      const seconds = Math.max(0.08, (p.t - first.t) / 1000), lane = (x) => (x - 0.5) * 280;
+      const shot = {
+        s: Math.round(Math.max(-1, Math.min(1, lane(first.x) / 90)) * 1000) / 1000,
+        d: Math.round(((lane(p.x) - lane(first.x)) / (along * 640)) * 1000) / 1000,
+        p: Math.round(Math.max(0.1, Math.min(1, along / seconds / 2)) * 1000) / 1000,
+        h: Math.round(curl(path) * 1000) / 1000,
+      };
+      path = null;
+      sent = true;
+      hint.textContent = "굴리는 중…";
+      cue("roll");
+      await request({ aim: shot });
+    });
+  }
+  // The swipe's turn, as on the table: the heading of its last third against its first third.
+  function curl(path) {
+    const n = path.length;
+    if (n < 6) return 0;
+    const k = Math.max(2, Math.floor(n / 3)), px = (q) => ({ x: q.x * q.w, y: q.y * q.h });
+    const a0 = px(path[0]), a1 = px(path[k]), b0 = px(path[n - 1 - k]), b1 = px(path[n - 1]);
+    const d1 = { x: a1.x - a0.x, y: a1.y - a0.y }, d2 = { x: b1.x - b0.x, y: b1.y - b0.y };
+    const turn = Math.atan2(d1.x * d2.y - d1.y * d2.x, d1.x * d2.x + d1.y * d2.y);
+    return Math.abs(turn) < 0.1 ? 0 : Math.max(-1, Math.min(1, turn / 0.6));
+  }
   function moveButton(m) {
     const b = make("button", "", m.label);
     b.type = "button";
@@ -209,6 +285,7 @@
   async function choose(m, b) {
     if (!view?.mine) return;
     picked = null;
+    cue("tap");
     b.textContent = m.label + " …";
     await request({ i: m.i, l: m.l });
   }
@@ -217,8 +294,10 @@
     $("padMoves").classList.add("pad-sending");
     try {
       await TvRoom.send(roomId, seat, view.rev, action);
+      cue("sent");
       return true;
     } catch {
+      cue("refused");
       // Refused when the table had already moved on: the fresh view replaces these buttons.
       $("padPrompt").textContent = "TV 화면이 바뀌었습니다. 다시 골라 주세요.";
       return false;

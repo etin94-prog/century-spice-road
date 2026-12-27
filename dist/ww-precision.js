@@ -15,6 +15,7 @@ import {
   clamp,
 } from './ww-studio.js';
 import * as studio from './ww-studio.js';
+import { wwTv } from './ww-tv.mjs?v=2';
 // The studio's lighting kit. A studio cached from before the kit has none of it: the tables
 // then fall back to flat paint and draw their static parts every frame.
 const none = () => false,
@@ -354,7 +355,8 @@ function table(a, kind, fire, opts = {}) {
       };
       box.replaceChildren(text, again);
     }
-    base = '판이 끝났어요 · 새\u00a0판으로 다시 시작해요';
+    // a TV table (ww-tv.mjs) starts again from its own bar, not from this page
+    base = 'tv' in document.body.dataset ? '경기 종료' : '판이 끝났어요 · 새\u00a0판으로 다시 시작해요';
     say(base);
     // disabled keys and the lever explain themselves through the core's data-why fallback
     for (const key of document.querySelectorAll('#surface .studio-key')) {
@@ -1857,8 +1859,18 @@ sport(
       wait: () => (flight ? '공이 굴러가는 중이에요' : ''),
     });
     // 같은 기기 2인: the bowlers change after every frame, each with a score sheet of their own.
-    const duo = !!a.ui?.duo,
-      sheets = [0, 1].map(() => ({ rolls: [], frames: [], marks: { strike: 0, spare: 0 } }));
+    // TV mode (ww-tv.mjs): one to four phones bowl in turn the same way; each swipe comes from a phone.
+    const tv = wwTv.active(33),
+      duo = !!a.ui?.duo,
+      fresh = () => ({ rolls: [], frames: [], marks: { strike: 0, spare: 0 } }),
+      multi = () => duo || tv,
+      count = () => (tv ? phones : duo ? 2 : 1),
+      nameOf = (q) => (tv ? names[q] : q ? '2P' : '1P');
+    let sheets = [0, 1].map(fresh),
+      phones = 0,
+      names = [],
+      over = false,
+      lastNote = '';
     let who = 0,
       { rolls, frames, marks } = sheets[0];
     let n = 1,
@@ -1958,12 +1970,12 @@ sport(
     // score: frame, pins of the open frame, and the running total of finished frames
     function tally() {
       const open = frame.reduce((s, t) => s + t, 0);
-      a.score([(duo ? (who ? '2P · ' : '1P · ') : '') + n + ' / 10 프레임', (frame.length ? '이번 ' + open + '핀 · ' : '') + '합계 ' + total() + '점' + (duo ? ' · 상대 ' + totalOf(1 - who) + '점' : '')]);
+      a.score([(multi() ? nameOf(who) + ' · ' : '') + n + ' / 10 프레임', (frame.length ? '이번 ' + open + '핀 · ' : '') + '합계 ' + total() + '점' + (duo ? ' · 상대 ' + totalOf(1 - who) + '점' : tv ? range(phones).filter((q) => q !== who).map((q) => ' · ' + nameOf(q) + ' ' + totalOf(q) + '점').join('') : '')]);
       sheet();
     }
     function info(note = '') {
       tally();
-      a.status((note ? note + ' · ' : '') + (duo ? (who ? '2P' : '1P') + ' 차례 · ' : '') + (frame.length ? frame.length + 1 + '구째 · ' : '') + '핀 쪽을 누르세요');
+      a.status((note ? note + ' · ' : '') + (multi() ? nameOf(who) + ' 차례 · ' : '') + (frame.length ? frame.length + 1 + '구째 · ' : '') + (tv ? '폰에서 공을 굴리세요' : '핀 쪽을 누르세요'));
     }
     info();
     function hit(pt, hook = 0) {
@@ -1981,10 +1993,11 @@ sport(
       a.seq('roll', Math.min(5, to + 1), { step: 0.3, fall: 0.92, gain: 0.6 + a.power * 0.4, delay: 0.04 });
       a.buzz(a.power > 0.85 ? 'heavy' : 'commit');
       struck = false;
+      if (tv) wwTv.changed();
     }
     // where a lane point is painted, for effects
     const seen = (o) => camera.project(o.x, o.y);
-    key(a, '굴리기', v.shoot, v);
+    if (!tv) key(a, '굴리기', v.shoot, v);
     function settle() {
       flight = false;
       const knocked = pins.filter((v) => v.live && v.hit);
@@ -2030,6 +2043,18 @@ sport(
       if (done) {
         frames.push(frame);
         frame = [];
+        if (tv && n === 10 && who === phones - 1) {
+          const sums = range(phones).map(totalOf),
+            order = range(phones).sort((p, q) => sums[q] - sums[p]),
+            line = order.map((q) => nameOf(q) + ' ' + sums[q] + '점').join(' · ');
+          over = true;
+          lastNote = note;
+          a.score(['10 / 10 프레임', line]);
+          a.finish(phones > 1 && sums[order[0]] === sums[order[1]] ? '공동 1위' : nameOf(order[0]) + (phones > 1 ? ' 승리' : ' · ' + sums[0] + '점'), line);
+          sheet();
+          wwTv.changed();
+          return;
+        }
         if (duo && n === 10 && who === 1) {
           const [x, y] = [totalOf(0), totalOf(1)];
           a.score(['10 / 10 프레임', '1P ' + x + '점 · 2P ' + y + '점']);
@@ -2038,7 +2063,7 @@ sport(
           if (typeof cardAudio !== 'undefined') cardAudio.result?.(x === y ? 'draw' : 'win');
           return;
         }
-        if (!duo && n === 10) {
+        if (!multi() && n === 10) {
           const final = total();
           a.score(['10 / 10 프레임', '합계 ' + final + '점']);
           const record = a.ui?.record;
@@ -2051,8 +2076,8 @@ sport(
           v.sound(final >= 100 ? 'crown' : 'line', { gain: 0.8, delay: 0.6 });
           return;
         }
-        if (!duo || who) n++;
-        if (duo) seat(1 - who);
+        if (!multi() || who === count() - 1) n++;
+        if (multi()) seat((who + 1) % count());
         rack();
         v.sound('pv-rack', { delay: 0.45 });
       } else if (pins.every((v) => !v.live)) {
@@ -2062,6 +2087,8 @@ sport(
       reset();
       info(note);
       if (knocked.length) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-sheet .is-now'), 'bump');
+      lastNote = note;
+      if (tv) wwTv.changed();
     }
     let grip = null, strikeAt = -10;
     // The alley by code, painted once: hall, pit, gutters, forty boards, arrows and dots. The
@@ -2218,13 +2245,92 @@ sport(
         turn = Math.atan2(d1.x * d2.y - d1.y * d2.x, d1.x * d2.x + d1.y * d2.y);
       return Math.abs(turn) < 0.1 ? 0 : clamp(turn / 0.6, -1, 1);
     }
+    // ── TV mode: the phones' aim pads ──
+    let snap = null;
+    const snapOf = () => ({ sheets, n, frame, who, live: pins.map((p) => p.live) });
+    function tvView(k) {
+      const mine = !over && !flight && who === k,
+        sums = range(phones).map(totalOf),
+        view = {
+          kind: 'aim',
+          turn: over ? '경기 종료' : flight ? nameOf(who) + '의 공이 굴러가는 중' : mine ? '내 차례' : nameOf(who) + '의 차례',
+          prompt: mine ? '아래 레인을 위로 밀어 공을 굴리세요. 손가락을 휘며 밀면 훅이 걸립니다.' : over ? '' : 'TV를 보세요',
+          aim: mine ? { pins: pins.filter((p) => p.live).length, ball: frame.length + 1 } : null,
+          hand: null,
+          info: [
+            { label: Math.min(n, 10) + ' / 10 프레임' + (mine && frame.length ? ' · ' + (frame.length + 1) + '구째' : ''), secret: false, items: range(phones).map((q) => nameOf(q) + ' ' + sums[q] + '점' + (q === who && !over ? ' ◀' : '')) },
+          ],
+          moves: [],
+          log: lastNote ? [lastNote] : [],
+        };
+      if (over) {
+        const order = range(phones).sort((p, q) => sums[q] - sums[p]),
+          place = order.findIndex((q) => sums[q] === sums[k]) + 1;
+        view.over = { title: phones > 1 ? place + '위 · ' + sums[k] + '점' : sums[k] + '점', win: place === 1, lines: order.map((q, i) => i + 1 + '. ' + nameOf(q) + ' ' + sums[q] + '점') };
+      }
+      return view;
+    }
+    if (!tv) wwTv.offer();
+    else {
+      a.ui.unrecorded = true;
+      wwTv.install({
+        id: 33,
+        name: '볼링',
+        least: 1,
+        most: 4,
+        computers: false,
+        begin(p, list) {
+          phones = p;
+          names = list;
+          sheets = range(p).map(fresh);
+          seat(0);
+          n = 1;
+          frame = [];
+          over = false;
+          rack();
+          reset();
+          info();
+          snap = snapOf();
+        },
+        resume(state, p, list) {
+          const saved = JSON.parse(state);
+          phones = p;
+          names = list;
+          sheets = saved.sheets;
+          n = saved.n;
+          frame = saved.frame;
+          rack();
+          pins.forEach((q, i) => (q.live = saved.live[i] !== false));
+          seat(saved.who);
+          reset();
+          info();
+          snap = saved;
+          return true;
+        },
+        actor: () => (over || flight ? -1 : who),
+        view: tvView,
+        answer() {},
+        aim(k, shot) {
+          if (over || flight || k !== who) return;
+          b.y = clamp(180 + clamp(shot.s, -1, 1) * 90, 90, 270);
+          a.power = clamp(shot.p, 0.1, 1);
+          const hook = Math.abs(shot.h) < 0.05 ? 0 : clamp(shot.h, -1, 1),
+            why = hit({ x: 480, y: b.y + clamp(shot.d, -1.2, 1.2) * (480 - b.x) }, hook);
+          if (!why) v.fired(hook ? '훅 ' + (hook < 0 ? '← ' : '→ ') + '· 공이 휘어 들어가요' : undefined);
+        },
+        state: () => JSON.stringify(flight ? snap : (snap = snapOf())),
+        done: () => over,
+      });
+    }
     return {
       down(p) {
+        if (tv) return;
         v.down(p);
         const at = v.map(p);
         grip = !flight && at.y >= seen(b).y-26 ? { ...at, time:a.time, path: [] } : null;
       },
       move(p) {
+        if (tv) return;
         v.move(p);
         const at = v.map(p);
         if (grip && Math.abs(grip.y-at.y)<14)
@@ -2233,6 +2339,7 @@ sport(
       },
       cancel() { grip = null; },
       tap(end) {
+        if (tv) return;
         const start = grip; grip = null;
         if (!start) return v.tap(end);
         const tip = v.map(end), travel = start.y-tip.y;

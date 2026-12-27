@@ -35,3 +35,29 @@ body.mine #padTurn{background:var(--mine);color:#fff}
 .pad-taken{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;border:1px dashed #3c544b;color:#5f7268;font-size:13px}
 .pad-step{text-align:left;font-size:18px!important}
 .pad-back{width:100%;margin-top:6px;color:var(--soft)}
+/* aim pad (bowling): the lane, pushed up with a finger */
+.pad-aim{position:relative;height:min(58vh,460px);margin:8px 0;border-radius:14px;border:7px solid #3b2d22;background:repeating-linear-gradient(90deg,#fff6dc10 0 7%,#0000 7% 14%),linear-gradient(#c79a5c,#e6bd7c);touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+.pad-aim svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pad-aim polyline{fill:none;stroke:#fff3c4;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.pad-aim-pins{position:absolute;top:10px;left:0;right:0;text-align:center;color:#3b2416;font-weight:700}
+.pad-aim-hint{position:absolute;left:0;right:0;top:46%;text-align:center;color:#3b2416cc;font-size:18px;font-weight:700}
+.pad-aim-ball{position:absolute;top:84%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#8fbaf0,#2c5fa6 55%,#0d2347);box-shadow:0 4px 10px #0007;pointer-events:none}
+
+/* ⚙ controller settings (tv-pad-feel.js): full screen, landscape, vibration, sound effects, music */
+header{position:relative}.pad-gear{min-height:44px;min-width:44px;padding:0;font-size:22px;line-height:1}
+header:has(#padGear) #padSeat{margin-left:auto}
+.pad-panel{width:min(420px,92vw);border:0;border-radius:16px;padding:16px;background:var(--card);color:var(--ink)}
+.pad-panel::backdrop{background:#000a}
+.pad-panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.pad-panel-head strong{font-size:18px}
+.pad-opt{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-top:1px solid #2c4038}
+.pad-opt input[type=range]{width:55%;accent-color:var(--gold)}
+.pad-switch{min-width:72px;font-weight:700}.pad-switch.on{background:var(--mine);border-color:var(--mine);color:#fff}
+.pad-opt-note{color:var(--soft);font-size:13px;margin:8px 0 0}
+/* landscape: what I hold on the left, my choices on the right */
+@media (orientation:landscape){
+  body.pad-landscape #pad{max-width:none;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  body.pad-landscape #padPlay:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"turn moves" "prompt moves" "hand moves" "info moves" "log moves";column-gap:16px;align-items:start}
+  body.pad-landscape #padTurn{grid-area:turn}body.pad-landscape #padPrompt{grid-area:prompt}body.pad-landscape #padHand{grid-area:hand}
+  body.pad-landscape #padMoves{grid-area:moves}body.pad-landscape #padInfo{grid-area:info}body.pad-landscape #padLog{grid-area:log}
+  body.pad-landscape .pad-aim{height:min(78vh,460px)}
+}
