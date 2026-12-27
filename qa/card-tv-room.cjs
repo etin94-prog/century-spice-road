@@ -8,7 +8,7 @@
 //   - every phone ends on the final standings and "한 번 더" starts another game; no page error anywhere.
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const { chromium } = require("playwright");
-const root = path.join(__dirname, "../dist"), shots = process.argv[3];
+const root = path.join(__dirname, "../dist"), shots = process.argv[3] !== "-" && process.argv[3];
 const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml" };
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));

@@ -6,7 +6,7 @@
 // the strongest level, a bet is made with the original chips, and both ways of holding the phone fit.
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
 const { chromium } = require("playwright");
-const root = path.join(__dirname, "../dist"), shots = process.argv[3], [W, H] = (process.argv[4] || "1280x800").split("x").map(Number);
+const root = path.join(__dirname, "../dist"), shots = process.argv[3] !== "-" && process.argv[3], [W, H] = (process.argv[4] || "1280x800").split("x").map(Number);
 const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml", mp3: "audio/mpeg" };
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(new URL(req.url, "http://x").pathname));
