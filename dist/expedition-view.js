@@ -199,7 +199,8 @@ function finishMotion(){
   if(g.over)results();else if(online)scheduleRoomAI();else schedule();
 }
 let contactTimer;
-const settleTime=100;
+// The shared screen is large and its device often slow: nothing moves until the new pieces are ready to be drawn.
+const settleTime=bigScreen()?240:100;
 function playMotion(who,a,m){
   clearTimeout(motionTimer);const layer=el('motion');layer.replaceChildren();
   const sound=['play','useMerchant'].includes(a.kind)?'play':['order','rest','buy'].includes(a.kind)?a.kind:'move';
@@ -271,6 +272,18 @@ el('workerPool').onclick=()=>{
 el('modal').addEventListener('close',()=>{if(!el('modal').open)schedule();});
 if(combo){el('guide').onclick=()=>modal(info.name,series()+'<p>'+mixGuide[combo]+'</p>');}
 if(combo&&!tableId&&!window.BoardTv&&g.stagedRefresh){mixRefresh=true;mixRefreshDiscard=g.stagedRefresh;}
-// Drawn once, too faint to see: the first flight then finds its picture ready instead of stopping halfway.
-{const n=document.createElement('div');n.className='motionTile '+(edition===2?'seaFace':'landFace');n.setAttribute('aria-hidden','true');Object.assign(n.style,{left:'50%',top:'50%',opacity:'.004',willChange:'translate'});n.textContent='·';el('motion').append(n);setTimeout(()=>n.remove(),3000);}
+// Drawn once, too faint to see: the first flight then finds its pictures and pieces ready instead of stopping halfway.
+function rehearse(){
+  const piece=(cls,html)=>{
+    const n=document.createElement('div');n.className=cls;n.innerHTML=html;n.setAttribute('aria-hidden','true');
+    Object.assign(n.style,{left:'0',top:'0',opacity:'.004',willChange:'translate'});el('motion').append(n);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)n.animate([{translate:'50vw 50vh'},{translate:'50.7vw 50.7vh'}],{duration:1200,fill:'both'});
+    setTimeout(()=>n.remove(),3000);
+  };
+  piece('motionTile '+(edition===2?'seaFace':'landFace'),'·');
+  if(!bigScreen())return;
+  piece('motionCube',(edition===2?'⛵ ':'♟ ')+seatName(0));
+  for(let i=0;i<4;i++)piece('motionCube','<i class="cube s'+i+'"></i> +1');
+}
+if(!bigScreen())rehearse(); // the shared screen does it when its table opens (board-tv.js)
 if(window.BoardTv)BoardTv.ready();else render();if(window.BoardTv);else if(tableId)enterOnline(tableId);else if(fresh)setup();else if(g.over)results();else schedule();

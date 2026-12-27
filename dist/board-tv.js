@@ -170,6 +170,7 @@
     }
     live = true;
     openTable();
+    if (game === "expedition") rehearse();
     if (!saved && !catan) quietly(() => {
       const deck = game === "splendor" ? document.querySelector("#market .deck") : game === "spice" ? $("merchantDeck").querySelector(".deckPile") : null;
       if (deck) cardMotion.deal(document.querySelectorAll(game === "splendor" ? "#market .card" : "#orders .card,#merchants .card"), { from: deck, delay: cardMotion.shuffle(deck) });
