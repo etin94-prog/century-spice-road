@@ -6,6 +6,8 @@ import { tableMotion, installPressFeedback, playFeedback } from "./salon-feedbac
 import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v=atelier1";
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
+import { privateCards } from "./salon-private.mjs?v=1";
+import { tvTable } from "./salon-tv.mjs?v=2";
 import { pointName } from "./salon-go.mjs?v=p7-1";
 import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";
@@ -25,10 +27,13 @@ const game =
 const [id, name, en, description, , defaultN, family] = game,
   key = "salon-v1-" + id;
 const inviteId = roomIdFromUrl(),
-  seat = () => online?.seat ?? 0;
+  // On the TV every seat is someone else's: the shared screen sits nowhere and shows nobody's hand.
+  tv = tvTable.active(id),
+  seat = () => (tv ? -1 : online?.seat ?? 0);
 const prefix = "ce000006" + catalog.indexOf(game).toString(16).padStart(2, "0");
 const allowed = counts[id] ?? [defaultN];
 function present(label) {
+  if (tv) return tvTable.present(label, -1);
   if (!online?.ready || typeof label !== "string") return label;
   return label.replace(/AI [1-3]|나(?= ·|의 차례|$| )/g, (token) => {
     const i = token === "나" ? 0 : Number(token.slice(3));
@@ -195,7 +200,7 @@ $("confirm").onclick = () => {
   if(cards.length)cardMotion.deal(cards,{delay:cardMotion.shuffle()});
 };
 function save() {
-  if (inviteId || lesson) return;
+  if (inviteId || lesson || tv) return;
   try {
     localStorage.setItem(key, JSON.stringify(s));
   } catch {}
@@ -516,6 +521,7 @@ function render() {
   race();
   document.body.dataset.observing = String(observing);
   save();
+  if (tv) tvTable.changed();
   $("round").textContent = (family || [
     "azul",
     "lost",
@@ -548,6 +554,8 @@ function render() {
     : duel || (s.live && !s.called) ? "세트 경쟁" : present(pawn(s.p)) + "의 차례";
   $("prompt").textContent = duel && observing
     ? "답을 냈습니다. 상대를 기다리고 있습니다."
+    : tv && observing
+    ? tvTable.waiting(s)
     : observing && !s.called
     ? "상대가 수를 고르고 있습니다."
     : v.prompt;
@@ -593,40 +601,8 @@ function render() {
   const scroll = board.scrollTop;
   const fragment = document.createDocumentFragment();
   if (inviteId && observing) {
-    const privateHand = {
-      lost: s.hands,
-      six: s.hands,
-      schotten: s.hands,
-      lama: s.hands,
-      thegame: s.hands,
-      red: s.hand,
-      society: s.hand,
-      sale: s.hands,
-    }[id]?.[seat()];
-    if (privateHand)
-      v.show(
-        "내 보유 카드",
-        privateHand.map((x) => {
-          if (id === "lost")
-            return tile(
-              sig[Math.floor(x / 12)] + " " + (x % 12 || "투자"),
-              Math.floor(x / 12),
-            );
-          if (id === "schotten")
-            return tile(
-              sig[Math.floor(x / 9)] + " " + (1 + (x % 9)),
-              Math.floor(x / 9),
-            );
-          if (id === "red")
-            return tile(
-              ["보라", "남색", "파랑", "초록", "노랑", "주황", "빨강"][x % 7] +
-                " " +
-                (1 + Math.floor(x / 7)),
-              x % 7,
-            );
-          return tile(id === "lama" && x === 7 ? "라마" : x);
-        }),
-      );
+    const privateHand = privateCards(s, seat());
+    if (privateHand) v.show("내 보유 카드", privateHand);
   }
   const ownPreparation = pawn(seat()) + " · 준비 줄";
   const featured = id === "azul" && s.pick && !observing ? ownPreparation
@@ -878,7 +854,8 @@ function render() {
   if (duel) duelTimer = setTimeout(duelTick, 0);
   if (observing) {
     actions.replaceChildren();
-    if (!inviteId)
+    // On the TV a phone's seat waits for that phone; only the computer seats move by themselves.
+    if (!inviteId && !(tv && tvTable.holds(s.p)))
       timer = setTimeout(async () => {
         const prior = s,
           actor = s.p,
@@ -1176,3 +1153,17 @@ if (inviteId) {
     roomError(Error("게임과 초대 링크가 일치하지 않습니다."));
   else enterOnline(inviteId);
 } else render();
+if (tv)
+  tvTable.install({
+    id,
+    name,
+    allowed,
+    engines,
+    soloLevel,
+    get s() { return s; },
+    set s(next) { clearTimeout(timer); s = next; selectedGroup = null; },
+    newState: (n) => state(id, n),
+    render,
+    play: (m) => play(m),
+  });
+else if (!inviteId) tvTable.offer(id, $("setupTop"));
