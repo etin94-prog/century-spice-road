@@ -6,28 +6,24 @@
   <meta name="theme-color" content="#0f2a22">
   <title>TV 모드 · 인기 카드 게임</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="card-tv.css?v=1">
+  <link rel="stylesheet" href="card-tv.css?v=2" id="tvStyle">
 </head>
 <body>
-  <main id="tv">
-    <header><a href="./#popular-cards" id="home">‹ 게임 목록</a><h1 id="name">TV 모드</h1><span id="round"></span><strong id="turn" role="status"></strong></header>
-    <section id="felt"></section>
-    <section id="seats"></section>
-    <footer><ol id="log"></ol><div id="bar"></div></footer>
-    <div id="call" aria-live="polite"></div>
-  </main>
-  <dialog id="lobby"></dialog>
-  <script src="game-speed.js?v=1"></script>
+  <!-- card-tv-table.mjs puts the original game's own table here. -->
+  <div id="call" aria-live="polite"></div>
+  <section id="tvRanks" aria-label="최종 순위" hidden></section>
+  <dialog id="tvLobby"></dialog>
   <script src="card-table-engine.js"></script>
-  <script src="blackjack-engine.js?v=tv-1"></script>
+  <script src="blackjack-engine.js?v=tv-2"></script>
   <script src="poker.js?v=eight-followup-1"></script>
   <script src="hula.js?v=tv-1"></script>
   <script src="tichu.js?v=tv-1"></script>
   <script src="catan-cities.js?v=friends1"></script>
   <script src="catan-engine.js?v=friends1"></script>
-  <script src="friends-engine.js?v=tv-1"></script>
+  <script src="friends-engine.js?v=tv-2"></script>
   <script src="tv-room.js?v=1"></script>
   <script src="cept-qr.js"></script>
-  <script type="module" src="card-tv.mjs?v=1"></script>
+  <script src="tv-pad-cards.js?v=2"></script>
+  <script type="module" src="card-tv.mjs?v=2"></script>
 </body>
 </html>

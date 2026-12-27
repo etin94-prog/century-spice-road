@@ -1,74 +1,151 @@
-/* Shared screen of the card games in TV mode, read from a sofa: large ranks, few words, nothing to click but the bar. */
-:root{color-scheme:dark;--ink:#f6eeda;--soft:#b9cabd;--gold:#f0c75e;--card-w:clamp(40px,4.4vw,92px)}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:radial-gradient(ellipse at 50% 35%,#1f5a47,#0f2f26 70%,#0a2019);color:var(--ink);font:clamp(14px,1.25vw,24px)/1.35 "Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
-#tv{min-height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:clamp(6px,1vh,16px);padding:clamp(8px,1.2vw,28px)}
-#tv>header{display:flex;align-items:center;gap:1em}
-#home{color:var(--soft);text-decoration:none;font-size:.85em}
-h1{font-size:1.5em;margin:0}#round{color:var(--soft)}
-#turn{margin-left:auto;font-size:1.6em;background:#0006;padding:.15em .7em;border-radius:99px}
-h2{margin:0;font-size:1.7em}p{margin:0}
-#felt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em;min-height:0;text-align:center}
-.row{display:flex;flex-wrap:wrap;justify-content:center;gap:.3em}
-.money{font-size:1.3em;color:var(--soft)}.wish{font-size:1.4em;color:#1b1407;background:var(--gold);padding:.1em .7em;border-radius:99px;font-weight:700}
-.result{font-size:2em;font-weight:800;color:var(--gold)}
-.card,.slot{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:var(--card-w);aspect-ratio:.7;border-radius:calc(var(--card-w)*.1);line-height:1;flex:none}
-.card{background:#fdf9ef;color:#1b1917;box-shadow:0 1px 0 #fff8 inset,0 3px 8px #0007;font-size:calc(var(--card-w)*.5)}
-.card b{font-size:1em}.card i{font-style:normal;font-size:.92em;margin-top:.06em}.card.red{color:#c4282b}
-.card small{font-size:.36em;font-weight:700;margin-top:.3em}
-.card.sp{background:#26324a;color:#ffe3a0}.card.s54{background:#6b2531}.card.s55{background:#1c5540}
-.card.back{background:repeating-linear-gradient(45deg,#7b2f36 0 5px,#8d3b42 5px 10px);border:3px solid #f1e8d5}
-.card.pile{box-shadow:2px 2px 0 #efe6d2,4px 4px 0 #9f947e,6px 8px 12px #0008}
-.slot{border:2px dashed #ffffff3d}
-.big{--card-w:clamp(56px,8.2vw,170px)}
-.fan{display:inline-flex}.fan .card+.card{margin-left:calc(var(--card-w)*-.72)}
-.in{animation:land .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes land{from{transform:translateY(-40px) scale(1.12);opacity:0}}
-#seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:clamp(6px,.9vw,18px)}
-.seat{background:#0000004d;border:3px solid transparent;border-radius:.8em;padding:.55em .7em;display:flex;flex-direction:column;gap:.4em;min-width:0;min-height:9.5em}
-.seat header{display:flex;align-items:center;gap:.5em;font-size:1.2em}.seat header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.seat header i{font-style:normal;font-size:.7em;background:var(--gold);color:#1b1407;border-radius:99px;padding:.05em .6em;font-weight:700;flex:none}
-.seat header strong{margin-left:auto;flex:none;font-size:.9em}
-.seat p{color:var(--soft);margin-top:auto}.seat p b{color:var(--ink);font-size:1.2em}
-.seat.turn{border-color:var(--gold);background:#00000080;box-shadow:0 0 26px #f0c75e55}
-.seat.win{border-color:#7fe0a5}.seat.out{opacity:.5}
-.seat.team0{border-top:6px solid #6fb7ff}.seat.team1{border-top:6px solid #ff9a7a}.seat.turn.team0,.seat.turn.team1{border-color:var(--gold)}
-.place{font-size:2em;color:var(--gold)}
-.hand{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;border-radius:.5em;padding:.2em}.hand.on{outline:2px solid var(--gold)}.hand b{font-size:1.25em}.hand .row{justify-content:flex-start}
-figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:.3em}figcaption{color:var(--soft)}
-.piles{--card-w:clamp(50px,6vw,120px);gap:2em}
-.melds{display:flex;flex-wrap:wrap;justify-content:center;gap:.6em 1em;--card-w:clamp(30px,3.1vw,62px)}
-.meld{background:#0003;border-radius:.6em;padding:.3em .5em}.meld small{color:var(--soft)}
-.hw{width:clamp(30px,4vw,84px);height:auto;border-radius:4px;box-shadow:0 2px 6px #0008;display:block}
-.hw.back{aspect-ratio:.63;background:linear-gradient(135deg,#c5352c,#8f1d18);border:2px solid #5d1210}
-.field{display:flex;flex-wrap:wrap;justify-content:center;gap:.8em 1.1em;max-width:min(92vw,1700px)}
-.stack{display:grid;justify-items:center}.stack .hw{grid-row:1;grid-column:1}
-.stack{grid-template-columns:auto}.stack .hw:nth-of-type(2){transform:translateX(26%)}.stack .hw:nth-of-type(3){transform:translateX(52%)}.stack .hw:nth-of-type(4){transform:translateX(78%)}
-.stack{margin-right:calc((var(--n,1) - 1)*1vw)}.stack small{grid-row:2;color:var(--soft)}
-.stack .hw.in{animation:none;outline:3px solid var(--gold)}
-.field .hw{width:clamp(32px,5.6vw,116px)}
-.strip{display:flex;flex-wrap:wrap;justify-content:center;gap:.3em 1.4em;background:#0004;padding:.35em 1em;border-radius:.7em}.strip span{display:flex;align-items:center;gap:.3em}.strip .hw{width:clamp(22px,2.4vw,46px)}
-.lead{display:grid;grid-template-columns:repeat(6,auto);gap:.5em 1em}.lead .hw{width:clamp(34px,4.4vw,88px)}
-.won{display:grid;grid-template-columns:auto auto;gap:.25em .9em;justify-content:start}.won>div{min-width:0}.won small{color:var(--soft)}
-.won span{display:flex;min-height:calc(clamp(20px,2vw,40px)*1.6)}.won .hw{width:clamp(20px,2vw,40px)}.won .hw+.hw{margin-left:calc(clamp(20px,2vw,40px)*-.55)}
-.ranks{list-style:none;margin:0;padding:0;font-size:1.6em;min-width:min(620px,80vw)}.ranks li{display:flex;gap:.8em;padding:.25em .8em;border-radius:.4em}.ranks span{margin-left:auto}.ranks .first{background:var(--gold);color:#1b1407;font-weight:800}
-.small{font-size:.75em}.small .big{--card-w:clamp(34px,3.6vw,72px)}
-footer{display:flex;align-items:end;gap:1em;min-height:4.2em}
-#log{list-style:none;margin:0;padding:0;flex:1;color:var(--soft);min-width:0}#log li:first-child{color:var(--ink);font-size:1.2em}
-#bar,.keys{display:flex;gap:.5em;flex-wrap:wrap;justify-content:flex-end}
-button,select{font:inherit;color:var(--ink);background:#1b3d32;border:1px solid #4e7364;border-radius:.6em;min-height:44px;padding:.3em .9em}
-button{cursor:pointer}button.main{background:var(--gold);color:#1b1407;font-weight:800;border-color:var(--gold)}button:disabled{opacity:.5}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#call{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:3}
-#call div{font-size:2em;text-align:center;opacity:0;animation:shout 1.7s ease-out;text-shadow:0 4px 18px #000}#call strong{display:block;font-size:2.8em;color:var(--gold);line-height:1.1}
-@keyframes shout{0%{opacity:0;scale:.6}12%{opacity:1;scale:1.08}70%{opacity:1;scale:1}100%{opacity:0;scale:1.04}}
-dialog{border:0;border-radius:18px;padding:clamp(18px,2vw,34px);background:#14281f;color:var(--ink);max-width:min(960px,94vw);box-shadow:0 20px 60px #000a}
-dialog::backdrop{background:#06120ed0}
-dialog label{display:flex;align-items:center;gap:12px;margin:12px 0}dialog label select{min-width:12em}dialog [hidden]{display:none}
-dialog .keys{justify-content:flex-start;margin:18px 0 8px}dialog p{margin:8px 0}.soft,.url{color:var(--soft);font-size:.85em}.url{word-break:break-all}
-.join{display:grid;grid-template-columns:minmax(200px,340px) 1fr;gap:28px;align-items:center}.join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
-.join ol{font-size:1.2em;padding-left:1.4em}.join .joined{color:#9fe3b8;font-weight:700}
-.notice{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#5a2320;padding:.6em 1.2em;border-radius:.6em;z-index:5;margin:0}
-@media (max-width:700px){.join{grid-template-columns:1fr}#seats{grid-auto-flow:row;grid-template-columns:1fr 1fr}#tv>header{flex-wrap:wrap}footer{flex-wrap:wrap}}
-@media (prefers-reduced-motion:reduce){.in{animation:none}#call div{animation:still 1.7s}@keyframes still{0%,85%{opacity:1}100%{opacity:0}}}
+/* TV mode of the popular card games. The table's look is the original page's own (blackjack.css, card-table.css,
+   gostop.css and the shared material sheets, loaded before this file); here it is only seated and sized for a screen
+   that is read from across a room. --u is one hundredth of the usable height, so a tablet and a TV look alike. */
+:root{--u:min(1dvh,.62dvw)}
+body[data-tv]{overflow:hidden}
+[data-tv] [hidden]{display:none!important}
+[data-tv] .boardTitle #pot::before,[data-tv] .boardTitle b::after{content:none!important}
+#tvKeys{display:flex;gap:6px;margin-left:auto}
+[data-tv] main .card-screen-controls #cardWide{display:none}
+/* While the original page is still loading, or when no game was named, only the lobby shows. */
+body:not([data-tv]){margin:0;min-height:100dvh;background:#0e1a19;color:#f7efdf;font:16px/1.4 system-ui,sans-serif}
+
+/* ---- Card tables: blackjack, hold'em, hula, Tichu ---- */
+[data-tv]:not([data-tv=gostop]) main{max-width:none;height:100dvh;min-height:0;font-size:calc(var(--u)*2.1);padding-inline:calc(var(--u)*1.2)}
+[data-tv]:not([data-tv=gostop]) header{gap:calc(var(--u)*1.4)}
+[data-tv]:not([data-tv=gostop]) h1{font-size:calc(var(--u)*4)}
+#tvRound{font-weight:700;font-size:calc(var(--u)*2.6);color:#f4d69d;font-variant-numeric:tabular-nums}
+[data-tv]:not([data-tv=gostop]) .felt{min-height:0;padding:calc(var(--u)*1.4) calc(var(--u)*2.4);border-width:max(4px,calc(var(--u)*.7));overflow:hidden}
+[data-tv]:not([data-tv=gostop]) footer{min-height:calc(var(--u)*7.5)}
+[data-tv]:not([data-tv=gostop]) .progress span{font-size:calc(var(--u)*1.7)}
+[data-tv]:not([data-tv=gostop]) .progress p{font-size:calc(var(--u)*3);font-weight:700;margin:0}
+[data-tv]:not([data-tv=gostop]) #controls button{font-size:calc(var(--u)*2.4);min-height:max(44px,calc(var(--u)*6));padding-inline:calc(var(--u)*2.4)}
+[data-tv] .card .corner{font-size:clamp(11px,25cqw,60px)}
+.tvName{display:flex;align-items:center;justify-content:center;gap:.4em;font-size:calc(var(--u)*2.7);line-height:1.2;min-width:0;max-width:100%}
+.tvName span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+[data-tv] .seatStyle{flex:none;font-size:calc(var(--u)*1.9);background:#0d3229;border:1px solid #cfb37a80;border-radius:1em;padding:.05em .6em}
+/* The seat to act is unmistakable from the sofa. */
+.tvSeat.active,[data-tv] .opponent.active{outline:max(3px,calc(var(--u)*.5)) solid #ffd98a;outline-offset:1px;box-shadow:0 0 calc(var(--u)*4) #ffd98a73;background:#224f3ccc}
+.tvSeat.winner,[data-tv] .opponent.winner{outline:max(3px,calc(var(--u)*.5)) solid #ffd677;background:#5b4a1da6}
+.tvSeat.out,[data-tv] .opponent.out{opacity:.6}
+
+/* Clay chips of the original table, stacked. */
+.chipStacks{display:inline-flex;align-items:flex-end;gap:calc(var(--chip)*.12);vertical-align:middle}
+.chipStack{display:inline-flex;flex-direction:column-reverse}
+.chipStack .chip{width:var(--chip);height:var(--chip);padding:calc(var(--chip)*.125);flex:none}
+.chipStack .chip+.chip{margin-bottom:calc(var(--chip)*-.86)}
+.chipStack .chip b{font-size:calc(var(--chip)*.32)}
+.chipStack .chip.wide b{font-size:calc(var(--chip)*.27)}
+.tvMoney{display:flex;align-items:flex-end;justify-content:center;gap:calc(var(--u)*1);--chip:calc(var(--u)*5)}
+.tvMoney strong{font:700 calc(var(--u)*3.2)/1.1 Georgia,serif;color:#fff2ce;font-variant-numeric:tabular-nums}
+.tvMoney small{display:inline!important;font-size:.6em;margin-left:.15em}
+.tvStake{display:inline-flex;align-items:flex-end;gap:.35em;--chip:calc(var(--u)*3.4);font-weight:700;color:#ffe3a3;min-height:calc(var(--u)*3.6)}
+
+/* Blackjack: the dealer above, every player along the near rail. */
+[data-tv=blackjack] #dealer{--card:calc(var(--u)*14.5);min-height:calc(var(--u)*21.5)}
+[data-tv=blackjack] .label{font-size:calc(var(--u)*2.8)}[data-tv=blackjack] .label b{font-size:calc(var(--u)*3.6)}
+[data-tv=blackjack] .rail{font-size:calc(var(--u)*1.8)}
+[data-tv=blackjack] #shoe .card{--card:calc(var(--u)*9)}[data-tv=blackjack] #discard .card{--card:calc(var(--u)*7)}
+[data-tv=blackjack] .shoeReadout{font-size:calc(var(--u)*1.8)}[data-tv=blackjack] .shoeReadout b{font-size:calc(var(--u)*2.1)}[data-tv=blackjack] #discard small{font-size:calc(var(--u)*1.7)}
+[data-tv=blackjack] #shoeNotice{font-size:calc(var(--u)*2.4)}
+[data-tv=blackjack] :is(#betArea,#others,#standings){display:none!important}
+[data-tv=blackjack] .players{display:flex!important;flex-direction:row}
+[data-tv=blackjack] #hands{flex:1;flex-wrap:nowrap;gap:calc(var(--u)*1.2);width:100%}
+.tvSeat{flex:1 1 0;min-width:0;display:grid;grid-template-rows:auto minmax(calc(var(--u)*30),1fr) auto;gap:calc(var(--u)*.6);justify-items:center;padding:calc(var(--u)*.9);border-radius:calc(var(--u)*1.4);border:1px solid #cfb37a66;background:#0f362a70}
+.tvHands{display:flex;gap:calc(var(--u)*.5);width:100%;min-width:0;align-items:stretch;justify-content:center}
+.tvHands .hand{--card:calc(var(--u)*11.5);padding:calc(var(--u)*.4);border-color:transparent;background:none;max-width:100%}
+.tvHands .hand.selected{border:2px solid #f0d495;background:#224f3c}
+[data-tv=blackjack] .handTitle strong{font-size:calc(var(--u)*3.4)}[data-tv=blackjack] .handTitle small{font-size:.5em}
+[data-tv=blackjack] .handMeta{font-size:calc(var(--u)*2.2);gap:calc(var(--u)*.9)}[data-tv=blackjack] .handMeta>b{font-size:calc(var(--u)*2.8)}
+.tvHands .cards{flex-wrap:nowrap;padding-left:calc(var(--card)*.55)}.tvHands .card{margin-left:calc(var(--card)*-.55)}
+.tvHands:has(.hand+.hand) .hand{--card:calc(var(--u)*8.6)}
+.tvHands:has(.hand:nth-child(3)) .hand{--card:calc(var(--u)*6.8)}.tvHands:has(.hand:nth-child(3)) .cards{padding-left:calc(var(--card)*.7)}.tvHands:has(.hand:nth-child(3)) .card{margin-left:calc(var(--card)*-.7)}
+.tvHands:has(.hand:nth-child(3)) .handMeta .chipStacks{display:none}
+.tvBet{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.2);--chip:calc(var(--u)*8);font-size:calc(var(--u)*2.8);color:#e8dcb8}
+.tvBet>b{color:#ffe3a3;font-size:calc(var(--u)*3.2)}
+[data-phase=bet] #house .label{visibility:hidden}
+[data-phase=bet] #dealer:empty:before{content:"베팅 시간";font:italic 600 calc(var(--u)*6)/1 Georgia,serif;color:#edd59e}
+
+/* The other tables: seats round the felt, the board in the middle. */
+:is([data-tv=poker],[data-tv=hula],[data-tv=tichu]) .felt{display:grid;grid-template:"left top right" auto "left center right" minmax(0,1fr) "left bottom right" auto/minmax(0,1fr) minmax(0,2.5fr) minmax(0,1fr);gap:calc(var(--u)*1.4);align-items:center;justify-items:center}
+:is([data-tv=poker],[data-tv=hula],[data-tv=tichu]) #opponents{display:contents}
+[data-tv] .opponent{display:grid;justify-items:center;gap:calc(var(--u)*.8);max-width:100%;width:auto;flex:none;padding:calc(var(--u)*1) calc(var(--u)*1.8);border-radius:calc(var(--u)*1.4);--card:calc(var(--u)*12.4)}
+[data-tv] .opponent .tvName{font-size:calc(var(--u)*3)}
+.opponent.top{grid-area:top}.opponent.bottom{grid-area:bottom}.opponent.left{grid-area:left}.opponent.right{grid-area:right}
+:is(.opponent.left,.opponent.right){width:100%!important}
+:is(.opponent.top,.opponent.bottom){grid-template-columns:auto auto;column-gap:calc(var(--u)*2)!important;align-items:center}
+:is(.opponent.top,.opponent.bottom) .tvName{grid-column:1/-1}
+[data-tv=poker] :is(.opponent.top,.opponent.bottom) .miniCards{grid-row:2/4}[data-tv=poker] :is(.opponent.top,.opponent.bottom) .tvMoney{align-self:end}[data-tv=poker] :is(.opponent.top,.opponent.bottom) .tvStake{align-self:start}
+[data-tv] .opponent small{font-size:calc(var(--u)*2.2)}
+[data-tv] .opponent .miniCards{margin:0;flex-wrap:nowrap}
+[data-tv] .opponent .miniCards>.card{--card:calc(var(--u)*12.4);margin-left:0}[data-tv] .opponent .miniCards>.card+.card{margin-left:calc(var(--card)*-.28)}
+[data-tv] .centerBoard{grid-area:center;width:100%;min-width:0;border:0;padding:0;display:grid;gap:calc(var(--u)*1.6);justify-items:center}
+[data-tv] .boardTitle{font-size:calc(var(--u)*3.2);gap:calc(var(--u)*2);align-items:flex-end}
+[data-tv] .boardTitle #pot{display:inline-flex;align-items:flex-end;gap:.4em;--chip:calc(var(--u)*5);font-weight:700}
+[data-tv] #boardCards{gap:calc(var(--u)*.8);max-height:none!important;overflow:visible!important}
+[data-tv=poker] #boardCards{flex-wrap:nowrap}
+[data-tv=poker] #boardCards>:is(.card,.slot){--card:calc(var(--u)*12.6)}[data-tv=poker] #boardCards .cardPile .card{--card:calc(var(--u)*9)!important}
+[data-tv] .cardPile b{font-size:calc(var(--u)*1.9)}
+.tvFold,.tvPlace{font:italic 600 calc(var(--u)*4)/1 Georgia,serif;color:#e8dcb8;padding:calc(var(--u)*1.4) 0}
+.tvPlace{color:#ffd98a}
+[data-tv] .fanBacks{margin:0;padding-left:calc(var(--card)*.72)}[data-tv] .fanBacks .card{--card:inherit;width:calc(var(--u)*7.6);margin-left:calc(var(--u)*-5.6)}
+[data-tv] .fanBacks{padding:calc(var(--u)*1) calc(var(--u)*2.4) calc(var(--u)*1.4) calc(var(--u)*7.6)}
+/* Hula: laid-down sets as cards. */
+[data-tv=hula] #boardCards{flex-direction:column;flex-wrap:nowrap;width:100%;gap:calc(var(--u)*1.4)}
+[data-tv=hula] .discardPile{gap:calc(var(--u)*1.6)}[data-tv=hula] .discardPile :is(.card,.slot){--card:calc(var(--u)*11.5)}
+[data-tv=hula] .centerBoard{align-self:stretch;align-content:center}
+.tvMelds{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*.9)}
+[data-tv=hula] .groupCard{padding:calc(var(--u)*.6) calc(var(--u)*1);background:#0e2f27a6;text-align:center;--card:calc(var(--u)*8.6)}
+[data-tv=hula] .groupCard small{font-size:calc(var(--u)*1.9);color:#f0dcae}
+[data-tv=hula] .groupCard .cards{flex-wrap:nowrap;padding:0}.tvMeld+.tvMeld{margin-left:calc(var(--card)*-.42)}.tvMeld .card{margin:0}
+.tvMelds:has(.groupCard:nth-child(7)) .groupCard{--card:calc(var(--u)*5.8)}
+/* When the round is over every hand lies open; seven cards need a tighter fan. */
+[data-tv=hula] .opponent .miniCards>.card{--card:calc(var(--u)*8.6);rotate:none}[data-tv=hula] .opponent .miniCards>.card+.card{margin-left:calc(var(--card)*-.6);rotate:none}
+[data-tv=tichu] #boardCards{min-height:calc(var(--u)*19)}[data-tv=tichu] #boardCards .card{--card:calc(var(--u)*13.5)}
+[data-tv=tichu] #boardCards:has(.card:nth-child(8)) .card{--card:calc(var(--u)*9)}
+[data-tv=tichu] #boardCards :is(p,strong){font-size:calc(var(--u)*3)}
+[data-tv=tichu] .tSpecial b{font-size:46cqw}[data-tv=tichu] .tSpecial small{font-size:19cqw}
+[data-tv=tichu] #detail{font-size:calc(var(--u)*2.6);font-variant-numeric:tabular-nums}
+.opponent.team0{border-color:#6fb6e0}.opponent.team1{border-color:#eaa15c}
+
+/* ---- GoStop: the original table without a hand along the bottom ---- */
+[data-tv=gostop] main.playing{max-width:none;height:100dvh}
+[data-tv=gostop] main:not(.drawing) #table:not([hidden]):not(#x){grid-template:"rivals rivals" auto "arena status" minmax(0,1fr) "mine mine" auto/minmax(0,1fr) 22%}
+[data-tv=gostop] #hand{display:none}
+[data-tv=gostop] main .seat{height:19cqh}[data-tv=gostop] main.three .seat{height:15cqh}
+[data-tv=gostop] main .player{font-size:clamp(12px,2.5cqh,28px)}[data-tv=gostop] main .player strong{font-size:clamp(18px,4.6cqh,52px)}[data-tv=gostop] main .player small{max-width:none;font-size:clamp(11px,2cqh,22px)}
+[data-tv=gostop] main .category{font-size:clamp(11px,2.2cqh,24px)}
+[data-tv=gostop] main #meta{font-size:clamp(12px,2.4cqh,26px)}[data-tv=gostop] main #notice{font-size:clamp(14px,3.3cqh,36px)}
+[data-tv=gostop] #actions button{min-height:44px;font-size:clamp(14px,2.4cqh,26px)}
+[data-tv=gostop] .drawing #table:not([hidden]){grid-template:"arena" 1fr "status" 22%/1fr}
+
+/* ---- Over the table: calls, the final standings, the lobby ---- */
+#call{position:fixed;inset:0;z-index:30;display:grid;place-items:center;pointer-events:none}
+#call:empty{display:none}
+#call div{display:grid;justify-items:center;font:700 calc(var(--u)*4.2)/1.2 system-ui,sans-serif;color:#fff6da;text-shadow:0 2px 8px #000;animation:tvCall 1.7s both}
+#call strong{font:italic 700 calc(var(--u)*15)/1 Georgia,serif;color:#ffdf6e;-webkit-text-stroke:1px #4a2508;text-shadow:0 4px #6a2f05,0 8px 24px #000c}
+@keyframes tvCall{0%{opacity:0;scale:.6}14%{opacity:1;scale:1.1}24%,74%{opacity:1;scale:1}100%{opacity:0;scale:1.05}}
+#tvRanks{position:fixed;z-index:25;left:50%;top:48%;translate:-50% -50%;min-width:min(calc(var(--u)*92),94vw);max-height:80dvh;overflow:auto;padding:calc(var(--u)*3) calc(var(--u)*4);border-radius:calc(var(--u)*2.4);border:2px solid #cfb37a;background:linear-gradient(#1c4034f5,#102a22f5);color:#f7efdf;box-shadow:0 20px 60px #000b;font:600 calc(var(--u)*3.4)/1.3 system-ui,sans-serif}
+#tvRanks[hidden]{display:none}
+#tvRanks h2{margin:0 0 calc(var(--u)*1.6);text-align:center;font:italic 600 calc(var(--u)*5)/1 Georgia,serif;color:#f4d69d}
+#tvRanks ol{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--u)*1)}
+#tvRanks li{display:grid;grid-template-columns:auto 1fr auto auto;gap:calc(var(--u)*2.4);align-items:end;padding:calc(var(--u)*1.2) calc(var(--u)*2);border-radius:calc(var(--u)*1.2);background:#0d2b23;--chip:calc(var(--u)*4.6)}
+#tvRanks li.first{background:#5b4a1d;outline:2px solid #ffd677}#tvRanks li strong{grid-column:4;font-variant-numeric:tabular-nums}
+.notice{position:fixed;left:50%;bottom:12dvh;translate:-50% 0;z-index:60;margin:0;padding:12px 20px;border-radius:12px;background:#5b1f1a;color:#fff;font-size:18px;max-width:90vw}
+#tvLobby{width:min(760px,94vw);max-height:94dvh;overflow:auto;padding:24px 28px;border-radius:18px;border:1px solid #cfb37a;background:#17352bf7;color:#f7efdf;font:17px/1.5 system-ui,sans-serif}
+#tvLobby::backdrop{background:#06120e99}
+#tvLobby h2{margin:0 0 8px;color:#f4d69d;font-size:26px}
+#tvLobby label{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:8px 0}#tvLobby label[hidden]{display:none}
+#tvLobby select{min-height:46px;min-width:210px;padding:0 12px;border-radius:10px;border:1px solid #6d8f7e;background:#0f241d;color:inherit;font:inherit}
+#tvLobby button{min-height:48px;padding:6px 18px;border-radius:12px;border:1px solid #6d8f7e;background:#20332d;color:inherit;font:inherit;cursor:pointer}
+#tvLobby button.main{background:#edd29c;color:#252e22;font-weight:750;border-color:#edd29c}#tvLobby button:disabled{opacity:.5}
+#tvLobby .keys{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+#tvLobby .soft,#tvLobby .url{color:#c9d3c5;font-size:15px}#tvLobby .url{word-break:break-all;font-size:13px}#tvLobby .status:empty{display:none}
+#tvLobby .join{display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:24px;align-items:center}#tvLobby .join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px}
+#tvLobby ol{padding-left:24px;font-size:20px}#tvLobby li{color:#b7c4ba}#tvLobby li.joined{color:#ffe3a3;font-weight:700}
+@media(max-width:620px){#tvLobby .join{grid-template-columns:1fr}#tvLobby .join svg{max-width:260px;margin:auto}}
+@media(orientation:portrait){body[data-tv]{overflow:auto}:root{--u:min(.72dvh,1.05dvw)}.tvHands .hand{--card:calc(var(--u)*9)}}
+@media(prefers-reduced-motion:reduce){#call div{animation:tvFade 1.7s both}@keyframes tvFade{0%,80%{opacity:1}100%{opacity:0}}}
+[data-tv] .tvMoney{white-space:nowrap}
+[data-tv=tichu] .fanBacks{padding-left:calc(var(--u)*7)}[data-tv=tichu] .fanBacks .card{width:calc(var(--u)*6.2);margin-left:calc(var(--u)*-4.95)}
+[data-tv=gostop] header strong{font-size:calc(var(--u)*3)}

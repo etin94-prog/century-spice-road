@@ -197,24 +197,25 @@ const Blackjack=(()=>{
       if(!g.seats)g.seats=Array.from({length:n},()=>({chips:500}));
       if(!Number.isInteger(a)||a<2||a%2||a>g.seats[i].chips)return false;
       s.bets.push(a);
-      if(s.bets.length<n)return true;
+      if(skipBroke(s)<n)return true;
       if(needsShuffle(g)){g.shoe=shuffle();g.runningCount=0;g.shuffleCount++}
       g.round++;g.dealer=[];g.bots=[];g.holeDown=false;
       g.seats.forEach((p,j)=>{
         p.before=p.chips;p.stake=s.bets[j];p.chips-=p.stake;p.insurance=0;
-        p.hands=[{cards:[],bet:p.stake}];
+        p.hands=p.stake?[{cards:[],bet:p.stake}]:[];
       });
       for(let k=0;k<2;k++){
-        for(const p of g.seats)p.hands[0].cards.push(drawCard(g));
+        for(const p of g.seats)p.hands[0]?.cards.push(drawCard(g));
         g.dealer.push(drawCard(g,k===1));
       }
-      g.holeDown=true;g.active=0;
+      g.holeDown=true;g.active=seated(g,0);
       g.phase=pip(g.dealer[0])===1?'insurance':'peek';
     }else if(g.phase==='insurance'){
       const p=g.seats[g.active];
       if(a==='insure'&&p.chips>=p.stake/2){p.insurance=p.stake/2;p.chips-=p.insurance}
       else if(a!=='decline')return false;
-      if(++g.active<n)return true;
+      g.active=seated(g,g.active+1);
+      if(g.active<n)return true;
       g.active=0;g.phase='peek';
     }else{
       if(g.phase!=='play'||!play(g,a))return false;
@@ -225,7 +226,7 @@ const Blackjack=(()=>{
     const natural=score(g.dealer).total===21;
     while(!natural&&g.active<n){
       const p=g.seats[g.active];
-      if(score(p.hands[0].cards).total<21){
+      if(p.hands.length&&score(p.hands[0].cards).total<21){
         Object.assign(g,p,{phase:'play',index:0});return true;
       }
       g.active++;
@@ -240,6 +241,12 @@ const Blackjack=(()=>{
     g.phase='result';
     if(!s.hold&&g.round<5&&g.seats.every(p=>p.chips>=2)){g.phase='bet';s.bets=[]}
     return true;
+  }
+  // Playing on until the chips are gone (hold.rounds 0): a seat that cannot bet any more sits the round out.
+  const seated=(g,i)=>{while(i<g.seats.length&&!g.seats[i].hands.length)i++;return i;};
+  function skipBroke(s){
+    while(s.hold?.rounds===0&&s.bets.length<s.n&&s.g.seats&&s.g.seats[s.bets.length].chips<2)s.bets.push(0);
+    return s.bets.length;
   }
   function sharedAI(s,level){
     const g=s.g;
@@ -258,6 +265,6 @@ const Blackjack=(()=>{
     }
     return (soft?total<=17||total===18&&(up>=9||up===1):total<=11||total===12&&(up<4||up>6)||total<17&&(up===1||up>=7))?'hit':'stand';
   }
-  return {shared,sharedAI,table,over,gains,score,rank,pip,deal,actions,play,dealerStep,shoeSize,defaultCut,cutChoices,cutOf,remainingToCut};
+  return {shared,skipBroke,sharedAI,table,over,gains,score,rank,pip,deal,actions,play,dealerStep,shoeSize,defaultCut,cutChoices,cutOf,remainingToCut};
 })();
 if(typeof module!=='undefined')module.exports=Blackjack;

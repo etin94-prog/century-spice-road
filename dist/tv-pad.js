@@ -27,6 +27,8 @@
       seat = joined.seat;
       try { localStorage.setItem("tv-pad-name", name); } catch {}
       $("padSeat").textContent = seat + 1 + "번 자리";
+      const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
+      if (cards) { cardGame = cards; cardScripts().then(() => TvPadOptions.start()).catch(fail); }
       waiting(0, joined.meta.needed);
       show("padWait");
       keepAwake();
@@ -54,21 +56,41 @@
     box.append(make("h3", "", title), body);
     return box;
   }
-  // The popular card games show real cards and need their rules to name what the lifted cards can do.
-  let cardsReady;
-  const cardScripts = () => (cardsReady ??= ["card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=1"].reduce((before, src) => before.then(() => new Promise((ok, bad) => {
+  // The popular card games show the original game's own cards, chips and sounds, have settings of their own, and need
+  // their rules to name what the lifted cards can do. The original stylesheets go into a layer, so everything
+  // tv-pad.css and tv-pad-cards.css say wins over them.
+  let cardsReady, cardGame;
+  const STYLES = { gostop: ["card-material.css?v=1", "blackjack.css?v=voice-samples-1"], tichu: ["card-material.css?v=1", "blackjack.css?v=cards-world-4", "card-table.css?v=cards-4"] };
+  const loadScript = (src) => new Promise((ok, bad) => {
     const tag = document.createElement("script");
     tag.src = src;
     tag.onload = ok;
     tag.onerror = () => { cardsReady = null; bad(Error("카드 화면을 불러오지 못했습니다. 새로고침해 주세요.")); };
     document.head.append(tag);
-  })), Promise.resolve()));
-  let latest;
+  });
+  const cardScripts = () => (cardsReady ??= (async () => {
+    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=1" });
+    const styled = new Promise((ok) => { own.onload = own.onerror = ok; });
+    root.dataset.table = { blackjack: "blackjack", tichu: "tichu", gostop: "gostop" }[cardGame] || "card-table";
+    root.dataset.kit = { blackjack: "ww-22", poker: "ww-23" }[cardGame] || "";
+    sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=1", "blackjack.css?v=voice-samples-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
+    document.head.append(sheet, own);
+    await loadScript("tv-pad-options.js?v=1");
+    TvPadOptions.mount();
+    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-1", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "tv-pad-cards.js?v=2"]) {
+      // The music player picks its list by the page's address; a phone plays the card tables' music.
+      const here = src === "game-bgm.js" && location.href;
+      if (here) history.replaceState(null, "", "blackjack.html");
+      try { await loadScript(src); } finally { if (here) history.replaceState(null, "", here); }
+    }
+    await styled;
+  })());
+  let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
-    if (next.kind !== "cards" || typeof TvPadCards !== "undefined") return paint(next);
+    if (next.kind !== "cards" || cardsDone) return paint(next);
     // Views that arrive while the scripts load replace each other: only the newest is drawn.
-    cardScripts().then(() => paint(latest)).catch((e) => { show("padJoin"); fail(e); });
+    cardScripts().then(() => { cardsDone = true; }).then(() => paint(latest)).catch((e) => { show("padJoin"); fail(e); });
   }
   function paint(next) {
     view = next;
@@ -78,8 +100,14 @@
     document.body.classList.toggle("mine", view.mine);
     $("padTurn").textContent = view.turn;
     $("padPrompt").textContent = view.prompt;
-    if (view.mine && !wasMine) navigator.vibrate?.([60, 40, 60]);
-    wasMine = view.mine;
+    const cards = view.kind === "cards", over = !!view.over;
+    // Being asked for the next deal is not a turn: the result has its own signal.
+    if (cards) {
+      if (over && !ended) TvPadOptions.result(view.over.win);
+      else if (view.mine && !wasMine && !over) TvPadOptions.turn();
+    } else if (view.mine && !wasMine) navigator.vibrate?.([60, 40, 60]);
+    ended = over;
+    wasMine = view.mine && !(cards && over);
 
     const hand = $("padHand");
     hand.replaceChildren();

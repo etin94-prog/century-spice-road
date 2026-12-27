@@ -38,14 +38,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       const tv = await open("tv", { viewport: { width: 1600, height: 900 } });
       const shot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, game + "-" + name + ".png") }); };
       await tv.goto(origin + "/card-tv.html?game=" + game + "&fast=1&emulator=" + emulator);
-      const pick = (label, value) => tv.locator("#lobby label", { hasText: label }).locator("select").selectOption(value);
+      const pick = (label, value) => tv.locator("#tvLobby label", { hasText: label }).locator("select").selectOption(value);
       await pick("참가할 폰", String(want));
       await pick("전체 인원", String(total));
       if (game === "poker") await pick("베팅", "1");
-      await pick(game === "tichu" ? "승부" : "판 수", { index: 0 });
+      // The shortest table; "until the money is gone" has its own test (card-tv-screen.cjs, card-tv-rules.mjs).
+      await pick(game === "tichu" ? "승부" : "판 수", game === "tichu" ? "0" : game === "gostop" ? "3" : "5");
       await shot(tv, "1-setup");
       await tv.getByRole("button", { name: "TV 방 만들기" }).click();
-      const invite = await tv.locator("#lobby button[data-url]").getAttribute("data-url");
+      const invite = await tv.locator("#tvLobby button[data-url]").getAttribute("data-url");
       stage = "join";
       const phones = [];
       for (let i = 0; i < want; i++) {
@@ -59,7 +60,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         phones.push(page);
       }
       for (const page of phones) await page.locator("#padPlay:not([hidden])").waitFor();
-      assert.equal(await tv.locator("#seats b b").count() - await tv.locator("#seats p b").count(), 0);
+      await tv.waitForFunction(() => document.querySelector("[data-seat] .tvName, #table:not([hidden]) #field > *"));
+      assert.equal(await tv.evaluate(() => [...document.querySelectorAll("main b b, main span b b")].some((b) => /철수/.test(b.textContent))), false);
       stage = "rules";
       const peek = await phones[0].evaluate(() => new Promise((ok) => {
         TvRoom.watchView(new URLSearchParams(location.search).get("room"), 1, () => ok("read"), () => ok("denied"));
@@ -74,10 +76,11 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         if ((await Promise.all(phones.map((p) => p.evaluate(() => /^최종/.test(document.querySelector(".pad-over strong")?.textContent || ""))))).every(Boolean)) break;
         const hidden = await tv.evaluate(() => {
           const s = cardTvQA.state, g = s.g, faces = (sel) => document.querySelectorAll(sel + " .card:not(.back)").length;
+          // The picture may be one move behind the state while its motion runs: judge only what the table shows now.
           if (["result", "end"].includes(g.phase)) return "";
-          if (document.querySelector("#felt button, #seats button")) return "button on the shared screen";
-          if (s.id !== "blackjack" && faces("#seats")) return "a hand is open";
-          if (s.id === "blackjack" && g.holeDown && g.phase !== "bet" && faces("#felt") !== 1) return "the hole card is open";
+          if (document.querySelector(".felt button:not(#lastHand), #hand *")) return "button on the shared screen";
+          if (s.id !== "blackjack" && !document.getElementById("msg")?.textContent.includes("승리") && faces("#opponents")) return "a hand is open";
+          if (s.id === "blackjack" && document.body.dataset.phase === "play" && faces("#dealer") !== 1) return "the hole card is open";
           return "";
         });
         assert.equal(hidden, "");
@@ -101,7 +104,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
           tvBack = true;
           await tv.reload();
           await tv.getByRole("button", { name: "하던 대국 이어 하기" }).click();
-          await tv.locator("#seats .seat").first().waitFor();
+          await tv.waitForFunction(() => !document.getElementById("tvLobby").open && document.querySelector("[data-seat], #field > *"));
         }
         if (!acted) await tv.waitForTimeout(60);
       }
