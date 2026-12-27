@@ -127,11 +127,11 @@ const CepterBattleFx=(()=>{
       },{life,front,delay});
     }
     // The pointed star of a clean hit.
-    function star(x,y,radius,colors,{rays=8,life=.3,delay=0,front=true}={}){
+    function star(x,y,radius,colors,{rays=8,life=.3,delay=0,front=true,alpha=1}={}){
       const turn=rand(0,TAU),lengths=Array.from({length:rays},()=>rand(.55,1));
       return add((ctx,p)=>{
         const grow=ease(clamp(p/.35)),fade=1-clamp((p-.25)/.75);
-        ctx.translate(x,y);ctx.rotate(turn);ctx.globalAlpha=fade;
+        ctx.translate(x,y);ctx.rotate(turn);ctx.globalAlpha=alpha*fade;
         for(let i=0;i<rays;i++){
           const a=i/rays*TAU,len=radius*lengths[i]*grow,wide=radius*.09*fade;
           ctx.save();ctx.rotate(a);ctx.fillStyle=i%2?colors[1]:colors[0];
@@ -482,13 +482,13 @@ const CepterBattleFx=(()=>{
     // Sparks and splinters thrown out when a blow lands; heavier blows throw more.
     function impact(at,kind,weight=1){
       const colors=palettes[kind]||palettes.slash,r=at.w/2;
-      star(at.x,at.y,r*(.9+weight*.5),colors,{rays:weight>1.4?12:8,life:.26+weight*.05});
+      star(at.x,at.y,r*Math.min(1,.5+weight*.25),colors,{rays:8,life:.34+weight*.05,alpha:.8});
       particles(at.x,at.y,{count:Math.round(10+weight*10),speed:[120,300+weight*160],colors,shape:'streak',life:[.25,.55]});
       if(weight>1.2)ring(at.x,at.y,r*2.2,colors[1],{width:6,life:.45});
     }
     function critical(at,style,direction=1){
       const {x,y,h}=at,r=at.w/2,gold=palettes.gold;
-      star(x,y,r*2.6,gold,{rays:style==='lunge'?9:16,life:.5});
+      star(x,y,r*1.5,gold,{rays:style==='lunge'?9:12,life:.55,alpha:.75});
       ring(x,y,r*2,gold[0],{width:4,life:.45,delay:.06});
       particles(x,y,{count:34,speed:[200,640],colors:gold,shape:'streak',life:[.3,.75],size:[1.5,3.4]});
       if(style==='lunge'){
@@ -505,7 +505,7 @@ const CepterBattleFx=(()=>{
     // The card breaks: shards, embers and a ring where it stood.
     function shatter(at,colors=palettes.ash){
       const r=at.w/2;
-      glow(at.x,at.y,r*2.6,'#ffffff',{life:.32,alpha:.9});ring(at.x,at.y,r*2.6,'#fff2d0',{width:7,life:.55});
+      glow(at.x,at.y,r*1.8,'#ffe2b0',{life:.45,alpha:.5});ring(at.x,at.y,r*2.6,'#fff2d0',{width:7,life:.55});
       particles(at.x,at.y,{count:36,speed:[90,460],gravity:760,size:[2.5,7],colors:[...colors,'#ffffff'],shape:'shard',life:[.6,1.2],spread:r*.6,blend:'source-over'});
       particles(at.x,at.y,{count:26,speed:[40,220],gravity:-140,drag:1.2,colors:palettes.ember,life:[.7,1.4],size:[1,2.6],spread:r*.7,delay:.1});
     }

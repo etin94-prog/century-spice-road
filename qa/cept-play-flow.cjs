@@ -166,6 +166,8 @@ async function play(browser,edition,[width,height]){
     await Promise.all([0,1].map(async()=>{for(let job;job=jobs.shift();)await (job[0]==='pad'?pad(browser):play(browser,...job));}));
     // How the phone of a TV table is laid out, whichever way it is held.
     if(editions.includes('pad'))await require('./cept-pad-layout.cjs')(browser);
+    // What the shared screen shows of a move, and what the phone can read of the others.
+    if(editions.includes('pad')){const sight=require('./cept-table-sight.cjs');await Promise.all([sight.board(browser),sight.phone(browser)]);}
   }finally{await browser.close();server.close();}
   console.log('Play flow OK');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1);});

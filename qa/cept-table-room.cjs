@@ -71,9 +71,9 @@ const {createServer}=require('../cept-server.cjs');
         return [document.getElementById('pad').className,Math.round(r.left),Math.round(r.top),Math.round(r.right-innerWidth),Math.round(r.bottom-innerHeight),buttons.length,buttons.every(b=>Math.min(b.width,b.height)>=43.5&&b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=innerHeight)];};
       if(shots)await p.screenshot({path:path.join(shots,'phone-upright.png')});
       await p.locator('.pad-tools #full').tap();await p.waitForFunction(()=>!!document.fullscreenElement);
-      assert.deepEqual((await p.evaluate(inside)),['pad',0,0,0,0,2,true]);
+      assert.deepEqual((await p.evaluate(inside)),['pad',0,0,0,0,3,true]);
       await p.locator('.pad-tools #wide').tap();await p.waitForFunction(()=>document.getElementById('pad').classList.contains('across'));
-      assert.deepEqual((await p.evaluate(inside)).slice(1),[0,0,0,0,2,true]);
+      assert.deepEqual((await p.evaluate(inside)).slice(1),[0,0,0,0,3,true]);
       if(shots)await p.screenshot({path:path.join(shots,'phone-turned.png')});
     }
     // Nobody gets round the seats: a stranger cannot sit down in a full room, rename a cepter or turn the room into

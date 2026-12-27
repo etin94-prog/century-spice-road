@@ -1389,3 +1389,29 @@ html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
 /* P32: on a landscape phone up to 430px tall (568x320, 667x375, 844x390) the other cepters' hand rail reaches the foot of the screen;
    the player's own hand stays on top of it so its last cards can still be tapped. */
 @media(orientation:landscape) and (max-height:430px){#game .hand-peek{z-index:5}}
+/* A chain shows in the ring of its lands: the longer it is, the deeper and broader the owner's colour. */
+#map .tile[data-chain]{--chain-tone:74%;--chain-in:12%}#map .tile[data-chain="3"]{--chain-tone:84%;--chain-in:13.5%}#map .tile[data-chain="4"]{--chain-tone:92%;--chain-in:15%}#map .tile[data-chain="5"]{--chain-tone:100%;--chain-in:16.5%}
+#game #map .tile[data-chain] .owner-ring{--inlay:color-mix(in srgb,var(--tile-owner) var(--chain-tone),#2b2016);opacity:1;
+  clip-path:polygon(evenodd,50% 3.5%,96.5% 50%,50% 96.5%,3.5% 50%,50% 3.5%,50% var(--chain-in),var(--chain-in) 50%,50% calc(100% - var(--chain-in)),calc(100% - var(--chain-in)) 50%,50% var(--chain-in))}
+/* A creature on its way to another land. */
+.marching-creature{position:absolute;z-index:20;width:auto;object-fit:contain;transform-origin:center bottom;pointer-events:none;filter:drop-shadow(1px 3px 2px #0009);will-change:transform}
+#map .tile.marching>.summoned{visibility:hidden}
+/* The card that is destroyed, in the middle of the board. */
+.card-break{position:absolute;inset:0;z-index:70;display:grid;place-content:center;justify-items:center;gap:14px;pointer-events:none;background:radial-gradient(circle,#0009,#0000 62%)}
+.card-break-face{position:relative;width:min(34cqw,calc(var(--play-height,60vh)*.42),300px);aspect-ratio:4/5}
+.card-break-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.card-shard{position:absolute;inset:0;opacity:0}
+.card-break strong{padding:4px 16px;border-radius:8px;background:#141a26e6;color:#ffe2a4;font:800 20px/1.4 system-ui,sans-serif}
+@media(prefers-reduced-motion:no-preference){
+  .card-break{animation:break-veil 2.3s both}
+  .card-break-face{animation:break-enter .42s cubic-bezier(.2,.8,.3,1.2) both,break-shudder .3s .85s linear both}
+  .card-break-face>img{animation:break-gone .01s 1.15s both}
+  .card-shard{animation:break-fly .95s 1.15s cubic-bezier(.2,.6,.6,1) both;will-change:transform,opacity}
+  @keyframes break-veil{0%{opacity:0}12%,88%{opacity:1}100%{opacity:0}}
+  @keyframes break-enter{from{opacity:0;scale:.35;translate:0 30%}}
+  @keyframes break-shudder{20%,60%{transform:translateX(-2.5%) rotate(-1.5deg)}40%,80%{transform:translateX(2.5%) rotate(1.5deg)}}
+  @keyframes break-gone{to{opacity:0}}
+  @keyframes break-fly{0%{opacity:1;transform:none}18%{opacity:1;transform:translate(calc(var(--dx)*.07),calc(var(--dy)*.07))}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 55%)) rotate(var(--turn)) scale(.8)}}
+}
+.map-effect.march .map-fx-badge{translate:-50% 90%}.map-effect.march .map-fx-badge strong{font-size:16px}
+.map-effect.breaking .map-fx-badge{display:none}

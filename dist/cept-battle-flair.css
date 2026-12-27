@@ -1,12 +1,11 @@
 /* Flourishes over the battle stage (see cept-battle-flair.js). Everything here moves by transform or opacity
    alone, so it stays on the compositor and does not cost the cards their frames. */
 .arena.flair .duel-backdrop{background-image:none!important}
-.flair-land{position:absolute;inset:0;z-index:-3;overflow:hidden;pointer-events:none;transition:filter .3s}
+.flair-land{position:absolute;inset:0;z-index:-3;overflow:hidden;pointer-events:none}
 .flair-land>i{position:absolute;inset:-6%;background:center/cover no-repeat;will-change:transform;animation:flair-drift 18s ease-in-out infinite alternate}
 .flair-land::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 75% 60% at 50% 46%,transparent 30%,#05070bcc 100%),linear-gradient(#06080cb0,transparent 16%,transparent 74%,#06080ce0)}
-.arena.finisher .flair-land{filter:brightness(.4) saturate(.5)}
 @keyframes flair-drift{from{transform:scale(1) translate(-1.2%,.6%)}to{transform:scale(1.07) translate(1.2%,-.8%)}}
-.flair-light{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none;mix-blend-mode:screen}
+.flair-light{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
 .flair-light>i{position:absolute;top:-25%;height:150%;width:22%;rotate:17deg;will-change:transform,opacity}
 /* Painted small in cept-battle-flair.js and stretched over its place. */
 .flair-paint{display:block;width:100%;height:100%}
@@ -14,7 +13,6 @@
 .flair-light>i:nth-child(2){left:44%;width:13%;animation:flair-beam 13s -4s ease-in-out infinite alternate-reverse}
 .flair-light>i:nth-child(3){left:70%;width:28%;animation:flair-beam 11s -7s ease-in-out infinite alternate}
 @keyframes flair-beam{from{transform:translateX(-45%);opacity:.12}50%{opacity:.55}to{transform:translateX(55%);opacity:.18}}
-.arena.finisher .flair-light{opacity:.25}
 .flair-front{position:absolute;inset:auto 0 0;height:34%;z-index:6;pointer-events:none;background:center bottom/cover no-repeat;animation:flair-front 18s ease-in-out infinite alternate}
 @keyframes flair-front{from{transform:translateX(1.6%)}to{transform:translateX(-1.6%)}}
 .flair-sheet{position:absolute;z-index:7;translate:-50% -50%;pointer-events:none;background-repeat:no-repeat}
@@ -25,7 +23,7 @@
 .flair-cut{position:absolute;z-index:7;height:7px;border-radius:50%;pointer-events:none;will-change:transform,opacity;
   background:linear-gradient(90deg,transparent,#fff 30%,#fff 70%,transparent);box-shadow:0 0 14px 3px var(--tint)}
 .flair-cut.critical{height:11px;box-shadow:0 0 22px 6px #ffb02a}
-.flair-speed{position:absolute;inset:-35%;z-index:1;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity}
+.flair-speed{position:absolute;inset:-35%;z-index:1;pointer-events:none;will-change:transform,opacity}
 /* The cut-in: a slanted band across the middle of the stage. */
 .flair-cutin{position:absolute;left:-2%;right:-2%;top:33%;height:30%;z-index:9;overflow:hidden;pointer-events:none;will-change:clip-path;
   background:var(--band-art,none) center/cover,linear-gradient(100deg,#0a0c14f2,color-mix(in srgb,var(--tint) 34%,#0a0c14) 48%,#0a0c14f2);

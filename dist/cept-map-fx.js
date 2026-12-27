@@ -7,17 +7,43 @@ function paintMapAccent(layer,name,x,y,size){
   Object.assign(image.style,{left:x+'px',top:y+'px',width:size+'px'});
   image.addEventListener('animationend',()=>image.remove(),{once:true});layer.append(image);
 }
+function marchMs(event){
+  const tiles=$('map').querySelectorAll('.tile'),a=tiles[event.source],b=tiles[event.tile];
+  const span=Math.hypot(b.offsetLeft-a.offsetLeft,b.offsetTop-a.offsetTop)/(b.offsetWidth||1);
+  return Math.round(Math.min(1900,700+span*230)*(typeof fastPlay!=='undefined'&&fastPlay?.6:1));
+}
 function cancelMapEffect(){
   if(!mapPlayback)return;
   clearTimeout(mapPlayback.end);
   cancelAnimationFrame(mapPlayback.spin);
   mapPlayback.layer.summonTarget?.classList.remove('summon-reveal');
-  mapPlayback.layer.remove();
+  mapPlayback.layer.remove();mapPlayback.layer.marcher?.classList.remove('marching');
+  mapPlayback.layer.breaking?.remove();clearTimeout(mapPlayback.layer.crack);
   $('game').classList.remove('showing-map-effect','rolling');
   $('game').inert=false;
   mapPlayback=null;
 }
 
+// The card destroyed comes to the middle of the board, is seen for a moment, cracks and falls apart.
+const breakMs=2300;
+function breakCard(layer,event,quiet){
+  const card=C.cards[event.card],box=el('div',null,'card-break'),face=el('div',null,'card-break-face');box.setAttribute('role','status');
+  const seal=cardSeal(event.card);face.append(seal);
+  if(!quiet){
+    // Eight splinters that meet in one point off the middle; together they are the whole card.
+    const rim=[[0,0],[48,0],[100,0],[100,42],[100,100],[56,100],[0,100],[0,58]],heart=[46,44];
+    rim.forEach((a,i)=>{
+      const z=rim[(i+1)%rim.length],part=el('i',null,'card-shard'),picture=cardSeal(event.card);picture.alt='';part.setAttribute('aria-hidden','true');
+      part.style.clipPath='polygon('+[heart,a,z].map(q=>q[0]+'% '+q[1]+'%').join()+')';
+      const x=(a[0]+z[0])/2-heart[0],y=(a[1]+z[1])/2-heart[1];
+      part.style.setProperty('--dx',x*1.7+'%');part.style.setProperty('--dy',y*1.1+'%');part.style.setProperty('--turn',(i%2?-1:1)*(35+i*9)+'deg');
+      part.append(picture);face.append(part);
+    });
+  }
+  box.append(face,el('strong',(event.title?event.title+' · ':'')+card.name+' 파괴'));
+  $('mapViewport').append(box);layer.breaking=box;layer.classList.add('breaking');
+  layer.crack=setTimeout(()=>playEffect('shatter'),quiet?0:1150);
+}
 function presentMapEffect(event){
   if(!event||event.sequence===seenMapEffect)return !!mapPlayback;
   cancelMapEffect();
@@ -56,7 +82,7 @@ function presentMapEffect(event){
     key:C.combo.key(artCard),number:artCard.catalog?.number??event.abilityId,pattern:'sigil_pillar',fx:'magic',category:'sflash',durationMs:680
   }:null;
   const radius=Math.max(66,Math.min(138,target.offsetWidth*1.45));
-  let accent={summon:'portal',invade:'arc',heal:'renew',bolt:'ice',shatter:'impact',cast:'burst'}[event.type];
+  let accent={summon:'portal',invade:'arc',heal:'renew',bolt:'ice',shatter:'impact',cast:'burst',march:'portal'}[event.type];
   if(spell){
     title.textContent=artCard?artCard.name+' · 비술':C.cards[event.spellId].name;
     layer.dataset.spell=spell.key;
@@ -86,7 +112,9 @@ function presentMapEffect(event){
       anchor.append(seal);
     }
   }
-  playEffect(rolling&&s.newVoyage?'tableRoll':sound);
+  const breaks=C.cards[event.card]?.name!=null;
+  if(breaks)breakCard(layer,event,quiet);
+  else playEffect(rolling&&s.newVoyage?'tableRoll':sound==='march'?'step':sound);
   let spin;
   const tabletopRoll=rolling&&s.newVoyage;
   if(tabletopRoll){
@@ -187,7 +215,22 @@ function presentMapEffect(event){
       };
       keep();
     }
-    if(!quiet&&(sx!==x||sy!==y)){
+    // A creature sent to another land walks there; it does not vanish here and appear there.
+    const walker=event.unit!=null&&!quiet&&event.source!==event.tile?tiles[event.source]?.querySelector('.summoned'):null;
+    if(walker){
+      const figure=walker.cloneNode(false),span=Math.hypot(x-sx,y-sy)/(target.offsetWidth||1),box=tiles[event.source],ms=marchMs(event);
+      figure.className='marching-creature';figure.alt='';figure.removeAttribute('style');
+      figure.style.left=box.offsetLeft-box.offsetWidth/2+walker.offsetLeft+'px';figure.style.top=box.offsetTop+walker.offsetTop+'px';
+      figure.style.height=walker.offsetHeight+'px';layer.append(figure);
+      box.classList.add('marching');layer.marcher=box;
+      const steps=Math.max(2,Math.min(8,Math.round(span*2))),face=x<sx?' scaleX(-1)':'',reach=event.type==='invade'?.72:1,frames=[];
+      for(let k=0;k<=steps*2;k++){
+        const t=k/(steps*2),up=k%2,lean=up?(k%4===1?-5:5):0;
+        frames.push({transform:'translate('+(x-sx)*reach*t+'px,'+((y-sy)*reach*t-(up?walker.offsetHeight*.09:0))+'px) rotate('+lean+'deg)'+face});
+      }
+      figure.animate(frames,{duration:ms,fill:'forwards',easing:'linear'});
+      if(event.type==='march')for(let k=1;k<steps;k++)setTimeout(()=>{if(layer.isConnected)playEffect('step');},ms*k/steps);
+    }else if(!quiet&&(sx!==x||sy!==y)){
       const spark=el('i',null,'map-projectile');layer.append(spark);
       // Carried by a transform from where it is thrown, so the board is not repainted while it flies.
       spark.style.left=sx+'px';spark.style.top=sy+'px';
@@ -231,7 +274,8 @@ function presentMapEffect(event){
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});
   // What a computer does on its own, away from the reader's lands, is shown briefly.
   const brief=typeof briefOn==='function'&&briefOn(lastActor)&&!s.battle&&!(s.tiles[event.tile]?.owner>=0&&!C.isComputer(s,s.tiles[event.tile].owner));
-  const end=setTimeout(()=>{cancelMapEffect();render();},quiet||stopped?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
+  const long=breaks?(quiet?1300:breakMs):layer.marcher?marchMs(event)+140:0;
+  const end=setTimeout(()=>{cancelMapEffect();render();},long?long:quiet||stopped?420:brief?(tabletopRoll?480:440):tabletopRoll?940:typeof fastPlay!=='undefined'&&fastPlay?(rolling?1190:960):Math.round((rolling?1190:960)*(typeof paceFactor==='undefined'?1:Math.max(1,paceFactor*.9))));
   mapPlayback={layer,end,spin};
   return true;
 }

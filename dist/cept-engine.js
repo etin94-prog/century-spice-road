@@ -2397,8 +2397,9 @@ function createCepter(edition="ps2"){
       case 'wormDiscard':{
         const victim=s.players[s.spellTarget],id=victim.hand.splice(x,1)[0];
         const secret=s.cloudGizmo==='secret',label=s.cloudGizmo?'손패 교체':cards[id].name;
+        const broken=s.cloudGizmo?{}:{card:id};
         if(s.cloudGizmo){draw(victim,s);delete s.cloudGizmo;}
-        mapEffect('shatter',label,victim.pos);delete s.spellTarget;
+        mapEffect('shatter',label,victim.pos,broken);delete s.spellTarget;
         if(secret)s.phase='roll';else afterTerritory(s);break;
       }
       case 'eraseDraw':{
@@ -2625,9 +2626,9 @@ function createCepter(edition="ps2"){
       case 'suppressCard':{
         const id=s.players[s.spellTarget].hand[x];
         for(const q of s.players){q.hand=q.hand.filter(v=>v!==id);q.book=q.book.filter(v=>v!==id);}
-        mapEffect('shatter',cards[id].name,s.players[s.spellTarget].pos);s.phase='roll';break;
+        mapEffect('shatter',cards[id].name,s.players[s.spellTarget].pos,{card:id});s.phase='roll';break;
       }
-      case 'breakCard':if(s.phase==='squeeze')s.players[s.spellTarget].cash+=150;mapEffect('shatter','카드 파괴',s.players[s.spellTarget].pos,{title:s.players[s.spellTarget].name});s.players[s.spellTarget].hand.splice(x,1);s.phase='roll';break;
+      case 'breakCard':if(s.phase==='squeeze')s.players[s.spellTarget].cash+=150;mapEffect('shatter','카드 파괴',s.players[s.spellTarget].pos,{title:s.players[s.spellTarget].name,card:s.players[s.spellTarget].hand[x]});s.players[s.spellTarget].hand.splice(x,1);s.phase='roll';break;
       case 'fizzle':delete s.reliefFrom;mapEffect('cast','대상 없음');s.phase='roll';break;
       case 'roll':{const {faces,total,sides,zeroBased,haste,charging,limited}=movementRoll(s,p);
         ps2Shrine?.afterRoll(s,total);
@@ -2664,9 +2665,9 @@ function createCepter(edition="ps2"){
       case 'transfer':{
         const from=s.tiles[x],dest=s.tiles[y],owner=from.owner;
         fatigue(from.unit);
-        if(dest.owner<0){claim(dest,owner,{...from.unit});combo.clear(dest.unit);if(fx.name(from.unit)!=='powdereater')vacate(from);afterTerritory(s);}
+        if(dest.owner<0){mapEffect('march',cards[from.unit.id].name+' 이동',y,{source:x,unit:from.unit.id});claim(dest,owner,{...from.unit});combo.clear(dest.unit);if(fx.name(from.unit)!=='powdereater')vacate(from);afterTerritory(s);}
         else{
-          mapEffect('invade','영지 공격',y,{source:x});
+          mapEffect('invade','영지 공격',y,{source:x,unit:from.unit.id});
           s.battle={at:y,inv:from.unit.id,invHP:from.unit.hp,from:x,atkItem:null,defItem:null,...(owner===i?{}:{attackerSeat:owner})};
           s.phase='attack';
         }

@@ -35,6 +35,12 @@ function warmTable(){
   },1200);
 }
 
+// Played alone on a large screen, the same is done behind the lobby from the first press there; a battle that counts
+// ends it.
+document.addEventListener('pointerdown',e=>{
+  if(e.isTrusted&&!$('lobby').hidden&&!room&&innerWidth>=900&&matchMedia('(pointer:fine)').matches)warmTable();
+},{capture:true,once:true});
+
 function tableLobby(data){
   const waiting=$('roomWait');
   if(data.pad){
@@ -55,7 +61,9 @@ function tableLobby(data){
 // for it, so a quick thumb does not cut short what everyone is watching.
 function padArrived(before,after){
   let wait=0;const move=after.lastMove;
-  if(before&&move&&move.sequence!==before.lastMove?.sequence)wait=1200+Math.max(0,move.path.length-1)*360;
+  if(before&&move&&move.sequence!==before.lastMove?.sequence)wait=1400+Math.max(0,move.path.length-1)*paced(340);
+  // A creature on its way and a card falling apart are watched to the end as well.
+  const shown=after.mapEffect;if(before&&shown&&shown.sequence!==before.mapEffect?.sequence&&(shown.card!=null||shown.type==='march'))wait=Math.max(wait,2300);
   if(after.phase==='result'&&after.battle&&before?.phase!=='result')wait=Math.max(wait,Math.min(12000,battlePlan(after.battle).end));
   padWaitUntil=Math.max(padWaitUntil,Date.now()+wait);
 }
@@ -127,7 +135,7 @@ function padGroup(kind,group,p){
     const [only]=group;box.append(padButton(only,p,only.length>1?title+' · '+opts(only,p):title));return box;
   }
   // Long lists stay folded under one button until asked for.
-  const long=group.length>4||padTrades.includes(kind),open=!long||padOpen===kind;
+  const long=group.length>4&&kind!=='breakCard'||padTrades.includes(kind),open=!long||padOpen===kind;
   if(long){
     const head=btn('',()=>{padOpen=open?'':kind;padPart=null;padCount=1;render();},'pad-action fold');head.dataset.open=kind;head.setAttribute('aria-expanded',String(open));
     head.append(el('b',title),el('small',open?'접기':padTrades.includes(kind)?'종류와 수량 고르기':group.length+'가지 중에서 고르기'));box.append(head);
@@ -136,6 +144,10 @@ function padGroup(kind,group,p){
   if(parts)box.append(...parts);
   else if(open)for(const action of group){
     const id=actionCard(action,p),button=padButton(action,p,kind==='buyCard'?C.cards[id].name+' · '+C.shopCost(id)+'G':'');
+    if(kind==='targetPlayer'&&s.players[action[1]]&&action[1]!==room.seat&&!padHidden(action[1])){
+      // Who is chosen depends on what they hold.
+      const held=el('span',null,'pad-held');held.append(...s.players[action[1]].hand.map(card=>cardSeal(card)));button.append(held);
+    }
     if(id!=null){button.prepend(cardSeal(id));button.classList.add('pictured');const info=summaryOf(id);if(info&&!button.querySelector('small'))button.append(el('small',info));}
     box.append(button);
   }
@@ -143,21 +155,52 @@ function padGroup(kind,group,p){
 }
 function summaryOf(id){const c=C.cards[id];return c.kind==='creature'?stats(c)+' · '+(localAbility(c)||''):cardSummary(c)||'';}
 
-// What the choice at hand is about, in one line: who fights whom, or the land stood on. The rest is on the TV.
+// What the choice at hand is about: who fights whom and on what land, or the land stood on and who holds it.
 function padSituation(p){
   const b=s.battle;
   if(b){
     const tile=s.tiles[b.at],guard=b.guard??tile.unit?.id;if(guard==null)return null;
-    const invader=s.tiles[b.from]?.unit??b.invUnit,line=el('p',null,'pad-situation'),defending=(b.defenderSeat??tile.owner)===room.seat;
-    const one=(id,unit,hp,own)=>{const c=C.cards[id],n=el('span',null,own?'mine':'');n.append(el('b',c.name),' ST '+(unit?.st??c.st)+' · HP '+(hp??unit?.hp??c.hp));return n;};
-    const sides=[one(b.inv,invader,b.invHP,!defending),one(guard,tile.unit,b.guardHP,defending)];
-    line.append(sides[0],el('i','⚔'),sides[1]);line.setAttribute('aria-label',(defending?'방어 ':'침략 ')+line.textContent);
-    return line;
+    const invader=s.tiles[b.from]?.unit??b.invUnit,box=el('section',null,'pad-situation pad-duel'),defending=(b.defenderSeat??tile.owner)===room.seat;
+    const one=(id,unit,hp,own,holder)=>{const c=C.cards[id],n=el('span',null,own?'mine':'');n.style.setProperty('--owner',colors[holder]||'#8794ad');n.append(cardSeal(id));const words=el('span');words.append(el('b',c.name),el('small','ST '+(unit?.st??c.st)+' · HP '+(hp??unit?.hp??c.hp)));n.append(words);return n;};
+    const sides=[one(b.inv,invader,b.invHP,!defending,b.attackerSeat??s.turn),one(guard,tile.unit,b.guardHP,defending,b.defenderSeat??tile.owner)];
+    const land=el('p',null,'pad-ground');land.dataset.element=typeof tile.type==='number'?tile.type:'other';
+    let ground=0;try{ground=C.battleGround(s,b)?.hp||0;}catch{}
+    const links=C.chain(s,tile);
+    land.append(el('i',C.elements[tile.type]||tile.type,'land-element'),el('span',[(b.at+1)+'번 영지 Lv.'+tile.level,links>1?links+'연쇄':'',ground?'방어 HP +'+ground:''].filter(Boolean).join(' · ')));
+    box.append(sides[0],el('i','⚔','pad-versus'),sides[1],land);box.setAttribute('aria-label',(defending?'방어 ':'침략 ')+box.textContent);
+    return box;
   }
   if(s.phase!=='land')return null;
-  const at=p.pos,t=s.tiles[at],element=C.elements[t.type]||t.type;
-  const holder=!(t.owner>=0)?(C.elements[t.type]?'빈 땅':''):t.owner===room.seat?'내 영지 Lv.'+t.level:s.players[t.owner].name+'의 영지 Lv.'+t.level;
-  return el('p',[(at+1)+'번 칸',element,holder,t.unit?C.cards[t.unit.id].name+' HP '+t.unit.hp:''].filter(Boolean).join(' · '),'pad-situation');
+  const box=landCard(p.pos,room.seat);box.classList.add('pad-situation');return box;
+}
+
+// The hands lie open, as on the original's table: every cepter's cards can be read here at any time.
+let padRival=-1,padRivalCard=-1;
+function padHidden(i){return s.phase==='defend'&&i===(s.battle?.attackerSeat??s.turn);}
+function padSeen(i,breakable){
+  const q=s.players[i],row=el('div',null,'pad-seen');
+  if(padHidden(i)){row.append(el('p','방어가 끝날 때까지 침략자의 손패는 볼 수 없습니다.','pad-hint'));return row;}
+  if(!q.hand.length){row.append(el('p','손패가 없습니다.','pad-hint'));return row;}
+  q.hand.forEach((id,j)=>{
+    const c=C.cards[id],card=btn('',()=>{padRival=i;padRivalCard=padRivalCard===j?-1:j;render();},'pad-seen-card'+(breakable&&!breakable.has(j)?' safe':'')+(padRival===i&&padRivalCard===j?' active':''));
+    card.append(cardSeal(id),el('b',c.name));card.setAttribute('aria-label',q.name+' '+c.name);row.append(card);
+  });
+  return row;
+}
+function padRivals(){
+  const mine=room.seat,others=s.players.map((_,i)=>i).filter(i=>i!==mine),q=s.players[padRival],sheet=el('section',null,'pad-rivals');sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','상대 손패');
+  const tabs=el('div',null,'pad-rival-tabs');
+  for(const i of others){const tab=btn('',()=>{padRival=i;padRivalCard=-1;render();},i===padRival?'chosen':'');tab.style.setProperty('--owner',colors[i]);tab.append(el('b',s.players[i].name),el('small',padHidden(i)?'비공개':s.players[i].hand.length+'장'));tab.setAttribute('aria-pressed',String(i===padRival));tabs.append(tab);}
+  const close=btn('닫기',()=>{padRival=-1;padRivalCard=-1;render();},'pad-close');
+  const body=el('div',null,'pad-rival-body');
+  body.append(el('p','마력 '+q.cash+'G · 총 '+C.total(s,padRival)+'G · 영지 '+s.tiles.filter(t=>t.owner===padRival).length+'곳','pad-hint'));
+  const id=padHidden(padRival)?null:q.hand[padRivalCard];
+  if(id!=null){
+    const c=C.cards[id],card=el('section',null,'pad-card-sheet'),words=el('div');
+    words.append(el('strong',c.name),cardInfo(c,q,true),el('p',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
+    card.append(cardSeal(id),words);body.append(card);
+  }
+  body.append(padSeen(padRival));sheet.append(tabs,body,close);return sheet;
 }
 
 // Wide and low: a phone held sideways, or one whose browser cannot turn the page and has it drawn turned instead.
@@ -192,7 +235,8 @@ function paintPad(){
   const who=el('div');who.append(el('b',p.name),el('span','마력 '+p.cash+'G'),el('span','총 '+wealth+' / '+s.target+'G'),el('span',(1+s.players.filter((_,k)=>C.total(s,k)>wealth).length)+'위'));
   const state=el('p',over?winLabel():watching?'TV를 보세요':room.busy?'보내는 중':my?(s.battle&&s.turn!==mine?'방어 차례':'내 차례')+' · '+(padPhases[s.phase]||'선택'):s.players[actor].name+'의 차례','pad-state');
   // The two screen buttons of the page, moved here; they keep their own words and state.
-  const tools=el('div',null,'pad-tools');tools.append($('full'),$('wide'));
+  const tools=el('div',null,'pad-tools'),rivals=btn('상대 카드',()=>{padRival=padRival>=0?-1:s.players.findIndex((_,i)=>i!==mine&&(actor===mine||i===actor));padRivalCard=-1;render();},'pad-rivals-open');
+  rivals.setAttribute('aria-expanded',String(padRival>=0));tools.append(rivals,$('full'),$('wide'));
   head.append(who,state,tools);
 
   const body=el('div',null,'pad-body'),away=$('roomConnection').textContent,notice=$('notice').textContent;
@@ -203,7 +247,12 @@ function paintPad(){
     body.append(list);
   }else if(ready)body.append(el('p',(s.phase==='spell'?'주문을 한 장 쓰거나 주사위를 굴리세요.':['direction','fork'].includes(s.phase)?'갈 방향을 고르세요. TV 화면의 화살표와 같은 번호입니다.':padLandKinds.some(k=>choices.some(a=>a[0]===k))?'아래 지도에서 칸을 고르세요. TV 화면에도 같은 칸이 빛납니다.':(s.phase==='shop'?'카드를 한 장 사거나 그냥 나갈 수 있습니다. 잔액 '+p.cash+'G':s.phase==='towerDeploy'?'손패에서 내보낼 크리처를 고르세요.':hints[s.phase])||'할 일을 고르세요.'),'pad-hint'));
 
-  const about=ready&&padSituation(p);if(about)body.append(about);
+  const about=ready&&padSituation(p);if(about){body.classList.add('about');body.append(about);}
+  // Before a card is broken or taken, the whole hand it comes from lies in sight; what cannot be chosen is dimmed.
+  const taking=ready&&choices.filter(([kind])=>['breakCard','suppressCard','wormDiscard'].includes(kind));
+  if(taking?.length&&s.spellTarget!=null&&s.spellTarget!==mine){
+    const strip=el('section',null,'pad-victim');strip.append(el('h3',s.players[s.spellTarget].name+'의 손패'),padSeen(s.spellTarget,new Set(taking.map(a=>a[1]))));body.append(strip);
+  }
   const commands=el('div',null,'pad-commands'),lands=choices.filter(([kind])=>padLandKinds.includes(kind));
   if(lands.length){
     body.append(padMap(lands));
@@ -223,7 +272,8 @@ function paintPad(){
     words.append(el('strong',c.name),cardInfo(c,p,true),el('p',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
     sheet.append(cardSeal(id),words);
     const uses=usable.get(padCard)||[],row=el('div',null,'pad-uses');
-    for(const a of uses){const button=padButton(a,p,labels[a[0]]);button.classList.add('primary');row.append(button);}
+    for(const a of uses){const button=padButton(a,p,labels[a[0]]);button.classList.add('primary','use');row.append(button);}
+    if(uses.length)words.append(el('p','아래 금색 버튼을 눌러야 카드가 나갑니다.','pad-use-hint'));
     if(!uses.length&&ready){focusCard=padCard;const why=handTiming(c,p);focusCard=-1;if(why)row.append(el('small',why));}
     row.append(btn('닫기',()=>{padCard=-1;render();},'pad-close'));
     sheet.append(row);body.append(sheet);
@@ -235,7 +285,7 @@ function paintPad(){
   });
   body.append(hand);
   padRoot.classList.toggle('reading',p.hand[padCard]!=null);
-  padRoot.replaceChildren(head,body,commands);padShape();
+  padRoot.replaceChildren(head,body,commands,...(padRival>=0?[padRivals()]:[]));padShape();
   body.scrollTop=scroll;
   // The commands stay where they were; what was just opened begins at their top.
   commands.scrollTop=same?listed:0;padRoot.dataset.list=key+padOpen+'/'+padPart;

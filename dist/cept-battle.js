@@ -62,6 +62,25 @@ function animateBattleArrow(stage,target,from,to,effect,speed){
     flight.oncancel=null;flight.cancel();
   };
 }
+// Weapons that are thrown or hurled fly as themselves: no creature draws a bow it does not hold.
+const battleShots={
+  boomerang:{size:.42,turns:-2.5,back:true,art:'<path d="M8 22Q50 4 92 22 72 26 58 40 52 62 50 92 34 60 8 22Z" fill="#b9793c" stroke="#5a3214" stroke-width="4"/><path d="M20 24Q50 13 78 23" fill="none" stroke="#f0cd8d" stroke-width="4"/>'},
+  sling:{size:.16,turns:1.2,art:'<path d="M50 8 84 26 92 60 66 92 28 86 8 54 22 20Z" fill="#9aa0a8" stroke="#434850" stroke-width="6"/><path d="M30 28 56 20 74 34" fill="none" stroke="#e1e5ea" stroke-width="6"/>'},
+  catapult:{size:.36,turns:.8,arc:.3,art:'<path d="M50 6 80 18 95 50 82 82 48 95 16 80 5 46 20 16Z" fill="#84796b" stroke="#39332c" stroke-width="5"/><path d="M24 30 46 20 66 28M22 60 40 72M62 50 78 58" fill="none" stroke="#c9bda9" stroke-width="5"/>'},
+  dynamite:{size:.3,turns:1.5,arc:.2,art:'<path d="M54 24q2-16 22-16" fill="none" stroke="#d8c08a" stroke-width="5"/><circle cx="79" cy="9" r="8" fill="#ffd36a"/><path d="M22 28h18v64H22zM41 24h18v68H41zM60 28h18v64H60z" fill="#c23a2c" stroke="#5e130c" stroke-width="4"/><path d="M18 50h64v14H18z" fill="#e8d3a0" stroke="#5e130c" stroke-width="3"/>'}
+};
+function animateBattleThrow(stage,from,to,shape,effect,speed){
+  const dx=to.x-from.x,dy=to.y-from.y,lean=Math.sign(dx||1),size=Math.max(34,to.w*shape.size),far=effect==='miss'?1.7:1,lift=to.h*(shape.arc||.1);
+  const shot=el('i',null,'duel-throw');shot.setAttribute('aria-hidden','true');
+  shot.innerHTML='<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'+shape.art+'</svg>';
+  Object.assign(shot.style,{width:size+'px',height:size+'px',left:from.x+'px',top:from.y+'px'});stage.append(shot);
+  const pose=(t,turn,opacity,offset)=>({transform:'translate(-50%,-50%) translate('+dx*t+'px,'+(dy*t-Math.sin(Math.PI*Math.min(1,t))*lift)+'px) rotate('+360*turn*lean+'deg)',opacity,offset});
+  const steps=[0,.25,.5,.75,1],back=shape.back&&effect!=='miss',out=back?.55:.9;
+  const frames=steps.map(t=>pose(.1+(far-.1)*t,shape.turns*t,t?1:.4,t*out));
+  if(back)frames.push(pose(.5,shape.turns*1.6,1,.8),pose(.05,shape.turns*2,0,1));else frames.push(pose(far,shape.turns,0,1));
+  const flight=shot.animate(frames,{duration:(back?640:390)*speed,fill:'backwards'});
+  flight.onfinish=flight.oncancel=()=>shot.remove();
+}
 function animateBattleProp(stage,choreo,from,to,speed){
   const {prop:name,propStyle:style}=choreo;
   if(!name||!battlePropShapes[name])return;
@@ -772,7 +791,9 @@ function renderBattle(center,state){
   });
   const shake=(strength,ms)=>field.animate([{transform:'none'},{transform:'translate('+strength+'px,'+-strength*.7+'px)'},{transform:'translate('+-strength*.9+'px,'+strength*.6+'px)'},
     {transform:'translate('+strength*.5+'px,'+strength*.3+'px)'},{transform:'none'}],{duration:ms,easing:'ease-out'});
-  const flash=heavy=>{const light=el('i',null,'duel-flash'+(heavy?' heavy':''));stage.append(light);setTimeout(()=>light.remove(),460);};
+  // One soft swell of light, kept for a critical or finishing blow. An ordinary hit is told by the card's recoil and its
+  // number: a white screen at every blow is hard on the eyes, above all on a large television.
+  let lit=-1e9;const flash=()=>{const now=performance.now();if(now-lit<900)return;lit=now;const light=el('i',null,'duel-flash');stage.append(light);setTimeout(()=>light.remove(),620);};
   const number=(f,text,kind)=>{const digit=el('i',text,'duel-damage '+(kind||''));f.face.append(digit);setTimeout(()=>digit.remove(),1150);};
   b.strikes.forEach((strike,index)=>{
     const beat=plan.strikes[index],attacker=fighters[strike.side],defender=fighters[1-strike.side];
@@ -780,6 +801,7 @@ function renderBattle(center,state){
     const fatal=strike.notes.some(note=>note.includes('즉사'));
     const strikeForm=strike.form??ids[strike.side],strikeItem=Object.hasOwn(strike,'item')?strike.item:items[strike.side];
     const choreo=motion.resolve(C,strikeForm,strikeItem,strike,fatal);
+    const thrown=choreo.item?.overrideMotion?battleShots[C.combo.key(C.cards[strikeItem])]:null;
     const kind=choreo.fx,ranged=choreo.motion.ranged,stopped=['block','reflect','heal','miss'].includes(strike.effect);
     const projectile=choreo.item?.overrideMotion?(choreo.propStyle==='shoot'?{type:'arrow',arc:.12,speedMs:240}:null):choreo.projectile;
     const embodiment=(edition==='ps2'||state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite'))?ps2StrikeStyle(strike,choreo,projectile):null;
@@ -830,10 +852,11 @@ function renderBattle(center,state){
       playEffect(choreo.sound.cast||'slash');
       // An archer's picture already holds the bow; a bow that is equipped is shown.
       if(choreo.propStyle==='shoot'&&choreo.prop==='bow'&&!choreo.item?.overrideMotion);
-      else if(!figure||choreo.item?.overrideMotion)animateBattleProp(stage,choreo,from,to,speed);
+      else if(!thrown&&(!figure||choreo.item?.overrideMotion))animateBattleProp(stage,choreo,from,to,speed);
       // A body without a weapon of its own (slimes, shape-shifters) throws its stuff rather than itself.
       const shot=projectile||(embodiment==='cast'&&(figure||!choreo.prop)||!!embodiment&&!figure&&!choreo.prop?{type:'orb',arc:.06,speedMs:245}:null);
-      if(shot?.type==='arrow')later(100*speed,()=>animateBattleArrow(stage,defender.face,from,to,strike.effect||'hit',speed));
+      if(thrown)later(60*speed,()=>animateBattleThrow(stage,from,to,thrown,strike.effect||'hit',speed));
+      else if(shot?.type==='arrow')later(100*speed,()=>animateBattleArrow(stage,defender.face,from,to,strike.effect||'hit',speed));
       else if(shot||choreo.propStyle==='shoot'){
         const duration=shot?.speedMs||260;
         const origin=figure&&embodiment==='cast'?{...from,x:from.x+(to.x-from.x)*.12,y:from.y+(to.y-from.y)*.12-from.h*.10}:from;
@@ -906,11 +929,11 @@ function renderBattle(center,state){
           const weight=Math.max(.15,Math.min(2,lost/30)+mass)+(strike.critical?.5:0)+(dies?.4:0),heavy=weight>=1||dies,spot=fx.spot(f.face);
           f.setHP(strike.hp[i],(dies?240:420)*speed);
           const push=target?direction:-direction;
-          f.face.animate([{filter:'brightness(3) saturate(.3)',transform:'none'},{filter:'brightness(1.6)',transform:'translate('+push*(6+weight*5)+'%,'+-weight*2+'%) rotate('+push*(3+weight*3)+'deg)',offset:.22},
-            {filter:'none',transform:'translate('+push*-3+'%,0) rotate('+push*-2+'deg)',offset:.55},{filter:'none',transform:'none'}],{duration:(360+weight*90)*speed,easing:'ease-out'});
+          f.face.animate([{transform:'none'},{transform:'translate('+push*(6+weight*5)+'%,'+-weight*2+'%) rotate('+push*(3+weight*3)+'deg)',offset:.22},
+            {transform:'translate('+push*-3+'%,0) rotate('+push*-2+'deg)',offset:.55},{transform:'none'}],{duration:(360+weight*90)*speed,easing:'ease-out'});
           fx.impact(spot,target&&!stopped?kind:'reflect',weight);
           flair?.impact(stage,spot,{heavy,critical:!!strike.critical&&target,direction:push,color:(choreo.palette||motion.palette(kind,choreo.signature))[1]},speed);
-          flash(heavy);
+          if(strike.critical&&target)flash();
           number(f,'−'+lost,(heavy?'heavy ':'')+(strike.critical&&target?'critical':''));
           if(!dies){f.scar.classList.add('shown');battleScar(f.scar,target&&!stopped?kind:'crush',Math.min(1,weight));}
         }else if(lost<0){number(f,'+'+-lost,'heal');fx.mend(fx.spot(f.face));f.setHP(strike.hp[i],420*speed);}
@@ -933,7 +956,7 @@ function renderBattle(center,state){
             if(target)flair?.finisher(stage,spot,C.cards[strikeForm].element,speed);
             if(edition==='ps1')fx.particles(spot.x,spot.y,{count:24,shape:'shard',colors:['#fff','#8cfbff','#b797ff'],gravity:540,speed:[90,340],size:[3,8]});
             fx.shatter(spot,ending==='burn'?palettes.ember:ending==='void'?palettes.death:ending==='fade'?palettes.magic:palettes.ash);
-            playEffect('shatter');shake(11,420);flash(true);
+            playEffect('shatter');shake(7,420);flash();
             f.say('격파','fallen');
           });
         }

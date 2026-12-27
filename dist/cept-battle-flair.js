@@ -78,7 +78,7 @@ const CepterBattleFlair=(()=>{
     const size=Math.min(1,1400/(stage.clientWidth*1.7||1400));
     lines.append(streaks(color||'#fff',stage.clientWidth*1.7*size,stage.clientHeight*1.7*size));lines.style.rotate=angle+'rad';
     stage.append(lines);
-    gone(lines,lines.animate([{transform:'translateX(12%)',opacity:0},{opacity:.95,offset:.2},{opacity:.8,offset:.7},{transform:'translateX(-12%)',opacity:0}],{duration:380*speed,easing:'linear'}));
+    gone(lines,lines.animate([{transform:'translateX(12%)',opacity:0},{opacity:.5,offset:.3},{opacity:.42,offset:.7},{transform:'translateX(-12%)',opacity:0}],{duration:380*speed,easing:'linear'}));
   }
   // Where a blow lands: a ring that widens and a cut of light across the card. A heavy blow rings twice.
   function impact(stage,at,{heavy=false,critical=false,direction=1,color='#fff'}={},speed=1){

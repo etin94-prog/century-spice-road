@@ -2110,7 +2110,9 @@ function map(){
     b.style.zIndex=String(m.stage?Math.round(c):2*(r+c));b.setAttribute('aria-label',(n+1)+'번 '+name+' '+owner);
     if(links>=2){
       const label=C.chainName(s,t)+' '+links+'연쇄';
-      if(named===n)b.append(el('span',label,'chain-mark'));
+      if(named===n)b.append(el('span',label+(room?.table?' ×'+C.chainRate(s,t):''),'chain-mark'));
+      // The longer the chain, the deeper its owner's colour lies around each land of it.
+      if(t.unit)b.dataset.chain=Math.min(5,links);
       b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label+' · 영지 가치 ×'+C.chainRate(s,t));
       b.classList.toggle('chain-peer',chainPeer);
     }
@@ -2304,13 +2306,13 @@ function map(){
   // Stopped on another cepter's land, a line about its creature shows by itself while the choice is on screen;
   // a tap opens the whole land panel.
   const stoppedOn=s.players[C.actor(s)]?.pos;
-  const shown=inspect>=0?inspect:!s.battle&&!pending&&s.phase==='land'&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s))&&
+  const shown=inspect>=0?inspect:!s.battle&&!pending&&s.phase==='land'&&!C.isComputer(s,C.actor(s))&&(!room||room.table||room.seat===C.actor(s))&&
     s.tiles[stoppedOn]?.unit&&s.tiles[stoppedOn].owner!==C.actor(s)?stoppedOn:-1;
   center.classList.toggle('turn-status',!s.battle&&shown<0);
   center.classList.toggle('land-sheet',!s.battle&&inspect>=0);
   $('game').classList.toggle('aiming',!s.battle&&!room?.table&&(targets.size>0||landMoves.size>0));
   if(s.battle){
-    renderBattle(center,s);return;
+    coolTable();renderBattle(center,s);return;
   }
   const aside=el('div');paintStatus(aside,shown,targets,m);
   if(aside.dataset.rolled!=null)center.dataset.rolled=aside.dataset.rolled;
@@ -2319,6 +2321,30 @@ function map(){
   if(parts.some(node=>node.nodeType!==1||node.matches('button,details')||node.querySelector('button,details'))||center.querySelector('button,details'))center.replaceChildren(...parts);
   else swapChildren(center,parts,true);
   if(inspect>=0)focusMapTile(inspect);
+}
+// The land stood on, with the creature that holds it: its element, its chain, and what an attack or the toll would meet.
+function landCard(at,visitor){
+  const t=s.tiles[at],u=t.unit,c=u&&C.cards[u.id],box=el('section',null,'land-card'),own=t.owner>=0,element=C.elements[t.type]||t.type;
+  box.dataset.element=typeof t.type==='number'?t.type:'other';
+  if(own)box.style.setProperty('--owner',colors[t.owner]);
+  const words=el('div'),facts=el('div',null,'land-card-facts'),fact=(name,value,tone)=>{const n=el('span',null,tone||'');n.append(el('small',name),el('b',value));facts.append(n);};
+  const head=el('p',null,'land-card-head');head.append(el('i',element,'land-element'),el('b',(at+1)+'번 영지'+(own?' Lv.'+t.level:'')),el('span',own?s.players[t.owner].name:C.elements[t.type]?'빈 땅':''));
+  words.append(head);
+  if(c){
+    box.prepend(cardSeal(u.id));
+    let ground=0;try{ground=C.battleGround(s,{at,from:null,inv:u.id,attackerSeat:-1})?.hp||0;}catch{}
+    const kind=c.element==null?null:C.elements[c.element];
+    words.append(el('strong',c.name+(kind?' · '+kind:'')));
+    fact('ST',String(u.st??c.st));fact('HP',u.hp+'/'+(u.mhp??c.hp)+(ground?' +'+ground:''),ground?'good':'');
+  }
+  if(own){
+    const links=C.chain(s,t);
+    if(links>1)fact('연쇄',links+' ×'+C.chainRate(s,t),'good');
+    if(!C.allied(s,t.owner,visitor))fact('통행료',tollLabel(t,visitor),'bad');else fact('가치',C.value(s,t)+'G');
+  }
+  if(facts.childNodes.length)words.append(facts);
+  const skill=c&&(localAbility(c)||c.catalog?.ability);if(skill)words.append(el('p',skill,'land-card-skill'));
+  box.append(words);return box;
 }
 // What the line or the land panel over the board says.
 function paintStatus(center,shown,targets,m){
@@ -2329,6 +2355,7 @@ function paintStatus(center,shown,targets,m){
     const chip=el('span',world.name+' · '+(s.world.until-s.round)+'라운드','chain-notice');
     chip.setAttribute('aria-label',chip.textContent+' · '+world.description);chip.title=world.description;center.append(chip);
   }
+  if(shown>=0&&inspect<0&&room?.table){center.append(landCard(shown,C.actor(s)));return;}
   if(shown>=0&&inspect<0){
     // Opened by itself it is one line, so it never covers the choice; a tap opens the whole panel.
     const t=s.tiles[shown],u=t.unit,c=C.cards[u.id],peek=btn('',()=>{inspect=shown;render();},'land-peek');
@@ -2468,7 +2495,7 @@ async function walkPath(move){
   const pawn=root.querySelector('.pawn[data-seat="'+move.seat+'"]');
   const sprite=el('img',null,'walking-cepter');
   sprite.alt='';sprite.src=cepterWalkImage(s,move.seat);
-  const walk={sprite,pawn,animation:null,seat:move.seat};
+  const walk={sprite,pawn,animation:null,seat:move.seat,game:matchKey()};
   activeWalk=walk;
   $('game').inert=true;$('game').classList.add('walking');
   const counter=stepCounter(move.path.length-1);walk.counter=counter;
@@ -2478,7 +2505,6 @@ async function walkPath(move){
     const inTime=()=>Promise.race([sprite.decode(),new Promise((_,no)=>setTimeout(()=>no(Error('walk picture late')),1800))]);
     try{await inTime();}
     catch{
-      if(!s.newVoyage)throw Error('Walking sprite unavailable');
       sprite.src='art/cept-standing-'+standingFigures[move.seat]+'.webp';
       await inTime();
     }
@@ -2580,6 +2606,8 @@ function paintTable(){
   syncStageMusic();
   syncActionSound(s,reader!=null&&s.phase==='over'&&!C.outcome(s).winners.includes(reader));
   $('map').querySelectorAll('.route-arrow,.route-stop,.table-number').forEach(b=>b.remove());$('game').classList.remove('routing');
+  // Another device may already have played on: the walk on screen is finished first, then what came next is shown.
+  if(activeWalk&&activeWalk.game===matchKey()&&!document.hidden)return;
   if(presentMapEffect(s.mapEffect))return;
   const move=s.lastMove;
   if(move&&move.sequence!==seenMove){
