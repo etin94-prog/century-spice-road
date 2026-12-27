@@ -60,11 +60,11 @@ function render(){
   el('seats').innerHTML=g.players.map((q,i)=>'<button class="player '+(!g.over&&active===i?'activeTurn':'')+'" data-seat="'+i+'" style="--seat:'+colors[i]+'"><b>'+seatName(i)+'</b> '+goods(q.bag,true)+' <small>'+q.won.length+'/'+info.goal+'</small></button>').join('');
   el('seats').querySelectorAll('button').forEach(b=>b.onclick=()=>inventory(+b.dataset.seat));
   el('atlas').className=edition===2?'sea':'land';
-  el('atlas').innerHTML=g.tiles.map((t,i)=>{
+  paint(el('atlas'),g.tiles.map((t,i)=>{
     const markers=edition===2?g.players.map((q,j)=>q.boat===i?piece(j,'⛵'):'').join(''):t.occupant?piece(t.occupant.seat,t.occupant.n+'명'):'';
     const pos=edition===2?'style="grid-column:'+(t.col+1)+';grid-row:'+(t.y+1)+' / span 2"':'style="grid-column:'+(landCells[i]%4+1)+';grid-row:'+(Math.floor(landCells[i]/4)+1)+'"';
     return '<button class="site '+(t.port?'port':t.fort?'fort':t.cover?'covered':'')+(t.order?' siteOrder':'')+'" data-site="'+i+'" '+(pos?pos.replace('style="','style="--tile-art:url('+(t.order?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i))+');'):'style="--tile-art:url('+(t.order?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i))+')"')+'>'+(t.order?tableTheme.portrait(i)+tableTheme.prop(i):"")+siteFace(t,i)+(edition===3?'<small>♟ '+workerCost(p,t)+'</small>':t.owners.length?'<small>교역소 '+t.owners.map(j=>j+1).join('·')+'</small>':'')+'<span class="pieces">'+markers+'</span></button>';
-  }).join('');
+  }).join(''));
   el('atlas').querySelectorAll('button').forEach(b=>b.onclick=()=>openSite(+b.dataset.site));
   online?.driver?.drawn();
   el('myTitle').textContent=edition===2?'나의 선창':'나의 정착지';

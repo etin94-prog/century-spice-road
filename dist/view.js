@@ -70,7 +70,7 @@ function render(){
     ready?'지금 주문 '+ready+'장을 달성할 수 있어요. 동전 보너스와 점수를 비교하세요.':p.hand.length<2?'휴식으로 사용한 상인을 회수할 시점입니다.':'목표 주문에 부족한 색부터 교환하세요.',
     g.over?(standings(g)[0].i===mySeat()?'win':'loss'):null,TableNotes.level(g,mySeat()),window.MatchHistory?.board(g,mySeat(),online,g.over?standings(g).find(r=>r.i===mySeat())?.points:null));
   el('mode').textContent='센추리 Ⅰ  /  '+g.players.length+'인 대국';
-  el('rival').innerHTML=g.players.map((ai,i)=>{
+  paint(el('rival'),g.players.map((ai,i)=>{
     if(i===mySeat())return '';
     const order=(!online||g.over)&&ai.won.at(-1);
     const orderLabel=(order?'최근 주문 '+order.vp+'점 · ':'')+'달성한 주문 '+ai.won.length+'장';
@@ -80,7 +80,7 @@ function render(){
       '<span class="seatStock">'+chips(ai.bag,true)+'</span>'+
       '<span class="seatDecks"><span class="orderStack" title="'+orderLabel+'" aria-label="'+orderLabel+'"><i class="orderMini '+(ai.won.length?'filled':'')+'">'+(order?order.vp+'점':'')+'</i>주문 '+ai.won.length+'장</span>'+
       '<span class="handStack" aria-label="상인 손패 '+ai.hand.length+'장"><i class="cardBack"></i>손패 '+ai.hand.length+'</span></span></button>';
-  }).join('');
+  }).join(''));
   fadeEdge(el('rival'));
   document.querySelectorAll('[data-seat]').forEach(b=>b.onclick=()=>inspectSeat(+b.dataset.seat));
   el('myScore').textContent=score(p)+'점 · 주문 '+p.won.length+'/'+goal+'장';
@@ -89,8 +89,8 @@ function render(){
   el('hand').innerHTML=p.hand.map((c,i)=>card('play',c,i)).join('')||'<p>휴식하면 사용한 카드를 모두 회수합니다.</p>';
   fanHand(el('hand'));
   el('rest').textContent='휴식 · '+p.used.length+'장 회수';el('rest').disabled=!!(g.over||!myTurn()||!p.used.length);
-  el('orders').innerHTML=g.orders.map((c,i)=>card('order',c,i)).join('');
-  el('merchants').innerHTML=g.market.map((c,i)=>card('buy',c,i)).join('');
+  paint(el('orders'),g.orders.map((c,i)=>card('order',c,i)).join(''));
+  paint(el('merchants'),g.market.map((c,i)=>card('buy',c,i)).join(''));
   el('orderDeck').innerHTML=deckPile(g.deck.length,'orders')+'남은 주문 '+g.deck.length+'장';
   el('merchantDeck').innerHTML=deckPile(g.merchants.length,'merchants')+'남은 상인 '+g.merchants.length+'장';
   document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{
@@ -165,7 +165,7 @@ function stopAI(){
 }
 function schedule(){
   stopAI();
-  if(review.open||online||g.over||!g.turn||(el('modal').open&&el('modal').dataset.observe!=='true'))return;
+  if(review.open||flightActor!==null||online||g.over||!g.turn||(el('modal').open&&el('modal').dataset.observe!=='true'))return;
   timer=setTimeout(()=>{
     const publicBoard={players:g.players,turn:g.turn,orders:g.orders,market:g.market,gold:g.gold,silver:g.silver};
     const fallback=()=>{stopAI();advance(chooseMove(publicBoard));};
@@ -175,7 +175,7 @@ function schedule(){
       worker.onerror=fallback;
       worker.postMessage(publicBoard);
     }catch{fallback();}
-  },pace(g.log.length?1650:950));
+  },pace(g.log.length?650:950));
 }
 let handOrigin=null;
 function playHandCard(i){
