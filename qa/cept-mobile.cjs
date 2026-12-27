@@ -1001,7 +1001,7 @@ async function checkEditionSaves(browser){
       await towerPage.locator('[data-action=towerAim]').tap();
       assert.match(await towerPage.locator('#center').innerText(),/목표 영지를 터치/);
       await towerPage.locator('#map .tile').nth(8).tap();
-      await towerPage.locator('#handPanel[open] .card.ready').tap();
+      await towerPage.locator('#handPeek .peek-card.ready').first().tap();
       assert.match(await towerPage.locator('#center').innerText(),/9번 영지/);
       assert.ok(await towerPage.locator('#map .tile').nth(8).evaluate(tile=>tile.classList.contains('chosen')));
       await towerPage.locator('#detail').getByRole('button',{name:'크리처 소환'}).tap();

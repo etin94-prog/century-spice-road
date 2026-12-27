@@ -317,24 +317,53 @@ $('config').onsubmit=e=>{
   save();enter();
 };
 const handPanel=$('handPanel');
-try{handPanel.open=localStorage.getItem('cept-hand-open')==='1';}catch{}
+// The large hand opens only when asked for and goes down with every decision; it is not kept open for the next match.
+try{localStorage.removeItem('cept-hand-open');}catch{}
 // The battle stage keeps clear of the dock, whatever the dock holds at the moment.
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(([entry])=>{
   const atlas=document.querySelector('.atlas');
   if(atlas?.classList.contains('in-battle'))atlas.style.setProperty('--battle-bar',(entry.target.offsetHeight?entry.target.offsetHeight+4:8)+'px');
 }).observe(document.querySelector('aside.match-actions'));
 handPanel.addEventListener('toggle',()=>{
-  // The battle dock opens the hand by itself; that is not the player's choice for the map.
-  if(handPanel.dataset.before==null&&!s?.battle)try{localStorage.setItem('cept-hand-open',handPanel.open?'1':'0');}catch{}
   $('seats').querySelector('[aria-controls=handPanel]')?.setAttribute('aria-expanded',String(handPanel.open));
   if(!handPanel.open&&$('detail').classList.contains('card-popup'))closeCardPopup();
   if(s&&!s.battle&&!$('game').hidden)focusMapTile(cameraTile);
 });
 $('hand').addEventListener('scroll',()=>placeCardPopup(),{passive:true});
 seats();lobby();
-function act(a){
-  if(room){roomAction(a);return;}
-  localAction(a,false);
+// Whatever lies open over the board goes away before a decision is carried out, so its effect is seen on a clear
+// board. Says whether a sheet or a hand was open; the small action menu simply goes with the press.
+let aimHeld=-1;
+function clearTable(){
+  const game=$('game');let open=false;
+  if(!s?.battle){
+    if(handPanel.open){handPanel.open=false;open=true;}
+    if(inspect>=0){
+      // The camera stays on the land aimed at until the effect there is over.
+      if($('map').classList.contains('picking'))aimHeld=inspect;
+      inspect=-1;open=true;
+    }
+    game.classList.add('deciding');
+  }
+  if($('detail').classList.contains('card-popup')&&$('detail').childElementCount){closeCardPopup();open=true;}
+  for(const sheet of document.querySelectorAll('#cardDialog[open],#seatDialog[open]')){sheet.close();open=true;}
+  return open;
+}
+let settling=false;
+// `closed` says that a sheet was closed by this very decision.
+function act(a,closed=false){
+  if(settling)return;
+  const game=s,at=[s.phase,s.turn,s.round,room?.revision].join(),open=clearTable()||closed;
+  const run=()=>{
+    settling=false;
+    // The clock or another device may have moved the match on meanwhile.
+    if(s!==game||[s.phase,s.turn,s.round,room?.revision].join()!==at){render();return;}
+    if(room){roomAction(a);if(!room.busy)$('game').classList.remove('deciding');return;}
+    if(localAction(a,false)===false){aimHeld=-1;render();}
+  };
+  // One beat for the eye: what was open is gone first, then the decision plays.
+  if(!open||calmMotion()){run();return;}
+  settling=true;setTimeout(run,fastPlay?90:170);
 }
 const lastTactic=new WeakMap();
 function publicTactic(action,seat){
@@ -848,7 +877,19 @@ function setMapCamera(root,x,y,zoom){
   root.classList.toggle('compact-labels',!!tile&&tile.offsetWidth*zoom<labelWidth);
   root.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
   placeMapRoll(root,x,y,zoom);
+  placeLandSheet(root,x,y,zoom);
   fitStoryBark();
+}
+// What a touched land says stands at its left, with the button that decides always in sight.
+function placeLandSheet(root,x,y,zoom){
+  const sheet=$('center'),tile=root.children[inspect];
+  if(!sheet.classList.contains('land-sheet')||!tile?.classList.contains('tile'))return;
+  const foot=handPeek.offsetHeight&&getComputedStyle(handPeek).visibility!=='hidden'?handPeek.offsetTop:viewport.clientHeight,top=matchHud.offsetHeight+6;
+  sheet.style.setProperty('--sheet-room',Math.max(130,foot-top-6)+'px');
+  const width=sheet.offsetWidth,height=sheet.offsetHeight,side=x+(tile.offsetLeft-tile.offsetWidth*.55)*zoom-14;
+  const middle=y+(tile.offsetTop+tile.offsetHeight*.2)*zoom;
+  sheet.style.setProperty('--sheet-left',Math.max(6,side-width)+'px');
+  sheet.style.setProperty('--sheet-top',Math.max(top,Math.min(foot-6-height,middle-height/2))+'px');
 }
 // A story line keeps clear of the roll button, the action menu and the hand rows: under what stands at its top,
 // beside what reaches up into it, and never wider than the room left of the hand rows.
@@ -917,7 +958,7 @@ function tableBoard(root,width,height,screen,picking,fit,cover){
 function focusMapTile(index){
   window.syncHasFlags?.();
   cameraTile=index;
-  if(cameraDeferred)return;
+  if(cameraDeferred||aimHeld>=0&&aimHeld===index)return;
   // Any land being picked counts, so the camera shows where the targets are and not only where the cepter stands.
   const picking=selectingMapTarget()||$('map').classList.contains('picking');
   const root=$('map'),tile=root.children[index];
@@ -954,15 +995,18 @@ function focusMapTile(index){
   // The shared screen is watched from a distance and nothing on it is pressed: the lands fill it, not the scenery
   // around them. A board too wide for that is followed at a size that still reads; picking a land shows all of them.
   const table=room?.table&&ceptMapSize!=='small'?tableBoard(root,freeWidth,freeHeight,viewWidth,picking,fit,cover):null;
-  const zoom=table?.zoom||custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
-  viewport.classList.toggle('pannable',!overview||reach||mapScale>1);
+  // A land being looked at stands right of the middle, a little nearer, with its sheet at its left.
+  const beside=!room?.table&&!s.battle&&inspect===index&&$('center').classList.contains('land-sheet');
+  const near=beside&&picking&&targetZoom==null?Math.max(reach?tapWidth:fit,Math.min(maxMapZoom,Math.max(84,Math.min(150,viewWidth*.1))/unit)):0;
+  const zoom=table?.zoom||near||custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
+  viewport.classList.toggle('pannable',!overview||reach||!!near||mapScale>1);
   for(const b of mapViewButtons)b.setAttribute('aria-pressed',String(!custom&&b.dataset.zoom===preferred));
   const drawn=Math.max(fit*.5,Math.min(maxMapZoom*1.5,zoom*mapScale));
   root.style.setProperty('--camera-zoom',drawn);
   // The pawn stands above its tile, so the tile sits a little below the middle of the free area.
   // An open action menu takes the right half on a wide screen and the lower part on a tall one.
   const wide=freeWidth>freeHeight*1.1;
-  const whole=overview&&!reach&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*(table?.08:.45),slackY=whole||table||h*drawn<=freeHeight?0:freeHeight*.45;
+  const whole=overview&&!reach&&!near&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*(table?.08:.45),slackY=whole||table||h*drawn<=freeHeight?0:freeHeight*.45;
   // The camera does not move when the menu opens or closes, so nothing slides under the finger.
   // A wide screen keeps the cepter left of centre and a tall one keeps it high, leaving room for the menu.
   if(table?.whole&&mapScale===1){
@@ -975,6 +1019,12 @@ function focusMapTile(index){
   const x=Math.min(table&&w*drawn>=freeWidth?free.left:Infinity,mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX));
   const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,slackY);
   const center=draggedCenter;
+  if(beside&&!(center?.game===s&&center.at===index)){
+    draggedCenter=null;
+    const width=$('center').offsetWidth,at=Math.min(freeWidth-tile.offsetWidth*drawn*.5-4,Math.max(freeWidth*.56,width+24+tile.offsetWidth*drawn*.55));
+    setMapCamera(root,mapOffset(free.left+at-tile.offsetLeft*drawn,free.left,free.right,w*drawn,freeWidth*.85),
+      mapOffset(free.top+freeHeight*.54-(tile.offsetTop+tile.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,freeHeight*.5),drawn);return;
+  }
   if(center?.game===s&&center.at===index&&!activeWalk){
     setMapCamera(root,mapOffset(viewWidth/2-center.x*w*drawn,free.left,free.right,w*drawn,slackX),
       mapOffset(viewHeight/2-center.y*h*drawn,free.top,free.bottom,h*drawn,slackY),drawn);
@@ -1024,7 +1074,7 @@ document.addEventListener('click',e=>{
   if(handPanel.open&&handPanel.parentElement===viewport&&e.isTrusted&&s&&!s.battle&&target.closest?.('#mapViewport')&&
     !target.closest('#handPanel,#detail,#handPeek,#handRail,.draw-show,#matchActionsToggle,.match-actions,.pick-banner,#mapRoll,#mapViews'))handPanel.open=false;
   const bubble=$('detail');
-  if(bubble.classList.contains('card-popup')&&bubble.childElementCount&&!target.closest?.('#detail,#hand .card,.peek-card,dialog'))closeCardPopup();
+  if(bubble.classList.contains('card-popup')&&bubble.childElementCount&&!target.closest?.('#detail,#hand .card,.peek-card,.rail-card,dialog'))closeCardPopup();
 });
 // The screen stays on while a match is open.
 let wakeLock=null;
@@ -1102,7 +1152,7 @@ function paintHandRail(mine,openSeat,reader=mine){
     if(!folded){
       const cards=el('div',null,'rail-cards'),count=new Map();
       p.hand.forEach((id,index)=>{
-        const card=btn('',()=>{if(seat===mine){focusCard=index;handPanel.open=true;render();}else openSeat(seat);},'rail-card'),face=cardSeal(id);
+        const card=btn('',()=>{if(seat===mine){focusCard=index;render();}else openSeat(seat);},'rail-card'),face=cardSeal(id);
         const nth=count.get(id)||0;count.set(id,nth+1);card.dataset.place=id+':'+nth;
         face.alt='';card.append(face);card.setAttribute('aria-label',name+' · '+C.cards[id].name);cards.append(card);
       });
@@ -1144,12 +1194,113 @@ document.addEventListener('pointermove',e=>{
 for(const type of ['pointerup','pointercancel','scroll','visibilitychange'])document.addEventListener(type,cancelCardHold,true);
 for(const type of ['resize','blur','pagehide'])window.addEventListener(type,cancelCardHold);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelSpin?.()});
+// A card pulled forward out of the hand and let go over the board is played: that is the decision, with nothing more
+// to confirm. Let go near the hand it goes back. The hand at the foot, the open hand, the hand of the battle dock and
+// the hand on a phone that serves as controller all work alike.
+const playKinds=['cast','summon','invade','equip','discard','sacrifice'];
+let cardDrag=null,dropped=null,dragEnded=-1e9;
+const uprightPoint=e=>tableTurned()?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
+// The box of an element in the directions of the table, also where the page is drawn turned on its side.
+function uprightBox(node){
+  const b=node.getBoundingClientRect();
+  return tableTurned()?{left:b.top,top:innerWidth-b.right,width:b.height,height:b.width}:{left:b.left,top:b.top,width:b.width,height:b.height};
+}
+function cardUses(index){
+  const seat=C.actor(s);
+  if(settling||pending||s.phase==='over'||C.isComputer(s,seat)||room&&(room.busy||room.seat!==seat))return [];
+  return (room?room.choices:C.choices(s)).filter(([kind,x])=>playKinds.includes(kind)&&x===index);
+}
+document.addEventListener('pointerdown',e=>{
+  cardDrag=null;
+  const card=e.target.closest?.('#hand .card,#handPeek .peek-card,.pad-hand .pad-card');
+  if(!card||!e.isPrimary||e.button!==0||!s||pending||mapPlayback||activeWalk)return;
+  const pad=card.matches('.pad-card'),holder=pad?room?.seat:handStripSeat;
+  if(holder==null||holder!==C.actor(s)||C.isComputer(s,holder))return;
+  const index=[...card.parentElement.querySelectorAll(pad?'.pad-card':'.card,.peek-card')].indexOf(card),id=s.players[holder].hand[index];
+  if(id==null)return;
+  const from=uprightPoint(e);
+  cardDrag={pointer:e.pointerId,card,pad,index,id,holder,game:s,x:from.x,y:from.y,ghost:null,armed:false};
+},true);
+document.addEventListener('pointermove',e=>{
+  const d=cardDrag;if(!d||d.pointer!==e.pointerId)return;
+  if(s!==d.game&&!room||s.players[d.holder]?.hand[d.index]!==d.id){dropCard(false);return;}
+  const now=uprightPoint(e),dx=now.x-d.x,dy=now.y-d.y;
+  if(!d.ghost){
+    if(Math.abs(dx)>16&&Math.abs(dx)>-dy*1.2||dy>16){cardDrag=null;return;}
+    if(-dy<12)return;
+    liftCard(d);
+  }
+  d.ghost.style.transform='translate('+dx+'px,'+dy+'px) scale(1.12) rotate('+Math.max(-9,Math.min(9,dx*.05))+'deg)';
+  const armed=-dy>Math.max(56,d.box.height*.7);
+  if(armed!==d.armed){d.armed=armed;d.ghost.classList.toggle('armed',armed&&d.uses.length>0);}
+},true);
+function liftCard(d){
+  cancelCardHold();
+  if(!d.pad&&!s.battle){closeCardPopup();}
+  d.uses=cardUses(d.index);
+  const face=d.card.querySelector('img'),home=d.pad?document.body:document.querySelector('#game .table'),frame=uprightBox(home);
+  const box=d.box=uprightBox(face||d.card),ghost=d.ghost=el('div',null,'card-drag'+(d.uses.length?'':' unusable'));
+  Object.assign(ghost.style,{left:box.left-frame.left+'px',top:box.top-frame.top+'px',width:box.width+'px',height:box.height+'px'});
+  if(face){const copy=face.cloneNode();copy.alt='';ghost.append(copy);}
+  let why='';
+  if(!d.uses.length){
+    const kept=focusCard;focusCard=d.index;
+    try{why=handTiming(C.cards[d.id],s.players[d.holder]);}finally{focusCard=kept;}
+  }
+  ghost.append(el('span',d.uses.length?'놓으면 '+(d.uses.length===1?labels[d.uses[0][0]]:'선택'):why||'지금은 낼 수 없습니다'));
+  ghost.setAttribute('role','status');home.append(ghost);
+  // The words over a card at the edge stay on the screen.
+  const words=ghost.lastChild,half=words.offsetWidth/2,middle=box.left-frame.left+box.width/2;
+  words.style.marginLeft=Math.max(0,half+6-middle)-Math.max(0,middle+half+6-frame.width)+'px';
+  d.card.style.opacity='.25';$('game').classList.add('card-dragging');
+  if(d.uses[0]?.[0]==='equip'&&!d.pad)previewBattleEquipment(d.id);
+}
+// Ends the drag: the card is played when `play` is set, and goes back to the hand otherwise.
+function dropCard(play){
+  const d=cardDrag;cardDrag=null;if(!d?.ghost)return;
+  dragEnded=performance.now();$('game').classList.remove('card-dragging');
+  const {ghost,uses,card}=d,last=ghost.style.transform,drawn=uprightBox(ghost.querySelector('img')||ghost);
+  if(play&&uses.length>1){ghost.remove();card.style.opacity='';if(d.pad)padCard=d.index;else focusCard=d.index;render();return;}
+  if(!play||!uses.length){
+    const back=()=>{ghost.remove();card.style.opacity='';};
+    // A card that cannot be played says why for a moment before it goes back.
+    const wait=play?900:0;
+    if(calmMotion()){setTimeout(back,wait);return;}
+    const motion=ghost.animate([{transform:last},{transform:'none'}],{duration:220,delay:wait,easing:'cubic-bezier(.2,.8,.3,1)',fill:'forwards'});
+    motion.onfinish=motion.oncancel=back;return;
+  }
+  const [action]=uses,kind=action[0];
+  if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
+  ghost.querySelector('span')?.remove();discardPick=-1;focusCard=-1;
+  if(!d.pad&&!tableTurned())dropped={id:d.id,at:performance.now(),box:{...drawn,right:drawn.left+drawn.width,bottom:drawn.top+drawn.height},ghost};
+  // The card has left the hand by the hand of the player, so it is not shown leaving once more.
+  if(!d.pad&&card.dataset.place&&!calmMotion())handFlown.add(card.dataset.place);
+  if(calmMotion())ghost.remove();
+  else{
+    const motion=ghost.animate(kind==='discard'?[{transform:last,opacity:1},{transform:last+' translateY(60%) rotate(9deg) scale(.8)',opacity:0}]:
+      [{transform:last,opacity:1,filter:'brightness(1)'},{transform:last+' scale(1.25)',opacity:0,filter:'brightness(1.9)'}],{duration:320,easing:'ease-out',fill:'forwards'});
+    motion.onfinish=motion.oncancel=()=>ghost.remove();
+  }
+  if(d.pad)padAct(action);else act(action);
+}
+document.addEventListener('pointerup',e=>{if(cardDrag?.pointer===e.pointerId)dropCard(cardDrag.armed);},true);
+document.addEventListener('pointercancel',e=>{if(cardDrag?.pointer===e.pointerId)dropCard(false);},true);
+// The browser's own dragging of a picture would take the pointer away.
+document.addEventListener('dragstart',e=>{if(e.target.closest?.('.card,.peek-card,.pad-card'))e.preventDefault();});
+// The press that ends a drag is not also a tap.
+document.addEventListener('click',e=>{if(e.detail>0&&performance.now()-dragEnded<120){dragEnded=-1e9;e.preventDefault();e.stopImmediatePropagation();}},true);
 document.addEventListener('click',e=>{
   // A release over the newly opened backdrop must not dismiss it.
   if(heldCard&&e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
   heldCard=null;
 },true);
 function handSlotOf(id,seat){
+  const slot=handSlot(id,seat),drop=dropped;
+  if(!slot||!drop||drop.id!==id||performance.now()-drop.at>900)return slot;
+  // A card let go over the board goes on from there.
+  dropped=null;drop.ghost.remove();return {...slot,box:drop.box};
+}
+function handSlot(id,seat){
   const roots=seat===handStripSeat?[handPanel.open?$('hand'):null,handPeek]:[handRail.querySelector('.rail-row[data-seat="'+seat+'"]')];
   for(const root of roots){
     if(!root?.offsetWidth)continue;
@@ -1216,7 +1367,7 @@ function stepCounter(total){
 }
 // The hand of the cepter whose turn it is rises into view as the turn begins: the reader's own at the foot of the
 // screen, another cepter's in its row on the right.
-let turnRaised={game:null,key:''};
+let turnRaised={game:null,key:''},handTurn={game:null,key:''};
 function raiseTurnHand(mine){
   if(!s||pending||s.battle||s.phase==='over')return;
   const key=s.round+':'+s.turn;
@@ -1307,17 +1458,18 @@ function spinThenRoll(roll){
   const sides=s.dieSides||C.board(s).die||6,spin=btn('',null,'dice-spin'),face=el('b',String(1+Math.floor(Math.random()*sides)));
   spin.setAttribute('aria-label','주사위 멈추기');spin.onclick=()=>stop();
   spin.append(el('small','주사위'),face,el('span','눌러서 멈추기','dice-hint'));viewport.append(spin);
+  clearTable();$('game').classList.add('spinning');
   const tick=setInterval(()=>{face.textContent=String(1+Math.floor(Math.random()*sides));},70);
   const stop=event=>{
     if(!spin.isConnected)return;
     cancelSpin=null;
     if(event){event.preventDefault();event.stopPropagation();}
-    clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();
+    clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();$('game').classList.remove('spinning');
     if(navigator.vibrate&&$('effectsOn')?.checked)navigator.vibrate(12);
     rollAlreadyShown=true;act(roll);
   };
   const auto=setTimeout(()=>stop(),2500);
-  cancelSpin=()=>{clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();cancelSpin=null;};
+  cancelSpin=()=>{clearInterval(tick);clearTimeout(auto);removeEventListener('pointerdown',stop,true);spin.remove();cancelSpin=null;$('game').classList.remove('spinning','deciding');};
   spin.focus({preventScroll:true});
   addEventListener('pointerdown',stop,true);
 }
@@ -1698,7 +1850,7 @@ matchResize.observe(viewport);matchResize.observe(matchHud);
 let drag=null,ignoreMapClick=false;
 viewport.addEventListener('pointerdown',e=>{
   ignoreMapClick=false;
-  if(!e.isPrimary||e.button!==0||pinch||e.target.closest('#mapViews,#mapRoll,#handPanel,.shared-picker')||!viewport.classList.contains('pannable')||s?.battle||activeWalk||mapPlayback)return;
+  if(!e.isPrimary||e.button!==0||pinch||e.target.closest('#mapViews,#mapRoll,#handPanel,#handPeek,#detail,.shared-picker')||!viewport.classList.contains('pannable')||s?.battle||activeWalk||mapPlayback)return;
   const matrix=new DOMMatrixReadOnly(getComputedStyle($('map')).transform);
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:matrix.e,ty:matrix.f,zoom:matrix.a,started:false};
 });
@@ -2154,6 +2306,8 @@ function map(){
   const shown=inspect>=0?inspect:!s.battle&&!pending&&s.phase==='land'&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s))&&
     s.tiles[stoppedOn]?.unit&&s.tiles[stoppedOn].owner!==C.actor(s)?stoppedOn:-1;
   center.classList.toggle('turn-status',!s.battle&&shown<0);
+  center.classList.toggle('land-sheet',!s.battle&&inspect>=0);
+  $('game').classList.toggle('aiming',!s.battle&&!room?.table&&(targets.size>0||landMoves.size>0));
   if(s.battle){
     renderBattle(center,s);return;
   }
@@ -2163,6 +2317,7 @@ function map(){
   // What can be pressed or opened is always put there anew.
   if(parts.some(node=>node.nodeType!==1||node.matches('button,details')||node.querySelector('button,details'))||center.querySelector('button,details'))center.replaceChildren(...parts);
   else swapChildren(center,parts,true);
+  if(inspect>=0)focusMapTile(inspect);
 }
 // What the line or the land panel over the board says.
 function paintStatus(center,shown,targets,m){
@@ -2434,6 +2589,10 @@ function paintTable(){
     }
   }
   if(activeWalk)return;
+  $('game').classList.remove('deciding');aimHeld=-1;
+  // A hand left open does not follow the turn to the next cepter.
+  const holder=s.round+':'+s.turn;
+  if(handTurn.game!==matchKey()||handTurn.key!==holder){if(handTurn.game&&!s.battle&&handPanel.open)handPanel.open=false;handTurn={game:matchKey(),key:holder};}
   const i=C.actor(s),p=s.players[i],over=s.phase==='over',local=!C.isComputer(s,i)&&!pending&&!over&&(!room||room.seat===i&&!room.busy);
   $('mapViews').hidden=!!s.battle;if(s.battle||pending||s.phase==='over'){
     sharedPicker.hidden=true;
@@ -2590,7 +2749,7 @@ function paintTable(){
     menuState={game:s,key:menuKey,open:!optional&&!specialOnMap&&!spellOnMap&&!towerOnMap&&!secretOnMap&&!routeOnMap&&!landOnMap&&!discardOnHand&&!selectingTerritoryMove()};
     if(landOnMap||discardOnHand)handPanel.open=false;
     if(routeOnMap)handPanel.open=false;
-    if(towerOnMap&&choices.length)handPanel.open=s.phase==='towerDeploy';
+    if(towerOnMap&&choices.length)handPanel.open=false;
     if(spellOnMap||specialOnMap)handPanel.open=false;
     // A card bubble left open from reading the hand must not cover a new decision.
     if(choices.length&&$('detail').classList.contains('card-popup'))focusCard=-1;
@@ -2683,8 +2842,8 @@ function paintTable(){
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const card=btn('',()=>{
       if(discardHere){discardPick=discardPick===j?-1:j;render();return;}
-      focusCard=j;handPanel.open=true;render();
-    },'peek-card'+(ready?' ready':'')+(judging&&!usable.has(j)&&!discardHere?' unusable':'')+(discardHere&&discardPick===j?' picked':''));
+      focusCard=focusCard===j?-1:j;render();
+    },'peek-card'+(j===focusCard&&!handPanel.open?' active':'')+(ready?' ready':'')+(judging&&!usable.has(j)&&!discardHere?' unusable':'')+(discardHere&&discardPick===j?' picked':''));
     card.setAttribute('aria-label',C.cards[id].name+(ready?' · '+({cast:'주문 사용 가능',equip:'장비 가능',summon:'소환 가능',invade:'침략 가능'})[ready[0]]:''));
     const face=cardSeal(id);face.alt='';card.dataset.place=placeOf(id);card.dataset.inspect=id;
     if(hand.children[j]?.classList.contains('combo-ready'))card.classList.add('combo-ready');
@@ -2694,6 +2853,7 @@ function paintTable(){
     const now=handPeek.children;
     if(now.length!==strip.length||strip.some((node,k)=>!sameNode(now[k],node))){stripPlaces=stripBefore;handPeek.replaceChildren(...strip);stripChanged=true;}
   }
+  placeCardPopup();
   if(local&&s.players.some(v=>v.ai)){
     const key=[s.round,s.turn,i,!!s.battle].join(':');
     if(cueSeen!==key){cueSeen=key;if(!C.isComputer(s,s.turn)||s.battle)turnCue(s.battle?'':s.turn===i?(s.phase==='spell'||s.phase==='roll'?'내 차례':''):'방어 차례');}
@@ -2719,10 +2879,12 @@ function paintTable(){
   raiseTurnHand(shownSeat);
   // In battle the hand is spread in the dock, and the stage keeps clear of it.
   if(s.battle){
-    if(handPanel.dataset.before==null){handPanel.dataset.before=handPanel.open?'1':'0';}
+    handPanel.dataset.before='';
+    // The height the menu had on the map would cut the hand in the dock.
+    actionMenu.style.maxHeight='';
     handPanel.open=!!owner&&!pending;
   }else if(handPanel.dataset.before!=null){
-    handPanel.open=handPanel.dataset.before==='1'&&!pending&&!over;delete handPanel.dataset.before;
+    handPanel.open=false;delete handPanel.dataset.before;
     document.querySelector('.atlas')?.style.removeProperty('--battle-bar');
   }
   {

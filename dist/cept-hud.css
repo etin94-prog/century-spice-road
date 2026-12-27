@@ -573,8 +573,8 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 /* On a wide, short screen the card bubble stands beside the hand instead of above it, and in battle the dock
    may take the height it needs: the stat table gives way to the chosen item's panel. */
 @container(min-width:620px){
-  #game #mapViewport #detail.card-popup{left:var(--side-left)!important;bottom:var(--foot)!important;width:min(19rem,40%);max-height:calc(var(--play-height) - var(--hud-height) - var(--foot) - 46px);overflow:auto}
-  #game #detail.card-popup::after{display:none}
+  #game #mapViewport:has(#handPanel[open]) #detail.card-popup{left:var(--side-left)!important;bottom:var(--foot)!important;width:min(19rem,40%);max-height:calc(var(--play-height) - var(--hud-height) - var(--foot) - 46px);overflow:auto}
+  #game #mapViewport:has(#handPanel[open]) #detail.card-popup::after{display:none}
   #game .table:has(.atlas.in-battle) aside.match-actions{max-height:calc(var(--play-height) - var(--hud-height) - var(--foot) - 30px)}
   #game .table:has(.atlas.in-battle) aside.match-actions:has(#detail:not(:empty)){width:min(21rem,40%)}
   #game .table:has(.atlas.in-battle) aside.match-actions:has(#detail:not(:empty)) #hint{display:none}
@@ -785,8 +785,38 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 .discard-bar{position:absolute;z-index:9;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));translate:-50% 0;box-sizing:border-box;width:max-content;max-width:calc(100% - 16px);display:flex;align-items:center;gap:8px;padding:6px 8px 6px 14px;border:2px solid #5d7480;border-radius:10px;background:linear-gradient(160deg,#efe2b4,#d9c68c);color:#1c160c;font-size:13px;box-shadow:0 4px 12px #000a}
 .discard-bar b{color:#a8281c}.discard-bar button{min-height:40px;min-width:64px;font-weight:800}
 .discard-bar[hidden]{display:none}
+/* A decision clears the board first: whatever lay open over it goes, then the decision plays. */
+#game:is(.deciding,.showing-map-effect) :is(.atlas:not(.in-battle) #center:not(.turn-status),.pick-banner,#mapViewport #detail.card-popup,#mapViewport #handPanel,.match-actions.action-menu,#matchActionsToggle,#mapRoll,.shared-picker){visibility:hidden;transition:none}
+#game .hand-peek{transition:translate .22s ease-in}
+#game:is(.spinning,.rolling,.walking) .hand-peek{translate:0 130%;pointer-events:none}
+#game:is(.spinning,.rolling,.walking) #mapViewport #handPanel{visibility:hidden}
+/* While a land is being aimed at, the hand is out of the way and the land's own sheet decides. */
+#game.aiming .hand-peek{translate:0 130%;visibility:hidden;pointer-events:none}
+#game.aiming .atlas:has(#center.land-sheet) .pick-banner{display:none}
+#game .atlas:not(.in-battle) #center.land-sheet:not(.turn-status){
+  inset:var(--sheet-top,60px) auto auto var(--sheet-left,6px);box-sizing:border-box;width:clamp(178px,46%,17rem);max-width:none;max-height:var(--sheet-room,60%);
+  padding:7px 8px 8px;gap:4px 7px;overscroll-behavior:contain;box-shadow:0 8px 22px #05070bd9;
+}
+#game .atlas:not(.in-battle) #center.land-sheet>.primary{position:sticky;bottom:-2px;z-index:1;order:9;min-height:46px;font-weight:800;box-shadow:0 0 0 5px #171d27}
+@media(orientation:landscape) and (max-height:375px){#game .table:has(.atlas.in-battle) aside #handPanel #hand{grid-auto-columns:2.5rem!important}}
+/* A card pulled out of the hand. */
+#game .hand-peek .peek-card{touch-action:none}
+#game .hand-peek .peek-card.active{translate:0 -12px}
+#game .hand-peek .peek-card.active img{box-shadow:0 0 0 3px #ffc95c,0 0 14px #ffc95caa}
+#hand .card{touch-action:pan-x}
+@media(orientation:portrait){.cept-wide #hand .card{touch-action:pan-y}}
+.card-drag{position:absolute;z-index:60;pointer-events:none;will-change:transform}
+.card-drag img{display:block;width:100%;height:100%;object-fit:cover;border-radius:7px;box-shadow:0 0 0 2px #cdb07a,0 12px 22px #000c}
+.card-drag.armed img{box-shadow:0 0 0 3px #a6ffcf,0 0 26px #79efc4,0 12px 22px #000c}
+.card-drag.unusable img{filter:saturate(.5) brightness(.75)}
+.card-drag span{position:absolute;left:50%;bottom:calc(100% + 6px);translate:-50% 0;box-sizing:border-box;width:max-content;max-width:14rem;padding:3px 10px;border-radius:9px;background:#10141bf0;color:#ffe2a4;font:700 12px/1.35 system-ui;text-align:center}
+.card-drag.armed span{background:#1f6b4c;color:#fff}
+#game.card-dragging :is(.match-actions.action-menu,#mapRoll,.hand-rail,.shared-picker){visibility:hidden}
+.card-dragging,.card-dragging *{user-select:none;-webkit-user-select:none}
+/* Another cepter's hand at the foot is only looked at, so it lies lower and smaller than one's own. */
+#game .hand-peek.watching .peek-card{flex-basis:52px;max-width:52px}
 /* While the dice turn and the cepter walks, the panels step aside; the steps left count down in the corner. */
-#game:is(.rolling,.walking) :is(.atlas #center,.story-bark,.hand-rail,.pick-banner,.chain-info,.match-actions.action-menu,#matchActionsToggle,#mapRoll,.land-peek){visibility:hidden}
+#game:is(.rolling,.walking,.spinning) :is(.atlas #center,.story-bark,.hand-rail,.pick-banner,.chain-info,.match-actions.action-menu,#matchActionsToggle,#mapRoll,.land-peek){visibility:hidden}
 .step-counter{position:absolute;z-index:7;left:8px;top:calc(var(--hud-height) + 44px);display:grid;justify-items:center;gap:0;min-width:58px;padding:4px 8px 6px;border:2px solid #e0bc76;border-radius:12px;background:linear-gradient(#2a2233f2,#151019f2);box-shadow:0 4px 12px #000a;pointer-events:none}
 .step-counter i{font:800 9.5px/1.2 system-ui;font-style:normal;letter-spacing:.08em;color:#e0c78e}
 .step-counter b{font:900 30px/1 Georgia,serif;color:#fff2c4;text-shadow:0 2px 0 #6b3510,0 0 12px #ffcf7a}

@@ -46,6 +46,8 @@ const {createServer}=require('../cept-server.cjs');
    assert.ok(confirm&&confirm.y>=0&&confirm.y+confirm.height<=viewport.height+1,edition+' confirm not visible');
 
    await dialog.locator('.primary').tap();
+   // The sheet goes first and the decision follows a moment later.
+   await p.waitForFunction(()=>!settling&&s.phase!=='attack');
    await p.evaluate(()=>{
      clearTimeout(timer);pending=false;
      if(s.phase!=='defend')throw Error('selection failed '+s.phase);

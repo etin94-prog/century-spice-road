@@ -47,6 +47,8 @@ async function fight(page,guardKey,index){
   },{guardKey,index});
   const picker=page.locator('#turnPicker');
   await picker.locator('.primary').tap();
+  // The sheet goes first and the decision follows a moment later.
+  await page.waitForFunction(()=>!settling&&s.phase!=='land');
   await page.evaluate(()=>{if(s.phase==='sacrifice')act(C.choices(s)[0])});
   await page.waitForFunction(()=>s.phase==='attack'&&window.ceptBattleTiming.entries.at(-1)?.cardsReady!=null);
   await page.evaluate(()=>{clearTimeout(timer);act(['bare']);clearTimeout(timer);if(s.phase==='defend')act(['bare']);clearTimeout(timer)});

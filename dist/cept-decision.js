@@ -175,7 +175,7 @@ function turnPicker(title){
     if(!action||!current()){dialog.close();return;}
     const choices=room?room.choices:C.choices(s);
     dialog.close();
-    if(choices.some(a=>a.length===action.length&&a.every((v,i)=>v===action[i])))act(action);
+    if(choices.some(a=>a.length===action.length&&a.every((v,i)=>v===action[i])))act(action,true);
   };
   const show=()=>{
     document.querySelector('main').append(dialog);dialog.showModal();
@@ -405,12 +405,13 @@ function commandGroup(group,p,controls){
 
 // A tapped hand card shows its own actions in a bubble above the card.
 function placeCardPopup(){
-  const panel=$('detail'),hand=$('hand'),card=hand.querySelectorAll('.card')[focusCard];
+  // Over the open hand it stands above that hand, otherwise above the card of the strip at the foot.
+  const strip=!handPanel.open,panel=$('detail'),hand=$('hand'),card=(strip?handPeek.querySelectorAll('.peek-card'):hand.querySelectorAll('.card'))[focusCard];
   if(!card||!panel.classList.contains('card-popup')||!panel.childElementCount)return;
-  const center=handPanel.offsetLeft+card.offsetLeft-hand.scrollLeft+card.offsetWidth/2;
+  const center=(strip?handPeek.offsetLeft:handPanel.offsetLeft-hand.scrollLeft)+card.offsetLeft+card.offsetWidth/2;
   const width=panel.offsetWidth,left=Math.max(6,Math.min(viewport.clientWidth-width-6,center-width/2));
   panel.style.left=left+'px';
-  panel.style.bottom=(viewport.clientHeight-handPanel.offsetTop+10)+'px';
+  panel.style.bottom=(viewport.clientHeight-(strip?handPeek.offsetTop+card.offsetTop-12:handPanel.offsetTop)+10)+'px';
   panel.style.setProperty('--arrow',Math.max(16,Math.min(width-16,center-left))+'px');
   // On a short phone the room over the hand can be lower than the bubble: then the bubble stops under the match bar
   // and scrolls inside itself, so the card's name never hides behind the bar (its buttons stay pinned at the foot).
@@ -422,6 +423,7 @@ function placeCardPopup(){
 }
 function closeCardPopup(){
   focusCard=-1;$('detail').replaceChildren();
+  for(const card of handPeek.querySelectorAll('.peek-card.active'))card.classList.remove('active');
   for(const card of $('hand').querySelectorAll('.card')){card.classList.remove('active');card.setAttribute('aria-pressed','false');}
 }
 
@@ -453,7 +455,7 @@ function showHandSelection(p,choices){
   const floating=handPanel.parentElement===viewport,home=floating?viewport:handPanel;
   if(panel.parentElement!==home)home.append(panel);
   panel.classList.toggle('card-popup',floating);
-  const id=p.hand[focusCard],c=C.cards[id];if(!c||floating&&!handPanel.open)return;
+  const id=p.hand[focusCard],c=C.cards[id];if(!c)return;
   const actions=choices.filter(([k,x])=>['cast','summon','invade','equip','discard','sacrifice'].includes(k)&&x===focusCard);
   const name=el('strong',c.name),buttons=el('div',null,'hand-actions');
   panel.append(name,cardInfo(c,p,true),el('span',c.kind==='creature'?localAbility(c)||c.catalog?.ability||'':cardSummary(c)));
