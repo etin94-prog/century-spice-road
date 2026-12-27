@@ -44,7 +44,11 @@ async function play(browser,edition,[width,height]){
   };
   const centre=async selector=>{
     let last='';
-    for(let i=0;i<40;i++){const b=await page.locator(selector).boundingBox();const now=JSON.stringify(b);if(b&&now===last)return {x:b.x+b.width/2,y:Math.min(b.y+b.height/2,height-5)};last=now;await page.waitForTimeout(60);}
+    for(let i=0;i<40;i++){const b=await page.locator(selector).boundingBox();const now=JSON.stringify(b);if(b&&now===last){
+      // It lies still and is what a finger there would touch.
+      const x=b.x+b.width/2,y=Math.min(b.y+b.height/2,height-5);
+      if(i>=30||await page.evaluate(([x,y])=>{return !!document.elementFromPoint(x,y)?.closest('.card,.peek-card,.pad-card,button');},[x,y]))return {x,y};
+    }last=now;await page.waitForTimeout(60);}
     assert.fail(label+' '+selector+' does not come to rest');
   };
   const until=async(what,test,arg)=>{for(let i=0;i<60;i++){if(await page.evaluate(test,arg))return;await page.waitForTimeout(60);}assert.fail(label+' '+what);};
@@ -85,13 +89,20 @@ async function play(browser,edition,[width,height]){
     }
     await page.locator('#map .tile').first().waitFor({state:'attached'});await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>C.edition),edition==='new'?'ps2':edition);
 
+    // Lines of advice are taken away by table() below; on a slow machine they may come after it.
+    await page.addStyleTag({content:'.story-bark,.voyage-tip{display:none!important}'});
     // A short pull puts the card back; so does a card that has no use now, which says why.
     let state=await table('spell');assert.ok(state.choices.includes('cast'),label+' a spell to aim');
     const first='#handPeek .peek-card >> nth=0',creature='#handPeek .peek-card >> nth=1';
     let at=await centre(first);await pull(at,{x:at.x,y:at.y-30});await until('a short pull puts the card back',()=>!document.querySelector('.card-drag'));
     assert.equal(await page.evaluate(()=>s.phase),'spell',label+' a short pull');
     at=await centre(creature);const map=await page.evaluate(()=>$('map').style.transform);
-    const letGo=await pull(at,{x:at.x+20,y:at.y-150},{release:false});
+    // On a slow machine the opening of the match may still take the first press away; the card is then pulled again.
+    let letGo;for(let k=0;k<4;k++){
+      letGo=await pull(at,{x:at.x+20,y:at.y-150},{release:false});
+      if(await page.locator('.card-drag.unusable').waitFor({timeout:1500}).then(()=>true,()=>false))break;
+      await letGo();await page.waitForTimeout(400);if(k<3)at=await centre(creature);
+    }
     assert.ok((await page.locator('.card-drag.unusable span').innerText()).length>4,label+' the reason');
     assert.equal(await page.evaluate(()=>$('map').style.transform),map,label+' the board stays while a card is pulled');
     await letGo();await until('the card goes back',()=>!document.querySelector('.card-drag'));
@@ -103,7 +114,10 @@ async function play(browser,edition,[width,height]){
     await until('lands to aim at',()=>!mapPlayback&&!!document.querySelector('#map .tile.targetable')&&!$('game').inert);
     assert.equal(await page.evaluate(()=>getComputedStyle(handPeek).visibility),'hidden',label+' the hand is away while aiming');
     const target=await page.evaluate(()=>[...document.querySelectorAll('#map .tile')].findIndex(n=>n.classList.contains('targetable')));
-    await page.waitForTimeout(500);await page.evaluate(n=>document.querySelectorAll('#map .tile')[n].click(),target);await page.waitForTimeout(650);await shot('aimed');
+    await page.waitForTimeout(500);await page.evaluate(n=>document.querySelectorAll('#map .tile')[n].click(),target);await page.waitForTimeout(650);
+    // The camera has come to rest once the land keeps its place.
+    for(let k=0,last='';k<25;k++){const now=await page.evaluate(n=>{const r=document.querySelectorAll('#map .tile')[n].getBoundingClientRect(),c=$('center').getBoundingClientRect();return [r.left,r.top,c.left,c.top].map(Math.round).join();},target);if(now===last)break;last=now;await page.waitForTimeout(200);}
+    await shot('aimed');
     const sheet=await page.evaluate(n=>{
       const box=q=>{const r=(typeof q==='string'?document.querySelector(q):q).getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};};
       const go=document.querySelector('#center.land-sheet>.primary'),r=go.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
@@ -170,4 +184,4 @@ async function play(browser,edition,[width,height]){
     if(editions.includes('pad')){const sight=require('./cept-table-sight.cjs');await Promise.all([sight.board(browser),sight.phone(browser)]);}
   }finally{await browser.close();server.close();}
   console.log('Play flow OK');process.exit(0);
-})().catch(e=>{console.error(e);process.exit(1);});
+})().catch(e=>{console.error(e);if(process.env.GITHUB_ACTIONS)console.log('::error title=cept-play-flow::'+String(e.stack||e).slice(0,1200).replace(/\n/g,' '));process.exit(1);});

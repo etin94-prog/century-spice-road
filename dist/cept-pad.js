@@ -35,8 +35,8 @@ function warmTable(){
   },1200);
 }
 
-// Played alone on a large screen, the same is done behind the lobby from the first press there; a battle that counts
-// ends it.
+// Played alone on a large screen, the same is done behind the lobby from the first press there; the match that
+// starts ends it.
 document.addEventListener('pointerdown',e=>{
   if(e.isTrusted&&!$('lobby').hidden&&!room&&innerWidth>=900&&matchMedia('(pointer:fine)').matches)warmTable();
 },{capture:true,once:true});

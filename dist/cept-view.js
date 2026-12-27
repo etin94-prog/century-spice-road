@@ -2312,7 +2312,7 @@ function map(){
   center.classList.toggle('land-sheet',!s.battle&&inspect>=0);
   $('game').classList.toggle('aiming',!s.battle&&!room?.table&&(targets.size>0||landMoves.size>0));
   if(s.battle){
-    coolTable();renderBattle(center,s);return;
+    renderBattle(center,s);return;
   }
   const aside=el('div');paintStatus(aside,shown,targets,m);
   if(aside.dataset.rolled!=null)center.dataset.rolled=aside.dataset.rolled;
@@ -2579,6 +2579,8 @@ function render(){
 }
 function paintTable(){
   clearTimeout(timer);
+  // A match on the screen has the machine to itself: a battle still being drawn ahead is dropped.
+  coolTable();
   // Where the hand lies is read before anything is changed, while the browser still knows the layout: read later, it
   // would lay the whole page out once more in the middle of the drawing.
   const stripBefore=handPlaces(handPeek,'.peek-card'),trayBefore=handPanel.open?handPlaces($('hand'),'.card'):null;
