@@ -85,6 +85,8 @@ async function verify(){
       await page.locator('.map-effect').waitFor({state:'detached'});
       await summoned.waitFor({state:'visible'});
       assert.equal(await summoned.getAttribute('src'),summon.reveal);
+      // The owner's frame lies on the ground: it never runs across the creature.
+      assert.ok(await summoned.evaluate(img=>+getComputedStyle(img).zIndex>+getComputedStyle(img.closest('.tile').querySelector('.owner-ring')).zIndex),'the creature stands in front of the frame');
       // A summoned creature is never a still picture, and it stands in the middle of its land once the cepter has left it.
       const stood=await page.evaluate(at=>{
         const look=()=>{const tile=document.querySelectorAll('#map .tile')[at],img=tile.querySelector('.summoned'),box=tile.getBoundingClientRect();

@@ -323,8 +323,8 @@ html:not(.cept-full,.cept-wide) main:has(#game:not([hidden])){max-width:1440px}
   clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 13%,13% 50%,50% 87%,87% 50%,50% 13%)}
 #map.source-map.fitted .tile.tile:is(.chosen,.exit,:focus-visible)::after{opacity:.95}
 #map.source-map.fitted .tile.tile.targetable::after{opacity:.95;background:#f5d473}
-#map.source-map.fitted .tile.tile.current-step:not(.chosen,.exit,.targetable)::after{opacity:.85;background:#fff8dc;
-  clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 8%,8% 50%,50% 92%,92% 50%,50% 8%)}
+#map.source-map.fitted .tile.tile.current-step:not(.chosen,.exit,.targetable)::after{opacity:.8;background:#d8c69a;
+  clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 4%,4% 50%,50% 96%,96% 50%,50% 4%)}
 .turn-picker{position:fixed;inset:auto 0 0;width:min(100%,44rem);max-width:100%;max-height:74dvh;margin:0 auto;
   padding:12px 14px max(12px,env(safe-area-inset-bottom));border:1px solid #a68c60;border-radius:14px 14px 0 0;
   color:#fff0ce;background:#202431;box-shadow:0 -12px 48px #0a090bbb;overflow:auto}

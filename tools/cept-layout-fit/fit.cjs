@@ -5,6 +5,7 @@
 //   position  the centre of each tile in percent of the picture,
 //   half      half a tile's width in percent of the picture width,
 //   fit       per tile: 2 the picture shows the tile, 1 it shows a frame in another colour, 0 it shows nothing.
+// Then run align.py, which straightens the roads (pins.json holds what it needed pointed out).
 // hints.json holds the few things that had to be pointed out by hand: tiles (picture pixels, see fit-lib.js)
 // and, where scenery looks like tiles, the tile size.
 //

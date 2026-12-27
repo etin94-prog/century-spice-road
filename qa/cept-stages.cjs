@@ -55,6 +55,12 @@ for(let stage=1;stage<=40;stage++){
       for(let j=0;j<i;j++)assert.ok(Math.hypot(x-m.position[j][0],(y-m.position[j][1])*4/3)>m.half*.6,'Stage '+layout.stage+' tiles '+j+' and '+i+' overlap');
     });
   }
+  // Neighbours on a road stand one even step apart, as painted: a frame drawn on them shows a pixel's difference.
+  let near=0,even=0;
+  for(const {position,edges,half} of layouts)for(const [a,b] of edges){
+    const step=Math.abs(position[a][0]-position[b][0])/half;if(step<.6||step>1.4)continue;near++;if(Math.abs(step-1)<.03)even++;
+  }
+  assert.ok(near>1400&&even>near*.93,'Evenly spaced lands '+even+' of '+near);
   const marks=layouts.map(layout=>layout.fit).join('');
   assert.ok(marks.split('2').length-1>marks.length*.9,'Most tiles stand on their painted tile');
 }

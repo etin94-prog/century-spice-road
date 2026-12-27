@@ -396,10 +396,16 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 #game #center:not(.turn-status) :is(.turn-who,.turn-phases){display:none}
 
 /* An owned land wears its owner's colour around the tile, and on a stage map its toll stands under the creature. */
-#map .tile .owner-ring{position:absolute;inset:2px 3px;z-index:0;pointer-events:none;background:linear-gradient(160deg,color-mix(in srgb,var(--tile-owner),#fff 30%),var(--tile-owner) 55%,color-mix(in srgb,var(--tile-owner),#000 30%));
-  clip-path:polygon(evenodd,50% 0,100% 50%,50% 100%,0 50%,50% 0,50% 15%,15% 50%,50% 85%,85% 50%,50% 15%)}
+#map .tile .owner-ring{--inlay:color-mix(in srgb,var(--tile-owner) 66%,#2b2016);position:absolute;inset:2px 3px;z-index:0;pointer-events:none;
+  background:linear-gradient(165deg,color-mix(in srgb,var(--inlay),#fff 9%),var(--inlay) 45%,color-mix(in srgb,var(--inlay),#000 34%));
+  clip-path:polygon(evenodd,50% 2%,98% 50%,50% 98%,2% 50%,50% 2%,50% 11%,11% 50%,50% 89%,89% 50%,50% 11%)}
 #map.source-map .tile .owner-ring{inset:-9% -10%}
-#map.source-map.fitted .tile .owner-ring{inset:0;clip-path:polygon(evenodd,50% 2%,98% 50%,50% 98%,2% 50%,50% 2%,50% 16%,16% 50%,50% 84%,84% 50%,50% 16%)}
+/* On a painted board the colour is an inlay in the black frame the picture gives the land: worn, no brighter than the
+   lands around it, with the frame still showing on both sides. */
+#map.source-map.fitted .tile .owner-ring{--inlay:color-mix(in srgb,var(--tile-owner) 52%,#2b2016);inset:0;opacity:.9;
+  clip-path:polygon(evenodd,50% 4.5%,95.5% 50%,50% 95.5%,4.5% 50%,50% 4.5%,50% 10%,10% 50%,50% 90%,90% 50%,50% 10%)}
+/* The creature stands on its land, in front of the frame. */
+#map .tile .summoned{z-index:1}
 #map .tile .toll-mark{display:none}
 #game #map.source-map .tile .toll-mark{display:block;position:absolute;z-index:7;left:50%;top:74%;translate:-50% 0;pointer-events:none;white-space:nowrap;
   font:800 calc(var(--label) * 12)/1 system-ui;color:#fff;-webkit-text-stroke:calc(var(--label) * 2.6) #0c0f15;paint-order:stroke fill;text-shadow:0 0 calc(var(--label) * 4) var(--tile-owner)}

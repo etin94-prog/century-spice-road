@@ -904,13 +904,15 @@ function selectingMapTarget(){return selectingSpellMapTarget()||s?.phase==='secr
 // would make the browser lay the page out again after every change made so far.
 let cameraDeferred=false;
 // Where the lands lie on the board, with room for the figures above them, and the zoom that fills the screen with them.
-function tableBoard(root,width,height,screen,picking,fit){
+function tableBoard(root,width,height,screen,picking,fit,cover){
   const tiles=[...root.children].filter(node=>node.classList.contains('tile')),first=tiles[0],half=first.offsetWidth/2;
   const xs=tiles.map(t=>t.offsetLeft),ys=tiles.map(t=>t.offsetTop);
   const left=Math.min(...xs)-half*1.3,right=Math.max(...xs)+half*1.3,top=Math.min(...ys)-half*1.45,bottom=Math.max(...ys)+first.offsetHeight*1.5;
   const all=Math.min(width/(right-left),height/(bottom-top)),land=screen/first.offsetWidth;
   const zoom=Math.max(fit,Math.min(land*.12,picking?all:Math.max(all,land*.075)))*(ceptMapSize==='large'&&!picking?1.3:1);
-  return {zoom,whole:zoom<=all*1.001,width:right-left,x:(left+right)/2,y:(top+bottom)/2};
+  const whole=zoom<=all*1.001;
+  // A board that is followed fills the screen with its picture.
+  return {zoom:whole?zoom:Math.max(zoom,cover),whole,width:right-left,x:(left+right)/2,y:(top+bottom)/2};
 }
 function focusMapTile(index){
   window.syncHasFlags?.();
@@ -951,7 +953,7 @@ function focusMapTile(index){
   }
   // The shared screen is watched from a distance and nothing on it is pressed: the lands fill it, not the scenery
   // around them. A board too wide for that is followed at a size that still reads; picking a land shows all of them.
-  const table=room?.table&&ceptMapSize!=='small'?tableBoard(root,freeWidth,freeHeight,viewWidth,picking,fit):null;
+  const table=room?.table&&ceptMapSize!=='small'?tableBoard(root,freeWidth,freeHeight,viewWidth,picking,fit,cover):null;
   const zoom=table?.zoom||custom||(reach?tapWidth:overview?fit:Math.max(Number(preferred),cover*Number(preferred)/1.8));
   viewport.classList.toggle('pannable',!overview||reach||mapScale>1);
   for(const b of mapViewButtons)b.setAttribute('aria-pressed',String(!custom&&b.dataset.zoom===preferred));
@@ -960,7 +962,7 @@ function focusMapTile(index){
   // The pawn stands above its tile, so the tile sits a little below the middle of the free area.
   // An open action menu takes the right half on a wide screen and the lower part on a tall one.
   const wide=freeWidth>freeHeight*1.1;
-  const whole=overview&&!reach&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*.45,slackY=whole||h*drawn<=freeHeight?0:freeHeight*.45;
+  const whole=overview&&!reach&&mapScale<=1,slackX=whole||w*drawn<=freeWidth?0:freeWidth*(table?.08:.45),slackY=whole||table||h*drawn<=freeHeight?0:freeHeight*.45;
   // The camera does not move when the menu opens or closes, so nothing slides under the finger.
   // A wide screen keeps the cepter left of centre and a tall one keeps it high, leaving room for the menu.
   if(table?.whole&&mapScale===1){
@@ -969,7 +971,8 @@ function focusMapTile(index){
     const spare=Math.max(0,(freeWidth-table.width*drawn)/2),aside=Math.min(spare,Math.max(0,viewWidth*.2-spare));
     setMapCamera(root,free.left+freeWidth/2-aside-table.x*drawn,free.top+freeHeight/2-table.y*drawn,drawn);return;
   }
-  const x=mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX);
+  // On the shared screen the picture may end only under the hands on the right.
+  const x=Math.min(table&&w*drawn>=freeWidth?free.left:Infinity,mapOffset(free.left+freeWidth*(wide?.38:.5)-anchor.offsetLeft*drawn,free.left,free.right,w*drawn,slackX));
   const y=mapOffset(free.top+freeHeight*(wide?.56:.42)-(anchor.offsetTop+anchor.offsetHeight*.5)*drawn,free.top,free.bottom,h*drawn,slackY);
   const center=draggedCenter;
   if(center?.game===s&&center.at===index&&!activeWalk){
