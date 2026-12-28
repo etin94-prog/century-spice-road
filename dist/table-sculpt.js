@@ -618,6 +618,7 @@ function surfaceMarks(ctx,rot,kind,v,u,zoom,stretch){
  ctx.restore()
 }
 function render(parts,yaw,pitch,size,seal,die=0,sport=''){
+ guard();
  const canvas=document.createElement('canvas');
  const form=forms.get(parts);
  if(form)canvas.dataset.partForm=form;canvas.width=canvas.height=size;
@@ -686,8 +687,26 @@ const seal=new Image();
 // A short blob address instead of the picture itself: every piece on the table carries it in its style, and the browser
 // would read tens of kilobytes again for each of them whenever the table is drawn. The image is kept, so that the
 // address is always painted at once.
+// On the TV (tv=1) a new table can ask for a dozen and more new surfaces in one go: each is drawn and encoded at once
+// (10-25 ms apiece), and together they froze the shared screen for a third of a second. There a frame spends at most
+// about 8 ms on new surfaces; a piece past that shows its own face for a frame or two and is printed in a later frame.
+const spread=/[?&]tv=1(&|$)/.test(location.search),DEFER={};
+let spent=0,deferring=false,resetting=false;const waiting=new Map();
+const guard=()=>{if(deferring&&spent>8)throw DEFER};
+const charge=t=>{if(!spread)return;spent+=performance.now()-t;if(!resetting){resetting=true;requestAnimationFrame(()=>{spent=0;resetting=false;drainWaiting()})}};
+function drainWaiting(){
+ for(const [el,record] of [...waiting]){
+   if(spent>8)break;
+   waiting.delete(el);
+   if(el.isConnected&&castRecords.get(el)?.get(record.prop)===record)applyPrint(el,record)
+ }
+ if(waiting.size&&!resetting){resetting=true;requestAnimationFrame(()=>{spent=0;resetting=false;drainWaiting()})}
+}
 const kept=[];
 const url=canvas=>{
+ guard();return encode(canvas)
+};
+const encode=canvas=>{
  const data=canvas.toDataURL(),raw=atob(data.slice(data.indexOf(',')+1)),bytes=new Uint8Array(raw.length);
  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  const image=new Image();image.src=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));kept.push(image);if(kept.length>400)kept.shift();
@@ -832,6 +851,7 @@ const printed=new Map();
 // Scaled height field for embossed prints. Input alpha defines the outline;
 // only the visible bevel is shaded, leaving printed ranks and suit pips intact.
 function stampFace(source,material,view,limit=240){
+ guard();
  const iw=source.naturalWidth||source.width,ih=source.naturalHeight||source.height;
  const factor=Math.min(1,limit/Math.max(iw,ih));
  const c=document.createElement('canvas'),w=c.width=Math.max(8,Math.round(iw*factor)),h=c.height=Math.max(8,Math.round(ih*factor));
@@ -948,6 +968,7 @@ function mountRelief(path,img,material){
 }
 function applyPrint(el,record){
  const {img,path,prop}=record;
+ const was=deferring,started=performance.now();deferring=spread;
  try{
    let image;
    delete el.dataset.meshTone;delete el.dataset.formMesh;
@@ -987,11 +1008,13 @@ function applyPrint(el,record){
    }else image=(p.id>=124&&mountRelief(path,img,record.material))||projectPrint(img,record.material,angle);
    el.style.setProperty(prop,image);
    el.dataset.castFace=record.material;
- }catch{
-   // Local file URLs may prevent a canvas export. Restore the supplied face.
+ }catch(e){
+   // Local file URLs may prevent a canvas export. Restore the supplied face. On the TV the same face waits for a frame
+   // with time to spare (see spread).
    el.style.setProperty(prop,'url("'+img.src+'")');
-   delete el.dataset.castFace
- }
+   delete el.dataset.castFace;
+   if(e===DEFER){waiting.set(el,record);if(!resetting){resetting=true;requestAnimationFrame(()=>{spent=0;resetting=false;drainWaiting()})}}
+ }finally{deferring=was;charge(started)}
 }
 window.tableSurface=(el,img,path,prop)=>{
  if(!img.naturalWidth||!['--salon-art','--component-art','--component-domino','--component-symbol','--component-lifted','--salon-linen'].includes(prop))return;

@@ -65,3 +65,40 @@ header:has(#padGear) #padSeat{margin-left:auto}
 .pad-squares .pad-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1}
 .pad-squares .pad-cell small{font-size:11px;font-weight:600;color:var(--soft);white-space:normal;word-break:keep-all}
 .pad-squares button.pad-cell small{color:var(--gold)}
+/* a phone simply turned sideways (no lock asked for) gets the same two columns; the card and board tables lay out their own */
+@media (orientation:landscape) and (max-height:560px){
+  body:has(#padGear) #pad{max-width:none;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  body:has(#padGear) #padPlay:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"turn moves" "prompt moves" "hand moves" "info moves" "log moves";column-gap:16px;align-items:start}
+  body:has(#padGear) #padTurn{grid-area:turn}body:has(#padGear) #padPrompt{grid-area:prompt}body:has(#padGear) #padHand{grid-area:hand}
+  body:has(#padGear) #padMoves{grid-area:moves}body:has(#padGear) #padInfo{grid-area:info}body:has(#padGear) #padLog{grid-area:log}
+  body:has(#padGear) .pad-aim{height:min(78vh,460px)}
+}
+
+/* A hand in the game's own pieces (tv-pad.js pieces): the same faces the normal page draws. The salon piece base and
+   tones are salon.css's (the whole page sheet would restyle the pad); the printed-card art comes from the salon sheets. */
+.pad-faces{display:flex;flex-wrap:wrap;gap:7px;align-items:flex-end}
+.pad-faces.salon .piece{--pig:#e5ddcb;--shade:#aeaa99;position:relative;display:inline-grid;place-items:center;min-width:46px;min-height:40px;padding:3px 7px;
+  background:linear-gradient(155deg,#ffffff9a,transparent 42%),linear-gradient(145deg,var(--pig),var(--shade));color:#1c231e;border:1px solid #fffb;
+  box-shadow:inset 0 -2px #573b2c38,0 2px 0 #15282199,0 3px 5px #12221e66;border-radius:7px;text-align:center;font:700 13px/1.15 system-ui,sans-serif}
+.pad-faces.salon .piece[data-face="rack"]{min-width:54px;min-height:76px;padding:3px}
+:is(body[data-game="sale"],body[data-game="lost"],body[data-game="six"]) .pad-faces.salon .piece{border:3px double #fff9}
+.pad-faces.salon .t0{--pig:#afdee8;--shade:#77aebd}.pad-faces.salon .t1{--pig:#ffe4a3;--shade:#dbac68}.pad-faces.salon .t2{--pig:#ffc5b3;--shade:#d48974}
+.pad-faces.salon .t3{--pig:#c4c3cb;--shade:#9d98a4}.pad-faces.salon .t4{--pig:#fff4dd;--shade:#d4c3a2}.pad-faces.salon .t5{--pig:#c4e5ae;--shade:#96be88}
+.pad-faces.salon .t6{--pig:#e0c9ee;--shade:#b399bc}
+/* Second: the ivory playing card of second.css (.cards .playing). */
+.pad-faces.second .playing{position:relative;isolation:isolate;overflow:hidden;display:grid;place-content:center;text-align:center;aspect-ratio:5/7;min-width:64px;padding:8px;
+  border-radius:7px;background:transparent url(art/second/card-ivory.webp) center/100% 100% no-repeat;color:#412c23;box-shadow:1px 3px #8d7353,3px 7px 9px #1219149c}
+.pad-faces.second .playing small{font-size:12px;letter-spacing:.025em}
+.pad-faces.second .playing strong{font:700 30px Georgia,serif}
+.pad-faces.second .playing.red-suit{color:#9b2a22}
+.pad-faces.second .playing.back{background:repeating-linear-gradient(45deg,#4a687a 0 4px,#3c566b 4px 8px);color:#fff;border:3px double #b79862}
+/* Riichi: the engraved tile of ww-tabletop.css with the face atlas. */
+.pad-faces.ww-tiles{gap:3px}
+.pad-faces.ww-tiles .mah-tile{position:relative;width:34px;height:46px;border-radius:5px;color:transparent;overflow:hidden;
+  background:linear-gradient(132deg,#fff8e9,#eddbb4);border:1px solid #c5ab7c;box-shadow:inset 1px 1px 1px #fff,inset -1px -2px #bda680,0 2px #c1ab83,0 4px #39716a}
+.pad-faces.ww-tiles .engraved-tile::before{content:"";position:absolute;inset:7% 10% 12%;background:url(art/worldwide/table/tile-faces.webp) var(--tile-x) var(--tile-y)/900% 400% no-repeat}
+.pad-faces.ww-tiles .red-five::before{filter:sepia(1) saturate(6) hue-rotate(-42deg) brightness(.82) contrast(1.15)}
+.pad-faces.ww-tiles .drawn{margin-left:10px}
+/* 6 nimmt!: the bull-head count in its enamel corner, as table-sculpt.css prints it on the table. */
+.pad-faces.salon .piece>.penalty-seal{position:absolute;inset:auto 0 0 auto;background:var(--enamel);border-radius:50% 0 26% 0;color:#fff;
+  font:bold 11px/13px system-ui;min-width:14px;text-align:center;box-shadow:0 0 0 1px #ffe8bc}

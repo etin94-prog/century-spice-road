@@ -7,7 +7,7 @@ import {styleTable, surface, stylePiece, printPart} from "./salon-material.mjs?v
 import { games, counts, state, pawn, sig, tile } from "./salon-core.mjs";
 import { lessons, seatsFor } from "./salon-lesson.mjs?v=p7-4";
 import { privateCards } from "./salon-private.mjs?v=1";
-import { tvTable } from "./salon-tv.mjs?v=3";
+import { tvTable } from "./salon-tv.mjs?v=5";
 import { pointName } from "./salon-go.mjs?v=p7-1";
 import { tiles } from "./salon-tiles.mjs?v=p7-3";
 import { callSet, sealCode, unseal, isSet, setLimit } from "./salon-risk.mjs?v=p7-1";

@@ -24,7 +24,9 @@ const createServer = () => http.createServer((req, res) => {
 // Step 1: hidden hands and secret choices. Step 2: open 2-4 player tables.
 const hidden = ["lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten", "museum-auction", "signal-court", "monsoon-regatta"];
 const open = ["azul", "lucky", "thanks", "coloretto", "stop", "worms", "tidal-garden", "lantern-blocks", "ceramic-echo", "coral-terraces", "copper-lines", "postal-loop", "glacier-link", "tidal-bridges", "herb-consortium", "clockwork-bazaar", "cloud-kitchen", "paper-embassy", "comet-vault", "tea-train", "wind-pearl", "volcano-post"];
-const all = [...hidden, ...open];
+// Step 6: open two-player boards, a phone picks squares on a grid.
+const boards = ["santorini", "quarto", "quixo", "gobble"];
+const all = [...hidden, ...open, ...boards];
 const games = process.argv[2] && process.argv[2] !== "-" ? process.argv[2].split(",") : all;
 const shots = process.argv[3] || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });

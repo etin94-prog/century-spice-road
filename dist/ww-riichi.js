@@ -494,7 +494,8 @@ register(
             label: (reply.dapai.endsWith('*') ? '리치 ' : '') + tile(reply.dapai.slice(0, 2)) + (reply.dapai.includes('_') ? ' (뽑은 패)' : ''),
             group: reply.dapai.endsWith('*') ? '리치하고 버리기' : '버리기',
           }
-        : { label, group: '선언' };
+        : // A call names its tiles (퐁 北 北 北), not the engine's meld code (퐁 z444=).
+          { label: reply.fulou || reply.gang ? label.split(' ')[0] + ' ' + meldTiles(reply.fulou || reply.gang).map(tile).join(' ') : label, group: '선언' };
     function tvView(k) {
       const h = humans[k],
         m = h?.model;
@@ -517,7 +518,10 @@ register(
       const view = {
         turn: final ? '대국 종료' : pend ? '내 차례' : outcome ? '국 종료' : m.lunban >= 0 ? nameOf(m.player_id[m.lunban]) + '의 차례' : '패를 나누는 중',
         prompt: pend ? pend.text : outcome || final ? message : '',
-        hand: { label: '내 손패 · ' + winds[h._menfeng] + '가', items: [...codes.map(tile), ...(zimo ? ['뽑은 패 ' + tile(zimo)] : [])] },
+        // faces (contract: optional, one per item): the engraved tile the table draws (ww-tile-art.js), see tv-pad.js.
+        art: 'ww-tiles',
+        hand: { label: '내 손패 · ' + winds[h._menfeng] + '가', items: [...codes.map(tile), ...(zimo ? ['뽑은 패 ' + tile(zimo)] : [])],
+          faces: [...codes.map((c) => ({ c })), ...(zimo ? [{ c: zimo, d: 1 }] : [])] },
         info: [
           ...(shown.length ? [{ label: '내 손 상태', secret: true, items: shown }] : []),
           { label: wind + (m.jushu + 1) + '국 · 남은 패 ' + (m.shan?.paishu ?? '-'), secret: false, items: ['도라 표시 ' + (m.shan?.baopai || []).filter(Boolean).map(tile).join(' ')] },

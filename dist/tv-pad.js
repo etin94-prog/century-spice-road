@@ -55,6 +55,53 @@
     for (const item of items) row.append(make("span", "pad-chip", item));
     return row;
   }
+  // The original pieces (contract: view.art, and faces beside items, one per item): a hand looks as it does on the
+  // game's own page. The salon tables lend their piece painter and printed-card styles; Second cards and riichi tiles
+  // need only tv-pad.css and the tile atlas. Until a kit has loaded, and for any view without faces, the text chips stay.
+  const kits = new Map(), kitsReady = new Map();
+  function kit(v) {
+    const name = String(v.art || "").split(":")[0];
+    if (!kits.has(name)) {
+      let load = null;
+      if (name === "salon") load = (async () => {
+        const sheet = document.createElement("style");
+        sheet.textContent = ["salon-components.css?v=pieces-3", "salon-component-art.css?v=art-3"].map((href) => '@import url("' + href + '") layer(pieces);').join("");
+        document.head.append(sheet);
+        return import("./salon-material.mjs?v=atelier1");
+      })();
+      else if (name === "ww-tiles") load = import("./ww-tile-art.js");
+      else if (name === "second") load = Promise.resolve({});
+      kits.set(name, load);
+      load?.then((mod) => { kitsReady.set(name, mod); if (view?.art && String(view.art).startsWith(name)) paint(view); }, () => {});
+    }
+    return kitsReady.get(name);
+  }
+  function pieces(g) {
+    const mod = g.faces?.length === g.items.length && view.art && kit(view);
+    if (!mod) return chips(g.items);
+    const [name, id] = String(view.art).split(":");
+    if (name === "salon") document.body.dataset.game = id;
+    const row = make("div", "pad-faces " + name + (name === "second" ? " cards" : " row"));
+    g.faces.forEach((f, i) => {
+      const text = g.items[i];
+      let el;
+      if (name === "salon") {
+        el = make("span", "piece t" + f.t, text);
+        el.dataset.value = f.v;
+        mod.stylePiece(el, id, f.a, f.v, f.t);
+      } else if (name === "second") {
+        el = make("div", "playing" + (f.r ? " red-suit" : "") + (f.v === "?" ? " back" : ""));
+        el.append(make("small", "", f.n), make("strong", "", f.v));
+      } else {
+        el = make("span", "mah-tile" + (f.d ? " drawn" : ""), text);
+        mod.decorateTile(el, f.c);
+      }
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", text);
+      row.append(el);
+    });
+    return row;
+  }
   function group(title, body, cls) {
     const box = make("section", "pad-group " + (cls || ""));
     box.append(make("h3", "", title), body);
@@ -145,8 +192,8 @@
       for (const line of view.over.lines) box.append(make("div", "", line));
       hand.append(box);
     }
-    if (view.hand?.items?.length) hand.append(group(view.hand.label, chips(view.hand.items), "pad-hand"));
-    for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, chips(g.items), "pad-hand"));
+    if (view.hand?.items?.length) hand.append(group(view.hand.label, pieces(view.hand), "pad-hand"));
+    for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, pieces(g), "pad-hand"));
 
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
     else if (view.kind === "aim") drawAim();
