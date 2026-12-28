@@ -47,7 +47,9 @@ const waitShown=async(page,ms=30000)=>{const end=Date.now()+ms;while(Date.now()<
       assert.ok(hand.length&&hand.every(Boolean),'the hand opens with every face drawn '+JSON.stringify(hand));
       assert.equal(await page.evaluate(()=>!!navigator.serviceWorker.controller||navigator.serviceWorker.ready.then(()=>true)),true,'the device keeps the files');
       // The creatures' spoken names come with the match, and the background music follows behind the open table.
-      const sound=await page.evaluate(async()=>{const tracks=await ceptPreload.last.music;const store=await caches.open('cept-art-v1');const kept=(await store.keys()).map(r=>new URL(r.url).pathname.split('/art/')[1]);
+      // The page has a track a moment before the device has finished writing it down, so the last one is given that time.
+      const sound=await page.evaluate(async()=>{const tracks=await ceptPreload.last.music;const store=await caches.open('cept-art-v1');let kept=[];
+        for(let n=0;n<50;n++){kept=(await store.keys()).map(r=>new URL(r.url).pathname.split('/art/')[1]);if(kept.filter(f=>/^cept-ps2-(field|battle)-\d\.mp3$/.test(f)).length>=tracks)break;await new Promise(ok=>setTimeout(ok,200));}
         return {tracks,music:kept.filter(f=>/^cept-ps2-(field|battle)-\d\.mp3$/.test(f)).length,voices:kept.filter(f=>/^cept-name-\d+\.mp3$/.test(f)).length};});
       assert.ok(sound.tracks===6&&sound.music===6&&sound.voices>=3,'the music and the names are kept on the device '+JSON.stringify(sound));
       // Each track came over the network once: the track the player started was kept from that same download.
