@@ -420,4 +420,26 @@ test('IP6.1c & IP6.2: Bribe adds +$150 on SKIP and streak counts once/day per ui
   assert.equal(c2.streak, 0, 'Unplayed copy must reset streak to 0');
 });
 
+test('Draft card selection supports cancel (toggle off) and switch cleanly', () => {
+  const s = createRun({ seed: 'DRAFT_SW', characterId: 'insider', difficultyId: 'trainee' });
+  executeDay(s, 'trade');
+  assert.equal(s.phase, 'aftermarket');
+  const deckBefore = s.deck.length;
+  // Pick red[0]
+  assert.ok(pickDraftCard(s, 'red', 0).ok);
+  assert.equal(s.draft.pickedRed, 1);
+  assert.equal(s.deck.length, deckBefore + 1);
+  // Switch to red[1]
+  assert.ok(pickDraftCard(s, 'red', 1).ok);
+  assert.equal(s.draft.pickedRed, 1);
+  assert.equal(s.draft.red[0].picked, false);
+  assert.equal(s.draft.red[1].picked, true);
+  assert.equal(s.deck.length, deckBefore + 1);
+  // Cancel red[1]
+  assert.ok(pickDraftCard(s, 'red', 1).ok);
+  assert.equal(s.draft.pickedRed, 0);
+  assert.equal(s.draft.red[1].picked, false);
+  assert.equal(s.deck.length, deckBefore);
+});
+
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);
