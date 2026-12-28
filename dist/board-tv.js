@@ -284,7 +284,7 @@
     box.className = "tvShelf held" + p.held.length;
     box.innerHTML = p.held.map((id) => {
       const ready = heldPurchase(id), gold = ready?.pay?.[5];
-      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + (ready ? "구매" + (gold ? " · " + gemNames[5] + " " + gold : "") : myTurn() ? "부족" : "예약 카드") + "</button></div>";
+      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + (ready ? "구매" + (gold ? " · " + gemNames[5] + " " + gold : "") : myTurn() ? "자원 부족" : "차례 대기") + "</button></div>";
     }).join("");
     if (head) {
       const nobles = p.nobles.map((n) => '<i title="귀족 3점" style="background-image:url(' + noblePortraitArt(n) + ')"></i>').join("");

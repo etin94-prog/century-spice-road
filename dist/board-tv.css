@@ -70,7 +70,9 @@ html[data-table=splendor] .directChip{z-index:31}
 [data-pad] .held1 .tvHeld.row{grid-template:minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr)}
 .tvHeld .card{width:100%;min-width:0;min-height:0;height:auto}
 .tvHeld [data-buy-mine]{min-height:44px;padding:2px;font-size:14px;font-weight:700}
-.tvHeld [data-buy-mine]:disabled{background:#1c352f;color:#c8d2ca;opacity:1}
+/* A label, not a target, until the card can be bought: the room goes to the card. */
+.tvHeld [data-buy-mine]:disabled{min-height:0;height:22px;padding:0;border-color:transparent;font-size:12px;line-height:20px;background:#1c352f;color:#c8d2ca;opacity:1}
+[data-pad] .held1 .tvHeld [data-buy-mine]:disabled{align-self:center}
 .tvNobles{display:flex;gap:3px;flex:1;margin-left:8px}.tvNobles i{width:22px;height:22px;border-radius:4px;border:1px solid #dcb970;background:center/cover}
 [data-table=splendor][data-pad] #seats>:not(.mySeat){display:none}
 html[data-table=splendor][data-pad] #seats .mySeat{padding:4px 8px 6px;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:4px}

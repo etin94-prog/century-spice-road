@@ -102,8 +102,13 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         }
         if (!turned && Date.now() > until - seconds * 500) {
           turned = true;
+          // The computer's Chrome refuses the lock; here it answers as an Android phone does, and the phone turns.
+          await a.evaluate(() => { ScreenOrientation.prototype.lock = async (to) => { window.lockedTo = to; }; });
           await a.locator("#optWide").tap();
-          await a.waitForFunction(() => document.documentElement.classList.contains("pad-rotated") || innerWidth > innerHeight);
+          await a.waitForFunction(() => window.lockedTo === "landscape" && document.fullscreenElement);
+          await a.setViewportSize({ width: 780, height: 390 });
+          await a.waitForFunction(() => document.documentElement.classList.contains("pad-wide") && !document.documentElement.classList.contains("pad-rotated"));
+          await fits(a, "phone turned");
           await shot(a, "phone-turned");
           await b.setViewportSize({ width: 740, height: 360 });
           await b.waitForFunction(() => document.documentElement.classList.contains("pad-wide"));
