@@ -268,7 +268,7 @@ function presentMapEffect(event){
     const rising=layer.querySelector('.map-fx-figure');if(rising)rising.style.animationDelay=(ms+120)+'ms';
     layer.dataset.flight=String(ms);
   }
-  $('game').classList.add('showing-map-effect');$('game').inert=true;
+  $('game').classList.add('showing-map-effect');holdGame();
   // While the dice turn, every panel steps aside.
   if(rolling)$('game').classList.add('rolling');
   if(!quiet&&!C.isComputer(s,s.turn)&&(!room||room.seat===s.turn)&&matchMedia('(max-width:900px), (pointer:coarse)').matches)$('mapViewport').scrollIntoView({block:'nearest',inline:'nearest'});

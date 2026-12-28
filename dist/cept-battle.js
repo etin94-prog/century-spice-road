@@ -552,7 +552,8 @@ function renderBattle(center,state){
   const seatTint=i=>typeof colors==='undefined'?'#e0b454':colors[seats[i]]||'#e0b454';
   flair?.mount(stage,tile.type);
   if(fx){
-    fx.fit();fx.ambient(tile.type);
+    // The canvases take the stage's size with its first frame; asking for it here would lay the page out once more.
+    fx.ambient(tile.type);
     if(entering&&phases){
       const camera=phases.backdrop_cut.camera;
       backdrop.animate([{transform:'scale('+camera.zoom+')'},{transform:'scale('+camera.toZoom+')'}],{duration:phases.backdrop_cut.durationMs*speed,easing:camera.easing});

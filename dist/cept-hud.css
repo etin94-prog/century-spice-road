@@ -735,7 +735,8 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 /* Every cepter's hand, down the right side of the board: the reader's own first, then the others in turn order.
    A row folds to its name; the cepter whose turn it is wears its colour. */
 .hand-rail{position:absolute;z-index:4;right:4px;top:calc(var(--hud-height) + 104px);display:grid;justify-items:end;gap:4px;max-width:min(58%,19rem);pointer-events:none}
-.hand-rail[hidden],.showing-map-effect .hand-rail,.atlas:has(#center:not(.turn-status)) .hand-rail,#game #mapViewport:has(#handPanel[open]) .hand-rail,#game #mapViewport:has(#symbolMapReturn:not([hidden])) .hand-rail,#game #mapViewport:has(#mapViews[open]) .hand-rail,#game #mapViewport:has(.pick-banner:not([hidden])) .hand-rail{display:none}
+.showing-map-effect .hand-rail{visibility:hidden}
+.hand-rail[hidden],.atlas:has(#center:not(.turn-status)) .hand-rail,#game #mapViewport:has(#handPanel[open]) .hand-rail,#game #mapViewport:has(#symbolMapReturn:not([hidden])) .hand-rail,#game #mapViewport:has(#mapViews[open]) .hand-rail,#game #mapViewport:has(.pick-banner:not([hidden])) .hand-rail{display:none}
 .hand-rail .rail-row{display:flex;align-items:center;gap:3px;max-width:100%;padding:2px 3px 2px 2px;border:1px solid #3a4250;border-radius:9px;background:#11151ddd;pointer-events:auto}
 .hand-rail .rail-row.turn{border-color:var(--seat);box-shadow:0 0 0 1px var(--seat),0 0 10px color-mix(in srgb,var(--seat) 55%,transparent)}
 #game .hand-rail .rail-head{flex:none;display:flex;align-items:center;gap:4px;min-width:0;min-height:30px;padding:2px 6px;border:0;border-radius:7px;background:none;font-size:11px;line-height:1.2;color:#f1e6cc;white-space:nowrap}

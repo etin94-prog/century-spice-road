@@ -1126,8 +1126,8 @@ function patchNode(old,node){
   for(const [name,value] of wanted)if(old.getAttribute(name)!==value)old.setAttribute(name,value);
   old.onclick=node.onclick;
   const now=[...old.childNodes],next=[...node.childNodes];
-  if(now.length!==next.length)old.replaceChildren(...next);
-  else now.forEach((child,k)=>patchNode(child,next[k]));
+  now.forEach((child,k)=>{if(k<next.length)patchNode(child,next[k]);else child.remove();});
+  if(next.length>now.length)old.append(...next.slice(now.length));
 }
 // The width of the board's frame, kept by a resize observer so a redraw does not have to ask for a layout to learn it.
 let viewportWidth=viewport.clientWidth;
@@ -1161,7 +1161,7 @@ function paintHandRail(mine,openSeat,reader=mine){
     }
     rows.push(row);
   }
-  swapChildren(handRail,rows);
+  swapChildren(handRail,rows,true);
 }
 const drawnPlaces=(count,seat,held)=>{
   if(seat!==handStripSeat){
@@ -1311,11 +1311,16 @@ function handSlot(id,seat){
   return null;
 }
 function handPlaces(root,selector){
+  // An empty hand (always so at the foot of the shared screen) is not measured: asking would lay the whole page out.
+  const places=new Map(),cards=root.querySelectorAll(selector);
+  if(!cards.length)return places;
   window.syncHasFlags?.();
-  const places=new Map();
-  if(root.offsetWidth)for(const node of root.querySelectorAll(selector))if(node.dataset.place)places.set(node.dataset.place,{node,box:node.getBoundingClientRect()});
+  if(root.offsetWidth)for(const node of cards)if(node.dataset.place)places.set(node.dataset.place,{node,box:node.getBoundingClientRect()});
   return places;
 }
+// While something plays on the board nothing can be pressed. The shared screen is never pressed, and making the whole
+// match inert has the browser restyle all of it, twice for every effect and walk, so there it is left alone.
+function holdGame(){if(!room?.table)$('game').inert=true;}
 function settleHand(root,selector,before,steady,discarding){
   if(calmMotion()||!steady||!before.size||!root.offsetWidth)return;
   const now=new Set();let entered=0;
@@ -1974,7 +1979,7 @@ $('mapHome').onclick=()=>{draggedCenter=null;$('mapViews').open=false;inspect=-1
 function drawRouteArrows(actions){
   // While a way is being chosen, the hand strip lets touches through to an arrow that lies under it.
   if(actions.length)$('game').classList.add('routing');
-  const root=$('map'),pos=s.players[s.turn].pos,from=root.children[pos],exits=C.board(s).links[pos];
+  const root=$('map'),pos=s.players[s.turn].pos,from=root.children[pos],exits=C.board(s).links[pos],drawn=[];
   for(const action of actions){
     const [kind,value]=action;
     const dest=kind==='route'?value:value===1?exits[0]:exits.at(-1);
@@ -1988,7 +1993,7 @@ function drawRouteArrows(actions){
     if(landing){
       const pin=el('span',way+'번 '+(preview.phase==='fork'?'→ 갈림길':'도착')+(preview.toll&&preview.phase==='land'?' · '+tollLabel(s.tiles[preview.at],s.turn):''),'route-stop');
       pin.style.left=100*landing.offsetLeft/root.clientWidth+'%';pin.style.top=100*landing.offsetTop/root.clientHeight+'%';
-      pin.classList.toggle('costly',!!preview.toll);root.append(pin);
+      pin.classList.toggle('costly',!!preview.toll);drawn.push(pin);
     }
     b.setAttribute('aria-label',way+'번 방향으로 이동 · '+(dest+1)+'번 칸 쪽');
     b.setAttribute('aria-description','예상 '+(preview.at+1)+'번 칸'+(preview.toll?' · 통행료 '+preview.toll+'G':''));
@@ -1997,8 +2002,10 @@ function drawRouteArrows(actions){
     b.style.setProperty('--angle',angle+'rad');
     b.style.setProperty('--push-x',Math.cos(angle)*16+'px');
     b.style.setProperty('--push-y',Math.sin(angle)*16+'px');
-    root.append(b);
+    drawn.push(b);
   }
+  // Put on the board together, so that measuring one way does not lay the page out again for the one before it.
+  root.append(...drawn);
 }
 // What each tile on the board was drawn from, and the tiles something else has changed since. A tile drawn from the same
 // facts and left alone is not built again. A flag class of cept-has.js is no change.
@@ -2497,7 +2504,7 @@ async function walkPath(move){
   sprite.alt='';sprite.src=cepterWalkImage(s,move.seat);
   const walk={sprite,pawn,animation:null,seat:move.seat,game:matchKey()};
   activeWalk=walk;
-  $('game').inert=true;$('game').classList.add('walking');
+  holdGame();$('game').classList.add('walking');
   const counter=stepCounter(move.path.length-1);walk.counter=counter;
   try{
     // A picture that fails gives way to the still figure; one that never arrives (a weak line) does not hold the table:
@@ -2797,13 +2804,6 @@ function paintTable(){
     mapRoll.setAttribute('aria-label','주사위 굴리기'+(worst?' · 닿을 수 있는 최고 통행료 '+worst.toll+'G':''));
     focusMapTile(cameraTile);
   }
-  // The shared screen shows the ways and lands being chosen from; the choice itself is made on the phone.
-  if(room?.table&&!s.battle){const ways=room.choices.filter(([kind])=>kind==='direction'||kind==='route');if(ways.length)drawRouteArrows(ways);
-    for(const n of mapTouch.targets.keys()){
-      const map=$('map'),tile=map.children[n],mark=el('span',String(n+1),'table-number');
-      mark.style.left=100*tile.offsetLeft/map.clientWidth+'%';mark.style.top=100*(tile.offsetTop+tile.offsetHeight/2)/map.clientHeight+'%';map.append(mark);
-    }
-  }
   const kinds=[...new Set(choices.map(a=>a[0]))];
   for(const k of kinds){
     if(k==='buyCard'||k==='roll'||C.edition==='ps2'&&s.phase==='fortune')continue;
@@ -2868,8 +2868,10 @@ function paintTable(){
   if(!discardHere)discardPick=-1;else if(discardPick>=owner.hand.length)discardPick=-1;
   handPeek.classList.toggle('discarding',!!discardHere);
   paintDiscardBar(discardHere?owner:null,choices);
-  if(owner&&watchSeat!=null&&!s.battle)strip.push(el('span',owner.name.split(' · ')[0]+'의 손패','peek-owner'));
-  if(owner&&!s.battle)owner.hand.forEach((id,j)=>{
+  // The shared screen never shows this strip, so there it is not built.
+  const stripOwner=room?.table||s.battle?null:owner;
+  if(stripOwner&&watchSeat!=null)strip.push(el('span',owner.name.split(' · ')[0]+'의 손패','peek-owner'));
+  if(stripOwner)owner.hand.forEach((id,j)=>{
     const ready=choices.find(([kind,index])=>index===j&&['cast','equip','summon','invade'].includes(kind));
     const card=btn('',()=>{
       if(discardHere){discardPick=discardPick===j?-1:j;render();return;}
@@ -2927,6 +2929,17 @@ function paintTable(){
   const renamed=typeof campaignTalk==='function'&&campaignTalk()===true;
   cameraDeferred=false;
   if(!s.battle)focusMapTile(cameraTile);
+  // The shared screen shows the ways and lands being chosen from; the choice itself is made on the phone. They are put
+  // where the lands lie, which is known once the camera has had the page laid out.
+  if(room?.table&&!s.battle){
+    const map=$('map'),ways=room.choices.filter(([kind])=>kind==='direction'||kind==='route');
+    const marks=[...mapTouch.targets.keys()].map(n=>{
+      const tile=map.children[n],mark=el('span',String(n+1),'table-number');
+      mark.style.left=100*tile.offsetLeft/map.clientWidth+'%';mark.style.top=100*(tile.offsetTop+tile.offsetHeight/2)/map.clientHeight+'%';return mark;
+    });
+    if(ways.length)drawRouteArrows(ways);
+    map.append(...marks);
+  }
   // Cards that moved in the hand glide from where they were. This comes after the camera, when nothing is changed any
   // more, so the browser lays the page out once for both.
   settleHand(hand,'.card',trayPlaces,steadyHand,discarding);if(stripChanged)settleHand(handPeek,'.peek-card',stripPlaces,steadyHand,discarding);

@@ -317,7 +317,7 @@ jobs:
           node qa/cept-edition-story-browser.cjs
           node qa/cept-campaign-mobile.cjs
           node qa/cept-hotseat.cjs
-          for t in cept-ps2-audit-ui cept-ps2-sim-fixes cept-ps2-polish cept-hand-use cept-overlaps cept-has-flags cept-redraw cept-preload cept-perf-panel cept-new-hub cept-new-touch cept-new-guide cept-load-guard cept-new-progress; do
+          for t in cept-ps2-audit-ui cept-ps2-sim-fixes cept-ps2-polish cept-hand-use cept-overlaps cept-has-flags cept-redraw cept-table-redraw cept-preload cept-perf-panel cept-new-hub cept-new-touch cept-new-guide cept-load-guard cept-new-progress; do
             node "qa/$t.cjs" > "$RUNNER_TEMP/$t.log" 2>&1 || { cat "$RUNNER_TEMP/$t.log"; echo "::error title=$t::$(tail -c 1200 "$RUNNER_TEMP/$t.log" | tr '\n' ' ')"; exit 1; }
           done
           node qa/sim/cept-browser-sim.cjs 844x390 ps2-8 2 "$RUNNER_TEMP/sim-wide" ps2 http://127.0.0.1:8088/cept.html --check > "$RUNNER_TEMP/sim-wide.log" 2>&1 || echo "::warning title=Browser simulation (wide)::$(tail -c 1200 "$RUNNER_TEMP/sim-wide.log" | tr '\n' ' ')"
