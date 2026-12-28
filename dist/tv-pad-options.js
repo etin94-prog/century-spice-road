@@ -38,20 +38,25 @@ var TvPadOptions = window.TvPadOptions || (() => {
       if (on && !fullNow()) await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: "hide" });
       if (!on && fullNow()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     } catch {}
-    await turnScreen();
+    return turnScreen();
   }
-  // Android turns the screen itself while full screen; elsewhere the page turns its own contents.
+  // Android turns the screen itself while full screen. Only a phone that cannot (an iPhone) gets a page that turns its
+  // own contents: a Galaxy S26 painted such a page no further than the width of the phone, without its buttons.
+  const canTurn = canFull && typeof screen.orientation?.lock === "function";
+  const upright = () => innerHeight > innerWidth;
   async function turnScreen() {
+    let done = !canTurn;
     try {
-      if (options.wide && fullNow()) await screen.orientation.lock("landscape");
+      if (options.wide && fullNow()) { await screen.orientation.lock("landscape"); done = true; }
       else screen.orientation?.unlock?.();
     } catch {}
     layout();
+    return done;
   }
   function layout() {
-    const upright = innerHeight > innerWidth;
-    root.classList.toggle("pad-rotated", options.wide && upright);
-    root.classList.toggle("pad-wide", options.wide || !upright);
+    const rotated = options.wide && upright() && !canTurn;
+    root.classList.toggle("pad-rotated", rotated);
+    root.classList.toggle("pad-wide", rotated || !upright());
     paint();
   }
   addEventListener("resize", layout);
@@ -73,7 +78,7 @@ var TvPadOptions = window.TvPadOptions || (() => {
     box.setAttribute("aria-labelledby", "optTitle");
     box.innerHTML = '<h2 id="optTitle">폰 설정</h2>' +
       '<div class="opt-row"><span>화면</span><div><button type="button" data-full>전체화면</button></div></div>' + '<p class="opt-note" id="optFullNote"' + (canFull ? " hidden" : "") + '>이 브라우저에서는 전체화면을 켤 수 없습니다. 카카오톡 같은 앱 안에서 열었다면 크롬이나 사파리로 여세요. 아이폰은 공유 버튼에서 "홈 화면에 추가"를 누르면 주소창 없이 열립니다.</p>' +
-      '<div class="opt-row"><span>방향</span><div role="group" aria-label="화면 방향"><button type="button" data-wide="0">폰 방향대로</button><button type="button" data-wide="1">항상 가로</button></div></div>' +
+      '<div class="opt-row"><span>방향</span><div role="group" aria-label="화면 방향"><button type="button" data-wide="0">폰 방향대로</button><button type="button" data-wide="1">항상 가로</button></div></div>' + '<p class="opt-note" id="optWideNote" hidden>이 브라우저는 화면을 돌려 주지 않습니다. 폰의 자동 회전을 켜고 폰을 가로로 돌려 주세요.</p>' +
       '<div class="opt-row"><span>진동</span><div role="group" aria-label="진동 세기">' + LEVELS.map(([t], i) => '<button type="button" data-buzz="' + i + '">' + t + "</button>").join("") + "</div></div>" + (canBuzz ? "" : '<p class="opt-note">이 폰의 브라우저는 진동을 지원하지 않습니다. 아이폰이 그렇습니다. 대신 내 차례에 소리가 납니다.</p>') +
       slider("effects", "효과음") + slider("music", "배경음악", "TV에서도 나오므로 처음에는 꺼져 있습니다") + slider("voice", "결과 음성") +
       '<div class="opt-end"><button type="button" data-audio-preview>소리 들어 보기</button><button type="button" class="primary" data-done>완료</button></div>';
@@ -85,8 +90,16 @@ var TvPadOptions = window.TvPadOptions || (() => {
       // An iPhone, or a browser inside another app, has no full screen: the button says what to do instead.
       if (on && !fullNow()) { $("optFullNote").hidden = false; if (!box.open) box.showModal(); }
     };
-    const wide = (on) => { options.wide = on; save(); turnScreen(); };
-    $("optWide").onclick = () => wide(!options.wide);
+    const wide = async (on) => {
+      options.wide = on;
+      if (on && canTurn) { options.full = true; left = false; } // the screen turns only while it is full
+      save();
+      const done = await (on && canTurn ? setFull(true) : turnScreen());
+      $("optWideNote").hidden = !on || done || !upright();
+      if (!$("optWideNote").hidden && !box.open) box.showModal();
+    };
+    // Asked for but still upright (reloaded, or full screen was left): the button turns the screen, not the wish off.
+    $("optWide").onclick = () => wide(!options.wide || (canTurn && upright()));
     box.addEventListener("click", (e) => {
       const b = e.target.closest("button");
       if (!b) return;
@@ -103,7 +116,7 @@ var TvPadOptions = window.TvPadOptions || (() => {
     if (!$("padBar")) return;
     const press = (e, on) => e.setAttribute("aria-pressed", String(!!on)), box = $("cardAudioDialog");
     press($("optFull"), fullNow());
-    press($("optWide"), options.wide);
+    press($("optWide"), options.wide && !(canTurn && upright()));
     press(box.querySelector("[data-full]"), fullNow());
     box.querySelector("[data-full]").disabled = !canFull;
     box.querySelector("[data-full]").textContent = fullNow() ? "전체화면 끄기" : "전체화면 켜기";

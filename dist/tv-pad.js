@@ -153,7 +153,7 @@
   let optionsReady, stuck = false;
   const options = () => (optionsReady ??= (async () => {
     // It comes with the page (tv-pad.html); asked for again if that one got lost on the way.
-    if (typeof TvPadOptions === "undefined") await loadFile("tv-pad-options.js?v=3");
+    if (typeof TvPadOptions === "undefined") await loadFile("tv-pad-options.js?v=4");
     TvPadOptions.mount();
     TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
   })());
