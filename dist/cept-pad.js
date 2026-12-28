@@ -16,15 +16,23 @@ function coolTable(){
 function warmTable(){
   if(tableWarming||calmMotion()||document.documentElement.classList.contains('cept-lite'))return;
   const box=el('div',null,'table-warmup');box.inert=true;box.setAttribute('aria-hidden','true');
+  // It stands in the same places as on the board, down to their ids, so that the same style rules pick the same letters
+  // and sizes; the first of an id, the one the page itself asks for, stays the board's own.
+  const frame=el('section'),table=el('div',null,'table'),atlas=el('div',null,'atlas in-battle'),center=el('div');
+  frame.id='game';center.id='center';atlas.append(center);table.append(atlas);frame.append(table);box.append(frame);
+  frame.style.setProperty('--hud-height','61px');
   const warming=tableWarming={box,timer:0};
   const next=(run,ms)=>{warming.timer=setTimeout(()=>{if(tableWarming===warming)try{run();}catch(error){console.warn(error);coolTable();}},ms);};
   next(()=>{
-    const game=C.start(4,0,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),0,'auto',20);let plays=0;
+    const game=C.start(4,0,+$('target').value,$('mapChoice').value,chosenBook(),chosenAiBook(),0,'auto',20);let plays=0,opening=null;
     // A few plays at a time, so the names of those joining still appear at once.
     const search=()=>{
       for(const until=performance.now()+12;performance.now()<until;){
+        if(game.phase==='attack'&&game.battle)opening=structuredClone(game);
         if(game.phase==='result'&&game.battle?.strikes?.length>1){
-          document.body.append(box);renderBattle(box,game);next(coolTable,battleReplayDuration(game.battle)+1500);return;
+          // The stage as it opens comes first: its plates and forecast are what the opening frame waits for.
+          document.body.append(box);if(opening)renderBattle(center,opening);
+          next(()=>{renderBattle(center,game);next(coolTable,battleReplayDuration(game.battle)+1500);},opening?1400:0);return;
         }
         if(game.phase==='over'||++plays>1500){coolTable();return;}
         const plan=C.ai(game);if(!plan||!C.play(game,plan))C.play(game,C.choices(game)[0]);

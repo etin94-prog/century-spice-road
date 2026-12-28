@@ -63,7 +63,7 @@ body.cept-table #roomWait:not([hidden]){display:flex;align-items:center;justify-
 .table-seat{padding:12px 16px;border:2px solid #3a465d;border-radius:10px;color:#93a0b8;font-size:20px}.table-seat.joined{border-color:var(--seat);color:var(--seat);font-weight:700}
 .table-join button{opacity:.75}
 /* Drawn, so that it is ready, but not to be seen. */
-.table-warmup{position:fixed;inset:0;z-index:5;opacity:.004;pointer-events:none;overflow:hidden}.table-warmup>.arena{position:absolute;inset:0;box-sizing:border-box;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:4px;margin:0;padding:6px 10px 14px;isolation:isolate}
+.table-warmup{position:fixed;inset:0;z-index:5;opacity:.004;pointer-events:none;overflow:hidden}body .table-warmup :is(#game,.table,.atlas.in-battle){position:absolute!important;inset:0!important;display:block!important;width:auto!important;height:auto!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important}body .table-warmup #center{position:absolute!important;inset:var(--hud-height) 0 0!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important}
 /* Nothing on the board is pressed here, so what only invites a press is put away. */
 body.cept-table #matchActionsToggle,body.cept-table #mapRoll,body.cept-table .match-actions.action-menu,body.cept-table .shared-picker,body.cept-table #mapViews,body.cept-table #handPanel>summary,body.cept-table #handPeek,body.cept-table #handSeatInfo{display:none!important}
 /* Lands being chosen from carry the number the phone shows for them. */

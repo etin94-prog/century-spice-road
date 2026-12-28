@@ -2021,6 +2021,7 @@ function noteTileChanges(records){
 const tileWatch=new MutationObserver(noteTileChanges);
 tileWatch.observe($('map'),{subtree:true,childList:true,attributes:true,attributeOldValue:true,characterData:true});
 // What a touch on a tile goes by, as of the latest redraw.
+const boardSkipped=typeof CSS!=='undefined'&&!!CSS.supports?.('content-visibility','hidden');
 let mapTouch={targets:new Map(),exits:new Set(),canTarget:false,reviewingSymbols:false};
 function map(){
   // The tiles are built aside and put on the board only when they differ from what is there: most redraws during a
@@ -2051,7 +2052,10 @@ function map(){
   else viewport.style.removeProperty('--begins-garden');
   root.classList.toggle('begins-garden',garden);
   root.classList.toggle('begins-fitted',fittedGarden);
-  root.closest('.atlas').classList.toggle('in-battle',!!s.battle);root.inert=!!s.battle;
+  root.closest('.atlas').classList.toggle('in-battle',!!s.battle);
+  // Under the battle stage the board is left out of the page's work altogether (content-visibility in cept.css), which
+  // also takes it out of reach. Hiding it or making it inert would restyle every land as the battle opens.
+  root.inert=!!s.battle&&!boardSkipped;
   const standing=s.phase==='over'?-1:s.players[s.turn].pos,reviewingSymbols=!!currentSymbolMapTrade();
   const canTarget=!pending&&!C.isComputer(s,C.actor(s))&&(!room||room.seat===C.actor(s)&&!room.busy);
   // The shared screen shows every land the phone may choose, a land to be given up among them.
