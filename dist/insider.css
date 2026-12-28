@@ -239,12 +239,67 @@ body.force-landscape #app.is-play {
 .draft-box.green { background: #0c4d2a; border: 2px solid #00ff88; }
 .draft-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; flex: 1; }
 .d-card {
+  position: relative;
   background: #091711; border: 2px solid #1f5c3a; border-radius: 4px;
   padding: 5px 3px; display: flex; flex-direction: column; align-items: center;
   justify-content: space-between; gap: 2px; text-align: center; font-size: 10px; min-height: 76px;
 }
 .d-card.red { background: #26090c; border-color: #d92d3a; }
-.d-card.picked { opacity: 0.35; border-style: dashed; }
+.d-card.picked {
+  opacity: 1;
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 2px #facc15 inset, 0 0 12px rgba(250,204,21,0.45);
+  background: #1a2409;
+}
+.d-card.red.picked { background: #3b1708; }
+.d-picked-tag {
+  position: absolute; top: 2px; left: 2px; right: 2px;
+  font-size: 8.5px; font-weight: 900; font-family: var(--mono);
+  background: #facc15; color: #1d1400; border-radius: 2px; padding: 0 2px; line-height: 1.3;
+}
+.perk-choice-card {
+  padding: 14px 12px; gap: 10px; justify-content: center; align-items: center;
+  min-height: 140px;
+}
+.perk-choice-card .spr-perk {
+  --spr-sz: 52px;
+  border-radius: 8px;
+  border: 2px solid rgba(250,204,21,0.55);
+  box-shadow: 0 0 14px rgba(250,204,21,0.28);
+}
+.perk-choice-card.is-cursed .spr-perk {
+  border-color: rgba(192,132,252,0.7);
+  box-shadow: 0 0 14px rgba(192,132,252,0.35);
+}
+.perk-choice-rarity {
+  font-size: 10px; font-weight: 900; font-family: var(--mono);
+  padding: 1px 8px; border-radius: 999px;
+  background: rgba(250,204,21,0.16); color: #fef08a; border: 1px solid rgba(250,204,21,0.45);
+}
+.perk-choice-rarity.cursed {
+  background: rgba(192,132,252,0.18); color: #e9d5ff; border-color: rgba(192,132,252,0.55);
+}
+.perk-choice-desc {
+  font-size: 12.5px; color: #ebfff2; line-height: 1.45;
+  word-break: keep-all; overflow-wrap: break-word;
+  max-width: 96%;
+}
+.perk-detail-box .spr-perk {
+  --spr-sz: 64px;
+  border-radius: 10px;
+  border: 2px solid rgba(0,255,136,0.55);
+  box-shadow: 0 0 18px rgba(0,255,136,0.32);
+}
+.perk-detail-box .pd-title { font-size: 20px; font-weight: 900; }
+.perk-detail-box .pd-desc {
+  font-size: 14.5px; color: #ebfff2; line-height: 1.55; margin: 4px 0 0;
+  word-break: keep-all;
+}
+.perk-detail-meta {
+  width: 100%; background: #071911; border: 1px solid rgba(0,255,136,0.3);
+  border-radius: 6px; padding: 8px 12px; text-align: left;
+  font-size: 12.5px; color: #b9f6ca; line-height: 1.5;
+}
 .d-card.marked { box-shadow: 0 0 0 2px var(--gold) inset; }
 .draft-side { display: flex; flex-direction: column; gap: 5px; width: 102px; }
 .btn-reroll { background: #b91c1c; border-color: #ff6b6b; color: #fff; flex: 1; font-size: 11px; }
@@ -495,19 +550,8 @@ body.force-landscape #app.is-play {
 .report-row .r-val { color: #fef08a; font-size: 13px; font-weight: 900; white-space: nowrap; }
 .report-row .r-val.up { color: #4cff9a; }
 .report-row .r-val.down { color: #ff6b78; }
-.report-next-hint {
-  display: flex; justify-content: flex-end; margin-top: 2px;
-}
-.report-next-btn {
-  min-height: 30px; padding: 3px 14px; font-size: 12px; font-weight: 900;
-  border-radius: 5px; background: #16a34a; border: 2px solid #86efac; color: #fff;
-  cursor: pointer; font-family: var(--mono);
-  box-shadow: 0 0 12px rgba(34,197,94,0.45);
-}
-.report-next-btn:hover { filter: brightness(1.1); }
 @media (max-width: 720px) and (orientation: portrait) {
   .report-inside { grid-template-columns: 1fr; gap: 8px; }
-  .report-next-hint { justify-content: center; }
 }
 .week-prog {
   display: flex; flex-direction: column; gap: 6px; margin-top: 4px;
@@ -811,8 +855,8 @@ dialog#modal::backdrop { background: rgba(0, 6, 3, 0.8); }
   .q-pct { font-size: 11px; }
   .target-box, .balance-box { padding: 4px 8px; }
   .target-box .big, .balance-box .big { font-size: 17px; }
-  .btn-trade, .btn-skip { min-height: 46px; padding: 4px 6px; font-size: 13px; line-height: 1.2; flex-shrink: 0; }
-  .btn-trade small, .btn-skip small { font-size: 10.5px; line-height: 1.15; margin-top: 1px; }
+  .btn-trade, .btn-skip { min-height: 48px; padding: 5px 6px; font-size: 13px; line-height: 1.2; flex-shrink: 0; overflow: visible; }
+  .btn-trade small, .btn-skip small { font-size: 10px; line-height: 1.2; margin-top: 2px; white-space: nowrap; }
   .am-inside { padding: 5px 6px; gap: 5px; justify-content: space-between; }
   .d-card { min-height: 66px; padding: 4px 2px; }
   .shop-item { min-height: 48px; padding: 5px 6px; }

@@ -30,9 +30,9 @@
       try { localStorage.setItem("tv-pad-name", name); } catch {}
       $("padSeat").textContent = seat + 1 + "번 자리";
       const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
-      if (cards) { cardGame = cards; cardScripts().then(() => { TvPadOptions.start(); try { cardAudio.warm(); } catch {} }).catch(fail); } // full screen first: the browser grants it only shortly after the tap
+      if (cards) { cardGame = cards; seated().then(cardScripts).catch(broken); } // full screen first: the browser grants it only shortly after the tap
       const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
-      if (table) boardScripts(table).then(() => TvPadOptions.start()).catch(fail);
+      if (table) boardReady = seated().then(() => boardScripts(table)), boardReady.catch(broken);
       waiting(0, joined.meta.needed);
       show("padWait");
       keepAwake();
@@ -44,6 +44,8 @@
     }
   }
   function waiting(count, needed) {
+    if (stuck) return;
+    if (latest) return void $("padWait").replaceChildren(make("h2", "", "게임 화면을 불러오는 중입니다"), make("p", "", "연결이 느리면 몇 초 걸릴 수 있습니다."));
     $("padWait").replaceChildren(
       make("h2", "", seat + 1 + "번 자리에 앉았습니다"),
       make("p", "", (count || "?") + " / " + needed + "명이 모였습니다. 다 모이면 TV에서 시작합니다."),
@@ -112,56 +114,92 @@
   // tv-pad.css and tv-pad-cards.css say wins over them.
   let cardsReady, cardGame;
   const STYLES = { gostop: ["card-material.css?v=2", "blackjack.css?v=smooth-1"], tichu: ["card-material.css?v=2", "blackjack.css?v=smooth-1", "card-table.css?v=cards-4"] };
-  const loadScript = (src) => new Promise((ok, bad) => {
-    const tag = document.createElement("script");
-    tag.src = src;
-    tag.onload = ok;
-    tag.onerror = () => { cardsReady = null; bad(Error("카드 화면을 불러오지 못했습니다. 새로고침해 주세요.")); };
+  // A phone's connection drops a file now and then, or leaves it hanging: each is asked for three times before the
+  // player is told. A script that has run once is not asked for again.
+  const PATIENCE = 8000, arrived = new Set();
+  const attempt = (tag, set) => new Promise((ok, bad) => {
+    const late = setTimeout(() => { tag.remove(); bad(); }, PATIENCE);
+    tag.onload = () => { clearTimeout(late); ok(); };
+    tag.onerror = () => { clearTimeout(late); tag.remove(); bad(); };
+    set(tag);
     document.head.append(tag);
   });
+  async function loadFile(src) {
+    if (arrived.has(src)) return;
+    const css = /\.css(\?|$)/.test(src);
+    for (let n = 0; n < 3; n++) {
+      const url = n ? src + (src.includes("?") ? "&" : "?") + "again=" + n : src;
+      try {
+        await attempt(document.createElement(css ? "link" : "script"), (tag) => { if (css) { tag.rel = "stylesheet"; tag.href = url; } else tag.src = url; });
+        arrived.add(src);
+        return;
+      } catch { await new Promise((ok) => setTimeout(ok, 400 * (n + 1))); }
+    }
+    throw Error("게임 화면을 다 받지 못했습니다. 인터넷 연결을 확인하고 다시 불러오세요.");
+  }
+  // Sounds and music come after the table: nobody waits for them to play a card.
+  async function loadSounds(list) {
+    for (const src of list) {
+      // The music player picks its list by the page's address; a phone plays the card tables' music.
+      // Fetched ahead, so the address is another one only for a moment.
+      if (src === "game-bgm.js") try { await (await fetch(src, { signal: AbortSignal.timeout?.(PATIENCE) })).text(); } catch { continue; }
+      const here = src === "game-bgm.js" && location.href;
+      if (here) history.replaceState(null, "", "blackjack.html");
+      try { await loadFile(src); } catch {} finally { if (here) history.replaceState(null, "", here); }
+    }
+    try { cardAudio.warm(); } catch {}
+  }
+  // The buttons at the top come first, so full screen, landscape and settings are there whatever else is still loading.
+  let optionsReady, stuck = false;
+  const options = () => (optionsReady ??= (async () => {
+    // It comes with the page (tv-pad.html); asked for again if that one got lost on the way.
+    if (typeof TvPadOptions === "undefined") await loadFile("tv-pad-options.js?v=3");
+    TvPadOptions.mount();
+    TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
+  })());
+  // Joining is a tap, and full screen needs one: asked for before anything else is waited for.
+  const seated = () => options().then(() => TvPadOptions.start());
+  function broken(e) {
+    stuck = true;
+    const again = make("button", "primary", "다시 불러오기");
+    again.type = "button";
+    again.onclick = () => location.reload();
+    $("padWait").replaceChildren(make("h2", "", "화면을 불러오지 못했습니다"), make("p", "", e?.message || String(e)), again);
+    show("padWait");
+  }
   const cardScripts = () => (cardsReady ??= (async () => {
-    const root = document.documentElement, sheet = document.createElement("style"), own = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "tv-pad-cards.css?v=4" });
-    const styled = new Promise((ok) => { own.onload = own.onerror = ok; });
+    const root = document.documentElement, sheet = document.createElement("style");
     root.dataset.table = { blackjack: "blackjack", tichu: "tichu", gostop: "gostop" }[cardGame] || "card-table";
     root.dataset.kit = { blackjack: "ww-22", poker: "ww-23" }[cardGame] || "";
     sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=2", "blackjack.css?v=smooth-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
-    document.head.append(sheet, own);
-    await loadScript("tv-pad-options.js?v=2");
-    TvPadOptions.mount();
-    TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
-    for (const src of ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "gostop-drag.js?v=1", "tv-pad-cards.js?v=4"]) {
-      // The music player picks its list by the page's address; a phone plays the card tables' music.
-      const here = src === "game-bgm.js" && location.href;
-      if (here) history.replaceState(null, "", "blackjack.html");
-      try { await loadScript(src); } finally { if (here) history.replaceState(null, "", here); }
-    }
-    await styled;
+    document.head.append(sheet);
+    // Scripts run in this order, so they are asked for one by one; the browser fetches them all at once ahead of that.
+    const table = ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "gostop-drag.js?v=1", "tv-pad-cards.js?v=4"];
+    for (const src of table) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: src }));
+    await loadFile("tv-pad-cards.css?v=5");
+    for (const src of table) await loadFile(src);
+    loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
   })());
   // Splendor, Century and Catan bring the original game's page to the phone (tv-pad-board.js).
   let boardReady;
-  const boardScripts = (table) => (boardReady ??= (async () => {
-    for (const href of ["tv-pad-cards.css?v=4", "tv-pad-board.css?v=1"]) {
-      const sheet = Object.assign(document.createElement("link"), { rel: "stylesheet", href });
-      const styled = new Promise((ok) => { sheet.onload = sheet.onerror = ok; });
-      document.head.append(sheet);
-      await styled;
-    }
-    await loadScript("tv-pad-options.js?v=2");
-    TvPadOptions.mount();
-    TvPadFeel.retire(); // the card and board tables have their own phone settings (tv-pad-options.js)
+  const boardScripts = async (table) => {
+    for (const href of ["tv-pad-cards.css?v=5", "tv-pad-board.css?v=1"]) await loadFile(href);
     $("padSeat").after($("padTurn"));
-    for (const src of ["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2", "tv-pad-board.js?v=1"]) await loadScript(src);
+    await loadFile("tv-pad-board.js?v=1");
+    loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
-  })());
+  };
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
+    if (stuck) return;
     if (next.kind === "board") {
-      return boardReady.then(() => { if (latest !== next) return; view = next; show("padPlay"); $("padTitle").textContent = next.title; TvPadBoard.show(next); }).catch((e) => { show("padJoin"); fail(e); });
+      return boardReady.then(() => { if (latest !== next) return; view = next; show("padPlay"); $("padTitle").textContent = next.title; TvPadBoard.show(next); }).catch(broken);
     }
     if (next.kind !== "cards" || cardsDone) return paint(next);
     // Views that arrive while the scripts load replace each other: only the newest is drawn.
-    cardScripts().then(() => { cardsDone = true; }).then(() => paint(latest)).catch((e) => { show("padJoin"); fail(e); });
+    waiting();
+    options().then(cardScripts).then(() => { cardsDone = true; }).then(() => paint(latest)).catch(broken);
   }
   function paint(next) {
     view = next;
@@ -375,5 +413,11 @@
   try { $("padName").value = localStorage.getItem("tv-pad-name") || ""; } catch {}
   if (!TvRoom.validId(roomId)) { fail(Error("참가 주소가 올바르지 않습니다. TV 화면의 QR 코드를 다시 찍어 주세요.")); $("padEnter").disabled = true; return; }
   // The same phone coming back (a reload, a locked screen) takes its seat again without being asked its name.
+  // The buttons at the top are there before joining too: what is played at this table says which ones it has.
+  (async () => {
+    const { db, database } = await TvRoom.connect();
+    const edition = (await db.get(db.ref(database, "ceptRooms/" + roomId + "/meta/edition"))).val();
+    if (/^(cards|board):/.test(edition)) await options();
+  })().catch(() => {});
   TvRoom.seatOf(roomId).then((mine) => { if (mine >= 0) enter($("padName").value); }).catch(fail);
 })();

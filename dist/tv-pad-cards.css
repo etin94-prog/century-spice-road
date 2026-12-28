@@ -7,6 +7,9 @@
 .pad-cards #pad>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-bottom:8px;gap:0 10px}
 .pad-cards #padSeat{grid-row:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pad-cards #pad>header strong{color:#f4d69d;font:italic 600 20px Georgia,serif}
+/* The options stay in sight when the page is scrolled down to the choices. */
+.pad-cards:not(.pad-board) #pad>header{position:sticky;top:0;z-index:20;margin-inline:-12px;padding:max(4px,env(safe-area-inset-top)) 12px 4px;background:#17463a}
+.pad-cards button.primary{color:#1b1407}
 #padBar{display:flex;gap:6px;grid-area:1/2/3/3}
 #padBar button{min-height:40px;padding:4px 11px;font-size:14px;border-color:#cfb37a66;background:#10302780}
 #padBar [aria-pressed=true],#cardAudioDialog [aria-pressed=true]{background:#edd29c;color:#252e22;border-color:#edd29c}

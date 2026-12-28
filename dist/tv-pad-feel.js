@@ -162,6 +162,7 @@ const TvPadFeel = (() => {
     paintPanel();
   }
   function install() {
+    if (retired) return;
     const header = document.querySelector("#pad header");
     if (header && !document.getElementById("padGear")) {
       const gear = make("button", "pad-gear", "⚙");

@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=19';
+} from './insider-data.mjs?v=20';
 import {
   createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=19';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=19';
-import { createInsiderSave } from './insider-save.mjs?v=19';
-import { createTradingAudio } from './insider-audio.mjs?v=19';
+} from './insider-engine.mjs?v=20';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=20';
+import { createInsiderSave } from './insider-save.mjs?v=20';
+import { createTradingAudio } from './insider-audio.mjs?v=20';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -42,7 +42,7 @@ function perkSpriteIdx(p) {
 }
 function perkShortLabel(p) {
   if (!p?.ko) return '';
-  return p.ko.replace(/\s+/g, '').slice(0, 2);
+  return p.ko.replace(/\s+/g, '').slice(0, 3);
 }
 function typeSpr(typeId, sm = false) {
   const idx = TYPE_IDX[typeId] ?? 0;
@@ -794,9 +794,6 @@ function renderReportInside() {
           </div>
           <div class="week-prog-track"><div class="week-prog-fill" style="width:${fillPct}%"></div></div>
         </div>
-        <div class="report-next-hint">
-          <button class="report-next-btn" data-act="close-report">다음 → (토큰으로 구매)</button>
-        </div>
       </div>
     </div>
   `;
@@ -855,10 +852,12 @@ function renderAftermarketInside() {
         <div class="draft-cards">
           ${state.perkChoices.map((pid, idx) => {
             const p = PERKS_BY_ID[pid];
-            return `<button class="d-card" style="border-color:${p.cursed ? 'var(--purple)' : 'var(--gold)'}" data-act="pick-perk" data-idx="${idx}">
+            const rarKo = p.cursed ? '저주' : ({ common: '일반', uncommon: '고급', rare: '희귀' }[p.rarity] || '특전');
+            return `<button class="d-card perk-choice-card ${p.cursed ? 'is-cursed' : ''}" style="border-color:${p.cursed ? 'var(--purple)' : 'var(--gold)'}" data-act="pick-perk" data-idx="${idx}">
               ${perkSpr(p)}
-              <b style="color:${p.cursed ? 'var(--purple)' : 'var(--gold)'}">${esc(p.ko)}</b>
-              <span style="font-size:9.5px;color:var(--muted)">${esc(p.desc)}</span>
+              <span class="perk-choice-rarity ${p.cursed ? 'cursed' : ''}">${rarKo}</span>
+              <b style="color:${p.cursed ? 'var(--purple)' : 'var(--gold)'};font-size:15px">${esc(p.ko)}</b>
+              <span class="perk-choice-desc">${esc(p.desc)}</span>
             </button>`;
           }).join('')}
         </div>
@@ -906,11 +905,14 @@ function renderAftermarketInside() {
 
 function renderOfferCard(o, side, idx) {
   const def = CARDS_BY_ID[o.cardId];
+  const badge = cardShortBadge(def, { cardId: def.id });
   return `
-    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" ${o.picked ? 'disabled' : ''} title="${esc(def.desc)}">
+    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
+      ${o.picked ? `<span class="d-picked-tag">✓ 선택됨</span>` : ''}
       ${typeSpr(def.type, true)}
       <b>${esc(def.ko)}${o.marked ? '★' : ''}</b>
-      <span style="font-size:9px;opacity:0.85">${def.pct ? `${def.pct > 0 ? '+' : ''}${def.pct}%` : esc(TYPES[def.type]?.ko)}</span>
+      <span style="font-size:9.5px;opacity:0.95;font-family:var(--mono);font-weight:800">${esc(badge)}</span>
+      ${!def.pct ? `<span style="font-size:8.5px;color:#d1fae5;line-height:1.15;word-break:keep-all">${esc(def.desc)}</span>` : ''}
     </button>
   `;
 }
@@ -1430,14 +1432,27 @@ function showPillModal(idx) {
 function showPerkModal(def, stacks = 1, isPassive = false) {
   if (!def) return;
   const lg = (meta.popupSize || 'large') === 'large';
+  const ch = isPassive ? CHARS_BY_ID[state?.characterId] : null;
+  const extraHtml = ch ? `
+    <div class="perk-detail-meta">
+      <div><b>시작 타입:</b> ${(ch.startTypes || []).map(t => esc(TYPES[t]?.ko || t)).join(' · ')}</div>
+      ${(ch.extraCards || []).length ? `<div><b>시작 추가 카드:</b> ${ch.extraCards.map(id => {
+        const c = CARDS_BY_ID[id];
+        return c ? `${esc(c.ko)} (${esc(c.desc)})` : esc(id);
+      }).join('<br>')}</div>` : ''}
+      <div><b>기본 규칙:</b> 같은 타입 5장+ 인접 시 콤보(2회 발동) · 월요일 현금 $1,000 리셋</div>
+    </div>
+  ` : '';
+  const rarKo = def.cursed ? '저주 특전' : ({ common: '일반 특전', uncommon: '고급 특전', rare: '희귀 특전' }[def.rarity] || '');
   openModal(isPassive ? '캐릭터 패시브' : (def.cursed ? '저주 특전 상세' : '특전 상세'), `
     <div class="perk-detail-box ${lg ? 'large' : ''}">
       ${perkSpr(def)}
       <div class="pd-title" style="color:${def.cursed ? 'var(--purple)' : (isPassive ? 'var(--neon)' : 'var(--gold)')}">
         ${esc(def.ko || def.passiveName)} ${stacks > 1 ? `<span style="font-family:var(--mono)">×${stacks}</span>` : ''}
       </div>
-      <div style="font-size:12px;color:var(--muted)">${esc(def.en || '')} ${def.rarity ? `· ${esc(def.rarity.toUpperCase())}` : ''}</div>
+      <div style="font-size:12px;color:var(--muted)">${esc(def.en || '')}${rarKo ? ` · ${rarKo}` : ''}</div>
       <p class="pd-desc">${esc(def.desc || def.passiveDesc || '')}</p>
+      ${extraHtml}
     </div>
   `);
 }

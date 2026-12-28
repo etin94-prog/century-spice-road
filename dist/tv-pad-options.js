@@ -1,7 +1,8 @@
 // The phone's own settings for the popular card games in TV mode: full screen, landscape, vibration, effects and music.
 // They are kept on this phone and apart from the sound settings of the games played on it alone. Sound and music are
 // the original games' (card-audio.js, game-bgm.js); the dialog keeps the names card-audio.js looks for.
-const TvPadOptions = (() => {
+// A page on a poor connection may ask for this file twice: the first one stays.
+var TvPadOptions = window.TvPadOptions || (() => {
   const KEY = "tv-pad-options-v1", AUDIO = "tv-pad-audio-v1", root = document.documentElement;
   const $ = (id) => document.getElementById(id);
   const options = { full: true, wide: false, buzz: 3 };
@@ -71,13 +72,19 @@ const TvPadOptions = (() => {
     box.className = "has-game-speed"; // the table's pace is set at the shared screen, not here (game-speed.js)
     box.setAttribute("aria-labelledby", "optTitle");
     box.innerHTML = '<h2 id="optTitle">폰 설정</h2>' +
-      '<div class="opt-row"><span>화면</span><div><button type="button" data-full>전체화면</button></div></div>' + (canFull ? "" : '<p class="opt-note">이 브라우저는 전체화면 전환을 지원하지 않습니다. 아이폰은 공유 버튼에서 "홈 화면에 추가"를 누르면 주소창 없이 열립니다.</p>') +
+      '<div class="opt-row"><span>화면</span><div><button type="button" data-full>전체화면</button></div></div>' + '<p class="opt-note" id="optFullNote"' + (canFull ? " hidden" : "") + '>이 브라우저에서는 전체화면을 켤 수 없습니다. 카카오톡 같은 앱 안에서 열었다면 크롬이나 사파리로 여세요. 아이폰은 공유 버튼에서 "홈 화면에 추가"를 누르면 주소창 없이 열립니다.</p>' +
       '<div class="opt-row"><span>방향</span><div role="group" aria-label="화면 방향"><button type="button" data-wide="0">폰 방향대로</button><button type="button" data-wide="1">항상 가로</button></div></div>' +
       '<div class="opt-row"><span>진동</span><div role="group" aria-label="진동 세기">' + LEVELS.map(([t], i) => '<button type="button" data-buzz="' + i + '">' + t + "</button>").join("") + "</div></div>" + (canBuzz ? "" : '<p class="opt-note">이 폰의 브라우저는 진동을 지원하지 않습니다. 아이폰이 그렇습니다. 대신 내 차례에 소리가 납니다.</p>') +
       slider("effects", "효과음") + slider("music", "배경음악", "TV에서도 나오므로 처음에는 꺼져 있습니다") + slider("voice", "결과 음성") +
       '<div class="opt-end"><button type="button" data-audio-preview>소리 들어 보기</button><button type="button" class="primary" data-done>완료</button></div>';
     document.body.append(box);
-    $("optFull").onclick = box.querySelector("[data-full]").onclick = () => { const on = !fullNow(); options.full = on; left = !on; save(); setFull(on); };
+    $("optFull").onclick = box.querySelector("[data-full]").onclick = async () => {
+      const on = !fullNow();
+      options.full = on; left = !on; save();
+      await setFull(on);
+      // An iPhone, or a browser inside another app, has no full screen: the button says what to do instead.
+      if (on && !fullNow()) { $("optFullNote").hidden = false; if (!box.open) box.showModal(); }
+    };
     const wide = (on) => { options.wide = on; save(); turnScreen(); };
     $("optWide").onclick = () => wide(!options.wide);
     box.addEventListener("click", (e) => {
@@ -96,7 +103,6 @@ const TvPadOptions = (() => {
     if (!$("padBar")) return;
     const press = (e, on) => e.setAttribute("aria-pressed", String(!!on)), box = $("cardAudioDialog");
     press($("optFull"), fullNow());
-    $("optFull").hidden = !canFull;
     press($("optWide"), options.wide);
     press(box.querySelector("[data-full]"), fullNow());
     box.querySelector("[data-full]").disabled = !canFull;

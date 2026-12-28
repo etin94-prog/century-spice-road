@@ -287,7 +287,7 @@ export const CARDS_BY_ID = Object.fromEntries(CARDS.map(c => [c.id, c]));
 
 export const PERKS = [
   // Common (8)
-  { id: 'antiwork', ko: '반노동', en: 'Antiwork', rarity: 'common', cursed: false, desc: '건너뛰기(SKIP) 시 토큰 +5 추가' },
+  { id: 'antiwork', ko: '반노동', en: 'Antiwork', rarity: 'common', cursed: false, desc: '건너뛰기(SKIP) 보상 토큰 +5개 추가 획득 (예: 10T → 15T)' },
   { id: 'crowlike', ko: '까마귀 습성', en: 'Crowlike', rarity: 'common', cursed: false, desc: '조류(Bird) 카드 발동 시 1/3 확률로 토큰 +1' },
   { id: 'efficient', ko: '효율성', en: 'Efficient', rarity: 'common', cursed: false, desc: '콤보 발동 필요 장수 -1 (최소 2장)' },
   { id: 'final_sprint', ko: '파이널 스프린트', en: 'Final Sprint', rarity: 'common', cursed: false, desc: '큐 마지막 3장의 발동 횟수 +1' },
@@ -297,7 +297,7 @@ export const PERKS = [
   { id: 'the_short', ko: '더 숏', en: 'The Short', rarity: 'common', cursed: false, desc: '큐의 첫 번째 레드 카드 발동 횟수 +1' },
 
   // Uncommon (6)
-  { id: 'feeder', ko: '피더', en: 'Feeder', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 1/5 확률로 재발동 (카드당 최대 +5)' },
+  { id: 'feeder', ko: '피더', en: 'Feeder', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 20%(1/5) 확률로 1회 더 발동 (카드당 최대 +5회)' },
   { id: 'fomo', ko: '포모 (FOMO)', en: 'FOMO', rarity: 'uncommon', cursed: false, desc: '단일 틱 +5% 이상 상승 시 현금 부족해도 1주 추가 매수' },
   { id: 'hostile_takeover', ko: '적대적 인수', en: 'Hostile Takeover', rarity: 'uncommon', cursed: false, desc: '큐에 제약 카드가 1장뿐이면 발동 후 삭제 + 빈 슬롯에 랜덤 알약' },
   { id: 'poacher', ko: '밀렵꾼', en: 'Poacher', rarity: 'uncommon', cursed: false, desc: '황소·곰 카드 발동 시 1/5 확률로 덱에서 삭제(덱 압축, 최소 덱 4장 유지)' },
@@ -311,7 +311,7 @@ export const PERKS = [
   { id: 'pay_to_work', ko: '유료 출근', en: 'Pay To Work', rarity: 'rare', cursed: false, desc: '모든 카드 발동 횟수 +1; 매일 장 마감 시 토큰 -10' },
   { id: 'rapidfire', ko: '속사', en: 'Rapidfire', rarity: 'rare', cursed: false, desc: '큐 1번째 카드 발동 횟수 +3' },
   { id: 'harmony', ko: '하모니', en: 'Harmony', rarity: 'rare', cursed: false, desc: '큐에 4종 이상 타입 플레이 시 전역 배수(BUFF) 영구 +0.05x' },
-  { id: 'double_down', ko: '더블 다운', en: 'Double Down', rarity: 'rare', cursed: false, desc: '큐의 마지막 카드 효과 ×2' },
+  { id: 'double_down', ko: '더블 다운', en: 'Double Down', rarity: 'rare', cursed: false, desc: '대기열 맨 마지막 카드의 주가 변동(상승·하락 %)이 2배로 적용' },
   { id: 'consistent', ko: '일관성', en: 'Consistent', rarity: 'rare', cursed: false, desc: '콤보 발동 시 보너스 토큰 +3 추가' },
   { id: 'junky', ko: '약물 중독', en: 'Junky', rarity: 'rare', cursed: false, desc: '획득 시 보유 알약 자동 매도(개당 +4토큰), 알약 구매 시 토큰 +2 환급' },
   { id: 'lucky', ko: '행운아', en: 'Lucky', rarity: 'rare', cursed: false, desc: '모든 확률 발동(1/5 등) 성공률 1.5배' },

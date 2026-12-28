@@ -610,15 +610,49 @@ export function buildAftermarket(state, rng) {
 export function pickDraftCard(state, side, idx) {
   if (state.phase !== 'aftermarket' || !state.draft) return { ok: false };
   const arr = side === 'red' ? state.draft.red : state.draft.green;
-  if (!arr || idx < 0 || idx >= arr.length || arr[idx].picked) return { ok: false };
+  if (!arr || idx < 0 || idx >= arr.length) return { ok: false };
   const countKey = side === 'red' ? 'pickedRed' : 'pickedGreen';
-  if (state.draft[countKey] >= state.draft.maxEach) return { ok: false, reason: '이미 선택 완료' };
+  const offer = arr[idx];
+
+  const unpick = (o) => {
+    if (!o.picked) return;
+    if (o.addedUid) {
+      const di = state.deck.findIndex(d => d.uid === o.addedUid);
+      if (di !== -1) state.deck.splice(di, 1);
+      delete o.addedUid;
+    }
+    if (o.marked && state.characterId === 'black_swan' && state.markedSelected > 0) {
+      if (state.markedSelected % 4 === 0 && state.maxInterestBase > 5) {
+        state.maxInterestBase--;
+      }
+      state.markedSelected--;
+    }
+    o.picked = false;
+    state.draft[countKey] = Math.max(0, state.draft[countKey] - 1);
+  };
+
+  // Toggle off (cancel) if clicking the already selected card
+  if (offer.picked) {
+    unpick(offer);
+    return { ok: true, cancelled: true };
+  }
+
+  // If maxEach is reached and maxEach === 1, switch seamlessly from the previously selected card
+  if (state.draft[countKey] >= state.draft.maxEach) {
+    if (state.draft.maxEach === 1) {
+      const prev = arr.find(o => o.picked);
+      if (prev) unpick(prev);
+    } else {
+      return { ok: false, reason: '이미 선택 완료 (다시 눌러 취소 가능)' };
+    }
+  }
 
   const rng = new Rng(state.rngState);
-  const offer = arr[idx];
+  const inst = createCardInstance(state, offer.cardId, rng, { marked: offer.marked });
   offer.picked = true;
+  offer.addedUid = inst.uid;
   state.draft[countKey]++;
-  state.deck.push(createCardInstance(state, offer.cardId, rng, { marked: offer.marked }));
+  state.deck.push(inst);
 
   if (offer.marked && state.characterId === 'black_swan') {
     state.markedSelected = (state.markedSelected || 0) + 1;
@@ -634,6 +668,17 @@ export function rerollDraft(state) {
   if (state.phase !== 'aftermarket' || !state.draft) return { ok: false };
   if (state.tokens < state.draft.rerollCost) return { ok: false, reason: '토큰 부족' };
   const rng = new Rng(state.rngState);
+  // Remove any previously picked (unconfirmed) offers before rerolling
+  for (const side of ['red', 'green']) {
+    for (const o of (state.draft[side] || [])) {
+      if (o.picked && o.addedUid) {
+        const di = state.deck.findIndex(d => d.uid === o.addedUid);
+        if (di !== -1) state.deck.splice(di, 1);
+      }
+    }
+  }
+  state.draft.pickedRed = 0;
+  state.draft.pickedGreen = 0;
   state.tokens -= state.draft.rerollCost;
   state.draft.red = rollCardOffer(state, rng, 'red');
   state.draft.green = rollCardOffer(state, rng, 'green');
