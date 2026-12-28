@@ -157,7 +157,7 @@ const sizes = [[390, 844], [360, 740], [412, 915], [844, 390]];
         }
         if (!resumed && taps >= 10) {
           resumed = true;
-          const before = await phones[0].locator(board ? "#padInfo .pad-chip" : "#padHand .pad-chip").allTextContents();
+          const before = await phones[0].locator(board ? "#padInfo .pad-chip" : "#padHand :is(.pad-chip, .pad-faces > [aria-label])").allTextContents();
           await tv.reload();
           await tv.getByRole("button", { name: "하던 대국 이어 하기" }).click();
           await tv.locator(".tv-lobby").waitFor({ state: "hidden" });

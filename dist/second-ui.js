@@ -10,7 +10,7 @@ import {begin,view,scene,moves as pairMoves,play as pairPlay,prompt as pairPromp
 import {decorate} from './second-materials.js?v=p5c';
 import {touch,commitBuzz} from './second-touch.js?v=p5b';
 import {newGame,legal,move,computer,faces,isCard,cardScene,puzzleHint,instruction,catalog} from './second-engine.js?v=p6';
-import {secondTv} from './second-tv.mjs?v=2';
+import {secondTv} from './second-tv.mjs?v=3';
 const $=sel=>document.querySelector(sel), id=Number(new URLSearchParams(location.search).get('game')), game=catalog[id-1];
 if(!game){location.replace('./#second');}else{
 if(id===1 || id===2){

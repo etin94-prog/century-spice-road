@@ -3,6 +3,7 @@
 // phones, the rest are computer players. Rooms and phones go through tv-room.js; this file only knows the salon tables.
 import { pawn } from "./salon-core.mjs";
 import { privateCards } from "./salon-private.mjs?v=1";
+import { surface } from "./salon-material.mjs?v=atelier1";
 
 const supported = new Set([
   "lost", "six", "sale", "society", "lama", "red", "inca", "thegame", "schotten",
@@ -90,6 +91,7 @@ function boardCells(s, v, moves, say) {
   });
   return cells;
 }
+const face = (x, label, cols) => ({ v: String(x?.v ?? ""), t: Number.isInteger(x?.t) ? x.t : 0, a: surface(hooks.id, label, cols) });
 function viewFor(seat, s, v) {
   const mine = !s.done && s.p === seat;
   const say = (t) => present(String(t ?? ""), seat);
@@ -105,12 +107,16 @@ function viewFor(seat, s, v) {
     mine,
     turn: s.done ? "대국 종료" : mine ? "내 차례" : say(pawn(s.p)) + "의 차례",
     prompt: s.done ? say(s.reason || "") : mine ? say(v.prompt) : human(s.p) ? nameOf(s.p) + "님이 고르는 중입니다." : "AI가 고르는 중입니다.",
-    hand: hand && !shownSecret ? { label: "내 카드", items: hand.map((t) => say(t.v)) } : null,
-    info: groups.map((g) => ({
-      label: say(g.label),
-      secret: secret.has(g.label),
-      items: (g.items || []).map((x) => say(x?.v ?? "")).filter(Boolean).slice(0, 30),
-    })),
+    art: "salon:" + hooks.id,
+    // faces (contract: optional, one per item): the raw label, tone and surface the normal page draws the piece from,
+    // so a phone shows the same printed card as the table (tv-pad.js); items stay the text fallback.
+    hand: hand && !shownSecret ? { label: "내 카드", items: hand.map((t) => say(t.v)), faces: hand.map((t) => face(t, "내 보유 카드")) } : null,
+    info: groups.map((g) => {
+      const list = (g.items || []).filter((x) => say(x?.v ?? "")).slice(0, 30);
+      const out = { label: say(g.label), secret: secret.has(g.label), items: list.map((x) => say(x.v)) };
+      if (out.secret) out.faces = list.map((x) => face(x, g.label, g.cols));
+      return out;
+    }),
     moves: mine ? v.moves.map((m, i) => ({ i, label: say(m.label), group: say(m.group), l: m.label.slice(0, 60) })) : [],
     log: s.log.slice(-4).reverse().map(say),
   };
@@ -186,6 +192,8 @@ function styles() {
   .tv-lobby .tv-join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px;box-sizing:border-box}
   .tv-lobby ol{padding-left:22px;font-size:20px}.tv-lobby li.joined{color:#9fe3b8;font-weight:700}
   .tv-lobby .tv-url{font-size:13px;opacity:.75;word-break:break-all}
+  /* the game's picture is 276-400 px: never stretched past its own pixels on a big screen */
+  body[data-tv] #art{max-width:276px;height:auto}
   body[data-tv] #setupTop,body[data-tv] #restart,body[data-tv] #learn,body[data-tv] #save{display:none!important}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}

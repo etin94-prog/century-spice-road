@@ -146,7 +146,8 @@ function viewFor(seat, s) {
   if (!isCard(s.id)) return boardView(seat, s);
   const t = seated(s, seat), mine = actor(s) === seat;
   const own = s.phase === "choose" && !s.end;
-  const cards = scene(t).map((c) => (s.phase === "reveal" || s.end ? seatText(c.name) : absolute(c.name, seat)) + " " + c.value);
+  const shown = scene(t).map((c) => ({ ...c, name: s.phase === "reveal" || s.end ? seatText(c.name) : absolute(c.name, seat) }));
+  const cards = shown.map((c) => c.name + " " + c.value);
   const moves = seatMoves(s, seat);
   const ask = pairPrompt(t) || instruction(view(t), 0, []);
   const v = {
@@ -158,7 +159,10 @@ function viewFor(seat, s) {
     mine,
     turn: s.end ? "대국 종료" : mine ? "내 차례" : nameOf(s.turn) + "의 차례",
     prompt: s.end ? verdict(s) : mine ? String(ask).replace(/상대/g, nameOf(1 - seat)) : nameOf(s.turn) + "님이 고르는 중입니다.",
-    hand: { label: own ? "내 자리에서 보이는 카드" : "카드", items: cards.map((x) => say(x, seat)) },
+    art: "second",
+    // faces (contract: optional, one per item): the playing card the table draws (small name, large value), see tv-pad.js.
+    hand: { label: own ? "내 자리에서 보이는 카드" : "카드", items: cards.map((x) => say(x, seat)),
+      faces: shown.map((c) => ({ n: say(c.name, seat), v: String(c.value ?? ""), ...(c.red ? { r: 1 } : {}) })) },
     info: [
       { label: "점수", secret: false, items: [0, 1].map((i) => nameOf(i) + " " + s.score[i]) },
       { label: "라운드", secret: false, items: [String(s.round)] },
