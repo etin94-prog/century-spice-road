@@ -1,4 +1,4 @@
-import { tennis, baseballField, pitchPosition } from './ww-field-sports.js?v=p5c';
+import { tennis, baseballField, pitchPosition } from './ww-field-sports.js?v=p7-live1';
 import { miniature, material } from './ww-scenery.js';
 import { range, random, games, addDuo } from './ww-core.js';
 // 같은 기기 2인: the face-to-face fields where each person steers a half (a.split).
@@ -74,7 +74,8 @@ function best(a, name, value, better = 'high', text = String(value)) {
 let liveUi = null;
 // 같은 기기 2인 on the score-attack tables (fishing, shooting gallery): 1P plays a round, then the
 // table restarts for 2P and the two scores (a.relayScore, set before a.finish) are compared.
-// relay = { id, score, text, started } while 2P's round is due or running.
+// On a TV table (ww-live.mjs) one to four phones take a round each.
+// relay = { id, scores, started } while the next player's round is due or running.
 const relayGames = new Set([43, 46]);
 let relay = null;
 // turnable: a top-down field that may turn a quarter turn in portrait.
@@ -148,6 +149,7 @@ function replay() {
 }
 function heldButton(key, change) {
   key.style.touchAction = 'none';
+  key.dataset.held = '';
   key.addEventListener('pointerdown', e => {
     if (!e.isPrimary) return;
     key.setPointerCapture(e.pointerId); change(true);
@@ -204,11 +206,16 @@ function enhance(a, ui, turnable, crop) {
   a.turned = () => turned;
   a.over = () => over !== null;
   a.calm = () => calm.matches;
-  a.relayText = (v) => String(v);
+  a.relayText = (v) => (Number(canvas.dataset.game) === 43 ? (v / 1000).toFixed(2) + 'kg' : v + '점');
   // 같은 기기 2인 on a face-to-face field: every finger steers the half it first touched
   // (x < 300 is 1P, the rest 2P; with across, the lower half is 1P and the upper 2P), several
   // fingers at once. hooks: { down, move, up }(side, p, from).
-  a.duo = !!ui?.duo;
+  // A real-time TV table (ww-live.mjs): the fingers are on the phones, each phone is one seat (e.seat), and the
+  // players go by their own names.
+  const live = ui?.live || null;
+  a.live = live;
+  a.duo = live ? live.duo : !!ui?.duo;
+  a.names = live ? live.names : a.duo ? ['1P', '2P'] : ['나', '상대'];
   a.split = (hooks, across = false) => {
     const fingers = new Map();
     const at = (e) => {
@@ -219,7 +226,7 @@ function enhance(a, ui, turnable, crop) {
     };
     canvas.addEventListener('pointerdown', (e) => {
       if (ui?.ended) return;
-      const p = at(e), side = (across ? p.y > fieldH / 2 : p.x < 300) ? 0 : 1;
+      const p = at(e), side = e.seat ?? ((across ? p.y > fieldH / 2 : p.x < 300) ? 0 : 1);
       fingers.set(e.pointerId, { side, from: p });
       hooks.down?.(side, p);
     });
@@ -322,32 +329,49 @@ function enhance(a, ui, turnable, crop) {
   // The same stamped text, already in the coordinates it should be drawn in (no turning).
   a.label = (g, text, x, y, size, color = '#fff8dd', back = null) => {
     const s = tagSprite(g, String(text), size, color, back);
-    g.drawImage(s.c, x - s.w / 2, y - s.h / 2, s.w, s.h);
+    // Four long names in one line are drawn smaller rather than past the edges.
+    const k = Math.min(1, 584 / s.w);
+    g.drawImage(s.c, x - (s.w * k) / 2, y - (s.h * k) / 2, s.w * k, s.h * k);
   };
   // Soft breathing value for invitations; steady when the player asked for less motion.
   a.pulse = (speed = 4) => (calm.matches ? 0.6 : 0.5 + 0.5 * Math.sin(a.time * speed));
   const finish = a.finish;
   const id = Number(canvas.dataset.game),
-    relayed = !!ui?.duo && relayGames.has(id);
+    rounds = live ? live.people : 2,
+    relayed = relayGames.has(id) && (live ? rounds > 1 : !!ui?.duo);
+  if (relayed && live?.scores) {
+    relay = { id, scores: live.scores, started: false };
+    live.scores = null;
+  }
   // A 2P round that was left unfinished (a new table started meanwhile) starts over from 1P.
   if (!relayed || relay?.id !== id || relay.started) relay = null;
   if (relay) relay.started = true;
-  a.round = () => (relayed ? (relay ? 1 : 0) : 0);
+  a.round = () => (relayed && relay ? relay.scores.length : 0);
+  if (live) {
+    const mine = a.round();
+    live.round = relayed ? mine : null;
+  }
   a.finish = (message) => {
     if (ui?.ended) return;
+    let tops = null;
     if (relayed) {
       const value = Number(a.relayScore) || 0;
-      if (!relay) {
-        relay = { id, score: value, text: message, started: false };
-        message = '1P 기록 · ' + message.replace(/^[^·]*·\s*/, '') + ' · 이제 2P 차례';
+      const scores = [...(relay?.scores || []), value], who = scores.length - 1;
+      if (scores.length < rounds) {
+        relay = { id, scores, started: false };
+        message = a.names[who] + ' 기록 · ' + message.replace(/^[^·]*·\s*/, '') + ' · 이제 ' + a.names[who + 1] + ' 차례';
       } else {
-        const first = relay.score;
         relay = null;
-        message = (first === value ? '무승부' : (first > value ? '1P' : '2P') + ' 승리') + ' · ' + a.relayText(first) + ' : ' + a.relayText(value);
+        const top = Math.max(...scores);
+        tops = a.names.map((_, k) => k).filter((k) => scores[k] === top);
+        // On a TV up to four people compare: every record carries its name, and a shared first place says whose.
+        message = (tops.length === rounds ? '무승부' : tops.length > 1 ? '공동 1위 ' + tops.map((k) => a.names[k]).join('·') : a.names[tops[0]] + ' 승리') +
+          ' · ' + (live ? scores.map((v, k) => a.names[k] + ' ' + a.relayText(v)).join(' · ') : scores.map(a.relayText).join(' : '));
       }
     }
     over = message;
     finish(message);
+    live?.finished(message, relay ? { scores: relay.scores, next: relay.scores.length } : null, tops);
     // Taps after the end get the table's "game over" reason instead of nothing.
     canvas.dataset.why = '경기가 끝났어요.';
     a.keys().forEach((k) => (k.dataset.why = '경기가 끝났어요.'));
@@ -356,13 +380,16 @@ function enhance(a, ui, turnable, crop) {
       const again = document.createElement('button');
       again.type = 'button';
       again.className = 'studio-key replay is-hot';
-      again.textContent = relay ? '2P 시작' : '새 판 시작';
-      again.setAttribute('aria-label', relay ? '2P 차례 시작하기' : '새 판 시작하기');
+      const next = relay && a.names[relay.scores.length];
+      again.textContent = next ? next + ' 시작' : '새 판 시작';
+      again.setAttribute('aria-label', next ? next + ' 차례 시작하기' : '새 판 시작하기');
       again.addEventListener('click', replay);
       pads.append(again);
       board.classList.add('is-over');
     }
-    const outcome = /^(나|우리 팀|1P|2P)/.test(message)
+    const outcome = live
+      ? live.outcome(message)
+      : /^(나|우리 팀|1P|2P)/.test(message)
       ? 'win'
       : /^(상대|상대 팀)/.test(message)
         ? 'loss'
@@ -398,14 +425,14 @@ function enhance(a, ui, turnable, crop) {
         g.restore();
       }
     }
-    if (relay?.started && !over) a.tag(g, '2P 차례 · 1P 기록 ' + a.relayText(relay.score), 300, 22, 15, '#fff8dd', '#5a2a22e0');
-    else if (relayed && !relay && !over) a.tag(g, '1P 차례', 300, 22, 15, '#fff8dd', '#173a31e0');
+    if (relay?.started && !over) a.tag(g, a.names[relay.scores.length] + ' 차례 · ' + relay.scores.map((v, k) => a.names[k] + ' 기록 ' + a.relayText(v)).join(' · '), 300, 22, 15, '#fff8dd', '#5a2a22e0');
+    else if (relayed && !relay && !over) a.tag(g, a.names[0] + ' 차례', 300, 22, 15, '#fff8dd', '#173a31e0');
     if (over) {
       g.save();
       g.fillStyle = '#0d1d18a6';
       g.fillRect(0, 0, 600, fieldH);
       g.restore();
-      a.tag(g, '경기 종료', ...a.above(300, fieldH / 2, 30), 30, gold, null);
+      a.tag(g, live && relay ? a.names[relay.scores.length - 1] + ' 끝' : '경기 종료', ...a.above(300, fieldH / 2, 30), 30, gold, null);
       a.tag(g, over, ...a.above(300, fieldH / 2, -22), 20, '#fff8dd', '#173a31e6');
     }
   };
@@ -519,7 +546,7 @@ for (const id of [37, 41])
         duo = a.duo,
         steer = [{ x: 65, y: 180 }, { x: 535, y: 180 }],
         rk = { at: -10, sign: 1, used: true },
-        names = duo ? ['1P', '2P'] : ['나', '상대'];
+        names = a.names;
       // Difficulty (ui.level): the rival's rod or mallet moves at 0.72x (쉬움), 1x (보통) or 1.3x
       // (어려움) speed, and its aim wobbles 26, 12 or 6 units around the ball; 어려움 also reads
       // the ball a tenth of a second ahead.
@@ -668,6 +695,15 @@ for (const id of [37, 41])
         vignette(q, 0, 0, 600, 360, 0.55);
         return ok;
       }
+      if (duo && a.live && football)
+        a.live.keys = () => ['↺ 반시계 킥', '↻ 시계 킥'].map((label, k) => ({ label, tap(side) {
+          const sign = k ? 1 : -1, last = side ? rk.at : kickAt;
+          if (a.time - last < 0.3) return;
+          start();
+          if (side) Object.assign(rk, { at: a.time, sign, used: false });
+          else kickNow(sign);
+          a.sfx('swoosh', { gain: 0.5, pitch: 3 });
+        } }));
       if (duo)
         a.split({
           down(side, p) {
@@ -837,9 +873,9 @@ for (const id of [37, 41])
               g.fillStyle = '#ffb4a3';
               g.fillRect(302, 12, 286, 336);
               g.restore();
-              a.tag(g, '1P 쪽 · 터치해서 시작', a.turned() ? 190 : 175, a.turned() ? 180 : 318, 19, '#fff8dd', '#173a31e0');
-              a.tag(g, '2P 쪽', a.turned() ? 410 : 425, a.turned() ? 180 : 318, 19, '#fff8dd', '#5a2a22e0');
-            } else a.tag(g, '내 쪽 · 터치해서 시작', a.turned() ? 190 : 175, a.turned() ? 180 : 318, 19, '#fff8dd', '#173a31e0');
+              a.tag(g, names[0] + ' 쪽 · ' + (a.live ? '폰을 터치해서 시작' : '터치해서 시작'), a.turned() ? 190 : 175, a.turned() ? 180 : 318, 19, '#fff8dd', '#173a31e0');
+              a.tag(g, names[1] + ' 쪽', a.turned() ? 410 : 425, a.turned() ? 180 : 318, 19, '#fff8dd', '#5a2a22e0');
+            } else a.tag(g, a.live ? names[0] + ' 쪽 · 폰을 터치해서 시작' : '내 쪽 · 터치해서 시작', a.turned() ? 190 : 175, a.turned() ? 180 : 318, 19, '#fff8dd', '#173a31e0');
           }
           // Where my finger is steering: a guide across my half.
           if (started && a.holding && !duo && !a.over()) {
@@ -930,7 +966,7 @@ arcade(
     // throws a punch (upper half high, lower half low) after a 0.3 s wind-up the other can see;
     // holding a finger guards. A punch that lands while the other is winding up is a counter.
     const duo = a.duo,
-      names = duo ? ['1P', '2P'] : ['나', '상대'],
+      names = a.names,
       wind = [0, 0],
       windHigh = [0, 0],
       guardOn = [false, false],
@@ -1096,6 +1132,18 @@ arcade(
         },
       });
     }
+    if (duo && a.live)
+      a.live.keys = () => [
+        { label: '위 펀치', tap: (side) => { start(); throwPunch(side, 0); } },
+        { label: '아래 펀치', tap: (side) => { start(); throwPunch(side, 1); } },
+        { label: '길게 눌러 가드', hold(side, on) {
+          if (done || (on && wind[side])) return;
+          start();
+          held[side] = 0;
+          guardOn[side] = on;
+          sync();
+        } },
+      ];
     function throwPunch(side, high) {
       if (done || guardOn[side] || wind[side]) return;
       if (a.time - lastP[side] < 0.43) return a.reject(names[side] + ' 숨 고르는 중');
@@ -1142,7 +1190,7 @@ arcade(
       info();
     }
     info();
-    a.status(duo ? '왼쪽 1P · 오른쪽 2P · 짧게 눌러 펀치, 길게 눌러 가드' : '펀치를 눌러 시작하세요');
+    a.status(a.live ? '폰의 펀치를 눌러 시작하세요' : duo ? '왼쪽 1P · 오른쪽 2P · 짧게 눌러 펀치, 길게 눌러 가드' : '펀치를 눌러 시작하세요');
     return {
       step(dt) {
         if (!begun || done) return;
@@ -1311,8 +1359,8 @@ arcade(
       // 같은 기기 2인: the side in the field pitches with the pitch keys (직구·느린 공·슬라이더·커브),
       // the side at bat swings with 스윙 or a tap on the field; they change over every three outs.
       duo = a.duo,
-      names = duo ? ['1P', '2P'] : ['나', '상대'];
-    if (duo) note = '2P가 투구 키로 첫 공을 던져요';
+      names = a.names;
+    if (duo) note = a.live ? names[1] + ' 차례 · 투구 키로 첫 공을 던져요' : '2P가 투구 키로 첫 공을 던져요';
     // ready: the batter has asked for a first pitch; after that pitches come on their own
     let swingPoint=null;
     let contactAt = -10, play = null, bend = 0, batterX = 0, stance = -1, pitchGrip = null, ready = false, idle = 0;
@@ -1503,6 +1551,11 @@ arcade(
       else if (!batting) swing();
       else a.reject(why.swing);
     }).classList.add('swing-key');
+    // Two phones: the pitch keys are the pitcher's, the bat (key 2, or a tap on the field) the batter's.
+    if (duo && a.live) {
+      a.live.may = (side, key) => side === (key === 2 ? batting : 1 - batting);
+      a.live.touch = (side) => side === batting;
+    }
     const curveKeys = [['슬라이더',1],['커브',-1]].map(([name,sign]) =>
       a.button(name, () => { if (batting || duo) start(true,sign*30); }));
     const stanceKey = a.button('타석 전환', () => {
@@ -1593,7 +1646,7 @@ arcade(
     // 같은 기기 2인: 2P drives the red car by holding a finger on the other half of the field
     // (a.split); it has its own speed (v2) and skids (skid2) on the same curves.
     const duo = a.duo,
-      names = duo ? ['1P', '2P'] : ['나', '상대'];
+      names = a.names;
     let fast2 = false,
       v2 = 0.03,
       skid2 = 0;
@@ -1607,6 +1660,9 @@ arcade(
       }
       a.sfx('engine', fast2 ? { gain: 0.7, pitch: 3 } : { gain: 0.4, pitch: -6 });
     }
+    // On a TV two phones read this line: it says whose car it means.
+    const whose = a.live && duo ? names[0] + ' · ' : '';
+    if (duo && a.live) a.live.keys = () => [{ label: '길게 눌러 가속', hold: (side, on) => (side ? throttle2(on) : throttle(on)) }];
     if (duo) a.split({ down: (side) => (side ? throttle2(true) : throttle(true)), up: (side) => (side ? throttle2(false) : throttle(false)) });
     const lap = () => Math.min(3, Math.floor(s) + 1),
       rival = () => Math.min(3, Math.floor(cpu) + 1);
@@ -1625,7 +1681,7 @@ arcade(
       a.buzz('commit');
       go = true;
       recover = false;
-      a.status(fast ? '가속 중 · 커브 전에 감속' : '감속 중');
+      a.status(whose + (fast ? '가속 중 · 커브 전에 감속' : '감속 중'));
       sync();
     }
     const key = a.button('가속', () => {});
@@ -1638,7 +1694,7 @@ arcade(
       key.classList.toggle('is-hot', !go || (recover && !fast));
     }
     sync();
-    a.status('가속을 눌러 출발');
+    a.status(a.live && duo ? '폰의 가속을 길게 눌러 출발' : '가속을 눌러 출발');
     const curveArc = Math.acos(0.84);
     // The circuit, painted once: grass and infield by code, the artwork over them once loaded,
     // then the slotted track, the start grid and the kerbs.
@@ -1728,7 +1784,7 @@ arcade(
             fast = false;
             recover = true;
             slips[lap()-1]++;
-            a.status(lap()+'랩 · 커브 진입 과속 · 이탈 횟수 '+slips.join(' / '));
+            a.status(whose+lap()+'랩 · 커브 진입 과속 · 이탈 횟수 '+slips.join(' / '));
             // Tyres hiss off the slot, then the car knocks against the rail.
             const angle = s * Math.PI * 2,
               cx = 300 + 225 * Math.cos(angle),
@@ -1769,7 +1825,7 @@ arcade(
               a.sfx('thud', { gain: 1, pitch: -2, delay: 0.14 });
               a.burst(300 + 243 * Math.cos(angle), 180 + 115 * Math.sin(angle), { color: ['#ff8a6b', '#fff6dc', '#c8c2b0'], count: 16, speed: 170, life: 0.4 });
               a.shake(5, 0.2);
-              a.status('2P 미끄러짐 · 다시 가속하세요');
+              a.status(names[1] + ' 미끄러짐 · 다시 가속하세요');
             }
           }
           cpu += v2 * dt;
@@ -2076,7 +2132,7 @@ arcade(
           if (!timeLeft) {
             best(a, '총 무게', weight, 'high', (weight / 1000).toFixed(2) + 'kg');
             best(a, '최대어', biggest, 'high', biggest + 'g');
-            a.relayScore = weight; a.relayText = (v) => (v / 1000).toFixed(2) + 'kg';
+            a.relayScore = weight;
             a.finish('낚시 종료 · 총 ' + (weight/1000).toFixed(2) + 'kg'); return;
           }
         }
@@ -2312,19 +2368,21 @@ for (const [id, team] of [
       // the other (a.split). Dragging drives toward the finger; a short tap fires at the nearest
       // rival tank. Teammates (팀 탱크) stay computer-driven.
       const duo = a.duo,
-        names = duo ? ['1P', '2P'] : ['나', '상대'],
+        names = a.names,
         aims = [{ ...units[0] }, { ...units[1] }],
         grip = [null, null],
         fired = [-1, -1];
-      const tally = () => (duo ? '1P ' + scores[0] + ' · 2P ' + scores[1] : scores.join(' : '));
-      function volley(side) {
+      const tally = () => (duo ? names[0] + ' ' + scores[0] + ' · ' + names[1] + ' ' + scores[1] : scores.join(' : '));
+      if (duo && a.live)
+        a.live.keys = () => [{ label: '직사 발사', tap: (side) => volley(side) }, { label: '곡사 발사', tap: (side) => volley(side, true) }];
+      function volley(side, loft = false) {
         const u = units[side];
         if (u.out) return;
         ready = true;
         if (a.time - fired[side] <= 0.36) return a.reject(names[side] + ' 재장전 중');
         const e = units.filter((x) => x.p !== u.p && !x.out).sort((m, n) => dist(m, u) - dist(n, u))[0];
         if (!e) return;
-        fire(u, { x: e.x + random(30) - 15, y: e.y + random(30) - 15 });
+        fire(u, { x: e.x + random(30) - 15, y: e.y + random(30) - 15 }, loft);
         fired[side] = a.time;
       }
       if (duo)
@@ -2635,7 +2693,7 @@ for (const [id, team] of [
             if (duo && u === units[1]) glowRing(g, u.x, u.y, 27, '#ff9a80', 3);
             if (u === me) {
               glowRing(g, u.x, u.y, 27, gold, 3);
-              a.tag(g,duo?'1P':'나',u.x,u.y<50?u.y+39:u.y-39,14,'#fff9dd','#193f39eb');
+              a.tag(g,names[0],u.x,u.y<50?u.y+39:u.y-39,14,'#fff9dd','#193f39eb');
               const k = clamp((a.time - last) / 0.36, 0, 1);
               if (k < 1) {
                 g.save();
@@ -2659,7 +2717,7 @@ for (const [id, team] of [
             circle(g,1,2,8,'#25180f99');circle(g,0,0,8,'#f6cd79');circle(g,0,0,6.5,u.p?'#8b3736':'#175e62');
             g.fillStyle='#fff4d9';g.fillRect(-3,-1,6,2);if(!u.p)g.fillRect(-1,-3,2,6);
             g.restore();
-            if (u === me) a.tag(g, '나', ...a.above(u.x, u.y, 38), 14, '#2a2a1f', '#f3cf7ae6');
+            if (u === me) a.tag(g, a.live ? names[0] : '나', ...a.above(u.x, u.y, 38), 14, '#2a2a1f', '#f3cf7ae6');
             else if (!u.p) a.tag(g, '팀', ...a.above(u.x, u.y, 34), 13, '#e9fbff', '#1d5560dd');
           }
           for (const shot of shots) {
@@ -2783,7 +2841,7 @@ arcade(
       if (got) tally.classList.add('bump');
       if (n === 20) {
         best(a, '최고 점수', points, 'high', points + '점');
-        a.relayScore = points; a.relayText = (v) => v + '점';
+        a.relayScore = points;
         a.finish('사격 종료 · ' + points + '점' + (longest >= 3 ? ' · 최대 연속 ' + longest : ''));
         // No winner here: a closing flourish instead of the result jingle.
         a.seq('chime', 4, { step: 0.09, rise: 4, gain: 0.7, delay: 0.5 });

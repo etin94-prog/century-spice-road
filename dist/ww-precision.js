@@ -15,7 +15,7 @@ import {
   clamp,
 } from './ww-studio.js';
 import * as studio from './ww-studio.js';
-import { wwTv } from './ww-tv.mjs?v=2';
+import { wwTv } from './ww-tv.mjs?v=5';
 // The studio's lighting kit. A studio cached from before the kit has none of it: the tables
 // then fall back to flat paint and draw their static parts every frame.
 const none = () => false,
@@ -113,6 +113,13 @@ function table(a, kind, fire, opts = {}) {
     rings = [],
     clock = 0,
     quiet = 0;
+  // opts.flip: this player sits across the table and sees it from the far side
+  const turnedRound = opts.flip && Object.fromEntries(['wide', 'square'].map((name) => {
+      const { size: [w, h], m, down, right, span } = views[name],
+        [x, y] = [m[0] * 600 + 2 * m[4], m[3] * 360 + 2 * m[5]];
+      return [name, { size: [w, h], m: [-m[0], 0, 0, -m[3], x - m[4], y - m[5]], down: down.map((k) => -k), right: right.map((k) => -k), span }];
+    })),
+    look = () => (turnedRound && turnedRound[mode]) || views[mode];
   const jitter = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296,
     // the studio stops drawing once a game ends; a clear flash keeps it going while rings play out
     linger = (s) => a.flash('#0000', s);
@@ -122,13 +129,13 @@ function table(a, kind, fire, opts = {}) {
     flash: null,
     keys: [],
     get turned() {
-      return mode === 'turn';
+      return look() === views.turn;
     },
     get below() {
-      return views[mode].down;
+      return look().down;
     },
     get across() {
-      return views[mode].right;
+      return look().right;
     },
     sync() {
       const upright = phone.matches && !root.classList.contains('card-landscape');
@@ -150,9 +157,9 @@ function table(a, kind, fire, opts = {}) {
       v.sync();
       // a cached older studio has no view/place yet: draw in the view's matrix directly
       if (a.place) {
-        a.view(views[mode].m);
+        a.view(look().m);
         a.place(g);
-      } else g.setTransform(...views[mode].m);
+      } else g.setTransform(...look().m);
       // shot keys rest while the table is busy; a tap on a resting key says why (core data-why)
       if (v.ended) return;
       const why = opts.wait?.() || '';
@@ -166,7 +173,7 @@ function table(a, kind, fire, opts = {}) {
     // (the bitmap point, through the inverse of the view matrix)
     map(p) {
       const [w, h] = views[mode].size,
-        [ma, mb, mc, md, me, mf] = views[mode].m,
+        [ma, mb, mc, md, me, mf] = look().m,
         X = (p.x / 600) * w - me,
         Y = (p.y / 360) * h - mf,
         det = ma * md - mb * mc;
@@ -174,7 +181,7 @@ function table(a, kind, fire, opts = {}) {
     },
     // table units for n CSS pixels on screen in the active view
     px(n) {
-      const m = views[mode].m,
+      const m = look().m,
         wide = views[mode].size[0],
         unit = ((canvas.clientWidth || wide) / wide) * (Math.abs(m[0]) + Math.abs(m[1]));
       return n / (unit || 1);
@@ -184,6 +191,7 @@ function table(a, kind, fire, opts = {}) {
       g.save();
       g.translate(x, y);
       if (mode === 'turn') g.rotate(Math.PI / 2);
+      else if (opts.flip) g.rotate(Math.PI);
       fn();
       g.restore();
     },
@@ -215,7 +223,7 @@ function table(a, kind, fire, opts = {}) {
     },
     // screen pan of a table point, so a pocket on the left sounds from the left
     pan(x, y) {
-      const [rx, ry] = views[mode].right;
+      const [rx, ry] = look().right;
       return clamp(((x - 300) * rx + (y - 180) * ry) / 300, -0.6, 0.6);
     },
     sound(kind, o = {}) {
@@ -280,7 +288,7 @@ function table(a, kind, fire, opts = {}) {
       if (message) say(message);
     },
     shoot() {
-      if (v.ended) return;
+      if (v.ended || wwTv.link?.side === 'tv') return;
       const why = fire?.({ ...a.aim });
       if (why) v.reject(why, a.aim);
       else if (why === undefined) v.fired();
@@ -296,7 +304,8 @@ function table(a, kind, fire, opts = {}) {
       // tapAims: a tap or drag only aims; the shot key (or Space) fires
       if (!fire || opts.tapAims) return;
       if (travel > 8 && !opts.dragPlaces?.()) {
-        v.note(opts.aimed || '조준했어요 · 샷 버튼으로 쳐요');
+        // a phone at a TV table whose turn has passed (a finger lifted after sweeping) has nothing to aim
+        if (!wwTv.link?.busy) v.note(opts.aimed || '조준했어요 · 샷 버튼으로 쳐요');
         return;
       }
       const why = fire(pt);
@@ -406,7 +415,54 @@ function table(a, kind, fire, opts = {}) {
     };
   });
   v.sync();
+  if (wwTv.link?.side === 'tv') {
+    canvas.style.pointerEvents = 'none';
+    canvas.tabIndex = -1;
+  }
   return v;
+}
+
+/* TV mode for the aim tables (31, 32, 34, 35, 38; bowling has its own): wwTv.link says which side this page is.
+   side 'tv': the shared screen. It runs the physics and the rules and takes no taps; the first link.people seats
+   are phones, the others the computer.
+   side 'pad': one phone (ww-aim.html). The same table with the same controls, for seat link.seat; the moment a shot
+   leaves the hand its numbers go to the TV instead, and the next position comes back through game.load().
+   far(q): a seat that does not act on this screen: the computer on the TV, everyone else on a phone. */
+function remote(a) {
+  const link = wwTv.link || null,
+    tv = link?.side === 'tv',
+    pad = link?.side === 'pad';
+  if (link) a.ui.unrecorded = true;
+  let sent = 0;
+  return {
+    link,
+    tv,
+    pad,
+    level: link?.level || a.ui?.level,
+    names: link?.names || [],
+    far: (q) => (tv ? q >= link.people : pad && q !== link.seat),
+    // why this phone may not shoot right now, or ''
+    held: () => (tv ? 'TV' : !pad ? '' : sent ? 'TV로 보내는 중이에요' : link.busy ? 'TV를 보세요' : ''),
+    send(v, shot) {
+      if (sent) return;
+      const mark = (sent = performance.now());
+      const free = () => { if (sent === mark) sent = 0; };
+      link.send(shot).then((ok) => { if (!ok) { free(); v.reject('TV 화면이 바뀌었어요 · 다시 해 주세요'); } });
+      setTimeout(free, 5000);
+    },
+    arrived() { sent = 0; },
+    changed() { if (tv) link.changed(); },
+    // game: { actor(), state(), load(state), fire(shot) }; the position a page opens with is loaded at once
+    install(game) {
+      if (!link) return;
+      link.game = game;
+      game.level = a.ui?.level;
+      if (link.state) game.load(link.state);
+      this.changed();
+    },
+    // over: what every phone shows; winner is a seat, or -1 for a draw
+    over(title, winner, lines) { if (link) link.over = { title, winner, lines }; },
+  };
 }
 
 // Power slider with a readable percentage; the studio owns the value.
@@ -614,10 +670,11 @@ sport(
   31,
   '코스를 눌러 조준하고 클럽을 고르세요. 스윙 준비를 누르면 힘 게이지가 움직입니다. 스윙으로 힘을 멈추고, 바늘이 가운데 홈에 올 때 임팩트로 멈추세요. 어긋난 만큼 공이 휘고 짧아집니다. 세 홀을 가능한 한 적은 타수로 홀아웃하세요. 같은 기기 2인은 홀마다 1P, 2P가 차례로 쳐서 총 타수가 적은 쪽이 이깁니다.',
   (a) => {
+    const tele = remote(a);
     const v = table(a, 'turn', () => swing(), {
       aimed: '조준했어요 · 스윙 준비를 누르세요',
       rolling: '샷 진행 중 · 착지 후 다음 샷',
-      wait: () => (moving ? '공이 멈추면 칠 수 있어요' : ''),
+      wait: () => (moving ? '공이 멈추면 칠 수 있어요' : tele.held() || (tele.far(who) ? '다른 사람 차례예요' : '')),
       tapAims: true,
     });
     const holes = [
@@ -627,15 +684,17 @@ sport(
     ];
     // Difficulty (ui.level): a solo course, so the wind sets the challenge: half strength on
     // 쉬움, as printed on 보통, half again as strong on 어려움 (the dial shows the scaled number).
-    const windScale = { easy: 0.5, hard: 1.5, hell: 1.77 }[a.ui?.level] || 1;
+    const windScale = { easy: 0.5, hard: 1.5, hell: 1.77 }[tele.level] || 1;
     if (windScale !== 1) for (const h of holes) h.wind = h.wind.map((w) => w * windScale);
     let hole = 0, count = 0, teed = 0, moving = false, flight = null, height = 0, lipped = false;
     // 같은 기기 2인: on each hole 1P plays it out, then 2P from the same tee; each keeps a card.
-    const duo = !!a.ui?.duo,
-      sheets = [0, 1].map(() => ({ count: 0, cards: [] }));
+    // TV mode: one to four phones play each hole out in turn the same way.
+    const players = tele.link ? tele.link.people : a.ui?.duo ? 2 : 1,
+      duo = !!tele.link || players > 1,
+      sheets = range(players).map(() => ({ count: 0, cards: [] }));
     let who = 0,
       cards = sheets[0].cards;
-    const seatName = (q) => (q ? '2P' : '1P');
+    const seatName = (q) => (tele.link ? tele.names[q] : q ? '2P' : '1P');
     function seat(q) {
       sheets[who].count = count;
       who = q;
@@ -658,14 +717,14 @@ sport(
       LOW = -0.22;
     a.aim = { x: cup().x, y: cup().y };
     function score() {
-      if (duo) a.score([seatName(who) + ' · ' + (hole + 1) + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타 · ' + seatName(1 - who) + ' ' + sheets[1 - who].count + '타']);
+      if (duo) a.score([seatName(who) + ' · ' + (hole + 1) + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타' + range(players).filter((q) => q !== who).map((q) => ' · ' + seatName(q) + ' ' + sheets[q].count + '타').join('')]);
       else a.score([hole + 1 + ' / 3홀', cup().name + ' · PAR ' + cup().par, count + '타']);
     }
     const windText = () => {
       const [wx, wy] = cup().wind;
       return (wx < 0 ? '↙' : wy < 0 ? '↗' : '↘') + ' ' + Math.round(Math.hypot(wx, wy));
     };
-    function prompt() { a.status((duo ? seatName(who) + ' 차례 · ' : '') + club() + (clubIndex===2?' · 그린 경사 '+['↘','↙','↗'][hole]:' · 바람 '+windText()) + ' · 조준 후 스윙 준비'); }
+    function prompt() { a.status((duo && !tele.pad ? seatName(who) + ' 차례 · ' : '') + club() + (clubIndex===2?' · 그린 경사 '+['↘','↙','↗'][hole]:' · 바람 '+windText()) + (tele.tv ? ' · 폰에서 스윙하세요' : tele.pad ? '' : ' · 조준 후 스윙 준비')); }
     score(); prompt();
     // The swing gauge: the notch at 0 (impact), the locked power mark and the needle.
     const gauge = document.createElement('div');
@@ -688,6 +747,8 @@ sport(
     clubKey.before(gauge);
     function swing() {
       if (moving) return '공이 움직이고 있어요';
+      if (!stage && tele.held()) return tele.held();
+      if (!stage && tele.far(who)) return seatName(who) + '의 차례예요';
       if (!stage) {
         if (dist(b, a.aim) < 1) return '공을 보낼 지점을 눌러 주세요';
         target = { ...a.aim }; stage = 'power'; stageAt = a.time; needle = locked = a.power = 0; verdict = null;
@@ -708,6 +769,12 @@ sport(
       stage = null; shotKey.textContent = '스윙 준비'; clubKey.disabled = false;
       verdict = { err, t: a.time };
       paintGauge();
+      if (tele.pad) {
+        a.buzz(a.power > 0.85 ? 'heavy' : 'commit');
+        tele.send(v, { x: target.x, y: target.y, p: a.power, c: clubIndex, e: err });
+        a.status(Math.abs(err) <= 0.03 ? '나이스 샷! · TV를 보세요' : err > 0 ? '일찍 쳤어요 · TV를 보세요' : '늦게 쳤어요 · TV를 보세요');
+        return false;
+      }
       // hit() leaves its own verdict in the status line; false keeps the rolling note off it
       return hit(target, err) || false;
     }
@@ -745,9 +812,11 @@ sport(
       a.buzz(a.power > 0.85 && kind !== 'putt' ? 'heavy' : 'commit');
       if (kind === 'iron') v.spray(b.x, b.y, { color: ['#5d7d3a', '#8a6a3c', '#a9c46b'], count: 7, speed: 70, life: 0.4, size: 2.4 });
       if (kind === 'pv-wedge') v.spray(b.x, b.y, { color: ['#e2c891', '#c9a86f'], count: 14, speed: 90, life: 0.5, size: 2.4 });
+      rest = pack();
       track=[];sampleTrack();flight = plan(pt, { err });
       moving = true; lipped = false; count++; score();
       if (!flight.duration) { roll(flight); flight=null; }
+      tele.changed();
       a.status(miss <= 0.03 ? '나이스 샷!' : (err > 0 ? '일찍 쳤어요 · 오른쪽으로 휘어요' : '늦게 쳤어요 · 왼쪽으로 휘어요'));
     }
     // the ball drops: cup cue, a gold ring and confetti, and a chime for par or better
@@ -864,6 +933,33 @@ sport(
       return ok;
     }
     const shotKey = key(a, '스윙 준비', v.shoot, v);
+    const pack = () => JSON.stringify({ hole, who, club: clubIndex, count, teed, sheets, x: b.x, y: b.y });
+    let rest = '';
+    tele.install({
+      actor: () => (moving ? -1 : who),
+      state: () => (moving ? rest : pack()),
+      load(state) {
+        const s = JSON.parse(state);
+        tele.arrived();
+        hole = s.hole;
+        s.sheets.forEach((q, i) => Object.assign(sheets[i], q));
+        who = s.who; count = s.count; teed = s.teed; cards = sheets[who].cards;
+        clubIndex = s.club; clubKey.textContent = '클럽 · ' + club(); clubKey.disabled = false;
+        moving = false; flight = null; height = 0; track = []; stage = null; shotKey.textContent = '스윙 준비'; needle = locked = 0;
+        paintGauge();
+        Object.assign(b, { x: s.x, y: s.y, vx: 0, vy: 0 });
+        a.aim = { x: cup().x, y: cup().y };
+        score(); prompt();
+      },
+      fire(shot) {
+        if (moving) return;
+        clubIndex = clamp(Math.round(shot.c), 0, 2);
+        a.power = clamp(shot.p, 0, 1);
+        const err = clamp(shot.e, -0.22, 1);
+        verdict = { err, t: a.time };
+        hit({ x: clamp(shot.x, 0, 600), y: clamp(shot.y, 0, 360) }, err);
+      },
+    });
     // The best round, kept by the table's record book when it has one.
     function keepBest() {
       const record = a.ui?.record;
@@ -917,11 +1013,25 @@ sport(
           moving=false;
           holed();
           cards.push(count-teed);
-          if (duo && !who) {
+          if (duo && who < players - 1) {
             // 1P has holed out: 2P tees off on the same hole with the driver.
-            seat(1); track=[]; clubIndex=0; clubKey.textContent='클럽 · '+club();
+            seat(who + 1); track=[]; clubIndex=0; clubKey.textContent='클럽 · '+club();
             Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
-            a.aim={x:cup().x,y:cup().y}; score(); prompt();
+            a.aim={x:cup().x,y:cup().y}; score(); prompt(); tele.changed();
+            return;
+          }
+          if (tele.link && hole === holes.length-1) {
+            seat(who);
+            const order = range(players).sort((x, y) => sheets[x].count - sheets[y].count),
+              best = sheets[order[0]].count,
+              tie = players > 1 && sheets[order[1]].count === best,
+              lines = order.map((q) => seatName(q) + ' ' + sheets[q].count + '타 (' + sheets[q].cards.join('·') + ')'),
+              title = players === 1 ? '3홀 완료 · 총 ' + best + '타' : tie ? '공동 1위 · ' + best + '타' : seatName(order[0]) + ' 승리';
+            tele.over(title, players === 1 ? null : tie ? -1 : order[0], lines);
+            a.score(['3 / 3홀']);
+            a.finish(title, lines.join(' · '));
+            if (typeof cardAudio !== 'undefined') cardAudio.result?.(tie ? 'draw' : 'win');
+            tele.changed();
             return;
           }
           if (duo && hole === holes.length-1) {
@@ -943,8 +1053,8 @@ sport(
           teed=count; hole++;track=[];
           if (duo) { seat(0); clubIndex=0; clubKey.textContent='클럽 · '+club(); }
           Object.assign(b,{x:cup().tee[0],y:cup().tee[1],vx:0,vy:0});
-          a.aim={x:cup().x,y:cup().y}; score(); prompt();
-        } else if (!b.vx && !b.vy) { moving=false; prompt(); a.status(club()+" · 바람 "+windText()+" · 홀까지 "+Math.round(near)+" 남음"); }
+          a.aim={x:cup().x,y:cup().y}; score(); prompt(); tele.changed();
+        } else if (!b.vx && !b.vy) { moving=false; prompt(); tele.changed(); a.status((tele.link ? seatName(who) + ' 차례 · ' : '') + club()+" · 바람 "+windText()+" · 홀까지 "+Math.round(near)+" 남음"); }
       },
       draw(g) {
         v.begin(g);
@@ -977,7 +1087,7 @@ sport(
           g.quadraticCurveTo(10,-31+wave,20,-26+wave*.5); g.lineTo(0,-26); g.fill();
           label(g,hole+1,6,-23,7,'#fff');
         });
-        if (!moving && !v.ended) {
+        if (!moving && !v.ended && !tele.tv && !tele.far(who)) {
           // the guide is windless: where a clean shot would go in still air, never the true landing
           const f=plan(stage ? target : a.aim,{ wind:false, power: stage ? Math.max(.05,needle) : .75 });
           dash(g,b.x,b.y,f.landX,f.landY,'#fff6cdbb',1.6,[2,6]);
@@ -1022,14 +1132,16 @@ for (const id of [32, 35])
       ? '나인볼입니다. 흰 공으로 남은 가장 낮은 번호를 먼저 맞혀야 합니다. 올바른 샷으로 9번을 넣으면 승리합니다. 파울 뒤에는 흰 공 위치를 고를 수 있습니다.'
       : '스트라이커로 내 색 원반을 네 모서리 포켓에 넣으세요. 퀸을 넣으면 다음 한 수 안에 내 돌을 넣어 커버합니다. 내 돌을 먼저 마무리하면 승리합니다.',
     (a) => {
-      const duo = !!a.ui?.duo, me = duo ? '1P' : '나', my = duo ? '1P' : '내', foe = duo ? '2P' : '상대';
-      const theirs = () => turn && !duo;
+      const tele = remote(a), [n0, n1] = tele.names;
+      const duo = !!tele.link || !!a.ui?.duo, me = n0 || (duo ? '1P' : '나'), my = n0 || (duo ? '1P' : '내'), foe = n1 || (duo ? '2P' : '상대');
+      const theirs = () => (tele.link ? tele.far(turn) : turn && !duo);
       const carrom = id === 35,
         stillMoving = carrom ? '원반이 멈추면 칠 수 있어요' : '공이 멈추면 칠 수 있어요';
       const v = table(a, carrom ? 'square' : 'turn', (pt) => hit(pt), {
         dragPlaces: () => placing,
         rolling: carrom ? '스트라이커가 미끄러지는 중…' : '공이 굴러가는 중…',
-        wait: () => (theirs() ? '상대 차례예요 · 잠시만요' : moving ? stillMoving : ''),
+        flip: carrom && tele.pad && tele.link.seat === 1,
+        wait: () => (theirs() ? '상대 차례예요 · 잠시만요' : moving ? stillMoving : tele.held()),
       });
       const pockets = (carrom ? [150, 450] : [25, 300, 575]).flatMap((x) =>
         [25, 335].map((y) => ({ x, y })),
@@ -1130,6 +1242,7 @@ for (const id of [32, 35])
       }
       function shot(pt, power) {
         if (moving) return;
+        rest = pack();
         down = [];
         first = null;
         scratch = false;
@@ -1141,6 +1254,7 @@ for (const id of [32, 35])
         v.sound(carrom ? 'pv-flick' : 'cue', { gain: (0.5 + power * 0.6) * (theirs() ? 0.7 : 1), x: cue.x, y: cue.y });
         if (!carrom) v.spray(cue.x, cue.y, { color: '#7fb4d6', count: 4, speed: 40, life: 0.3, size: 2 });
         if (!theirs()) a.buzz(power > 0.85 ? 'heavy' : 'commit');
+        tele.changed();
       }
       // closing speed of two overlapping bodies, read before collide() separates them
       function closing(p, q) {
@@ -1167,7 +1281,8 @@ for (const id of [32, 35])
       // axes and the power wanders (0.6–0.92). 어려움: the straightest cut over every pocket (and
       // every own piece at carrom), aim error a third as wide, power from the distance.
       function ai() {
-        const level = a.ui?.level;
+        if (tele.pad) return;
+        const level = tele.level;
         // The last disk cannot end the game while the queen is uncovered.
         const seekQueen = carrom && queenOwner === null && pieces[0].live && left(turn)<=3;
         let obj = seekQueen ? pieces[0] : carrom
@@ -1267,6 +1382,8 @@ for (const id of [32, 35])
             if (!pieces.some((v) => v.live && v.side === side)) {
               if (queenOwner !== null) {
                 tally(true);
+                tele.over((side ? foe : me) + ' 승리', side, ['남은 원반 ' + me + ' ' + left(0) + ' · ' + foe + ' ' + left(1), '퀸은 ' + (queenOwner ? foe : me)]);
+                tele.changed();
                 a.finish(
                   (side ? foe : me) + ' 승리',
                   '남은 원반 ' + me + ' ' + left(0) + ' · ' + foe + ' ' + left(1) + ' · 퀸은 ' + (queenOwner ? foe : me),
@@ -1285,6 +1402,8 @@ for (const id of [32, 35])
           if (down.includes(nine)) {
             if (!foul) {
               tally(true);
+              tele.over((turn ? foe : me) + ' · 9번 포켓 승리', turn, ['넣은 공 ' + me + ' ' + sunk[0] + ' · ' + foe + ' ' + sunk[1]]);
+              tele.changed();
               a.finish(
                 (turn ? foe : me) + ' · 9번 포켓 승리',
                 '넣은 공 ' + me + ' ' + sunk[0] + ' · ' + foe + ' ' + sunk[1],
@@ -1314,6 +1433,7 @@ for (const id of [32, 35])
         } else if (turn === 0 && mover === 1 && !crowned) v.sound('turn', { gain: 0.6, delay: 0.15 });
         if (down.length && !foul) a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-tally-side b'), 'bump');
         if (theirs()) a.after(0.65, ai);
+        tele.changed();
       }
       if (carrom) resetCue();
       a.aim = carrom ? { x: 300, y: 180 } : { x: 395, y: 180 };
@@ -1340,6 +1460,7 @@ for (const id of [32, 35])
       const hit = (pt) => {
         if (theirs()) return '상대 차례예요 · 잠시만요';
         if (moving) return stillMoving;
+        if (tele.held()) return tele.held();
         if (placing) {
           const pos = { x: clamp(pt.x, 35, 565), y: clamp(pt.y, 35, 325) };
           if (
@@ -1356,9 +1477,52 @@ for (const id of [32, 35])
           info();
           return false;
         }
+        if (tele.pad) {
+          a.buzz(a.power > 0.85 ? 'heavy' : 'commit');
+          a.status('쳤어요 · TV를 보세요');
+          tele.send(v, { x: pt.x, y: pt.y, p: a.power, cx: cue.x, cy: cue.y });
+          return false;
+        }
         shot(pt, a.power);
       };
       key(a, '샷', v.shoot, v);
+      const pack = () => JSON.stringify({ turn, queenOwner, cover, freeCue, recap, sunk, cue: [cue.x, cue.y], at: pieces.map((b) => [b.x, b.y, b.live ? 1 : 0]) });
+      let rest = '';
+      tele.install({
+        actor: () => (v.ended || moving || theirs() ? -1 : turn),
+        state: () => (moving ? rest : pack()),
+        load(state) {
+          const s = JSON.parse(state);
+          tele.arrived();
+          ({ turn, queenOwner, cover, freeCue, recap } = s);
+          sunk[0] = s.sunk[0]; sunk[1] = s.sunk[1];
+          Object.assign(cue, { x: s.cue[0], y: s.cue[1], vx: 0, vy: 0 });
+          s.at.forEach(([x, y, live], i) => Object.assign(pieces[i], { x, y, live: !!live, vx: 0, vy: 0 }));
+          moving = placing = scratch = false;
+          down = [];
+          const goal = lowest();
+          a.aim = carrom || !goal ? { x: 300, y: 180 } : { x: goal.x, y: goal.y };
+          info();
+          if (tele.tv && theirs()) a.after(0.65, ai);
+        },
+        fire(s) {
+          if (moving || theirs()) return;
+          // the cue ball in hand, or the striker along its base line: only where the table allows it
+          const clear = (x, y, gap) => !pieces.some((b) => b.live && Math.hypot(b.x - x, b.y - y) < b.r + cue.r + gap);
+          if (carrom) {
+            const x = clamp(s.cx, 175, 425);
+            if (clear(x, cue.y, 0)) cue.x = x;
+          } else if (freeCue) {
+            const x = clamp(s.cx, 35, 565), y = clamp(s.cy, 35, 325);
+            if (clear(x, y, 0) && !pockets.some((p) => Math.hypot(p.x - x, p.y - y) < 20)) Object.assign(cue, { x, y });
+          }
+          a.power = clamp(s.p, 0.05, 1);
+          const pt = { x: s.x, y: s.y };
+          if (dist(pt, cue) < 0.01) return;
+          shot(pt, a.power);
+          v.fired();
+        },
+      });
       const felt = carrom ? [136, 17, 328, 326] : [17, 17, 566, 326],
         box = carrom ? [138, 19, 462, 341] : [19, 19, 581, 341];
       // The table itself never changes: wood, cloth, cushions, sights and pocket mouths are painted
@@ -1635,7 +1799,7 @@ for (const id of [32, 35])
         }
       }
       function guide(g) {
-        if (moving || theirs() || v.ended) return;
+        if (moving || theirs() || v.ended || tele.tv) return;
         if (placing) {
           // a see-through cue ball under the finger: green where it may go, red on a ball or pocket
           const pos = { x: clamp(a.aim.x, 35, 565), y: clamp(a.aim.y, 35, 325) },
@@ -2440,10 +2604,11 @@ sport(
   34,
   '목표 지점을 향해 위로 밀어 다트를 던지거나, 목표를 누른 뒤 던지기를 누르세요. 흔들림을 감안해 3발씩 던집니다. 301점을 정확히 0으로 만들면 승리하며, 초과하면 그 차례의 점수가 취소됩니다.',
   (a) => {
-    const duo = !!a.ui?.duo, me = duo ? '1P' : '나', my = duo ? '1P' : '내', foe = duo ? '2P' : '상대';
-    const theirs = () => p && !duo;
+    const tele = remote(a), [n0, n1] = tele.names;
+    const duo = !!tele.link || !!a.ui?.duo, me = n0 || (duo ? '1P' : '나'), my = n0 || (duo ? '1P' : '내'), foe = n1 || (duo ? '2P' : '상대');
+    const theirs = () => (tele.link ? tele.far(p) : p && !duo);
     const v = table(a, 'square', null, {
-      wait: () => (theirs() ? '상대가 던지는 중이에요' : ''),
+      wait: () => (theirs() ? '상대가 던지는 중이에요' : tele.held()),
     });
     const order = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5],
       left = [301, 301];
@@ -2576,6 +2741,16 @@ sport(
       g.restore();
     }
     function toss(point) {
+      if (tele.pad) {
+        if (tele.held()) return v.reject(tele.held());
+        // the dart is seen in the board on this phone too, then the TV scores it
+        marks = n ? marks : [];
+        marks.push({ ...point, p, tag: worth(point).tag });
+        v.sound('dart', { gain: 0.8 });
+        a.buzz('commit');
+        tele.send(v, { x: point.x, y: point.y });
+        return;
+      }
       last = point;
       const dx = point.x - 300,
         dy = point.y - 180,
@@ -2606,6 +2781,8 @@ sport(
       note = (duo ? (p ? foe : me) + ' ' : p ? '상대 ' : '방금 ') + hitText;
       if (left[p] === 0) {
         tally(true);
+        tele.over((p ? foe : me) + ' 승리', p, ['301 체크아웃 · 마지막 ' + hitText, me + ' ' + left[0] + ' · ' + foe + ' ' + left[1]]);
+        tele.changed();
         a.finish(
           (p ? foe : me) + ' 승리 · 301 체크아웃',
           '마지막 ' + hitText + ' · 남은 점수 ' + (p ? me + ' ' + left[0] : foe + ' ' + left[1]),
@@ -2631,14 +2808,18 @@ sport(
         if (!theirs() && !recent[thrower].bust) v.sound('turn', { gain: 0.6, delay: 0.35 });
       }
       info();
+      tele.changed();
       a.ui.fx?.(document.querySelectorAll('#score .pv-seg, .pv-tally-side b'), 'bump');
-      if (theirs())
+      aiThrows();
+    }
+    function aiThrows() {
+      if (theirs() && !tele.pad)
         a.after(0.55, () => {
           // Difficulty (ui.level). 보통: the 20 (or the checkout number) with ±0.115 rad of drift,
           // anywhere from the inner single to the outer single, trebles by chance. 쉬움: three times
           // the drift, and the outer single only (no trebles). 어려움: a third of the drift, the
           // treble ring of the 20 (hit 10 times in 16) while far out, then a treble, double or single that finishes or sets up.
-          const level = a.ui?.level, need = left[1];
+          const level = tele.level, need = left[1];
           let goal = need <= 20 ? need : 20,
             r = need <= 20 ? 107 + random(20) : 80 + random(26),
             drift = 0.115;
@@ -2793,6 +2974,23 @@ sport(
     });
     // left of 던지기 on screen (CSS order), so 던지기 keeps the thumb's edge and its place first in the row
     breath.classList.add('pv-breath');
+    tele.install({
+      actor: () => (v.ended || theirs() ? -1 : p),
+      state: () => JSON.stringify({ p, n, start, left, note, recent: recent.map((r) => ({ list: [...r], bust: !!r.bust })), marks: marks.map((m) => [m.x, m.y, m.p, m.tag]) }),
+      load(state) {
+        const s = JSON.parse(state);
+        tele.arrived();
+        ({ p, n, start, note } = s);
+        left[0] = s.left[0]; left[1] = s.left[1];
+        s.recent.forEach((r, k) => { recent[k] = [...r.list]; if (r.bust) recent[k].bust = true; });
+        marks = s.marks.map(([x, y, by, tag]) => ({ x, y, p: by, tag }));
+        info();
+        if (tele.tv) aiThrows();
+      },
+      fire(s) {
+        if (!v.ended && !theirs()) toss({ x: clamp(s.x, 0, 600), y: clamp(s.y, 0, 360) });
+      },
+    });
     return {
       down: v.down,
       move: v.move,
@@ -2815,7 +3013,7 @@ sport(
           g.fill();
           label(g, m.tag, m.x - 1, m.y + 15.5, 9.5, m.p ? '#bfe6ee' : '#fff1c4');
         }
-        if (!theirs() && !v.ended) {
+        if (!theirs() && !v.ended && !tele.tv && !tele.held()) {
           const q = wobble(),
             preview = worth(a.aim),
             k = sway(),
@@ -2854,9 +3052,10 @@ sport(
   38,
   '양쪽 끝에서 번갈아 스톤 열 개씩 쏩니다. 인턴(오른쪽)·아웃턴(왼쪽) 회전을 고르면 스톤이 멈출 즈음 그쪽으로 휩니다. 내 스톤이 미끄러지는 동안 화면을 빠르게 문지르거나 스위핑 키를 누르면 덜 감속하고 덜 휩니다. 한 엔드 약식 경기입니다. 하우스에 닿은 스톤 중 상대의 가장 가까운 스톤보다 중앙에 가까운 스톤마다 1점입니다. 양 팀 최단 거리가 같거나 모두 밖이면 무승부입니다.',
   (a) => {
-    const duo = !!a.ui?.duo, me = duo ? '1P' : '나', my = duo ? '1P' : '내', foe = duo ? '2P' : '상대';
+    const tele = remote(a), [n0, n1] = tele.names;
+    const duo = !!tele.link || !!a.ui?.duo, me = n0 || (duo ? '1P' : '나'), my = n0 || (duo ? '1P' : '내'), foe = n1 || (duo ? '2P' : '상대');
     // The computer's turn; with 같은 기기 2인 both seats throw from the near end.
-    const theirs = () => turn && !duo;
+    const theirs = () => (tele.link ? tele.far(turn) : turn && !duo);
     // Two cameras: the 5:3 sheet, and on a portrait phone a tall 4:5 sheet seen from closer, so the
     // house and the stones are drawn about half again as large.
     const flat = laneCamera(341,39,1.55,.98),
@@ -2866,7 +3065,7 @@ sport(
       aimed: '방향을 정했어요 · 던지기로 던져요',
       rolling: '스톤이 미끄러지는 중…',
       // while my stone slides the key sweeps, so it stays awake
-      wait: () => (theirs() ? '상대가 던지는 중이에요' : busy && !sweepable() ? '스톤이 멈추면 던질 수 있어요' : ''),
+      wait: () => (theirs() ? '상대가 던지는 중이에요' : busy && !sweepable() ? '스톤이 멈추면 던질 수 있어요' : sweepable() ? '' : tele.held()),
       view(mode) {
         camera = mode === 'rink' ? tall : flat;
         a.aim = camera.project(300, 180);
@@ -2881,8 +3080,9 @@ sport(
     a.aim = camera.project(target.x,target.y);
     // spin: +1 in-turn (curls right as seen by the thrower), -1 out-turn; the opponent throws straight
     let spin = 1, sweepUntil = -1, rub = [], brushAt = -1, slider = null;
-    const sweepable = () => !theirs() && busy && slider && (slider.vx || slider.vy);
+    const sweepable = () => (tele.pad ? !!tele.link.sweep && !theirs() : !theirs() && busy && slider && (slider.vx || slider.vy));
     function launch(pt, power) {
+      rest = pack();
       const b = ball(theirs() ? 535 : 65, 180, 12, team[turn], { p: turn, spin: theirs() ? 0 : spin });
       shoot(b, pt, 100 + power * 650);
       b.v0 = Math.hypot(b.vx, b.vy);
@@ -2894,6 +3094,7 @@ sport(
       v.sound('rock', { gain: 0.35 * soft, pitch: -6 });
       a.seq('ice', clamp(Math.round(2 + power * 6), 3, 8), { step: 0.42, fall: 0.8, gain: (0.55 + power * 0.45) * soft, delay: 0.05 });
       if (!theirs()) a.buzz(power > 0.85 ? 'heavy' : 'commit');
+      tele.changed();
     }
     let assist=false;
     const assistKey=a.button('목표 거리',()=>{
@@ -2915,7 +3116,12 @@ sport(
     // Sweeping: a quick rub on the screen, or a press of the key, polishes the ice for a moment.
     function sweep(from) {
       if (!sweepable()) return false;
-      sweepUntil = a.time + (from === 'key' ? 0.4 : 0.25);
+      if (tele.pad) {
+        // each brush stroke is one message; the TV sweeps on until the next can have arrived
+        if (!tele.held()) { tele.send(v, { w: 1 }); a.sfx('sweep', { gain: 0.5 }); a.buzz('tap'); }
+        return true;
+      }
+      sweepUntil = a.time + (from === 'pad' ? 0.7 : from === 'key' ? 0.4 : 0.25);
       if (a.time - brushAt > 0.12) {
         brushAt = a.time;
         const at = camera.project(slider.x + 30, slider.y);
@@ -2951,12 +3157,30 @@ sport(
     a.force();
     meter(a);
     tally();
-    a.status('방향을 정하고 뒤로 당겼다 놓아 발사하세요');
+    a.status(tele.tv ? me + ' 차례 · 폰에서 던지세요' : '방향을 정하고 뒤로 당겼다 놓아 발사하세요');
     const hit = (pt) => {
       if (theirs()) return '상대가 던지는 중이에요';
       if (busy) return '스톤이 멈추면 던질 수 있어요';
+      if (tele.held()) return tele.held();
+      if (tele.pad) {
+        a.buzz(a.power > 0.85 ? 'heavy' : 'commit');
+        a.status('던졌어요 · TV를 보세요');
+        tele.send(v, { x: pt.x, y: pt.y, p: a.power, s: spin });
+        return false;
+      }
       launch(pt, a.power);
     };
+    // how the game stands, for the status line
+    function info() {
+      const lead = leader,
+        houseNow = stones.filter(inHouse),
+        rival = lead ? Math.min(Infinity, ...houseNow.filter((b) => b.p !== lead.p).map((b) => dist(b, target))) : 0,
+        pts = lead ? houseNow.filter((b) => b.p === lead.p && dist(b, target) < rival).length : 0;
+      a.status(
+        (theirs() ? (tele.pad ? tele.names[turn] + '의 차례' : '상대가 던져요') : (duo ? (turn ? foe : me) : '내') + ' 차례 · ' + (tele.tv ? '폰에서 던지세요' : '하우스로 던지세요')) +
+          ' · 남은 ' + (20 - stones.length) + '투' + (lead && pts ? ' · 현재 ' + (lead.p ? foe : my) + ' ' + pts + '점' : ' · 현재 0점'),
+      );
+    }
     // The sheet never changes within a view, so it is painted once: walnut surround, pebbled ice,
     // lines and the house.
     function sheet(q) {
@@ -3055,6 +3279,45 @@ sport(
     };
     const stoneArt = [paintStone('#d36247', '#8a3423'), paintStone('#349eab', '#1c6672')];
     const throwKey = key(a, '던지기', () => (sweepable() ? sweep('key') : v.shoot()), v);
+    function aiThrows() {
+      if (theirs() && !tele.pad)
+              // Difficulty (ui.level): 보통 aims within ±25 of the button with a weight from 0.23 to
+              // 0.36; 쉬움 ±50 and 0.19 to 0.41; 어려움 ±10 and 0.268 to 0.298 (a draw to the button).
+              a.after(0.5, () => {
+                const level = tele.level;
+                if (level === 'easy') launch({ x: target.x, y: 130 + random(100) }, 0.19 + Math.random() * 0.22);
+                else if ((level === 'hard' || level === 'hell')) launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
+                else launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13);
+              });
+    }
+    const pack = () => JSON.stringify({ turn, at: stones.map((b) => [b.x, b.y, b.p]) });
+    let rest = '';
+    tele.install({
+      // the thrower keeps the word while the stone slides: a phone sweeps with it
+      actor: () => (v.ended || (busy ? !sweepable() : theirs()) ? -1 : turn),
+      sweep: () => !!(busy && sweepable()),
+      state: () => (busy ? rest : pack()),
+      load(state) {
+        const s = JSON.parse(state);
+        tele.arrived();
+        turn = s.turn;
+        stones.splice(0, 99, ...s.at.map(([x, y, by]) => ball(x, y, 12, team[by], { p: by, spin: 0 })));
+        busy = false;
+        slider = null;
+        leader = shotRock() || null;
+        tally();
+        if (tele.pad && tele.link.sweep) a.status('스톤이 미끄러집니다 · 빠르게 문지르면 스위핑');
+        else info();
+        if (tele.tv) aiThrows();
+      },
+      fire(s) {
+        if (s.w) return void sweep('pad');
+        if (busy || theirs()) return;
+        spin = s.s < 0 ? -1 : 1;
+        launch({ x: s.x, y: s.y }, clamp(s.p, 0.08, 1));
+        v.fired();
+      },
+    });
     let grip = null;
     return {
       down(p) {
@@ -3149,6 +3412,8 @@ sport(
             const countInHouse = (q) => all.filter((b) => b.p === q).length,
               house = '하우스 안 스톤 ' + me + ' ' + countInHouse(0) + ' · ' + foe + ' ' + countInHouse(1);
             if (!leader) {
+              tele.over('무승부', -1, [house]);
+              tele.changed();
               a.finish('무승부', house);
               if (typeof cardAudio !== 'undefined') cardAudio.result?.('draw');
               return;
@@ -3156,6 +3421,8 @@ sport(
             const p = all[0].p,
               other = all.find((b) => b.p !== p),
               points = all.filter((b) => b.p === p && (!other || dist(b, target) < dist(other, target))).length;
+            tele.over((p ? foe : me) + ' · ' + points + '점으로 승리', p, [house]);
+            tele.changed();
             a.finish((p ? foe : me) + ' · '+points+'점으로 승리', house);
             // the counting stones light up one by one, then the result
             all.filter((b) => b.p === p).slice(0, points).forEach((b, k) => {
@@ -3166,24 +3433,10 @@ sport(
             if (typeof cardAudio !== 'undefined') cardAudio.result?.(p && !duo ? 'loss' : 'win');
             buzz(p && !duo ? 'lose' : 'win');
           } else {
-            const lead = leader;
-            const houseNow=stones.filter(inHouse);
-            const rival=lead?Math.min(Infinity,...houseNow.filter(b=>b.p!==lead.p).map(b=>dist(b,target))):0;
-            const pts=lead?houseNow.filter(b=>b.p===lead.p&&dist(b,target)<rival).length:0;
-            a.status(
-              (theirs() ? '상대가 던져요' : (duo ? (turn ? foe : me) : '내') + ' 차례 · 하우스로 던지세요') +
-                ' · 남은 '+(20-stones.length)+'투'+(lead&&pts?' · 현재 '+(lead.p?foe:my)+' '+pts+'점':' · 현재 0점'),
-            );
+            info();
+            tele.changed();
             if (!theirs()) v.sound('turn', { gain: 0.6, delay: 0.15 });
-            if (theirs())
-              // Difficulty (ui.level): 보통 aims within ±25 of the button with a weight from 0.23 to
-              // 0.36; 쉬움 ±50 and 0.19 to 0.41; 어려움 ±10 and 0.268 to 0.298 (a draw to the button).
-              a.after(0.5, () => {
-                const level = a.ui?.level;
-                if (level === 'easy') launch({ x: target.x, y: 130 + random(100) }, 0.19 + Math.random() * 0.22);
-                else if ((level === 'hard' || level === 'hell')) launch({ x: target.x, y: 170 + random(21) }, 0.268 + Math.random() * 0.03);
-                else launch({ x: target.x, y: 155 + random(50) }, 0.23 + Math.random() * 0.13);
-              });
+            aiThrows();
           }
         }
       },
@@ -3200,20 +3453,20 @@ sport(
           }
           g.stroke();g.setLineDash([]);
         }
-        if(!theirs() && !busy && !v.ended) {
+        if(!theirs() && !busy && !v.ended && !tele.tv && !sweepable()) {
           const from=camera.project(65,180);
           dash(g,from.x,from.y,a.aim.x,a.aim.y,'#344c60cc',1.8,[4,5]);
           reticle(g,a.aim.x,a.aim.y);
         }
         const shown=[...stones];
-        if(!theirs() && !busy && !v.ended) shown.push({x:65,y:180,p:turn});
+        if(!theirs() && !busy && !v.ended && !(tele.pad && sweepable())) shown.push({x:65,y:180,p:turn});
         // the throw key sweeps while my stone slides
         const label = sweepable() ? '스위핑' : '던지기';
         if (throwKey.textContent !== label) {
           throwKey.textContent = label;
           throwKey.classList.toggle('is-sweep', label === '스위핑');
         }
-        if(!theirs() && !busy && !v.ended) {
+        if(!theirs() && !busy && !v.ended && !tele.tv && !sweepable()) {
           // the chosen turn, next to the aim mark
           tagPill(g,v,spin > 0 ? '↻ →' : '← ↺',a.aim.x + v.px(spin > 0 ? 24 : -24),a.aim.y - v.px(14),'#10241ecc',15);
         }

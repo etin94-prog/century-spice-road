@@ -189,6 +189,61 @@
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
   };
+  // The World tables draw this seat's own picture of the table; ww-pad.html shows it with the game's own pieces.
+  let table = null;
+  function drawTable() {
+    const now = view;
+    table ??= new Promise((ok, bad) => {
+      document.body.classList.add("pad-table");
+      const frame = make("iframe", "pad-frame");
+      frame.title = "내 화면";
+      frame.onload = () => {
+        const api = frame.contentWindow.WwPad;
+        if (!api) return bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요."));
+        api.onPick = (i) => { const m = view.moves.find((x) => x.i === i); if (!m || !view.mine) return false; cue("tap"); return request({ i: m.i, l: m.l }); };
+        api.onWhy = (text, aim) => { if (aim) cue("tap"); else if (view.mine) cue("refused"); $("padPrompt").textContent = view.mine || aim ? text : view.prompt; };
+        ok(api);
+      };
+      frame.src = "ww-pad.html?game=" + Number(now.game);
+      $("padPlay").append(frame);
+    });
+    document.body.classList.toggle("pad-ended", !!now.over);
+    table.then((api) => { if (view === now) api.show(now.page, now.mine); }, broken);
+  }
+  // The aim tables (golf, billiards, darts, carrom, curling): this seat's own table with its own controls (ww-aim.html).
+  let aimTable = null;
+  function drawSport() {
+    aimTable ??= new Promise((ok, bad) => {
+      document.body.classList.add("pad-table", "pad-sport");
+      const frame = make("iframe", "pad-frame"), late = setTimeout(() => bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요.")), 20000);
+      frame.title = "내 화면";
+      const ready = () => {
+        const api = frame.contentWindow?.WwAim;
+        if (!api) return false;
+        clearTimeout(late);
+        api.onShot = (shot) => request({ aim: shot });
+        const feel = () => { const o = TvPadFeel.options; api.feel({ sound: o.sound, volume: o.soundVolume, vibrate: o.vibrate }); };
+        feel();
+        addEventListener("pad-feel", feel);
+        ok(api);
+        return true;
+      };
+      frame.onload = () => { if (!ready()) frame.contentWindow.addEventListener("ww-aim", ready, { once: true }); };
+      frame.src = "ww-aim.html?game=" + Number(view.game);
+      $("padPlay").append(frame);
+    });
+    const now = view;
+    document.body.classList.toggle("pad-ended", !!now.over);
+    aimTable.then((api) => { if (view === now) api.show(now); }, broken);
+  }
+  // The real-time tables (tennis, air hockey, tanks, Speed …): touches go straight to the TV (tv-pad-live.js, tv-link.js).
+  let liveReady = null;
+  function drawLive() {
+    document.body.classList.add("pad-table", "pad-live");
+    liveReady ??= loadFile("tv-link.js?v=1").then(() => loadFile("tv-pad-live.js?v=1"));
+    const now = view;
+    liveReady.then(() => { if (view === now) TvPadLive.show(now, (action) => TvRoom.send(roomId, seat, now.rev, action).then(() => true, () => false)); }, broken);
+  }
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
@@ -206,9 +261,12 @@
     show("padPlay");
     $("padTitle").textContent = view.title;
     $("padSeat").textContent = view.name + " · " + (view.seat + 1) + "번 자리";
-    document.body.classList.toggle("mine", view.mine);
-    $("padTurn").textContent = view.turn;
-    $("padPrompt").textContent = view.prompt;
+    const live = view.kind === "live";
+    if (!live) {
+      document.body.classList.toggle("mine", view.mine);
+      $("padTurn").textContent = view.turn;
+      $("padPrompt").textContent = view.prompt;
+    }
     const cards = view.kind === "cards", over = !!view.over;
     // Being asked for the next deal is not a turn: the result has its own signal.
     if (cards) {
@@ -216,7 +274,8 @@
       else if (view.mine && !wasMine && !over) TvPadOptions.turn();
     } else {
       // Other tables: the phone's own settings (tv-pad-feel.js). Boards bring the original page and its own signals.
-      if (view.mine && !wasMine) cue("turn");
+      // At a real-time table "mine" only means that the TV waits for this phone's half of the handshake.
+      if (view.mine && !wasMine && !live) cue("turn");
       if (over && !ended) cue(view.over.win ? "win" : view.over.win === false ? "lose" : "end");
     }
     ended = over;
@@ -235,6 +294,9 @@
 
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
     else if (view.kind === "aim") drawAim();
+    else if (view.kind === "table") drawTable();
+    else if (view.kind === "sport") drawSport();
+    else if (live) drawLive();
     else drawMoves();
 
     const info = $("padInfo").querySelector("div");

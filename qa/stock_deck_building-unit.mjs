@@ -696,4 +696,51 @@ test('P8.1b: 커버드콜 뒤 분할 매도 6회 + 최종 매도해도 공짜 �
   assert.ok(Math.abs(E.totalAssets(st) - totalBefore) <= 5, `Expected ~0 net gain, got ${E.totalAssets(st) - totalBefore}`);
 });
 
+test('수급 5장 돌파와 재생 순서, 거래소 가격 제한',()=>{
+  const st=fresh(Array(5).fill('bullpush'));
+  for(let i=0;i<5;i++) assert.ok(E.playCard(st,0,'semi').ok);
+  assert.equal(st.today.flows.length,5);
+  assert.equal(st.today.flows[0].pressure.semi,.02);
+  assert.equal(E.combos(st).list[0].id,'breakout');
+  near(E.pressureEffect(st,'semi'),st.pressure.semi*2.5,1e-9);
+  near(close(st).moves.semi,.30,1e-9);
+  assert.equal(st.today.flows,undefined);
+});
+
+test('8주 승리 → 무한 보상 → 9주 이후에도 주간 결산',()=>{
+  const st=fresh([]);
+  assert.equal(E.enterEndless(st),false);
+  st.week=8; st.day=4; st.cash=90000000;
+  close(st);
+  assert.equal(st.phase,'won');
+  assert.ok(E.enterEndless(st));
+  assert.ok(!E.enterEndless(st));
+  E.pickReward(st,-1);
+  E.nextWeek(st);
+  assert.equal(st.week,9);
+  assert.ok(E.weekTarget(st)>E.targetFor(st,8));
+  st.day=4;close(st);
+  assert.equal(st.phase,'reward');
+  st.week=12;st.day=3;
+  assert.ok(E.isWitching(st));
+});
+
+test('명인 단계별 주문권, 목요일 손패와 되돌림',()=>{
+  const runs=Array.from({length:5},(_,i)=>E.createRun({seed:'RANK',difficulty:'master'+(i+1)}));
+  assert.equal(runs[2].energy,runs[1].energy-1);
+  for(const st of runs) {
+    st.day=2;st.pressure={semi:.04};close(st);
+  }
+  assert.equal(runs[3].hand.length,runs[2].hand.length-1);
+  near(runs[4].revert.semi,runs[3].revert.semi*1.5,1e-9);
+});
+
+test('가치 투자자 곰 수급은 인버스 이익에만 8% 추가',()=>{
+  const st=fresh(['inverse','bearpush'],{kospi:-.02},'value');
+  E.playCard(st,0);E.playCard(st,0,'semi');
+  const v=st.positions[0].value;
+  close(st);
+  near(st.positions[0].value,v*(1+.02*1.08));
+});
+
 console.log(`\n${n} / ${n} PASS`);

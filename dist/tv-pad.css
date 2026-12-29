@@ -102,3 +102,55 @@ header:has(#padGear) #padSeat{margin-left:auto}
 /* 6 nimmt!: the bull-head count in its enamel corner, as table-sculpt.css prints it on the table. */
 .pad-faces.salon .piece>.penalty-seal{position:absolute;inset:auto 0 0 auto;background:var(--enamel);border-radius:50% 0 26% 0;color:#fff;
   font:bold 11px/13px system-ui;min-width:14px;text-align:center;box-shadow:0 0 0 1px #ffe8bc}
+/* World tables (ww-pad.html): the seat's own picture of the table fills the phone under the turn line. */
+body.pad-table #pad{display:flex;flex-direction:column;height:100dvh;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+body.pad-table #padPlay:not([hidden]){flex:1;min-height:0;display:flex!important;flex-direction:column;gap:6px}
+body.pad-table #padTurn{font-size:18px;padding:7px 12px}
+body.pad-table #padPrompt{margin:0 2px;min-height:1.45em}
+body.pad-table :is(#padInfo,#padLog,#padMoves,#padHand:empty){display:none}
+body.pad-table .pad-frame{flex:1;min-height:0;width:100%;border:0;border-radius:12px;background:#163b37}
+body.pad-table.pad-ended .pad-frame{display:none}
+/* sideways the turn, the hint and the settings share one line, so the table gets nearly the whole height */
+@media (orientation:landscape) and (max-height:560px){
+  body.pad-table:has(#padGear) #pad{padding-top:4px;padding-bottom:4px}
+  body.pad-table:has(#padGear) header{height:0;margin:0;z-index:2}
+  body.pad-table:has(#padGear) header :is(strong,#padSeat){display:none}
+  body.pad-table:has(#padGear) header #padGear{position:absolute;right:0;top:0;min-height:36px;height:36px}
+  body.pad-table:has(#padGear) #padPlay:not([hidden]){display:grid!important;grid-template:"turn prompt" 36px "frame frame" minmax(0,1fr)/auto minmax(0,1fr);gap:4px 10px;align-items:stretch}
+  body.pad-table:has(#padGear) #padTurn{grid-area:turn;font-size:15px;padding:0 12px;display:flex;align-items:center}
+  body.pad-table:has(#padGear) #padPrompt{grid-area:prompt;margin:0 54px 0 0;align-self:center;font-size:14px;line-height:1.2;max-height:34px;overflow:hidden}
+  body.pad-table:has(#padGear) :is(.pad-frame,#padHand){grid-area:frame;height:100%}
+}
+/* the aim tables say everything in their own turn line */
+body.pad-sport #padPrompt:empty{display:none}
+/* the real-time tables (tv-pad-live.js): the live picture under the finger, the keys under the thumb */
+body.pad-live{overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.pad-live #padHand{display:none}
+.live{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.live-field{position:relative;overflow:hidden;flex:0 1 auto;width:100%;max-height:100%;aspect-ratio:var(--shape,1.667);margin:0 auto;border:3px solid #3c544b;border-radius:12px;background:#163b37;touch-action:none}
+.live-field.cards{flex:1;aspect-ratio:auto;border:0;display:flex}
+.live-field video{position:absolute;top:0;height:100%;object-fit:fill;pointer-events:none}
+.live-field .live-hint{position:absolute;inset:auto 0 8px;margin:0;text-align:center;color:#f3ead6cc;font-size:14px;pointer-events:none}
+.live.up .live-hint{display:none}
+body.mine .live-field{border-color:var(--mine)}
+.live.away :is(.live-field,.live-keys){opacity:.72}
+.live-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;flex:0 0 auto}
+.live-keys[hidden]{display:none}
+@media (orientation:portrait){.live{justify-content:flex-end}.live-keys>:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}}
+.live-key{min-height:76px;font-size:19px;font-weight:700;touch-action:none;line-height:1.2}
+.live-key.hot{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.live-key.on{background:var(--gold);color:#1b1407}
+.live-key.off{opacity:.45}
+.live-key.down{background:var(--mine);color:#fff;transform:translateY(2px)}
+.live-end{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:18px;text-align:center;background:#14201cee;border-radius:12px}
+.live-end[hidden]{display:none}
+.live-end strong{font-size:22px;line-height:1.4;word-break:keep-all}.live-end.win strong{color:var(--gold)}
+.live-end button{max-width:320px}
+body.pad-live :is(#padTurn,#padPrompt){overflow:hidden;text-overflow:ellipsis;word-break:keep-all}
+@media (orientation:landscape) and (max-height:560px){
+  body.pad-live:has(#padGear) .live{grid-area:frame;flex-direction:row;align-items:center;gap:12px}
+  body.pad-live:has(#padGear) .live-field:not(.cards){flex:0 1 auto;height:min(100%,calc((100vw - 200px)*.6));width:auto;margin:0}
+  body.pad-live:has(#padGear) .live-keys{flex:1 1 150px;min-width:140px;grid-template-columns:1fr;align-self:center}
+  body.pad-live:has(#padGear) .live-key{min-height:clamp(44px,17dvh,76px);font-size:17px}
+  body.pad-live:has(#padGear) .live-field.cards{height:100%}
+}

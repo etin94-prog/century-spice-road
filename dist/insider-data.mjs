@@ -36,37 +36,37 @@ export const DIFFICULTIES = [
   },
   {
     id: 'junior', ko: '주니어', en: 'Junior', weeks: 8,
-    targets: [1400, 2200, 4000, 8000, 17000, 38000, 85000, 180000],
+    targets: [1210, 1620, 2220, 3150, 4450, 6350, 9200, 13300],
     perkBase: 14, pillBase: 3, perkStep: 3, pillStep: 1, skipTokens: 10, week1Event: false,
     desc: '확장 런 · 8주(40일) · 장기 시너지 필요'
   },
   {
     id: 'senior', ko: '시니어', en: 'Senior', weeks: 8,
-    targets: [1500, 2600, 5600, 14000, 36000, 95000, 240000, 580000],
+    targets: [1270, 1770, 2480, 3550, 5100, 7400, 10700, 15600],
     perkBase: 22, pillBase: 4, perkStep: 4, pillStep: 1, skipTokens: 9, week1Event: false,
     desc: '상급 · 8주(40일) · 상점가·목표 상승'
   },
   {
     id: 'director', ko: '디렉터', en: 'Director', weeks: 8,
-    targets: [1600, 3000, 7000, 19000, 55000, 160000, 450000, 1200000],
+    targets: [1280, 1800, 2540, 3650, 5300, 7650, 11200, 16600],
     perkBase: 22, pillBase: 4, perkStep: 5, pillStep: 2, skipTokens: 9, week1Event: false,
     desc: '임원급 · 8주(40일) · 강한 인플레이션'
   },
   {
     id: 'chairman', ko: '의장', en: 'Chairman', weeks: 8,
-    targets: [1700, 3500, 9000, 27000, 85000, 280000, 900000, 2800000],
+    targets: [1360, 1960, 2880, 4230, 6250, 9300, 13900, 20900],
     perkBase: 24, pillBase: 4, perkStep: 5, pillStep: 2, skipTokens: 8, week1Event: false,
     desc: '최상급 · 8주(40일) · 정교한 콤보·토큰 관리 필수'
   },
   {
     id: 'oligarch', ko: '올리가르히', en: 'Oligarch', weeks: 8,
-    targets: [1800, 4000, 11500, 38000, 130000, 460000, 1600000, 5500000],
+    targets: [1390, 2080, 3150, 4800, 7350, 11200, 17200, 26000],
     perkBase: 25, pillBase: 5, perkStep: 5, pillStep: 2, skipTokens: 8, week1Event: false,
     desc: '최고 표준 난이도 · 캐릭터+ 업적 도전'
   },
   {
     id: 'oligarch_plus', ko: '올리가르히+', en: 'Oligarch+', weeks: 8,
-    targets: [2000, 5000, 15000, 52000, 190000, 720000, 2600000, 9500000],
+    targets: [1490, 2310, 3610, 5720, 9030, 14400, 23100, 37300],
     perkBase: 26, pillBase: 5, perkStep: 6, pillStep: 2, skipTokens: 8, week1Event: true,
     desc: '극한 난이도 · 1주차부터 랜덤 시장 이벤트 발동'
   },
@@ -84,9 +84,9 @@ export const CHARACTERS = [
     id: 'black_swan', ko: '블랙 스완', en: 'Black Swan', badge: 'BS', color: '#9b59b6',
     startTypes: ['bull', 'bear', 'bird'],
     passiveName: '손 안의 새 (Bird in Hand)',
-    passiveDesc: '카드 선택에 표식(Marked) 카드 등장. 4장 선택마다 최대 토큰 이자 +1. 고유 카드 [블랙 스완]으로 시작.',
+    passiveDesc: '12T로 시작. 카드 선택에 표식(Marked) 카드 등장. 4장 선택마다 최대 토큰 이자 +1. 고유 카드 [블랙 스완]으로 시작.',
     extraCards: ['black_swan_u', 'dove'],
-    startPerks: [],
+    startTokens: 12,
   },
   {
     id: 'falling_knife', ko: '폴링 나이프', en: 'Falling Knife', badge: 'FK', color: '#1abc9c',
@@ -100,7 +100,7 @@ export const CHARACTERS = [
     id: 'ape', ko: '에이프', en: 'The Ape', badge: 'AP', color: '#f39c12',
     startTypes: ['bull', 'bear', 'monkey'],
     passiveName: '다이아몬드 핸드',
-    passiveDesc: '애프터마켓 카드 드래프트가 강제가 아니며 0장 스킵이 가능합니다. 얇은 덱 압축과 원숭이 레버리지 특화.',
+    passiveDesc: '애프터마켓 카드 드래프트가 강제가 아니며 0장 스킵이 가능합니다. 미선택 색마다 기본 목표 +22%, 이후 상자 +2T 누적.',
     extraCards: ['champ', 'monkey_biz'],
     optionalDraft: true,
   },
@@ -135,9 +135,9 @@ export const CHARACTERS = [
     id: 'hand', ko: '더 핸드', en: 'The Hand', badge: 'HD', color: '#3498db',
     startTypes: ['bull', 'bear', 'investor'],
     passiveName: '보이지 않는 손',
-    passiveDesc: '금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 투자자 시너지 특화.',
-    extraCards: ['the_greedy', 'banker'],
-    overachieveBonus: true,
+    passiveDesc: '15T로 시작, 매일 무료 이동 1회. 금요일 목표액 초과 달성 시 초과 비율에 따라 추가 토큰 보너스(+3~+15). 투자자 시너지 특화.',
+    extraCards: ['the_greedy', 'the_expert'],
+    startTokens: 15, freeMoves: 1, overachieveBonus: true,
   },
   {
     id: 'big_pharma', ko: '빅 파마', en: 'Big Pharma', badge: 'BP', color: '#00e5ff',
@@ -160,7 +160,7 @@ export const CHARACTERS = [
     id: 'limitless', ko: '리미트리스', en: 'Limitless (샌드박스)', badge: '∞', color: '#e040fb',
     startTypes: ['bull', 'bear', 'investor', 'system', 'monkey', 'bird', 'pharma', 'junk', 'ideology', 'tool', 'authority', 'glitch'],
     passiveName: '샌드박스 모드',
-    passiveDesc: '12종 전체 타입 개방, 드래프트 스킵 허용, 공매도 상시 가능, 시작 토큰 20으로 자유 실험.',
+    passiveDesc: '12종 전체 타입 개방, 드래프트 스킵 허용, 공매도 상시 가능, 시작 토큰 20으로 자유 실험. 미선택 색마다 기본 목표 +22%, 이후 상자 +2T 누적.',
     extraCards: ['the_mirror', 'level_up'],
     optionalDraft: true,
     alwaysShort: true,
@@ -280,6 +280,20 @@ export const CARDS = [
   { id: 'panic_sell', ko: '패닉 매도', en: 'Panic Sell', type: 'glitch', color: 'red', rarity: 'uncommon', pct: -20, special: 'half_delete', desc: '주가 -20% (50% 확률 자가 삭제)' },
   { id: 'the_mirror', ko: '거울', en: 'The Mirror', type: 'glitch', color: 'green', rarity: 'rare', pct: 0, special: 'the_mirror', desc: '큐의 모든 카드를 오른쪽 카드 복제본으로 임시 변환' },
   { id: 'level_up', ko: '레벨 업', en: 'Level Up', type: 'glitch', color: 'green', rarity: 'rare', pct: 0, special: 'level_up', desc: '큐의 모든 카드 영구 발동 횟수 +1 (자가 삭제)' },
+  // Draft extensions. Effects use the same resolution rules as the original set.
+  ...[
+    ['scrap','고철','junk',7,'half_delete'], ['waste','폐기물','junk',-9,'self_delete'],
+    ['salvage','재활용','junk',11,'self_delete'], ['rust','녹슨 부품','junk',-6,'half_delete'],
+    ['ratchet','래칫','tool',3,'streak_pct'], ['hammer','망치','tool',-8,'self_delete'],
+    ['pulley','도르래','tool',5], ['vice','바이스','tool',-4],
+    ['permit','허가증','authority',4], ['fine','과태료','authority',-7,'half_delete'],
+    ['mandate','위임장','authority',3,'streak_pct'], ['ban','금지령','authority',-10,'self_delete'],
+    ['rally','집회','ideology',3,'streak_pct'], ['dissent','반대파','ideology',-6],
+    ['trial','임상 시험','pharma',9,'half_delete'], ['recall','회수 명령','pharma',-9,'self_delete'],
+  ].map(([id,ko,type,pct,special]) => ({
+    id,ko,en:id,type,pct,special,color:pct>0?'green':'red',rarity:special?'uncommon':'common',
+    desc:'주가 '+(pct>0?'+':'')+pct+'%'+({half_delete:' · 50% 확률로 삭제',self_delete:' · 발동 후 삭제',streak_pct:' · 연속 발동 일수당 +1%'}[special]||'')
+  })),
   { id: 'virus', ko: '바이러스', en: 'Virus', type: 'glitch', color: 'red', rarity: 'common', pct: -8, special: 'self_delete', desc: '주가 -8%, 발동 후 자가 삭제' },
 ];
 

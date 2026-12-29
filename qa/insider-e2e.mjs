@@ -197,7 +197,9 @@ try {
   // Execute Trade -> wait for Aftermarket
   await cdp.evalJS(`document.querySelector('[data-act="exec-trade"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="close-report"]') || !!document.querySelector('[data-act="finish-am"]')`, 15000);
-  await cdp.evalJS(`document.querySelector('[data-act="close-report"]')?.click()`);
+  await new Promise(r=>setTimeout(r,1800));
+  assert.equal(await cdp.evalJS(`!!document.querySelector('#chart-canvas') && !!document.querySelector('.report-zone .report-inside') && document.querySelectorAll('button[data-act="close-report"]').length===1`),true);
+  await cdp.evalJS(`document.querySelector('button[data-act="close-report"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="finish-am"]')`, 5000);
   await checkOverflow('Aftermarket 1366x768');
   await cdp.screenshot(path.join(SHOT_DIR, '03-aftermarket-1366.png'));
@@ -207,7 +209,11 @@ try {
   assert.equal(disBefore, true, 'finish-am should be disabled before picking red+green');
   await cdp.evalJS(`(() => {
     document.querySelector('.d-card.red').click();
+    document.querySelectorAll('.d-card.red')[1].click();
+    document.querySelectorAll('.d-card.red')[1].click();
     document.querySelector('.d-card.green').click();
+    if(!document.querySelector('[data-act="finish-am"]').disabled) throw Error('draft cancel');
+    document.querySelector('.d-card.red').click();
   })()`);
   const disAfter = await cdp.evalJS(`document.querySelector('[data-act="finish-am"]').disabled`);
   assert.equal(disAfter, false, 'finish-am should be enabled after picking red+green');
@@ -228,23 +234,24 @@ try {
   // Also verify menu -> resume button flow
   await cdp.evalJS(`document.querySelector('[data-act="go-title"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="resume-run"]')`);
+  await cdp.evalJS(`document.querySelector('[data-act="open-codex"]').click()`);
+  await cdp.waitFor(`!!document.querySelector('dialog[open]')`);
+  await cdp.evalJS(`document.querySelector('dialog[open] [data-act="close-modal"]').click()`);
   const resumeText = await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').textContent`);
   console.log('  [SAVE/RESUME] Resume button:', resumeText.trim());
   assert.ok(resumeText.includes('1주차 화'), `Expected 1주차 화, got: ${resumeText}`);
   await cdp.evalJS(`document.querySelector('[data-act="resume-run"]').click()`);
   await cdp.waitFor(`!!document.querySelector('[data-act="exec-trade"]')`);
 
-  // Open Deck & Codex modals
   await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').click()`);
-  await cdp.waitFor(`!!document.querySelector('dialog[open]')`);
-  await cdp.evalJS(`document.querySelector('dialog[open] [data-act="close-modal"]').click()`);
-  await cdp.evalJS(`document.querySelector('[data-act="open-codex"]').click()`);
-  await cdp.waitFor(`!!document.querySelector('dialog[open]')`);
-  await cdp.evalJS(`document.querySelector('dialog[open] [data-act="close-modal"]').click()`);
-
+  await cdp.waitFor(`document.querySelectorAll('.deck-tab').length === 3`);
+  await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').click()`);
+  await cdp.setViewport(360,640);
+  await checkOverflow('Market 360x640');
   console.log('=== 2. Mobile Portrait 390x844 ===');
   await cdp.setViewport(390, 844);
   await checkOverflow('Market 390x844');
+  console.log('내부 높이',await cdp.evalJS(`[...document.querySelectorAll('#app,.crt-frame,.crt-body,.crt-main,.crt-right,.queue-row,.chart-box')].map(e=>[e.className,e.scrollHeight,e.clientHeight,Math.round(e.getBoundingClientRect().bottom)])`));
   await cdp.screenshot(path.join(SHOT_DIR, '04-market-390x844.png'));
 
   console.log('=== 2b. IP1.5 Forced Landscape Tutorial Transform, Fullscreen & Touch Drag ===');

@@ -183,6 +183,8 @@ export const DIFFICULTIES = {
   easy: { name: '입문', scale: 0.7, desc: '목표가 완만합니다. 규칙을 익히기 좋습니다.' },
   normal: { name: '표준', scale: 1, desc: '기본 난이도.' },
   hard: { name: '고수', scale: 1.4, desc: '목표가 가파릅니다. 족보와 레버리지를 써야 합니다.' },
+  ...Object.fromEntries(['신호 정확도 -6%p','시장 변동성 +15%','월요일 주문권 -1','목요일 손패 -1','수급 되돌림 1.5배'].map((_,i,rules)=>
+    ['master'+(i+1),{name:'명인 '+(i+1),scale:1.4,rank:i+1,desc:'고수 기준 · '+rules.slice(0,i+1).join(' · ')}])),
 };
 
 // mu: 그날 기대 등락 추가분(all = 지수), swing: 방향을 알 수 없는 충격, vol: 변동성 배수
@@ -228,8 +230,18 @@ export const CHARACTERS = {
   },
   value: {
     name: '가치 투자자', cash: 11000000, relics: ['dividend', 'whale'],
-    desc: '지수와 배당을 믿습니다. 지수를 천천히 끌어올리며 ETF로 꾸준히 불립니다.',
+    desc: '곰 수급을 낸 날 인버스 이익 +8%. 지수와 배당을 믿습니다. 지수를 천천히 끌어올리며 ETF로 꾸준히 불립니다.',
     deck: ['bullindex', 'bullindex', 'bullindex', 'lev', 'lev', 'etf', 'etf', 'divetf', 'takeprofit', 'report', 'news'],
+  },
+  venture: {
+    name:'공모주 헌터', cash:10000000, relics:['research'],
+    desc:'청약으로 기회를 노리고, 테마 수급과 정보 카드로 손패를 순환합니다.',
+    deck:['ipo','theme','theme','bullpush','bullpush','split','conviction','lev','takeprofit','report','news'],
+  },
+  income: {
+    name:'배당 설계자', cash:11000000, relics:['dividend','whale'],
+    desc:'고배당 ETF와 커버드콜로 분배금과 프리미엄을 모읍니다.',
+    deck:['bullindex','bullindex','bullindex','lev','divetf','etf','lev','coveredcall','takeprofit','report','news'],
   },
   deriv: {
     name: '파생 트레이더', cash: 8000000, relics: ['marginvip'],
@@ -241,7 +253,7 @@ export const CHARACTERS = {
 export const GLOSSARY = [
   ['주문권', '하루에 낼 수 있는 주문 수입니다. 카드 왼쪽 위 숫자만큼 씁니다. 카드 없이 포지션을 눌러 팔 때도 1개를 씁니다.'],
   ['신호', '종목 타일의 화살표는 오늘 등락 예상입니다. 대체로 맞지만 틀릴 수 있습니다. 증권사 리포트로 확정하면 틀리지 않습니다.'],
-  ['수급 카드', '오늘 주가를 직접 미는 카드입니다. 황소는 올리고 곰은 내립니다. 종목 타일에 "내 수급"으로 쌓인 만큼 장 마감 등락에 더해집니다. 하루 5%p를 넘는 부분은 절반만 먹힙니다.'],
+  ['수급 카드', '오늘 주가를 직접 미는 카드입니다. 황소는 올리고 곰은 내립니다. 종목 타일에 "내 수급"으로 쌓인 만큼 장 마감 등락에 더해집니다. 하루 5%p 초과분은 절반만 적용합니다. 한 종목에 순수하게 한 방향으로 5장 차이를 만들면 수급 돌파 ×2.5로 초과분도 전부 반영합니다. 가격 제한은 유지됩니다.'],
   ['기세', '같은 성향(황소 또는 곰) 카드를 이어서 낼 때마다 기세가 1씩 오르고, 수급 카드 효과가 기세 1단계마다 25%씩 커집니다. 반대 성향을 내면 1로 돌아갑니다. 중립 카드는 기세를 끊지 않습니다.'],
   ['되돌림', '내가 민 만큼의 40%는 다음 날 반대로 되돌아옵니다. 올린 다음 날은 팔거나 풋으로, 내린 다음 날은 사서 되돌림까지 먹을 수 있습니다.'],
   ['족보', '수급 카드의 짜임새가 맞으면 수급이 커집니다. 주도주·투매: 하루에 한 종목을 같은 방향 수급 카드 3장 이상으로 밀면 그 종목 수급 1.5배. 쌍끌이: 같은 날 지수와 종목을 같은 방향으로 밀면 지수 수급 1.5배. 롱숏: 같은 날 한 종목은 2%p 이상 올리고 다른 종목은 2%p 이상 내리면 양쪽 수급 1.25배.'],

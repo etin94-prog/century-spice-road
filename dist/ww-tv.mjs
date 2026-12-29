@@ -9,10 +9,22 @@
 //     answer(seat, i),                play choice i of that seat's moves
 //     aim(seat, shot),                optional: a swipe from the phone's aim pad (view.kind "aim", view.aim set),
 //                                     shot = { s, d, p, h } start -1..1, slope, power 0..1, hook -1..1
+//     total(phones),                  optional: seats at the table with that many phones (default 4)
 //     computers,                      false when empty seats are not filled by the computer (the lobby says so)
+//     about                           optional: the lobby's line on what the phones do
+//     page                            optional: view.page (html) is the seat's own picture of the table, shown by
+//                                     ww-pad.html on the phone; its choices carry data-tv = their number
+//     live, signal(seat, text)        a real-time table (ww-live.mjs): its phones talk to the TV directly; the room only
+//                                     carries the handshake, asked of actor() whether or not the game is over
 //     state(), done() }               a JSON string to resume from, and whether the game is over
 // and calls wwTv.changed() whenever the table moved.
-const supported = new Set([20, 33]);
+// The real-time tables go through live() in ww-live.mjs. 20 and 33 bring hooks of their own; the aim tables in ww-precision.js go through sport(), the others play
+// through ww-core.js (hall).
+import { live, lives } from "./ww-live.mjs?v=1";
+const own = new Set([20, 33]);
+const pairs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 27, 28, 29, 30], parties = [11, 12, 13, 21, 24, 25];
+const aims = new Set([31, 32, 34, 35, 38]);
+const supported = new Set([...own, ...pairs, ...parties, ...aims, ...lives]);
 // globalThis.location: the rule checks import the game modules in Node, where there is no page.
 const params = new URLSearchParams(globalThis.location?.search || "");
 const saveKey = "ww-tv-room";
@@ -21,7 +33,7 @@ let hooks = null, room = null, publishing = false, again = false, lastSent = "",
 async function publish(force = false) {
   if (!room?.started || !hooks) return;
   if (publishing) { again = true; return; }
-  const who = hooks.done() ? -1 : hooks.actor();
+  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
   const views = {};
   for (let seat = 0; seat < room.phones; seat++) views[seat] = hooks.view(seat);
   const sign = JSON.stringify(views) + "|" + who;
@@ -57,13 +69,17 @@ function onRequest(request) {
   room.handled = request.revision;
   let action;
   try { action = JSON.parse(request.action); } catch {}
-  const who = hooks.done() ? -1 : hooks.actor();
+  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
+  if (hooks.live) {
+    if (who === request.seat && action?.r) hooks.signal(request.seat, action.r);
+    publish(true);
+    return;
+  }
   if (action?.aim && hooks.aim) {
-    const shot = action.aim, nums = ["s", "d", "p", "h"].map((k) => Number(shot[k]));
-    if (who === request.seat && hooks.view(request.seat).aim && nums.every(Number.isFinite)) {
-      const [s, d, p, h] = nums;
-      hooks.aim(request.seat, { s, d, p, h });
-    }
+    // the numbers each table's shot is made of
+    const shot = {}, named = hooks.shot?.(action.aim) || ["s", "d", "p", "h"];
+    for (const k of named) shot[k] = Number(action.aim[k]);
+    if (who === request.seat && hooks.view(request.seat).aim && Object.values(shot).every(Number.isFinite)) hooks.aim(request.seat, shot);
     publish(true);
     return;
   }
@@ -97,7 +113,7 @@ function loadScript(src) {
 }
 let lobby, statusLine;
 function status(text) { if (statusLine) statusLine.textContent = text; }
-function styles() {
+function styles(more = "") {
   const css = $("style");
   css.textContent = `
   .tv-lobby{max-width:min(920px,94vw);border:0;border-radius:18px;padding:28px;background:#14201c;color:#f3ead6;box-shadow:0 20px 60px #0009}
@@ -110,15 +126,31 @@ function styles() {
   .tv-lobby .tv-join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px;box-sizing:border-box}
   .tv-lobby ol{padding-left:22px;font-size:20px}.tv-lobby li.joined{color:#9fe3b8;font-weight:700}
   .tv-lobby .tv-url{font-size:13px;opacity:.75;word-break:break-all}
-  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again,body[data-tv] .pv-shot,body[data-tv] .pv-again,body[data-tv] #surface .force{display:none!important}
+  body[data-tv] #surface .ww-optrow,body[data-tv] #surface .card-actions,body[data-tv] #surface .hand,body[data-tv] #surface .hand-label,body[data-tv] #surface .hana-rail,body[data-tv] #surface .hana-guide-key,body[data-tv] #surface .hana-presentation,body[data-tv] #surface .domino-rack.mine,body[data-tv] #surface .domino-ends,body[data-tv] #surface .domino-draw,body[data-tv] .ww-options,
+  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again,body[data-tv] .pv-shot,body[data-tv] .pv-again,body[data-tv] #surface .force,body[data-tv] #surface :is(.ludo-pawns,.lc-colors,.move-list){display:none!important}
+  body[data-tv][data-game="19"] #surface{justify-content:space-between!important}body[data-tv][data-game="19"] #surface>.hana-field{--field-card-width:min(92px,11cqh)!important;gap:10px}body[data-tv] .hana-seat{font-size:18px;grid-template-rows:auto auto!important}
+  body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #surface .arena+.row{display:none!important}
+  /* an aim table is seen from the sofa: the picture takes the height of the screen */
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) main{max-width:min(98vw,calc((100dvh - 196px)*1.72 + 60px))}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #surface{padding-block:8px!important;min-height:0}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #surface>.arena{width:min(100%,calc((100dvh - 218px)*1.667))!important;max-width:none!important;max-height:none!important;height:auto!important;aspect-ratio:5/3;align-self:center}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #status{font-size:24px!important}html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #score{font-size:20px!important}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #result{font-size:26px!important;line-height:1.35;padding:10px 380px 12px 20px!important}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]) #result small{font-size:18px!important}
+  html[data-table="world"] body[data-tv]:is([data-game="31"],[data-game="32"],[data-game="34"],[data-game="35"],[data-game="38"]):has(#result:not([hidden])) #surface>.arena{width:min(100%,calc((100dvh - 290px)*1.667))!important}
+  body[data-tv] #surface button.primary{visibility:hidden}
+  body[data-tv] .peg-pair{display:flex;gap:40px;justify-content:center;align-items:flex-start}body[data-tv] .peg-seat{display:block;text-align:center;font-size:20px;margin-bottom:6px}
+  body[data-tv] .domino-seats{display:flex;justify-content:center;gap:28px;padding:10px 60px}body[data-tv] .domino-seats .domino-rack{flex:1;max-width:260px;padding:6px 10px;border-radius:10px;align-items:center}body[data-tv] .domino-seat{flex-basis:100%;text-align:center;font-size:18px;color:#f4e4bf}body[data-tv] .domino-rack.to-move{outline:3px solid #ffd978}
+  body[data-tv] .seat-strip{gap:14px!important}body[data-tv] .seat-chip{max-width:260px!important;font-size:18px!important;padding:8px 14px 10px!important}body[data-tv][data-game="5"] #surface>.section-label{font-size:24px;text-align:center}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
-  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}`;
+  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}` + more;
   document.head.append(css);
 }
 function setupScreen() {
   const phones = $("select");
-  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (n < 4 && hooks.computers !== false ? " · AI " + (4 - n) + "명" : ""), n));
+  const empty = (n) => (hooks.computers === false ? 0 : (hooks.total?.(n) ?? 4) - n);
+  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (empty(n) ? " · AI " + empty(n) + "명" : ""), n));
   phones.value = String(Math.min(hooks.most, Math.max(hooks.least, 2)));
   const saved = (() => { try { return JSON.parse(localStorage.getItem(saveKey)); } catch { return null; } })();
   const resume = saved && saved.game === hooks.id && !saved.done ? button("하던 대국 이어 하기", () => resumeRoom(saved)) : null;
@@ -127,7 +159,7 @@ function setupScreen() {
   statusLine = $("p", "tv-status");
   lobby.replaceChildren(
     $("h2", "", hooks.name + " · TV 모드"),
-    $("p", "", "이 화면은 TV에 띄워 두는 테이블입니다. 손패와 선택은 각자 폰에서 합니다."),
+    $("p", "", hooks.about || "이 화면은 TV에 띄워 두는 테이블입니다. 손패와 선택은 각자 폰에서 합니다."),
     $("p", "", "폰은 같은 와이파이가 아니어도 됩니다. QR 코드를 찍으면 바로 참가합니다." + (hooks.computers === false ? "" : " 빈자리는 AI가 앉습니다.")),
     field,
     $("div", "tv-row"),
@@ -263,7 +295,91 @@ function offer() {
   place.after(b);
 }
 
+// The hooks of every table that plays through ww-core.js. run(tv) starts the game with runTable's tv option and
+// returns its ui; the phones' pictures and choices come from ui.tv.
+function hall(id, name, run) {
+  const two = pairs.includes(id);
+  const total = (n) => (two ? 2 : id === 12 ? { 1: 2, 4: 6 }[n] || n : id === 13 ? Math.max(2, n) : 4);
+  let ui = null, names = [], kept = null;
+  const open = (phones, list, state) => {
+    names = list;
+    kept = null;
+    ui = run({ people: phones, seats: total(phones), names: list, state, changed: () => wwTv.changed() });
+  };
+  const turnOf = (s) => (s.actor >= 0 ? s.actor : -1);
+  return {
+    id, name, least: two ? 2 : 1, most: two ? 2 : 4, computers: !two, total,
+    begin: (phones, list) => open(phones, list, null),
+    resume(state, phones, list) {
+      const saved = JSON.parse(state);
+      open(phones, list, saved);
+      return !!ui && ui.turn === saved.turn;
+    },
+    actor: () => (ui ? turnOf(ui.tv) : -1),
+    view(seat) {
+      const tv = ui.tv, mine = turnOf(tv) === seat, over = tv.over, seen = tv.look(seat);
+      return {
+        kind: "table", game: id, page: seen.html,
+        turn: over ? "게임이 끝났습니다" : mine ? "내 차례" : tv.actor >= 0 ? names[tv.actor] + "의 차례" : "TV를 보세요",
+        prompt: over ? "" : mine ? seen.status : tv.status,
+        moves: mine ? seen.moves.map((label) => ({ label })) : [],
+        info: seen.score ? [{ label: "점수", items: [seen.score] }] : [],
+        over: over ? { title: over.message, win: over.winner == null ? null : over.winner < 0 ? null : over.winner === seat, lines: seen.score ? [seen.score] : [] } : undefined,
+      };
+    },
+    answer: (seat, i) => ui.tv.play(seat, i),
+    // Between two positions a table may have nothing to resume from: the last one stands.
+    state() { const s = ui.tv.state(); if (s) kept = JSON.stringify(s); return kept || ""; },
+    done: () => !!ui?.ended,
+  };
+}
+
+// The hooks of the aim tables (ww-precision.js). The TV runs the game; a phone opens the same table at its own seat
+// (ww-aim.html), aims there with the table's own controls and sends the shot's numbers. Nothing on these tables is
+// hidden, so every phone gets the whole position: link.game.state(), the last one at rest while things move.
+const shots = { 31: ["x", "y", "p", "c", "e"], 32: ["x", "y", "p", "cx", "cy"], 34: ["x", "y"], 35: ["x", "y", "p", "cx", "cy"], 38: ["x", "y", "p", "s"] };
+function sport(id, name, run) {
+  const golf = id === 31, total = (n) => (golf ? n : 2);
+  let link = null, level = null;
+  const open = (phones, list, state, lv) => {
+    const names = Array.from({ length: total(phones) }, (_, k) => list[k] || "AI");
+    wwTv.link = link = { side: "tv", people: phones, names, state, level: lv, over: null, changed: () => wwTv.changed() };
+    run();
+    level = link.level || link.game?.level || null;
+  };
+  const turnOf = () => (link?.game && !link.over ? link.game.actor() : -1);
+  return {
+    id, name, least: 1, most: golf ? 4 : 2, computers: !golf, total,
+    about: "이 화면은 TV에 띄워 두는 테이블입니다. 조준과 샷은 각자 폰에서 합니다.",
+    begin: (phones, list) => open(phones, list, null),
+    resume(state, phones, list) {
+      const saved = JSON.parse(state);
+      open(phones, list, saved.at, saved.level);
+      return !!link.game;
+    },
+    actor: turnOf,
+    shot: (sent) => (sent.w ? ["w"] : shots[id]),
+    view(seat) {
+      const who = turnOf(), mine = who === seat, over = link.over, sweep = mine && !!link.game.sweep?.();
+      return {
+        kind: "sport", game: id, at: link.game.state(), level, people: link.people, names: link.names, sweep, aim: mine,
+        turn: over ? "게임이 끝났습니다" : sweep ? "스위핑!" : mine ? "내 차례" : who >= 0 ? link.names[who] + "의 차례" : "TV를 보세요",
+        prompt: "", moves: [], info: [],
+        over: over ? { title: over.title, win: over.winner == null || over.winner < 0 ? null : over.winner === seat, lines: over.lines } : undefined,
+      };
+    },
+    answer() {},
+    aim: (seat, shot) => link.game.fire(shot),
+    state: () => (link?.game ? JSON.stringify({ level, at: link.game.state() }) : ""),
+    done: () => !!link?.over,
+  };
+}
+
 export const wwTv = {
+  // The aim tables ask here which side of a TV table they are on (null: an ordinary page).
+  link: null,
+  hall: (id) => params.has("tv") && supported.has(id) && !own.has(id),
+  open(id, name, run) { return this.install(lives.has(id) ? live(id, name, run, { changed: () => this.changed(), showQR }) : aims.has(id) ? sport(id, name, () => run()) : hall(id, name, run)); },
   supported: (id) => supported.has(id),
   active: (id) => supported.has(id) && params.has("tv"),
   started: () => !!room?.started,
@@ -273,13 +389,13 @@ export const wwTv = {
     hooks = h;
     if (installed) return;
     installed = true;
-    styles();
+    styles(h.styles);
     document.body.dataset.tv = "";
     lobby = $("dialog", "tv-lobby");
     lobby.addEventListener("cancel", (e) => { if (!room?.started) e.preventDefault(); });
     document.body.append(lobby);
     try {
-      await Promise.all([loadScript("tv-room.js?v=1"), loadScript("cept-qr.js")]);
+      await Promise.all([loadScript("tv-room.js?v=1"), loadScript("cept-qr.js"), ...(h.live ? [loadScript("tv-link.js?v=1")] : [])]);
     } catch (e) {
       lobby.replaceChildren($("p", "", e.message));
       lobby.showModal();

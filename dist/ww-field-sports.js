@@ -136,7 +136,8 @@ export function tennis(a) {
     reach = level === 'easy' ? .7 : level === 'hell' ? 1.002 : level === 'hard' ? .98 : .93;
   // 같은 기기 2인: 2P plays the far player from the upper half of the screen (a.split across):
   // a finger there moves the far player, a short tap swings or serves.
-  const duo = !!a.duo, names = duo ? ['1P', '2P'] : ['나', '상대'];
+  const duo = !!a.duo, names = a.names || (duo ? ['1P', '2P'] : ['나', '상대']);
+  let farLob = false;
   let farTo = 0;
   let destination = 0, lastPoint = '', bounceAt = -10, bounce = court(0, .5);
   function status() {
@@ -200,10 +201,16 @@ export function tennis(a) {
   // The far player's swing (2P): its side follows the ball; it also serves.
   function swingFar() {
     start(); swingAt[1] = a.time;
-    if (!flight && wait <= 0 && servingPlayer() === 1) send(1, (score[0] + score[1]) % 2 ? -.7 : .7);
+    if (!flight && wait <= 0 && servingPlayer() === 1) send(1, (score[0] + score[1]) % 2 ? -.7 : .7, farLob);
   }
   // Where the ball is across the court now (or where it will be served from).
   const ballX = () => (flight ? flight.x + (flight.to - flight.x) * Math.min(1, flight.age / flight.duration) : players[0] + .1);
+  // Two phones (ww-live.mjs): the same two strokes for both players, the side follows the ball as with a tap.
+  if (duo && a.live)
+    a.live.keys = () => [['스윙', false], ['로브 스윙', true]].map(([label, high]) => ({ label, tap(side) {
+      if (side) { farLob = high; swingFar(); }
+      else { pick(high); swing(ballX() >= players[0] ? 1 : -1); }
+    } }));
   if (duo) {
     const near = (p) => p.y > court(0, .5).y;
     a.split({
@@ -296,8 +303,8 @@ export function tennis(a) {
           const n = score[0] + score[1];
           const server = servingPlayer();
           receiver = server;
-          if (server === 0) { a.status(duo ? '1P · 스윙을 누르거나 아래쪽을 짧게 눌러 서브' : '스윙을 눌러 서브하세요'); return; }
-          if (duo) { a.status('2P · 위쪽을 짧게 눌러 서브'); return; }
+          if (server === 0) { a.status(a.live && duo ? names[0] + ' · 폰의 스윙을 눌러 서브' : duo ? '1P · 스윙을 누르거나 아래쪽을 짧게 눌러 서브' : '스윙을 눌러 서브하세요'); return; }
+          if (duo) { a.status(a.live ? names[1] + ' · 폰의 스윙을 눌러 서브' : '2P · 위쪽을 짧게 눌러 서브'); return; }
           send(server, (n % 2 ? -.7 : .7));
           a.status('공의 그림자가 닿는 쪽으로 이동하세요');
         }
@@ -331,7 +338,7 @@ export function tennis(a) {
       if ((level === 'hard' || level === 'hell') && Math.abs(away - players[0]) < .6) away = players[0] > 0 ? -Math.abs(away) - .3 : Math.abs(away) + .3;
       const target = receiver ? clamp(duo ? offset * 4.4 - players[1] * .42 : away, -.98, .98) :
         clamp(offset * 4.4 - players[0] * .42, -.98, .98);
-      send(receiver, target, receiver === 0 && lob);
+      send(receiver, target, receiver === 0 ? lob : duo && farLob);
     },
     draw(g) {
       view();

@@ -250,8 +250,26 @@ function signature(cell) {
 export function element(tag, cls, text) {
   const el = document.createElement(tag);
   el.className = cls || '';
-  if (text !== undefined) el.textContent = text;
+  if (text !== undefined) el.textContent = particles(text);
   return el;
+}
+// TV mode (runTable's tv): the seats carry the players' own names, while the sentences were written for
+// 1P / 2P / AI 1. The particle after a name follows the name's last sound (민지가, 수민이).
+let named = [];
+function particles(text) {
+  if (!named.length || typeof text !== 'string') return text;
+  for (const { name, find, closed } of named)
+    if (text.includes(name))
+      text = text.replace(find, (_, p) => name + (/이|가/.test(p) ? (closed ? '이' : '가') : /은|는/.test(p) ? (closed ? '은' : '는') : closed ? '을' : '를'));
+  return text;
+}
+function nameSeats(names) {
+  named = names.map((name) => {
+    const last = name.at(-1),
+      code = last.charCodeAt(0) - 0xac00,
+      closed = code >= 0 && code < 11172 ? code % 28 > 0 : /[013678lmnrLMNR]/.test(last);
+    return { name, closed, find: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(이\\(가\\)|[이가은는을를])(?![가-힣])', 'g') };
+  });
 }
 // #result holds the message and a 한 판 더 key (ww-table.js starts the next game from it).
 // Its textContent stays the message alone, so modules that read or rewrite the result line
@@ -304,7 +322,13 @@ function resultBox() {
   }
   return box;
 }
-export function runTable(def, signal) {
+// tv (ww-tv.mjs, optional): a shared screen with phones. { people, names, seats, state, changed }: the first
+// `people` seats are phones, the rest (up to `seats`) the computer; `state` resumes a table. The screen itself
+// shows no seat's secrets (ui.me is -1 while a table with hidden hands is drawn on it), and ui.tv.look(seat)
+// draws the same position once more, off the page, as that seat sees it. Modules read ui.tv.people / ui.tv.seats.
+// live (ww-live.mjs, optional): a real-time table on a shared screen, { duo, names }. It is played like the ordinary
+// table (AI or two people at once), but with these names, and nothing is saved or recorded.
+export function runTable(def, signal, tv, live) {
   const board = document.querySelector('#surface'),
     status = document.querySelector('#status'),
     score = document.querySelector('#score');
@@ -330,13 +354,23 @@ export function runTable(def, signal) {
     level = getLevel(id),
     saveKey = 'ww-save-v1:' + id,
     // 같은 기기 2인: both seats are people, so every turn takes taps and no AI is asked.
-    duo = getDuo(id),
-    here = () => turn === 0 || duo,
+    duo = live ? live.duo : !!tv || getDuo(id),
+    people = tv ? tv.people : 0,
+    here = () => (tv ? turn < people : turn === 0 || duo),
     secret = !!def.feel?.secret;
   // The seat whose eyes are on the screen in a hidden-hand duo game (see curtain()).
   let viewer = -1;
-  seats[0] = duo ? '1P' : '나';
-  seats[1] = duo ? '2P' : 'AI 1';
+  nameSeats(tv ? tv.names : live ? live.names : []);
+  if (tv) for (const k of range(seats.length)) seats[k] = k < people ? tv.names[k] : 'AI ' + (k - people + 1);
+  else if (live) for (const k of range(seats.length)) seats[k] = live.names[k] || 'AI ' + k;
+  else {
+    seats[0] = duo ? '1P' : '나';
+    seats[1] = duo ? '2P' : 'AI 1';
+  }
+  // While a seat's own picture is drawn (look): where it is drawn, whose eyes, and what it said.
+  let pass = null,
+    eye = null,
+    winner = null;
   let chooser = def.feel?.choose || null,
     asks = !!def.feel?.ai,
     counted = false,
@@ -358,6 +392,7 @@ export function runTable(def, signal) {
   // The opponent's moves are heard too, a little softer than the player's own.
   const soft = () => (acting ? acting.ai : !here() && !ended);
   function cue(kind, opts) {
+    if (pass) return;
     if (acting) acting.sounded = true;
     if (!kind || signal.aborted) return;
     const o = typeof opts === 'number' ? { count: opts } : { ...opts };
@@ -365,6 +400,7 @@ export function runTable(def, signal) {
     sfx(kind, o);
   }
   function tremor(name) {
+    if (pass) return;
     if (acting) acting.buzzed = true;
     if (name && !signal.aborted) buzz(name);
   }
@@ -395,6 +431,8 @@ export function runTable(def, signal) {
     return picking;
   }
   function setStatus(message) {
+    message = particles(message);
+    if (pass) return void (pass.status = message);
     clearTimeout(rejectTimer);
     status.classList.remove('is-rejected');
     baseStatus = message;
@@ -506,7 +544,7 @@ export function runTable(def, signal) {
   // behind a curtain until that person, holding the device, taps the key.
   function curtain() {
     const old = document.querySelector('.duo-curtain');
-    if (!duo || !secret || ended || turn === viewer || signal.aborted) {
+    if (tv || live || !duo || !secret || ended || turn === viewer || signal.aborted) {
       old?.remove();
       board.inert = false;
       return;
@@ -553,7 +591,7 @@ export function runTable(def, signal) {
   }
   // Resume: the player's position is written once a move was made.
   function persist() {
-    if (!saveHook || ended || !here() || signal.aborted) return;
+    if (tv || live || !saveHook || ended || !here() || signal.aborted) return;
     let state;
     try {
       state = saveHook();
@@ -570,7 +608,7 @@ export function runTable(def, signal) {
   // Count the finished game once, and show the streak and any new record on the result.
   function tally(kind) {
     // A game between two people is no record against the computer (also a TV table: ui.unrecorded).
-    if (counted || duo || ui.unrecorded) return;
+    if (counted || duo || live || ui.unrecorded) return;
     counted = true;
     const s = readStats(id, level);
     s.games++;
@@ -587,7 +625,7 @@ export function runTable(def, signal) {
   function showMeta() {
     const text = document.querySelector('#result > .result-text');
     if (!text || !ended) return;
-    const line = duo || ui.unrecorded ? '' : statsLine(readStats(id, level));
+    const line = duo || live || ui.unrecorded ? '' : statsLine(readStats(id, level));
     if (line) text.dataset.meta = line;
     else delete text.dataset.meta;
     if (fresh) text.dataset.record = '신기록';
@@ -643,11 +681,14 @@ export function runTable(def, signal) {
       }
     } else lastMove = [];
     previous = snap;
+    markCells(grids, now, here());
+  }
+  function markCells(grids, now, able) {
     grids.forEach((grid, g) => {
       if (grid.classList.contains('no-last-move') || grid.querySelector('.last-move')) return;
       for (const [gi, list] of lastMove) if (gi === g) for (const i of list) now[g][i]?.classList.add('last-move');
     });
-    if (!here() || ended) return;
+    if (!able || ended) return;
     grids.forEach((grid, g) => {
       if (grid.classList.contains('no-movable')) return;
       for (const cell of now[g]) {
@@ -777,15 +818,88 @@ export function runTable(def, signal) {
   },{capture:true,signal});
   signal.addEventListener('abort',cancelHold,{once:true});
   function later(fn, ms) {
+    if (pass) return;
     clearTimeout(pending);
     pending = setTimeout(() => {
       if (!signal.aborted) fn();
     }, slow(ms));
   }
   signal.addEventListener('abort', () => clearTimeout(pending), { once: true });
+  // The position as one phone sees it, drawn off the page: its own hand and, on its turn, its choices.
+  // Everything the drawing would play, schedule or write on this page is held back.
+  function look(seat) {
+    const kept = options,
+      line = [...score.childNodes];
+    pass = { box: element('div'), status: '', score: '' };
+    options = [];
+    eye = secret ? seat : null;
+    let seen;
+    try {
+      draw();
+      const grids = [...pass.box.querySelectorAll('.board-grid')];
+      markCells(grids, grids.map((g) => [...g.querySelectorAll('.cell')]), seat === turn && here());
+      seen = { ...pass, options };
+    } finally {
+      pass = null;
+      eye = null;
+      options = kept;
+      score.replaceChildren(...line);
+    }
+    return seen;
+  }
+  // The rule rows (opt-key, weight -1e9) belong to the table's own settings, not to a player's turn.
+  const choices = (seen) => seen.options.filter((o) => o.weight > -1e8);
+  const shared = tv && {
+    people,
+    seats: tv.seats,
+    // The seat whose phone must answer now, or -1.
+    get actor() {
+      return ended || !here() ? -1 : turn;
+    },
+    look(seat) {
+      const seen = look(seat),
+        mine = seat === shared.actor;
+      for (const el of seen.box.querySelectorAll('.ai-tray')) el.remove();
+      for (const o of seen.options) if (o.weight <= -1e8) o.el.remove();
+      for (const el of seen.box.querySelectorAll('.opt-key')) if (!choices(seen).some((o) => o.el === el)) el.remove();
+      for (const el of seen.box.querySelectorAll('.ww-optrow')) if (!el.querySelector('button')) el.remove();
+      const list = mine ? choices(seen).filter((o) => seen.box.contains(o.el)) : [];
+      for (const el of seen.box.querySelectorAll('button')) el.disabled = true;
+      list.forEach((o, i) => {
+        o.el.disabled = false;
+        o.el.dataset.tv = i;
+      });
+      return { html: seen.box.innerHTML, status: seen.status, score: seen.score, moves: list.map((o) => o.label), list };
+    },
+    // Choice i of that seat, as it is offered at this moment.
+    play(seat, i) {
+      if (seat !== shared.actor) return;
+      shared.look(seat).list[i]?.play(true);
+    },
+    state() {
+      let state = null;
+      try {
+        state = saveHook?.();
+      } catch (e) {
+        console.error(e);
+      }
+      return state == null ? null : { turn, state };
+    },
+    get over() {
+      return ended ? { winner, message: document.querySelector('#result').textContent } : null;
+    },
+    get status() {
+      return baseStatus;
+    },
+  };
   const ui = {
     signal,
-    board,
+    // The surface being drawn: the page's own, or a phone's picture of it.
+    get board() {
+      return pass ? pass.box : board;
+    },
+    // The TV table's seats (people, seats), only in TV mode.
+    tv: shared || null,
     get turn() {
       return turn;
     },
@@ -801,6 +915,7 @@ export function runTable(def, signal) {
     // automatic sound; ui.sfx(null) there makes the action silent.
     sfx: cue,
     seq(kind, count, opts) {
+      if (pass) return;
       if (acting) acting.sounded = true;
       if (!kind || signal.aborted) return;
       audio()?.seq?.(kind, count, soft() ? { ...opts, gain: (opts?.gain ?? 1) * 0.7 } : opts);
@@ -808,16 +923,18 @@ export function runTable(def, signal) {
     // A named haptic pattern: tap, commit, heavy, capture, refuse, win, lose. ui.buzz(null) inside
     // an action keeps that action's automatic haptic off.
     buzz: tremor,
-    fx,
+    fx(...args) {
+      if (!pass) fx(...args);
+    },
     feel,
     // The i-th cell of the g-th .board-grid as it stands after the last paint.
     cell(i, g = 0) {
-      return board.querySelectorAll('.board-grid')[g]?.querySelectorAll('.cell')[i] || null;
+      return ui.board.querySelectorAll('.board-grid')[g]?.querySelectorAll('.cell')[i] || null;
     },
     // Room for a cascade: the opponent's next move waits this much longer (ms, at most 900).
     // Call it inside the action, before ui.paint(); it applies to that paint only.
     hold(ms) {
-      linger = Math.max(0, Math.min(900, Number(ms) || 0));
+      if (!pass) linger = Math.max(0, Math.min(900, Number(ms) || 0));
     },
     // Attach a reason to a piece that cannot act now; tapping it shows the reason through reject().
     why(el, message) {
@@ -825,20 +942,21 @@ export function runTable(def, signal) {
       return el;
     },
     score(message) {
-      score.textContent = message;
+      if (pass) pass.score = particles(message);
+      else score.textContent = particles(message);
     },
     section(label) {
-      if (label) board.append(element('h2', 'section-label', label));
+      if (label) ui.board.append(element('h2', 'section-label', label));
     },
     grid(cols, cls = '') {
       const grid = element('div', 'tiles ' + cls);
       grid.style.setProperty('--cols', cols);
-      board.append(grid);
+      ui.board.append(grid);
       return grid;
     },
     row() {
       const row = element('div', 'row');
-      board.append(row);
+      ui.board.append(row);
       return row;
     },
     button(parent, label, act, style = '', weight = 0, description) {
@@ -868,12 +986,17 @@ export function runTable(def, signal) {
       options = [];
       board.replaceChildren();
       setStatus(ended ? '' : turn || duo ? seats[turn] + '의 차례' : '내 차례');
-      draw();
+      eye = tv && secret ? -1 : null;
+      try {
+        draw();
+      } finally {
+        eye = null;
+      }
       markBoard();
       wrapBoard(left, top);
       curtain();
       board.setAttribute('aria-busy', String(!here() && !ended));
-      if (turn && !duo && !ended && (options.length || asks)) {
+      if (!here() && !ended && (options.length || asks)) {
         const list = options,
           ticket = generation;
         later(() => pick(list, ticket)?.play(), 480 + linger);
@@ -884,6 +1007,11 @@ export function runTable(def, signal) {
         if (moves || resumed) persist();
       }
       refreshKeys();
+      if (tv) {
+        // The table on the TV is watched, not touched.
+        board.inert = true;
+        tv.changed();
+      }
       // A soft ping when the turn comes back after a long wait (several opponents, a chain of
       // moves). A quick reply needs none: the opponent's own move is the signal.
       if (back && !ended && options.length && performance.now() - lastAct > 1400)
@@ -897,10 +1025,12 @@ export function runTable(def, signal) {
     later,
     // outcome ('win' | 'loss' | 'draw', for the player) plays the result jingle and haptic and
     // colours the result; without it the result is a neutral 판 종료.
-    finish(message, outcome) {
+    // won: the winning seat when the outcome (told from seat 0) does not say it.
+    finish(message, outcome, won) {
       ended = true;
+      winner = won ?? (outcome === 'win' ? 0 : outcome === 'draw' ? -1 : null);
       document.querySelector('.duo-curtain')?.remove();
-      board.inert = false;
+      board.inert = !!tv;
       turn = 0;
       generation++;
       clearTimeout(pending);
@@ -915,23 +1045,28 @@ export function runTable(def, signal) {
       }
       setStatus(message);
       const result = resultBox();
-      result.textContent = message;
+      result.textContent = particles(message);
       result.dataset.outcome = kind || 'end';
       result.hidden = false;
       tally(kind);
       showMeta();
-      store.drop(saveKey);
+      if (tv) tv.changed();
+      else if (!live) store.drop(saveKey);
       refreshKeys();
       placeResult(result, board);
       fx(result, 'reveal');
     },
     victor(p) {
-      ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss');
+      ui.finish(p < 0 ? '무승부' : seats[p] + ' 승리', p < 0 ? 'draw' : p === 0 ? 'win' : 'loss', p);
     },
     get level() {
       return hinting ? 'normal' : level;
     },
     // True when the second seat is a person at this device (같은 기기 2인).
+    // A real-time TV table's link to its phones (ww-live.mjs), or nothing.
+    get live() {
+      return live;
+    },
     get duo() {
       return duo;
     },
@@ -939,9 +1074,10 @@ export function runTable(def, signal) {
     get mine() {
       return here();
     },
-    // The seat whose own cards are drawn face up: the seat to move when two people share the device.
+    // The seat whose own cards are drawn face up: the seat to move when two people share the device,
+    // on a TV table the phone being drawn, and nobody (-1) on the TV itself.
     get me() {
-      return duo ? turn : 0;
+      return eye ?? (duo ? turn : 0);
     },
     get inProgress() {
       return !ended && (moves > 0 || touched || resumed);
@@ -956,7 +1092,7 @@ export function runTable(def, signal) {
     },
     record(key, value, opts = {}) {
       // A game between two people sets no record either.
-      if (!key || !Number.isFinite(value) || duo) return false;
+      if (!key || !Number.isFinite(value) || duo || live) return false;
       const s = readStats(id, level),
         old = s.records[key],
         high = opts.better !== 'low',
@@ -980,6 +1116,7 @@ export function runTable(def, signal) {
     },
     undo(snap, restore, opts = {}) {
       if (snap === undefined) return stepBack();
+      if (tv) return;
       undoHook = typeof snap === 'function' && typeof restore === 'function' ? { snapshot: snap, restore, auto: opts.auto !== false } : null;
       stack.length = 0;
       held = null;
@@ -1010,6 +1147,14 @@ export function runTable(def, signal) {
     restore(fn) {
       if (restoreAsked || typeof fn !== 'function') return false;
       restoreAsked = true;
+      if (tv) {
+        if (!tv.state) return false;
+        fn(tv.state.state);
+        turn = tv.state.turn;
+        resumed = true;
+        return true;
+      }
+      if (live) return false;
       const saved = store.get(saveKey);
       if (!saved || saved.v !== 1 || saved.level !== level || saved.state == null || !!saved.duo !== duo) return false;
       try {

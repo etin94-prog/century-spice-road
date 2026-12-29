@@ -4,12 +4,12 @@ import {
   TYPES, CONNECTION_TYPES, DIFFICULTIES, DIFFS_BY_ID,
   CHARACTERS, CHARS_BY_ID, CARDS, CARDS_BY_ID,
   PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs';
+} from './insider-data.mjs?v=22';
 import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs';
+} from './insider-effects.mjs?v=22';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -25,6 +25,7 @@ export function getWeeklyTarget(state) {
   if (state.characterId === 'plutocrat') {
     base = Math.round(base * 1.70);
   }
+  if (state.skippedOffers) base = Math.round(base * (1 + state.skippedOffers * 0.22));
   if (state.eventId === 'upturn') {
     base = Math.round(base * 1.25);
   }
@@ -35,7 +36,7 @@ export function getShopPrices(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
   const wk = Math.max(0, state.week - 1);
   let pillPrice = diff.pillBase + wk * diff.pillStep;
-  let perkPrice = diff.perkBase + wk * diff.perkStep;
+  let perkPrice = (state.skippedOffers || 0) * 2 + diff.perkBase + wk * diff.perkStep;
   pillPrice += getPerkCount(state, 'pharmacist_plus') * 3;
   if (state.eventId === 'demand_shock_e') pillPrice += 3;
   perkPrice = Math.max(5, perkPrice - getPerkCount(state, 'seeker_plus') * 4);
@@ -428,6 +429,22 @@ export function sellPill(state, slotIdx) {
   return { ok: true, gained: 2 };
 }
 
+export function nextEvent(state, week = state.week) {
+  return new Rng(state.seed + ':event:' + week).pick(EVENTS);
+}
+
+// Keep queue/deck object aliases intact and leave the real random stream untouched.
+export function closeRange(state) {
+  const prices = [];
+  for (let i=0; i<12; i++) {
+    const copy = structuredClone(state);
+    copy.shares = Math.floor((copy.balance + getPerkCount(copy,'risk_taker')*1000) / copy.price);
+    resolveQueue(copy,'trade',new Rng(i ? state.seed+':preview:'+i : state.rngState));
+    prices.push(copy.price);
+  }
+  return [Math.min(...prices), Math.max(...prices)];
+}
+
 export function executeDay(state, mode = 'trade') {
   if (state.phase !== 'market') return { ok: false, reason: '거래 단계가 아님' };
   if (mode === 'skip' && !canSkipDay(state)) return { ok: false, reason: '이번 주는 SKIP 불가' };
@@ -504,6 +521,8 @@ export function executeDay(state, mode = 'trade') {
 
   state.priceHistory.push(closePrice);
   if (state.priceHistory.length > 60) state.priceHistory.shift();
+  if (state.dayInWeek === 1 || !state.weekLedger) state.weekLedger = [];
+  state.weekLedger.push({ day: state.dayInWeek, mode, comboCount, delta: state.balance - startBalance });
 
   state.lastReport = {
     mode,
@@ -576,7 +595,13 @@ function rollCardOffer(state, rng, color) {
       if (!pool.length) pool = eligible.filter(c => !pickedIds.has(c.id));
       if (!pool.length) pool = eligible;
     }
-    const picked = rng.pick(pool) || CARDS[0];
+    const recent = state.recentTypes || [];
+    const weights = pool.map(c => {
+      const count = recent.filter(t => t === c.type).length;
+      return count >= 5 ? 2 : count >= 3 ? 1.75 : count ? 1.5 : recent.length ? 0.6 : 1;
+    });
+    let ticket = rng.next() * weights.reduce((a,b)=>a+b,0);
+    const picked = pool.find((_,j)=>(ticket -= weights[j]) < 0) || pool.at(-1) || CARDS[0];
     pickedIds.add(picked.id);
     const marked = (state.characterId === 'black_swan') && rng.chance(0.35);
     out.push({ cardId: picked.id, marked, picked: false });
@@ -766,6 +791,11 @@ export function finishAftermarket(state) {
     }
     return { ok: false, reason: '레드 1장 + 그린 1장을 먼저 선택하세요' };
   }
+  if (CHARS_BY_ID[state.characterId]?.optionalDraft && state.eventId !== 'choices_matter') {
+    state.skippedOffers = (state.skippedOffers || 0) + Number(!state.draft.pickedRed) + Number(!state.draft.pickedGreen);
+  }
+  const chosen = [...state.draft.red,...state.draft.green].filter(o=>o.picked);
+  state.recentTypes = [...(state.recentTypes || []), ...chosen.map(o=>CARDS_BY_ID[o.cardId].type)].slice(-8);
   state.draft = null;
   state.shop = null;
   state.dayInWeek++;
@@ -804,7 +834,7 @@ export function proceedNextWeek(state, enterEndless = false) {
   state.week++;
   state.dayInWeek = 1;
   state.totalDay++;
-  state.eventId = rng.pick(EVENTS).id;
+  state.eventId = nextEvent(state, state.week - 1).id;
   state.weekSummary = null;
 
   // Offer NEW CONNECTIONS (unlock new card type + optional pill gift) if types remain

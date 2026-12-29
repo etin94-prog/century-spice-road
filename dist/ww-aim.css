@@ -1,0 +1,28 @@
+/* An aim table on a phone in TV mode (ww-aim.html): the table's own page without its header and keys. */
+html[data-table="world"] main>header,html[data-table="world"] .dock,#result{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:transparent}
+html[data-table="world"] main{height:100dvh;min-height:0;padding:0;grid-template:"desk" minmax(0,1fr)/minmax(0,1fr)!important}
+html[data-table="world"] .desk{margin:0;padding:6px 6px 8px;--play-height:calc(100dvh - 84px)}
+html[data-table="world"] .rail{margin-bottom:4px}
+body.waiting-turn .arena+.row{opacity:.5;pointer-events:none}
+.model-case{display:none}
+/* names of any length beside the stones: name and count on one line, the house under them */
+html[data-table="world"] #surface:has(>.arena.pv-rink)>.pv-tally .pv-tally-side{grid-template:"name big" auto "sub sub" auto/minmax(0,1fr) auto}
+html[data-table="world"] #surface:has(>.arena.pv-rink)>.pv-tally .pv-tally-side span{grid-area:name;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+html[data-table="world"] #surface:has(>.arena.pv-rink)>.pv-tally .pv-tally-side small{grid-area:sub;justify-self:start;overflow:hidden}
+#surface>.pv-tally{min-width:0}
+.pv-tally-side{min-width:0}
+.pv-tally-side span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-table="world"] #score .pv-seg{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+/* sideways: the table on the left at full height, its keys in a column under the right thumb */
+@media (orientation:landscape) and (max-height:560px){
+  html[data-table="world"] main{overflow:hidden!important}
+  html[data-table="world"] .desk{padding:4px 6px 6px}
+  html[data-table="world"] .rail{min-height:32px!important;margin-bottom:2px;padding-bottom:2px}
+  html[data-table="world"] #surface{display:grid!important;grid-template-columns:minmax(0,1fr) 172px!important;grid-template-rows:minmax(0,1fr)!important;gap:10px!important;padding:4px!important;min-height:0;align-items:center!important}
+  html[data-table="world"] #surface>.arena{grid-area:1/1;justify-self:center!important;align-self:center!important;max-width:100%!important;max-height:none!important;height:auto!important;aspect-ratio:5/3;
+    width:min(100%,calc((100dvh - 66px)*1.667))!important}
+  html[data-table="world"] #surface>.arena+.row{grid-area:1/2;width:100%!important;margin:0!important;align-self:center;gap:7px!important}
+  html[data-table="world"] #surface .studio-key{width:100%;flex:0 0 auto!important;min-height:44px!important}
+  html[data-table="world"] #surface>.pv-tally{display:none!important}
+}
