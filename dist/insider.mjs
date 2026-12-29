@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=23';
+} from './insider-data.mjs?v=24';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=23';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=23';
-import { createInsiderSave } from './insider-save.mjs?v=23';
-import { createTradingAudio } from './insider-audio.mjs?v=23';
+} from './insider-engine.mjs?v=24';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=24';
+import { createInsiderSave } from './insider-save.mjs?v=24';
+import { createTradingAudio } from './insider-audio.mjs?v=24';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -29,17 +29,7 @@ const PILL_IDX = {
   white_powder: 4, dewormer: 5, relaxant: 6, cocktail: 7,
   sleeping_pill: 8, poison_pill: 9, ice: 10, digestive: 11,
 };
-function perkSpriteIdx(p) {
-  if (!p) return 6;
-  if (p.cursed) return 4;
-  if (/token|interest|antiwork|crowlike|consistent|runner/.test(p.id)) return 2;
-  if (/short|bear|reaper|contrarian|poacher/.test(p.id)) return 1;
-  if (/rapid|sprint|double|control|pay_to|feeder|one_trick/.test(p.id)) return 3;
-  if (/pharma|junky|hostile|gorilla/.test(p.id)) return 5;
-  if (/lock|risk|fomo|recycler|efficient/.test(p.id)) return 7;
-  if (/harmony|lucky|strategist|social/.test(p.id)) return 6;
-  return 0;
-}
+
 function perkShortLabel(p) {
   if (!p?.ko) return '';
   return p.ko.replace(/\s+/g, '').slice(0, 3);
@@ -84,22 +74,34 @@ const artIndex = new Map([
   'singularity chaos demand_shock_c supply_shock_c panic_buy panic_sell',
 ].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
 
-function printArt(id) {
-  const cell = artIndex.get(id) ?? 0;
-  return '<span class="print-art" aria-hidden="true" style="background-position:' + (cell%6)*20 + '% ' + Math.floor(cell/6)*20 + '%"></span>';
+// Fixed positions in the six-column sheets, independent of catalog sorting.
+const rareCells = 'bull_8 bull_10 bull_statue bear_8 bear_10 bear_statue the_whale banker the_reaper reset_card alpha singularity repeater overcharge apes devolution the_kong wukong black_swan_u icarus phoenix breakthrough peak_season third_wheel futures reformism humanism revolutionism chains factory knife_edge extortion martial_law bribe the_mirror level_up'.split(' ');
+const badgeCells = 'antiwork crowlike efficient final_sprint recycler strategist runners_up the_short feeder fomo hostile_takeover poacher risk_taker social_butterfly contrarian gorilla_mkt one_trick pay_to_work rapidfire harmony double_down consistent junky lucky control_freak pharmacist_plus speedrunner accelerate_plus cursed_rapid seeker_plus annihilate_plus box'.split(' ');
+const portraits = 'insider black_swan falling_knife ape plutocrat crowd flies hand big_pharma computer limitless'.split(' ');
+
+function sprite(sheet, cell, classes) {
+  if (cell < 0) return '';
+  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % 6 * 20}% ${Math.floor(cell / 6) * 20}%"></span>`;
 }
+
+function printArt(id) {
+  const cell = rareCells.indexOf(id);
+  if (cell < 0) return sprite('basic', artIndex.get(id) ?? 0, 'print-art');
+  const gold = CARDS_BY_ID[id].rarity === 'unique';
+  return sprite('rare', cell, gold ? 'print-art foil gold-foil' : 'print-art foil');
+}
+
 
 function typeSpr(typeId, sm = false) {
   const idx = TYPE_IDX[typeId] ?? 0;
   return `<span class="spr-type${sm ? ' sm' : ''}" style="--spr-i:${idx}"></span>`;
 }
-function pillSpr(pillId) {
-  const idx = PILL_IDX[pillId] ?? 0;
-  return `<span class="spr-pill" style="--spr-i:${idx}"></span>`;
+function pillSpr(id) {
+  return sprite('faces', 18 + PILL_IDX[id], 'spr-pill');
 }
-function perkSpr(perkDef) {
-  const idx = perkSpriteIdx(perkDef);
-  return `<span class="spr-perk" style="--spr-i:${idx}"></span>`;
+function perkSpr(perk) {
+  if (!perk.id || perk.id === 'passive') return sprite('faces', portraits.indexOf(state.characterId), 'spr-perk');
+  return sprite('badges', badgeCells.indexOf(perk.id), 'spr-perk');
 }
 
 function cardShortBadge(def, inst) {
@@ -256,7 +258,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=23'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=24'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -436,7 +438,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v23 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v24 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -482,7 +484,7 @@ function renderTitle() {
           ${CHARACTERS.map(c => `
             <button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="color:${c.color}">${esc(c.ko)}</b>
+                <b style="color:${c.color}">${sprite("faces", portraits.indexOf(c.id), "portrait")} ${esc(c.ko)}</b>
                 <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">${esc(c.badge)}</span>
               </div>
               <div style="font-size:11px;font-weight:700;color:var(--gold)">${esc(c.passiveName)}</div>
@@ -1563,6 +1565,9 @@ function showCodexModal() {
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:5px">
       ${PERKS.map(p => `<div style="display:flex;align-items:center;gap:6px;padding:4px;border:1px solid ${p.cursed ? 'var(--purple)' : 'var(--neon-dim)'};border-radius:4px;font-size:10.5px">${perkSpr(p)}<div><b style="color:${p.cursed ? 'var(--purple)' : 'var(--gold)'}">${esc(p.ko)}</b><br><span style="color:var(--muted)">${esc(p.desc)}</span></div></div>`).join('')}
     </div>
+    <details><summary>알약 도감 (${PILLS.length})</summary>
+      ${PILLS.map(p => `<p class="pill-entry">${pillSpr(p.id)}<span><b>${esc(p.ko)}</b> · ${esc(p.desc)}</span></p>`).join('')}
+    </details>
   `;
   openModal('COLLECTION (도감)', html);
 }

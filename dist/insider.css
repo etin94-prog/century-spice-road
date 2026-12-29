@@ -987,3 +987,31 @@ details summary { cursor:pointer }
   .q-card .print-art,.d-card .print-art {width:23px;max-height:none}
 }
 body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art {width:23px}
+
+/* Illustrated collectibles */
+.print-art.rare-art {background-image:url('./insider-rare.webp')}
+.print-art.faces-art,.spr-pill.faces-art,.spr-perk.faces-art,.portrait.faces-art {background-image:url('./insider-faces.webp')}
+.badges-art {background-image:url('./insider-badges.webp')}
+.faces-art,.badges-art {
+  background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
+  vertical-align:middle; flex:none; pointer-events:none;
+}
+.print-art.foil {
+  position:relative; isolation:isolate; overflow:hidden;
+  box-shadow:0 0 0 1px #84fbff,0 0 6px #5de1ff66;
+}
+.print-art.gold-foil {box-shadow:0 0 0 1px #ffe487,0 0 7px #ffb32a99}
+.foil::after {
+  content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(116deg,#ba70ff44,transparent 34%,#42fff944 40%,#fff9 45%,#ffd34244 49%,#ff69de55 53%,transparent 61%,#7afff344) 50% 0 / 300% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.q-card,.draft-cards,.deck-tile:hover,.album-entry:hover) .foil::after {animation:foil-light 5s ease-in-out infinite}
+}
+@keyframes foil-light {
+  0%,50% {background-position:100% 0}
+  95%,100% {background-position:0 0}
+}
+.portrait {display:inline-block;width:36px;height:36px;margin-right:4px}
+.pill-entry {display:flex;align-items:center;gap:10px}
+.pill-entry .spr-pill {--spr-sz:40px}
