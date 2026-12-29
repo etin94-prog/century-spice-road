@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=15';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=15';
-import { createSave } from './stock_deck_building-save.mjs?v=15';
+import * as E from './stock_deck_building-engine.mjs?v=16';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=16';
+import { createSave } from './stock_deck_building-save.mjs?v=16';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -208,7 +208,7 @@ function titleScreen() {
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=15" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-title.webp" alt="" width="758" height="500"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -490,6 +490,47 @@ function coachTip() {
   return COACH.find(([id, , , when]) => !meta.tips[id] && when(st.hand)) ?? null;
 }
 
+// Draws append to the hand. A new day or a reroll replaces the array.
+let seenHand, dealtCount = 0;
+function dealHand() {
+  if (ui.screen !== 'play' || !st) { seenHand = null; return; }
+  if (ui.tour != null || ui.closing || ui.modal || st.phase !== 'play') return;
+  const first = seenHand === st.hand ? dealtCount : 0;
+  app.querySelectorAll('.hand [data-act="card"]').forEach((card, i) => {
+    if (i < first) return;
+    card.style.setProperty('--deal-delay', Math.min(i - first, 8) * 32 + 'ms');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.classList.add('dealt');
+    // Only the back's animation marks a completed or interrupted deal.
+    const finish = event => {
+      if (event.animationName !== 'turn-face' || event.target !== card) return;
+      card.classList.remove('dealt');
+      card.removeEventListener('animationend', finish);
+      card.removeEventListener('animationcancel', finish);
+    };
+    card.addEventListener('animationend', finish);
+    card.addEventListener('animationcancel', finish);
+  });
+  seenHand = st.hand;
+  dealtCount = st.hand.length;
+}
+
+function playTrail(id, from, target) {
+  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = [...app.querySelectorAll('[data-act="asset"],[data-act="pos"]')]
+    .find(el => el.dataset.arg === String(target))?.getBoundingClientRect();
+  const x = from.left + from.width / 2, y = from.top + from.height / 2;
+  const trail = document.createElement('div');
+  trail.className = 'play-trail';
+  trail.innerHTML = printArt(id);
+  trail.style.left = x + 'px';
+  trail.style.top = y + 'px';
+  trail.style.setProperty('--dx', (to ? to.left + to.width / 2 - x : 0) + 'px');
+  trail.style.setProperty('--dy', (to ? to.top + to.height / 2 - y : -100) + 'px');
+  document.body.append(trail);
+  setTimeout(() => trail.remove(), 380);
+}
+
 function render() {
   app.innerHTML = ui.screen === 'play' && st ? playScreen(ui.closing?.snapshot ?? st) : titleScreen();
   if (ui.tour != null && ui.screen === 'play' && st) {
@@ -497,6 +538,7 @@ function render() {
     app.querySelector('.' + TOUR[ui.tour][0])?.classList.add('tour-on');
   }
   const tip = ui.screen === 'play' && !(ui.modal ?? phaseModal()) ? coachTip() : null;
+  if (!tip) dealHand();
   if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
@@ -535,12 +577,20 @@ function finishRun(abandoned = false) {
 
 function tryPlay(target) {
   const had = new Set(E.combos(st).list.map((c) => c.name + c.text));
+  const id = st.hand[ui.sel];
+  const from = app.querySelector('.hand .sel')?.getBoundingClientRect();
   const r = E.playCard(st, ui.sel, target);
+  if (r.ok) {
+    dealtCount = Math.max(0, dealtCount - 1);
+    playTrail(id, from, target);
+  }
   if (r.ok) { ui.sel = null; sfx.play(); persist(); } else sfx.bad();
   toast(r.msg);
   render();
   const fresh = r.ok ? E.combos(st).list.find((c) => !had.has(c.name + c.text)) : null;
-  if (fresh) burst(fresh.name + '!', fresh.text);
+  if (fresh) burst(fresh.name + '!', fresh.text, 'combo-hit');
+  else if (r.ok) app.querySelector('.streak')?.classList.add('boost');
+  return true;
 }
 
 // 화면 가운데에 잠깐 뜨는 큰 글씨
@@ -592,7 +642,7 @@ async function endDay() {
     await show('수급 '+(i+1)+'/'+flows.length+' · '+CARDS[flow.id].name,changes.slice(0,3).join(' · ')||'가격 제한 도달',Math.max(160,420-i*50),sfx.push);
   }
   frame.moves=report.moves;
-  await show('족보 배율',report.combos.map(c=>c.name+' '+c.text).join(' · ')||'추가 배율 없음',390,report.combos.length?sfx.combo:null);
+  await show('족보 배율',report.combos.map(c=>c.name+' '+c.text).join(' · ')||'추가 배율 없음',390,report.combos.length?sfx.combo:null,report.combos.length?'combo-hit':'');
   const limits=ASSETS.filter(a=>!a.index && report.moves[a.id]>=.30-1e-9);
   if(limits.length) await show('상한가',limits.map(a=>a.name).join(' · '),450,sfx.limit,'prize');
   if(report.jackpot) await show('옵션 대박','만기 지급액이 원금의 3배 이상',500,sfx.win,'prize');

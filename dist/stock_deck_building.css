@@ -182,7 +182,7 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 /* v6 세로 휴대폰: 손패 5장과 보드를 한 화면에 */
 @media (max-width: 720px) and (orientation: portrait) {
   .hand { overflow: visible; gap: 0; padding: 12px 12px 6px; }
-  .hand .card { width: 116px; min-height: 132px; margin-left: min(6px, calc((100vw - 24px - var(--n) * 116px) / (var(--n) - 1))); box-shadow: -3px 0 8px #0006; }
+  .hand .card { width: 92px; min-height: 132px; margin-left: min(6px, calc((100vw - 24px - var(--n) * 92px) / (var(--n) - 1))); box-shadow: -3px 0 8px #0006; }
   .hand .card:first-child { margin-left: 0; }
   .hand .card.sel { z-index: 3; }
   .board { padding: 6px 10px; gap: 6px; } .col { gap: 5px; }
@@ -479,4 +479,70 @@ li .badge-art {width:36px;height:36px}
 @media(max-width:400px) {
   .foot [data-act="deck"] {padding-inline:5px;font-size:12px}
   .shop li {padding:6px;gap:6px}
+}
+
+/* Reveal the back only on a new draw. Keep card dimensions and input unchanged. */
+@media (prefers-reduced-motion:no-preference) {
+  .dealt > * {animation:deal-flip .34s ease-out var(--deal-delay) backwards}
+  .dealt::before {
+    content:""; position:absolute; inset:0; z-index:12; pointer-events:none; border-radius:inherit;
+    background:#101925 url('./stock_deck_building-back.svg') center / 100% 100% no-repeat;
+    image-rendering:pixelated; animation:turn-face .34s ease-in var(--deal-delay) both;
+  }
+  .dealt:active::before {display:none}
+  @keyframes deal-flip {
+    0%,44% {rotate:y -90deg;opacity:0}
+    82% {translate:0 -2px;rotate:y -9deg}
+    100% {translate:0 0;rotate:y 0deg}
+  }
+  @keyframes turn-face {0% {translate:0 8px;rotate:y 0deg} 44%,100% {rotate:y 90deg;opacity:0}}
+  @keyframes boost-pop {
+    0% {scale:.8;filter:brightness(1.7)}
+    55% {scale:1.08}
+    100% {scale:1}
+  }
+  .streak.boost,.combo-hit strong {animation:boost-pop .28s ease-out}
+}
+.combo-hit {
+  background:repeating-linear-gradient(125deg,#28113c 0 6px,#311649 6px 12px);
+  border:2px solid #ffe89a; border-radius:6px;
+  box-shadow:0 4px #9b3959,0 7px #1b081e,0 0 22px #ffb44480;
+  color:#fff9d9; text-shadow:0 2px #832754; pointer-events:none;
+}
+
+.title {grid-auto-rows:max-content}
+.hero {background:linear-gradient(115deg,#361e32,#141e39);border:2px solid #a18a69;border-radius:12px;overflow:hidden}
+.hero img {width:39%;aspect-ratio:758/500;object-fit:cover;border:0;border-radius:0;image-rendering:pixelated}
+.hero > div {padding:12px 12px 12px 0}
+.hero h1 {color:#ffecb0;text-shadow:2px 3px #9a3554,0 5px #110926}
+.board {background:linear-gradient(#0911268a,#090f2099),url('./stock_deck_building-board.webp') center / 100% 100% #14142b}
+.board .empty,.board .h {color:#e5edff;text-shadow:0 1px 3px #000}
+@media(max-width:720px) {
+  .hero {display:block}
+  .hero img {display:block;width:100%;height:clamp(120px,23dvh,205px);object-position:center 40%}
+  .hero > div {padding:10px 12px}
+  .hero .tag {font-size:13px}
+}
+.play-trail {
+  position:fixed;z-index:46;pointer-events:none;transform:translate(-50%,-50%);
+  animation:card-strike .35s ease-out forwards;
+}
+.play-trail .print-art {width:44px;box-shadow:0 0 0 2px #fff7bc,0 0 16px gold}
+@keyframes card-strike {
+  0% {rotate:-9deg;scale:.7}
+  65% {translate:var(--dx) var(--dy);scale:1;opacity:1}
+  100% {translate:var(--dx) var(--dy);scale:.42;opacity:0}
+}
+.combo-hit strong {color:#ffdf6b;text-shadow:2px 2px #b33152}
+.burst.combo-hit {width:max-content;max-width:92vw}
+.combo-hit small,.combo-hit span {color:#fffbde;font-weight:800}
+
+@media (orientation:portrait) and (max-width:720px) {
+  .hand .dealt::before {background-size:60px 100%;background-position:left center}
+  .hand .dealt:last-child::before {background-position:center}
+}
+
+@media (max-width:400px) {
+  .guide:has(.combo:not(.soon)) {column-gap:4px}
+  .guide :is(.combo,.streak) {padding-inline:5px}
 }
