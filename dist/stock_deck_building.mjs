@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=14';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=14';
-import { createSave } from './stock_deck_building-save.mjs?v=14';
+import * as E from './stock_deck_building-engine.mjs?v=15';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=15';
+import { createSave } from './stock_deck_building-save.mjs?v=15';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -150,59 +150,20 @@ const cardArt = {
   coveredcall:'M2 12A10 10 0 0 1 22 12ZM12 12V19Q12 23 8 20',
 };
 const icon = (c,id) => `<svg class="ico ${cardArt[id] ? 'unique-art' : ''} ${c.stance === 'bear' ? 'flip' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cardArt[id] ?? ICON[c.type]}"/></svg>`;
-// Artwork groups follow the 6 × 6 atlas in reading order.
-const artIndex = new Map([
-  'split avgdown halfsell',
-  'conviction',
-  'allin',
-  'pyramid',
-  'takeprofit',
-  'cutloss liquidate',
-  'bullpush',
-  'bullherd bullarmy',
-  'theme chase sangtta hype gamma',
-  'bullindex indexfund',
-  'bulllock',
-  'bullrun rally',
-  'bearpush',
-  'bearherd beararmy bearraid',
-  'dump collapse downgrade',
-  'bearindex invfund',
-  'bearlock',
-  'bearpanic fearspread',
-  'flip swap contrarian rollover',
-  'report review shortreport',
-  'news rumor follow',
-  'payday cma bigbuy buyback',
-  'reserve overtime daytrade scalp shortday',
-  'deadcat dip',
-  'etf basis',
-  'lev margin',
-  'inverse inv2',
-  'divetf specialdiv',
-  'ccetf coveredcall',
-  'stoploss defense',
-  'futlong frenzy',
-  'futshort short shortadd bigshort',
-  'call',
-  'put protput',
-  'straddle',
-  'ipo bubble',
-].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
-
-// Fixed positions in the six-column sheets, independent of catalog sorting.
+// Common atlas in row order. The rare and collectible sheets use six columns.
+const commonCells = 'split conviction avgdown pyramid takeprofit cutloss liquidate daytrade follow bullpush bullherd theme bullindex bearpush bearherd rumor bearindex chase dump dip halfsell review reserve deadcat shortday shortadd etf lev inverse divetf futlong futshort call put report news stoploss cma payday'.split(' ');
 const rareCells = 'allin contrarian sangtta bullarmy bulllock bullrun beararmy bearlock bearpanic flip buyback shortreport swap hype rollover bearraid downgrade bigbuy rally bigshort fearspread indexfund specialdiv frenzy collapse defense bubble invfund basis gamma scalp inv2 ccetf straddle protput coveredcall margin short overtime ipo'.split(' ');
 const badgeCells = 'longterm diversify monitors scalper flow dividend isa optionpro marginvip beast safety fear compound bullhorn bearclaw trend earlybird longshort stamina purebull purebear thin thick combo whale salary onewell twoway research _ cashcall wire lock reroll insure shield'.split(' ');
 const portraits = 'ant bear value venture income deriv'.split(' ');
 
-function sprite(sheet, cell, classes) {
+function sprite(sheet, cell, classes, columns = 6, rows = 6) {
   if (cell < 0) return '';
-  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % 6 * 20}% ${Math.floor(cell / 6) * 20}%"></span>`;
+  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
 }
 
 function printArt(id) {
   const cell = rareCells.indexOf(id);
-  if (cell < 0) return sprite('basic', artIndex.get(id) ?? 0, 'print-art');
+  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 6, 7);
   const gold = CARDS[id].only || CARDS[id].rarity === 3;
   // The four remaining exclusive cards occupy the last row of the portrait sheet.
   if (cell >= 36) return sprite('faces', cell - 6, 'print-art foil gold-foil');
@@ -247,7 +208,7 @@ function titleScreen() {
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=14" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-cover.svg?v=15" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -461,12 +422,12 @@ function modalHtml(m) {
       <button type="button" class="btn" data-act="reward" data-arg="-1">건너뛰기</button>`;
     case 'shop': {
       const s = st.shop;
-      return `<h2 id="modal-title">주말 상점</h2>
+      return `<h2 id="modal-title" class="market-art">주말 상점</h2>
         <p class="note">현금 <b>${won(st.cash)}</b> · 다음 주 목표 <b>${won(E.targetFor(st, st.week + 1))}</b> · 쓴 돈만큼 총자산이 줄어듭니다.</p>
         <ul class="shop">
           ${s.relics.map((id) => `<li>${badge(id)}<div><strong>투자 원칙 · ${RELICS[id].name}</strong><p>${RELICS[id].text}</p></div><button type="button" class="btn small" data-act="buy-relic" data-arg="${id}" ${st.cash < RELICS[id].price ? 'disabled' : ''}>${won(RELICS[id].price)}</button></li>`).join('')}
           ${(s.items ?? []).map((id) => `<li>${badge(id)}<div><strong>찬스 · ${ITEMS[id].name}</strong><p>${ITEMS[id].text} (보유 ${st.items.length}/3)</p></div><button type="button" class="btn small" data-act="buy-item" data-arg="${id}" ${st.cash < ITEMS[id].price || st.items.length >= 3 ? 'disabled' : ''}>${won(ITEMS[id].price)}</button></li>`).join('')}
-          ${s.card ? `<li><div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
+          ${s.card ? `<li>${printArt(s.card)}<div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
           <li><div><strong>카드 강화</strong><p>카드 한 종류를 강화합니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="upgrade-open" ${s.upgraded || st.cash < s.upgradePrice ? 'disabled' : ''}>${s.upgraded ? '완료' : won(s.upgradePrice)}</button></li>
           <li><div><strong>덱 정리</strong><p>덱에서 카드 1장을 뺍니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="remove-open" ${s.removed || st.cash < s.removePrice ? 'disabled' : ''}>${s.removed ? '완료' : won(s.removePrice)}</button></li>
           ${pivotRow(s)}
@@ -475,7 +436,8 @@ function modalHtml(m) {
     }
     case 'end': {
       const win = m.won;
-      return `<h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
+      return `<div aria-hidden="true" class="final-art ${win ? 'won' : 'lost'}"></div>
+        <h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
         ${m.abandoned ? '<p>이번 판을 종료했습니다.</p>' : `<p class="goal-gap">금요일 목표 ${won(m.target)} · <b class="${win?'up':'down'}">${m.gap<0 && win ? '안전마진으로 통과' : m.gap===0 ? '정확히 달성' : Math.abs(m.gap).toLocaleString('ko-KR')+'원 '+(m.gap<0?'부족':'초과')}</b></p>`}
         ${m.ledger.length ? `<h3 class="h">${m.week}주차 장 마감 손익</h3>
           <div class="week-pnl">${m.ledger.map(row=>`<div><small>${DAYS[row.d]}요일</small><b class="${tone(row.pnl)}">${row.pnl>0?'+':''}${won(row.pnl)}</b></div>`).join('')}</div>` : ''}
