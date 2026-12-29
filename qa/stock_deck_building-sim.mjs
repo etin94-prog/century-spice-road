@@ -48,10 +48,16 @@ function decide(st, id, mode) {
   if (id === 'pyramid' || id === 'avgdown') { const p = st.positions.find((p) => t.ids.includes(p.id) && sig(p.asset) >= 0); return p ? { target: p.id } : null; }
   if (id==='liquidate') {
     const held=st.positions.filter(p=>p.kind!=='ipo');
-    return held.length>=2 && held.every(p=>sig(p.asset)*(p.dir??1)<0) ? {} : null;
+    const risk = held.reduce((n,p)=>n+Math.sign(sig(p.asset)*(p.dir??1))*p.value,0);
+    const exposed=held.reduce((n,p)=>n+p.value,0);
+    const lock=st.day===4 && E.totalAssets(st)>=E.weekTarget(st) && E.totalAssets(st)<E.weekTarget(st)*1.03;
+    return held.length>=2 && (lock || (risk < -0.85*exposed && held.some(p=>p.kind==='fut'))) ? {} : null;
   }
   if (id==='protput' || id==='coveredcall') {
-    const p=st.positions.filter(p=>t.ids.includes(p.id) && sig(p.asset)<=(id==='protput'?-1:0))
+    const p=st.positions.filter(p=>t.ids.includes(p.id) &&
+      (id==='protput' ? sig(p.asset)<0 : sig(p.asset)<=0 && (mode==='bear'||st.day===3)) &&
+      !(p.asset==='kospi' && idxPush('bullindex')>0) &&
+      !st.positions.some(q=>q.asset===p.asset && q.kind==='opt' && q.dir<0))
       .sort((a,b)=>b.value-a.value)[0];
     return p ? {target:p.id} : null;
   }
@@ -92,6 +98,7 @@ function playDay(st, smart) {
     if (st.energy < 1) break;
     if (p.kind === 'ipo' || p.kind === 'opt') continue;
     const dir = (p.dir ?? 1), exp = st.signals[p.asset].v * 0.01 + E.pressureEffect(st, p.asset) + (st.revert[p.asset] ?? 0) * 0;
+    if (p.cap || st.positions.some(q=>q.asset===p.asset && q.kind==='opt' && q.dir<0 && q.notional>=p.value*.8)) continue;
     if (dir * exp < -0.005) E.sellPosition(st, p.id);
   }
 }

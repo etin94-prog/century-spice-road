@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=22';
+} from './insider-data.mjs?v=23';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=22';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=22';
-import { createInsiderSave } from './insider-save.mjs?v=22';
-import { createTradingAudio } from './insider-audio.mjs?v=22';
+} from './insider-engine.mjs?v=23';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=23';
+import { createInsiderSave } from './insider-save.mjs?v=23';
+import { createTradingAudio } from './insider-audio.mjs?v=23';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -44,6 +44,51 @@ function perkShortLabel(p) {
   if (!p?.ko) return '';
   return p.ko.replace(/\s+/g, '').slice(0, 3);
 }
+// Artwork groups follow the 6 × 6 atlas in reading order.
+const artIndex = new Map([
+  'bull_0 bull_1 bull_2',
+  'bear_0 bear_1 bear_2',
+  'calf',
+  'cub',
+  'bull_statue',
+  'bear_statue',
+  'bull_3 bull_4',
+  'bear_3 bear_4',
+  'bull_5 bull_6 bear_trap',
+  'bear_5 bear_6 bull_trap',
+  'bull_8 bull_10',
+  'bear_8 bear_10',
+  'the_greedy the_expert trade_guru bribe',
+  'the_whale bottom_fisher',
+  'banker futures inflation_c',
+  'the_reaper',
+  'scale_in leverage_2 alpha repeater overcharge level_up',
+  'noise null_card reset_card',
+  'chimp devolution',
+  'champ the_tribe monkey_biz apes',
+  'the_kong wukong',
+  'dove humanism',
+  'hawk early_bird',
+  'sleeping_owl',
+  'swan',
+  'black_swan_c black_swan_u',
+  'dinosaur',
+  'icarus phoenix',
+  'breakthrough peak_season off_label trial recall',
+  'pandemic virus',
+  'third_wheel scrap waste salvage rust',
+  'reformism revolutionism fanatics rally dissent',
+  'chains factory knife_edge ratchet hammer pulley vice',
+  'extortion martial_law permit fine mandate ban',
+  'the_mirror new_normal',
+  'singularity chaos demand_shock_c supply_shock_c panic_buy panic_sell',
+].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
+
+function printArt(id) {
+  const cell = artIndex.get(id) ?? 0;
+  return '<span class="print-art" aria-hidden="true" style="background-position:' + (cell%6)*20 + '% ' + Math.floor(cell/6)*20 + '%"></span>';
+}
+
 function typeSpr(typeId, sm = false) {
   const idx = TYPE_IDX[typeId] ?? 0;
   return `<span class="spr-type${sm ? ' sm' : ''}" style="--spr-i:${idx}"></span>`;
@@ -211,7 +256,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=22'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=23'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -391,7 +436,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v22 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v23 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -617,7 +662,7 @@ function renderGame() {
                     <span class="q-num">${i + 1}</span>
                     ${inst.locked ? `<span class="q-lock">🔒</span>` : (usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : '')}
                     <div class="q-name">${esc(def.ko)}</div>
-                    ${typeSpr(def.type)}
+                    ${printArt(def.id)}
                     <div class="q-pct">${esc(badge)}</div>
                     ${trig > 1 ? `<div class="q-trig">⚡×${trig}</div>` : ''}
                   </div>
@@ -825,7 +870,7 @@ function renderDeckInside() {
           const usesLeft = def.maxUses ? Math.max(0, def.maxUses - (inst.uses || 0)) : null;
           return `<button class="deck-tile ${def.color} ${deckInspectId === def.id ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${def.id}" title="${esc(def.desc)}">
             ${usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : ''}
-            ${typeSpr(def.type, true)}
+            ${printArt(def.id)}
             <span class="dt-name">${esc(def.ko)}</span>
             <span class="dt-pct">${esc(badge)}</span>
           </button>`;
@@ -914,7 +959,7 @@ function renderOfferCard(o, side, idx) {
   return `
     <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
       ${o.picked ? `<span class="d-picked-tag">✓ 선택됨</span>` : ''}
-      ${typeSpr(def.type, true)}
+      ${printArt(def.id)}
       <b>${esc(def.ko)}${o.marked ? '★' : ''}</b>
       <span style="font-size:9.5px;opacity:0.95;font-family:var(--mono);font-weight:800">${esc(badge)}</span>
       ${!def.pct ? `<span style="font-size:8.5px;color:#d1fae5;line-height:1.15;word-break:keep-all">${esc(def.desc)}</span>` : ''}
@@ -1509,7 +1554,7 @@ function showCodexModal() {
     </details>
     <details open><summary>카드 ${CARDS.length}장 · 기본 84장 + 확장 16장</summary>
       ${Object.values(TYPES).map(t=>`<details><summary style="color:${t.color}">${t.ko}</summary>
-        ${CARDS.filter(c=>c.type===t.id).map(c=>`<p><b style="color:${c.color==='red'?'#ffa2aa':'var(--neon)'}">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b> · ${esc(c.desc)}</p>`).join('')}</details>`).join('')}
+        ${CARDS.filter(c=>c.type===t.id).map(c=>`<p class="album-entry">${printArt(c.id)}<b style="color:${c.color==='red'?'#ffa2aa':'var(--neon)'}">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b> · ${esc(c.desc)}</p>`).join('')}</details>`).join('')}
     </details>
     <p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:5px;margin-bottom:8px">

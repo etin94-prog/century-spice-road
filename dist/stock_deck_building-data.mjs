@@ -36,7 +36,7 @@ export const CARDS = {
   pyramid: { name: '불타기', cost: 1, type: 'order', target: 'pos', rarity: 1, text: '수익 중인 주식을 현금의 30%만큼 더 삽니다. 오늘 이 포지션의 상승 수익이 1.5배입니다.' },
   takeprofit: { name: '익절', cost: 0, type: 'order', target: 'pos', rarity: 0, text: '수익 중인 포지션을 수수료 없이 모두 팝니다. 카드 1장을 뽑습니다.' },
   cutloss: { name: '손절', cost: 0, type: 'order', target: 'pos', rarity: 0, text: '손실 중인 포지션을 수수료 없이 모두 팝니다. 주문권 +1.' },
-  liquidate: { name: '전량 청산', cost: 1, type: 'order', target: 'none', rarity: 1, text: '모든 포지션을 수수료 없이 팝니다. 카드 2장을 뽑습니다.' },
+  liquidate: { name: '전량 청산', cost: 0, type: 'order', target: 'none', rarity: 1, text: '공모주를 제외한 모든 포지션을 수수료 없이 팔고 2장을 뽑습니다. 미경과 콜 프리미엄은 반환합니다.' },
   daytrade: { name: '단타', cost: 1, type: 'order', target: 'stock', rarity: 1, text: '고른 종목을 현금의 50%만큼 삽니다. 오늘 장 마감에 자동으로 팝니다. 카드 1장을 뽑습니다.' },
   follow: { name: '수급 추종', cost: 1, type: 'order', target: 'none', rarity: 1, text: '오늘 신호가 가장 강한 종목을 현금의 30%만큼 삽니다.' },
   contrarian: { name: '역발상', cost: 1, type: 'order', target: 'none', rarity: 2, text: '어제 가장 많이 내린 종목을 현금의 30%만큼 삽니다. 오늘 이 포지션의 상승 수익이 2배입니다.' },
@@ -105,8 +105,8 @@ export const CARDS = {
   call: { name: '콜옵션', cost: 1, type: 'deriv', target: 'asset', rarity: 1, text: '현금의 8%를 프리미엄으로 냅니다. 만기일(목)까지 오른 만큼 크게 받고, 못 오르면 프리미엄을 잃습니다.' },
   put: { name: '풋옵션', cost: 1, type: 'deriv', target: 'asset', rarity: 1, text: '현금의 8%를 프리미엄으로 냅니다. 만기일(목)까지 내린 만큼 크게 받고, 안 내리면 프리미엄을 잃습니다.' },
   straddle: { name: '스트래들', cost: 2, type: 'deriv', target: 'none', rarity: 2, text: '지수 콜옵션과 풋옵션을 현금의 5%씩 함께 삽니다. 어느 쪽이든 크게 움직이면 법니다.' },
-  protput: { name: '보호 풋', cost: 1, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF와 같은 크기의 풋옵션을 삽니다. 만기일까지 하락 손실을 메워 줍니다.' },
-  coveredcall: { name: '커버드콜', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF의 콜을 팔아 프리미엄을 바로 받습니다. 만기일까지 이 포지션의 상승은 하루 +1%까지만 반영됩니다.' },
+  protput: { name: '보호 풋', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF와 같은 크기의 풋옵션을 삽니다. 만기 하락에 대비하고 1장을 뽑습니다.' },
+  coveredcall: { name: '커버드콜', cost: 0, type: 'deriv', target: 'pos', rarity: 2, text: '보유 주식·ETF의 콜을 팔아 프리미엄을 바로 받습니다. 만기일까지 이 포지션의 상승은 하루 +1%까지입니다. 조기 매도 시 잔여분 반환. 1장을 뽑습니다.' },
   margin: { name: '신용 매수', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목을 2배로 삽니다. 담보의 80%를 잃으면 반대매매됩니다.' },
   short: { name: '대차 공매도', cost: 1, type: 'deriv', target: 'stock', rarity: 2, text: '현금의 30%를 담보로 고른 종목의 하루 등락과 반대로 1.2배 움직이는 포지션을 잡습니다. 내리는 날마다 불어나고, 오르면 그만큼 잃습니다.' },
 
@@ -241,7 +241,7 @@ export const CHARACTERS = {
   income: {
     name:'배당 설계자', cash:11000000, relics:['dividend','whale'],
     desc:'고배당 ETF와 커버드콜로 분배금과 프리미엄을 모읍니다.',
-    deck:['bullindex','bullindex','bullindex','lev','divetf','etf','lev','coveredcall','takeprofit','report','news'],
+    deck:['bullindex','bullindex','bullindex','lev','divetf','etf','divetf','coveredcall','takeprofit','report','news'],
   },
   deriv: {
     name: '파생 트레이더', cash: 8000000, relics: ['marginvip'],
@@ -251,6 +251,7 @@ export const CHARACTERS = {
 };
 
 export const GLOSSARY = [
+  ['방어 카드', '커버드콜·보호 풋·전량 청산 중 매일 처음 손에 들어온 카드가 1장을 더 뽑아 줍니다. 하루에 세 종류를 합쳐 한 번입니다.'],
   ['주문권', '하루에 낼 수 있는 주문 수입니다. 카드 왼쪽 위 숫자만큼 씁니다. 카드 없이 포지션을 눌러 팔 때도 1개를 씁니다.'],
   ['신호', '종목 타일의 화살표는 오늘 등락 예상입니다. 대체로 맞지만 틀릴 수 있습니다. 증권사 리포트로 확정하면 틀리지 않습니다.'],
   ['수급 카드', '오늘 주가를 직접 미는 카드입니다. 황소는 올리고 곰은 내립니다. 종목 타일에 "내 수급"으로 쌓인 만큼 장 마감 등락에 더해집니다. 하루 5%p 초과분은 절반만 적용합니다. 한 종목에 순수하게 한 방향으로 5장 차이를 만들면 수급 돌파 ×2.5로 초과분도 전부 반영합니다. 가격 제한은 유지됩니다.'],

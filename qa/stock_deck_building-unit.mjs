@@ -743,4 +743,38 @@ test('가치 투자자 곰 수급은 인버스 이익에만 8% 추가',()=>{
   near(st.positions[0].value,v*(1+.02*1.08));
 });
 
+test('세 방어 카드의 첫 드로우 보너스는 하루에 합쳐 1회',()=>{
+  const st=fresh([]);
+  st.draw=['news','report','bullpush','liquidate','protput','coveredcall'];
+  st.discard=[];
+  close(st);
+  assert.equal(st.hand.length,6);
+  assert.ok(st.today.defenseDraw);
+  st.draw=Array(7).fill('bullpush');
+  close(st);
+  assert.equal(st.hand.length,5);
+  assert.ok(!st.today.defenseDraw);
+});
+test('전량 청산은 청약을 남기고 수수료와 주문권 없이 2장 뽑기',()=>{
+  const st=fresh(['ipo','split','liquidate']);
+  E.playCard(st,0);
+  E.playCard(st,0,'semi');
+  const total=E.totalAssets(st);
+  st.energy=0;
+  assert.ok(E.playCard(st,0).ok);
+  assert.deepEqual(st.positions.map(p=>p.kind),['ipo']);
+  assert.equal(E.totalAssets(st),total);
+  assert.equal(st.hand.length,2);
+});
+test('커버드콜은 상승 상한과 함께 1장을 뽑고 보호 풋은 0주문권으로 헤지',()=>{
+  const st=fresh(['split','coveredcall','protput']);
+  E.playCard(st,0,'semi');
+  st.energy=0;
+  const id=st.positions[0].id;
+  assert.ok(E.playCard(st,0,id).ok);
+  assert.equal(st.hand.length,2);
+  assert.ok(E.playCard(st,0,id).ok);
+  assert.equal(st.hand.length,2);
+  assert.equal(st.positions[1].kind,'opt');
+});
 console.log(`\n${n} / ${n} PASS`);
