@@ -66,7 +66,7 @@ export const DIFFICULTIES = [
   },
   {
     id: 'oligarch_plus', ko: '올리가르히+', en: 'Oligarch+', weeks: 8,
-    targets: [1470, 2260, 3500, 5500, 8600, 13600, 21600, 34500],
+    targets: [1490, 2310, 3610, 5720, 9030, 14400, 23100, 37300],
     perkBase: 26, pillBase: 5, perkStep: 6, pillStep: 2, skipTokens: 8, week1Event: true,
     desc: '극한 난이도 · 1주차부터 랜덤 시장 이벤트 발동'
   },

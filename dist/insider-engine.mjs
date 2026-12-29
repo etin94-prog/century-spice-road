@@ -4,12 +4,12 @@ import {
   TYPES, CONNECTION_TYPES, DIFFICULTIES, DIFFS_BY_ID,
   CHARACTERS, CHARS_BY_ID, CARDS, CARDS_BY_ID,
   PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=21';
+} from './insider-data.mjs?v=22';
 import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=21';
+} from './insider-effects.mjs?v=22';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -521,6 +521,8 @@ export function executeDay(state, mode = 'trade') {
 
   state.priceHistory.push(closePrice);
   if (state.priceHistory.length > 60) state.priceHistory.shift();
+  if (state.dayInWeek === 1 || !state.weekLedger) state.weekLedger = [];
+  state.weekLedger.push({ day: state.dayInWeek, mode, comboCount, delta: state.balance - startBalance });
 
   state.lastReport = {
     mode,

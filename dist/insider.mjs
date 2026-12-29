@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=21';
+} from './insider-data.mjs?v=22';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=21';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=21';
-import { createInsiderSave } from './insider-save.mjs?v=21';
-import { createTradingAudio } from './insider-audio.mjs?v=21';
+} from './insider-engine.mjs?v=22';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=22';
+import { createInsiderSave } from './insider-save.mjs?v=22';
+import { createTradingAudio } from './insider-audio.mjs?v=22';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -211,7 +211,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=21'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=22'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -391,7 +391,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v21 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v22 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -480,7 +480,8 @@ function renderGame() {
     : (state.shares > 0 ? state.shares : 0);
   const displayBalance = animating && animBalance !== null ? animBalance : state.balance;
   const displayTokens = animating && animTokens !== null ? animTokens : state.tokens;
-  const mv = activeShares * displayPrice;
+  const planning = !animating && state.phase === 'market';
+  const mv = (planning ? estShares : activeShares) * displayPrice;
   const priceDelta = animating || state.phase === 'market'
     ? (state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0)
     : (state.lastReport?.startPrice > 0
@@ -522,7 +523,7 @@ function renderGame() {
     topPanelTitle = t.after;
     topPanelBody = renderAftermarketInside();
   } else if (state.phase === 'connection') {
-    topPanelTitle = 'NEW CONNECTIONS';
+    topPanelTitle = '새 인맥';
     topPanelBody = renderConnectionInside();
   } else {
     topPanelTitle = state.phase === 'gameover' ? '게임 오버' : (state.phase === 'victory' ? '승리' : '주차 통과');
@@ -566,12 +567,12 @@ function renderGame() {
                   <span>${formatPrice(displayPrice)} <small style="color:${priceDelta >= 0 ? '#86efac' : '#ff99a0'}">(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(1)}%)</small></span>
                 </div>
                 <div class="asset-bar shares">
-                  <span>${t.shares}</span>
-                  <span>${activeShares > 0 ? activeShares.toLocaleString() : `${estShares.toLocaleString()}주`}</span>
+                  <span>${planning ? '매수 가능' : t.shares}</span>
+                  <span>${(planning ? estShares : activeShares).toLocaleString()}주</span>
                 </div>
               </div>
               <div class="mv-box ${animMvPulse}">
-                <span class="mv-tag">${t.mv}</span>
+                <span class="mv-tag">${planning ? '매수 금액' : t.mv}</span>
                 <div class="mv-num">
                   <b>${formatMoney(mv)}</b>
                   <span>(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}%)</span>
@@ -885,7 +886,7 @@ function renderAftermarketInside() {
         </div>
         <div class="draft-side">
           <button class="btn-reroll" data-act="reroll-draft" ${state.tokens < d.rerollCost ? 'disabled' : ''}>↻ ${isEn ? 'REROLL' : '리롤'}<br><small>-${d.rerollCost} ${isEn ? 'TOKENS' : '토큰'}</small></button>
-          <button class="btn-confirm" data-act="finish-am" ${ready ? '' : 'disabled'}>${isEn ? 'CONFIRM' : '확인'}</button>
+          <span class="draft-status">${ready ? '✓ 선택 완료' : '레드 '+d.pickedRed+' · 그린 '+d.pickedGreen}</span>
         </div>
       </div>
       <div class="shop-strip">
@@ -899,7 +900,7 @@ function renderAftermarketInside() {
         }).join('')}
         <button class="shop-item perk" data-act="open-perk-box" ${s.perkBox.opened || state.tokens < s.perkBox.price ? 'disabled' : ''}>
           ${perkSpr({ id: 'box', cursed: false })}
-          <div class="shop-copy"><b style="color:var(--gold)">특전 상자 (3택1)</b><div class="shop-desc">스킵 시 환급</div></div>
+          <div class="shop-copy"><b style="color:var(--gold)">특전 상자 (3택1)</b><div class="shop-desc">선택 포기 시 ${Math.max(4, Math.floor(s.perkBox.price*0.52))}T 환급</div></div>
           <b style="color:var(--gold)">${s.perkBox.opened ? '✓' : `${s.perkBox.price}T`}</b>
         </button>
       </div>
@@ -961,13 +962,20 @@ function renderWeekEndInside() {
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
       <p style="font-size:13px;margin:4px 0">
-        ${!isOver ? '다음 주 '+nextEvent(state).ko+' · ' : ''}보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
+        보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
       </p>
-      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-        ${isWin ? `<button class="btn-trade" style="min-height:38px;padding:0 18px" data-act="enter-endless">${isEn ? 'ENDLESS MODE →' : '무한 모드 →'}</button>` : ''}
-        <button class="btn-primary" style="padding:0 18px" data-act="go-title">메인 메뉴</button>
+      <div class="ledger">
+        ${(state.weekLedger ?? []).map(row => `<div>
+          <b>${'월화수목금'[row.day-1]} · ${({trade:'거래',short:'공매도',skip:'휴식'})[row.mode]}</b>
+          <strong style="color:${row.delta<0?'#ff8c94':'var(--neon)'}">${row.delta>0?'+':''}${formatMoney(row.delta)}</strong>
+          <small>콤보 ${row.comboCount}회</small>
+        </div>`).join('')}
       </div>
+      ${isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
+        <div class="outlook"><b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
+        <br>${esc(nextEvent(state).desc)}</div>`}
+      ${!isOver && !isWin ? '<small>다음 주차를 눌러 계속하세요.</small>' : ''}
     </div>
   `;
 }

@@ -464,4 +464,18 @@ test('Skipped colours only count at draft confirmation',()=>{
   assert.equal(getWeeklyTarget(s),1403);
   assert.equal(getShopPrices(s).perkPrice,10);
 });
+test('Daily ledger tracks cash and resets on Monday',()=>{
+  const s=createRun({seed:'LEDGER',characterId:'insider',difficultyId:'trainee'});
+  const start=s.balance;
+  executeDay(s);
+  assert.equal(s.weekLedger[0].delta,s.balance-start);
+  s.phase='market';s.dayInWeek=5;s.balance=5000;
+  executeDay(s,'skip');
+  assert.equal(s.weekLedger.at(-1).day,5);
+  proceedNextWeek(s);
+  pickConnection(s,s.connectionOffer.types[0],false);
+  executeDay(s);
+  assert.equal(s.weekLedger.length,1);
+  assert.equal(s.weekLedger[0].day,1);
+});
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

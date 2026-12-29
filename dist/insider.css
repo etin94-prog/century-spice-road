@@ -942,3 +942,22 @@ details summary { cursor:pointer }
   body:not(.force-landscape) .q-card {min-height:62px}
   body:not(.force-landscape) .q-name {margin-top:4px}
 }
+
+.ledger {display:flex;gap:6px;flex-wrap:wrap;justify-content:center;width:100%}
+.ledger div {display:grid;gap:7px;padding:12px 5px;min-width:15%;border:1px solid #275940;border-radius:5px;background:#091f17;font-size:13px}
+.ledger strong {font:700 clamp(12px,1.4vw,20px) var(--mono)}
+.ledger small {color:#afcbb9}
+.outlook {padding:10px 14px;color:#dbf0e5;line-height:1.6;font-size:13px;word-break:keep-all}
+.outlook b,.draft-status {color:var(--gold)}
+.draft-status {font-size:11px;text-align:center;padding:6px 2px}
+.am-inside {justify-content:safe center!important}
+@media(min-width:1000px) and (min-height:650px) {
+  .draft-cards .d-card {min-height:128px;justify-content:center;gap:7px;font-size:13px}
+  .draft-cards .spr-type {--spr-sz:34px}
+  .shop-strip .shop-item {min-height:78px}
+  .shop-strip .shop-desc {font-size:13px}
+}
+@media(max-width:720px),(max-height:460px) {
+  .ledger div {padding:4px;gap:2px;font-size:11px}
+  .outlook {padding:4px 6px;font-size:12px}
+}

@@ -1,5 +1,5 @@
 // Pure Queue Combo Detection, Tick Execution & Card/Perk/Pill Effect Resolver
-import { CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, EVENTS } from './insider-data.mjs?v=21';
+import { CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, EVENTS } from './insider-data.mjs?v=22';
 
 export const MIN_PRICE = 0.0001;
 export const MAX_PRICE = 1e12;
