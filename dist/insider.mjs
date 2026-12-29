@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=27';
+} from './insider-data.mjs?v=28';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=27';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=27';
-import { createInsiderSave } from './insider-save.mjs?v=27';
-import { createTradingAudio } from './insider-audio.mjs?v=27';
+} from './insider-engine.mjs?v=28';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=28';
+import { createInsiderSave } from './insider-save.mjs?v=28';
+import { createTradingAudio } from './insider-audio.mjs?v=28';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -98,7 +98,7 @@ function cardShortBadge(def, inst) {
 }
 
 function getComboProgressText(state, comboCount) {
-  if (comboCount > 0) return `<span class="combo-pill active">⚡ 5+ 콤보 ×${comboCount} (2회 발동!)</span>`;
+  if (comboCount > 0) return `<span class="combo-pill active">⚡ 콤보 ${comboCount}개 · 추가 발동 +1</span>`;
   const counts = {};
   for (const q of state.queue) {
     const d = CARDS_BY_ID[q.cardId];
@@ -219,7 +219,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=27'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=28'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -364,6 +364,34 @@ function syncMusic() {
 }
 
 // --- Rendering with Error Boundary ---
+// A repaint, a queue reorder or a locked card should not replay the deal.
+let lastDay, lastQueue = new Set();
+function dealQueue() {
+  if (animating || reportScreen || state.phase !== 'market' || tutStep >= 0) return;
+  const cards = app.querySelectorAll('.queue-row .q-card');
+  if (!cards.length) return;
+  const nextDay = lastDay !== state.totalDay;
+  let n = 0;
+  cards.forEach((card, i) => {
+    const {uid, locked} = state.queue[i];
+    if (lastQueue.has(uid) && (!nextDay || locked)) return;
+    card.style.setProperty('--deal-delay', Math.min(n++, 9) * 23 + 'ms');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.classList.add('dealt');
+    // Only the back's animation marks a completed or interrupted deal.
+    const finish = event => {
+      if (event.animationName !== 'turn-face' || event.target !== card) return;
+      card.classList.remove('dealt');
+      card.removeEventListener('animationend', finish);
+      card.removeEventListener('animationcancel', finish);
+    };
+    card.addEventListener('animationend', finish);
+    card.addEventListener('animationcancel', finish);
+  });
+  lastDay = state.totalDay;
+  lastQueue = new Set(state.queue.map(c => c.uid));
+}
+
 function render() {
   syncMusic();
   try {
@@ -373,6 +401,7 @@ function render() {
     } else {
       app.classList.add('is-play');
       renderGame();
+      dealQueue();
     }
   } catch (err) {
     console.error('[Insider Trading] render error, recovering to title:', err);
@@ -390,6 +419,7 @@ function render() {
 }
 
 function renderTitle() {
+  lastQueue.clear();
   const ch = CHARS_BY_ID[selChar] || CHARACTERS[0];
   const diff = DIFFS_BY_ID[selDiff] || DIFFICULTIES[0];
   const fsOn = isFullscreen();
@@ -399,7 +429,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v27 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v28 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -414,11 +444,11 @@ function renderTitle() {
       </div>
 
       <div class="hero-banner">
-        <img class="hero-art" src="insider-cover.webp?v=8" alt="인사이더 트레이딩" onerror="this.style.display='none'">
+        <img class="hero-art" src="insider-title.webp" alt="인사이더 트레이딩" onerror="this.style.display='none'">
         <div class="hero-copy">
           <h1>INSIDER TRADING</h1>
           <p>주식 차트를 카드로 조작해 매주 금요일 목표 금액을 달성하는 네온 CRT 덱빌딩 로그라이크.<br>
-          원작 실플레이 화면과 동일한 구조(상단 차트/애프터마켓 · 중앙 자산가치 · 하단 10장 큐 · 우측 특전/목표/잔고)로 제작되었습니다.</p>
+          같은 타입을 이어 콤보를 만들고, 종가를 예측해 거래하세요.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn-trade" style="min-height:42px;padding:6px 20px;font-size:14px" data-act="start-run">▶ 새 런 시작 (${esc(ch.ko)} · ${esc(diff.ko)})</button>
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
@@ -636,7 +666,7 @@ function renderGame() {
                 const leftPct = ((p.slot + 0.5) / qLen) * 100;
                 return `<div class="q-card-pop ${p.cls}" style="left:${leftPct.toFixed(2)}%" data-cpop="${p.id}">${esc(p.text)}</div>`;
               }).join('')}
-              ${animComboBanner ? `<div class="queue-combo-banner">${esc(animComboBanner)}</div>` : ''}
+              ${animComboBanner ? `<div class="queue-combo-banner">${comboMask.filter(Boolean).length}장 콤보 <b>+1회</b></div>` : ''}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
               ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
@@ -1609,13 +1639,14 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); return; }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); dealQueue(); return; }
   if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
   if (act === 'tut-next') {
     sfx.click();
     if (tutStep >= TUTORIAL_STEPS.length - 1) { tutStep = -1; meta.tutorialDone = true; persist(); }
     else tutStep++;
     renderTutorialOverlay();
+    dealQueue();
     return;
   }
   if (act === 'toggle-fs') { toggleFullscreen(); return; }
@@ -1742,11 +1773,11 @@ document.addEventListener('click', (e) => {
     selectedSlot = -1;
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     animLog = '개장 기다리는 중...';
+    tutStep = meta.tutorialDone ? -1 : 0;
     persist();
     render();
     sfx.bell();
     if (!meta.tutorialDone) {
-      tutStep = 0;
       meta.tutorialDone = true;
       persist();
       renderTutorialOverlay();

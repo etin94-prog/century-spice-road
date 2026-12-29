@@ -1055,3 +1055,55 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 
 .am-inside:is(.is-victory,.is-gameover) h2 {font-size:clamp(16px,5vw,24px);word-break:keep-all}
 .am-inside .final-art.won {background-position:center 28%}
+
+/* Reveal the back only on a new draw. Keep card dimensions and input unchanged. */
+@media (prefers-reduced-motion:no-preference) {
+  .dealt > * {animation:deal-flip .34s ease-out var(--deal-delay) backwards}
+  .dealt::before {
+    content:""; position:absolute; inset:0; z-index:12; pointer-events:none; border-radius:inherit;
+    background:#101925 url('./insider-back.webp') center / 100% 100% no-repeat;
+    image-rendering:pixelated; animation:turn-face .34s ease-in var(--deal-delay) both;
+  }
+  .dealt:active::before {display:none}
+  @keyframes deal-flip {
+    0%,44% {rotate:y -90deg;opacity:0}
+    82% {translate:0 -2px;rotate:y -9deg}
+    100% {translate:0 0;rotate:y 0deg}
+  }
+  @keyframes turn-face {0% {translate:0 8px;rotate:y 0deg} 44%,100% {rotate:y 90deg;opacity:0}}
+  @keyframes boost-pop {
+    0% {scale:.8;filter:brightness(1.7)}
+    55% {scale:1.08}
+    100% {scale:1}
+  }
+  .q-card.active-tick .q-trig,.q-card.active-tick .print-art {animation:boost-pop .28s ease-out}
+}
+.queue-combo-banner {
+  background:repeating-linear-gradient(125deg,#28113c 0 6px,#311649 6px 12px);
+  border:2px solid #ffe89a; border-radius:6px;
+  box-shadow:0 4px #9b3959,0 7px #1b081e,0 0 22px #ffb44480;
+  color:#fff9d9; text-shadow:0 2px #832754; pointer-events:none;
+}
+
+.hero-banner {grid-template-columns:34% minmax(0,1fr);background:linear-gradient(110deg,#114233,#031a13 66%);padding:10px}
+.hero-art {aspect-ratio:758/500;object-fit:cover;max-width:none}
+.hero-copy h1 {font-size:clamp(22px,3vw,36px);text-shadow:2px 3px #076947,0 0 13px #11ff9b55}
+.crt-frame {background:linear-gradient(#00120ac2,#00120a78),url('./insider-board.webp') center / 100% 100% #03160b}
+.queue-combo-banner {font-size:clamp(17px,4vw,27px);animation-duration:.3s}
+.queue-combo-banner b,.q-card.active-tick .q-trig {background:#ffda61;color:#37143c;text-shadow:none;border-radius:4px;padding:1px 4px}
+@media(max-width:720px) {
+  .hero-banner {grid-template-columns:minmax(0,1fr);gap:8px}
+  .hero-art {height:clamp(110px,21dvh,176px);object-position:50% 37%}
+  .hero-copy p {font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .q-card.active-tick::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 35%,#ffeca188 50%,transparent 65%) 100% 0 / 300% 100%;
+    animation:tick-glint .21s ease-out forwards;
+  }
+  @keyframes tick-glint {to {background-position:0 0}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .queue-row :is(.q-card,.queue-combo-banner,.q-card-pop) {animation:none}
+}
