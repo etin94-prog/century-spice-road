@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=12';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=12';
-import { createSave } from './stock_deck_building-save.mjs?v=12';
+import * as E from './stock_deck_building-engine.mjs?v=13';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=13';
+import { createSave } from './stock_deck_building-save.mjs?v=13';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -150,12 +150,57 @@ const cardArt = {
   coveredcall:'M2 12A10 10 0 0 1 22 12ZM12 12V19Q12 23 8 20',
 };
 const icon = (c,id) => `<svg class="ico ${cardArt[id] ? 'unique-art' : ''} ${c.stance === 'bear' ? 'flip' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cardArt[id] ?? ICON[c.type]}"/></svg>`;
+// Artwork groups follow the 6 × 6 atlas in reading order.
+const artIndex = new Map([
+  'split avgdown halfsell',
+  'conviction',
+  'allin',
+  'pyramid',
+  'takeprofit',
+  'cutloss liquidate',
+  'bullpush',
+  'bullherd bullarmy',
+  'theme chase sangtta hype gamma',
+  'bullindex indexfund',
+  'bulllock',
+  'bullrun rally',
+  'bearpush',
+  'bearherd beararmy bearraid',
+  'dump collapse downgrade',
+  'bearindex invfund',
+  'bearlock',
+  'bearpanic fearspread',
+  'flip swap contrarian rollover',
+  'report review shortreport',
+  'news rumor follow',
+  'payday cma bigbuy buyback',
+  'reserve overtime daytrade scalp shortday',
+  'deadcat dip',
+  'etf basis',
+  'lev margin',
+  'inverse inv2',
+  'divetf specialdiv',
+  'ccetf coveredcall',
+  'stoploss defense',
+  'futlong frenzy',
+  'futshort short shortadd bigshort',
+  'call',
+  'put protput',
+  'straddle',
+  'ipo bubble',
+].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
+
+function printArt(id) {
+  const cell = artIndex.get(id) ?? 0;
+  return '<span class="print-art" aria-hidden="true" style="background-position:' + (cell%6)*20 + '% ' + Math.floor(cell/6)*20 + '%"></span>';
+}
+
 function cardHtml(id, attrs = '', extra = '') {
   const c = CARDS[id];
   const up = st ? E.isUp(st, id) : false;
   return `<button type="button" class="card t-${c.type} r${c.rarity} ${c.stance ? 's-' + c.stance : ''} ${up ? 'up' : ''} ${extra}" ${attrs}>
     <b class="cost">${st ? E.cardCost(st, id) : c.cost}</b><span class="kind">${c.only ? '전용 · ' : E.isDefense(id) ? '방어 · ' : ''}${c.stance ? `<i class="stance">${STANCE_LABEL[c.stance]}</i>` : ''}${TYPE_LABEL[c.type]}</span>
-    <strong>${c.name}${up ? ' ★' : ''}</strong><p>${c.text}${up ? ` <em>강화: ${c.type === 'flow' ? '효과 +50%' : c.cost > 0 ? '주문권 -1' : '카드 1장 더'}</em>` : ''}</p>${icon(c,id)}</button>`;
+    <strong>${c.name}${up ? ' ★' : ''}</strong>${printArt(id)}<p>${c.text}${up ? ` <em>강화: ${c.type === 'flow' ? '효과 +50%' : c.cost > 0 ? '주문권 -1' : '카드 1장 더'}</em>` : ''}</p>${icon(c,id)}</button>`;
 }
 
 function posTags(p) {
@@ -176,14 +221,14 @@ function posTags(p) {
 function titleScreen() {
   const chars = Object.entries(CHARACTERS).map(([id, c]) => `
     <button type="button" class="char ${ui.character === id ? 'on' : ''}" data-act="char" data-arg="${id}" aria-pressed="${ui.character === id}">
-      <strong>${c.name}</strong><span>시드 ${won(c.cash)}</span><p>${c.desc}</p>
+      ${printArt(({ant:"bullpush",bear:"bearpush",value:"divetf",venture:"theme",income:"ccetf",deriv:"straddle"})[id])}<strong>${c.name}</strong><span>시드 ${won(c.cash)}</span><p>${c.desc}</p>
       ${c.relics.map((r) => `<em>원칙 · ${RELICS[r].name}</em>`).join('')}
       <span class="clears" aria-label="클리어 기록">${Object.entries(DIFFICULTIES).map(([d, v]) => `<i class="${meta.clears[id + ':' + d] ? 'done' : ''}">${v.name}${meta.clears[id + ':' + d] ? ' ✓' : ''}</i>`).join('')}</span>
     </button>`).join('');
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=12" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-cover.svg?v=13" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -265,7 +310,7 @@ function playScreen(st) {
   if (selId) {
     const c = CARDS[selId];
     const how = targets.type === 'asset' ? '빛나는 종목을 누르세요.' : targets.type === 'pos' ? (targets.ids.length ? '빛나는 포지션을 누르세요.' : '쓸 수 있는 포지션이 없습니다.') : '';
-    guide = `<span class="enlarged">${icon(c,selId)}<strong>${c.name} · 주문권 ${E.cardCost(st,selId)}</strong> ${c.text}${E.isDefense(selId) ? ' 하루 첫 방어 카드를 뽑으면 추가 1장.' : ''}${E.isUp(st,selId) ? (c.type==='flow'?' 수급 +50%':c.cost?' 비용 -1':' 추가 1장 뽑기') : ''}</span> <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
+    guide = `<span class="enlarged">${printArt(selId)}<strong>${c.name} · 주문권 ${E.cardCost(st,selId)}</strong> ${c.text}${E.isDefense(selId) ? ' 하루 첫 방어 카드를 뽑으면 추가 1장.' : ''}${E.isUp(st,selId) ? (c.type==='flow'?' 수급 +50%':c.cost?' 비용 -1':' 추가 1장 뽑기') : ''}</span> <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
   }
 
   return `<section class="play">
