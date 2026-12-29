@@ -1,7 +1,7 @@
 // Node unit tests for Insider Trading core engine (Phase 1 verification)
 import assert from 'node:assert/strict';
 import {
-  createRun, openDay, moveCard, discardCard, upgradeCard, rotCard,
+  closeRange, nextEvent, createRun, openDay, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft, finishAftermarket,
   canFinishAftermarket, buyPill, openPerkBox, pickPerk, skipPerkBox,
   proceedNextWeek, pickConnection, detectCombos, getWeeklyTarget,
@@ -145,6 +145,7 @@ test('Monday Reset ($1,000), Inflation, NEW CONNECTIONS + declining gift gives +
   executeDay(s, 'skip');
   assert.equal(s.phase, 'week_summary');
   assert.equal(s.weekSummary.passed, true);
+  const preview = nextEvent(s).id;
   const w1Prices = getShopPrices(s);
   proceedNextWeek(s);
   assert.equal(s.week, 2);
@@ -152,7 +153,8 @@ test('Monday Reset ($1,000), Inflation, NEW CONNECTIONS + declining gift gives +
   assert.equal(s.phase, 'connection');
   const tokBefore = s.tokens;
   pickConnection(s, s.connectionOffer.types[0], false); // Decline gift -> +10 tokens
-  assert.equal(s.tokens, tokBefore + 10);
+  assert.equal(s.eventId, preview);
+  assert.equal(s.tokens, tokBefore + 10 + (preview==='upturn'?5:0));
   assert.equal(s.phase, 'market');
   const w2Prices = getShopPrices(s);
   assert.ok(w2Prices.perkPrice > w1Prices.perkPrice);
@@ -442,4 +444,24 @@ test('Draft card selection supports cancel (toggle off) and switch cleanly', () 
   assert.equal(s.deck.length, deckBefore);
 });
 
+test('Forecast is pure and includes the actual trade close',()=>{
+  const s=createRun({seed:'FORECAST',characterId:'ape',difficultyId:'trainee'});
+  const before=JSON.stringify(s);
+  const [lo,hi]=closeRange(s);
+  assert.equal(JSON.stringify(s),before);
+  const price=executeDay(s).report.closePrice;
+  assert.ok(lo<=price && price<=hi);
+});
+test('Skipped colours only count at draft confirmation',()=>{
+  const s=createRun({seed:'SKIPPED',characterId:'ape',difficultyId:'trainee'});
+  executeDay(s);
+  pickDraftCard(s,'red',0);
+  pickDraftCard(s,'red',0);
+  pickDraftCard(s,'green',1);
+  finishAftermarket(s);
+  assert.equal(s.recentTypes.length,1);
+  assert.equal(s.skippedOffers,1);
+  assert.equal(getWeeklyTarget(s),1403);
+  assert.equal(getShopPrices(s).perkPrice,10);
+});
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

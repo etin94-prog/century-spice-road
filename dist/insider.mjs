@@ -2,19 +2,19 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=20';
+} from './insider-data.mjs?v=21';
 import {
-  createRun, moveCard, discardCard, upgradeCard, rotCard,
+  nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
   finishAftermarket, canFinishAftermarket, buyPill, openPerkBox,
   pickPerk, skipPerkBox, proceedNextWeek, pickConnection,
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=20';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=20';
-import { createInsiderSave } from './insider-save.mjs?v=20';
-import { createTradingAudio } from './insider-audio.mjs?v=20';
+} from './insider-engine.mjs?v=21';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=21';
+import { createInsiderSave } from './insider-save.mjs?v=21';
+import { createTradingAudio } from './insider-audio.mjs?v=21';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -211,7 +211,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=16'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=21'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -391,7 +391,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v16 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v21 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -414,6 +414,7 @@ function renderTitle() {
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn-trade" style="min-height:42px;padding:6px 20px;font-size:14px" data-act="start-run">▶ 새 런 시작 (${esc(ch.ko)} · ${esc(diff.ko)})</button>
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
+            <button class="pill-btn" data-act="daily-seed">오늘의 시드</button>
             <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)" value="${esc(seedInput)}" style="background:#040a07;color:var(--neon);border:1.5px solid var(--neon-dim);border-radius:4px;padding:8px 10px;min-height:40px;width:155px;font-family:var(--mono)">
           </div>
         </div>
@@ -513,7 +514,7 @@ function renderGame() {
       </div>
       <div class="chart-status">
         <span>${esc(diff.ko)}</span>
-        <span class="mid">${esc(animLog)}</span>
+        ${!animating && !reportScreen && state.phase==='market' ? '<b class="plan">'+esc(planLabel())+'</b>' : '<span class="mid">'+esc(animLog)+'</span>'}
         <span>${esc(ch.ko)}</span>
       </div>
     `;
@@ -870,6 +871,9 @@ function renderAftermarketInside() {
         <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 (${d.optional ? '선택' : '레드1 + 그린1 필수'})`}</span>
         <span style="font-size:11px">정산 ${(rep.profit || 0) >= 0 ? '+' : ''}${formatMoney(rep.profit || 0)}</span>
       </div>
+      <div class="draft-hint">${d.optional && state.eventId!=='choices_matter' ? '미선택 색마다 목표 +22% · 다음 상자부터 +2T' :
+        '최근 8장 · 같은 타입 1장 ×1.5 / 3장 ×1.75 / 5장 ×2'}
+        ${[...new Set(state.recentTypes)].map(t=>TYPES[t].ko+' '+state.recentTypes.filter(x=>x===t).length).join(' · ')}</div>
       <div class="draft-row">
         <div class="draft-box red">
           <div style="font-size:9.5px;font-weight:900;color:#ff99a0">${isEn ? `CHOOSE ONE NEGATIVE (${d.pickedRed}/${d.maxEach})` : `레드 카드 1장 선택 (${d.pickedRed}/${d.maxEach})`}</div>
@@ -957,7 +961,7 @@ function renderWeekEndInside() {
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
       <p style="font-size:13px;margin:4px 0">
-        보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
+        ${!isOver ? '다음 주 '+nextEvent(state).ko+' · ' : ''}보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
       </p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
@@ -1269,7 +1273,11 @@ async function runAnimatedDay(mode) {
     if (!state.runCounted) { meta.runsPlayed++; state.runCounted = true; }
   } else if (state.phase === 'victory') {
     sfx.win();
-    if (!state.runCounted) { meta.runsPlayed++; meta.wins++; state.runCounted = true; }
+    if (!state.runCounted) { meta.runsPlayed++; meta.wins++;
+      const key = state.characterId + '/' + state.difficultyId;
+      meta.clears ??= {};
+      meta.clears[key] = (meta.clears[key] || 0) + 1;
+      state.runCounted = true; }
   } else if (rep.profit > 0 || mode === 'skip') {
     sfx.token();
   }
@@ -1479,8 +1487,22 @@ function showDeckModal() {
   }).join('');
   openModal(`DECK (${state.deck.length}장)`, rows);
 }
+function planLabel() {
+  const [lo,hi] = closeRange(state);
+  const range = formatPrice(lo) + (hi > lo ? ' ~ ' + formatPrice(hi) : '');
+  return '예상 종가 ' + range + (state.dayInWeek === 5 ? ' · 다음 주 ' + nextEvent(state).ko : '');
+}
+
 function showCodexModal() {
   const html = `
+    <details><summary>캐릭터별 클리어 횟수 · v21부터</summary>
+      <div style="overflow:auto"><table class="records"><thead><tr><th>캐릭터</th>${DIFFICULTIES.map(d=>'<th>'+d.ko+'</th>').join('')}</tr></thead>
+      <tbody>${CHARACTERS.map(c=>'<tr><th>'+c.ko+'</th>'+DIFFICULTIES.map(d=>'<td>'+(meta.clears?.[c.id+'/'+d.id] || '·')+'</td>').join('')+'</tr>').join('')}</tbody></table></div>
+    </details>
+    <details open><summary>카드 ${CARDS.length}장 · 기본 84장 + 확장 16장</summary>
+      ${Object.values(TYPES).map(t=>`<details><summary style="color:${t.color}">${t.ko}</summary>
+        ${CARDS.filter(c=>c.type===t.id).map(c=>`<p><b style="color:${c.color==='red'?'#ffa2aa':'var(--neon)'}">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b> · ${esc(c.desc)}</p>`).join('')}</details>`).join('')}
+    </details>
     <p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:5px;margin-bottom:8px">
       ${Object.values(TYPES).map(t => `<div style="display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:4px;border:1px solid ${t.color};font-size:11px">${typeSpr(t.id, true)}<b style="color:${t.color}">${esc(t.ko)}</b></div>`).join('')}
@@ -1581,6 +1603,11 @@ document.addEventListener('click', (e) => {
   if (act === 'open-help') {
     if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
+    return;
+  }
+  if (act === 'daily-seed') {
+    seedInput = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    document.querySelector('#seed-input').value = seedInput;
     return;
   }
   if (act === 'open-codex') { showCodexModal(); return; }

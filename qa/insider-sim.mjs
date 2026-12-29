@@ -81,8 +81,8 @@ const GOOD_PERKS = [
   'antiwork', 'poacher', 'lucky'
 ];
 
-function runOne(seed, difficultyId, policy) {
-  const s = createRun({ seed, characterId: 'insider', difficultyId });
+function runOne(seed, difficultyId, policy, characterId='insider') {
+  const s = createRun({ seed, characterId, difficultyId });
   let steps = 0;
   let days = 0;
   let unbuyableDays = 0;
@@ -271,6 +271,21 @@ function runOne(seed, difficultyId, policy) {
 const SEEDS = 200;
 console.log(`=== Insider Trading ${SEEDS}-Seed Balance & Stability Simulation ===`);
 let totalErrors = 0;
+
+// Optional character/difficulty pairs use the same seeds as the standard smart policy.
+if (process.argv.length > 2) {
+  for (const spec of process.argv.slice(2)) {
+    const [character,difficulty='trainee'] = spec.split('/');
+    let wins = 0;
+    for (let i=1;i<=SEEDS;i++) {
+      const r=runOne('SIM_'+difficulty+'_'+i,difficulty,'smart',character);
+      wins += r.won;
+      totalErrors += r.errors.length;
+    }
+    console.log(character,difficulty,wins*100/SEEDS+'%');
+  }
+  process.exit(totalErrors ? 1 : 0);
+}
 
 for (const diff of ['trainee', 'intern']) {
   console.log(`\n--- Difficulty: ${diff.toUpperCase()} (${SEEDS} seeds each) ---`);
