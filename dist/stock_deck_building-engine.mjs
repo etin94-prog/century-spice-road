@@ -2,7 +2,7 @@
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP, MIRROR,
-} from './stock_deck_building-data.mjs?v=11';
+} from './stock_deck_building-data.mjs?v=12';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const INDEX = ASSETS[0].id;
@@ -105,11 +105,17 @@ function bucket(r, vol) {
   return z > 1 ? 2 : z > 0.25 ? 1 : z < -1 ? -2 : z < -0.25 ? -1 : 0;
 }
 
+export const isDefense = id => ['coveredcall','protput','liquidate'].includes(id);
 function drawCards(st, n) {
   for (let i = 0; i < n; i++) {
     if (!st.draw.length) { st.draw = shuffle(st, st.discard); st.discard = []; }
     if (!st.draw.length) return;
-    st.hand.push(st.draw.pop());
+    const card = st.draw.pop();
+    st.hand.push(card);
+    if (isDefense(card) && !st.today.defenseDraw) {
+      st.today.defenseDraw = true;
+      n++;
+    }
   }
 }
 
@@ -533,6 +539,7 @@ export function playCard(st, handIndex, target = null) {
       buyOption(st, INDEX, 1, 0.05); buyOption(st, INDEX, -1, 0.05); break;
     }
     case 'protput': {
+      draw = 1;
       const left = optionDaysLeft(st);
       const premium = Math.round(pos.value * optionRate(st, pos.asset));
       if (premium < 1000 || st.cash < premium) return noCash;
@@ -542,6 +549,7 @@ export function playCard(st, handIndex, target = null) {
       break;
     }
     case 'coveredcall': {
+      draw = 1;
       const premium = Math.round(pos.value * optionRate(st, pos.asset) * 0.8);
       const totalDays = st.day <= 3 ? Math.max(1, 4 - st.day) : 5;
       st.cash += premium;
@@ -569,9 +577,12 @@ export function playCard(st, handIndex, target = null) {
     st.today[stance] = true;
     if (st.today.bull && st.today.bear && !st.today.hedged && has(st, 'longshort')) { st.today.hedged = true; st.energy += 1; }
   }
-  if (!c.exhaust) st.discard.push(id);
+  // Keep defensive draws from immediately redrawing their own zero-cost card.
+  const deferDiscard = isDefense(id);
+  if (!c.exhaust && !deferDiscard) st.discard.push(id);
   if (c.type === 'info' && !st.today.infoUsed) { st.today.infoUsed = true; if (has(st, 'research')) draw += 1; }
   if (draw) drawCards(st, draw);
+  if (!c.exhaust && deferDiscard) st.discard.push(id);
   return { ok: true, msg };
 }
 

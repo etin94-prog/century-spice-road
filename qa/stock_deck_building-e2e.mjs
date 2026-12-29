@@ -177,6 +177,22 @@ try {
     assert.ok(m.board[0] <= m.board[1] + 1, `보드 세로 스크롤 ${m.board}`);
     assert.ok(m.left >= 0 && m.right <= 390.5, `손패가 화면 밖 ${m.left}~${m.right}`);
     assert.ok(m.over <= 0 && m.end <= m.ih + 1);
+  });
+
+  await step('360×640 방어 카드 6장 손패, 동일 포지션 합산과 상세',async()=>{
+    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k)),s=d.run;
+      s.hand=['protput','coveredcall','liquidate','split','short','bearpush'];
+      const p=s.positions.find(x=>x.kind==='stock');
+      s.positions=[p,{...p,id:s.nextId++}];s.moves[p.asset]=.02;
+      localStorage.setItem(k,JSON.stringify(d))`);
+    await open('stock_deck_building.html');
+    const result=await run(`await click('continue');const hand=q('.hand');hand.scrollLeft=hand.scrollWidth;
+      const fits=qa('.hand .card').at(-1).getBoundingClientRect().right<=innerWidth+1;
+      const count=qa('.hand .card').length;
+      await click('end');document.body.click();await sleep(500);
+      const summary=q('.profit-table summary');summary.click();
+      return [count,fits,summary.textContent.includes('2건'),qa('.profit-table details[open] div').length]`);
+    assert.deepEqual(result,[6,true,true,2]);
     await run(`localStorage.removeItem('stock-deck-building-save-v1')`);
     await open('stock_deck_building.html');
     await run(`await click('new');while(q('.tour'))await click('tour-next')`);
@@ -225,7 +241,7 @@ try {
     await size(1366, 768);
     await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.cash=1000;d.run.positions=[];d.run.day=4;localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
-    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);await click('close');const t=q('dialog h2').textContent;await click('title');return [t, !!q('[data-act=continue]'), q('.records').textContent]`);
+    const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);await click('close');const t=q('dialog h2').textContent;if(!q('.goal-gap')?.textContent.includes('부족')||!q('.week-pnl b'))throw Error('주간 결과 누락');await click('title');return [t, !!q('[data-act=continue]'), q('.records').textContent]`);
     assert.match(r[0], /탈락/); assert.equal(r[1], false); assert.match(r[2], /도전 2회/);
   });
 
