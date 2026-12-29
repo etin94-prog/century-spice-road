@@ -48,23 +48,11 @@ button:disabled { opacity: 0.36; cursor: not-allowed; }
   image-rendering: pixelated; flex-shrink: 0;
 }
 .spr-type.sm { --spr-sz: 18px; }
-.spr-pill {
-  --spr-sz: 24px;
-  display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-items.webp?v=9');
-  background-repeat: no-repeat;
-  background-size: calc(var(--spr-sz) * 12) var(--spr-sz);
-  background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
-  image-rendering: pixelated; flex-shrink: 0;
-}
-.spr-perk {
-  --spr-sz: 28px;
-  display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-perks.webp?v=9');
-  background-repeat: no-repeat;
-  background-size: calc(var(--spr-sz) * 8) var(--spr-sz);
-  background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
-  image-rendering: pixelated; flex-shrink: 0;
+.spr-pill { --spr-sz: 24px; }
+.spr-perk { --spr-sz: 28px; }
+.spr-pill,.spr-perk {
+  display:inline-block; width:var(--spr-sz); height:var(--spr-sz);
+  background-repeat:no-repeat;
 }
 
 #app { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
@@ -990,7 +978,7 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 
 /* Illustrated collectibles */
 .print-art.rare-art {background-image:url('./insider-rare.webp')}
-.print-art.faces-art,.spr-pill.faces-art,.spr-perk.faces-art,.portrait.faces-art {background-image:url('./insider-faces.webp')}
+.faces-art {background-image:url('./insider-faces.webp')}
 .badges-art {background-image:url('./insider-badges.webp')}
 .faces-art,.badges-art {
   background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
