@@ -14,14 +14,17 @@
 //     about                           optional: the lobby's line on what the phones do
 //     page                            optional: view.page (html) is the seat's own picture of the table, shown by
 //                                     ww-pad.html on the phone; its choices carry data-tv = their number
+//     live, signal(seat, text)        a real-time table (ww-live.mjs): its phones talk to the TV directly; the room only
+//                                     carries the handshake, asked of actor() whether or not the game is over
 //     state(), done() }               a JSON string to resume from, and whether the game is over
 // and calls wwTv.changed() whenever the table moved.
-// 20 and 33 bring hooks of their own; the aim tables in ww-precision.js go through sport(), the others play
+// The real-time tables go through live() in ww-live.mjs. 20 and 33 bring hooks of their own; the aim tables in ww-precision.js go through sport(), the others play
 // through ww-core.js (hall).
+import { live, lives } from "./ww-live.mjs?v=1";
 const own = new Set([20, 33]);
 const pairs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 27, 28, 29, 30], parties = [11, 12, 13, 21, 24, 25];
 const aims = new Set([31, 32, 34, 35, 38]);
-const supported = new Set([...own, ...pairs, ...parties, ...aims]);
+const supported = new Set([...own, ...pairs, ...parties, ...aims, ...lives]);
 // globalThis.location: the rule checks import the game modules in Node, where there is no page.
 const params = new URLSearchParams(globalThis.location?.search || "");
 const saveKey = "ww-tv-room";
@@ -30,7 +33,7 @@ let hooks = null, room = null, publishing = false, again = false, lastSent = "",
 async function publish(force = false) {
   if (!room?.started || !hooks) return;
   if (publishing) { again = true; return; }
-  const who = hooks.done() ? -1 : hooks.actor();
+  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
   const views = {};
   for (let seat = 0; seat < room.phones; seat++) views[seat] = hooks.view(seat);
   const sign = JSON.stringify(views) + "|" + who;
@@ -66,7 +69,12 @@ function onRequest(request) {
   room.handled = request.revision;
   let action;
   try { action = JSON.parse(request.action); } catch {}
-  const who = hooks.done() ? -1 : hooks.actor();
+  const who = hooks.done() && !hooks.live ? -1 : hooks.actor();
+  if (hooks.live) {
+    if (who === request.seat && action?.r) hooks.signal(request.seat, action.r);
+    publish(true);
+    return;
+  }
   if (action?.aim && hooks.aim) {
     // the numbers each table's shot is made of
     const shot = {}, named = hooks.shot?.(action.aim) || ["s", "d", "p", "h"];
@@ -105,7 +113,7 @@ function loadScript(src) {
 }
 let lobby, statusLine;
 function status(text) { if (statusLine) statusLine.textContent = text; }
-function styles() {
+function styles(more = "") {
   const css = $("style");
   css.textContent = `
   .tv-lobby{max-width:min(920px,94vw);border:0;border-radius:18px;padding:28px;background:#14201c;color:#f3ead6;box-shadow:0 20px 60px #0009}
@@ -136,7 +144,7 @@ function styles() {
   body[data-tv] .seat-strip{gap:14px!important}body[data-tv] .seat-chip{max-width:260px!important;font-size:18px!important;padding:8px 14px 10px!important}body[data-tv][data-game="5"] #surface>.section-label{font-size:24px;text-align:center}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
-  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}`;
+  @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}` + more;
   document.head.append(css);
 }
 function setupScreen() {
@@ -371,7 +379,7 @@ export const wwTv = {
   // The aim tables ask here which side of a TV table they are on (null: an ordinary page).
   link: null,
   hall: (id) => params.has("tv") && supported.has(id) && !own.has(id),
-  open(id, name, run) { return this.install(aims.has(id) ? sport(id, name, () => run()) : hall(id, name, run)); },
+  open(id, name, run) { return this.install(lives.has(id) ? live(id, name, run, { changed: () => this.changed(), showQR }) : aims.has(id) ? sport(id, name, () => run()) : hall(id, name, run)); },
   supported: (id) => supported.has(id),
   active: (id) => supported.has(id) && params.has("tv"),
   started: () => !!room?.started,
@@ -381,13 +389,13 @@ export const wwTv = {
     hooks = h;
     if (installed) return;
     installed = true;
-    styles();
+    styles(h.styles);
     document.body.dataset.tv = "";
     lobby = $("dialog", "tv-lobby");
     lobby.addEventListener("cancel", (e) => { if (!room?.started) e.preventDefault(); });
     document.body.append(lobby);
     try {
-      await Promise.all([loadScript("tv-room.js?v=1"), loadScript("cept-qr.js")]);
+      await Promise.all([loadScript("tv-room.js?v=1"), loadScript("cept-qr.js"), ...(h.live ? [loadScript("tv-link.js?v=1")] : [])]);
     } catch (e) {
       lobby.replaceChildren($("p", "", e.message));
       lobby.showModal();

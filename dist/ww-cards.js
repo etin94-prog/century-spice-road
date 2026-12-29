@@ -1379,6 +1379,47 @@ register(
       },
       { signal: ui.signal, capture: true },
     );
+    // A TV table (ww-live.mjs): every seat's hand lies on its own phone; the TV shows the two piles and what each
+    // player has left. look(s) is seat s's picture, its choices numbered: a hand card by its number, a pile 100 + j,
+    // the swap key 200. play(s, n) is that seat's tap; both seats may play at once.
+    const live = ui.live;
+    if (live) {
+      const lift = (s) => {
+        for (const el of ui.board.querySelectorAll('.speed-hand[data-seat="' + s + '"] .piece'))
+          el.classList.toggle('selected', Number(el.dataset.card) === pick[s] && pick[s] !== null);
+      };
+      live.look = (s) => {
+        const row = ui.board.querySelector('.speed-hand[data-seat="' + s + '"]'), table = ui.board.querySelector('.speed-table');
+        if (!row || !table) return '';
+        const piles = table.cloneNode(true), title = row.previousElementSibling.cloneNode(true), mine = row.cloneNode(true);
+        title.textContent = '내 손패 · 더미 ' + stocks[s].length + '장 남음';
+        piles.querySelectorAll('.speed-pile > .piece').forEach((el, j) => {
+          el.dataset.tv = 100 + j;
+          el.classList.toggle('target', pick[s] !== null && can(pick[s], center[j]));
+        });
+        for (const el of mine.querySelectorAll('.piece')) if (el.classList.contains('movable')) el.dataset.tv = el.dataset.card;
+        const swap = ui.board.querySelector('[data-swap]')?.closest('.card-actions')?.cloneNode(true);
+        if (swap) swap.querySelector('[data-swap]').dataset.tv = 200;
+        for (const el of [piles, mine]) for (const x of el.querySelectorAll('[class]')) x.classList.remove('land', 'flip', 'slide', 'shake', 'arrive');
+        return [piles, title, mine, swap].map((el) => el?.outerHTML || '').join('');
+      };
+      live.play = (s, n) => {
+        if (ui.ended) return;
+        if (n === 200) return ui.board.querySelector('[data-swap]')?.click();
+        if (n >= 100) {
+          const j = n - 100, chosen = pick[s] ?? (() => { const fits = h[s].filter((c) => can(c, center[j])); return fits.length === 1 ? fits[0] : null; })();
+          if (center[j] !== undefined && chosen !== null && can(chosen, center[j])) put(s, h[s].indexOf(chosen), j);
+          return;
+        }
+        const i = h[s].indexOf(n), fits = i < 0 ? [] : [0, 1].filter((j) => can(n, center[j]));
+        if (fits.length === 1) return put(s, i, fits[0]);
+        if (fits.length) {
+          pick[s] = pick[s] === n ? null : n;
+          picker = s;
+          lift(s);
+        }
+      };
+    }
     function track(row, piles, s) {
       row.dataset.seat = s;
       row.addEventListener('pointerdown', (e) => {
@@ -1425,7 +1466,14 @@ register(
         moves = [me, opp];
       for (const s of [0, 1]) if (pick[s] !== null && !moves[s].some(({ i }) => h[s][i] === pick[s])) pick[s] = null;
       // The note line is always there, so the piles never move when the AI starts aiming.
-      if (!duo)
+      if (live)
+        seatStrip(ui, [0, 1].map((s) => ({
+          name: seats[s],
+          count: h[s].length + stocks[s].length,
+          active: !!moves[s].length && !ui.ended,
+          note: ui.ended ? '판 끝' : moves[s].length ? '낼 수 있음' : '낼 카드 없음',
+        })));
+      else if (!duo)
         seatStrip(ui, [
           {
             name: seats[1],
@@ -1435,7 +1483,7 @@ register(
           },
         ]);
       // 2P's side of a face-to-face table: its label and hand, turned to face 2P.
-      const rival = duo ? add(ui, element('div', 'speed-rival')) : null;
+      const rival = duo && !live ? add(ui, element('div', 'speed-rival')) : null;
       const table = zone(ui, 'speed-table');
       const piles = center.map((t, j) => {
         const slot = element('div', 'speed-pile');
@@ -1509,6 +1557,7 @@ register(
       }
       const rows = [];
       if (rival) rows.push(showHand(1, rival));
+      else if (duo) rows.push(showHand(1, ui.board));
       rows.push(showHand(0, ui.board));
       dealIn(ui, opening, rows.flatMap((row) => [...row.children]));
       const bar = actions(ui);
@@ -1535,7 +1584,7 @@ register(
             ui.paint();
           },
           'primary',
-        );
+        ).dataset.swap = '';
       if (duo)
         ui.status(
           me.length && opp.length
@@ -1559,6 +1608,7 @@ register(
         const o = opp[random(opp.length)];
         ui.later(() => put(1, o.i, o.j), delay());
       }
+      live?.changed();
     };
   },
 );

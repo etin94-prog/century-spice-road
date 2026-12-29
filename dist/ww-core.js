@@ -326,7 +326,9 @@ function resultBox() {
 // `people` seats are phones, the rest (up to `seats`) the computer; `state` resumes a table. The screen itself
 // shows no seat's secrets (ui.me is -1 while a table with hidden hands is drawn on it), and ui.tv.look(seat)
 // draws the same position once more, off the page, as that seat sees it. Modules read ui.tv.people / ui.tv.seats.
-export function runTable(def, signal, tv) {
+// live (ww-live.mjs, optional): a real-time table on a shared screen, { duo, names }. It is played like the ordinary
+// table (AI or two people at once), but with these names, and nothing is saved or recorded.
+export function runTable(def, signal, tv, live) {
   const board = document.querySelector('#surface'),
     status = document.querySelector('#status'),
     score = document.querySelector('#score');
@@ -352,14 +354,15 @@ export function runTable(def, signal, tv) {
     level = getLevel(id),
     saveKey = 'ww-save-v1:' + id,
     // 같은 기기 2인: both seats are people, so every turn takes taps and no AI is asked.
-    duo = !!tv || getDuo(id),
+    duo = live ? live.duo : !!tv || getDuo(id),
     people = tv ? tv.people : 0,
     here = () => (tv ? turn < people : turn === 0 || duo),
     secret = !!def.feel?.secret;
   // The seat whose eyes are on the screen in a hidden-hand duo game (see curtain()).
   let viewer = -1;
-  nameSeats(tv ? tv.names : []);
+  nameSeats(tv ? tv.names : live ? live.names : []);
   if (tv) for (const k of range(seats.length)) seats[k] = k < people ? tv.names[k] : 'AI ' + (k - people + 1);
+  else if (live) for (const k of range(seats.length)) seats[k] = live.names[k] || 'AI ' + k;
   else {
     seats[0] = duo ? '1P' : '나';
     seats[1] = duo ? '2P' : 'AI 1';
@@ -541,7 +544,7 @@ export function runTable(def, signal, tv) {
   // behind a curtain until that person, holding the device, taps the key.
   function curtain() {
     const old = document.querySelector('.duo-curtain');
-    if (tv || !duo || !secret || ended || turn === viewer || signal.aborted) {
+    if (tv || live || !duo || !secret || ended || turn === viewer || signal.aborted) {
       old?.remove();
       board.inert = false;
       return;
@@ -588,7 +591,7 @@ export function runTable(def, signal, tv) {
   }
   // Resume: the player's position is written once a move was made.
   function persist() {
-    if (tv || !saveHook || ended || !here() || signal.aborted) return;
+    if (tv || live || !saveHook || ended || !here() || signal.aborted) return;
     let state;
     try {
       state = saveHook();
@@ -605,7 +608,7 @@ export function runTable(def, signal, tv) {
   // Count the finished game once, and show the streak and any new record on the result.
   function tally(kind) {
     // A game between two people is no record against the computer (also a TV table: ui.unrecorded).
-    if (counted || duo || ui.unrecorded) return;
+    if (counted || duo || live || ui.unrecorded) return;
     counted = true;
     const s = readStats(id, level);
     s.games++;
@@ -622,7 +625,7 @@ export function runTable(def, signal, tv) {
   function showMeta() {
     const text = document.querySelector('#result > .result-text');
     if (!text || !ended) return;
-    const line = duo || ui.unrecorded ? '' : statsLine(readStats(id, level));
+    const line = duo || live || ui.unrecorded ? '' : statsLine(readStats(id, level));
     if (line) text.dataset.meta = line;
     else delete text.dataset.meta;
     if (fresh) text.dataset.record = '신기록';
@@ -1048,7 +1051,7 @@ export function runTable(def, signal, tv) {
       tally(kind);
       showMeta();
       if (tv) tv.changed();
-      else store.drop(saveKey);
+      else if (!live) store.drop(saveKey);
       refreshKeys();
       placeResult(result, board);
       fx(result, 'reveal');
@@ -1060,6 +1063,10 @@ export function runTable(def, signal, tv) {
       return hinting ? 'normal' : level;
     },
     // True when the second seat is a person at this device (같은 기기 2인).
+    // A real-time TV table's link to its phones (ww-live.mjs), or nothing.
+    get live() {
+      return live;
+    },
     get duo() {
       return duo;
     },
@@ -1085,7 +1092,7 @@ export function runTable(def, signal, tv) {
     },
     record(key, value, opts = {}) {
       // A game between two people sets no record either.
-      if (!key || !Number.isFinite(value) || duo) return false;
+      if (!key || !Number.isFinite(value) || duo || live) return false;
       const s = readStats(id, level),
         old = s.records[key],
         high = opts.better !== 'low',
@@ -1147,6 +1154,7 @@ export function runTable(def, signal, tv) {
         resumed = true;
         return true;
       }
+      if (live) return false;
       const saved = store.get(saveKey);
       if (!saved || saved.v !== 1 || saved.level !== level || saved.state == null || !!saved.duo !== duo) return false;
       try {

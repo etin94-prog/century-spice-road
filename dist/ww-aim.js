@@ -2,8 +2,8 @@
 // at this phone's own seat, with the table's own picture and controls. The shot is not played here: its numbers go to
 // the shared screen (ww-precision.js, remote()), which sends back where everything came to rest.
 import { games, runTable } from './ww-core.js';
-import { wwTv } from './ww-tv.mjs?v=4';
-import './ww-precision.js?v=p7-tv3';
+import { wwTv } from './ww-tv.mjs?v=5';
+import './ww-precision.js?v=p7-tv4';
 const id = Number(new URLSearchParams(location.search).get('game'));
 document.body.dataset.game = id;
 document.body.dataset.group = '스포츠';

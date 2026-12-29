@@ -236,6 +236,14 @@
     document.body.classList.toggle("pad-ended", !!now.over);
     aimTable.then((api) => { if (view === now) api.show(now); }, broken);
   }
+  // The real-time tables (tennis, air hockey, tanks, Speed …): touches go straight to the TV (tv-pad-live.js, tv-link.js).
+  let liveReady = null;
+  function drawLive() {
+    document.body.classList.add("pad-table", "pad-live");
+    liveReady ??= loadFile("tv-link.js?v=1").then(() => loadFile("tv-pad-live.js?v=1"));
+    const now = view;
+    liveReady.then(() => { if (view === now) TvPadLive.show(now, (action) => TvRoom.send(roomId, seat, now.rev, action).then(() => true, () => false)); }, broken);
+  }
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
@@ -253,9 +261,12 @@
     show("padPlay");
     $("padTitle").textContent = view.title;
     $("padSeat").textContent = view.name + " · " + (view.seat + 1) + "번 자리";
-    document.body.classList.toggle("mine", view.mine);
-    $("padTurn").textContent = view.turn;
-    $("padPrompt").textContent = view.prompt;
+    const live = view.kind === "live";
+    if (!live) {
+      document.body.classList.toggle("mine", view.mine);
+      $("padTurn").textContent = view.turn;
+      $("padPrompt").textContent = view.prompt;
+    }
     const cards = view.kind === "cards", over = !!view.over;
     // Being asked for the next deal is not a turn: the result has its own signal.
     if (cards) {
@@ -263,7 +274,8 @@
       else if (view.mine && !wasMine && !over) TvPadOptions.turn();
     } else {
       // Other tables: the phone's own settings (tv-pad-feel.js). Boards bring the original page and its own signals.
-      if (view.mine && !wasMine) cue("turn");
+      // At a real-time table "mine" only means that the TV waits for this phone's half of the handshake.
+      if (view.mine && !wasMine && !live) cue("turn");
       if (over && !ended) cue(view.over.win ? "win" : view.over.win === false ? "lose" : "end");
     }
     ended = over;
@@ -284,6 +296,7 @@
     else if (view.kind === "aim") drawAim();
     else if (view.kind === "table") drawTable();
     else if (view.kind === "sport") drawSport();
+    else if (live) drawLive();
     else drawMoves();
 
     const info = $("padInfo").querySelector("div");

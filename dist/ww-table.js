@@ -1,6 +1,7 @@
 import { games, runTable, sfx, buzz, getLevel, setLevel, levels, levelNames, readStats, clearSave, optionRows, writeOption } from './ww-core.js';
 import { title, group, catalog } from './ww-data.js';
-import { wwTv } from './ww-tv.mjs?v=4';
+import { wwTv } from './ww-tv.mjs?v=5';
+import { lives } from './ww-live.mjs?v=1';
 const id = Number(new URLSearchParams(location.search).get('game'));
 const modules = [
   ['boards', [1, 2, 3, 4, 5, 7, 10, 15]],
@@ -19,7 +20,7 @@ const entry = modules.find(([, ids]) => ids.includes(id));
 if (!entry) {
   location.replace('./#worldwide');
 } else {
-  await import('./ww-' + entry[0] + '.js' + (entry[0]==='precision'?'?v=p7-tv3':['arcade','puzzles','kings'].includes(entry[0])?'?v=p6':id === 20 ? '?v=draw-6' : id === 19 ? '?v=hwatu-tv1' : entry[0] === 'cards' ? '?v=tv-1' : entry[0] === 'boards' ? '?v=tv-1' : ['paths', 'races'].includes(entry[0]) ? '?v=tv-1' : ''));
+  await import('./ww-' + entry[0] + '.js' + (entry[0]==='precision'?'?v=p7-tv4':entry[0]==='arcade'?'?v=p7-live1':['puzzles','kings'].includes(entry[0])?'?v=p6':id === 20 ? '?v=draw-7' : id === 19 ? '?v=hwatu-tv1' : entry[0] === 'cards' ? '?v=tv-2' : entry[0] === 'boards' ? '?v=tv-1' : ['paths', 'races'].includes(entry[0]) ? '?v=tv-1' : ''));
   const def = games.get(id),
     name = title(id),
     dialog = document.querySelector('#dialog'),
@@ -58,9 +59,10 @@ if (!entry) {
   // TV mode: the game starts when the phones have joined (ww-tv.mjs), never touching the game saved on this PC.
   const hall = wwTv.hall(id);
   function startTv(tv) {
+    const live = lives.has(id) ? tv : undefined;
     controller?.abort();
     controller = new AbortController();
-    return (table = runTable(def, controller.signal, tv));
+    return (table = runTable(def, controller.signal, live ? undefined : tv, live));
   }
   function start(fresh) {
     if (hall) return;

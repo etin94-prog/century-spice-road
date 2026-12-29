@@ -1,7 +1,7 @@
 import { decorateTile } from './ww-tile-art.js';
 import { register, range, seats, element } from './ww-core.js';
 import { Mahjong, MahjongAI } from './ww-mahjong-engine.js';
-import { wwTv } from './ww-tv.mjs?v=4';
+import { wwTv } from './ww-tv.mjs?v=5';
 const zNames = ['', '東', '南', '西', '北', '白', '發', '中'];
 const winds = ['동', '남', '서', '북'];
 function tile(p) {

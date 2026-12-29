@@ -123,3 +123,34 @@ body.pad-table.pad-ended .pad-frame{display:none}
 }
 /* the aim tables say everything in their own turn line */
 body.pad-sport #padPrompt:empty{display:none}
+/* the real-time tables (tv-pad-live.js): the live picture under the finger, the keys under the thumb */
+body.pad-live{overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.pad-live #padHand{display:none}
+.live{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;justify-content:center}
+.live-field{position:relative;overflow:hidden;flex:0 1 auto;width:100%;max-height:100%;aspect-ratio:var(--shape,1.667);margin:0 auto;border:3px solid #3c544b;border-radius:12px;background:#163b37;touch-action:none}
+.live-field.cards{flex:1;aspect-ratio:auto;border:0;display:flex}
+.live-field video{position:absolute;top:0;height:100%;object-fit:fill;pointer-events:none}
+.live-field .live-hint{position:absolute;inset:auto 0 8px;margin:0;text-align:center;color:#f3ead6cc;font-size:14px;pointer-events:none}
+.live.up .live-hint{display:none}
+body.mine .live-field{border-color:var(--mine)}
+.live.away :is(.live-field,.live-keys){opacity:.72}
+.live-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;flex:0 0 auto}
+.live-keys[hidden]{display:none}
+@media (orientation:portrait){.live{justify-content:flex-end}.live-keys>:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}}
+.live-key{min-height:76px;font-size:19px;font-weight:700;touch-action:none;line-height:1.2}
+.live-key.hot{border-color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}
+.live-key.on{background:var(--gold);color:#1b1407}
+.live-key.off{opacity:.45}
+.live-key.down{background:var(--mine);color:#fff;transform:translateY(2px)}
+.live-end{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:18px;text-align:center;background:#14201cee;border-radius:12px}
+.live-end[hidden]{display:none}
+.live-end strong{font-size:22px;line-height:1.4;word-break:keep-all}.live-end.win strong{color:var(--gold)}
+.live-end button{max-width:320px}
+body.pad-live :is(#padTurn,#padPrompt){overflow:hidden;text-overflow:ellipsis;word-break:keep-all}
+@media (orientation:landscape) and (max-height:560px){
+  body.pad-live:has(#padGear) .live{grid-area:frame;flex-direction:row;align-items:center;gap:12px}
+  body.pad-live:has(#padGear) .live-field:not(.cards){flex:0 1 auto;height:min(100%,calc((100vw - 200px)*.6));width:auto;margin:0}
+  body.pad-live:has(#padGear) .live-keys{flex:1 1 150px;min-width:140px;grid-template-columns:1fr;align-self:center}
+  body.pad-live:has(#padGear) .live-key{min-height:clamp(44px,17dvh,76px);font-size:17px}
+  body.pad-live:has(#padGear) .live-field.cards{height:100%}
+}
