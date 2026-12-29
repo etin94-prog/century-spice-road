@@ -210,6 +210,32 @@
     document.body.classList.toggle("pad-ended", !!now.over);
     table.then((api) => { if (view === now) api.show(now.page, now.mine); }, broken);
   }
+  // The aim tables (golf, billiards, darts, carrom, curling): this seat's own table with its own controls (ww-aim.html).
+  let aimTable = null;
+  function drawSport() {
+    aimTable ??= new Promise((ok, bad) => {
+      document.body.classList.add("pad-table", "pad-sport");
+      const frame = make("iframe", "pad-frame"), late = setTimeout(() => bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요.")), 20000);
+      frame.title = "내 화면";
+      const ready = () => {
+        const api = frame.contentWindow?.WwAim;
+        if (!api) return false;
+        clearTimeout(late);
+        api.onShot = (shot) => request({ aim: shot });
+        const feel = () => { const o = TvPadFeel.options; api.feel({ sound: o.sound, volume: o.soundVolume, vibrate: o.vibrate }); };
+        feel();
+        addEventListener("pad-feel", feel);
+        ok(api);
+        return true;
+      };
+      frame.onload = () => { if (!ready()) frame.contentWindow.addEventListener("ww-aim", ready, { once: true }); };
+      frame.src = "ww-aim.html?game=" + Number(view.game);
+      $("padPlay").append(frame);
+    });
+    const now = view;
+    document.body.classList.toggle("pad-ended", !!now.over);
+    aimTable.then((api) => { if (view === now) api.show(now); }, broken);
+  }
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
@@ -257,6 +283,7 @@
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
     else if (view.kind === "aim") drawAim();
     else if (view.kind === "table") drawTable();
+    else if (view.kind === "sport") drawSport();
     else drawMoves();
 
     const info = $("padInfo").querySelector("div");

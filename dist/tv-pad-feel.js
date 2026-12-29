@@ -8,7 +8,7 @@ const TvPadFeel = (() => {
   const key = "tv-pad-options";
   const options = { vibrate: true, sound: true, soundVolume: 60, music: false, musicVolume: 30, landscape: false };
   try { Object.assign(options, JSON.parse(localStorage.getItem(key)) || {}); } catch {}
-  const save = () => { try { localStorage.setItem(key, JSON.stringify(options)); } catch {} };
+  const save = () => { try { localStorage.setItem(key, JSON.stringify(options)); } catch {} dispatchEvent(new Event("pad-feel")); };
 
   // ── vibration ──
   const canVibrate = typeof navigator.vibrate === "function";

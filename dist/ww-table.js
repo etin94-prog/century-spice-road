@@ -1,6 +1,6 @@
 import { games, runTable, sfx, buzz, getLevel, setLevel, levels, levelNames, readStats, clearSave, optionRows, writeOption } from './ww-core.js';
 import { title, group, catalog } from './ww-data.js';
-import { wwTv } from './ww-tv.mjs?v=3';
+import { wwTv } from './ww-tv.mjs?v=4';
 const id = Number(new URLSearchParams(location.search).get('game'));
 const modules = [
   ['boards', [1, 2, 3, 4, 5, 7, 10, 15]],
@@ -19,7 +19,7 @@ const entry = modules.find(([, ids]) => ids.includes(id));
 if (!entry) {
   location.replace('./#worldwide');
 } else {
-  await import('./ww-' + entry[0] + '.js' + (entry[0]==='precision'?'?v=p7-tv2':['arcade','puzzles','kings'].includes(entry[0])?'?v=p6':id === 20 ? '?v=draw-6' : id === 19 ? '?v=hwatu-tv1' : entry[0] === 'cards' ? '?v=tv-1' : entry[0] === 'boards' ? '?v=tv-1' : ['paths', 'races'].includes(entry[0]) ? '?v=tv-1' : ''));
+  await import('./ww-' + entry[0] + '.js' + (entry[0]==='precision'?'?v=p7-tv3':['arcade','puzzles','kings'].includes(entry[0])?'?v=p6':id === 20 ? '?v=draw-6' : id === 19 ? '?v=hwatu-tv1' : entry[0] === 'cards' ? '?v=tv-1' : entry[0] === 'boards' ? '?v=tv-1' : ['paths', 'races'].includes(entry[0]) ? '?v=tv-1' : ''));
   const def = games.get(id),
     name = title(id),
     dialog = document.querySelector('#dialog'),

@@ -121,3 +121,5 @@ body.pad-table.pad-ended .pad-frame{display:none}
   body.pad-table:has(#padGear) #padPrompt{grid-area:prompt;margin:0 54px 0 0;align-self:center;font-size:14px;line-height:1.2;max-height:34px;overflow:hidden}
   body.pad-table:has(#padGear) :is(.pad-frame,#padHand){grid-area:frame;height:100%}
 }
+/* the aim tables say everything in their own turn line */
+body.pad-sport #padPrompt:empty{display:none}
