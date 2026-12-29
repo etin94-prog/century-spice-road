@@ -46,7 +46,15 @@ function decide(st, id, mode) {
     return p ? { target: p.id } : null;
   }
   if (id === 'pyramid' || id === 'avgdown') { const p = st.positions.find((p) => t.ids.includes(p.id) && sig(p.asset) >= 0); return p ? { target: p.id } : null; }
-  if (['liquidate', 'protput', 'coveredcall'].includes(id)) return null;
+  if (id==='liquidate') {
+    const held=st.positions.filter(p=>p.kind!=='ipo');
+    return held.length>=2 && held.every(p=>sig(p.asset)*(p.dir??1)<0) ? {} : null;
+  }
+  if (id==='protput' || id==='coveredcall') {
+    const p=st.positions.filter(p=>t.ids.includes(p.id) && sig(p.asset)<=(id==='protput'?-1:0))
+      .sort((a,b)=>b.value-a.value)[0];
+    return p ? {target:p.id} : null;
+  }
   return t.type === 'none' ? {} : null;
 }
 

@@ -2,7 +2,7 @@
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP, MIRROR,
-} from './stock_deck_building-data.mjs';
+} from './stock_deck_building-data.mjs?v=11';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const INDEX = ASSETS[0].id;
@@ -41,9 +41,9 @@ export function randomSeed() {
 export const has = (st, relic) => st.relics.includes(relic);
 export const assetOf = (st, id) => st.assets.find((a) => a.id === id);
 export const totalAssets = (st) => Math.round(st.cash + st.positions.reduce((s, p) => s + p.value, 0));
-export const targetFor = (st, week) => Math.round(st.startCash * (1 + (WEEK_TARGETS[week - 1] - 1) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+export const targetFor = (st, week) => Math.round(st.startCash * (1 + ((WEEK_TARGETS[week - 1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS)) - 1) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
 export const weekTarget = (st) => targetFor(st, st.week);
-export const isWitching = (st) => (st.week === 4 || st.week === 8) && st.day === 3;
+export const isWitching = (st) => st.week % 4 === 0 && st.day === 3;
 
 export function posLabel(p) {
   const n = DEF[p.asset]?.name ?? '';
@@ -122,7 +122,8 @@ function startDay(st) {
     ev = pool[Math.floor(rnd(st) * pool.length)];
   }
   st.event = ev ? { id: ev.id, title: ev.title, hint: ev.hint } : null;
-  const vm = ev?.vol ?? 1;
+  const rank = DIFFICULTIES[st.difficulty]?.rank ?? 0;
+  const vm = (ev?.vol ?? 1) * (rank>=2 ? 1.15 : 1);
   const mu = { ...(ev?.mu ?? {}) };
   for (const [k, v] of Object.entries(ev?.swing ?? {})) mu[k] = (mu[k] ?? 0) + (rnd(st) < 0.5 ? v : -v);
 
@@ -141,7 +142,7 @@ function startDay(st) {
     const d = DEF[a.id];
     st.moves[a.id] = clamp(d.beta * rm + a.trend + (mu[a.id] ?? 0) + gauss(st) * d.vol * vm, -PRICE_LIMIT, PRICE_LIMIT);
   }
-  const reliability = 0.68 + (has(st, 'flow') ? 0.15 : 0);
+  const reliability = 0.68 - (rank>=1 ? .06 : 0) + (has(st, 'flow') ? 0.15 : 0);
   st.signals = {};
   for (const a of st.assets) {
     const truth = bucket(st.moves[a.id], DEF[a.id].vol);
@@ -159,7 +160,8 @@ function startDay(st) {
     + (has(st, 'purebull') && !stanceCount('bear') ? 1 : 0) + (has(st, 'purebear') && !stanceCount('bull') ? 1 : 0) + (has(st, 'earlybird') && st.day === 0 ? 2 : 0) + (st.nextEnergy ?? 0);
   if (has(st, 'salary') && st.day === 0) st.cash += 100000;
   st.nextEnergy = 0;
-  drawCards(st, HAND_SIZE + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0) + (has(st, 'twoway') && stanceCount('bull') >= 4 && stanceCount('bear') >= 4 ? 1 : 0));
+  if (rank>=3 && st.day===0) st.energy--;
+  drawCards(st, HAND_SIZE - (rank>=4 && st.day===3 ? 1 : 0) + (has(st, 'monitors') ? 1 : 0) + (has(st, 'thin') && st.deck.length <= 12 ? 1 : 0) + (has(st, 'twoway') && stanceCount('bull') >= 4 && stanceCount('bear') >= 4 ? 1 : 0));
 }
 
 // ── 수급
@@ -171,6 +173,11 @@ export function combos(st) {
   const stocks = ASSETS.filter((a) => !a.index);
   for (const a of stocks) {
     if (Math.abs(hits[a.id] ?? 0) >= 3) {
+      if (Math.abs(hits[a.id]) >= 5) {
+        mult[a.id] = 2.5;
+        list.push({id:'breakout',name:'수급 돌파',text:a.name+' ×2.5 · 5%p 초과분도 전부 반영'});
+        continue;
+      }
       mult[a.id] = k;
       list.push({ id: 'lead', name: hits[a.id] > 0 ? '주도주' : '투매', text: `${a.name} 수급 ×${k}` });
     }
@@ -184,7 +191,10 @@ export function combos(st) {
   }
   return { list, mult };
 }
-const pushed = (st, id, mult) => soften((st.pressure?.[id] ?? 0) * (mult[id] ?? 1));
+const pushed = (st, id, mult) => {
+  const raw = (st.pressure?.[id] ?? 0) * (mult[id] ?? 1);
+  return Math.abs(st.hits?.[id] ?? 0) >= 5 ? raw : soften(raw);
+};
 // 오늘 이 자산에 실제로 더해질 내 수급 (지수를 민 몫과 족보 포함)
 export function pressureEffect(st, id, cs = combos(st)) {
   const pi = pushed(st, INDEX, cs.mult);
@@ -296,6 +306,7 @@ export function playCard(st, handIndex, target = null) {
   let msg = c.name, draw = 0, extraStreak = 0;
   const stance = c.stance ?? null;
   const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
+  const priorPressure = {...st.pressure};
   const push = (asset, pp, hit = true) => {
     const held = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => p.asset));
     const bonus = (has(st, stance === 'bull' ? 'bullhorn' : 'bearclaw') ? 0.003 : 0) + (has(st, 'thick') && st.deck.length >= 20 ? 0.005 : 0) + (has(st, 'onewell') && held.size === 1 && held.has(asset) ? 0.005 : 0);
@@ -547,6 +558,9 @@ export function playCard(st, handIndex, target = null) {
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
   }
 
+  if (JSON.stringify(priorPressure) !== JSON.stringify(st.pressure)) {
+    (st.today.flows ??= []).push({ id, pressure: {...st.pressure} });
+  }
   st.energy -= cost;
   if (up && c.cost === 0 && c.type !== 'flow') draw += 1;
   st.hand.splice(handIndex, 1);
@@ -603,7 +617,7 @@ export function endDay(st) {
     moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
   }
   st.revert = {};
-  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * (DIFFICULTIES[st.difficulty]?.rank>=5 ? 1.5 : 1) * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
 
   for (const a of st.assets) {
     a.lastR = moves[a.id];
@@ -614,6 +628,7 @@ export function endDay(st) {
   if (moves[INDEX] <= -INDEX_LIMIT + 1e-9) note('서킷브레이커 발동 · 지수 -8%', 0, 'down');
 
   let dayPnl = 0;
+  let jackpot = false;
   const byPos = [];
   const gain = (p, x) => { dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
   const kinds = new Set(st.positions.map((p) => p.kind + ':' + (p.sub ?? '') + ':' + p.asset + ':' + p.dir));
@@ -633,6 +648,7 @@ export function endDay(st) {
       if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; note('커버드콜 ETF 분배금', d); }
     } else if (p.kind === 'lev') {
       let delta = p.value * p.lev * p.dir * r;
+      if (delta>0 && p.dir<0 && !p.sub && st.character==='value' && st.today.bear) delta *= 1.08;
       if (delta > 0 && !p.sub && has(st, 'beast')) delta *= 1.25;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
@@ -662,6 +678,7 @@ export function endDay(st) {
       p.left -= 1;
       if (p.left <= 0) {
         const pay = Math.round(p.notional * Math.max(0, p.dir * (price / p.entry - 1)));
+        if (pay >= 3 * p.cost && pay > 0) jackpot = true;
         p.value = pay;
         closePos(st, p);
         note(`${posLabel(p)} 만기 ${pay > 0 ? '행사' : '소멸'}`, pay - p.cost);
@@ -708,7 +725,7 @@ export function endDay(st) {
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  const report = { jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 
@@ -727,7 +744,7 @@ export function endDay(st) {
   report.weekEnd = { ok, target, total };
   if (!ok) { st.phase = 'over'; return report; }
   if (has(st, 'compound')) { const i = Math.round(st.cash * 0.02); st.cash += i; report.interest = i; }
-  if (st.week >= WEEKS) { st.phase = 'won'; return report; }
+  if (st.week >= WEEKS && !st.endless) { st.phase = 'won'; return report; }
   const ids = Object.keys(ITEMS), gift = ids[Math.floor(rnd(st) * ids.length)];
   if (gainItem(st, gift)) report.gift = gift;
   st.phase = 'reward';
@@ -832,6 +849,14 @@ export function upgradeCard(st, id) {
   st.up[id] = true;
   st.shop.upgraded = true;
   return { ok: true, msg: `${CARDS[id].name} 강화` };
+}
+
+export function enterEndless(st) {
+  if (st.phase!=='won' || st.endless) return false;
+  st.endless=true;
+  st.phase='reward';
+  st.offer=rollOffer(st,3);
+  return true;
 }
 
 export function nextWeek(st) {

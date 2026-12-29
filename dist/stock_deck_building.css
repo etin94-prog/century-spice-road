@@ -287,3 +287,56 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
   .t-price { font-size: 12px; }
   .sig, .press, .back { font-size: 10px; padding: 0 4px; }
 }
+
+.news { text-align:left; color:var(--text); min-width:0; cursor:zoom-in }
+.news::before { content:"＋ "; color:var(--gold) }
+.guide:has(.enlarged) { height:auto; overflow:visible; border:1px solid var(--gold); border-radius:10px; padding:7px 12px; box-shadow:0 -6px 22px #0004 }
+.enlarged { font-size:16px; color:var(--text); line-height:1.4; animation:readCard .14s ease-out }
+@keyframes readCard { from {transform:translateY(6px);opacity:.5} }
+@media (orientation:portrait) and (max-width:720px) {
+  .hand:has(.sel) .card { height:68px; min-height:0; overflow:hidden }
+  .hand:has(.sel) .card p {display:none}
+  .hand .card.sel strong {max-width:90px}
+  .enlarged {font-size:14px}
+  .pos-main .pl {white-space:normal;overflow-wrap:anywhere}
+}
+@media (orientation:portrait) and (max-height:740px) {
+  .hand {padding:5px 12px 2px}
+  .hand .card {height:76px;min-height:0;overflow:hidden}
+  .hand .card p,.hand .card svg {display:none}
+  .guide {height:auto;min-height:32px;padding:3px 8px;font-size:12px;line-height:1.25}
+  .foot,.items {padding:2px 8px}
+  .foot .btn,.item {min-height:32px;padding-block:3px}
+  .col,.market,.positions {gap:3px}
+  .market .tile {padding:2px 4px;line-height:1.15}
+  .t-price,.t-head strong {font-size:12px}
+  .news {padding:3px 6px}
+  .pos-main {padding:2px 3px;grid-template-columns:1fr;line-height:1.15}
+  .pos-main strong,.pos-main .val,.pos-main .pl {font-size:11px;text-align:left}
+  .pos-main .tags {grid-row:auto}
+  .sell {padding:1px 3px;min-width:27px}
+}
+
+@media (orientation:portrait) and (max-height:740px) {
+  .guide:not(:has(.enlarged)) {height:38px;flex-wrap:nowrap;overflow-x:auto;justify-content:start}
+  .guide:not(:has(.enlarged)) > :not(.tip) {flex-shrink:0}
+  .guide .tip {font-size:11px}
+  .top {padding:2px 8px;gap:2px 6px}
+  .when small,.energy small,.cash small {display:none}
+}
+
+.tape {position:fixed; inset:auto 4% 7%;display:grid;gap:6px;text-align:center;z-index:45;border-radius:14px;padding:14px;background:#102037fa;color:#fff;border:2px solid var(--gold);box-shadow:0 8px 26px #0007;animation:readCard .15s ease-out}
+.tape strong {font-size:21px;color:var(--gold)}
+.tape small {color:#b8c7d7}
+.tape.loss {background:#561729}
+.tape.prize {background:#124439}
+
+.focus-chart {display:grid;gap:5px;background:var(--panel);border-radius:12px;padding:8px}
+.focus-chart svg {height:114px;max-width:100%}
+@media(max-height:740px) { .focus-chart {display:none} }
+
+.enlarged .ico {float:left;width:32px;height:32px;margin-right:10px;stroke:var(--gold);stroke-width:1.6;fill:none}
+.card .ico.unique-art {fill:none;stroke:currentColor;opacity:.23}
+.enlarged .ico.flip {transform:scaleY(-1)}
+.clear-table {white-space:nowrap}
+@media (prefers-reduced-motion:reduce) {.tape,.enlarged {animation:none}}
