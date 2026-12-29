@@ -9,10 +9,16 @@
 //     answer(seat, i),                play choice i of that seat's moves
 //     aim(seat, shot),                optional: a swipe from the phone's aim pad (view.kind "aim", view.aim set),
 //                                     shot = { s, d, p, h } start -1..1, slope, power 0..1, hook -1..1
+//     total(phones),                  optional: seats at the table with that many phones (default 4)
 //     computers,                      false when empty seats are not filled by the computer (the lobby says so)
+//     page                            optional: view.page (html) is the seat's own picture of the table, shown by
+//                                     ww-pad.html on the phone; its choices carry data-tv = their number
 //     state(), done() }               a JSON string to resume from, and whether the game is over
 // and calls wwTv.changed() whenever the table moved.
-const supported = new Set([20, 33]);
+// 20 and 33 bring hooks of their own; the others play through ww-core.js (hall, below).
+const own = new Set([20, 33]);
+const pairs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 27, 28, 29, 30], parties = [11, 12, 13, 21, 24, 25];
+const supported = new Set([...own, ...pairs, ...parties]);
 // globalThis.location: the rule checks import the game modules in Node, where there is no page.
 const params = new URLSearchParams(globalThis.location?.search || "");
 const saveKey = "ww-tv-room";
@@ -110,7 +116,13 @@ function styles() {
   .tv-lobby .tv-join svg{width:100%;height:auto;background:#fff;border-radius:12px;padding:10px;box-sizing:border-box}
   .tv-lobby ol{padding-left:22px;font-size:20px}.tv-lobby li.joined{color:#9fe3b8;font-weight:700}
   .tv-lobby .tv-url{font-size:13px;opacity:.75;word-break:break-all}
-  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again,body[data-tv] .pv-shot,body[data-tv] .pv-again,body[data-tv] #surface .force{display:none!important}
+  body[data-tv] #surface .ww-optrow,body[data-tv] #surface .card-actions,body[data-tv] #surface .hand,body[data-tv] #surface .hand-label,body[data-tv] #surface .hana-rail,body[data-tv] #surface .hana-guide-key,body[data-tv] #surface .hana-presentation,body[data-tv] #surface .domino-rack.mine,body[data-tv] #surface .domino-ends,body[data-tv] #surface .domino-draw,body[data-tv] .ww-options,
+  body[data-tv] #restart,body[data-tv] #wwUndo,body[data-tv] #wwHint,body[data-tv] .result-again,body[data-tv] .pv-shot,body[data-tv] .pv-again,body[data-tv] #surface .force,body[data-tv] #surface :is(.ludo-pawns,.lc-colors,.move-list){display:none!important}
+  body[data-tv][data-game="19"] #surface{justify-content:space-between!important}body[data-tv][data-game="19"] #surface>.hana-field{--field-card-width:min(92px,11cqh)!important;gap:10px}body[data-tv] .hana-seat{font-size:18px;grid-template-rows:auto auto!important}
+  body[data-tv] #surface button.primary{visibility:hidden}
+  body[data-tv] .peg-pair{display:flex;gap:40px;justify-content:center;align-items:flex-start}body[data-tv] .peg-seat{display:block;text-align:center;font-size:20px;margin-bottom:6px}
+  body[data-tv] .domino-seats{display:flex;justify-content:center;gap:28px;padding:10px 60px}body[data-tv] .domino-seats .domino-rack{flex:1;max-width:260px;padding:6px 10px;border-radius:10px;align-items:center}body[data-tv] .domino-seat{flex-basis:100%;text-align:center;font-size:18px;color:#f4e4bf}body[data-tv] .domino-rack.to-move{outline:3px solid #ffd978}
+  body[data-tv] .seat-strip{gap:14px!important}body[data-tv] .seat-chip{max-width:260px!important;font-size:18px!important;padding:8px 14px 10px!important}body[data-tv][data-game="5"] #surface>.section-label{font-size:24px;text-align:center}
   .tv-bar{position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:8px;align-items:center;background:#14201ce6;color:#f3ead6;padding:8px 12px;border-radius:12px;font-size:14px}
   .tv-bar button{font:inherit;min-height:36px;border-radius:8px}
   @media (max-width:640px){.tv-lobby .tv-join{grid-template-columns:1fr}}`;
@@ -118,7 +130,8 @@ function styles() {
 }
 function setupScreen() {
   const phones = $("select");
-  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (n < 4 && hooks.computers !== false ? " · AI " + (4 - n) + "명" : ""), n));
+  const empty = (n) => (hooks.computers === false ? 0 : (hooks.total?.(n) ?? 4) - n);
+  for (let n = hooks.least; n <= hooks.most; n++) phones.add(new Option(n + "대" + (empty(n) ? " · AI " + empty(n) + "명" : ""), n));
   phones.value = String(Math.min(hooks.most, Math.max(hooks.least, 2)));
   const saved = (() => { try { return JSON.parse(localStorage.getItem(saveKey)); } catch { return null; } })();
   const resume = saved && saved.game === hooks.id && !saved.done ? button("하던 대국 이어 하기", () => resumeRoom(saved)) : null;
@@ -263,7 +276,48 @@ function offer() {
   place.after(b);
 }
 
+// The hooks of every table that plays through ww-core.js. run(tv) starts the game with runTable's tv option and
+// returns its ui; the phones' pictures and choices come from ui.tv.
+function hall(id, name, run) {
+  const two = pairs.includes(id);
+  const total = (n) => (two ? 2 : id === 12 ? { 1: 2, 4: 6 }[n] || n : id === 13 ? Math.max(2, n) : 4);
+  let ui = null, names = [], kept = null;
+  const open = (phones, list, state) => {
+    names = list;
+    kept = null;
+    ui = run({ people: phones, seats: total(phones), names: list, state, changed: () => wwTv.changed() });
+  };
+  const turnOf = (s) => (s.actor >= 0 ? s.actor : -1);
+  return {
+    id, name, least: two ? 2 : 1, most: two ? 2 : 4, computers: !two, total,
+    begin: (phones, list) => open(phones, list, null),
+    resume(state, phones, list) {
+      const saved = JSON.parse(state);
+      open(phones, list, saved);
+      return !!ui && ui.turn === saved.turn;
+    },
+    actor: () => (ui ? turnOf(ui.tv) : -1),
+    view(seat) {
+      const tv = ui.tv, mine = turnOf(tv) === seat, over = tv.over, seen = tv.look(seat);
+      return {
+        kind: "table", game: id, page: seen.html,
+        turn: over ? "게임이 끝났습니다" : mine ? "내 차례" : tv.actor >= 0 ? names[tv.actor] + "의 차례" : "TV를 보세요",
+        prompt: over ? "" : mine ? seen.status : tv.status,
+        moves: mine ? seen.moves.map((label) => ({ label })) : [],
+        info: seen.score ? [{ label: "점수", items: [seen.score] }] : [],
+        over: over ? { title: over.message, win: over.winner == null ? null : over.winner < 0 ? null : over.winner === seat, lines: seen.score ? [seen.score] : [] } : undefined,
+      };
+    },
+    answer: (seat, i) => ui.tv.play(seat, i),
+    // Between two positions a table may have nothing to resume from: the last one stands.
+    state() { const s = ui.tv.state(); if (s) kept = JSON.stringify(s); return kept || ""; },
+    done: () => !!ui?.ended,
+  };
+}
+
 export const wwTv = {
+  hall: (id) => params.has("tv") && supported.has(id) && !own.has(id),
+  open(id, name, run) { return this.install(hall(id, name, run)); },
   supported: (id) => supported.has(id),
   active: (id) => supported.has(id) && params.has("tv"),
   started: () => !!room?.started,

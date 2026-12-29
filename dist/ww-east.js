@@ -540,8 +540,12 @@ register(
         me = ui.me,
         own = p === me;
       ui.score(round + '/' + span + '월 · ' + total[0] + ':' + total[1]);
-      if (chosen !== null && (!own || !hand[me].includes(chosen) || pending || prompt)) chosen = null;
-      seat(1 - me, p);
+      if (chosen !== null && (!hand[p].includes(chosen) || pending || prompt)) chosen = null;
+      // The card picked up shows only to the seat that holds it (on a TV table others draw this too).
+      const lifted = own ? chosen : null;
+      // On the TV itself (me -1) both seats show backs: the first below, the second above.
+      const near = Math.max(0, me);
+      seat(1 - near, p);
       const head = element('div', 'hana-head');
       head.append(element('b', 'hana-title', '바닥패'), element('span', stock.length?'hana-stock has-stock':'hana-stock', '더미 ' + stock.length));
       const presentation = element('details', 'hana-presentation');
@@ -595,8 +599,8 @@ register(
         table.append(toast);
         setTimeout(() => toast.remove(), 2600);
       }
-      const pickable = chosen !== null ? sameMonth(chosen) : [];
-      const canPlace = own && chosen !== null && !pickable.length && !pending && !prompt && !summary && !ui.ended;
+      const pickable = lifted !== null ? sameMonth(lifted) : [];
+      const canPlace = own && lifted !== null && !pickable.length && !pending && !prompt && !summary && !ui.ended;
       const slots = Math.max(12, field.length + Number(!field.includes(null)));
       for (let slot = 0; slot < slots; slot++) {
         const c = field[slot];
@@ -633,8 +637,8 @@ register(
             card,
             pending
               ? '표시된 같은 달 패 중에서 가져올 한 장을 고르세요.'
-              : chosen !== null
-                ? months[chosen >> 2] + ' 패만 가져올 수 있어요. 손패를 다시 골라도 돼요.'
+              : lifted !== null
+                ? months[lifted >> 2] + ' 패만 가져올 수 있어요. 손패를 다시 골라도 돼요.'
                 : '먼저 아래 손패를 고르세요. 같은 달 바닥패를 가져와요.',
           );
       }
@@ -644,7 +648,7 @@ register(
             ? seats[p] + ' · 짝을 고르는 중'
             : (pending.fromDeck ? '더미 ' : '') + label(pending.c) + ' · 가져올 패를 고르세요',
         );
-      } else if (chosen !== null) {
+      } else if (lifted !== null) {
         ui.status(
           pickable.length
             ? label(chosen) + ' · 빛나는 짝을 누르세요'
@@ -692,10 +696,10 @@ register(
       // My hand lies on its own wooden rail with a small header, so it never reads as field.
       const rail = element('div', 'hana-rail');
       ui.board.append(rail);
-      rail.append(element('div', 'hana-rail-head', (ui.duo ? seats[me] + ' 손패 ' : '내 손패 ') + hand[me].length + '장'));
+      rail.append(element('div', 'hana-rail-head', (ui.duo ? (seats[me] || '') + ' 손패 ' : '내 손패 ') + (hand[me] || []).length + '장'));
       const mine = element('div', 'row hana-hand');
       rail.append(mine);
-      for (const c of hand[me]) {
+      for (const c of hand[me] || []) {
         const open = own && !pending && !prompt && !summary && !ui.ended;
         const card = picture(
           ui,
@@ -715,7 +719,7 @@ register(
               }
             : null,
           0,
-          (chosen === c ? ' selected' : '') + (open && sameMonth(c).length ? ' has-match' : ''),
+          (lifted === c ? ' selected' : '') + (open && sameMonth(c).length ? ' has-match' : ''),
         );
         if (!open)
           ui.why(
@@ -731,7 +735,7 @@ register(
                   : (ui.duo ? seats[p] : 'AI') + ' 차례예요.',
           );
       }
-      seat(me, p);
+      seat(near, p);
     };
   },
   { secret: true, options: [{ key: 'hana-months', label: '대국', list: [[3, '3월'], [6, '6월'], [12, '12월']], fallback: 3 }] },

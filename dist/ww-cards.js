@@ -50,6 +50,10 @@ const subject = (s) =>
   s || seats[0] !== '나' ? seats[s] + (s === 2 || seats[s].endsWith('P') ? '가' : '이') : '내가';
 // '내 손패' against the computer, '1P 손패' / '2P 손패' when two people share the device.
 const handName = (ui, me = ui.me) => (ui.duo ? seats[me] + ' 손패' : '내 손패');
+// A person's seat: at a TV table every phone is one (ui.tv), otherwise mine, or both at one device.
+const human = (ui, s) => (ui.tv ? s < ui.tv.people : !s || ui.duo);
+// Seats at a table for four: all of them on a TV table, two people at one device play heads-up.
+const tableOf = (ui) => (ui.tv ? ui.tv.seats : ui.duo ? 2 : 4);
 const countName = (n) => ['', '한', '두', '세', '네'][n] || String(n);
 function add(ui, el) {
   ui.board.append(el);
@@ -189,6 +193,8 @@ function scoreLine(ui, memo, text) {
 // side ([label, [[value, text], ...], current, choose]). After the first move the row's place
 // stays taken (hidden), so nothing on the table moves. The keys weigh far below any move.
 function optionKeys(ui, groups, open) {
+  // On a TV table the rules are the ones chosen on that screen.
+  if (ui.tv) open = false;
   const row = add(ui, element('div', 'row ww-optrow card-opts' + (open ? '' : ' spent')));
   if (!open) {
     row.setAttribute('aria-hidden', 'true');
@@ -249,7 +255,7 @@ register(
       choosing = false,
       stalls = 0;
     // Two people at one device play heads-up; against the computer the table seats four.
-    const seated = ui.duo ? 2 : 4,
+    const seated = tableOf(ui),
       hands = range(seated).map(() => []),
       pile = [];
     const color = (c) => Math.floor(c / 12),
@@ -388,7 +394,8 @@ register(
         h = hands[p],
         me = ui.me,
         own = p === me,
-        mine = hands[me];
+        // Nobody's hand lies open on the TV itself (ui.me is -1 there).
+        mine = hands[me] || [];
       ui.score('');
       seatStrip(
         ui,
@@ -496,7 +503,7 @@ register(
       const row = fitHand(hand(ui, 'lc-hand'), mine.length);
       const playCard = (c, i) => () => {
         const k = kind(c);
-        const penalty = (!p || ui.duo) && !declared && h.length === 2;
+        const penalty = human(ui, p) && !declared && h.length === 2;
         started = true;
         h.splice(i, 1);
         if (penalty) draw(p, 2);
@@ -514,7 +521,7 @@ register(
           ui.buzz('heavy');
         }
         // An opponent down to one card: a short warning beep after the card lands.
-        if (p && h.length === 1) ui.sfx('beep', { delay: 0.16, gain: 0.5 });
+        if ((p || ui.tv) && h.length === 1) ui.sfx('beep', { delay: 0.16, gain: 0.5 });
         if (!h.length) {
           settle(ui, () => ui.victor(p));
           ui.score(seats[p] + ' · 손패 0장');
@@ -610,11 +617,11 @@ register(
   '같은 숫자를 한 장 또는 여러 장 냅니다. 직전과 같은 장수로 더 높은 숫자를 내야 합니다. 3이 가장 낮고 2가 가장 높습니다. 먼저 패를 비우면 대부호가 됩니다. 첫 수 전에 3·5판 시리즈(다음 판에 대부호와 대빈민이 카드 2장, 부호와 빈민이 1장 교환), 혁명(같은 숫자 4장이면 강약이 뒤집힘), 8 자르기(8을 내면 그 트릭이 끝나고 다시 선)를 켤 수 있습니다.',
   (ui) => {
     // Two people at one device play heads-up (대부호 and 대빈민); against the computer four sit.
-    const seated = ui.duo ? 2 : 4,
+    const seated = tableOf(ui),
       hands = range(seated).map(() => []),
       passed = new Set(),
-      titles = ui.duo ? ['대부호', '대빈민'] : ['대부호', '부호', '빈민', '대빈민'],
-      worth = ui.duo ? [1, 0] : [3, 2, 1, 0];
+      titles = seated === 2 ? ['대부호', '대빈민'] : ['대부호', '부호', '빈민', '대빈민'],
+      worth = seated === 2 ? [1, 0] : [3, 2, 1, 0];
     // Options before the first card: a series of 3 or 5 rounds with the card exchange, and two rules.
     let series = setting('pres-series', 1, [1, 3, 5]),
       revo = setting('pres-revo', false, [true, false]),
@@ -663,7 +670,7 @@ register(
       };
       const [rich, rich2, poor2, poor] = prev;
       const notes = [];
-      const pairs = ui.duo ? [[prev[0], prev[1], 2]] : [[rich, poor, 2], [rich2, poor2, 1]];
+      const pairs = seated === 2 ? [[prev[0], prev[1], 2]] : [[rich, poor, 2], [rich2, poor2, 1]];
       for (const [hi, lo, n] of pairs) {
         const up = give(lo, hi, n, true),
           down = give(hi, lo, n, false);
@@ -671,7 +678,7 @@ register(
         if (lo === 0) notes.push('줌 ' + up.map(face).join(' ') + ' · 받음 ' + down.map(face).join(' '));
       }
       // At one device both hands are secret: the note names the rule, not the cards.
-      swapNote = '카드 교환 · ' + (ui.duo ? '대빈민의 가장 강한 2장 ↔ 대부호의 가장 약한 2장' : notes[0] || 'AI끼리 교환');
+      swapNote = '카드 교환 · ' + (ui.duo ? '대빈민의 가장 강한 2장 ↔ 대부호의 가장 약한 2장' + (seated > 2 ? ' · 빈민과 부호는 1장' : '') : notes[0] || 'AI끼리 교환');
     }
     // Hard: hold the 2s (the strongest rank) back, lead low, keep groups whole, and pass rather
     // than break a pair or spend a 2 early. Easy and normal keep the original weights.
@@ -711,6 +718,7 @@ register(
       ui.finish(
         series + '판 합계 · ' + standing.map((v) => seats[v] + ' ' + points[v]).join(' · ') + '점',
         ranking(standing.indexOf(0), seated),
+        standing[0],
       );
     }
     // Resume: all hands, the trick on the table, who has passed or gone out, and the series so far.
@@ -851,14 +859,14 @@ register(
         prev = order.slice();
         if (series === 1)
           return settle(ui, () => {
-            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '), ranking(order.indexOf(0), seated));
+            ui.finish(order.map((v, i) => i + 1 + '위 ' + seats[v]).join(' · '), ranking(order.indexOf(0), seated), order[0]);
           });
         if (round >= series) return settle(ui, finishSeries);
         between = true;
         swapNote = '';
         ui.sfx('chime', { delay: 0.2 });
         // At one device the results stay with whoever is holding it (no curtain in between).
-        ui.paint(ui.duo ? p : 0);
+        ui.paint(ui.duo && !ui.tv ? p : 0);
       }
       // cut: an 8 ended the trick, so the same seat leads again (or the next one still in).
       function advance(cut) {
@@ -937,13 +945,14 @@ register(
             el.dataset.n = count;
           }
         if (top) ui.button(ai, '패스', pass, '', -20);
-        label(ui, handName(ui) + ' ' + hands[me].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
+        const held = hands[me] || [];
+        label(ui, handName(ui) + ' ' + held.length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
         const row = hand(ui, 'pres-hand');
         const mine = new Map();
-        hands[me].forEach((c) => mine.set(strength(c), [...(mine.get(strength(c)) || []), c]));
+        held.forEach((c) => mine.set(strength(c), [...(mine.get(strength(c)) || []), c]));
         for (const [, cards] of [...mine].sort((a, b) => a[0] - b[0])) group(row, cards, null);
         fitHand(row, width(mine));
-        dealIn(ui, opening, row.children, hands[me].length);
+        dealIn(ui, opening, row.children, held.length);
         waiting(ui, row, p);
         actions(ui);
         return;
@@ -1031,7 +1040,7 @@ register(
   '시작할 때 네 장의 7을 펼칩니다. 무늬마다 7을 중심으로 작은 숫자는 왼쪽, 큰 숫자는 오른쪽에 이어 냅니다. 낼 수 있는 패가 없으면 차례를 넘깁니다. 먼저 손을 비우세요. 첫 수 전에 패스 3회 제한을 켜면 언제든 패스할 수 있지만 네 번째 패스에서 탈락하고, 탈락한 사람의 패는 제자리에 깔립니다.',
   (ui) => {
     // Start all lanes before distributing the remaining 48 cards equally.
-    const seated = ui.duo ? 2 : 4,
+    const seated = tableOf(ui),
       cards = deck().filter(c=>rank(c)!==7),
       hands = range(seated).map(() => cards.splice(0, 48 / seated)),
       // The ranks laid on each suit's lane (a set, so an eliminated hand can leave gaps).
@@ -1176,9 +1185,10 @@ register(
           lastNote = seats[p] + ' · 패스 ' + passes[p] + '번 · 탈락';
           ui.sfx('miss', { gain: 0.7 });
           // At one device the other person is the last one in and wins.
-          if (ui.duo) return settle(ui, () => ui.victor(1 - p));
-          if (!p) return settle(ui, () => ui.finish('패스 ' + passes[p] + '번 · 탈락', 'loss'));
-          if ([1, 2, 3].every((s) => out.has(s))) return settle(ui, () => ui.victor(0));
+          if (seated === 2) return settle(ui, () => ui.victor(1 - p));
+          if (!p && !ui.tv) return settle(ui, () => ui.finish('패스 ' + passes[p] + '번 · 탈락', 'loss'));
+          const last = range(seated).filter((s) => !out.has(s));
+          if (last.length === 1) return settle(ui, () => ui.victor(last[0]));
         } else {
           lastNote = seats[p] + ' · 패스' + (limit ? ' ' + passes[p] + '/' + limit : '');
           knockPass(ui);
@@ -1213,9 +1223,10 @@ register(
       if (!own) {
         ui.status(subject(p) + ' 고르는 중');
         if (!count || (limit && passes[p]<limit && ui.level==='hell' && h.length>3)) ui.button(ai, '패스', pass, '', -1);
-        label(ui, handName(ui) + ' ' + hands[me].length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
-        const mine = fitHand(hand(ui, 'sevens-hand'), hands[me].length);
-        hands[me]
+        const held = hands[me] || [];
+        label(ui, handName(ui) + ' ' + held.length + '장' + (ui.ended ? '' : ' · ' + seats[p] + ' 차례'));
+        const mine = fitHand(hand(ui, 'sevens-hand'), held.length);
+        held
           .slice()
           .sort((a, b) => suit(a) - suit(b) || rank(a) - rank(b))
           .forEach((c) => card(ui, mine, c));
@@ -1797,7 +1808,8 @@ register(
         ui.buzz(pot >= 6 ? (p ? 'heavy' : 'capture') : 'commit');
         pot = 0;
       }
-      ui.paint();
+      // On a TV table the two phones turn the cards in turn.
+      ui.paint(ui.tv ? 1 - ui.turn : ui.turn);
       taker = -2;
       if (!h[0].length)
         settle(ui, () => {
@@ -2321,6 +2333,8 @@ register(
         el.style.setProperty('--fan-angle', ((i * 37) % 7) - 3 + 'deg');
         el.setAttribute('aria-label', i + 1 + '번 뒷면 카드');
       });
+      // On the TV itself nobody's penalty cards lie open: the score line has the counts.
+      if (me < 0) return dealIn(ui, opening, grid.querySelectorAll(':scope > .card-back'), 52);
       // My penalty cards have their own strip in the ring, never under the ring cards.
       // Safe cards first; cards that would match the pile (red '!') at the end.
       const risky = (c) => !!pile.length && suit(pile.at(-1)) === suit(c);

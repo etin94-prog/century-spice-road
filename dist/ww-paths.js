@@ -75,6 +75,8 @@ export function remember(key, value) {
 }
 // A row of option keys shown before the first move (side, board size, a rule): one is pressed.
 export function optionRow(ui, label, list, current, choose) {
+  // On a TV table the rules are the ones chosen on that screen.
+  if (ui.tv) return optionGap(ui);
   const row = ui.row();
   row.classList.add('ww-optrow');
   row.append(element('span', 'optrow-label', label));
@@ -1060,7 +1062,7 @@ register(
   (ui) => {
     const widths = [1,2,3,10,9,8,7,8,9,10,3,2,1];
     // Seats: 2 (mine against the top point), 3 (every other point) or 6 (all six points).
-    const count = ui.duo ? 2 : setting('star-seats', 3, [2, 3, 6]);
+    const count = ui.tv ? ui.tv.seats : ui.duo ? 2 : setting('star-seats', 3, [2, 3, 6]);
     // The point a hole belongs to: 1 bottom (mine), 2 upper left, 3 upper right, 4 top,
     // 5 lower right, 6 lower left; 0 in the middle. Each seat starts from one point, in turn
     // order (clockwise from mine with six), and crosses to the opposite one.
@@ -1357,7 +1359,7 @@ register(
   '네 명이 도미노 다섯 장씩 들고 시작합니다. 맞는 눈을 이어 놓고, 놓을 수 없으면 뽑습니다. 손을 비우면 상대 손의 남은 눈을 얻습니다. 전원 패스하면 남은 눈 합이 가장 작은 사람이 이기고, 최소 합이 같으면 무득점입니다. 35점 선취입니다. 같은 기기 2인은 일곱 장씩 들고 시작합니다.',
   (ui) => {
     // Two people at one device play heads-up; against the computer the table seats four.
-    const scores = ui.duo ? [0,0] : [0,0,0,0], chain = [], seated = scores.length;
+    const scores = ui.tv ? range(ui.tv.seats).map(() => 0) : ui.duo ? [0,0] : [0,0,0,0], chain = [], seated = scores.length;
     let bag, hands, round = 0, lastSeat = 0;
     function deal() {
       bag = shuffle(range(7).flatMap(a=>range(a+1).map(b=>[a,b])));
@@ -1446,10 +1448,20 @@ register(
       }
       const fits = (t) => !chain.length ? [1] : [0, 1].filter((side) => t.includes(ends[side]));
       // The opponent's tiles lie face down at the far edge of the table.
-      const theirs = ui.row();
-      theirs.classList.add('domino-rack', 'theirs');
-      theirs.setAttribute('aria-label', (ui.duo ? seats[far] : '상대') + ' 도미노 ' + hands[far].length + '장');
-      hands[far].forEach(() => theirs.append(element('i', 'domino-back')));
+      // On the TV itself every seat's rack lies there, with its name.
+      const racks = me < 0 ? element('div', 'domino-seats') : ui.board;
+      if (me < 0) ui.board.append(racks);
+      for (const seat of me < 0 ? range(seated) : [far]) {
+        const theirs = element('div', 'row');
+        racks.append(theirs);
+        theirs.classList.add('domino-rack', 'theirs');
+        theirs.setAttribute('aria-label', (ui.duo ? seats[seat] : '상대') + ' 도미노 ' + hands[seat].length + '장');
+        if (me < 0) {
+          theirs.classList.toggle('to-move', seat === p && !ui.ended);
+          theirs.append(element('b', 'domino-seat', seats[seat]));
+        }
+        hands[seat].forEach(() => theirs.append(element('i', 'domino-back')));
+      }
       const track = ui.row();
       track.classList.add('domino-line');
       chain.forEach((t, k) => {
@@ -1479,7 +1491,7 @@ register(
       const mine = ui.row();
       mine.classList.add('domino-rack', 'mine');
       const offTable = element('div');
-      hands[me].forEach((tile, i) => {
+      (hands[me] || []).forEach((tile, i) => {
         const sides = own ? fits(tile) : [];
         let act = null;
         if (sides.length === 1 || (sides.length === 2 && ends[0] === ends[1]))
@@ -1495,7 +1507,7 @@ register(
           act,
           tileClass(tile) +
             (picked === i && own ? ' selected' : sides.length ? ' movable' : '') +
-            (drawn === i ? ' last-move' : ''),
+            (drawn === i && own ? ' last-move' : ''),
           tile[0] + tile[1],
           tile[0] + '-' + tile[1],
         );

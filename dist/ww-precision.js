@@ -15,7 +15,7 @@ import {
   clamp,
 } from './ww-studio.js';
 import * as studio from './ww-studio.js';
-import { wwTv } from './ww-tv.mjs?v=2';
+import { wwTv } from './ww-tv.mjs?v=3';
 // The studio's lighting kit. A studio cached from before the kit has none of it: the tables
 // then fall back to flat paint and draw their static parts every frame.
 const none = () => false,

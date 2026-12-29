@@ -1,0 +1,34 @@
+/* A World table on a phone in TV mode (ww-pad.html): the game's own pieces, only what this seat holds or chooses from. */
+html,body{height:100%;min-height:0;margin:0;background:transparent;overflow-x:hidden}
+body{background:radial-gradient(ellipse at 40% 0%,#2b5651,#122f30 75%)}
+main{max-width:none;padding:4px;height:100%;display:flex}
+html[data-table="world"] .desk{flex:1;margin:0;padding:8px;min-width:0;height:auto;display:flex;flex-direction:column;overflow:hidden auto}
+/* centred while it fits, scrolled from its top when it does not */
+html[data-table="world"] #surface{width:100%;flex:none!important;height:auto!important;margin:auto 0!important;padding-block:8px}
+/* The shared table stays on the TV. */
+#surface :is(.seat-strip,.lc-table,.trick,.sevens-table,.domino-rack.theirs,.domino-line,.hana-seat.theirs,.hana-presentation,.hana-guide-key,.hana-toast,.ww-optrow.spent,.chess-log,.koma-lang){display:none!important}
+body.waiting-turn #surface{opacity:.72}
+.pad-sent #surface{pointer-events:none}
+#surface [data-tv]{cursor:pointer}
+.pad-picked{outline:3px solid #ffd978!important;outline-offset:1px}
+.pad-aimed{outline:3px solid #ffd978!important;border-radius:50%;box-shadow:0 0 0 9px #ffd97855!important;z-index:3}
+/* The hand has the phone to itself: as large as the row allows. */
+body:is([data-game="21"],[data-game="24"],[data-game="25"]) #surface{display:flex!important;flex-direction:column;justify-content:center;gap:12px!important}
+html[data-table="world"] body:is([data-game="21"],[data-game="24"],[data-game="25"]) #surface>.hand{align-self:stretch;container-type:inline-size;justify-content:center;
+  --hand-card:clamp(44px,calc((100cqw - (var(--per-row,6) - 1)*6px)/var(--per-row,6)),104px)!important}
+body[data-game="11"] #surface{display:flex!important;flex-direction:column;justify-content:center!important;gap:12px!important}
+body[data-game="11"] .domino-ends{display:flex!important}
+#surface .hand-label{font-size:15px;text-align:center}
+@media (orientation:landscape){html[data-table="world"] body:is([data-game="21"],[data-game="24"],[data-game="25"]) #surface>.hand{--hand-card:clamp(44px,calc((100cqw - (var(--per-row,6) - 1)*6px)/var(--per-row,6)),64px)!important}}
+@media (orientation:landscape){
+  /* these two size their cards from the height of the table */
+  html[data-table="world"] body:is([data-game="27"],[data-game="29"]) #surface{height:100%!important;margin:0!important}
+  html[data-table="world"] body[data-game="27"] #surface>.memory-grid[data-n]{margin-inline:auto}
+  html[data-table="world"] body:is([data-game="21"],[data-game="24"],[data-game="25"]) #surface>:is(.hand-label,.lc-colors,.card-actions){align-self:center;justify-content:center}
+  /* 대부호: every group of the hand in one row */
+  html[data-table="world"] body[data-game="24"] .desk{overflow:hidden}
+  html[data-table="world"] body[data-game="24"] #surface>.pres-hand{display:flex!important;flex-wrap:nowrap;justify-content:center;gap:8px!important;overflow:visible;max-height:none;
+    --hand-card:clamp(40px,calc(100cqw/13 - 9px),58px)!important}
+  html[data-table="world"] body[data-game="24"] #surface>.pres-hand .pres-group.illustrated{width:auto;min-width:0;flex:none}
+  html[data-table="world"] body[data-game="24"] #surface>.pres-hand .pres-group .card+.card{position:relative;inset:auto;transform:none;margin-left:calc(var(--hand-card)*-.7)}
+}

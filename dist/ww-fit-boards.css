@@ -202,6 +202,7 @@ body[data-game="3"] .score-cell .mark.ai {
   background: #7c3a2c14;
 }
 body[data-game="3"] .score-cell .mark.ai::before { content: "AI "; font-weight: 600; opacity: 0.75; }
+body[data-game="3"] .score-cell .mark[data-seat]::before { content: attr(data-seat) " "; font-size: 11px; font-weight: 600; opacity: 0.75; }
 body[data-game="3"] .score-cell .mark:not(.done):not(.potential) { color: #a1957e; }
 body[data-game="3"] .score-cell .mark.potential {
   padding: 3px 4px;

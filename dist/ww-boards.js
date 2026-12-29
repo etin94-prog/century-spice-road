@@ -1893,12 +1893,15 @@ register(
         const seat = (s) => {
           const recorded = sheets[s][i] !== undefined;
           const live = !recorded && open && p === s;
-          return element(
+          const cell = element(
             'span',
             'mark ' + (s ? 'ai' : 'me') + (recorded ? ' done' : live ? ' potential' : '') +
               (written?.s === s && written.i === i ? ' fresh' : ''),
             recorded ? sheets[s][i] : live ? value(i) : '–',
           );
+          // Two people: each column says whose it is.
+          if (duo) cell.dataset.seat = seats[s];
+          return cell;
         };
         el.replaceChildren(element('span', 'name', n), seat(0), seat(1));
         if(open)el.addEventListener('table-preview',({detail})=>{
@@ -2082,22 +2085,48 @@ register(
       const p = ui.turn,
         duo = ui.duo,
         making = phase === 'set';
-      look(ui.me);
+      // On the TV itself (ui.me -1): both boards side by side, and nothing of a code being set.
+      const shared = ui.me < 0;
+      look(shared ? p : ui.me);
       ui.score(
         making
           ? seats[p] + ' 암호 정하기'
           : (duo ? seats[p] + ' ' : '') + Math.min(attempts, history.length + 1) + ' / ' + attempts,
       );
       if (making) ui.section(seats[p] + ' 암호 정하기 · ' + seats[1 - p] + '가 맞힐 네 색을 고르세요');
-      else drawRecord();
+      else if (!shared) drawRecord(ui.me);
+      else {
+        const pair = element('div', 'peg-pair');
+        for (const s of range(2)) {
+          look(s);
+          drawRecord(s, s === p);
+          const record = ui.board.lastElementChild;
+          record.prepend(element('strong', 'peg-seat', seats[s]));
+          pair.append(record);
+        }
+        ui.board.append(pair);
+        look(p);
+      }
+      // A phone whose turn it is not, and the TV, only watch.
+      if (ui.tv && ui.me !== p) {
+        ui.status(making ? seats[p] + '이(가) 암호를 정하는 중' : seats[p] + (handoff ? ' · 히트와 블로를 확인하세요' : ' · 네 색을 고르는 중'));
+        // The checked guess stays up for a moment, then the other phone is asked.
+        if (shared && handoff && !ui.ended)
+          ui.later(() => {
+            handoff = false;
+            ui.paint(1 - p);
+          }, 1900);
+        return;
+      }
       paintEntry(p, duo, making);
     };
-    function drawRecord() {
+    // s: whose guesses; current: false for the board of a seat that is not guessing now.
+    function drawRecord(s, current = true) {
       // The decoding board: the hidden code, then ten rows of guesses with hit/blow pins.
       const record = element('div', 'peg-history');
       const code = element('div', 'peg-line code' + (open ? ' open' : ''));
       code.setAttribute('aria-label', open ? '정답 ' + answer.map((x) => colors[x]).join(' · ') : '숨겨진 암호');
-      code.append(element('b', '', (ui.duo ? seats[1 - ui.turn] + ' ' : '') + (open ? '정답' : '암호')));
+      code.append(element('b', '', (ui.duo ? seats[1 - s] + ' ' : '') + (open ? '정답' : '암호')));
       const codePegs = element('span', 'pegs');
       answer.forEach((x, j) => {
         const el = open ? peg(x) : element('i', 'peg cover', '?');
@@ -2108,8 +2137,8 @@ register(
       record.append(code);
       for (const n of range(attempts)) {
         const row = log[n],
-          now = !row && n === log.length && !open && !handoff;
-        const newest = checked && row && n === log.length - 1;
+          now = !row && n === log.length && !open && !handoff && current && s === ui.turn;
+        const newest = checked && row && n === log.length - 1 && current;
         const line = element('div', 'peg-line' + (now ? ' now' : '') + (row ? ' done' : '') + (newest ? ' fresh' : ''));
         line.append(element('b', '', n + 1));
         const pegs = element('span', 'pegs');
@@ -2132,7 +2161,7 @@ register(
         line.append(pegs, keys);
         record.append(line);
       }
-      checked = false;
+      if (current) checked = false;
       ui.board.append(record);
     }
     function paintEntry(p, duo, making) {
@@ -2198,7 +2227,8 @@ register(
       });
       const bar = ui.row();
       bar.classList.add('peg-bar');
-      if (handoff)
+      if (handoff && ui.tv) ui.why(ui.button(bar, '잠시 뒤 ' + seats[1 - p] + ' 차례', null, 'primary pending'), '결과를 확인하세요. 곧 차례가 넘어갑니다.');
+      else if (handoff)
         ui.button(
           bar,
           seats[1 - p] + '에게 넘기기',

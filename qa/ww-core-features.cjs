@@ -48,7 +48,7 @@ async function open(browser, { flags = {}, blocked = false } = {}) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/ww-puzzles.js', (route) => route.fulfill({ contentType: 'text/javascript', body: probe }));
+  await page.route('**/ww-puzzles.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: probe }));
   await page.goto(base + 'world-table.html?game=48');
   await ready(page);
   return { context, page, errors };

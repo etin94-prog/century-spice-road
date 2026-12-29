@@ -189,6 +189,27 @@
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
   };
+  // The World tables draw this seat's own picture of the table; ww-pad.html shows it with the game's own pieces.
+  let table = null;
+  function drawTable() {
+    const now = view;
+    table ??= new Promise((ok, bad) => {
+      document.body.classList.add("pad-table");
+      const frame = make("iframe", "pad-frame");
+      frame.title = "내 화면";
+      frame.onload = () => {
+        const api = frame.contentWindow.WwPad;
+        if (!api) return bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요."));
+        api.onPick = (i) => { const m = view.moves.find((x) => x.i === i); if (!m || !view.mine) return false; cue("tap"); return request({ i: m.i, l: m.l }); };
+        api.onWhy = (text, aim) => { if (aim) cue("tap"); else if (view.mine) cue("refused"); $("padPrompt").textContent = view.mine || aim ? text : view.prompt; };
+        ok(api);
+      };
+      frame.src = "ww-pad.html?game=" + Number(now.game);
+      $("padPlay").append(frame);
+    });
+    document.body.classList.toggle("pad-ended", !!now.over);
+    table.then((api) => { if (view === now) api.show(now.page, now.mine); }, broken);
+  }
   let latest, cardsDone = false, ended = false;
   function draw(next) {
     latest = next;
@@ -235,6 +256,7 @@
 
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
     else if (view.kind === "aim") drawAim();
+    else if (view.kind === "table") drawTable();
     else drawMoves();
 
     const info = $("padInfo").querySelector("div");

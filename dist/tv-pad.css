@@ -102,3 +102,22 @@ header:has(#padGear) #padSeat{margin-left:auto}
 /* 6 nimmt!: the bull-head count in its enamel corner, as table-sculpt.css prints it on the table. */
 .pad-faces.salon .piece>.penalty-seal{position:absolute;inset:auto 0 0 auto;background:var(--enamel);border-radius:50% 0 26% 0;color:#fff;
   font:bold 11px/13px system-ui;min-width:14px;text-align:center;box-shadow:0 0 0 1px #ffe8bc}
+/* World tables (ww-pad.html): the seat's own picture of the table fills the phone under the turn line. */
+body.pad-table #pad{display:flex;flex-direction:column;height:100dvh;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+body.pad-table #padPlay:not([hidden]){flex:1;min-height:0;display:flex!important;flex-direction:column;gap:6px}
+body.pad-table #padTurn{font-size:18px;padding:7px 12px}
+body.pad-table #padPrompt{margin:0 2px;min-height:1.45em}
+body.pad-table :is(#padInfo,#padLog,#padMoves,#padHand:empty){display:none}
+body.pad-table .pad-frame{flex:1;min-height:0;width:100%;border:0;border-radius:12px;background:#163b37}
+body.pad-table.pad-ended .pad-frame{display:none}
+/* sideways the turn, the hint and the settings share one line, so the table gets nearly the whole height */
+@media (orientation:landscape) and (max-height:560px){
+  body.pad-table:has(#padGear) #pad{padding-top:4px;padding-bottom:4px}
+  body.pad-table:has(#padGear) header{height:0;margin:0;z-index:2}
+  body.pad-table:has(#padGear) header :is(strong,#padSeat){display:none}
+  body.pad-table:has(#padGear) header #padGear{position:absolute;right:0;top:0;min-height:36px;height:36px}
+  body.pad-table:has(#padGear) #padPlay:not([hidden]){display:grid!important;grid-template:"turn prompt" 36px "frame frame" minmax(0,1fr)/auto minmax(0,1fr);gap:4px 10px;align-items:stretch}
+  body.pad-table:has(#padGear) #padTurn{grid-area:turn;font-size:15px;padding:0 12px;display:flex;align-items:center}
+  body.pad-table:has(#padGear) #padPrompt{grid-area:prompt;margin:0 54px 0 0;align-self:center;font-size:14px;line-height:1.2;max-height:34px;overflow:hidden}
+  body.pad-table:has(#padGear) :is(.pad-frame,#padHand){grid-area:frame;height:100%}
+}

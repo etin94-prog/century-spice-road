@@ -34,7 +34,7 @@ register(
     // Two to four seats. Each seat starts from one arm of the cross (quarter turns from mine,
     // clockwise: jade, gold, coral, blue); two seats sit opposite each other.
     const duo = ui.duo,
-      seated = duo ? 2 : setting('ludo-seats', 2, [2, 3, 4]),
+      seated = ui.tv ? ui.tv.seats : duo ? 2 : setting('ludo-seats', 2, [2, 3, 4]),
       arms = seated === 2 ? [0, 2] : range(seated),
       tones = ['jade', 'gold', 'coral', 'blue'],
       pawnOf = (s) => ['jade', 'gold', 'red', 'blue'][arms[s]],
@@ -351,7 +351,7 @@ register(
         );
       } else {
         ui.status(
-          (ui.turn ? seats[p] + ' · ' : '') +
+          (ui.turn || duo ? seats[p] + ' · ' : '') +
             '주사위 ' +
             die +
             (!ui.mine ? '' : count ? (die === 6 ? '! 빛나는 말을 누르세요' : ' · 빛나는 말을 누르세요') : ' · 움직일 말이 없어요'),
