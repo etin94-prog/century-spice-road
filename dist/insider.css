@@ -961,3 +961,29 @@ details summary { cursor:pointer }
   .ledger div {padding:4px;gap:2px;font-size:11px}
   .outlook {padding:4px 6px;font-size:12px}
 }
+
+.print-art {
+  display:block; flex:none; width:48px; aspect-ratio:1; border-radius:5px;
+  background-image:url('./insider-cards.webp');
+  background-size:600% 600%; image-rendering:pixelated; pointer-events:none;
+  box-shadow:0 0 0 1px #0008, inset 0 0 0 1px #fffc8b50; overflow:hidden;
+}
+
+.q-card .print-art {width:min(93%,9vh);max-height:55%;flex-shrink:1;min-height:0}
+.d-card .print-art {width:42px}
+.deck-tile .print-art {width:28px}
+.album-entry {min-height:52px;line-height:1.5}
+.album-entry .print-art {float:left;margin-right:10px}
+@media(min-width:1000px) and (min-height:650px) {
+  .draft-cards .print-art {width:68px}
+  .draft-cards .d-card {min-height:160px}
+  .q-name {font-size:12px}
+}
+@media(max-width:820px) and (orientation:portrait) {
+  .q-card .print-art {width:28px;max-height:none}
+  .d-card .print-art {width:32px}
+}
+@media(max-height:460px), (orientation:portrait) and (max-height:700px) {
+  .q-card .print-art,.d-card .print-art {width:23px;max-height:none}
+}
+body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art {width:23px}
