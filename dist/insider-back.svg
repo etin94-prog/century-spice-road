@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 60" shape-rendering="crispEdges">
+<defs><pattern id="net" width="8" height="8" patternUnits="userSpaceOnUse"><path fill="#003528" d="M0 4 4 0 8 4 4 8Z"/></pattern></defs>
+<rect width="44" height="60" rx="4" fill="#ffda85"/>
+<rect x="2" y="2" width="40" height="56" rx="3" fill="#090e21"/>
+<rect x="5" y="5" width="34" height="50" fill="url(#net)" stroke="#39ffc0"/>
+<path fill="#ffda85" d="M22 6l4 5-4 5-4-5zM22 44l4 5-4 5-4-5zM5 5h8l-8 8zm34 0h-8l8 8zM5 55h8l-8-8zm34 0h-8l8-8z"/>
+<path fill="#0a101d" stroke="#39ffc0" stroke-width="2" d="M5 30 22 14 39 30 22 46Z"/>
+<path fill="#fff1aa" d="M9 30l8-6h10l8 6-8 6H17z"/><circle cx="22" cy="30" r="6" fill="#00c588"/><circle cx="22" cy="30" r="3"/>
+</svg>

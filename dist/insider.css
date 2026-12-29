@@ -952,8 +952,8 @@ details summary { cursor:pointer }
 
 .print-art {
   display:block; flex:none; width:48px; aspect-ratio:1; border-radius:5px;
-  background-image:url('./insider-cards.webp');
-  background-size:600% 600%; image-rendering:pixelated; pointer-events:none;
+  background-image:url('./insider-common.webp');
+  background-size:800% 800%; image-rendering:pixelated; pointer-events:none;
   box-shadow:0 0 0 1px #0008, inset 0 0 0 1px #fffc8b50; overflow:hidden;
 }
 
@@ -977,7 +977,7 @@ details summary { cursor:pointer }
 body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art {width:23px}
 
 /* Illustrated collectibles */
-.print-art.rare-art {background-image:url('./insider-rare.webp')}
+.print-art.rare-art {background-size:600% 600%;background-image:url('./insider-rare.webp')}
 .faces-art {background-image:url('./insider-faces.webp')}
 .badges-art {background-image:url('./insider-badges.webp')}
 .faces-art,.badges-art {
@@ -1003,3 +1003,55 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 .portrait {display:inline-block;width:36px;height:36px;margin-right:4px}
 .pill-entry {display:flex;align-items:center;gap:10px}
 .pill-entry .spr-pill {--spr-sz:40px}
+
+/* Deck backs, shop and end-of-run scenes */
+:is([data-act="open-deck"],.deck-tab[data-tab="all"])::before {
+  content:""; display:inline-block; width:16px; height:22px; flex:none;
+  margin-right:5px; vertical-align:middle; transform:rotate(-6deg);
+  background:url('./insider-back.svg') center / contain no-repeat;
+  filter:drop-shadow(2px 1px 0 #091421); pointer-events:none;
+}
+.deck-tab[data-tab="all"]::before {width:28px;height:39px}
+.market-art,.final-art {
+  border-radius:7px; image-rendering:pixelated;
+  background:#07100f url('./insider-shop.webp') center 46% / cover no-repeat;
+  box-shadow:inset 0 0 0 1px #ffd97480;
+}
+.final-art {
+  position:relative; overflow:hidden; pointer-events:none; flex:none;
+  width:100%; height:clamp(74px,19dvh,178px);
+  background-size:auto 145%;
+}
+.final-art.won {background-image:url('./insider-win.webp');background-color:#261b0b}
+.final-art.lost {background-image:url('./insider-loss.webp');background-color:#160e20}
+@media (prefers-reduced-motion:no-preference) {
+  .final-art.won::before,.final-art.won::after {
+    content:""; position:absolute; left:20%; top:49%; width:4px; height:4px;
+    box-shadow:0 -42px #fff,28px -28px gold,42px 0 #fff,28px 28px gold,
+      0 42px #fff,-28px 28px gold,-42px 0 #fff,-28px -28px gold,
+      10px -24px #ffbc44,-24px 10px #ffbc44,24px 10px white,-10px -24px white;
+    animation:gold-burst 1.1s ease-out 2 both;
+  }
+  .final-art.won::after {left:79%;animation-delay:.32s}
+  .final-art.lost::after {
+    content:""; position:absolute; inset:0;
+    background:repeating-linear-gradient(#14051a99 0 2px,transparent 2px 5px);
+    animation:terminal-dim 1.25s steps(8) both;
+  }
+}
+@keyframes gold-burst {
+  from {transform:scale(.1)}
+  45% {opacity:1}
+  to {transform:scale(1.55) translateY(8px);opacity:0}
+}
+@keyframes terminal-dim {
+  0%,28% {opacity:0}
+  20% {opacity:1}
+  100% {opacity:.75;box-shadow:inset 0 0 28px 9px #0c0018}
+}
+.am-inside .market-art {flex:none;height:clamp(54px,10dvh,110px);background-size:auto 175%;background-color:#03150c}
+.am-inside .final-art {height:clamp(64px,14dvh,160px)}
+@media (prefers-reduced-motion:reduce) {.am-inside.is-victory {animation:none}}
+
+.am-inside:is(.is-victory,.is-gameover) h2 {font-size:clamp(16px,5vw,24px);word-break:keep-all}
+.am-inside .final-art.won {background-position:center 28%}

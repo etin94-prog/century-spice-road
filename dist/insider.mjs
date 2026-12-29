@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=25';
+} from './insider-data.mjs?v=26';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=25';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=25';
-import { createInsiderSave } from './insider-save.mjs?v=25';
-import { createTradingAudio } from './insider-audio.mjs?v=25';
+} from './insider-engine.mjs?v=26';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=26';
+import { createInsiderSave } from './insider-save.mjs?v=26';
+import { createTradingAudio } from './insider-audio.mjs?v=26';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -34,59 +34,20 @@ function perkShortLabel(p) {
   if (!p?.ko) return '';
   return p.ko.replace(/\s+/g, '').slice(0, 3);
 }
-// Artwork groups follow the 6 × 6 atlas in reading order.
-const artIndex = new Map([
-  'bull_0 bull_1 bull_2',
-  'bear_0 bear_1 bear_2',
-  'calf',
-  'cub',
-  'bull_statue',
-  'bear_statue',
-  'bull_3 bull_4',
-  'bear_3 bear_4',
-  'bull_5 bull_6 bear_trap',
-  'bear_5 bear_6 bull_trap',
-  'bull_8 bull_10',
-  'bear_8 bear_10',
-  'the_greedy the_expert trade_guru bribe',
-  'the_whale bottom_fisher',
-  'banker futures inflation_c',
-  'the_reaper',
-  'scale_in leverage_2 alpha repeater overcharge level_up',
-  'noise null_card reset_card',
-  'chimp devolution',
-  'champ the_tribe monkey_biz apes',
-  'the_kong wukong',
-  'dove humanism',
-  'hawk early_bird',
-  'sleeping_owl',
-  'swan',
-  'black_swan_c black_swan_u',
-  'dinosaur',
-  'icarus phoenix',
-  'breakthrough peak_season off_label trial recall',
-  'pandemic virus',
-  'third_wheel scrap waste salvage rust',
-  'reformism revolutionism fanatics rally dissent',
-  'chains factory knife_edge ratchet hammer pulley vice',
-  'extortion martial_law permit fine mandate ban',
-  'the_mirror new_normal',
-  'singularity chaos demand_shock_c supply_shock_c panic_buy panic_sell',
-].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
-
-// Fixed positions in the six-column sheets, independent of catalog sorting.
+// Common atlas in row order. The rare and collectible sheets use six columns.
+const commonCells = 'bull_0 bull_1 bull_2 bull_3 bull_4 bull_5 bull_6 calf bull_trap bear_0 bear_1 bear_2 bear_3 bear_4 bear_5 bear_6 cub bear_trap the_greedy the_expert bottom_fisher scale_in leverage_2 noise null_card champ chimp the_tribe monkey_biz trade_guru dove hawk early_bird sleeping_owl swan black_swan_c dinosaur off_label pandemic fanatics chaos demand_shock_c supply_shock_c inflation_c new_normal panic_buy panic_sell scrap waste salvage rust ratchet hammer pulley vice permit fine mandate ban rally dissent trial recall virus'.split(' ');
 const rareCells = 'bull_8 bull_10 bull_statue bear_8 bear_10 bear_statue the_whale banker the_reaper reset_card alpha singularity repeater overcharge apes devolution the_kong wukong black_swan_u icarus phoenix breakthrough peak_season third_wheel futures reformism humanism revolutionism chains factory knife_edge extortion martial_law bribe the_mirror level_up'.split(' ');
 const badgeCells = 'antiwork crowlike efficient final_sprint recycler strategist runners_up the_short feeder fomo hostile_takeover poacher risk_taker social_butterfly contrarian gorilla_mkt one_trick pay_to_work rapidfire harmony double_down consistent junky lucky control_freak pharmacist_plus speedrunner accelerate_plus cursed_rapid seeker_plus annihilate_plus box'.split(' ');
 const portraits = 'insider black_swan falling_knife ape plutocrat crowd flies hand big_pharma computer limitless'.split(' ');
 
-function sprite(sheet, cell, classes) {
+function sprite(sheet, cell, classes, columns = 6, rows = 6) {
   if (cell < 0) return '';
-  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % 6 * 20}% ${Math.floor(cell / 6) * 20}%"></span>`;
+  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
 }
 
 function printArt(id) {
   const cell = rareCells.indexOf(id);
-  if (cell < 0) return sprite('basic', artIndex.get(id) ?? 0, 'print-art');
+  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 8, 8);
   const gold = CARDS_BY_ID[id].rarity === 'unique';
   return sprite('rare', cell, gold ? 'print-art foil gold-foil' : 'print-art foil');
 }
@@ -258,7 +219,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=25'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=26'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -438,7 +399,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v25 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v26 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -936,6 +897,7 @@ function renderAftermarketInside() {
           <span class="draft-status">${ready ? '✓ 선택 완료' : '레드 '+d.pickedRed+' · 그린 '+d.pickedGreen}</span>
         </div>
       </div>
+      <div class="market-art" aria-hidden="true"></div>
       <div class="shop-strip">
         ${s.pills.map((item, i) => {
           const p = PILLS_BY_ID[item.pillId];
@@ -1005,6 +967,7 @@ function renderWeekEndInside() {
   const isEn = (meta.lang || 'ko') === 'en';
   return `
     <div class="am-inside ${isWin ? 'is-victory' : (isOver ? 'is-gameover' : '')}" style="align-items:center;justify-content:center;text-align:center">
+      ${isWin || isOver ? `<div aria-hidden="true" class="final-art ${isWin ? 'won' : 'lost'}"></div>` : ''}
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
