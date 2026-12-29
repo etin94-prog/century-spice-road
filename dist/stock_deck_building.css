@@ -390,7 +390,8 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
   .enlarged .print-art {width:52px}
 }
 @media(max-height:740px) and (orientation:portrait) {
-  .hand .card .print-art {width:27px;position:absolute;top:2px;left:22px}
+  .hand .card .print-art {width:27px;position:absolute;top:2px;left:25px}
+  .hand .card .cost {width:18px}
   .hand .card .kind {visibility:hidden}
   .hand .card strong {margin-top:12px}
 }
@@ -399,3 +400,31 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
   .news {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 8px;font-size:12px}
   .enlarged .print-art {width:36px}
 }
+
+/* Illustrated collectibles */
+.print-art.rare-art {background-image:url('./stock_deck_building-rare.webp')}
+.print-art.faces-art {background-image:url('./stock_deck_building-faces.webp')}
+.badges-art {background-image:url('./stock_deck_building-badges.webp')}
+.faces-art,.badges-art {
+  background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
+  vertical-align:middle; flex:none; pointer-events:none;
+}
+.print-art.foil {
+  position:relative; isolation:isolate; overflow:hidden;
+  box-shadow:0 0 0 1px #84fbff,0 0 6px #5de1ff66;
+}
+.print-art.gold-foil {box-shadow:0 0 0 1px #ffe487,0 0 7px #ffb32a99}
+.foil::after {
+  content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(116deg,#ba70ff44,transparent 34%,#42fff944 40%,#fff9 45%,#ffd34244 49%,#ff69de55 53%,transparent 61%,#7afff344) 50% 0 / 300% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.hand,.enlarged,.card:hover) .foil::after {animation:foil-light 5s ease-in-out infinite}
+}
+@keyframes foil-light {
+  0%,50% {background-position:100% 0}
+  95%,100% {background-position:0 0}
+}
+.badge-art {display:inline-block;width:20px;height:20px;margin-right:4px}
+li .badge-art {width:36px;height:36px}
+#modal-title .badge-art {width:56px;height:56px}
