@@ -47,7 +47,10 @@ const CepterBattleFx=(()=>{
     let items=[],width=0,height=0,ratio=1,frame=0,last=0,stopped=false,rate=1;
     const setRate=value=>{rate=value;};
     function fit(){
-      ratio=Math.min(2,window.devicePixelRatio||1);width=stage.clientWidth;height=stage.clientHeight;
+      width=stage.clientWidth;height=stage.clientHeight;
+      // Two canvases cover the whole stage and are drawn anew at every frame, so they hold about a million points each
+      // however large the screen is: soft light does not show the difference, a television's graphics chip does.
+      ratio=Math.min(2,window.devicePixelRatio||1,Math.max(1,Math.sqrt(1.1e6/Math.max(1,width*height))));
       for(const {canvas} of layers){canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));}
     }
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(fit);

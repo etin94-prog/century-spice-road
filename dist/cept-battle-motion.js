@@ -158,33 +158,17 @@ const CepterBattleMotion=(()=>{
     return spellVisuals.get(spell.key)||
       (spell.pattern==='coin_stream'?(spell.category?.endsWith('enchant')?['hex_seal','magic']:['sigil_pillar','magic']):[spell.pattern,spell.fx]);
   }
-  function applyCameraBeat(stage,field,camera,direction,speed,critical){
-    if(!camera)return;
-    // The stage leans with the blow but does not jolt: at the size of a television a wide shake reads as a dropped frame.
-    const zoom=Math.min(camera.zoom,1.05),tiltDeg=Math.min(camera.tiltDeg,1),shakePx=Math.min(camera.shakePx,6),shakeMs=Math.max(camera.shakeMs,320);
-    const scale=critical?1.08:zoom;
-    field.animate([{transform:'none'},
-      {transform:'translate('+shakePx*direction+'px,'+-shakePx*.65+'px) rotate('+tiltDeg*direction+'deg) scale('+scale+')',offset:.24},
-      {transform:'translate('+-shakePx*direction*.46+'px,2px) rotate('+-tiltDeg*direction*.44+'deg) scale('+(1+(scale-1)*.48)+')',offset:.55},
-      {transform:'none'}],{duration:shakeMs*speed,easing:'ease-out'});
-  }
   function slowFinisher(stage,fx,speed,later,variant){
-    const {enabled=true,factor,durationMs,radialSpeedlines,vignetteAlpha}={...data.BEYOND_ORIGINAL_SYSTEMS.cameraRig.finisherSlowMo,...variant};
+    const {enabled=true,durationMs,radialSpeedlines,vignetteAlpha}={...data.BEYOND_ORIGINAL_SYSTEMS.cameraRig.finisherSlowMo,...variant};
     if(!enabled)return 0;
-    const animations=stage.getAnimations({subtree:true}).filter(a=>['running','paused'].includes(a.playState));
-    const original=animations.map(a=>a.playbackRate);
-    animations.forEach(animation=>animation.updatePlaybackRate(animation.playbackRate*factor));
-    fx.setRate(factor);
+    // The light closes in on the last blow; everything on the stage keeps its own pace.
     const lines=el('i',null,'finisher-speedlines');
     lines.classList.toggle('radial',radialSpeedlines);
     lines.style.setProperty('--finisher-shade',vignetteAlpha);
     stage.append(lines);
-    later(durationMs*speed,()=>{
-      animations.forEach((animation,i)=>animation.updatePlaybackRate(original[i]));
-      lines.remove();fx.setRate(1);
-    });
+    later(durationMs*speed,()=>{const gone=()=>lines.remove();lines.animate([{opacity:1},{opacity:0}],{duration:420,fill:'forwards'}).finished.then(gone,gone);});
     return durationMs;
   }
   const frames=(phase,values)=>phase.keyframes.map(frame=>({...frame,transform:frame.transform.replace(/var\(--([a-z]+)\)/g,(_,key)=>values[key])}));
-  return {phases,palette,resolve,runCardMotion,cues,frames,spellVisual,spellFor,applyCameraBeat,slowFinisher,profile,systems:data.BEYOND_ORIGINAL_SYSTEMS};
+  return {phases,palette,resolve,runCardMotion,cues,frames,spellVisual,spellFor,slowFinisher,profile,systems:data.BEYOND_ORIGINAL_SYSTEMS};
 })();

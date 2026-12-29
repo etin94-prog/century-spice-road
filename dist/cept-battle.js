@@ -396,7 +396,7 @@ function warmVoyageEncounter(state,invader){
     const model=creatureMiniature(C.cards[id]);
     if(model.source==='voyage-sd')warm(model.src,()=>creatureFigure(id));
   }
-  const url=(C.edition==='ps2'&&CepterBattleArt.ps2Backdrops?.[tile.type])||CepterBattleArt.backdrops?.[tile.type];
+  const url=battleBackdrop(tile.type,C.edition);
   warm(url,()=>{const image=new Image();image.src=url;return image;});
 }
 function strikeSignal(t,impact='hit'){
@@ -405,6 +405,8 @@ function strikeSignal(t,impact='hit'){
   if(t.critical)return {kind:'critical',label:'강타',cue:'critical'};
   return {kind:'hit',label:'공격',cue:impact};
 }
+// The scenery a fight on this kind of land is set in.
+const battleBackdrop=(type,edition)=>{const art=typeof CepterBattleArt==='undefined'?null:CepterBattleArt;return (edition==='ps2'?art?.ps2Backdrops?.[type]:null)||art?.backdrops?.[type];};
 function renderBattle(center,state){
   const b=state.battle,tile=state.tiles[b.at],result=state.phase==='result';
   const motion=CepterBattleMotion,phases=motion.phases,record=result?b.presentation:null;
@@ -431,7 +433,7 @@ function renderBattle(center,state){
   const art=typeof CepterBattleArt==='undefined'?null:CepterBattleArt;
   const backdrop=el('div',null,'duel-backdrop');
   if(theme?.backdropTint)backdrop.style.filter=theme.backdropTint;
-  const terrainArt=(edition==='ps2'?art?.ps2Backdrops?.[tile.type]:null)||art?.backdrops?.[tile.type];
+  const terrainArt=battleBackdrop(tile.type,edition);
   if(terrainArt)backdrop.style.backgroundImage='url("'+terrainArt+'")';
   backdrop.append(el('i',null,'duel-horizon'),el('i',null,'duel-ground'));
   const land=el('small',(b.at+1)+'번 영지 · '+(C.elements[tile.type]||tile.type)+' Lv.'+tile.level,'duel-land');
@@ -554,10 +556,6 @@ function renderBattle(center,state){
   if(fx){
     // The canvases take the stage's size with its first frame; asking for it here would lay the page out once more.
     fx.ambient(tile.type);
-    if(entering&&phases){
-      const camera=phases.backdrop_cut.camera;
-      backdrop.animate([{transform:'scale('+camera.zoom+')'},{transform:'scale('+camera.toZoom+')'}],{duration:phases.backdrop_cut.durationMs*speed,easing:camera.easing});
-    }
   }
   if(!result){
     const ground=C.battleGround(state,b);
@@ -601,7 +599,7 @@ function renderBattle(center,state){
         setTimeout(()=>{
           if(!stage.isConnected)return;
           const middle=fx.spot(versus);
-          fx.star(middle.x,middle.y,stage.clientWidth*.42,['#ffffff','#ffd98a'],{rays:14,life:.5,front:false});
+          fx.star(middle.x,middle.y,stage.clientWidth*.2,['#ffffff','#ffd98a'],{rays:14,life:.5,front:false});
           fx.ring(middle.x,middle.y,stage.clientWidth*.55,'#ffe2a0',{width:8,life:.6});
           fx.particles(middle.x,middle.y,{count:30,speed:[160,520],shape:'streak',colors:['#ffffff','#ffe2a0','#ff9440'],life:[.3,.7]});
         },840*speed);
@@ -618,11 +616,6 @@ function renderBattle(center,state){
     playEffect(info.cue);
     stage.dispatchEvent(new CustomEvent('cept-impact',{bubbles:true,detail:{...info,index,target,delta,instant}}));
     if(instant)return;
-    const face=fighters[target].face;
-    const glow={critical:'#ffae4d',block:'#85ebff',reflect:'#eba0ff',heal:'#72ffbb'}[info.kind];
-    if(glow&&!document.documentElement.classList.contains('cept-lite')){
-      face.animate([{filter:'brightness(1)'},{filter:'brightness(1.35) drop-shadow(0 0 9px '+glow+')',offset:.2},{filter:'brightness(1)'}],{duration:Math.max(145,360*speed)});
-    }
   };
   const reveal=instant=>fighters.forEach((f,i)=>{
     const item=C.cards[items[i]];
@@ -682,7 +675,6 @@ function renderBattle(center,state){
       const labels=change.map(([delta,name])=>name+' '+(delta>0?'+':'−')+Math.abs(delta));
       if(edition==='saga')labels.forEach((label,n)=>later(((formChanged?170:0)+n*190)*speed,()=>f.say(label,'stat')));
       else f.say(labels.join(' · '),'stat');
-      f.face.classList.add('changing');setTimeout(()=>f.face.classList.remove('changing'),900*speed);
     }
     f.setST(st,instant?0:520*speed);f.setHP(hp,instant?0:520*speed);
     if(i&&b.landHP)f.chip('지형 HP +'+b.landHP,'land');
@@ -771,7 +763,7 @@ function renderBattle(center,state){
     if(stage.dataset.phase!=='replay')return;
     stage.dataset.skipped='1';skip.remove();fx.clear();fx.setRate(1);
     for(const animation of stage.getAnimations({subtree:true}))animation.cancel();
-    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-callouts,.duel-pieces,.duel-flash,.duel-focus,.duel-prop,.duel-arrow,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
+    for(const node of stage.querySelectorAll('.duel-damage,.duel-callout,.duel-callouts,.duel-pieces,.duel-focus,.duel-prop,.duel-arrow,.duel-spirit,.finisher-speedlines,.duel-color-split,.duel-forbidden-art,.duel-embodied,.duel-critical-badge'))node.remove();
     for(const f of fighters){f.art.classList.remove('broken');f.chips.replaceChildren();f.side.classList.remove('striking');f.face.classList.remove('retreated','defeated');f.settle();}
     stage.classList.remove('finisher');
     reveal(true);settle(true);finish();
@@ -790,11 +782,8 @@ function renderBattle(center,state){
       later((edition==='saga'?410:260)*speed,()=>fighters[first].say('선제 공격','first'));
     }
   });
-  const shake=(strength,ms)=>field.animate([{transform:'none'},{transform:'translate('+strength+'px,'+-strength*.7+'px)'},{transform:'translate('+-strength*.9+'px,'+strength*.6+'px)'},
-    {transform:'translate('+strength*.5+'px,'+strength*.3+'px)'},{transform:'none'}],{duration:ms,easing:'ease-out'});
-  // One soft swell of light, kept for a critical or finishing blow. An ordinary hit is told by the card's recoil and its
-  // number: a white screen at every blow is hard on the eyes, above all on a large television.
-  let lit=-1e9;const flash=()=>{const now=performance.now();if(now-lit<900)return;lit=now;const light=el('i',null,'duel-flash');stage.append(light);setTimeout(()=>light.remove(),620);};
+  // The stage itself never shakes, zooms or halts. The recoil of the struck card carries the weight of a blow.
+  // No blow lights the whole screen: it is told by the card's recoil, the light on the card and the number.
   const number=(f,text,kind)=>{const digit=el('i',text,'duel-damage '+(kind||''));f.face.append(digit);setTimeout(()=>digit.remove(),1150);};
   b.strikes.forEach((strike,index)=>{
     const beat=plan.strikes[index],attacker=fighters[strike.side],defender=fighters[1-strike.side];
@@ -863,7 +852,6 @@ function renderBattle(center,state){
         const origin=figure&&embodiment==='cast'?{...from,x:from.x+(to.x-from.x)*.12,y:from.y+(to.y-from.y)*.12-from.h*.10}:from;
         later((400-duration)*speed,()=>fx.shot(origin,to,kind,duration*speed/1000,shot,choreo.palette));
       }else if(!ranged)later(150*speed,()=>fx.rush(from,to,kind));
-      if(flair&&!ranged)later(120*speed,()=>flair.rush(stage,from,to,(choreo.palette||motion.palette(kind,choreo.signature))[1],speed));
     });
     later(beat.impact,()=>{
       const at=fx.spot(defender.face),source=fx.spot(attacker.face),direction=Math.sign(at.x-source.x||1);
@@ -879,8 +867,7 @@ function renderBattle(center,state){
       if(state.newVoyage&&animated&&!document.documentElement.classList.contains('cept-lite')){
         const focus=strike.effect==='reflect'?attacker.face:defender.face;
         if(strike.critical&&!stopped){
-          field.style.transformOrigin=(strike.side?'32%':'68%')+' 50%';
-          field.animate([{scale:'1'},{scale:'1.065',offset:.24},{scale:'1'}],{duration:350*speed,easing:'ease-out'});
+          focus.animate([{boxShadow:'0 0 0 transparent'},{boxShadow:'0 0 20px 5px #ffd45c',offset:.25},{boxShadow:'0 0 0 transparent'}],{duration:360*speed});
         }else if(strike.effect==='reflect'||strike.effect==='block'){
           const tint=strike.effect==='reflect'?'#f4a7ff':'#77e4ff';
           focus.animate([{boxShadow:'0 0 0 transparent'},{boxShadow:'0 0 16px 3px '+tint,offset:.25},{boxShadow:'0 0 0 transparent'}],{duration:360*speed});
@@ -898,19 +885,14 @@ function renderBattle(center,state){
         fx.editionImpact(edition,source,at,direction,strike);
       }
       if(choreo){
-        if(beat.animation?.playState==='running'&&strike.effect!=='miss'){
-          beat.animation.pause();
-          later(Math.min(160,(choreo.hitStopMs??choreo.motion.hitStopMs)+(beat.kills.some(Boolean)?35:0))*speed,()=>beat.animation.play());
-        }
+        // The attacker follows through without a halt: a picture held still on the blow reads as a dropped frame.
         motion.cues(fx,attacker,choreo,'on_hit',strike,later,speed);
         motion.cues(fx,defender,styles[1-strike.side],'on_defend',strike,later,speed);
         if(!stopped)for(const [n,delay] of choreo.hitRhythmMs.entries())if(delay>0)later(delay*speed,()=>{
-          const target=fx.spot(defender.face);
-          fx.star(target.x+(n%2-.5)*target.w*.42,target.y+(n-1)*9,target.w*.27,choreo.palette||motion.palette(kind,choreo.signature),{rays:7,life:.20});
+          // The later beats of a flurry are heard, not flashed: one light to a blow.
           playEffect(choreo.sound.impact||'hit');
         });
       }
-      if(strike.effect!=='miss')motion.applyCameraBeat(stage,field,choreo.camera,direction,speed,strike.critical);
       const finisherMs=beat.kills.some((kill,i)=>kill&&b.finalHP[i]===0)?motion.slowFinisher(stage,fx,speed,later,decisiveBattle(b)?{...theme?.finisherSlowMo,enabled:true,durationMs:(theme?.finisherSlowMo?.durationMs??motion.systems.cameraRig.finisherSlowMo.durationMs)+420,radialSpeedlines:true}:theme?.finisherSlowMo):0;
       if(finisherMs)stage.classList.toggle('decisive',decisiveBattle(b));
       if(strike.critical){
@@ -934,7 +916,6 @@ function renderBattle(center,state){
             {transform:'translate('+push*-3+'%,0) rotate('+push*-2+'deg)',offset:.55},{transform:'none'}],{duration:(360+weight*90)*speed,easing:'ease-out'});
           fx.impact(spot,target&&!stopped?kind:'reflect',weight);
           flair?.impact(stage,spot,{heavy,critical:!!strike.critical&&target,direction:push,color:(choreo.palette||motion.palette(kind,choreo.signature))[1]},speed);
-          if(strike.critical&&target)flash();
           number(f,'−'+lost,(heavy?'heavy ':'')+(strike.critical&&target?'critical':''));
           if(!dies){f.scar.classList.add('shown');battleScar(f.scar,target&&!stopped?kind:'crush',Math.min(1,weight));}
         }else if(lost<0){number(f,'+'+-lost,'heal');fx.mend(fx.spot(f.face));f.setHP(strike.hp[i],420*speed);}
@@ -950,14 +931,16 @@ function renderBattle(center,state){
           stage.classList.add('finisher');
           const focus=el('i',null,'duel-focus');stage.append(focus);
           later(finisherMs*speed,()=>{
-            stage.classList.remove('finisher');focus.remove();
+            stage.classList.remove('finisher');
+            // The dark lifts as gently as it came; taken away at once it is a flash over the whole screen.
+            if(focus.animate)focus.animate([{opacity:1},{opacity:0}],{duration:420,fill:'forwards'}).finished.then(()=>focus.remove(),()=>focus.remove());else focus.remove();
             const spot=fx.spot(f.face),palettes=CepterBattleFx.palettes;
             f.face.animate(motion.frames({keyframes:phases.defeat_or_retreat.ps2TumbleKeyframes},{away:i?1:-1}),{duration:phases.defeat_or_retreat.durationMs*speed,easing:'ease-in'});
             battleDestroy(f,ending,i?1:-1,speed);
             if(target)flair?.finisher(stage,spot,C.cards[strikeForm].element,speed);
             if(edition==='ps1')fx.particles(spot.x,spot.y,{count:24,shape:'shard',colors:['#fff','#8cfbff','#b797ff'],gravity:540,speed:[90,340],size:[3,8]});
             fx.shatter(spot,ending==='burn'?palettes.ember:ending==='void'?palettes.death:ending==='fade'?palettes.magic:palettes.ash);
-            playEffect('shatter');shake(7,420);flash();
+            playEffect('shatter');
             f.say('격파','fallen');
           });
         }

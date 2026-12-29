@@ -48,10 +48,10 @@
 }
 .arena .duel-card{position:relative;width:100%;aspect-ratio:4/5;transform-origin:50% 60%;will-change:transform}
 .arena .duel-card>.card-face,.arena .duel-card>.custom-face{display:block;width:100%;height:100%;object-fit:contain;border-radius:7px;
-  box-shadow:0 0 0 2px #d6b874,0 0 0 4px #2a2116,0 12px 28px #000c;transition:filter .5s,opacity .5s,box-shadow .3s}
+  box-shadow:0 0 0 2px #d6b874,0 0 0 4px #2a2116,0 12px 28px #000c;transition:opacity .5s}
 .arena .duel-card>.broken{opacity:0;transition:none}
 .arena .duel-card.defeated>:is(.card-face,.custom-face){opacity:.2;filter:grayscale(1) brightness(.6);box-shadow:0 0 0 2px #6a6052}
-.arena .duel-scar{position:absolute;inset:0;width:100%;height:100%;border-radius:7px;pointer-events:none;opacity:0;mix-blend-mode:multiply}
+.arena .duel-scar{position:absolute;inset:0;width:100%;height:100%;border-radius:7px;pointer-events:none;opacity:0}
 .arena .duel-scar.shown{opacity:.9}
 .arena .duel-card.defeated .duel-scar{opacity:0}
 .arena .duel-pieces{position:absolute;pointer-events:none;z-index:3}
@@ -109,7 +109,7 @@
 
 /* Words called out over a card: whose blow it is and what it did. */
 .arena .duel-callout{position:absolute;z-index:8;top:16%;left:50%;padding:1px 14px;white-space:nowrap;pointer-events:none;
-  font:italic 900 clamp(15px,5cqw,24px)/1.3 system-ui;color:#fff;-webkit-text-stroke:.6px #2a1a08;text-shadow:0 2px 0 #2a1a08,0 0 14px #ff9a3c;
+  font:italic 900 clamp(15px,5cqw,24px)/1.3 system-ui;color:#fff;-webkit-text-stroke:2px #2a1a08;paint-order:stroke fill;text-shadow:0 2px 0 #2a1a08,0 0 14px #ff9a3c;
   background:linear-gradient(90deg,#0000,#201408d9 18%,#201408d9 82%,#0000);animation:duel-callout 1.1s cubic-bezier(.2,.9,.3,1) both}
 .arena .duel-callout.turn{top:2%;font-size:clamp(12px,3.6cqw,17px);color:#ffe9b8}
 .arena .duel-callout.critical{top:30%;font-size:clamp(22px,8cqw,40px);color:#fff0a0;text-shadow:0 3px 0 #7a2a08,0 0 22px #ffb02a}
@@ -122,29 +122,27 @@
 @keyframes duel-callout{0%{opacity:0;transform:translate(-50%,40%) scale(2.2) skewX(-12deg)}16%{opacity:1;transform:translate(-50%,0) scale(.94) skewX(-6deg)}26%{transform:translate(-50%,0) scale(1.04) skewX(-6deg)}
   34%,78%{opacity:1;transform:translate(-50%,0) scale(1) skewX(-6deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) skewX(-6deg)}}
 .arena .duel-damage{position:absolute;top:34%;left:50%;z-index:7;pointer-events:none;white-space:nowrap;font:900 clamp(26px,9cqw,46px)/1 system-ui;font-style:normal;color:#fff;
-  -webkit-text-stroke:1.2px #5a0c10;text-shadow:0 3px 0 #5a0c10,0 0 16px #ff3a2a;animation:duel-damage 1.1s cubic-bezier(.2,.9,.3,1) both}
+  -webkit-text-stroke:4px #5a0c10;paint-order:stroke fill;text-shadow:0 3px 0 #5a0c10,0 0 16px #ff3a2a;animation:duel-damage 1.1s cubic-bezier(.2,.9,.3,1) both}
 .arena .duel-damage.heavy{font-size:clamp(34px,12cqw,60px)}
 .arena .duel-damage.critical{color:#fff0a0;-webkit-text-stroke-color:#7a2a08;text-shadow:0 4px 0 #7a2a08,0 0 22px #ffb02a}
 .arena .duel-damage.heal{color:#d8ffd0;-webkit-text-stroke-color:#0c4a1c;text-shadow:0 3px 0 #0c4a1c,0 0 16px #4ae06a}
 @keyframes duel-damage{0%{opacity:0;transform:translate(-50%,30%) scale(.3)}14%{opacity:1;transform:translate(-50%,-30%) scale(1.5) rotate(-6deg)}26%{transform:translate(-50%,-18%) scale(.92) rotate(3deg)}
   36%,74%{opacity:1;transform:translate(-50%,-22%) scale(1)}100%{opacity:0;transform:translate(-50%,-90%) scale(.9)}}
-.arena .duel-flash{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 46%,#ffe9b866,transparent 62%);animation:duel-flash .6s ease-in-out both}
-@keyframes duel-flash{0%,100%{opacity:0}30%{opacity:.75}}
 /* The last blow: the scenery dims and the stage leans in. */
 .arena .duel-focus{position:absolute;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,#0000 18%,#0009 78%);animation:duel-focus .45s ease-out both}
 @keyframes duel-focus{from{opacity:0}}
 .arena .duel-field{transition:scale .28s cubic-bezier(.2,.8,.3,1);will-change:transform,scale}
-.arena.finisher .duel-field{scale:1.04}
 
 /* Entry and result. */
 #game .arena .battle-versus{position:absolute;inset:44% auto auto 50%;z-index:9;translate:-50% -50%;pointer-events:none}
-#game .arena .battle-versus b{display:block;font:italic 900 clamp(40px,15cqw,84px)/1 Georgia,serif;color:#ffe7a6;-webkit-text-stroke:1.5px #6b3510;
+#game .arena .battle-versus b{display:block;font:italic 900 clamp(40px,15cqw,84px)/1 Georgia,serif;color:#ffe7a6;-webkit-text-stroke:3px #6b3510;paint-order:stroke fill;
   text-shadow:0 0 22px #ff9a3c,0 0 5px #fff,0 4px 0 #6b3510;animation:duel-vs 1.7s .62s both}
 @keyframes duel-vs{0%{opacity:0;transform:scale(4) rotate(-14deg)}14%{opacity:1;transform:scale(.86) rotate(-6deg)}24%{transform:scale(1.08) rotate(-6deg)}32%,74%{opacity:1;transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:scale(1.4) rotate(-6deg)}}
 .arena .duel-banners{position:absolute;inset:0;z-index:8;pointer-events:none;display:grid;place-items:center}
 .arena .duel-result{display:grid;justify-items:center;gap:2px;width:100%;padding:10px 0 12px;margin-top:-12%;
   background:linear-gradient(90deg,#0000,#1a1206f0 22%,#1a1206f0 78%,#0000);border-block:2px solid #e6c47a;box-shadow:0 0 40px #000a;animation:duel-result 2.3s cubic-bezier(.2,.9,.3,1) both}
-.arena .duel-result b{font:italic 900 clamp(30px,10cqw,58px)/1.1 Georgia,"Times New Roman",serif;letter-spacing:.06em;color:#ffe9a8;-webkit-text-stroke:1px #6b3510;text-shadow:0 3px 0 #6b3510,0 0 24px #ffb02a}
+/* The outline goes behind the letters: drawn over them it fills thin Korean strokes with its dark colour. */
+.arena .duel-result b{font:900 clamp(28px,9cqw,52px)/1.15 system-ui,sans-serif;letter-spacing:.04em;color:#ffe9a8;-webkit-text-stroke:4px #6b3510;paint-order:stroke fill;text-shadow:0 3px 0 #6b3510,0 0 24px #ffb02a}
 .arena .duel-result span{font:700 clamp(12px,3.4cqw,17px)/1.3 system-ui;letter-spacing:.2em;color:#f3dfae}
 .arena .duel-result.defended{border-color:#9ad8f2;background:linear-gradient(90deg,#0000,#06141ef0 22%,#06141ef0 78%,#0000)}
 .arena .duel-result.defended b{color:#d0f2ff;-webkit-text-stroke-color:#0a3a5a;text-shadow:0 3px 0 #0a3a5a,0 0 24px #5cc8ff}
@@ -180,13 +178,12 @@
 #game .arena .battle-caption:has(.duel-table) .battle-support{display:none}
 /* The numbers change. */
 .arena .duel-callout.stat{top:auto;bottom:30%;font-size:clamp(14px,4.4cqw,20px);color:#fff7c0;text-shadow:0 2px 0 #5a4208,0 0 16px #ffd45c}
-.arena .duel-card.changing::after{content:"";position:absolute;inset:-3%;border-radius:10px;pointer-events:none;mix-blend-mode:screen;
-  background:repeating-linear-gradient(115deg,#fff7a000 0 12%,#fff38acc 18%,#ffd23c88 24%,#fff7a000 32%);background-size:220% 220%;animation:duel-change .8s linear both}
-@keyframes duel-change{from{background-position:120% 0;opacity:0}20%{opacity:1}to{background-position:-60% 0;opacity:0}}
 /* The weapon or limb that strikes, and the picture that springs out of the card. */
-.arena .duel-prop{position:absolute;z-index:7;pointer-events:none;transform-origin:50% 95%;filter:drop-shadow(0 6px 10px #000b);will-change:transform,opacity}
-.arena .duel-arrow{position:absolute;z-index:8;pointer-events:none;transform-origin:100% 50%;filter:drop-shadow(0 4px 4px #000b);will-change:transform}
-.arena .duel-throw{position:absolute;z-index:8;pointer-events:none;filter:drop-shadow(0 5px 5px #000a);will-change:transform}
+/* The shadow lies on the picture inside the box that moves, so it is drawn once and carried along. */
+.arena .duel-prop>*{filter:drop-shadow(0 6px 10px #000b)}
+.arena .duel-prop{position:absolute;z-index:7;pointer-events:none;transform-origin:50% 95%;will-change:transform,opacity}
+.arena .duel-arrow{position:absolute;z-index:8;pointer-events:none;transform-origin:100% 50%;will-change:transform}
+.arena .duel-throw{position:absolute;z-index:8;pointer-events:none;will-change:transform}
 .arena .duel-throw svg{display:block;width:100%;height:100%;overflow:visible}
 .arena .duel-arrow svg{display:block;width:100%;height:100%;overflow:visible}
 .arena .duel-prop>*{display:block;width:100%;height:100%;object-fit:contain}
@@ -215,12 +212,11 @@
   background:#2b183d center/cover;border:1px solid #c8a972;pointer-events:none
 }
 .arena .duel-stat-wave{position:absolute;inset:0;pointer-events:none;z-index:3;color:#ffe7a3;
-  background:repeating-linear-gradient(0deg,transparent 0 8px,currentColor 9px 10px,transparent 11px 14px);
-  mask-image:linear-gradient(transparent,#000 46% 54%,transparent);mix-blend-mode:screen}
+  background:linear-gradient(transparent 20%,color-mix(in srgb,currentColor 45%,transparent) 50%,transparent 80%)}
 .arena .duel-stat-wave[data-wave="buff_hp"],.arena .duel-stat-wave[data-wave="terrain"]{color:#a9f58b}
 .arena .duel-stat-wave[data-wave="buff_st"],.arena .duel-stat-wave[data-wave="cast"]{color:#92d8ff}
 .arena .duel-stat-wave[data-wave="curse"],.arena .duel-stat-wave[data-wave="transform"]{color:#d0a0fd}
-.arena .duel-prop.choreographed,.arena .duel-prop.upper,.arena .duel-prop.lower{filter:drop-shadow(0 0 8px var(--duel-aura,#f7d18a))}
+.arena :is(.duel-prop.choreographed,.duel-prop.upper,.duel-prop.lower)>*{filter:drop-shadow(0 0 8px var(--duel-aura,#f7d18a))}
 .arena .duel-prop.upper,.arena .duel-prop.lower{transform-origin:50% 50%}
 .arena .duel-card.retreated{opacity:.22;transform:perspective(600px) translateY(9%) scale(.76);filter:saturate(.45)}
 .arena.card-choreography .duel-spirit{filter:drop-shadow(0 0 7px var(--duel-aura,#ffe19c))}
@@ -256,11 +252,6 @@
 /* Shared staging and camera overlays across the edition catalog. */
 .arena .finisher-speedlines{position:absolute;inset:0;z-index:7;pointer-events:none}
 .arena .finisher-speedlines{background:radial-gradient(ellipse at 50% 48%,transparent 24%,rgb(6 3 18 / calc(var(--finisher-shade,.65)*.6)) 100%);animation:duel-focus .45s ease-out both}
-.arena .finisher-speedlines.radial::after{
-  content:"";position:absolute;inset:-12%;opacity:.55;
-  background:repeating-conic-gradient(from 8deg at 50% 48%,transparent 0deg 7deg,#ffe2b359 7.4deg 7.7deg,transparent 8deg 12deg);
-  mask-image:radial-gradient(ellipse at 50% 48%,transparent 30%,#000 57%,transparent 85%)
-}
 .duel-forecast{
   display:grid;gap:3px;margin:5px 0;padding:5px 7px;border:1px solid #766d5d;border-radius:8px;
   color:#fcf1dc;background:linear-gradient(135deg,#1b2230,#13141e 58%,#223041);font:600 .74rem/1.32 system-ui
@@ -385,7 +376,7 @@
 
 .map-painted-fx{position:absolute;z-index:1;height:auto;translate:-50% -62%;pointer-events:none;object-fit:contain;animation:cept-painted-flash .64s ease-out both}
 #map>.map-painted-fx{z-index:91}
-@keyframes cept-painted-flash{0%{opacity:0;transform:scale(.48)}24%{opacity:.94;transform:scale(.9)}100%{opacity:0;transform:scale(1.21) translateY(-12%)}}
+@keyframes cept-painted-flash{0%{opacity:0;transform:scale(.48)}24%{opacity:.5;transform:scale(.9)}100%{opacity:0;transform:scale(1.21) translateY(-12%)}}
 .map-effect .map-fx-anchor,.map-effect .map-damage{z-index:2}
 .map-effect .map-fx-badge{z-index:3}
 
@@ -498,7 +489,7 @@
 
 .new-voyage #map .tile[data-stance] .summoned.standing-model.frame-idle{animation:none}
 
-.arena .duel-verdict .actual-hp{font:700 12px system-ui;display:inline-block;margin-left:6px;padding-left:6px;border-left:1px solid currentColor}
+.arena .duel-verdict .actual-hp{font:700 12px system-ui;color:inherit;text-shadow:none;display:inline-block;margin-left:6px;padding-left:6px;border-left:1px solid currentColor}
 .arena .duel-verdict{white-space:nowrap}
 .arena .strike-count{display:inline-block;color:#ffedc1;margin-inline-end:6px;font-variant-numeric:tabular-nums}
 .arena .strike-count[data-kind=critical]{color:#ffbe76}
@@ -509,4 +500,31 @@
 @media(prefers-reduced-motion:no-preference){
   html:not(.cept-lite) .arena .strike-count{animation:beat-label .18s ease-out}
   @keyframes beat-label{from{opacity:.3;transform:translateY(4px)}}
+}
+
+/* Culdcept II: its pictures are small, so the cards stand at a size they hold up at, and what happens to a creature is
+   written beside its card - words above it, numbers on the inner side - never over the picture. */
+@container duel (min-aspect-ratio:1/1) and (min-height:420px){
+  .arena[data-edition] .duel-side{--card-w:min(47cqw,calc((100cqh - var(--plate) - 66px) * .8))}
+}
+@container duel (min-aspect-ratio:1/1){
+  .arena[data-edition="ps2"] .duel-side{--card-w:min(38cqw,max(150px,21cqw),calc((100cqh - var(--plate) - 66px) * .8))}
+  .arena[data-edition="ps2"] .duel-plate{width:max(118%,210px);max-width:none}
+}
+/* The verdict is written between the cards, so the one left standing stays in full view. */
+@container(min-width:620px){
+  .arena[data-edition] .duel-result{width:26%}
+  .arena[data-edition] .duel-result b{font-size:clamp(20px,3.8cqw,46px);white-space:nowrap}
+  .arena[data-edition] .duel-result span{letter-spacing:.08em}
+  .arena[data-edition="ps2"] .duel-result{width:min(35%,30rem)}
+  .arena[data-edition="ps2"] .duel-result b{font-size:clamp(22px,5cqw,46px)}
+}
+.arena[data-edition] :is(.duel-callouts,.duel-side>.duel-callout){top:auto;bottom:calc(100% + 5px);max-width:none}
+.arena[data-edition] :is(.duel-callouts,.duel-side)>.duel-callout{font-size:clamp(14px,2.6cqw,22px)}
+.arena[data-edition] .duel-damage{top:56%}
+.arena[data-edition] .attacker .duel-damage{left:calc(100% + clamp(34px,6.4cqw,72px))}
+.arena[data-edition] .defender .duel-damage{left:calc(0% - clamp(34px,6.4cqw,72px))}
+.arena[data-edition] .duel-verdict{top:auto;bottom:calc(100% + 5px)}
+@container duel (max-aspect-ratio:3/4){
+  .arena[data-edition] .defender :is(.duel-callouts,.duel-verdict),.arena[data-edition] .duel-side.defender>.duel-callout{top:calc(100% + 5px);bottom:auto}
 }

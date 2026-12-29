@@ -2527,7 +2527,7 @@ async function walkPath(move){
     // The walker stands where it starts and is carried by a transform from there, which the compositor draws without
     // laying out or repainting the board; the camera glides at the walker's pace, step for step.
     let base=null,facing='';
-    const stepMs=briefOn(move.seat)?170:fastPlay?190:paced(C.isComputer(s,move.seat)?360:340);
+    const stepMs=briefOn(move.seat)||fastPlay?130:paced(200);
     root.classList.add('walk-camera');root.style.setProperty('--walk-step',stepMs+'ms');
     // What a step changes on the board is written at the start of the next one, after the camera has read the
     // layout, so each step costs one layout instead of two.

@@ -445,13 +445,10 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
 @media(prefers-reduced-motion:no-preference){
   .map-effect.summon .map-fx-badge{translate:-50% 80%}
   #map .tile.summon-reveal>.summoned{visibility:hidden}
-  .map-fx-anchor .map-fx-figure{position:absolute;inset:auto;width:clamp(58px,14cqw,94px);height:clamp(56px,14cqw,94px);left:0;top:0;
-    translate:-50% -96%;object-position:center bottom;transform-origin:center bottom;animation:map-creature-rise .52s .43s both;pointer-events:none}
-  @keyframes map-creature-rise{
-    0%{opacity:0;transform:perspective(250px) translateY(10%) rotateX(35deg) scale(.42)}
-    42%{opacity:1;transform:translateY(-13%) scale(1.11)}
-    100%{opacity:1;transform:translateY(0) scale(.77)}
-  }
+  .map-fx-anchor .map-fx-figure{position:absolute;inset:auto;width:auto;height:var(--pawn-height);left:0;top:0;
+    translate:-50% -100%;object-fit:contain;object-position:center bottom;animation:map-creature-rise .22s .5s ease-out both;pointer-events:none}
+  /* One size from first to last: it only comes into sight. */
+  @keyframes map-creature-rise{from{opacity:0}}
 }
 @keyframes map-card{0%{transform:translateY(-130%) rotateY(540deg) scale(1.5);opacity:0}22%{opacity:1}68%{transform:translateY(0) rotateY(0) scale(1);opacity:1}100%{transform:translateY(8%) rotateY(0) scale(.16);opacity:0}}
 
@@ -479,7 +476,7 @@ main:has(#game:not([hidden])) #notice :is(button,a,input,select){pointer-events:
   background:repeating-conic-gradient(from 0deg,#fff8 0 6deg,#fff0 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 10%,#0000 68%);mask:radial-gradient(circle,#000 10%,#0000 68%);animation:victory-rays 14s linear infinite}
 .victory-show small{font:800 12px/1.2 system-ui;letter-spacing:.3em;color:#3a2408}
 .victory-show.lost small{color:#0c1a2c}
-.victory-show strong{font:italic 900 clamp(26px,9cqw,44px)/1.1 Georgia,serif;color:#fff;-webkit-text-stroke:1px #6b3510;text-shadow:0 3px 0 #6b3510,0 0 22px #ffd45c}
+.victory-show strong{font:900 clamp(26px,9cqw,44px)/1.15 system-ui,sans-serif;color:#fff;-webkit-text-stroke:4px #6b3510;paint-order:stroke fill;text-shadow:0 3px 0 #6b3510,0 0 22px #ffd45c}
 .victory-show.lost strong{-webkit-text-stroke-color:#1c2c44;text-shadow:0 3px 0 #1c2c44,0 0 18px #9ad0ff}
 .victory-cast{display:flex;align-items:end;justify-content:center;gap:6px;min-height:0}
 .victory-cast span{display:block;height:54px;filter:drop-shadow(0 4px 6px #0009) grayscale(.5) brightness(.8)}
@@ -1416,3 +1413,10 @@ html:not(.new-voyage) #matchHud.many-seats .seat-wealth i{display:none}
 }
 .map-effect.march .map-fx-badge{translate:-50% 90%}.map-effect.march .map-fx-badge strong{font-size:16px}
 .map-effect.breaking .map-fx-badge{display:none}
+.map-fx-badge.aside{max-width:none;width:max-content;padding:2px 9px}
+.map-fx-badge.aside :is(strong,.map-fx-label){font-size:clamp(13px,1.9cqw,20px);line-height:1.2}.map-fx-badge.aside>small{font-size:12px}
+/* On the shared screen a passing notice does not lie over the plates of a battle. */
+body.cept-table main:has(.atlas.in-battle) #notice{visibility:hidden}
+.map-next-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.004;pointer-events:none}
+/* The light of an effect spreads over the ground at the creature's feet. */
+.map-effect .map-burst{scale:1 .5}

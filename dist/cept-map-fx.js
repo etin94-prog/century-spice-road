@@ -44,6 +44,43 @@ function breakCard(layer,event,quiet){
   $('mapViewport').append(box);layer.breaking=box;layer.classList.add('breaking');
   layer.crack=setTimeout(()=>playEffect('shatter'),quiet?0:1150);
 }
+// Damage, healing and the name of what was cast are written where they hide no creature and no cepter: over the heads of
+// whoever stands on the land, under the land, or beside it, whichever covers the least.
+function placeMapLabels(layer,tiles,event){
+  const figures=[],board=$('map');
+  // Measured against the board itself, so a camera still on its way changes nothing.
+  const ground=board.getBoundingClientRect(),size=ground.width/board.offsetWidth||1;
+  const stand=(node,at)=>{const r=node.getBoundingClientRect();if(r.width)figures.push({left:(r.left-ground.left)/size,right:(r.right-ground.left)/size,top:(r.top-ground.top)/size,bottom:(r.bottom-ground.top)/size,at});};
+  tiles.forEach((tile,at)=>{const unit=tile.querySelector('.summoned');if(unit)stand(unit,at);});
+  for(const pawn of board.querySelectorAll('.pawn'))stand(pawn.querySelector('.standing-model')||pawn,s.players[pawn.dataset.seat]?.pos);
+  const taken=[];
+  // The part of the board in sight once the camera has come to rest, below the turn strip and above the hand.
+  const view=$('mapViewport'),camera=new DOMMatrixReadOnly(board.style.transform||'none'),zoom=camera.a||1,hand=$('handPeek');
+  const floor=hand?.offsetHeight?Math.min(view.clientHeight,hand.getBoundingClientRect().top-view.getBoundingClientRect().top):view.clientHeight;
+  const sight={left:-(board.offsetLeft+camera.e)/zoom+4,right:(view.clientWidth-board.offsetLeft-camera.e)/zoom-4,
+    top:((matchHud.offsetHeight||0)+48-board.offsetTop-camera.f)/zoom,bottom:(floor-6-board.offsetTop-camera.f)/zoom};
+  const shared=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+  const place=(node,at)=>{
+    const tile=tiles[at],w=node.offsetWidth,h=node.offsetHeight;if(!tile||!w)return;
+    const x=tile.offsetLeft,y=tile.offsetTop+tile.offsetHeight*.5,half=tile.offsetWidth/2,own=figures.filter(f=>f.at===at);
+    const head=Math.min(y-12,...own.map(f=>f.top))-4,foot=y+tile.offsetHeight*.5+2;
+    const left=Math.min(x-half,...own.map(f=>f.left))-w/2-4,right=Math.max(x+half,...own.map(f=>f.right))+w/2+4;
+    let best=null;
+    for(const [cx,top] of [[x,head-h],[x,foot],[left,y-h/2],[right,y-h/2],[x,head-h*2],[x,foot+h],[left,foot],[right,foot],[left,head],[right,head]]){
+      const mid=Math.max(sight.left+w/2,Math.min(sight.right-w/2,cx)),up=Math.max(sight.top,Math.min(sight.bottom-h,top));
+      const box={left:mid-w/2,right:mid+w/2,top:up,bottom:up+h};
+      const cost=figures.reduce((sum,f)=>sum+shared(box,f),0)+taken.reduce((sum,b)=>sum+shared(box,b)*3,0)
+        +Math.hypot(mid-x,up+h/2-y)*h*.12;
+      if(!best||cost<best.cost-w*h*.03)best={cost,box};
+    }
+    taken.push(best.box);
+    Object.assign(node.style,{left:best.box.left+'px',top:best.box.top+'px',translate:'0 0'});
+    if(node.classList.contains('map-damage'))node.style.transform='none';
+  };
+  const badge=layer.querySelector('.map-fx-badge.aside');
+  if(badge)place(badge,event.tile);
+  layer.querySelectorAll('.map-damage').forEach(node=>place(node,+node.dataset.at));
+}
 function presentMapEffect(event){
   if(!event||event.sequence===seenMapEffect)return !!mapPlayback;
   cancelMapEffect();
@@ -159,6 +196,10 @@ function presentMapEffect(event){
       const card=cardSeal(summoned),model=creatureFigure(summoned);
       card.alt='';model.alt='';
       card.classList.add('map-fx-card');model.classList.add('map-fx-figure');
+      // The creature comes out of the card at the size and on the spot it will stand at, and stays so.
+      const stands=target.querySelector('.summoned');
+      if(stands?.offsetHeight)Object.assign(model.style,{left:target.offsetLeft-target.offsetWidth/2+stands.offsetLeft-x+'px',top:target.offsetTop+stands.offsetTop-y+'px',
+        height:stands.offsetHeight+'px',maxWidth:target.offsetWidth*.84+'px'});
       if(s.newVoyage&&!document.documentElement.classList.contains('cept-lite')){
         const e=C.cards[summoned].element,style=['fire','water','earth','wind'][e]||'star';
         anchor.dataset.affinity=style;
@@ -179,8 +220,8 @@ function presentMapEffect(event){
     for(const [index,hit] of (event.hits||[]).entries()){
       if(!tiles[hit.at])continue;
       const [hx,hy]=point(tiles[hit.at]),marker=el('strong','−'+hit.damage,'map-damage');
-      marker.style.left=hx+'px';marker.style.top=hy+'px';
-      marker.setAttribute('aria-label',(hit.at+1)+'번 영지 '+hit.damage+' 피해'+(hit.defeated?' · 격파':''));
+      marker.style.left=hx+'px';marker.style.top=hy+tiles[hit.at].offsetHeight*.3+'px';
+      marker.dataset.at=hit.at;marker.setAttribute('aria-label',(hit.at+1)+'번 영지 '+hit.damage+' 피해'+(hit.defeated?' · 격파':''));
       if(hit.defeated){marker.classList.add('defeated');marker.append(el('small','격파'));}
       layer.append(marker);
       if(index<8)paintMapAccent(layer,accent||'impact',hx,hy,radius*.82);
@@ -192,12 +233,17 @@ function presentMapEffect(event){
         layer.append(pulse);
       }
     }
-    if(event.type==='invade'||event.type==='heal'||event.type==='word'){
-      const sigil=el('i',event.type==='invade'?'⚔':event.type==='heal'?'+':event.label.split(' ').at(-1),'map-sigil');
+    if(event.type==='invade'){
+      const sigil=el('i','⚔','map-sigil');sigil.style.top=target.offsetHeight*.36+'px';
       sigil.setAttribute('aria-hidden','true');anchor.append(sigil);
+      // The scenery of the coming battle is made ready out of sight, so the stage does not open on black.
+      const scene=typeof battleBackdrop==='function'&&battleBackdrop(s.tiles[event.tile]?.type,C.edition);
+      if(scene){const next=el('img',null,'map-next-scene');next.alt='';next.src=scene;next.setAttribute('aria-hidden','true');layer.append(next);}
     }
     const badge=el('div',null,'map-fx-badge');badge.append(title,label);
     badge.style.left='clamp(59px,'+x+'px,calc(100% - 59px))';
+    // Placed beside the figures once it is on the board and has a size. A summon and a march have their own rule.
+    if(!['summon','march'].includes(event.type))badge.classList.add('aside');
     badge.style.top='max(36px,'+(y-12)+'px)';layer.append(badge);
     // The badge stays above the hand at the foot of the screen, frame by frame while the camera may still be gliding.
     {
@@ -242,7 +288,7 @@ function presentMapEffect(event){
     event.type==='invade'&&s.battle?[s.battle.inv,s.battle.attackerSeat??s.turn]:null;
   const slot=played&&played[0]!=null?handSlotOf(...played):null;
   if(rolling&&!tabletopRoll)$('mapViewport').append(layer);
-  else{focusMapTile(event.tile);map.append(layer);}
+  else{focusMapTile(event.tile);map.append(layer);if(!rolling)placeMapLabels(layer,tiles,event);}
   if(s.newVoyage&&event.type==='invade')window.ceptBattleTiming?.frame('feedbackFrame');
   if(slot){
     const view=$('mapViewport'),frame=view.getBoundingClientRect(),camera=new DOMMatrixReadOnly(map.style.transform||'none');
