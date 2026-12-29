@@ -1008,7 +1008,7 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 :is([data-act="open-deck"],.deck-tab[data-tab="all"])::before {
   content:""; display:inline-block; width:16px; height:22px; flex:none;
   margin-right:5px; vertical-align:middle; transform:rotate(-6deg);
-  background:url('./insider-back.svg') center / contain no-repeat;
+  background:url('./insider-back.webp') center / contain no-repeat;
   filter:drop-shadow(2px 1px 0 #091421); pointer-events:none;
 }
 .deck-tab[data-tab="all"]::before {width:28px;height:39px}
