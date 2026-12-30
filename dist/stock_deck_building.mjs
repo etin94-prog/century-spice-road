@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=17';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=17';
-import { createSave } from './stock_deck_building-save.mjs?v=17';
+import * as E from './stock_deck_building-engine.mjs?v=18';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=18';
+import { createSave } from './stock_deck_building-save.mjs?v=18';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -233,19 +233,116 @@ function posTags(p) {
 }
 
 // ── 화면
+const roster = Object.entries(CHARACTERS).map(([id,c]) => [id,c.name]);
+const ranks = Object.entries(DIFFICULTIES).map(([id,d]) => [id,d.name]);
+const clearCount = (id, diff) => meta.clears[id + ':' + diff] || 0;
+const face = id => sprite('faces', 12 + portraits.indexOf(id), 'print-art');
+
+function stake(index, cleared) {
+  return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
+}
+
+function clearBoard() {
+  const rows = roster.map(([id, name]) => {
+    const counts = ranks.map(([diff]) => clearCount(id, diff));
+    return `<tr><th scope="row">${face(id)} ${name}<small>${counts.filter(Boolean).length}/${ranks.length}단계</small></th>
+      ${counts.map((n, i) => `<td class="${n ? 'earned' : ''}"><span>${ranks[i][1]}</span>${n ? '★ ' + n + '회' : '—'}</td>`).join('')}</tr>`;
+  }).join('');
+  const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
+  return `<section class="trophy-room">
+    <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
+    <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></section>`;
+}
+
+function albumTools(types, count, deck = false) {
+  return `<div class="album-tools">
+    <input type="search" aria-label="카드 검색" placeholder="이름·효과 검색">
+    <select aria-label="카드 종류"><option value="">모든 종류</option>${types.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>
+    ${deck ? '' : '<label><input type="checkbox"> 발견만</label>'}
+    <output aria-live="polite">${count}장</output>
+  </div>`;
+}
+
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-shelf]');
+  if (!tab) return;
+  const panel = tab.closest('dialog');
+  const cards = tab.dataset.shelf === 'cards';
+  panel.querySelector('.album').hidden = !cards;
+  panel.querySelector('.extras').hidden = cards;
+  panel.querySelectorAll('[data-shelf]').forEach(el => el.setAttribute('aria-pressed', String(el === tab)));
+  panel.scrollTop = 0;
+});
+
+function filterAlbum(event) {
+  const tools = event.target.closest('.album-tools');
+  if (!tools) return;
+  const query = tools.querySelector('input').value.trim().toLowerCase();
+  const type = tools.querySelector('select').value;
+  const seen = tools.querySelector('[type="checkbox"]')?.checked;
+  let count = 0;
+  const album = tools.closest('.album');
+  for (const tile of album.querySelectorAll('[data-family]')) {
+    tile.hidden = Boolean((type && tile.dataset.family !== type) ||
+      (seen && tile.classList.contains('unseen')) ||
+      (query && !tile.textContent.toLowerCase().includes(query)));
+    if (!tile.hidden) count++;
+  }
+  for (const group of album.querySelectorAll('.album-group')) {
+    group.hidden = !group.querySelector('[data-family]:not([hidden])');
+  }
+  tools.querySelector('output').textContent = count ? count + '장' : '검색 결과 없음';
+}
+document.addEventListener('input', filterAlbum);
+document.addEventListener('change', filterAlbum);
+
+// Use a second dialog so closing a card keeps the filters and scroll position.
+document.addEventListener('click', event => {
+  const tile = event.target.closest('[data-collect]');
+  if (!tile) return;
+  const id = tile.dataset.collect;
+  const viewer = document.createElement('dialog');
+  viewer.className = 'album-viewer';
+  viewer.setAttribute('aria-label', '카드 확대');
+  viewer.innerHTML = `<div class="collector-view">${printArt(id)}<b></b><p></p></div>
+    <form method="dialog"><button autofocus>닫기</button></form>`;
+  viewer.querySelector('b').textContent = tile.querySelector('.collect-title').textContent;
+  viewer.querySelector('p').textContent = tile.querySelector('.collect-copy').textContent;
+  viewer.addEventListener('close', () => viewer.remove(), {once:true});
+  document.body.append(viewer);
+  viewer.showModal();
+});
+
+function collectionCard(id, deck = false) {
+  const c = CARDS[id];
+  if (!deck && !meta.seen.cards[id]) {
+    return `<div class="card unseen" data-family="${c.type}" aria-label="아직 못 본 카드">?</div>`;
+  }
+  const up = deck && E.isUp(st,id);
+  const cost = deck ? E.cardCost(st,id) : c.cost;
+  const bonus = !up ? '' : c.type === 'flow' ? ' · 효과 +50%' : c.cost > 0 ? ' · 주문권 −1' : ' · 카드 1장 더';
+  return `<button type="button" class="card album-entry s-${c.stance || 'neutral'}" data-family="${c.type}" data-collect="${id}">
+    ${printArt(id)}<b class="collect-title">${c.name}${up ? ' ★' : ''}</b>
+    <span class="collect-copy">${TYPE_LABEL[c.type]} · 주문권 ${cost}${c.only ? ' · 전용' : ''}<br>${c.text}${bonus}</span>
+  </button>`;
+}
+
 function titleScreen() {
-  const chars = Object.entries(CHARACTERS).map(([id, c]) => `
+  const active = CHARACTERS[ui.character];
+  const chars = roster.map(([id,name]) => `
     <button type="button" class="char ${ui.character === id ? 'on' : ''}" data-act="char" data-arg="${id}" aria-pressed="${ui.character === id}">
-      ${sprite('faces', 12 + portraits.indexOf(id), 'print-art')}<strong>${c.name}</strong><span>시드 ${won(c.cash)}</span><p>${c.desc}</p>
-      ${c.relics.map((r) => `<em>원칙 · ${RELICS[r].name}</em>`).join('')}
-      <span class="clears" aria-label="클리어 기록">${Object.entries(DIFFICULTIES).map(([d, v]) => `<i class="${meta.clears[id + ':' + d] ? 'done' : ''}">${v.name}${meta.clears[id + ':' + d] ? ' ✓' : ''}</i>`).join('')}</span>
+      ${face(id)}<strong>${name}</strong>
+      <span class="clears" aria-label="클리어 기록">${ranks.map(([d,label]) => `<i title="${label}" class="${clearCount(id,d) ? 'done' : ''}">${clearCount(id,d)?'★':'·'}</i>`).join('')}</span>
     </button>`).join('');
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
     <header class="hero"><img src="stock_deck_building-title.webp" alt="" width="758" height="500"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
-    <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
+    <div class="trader-profile" aria-live="polite">${face(ui.character)}<div><b>${active.name} · 시드 ${won(active.cash)}</b><p>${active.desc}</p>
+      <small>${active.relics.map(id => badge(id) + RELICS[id].name).join(' · ')}</small></div></div>
+    <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d], i) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${stake(i,clearCount(ui.character,id))}${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
       ${st ? `<button type="button" class="btn primary" data-act="continue">이어하기 · ${st.week}주차 ${DAYS[st.day]}요일</button>` : ''}
       <button type="button" class="btn ${st ? '' : 'primary'}" data-act="new">새 게임</button>
@@ -402,6 +499,12 @@ function modalHtml(m) {
       <a class="btn" href="index.html">로비로</a></div>`;
     case 'deck': {
       const ids = [...st.deck].map((id, i) => [id, i]).sort((a, b) => CARDS[a[0]].type.localeCompare(CARDS[b[0]].type) || a[0].localeCompare(b[0]));
+      if (!m.upgrade && !m.remove) {
+        return `<h2 id="modal-title">내 덱 ${ids.length}장</h2>
+          <div class="album">${albumTools(Object.entries(TYPE_LABEL),ids.length,true)}
+          <div class="grid album-grid">${ids.map(([id])=>collectionCard(id,true)).join('')}</div></div>
+          <button class="btn primary" data-act="close">닫기</button>`;
+      }
       if (m.upgrade) {
         const kinds = [...new Set(st.deck)].filter((id) => !E.isUp(st, id));
         return `<h2 id="modal-title">강화할 카드를 고르세요 · ${won(st.shop.upgradePrice)}</h2><p class="note">같은 이름의 카드가 모두 강화됩니다. 수급 카드는 효과 +50%, 나머지는 주문권 1개가 덜 듭니다(0인 카드는 카드 1장 더).</p>
@@ -413,21 +516,22 @@ function modalHtml(m) {
         <button type="button" class="btn primary" data-act="${m.remove ? 'back-shop' : 'close'}">${m.remove ? '돌아가기' : '닫기'}</button>`;
     }
     case 'codex': {
-      const groups = Object.keys(TYPE_LABEL).map((t) => {
-        const ids = Object.keys(CARDS).filter((id) => CARDS[id].type === t);
-        return `<h3 class="h">${TYPE_LABEL[t]} <small>${ids.filter((id) => meta.seen.cards[id]).length}/${ids.length}</small></h3><div class="grid">${ids.map((id) => meta.seen.cards[id] ? cardHtml(id, 'disabled') : '<div class="card unseen" aria-label="아직 못 본 카드">?</div>').join('')}</div>`;
+      const types = Object.entries(TYPE_LABEL);
+      const groups = types.map(([t, name]) => {
+        const ids = Object.keys(CARDS).filter(id => CARDS[id].type === t);
+        return `<section class="album-group"><h3>${name} · ${ids.filter(id=>meta.seen.cards[id]).length}/${ids.length}</h3>
+          <div class="grid album-grid">${ids.map(id=>collectionCard(id)).join('')}</div></section>`;
       }).join('');
       const rel = Object.keys(RELICS).map((id) => `<li class="${meta.seen.relics[id] ? '' : 'unseen'}">${meta.seen.relics[id] ? badge(id) : ''}<strong>${meta.seen.relics[id] ? RELICS[id].name : '???'}</strong><p>${meta.seen.relics[id] ? RELICS[id].text : '아직 만나지 못한 원칙입니다.'}</p></li>`).join('');
-      return `<h2 id="modal-title">도감</h2><p class="note">판에서 한 번이라도 본 카드와 원칙이 기록됩니다.</p>${groups}
-        <h3 class="h">투자 원칙 <small>${Object.keys(meta.seen.relics).length}/${Object.keys(RELICS).length}</small></h3><ul class="shop codex-relics">${rel}</ul>
+      return `<h2 id="modal-title">카드 도감</h2><div class="collection-count">카드 발견 <strong>${Object.keys(meta.seen.cards).length} / ${Object.keys(CARDS).length}</strong></div><nav class="shelf-tabs"><button data-shelf="cards" aria-pressed="true">카드</button><button data-shelf="items" aria-pressed="false">투자 원칙</button></nav><div class="album">${albumTools(types,Object.keys(CARDS).length)}${groups}</div>
+        <div class="extras" hidden><h3 class="h">투자 원칙 <small>${Object.keys(meta.seen.relics).length}/${Object.keys(RELICS).length}</small></h3><ul class="shop codex-relics">${rel}</ul></div>
         <button type="button" class="btn primary" data-act="close">닫기</button>`;
     }
     case 'records': {
-      const rows = Object.entries(CHARACTERS).map(([id, c]) => `<tr><th scope="row">${c.name}</th>${Object.keys(DIFFICULTIES).map((d) => `<td>${meta.clears[id + ':' + d] ? '✓ ' + meta.clears[id + ':' + d] + '회' : '—'}</td>`).join('')}</tr>`).join('');
       return `<h2 id="modal-title">기록</h2>
         <dl class="facts"><dt>도전</dt><dd>${meta.runs}회</dd><dt>승리</dt><dd>${meta.wins}회</dd><dt>최고 주차</dt><dd>${meta.bestWeek}주차</dd><dt>최고 자산</dt><dd>${meta.bestTotal ? won(meta.bestTotal) : '—'}</dd>
         <dt>오늘의 장</dt><dd>${meta.daily?.date === today() ? `${meta.daily.tries}회 도전 · 최고 ${meta.daily.bestWeek}주차` : '아직 도전 전'}</dd></dl>
-        <div style="overflow-x:auto"><table class="clear-table"><caption>투자자·난이도별 8주 생존</caption><thead><tr><th></th>${Object.values(DIFFICULTIES).map((d) => `<th scope="col">${d.name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+        ${clearBoard()}
         <button type="button" class="btn primary" data-act="close">닫기</button>`;
     }
     case 'relic': { const r = RELICS[m.id]; return `<h2 id="modal-title">${badge(m.id)}투자 원칙 · ${r.name}</h2><p class="big">${r.text}</p><button type="button" class="btn primary" data-act="close">닫기</button>`; }
@@ -576,7 +680,9 @@ function playTrail(id, from, target) {
 }
 
 function render() {
+  const titleScroll = app.querySelector('.title')?.scrollTop;
   app.innerHTML = ui.screen === 'play' && st ? playScreen(ui.closing?.snapshot ?? st) : titleScreen();
+  if (titleScroll) app.querySelector('.title')?.scrollTo(0,titleScroll);
   if (ui.tour != null && ui.screen === 'play' && st) {
     app.insertAdjacentHTML('beforeend', tourHtml());
     app.querySelector('.' + TOUR[ui.tour][0])?.classList.add('tour-on');
