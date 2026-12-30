@@ -857,3 +857,58 @@ dialog:has(.album) .album-tools {top:-10px}
   .m-report .items {line-height:1.2;gap:2px}
   .m-report .close-news .bulletin-art {width:24px}
 }
+
+/* Dealing screen, action hints and collection milestones */
+:root {--arcade:#94caff;--ink:#191f39;--ticket:linear-gradient(120deg,#ffffff12,transparent 42%),repeating-linear-gradient(135deg,#ffffff05 0 5px,transparent 5px 10px),var(--ink)}
+.boot-deck {
+  display:grid;place-content:center;justify-items:center;gap:12px;min-height:100dvh;width:100%;
+  color:#fff0b8;background:radial-gradient(ellipse at center,#ffffff16,transparent 65%),var(--ticket);
+  font-size:22px;text-shadow:0 3px #000;letter-spacing:.06em
+}
+.boot-deck small {font-size:14px;color:var(--arcade)}
+.boot-deck i,.boot-deck i::before,.boot-deck i::after {
+  display:block;width:82px;aspect-ratio:5/7;border-radius:6px;
+  background:var(--ink) url('./stock_deck_building-back.svg') center/100% 100% no-repeat;image-rendering:pixelated;
+  box-shadow:0 0 0 2px #fedc83,0 5px #000;transform-origin:50% 85%
+}
+.boot-deck i {position:relative;margin-bottom:16px;isolation:isolate}
+.boot-deck i::before,.boot-deck i::after {content:"";position:absolute;inset:0;z-index:-1;rotate:-24deg}
+.boot-deck i::after {rotate:24deg}
+.scene-deal {position:fixed;inset:0;pointer-events:none;z-index:1000;background:repeating-linear-gradient(115deg,transparent 0 12px,#ffdf8820 12px 18px),linear-gradient(105deg,transparent 27%,var(--arcade) 50%,transparent 73%);opacity:0}
+#action-hint,.unlock-note,#toast {
+  position:fixed;inset:auto;margin:0;pointer-events:none;box-sizing:border-box;z-index:2147483647;
+  color:#fff6da;border:2px solid var(--arcade);border-radius:7px;box-shadow:0 4px 0 #050815, inset 0 0 0 2px #ffffff0e;
+  background:var(--ticket);width:max-content;max-width:min(330px,calc(100vw - 22px));padding:9px 13px;
+  font:700 13px/1.45 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;white-space:normal
+}
+#action-hint {max-width:min(255px,calc(100vw - 20px));border-color:#ffdc8b}
+#action-hint::before,#toast::before {content:"◆ ";color:var(--arcade)}
+#toast,#toast.show {bottom:clamp(86px,27dvh,190px);left:50%;transform:translateX(-50%)}
+.unlock-note {display:flex;align-items:center;gap:12px;left:50%;translate:-50% 0;top:max(12px,env(safe-area-inset-top));border-color:#ffda72;min-width:min(194px,90vw);box-shadow:0 4px #814433,0 6px #090913,0 0 22px #ffd77242}
+.unlock-note small,.unlock-note strong {display:block}
+.unlock-note small {color:#ffda72;letter-spacing:.16em}
+.unlock-note strong {font-size:16px}
+.medal,.unlock-note :is(.spr-type,.portrait,.print-art) {flex:none;width:36px;height:40px;filter:drop-shadow(0 2px #0008);vertical-align:middle}
+.medal-shelf {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.medal-shelf > div {display:flex;align-items:center;gap:6px;padding:8px 6px;border-radius:6px;font-size:12px;line-height:1.35;background:var(--ticket);border:1px solid #707981;box-shadow:0 3px #020816;color:#dde7f2;word-break:keep-all}
+.medal-shelf small {display:block;font-size:11px;margin-top:2px}
+.medal-shelf .lit {border-color:#ffd879}
+.medal-shelf .lit b {color:#ffd879}
+.medal-shelf div:not(.lit) .medal {filter:grayscale(1) brightness(.65)}
+button[data-act]:focus-visible {outline:3px solid #ffe89a;outline-offset:1px}
+button:is(.btn,.foot-btn,.pill-btn,.tut-next):enabled:active {translate:0 2px;filter:brightness(.9)}
+@media(hover:hover) {button:is(.btn,.foot-btn,.pill-btn,.tut-next):enabled:hover {filter:brightness(1.13);outline:1px solid #fff9cb}}
+@media(max-width:440px){.medal-shelf .medal {width:24px;height:30px}.medal-shelf>div {padding:6px 4px;gap:4px}}
+@keyframes fan-load {from{rotate:-6deg;translate:0 0}to{rotate:6deg;translate:0 -8px}}
+@keyframes swish {0%{translate:-100% 0;opacity:0}40%{opacity:.18}100%{translate:100% 0;opacity:0}}
+@keyframes slip {from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+@keyframes pin-award {0%{scale:.65;rotate:-14deg}70%{scale:1.06;rotate:3deg}100%{scale:1;rotate:0deg}}
+@media(prefers-reduced-motion:no-preference){
+  .boot-deck i {animation:fan-load .58s steps(6) infinite alternate}
+  .scene-deal {animation:swish .27s ease-out both}
+  #action-hint,#toast.show,dialog[open]:not(.settling,.upgrading) {animation:slip .14s ease-out}
+  .unlock-note,.medal-shelf .lit .medal,.first-clear .medal {animation:pin-award .3s ease-out}
+  button:is(.btn,.foot-btn,.pill-btn,.tut-next) {transition:filter .12s,translate .08s}
+}
+dialog#modal[open] {border:2px solid var(--arcade);box-shadow:inset 0 0 0 3px #ffffff0b,0 5px 0 #07091a,0 12px 34px #0009}
+dialog#modal::backdrop {background:repeating-linear-gradient(#0001 0 2px,transparent 2px 5px),#010711ab}

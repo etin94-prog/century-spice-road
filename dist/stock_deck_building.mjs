@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=19';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=19';
-import { createSave } from './stock_deck_building-save.mjs?v=19';
+import * as E from './stock_deck_building-engine.mjs?v=20';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=20';
+import { createSave } from './stock_deck_building-save.mjs?v=20';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -9,7 +9,7 @@ const dialog = document.getElementById('modal');
 const toastEl = document.getElementById('toast');
 const { won, pct } = E;
 
-const store = createSave((fresh) => { meta = fresh; st = E.validRun(meta.run) ? E.upgrade(meta.run) : null; ui.modal = null; ui.sel = null; if (!st) ui.screen = 'title'; render(); });
+const store = createSave((fresh) => { meta = fresh; earned = medals().map(([, ,n,max])=>n>=max); st = E.validRun(meta.run) ? E.upgrade(meta.run) : null; ui.modal = null; ui.sel = null; if (!st) ui.screen = 'title'; render(); });
 let meta = store.load();
 let st = E.validRun(meta.run) ? E.upgrade(meta.run) : null;
 const ui = { screen: 'title', sel: null, modal: null, flash: false, busy: false, character: meta.character in CHARACTERS ? meta.character : 'ant', difficulty: meta.difficulty in DIFFICULTIES ? meta.difficulty : 'normal', tour: null };
@@ -20,7 +20,7 @@ function noteSeen() {
   for (const id of [...st.deck, ...(st.offer ?? []), st.shop?.card].filter(Boolean)) meta.seen.cards[id] = 1;
   for (const id of [...st.relics, ...(st.shop?.relics ?? [])]) meta.seen.relics[id] = 1;
 }
-const persist = () => { noteSeen(); meta.run = st; store.save(meta); };
+const persist = () => { noteSeen(); checkAwards(); meta.run = st; store.save(meta); };
 const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 
 // ── 소리: 효과음과 배경 음악 모두 WebAudio로 그 자리에서 만든다.
@@ -126,6 +126,10 @@ function collectReward(index, upgrade = false) {
 
 function toast(msg) {
   toastEl.textContent = msg;
+  queueMicrotask(()=>{
+    const host = document.querySelector('dialog[open]') || document.body;
+    if (toastEl.parentElement !== host) host.append(toastEl);
+  });
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
@@ -242,6 +246,129 @@ function stake(index, cleared) {
   return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
 }
 
+
+// Cosmetic awards are derived from the existing save, including older runs.
+function medals() {
+  const found = Object.keys(meta.seen.cards).length;
+  return [
+    ['수집가', '카드 15종 발견', found, 15],
+    ['시장 탐험가', '카드 30종 발견', found, 30],
+    ['첫 종소리', '첫 승리', meta.wins, 1],
+    ['전략가', '서로 다른 조합 3개 클리어', Object.values(meta.clears ?? {}).filter(n=>n>0).length, 3]
+  ];
+}
+
+function medalIcon(index) {
+  const colors = ['#5fe6bd','#86bcff','#ffca54','#ff98bb'];
+  const symbols = ['M5 4h4v1H6v4H5zM7 6h4v5H7z','M8 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z','M5 4h6v3h-1v1H9v2h1v1H6v-1h1V8H6V7H5z','M4 5l2 2 2-3 2 3 2-2-1 5H5z'];
+  return `<svg class="medal" aria-hidden="true" viewBox="0 0 16 18" shape-rendering="crispEdges" fill="${colors[index]}">
+    <path fill="#c44654" d="M4 10h8v8l-4-3-4 3z"/><path d="M5 0h6v2h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2z"/>
+    <path fill="#272039" d="M5 2h6v2h2v6h-2v2H5v-2H3V4h2z"/><path d="${symbols[index]}"/><path fill="#fff6ca" d="M5 0h5v1H5zM3 2h2v1H3z"/></svg>`;
+}
+
+function medalShelf() {
+  return '<section class="medal-shelf" aria-label="업적">' + medals().map(([name,goal,n,max],i)=>
+    `<div class="${n>=max?'lit':''}">${medalIcon(i)}<span><b>${name}</b> ${n>=max?'✓':n+'/'+max}<small>${goal}</small></span></div>`
+  ).join('') + '</section>';
+}
+
+function checkAwards() {
+  const current = medals().map(([, ,n,max])=>n>=max);
+  const fresh = current.flatMap((yes,i)=>yes && !earned[i] ? [i] : []);
+  earned = current;
+  if (fresh.length) unlockNotice(medalIcon(fresh.at(-1)),fresh.map(i=>medals()[i][0]).join(' · '));
+}
+
+function unlockNotice(icon, label) {
+  queueMicrotask(()=>{
+    const note = document.createElement('aside');
+    note.className = 'unlock-note';
+    note.setAttribute('role','status');
+    note.innerHTML = icon + '<span><small>★ 해금 ★</small><strong></strong></span>';
+    note.querySelector('strong').textContent = label;
+    document.querySelector('.unlock-note')?.remove();
+    floatPanel(note);
+    const guide = document.querySelector('.coach,.tour,.tut-card');
+    const edge = guide?.getBoundingClientRect().bottom ?? 0;
+    if (edge && edge + note.offsetHeight + 100 < innerHeight) note.style.top = (edge+10)+'px';
+    else if (!document.querySelector('dialog[open]')) note.style.top = 'clamp(72px,18dvh,154px)';
+    setTimeout(()=>note.remove(),2600);
+  });
+}
+
+function floatPanel(panel) {
+  if (panel.showPopover) panel.popover = 'manual';
+  (document.querySelector('dialog[open]') || document.body).append(panel);
+  panel.showPopover?.();
+}
+
+let lastScene;
+function enterScene(key) {
+  if (key === lastScene) return;
+  lastScene = key;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const wipe = document.createElement('div');
+  wipe.className = 'scene-deal';
+  wipe.setAttribute('aria-hidden','true');
+  document.body.append(wipe);
+  setTimeout(()=>wipe.remove(),320);
+}
+
+function installHints(hints) {
+  const panel = document.createElement('div');
+  panel.id = 'action-hint';
+  panel.setAttribute('role','tooltip');
+  let timer, anchor, held, touching = false;
+  function hide() {
+    clearTimeout(timer);
+    panel.remove();
+    anchor?.removeAttribute('aria-describedby');
+    anchor = null;
+  }
+  function arm(e, touch=false) {
+    hide();
+    const btn = e.target.closest('button[data-act]');
+    const message = hints[btn?.dataset.act];
+    if (!message || btn.disabled) return;
+    anchor = btn;
+    timer = setTimeout(()=>{
+      if (!btn.isConnected) return;
+      if (touch) held = btn;
+      panel.textContent = message;
+      floatPanel(panel);
+      btn.setAttribute('aria-describedby',panel.id);
+      const r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
+      panel.style.left = Math.max(8,Math.min(innerWidth-w-8,r.left+(r.width-w)/2))+'px';
+      panel.style.top = (r.top>h+12 ? r.top-h-8 : Math.min(innerHeight-h-8,r.bottom+8))+'px';
+      timer = setTimeout(hide,3500);
+    },touch ? 480 : 320);
+  }
+  document.addEventListener('pointerover',e=>{ if(!touching && e.pointerType==='mouse') arm(e); });
+  document.addEventListener('pointerout',e=>{ if(!touching && e.pointerType==='mouse') hide(); });
+  document.addEventListener('focusin',e=>{ if(!held && e.target.matches(':focus-visible')) arm(e); });
+  document.addEventListener('pointermove',e=>{
+    if(touching && !held && e.pointerType==='mouse' && (e.movementX || e.movementY)) {
+      touching = false;
+      arm(e);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    touching = e.pointerType === 'touch';
+    held = null;
+    if(e.pointerType==='touch') arm(e,true); else hide();
+  });
+  document.addEventListener('pointerup',()=>{if(!held) hide();});
+  document.addEventListener('click',e=>{
+    if (held && held.contains(e.target) && e.detail) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    } else hide();
+    held = null;
+  },true);
+  document.addEventListener('keydown',hide);
+  document.addEventListener('focusout',e=>{ if(e.target === anchor && !held) hide(); });
+  for(const event of ['scroll','resize','pointercancel']) window.addEventListener(event,hide,true);
+}
+
 function clearBoard() {
   const rows = roster.map(([id, name]) => {
     const counts = ranks.map(([diff]) => clearCount(id, diff));
@@ -250,6 +377,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
     <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table></section>`;
@@ -590,7 +718,7 @@ function modalHtml(m) {
         ${m.abandoned ? '<p>이번 판을 종료했습니다.</p>' : `<p class="goal-gap">금요일 목표 ${won(m.target)} · <b class="${win?'up':'down'}">${m.gap<0 && win ? '안전마진으로 통과' : m.gap===0 ? '정확히 달성' : Math.abs(m.gap).toLocaleString('ko-KR')+'원 '+(m.gap<0?'부족':'초과')}</b></p>`}
         ${m.ledger.length ? `<h3 class="h">${m.week}주차 장 마감 손익</h3>
           <div class="week-pnl">${m.ledger.map(row=>`<div><small>${DAYS[row.d]}요일</small><b class="${tone(row.pnl)}">${row.pnl>0?'+':''}${won(row.pnl)}</b></div>`).join('')}</div>` : ''}
-        <dl class="facts"><dt>최종 자산</dt><dd>${won(m.total)}</dd><dt>수익률</dt><dd class="${tone(m.ret)}">${pct(m.ret, 1)}</dd><dt>주문 횟수</dt><dd>${m.trades}회</dd><dt>강제 청산</dt><dd>${m.liquidations}회</dd><dt>시드 번호</dt><dd>${m.seed}</dd></dl>${m.firstClear ? `<p class="banner up">${m.firstClear} 첫 클리어!</p>` : ''}${m.daily ? `<p class="note">오늘의 장 · 최고 ${m.daily.bestWeek}주차 (${m.daily.tries}회 도전)</p>` : ''}
+        <dl class="facts"><dt>최종 자산</dt><dd>${won(m.total)}</dd><dt>수익률</dt><dd class="${tone(m.ret)}">${pct(m.ret, 1)}</dd><dt>주문 횟수</dt><dd>${m.trades}회</dd><dt>강제 청산</dt><dd>${m.liquidations}회</dd><dt>시드 번호</dt><dd>${m.seed}</dd></dl>${m.firstClear ? `<p class="banner up first-clear">${medalIcon(2)} ${m.firstClear} 첫 클리어!</p>` : ''}${m.daily ? `<p class="note">오늘의 장 · 최고 ${m.daily.bestWeek}주차 (${m.daily.tries}회 도전)</p>` : ''}
         <div class="stack">${win ? '<button class="btn primary" data-act="endless">무한 모드 · 9주차로</button>' : ''}<button type="button" class="btn primary" data-act="title">타이틀로</button><a class="btn" href="index.html">로비로</a></div>`;
     }
     case 'news': return `<h2 id="modal-title">${st.week}주차 ${DAYS[st.day]}요일 · 오늘의 뉴스</h2>
@@ -741,6 +869,7 @@ function playTrail(id, from, target) {
 }
 
 function render() {
+  enterScene(ui.screen);
   const titleScroll = app.querySelector('.title')?.scrollTop;
   app.innerHTML = ui.screen === 'play' && st ? playScreen(ui.closing?.snapshot ?? st) : titleScreen();
   if (titleScroll) app.querySelector('.title')?.scrollTo(0,titleScroll);
@@ -754,6 +883,7 @@ function render() {
   if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${face(st.character)} ${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
+    const changed = dialog.open && !dialog.classList.contains('m-' + m.type);
     const sameShop = dialog.open && dialog.classList.contains('m-shop') && m.type === 'shop';
     const scroll = sameShop ? dialog.scrollTop : 0;
     dialog.className = 'm-' + m.type;
@@ -761,6 +891,7 @@ function render() {
     if (m.upgrade) dialog.classList.add('upgrading');
     dialog.innerHTML = modalHtml(m);
     if (!dialog.open) dialog.showModal();
+    else if (changed && !matchMedia('(prefers-reduced-motion: reduce)').matches) dialog.animate([{opacity:.6,translate:'0 7px'},{opacity:1,translate:'0 0'}],{duration:160});
     dialog.scrollTop = scroll;
   } else if (dialog.open) dialog.close();
 }
@@ -993,4 +1124,16 @@ dialog.addEventListener('cancel', (e) => {
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (ac) startMusic(); });
+let earned = medals().map(([, ,n,max])=>n>=max);
+installHints({
+  "records": "업적과 투자자별 클리어 기록을 확인합니다.",
+  "codex": "발견한 카드와 투자 원칙을 살펴봅니다.",
+  "help": "투자 용어와 카드 효과를 검색합니다.",
+  "menu": "설정과 도움말, 덱 보기를 엽니다.",
+  "news": "오늘의 뉴스 전문을 확인합니다.",
+  "speed": "장 마감 연출 속도를 전환합니다.",
+  "volume": "효과음과 배경 음악의 음량을 바꿉니다.",
+  "deck": "보유 카드와 남은 덱을 확인합니다.",
+  "new": "선택한 투자자와 난이도로 시작합니다."
+});
 render();
