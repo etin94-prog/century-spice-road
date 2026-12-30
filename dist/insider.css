@@ -1107,3 +1107,95 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 @media(prefers-reduced-motion:reduce) {
   .queue-row :is(.q-card,.queue-combo-banner,.q-card-pop) {animation:none}
 }
+
+/* Selection, acquisition and settlement */
+.zoom-card {
+  float:left; position:relative; margin:0 9px 1px 0; padding:0; border:0;
+  border-radius:5px; background:#100f1d; cursor:zoom-in; box-shadow:0 0 0 1px #ffdd85;
+}
+.zoom-card::after {
+  content:"+"; position:absolute; right:-2px; bottom:-2px; border-radius:3px;
+  font:bold 15px/16px monospace; width:16px; color:#14162c; background:#ffe78e;
+}
+.zoom-card .print-art {display:block;float:none;margin:0;width:clamp(44px,8vh,76px)}
+.collector-view {
+  display:grid; justify-items:center; gap:12px; text-align:center; padding:12px;
+  background:repeating-linear-gradient(125deg,#121926 0 7px,#161e2e 7px 14px);
+  border:2px solid #eeb562; box-shadow:inset 0 0 0 3px #392138; border-radius:10px;
+}
+.collector-view .print-art {
+  width:min(58vw,38dvh,260px); margin:5px; border-radius:9px;
+  box-shadow:0 0 0 2px #ffe19a,0 5px 0 2px #976332,0 8px 23px #000;
+}
+.collector-view b {color:#ffe49e;font-size:16px}
+.collector-view p {margin:0;font-size:15px;line-height:1.45;word-break:keep-all}
+.card-receipt {
+  position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:110;
+  width:max-content;max-width:90vw;display:flex;align-items:center;gap:12px;
+  padding:9px 16px;pointer-events:none;color:#fff9df;font-size:15px;line-height:1.4;
+  background:repeating-linear-gradient(125deg,#261139 0 5px,#321748 5px 10px);
+  border:2px solid #ffdc79;border-radius:7px;box-shadow:0 4px #b65d42,0 6px #11091a,0 9px 24px #0009;
+}
+.card-receipt small {display:block;color:#ffde7b;font-weight:bold}
+.card-receipt :is(.print-art,.spr-pill,.spr-perk,.badge-art) {width:44px;height:44px;margin:0}
+@media (prefers-reduced-motion:no-preference) {
+  .collector-view .print-art,.zoom-card {animation:inspect-card .22s ease-out}
+  .collector-view .foil::after {animation:foil-light 3s ease-in-out infinite}
+  .card-receipt {animation:receipt-in 1.5s ease-out both}
+  .card-receipt > :first-child {animation:inspect-card .32s ease-out}
+  @keyframes inspect-card {
+    from {scale:.72;rotate:-9deg;filter:brightness(1.5)}
+    70% {scale:1.04;rotate:2deg}
+  }
+  @keyframes receipt-in {
+    0% {translate:0 -18px;scale:.86;opacity:0}
+    14% {translate:0 3px;scale:1.04;opacity:1}
+    25%,80% {translate:0 0;scale:1;opacity:1}
+    100% {translate:0 -18px;opacity:0}
+  }
+  @keyframes draw-offer {
+    from {filter:brightness(.55);translate:0 8px;rotate:-3deg}
+    70% {filter:brightness(1.15);translate:0 -2px}
+  }
+  @keyframes settle-mark {
+    0% {scale:.88;filter:brightness(1.7)}
+    60% {scale:1.04}
+  }
+  @keyframes tally {
+    from {scale:0 1}
+    to {scale:1 1}
+  }
+}
+
+.card-detail-bar.has-sel,.deck-inside-info {display:flow-root}
+.card-detail-bar.has-sel {box-shadow:inset 3px 0 #ffda67}
+.d-picked-tag {z-index:2;letter-spacing:.07em}
+.d-card.picked .print-art {box-shadow:0 0 0 2px gold,0 0 12px #ffca32a8}
+.report-hero {position:relative;overflow:hidden}
+.report-hero-num {font-variant-numeric:tabular-nums}
+.report-hero::after {content:"";position:absolute;inset:auto 0 0;height:3px;background:currentColor;transform-origin:left}
+@media(prefers-reduced-motion:no-preference) {
+  .dealing-offers .d-card,.perk-choice-card {animation:draw-offer .24s ease-out backwards}
+  .dealing-offers .d-card:nth-child(2),.perk-choice-card:nth-child(2) {animation-delay:55ms}
+  .dealing-offers .d-card:nth-child(3),.perk-choice-card:nth-child(3) {animation-delay:110ms}
+  .pick-hit .print-art,.upgrade-hit .print-art {animation:inspect-card .32s ease-out}
+  .pick-hit .d-picked-tag {animation:settle-mark .25s ease-out}
+  .settling .report-hero::after {animation:tally .52s ease-out}
+  .settling .report-hero-num {animation:settle-mark .24s .48s ease-out}
+  .settling .week-prog-fill {transform-origin:left;animation:tally .38s .2s ease-out backwards}
+}
+@media(max-height:500px) {
+  .card-detail-bar .zoom-card .print-art,.deck-inside-info .zoom-card .print-art {width:30px}
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .card-receipt::after {
+    content:"";position:absolute;top:50%;left:37px;width:4px;height:4px;
+    box-shadow:-18px -24px #fff7b8,12px -26px #ffd461,24px 9px #fff9db,-21px 16px #ffd461,8px 24px #fff;
+    animation:receipt-sparks .48s ease-out forwards;
+  }
+  @keyframes receipt-sparks {
+    from {scale:.4;rotate:-12deg}
+    to {scale:1.65;rotate:11deg;opacity:0}
+  }
+}

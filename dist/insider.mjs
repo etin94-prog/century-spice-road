@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=28';
+} from './insider-data.mjs?v=29';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=28';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=28';
-import { createInsiderSave } from './insider-save.mjs?v=28';
-import { createTradingAudio } from './insider-audio.mjs?v=28';
+} from './insider-engine.mjs?v=29';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=29';
+import { createInsiderSave } from './insider-save.mjs?v=29';
+import { createTradingAudio } from './insider-audio.mjs?v=29';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -118,6 +118,28 @@ function hideToast() {
   clearTimeout(toastTimer);
   toastEl.classList.remove('show');
 }
+function showReceipt(art, title, detail) {
+  document.querySelector('.card-receipt')?.remove();
+  const note = document.createElement('div');
+  note.className = 'card-receipt';
+  note.setAttribute('role', 'status');
+  note.innerHTML = `${art}<span><strong></strong><small></small></span>`;
+  note.querySelector('strong').textContent = title;
+  note.querySelector('small').textContent = detail;
+  (document.querySelector('dialog[open]') || document.body).append(note);
+  setTimeout(() => note.remove(), 1500);
+}
+
+function cardDetail(def, inst) {
+  if (!inst?.bonusPct && !inst?.bonusTriggers) return esc(def.desc);
+  const extra = inst.bonusTriggers ? ' · 추가 발동 +' + inst.bonusTriggers : '';
+  return `기본 효과 · ${esc(def.desc)}<br><strong>현재 ${esc(cardShortBadge(def, inst))}${extra}</strong>`;
+}
+
+function zoomButton(def) {
+  return `<button class="zoom-card" type="button" data-act="zoom-card" data-id="${def.id}" aria-label="${esc(def.ko)} 확대">${printArt(def.id)}</button>`;
+}
+
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
@@ -219,7 +241,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=28'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=29'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -400,7 +422,12 @@ function render() {
       renderTitle();
     } else {
       app.classList.add('is-play');
+      const oldOffers = app.querySelector('[data-act="pick-draft"]');
+      const draftScroll = oldOffers?.closest('.am-inside').scrollTop;
       renderGame();
+      const offers = app.querySelector('[data-act="pick-draft"]')?.closest('.am-inside');
+      if (offers && oldOffers) offers.scrollTop = draftScroll;
+      else offers?.classList.add('dealing-offers');
       dealQueue();
     }
   } catch (err) {
@@ -429,7 +456,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v28 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v29 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -669,7 +696,7 @@ function renderGame() {
               ${animComboBanner ? `<div class="queue-combo-banner">${comboMask.filter(Boolean).length}장 콤보 <b>+1회</b></div>` : ''}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
-              ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
+              ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${cardDetail(selDef, selInst)}` : t.queueHint}
             </div>
           </section>` : ''}
         </div>
@@ -765,7 +792,8 @@ function renderGame() {
 
 function animateReportCounter(rep) {
   const el = document.getElementById('report-hero-num');
-  if (!el || !rep) return;
+  if (!el || !rep || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.closest('.report-inside').classList.add('settling');
   const isSkip = rep.mode === 'skip';
   const target = isSkip ? Number(rep.skipReward || 0) : Number(rep.profit || 0);
   const start = performance.now();
@@ -773,7 +801,7 @@ function animateReportCounter(rep) {
   const step = (now) => {
     const t = Math.min(1, (now - start) / dur);
     const eased = 1 - Math.pow(1 - t, 3);
-    const cur = Math.round(target * eased);
+    const cur = t === 1 ? target : Math.round(target * eased);
     if (isSkip) {
       el.textContent = `+${cur} 토큰`;
     } else {
@@ -870,7 +898,7 @@ function renderDeckInside() {
         }).join('')}
       </div>
       <div class="deck-inside-info">
-        ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
+        ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
       </div>
     </div>
   `;
@@ -951,7 +979,7 @@ function renderOfferCard(o, side, idx) {
   const def = CARDS_BY_ID[o.cardId];
   const badge = cardShortBadge(def, { cardId: def.id });
   return `
-    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
+    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" aria-pressed="${!!o.picked}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
       ${o.picked ? `<span class="d-picked-tag">✓ 선택됨</span>` : ''}
       ${printArt(def.id)}
       <b>${esc(def.ko)}${o.marked ? '★' : ''}</b>
@@ -1628,6 +1656,14 @@ document.addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.act;
 
+  if (act === 'zoom-card') {
+    const def = CARDS_BY_ID[btn.dataset.id];
+    const inst = state.queue[selectedSlot];
+    const selected = !deckViewTab && inst?.cardId === def.id ? inst : null;
+    openModal(def.ko, `<div class="collector-view">${printArt(def.id)}
+      <b>${esc(TYPES[def.type]?.ko)} · ${esc(cardShortBadge(def, selected || {}))}</b><p>${cardDetail(def, selected)}</p></div>`);
+    return;
+  }
   if (act === 'close-modal') { modal.close(); return; }
   if (act === 'toggle-mute') { meta.muted = !meta.muted; audio.syncPrefs(); persist(); render(); return; }
   if (act === 'toggle-bgm') {
@@ -1803,7 +1839,10 @@ document.addEventListener('click', (e) => {
     if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '버리기 불가');
   } else if (act === 'upgrade-card' && selectedSlot >= 0) {
     const r = upgradeCard(state, selectedSlot);
-    if (r.ok) { sfx.combo(); showToast('카드 강화 완료!'); persist(); render(); } else showToast(r.reason || '강화 불가');
+    if (r.ok) { sfx.combo(); persist(); render();
+      const id = state.queue[selectedSlot].cardId;
+      showReceipt(printArt(id), CARDS_BY_ID[id].ko + ' ★ 강화', '추가 발동 +1 · 비용 ' + r.cost + 'T');
+      app.querySelector('.q-card.selected')?.classList.add('upgrade-hit'); } else showToast(r.reason || '강화 불가');
   } else if (act === 'rot-card' && selectedSlot >= 0) {
     const r = rotCard(state, selectedSlot);
     if (r.ok) { selectedSlot = -1; sfx.token(); showToast('부패 완료 (+2T)'); persist(); render(); } else showToast(r.reason || '부패 불가');
@@ -1830,20 +1869,33 @@ document.addEventListener('click', (e) => {
   } else if (act === 'exec-short') {
     runAnimatedDay('short');
   } else if (act === 'pick-draft') {
-    const r = pickDraftCard(state, btn.dataset.side, Number(btn.dataset.idx));
-    if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '선택 불가');
+    const {side, idx} = btn.dataset;
+    const r = pickDraftCard(state, side, Number(idx));
+    if (r.ok) {
+      sfx.click(); persist(); render();
+      const picked = app.querySelector(`[data-side="${side}"][data-idx="${idx}"]`);
+      if (picked?.classList.contains('picked')) picked.classList.add('pick-hit');
+    } else showToast(r.reason || '선택 불가');
   } else if (act === 'reroll-draft') {
     const r = rerollDraft(state);
-    if (r.ok) { sfx.click(); persist(); render(); } else showToast(r.reason || '토큰 부족');
+    if (r.ok) { sfx.click(); persist(); render(); app.querySelector('.am-inside')?.classList.add('dealing-offers'); } else showToast(r.reason || '토큰 부족');
   } else if (act === 'buy-pill') {
+    const {pillId, price} = state.shop.pills[Number(btn.dataset.idx)];
     const r = buyPill(state, Number(btn.dataset.idx));
-    if (r.ok) { sfx.token(); showToast('알약 구매 완료'); persist(); render(); } else showToast(r.reason || '구매 불가');
+    if (r.ok) { sfx.token(); persist(); render();
+      showReceipt(pillSpr(pillId), PILLS_BY_ID[pillId].ko, '구매 −' + price + 'T · 보유 ' + state.tokens + 'T'); } else showToast(r.reason || '구매 불가');
   } else if (act === 'open-perk-box') {
+    const cost = state.shop.perkBox.price;
     const r = openPerkBox(state);
-    if (r.ok) { sfx.combo(); persist(); render(); } else showToast(r.reason || '토큰 부족');
+    if (r.ok) {
+      sfx.combo(); persist(); render();
+      showReceipt(perkSpr({id:'box'}), '특전 상자 개봉', '구매 −' + cost + 'T');
+    } else showToast(r.reason || '토큰 부족');
   } else if (act === 'pick-perk') {
     const r = pickPerk(state, Number(btn.dataset.idx));
-    if (r.ok) { sfx.win(); showToast(`특전 획득: ${PERKS_BY_ID[r.perkId]?.ko}`); persist(); render(); } else showToast(r.reason || '슬롯 부족');
+    if (r.ok) { sfx.win(); persist(); render();
+      const perk = PERKS_BY_ID[r.perkId];
+      showReceipt(perkSpr(perk), perk.ko, '특전 획득'); } else showToast(r.reason || '슬롯 부족');
   } else if (act === 'skip-perk') {
     const r = skipPerkBox(state);
     if (r.ok) { sfx.token(); showToast(`특전 건너뛰기 (+${r.refund}T)`); persist(); render(); }
