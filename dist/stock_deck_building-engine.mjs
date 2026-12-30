@@ -2,7 +2,7 @@
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
   HAND_SIZE, ENERGY, SELL_FEE, PRICE_LIMIT, INDEX_LIMIT, PUSH_CAP, REVERT, STREAK_STEP, MIRROR,
-} from './stock_deck_building-data.mjs?v=12';
+} from './stock_deck_building-data.mjs?v=22';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const INDEX = ASSETS[0].id;
@@ -41,7 +41,11 @@ export function randomSeed() {
 export const has = (st, relic) => st.relics.includes(relic);
 export const assetOf = (st, id) => st.assets.find((a) => a.id === id);
 export const totalAssets = (st) => Math.round(st.cash + st.positions.reduce((s, p) => s + p.value, 0));
-export const targetFor = (st, week) => Math.round(st.startCash * (1 + ((WEEK_TARGETS[week - 1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS)) - 1) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+export function targetFor(st, week) {
+  const base = WEEK_TARGETS[week-1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS);
+  const ramp = st.character==='deriv' && week<=2 ? 0.015 : 0;
+  return Math.round(st.startCash * (1 + (base-1-ramp) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+}
 export const weekTarget = (st) => targetFor(st, st.week);
 export const isWitching = (st) => st.week % 4 === 0 && st.day === 3;
 
@@ -614,6 +618,48 @@ export function buyItem(st, id) {
 }
 
 // ── 장 마감
+export const RARE_RATES = [10, 25, 75];
+export function rareCandidates(st, cs = combos(st)) {
+  const flows = (st.today?.flows ?? []).map(f=>f.id);
+  const hedge = st.positions.some(p=>p.kind==='opt') && st.positions.some(p=>p.sub==='future');
+  const chain = new Set(flows).size>=3 && flows.some(id=>isUp(st,id));
+  return [
+    (chain || cs.list.length>=2 || cs.list.some(c=>c.id==='breakout')) && 'storm',
+    (hedge || cs.list.some(c=>c.id==='ls') || (st.today?.defenseDraw && st.streak.n>=3)) && 'switchback',
+    st.streak.n>=4 && st.deck.filter(id=>CARDS[id].stance===st.streak.stance).length>=5 && 'wave'
+  ];
+}
+
+export const RARE_PLAYS = {
+  "storm": [
+    "한계 돌파",
+    "수급 돌파, 족보 2개 또는 강화 포함 수급 3종 사용"
+  ],
+  "switchback": [
+    "양방향 엔진",
+    "롱숏 족보, 방어 카드 드로우 + 기세 3 또는 선물·옵션 동시 보유"
+  ],
+  "wave": [
+    "대세 전환",
+    "덱에 같은 성향 5장 이상 + 그 성향 기세 4 이상"
+  ]
+};
+
+// Credit only the day's positive result, once per recipe per week.
+// Higher tiers require distinct recipes within this run.
+function settleCombo(run, ids, gain) {
+  if (!(gain > 0)) return null;
+  const book = run.rareBook ??= {};
+  const id = ids.find(key => key && book[key] !== run.week);
+  if (!id) return null;
+  const tier = Object.keys(RARE_PLAYS).filter(k=>book[k] || k===id).length;
+  const rate = RARE_RATES[tier-1];
+  const bonus = Math.round(gain * rate / 100);
+  if (!bonus) return null;
+  book[id] = run.week;
+  return { id, rate, bonus };
+}
+
 export function endDay(st) {
   if (st.phase !== 'play') return null;
   const items = [];
@@ -622,6 +668,7 @@ export function endDay(st) {
   const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
   // 시장 자체 등락에 내 수급을 더한다.
   const moves = {}, pushedBy = {}, cs = combos(st);
+  const candidates = rareCandidates(st, cs);
   for (const a of ASSETS) {
     const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
     pushedBy[a.id] = pressureEffect(st, a.id, cs);
@@ -659,7 +706,10 @@ export function endDay(st) {
       if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; note('커버드콜 ETF 분배금', d); }
     } else if (p.kind === 'lev') {
       let delta = p.value * p.lev * p.dir * r;
-      if (delta>0 && p.dir<0 && !p.sub && st.character==='value' && st.today.bear) delta *= 1.08;
+      if (delta>0 && p.dir<0 && !p.sub && st.today.bear) {
+        if (st.character==='value') delta *= 1.08;
+        if (st.character==='income' && st.deck.filter(id=>CARDS[id].stance==='bear').length>=3) delta *= 1.10;
+      }
       if (delta > 0 && !p.sub && has(st, 'beast')) delta *= 1.25;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
@@ -733,10 +783,12 @@ export function endDay(st) {
 
   st.discard.push(...st.hand);
   st.hand = [];
+  const rarePlay = settleCombo(st, candidates, totalAssets(st)-before);
+  if (rarePlay) st.cash += rarePlay.bonus;
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  const report = { rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 

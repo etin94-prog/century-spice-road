@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=21';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=21';
-import { createSave } from './stock_deck_building-save.mjs?v=21';
+import * as E from './stock_deck_building-engine.mjs?v=22';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=22';
+import { createSave } from './stock_deck_building-save.mjs?v=22';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -292,6 +292,47 @@ function medalIcon(index) {
     <path fill="#272039" d="M5 2h6v2h2v6h-2v2H5v-2H3V4h2z"/><path d="${symbols[index]}"/><path fill="#fff6ca" d="M5 0h5v1H5zM3 2h2v1H3z"/></svg>`;
 }
 
+
+// The run keeps weekly eligibility. Only finds and personal bests persist across runs.
+function recordRare(run, hit) {
+  if (!hit) return;
+  const found = meta.rareFinds ??= {};
+  hit.first = !found[hit.id];
+  found[hit.id] = (found[hit.id] || 0) + 1;
+  meta.rareBest = Math.max(meta.rareBest || 0,Object.keys(run.rareBook).length);
+}
+
+function nextChallenge(book = {}) {
+  const keys = Object.keys(E.RARE_PLAYS);
+  const next = keys.find(k=>!meta.rareFinds?.[k]) || keys.find(k=>!book[k]);
+  return `<p class="rare-goal">★ 이번 판 ${Object.keys(book).length}/3 · ${next ? '다음 도전 '+E.RARE_PLAYS[next][0] : '전 조합 완성!'}</p>`;
+}
+
+function rareShelf(run) {
+  const entries = Object.entries(E.RARE_PLAYS);
+  const found = meta.rareFinds || {};
+  const ready = run?.phase === 'play' ? E.rareCandidates(run) : [];
+  const count = entries.filter(([id])=>found[id]).length;
+  const next = entries.find(([id])=>!found[id]);
+  return `<section class="rare-shelf">
+    <header>희귀 조합 <b>${count}/3 발견</b></header>
+    <small>이번 판에서 완성한 종류가 늘면 수익 보너스가 커집니다.</small>
+    <div class="rare-steps">${E.RARE_RATES.map((n,i)=>`<b class="${i<Object.keys(run?.rareBook||{}).length?'lit':''}">${i+1}종 +${n}%</b>`).join('')}</div>
+    ${entries.map(([id,[name,hint]],i)=>{
+      const paid = run && run.rareBook?.[id]===run.week;
+      const mark = paid ? '금주 완료' : ready.includes(id) ? '조건 충족' : found[id] ? Number(found[id])+'회' : '미발견';
+      return `<div class="rare-rule ${found[id]?'found':''}">${medalIcon(i+1)}<span><strong>${name}</strong><em>${mark}</em><small>${hint}</small></span></div>`;
+    }).join('')}
+    <small>장 마감 수익이 양수일 때 위에서부터 1개만 지급합니다. 조합마다 주 1회, 추가금은 반올림합니다.</small>
+    <footer>한 판 최고 ${Number(meta.rareBest || 0)}/3 · ${next?'다음 도전 '+next[1][0]:meta.rareBest===3?'전 조합 완성!':'한 판에 3종 도전'}</footer>
+  </section>`;
+}
+
+function rareResult(hit) {
+  if (!hit) return '';
+  return `<div class="rare-result">${hit.first?'★ 첫 발견':'★'} ${E.RARE_PLAYS[hit.id][0]} · +${hit.rate}% (${won(hit.bonus)})</div>`;
+}
+
 function medalShelf() {
   return '<section class="medal-shelf" aria-label="업적">' + medals().map(([name,goal,n,max],i)=>
     `<div class="${n>=max?'lit':''}">${medalIcon(i)}<span><b>${name}</b> ${n>=max?'✓':n+'/'+max}<small>${goal}</small></span></div>`
@@ -403,6 +444,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
     <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
@@ -502,7 +544,7 @@ function titleScreen() {
       <button type="button" class="btn ${st ? '' : 'primary'}" data-act="new">새 게임</button>
       <button type="button" class="btn" data-act="daily" title="오늘 하루 모두에게 같은 장이 열립니다.">오늘의 장 ${day.slice(4, 6)}/${day.slice(6)}${dl ? ` · 최고 ${dl.bestWeek}주차` : ''}</button>
       <button type="button" class="btn" data-act="codex">도감 ${Object.keys(meta.seen.cards).length}/${nCards}</button>
-      <button type="button" class="btn" data-act="records">기록</button>
+      <button type="button" class="btn" data-act="records">기록 ★${Object.keys(meta.rareFinds || {}).length}/3</button>
       <button type="button" class="btn" data-act="help">용어 사전</button>
       <a class="btn" href="index.html">로비로</a>
     </div>
@@ -572,7 +614,9 @@ function playScreen(st) {
     else if (!pk && ps.length) hint.push('코스피도 같은 쪽으로 밀면 쌍끌이');
   }
   const cs = done.list.map((c) => `<span class="combo" title="${c.text}">${c.name} · ${c.text}</span>`).join('') + hint.slice(0, 2).map((h) => `<span class="combo soon">${h}</span>`).join('');
-  let guide = `${streak}${cs}<span class="tip">카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.</span>`;
+  const readyPlay = E.rareCandidates(st,done).find(id=>id && st.rareBook?.[id]!==st.week);
+  const preview = readyPlay ? '<button class="rare-ready" data-act="rare-book">★ '+E.RARE_PLAYS[readyPlay][0]+'</button>' : '';
+  let guide = `${preview}${streak}${cs}<span class="tip">카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.</span>`;
   if (!cl && st.phase !== 'play') guide = '';
   if (selId) {
     const c = CARDS[selId];
@@ -640,8 +684,10 @@ function modalHtml(m) {
   switch (m.type) {
     case 'help': return `<h2 id="modal-title">용어 사전</h2><input class="term-search" type="search" aria-label="용어 검색" placeholder="이름이나 설명으로 검색">
       <dl class="gloss">${GLOSSARY.map(([k, v],i) => `<div><dt>${printArt(['protput','split','news','bullpush','chase','dip','rally','flip','pyramid','specialdiv','review','conviction','etf','lev','futlong','call','rollover','sangtta','takeprofit'][i])}${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p hidden class="no-terms">일치하는 용어가 없습니다.</p><button type="button" class="btn primary" data-act="close">닫기</button>`;
+    case 'rare-book': return '<h2 id="modal-title">조합 수첩</h2>'+rareShelf(st)+'<button class="btn primary" data-act="close">닫기</button>';
     case 'menu': return `<h2 id="modal-title">${face(st.character)} ${CHARACTERS[st.character].name} · 메뉴</h2><div class="stack control-pad">
       <button type="button" class="btn primary" data-act="close">계속하기</button>
+      <button type="button" class="btn" data-act="rare-book">★ 희귀 조합</button>
       <button type="button" class="btn" data-act="help">용어 사전</button>
       <button type="button" class="btn" data-act="tour-open">처음 안내 다시 보기</button>
       <button type="button" class="btn" data-act="deck">덱 보기</button>
@@ -715,6 +761,7 @@ function modalHtml(m) {
       const items = r.items.map((i) => `<li><span>${i.text}</span>${i.amount ? `<b class="${i.tone}">${won(i.amount)}</b>` : ''}</li>`).join('');
       const liq = r.items.filter((i) => /강제 청산|반대매매/.test(i.text)).length;
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${r.event ? `<div class="close-news">${marketArt(r.event)}${r.event.title}</div>` : ''}${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
+        ${rareResult(r.rarePlay)}
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${items ? `<ul class="items">${items}</ul>` : ''}
         ${r.cashChange ? '<div class="settled-cash">마감 현금 변동 <b>'+(r.cashChange>0?'+':'')+won(r.cashChange)+'</b></div>' : ''}
         <p class="sum"><span>오늘 손익 <b class="day-profit ${tone(r.pnl)}">${r.pnl>0?'+':''}${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
@@ -742,6 +789,7 @@ function modalHtml(m) {
       const win = m.won;
       return `<div aria-hidden="true" class="final-art ${win ? 'won' : 'lost'}"></div>
         <h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
+        ${nextChallenge(m.rareBook)}
         ${m.abandoned ? '<p>이번 판을 종료했습니다.</p>' : `<p class="goal-gap">금요일 목표 ${won(m.target)} · <b class="${win?'up':'down'}">${m.gap<0 && win ? '안전마진으로 통과' : m.gap===0 ? '정확히 달성' : Math.abs(m.gap).toLocaleString('ko-KR')+'원 '+(m.gap<0?'부족':'초과')}</b></p>`}
         ${m.ledger.length ? `<h3 class="h">${m.week}주차 장 마감 손익</h3>
           <div class="week-pnl">${m.ledger.map(row=>`<div><small>${DAYS[row.d]}요일</small><b class="${tone(row.pnl)}">${row.pnl>0?'+':''}${won(row.pnl)}</b></div>`).join('')}</div>` : ''}
@@ -943,7 +991,7 @@ function finishRun(abandoned = false) {
   const ledger = (st.log ?? []).filter(row=>row.w===st.week);
   const target = E.weekTarget(st);
   const gap = (ledger.at(-1)?.total ?? total) - target;
-  ui.modal = { type: 'end', ledger, target, gap, abandoned, continuation: win ? st : null, won: win, week: st.week, total, firstClear, daily: st.daily ? meta.daily : null, ret: total / st.startCash - 1, trades: st.stats.trades, liquidations: st.stats.liquidations, seed: st.seed };
+  ui.modal = { type: 'end', rareBook:st.rareBook, ledger, target, gap, abandoned, continuation: win ? st : null, won: win, week: st.week, total, firstClear, daily: st.daily ? meta.daily : null, ret: total / st.startCash - 1, trades: st.stats.trades, liquidations: st.stats.liquidations, seed: st.seed };
   st = null;
   persist();
   (win ? sfx.win : sfx.down)();
@@ -983,6 +1031,7 @@ async function endDay() {
   const snapshot = structuredClone(st);
   const report = E.endDay(st);
   report.cashChange = st.cash - snapshot.cash;
+  recordRare(st,report.rarePlay);
   st.pendingReport = report;
   persist();
   sfx.bell();
@@ -1084,6 +1133,7 @@ const actions = {
   item(i) { const r = E.useItem(st, Number(i)); toast(r.msg); (r.ok ? sfx.up : sfx.bad)(); if (r.ok) persist(); },
   'buy-item'(id) { buyWithEffect(E.buyItem, id, badge(id)); },
   news() { ui.modal = { type:'news' }; },
+  'rare-book'() { ui.modal = {type:'rare-book'}; },
   menu() { ui.modal = { type: 'menu' }; },
   deck() { ui.modal = { type: 'deck' }; },
   relic(id) { ui.modal = { type: 'relic', id }; },
@@ -1161,7 +1211,7 @@ document.addEventListener('click', (e) => {
 dialog.addEventListener('cancel', (e) => {
   e.preventDefault();
   const type = (ui.modal ?? phaseModal())?.type;
-  if (['zoom', 'news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
+  if (['rare-book', 'zoom', 'news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (ac) startMusic(); });

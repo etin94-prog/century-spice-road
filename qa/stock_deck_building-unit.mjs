@@ -360,7 +360,9 @@ test('덱에 맞물리는 원칙', () => {
 
 test('난이도는 주간 목표의 가파르기를 바꾼다', () => {
   const t = (d) => E.targetFor(E.createRun({ seed: 'D', difficulty: d }), 8);
-  assert.deepEqual([t('easy'), t('normal'), t('hard')], [20150000, 24500000, 30300000]);
+  assert.deepEqual([t('easy'), t('normal'), t('hard')], [20500000, 25000000, 31000000]);
+  const deriv=E.createRun({seed:'D',character:'deriv',difficulty:'normal'});
+  assert.deepEqual([1,2,3].map(w=>E.targetFor(deriv,w)),[8120000,8440000,9120000]);
   assert.equal(E.createRun({ seed: 'D', difficulty: 'nope' }).difficulty, 'normal');
   for (const d of Object.values(DIFFICULTIES)) assert.ok(d.name && d.scale > 0);
 });
@@ -777,4 +779,59 @@ test('커버드콜은 상승 상한과 함께 1장을 뽑고 보호 풋은 0주�
   assert.equal(st.hand.length,2);
   assert.equal(st.positions[1].kind,'opt');
 });
+test('희귀 조합은 이익에만 주 1회 지급, 손실과 중복 제외',()=>{
+  const make = (r, book) => {
+    const s=fresh(['split'],{semi:r});
+    E.playCard(s,0,'semi');
+    s.streak={stance:'bull',n:4};
+    s.deck=Array(5).fill('bullpush');
+    if(book) s.rareBook=book;
+    return E.endDay(s);
+  };
+  const a=make(.1), b=make(.1,{wave:1});
+  assert.equal(b.rarePlay,null);
+  assert.equal(a.rarePlay.id,'wave');
+  assert.equal(a.pnl,b.pnl+Math.round(b.pnl*.10));
+  assert.equal(make(-.1).rarePlay,null);
+});
+test('중첩 족보는 하나만 지급하고 다음 주에는 수집 단계 유지',()=>{
+  const make = (book,week) => {
+    const s=fresh(['split'],{semi:.1});
+    E.playCard(s,0,'semi'); s.pressure={semi:.03};
+    const other=ASSETS.find(a=>!a.index&&a.id!=='semi').id;
+    s.pressure[other]=-.03;
+    s.hits={semi:5}; s.rareBook=book; s.week=week;
+    return E.endDay(s).rarePlay;
+  };
+  const book={wave:1};
+  assert.equal(make(book,1).id,'storm'); assert.equal(book.switchback,undefined);
+  assert.equal(make(book,1).rate,75);
+  assert.equal(make(book,1),null);
+  assert.equal(make(JSON.parse(JSON.stringify(book)),2).rate,75);
+});
+test('공격과 방어를 섞은 조합과 강화 수급 3종 판별',()=>{
+  const s=fresh([]);
+  s.streak={n:3,stance:'bear'};
+  s.today.defenseDraw=true;
+  assert.ok(E.rareCandidates(s).includes('switchback'));
+  s.today.defenseDraw=false;
+  s.positions=[{kind:'opt'},{kind:'fut',sub:'future'}];
+  assert.ok(E.rareCandidates(s).includes('switchback'));
+  s.today.flows=['bullpush','bearpush','bullindex'].map(id=>({id}));
+  assert.ok(!E.rareCandidates(s).includes('storm'));
+  s.up.bullpush=true;
+  assert.ok(E.rareCandidates(s).includes('storm'));
+});
+test('배당 설계자의 곰 덱 보너스는 인버스 이익에만 적용',()=>{
+  const pnl=(n,r)=>{
+    const s=fresh(['inverse'],{kospi:r},'income');
+    s.deck=Array(n).fill('bearpush');
+    assert.ok(E.playCard(s,0).ok);
+    s.today.bear=true;
+    return E.endDay(s).pnl;
+  };
+  near(pnl(3,-.05),pnl(2,-.05)*1.1);
+  assert.equal(pnl(3,.05),pnl(2,.05));
+});
+
 console.log(`\n${n} / ${n} PASS`);

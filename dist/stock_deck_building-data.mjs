@@ -13,7 +13,7 @@ export const REVERT = 0.4; // 내가 민 만큼의 40%는 다음 날 반대로 �
 export const STREAK_STEP = 0.25; // 같은 성향을 이어 낼 때마다 수급 효과 +25%
 
 // 주차별 목표 총자산 (시작 자금 대비 배수)
-export const WEEK_TARGETS = [1.03, 1.08, 1.15, 1.25, 1.4, 1.62, 1.95, 2.45];
+export const WEEK_TARGETS = [1.03, 1.07, 1.14, 1.24, 1.4, 1.64, 2.01, 2.50];
 
 // vol: 하루 변동성, beta: 지수 민감도
 export const ASSETS = [
@@ -240,12 +240,12 @@ export const CHARACTERS = {
   },
   income: {
     name:'배당 설계자', cash:11000000, relics:['dividend','whale'],
-    desc:'고배당 ETF와 커버드콜로 분배금과 프리미엄을 모읍니다.',
+    desc:'고배당 ETF와 커버드콜로 시작합니다. 덱에 곰 3장 이상이면 곰 수급을 낸 날 인버스 이익 +10%.',
     deck:['bullindex','bullindex','bullindex','lev','divetf','etf','divetf','coveredcall','takeprofit','report','news'],
   },
   deriv: {
     name: '파생 트레이더', cash: 8000000, relics: ['marginvip'],
-    desc: '적은 시드로 양방향을 다 씁니다. 지수를 밀고 선물·옵션으로 크게 먹습니다.',
+    desc: '선물·옵션으로 양방향에 투자합니다. 첫 2주 목표 완화(표준 기준 1.5%p).',
     deck: ['bullindex', 'bearindex', 'bullpush', 'bearpush', 'futlong', 'futshort', 'call', 'put', 'cutloss', 'report', 'news'],
   },
 };
