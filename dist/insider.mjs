@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=23';
+} from './insider-data.mjs?v=28';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=23';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=23';
-import { createInsiderSave } from './insider-save.mjs?v=23';
-import { createTradingAudio } from './insider-audio.mjs?v=23';
+} from './insider-engine.mjs?v=28';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=28';
+import { createInsiderSave } from './insider-save.mjs?v=28';
+import { createTradingAudio } from './insider-audio.mjs?v=28';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -29,77 +29,40 @@ const PILL_IDX = {
   white_powder: 4, dewormer: 5, relaxant: 6, cocktail: 7,
   sleeping_pill: 8, poison_pill: 9, ice: 10, digestive: 11,
 };
-function perkSpriteIdx(p) {
-  if (!p) return 6;
-  if (p.cursed) return 4;
-  if (/token|interest|antiwork|crowlike|consistent|runner/.test(p.id)) return 2;
-  if (/short|bear|reaper|contrarian|poacher/.test(p.id)) return 1;
-  if (/rapid|sprint|double|control|pay_to|feeder|one_trick/.test(p.id)) return 3;
-  if (/pharma|junky|hostile|gorilla/.test(p.id)) return 5;
-  if (/lock|risk|fomo|recycler|efficient/.test(p.id)) return 7;
-  if (/harmony|lucky|strategist|social/.test(p.id)) return 6;
-  return 0;
-}
+
 function perkShortLabel(p) {
   if (!p?.ko) return '';
   return p.ko.replace(/\s+/g, '').slice(0, 3);
 }
-// Artwork groups follow the 6 × 6 atlas in reading order.
-const artIndex = new Map([
-  'bull_0 bull_1 bull_2',
-  'bear_0 bear_1 bear_2',
-  'calf',
-  'cub',
-  'bull_statue',
-  'bear_statue',
-  'bull_3 bull_4',
-  'bear_3 bear_4',
-  'bull_5 bull_6 bear_trap',
-  'bear_5 bear_6 bull_trap',
-  'bull_8 bull_10',
-  'bear_8 bear_10',
-  'the_greedy the_expert trade_guru bribe',
-  'the_whale bottom_fisher',
-  'banker futures inflation_c',
-  'the_reaper',
-  'scale_in leverage_2 alpha repeater overcharge level_up',
-  'noise null_card reset_card',
-  'chimp devolution',
-  'champ the_tribe monkey_biz apes',
-  'the_kong wukong',
-  'dove humanism',
-  'hawk early_bird',
-  'sleeping_owl',
-  'swan',
-  'black_swan_c black_swan_u',
-  'dinosaur',
-  'icarus phoenix',
-  'breakthrough peak_season off_label trial recall',
-  'pandemic virus',
-  'third_wheel scrap waste salvage rust',
-  'reformism revolutionism fanatics rally dissent',
-  'chains factory knife_edge ratchet hammer pulley vice',
-  'extortion martial_law permit fine mandate ban',
-  'the_mirror new_normal',
-  'singularity chaos demand_shock_c supply_shock_c panic_buy panic_sell',
-].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
+// Common atlas in row order. The rare and collectible sheets use six columns.
+const commonCells = 'bull_0 bull_1 bull_2 bull_3 bull_4 bull_5 bull_6 calf bull_trap bear_0 bear_1 bear_2 bear_3 bear_4 bear_5 bear_6 cub bear_trap the_greedy the_expert bottom_fisher scale_in leverage_2 noise null_card champ chimp the_tribe monkey_biz trade_guru dove hawk early_bird sleeping_owl swan black_swan_c dinosaur off_label pandemic fanatics chaos demand_shock_c supply_shock_c inflation_c new_normal panic_buy panic_sell scrap waste salvage rust ratchet hammer pulley vice permit fine mandate ban rally dissent trial recall virus'.split(' ');
+const rareCells = 'bull_8 bull_10 bull_statue bear_8 bear_10 bear_statue the_whale banker the_reaper reset_card alpha singularity repeater overcharge apes devolution the_kong wukong black_swan_u icarus phoenix breakthrough peak_season third_wheel futures reformism humanism revolutionism chains factory knife_edge extortion martial_law bribe the_mirror level_up'.split(' ');
+const badgeCells = 'antiwork crowlike efficient final_sprint recycler strategist runners_up the_short feeder fomo hostile_takeover poacher risk_taker social_butterfly contrarian gorilla_mkt one_trick pay_to_work rapidfire harmony double_down consistent junky lucky control_freak pharmacist_plus speedrunner accelerate_plus cursed_rapid seeker_plus annihilate_plus box'.split(' ');
+const portraits = 'insider black_swan falling_knife ape plutocrat crowd flies hand big_pharma computer limitless'.split(' ');
+
+function sprite(sheet, cell, classes, columns = 6, rows = 6) {
+  if (cell < 0) return '';
+  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
+}
 
 function printArt(id) {
-  const cell = artIndex.get(id) ?? 0;
-  return '<span class="print-art" aria-hidden="true" style="background-position:' + (cell%6)*20 + '% ' + Math.floor(cell/6)*20 + '%"></span>';
+  const cell = rareCells.indexOf(id);
+  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 8, 8);
+  const gold = CARDS_BY_ID[id].rarity === 'unique';
+  return sprite('rare', cell, gold ? 'print-art foil gold-foil' : 'print-art foil');
 }
+
 
 function typeSpr(typeId, sm = false) {
   const idx = TYPE_IDX[typeId] ?? 0;
   return `<span class="spr-type${sm ? ' sm' : ''}" style="--spr-i:${idx}"></span>`;
 }
-function pillSpr(pillId) {
-  const idx = PILL_IDX[pillId] ?? 0;
-  return `<span class="spr-pill" style="--spr-i:${idx}"></span>`;
+function pillSpr(id) {
+  return sprite('faces', 18 + PILL_IDX[id], 'spr-pill');
 }
-function perkSpr(perkDef) {
-  const idx = perkSpriteIdx(perkDef);
-  return `<span class="spr-perk" style="--spr-i:${idx}"></span>`;
+function perkSpr(perk) {
+  if (!perk.id || perk.id === 'passive') return sprite('faces', portraits.indexOf(state.characterId), 'spr-perk');
+  return sprite('badges', badgeCells.indexOf(perk.id), 'spr-perk');
 }
 
 function cardShortBadge(def, inst) {
@@ -135,7 +98,7 @@ function cardShortBadge(def, inst) {
 }
 
 function getComboProgressText(state, comboCount) {
-  if (comboCount > 0) return `<span class="combo-pill active">⚡ 5+ 콤보 ×${comboCount} (2회 발동!)</span>`;
+  if (comboCount > 0) return `<span class="combo-pill active">⚡ 콤보 ${comboCount}개 · 추가 발동 +1</span>`;
   const counts = {};
   for (const q of state.queue) {
     const d = CARDS_BY_ID[q.cardId];
@@ -256,7 +219,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=23'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=28'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -401,6 +364,34 @@ function syncMusic() {
 }
 
 // --- Rendering with Error Boundary ---
+// A repaint, a queue reorder or a locked card should not replay the deal.
+let lastDay, lastQueue = new Set();
+function dealQueue() {
+  if (animating || reportScreen || state.phase !== 'market' || tutStep >= 0) return;
+  const cards = app.querySelectorAll('.queue-row .q-card');
+  if (!cards.length) return;
+  const nextDay = lastDay !== state.totalDay;
+  let n = 0;
+  cards.forEach((card, i) => {
+    const {uid, locked} = state.queue[i];
+    if (lastQueue.has(uid) && (!nextDay || locked)) return;
+    card.style.setProperty('--deal-delay', Math.min(n++, 9) * 23 + 'ms');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.classList.add('dealt');
+    // Only the back's animation marks a completed or interrupted deal.
+    const finish = event => {
+      if (event.animationName !== 'turn-face' || event.target !== card) return;
+      card.classList.remove('dealt');
+      card.removeEventListener('animationend', finish);
+      card.removeEventListener('animationcancel', finish);
+    };
+    card.addEventListener('animationend', finish);
+    card.addEventListener('animationcancel', finish);
+  });
+  lastDay = state.totalDay;
+  lastQueue = new Set(state.queue.map(c => c.uid));
+}
+
 function render() {
   syncMusic();
   try {
@@ -410,6 +401,7 @@ function render() {
     } else {
       app.classList.add('is-play');
       renderGame();
+      dealQueue();
     }
   } catch (err) {
     console.error('[Insider Trading] render error, recovering to title:', err);
@@ -427,6 +419,7 @@ function render() {
 }
 
 function renderTitle() {
+  lastQueue.clear();
   const ch = CHARS_BY_ID[selChar] || CHARACTERS[0];
   const diff = DIFFS_BY_ID[selDiff] || DIFFICULTIES[0];
   const fsOn = isFullscreen();
@@ -436,7 +429,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v23 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v28 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -451,11 +444,11 @@ function renderTitle() {
       </div>
 
       <div class="hero-banner">
-        <img class="hero-art" src="insider-cover.webp?v=8" alt="인사이더 트레이딩" onerror="this.style.display='none'">
+        <img class="hero-art" src="insider-title.webp" alt="인사이더 트레이딩" onerror="this.style.display='none'">
         <div class="hero-copy">
           <h1>INSIDER TRADING</h1>
           <p>주식 차트를 카드로 조작해 매주 금요일 목표 금액을 달성하는 네온 CRT 덱빌딩 로그라이크.<br>
-          원작 실플레이 화면과 동일한 구조(상단 차트/애프터마켓 · 중앙 자산가치 · 하단 10장 큐 · 우측 특전/목표/잔고)로 제작되었습니다.</p>
+          같은 타입을 이어 콤보를 만들고, 종가를 예측해 거래하세요.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn-trade" style="min-height:42px;padding:6px 20px;font-size:14px" data-act="start-run">▶ 새 런 시작 (${esc(ch.ko)} · ${esc(diff.ko)})</button>
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
@@ -482,7 +475,7 @@ function renderTitle() {
           ${CHARACTERS.map(c => `
             <button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="color:${c.color}">${esc(c.ko)}</b>
+                <b style="color:${c.color}">${sprite("faces", portraits.indexOf(c.id), "portrait")} ${esc(c.ko)}</b>
                 <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">${esc(c.badge)}</span>
               </div>
               <div style="font-size:11px;font-weight:700;color:var(--gold)">${esc(c.passiveName)}</div>
@@ -673,7 +666,7 @@ function renderGame() {
                 const leftPct = ((p.slot + 0.5) / qLen) * 100;
                 return `<div class="q-card-pop ${p.cls}" style="left:${leftPct.toFixed(2)}%" data-cpop="${p.id}">${esc(p.text)}</div>`;
               }).join('')}
-              ${animComboBanner ? `<div class="queue-combo-banner">${esc(animComboBanner)}</div>` : ''}
+              ${animComboBanner ? `<div class="queue-combo-banner">${comboMask.filter(Boolean).length}장 콤보 <b>+1회</b></div>` : ''}
             </div>
             <div class="card-detail-bar ${selDef ? 'has-sel' : ''}">
               ${selDef ? `<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : t.queueHint}
@@ -934,6 +927,7 @@ function renderAftermarketInside() {
           <span class="draft-status">${ready ? '✓ 선택 완료' : '레드 '+d.pickedRed+' · 그린 '+d.pickedGreen}</span>
         </div>
       </div>
+      <div class="market-art" aria-hidden="true"></div>
       <div class="shop-strip">
         ${s.pills.map((item, i) => {
           const p = PILLS_BY_ID[item.pillId];
@@ -1003,6 +997,7 @@ function renderWeekEndInside() {
   const isEn = (meta.lang || 'ko') === 'en';
   return `
     <div class="am-inside ${isWin ? 'is-victory' : (isOver ? 'is-gameover' : '')}" style="align-items:center;justify-content:center;text-align:center">
+      ${isWin || isOver ? `<div aria-hidden="true" class="final-art ${isWin ? 'won' : 'lost'}"></div>` : ''}
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
@@ -1563,6 +1558,9 @@ function showCodexModal() {
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:5px">
       ${PERKS.map(p => `<div style="display:flex;align-items:center;gap:6px;padding:4px;border:1px solid ${p.cursed ? 'var(--purple)' : 'var(--neon-dim)'};border-radius:4px;font-size:10.5px">${perkSpr(p)}<div><b style="color:${p.cursed ? 'var(--purple)' : 'var(--gold)'}">${esc(p.ko)}</b><br><span style="color:var(--muted)">${esc(p.desc)}</span></div></div>`).join('')}
     </div>
+    <details><summary>알약 도감 (${PILLS.length})</summary>
+      ${PILLS.map(p => `<p class="pill-entry">${pillSpr(p.id)}<span><b>${esc(p.ko)}</b> · ${esc(p.desc)}</span></p>`).join('')}
+    </details>
   `;
   openModal('COLLECTION (도감)', html);
 }
@@ -1641,13 +1639,14 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); return; }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); dealQueue(); return; }
   if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
   if (act === 'tut-next') {
     sfx.click();
     if (tutStep >= TUTORIAL_STEPS.length - 1) { tutStep = -1; meta.tutorialDone = true; persist(); }
     else tutStep++;
     renderTutorialOverlay();
+    dealQueue();
     return;
   }
   if (act === 'toggle-fs') { toggleFullscreen(); return; }
@@ -1774,11 +1773,11 @@ document.addEventListener('click', (e) => {
     selectedSlot = -1;
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     animLog = '개장 기다리는 중...';
+    tutStep = meta.tutorialDone ? -1 : 0;
     persist();
     render();
     sfx.bell();
     if (!meta.tutorialDone) {
-      tutStep = 0;
       meta.tutorialDone = true;
       persist();
       renderTutorialOverlay();

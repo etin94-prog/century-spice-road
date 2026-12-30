@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=13';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=13';
-import { createSave } from './stock_deck_building-save.mjs?v=13';
+import * as E from './stock_deck_building-engine.mjs?v=16';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=16';
+import { createSave } from './stock_deck_building-save.mjs?v=16';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -150,49 +150,29 @@ const cardArt = {
   coveredcall:'M2 12A10 10 0 0 1 22 12ZM12 12V19Q12 23 8 20',
 };
 const icon = (c,id) => `<svg class="ico ${cardArt[id] ? 'unique-art' : ''} ${c.stance === 'bear' ? 'flip' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${cardArt[id] ?? ICON[c.type]}"/></svg>`;
-// Artwork groups follow the 6 × 6 atlas in reading order.
-const artIndex = new Map([
-  'split avgdown halfsell',
-  'conviction',
-  'allin',
-  'pyramid',
-  'takeprofit',
-  'cutloss liquidate',
-  'bullpush',
-  'bullherd bullarmy',
-  'theme chase sangtta hype gamma',
-  'bullindex indexfund',
-  'bulllock',
-  'bullrun rally',
-  'bearpush',
-  'bearherd beararmy bearraid',
-  'dump collapse downgrade',
-  'bearindex invfund',
-  'bearlock',
-  'bearpanic fearspread',
-  'flip swap contrarian rollover',
-  'report review shortreport',
-  'news rumor follow',
-  'payday cma bigbuy buyback',
-  'reserve overtime daytrade scalp shortday',
-  'deadcat dip',
-  'etf basis',
-  'lev margin',
-  'inverse inv2',
-  'divetf specialdiv',
-  'ccetf coveredcall',
-  'stoploss defense',
-  'futlong frenzy',
-  'futshort short shortadd bigshort',
-  'call',
-  'put protput',
-  'straddle',
-  'ipo bubble',
-].flatMap((group, cell) => group.split(' ').map(id => [id, cell])));
+// Common atlas in row order. The rare and collectible sheets use six columns.
+const commonCells = 'split conviction avgdown pyramid takeprofit cutloss liquidate daytrade follow bullpush bullherd theme bullindex bearpush bearherd rumor bearindex chase dump dip halfsell review reserve deadcat shortday shortadd etf lev inverse divetf futlong futshort call put report news stoploss cma payday'.split(' ');
+const rareCells = 'allin contrarian sangtta bullarmy bulllock bullrun beararmy bearlock bearpanic flip buyback shortreport swap hype rollover bearraid downgrade bigbuy rally bigshort fearspread indexfund specialdiv frenzy collapse defense bubble invfund basis gamma scalp inv2 ccetf straddle protput coveredcall margin short overtime ipo'.split(' ');
+const badgeCells = 'longterm diversify monitors scalper flow dividend isa optionpro marginvip beast safety fear compound bullhorn bearclaw trend earlybird longshort stamina purebull purebear thin thick combo whale salary onewell twoway research _ cashcall wire lock reroll insure shield'.split(' ');
+const portraits = 'ant bear value venture income deriv'.split(' ');
+
+function sprite(sheet, cell, classes, columns = 6, rows = 6) {
+  if (cell < 0) return '';
+  return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
+}
 
 function printArt(id) {
-  const cell = artIndex.get(id) ?? 0;
-  return '<span class="print-art" aria-hidden="true" style="background-position:' + (cell%6)*20 + '% ' + Math.floor(cell/6)*20 + '%"></span>';
+  const cell = rareCells.indexOf(id);
+  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 6, 7);
+  const gold = CARDS[id].only || CARDS[id].rarity === 3;
+  // The four remaining exclusive cards occupy the last row of the portrait sheet.
+  if (cell >= 36) return sprite('faces', cell - 6, 'print-art foil gold-foil');
+  return sprite('rare', cell, gold ? 'print-art foil gold-foil' : 'print-art foil');
+}
+
+
+function badge(id) {
+  return sprite('badges', badgeCells.indexOf(id), 'badge-art');
 }
 
 function cardHtml(id, attrs = '', extra = '') {
@@ -221,14 +201,14 @@ function posTags(p) {
 function titleScreen() {
   const chars = Object.entries(CHARACTERS).map(([id, c]) => `
     <button type="button" class="char ${ui.character === id ? 'on' : ''}" data-act="char" data-arg="${id}" aria-pressed="${ui.character === id}">
-      ${printArt(({ant:"bullpush",bear:"bearpush",value:"divetf",venture:"theme",income:"ccetf",deriv:"straddle"})[id])}<strong>${c.name}</strong><span>시드 ${won(c.cash)}</span><p>${c.desc}</p>
+      ${sprite('faces', 12 + portraits.indexOf(id), 'print-art')}<strong>${c.name}</strong><span>시드 ${won(c.cash)}</span><p>${c.desc}</p>
       ${c.relics.map((r) => `<em>원칙 · ${RELICS[r].name}</em>`).join('')}
       <span class="clears" aria-label="클리어 기록">${Object.entries(DIFFICULTIES).map(([d, v]) => `<i class="${meta.clears[id + ':' + d] ? 'done' : ''}">${v.name}${meta.clears[id + ':' + d] ? ' ✓' : ''}</i>`).join('')}</span>
     </button>`).join('');
   const day = today(), dl = meta.daily?.date === day ? meta.daily : null;
   const nCards = Object.keys(CARDS).length, nRelics = Object.keys(RELICS).length;
   return `<section class="title">
-    <header class="hero"><img src="stock_deck_building-cover.svg?v=13" alt="" width="120" height="120"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
+    <header class="hero"><img src="stock_deck_building-title.webp" alt="" width="758" height="500"><div><p class="eyebrow">국내 증시 덱빌딩 로그라이크</p><h1>주식 대난투</h1><p class="tag">여의도 8주 생존기 — 주문 카드로 덱을 짜고, 매주 금요일 목표 자산을 넘기세요.</p></div></header>
     <div class="chars" role="group" aria-label="투자자 선택">${chars}</div>
     <div class="diffs" role="group" aria-label="난이도 선택">${Object.entries(DIFFICULTIES).map(([id, d]) => `<button type="button" class="btn small ${ui.difficulty === id ? 'on' : ''}" data-act="diff" data-arg="${id}" aria-pressed="${ui.difficulty === id}" title="${d.desc}">${d.name}</button>`).join('')}<small>${DIFFICULTIES[ui.difficulty].desc}</small></div>
     <div class="title-actions">
@@ -330,12 +310,12 @@ function playScreen(st) {
         <div class="market">${tiles}</div>
       </div>
       <div class="col">
-        <h2 class="h">보유 포지션 <small>${st.relics.length ? '투자 원칙 ' + st.relics.map((r) => `<button type="button" class="relic" data-act="relic" data-arg="${r}">${RELICS[r].name}</button>`).join('') : ''}</small></h2>
+        <h2 class="h">보유 포지션 <small>${st.relics.length ? '투자 원칙 ' + st.relics.map((r) => `<button type="button" class="relic" data-act="relic" data-arg="${r}">${badge(r)}${RELICS[r].name}</button>`).join('') : ''}</small></h2>
         <ul class="positions">${rows}</ul>
         ${!cl && st.positions.length<=2 && ui.focusAsset ? `<div class="focus-chart"><b>${DEF[ui.focusAsset].name} · 일봉</b>${candles(E.assetOf(st,ui.focusAsset).hist)}</div>` : ''}
       </div>
     </div>
-    ${st.items.length ? `<div class="items" role="group" aria-label="찬스"><small>찬스</small>${st.items.map((id, i) => `<button type="button" class="item" data-act="item" data-arg="${i}" title="${ITEMS[id].text}"><b>${ITEMS[id].name}</b> ${ITEMS[id].text}</button>`).join('')}</div>` : ''}
+    ${st.items.length ? `<div class="items" role="group" aria-label="찬스"><small>찬스</small>${st.items.map((id, i) => `<button type="button" class="item" data-act="item" data-arg="${i}" title="${ITEMS[id].text}">${badge(id)}<b>${ITEMS[id].name}</b> ${ITEMS[id].text}</button>`).join('')}</div>` : ''}
     <p class="guide" aria-live="polite">${cl ? '장 마감 · '+cl.title : guide}</p>
     ${cl ? `<div class="tape ${cl.kind}" role="status"><strong>${cl.title}</strong><span>${cl.text}</span><small>탭하여 건너뛰기</small></div>` : ''}
     <div class="hand" role="group" aria-label="손패" style="--n:${Math.max(2, st.hand.length)}">${hand}</div>
@@ -401,7 +381,7 @@ function modalHtml(m) {
         const ids = Object.keys(CARDS).filter((id) => CARDS[id].type === t);
         return `<h3 class="h">${TYPE_LABEL[t]} <small>${ids.filter((id) => meta.seen.cards[id]).length}/${ids.length}</small></h3><div class="grid">${ids.map((id) => meta.seen.cards[id] ? cardHtml(id, 'disabled') : '<div class="card unseen" aria-label="아직 못 본 카드">?</div>').join('')}</div>`;
       }).join('');
-      const rel = Object.keys(RELICS).map((id) => `<li class="${meta.seen.relics[id] ? '' : 'unseen'}"><strong>${meta.seen.relics[id] ? RELICS[id].name : '???'}</strong><p>${meta.seen.relics[id] ? RELICS[id].text : '아직 만나지 못한 원칙입니다.'}</p></li>`).join('');
+      const rel = Object.keys(RELICS).map((id) => `<li class="${meta.seen.relics[id] ? '' : 'unseen'}">${meta.seen.relics[id] ? badge(id) : ''}<strong>${meta.seen.relics[id] ? RELICS[id].name : '???'}</strong><p>${meta.seen.relics[id] ? RELICS[id].text : '아직 만나지 못한 원칙입니다.'}</p></li>`).join('');
       return `<h2 id="modal-title">도감</h2><p class="note">판에서 한 번이라도 본 카드와 원칙이 기록됩니다.</p>${groups}
         <h3 class="h">투자 원칙 <small>${Object.keys(meta.seen.relics).length}/${Object.keys(RELICS).length}</small></h3><ul class="shop codex-relics">${rel}</ul>
         <button type="button" class="btn primary" data-act="close">닫기</button>`;
@@ -414,7 +394,7 @@ function modalHtml(m) {
         <div style="overflow-x:auto"><table class="clear-table"><caption>투자자·난이도별 8주 생존</caption><thead><tr><th></th>${Object.values(DIFFICULTIES).map((d) => `<th scope="col">${d.name}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
         <button type="button" class="btn primary" data-act="close">닫기</button>`;
     }
-    case 'relic': { const r = RELICS[m.id]; return `<h2 id="modal-title">투자 원칙 · ${r.name}</h2><p class="big">${r.text}</p><button type="button" class="btn primary" data-act="close">닫기</button>`; }
+    case 'relic': { const r = RELICS[m.id]; return `<h2 id="modal-title">${badge(m.id)}투자 원칙 · ${r.name}</h2><p class="big">${r.text}</p><button type="button" class="btn primary" data-act="close">닫기</button>`; }
     case 'asset': {
       const a = E.assetOf(st, m.id), d = DEF[m.id];
       const held = st.positions.filter((p) => p.asset === m.id).reduce((s, p) => s + p.value, 0);
@@ -442,12 +422,12 @@ function modalHtml(m) {
       <button type="button" class="btn" data-act="reward" data-arg="-1">건너뛰기</button>`;
     case 'shop': {
       const s = st.shop;
-      return `<h2 id="modal-title">주말 상점</h2>
+      return `<h2 id="modal-title" class="market-art">주말 상점</h2>
         <p class="note">현금 <b>${won(st.cash)}</b> · 다음 주 목표 <b>${won(E.targetFor(st, st.week + 1))}</b> · 쓴 돈만큼 총자산이 줄어듭니다.</p>
         <ul class="shop">
-          ${s.relics.map((id) => `<li><div><strong>투자 원칙 · ${RELICS[id].name}</strong><p>${RELICS[id].text}</p></div><button type="button" class="btn small" data-act="buy-relic" data-arg="${id}" ${st.cash < RELICS[id].price ? 'disabled' : ''}>${won(RELICS[id].price)}</button></li>`).join('')}
-          ${(s.items ?? []).map((id) => `<li><div><strong>찬스 · ${ITEMS[id].name}</strong><p>${ITEMS[id].text} (보유 ${st.items.length}/3)</p></div><button type="button" class="btn small" data-act="buy-item" data-arg="${id}" ${st.cash < ITEMS[id].price || st.items.length >= 3 ? 'disabled' : ''}>${won(ITEMS[id].price)}</button></li>`).join('')}
-          ${s.card ? `<li><div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
+          ${s.relics.map((id) => `<li>${badge(id)}<div><strong>투자 원칙 · ${RELICS[id].name}</strong><p>${RELICS[id].text}</p></div><button type="button" class="btn small" data-act="buy-relic" data-arg="${id}" ${st.cash < RELICS[id].price ? 'disabled' : ''}>${won(RELICS[id].price)}</button></li>`).join('')}
+          ${(s.items ?? []).map((id) => `<li>${badge(id)}<div><strong>찬스 · ${ITEMS[id].name}</strong><p>${ITEMS[id].text} (보유 ${st.items.length}/3)</p></div><button type="button" class="btn small" data-act="buy-item" data-arg="${id}" ${st.cash < ITEMS[id].price || st.items.length >= 3 ? 'disabled' : ''}>${won(ITEMS[id].price)}</button></li>`).join('')}
+          ${s.card ? `<li>${printArt(s.card)}<div><strong>카드 · ${CARDS[s.card].name}</strong><p>${CARDS[s.card].text}</p></div><button type="button" class="btn small" data-act="buy-card" ${st.cash < s.cardPrice ? 'disabled' : ''}>${won(s.cardPrice)}</button></li>` : ''}
           <li><div><strong>카드 강화</strong><p>카드 한 종류를 강화합니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="upgrade-open" ${s.upgraded || st.cash < s.upgradePrice ? 'disabled' : ''}>${s.upgraded ? '완료' : won(s.upgradePrice)}</button></li>
           <li><div><strong>덱 정리</strong><p>덱에서 카드 1장을 뺍니다. 주말마다 한 번.</p></div><button type="button" class="btn small" data-act="remove-open" ${s.removed || st.cash < s.removePrice ? 'disabled' : ''}>${s.removed ? '완료' : won(s.removePrice)}</button></li>
           ${pivotRow(s)}
@@ -456,7 +436,8 @@ function modalHtml(m) {
     }
     case 'end': {
       const win = m.won;
-      return `<h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
+      return `<div aria-hidden="true" class="final-art ${win ? 'won' : 'lost'}"></div>
+        <h2 id="modal-title">${win ? '8주 생존 성공!' : `${m.week}주차에서 ${m.abandoned ? '포기' : '탈락'}`}</h2>
         ${m.abandoned ? '<p>이번 판을 종료했습니다.</p>' : `<p class="goal-gap">금요일 목표 ${won(m.target)} · <b class="${win?'up':'down'}">${m.gap<0 && win ? '안전마진으로 통과' : m.gap===0 ? '정확히 달성' : Math.abs(m.gap).toLocaleString('ko-KR')+'원 '+(m.gap<0?'부족':'초과')}</b></p>`}
         ${m.ledger.length ? `<h3 class="h">${m.week}주차 장 마감 손익</h3>
           <div class="week-pnl">${m.ledger.map(row=>`<div><small>${DAYS[row.d]}요일</small><b class="${tone(row.pnl)}">${row.pnl>0?'+':''}${won(row.pnl)}</b></div>`).join('')}</div>` : ''}
@@ -509,6 +490,47 @@ function coachTip() {
   return COACH.find(([id, , , when]) => !meta.tips[id] && when(st.hand)) ?? null;
 }
 
+// Draws append to the hand. A new day or a reroll replaces the array.
+let seenHand, dealtCount = 0;
+function dealHand() {
+  if (ui.screen !== 'play' || !st) { seenHand = null; return; }
+  if (ui.tour != null || ui.closing || ui.modal || st.phase !== 'play') return;
+  const first = seenHand === st.hand ? dealtCount : 0;
+  app.querySelectorAll('.hand [data-act="card"]').forEach((card, i) => {
+    if (i < first) return;
+    card.style.setProperty('--deal-delay', Math.min(i - first, 8) * 32 + 'ms');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.classList.add('dealt');
+    // Only the back's animation marks a completed or interrupted deal.
+    const finish = event => {
+      if (event.animationName !== 'turn-face' || event.target !== card) return;
+      card.classList.remove('dealt');
+      card.removeEventListener('animationend', finish);
+      card.removeEventListener('animationcancel', finish);
+    };
+    card.addEventListener('animationend', finish);
+    card.addEventListener('animationcancel', finish);
+  });
+  seenHand = st.hand;
+  dealtCount = st.hand.length;
+}
+
+function playTrail(id, from, target) {
+  if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = [...app.querySelectorAll('[data-act="asset"],[data-act="pos"]')]
+    .find(el => el.dataset.arg === String(target))?.getBoundingClientRect();
+  const x = from.left + from.width / 2, y = from.top + from.height / 2;
+  const trail = document.createElement('div');
+  trail.className = 'play-trail';
+  trail.innerHTML = printArt(id);
+  trail.style.left = x + 'px';
+  trail.style.top = y + 'px';
+  trail.style.setProperty('--dx', (to ? to.left + to.width / 2 - x : 0) + 'px');
+  trail.style.setProperty('--dy', (to ? to.top + to.height / 2 - y : -100) + 'px');
+  document.body.append(trail);
+  setTimeout(() => trail.remove(), 380);
+}
+
 function render() {
   app.innerHTML = ui.screen === 'play' && st ? playScreen(ui.closing?.snapshot ?? st) : titleScreen();
   if (ui.tour != null && ui.screen === 'play' && st) {
@@ -516,6 +538,7 @@ function render() {
     app.querySelector('.' + TOUR[ui.tour][0])?.classList.add('tour-on');
   }
   const tip = ui.screen === 'play' && !(ui.modal ?? phaseModal()) ? coachTip() : null;
+  if (!tip) dealHand();
   if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
@@ -554,12 +577,20 @@ function finishRun(abandoned = false) {
 
 function tryPlay(target) {
   const had = new Set(E.combos(st).list.map((c) => c.name + c.text));
+  const id = st.hand[ui.sel];
+  const from = app.querySelector('.hand .sel')?.getBoundingClientRect();
   const r = E.playCard(st, ui.sel, target);
+  if (r.ok) {
+    dealtCount = Math.max(0, dealtCount - 1);
+    playTrail(id, from, target);
+  }
   if (r.ok) { ui.sel = null; sfx.play(); persist(); } else sfx.bad();
   toast(r.msg);
   render();
   const fresh = r.ok ? E.combos(st).list.find((c) => !had.has(c.name + c.text)) : null;
-  if (fresh) burst(fresh.name + '!', fresh.text);
+  if (fresh) burst(fresh.name + '!', fresh.text, 'combo-hit');
+  else if (r.ok) app.querySelector('.streak')?.classList.add('boost');
+  return true;
 }
 
 // 화면 가운데에 잠깐 뜨는 큰 글씨
@@ -611,7 +642,7 @@ async function endDay() {
     await show('수급 '+(i+1)+'/'+flows.length+' · '+CARDS[flow.id].name,changes.slice(0,3).join(' · ')||'가격 제한 도달',Math.max(160,420-i*50),sfx.push);
   }
   frame.moves=report.moves;
-  await show('족보 배율',report.combos.map(c=>c.name+' '+c.text).join(' · ')||'추가 배율 없음',390,report.combos.length?sfx.combo:null);
+  await show('족보 배율',report.combos.map(c=>c.name+' '+c.text).join(' · ')||'추가 배율 없음',390,report.combos.length?sfx.combo:null,report.combos.length?'combo-hit':'');
   const limits=ASSETS.filter(a=>!a.index && report.moves[a.id]>=.30-1e-9);
   if(limits.length) await show('상한가',limits.map(a=>a.name).join(' · '),450,sfx.limit,'prize');
   if(report.jackpot) await show('옵션 대박','만기 지급액이 원금의 3배 이상',500,sfx.win,'prize');

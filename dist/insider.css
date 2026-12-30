@@ -48,23 +48,11 @@ button:disabled { opacity: 0.36; cursor: not-allowed; }
   image-rendering: pixelated; flex-shrink: 0;
 }
 .spr-type.sm { --spr-sz: 18px; }
-.spr-pill {
-  --spr-sz: 24px;
-  display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-items.webp?v=9');
-  background-repeat: no-repeat;
-  background-size: calc(var(--spr-sz) * 12) var(--spr-sz);
-  background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
-  image-rendering: pixelated; flex-shrink: 0;
-}
-.spr-perk {
-  --spr-sz: 28px;
-  display: inline-block; width: var(--spr-sz); height: var(--spr-sz);
-  background-image: url('insider-perks.webp?v=9');
-  background-repeat: no-repeat;
-  background-size: calc(var(--spr-sz) * 8) var(--spr-sz);
-  background-position: calc(var(--spr-i, 0) * var(--spr-sz) * -1) 0;
-  image-rendering: pixelated; flex-shrink: 0;
+.spr-pill { --spr-sz: 24px; }
+.spr-perk { --spr-sz: 28px; }
+.spr-pill,.spr-perk {
+  display:inline-block; width:var(--spr-sz); height:var(--spr-sz);
+  background-repeat:no-repeat;
 }
 
 #app { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
@@ -964,8 +952,8 @@ details summary { cursor:pointer }
 
 .print-art {
   display:block; flex:none; width:48px; aspect-ratio:1; border-radius:5px;
-  background-image:url('./insider-cards.webp');
-  background-size:600% 600%; image-rendering:pixelated; pointer-events:none;
+  background-image:url('./insider-common.webp');
+  background-size:800% 800%; image-rendering:pixelated; pointer-events:none;
   box-shadow:0 0 0 1px #0008, inset 0 0 0 1px #fffc8b50; overflow:hidden;
 }
 
@@ -987,3 +975,135 @@ details summary { cursor:pointer }
   .q-card .print-art,.d-card .print-art {width:23px;max-height:none}
 }
 body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art {width:23px}
+
+/* Illustrated collectibles */
+.print-art.rare-art {background-size:600% 600%;background-image:url('./insider-rare.webp')}
+.faces-art {background-image:url('./insider-faces.webp')}
+.badges-art {background-image:url('./insider-badges.webp')}
+.faces-art,.badges-art {
+  background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
+  vertical-align:middle; flex:none; pointer-events:none;
+}
+.print-art.foil {
+  position:relative; isolation:isolate; overflow:hidden;
+  box-shadow:0 0 0 1px #84fbff,0 0 6px #5de1ff66;
+}
+.print-art.gold-foil {box-shadow:0 0 0 1px #ffe487,0 0 7px #ffb32a99}
+.foil::after {
+  content:""; position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(116deg,#ba70ff44,transparent 34%,#42fff944 40%,#fff9 45%,#ffd34244 49%,#ff69de55 53%,transparent 61%,#7afff344) 50% 0 / 300% 100%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.q-card,.draft-cards,.deck-tile:hover,.album-entry:hover) .foil::after {animation:foil-light 5s ease-in-out infinite}
+}
+@keyframes foil-light {
+  0%,50% {background-position:100% 0}
+  95%,100% {background-position:0 0}
+}
+.portrait {display:inline-block;width:36px;height:36px;margin-right:4px}
+.pill-entry {display:flex;align-items:center;gap:10px}
+.pill-entry .spr-pill {--spr-sz:40px}
+
+/* Deck backs, shop and end-of-run scenes */
+:is([data-act="open-deck"],.deck-tab[data-tab="all"])::before {
+  content:""; display:inline-block; width:16px; height:22px; flex:none;
+  margin-right:5px; vertical-align:middle; transform:rotate(-6deg);
+  background:url('./insider-back.webp') center / contain no-repeat;
+  filter:drop-shadow(2px 1px 0 #091421); pointer-events:none;
+}
+.deck-tab[data-tab="all"]::before {width:28px;height:39px}
+.market-art,.final-art {
+  border-radius:7px; image-rendering:pixelated;
+  background:#07100f url('./insider-shop.webp') center 46% / cover no-repeat;
+  box-shadow:inset 0 0 0 1px #ffd97480;
+}
+.final-art {
+  position:relative; overflow:hidden; pointer-events:none; flex:none;
+  width:100%; height:clamp(74px,19dvh,178px);
+  background-size:auto 145%;
+}
+.final-art.won {background-image:url('./insider-win.webp');background-color:#261b0b}
+.final-art.lost {background-image:url('./insider-loss.webp');background-color:#160e20}
+@media (prefers-reduced-motion:no-preference) {
+  .final-art.won::before,.final-art.won::after {
+    content:""; position:absolute; left:20%; top:49%; width:4px; height:4px;
+    box-shadow:0 -42px #fff,28px -28px gold,42px 0 #fff,28px 28px gold,
+      0 42px #fff,-28px 28px gold,-42px 0 #fff,-28px -28px gold,
+      10px -24px #ffbc44,-24px 10px #ffbc44,24px 10px white,-10px -24px white;
+    animation:gold-burst 1.1s ease-out 2 both;
+  }
+  .final-art.won::after {left:79%;animation-delay:.32s}
+  .final-art.lost::after {
+    content:""; position:absolute; inset:0;
+    background:repeating-linear-gradient(#14051a99 0 2px,transparent 2px 5px);
+    animation:terminal-dim 1.25s steps(8) both;
+  }
+}
+@keyframes gold-burst {
+  from {transform:scale(.1)}
+  45% {opacity:1}
+  to {transform:scale(1.55) translateY(8px);opacity:0}
+}
+@keyframes terminal-dim {
+  0%,28% {opacity:0}
+  20% {opacity:1}
+  100% {opacity:.75;box-shadow:inset 0 0 28px 9px #0c0018}
+}
+.am-inside .market-art {flex:none;height:clamp(54px,10dvh,110px);background-size:auto 175%;background-color:#03150c}
+.am-inside .final-art {height:clamp(64px,14dvh,160px)}
+@media (prefers-reduced-motion:reduce) {.am-inside.is-victory {animation:none}}
+
+.am-inside:is(.is-victory,.is-gameover) h2 {font-size:clamp(16px,5vw,24px);word-break:keep-all}
+.am-inside .final-art.won {background-position:center 28%}
+
+/* Reveal the back only on a new draw. Keep card dimensions and input unchanged. */
+@media (prefers-reduced-motion:no-preference) {
+  .dealt > * {animation:deal-flip .34s ease-out var(--deal-delay) backwards}
+  .dealt::before {
+    content:""; position:absolute; inset:0; z-index:12; pointer-events:none; border-radius:inherit;
+    background:#101925 url('./insider-back.webp') center / 100% 100% no-repeat;
+    image-rendering:pixelated; animation:turn-face .34s ease-in var(--deal-delay) both;
+  }
+  .dealt:active::before {display:none}
+  @keyframes deal-flip {
+    0%,44% {rotate:y -90deg;opacity:0}
+    82% {translate:0 -2px;rotate:y -9deg}
+    100% {translate:0 0;rotate:y 0deg}
+  }
+  @keyframes turn-face {0% {translate:0 8px;rotate:y 0deg} 44%,100% {rotate:y 90deg;opacity:0}}
+  @keyframes boost-pop {
+    0% {scale:.8;filter:brightness(1.7)}
+    55% {scale:1.08}
+    100% {scale:1}
+  }
+  .q-card.active-tick .q-trig,.q-card.active-tick .print-art {animation:boost-pop .28s ease-out}
+}
+.queue-combo-banner {
+  background:repeating-linear-gradient(125deg,#28113c 0 6px,#311649 6px 12px);
+  border:2px solid #ffe89a; border-radius:6px;
+  box-shadow:0 4px #9b3959,0 7px #1b081e,0 0 22px #ffb44480;
+  color:#fff9d9; text-shadow:0 2px #832754; pointer-events:none;
+}
+
+.hero-banner {grid-template-columns:34% minmax(0,1fr);background:linear-gradient(110deg,#114233,#031a13 66%);padding:10px}
+.hero-art {aspect-ratio:758/500;object-fit:cover;max-width:none}
+.hero-copy h1 {font-size:clamp(22px,3vw,36px);text-shadow:2px 3px #076947,0 0 13px #11ff9b55}
+.crt-frame {background:linear-gradient(#00120ac2,#00120a78),url('./insider-board.webp') center / 100% 100% #03160b}
+.queue-combo-banner {font-size:clamp(17px,4vw,27px);animation-duration:.3s}
+.queue-combo-banner b,.q-card.active-tick .q-trig {background:#ffda61;color:#37143c;text-shadow:none;border-radius:4px;padding:1px 4px}
+@media(max-width:720px) {
+  .hero-banner {grid-template-columns:minmax(0,1fr);gap:8px}
+  .hero-art {height:clamp(110px,21dvh,176px);object-position:50% 37%}
+  .hero-copy p {font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .q-card.active-tick::after {
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 35%,#ffeca188 50%,transparent 65%) 100% 0 / 300% 100%;
+    animation:tick-glint .21s ease-out forwards;
+  }
+  @keyframes tick-glint {to {background-position:0 0}}
+}
+@media(prefers-reduced-motion:reduce) {
+  .queue-row :is(.q-card,.queue-combo-banner,.q-card-pop) {animation:none}
+}
