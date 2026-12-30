@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=20';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=20';
-import { createSave } from './stock_deck_building-save.mjs?v=20';
+import * as E from './stock_deck_building-engine.mjs?v=21';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=21';
+import { createSave } from './stock_deck_building-save.mjs?v=21';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -122,6 +122,32 @@ function collectReward(index, upgrade = false) {
   persist();
   (upgrade ? sfx.up : sfx.play)();
   if (id) queueMicrotask(() => showReceipt(printArt(id), CARDS[id].name, upgrade ? '★ 강화 완료' : '덱에 추가'));
+}
+
+
+// A discrete fill and a mark-to-market change are different events.
+function cashTag(delta, orders) {
+  if (!delta && orders <= 0) return;
+  const tag = document.createElement('strong');
+  tag.className = 'fill-ticket ' + (delta < 0 ? 'spent' : 'paid');
+  const amount = Math.abs(delta) < 10000 ? Math.abs(Math.round(delta)).toLocaleString('ko-KR')+'원' : won(Math.abs(delta));
+  tag.textContent = [delta ? '현금 '+(delta>0?'+':'−')+amount : '', orders>0?'주문권 +'+orders:''].filter(Boolean).join(' · ');
+  toastEl.append(tag);
+  app.querySelector('.cash b')?.classList.toggle('cash-hit',!!delta);
+  if (orders>0) app.querySelector('.energy b')?.classList.add('cash-hit');
+}
+
+function tallyProfit(value) {
+  const el = dialog.querySelector('.day-profit');
+  if (!el || !value || meta.speed===2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const start = performance.now();
+  const step = now => {
+    if (!el.isConnected) return;
+    const t = Math.max(0, Math.min(1,(now-start)/(meta.speed===1?180:420)));
+    el.textContent = (value>0?'+':'') + won(Math.round(value*(1-(1-t)**3)));
+    if (t<1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 function toast(msg) {
@@ -498,7 +524,7 @@ function playScreen(st) {
       const price = Math.max(1, Math.round(a.price * (1 + mv)));
       return `<button type="button" class="tile closing flash-${tone(mv)}" disabled>
         <span class="t-head"><strong>${d.name}</strong><small>${d.short}</small></span>
-        <span class="t-price ${tone(mv)}">${price.toLocaleString('ko-KR')} <small>${pct(mv)}</small></span>
+        <span class="t-price ${tone(mv)} quote-${tone(mv)}" style="--move:${Math.min(100,Math.abs(mv)*100/(d.index ? .08 : .30))}%">${price.toLocaleString('ko-KR')} <small>${pct(mv)}</small></span>
         ${spark([...a.hist,price])}
         <span class="flowline"><span class="sig ${tone(mv - pu)}">시장 ${pct(mv - pu, 1)}</span>${Math.abs(pu) > 1e-6 ? `<span class="press ${tone(pu)}">내 수급 ${pct(pu, 1)}p</span>` : ''}${lim ? `<span class="limit ${tone(mv)}">${d.index ? '서킷브레이커' : mv > 0 ? '상한가' : '하한가'}</span>` : ''}</span>
       </button>`;
@@ -690,7 +716,8 @@ function modalHtml(m) {
       const liq = r.items.filter((i) => /강제 청산|반대매매/.test(i.text)).length;
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${r.event ? `<div class="close-news">${marketArt(r.event)}${r.event.title}</div>` : ''}${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${items ? `<ul class="items">${items}</ul>` : ''}
-        <p class="sum"><span>오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
+        ${r.cashChange ? '<div class="settled-cash">마감 현금 변동 <b>'+(r.cashChange>0?'+':'')+won(r.cashChange)+'</b></div>' : ''}
+        <p class="sum"><span>오늘 손익 <b class="day-profit ${tone(r.pnl)}">${r.pnl>0?'+':''}${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
         ${we ? `${weeklyResults(r.week)}<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
         <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
     }
@@ -955,6 +982,7 @@ async function endDay() {
   ui.busy = true; ui.sel = null; hideToast();
   const snapshot = structuredClone(st);
   const report = E.endDay(st);
+  report.cashChange = st.cash - snapshot.cash;
   st.pendingReport = report;
   persist();
   sfx.bell();
@@ -1010,6 +1038,7 @@ async function endDay() {
   else if (report.weekEnd?.ok) sfx.goal();
   else (report.pnl >= 0 ? sfx.up : sfx.down)();
   render();
+  tallyProfit(report.pnl);
 }
 
 const actions = {
@@ -1073,6 +1102,7 @@ const actions = {
     if (was === 'end') ui.screen = 'title';
   },
   card(i) {
+    hideToast();
     i = Number(i);
     if (ui.sel === i) { if (E.validTargets(st, st.hand[i]).type === 'none') return tryPlay(null); ui.sel = null; }
     else { ui.sel = i; sfx.tap(); }
@@ -1091,8 +1121,14 @@ const actions = {
     return tryPlay(Number(id));
   },
   sell(id) {
+    const pos = st.positions.find(p=>p.id===Number(id));
+    const before = st.cash;
     const r = E.sellPosition(st, Number(id));
-    (r.ok ? sfx.play : sfx.bad)(); toast(r.msg); if (r.ok) persist();
+    if (!r.ok) { sfx.bad(); toast(r.msg); return; }
+    const net = st.cash - before - (pos.origCost ?? pos.cost);
+    sfx.play();
+    toast(E.posLabel(pos)+' 매도 · 원가 대비 '+(net>0?'+':'')+won(net));
+    persist();
   },
   end() { endDay(); return true; },
   reward(i) { collectReward(i); },
@@ -1113,8 +1149,13 @@ document.addEventListener('click', (e) => {
   if (ui.closing) { ui.skip = true; return; }
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
+  const prior = st;
+  const cash = st?.cash, orders = st?.energy;
   const handled = actions[el.dataset.act]?.(el.dataset.arg);
   if (handled !== true) render();
+  if (st && prior === st && !ui.busy && st.phase==='play' && toastEl.classList.contains('show')) {
+    cashTag(st.cash-cash, st.energy-orders);
+  }
 });
 // Esc는 닫아도 되는 창만 닫는다.
 dialog.addEventListener('cancel', (e) => {

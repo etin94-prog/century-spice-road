@@ -912,3 +912,39 @@ button:is(.btn,.foot-btn,.pill-btn,.tut-next):enabled:active {translate:0 2px;fi
 }
 dialog#modal[open] {border:2px solid var(--arcade);box-shadow:inset 0 0 0 3px #ffffff0b,0 5px 0 #07091a,0 12px 34px #0009}
 dialog#modal::backdrop {background:repeating-linear-gradient(#0001 0 2px,transparent 2px 5px),#010711ab}
+
+/* Fills use the game's own colors. Cash flow is distinct from return. */
+.fill-ticket {
+  --foil:#ffdd75;display:block;isolation:isolate;position:relative;
+  background:repeating-linear-gradient(120deg,#ffffff08 0 4px,transparent 4px 9px),#191727;
+  color:var(--foil);font:900 15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  padding:4px 10px;border:2px solid var(--foil);border-radius:5px;
+  text-shadow:0 2px #080a19;box-shadow:0 3px #0a0b17,inset 0 -3px #0004;
+  pointer-events:none
+}
+.fill-ticket.spent {--foil:#91ddff}
+.fill-ticket.loss {--foil:#ff858c}
+.fill-ticket::before,.fill-ticket::after {
+  content:"";position:absolute;width:9px;height:9px;background:var(--foil);left:-5px;top:-5px;
+  clip-path:polygon(33% 0,66% 0,66% 33%,100% 33%,100% 66%,66% 66%,66% 100%,33% 100%,33% 66%,0 66%,0 33%,33% 33%)
+}
+.fill-ticket::after {inset:auto -5px -5px auto}
+@keyframes register-hit {0%{filter:brightness(1.65);scale:.94}45%{scale:1.035}100%{scale:1;filter:brightness(1)}}
+@keyframes mint-star {from{scale:1.6;rotate:0deg}to{scale:1;rotate:90deg}}
+@media(prefers-reduced-motion:no-preference) {
+  .cash-hit,.fill-ticket,.day-profit,.settled-cash b {animation:register-hit .32s ease-out}
+  .fill-ticket::before,.fill-ticket::after {animation:mint-star .36s steps(5)}
+}
+
+#toast .fill-ticket {margin:5px 0 1px;font-size:14px}
+#toast:has(.fill-ticket) {bottom:clamp(128px,31dvh,220px)}
+.closing .t-price {position:relative;font-variant-numeric:tabular-nums}
+.closing .t-price::after {content:"";position:absolute;bottom:-2px;left:0;width:var(--move);height:3px;background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 7px);transform-origin:left}
+.closing .quote-down::after {left:auto;right:0;transform-origin:right}
+.settled-cash {color:#ffdf84;text-align:right;font-size:13px;font-weight:700}
+.day-profit,.settled-cash b {display:inline-block;font-variant-numeric:tabular-nums;text-shadow:0 2px #0009}
+@keyframes quote-step {from{scale:0 1}to{scale:1}}
+@media(prefers-reduced-motion:no-preference) {
+  .closing .t-price::after {animation:quote-step .23s steps(6)}
+  .closing .quote-up small,.closing .quote-down small {display:inline-block;animation:register-hit .24s ease-out}
+}
