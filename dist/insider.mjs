@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=31';
+} from './insider-data.mjs?v=32';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=31';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=31';
-import { createInsiderSave } from './insider-save.mjs?v=31';
-import { createTradingAudio } from './insider-audio.mjs?v=31';
+} from './insider-engine.mjs?v=32';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=32';
+import { createInsiderSave } from './insider-save.mjs?v=32';
+import { createTradingAudio } from './insider-audio.mjs?v=32';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -142,6 +142,10 @@ function zoomButton(def) {
 
 function showToast(msg) {
   toastEl.textContent = msg;
+  queueMicrotask(()=>{
+    const host = document.querySelector('dialog[open]') || document.body;
+    if (toastEl.parentElement !== host) host.append(toastEl);
+  });
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
@@ -210,6 +214,7 @@ function toggleLandscape() {
 const saveApi = createInsiderSave((remote) => {
   if (remote) {
     meta = remote;
+    earned = medals().map(([, ,n,max])=>n>=max);
     if (remote.run && !state) state = sanitizeRun(remote.run);
     document.body.classList.toggle('force-landscape', !!meta.landscape);
     render();
@@ -241,7 +246,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=31'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=32'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -335,6 +340,7 @@ function recordSeen(s) {
 }
 function persist() {
   recordSeen(state);
+  checkAwards();
   meta.run = (state && state.phase !== 'gameover') ? state : null;
   saveApi.save(meta);
 }
@@ -416,6 +422,7 @@ function dealQueue() {
 
 function render() {
   syncMusic();
+  enterScene(uiScreen === 'title' || !state ? 'title' : reportScreen ? 'report' : state.phase);
   try {
     if (uiScreen === 'title' || !state) {
       app.classList.remove('is-play');
@@ -458,7 +465,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v31 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v32 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -1397,6 +1404,7 @@ async function runAnimatedDay(mode) {
     if (!state.runCounted) { meta.runsPlayed++; meta.wins++;
       const key = state.characterId + '/' + state.difficultyId;
       meta.clears ??= {};
+      if (!meta.clears[key] && meta.wins > 1) unlockNotice(face(state.characterId), CHARS_BY_ID[state.characterId].ko + " · " + DIFFS_BY_ID[state.difficultyId].ko);
       meta.clears[key] = (meta.clears[key] || 0) + 1;
       state.runCounted = true; }
   } else if (rep.profit > 0 || mode === 'skip') {
@@ -1627,6 +1635,129 @@ function stake(index, cleared) {
   return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
 }
 
+
+// Cosmetic awards are derived from the existing save, including older runs.
+function medals() {
+  const found = meta.seenCards.length;
+  return [
+    ['수집가', '카드 15종 발견', found, 15],
+    ['시장 탐험가', '카드 30종 발견', found, 30],
+    ['첫 종소리', '첫 승리', meta.wins, 1],
+    ['전략가', '서로 다른 조합 3개 클리어', Object.values(meta.clears ?? {}).filter(n=>n>0).length, 3]
+  ];
+}
+
+function medalIcon(index) {
+  const colors = ['#5fe6bd','#86bcff','#ffca54','#ff98bb'];
+  const symbols = ['M5 4h4v1H6v4H5zM7 6h4v5H7z','M8 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1z','M5 4h6v3h-1v1H9v2h1v1H6v-1h1V8H6V7H5z','M4 5l2 2 2-3 2 3 2-2-1 5H5z'];
+  return `<svg class="medal" aria-hidden="true" viewBox="0 0 16 18" shape-rendering="crispEdges" fill="${colors[index]}">
+    <path fill="#c44654" d="M4 10h8v8l-4-3-4 3z"/><path d="M5 0h6v2h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2z"/>
+    <path fill="#272039" d="M5 2h6v2h2v6h-2v2H5v-2H3V4h2z"/><path d="${symbols[index]}"/><path fill="#fff6ca" d="M5 0h5v1H5zM3 2h2v1H3z"/></svg>`;
+}
+
+function medalShelf() {
+  return '<section class="medal-shelf" aria-label="업적">' + medals().map(([name,goal,n,max],i)=>
+    `<div class="${n>=max?'lit':''}">${medalIcon(i)}<span><b>${name}</b> ${n>=max?'✓':n+'/'+max}<small>${goal}</small></span></div>`
+  ).join('') + '</section>';
+}
+
+function checkAwards() {
+  const current = medals().map(([, ,n,max])=>n>=max);
+  const fresh = current.flatMap((yes,i)=>yes && !earned[i] ? [i] : []);
+  earned = current;
+  if (fresh.length) unlockNotice(medalIcon(fresh.at(-1)),fresh.map(i=>medals()[i][0]).join(' · '));
+}
+
+function unlockNotice(icon, label) {
+  queueMicrotask(()=>{
+    const note = document.createElement('aside');
+    note.className = 'unlock-note';
+    note.setAttribute('role','status');
+    note.innerHTML = icon + '<span><small>★ 해금 ★</small><strong></strong></span>';
+    note.querySelector('strong').textContent = label;
+    document.querySelector('.unlock-note')?.remove();
+    floatPanel(note);
+    const guide = document.querySelector('.coach,.tour,.tut-card');
+    const edge = guide?.getBoundingClientRect().bottom ?? 0;
+    if (edge && edge + note.offsetHeight + 100 < innerHeight) note.style.top = (edge+10)+'px';
+    else if (!document.querySelector('dialog[open]')) note.style.top = 'clamp(72px,18dvh,154px)';
+    setTimeout(()=>note.remove(),2600);
+  });
+}
+
+function floatPanel(panel) {
+  if (panel.showPopover) panel.popover = 'manual';
+  (document.querySelector('dialog[open]') || document.body).append(panel);
+  panel.showPopover?.();
+}
+
+let lastScene;
+function enterScene(key) {
+  if (key === lastScene) return;
+  lastScene = key;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const wipe = document.createElement('div');
+  wipe.className = 'scene-deal';
+  wipe.setAttribute('aria-hidden','true');
+  document.body.append(wipe);
+  setTimeout(()=>wipe.remove(),320);
+}
+
+function installHints(hints) {
+  const panel = document.createElement('div');
+  panel.id = 'action-hint';
+  panel.setAttribute('role','tooltip');
+  let timer, anchor, held, touching = false;
+  function hide() {
+    clearTimeout(timer);
+    panel.remove();
+    anchor?.removeAttribute('aria-describedby');
+    anchor = null;
+  }
+  function arm(e, touch=false) {
+    hide();
+    const btn = e.target.closest('button[data-act]');
+    const message = hints[btn?.dataset.act];
+    if (!message || btn.disabled) return;
+    anchor = btn;
+    timer = setTimeout(()=>{
+      if (!btn.isConnected) return;
+      if (touch) held = btn;
+      panel.textContent = message;
+      floatPanel(panel);
+      btn.setAttribute('aria-describedby',panel.id);
+      const r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
+      panel.style.left = Math.max(8,Math.min(innerWidth-w-8,r.left+(r.width-w)/2))+'px';
+      panel.style.top = (r.top>h+12 ? r.top-h-8 : Math.min(innerHeight-h-8,r.bottom+8))+'px';
+      timer = setTimeout(hide,3500);
+    },touch ? 480 : 320);
+  }
+  document.addEventListener('pointerover',e=>{ if(!touching && e.pointerType==='mouse') arm(e); });
+  document.addEventListener('pointerout',e=>{ if(!touching && e.pointerType==='mouse') hide(); });
+  document.addEventListener('focusin',e=>{ if(!held && e.target.matches(':focus-visible')) arm(e); });
+  document.addEventListener('pointermove',e=>{
+    if(touching && !held && e.pointerType==='mouse' && (e.movementX || e.movementY)) {
+      touching = false;
+      arm(e);
+    }
+  });
+  document.addEventListener('pointerdown',e=>{
+    touching = e.pointerType === 'touch';
+    held = null;
+    if(e.pointerType==='touch') arm(e,true); else hide();
+  });
+  document.addEventListener('pointerup',()=>{if(!held) hide();});
+  document.addEventListener('click',e=>{
+    if (held && held.contains(e.target) && e.detail) {
+      e.preventDefault(); e.stopImmediatePropagation();
+    } else hide();
+    held = null;
+  },true);
+  document.addEventListener('keydown',hide);
+  document.addEventListener('focusout',e=>{ if(e.target === anchor && !held) hide(); });
+  for(const event of ['scroll','resize','pointercancel']) window.addEventListener(event,hide,true);
+}
+
 function clearBoard() {
   const rows = roster.map(([id, name]) => {
     const counts = ranks.map(([diff]) => clearCount(id, diff));
@@ -1635,6 +1766,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
     <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table></section>`;
@@ -2065,7 +2197,11 @@ document.addEventListener('click', (e) => {
     persist();
     render();
   } else if (act === 'pick-conn') {
-    pickConnection(state, btn.dataset.type, btn.dataset.gift === '1'); sfx.combo(); persist(); render();
+    const type = btn.dataset.type;
+    if (pickConnection(state, type, btn.dataset.gift === '1').ok) {
+      sfx.combo(); persist(); render();
+      unlockNotice(typeSpr(type), TYPES[type].ko + ' 카드');
+    }
   } else if (act === 'inspect-perk') {
     const pk = state.perks.find(x => x.id === btn.dataset.id);
     const p = PERKS_BY_ID[btn.dataset.id];
@@ -2155,4 +2291,16 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+let earned = medals().map(([, ,n,max])=>n>=max);
+installHints({
+  "open-records": "업적과 캐릭터별 클리어 기록을 확인합니다.",
+  "open-help": "거래 방법과 콤보 규칙을 확인합니다.",
+  "open-options": "음량·배속·화면과 튜토리얼을 설정합니다.",
+  "open-codex": "발견한 카드와 효과를 검색합니다.",
+  "daily-seed": "오늘 날짜로 시작 조건을 맞춥니다.",
+  "bulletin": "이번 주 효과와 다음 주 예고를 확인합니다.",
+  "open-deck": "덱에 있는 카드를 종류별로 살펴봅니다.",
+  "go-title": "타이틀 화면으로 돌아갑니다.",
+  "start-run": "선택한 캐릭터와 난이도로 시작합니다."
+});
 render();
