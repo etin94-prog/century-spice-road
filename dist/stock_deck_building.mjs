@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=18';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=18';
-import { createSave } from './stock_deck_building-save.mjs?v=18';
+import * as E from './stock_deck_building-engine.mjs?v=19';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=19';
+import { createSave } from './stock_deck_building-save.mjs?v=19';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -439,7 +439,7 @@ function playScreen(st) {
     </header>
     <div class="board">
       <div class="col">
-        <button type="button" data-act="news" class="news ${st.event ? '' : 'quiet'}"><b>${st.event ? '오늘의 뉴스 · ' + st.event.title : '조용한 장'}</b> ${st.event ? st.event.hint : '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</button>
+        <button type="button" data-act="news" class="news ${st.event ? '' : 'quiet'}">${marketArt(st.event)}<b>${st.event ? '오늘의 뉴스 · ' + st.event.title : '조용한 장'}</b> ${st.event ? st.event.hint : '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</button>
         <div class="market">${tiles}</div>
       </div>
       <div class="col">
@@ -484,14 +484,15 @@ function profitTable(rows) {
 
 function modalHtml(m) {
   switch (m.type) {
-    case 'help': return `<h2 id="modal-title">용어 사전</h2><dl class="gloss">${GLOSSARY.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><button type="button" class="btn primary" data-act="close">닫기</button>`;
-    case 'menu': return `<h2 id="modal-title">메뉴</h2><div class="stack">
+    case 'help': return `<h2 id="modal-title">용어 사전</h2><input class="term-search" type="search" aria-label="용어 검색" placeholder="이름이나 설명으로 검색">
+      <dl class="gloss">${GLOSSARY.map(([k, v],i) => `<div><dt>${printArt(['protput','split','news','bullpush','chase','dip','rally','flip','pyramid','specialdiv','review','conviction','etf','lev','futlong','call','rollover','sangtta','takeprofit'][i])}${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p hidden class="no-terms">일치하는 용어가 없습니다.</p><button type="button" class="btn primary" data-act="close">닫기</button>`;
+    case 'menu': return `<h2 id="modal-title">${face(st.character)} ${CHARACTERS[st.character].name} · 메뉴</h2><div class="stack control-pad">
       <button type="button" class="btn primary" data-act="close">계속하기</button>
       <button type="button" class="btn" data-act="help">용어 사전</button>
       <button type="button" class="btn" data-act="tour-open">처음 안내 다시 보기</button>
       <button type="button" class="btn" data-act="deck">덱 보기</button>
-      <button type="button" class="btn" data-act="mute">소리 ${meta.muted ? '켜기' : '끄기'}</button>
-      <button type="button" class="btn" data-act="bgm" ${meta.muted ? 'disabled' : ''}>배경 음악 ${meta.bgm ? '끄기' : '켜기'}</button>
+      <button type="button" class="btn" data-act="mute" aria-pressed="${!meta.muted}">소리 ${meta.muted ? '켜기' : '끄기'}</button>
+      <button type="button" class="btn" data-act="bgm" aria-pressed="${!!meta.bgm && !meta.muted}" ${meta.muted ? 'disabled' : ''}>배경 음악 ${meta.bgm ? '끄기' : '켜기'}</button>
       <button type="button" class="btn" data-act="speed">마감 속도 · ${['보통','빠름','즉시'][meta.speed ?? 0]}</button>
       <button type="button" class="btn" data-act="volume" ${meta.muted ? 'disabled' : ''}>음량 · ${meta.volume >= 1 ? '크게' : meta.volume >= 0.6 ? '보통' : '작게'}</button>
       <button type="button" class="btn" data-act="title">타이틀로 (자동 저장)</button>
@@ -559,10 +560,10 @@ function modalHtml(m) {
       const moves = ASSETS.map((a) => `<li><span>${a.name}${Math.abs(r.pushed?.[a.id] ?? 0) > 1e-6 ? ` <small>내 수급 ${pct(r.pushed[a.id], 1)}p</small>` : ''}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
       const items = r.items.map((i) => `<li><span>${i.text}</span>${i.amount ? `<b class="${i.tone}">${won(i.amount)}</b>` : ''}</li>`).join('');
       const liq = r.items.filter((i) => /강제 청산|반대매매/.test(i.text)).length;
-      return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
+      return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${r.event ? `<div class="close-news">${marketArt(r.event)}${r.event.title}</div>` : ''}${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${items ? `<ul class="items">${items}</ul>` : ''}
         <p class="sum"><span>오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
-        ${we ? `<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
+        ${we ? `${weeklyResults(r.week)}<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
         <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
     }
     case 'reward': return `<h2 id="modal-title">${st.midweek ? '수요일 중간 보상' : '주말 스터디'} · 새 카드 1장</h2><p class="note">덱에 넣을 카드를 고르세요. 이미 가진 카드는 한 장 더 넣는 대신 강화할 수 있습니다.${st.midweek ? ' 지금 고른 카드는 이번 주에 바로 나옵니다.' : ''}</p>
@@ -592,8 +593,9 @@ function modalHtml(m) {
         <dl class="facts"><dt>최종 자산</dt><dd>${won(m.total)}</dd><dt>수익률</dt><dd class="${tone(m.ret)}">${pct(m.ret, 1)}</dd><dt>주문 횟수</dt><dd>${m.trades}회</dd><dt>강제 청산</dt><dd>${m.liquidations}회</dd><dt>시드 번호</dt><dd>${m.seed}</dd></dl>${m.firstClear ? `<p class="banner up">${m.firstClear} 첫 클리어!</p>` : ''}${m.daily ? `<p class="note">오늘의 장 · 최고 ${m.daily.bestWeek}주차 (${m.daily.tries}회 도전)</p>` : ''}
         <div class="stack">${win ? '<button class="btn primary" data-act="endless">무한 모드 · 9주차로</button>' : ''}<button type="button" class="btn primary" data-act="title">타이틀로</button><a class="btn" href="index.html">로비로</a></div>`;
     }
-    case 'news': return `<h2 id="modal-title">${st.event?.title ?? '조용한 장'}</h2>
-      <p class="big">${st.event?.hint ?? '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</p>
+    case 'news': return `<h2 id="modal-title">${st.week}주차 ${DAYS[st.day]}요일 · 오늘의 뉴스</h2>
+      <section class="news-sheet"><article>${marketArt(st.event)}<div><h3>${st.event?.title ?? '조용한 장'}</h3>
+      <p class="big">${st.event?.hint ?? '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</p></div></article></section>
       <button class="btn primary" data-act="close">확인</button>`;
     case 'confirm': return `<h2 id="modal-title">${m.title}</h2><p class="big">${m.text}</p><div class="stack"><button type="button" class="btn danger" data-act="${m.yes}">${m.label}</button><button type="button" class="btn primary" data-act="close">취소</button></div>`;
     default: return '';
@@ -608,6 +610,56 @@ function phaseModal() {
   return null;
 }
 
+// Align the guide to free space around the highlighted control, including rotated layouts.
+function placeGuide(panel, target) {
+  if (!panel || !target) return;
+  const box = target.getBoundingClientRect();
+  const {width, height} = panel.getBoundingClientRect();
+  const x = width / 2 + 10, y = height / 2 + 10;
+  const options = [
+    [innerWidth/2, innerHeight-y, innerHeight-box.bottom-height],
+    [innerWidth/2, y, box.top-height],
+    [x, innerHeight/2, box.left-width],
+    [innerWidth-x, innerHeight/2, innerWidth-box.right-width],
+  ];
+  const [left, top] = options.sort((a,b) => b[2]-a[2])[0];
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+
+function guideProgress(index, length) {
+  return `<span class="guide-steps" aria-hidden="true">${Array.from({length},(_,i)=>`<i class="${i<=index?'lit':''}"></i>`).join('')}</span>`;
+}
+
+function weeklyBoard(rows, currency) {
+  if (!rows.length) return '';
+  const peak = Math.max(1, ...rows.map(r => Math.abs(r.amount)));
+  const signed = n => (n > 0 ? '+' : '') + currency(n);
+  return `<section class="weekly-board"><header>일별 손익 <strong>합계 ${signed(rows.reduce((sum,r)=>sum+r.amount,0))}</strong></header>
+    ${rows.map(({label,amount},i)=>`<div class="day-result ${amount<0?'negative':amount>0?'positive':'even'}">
+      <span>${label}</span><span class="day-track" aria-hidden="true"><i style="width:${Math.abs(amount)*50/peak}%;--delay:${i*65}ms"></i></span>
+      <b>${signed(amount)}</b></div>`).join('')}</section>`;
+}
+
+const marketIcons = 'export foreign_buy foreign_sell rate earnings rights theme trial order valueup shortban shortback taxsell pension comeback warning ants global aiboom fx strike hallyu pf msci rally'.split(' ');
+function marketArt(event) {
+  return event ? sprite('events', marketIcons.indexOf(event.id),'bulletin-art',5,5) : printArt('news');
+}
+
+function weeklyResults(week) {
+  return weeklyBoard((st.log ?? []).filter(row => row.w === week).map(row => ({
+    label: DAYS[row.d] + '요일', amount: row.pnl
+  })), won);
+}
+
+function positionTour() {
+  if (ui.tour == null) return;
+  const target = app.querySelector('.tour-on');
+  target?.scrollIntoView({block:'nearest'});
+  placeGuide(app.querySelector('.tour'), target);
+}
+window.addEventListener('resize', positionTour);
+
 const TOUR = [
   ['market', '종목과 신호', '코스피와 종목 여섯 개가 매일 움직입니다. 화살표는 오늘 등락 예상인데, 대체로 맞지만 틀릴 수 있습니다. 타일을 누르면 일봉 차트가 나옵니다.'],
   ['hand', '카드로 주문하고 주가를 민다', '카드 왼쪽 위 숫자만큼 주문권을 씁니다. 주문 카드로 포지션을 잡고, 수급 카드(황소·곰)로 오늘 주가를 직접 밉니다. 카드를 누른 뒤 빛나는 종목을 누르세요.'],
@@ -616,10 +668,19 @@ const TOUR = [
   ['goal', '금요일 목표', '금요일 장 마감 때 총자산이 목표를 넘어야 다음 주로 갑니다. 수요일과 금요일에 카드를 고르고, 주말 상점에서 원칙·찬스·강화를 삽니다.'],
   ['foot', '장 마감', '낼 카드를 다 냈으면 장 마감을 누르세요. 용어가 궁금하면 왼쪽 위 메뉴의 용어 사전을 보세요.'],
 ];
+dialog.addEventListener('input', e => {
+  if (!e.target.matches('.term-search')) return;
+  const query = e.target.value.trim().toLowerCase();
+  for (const entry of dialog.querySelectorAll('.gloss > div')) {
+    entry.hidden = !entry.textContent.toLowerCase().includes(query);
+  }
+  dialog.querySelector('.no-terms').hidden = !!dialog.querySelector('.gloss > div:not([hidden])');
+});
+
 function tourHtml() {
   const [, title, text] = TOUR[ui.tour];
-  return `<aside class="tour" role="dialog" aria-label="처음 안내"><strong>${ui.tour + 1}/${TOUR.length} · ${title}</strong><p>${text}</p>
-    <div><button type="button" class="btn small" data-act="tour-skip">건너뛰기</button><button type="button" class="btn small primary" data-act="tour-next">${ui.tour === TOUR.length - 1 ? '시작하기' : '다음'}</button></div></aside>`;
+  return `<aside class="tour" role="dialog" aria-label="처음 안내"><strong>${face(st.character)} ${ui.tour + 1}/${TOUR.length} · ${title}</strong>${guideProgress(ui.tour,TOUR.length)}<p>${text}</p>
+    <div><button type="button" class="btn small" data-act="tour-skip">건너뛰기</button>${ui.tour ? '<button type="button" class="btn small" data-act="tour-prev">이전</button>' : ''}<button type="button" class="btn small primary" data-act="tour-next">${ui.tour === TOUR.length - 1 ? '시작하기' : '다음'}</button></div></aside>`;
 }
 
 // 처음 만나는 상품·상황을 그 자리에서 한 번만 설명한다. 본 것은 meta.tips에 남는다.
@@ -686,10 +747,11 @@ function render() {
   if (ui.tour != null && ui.screen === 'play' && st) {
     app.insertAdjacentHTML('beforeend', tourHtml());
     app.querySelector('.' + TOUR[ui.tour][0])?.classList.add('tour-on');
+    positionTour();
   }
   const tip = ui.screen === 'play' && !(ui.modal ?? phaseModal()) ? coachTip() : null;
   if (!tip) dealHand();
-  if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
+  if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${face(st.character)} ${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
     const sameShop = dialog.open && dialog.classList.contains('m-shop') && m.type === 'shop';
@@ -855,6 +917,7 @@ const actions = {
   help() { ui.modal = { type: 'help' }; },
   diff(id) { ui.difficulty = id; meta.difficulty = id; store.save(meta); sfx.tap(); },
   'tour-next'() { ui.tour = ui.tour >= TOUR.length - 1 ? null : ui.tour + 1; sfx.tap(); },
+  'tour-prev'() { ui.tour = Math.max(0,ui.tour-1); sfx.tap(); },
   'tour-skip'() { ui.tour = null; },
   'coach-ok'(id) { meta.tips ??= {}; meta.tips[id] = 1; persist(); sfx.tap(); },
   'tour-open'() { ui.modal = null; ui.tour = 0; },

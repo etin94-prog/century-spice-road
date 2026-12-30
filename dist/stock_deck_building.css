@@ -786,3 +786,74 @@ dialog:is(.m-codex,.m-records) {width:min(780px,calc(100vw - 24px))}
 dialog:is(.m-records,.m-codex,.m-deck:has(.album)) > .btn[data-act="close"] {position:sticky;bottom:0;z-index:4;box-shadow:0 4px 10px #0009}
 dialog:has(.album) .album-tools {top:-10px}
 .album-tools label {white-space:nowrap}
+
+/* Market bulletins, guide panels and Friday statements */
+.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./stock_deck_building-events.webp') no-repeat;background-size:500% 500%}
+.news-sheet {display:grid;gap:10px}
+.news-sheet article,.field-guide article,.settings-head {
+  display:flex;align-items:center;gap:12px;padding:12px;
+  background:repeating-linear-gradient(120deg,#171a32 0 7px,#1d203a 7px 14px);
+  border:1px solid #b4945e;border-radius:7px;box-shadow:0 3px #573544;
+  color:#eff2ff;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere
+}
+.news-sheet :is(.bulletin-art,.print-art) {width:clamp(74px,19vw,122px);box-shadow:0 0 0 2px #ffe5ac,0 4px #965132}
+.news-sheet h3 {font-size:18px;color:#ffda79;margin:3px 0}
+.news-sheet small {color:#85e8bd}
+.news-sheet p,.field-guide p {margin:4px 0;font-size:14px}
+.guide-steps {display:flex;gap:4px;padding:4px 0}
+.guide-steps i {height:5px;flex:1;background:#4a455d;border-radius:1px}
+.guide-steps .lit {background:#ffda70;box-shadow:0 1px #dd6b4d}
+.weekly-board {
+  display:grid;width:100%;flex:none;gap:4px;padding:9px;box-sizing:border-box;
+  border:1px solid #b59563;border-radius:7px;background:#111728;
+  font-size:13px;font-variant-numeric:tabular-nums;color:#eff3ff;text-align:left;
+}
+.weekly-board header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#ffde84;border-bottom:1px dashed #686381;padding:2px 2px 7px;font-weight:800}
+.day-result {display:grid;align-items:center;grid-template-columns:auto minmax(36px,1fr) minmax(72px,auto);gap:8px;min-height:22px}
+.day-result b {text-align:right;color:var(--tone,#abbad2)}
+.day-result.positive {--tone:#ff888e}
+.day-result.negative {--tone:#82bcff}
+.day-track {height:10px;position:relative;background:repeating-linear-gradient(90deg,#293049 0 8px,#181f32 8px 10px)}
+.day-track::after {content:"";width:2px;position:absolute;top:-3px;bottom:-3px;left:50%;background:#ffebba}
+.day-track i {display:block;position:absolute;left:50%;height:100%;background:var(--tone);transform-origin:left;box-shadow:inset 0 -3px #0003}
+.negative .day-track i {left:auto;right:50%;transform-origin:right}
+@media(prefers-reduced-motion:no-preference) {
+  .day-track i {animation:tally .36s ease-out var(--delay) backwards}
+  .news-sheet article > :first-child {animation:inspect-card .23s ease-out}
+}
+@media(max-width:420px) {
+  .news-sheet article {padding:9px;gap:9px}
+  .day-result {font-size:12px;gap:5px}
+}
+
+.news::before {display:none}
+.news :is(.print-art,.bulletin-art),.close-news .bulletin-art {display:inline-block;vertical-align:middle;width:20px;margin-right:6px}
+.close-news {display:flex;align-items:center;color:#ffdb84;font-size:14px}
+.close-news .bulletin-art {width:32px}
+.tour,.coach {color:#f2f3ff;background:repeating-linear-gradient(120deg,#171a32 0 7px,#1d203a 7px 14px);border:2px solid #ffda81;border-radius:8px;box-shadow:0 4px #a86545,0 12px 32px #000a;max-height:calc(100dvh - 22px);overflow:auto}
+.tour strong,.coach strong,.m-menu h2 {display:flex;align-items:center;gap:10px;color:#ffe292}
+.tour .print-art,.coach .print-art,.m-menu .print-art {width:40px}
+.tour .btn,.coach .btn {background:#312c46;color:#eaeaff;border-color:#787a98}
+.tour .btn.primary,.coach .btn.primary {background:#ffdc7b;color:#241622}
+.tour p {line-height:1.45}
+.control-pad {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.control-pad .btn {padding:8px 4px;font-size:14px;box-shadow:0 3px #090e19}
+.control-pad .primary {grid-column:1/-1}
+.control-pad [aria-pressed=true] {background:#133830;color:#aaf9d2;border-color:#4e9c83}
+.control-pad [data-act=volume],.control-pad [data-act=speed] {background:#342540;border-color:#966374;color:#ffe19a}
+.m-help .gloss {gap:9px}
+.gloss > div {padding:10px;background:#20283c;border:1px solid #434c69;border-radius:7px}
+.gloss dt {display:flex;gap:9px;align-items:center;margin:0 0 5px}
+.gloss dt .print-art {width:34px}
+.gloss dd {line-height:1.45;word-break:keep-all}
+.term-search {position:sticky;top:0;z-index:2;width:100%;font-size:16px;padding:10px;background:#111629;color:#fff;border:1px solid #f4ca7e;border-radius:6px}
+.m-help > .btn,.m-report > .btn {position:sticky;bottom:0;z-index:2}
+@media(max-height:500px) { .tour,.coach {max-height:calc(100dvh - 28px)} .tour .print-art {width:28px} }
+@media(max-height:740px) and (orientation:portrait) {.news :is(.print-art,.bulletin-art) {width:15px}}
+@media(max-height:700px) and (orientation:portrait) {
+  .m-report:has(.weekly-board) {gap:6px;padding:10px}
+  .m-report .weekly-board {padding:6px;gap:1px}
+  .m-report .day-result {min-height:19px}
+  .m-report .items {line-height:1.2;gap:2px}
+  .m-report .close-news .bulletin-art {width:24px}
+}
