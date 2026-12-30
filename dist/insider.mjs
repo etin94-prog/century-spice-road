@@ -2,19 +2,20 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=33';
+} from './insider-data.mjs?v=34';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
   finishAftermarket, canFinishAftermarket, buyPill, openPerkBox,
+  RARE_PLAYS, RARE_RATES, rareCandidates,
   pickPerk, skipPerkBox, proceedNextWeek, pickConnection,
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=33';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=33';
-import { createInsiderSave } from './insider-save.mjs?v=33';
-import { createTradingAudio } from './insider-audio.mjs?v=33';
+} from './insider-engine.mjs?v=34';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=34';
+import { createInsiderSave } from './insider-save.mjs?v=34';
+import { createTradingAudio } from './insider-audio.mjs?v=34';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -246,7 +247,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=33'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=34'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -465,7 +466,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v33 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v34 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -473,7 +474,7 @@ function renderTitle() {
           <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
           <button class="pill-btn" data-act="open-options">⚙ 옵션</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
-          <button class="pill-btn" data-act="open-records">기록</button>
+          <button class="pill-btn" data-act="open-records">기록 ★${Object.keys(meta.rareFinds || {}).length}/3</button>
           <button class="pill-btn" data-act="open-help">튜토리얼</button>
           ${canResume ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
@@ -552,6 +553,7 @@ function renderGame() {
   const displayBalance = animating && animBalance !== null ? animBalance : state.balance;
   const displayTokens = animating && animTokens !== null ? animTokens : state.tokens;
   const planning = !animating && state.phase === 'market';
+  const readyPlay = planning && rareCandidates(state).find(id=>id && state.rareBook?.[id]!==state.week);
   const mv = (planning ? estShares : activeShares) * displayPrice;
   const priceDelta = animating || state.phase === 'market'
     ? (state.openPrice > 0 ? ((displayPrice - state.openPrice) / state.openPrice) * 100 : 0)
@@ -587,7 +589,7 @@ function renderGame() {
       <div class="chart-status">
         <span>${esc(diff.ko)}</span>
         ${!animating && !reportScreen && state.phase==='market' ? '<b class="plan">'+esc(planLabel())+'</b>' : '<span class="mid">'+esc(animLog)+'</span>'}
-        <span>${esc(ch.ko)}</span>
+        ${readyPlay ? '<button class="rare-ready" data-act="rare-book">★ '+RARE_PLAYS[readyPlay][0]+'</button>' : '<span>'+esc(ch.ko)+'</span>'}
       </div>
     `;
   } else if (state.phase === 'aftermarket') {
@@ -847,7 +849,7 @@ function renderReportInside() {
   return `
     <div class="report-inside report-compact" data-act="close-report" style="cursor:pointer" title="확인 후 다음(토큰으로 구매)으로 이동">
       <div class="report-hero ${heroCls}">
-        <span class="report-hero-label">${heroLabel}</span>
+        ${rep.rarePlay ? rareResult(rep.rarePlay) : '<span class="report-hero-label">'+heroLabel+'</span>'}
         <strong class="report-hero-num" id="report-hero-num">${heroFinal}</strong>
         <span class="report-hero-sub">
           ${isSkip
@@ -1082,6 +1084,8 @@ function renderWeekEndInside() {
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
+      ${isWin || isOver ? nextChallenge(state.rareBook) : ''}
+      ${rareResult(state.lastReport?.rarePlay)}
       <p style="font-size:13px;margin:4px 0">
         보유 현금 <b>${formatMoney(ws.balance ?? state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
@@ -1143,6 +1147,7 @@ async function runAnimatedDay(mode) {
     return;
   }
   const rep = res.report;
+  recordRare(state, rep.rarePlay);
   app.querySelector('.chart-zone')?.scrollIntoView({block:'start',behavior:'instant'});
   animating = true;
   animTicks = rep.ticks || [];
@@ -1458,7 +1463,7 @@ function showOptionsModal() {
   const pSize = meta.popupSize || 'large';
   const curLang = meta.lang || 'ko';
   openModal('⚙ 옵션 (SETTINGS)', `
-    <div class="settings-head">${face(selChar)}<strong>거래 설정</strong></div>
+    <div class="settings-head">${face(selChar)}<strong>거래 설정</strong><button class="pill-btn" data-act="rare-book">★ 희귀 조합</button></div>
     <div class="opt-row">
       <span><b>언어 (Language)</b></span>
       <div style="display:flex;gap:6px">
@@ -1665,6 +1670,47 @@ function medalIcon(index) {
     <path fill="#272039" d="M5 2h6v2h2v6h-2v2H5v-2H3V4h2z"/><path d="${symbols[index]}"/><path fill="#fff6ca" d="M5 0h5v1H5zM3 2h2v1H3z"/></svg>`;
 }
 
+
+// The run keeps weekly eligibility. Only finds and personal bests persist across runs.
+function recordRare(run, hit) {
+  if (!hit) return;
+  const found = meta.rareFinds ??= {};
+  hit.first = !found[hit.id];
+  found[hit.id] = (found[hit.id] || 0) + 1;
+  meta.rareBest = Math.max(meta.rareBest || 0,Object.keys(run.rareBook).length);
+}
+
+function nextChallenge(book = {}) {
+  const keys = Object.keys(RARE_PLAYS);
+  const next = keys.find(k=>!meta.rareFinds?.[k]) || keys.find(k=>!book[k]);
+  return `<p class="rare-goal">★ 이번 판 ${Object.keys(book).length}/3 · ${next ? '다음 도전 '+RARE_PLAYS[next][0] : '전 조합 완성!'}</p>`;
+}
+
+function rareShelf(run) {
+  const entries = Object.entries(RARE_PLAYS);
+  const found = meta.rareFinds || {};
+  const ready = run?.phase === 'market' ? rareCandidates(run) : [];
+  const count = entries.filter(([id])=>found[id]).length;
+  const next = entries.find(([id])=>!found[id]);
+  return `<section class="rare-shelf">
+    <header>희귀 조합 <b>${count}/3 발견</b></header>
+    <small>이번 판에서 완성한 종류가 늘면 수익 보너스가 커집니다.</small>
+    <div class="rare-steps">${RARE_RATES.map((n,i)=>`<b class="${i<Object.keys(run?.rareBook||{}).length?'lit':''}">${i+1}종 +${n}%</b>`).join('')}</div>
+    ${entries.map(([id,[name,hint]],i)=>{
+      const paid = run && run.rareBook?.[id]===run.week;
+      const mark = paid ? '금주 완료' : ready.includes(id) ? '조건 충족' : found[id] ? Number(found[id])+'회' : '미발견';
+      return `<div class="rare-rule ${found[id]?'found':''}">${medalIcon(i+1)}<span><strong>${name}</strong><em>${mark}</em><small>${hint}</small></span></div>`;
+    }).join('')}
+    <small>장 마감 수익이 양수일 때 위에서부터 1개만 지급합니다. 조합마다 주 1회, 추가금은 반올림합니다.</small>
+    <footer>한 판 최고 ${Number(meta.rareBest || 0)}/3 · ${next?'다음 도전 '+next[1][0]:meta.rareBest===3?'전 조합 완성!':'한 판에 3종 도전'}</footer>
+  </section>`;
+}
+
+function rareResult(hit) {
+  if (!hit) return '';
+  return `<div class="rare-result">${hit.first?'★ 첫 발견':'★'} ${RARE_PLAYS[hit.id][0]} · +${hit.rate}% (${formatMoney(hit.bonus)})</div>`;
+}
+
 function medalShelf() {
   return '<section class="medal-shelf" aria-label="업적">' + medals().map(([name,goal,n,max],i)=>
     `<div class="${n>=max?'lit':''}">${medalIcon(i)}<span><b>${name}</b> ${n>=max?'✓':n+'/'+max}<small>${goal}</small></span></div>`
@@ -1776,6 +1822,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
     <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
@@ -1978,6 +2025,7 @@ document.addEventListener('click', (e) => {
     document.querySelector('#seed-input').value = seedInput;
     return;
   }
+  if (act === 'rare-book') { openModal('조합 수첩',rareShelf(state)); return; }
   if (act === 'open-records') { showRecords(); return; }
   if (act === 'open-codex') { showCodexModal(); return; }
   if (act === 'bulletin' && state) { showBulletin(); return; }

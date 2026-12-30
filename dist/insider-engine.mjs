@@ -4,7 +4,7 @@ import {
   TYPES, CONNECTION_TYPES, DIFFICULTIES, DIFFS_BY_ID,
   CHARACTERS, CHARS_BY_ID, CARDS, CARDS_BY_ID,
   PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=22';
+} from './insider-data.mjs?v=34';
 import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
@@ -445,6 +445,46 @@ export function closeRange(state) {
   return [Math.min(...prices), Math.max(...prices)];
 }
 
+export const RARE_RATES = [25, 50, 75];
+export function rareCandidates(state) {
+  const { groups, comboMask } = detectCombos(state, state.queue);
+  return [
+    new Set(groups.map(g=>g.type)).size >= 2 && 'twins',
+    state.queue.some((c,i)=>comboMask[i] && ['rare','unique'].includes(CARDS_BY_ID[c.cardId]?.rarity)) && 'prism',
+    groups.some(g=>g.end-g.start>=6) && 'line'
+  ];
+}
+
+export const RARE_PLAYS = {
+  "twins": [
+    "쌍둥이 엔진",
+    "서로 다른 타입의 콤보 2개 이상"
+  ],
+  "prism": [
+    "프리즘",
+    "콤보에 희귀·고유 카드 포함"
+  ],
+  "line": [
+    "일곱 별",
+    "같은 타입 콤보 7장 이상 연속"
+  ]
+};
+
+// Credit only the day's positive result, once per recipe per week.
+// Higher tiers require distinct recipes within this run.
+function settleCombo(run, ids, gain) {
+  if (!(gain > 0)) return null;
+  const book = run.rareBook ??= {};
+  const id = ids.find(key => key && book[key] !== run.week);
+  if (!id) return null;
+  const tier = Object.keys(RARE_PLAYS).filter(k=>book[k] || k===id).length;
+  const rate = RARE_RATES[tier-1];
+  const bonus = Math.round(gain * rate / 100);
+  if (!bonus) return null;
+  book[id] = run.week;
+  return { id, rate, bonus };
+}
+
 export function executeDay(state, mode = 'trade') {
   if (state.phase !== 'market') return { ok: false, reason: '거래 단계가 아님' };
   if (mode === 'skip' && !canSkipDay(state)) return { ok: false, reason: '이번 주는 SKIP 불가' };
@@ -474,6 +514,7 @@ export function executeDay(state, mode = 'trade') {
     state.tokens += getSkipReward(state);
   }
 
+  const candidates = rareCandidates(state);
   // Run full queue
   const { ticks, log, comboCount, marketValueBonus } = resolveQueue(state, mode, rng);
   const queueCashDelta = state.balance - startBalance;
@@ -495,6 +536,13 @@ export function executeDay(state, mode = 'trade') {
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   }
 
+  const rarePlay = settleCombo(state, candidates, profit);
+  if (rarePlay) {
+    state.balance += rarePlay.bonus;
+    profit += rarePlay.bonus;
+    pctReturn = +((profit / Math.max(1,startBalance))*100).toFixed(2);
+    log.push(RARE_PLAYS[rarePlay.id][0]+' +$'+rarePlay.bonus);
+  }
   // End-of-day perks & events
   const payToWork = getPerkCount(state, 'pay_to_work');
   if (payToWork > 0) state.tokens = Math.max(0, state.tokens - 10 * payToWork);
@@ -534,7 +582,7 @@ export function executeDay(state, mode = 'trade') {
     closePrice,
     shares: state.shares,
     comboCount,
-    marketValueBonus,
+    marketValueBonus, rarePlay,
     interestEarned,
     ticks,
     log,

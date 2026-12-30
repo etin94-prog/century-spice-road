@@ -1487,3 +1487,19 @@ dialog#modal::backdrop {background:repeating-linear-gradient(#0001 0 2px,transpa
   .chart-pop.fill-ticket {animation:register-hit .22s ease-out}
   .asset-bar:is(.quote-rise,.quote-fall) span:last-child {animation:register-hit .18s ease-out}
 }
+
+.rare-shelf {color:#f9f0d7;margin:10px 0;padding:10px;display:grid;gap:7px;text-align:left;border:2px solid #ffd47e;border-radius:8px;background:repeating-linear-gradient(125deg,#ffffff05 0 5px,transparent 5px 10px),#191930;box-shadow:0 4px #070917;font:700 14px/1.4 system-ui,sans-serif}
+.rare-shelf header,.rare-shelf footer {color:#ffdf8c}
+.rare-shelf header b,.rare-rule em {float:right;font-style:normal;color:#81eed5;font-size:12px}
+.rare-shelf small {display:block;color:#d0d6ef;font-size:12px;font-weight:500;word-break:keep-all}
+.rare-steps {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;font-size:12px}
+.rare-steps b {padding:5px 0;background:#393756;border-radius:4px}
+.rare-steps b.lit {color:#1b1420;background:#ffce5c;box-shadow:0 2px #af511e}
+.rare-rule {display:flex;align-items:center;gap:8px;border-bottom:1px dashed #726385;padding-bottom:6px}
+.rare-rule span {flex:1}
+.rare-rule:not(.found) svg {filter:grayscale(1);opacity:.6}
+.rare-shelf footer {font-size:12px}
+.rare-result {padding:4px;border-radius:4px;background:linear-gradient(115deg,#fff4b3,#ffcb56 65%,#ff9972);box-shadow:0 2px #9b4632;color:#211732;text-align:center;text-shadow:none;font:900 13px/1.3 system-ui,sans-serif;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.rare-result {animation:pin-award .28s ease-out}}
+button.rare-ready {color:#291629;background:#ffdc72;border:1px solid #ffefbe;box-shadow:0 2px #9b451e;border-radius:4px;font-size:12px;font-weight:900;line-height:1.25;padding:1px 5px;white-space:nowrap;cursor:pointer;flex:none}
+.rare-goal {margin:3px auto;color:#ffdf8c;text-align:center;font-size:13px;font-weight:bold}

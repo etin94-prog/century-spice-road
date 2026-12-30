@@ -478,4 +478,31 @@ test('Daily ledger tracks cash and resets on Monday',()=>{
   assert.equal(s.weekLedger.length,1);
   assert.equal(s.weekLedger[0].day,1);
 });
+function rareRun(cards, book) {
+  const s = createRun({ seed:'RARE' });
+  s.queue = cards.map((cardId,i)=>({uid:'rare'+i,cardId,bonusPct:0,bonusTriggers:0}));
+  if (book) s.rareBook = book;
+  return s;
+}
+test('Seven in a row pays on net gains once this week',()=>{
+  const ids=Array(7).fill('bull_1');
+  const a=executeDay(rareRun(ids),'trade').report;
+  const b=executeDay(rareRun(ids,{line:1}),'trade').report;
+  assert.equal(b.rarePlay,null);
+  assert.equal(a.rarePlay.id,'line');
+  assert.equal(a.profit,b.profit+Math.round(b.profit*.25));
+  assert.equal(executeDay(rareRun(Array(7).fill('bear_2')),'trade').report.rarePlay,null);
+  assert.equal(executeDay(rareRun(ids),'skip').report.rarePlay,null);
+});
+test('Rare and double combos scale across distinct recipes and reset weekly limit',()=>{
+  const s=rareRun(['bull_8',...Array(6).fill('bull_1')],{line:1});
+  const hit=executeDay(s,'trade').report.rarePlay;
+  assert.equal(hit.id,'prism'); assert.equal(hit.rate,50);
+  const t=rareRun([...Array(5).fill('bull_3'),...Array(5).fill('bear_1')],JSON.parse(JSON.stringify(s.rareBook)));
+  assert.equal(executeDay(t,'trade').report.rarePlay.rate,75);
+  assert.equal(t.rareBook.twins,1);
+  const u=rareRun(Array(7).fill('bull_1'),t.rareBook);
+  u.week=2;
+  assert.equal(executeDay(u,'trade').report.rarePlay.rate,75);
+});
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);
