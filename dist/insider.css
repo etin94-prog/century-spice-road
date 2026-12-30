@@ -1199,3 +1199,126 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
     to {scale:1.65;rotate:11deg;opacity:0}
   }
 }
+
+/* Character cards, stakes and collection */
+.stake-chip {
+  --chip:#8de8d5;display:inline-grid;place-items:center;flex:none;
+  width:26px;height:26px;border-radius:50%;box-sizing:border-box;
+  color:#fff9dc;border:3px dashed var(--chip);background:#18142a;
+  box-shadow:0 0 0 1px #070910,0 2px 0 1px #020609,inset 0 0 0 1px var(--chip);
+  font:bold 12px monospace;
+}
+.rank-1 {--chip:#91caff}.rank-2 {--chip:#a4e77d}.rank-3 {--chip:#f3da78}
+.rank-4 {--chip:#ff985c}.rank-5 {--chip:#ff6b84}.rank-6 {--chip:#c092ff}.rank-7 {--chip:#ffce48;background:#6d213f}
+.trader-profile,.collection-count,.run-stats {
+  display:flex;align-items:center;gap:12px;padding:10px 12px;color:#f6efdd;
+  background:repeating-linear-gradient(120deg,#231e35 0 7px,#28223d 7px 14px);
+  border:1px solid #d8ae61;border-radius:7px;box-shadow:0 3px #643d36;
+}
+.trader-profile b,.collection-count strong {color:#ffdf88}
+.trader-profile p {margin:4px 0;font-size:13px;line-height:1.4;word-break:keep-all}
+.trader-profile small {display:block;font-size:12px;color:#aef5d3}
+.collection-count {justify-content:space-between;font-weight:bold;margin:5px 0 10px}
+.album,.trophy-room,.album-group {min-width:0}
+.album-tools {
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;position:sticky;top:0;z-index:3;
+  padding:7px;background:#111626;border:1px solid #52617e;border-radius:7px;
+  color:#fff3d2;font-size:13px
+}
+.album-tools input[type=search],.album-tools select {
+  min-width:0;min-height:36px;padding:5px 7px;border-radius:5px;border:1px solid #586986;
+  background:#0a1021;color:#fff;font:inherit
+}
+.album-tools input[type=search] {flex:1 1 116px;width:120px}
+.album-tools input[type=checkbox] {accent-color:#eac050;vertical-align:middle}
+.album-tools output {margin-left:auto;color:#ffda77;font-weight:bold}
+.album [hidden] {display:none!important}
+.album-group h3 {margin:14px 0 6px;font-size:14px;color:#ffe09b}
+.album .album-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:5px 1px}
+.album-grid .album-entry,.album-grid .card.unseen {
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  width:100%;min-width:0;height:auto;min-height:128px;margin:0;gap:6px;
+  padding:8px 5px;border-radius:7px;border:2px solid #7089a1;
+  color:#fff;background:linear-gradient(150deg,#243249,#101522);box-shadow:0 3px #050912;
+  text-align:center;line-height:1.28;word-break:keep-all;overflow-wrap:anywhere;
+}
+.album-grid .album-entry {cursor:zoom-in}
+.album-grid .album-entry:is(.green,.s-bear) {border-color:#45c3ac}
+.album-grid .album-entry:is(.red,.s-bull) {border-color:#f67971}
+.album-grid .album-entry:is(:hover,:focus-visible) {border-color:#ffdc80;box-shadow:0 0 10px #ffce5855}
+.album-grid .album-entry .print-art {width:70px;margin:1px auto;float:none}
+.album-grid .collect-title {font-size:13px;color:#ffe4a2}
+.album-grid .collect-copy {font-size:12px;color:#d7e2f5}
+dialog.album-viewer {width:min(400px,92vw);padding:12px;background:#0b1121;color:white;border:2px solid #ffd171;border-radius:10px;max-height:92dvh;overflow:auto}
+dialog.album-viewer::backdrop {background:#030816d9}
+.album-viewer button {margin-top:10px;width:100%;color:#171122;background:#ffd87d;border:0;border-radius:5px;min-height:42px;font-weight:bold}
+.trophy-room .clear-table {width:100%;border-collapse:separate;border-spacing:3px;white-space:normal}
+.trophy-room .clear-table :is(td,th) {padding:6px 2px;line-height:1.3;text-align:center;font-size:12px;border-radius:4px;background:#192138;color:#a7b9d0;border:1px solid #303952}
+.trophy-room .clear-table th {color:#fff2ca}
+.trophy-room .clear-table th small {display:block;color:#98dbbd}
+.trophy-room td span {display:none}
+.trophy-room .clear-table .earned {background:#54304b;color:#ffe48e;border-color:#eab75d;font-weight:bold}
+.trophy-room th :is(.portrait,.print-art,.stake-chip) {display:grid;margin:0 auto 5px}
+.trophy-room th :is(.portrait,.print-art) {width:38px;height:38px}
+@media(max-width:720px) {
+  .trophy-room .clear-table,.trophy-room tbody {display:block}
+  .trophy-room thead {display:none}
+  .trophy-room tr {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}
+  .trophy-room .clear-table th {grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:4px 8px;font-size:14px}
+  .trophy-room th :is(.portrait,.print-art) {margin:0;width:32px;height:32px}
+  .trophy-room th small {margin-left:auto}
+  .trophy-room td span {display:block;font-size:11px;margin-bottom:2px}
+  .album-tools input[type=search] {font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  [aria-pressed=true] > .stake-chip,.trader-profile > :first-child {animation:inspect-card .26s ease-out}
+  .album-entry:hover .foil::after {animation:foil-light 3s ease-in-out infinite}
+}
+
+.char-grid {grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+.char-grid .char-card {position:relative;align-items:center;padding:6px 2px;gap:5px;font-size:12px;color:#f2ffef;background:linear-gradient(#174435,#071614);border-radius:6px;box-shadow:0 3px #020906}
+.char-grid small {color:#97cdb6;font:11px monospace}
+.char-grid .portrait {width:60px;height:60px;margin:0}
+.trader-profile .portrait {width:68px;height:68px;margin:0}
+.char-grid .char-card.selected,.diff-row .selected {background:#513444;border-color:#ffdc80;color:#ffe99b;box-shadow:0 3px #ac6346}
+.diff-row {display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.diff-row .diff-btn {display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 2px 8px;font-size:12px;flex-direction:column}
+.deck-inside {background:linear-gradient(#041711cb,#02130be8),url('./insider-board.webp') center/cover}
+.deck-grid {grid-template-columns:repeat(auto-fill,minmax(74px,1fr));padding-bottom:5px}
+.deck-tile {min-height:78px;border-radius:6px;box-shadow:0 3px #0009}
+.deck-tile .print-art {width:39px}
+.deck-tile .dt-name,.deck-tile .dt-pct {font-size:11px}
+.deck-inside-info {max-height:40%;overflow:auto;flex:none}
+.deck-inside-info .zoom-card .print-art {width:36px}
+.deck-tab.active {border-color:#ffdb78;background:#422b37;color:#ffe2a3}
+@media(max-width:820px) {
+  .char-grid,.diff-row {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .char-grid .portrait {width:49px;height:49px}
+  .char-grid .char-card {font-size:11px}
+  .diff-row .diff-btn {font-size:11px;gap:3px}
+  .deck-inside {padding:4px;gap:3px}
+  .deck-tabs .deck-tab {padding:3px 5px}
+  .deck-tab[data-tab="all"]::before {width:16px;height:23px}
+  .deck-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .deck-tile {min-height:68px}
+  .deck-tile .print-art {width:32px}
+}
+
+.shelf-tabs {display:flex;gap:6px;margin:8px 0}
+.shelf-tabs button {flex:1;background:#142639;color:#c8dcf0;border:1px solid #405574;border-radius:5px;padding:8px 4px;font-size:13px;font-weight:bold}
+.shelf-tabs button[aria-pressed=true] {background:#ffd57a;color:#21182c;border-color:#fff1b4}
+.album[hidden],.extras[hidden] {display:none}
+.album-viewer .collector-view {word-break:keep-all}
+@media(max-height:500px) and (orientation:landscape) {
+  .album-viewer .collector-view {grid-template-columns:auto 1fr;gap:7px}
+  .album-viewer .collector-view .print-art {grid-row:1/3;width:min(35dvh,135px)}
+}
+dialog#modal:has(.album,.trophy-room) .modal-head {position:sticky;top:-14px;z-index:5;background:#06140d;padding-block:5px}
+dialog#modal .album-tools {top:35px}
+@media (max-width:820px) and (orientation:portrait) {
+  body:not(.force-landscape) .crt-main .chart-box:has(.deck-inside) {height:clamp(300px,58dvh,600px);max-height:none}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  .crt-main:has(.deck-inside):not(:has(.report-zone)) {grid-template-rows:minmax(0,1fr) auto}
+  .crt-main:has(.deck-inside) .queue-zone:not(.report-zone) {display:none}
+}

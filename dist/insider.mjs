@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=29';
+} from './insider-data.mjs?v=30';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=29';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=29';
-import { createInsiderSave } from './insider-save.mjs?v=29';
-import { createTradingAudio } from './insider-audio.mjs?v=29';
+} from './insider-engine.mjs?v=30';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=30';
+import { createInsiderSave } from './insider-save.mjs?v=30';
+import { createTradingAudio } from './insider-audio.mjs?v=30';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -241,7 +241,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=29'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=30'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -422,9 +422,11 @@ function render() {
       renderTitle();
     } else {
       app.classList.add('is-play');
+      const openingDeck = deckViewTab && !app.querySelector('.deck-inside');
       const oldOffers = app.querySelector('[data-act="pick-draft"]');
       const draftScroll = oldOffers?.closest('.am-inside').scrollTop;
       renderGame();
+      if (openingDeck) app.querySelector('.chart-zone')?.scrollIntoView({block:'start'});
       const offers = app.querySelector('[data-act="pick-draft"]')?.closest('.am-inside');
       if (offers && oldOffers) offers.scrollTop = draftScroll;
       else offers?.classList.add('dealing-offers');
@@ -456,7 +458,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v29 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v30 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -464,6 +466,7 @@ function renderTitle() {
           <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm">${meta.bgmMuted ? 'BGM X' : '♪ BGM'}</button>
           <button class="pill-btn" data-act="open-options">⚙ 옵션</button>
           <button class="pill-btn" data-act="open-codex">도감</button>
+          <button class="pill-btn" data-act="open-records">기록</button>
           <button class="pill-btn" data-act="open-help">튜토리얼</button>
           ${canResume ? `<button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">초기화</button>` : ''}
           <button class="pill-btn" data-act="toggle-mute">${meta.muted ? '🔇' : '🔊'}</button>
@@ -488,28 +491,24 @@ function renderTitle() {
       <div class="am-box">
         <div class="sec-bar"><span class="pipe">난이도 선택 (8단계)</span><span style="font-size:11px;color:var(--muted)">${esc(diff.desc)}</span></div>
         <div class="diff-row">
-          ${DIFFICULTIES.map(d => `
-            <button class="diff-btn ${d.id === selDiff ? 'selected' : ''}" data-act="sel-diff" data-id="${d.id}">
+          ${DIFFICULTIES.map((d,i) => `
+            <button class="diff-btn ${d.id === selDiff ? 'selected' : ''}" data-act="sel-diff" data-id="${d.id}" aria-pressed="${d.id === selDiff}">
+              ${stake(i, clearCount(selChar,d.id))}
               ${esc(d.ko)} <small style="opacity:0.75">(${d.weeks}주)</small>
             </button>
           `).join('')}
         </div>
       </div>
 
-      <div class="am-box">
-        <div class="sec-bar"><span class="pipe">트레이더 선택 (10인 + 샌드박스)</span><span style="font-size:11px;color:var(--muted)">${esc(ch.ko)} — ${esc(ch.passiveName)}</span></div>
+      <div class="am-box roster-panel">
+        <div class="sec-bar"><span class="pipe">트레이더 선택</span><span>10인 + 샌드박스</span></div>
         <div class="char-grid">
-          ${CHARACTERS.map(c => `
-            <button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <b style="color:${c.color}">${sprite("faces", portraits.indexOf(c.id), "portrait")} ${esc(c.ko)}</b>
-                <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">${esc(c.badge)}</span>
-              </div>
-              <div style="font-size:11px;font-weight:700;color:var(--gold)">${esc(c.passiveName)}</div>
-              <div style="font-size:11px;color:var(--muted);line-height:1.3">${esc(c.passiveDesc)}</div>
-            </button>
-          `).join('')}
+          ${CHARACTERS.map(c => `<button class="char-card ${c.id === selChar ? 'selected' : ''}" data-act="sel-char" data-id="${c.id}" aria-pressed="${c.id === selChar}" title="${esc(c.passiveName)}">
+            ${face(c.id)}<b>${esc(c.ko)}</b><small>${clearCount(c.id,selDiff) ? '★ '+clearCount(c.id,selDiff)+'회' : c.badge}</small>
+          </button>`).join('')}
         </div>
+        <div class="trader-profile" aria-live="polite">${face(ch.id)}<div><b>${esc(ch.ko)} · ${esc(ch.passiveName)}</b>
+          <p>${esc(ch.passiveDesc)}</p><small>${ch.startTypes.map(t=>TYPES[t]?.ko || t).join(' · ')} · 시작 ${ch.startTokens ?? 5}T</small></div></div>
       </div>
     </div>
   `;
@@ -873,7 +872,8 @@ function renderDeckInside() {
     ? state.queue
     : (deckViewTab === 'remain' ? state.deck.filter(d => !qUids.has(d.uid)) : state.deck);
   const remainCnt = state.deck.filter(d => !qUids.has(d.uid)).length;
-  const selDef = deckInspectId ? CARDS_BY_ID[deckInspectId] : null;
+  const inspected = list.find(inst => String(inst.uid) === deckInspectId);
+  const selDef = inspected && CARDS_BY_ID[inspected.cardId];
   return `
     <div class="deck-inside">
       <div class="deck-inside-head">
@@ -889,7 +889,7 @@ function renderDeckInside() {
           const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
           const badge = cardShortBadge(def, inst);
           const usesLeft = def.maxUses ? Math.max(0, def.maxUses - (inst.uses || 0)) : null;
-          return `<button class="deck-tile ${def.color} ${deckInspectId === def.id ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${def.id}" title="${esc(def.desc)}">
+          return `<button class="deck-tile ${def.color} ${inst === inspected ? 'selected' : ''}" data-act="inspect-deck-card" data-id="${inst.uid}" title="${esc(def.desc)}">
             ${usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : ''}
             ${printArt(def.id)}
             <span class="dt-name">${esc(def.ko)}</span>
@@ -898,7 +898,7 @@ function renderDeckInside() {
         }).join('')}
       </div>
       <div class="deck-inside-info">
-        ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${esc(selDef.desc)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
+        ${selDef ? `${zoomButton(selDef)}<b style="color:${TYPES[selDef.type]?.color || 'var(--neon)'}">[${esc(TYPES[selDef.type]?.ko)}] ${esc(selDef.ko)}</b> — ${cardDetail(selDef, inspected)}` : '카드를 탭하면 상세 효과를 확인할 수 있습니다.'}
       </div>
     </div>
   `;
@@ -1387,6 +1387,7 @@ function openModal(title, html) {
     <div style="font-size:13px;line-height:1.5">${html}</div>
   `;
   modal.showModal();
+  modal.scrollTop = 0;
 }
 function showOptionsModal() {
   const bVol = Number.isFinite(Number(meta.bgmVolume)) ? Number(meta.bgmVolume) : 45;
@@ -1569,17 +1570,106 @@ function planLabel() {
   return '예상 종가 ' + range + (state.dayInWeek === 5 ? ' · 다음 주 ' + nextEvent(state).ko : '');
 }
 
+const roster = CHARACTERS.map(c => [c.id, c.ko]);
+const ranks = DIFFICULTIES.map(d => [d.id, d.ko]);
+const clearCount = (id, diff) => meta.clears?.[id + '/' + diff] || 0;
+const face = id => sprite('faces', portraits.indexOf(id), 'portrait');
+
+function stake(index, cleared) {
+  return `<span class="stake-chip rank-${index}" aria-hidden="true">${cleared ? '★' : index + 1}</span>`;
+}
+
+function clearBoard() {
+  const rows = roster.map(([id, name]) => {
+    const counts = ranks.map(([diff]) => clearCount(id, diff));
+    return `<tr><th scope="row">${face(id)} ${name}<small>${counts.filter(Boolean).length}/${ranks.length}단계</small></th>
+      ${counts.map((n, i) => `<td class="${n ? 'earned' : ''}"><span>${ranks[i][1]}</span>${n ? '★ ' + n + '회' : '—'}</td>`).join('')}</tr>`;
+  }).join('');
+  const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
+  return `<section class="trophy-room">
+    <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
+    <table class="clear-table"><thead><tr><th>난이도</th>${ranks.map(([,name],i)=>`<th scope="col">${stake(i,false)}${name}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></section>`;
+}
+
+function albumTools(types, count, deck = false) {
+  return `<div class="album-tools">
+    <input type="search" aria-label="카드 검색" placeholder="이름·효과 검색">
+    <select aria-label="카드 종류"><option value="">모든 종류</option>${types.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select>
+    ${deck ? '' : '<label><input type="checkbox"> 발견만</label>'}
+    <output aria-live="polite">${count}장</output>
+  </div>`;
+}
+
+document.addEventListener('click', event => {
+  const tab = event.target.closest('[data-shelf]');
+  if (!tab) return;
+  const panel = tab.closest('dialog');
+  const cards = tab.dataset.shelf === 'cards';
+  panel.querySelector('.album').hidden = !cards;
+  panel.querySelector('.extras').hidden = cards;
+  panel.querySelectorAll('[data-shelf]').forEach(el => el.setAttribute('aria-pressed', String(el === tab)));
+  panel.scrollTop = 0;
+});
+
+function filterAlbum(event) {
+  const tools = event.target.closest('.album-tools');
+  if (!tools) return;
+  const query = tools.querySelector('input').value.trim().toLowerCase();
+  const type = tools.querySelector('select').value;
+  const seen = tools.querySelector('[type="checkbox"]')?.checked;
+  let count = 0;
+  const album = tools.closest('.album');
+  for (const tile of album.querySelectorAll('[data-family]')) {
+    tile.hidden = Boolean((type && tile.dataset.family !== type) ||
+      (seen && tile.classList.contains('unseen')) ||
+      (query && !tile.textContent.toLowerCase().includes(query)));
+    if (!tile.hidden) count++;
+  }
+  for (const group of album.querySelectorAll('.album-group')) {
+    group.hidden = !group.querySelector('[data-family]:not([hidden])');
+  }
+  tools.querySelector('output').textContent = count ? count + '장' : '검색 결과 없음';
+}
+document.addEventListener('input', filterAlbum);
+document.addEventListener('change', filterAlbum);
+
+// Use a second dialog so closing a card keeps the filters and scroll position.
+document.addEventListener('click', event => {
+  const tile = event.target.closest('[data-collect]');
+  if (!tile) return;
+  const id = tile.dataset.collect;
+  const viewer = document.createElement('dialog');
+  viewer.className = 'album-viewer';
+  viewer.setAttribute('aria-label', '카드 확대');
+  viewer.innerHTML = `<div class="collector-view">${printArt(id)}<b></b><p></p></div>
+    <form method="dialog"><button autofocus>닫기</button></form>`;
+  viewer.querySelector('b').textContent = tile.querySelector('.collect-title').textContent;
+  viewer.querySelector('p').textContent = tile.querySelector('.collect-copy').textContent;
+  viewer.addEventListener('close', () => viewer.remove(), {once:true});
+  document.body.append(viewer);
+  viewer.showModal();
+});
+
+function showRecords() {
+  openModal('클리어 기록', `<div class="run-stats">도전 ${meta.runsPlayed}회 · 승리 ${meta.wins}회 · 최고 ${meta.bestWeek}주차</div>
+    <small>캐릭터별 클리어 횟수는 v21부터 기록됩니다.</small>${clearBoard()}`);
+}
+
 function showCodexModal() {
-  const html = `
-    <details><summary>캐릭터별 클리어 횟수 · v21부터</summary>
-      <div style="overflow:auto"><table class="records"><thead><tr><th>캐릭터</th>${DIFFICULTIES.map(d=>'<th>'+d.ko+'</th>').join('')}</tr></thead>
-      <tbody>${CHARACTERS.map(c=>'<tr><th>'+c.ko+'</th>'+DIFFICULTIES.map(d=>'<td>'+(meta.clears?.[c.id+'/'+d.id] || '·')+'</td>').join('')+'</tr>').join('')}</tbody></table></div>
-    </details>
-    <details open><summary>카드 ${CARDS.length}장 · 기본 84장 + 확장 16장</summary>
-      ${Object.values(TYPES).map(t=>`<details><summary style="color:${t.color}">${t.ko}</summary>
-        ${CARDS.filter(c=>c.type===t.id).map(c=>`<p class="album-entry">${printArt(c.id)}<b style="color:${c.color==='red'?'#ffa2aa':'var(--neon)'}">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b> · ${esc(c.desc)}</p>`).join('')}</details>`).join('')}
-    </details>
-    <p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
+  const types = Object.values(TYPES).map(t => [t.id, t.ko]);
+  const html = `<div class="collection-count">카드 발견 <strong>${meta.seenCards.length} / ${CARDS.length}</strong></div>
+<nav class="shelf-tabs"><button data-shelf="cards" aria-pressed="true">카드</button><button data-shelf="items" aria-pressed="false">특전 · 알약</button></nav>
+    <div class="album">${albumTools(types, CARDS.length)}
+    ${types.map(([id, label]) => {
+      const cards = CARDS.filter(c => c.type === id);
+      if (!cards.length) return '';
+      return `<section class="album-group"><h3>${typeSpr(id,true)} ${label} · ${cards.filter(c=>meta.seenCards.includes(c.id)).length}/${cards.length}</h3>
+        <div class="album-grid">${cards.map(c=>`<button type="button" class="album-entry ${c.color} ${meta.seenCards.includes(c.id)?'':'unseen'}" data-family="${id}" data-collect="${c.id}">
+          ${printArt(c.id)}<b class="collect-title">${meta.seenCards.includes(c.id)?'✓ ':''}${esc(c.ko)}</b>
+          <span class="collect-copy">${esc(c.desc)}</span></button>`).join('')}</div></section>`;
+    }).join('')}</div>
+    <div class="extras" hidden><p style="color:var(--muted)">발견: 카드 ${meta.seenCards.length}/${CARDS.length} · 특전 ${meta.seenPerks.length}/${PERKS.length} · 알약 ${meta.seenPills.length}/${PILLS.length} · 이벤트 ${meta.seenEvents.length}/${EVENTS.length}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:5px;margin-bottom:8px">
       ${Object.values(TYPES).map(t => `<div style="display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:4px;border:1px solid ${t.color};font-size:11px">${typeSpr(t.id, true)}<b style="color:${t.color}">${esc(t.ko)}</b></div>`).join('')}
     </div>
@@ -1588,9 +1678,9 @@ function showCodexModal() {
     </div>
     <details><summary>알약 도감 (${PILLS.length})</summary>
       ${PILLS.map(p => `<p class="pill-entry">${pillSpr(p.id)}<span><b>${esc(p.ko)}</b> · ${esc(p.desc)}</span></p>`).join('')}
-    </details>
+    </details></div>
   `;
-  openModal('COLLECTION (도감)', html);
+  openModal('카드 도감', html);
 }
 
 // --- Drag & Drop Reordering ---
@@ -1659,7 +1749,7 @@ document.addEventListener('click', (e) => {
   if (act === 'zoom-card') {
     const def = CARDS_BY_ID[btn.dataset.id];
     const inst = state.queue[selectedSlot];
-    const selected = !deckViewTab && inst?.cardId === def.id ? inst : null;
+    const selected = deckViewTab ? state.deck.find(c => String(c.uid) === deckInspectId) : inst;
     openModal(def.ko, `<div class="collector-view">${printArt(def.id)}
       <b>${esc(TYPES[def.type]?.ko)} · ${esc(cardShortBadge(def, selected || {}))}</b><p>${cardDetail(def, selected)}</p></div>`);
     return;
@@ -1698,6 +1788,7 @@ document.addEventListener('click', (e) => {
     document.querySelector('#seed-input').value = seedInput;
     return;
   }
+  if (act === 'open-records') { showRecords(); return; }
   if (act === 'open-codex') { showCodexModal(); return; }
   if (act === 'open-options') { showOptionsModal(); return; }
   if (act === 'set-lang') {
@@ -1774,9 +1865,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'inspect-deck-card') {
+    const scroll = app.querySelector('.deck-grid').scrollTop;
     deckInspectId = deckInspectId === btn.dataset.id ? null : btn.dataset.id;
     sfx.click();
     render();
+    app.querySelector('.deck-grid').scrollTop = scroll;
     return;
   }
   if (act === 'close-report') {
@@ -1784,6 +1877,7 @@ document.addEventListener('click', (e) => {
     closeReportScreen();
     return;
   }
+  if (act === 'sel-char' || act === 'sel-diff') seedInput = document.getElementById('seed-input').value;
   if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'go-title') {
@@ -1958,7 +2052,7 @@ window.addEventListener('resize', () => {
 
 // Snappy keyboard shortcuts (Steam-like feel on PC)
 document.addEventListener('keydown', (e) => {
-  if (!state || uiScreen !== 'play') return;
+  if (document.querySelector('.album-viewer[open]') || !state || uiScreen !== 'play') return;
   const tag = e.target?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA') return;
   if (e.key === 'Escape') {
