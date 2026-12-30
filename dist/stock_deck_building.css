@@ -546,3 +546,129 @@ li .badge-art {width:36px;height:36px}
   .guide:has(.combo:not(.soon)) {column-gap:4px}
   .guide :is(.combo,.streak) {padding-inline:5px}
 }
+
+/* Selection, acquisition and settlement */
+.zoom-card {
+  float:left; position:relative; margin:0 9px 1px 0; padding:0; border:0;
+  border-radius:5px; background:#100f1d; cursor:zoom-in; box-shadow:0 0 0 1px #ffdd85;
+}
+.zoom-card::after {
+  content:"+"; position:absolute; right:-2px; bottom:-2px; border-radius:3px;
+  font:bold 15px/16px monospace; width:16px; color:#14162c; background:#ffe78e;
+}
+.zoom-card .print-art {display:block;float:none;margin:0;width:clamp(44px,8vh,76px)}
+.collector-view {
+  display:grid; justify-items:center; gap:12px; text-align:center; padding:12px;
+  background:repeating-linear-gradient(125deg,#121926 0 7px,#161e2e 7px 14px);
+  border:2px solid #eeb562; box-shadow:inset 0 0 0 3px #392138; border-radius:10px;
+}
+.collector-view .print-art {
+  width:min(58vw,38dvh,260px); margin:5px; border-radius:9px;
+  box-shadow:0 0 0 2px #ffe19a,0 5px 0 2px #976332,0 8px 23px #000;
+}
+.collector-view b {color:#ffe49e;font-size:16px}
+.collector-view p {margin:0;font-size:15px;line-height:1.45;word-break:keep-all}
+.card-receipt {
+  position:fixed;top:12%;left:50%;transform:translateX(-50%);z-index:110;
+  width:max-content;max-width:90vw;display:flex;align-items:center;gap:12px;
+  padding:9px 16px;pointer-events:none;color:#fff9df;font-size:15px;line-height:1.4;
+  background:repeating-linear-gradient(125deg,#261139 0 5px,#321748 5px 10px);
+  border:2px solid #ffdc79;border-radius:7px;box-shadow:0 4px #b65d42,0 6px #11091a,0 9px 24px #0009;
+}
+.card-receipt small {display:block;color:#ffde7b;font-weight:bold}
+.card-receipt :is(.print-art,.spr-pill,.spr-perk,.badge-art) {width:44px;height:44px;margin:0}
+@media (prefers-reduced-motion:no-preference) {
+  .collector-view .print-art,.zoom-card {animation:inspect-card .22s ease-out}
+  .collector-view .foil::after {animation:foil-light 3s ease-in-out infinite}
+  .card-receipt {animation:receipt-in 1.5s ease-out both}
+  .card-receipt > :first-child {animation:inspect-card .32s ease-out}
+  @keyframes inspect-card {
+    from {scale:.72;rotate:-9deg;filter:brightness(1.5)}
+    70% {scale:1.04;rotate:2deg}
+  }
+  @keyframes receipt-in {
+    0% {translate:0 -18px;scale:.86;opacity:0}
+    14% {translate:0 3px;scale:1.04;opacity:1}
+    25%,80% {translate:0 0;scale:1;opacity:1}
+    100% {translate:0 -18px;opacity:0}
+  }
+  @keyframes draw-offer {
+    from {filter:brightness(.55);translate:0 8px;rotate:-3deg}
+    70% {filter:brightness(1.15);translate:0 -2px}
+  }
+  @keyframes settle-mark {
+    0% {scale:.88;filter:brightness(1.7)}
+    60% {scale:1.04}
+  }
+  @keyframes tally {
+    from {scale:0 1}
+    to {scale:1 1}
+  }
+}
+
+.enlarged .zoom-card .print-art {margin:0;float:none}
+.hand .card.sel {box-shadow:0 0 0 2px #ffe499,0 0 16px #fbb64799}
+.m-zoom {max-width:410px}
+.m-reward,.upgrading {background:linear-gradient(#18192cf0,#101320f7),url('./stock_deck_building-board.webp') center/cover}
+.m-reward .pick .card,.upgrading .pick .card {box-shadow:0 4px #675335,0 7px 13px #0007}
+.m-reward .pick .card:is(:hover,:focus-visible),.upgrading .pick .card:is(:hover,:focus-visible) {border-color:#ffcb54;box-shadow:0 0 0 3px #eea729,0 0 18px #ffdd7099}
+.m-reward [data-act="reward-up"] {color:#ffdf81;border-color:#bf943e}
+.m-shop .shop button:enabled:active {background:#ffd865;color:#221226}
+.flow-stage {grid-template-columns:auto minmax(0,1fr);align-items:center}
+.flow-stage .print-art {grid-row:1/4;width:clamp(46px,10vh,88px)}
+.m-report .sum {
+  display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:10px;
+  border:1px solid #c9994f; border-radius:6px;background:linear-gradient(110deg,#101221,#2c2039);
+  font-variant-numeric:tabular-nums;position:relative;overflow:hidden;
+}
+.m-report .sum::after {content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffda6d;transform-origin:left}
+@media(prefers-reduced-motion:no-preference) {
+  .m-reward .grid .pick,.upgrading .grid .pick {animation:draw-offer .24s ease-out backwards}
+  .m-reward .pick:nth-child(2) {animation-delay:60ms}
+  .m-reward .pick:nth-child(3) {animation-delay:120ms}
+  .flow-stage .print-art {animation:inspect-card .18s ease-out}
+  .settling .moves b {animation:settle-mark .23s ease-out}
+  .settling .profit-table,.settling .verdict {animation:settle-mark .25s .12s ease-out}
+  .settling .sum::after {animation:tally .42s ease-out}
+  .settling .sum span {animation:settle-mark .24s .28s ease-out}
+}
+@media(max-width:480px) {
+  .m-reward,.m-shop,.m-deck,.m-report {padding:12px}
+  .m-reward .grid,.upgrading .grid {gap:10px 6px}
+  .m-reward .grid .card .print-art,.upgrading .grid .card .print-art {width:58px}
+  .m-reward .pick .card,.upgrading .pick .card {padding:6px;font-size:12px}
+  .m-reward .pick .card p,.upgrading .pick .card p {font-size:12px}
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .card-receipt::after {
+    content:"";position:absolute;top:50%;left:37px;width:4px;height:4px;
+    box-shadow:-18px -24px #fff7b8,12px -26px #ffd461,24px 9px #fff9db,-21px 16px #ffd461,8px 24px #fff;
+    animation:receipt-sparks .48s ease-out forwards;
+  }
+  @keyframes receipt-sparks {
+    from {scale:.4;rotate:-12deg}
+    to {scale:1.65;rotate:11deg;opacity:0}
+  }
+}
+
+@media (orientation:portrait) and (max-width:720px) {
+  .hand:has(.sel) {gap:3px;overflow-x:auto}
+  .hand:has(.sel) .card,.hand:has(.sel) .card:not(:first-child) {
+    flex:1 0 60px;max-width:110px;margin-left:0;padding-inline:3px;
+  }
+  .hand:has(.sel) .kind {display:none}
+  .hand:has(.sel) .card .cost {width:18px}
+  .hand:has(.sel) .card strong {margin-top:20px;word-break:keep-all;overflow-wrap:anywhere}
+  .hand:has(.sel) .card.sel {transform:none;box-shadow:inset 0 0 0 1px #feb437}
+  .hand:has(.sel) .card strong {max-width:100%;line-height:1.15;font-size:11px}
+}
+
+@media(max-height:500px) and (orientation:landscape) {
+  dialog.m-zoom {padding:10px;gap:7px}
+  .collector-view {grid-template-columns:auto 1fr;gap:7px}
+  .collector-view .print-art {grid-row:1/4;width:min(34dvh,145px)}
+  .hand:has(.sel) .card {height:62px}
+  .hand:has(.sel) .card .print-art {width:32px}
+  .guide:has(.enlarged) {padding-block:4px}
+}

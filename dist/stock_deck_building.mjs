@@ -1,7 +1,7 @@
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=16';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=16';
-import { createSave } from './stock_deck_building-save.mjs?v=16';
+import * as E from './stock_deck_building-engine.mjs?v=17';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=17';
+import { createSave } from './stock_deck_building-save.mjs?v=17';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -87,6 +87,41 @@ function pivotRow(s) {
   const btn = (to, label) => `<button type="button" class="btn small" data-act="pivot" data-arg="${to}" ${s.pivoted || !n[to] || st.cash < price ? 'disabled' : ''}>${label} ${n[to]}장</button>`;
   const hint = n.bear || n.bull ? `예: ${sample(n.bear >= n.bull ? 'bear' : 'bull')}` : '바꿀 수 있는 카드가 없습니다.';
   return `<li><div><strong>노선 전환 · ${s.pivoted ? '완료' : won(price)}</strong><p>한쪽 성향 카드를 짝이 되는 반대 성향 카드로 모두 바꾸고, 어긋나는 포지션은 수수료 없이 정리합니다. 강화는 유지됩니다. 주말마다 한 번. ${hint}</p></div><span class="pivot-btns">${btn('bear', '곰으로')}${btn('bull', '황소로')}</span></li>`;
+}
+
+function showReceipt(art, title, detail) {
+  document.querySelector('.card-receipt')?.remove();
+  const note = document.createElement('div');
+  note.className = 'card-receipt';
+  note.setAttribute('role', 'status');
+  note.innerHTML = `${art}<span><strong></strong><small></small></span>`;
+  note.querySelector('strong').textContent = title;
+  note.querySelector('small').textContent = detail;
+  (document.querySelector('dialog[open]') || document.body).append(note);
+  setTimeout(() => note.remove(), 1500);
+}
+
+// The dialog is rebuilt after each action. Show feedback on the new top layer.
+function buyWithEffect(action, id, art, upgrade = false) {
+  const before = st.cash;
+  const result = action(st, id);
+  if (!result.ok) {
+    queueMicrotask(() => showReceipt(art, result.msg, '보유 ' + won(st.cash)));
+    return;
+  }
+  if (upgrade) ui.modal = null;
+  persist();
+  (upgrade ? sfx.up : sfx.play)();
+  const detail = '−' + won(before - st.cash) + ' · 잔액 ' + won(st.cash);
+  queueMicrotask(() => showReceipt(art, (upgrade ? '★ ' : '') + result.msg, detail));
+}
+
+function collectReward(index, upgrade = false) {
+  const id = st.offer?.[index];
+  if (!E.pickReward(st, Number(index), upgrade)) return;
+  persist();
+  (upgrade ? sfx.up : sfx.play)();
+  if (id) queueMicrotask(() => showReceipt(printArt(id), CARDS[id].name, upgrade ? '★ 강화 완료' : '덱에 추가'));
 }
 
 function toast(msg) {
@@ -287,10 +322,11 @@ function playScreen(st) {
   }
   const cs = done.list.map((c) => `<span class="combo" title="${c.text}">${c.name} · ${c.text}</span>`).join('') + hint.slice(0, 2).map((h) => `<span class="combo soon">${h}</span>`).join('');
   let guide = `${streak}${cs}<span class="tip">카드를 누르면 설명이 나옵니다. 수급 카드로 주가를 밀고 포지션으로 키우세요.</span>`;
+  if (!cl && st.phase !== 'play') guide = '';
   if (selId) {
     const c = CARDS[selId];
     const how = targets.type === 'asset' ? '빛나는 종목을 누르세요.' : targets.type === 'pos' ? (targets.ids.length ? '빛나는 포지션을 누르세요.' : '쓸 수 있는 포지션이 없습니다.') : '';
-    guide = `<span class="enlarged">${printArt(selId)}<strong>${c.name} · 주문권 ${E.cardCost(st,selId)}</strong> ${c.text}${E.isDefense(selId) ? ' 하루 첫 방어 카드를 뽑으면 추가 1장.' : ''}${E.isUp(st,selId) ? (c.type==='flow'?' 수급 +50%':c.cost?' 비용 -1':' 추가 1장 뽑기') : ''}</span> <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
+    guide = `<span class="enlarged"><button type="button" class="zoom-card" data-act="zoom-card" aria-label="${c.name} 확대">${printArt(selId)}</button><strong>${c.name} · 주문권 ${E.cardCost(st,selId)}</strong> ${c.text}${E.isDefense(selId) ? ' 하루 첫 방어 카드를 뽑으면 추가 1장.' : ''}${E.isUp(st,selId) ? (c.type==='flow'?' 수급 +50%':c.cost?' 비용 -1':' 추가 1장 뽑기') : ''}</span> <em>${how}</em>${targets.type === 'none' ? '<button type="button" class="btn primary small" data-act="use">사용</button>' : ''}<button type="button" class="btn small" data-act="unselect">취소</button>`;
   }
 
   return `<section class="play">
@@ -317,7 +353,7 @@ function playScreen(st) {
     </div>
     ${st.items.length ? `<div class="items" role="group" aria-label="찬스"><small>찬스</small>${st.items.map((id, i) => `<button type="button" class="item" data-act="item" data-arg="${i}" title="${ITEMS[id].text}">${badge(id)}<b>${ITEMS[id].name}</b> ${ITEMS[id].text}</button>`).join('')}</div>` : ''}
     <p class="guide" aria-live="polite">${cl ? '장 마감 · '+cl.title : guide}</p>
-    ${cl ? `<div class="tape ${cl.kind}" role="status"><strong>${cl.title}</strong><span>${cl.text}</span><small>탭하여 건너뛰기</small></div>` : ''}
+    ${cl ? `<div class="tape ${cl.kind}" role="status">${cl.card ? printArt(cl.card) : ''}<strong>${cl.title}</strong><span>${cl.text}</span><small>탭하여 건너뛰기</small></div>` : ''}
     <div class="hand" role="group" aria-label="손패" style="--n:${Math.max(2, st.hand.length)}">${hand}</div>
     <footer class="foot">
       <button type="button" class="btn small" data-act="deck">덱 ${st.deck.length}장 <small>뽑을 ${st.draw.length} · 버린 ${st.discard.length}</small></button>
@@ -406,6 +442,14 @@ function modalHtml(m) {
         <p class="note">${d.index ? '시장 전체의 흐름입니다. ETF·선물·지수 옵션이 이 지수를 따라갑니다.' : '변동성이 클수록 옵션이 비싸고, 지수 민감도가 클수록 시장과 함께 크게 움직입니다.'}</p>
         <button type="button" class="btn primary" data-act="close">닫기</button>`;
     }
+    case 'zoom': {
+      const c = CARDS[m.id];
+      return `<h2 id="modal-title">${c.name}${E.isUp(st,m.id) ? ' ★' : ''}</h2>
+        <div class="collector-view">${printArt(m.id)}
+        <b>${TYPE_LABEL[c.type]} · 주문권 ${E.cardCost(st,m.id)}</b>
+        <p>${c.text}</p>${E.isUp(st,m.id) ? '<p>★ '+(c.type==='flow'?'효과 +50%':c.cost?'주문권 -1':'카드 1장 더')+'</p>':''}</div>
+        <button type="button" class="btn primary" data-act="close">닫기</button>`;
+    }
     case 'report': {
       const r = m.report, we = r.weekEnd;
       const moves = ASSETS.map((a) => `<li><span>${a.name}${Math.abs(r.pushed?.[a.id] ?? 0) > 1e-6 ? ` <small>내 수급 ${pct(r.pushed[a.id], 1)}p</small>` : ''}</span><b class="${tone(r.moves[a.id])}">${pct(r.moves[a.id])}</b></li>`).join('');
@@ -413,7 +457,7 @@ function modalHtml(m) {
       const liq = r.items.filter((i) => /강제 청산|반대매매/.test(i.text)).length;
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${items ? `<ul class="items">${items}</ul>` : ''}
-        <p class="sum">오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b> · 총자산 <b>${won(r.total)}</b></p>
+        <p class="sum"><span>오늘 손익 <b class="${tone(r.pnl)}">${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
         ${we ? `<p class="verdict ${we.ok ? 'ok' : 'fail'}">${we.ok ? (r.safety ? '안전마진으로 아슬아슬하게 통과!' : '주간 목표 달성!') : '주간 목표 미달'} <small>목표 ${won(we.target)}</small>${r.interest ? `<small>복리 이자 ${won(r.interest)}</small>` : ''}${r.gift ? `<small>찬스 획득 · ${ITEMS[r.gift].name}</small>` : ''}</p>` : ''}
         <button type="button" class="btn primary" data-act="close">${we ? (we.ok ? (st.phase === 'won' ? '결과 보기' : '주말로 ▶') : '결과 보기') : r.midweek ? '중간 보상 ▶' : '다음 날 ▶'}</button>`;
     }
@@ -542,10 +586,14 @@ function render() {
   if (tip) app.insertAdjacentHTML('beforeend', `<aside class="coach" role="note" aria-label="도움말"><strong>${tip[1]}</strong><p>${typeof tip[2] === 'function' ? tip[2]() : tip[2]}</p><button type="button" class="btn small primary" data-act="coach-ok" data-arg="${tip[0]}">알겠어요</button></aside>`);
   const m = ui.modal ?? phaseModal();
   if (m) {
+    const sameShop = dialog.open && dialog.classList.contains('m-shop') && m.type === 'shop';
+    const scroll = sameShop ? dialog.scrollTop : 0;
     dialog.className = 'm-' + m.type;
+    if (m.type === 'report' && meta.speed !== 2) dialog.classList.add('settling');
+    if (m.upgrade) dialog.classList.add('upgrading');
     dialog.innerHTML = modalHtml(m);
     if (!dialog.open) dialog.showModal();
-    dialog.scrollTop = 0;
+    dialog.scrollTop = scroll;
   } else if (dialog.open) dialog.close();
 }
 
@@ -616,9 +664,9 @@ async function endDay() {
   const wait = (ms) => new Promise((r) => { const t0 = Date.now(); const id = setInterval(() => { if (ui.skip || Date.now() - t0 >= ms) { clearInterval(id); r(); } }, 20); });
   ui.skip = calm || meta.speed === 2;
   const frame = ui.closing = { snapshot, moves:snapshot.moves, total:E.totalAssets(snapshot) };
-  const show = async (title,text,ms,sound,kind='') => {
+  const show = async (title,text,ms,sound,kind='',card=null) => {
     if (ui.skip) return;
-    Object.assign(frame,{title,text,kind});
+    Object.assign(frame,{title,text,kind,card});
     sound?.();
     render();
     await wait(meta.speed===1 ? ms*0.4 : ms);
@@ -639,7 +687,7 @@ async function endDay() {
       if (Math.abs(delta)>1e-6) changes.push(a.name+' '+pct(delta,1)+'p');
     }
     frame.moves=moves;
-    await show('수급 '+(i+1)+'/'+flows.length+' · '+CARDS[flow.id].name,changes.slice(0,3).join(' · ')||'가격 제한 도달',Math.max(160,420-i*50),sfx.push);
+    await show('수급 '+(i+1)+'/'+flows.length+' · '+CARDS[flow.id].name,changes.slice(0,3).join(' · ')||'가격 제한 도달',Math.max(160,420-i*50),sfx.push,'flow-stage',flow.id);
   }
   frame.moves=report.moves;
   await show('족보 배율',report.combos.map(c=>c.name+' '+c.text).join(' · ')||'추가 배율 없음',390,report.combos.length?sfx.combo:null,report.combos.length?'combo-hit':'');
@@ -705,7 +753,7 @@ const actions = {
   'coach-ok'(id) { meta.tips ??= {}; meta.tips[id] = 1; persist(); sfx.tap(); },
   'tour-open'() { ui.modal = null; ui.tour = 0; },
   item(i) { const r = E.useItem(st, Number(i)); toast(r.msg); (r.ok ? sfx.up : sfx.bad)(); if (r.ok) persist(); },
-  'buy-item'(id) { const r = E.buyItem(st, id); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
+  'buy-item'(id) { buyWithEffect(E.buyItem, id, badge(id)); },
   news() { ui.modal = { type:'news' }; },
   menu() { ui.modal = { type: 'menu' }; },
   deck() { ui.modal = { type: 'deck' }; },
@@ -729,6 +777,7 @@ const actions = {
     if (ui.sel === i) { if (E.validTargets(st, st.hand[i]).type === 'none') return tryPlay(null); ui.sel = null; }
     else { ui.sel = i; sfx.tap(); }
   },
+  'zoom-card'() { if (ui.sel != null) ui.modal = {type:'zoom', id:st.hand[ui.sel]}; },
   unselect() { ui.sel = null; },
   use() { tryPlay(null); return true; },
   asset(id) {
@@ -746,12 +795,12 @@ const actions = {
     (r.ok ? sfx.play : sfx.bad)(); toast(r.msg); if (r.ok) persist();
   },
   end() { endDay(); return true; },
-  reward(i) { E.pickReward(st, Number(i)); persist(); sfx.play(); },
-  'reward-up'(i) { E.pickReward(st, Number(i), true); persist(); sfx.up(); },
+  reward(i) { collectReward(i); },
+  'reward-up'(i) { collectReward(i, true); },
   'upgrade-open'() { ui.modal = { type: 'deck', upgrade: true }; },
-  upgrade(id) { const r = E.upgradeCard(st, id); toast(r.msg); if (r.ok) { persist(); ui.modal = null; sfx.up(); } },
-  'buy-relic'(id) { const r = E.buyRelic(st, id); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
-  'buy-card'() { const r = E.buyShopCard(st); toast(r.msg); if (r.ok) { persist(); sfx.play(); } },
+  upgrade(id) { buyWithEffect(E.upgradeCard, id, printArt(id), true); },
+  'buy-relic'(id) { buyWithEffect(E.buyRelic, id, badge(id)); },
+  'buy-card'() { buyWithEffect(E.buyShopCard, st.shop.card, printArt(st.shop.card)); },
   pivot(to) { const r = E.pivotDeck(st, to); toast(r.msg); if (r.ok) { persist(); sfx.up(); } },
   'remove-open'() { ui.modal = { type: 'deck', remove: true }; },
   'back-shop'() { ui.modal = null; },
@@ -771,7 +820,7 @@ document.addEventListener('click', (e) => {
 dialog.addEventListener('cancel', (e) => {
   e.preventDefault();
   const type = (ui.modal ?? phaseModal())?.type;
-  if (['news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
+  if (['zoom', 'news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (ac) startMusic(); });
