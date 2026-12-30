@@ -1322,3 +1322,76 @@ dialog#modal .album-tools {top:35px}
   .crt-main:has(.deck-inside):not(:has(.report-zone)) {grid-template-rows:minmax(0,1fr) auto}
   .crt-main:has(.deck-inside) .queue-zone:not(.report-zone) {display:none}
 }
+
+/* Market bulletins, guide panels and Friday statements */
+.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./insider-events.webp') no-repeat;background-size:400% 400%}
+.news-sheet {display:grid;gap:10px}
+.news-sheet article,.field-guide article,.settings-head {
+  display:flex;align-items:center;gap:12px;padding:12px;
+  background:repeating-linear-gradient(120deg,#171a32 0 7px,#1d203a 7px 14px);
+  border:1px solid #b4945e;border-radius:7px;box-shadow:0 3px #573544;
+  color:#eff2ff;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere
+}
+.news-sheet :is(.bulletin-art,.print-art) {width:clamp(74px,19vw,122px);box-shadow:0 0 0 2px #ffe5ac,0 4px #965132}
+.news-sheet h3 {font-size:18px;color:#ffda79;margin:3px 0}
+.news-sheet small {color:#85e8bd}
+.news-sheet p,.field-guide p {margin:4px 0;font-size:14px}
+.guide-steps {display:flex;gap:4px;padding:4px 0}
+.guide-steps i {height:5px;flex:1;background:#4a455d;border-radius:1px}
+.guide-steps .lit {background:#ffda70;box-shadow:0 1px #dd6b4d}
+.weekly-board {
+  display:grid;width:100%;flex:none;gap:4px;padding:9px;box-sizing:border-box;
+  border:1px solid #b59563;border-radius:7px;background:#111728;
+  font-size:13px;font-variant-numeric:tabular-nums;color:#eff3ff;text-align:left;
+}
+.weekly-board header {display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;color:#ffde84;border-bottom:1px dashed #686381;padding:2px 2px 7px;font-weight:800}
+.day-result {display:grid;align-items:center;grid-template-columns:auto minmax(36px,1fr) minmax(72px,auto);gap:8px;min-height:22px}
+.day-result b {text-align:right;color:var(--tone,#abbad2)}
+.day-result.positive {--tone:#72f7ae}
+.day-result.negative {--tone:#ff879a}
+.day-track {height:10px;position:relative;background:repeating-linear-gradient(90deg,#293049 0 8px,#181f32 8px 10px)}
+.day-track::after {content:"";width:2px;position:absolute;top:-3px;bottom:-3px;left:50%;background:#ffebba}
+.day-track i {display:block;position:absolute;left:50%;height:100%;background:var(--tone);transform-origin:left;box-shadow:inset 0 -3px #0003}
+.negative .day-track i {left:auto;right:50%;transform-origin:right}
+@media(prefers-reduced-motion:no-preference) {
+  .day-track i {animation:tally .36s ease-out var(--delay) backwards}
+  .news-sheet article > :first-child {animation:inspect-card .23s ease-out}
+}
+@media(max-width:420px) {
+  .news-sheet article {padding:9px;gap:9px}
+  .day-result {font-size:12px;gap:5px}
+}
+
+.hdr-btn.dispatch :is(.print-art,.bulletin-art) {display:inline-block;vertical-align:middle;width:19px}
+.event-chip {display:flex;align-items:center;gap:8px;text-align:left;color:#e3eff9}
+.event-chip .bulletin-art {width:34px}
+.event-chip b {color:#ffda79}
+.outlook {text-align:left;background:#102220;border-radius:5px;flex:none;width:100%}
+.outlook .bulletin-art {float:left;width:48px;margin-right:9px}
+.field-guide {display:grid;gap:9px}
+.field-guide b,.settings-head {color:#ffe291;font-size:15px}
+.settings-head .portrait {width:44px;height:44px}
+.opt-row {gap:7px;flex-wrap:wrap}
+.opt-row > div {min-width:0}
+.opt-row .opt-slider {min-width:65px;width:100%}
+.opt-row .pill-btn {min-height:34px;white-space:nowrap}
+.opt-row .pill-btn.active {background:#ffdf78;color:#1c1928;border-color:#ffdf78}
+dialog:has(.field-guide,.settings-head) .modal-head {position:sticky;top:-14px;padding:5px 0;background:#06140d;z-index:1}
+.tut-card {border-color:#ffd878;max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 4px #a36942,0 12px 32px #000a}
+.tut-head {align-items:center;gap:7px;color:#ffde85;background:#28213b;font-size:14px}
+.tut-head .portrait {width:38px;height:38px}
+.tut-step {white-space:nowrap;color:#fff;margin-left:auto}
+.tut-card .guide-steps {margin:3px 12px 0}
+.tut-body {padding:8px 12px;word-break:keep-all}
+.tut-actions button {min-height:36px}
+.tut-next {color:#241923;background:#ffdb73;border-color:#ffe8a4}
+@media(max-width:480px) {
+  .opt-row > div {flex-basis:100%!important;justify-content:flex-start!important;flex-wrap:wrap}
+  .opt-row {font-size:13px}
+  .tut-body {font-size:13px}
+  .field-guide article {padding:9px;gap:9px}
+  .field-guide p {font-size:13px}
+}
+@media(orientation:portrait) {body.force-landscape .tut-card {max-height:calc(100vw - 22px)}}
+@media(max-height:500px) { .tut-body {font-size:12px;padding:5px 10px} }
+@media(max-height:680px) and (orientation:portrait) { .tut-body {line-height:1.35;padding:5px 10px;word-break:normal} }

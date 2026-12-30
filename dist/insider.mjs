@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=30';
+} from './insider-data.mjs?v=31';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=30';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=30';
-import { createInsiderSave } from './insider-save.mjs?v=30';
-import { createTradingAudio } from './insider-audio.mjs?v=30';
+} from './insider-engine.mjs?v=31';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=31';
+import { createInsiderSave } from './insider-save.mjs?v=31';
+import { createTradingAudio } from './insider-audio.mjs?v=31';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -241,7 +241,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=30'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=31'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -309,7 +309,7 @@ const TUTORIAL_STEPS = [
   {
     target: '.queue-zone',
     title: '사수 · 3/5 대기열 카드 & 콤보',
-    body: '카드가 왼쪽부터 순서대로 발동하네. 같은 타입 5장+ 인접 시 콤보(2회 발동+보너스 토큰)! 카드를 버리면 덱에서 새 카드가 그 자리에 들어오고, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료라네.',
+    body: '왼쪽부터 발동! 같은 타입 5장 연속이면 두 번 발동하고 토큰도 받네. 매일 첫 이동 또는 교체는 무료야.',
   },
   {
     target: '.trade-pair',
@@ -458,7 +458,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v30 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v31 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -610,6 +610,7 @@ function renderGame() {
               <div class="chart-head-left">
                 <button class="hdr-btn" data-act="go-title">${t.menu}</button>
                 <button class="hdr-btn opt" data-act="open-options">${t.opt}</button>
+                <button class="hdr-btn dispatch" data-act="bulletin" aria-label="시장 소식">${marketArt(ev)} 소식</button>
                 <span class="pipe">${topPanelTitle}</span>
               </div>
               <div class="chart-head-right">
@@ -733,7 +734,7 @@ function renderGame() {
             <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
 
-          ${ev ? `<div class="event-chip"><b style="color:var(--gold)">⚡ ${esc(ev.ko)}</b><br>${esc(ev.desc)}</div>` : ''}
+          ${ev ? `<button class="event-chip" data-act="bulletin">${marketArt(ev)}<span><b>${esc(ev.ko)}</b><br>${esc(ev.desc)}</span></button>` : ''}
 
           <div class="deck-strip">
             <button data-act="cycle-deck-prev" title="이전 덱 보기">◀</button>
@@ -1018,6 +1019,51 @@ function renderConnectionInside() {
   `;
 }
 
+// Align the guide to free space around the highlighted control, including rotated layouts.
+function placeGuide(panel, target) {
+  if (!panel || !target) return;
+  const box = target.getBoundingClientRect();
+  const {width, height} = panel.getBoundingClientRect();
+  const x = width / 2 + 10, y = height / 2 + 10;
+  const options = [
+    [innerWidth/2, innerHeight-y, innerHeight-box.bottom-height],
+    [innerWidth/2, y, box.top-height],
+    [x, innerHeight/2, box.left-width],
+    [innerWidth-x, innerHeight/2, innerWidth-box.right-width],
+  ];
+  const [left, top] = options.sort((a,b) => b[2]-a[2])[0];
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+
+function guideProgress(index, length) {
+  return `<span class="guide-steps" aria-hidden="true">${Array.from({length},(_,i)=>`<i class="${i<=index?'lit':''}"></i>`).join('')}</span>`;
+}
+
+function weeklyBoard(rows, currency) {
+  if (!rows.length) return '';
+  const peak = Math.max(1, ...rows.map(r => Math.abs(r.amount)));
+  const signed = n => (n > 0 ? '+' : '') + currency(n);
+  return `<section class="weekly-board"><header>일별 손익 <strong>합계 ${signed(rows.reduce((sum,r)=>sum+r.amount,0))}</strong></header>
+    ${rows.map(({label,amount},i)=>`<div class="day-result ${amount<0?'negative':amount>0?'positive':'even'}">
+      <span>${label}</span><span class="day-track" aria-hidden="true"><i style="width:${Math.abs(amount)*50/peak}%;--delay:${i*65}ms"></i></span>
+      <b>${signed(amount)}</b></div>`).join('')}</section>`;
+}
+
+const marketIcons = 'pickers_market choices_matter recession stampede uncertainty upturn oil_shock black_friday inefficient cursed_week holidays dull_market lockdown restructuring zero_interest demand_shock_e'.split(' ');
+function marketArt(event) {
+  return event ? sprite('events',marketIcons.indexOf(event.id),'bulletin-art',4,4) : printArt('the_expert');
+}
+
+function showBulletin() {
+  const event = EVENTS_BY_ID[state.eventId];
+  const upcoming = nextEvent(state);
+  openModal('시장 소식', `<div class="news-sheet">
+    <article>${marketArt(event)}<div><small>${state.week}주차 · 이번 주</small><h3>${esc(event?.ko || '일반 장세')}</h3><p>${esc(event?.desc || '이번 주에는 특별한 시장 효과가 없습니다.')}</p></div></article>
+    <article>${marketArt(upcoming)}<div><small>${state.week + 1}주차 · 예고</small><h3>${esc(upcoming.ko)}</h3><p>${esc(upcoming.desc)}</p></div></article>
+  </div>`);
+}
+
 function renderWeekEndInside() {
   const ws = state.weekSummary || {};
   const isOver = state.phase === 'gameover';
@@ -1030,18 +1076,15 @@ function renderWeekEndInside() {
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
       <p style="font-size:13px;margin:4px 0">
-        보유 현금 <b>${formatMoney(ws.balance || state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
+        보유 현금 <b>${formatMoney(ws.balance ?? state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
       </p>
-      <div class="ledger">
-        ${(state.weekLedger ?? []).map(row => `<div>
-          <b>${'월화수목금'[row.day-1]} · ${({trade:'거래',short:'공매도',skip:'휴식'})[row.mode]}</b>
-          <strong style="color:${row.delta<0?'#ff8c94':'var(--neon)'}">${row.delta>0?'+':''}${formatMoney(row.delta)}</strong>
-          <small>콤보 ${row.comboCount}회</small>
-        </div>`).join('')}
-      </div>
+      ${weeklyBoard((state.weekLedger ?? []).map(row=>({
+        label: '월화수목금'[row.day-1] + ' · ' + ({trade:'거래',short:'공매도',skip:'휴식'})[row.mode] + ' · 콤보 ' + row.comboCount,
+        amount: row.delta
+      })), formatMoney)}
       ${isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
-        <div class="outlook"><b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
+        <div class="outlook">${marketArt(nextEvent(state))}<b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
         <br>${esc(nextEvent(state).desc)}</div>`}
       ${!isOver && !isWin ? '<small>다음 주차를 눌러 계속하세요.</small>' : ''}
     </div>
@@ -1061,8 +1104,8 @@ function renderTutorialOverlay() {
   wrap.innerHTML = `
     <div class="tut-backdrop"></div>
     <div class="tut-card" role="dialog" aria-label="사수 튜토리얼">
-      <div class="tut-head"><span>${esc(st.title)}</span><span class="tut-step">${tutStep + 1} / ${TUTORIAL_STEPS.length}</span></div>
-      <p class="tut-body">${esc(st.body)}</p>
+      <div class="tut-head">${face('insider')}<span>${esc(st.title.replace(/^사수 · \d\/5 /,''))}</span><span class="tut-step">${tutStep + 1} / ${TUTORIAL_STEPS.length}</span></div>
+      ${guideProgress(tutStep,TUTORIAL_STEPS.length)}<p class="tut-body">${esc(st.body)}</p>
       <div class="tut-actions">
         <button class="foot-btn" data-act="tut-skip">건너뛰기</button>
         <div style="display:flex;gap:6px">
@@ -1073,6 +1116,8 @@ function renderTutorialOverlay() {
     </div>
   `;
   document.body.appendChild(wrap);
+  if (target && !target.matches('.trade-pair')) target.scrollIntoView({block:'center'});
+  placeGuide(wrap.querySelector('.tut-card'),target);
 }
 
 // --- Animated Day Execution (1:1 Insider Trading / Balatro-rhythm: Buy/Token burst, accelerating card pops, combo group strobe, sell glitch, sweep-out) ---
@@ -1395,6 +1440,7 @@ function showOptionsModal() {
   const pSize = meta.popupSize || 'large';
   const curLang = meta.lang || 'ko';
   openModal('⚙ 옵션 (SETTINGS)', `
+    <div class="settings-head">${face(selChar)}<strong>거래 설정</strong></div>
     <div class="opt-row">
       <span><b>언어 (Language)</b></span>
       <div style="display:flex;gap:6px">
@@ -1406,7 +1452,7 @@ function showOptionsModal() {
       <span><b>♪ BGM</b></span>
       <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
         <button class="pill-btn ${meta.bgmMuted ? '' : 'active'}" data-act="toggle-bgm-opt">${meta.bgmMuted ? 'OFF' : 'ON'}</button>
-        <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" data-opt="bgmVolume">
+        <input class="opt-slider" type="range" min="0" max="100" value="${bVol}" aria-label="배경 음악 음량" data-opt="bgmVolume">
         <small id="opt-bgm-val" style="color:var(--neon);width:34px;text-align:right">${bVol}%</small>
       </div>
     </div>
@@ -1414,7 +1460,7 @@ function showOptionsModal() {
       <span><b>🔊 사운드 / 효과음</b></span>
       <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:flex-end">
         <button class="pill-btn ${meta.muted ? '' : 'active'}" data-act="toggle-mute-opt">${meta.muted ? '무음' : 'ON'}</button>
-        <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" data-opt="sfxVolume">
+        <input class="opt-slider" type="range" min="0" max="100" value="${sVol}" aria-label="효과음 음량" data-opt="sfxVolume">
         <small id="opt-sfx-val" style="color:var(--neon);width:34px;text-align:right">${sVol}%</small>
       </div>
     </div>
@@ -1436,6 +1482,7 @@ function showOptionsModal() {
       <span><b>도움말 · 기타</b></span>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="pill-btn" data-act="open-help-opt">튜토리얼</button>
+        <button class="pill-btn" data-act="read-guide">규칙</button>
         <button class="pill-btn" data-act="cycle-speed">배속 ${meta.speed}×</button>
         <button class="pill-btn" style="border-color:var(--red);color:var(--red)" data-act="reset-save">저장 초기화</button>
       </div>
@@ -1543,13 +1590,14 @@ function showPerkModal(def, stacks = 1, isPassive = false) {
 }
 
 function showHelpModal() {
-  openModal('INSIDER TRADING · 규칙', `
-    <p><b>1.</b> 매주 금요일까지 잔고를 목표 이상으로 맞추세요. <b>월요일 잔고는 $1,000으로 리셋</b>되며 주가는 이월되지만, 주가가 높으면 <b>자동 액면 분할</b>이 적용됩니다.</p>
-    <p><b>2.</b> <b>거래</b>(전액 매수→장 마감 매도) vs <b>건너뛰기</b>(0주+토큰, <b>카드는 발동해 주가를 움직임</b>). 레드 카드와 건너뛰기로 주가를 낮춰 관리할 수 있습니다.</p>
-    <p><b>3.</b> 같은 타입 카드 5장+ 인접 시 흰 대각선 <b>콤보(2회 발동 + 보너스 토큰)</b>! 카드를 버리면 덱에서 새 카드가 들어오며, 매일 첫 큐 조작 1회(이동·버리기 합산)는 무료입니다.</p>
-    <p><b>4.</b> <b>시스템 상한</b>: 카드 한 장의 하루 최대 발동 횟수는 <b>12회</b>, 대기열 최대 슬롯은 <b>14장</b>입니다.</p>
-    <p><b>5.</b> <b>토큰(●)</b>은 이동·버리기·리롤·알약·특전 구매에 사용하며 5T당 매일 이자가 붙습니다. 상단 [메뉴]·[⚙ 옵션]에서 화면·소리·언어를 조절할 수 있습니다.</p>
-  `);
+  const lessons = [
+    ['the_expert','금요일 목표','금요일 마감 잔고가 목표 이상이면 통과합니다. 월요일에는 현금이 $1,000으로 돌아오고 주가는 이월됩니다. 주가가 너무 높으면 자동으로 액면 분할됩니다.'],
+    ['bull_3','거래와 건너뛰기','거래하면 살 수 있는 만큼 매수한 뒤 종가에 매도합니다. 건너뛰면 주식을 사지 않고 토큰을 받습니다. 두 경우 모두 대기열 카드가 주가를 움직입니다.'],
+    ['repeater','콤보와 대기열','같은 타입 5장 이상을 이어 놓으면 한 번 더 발동하고 보너스 토큰을 받습니다. 카드 한 장은 하루 최대 12회, 대기열은 최대 14장입니다.'],
+    ['scale_in','카드 조작과 토큰','매일 첫 이동 또는 버리기는 무료입니다. 버린 자리는 새 카드로 채웁니다. 토큰은 대기열 조작과 리롤, 알약과 특전 구매에 쓰며 5T마다 이자가 붙습니다.'],
+    ['trade_guru','장 마감과 다음 주','보고서에서 손익을 확인한 뒤 다음을 누르세요. 상점에서 선택한 카드를 다시 누르면 취소할 수 있습니다. 시장 소식을 열면 다음 주 효과를 볼 수 있습니다.']
+  ];
+  openModal('거래 가이드', `<div class="field-guide">${lessons.map(([id,title,text])=>`<article>${printArt(id)}<div><b>${title}</b><p>${text}</p></div></article>`).join('')}</div>`);
 }
 function showDeckModal() {
   const counts = {};
@@ -1765,7 +1813,7 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); dealQueue(); return; }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); window.scrollTo(0,0); dealQueue(); return; }
   if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
   if (act === 'tut-next') {
     sfx.click();
@@ -1775,11 +1823,11 @@ document.addEventListener('click', (e) => {
     dealQueue();
     return;
   }
-  if (act === 'toggle-fs') { toggleFullscreen(); return; }
-  if (act === 'toggle-landscape') { toggleLandscape(); return; }
-  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : (meta.speed === 4 ? 8 : 1)); persist(); render(); return; }
+  if (act === 'toggle-fs') { toggleFullscreen().then(() => { if (modal.open) showOptionsModal(); }); return; }
+  if (act === 'toggle-landscape') { toggleLandscape(); if (modal.open) showOptionsModal(); return; }
+  if (act === 'cycle-speed') { meta.speed = meta.speed === 1 ? 2 : (meta.speed === 2 ? 4 : (meta.speed === 4 ? 8 : 1)); persist(); render(); if (modal.open) showOptionsModal(); return; }
   if (act === 'open-help') {
-    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    if (uiScreen === 'play' && state?.phase === 'market' && !reportScreen && !animating) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
     return;
   }
@@ -1790,6 +1838,8 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'open-records') { showRecords(); return; }
   if (act === 'open-codex') { showCodexModal(); return; }
+  if (act === 'bulletin' && state) { showBulletin(); return; }
+  if (act === 'read-guide') { modal.close(); showHelpModal(); return; }
   if (act === 'open-options') { showOptionsModal(); return; }
   if (act === 'set-lang') {
     meta.lang = btn.dataset.lang === 'en' ? 'en' : 'ko';
@@ -1815,7 +1865,7 @@ document.addEventListener('click', (e) => {
   }
   if (act === 'open-help-opt') {
     modal.close();
-    if (uiScreen === 'play' && state) { tutStep = 0; renderTutorialOverlay(); }
+    if (uiScreen === 'play' && state?.phase === 'market' && !reportScreen && !animating) { tutStep = 0; renderTutorialOverlay(); }
     else showHelpModal();
     return;
   }
