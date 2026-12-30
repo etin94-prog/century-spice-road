@@ -2,7 +2,7 @@
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=32';
+} from './insider-data.mjs?v=33';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -11,10 +11,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=32';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=32';
-import { createInsiderSave } from './insider-save.mjs?v=32';
-import { createTradingAudio } from './insider-audio.mjs?v=32';
+} from './insider-engine.mjs?v=33';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=33';
+import { createInsiderSave } from './insider-save.mjs?v=33';
+import { createTradingAudio } from './insider-audio.mjs?v=33';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -246,7 +246,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=32'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=33'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -465,7 +465,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v32 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v33 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -622,7 +622,7 @@ function renderGame() {
               </div>
               <div class="chart-head-right">
                 <span class="hdr-chip">${dayStr} · ${t.dayTag(state.totalDay, dTotal, state.week, wTotal)}</span>
-                <span class="hdr-chip tok">● ${displayTokens}T<small>+${interest}/${maxInt}</small>${animTokenDiff ? `<span class="diff-badge tok">${esc(animTokenDiff)}</span>` : ''}</span>
+                <span class="hdr-chip tok ${animTokenDiff ? 'cash-hit' : ''}">● ${displayTokens}T<small>+${interest}/${maxInt}</small>${animTokenDiff ? `<span class="diff-badge tok">${esc(animTokenDiff)}</span>` : ''}</span>
                 <div class="pill-tray" aria-label="보유 알약">${renderPillTray()}</div>
               </div>
             </div>
@@ -634,17 +634,17 @@ function renderGame() {
             <div class="sec-bar"><span class="pipe">${t.assets}</span><span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? ` · <b style="color:var(--gold)">COMBO ×${comboCount}</b>` : ''}</span></div>
             <div class="assets-grid">
               <div class="assets-left">
-                <div class="asset-bar price">
+                <div class="asset-bar price ${animating && animLiveCandle ? (animLiveCandle.close>animLiveCandle.open ? 'quote-rise' : animLiveCandle.close<animLiveCandle.open ? 'quote-fall' : '') : ''}">
                   <span>${t.price}</span>
                   <span>${formatPrice(displayPrice)} <small style="color:${priceDelta >= 0 ? '#86efac' : '#ff99a0'}">(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(1)}%)</small></span>
                 </div>
                 <div class="asset-bar shares">
-                  <span>${planning ? '매수 가능' : t.shares}</span>
+                  <span>${planning ? '매수 가능' : reportScreen ? '거래 수량' : t.shares}</span>
                   <span>${(planning ? estShares : activeShares).toLocaleString()}주</span>
                 </div>
               </div>
               <div class="mv-box ${animMvPulse}">
-                <span class="mv-tag">${planning ? '매수 금액' : t.mv}</span>
+                <span class="mv-tag">${planning ? '매수 금액' : reportScreen ? '종가 평가' : t.mv}</span>
                 <div class="mv-num">
                   <b>${formatMoney(mv)}</b>
                   <span>(${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}%)</span>
@@ -736,7 +736,7 @@ function renderGame() {
           </div>
 
           <div class="sec-bar"><span class="pipe">${t.balance}</span></div>
-          <div class="balance-box">
+          <div class="balance-box ${animating && animBalanceDiff ? 'cash-hit' : ''}">
             <div class="big">${formatMoney(displayBalance)}${balDiff ? `<span class="diff-badge ${balDiff.cls}">${esc(balDiff.text)}</span>` : ''}</div>
             <div class="sub"><span>${t.avail}</span><span>${esc(state.seed)}</span></div>
           </div>
@@ -1143,6 +1143,7 @@ async function runAnimatedDay(mode) {
     return;
   }
   const rep = res.report;
+  app.querySelector('.chart-zone')?.scrollIntoView({block:'start',behavior:'instant'});
   animating = true;
   animTicks = rep.ticks || [];
   animIdx = -1;
@@ -1179,6 +1180,7 @@ async function runAnimatedDay(mode) {
     sfx.bell();
     if (mode === 'skip') {
       animLog = `SKIP · 관측 보상 +${skipReward}T`;
+      if (skipReward>0) animPop = {id:'skip',cls:'fill-ticket paid',text:'관측 보상 +'+skipReward+'T'};
       animTokens = prevTokens + skipReward;
       if (skipReward > 0) {
         animTokenDiff = `+${skipReward}T`;
@@ -1194,6 +1196,7 @@ async function runAnimatedDay(mode) {
       animLog = mode === 'short' ? `SHORT ${shares.toLocaleString()}주 · 진입 중...` : `BOUGHT ${shares.toLocaleString()}주 · 매수 중...`;
       sfx.buy();
       // 2-step balance count-down into shares (matches YouTube $1,060 -> $530 -> $0 rhythm)
+      animPop = {id:'open',cls:'fill-ticket spent',text:(mode==='short'?'공매도':'매수')+' · '+shares.toLocaleString()+'주 × '+formatPrice(prevPrice)};
       animShares = shares;
       animBalance = Math.round(prevBalance - spent * 0.5);
       render();
@@ -1204,6 +1207,7 @@ async function runAnimatedDay(mode) {
       await sleep(200 / speed);
     }
 
+    animPop = null;
     // Track combo group re-trigger wave (in original game, combo strobe fires right before repeat wave!)
     const firstSeenCount = {};
     let comboBannerFired = false;
@@ -1347,9 +1351,15 @@ async function runAnimatedDay(mode) {
       ? `SKIP 마감 · ${formatPrice(rep.closePrice)} (${daySign}${rep.pctReturn}%)`
       : `${daySign}${rep.pctReturn}%에 판매 완료!!!`;
     animPop = { id: `close-${Date.now()}`, text: closeLabel, cls: rep.profit >= 0 ? 'up' : 'down' };
+    const cash = rep.profit;
+    if (mode !== 'skip') {
+      animPop.cls = 'fill-ticket ' + (cash < 0 ? 'loss' : 'paid');
+      animPop.text = (mode==='short'?'상환':'매도')+' · 손익 '+daySign+formatMoney(cash);
+    }
     animLog = closeLabel;
+    const settledTokens = state.tokens - animTokens;
     animTokens = state.tokens;
-    animTokenDiff = null;
+    animTokenDiff = settledTokens > 0 ? '+'+settledTokens+'T' : null;
     if (mode !== 'skip') {
       sfx.sell(rep.profit);
       animCrtGlitch = rep.profit >= 0 ? 'crt-glitch-green' : 'crt-glitch-red';
