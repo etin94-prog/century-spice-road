@@ -39,28 +39,49 @@ const CepterBattleFx=(()=>{
     for(const name of Object.keys({...CepterBattleArt.sprites,...CepterBattleArt.accents}))sheet(name);
   }
 
+  // A weak graphics chip redraws the whole stage for as long as anything on these canvases moves, however small it is.
+  // So a steady stage keeps no endless effect: the blows are drawn, and between them the canvases rest. The shared
+  // screen (often a tablet or a television) is always steady, and any device found slow during a fight becomes so.
+  let slow=false;
+  const steady=()=>slow||!!document.body?.classList.contains('cept-table')||document.documentElement.classList.contains('cept-lite');
+
   function mount(stage){
+    stage.classList.toggle('steady',steady());
     const layers=['back','front'].map(name=>{
       const canvas=document.createElement('canvas');canvas.className='battle-fx '+name;canvas.setAttribute('aria-hidden','true');
-      return {canvas,ctx:canvas.getContext('2d')};
+      canvas.style.visibility='hidden';return {canvas,ctx:canvas.getContext('2d'),shown:false};
     });
-    let items=[],width=0,height=0,ratio=1,frame=0,last=0,stopped=false,rate=1;
+    let items=[],width=0,height=0,ratio=1,frame=0,last=0,stopped=false,rate=1,running=false;
     const setRate=value=>{rate=value;};
     function fit(){
       width=stage.clientWidth;height=stage.clientHeight;
       // Two canvases cover the whole stage and are drawn anew at every frame, so they hold about a million points each
       // however large the screen is: soft light does not show the difference, a television's graphics chip does.
-      ratio=Math.min(2,window.devicePixelRatio||1,Math.max(1,Math.sqrt(1.1e6/Math.max(1,width*height))));
+      ratio=Math.min(2,window.devicePixelRatio||1,stage.classList.contains('steady')?Math.sqrt(4.5e5/Math.max(1,width*height)):Math.max(1,Math.sqrt(1.1e6/Math.max(1,width*height))));
       for(const {canvas} of layers){canvas.width=Math.max(1,Math.round(width*ratio));canvas.height=Math.max(1,Math.round(height*ratio));}
     }
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(fit);
     observer?.observe(stage);
+    // Frames that keep coming late for a second or more, whatever holds them up, make the device a slow one.
+    let late=0,counted=0;
+    function watch(gap){
+      if(slow||document.hidden||gap>1000)return;
+      late+=gap;
+      if(++counted<40)return;
+      if(late/counted>28){slow=true;stage.classList.add('steady');items=items.filter(item=>!item.endless);fit();}
+      late=counted=0;
+    }
     function loop(now){
       frame=0;
       if(stopped||!stage.isConnected){stop();return;}
-      const dt=Math.min(.05,Math.max(.001,(now-last)/1000))*rate;last=now;
+      const dt=Math.min(.12,Math.max(.001,(now-last)/1000))*rate;if(running)watch(now-last);running=true;last=now;
       if(!width)fit();
-      for(const {ctx} of layers){ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);}
+      // A layer with nothing on it is left alone and out of the picture, which costs the screen nothing.
+      layers.forEach((layer,i)=>{
+        const used=items.some(item=>!!item.front===!!i&&item.age+dt>=0);
+        if(used||layer.shown){layer.ctx.setTransform(ratio,0,0,ratio,0,0);layer.ctx.clearRect(0,0,width,height);}
+        if(used!==layer.shown){layer.shown=used;layer.canvas.style.visibility=used?'':'hidden';}
+      });
       items=items.filter(item=>{
         item.age+=dt;
         if(item.age<0)return true;
@@ -72,10 +93,11 @@ const CepterBattleFx=(()=>{
         return true;
       });
       if(items.length)frame=requestAnimationFrame(loop);
+      else for(const layer of layers)if(layer.shown){layer.shown=false;layer.canvas.style.visibility='hidden';}
     }
     function add(draw,{life=.5,delay=0,front=true,blend}={}){
       const item={draw,life,age:-delay,front,blend};items.push(item);
-      if(!frame&&!stopped){last=performance.now();frame=requestAnimationFrame(loop);}
+      if(!frame&&!stopped){last=performance.now();running=false;frame=requestAnimationFrame(loop);}
       return item;
     }
     function stop(){
@@ -514,6 +536,9 @@ const CepterBattleFx=(()=>{
     }
     // Slow rays behind the winner until the stage is left.
     function triumph(at,color='#ffd45c'){
+      particles(at.x,at.y,{count:40,speed:[60,380],colors:palettes.gold,life:[.6,1.4],gravity:160,shape:'plus',size:[2,5]});
+      // On a steady stage the still rays behind the card (cept-battle-flair.js) are the light that stays.
+      if(stage.classList.contains('steady'))return;
       const r=Math.max(at.w,at.h),rays=12;
       const light=add((ctx,p,dt,item)=>{
         const fadeIn=clamp(item.age/.5);
@@ -525,15 +550,15 @@ const CepterBattleFx=(()=>{
           ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r*1.3,a-wide,a+wide);ctx.fill();
         }
       },{life:Infinity,front:false});
-      light.keep=true;
-      particles(at.x,at.y,{count:40,speed:[60,380],colors:palettes.gold,life:[.6,1.4],gravity:160,shape:'plus',size:[2,5]});
+      light.keep=light.endless=true;
       // Sparkles keep drifting up around the winner.
       let wait=0;
       const drift=add((ctx,p,dt)=>{wait-=dt;if(wait<=0){wait=.22;particles(at.x+rand(-at.w*.6,at.w*.6),at.y+at.h*.5,{count:2,speed:[30,80],angle:[Math.PI*1.4,Math.PI*1.6],gravity:-40,drag:.4,colors:palettes.gold,life:[.9,1.6],shape:'plus',size:[2,4],front:false});}},{life:Infinity,front:false});
-      drift.keep=true;
+      drift.keep=drift.endless=true;
     }
     // Motes of the land drift across the stage for as long as it is shown.
     function ambient(terrain){
+      if(stage.classList.contains('steady'))return null;
       const kind=terrainMotes[terrain]||{colors:['#fff4d0','#d8d0c0'],rise:-10,sway:10,size:[1,2.4]};
       const motes=Array.from({length:26},()=>({x:rand(0,1),y:rand(0,1),r:rand(kind.size[0],kind.size[1]),phase:rand(0,TAU),speed:rand(.5,1.5),color:pick(kind.colors)}));
       const item=add((ctx,p,dt,it)=>{
@@ -548,7 +573,7 @@ const CepterBattleFx=(()=>{
           else{ctx.beginPath();ctx.arc(x,y,m.r,0,TAU);ctx.fill();}
         }
       },{life:Infinity,front:false,blend:kind.leaf?'source-over':'lighter'});
-      item.keep=true;
+      item.keep=item.endless=true;
       return item;
     }
     return {layers:layers.map(l=>l.canvas),fit,stop,clear,setRate,spot,add,particles,glow,ring,star,crescent,lightning,strike,editionImpact,charge,rush,shot,ward,reflect,mend,impact,critical,shatter,triumph,ambient};

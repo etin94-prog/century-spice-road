@@ -750,6 +750,9 @@ function renderBattle(center,state){
       const winner=fighters.find(f=>f.side.classList.contains('victor'));
       if(winner)requestAnimationFrame(()=>{if(stage.isConnected)fx.triumph(fx.spot(winner.face),involved&&!victory?'#9ad0ff':'#ffd45c');});
     }
+    // On the shared screen, where nothing is pressed, the board is laid out and drawn again while the result stands
+    // still, not in the moment it comes back into sight. (Fading it costs one element; hiding it would restyle all.)
+    setTimeout(()=>{if(stage.isConnected&&document.body.classList.contains('cept-table'))stage.closest('.atlas')?.classList.add('board-near');},1200);
     playEffect(draw?'battleDraw':involved&&!victory?'battleLoss':'battleWin');
     const details=el('details',null,'battle-log');details.append(el('summary','전투 내역'));
     const list=el('ol');for(const line of b.lines.slice(0,-1))list.append(el('li',line));

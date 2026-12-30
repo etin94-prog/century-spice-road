@@ -18,7 +18,9 @@ function saveAudioSettings(){
 let duckUntil=-Infinity,duckFrame=0,musicFade=1,fadeFrame=0,duckLevel=0,lastDuckFrame=0;
 function updateMusicLevel(){
   const level=Number($('musicVolume').value)/100;
-  audio.volume=Math.max(0,Math.min(1,level**1.18*(typeof NewWorld!=='undefined'?.85:1)*(1-duckLevel)*musicFade));
+  const volume=Math.max(0,Math.min(1,level**1.18*(typeof NewWorld!=='undefined'?.85:1)*(1-duckLevel)*musicFade));
+  // Asked for at every frame while a sound is heard; a step too small to hear is not passed on.
+  if(Math.abs(audio.volume-volume)>.004||volume===0||volume===1)audio.volume=volume;
 }
 // Scene changes cross through silence: the old track fades out, the new one fades in.
 function fadeMusic(target,ms,done){

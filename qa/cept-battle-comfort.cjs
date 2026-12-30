@@ -84,6 +84,15 @@ const {chromium}=require('playwright');
       assert.ok(!/georgia|times|(^|[^-])serif/i.test(end.font.replace(/sans-serif/g,'')),end.font);
       assert.match(end.order,/^stroke/);assert.equal(end.hp,end.verdict);assert.equal(end.plates,true);assert.equal(end.notice,'hidden');
       if(edition==='ps2'&&end.wide)assert.ok(end.card<=.23,'card takes '+end.card.toFixed(2)+' of the stage');
+      // Once the end has been shown the stage rests: nothing on it moves for ever, both canvases are put away, and the
+      // board waits underneath, laid out but out of sight.
+      const rest=await page.evaluate(async()=>{
+        await new Promise(r=>setTimeout(r,3600));const stage=document.querySelector('.battle-stage');
+        return {steady:stage.classList.contains('steady'),canvases:[...stage.querySelectorAll('.battle-fx')].map(c=>c.style.visibility),
+          moving:stage.getAnimations({subtree:true}).filter(a=>a.playState==='running').map(a=>a.animationName||a.effect.target.className),
+          board:[getComputedStyle($('map')).contentVisibility,+getComputedStyle($('map')).opacity<.01]};
+      });
+      assert.deepEqual(rest,{steady:true,canvases:['hidden','hidden'],moving:[],board:['visible',true]});
       assert.deepEqual(errors,[]);
       console.log(edition+' '+width+'x'+height+': figure '+Math.round(rise.stands)+' px kept, labels clear, 6 steps '+Math.round(walk.ms)+' ms, card '+Math.round(end.card*100)+'% of the stage, end word clear');
       await page.close();

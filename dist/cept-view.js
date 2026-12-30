@@ -2053,6 +2053,7 @@ function map(){
   root.classList.toggle('begins-garden',garden);
   root.classList.toggle('begins-fitted',fittedGarden);
   root.closest('.atlas').classList.toggle('in-battle',!!s.battle);
+  if(s.phase!=='result')root.closest('.atlas').classList.remove('board-near');
   // Under the battle stage the board is left out of the page's work altogether (content-visibility in cept.css), which
   // also takes it out of reach. Hiding it or making it inert would restyle every land as the battle opens.
   root.inert=!!s.battle&&!boardSkipped;

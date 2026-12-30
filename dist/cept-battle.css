@@ -59,6 +59,9 @@
 .arena .striking .duel-card>:is(.card-face,.custom-face){box-shadow:0 0 0 2px #fff4c8,0 0 24px 7px var(--seat,#ffc35a),0 12px 28px #000c}
 .arena .victor .duel-card>:is(.card-face,.custom-face){box-shadow:0 0 0 2px #fff1b8,0 0 26px 8px #ffcf5a,0 12px 28px #000c}
 .arena .victor .duel-card{animation:duel-victor 2.2s ease-in-out infinite}
+/* A steady stage (cept-battle-fx.js) holds still between the blows: nothing on it repeats for ever or blurs as it moves. */
+.arena.steady :is(.victor .duel-card,.duel-item.set .duel-item-back,.duel-resonance){animation:none}
+.arena.steady :is(.duel-prop,.duel-spirit,.duel-embodied,.duel-prop>*){filter:none!important}
 @keyframes duel-victor{50%{transform:translateY(-2.5%) scale(1.03)}}
 
 /* The item waits face down on the card's outer corner and turns over when the fight starts. */
