@@ -1,4 +1,4 @@
-import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=37';
+import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=38';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {

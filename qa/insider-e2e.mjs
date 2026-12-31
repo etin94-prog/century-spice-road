@@ -248,6 +248,14 @@ try {
   await cdp.evalJS(`document.querySelector('[data-act="open-deck"]').click()`);
   await cdp.setViewport(360,640);
   await checkOverflow('Market 360x640');
+  assert.ok(await cdp.evalJS(`(() => {
+    const click=a=>document.querySelector('[data-act="'+a+'"]').click();
+    if(!document.querySelector('.raid-text') || !document.querySelector('.mini-goal'))return false;
+    click('open-deck');click('analysis');
+    const bars=document.querySelectorAll('.mix-bar').length;
+    click('close-modal');click('close-deck');
+    return bars>0;
+  })()`),'Boss forecast, quota and deck analysis');
   console.log('=== 2. Mobile Portrait 390x844 ===');
   await cdp.setViewport(390, 844);
   await checkOverflow('Market 390x844');
