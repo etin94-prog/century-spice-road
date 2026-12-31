@@ -99,6 +99,10 @@ try {
     assert.deepEqual(await run(`return [qa('.tile').length, qa('.hand .card').length, q('.when strong').textContent]`), [7, 5, '1주차 월요일']);
   });
 
+  await step('보스 예상 피해와 덱 구성 분석',async()=>{
+    assert.ok(await run(`const hint=q('.raid-text')?.textContent;await click('deck');q('.m-deck summary').click();const bars=qa('.mix-bar').length;await click('close');return hint?.includes('딜')&&bars>0`));
+  });
+
   await step('수급 카드로 종목을 밀면 내 수급과 기세가 뜬다', async () => {
     const r = await run(`const i=qa('.hand .card').findIndex(c=>c.classList.contains('t-flow'));if(i<0)return null;
       qa('.hand .card')[i].click();await sleep(60);if(!q('.enlarged')?.textContent)throw Error('확대 설명 누락');if(!qa('.tile.pick').length)throw Error('고를 종목이 빛나지 않음');q('.tile.pick').click();await sleep(60);
@@ -220,6 +224,7 @@ try {
     await open('stock_deck_building.html');
     const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
       const t=q('dialog h2').textContent,first=q('dialog .banner')?.textContent;
+      if(!q('.recap [data-export]') || !q('.jr-curve'))throw Error('분석 누락');
       if(!q('.duel-end')?.textContent.includes('여의도의 왕관'))throw Error('전용 엔딩 누락');
       const result=[b,t,first,qa('.clears .done').length,q('.records').textContent];
       await click('endless');await click('reward');await click('next-week');
