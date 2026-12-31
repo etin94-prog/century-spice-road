@@ -1,3 +1,4 @@
+import {resolveCampaign} from './insider-campaign.mjs?v=35';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -543,6 +544,15 @@ export function executeDay(state, mode = 'trade') {
     pctReturn = +((profit / Math.max(1,startBalance))*100).toFixed(2);
     log.push(RARE_PLAYS[rarePlay.id][0]+' +$'+rarePlay.bonus);
   }
+  const campaign = resolveCampaign(state, [
+    mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0
+  ], profit-(rarePlay?.bonus||0), rarePlay);
+  if (campaign.kill) state.tokens+=1;
+  if (campaign.bonus) {
+    state.balance+=campaign.bonus;
+    profit+=campaign.bonus;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+  }
   // End-of-day perks & events
   const payToWork = getPerkCount(state, 'pay_to_work');
   if (payToWork > 0) state.tokens = Math.max(0, state.tokens - 10 * payToWork);
@@ -582,7 +592,7 @@ export function executeDay(state, mode = 'trade') {
     closePrice,
     shares: state.shares,
     comboCount,
-    marketValueBonus, rarePlay,
+    marketValueBonus, rarePlay, campaign,
     interestEarned,
     ticks,
     log,

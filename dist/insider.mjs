@@ -1,8 +1,9 @@
+import * as Campaign from './insider-campaign.mjs?v=35';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=34';
+} from './insider-data.mjs?v=35';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -12,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=34';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=34';
-import { createInsiderSave } from './insider-save.mjs?v=34';
-import { createTradingAudio } from './insider-audio.mjs?v=34';
+} from './insider-engine.mjs?v=35';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=35';
+import { createInsiderSave } from './insider-save.mjs?v=35';
+import { createTradingAudio } from './insider-audio.mjs?v=35';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -247,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=34'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=35'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -466,7 +467,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v34 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v35 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -492,6 +493,7 @@ function renderTitle() {
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
             <button class="pill-btn" data-act="daily-seed">오늘의 시드</button>
             <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)" value="${esc(seedInput)}" style="background:#040a07;color:var(--neon);border:1.5px solid var(--neon-dim);border-radius:4px;padding:8px 10px;min-height:40px;width:155px;font-family:var(--mono)">
+            ${questLine(todaySeed().replaceAll('-',''))}
           </div>
         </div>
       </div>
@@ -620,7 +622,7 @@ function renderGame() {
                 <button class="hdr-btn" data-act="go-title">${t.menu}</button>
                 <button class="hdr-btn opt" data-act="open-options">${t.opt}</button>
                 <button class="hdr-btn dispatch" data-act="bulletin" aria-label="시장 소식">${marketArt(ev)} 소식</button>
-                <span class="pipe">${topPanelTitle}</span>
+                ${planning && !deckViewTab ? bossChip(state) : '<span class="pipe">'+topPanelTitle+'</span>'}
               </div>
               <div class="chart-head-right">
                 <span class="hdr-chip">${dayStr} · ${t.dayTag(state.totalDay, dTotal, state.week, wTotal)}</span>
@@ -858,6 +860,7 @@ function renderReportInside() {
         </span>
       </div>
       <div class="report-side">
+        ${campaignResult(rep.campaign)}
         <div class="report-row">
           <span>토큰 이자 (5T당 +1, 최대 ${maxInt}):</span>
           <span class="r-val">+${intEarned} 토큰</span>
@@ -1086,6 +1089,7 @@ function renderWeekEndInside() {
       </h2>
       ${isWin || isOver ? nextChallenge(state.rareBook) : ''}
       ${rareResult(state.lastReport?.rarePlay)}
+      ${campaignResult(state.lastReport?.campaign)}
       <p style="font-size:13px;margin:4px 0">
         보유 현금 <b>${formatMoney(ws.balance ?? state.balance)}</b> / 목표 <b>${formatMoney(ws.target || 0)}</b>
         ${ws.overBonus ? ` · <span style="color:var(--gold)">초과 보너스 +${ws.overBonus}T</span>` : ''}
@@ -1148,6 +1152,7 @@ async function runAnimatedDay(mode) {
   }
   const rep = res.report;
   recordRare(state, rep.rarePlay);
+  Campaign.keepTrophies(meta,state,rep.campaign);
   app.querySelector('.chart-zone')?.scrollIntoView({block:'start',behavior:'instant'});
   animating = true;
   animTicks = rep.ticks || [];
@@ -1686,6 +1691,68 @@ function nextChallenge(book = {}) {
   return `<p class="rare-goal">★ 이번 판 ${Object.keys(book).length}/3 · ${next ? '다음 도전 '+RARE_PLAYS[next][0] : '전 조합 완성!'}</p>`;
 }
 
+
+function bossIcon(id) {
+  const shapes = [
+    ['100000000001','110011110011','111111111111','011211112110','001122112100','001111111100','000122221000','000120021000','000011110000'],
+    ['011000000110','111111111111','010111111010','001111111100','001221122100','011133331110','011032230110','001133331100','000111111000'],
+    ['000001100000','010011110010','111111111111','101222222101','011212212110','001222222100','010111111010','010101101010','011001100110']
+  ];
+  const cells=shapes[id].map((row,y)=>[...row].map((v,x)=>v==='0'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${v==='1'?'currentColor':v==='2'?'#1c1330':'#ffe29e'}"/>`).join('')).join('');
+  return `<svg aria-hidden="true" class="boss-face" viewBox="0 0 12 9" shape-rendering="crispEdges" style="color:${['#ffcd65','#ff8698','#63e5da'][id]}">${cells}</svg>`;
+}
+function bossChip(run) {
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  return `<button type="button" class="boss-chip" data-act="campaign" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
+}
+function todaySeed() { return new Date(Date.now()+9*3600000).toISOString().slice(0,10); }
+function questLine(date,run) {
+  const [goal,n]=Campaign.dailyQuest(date);
+  const days=meta.trophies?.days || {};
+  const done=days[date];
+  return `<div class="quest-line">◆ ${run?'일일 도전':'오늘의 도전'} · ${goal} ${run?(run.campaign?.daily||0)+'/':''}${n}${goal==='보스 피해'?'':'일'} · ${done?'✓ 수집 완료':'인장 '+Object.keys(days).length+'개'}</div>`;
+}
+function campaignPanel(run) {
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  const xp=run.campaign?.xp || [0,0,0];
+  return `<section class="boss-panel">
+    <header>${bossIcon(id)}<div><strong>${run.week}주 · ${Campaign.bosses[id]}</strong>
+    <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
+    <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · 약점 ${Campaign.paths[id][0]}</b></div></header>
+    <p>금요일까지 수익 +1, 약점 +2, 희귀 조합 +1 피해. 격파 보상 1토큰. 목표는 별도입니다.</p>
+    ${run.daily?questLine(run.daily,run):''}
+    <strong>성장 경로 · 우선순위 선택</strong>
+    <p>하루 한 경로 성장 · 1·3·6일에 승급. 자동은 성장 일수가 적은 경로 우선. 우선 경로를 다시 누르면 자동으로 돌아갑니다.</p>
+    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 보스 피해 +1'][i]}</small></button>`).join('')}
+    <p>★ 전설 · Lv.2 이상 경로와 희귀 조합 동시 발동 시 주 1회 기본 수익 +15%. 기록에서 도감 확인.</p>
+    <b>다음 주 · ${Campaign.bosses[(id+1)%3]} / ${Campaign.paths[(id+1)%3][0]} 약점</b>
+  </section>`;
+}
+function trophyPanel() {
+  const a=meta.trophies || {};
+  const days=Object.keys(a.days||{}).length;
+  const count=Object.keys(a.legends||{}).length;
+  return `<section class="boss-panel collection">
+    <strong>전설 도감 · ${count}/9</strong>
+    <p>행은 Lv.2 이상 성장 경로, 열은 보스입니다. 희귀 조합 보상을 함께 받으면 전설을 발견합니다.</p>
+    <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
+    ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?'◆ ':''}${label}</span>`).join('')).join('')}</div>
+    <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
+    <strong>일일 인장 · ${days}개</strong><div class="seal-row">${[1,3,7,14,30].map((n,i)=>`<span class="${days>=n?'won':''}">${['동','은','금','백금','왕관'][i]}<br>${days>=n?'✓':n+'일'}</span>`).join('')}</div>
+  </section>`;
+}
+function campaignResult(r) {
+  if (!r) return '';
+  const bits=[];
+  if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
+  if (r.kill) bits.push(Campaign.bosses[r.id]+' 격파 +1T');
+  if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
+  if (r.bonus) bits.push('+'+formatMoney(r.bonus));
+  if (r.stamp) bits.push('일일 인장 획득');
+  if (!bits.length && r.damage) bits.push(Campaign.bosses[r.id]+' 체력 −'+r.damage);
+  return bits.length ? `<div class="boss-result ${r.legend!==null?'gold':''}">${bits.join(' · ')}</div>` : '';
+}
+
 function rareShelf(run) {
   const entries = Object.entries(RARE_PLAYS);
   const found = meta.rareFinds || {};
@@ -1822,6 +1889,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${trophyPanel()}
     ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
@@ -2021,8 +2089,15 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'daily-seed') {
-    seedInput = new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    seedInput = todaySeed();
+    showToast('오늘의 시드 선택 완료 · 새 런 시작을 눌러 도전하세요.');
     document.querySelector('#seed-input').value = seedInput;
+    return;
+  }
+  if (act==='campaign' || act==='focus-path') {
+    if (!state || animating || state.phase!=='market') return;
+    if (act==='focus-path') { state.focusPath=state.focusPath===Number(btn.dataset.arg)?null:Number(btn.dataset.arg); persist(); }
+    openModal('주간 보스', campaignPanel(state));
     return;
   }
   if (act === 'rare-book') { openModal('조합 수첩',rareShelf(state)); return; }
@@ -2139,6 +2214,8 @@ document.addEventListener('click', (e) => {
     const inp = document.getElementById('seed-input');
     seedInput = inp ? inp.value.trim() : '';
     state = createRun({ seed: seedInput, characterId: selChar, difficultyId: selDiff });
+    if (seedInput === todaySeed()) state.daily=seedInput.replaceAll('-','');
+    toastEl.classList.remove('show');
     uiScreen = 'play';
     selectedSlot = -1;
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
