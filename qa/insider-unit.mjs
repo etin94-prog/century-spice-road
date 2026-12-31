@@ -462,7 +462,7 @@ test('Skipped colours only count at draft confirmation',()=>{
   finishAftermarket(s);
   assert.equal(s.recentTypes.length,1);
   assert.equal(s.skippedOffers,1);
-  assert.equal(getWeeklyTarget(s),1403);
+  assert.equal(getWeeklyTarget(s),Math.round(Math.round(1150*1.12)*1.22));
   assert.equal(getShopPrices(s).perkPrice,10);
 });
 test('Daily ledger tracks cash and resets on Monday',()=>{
@@ -506,17 +506,40 @@ test('Rare and double combos scale across distinct recipes and reset weekly limi
   u.week=2;
   assert.equal(executeDay(u,'trade').report.rarePlay.rate,75);
 });
+test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
+  const r={week:2,startCash:1000000};
+  const play=(a,b,c)=>C.resolveCampaign(r,[a,b,c],100,{});
+  assert.equal(play(true,false,false).damage,1);
+  assert.equal(play(false,true,false).damage,4);
+  assert.match(C.pattern(r),/빈틈/);
+  assert.equal(play(true,false,false).damage,2);
+  r.week++;
+  assert.ok(play(false,false,true).damage>0);
+  assert.equal(play(false,false,true).damage,0);
+  assert.ok(play(true,false,false).damage>0);
+  assert.ok(C.weekBoss({...r,difficulty:'hard',difficultyId:'junior'}).hp>C.weekBoss(r).hp);
+});
+test('Legend needs mastery, a rare and a killing blow together',()=>{
+  for(const [xp,hit,rare] of [[4,9,{}],[5,8,{}],[5,9,null],[5,9,{}]]){
+    const r={week:1,startCash:1000000,campaign:{xp:[xp,0,0],week:1,hit,daily:0}};
+    const res=C.resolveCampaign(r,[true,false,false],100,rare);
+    assert.equal(res.legend,xp===5 && hit===9 && rare?0:null);
+    assert.equal(C.resolveCampaign(r,[true,false,false],100,{}).complete,xp===4);
+  }
+});
 test('Weekly rival rewards once, caps damage and rotates weakness',()=>{
   const run={week:1};
   const play=()=>C.resolveCampaign(run,[true,false,false],100,null);
-  assert.equal(play().damage,3);
+  assert.equal(play().damage,1);
+  assert.equal(play().damage,4);
+  assert.equal(play().damage,4);
   assert.equal(play().kill,true);
   assert.equal(play().damage,0);
   assert.equal(play().kill,false);
   run.week++;
   assert.equal(C.weekBoss(run).hit,0);
   assert.equal(play().damage,1);
-  assert.equal(C.weekBoss({...run,week:99}).hp,8);
+  assert.equal(C.weekBoss({...run,week:99}).hp,11);
 });
 test('Priority, fallback, mastery, legend lock and save round trip',()=>{
   const r={week:1,focusPath:2,startCash:1000000};
@@ -524,11 +547,16 @@ test('Priority, fallback, mastery, legend lock and save round trip',()=>{
   assert.equal(a().legend,null);
   assert.equal(a().legend,null);
   const hit=a();
-  assert.equal(hit.route,2);assert.equal(hit.level,2);assert.equal(hit.legend,6);
+  assert.equal(hit.route,2);assert.equal(hit.level,2);assert.equal(hit.legend,null);
   assert.equal(a().legend,null);
   const s=JSON.parse(JSON.stringify(r));
   s.week++;
-  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).legend,7);
+  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).legend,null);
+  s.campaign.hit=6;
+  const last=C.resolveCampaign(s,[false,false,true],100,{});
+  assert.equal(last.legend,7);
+  assert.equal(last.complete,true);
+  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).complete,false);
   assert.equal(C.resolveCampaign(s,[true,false,false],100,null).route,0);
   assert.equal(C.resolveCampaign(s,[false,false,true],0,null).level,3);
   assert.equal(C.resolveCampaign(s,[false,false,false],0,null).route,-1);
@@ -536,7 +564,7 @@ test('Priority, fallback, mastery, legend lock and save round trip',()=>{
 test('One daily seal per date across runs, trophies persist without account buffs',()=>{
   const meta={};
   for(const date of ['20261228','20261229','20261230','20261230']){
-    const run={daily:date,week:1,startCash:1000000};
+    const run={daily:date,week:1,startCash:1000000,campaign:{xp:[4,0,0],week:1,hit:0,daily:0}};
     for(let day=0;day<6;day++){
       const hit=C.resolveCampaign(run,[true,false,false],100,{});
       C.keepTrophies(meta,run,hit);
@@ -551,7 +579,7 @@ test('One daily seal per date across runs, trophies persist without account buff
 test('Legend collection spans all nine combinations',()=>{
   const ids=new Set();
   for(let week=1;week<=3;week++)for(let i=0;i<3;i++){
-    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[3,3,3],week,hit:0,daily:0}};
+    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-1,daily:0}};
     const hit=C.resolveCampaign(r,[true,true,true],1000,{});
     assert.ok(Number.isFinite(hit.bonus)&&hit.bonus>0);
     ids.add(hit.legend);
@@ -566,8 +594,8 @@ test('Automatic paths share progress, explicit focus overrides and weekly HP gro
   r.focusPath=1;
   assert.equal(play().route,1);
   assert.equal(play().route,1);
-  assert.equal(C.weekBoss({week:2}).hp,6);
-  assert.equal(C.weekBoss({week:3}).hp,7);
+  assert.equal(C.weekBoss({week:2}).hp,7);
+  assert.equal(C.weekBoss({week:3}).hp,9);
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

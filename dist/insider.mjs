@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=35';
+import * as Campaign from './insider-campaign.mjs?v=36';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=35';
+} from './insider-data.mjs?v=36';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=35';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=35';
-import { createInsiderSave } from './insider-save.mjs?v=35';
-import { createTradingAudio } from './insider-audio.mjs?v=35';
+} from './insider-engine.mjs?v=36';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=36';
+import { createInsiderSave } from './insider-save.mjs?v=36';
+import { createTradingAudio } from './insider-audio.mjs?v=36';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -248,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=35'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=36'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -1703,7 +1703,7 @@ function bossIcon(id) {
 }
 function bossChip(run) {
   const {id,hp,hit}=Campaign.weekBoss(run);
-  return `<button type="button" class="boss-chip" data-act="campaign" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
+  return `<button type="button" class="boss-chip" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
 }
 function todaySeed() { return new Date(Date.now()+9*3600000).toISOString().slice(0,10); }
 function questLine(date,run) {
@@ -1719,12 +1719,13 @@ function campaignPanel(run) {
     <header>${bossIcon(id)}<div><strong>${run.week}주 · ${Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · 약점 ${Campaign.paths[id][0]}</b></div></header>
-    <p>금요일까지 수익 +1, 약점 +2, 희귀 조합 +1 피해. 격파 보상 1토큰. 목표는 별도입니다.</p>
+    <div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
+    <p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>
     ${run.daily?questLine(run.daily,run):''}
     <strong>성장 경로 · 우선순위 선택</strong>
-    <p>하루 한 경로 성장 · 1·3·6일에 승급. 자동은 성장 일수가 적은 경로 우선. 우선 경로를 다시 누르면 자동으로 돌아갑니다.</p>
+    <p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>
     ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 보스 피해 +1'][i]}</small></button>`).join('')}
-    <p>★ 전설 · Lv.2 이상 경로와 희귀 조합 동시 발동 시 주 1회 기본 수익 +15%. 기록에서 도감 확인.</p>
+    <p>◆ 경로별 Lv.3 첫 완성 +2T<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +15%. </p>
     <b>다음 주 · ${Campaign.bosses[(id+1)%3]} / ${Campaign.paths[(id+1)%3][0]} 약점</b>
   </section>`;
 }
@@ -1734,7 +1735,7 @@ function trophyPanel() {
   const count=Object.keys(a.legends||{}).length;
   return `<section class="boss-panel collection">
     <strong>전설 도감 · ${count}/9</strong>
-    <p>행은 Lv.2 이상 성장 경로, 열은 보스입니다. 희귀 조합 보상을 함께 받으면 전설을 발견합니다.</p>
+    <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로가 발동한 날 희귀 조합으로 보스를 격파하세요.</p>
     <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
     ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?'◆ ':''}${label}</span>`).join('')).join('')}</div>
     <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
@@ -1746,9 +1747,11 @@ function campaignResult(r) {
   const bits=[];
   if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
   if (r.kill) bits.push(Campaign.bosses[r.id]+' 격파 +1T');
-  if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
+  if (r.complete) bits.push(Campaign.paths[r.route][0]+' 완성 +2T');
+  else if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
   if (r.bonus) bits.push('+'+formatMoney(r.bonus));
   if (r.stamp) bits.push('일일 인장 획득');
+  if (r.hit<r.hp && !r.damage) bits.push('피해 0 · 보스 패턴 확인');
   if (!bits.length && r.damage) bits.push(Campaign.bosses[r.id]+' 체력 −'+r.damage);
   return bits.length ? `<div class="boss-result ${r.legend!==null?'gold':''}">${bits.join(' · ')}</div>` : '';
 }

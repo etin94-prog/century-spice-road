@@ -1,4 +1,4 @@
-import {resolveCampaign} from './insider-campaign.mjs?v=35';
+import {resolveCampaign} from './insider-campaign.mjs?v=36';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -25,6 +25,15 @@ export function getWeeklyTarget(state) {
   }
   if (state.characterId === 'plutocrat') {
     base = Math.round(base * 1.70);
+  }
+  // Short runs and strong starting engines face pressure from week one.
+  const pressure = {
+    ape:.36, plutocrat:.57, limitless:.33, crowd:.68, computer:.62,
+    big_pharma:.39, flies:.29, falling_knife:.20, hand:-.12, black_swan:-.06
+  }[state.characterId] ?? (state.difficultyId==='trainee' ? .17 : .09);
+  if (state.week>=2 || pressure>.20 || pressure<0) {
+    const rampWeeks = ['crowd','computer'].includes(state.characterId) ? 2 : 3;
+    base = Math.round(base * (1 + pressure * Math.min(1,state.week/rampWeeks)));
   }
   if (state.skippedOffers) base = Math.round(base * (1 + state.skippedOffers * 0.22));
   if (state.eventId === 'upturn') {
@@ -548,6 +557,7 @@ export function executeDay(state, mode = 'trade') {
     mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0
   ], profit-(rarePlay?.bonus||0), rarePlay);
   if (campaign.kill) state.tokens+=1;
+  if (campaign.complete) state.tokens+=2;
   if (campaign.bonus) {
     state.balance+=campaign.bonus;
     profit+=campaign.bonus;
