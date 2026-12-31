@@ -1,3 +1,4 @@
+import {resolveCampaign} from './stock_deck_building-campaign.mjs?v=23';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -669,6 +670,7 @@ export function endDay(st) {
   // 시장 자체 등락에 내 수급을 더한다.
   const moves = {}, pushedBy = {}, cs = combos(st);
   const candidates = rareCandidates(st, cs);
+  const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
   for (const a of ASSETS) {
     const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
     pushedBy[a.id] = pressureEffect(st, a.id, cs);
@@ -784,11 +786,16 @@ export function endDay(st) {
   st.discard.push(...st.hand);
   st.hand = [];
   const rarePlay = settleCombo(st, candidates, totalAssets(st)-before);
-  if (rarePlay) st.cash += rarePlay.bonus;
+  const campaign = resolveCampaign(st, [
+    st.streak.n>=3, !!st.today.defenseDraw || (st.streak.stance==='bear' && st.streak.n>=2),
+    special || cs.list.length>0 || (st.today.flows?.length ?? 0)>=2
+  ], totalAssets(st)-before, rarePlay);
+  if (campaign.kill) campaign.bonus += Math.round(st.startCash*.003);
+  st.cash += campaign.bonus + (rarePlay?.bonus??0);
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  const report = { campaign, rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 

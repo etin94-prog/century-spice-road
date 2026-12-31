@@ -1,7 +1,8 @@
+import * as Campaign from './stock_deck_building-campaign.mjs?v=23';
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=22';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=22';
-import { createSave } from './stock_deck_building-save.mjs?v=22';
+import * as E from './stock_deck_building-engine.mjs?v=23';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=23';
+import { createSave } from './stock_deck_building-save.mjs?v=23';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -308,6 +309,67 @@ function nextChallenge(book = {}) {
   return `<p class="rare-goal">★ 이번 판 ${Object.keys(book).length}/3 · ${next ? '다음 도전 '+E.RARE_PLAYS[next][0] : '전 조합 완성!'}</p>`;
 }
 
+
+function bossIcon(id) {
+  const shapes = [
+    ['100000000001','110011110011','111111111111','011211112110','001122112100','001111111100','000122221000','000120021000','000011110000'],
+    ['011000000110','111111111111','010111111010','001111111100','001221122100','011133331110','011032230110','001133331100','000111111000'],
+    ['000001100000','010011110010','111111111111','101222222101','011212212110','001222222100','010111111010','010101101010','011001100110']
+  ];
+  const cells=shapes[id].map((row,y)=>[...row].map((v,x)=>v==='0'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${v==='1'?'currentColor':v==='2'?'#1c1330':'#ffe29e'}"/>`).join('')).join('');
+  return `<svg aria-hidden="true" class="boss-face" viewBox="0 0 12 9" shape-rendering="crispEdges" style="color:${['#ffcd65','#ff8698','#63e5da'][id]}">${cells}</svg>`;
+}
+function bossChip(run) {
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  return `<button type="button" class="boss-chip" data-act="campaign" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
+}
+function questLine(date,run) {
+  const [goal,n]=Campaign.dailyQuest(date);
+  const days=meta.trophies?.days || {};
+  const done=days[date];
+  return `<div class="quest-line">◆ ${run?'일일 도전':'오늘의 도전'} · ${goal} ${run?(run.campaign?.daily||0)+'/':''}${n}${goal==='보스 피해'?'':'일'} · ${done?'✓ 수집 완료':'인장 '+Object.keys(days).length+'개'}</div>`;
+}
+function campaignPanel(run) {
+  const {id,hp,hit}=Campaign.weekBoss(run);
+  const xp=run.campaign?.xp || [0,0,0];
+  return `<section class="boss-panel">
+    <header>${bossIcon(id)}<div><strong>${run.week}주 · ${Campaign.bosses[id]}</strong>
+    <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
+    <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · 약점 ${Campaign.paths[id][0]}</b></div></header>
+    <p>금요일까지 수익 +1, 약점 +2, 희귀 조합 +1 피해. 격파 보상 시작 자금의 0.3%. 목표는 별도입니다.</p>
+    ${run.daily?questLine(run.daily,run):''}
+    <strong>성장 경로 · 우선순위 선택</strong>
+    <p>하루 한 경로 성장 · 1·3·6일에 승급. 자동은 성장 일수가 적은 경로 우선. 우선 경로를 다시 누르면 자동으로 돌아갑니다.</p>
+    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +0.5/1%','Lv.2/3 손실 1/2% 환급','Lv.2부터 보스 피해 +1'][i]}</small></button>`).join('')}
+    <p>★ 전설 · Lv.2 이상 경로와 희귀 조합 동시 발동 시 주 1회 기본 수익 +30% (최대 시작 자금의 0.8%). 기록에서 도감 확인.</p>
+    <b>다음 주 · ${Campaign.bosses[(id+1)%3]} / ${Campaign.paths[(id+1)%3][0]} 약점</b>
+  </section>`;
+}
+function trophyPanel() {
+  const a=meta.trophies || {};
+  const days=Object.keys(a.days||{}).length;
+  const count=Object.keys(a.legends||{}).length;
+  return `<section class="boss-panel collection">
+    <strong>전설 도감 · ${count}/9</strong>
+    <p>행은 Lv.2 이상 성장 경로, 열은 보스입니다. 희귀 조합 보상을 함께 받으면 전설을 발견합니다.</p>
+    <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
+    ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?'◆ ':''}${label}</span>`).join('')).join('')}</div>
+    <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
+    <strong>일일 인장 · ${days}개</strong><div class="seal-row">${[1,3,7,14,30].map((n,i)=>`<span class="${days>=n?'won':''}">${['동','은','금','백금','왕관'][i]}<br>${days>=n?'✓':n+'일'}</span>`).join('')}</div>
+  </section>`;
+}
+function campaignResult(r) {
+  if (!r) return '';
+  const bits=[];
+  if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
+  if (r.kill) bits.push(Campaign.bosses[r.id]+' 격파');
+  if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
+  if (r.bonus) bits.push('+'+won(r.bonus));
+  if (r.stamp) bits.push('일일 인장 획득');
+  if (!bits.length && r.damage) bits.push(Campaign.bosses[r.id]+' 체력 −'+r.damage);
+  return bits.length ? `<div class="boss-result ${r.legend!==null?'gold':''}">${bits.join(' · ')}</div>` : '';
+}
+
 function rareShelf(run) {
   const entries = Object.entries(E.RARE_PLAYS);
   const found = meta.rareFinds || {};
@@ -444,6 +506,7 @@ function clearBoard() {
   }).join('');
   const total = roster.reduce((sum, [id]) => sum + ranks.filter(([diff]) => clearCount(id, diff)).length, 0);
   return `<section class="trophy-room">
+    ${trophyPanel()}
     ${rareShelf(null)}
     ${medalShelf()}
     <div class="collection-count">클리어한 조합 <strong>${total} / ${roster.length * ranks.length}</strong></div>
@@ -548,6 +611,7 @@ function titleScreen() {
       <button type="button" class="btn" data-act="help">용어 사전</button>
       <a class="btn" href="index.html">로비로</a>
     </div>
+    ${questLine(day)}
     <p class="records">도전 ${meta.runs}회 · 승리 ${meta.wins}회 · 최고 ${meta.bestWeek}주차${meta.bestTotal ? ' · 최고 자산 ' + won(meta.bestTotal) : ''}</p>
   </section>`;
 }
@@ -637,7 +701,7 @@ function playScreen(st) {
     </header>
     <div class="board">
       <div class="col">
-        <button type="button" data-act="news" class="news ${st.event ? '' : 'quiet'}">${marketArt(st.event)}<b>${st.event ? '오늘의 뉴스 · ' + st.event.title : '조용한 장'}</b> ${st.event ? st.event.hint : '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</button>
+        <div class="boss-news">${bossChip(st)}<button type="button" data-act="news" class="news ${st.event ? '' : 'quiet'}">${marketArt(st.event)}<b>${st.event ? '오늘의 뉴스 · ' + st.event.title : '조용한 장'}</b> ${st.event ? st.event.hint : '특별한 재료가 없습니다. 신호와 추세를 보고 판단하세요.'}</button></div>
         <div class="market">${tiles}</div>
       </div>
       <div class="col">
@@ -684,6 +748,7 @@ function modalHtml(m) {
   switch (m.type) {
     case 'help': return `<h2 id="modal-title">용어 사전</h2><input class="term-search" type="search" aria-label="용어 검색" placeholder="이름이나 설명으로 검색">
       <dl class="gloss">${GLOSSARY.map(([k, v],i) => `<div><dt>${printArt(['protput','split','news','bullpush','chase','dip','rally','flip','pyramid','specialdiv','review','conviction','etf','lev','futlong','call','rollover','sangtta','takeprofit'][i])}${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p hidden class="no-terms">일치하는 용어가 없습니다.</p><button type="button" class="btn primary" data-act="close">닫기</button>`;
+    case 'campaign': return '<h2 id="modal-title">주간 보스</h2>'+campaignPanel(st)+'<button class="btn primary" data-act="close">닫기</button>';
     case 'rare-book': return '<h2 id="modal-title">조합 수첩</h2>'+rareShelf(st)+'<button class="btn primary" data-act="close">닫기</button>';
     case 'menu': return `<h2 id="modal-title">${face(st.character)} ${CHARACTERS[st.character].name} · 메뉴</h2><div class="stack control-pad">
       <button type="button" class="btn primary" data-act="close">계속하기</button>
@@ -762,6 +827,7 @@ function modalHtml(m) {
       const liq = r.items.filter((i) => /강제 청산|반대매매/.test(i.text)).length;
       return `<h2 id="modal-title">${r.week}주차 ${DAYS[r.day]}요일 장 마감</h2>${r.event ? `<div class="close-news">${marketArt(r.event)}${r.event.title}</div>` : ''}${liq ? `<p class="banner down">강제 청산 ${liq}건</p>` : ''}
         ${rareResult(r.rarePlay)}
+        ${campaignResult(r.campaign)}
         <ul class="moves">${moves}</ul>${r.combos?.length ? `<p class="combos">${r.combos.map((c) => `<span class="combo">${c.name} · ${c.text}</span>`).join('')}</p>` : ''}${profitTable(r.byPos ?? [])}${items ? `<ul class="items">${items}</ul>` : ''}
         ${r.cashChange ? '<div class="settled-cash">마감 현금 변동 <b>'+(r.cashChange>0?'+':'')+won(r.cashChange)+'</b></div>' : ''}
         <p class="sum"><span>오늘 손익 <b class="day-profit ${tone(r.pnl)}">${r.pnl>0?'+':''}${won(r.pnl)}</b></span> <span>총자산 <b>${won(r.total)}</b></span></p>
@@ -1032,6 +1098,7 @@ async function endDay() {
   const report = E.endDay(st);
   report.cashChange = st.cash - snapshot.cash;
   recordRare(st,report.rarePlay);
+  Campaign.keepTrophies(meta,st,report.campaign);
   st.pendingReport = report;
   persist();
   sfx.bell();
@@ -1133,6 +1200,8 @@ const actions = {
   item(i) { const r = E.useItem(st, Number(i)); toast(r.msg); (r.ok ? sfx.up : sfx.bad)(); if (r.ok) persist(); },
   'buy-item'(id) { buyWithEffect(E.buyItem, id, badge(id)); },
   news() { ui.modal = { type:'news' }; },
+  campaign() { ui.modal={type:'campaign'}; },
+  'focus-path'(arg) { st.focusPath=st.focusPath===Number(arg)?null:Number(arg); persist(); },
   'rare-book'() { ui.modal = {type:'rare-book'}; },
   menu() { ui.modal = { type: 'menu' }; },
   deck() { ui.modal = { type: 'deck' }; },
@@ -1211,7 +1280,7 @@ document.addEventListener('click', (e) => {
 dialog.addEventListener('cancel', (e) => {
   e.preventDefault();
   const type = (ui.modal ?? phaseModal())?.type;
-  if (['rare-book', 'zoom', 'news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
+  if (['campaign', 'rare-book', 'zoom', 'news', 'help', 'menu', 'deck', 'relic', 'asset', 'confirm', 'codex', 'records'].includes(type) && !ui.modal?.remove && !ui.modal?.upgrade) { ui.modal = null; render(); }
 });
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopMusic(); else if (ac) startMusic(); });

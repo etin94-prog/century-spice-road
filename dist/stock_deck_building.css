@@ -964,3 +964,42 @@ dialog#modal::backdrop {background:repeating-linear-gradient(#0001 0 2px,transpa
 @media(prefers-reduced-motion:no-preference){.rare-result {animation:pin-award .28s ease-out}}
 button.rare-ready {color:#291629;background:#ffdc72;border:1px solid #ffefbe;box-shadow:0 2px #9b451e;border-radius:4px;font-size:12px;font-weight:900;line-height:1.25;padding:1px 5px;white-space:nowrap;cursor:pointer;flex:none}
 .rare-goal {margin:3px auto;color:#ffdf8c;text-align:center;font-size:13px;font-weight:bold}
+
+/* Weekly rivals and permanent trophy cabinet */
+.boss-face {width:23px;height:auto;flex:none;filter:drop-shadow(0 2px #080817)}
+.boss-chip {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:24px;flex:none;padding:0 5px;border:1px solid #ff9d81;border-radius:5px;color:#fff1cb;background:linear-gradient(#6f3049,#301a31);font:bold 12px monospace;cursor:pointer;box-shadow:0 2px #150a16}
+.boss-news {display:flex;gap:5px;min-width:0}
+.boss-news .news {flex:1;min-width:0}
+.boss-panel {font:600 13px/1.42 system-ui,sans-serif;color:#fff5de;word-break:keep-all;text-align:left;display:grid;gap:8px;padding:12px;border:1px solid #ffb86e;border-radius:8px;background:repeating-linear-gradient(125deg,#ffffff06 0 6px,transparent 6px 11px),#17172b;box-shadow:0 3px #040913;margin:6px 0}
+.boss-panel header {display:flex;align-items:center;gap:14px}
+.boss-panel header .boss-face {width:58px;filter:drop-shadow(0 4px #0006)}
+.boss-panel header div {flex:1}
+.boss-panel strong {color:#ffdf90;font-size:15px}
+.boss-panel p {font-size:12px;margin:0;color:#dfe6fd}
+.boss-panel button {border-radius:5px;font:inherit;text-align:left;padding:7px 10px;background:#282942;color:#f9f4e5;border:1px solid #545779;cursor:pointer;box-shadow:0 2px #080818}
+.boss-panel button[aria-pressed=true] {color:#7bf6d7;background:#153436;border-color:#71e6c5}
+.boss-panel button span {float:right}
+.boss-panel button small {display:block;color:#e0e7fd;font-size:12px}
+.boss-meter {display:flex;gap:3px;margin:5px 0}
+.boss-meter i {height:10px;flex:1;background:#3c3852}
+.boss-meter .alive {background:linear-gradient(#ffe293 22%,#ff825c 22% 72%,#e04b59 72%)}
+.quest-line,.boss-result {font:800 12px/1.35 system-ui,sans-serif;word-break:keep-all;color:#91ffe2;padding:4px 6px;text-align:center;background:#103638;border:1px solid #319479;border-radius:5px}
+.boss-result {color:#ffe2ac;background:#361d32;border-color:#a76064}
+.boss-result.gold {color:#fff1af;background:linear-gradient(115deg,#402055,#7b2451,#381f50);border-color:#ffcf71;box-shadow:inset 0 0 10px #ffae402b}
+.legend-grid,.seal-row {display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr));gap:4px;align-items:stretch;text-align:center;font-size:11px}
+.seal-row {grid-template-columns:repeat(5,1fr)}
+.legend-grid > *,.seal-row span {display:grid;justify-items:center;align-content:center;padding:5px 1px;border-radius:4px;background:#282943;color:#b5bfdb;min-height:36px}
+.legend-grid .won,.seal-row .won {background:linear-gradient(135deg,#fff6ad,#ff9b64);color:#261932;box-shadow:0 2px #6d3c2c}
+@media(prefers-reduced-motion:no-preference){.boss-result.gold,.boss-panel header .boss-face {animation:pin-award .3s ease-out}}
+@media(max-width:460px){.boss-panel {padding:9px;gap:6px}.boss-chip .boss-face{width:17px}.boss-chip{font-size:11px;gap:3px}}
+.m-campaign > .btn,.m-report:has(.boss-result) > .btn {position:static}
+
+@media(max-height:710px) {
+ .boss-panel:not(.collection) {font-size:12px;line-height:1.28;gap:5px;padding:8px;margin:0}
+ .boss-panel button {padding:5px 7px}
+ .boss-panel header .boss-face {width:42px}
+ .boss-panel strong {font-size:14px}
+ .boss-panel p {font-size:12px;line-height:1.3}
+ .m-campaign,.m-report:has(.boss-result) {padding:10px;gap:6px}
+ .m-report:has(.boss-result) .moves {line-height:1.25;gap:3px}
+}

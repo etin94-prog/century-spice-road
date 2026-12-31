@@ -1,3 +1,4 @@
+import * as C from '../dist/stock_deck_building-campaign.mjs';
 // 주식 대난투 규칙 단위 테스트: node qa/stock_deck_building-unit.mjs
 import assert from 'node:assert/strict';
 import * as E from '../dist/stock_deck_building-engine.mjs';
@@ -91,10 +92,15 @@ test('콜옵션은 만기에 오른 만큼 받고 못 오르면 소멸한다', (
   E.playCard(up, 0, 'bio');
   const p = { ...up.positions[0] };
   assert.equal(p.left, 4);
-  for (let d = 0; d < 4; d++) { up.moves.bio = 0.05; close(up); }
+  let rewards = 0;
+  for (let d = 0; d < 4; d++) {
+    up.moves.bio = 0.05;
+    rewards += close(up).campaign.bonus;
+  }
+  assert.equal(rewards, 30000, '주간 보스 보상 0.3% 한 번');
   assert.equal(up.positions.length, 0);
   const rise = 1.05 ** 4 - 1;
-  near(up.cash, 10000000 - p.cost + p.notional * rise, p.notional * 0.001);
+  near(up.cash - rewards, 10000000 - p.cost + p.notional * rise, p.notional * 0.001);
   assert.ok(p.notional * rise > p.cost * 2, '크게 오르면 프리미엄의 몇 배를 받는다');
 
   const flat = fresh(['call']);
@@ -832,6 +838,70 @@ test('배당 설계자의 곰 덱 보너스는 인버스 이익에만 적용',()
   };
   near(pnl(3,-.05),pnl(2,-.05)*1.1);
   assert.equal(pnl(3,.05),pnl(2,.05));
+});
+
+test('Weekly rival rewards once, caps damage and rotates weakness',()=>{
+  const run={week:1};
+  const play=()=>C.resolveCampaign(run,[true,false,false],100,null);
+  assert.equal(play().damage,3);
+  assert.equal(play().kill,true);
+  assert.equal(play().damage,0);
+  assert.equal(play().kill,false);
+  run.week++;
+  assert.equal(C.weekBoss(run).hit,0);
+  assert.equal(play().damage,1);
+  assert.equal(C.weekBoss({...run,week:99}).hp,8);
+});
+test('Priority, fallback, mastery, legend lock and save round trip',()=>{
+  const r={week:1,focusPath:2,startCash:1000000};
+  const a=()=>C.resolveCampaign(r,[true,false,true],100,{});
+  assert.equal(a().legend,null);
+  assert.equal(a().legend,null);
+  const hit=a();
+  assert.equal(hit.route,2);assert.equal(hit.level,2);assert.equal(hit.legend,6);
+  assert.equal(a().legend,null);
+  const s=JSON.parse(JSON.stringify(r));
+  s.week++;
+  assert.equal(C.resolveCampaign(s,[false,false,true],100,{}).legend,7);
+  assert.equal(C.resolveCampaign(s,[true,false,false],100,null).route,0);
+  assert.equal(C.resolveCampaign(s,[false,false,true],0,null).level,3);
+  assert.equal(C.resolveCampaign(s,[false,false,false],0,null).route,-1);
+});
+test('One daily seal per date across runs, trophies persist without account buffs',()=>{
+  const meta={};
+  for(const date of ['20261228','20261229','20261230','20261230']){
+    const run={daily:date,week:1,startCash:1000000};
+    for(let day=0;day<6;day++){
+      const hit=C.resolveCampaign(run,[true,false,false],100,{});
+      C.keepTrophies(meta,run,hit);
+      if(day===5)assert.equal(hit.stamp,false);
+    }
+  }
+  assert.equal(Object.keys(meta.trophies.days).length,3);
+  assert.equal(meta.trophies.bosses[0],4);
+  assert.equal(Object.keys(meta.trophies.legends).length,1);
+  assert.equal(meta.trophies.mastery[0],1);
+});
+test('Legend collection spans all nine combinations',()=>{
+  const ids=new Set();
+  for(let week=1;week<=3;week++)for(let i=0;i<3;i++){
+    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[3,3,3],week,hit:0,daily:0}};
+    const hit=C.resolveCampaign(r,[true,true,true],1000,{});
+    assert.ok(Number.isFinite(hit.bonus)&&hit.bonus>0);
+    ids.add(hit.legend);
+  }
+  assert.equal(ids.size,9);
+});
+
+test('Automatic paths share progress, explicit focus overrides and weekly HP grows',()=>{
+  const r={week:1,startCash:1000000};
+  const play=()=>C.resolveCampaign(r,[true,true,true],100,null);
+  assert.deepEqual([play().route,play().route,play().route],[0,1,2]);
+  r.focusPath=1;
+  assert.equal(play().route,1);
+  assert.equal(play().route,1);
+  assert.equal(C.weekBoss({week:2}).hp,6);
+  assert.equal(C.weekBoss({week:3}).hp,7);
 });
 
 console.log(`\n${n} / ${n} PASS`);
