@@ -1,4 +1,4 @@
-import {resolveCampaign} from './stock_deck_building-campaign.mjs?v=23';
+import {resolveCampaign} from './stock_deck_building-campaign.mjs?v=24';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -45,7 +45,11 @@ export const totalAssets = (st) => Math.round(st.cash + st.positions.reduce((s, 
 export function targetFor(st, week) {
   const base = WEEK_TARGETS[week-1] ?? WEEK_TARGETS.at(-1) * 1.22 ** (week-WEEKS);
   const ramp = st.character==='deriv' && week<=2 ? 0.015 : 0;
-  return Math.round(st.startCash * (1 + (base-1-ramp) * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
+  // Scale only required growth after week two.
+  const pressure = st.difficulty==='easy' ? 1 :
+    ({ant:1.22,value:1.19,income:1.16,venture:1.08,bear:1.12,deriv:1.06}[st.character] ?? 1);
+  const growth = (base-1-ramp) * (week<3 ? 1 : pressure);
+  return Math.round(st.startCash * (1 + growth * (DIFFICULTIES[st.difficulty]?.scale ?? 1)));
 }
 export const weekTarget = (st) => targetFor(st, st.week);
 export const isWitching = (st) => st.week % 4 === 0 && st.day === 3;

@@ -1,8 +1,8 @@
-import * as Campaign from './stock_deck_building-campaign.mjs?v=23';
+import * as Campaign from './stock_deck_building-campaign.mjs?v=24';
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=23';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=23';
-import { createSave } from './stock_deck_building-save.mjs?v=23';
+import * as E from './stock_deck_building-engine.mjs?v=24';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=24';
+import { createSave } from './stock_deck_building-save.mjs?v=24';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -321,7 +321,7 @@ function bossIcon(id) {
 }
 function bossChip(run) {
   const {id,hp,hit}=Campaign.weekBoss(run);
-  return `<button type="button" class="boss-chip" data-act="campaign" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
+  return `<button type="button" class="boss-chip" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
 }
 function questLine(date,run) {
   const [goal,n]=Campaign.dailyQuest(date);
@@ -336,12 +336,13 @@ function campaignPanel(run) {
     <header>${bossIcon(id)}<div><strong>${run.week}주 · ${Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
     <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · 약점 ${Campaign.paths[id][0]}</b></div></header>
-    <p>금요일까지 수익 +1, 약점 +2, 희귀 조합 +1 피해. 격파 보상 시작 자금의 0.3%. 목표는 별도입니다.</p>
+    <div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
+    <p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 시작 자금의 0.3%. 목표는 별도입니다.</p>
     ${run.daily?questLine(run.daily,run):''}
     <strong>성장 경로 · 우선순위 선택</strong>
-    <p>하루 한 경로 성장 · 1·3·6일에 승급. 자동은 성장 일수가 적은 경로 우선. 우선 경로를 다시 누르면 자동으로 돌아갑니다.</p>
+    <p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>
     ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +0.5/1%','Lv.2/3 손실 1/2% 환급','Lv.2부터 보스 피해 +1'][i]}</small></button>`).join('')}
-    <p>★ 전설 · Lv.2 이상 경로와 희귀 조합 동시 발동 시 주 1회 기본 수익 +30% (최대 시작 자금의 0.8%). 기록에서 도감 확인.</p>
+    <p>◆ 경로별 Lv.3 첫 완성 시작 자금 +0.2%<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +30% (최대 시작 자금의 0.8%). </p>
     <b>다음 주 · ${Campaign.bosses[(id+1)%3]} / ${Campaign.paths[(id+1)%3][0]} 약점</b>
   </section>`;
 }
@@ -351,7 +352,7 @@ function trophyPanel() {
   const count=Object.keys(a.legends||{}).length;
   return `<section class="boss-panel collection">
     <strong>전설 도감 · ${count}/9</strong>
-    <p>행은 Lv.2 이상 성장 경로, 열은 보스입니다. 희귀 조합 보상을 함께 받으면 전설을 발견합니다.</p>
+    <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로가 발동한 날 희귀 조합으로 보스를 격파하세요.</p>
     <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
     ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?'◆ ':''}${label}</span>`).join('')).join('')}</div>
     <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
@@ -363,9 +364,11 @@ function campaignResult(r) {
   const bits=[];
   if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
   if (r.kill) bits.push(Campaign.bosses[r.id]+' 격파');
-  if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
+  if (r.complete) bits.push(Campaign.paths[r.route][0]+' 완성');
+  else if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
   if (r.bonus) bits.push('+'+won(r.bonus));
   if (r.stamp) bits.push('일일 인장 획득');
+  if (r.hit<r.hp && !r.damage) bits.push('피해 0 · 보스 패턴 확인');
   if (!bits.length && r.damage) bits.push(Campaign.bosses[r.id]+' 체력 −'+r.damage);
   return bits.length ? `<div class="boss-result ${r.legend!==null?'gold':''}">${bits.join(' · ')}</div>` : '';
 }
