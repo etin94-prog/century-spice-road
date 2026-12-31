@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=36';
+import * as Campaign from './insider-campaign.mjs?v=37';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=36';
+} from './insider-data.mjs?v=37';
 import {
   nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=36';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=36';
-import { createInsiderSave } from './insider-save.mjs?v=36';
-import { createTradingAudio } from './insider-audio.mjs?v=36';
+} from './insider-engine.mjs?v=37';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=37';
+import { createInsiderSave } from './insider-save.mjs?v=37';
+import { createTradingAudio } from './insider-audio.mjs?v=37';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -248,7 +248,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=36'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=37'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -1087,6 +1087,7 @@ function renderWeekEndInside() {
       <h2 style="margin:0;color:${isOver ? 'var(--red)' : 'var(--neon)'};font-family:var(--mono)">
         ${isOver ? (isEn ? 'FIRED · GAME OVER' : '해고 · 게임 오버') : (isWin ? (isEn ? '🏆 TARGET CLEARED · VICTORY' : '🏆 목표 달성 · 최종 승리') : (isEn ? `✓ WEEK ${ws.week} PASSED` : `✓ ${ws.week}주차 통과`))}
       </h2>
+      ${isWin || isOver ? duelEnding(Campaign.encounter(state),isWin) : ""}
       ${isWin || isOver ? nextChallenge(state.rareBook) : ''}
       ${rareResult(state.lastReport?.rarePlay)}
       ${campaignResult(state.lastReport?.campaign)}
@@ -1098,7 +1099,7 @@ function renderWeekEndInside() {
         label: '월화수목금'[row.day-1] + ' · ' + ({trade:'거래',short:'공매도',skip:'휴식'})[row.mode] + ' · 콤보 ' + row.comboCount,
         amount: row.delta
       })), formatMoney)}
-      ${isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
+      ${isOver && ws.balance>=ws.target ? '' : isOver ? '<p>목표까지 '+formatMoney(ws.target-ws.balance)+' 부족</p>' : `
         <div class="outlook">${marketArt(nextEvent(state))}<b>${isWin?'무한 모드':'다음 주'} · ${nextEvent(state).ko} · 목표 ${formatMoney(getWeeklyTarget({...state,week:state.week+1,eventId:nextEvent(state).id}))}</b>
         <br>${esc(nextEvent(state).desc)}</div>`}
       ${!isOver && !isWin ? '<small>다음 주차를 눌러 계속하세요.</small>' : ''}
@@ -1701,9 +1702,29 @@ function bossIcon(id) {
   const cells=shapes[id].map((row,y)=>[...row].map((v,x)=>v==='0'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="${v==='1'?'currentColor':v==='2'?'#1c1330':'#ffe29e'}"/>`).join('')).join('');
   return `<svg aria-hidden="true" class="boss-face" viewBox="0 0 12 9" shape-rendering="crispEdges" style="color:${['#ffcd65','#ff8698','#63e5da'][id]}">${cells}</svg>`;
 }
+function duelEnding(b,won) {
+  if (!b?.required) return '';
+  if (!won) return b.hit<b.hp ? '<div class="duel-end fallen">'+b.name+' 생존 · 남은 체력 '+(b.hp-b.hit)+' · 필수전 실패</div>' : '';
+  return '<div class="duel-end"><b>♛ '+(b.pact?'계약의 대가':'마지막 내부자')+'</b><br>'+b.name+' 격파! '+(b.pact?'저주까지 짊어진 당신의 이름이 금빛 원장에 새겨졌다.':'심판자의 마지막 주문이 사라지고, 당신의 거래 기록만 전광판에 남았다.')+'</div>';
+}
+function duelNotice(run) {
+  const b=Campaign.encounter(run);
+  if (!b.required) return '';
+  return '<div class="duel-note">금요일까지 격파 + 자산 목표 필수 · 전설은 경로 2개 이상 + 정확한 피해로 격파'+
+    (b.pact&&b.hit<b.hp?' · 계약 중': '')+
+    (b.canPact||(b.pact&&b.hit<b.hp)?'<br>계약 수수료 +12%p · 격파 시 4T 추가':'')+
+    (b.canPact?'<button type="button" data-act="pact">위험 계약 수락 · 취소 불가</button>':'')+'</div>';
+}
+function bossPreview(run) {
+  const next={...run,week:run.week+1};
+  const b=Campaign.encounter(next);
+  const id=Campaign.weekBoss(next).id;
+  return b.required?'필수전 · '+b.name+(b.final?' Ⅰ → Ⅱ':''):Campaign.bosses[id]+' / '+Campaign.paths[id][0]+' 약점';
+}
 function bossChip(run) {
+  const b=Campaign.encounter(run);
   const {id,hp,hit}=Campaign.weekBoss(run);
-  return `<button type="button" class="boss-chip" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
+  return `<button type="button" class="boss-chip ${b.required?"must":""}" data-act="campaign" title="${Campaign.pattern(run)}" aria-label="주간 보스 · ${b.required?b.name:Campaign.bosses[id]} · 남은 체력 ${hp-hit}">${b.required?(b.final?'필수'+(b.stage===1?'Ⅰ ':'Ⅱ '):'필수 '):bossIcon(id)}${hit===hp?'격파':(hp-hit)+'/'+hp}</button>`;
 }
 function todaySeed() { return new Date(Date.now()+9*3600000).toISOString().slice(0,10); }
 function questLine(date,run) {
@@ -1713,20 +1734,23 @@ function questLine(date,run) {
   return `<div class="quest-line">◆ ${run?'일일 도전':'오늘의 도전'} · ${goal} ${run?(run.campaign?.daily||0)+'/':''}${n}${goal==='보스 피해'?'':'일'} · ${done?'✓ 수집 완료':'인장 '+Object.keys(days).length+'개'}</div>`;
 }
 function campaignPanel(run) {
+  const b=Campaign.encounter(run);
   const {id,hp,hit}=Campaign.weekBoss(run);
   const xp=run.campaign?.xp || [0,0,0];
   return `<section class="boss-panel">
-    <header>${bossIcon(id)}<div><strong>${run.week}주 · ${Campaign.bosses[id]}</strong>
+    <header>${bossIcon(id)}<div><strong>${run.week}주 · ${b.required?b.name+(b.final?" "+b.stage+"단계":""):Campaign.bosses[id]}</strong>
     <div class="boss-meter">${Array.from({length:hp},(_,i)=>`<i class="${i<hp-hit?'alive':''}"></i>`).join('')}</div>
-    <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · 약점 ${Campaign.paths[id][0]}</b></div></header>
+    <b>${hit===hp?'격파 완료':'체력 '+(hp-hit)+'/'+hp} · ${b.required?"필수전":"약점 "+Campaign.paths[id][0]}</b></div></header>
     <div class="rival-rule">${hit===hp?"✓ 이번 주 격파 완료":Campaign.pattern(run)}</div>
-    <p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>
+    ${b.required?duelNotice(run):'<p>금요일까지 수익 +1 · 약점 +2 · 희귀 +1 격파 보상 1토큰. 목표는 별도입니다.</p>'}
     ${run.daily?questLine(run.daily,run):''}
     <strong>성장 경로 · 우선순위 선택</strong>
-    <p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>
-    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 보스 피해 +1'][i]}</small></button>`).join('')}
+    ${b.required?'':'<p>하루 한 경로 · 1/3/6일 승급. 다시 누르면 자동 선택(성장 일수가 적은 순).</p>'}
+    ${Campaign.paths.map(([name,rule],i)=>`<button type="button" data-act="focus-path" data-arg="${i}" aria-pressed="${run.focusPath===i}"><b>${run.focusPath===i?'◆ ':''}${name} · Lv.${Campaign.rank(xp[i])}</b><span>${xp[i]}일</span><small>${rule} · ${['Lv.2/3 수익 +1/2%','Lv.2/3 손실 2/4% 환급','Lv.2부터 선택 보스 피해 +1'][i]}</small></button>`).join('')}
+    ${b.required?'<details class="duel-more"><summary>완성 보상 · 전설 · 다음 주</summary>':''}
     <p>◆ 경로별 Lv.3 첫 완성 +2T<br>★ Lv.3 경로와 희귀 조합으로 격파 시 전설 · 기본 수익 +15%. </p>
-    <b>다음 주 · ${Campaign.bosses[(id+1)%3]} / ${Campaign.paths[(id+1)%3][0]} 약점</b>
+    <b>다음 주 · ${b.final&&b.required?"승리 후 무한 모드":bossPreview(run)}</b>
+    ${b.required?'</details>':''}
   </section>`;
 }
 function trophyPanel() {
@@ -1735,7 +1759,7 @@ function trophyPanel() {
   const count=Object.keys(a.legends||{}).length;
   return `<section class="boss-panel collection">
     <strong>전설 도감 · ${count}/9</strong>
-    <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로가 발동한 날 희귀 조합으로 보스를 격파하세요.</p>
+    <p>행은 성장 경로, 열은 보스입니다. Lv.3 경로로 희귀 조합과 격파를 함께 달성하세요. 필수전은 경로 2개 이상과 남은 체력에 딱 맞는 피해가 필요하며 기존 주차의 보스 칸에 기록됩니다. 희귀 보상 계산 시 주간 목표액 초과 수익은 절반만 반영합니다.</p>
     <div class="legend-grid"><b>격파</b>${Campaign.bosses.map((name,i)=>`<span>${bossIcon(i)}${name} ${Number(a.bosses?.[i]||0)}회</span>`).join('')}
     ${Campaign.paths.map(([name],i)=>`<b>${a.mastery?.[i]?'★ ':''}${name}</b>`+Campaign.legends.slice(i*3,i*3+3).map((label,j)=>`<span class="${a.legends?.[i*3+j]?'won':''}">${a.legends?.[i*3+j]?'◆ ':''}${label}</span>`).join('')).join('')}</div>
     <p>경로를 3단계까지 키우면 ★를 얻습니다. 일일 도전을 완수하면 날짜별로 인장 1개를 얻습니다.</p>
@@ -1745,8 +1769,12 @@ function trophyPanel() {
 function campaignResult(r) {
   if (!r) return '';
   const bits=[];
+  if (r.transition) bits.push('◆ Ⅱ단계 진입 · 수익 수수료 8%');
+  if (r.required && !r.kill && r.hit<r.hp) bits.push(r.name+' 남은 체력 '+(r.hp-r.hit));
+  if (r.reward) bits.push('계약 성공 +4T');
+  if (r.fee) bits.push('수수료 −'+formatMoney(r.fee));
   if (r.legend!==null) bits.push('★ 전설 '+Campaign.legends[r.legend]);
-  if (r.kill) bits.push(Campaign.bosses[r.id]+' 격파 +1T');
+  if (r.kill) bits.push((r.name||Campaign.bosses[r.id])+' 격파 +1T');
   if (r.complete) bits.push(Campaign.paths[r.route][0]+' 완성 +2T');
   else if (r.up) bits.push(Campaign.paths[r.route][0]+' Lv.'+r.level);
   if (r.bonus) bits.push('+'+formatMoney(r.bonus));
@@ -1764,7 +1792,7 @@ function rareShelf(run) {
   const next = entries.find(([id])=>!found[id]);
   return `<section class="rare-shelf">
     <header>희귀 조합 <b>${count}/3 발견</b></header>
-    <small>이번 판에서 완성한 종류가 늘면 수익 보너스가 커집니다.</small>
+    <small>발견 종류에 따라 보너스 증가 · 주간 목표액 초과 수익은 절반만 반영합니다.</small>
     <div class="rare-steps">${RARE_RATES.map((n,i)=>`<b class="${i<Object.keys(run?.rareBook||{}).length?'lit':''}">${i+1}종 +${n}%</b>`).join('')}</div>
     ${entries.map(([id,[name,hint]],i)=>{
       const paid = run && run.rareBook?.[id]===run.week;
@@ -1778,7 +1806,7 @@ function rareShelf(run) {
 
 function rareResult(hit) {
   if (!hit) return '';
-  return `<div class="rare-result">${hit.first?'★ 첫 발견':'★'} ${RARE_PLAYS[hit.id][0]} · +${hit.rate}% (${formatMoney(hit.bonus)})</div>`;
+  return `<div class="rare-result">${hit.first?'★ 첫 발견':'★'} ${RARE_PLAYS[hit.id][0]} · ${hit.reduced?"감액 적용":"+"+hit.rate+"%"} (${formatMoney(hit.bonus)})</div>`;
 }
 
 function medalShelf() {
@@ -2097,8 +2125,9 @@ document.addEventListener('click', (e) => {
     document.querySelector('#seed-input').value = seedInput;
     return;
   }
-  if (act==='campaign' || act==='focus-path') {
+  if (act==='pact' || act==='campaign' || act==='focus-path') {
     if (!state || animating || state.phase!=='market') return;
+    if (act==='pact' && Campaign.acceptPact(state)) persist();
     if (act==='focus-path') { state.focusPath=state.focusPath===Number(btn.dataset.arg)?null:Number(btn.dataset.arg); persist(); }
     openModal('주간 보스', campaignPanel(state));
     return;

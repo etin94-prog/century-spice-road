@@ -506,6 +506,55 @@ test('Rare and double combos scale across distinct recipes and reset weekly limi
   u.week=2;
   assert.equal(executeDay(u,'trade').report.rarePlay.rate,75);
 });
+test('Final seals block overflow, require two days and survive saving',()=>{
+  let r={week:8,totalWeeks:8,startCash:10000000};
+  const strike=()=>C.resolveCampaign(r,[true,true,true],1000,{});
+  assert.equal(strike().damage,3);
+  assert.equal(strike().transition,true);
+  assert.equal(r.campaign.hit,4);
+  r=JSON.parse(JSON.stringify(r));
+  assert.equal(C.encounter(r).stage,2);
+  assert.equal(C.encounter(r).fee,8);
+  assert.ok(strike().kill);
+  assert.equal(C.encounter(r).fee,0);
+  assert.equal(strike().kill,false);
+  assert.equal(C.encounter({...r,endless:true}).required,false);
+  for(const week of [3,6])assert.ok(C.encounter({...r,week}).required);
+  assert.equal(C.encounter({...r,week:2}).required,false);
+});
+test('Hard pact locks on Monday, clears next week, soft cap only touches excess',()=>{
+  const r={week:3,totalWeeks:8,day:0,dayInWeek:1,difficulty:'hard',difficultyId:'junior',startCash:10000000};
+  assert.equal(C.acceptPact({...r,day:1,dayInWeek:2}),false);
+  assert.equal(C.acceptPact(r),true);
+  assert.equal(C.acceptPact(r),false);
+  assert.equal(C.encounter(r).fee,12);
+  assert.equal(C.resolveCampaign(r,[true,false,false],0,null).damage,0);
+  assert.equal(C.resolveCampaign(r,[false,true,false],0,null).damage,1);
+  r.campaign.hit=C.weekBoss(r).hp-1;
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,true);
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,false);
+  assert.equal(C.encounter({...r,week:6}).pact,false);
+  assert.equal(C.rareBasis(100,100),100);
+  assert.equal(C.rareBasis(500,100),300);
+});
+test('Short final, six-week final and Friday failure despite enough cash',()=>{
+  for(const totalWeeks of [4,5,6,8]) {
+    const s=createRun({seed:'BOSS'});
+    Object.assign(s,{week:totalWeeks,totalWeeks,dayInWeek:5,balance:999999,actionsUsedToday:1});
+    assert.equal(C.encounter(s).final,true);
+    assert.equal(getActionCost(s,'move'),2);
+    executeDay(s,'skip');
+    assert.equal(s.phase,'gameover');
+    assert.equal(s.weekSummary.blocked,true);
+  }
+});
+test('Final fee and completed fight permit victory',()=>{
+  const s=createRun({seed:'WIN'});
+  Object.assign(s,{week:6,dayInWeek:5,balance:999999,campaign:{week:6,xp:[0,0,0],hit:7,daily:0}});
+  s.queue=Array.from({length:7},(_,i)=>({uid:'b'+i,cardId:'bull_1',bonusPct:0,bonusTriggers:0}));
+  assert.ok(executeDay(s,'trade').report.campaign.fee>0);
+  assert.equal(s.phase,'victory');
+});
 test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
   const r={week:2,startCash:1000000};
   const play=(a,b,c)=>C.resolveCampaign(r,[a,b,c],100,{});
@@ -513,7 +562,7 @@ test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
   assert.equal(play(false,true,false).damage,4);
   assert.match(C.pattern(r),/빈틈/);
   assert.equal(play(true,false,false).damage,2);
-  r.week++;
+  r.week++; r.endless=true;
   assert.ok(play(false,false,true).damage>0);
   assert.equal(play(false,false,true).damage,0);
   assert.ok(play(true,false,false).damage>0);
@@ -579,7 +628,7 @@ test('One daily seal per date across runs, trophies persist without account buff
 test('Legend collection spans all nine combinations',()=>{
   const ids=new Set();
   for(let week=1;week<=3;week++)for(let i=0;i<3;i++){
-    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-1,daily:0}};
+    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-(week===3?3:1),daily:0}};
     const hit=C.resolveCampaign(r,[true,true,true],1000,{});
     assert.ok(Number.isFinite(hit.bonus)&&hit.bonus>0);
     ids.add(hit.legend);
@@ -595,7 +644,7 @@ test('Automatic paths share progress, explicit focus overrides and weekly HP gro
   assert.equal(play().route,1);
   assert.equal(play().route,1);
   assert.equal(C.weekBoss({week:2}).hp,7);
-  assert.equal(C.weekBoss({week:3}).hp,9);
+  assert.equal(C.weekBoss({week:3}).hp,6);
 });
 
 console.log(`\nALL ${passed} UNIT TESTS PASSED!`);

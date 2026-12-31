@@ -1544,3 +1544,13 @@ button.rare-ready {color:#291629;background:#ffdc72;border:1px solid #ffefbe;box
 
 .boss-panel .rival-rule {margin:6px 0;padding:7px 9px;border-left:4px solid #ffc563;background:#321e33;color:#ffe19a;font-size:13px;font-weight:800;line-height:1.35;word-break:keep-all}
 @media(max-width:400px) and (max-height:700px){.boss-panel:not(.collection){gap:4px;padding:6px}.boss-panel .rival-rule{margin:1px 0;padding:4px 6px}.boss-panel p{margin:0;line-height:1.25}}
+
+.boss-chip.must {color:#ffedbf;background:#701b39;border:1px solid #ffb144;box-shadow:0 2px #360c20;letter-spacing:-.5px}
+.duel-note {color:#ffe5aa;font-size:13px;line-height:1.35}
+.duel-note button {display:block;width:100%;margin:4px 0;padding:8px;background:#832042;border:1px solid #f79c68;border-radius:4px;font-weight:800;color:#fff;cursor:pointer}
+.duel-end {box-sizing:border-box;margin:6px auto;padding:8px 10px;text-align:center;color:#ffe3a4;background:repeating-linear-gradient(0deg,#26152c 0 3px,#321b38 3px 5px);border:3px double #ffc362;font-size:13px;line-height:1.4;word-break:keep-all}
+.duel-end b {color:#ffef96;font-size:17px;letter-spacing:1px}
+.duel-end.fallen {color:#ffd6e4;border-color:#f07198}
+@media(prefers-reduced-motion:no-preference){.duel-end {animation:duelReveal .42s ease-out both}}
+@keyframes duelReveal {from{opacity:.4;transform:translateY(6px);filter:brightness(2)}to{opacity:1;transform:none;filter:none}}
+.duel-more summary{cursor:pointer;color:#ffde90;font-size:13px;padding:4px 0}

@@ -1,4 +1,4 @@
-import {resolveCampaign} from './insider-campaign.mjs?v=36';
+import {resolveCampaign, encounter, rareBasis} from './insider-campaign.mjs?v=37';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -28,7 +28,7 @@ export function getWeeklyTarget(state) {
   }
   // Short runs and strong starting engines face pressure from week one.
   const pressure = {
-    ape:.36, plutocrat:.57, limitless:.33, crowd:.68, computer:.62,
+    ape:.36, plutocrat:.57, limitless:.33, crowd:.79, computer:.66,
     big_pharma:.39, flies:.29, falling_knife:.20, hand:-.12, black_swan:-.06
   }[state.characterId] ?? (state.difficultyId==='trainee' ? .17 : .09);
   if (state.week>=2 || pressure>.20 || pressure<0) {
@@ -86,7 +86,7 @@ export function getActionCost(state, kind) {
   if (kind === 'discard' && state.freeDiscardsLeft > 0) return 0;
   if (kind === 'upgrade' && state.freeUpgradesLeft > 0) return 0;
   if (state.actionsUsedToday === 0) return 0;
-  return state.modCost;
+  return state.modCost + Number(encounter(state).cards);
 }
 
 export function createRun({ seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
@@ -489,10 +489,11 @@ function settleCombo(run, ids, gain) {
   if (!id) return null;
   const tier = Object.keys(RARE_PLAYS).filter(k=>book[k] || k===id).length;
   const rate = RARE_RATES[tier-1];
-  const bonus = Math.round(gain * rate / 100);
+  const basis = rareBasis(gain, getWeeklyTarget(run));
+  const bonus = Math.round(basis * rate / 100);
   if (!bonus) return null;
   book[id] = run.week;
-  return { id, rate, bonus };
+  return { id, rate, bonus, reduced:basis<gain };
 }
 
 export function executeDay(state, mode = 'trade') {
@@ -546,6 +547,13 @@ export function executeDay(state, mode = 'trade') {
     pctReturn = startBalance > 0 ? +((profit / startBalance) * 100).toFixed(2) : 0;
   }
 
+  const fee = Math.round(Math.max(0,profit)*encounter(state).fee/100);
+  if (fee) {
+    state.balance-=fee;
+    profit-=fee;
+    pctReturn=+((profit/Math.max(1,startBalance))*100).toFixed(2);
+    log.push('보스 수수료 −'+fee);
+  }
   const rarePlay = settleCombo(state, candidates, profit);
   if (rarePlay) {
     state.balance += rarePlay.bonus;
@@ -556,6 +564,8 @@ export function executeDay(state, mode = 'trade') {
   const campaign = resolveCampaign(state, [
     mode==='trade' && closePrice>startPrice && profit>0, mode!=='trade', comboCount>0
   ], profit-(rarePlay?.bonus||0), rarePlay);
+  campaign.fee=fee;
+  if (campaign.reward) state.tokens+=4;
   if (campaign.kill) state.tokens+=1;
   if (campaign.complete) state.tokens+=2;
   if (campaign.bonus) {
@@ -611,7 +621,8 @@ export function executeDay(state, mode = 'trade') {
   // Friday Quota Check vs Mid-week Aftermarket
   if (state.dayInWeek >= 5) {
     const target = getWeeklyTarget(state);
-    const passed = state.balance >= target;
+    const blocked = campaign.required && campaign.hit<campaign.hp;
+    const passed = !blocked && state.balance >= target;
     let overBonus = 0;
     if (passed && CHARS_BY_ID[state.characterId]?.overachieveBonus) {
       const ratio = state.balance / Math.max(1, target);
@@ -622,7 +633,7 @@ export function executeDay(state, mode = 'trade') {
       week: state.week,
       target,
       balance: state.balance,
-      passed,
+      passed, blocked,
       overBonus,
       clearedRun: passed && !state.endless && state.week >= state.totalWeeks,
     };
