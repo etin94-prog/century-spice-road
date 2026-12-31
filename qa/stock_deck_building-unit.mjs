@@ -186,6 +186,7 @@ test('금요일에 목표를 못 넘기면 끝나고, 넘기면 보상·상점�
 test('8주차를 넘기면 승리한다', () => {
   const st = fresh([]);
   st.week = 8; st.day = 4; st.cash = 99000000;
+  st.campaign={week:8,xp:[0,0,0],hit:8,daily:0};
   close(st);
   assert.equal(st.phase, 'won');
 });
@@ -367,9 +368,9 @@ test('덱에 맞물리는 원칙', () => {
 
 test('난이도는 주간 목표의 가파르기를 바꾼다', () => {
   const t = (d) => E.targetFor(E.createRun({ seed: 'D', difficulty: d }), 8);
-  assert.deepEqual([t('easy'), t('normal'), t('hard')], [20500000, 28300000, 35620000]);
+  assert.deepEqual([t('easy'), t('normal'), t('hard')], [20500000, 27700000, 34780000]);
   const deriv=E.createRun({seed:'D',character:'deriv',difficulty:'normal'});
-  assert.deepEqual([1,2,3].map(w=>E.targetFor(deriv,w)),[8120000,8440000,9187200]);
+  assert.deepEqual([1,2,3].map(w=>E.targetFor(deriv,w)),[8120000,8440000,9220800]);
   assert.equal(E.createRun({ seed: 'D', difficulty: 'nope' }).difficulty, 'normal');
   for (const d of Object.values(DIFFICULTIES)) assert.ok(d.name && d.scale > 0);
 });
@@ -720,6 +721,7 @@ test('8주 승리 → 무한 보상 → 9주 이후에도 주간 결산',()=>{
   const st=fresh([]);
   assert.equal(E.enterEndless(st),false);
   st.week=8; st.day=4; st.cash=90000000;
+  st.campaign={week:8,xp:[0,0,0],hit:8,daily:0};
   close(st);
   assert.equal(st.phase,'won');
   assert.ok(E.enterEndless(st));
@@ -841,6 +843,54 @@ test('배당 설계자의 곰 덱 보너스는 인버스 이익에만 적용',()
   assert.equal(pnl(3,.05),pnl(2,.05));
 });
 
+test('Final seals block overflow, require two days and survive saving',()=>{
+  let r={week:8,totalWeeks:8,startCash:10000000};
+  const strike=()=>C.resolveCampaign(r,[true,true,true],1000,{});
+  assert.equal(strike().damage,3);
+  assert.equal(strike().transition,true);
+  assert.equal(r.campaign.hit,4);
+  r=JSON.parse(JSON.stringify(r));
+  assert.equal(C.encounter(r).stage,2);
+  assert.equal(C.encounter(r).fee,8);
+  assert.ok(strike().kill);
+  assert.equal(C.encounter(r).fee,0);
+  assert.equal(strike().kill,false);
+  assert.equal(C.encounter({...r,endless:true}).required,false);
+  for(const week of [3,6])assert.ok(C.encounter({...r,week}).required);
+  assert.equal(C.encounter({...r,week:2}).required,false);
+});
+test('Hard pact locks on Monday, clears next week, soft cap only touches excess',()=>{
+  const r={week:3,totalWeeks:8,day:0,dayInWeek:1,difficulty:'hard',difficultyId:'junior',startCash:10000000};
+  assert.equal(C.acceptPact({...r,day:1,dayInWeek:2}),false);
+  assert.equal(C.acceptPact(r),true);
+  assert.equal(C.acceptPact(r),false);
+  assert.equal(C.encounter(r).fee,12);
+  assert.equal(C.resolveCampaign(r,[true,false,false],0,null).damage,0);
+  assert.equal(C.resolveCampaign(r,[false,true,false],0,null).damage,1);
+  r.campaign.hit=C.weekBoss(r).hp-1;
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,true);
+  assert.equal(C.resolveCampaign(r,[true,false,false],1000,{}).reward,false);
+  assert.equal(C.encounter({...r,week:6}).pact,false);
+  assert.equal(C.rareBasis(100,100),100);
+  assert.equal(C.rareBasis(500,100),300);
+});
+test('Safety cannot bypass an unbeaten rival, even with surplus cash',()=>{
+  for(const week of [3,6,8]){
+    const s=fresh([]);
+    Object.assign(s,{week,day:4,cash:90000000,relics:['safety']});
+    assert.equal(close(s).weekEnd.blocked,true);
+    assert.equal(s.phase,'over');
+  }
+});
+test('Flow intervention applies to preview and settlement only while alive',()=>{
+  const s=fresh([]);
+  s.pressure.semi=.04;
+  const base=E.pressureEffect(s,'semi');
+  s.week=3;
+  near(E.pressureEffect(s,'semi'),base*.85,.00001);
+  s.campaign={week:3,xp:[0,0,0],hit:6,daily:0};
+  assert.equal(E.pressureEffect(s,'semi'),base);
+});
 test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
   const r={week:2,startCash:1000000};
   const play=(a,b,c)=>C.resolveCampaign(r,[a,b,c],100,{});
@@ -848,7 +898,7 @@ test('Armour opens for one follow-up and mirror blocks repeated builds',()=>{
   assert.equal(play(false,true,false).damage,4);
   assert.match(C.pattern(r),/빈틈/);
   assert.equal(play(true,false,false).damage,2);
-  r.week++;
+  r.week++; r.endless=true;
   assert.ok(play(false,false,true).damage>0);
   assert.equal(play(false,false,true).damage,0);
   assert.ok(play(true,false,false).damage>0);
@@ -914,7 +964,7 @@ test('One daily seal per date across runs, trophies persist without account buff
 test('Legend collection spans all nine combinations',()=>{
   const ids=new Set();
   for(let week=1;week<=3;week++)for(let i=0;i<3;i++){
-    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-1,daily:0}};
+    const r={week,focusPath:i,startCash:1000000,campaign:{xp:[5,5,5],week,hit:C.weekBoss({week}).hp-(week===3?3:1),daily:0}};
     const hit=C.resolveCampaign(r,[true,true,true],1000,{});
     assert.ok(Number.isFinite(hit.bonus)&&hit.bonus>0);
     ids.add(hit.legend);
@@ -930,7 +980,7 @@ test('Automatic paths share progress, explicit focus overrides and weekly HP gro
   assert.equal(play().route,1);
   assert.equal(play().route,1);
   assert.equal(C.weekBoss({week:2}).hp,7);
-  assert.equal(C.weekBoss({week:3}).hp,9);
+  assert.equal(C.weekBoss({week:3}).hp,6);
 });
 
 console.log(`\n${n} / ${n} PASS`);

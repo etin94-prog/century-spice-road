@@ -7,7 +7,40 @@ export function dailyQuest(date) {
   const index = Math.floor(Date.parse(date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8))/86400000)%3;
   return [['수익 마감',2],['경로 성장',3],['보스 피해',5]][index] ?? ['수익 마감',2];
 }
+export function encounter(run) {
+  const final = run.week === 8;
+  const required = !run.endless && (final || run.week===3 || run.week===6);
+  const hard = required && !['easy','normal',undefined].includes(run.difficulty);
+  const hp = (final ? 8 : run.week===3 ? 6 : 7) + Number(hard);
+  const current = run.campaign?.week===run.week;
+  const hit = current ? Math.min(hp,run.campaign.hit) : 0;
+  const stage = final && hit>=4 ? 2 : 1;
+  const cards = required && hit<hp && (final ? stage===1 : run.week===3);
+  const pact = hard && run.pactWeek===run.week;
+  const fee = required && hit<hp ? (cards ? 0 : 8) + (pact ? 12 : 0) : 0;
+  const name = final ? '거래소의 지배자' : run.week===3 ? '수급 봉쇄자' : '차익 징수관';
+  return {required,final,hard,hp,hit,stage,cards,pact,fee,name,
+    canPact:hard && !pact && run.day===0 && !current};
+}
+export function acceptPact(run) {
+  if (!encounter(run).canPact) return false;
+  run.pactWeek=run.week;
+  return true;
+}
+export function encounterRule(run) {
+  const b=encounter(run);
+  if (b.hit===b.hp) return '격파 완료 · 금요일 자산 목표를 지키세요';
+  const rule = b.cards ? '수급 압력 15% 감소' : '수익 수수료 8%(현금 한도)';
+  return rule+' · 수익 +1, 경로 발동 +1, '+(b.cards?'전날과 다른 경로 +1':'경로 둘 이상 +1')+' · 희귀 +1'
+    +(b.final && b.stage===1?' · 4피해 후 Ⅱ단계(수수료 8%), 초과 피해 소멸':'')
+    +(b.hard?' · 침묵 저주 · 무수익 시 방패만 1피해':'');
+}
+// Only the slice above the threshold is discounted.
+export function rareBasis(gain,limit) {
+  return Math.min(gain,limit)+Math.max(0,gain-limit)*.5;
+}
 export function pattern(run) {
+  if (encounter(run).required) return encounterRule(run);
   const {id} = weekBoss(run);
   const last = run.campaign?.week===run.week ? run.campaign : {};
   return [
@@ -18,12 +51,15 @@ export function pattern(run) {
 }
 export function weekBoss(run) {
   const id = (run.week-1)%3;
+  const b = encounter(run);
+  if (b.required) return {id, hp:b.hp, hit:b.hit};
   const hp = [10,7,9][id] + Math.min(2,Math.floor((run.week-1)/3)) +
     (['normal','easy',undefined].includes(run.difficulty) ? 0 : 1);
   return { id, hp, hit:run.campaign?.week===run.week ? run.campaign.hit : 0 };
 }
 export function resolveCampaign(run, active, gain, rare) {
   const p = run.campaign ??= {xp:[0,0,0],week:0,hit:0,daily:0};
+  const b = encounter(run);
   const {id,hp} = weekBoss(run);
   if (p.week!==run.week) { p.week=run.week; p.hit=0; p.legend=false; p.green=false; p.open=false; p.route=-1; }
   // Focus breaks ties without wasting days that only qualify for another path.
@@ -38,17 +74,26 @@ export function resolveCampaign(run, active, gain, rare) {
   if (id===0) attack = gain>0 && p.green ? attack+1 : Math.min(1,attack);
   if (id===1 && !active[1] && !p.open) attack = Math.min(1,attack);
   if (id===2 && route>=0 && route===p.route) attack = 0;
+  if (b.required) {
+    p.hit = b.hit;
+    const extra = b.cards ? route>=0 && p.route>=0 && p.route!==route : active.filter(Boolean).length>=2;
+    attack = Number(gain>0) + Number(route>=0) + Number(extra) + Number(!!rare);
+    if (b.hard && gain<=0) attack=Number(active[1]);
+    if (b.final && b.stage===1) attack=Math.min(attack,4-p.hit);
+  }
   p.green = gain>0;
   p.open = !!active[1];
   p.route = route;
   const damage = Math.min(hp-p.hit,attack);
   p.hit += damage;
   const kill = damage>0 && p.hit===hp;
-  const legend = kill && rare && level===3 && !p.legend ? route*3+id : null;
+  const legend = kill && rare && (!b.required || (active.filter(Boolean).length>=2 && damage===attack)) && level===3 && !p.legend ? route*3+id : null;
   if (legend!==null) p.legend=true;
   const win = Math.max(0,gain);
   const boost = route===0 ? win*power*.005 : route===1 ? Math.max(0,-gain)*power*.01 : 0;
-  const bonus = Math.round((complete ? run.startCash*.002 : 0) + boost + (legend!==null ? Math.min(win*.30,run.startCash*.008) : 0));
+  const transition = b.required && b.final && b.stage===1 && p.hit===4;
+  const reward = kill && b.pact;
+  const bonus = Math.round((reward ? run.startCash*.006 : 0) + (complete ? run.startCash*.002 : 0) + boost + (legend!==null ? Math.min(win*.30,run.startCash*.008) : 0));
   let stamp = false;
   if (run.daily) {
     const [goal,target] = dailyQuest(run.daily);
@@ -56,7 +101,7 @@ export function resolveCampaign(run, active, gain, rare) {
     stamp = p.daily<target && p.daily+add>=target;
     p.daily=Math.min(target,p.daily+add);
   }
-  return {id,route,level,complete,up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
+  return {id,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
 }
 
 export function keepTrophies(meta,run,result) {

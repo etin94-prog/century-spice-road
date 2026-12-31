@@ -216,10 +216,11 @@ try {
   });
 
   await step('8주차 승리 → 무한 9주차 → 기록 중복 없음', async () => {
-    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
+    await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.campaign={week:8,xp:[0,0,0],hit:8,daily:0};d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
     const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
       const t=q('dialog h2').textContent,first=q('dialog .banner')?.textContent;
+      if(!q('.duel-end')?.textContent.includes('여의도의 왕관'))throw Error('전용 엔딩 누락');
       const result=[b,t,first,qa('.clears .done').length,q('.records').textContent];
       await click('endless');await click('reward');await click('next-week');
       if(!/9주차/.test(q('.when strong').textContent))throw Error('무한 모드 진입 실패');
