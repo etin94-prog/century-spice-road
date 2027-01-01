@@ -2164,3 +2164,62 @@ div.perk-slot:empty:after{content:"◇";color:#58827970}
  100%{clip-path:inset(0);filter:none}
 }
 @media(max-height:460px){.raid-fx.cinematic{top:8%;font-size:14px;gap:5px}}
+
+.hero-copy p{color:#b8e2d2}
+.hero-copy{--mint:#8affd0;--depth:#078f72}
+.hero-banner .exchange-poster{position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,#79ffb81c 0 1px,transparent 1px 14px),linear-gradient(148deg,#0a442e,#030918);isolation:isolate;border-color:#e5be6e;image-rendering:auto}
+.exchange-poster:before,.exchange-poster i{content:"";position:absolute;inset:0 0 0 auto;height:100%;aspect-ratio:1;background:url('./insider-heroes.webp?v=49') left top/300% 400%;mask-image:linear-gradient(90deg,transparent,#000 30%)}
+.exchange-poster i{z-index:-1;inset:0 auto auto 0;background:url('./insider-legends.webp?v=48') left top/300% 300%;mask-image:linear-gradient(90deg,#000 73%,transparent)}
+.exchange-poster:after{content:"";position:absolute;inset:4px;border:1px solid #ffdf9c90;box-shadow:0 0 0 4px #0d1a2488}
+.print-art.stories-art{background-image:url('./insider-stories.webp?v=50');background-size:400% 400%}
+@media(max-width:600px){.hero-banner .exchange-poster{height:auto;aspect-ratio:2.03}}
+
+/* Illustrated editions, cast selection and closing sequence */
+.print-art.basic-art{position:relative;isolation:isolate}
+.print-art.basic-art svg.plate{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.78}
+:is(.hand,.queue-row) .basic-art svg.plate{display:none}
+:is(.hero,.hero-copy) h1.exchange-logo{font-weight:1000;letter-spacing:-.055em;line-height:1.17;font-family:"Arial Black","Malgun Gothic",sans-serif;transform:skew(-6deg);color:#fff0bb;text-shadow:0 2px #c27925,0 4px #76312b,0 6px #0a0b24;margin:0 0 14px 3px}
+.exchange-logo b{color:var(--mint);text-shadow:0 2px var(--depth),0 4px #24163b,0 6px #080b1f;font-weight:1000}
+.exchange-logo:before{content:"";display:inline-block;width:.7em;height:.9em;background:linear-gradient(155deg,#fff8ca 25%,var(--mint) 60%);clip-path:polygon(0 100%,0 62%,25% 62%,25% 100%,36% 100%,36% 32%,62% 32%,62% 100%,73% 100%,73% 0,100% 0,100% 100%);margin-right:.24em;filter:drop-shadow(0 2px 0 #22152e)}
+.trader-profile{background:linear-gradient(120deg,#2c2441,#131429 74%);gap:14px}
+.trader-profile .spotlight{position:relative;width:clamp(112px,14vw,174px);aspect-ratio:1;flex:none;isolation:isolate;border-radius:10px;background:#09092a;box-shadow:0 0 0 2px var(--beam),0 4px #161126,0 0 16px color-mix(in srgb,var(--beam) 30%,transparent);overflow:hidden;animation:none}
+.trader-profile .spotlight .heroes-art{display:block;width:100%;height:100%;border-radius:inherit}
+.spotlight svg{position:absolute;right:3px;bottom:3px;width:25%;aspect-ratio:1;background:#0c0e28e8;border:1px solid var(--beam);border-radius:50%;padding:3px;fill:var(--beam);fill-rule:evenodd}
+.trader-profile>div:last-child{min-width:0;overflow-wrap:anywhere}
+.trader-profile.arriving{border-color:#ffdf91}
+@media(orientation:portrait) and (max-width:480px){
+ .trader-profile{display:grid;grid-template-columns:1fr;text-align:center;gap:10px}
+ .trader-profile .spotlight{width:min(45vw,25dvh,185px);margin:2px auto}
+ .trader-profile p{font-size:14px}
+}
+@media(max-height:460px){.trader-profile .spotlight{width:100px}}
+.final-art .finish-film{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+.raid-fx.vanquished{border-color:#ffdb76;color:#ffdf92;background:linear-gradient(145deg,#392149,#171127)}
+.vanquished .rival-scene{background:#190e20}
+.vanquished .rival-scene:after{content:"";position:absolute;inset:0;background:linear-gradient(144deg,transparent 48%,#fb8520 49%,#fff8bf 50%,transparent 51%);opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm-ui) .arriving .spotlight .heroes-art{animation:var(--entry) .58s steps(18) both}
+ body:not(.calm-ui) .arriving .spotlight:after{content:"";position:absolute;inset:-60%;background:linear-gradient(var(--angle),transparent 43%,var(--beam) 50%,transparent 57%);animation:glint-in .72s both;mix-blend-mode:screen}
+ body:not(.calm-ui) .arriving .spotlight svg{animation:seal-in .48s .2s both}
+ body:not(.calm-ui) .vanquished .rival-art{animation:rival-out 1.9s steps(28) both!important}
+ body:not(.calm-ui) .vanquished .rival-scene:after{animation:cut-through 1.6s both}
+ body:not(.calm-ui) .won .finish-film{animation:bell-prize 1.85s both}
+ body:not(.calm-ui) .lost .finish-film{animation:ticker-drop 2s both}
+}
+@keyframes scan{from{clip-path:inset(48% 0)}to{clip-path:inset(0)}}
+@keyframes wing{from{clip-path:circle(0%)}to{clip-path:circle(73%)}}
+@keyframes slash{from{clip-path:polygon(0 0,0 0,0 0,0 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes rise{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
+@keyframes glint-in{0%,100%{opacity:0;scale:.2}45%{opacity:.6;scale:1}}
+@keyframes seal-in{from{transform:scale(1.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes rival-out{0%,36%{filter:none}52%{filter:brightness(1.65)}76%,100%{filter:grayscale(1) brightness(.44);opacity:.7}}
+@keyframes cut-through{0%,33%{opacity:0;clip-path:inset(0 0 0 100%)}52%{opacity:1;clip-path:inset(0)}100%{opacity:.3}}
+@keyframes bell-prize{0%{opacity:0;transform:translateY(22%) scale(.6)}28%,57%{opacity:1;transform:scale(.72);filter:drop-shadow(0 0 7px #ec861e)}100%{opacity:0;transform:translateY(-30%) scale(.62)}}
+@keyframes ticker-drop{0%{opacity:0;clip-path:inset(0 100% 0 0)}55%,75%{opacity:1;clip-path:inset(0)}100%{opacity:0}}
+
+.shatter{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.shatter i{position:absolute;left:49%;top:44%;width:7px;height:14px;opacity:0;background:linear-gradient(110deg,#fff7bb 50%,#fd9120 50%);clip-path:polygon(50% 0,100% 60%,50% 100%,0 40%)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm-ui) .shatter i{animation:gold-shards .84s .7s both}
+}
+@keyframes gold-shards{0%{opacity:0;transform:rotate(var(--ray)) translateY(0)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--ray)) translateY(var(--flight)) rotate(225deg)}}

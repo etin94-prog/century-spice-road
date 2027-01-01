@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=49';
+import * as Campaign from './insider-campaign.mjs?v=50';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=49';
+} from './insider-data.mjs?v=50';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=49';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=49';
-import { createInsiderSave } from './insider-save.mjs?v=49';
-import { createTradingAudio } from './insider-audio.mjs?v=49';
+} from './insider-engine.mjs?v=50';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=50';
+import { createInsiderSave } from './insider-save.mjs?v=50';
+import { createTradingAudio } from './insider-audio.mjs?v=50';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -52,9 +52,39 @@ function familyArt(id,cls=''){
   const k=Math.max(0,familyOrder.indexOf(id));
   return '<span aria-hidden="true" class="family-art '+cls+'" style="--fx:'+(k%4*100/3)+'%;--fy:'+(Math.floor(k/4)*100/2)+'%"></span>';
 }
+// Keep each card's symbol legible in hand. Detailed scenery is visible on larger prints.
+const plateCache = new Map();
+const landscapes = [
+  'M0 73 12 88 18 85 26 94 32 91 48 98 67 89 72 93 86 78 88 83 100 66',
+  'M0 81Q8 70 14 84T27 92Q24 87 17 86Q27 83 34 93T62 95Q73 86 80 91Q94 90 89 80L85 84Q90 68 100 76',
+  'M0 73H6V79H11V86H18V82H22V90H31V95H43V98H65V93H79V86H85V78H91V83H95V70H100',
+  'M0 65Q12 75 10 84L15 78Q17 91 30 93L28 87Q36 96 53 98Q70 96 80 83L78 92Q87 89 94 74L93 84L100 64',
+  'M0 70H4V81L12 89H20L28 97H40L43 94H57L60 97H72L80 89H88L96 81V70H100'
+];
+function basicPlate(id) {
+  if (plateCache.has(id)) return plateCache.get(id);
+  const n=commonCells.indexOf(id);
+  if(n<0)return '';
+  const [ink,scene] = n<9?['#78ffc8',0]:n<18?['#ff9873',0]:n<23?['#ffe37a',2]:n<25?['#de9cff',4]:n<30?['#ffd080',3]:n<37?['#a5deff',1]:n<39||id==='virus'?['#8bf2b9',4]:n<48?['#ffa18e',2]:n<56?['#b7e1ff',4]:['#ffe071',3];
+  const sky = landscapes[scene];
+  const stars=Array.from({length:5},(_,i)=>{
+    const x=6+(n*37+i*21)%88,y=5+(i*9+n*13)%16;
+    return 'M'+x+' '+y+'l.8 -3 .8 3 2.4 .8 -2.4 .8 -.8 3 -.8 -3 -2.4 -.8Z';
+  }).join('');
+  const svg='<svg class="plate" viewBox="0 0 100 100" aria-hidden="true">'+
+    '<path fill="'+ink+'" opacity=".42" d="M0 0H100L82 4H25L0 12Z"/>'+
+    '<path fill="#fffad2" d="'+stars+'"/>'+
+    '<path d="'+sky+'V100H0Z" fill="#0c1124" fill-opacity=".8" stroke="'+ink+'" stroke-width=".85"/>'+
+    '<path fill="none" stroke="#fff6bd" stroke-width=".65" d="M3 32V12L12 3H29M71 3H88L97 12V32M3 76V89L11 97H25M75 97H89L97 89V76"/>'+
+    '<path fill="'+ink+'" stroke="#301d31" stroke-width=".6" d="M1 1H10L1 10ZM99 1H90L99 10ZM44 98L50 93L56 98Z"/></svg>';
+  const html=(n>=16 && n<32?sprite('stories',n-16,'print-art basic-art',4,4):sprite('basic',n,'print-art',8,8)).replace('</span>',svg+'</span>');
+  plateCache.set(id,html);
+  return html;
+}
+
 function printArt(id) {
   const cell = rareCells.indexOf(id);
-  if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 8, 8);
+  if (cell < 0) return basicPlate(id);
   const gold = CARDS_BY_ID[id].rarity === 'unique';
   return engravedPrint('rare',cell,cell,gold);
 }
@@ -251,7 +281,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=49'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=50'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -480,7 +510,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v49 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v50 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -496,12 +526,11 @@ function renderTitle() {
       </div>
 
       <div class="hero-banner">
-        <img class="hero-art" src="insider-title.webp" alt="인사이더 트레이딩" onerror="this.style.display='none'">
+        <div class="hero-art exchange-poster" role="img" aria-label="황금 황소와 내부자"><i></i></div>
         <div class="hero-copy">
-          <h1>INSIDER TRADING</h1>
+          <h1 class="exchange-logo"><b>INSIDER</b> TRADING</h1>
           <p>주식 차트를 카드로 조작해 매주 금요일 목표 금액을 달성하는 네온 CRT 덱빌딩 로그라이크.<br>
           같은 타입을 이어 콤보를 만들고, 종가를 예측해 거래하세요.</p>
-          ${coronation(selChar)}
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button class="btn-trade" style="min-height:42px;padding:6px 20px;font-size:14px" data-act="start-run">▶ 새 런 시작 (${esc(ch.ko)} · ${esc(diff.ko)})</button>
             ${canResume ? `<button class="btn-primary" data-act="resume-run">이어하기 (${state.week}주차 ${((meta.lang || 'ko') === 'en' ? DAY_NAMES : DAY_NAMES_KO)[(state.dayInWeek-1)%5]} · ${formatMoney(state.balance)})</button>` : ''}
@@ -509,6 +538,7 @@ function renderTitle() {
             <input id="seed-input" type="text" placeholder="시드 (비우면 랜덤)" value="${esc(seedInput)}" style="background:#040a07;color:var(--neon);border:1.5px solid var(--neon-dim);border-radius:4px;padding:8px 10px;min-height:40px;width:155px;font-family:var(--mono)">
             ${questLine(todaySeed().replaceAll('-',''))}
           </div>
+          ${coronation(selChar)}
         </div>
       </div>
 
@@ -531,7 +561,7 @@ function renderTitle() {
             ${face(c.id)}<b>${esc(c.ko)}</b><small>${clearCount(c.id,selDiff) ? '★ '+clearCount(c.id,selDiff)+'회' : c.badge}</small>
           </button>`).join('')}
         </div>
-        <div class="trader-profile" aria-live="polite">${face(ch.id)}<div><b>${esc(ch.ko)} · ${esc(ch.passiveName)}</b>
+        <div class="trader-profile" aria-live="polite">${spotlight(ch.id)}<div><b>${esc(ch.ko)} · ${esc(ch.passiveName)}</b>
           <p>${esc(ch.passiveDesc)}</p><small>${ch.startTypes.map(t=>TYPES[t]?.ko || t).join(' · ')} · 시작 ${ch.startTokens ?? 5}T</small></div></div>
       </div>
     </div>
@@ -1961,11 +1991,44 @@ function bossScene(index,stage,from=stage) {
   for(let n=from;n<=stage;n++) frames+=bossArt(index,n);
   return '<div class="rival-scene entrance-'+index+(stage-from===2?' three-forms':'')+'">'+frames+'</div>';
 }
+function showSelection() {
+  const profile=document.querySelector('.trader-profile');
+  if(!profile) return;
+  profile.classList.add('arriving');
+  const rect=profile.getBoundingClientRect();
+  if(rect.bottom>innerHeight-60 || rect.top<0) profile.scrollIntoView({block:'center'});
+}
+function spotlight(id) {
+  const index=portraits.indexOf(id);
+  const [color,angle,entry,symbol]=heroEffects[index];
+  return '<div class="spotlight" aria-hidden="true" style="--beam:'+color+';--angle:'+angle+'deg;--entry:'+entry+'">'+
+    face(id)+'<svg viewBox="0 0 32 32"><path d="'+symbol+'"/></svg></div>';
+}
+const heroEffects=[
+  ["#6affc5",-38,"scan","M2 16Q16 0 30 16Q16 32 2 16ZM11 16A5 5 0 1 0 21 16A5 5 0 1 0 11 16"],
+  ["#ed9fff",15,"wing","M3 5L26 17L21 19L25 24L12 21L17 29L5 20L11 18Z"],
+  ["#71f6ff",-54,"slash","M27 2L21 17L6 28L14 13ZM8 11L22 25L19 27L6 14Z"],
+  ["#ff964e",30,"rise","M4 6L13 11L16 4L20 11L29 6L25 25H8Z"],
+  ["#ffd764",-24,"rise","M2 13L9 5H23L30 13L16 28ZM11 13L16 24L21 13Z"],
+  ["#ff683d",50,"slash","M6 3H9V28H6ZM10 4H28L23 10L28 17H10Z"],
+  ["#c7ed64",0,"wing","M16 12C-4 -7 0 24 14 17L10 26H22L18 17C32 24 36 -7 16 12Z"],
+  ["#9d9dff",-45,"scan","M3 16L16 3L29 16L16 29ZM10 16L16 22L22 16L16 10Z"],
+  ["#7ff3e5",34,"rise","M11 2H21V6H19V13L29 27H3L13 13V6H11ZM12 18H20L16 13Z"],
+  ["#87ff62",90,"scan","M5 5H27V24H5ZM8 9V20H24V9ZM12 26H20V30H12Z"],
+  ["#ce8aff",13,"wing","M16 13C-2 -7 -2 39 16 19C34 39 34 -7 16 13ZM13 16C1 29 1 3 13 16ZM19 16C31 3 31 29 19 16Z"]
+];
+function finishFilm(win) {
+  const scene=win?
+    '<path fill="#ffdb72" stroke="#663213" stroke-width=".8" d="M77 26H123L118 45Q117 54 104 57V64H114V69H86V64H96V57Q83 54 82 45ZM80 31H69Q68 49 84 49L83 45Q74 45 73 35H81ZM120 31H131Q132 49 116 49L117 45Q126 45 127 35H119Z"/><path fill="#fff9c4" d="M100 29L103 37L111 38L105 44L107 51L100 47L93 51L95 44L89 38L97 37Z"/>':
+    '<path fill="none" stroke="#ff665c" stroke-width="3" d="M0 9L35 32L55 24L89 57L113 44L157 80L174 68L200 97"/><path fill="#ffe7ca" d="M103 0L97 36L108 34L91 64L95 50L84 53L99 27L94 29Z"/>';
+  return '<svg class="finish-film" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice">'+scene+'</svg>';
+}
+
 function endingArt(id,win) {
   const index=portraits.indexOf(id);
   const cols=3, rows=4;
   const pos=(index%cols)*100/(cols-1)+'% '+Math.floor(index/cols)*100/(rows-1)+'%';
-  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+(win&&Object.keys(meta.crowns||{}).length>=portraits.length?' laureate':'')+'" style="background-position:'+pos+'"></div>';
+  return '<div aria-hidden="true" class="final-art '+(win?'won':'lost')+(index>=0?' cinema':'')+(win&&Object.keys(meta.crowns||{}).length>=portraits.length?' laureate':'')+'" style="background-position:'+pos+'">'+finishFilm(win)+'</div>';
 }
 function exact(n) {
   return (n>0?'+':'')+n.toLocaleString('ko-KR')+' 달러';
@@ -2049,15 +2112,16 @@ function flashRun(run,rep,profit) {
   const changing=r?.advance || r?.transition;
   const stage=r?.advance || (r?.transition?2:phase.stage);
   const visual=boss ? bossScene(phase.index,stage,changing?stage-1:stage) : '';
-  const classes=[profit<0?'loss-fx':'',boss?'cinematic':'',changing?'transforming':'',star?'constellation':'',
+  const shards=r?.kill?'<div aria-hidden="true" class="shatter">'+Array.from({length:12},(_,n)=>'<i style="--ray:'+n*30+'deg;--flight:'+(50+n%4*14)+'px"></i>').join('')+'</div>':'';
+  const classes=[r?.kill?'vanquished':'',profit<0?'loss-fx':'',boss?'cinematic':'',changing?'transforming':'',star?'constellation':'',
     star||rep?.rarePlay?.first?'prize-fx':'',Math.abs(profit)>run.balance*.15?'big-fx':''].join(' ');
-  const caption=r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
+  const caption=r?.kill ? '격파 · '+r.name+(star?' · '+Campaign.legends[sigil]:'') : r?.transition&&star ? label+' · '+Campaign.legends[sigil] : label;
   const accent=relay?3:r?.finisher??(rare?4+Object.keys(RARE_PLAYS).indexOf(rare.id):0);
   const glyph=['▲','↺','⚡','⇄','◆','✦','★'][accent];
   const impact=names.length?'<span aria-hidden="true" class="impact impact-'+accent+'">'+glyph+'</span>':'';
   const special=names.join(' × ');
   const text=special?(boss||star?caption+'<br>'+special:special+(rare?' +'+formatMoney(rare.bonus):'')):caption;
-  displayScene(text,visual+star+impact,classes+(special?' impact-scene':''),changing?2300:boss||star?1750:special?1450:1150);
+  displayScene(text,visual+shards+star+impact,classes+(special?' impact-scene':''),r?.kill?2100:changing?2300:boss||star?1750:special?1450:1150);
 }
 function touchCards(selector,zoom) {
   let press, swipe, block=0, heldPreview=false;
@@ -2910,7 +2974,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (act === 'sel-char' || act === 'sel-diff') seedInput = document.getElementById('seed-input').value;
-  if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); return; }
+  if (act === 'sel-char') { selChar = btn.dataset.id; sfx.click(); render(); showSelection(); return; }
   if (act === 'sel-diff') { selDiff = btn.dataset.id; sfx.click(); render(); return; }
   if (act === 'go-title') {
     hideToast();
