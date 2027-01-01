@@ -131,7 +131,13 @@ async function run() {
   const channel = process.env.QA_CHANNEL;
   const browser = await chromium.launch(channel ? { channel } : {});
   try {
-    for (const mode of process.argv[2] ? process.argv[2].split(',') : modes) for (const viewport of viewports) await checkZoom(browser, mode, viewport);
+    for (const mode of process.argv[2] ? process.argv[2].split(',') : modes) for (const viewport of viewports) {
+      // Said in one line as well, so that a release that is stopped tells which table and why.
+      try { await checkZoom(browser, mode, viewport); } catch (error) {
+        if (process.env.CI) console.log('::error title=' + mode + ' ' + viewport.width + '::' + String(error.stack).slice(0, 900).replace(/%/g, '%25').replace(/\r?\n/g, '%0A'));
+        throw error;
+      }
+    }
   } finally {
     await browser.close();
   }
