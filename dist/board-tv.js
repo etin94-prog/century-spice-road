@@ -160,8 +160,8 @@
       state = saved || Catan.start(plan.variant, total, phones);
       state.difficulty = level;
       state.players.forEach((p, i) => { p.name = names[i]; });
-      remote = { me: -1, on: false, tv: true, changed, drawn, pace: () => (api.fast ? 10 : GameSpeed.ms(900)) };
-      selected = aim = null;
+      remote = { me: -1, on: false, tv: true, changed, drawn, pace: () => (api.fast ? 10 : Math.max(GameSpeed.ms(900), calmAt - performance.now() + 250)) };
+      selected = aim = cam = null;
       waiting = false;
     } else {
       g = saved || (game === "splendor" ? newGame(roles, Math.random, plan.variant || "base") : newGame(roles));
@@ -202,8 +202,9 @@
     if (catan) {
       state = view.state;
       remote = { me: view.seat, on: actor() === view.seat, send: submit, actions: view.actions, drawn };
-      if (moved) { selected = aim = null; }
+      if (moved) selected = aim = cam = null;
       waiting = false;
+      tradeNews(moved);
     } else {
       g = view.state;
       online = seatOf(view.seat, view.names, view.phones, view.total, view.salt);
@@ -217,6 +218,7 @@
   async function submit(a) {
     if (sending || (catan ? !remote.on : !myTurn())) { if (!catan) game === "splendor" ? refuse(turnNote()) : refuseCenturyTurn(); return; }
     if (!catan && !quietly(() => apply(structuredClone(g), a))) return game === "splendor" ? refuse(refusal(a)) : refuseBoardMove("지금은 할 수 없는 행동입니다. 선택을 다시 확인해 주세요.");
+    if (catan && a[0] === "roll") $("hint").textContent = "TV에서 주사위를 굴리고 있습니다.";
     await deliver({ a: pack(a) });
   }
   async function deliver(message) {
@@ -261,14 +263,19 @@
     if (tv && game === "splendor" && g.mode === "posts") g.players.forEach((p, i) => { $("seats").querySelector('[data-seat="' + i + '"] .seatHead small').textContent = "문장 " + p.posts.length + " · 예약 " + p.held.length; });
     if (catan) {
       root.toggleAttribute("data-place", remote.on && locationKinds.includes(selected));
-      catanMap();
       catanSeats();
+      catanMap();
       if (tv) catanMotion();
-      if (!tv) catanMine();
+      if (!tv) { catanMine(); catanTrade(); }
       catanEnd();
     }
-    api.onStatus?.(status());
+    // The bar would give the numbers away while the dice still turn.
+    clearTimeout(telling);
+    const hold = tv && catan ? landAt - performance.now() : 0;
+    if (hold > 0) telling = setTimeout(() => api.onStatus?.(status()), hold);
+    else api.onStatus?.(status());
   }
+  let telling;
   // Splendor on the phone: my bought cards lead, in my seat. The cards I reserved lie face up below them and nowhere else,
   // and take no room before there are any.
   function myShelf() {
@@ -309,13 +316,8 @@
     const bonuses = p.bonus.map((b) => (combo ? mixBonusName(b) : bonusLabel(b)));
     box.replaceChildren(...[...(combo ? ["교역소 " + total(p.tracks) + "곳 · 납품 " + p.won.length + "/" + info.goal] : []), ...(bonuses.length ? ["보너스 " + bonuses.join(" · ")] : [])].map((t) => Object.assign(document.createElement("span"), { textContent: t })));
   }
-  // The island as large as its frame: the drawing leaves wide water around it, which a small or far screen cannot spare.
-  function catanMap() {
-    const svg = document.querySelector("#board svg");
-    if (!svg || aim || !svg.getClientRects().length) return;
-    const b = svg.getBBox();
-    if (b.width > 100) svg.setAttribute("viewBox", [b.x - 8, b.y - 8, b.width + 16, b.height + 16].map(Math.round).join(" "));
-  }
+  // The island as large as its frame (catan-view.js frameMap); a folded map has no size and is left alone.
+  const catanMap = () => frameMap();
   // ---- What moves on the shared island. Everything flies in a layer of its own, so that only the graphics card is busy. ----
   let island = null;
   const flying = new Set();
@@ -326,15 +328,15 @@
     const m = group?.getScreenCTM();
     return m && new DOMPoint(300 + t.x * 55, 277 + t.y * 55 + 14).matrixTransform(m);
   };
-  function fly(node, [x, y], [tx, ty], { delay = 0, ms = 620, from = 1, to = 1, lift = 40, land } = {}) {
+  function fly(node, [x, y], [tx, ty], { delay = 0, ms = 620, from = 1, to = 1, lift = 40, rise = false, land } = {}) {
     node.classList.add("tvFly");
     node.setAttribute("aria-hidden", "true");
     document.body.append(node);
     const w = node.offsetWidth / 2, h = node.offsetHeight / 2, at = (px, py, k) => "translate(" + (px - w) + "px," + (py - h) + "px) scale(" + k + ")";
     const steps = [0, .15, .3, .45, .6, .75, .9, 1], ease = (t) => (t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
-    const frames = steps.map((t) => { const k = ease(t); return { offset: t, transform: at(x + (tx - x) * k, y + (ty - y) * k - Math.sin(Math.PI * k) * lift, from + (to - from) * k), opacity: 1 }; });
+    const frames = steps.map((t) => { const k = ease(t); return { offset: t, transform: at(x + (tx - x) * k, y + (ty - y) * k - Math.sin(Math.PI * k) * lift, from + (to - from) * k), opacity: rise && !t ? 0 : 1 }; });
     const motion = node.animate(frames, { duration: ms, delay: delay + 90, fill: "both" });
-    const item = { end() { flying.delete(item); motion.cancel(); node.remove(); land?.(); } };
+    const item = { end() { if (!flying.delete(item)) return; motion.cancel(); node.remove(); land?.(); } };
     flying.add(item);
     motion.onfinish = item.end;
   }
@@ -348,16 +350,107 @@
     node.innerHTML = '<svg width="100%" height="100%"><g transform="matrix(' + [m.a, m.b, m.c, m.d, m.e - r.left + pad, m.f - r.top + pad].join(" ") + ')">' + piece.outerHTML + "</g></svg>";
     return { node, r };
   }
+  // What a seat received or gave up since the last roll, shown on its panel until the turn ends.
+  let marks = [], landAt = 0, calmAt = 0;
+  const wait = (ms, land) => { const item = { end() { if (!flying.delete(item)) return; clearTimeout(t); land(); } }, t = setTimeout(() => item.end(), ms); flying.add(item); };
+  function markOf(r, n) {
+    const e = Object.assign(document.createElement("span"), { className: "tvGot" });
+    e.append(r < 0 ? CatanCards.pile(1, "카드") : CatanCards.resource(r, Catan.resources[r], null), Object.assign(document.createElement("b"), { textContent: (n > 0 ? "+" : "−") + Math.abs(n) }));
+    return e;
+  }
+  function paintMarks() {
+    marks.forEach((m, j) => $("scores").querySelector('[data-seat="' + j + '"] .tvGain')?.replaceChildren(...Object.entries(m).filter(([, n]) => n).map(([r, n]) => markOf(+r, n))));
+  }
+  // The count on a pile stays what it was until the card has really arrived. It belongs to this drawing of the seats.
+  function counter(j, n) {
+    const badge = $("scores").querySelector('[data-seat="' + j + '"] .ccPile .ccCount'), seat = $("scores").querySelector('[data-seat="' + j + '"]');
+    const show = () => { if (badge) badge.textContent = n; };
+    show();
+    return (d, r) => {
+      n += d;
+      show();
+      (marks[j] ??= {})[r] = (marks[j][r] || 0) + d;
+      if (seat?.isConnected) paintMarks();
+      seat?.animate([{ filter: "brightness(1.55)" }, { filter: "none" }], { duration: 420 });
+    };
+  }
+  // Two dice thrown onto the middle of the table: each tumbles on its own way, bounces twice and shows its number.
+  const FACING = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
+  function throwDice(dice, who, ms) {
+    const box = document.createElement("div"), r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(104, r.height * .21);
+    box.className = "tvThrow tvFly pipped";
+    box.setAttribute("aria-hidden", "true");
+    Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+    box.style.setProperty("--die", size + "px");
+    const pips = (n) => "<b></b>".repeat(n);
+    box.innerHTML = '<div class="tvShade"></div>' + dice.map((_, k) => '<div class="tvDie ' + (k ? "white" : "red") + '"><i class="shadow"></i><div class="tilt"><div class="cube">' + [1, 2, 3, 4, 5, 6].map((n) => '<i data-n="' + n + '">' + pips(n) + "</i>").join("") + "</div></div></div>").join("") + '<p class="tvSum"><span></span><strong></strong></p>';
+    const label = box.querySelector("span"), total = dice[0] + dice[1];
+    label.textContent = state.players[who].name;
+    label.style.cssText = "background:" + colors[who] + ";color:" + inks[who];
+    box.querySelector("strong").textContent = total === 7 ? "7 · 도둑" : total;
+    document.body.append(box);
+    const motions = [];
+    const run = (node, frames, options) => motions.push(node.animate(frames, { duration: ms, fill: "both", ...options }));
+    run(box.querySelector(".tvShade"), [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
+    box.querySelectorAll(".tvDie").forEach((die, k) => {
+      const [x, y] = FACING[dice[k]], side = k ? 1 : -1, W = r.width, H = r.height, end = ms * (k ? 1 : .9);
+      const at = (px, lift) => "translate(" + px + "px," + -lift + "px)", rest = side * size * .8;
+      const start = -W * .62 + rest * .6, way = (t) => start + (rest - start) * t;
+      run(die, [
+        { transform: at(start, H * .3), easing: "cubic-bezier(.4,0,1,.7)" },
+        { transform: at(way(.5), 0), offset: .3, easing: "cubic-bezier(0,.4,.6,1)" },
+        { transform: at(way(.72), H * .2), offset: .46, easing: "cubic-bezier(.4,0,1,.7)" },
+        { transform: at(way(.88), 0), offset: .62, easing: "cubic-bezier(0,.4,.6,1)" },
+        { transform: at(way(.95), H * .07), offset: .72, easing: "cubic-bezier(.4,0,1,.7)" },
+        { transform: at(way(1), 0), offset: .83 }, { transform: at(rest, 0) },
+      ], { duration: end });
+      run(die.querySelector(".cube"), [
+        { transform: "rotateX(" + (x - 1080) + "deg) rotateY(" + (y + side * 900) + "deg)", easing: "linear" },
+        { transform: "rotateX(" + (x - 300) + "deg) rotateY(" + (y + side * 260) + "deg)", offset: .55, easing: "cubic-bezier(.2,.6,.3,1)" },
+        { transform: "rotateX(" + x + "deg) rotateY(" + y + "deg)", offset: .9 }, { transform: "rotateX(" + x + "deg) rotateY(" + y + "deg)" },
+      ], { duration: end });
+    });
+    run(box.querySelector(".tvSum"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.15)", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: ms });
+    const hold = ms + Math.max(700, ms * .5);
+    run(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: hold });
+    wait(hold + 240, () => { motions.forEach((m) => m.cancel()); box.remove(); });
+    return ms + 420;
+  }
+  // A card pulled out of one hand, held up for everybody over the map, and put into the top of another.
+  function carry(j, to, r, lane, delay, ms, done) {
+    const a = seatBox(j, true), b = seatBox(to, true), node = Object.assign(document.createElement("div"), { className: "tvFly tvCarry" });
+    node.append(r < 0 ? CatanCards.pile(1, "카드") : CatanCards.resource(r, Catan.resources[r], null), Object.assign(document.createElement("small"), { textContent: state.players[j].name + " → " + state.players[to].name }));
+    node.style.setProperty("--seat", colors[j]);
+    document.body.append(node);
+    const w = node.offsetWidth / 2, h = node.offsetHeight / 2, [ax, ay] = centre(a), [bx, by] = centre(b), map = document.querySelector(".map").getBoundingClientRect();
+    const beside = map.right <= a.left + 4, out = (x, y) => (beside ? [map.right - w * (2.6 + lane * 4.6), Math.min(innerHeight - h * 2.2, Math.max(h * 2.2, y))] : [x, map.bottom - h * 2.4]);
+    const at = ([x, y], k) => "translate(" + (x - w) + "px," + (y - h) + "px) scale(" + k + ")", [ox, oy] = out(ax, ay), [tx, ty] = out(bx, by);
+    const motion = node.animate([
+      { transform: at([ax, ay], .7), opacity: 0 }, { transform: at([ax, ay - a.height * .55], .9), opacity: 1, offset: .12, easing: "ease-in-out" },
+      { transform: at([ox, oy], 2), offset: .32 }, { transform: at([ox, oy], 2), offset: .48, easing: "ease-in-out" },
+      { transform: at([tx, ty], 2), offset: .74, easing: "ease-in-out" }, { transform: at([bx, by - b.height * .75], 1), offset: .9 }, { transform: at([bx, by], .7) },
+    ], { duration: ms, delay, fill: "both" });
+    const item = { end() { if (!flying.delete(item)) return; motion.cancel(); node.remove(); done?.(); } };
+    flying.add(item);
+    motion.onfinish = item.end;
+  }
   function catanMotion() {
-    const s = state, now = {
-      salt: plan.salt, tile: s.robber, moves: count, rolled: s.dice.join() + "/" + s.log.length,
+    const s = state, size = (h) => h.reduce((x, y) => x + y, 0), now = {
+      salt: plan.salt, tile: s.robber, moves: count, dice: s.dice.join(), phase: s.phase,
       nodes: s.nodes.map((n) => n.owner + "/" + n.level), edges: s.edges.map((e) => e.owner + "/" + !!e.ship), hands: s.players.map((p) => p.hand.slice()),
     };
     const was = island;
     island = now;
-    if (!was || was.salt !== now.salt || (was.moves === now.moves && was.rolled === now.rolled) || api.fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    if (!was || was.salt !== now.salt || was.moves === now.moves) { if (was?.salt !== now.salt) marks = []; else paintMarks(); return; }
     for (const item of [...flying]) item.end();
-    const ms = Math.min(1100, GameSpeed.ms(560));
+    landAt = calmAt = 0;
+    const rolled = !was.dice && !!now.dice;
+    if (rolled || !now.dice) marks = [];
+    paintMarks();
+    if (api.fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const ms = Math.min(1100, GameSpeed.ms(560)), start = performance.now();
+    let end = 0;
+    const until = (t) => { end = Math.max(end, t); };
     // A new piece leaves its owner's seat and is set down on the island.
     const place = (kind, before, after) => after.forEach((v, k) => {
       if (v === before[k] || +v.split("/")[0] < 0) return;
@@ -366,42 +459,60 @@
       piece.style.visibility = "hidden";
       const seat = seatBox(+v.split("/")[0]);
       fly(copy.node, [seat.left + 30, seat.top + seat.height / 2], centre(copy.r), { ms, from: 1.9, lift: 46, land: () => { piece.style.visibility = ""; } });
+      until(ms + 90);
     });
     place("edge", was.edges, now.edges);
     place("node", was.nodes, now.nodes);
+    let after = 0;
     if (was.tile !== now.tile && was.tile >= 0 && now.tile >= 0) {
       const a = tileAt(was.tile), b = tileAt(now.tile);
-      if (a && b) fly(Object.assign(document.createElement("div"), { className: "tvThief", textContent: "도둑" }), [a.x, a.y], [b.x, b.y], { ms: ms * 1.2, from: 1.25, to: 1.25, lift: 60 });
+      if (a && b) { fly(Object.assign(document.createElement("div"), { className: "tvThief", textContent: "도둑" }), [a.x, a.y], [b.x, b.y], { ms: ms * 1.2, from: 1.25, to: 1.25, lift: 60 }); after = ms * 1.2 + 150; until(after); }
     }
-    const gain = now.hands.map((h, j) => h.map((n, r) => n - was.hands[j][r])), size = (j) => gain[j].reduce((x, y) => x + y, 0);
-    // What a roll yields is open to everybody: each card comes from the land that gave it.
-    if (was.rolled !== now.rolled && /주사위/.test(s.log[0] || "") && s.dice.length) {
-      const sum = s.dice[0] + s.dice[1];
-      let n = 0;
-      s.tiles.forEach((t, k) => {
-        if (t.num !== sum || k === s.robber || t.res < 0 || t.res > 4) return;
-        const at = tileAt(k);
-        s.nodes.forEach((v) => {
-          if (v.owner < 0 || !v.tiles.includes(k) || gain[v.owner][t.res] <= 0 || n >= 10 || !at) return;
-          gain[v.owner][t.res] -= 1;
-          const seat = centre(seatBox(v.owner, true)), token = document.createElement("div");
-          token.className = "tvYield";
-          token.append(CatanCards.resource(t.res, Catan.resources[t.res], null));
-          fly(token, [at.x, at.y], seat, { delay: 450 + n++ * 90, ms: ms * 1.25, from: 1.15, to: .8, lift: 34 });
-        });
-      });
-      return;
+    if (rolled) {
+      const corner = $("tvDice");
+      corner.style.visibility = "hidden";
+      after = throwDice(s.dice, s.turn, Math.min(1900, Math.max(1000, GameSpeed.ms(900))));
+      landAt = start + after;
+      wait(after, () => { corner.style.visibility = ""; });
+      until(after + 500);
     }
-    // A card that changes hands (robber, trade) goes over face down.
-    const giver = gain.findIndex((_, j) => size(j) < 0), taker = gain.findIndex((_, j) => size(j) > 0);
-    if (giver >= 0 && taker >= 0) {
-      const back = $("scores").querySelector('[data-seat="' + taker + '"] .ccPile');
-      if (back) {
-        const node = Object.assign(document.createElement("div"), { className: "tvYield" });
-        node.append(back.querySelector(".ccCard")?.cloneNode(true) || back.cloneNode(true));
-        fly(node, centre(seatBox(giver, true)), centre(seatBox(taker, true)), { ms, lift: 20 });
-      }
-    }
+    const gain = now.hands.map((h, j) => h.map((n, r) => n - was.hands[j][r]));
+    const give = gain.map((_, j) => (gain[j].some(Boolean) ? counter(j, size(was.hands[j])) : null));
+    // Cards that go from hand to hand. What a robber takes stays face down; a trade and a monopoly are public.
+    const open = ["offer", "monopoly"].includes(was.phase), passed = [];
+    now.hands[0].forEach((_, r) => {
+      const from = gain.findIndex((g) => g[r] < 0), to = gain.findIndex((g) => g[r] > 0);
+      if (from < 0 || to < 0) return;
+      gain.forEach((g, j) => { for (const sign = Math.sign(g[r]); g[r] && j !== (sign < 0 ? to : from); g[r] -= sign) { if (sign < 0) { passed.push([j, to, r]); gain[to][r] -= 1; } else { passed.push([from, j, r]); gain[from][r] += 1; } } });
+    });
+    const long = Math.min(2600, Math.max(1700, GameSpeed.ms(1150))), step = Math.min(420, 2400 / (passed.length || 1));
+    passed.forEach(([j, to, r], k) => {
+      const delay = after + k * step, mark = open ? r : -1;
+      wait(delay + long * .12, () => give[j](-1, mark));
+      carry(j, to, mark, k % 2, delay, long, () => give[to](1, mark));
+      until(delay + long);
+    });
+    // What the island yields is open to everybody: each card comes from the land that gave it, one player after the other.
+    const yields = [], commodity = { 0: 6, 2: 5, 4: 7 };
+    const reap = (k, owner, times) => {
+      const t = s.tiles[k];
+      for (let n = 0; n < times; n++) for (const r of n ? [commodity[t.res], t.res] : [t.res, commodity[t.res]]) if (r != null && gain[owner][r] > 0) { gain[owner][r] -= 1; yields.push({ k, j: owner, r }); break; }
+    };
+    if (rolled) s.tiles.forEach((t, k) => { if (t.num === s.dice[0] + s.dice[1] && k !== s.robber && t.res >= 0) s.nodes.forEach((v) => { if (v.owner >= 0 && v.tiles.includes(k)) reap(k, v.owner, v.level); }); });
+    else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) s.nodes[n].tiles.forEach((k) => reap(k, s.nodes[n].owner, 1)); });
+    const order = (j) => (j - s.turn + s.players.length) % s.players.length, pause = Math.min(GameSpeed.ms(110), 2200 / (yields.length || 1));
+    yields.sort((a, b) => order(a.j) - order(b.j)).forEach(({ k, j, r }, n) => {
+      const at = tileAt(k);
+      if (!at) return give[j](1, r);
+      const token = Object.assign(document.createElement("div"), { className: "tvYield" }), delay = after + n * pause + order(j) * 120;
+      token.style.setProperty("--seat", colors[j]);
+      token.append(CatanCards.resource(r, Catan.resources[r], null));
+      fly(token, [at.x, at.y], centre(seatBox(j, true)), { delay, ms: ms * 1.5, from: 1.5, to: .8, lift: 44, rise: true, land: () => give[j](1, r) });
+      until(delay + ms * 1.5 + 200);
+    });
+    // Everything else comes from the bank or goes back to it: the panel only says how many.
+    gain.forEach((g, j) => g.forEach((n, r) => { if (n) wait(after, () => give[j](n, open || was.phase !== "discard" ? r : -1)); }));
+    calmAt = start + end;
   }
   // My points and pieces on the phone; the hand and the cards are the page's own.
   const pieces = (j) => {
@@ -415,7 +526,101 @@
     const text = [Catan.points(state, j) + "점", ...pieces(j), state.mode === "knights" ? "개선 " + p.tracks.join("·") : "기사 " + p.army, ...Object.entries(prizes).filter(([k]) => state.awards[k] === j).map(([, t]) => t)];
     if (!remote.on && !over()) $("hint").textContent = status().turn + "입니다. 내 차례가 되면 선택이 나타납니다."; // the page's hint speaks to whoever acts
     box.style.setProperty("--seat", colors[j]);
+    box.style.setProperty("--ink", inks[j]);
     box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })));
+  }
+  // Trading on the phone, in the place of the map: with whom, which cards, and the key with what became of the offer.
+  // trade: {to: seat or -1 for the bank, give, want, sent, result}
+  let trade = null;
+  const TRADES = ["offer", "bank"];
+  // My offer came back: the panel stays open with the answer, ready for the next one.
+  function tradeNews(moved) {
+    const mine = remote.on && state.phase === "turn";
+    if (!mine && !(state.phase === "offer" && state.offer.from === remote.me)) { trade = null; return; }
+    if (!trade || !mine) return;
+    if (trade.sent) trade.result = !moved ? null : trade.to < 0 ? "done" : /교환 수락$/.test(state.log[0] || "") ? "yes" : "no";
+    trade.sent = false;
+  }
+  function catanTrade() {
+    const s = state, me = remote.me, incoming = s.phase === "offer" && remote.on, el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? "" });
+    if (TRADES.includes(selected)) {
+      const bank = selected === "bank";
+      if (!trade || trade.kind !== selected) trade = { kind: selected, to: bank ? -1 : trade?.to >= 0 ? trade.to : null, give: null, want: null };
+    } else if (selected) trade = null;
+    let box = $("tvTrade");
+    root.toggleAttribute("data-trade", !!trade || incoming);
+    root.toggleAttribute("data-incoming", incoming);
+    if (!trade && !incoming) { box?.remove(); return; }
+    if (!box) { box = el("section", ""); box.id = "tvTrade"; box.setAttribute("aria-label", "교환"); document.querySelector("#game .table").append(box); }
+    const person = (j) => { const b = el("button", "who", j < 0 ? "은행·항구" : s.players[j].name); b.type = "button"; if (j >= 0) { b.style.setProperty("--seat", colors[j]); b.style.setProperty("--ink", inks[j]); } return b; };
+    const names = Catan.resources, last = el("div", "tradeDo"), status = el("p", "tradeStatus");
+    status.setAttribute("role", "status");
+    if (incoming) {
+      const o = s.offer, can = actions.some((a) => a[0] === "accept"), who = person(o.from), row = el("div", "tradeCards incoming");
+      who.disabled = true;
+      who.setAttribute("aria-pressed", "true");
+      const side = (title, r, n) => { const d = el("div", "tradeSide"), pick = el("div", "tradePick"); pick.append(CatanCards.resource(r, names[r], n)); d.append(el("h3", "", title), pick); return d; };
+      row.append(side("내가 받는 카드", o.give, 1), el("b", "tradeArrow", "⇄"), side("내가 주는 카드", o.want, 1));
+      const yes = el("button", "primary", "수락"), no = el("button", "", "거절");
+      yes.disabled = !can;
+      yes.onclick = () => act(["accept"]);
+      no.onclick = () => act(["reject"]);
+      status.textContent = can ? names[o.want] + " " + s.players[me].hand[o.want] + "장을 가지고 있습니다." : names[o.want] + " 카드가 없어 수락할 수 없습니다.";
+      last.append(yes, no, status);
+      const top = el("div", "tradeWho");
+      top.append(who, el("span", "", "님의 교환 제안"));
+      box.replaceChildren(top, row, last);
+      return;
+    }
+    const t = trade, mine = actions.filter((a) => TRADES.includes(a[0])), locked = !!t.sent, hand = s.players[me].hand;
+    const fits = (a, skip) => (t.to < 0 ? a[0] === "bank" : a[0] === "offer" && (t.to == null || a[3] === t.to)) && (skip === "give" || t.give == null || a[1] === t.give) && (skip === "want" || t.want == null || a[2] === t.want);
+    const change = (f) => () => { if (locked) return; f(); t.result = null; catanTrade(); };
+    const top = el("div", "tradeWho");
+    for (const j of [...s.players.keys()].filter((j) => j !== me).concat(-1)) {
+      const b = person(j);
+      b.disabled = locked || !mine.some((a) => (j < 0 ? a[0] === "bank" : a[3] === j && a[0] === "offer"));
+      b.setAttribute("aria-pressed", String(t.to === j));
+      b.onclick = change(() => { selected = t.kind = j < 0 ? "bank" : "offer"; t.to = j; if (!mine.some((a) => fits(a))) t.give = t.want = null; });
+      top.append(b);
+    }
+    const close = el("button", "tradeClose", "✕ 닫기");
+    close.onclick = () => { trade = null; selected = null; render(); };
+    close.disabled = locked;
+    top.append(close);
+    const side = (title, key) => {
+      const d = el("div", "tradeSide"), pick = el("div", "tradePick");
+      names.slice(0, hand.length).forEach((name, r) => {
+        const b = CatanCards.resource(r, name, key === "give" ? hand[r] : null, "button"), at = key === "give" ? 1 : 2;
+        b.type = "button";
+        // Any card I can give may be picked, even the one I wished for; the wish then makes way.
+        b.disabled = locked || !mine.some((a) => a[at] === r && (key === "want" ? fits(a, "want") : a[0] === (t.to < 0 ? "bank" : "offer")));
+        b.setAttribute("aria-label", title + " " + name + (key === "give" ? " · 보유 " + hand[r] + "장" : ""));
+        b.setAttribute("aria-pressed", String(t[key] === r));
+        b.onclick = change(() => { t[key] = r; if (key === "give" && t.want === r) t.want = null; });
+        pick.append(b);
+      });
+      const rate = key === "give" && t.to < 0 && mine.find((a) => a[0] === "bank" && a[1] === t.give)?.[3];
+      d.append(el("h3", "", title + (rate ? " · " + rate + "장" : t.to < 0 && key === "give" ? "" : " · 1장")), pick);
+      return d;
+    };
+    const row = el("div", "tradeCards");
+    row.append(side("주는 카드", "give"), el("b", "tradeArrow", "→"), side("받는 카드", "want"));
+    const ready = t.to != null && t.give != null && t.want != null && mine.find((a) => fits(a)), go = el("button", "primary", t.to < 0 ? "교환하기" : "교환 제안");
+    go.disabled = locked || !ready;
+    go.onclick = async () => {
+      t.sent = true;
+      t.result = null;
+      catanTrade();
+      const from = shown.count;
+      await submit(ready);
+      if (!sending && trade === t && shown.count === from) { t.sent = false; catanTrade(); } // refused on the way
+    };
+    const name = t.to >= 0 && t.to != null ? s.players[t.to].name : "";
+    status.dataset.state = locked ? "wait" : t.result || "";
+    status.textContent = locked ? (t.to < 0 ? "교환하는 중…" : name + " 님의 답을 기다리는 중…") : t.result === "yes" ? "✓ " + name + " 님이 수락했습니다." : t.result === "no" ? "✕ " + name + " 님이 거절했습니다." : t.result === "done" ? "✓ 은행과 교환했습니다."
+      : t.to == null ? "상대를 고르세요." : t.give == null ? "줄 카드를 고르세요." : t.want == null ? "받을 카드를 고르세요." : ready ? "" : "이 조합은 교환할 수 없습니다.";
+    last.append(go, status);
+    box.replaceChildren(top, row, last);
   }
   // Catan has no table seats of its own beyond a line of points; the shared screen needs what lies before each player.
   function catanSeats() {
@@ -427,6 +632,7 @@
       seat.className = j === now ? "current" : "";
       seat.dataset.seat = j;
       seat.style.setProperty("--seat", colors[j]);
+      seat.style.setProperty("--ink", inks[j]);
       name.textContent = q.name;
       const held = q.progress ? q.progress.length : sum(q.dev) + sum(q.fresh), secret = q.progress ? "진보" : "발전";
       row.append(CatanCards.pile(sum(q.hand), q.name + " 자원", null, "자원"), CatanCards.pile(held, q.name + " " + secret + " 카드", "#7a5a2c", secret));
@@ -434,15 +640,14 @@
       facts.append(...pieces(j).map((t) => tag("", t)), tag("", s.mode === "knights" ? "개선 " + q.tracks.join("·") : "기사 " + q.army));
       for (const [k, owner] of Object.entries(s.awards)) if (owner === j) facts.append(tag("tvPrize", prizes[k]));
       row.append(facts);
-      seat.append(name, tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
+      seat.append(name, tag("tvGain", ""), tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
       return seat;
     }));
-    const dice = $("tvDice") || Object.assign(document.createElement("div"), { id: "tvDice" });
+    const dice = $("tvDice") || Object.assign(document.createElement("div"), { id: "tvDice", className: "pipped" });
     if (!dice.isConnected) document.querySelector(".map").append(dice);
     const text = s.dice.join();
     if (dice.dataset.now !== text + s.log.length && s.dice.length) {
-      const rolled = /주사위/.test(s.log[0] || "");
-      dice.innerHTML = s.dice.map((n, k) => '<i class="' + (k ? "white" : "red") + (rolled ? " roll" : "") + '" data-n="' + n + '">' + "<b></b>".repeat(n) + "</i>").join("") + "<strong>" + sum(s.dice) + "</strong>";
+      dice.innerHTML = s.dice.map((n, k) => '<i class="' + (k ? "white" : "red")  + '" data-n="' + n + '">' + "<b></b>".repeat(n) + "</i>").join("") + "<strong>" + sum(s.dice) + "</strong>";
       dice.dataset.now = text + s.log.length;
     }
     dice.hidden = !s.dice.length;
@@ -501,6 +706,8 @@
     // shared screen
     begin, views, actor, over, status, endMotion, moving,
     sound() { catan ? document.querySelector("[data-bgm-toggle]").click() : openPreferences(); },
+    // How long the table still keeps a roll to itself; the phones hear of it when the dice lie still.
+    hold: () => (catan && !api.fast ? Math.max(0, landAt - performance.now()) : 0),
     get count() { return count; },
     get plan() { return plan; },
     save: () => JSON.stringify({ plan, s: table() }),

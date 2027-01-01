@@ -11,7 +11,10 @@
  .legend{font-size:10px;line-height:1.1;padding:1px}#game aside{min-height:0;overflow:auto;padding:6px;font-size:13px}#who{font-size:17px}#who,#hint{margin-bottom:4px}#game aside h3{margin:6px 0}
 }
 
-#board { touch-action: manipulation; }
+/* Two fingers bring the island closer and one moves it; until then a finger still scrolls the page. */
+#board { touch-action: pan-x pan-y; overflow: hidden; }
+#board svg { overflow: visible; }
+.zoomed #board { touch-action: none; }
 #board [data-index] { cursor: pointer; }
 /* First settlements: the corners whose numbers come up most. */
 #board [data-good] .spot { fill: #e0342b; stroke: #fff6e0; stroke-width: 2.5; stroke-dasharray: none; }
@@ -27,7 +30,7 @@
 }
 .map { position: relative; }
 /* Beside the view key, so that coming closer moves nothing under the finger. */
-.mapNavigation { position: absolute; left: 6px; top: 4px; z-index: 4; }
+.mapNavigation { display: flex; gap: 6px; position: absolute; left: 6px; top: 4px; z-index: 4; }
 .mapNavigation button { min-height: 44px; padding: 5px 10px; font-size: 13px; }
 
 .mapViewBar { display: flex; justify-content: flex-end; padding: 4px 6px 0; }

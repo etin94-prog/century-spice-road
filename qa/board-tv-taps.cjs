@@ -62,6 +62,31 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     done++;
     console.log("ok " + name);
   }
+  // Catan: an offer made with cards, answered on the other phone, and a robber with one neighbour who needs no choice.
+  const trade = async (x) => {
+    const [a, b] = x.pads;
+    await x.p.waitForTimeout(900);
+    await x.tv.evaluate(() => { state.phase = "turn"; state.rolled = true; state.turn = 0; state.played = false; state.players.forEach((q, i) => [[3, 0, 0, 0, 0], [0, 0, 0, 0, 2]][i]?.forEach((n, r) => { state.bank[r] += q.hand[r] - n; q.hand[r] = n; })); });
+    await x.p.evaluate(() => push());
+    await x.show("pad0");
+    assert.equal(await a.locator(".map").isVisible(), false, "the island is folded away");
+    await a.getByRole("button", { name: "플레이어 교환" }).tap();
+    await a.locator("#tvTrade .who").first().tap();
+    await a.locator('#tvTrade [aria-label^="주는 카드 목재"]').tap();
+    await a.locator('#tvTrade [aria-label^="받는 카드 광석"]').tap();
+    for (const answer of ["거절", "수락"]) {
+      await x.show("pad0");
+      await a.getByRole("button", { name: "교환 제안" }).tap();
+      await a.locator('.tradeStatus[data-state="wait"]').waitFor();
+      await x.show("pad1");
+      await b.locator("#tvTrade").getByRole("button", { name: answer }).tap();
+      await a.locator('.tradeStatus[data-state="' + (answer === "수락" ? "yes" : "no") + '"]').waitFor({ state: "attached" });
+    }
+    assert.deepEqual(await x.tv.evaluate(() => [state.players[0].hand[0], state.players[0].hand[4], state.players[1].hand[0]]), [2, 1, 1]);
+    const tile = await x.tv.evaluate(() => { state.phase = "robber"; const k = state.tiles.findIndex((t, k) => k !== state.robber && t.res >= 0 && t.ns.every((n) => state.nodes[n].owner < 0)); for (const n of state.tiles[k].ns) state.nodes[n].owner = -1; state.nodes[state.tiles[k].ns[0]].owner = 1; state.nodes[state.tiles[k].ns[0]].level = 1; return k; });
+    await x.p.evaluate((k) => tv.act(0, "[robber," + k), tile);
+    assert.deepEqual(await x.tv.evaluate(() => [state.phase, state.players[1].hand.reduce((p, n) => p + n)]), ["turn", 1]);
+  };
   const splendor = async (x) => {
     const pad = x.pads[0];
     await x.until(0);
@@ -194,6 +219,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       assert.equal(await x.tv.locator("#tvDice i").count(), 2);
       assert.equal(await pad.locator("#hand .ccCard").count(), mode === "knights" ? 8 : 5);
       await refused(x);
+      if (mode === "classic") await trade(x);
     }, mode === "classic")),
   ];
   // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.

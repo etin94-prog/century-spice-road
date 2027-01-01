@@ -120,7 +120,8 @@ const Catan = (() => {
     switch(s.phase){
       case 'over':return [];
       case 'setupVillage':villages(true);return a;
-      case 'setupRoad':return [...roads(s,i).map(j=>['road',j]),...ships()].filter(([,j])=>s.nodes[s.anchor].edges.includes(j));
+      // A settlement may be taken back until its road is down, where the table allows it (s.takeBack).
+      case 'setupRoad':return [...[...roads(s,i).map(j=>['road',j]),...ships()].filter(([,j])=>s.nodes[s.anchor].edges.includes(j)),...(s.back?.node===s.anchor?[['undo']]:[])];
       case 'freeRoad':return [...roads(s,i).map(j=>['road',j]),...ships()];
       case 'gold':return s.bank.flatMap((n,r)=>n?[['gold',r]]:[]);
       case 'discard':return p.hand.flatMap((n,r)=>n?[['discard',r]]:[]);
@@ -194,9 +195,14 @@ const Catan = (() => {
         s.nodes[x].owner=i;s.nodes[x].level=s.mode==='knights'&&phase==='setupVillage'&&s.step>=s.players.length?2:1;note(s.nodes[x].level===2?'도시 건설':'마을 건설');
         if(s.mode==='sea'){const island=s.nodes[x].tiles.map(j=>s.tiles[j].island).find(v=>v>0);if(island&&!p.islands.includes(island)){p.islands.push(island);note('새 섬 정착 +2점');}}
         if(phase==='setupVillage'){
-          if(s.step>=s.players.length)s.nodes[x].tiles.forEach(j=>{const r=s.tiles[j].res;if(r>=0&&s.bank[r])transfer(s,i,r,1);});
+          const got=[];
+          if(s.step>=s.players.length)s.nodes[x].tiles.forEach(j=>{const r=s.tiles[j].res;if(r>=0&&s.bank[r]){transfer(s,i,r,1);got.push(r);}});
+          if(s.takeBack&&!p.ai)s.back={node:x,got};
           s.anchor=x;s.phase='setupRoad';
         }break;
+      case 'undo':
+        s.back.got.forEach(r=>transfer(s,i,r,-1));
+        s.nodes[s.back.node].owner=-1;s.nodes[s.back.node].level=0;delete s.back;s.log.shift();s.phase='setupVillage';break;
       case 'sail':s.shipFrom=x;s.phase='sail';break;
       case 'cancel':s.phase='turn';break;
       case 'relocate':s.edges[s.shipFrom].owner=-1;s.edges[s.shipFrom].ship=false;s.edges[x].owner=i;s.edges[x].ship=true;s.sailed=true;s.phase='turn';note('배 이동');break;
@@ -204,6 +210,7 @@ const Catan = (() => {
         if(k==='ship'&&phase==='turn'){transfer(s,i,0,-1);transfer(s,i,2,-1);}
         s.edges[x].ship=k==='ship';s.edges[x].newShip=k==='ship';s.edges[x].owner=i;note(k==='ship'?'배 건조':'도로 건설');
         if(phase==='setupRoad'){
+          delete s.back;
           const n=s.players.length;s.step++;s.turn=s.step<n?s.step:Math.max(0,2*n-1-s.step);
           s.phase=s.step===2*n?'turn':'setupVillage';
         }else if(phase==='freeRoad' && (--s.left===0||(!roads(s,i).length&&!(s.mode==='sea'&&roads(s,i,true).length))))s.phase='turn';
@@ -384,7 +391,7 @@ const Catan = (() => {
     };
   }
   function ai(s,level=s.difficulty||'Medium'){
-    const opts=choices(s),i=actor(s),h=s.players[i].hand;
+    const opts=choices(s).filter(a=>a[0]!=='undo'),i=actor(s),h=s.players[i].hand;
     if(opts.length===1)return opts[0];
     const plan=level==='Hell'?islandPlan(s,i):null;
     const fertility=n=>s.nodes[n].tiles.reduce((a,j)=>a+Math.max(0,6-Math.abs(7-s.tiles[j].num)),0);

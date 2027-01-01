@@ -123,6 +123,11 @@ async function publish() {
   if (publishing) { again = true; return; }
   publishing = true;
   try {
+    // A roll reaches the phones when the dice lie still; the page draws right after it reports the move.
+    await null;
+    const hold = table.hold();
+    if (hold) await new Promise((ok) => setTimeout(ok, Math.min(hold, 3000)));
+    if (!room || !table) return;
     // The phones hear the result once the table has shown the last move.
     for (let i = 0; i < 60 && table.over() && table.moving() && !fast; i++) await new Promise((ok) => setTimeout(ok, 100));
     if (!room) return;

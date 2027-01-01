@@ -47,20 +47,26 @@ const islandRelief = (() => {
     const scale=.78+seed%7*.045;
     return '<g class="rel-detail" aria-hidden="true" transform="translate('+(seed%13-6)+' 0) scale('+side*scale+' '+scale+')"><ellipse cy="-10" rx="17" ry="3" fill="#281806" opacity=".24"/>'+details[kind]+'</g>';
   }
+  // The dots printed under a number: how many of the 36 rolls of two dice give it. 6 and 8 are red.
+  const hot=t=>t.num===6||t.num===8;
+  function pips(t){
+    const n=6-Math.abs(7-t.num);
+    return '<g class="rel-pips" fill="'+(hot(t)?'#c8231a':'#283632')+'">'+Array.from({length:n},(_,i)=>'<ellipse cx="'+((i-(n-1)/2)*4.2).toFixed(1)+'" cy="34" rx="1.6" ry="2.1"/>').join('')+'</g>';
+  }
   function tile(t,x,y,robbed,merchant,name,pirate,angled) {
     if(t.res===-2)return '<g transform="translate('+x+' '+y+')"><polygon points="'+surface+'" fill="#387f84" stroke="#70a4a0" stroke-width=".7"/><path d="M-22 -5q6 -4 12 0t12 0m2 10q5 -3 10 0t10 0" fill="none" stroke="#8cbab4"/>'+(pirate?'<text fill="white">해적</text>':'')+'</g>';
     const kind=t.res===8?4:t.res<0?5:t.res;
     const edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'<path d="M-45 26L0 52l45-26v4L0 56l-45-26Z" fill="#654c34"/>';
     return '<g transform="translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+
       (t.res===8?'<path d="M-16 -3l5 -6 6 3 -2 6zM5 -4l3 -7 7 4 -2 6z" fill="#ffd75e" stroke="#a27627"/>':'')+
-      '<text y="8" fill="#fff9e4" stroke="#384031" stroke-width="3" paint-order="stroke" font-size="12">'+(merchant?'상인 · ':'')+name+'</text>'+
-      (robbed||t.num?'<ellipse cy="27" rx="13" ry="12" fill="#78664c"/><ellipse cy="25" rx="13" ry="12" fill="'+(robbed?'#31433e':'#fff0c8')+'"/><text y="25" fill="'+(robbed?'white':[6,8].includes(t.num)?'#ad392c':'#283632')+'" font-size="'+(robbed?11:16)+'">'+(robbed?'도둑':t.num)+'</text>':'')+'</g>';
+      '<text y="4" fill="#fff9e4" stroke="#384031" stroke-width="3" paint-order="stroke" font-size="12">'+(merchant?'상인 · ':'')+name+'</text>'+
+      (robbed||t.num?'<ellipse cy="28" rx="15" ry="15" fill="#78664c"/><ellipse cy="26" rx="15" ry="15" fill="'+(robbed?'#31433e':'#fff0c8')+'"/><text y="'+(robbed?26:22)+'" fill="'+(robbed?'white':hot(t)?'#c8231a':'#283632')+'" font-size="'+(robbed?11:16)+'">'+(robbed?'도둑':t.num)+'</text>'+(robbed?'':pips(t)):'')+'</g>';
   }
   function building(x,y,owner,color,city){
     const walls=city?'M-13-5 1 0v10l-14-5z':'M-10-5 0-1v9l-10-4z';
     const side=city?'M1 0 14-7v10L1 10z':'M0-1 10-6v9L0 8z';
     const roof=city?'M-15-5 -8-14 0-12 7-21 15-10 14-7 1 0Z':'M-12-5 -5-15 5-11 12-6 0 0Z';
-    return '<g class="rel-piece" transform="translate('+x+' '+y+')">'+
+    return '<g class="rel-piece" transform="translate('+x+' '+y+') scale(1.22)">'+
       '<ellipse cx="3" cy="6" rx="14" ry="5" fill="#142820" opacity=".58"/>'+
       '<path d="'+walls+'" fill="'+color+'" stroke="#1e2829"/>'+
       '<path d="'+side+'" fill="'+color+'" stroke="#1e2829"/>'+

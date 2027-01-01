@@ -22,7 +22,8 @@ async function checkZoom(browser, mode, viewport) {
     const overview = await board.getAttribute('viewBox');
     const press = async (x, y) => { await page.waitForTimeout(350); if (mouse) await page.mouse.click(x, y); else await page.touchscreen.tap(x, y); };
     // [x, y] of every open place on the screen; the one the map stands at is marked.
-    const places = () => page.locator('#board [data-index]').evaluateAll(all => all.map(g => { const r = g.querySelector('.spot').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, aimed: 'aimed' in g.dataset, good: 'good' in g.dataset }; }));
+    // Read where the places are once the map has come to rest.
+    const places = () => page.waitForTimeout(330).then(() => page.locator('#board [data-index]').evaluateAll(all => all.map(g => { const r = g.querySelector('.spot').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, aimed: 'aimed' in g.dataset, good: 'good' in g.dataset }; })));
     const step = () => page.evaluate(() => state.step + state.phase);
     const first = await places(), start = await step();
     assert.equal(first.filter(p => p.good).length, 3, 'Three rich corners are marked');
@@ -53,6 +54,18 @@ async function checkZoom(browser, mode, viewport) {
     await back.tap();
     assert.equal(await board.getAttribute('viewBox'), overview);
     assert.equal(await back.isVisible(), false);
+    // Two fingers bring the island closer and settle nothing; the key shows all of it again.
+    await page.locator('#board').evaluate(el => {
+      const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      const send = (type, id, dx) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x + dx, clientY: y, bubbles: true }));
+      send('pointerdown', 11, -30); send('pointerdown', 12, 30); send('pointermove', 11, -75); send('pointermove', 12, 75); send('pointerup', 11, -75); send('pointerup', 12, 75);
+    });
+    const width = async () => Number((await board.getAttribute('viewBox')).split(' ')[2]);
+    assert(Math.abs(await width() / Number(overview.split(' ')[2]) - .4) < .25, 'Pinching comes closer');
+    assert.equal(await step(), start);
+    await page.waitForTimeout(350);
+    await back.tap();
+    assert.equal(await board.getAttribute('viewBox'), overview);
     // Settle: closer, another place in sight, that same place once more.
     const [again] = (await places()).filter(p => p.good);
     await press(again.x, again.y);
@@ -69,6 +82,11 @@ async function checkZoom(browser, mode, viewport) {
     await page.waitForFunction(() => state.phase === 'setupRoad');
     assert.equal(await page.evaluate(() => state.nodes.findIndex(v => v.owner === 0) + 1), Number(label.match(/(\d+)번/)[1]), 'The place that was shown is the one settled');
     assert.equal(await board.getAttribute('viewBox'), overview);
+    // Taken back and settled again.
+    await page.locator('#mapUndo').tap();
+    assert.equal(await step(), start);
+    await page.evaluate(n => act(['village', n]), Number(label.match(/(\d+)번/)[1]) - 1);
+    await page.waitForTimeout(350);
     // The road beside it, the same way.
     const [road] = await places();
     await press(road.x, road.y);
@@ -87,7 +105,7 @@ async function run() {
   const channel = process.env.QA_CHANNEL;
   const browser = await chromium.launch(channel ? { channel } : {});
   try {
-    for (const mode of modes) for (const viewport of viewports) await checkZoom(browser, mode, viewport);
+    for (const mode of process.argv[2] ? process.argv[2].split(',') : modes) for (const viewport of viewports) await checkZoom(browser, mode, viewport);
   } finally {
     await browser.close();
   }

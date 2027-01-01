@@ -45,6 +45,18 @@ Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
   assert.deepEqual(game.choices(s).filter(a=>a[0]==='city'),[['city',5]]);
   assert.ok(game.play(s,['city',5]));assert.equal(s.nodes[5].pillagedCity,undefined);
 }
+// The last settlement of the opening may be taken back until its road is down, with the cards it brought; the computer never does.
+for(const mode of Object.keys(game.modes)){
+  const s=game.start(mode,3,3);s.takeBack=true;
+  while(s.phase!=='turn'){
+    const a=game.ai(s),plain=()=>structuredClone({...s,log:0,back:0,anchor:0}),before=plain();assert.notEqual(a[0],'undo');assert.ok(game.play(s,a));
+    if(a[0]!=='village'){assert.equal(s.back,undefined);continue;}
+    assert.ok(game.play(s,['undo']));assert.deepEqual(plain(),before);
+    assert.ok(!game.choices(s).some(c=>c[0]==='undo'));assert.ok(game.play(s,a));
+    assert.equal(game.readSave(JSON.stringify(s)).kind,'ready');
+  }
+  const shared=game.start(mode,3,3);game.play(shared,game.ai(shared));assert.ok(!game.choices(shared).some(c=>c[0]==='undo'));
+}
 for(const mode of Object.keys(game.modes)){
   for(const count of [3,4]){
     for(let match=0;match<(mode==='knights'||mode==='sea'?15:1);match++){

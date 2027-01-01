@@ -3,8 +3,9 @@
 const $=id=>document.getElementById(id);
 const {resources:R,modes,cards}=Catan;
 const description={sea:'본섬과 세 외딴섬 지도입니다. 목재와 양모 각 1장으로 배를 건조하고 새 섬마다 첫 정착 보너스 2점을 얻으세요. 열린 항로의 끝 배는 차례당 한 번 이동할 수 있습니다. 목표는 14점입니다.',knights:'마을 하나와 도시 하나로 시작합니다. 도시에서 얻은 직물·종이·화폐로 도시를 개선하고, 기사를 활성화해 야만인의 습격을 막으세요. 목표는 13점입니다.',classic:'자원을 교역하고 마을과 도시를 세워 먼저 10점을 달성하세요.',friendly:'공개 승점이 2점인 플레이어의 건물 주변에는 도둑을 놓을 수 없습니다. 목표는 10점입니다.',ports:'항구 건물 점수 3점부터 항구왕에 도전합니다. 단독으로 앞서면 보너스 2점을 얻으며, 목표는 11점입니다.'};
-const colors=['#ef674e','#55a8ff','#fff2cb','#b47be4'];
-const label={takeProgress:'가져올 진보 카드',dropProgress:'진보 카드 반납',pillage:'약탈당할 도시',reward:'수호 보상',returnProgress:'반납할 진보 카드',gold:'금광 자원 선택',loot:'가져올 카드',smith:'무료 기사 승급',harborTrade:'상업항 교환',ship:'배 건조',sail:'이동할 배',relocate:'새 항로 선택',cancel:'돌아가기',pirate:'해적 이동',recruit:'기사 모집',activate:'기사 활성화',promote:'기사 승급',march:'기사 이동',moveKnight:'이동할 곳',chase:'도둑 추방',wall:'성벽 건설',improve:'도시 개선',progress:'진보 카드 사용',water:'수로 자원 선택',alchemy:'연금술',retreat:'기사 후퇴',dismissKnight:'기사 반환',placeKnight:'기사 배치',gift:'자원 전달',road:'도로 건설',village:'마을 건설',city:'도시 건설',buy:'발전 카드 구입',roll:'주사위 굴리기',end:'차례 종료',robber:'도둑 이동',card:'발전 카드 사용',bank:'은행·항구 교역',offer:'플레이어 교환',accept:'수락',reject:'거절',gain:'자원 받기',take:'독점할 자원',discard:'자원 버리기',steal:'가져올 상대'};
+// Four seats, four colours that stay apart on a far screen; ink is what reads on top of each.
+const colors=['#e5202b','#1c6dff','#ffc914','#0fa958'],inks=['#fff','#fff','#2a1c00','#fff'];
+const label={takeProgress:'가져올 진보 카드',dropProgress:'진보 카드 반납',pillage:'약탈당할 도시',reward:'수호 보상',returnProgress:'반납할 진보 카드',gold:'금광 자원 선택',loot:'가져올 카드',smith:'무료 기사 승급',harborTrade:'상업항 교환',ship:'배 건조',sail:'이동할 배',relocate:'새 항로 선택',cancel:'돌아가기',undo:'마을 다시 놓기',pirate:'해적 이동',recruit:'기사 모집',activate:'기사 활성화',promote:'기사 승급',march:'기사 이동',moveKnight:'이동할 곳',chase:'도둑 추방',wall:'성벽 건설',improve:'도시 개선',progress:'진보 카드 사용',water:'수로 자원 선택',alchemy:'연금술',retreat:'기사 후퇴',dismissKnight:'기사 반환',placeKnight:'기사 배치',gift:'자원 전달',road:'도로 건설',village:'마을 건설',city:'도시 건설',buy:'발전 카드 구입',roll:'주사위 굴리기',end:'차례 종료',robber:'도둑 이동',card:'발전 카드 사용',bank:'은행·항구 교역',offer:'플레이어 교환',accept:'수락',reject:'거절',gain:'자원 받기',take:'독점할 자원',discard:'자원 버리기',steal:'가져올 상대'};
 const locationKinds=['pillage','village','road','city','robber','pirate','ship','sail','relocate','recruit','activate','promote','march','moveKnight','chase','wall','retreat','dismissKnight','placeKnight'];
 const key='catan-table-v1';
 let state=null,timer,selected=null,actions=[],waiting=false,saveFailed=false;
@@ -41,19 +42,24 @@ function save(){if(remote){remote.changed?.();return;}if(!currentTable())return;
 let remote=null;
 if(parent!==window&&new URLSearchParams(location.search).has('remote')){
  window.showFriendTable=(g,me,on,send)=>{
-  remote={me,on,send};state=structuredClone(g);selected=aim=null;waiting=false;
-  $('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=true;render()
+  remote={me,on,send};state=structuredClone(g);selected=aim=cam=null;waiting=false;
+  $('lobby').hidden=true;$('game').hidden=false;$('settings').hidden=true;render();
+  if(on&&onlyVictim())send(onlyVictim());
  }
 }
+// With one neighbour to rob there is nothing to choose.
+const onlyVictim=()=>state.phase==='victim'&&state.victims.length===1?['steal',state.victims[0]]:null;
 function act(a){
   // The shared screen of TV mode (remote.tv) plays the moves itself; every other remote table sends them.
   if(remote&&!remote.tv){if(remote.on)remote.send(a);return}
   if(!currentTable())return;
   const prior=Catan.actor(state);
+  state.takeBack=true;
   if(!Catan.play(state,a))return;
+  if(onlyVictim())Catan.play(state,onlyVictim());
   if(['village','road','city','ship','roll','recruit','activate'].includes(a[0]))
     window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
-  selected=null;aim=null;save();
+  selected=aim=cam=null;save();
   const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
 }
 function button(txt,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=txt;b.className=cls;b.onclick=fn;return b;}
@@ -93,6 +99,7 @@ function richest(){
 }
 const mapAngle=$('mapAngle');
 mapAngle.onclick=()=>{
+  cam=null;
   angled=!angled;
   mapAngle.setAttribute('aria-pressed',String(angled));
   render();
@@ -105,8 +112,9 @@ function board(interactive){
   const [left,top,w,h]=box.split(' ').map(Number),cw=compactMap.matches?260:330,ch=cw*h/w;
   const mid=e=>({x:(s.nodes[e.a].x+s.nodes[e.b].x)/2,y:(s.nodes[e.a].y+s.nodes[e.b].y)/2});
   const spotOf=([k,n])=>['road','ship','sail','relocate'].includes(k)?mid(s.edges[n]):['robber','pirate'].includes(k)?s.tiles[n]:s.nodes[n];
-  const frame=aim?[px(spotOf(aim))-cw/2,py(spotOf(aim))-ch/2,cw,ch]:[left,top,w,h];
-  const camera=angled?islandRelief.angle(frame):{view:frame.join(' '),transform:''};
+  const project=f=>angled?islandRelief.angle(f):{view:f.join(' '),transform:''};
+  const camera=project(aim?[px(spotOf(aim))-cw/2,py(spotOf(aim))-ch/2,cw,ch]:[left,top,w,h]);
+  cameraHome=project([left,top,w,h]).view.split(' ').map(Number);cameraAim=aim?camera.view.split(' ').map(Number):null;
   const bits=['<svg viewBox="'+camera.view+'" class="'+(angled?'angledMap':'')+'" aria-label="카탄 섬 지도">',
     islandRelief.defs,'<g transform="'+camera.transform+'">'];
   const tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x);
@@ -122,14 +130,14 @@ function board(interactive){
     }
     if(e.owner>=0)bits.push(`<g data-edge="${k}">`);
     if(e.owner>=0&&e.ship){const v=mid(e);bits.push(`<path d="M${px(v)-10} ${py(v)-5}h20l-5 10h-10z" fill="${colors[e.owner]}" stroke="#173036" stroke-width="2"/>`);}
-    if(e.owner>=0)bits.push(`<line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="#233235" stroke-width="10"/><line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="${colors[e.owner]}" stroke-width="6"/></g>`);
+    if(e.owner>=0)bits.push(`<line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="#141d1e" stroke-width="13"/><line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="${colors[e.owner]}" stroke-width="8.5"/></g>`);
   }
   for(const [k,v] of s.nodes.entries())if(v.owner>=0){
     const x=px(v),y=py(v),fill=colors[v.owner];
     bits.push(`<g data-node="${k}">`+islandRelief.building(x,y,v.owner,fill,v.level>1)+'</g>');
   }
   for(const v of s.nodes){
-    if(v.knight){const k=v.knight;bits.push(`<circle cx="${px(v)}" cy="${py(v)}" r="12" fill="${colors[k.owner]}" stroke="#24333a"/><text x="${px(v)}" y="${py(v)}" font-size="11">${k.active?'▲':'△'}${k.level}</text>`);}
+    if(v.knight){const k=v.knight;bits.push(`<circle cx="${px(v)}" cy="${py(v)}" r="13" fill="${colors[k.owner]}" stroke="#141d1e" stroke-width="2"/><text x="${px(v)}" y="${py(v)}" font-size="11" fill="#fff" stroke="#141d1e" stroke-width="2.5" paint-order="stroke">${k.active?'▲':'△'}${k.level}</text>`);}
     if(v.wall||v.metro!=null)bits.push(`<text x="${px(v)}" y="${py(v)-18}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="12">${[v.wall?'성벽':'',v.metro!=null?'대도시':''].filter(Boolean).join('·')}</text>`);
   }
   if(placing){
@@ -142,15 +150,100 @@ function board(interactive){
     });
     if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 누르면 확대됩니다.');
   }
-  $('mapNavigation').hidden=!aim;
   const drawing=bits.join('')+'</g></svg>';
   // The shared screen keeps an island that did not change: painting it again would cost the frames of whatever moves.
   if(!remote?.tv||board.drawing!==drawing||!$('board').firstChild)$('board').innerHTML=drawing;
   board.drawing=drawing;
+  mapKeys(placing);
 }
-$('mapBack').onclick=()=>{aim=null;render();};
+// The keys over the map: settle or leave the aimed place, take the last settlement back, or see the whole island.
+let leaveMap=null;
+function mapKeys(placing){
+  const many=new Set(actions.map(a=>a[0])).size>1&&state.phase!=='setupRoad';
+  leaveMap=aim?()=>{aim=cam=null;}:cam?()=>{cam=null;}:placing&&many?()=>{selected=null;}:null;
+  $('mapBack').hidden=!leaveMap;$('mapBack').textContent=cam&&!aim?'지도 전체 보기':'취소';
+  $('mapSet').hidden=!aim;
+  $('mapUndo').hidden=!!aim||!actions.some(a=>a[0]==='undo');
+  $('mapNavigation').hidden=[...$('mapNavigation').children].every(b=>b.hidden);
+}
+$('mapBack').onclick=()=>{leaveMap?.();render();};
+$('mapSet').onclick=()=>{if(aim&&performance.now()-aimedAt>300)act(aim);};
+$('mapUndo').onclick=()=>act(['undo']);
+
+// ---- The camera over the island ----
+// A viewBox says what is in sight: the whole island, the aimed place, or what two fingers chose (cam). Going from one to
+// the other is played as one movement of the finished drawing, so only the graphics card is busy.
+let cam=null,cameraHome=null,cameraAim=null,inSight=null,gestureEnd=0;
+const mapSvg=()=>$('board').querySelector('svg');
+// How a viewBox lies in the element: pixel = point * k + offset.
+function lay([x,y,w,h],W,H){const k=Math.min(W/w,H/h);return {k,x:W/2-(x+w/2)*k,y:H/2-(y+h/2)*k};}
+function wholeIsland(svg){
+  if(!window.BoardTv)return cameraHome;
+  // TV mode: the drawing leaves wide water around the island, which a small or far screen cannot spare.
+  const b=svg.getBBox();
+  return b.width>100?[b.x-8,b.y-8,b.width+16,b.height+16].map(Math.round):cameraHome;
+}
+function frameMap(){
+  const svg=mapSvg(),W=svg?.clientWidth,H=svg?.clientHeight;
+  if(!W||!H){inSight=null;return;}
+  const view=cam||cameraAim||wholeIsland(svg),was=inSight,now=view.join(' ');
+  if(svg.getAttribute('viewBox')!==now)svg.setAttribute('viewBox',now);
+  $('board').parentElement.classList.toggle('zoomed',!!(cam||cameraAim));
+  inSight={view,now,W,H,angled};
+  if(!was||was.now===now||was.angled!==angled||Math.abs(was.W-W)>1||Math.abs(was.H-H)>1||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const a=lay(was.view,W,H),b=lay(view,W,H),k=a.k/b.k;
+  svg.animate([{transform:`translate(${a.x-k*b.x}px,${a.y-k*b.y}px) scale(${k})`},{transform:'none'}],{duration:290,easing:'cubic-bezier(.3,.1,.2,1)'});
+}
+const fingers=new Map();
+let gesture=null;
+const middle=()=>{const p=[...fingers.values()],x=p.reduce((a,q)=>a+q.x,0)/p.length,y=p.reduce((a,q)=>a+q.y,0)/p.length;
+  return {x,y,spread:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0};};
+function startGesture(){
+  const svg=mapSvg();
+  if(!svg||!inSight)return;
+  const r=$('board').getBoundingClientRect();
+  gesture={from:middle(),left:r.left,top:r.top,view:inSight.view,two:fingers.size>1,k:1,x:0,y:0,on:false};
+}
+function moveGesture(){
+  const g=gesture,now=middle(),svg=mapSvg();
+  if(!g||!svg||(!g.two&&!cam&&!aim))return;
+  if(!g.on&&!g.two&&Math.hypot(now.x-g.from.x,now.y-g.from.y)<9)return;
+  const {W,H}=inSight,home=lay(wholeIsland(svg),W,H).k,from=lay(g.view,W,H).k;
+  g.on=true;
+  g.k=g.two&&g.from.spread>20?Math.min(home*5/from,Math.max(home*.85/from,now.spread/g.from.spread)):1;
+  // The point under the fingers stays under them.
+  g.x=now.x-g.left-g.k*(g.from.x-g.left);g.y=now.y-g.top-g.k*(g.from.y-g.top);
+  svg.style.transformOrigin='0 0';svg.style.transform=`translate(${g.x}px,${g.y}px) scale(${g.k})`;
+}
+function endGesture(){
+  const g=gesture,svg=mapSvg();gesture=null;
+  if(!g?.on||!svg)return;
+  gestureEnd=performance.now();svg.style.transform='';
+  const {W,H}=inSight,a=lay(g.view,W,H),whole=wholeIsland(svg),home=lay(whole,W,H).k,k=a.k*g.k,w=W/k,h=H/k;
+  const keep=(v,low,size)=>Math.min(low+size,Math.max(low,v));
+  const view=[-(a.x*g.k+g.x)/k,-(a.y*g.k+g.y)/k,w,h];
+  inSight={...inSight,view,now:view.join(' ')};
+  if(k<=home*1.05){cam=aim=null;}
+  else{
+    const cx=keep(view[0]+w/2,whole[0],whole[2]),cy=keep(view[1]+h/2,whole[1],whole[3]);
+    cam=[cx-w/2,cy-h/2,w,h];
+  }
+  render();
+}
+$('board').addEventListener('pointerdown',e=>{
+  if(window.BoardTv?.mode==='tv'||e.button>0)return;
+  endGesture();fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});startGesture();
+});
+addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});moveGesture();});
+for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(!fingers.has(e.pointerId))return;endGesture();fingers.delete(e.pointerId);if(fingers.size)startGesture();});
+$('board').addEventListener('wheel',e=>{
+  if(!e.ctrlKey||!inSight||window.BoardTv?.mode==='tv')return;
+  e.preventDefault();
+  const r=$('board').getBoundingClientRect(),k=Math.exp(-e.deltaY/200),x=e.clientX-r.left,y=e.clientY-r.top;
+  gesture={view:inSight.view,on:true,k,x:x-k*x,y:y-k*y};endGesture();
+},{passive:false});
 compactMap.addEventListener('change',()=>{
-  aim=null;
+  aim=cam=null;
   if(state&&!$('game').hidden)render();
 });
 function pickSpot(target){
@@ -158,9 +251,18 @@ function pickSpot(target){
   if(!careful())return act(a);
   // A nervous double tap only comes closer; settling takes a tap of its own.
   if(same(a,aim)){if(performance.now()-aimedAt>300)act(a);return;}
-  aim=a;aimedAt=performance.now();render();
+  aim=a;aimedAt=performance.now();
+  // Fingers that already came close keep their distance; the map only moves when the place is near its edge.
+  if(cam){
+    const r=$('board').getBoundingClientRect(),p=target.querySelector('.spot').getBoundingClientRect(),[x,y,w,h]=cam;
+    const fx=(p.x+p.width/2-r.x)/r.width-.5,fy=(p.y+p.height/2-r.y)/r.height-.5;
+    if(w>cameraHome[2]*.75)cam=null;
+    else if(Math.abs(fx)>.3||Math.abs(fy)>.3)cam=[x+fx*w,y+fy*h,w,h];
+  }
+  render();
 }
 $('board').onclick=e=>{
+  if(performance.now()-gestureEnd<250)return;
   // A finger is wider than a corner of the island: the nearest open place counts.
   let target=null,near=careful()?Math.max(34,$('board').clientWidth/9):0;
   for(const spot of $('board').querySelectorAll('[data-index]')){
@@ -255,7 +357,7 @@ function render(){
   $('scores').replaceChildren(...s.players.map((q,j)=>{
     const seat=document.createElement('span'),name=document.createElement('b');
     if(i===j)seat.className='current';seat.style.setProperty('--seat',colors[j]);
-    name.style.color=colors[j];name.textContent=(j+1)+' · '+q.name;
+    name.style.cssText=`background:${colors[j]};color:${inks[j]};padding:0 7px;border-radius:5px`;name.textContent=(j+1)+' · '+q.name;
     const awards=Object.entries(s.awards).filter(([,owner])=>owner===j).map(([k])=>prizes[k]);
     seat.append(name,'　'+Catan.points(s,j,visible===j||over)+'점',awards.length?' · '+awards.join(' · '):'');return seat;
   }));
@@ -267,16 +369,18 @@ function render(){
   if(ck&&s.phase==='setupVillage'&&s.step>=s.players.length&&!waiting&&!p.ai)$('hint').textContent='두 번째 정착지에 도시를 세우세요.';
   $('log').replaceChildren(...s.log.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   const bar=$('controls');bar.replaceChildren();actions=interactive?remote?.actions??Catan.choices(s):[];
-  const kinds=[...new Set(actions.map(a=>a[0]))];
-  if(!kinds.includes(selected))selected=kinds.length===1?kinds[0]:null;
+  const kinds=[...new Set(actions.map(a=>a[0]))],choosable=kinds.filter(k=>k!=='undo'&&k!=='cancel');
+  if(!kinds.includes(selected))selected=choosable.length===1?choosable[0]:null;
   if(waiting)bar.append(button('내 차례 확인',()=>{waiting=false;render();},'primary'));
   if(over&&!window.BoardTv)bar.append(button('다시 플레이',lobby,'primary'));
   for(const k of kinds){
     const group=actions.filter(a=>a[0]===k);
     if(group[0].length===1){bar.append(button(label[k],()=>act(group[0]),k==='roll'?'primary':''));continue;}
-    if(kinds.length>1)bar.append(button(label[k],()=>{selected=k;aim=null;render();},selected===k?'active':''));
+    if(choosable.length>1)bar.append(button(label[k],()=>{selected=k;aim=cam=null;render();},selected===k?'active':''));
   }
-  if(selected&&actions.some(a=>a[0]===selected&&a.length>1)){
+  // A phone at a TV table trades on a panel of its own (board-tv.js catanTrade).
+  const panel=window.BoardTv?.mode==='pad'&&['bank','offer'].includes(selected);
+  if(!panel&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
     const group=document.createElement('div'),select=document.createElement('select');group.className='group';select.setAttribute('aria-label',label[selected]);
     actions.forEach((a,j)=>{if(a[0]===selected)select.add(new Option(optionText(a),j));});
     group.append(select,button('선택 확정',()=>act(actions[+select.value])));
@@ -287,7 +391,8 @@ function render(){
     }else bar.append(group);
   }
   board(interactive);
-  remote?.drawn?.();
+  // TV mode frames the map itself, once it has decided whether the phone shows one.
+  if(window.BoardTv)remote?.drawn?.();else frameMap();
   if(!over&&p.ai&&(!window.BoardTv||remote.tv))timer=setTimeout(()=>act(Catan.ai(state)),remote?.tv?remote.pace():GameSpeed.ms(480));
 }
 window.BoardTv?.ready();
