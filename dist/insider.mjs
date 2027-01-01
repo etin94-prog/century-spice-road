@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=45';
+import * as Campaign from './insider-campaign.mjs?v=46';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=45';
+} from './insider-data.mjs?v=46';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=45';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=45';
-import { createInsiderSave } from './insider-save.mjs?v=45';
-import { createTradingAudio } from './insider-audio.mjs?v=45';
+} from './insider-engine.mjs?v=46';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=46';
+import { createInsiderSave } from './insider-save.mjs?v=46';
+import { createTradingAudio } from './insider-audio.mjs?v=46';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -251,7 +251,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=45'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=46'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -620,7 +620,7 @@ function renderGame() {
 
   const canResume = state && state.phase !== 'gameover';
   app.innerHTML = `
-    <div class="crt-frame ${animCrtGlitch}">
+    <div class="crt-frame ${planning&&!deckViewTab&&!reportScreen?"planning":""} ${animCrtGlitch}">
       <div class="crt-body">
         <!-- LEFT / MAIN: UNIFIED HEADER + CHART/AFTERMARKET + ASSETS + QUEUED CARDS -->
         <div class="crt-main${isChartMode ? '' : ' is-panel-mode'}">
@@ -644,7 +644,7 @@ function renderGame() {
 
           <!-- ZONE B: ASSETS -->
           <section class="assets-zone">
-            <div class="sec-bar"><span class="pipe">${planning?'현금 '+formatMoney(state.balance):t.assets}</span>${planning?'<span class="mini-goal" style="--quota:'+progress+'%">목표 '+formatMoney(target)+' · '+progress+'%</span>':''}<span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? ` · <b style="color:var(--gold)">COMBO ×${comboCount}</b>` : ''}</span></div>
+            <div class="sec-bar"><span class="pipe">${planning?'현금 '+formatMoney(state.balance):t.assets}</span>${planning?'<span class="mini-goal" style="--quota:'+progress+'%">목표 '+formatMoney(target)+' · '+progress+'%</span>':''}<span style="font-size:10.5px;color:var(--muted)">BUFF <b style="color:var(--neon)">${buff.toFixed(2)}×</b>${comboCount > 0 ? `<span class="extra-combo"> · <b style="color:var(--gold)">COMBO ×${comboCount}</b></span>` : ''}</span></div>
             <div class="assets-grid">
               <div class="assets-left">
                 <div class="asset-bar price ${animating && animLiveCandle ? (animLiveCandle.close>animLiveCandle.open ? 'quote-rise' : animLiveCandle.close<animLiveCandle.open ? 'quote-fall' : '') : ''}">
@@ -669,7 +669,7 @@ function renderGame() {
           <!-- ZONE C: REPORT (in place of bull/bear cards after day close) OR QUEUED CARDS -->
           ${reportScreen && !animating ? `
           <section class="queue-zone report-zone">
-            <div class="sec-bar"><span class="pipe">보고서</span><span style="font-size:10.5px;color:var(--muted)">확인 후 오른쪽 [다음 →]</span></div>
+            <div class="sec-bar"><span class="pipe">보고서</span><span style="font-size:10.5px;color:var(--muted)">확인 후 [다음 →]</span></div>
             ${renderReportInside()}
           </section>
           ` : isChartMode ? `
@@ -684,7 +684,7 @@ function renderGame() {
                 <button class="btn-disc" data-act="discard-card" ${!selInst || animating ? 'disabled' : ''}>${t.discard} (${discCost ? `-${discCost}` : '0'})</button>
               </div>
             </div>
-            <div class="queue-row">
+            <div class="queue-row" style="--queue-size:${Math.max(10,state.queue.length)}">
               ${state.queue.map((inst, i) => {
                 const def = CARDS_BY_ID[inst.cardId] || CARDS[0];
                 const badge = cardShortBadge(def, inst);
@@ -1078,7 +1078,7 @@ function marketArt(event) {
 function showBulletin() {
   const event = EVENTS_BY_ID[state.eventId];
   const upcoming = nextEvent(state);
-  openModal('시장 소식', `<div class="news-sheet">
+  openModal('시장 소식', `<div class="news-sheet"><small>시드 · ${esc(state.seed)}</small>
     <article>${marketArt(event)}<div><small>${state.week}주차 · 이번 주</small><h3>${esc(event?.ko || '일반 장세')}</h3><p>${esc(event?.desc || '이번 주에는 특별한 시장 효과가 없습니다.')}</p></div></article>
     <article>${marketArt(upcoming)}<div><small>${state.week + 1}주차 · 예고</small><h3>${esc(upcoming.ko)}</h3><p>${esc(upcoming.desc)}</p></div></article>
   </div>`);
@@ -2720,13 +2720,14 @@ document.addEventListener('click', (e) => {
     render();
     return;
   }
-  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); window.scrollTo(0,0); dealQueue(); return; }
+  if (act === 'tut-skip') { tutStep = -1; meta.tutorialDone = true; persist(); renderTutorialOverlay(); app.scrollTop=0;window.scrollTo(0,0); dealQueue(); return; }
   if (act === 'tut-prev') { tutStep = Math.max(0, tutStep - 1); sfx.click(); renderTutorialOverlay(); return; }
   if (act === 'tut-next') {
     sfx.click();
     if (tutStep >= TUTORIAL_STEPS.length - 1) { tutStep = -1; meta.tutorialDone = true; persist(); }
     else tutStep++;
     renderTutorialOverlay();
+    if(tutStep<0)app.scrollTop=0;
     dealQueue();
     return;
   }
