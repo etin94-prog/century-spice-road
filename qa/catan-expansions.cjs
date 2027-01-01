@@ -2,6 +2,27 @@ const assert=require('node:assert/strict');
 const game=require('../dist/catan-engine');
 let seed=20261124;
 Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
+// The corners promised to a player with nowhere to settle hold once the named roads are down; it takes no look at a hand.
+{
+  let shown=0,far=0;
+  for(const mode of Object.keys(game.modes))for(let n=0;n<6;n++){
+    const s=game.start(mode);
+    for(let k=0;k<400&&s.phase!=='over';k++){
+      const i=game.actor(s),p=s.players[i],open=s.phase==='turn'&&s.rolled&&k%3===0?game.openings(s,i):[];
+      const rich=()=>{const t=structuredClone(s);t.players[i].hand=t.players[i].hand.map(()=>9);return t;};
+      const places=t=>game.choices(t).filter(a=>a[0]==='village').map(a=>a[1]);
+      if(s.phase==='turn'&&s.rolled&&k%3===0&&places(rich()).length)assert.deepEqual(open,[]);
+      if(open.length){shown++;far+=open[0].edges.length>1;const bare=structuredClone(s);bare.players[i].hand=bare.players[i].hand.map(()=>0);assert.deepEqual(game.openings(bare,i),open);}
+      if(s.nodes.filter(v=>v.owner===i&&v.level===1).length<5)for(const {node,edges} of open){
+        const t=rich();
+        for(const j of edges)assert.ok(['road','ship'].some(kind=>game.play(t,[kind,j])),mode+' road '+j);
+        assert.ok(t.phase==='over'||places(t).includes(node),mode+' corner '+node);
+      }
+      assert.ok(game.play(s,game.ai(s,'Medium')));
+    }
+  }
+  assert.ok(shown>50&&far>5,'openings seen '+shown+' / two roads away '+far);
+}
 // Opponents' private cards become visible only after the player commits.
 {
   const s=game.start('knights');s.phase='turn';s.rolled=true;

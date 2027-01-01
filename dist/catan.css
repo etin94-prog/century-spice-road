@@ -23,6 +23,10 @@
 #board [data-good] text { fill: #fff; }
 /* The place the map has moved to; one more tap there settles it. */
 #board .ghost { opacity: .85; pointer-events: none; }
+#board .soon { pointer-events: none; }
+#board path.soon { fill: none; stroke-linecap: round; stroke-dasharray: .1 8; }
+#board g.soon { opacity: .68; }
+#board g.soon circle { fill: #fff6d266; stroke-width: 2.5; stroke-dasharray: 4 3; }
 #board [data-aimed] .spot { fill: #ffdd7533; stroke: #ffe07a; stroke-width: 3.5; stroke-dasharray: none; }
 .spotList { width: 100%; }
 .spotList summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: #d4e1da; }

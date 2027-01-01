@@ -70,9 +70,13 @@ function actionKey(k,seat,fn,cls){
   if(keyArt[k]){const i=new Image();i.src=CatanLook.file(keyArt[k]+'-'+seat);i.alt='';art.append(i);}else art.textContent=keySign[k]||'▸';
   b.prepend(art);return b;
 }
+function roadless(s,i){
+  const open=Catan.openings(s,i),way=s.mode==='sea'?'도로나 배를':'도로를';
+  return way+(open.length?' '+open[0].edges.length+'칸':'')+' 더 놓으세요 · 마을끼리는 도로 두 칸 이상 떨어져야 해요';
+}
 function unbuildable(s,i,kinds){
   const h=s.players[i].hand,built=n=>s.nodes.filter(v=>v.owner===i&&v.level===n).length,out=[];
-  if(!kinds.includes('village')&&h[0]&&h[1]&&h[2]&&h[3])out.push(['village',built(1)>=5?'마을 5개를 모두 지었습니다':'지을 자리가 없습니다 · 도로를 더 이으세요']);
+  if(!kinds.includes('village')&&h[0]&&h[1]&&h[2]&&h[3])out.push(['village',built(1)>=5?'마을 5개를 모두 지었습니다':roadless(s,i)]);
   if(!kinds.includes('city')&&h[3]>1&&h[4]>2)out.push(['city',built(2)>=4?'도시 4개를 모두 지었습니다':'도시로 바꿀 마을이 없습니다']);
   return out;
 }
@@ -160,6 +164,11 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
     stand(y+4,`<g data-thief="${j}">`+islandRelief.robber(x-(t.num?17:3),y+10)+(j===s.pirate?`<text x="${x}" y="${y+22}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="10">해적</text>`:'')+'</g>');
   }
   const bits=standing.sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+  // Nowhere to settle yet: the corners that one or two more roads would open, as faint houses at the end of dotted roads.
+  const who=Catan.actor(s),open=s.phase==='turn'&&s.rolled&&!s.players[who].ai&&(interactive||window.BoardTv?.mode==='tv')&&(!placing||selected==='road'||selected==='ship')&&s.nodes.filter(v=>v.owner===who&&v.level===1).length<5?Catan.openings(s,who):[];
+  for(const j of new Set(open.flatMap(o=>o.edges))){const a=P(s.nodes[s.edges[j].a]),b=P(s.nodes[s.edges[j].b]);for(const [c,w] of [['#14211e',7],[colors[who],4]])bits.push(`<path class="soon" d="M${a} L${b}" stroke="${c}" stroke-width="${w}"/>`);}
+  for(const {node} of open){const [x,y]=P(s.nodes[node]);bits.push(`<g class="soon" data-soon="${node}"><circle cx="${x}" cy="${y}" r="15" stroke="${colors[who]}"/>`+islandRelief.building(x,y,who,false)+'</g>');}
+  if(open.length)$('hint').append((window.BoardTv?.mode==='pad'&&!placing?' TV의':'')+' 흐린 집은 점선을 따라 '+(s.mode==='sea'?'도로나 배를':'도로를')+' 놓으면 마을을 지을 수 있는 자리입니다.');
   if(placing){
     const best=richest(),number=!careful()||aim;
     for(const {a,index,at:[x,y]} of board.places){

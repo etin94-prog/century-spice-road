@@ -123,11 +123,22 @@ const Catan = (() => {
     return holds(s.players[i].hand,gives)&&gives.every((n,r)=>!n||!wants[r]);
   }
   const legal=(s,a)=>Array.isArray(a)&&(a[0]==='deal'?canDeal(s,a):choices(s).some(c=>c.length===a.length&&c.every((v,i)=>v===a[i])));
+  // A corner that can take a settlement, its roads left aside: free, and every neighbour free too.
+  const roomy=(s,v,n,setup=false)=>!v.knight && (s.mode!=='sea'||v.tiles.some(j=>setup?s.tiles[j].island===0:s.tiles[j].res!==-2)) && v.owner<0 && v.edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0);
+  // Where seat i could settle after one more road (or ship), or else after two: [{node, edges}]. Empty while there is a
+  // place already. Everything in it is open to the whole table: the hand is not looked at.
+  function openings(s,i){
+    if(s.nodes.some((v,n)=>roomy(s,v,n)&&v.edges.some(j=>s.edges[j].owner===i)))return [];
+    const ways=b=>[...roads(b,i).map(j=>[j,false]),...(s.mode==='sea'?roads(b,i,true).map(j=>[j,true]):[])];
+    const ends=(b,path)=>ways(b).flatMap(([j])=>[s.edges[j].a,s.edges[j].b].filter(n=>roomy(s,s.nodes[n],n)).map(node=>({node,edges:[...path,j]})));
+    const once=list=>list.filter((o,k)=>list.findIndex(q=>q.node===o.node)===k),near=once(ends(s,[]));
+    return near.length?near:once(ways(s).flatMap(([j,ship])=>ends({...s,edges:s.edges.map((e,k)=>k===j?{...e,owner:i,ship}:e)},[j])));
+  }
   function choices(s){
     const i=actor(s),p=s.players[i],a=[];
     const add=(k,...args)=>a.push([k,...args]);
     const villages=setup=>s.nodes.forEach((v,n)=>{
-      if(!v.knight && (s.mode!=='sea'||v.tiles.some(j=>setup?s.tiles[j].island===0:s.tiles[j].res!==-2)) && v.owner<0 && v.edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0) && (setup||v.edges.some(j=>s.edges[j].owner===i))) add('village',n);
+      if(roomy(s,v,n,setup) && (setup||v.edges.some(j=>s.edges[j].owner===i))) add('village',n);
     });
     const ships=()=>s.mode==='sea'?roads(s,i,true).map(j=>['ship',j]):[];
     if(s.phase==='freeRoad'&&s.mode==='knights'&&!roads(s,i).length)return [['cancel']];
@@ -515,6 +526,6 @@ const Catan = (() => {
     }catch{return {kind:'invalid'};}
   }
   const names=[...resources,'직물','종이','화폐'];
-  return {readSave,resources:names,target,modes,cards,costs,start,choices,legal,bagCode,offerBags,play,ai,points,actor,longest};
+  return {readSave,resources:names,target,modes,cards,costs,start,choices,openings,legal,bagCode,offerBags,play,ai,points,actor,longest};
 })();
 if(typeof module!=='undefined')module.exports=Catan;
