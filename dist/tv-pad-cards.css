@@ -122,6 +122,42 @@ button.pc-pile:active .chipStack{translate:0 -6px}button.pc-pile:disabled{opacit
 .pad-rotated body{overflow:hidden}
 .pad-rotated #pad{position:fixed;inset:0 auto auto 0;width:100dvh;height:100dvw;margin:0;overflow:auto;overscroll-behavior:contain;transform-origin:top left;transform:translateX(100dvw) rotate(90deg);padding:8px max(12px,env(safe-area-inset-bottom)) 8px max(12px,env(safe-area-inset-top))}
 
+/* Blackjack: a pad of keys. The cards lie on the TV; the shoe can be looked into, the next stake laid aside. */
+.bj #padLog{display:none}
+.bj-deck{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:7px 16px;text-align:left;border:1px solid #cfb37a66;border-radius:14px;background:#0c2a22cc}
+.bj-deck .card{--card:38px;width:38px;margin:0}.bj-deck .cardPile b{display:none}.bj-deck>span:last-child{display:grid;gap:3px}
+.bj-deck b{font-size:18px}.bj-deck small{color:#d5cdb9;font-size:14px}.bj-deck.on{border-color:#ffd677;background:#1d4c3c}
+.bj-spread{margin:8px 0;padding:10px 6px 4px;border-radius:14px;background:#07201999;--gap:calc((min(100vw,640px) - 44px)/13.5)}
+.bj-row{display:flex;justify-content:center;margin-bottom:8px}
+.bj-left{position:relative;flex:none;width:var(--gap);padding-bottom:22px}.bj-left:last-child{width:calc(var(--gap)*1.5)}
+.bj-left .card{--card:calc(var(--gap)*1.5);width:calc(var(--gap)*1.5);margin:0;display:block;transform:none}.bj-left .card .corner{font-size:clamp(12px,calc(var(--gap)*.55),24px)}.bj-left .card :is(.pips,.center,.corner.end){visibility:hidden}
+.bj-left>b{position:absolute;bottom:0;left:0;width:var(--gap);text-align:center;font:700 16px/20px system-ui;color:#ffe3a3;font-variant-numeric:tabular-nums}
+.bj-left.gone .card{filter:grayscale(1) brightness(.42)}.bj-left.gone>b{color:#ffffff66}
+.bj-spread p,.bj-plan p{margin:2px 0 6px;text-align:center;font-size:14px;color:#e8dfc6}
+.bj-brief{display:flex;gap:8px;margin:8px 0}
+.bj-brief>div{flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:2px;padding:9px 4px;border-radius:14px;border:2px solid transparent;background:#07201999}
+.bj-brief small{font-size:14px;color:#d5cdb9}.bj-brief strong{font:700 44px/1 Georgia,serif;color:#fff2ce}.bj-brief span{font-size:14px;color:#ffe3a3}
+.bj-brief .on{border-color:#ffd677}.bj-brief .win{background:#5b4a1d99;border-color:#ffd677}.bj-brief .house{background:none;border-color:#cfb37a40}
+.bj-brief:is(.k3,.k4) strong{font-size:32px}
+.bj-plan{margin:8px 0}.bj-plan.open{display:grid;gap:8px;justify-items:center;padding:0 10px 6px;border-radius:14px;border:2px solid #5a4335;background:linear-gradient(#0a2a21d9,#071c16d9)}
+.bj-planhead{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:6px 16px;border:1px solid #cfb37a66;border-radius:14px;background:#0c2a22cc}
+.bj-planhead span{color:#d5cdb9;font-size:15px}.bj-planhead b{font-size:16px;color:#ffe3a3}.bj-plan.open .bj-planhead{border:0;background:none;padding-inline:4px}
+.bj-plan .pad-moves{width:100%}.bj-plan .pad-moves button{min-height:50px}
+.pad-cards .bj-keys .pad-moves{grid-template-columns:1fr 1fr!important}
+.pad-cards .bj-keys .pad-moves button{min-height:96px;font-size:26px;font-weight:800}
+.pad-cards .bj-keys .pad-moves button:last-child:nth-child(odd){grid-column:1/-1}
+.pad-cards .bj-keys .pad-moves button:nth-child(n+3){min-height:64px;font-size:21px}
+.bj-deck{margin-top:8px}
+.pad-wide .bj-spread{--gap:calc((var(--vw)*.58 - 40px)/13.5);padding-top:6px}.pad-wide .bj-row{margin-bottom:3px}
+.pad-wide .bj-left{--tall:clamp(31px,calc((var(--vh) - 236px)/4 - 20px),calc(var(--gap)*1.9));height:calc(var(--tall) + 18px);padding:0}.pad-wide .bj-left .card{height:var(--tall);aspect-ratio:auto}.pad-wide .bj-left .card .corner{font-size:15px;top:2px}.pad-wide .bj-left>b{font-size:14px;line-height:17px}
+.pad-wide .bj:has(.bj-spread) #padPrompt{display:none}.pad-wide .bj-spread{margin:4px 0;padding:5px 4px 0}.pad-wide .bj-spread p{margin:0;font-size:13px}
+.pad-wide .bj-deck{min-height:54px;padding-block:4px}.pad-wide .bj-deck .card{--card:28px;width:28px}
+.pad-wide .bj-keys .pad-moves button{min-height:82px}
+.pad-wide .bj-plan.open{gap:4px;padding-bottom:4px;grid-template-columns:auto minmax(0,1fr)}.pad-wide .bj-plan.open>:is(.bj-planhead,.pad-moves,p){grid-column:1/-1}.pad-wide .bj-plan.open .bj-planhead{min-height:42px;padding-block:0}
+.pad-wide .bj-plan .pc-rack{--chip:34px}.pad-wide .bj-plan .pc-pile{min-height:64px;gap:3px;padding:0}.pad-wide .bj-plan .pad-moves{grid-template-columns:repeat(3,1fr)!important;gap:5px}.pad-wide .bj-plan .pad-moves button{min-height:42px;font-size:16px;padding:2px}.pad-wide .bj-plan p{display:none}
+.pad-wide .bj:has(.bj-plan.open) .bj-brief{display:none}
+.pad-cards .bj:has(.pad-over) .bj-keys .pad-moves button{min-height:66px;font-size:19px}
+
 /* Settings */
 #cardAudioDialog{width:min(440px,94vw);max-height:92dvh;overflow:auto;padding:18px;border-radius:18px;border:1px solid #cfb37a;background:#17352b;color:var(--ink);font:16px/1.4 system-ui,sans-serif}
 #cardAudioDialog::backdrop{background:#04120dbf}

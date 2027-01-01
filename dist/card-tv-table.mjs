@@ -3,7 +3,7 @@
 // gostop.html as they are, so a change there shows here too. Only the seating differs: nobody sits at the screen, every
 // seat is drawn alike under its phone's name, and there are no choice buttons. card-tv.mjs runs the game and calls
 // paint(session, the session before, the action between them); the promise settles when the motion is over.
-import * as T from "./card-tv-rules.mjs?v=4";
+import * as T from "./card-tv-rules.mjs?v=5";
 
 const $ = (id) => document.getElementById(id);
 const range = (n) => Array.from({ length: n }, (_, i) => i);
@@ -108,7 +108,7 @@ export async function openTable(game, { home, title }, { name, fast }) {
   const felt = document.querySelector(".felt"), message = $("message") || $("msg");
   let drawn = new Map(), ranks = 0;
   cardMotion.tune?.({ lead: 200, step: 90, many: 38, flight: 480, ease: "cubic-bezier(.22,.61,.36,1)", show: 0.1, mix: 1150 });
-  if (game === "blackjack") blackjackDeal.tune({ flight: 420, step: 230, lead: 200 });
+  if (game === "blackjack") blackjackDeal.tune({ flight: 580, step: 240, lead: 200, mix: 2300 });
   if (!fast) warm();
 
   const cue = (...a) => { if (!fast) cardAudio.cue(...a); };
@@ -183,10 +183,10 @@ export async function openTable(game, { home, title }, { name, fast }) {
     if (hush) message.textContent = "딜러 차례";
   }
   // The dealer's own hand (blackjack-deal.js). A total shows when the last card of its hand lies still.
-  function bring(nodes, { delay = 0, last = [] } = {}) {
+  function bring(nodes, { after, last = [] } = {}) {
     const cards = [...nodes];
     if (fast) return;
-    return blackjackDeal.deal(cards, { from: $("shoePile"), delay, hold: (i) => {
+    return blackjackDeal.deal(cards, { from: $("shoePile"), after, hold: (i) => {
       const hand = cards[i].closest(".hand"), row = [...cards[i].parentNode.children], open = row.filter((c) => !c.matches(".back"));
       const total = hand ? cards[i] === row.at(-1) && hand.querySelector(".handTitle strong") : cards[i] === open.at(-1) && $("dealerScore");
       return [total, ...(i === cards.length - 1 ? last : [])];
@@ -208,9 +208,9 @@ export async function openTable(game, { home, title }, { name, fast }) {
     if (dealt) {
       const rows = [...range(s.n).map((i) => seatOf(i).querySelector(".cards")).filter(Boolean), $("dealer")];
       if (typeof a === "number") cue("chip");
-      const pause = shuffled ? cardMotion.shuffle($("shoePile").firstElementChild) : 0;
-      if (shuffled) { $("shoeNotice").textContent = "6덱 다시 섞는 중"; $("shoeNotice").hidden = false; setTimeout(() => { $("shoeNotice").hidden = true; }, pause); }
-      await bring([0, 1].flatMap((k) => rows.map((r) => r.children[k]).filter(Boolean)), { delay: pause ? pause - 160 : 0, last: [message] });
+      const mixed = shuffled && !fast ? blackjackDeal.shuffle($("shoePile"), { stage: $("dealer") }).done : undefined;
+      if (mixed) { $("shoeNotice").textContent = "6덱 다시 섞는 중"; $("shoeNotice").hidden = false; mixed.then(() => { $("shoeNotice").hidden = true; }); }
+      await bring([0, 1].flatMap((k) => rows.map((r) => r.children[k]).filter(Boolean)), { after: mixed, last: [message] });
       if (g.seats.some((p) => p.hands[0] && Blackjack.score(p.hands[0].cards).total === 21)) cue("crown");
     } else {
       const total = (x) => x.seats.reduce((n, p) => n + p.hands.reduce((m, h) => m + h.cards.length, 0), 0), bust = (x) => x.seats.flatMap((p) => p.hands).filter((h) => Blackjack.score(h.cards).total > 21).length;

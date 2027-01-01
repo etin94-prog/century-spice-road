@@ -182,16 +182,16 @@
     sheet.textContent = (STYLES[cardGame] || ["card-material.css?v=2", "blackjack.css?v=smooth-1", "ww-materials.css", "ww-component-art.css", "editions.css?v=1"]).map((href) => '@import url("' + href + '") layer(table);').join("");
     document.head.append(sheet);
     // Scripts run in this order, so they are asked for one by one; the browser fetches them all at once ahead of that.
-    const table = ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "gostop-drag.js?v=1", "tv-pad-cards.js?v=4"];
+    const table = ["worldwide-cards.js?v=cards-world-2", "ww-component-art.js", "card-table-engine.js", "hula.js?v=tv-1", "tichu.js?v=tv-1", "gostop-drag.js?v=1", "tv-pad-cards.js?v=5"];
     for (const src of table) document.head.append(Object.assign(document.createElement("link"), { rel: "preload", as: "script", href: src }));
-    await loadFile("tv-pad-cards.css?v=5");
+    await loadFile("tv-pad-cards.css?v=6");
     for (const src of table) await loadFile(src);
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
   })());
   // Splendor, Century and Catan bring the original game's page to the phone (tv-pad-board.js).
   let boardReady;
   const boardScripts = async (table) => {
-    for (const href of ["tv-pad-cards.css?v=5", "tv-pad-board.css?v=1"]) await loadFile(href);
+    for (const href of ["tv-pad-cards.css?v=6", "tv-pad-board.css?v=1"]) await loadFile(href);
     $("padSeat").after($("padTurn"));
     await loadFile("tv-pad-board.js?v=3");
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
@@ -300,6 +300,7 @@
     if (view.hand?.items?.length) hand.append(group(view.hand.label, pieces(view.hand), "pad-hand"));
     for (const g of view.info.filter((g) => g.secret)) hand.append(group(g.label, pieces(g), "pad-hand"));
 
+    document.body.classList.toggle("bj", !!view.shoe);
     if (view.kind === "cards") TvPadCards.draw(view, { hand, moves: $("padMoves") }, (a, b) => request({ a }, b));
     else if (view.kind === "aim") drawAim();
     else if (view.kind === "table") drawTable();
