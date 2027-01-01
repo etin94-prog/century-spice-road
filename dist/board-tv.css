@@ -184,7 +184,7 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 [data-tv] .exp .comboGrid .site{min-height:0;padding:2px 4px}
 [data-tv] .exp .comboMap .site{padding:1px 2px}
 [data-tv] [data-atlas] .site{position:relative;overflow:hidden;border-radius:9px;background-size:cover;background-position:center;color:#fff9e8;text-shadow:0 1px 3px #192c23}
-[data-tv] [data-atlas] .site.cardTile{justify-content:space-between;align-items:flex-start;gap:2px;padding:4px;background-image:url(art/trade.webp)}
+[data-tv] [data-atlas] .site.cardTile{justify-content:space-between;align-items:flex-start;gap:2px;padding:4px;background-image:var(--card-print,url(art/trade.webp))}
 [data-tv] [data-atlas] .site.cardTile>.cardTileEffect{margin-top:auto}
 [data-tv] [data-atlas] .site.cardTile .goods{flex-wrap:wrap;white-space:normal}
 @media (orientation:portrait){

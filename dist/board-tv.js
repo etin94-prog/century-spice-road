@@ -85,7 +85,7 @@
     if (game === "spice") {
       reviewQueue.length = 0;
       if (review.open) dismissPlayedCard();
-      clearTimeout(turnTimer);
+      endFlights();clearTimeout(turnTimer);
       flightActor = null;
     } else if (game === "splendor") {
       pendingVisit = null;

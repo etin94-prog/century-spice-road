@@ -269,6 +269,44 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       assert.equal(await x.pads[1].evaluate(() => new Set(g.players[0].hand.map((c) => JSON.stringify(c))).size <= 1), true);
       await refused(x);
     }, !!k)),
+    // Dragging a hand card upwards plays it, back down it stays; a merchant is shown to everybody before it goes to its seat.
+    () => table("spice-motion", "spice.html", "1", 3, [390, 760], async (x) => {
+      const pad = x.pads[0], hold = async (dy, shot) => {
+        const r = await pad.locator("#hand .card").first().boundingBox(), px = r.x + r.width / 2, py = r.y + r.height / 2;
+        await x.p.mouse.move(px, py); await x.p.mouse.down(); await x.p.waitForTimeout(380);
+        await x.p.mouse.move(px, py + dy / 2); await x.p.mouse.move(px, py + dy);
+        const strip = await pad.evaluate(() => { const z = document.querySelector(".dropzone"); return { tall: z.offsetHeight, wide: z.offsetWidth, armed: z.classList.contains("armed") }; });
+        if (shot) await x.shot(shot, "pad0");
+        await x.p.mouse.up();
+        return strip;
+      };
+      await x.until(0);
+      await x.show("pad0");
+      let n = await x.count();
+      assert.equal((await hold(30)).armed, false);
+      await x.p.waitForTimeout(400);
+      assert.equal(await x.count(), n);
+      const strip = await hold(-70, "drag");
+      assert(strip.armed && strip.tall < 44 && strip.wide > 360, JSON.stringify(strip));
+      await x.moved(n);
+      await x.until(0);
+      await x.p.evaluate(() => { tv.fast = false; });
+      await x.show("tv");
+      await x.p.waitForTimeout(300);
+      n = await x.count();
+      await pad.evaluate(() => advance({ kind: "buy", i: 0, pay: [], steps: [], n: 1, drop: [0, 0, 0, 0] }));
+      await x.moved(n);
+      await x.p.waitForTimeout(1000);
+      const at = () => x.tv.evaluate(() => { const c = document.querySelector("#flightLayer .flying"), r = c?.getBoundingClientRect(); return r && { x: r.left + r.width / 2 - innerWidth / 2, y: r.top + r.height / 2 - innerHeight / 2, h: r.height / innerHeight, tag: document.querySelector(".flightTag")?.textContent }; });
+      const middle = await at();
+      assert(Math.abs(middle.x) < 4 && Math.abs(middle.y) < 4 && middle.h > .5, JSON.stringify(middle));
+      assert.equal(middle.tag, "민지 · 상인 영입");
+      await x.shot("reveal", "tv");
+      await x.tv.waitForFunction(() => !document.querySelector("#flightLayer .flying"));
+      // The next move while a card is still in the middle sends that card home at once.
+      await x.p.evaluate(() => { const go = (i) => tv.act(tv.actor(), tv.pack({ kind: "buy", i: 0, pay: [], steps: [], n: 1, drop: [0, 0, 0, 0] })); go(); go(); });
+      assert.equal(await x.tv.locator("#flightLayer .flying").count(), 1);
+    }, true),
     ...["2", "3"].map((v) => () => table("century-" + v, "expedition.html?edition=" + v, v, 3, v === "2" ? [390, 760] : [844, 340], async (x) => {
       await x.until(0);
       await x.show("pad0");

@@ -45,6 +45,11 @@ function mixTileDetail(board,t,i){
   return t.port?'폐쇄':t.special==='refresh'?'교체 후 한 번 더':t.special==='swap'?'옥수수 +1':t.range?(t.range===99?'어느 섬이든':t.range+'칸 이내'):'';
 }
 function mixTabs(){return g.combo===12?[['board','항해 지도'],['cards','상인과 손패']]:[['board','개척지'],['cards',g.combo===13?'상인과 교역로':'상인 시장'],...(g.combo===123?[['map','섬 지도']]:[])];}
+// The merchants of Century I keep their own pictures here (century-prints.js).
+function merchantPrint(id){
+  const name='merchant-'+String(id).padStart(2,'0');
+  return tableTheme.theme==='original'&&window.centuryPrints?.names.includes(name)?'art/century/'+name+'.webp?v='+centuryPrints.version:null;
+}
 function renderMix(){
   const live=mixPreview(),board={...live,turn:mySeat()},active=flightActor??g.turn;
   if(mySeat()<0)board.players=Object.assign(live.players.slice(),{[-1]:nobody});
@@ -68,8 +73,9 @@ function renderMix(){
       const name=mixTileName(board,t,i),detail=mixTileDetail(board,t,i),marks=sea?board.players.map((q,j)=>q.boat===i?piece(j,'⛵'):'').join(''):t.occupant?piece(t.occupant.seat,t.occupant.n+'명'):'';
       const position=sea?'style="grid-column:'+(t.col+1)+';grid-row:'+(t.y+1)+' / span 2"':'';
       const cardSite=['market','buy','play','route'].includes(t.special);
-      const background=cardSite?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i);
-      return '<button data-site="'+i+'" class="site '+(t.port?'port':t.fort?'fort':t.special==='market'||t.special==='buy'?'merchant cardTile':t.special==='play'||t.special==='route'?'cardTile':'')+'" '+(position?position.replace('style="','style="--tile-art:url('+background+');'):'style="--tile-art:url('+background+')"')+'>'+(cardSite?tableTheme.portrait(i)+tableTheme.prop(i):'')+'<strong>'+name+'</strong><span class="cardTileEffect">'+detail+'</span><small>'+(t.need?'♟ '+workerCost(p,t):t.owners?.length?'⌂ '+t.owners.map(j=>j+1).join('·'):'')+'</small><span class="pieces">'+marks+'</span></button>';
+      const held={market:board.market,buy:board.market,play:p.hand,route:p.route.map(r=>r.card)}[t.special]?.[t.slot];
+      const print=cardSite&&merchantPrint(held),background=print||(cardSite?tableTheme.art(tableTheme.site(i),1,i):tableTheme.site(t.suit??i));
+      return '<button data-site="'+i+'" class="site '+(t.port?'port':t.fort?'fort':t.special==='market'||t.special==='buy'?'merchant cardTile':t.special==='play'||t.special==='route'?'cardTile':'')+'" '+(position?position.replace('style="','style="--tile-art:url('+background+');'):'style="'+(print?'--card-print:url('+print+');':'')+'--tile-art:url('+background+')"')+'>'+(cardSite?tableTheme.portrait(i)+tableTheme.prop(i):'')+'<strong>'+name+'</strong><span class="cardTileEffect">'+detail+'</span><small>'+(t.need?'♟ '+workerCost(p,t):t.owners?.length?'⌂ '+t.owners.map(j=>j+1).join('·'):'')+'</small><span class="pieces">'+marks+'</span></button>';
     }).join('');
     atlas.querySelectorAll('[data-site]').forEach(b=>b.onclick=()=>openMix(+b.dataset.site));
   }
