@@ -5,7 +5,7 @@ const TvPadBoard = (() => {
   const $ = (id) => document.getElementById(id);
   const page = (edition) => {
     const [, v] = /^century(\d+)$/.exec(edition) || [];
-    if (!v) return edition === "catan" ? "catan.html?pad" : "splendor.html?pad";
+    if (!v) return ({ catan: "catan", vegas: "vegas" }[edition] || "splendor") + ".html?pad";
     return v === "1" ? "spice.html?pad" : "expedition.html?pad&" + (v.length > 1 ? "combo=" : "edition=") + v;
   };
   let api, ready, wasMine = false, ended = false, last, refused;

@@ -41,6 +41,7 @@ jobs:
           STOCKDECK_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[stockdeck-only]') }}
           CARDS_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[cards-only]') }}
           CATAN_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[catan-only]') }}
+          VEGAS_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[vegas-only]') }}
         run: |
           echo "guseulbi_only=$GUSEULBI_ONLY" >> "$GITHUB_OUTPUT"
           echo "gostop_only=$GOSTOP_ONLY" >> "$GITHUB_OUTPUT"
@@ -49,7 +50,8 @@ jobs:
           echo "stockdeck_only=$STOCKDECK_ONLY" >> "$GITHUB_OUTPUT"
           echo "cards_only=$CARDS_ONLY" >> "$GITHUB_OUTPUT"
           echo "catan_only=$CATAN_ONLY" >> "$GITHUB_OUTPUT"
-          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ] || [ "$SPIRE_ONLY" = true ] || [ "$INSIDER_ONLY" = true ] || [ "$STOCKDECK_ONLY" = true ] || [ "$CARDS_ONLY" = true ] || [ "$CATAN_ONLY" = true ]; then
+          echo "vegas_only=$VEGAS_ONLY" >> "$GITHUB_OUTPUT"
+          if [ "$GUSEULBI_ONLY" = true ] || [ "$GOSTOP_ONLY" = true ] || [ "$SPIRE_ONLY" = true ] || [ "$INSIDER_ONLY" = true ] || [ "$STOCKDECK_ONLY" = true ] || [ "$CARDS_ONLY" = true ] || [ "$CATAN_ONLY" = true ] || [ "$VEGAS_ONLY" = true ]; then
             echo "overlay=true" >> "$GITHUB_OUTPUT"
             git cat-file -e "$PUSH_BEFORE^{commit}"
             changed=$(git diff --name-only "$PUSH_BEFORE" HEAD)
@@ -82,6 +84,14 @@ jobs:
                 exit 1
               fi
               node qa/catan-expansions.cjs
+            elif [ "$VEGAS_ONLY" = true ]; then
+              # Las Vegas, with the shelf that lists it and the TV screen and phone pad it shares with other games.
+              vegas='dist/(index\.html|salon-shelf\.mjs|vegas(-[a-z]+)?\.(html|css|js)|(board-tv(-screen)?|tv-pad(-board)?)\.(html|css|m?js))'
+              if [ -z "$changed" ] || grep -qvE "^($vegas|qa/vegas-[a-z-]+\.cjs|tools/deploy-scope\.sh|\.github/workflows/pages\.yml)$" <<< "$changed"; then
+                echo "::error::Unexpected files in the Las Vegas release."
+                exit 1
+              fi
+              node qa/p4-vegas.cjs
             elif [ "$SPIRE_ONLY" = true ]; then
               if [ -z "$changed" ] || grep -qvE '^(dist/spire/.+|qa/spire-pages\.cjs|\.github/workflows/pages\.yml)$' <<< "$changed"; then
                 echo "::error::Unexpected files in Spire release."
@@ -111,6 +121,8 @@ jobs:
               git ls-files -- dist | grep -E "^$cards$" > "$RUNNER_TEMP/overlay-release-files"
             elif [ "$CATAN_ONLY" = true ]; then
               git ls-files -- dist | grep -E "^$catan$" > "$RUNNER_TEMP/overlay-release-files"
+            elif [ "$VEGAS_ONLY" = true ]; then
+              git ls-files -- dist | grep -E "^$vegas$" > "$RUNNER_TEMP/overlay-release-files"
             else
               git diff --name-only "$PUSH_BEFORE" HEAD -- dist > "$RUNNER_TEMP/overlay-release-files"
             fi
@@ -123,12 +135,13 @@ jobs:
             # ... except the card games' own rule, browser and room checks.
             if [ "$CARDS_ONLY" = true ]; then printf 'cards=true\nbrowser=true\n' >> "$GITHUB_OUTPUT"; fi
             if [ "$CATAN_ONLY" = true ]; then printf 'catan=true\nbrowser=true\n' >> "$GITHUB_OUTPUT"; fi
+            if [ "$VEGAS_ONLY" = true ]; then echo 'browser=true' >> "$GITHUB_OUTPUT"; fi
             exit 0
           fi
           base=
-          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=30" --jq '[.workflow_runs[] | select(.head_commit.message | test("\\[(guseulbi|gostop|spire|insider|stockdeck|cards|catan)-only\\]") | not)][0].head_sha // empty' 2>/dev/null || true)
+          last=$(gh api "repos/${{ github.repository }}/actions/workflows/pages.yml/runs?status=success&branch=main&event=push&per_page=30" --jq '[.workflow_runs[] | select(.head_commit.message | test("\\[(guseulbi|gostop|spire|insider|stockdeck|cards|catan|vegas)-only\\]") | not)][0].head_sha // empty' 2>/dev/null || true)
           if [ "${{ github.event_name }}" = push ] && [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null &&
-             ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire|insider|stockdeck|cards|catan)-only\]'; then
+             ! git log -1 --format=%B "$last" | grep -qE '\[(guseulbi|gostop|spire|insider|stockdeck|cards|catan|vegas)-only\]'; then
             base=$last
             echo "Changed since the last deploy ($last):"; git diff --name-only "$last" HEAD
           fi
@@ -271,6 +284,11 @@ jobs:
           "$RUNNER_TEMP/qa/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/qa/node_modules" >> "$GITHUB_ENV"
           node qa/serve.cjs > "$RUNNER_TEMP/serve.log" 2>&1 &
+      - name: Check Las Vegas dice, online room and TV mode
+        if: steps.scope.outputs.vegas_only == 'true'
+        run: |
+          node qa/vegas-dice.cjs
+          "$RUNNER_TEMP/qa/node_modules/.bin/firebase" emulators:exec --only auth,database --project demo-century "node qa/vegas-room.cjs && node qa/vegas-tv-room.cjs 5/5,2/4,1/2"
       - name: Check Luck be a Landlord on phone screens
         if: steps.scope.outputs.landlord == 'true'
         run: |
@@ -403,6 +421,8 @@ jobs:
             for f in tv-room.js cept-qr.js blackjack.html card-table.html tichu.html gostop.html; do test -s "$site/$f"; done
           elif [ "${{ steps.scope.outputs.catan_only }}" = true ]; then
             for f in tv-room.js tv-pad.html tv-pad-board.js cept-qr.js table-theme.css catan.html board-tv.html; do test -s "$site/$f"; done
+          elif [ "${{ steps.scope.outputs.vegas_only }}" = true ]; then
+            for f in tv-room.js cept-qr.js vegas-engine.js vegas.html board-tv.html tv-pad.html; do test -s "$site/$f"; done
           else
             test -f "$site/guseulbi.html"
           fi
@@ -413,7 +433,7 @@ jobs:
             node qa/spire-pages.cjs "$site/spire"
             cmp dist/spire/index.html "$site/spire/index.html"
           fi
-          if [ "${{ steps.scope.outputs.cards_only }}" = true ]; then node qa/table-assets.cjs "$site" --stamp; fi
+          if [ "${{ steps.scope.outputs.cards_only }}" = true ] || [ "${{ steps.scope.outputs.vegas_only }}" = true ]; then node qa/table-assets.cjs "$site" --stamp; fi
       - name: Stamp Culdcept scripts with this version
         if: steps.scope.outputs.overlay != 'true'
         run: node qa/stamp-cept.cjs dist "$GITHUB_SHA"

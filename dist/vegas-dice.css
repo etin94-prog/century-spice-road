@@ -1,0 +1,60 @@
+/* Las Vegas: dice with six real sides (vegas-dice.js). --die is the edge of a cube. */
+.vd{position:relative;display:inline-block;width:var(--die);height:var(--die);line-height:0;font-size:0;perspective:calc(var(--die)*7);--ink:#bd233a;--pip:#fff5de}
+.vd[data-player="1"]{--ink:#1759ae}.vd[data-player="2"]{--ink:#edb327;--pip:#291a12}.vd[data-player="3"]{--ink:#693e9e}.vd[data-player="4"]{--ink:#2b2a33}
+.vd .tilt,.vd .cube{position:absolute;inset:0;transform-style:preserve-3d}
+.vd .tilt{transform:rotateX(21deg) rotateZ(var(--turn,-6deg))}
+.vd .cube>i{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:12%;box-sizing:border-box;border-radius:17%;backface-visibility:hidden;
+  background:linear-gradient(135deg,#ffffff4d,#fff0 42%,#0003),var(--ink);box-shadow:inset 0 0 0 1.5px #ffffff4a,inset 0 0 calc(var(--die)*.16) #0006}
+.vd .cube b{width:78%;height:78%;margin:auto;border-radius:50%;background:var(--pip);box-shadow:inset 0 1px 2px #0007}
+.vd .cube>[data-n="1"]{transform:translateZ(calc(var(--die)/2))}
+.vd .cube>[data-n="6"]{transform:rotateY(180deg) translateZ(calc(var(--die)/2))}
+.vd .cube>[data-n="3"]{transform:rotateY(90deg) translateZ(calc(var(--die)/2))}
+.vd .cube>[data-n="4"]{transform:rotateY(-90deg) translateZ(calc(var(--die)/2))}
+.vd .cube>[data-n="2"]{transform:rotateX(90deg) translateZ(calc(var(--die)/2))}
+.vd .cube>[data-n="5"]{transform:rotateX(-90deg) translateZ(calc(var(--die)/2))}
+.vd [data-n="1"] b{grid-area:2/2}
+.vd [data-n]:not([data-n="1"]) b:nth-child(1){grid-area:1/1}.vd [data-n]:not([data-n="1"]) b:nth-child(2){grid-area:3/3}
+.vd [data-n="3"] b:nth-child(3),.vd [data-n="5"] b:nth-child(5){grid-area:2/2}
+.vd :is([data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(3){grid-area:1/3}.vd :is([data-n="4"],[data-n="5"],[data-n="6"]) b:nth-child(4){grid-area:3/1}
+.vd [data-n="6"] b:nth-child(5){grid-area:2/1}.vd [data-n="6"] b:nth-child(6){grid-area:2/3}
+
+/* The throw: a dark pool over the table, the dice, and what was rolled, number by number. Touching it skips to the result. */
+.vdThrow{position:fixed;z-index:9980;overflow:hidden;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.vdThrow .shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 48%,#080406e0,#080406a8 55%,#08040666)}
+.vdThrow .vd,.vdThrow .vdShadow{position:absolute;left:0;top:0;will-change:transform}
+.vdThrow .vdShadow{width:var(--die);height:var(--die);border-radius:50%;background:radial-gradient(#000c,#0000 68%)}
+.vdThrow .vd.still .cube>i[data-top]{box-shadow:inset 0 0 0 calc(var(--die)*.045) #ffe27a,0 0 calc(var(--die)*.3) #ffd75e}
+.vdThrow .vd.still .cube>i:not([data-top]){filter:brightness(.62)}
+.vdThrow .who{position:absolute;left:50%;top:10px;translate:-50% 0;margin:0;max-width:94%;padding:4px 16px;border-radius:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--seat,#333);color:#1b120c;font:800 clamp(15px,2.6vmin,24px)/1.3 system-ui,"Malgun Gothic",sans-serif}
+.vdThrow .sum{position:absolute;left:0;top:0;margin:0;white-space:nowrap;text-align:center;color:#ffe9ae;font:800 calc(var(--die)*.36)/1.1 system-ui,"Malgun Gothic",sans-serif;text-shadow:0 2px 4px #000}
+.vdThrow .sum b{color:#fff;font-size:1.25em}
+
+/* My dice in the hand, before a roll. */
+.vdHand{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--die)*.26);touch-action:none}
+html[data-table=vegas] #action.rollKey{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-height:64px;min-width:132px;flex:none;border-radius:16px;font-size:18px;line-height:1.2;box-shadow:0 4px 0 #8a6a35,0 8px 14px #0007}
+#action.rollKey small,.padRoll small{display:block;font-size:12.5px;font-weight:600;opacity:.85}
+#action.rollKey:active,#action.rollKey.held{translate:0 3px;box-shadow:0 1px 0 #8a6a35}
+#dice.rolling>*{visibility:hidden}
+
+/* Bills already won: face down for everybody but their owner. */
+.purse{display:inline-flex;align-items:center;gap:5px;min-height:20px;margin-left:auto;font-weight:700;white-space:nowrap}
+.purse .backs{display:inline-flex}.billBack{display:inline-block;width:30px;height:15px;flex:none}
+.billBack svg{display:block;width:100%;height:100%}
+.purse .backs .billBack+.billBack{margin-left:-22px}
+.purse[data-n="0"]{opacity:.45}
+.billGhost{position:fixed;z-index:9975;pointer-events:none;perspective:600px}
+.billGhost>span{position:absolute;inset:0;transform-style:preserve-3d}
+.billGhost>span>*{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;rotate:none!important;backface-visibility:hidden}
+.billGhost>span>.billBack{transform:rotateY(180deg)}
+#casinos em.taken{opacity:.28}
+html:has(.rollKey.held,.vdHand.held) .craft-lens{display:none!important}
+/* They arrive by the throw, so the tray has no tumble of its own. */
+html[data-table=vegas] #dice .vegas-die{animation:none}
+html[data-table=vegas]:not([data-tv]) #table #seats .seat{flex:1 1 0;min-width:0;align-content:start}
+html[data-table=vegas]:not([data-tv]) #table #seats .purse{flex-wrap:wrap;margin-left:0;gap:0 5px;font-size:12px;min-height:17px}
+html.table-wide[data-shelf=vegas]:not([data-tv]) #table #seats .seat{flex:1 1 30%!important;gap:1px 5px}
+html.table-wide[data-shelf=vegas]:not([data-tv]) #table #seats:has(.seat:nth-child(5)) .reserve{flex-wrap:nowrap}
+html.table-wide[data-shelf=vegas]:not([data-tv]) #table #seats:has(.seat:nth-child(5)) .reserve svg{width:11px;height:12px;margin-right:-2px}
+@media(orientation:portrait){.purse .backs .billBack:nth-child(n+3){display:none}}
+.billGhost .vegas-bill{display:grid!important;place-items:center;overflow:hidden;border-radius:4px;border:2px solid #ede2c0;box-sizing:border-box;background:#f9eccd!important;filter:none!important}
+.billGhost .vegas-bill svg{position:absolute;inset:0;width:100%;height:100%}.billGhost .vegas-bill b{position:relative;padding:0 3px;border-radius:4px;background:#fff4d8ee;color:var(--ink);font:700 16px/1.1 Georgia,serif}
