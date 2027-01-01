@@ -977,9 +977,9 @@ details summary { cursor:pointer }
 body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art {width:23px}
 
 /* Illustrated collectibles */
-.print-art.rare-art {background-size:600% 600%;background-image:url('./insider-rare.webp')}
+.print-art.rare-art {background-size:600% 600%;background-image:url('./insider-rare.webp?v=48')}
 .faces-art {background-image:url('./insider-faces.webp')}
-.badges-art {background-image:url('./insider-badges.webp')}
+.badges-art {background-image:url('./insider-badges.webp?v=48')}
 .faces-art,.badges-art {
   background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
   vertical-align:middle; flex:none; pointer-events:none;
@@ -1014,7 +1014,7 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 .deck-tab[data-tab="all"]::before {width:28px;height:39px}
 .market-art,.final-art {
   border-radius:7px; image-rendering:pixelated;
-  background:#07100f url('./insider-shop.webp') center 46% / cover no-repeat;
+  background:#07100f url('./insider-shop.webp?v=48') center 46% / cover no-repeat;
   box-shadow:inset 0 0 0 1px #ffd97480;
 }
 .final-art {
@@ -1088,7 +1088,7 @@ body.force-landscape .q-card .print-art,body.force-landscape .d-card .print-art 
 .hero-banner {grid-template-columns:34% minmax(0,1fr);background:linear-gradient(110deg,#114233,#031a13 66%);padding:10px}
 .hero-art {aspect-ratio:758/500;object-fit:cover;max-width:none}
 .hero-copy h1 {font-size:clamp(22px,3vw,36px);text-shadow:2px 3px #076947,0 0 13px #11ff9b55}
-.crt-frame {background:linear-gradient(#00120ac2,#00120a78),url('./insider-board.webp') center / 100% 100% #03160b}
+.crt-frame {background:linear-gradient(#00120ac2,#00120a78),url('./insider-board.webp?v=48') center / 100% 100% #03160b}
 .queue-combo-banner {font-size:clamp(17px,4vw,27px);animation-duration:.3s}
 .queue-combo-banner b,.q-card.active-tick .q-trig {background:#ffda61;color:#37143c;text-shadow:none;border-radius:4px;padding:1px 4px}
 @media(max-width:720px) {
@@ -1283,7 +1283,7 @@ dialog.album-viewer::backdrop {background:#030816d9}
 .char-grid .char-card.selected,.diff-row .selected {background:#513444;border-color:#ffdc80;color:#ffe99b;box-shadow:0 3px #ac6346}
 .diff-row {display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
 .diff-row .diff-btn {display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 2px 8px;font-size:12px;flex-direction:column}
-.deck-inside {background:linear-gradient(#041711cb,#02130be8),url('./insider-board.webp') center/cover}
+.deck-inside {background:linear-gradient(#041711cb,#02130be8),url('./insider-board.webp?v=48') center/cover}
 .deck-grid {grid-template-columns:repeat(auto-fill,minmax(74px,1fr));padding-bottom:5px}
 .deck-tile {min-height:78px;border-radius:6px;box-shadow:0 3px #0009}
 .deck-tile .print-art {width:39px}
@@ -1324,7 +1324,7 @@ dialog#modal .album-tools {top:35px}
 }
 
 /* Market bulletins, guide panels and Friday statements */
-.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./insider-events.webp') no-repeat;background-size:400% 400%}
+.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./insider-events.webp?v=48') no-repeat;background-size:400% 400%}
 .news-sheet {display:grid;gap:10px}
 .news-sheet article,.field-guide article,.settings-head {
   display:flex;align-items:center;gap:12px;padding:12px;
@@ -2066,8 +2066,8 @@ div.perk-slot:empty:after{content:"◇";color:#58827970}
 }
 @keyframes metal-light{50%{filter:brightness(1.4) drop-shadow(0 0 2px #ffd890)}}
 
-.crt-frame{background:linear-gradient(135deg,#020e13c9,#07231fcc),url('./insider-board.webp') center/cover #061815}
-.am-inside:has(.supply-toggle){background:linear-gradient(#051715ed,#050e19d9),url('./insider-board.webp') center/cover}
+.crt-frame{background:linear-gradient(135deg,#020e13c9,#07231fcc),url('./insider-board.webp?v=48') center/cover #061815}
+.am-inside:has(.supply-toggle){background:linear-gradient(#051715ed,#050e19d9),url('./insider-board.webp?v=48') center/cover}
 .supply-toggle{flex:none;min-width:0}
 .am-inside .supply-toggle .market-art{display:flex;gap:6px;align-items:center;height:clamp(40px,7vh,76px);padding:5px 10px;background-position:center 45%;background-size:cover;color:#ffe29d;text-shadow:0 2px 3px #000;font:bold 14px system-ui;box-shadow:inset 80px 0 48px #031426ed,inset -72px 0 48px #031426ed}
 .supply-toggle summary:before{content:'▸'}
@@ -2129,3 +2129,18 @@ div.perk-slot:empty:after{content:"◇";color:#58827970}
 @media (orientation:landscape) and (min-height:620px){
  .queue-row .engraving .story,.hand .engraving .story{display:inline}
 }
+
+/* Full-art editions */
+.jr-gem{background:#120f26 url("./insider-legends.webp?v=48") no-repeat;background-size:300% 300%;aspect-ratio:1;border-radius:16%;box-shadow:inset 0 0 0 1px #ffd581,0 2px 5px #080616}
+.constellation.raid-fx:not(.cinematic) .jr-gem{width:min(32vw,25vh,168px)}
+.print-art.foil,.badges-art,.bulletin-art{image-rendering:auto}
+.print-art.foil .engraving .story{opacity:.24}
+.print-art.foil .engraving{opacity:.78}
+.report-inside{background:linear-gradient(115deg,#041713e8,#101322de),url("./insider-board.webp?v=48") left center/cover}
+.am-inside:has(.supply-toggle){background:linear-gradient(#041716ba,#050d18eb),url("./insider-shop.webp?v=48") 15% center/cover}
+@media(orientation:portrait){.crt-frame{background-position:15% center}}
+
+/* Record replay has room for full art without covering live trades. */
+.raid-fx.legend-replay{top:12%;flex-direction:column;background:linear-gradient(155deg,#242554,#100c21 70%);padding:12px;gap:12px;border-radius:12px}
+.raid-fx.constellation.legend-replay .jr-gem{width:min(70vw,54dvh,360px);border-radius:8px;box-shadow:inset 0 0 0 2px #ffe5a6,0 0 14px #ffc26955}
+@media(max-height:470px){.raid-fx.legend-replay{top:8%;flex-direction:row}}

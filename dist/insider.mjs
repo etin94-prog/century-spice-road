@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=47';
+import * as Campaign from './insider-campaign.mjs?v=48';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=47';
+} from './insider-data.mjs?v=48';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=47';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=47';
-import { createInsiderSave } from './insider-save.mjs?v=47';
-import { createTradingAudio } from './insider-audio.mjs?v=47';
+} from './insider-engine.mjs?v=48';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=48';
+import { createInsiderSave } from './insider-save.mjs?v=48';
+import { createTradingAudio } from './insider-audio.mjs?v=48';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -251,7 +251,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=47'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=48'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -480,7 +480,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v47 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v48 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -1893,27 +1893,10 @@ function backControl(){
   return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성','일식','극광'][meta.backStyle||0]+'</button>';
 }
 // Nine legend illustrations in a shared engraved setting.
-const crestPaths=[
-  'M18 43L26 26L32 39L51 31L62 41L74 38L64 51H53L46 62H34L43 47L31 48L27 44L23 52L16 52ZM26 64A9 9 0 1 0 26 82A9 9 0 1 0 26 64M59 64A9 9 0 1 0 59 82A9 9 0 1 0 59 64M63 31L83 21L79 32L64 36ZM69 48L87 37L82 49L67 54',
-  'M14 60L48 68L86 55L74 72L40 81L24 74ZM50 18L76 49L53 56ZM45 24L43 60L19 53ZM49 12H69L62 18H49',
-  'M55 11L18 57L46 54L38 89L83 38L55 42L72 11ZM18 29H34L27 36H9ZM66 64H92L82 71H60Z',
-  'M11 20Q20 45 42 36L51 45L60 36Q80 45 89 20Q99 53 70 56L60 79H40L30 56Q1 53 11 20ZM36 50L46 52L45 59ZM64 50L54 52L55 59ZM44 70H56V74H44Z',
-  'M14 26L50 12L86 26L77 78L58 86L64 51L50 64L36 51L42 86L23 78ZM23 42L44 45L41 53ZM77 42L56 45L59 53Z',
-  'M32 54V24Q36 17 41 24V45H44V15Q49 9 53 15V44H56V20Q61 14 65 21V47H68V29Q73 24 77 30V60L61 84H39L17 54Q18 43 32 54ZM39 56H66V64H39Z',
-  'M12 27L32 42H56L68 32L87 29L78 46L85 55L66 59L56 53L56 77H47L43 58L31 60L21 78H11L22 53ZM65 29L53 15L57 31ZM79 26L89 12L88 26Z',
-  'M19 66L27 28L39 21L46 29H62L70 21L81 28L83 60L73 80L49 86L29 79ZM31 43L46 49L41 54ZM71 43L55 49L60 54ZM42 64L51 60L62 64L51 75Z',
-  'M50 43C5 -8 -11 108 50 57C111 108 95 -8 50 43ZM43 50Q16 25 16 50Q16 75 43 50ZM57 50Q84 25 84 50Q84 75 57 50ZM44 13H56V25H44ZM44 75H56V87H44Z'
-];
 const jewelTones=['#ef7044','#34d8c3','#869cff','#ed465e','#a990ff','#4dceff','#ffb128','#5a96ff','#d35dff'];
 function legendSigil(id) {
-  const ink=jewelTones[id],shape=crestPaths[id];
-  const repeat=(n,draw)=>Array.from({length:n},(_,k)=>'<g transform="rotate('+360*k/n+' 50 50)">'+draw+'</g>').join('');
-  const rays=repeat(16,'<path d="M50 50L46 9L50 4L54 9Z" fill="'+ink+'" opacity=".3"/><path d="M50 8L48 13L50 16L52 13Z" fill="#fff5bf"/>');
-  const gems=repeat(4,'<path fill="#ffd77a" d="M28 7L43 4L50 0L57 4L72 7L55 7L50 13L45 7Z"/><path fill="'+ink+'" d="M50 2L54 5L50 10L46 5Z"/>');
-  const icon=(fill,stroke,y)=>'<path fill-rule="evenodd" transform="translate(0 '+y+')" fill="'+fill+'" stroke="'+stroke+'" stroke-linejoin="round" stroke-width="1.8" d="'+shape+'"/>';
-  return '<svg class="jr-gem" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#101329" stroke="#db9736" stroke-width="2"/>'+rays+
-    '<circle cx="50" cy="50" r="38" stroke="'+ink+'" stroke-width="1" fill="none"/>'+gems+
-    '<g transform="translate(10 10) scale(.8)">'+icon('#592448','#080e22',4)+icon(ink,'#fff1a1',1)+icon('#fff8b7','#d37a2a',-2)+'</g></svg>';
+  const x=id%3*50, y=Math.floor(id/3)*50;
+  return '<span class="jr-gem" aria-hidden="true" style="background-position:'+x+'% '+y+'%"></span>';
 }
 const trimPaths=[
  'M0 27V0H27L17 3H6L3 17ZM6 6L17 9L9 17ZM8 8L10 14L14 10Z',
@@ -2042,7 +2025,7 @@ document.addEventListener('click',event=>{
   const replay=event.target.closest('[data-star]');
   if(!replay)return;
   const id=Number(replay.dataset.star);
-  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation',1700);
+  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation legend-replay',3000);
 });
 function flashRun(run,rep,profit) {
   const b=Campaign.encounter(run), r=rep?.campaign;
