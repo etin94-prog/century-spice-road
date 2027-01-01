@@ -71,6 +71,35 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.p.evaluate(() => push());
     await x.show("pad0");
     assert.equal(await a.locator(".map").isVisible(), false, "the island is folded away");
+    // Every development card is played by taps alone, before and after the roll; when none can be, the key says why.
+    const hold = (dev, fresh, rolled, played = false) => x.tv.evaluate((v) => { Object.assign(state, { phase: "turn", turn: 0, rolled: v.rolled, dice: v.rolled ? [3, 3] : [], played: v.played }); Object.assign(state.players[0], { dev: v.dev, fresh: v.fresh }); }, { dev, fresh, rolled, played }).then(() => x.p.evaluate(() => push()));
+    const none = [0, 0, 0, 0, 0], useKey = a.getByRole("button", { name: /^발전 카드 사용/ }), use = () => a.locator(".cardDialog").getByRole("button", { name: "사용하기" }).tap();
+    const before = await x.tv.evaluate(() => structuredClone(state));
+    for (const [n, [k, phase]] of [[0, "robber"], [2, "freeRoad"], [3, "plenty"], [4, "monopoly"]].entries()) for (const rolled of [true, false]) {
+      await hold(none.map((_, r) => +(r === k)), none, rolled);
+      await (n % 2 ? a.locator("#dev .tells").first() : useKey).tap(); // from the key, or from the card itself
+      if (!n && rolled) await x.shot("use", "pad0");
+      await use();
+      await x.p.waitForFunction((phase) => tv.test.table().phase === phase && tv.test.table().played, phase);
+    }
+    await hold([1, 1, 0, 0, 1], none, true);
+    await useKey.tap();
+    assert.equal(await a.locator("#controls .ccPick .ccCard").count(), 2);
+    await x.shot("use-many", "pad0");
+    await a.locator('#controls .ccPick [aria-label^="독점"]').tap();
+    await use();
+    await x.p.waitForFunction(() => tv.test.table().phase === "monopoly");
+    for (const [dev, fresh, played, why] of [[none, [1, 0, 0, 0, 0], false, /다음 내 차례부터/], [[1, 0, 0, 0, 0], none, true, /한 차례에 한 장만/]]) {
+      await hold(dev, fresh, true, played);
+      assert(await useKey.isDisabled());
+      assert.match(await useKey.textContent(), why);
+      if (played) await a.locator("#dev .tells").first().tap(); // a card that has just come is open already
+      assert.equal(await a.locator(".cardDialog").getByRole("button", { name: "사용하기" }).count(), 0);
+      await x.shot("use-not", "pad0");
+      await a.locator(".cardDialog").getByRole("button", { name: "닫기" }).tap();
+    }
+    await x.tv.evaluate((s) => { state.players[0].army = s.players[0].army; state.awards = s.awards; }, before);
+    await hold(before.players[0].dev, before.players[0].fresh, true);
     await a.getByRole("button", { name: "플레이어 교환" }).tap();
     await a.locator("#tvTrade .who").first().tap();
     await a.locator('#tvTrade [aria-label^="주는 카드 목재"]').tap();
@@ -141,6 +170,25 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     assert(await x.tv.evaluate(() => document.querySelectorAll("#board .closed").length === Catan.closed(state).length && Catan.closed(state).length > 0));
   };
   // The small life on the shared island: it is there, rests during a throw, goes with its key and follows the slant.
+  const progress = async (x) => {
+    // Progress cards are played from the card itself: at once, or with only the choices of that card.
+    const [a] = x.pads;
+    for (const [card, track] of [["mining", 1], ["resourceMonopoly", 0], ["alchemy", 1]]) {
+      await x.tv.evaluate(([card, track]) => { Object.assign(state, { phase: "turn", turn: 0, rolled: card !== "alchemy", dice: card === "alchemy" ? [] : [3, 3], log: ["-"] }); state.players[0].progress = [{ track: 0, card: "merchantFleet" }, { track, card }]; }, [card, track]);
+      await x.p.evaluate(() => push());
+      await x.show("pad0");
+      const open = a.locator(".cardDialog");
+      if (await open.count()) await open.getByRole("button", { name: "닫기" }).tap(); // it has just come
+      await a.locator("#dev .tells").last().tap();
+      await open.getByRole("button", { name: "사용하기" }).tap();
+      if (card !== "mining") {
+        const many = await a.locator("#controls select option").count();
+        assert.equal(many, card === "alchemy" ? 36 : 5, card + ": " + many);
+        await a.getByRole("button", { name: "선택 확정" }).tap();
+      }
+      await x.p.waitForFunction(() => tv.test.table().players[0].progress.every((c) => c.card === "merchantFleet"));
+    }
+  };
   const life = async (x) => {
     const T = x.tv, figures = () => T.locator(".tvLife canvas").count(), tools = () => T.evaluate(() => BoardTv.tools().map((t) => t[0])), press = (name) => T.evaluate((name) => BoardTv.tools().find((t) => t[0] === name)[1](), name);
     // Nothing to press lies over the map: these keys are in the bar above it.
@@ -390,6 +438,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       if (mode === "classic") await trade(x);
     }, mode === "classic")),
     ...["classic", "sea", "knights"].map((mode) => () => table("life-" + mode, "catan.html", mode, 4, [390, 760], life, true)),
+    () => table("progress", "catan.html", "knights", 3, [390, 760], async (x) => { await x.until(0); await progress(x); }),
   ];
   // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.
   if (!only) jobs.push(async () => {

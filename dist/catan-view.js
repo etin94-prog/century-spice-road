@@ -330,6 +330,22 @@ $('board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.close
 // and card faces for choices that name a resource.
 function ccNote(text){const p=document.createElement('p');p.className='ccLabel';p.textContent=text;return p;}
 function ccRow(cls,...cardsIn){const d=document.createElement('div');d.className='ccRow'+(cls?' '+cls:'');d.append(...cardsIn);return d;}
+// A held card opens large with what it does, and is played from there.
+let heldCard=null;
+function openDev(s,seat,k){
+  const move=()=>actions.find(a=>a[0]==='card'&&a[1]===k);
+  CatanTrade.devCard(s,seat,k,'',move()?()=>{const a=move();if(a)act(a);}:null);
+}
+function openProgress(c,idx){
+  const moves=()=>actions.filter(a=>['progress','alchemy'].includes(a[0])&&a[1]===idx);
+  CatanTrade.progressCard(c,'',moves().length?()=>{const all=moves();if(all.length===1)act(all[0]);else if(all.length){selected=all[0][0];heldCard=idx;aim=cam=null;render();}}:null);
+}
+// Development cards that cannot be played now, and why.
+function unplayable(s,i,kinds){
+  const p=s.players[i],held=n=>n.some((v,k)=>v&&k!==1);
+  if(s.mode==='knights'||kinds.includes('card')||!held(p.dev)&&!held(p.fresh))return '';
+  return s.played?'한 차례에 한 장만 쓸 수 있습니다':held(p.dev)?'지금은 놓을 자리나 받을 자원이 없습니다':'이번 차례에 산 카드는 다음 내 차례부터 쓸 수 있습니다';
+}
 function showHand(s,visible,actor,ck){
   const box=$('hand'),dev=$('dev');
   if(visible<0){
@@ -351,7 +367,7 @@ function showHand(s,visible,actor,ck){
       t.append(pips);tracks.append(t);
     });
     const tints=['#d6a83c','#4e9a52','#3f6fb0'];
-    const held=q.progress.map(c=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}),()=>CatanTrade.progressCard(c)));
+    const held=q.progress.map((c,idx)=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}),()=>openProgress(c,idx)));
     const piles=s.progressDecks.map((d,k)=>CatanCards.pile(d.length,CatanCities.tracks[k]+' 진보 카드 더미',tints[k]));
     // The three draw decks get their own row; the held progress cards form a hand below them.
     dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장 · 누르면 설명':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
@@ -360,7 +376,7 @@ function showHand(s,visible,actor,ck){
   const won=CatanTrade.awards(s).filter(k=>s.awards[k]===visible).map(k=>CatanTrade.award(s,k,false));
   const owned=cards.map((c,k)=>{
     const fresh=q.fresh[k],n=q.dev[k]+fresh;
-    return n?CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}),()=>CatanTrade.devCard(s,visible,k)):null;
+    return n?CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}),()=>openDev(s,visible,k)):null;
   }).filter(Boolean);
   dev.replaceChildren(ccNote('발전 카드'+(owned.length?' · 누르면 설명':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
 }
@@ -434,22 +450,29 @@ function render(){
     const group=actions.filter(a=>a[0]===k),add=(fn,cls='')=>keys.append(actionKey(k,i,fn,cls));
     if(incoming)continue;
     if(group[0].length===1){add(()=>act(group[0]),k==='roll'?'primary rollKey':k==='end'?'endKey':'');continue;}
-    if(choosable.length>1)add(()=>{selected=k;aim=cam=null;render();},selected===k?'active':'');
+    if(k==='card'&&group.length===1){add(()=>openDev(s,i,group[0][1]));continue;}
+    if(choosable.length>1)add(()=>{selected=k;heldCard=aim=cam=null;render();},selected===k?'active':'');
   }
   // The cards for it are there, but the rules do not allow it: a key that says why, instead of none at all.
   if(interactive&&s.phase==='turn'&&kinds.includes('end'))for(const [k,why] of unbuildable(s,i,kinds)){
     const b=actionKey(k,i,null,'');b.disabled=true;b.append(Object.assign(document.createElement('small'),{textContent:why}));
     keys.insertBefore(b,keys.querySelector('.endKey'));
   }
+  const idle=interactive&&s.phase==='turn'?unplayable(s,i,kinds):'';
+  if(idle){const b=actionKey('card',i,null,'');b.disabled=true;b.append(Object.assign(document.createElement('small'),{textContent:idle}));keys.insertBefore(b,keys.querySelector('.endKey'));}
   if(keys.firstChild)bar.append(keys);
   // Trading has a panel of its own; a phone at a TV table gives it the place of the map (board-tv.js).
   const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
   if(trading&&window.BoardTv?.mode!=='pad'){const panel=document.createElement('section');bar.append(panel);tradePanel(panel);}
   const robbed=actions.filter(a=>a[0]==='steal');
   if(robbed.length)bar.append(CatanTrade.victims(s,robbed.map(a=>a[1]),j=>act(['steal',j])));
-  else if(!trading&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
+  else if(selected==='card'){
+    const pick=ccRow('ccPick',...actions.filter(a=>a[0]==='card').map(([,k])=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],cards[k],null,{label:cards[k]}),()=>openDev(s,i,k))));
+    pick.prepend(ccNote('사용할 카드를 누르세요'));bar.append(pick);
+  }else if(!trading&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
     const group=document.createElement('div'),select=document.createElement('select');group.className='group';select.setAttribute('aria-label',label[selected]);
-    actions.forEach((a,j)=>{if(a[0]===selected)select.add(new Option(optionText(a),j));});
+    if(!actions.some(a=>a[0]===selected&&a[1]===heldCard))heldCard=null;
+    actions.forEach((a,j)=>{if(a[0]===selected&&(heldCard==null||!['progress','alchemy'].includes(selected)||a[1]===heldCard))select.add(new Option(optionText(a),j));});
     group.append(select,button('선택 확정',()=>act(actions[+select.value])));
     const faces=cardChoices(select,p);if(faces)bar.append(faces);
     // On the island itself the list is only a second way in.

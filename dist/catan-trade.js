@@ -181,14 +181,15 @@ const CatanTrade=(()=>{
     treason:'상대 한 명이 기사 하나를 내놓고, 나는 같은 힘의 기사를 놓습니다.',
     wedding:'나보다 점수가 높은 사람마다 카드 2장을 내게 줍니다.',
   };
-  // face: a card element. note: whether it can be used now.
-  function explain(face,title,text,note='',lead=''){
+  // face: a card element. note: whether it can be used now. use: plays it, if it can be.
+  function explain(face,title,text,note='',lead='',use=null){
     document.querySelector('.cardDialog')?.remove();
     const d=el('dialog','costDialog cardDialog'),shut=key('닫기',()=>d.close(),'primary'),words=el('div','cardWords');
     words.append(...(lead?[el('small','',lead)]:[]),el('h2','',title),el('p','',text),...(note?[el('p','cardNote',note)]:[]));
     face.classList.add('cardLarge');
     const body=el('div','cardBody');body.append(face,words);
-    d.append(body,shut);d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close();};
+    const keys=el('div','cardKeys');if(use){shut.className='';keys.append(key('사용하기',()=>{d.close();use();},'primary'));}keys.append(shut);
+    d.append(body,keys);d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close();};
     document.body.append(d);d.showModal();return d;
   }
   // A held card that tells what it does when it is touched.
@@ -197,14 +198,14 @@ const CatanTrade=(()=>{
     card.onclick=show;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};
     return card;
   }
-  function devCard(s,j,k,lead=''){
+  function devCard(s,j,k,lead='',use=null){
     const q=s.players[j],kind=CatanCards.devKinds[k],title=Catan.cards[k];
-    const note=k===1?'':q.dev[k]?(s.turn!==j?'내 차례에 사용할 수 있습니다.':s.played?'이번 차례에는 이미 한 장을 사용했습니다.':'지금 차례에 사용할 수 있습니다.'):'이번 차례에 산 카드는 다음 내 차례부터 사용할 수 있습니다.';
-    return explain(CatanCards.emblemCard(kind,title,null,{label:title}),title,DOES[kind],note,lead);
+    const note=k===1?'':q.dev[k]?(s.turn!==j?'내 차례에 사용할 수 있습니다.':s.played?'발전 카드는 한 차례에 한 장만 사용할 수 있습니다. 다음 내 차례에 사용하세요.':use?'지금 사용할 수 있습니다.':s.phase!=='turn'?'지금 하던 일을 먼저 마치세요.':'지금은 놓을 자리나 받을 자원이 없습니다.'):'이번 차례에 산 카드는 다음 내 차례부터 사용할 수 있습니다.';
+    return explain(CatanCards.emblemCard(kind,title,null,{label:title}),title,DOES[kind],note,lead,use);
   }
-  function progressCard(c,lead=''){
+  function progressCard(c,lead='',use=null){
     const title=CatanCities.names[c.card];
-    return explain(CatanCards.emblemCard(CatanCards.trackKinds[c.track],title,null,{label:title}),title,DOES[c.card],'',lead||CatanCities.tracks[c.track]+' 진보 카드');
+    return explain(CatanCards.emblemCard(CatanCards.trackKinds[c.track],title,null,{label:title}),title,DOES[c.card],use?'지금 사용할 수 있습니다.':'',lead||CatanCities.tracks[c.track]+' 진보 카드',use);
   }
   return {DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get waiting(){return !!t?.sent;}};
 })();

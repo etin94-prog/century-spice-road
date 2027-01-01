@@ -358,5 +358,8 @@ header > a[href^="index.html"] { display: inline-flex; align-items: center; min-
 .ccDev.tells { cursor: pointer; } .ccDev.tells:focus-visible { outline: 3px solid #ffe27a; outline-offset: 2px; }
 .cardDialog { width: min(600px, 94vw); padding: 14px; } .cardBody { display: grid; grid-template-columns: minmax(104px, 34%) 1fr; gap: 16px; align-items: center; } .cardBody .cardLarge { width: 100%; max-width: min(190px, calc((100dvh - 120px) * .7)); justify-self: center; }
 .cardWords h2 { margin: 2px 0 6px; font-size: 24px; } .cardWords p { margin: 0; font-size: 18px; line-height: 1.5; } .cardWords small { color: #ffe08a; font-size: 15px; font-weight: 700; } .cardWords .cardNote { margin-top: 8px; color: #cfe3d6; font-size: 15px; }
-.cardDialog > button { min-height: 46px; color: #22190a; font-size: 18px; font-weight: 700; } .cardDialog[open] .cardLarge { animation: cardUp .32s cubic-bezier(.2,.9,.3,1.2) both; } @keyframes cardUp { from { transform: translateY(26px) scale(.7); opacity: 0; } }
+.cardKeys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 12px; } .cardKeys button:not(.primary) { color: #f7efdf; }
+.cardKeys button { min-height: 52px; font-size: 18px; font-weight: 700; } .cardDialog[open] .cardLarge { animation: cardUp .32s cubic-bezier(.2,.9,.3,1.2) both; } @keyframes cardUp { from { transform: translateY(26px) scale(.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cardDialog[open] .cardLarge { animation: none; } }
+#controls .ccPick .ccNote { grid-column: 1 / -1; margin: 0; }
+.cardKeys .primary { color: #22190a; }
