@@ -737,6 +737,46 @@ test('진화 9종 조건과 도감 기록',()=>{
     assert.equal(m.trophies.evolved[n],1);
   }
 });
+test('은관 경로 조건과 기존 저장 분리',()=>{
+  for(const [hero,[target,path,days]] of Object.entries(C.silver)){
+    const r={character:hero,characterId:hero,campaign:{xp:[0,0,0]},arc:{season:2,relay:true,mode:1,count:target}};
+    assert.equal(C.objective(r).target,target);
+    if(days){
+      r.campaign.xp[path]=days-1;
+      assert.equal(C.objective(r).done,false);
+      if(hero==='income'){
+        r.arc.count=8;
+        assert.equal(C.objective(r).done,true);
+        r.arc.count=target;
+      }
+      r.campaign.xp[path]++;
+    }
+    assert.equal(C.objective(r).done,true);
+    r.arc.count--;
+    assert.equal(C.objective(r).done,false);
+    delete r.arc.relay;
+    assert.equal(C.objective(r).target,C.destinies[hero][2]);
+  }
+});
+test('교대는 다른 경로를 키우고 집중과 주간 한도를 공유',()=>{
+  const r={week:5,totalWeeks:8,day:1,dayInWeek:2,focusPath:3,arc:{season:2,relay:true},
+    campaign:{week:5,xp:[3,6,6],green:true,hit:0,route:0,spent:0}};
+  const close=x=>C.resolveCampaign(r,[true,true,false],x,false);
+  const a=close(-500);
+  assert.equal(a.route,1);
+  assert.equal(a.relayBonus,100);
+  assert.equal(a.skill,false);
+  assert.equal(r.arc.seal,1);
+  assert.equal(close(100).relayHit,false);
+  r.focusPath=1;
+  assert.equal(close(100).finisher,null);
+  r.focusPath=3;r.week=6;
+  close(100);
+  assert.equal(close(100).relayHit,true);
+  assert.equal(r.arc.seal,1);
+  assert.equal(C.finishWeek({...r,totalWeeks:4}),3);
+  assert.equal(C.finishWeek({...r,totalWeeks:4,arc:{season:2}}),5);
+});
 test('왕중왕 주력과 보조 경로는 둘 다 필요하고 첫 진화는 하루만 인정',()=>{
   for(const [id,[,,count]] of Object.entries(C.destinies)){
     const [route,days,support]=C.signatures[id];

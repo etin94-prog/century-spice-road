@@ -154,11 +154,29 @@ export const signatures={
   limitless: [2, 14, 10],
 };
 export const finishers=['연승 · 연속 흑자 시 수익 +5%','재정비 · 경로 교체 시 토큰 +2','협공 · 복합 발동 시 추가 피해 +1'];
+// Silver contracts are separate from the bronze and gold records.
+export const silver={
+  ape: [18],
+  flies: [5, 1, 4],
+  limitless: [6, 2, 9],
+  black_swan: [14],
+  hand: [8],
+};
+export function silverText(id){
+  const [target,route,days]=silver[id]||[destinies[id][2]];
+  const task=destinies[id][1];
+  const unit=task.endsWith('날')||task.endsWith('금요일')?'일':task.endsWith('타입')?'종':'회';
+  return task+' '+target+unit+(days?' · '+paths[route][0]+' '+days+'일'+(id==='income'?' (금요일 8회면 면제)':''):'');
+}
 export function objective(run) {
   const [title,task,current]=destinies[run.characterId]||['','',1];
   const id=run.characterId;
   const modern=run.arc?.season===2;
-  const target=modern?current:legacyTargets[id]??current;
+  const [target,side,quota]=run.arc?.relay && run.arc.mode===1 && silver[id]
+    ? silver[id] : [modern?current:legacyTargets[id]??current];
+  const earned=run.campaign?.xp?.[side]||0;
+  const exempt=id==='income' && run.arc?.count>=8;
+  const sideText=quota?paths[side][0]+' '+earned+'/'+quota+'일'+(id==='income'?(exempt?' · 면제':' · 금요일 8회면 면제'):''):'';
   const count=run.arc?.count||0;
   const trained=(run.campaign?.xp||[]).filter(x=>x>=3).length;
   const mode=run.arc?.mode||0;
@@ -170,7 +188,7 @@ export function objective(run) {
   const needOther=Math.max(0,support-other);
   const hint=needMain+needOther===0?'경로 완성':!needMain?'주력 완료 · 다른 경로로 전환':!needOther?'보조 완료 · '+paths[route][0]+' 집중':'주력 '+needMain+'일 · 보조 '+needOther+'일 남음';
   const qualified=modern ? other>=support && progress>=days : trained===3 || (trained>=2 && evolved);
-  return {title,task,target,count,paths:trained,mode,evolved,route,days,support,other,progress,modern,hint,done:count>=target && (mode!==2 || qualified)};
+  return {title,task,target,count,paths:trained,mode,evolved,route,days,support,other,progress,modern,hint,sideText,done:(!quota || earned>=quota || exempt) && count>=target && (mode!==2 || qualified)};
 }
 export function chronicle(run,result,event){
   const arc=run.arc;
@@ -241,14 +259,17 @@ export function phaseInfo(run) {
   const rules=['연속 수익에 약점 공략까지 해야 돌진 보너스','방벽 재생 · 둘째 경로 없으면 최대 1피해','다른 경로로 복합 발동 시 피해 +1','단일 경로 반복 시 피해 −1 (전술·희귀 제외)','흑자 복합 발동 시 추가 피해 +1','흑자 경로 교체 시 피해 +1 · 수수료 12%'];
   return {stage,index,rule:rules[index],active:!!run.arc && hit<hp && stage===(index===5?3:2)};
 }
+export const finishWeek=run=>run.arc?.relay && run.totalWeeks<=5 ? run.totalWeeks-1 : 5;
 export function resolveCampaign(run, active, gain, rare) {
   const p = run.campaign ??= {xp:[0,0,0],week:0,hit:0,daily:0};
   const b = encounter(run);
   const {id,hp} = weekBoss(run);
   if (p.week!==run.week) { p.week=run.week; p.hit=0; p.legend=false; p.green=false; p.open=false; p.route=-1; p.spent=0; p.premium=0; }
   // Focus breaks ties without wasting days that only qualify for another path.
+  const relay=run.arc?.relay && run.week>=finishWeek(run) && run.focusPath===3;
+  const alternate=relay && active.some((on,n)=>on && n!==p.route);
   const route = active[run.focusPath] ? run.focusPath : active.reduce((best,on,i)=>
-    on && (best<0 || p.xp[i]<p.xp[best]) ? i : best,-1);
+    on && (!alternate || i!==p.route) && (best<0 || p.xp[i]<p.xp[best]) ? i : best,-1);
   const before = rank(p.xp[route]);
   if (route>=0) p.xp[route]++;
   const level = rank(p.xp[route]);
@@ -298,12 +319,23 @@ export function resolveCampaign(run, active, gain, rare) {
   }
   // One finisher per week across all paths. Only the first one defines this run's seal.
   let finisher=null;
-  if(run.arc?.season===2 && run.week>=5 && p.finishWeek!==run.week && level===3 && run.focusPath===route){
+  if(run.arc?.season===2 && run.week>=finishWeek(run) && p.finishWeek!==run.week && level===3 && run.focusPath===route){
     if([p.green && gain>0, switchPath, multi && attack<boundary-p.hit && (!b.hard || gain>0)][route]){
       finisher=route;
       p.finishWeek=run.week;
       run.arc.seal??=route;
       if(route===2)attack++;
+    }
+  }
+  // Relay trades focused techniques for a weekly rescue or a phase-safe strike.
+  let relayBonus=0, relayHit=false;
+  if(relay && switchPath && level>=2 && p.finishWeek!==run.week){
+    relayBonus=Math.round(Math.max(0,-gain)*.2);
+    relayHit=gain>0 && multi && attack<boundary-p.hit;
+    if(relayBonus || relayHit){
+      if(relayHit)attack++;
+      p.finishWeek=run.week;
+      run.arc.seal??=route;
     }
   }
   const form=evolve(run,active,gain,switchPath,multi,attack<boundary-p.hit && (!b.hard || gain>0));
@@ -326,7 +358,7 @@ export function resolveCampaign(run, active, gain, rare) {
   const boost = route===0 ? win*power*.01 : route===1 ? Math.max(0,-gain)*power*.02 : 0;
   const transition = b.required && b.final && b.stage===1 && p.hit===4;
   const reward = kill && b.pact;
-  const bonus = form.bonus+Math.round((finisher===0 ? win*.05 : 0) + (skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
+  const bonus = relayBonus+form.bonus+Math.round((finisher===0 ? win*.05 : 0) + (skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
   let stamp = false;
   if (run.daily) {
     const [goal,target] = dailyQuest(run.daily);
@@ -334,7 +366,7 @@ export function resolveCampaign(run, active, gain, rare) {
     stamp = p.daily<target && p.daily+add>=target;
     p.daily=Math.min(target,p.daily+add);
   }
-  return {id,finisher,advance,evolved:form.effects,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
+  return {id,relayBonus,relayHit,finisher,advance,evolved:form.effects,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
 }
 
 export function keepTrophies(meta,run,result) {

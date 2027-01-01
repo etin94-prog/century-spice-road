@@ -1,4 +1,4 @@
-import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=42';
+import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=43';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=42';
+} from './insider-effects.mjs?v=43';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -120,7 +120,7 @@ export function createRun({ quest=0, seed, characterId = 'insider', difficultyId
     dayInWeek: 1, // 1..5 (MON..FRI)
     totalDay: 1,
     endless: false,
-    arc:{season:2,mode:[1,2].includes(quest)?quest:0,count:0},
+    arc:{season:2,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
     balance: 1000,
     price: 100,
     openPrice: 100,
