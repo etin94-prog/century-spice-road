@@ -256,14 +256,20 @@ const phone = {
     if (g.phase === "bet" && !mine) view.chips = chips - view.stake;
     if (g.phase !== "bet" && g.dealer.length) {
       const v = Blackjack.score(g.holeDown ? g.dealer.slice(0, 1) : g.dealer);
-      view.table = { label: "딜러 " + v.total, cards: g.dealer.map((c, i) => (i === 1 && g.holeDown ? null : c)) };
-      view.hands = p.hands.map((h, i) => ({ cards: h.cards, bet: h.bet, total: Blackjack.score(h.cards).total, result: h.result || "", on: playing && i === g.index }));
+      // The cards lie on the TV. The phone names the totals only and keeps its room for the keys.
+      view.brief = { dealer: (v.soft && v.total < 21 ? "소프트 " : "") + v.total, hands: p.hands.map((h, i) => { const own = Blackjack.score(h.cards); return { total: own.total, soft: own.soft && own.total < 21, bet: h.bet, result: h.result || "", on: playing && i === g.index }; }) };
     }
+    // Every card nobody has seen yet, one digit per card. The dealer's covered card counts among them: a missing card
+    // would give it away.
+    const left = Array(52).fill(g.shoe.length || g.round ? 0 : 6);
+    for (const c of g.shoe) left[c]++;
+    if (g.holeDown && g.dealer.length > 1) left[g.dealer[1]]++;
+    view.shoe = { left: left.join(""), cut: g.shoe.length || g.round ? Blackjack.remainingToCut(g) : Blackjack.shoeSize - Blackjack.defaultCut };
+    // A stake can be laid aside for the next time this seat is asked; the phone keeps it and sends it then.
+    if (!out && !s.scores) view.plan = { min: 2, max: 2 * Math.floor((g.phase === "bet" || g.phase === "result" ? chips - (g.phase === "bet" ? view.stake : 0) : chips + view.stake) / 2), last: p?.stake || 10 };
     if (out) view.prompt = "칩을 모두 잃어 쉬는 중입니다. TV에서 끝까지 지켜봐 주세요.";
     else if (g.phase !== "bet" && p) {
-      const h = p.hands[playing ? g.index : 0], v = Blackjack.score(h.cards);
-      view.hand = h.cards;
-      view.prompt = "내 합계 " + (v.soft && v.total < 21 ? "소프트 " : "") + v.total + (p.hands.length > 1 && playing ? " · 손패 " + (g.index + 1) + "/" + p.hands.length : "");
+      if (p.hands.length > 1 && playing) view.prompt = "손패 " + (g.index + 1) + " / " + p.hands.length;
     }
     view.info.push({ label: "내 칩", items: [view.chips + "칩"] });
     if (!mine) return;
@@ -272,7 +278,7 @@ const phone = {
       view.prompt = "이번 판에 걸 칩을 고르세요. 지금 " + chips + "칩입니다.";
       view.bet = { min: 2, max, last: Math.min(max, p?.stake || 10) };
     } else if (g.phase === "insurance") {
-      view.prompt += " · 딜러 카드가 A입니다.";
+      view.prompt = "딜러 카드가 A입니다. 보험을 들까요?";
       move("decline", "보험 패스");
       if (chips >= p.stake / 2) move("insure", "보험 " + p.stake / 2 + "칩");
     } else for (const a of Blackjack.actions(g)) move(a, { hit: "히트", stand: "스탠드", double: "더블", split: "스플릿", surrender: "서렌더" }[a], "베팅", { lead: a === "hit" });

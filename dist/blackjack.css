@@ -156,6 +156,11 @@ footer{justify-content:space-between;gap:6px;min-height:50px}.progress{min-width
 .dealer-samples [role="status"] { display: block; min-block-size: 1.25em; margin-top: 3px; font-size: .8rem; }
 
 /* Every dealt card keeps a layer of its own, or the felt is painted again whenever one starts or stops. */
-#dealer .card,.players .card{will-change:transform}
+.felt:has(#shoe) :is(#dealer .card,.players .card,.players .hand){will-change:transform}
+.felt:has(#shoe) :is(#dealerScore,.handTitle strong){will-change:opacity}
+:is(#dealer,.players .cards){position:relative}
+/* What the eye keeps of a card in flight (blackjack-deal.js). */
+.dealGhost{position:absolute;z-index:-1;border-radius:8%/6%;background:#f4eddd;pointer-events:none;will-change:transform,opacity}
+.dealGhost.back{background:#8a2b3e}
 /* Nobody is to act while the cards are still coming. */
 body[data-dealing] .felt .hand.selected{border-color:#7b9b7870;background:#0f362a60;box-shadow:none}

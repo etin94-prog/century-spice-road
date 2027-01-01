@@ -79,11 +79,19 @@ function check(s, game, seat) {
   const own = { poker: () => g.players[seat].cards, hula: () => g.players[seat].cards, tichu: () => g.p[seat].hand, gostop: () => (g.phase === "lead" ? [] : g.players[seat].hand), blackjack: () => null }[game]();
   if (own) assert.deepEqual([...v.hand].sort(), [...own].sort());
   if (game === "blackjack") assert(!JSON.stringify(v).includes("holeDown"));
-  if (game === "blackjack" && g.holeDown && v.table) assert.equal(v.table.cards[1], null);
+  if (game === "blackjack") {
+    // The phone names totals only; the shoe's count must not tell which card the dealer covers.
+    assert(!v.hand.length && !v.table);
+    const seen = [...g.dealer.filter((_, i) => !(g.holeDown && i === 1)), ...(g.seats || []).flatMap((p) => (p.hands || []).flatMap((h) => h.cards))], left = [...v.shoe.left].map(Number), sum = left.reduce((a, b) => a + b, 0);
+    assert(left.length === 52 && left.every((x) => x >= 0 && x <= 6));
+    assert.equal(sum, (g.shoe.length || g.round ? g.shoe.length : 312) + (g.holeDown && g.dealer.length > 1 ? 1 : 0));
+    for (const c of new Set(seen)) assert(left[c] + seen.filter((x) => x === c).length <= 6);
+    if (g.holeDown && g.dealer.length) assert.equal(v.brief.dealer.replace("소프트 ", ""), String(Blackjack.score(g.dealer.slice(0, 1)).total));
+  }
   assert.equal(v.mine, at === seat || (at < 0 && seat === 0));
   assert.equal(v.moves.length > 0 && !v.mine, false);
   // Nothing beyond the declared fields may slip into a view.
-  for (const key of Object.keys(v)) assert(["kind", "mine", "turn", "prompt", "hand", "deck", "moves", "info", "log", "select", "range", "over", "marks", "chips", "round", "stake", "table", "hands", "bet"].includes(key), key);
+  for (const key of Object.keys(v)) assert(["kind", "mine", "turn", "prompt", "hand", "deck", "moves", "info", "log", "select", "range", "over", "marks", "chips", "round", "stake", "table", "bet", "brief", "shoe", "plan"].includes(key), key);
   // An out-of-turn question (땡큐, bomb) is not told to the others.
   if (s.queue.length && seat !== at) assert(/확인 중/.test(v.turn) && !v.turn.includes("선수"));
   if (at === seat) {

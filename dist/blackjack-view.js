@@ -72,7 +72,6 @@ function recordLine(){
   return parts.join(' · ');
 }
 let painted=new Map(),streak=0,refusal;
-cardMotion.tune?.({mix:800});
 const buzz=name=>cardAudio.buzz?.(name);
 function outcome(){
   const [mine,...rivals]=Blackjack.gains(g);
@@ -100,14 +99,14 @@ function updateWithAudio(action, act){
     const rows=order.map(selector=>document.querySelector(selector)?.children);
     const cards=[0,1].flatMap(i=>rows.map(row=>row?.[i]).filter(Boolean));
     const clearTime=collect.length?cardMotion.collect(collect,$('discard'),$('shoePile').firstElementChild):0;
-    const shuffleTime=shuffled?cardMotion.shuffle($('shoePile').firstElementChild,clearTime):0;
+    const mixing=shuffled&&blackjackDeal.shuffle($('shoePile'),{delay:clearTime,stage:$('dealer')});
     // A hand's total waits for its second card, the dealer's for the last one that is shown.
     const shown=$('dealer').children[g.phase==='result'?1:0];
-    const dealing=blackjackDeal.deal(cards,{from:$('shoePile'),delay:clearTime+shuffleTime,hold:i=>{
+    const dealing=blackjackDeal.deal(cards,{from:$('shoePile'),delay:shuffled?0:clearTime,after:mixing&&mixing.done,hold:i=>{
       const card=cards[i],hand=card.closest('.hand'),decides=hand?!card.nextElementSibling:card===shown;
       return [decides&&totalOf(card),...(i===cards.length-1&&g.phase==='result'?verdicts():[])];
     }});
-    if(shuffled)showShuffle(clearTime,shuffleTime);
+    if(shuffled)showShuffle(mixing.done);
     const natural=g.hands[0]&&Blackjack.score(g.hands[0].cards).total===21;
     holdOpening(dealing.done.then(()=>{
       if(natural)cardAudio.cue('crown');
@@ -125,13 +124,13 @@ function updateWithAudio(action, act){
   else if(!gained&&g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});
   draw(true);
   if(!['dealer','result'].includes(previousPhase)&&['dealer','result'].includes(g.phase))cardMotion.reveal($('dealer').children[1]);
-  const delay=shuffled?cardMotion.shuffle($('shoePile').firstElementChild):0;
-  if(shuffled)showShuffle(0,delay);
+  const mixing=shuffled&&blackjackDeal.shuffle($('shoePile'),{stage:document.querySelector('.rail')});
+  if(shuffled)showShuffle(mixing.done);
   // What a card brings (the new total, a bust, the end of the hand) is known when it lies on the table.
   const after=()=>{if(bust&&gained)cardAudio.cue('miss',{gain});if(ends)playResult();};
   if(gained>0){
     const cards=[...document.querySelectorAll('.felt .dealIn')];
-    const landed=blackjackDeal.deal(cards,{from:$('shoePile'),gain,delay,hold:i=>[totalOf(cards[i]),...(ends&&i===cards.length-1?verdicts():[])]}).done.then(after);
+    const landed=blackjackDeal.deal(cards,{from:$('shoePile'),gain,after:mixing&&mixing.done,hold:i=>[totalOf(cards[i]),...(ends&&i===cards.length-1?verdicts():[])]}).done.then(after);
     if(ends)holdOpening(landed);
   }else after();
   return true;
@@ -144,13 +143,12 @@ function playResult(){
   if(won)cardAudio.cue('coins',{delay:.12,pitch});
   cardAudio.result(result);if(result!=='draw')buzz(result==='win'?'win':'lose');
 }
-let opening,noticeTimer,pendingDiscard=[];
-function showShuffle(delay,length){
-  clearTimeout(noticeTimer);
+let opening,pendingDiscard=[];
+function showShuffle(mixed){
   const notice=$('shoeNotice');
   notice.textContent='6덱 다시 섞는 중';
   notice.hidden=false;
-  noticeTimer=setTimeout(()=>{notice.hidden=true;},Math.max(GameSpeed.ms(650),delay+length));
+  mixed.then(()=>{notice.hidden=true;});
 }
 function holdOpening(dealt){
   clearTimeout(timer);

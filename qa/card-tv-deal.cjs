@@ -35,6 +35,8 @@ function probe() {
       // On its way nothing but another card or the shoe may lie on top of it.
       if (getComputedStyle(n).opacity > 0.5) { const over = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); if (over && !over.closest(".card,#shoe")) window.beneath = (window.beneath || 0) + 1; }
     }
+    // A total on show while a card of its hand is still on the way tells the end before it happens.
+    if ("dealing" in document.body.dataset) for (const h of document.querySelectorAll(".players .hand")) if ([...h.querySelectorAll(".card")].some((c) => getComputedStyle(c).opacity < 0.5) && getComputedStyle(h.querySelector(".handTitle strong")).opacity > 0.1) window.early = (window.early || 0) + 1;
     frames.push({ t, gap: last ? t - last : 0, cards }); last = t; requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -54,14 +56,14 @@ function read() {
     out.push({ id, go: p[Math.max(0, go - 1)][0], rest, far: Math.round(whole), jump: Math.round((100 * Math.max(...steps)) / whole), half: p.find((q) => left(q) < 0.5)[0] - p[Math.max(0, go - 1)][0] });
   }
   const from = Math.min(...out.map((f) => f.go)), to = Math.max(...out.map((f) => f.rest));
-  return { flights: out.sort((a, b) => a.rest - b.rest), onsets, longs, beneath: window.beneath || 0, gaps: frames.filter((f) => f.t > from && f.t <= to).map((f) => f.gap) };
+  return { flights: out.sort((a, b) => a.rest - b.rest), onsets, longs, beneath: window.beneath || 0, early: window.early || 0, gaps: frames.filter((f) => f.t > from && f.t <= to).map((f) => f.gap) };
 }
-const reset = () => { frames.length = 0; onsets.length = 0; longs.length = 0; window.beneath = 0; window.cards = new Map(); };
+const reset = () => { frames.length = 0; onsets.length = 0; longs.length = 0; window.beneath = 0; window.early = 0; window.cards = new Map(); };
 const sheet = async (page, name) => {
   // One still every 1/6 of the deal, from a second deal with the clock in hand.
   if (!shots) return;
   for (const k of [1, 2, 3, 4, 5]) {
-    await page.evaluate((f) => { const all = document.getAnimations().filter((a) => a.effect.target.matches(".felt .card")); for (const a of all) { a.pause(); a.currentTime = f * Math.max(...all.map((b) => b.effect.getComputedTiming().endTime)); } }, k / 6);
+    await page.evaluate((f) => { const all = document.getAnimations().filter((a) => a.effect.target.matches(".felt .card, .dealGhost, .felt strong, #dealerScore")); for (const a of all) { a.pause(); a.currentTime = f * Math.max(...all.map((b) => b.effect.getComputedTiming().endTime)); } }, k / 6);
     await page.screenshot({ path: path.join(shots, name + "-" + k + ".png") });
   }
   await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
@@ -119,15 +121,15 @@ const scenes = {
     if (slow > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: slow });
     try {
       const again = await scenes[name](page, origin);
-      await page.waitForTimeout(name === "tv" ? 4000 : 5600);
+      await page.waitForTimeout(name === "tv" ? 6000 : 7200);
       const r = await page.evaluate(read), t0 = r.flights[0].go, land = /^cardRest$/;
       const sounds = r.onsets.filter((o) => land.test(o.kind) ).map((o) => o.at).filter((v, i, a) => !i || v - a[i - 1] > 8);
       const near = (t) => sounds.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), Infinity) - t;
       const rows = r.flights.map((f, i) => ({ start: Math.round(f.go - t0), rest: Math.round(f.rest - t0), flight: Math.round(f.rest - f.go), beat: i ? Math.round(f.rest - r.flights[i - 1].rest) : "", "sound-rest": Math.round(near(f.rest)), "max step %": f.jump }));
       const gaps = r.gaps.sort((a, b) => a - b), frames = { n: gaps.length, p95: Math.round(gaps[Math.floor(gaps.length * 0.95)]), worst: Math.round(gaps.at(-1)), over20: gaps.filter((g) => g > 20).length, longs: r.longs };
-      const off = rows.map((x) => Math.abs(x["sound-rest"])), ok = Math.max(...off) <= 35 && !r.beneath && !errors.length && (slow > 1 || frames.over20 <= 2);
+      const off = rows.map((x) => Math.abs(x["sound-rest"])), ok = Math.max(...off) <= 35 && !r.beneath && !r.early && !errors.length && (slow > 1 || frames.over20 <= 2);
       if (!ok) bad++;
-      console.log(name, JSON.stringify({ ok, cards: rows.length, sounds: sounds.length, worstSound: Math.max(...off), beneath: r.beneath, frames, errors }));
+      console.log(name, JSON.stringify({ ok, cards: rows.length, sounds: sounds.length, worstSound: Math.max(...off), beneath: r.beneath, totalsEarly: r.early, frames, errors }));
       console.table(rows);
       await again();
       await sheet(page, name);
