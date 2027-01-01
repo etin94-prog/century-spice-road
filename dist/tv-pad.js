@@ -9,7 +9,9 @@
     if (text != null) e.textContent = text;
     return e;
   };
-  const roomId = new URLSearchParams(location.search).get("room");
+  const query = new URLSearchParams(location.search), more = TvRoom.validId(query.get("more")) ? query.get("more") : null;
+  // A table for more than four phones has a second room for the rest (board-tv.mjs): this phone is in one of the two.
+  let roomId = query.get("room"), desk = 0;
   let seat = -1, view = null, wasMine = false, lock = null, picked = null, pickedRev = -1;
   // Sound and vibration go through the ⚙ settings (tv-pad-feel.js); without it the page still plays.
   const cue = (name) => { try { TvPadFeel.cue(name); } catch {} };
@@ -25,18 +27,24 @@
     $("padEnter").disabled = true;
     $("padError").textContent = "";
     try {
-      const joined = await TvRoom.join(roomId, name);
+      const joined = await TvRoom.join(roomId, name).catch((e) => {
+        if (!more || roomId === more || !/찼습니다/.test(e.message)) throw e;
+        roomId = more;
+        desk = 4;
+        return TvRoom.join(roomId, name);
+      });
       seat = joined.seat;
       try { localStorage.setItem("tv-pad-name", name); } catch {}
-      $("padSeat").textContent = seat + 1 + "번 자리";
+      $("padSeat").textContent = desk + seat + 1 + "번 자리";
       const [, cards] = /^cards:(\w+)$/.exec(joined.meta.edition) || [];
       if (cards) { cardGame = cards; seated().then(cardScripts).catch(broken); } // full screen first: the browser grants it only shortly after the tap
       const [, table] = /^board:(\w+)$/.exec(joined.meta.edition) || [];
       if (table) boardReady = seated().then(() => boardScripts(table)), boardReady.catch(broken);
-      waiting(0, joined.meta.needed);
+      const wanted = more ? null : joined.meta.needed; // with two rooms the TV has the full list
+      waiting(0, wanted);
       show("padWait");
       keepAwake();
-      TvRoom.watchSeats(roomId, (seats) => { if (!view) waiting(Object.keys(seats).length, joined.meta.needed); });
+      TvRoom.watchSeats(roomId, (seats) => { if (!view) waiting(Object.keys(seats).length, wanted); });
       TvRoom.watchView(roomId, seat, (next) => { if (next) draw(next); }, fail);
     } catch (e) {
       show("padJoin");
@@ -47,8 +55,8 @@
     if (stuck) return;
     if (latest) return void $("padWait").replaceChildren(make("h2", "", "게임 화면을 불러오는 중입니다"), make("p", "", "연결이 느리면 몇 초 걸릴 수 있습니다."));
     $("padWait").replaceChildren(
-      make("h2", "", seat + 1 + "번 자리에 앉았습니다"),
-      make("p", "", (count || "?") + " / " + needed + "명이 모였습니다. 다 모이면 TV에서 시작합니다."),
+      make("h2", "", desk + seat + 1 + "번 자리에 앉았습니다"),
+      make("p", "", needed == null ? "다 모이면 TV에서 시작합니다." : (count || "?") + " / " + needed + "명이 모였습니다. 다 모이면 TV에서 시작합니다."),
       make("p", "", "보드는 TV 화면에서 보고, 내 카드와 선택은 이 폰에서 합니다."),
     );
   }
@@ -185,7 +193,7 @@
   const boardScripts = async (table) => {
     for (const href of ["tv-pad-cards.css?v=5", "tv-pad-board.css?v=1"]) await loadFile(href);
     $("padSeat").after($("padTurn"));
-    await loadFile("tv-pad-board.js?v=1");
+    await loadFile("tv-pad-board.js?v=2");
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
   };
@@ -481,5 +489,12 @@
     const edition = (await db.get(db.ref(database, "ceptRooms/" + roomId + "/meta/edition"))).val();
     if (/^(cards|board):/.test(edition)) await options();
   })().catch(() => {});
-  TvRoom.seatOf(roomId).then((mine) => { if (mine >= 0) enter($("padName").value); }).catch(fail);
+  const back = async () => {
+    const mine = await TvRoom.seatOf(roomId);
+    if (mine >= 0 || !more) return mine;
+    const there = await TvRoom.seatOf(more);
+    if (there >= 0) { roomId = more; desk = 4; }
+    return there;
+  };
+  back().then((mine) => { if (mine >= 0) enter($("padName").value); }).catch(fail);
 })();

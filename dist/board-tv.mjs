@@ -9,6 +9,7 @@ const GAMES = {
   century: { name: "센추리", home: "index.html#century", totals: [2, 3, 4], variants: [["1", "Ⅰ 향신료의 길"], ["2", "Ⅱ 동방의 바다"], ["3", "Ⅲ 신대륙의 개척자"], ["12", "Ⅰ+Ⅱ 모래에서 바다로"], ["13", "Ⅰ+Ⅲ 동쪽에서 서쪽으로"], ["123", "Ⅰ+Ⅱ+Ⅲ 세 시대의 교역"]],
     page: (v) => (v === "1" ? "spice.html" : "expedition.html?" + (v.length > 1 ? "combo=" : "edition=") + v), edition: (v) => "century" + v },
   catan: { name: "카탄", home: "index.html#catan", totals: [3, 4], variants: [["classic", "기본 카탄"], ["friendly", "친절한 도둑"], ["ports", "항구왕"], ["sea", "항해자"], ["knights", "도시와 기사"]], page: () => "catan.html", edition: () => "catan" },
+  vegas: { name: "라스베가스", mine: "주사위 굴리기와 선택, 내 지폐는 각자 폰에서 합니다.", home: "vegas.html", totals: [2, 3, 4, 5], phones: 5, variants: [["base", "기본판"]], page: () => "vegas.html", edition: () => "vegas" },
 };
 const game = GAMES[params.get("game")] ? params.get("game") : null, spec = GAMES[game], saveKey = "board-tv-room:" + game;
 const fast = TvRoom.local && params.has("fast");
@@ -25,7 +26,10 @@ const button = (text, onclick, cls = "") => {
   b.onclick = onclick;
   return b;
 };
-// room: {id, phones, total, level, variant, names[phone], revision, started}
+// A room seats four phones (database.rules.json). A fifth one sits in a second room, "more", whose only seat is seat 4
+// of the table; both rooms always carry the same revision.
+const DESKS = 4;
+// room: {id, more, phones, total, level, variant, names[phone], revision, started}
 let room = null, table = null, frame, publishing = false, again = false, statusLine;
 const status = (text) => { if (statusLine) statusLine.textContent = text; };
 // A name is written by a guest and the original pages print names as HTML.
@@ -36,7 +40,7 @@ const seatNames = () => range(room.total).map((i) => (i < room.phones ? clean(ro
 // The original pages have one layout made to fill a screen edge to edge: the phone held sideways. The frame gets a
 // screen of that height in the shape of this one, and is then enlarged as a whole, so a TV and a tablet show the same
 // full table and every measured flight of a card stays right.
-const HEIGHT = { splendor: 500, spice: 500, expedition: 520, catan: 520 };
+const HEIGHT = { splendor: 500, spice: 500, expedition: 520, catan: 520, vegas: 560 };
 function fit() {
   if (!frame) return;
   const W = $("stage").clientWidth, H = $("stage").clientHeight, name = frame.dataset.page;
@@ -136,7 +140,9 @@ async function publish() {
     table.views().forEach((view, seat) => {
       views[seat] = { v: 1, kind: "board", title: spec.name, seat, name: room.names[seat], rev: revision, mine: at === seat || (at < 0 && !seat), ...view };
     });
-    await TvRoom.publish(room.id, revision, at < 0 ? 0 : at < room.phones ? at : -1, views, table.save());
+    const near = Object.entries(views).filter(([seat]) => seat < DESKS), far = Object.entries(views).filter(([seat]) => seat >= DESKS).map(([seat, view]) => [seat - DESKS, view]);
+    await TvRoom.publish(room.id, revision, at < 0 ? 0 : at < Math.min(DESKS, room.phones) ? at : -1, Object.fromEntries(near), table.save());
+    if (room?.more && far.length) await TvRoom.publish(room.more, revision, at >= DESKS && at < room.phones ? at - DESKS : -1, Object.fromEntries(far));
     remember();
   } catch (e) {
     notice("폰에 화면을 보내지 못했습니다. " + e.message);
@@ -147,8 +153,8 @@ async function publish() {
 }
 function remember() {
   if (!room) return;
-  const { id, phones, total, level, variant, names, revision } = room;
-  try { localStorage.setItem(saveKey, JSON.stringify({ id, phones, total, level, variant, names, revision, done: table.over() })); } catch {}
+  const { id, more, phones, total, level, variant, names, revision } = room;
+  try { localStorage.setItem(saveKey, JSON.stringify({ id, more, phones, total, level, variant, names, revision, done: table.over() })); } catch {}
 }
 function onRequest(request) {
   if (request.revision !== room.revision || room.handled === request.revision || again) return;
@@ -159,15 +165,20 @@ function onRequest(request) {
   if (table.over()) return a.again && seat === 0 ? forward() : publish();
   if (seat !== table.actor() || !(a.refresh ? table.refresh(seat, a.refresh) : table.act(seat, a.a))) publish();
 }
-function onRoom(r) {
+function onRoom(r, first = 0) {
   if (!room) return;
   if (!r) { if (room.started) notice("방이 닫혔습니다. 새 TV 방을 만들어 주세요."); return; }
-  if (room.started) { if (r.pending && table) onRequest(r.pending); return; }
-  const names = range(room.phones).map((i) => (r.seats?.["s" + i] ? r.names?.["s" + i] || i + 1 + "번" : null));
+  if (room.started) { if (r.pending && table) onRequest({ ...r.pending, seat: r.pending.seat + first }); return; }
+  const names = range(room.phones).map((i) => (i < first || i >= first + DESKS ? room.names[i] || null : r.seats?.["s" + (i - first)] ? r.names?.["s" + (i - first)] || i + 1 + "번" : null));
   const same = names.join("|") === room.names.join("|");
   room.names = names;
   if (names.every(Boolean)) begin();
   else if (!same) waitScreen();
+}
+const watchMore = (id) => TvRoom.watch(id, (r) => { if (room?.more === id) onRoom(r, DESKS); }, lost);
+function closeRooms() {
+  TvRoom.drop(room.id);
+  if (room.more) TvRoom.drop(room.more);
 }
 async function keepAwake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && room?.started) keepAwake(); });
@@ -208,7 +219,7 @@ function notice(text) {
 }
 function quit() {
   if (!table.over() && !confirm("대국을 끝낼까요? 모든 폰의 게임이 멈춥니다.")) return;
-  TvRoom.drop(room.id);
+  closeRooms();
   try { localStorage.removeItem(saveKey); } catch {}
   location.reload();
 }
@@ -223,7 +234,7 @@ function select(options, value) {
 function setup() {
   const lobby = $("tvLobby"), asked = params.get("mode"), known = spec.variants.some(([v]) => v === asked);
   const variant = select(spec.variants, known ? asked : spec.variants[0][0]);
-  const phones = select(range(4).map((i) => [i + 1, i + 1 + "대"]), 2), total = el("select");
+  const phones = select(range(spec.phones || 4).map((i) => [i + 1, i + 1 + "대"]), 2), total = el("select");
   const level = select([["Easy", "쉬움"], ["Medium", "보통"], ["Hard", "어려움"], ["Hell", "최강"]], "Medium");
   const field = (text, control) => { const l = el("label", "", text); l.append(control); return l; };
   const fill = () => {
@@ -243,8 +254,8 @@ function setup() {
   statusLine = el("p", "status");
   const speed = el("div");
   lobby.replaceChildren(el("h2", "", spec.name + " · TV 모드"),
-    el("p", "", "이 화면을 모두가 보는 곳에 두세요. TV, PC, 태블릿 모두 됩니다. 내 카드와 자원, 선택은 각자 폰에서 봅니다."),
-    field("게임", variant), field("참가할 폰", phones), field("전체 인원", total), field("AI 수준", level), speed, row, statusLine);
+    el("p", "", "이 화면을 모두가 보는 곳에 두세요. TV, PC, 태블릿 모두 됩니다. " + (spec.mine || "내 카드와 자원, 선택은 각자 폰에서 봅니다.")),
+    ...(spec.variants.length > 1 ? [field("게임", variant)] : []), field("참가할 폰", phones), field("전체 인원", total), field("AI 수준", level), speed, row, statusLine);
   if (game === "splendor") {
     const size = el("div", "pipField");
     size.append(el("span", "", "카드 보석 크기"), pipKeys());
@@ -258,6 +269,7 @@ function padUrl() {
   const url = new URL("tv-pad.html", location.href);
   url.search = url.hash = "";
   url.searchParams.set("room", room.id);
+  if (room.more) url.searchParams.set("more", room.more);
   if (TvRoom.local) url.searchParams.set("emulator", TvRoom.emulator);
   return url.href;
 }
@@ -265,9 +277,11 @@ async function createRoom(plan) {
   status("방을 만드는 중…");
   document.querySelectorAll("#tvLobby button").forEach((b) => { b.disabled = true; });
   try {
-    const id = await TvRoom.create("board:" + spec.edition(plan.variant), plan.phones);
-    room = { id, names: [], revision: 0, started: false, ...plan };
+    const kind = "board:" + spec.edition(plan.variant), id = await TvRoom.create(kind, Math.min(DESKS, plan.phones));
+    const more = plan.phones > DESKS ? await TvRoom.create(kind, plan.phones - DESKS) : undefined;
+    room = { id, more, names: [], revision: 0, started: false, ...plan };
     waitScreen();
+    if (more) await watchMore(more);
     await TvRoom.watch(id, (r) => { if (room?.id === id) onRoom(r); }, lost);
   } catch (e) {
     room = null;
@@ -285,6 +299,7 @@ async function resume(saved) {
         first = false;
         if (!r?.state || !r.views) { status("이어 할 대국을 찾지 못했습니다."); return; }
         room = { ...saved, revision: r.revision, started: false };
+        if (room.more) watchMore(room.more).catch(lost);
         begin(JSON.parse(r.state));
         return;
       }
@@ -311,8 +326,8 @@ function waitScreen() {
   for (const i of range(room.phones)) list.append(el("li", room.names[i] ? "joined" : "", room.names[i] || "기다리는 중"));
   const keys = [];
   // Phones sit down in order, so the ones that came hold the first seats; computer players take the rest.
-  if (joined && joined < room.phones && room.names.slice(0, joined).every(Boolean)) keys.push(button(joined + "명으로 시작", () => { room.phones = joined; room.names = room.names.slice(0, joined); begin(); }));
-  keys.push(button("취소", () => { TvRoom.drop(room.id); room = null; setup(); }));
+  if (joined && joined < room.phones && room.names.slice(0, joined).every(Boolean)) keys.push(button(joined + "명으로 시작", () => { room.phones = joined; room.names = room.names.slice(0, joined); if (room.more && joined <= DESKS) { TvRoom.drop(room.more); room.more = undefined; } begin(); }));
+  keys.push(button("취소", () => { closeRooms(); room = null; setup(); }));
   join("폰으로 참가하세요", [el("p", "", "폰 카메라로 QR 코드를 찍고 이름을 적으면 됩니다."), list, el("p", "", joined + " / " + room.phones + "대 · 다 모이면 바로 시작합니다.")], keys);
 }
 function showQR() {
