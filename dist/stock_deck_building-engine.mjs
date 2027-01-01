@@ -1,4 +1,4 @@
-import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=31';
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=32';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -86,7 +86,7 @@ export function createRun({ quest=0, seed = randomSeed(), character = 'ant', dif
   const st = {
     v: 1, seed, character, difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal', rng: hashSeed(seed + ':' + character),
     items: [], nextEnergy: 0,
-    arc:{season:2,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
+    arc:{season:2,veteran:true,relay:true,mode:[1,2].includes(quest)?quest:0,count:0},
     week: 1, day: 0, phase: 'play',
     cash: ch.cash, startCash: ch.cash,
     assets: ASSETS.map((a) => ({ id: a.id, price: a.price, hist: [a.price], lastR: 0, trend: 0 })),
@@ -894,10 +894,13 @@ export function endDay(st) {
   // 금요일: 주간 목표
   const target = weekTarget(st);
   const blocked = campaign.required && campaign.hit<campaign.hp;
+  const challenge=mandate(st);
+  const failed=challenge && !challenge.done;
+  if(failed)st.arc.failed=true;
   const missed=!st.endless && st.week===WEEKS && !!st.arc?.mode && !objective(st).done;
   if(missed)st.arc.missed=true;
-  let ok = !blocked && !missed && total >= target;
-  if (!blocked && !missed && !ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
+  let ok = !blocked && !failed && !missed && total >= target;
+  if (!blocked && !failed && !missed && !ok && has(st, 'safety') && !st.safetyUsed && total >= target * 0.97) { ok = true; st.safetyUsed = true; report.safety = true; }
   report.weekEnd = { ok, target, total, blocked, missed };
   if (!ok) { st.phase = 'over'; return report; }
   if (has(st, 'compound')) { const i = Math.round(st.cash * 0.02); st.cash += i; report.interest = i; }

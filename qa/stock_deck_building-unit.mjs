@@ -1094,6 +1094,42 @@ test('진화 9종 조건과 도감 기록',()=>{
     assert.equal(m.trophies.evolved[n],1);
   }
 });
+test('상위 교대는 주간 피해 한도와 별개로 흑자 교체만 보상',()=>{
+  const r={week:6,day:1,dayInWeek:2,totalWeeks:8,startCash:1e7,focusPath:3,
+    difficultyId:'senior',difficulty:'master1',arc:{veteran:true,relay:true,season:2},
+    campaign:{week:6,xp:[6,6,6],route:1,hit:0}};
+  const close=()=>C.resolveCampaign(r,[true,false,false],1000,false);
+  const a=close();
+  assert.equal(a.rotation,40);
+  assert.equal(a.relayHit,true);
+  assert.equal(close().rotation,0);
+  delete r.arc.veteran;
+  r.campaign.route=1;
+  assert.equal(close().rotation,0);
+});
+test('변칙 3종 진행도와 월요일 초기화 및 무한 모드 제외',()=>{
+  for(const twist of [1,2,3]){
+    const r={week:2,day:1,dayInWeek:2,totalWeeks:8,startCash:1e7,arc:{twist},campaign:{xp:[3,3,3],week:2,hit:0,route:1}};
+    for(let d=0;d<3;d++)C.resolveCampaign(r,[true,true,false],100,false);
+    assert.equal(C.mandate(r).done,true);
+    r.week++;
+    assert.equal(C.mandate(r).count,0);
+    C.resolveCampaign(r,[true,false,false],0,false);
+    assert.equal(C.mandate(r).count,0);
+    r.endless=true;
+    assert.equal(C.mandate(r),null);
+  }
+});
+test('주간 변칙 미달은 자산 초과와 보스 격파로 우회할 수 없다',()=>{
+  for(const quota of [0,3]){
+    const s=fresh([]);s.day=4;s.week=8;s.cash=1e8;s.relics=['safety'];
+    s.campaign={week:s.week,xp:[6,6,6],hit:8,quota};
+    s.arc.twist=3;
+    close(s);
+    assert.equal(s.phase,quota?'won':'over');
+    assert.equal(!!s.arc.failed,!quota);
+  }
+});
 test('은관 경로 조건과 기존 저장 분리',()=>{
   for(const [hero,[target,path,days]] of Object.entries(C.silver)){
     const r={character:hero,characterId:hero,campaign:{xp:[0,0,0]},arc:{season:2,relay:true,mode:1,count:target}};
