@@ -402,9 +402,9 @@ dialog h2 { margin: 0; font-size: 20px; } dialog p { margin: 0; }
 }
 
 /* Illustrated collectibles */
-.print-art.rare-art {background-size:600% 600%;background-image:url('./stock_deck_building-rare.webp')}
+.print-art.rare-art {background-size:600% 600%;background-image:url('./stock_deck_building-rare.webp?v=36')}
 .print-art.faces-art {background-image:url('./stock_deck_building-faces.webp')}
-.badges-art {background-image:url('./stock_deck_building-badges.webp')}
+.badges-art {background-image:url('./stock_deck_building-badges.webp?v=36')}
 .faces-art,.badges-art {
   background-size:600% 600%; image-rendering:pixelated; border-radius:5px;
   vertical-align:middle; flex:none; pointer-events:none;
@@ -439,7 +439,7 @@ li .badge-art {width:36px;height:36px}
 .m-deck #modal-title::before {width:28px;height:39px}
 .market-art,.final-art {
   border-radius:7px; image-rendering:pixelated;
-  background:#07100f url('./stock_deck_building-shop.webp') center 46% / cover no-repeat;
+  background:#07100f url('./stock_deck_building-shop.webp?v=36') center 46% / cover no-repeat;
   box-shadow:inset 0 0 0 1px #ffd97480;
 }
 .final-art {
@@ -515,7 +515,7 @@ li .badge-art {width:36px;height:36px}
 .hero img {width:39%;aspect-ratio:758/500;object-fit:cover;border:0;border-radius:0;image-rendering:pixelated}
 .hero > div {padding:12px 12px 12px 0}
 .hero h1 {color:#ffecb0;text-shadow:2px 3px #9a3554,0 5px #110926}
-.board {background:linear-gradient(#0911268a,#090f2099),url('./stock_deck_building-board.webp') center / 100% 100% #14142b}
+.board {background:linear-gradient(#0911268a,#090f2099),url('./stock_deck_building-board.webp?v=36') center / 100% 100% #14142b}
 .board .empty,.board .h {color:#e5edff;text-shadow:0 1px 3px #000}
 @media(max-width:720px) {
   .hero {display:block}
@@ -609,7 +609,7 @@ li .badge-art {width:36px;height:36px}
 .enlarged .zoom-card .print-art {margin:0;float:none}
 .hand .card.sel {box-shadow:0 0 0 2px #ffe499,0 0 16px #fbb64799}
 .m-zoom {max-width:410px}
-.m-reward,.upgrading {background:linear-gradient(#18192cf0,#101320f7),url('./stock_deck_building-board.webp') center/cover}
+.m-reward,.upgrading {background:linear-gradient(#18192cf0,#101320f7),url('./stock_deck_building-board.webp?v=36') center/cover}
 .m-reward .pick .card,.upgrading .pick .card {box-shadow:0 4px #675335,0 7px 13px #0007}
 .m-reward .pick .card:is(:hover,:focus-visible),.upgrading .pick .card:is(:hover,:focus-visible) {border-color:#ffcb54;box-shadow:0 0 0 3px #eea729,0 0 18px #ffdd7099}
 .m-reward [data-act="reward-up"] {color:#ffdf81;border-color:#bf943e}
@@ -788,7 +788,7 @@ dialog:has(.album) .album-tools {top:-10px}
 .album-tools label {white-space:nowrap}
 
 /* Market bulletins, guide panels and Friday statements */
-.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./stock_deck_building-events.webp') no-repeat;background-size:500% 500%}
+.bulletin-art {display:inline-block;flex:none;aspect-ratio:1;border-radius:5px;vertical-align:middle;image-rendering:pixelated;pointer-events:none;background:url('./stock_deck_building-events.webp?v=36') no-repeat;background-size:500% 500%}
 .news-sheet {display:grid;gap:10px}
 .news-sheet article,.field-guide article,.settings-head {
   display:flex;align-items:center;gap:12px;padding:12px;
@@ -1401,8 +1401,8 @@ button.boss-chip>i{box-shadow:0 0 6px #ff977b85;transition:width .24s ease-out}
 }
 @keyframes metal-light{50%{filter:brightness(1.4) drop-shadow(0 0 2px #ffd890)}}
 
-.board{background:linear-gradient(#0b1122ba,#100c22b0),url('./stock_deck_building-board.webp') center/cover #101427}
-.m-report,.m-shop{background:linear-gradient(#13192df5,#121322ee),url('./stock_deck_building-board.webp') center/cover}
+.board{background:linear-gradient(#0b1122ba,#100c22b0),url('./stock_deck_building-board.webp?v=36') center/cover #101427}
+.m-report,.m-shop{background:linear-gradient(#13192df5,#121322ee),url('./stock_deck_building-board.webp?v=36') center/cover}
 .m-report .sum{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:8px;border:1px solid #89774f;border-radius:7px;background:#070e20}
 .m-report .sum span{display:grid;gap:3px;text-align:left;font-size:12px;color:#c2d0e7;overflow-wrap:anywhere}
 .m-report .sum b{font:800 clamp(16px,4vw,22px)/1.25 system-ui;font-variant-numeric:tabular-nums}
@@ -1469,3 +1469,18 @@ dialog.m-shop[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto
  .m-shop .note{font-size:12px}
  .m-shop .note br{display:none}
 }
+
+/* Full-art editions */
+.jr-gem{background:#120f26 url("./stock_deck_building-legends.webp?v=36") no-repeat;background-size:300% 300%;aspect-ratio:1;border-radius:16%;box-shadow:inset 0 0 0 1px #ffd581,0 2px 5px #080616}
+.constellation.raid-fx:not(.cinematic) .jr-gem{width:min(32vw,25vh,168px)}
+.print-art.foil,.badges-art,.bulletin-art{image-rendering:auto}
+.print-art.foil .engraving .story{opacity:.24}
+.print-art.foil .engraving{opacity:.78}
+.print-art.exclusive-art{background-image:url("./stock_deck_building-exclusive.webp?v=36");background-size:300% 300%}
+.m-shop{background:linear-gradient(#101329cb,#121322ed),url("./stock_deck_building-shop.webp?v=36") 18% center/cover}
+.m-report{background:linear-gradient(#101329cc,#121322ed),url("./stock_deck_building-board.webp?v=36") 70% center/cover}
+
+/* Record replay has room for full art without covering live trades. */
+.raid-fx.legend-replay{top:12%;flex-direction:column;background:linear-gradient(155deg,#242554,#100c21 70%);padding:12px;gap:12px;border-radius:12px}
+.raid-fx.constellation.legend-replay .jr-gem{width:min(70vw,54dvh,360px);border-radius:8px;box-shadow:inset 0 0 0 2px #ffe5a6,0 0 14px #ffc26955}
+@media(max-height:470px){.raid-fx.legend-replay{top:8%;flex-direction:row}}

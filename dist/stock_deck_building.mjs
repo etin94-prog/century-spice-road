@@ -1,8 +1,8 @@
-import * as Campaign from './stock_deck_building-campaign.mjs?v=35';
+import * as Campaign from './stock_deck_building-campaign.mjs?v=36';
 // 주식 대난투 — 화면. 상태가 바뀔 때마다 통째로 다시 그린다.
-import * as E from './stock_deck_building-engine.mjs?v=35';
-import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=35';
-import { createSave } from './stock_deck_building-save.mjs?v=35';
+import * as E from './stock_deck_building-engine.mjs?v=36';
+import { ASSETS, CARDS, RELICS, ITEMS, DIFFICULTIES, CHARACTERS, TYPE_LABEL, STANCE_LABEL, GLOSSARY, DAYS, WEEKS, WEEK_TARGETS, MIRROR } from './stock_deck_building-data.mjs?v=36';
+import { createSave } from './stock_deck_building-save.mjs?v=36';
 
 const DEF = Object.fromEntries(ASSETS.map((a) => [a.id, a]));
 const app = document.getElementById('app');
@@ -237,8 +237,7 @@ function printArt(id) {
   const cell = rareCells.indexOf(id);
   if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 6, 7);
   const gold = CARDS[id].only || CARDS[id].rarity === 3;
-  // The four remaining exclusive cards occupy the last row of the portrait sheet.
-  if (cell >= 36) return engravedPrint('faces',cell-6,cell,true);
+  if (cell >= 36) return engravedPrint('exclusive',cell-36,cell,true);
   return engravedPrint('rare',cell,cell,gold);
 }
 
@@ -503,27 +502,10 @@ function backControl(){
   return '<button class="jr-btn back-pick" data-act="back-style">뒷면 · '+['클래식','오로라','왕실','심연','성운','초신성','일식','극광'][meta.backStyle||0]+'</button>';
 }
 // Nine legend illustrations in a shared engraved setting.
-const crestPaths=[
-  'M9 59L22 46L35 52L58 49Q67 52 61 58L43 63L66 60L84 46Q94 47 87 58L61 78H29L19 84ZM53 12A16 16 0 1 0 53 44A16 16 0 1 0 53 12M52 18L61 28L52 38L45 28Z',
-  'M49 84L37 63L22 70L26 54L8 51L20 43L8 20L36 39L40 22L55 13L68 23L52 26L51 42L91 18L81 43L91 51L72 55L78 70L61 62ZM45 51L50 67L56 51Z',
-  'M11 79L29 61L21 51L27 45L38 52L71 14L88 11L85 28L48 63L57 73L51 80L39 71L20 90ZM12 31H39L28 42H9ZM62 53H91L79 63H55Z',
-  'M15 80V25H24V37H34V22H43V38H57V22H66V37H76V25H85V80H60V57L50 49L40 57V80ZM21 53H32V67H21ZM68 53H79V67H68Z',
-  'M20 68H80V82H20ZM28 61L13 29L36 41L49 13L64 41L87 29L72 61ZM50 36L41 47L50 57L59 47Z',
-  'M50 10L84 25L78 60L50 89L22 60L16 25ZM29 48L36 40L46 50L67 30L74 39L46 67Z',
-  'M10 74L33 48L44 59L66 34L56 26L89 16L84 51L75 43L47 78L34 65L18 84ZM12 28H23V17H29V28H40V34H29V45H23V34H12Z',
-  'M12 21L37 46L52 32L75 57L86 44L89 81L51 78L63 68L51 54L37 66L9 35ZM56 16H78V23H62Z',
-  'M39 23A11 11 0 1 0 61 23A11 11 0 1 0 39 23M42 35L14 84L28 77L50 43L72 77L86 84L58 35ZM16 50H84V56H16ZM46 19H54V27H46Z'
-];
 const jewelTones=['#ef7044','#34d8c3','#869cff','#ed465e','#a990ff','#4dceff','#ffb128','#5a96ff','#d35dff'];
 function legendSigil(id) {
-  const ink=jewelTones[id],shape=crestPaths[id];
-  const repeat=(n,draw)=>Array.from({length:n},(_,k)=>'<g transform="rotate('+360*k/n+' 50 50)">'+draw+'</g>').join('');
-  const rays=repeat(16,'<path d="M50 50L46 9L50 4L54 9Z" fill="'+ink+'" opacity=".3"/><path d="M50 8L48 13L50 16L52 13Z" fill="#fff5bf"/>');
-  const gems=repeat(4,'<path fill="#ffd77a" d="M28 7L43 4L50 0L57 4L72 7L55 7L50 13L45 7Z"/><path fill="'+ink+'" d="M50 2L54 5L50 10L46 5Z"/>');
-  const icon=(fill,stroke,y)=>'<path fill-rule="evenodd" transform="translate(0 '+y+')" fill="'+fill+'" stroke="'+stroke+'" stroke-linejoin="round" stroke-width="1.8" d="'+shape+'"/>';
-  return '<svg class="jr-gem" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="#101329" stroke="#db9736" stroke-width="2"/>'+rays+
-    '<circle cx="50" cy="50" r="38" stroke="'+ink+'" stroke-width="1" fill="none"/>'+gems+
-    '<g transform="translate(10 10) scale(.8)">'+icon('#592448','#080e22',4)+icon(ink,'#fff1a1',1)+icon('#fff8b7','#d37a2a',-2)+'</g></svg>';
+  const x=id%3*50, y=Math.floor(id/3)*50;
+  return '<span class="jr-gem" aria-hidden="true" style="background-position:'+x+'% '+y+'%"></span>';
 }
 const trimPaths=[
  'M0 27V0H27L17 3H6L3 17ZM6 6L17 9L9 17ZM8 8L10 14L14 10Z',
@@ -565,7 +547,8 @@ function engravedPrint(sheet,cell,edition,gold){
   return engravedCache.get(edition);
 }
 function renderEngraving(sheet,cell,edition,gold){
-  const row=Math.floor(cell/6),x=cell%6*20,y=row*20;
+  const cols=sheet==='exclusive'?3:6, step=100/(cols-1);
+  const x=cell%cols*step,y=Math.floor(cell/cols)*step;
   const hue=jewelTones[edition%9],metal=gold?'#ffe290':'#c6fcff';
   const corner=trimPaths[edition%4];
   const edge=[0,90,180,270].map(a=>'<g transform="rotate('+a+' 50 50)"><path d="'+corner+'" fill="'+metal+'"/><path d="M2 2L7 3L3 7ZM9 9L14 10L10 14Z" fill="'+hue+'"/><path d="M8 2L14 2M2 8V14M22 5H33L37 8L40 5" fill="none" stroke="'+metal+'"/><path d="M23 3H41L50 8L59 3H77" fill="none" stroke="'+metal+'"/><path fill="'+hue+'" d="M43 1H57L50 6Z"/></g>').join('');
@@ -652,7 +635,7 @@ document.addEventListener('click',event=>{
   const replay=event.target.closest('[data-star]');
   if(!replay)return;
   const id=Number(replay.dataset.star);
-  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation',1700);
+  displayScene('전설 · '+Campaign.legends[id],legendBurst(id),'prize-fx constellation legend-replay',3000);
 });
 function flashRun(run,rep,profit) {
   const b=Campaign.encounter(run), r=rep?.campaign;
