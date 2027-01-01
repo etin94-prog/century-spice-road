@@ -1211,3 +1211,6 @@ body[data-back="5"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pi
  body:not(.calm-ui) .raid-fx.rage .rival-scene:after{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 5deg,#ffc25599 0deg 4deg,transparent 4deg 18deg);mask-image:radial-gradient(transparent 24%,black);animation:burst-crown 1.4s ease-out both}
 }
 @keyframes burst-crown{from{transform:rotate(-28deg) scale(1.6);opacity:0}40%{opacity:1}to{transform:rotate(20deg) scale(1.42);opacity:0}}
+
+.seal-guide{padding:7px 9px;background:#1a2036;border-left:3px solid #eaa95d;color:#fae5ae;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+body[data-back="6"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pick,.deck-tab[data-tab="all"],.m-deck #modal-title)::before{filter:hue-rotate(265deg) saturate(2);box-shadow:0 0 0 2px #ff9863,0 0 13px #ae57ff}

@@ -1,4 +1,4 @@
-import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=29';
+import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=30';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -86,7 +86,7 @@ export function createRun({ quest=0, seed = randomSeed(), character = 'ant', dif
   const st = {
     v: 1, seed, character, difficulty: DIFFICULTIES[difficulty] ? difficulty : 'normal', rng: hashSeed(seed + ':' + character),
     items: [], nextEnergy: 0,
-    arc:{mode:[1,2].includes(quest)?quest:0,count:0},
+    arc:{season:2,mode:[1,2].includes(quest)?quest:0,count:0},
     week: 1, day: 0, phase: 'play',
     cash: ch.cash, startCash: ch.cash,
     assets: ASSETS.map((a) => ({ id: a.id, price: a.price, hist: [a.price], lastR: 0, trend: 0 })),
@@ -869,6 +869,7 @@ export function endDay(st) {
   ], totalAssets(st)-before, rarePlay);
   campaign.fee=fee;
   settlePact(st,campaign,Math.max(0,fee-baseFee));
+  if(campaign.finisher===1) st.nextEnergy=(st.nextEnergy||0)+1;
   if(campaign.skill && campaign.route===1) st.nextEnergy=(st.nextEnergy||0)+1;
   if (campaign.kill) campaign.bonus += Math.round(st.startCash*.003);
   st.cash += campaign.bonus + (rarePlay?.bonus??0);
