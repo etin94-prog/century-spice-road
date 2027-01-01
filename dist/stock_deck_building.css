@@ -1123,14 +1123,14 @@ body:not(.calm-ui) .jr-box .jr-grid>div:hover{border-color:#efb95c}
 @media(max-width:720px) and (orientation:portrait){.hand:has(.sel) .card .print-art{display:block;position:absolute;left:24px;top:2px;width:22px;height:22px;pointer-events:none}}
 
 /* Cinematic panels share one texture per scene family. */
-.rival-art{display:block;width:100%;aspect-ratio:4/3;background:url('./stock_deck_building-rivals.webp') no-repeat;background-size:400% 200%;image-rendering:pixelated}
+.rival-art{display:block;width:100%;aspect-ratio:1;background:url('./stock_deck_building-rivals.webp?v=37') no-repeat;background-size:400% 300%;image-rendering:auto}
 .boss-panel>.rival-art{max-width:min(325px,36dvh);margin:0 auto 9px;box-shadow:0 0 0 2px #faca78,0 5px #190e29}
 .jr-grid .rival-art{width:95%}
-.rival-scene{position:relative;width:min(75vw,380px,52dvh);aspect-ratio:4/3;overflow:hidden}
+.rival-scene{position:relative;width:min(75vw,380px,48dvh);aspect-ratio:1;overflow:hidden}
 .rival-scene .rival-art{position:absolute;inset:0}
 .raid-fx.cinematic{display:grid;justify-items:center;top:16%;padding:8px;text-align:center;font-size:clamp(15px,2vw,22px);background:#140f24}
 .raid-fx.cinematic .jr-gem{position:absolute;top:12px;right:12px}
-.final-art.cinema.final-art{background-image:url('./stock_deck_building-finales.webp');background-size:200% 300%;width:min(100%,550px,54dvh);height:auto;aspect-ratio:2.25;margin:0 auto 10px;image-rendering:pixelated}
+.final-art.cinema.final-art{background-image:url('./stock_deck_building-finales.webp?v=37');background-size:200% 300%;width:min(100%,550px,54dvh);height:auto;aspect-ratio:2.25;margin:0 auto 10px;image-rendering:auto}
 .final-art.cinema.lost{filter:grayscale(.86) brightness(.64)}
 .legend-grid button{font:inherit;cursor:pointer;border:0;min-width:0}
 .legend-grid button:disabled{cursor:default}
@@ -1144,14 +1144,10 @@ body:not(.calm-ui) .jr-box .jr-grid>div:hover{border-color:#efb95c}
 .stardust i{position:absolute;top:45%;left:46%;font:bold 22px monospace;text-shadow:0 2px #210f39,0 0 8px currentColor;opacity:0}
 @media(prefers-reduced-motion:no-preference){
   body:not(.calm-ui) .stardust i{animation:star-ray .96s var(--delay) both}
-  body:not(.calm-ui) .transforming .rival-art:last-child{animation:phase-tear 1.14s steps(14) both}
+
   body:not(.calm-ui) .transforming .rival-scene:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(110deg,#ffeabe 0 2%,transparent 2% 10%);animation:phase-crack 1.05s both}
 }
-@keyframes phase-tear{
-  0%,32%{clip-path:inset(50% 0);filter:brightness(4)}
-  68%{clip-path:inset(0);filter:brightness(1.8)}
-  100%{clip-path:inset(0);filter:brightness(1)}
-}
+
 @keyframes phase-crack{0%,23%,100%{opacity:0}45%{opacity:.8;transform:translateX(-10%)}80%{opacity:.15;transform:translateX(15%)}}
 @keyframes star-ray{0%{opacity:0;transform:scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.45)}}
 
@@ -1484,3 +1480,27 @@ dialog.m-shop[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto
 .raid-fx.legend-replay{top:12%;flex-direction:column;background:linear-gradient(155deg,#242554,#100c21 70%);padding:12px;gap:12px;border-radius:12px}
 .raid-fx.constellation.legend-replay .jr-gem{width:min(70vw,54dvh,360px);border-radius:8px;box-shadow:inset 0 0 0 2px #ffe5a6,0 0 14px #ffc26955}
 @media(max-height:470px){.raid-fx.legend-replay{top:8%;flex-direction:row}}
+
+/* Hero portraits and sequential boss reveals */
+.heroes-art{background-image:url('./stock_deck_building-heroes.webp?v=37');background-size:300% 200%;image-rendering:auto;vertical-align:middle;flex:none;pointer-events:none;border-radius:6px;box-shadow:inset 0 0 0 1px #efca7e99}
+.rival-art.ultimate-art{background:url('./stock_deck_building-ultimate.webp?v=37') center/cover}
+.rival-scene{border-radius:8px;box-shadow:0 0 0 2px var(--light,#fec876),0 0 14px #050315}
+.entrance-0{--light:#ff7044}
+.entrance-1{--light:#b3efff}
+.entrance-2{--light:#fa76ff}
+.entrance-3{--light:#539dff}
+.entrance-4{--light:#ffb530}
+.entrance-5{--light:#da84ff}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm-ui) .transforming .rival-art+.rival-art{animation:awaken 1.28s steps(22) both}
+ body:not(.calm-ui) .transforming .three-forms .rival-art:last-child{animation-delay:1.15s}
+ body:not(.calm-ui) .transforming .rival-scene:after{background:repeating-conic-gradient(from 8deg,transparent 0 10deg,var(--light) 11deg 12deg,transparent 13deg 22deg);mask-image:radial-gradient(transparent 32%,black);animation-duration:1.15s}
+ body:not(.calm-ui) .transforming .three-forms:after{animation-iteration-count:2}
+}
+@keyframes awaken{
+ 0%,32%{clip-path:var(--gate);opacity:0}
+ 34%{opacity:1;clip-path:var(--gate)}
+ 73%{clip-path:inset(0);filter:brightness(1.34)}
+ 100%{clip-path:inset(0);filter:none}
+}
+@media(max-height:460px){.raid-fx.cinematic{top:8%;font-size:14px;gap:5px}}

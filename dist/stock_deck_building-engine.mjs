@@ -1,4 +1,4 @@
-import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=36';
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=37';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
