@@ -248,7 +248,7 @@ seats.forEach((paint, seat) => {
 });
 jobs.push({ name: 'sea', src: sea, kind: 0, box: [0, 6.4, 0, 4], width: 1600, rise: 1 });
 jobs.push({ name: 'port', src: piece, kind: 16, box: [-.84, .84, -.33, 1.07], width: 960, paint: [.93, .87, .74], turn: 0, rise: .72 });
-const roofs = [[.93, .56, .16], [.55, .17, .10], [.72, .12, .08], [.20, .42, .72], [.40, .42, .46]];
+const roofs = [[.47, .25, .14], [.55, .17, .10], [.72, .12, .08], [.20, .42, .72], [.40, .42, .46]];
 names.slice(0, 5).forEach((name, k) => { for (let step = 1; step < 4; step++) jobs.push({ name: `grow-${name}-${step}`, src: grow, kind: k * 3 + step - 1, box: [-.66, .66, -.44, .88], width: 440, paint: roofs[k], turn: 0, rise: .72 }); });
 jobs.push({ name: 'robber', src: piece, kind: 13, box: [-.46, .76, -.36, 1.02], width: 610, paint: [.10, .10, .13], turn: 0, rise: .72 });
 (async () => {

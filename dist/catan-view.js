@@ -137,7 +137,7 @@ function board(interactive){
     signs.push([x,y]);
     for(const [w,c] of [[5,'#4b3520'],[3,'#b98d58']])ground.push(`<path d="M${a} L${x},${y} L${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`);
   }
-  for(const [,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled));
+  for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
   let sign=0;
   for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
 ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}

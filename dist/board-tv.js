@@ -674,40 +674,47 @@
     document.querySelector(".map").append(e);
     track(e, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], delay, until - delay);
   }
-  // A land that came up often enough gets something new: it drops onto its place, in a puff of gold, under its name.
-  // Until then the island shows what was there. Returns what has to be called for that.
+  // A land that came up often enough becomes a richer one: the tile leaves the island, turns over in the air and comes
+  // down new, with a wave of gold, rays and its name. Until then the island shows what was there.
   function prosper(tiles) {
     const news = tiles.flatMap((t) => {
-      const level = islandRelief.wealth(t), before = islandRelief.wealth({ ...t, grown: t.grown - 1 });
-      const piece = level > before && document.querySelector('#board [data-grown="' + state.tiles.indexOf(t) + (level > 1 ? "b" : "a") + '"]');
-      if (!piece) return [];
-      if (level > 2) piece.setAttribute("href", islandRelief.work(t, 2)); else piece.style.visibility = "hidden";
-      return [{ t, level, piece }];
+      const level = islandRelief.wealth(t), old = { ...t, grown: t.grown - 1 }, k = state.tiles.indexOf(t), piece = document.querySelector('#board [data-land="' + k + '"]');
+      if (!piece || level === islandRelief.wealth(old)) return [];
+      const next = piece.getAttribute("href"), was = /href="([^"]+)"/.exec(islandRelief.tile(old, 300 + t.x * 55, 277 + t.y * 55, angled))[1];
+      new Image().src = next;
+      piece.setAttribute("href", was);
+      const small = [...document.querySelectorAll('#board [data-grown="' + k + 'a"], #board [data-grown="' + k + 'b"]')];
+      for (const e of small) e.style.visibility = "hidden";
+      return [{ t, level, piece, was, next, small }];
     });
-    const show = () => { for (const { t, level, piece } of news) { piece.setAttribute("href", islandRelief.work(t, level)); piece.style.visibility = ""; } };
+    const show = ({ piece, next, small }) => { piece.setAttribute("href", next); for (const e of small) e.style.visibility = ""; };
     return !news.length ? null : (ms) => {
       CatanLook.sound("grow");
-      for (const { t, level, piece } of news) {
-        piece.setAttribute("href", islandRelief.work(t, level));
-        piece.style.visibility = ""; // the copy has to be seen
-        const copy = copyOf(piece);
-        if (!copy) continue;
-        piece.style.visibility = "hidden";
-        const { node, r } = copy, at = (dy, a, b) => "translate(" + (r.left - 4) + "px," + (r.top - 4 + dy) + "px) scale(" + a + "," + b + ")", drop = r.height * 1.5, x = r.left + r.width / 2, y = r.top + r.height * .72;
-        node.className = "tvFly tvWork";
-        document.body.append(node);
-        track(node, [{ opacity: 0, transform: at(-drop, .8, 1), easing: "ease-in" }, { opacity: 1, transform: at(-drop * .8, .8, 1), offset: .1, easing: "ease-in" }, { transform: at(0, 1, 1), offset: .34 }, { transform: at(0, 1.35, .72), offset: .42 }, { transform: at(0, .9, 1.22), offset: .54 }, { transform: at(0, 1.1, .94), offset: .66 }, { opacity: 1, transform: at(0, 1, 1), offset: .78 }, { opacity: 1, transform: at(0, 1, 1) }], 0, ms);
-        for (let i = 0; i < 8; i++) {
-          const e = Object.assign(document.createElement("i"), { className: "tvFly tvSpark" }), a = i / 8 * Math.PI * 2, go = (k, z) => "translate(" + (x + Math.cos(a) * r.width * k) + "px," + (y + Math.sin(a) * r.width * k * .6) + "px) scale(" + z + ")";
-          document.body.append(e);
-          track(e, [{ opacity: 0, transform: go(.1, .4) }, { opacity: 0, transform: go(.1, .4), offset: .33 }, { opacity: 1, transform: go(.35, 1), offset: .4 }, { opacity: 0, transform: go(.95, .3), offset: .72 }, { opacity: 0, transform: go(.95, .3) }], 0, ms);
+      for (const one of news) {
+        const { t, level, piece, was, next } = one, r = piece.getBoundingClientRect(), unit = r.width / 115.5, x = r.left + r.width / 2, y = r.top + unit * (angled ? 79.75 : 63.25);
+        const add = (tag, name, more = {}) => document.body.appendChild(Object.assign(document.createElement(tag), { className: "tvFly " + name, ariaHidden: "true", ...more }));
+        // Rays and a wave under the tile.
+        const rays = add("i", "tvRays"), wave = add("i", "tvWave");
+        for (const e of [rays, wave]) { const d = unit * (e === rays ? 210 : 104); e.style.width = d + "px"; e.style.height = d + "px"; }
+        const mid = (e, k, turn = 0) => "translate(" + (x - parseFloat(e.style.width) / 2) + "px," + (y - parseFloat(e.style.width) / 2) + "px) scaleY(" + (angled ? islandRelief.rise : 1) + ") scale(" + k + ") rotate(" + turn + "deg)";
+        track(rays, [{ opacity: 0, transform: mid(rays, .3) }, { opacity: 1, transform: mid(rays, 1, 20), offset: .3 }, { opacity: .9, transform: mid(rays, 1.1, 60), offset: .7 }, { opacity: 0, transform: mid(rays, .7, 84) }], 0, ms);
+        track(wave, [{ opacity: 0, transform: mid(wave, .5), offset: 0 }, { opacity: 0, transform: mid(wave, .5), offset: .55 }, { opacity: 1, transform: mid(wave, .9), offset: .58 }, { opacity: 0, transform: mid(wave, 2.1), offset: .88 }, { opacity: 0, transform: mid(wave, 2.1) }], 0, ms);
+        // The tile itself: its old face until it stands on edge, its new one from there.
+        const size = { src: was, alt: "" }, a = add("img", "tvTile", size), b = add("img", "tvTile", { ...size, src: next });
+        for (const e of [a, b]) { e.style.width = r.width + "px"; e.style.height = r.height + "px"; }
+        const put = (up, k, side = k) => "translate(" + r.left + "px," + (r.top - up * unit) + "px) scale(" + side + "," + k + ")";
+        track(a, [{ opacity: 1, transform: put(0, 1), easing: "cubic-bezier(.3,0,.3,1)" }, { opacity: 1, transform: put(26, 1.3), offset: .2, easing: "ease-in" }, { opacity: 1, transform: put(40, 1.4, .02), offset: .31 }, { opacity: 0, transform: put(40, 1.4, .02), offset: .312 }, { opacity: 0, transform: put(40, 1.4, .02) }], 0, ms);
+        track(b, [{ opacity: 0, transform: put(40, 1.4, .02) }, { opacity: 0, transform: put(40, 1.4, .02), offset: .309 }, { opacity: 1, transform: put(40, 1.4, .02), offset: .311, easing: "ease-out" }, { opacity: 1, transform: put(34, 1.45), offset: .42, easing: "cubic-bezier(.6,0,.9,.5)" }, { opacity: 1, transform: put(0, 1), offset: .56 }, { opacity: 1, transform: put(0, .93, 1.07), offset: .6 }, { opacity: 1, transform: put(2, 1.05, .98), offset: .67 }, { opacity: 1, transform: put(0, 1), offset: .74 }, { opacity: 1, transform: put(0, 1), offset: .97 }, { opacity: 0, transform: put(0, 1) }], 0, ms);
+        wait(ms * .62, () => show(one));
+        for (let i = 0; i < 12; i++) {
+          const e = add("i", "tvSpark"), turn = i / 12 * Math.PI * 2 + .2, far = 58 + (i % 3) * 16, go = (k, up, z) => "translate(" + (x + Math.cos(turn) * unit * far * k) + "px," + (y + (Math.sin(turn) * far * k * .6 - up) * unit) + "px) scale(" + z + ")";
+          track(e, [{ opacity: 0, transform: go(.5, 0, .4) }, { opacity: 0, transform: go(.5, 0, .4), offset: .55 }, { opacity: 1, transform: go(.8, 20, 1.2), offset: .62 }, { opacity: 1, transform: go(1.05, 24, 1), offset: .7 }, { opacity: 0, transform: go(1.2, 2, .4), offset: .86 }, { opacity: 0, transform: go(1.2, 2, .4) }], 0, ms);
         }
-        const name = Object.assign(document.createElement("b"), { className: "tvFly tvWorkName", textContent: islandRelief.works[t.res === 8 ? 4 : t.res][level - 1] + "!" });
-        document.body.append(name);
-        const up = (dy) => "translate(" + (x - name.offsetWidth / 2) + "px," + (r.top - name.offsetHeight + dy) + "px)";
-        track(name, [{ opacity: 0, transform: up(10) }, { opacity: 0, transform: up(10), offset: .34 }, { opacity: 1, transform: up(-4), offset: .46 }, { opacity: 1, transform: up(-6), offset: .9 }, { opacity: 0, transform: up(-12) }], 0, ms);
+        const name = add("b", "tvWorkName");
+        name.append(Object.assign(document.createElement("i"), { textContent: "★".repeat(level) + "☆".repeat(3 - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
+        const up = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
+        track(name, [{ opacity: 0, transform: up(8, .6) }, { opacity: 0, transform: up(8, .6), offset: .55 }, { opacity: 1, transform: up(0, 1.15), offset: .64 }, { opacity: 1, transform: up(0), offset: .7 }, { opacity: 1, transform: up(0), offset: .93 }, { opacity: 0, transform: up(-6) }], 0, ms);
       }
-      wait(ms, show);
     };
   }
   // The people of a village that earned something come out and jump. One small drawing for each seat, moved by the
@@ -822,7 +829,7 @@
     if (chosen.length && mapSvg()) {
       wait(after, () => { dark = lightUp(chosen, 0); CatanLook.sound("land"); for (const t of chosen) CatanLook.sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
-      if (better) { const ms = Math.max(700, GameSpeed.ms(1250)); wait(after, () => better(ms)); after += ms * .8; until(after + ms * .3); }
+      if (better) { const ms = Math.max(900, GameSpeed.ms(2100)); wait(after, () => better(ms)); after += ms; until(after + 60); }
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) CatanLook.sound("cheer"); });
       if (beside.length) after += GameSpeed.ms(600);

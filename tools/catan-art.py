@@ -55,6 +55,9 @@ for k, text in {'walker': '걸어가는 마을 사람', 'cheer': '두 팔을 들
     JOBS['life-' + k] = ((1280, 160), 'film', text, [f'life-{k}-{s}' for s in range(4)])
 for k, steps in {'wood': ('통나무 더미', '오두막', '제재소'), 'brick': ('벽돌 더미', '가마', '벽돌 공장'), 'wool': ('울타리', '헛간', '큰 목장'), 'grain': ('볏단', '곳간', '풍차'), 'ore': ('광석 수레', '광산 입구', '제련소')}.items():
     for v, text in enumerate(steps): JOBS[f'grow-{k}-{v + 1}'] = ((160, 160), 'figure', f'주사위로 발전한 땅 {v + 1}단계: {text}', [f'grow-{k}-{v + 1}'])
+for k, steps in {'wood': ('벌목장', '오두막 마을', '제재소'), 'brick': ('벽돌터', '가마 마을', '벽돌 공장'), 'wool': ('울타리 목장', '헛간 목장', '큰 목장'), 'grain': ('볏단 들판', '곳간 마을', '풍차 마을'), 'ore': ('광석 수레', '광산', '제련소')}.items():
+    for v, text in enumerate(steps):
+        for view, angle in (('tilt', '비스듬히 내려다본 모습'), ('top', '바로 위에서 본 모습')): JOBS[f'up-{k}-{v + 1}-{view}'] = ((400, 438), 'land-' + view, f'업그레이드된 땅 {v + 1}단계: {text}, {angle}', [f'up-{k}-{v + 1}-{view}'])
 SOUNDS = {'grow': ('땅이 발전해 건물이 섬: 망치질 뒤 밝은 소리', 1.5), 'dice': ('주사위가 나무판에 구름', 1.6), 'land': ('나온 땅이 빛남', 1.5), 'cheer': ('마을 사람들의 짧은 환호', 1.5), 'show': ('카드가 떠오름', 1), 'give': ('카드가 손에 들어옴', .8), 'trade': ('교환 성사', 1.5),
           'road': ('도로를 놓음', 1), 'village': ('마을을 놓음', 1), 'city': ('도시를 놓음', 1.5), 'ship': ('배를 띄움', 1.5), 'robber': ('도둑이 움직임', 2), 'recruit': ('기사를 세움', 1.2), 'activate': ('기사가 깨어남', 1.2),
           'life-wood': ('도끼질', 1.5), 'life-brick': ('삽질', 1.5), 'life-wool': ('양 울음', 1.5), 'life-grain': ('벼가 바람에 스침', 1.5), 'life-ore': ('곡괭이질', 1.5)}

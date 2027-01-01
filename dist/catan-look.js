@@ -6,7 +6,7 @@ const CatanLook = (() => {
   const KEY = "catan-look", sets = (window.CATAN_SETS || []).map((s) => ({ ...s, has: new Set(s.files) }));
   if (!sets.length) sets.push({ id: "now", name: "지금 구성품", files: [], has: new Set() });
   const base = sets[0], groups = { land: "땅과 바다", piece: "말과 건물", port: "항구", card: "카드", life: "움직이는 것들", sound: "효과음" };
-  const groupOf = (name) => (/^(land-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
+  const groupOf = (name) => (/^(land-|up-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
   const find = (id) => sets.find((s) => s.id === id && (s === base || s.files.length));
   let choice = { all: base.id }, box = null;
   const clean = (c) => { const out = { all: find(c?.all) ? c.all : base.id }; for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
