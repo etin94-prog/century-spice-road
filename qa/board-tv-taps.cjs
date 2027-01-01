@@ -84,6 +84,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await a.locator('.tradeStatus[data-state="' + (answer === "수락" ? "yes" : "no") + '"]').waitFor({ state: "attached" });
     }
     assert.deepEqual(await x.tv.evaluate(() => [state.players[0].hand[0], state.players[0].hand[4], state.players[1].hand[0]]), [2, 1, 1]);
+    // Asked for what is not there, the table says no at once: nobody has to touch the other phone.
+    await x.show("pad0");
+    await a.locator('#tvTrade [aria-label^="주는 카드 목재"]').tap();
+    await a.locator('#tvTrade [aria-label^="받는 카드 양모"]').tap();
+    await a.getByRole("button", { name: "교환 제안" }).tap();
+    await a.locator('.tradeStatus[data-state="no"]').waitFor({ state: "attached", timeout: 4000 });
+    assert.match(await a.locator(".tradeStatus").textContent(), /그 자원이 없어 바로 거절/);
+    for (const name of ["목재", "양모"]) await a.getByRole("button", { name: name + " 하나 빼기" }).tap();
     // Two lumber for one ore and a brick; a card too many is taken back. Cards keep the size they have in the hand.
     await x.tv.evaluate(() => { state.players[1].hand[1]++; state.bank[1]--; });
     await x.p.evaluate(() => push());
@@ -112,10 +120,25 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.shot("victim", "pad0");
     await a.getByRole("button", { name: "AI 1에게서 가져오기" }).tap();
     await x.p.waitForFunction(() => tv.test.table().phase === "turn");
+    assert.match(await a.locator(".tvPeek").textContent(), /AI 1 님에게서 가져온 카드/);
+    assert.equal(await b.locator(".tvPeek").count(), 0, "the third one learns nothing");
+    await a.locator(".tvPeek").tap();
     await a.getByRole("button", { name: "비용 카드" }).tap();
     assert.equal(await a.locator(".costDialog .prize").count(), 2);
     await x.shot("costs", "pad0");
     await a.locator(".costDialog").getByRole("button", { name: "닫기" }).tap();
+    // A card just bought is explained on the buyer's phone alone, and again whenever it is touched.
+    await x.tv.evaluate(() => { [0, 0, 1, 1, 1].forEach((n, r) => { state.bank[r] += state.players[0].hand[r] - n; state.players[0].hand[r] = n; }); state.deck.push(4); });
+    await x.p.evaluate(() => push());
+    await x.p.evaluate(() => tv.act(0, "[buy"));
+    await a.locator(".cardDialog h2", { hasText: "독점" }).waitFor();
+    assert.equal(await b.locator(".cardDialog").count(), 0);
+    await x.shot("card", "pad0");
+    await a.locator(".cardDialog").getByRole("button", { name: "닫기" }).tap();
+    await a.locator('#dev [aria-label^="독점"]').tap();
+    assert.match(await a.locator(".cardDialog .cardWords").textContent(), /전부 가져옵니다.*다음 내 차례부터/);
+    await a.locator(".cardDialog").getByRole("button", { name: "닫기" }).tap();
+    assert(await x.tv.evaluate(() => document.querySelectorAll("#board .closed").length === Catan.closed(state).length && Catan.closed(state).length > 0));
   };
   // The small life on the shared island: it is there, rests during a throw, goes with its key and follows the slant.
   const life = async (x) => {
@@ -142,12 +165,12 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.shot("life-flat", "tv");
     await press("입체 보기");
     // A land the dice chose prospers: the island shows the old one until the tile has turned over, then the new one stays.
-    const grown = await T.evaluate(() => { state.tiles.forEach((t) => { t.grown = 2; }); render(); return document.querySelectorAll('.ground [href*="/up-"][href*="-1-"]').length; });
+    const grown = await T.evaluate(() => { state.tiles.forEach((t) => { t.grown = 3; }); render(); return document.querySelectorAll('.ground [href*="/up-"][href*="-2-"]').length; });
     assert.equal(grown, await T.evaluate(() => state.tiles.filter((t) => t.res >= 0 && t.num).length));
     const seat = await x.actor();
     if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]);
       await x.p.waitForFunction(() => tv.hold() === 0, null, { timeout: 45000 });
-      const after = await T.evaluate(() => { const n = state.dice[0] + state.dice[1], lit = state.tiles.filter((t, k) => t.num === n && k !== state.robber && t.res >= 0); return { want: lit.length, three: state.tiles.filter((t) => t.grown === 3).length, big: document.querySelectorAll('.ground [href*="/up-"][href*="-2-"]').length, left: document.querySelectorAll(".tvTile, .tvRays, .tvWave, .tvSpark, .tvWorkName").length }; });
+      const after = await T.evaluate(() => { const n = state.dice[0] + state.dice[1], lit = state.tiles.filter((t, k) => t.num === n && k !== state.robber && t.res >= 0); return { want: lit.length, three: state.tiles.filter((t) => t.grown === 4).length, big: document.querySelectorAll('.ground [href*="/up-"][href*="-3-"]').length, left: document.querySelectorAll(".tvTile, .tvRays, .tvWave, .tvSpark, .tvWorkName").length }; });
       assert.deepEqual(after, { want: after.want, three: after.want, big: after.want, left: 0 });
     }
   };

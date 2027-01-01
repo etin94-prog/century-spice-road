@@ -147,6 +147,18 @@
   const changed = () => { count += 1; if (live) api.onChange?.(); };
   // Every pause of the table ends here again, whatever ended it.
   if (tv) setInterval(schedule, 300);
+  // Asked for cards that are not there, a player has nothing to decide: the table says no for them, and why.
+  let declined = -1;
+  function decline() {
+    if (!live || declined === count || state?.phase !== "offer" || state.players[state.offer.to].ai || Catan.choices(state).some((a) => a[0] === "accept")) return;
+    const now = (declined = count), { from, to } = state.offer;
+    setTimeout(() => {
+      if (!live || now !== count || !play(["reject"]) || api.fast) return;
+      const map = document.querySelector(".map").getBoundingClientRect(), plate = nameplate(from, to, "자원이 없어 거절"), put = "translate(" + (map.left + (map.width - plate.offsetWidth) / 2) + "px," + (map.top + map.height * .42) + "px)";
+      track(plate, [{ opacity: 0, transform: put + " scale(.8)" }, { opacity: 1, transform: put, offset: .1 }, { opacity: 1, transform: put, offset: .88 }, { opacity: 0, transform: put }], 0, Math.max(1500, GameSpeed.ms(1900)));
+    }, api.fast ? 10 : 350);
+  }
+  if (tv && catan) setInterval(decline, 150);
 
   function begin(next, saved) {
     live = false;
@@ -353,7 +365,7 @@
       catanSeats();
       catanMap();
       if (tv) { catanLife(); catanMotion(); }
-      if (!tv) { catanMine(); catanTrade(); hand(); }
+      if (!tv) { catanMine(); catanTrade(); catanNews(); hand(); }
       catanEnd();
     }
     // The bar would give the numbers away while the dice still turn.
@@ -794,6 +806,63 @@
     flying.add(item);
     motion.onfinish = item.end;
   }
+  // Two names with an arrow between them, and a word on what happens.
+  function nameplate(from, to, text) {
+    const plate = Object.assign(document.createElement("div"), { className: "tvFly tvPlate", ariaHidden: "true" }), name = (j) => {
+      const b = Object.assign(document.createElement("b"), { textContent: state.players[j].name });
+      b.style.setProperty("--seat", colors[j]);
+      b.style.setProperty("--ink", inks[j]);
+      return b;
+    };
+    plate.append(name(from), Object.assign(document.createElement("i"), { className: "flowArrow" }), name(to), ...(text ? [text] : []));
+    document.body.append(plate);
+    return plate;
+  }
+  // The robber takes a card: the hand of the victim is fanned out face down in the middle, a hand runs along it and draws
+  // one, which is held up large and then sails to the thief. What it is, only the two phones show.
+  // Returns when it is held up and when it has arrived.
+  function heist(from, to, held, { leave, land }, delay) {
+    const map = document.querySelector(".map").getBoundingClientRect(), beat = (ms) => Math.max(ms * .6, GameSpeed.ms(ms)), n = Math.min(held, 12), pick = Math.floor(Math.random() * n);
+    const spread = beat(620), look = beat(950), lift = beat(420), stay = beat(950), away = beat(620), total = spread + look + lift + stay + away;
+    const x0 = map.left + map.width / 2, y0 = map.top + map.height * .55, k = Math.min(1.25, map.height / 430), step = Math.min(66 * k, map.width * .7 / n), seat = centre(seatBox(from, true)), goal = centre(seatBox(to, true));
+    const put = (x, y, z, turn = 0) => "translate(" + (x - 48) + "px," + (y - 67) + "px) rotate(" + turn + "deg) scale(" + z + ")", at = (ms) => Math.min(1, ms / total);
+    veil(delay, delay + total);
+    wait(delay, () => CatanLook.sound("show"));
+    const plate = nameplate(from, to, ""), px = x0 - plate.offsetWidth / 2, py = y0 - 150 * k - plate.offsetHeight, where = "translate(" + px + "px," + py + "px)";
+    track(plate, [{ opacity: 0, transform: where }, { opacity: 1, transform: where, offset: .1 }, { opacity: 1, transform: where, offset: .84 }, { opacity: 0, transform: where }], delay, total);
+    for (let i = 0; i < n; i++) {
+      const side = i - (n - 1) / 2, x = x0 + side * step, y = y0 + side * side * 1.6 * k, turn = side * Math.min(5, 34 / n), card = flatCard(-1);
+      card.classList.add("tvFly");
+      card.setAttribute("aria-hidden", "true");
+      document.body.append(card);
+      const rest = put(x, y, k, turn), up = put(x, y - 26 * k, k * 1.06, turn), open = [{ opacity: 0, transform: put(...seat, .4) }, { opacity: 1, transform: put(...seat, .4), offset: at(spread * .3 * i / n + 1) }, { opacity: 1, transform: rest, offset: at(spread), easing: "ease-in-out" }];
+      // The choosing hand: a wave along the fan, there and back, that stops at the one it takes.
+      const pass = (t) => at(spread + look * t), hop = .04, along = .45 * (i + .5) / n, back = .5 + .42 * (n - 1 - i) / Math.max(1, n - 1 - pick);
+      const hops = [along, ...(i >= pick ? [back] : [])].flatMap((t) => [[t - hop, rest], [t, up], [t + hop, rest]]).map(([t, transform]) => ({ opacity: 1, transform, offset: pass(Math.max(.002, Math.min(.998, t))) })).sort((f, g) => f.offset - g.offset);
+      const shown = spread + look + lift;
+      track(card, [...open, ...hops, ...(i === pick
+        ? [{ opacity: 1, transform: rest, offset: pass(1), easing: "cubic-bezier(.2,.8,.3,1.1)" }, { opacity: 1, transform: put(x0, y0 - 6, k * 1.75), offset: at(shown) }, { opacity: 1, transform: put(x0, y0 - 14, k * 1.8), offset: at(shown + stay), easing: "cubic-bezier(.5,0,.3,1)" }, { opacity: 1, transform: put(...goal, .36) }]
+        : [{ opacity: 1, transform: rest, offset: pass(1), easing: "ease-in" }, { opacity: 1, transform: put(...seat, .4), offset: at(shown + lift * .3) }, { opacity: 0, transform: put(...seat, .4), offset: at(shown + lift * .3 + 30) }, { opacity: 0, transform: put(...seat, .4) }])], delay, total);
+      if (i === pick) card.style.zIndex = 23;
+    }
+    const shown = delay + spread + look + lift;
+    wait(delay + spread + look, () => { leave(); CatanLook.sound("trade"); });
+    wait(delay + total - 20, () => { land(); CatanLook.sound("give"); });
+    return [shown, delay + total];
+  }
+  // A roll that does not make the land richer still counts: its name and how far it is to the next step.
+  function gleam(t) {
+    const piece = document.querySelector('#board [data-land="' + state.tiles.indexOf(t) + '"]'), level = islandRelief.wealth(t), { steps, works } = islandRelief;
+    if (!piece || !level) return;
+    const r = piece.getBoundingClientRect(), unit = r.width / 115.5, x = r.left + r.width / 2, y = r.top + unit * (angled ? 79.75 : 63.25), ms = Math.max(900, GameSpeed.ms(1250)), add = (tag, name, more = {}) => document.body.appendChild(Object.assign(document.createElement(tag), { className: "tvFly " + name, ariaHidden: "true", ...more }));
+    const done = t.grown - steps[level - 1], need = steps[level] - steps[level - 1], name = add("b", "tvWorkName"), put = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
+    name.append(Object.assign(document.createElement("i"), { textContent: need ? "●".repeat(done) + "○".repeat(need - done) : "✦ " + (done + 1) }), works[t.res === 8 ? 4 : t.res][level - 1]);
+    track(name, [{ opacity: 0, transform: put(8, .7) }, { opacity: 1, transform: put(0, 1.08), offset: .15 }, { opacity: 1, transform: put(0), offset: .85 }, { opacity: 0, transform: put(-6) }], 0, ms);
+    for (let i = 0; i < (need ? 6 : 14); i++) {
+      const e = add("i", "tvSpark"), turn = i * 2.4, far = 20 + (i % 4) * 9, go = (up, z) => "translate(" + (x + Math.cos(turn) * unit * far) + "px," + (y + (Math.sin(turn) * far * .6 - up) * unit) + "px) scale(" + z + ")";
+      track(e, [{ opacity: 0, transform: go(0, .4) }, { opacity: 1, transform: go(22, need ? .9 : 1.3), offset: .35 }, { opacity: 0, transform: go(need ? 42 : 64, .3) }], i * 45, ms * .7);
+    }
+  }
   // Something dark under the cards, for as long as they are shown.
   function veil(delay, until) {
     const e = Object.assign(document.createElement("div"), { className: "tvVeil" });
@@ -837,7 +906,7 @@
           track(e, [{ opacity: 0, transform: go(.5, 0, .4) }, { opacity: 0, transform: go(.5, 0, .4), offset: .55 }, { opacity: 1, transform: go(.8, 20, 1.2), offset: .62 }, { opacity: 1, transform: go(1.05, 24, 1), offset: .7 }, { opacity: 0, transform: go(1.2, 2, .4), offset: .86 }, { opacity: 0, transform: go(1.2, 2, .4) }], 0, ms);
         }
         const name = add("b", "tvWorkName");
-        name.append(Object.assign(document.createElement("i"), { textContent: "★".repeat(level) + "☆".repeat(3 - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
+        name.append(Object.assign(document.createElement("i"), { textContent: "★".repeat(level) + "☆".repeat(islandRelief.steps.length - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
         const up = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
         track(name, [{ opacity: 0, transform: up(8, .6) }, { opacity: 0, transform: up(8, .6), offset: .55 }, { opacity: 1, transform: up(0, 1.15), offset: .64 }, { opacity: 1, transform: up(0), offset: .7 }, { opacity: 1, transform: up(0), offset: .93 }, { opacity: 0, transform: up(-6) }], 0, ms);
       }
@@ -939,6 +1008,14 @@
     });
     // Both sides of a trade lie in the middle together before they change hands.
     const rows = [], row = (from, to) => rows.find((w) => w.from === from && w.to === to) || rows[rows.push({ from, to, cards: [] }) - 1];
+    if (passed.length === 1 && ["victim", "robber", "pirate"].includes(was.phase)) {
+      const [[j, to]] = passed, [shown, done] = heist(j, to, size(was.hands[j]), { leave: () => give[j](-1, -1), land: () => give[to](1, -1) }, after);
+      passed.length = 0;
+      wait(after, CatanLife.rest);
+      after = done;
+      landAt = start + shown; // the two phones turn the card over while it is held up
+      until(done);
+    }
     for (const [j, to, r] of passed) row(j, to).cards.push({ r: open ? r : -1, leave: () => give[j](-1, open ? r : -1), land: () => give[to](1, open ? r : -1) });
     // What the island yields is open to everybody: the land lights up, then the buildings beside it, and then the
     // cards of one player after the other, from the seat at the top to the one at the bottom, are held up and handed over.
@@ -952,11 +1029,12 @@
     else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) { s.nodes[n].tiles.forEach((k) => reap(k, n, 1)); after = ms + 90; } });
     const rings = new Map();
     let dark = null;
-    const better = rolled && chosen.length && mapSvg() ? prosper(chosen) : null;
+    const same = chosen.filter((t) => islandRelief.wealth(t) === islandRelief.wealth({ ...t, grown: t.grown - 1 })), better = rolled && chosen.length && mapSvg() ? prosper(chosen) : null;
     if (chosen.length && mapSvg()) {
       wait(after, () => { dark = lightUp(chosen, 0); CatanLook.sound("land"); for (const t of chosen) CatanLook.sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
-      if (better) { const ms = Math.max(900, GameSpeed.ms(2100)); wait(after, () => better(ms)); after += ms; until(after + 60); }
+      wait(after - GameSpeed.ms(300), () => same.forEach(gleam));
+      if (better) { const ms = Math.max(800, GameSpeed.ms(1500)); wait(after, () => better(ms)); after += ms; until(after + 60); }
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) CatanLook.sound("cheer"); });
       if (beside.length) after += GameSpeed.ms(600);
@@ -1010,9 +1088,33 @@
     const costs = Object.assign(document.createElement("button"), { type: "button", className: "tvCosts", textContent: "비용 카드", onclick: () => CatanTrade.showCosts(state, j) });
     box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })), costs);
   }
+  // What came into my hand in secret: the card the robber took (the one who lost it sees it too), and a card just drawn.
+  let known = null;
+  function catanNews() {
+    const s = state, me = remote.me, p = s.players[me], sum = (a) => a.reduce((x, y) => x + y, 0), was = known;
+    known = { salt: plan.salt, me, phase: s.phase, hand: p.hand.slice(), fresh: p.fresh.slice(), progress: p.progress?.length || 0, held: s.players.map((q) => sum(q.hand)) };
+    if (!was || was.salt !== known.salt || was.me !== me) return;
+    if (["victim", "robber", "pirate"].includes(was.phase) && s.phase !== "victim") {
+      const change = p.hand.map((n, r) => n - was.hand[r]), r = change.findIndex(Boolean), mine = s.turn === me;
+      const other = mine ? known.held.findIndex((n, j) => j !== me && n < was.held[j]) : s.turn;
+      if (sum(change.map(Math.abs)) === 1 && change[r] === (mine ? 1 : -1) && other >= 0) peek(r, s.players[other].name + (mine ? " 님에게서 가져온 카드" : " 님이 가져간 카드"));
+    }
+    const k = p.fresh.findIndex((n, i) => n > was.fresh[i]);
+    if (k >= 0) CatanTrade.devCard(s, me, k, "방금 뽑은 카드");
+    else if (known.progress > was.progress) CatanTrade.progressCard(p.progress.at(-1), "방금 받은 진보 카드");
+  }
+  function peek(r, text) {
+    document.querySelector(".tvPeek")?.remove();
+    const box = Object.assign(document.createElement("div"), { className: "tvPeek" }), card = CatanCards.resource(r, Catan.resources[r], null);
+    box.setAttribute("role", "status");
+    box.append(Object.assign(document.createElement("b"), { textContent: text }), card);
+    box.onclick = () => box.remove();
+    document.body.append(box);
+    setTimeout(() => box.remove(), 3200);
+  }
   // Trading on the phone takes the place of everything else (catan-trade.js draws it).
   function catanTrade() {
-    const incoming = state.phase === "offer" && remote.on, open = incoming || CatanTrade.open || (remote.on && CatanTrade.KINDS.includes(selected));
+    const incoming = state.phase === "offer" && remote.on && actions.some((a) => a[0] === "accept"), open = incoming || CatanTrade.open || (remote.on && CatanTrade.KINDS.includes(selected));
     let box = $("tvTrade");
     root.toggleAttribute("data-trade", open);
     root.toggleAttribute("data-incoming", incoming);

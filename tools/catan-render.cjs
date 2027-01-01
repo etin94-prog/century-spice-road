@@ -165,7 +165,7 @@ void main(){
 // What a land gets when the dice chose it: three steps for each of the five (kind = 3 * land + step).
 const grow = (() => {
   const from = piece.indexOf('vec2 scene(vec3 p){'), to = piece.indexOf('vec3 normalAt(vec3 p)');
-  return piece.slice(0, from) + `
+  const make = body => piece.slice(0, from) + `
 float drum(vec3 p,float r,float h){return max(length(p.xz)-r,abs(p.y)-h);}   // upright
 float logx(vec3 p,float r,float l){return max(length(p.yz)-r,abs(p.x)-l);}    // lying along x
 float cone(vec3 p,float r,float h){vec2 n=normalize(vec2(h,r));return max(dot(vec2(length(p.xz),p.y-h),n),-p.y);}
@@ -173,7 +173,11 @@ vec2 trunk(vec2 r,vec3 p,float a,float l){r=pick(r,logx(p,a,l),2.);r=pick(r,logx
 // Materials from 11 on: 11 stone, 12 straw, 13 brick, 14 crystal, 15 white paint, 16 leaves
 vec2 scene(vec3 p){
   vec2 r=vec2(9.,0.);
-  if(kind==0){p.xz=rot(-.25)*p.xz;r=trunk(r,p-vec3(0,.12,.15),.12,.40);r=trunk(r,p-vec3(.04,.12,-.10),.12,.38);r=trunk(r,p-vec3(-.02,.32,.03),.12,.36);
+  ${body}
+  return r;
+}
+` + piece.slice(to).replace('else{c=vec3(.02);gloss=.0;}', `else if(m==11){c=mix(vec3(.40,.40,.42),vec3(.66,.64,.61),grain);gloss=.12;}else if(m==12){c=mix(vec3(.80,.56,.17),vec3(1.,.82,.38),grain);gloss=.08;}else if(m==13){c=mix(vec3(.58,.20,.10),vec3(.86,.38,.20),grain);gloss=.10;}else if(m==14){c=mix(vec3(.22,.52,.86),vec3(.62,.88,1.),grain);gloss=1.3;power=20.;}else if(m==15){c=vec3(.95,.91,.82)*(.92+.12*grain);gloss=.15;}else{c=vec3(.02);gloss=.0;}`);
+  return { works: make(`if(kind==0){p.xz=rot(-.25)*p.xz;r=trunk(r,p-vec3(0,.12,.15),.12,.40);r=trunk(r,p-vec3(.04,.12,-.10),.12,.38);r=trunk(r,p-vec3(-.02,.32,.03),.12,.36);
     vec3 a=p-vec3(.30,.50,.06);a.xy=rot(.5)*a.xy;r=pick(r,boxed(a,vec3(.02,.17,.02),.008),12.);r=pick(r,boxed(a-vec3(.05,.15,0),vec3(.07,.05,.02),.008),7.);}
   else if(kind==1||kind==2){vec3 q=p;q.xz=rot(-.35)*q.xz;if(kind==2)q-=vec3(-.13,0,-.06);vec3 b=vec3(.30,.27,.23);
     r=pick(r,walls(q,b,.24)+.014*smoothstep(.25,.5,abs(fract(q.y*13.)-.5)),2.);r=pick(r,roof(q,b,.24),1.);r=pick(r,boxed(q-vec3(.17,.50,-.09),vec3(.05,.13,.05),.01),11.);
@@ -215,10 +219,20 @@ vec2 scene(vec3 p){
   else{vec3 q=p-vec3(-.16,0,-.04);vec2 a=abs(q.xz);float w=mix(.27,.19,smoothstep(0.,.5,q.y));float d=max(max(a.x,a.y)-w,abs(q.y-.28)-.28)*.9+.007*max(smoothstep(.38,.5,abs(fract(q.y*9.)-.5)),smoothstep(.38,.5,abs(fract(q.x*7.+floor(q.y*9.)*.5)-.5)));d=max(d,-max(length((q.xy-vec2(0,.12))*vec2(1,.9))-.12,abs(q.z-.28)-.12));r=pick(r,d,11.);r=pick(r,max(length((q.xy-vec2(0,.12))*vec2(1,.9))-.12,abs(q.z-.17)-.02),3.);
     r=pick(r,boxed(q-vec3(0,.57,0),vec3(.225,.03,.225),.01),2.);r=pick(r,drum(q-vec3(0,.72,0),.10-.03*(q.y-.72),.15),13.);r=pick(r,drum(q-vec3(0,.865,0),.065,.012),3.);
     vec3 h=p-vec3(.30,0,.02);float lean=.17-.16*h.y;r=pick(r,boxed(vec3(abs(h.x)-lean,h.y-.36,h.z),vec3(.024,.36,.03),.006)*.9,2.);r=pick(r,boxed(h-vec3(0,.34,0),vec3(.13,.022,.025),.006),2.);vec3 t=h-vec3(0,.74,.02);r=pick(r,max(abs(length(t.xy)-.11)-.02,abs(t.z)-.025),4.);r=pick(r,max(length(t.xy)-.035,abs(t.z)-.04),7.);r=pick(r,max(min(abs(t.x),abs(t.y))-.008,max(length(t.xy)-.11,abs(t.z)-.012)),4.);
-    r=pick(r,boxed(h-vec3(0,.36,.06),vec3(.006,.30,.006),.002),9.);r=pick(r,boxed(h-vec3(0,.10,.10),vec3(.10,.07,.07),.01),7.);r=pick(r,boxed(h-vec3(.02,.18,.10),vec3(.05,.045,.045),.015),14.);}
-  return r;
-}
-` + piece.slice(to).replace('else{c=vec3(.02);gloss=.0;}', `else if(m==11){c=mix(vec3(.40,.40,.42),vec3(.66,.64,.61),grain);gloss=.12;}else if(m==12){c=mix(vec3(.80,.56,.17),vec3(1.,.82,.38),grain);gloss=.08;}else if(m==13){c=mix(vec3(.58,.20,.10),vec3(.86,.38,.20),grain);gloss=.10;}else if(m==14){c=mix(vec3(.22,.52,.86),vec3(.62,.88,1.),grain);gloss=1.3;power=20.;}else if(m==15){c=vec3(.95,.91,.82)*(.92+.12*grain);gloss=.15;}else{c=vec3(.02);gloss=.0;}`);
+    r=pick(r,boxed(h-vec3(0,.36,.06),vec3(.006,.30,.006),.002),9.);r=pick(r,boxed(h-vec3(0,.10,.10),vec3(.10,.07,.07),.01),7.);r=pick(r,boxed(h-vec3(.02,.18,.10),vec3(.05,.045,.045),.015),14.);}`), keeps: make(`// 15: a watchtower. 16: a castle, 17: the same as a palace of pale stone; the roofs take the paint.
+  if(kind==15){float a=atan(p.z,p.x),c=.007*max(smoothstep(.38,.5,abs(fract(p.y*9.)-.5)),smoothstep(.40,.5,abs(fract(a*1.9+floor(p.y*9.)*.5)-.5)));
+    r=pick(r,drum(p-vec3(0,.04,0),.27,.04),11.);r=pick(r,max(length(p.xz)-mix(.215,.17,smoothstep(0.,.55,p.y)),abs(p.y-.30)-.30)*.9+c,11.);
+    r=pick(r,drum(p-vec3(0,.64,0),.235,.05),15.);r=pick(r,cone(p-vec3(0,.685,0),.25,.27)*.9,1.);r=pick(r,length(p-vec3(0,.965,0))-.032,4.);
+    r=pick(r,boxed(p-vec3(-.03,.13,.20),vec3(.06,.11,.03),.01),2.);r=pick(r,boxed(p-vec3(.02,.42,.175),vec3(.030,.055,.03),.008),3.);r=pick(r,boxed(p-vec3(-.13,.40,.12),vec3(.02,.045,.05),.008),3.);}
+  else{float st=kind==17?15.:11.;vec3 k=p-vec3(0,0,-.10);float c=.006*max(smoothstep(.40,.5,abs(fract(p.y*10.)-.5)),smoothstep(.40,.5,abs(fract(p.x*7.+floor(p.y*10.)*.5)-.5)));
+    r=pick(r,boxed(p-vec3(0,.03,0),vec3(.52,.03,.36),.02),11.);r=pick(r,boxed(k-vec3(0,.27,0),vec3(.25,.25,.17),.01)+c,st);
+    float teeth=boxed(vec3(mod(k.x+.05,.10)-.05,k.y-.55,abs(k.z)-.16),vec3(.028,.035,.02),.004);r=pick(r,max(teeth,abs(k.x)-.25),st);
+    vec3 w=p-vec3(0,.15,.24);r=pick(r,boxed(w,vec3(.40,.13,.04),.008)+c,st);r=pick(r,max(boxed(vec3(mod(p.x+.045,.09)-.045,p.y-.30,p.z-.24),vec3(.024,.03,.035),.004),abs(p.x)-.40),st);
+    r=pick(r,max(max(length((p.xy-vec2(0,.13))*vec2(1,.8))-.085,.0-p.y),abs(p.z-.27)-.03),2.);
+    vec3 t=vec3(abs(p.x)-.40,p.y,p.z-.20);r=pick(r,drum(t-vec3(0,.25,0),.105,.25)+c,st);r=pick(r,cone(t-vec3(0,.50,0),.145,.24)*.9,1.);r=pick(r,length(t-vec3(0,.75,0))-.026,4.);r=pick(r,boxed(t-vec3(0,.33,.095),vec3(.020,.045,.02),.006),3.);
+    vec3 h=p-vec3(.10,0,-.14);r=pick(r,drum(h-vec3(0,.40,0),.13,.40)+c,st);r=pick(r,cone(h-vec3(0,.80,0),.175,.26)*.9,1.);r=pick(r,length(h-vec3(0,1.07,0))-.032,4.);r=pick(r,boxed(h-vec3(0,.66,.12),vec3(.026,.055,.02),.006),3.);
+    vec3 b=p-vec3(-.16,0,-.14);r=pick(r,drum(b-vec3(0,.33,0),.10,.33)+c,st);r=pick(r,cone(b-vec3(0,.66,0),.14,.20)*.9,1.);r=pick(r,length(b-vec3(0,.87,0))-.026,4.);
+    r=pick(r,boxed(vec3(abs(p.x)-.11,p.y-.40,p.z-.075),vec3(.026,.05,.012),.005),3.);if(kind==17){r=pick(r,boxed(w-vec3(0,.10,.036),vec3(.40,.014,.012),.003),4.);r=pick(r,max(abs(length(t.xz)-.112)-.01,abs(t.y-.47)-.018),4.);r=pick(r,max(abs(length(h.xz)-.137)-.01,abs(h.y-.77)-.018),4.);}}`) };
 })();
 // Deep water from high above: slow swell, small crossing waves and a little light from the upper left, calm enough to lie
 // under everything else. Deeper and darker to the edges.
@@ -249,7 +263,11 @@ seats.forEach((paint, seat) => {
 jobs.push({ name: 'sea', src: sea, kind: 0, box: [0, 6.4, 0, 4], width: 1600, rise: 1 });
 jobs.push({ name: 'port', src: piece, kind: 16, box: [-.84, .84, -.33, 1.07], width: 960, paint: [.93, .87, .74], turn: 0, rise: .72 });
 const roofs = [[.47, .25, .14], [.55, .17, .10], [.72, .12, .08], [.20, .42, .72], [.40, .42, .46]];
-names.slice(0, 5).forEach((name, k) => { for (let step = 1; step < 4; step++) jobs.push({ name: `grow-${name}-${step}`, src: grow, kind: k * 3 + step - 1, box: [-.66, .66, -.44, .88], width: 440, paint: roofs[k], turn: 0, rise: .72 }); });
+// Castles keep away from the four colours of the seats.
+const halls = [[.47, .25, .14], [.38, .17, .13], [.48, .33, .42], [.30, .40, .38], [.36, .38, .46]];
+names.slice(0, 5).forEach((name, k) => { for (let step = 1; step < 4; step++) jobs.push({ name: `grow-${name}-${step}`, src: grow.works, kind: k * 3 + step - 1, box: [-.66, .66, -.44, .88], width: 440, paint: roofs[k], turn: 0, rise: .72 });
+  // Only for the pictures of the later steps (catan-grow.py).
+  for (let n = 0; n < 3; n++) jobs.push({ name: `grow-${name}-${n + 4}`, src: grow.keeps, kind: 15 + n, box: [-.66, .66, -.44, .88], width: 440, paint: n < 2 ? halls[k] : [.98, .68, .14], turn: 0, rise: .72 }); });
 jobs.push({ name: 'robber', src: piece, kind: 13, box: [-.46, .76, -.36, 1.02], width: 610, paint: [.10, .10, .13], turn: 0, rise: .72 });
 (async () => {
   fs.mkdirSync(out, { recursive: true });

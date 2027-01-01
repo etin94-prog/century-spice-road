@@ -82,8 +82,9 @@ const islandRelief = (() => {
     const [l,r,b,a,k]=pieces[kind];
     return '<image href="'+file(name)+'" x="'+(x+l*k).toFixed(1)+'" y="'+(y-a*k).toFixed(1)+'" width="'+((r-l)*k).toFixed(1)+'" height="'+((a-b)*k).toFixed(1)+'"/>';
   }
+  // It stands on a plate of its seat's colour, so that no castle of a rich land is taken for it.
   // x, y: where it stands on the screen side of the slant. The seat's number helps where colours do not.
-  const building=(x,y,owner,city)=>'<g class="rel-piece">'+piece(city?'city':'village',(city?'city-':'village-')+owner,x,y+3)+'<text x="'+(x+(city?17:13))+'" y="'+(y+9)+'" fill="#fff" stroke="#151c1c" stroke-width="2.2" paint-order="stroke" font-size="7.5">'+(owner+1)+'</text></g>';
+  const building=(x,y,owner,city)=>'<g class="rel-piece"><ellipse cx="'+x+'" cy="'+(y+4)+'" rx="'+(city?24:19)+'" ry="'+(city?15:12)+'" fill="'+colors[owner]+'" stroke="#fffbe8" stroke-width="2"/>'+piece(city?'city':'village',(city?'city-':'village-')+owner,x,y+3)+'<text x="'+(x+(city?17:13))+'" y="'+(y+9)+'" fill="#fff" stroke="#151c1c" stroke-width="2.2" paint-order="stroke" font-size="7.5">'+(owner+1)+'</text></g>';
   // a, b: the two ends of the edge. The pictures of a road know the three ways an edge runs on the slanted board.
   function road([ax,ay],[bx,by],owner,color,angled){
     const x=(ax+bx)/2,y=(ay+by)/2;
@@ -100,24 +101,26 @@ const islandRelief = (() => {
     if(!shown)return '<rect x="'+(x-25)+'" y="'+(y-8.5)+'" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="'+(x-25)+'" y="'+(y-10)+'" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="'+x+'" y="'+y+'" fill="#fff2bc" font-size="11">'+text+'</text>';
     return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="#e3c98e" stroke-width="1"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
   }
-  // A land the dice chose prospers: after the first, the third and the fifth time it is a richer land. Looks only.
-  const steps=[1,3,5],works=[['벌목장','오두막 마을','제재소'],['벽돌터','가마 마을','벽돌 공장'],['울타리 목장','헛간 목장','큰 목장'],['볏단 들판','곳간 마을','풍차 마을'],['광석 수레','광산','제련소']];
+  // A land the dice chose prospers: after the 1st, 2nd, 4th, 7th, 10th and 14th time it is a richer land. Looks only.
+  const steps=[1,2,4,7,10,14],works=[['벌목장','오두막 마을','제재소','망루 숲마을','숲의 성','황금 숲 궁전'],['벽돌터','가마 마을','벽돌 공장','망루 벽돌 마을','붉은 벽돌 성','황금 벽돌 궁전'],['울타리 목장','헛간 목장','큰 목장','망루 목장','흰 양털 성','황금 목장 궁전'],['볏단 들판','곳간 마을','풍차 마을','망루 밀 마을','들판의 성','황금 들판 궁전'],['광석 수레','광산','제련소','망루 광산 마을','산속의 성','황금 광산 궁전']];
   const wealth=t=>pictured&&t.res>=0&&t.num?steps.filter(n=>(t.grown||0)>=n).length:0;
   const trade=t=>t.res===8?4:t.res;
   // The picture of that land (up-<land>-<step>), if it comes from the same set as the land itself: two hands on one tile
   // would not fit together. A set without one keeps its land and gets the small works of grown() on it.
   function raised(t,level,view){
     if(!level)return '';
-    const up=file('up-'+lands[trade(t)]+'-'+level+view),land=file('land-'+lands[trade(t)]+'-0'+view),from=f=>f.slice(0,f.lastIndexOf('/'));
-    return from(up)===from(land)?up:'';
+    const land=file('land-'+lands[trade(t)]+'-0'+view),from=f=>f.slice(0,f.lastIndexOf('/'));
+    // A set with fewer steps stays at its richest one.
+    for(let n=level;n;n--){const up=file('up-'+lands[trade(t)]+'-'+n+view);if(from(up)===from(land))return up;}
+    return '';
   }
   const work=(t,step)=>file('grow-'+lands[trade(t)]+'-'+step);
   function grown(t,k,x,y,angled){
     const level=wealth(t);if(!level||raised(t,level,angled?'-tilt':'-top'))return '';
     const [X,Y]=angled?point(x,y):[x,y],put=(step,slot,dx,dy)=>'<image data-grown="'+k+slot+'" href="'+work(t,step)+'" x="'+(X+dx-20.5).toFixed(1)+'" y="'+(Y+dy-27.5).toFixed(1)+'" width="41" height="41"/>';
-    return put(1,'a',-24,-12)+(level>1?put(level,'b',23,-13):'');
+    return put(1,'a',-24,-12)+(level>1?put(Math.min(3,level),'b',23,-13):'');
   }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,pictured,point,hexagon,preload,rise};
+  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();

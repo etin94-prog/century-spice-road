@@ -164,6 +164,8 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
     stand(y+4,`<g data-thief="${j}">`+islandRelief.robber(x-(t.num?17:3),y+10)+(j===s.pirate?`<text x="${x}" y="${y+22}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="10">해적</text>`:'')+'</g>');
   }
   const bits=standing.sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+  // Corners next to a village or a city stay empty for the whole game.
+  if(s.phase!=='over')for(const n of Catan.closed(s)){const [x,y]=P(s.nodes[n]);bits.push(`<g class="closed" data-closed="${n}"><circle cx="${x}" cy="${y}" r="5.6"/><path d="M${x-2.3} ${y-2.3}l4.6 4.6m0-4.6l-4.6 4.6"/></g>`);}
   // Nowhere to settle yet: the corners that one or two more roads would open, as faint houses at the end of dotted roads.
   const who=Catan.actor(s),open=s.phase==='turn'&&s.rolled&&!s.players[who].ai&&(interactive||window.BoardTv?.mode==='tv')&&(!placing||selected==='road'||selected==='ship')&&s.nodes.filter(v=>v.owner===who&&v.level===1).length<5?Catan.openings(s,who):[];
   for(const j of new Set(open.flatMap(o=>o.edges))){const a=P(s.nodes[s.edges[j].a]),b=P(s.nodes[s.edges[j].b]);for(const [c,w] of [['#14211e',7],[colors[who],4]])bits.push(`<path class="soon" d="M${a} L${b}" stroke="${c}" stroke-width="${w}"/>`);}
@@ -349,18 +351,18 @@ function showHand(s,visible,actor,ck){
       t.append(pips);tracks.append(t);
     });
     const tints=['#d6a83c','#4e9a52','#3f6fb0'];
-    const held=q.progress.map(c=>CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}));
+    const held=q.progress.map(c=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}),()=>CatanTrade.progressCard(c)));
     const piles=s.progressDecks.map((d,k)=>CatanCards.pile(d.length,CatanCities.tracks[k]+' 진보 카드 더미',tints[k]));
     // The three draw decks get their own row; the held progress cards form a hand below them.
-    dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
+    dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장 · 누르면 설명':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
     return;
   }
   const won=CatanTrade.awards(s).filter(k=>s.awards[k]===visible).map(k=>CatanTrade.award(s,k,false));
   const owned=cards.map((c,k)=>{
     const fresh=q.fresh[k],n=q.dev[k]+fresh;
-    return n?CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}):null;
+    return n?CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}),()=>CatanTrade.devCard(s,visible,k)):null;
   }).filter(Boolean);
-  dev.replaceChildren(ccNote('발전 카드'+(owned.length?'':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
+  dev.replaceChildren(ccNote('발전 카드'+(owned.length?' · 누르면 설명':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
 }
 const resourceChoices=['discard','gain','take','gold','loot','gift','water'];
 function cardChoices(select,p){

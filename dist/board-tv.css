@@ -461,3 +461,8 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 .tvTile{display:block}
 .tvSpark{width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ffb92e}
 .tvWorkName{display:grid;justify-items:center;padding:3px 14px 5px;border-radius:14px;background:#3a2403f2;border:2px solid #ffe27a;color:#fff6d2;font-size:clamp(17px,1.7vw,28px);line-height:1.2;white-space:nowrap}.tvWorkName i{font-style:normal;color:#ffd24d;letter-spacing:2px;font-size:.8em}
+/* The card a robber took, on the phones of the two it concerns. */
+.tvPeek{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:14px;background:#03100ed9;color:#fff;font-size:22px;text-align:center}
+.tvPeek .ccCard{width:min(180px,calc((100dvh - 110px)*.7));animation:tvPeekIn .5s cubic-bezier(.2,.8,.3,1.1) both}
+@keyframes tvPeekIn{from{transform:perspective(700px) rotateY(90deg) scale(.7)}}
+@media (prefers-reduced-motion:reduce){.tvPeek .ccCard{animation:none}}
