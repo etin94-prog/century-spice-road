@@ -1,9 +1,9 @@
-import * as Campaign from './insider-campaign.mjs?v=44';
+import * as Campaign from './insider-campaign.mjs?v=45';
 // Main Interactive UI Controller for Insider Trading (1:1 Neon-Green CRT Layout matched to YouTube frames)
 import {
   TYPES, DIFFICULTIES, DIFFS_BY_ID, CHARACTERS, CHARS_BY_ID,
   CARDS, CARDS_BY_ID, PERKS, PERKS_BY_ID, PILLS, PILLS_BY_ID, EVENTS, EVENTS_BY_ID
-} from './insider-data.mjs?v=44';
+} from './insider-data.mjs?v=45';
 import {
   investorChain, nextEvent, closeRange, createRun, moveCard, discardCard, upgradeCard, rotCard,
   usePill, sellPill, executeDay, pickDraftCard, rerollDraft,
@@ -13,10 +13,10 @@ import {
   detectCombos, getWeeklyTarget, getActionCost, getShopPrices,
   getSkipReward, canShortSell, canSkipDay, getEffectiveBuff,
   getMaxInterest, calcDailyInterest
-} from './insider-engine.mjs?v=44';
-import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=44';
-import { createInsiderSave } from './insider-save.mjs?v=44';
-import { createTradingAudio } from './insider-audio.mjs?v=44';
+} from './insider-engine.mjs?v=45';
+import { renderCandlestickChart, formatPrice, formatMoney } from './insider-chart.mjs?v=45';
+import { createInsiderSave } from './insider-save.mjs?v=45';
+import { createTradingAudio } from './insider-audio.mjs?v=45';
 
 const app = document.getElementById('app');
 const modal = document.getElementById('modal');
@@ -47,6 +47,11 @@ function sprite(sheet, cell, classes, columns = 6, rows = 6) {
   return `<span class="${classes} ${sheet}-art" aria-hidden="true" style="background-position:${cell % columns * 100 / (columns - 1)}% ${Math.floor(cell / columns) * 100 / (rows - 1)}%"></span>`;
 }
 
+const familyOrder='glitch tool junk authority investor system monkey bird pharma ideology bull bear'.split(' ');
+function familyArt(id,cls=''){
+  const k=Math.max(0,familyOrder.indexOf(id));
+  return '<span aria-hidden="true" class="family-art '+cls+'" style="--fx:'+(k%4*100/3)+'%;--fy:'+(Math.floor(k/4)*100/2)+'%"></span>';
+}
 function printArt(id) {
   const cell = rareCells.indexOf(id);
   if (cell < 0) return sprite('basic', commonCells.indexOf(id), 'print-art', 8, 8);
@@ -55,9 +60,7 @@ function printArt(id) {
 }
 
 
-function typeSpr(typeId, sm = false) {
-  const idx = TYPE_IDX[typeId] ?? 0;
-  return `<span class="spr-type${sm ? ' sm' : ''}" style="--spr-i:${idx}"></span>`;
+function typeSpr(typeId, sm = false) { return familyArt(typeId,sm?'sm':'');
 }
 function pillSpr(id) {
   return sprite('faces', 18 + PILL_IDX[id], 'spr-pill');
@@ -248,7 +251,7 @@ if (new URLSearchParams(location.search).has('reset')) {
     localStorage.removeItem('insider-trading-save-v1');
     sessionStorage.removeItem('account-sync-reloaded');
   } catch {}
-  try { history.replaceState({}, '', location.pathname + '?v=44'); } catch {}
+  try { history.replaceState({}, '', location.pathname + '?v=45'); } catch {}
 }
 let state = sanitizeRun(meta.run);
 if (meta.run && !state) {
@@ -472,7 +475,7 @@ function renderTitle() {
       <div class="topbar">
         <div class="topbar-left">
           <a class="brand-link" href="index.html">← 보드게임 선택</a>
-          <span style="font-size:12px;color:var(--muted)">v44 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
+          <span style="font-size:12px;color:var(--muted)">v45 · 기록: ${meta.wins}승 / ${meta.runsPlayed}전 · 최고 ${meta.bestWeek}주차</span>
         </div>
         <div class="topbar-right">
           <button class="pill-btn ${meta.landscape ? 'active' : ''}" data-act="toggle-landscape">↔ 가로모드</button>
@@ -674,7 +677,7 @@ function renderGame() {
             <div class="sec-bar">
               <span class="pipe">${t.queue} (${state.queue.length}) ${buff > 1 ? `<span class="buff-chip">강화 +${(buff - 1).toFixed(2)}×</span>` : ''} ${getComboProgressText(state, comboCount)}</span>
               <div class="q-btns">
-                ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화 (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
+                ${ch.hasUpgrade ? `<button class="btn-upg" data-act="upgrade-card" ${!selInst || animating ? 'disabled' : ''}>강화${selInst?" "+(1+(selInst.bonusTriggers||0))+"→"+(2+(selInst.bonusTriggers||0))+"회":""} (${upgCost ? `-${upgCost}` : '0'})</button>` : ''}
                 ${ch.hasRot ? `<button class="btn-rot" data-act="rot-card" ${!selInst || animating ? 'disabled' : ''}>부패 +2T</button>` : ''}
                 <button class="btn-move" data-act="move-left"  ${!selInst || selectedSlot <= 0 || animating ? 'disabled' : ''}>← ${t.move} (${moveCost ? `-${moveCost}` : '0'})</button>
                 <button class="btn-move" data-act="move-right" ${!selInst || selectedSlot >= state.queue.length - 1 || animating ? 'disabled' : ''}>${t.move} → (${moveCost ? `-${moveCost}` : '0'})</button>
@@ -695,7 +698,7 @@ function renderGame() {
                 return `
                   <div class="q-card rank-${cardRank(def.id)} ${inst.bonusTriggers?"up-etch":""} ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${comboMask[i] ? 'combo' : ''} ${selectedSlot === i ? 'selected' : ''} ${isTickActive ? 'active-tick ' + tiltCls : ''} ${comboFlashCls} ${deletedCls} ${sweepCls}"
                        style="${animSweepOut ? `--sweep-delay:${i * 22}ms` : ''}"
-                       draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
+                       role="button" tabindex="0" aria-pressed="${selectedSlot===i}" draggable="true" data-act="select-slot" data-idx="${i}" title="${esc(def.ko)}: ${esc(def.desc)}">
                     <span class="q-num">${i + 1}</span>
                     ${inst.locked ? `<span class="q-lock">🔒</span>` : (usesLeft !== null ? `<span class="q-uses">${usesLeft}회</span>` : '')}
                     <div class="q-name">${esc(def.ko)}</div>
@@ -954,12 +957,12 @@ function renderAftermarketInside() {
   return `
     <div class="am-inside">
       <div class="am-head-strip">
-        <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 (${d.optional ? '선택' : '레드1 + 그린1 필수'})`}</span>
+        <span>${isEn ? `CHOOSE NEW CARDS (${d.optional ? 'OPTIONAL' : '1 RED + 1 GREEN'})` : `새 카드 선택 · ${d.optional ? '선택 가능' : '레드·그린 각 1장'}`}</span>
         <span style="font-size:11px">정산 ${(rep.profit || 0) >= 0 ? '+' : ''}${formatMoney(rep.profit || 0)}</span>
       </div>
       <div class="draft-hint">${d.optional && state.eventId!=='choices_matter' ? '미선택 색마다 목표 +22% · 다음 상자부터 +2T' :
         '최근 8장 · 같은 타입 1장 ×1.5 / 3장 ×1.75 / 5장 ×2'}
-        ${[...new Set(state.recentTypes)].map(t=>TYPES[t].ko+' '+state.recentTypes.filter(x=>x===t).length).join(' · ')}</div>
+        ${[...d.red,...d.green].some(o=>o.picked)?draftFit(d):[...new Set(state.recentTypes)].map(t=>TYPES[t].ko+' '+state.recentTypes.filter(x=>x===t).length).join(' · ')}</div>
       <div class="draft-row">
         <div class="draft-box red">
           <div style="font-size:9.5px;font-weight:900;color:#ff99a0">${isEn ? `CHOOSE ONE NEGATIVE (${d.pickedRed}/${d.maxEach})` : `레드 카드 1장 선택 (${d.pickedRed}/${d.maxEach})`}</div>
@@ -980,7 +983,7 @@ function renderAftermarketInside() {
           const p = PILLS_BY_ID[item.pillId];
           return `<button class="shop-item" data-act="buy-pill" data-idx="${i}" ${item.bought || state.tokens < item.price || state.pills.length >= state.maxPillSlots ? 'disabled' : ''}>
             ${pillSpr(item.pillId)}
-            <div class="shop-copy"><b>${esc(p.ko)}</b><div class="shop-desc">${esc(p.desc)}</div></div>
+            <div class="shop-copy"><b>${esc(p.ko)}</b><div class="shop-desc">${esc(p.desc)}</div>${item.bought?"":"<small>"+(state.pills.length>=state.maxPillSlots?"알약 칸 가득 참":state.tokens<item.price?(item.price-state.tokens)+"T 부족":"구매 후 "+(state.tokens-item.price)+"T")+"</small>"}</div>
             <b style="color:var(--gold)">${item.bought ? '✓' : `${item.price}T`}</b>
           </button>`;
         }).join('')}
@@ -994,11 +997,18 @@ function renderAftermarketInside() {
   `;
 }
 
+function draftFit(d){
+  const picked=[...d.red,...d.green].filter(o=>o.picked).map(o=>cardInfo(o.cardId).type);
+  return [...new Set(picked)].map(type=>{
+    const n=deckIds(state).filter(id=>cardInfo(id).type===type).length;
+    return familyName(type)+' '+n+'→'+(n+picked.filter(x=>x===type).length)+'장';
+  }).join(' · ');
+}
 function renderOfferCard(o, side, idx) {
   const def = CARDS_BY_ID[o.cardId];
   const badge = cardShortBadge(def, { cardId: def.id });
   return `
-    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" aria-pressed="${!!o.picked}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
+    <button class="d-card ${def.color} ${def.rarity === 'rare' ? 'rarity-rare' : ''} ${o.picked ? 'picked' : ''} ${o.marked ? 'marked' : ''}" aria-pressed="${!!o.picked}" data-act="pick-draft" data-side="${side}" data-idx="${idx}" title="${familyName(def.type)} · 보유 ${deckIds(state).filter(id=>cardInfo(id).type===def.type).length}장 · ${esc(def.desc)}${o.picked ? ' (다시 눌러 선택 취소)' : ''}">
       ${o.picked ? `<span class="d-picked-tag">✓ 선택됨</span>` : ''}
       ${printArt(def.id)}
       <b>${esc(def.ko)}${o.marked ? '★' : ''}</b>
@@ -1013,28 +1023,20 @@ function renderConnectionInside() {
   const gift = PILLS_BY_ID[co.giftPillId];
   const canAccept = state.pills.length < state.maxPillSlots;
   const isEn = (meta.lang || 'ko') === 'en';
-  const splitNote = state.lastSplit ? ` · ✂ ${isEn ? 'Split' : '액면 분할'} $${formatPrice(state.lastSplit.from)}→$${formatPrice(state.lastSplit.to)}` : '';
-  return `
-    <div class="am-inside">
-      <div class="am-head-strip" style="background:#6d28d9">
-        <span>🤝 ${isEn ? 'NEW CONNECTIONS — ADD NEW CARD TYPES' : '새 인맥 — 덱 풀에 추가할 카드 타입 선택'}${splitNote}</span>
-        <span style="font-size:10.5px">${isEn ? 'Gift' : '선물'}: ${esc(gift.ko)}</span>
-      </div>
-      <div class="draft-cards" style="flex:1">
-        ${co.types.map(tid => {
-          const tp = TYPES[tid];
-          return `<div class="d-card" style="border-color:${tp.color};justify-content:center;gap:5px">
-            ${typeSpr(tid)}
-            <b style="color:${tp.color};font-size:12px">${esc(tp.ko)}</b>
-            <div style="display:flex;gap:4px;width:100%">
-              <button class="btn-confirm" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="1" ${canAccept ? '' : 'disabled'}>${isEn ? 'ACCEPT' : '수락'}</button>
-              <button class="btn-reroll" style="font-size:10px;min-height:26px" data-act="pick-conn" data-type="${tid}" data-gift="0">+10T</button>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
-    </div>
-  `;
+  const split=state.lastSplit;
+  return `<div class="am-inside network">
+    <header><div><strong>${isEn?'New connections':'새 인맥'}</strong> <small>${isEn?'Unlock one card type':'카드 풀에 추가할 타입 선택'}</small></div>
+      <span>${pillSpr(gift.id)} ${isEn?'Gift':'선물'} · ${esc(isEn?gift.en||gift.ko:gift.ko)}</span></header>
+    <div class="network-row">${co.types.map(tid=>{
+      const tp=TYPES[tid], name=isEn?tp.en:tp.ko;
+      return '<article class="contact" style="--accent:'+tp.color+'">'+familyArt(tid)+
+        '<b>'+name+'</b><div>'+
+        '<button type="button" data-act="pick-conn" data-type="'+tid+'" data-gift="1" aria-label="'+name+' · '+(isEn?'Accept gift':'선물 수락')+'" '+(canAccept?'':'disabled')+'>'+(canAccept?(isEn?'Gift':'선물'):(isEn?'Full':'가득'))+'</button>'+
+        '<button type="button" data-act="pick-conn" data-type="'+tid+'" data-gift="0" aria-label="'+name+' · +10T">+10T</button></div></article>';
+    }).join('')}</div>
+    <footer><span>${canAccept?(isEn?'Choose the gift or 10 tokens':'선물과 10토큰 중 하나를 받으세요'):(isEn?'Pills full · Take 10 tokens':'알약 칸이 가득 찼어요 · 타입 선택 시 +10T')}</span>
+    ${split?'<span>'+(isEn?'Split':'액면 분할')+' '+formatPrice(split.from)+' → '+formatPrice(split.to)+'</span>':''}</footer>
+  </div>`;
 }
 
 // Align the guide to free space around the highlighted control, including rotated layouts.
@@ -1429,6 +1431,7 @@ async function runAnimatedDay(mode) {
     animShares = null;
   }
   flashRun(state,rep,rep.profit);
+  if (!state.runCounted && !state.endless && ['gameover','victory'].includes(state.phase)) saveComparison(state);
   if (state.phase === 'gameover') {
     sfx.lose();
     if (!state.runCounted) { meta.runsPlayed++; state.runCounted = true; }
@@ -1852,7 +1855,7 @@ function guardPanel(run){
   if(!b.required || b.hit>=b.hp)return '';
   const next=t.day<3?'수요일 경로 교체':'금요일 두 경로 동시 발동';
   const rule=t.guard?'오늘 방어 · '+t.rule:'다음 방어 · '+next;
-  return '<div class="guard-plan '+(t.urgent?'urgent':'')+'"><b>'+t.left+'일 남음 · 하루 평균 '+((b.hp-b.hit)/t.left).toFixed(1)+' 피해 필요</b>'+
+  return '<div class="guard-plan '+(t.urgent?'urgent':'')+'"><b>'+t.left+'일 남음 · 하루 평균 '+((b.hp-b.hit)/t.left).toFixed(1)+' 피해 필요</b>'+defenseTrack(t)+
     '<div>'+rule+'</div>실패하면 피해 −1 · 희귀 조합이나 전술로 돌파'+
     (t.last>=0?'<br>전날 경로 · '+Campaign.paths[t.last][0]:'')+'</div>';
 }
@@ -2026,6 +2029,7 @@ function touchCards(selector,zoom) {
     const art=e.target.closest('.print-art');
     if(art&&e.pointerType==='mouse'){
       const box=art.getBoundingClientRect();
+      art.style.setProperty('--tilt',((e.clientX-box.left)/box.width-.5)*13+'deg');
       art.style.setProperty('--foil-x',100*(e.clientX-box.left)/box.width+'%');
     }
     if(!press||Math.hypot(e.clientX-press.x,e.clientY-press.y)<12)return;
@@ -2142,6 +2146,59 @@ function noteClose(run,rep,total,profit,day) {
 }
 function leader(bag) { return Object.entries(bag||{}).sort((a,b)=>b[1]-a[1])[0]; }
 const safeLabel=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+const familyName=id=>TYPES[id]?.ko||'기타';
+function swapReadout(ids,out,add){
+  const next=ids.slice();
+  next[next.indexOf(out)]=add;
+  const types=[...new Set([cardInfo(out).type,cardInfo(add).type])];
+  const counts=types.map(type=>{
+    const count=list=>list.filter(id=>cardInfo(id).type===type).length;
+    return '<span>'+familyArt(type)+' '+familyName(type)+' '+count(ids)+' → '+count(next)+'장</span>';
+  });
+  const measure=list=>'레드 '+list.filter(id=>cardInfo(id).color==='red').length+' · 그린 '+list.filter(id=>cardInfo(id).color==='green').length;
+  return counts.join('')+'<small>'+measure(ids)+' → '+measure(next)+'</small>';
+}
+document.addEventListener('keydown',e=>{
+  if(!e.target.matches('[data-act="select-slot"]')||e.repeat)return;
+  if(['Enter',' '].includes(e.key)){e.preventDefault();const idx=e.target.dataset.idx;e.target.click();document.querySelector('.q-card[data-idx="'+idx+'"]')?.focus({preventScroll:true});}
+  const dir={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(dir){
+    e.preventDefault();
+    const slots=[...document.querySelectorAll('[data-act="select-slot"]')];
+    slots[slots.indexOf(e.target)+dir]?.focus();
+  }
+});
+function swapLab(run,ids){
+  if(!ids.length)return '';
+  const pool=Object.keys(CARDS_BY_ID).filter(id=>run.unlockedTypes.includes(cardInfo(id).type));
+  const options=list=>list.map(id=>'<option value="'+id+'">'+safeLabel(titleOf(id))+'</option>').join('');
+  pool.sort((a,b)=>Number(cardInfo(a).type===cardInfo(ids[0]).type)-Number(cardInfo(b).type===cardInfo(ids[0]).type));
+  if(!pool.length)return '';
+  return '<details class="swap-lab"><summary>교체 비교 · 미리보기</summary><select aria-label="뺄 카드">'+options([...new Set(ids)])+'</select> → <select aria-label="넣을 카드">'+options(pool)+'</select><output>'+swapReadout(ids,ids[0],pool[0])+'</output></details>';
+}
+document.addEventListener('change',e=>{
+  const lab=e.target.closest('.swap-lab');
+  if(!lab||!state)return;
+  const [out,add]=lab.querySelectorAll('select');
+  lab.querySelector('output').innerHTML=swapReadout(deckIds(state),out.value,add.value);
+});
+function saveComparison(run){
+  const j=journal(run), key=[run.characterId,run.difficultyId,run.arc?.mode||0].join('/');
+  meta.lastFinish??={};
+  j.previous=meta.lastFinish[key]||null;
+  meta.lastFinish[key]={peak:j.best?.profit||0,max:j.max||0};
+}
+function weeklyChart(rows,j,char){
+  const scale=Math.max(1,...Array.from(rows.values(),Math.abs)),p=j.previous;
+  const delta=(j.best?.profit||0)-(p?.peak||0);
+  const bits=meta.seals?.[char]||0;
+  return '<strong>주간 장 손익</strong>'+Array.from(rows,([w,n])=>'<div class="week-gain"><b>'+w+'주</b><i><em style="width:'+100*Math.abs(n)/scale+'%;background:'+(n<0?'#ff858f':'#54eac4')+'"></em></i>'+(n>0?'+':'')+formatMoney(n)+'</div>').join('')+
+    '<p>'+(p?'직전 동일 조건 대비 · 최고 일손익 '+(delta>0?'+':'')+formatMoney(delta)+' · 하루 최대 조합 '+p.max+' → '+(j.max||0):'같은 캐릭터·난이도·도전의 다음 완주부터 비교')+'<br>일식 해금 · '+[1,2,4].filter(n=>bits&n).length+'/3</p>';
+}
+function defenseTrack(t){
+  return '<div class="shield-days">'+['월','화','수 ◆ 교체','목','금 ◆ 복합'].map((d,k)=>'<span class="'+(k+1===t.day?'now':k+1<t.day?'past':'')+'">'+d+'</span>').join('')+'</div>';
+}
 function deckPulse(run) {
   const ids=deckIds(run), by={}, log=run.journal||{};
   for(const id of ids)bump(by,cardInfo(id)?.type);
@@ -2152,13 +2209,13 @@ function deckPulse(run) {
   const hint=(TYPES[kind]?.ko||kind)+' '+qty+'장 → 콤보 '+need+'장 · '+(qty>=need?'인접 배치 가능':'덱에 '+(need-qty)+'장 더 필요')+(run.perks.some(p=>p.id==='control_freak')?' · 통제광으로 재배열':'');
   const bars=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([id,count])=>{
     const n=Math.round(count*100/ids.length);
-    return '<div class="mix-bar"><b>'+(TYPES[id]?.ko||'기타')+'</b><i><span style="width:'+n+'%"></span></i>'+count+'장 · '+n+'%</div>';
+    return '<div class="mix-bar"><b>'+familyArt(id,'sm')+' '+(TYPES[id]?.ko||'기타')+'</b><i><span style="width:'+n+'%"></span></i>'+count+'장 · '+n+'%</div>';
   }).join('');
   const goals=Campaign.paths.map(([name,hint],i)=>{
     const key=i*3+boss.id;
     return '<p><b>'+name+' Lv.'+Campaign.rank(xp[i])+'</b> · '+(xp[i]>=6?'완성':'완성까지 '+(6-xp[i])+'일')+'<br>'+hint+' → '+Campaign.legends[key]+(log.stars?.includes(key)?' ✓':'')+'</p>';
   }).join('');
-  return '<section class="jr-box"><strong>덱 구성 · '+ids.length+'장</strong>'+bars+
+  return '<section class="jr-box"><strong>덱 구성 · '+ids.length+'장</strong>'+bars+swapLab(run,ids)+
     '<p>'+hint+'</p>'+
     '<p>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'기록 전')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'기록 전')+'</p>'+
     runTable(log)+(best&&best[1]>0?'<p>기여 1위 · '+titleOf(best[0])+' '+exact(best[1])+'</p>':'')+
@@ -2229,7 +2286,7 @@ function finishSummary(run,wonRun) {
   return '<section class="jr-box recap"><header>'+face(char)+'<strong>'+CHARS_BY_ID[char].ko+' · '+reason+'</strong></header>'+nextHunt(char)+graph+
     '<small>일별 마감 자산 · 최근 '+list.length+'일 '+(values.length?formatMoney(lo)+' ~ '+formatMoney(hi):'')+'</small>'+
     arcLine(run,wonRun)+(wonRun?'':lossPlan(run))+rematch(run)+runTable(j)+(mvp&&mvp[1]>0?'<div class="jr-mvp">'+printArt(mvp[0])+'<span>MVP · '+titleOf(mvp[0])+'<br><small>'+exact(mvp[1])+'</small></span></div>':'')+
-    '<p>주간 장 손익 · '+[...rows].map(([w,n])=>w+'주 '+(n>0?'+':'')+formatMoney(n)).join(' / ')+'</p>'+
+    weeklyChart(rows,j,char)+
     '<p>최고의 날 · '+(j.best?j.best.w+'주 '+j.best.d+'일 '+formatMoney(j.best.profit):'—')+
     '<br>최다 사용 · '+(top?titleOf(top[0])+' '+top[1]+'회':'—')+'<br>최다 조합 · '+(combo?safeLabel(combo[0])+' '+combo[1]+'회':'—')+' · 하루 최대 '+(j.max||0)+'회</p>'+
     '<p>격파 · '+(j.kills?.map(safeLabel).join(', ')||'없음')+'<br>전설 · '+(j.stars?.map(id=>Campaign.legends[id]).join(', ')||'없음')+'</p>'+
@@ -2553,7 +2610,19 @@ document.addEventListener('dragstart', (e) => {
   dragFrom = Number(card.dataset.idx);
   e.dataTransfer?.setData('text/plain', String(dragFrom));
 });
+function markMove(e,from){
+  const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.q-card[data-idx]');
+  const prev=document.querySelector('.move-target');
+  if(prev===target)return;
+  prev?.classList.remove('move-target');
+  if(target&&Number(target.dataset.idx)!==from)target.classList.add('move-target');
+}
+function clearMove(){
+  document.querySelector('.move-target')?.classList.remove('move-target');
+}
+document.addEventListener('dragend',()=>{dragFrom=-1;clearMove()});
 document.addEventListener('dragover', (e) => {
+  if(dragFrom>=0)markMove(e,dragFrom);
   if (e.target.closest('.q-card[data-idx]')) e.preventDefault();
 });
 document.addEventListener('drop', (e) => {
@@ -2575,6 +2644,10 @@ document.addEventListener('pointercancel',()=>{touchDragFrom=-1;});
 window.addEventListener('blur',()=>{touchDragFrom=-1;});
 let touchStartX = 0;
 let touchStartY = 0;
+document.addEventListener('pointermove',e=>{
+  if(touchDragFrom>=0&&Math.hypot(e.clientX-touchStartX,e.clientY-touchStartY)>=18)markMove(e,touchDragFrom);
+},{passive:true});
+for(const evt of ['blur','pointerup','pointercancel','drop','pointerdown'])window.addEventListener(evt,clearMove,true);
 let suppressClickAfterDrag = false;
 document.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'touch') return;
@@ -2899,7 +2972,7 @@ document.addEventListener('click', (e) => {
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
-      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 ${formatPrice(state.lastSplit.from)} → ${formatPrice(state.lastSplit.to)}`);
     }
     persist();
     render();
@@ -2908,7 +2981,7 @@ document.addEventListener('click', (e) => {
     reportScreen = false; deckViewTab = null; lastDayProfitDiff = null;
     sfx.win();
     if (state.lastSplit) {
-      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 $${formatPrice(state.lastSplit.from)} → $${formatPrice(state.lastSplit.to)}`);
+      showToast(`✂ 액면 분할(1:${state.lastSplit.factor})! 주가 ${formatPrice(state.lastSplit.from)} → ${formatPrice(state.lastSplit.to)}`);
     }
     persist();
     render();

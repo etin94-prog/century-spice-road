@@ -1,4 +1,4 @@
-import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=44';
+import {mandate,chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=45';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=44';
+} from './insider-effects.mjs?v=45';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
