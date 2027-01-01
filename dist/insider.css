@@ -1719,3 +1719,25 @@ body[data-back="3"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pi
   .boss-panel .guard-plan,.boss-panel .duel-note{font-size:12px}
   .boss-panel .duel-note button{min-height:40px;text-align:center}
 }
+
+.quest-choice,.arc-line,.arc-phase{font:600 13px/1.45 system-ui,sans-serif;color:#dce7fa;border:1px solid #66698c;border-radius:7px;background:#15182e;padding:8px 10px;text-align:left;word-break:keep-all;min-width:0}
+.quest-choice{margin-block:7px;width:100%;box-sizing:border-box}
+.quest-choice>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+.quest-choice b,.arc-line b,.archive b{color:#ffe395}
+.quest-choice button{font:700 13px system-ui;color:#ece6ff;background:#292b4b;border:1px solid #68618c;border-radius:5px;min-height:38px;padding:3px;cursor:pointer}
+.quest-choice button[aria-pressed=true]{color:#23182c;background:linear-gradient(#ffed99,#fda653);box-shadow:0 2px #ad533a}
+.quest-choice button:disabled{color:#adb0cb;cursor:default}
+.quest-choice small{display:block;font-size:12px;line-height:1.45;color:#d6d7ef}
+.arc-line.complete{background:linear-gradient(115deg,#392539,#1c1534);border-color:#fad075}
+.arc-line p{margin:4px 0}
+.arc-phase{color:#cdd9ff}
+.arc-phase.enraged{color:#ffd5a4;background:#49192c;border-color:#fd6d68}
+.archive>div{font-size:13px;padding:6px;border-bottom:1px solid #515475;word-break:keep-all}
+.final-art.cinema.laureate{outline:3px double #ffd55b;box-shadow:0 0 17px #fcd36899}
+body[data-back="4"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pick,.deck-tab[data-tab="all"],.m-deck #modal-title)::before{filter:hue-rotate(70deg) saturate(3);box-shadow:0 0 8px #c792ff}
+body[data-back="5"] :is([data-act="deck"],[data-act="open-deck"],.dealt,.back-pick,.deck-tab[data-tab="all"],.m-deck #modal-title)::before{filter:sepia(1) saturate(4);box-shadow:0 0 10px #ffdf79}
+.boss-panel:has(.enraged)>.rival-art,.raid-fx.rage .rival-scene{outline:2px solid #ff885b;box-shadow:0 0 18px #ff634e88;filter:saturate(1.5)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm-ui) .raid-fx.rage .rival-scene:after{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from 5deg,#ffc25599 0deg 4deg,transparent 4deg 18deg);mask-image:radial-gradient(transparent 24%,black);animation:burst-crown 1.4s ease-out both}
+}
+@keyframes burst-crown{from{transform:rotate(-28deg) scale(1.6);opacity:0}40%{opacity:1}to{transform:rotate(20deg) scale(1.42);opacity:0}}

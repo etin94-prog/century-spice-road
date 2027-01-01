@@ -14,10 +14,12 @@ export function encounter(run) {
   const hp = (final ? 8 : run.week===3 ? 6 : 7) + Number(hard && run.difficultyId!=='junior');
   const current = run.campaign?.week===run.week;
   const hit = current ? Math.min(hp,run.campaign.hit) : 0;
-  const stage = final && hit>=4 ? 2 : 1;
+  const lastDay=run.dayInWeek===5;
+  const stage = required && final && hit>=4 ? (run.arc && (hit>=hp-2 || lastDay) ? 3 : 2)
+    : required && !final && run.arc && hit>=Math.ceil(hp/2) ? 2 : 1;
   const cards = required && hit<hp && (final ? stage===1 : run.week===3);
   const pact = hard && run.pactWeek===run.week;
-  const fee = required && hit<hp ? (cards ? 0 : 8) + (pact ? 12 : 0) : 0;
+  const fee = required && hit<hp ? (cards ? 0 : stage===3 ? 12 : 8) + (pact ? 12 : 0) : 0;
   const name = final ? '월가의 심판자' : run.week===3 ? '편집 감시관' : '징세관';
   return {required,final,hard,hp,hit,stage,cards,pact,fee,name,
     canPact:hard && !pact && run.dayInWeek===1 && !current};
@@ -30,7 +32,7 @@ export function acceptPact(run) {
 export function encounterRule(run) {
   const b=encounter(run);
   if (b.hit===b.hp) return '격파 완료 · 금요일 자산 목표를 지키세요';
-  const rule = b.cards ? '유료 이동·버리기·강화 +1T' : '수익 수수료 8%';
+  const rule = b.stage===3?'수익 수수료 12%':b.cards ? '유료 이동·버리기·강화 +1T' : '수익 수수료 8%';
   return rule+' · 수익 +1, 경로 발동 +1, '+(b.cards?'전날과 다른 경로 +1':'경로 둘 이상 +1')+' · 희귀 +1'
     +(b.final && b.stage===1?' · 4피해 후 Ⅱ단계(수수료 8%), 초과 피해 소멸':'')
     +(b.hard?' · 침묵 저주 · 무수익 시 역발상만 1피해':'');
@@ -79,6 +81,136 @@ export function settlePact(run, result, paid) {
     p.premium=0;
   }
 }
+export const destinies={
+  "insider": [
+    "종가의 달인",
+    "상승 거래로 수익을 낸 날",
+    24
+  ],
+  "black_swan": [
+    "검은 백조의 서명",
+    "표식 카드 선택",
+    16
+  ],
+  "falling_knife": [
+    "칼날 위의 거래",
+    "강화 카드 발동 후 흑자 마감한 날",
+    28
+  ],
+  "ape": [
+    "유인원의 반란",
+    "원숭이 카드가 발동한 날",
+    16
+  ],
+  "plutocrat": [
+    "하락장의 왕",
+    "공매도 수익일",
+    1
+  ],
+  "crowd": [
+    "거리의 혁명",
+    "카드 이동 후 콤보를 낸 날",
+    14
+  ],
+  "flies": [
+    "부패의 군주",
+    "부패로 삭제한 서로 다른 타입",
+    5
+  ],
+  "hand": [
+    "보이지 않는 설계자",
+    "투자자 카드가 2회 이상 발동한 날",
+    9
+  ],
+  "big_pharma": [
+    "임상 성공",
+    "알약 사용",
+    3
+  ],
+  "computer": [
+    "자동 거래소",
+    "시스템 카드가 콤보로 발동한 날",
+    4
+  ],
+  "limitless": [
+    "경계 너머",
+    "한 런에서 발동한 서로 다른 카드 타입",
+    7
+  ]
+};
+export function objective(run) {
+  const [title,task,target]=destinies[run.characterId]||['','',1];
+  const count=run.arc?.count||0;
+  const paths=(run.campaign?.xp||[]).filter(x=>x>=3).length;
+  const mode=run.arc?.mode||0;
+  const evolved=!!run.arc?.evolved;
+  return {title,task,target,count,paths,mode,evolved,done:count>=target && (mode!==2 || paths===3 || (paths>=2 && evolved))};
+}
+export function chronicle(run,result,event){
+  const arc=run.arc;
+  if(!arc || run.endless)return;
+  if(result.evolved?.length)arc.evolved=true;
+  const {ticks,mode,profit}=event;
+  const c=run.characterId;
+  if(c==='black_swan')arc.count=run.markedSelected||0;
+  else if(c==='limitless'){
+    arc.types=[...new Set([...(arc.types||[]),...ticks.map(t=>t.type)])];
+    arc.count=arc.types.length;
+  }else{
+    const earned={
+      insider:mode==='trade' && profit>0 && event.closePrice>event.startPrice,
+      falling_knife:profit>0 && ticks.some(t=>t.enhanced),
+      ape:ticks.some(t=>t.type==='monkey'), plutocrat:mode==='short' && profit>0,
+      crowd:arc.moved && event.comboCount>0,
+      hand:ticks.filter(t=>t.type==='investor').length>=2,
+      computer:ticks.some(t=>t.combo && t.type==='system')
+    };
+    if(earned[c])arc.count++;
+    arc.moved=false;
+  }
+  result.achieved=!arc.announced && objective(run).done;
+  if(result.achieved)arc.announced=true;
+}
+export function awardCrown(meta,run){
+  if(!run.arc || run.endless || !objective(run).done || run.phase!=='victory')return;
+  const book=meta.crowns??={};
+  book[run.characterId]=Math.max(book[run.characterId]||0,1+objective(run).mode);
+}
+export const evolutions=[
+  '연속 수익 → 수익 +8%', '경로 교체 → 수익 +10%', '복합 수익 → 수익 +12%',
+  '전날 흑자 후 적자 → 손실 15% 복구', '경로 교체로 적자 → 손실 20% 복구','복합 발동으로 적자 → 손실 25% 복구',
+  '연속 수익 → 피해 +1', '경로 교체 → 피해 +1', '복합 발동 → 피해 +1'
+];
+// A legend learned today can first fire at the next close. One use per legend per week.
+function evolve(run,active,gain,switchPath,multi,canStrike) {
+  const p=run.campaign;
+  const effects=[];
+  let bonus=0, strike=false;
+  for(const [key,last] of Object.entries(p.forms||{})){
+    const n=Number(key), row=Math.floor(n/3);
+    if(!Number.isInteger(n)||n<0||n>8||last===run.week || !active[row])continue;
+    if(![p.green && (row===1 || gain>0),switchPath,multi][n%3])continue;
+    if(row===2){
+      if(!canStrike || strike)continue;
+      strike=true;
+    }else{
+      const rate=(row===0?[.08,.1,.12]:[.15,.2,.25])[n%3];
+      const sum=Math.round(Math.max(0,row===0?gain:-gain)*rate);
+      if(!sum)continue;
+      bonus+=sum;
+    }
+    p.forms[key]=run.week;
+    effects.push(n);
+  }
+  return {effects,bonus,strike};
+}
+export function phaseInfo(run) {
+  const b=encounter(run), {id,hit,hp}=weekBoss(run);
+  const index=!b.required?id:b.final?5:run.week===3?3:4;
+  const stage=b.required?b.stage:run.arc && hit>=Math.ceil(hp/2)?2:1;
+  const rules=['연속 수익에 약점 공략까지 해야 돌진 보너스','방벽 재생 · 둘째 경로 없으면 최대 1피해','다른 경로로 복합 발동 시 피해 +1','단일 경로 반복 시 피해 −1 (전술·희귀 제외)','흑자 복합 발동 시 추가 피해 +1','흑자 경로 교체 시 피해 +1 · 수수료 12%'];
+  return {stage,index,rule:rules[index],active:!!run.arc && hit<hp && stage===(index===5?3:2)};
+}
 export function resolveCampaign(run, active, gain, rare) {
   const p = run.campaign ??= {xp:[0,0,0],week:0,hit:0,daily:0};
   const b = encounter(run);
@@ -96,6 +228,7 @@ export function resolveCampaign(run, active, gain, rare) {
   if (id===0) attack = gain>0 && p.green ? attack+1 : Math.min(1,attack);
   if (id===1 && !active[1] && !p.open) attack = Math.min(1,attack);
   if (id===2 && route>=0 && route===p.route) attack = 0;
+  const phase=phaseInfo(run);
   const {day,guard}=tactics(run);
   const multi=active.filter(Boolean).length>=2;
   const switchPath=route>=0 && p.route>=0 && route!==p.route;
@@ -115,13 +248,26 @@ export function resolveCampaign(run, active, gain, rare) {
       attack--;
     }
   }
+  if(phase.active){
+    switch(phase.index){
+      case 0: if(p.green && gain>0 && !active[0])attack--;break;
+      case 1: if(!active[1])attack=Math.min(1,attack);break;
+      case 2: if(multi && switchPath)attack++;break;
+      case 3: if(route>=0 && route===p.route && !multi && !skill && !rare && !block)attack=Math.max(0,attack-1);break;
+      case 4: if(multi && gain>0)attack++;break;
+      case 5: if(switchPath && gain>0)attack++;break;
+    }
+  }
+  const boundary=b.required && b.final && b.stage===1 ? 4 :
+    b.required && b.final && b.stage===2 && run.arc ? hp-2 : hp;
   // Avoid consuming the extra hit on an exact kill or on the phase boundary.
-  if(skill && !pierce && route===2 && (attack>=hp-p.hit || (b.required && b.final && b.stage===1 && attack>=4-p.hit))) skill=false;
+  if(skill && !pierce && route===2 && attack>=boundary-p.hit) skill=false;
   if(skill){
     p.spent=(p.spent||0)|(1<<route);
     if(route===2 && attack<hp-p.hit) attack++;
   }
-  if (b.required && b.final && b.stage===1) attack=Math.min(attack,4-p.hit);
+  const form=evolve(run,active,gain,switchPath,multi,attack<boundary-p.hit && (!b.hard || gain>0));
+  attack=Math.min(attack+Number(form.strike),boundary-p.hit);
   p.green = gain>0;
   p.open = !!active[1];
   p.route = route;
@@ -129,12 +275,18 @@ export function resolveCampaign(run, active, gain, rare) {
   p.hit += damage;
   const kill = damage>0 && p.hit===hp;
   const legend = kill && rare && (!b.required || (active.filter(Boolean).length>=2 && damage===attack)) && level===3 && !p.legend ? route*3+id : null;
-  if (legend!==null) p.legend=true;
+  if (legend!==null) {
+    p.legend=true;
+    const forms=p.forms??={};
+    forms[legend]??=0;
+  }
+  const after=phaseInfo(run);
+  const advance=after.stage>phase.stage && !kill ? after.stage : 0;
   const win = Math.max(0,gain);
   const boost = route===0 ? win*power*.01 : route===1 ? Math.max(0,-gain)*power*.02 : 0;
   const transition = b.required && b.final && b.stage===1 && p.hit===4;
   const reward = kill && b.pact;
-  const bonus = Math.round((skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
+  const bonus = form.bonus+Math.round((skill && route===0 ? win*.06 : 0) + boost + (legend!==null ? win*.15 : 0));
   let stamp = false;
   if (run.daily) {
     const [goal,target] = dailyQuest(run.daily);
@@ -142,7 +294,7 @@ export function resolveCampaign(run, active, gain, rare) {
     stamp = p.daily<target && p.daily+add>=target;
     p.daily=Math.min(target,p.daily+add);
   }
-  return {id,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
+  return {id,advance,evolved:form.effects,day,block,skill:!!skill,route,level,complete,required:b.required,stage:b.stage,transition,reward,name:b.required?b.name:bosses[id],up:level>before,damage,hit:p.hit,hp,kill,legend,bonus,stamp};
 }
 
 export function keepTrophies(meta,run,result) {
@@ -159,6 +311,7 @@ export function keepTrophies(meta,run,result) {
   }
   if(result.kill) a.bosses[result.id]=(a.bosses[result.id]||0)+1;
   if(result.legend!==null) a.legends[result.legend]=1;
+  for(const id of result.evolved||[]) (a.evolved??={})[id]=1;
   if(result.level===3) a.mastery[result.route]=1;
   if (result.stamp) {
     if (a.days[run.daily]) result.stamp=false;

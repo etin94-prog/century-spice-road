@@ -686,7 +686,7 @@ export function resolveQueue(state, mode, rng) {
       type: def.type,
       color: def.color,
       combo: comboMask[idx],
-      openingShares, closingShares: state.shares,
+      enhanced:!!inst.enhanced, openingShares, closingShares: state.shares,
       open: openPrice,
       close: state.price,
       high: Math.max(openPrice, state.price),

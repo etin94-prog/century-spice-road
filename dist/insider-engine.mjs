@@ -1,4 +1,4 @@
-import {resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=40';
+import {chronicle, objective, resolveCampaign, settlePact, encounter, rareBasis} from './insider-campaign.mjs?v=41';
 // Pure State Machine for Insider Trading (DOM-free, deterministic, serializable)
 import { Rng, randomSeedString } from './insider-rng.mjs';
 import {
@@ -10,7 +10,7 @@ import {
   clampPrice, getPerkCount, addPerkStack, detectCombos,
   getEffectiveBuff, getMaxInterest, calcDailyInterest,
   createCardInstance, rollCardDrawValues, resolveQueue
-} from './insider-effects.mjs?v=40';
+} from './insider-effects.mjs?v=41';
 
 export function getWeeklyTarget(state) {
   const diff = DIFFS_BY_ID[state.difficultyId] || DIFFICULTIES[0];
@@ -89,7 +89,7 @@ export function getActionCost(state, kind) {
   return state.modCost + Number(encounter(state).cards);
 }
 
-export function createRun({ seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
+export function createRun({ quest=0, seed, characterId = 'insider', difficultyId = 'trainee', sandbox = null } = {}) {
   const seedStr = (seed && String(seed).trim()) ? String(seed).trim().toUpperCase() : randomSeedString();
   const rng = new Rng(seedStr);
   const ch = CHARS_BY_ID[characterId] || CHARACTERS[0];
@@ -120,6 +120,7 @@ export function createRun({ seed, characterId = 'insider', difficultyId = 'train
     dayInWeek: 1, // 1..5 (MON..FRI)
     totalDay: 1,
     endless: false,
+    arc:{mode:[1,2].includes(quest)?quest:0,count:0},
     balance: 1000,
     price: 100,
     openPrice: 100,
@@ -262,6 +263,7 @@ export function moveCard(state, fromIdx, toIdx) {
   }
   const [item] = state.queue.splice(fromIdx, 1);
   state.queue.splice(toIdx, 0, item);
+  if(state.arc)state.arc.moved=true;
   return { ok: true, cost };
 }
 
@@ -326,6 +328,7 @@ export function upgradeCard(state, idx) {
     state.actionsUsedToday++;
   }
   const inst = state.queue[idx];
+  inst.enhanced=true;
   inst.bonusTriggers = (inst.bonusTriggers || 0) + 1;
   inst.bonusPct = (inst.bonusPct || 0) + 1;
   return { ok: true, cost };
@@ -339,6 +342,10 @@ export function rotCard(state, idx) {
   state.queue.splice(idx, 1);
   state.deck = state.deck.filter(d => d.uid !== inst.uid);
   state.tokens += 2;
+  if(state.arc){
+    state.arc.rotTypes=[...new Set([...(state.arc.rotTypes||[]),CARDS_BY_ID[inst.cardId].type])];
+    state.arc.count=state.arc.rotTypes.length;
+  }
   return { ok: true, gained: 2 };
 }
 
@@ -348,6 +355,7 @@ export function usePill(state, slotIdx) {
   const def = PILLS_BY_ID[pillId];
   if (!def) return { ok: false };
   const rng = new Rng(state.rngState);
+  if(state.arc && state.characterId==='big_pharma')state.arc.count++;
   state.pills.splice(slotIdx, 1);
   let msg = `[${def.ko}] 사용!`;
 
@@ -650,11 +658,14 @@ export function executeDay(state, mode = 'trade') {
     log,
   };
 
+  chronicle(state,campaign,state.lastReport);
   // Friday Quota Check vs Mid-week Aftermarket
   if (state.dayInWeek >= 5) {
     const target = getWeeklyTarget(state);
     const blocked = campaign.required && campaign.hit<campaign.hp;
-    const passed = !blocked && state.balance >= target;
+    const missed=!state.endless && state.week===state.totalWeeks && !!state.arc?.mode && !objective(state).done;
+    if(missed)state.arc.missed=true;
+    const passed = !blocked && !missed && state.balance >= target;
     let overBonus = 0;
     if (passed && CHARS_BY_ID[state.characterId]?.overachieveBonus) {
       const ratio = state.balance / Math.max(1, target);
