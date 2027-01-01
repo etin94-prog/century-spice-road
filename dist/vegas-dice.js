@@ -1,50 +1,113 @@
 'use strict';
-// Las Vegas dice: a hand that can be shaken, and a throw over the table. The numbers are decided by the engine before a
-// throw starts; this file only shows them. Used by the ordinary table, the shared TV screen and the phone pad.
+// Las Vegas dice: a hand that can be shaken, a throw over the table, and the way to a casino. The numbers are decided by
+// the engine before a throw starts; this file only shows them. Used by the ordinary table, the shared TV screen and the
+// phone pad. Every die is drawn on a canvas, whatever flies on one over the page: cubes made of page elements (fifty
+// layers for a throw) made a television stumble.
 const VegasDice=(()=>{
-  // The turn of a cube that brings each number to the front.
-  const FACING={1:[0,0],2:[-90,0],3:[0,-90],4:[0,90],5:[90,0],6:[0,180]};
   const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const facing=(n,x=0,y=0)=>'rotateX('+(FACING[n][0]+x)+'deg) rotateY('+(FACING[n][1]+y)+'deg)';
-  const some=(a,b)=>a+Math.random()*(b-a);
+  const some=(a,b)=>a+Math.random()*(b-a),RAD=Math.PI/180;
   const knock=(gain,pan=0,rate=1)=>{if(typeof cardAudio!=='undefined'&&cardAudio.voices?.['contact-110'])cardAudio.cue('contact-110',{gain,pan,rate});};
   const buzz=ms=>{if(typeof cardAudio!=='undefined'&&cardAudio.haptics===false)return;try{navigator.vibrate?.(ms);}catch{}};
-  // value 1-6, seat 0-4
-  function die(value,player,size){
-    const el=document.createElement('span');
+
+  // ---- One die ------------------------------------------------------------------------------------------------------------
+  const INKS=['#bd233a','#1759ae','#edb327','#693e9e','#2b2a33'],PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]},SIDE=144;
+  const sheets=[];let veil;
+  const plate=(draw,r=.17)=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=SIDE;g.beginPath();g.roundRect(0,0,SIDE,SIDE,SIDE*r);g.clip();draw(g,SIDE);return c;};
+  // The six sides of a seat's dice, painted once.
+  function paint(player){
+    veil??=plate((g,S)=>g.fillRect(0,0,S,S));
+    return sheets[player]??={core:plate((g,S)=>{g.fillStyle=INKS[player];g.fillRect(0,0,S,S);g.fillStyle='#0005';g.fillRect(0,0,S,S);},.07),sides:[1,2,3,4,5,6].map(n=>plate((g,S)=>{
+      g.fillStyle=INKS[player];g.fillRect(0,0,S,S);
+      let light=g.createLinearGradient(0,0,S,S);light.addColorStop(0,'#ffffff4d');light.addColorStop(.42,'#ffffff00');light.addColorStop(1,'#00000038');g.fillStyle=light;g.fillRect(0,0,S,S);
+      light=g.createRadialGradient(S/2,S/2,S*.38,S/2,S/2,S*.74);light.addColorStop(0,'#0000');light.addColorStop(1,'#0008');g.fillStyle=light;g.fillRect(0,0,S,S);
+      g.strokeStyle='#ffffff60';g.lineWidth=S*.035;g.beginPath();g.roundRect(0,0,S,S,S*.17);g.stroke();
+      for(const at of PIPS[n]){
+        const x=S*(.24+.26*(at%3)),y=S*(.24+.26*Math.floor(at/3));
+        g.fillStyle='#0006';g.beginPath();g.arc(x,y,S*.108,0,7);g.fill();
+        g.fillStyle=player===2?'#291a12':'#fff5de';g.beginPath();g.arc(x,y+S*.008,S*.097,0,7);g.fill();
+      }
+    }))};
+  }
+  // Rotations as three columns (where x, y and z of the cube point to).
+  const mul=(a,b)=>b.map(v=>[0,1,2].map(r=>a[0][r]*v[0]+a[1][r]*v[1]+a[2][r]*v[2]));
+  const rotX=d=>{const c=Math.cos(d*RAD),s=Math.sin(d*RAD);return [[1,0,0],[0,c,s],[0,-s,c]];};
+  const rotY=d=>{const c=Math.cos(d*RAD),s=Math.sin(d*RAD);return [[c,0,-s],[0,1,0],[s,0,c]];};
+  const rotZ=d=>{const c=Math.cos(d*RAD),s=Math.sin(d*RAD);return [[c,s,0],[-s,c,0],[0,0,1]];};
+  // How each number sits on the cube, and the turn that brings it to the front.
+  const SEAT=[rotY(0),rotX(90),rotY(90),rotY(-90),rotX(-90),rotY(180)],FRONT=[[0,0],[-90,0],[0,-90],[0,90],[90,0],[0,180]],TILT=rotX(21);
+  // Draws a die of the given edge with its middle at x, y. ax and ay: how far it still has to turn to show its number.
+  function draw(g,k,{x,y,size,value,player,turn=0,ax=0,ay=0,lit=false}){
+    const set=paint(player),[fx,fy]=FRONT[value-1],m=mul(mul(TILT,rotZ(turn)),mul(rotX(fx+ax),rotY(fy+ay))),seen=[];
+    for(let n=0;n<6;n++){const f=mul(m,SEAT[n]);if(f[2][2]>.02)seen.push([n,f]);}
+    const put=(image,f,edge)=>{
+      const [u,v,w]=f,z=size*edge*k/SIDE,h=size/2;
+      g.setTransform(u[0]*z,u[1]*z,v[0]*z,v[1]*z,(x+w[0]*h-(u[0]+v[0])*h*edge)*k,(y+w[1]*h-(u[1]+v[1])*h*edge)*k);
+      g.drawImage(image,0,0);
+    };
+    const alpha=g.globalAlpha;
+    for(const [,f] of seen)put(set.core,f,.985);
+    for(const [n,f] of seen){
+      if(f[2][2]<.14)continue; // a sliver: its dots would look like a broken line
+      put(set.sides[n],f,1);
+      const dark=Math.max(0,.5*(1-f[2][2])+.16*f[2][1]);
+      if(dark>.02){g.globalAlpha=alpha*Math.min(.6,dark);put(veil,f,1);g.globalAlpha=alpha;}
+    }
+    if(lit){
+      const [u,v,w]=mul(m,SEAT[value-1]),h=size/2;
+      if(w[2]<.3)return;
+      g.setTransform(u[0]*k,u[1]*k,v[0]*k,v[1]*k,(x+w[0]*h)*k,(y+w[1]*h)*k);
+      g.lineWidth=size*.07;g.strokeStyle='#ffdf6e';g.beginPath();g.roundRect(-h,-h,size,size,size*.17);g.stroke();
+    }
+  }
+  // How many dots of the screen one length of this page covers: the shared screen enlarges it.
+  function density(){let k=devicePixelRatio||1;try{if(parent!==window&&frameElement)k*=frameElement.getBoundingClientRect().width/innerWidth;}catch{}return Math.max(1,Math.min(3,k));}
+  const ROOM=1.5; // the canvas of a die is this much wider than its edge
+  function show(el,extra={}){
+    const s=Object.assign(el.vd,extra),W=el.width,g=el.getContext('2d');
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);
+    draw(g,1,{x:W/2,y:W/2-W*.03,size:W/ROOM,value:s.value,player:s.player,turn:s.turn,ax:s.ax,ay:s.ay,lit:s.lit});
+  }
+  // value 1-6, seat 0-4, size: the edge in lengths of the page
+  function die(value,player,size=44,turn=0){
+    const el=document.createElement('canvas');
     el.className='vd';el.dataset.player=player;el.dataset.value=value;el.setAttribute('aria-hidden','true');
-    if(size)el.style.setProperty('--die',size+'px');
-    el.innerHTML='<span class="tilt"><span class="cube">'+[1,2,3,4,5,6].map(n=>'<i data-n="'+n+'"'+(n===value?' data-top':'')+'>'+'<b></b>'.repeat(n)+'</i>').join('')+'</span></span>';
-    el.querySelector('.cube').style.transform=facing(value);
+    el.width=el.height=Math.round(Math.min(420,size*ROOM*density()));
+    el.vd={value,player,turn,ax:0,ay:0,lit:false};show(el);
     return el;
   }
 
-  // ---- The hand ---------------------------------------------------------------------------------------------------------
+  // ---- The hand -----------------------------------------------------------------------------------------------------------
   function hand(count,player,size){
     const box=document.createElement('span');
-    box.className='vdHand';
-    box.style.setProperty('--die',size);
-    for(let i=0;i<count;i++){const d=die(i*5%6+1,player);d.style.setProperty('--turn',(i%2?8:-7)+'deg');box.append(d);}
+    box.className='vdHand';box.style.setProperty('--die',size);
+    for(let i=0;i<count;i++){const at=document.createElement('span');at.className='vdIn';at.append(die(i*5%6+1,player,56,i%2?8:-7));box.append(at);}
     return box;
   }
   let shaking=null;
   function shake(box,loud=true){
     if(shaking?.box===box)return;
     rest();
-    const dice=[...box.querySelectorAll('.vd')],moves=[];
-    const now=shaking={box,since:performance.now(),end(){clearInterval(beat);moves.forEach(m=>m.cancel());}};
-    if(!calm())dice.forEach((d,i)=>{
-      const steps=Array.from({length:7},()=>({transform:'translate('+some(-9,9)+'px,'+some(-13,5)+'px) rotate('+some(-25,25)+'deg)'}));
-      moves.push(d.animate([...steps,steps[0]],{duration:470+i*23,iterations:Infinity}));
-      const a=Math.random()*360;
-      moves.push(d.querySelector('.cube').animate([{transform:'rotateX('+a+'deg) rotateY(0deg)'},{transform:'rotateX('+(a+720)+'deg) rotateY('+(i%2?360:-360)+'deg)'}],{duration:620+i*31,iterations:Infinity}));
-    });
+    const dice=[...box.querySelectorAll('.vd')].map((el,i)=>({el,ax:some(0,360),ay:some(0,360),vx:some(700,1000)*(i%2?1:-1),vy:some(500,900),p:some(0,6),q:some(0,6)}));
+    const now=shaking={box,since:performance.now(),end(){
+      clearInterval(beat);cancelAnimationFrame(frame);
+      dice.forEach(d=>{d.el.style.transform='';show(d.el,{ax:0,ay:0});});
+    }};
+    let frame=0;
+    const quiet=calm(),step=t=>{
+      const s=(t-now.since)/1000;
+      for(const d of dice){
+        d.el.style.transform='translate('+(Math.sin(s*23+d.p)*8).toFixed(1)+'px,'+(Math.sin(s*29+d.q)*11-4).toFixed(1)+'px) rotate('+(Math.sin(s*19+d.q)*20).toFixed(0)+'deg)';
+        show(d.el,{ax:d.ax+s*d.vx,ay:d.ay+s*d.vy});
+      }
+      frame=requestAnimationFrame(step);
+    };
     const tick=()=>{
       if(!box.isConnected){rest();return;}
       if(loud){knock(some(.1,.24),some(-.4,.4),some(.85,1.25));buzz(14);}
-      if(calm())dice.forEach(d=>{d.querySelector('.cube').style.transform=facing(1+Math.floor(Math.random()*6));});
+      if(quiet)dice.forEach(d=>show(d.el,{value:1+Math.floor(Math.random()*6)}));
     };
     const beat=setInterval(tick,95);tick();
+    if(!quiet)frame=requestAnimationFrame(step);
     return now;
   }
   // Ends the shaking; how long it lasted, in milliseconds.
@@ -54,143 +117,149 @@ const VegasDice=(()=>{
     was.end();return performance.now()-was.since;
   }
 
-  // ---- The throw --------------------------------------------------------------------------------------------------------
-  // Where the dice come to lie at the end: in rows, those of one number together, as large as the table allows.
-  function rows(values,W,H,most){
-    const groups=[...new Set(values)].sort((a,b)=>a-b).map(v=>({v,n:values.filter(x=>x===v).length}));
-    for(let size=most;;size-=2){
-      const gap=size*.16,between=size*.62,wide=g=>Math.max(size*1.25,g.n*size+(g.n-1)*gap),lines=[[]];
-      let x=0;
-      for(const g of groups){
-        if(x&&x+between+wide(g)>W){lines.push([]);x=0;}
-        x+=(x?between:0)+wide(g);lines.at(-1).push(g);
-      }
-      const tall=lines.length*size*1.95;
-      if(size>22&&(tall>H||groups.some(g=>wide(g)>W)))continue;
-      const spots=new Map(),labels=[];
-      lines.forEach((line,r)=>{
-        let left=(W-line.reduce((a,g)=>a+wide(g),0)-between*(line.length-1))/2;
-        const y=(H-tall)/2+size*.62+r*size*1.95;
-        for(const g of line){
-          const from=left+(wide(g)-(g.n*size+(g.n-1)*gap))/2+size/2;
-          spots.set(g.v,Array.from({length:g.n},(_,i)=>[from+i*(size+gap),y]));
-          labels.push({v:g.v,n:g.n,x:left+wide(g)/2,y:y+size*.72});
-          left+=wide(g)+between;
-        }
-      });
-      return {size,spots,labels};
-    }
+  // ---- Where they lie -----------------------------------------------------------------------------------------------------
+  // The same roll always lies the same way, so a table that is drawn again keeps its dice where they stopped.
+  function seeded(text){
+    let h=2166136261;for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);
+    return ()=>{h=Math.imul(h^h>>>15,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};
   }
+  // Puts the dice on the felt (an element with a size): scattered, but none on another. wrap makes the element of each.
+  function lay(felt,{values,player,key,max=110,wrap}){
+    const n=values.length,W=felt.clientWidth||300,H=felt.clientHeight||110,rnd=seeded(key);
+    let lines=1,size=0;
+    for(let r=1;r<=3;r++){const fit=Math.min(max,W/(Math.ceil(n/r)*1.24),H/(r*1.36));if(fit>size+2){size=fit;lines=r;}}
+    const cols=Math.ceil(n/lines),cw=Math.min(W/cols,size*1.75),ch=Math.min(H/lines,size*1.7),order=values.map((_,i)=>i);
+    for(let i=n-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    const spots=order.map((k,i)=>{
+      const r=Math.floor(i/cols),inRow=r===lines-1?n-cols*r:cols,v=values[k],spot=wrap?wrap(v):document.createElement('span');
+      const x=W/2+(i%cols-(inRow-1)/2)*cw+(rnd()-.5)*Math.max(0,cw-size*1.2),y=H/2+(r-(lines-1)/2)*ch+(rnd()-.5)*Math.max(0,Math.min(ch-size*1.3,size*.5));
+      spot.classList.add('vdSpot');spot.dataset.value=v;
+      spot.style.left=x/W*100+'%';spot.style.top=y/H*100+'%';
+      spot.append(Object.assign(document.createElement('span'),{className:'vdShadow'}),die(v,player,size,Math.round(rnd()*34-17)));
+      return spot;
+    });
+    felt.classList.add('vdFelt');felt.style.setProperty('--die',size.toFixed(1)+'px');
+    felt.replaceChildren(...spots);
+    return spots;
+  }
+  // The dice of one number rise and shine, the others step back; without a number all lie as before.
+  function mark(felt,value){
+    felt.querySelectorAll('.vdSpot').forEach(e=>{
+      const on=Number(e.dataset.value)===value;
+      e.classList.toggle('chosen',on);e.classList.toggle('left',Boolean(value)&&!on);
+      show(e.querySelector('.vd'),{lit:on});
+    });
+  }
+
+  // ---- Flying -------------------------------------------------------------------------------------------------------------
+  let shade;
+  const shadow=()=>{
+    if(shade)return shade;
+    shade=document.createElement('canvas');shade.width=shade.height=64;
+    const g=shade.getContext('2d'),l=g.createRadialGradient(32,32,0,32,32,32);l.addColorStop(0,'#000b');l.addColorStop(.55,'#0006');l.addColorStop(1,'#0000');g.fillStyle=l;g.fillRect(0,0,64,64);
+    return shade;
+  };
+  // A canvas over the page on which each(time) draws until it returns false. Only what was drawn is wiped again.
+  function sky(each,parent){
+    const box=document.createElement('canvas'),k=Math.min(density(),Math.sqrt(2200000/(innerWidth*innerHeight)));
+    box.className='vdFly';box.setAttribute('aria-hidden','true');
+    box.width=Math.round(innerWidth*k);box.height=Math.round(innerHeight*k);
+    const g=box.getContext('2d');let frame=0,born=0,used=[];
+    const api={box,end(){cancelAnimationFrame(frame);box.remove();},
+      put(d,{x=d.x,y=d.y,z=1,up=0,alpha=1,dim=1,...turn}){
+        const size=d.size*z,r=size*1.05;
+        g.setTransform(1,0,0,1,0,0);g.globalAlpha=alpha*dim;
+        const w=size*1.24*k,sx=(x+up*.25)*k,sy=(y+size*.2+up*.3)*k;
+        g.drawImage(shadow(),sx-w/2,sy-w*.36,w,w*.72);
+        g.globalAlpha=alpha;draw(g,k,{x,y:y-up,size,value:d.value,player:d.player,turn:d.turn,...turn});
+        used.push([(x-r)*k,(y-up-r)*k,2*r*k,2*r*k],[sx-w/2,sy-w*.36,w,w*.72]);
+      }};
+    const step=t=>{
+      born||=t;
+      g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
+      for(const [a,b,c,d] of used)g.clearRect(a-2,b-2,c+4,d+4);
+      used=[];
+      if(each(t-born,api)!==false&&box.isConnected)frame=requestAnimationFrame(step);
+    };
+    (parent||document.fullscreenElement||document.body).append(box);
+    frame=requestAnimationFrame(step);
+    return api;
+  }
+  // Where dice that lie are in the window.
+  const lift=spots=>spots.map(spot=>{
+    const r=spot.getBoundingClientRect(),el=spot.querySelector('.vd');
+    return {...el.vd,x:r.left+r.width/2,y:r.top+r.height/2,size:parseFloat(getComputedStyle(spot).getPropertyValue('--die'))||r.width};
+  });
+
   let live=null;
   const cut=()=>live?.end();
-  // values: 1-6 each. area: the table (a rect of the window). from: rects the dice leave (the hand), or one rect (a seat).
-  // ms: how long they roll. hold: how long the sorted result stays. into: gives the rects they end on; without it they fade.
-  // Returns {done, still}: done resolves when the throw has left the screen, still is the time until every die lies.
-  function roll({values,player,area,from,into,ms=1400,hold=650,name='',seat='',parent}){
+  // Height over the table in the course of a throw (0-1): one long flight and ever smaller bounces.
+  const HOPS=[[0,.4,1],[.4,.64,.42],[.64,.79,.15],[.79,.88,.04]];
+  const height=u=>{for(const [a,b,h] of HOPS)if(u>=a&&u<b){const t=(u-a)/(b-a);return 4*h*t*(1-t);}return 0;};
+  // spots: the dice as they will lie (lay). from: rects they leave (the hand), or one rect (a seat). area: the table, a
+  // rect of the window they may cross. ms: how long they roll. landed(last): called as each one stops.
+  // Returns {done, still}: done resolves when all lie; they then are exactly where the spots are.
+  function roll({spots,area,from,ms=1400,parent,landed}){
     cut();rest();
-    const n=values.length,W=area.width,H=area.height,quiet=calm();
-    const box=document.createElement('div');
-    box.className='vdThrow';box.setAttribute('aria-hidden','true');
-    Object.assign(box.style,{left:area.left+'px',top:area.top+'px',width:W+'px',height:H+'px'});
-    const top=name?46:8,plan=rows(values,W*.95,H-top-8,Math.min(170,H*.3,W*.24)),size=plan.size;
-    box.style.setProperty('--die',size+'px');box.style.setProperty('--seat',seat);
-    box.innerHTML='<div class="shade"></div>';
-    if(name)box.append(Object.assign(document.createElement('p'),{className:'who',textContent:name}));
-    const timers=[],later=(t,f)=>timers.push(setTimeout(f,t));
-    let finish;const job={end(){if(live!==job)return;live=null;timers.forEach(clearTimeout);box.remove();finish();}};
-    const done=new Promise(ok=>finish=ok);
+    const n=spots.length,quiet=calm(),starts=Array.isArray(from)?from:[],one=Array.isArray(from)?null:from;
+    const order=spots.map((_,i)=>i).sort(()=>Math.random()-.5),dice=lift(spots).map((d,k)=>{
+      const r=starts[k]||one,time=ms*(n>1?.72+.28*order.indexOf(k)/(n-1):1),side=Math.random()<.5?-1:1;
+      return {...d,time,ax0:r?r.left+r.width/2:area.left+area.width/2,ay0:r?r.top+r.height/2:area.top+area.height,
+        big:Math.max(1.15,Math.min(2.3,area.height*some(.24,.3)/d.size)),small:starts[k]?starts[k].width/d.size:.4,
+        // Over a point in the open table, then back to where it comes to lie.
+        mx:area.left+area.width*(.1+.8*(order.indexOf(k)+Math.random())/n),my:area.top+area.height*some(.25,.55),up:Math.min(area.height*.2,d.size*1.3),
+        spinX:-some(900,1260),spinY:side*some(620,980),knocks:[.4,.64,.79],beat:0,down:false};
+    });
+    let finish;const done=new Promise(ok=>finish=ok);
+    const job={end(){if(live!==job)return;live=null;clearTimeout(late);air.end();finish();}};
+    const late=setTimeout(()=>job.end(),ms+900);
     live=job;
-    box.onpointerdown=e=>{e.preventDefault();job.end();};
-    // Scattered over the table, one die to a cell, so none comes to lie on another.
-    const cols=Math.max(1,Math.min(n,Math.floor(W*.94/(size*1.3)),Math.ceil(Math.sqrt(n*W/(H-top))))),lines=Math.ceil(n/cols);
-    const stepX=Math.min(W*.92/cols,size*2.2),stepY=Math.min((H-top)*.94/lines,size*1.9);
-    const cells=Array.from({length:n},(_,i)=>{const r=Math.floor(i/cols),inRow=r===lines-1?n-cols*r:cols;return [W/2+(i%cols-(inRow-1)/2)*stepX,top+(H-top)/2+(r-(lines-1)/2)*stepY];});
-    for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]];}
-    const starts=Array.isArray(from)?from:[],one=Array.isArray(from)?null:from;
-    const used=new Map(),dice=values.map((v,i)=>{
-      const k=used.get(v)||0;used.set(v,k+1);
-      const el=die(v,player),shadow=document.createElement('span'),end=plan.spots.get(v)[k];
-      shadow.className='vdShadow';el.style.setProperty('--turn',some(-10,10)+'deg');
-      const r=starts[i]||one,at=r?[r.left+r.width/2-area.left,r.top+r.height/2-area.top]:[W/2,H+size];
-      return {el,shadow,v,at,small:starts[i]?r.width/size:.3,cell:[cells[i][0]+some(-.09,.09)*size,cells[i][1]+some(-.09,.09)*size],end:[end[0]+W*.025,end[1]+top]};
-    });
-    box.append(...dice.map(d=>d.shadow),...dice.map(d=>d.el));
-    (parent||document.fullscreenElement||document.body).append(box);
-    const put=([x,y],z=1,up=0)=>'translate('+(x-size/2)+'px,'+(y-size/2-up)+'px) scale('+z+')';
-    const order=dice.map((_,i)=>i).sort(()=>Math.random()-.5);
-    const lie=(d,i)=>{
-      d.el.classList.add('still');
-      knock(.34,(d.cell[0]/W-.5)*.8,some(.9,1.1));
-      if(i===n-1)buzz(30);
-    };
     if(typeof cardAudio!=='undefined')cardAudio.cue('roll');
-    if(quiet){
-      // Less motion: the dice stay where they are and only their numbers run, then stop one after another.
-      dice.forEach((d,i)=>{
-        const cube=d.el.querySelector('.cube'),stop=ms*(.5+.5*(i+1)/n);
-        d.el.style.transform=put(d.end);d.shadow.style.opacity=0;
-        const spin=setInterval(()=>{if(!box.isConnected)return clearInterval(spin);cube.style.transform=facing(1+Math.floor(Math.random()*6));},85);
-        later(stop,()=>{clearInterval(spin);cube.style.transform=facing(d.v);lie(d,i);});
-      });
-    }else{
-      box.querySelector('.shade').animate([{opacity:0},{opacity:1}],{duration:200});
-      order.forEach((k,i)=>{
-        const d=dice[k],time=ms*(.66+.34*(i+1)/n),[ax,ay]=d.at,[bx,by]=d.cell,way=t=>[ax+(bx-ax)*t,ay+(by-ay)*t];
-        const high=Math.min(H*.3,size*1.7)*some(.8,1.15),side=Math.random()<.5?-1:1,fall='cubic-bezier(.45,0,1,.75)',rise='cubic-bezier(0,.35,.55,1)';
-        d.el.animate([
-          {transform:put(way(0),d.small),easing:rise},
-          {transform:put(way(.34),1.3,high),offset:.2,easing:fall},
-          {transform:put(way(.62),1),offset:.38,easing:rise},
-          {transform:put(way(.8),1.13,high*.42),offset:.52,easing:fall},
-          {transform:put(way(.92),1),offset:.66,easing:rise},
-          {transform:put(way(.97),1.03,high*.1),offset:.74,easing:fall},
-          {transform:put(way(1),1),offset:.84},{transform:put(way(1),1)},
-        ],{duration:time,fill:'both'});
-        const under=(t,z,o)=>({transform:put([way(t)[0],way(t)[1]+size*.3],z),opacity:o});
-        d.shadow.animate([under(0,.3,0),{...under(.34,1.5,.35),offset:.2},{...under(.62,1.15,.9),offset:.38},{...under(.8,1.35,.5),offset:.52},{...under(.92,1.15,.9),offset:.66},{...under(1,1.15,.9),offset:.84},under(1,1.15,.9)],{duration:time,fill:'both'});
-        // It keeps turning after the last bounce and tips over onto its number.
-        const turn=d.el.querySelector('.cube').animate([
-          {transform:facing(d.v,-1170,side*990),easing:'linear'},
-          {transform:facing(d.v,-430,side*300),offset:.52,easing:'cubic-bezier(.2,.5,.45,1)'},
-          {transform:facing(d.v,-62,side*26),offset:.84,easing:'cubic-bezier(.5,0,.4,1)'},
-          {transform:facing(d.v,7,0),offset:.95},{transform:facing(d.v)},
-        ],{duration:time,fill:'both'});
-        for(const [t,g] of [[.38,.5],[.66,.3]])later(time*t,()=>knock(g,(bx/W-.5)*.8,some(.85,1.15)));
-        turn.onfinish=()=>{if(live===job)lie(d,i);};
-      });
-    }
-    const sort=quiet?0:Math.min(340,ms*.25),pause=quiet?60:Math.min(260,ms*.18),sorted=ms+pause+sort;
-    if(!quiet)later(ms+pause,()=>dice.forEach(d=>{
-      const move={duration:sort,fill:'both',easing:'cubic-bezier(.3,0,.2,1)'};
-      d.el.animate([{transform:put(d.cell)},{transform:put(d.end)}],move);
-      d.shadow.animate([{transform:put([d.cell[0],d.cell[1]+size*.3],1.15)},{transform:put([d.end[0],d.end[1]+size*.3],1.15)}],move);
-    }));
-    later(sorted,()=>{
-      for(const g of plan.labels){
-        const p=document.createElement('p');
-        p.className='sum';p.innerHTML='<b>'+g.v+'</b>번 × '+g.n;
-        box.append(p);
-        const at='translate('+(g.x+W*.025-p.offsetWidth/2)+'px,'+(g.y+top)+'px)';
-        p.style.transform=at;
-        if(!quiet)p.animate([{opacity:0,transform:at+' scale(.5)'},{opacity:1,transform:at+' scale(1.15)',offset:.7},{opacity:1,transform:at}],{duration:220});
+    let lying=0;
+    const air=sky((t,to)=>{
+      for(const d of dice){
+        const u=Math.min(1,t/d.time),pan=(d.x/innerWidth-.5)*.8;
+        if(quiet){
+          // Less motion: the dice stay where they are and only their numbers run, then stop one after another.
+          if(u<1&&t-d.beat>85){d.beat=t;d.face=1+Math.floor(Math.random()*6);}
+          to.put(u<1?{...d,value:d.face||1}:d,{});
+        }else{
+          const g=u>=.94?1:1-Math.pow(1-u/.94,2.1),h=height(u),w=(1-g)*(1-g),m=2*g*(1-g),left=u>=.96?0:Math.pow(1-u/.96,1.75);
+          to.put(d,{x:w*d.ax0+m*d.mx+g*g*d.x,y:w*d.ay0+m*d.my+g*g*d.y,up:d.up*h,z:(1+(d.big-1)*Math.min(1,h+m*.9))*(d.small+(1-d.small)*Math.min(1,u/.22)),dim:Math.min(1,u/.15)*(1-.6*h),ax:d.spinX*left,ay:d.spinY*left});
+          if(u>=d.knocks[0]){const at=d.knocks.shift();knock(.62-at*.58,pan,some(.85,1.15));}
+        }
+        if(u>=1&&!d.down){d.down=true;lying++;knock(.3,pan,some(.9,1.1));landed?.(lying===n);if(lying===n&&!landed)buzz(30);}
       }
-    });
-    const out=quiet?0:260;
-    later(sorted+hold,()=>{
-      if(quiet)return;
-      const spots=into?.()||[],usedSpots=new Set();
-      box.querySelectorAll('.sum,.who,.shade').forEach(e=>e.animate([{opacity:1},{opacity:0}],{duration:out*.8,fill:'both'}));
-      dice.forEach(d=>{
-        d.shadow.animate([{opacity:.9},{opacity:0}],{duration:90,fill:'both'});
-        const k=spots.findIndex((s,j)=>s.value===d.v&&!usedSpots.has(j)&&s.rect.width),s=spots[k];
-        usedSpots.add(k);
-        if(s)d.el.animate([{transform:put(d.end)},{transform:put([s.rect.left+s.rect.width/2-area.left,s.rect.top+s.rect.height/2-area.top],s.rect.width/size)}],{duration:out,fill:'both',easing:'cubic-bezier(.4,0,.3,1)'});
-        else d.el.animate([{opacity:1},{opacity:0}],{duration:out*.8,fill:'both'});
-      });
-      box.style.overflow='visible';
-    });
-    later(sorted+hold+out,()=>job.end());
-    return {done,still:sorted};
+      if(lying===n){job.end();return false;}
+    },parent);
+    air.box.onpointerdown=e=>{e.preventDefault();job.end();};
+    return {done,still:ms};
   }
-  return {die,hand,shake,rest,roll,cut,facing,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
+
+  // old: dice lifted off the felt (lift). to: the small dice they become, as many as were chosen; each is hidden until its
+  // own arrives. home: where the others are collected (a rect). wait: how long all of them stay first.
+  // Returns how long it takes until the last one lies.
+  function carry(old,{value,to,home,wait=0,step=90,ms=620}){
+    const mine=old.filter(d=>d.value===value).map((d,i)=>({...d,lit:true,el:to[i],r:to[i]?.getBoundingClientRect(),start:wait+i*step})).filter(d=>d.el),others=old.filter(d=>d.value!==value);
+    const all=calm()?wait:wait+Math.max(360,(mine.length-1)*step+ms);
+    const land=d=>{if(d.down)return;d.down=true;d.el.style.removeProperty('visibility');};
+    mine.forEach(d=>{d.el.style.visibility='hidden';});
+    const air=sky((t,on)=>{
+      for(const d of others){
+        const u=Math.max(0,Math.min(1,(t-wait)/360)),e=u*u;
+        if(u<1)on.put(d,{x:d.x+(home.left+home.width/2-d.x)*e,y:d.y+(home.top+home.height/2-d.y)*e,z:1-.75*e,alpha:.45*(1-e)});
+      }
+      for(const d of mine){
+        if(d.down)continue;
+        const u=Math.max(0,Math.min(1,(t-d.start)/(all===wait?1:ms))),e=u*u*(3-2*u),h=4*u*(1-u),x=d.r.left+d.r.width/2,y=d.r.top+d.r.height/2,end=d.r.width/d.size;
+        if(u>=1){land(d);knock(.34,(x/innerWidth-.5)*.8,some(.9,1.1));continue;}
+        on.put(d,{x:d.x+(x-d.x)*e,y:d.y+(y-d.y)*e,up:8*(1-u)+h*Math.min(90,40+Math.hypot(x-d.x,y-d.y)*.16),z:1.14+(end-1.14)*e+h*.16,dim:1-.5*h,ay:-360*(1-e)*(u>0),turn:d.turn*(1-e),lit:u<.9});
+      }
+      if(t>all)return false;
+    });
+    air.box.classList.add('carry');
+    setTimeout(()=>{air.end();mine.forEach(land);},all+120);
+    return all;
+  }
+  return {die,paint,hand,shake,rest,lay,mark,lift,roll,carry,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
 })();

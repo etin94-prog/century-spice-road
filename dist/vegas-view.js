@@ -24,11 +24,11 @@ function setup(){
 function changed(){save();render();}
 function schedule(){
   clearTimeout(timer);
-  if(rolling)return; // the dice still turn: render() comes back here when they lie
+  if(rolling||choosing)return; // the dice still turn: render() comes back here when they lie
   if(MODE){VegasTable.schedule();return;}
   if(online){scheduleVegasRoom();return;}
   if(!game||$('modal').open||!game.turn||!['roll','place'].includes(game.phase))return;
-  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else Vegas.place(game,Vegas.choose(game));changed();},GameSpeed.ms(700));
+  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else{const face=Vegas.choose(game);choose(face,()=>{Vegas.place(game,face);changed();},Math.max(200,GameSpeed.ms(300)));return;}changed();},Math.max(moveEnd-performance.now(),GameSpeed.ms(game.phase==='place'?450:700)));
 }
 function results(){
   const rows=Vegas.ranking(game);let rank=0;
@@ -47,13 +47,23 @@ function cube(player,n) {
   '<g transform="matrix(.19 .18 0 .88 52 4)">'+spots(n%6+1)+'</g>'+
   '<g transform="matrix(.88 0 .18 .17 4 54)">'+spots((n+1)%6+1)+'</g></g></svg>';
 }
+// A drawing of thirty strokes counts as one thing on the page: the browser walks through every element whenever the
+// table changes, and bills and spare dice alone were more than a thousand.
+const sheets=new Map();
+function sheet(svg){
+  if(!sheets.has(svg)){
+    const [,w,h]=svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+    sheets.set(svg,svg.match(/^<svg[^>]*>/)[0]+'<image width="'+w+'" height="'+h+'" preserveAspectRatio="none" href="data:image/svg+xml,'+encodeURIComponent(svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg" width="'+w*3+'" height="'+h*3+'"'))+'"/></svg>');
+  }
+  return sheets.get(svg);
+}
 function vegasPicture(path, fallback, className) {
  const face = document.createElement('span');
  face.className = className;
  const die=path.match(/^die-p(\d)-(\d)$/);
  if(die){
    face.dataset.cube=(className==='night-emblem'?4:+die[1])+'/'+die[2];
-   face.innerHTML=cube(className==='night-emblem'?4:+die[1],+die[2]);
+   face.innerHTML=sheet(cube(className==='night-emblem'?4:+die[1],+die[2]));
    face.classList.add('vegas-painted');
    return face;
  }
@@ -63,7 +73,7 @@ function vegasPicture(path, fallback, className) {
    face.style.setProperty('--ink',ink);
    face.classList.add('vegas-painted');
    const rose=Array.from({length:15},(_,i)=>'<ellipse rx="7" ry="27" transform="rotate('+i*12+')"/>').join('');
-   face.innerHTML='<svg viewBox="0 0 180 76" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="'+ink+'"><rect x="3" y="3" width="174" height="70" stroke-width="6"/><rect x="10" y="10" width="160" height="56" stroke-width="2"/><g transform="translate(31 38)">'+rose+'</g><g transform="translate(149 38)">'+rose+'</g><ellipse cx="90" cy="38" rx="48" ry="28" stroke-width="3"/></g></svg>';
+   face.innerHTML=sheet('<svg viewBox="0 0 180 76" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="'+ink+'"><rect x="3" y="3" width="174" height="70" stroke-width="6"/><rect x="10" y="10" width="160" height="56" stroke-width="2"/><g transform="translate(31 38)">'+rose+'</g><g transform="translate(149 38)">'+rose+'</g><ellipse cx="90" cy="38" rx="48" ry="28" stroke-width="3"/></g></svg>');
    return face;
  }
  face.textContent = fallback;
@@ -82,7 +92,7 @@ function vegasPicture(path, fallback, className) {
 function billBack(){
   const e=document.createElement('span');e.className='billBack';e.setAttribute('aria-hidden','true');
   const ring=Array.from({length:12},(_,i)=>'<ellipse rx="6" ry="24" transform="rotate('+i*15+')"/>').join('');
-  e.innerHTML='<svg viewBox="0 0 180 76" preserveAspectRatio="none"><rect width="180" height="76" rx="6" fill="#efe3bf"/><rect x="5" y="5" width="170" height="66" rx="3" fill="#2f6146"/><g fill="none" stroke="#a9cfae" stroke-width="1.6"><rect x="11" y="11" width="158" height="54"/><g transform="translate(36 38)">'+ring+'</g><g transform="translate(144 38)">'+ring+'</g></g><circle cx="90" cy="38" r="23" fill="#e9d9a6"/><text x="90" y="50" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="35" fill="#2f6146">$</text></svg>';
+  e.innerHTML=sheet('<svg viewBox="0 0 180 76" preserveAspectRatio="none"><rect width="180" height="76" rx="6" fill="#efe3bf"/><rect x="5" y="5" width="170" height="66" rx="3" fill="#2f6146"/><g fill="none" stroke="#a9cfae" stroke-width="1.6"><rect x="11" y="11" width="158" height="54"/><g transform="translate(36 38)">'+ring+'</g><g transform="translate(144 38)">'+ring+'</g></g><circle cx="90" cy="38" r="23" fill="#e9d9a6"/><text x="90" y="50" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="35" fill="#2f6146">$</text></svg>');
   return e;
 }
 // Only the owner sees what the bills are worth; the shared screen shows how many lie there.
@@ -99,14 +109,14 @@ function fillPurse(seat,bills){
 const stillMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The bills won in this round fly to their owners, casino by casino, and turn face down on the way.
 let payEnd=0,drawNo=0;
-function payOut(){
+function payOut(after){
   const no=drawNo,held=game.players.map(p=>p.bills.slice()),step=GameSpeed.ms(230),time=Math.max(380,GameSpeed.ms(330));
   const wins=game.casinos.flatMap((c,f)=>c.winners.map((seat,j)=>({f,seat,j,value:c.notes[j]})));
   for(const w of wins)held[w.seat].pop();
   held.forEach((bills,i)=>fillPurse(i,bills));
   wins.forEach((w,k)=>{
     const slip=document.querySelectorAll('.casino')[w.f].querySelectorAll('[data-slip]')[w.j].querySelector('.vegas-bill');
-    const from=slip.getBoundingClientRect(),to=document.querySelectorAll('#seats .purse')[w.seat].getBoundingClientRect(),delay=250+k*step;
+    const from=slip.getBoundingClientRect(),to=document.querySelectorAll('#seats .purse')[w.seat].getBoundingClientRect(),delay=after+250+k*step;
     const ghost=document.createElement('span'),card=document.createElement('span');
     ghost.className='billGhost';ghost.setAttribute('aria-hidden','true');
     Object.assign(ghost.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});
@@ -132,151 +142,166 @@ function outlook(face){
   const pos=rank.indexOf(game.turn);
   return '배치 후 '+counts[game.turn]+'개 · '+(pos<0?'동수 제외':pos>=casino.notes.length?'지급권 밖':(pos+1)+'위 · '+money(casino.notes[pos]))+' 예상';
 }
-let lastPhase,rolling=false,stillAt=0,throwNo=0,strength=0;
+let lastPhase,rolling=false,stillAt=0,throwNo=0,strength=0,moveEnd=0,choosing=0,marked=-1,counted=null;
+const parts=new WeakMap();
+const keep=(node,sign)=>node&&parts.get(node)===sign;
+// A number was chosen: its dice rise and its casino shines for a moment, then go() puts them there.
+function choose(face,go,ms){
+  if(choosing||rolling||game?.phase!=='place'||!game.roll.includes(face))return false;
+  const at=game,n=game.roll.filter(v=>v===face).length,felt=$('dice');
+  clearTimeout(timer);marked=face;
+  VegasDice.mark(felt,face+1);
+  document.querySelector('.casino[data-face="'+face+'"]')?.classList.add('aim');$('casinos').classList.add('aiming');
+  felt.append(Object.assign(document.createElement('p'),{className:'vdSum',textContent:(face+1)+'번 × '+n}));
+  cardAudio.cue('chip',{gain:.6});
+  const no=choosing=setTimeout(()=>{if(choosing!==no)return;choosing=0;if(at===game)go();},ms);
+  return true;
+}
+function stopChoice(){clearTimeout(choosing);choosing=0;marked=-1;}
 const rollReady=()=>!MODE&&!online&&!rolling&&game?.phase==='roll'&&!game.turn&&!$('modal').open;
 function render(){
   const before=lastPhase;
   drawNo++;
   if(lastPhase==='place' && game?.phase!=='place')cardAudio.cue('chipStack');
   lastPhase=game?.phase;
-  const oldDice=[...document.querySelectorAll('#dice [data-roll]')].map(d=>({value:d.dataset.roll,rect:d.getBoundingClientRect()}));
-  const oldStacks=new Map([...document.querySelectorAll('.casino .owner')].map(el=>[el.closest('.casino').dataset.face+'-'+el.dataset.stack,el.querySelectorAll('.vegas-held').length]));
   if(online){if(!online.initialized)return;game=g.board;}
   $('table').hidden=false;
-  const settled=['settled','over'].includes(game.phase);
-  const oldHand=[...document.querySelectorAll('#dice .vdHand .vd')].map(d=>d.getBoundingClientRect());
+  const felt=$('dice'),settled=['settled','over'].includes(game.phase),quick=MODE&&VegasTable.fast;
+  // Dice put on a casino since the last drawing leave from where they lie; the others go back to their owner.
+  const prior=counted,put=prior?.round===game.round?game.casinos.flatMap((c,f)=>c.counts.map((n,i)=>({f,i,n:n-prior.counts[f][i]}))).filter(x=>x.n>0):[];
+  counted={round:game.round,counts:game.casinos.map(c=>c.counts.slice())};
+  const lying=[...felt.querySelectorAll('.vdSpot')],moved=put.length===1&&!document.hidden&&!quick&&lying.length?put[0]:null;
+  const old=moved&&VegasDice.lift(lying),told=marked===moved?.f;
+  const oldHand=[...felt.querySelectorAll('.vdHand .vd')].map(d=>d.getBoundingClientRect());
   // A new roll is thrown over the table first; nothing can be chosen, and nothing tells the numbers, until it lies.
-  const rollKey=[game.round,game.turn,game.phase,game.roll.join(',')].join('/'),thrown=$('dice').dataset.thrown;
-  const fresh=Boolean(thrown&&thrown!==rollKey&&game.roll.length&&!(MODE&&VegasTable.fast));
-  if(thrown!==rollKey){throwNo++;rolling=fresh;VegasDice.cut();}
-  $('dice').dataset.thrown=rollKey;
+  const rollKey=[game.round,game.turn,game.phase,game.roll.join(',')].join('/'),thrown=felt.dataset.thrown;
+  const fresh=Boolean(thrown&&thrown!==rollKey&&game.roll.length&&!quick);
+  if(thrown!==rollKey){throwNo++;rolling=fresh;VegasDice.cut();stopChoice();}
+  felt.dataset.thrown=rollKey;
   const mine=!MODE&&!rolling&&(online?myTurn()&&g.turn===game.turn:!game.turn);
-  $('round').textContent=game.round+' / 4 라운드';
-  $('status').textContent=settled?(game.phase==='over'?'대국 종료':'라운드 정산'+(online?' · '+name(g.turn)+' 진행':'')):name(game.turn)+' 차례 · '+(rolling?'주사위 굴리는 중':game.phase==='roll'?'굴리기':'카지노 선택');
-  $('casinos').innerHTML=game.casinos.map((c,f)=>{
-    const held=c.counts.map((n,i)=>n?'<span class="owner" data-stack="'+i+'" style="--seat:'+colors[i]+'">'+name(i)+' '+n+'</span>':'').join('');
-    const payout=c.winners.map((i,j)=>name(i)+' '+money(c.notes[j])).join(' · ');
-    const qty=game.roll.filter(v=>v===f).length,active=mine&&game.phase==='place'&&qty;
-    return '<button class="casino" data-face="'+f+'" '+(active?'':'disabled')+'><b>'+glyph[f]+' 카지노 '+(f+1)+(active?' · '+qty+'개 놓기':'')+'</b><span>'+c.notes.map((v,i)=>'<em data-slip="'+i+'"'+(settled&&i<c.winners.length?' class="taken"':'')+'>'+money(v)+'</em>').join('')+'</span><span>'+held+'</span>'+(settled?'<small>'+ (payout||'미지급')+'</small>':'')+'</button>';
-  }).join('');
-  document.querySelectorAll('[data-face]').forEach(el=>el.onclick=()=>{if(online){if(myTurn())submitOnline({kind:'place',i:Number(el.dataset.face)});return;}if(!game.turn){Vegas.place(game,Number(el.dataset.face));changed();}});
-  $('seats').innerHTML=game.players.map((p,i)=>'<div class="seat '+(!settled&&i===game.turn?'active':'')+'" style="--seat:'+colors[i]+'"><b>'+name(i)+(!MODE&&levels.includes(p.level)?' · '+p.level:'')+'</b><br>남은 주사위 '+p.left+'</div>').join('');
-  document.querySelectorAll('.casino[data-face]').forEach(button=>{
-    const face=Number(button.dataset.face), casino=game.casinos[face];
-    button.addEventListener('table-preview',({detail})=>{
-      detail.message=outlook(face);
-      detail.marks=[...document.querySelectorAll('#dice [data-roll]')].filter(d=>+d.dataset.roll===face);
-    });
-    const mat=document.createElement('span');
-    mat.className='night-mat';
-    mat.style.backgroundPosition=(face%3)*50+'% '+Math.floor(face/3)*100+'%';
-    const emblem=vegasPicture('die-p0-'+(face+1),glyph[face],'night-emblem');
-    mat.append(emblem);
-    button.querySelector('b').className='night-title';
-    button.querySelector('span').className='bills';
-    button.querySelector(':scope > span:last-of-type').classList.add('occupants');
-    button.setAttribute('aria-label',button.textContent);
-    mat.setAttribute('aria-hidden','true');button.prepend(mat);
-    button.querySelectorAll('[data-slip]').forEach(note=>{
-      const value=casino.notes[Number(note.dataset.slip)];
-      const bill=vegasPicture('note-'+value,'','vegas-bill');
-      bill.append(Object.assign(document.createElement('b'),{textContent:note.textContent}));
-      bill.setAttribute('aria-label',note.textContent);note.replaceChildren(bill);
-    });
-    button.querySelectorAll('[data-stack]').forEach(owner=>{
-      const player=Number(owner.dataset.stack), stack=document.createElement('span');
-      stack.className='vegas-stack';stack.setAttribute('aria-hidden','true');
-      for(let i=0;i<casino.counts[player];i++) stack.append(vegasPicture('die-p'+player+'-'+(face+1),glyph[face],'vegas-held'));
-      const count=casino.counts[player];
-      const tied=count>0&&casino.counts.indexOf(count)!==casino.counts.lastIndexOf(count);
-      owner.classList.toggle('tied',tied);
-      owner.title=owner.textContent+(tied?' · 현재 동수 제외':'');
-      owner.replaceChildren(stack);
-      const added=[...stack.children].slice(oldStacks.get(face+'-'+player)||0);
-      if(added.length && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-        requestAnimationFrame(()=>added.forEach((die,i)=>{
-          const from=oldDice.filter(d=>Number(d.value)===face)[i]?.rect;
-          if(!from||!die.isConnected)return;
-          const to=die.getBoundingClientRect();
-          if(!to.width||!from.width||document.hidden)return;
-          const sx=from.x+from.width/2,sy=from.y+from.height/2;
-          const dx=to.x+to.width/2-sx,dy=to.y+to.height/2-sy;
-          const lift=Math.min(46,Math.hypot(dx,dy)*.15,Math.max(0,sy-from.height));
-          const duration=Math.round(275+Math.min(145,Math.hypot(dx,dy)*.32)),delay=38*i;
-          const ghost=die.cloneNode(true);
-          ghost.setAttribute('aria-hidden','true');ghost.classList.add('vegas-flight');
-          const size=from.width;
-          Object.assign(ghost.style,{position:'fixed',left:from.left+'px',top:from.top+'px',
-            margin:'0',padding:'0',width:size+'px',height:from.height+'px',pointerEvents:'none',
-            zIndex:9990,display:'block',background:'center/contain no-repeat '+getComputedStyle(die).backgroundImage});
-          (document.fullscreenElement||document.body).append(ghost);
-          die.style.visibility='hidden';
-          const frames=Array.from({length:19},(_,j)=>{
-            const t=j/18,u=Math.min(1,t/.83),h=4*lift*u*(1-u);
-            const bounce=t>.83?Math.sin((t-.83)/.17*Math.PI)*3:0;
-            return {translate:(dx*u)+'px '+(dy*u-h-bounce)+'px',scale:1+(to.width/size-1)*u+h*.003,
-              rotate:(i%2?1:-1)*(1-u)*82+'deg',filter:'drop-shadow(1px '+(2+h*.3)+'px '+(1+h*.11)+'px #17090877)'};
-          });
-          const flight=ghost.animate(frames,{duration,delay,easing:'linear',fill:'both'});
-          const finish=()=>{ghost.remove();die.style.removeProperty('visibility')};
-          flight.oncancel=flight.onfinish=finish;
-          setTimeout(finish,delay+duration+150);
-          if(i<3)window.tableArrival?.('dice',sx+dx,.34-i*.06,(delay+duration*.83)/1000);
-        }));
-      }
-    });
+  const write=(node,text)=>{if(node.textContent!==text)node.textContent=text;};
+  write($('round'),game.round+' / 4 라운드');
+  if(!MODE)write($('status'),settled?(game.phase==='over'?'대국 종료':'라운드 정산'+(online?' · '+name(g.turn)+' 진행':'')):name(game.turn)+' 차례 · '+(rolling?'주사위 굴리는 중':game.phase==='roll'?'굴리기':'카지노 선택'));
+  // Only what has changed is drawn again: a whole new table with every roll made the shared screen stumble.
+  const replace=(list,i,sign,make)=>{const had=list.children[i];if(keep(had,sign))return had;const node=make();parts.set(node,sign);had?had.replaceWith(node):list.append(node);return node;};
+  game.casinos.forEach((c,f)=>{
+    const qty=game.roll.filter(v=>v===f).length,active=Boolean(mine&&game.phase==='place'&&qty);
+    const sign=JSON.stringify([c.notes,c.counts,settled,settled&&c.winners,active&&qty,game.players.map((p,i)=>name(i))]);
+    replace($('casinos'),f,sign,()=>drawCasino(c,f,qty,active,settled)).classList.remove('aim');
   });
-  document.querySelectorAll('#seats .seat').forEach((node,i)=>{
-    const reserve=document.createElement('span');
-    reserve.className='reserve';
-    for(let j=0;j<game.players[i].left;j++){
-      const spare=vegasPicture('die-p'+i+'-1','','reserve-cube');
-      spare.setAttribute('aria-hidden','true');
-      reserve.append(spare);
-    }
-    node.lastChild.replaceWith(reserve);
-    reserve.setAttribute('aria-label','남은 주사위 '+game.players[i].left);
-    const purse=document.createElement('span');purse.className='purse';node.append(purse);
-    fillPurse(i,game.players[i].bills);
+  if(!choosing)$('casinos').classList.remove('aiming');
+  while($('casinos').children.length>6)$('casinos').lastChild.remove();
+  game.players.forEach((p,i)=>{
+    const node=replace($('seats'),i,[name(i),p.left,!MODE&&p.level].join('/'),()=>drawSeat(p,i));
+    node.classList.toggle('active',!settled&&i===game.turn);
+    const sign=p.bills.join();
+    if(node.dataset.bills!==sign){node.dataset.bills=sign;fillPurse(i,p.bills);}
   });
-  $('dice').classList.toggle('rolling',rolling);
-  if(game.phase==='roll')$('dice').replaceChildren(VegasDice.hand(game.players[game.turn].left,game.turn,'var(--hand-die,clamp(26px,7vmin,40px))'));
-  else $('dice').replaceChildren(...game.roll.slice().sort().map((v,i)=>{
-    const die=vegasPicture('die-p'+game.turn+'-'+(v+1),glyph[v],'vegas-die');
-    die.dataset.roll=v;
-    die.style.setProperty('--die-angle',((v*5+i*3)%15-7)+'deg');
-    if(game.phase==='place' && mine){
-      const pick=document.createElement('button');
-      pick.className='roll-pick';
-      pick.setAttribute('aria-label',(v+1)+' 눈 모두 놓기');
-      pick.append(die);
-      pick.onclick=()=>document.querySelector('.casino[data-face="'+v+'"]:enabled')?.click();
-      return pick;
-    }
-    die.setAttribute('aria-hidden','true');
-    return die;
-  }));
+  while($('seats').children.length>game.players.length)$('seats').lastChild.remove();
+  felt.classList.toggle('rolling',rolling);
+  const pickable=!MODE&&game.phase==='place'&&(online?myTurn()&&g.turn===game.turn:!game.turn),feltKey=rollKey+'/'+pickable+(game.phase==='roll'?game.players[game.turn].left:'');
+  if(felt.dataset.lying!==feltKey){
+    felt.dataset.lying=feltKey;
+    felt.classList.remove('vdFelt');
+    if(game.phase==='roll')felt.replaceChildren(VegasDice.hand(game.players[game.turn].left,game.turn,'var(--hand-die,clamp(26px,7vmin,40px))'));
+    else if(game.phase!=='place')felt.replaceChildren();
+    else VegasDice.lay(felt,{values:game.roll.slice().sort().map(v=>v+1),player:game.turn,key:rollKey,max:MODE?112:76,wrap:v=>{
+      const spot=document.createElement(pickable?'button':'span');
+      spot.dataset.roll=v-1;
+      if(pickable){
+        spot.type='button';spot.className='roll-pick';spot.setAttribute('aria-label',v+' 눈 모두 놓기');
+        spot.onclick=()=>document.querySelector('.casino[data-face="'+(v-1)+'"]:enabled')?.click();
+      }else spot.setAttribute('aria-hidden','true');
+      return spot;
+    }});
+  }
+  felt.querySelectorAll('button').forEach(b=>{b.disabled=rolling;});
   // The engine has already fixed the result; a saved table that is opened again is not thrown again.
   if(fresh){
-    const no=throwNo,own=!MODE&&game.turn===ownSeat(),ms=MODE?GameSpeed.ms(900):GameSpeed.ms(own?700:600)*(1+.3*strength);
+    const no=throwNo,own=!MODE&&game.turn===ownSeat(),ms=MODE?GameSpeed.ms(950):GameSpeed.ms(own?800:700)*(1+.25*strength),spots=[...felt.querySelectorAll('.vdSpot')];
     const hand=oldHand.length===game.roll.length&&oldHand[0].width?oldHand:document.querySelectorAll('#seats .seat')[game.turn].getBoundingClientRect();
-    const t=VegasDice.roll({values:game.roll.slice().sort().map(v=>v+1),player:game.turn,area:throwArea(),from:hand,
-      into:()=>[...document.querySelectorAll('#dice [data-roll]')].map(d=>({value:Number(d.dataset.roll)+1,rect:d.getBoundingClientRect()})),
-      ms:Math.max(900,Math.min(2600,ms)),hold:MODE?Math.max(700,GameSpeed.ms(600)):Math.max(320,Math.min(900,GameSpeed.ms(own?250:320))),name:name(game.turn),seat:colors[game.turn]});
+    const t=VegasDice.roll({spots,area:throwArea(),from:hand,ms:Math.max(1000,Math.min(2600,ms))});
     strength=0;stillAt=performance.now()+t.still;
     t.done.then(()=>{if(no===throwNo){rolling=false;stillAt=0;render();}});
   }
-  $('dice').setAttribute('aria-label',game.phase==='roll'?'손에 든 주사위 '+game.players[game.turn].left+'개':rolling?'주사위 굴리는 중':'굴린 눈 '+game.roll.map(v=>v+1).join(', '));
-  $('last').textContent=(storageError?'저장 공간 사용 불가 · ':'')+(online?g.log[0]?.msg||'':game.message);
+  let travel=0;
+  if(moved){
+    const stack=document.querySelectorAll('.casino')[moved.f].querySelectorAll('[data-stack="'+moved.i+'"] .vegas-held'),to=[...stack].slice(-moved.n);
+    // A friend's choice arrives with the move already made: it is shown first here.
+    const wait=told?0:500;
+    travel=VegasDice.carry(old,{value:moved.f+1,to,home:document.querySelectorAll('#seats .seat')[moved.i].getBoundingClientRect(),wait,step:Math.min(110,GameSpeed.ms(45)),ms:Math.max(280,Math.min(900,GameSpeed.ms(320)))});
+    moveEnd=performance.now()+travel;
+    const hand=felt.querySelector('.vdHand');
+    if(hand&&!stillMotion())hand.animate([{opacity:0},{opacity:1}],{duration:220,delay:Math.max(0,travel-220),fill:'backwards'});
+  }
+  felt.setAttribute('aria-label',game.phase==='roll'?'손에 든 주사위 '+game.players[game.turn].left+'개':rolling?'주사위 굴리는 중':'굴린 눈 '+game.roll.map(v=>v+1).join(', '));
+  write($('last'),(storageError?'저장 공간 사용 불가 · ':'')+(online?g.log[0]?.msg||'':game.message));
   const a=$('action');a.hidden=!settled&&(game.turn!==0||game.phase!=='roll');
   if(online)a.hidden=game.phase!=='over'&&!(game.phase==='settled'&&myTurn());
   a.textContent=game.phase==='over'?'최종 순위':settled?'다음 라운드':'주사위 굴리기';
   a.classList.toggle('rollKey',!settled&&!a.hidden);
   if(a.matches('.rollKey'))a.append(Object.assign(document.createElement('small'),{textContent:'꾹 눌러 흔들고 놓기'}));
   a.onclick=()=>{if(rolling)return;if(game.phase==='over'){results();return;}if(online){if(myTurn()&&settled)submitOnline({kind:'next',i:0});return;}if(settled)Vegas.next(game);else Vegas.roll(game);changed();};
-  if(before==='place'&&settled&&!stillMotion()&&!document.hidden&&!(MODE&&VegasTable.fast))payOut();
+  if(before==='place'&&settled&&!stillMotion()&&!document.hidden&&!quick)payOut(travel);
+  // The next player's dice are painted in a quiet moment.
+  if(!MODE&&!rolling)(window.requestIdleCallback||setTimeout)(()=>VegasDice.paint((game.turn+1)%game.players.length));
   if(MODE)VegasTable.drawn();
   schedule();
+}
+function drawCasino(c,f,qty,active,settled){
+  const held=c.counts.map((n,i)=>n?'<span class="owner" data-stack="'+i+'" style="--seat:'+colors[i]+'">'+name(i)+' '+n+'</span>':'').join('');
+  const payout=c.winners.map((i,j)=>name(i)+' '+money(c.notes[j])).join(' · ');
+  const button=document.createElement('button');
+  button.className='casino';button.dataset.face=f;button.disabled=!active;
+  button.innerHTML='<b>'+glyph[f]+' 카지노 '+(f+1)+(active?' · '+qty+'개 놓기':'')+'</b><span>'+c.notes.map((v,i)=>'<em data-slip="'+i+'"'+(settled&&i<c.winners.length?' class="taken"':'')+'>'+money(v)+'</em>').join('')+'</span><span>'+held+'</span>'+(settled?'<small>'+ (payout||'미지급')+'</small>':'');
+  button.onclick=()=>{
+    if(choosing)return;
+    if(online){if(myTurn())submitOnline({kind:'place',i:f});}
+    else if(!game.turn)choose(f,()=>{Vegas.place(game,f);changed();},260);
+  };
+  button.addEventListener('table-preview',({detail})=>{
+    detail.message=outlook(f);
+    detail.marks=[...document.querySelectorAll('#dice [data-roll]')].filter(d=>+d.dataset.roll===f);
+  });
+  const mat=document.createElement('span');
+  mat.className='night-mat';
+  mat.style.backgroundPosition=(f%3)*50+'% '+Math.floor(f/3)*100+'%';
+  mat.append(vegasPicture('die-p0-'+(f+1),glyph[f],'night-emblem'));
+  button.querySelector('b').className='night-title';
+  button.querySelector('span').className='bills';
+  button.querySelector(':scope > span:last-of-type').classList.add('occupants');
+  button.setAttribute('aria-label',button.textContent);
+  mat.setAttribute('aria-hidden','true');button.prepend(mat);
+  button.querySelectorAll('[data-slip]').forEach(note=>{
+    const bill=vegasPicture('note-'+c.notes[Number(note.dataset.slip)],'','vegas-bill');
+    bill.append(Object.assign(document.createElement('b'),{textContent:note.textContent}));
+    bill.setAttribute('aria-label',note.textContent);note.replaceChildren(bill);
+  });
+  button.querySelectorAll('[data-stack]').forEach(owner=>{
+    const player=Number(owner.dataset.stack),stack=document.createElement('span'),count=c.counts[player];
+    stack.className='vegas-stack';stack.setAttribute('aria-hidden','true');
+    for(let i=0;i<count;i++)stack.append(vegasPicture('die-p'+player+'-'+(f+1),glyph[f],'vegas-held'));
+    const tied=count>0&&c.counts.indexOf(count)!==c.counts.lastIndexOf(count);
+    owner.classList.toggle('tied',tied);
+    owner.title=owner.textContent+(tied?' · 현재 동수 제외':'');
+    owner.replaceChildren(stack);
+  });
+  return button;
+}
+function drawSeat(p,i){
+  const node=document.createElement('div'),reserve=document.createElement('span'),purse=document.createElement('span');
+  node.className='seat';node.style.setProperty('--seat',colors[i]);
+  node.innerHTML='<b>'+name(i)+(!MODE&&levels.includes(p.level)?' · '+p.level:'')+'</b><br>';
+  reserve.className='reserve';
+  for(let j=0;j<p.left;j++){
+    const spare=vegasPicture('die-p'+i+'-1','','reserve-cube');
+    spare.setAttribute('aria-hidden','true');
+    reserve.append(spare);
+  }
+  reserve.setAttribute('aria-label','남은 주사위 '+p.left);
+  purse.className='purse';
+  node.append(reserve,purse);
+  return node;
 }
 // Shake the dice for as long as the button, or the dice themselves, are held; letting go throws them. A touch held this
 // long gives no click, so the release counts; the button's click stays for the keyboard. Let go elsewhere to keep them.
@@ -299,6 +324,16 @@ function holdToShake(area,ready,hand,go,loud=true){
   area.addEventListener('contextmenu',e=>{if(e.target.closest('.rollKey,.vdHand'))e.preventDefault();});
 }
 if(!MODE)holdToShake($('dice').closest('footer'),rollReady,()=>document.querySelector('#dice .vdHand'),power=>{strength=power;Vegas.roll(game);changed();});
+// Another size of the window is another felt: the same dice are laid again, without a throw.
+let feltSize='';
+new ResizeObserver(()=>{
+  const felt=$('dice'),at=felt.clientWidth+'x'+felt.clientHeight;
+  if(feltSize===at)return;
+  feltSize=at;
+  if(!game||game.phase!=='place'||!felt.matches('.vdFelt'))return;
+  felt.dataset.lying='';
+  if(!rolling&&!choosing)render();
+}).observe($('dice'));
 $('close').onclick=()=>$('modal').close();
 $('modal').onclose=schedule;
 $('modal').oncancel=e=>{if(!game)e.preventDefault();};
