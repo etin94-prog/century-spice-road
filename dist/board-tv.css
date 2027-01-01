@@ -248,15 +248,13 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 #scores>section>b{font-size:19px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tvPoints{font:700 25px/1.1 Georgia,serif}
 .tvGain{display:flex;gap:5px;min-width:0;overflow:hidden}
-.tvGain:has(>:nth-child(4)){gap:2px}.tvGain:has(>:nth-child(4)) .tvGot{padding:2px 3px 2px 1px;gap:1px}.tvGain:has(>:nth-child(4)) .ccCard{width:13px}.tvGain:has(>:nth-child(4)) b{font-size:12px}
+.tvGain:has(>:nth-child(4)){gap:2px}.tvGain:has(>:nth-child(4)) .tvGot{padding:2px 3px 2px 1px;gap:1px}.tvGain:has(>:nth-child(4)) .tvGot .tvCard{width:13px;height:18px}.tvGain:has(>:nth-child(4)) b{font-size:12px}
 .tvGot{display:flex;align-items:center;gap:2px;padding:2px 5px 2px 2px;border-radius:6px;background:#10201ee0;color:#fff}
-.tvGot .ccCard{width:20px;margin:0}.tvGot .ccFace{padding:1px;box-shadow:none}.tvGot .ccArt{margin:0;box-shadow:none}.tvGot :is(.ccName,.ccCount){display:none}
 .tvGot b{font:800 15px/1 system-ui,sans-serif}
 .tvRow{grid-column:1/-1;display:flex;gap:12px;align-items:center;min-height:0}
 .tvRow .ccCard{flex:none;width:40px;margin-top:2px}.tvRow .ccPile small{display:block;margin-top:1px;font-size:12px;line-height:1.1;font-weight:700;color:var(--ink)}
 .tvRow .ccSlot{height:56px}
 .tvFacts{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:14px;line-height:1.35;color:inherit;font-weight:600}
-.tvPrize{padding:0 7px;border-radius:9px;background:#edc66a;color:#2b1d08;font-weight:700}
 #tvDice{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:7px;pointer-events:none}
 #tvDice[hidden]{display:none}
 #tvDice strong{font:700 40px/1 Georgia,serif;color:#fff2c8;text-shadow:0 2px 5px #000}
@@ -291,16 +289,23 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 .tvSum strong{font:900 62px/1 Georgia,serif;color:#fff2c8;text-shadow:0 3px 0 #5b2f0c,0 0 16px #000}
 .tvFly{position:fixed;left:0;top:0;z-index:20;pointer-events:none;will-change:transform}
 .tvFly svg{display:block;overflow:visible}
-.tvThief{padding:7px 9px;border-radius:50%;background:#31433e;border:2px solid #f2e2b4;color:#fff;font-weight:800;font-size:13px;box-shadow:0 5px 8px #0009}
-.tvYield .ccFace{box-shadow:0 0 0 3px var(--seat),0 4px 9px #000a}
-.tvCarry{display:grid;justify-items:center;gap:3px;z-index:22}.tvCarry .ccCard{width:46px}.tvCarry .ccFace{box-shadow:0 0 0 3px var(--seat),0 6px 12px #000c}.tvCarry .ccCount{display:none}
-.tvCarry small{padding:1px 6px;border-radius:5px;background:#0b1f1cf0;color:#fff;font:700 9px/1.4 system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
-.tvYield,.tvYield .ccCard{width:38px;margin:0}.tvYield :is(.ccCount,small){display:none}
+.tvCard{display:block;width:96px;height:134px}.tvGot .tvCard{width:20px;height:28px}
+[data-table=catan][data-tv] #board{will-change:transform}
+.tvCarry{display:grid;justify-items:center;gap:5px;z-index:22}
+.tvCarry small{padding:2px 11px;border-radius:9px;background:#0b1f1c;color:#fff;font:700 17px/1.4 system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
+/* The land that was rolled, then the buildings on it: two sheets over the map that only fade. */
+.tvGlow{position:absolute;z-index:2;pointer-events:none;opacity:0;will-change:opacity}
+.tvGlow svg{display:block;width:100%;height:100%;overflow:visible}
+.tvRing{position:absolute;left:0;top:0;z-index:2;width:calc(var(--d)*1px);height:calc(var(--d)*.72px);margin:calc(var(--d)*-.36px) 0 0 calc(var(--d)*-.5px);border-radius:50%;border:4px solid #fff;outline:4px solid var(--seat);background:radial-gradient(#fff9 10%,#fff0 70%);pointer-events:none;opacity:0;will-change:transform,opacity}
+.tvLit{position:absolute;z-index:3;pointer-events:none;opacity:0;will-change:transform,opacity}.tvLit svg{display:block;overflow:visible}
+#scores>section{position:relative}
+.tvFlash{position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:0;pointer-events:none;will-change:opacity}
+.tvPrizes{display:flex;gap:4px}.tvPrizes .prize{display:flex;align-items:center;gap:4px;padding-right:6px;border-radius:6px;background:#2f2415;color:#ffe9b0;font-size:13px;overflow:hidden}.tvPrizes .prizeArt{width:26px;height:34px;object-fit:cover}.tvPrizes .prizePoints{font-size:13px}
 /* My hand and my choices lead; the island comes forward only when a place must be chosen. */
 [data-table=catan][data-pad] :is(#scores,#expansion,#who){display:none}
 [data-table=catan][data-pad] #game:not([hidden]){display:block;height:100%;min-height:0}
 [data-table=catan][data-pad] #game .table{margin:0;height:100%;min-height:0}
-[data-pad] #tvMine:not(section){display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 10px;margin:0 0 5px;padding:3px 10px 3px 15px;border-radius:8px;background:linear-gradient(#ffffff1f,#00000052),var(--seat);font-size:14px;font-weight:600;color:var(--ink)}
+[data-pad] #tvMine:not(section){display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px;margin:0 0 5px;padding:3px 7px 3px 12px;border-radius:8px;background:linear-gradient(#ffffff1f,#00000052),var(--seat);font-size:14px;font-weight:600;color:var(--ink)}
 #tvMine:not(section) b{font:700 22px/1.1 Georgia,serif}
 [data-table=catan][data-pad] #hint{font-size:16px;font-weight:700;margin:0 0 6px}
 [data-table=catan][data-pad] #hand{grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:10px 7px}
@@ -319,8 +324,10 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#tvMine{grid-area:1/1/2/3}
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#hint{grid-area:2/1/3/3}
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#hand{grid-area:3/1}
-  [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#dev{grid-area:4/1/9/2;margin:0}
-  [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#controls{grid-area:3/2/5/3;align-self:start;align-content:start}
+  [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#dev{grid-area:4/1/9/2;margin:0;min-height:0}
+  [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#controls{grid-area:3/2/9/3;align-self:start;align-content:start}
+  /* Lying down there is no room for folded lists: the cost card has its key, the record runs on the shared screen. */
+  [data-table=catan][data-pad] #game aside>details{display:none}
   /* The whole hand, the development cards too, without scrolling. */
   [data-table=catan][data-pad] :is(#hand,#dev .ccRow){grid-template-columns:repeat(5,minmax(0,min(84px,21dvh)));gap:8px 7px}
   [data-table=catan][data-pad] #hand:has(>:nth-child(6)){grid-template-columns:repeat(8,minmax(0,1fr));gap:8px 5px}
@@ -337,40 +344,34 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
   [data-table=catan][data-tv] #game:not([hidden]){grid-template:auto minmax(0,1fr) 250px/minmax(0,1fr)}
   [data-table=catan][data-tv] #scores{grid-area:3/1;grid-template-columns:1fr 1fr}
 }
+/* Whom the robber visits: everybody at a glance, across the phone. */
+[data-table=catan][data-victim] #game aside{display:flex!important;flex-direction:column;gap:6px}[data-victim] #hand,[data-pad][data-victim] #game aside details{display:none}[data-table=catan][data-pad][data-victim] #game aside #controls{flex:1;display:block;width:100%;min-height:0}[data-victim] #controls .people{height:100%}[data-victim] #controls .people .who{min-height:0;max-height:300px}
+@media (orientation:landscape){[data-place] .tvCosts{display:none}}
 /* While the map or the trade is open the bought cards wait behind it. */
-[data-table=catan][data-pad]:is([data-place],[data-trade]) #dev{display:none}
-/* Trading: with whom, which cards, and the key with the answer beside it. */
-#tvTrade{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0;min-height:0;padding:8px 10px;border:1px solid #547172;border-radius:14px;background:#17393b;overflow-y:auto}
-.tradeWho{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:700}
-.tradeWho .who{flex:1 1 0;min-width:72px;padding:4px 6px;font-weight:800;color:var(--ink,#fff);background:linear-gradient(#ffffff1f,#00000052),var(--seat,#5b6f6a);border:2px solid transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tradeWho .who[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px #ffd677}
-.tradeWho .who:disabled:not([aria-pressed=true]){opacity:.4}
-.tradeClose{flex:none;padding:4px 10px}
-.tradeCards{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center}
-.tradeCards h3{margin:0!important;font-size:14px!important;display:block!important;color:#ecce8a}
-.tradeArrow{font-size:24px;color:#ecce8a}
-.tradePick{display:grid;grid-template-columns:repeat(5,minmax(0,62px));gap:8px 5px;padding:9px 4px 4px 0}
-#tvTrade .tradePick button{min-height:44px;padding:0;border:0;background:none}
-.tradePick .ccName{font-size:10px;letter-spacing:-.05em}
-.tradePick .ccCount{right:-3px}
-.tradePick button:disabled .ccFace{filter:grayscale(.9) brightness(.55)}
-.tradePick button[aria-pressed=true]{transform:translateY(-4px)}
-.tradePick button[aria-pressed=true] .ccFace{filter:none;box-shadow:0 0 0 3px #ffd677,0 0 0 4px #0008}
-.incoming .tradeSide{display:grid;justify-items:center}.incoming .tradePick{grid-template-columns:84px}
-.tradeDo{display:flex;align-items:center;gap:10px}
-.tradeDo button{flex:none;min-width:104px;min-height:46px;font-weight:800}.tradeDo button:disabled{opacity:.45}
-.tradeStatus{flex:1;margin:0;font-size:15px;font-weight:700}
-.tradeStatus[data-state=wait]{color:#ffdf8c}.tradeStatus[data-state=yes],.tradeStatus[data-state=done]{color:#8ff0b0}.tradeStatus[data-state=no]{color:#ffab9c}
+[data-table=catan][data-pad]:is([data-place],[data-trade],[data-victim]) #dev{display:none}
+/* Trading takes the whole phone, so that the cards stay as large as in the hand (catan-trade.js). */
+#tvTrade{min-height:0;padding:6px 10px;border:1px solid #547172;border-radius:14px;background:#17393b;overflow-y:auto}
+[data-table=catan][data-trade]:not([data-incoming]) #game aside{display:none}
 [data-table=catan][data-incoming] #controls{display:none!important}
-[data-table=catan][data-trade]:not([data-incoming]) #hand{display:none}
+[data-pad] .tvCosts{min-height:36px;margin-left:auto;padding:2px 9px;white-space:nowrap;border-color:#fff8;background:#0000004d;color:inherit;font-weight:700;font-size:14px}
+[data-pad] #tvMine:not(section){align-items:center}
+[data-pad] .rollKey{width:100%;min-height:104px;border-radius:18px;font-size:27px;box-shadow:inset 0 -6px #a57a2c,0 6px 14px #0007}
+[data-pad] .rollKey:active{translate:0 3px;box-shadow:inset 0 -2px #a57a2c}
+[data-pad] details .prizes,[data-pad] #costs{display:none}
 @media (orientation:landscape){
-  [data-table=catan][data-pad][data-trade] #game .table{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:6px}
-  #tvTrade{grid-area:1/2}
+  #tvTrade{grid-area:1/1;height:100%;display:grid;grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr) clamp(150px,23vw,220px);gap:3px 12px;--card:min(84px,calc((100dvh - 104px)*.5*.68))}
+  #tvTrade .tradeWho{grid-column:1/-1}#tvTrade .tradeRow{display:flex;align-items:center;gap:8px}
+  #tvTrade .tradeRow h3{flex:none;width:2.6em;white-space:normal;line-height:1.25}
+  #tvTrade .tradeCards{flex:1;flex-wrap:nowrap}
+  #tvTrade .tradeDo{grid-area:2/2/4/3;flex-direction:column;align-items:stretch;justify-content:center;flex-wrap:nowrap}#tvTrade .tradeStatus{flex:none}
+  #tvTrade .tradeDo button{min-height:60px;font-size:18px}
+  [data-table=catan][data-incoming] #game .table{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:6px}
+  [data-incoming] #tvTrade{grid-area:1/2}
 }
 @media (orientation:portrait){
-  #tvTrade{flex:none;order:0}
-  .tradeCards:not(.incoming){grid-template-columns:minmax(0,1fr)}.tradeCards:not(.incoming) .tradeArrow{display:none}
-  .tradePick{grid-template-columns:repeat(auto-fit,minmax(44px,62px))}
+  #tvTrade{flex:1 1 auto;justify-content:flex-start;gap:12px;--card:calc((100vw - 74px)/5)}
+  [data-incoming] #tvTrade{flex:none}
+  #tvTrade:has(.tradeSlot:nth-child(8)){--card:min(84px,calc((100vw - 74px)/4))}
 }
 @media (prefers-reduced-motion:no-preference){.tradeStatus[data-state=wait]{animation:aimWait 1s ease-in-out infinite alternate}@keyframes aimWait{to{opacity:.5}}}
 #tvEnd{width:min(430px,94vw);padding:16px 20px;border-radius:16px;border:2px solid #dcb970;background:#17352bf7;color:#f7efdf;text-align:center}

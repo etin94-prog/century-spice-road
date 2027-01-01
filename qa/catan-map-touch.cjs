@@ -61,9 +61,35 @@ async function checkZoom(browser, mode, viewport) {
       send('pointerdown', 11, -30); send('pointerdown', 12, 30); send('pointermove', 11, -75); send('pointermove', 12, 75); send('pointerup', 11, -75); send('pointerup', 12, 75);
     });
     const width = async () => Number((await board.getAttribute('viewBox')).split(' ')[2]);
-    assert(Math.abs(await width() / Number(overview.split(' ')[2]) - .4) < .25, 'Pinching comes closer');
+    // The overview leaves water beside an island that is not as wide as its frame.
+    const frame = await page.locator('#board').boundingBox(), [, , wide, tall] = overview.split(' ').map(Number), shown = Math.max(wide, tall * frame.width / frame.height);
+    assert(Math.abs(await width() / shown - .4) < .1, 'Pinching comes closer: ' + await width() + ' of ' + overview);
     assert.equal(await step(), start);
     await page.waitForTimeout(350);
+    // One finger then moves the island by as much as the finger moved.
+    const at = async () => { const r = await page.locator('#board [data-index]').first().evaluate(g => { const r = g.querySelector('.spot').getBoundingClientRect(); return [r.x, r.y]; }); return r; };
+    const from = await at();
+    await page.locator('#board').evaluate(async el => {
+      const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      const send = (type, dx) => el.dispatchEvent(new PointerEvent(type, { pointerId: 21, clientX: x + dx, clientY: y, bubbles: true }));
+      send('pointerdown', 0);
+      for (let i = 1; i <= 8; i++) { send('pointermove', -10 * i); await new Promise(requestAnimationFrame); }
+      await new Promise(ok => setTimeout(ok, 120));
+      send('pointermove', -80); send('pointerup', -80);
+    });
+    await page.waitForTimeout(700);
+    const moved = (await at())[0] - from[0];
+    assert(moved < -60 && moved > -140, 'The island follows a finger: ' + moved);
+    assert.equal(await step(), start, 'Moving settles nothing');
+    // Zoomed by hand, the place nearest to the finger is meant, and the map stays where it is.
+    const open = await page.locator('#board').boundingBox(), sight = (await places()).filter(p => p.x > open.x + 30 && p.x < open.x + open.width - 30 && p.y > open.y + 60 && p.y < open.y + open.height - 60);
+    if (sight.length) {
+      const view = await board.getAttribute('viewBox');
+      await press(sight[0].x + 6, sight[0].y + 5);
+      assert.equal(await board.getAttribute('viewBox'), view, 'A tap leaves a hand-made view alone');
+      const chosen = (await places()).find(p => p.aimed);
+      assert(Math.hypot(chosen.x - sight[0].x, chosen.y - sight[0].y) < 3, 'The nearest place is chosen');
+    }
     await back.tap();
     assert.equal(await board.getAttribute('viewBox'), overview);
     // Settle: closer, another place in sight, that same place once more.

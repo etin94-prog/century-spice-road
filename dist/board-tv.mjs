@@ -123,10 +123,10 @@ async function publish() {
   if (publishing) { again = true; return; }
   publishing = true;
   try {
-    // A roll reaches the phones when the dice lie still; the page draws right after it reports the move.
+    // A roll reaches the phones when everybody has received its cards; the page draws right after it reports the move.
     await null;
     const hold = table.hold?.();
-    if (hold) await new Promise((ok) => setTimeout(ok, Math.min(hold, 3000)));
+    if (hold) await new Promise((ok) => setTimeout(ok, Math.min(hold, 40000)));
     if (!room || !table) return;
     // The phones hear the result once the table has shown the last move.
     for (let i = 0; i < 60 && table.over() && table.moving() && !fast; i++) await new Promise((ok) => setTimeout(ok, 100));
@@ -181,7 +181,15 @@ function paintBar(now) {
   document.body.dataset.actor = at;
   $("barKeys").replaceChildren(
     ...(now.over ? [button("한 번 더", forward, "main")] : phone ? [button("AI가 대신 두기", () => table.auto())] : []), // for a phone that has gone away
-    ...(game === "splendor" ? [pipKeys()] : []), button("QR", showQR), button("소리", () => table.sound()), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
+    ...(game === "splendor" ? [pipKeys()] : []), button("QR", showQR), button("소리", () => table.sound()), button("속도", showSpeed), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
+}
+// The pace of the dice, the cards and the computer players, also in the middle of a game.
+function showSpeed() {
+  const lobby = $("tvLobby"), box = el("div"), keys = el("div", "keys");
+  keys.append(button("닫기", () => lobby.close(), "main"));
+  GameSpeed.mount(box, { label: "속도", note: "주사위, 자원 나눠 주기, AI 차례의 속도입니다. 바로 적용됩니다." });
+  lobby.replaceChildren(el("h2", "", "게임 속도"), box, keys);
+  if (!lobby.open) lobby.showModal();
 }
 const fullNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 async function toggleFull() {

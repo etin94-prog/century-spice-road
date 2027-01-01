@@ -45,6 +45,26 @@ Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
   assert.deepEqual(game.choices(s).filter(a=>a[0]==='city'),[['city',5]]);
   assert.ok(game.play(s,['city',5]));assert.equal(s.nodes[5].pillagedCity,undefined);
 }
+// A deal: several cards, of several kinds, on both sides.
+{
+  const s=game.start('classic',3,3);s.phase='turn';s.rolled=true;
+  s.players[0].hand=[0,0,1,0,2];s.players[1].hand=[1,2,0,2,0];
+  const deal=(give,want,to=1)=>['deal',to,game.bagCode(give),game.bagCode(want)],give=[0,0,1,0,2],want=[1,2,0,2,0];
+  for(const bad of [deal(give,want,0),deal(give,want,3),deal([0,0,2,0,0],want),deal(give,[0,0,1,0,0]),deal([0,0,0,0,0],want),deal(give,[0,0,0,0,0]),['deal',1,-1,3],['deal',1,1.5,3],['deal',1,20**5,1],[...deal(give,want),1]])assert.equal(game.play(s,bad),false,bad.join());
+  assert.ok(game.play(s,deal(give,want)));
+  assert.equal(game.actor(s),1);assert.equal(game.readSave(JSON.stringify(s)).kind,'ready');
+  assert.equal(game.readSave(JSON.stringify({...s,offer:{...s.offer,wants:[0,0,1,0,0]}})).kind,'invalid');
+  const poor=structuredClone(s);poor.players[1].hand[3]=1;
+  assert.deepEqual(game.choices(poor),[['reject']]);
+  assert.ok(game.play(s,['accept']));
+  assert.deepEqual(s.players.slice(0,2).map(p=>p.hand),[want,give]);assert.equal(s.phase,'turn');
+  // The computer weighs every card of the offer, not its first one.
+  for(const level of ['Easy','Medium','Hard','Hell']){
+    let taken=0;
+    for(let n=0;n<40;n++){const t=game.start('classic',3,1);t.phase='turn';t.rolled=true;t.difficulty=level;t.players[0].hand=[1,0,0,0,0];t.players[1].hand=[1,2,0,2,2];game.play(t,deal([1,0,0,0,0],[0,1,0,2,2]));taken+=game.ai(t,level)[0]==='accept';}
+    assert.ok(taken<(level==='Easy'?25:8),level+' gives five cards for one '+taken);
+  }
+}
 // The last settlement of the opening may be taken back until its road is down, with the cards it brought; the computer never does.
 for(const mode of Object.keys(game.modes)){
   const s=game.start(mode,3,3);s.takeBack=true;

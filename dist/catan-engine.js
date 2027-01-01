@@ -107,6 +107,22 @@ const Catan = (() => {
       default:return s.turn;
     }
   }
+  // An offer names a bag of cards on each side. On the wire a bag is one number, a digit in base 20 per resource
+  // (the bank holds 19 of each): ['deal', to, give, want].
+  const bagOf=(n,size)=>Array.from({length:size},(_,r)=>Math.floor(n/20**r)%20);
+  const bagCode=bag=>bag.reduce((n,v,r)=>n+v*20**r,0);
+  const one=(r,size)=>Array.from({length:size},(_,k)=>+(k===r));
+  // What an offer moves; offers saved before bags name one resource on each side.
+  const offerBags=(o,size)=>({gives:o.gives||one(o.give,size),wants:o.wants||one(o.want,size)});
+  const holds=(hand,bag)=>bag.every((n,r)=>hand[r]>=n);
+  // A deal has too many forms to list among the choices. Both sides give something, and nothing crosses itself.
+  function canDeal(s,[,to,give,want,more]){
+    const i=actor(s),size=s.bank.length,limit=20**size;
+    if(s.phase!=='turn'||!s.rolled||more!==undefined||!Number.isInteger(to)||to===i||!s.players[to]||![give,want].every(n=>Number.isInteger(n)&&n>0&&n<limit))return false;
+    const gives=bagOf(give,size),wants=bagOf(want,size);
+    return holds(s.players[i].hand,gives)&&gives.every((n,r)=>!n||!wants[r]);
+  }
+  const legal=(s,a)=>Array.isArray(a)&&(a[0]==='deal'?canDeal(s,a):choices(s).some(c=>c.length===a.length&&c.every((v,i)=>v===a[i])));
   function choices(s){
     const i=actor(s),p=s.players[i],a=[];
     const add=(k,...args)=>a.push([k,...args]);
@@ -133,8 +149,8 @@ const Catan = (() => {
       case 'plenty':return s.bank.flatMap((n,r)=>n?[['gain',r]]:[]);
       case 'monopoly':return resources.map((_,r)=>['take',r]);
       case 'offer':{
-        const {from,give,want}=s.offer;
-        return s.players[from].hand[give]>0&&p.hand[want]>0?[['accept'],['reject']]:[['reject']];
+        const {gives,wants}=offerBags(s.offer,p.hand.length);
+        return holds(s.players[s.offer.from].hand,gives)&&holds(p.hand,wants)?[['accept'],['reject']]:[['reject']];
       }
       case 'turn':break;
       default:return [];
@@ -185,7 +201,7 @@ const Catan = (() => {
         }
   }
   function play(s,action){
-    if(!Array.isArray(action)||!choices(s).some(a=>a.length===action.length&&a.every((v,i)=>v===action[i])))return false;
+    if(!legal(s,action))return false;
     const [k,x,y,z]=action,i=actor(s),p=s.players[i],phase=s.phase;
     if(phase==='turn'&&costs[k])costs[k].forEach((n,r)=>transfer(s,i,r,-n));
     const note=t=>{s.log.unshift(p.name+' · '+t);s.log.length=Math.min(s.log.length,12);};
@@ -239,9 +255,13 @@ const Catan = (() => {
       case 'take':s.players.forEach((q,j)=>{if(i!==j){p.hand[x]+=q.hand[x];q.hand[x]=0;}});s.phase='turn';break;
       case 'bank':transfer(s,i,x,-z);transfer(s,i,y,1);note(names[x]+' → '+names[y]);break;
       case 'offer':s.offer={from:i,to:z,give:x,want:y};s.phase='offer';break;
+      case 'deal':{
+        const gives=bagOf(y,s.bank.length),wants=bagOf(z,s.bank.length);
+        s.offer={from:i,to:x,give:gives.findIndex(Boolean),want:wants.findIndex(Boolean),gives,wants};s.phase='offer';break;
+      }
       case 'accept':case 'reject':{
-        const o=s.offer,h=s.players[o.from].hand;
-        if(k==='accept'){h[o.give]--;p.hand[o.give]++;h[o.want]++;p.hand[o.want]--;}
+        const {gives,wants}=offerBags(s.offer,p.hand.length),h=s.players[s.offer.from].hand;
+        if(k==='accept')gives.forEach((n,r)=>{h[r]+=wants[r]-n;p.hand[r]+=n-wants[r];});
         note(k==='accept'?'교환 수락':'교환 거절');s.phase='turn';break;
       }
       case 'end':
@@ -381,7 +401,10 @@ const Catan = (() => {
           // available to clear a block before collecting income.
           if(!s.rolled&&x!==0)return -1;
           return x===0&&s.players[i].army>=2&&s.awards.army!==i?96:45;
-        case 'accept':return level[s.offer.from]<target(s)-2&&delta(s.offer.want,-1,s.offer.give)>0?5:-2;
+        case 'accept':{
+          const {gives,wants}=offerBags(s.offer,h.length),bag=h.map((n,r)=>n+gives[r]-wants[r]);
+          return level[s.offer.from]<target(s)-2&&quality(bag)-base-.15*Math.max(0,sum(wants)-sum(gives))>0?5:-2;
+        }
         case 'gold':case 'gain':case 'water':return delta(x,1)*8+(weights[x]||1)/(1+h[x]);
         case 'discard':return delta(x,-1)*5+h[x];
         case 'take':return 19-s.bank[x]-h[x]+delta(x,1);
@@ -421,7 +444,11 @@ const Catan = (() => {
         }
         case 'bank':return h[x]>=z && h[x]>h[y]+1 && h[y]<2?26-h[y]:-5;
         case 'offer':return -10;
-        case 'accept':return h[s.offer.want]>h[s.offer.give]?2:-1;
+        // Each further card of a kind is worth less: with one card on either side, the rarer one in hand is kept.
+        case 'accept':{
+          const {gives,wants}=offerBags(s.offer,h.length),worth=(r,n,step)=>Array.from({length:n},(_,k)=>1/(1+h[r]+step*k)).reduce((a,v)=>a+v,0);
+          return h.reduce((v,_,r)=>v+worth(r,gives[r],1)-worth(r,wants[r],-1),0)>1e-9?2:-1;
+        }
         case 'discard':case 'take':return k==='discard'?h[x]:19-s.bank[x]-h[x];
         case 'gain':return 5-h[x];
         case 'robber':return s.tiles[x].ns.reduce((n,v)=>n+s.nodes[v].level*(s.nodes[v].owner===i?-3:1),0);
@@ -469,7 +496,8 @@ const Catan = (() => {
         case 'setupRoad':if(!node(s.anchor)||s.nodes[s.anchor].owner!==s.turn)return {kind:'invalid'};break;
         case 'offer':{
           const o=s.offer;
-          if(!o||o.from!==s.turn||!seat(o.to)||o.to===o.from||!resource(o.give)||!resource(o.want)||o.give===o.want)return {kind:'invalid'};
+          if(!o||o.from!==s.turn||!seat(o.to)||o.to===o.from||!resource(o.give)||!resource(o.want)||o.give===o.want||
+             (o.gives||o.wants)&&!(counts(o.gives,size)&&counts(o.wants,size)&&sum(o.gives)&&sum(o.wants)&&o.gives.every((n,r)=>!n||!o.wants[r])))return {kind:'invalid'};
           break;
         }
         case 'victim':if(!s.victims.every(j=>seat(j)&&j!==s.turn&&sum(s.players[j].hand)>0))return {kind:'invalid'};break;
@@ -486,6 +514,6 @@ const Catan = (() => {
     }catch{return {kind:'invalid'};}
   }
   const names=[...resources,'직물','종이','화폐'];
-  return {readSave,resources:names,target,modes,cards,costs,start,choices,play,ai,points,actor,longest};
+  return {readSave,resources:names,target,modes,cards,costs,start,choices,legal,bagCode,offerBags,play,ai,points,actor,longest};
 })();
 if(typeof module!=='undefined')module.exports=Catan;

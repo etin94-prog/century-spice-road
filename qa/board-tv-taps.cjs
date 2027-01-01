@@ -83,9 +83,38 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await a.locator('.tradeStatus[data-state="' + (answer === "수락" ? "yes" : "no") + '"]').waitFor({ state: "attached" });
     }
     assert.deepEqual(await x.tv.evaluate(() => [state.players[0].hand[0], state.players[0].hand[4], state.players[1].hand[0]]), [2, 1, 1]);
+    // Two lumber for one ore and a brick; a card too many is taken back. Cards keep the size they have in the hand.
+    await x.tv.evaluate(() => { state.players[1].hand[1]++; state.bank[1]--; });
+    await x.p.evaluate(() => push());
+    await x.show("pad0");
+    const held = await a.evaluate(() => { const box = document.getElementById("tvTrade"); box.style.display = "none"; document.documentElement.removeAttribute("data-trade"); const w = document.querySelector("#hand .ccCard").offsetWidth; box.style.display = ""; document.documentElement.setAttribute("data-trade", ""); return w; });
+    const pick = (side, name) => a.locator('#tvTrade [aria-label^="' + side + " " + name + '"]').tap();
+    if (!(await a.locator("#tvTrade").count())) { await a.getByRole("button", { name: "플레이어 교환" }).tap(); await a.locator("#tvTrade .who").first().tap(); }
+    for (const [side, name] of [["주는 카드", "목재"], ["주는 카드", "목재"], ["받는 카드", "광석"], ["받는 카드", "벽돌"], ["받는 카드", "벽돌"]]) await pick(side, name);
+    await a.getByRole("button", { name: "벽돌 하나 빼기" }).tap();
+    const sizes = await a.locator("#tvTrade .tradeSlot .ccCard").evaluateAll((all) => all.map((e) => e.offsetWidth));
+    assert(Math.min(...sizes) >= Math.min(held, 58), "trade cards are smaller than the hand: " + sizes + " / " + held);
+    await x.shot("trade-many", "pad0");
+    await a.getByRole("button", { name: "교환 제안" }).tap();
+    await x.shot("trade-many-in", "pad1");
+    await b.locator("#tvTrade").getByRole("button", { name: "수락" }).tap();
+    await a.locator('.tradeStatus[data-state="yes"]').waitFor({ state: "attached" });
+    assert.deepEqual(await x.tv.evaluate(() => [...state.players[0].hand, ...state.players[1].hand]), [0, 1, 0, 0, 2, 3, 0, 0, 0, 0]);
     const tile = await x.tv.evaluate(() => { state.phase = "robber"; const k = state.tiles.findIndex((t, k) => k !== state.robber && t.res >= 0 && t.ns.every((n) => state.nodes[n].owner < 0)); for (const n of state.tiles[k].ns) state.nodes[n].owner = -1; state.nodes[state.tiles[k].ns[0]].owner = 1; state.nodes[state.tiles[k].ns[0]].level = 1; return k; });
     await x.p.evaluate((k) => tv.act(0, "[robber," + k), tile);
-    assert.deepEqual(await x.tv.evaluate(() => [state.phase, state.players[1].hand.reduce((p, n) => p + n)]), ["turn", 1]);
+    assert.deepEqual(await x.tv.evaluate(() => [state.phase, state.players[1].hand.reduce((p, n) => p + n)]), ["turn", 2]);
+    // Two neighbours: both are shown side by side and one tap takes a card from one of them.
+    const k = await x.tv.evaluate(() => { const s = state; s.phase = "robber"; const k = s.tiles.findIndex((t, k) => k !== s.robber && t.res >= 0 && t.ns.every((n) => s.nodes[n].owner < 0)); [1, 2].forEach((o, i) => Object.assign(s.nodes[s.tiles[k].ns[i * 2]], { owner: o, level: 1 })); if (!s.players[2].hand.some(Boolean)) { s.players[2].hand[2] = 1; s.bank[2]--; } return k; });
+    await x.p.evaluate((k) => tv.act(0, "[robber," + k), k);
+    await x.show("pad0");
+    assert.equal(await a.locator(".people .who").count(), 2);
+    await x.shot("victim", "pad0");
+    await a.getByRole("button", { name: "AI 1에게서 가져오기" }).tap();
+    await x.p.waitForFunction(() => tv.test.table().phase === "turn");
+    await a.getByRole("button", { name: "비용 카드" }).tap();
+    assert.equal(await a.locator(".costDialog .prize").count(), 2);
+    await x.shot("costs", "pad0");
+    await a.locator(".costDialog").getByRole("button", { name: "닫기" }).tap();
   };
   const splendor = async (x) => {
     const pad = x.pads[0];

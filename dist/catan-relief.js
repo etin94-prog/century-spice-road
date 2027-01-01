@@ -24,14 +24,11 @@ const islandRelief = (() => {
     '<pattern id="rel-grain" width="13" height="11" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".65" fill="#fff2cd"/><circle cx="9" cy="8" r=".65" fill="#292f28"/><path d="M5 6l2 1m3-5l2-1" stroke="#fff2cd" stroke-width=".5"/></pattern><linearGradient id="rel-cliff-lit" x2="0" y2="1"><stop stop-color="#9d7651"/><stop offset="1" stop-color="#453227"/></linearGradient>'+
     '<linearGradient id="rel-cliff-shade" x2="0" y2="1"><stop stop-color="#6c5139"/><stop offset="1" stop-color="#322b23"/></linearGradient>'+
     scenes.map((scene,i)=>'<g id="rel-tile'+i+'"><polygon points="'+surface+'" fill="'+base[i]+'"/><image class="rel-terrain" href="'+tableTheme.terrain(i)+'" x="-45" y="-52" width="90" height="104" preserveAspectRatio="xMidYMid slice" clip-path="url(#rel-surface)" opacity=".92"/><polygon points="'+surface+'" fill="url(#rel-light)" stroke="#fff2c4" stroke-opacity=".58"/><polygon points="'+surface+'" fill="url(#rel-grain)" opacity=".26"/><g opacity=".10">'+scene+'</g></g>').join('')+'</defs>';
-  // Project artwork and hit regions together so edges and intersections still align.
-  function angle([x,y,width,height]){
-    const shear=.14, rise=.72, pivot=277;
-    return {
-      transform:'matrix(1 0 '+shear+' '+rise+' '+(-pivot*shear)+' '+(pivot*(1-rise))+')',
-      view:[x+(y-pivot)*shear,y*rise+pivot*(1-rise),width+height*shear,height*rise].join(' ')
-    };
-  }
+  // The board is seen from 46 degrees above, without perspective: what lies flat loses height, what stands keeps it.
+  // The pictures in art/catan are drawn for this slant (tools/catan-render.cjs). pivot: the line that stays where it is.
+  const rise=.72, pivot=277;
+  const point=(x,y)=>[x,y*rise+pivot*(1-rise)];
+  const flat=`matrix(1 0 0 ${rise} 0 ${pivot*(1-rise)})`;
   // A small, fixed arrangement per tile. Keep the centre open for labels and dice.
   const details=[
     tree(-15,-11,.60)+tree(-4,-12,.76)+tree(9,-16,.49),
@@ -49,33 +46,53 @@ const islandRelief = (() => {
   }
   // The dots printed under a number: how many of the 36 rolls of two dice give it. 6 and 8 are red.
   const hot=t=>t.num===6||t.num===8;
-  function pips(t){
-    const n=6-Math.abs(7-t.num);
-    return '<g class="rel-pips" fill="'+(hot(t)?'#c8231a':'#283632')+'">'+Array.from({length:n},(_,i)=>'<ellipse cx="'+((i-(n-1)/2)*4.2).toFixed(1)+'" cy="34" rx="1.6" ry="2.1"/>').join('')+'</g>';
+  const pictured=tableTheme.theme==='original';
+  const file=name=>'art/catan/'+name+'.webp';
+  const lands=['wood','brick','wool','grain','ore','desert'];
+  const kindOf=t=>t.res<0?5:t.res===8?6:t.res;
+  // A tile of land. Original boards show the rendered landscape; a board theme keeps its own painting, laid flat.
+  function tile(t,x,y,angled){
+    if(t.res===-2)return '';
+    if(!pictured){
+      const kind=t.res===8?4:t.res<0?5:t.res,edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'';
+      return '<g transform="'+(angled?flat:'')+' translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+'</g>';
+    }
+    const k=kindOf(t),name=k===6?'gold-0':lands[k]+'-'+(k<5?Math.abs(Math.round(x*7+y*3))%2:0),[,Y]=angled?point(x,y):[x,y];
+    return '<image href="'+file('land-'+name+(angled?'-tilt':'-top'))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>';
   }
-  function tile(t,x,y,robbed,merchant,name,pirate,angled) {
-    if(t.res===-2)return '<g transform="translate('+x+' '+y+')"><polygon points="'+surface+'" fill="#387f84" stroke="#70a4a0" stroke-width=".7"/><path d="M-22 -5q6 -4 12 0t12 0m2 10q5 -3 10 0t10 0" fill="none" stroke="#8cbab4"/>'+(pirate?'<text fill="white">해적</text>':'')+'</g>';
-    const kind=t.res===8?4:t.res<0?5:t.res;
-    const edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'<path d="M-45 26L0 52l45-26v4L0 56l-45-26Z" fill="#654c34"/>';
-    return '<g transform="translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+
-      (t.res===8?'<path d="M-16 -3l5 -6 6 3 -2 6zM5 -4l3 -7 7 4 -2 6z" fill="#ffd75e" stroke="#a27627"/>':'')+
-      '<text y="4" fill="#fff9e4" stroke="#384031" stroke-width="3" paint-order="stroke" font-size="12">'+(merchant?'상인 · ':'')+name+'</text>'+
-      (robbed||t.num?'<ellipse cy="28" rx="15" ry="15" fill="#78664c"/><ellipse cy="26" rx="15" ry="15" fill="'+(robbed?'#31433e':'#fff0c8')+'"/><text y="'+(robbed?26:22)+'" fill="'+(robbed?'white':hot(t)?'#c8231a':'#283632')+'" font-size="'+(robbed?11:16)+'">'+(robbed?'도둑':t.num)+'</text>'+(robbed?'':pips(t)):'')+'</g>';
+  const hexagon=(x,y,size,angled)=>'M'+[[0,-1],[.866,-.5],[.866,.5],[0,1],[-.866,.5],[-.866,-.5]].map(([a,b])=>{const px=x+a*size,py=y+b*size;return (angled?point(px,py):[px,py]).map(v=>v.toFixed(1)).join(' ');}).join('L')+'Z';
+  // Shallow water, a beach and the ground all tiles lie on. centres: the land tiles; seas: open water one may sail.
+  function coast(centres,seas,angled){
+    const d=centres.map(([x,y])=>hexagon(x,y,55,angled)).join(''),line=(w,c,o,dy=0)=>'<path d="'+d+'"'+(dy?' transform="translate(0 '+dy+')"':'')+' fill="'+c+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" opacity="'+o+'"/>';
+    return '<path d="'+seas.map(([x,y])=>hexagon(x,y,53,angled)).join('')+'" fill="#4aa3a8" fill-opacity=".16" stroke="#c9f0e4" stroke-opacity=".30" stroke-width="1"/>'+
+      line(44,'#4fb6b4',.28)+line(31,'#7fd3c4',.42)+line(21,'#c4ecd2',.55)+line(13,'#8a6540',1,angled?6:2)+line(13,'#efdca6',1)+line(3,'#66702f',1);
   }
-  function building(x,y,owner,color,city){
-    const walls=city?'M-13-5 1 0v10l-14-5z':'M-10-5 0-1v9l-10-4z';
-    const side=city?'M1 0 14-7v10L1 10z':'M0-1 10-6v9L0 8z';
-    const roof=city?'M-15-5 -8-14 0-12 7-21 15-10 14-7 1 0Z':'M-12-5 -5-15 5-11 12-6 0 0Z';
-    return '<g class="rel-piece" transform="translate('+x+' '+y+') scale(1.22)">'+
-      '<ellipse cx="3" cy="6" rx="14" ry="5" fill="#142820" opacity=".58"/>'+
-      '<path d="'+walls+'" fill="'+color+'" stroke="#1e2829"/>'+
-      '<path d="'+side+'" fill="'+color+'" stroke="#1e2829"/>'+
-      '<path d="'+side+'" fill="#161a22" opacity=".43"/>'+
-      // A board theme repaints roofs; in TV mode a roof keeps the colour of its seat.
-      '<path class="rel-roof" d="'+roof+'" fill="'+color+'" stroke="#28312d"'+(window.BoardTv?' style="fill:'+color+';stroke:#28312d"':'')+'/>'+
-      '<path d="'+roof+'" fill="#fff8e1" opacity=".22"/>'+
-      '<path d="'+(city?'M-15-5L-8-14 0-12 1 0Z M0-12L7-21 10-8Z':'M-12-5L-5-15 0 0Z')+'" fill="#fff0b2" opacity=".44"/><path d="'+(city?'M-12-5L0 0 14-7':'M-10-5L0-1 10-6')+'" fill="none" stroke="#4b2415" stroke-width="1.4"/><path d="M-9-1v4" stroke="#3b2419" stroke-width="2.2"/><path d="M-6 0v4m3-2v4" stroke="#ffe7ad" stroke-width="1" opacity=".8"/>'+
-      '<text x="4" y="2" fill="#fff7dc" stroke="#192421" stroke-width="2" paint-order="stroke" font-size="8">'+(owner+1)+'</text></g>';
+  // The number on its disc, and below it the name of the land.
+  function token(t,x,y,name,robbed,angled){
+    const [X,Y0]=angled?point(x,y):[x,y],Y=Y0+(angled?8:9),ry=angled?12.6:15.5,n=6-Math.abs(7-t.num),ink=hot(t)?'#c8231a':'#283632';
+    return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/><ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>'+
+      '<text x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
+      '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>';
   }
-  return {defs,tile,building,angle};
+  // The pieces: what part of its picture stands where. [left, right, below, above] the point it stands on, and board units per picture unit.
+  const pieces={village:[-.62,.74,-.42,.78,34],city:[-.84,.96,-.52,1.10,31],road:[-.84,.90,-.66,.80,30],ship:[-.70,.82,-.36,.92,31],knight:[-.42,.62,-.34,.76,33],robber:[-.46,.76,-.36,1.02,38]};
+  function piece(kind,name,x,y){
+    const [l,r,b,a,k]=pieces[kind];
+    return '<image href="'+file(name)+'" x="'+(x+l*k).toFixed(1)+'" y="'+(y-a*k).toFixed(1)+'" width="'+((r-l)*k).toFixed(1)+'" height="'+((a-b)*k).toFixed(1)+'"/>';
+  }
+  // x, y: where it stands on the screen side of the slant. The seat's number helps where colours do not.
+  const building=(x,y,owner,city)=>'<g class="rel-piece">'+piece(city?'city':'village',(city?'city-':'village-')+owner,x,y+3)+'<text x="'+(x+(city?17:13))+'" y="'+(y+9)+'" fill="#fff" stroke="#151c1c" stroke-width="2.2" paint-order="stroke" font-size="7.5">'+(owner+1)+'</text></g>';
+  // a, b: the two ends of the edge. The pictures of a road know the three ways an edge runs on the slanted board.
+  function road([ax,ay],[bx,by],owner,color,angled){
+    const x=(ax+bx)/2,y=(ay+by)/2;
+    if(angled)return piece('road','road'+(Math.abs(ax-bx)<2?0:(bx-ax)*(by-ay)>0?1:2)+'-'+owner,x,y+1);
+    const cut=(p,q)=>p+(q-p)*.15,line=(w,c,dy=0)=>'<line x1="'+cut(ax,bx)+'" y1="'+(cut(ay,by)+dy)+'" x2="'+cut(bx,ax)+'" y2="'+(cut(by,ay)+dy)+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>';
+    return line(11,'#10181a88',2.5)+line(10,'#151c1c')+line(7.5,color)+line(2,'#ffffff66',-1.5);
+  }
+  const ship=(x,y,owner)=>piece('ship','ship-'+owner,x,y+4);
+  const knight=(x,y,owner,level,active)=>'<g'+(active?'':' opacity=".82"')+'>'+(active?'<ellipse cx="'+x+'" cy="'+(y+3)+'" rx="14" ry="8.5" fill="none" stroke="#ffe27a" stroke-width="2.5"/>':'')+piece('knight','knight-'+owner,x,y+3)+'<text x="'+x+'" y="'+(y+11)+'" font-size="9.5" fill="'+(active?'#ffe27a':'#fff')+'" stroke="#141d1e" stroke-width="2.6" paint-order="stroke">'+(active?'▲':'△')+level+'</text></g>';
+  const robber=(x,y)=>piece('robber','robber',x,y);
+  // Every picture the table may need, fetched before it is needed.
+  function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
+  return {defs,tile,coast,token,building,road,ship,knight,robber,point,hexagon,preload,rise};
 })();

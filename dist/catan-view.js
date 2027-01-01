@@ -86,10 +86,11 @@ function optionText([k,x,y,z]){
 }
 const compactMap=matchMedia('(max-width:600px), (orientation:landscape) and (max-height:600px)');
 // Choosing a place on the island takes two taps: the first moves the map close to the place, the second one there settles it.
-// aim is that place, as the action it stands for.
-let aim=null, aimedAt=0, angled=true;
+// aim is that place, as the action it stands for. The place stays where it was touched while the map comes closer
+// (aimSpot: where in the frame, and how much of the island is in sight), so the same touch again means the same place.
+let aim=null, aimedAt=0, aimSpot=null, touchedAt=null, angled=true;
 const same=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every((v,i)=>v===b[i]);
-const careful=()=>compactMap.matches||state.phase==='setupVillage'||state.phase==='setupRoad';
+const careful=()=>compactMap.matches||window.BoardTv?.mode==='pad'||state.phase==='setupVillage'||state.phase==='setupRoad';
 // The three free corners whose numbers come up most, for the first settlements; ties go to the more varied land.
 function richest(){
   if(state.phase!=='setupVillage')return new Set();
@@ -105,55 +106,67 @@ mapAngle.onclick=()=>{
   render();
 };
 function board(interactive){
-  const s=state,px=v=>300+v.x*55,py=v=>277+v.y*55;
-  const box=s.mode==='sea'?'-155 -150 910 850':'0 0 600 550';
+  const s=state,P=v=>angled?islandRelief.point(300+v.x*55,277+v.y*55):[300+v.x*55,277+v.y*55];
   const placing=interactive&&locationKinds.includes(selected);
   if(aim&&!(placing&&actions.some(a=>same(a,aim))))aim=null;
-  const [left,top,w,h]=box.split(' ').map(Number),cw=compactMap.matches?260:330,ch=cw*h/w;
   const mid=e=>({x:(s.nodes[e.a].x+s.nodes[e.b].x)/2,y:(s.nodes[e.a].y+s.nodes[e.b].y)/2});
   const spotOf=([k,n])=>['road','ship','sail','relocate'].includes(k)?mid(s.edges[n]):['robber','pirate'].includes(k)?s.tiles[n]:s.nodes[n];
-  const project=f=>angled?islandRelief.angle(f):{view:f.join(' '),transform:''};
-  const camera=project(aim?[px(spotOf(aim))-cw/2,py(spotOf(aim))-ch/2,cw,ch]:[left,top,w,h]);
-  cameraHome=project([left,top,w,h]).view.split(' ').map(Number);cameraAim=aim?camera.view.split(' ').map(Number):null;
-  const bits=['<svg viewBox="'+camera.view+'" class="'+(angled?'angledMap':'')+'" aria-label="카탄 섬 지도">',
-    islandRelief.defs,'<g transform="'+camera.transform+'">'];
-  const tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x);
-  for(const [j,t] of tiles){
-    const x=px(t),y=py(t),robbed=s.robber===j;
-    bits.push(islandRelief.tile(t,x,y,robbed,s.merchant?.tile===j,t.res===8?'금광':R[t.res]||'사막',s.pirate===j,angled));
+  board.places=placing?actions.flatMap((a,index)=>a[0]===selected?[{a,index,at:P(spotOf(a))}]:[]):[];
+  board.placing=placing;
+  // The ground: it only changes with the slant and the merchant, so it is not painted again for every piece.
+  const flat=v=>[300+v.x*55,277+v.y*55],tiles=[...s.tiles.entries()].sort(([,a],[,b])=>a.y-b.y||a.x-b.x),land=tiles.filter(([,t])=>t.res!==-2);
+  const ground=[islandRelief.coast(land.map(([,t])=>flat(t)),tiles.filter(([,t])=>t.res===-2).map(([,t])=>flat(t)),angled)];
+  const signs=[];
+  for(const e of s.edges)if(e.port!=null){
+    const v=mid(e),a=P(s.nodes[e.a]),b=P(s.nodes[e.b]);
+    // Away from the land tile the harbour belongs to.
+    const own=s.tiles[e.adjacent.find(j=>s.tiles[j].res!==-2)],out=Math.hypot(v.x-own.x,v.y-own.y),[x,y]=P({x:v.x+(v.x-own.x)/out*.55,y:v.y+(v.y-own.y)/out*.55});
+    signs.push([x,y]);
+    for(const [w,c] of [[5,'#4b3520'],[3,'#b98d58']])ground.push(`<path d="M${a} L${x},${y} L${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`);
   }
-  for(const [k,e] of s.edges.entries()){
-    const a=s.nodes[e.a],b=s.nodes[e.b];
-    if(e.port!=null){
-      const v=mid(e),length=Math.hypot(v.x,v.y),x=px(v)+v.x/length*25,y=py(v)+v.y/length*25;
-      bits.push(`<path d="M${px(a)},${py(a)} L${x},${y} L${px(b)},${py(b)}" fill="none" stroke="#d8c396" stroke-width="2"/><rect x="${x-24}" y="${y-9}" width="48" height="18" rx="5" fill="#163d43"/><text x="${x}" y="${y}" fill="#fff2bc" font-size="10">${e.port<0?'일반 3:1':R[e.port]+' 2:1'}</text>`);
-    }
-    if(e.owner>=0)bits.push(`<g data-edge="${k}">`);
-    if(e.owner>=0&&e.ship){const v=mid(e);bits.push(`<path d="M${px(v)-10} ${py(v)-5}h20l-5 10h-10z" fill="${colors[e.owner]}" stroke="#173036" stroke-width="2"/>`);}
-    if(e.owner>=0)bits.push(`<line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="#141d1e" stroke-width="13"/><line x1="${px(a)}" y1="${py(a)}" x2="${px(b)}" y2="${py(b)}" stroke="${colors[e.owner]}" stroke-width="8.5"/></g>`);
+  for(const [,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled));
+  let sign=0;
+  for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
+    ground.push(`<rect x="${x-25}" y="${y-8.5}" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="${x-25}" y="${y-10}" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="${x}" y="${y}" fill="#fff2bc" font-size="11">${e.port<0?'일반 3:1':R[e.port]+' 2:1'}</text>`);}
+  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled));
+  // Everything that stands on it, from the back to the front.
+  const standing=[],stand=(y,text)=>standing.push([y,text]);
+  for(const [k,e] of s.edges.entries())if(e.owner>=0){
+    const a=P(s.nodes[e.a]),b=P(s.nodes[e.b]),y=(a[1]+b[1])/2;
+    stand(y-4,`<g data-edge="${k}">`+(e.ship?islandRelief.ship((a[0]+b[0])/2,y,e.owner):islandRelief.road(a,b,e.owner,colors[e.owner],angled))+'</g>');
   }
-  for(const [k,v] of s.nodes.entries())if(v.owner>=0){
-    const x=px(v),y=py(v),fill=colors[v.owner];
-    bits.push(`<g data-node="${k}">`+islandRelief.building(x,y,v.owner,fill,v.level>1)+'</g>');
+  for(const [k,v] of s.nodes.entries()){
+    const [x,y]=P(v);
+    if(v.owner>=0)stand(y,`<g data-node="${k}">`+islandRelief.building(x,y,v.owner,v.level>1)+'</g>');
+    if(v.knight)stand(y,islandRelief.knight(x,y,v.knight.owner,v.knight.level,v.knight.active));
+    if(v.wall||v.metro!=null)stand(y+.1,`<text x="${x}" y="${y-31}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="10.5">${[v.wall?'성벽':'',v.metro!=null?'대도시':''].filter(Boolean).join('·')}</text>`);
   }
-  for(const v of s.nodes){
-    if(v.knight){const k=v.knight;bits.push(`<circle cx="${px(v)}" cy="${py(v)}" r="13" fill="${colors[k.owner]}" stroke="#141d1e" stroke-width="2"/><text x="${px(v)}" y="${py(v)}" font-size="11" fill="#fff" stroke="#141d1e" stroke-width="2.5" paint-order="stroke">${k.active?'▲':'△'}${k.level}</text>`);}
-    if(v.wall||v.metro!=null)bits.push(`<text x="${px(v)}" y="${py(v)-18}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="12">${[v.wall?'성벽':'',v.metro!=null?'대도시':''].filter(Boolean).join('·')}</text>`);
+  for(const [j,t] of s.tiles.entries())if(j===s.robber||j===s.pirate){
+    const [x,y]=P(t);
+    stand(y+4,`<g data-thief="${j}">`+islandRelief.robber(x-(t.num?17:3),y+10)+(j===s.pirate?`<text x="${x}" y="${y+22}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="10">해적</text>`:'')+'</g>');
   }
+  const bits=standing.sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
   if(placing){
     const best=richest(),number=!careful()||aim;
-    actions.forEach((a,idx)=>{
-      const [k,n]=a;if(k!==selected)return;
-      const v=spotOf(a),x=px(v),y=py(v),aimed=same(a,aim),good=best.has(n);
-      if(aimed&&(k==='village'||k==='city'))bits.push('<g class="ghost">'+islandRelief.building(x,y,Catan.actor(s),colors[Catan.actor(s)],k==='city'||s.mode==='knights'&&s.phase==='setupVillage'&&s.step>=s.players.length)+'</g>');
-      bits.push(`<g role="button" tabindex="0" data-index="${idx}"${aimed?' data-aimed':''}${good?' data-good':''} aria-label="${label[k]} ${n+1}번${good?' · 자원이 잘 나오는 자리':''}${aimed?' · 다시 누르면 확정':''}"><circle cx="${x}" cy="${y}" r="15" fill="transparent"/><circle class="spot" cx="${x}" cy="${y}" r="${aimed?15:9}"/>${number&&!aimed?`<text x="${x}" y="${y}" font-size="9">${n+1}</text>`:''}</g>`);
-    });
-    if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 누르면 확대됩니다.');
+    for(const {a,index,at:[x,y]} of board.places){
+      const [k,n]=a,aimed=same(a,aim),good=best.has(n);
+      if(aimed&&(k==='village'||k==='city'))bits.push('<g class="ghost">'+islandRelief.building(x,y,Catan.actor(s),k==='city'||s.mode==='knights'&&s.phase==='setupVillage'&&s.step>=s.players.length)+'</g>');
+      if(aimed&&k==='road'){const e=s.edges[n];bits.push('<g class="ghost">'+islandRelief.road(P(s.nodes[e.a]),P(s.nodes[e.b]),Catan.actor(s),colors[Catan.actor(s)],angled)+'</g>');}
+      if(aimed&&(k==='robber'||k==='pirate'))bits.push('<g class="ghost">'+islandRelief.robber(x-(s.tiles[n].num?17:3),y+10)+'</g>');
+      bits.push(`<g role="button" tabindex="0" data-index="${index}"${aimed?' data-aimed':''}${good?' data-good':''} aria-label="${label[k]} ${n+1}번${good?' · 자원이 잘 나오는 자리':''}${aimed?' · 다시 누르면 확정':''}"><circle cx="${x}" cy="${y}" r="15" fill="transparent"/><circle class="spot" cx="${x}" cy="${y}" r="${aimed?15:9}"/>${number&&!aimed?`<text x="${x}" y="${y}" font-size="9">${n+1}</text>`:''}</g>`);
+    }
+    if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 두 번 누르면 놓입니다.');
   }
-  const drawing=bits.join('')+'</g></svg>';
-  // The shared screen keeps an island that did not change: painting it again would cost the frames of whatever moves.
-  if(!remote?.tv||board.drawing!==drawing||!$('board').firstChild)$('board').innerHTML=drawing;
-  board.drawing=drawing;
+  // The whole island with its harbours and the water around it.
+  const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-22,p[0]+22])],ys=[...edge.map(p=>p[1]),...signs.map(p=>p[1])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
+  cameraHome=[x0,y0,Math.max(...xs)+14-x0,Math.max(...ys)+22-y0].map(Math.round);
+  cameraAim=null;
+  if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
+  // Only the part that changed is drawn again: painting the island would cost the frames of whatever moves over it.
+  let svg=mapSvg();
+  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
+  svg.setAttribute('class',angled?'angledMap':'');
+  for(const [part,text] of [['ground',ground.join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
   mapKeys(placing);
 }
 // The keys over the map: settle or leave the aimed place, take the last settlement back, or see the whole island.
@@ -167,7 +180,7 @@ function mapKeys(placing){
   $('mapNavigation').hidden=[...$('mapNavigation').children].every(b=>b.hidden);
 }
 $('mapBack').onclick=()=>{leaveMap?.();render();};
-$('mapSet').onclick=()=>{if(aim&&performance.now()-aimedAt>300)act(aim);};
+$('mapSet').onclick=()=>{if(aim&&performance.now()-aimedAt>300)act(aim);}; // the key has only just come under the finger
 $('mapUndo').onclick=()=>act(['undo']);
 
 // ---- The camera over the island ----
@@ -177,16 +190,10 @@ let cam=null,cameraHome=null,cameraAim=null,inSight=null,gestureEnd=0;
 const mapSvg=()=>$('board').querySelector('svg');
 // How a viewBox lies in the element: pixel = point * k + offset.
 function lay([x,y,w,h],W,H){const k=Math.min(W/w,H/h);return {k,x:W/2-(x+w/2)*k,y:H/2-(y+h/2)*k};}
-function wholeIsland(svg){
-  if(!window.BoardTv)return cameraHome;
-  // TV mode: the drawing leaves wide water around the island, which a small or far screen cannot spare.
-  const b=svg.getBBox();
-  return b.width>100?[b.x-8,b.y-8,b.width+16,b.height+16].map(Math.round):cameraHome;
-}
 function frameMap(){
   const svg=mapSvg(),W=svg?.clientWidth,H=svg?.clientHeight;
   if(!W||!H){inSight=null;return;}
-  const view=cam||cameraAim||wholeIsland(svg),was=inSight,now=view.join(' ');
+  const view=cam||cameraAim||cameraHome,was=inSight,now=view.join(' ');
   if(svg.getAttribute('viewBox')!==now)svg.setAttribute('viewBox',now);
   $('board').parentElement.classList.toggle('zoomed',!!(cam||cameraAim));
   inSight={view,now,W,H,angled};
@@ -195,21 +202,24 @@ function frameMap(){
   svg.animate([{transform:`translate(${a.x-k*b.x}px,${a.y-k*b.y}px) scale(${k})`},{transform:'none'}],{duration:290,easing:'cubic-bezier(.3,.1,.2,1)'});
 }
 const fingers=new Map();
-let gesture=null;
+let gesture=null,crowd=false; // crowd: two fingers were down, so the last one to leave is not a tap
 const middle=()=>{const p=[...fingers.values()],x=p.reduce((a,q)=>a+q.x,0)/p.length,y=p.reduce((a,q)=>a+q.y,0)/p.length;
   return {x,y,spread:p.length>1?Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y):0};};
 function startGesture(){
   const svg=mapSvg();
   if(!svg||!inSight)return;
-  const r=$('board').getBoundingClientRect();
-  gesture={from:middle(),left:r.left,top:r.top,view:inSight.view,two:fingers.size>1,k:1,x:0,y:0,on:false};
+  const r=$('board').getBoundingClientRect(),whole=cameraHome;
+  gesture={from:middle(),left:r.left,top:r.top,view:inSight.view,whole,home:lay(whole,inSight.W,inSight.H).k,two:fingers.size>1,k:1,x:0,y:0,on:false,trail:[]};
 }
 function moveGesture(){
   const g=gesture,now=middle(),svg=mapSvg();
   if(!g||!svg||(!g.two&&!cam&&!aim))return;
-  if(!g.on&&!g.two&&Math.hypot(now.x-g.from.x,now.y-g.from.y)<9)return;
-  const {W,H}=inSight,home=lay(wholeIsland(svg),W,H).k,from=lay(g.view,W,H).k;
+  if(!g.on&&!g.two&&Math.hypot(now.x-g.from.x,now.y-g.from.y)<7)return;
+  const {W,H}=inSight,{home}=g,from=lay(g.view,W,H).k;
+  // While it moves the finished drawing is one picture of its own, which only the graphics card pushes around.
+  if(!g.on){for(const m of svg.getAnimations())m.finish();svg.classList.add('moving');}
   g.on=true;
+  g.trail.push({x:now.x,y:now.y,t:performance.now()});if(g.trail.length>12)g.trail.shift();
   g.k=g.two&&g.from.spread>20?Math.min(home*5/from,Math.max(home*.85/from,now.spread/g.from.spread)):1;
   // The point under the fingers stays under them.
   g.x=now.x-g.left-g.k*(g.from.x-g.left);g.y=now.y-g.top-g.k*(g.from.y-g.top);
@@ -218,24 +228,34 @@ function moveGesture(){
 function endGesture(){
   const g=gesture,svg=mapSvg();gesture=null;
   if(!g?.on||!svg)return;
-  gestureEnd=performance.now();svg.style.transform='';
-  const {W,H}=inSight,a=lay(g.view,W,H),whole=wholeIsland(svg),home=lay(whole,W,H).k,k=a.k*g.k,w=W/k,h=H/k;
+  gestureEnd=performance.now();svg.style.transform='';svg.classList.remove('moving');
+  const {W,H}=inSight,a=lay(g.view,W,H),whole=g.whole||cameraHome,home=g.home||lay(whole,W,H).k,k=a.k*g.k,w=W/k,h=H/k;
   const keep=(v,low,size)=>Math.min(low+size,Math.max(low,v));
   const view=[-(a.x*g.k+g.x)/k,-(a.y*g.k+g.y)/k,w,h];
   inSight={...inSight,view,now:view.join(' ')};
-  if(k<=home*1.05){cam=aim=null;}
+  if(k<=home*1.05){cam=null;if(aim){aim=null;render();return;}}
   else{
-    const cx=keep(view[0]+w/2,whole[0],whole[2]),cy=keep(view[1]+h/2,whole[1],whole[3]);
+    // A push glides on a little in the direction the finger had.
+    const late=g.two?[]:(g.trail||[]).filter(p=>gestureEnd-p.t<90),first=late[0],last=late.at(-1),glide=late.length>1&&last.t>first.t?Math.min(150,260/Math.max(1,Math.hypot(last.x-first.x,last.y-first.y)/(last.t-first.t)))/(last.t-first.t):0;
+    const cx=keep(view[0]+w/2-(glide?(last.x-first.x)*glide/k:0),whole[0],whole[2]),cy=keep(view[1]+h/2-(glide?(last.y-first.y)*glide/k:0),whole[1],whole[3]);
     cam=[cx-w/2,cy-h/2,w,h];
   }
-  render();
+  // Nothing was chosen: the drawing stays, only the frame and its keys change.
+  mapKeys(board.placing);frameMap();
 }
+// A picture that did not arrive is asked for again: the island is not drawn anew for a long time.
+$('board').addEventListener('error',e=>{
+  const i=e.target,n=+(i.dataset?.again||0);
+  if(i.localName!=='image'||n>3)return;
+  i.dataset.again=n+1;
+  setTimeout(()=>i.setAttribute('href',i.getAttribute('href').split('?')[0]+'?again='+(n+1)),400*(n+1));
+},true);
 $('board').addEventListener('pointerdown',e=>{
   if(window.BoardTv?.mode==='tv'||e.button>0)return;
-  endGesture();fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});startGesture();
+  endGesture();fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});crowd=crowd&&fingers.size>1||fingers.size>1;startGesture();
 });
 addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});moveGesture();});
-for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(!fingers.has(e.pointerId))return;endGesture();fingers.delete(e.pointerId);if(fingers.size)startGesture();});
+for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(!fingers.has(e.pointerId))return;endGesture();fingers.delete(e.pointerId);if(fingers.size)startGesture();else if(crowd){crowd=false;gestureEnd=performance.now();}});
 $('board').addEventListener('wheel',e=>{
   if(!e.ctrlKey||!inSight||window.BoardTv?.mode==='tv')return;
   e.preventDefault();
@@ -246,33 +266,37 @@ compactMap.addEventListener('change',()=>{
   aim=cam=null;
   if(state&&!$('game').hidden)render();
 });
-function pickSpot(target){
-  const a=actions[+target.dataset.index];
-  if(!careful())return act(a);
-  // A nervous double tap only comes closer; settling takes a tap of its own.
-  if(same(a,aim)){if(performance.now()-aimedAt>300)act(a);return;}
-  aim=a;aimedAt=performance.now();
-  // Fingers that already came close keep their distance; the map only moves when the place is near its edge.
-  if(cam){
-    const r=$('board').getBoundingClientRect(),p=target.querySelector('.spot').getBoundingClientRect(),[x,y,w,h]=cam;
-    const fx=(p.x+p.width/2-r.x)/r.width-.5,fy=(p.y+p.height/2-r.y)/r.height-.5;
-    if(w>cameraHome[2]*.75)cam=null;
-    else if(Math.abs(fx)>.3||Math.abs(fy)>.3)cam=[x+fx*w,y+fy*h,w,h];
+// place: one of board.places; touch: where the finger was, in the frame of the board.
+function pickSpot(place,touch){
+  const a=place.a;
+  if(!careful()||same(a,aim))return act(a);
+  const first=!aim;
+  aim=a;aimedAt=performance.now();touchedAt=touch||null;
+  // Once two fingers, or a first tap, have brought the map close it stays where it is.
+  if(inSight&&(first||!cameraAim)&&(!cam||cam[2]>cameraHome[2]*.75)){
+    const {view,W,H}=inSight,was=lay(view,W,H),w=Math.min(view[2],compactMap.matches?230:300),h=w*H/W;
+    let x=place.at[0]*was.k+was.x,y=place.at[1]*was.k+was.y;
+    x=Math.min(W-28,Math.max(28,x));y=Math.min(H-28,Math.max(28,y));
+    // Clear of the keys that lie over the corner of the map.
+    if(y<64&&(x<250||x>W-110))y=Math.min(H/2,64);
+    aimSpot={fx:x/W,fy:y/H,w,h};cam=null;
   }
   render();
 }
 $('board').onclick=e=>{
-  if(performance.now()-gestureEnd<250)return;
-  // A finger is wider than a corner of the island: the nearest open place counts.
-  let target=null,near=careful()?Math.max(34,$('board').clientWidth/9):0;
-  for(const spot of $('board').querySelectorAll('[data-index]')){
-    const r=spot.querySelector('.spot').getBoundingClientRect(),d=Math.hypot(r.x+r.width/2-e.clientX,r.y+r.height/2-e.clientY);
-    if(d<near){near=d;target=spot;}
-  }
-  target??=e.target.closest('[data-index]');
-  if(target)pickSpot(target);
+  if(performance.now()-gestureEnd<250||!inSight||!board.places?.length)return;
+  const r=$('board').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{k,x:ox,y:oy}=lay(inSight.view,inSight.W,inSight.H);
+  const aimed=aim&&board.places.find(p=>same(p.a,aim));
+  // The same touch once more settles the place, however the map has moved since.
+  if(aimed&&touchedAt&&Math.hypot(x-touchedAt.x,y-touchedAt.y)<=22)return pickSpot(aimed);
+  // A finger is wider than a corner of the island: the nearest open place counts, where the map will come to rest.
+  let place=null,near=careful()?Math.min(56,Math.max(34,r.width/9)):15*k;
+  for(const p of board.places){const d=Math.hypot(p.at[0]*k+ox-x,p.at[1]*k+oy-y);if(d<near){near=d;place=p;}}
+  // While the map still travels only the aimed place is sure to be where it was seen.
+  if(place&&!same(place.a,aim)&&mapSvg().getAnimations().length)return;
+  if(place)pickSpot(place,{x,y});
 };
-$('board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest('[data-index]');if(t){e.preventDefault();pickSpot(t);$('board').querySelector('[data-aimed]')?.focus();}}};
+$('board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.closest('[data-index]');const place=t&&board.places.find(p=>p.index===+t.dataset.index);if(place){e.preventDefault();pickSpot(place);$('board').querySelector('[data-aimed]')?.focus();}}};
 // Printed cards: the visible seat's hand, its development or progress cards,
 // and card faces for choices that name a resource.
 function ccNote(text){const p=document.createElement('p');p.className='ccLabel';p.textContent=text;return p;}
@@ -304,11 +328,12 @@ function showHand(s,visible,actor,ck){
     dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
     return;
   }
+  const won=CatanTrade.awards(s).filter(k=>s.awards[k]===visible).map(k=>CatanTrade.award(s,k,false));
   const owned=cards.map((c,k)=>{
     const fresh=q.fresh[k],n=q.dev[k]+fresh;
     return n?CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}):null;
   }).filter(Boolean);
-  dev.replaceChildren(ccNote('발전 카드'+(owned.length?'':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned));
+  dev.replaceChildren(ccNote('발전 카드'+(owned.length?'':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
 }
 const resourceChoices=['discard','gain','take','gold','loot','gift','water'];
 function cardChoices(select,p){
@@ -325,15 +350,11 @@ function cardChoices(select,p){
     }
     paint();return pick;
   }
-  if(selected==='bank'||selected==='offer'){
-    const trade=document.createElement('div');trade.className='ccTrade';trade.setAttribute('aria-hidden','true');
-    sync.push(()=>{
-      const [k,x,y,z]=actions[+select.value],arrow=document.createElement('span');arrow.textContent='→';
-      trade.replaceChildren(CatanCards.resource(x,R[x],k==='bank'?z:1),arrow,CatanCards.resource(y,R[y],1));
-    });
-    paint();return trade;
-  }
   return null;
+}
+function tradePanel(box){
+  // A room of friends checks every move against the list of single-card offers (friends-engine.js).
+  CatanTrade.draw(box,{state,me:Catan.actor(state),actions,act,many:!remote||!!window.BoardTv,pick:selected,leave:()=>{selected=null;render();}});
 }
 function render(){
   clearTimeout(timer);
@@ -362,25 +383,34 @@ function render(){
     seat.append(name,'　'+Catan.points(s,j,visible===j||over)+'점',awards.length?' · '+awards.join(' · '):'');return seat;
   }));
   $('who').textContent=over?p.name+' 승리':p.name+' 차례';
-  const o=s.offer;
-  const hints={spy:'확인한 상대의 진보 카드 중 한 장을 고르세요.',pillage:'마을로 강등할 도시를 고르세요.',reward:'공동 방어 보상으로 받을 진보 카드 계열을 고르세요.',returnProgress:'보유 한도를 넘어 반납할 진보 카드를 고르세요.',gold:'금광에서 받을 자원을 고르세요.',smith:'무료로 승급할 기사를 고르세요.',loot:'상대에게서 가져올 카드를 고르세요.',sail:'배를 옮길 항로를 고르세요.',march:'기사를 보낼 교차점을 고르세요.',aqueduct:'수로로 받을 자원 한 장을 고르세요.',retreat:'밀려난 기사의 후퇴 지점을 고르세요.',dismiss:'반환할 기사를 고르세요.',place:'기사를 배치할 지점을 고르세요.',gift:'전달할 카드를 고르세요.',setupVillage:'첫 정착지를 지을 꼭짓점을 고르세요.',setupRoad:'방금 세운 마을에 연결할 도로를 고르세요.',turn:s.rolled?'건설·교역을 하거나 차례를 마치세요.':'주사위를 굴려 자원을 생산하세요.',robber:'도둑을 옮길 땅을 고르세요.',victim:'무작위 자원 1장을 가져올 상대를 고르세요.',discard:'버릴 자원 '+(s.discard[0]?.n||0)+'장을 고르세요.',freeRoad:'무료 도로를 놓을 위치를 고르세요.',monopoly:'상대에게서 모두 가져올 자원을 고르세요.',plenty:'은행에서 받을 자원을 고르세요.',offer:o?`${s.players[o.from].name}의 제안 · ${R[o.give]} 1장을 받고 ${R[o.want]} 1장을 줍니다.`:''};
+  const o=s.offer,bags=s.phase==='offer'?Catan.offerBags(o,p.hand.length):null;
+  const hints={spy:'확인한 상대의 진보 카드 중 한 장을 고르세요.',pillage:'마을로 강등할 도시를 고르세요.',reward:'공동 방어 보상으로 받을 진보 카드 계열을 고르세요.',returnProgress:'보유 한도를 넘어 반납할 진보 카드를 고르세요.',gold:'금광에서 받을 자원을 고르세요.',smith:'무료로 승급할 기사를 고르세요.',loot:'상대에게서 가져올 카드를 고르세요.',sail:'배를 옮길 항로를 고르세요.',march:'기사를 보낼 교차점을 고르세요.',aqueduct:'수로로 받을 자원 한 장을 고르세요.',retreat:'밀려난 기사의 후퇴 지점을 고르세요.',dismiss:'반환할 기사를 고르세요.',place:'기사를 배치할 지점을 고르세요.',gift:'전달할 카드를 고르세요.',setupVillage:'첫 정착지를 지을 꼭짓점을 고르세요.',setupRoad:'방금 세운 마을에 연결할 도로를 고르세요.',turn:s.rolled?'건설·교역을 하거나 차례를 마치세요.':'주사위를 굴려 자원을 생산하세요.',robber:'도둑을 옮길 땅을 고르세요.',victim:'무작위 자원 1장을 가져올 상대를 고르세요.',discard:'버릴 자원 '+(s.discard[0]?.n||0)+'장을 고르세요.',freeRoad:'무료 도로를 놓을 위치를 고르세요.',monopoly:'상대에게서 모두 가져올 자원을 고르세요.',plenty:'은행에서 받을 자원을 고르세요.',offer:bags?`${s.players[o.from].name}의 제안 · ${CatanTrade.say(bags.gives)}을(를) 받고 ${CatanTrade.say(bags.wants)}을(를) 줍니다.`:''};
   $('hint').textContent=(saveFailed?'자동 저장 불가 · ':'')+(over?'목표 승점에 도달했습니다.':waiting?'기기를 건네고 아래 버튼을 누르세요.':p.ai?'AI가 수를 고르고 있습니다.':(s.dice.length?'주사위 '+s.dice.join(' + ')+' · ':'')+hints[s.phase]);
   showHand(s,visible,i,ck);
   if(ck&&s.phase==='setupVillage'&&s.step>=s.players.length&&!waiting&&!p.ai)$('hint').textContent='두 번째 정착지에 도시를 세우세요.';
+  const costs=$('costs');
+  if(costs&&!window.BoardTv)costs.replaceChildren(CatanTrade.costs(s,visible));
   $('log').replaceChildren(...s.log.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
   const bar=$('controls');bar.replaceChildren();actions=interactive?remote?.actions??Catan.choices(s):[];
   const kinds=[...new Set(actions.map(a=>a[0]))],choosable=kinds.filter(k=>k!=='undo'&&k!=='cancel');
-  if(!kinds.includes(selected))selected=choosable.length===1?choosable[0]:null;
+  const answered=CatanTrade.news(s,visible,interactive&&i===visible);
+  if(!kinds.includes(selected))selected=answered&&kinds.includes(answered)?answered:choosable.length===1?choosable[0]:null;
+  if(selected&&!CatanTrade.KINDS.includes(selected))CatanTrade.close();
+  const incoming=interactive&&s.phase==='offer';
   if(waiting)bar.append(button('내 차례 확인',()=>{waiting=false;render();},'primary'));
   if(over&&!window.BoardTv)bar.append(button('다시 플레이',lobby,'primary'));
   for(const k of kinds){
     const group=actions.filter(a=>a[0]===k);
-    if(group[0].length===1){bar.append(button(label[k],()=>act(group[0]),k==='roll'?'primary':''));continue;}
+    if(incoming)continue;
+    if(group[0].length===1){bar.append(button(label[k],()=>act(group[0]),k==='roll'?'primary rollKey':''));continue;}
     if(choosable.length>1)bar.append(button(label[k],()=>{selected=k;aim=cam=null;render();},selected===k?'active':''));
   }
-  // A phone at a TV table trades on a panel of its own (board-tv.js catanTrade).
-  const panel=window.BoardTv?.mode==='pad'&&['bank','offer'].includes(selected);
-  if(!panel&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
+  // Trading has a panel of its own; a phone at a TV table gives it the place of the map (board-tv.js).
+  const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
+  if(trading&&window.BoardTv?.mode!=='pad'){const panel=document.createElement('section');bar.append(panel);tradePanel(panel);}
+  const robbed=actions.filter(a=>a[0]==='steal');
+  if(robbed.length)bar.append(CatanTrade.victims(s,robbed.map(a=>a[1]),j=>act(['steal',j])));
+  else if(!trading&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
     const group=document.createElement('div'),select=document.createElement('select');group.className='group';select.setAttribute('aria-label',label[selected]);
     actions.forEach((a,j)=>{if(a[0]===selected)select.add(new Option(optionText(a),j));});
     group.append(select,button('선택 확정',()=>act(actions[+select.value])));
@@ -395,4 +425,5 @@ function render(){
   if(window.BoardTv)remote?.drawn?.();else frameMap();
   if(!over&&p.ai&&(!window.BoardTv||remote.tv))timer=setTimeout(()=>act(Catan.ai(state)),remote?.tv?remote.pace():GameSpeed.ms(480));
 }
+islandRelief.preload();
 window.BoardTv?.ready();

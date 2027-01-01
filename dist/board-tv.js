@@ -102,7 +102,7 @@
     return count > before;
   }
   function legal(a) {
-    if (catan) return Array.isArray(a) && Catan.choices(state).some((c) => c.length === a.length && c.every((v, i) => v === a[i]));
+    if (catan) return Array.isArray(a) && Catan.legal(state, a);
     if (!a || typeof a.kind !== "string" || (a.i != null && (!Number.isInteger(a.i) || a.i < 0))) return false;
     // A market already refreshed this turn stays refreshed, and a refresh is seen before anything else is chosen.
     if (game === "expedition" && (!!a.refresh !== !!g.stagedRefresh || (a.refresh && String(a.refreshDiscard || []) !== String(g.stagedRefresh)))) return false;
@@ -204,7 +204,6 @@
       remote = { me: view.seat, on: actor() === view.seat, send: submit, actions: view.actions, drawn };
       if (moved) selected = aim = cam = null;
       waiting = false;
-      tradeNews(moved);
     } else {
       g = view.state;
       online = seatOf(view.seat, view.names, view.phones, view.total, view.salt);
@@ -263,6 +262,7 @@
     if (tv && game === "splendor" && g.mode === "posts") g.players.forEach((p, i) => { $("seats").querySelector('[data-seat="' + i + '"] .seatHead small').textContent = "문장 " + p.posts.length + " · 예약 " + p.held.length; });
     if (catan) {
       root.toggleAttribute("data-place", remote.on && locationKinds.includes(selected));
+      root.toggleAttribute("data-victim", !tv && remote.on && state.phase === "victim");
       catanSeats();
       catanMap();
       if (tv) catanMotion();
@@ -271,7 +271,7 @@
     }
     // The bar would give the numbers away while the dice still turn.
     clearTimeout(telling);
-    const hold = tv && catan ? landAt - performance.now() : 0;
+    const hold = tv && catan ? tellAt - performance.now() : 0;
     if (hold > 0) telling = setTimeout(() => api.onStatus?.(status()), hold);
     else api.onStatus?.(status());
   }
@@ -324,10 +324,10 @@
   const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const seatBox = (j, pile = false) => ($("scores").querySelector('[data-seat="' + j + '"]' + (pile ? " .ccPile" : "")) || $("scores")).getBoundingClientRect();
   const tileAt = (j) => {
-    const t = state.tiles[j], svg = document.querySelector("#board svg"), group = svg?.querySelector(":scope > g:last-of-type");
-    const m = group?.getScreenCTM();
-    return m && new DOMPoint(300 + t.x * 55, 277 + t.y * 55 + 14).matrixTransform(m);
+    const t = state.tiles[j], m = mapSvg()?.getScreenCTM(), x = 300 + t.x * 55, y = 277 + t.y * 55;
+    return m && new DOMPoint(...(angled ? islandRelief.point(x, y) : [x, y])).matrixTransform(m);
   };
+  const nodeAt = (v) => { const m = mapSvg()?.getScreenCTM(), x = 300 + v.x * 55, y = 277 + v.y * 55; return m && new DOMPoint(...(angled ? islandRelief.point(x, y) : [x, y])).matrixTransform(m); };
   function fly(node, [x, y], [tx, ty], { delay = 0, ms = 620, from = 1, to = 1, lift = 40, rise = false, land } = {}) {
     node.classList.add("tvFly");
     node.setAttribute("aria-hidden", "true");
@@ -350,29 +350,97 @@
     node.innerHTML = '<svg width="100%" height="100%"><g transform="matrix(' + [m.a, m.b, m.c, m.d, m.e - r.left + pad, m.f - r.top + pad].join(" ") + ')">' + piece.outerHTML + "</g></svg>";
     return { node, r };
   }
-  // What a seat received or gave up since the last roll, shown on its panel until the turn ends.
-  let marks = [], landAt = 0, calmAt = 0;
-  const wait = (ms, land) => { const item = { end() { if (!flying.delete(item)) return; clearTimeout(t); land(); } }, t = setTimeout(() => item.end(), ms); flying.add(item); };
-  function markOf(r, n) {
-    const e = Object.assign(document.createElement("span"), { className: "tvGot" });
-    e.append(r < 0 ? CatanCards.pile(1, "카드") : CatanCards.resource(r, Catan.resources[r], null), Object.assign(document.createElement("b"), { textContent: (n > 0 ? "+" : "−") + Math.abs(n) }));
+  // A card as one flat picture: a real card (two images, blended shades, shadows) costs the frames of a whole flight.
+  // It is drawn large, so that what flies only ever gets smaller. r: the resource, -1 for the back.
+  const faces = new Map();
+  function face(r) {
+    if (faces.has(r)) return faces.get(r);
+    CatanCards.sprite();
+    const c = document.createElement("canvas"), x = c.getContext("2d"), W = (c.width = 192), H = (c.height = 268), f = { c, copies: [] };
+    faces.set(r, f);
+    const card = r < 0 ? null : CatanCards.resource(r, Catan.resources[r], null), img = new Image(), symbol = $(r < 0 ? "ccBack" : "ccRes" + r);
+    const paint = (picture) => {
+      x.fillStyle = r < 0 ? "#123f41" : "#fff8e6";
+      x.beginPath(); x.roundRect(0, 0, W, H, 18); x.fill();
+      x.save();
+      x.beginPath(); x.roundRect(9, 9, W - 18, r < 0 ? H - 18 : 200, 11); x.clip();
+      if (picture) { const h = r < 0 ? H - 18 : 200, w = W - 18, k = Math.max(w / picture.width, h / picture.height); x.drawImage(picture, 9 + (w - picture.width * k) / 2, 9 + (h - picture.height * k) / 2, picture.width * k, picture.height * k); }
+      x.restore();
+      if (r >= 0) { x.fillStyle = "#2c2114"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 44px system-ui,sans-serif"; x.fillText(Catan.resources[r], W / 2, 239); }
+      x.strokeStyle = "#1a120b"; x.lineWidth = 4; x.beginPath(); x.roundRect(2, 2, W - 4, H - 4, 16); x.stroke();
+      for (const copy of f.copies.splice(0)) copy.getContext("2d").drawImage(c, 0, 0);
+      f.done = true;
+    };
+    img.onload = () => paint(img);
+    img.onerror = () => { paint(null); faces.delete(r); }; // asked for again with the next card
+    const own = card?.querySelector("img.ccPic");
+    const [, , w, h] = (symbol.getAttribute("viewBox") || "0 0 60 60").split(" ");
+    img.src = own ? own.src : "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + " " + h + '" width="' + w * 4 + '" height="' + h * 4 + '"><defs>' + $("ccSprite").querySelector("defs").innerHTML + "</defs>" + symbol.innerHTML + "</svg>");
+    return f;
+  }
+  if (tv && catan) addEventListener("load", () => setTimeout(() => { for (let r = -1; r < 5; r++) quietly(() => face(r)); }, 600));
+  function flatCard(r) {
+    const f = face(r), e = Object.assign(document.createElement("canvas"), { className: "tvCard", width: 192, height: 268 });
+    f.done ? e.getContext("2d").drawImage(f.c, 0, 0) : f.copies.push(e);
     return e;
   }
-  function paintMarks() {
-    marks.forEach((m, j) => $("scores").querySelector('[data-seat="' + j + '"] .tvGain')?.replaceChildren(...Object.entries(m).filter(([, n]) => n).map(([r, n]) => markOf(+r, n))));
+  // What a seat received or gave up since the last roll, shown on its panel until the turn ends.
+  // tellAt: the dice lie still. landAt: everything they gave has arrived, and the phones hear of it. calmAt: nothing moves.
+  let marks = [], tellAt = 0, landAt = 0, calmAt = 0;
+  const wait = (ms, land) => { const item = { end() { if (!flying.delete(item)) return; clearTimeout(t); land(); } }, t = setTimeout(() => item.end(), ms); flying.add(item); };
+  const seatOn = (j) => $("scores").querySelector('[data-seat="' + j + '"]');
+  function markOf(r, n) {
+    const e = Object.assign(document.createElement("span"), { className: "tvGot" });
+    e.append(flatCard(r), Object.assign(document.createElement("b"), { textContent: (n > 0 ? "+" : "−") + Math.abs(n) }));
+    return e;
   }
+  const paintMark = (j) => seatOn(j)?.querySelector(".tvGain").replaceChildren(...Object.entries(marks[j] || {}).filter(([, n]) => n).map(([r, n]) => markOf(+r, n)));
+  const paintMarks = () => marks.forEach((_, j) => paintMark(j));
   // The count on a pile stays what it was until the card has really arrived. It belongs to this drawing of the seats.
   function counter(j, n) {
-    const badge = $("scores").querySelector('[data-seat="' + j + '"] .ccPile .ccCount'), seat = $("scores").querySelector('[data-seat="' + j + '"]');
+    const seat = seatOn(j), badge = seat?.querySelector(".ccPile .ccCount"), flash = seat?.querySelector(".tvFlash");
     const show = () => { if (badge) badge.textContent = n; };
     show();
     return (d, r) => {
       n += d;
       show();
       (marks[j] ??= {})[r] = (marks[j][r] || 0) + d;
-      if (seat?.isConnected) paintMarks();
-      seat?.animate([{ filter: "brightness(1.55)" }, { filter: "none" }], { duration: 420 });
+      if (seat?.isConnected) paintMark(j);
+      flash?.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 420 });
     };
+  }
+  // The land the dice chose, lit while the rest of the island goes dark. Returns a function that puts the lights on again.
+  function lightUp(tiles, delay) {
+    const svg = mapSvg(), map = document.querySelector(".map"), r = svg.getBoundingClientRect(), m = map.getBoundingClientRect(), box = document.createElement("div");
+    const hole = tiles.map((t) => islandRelief.hexagon(300 + t.x * 55, 277 + t.y * 55, 53, angled)).join("");
+    box.className = "tvGlow";
+    box.setAttribute("aria-hidden", "true");
+    Object.assign(box.style, { left: r.left - m.left + "px", top: r.top - m.top + "px", width: r.width + "px", height: r.height + "px" });
+    box.innerHTML = '<svg viewBox="' + svg.getAttribute("viewBox") + '"><path d="M-900-900H1500V1500H-900Z' + hole + '" fill="#03100e" fill-opacity=".62" fill-rule="evenodd"/><path d="' + hole + '" fill="#fff2a8" fill-opacity=".16" stroke="#3a2403" stroke-width="7" stroke-linejoin="round"/><path d="' + hole + '" fill="none" stroke="#ffe27a" stroke-width="4" stroke-linejoin="round"/></svg>';
+    map.append(box);
+    box.animate([{ opacity: 0 }, { opacity: 1, offset: .35 }, { opacity: .55, offset: .6 }, { opacity: 1 }], { duration: GameSpeed.ms(430), delay, fill: "both" });
+    return () => { const away = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" }); away.onfinish = () => box.remove(); };
+  }
+  // A ring around a building, in its owner's colour: it appears with the others and beats when its card leaves.
+  function ring(v, delay) {
+    const at = nodeAt(v), e = document.createElement("div"), m = mapSvg().getScreenCTM(), map = document.querySelector(".map"), r = map.getBoundingClientRect();
+    e.className = "tvRing";
+    e.setAttribute("aria-hidden", "true");
+    e.style.setProperty("--d", (44 * m.a).toFixed(1));
+    e.style.setProperty("--seat", colors[v.owner]);
+    e.style.translate = at.x - r.left + "px " + (at.y - r.top) + "px";
+    map.append(e);
+    // The building itself stands in the light too.
+    const copy = copyOf(document.querySelector('#board [data-node="' + state.nodes.indexOf(v) + '"]')), lit = copy?.node;
+    if (lit) {
+      lit.className = "tvLit";
+      Object.assign(lit.style, { left: copy.r.left - 4 - r.left + "px", top: copy.r.top - 4 - r.top + "px" });
+      map.append(lit);
+      lit.animate([{ opacity: 0, transform: "scale(1.5)" }, { opacity: 1, transform: "scale(1.12)" }], { duration: GameSpeed.ms(230), delay, fill: "both" });
+    }
+    e.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(.9)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: GameSpeed.ms(230), delay, fill: "both" });
+    const beat = (x, a, b) => x?.animate([{ transform: "scale(" + a + ")" }, { transform: "scale(" + b + ")", offset: .35 }, { transform: "scale(" + a + ")" }], { duration: GameSpeed.ms(230) });
+    return { beat: () => { beat(e, 1, 1.4); beat(lit, 1.12, 1.4); }, away: () => { e.remove(); lit?.remove(); } };
   }
   // Two dice thrown onto the middle of the table: each tumbles on its own way, bounces twice and shows its number.
   const FACING = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
@@ -411,24 +479,24 @@
       ], { duration: end });
     });
     run(box.querySelector(".tvSum"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.15)", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: ms });
-    const hold = ms + Math.max(700, ms * .5);
+    const hold = ms + Math.max(650, GameSpeed.ms(480));
     run(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: hold });
     wait(hold + 240, () => { motions.forEach((m) => m.cancel()); box.remove(); });
-    return ms + 420;
+    return { still: ms + 200, gone: hold + 120 };
   }
   // A card pulled out of one hand, held up for everybody over the map, and put into the top of another.
   function carry(j, to, r, lane, delay, ms, done) {
     const a = seatBox(j, true), b = seatBox(to, true), node = Object.assign(document.createElement("div"), { className: "tvFly tvCarry" });
-    node.append(r < 0 ? CatanCards.pile(1, "카드") : CatanCards.resource(r, Catan.resources[r], null), Object.assign(document.createElement("small"), { textContent: state.players[j].name + " → " + state.players[to].name }));
+    node.append(flatCard(r), Object.assign(document.createElement("small"), { textContent: state.players[j].name + " → " + state.players[to].name }));
     node.style.setProperty("--seat", colors[j]);
     document.body.append(node);
     const w = node.offsetWidth / 2, h = node.offsetHeight / 2, [ax, ay] = centre(a), [bx, by] = centre(b), map = document.querySelector(".map").getBoundingClientRect();
-    const beside = map.right <= a.left + 4, out = (x, y) => (beside ? [map.right - w * (2.6 + lane * 4.6), Math.min(innerHeight - h * 2.2, Math.max(h * 2.2, y))] : [x, map.bottom - h * 2.4]);
+    const beside = map.right <= a.left + 4, out = (x, y) => (beside ? [map.right - w * (1.3 + lane * 2.3), Math.min(innerHeight - h * 1.1, Math.max(h * 1.1, y))] : [x, map.bottom - h * 1.2]);
     const at = ([x, y], k) => "translate(" + (x - w) + "px," + (y - h) + "px) scale(" + k + ")", [ox, oy] = out(ax, ay), [tx, ty] = out(bx, by);
     const motion = node.animate([
-      { transform: at([ax, ay], .7), opacity: 0 }, { transform: at([ax, ay - a.height * .55], .9), opacity: 1, offset: .12, easing: "ease-in-out" },
-      { transform: at([ox, oy], 2), offset: .32 }, { transform: at([ox, oy], 2), offset: .48, easing: "ease-in-out" },
-      { transform: at([tx, ty], 2), offset: .74, easing: "ease-in-out" }, { transform: at([bx, by - b.height * .75], 1), offset: .9 }, { transform: at([bx, by], .7) },
+      { transform: at([ax, ay], .35), opacity: 0 }, { transform: at([ax, ay - a.height * .55], .45), opacity: 1, offset: .12, easing: "ease-in-out" },
+      { transform: at([ox, oy], 1), offset: .32 }, { transform: at([ox, oy], 1), offset: .48, easing: "ease-in-out" },
+      { transform: at([tx, ty], 1), offset: .74, easing: "ease-in-out" }, { transform: at([bx, by - b.height * .75], .5), offset: .9 }, { transform: at([bx, by], .35) },
     ], { duration: ms, delay, fill: "both" });
     const item = { end() { if (!flying.delete(item)) return; motion.cancel(); node.remove(); done?.(); } };
     flying.add(item);
@@ -443,12 +511,12 @@
     island = now;
     if (!was || was.salt !== now.salt || was.moves === now.moves) { if (was?.salt !== now.salt) marks = []; else paintMarks(); return; }
     for (const item of [...flying]) item.end();
-    landAt = calmAt = 0;
+    tellAt = landAt = calmAt = 0;
     const rolled = !was.dice && !!now.dice;
     if (rolled || !now.dice) marks = [];
     paintMarks();
     if (api.fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-    const ms = Math.min(1100, GameSpeed.ms(560)), start = performance.now();
+    const ms = GameSpeed.ms(480), start = performance.now();
     let end = 0;
     const until = (t) => { end = Math.max(end, t); };
     // A new piece leaves its owner's seat and is set down on the island.
@@ -465,16 +533,22 @@
     place("node", was.nodes, now.nodes);
     let after = 0;
     if (was.tile !== now.tile && was.tile >= 0 && now.tile >= 0) {
-      const a = tileAt(was.tile), b = tileAt(now.tile);
-      if (a && b) { fly(Object.assign(document.createElement("div"), { className: "tvThief", textContent: "도둑" }), [a.x, a.y], [b.x, b.y], { ms: ms * 1.2, from: 1.25, to: 1.25, lift: 60 }); after = ms * 1.2 + 150; until(after); }
+      const a = tileAt(was.tile), b = tileAt(now.tile), piece = document.querySelector('#board [data-thief="' + now.tile + '"]'), copy = piece && copyOf(piece);
+      if (a && b && copy) {
+        const [x, y] = centre(copy.r), time = ms * 1.6;
+        piece.style.visibility = "hidden";
+        fly(copy.node, [x + a.x - b.x, y + a.y - b.y], [x, y], { ms: time, from: 1.15, lift: 80, land: () => { piece.style.visibility = ""; } });
+        after = time + 150;
+        until(after);
+      }
     }
     if (rolled) {
-      const corner = $("tvDice");
+      const corner = $("tvDice"), t = throwDice(s.dice, s.turn, Math.max(900, GameSpeed.ms(1050)));
       corner.style.visibility = "hidden";
-      after = throwDice(s.dice, s.turn, Math.min(1900, Math.max(1000, GameSpeed.ms(900))));
-      landAt = start + after;
-      wait(after, () => { corner.style.visibility = ""; });
-      until(after + 500);
+      after = t.gone;
+      tellAt = start + t.still;
+      wait(t.still, () => { corner.style.visibility = ""; });
+      until(after);
     }
     const gain = now.hands.map((h, j) => h.map((n, r) => n - was.hands[j][r]));
     const give = gain.map((_, j) => (gain[j].some(Boolean) ? counter(j, size(was.hands[j])) : null));
@@ -485,31 +559,46 @@
       if (from < 0 || to < 0) return;
       gain.forEach((g, j) => { for (const sign = Math.sign(g[r]); g[r] && j !== (sign < 0 ? to : from); g[r] -= sign) { if (sign < 0) { passed.push([j, to, r]); gain[to][r] -= 1; } else { passed.push([from, j, r]); gain[from][r] += 1; } } });
     });
-    const long = Math.min(2600, Math.max(1700, GameSpeed.ms(1150))), step = Math.min(420, 2400 / (passed.length || 1));
+    const long = Math.max(1500, GameSpeed.ms(1150)), step = Math.min(GameSpeed.ms(300), GameSpeed.ms(1600) / (passed.length || 1));
     passed.forEach(([j, to, r], k) => {
       const delay = after + k * step, mark = open ? r : -1;
       wait(delay + long * .12, () => give[j](-1, mark));
       carry(j, to, mark, k % 2, delay, long, () => give[to](1, mark));
       until(delay + long);
     });
-    // What the island yields is open to everybody: each card comes from the land that gave it, one player after the other.
+    // What the island yields is open to everybody: the land lights up, then the buildings beside it, and then every card
+    // leaves its building for its owner, one after the other, from the seat at the top to the one at the bottom.
     const yields = [], commodity = { 0: 6, 2: 5, 4: 7 };
-    const reap = (k, owner, times) => {
-      const t = s.tiles[k];
-      for (let n = 0; n < times; n++) for (const r of n ? [commodity[t.res], t.res] : [t.res, commodity[t.res]]) if (r != null && gain[owner][r] > 0) { gain[owner][r] -= 1; yields.push({ k, j: owner, r }); break; }
+    const reap = (k, n, times) => {
+      const t = s.tiles[k], owner = s.nodes[n].owner;
+      for (let i = 0; i < times; i++) for (const r of i ? [commodity[t.res], t.res] : [t.res, commodity[t.res]]) if (r != null && gain[owner][r] > 0) { gain[owner][r] -= 1; yields.push({ n, j: owner, r }); break; }
     };
-    if (rolled) s.tiles.forEach((t, k) => { if (t.num === s.dice[0] + s.dice[1] && k !== s.robber && t.res >= 0) s.nodes.forEach((v) => { if (v.owner >= 0 && v.tiles.includes(k)) reap(k, v.owner, v.level); }); });
-    else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) s.nodes[n].tiles.forEach((k) => reap(k, s.nodes[n].owner, 1)); });
-    const order = (j) => (j - s.turn + s.players.length) % s.players.length, pause = Math.min(GameSpeed.ms(110), 2200 / (yields.length || 1));
-    yields.sort((a, b) => order(a.j) - order(b.j)).forEach(({ k, j, r }, n) => {
-      const at = tileAt(k);
-      if (!at) return give[j](1, r);
-      const token = Object.assign(document.createElement("div"), { className: "tvYield" }), delay = after + n * pause + order(j) * 120;
-      token.style.setProperty("--seat", colors[j]);
-      token.append(CatanCards.resource(r, Catan.resources[r], null));
-      fly(token, [at.x, at.y], centre(seatBox(j, true)), { delay, ms: ms * 1.5, from: 1.5, to: .8, lift: 44, rise: true, land: () => give[j](1, r) });
-      until(delay + ms * 1.5 + 200);
+    const total = s.dice[0] + s.dice[1], chosen = rolled && total !== 7 ? s.tiles.filter((t, k) => t.num === total && k !== s.robber && t.res >= 0) : [];
+    if (rolled) chosen.forEach((t) => { const k = s.tiles.indexOf(t); s.nodes.forEach((v, n) => { if (v.owner >= 0 && v.tiles.includes(k)) reap(k, n, v.level); }); });
+    else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) { s.nodes[n].tiles.forEach((k) => reap(k, n, 1)); after = ms + 90; } });
+    const rings = new Map();
+    let dark = null;
+    if (chosen.length && mapSvg()) {
+      wait(after, () => { dark = lightUp(chosen, 0); }); // made when it is needed: the throw has the first frames for itself
+      after += GameSpeed.ms(620);
+      const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
+      wait(after, () => beside.forEach((v) => rings.set(v, ring(v, 0))));
+      if (beside.length) after += GameSpeed.ms(560);
+    }
+    const pace = Math.min(GameSpeed.ms(330), GameSpeed.ms(3200) / (yields.length || 1)), flight = GameSpeed.ms(430);
+    let last = -1, at = after;
+    yields.sort((a, b) => a.j - b.j).forEach(({ n, j, r }) => {
+      const v = s.nodes[n], from = nodeAt(v);
+      if (last >= 0) at += pace + (j === last ? 0 : pace * .6);
+      last = j;
+      if (!from) return give[j](1, r);
+      wait(at, () => rings.get(v)?.beat());
+      fly(flatCard(r), [from.x, from.y - 14], centre(seatBox(j, true)), { delay: at - 90, ms: flight, from: .8, to: .38, lift: 50, rise: true, land: () => give[j](1, r) });
+      until(at + flight + 120);
+      after = at + flight + 120;
     });
+    if (chosen.length) { until(after); wait(after, () => { dark?.(); rings.forEach((v) => v.away()); }); }
+    if (rolled) landAt = start + Math.max(after, end);
     // Everything else comes from the bank or goes back to it: the panel only says how many.
     gain.forEach((g, j) => g.forEach((n, r) => { if (n) wait(after, () => give[j](n, open || was.phase !== "discard" ? r : -1)); }));
     calmAt = start + end;
@@ -527,100 +616,22 @@
     if (!remote.on && !over()) $("hint").textContent = status().turn + "입니다. 내 차례가 되면 선택이 나타납니다."; // the page's hint speaks to whoever acts
     box.style.setProperty("--seat", colors[j]);
     box.style.setProperty("--ink", inks[j]);
-    box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })));
+    const costs = Object.assign(document.createElement("button"), { type: "button", className: "tvCosts", textContent: "비용 카드", onclick: () => CatanTrade.showCosts(state, j) });
+    box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })), costs);
   }
-  // Trading on the phone, in the place of the map: with whom, which cards, and the key with what became of the offer.
-  // trade: {to: seat or -1 for the bank, give, want, sent, result}
-  let trade = null;
-  const TRADES = ["offer", "bank"];
-  // My offer came back: the panel stays open with the answer, ready for the next one.
-  function tradeNews(moved) {
-    const mine = remote.on && state.phase === "turn";
-    if (!mine && !(state.phase === "offer" && state.offer.from === remote.me)) { trade = null; return; }
-    if (!trade || !mine) return;
-    if (trade.sent) trade.result = !moved ? null : trade.to < 0 ? "done" : /교환 수락$/.test(state.log[0] || "") ? "yes" : "no";
-    trade.sent = false;
-  }
+  // Trading on the phone takes the place of everything else (catan-trade.js draws it).
   function catanTrade() {
-    const s = state, me = remote.me, incoming = s.phase === "offer" && remote.on, el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? "" });
-    if (TRADES.includes(selected)) {
-      const bank = selected === "bank";
-      if (!trade || trade.kind !== selected) trade = { kind: selected, to: bank ? -1 : trade?.to >= 0 ? trade.to : null, give: null, want: null };
-    } else if (selected) trade = null;
+    const incoming = state.phase === "offer" && remote.on, open = incoming || CatanTrade.open || (remote.on && CatanTrade.KINDS.includes(selected));
     let box = $("tvTrade");
-    root.toggleAttribute("data-trade", !!trade || incoming);
+    root.toggleAttribute("data-trade", open);
     root.toggleAttribute("data-incoming", incoming);
-    if (!trade && !incoming) { box?.remove(); return; }
-    if (!box) { box = el("section", ""); box.id = "tvTrade"; box.setAttribute("aria-label", "교환"); document.querySelector("#game .table").append(box); }
-    const person = (j) => { const b = el("button", "who", j < 0 ? "은행·항구" : s.players[j].name); b.type = "button"; if (j >= 0) { b.style.setProperty("--seat", colors[j]); b.style.setProperty("--ink", inks[j]); } return b; };
-    const names = Catan.resources, last = el("div", "tradeDo"), status = el("p", "tradeStatus");
-    status.setAttribute("role", "status");
-    if (incoming) {
-      const o = s.offer, can = actions.some((a) => a[0] === "accept"), who = person(o.from), row = el("div", "tradeCards incoming");
-      who.disabled = true;
-      who.setAttribute("aria-pressed", "true");
-      const side = (title, r, n) => { const d = el("div", "tradeSide"), pick = el("div", "tradePick"); pick.append(CatanCards.resource(r, names[r], n)); d.append(el("h3", "", title), pick); return d; };
-      row.append(side("내가 받는 카드", o.give, 1), el("b", "tradeArrow", "⇄"), side("내가 주는 카드", o.want, 1));
-      const yes = el("button", "primary", "수락"), no = el("button", "", "거절");
-      yes.disabled = !can;
-      yes.onclick = () => act(["accept"]);
-      no.onclick = () => act(["reject"]);
-      status.textContent = can ? names[o.want] + " " + s.players[me].hand[o.want] + "장을 가지고 있습니다." : names[o.want] + " 카드가 없어 수락할 수 없습니다.";
-      last.append(yes, no, status);
-      const top = el("div", "tradeWho");
-      top.append(who, el("span", "", "님의 교환 제안"));
-      box.replaceChildren(top, row, last);
-      return;
-    }
-    const t = trade, mine = actions.filter((a) => TRADES.includes(a[0])), locked = !!t.sent, hand = s.players[me].hand;
-    const fits = (a, skip) => (t.to < 0 ? a[0] === "bank" : a[0] === "offer" && (t.to == null || a[3] === t.to)) && (skip === "give" || t.give == null || a[1] === t.give) && (skip === "want" || t.want == null || a[2] === t.want);
-    const change = (f) => () => { if (locked) return; f(); t.result = null; catanTrade(); };
-    const top = el("div", "tradeWho");
-    for (const j of [...s.players.keys()].filter((j) => j !== me).concat(-1)) {
-      const b = person(j);
-      b.disabled = locked || !mine.some((a) => (j < 0 ? a[0] === "bank" : a[3] === j && a[0] === "offer"));
-      b.setAttribute("aria-pressed", String(t.to === j));
-      b.onclick = change(() => { selected = t.kind = j < 0 ? "bank" : "offer"; t.to = j; if (!mine.some((a) => fits(a))) t.give = t.want = null; });
-      top.append(b);
-    }
-    const close = el("button", "tradeClose", "✕ 닫기");
-    close.onclick = () => { trade = null; selected = null; render(); };
-    close.disabled = locked;
-    top.append(close);
-    const side = (title, key) => {
-      const d = el("div", "tradeSide"), pick = el("div", "tradePick");
-      names.slice(0, hand.length).forEach((name, r) => {
-        const b = CatanCards.resource(r, name, key === "give" ? hand[r] : null, "button"), at = key === "give" ? 1 : 2;
-        b.type = "button";
-        // Any card I can give may be picked, even the one I wished for; the wish then makes way.
-        b.disabled = locked || !mine.some((a) => a[at] === r && (key === "want" ? fits(a, "want") : a[0] === (t.to < 0 ? "bank" : "offer")));
-        b.setAttribute("aria-label", title + " " + name + (key === "give" ? " · 보유 " + hand[r] + "장" : ""));
-        b.setAttribute("aria-pressed", String(t[key] === r));
-        b.onclick = change(() => { t[key] = r; if (key === "give" && t.want === r) t.want = null; });
-        pick.append(b);
-      });
-      const rate = key === "give" && t.to < 0 && mine.find((a) => a[0] === "bank" && a[1] === t.give)?.[3];
-      d.append(el("h3", "", title + (rate ? " · " + rate + "장" : t.to < 0 && key === "give" ? "" : " · 1장")), pick);
-      return d;
-    };
-    const row = el("div", "tradeCards");
-    row.append(side("주는 카드", "give"), el("b", "tradeArrow", "→"), side("받는 카드", "want"));
-    const ready = t.to != null && t.give != null && t.want != null && mine.find((a) => fits(a)), go = el("button", "primary", t.to < 0 ? "교환하기" : "교환 제안");
-    go.disabled = locked || !ready;
-    go.onclick = async () => {
-      t.sent = true;
-      t.result = null;
-      catanTrade();
+    if (!open) { box?.remove(); return; }
+    if (!box) { box = document.createElement("section"); box.id = "tvTrade"; document.querySelector("#game .table").append(box); }
+    CatanTrade.draw(box, { state, me: remote.me, actions, many: true, pick: selected, leave: () => { selected = null; render(); }, async act(a) {
       const from = shown.count;
-      await submit(ready);
-      if (!sending && trade === t && shown.count === from) { t.sent = false; catanTrade(); } // refused on the way
-    };
-    const name = t.to >= 0 && t.to != null ? s.players[t.to].name : "";
-    status.dataset.state = locked ? "wait" : t.result || "";
-    status.textContent = locked ? (t.to < 0 ? "교환하는 중…" : name + " 님의 답을 기다리는 중…") : t.result === "yes" ? "✓ " + name + " 님이 수락했습니다." : t.result === "no" ? "✕ " + name + " 님이 거절했습니다." : t.result === "done" ? "✓ 은행과 교환했습니다."
-      : t.to == null ? "상대를 고르세요." : t.give == null ? "줄 카드를 고르세요." : t.want == null ? "받을 카드를 고르세요." : ready ? "" : "이 조합은 교환할 수 없습니다.";
-    last.append(go, status);
-    box.replaceChildren(top, row, last);
+      await submit(a);
+      if (!sending && CatanTrade.waiting && shown.count === from) { CatanTrade.refused(); catanTrade(); } // refused on the way
+    } });
   }
   // Catan has no table seats of its own beyond a line of points; the shared screen needs what lies before each player.
   function catanSeats() {
@@ -636,11 +647,12 @@
       name.textContent = q.name;
       const held = q.progress ? q.progress.length : sum(q.dev) + sum(q.fresh), secret = q.progress ? "진보" : "발전";
       row.append(CatanCards.pile(sum(q.hand), q.name + " 자원", null, "자원"), CatanCards.pile(held, q.name + " " + secret + " 카드", "#7a5a2c", secret));
-      const facts = tag("tvFacts", "");
+      const facts = tag("tvFacts", ""), won = tag("tvPrizes", "");
       facts.append(...pieces(j).map((t) => tag("", t)), tag("", s.mode === "knights" ? "개선 " + q.tracks.join("·") : "기사 " + q.army));
-      for (const [k, owner] of Object.entries(s.awards)) if (owner === j) facts.append(tag("tvPrize", prizes[k]));
+      for (const [k, owner] of Object.entries(s.awards)) if (owner === j) won.append(CatanTrade.award(s, k, false));
       row.append(facts);
-      seat.append(name, tag("tvGain", ""), tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
+      if (won.firstChild) facts.append(won);
+      seat.append(tag("tvFlash", ""), name, tag("tvGain", ""), tag("tvPoints", Catan.points(s, j, over()) + "점"), row);
       return seat;
     }));
     const dice = $("tvDice") || Object.assign(document.createElement("div"), { id: "tvDice", className: "pipped" });
