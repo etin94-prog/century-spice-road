@@ -22,7 +22,9 @@ const colors=['#edc568','#74c8ca','#f69b82','#c7a9df'];
 const bonusLabel=b=>({move:'무료 항해 +1',upgrade:'건설 후 승급',harvest:'수확 고추 +1',cargo:'적재 +3',points:'승점 타일',crew:'정착민 보너스',fixed:'승점 +3'}[b]??(typeof b==='number'?b+'점':b.startsWith('icon')?benefitNames[+b.at(-1)]+' 문양':b.startsWith('pair')?benefitNames[+b[4]]+'·'+benefitNames[+b[5]]+' 한 쌍':b));
 const goods=(bag,all=false)=>'<span class="goods">'+bag.map((n,t)=>n||all?'<span title="'+info.goods[t]+'" aria-label="'+info.goods[t]+' '+n+'"><i class="cube s'+t+'"></i>'+n+'</span>':'').join('')+'</span>';
 const wordBag=bag=>bag.map((n,i)=>n?info.goods[i]+' '+n:'').filter(Boolean).join(' · ')||'없음';
-const siteName=(t,i)=>t.port?'항구 '+(g.ports.indexOf(i)+1):t.fort?'요새 '+(i+1):edition===2?info.goods[t.suit]+' 섬 '+(i+1):t.name;
+// In TV mode a place goes by the one number the shared screen prints on it (board-tv.js).
+const tvName=(name,i)=>window.BoardTv?name.replace(/ \d+$/,'')+' '+(i+1):name;
+const siteName=(t,i)=>tvName(t.port?'항구 '+(g.ports.indexOf(i)+1):t.fort?'요새 '+(i+1):edition===2?info.goods[t.suit]+' 섬 '+(i+1):t.name,i);
 const flow=recipe=>recipe.split('/').map(s=>goods(unitBag(s))).join(' → ');
 const helpNames=['통','칼','악수'];
 function cardBenefit(c){return c[2]===0?helpNames[c[3]]+' 장소 · 일꾼 1명 할인':c[2]===1?info.goods[c[3]]+' 생산지 · '+info.goods[c[4]]+' +1':c[2]===2?'정착민 +'+c[3]:'탐험 타일 1개 획득';}
@@ -69,7 +71,7 @@ function render(){
   online?.driver?.drawn();
   el('myTitle').textContent=edition===2?'나의 선창':'나의 정착지';
   el('inventory').innerHTML=p.bag.map((n,i)=>'<span><i class="cube s'+i+'"></i> '+info.goods[i]+' '+n+'</span>').join('');
-  el('personal').innerHTML='<b>'+(g.over?'대국 종료':seatName(active)+'의 차례')+'</b><br>'+expScore(g,p)+'점 · '+(edition===2?'교역소 '+total(p.tracks)+'곳':'정착민 '+p.ready+'/'+p.crew+'명')+' · 납품 '+p.won.length+'/'+info.goal+'<br>'+(g.departures?'시작할 섬과 화물을 선택하세요.':edition===2?'목적지 섬이나 항구를 누르세요.':'일할 장소 또는 요새를 누르세요.')+(edition===3&&g.deck.length?'<span class="nextOrder"><small>다음 승점 · '+g.deck.length+'장</small><span class="vpCard" role="img" aria-label="다음 승점 카드 '+g.deck.at(-1)[1]+'점, '+wordBag(unitBag(g.deck.at(-1)[0]))+'"><b>'+g.deck.at(-1)[1]+'점</b>'+goods(unitBag(g.deck.at(-1)[0]))+'</span></span>':'');
+  el('personal').innerHTML='<b>'+(g.over?'대국 종료':seatName(active)+'의 차례')+'</b><br>'+expScore(g,p)+'점 · '+(edition===2?'교역소 '+total(p.tracks)+'곳':'정착민 '+p.ready+'/'+p.crew+'명')+' · 납품 '+p.won.length+'/'+info.goal+'<br>'+(g.departures?'시작할 섬과 화물을 선택하세요.':window.BoardTv?'TV를 보고 갈 곳의 번호를 누르세요.':edition===2?'목적지 섬이나 항구를 누르세요.':'일할 장소 또는 요새를 누르세요.')+(edition===3&&g.deck.length?'<span class="nextOrder"><small>다음 승점 · '+g.deck.length+'장</small><span class="vpCard" role="img" aria-label="다음 승점 카드 '+g.deck.at(-1)[1]+'점, '+wordBag(unitBag(g.deck.at(-1)[0]))+'"><b>'+g.deck.at(-1)[1]+'점</b>'+goods(unitBag(g.deck.at(-1)[0]))+'</span></span>':'');
   el('workerPool').hidden=edition!==3;
   el('workerPool').textContent='♟ '+p.ready+'명 · 끌어 배치';
   el('rest').hidden=edition!==3;el('rest').disabled=!myTurn()||p.ready===p.crew;

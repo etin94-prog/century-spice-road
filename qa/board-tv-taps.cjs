@@ -1,11 +1,11 @@
 // TV mode of Splendor, Century and Catan without Firebase: the shared screen and two phones as frames of one test page,
-// every choice tapped on a phone. node qa/board-tv-taps.cjs [shots folder]
+// every choice tapped on a phone. node qa/board-tv-taps.cjs [shots folder or -] [part of a table name, e.g. spice]
 //   - my reserved card lies face up on my phone only, and is bought there,
 //   - taking gems, playing a merchant card, sailing, placing a settler, the staged market refresh and building in Catan,
 //   - the shared screen answers no tap that would choose, both screens fit without scrolling sideways, and nothing errors.
 const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const root = path.join(__dirname, "../dist"), shots = process.argv[2];
+const root = path.join(__dirname, "../dist"), shots = process.argv[2] === "-" ? "" : process.argv[2], only = process.argv[3];
 const types = { mjs: "text/javascript", js: "text/javascript", css: "text/css", html: "text/html; charset=utf-8", json: "application/json", webp: "image/webp", png: "image/png", svg: "image/svg+xml" };
 const server = http.createServer((q, r) => {
   const name = decodeURIComponent(new URL(q.url, "http://x").pathname);
@@ -23,6 +23,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   let done = 0;
   // One table: [width, height] is the phone's screen.
   async function table(name, page, variant, total, [w, h], play, motion) {
+    if (only && !name.includes(only)) return;
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true, isMobile: false, reducedMotion: motion ? "no-preference" : "reduce" }), p = await context.newPage();
     p.setDefaultTimeout(8000);
     p.on("pageerror", (e) => errors.push(name + ": " + e.message));
@@ -186,6 +187,17 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.shot("tv-card", "tv");
     assert.equal(await x.tv.evaluate(() => JSON.stringify(g.players.map((p) => p.tokens))) === mine || (await x.count()) > n, true);
   };
+  // Century: the phone shows no card of the table, only its number, and every number is on the shared screen once.
+  const numbers = async (x) => {
+    const on = await x.tv.evaluate(() => [...document.querySelectorAll("[data-no]")].map((e) => (e.closest("[data-island]") ? "s" : "") + e.dataset.no));
+    assert.equal(new Set(on).size, on.length, "a number appears twice");
+    for (const pad of x.pads) {
+      const keys = await pad.evaluate(() => ({ nos: [...document.querySelectorAll("#tvKeys [data-key]")].map((e) => e.dataset.key), seen: [...document.querySelectorAll("#orders .card, #merchants .card, #atlas [data-site]:not([data-own])")].filter((e) => e.getClientRects().length).length, flat: [...document.querySelectorAll("#tvKeys button")].filter((e) => e.offsetHeight < 44 || e.offsetWidth < 44).length }));
+      assert(keys.nos.length > 5);
+      assert.deepEqual(keys.nos.filter((n) => !on.includes(n)), [], "a key without its number on the TV");
+      assert.deepEqual([keys.seen, keys.flat], [0, 0]);
+    }
+  };
   const refused = async (x) => {
     // Another seat's turn: the phone sends nothing.
     const before = await x.p.evaluate(() => sent.length), other = 1 - (await x.actor());
@@ -207,6 +219,48 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       assert.notEqual(await x.tv.evaluate(() => g.players[0].bag.join()), bag);
       if (k) await x.p.waitForTimeout(700);
       await x.shot("tv", "tv");
+      await numbers(x);
+      // Number 6 is the free merchant: what the TV shows under it joins my hand, face up on my phone only.
+      await x.until(0);
+      await x.show("pad0");
+      const first = await x.tv.evaluate(() => { const i = [...document.querySelectorAll("#merchants .card")].findIndex((e) => e.dataset.no === "6"); return JSON.stringify([g.market[i].cost, g.market[i].gain, g.market[i].up]); });
+      let m = await x.count();
+      await x.pads[0].locator('#tvKeys [data-key="6"]').tap();
+      await x.moved(m);
+      assert.equal(await x.tv.evaluate(() => { const c = g.players[0].hand.at(-1); return JSON.stringify([c.cost, c.gain, c.up]); }), first);
+      // Number 2 is the second order; one I cannot pay is refused, one I can pay is delivered and lies in my shelf.
+      await x.until(0);
+      await x.tv.evaluate(() => { g.players[0].bag = [0, 0, 0, 0]; });
+      await x.p.evaluate(() => push());
+      m = await x.count();
+      await x.pads[0].locator('#tvKeys [data-key="2"]').tap();
+      await x.p.waitForTimeout(150);
+      assert.equal(await x.count(), m);
+      const points = await x.tv.evaluate(() => { g.players[0].bag = g.orders[1].cost.slice(); render(); return g.orders[1].vp; });
+      await x.p.evaluate(() => push());
+      assert(await x.pads[0].locator('#tvKeys [data-key="2"].can').count());
+      await x.pads[0].locator('#tvKeys [data-key="2"]').tap();
+      await x.moved(m);
+      assert.equal(await x.tv.evaluate(() => g.players[0].won.at(-1).vp), points);
+      await x.pads[0].locator("#tvOwn .won .card").waitFor();
+      // A price to choose: the dialog names the number and does not repeat the card's picture.
+      await x.until(0);
+      await x.tv.evaluate(() => { g.players[0].bag = [2, 2, 2, 0]; render(); });
+      await x.p.evaluate(() => push());
+      await x.shot("mine", "pad0");
+      await x.pads[0].locator('#tvKeys [data-key="8"]').tap();
+      assert.match(await x.pads[0].locator("#modal[open] #title").textContent(), /^8번 · /);
+      assert.equal(await x.pads[0].locator("#modal .detailFace").isVisible(), false);
+      await x.shot("pay", "pad0");
+      m = await x.count();
+      for (let i = 0; i < 2; i++) await x.pads[0].locator('#modal [data-pick="pay"]:enabled').first().tap();
+      await x.pads[0].locator("#modal #confirm:enabled").tap();
+      await x.moved(m);
+      // A long game: many cards in every pile still fit across the phone.
+      await x.until(0);
+      await x.tv.evaluate(() => { const c = (n) => MERCHANTS.slice(n, n + 5).map((m) => structuredClone(m)), p = g.players[0]; p.hand = c(0).concat(c(9)); p.used = c(20); p.won = POINTS.slice(0, 4).map((o) => structuredClone(o)); p.gold = 1; p.silver = 2; p.bag = [3, 2, 1, 4]; });
+      await x.p.evaluate(() => push());
+      await x.shot("late", "pad0");
       // The merchants under this hand stay unknown to the other phone.
       assert.equal(await x.pads[1].evaluate(() => new Set(g.players[0].hand.map((c) => JSON.stringify(c))).size <= 1), true);
       await refused(x);
@@ -215,32 +269,58 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await x.until(0);
       await x.show("pad0");
       const n = await x.count(), site = await x.pads[0].evaluate(() => chooseMove(g).i);
-      await x.pads[0].locator('#atlas [data-site="' + site + '"]').tap();
+      await numbers(x);
+      await x.shot("start", "pad0");
+      await x.pads[0].locator('#tvKeys [data-key="' + (site + 1) + '"]').tap();
+      assert((await x.pads[0].locator("#modal[open] #title").textContent()).startsWith(site + 1 + "번 · "));
       await x.shot("choice", "pad0");
       assert.equal(await x.pads[0].locator("#modal[open] #body button, #modal[open] #body input").count() > 0, true);
       await x.pads[0].evaluate(() => { el("modal").close(); const { value, ...m } = chooseMove(g); advance(m); });
       await x.moved(n);
+      await x.p.waitForTimeout(v === "2" ? 3500 : 0);
+      await x.shot("tv", "tv");
+      await x.tv.evaluate((v) => { const p = g.players[0]; p.won = (v === "2" ? portOrders : colonyOrders).slice(0, v === "2" ? 3 : 7); p.bonus = v === "2" ? ["move", "cargo"] : ["icon0", "crew"]; p.bag = [4, 3, 2, 1]; }, v);
+      await x.p.evaluate(() => push());
+      await x.shot("late", "pad0");
       await x.show("tv");
       const now = await x.count();
       await x.tv.locator("#atlas .site").first().dispatchEvent("click");
       assert.equal(await x.tv.locator("#modal[open]").count(), 0);
       assert.equal(await x.count() >= now, true);
     }, v === "2")),
+    // My own merchants stay on the phone as cards and are played there.
+    ...[[390, 760], [844, 340]].map((size) => () => table("hand-12-" + size[0], "expedition.html?combo=12", "12", 2, size, async (x) => {
+      const pad = x.pads[0];
+      for (let i = 0; i < 12 && !(await x.tv.evaluate(() => !g.departures && g.turn === 0)); i++) { await x.p.evaluate(() => tv.auto()); await x.p.waitForTimeout(20); }
+      await x.show("pad0");
+      await numbers(x);
+      await x.shot("tv", "tv");
+      await x.shot("mine", "pad0");
+      await x.show("pad0");
+      assert.equal(await pad.locator("#atlas [data-own]:visible").count(), await pad.evaluate(() => myPlayer().hand.length));
+      const n = await x.count();
+      await pad.locator("#atlas [data-own]").first().tap();
+      assert.doesNotMatch(await pad.locator("#modal[open] #title").textContent(), /번 · /);
+      await pad.locator("#modal[open] [data-option]").first().tap();
+      await x.moved(n);
+    })),
     ...["13", "123"].map((v) => () => table("refresh-" + v, "expedition.html?combo=" + v, v, 2, v === "13" ? [390, 760] : [844, 340], async (x) => {
       const pad = x.pads[0];
       for (let i = 0; i < 12 && !(await x.tv.evaluate(() => !g.departures && g.turn === 0 && mixSites(g).some((t, k) => t.special === "refresh" && mixOptions(g, k).length))); i++) { await x.p.evaluate(() => tv.auto()); await x.p.waitForTimeout(20); }
       await x.show("pad0");
       const cards = await x.tv.evaluate(() => g.market.join());
-      await pad.locator('#mixTabs [data-tab="cards"]').tap();
+      await numbers(x);
       const site = await pad.evaluate(() => mixSites(g).findIndex((t) => t.special === "refresh"));
       let n = await x.count();
-      await pad.locator('#atlas [data-site="' + site + '"]').tap();
+      await pad.locator('#tvKeys [data-key="' + (site + 1) + '"]').tap();
       await pad.locator("#modal[open] #body button").first().tap();
       await x.moved(n);
       assert(await pad.evaluate(() => mixRefresh && !!g.stagedRefresh && myTurn()));
       assert.notEqual(await pad.evaluate(() => mixPreview().market.join()), cards);
       await x.shot("fresh", "pad0");
       await x.shot("fresh-tv", "tv");
+      await numbers(x);
+      await x.show("pad0");
       // The added turn still belongs to the same phone, and uses the refreshed market.
       n = await x.count();
       await pad.evaluate(() => { const b = structuredClone(g), d = b.stagedRefresh; delete b.stagedRefresh; refreshMarket(b, d); const { value, ...m } = chooseMove(b); advance({ ...m, refresh: true, refreshDiscard: d }); });
@@ -278,7 +358,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     ...["classic", "sea", "knights"].map((mode) => () => table("life-" + mode, "catan.html", mode, 4, [390, 760], life, true)),
   ];
   // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.
-  jobs.push(async () => {
+  if (!only) jobs.push(async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }), p = await context.newPage();
     p.setDefaultTimeout(8000);
     p.on("pageerror", (e) => errors.push("pips: " + e.message));

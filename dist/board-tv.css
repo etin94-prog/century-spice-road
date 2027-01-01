@@ -145,17 +145,7 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 [data-table=spice][data-tv] .marketmat .recipe{font-size:17px}
 [data-table=spice][data-tv] .marketmat .cube{width:14px;height:14px}
 [data-table=spice][data-tv] .marketmat .illustration small{font-size:18px}
-@media (orientation:landscape){
-  [data-table=spice][data-pad] main{grid-template:minmax(0,1fr)/minmax(300px,1fr) minmax(0,1.15fr);gap:8px;padding:5px 7px}
-  html[data-table=spice][data-pad] main>.caravan{grid-area:1/1;grid-template-columns:minmax(0,1fr) max-content}
-  html[data-table=spice][data-pad] .caravan .head:has(#rest){min-width:max-content;overflow:visible}
-  [data-table=spice][data-pad] main>.marketmat{grid-area:1/2}
-}
 @media (orientation:portrait){
-  [data-table=spice][data-pad] main{display:flex;flex-direction:column;gap:8px;padding:6px;overflow-y:auto}
-  [data-table=spice][data-pad] main>*{flex:none;margin:0}
-  [data-table=spice][data-pad] main>.caravan{order:1}
-  [data-table=spice][data-pad] main>.marketmat{order:2}
   [data-table=spice][data-tv] main{grid-template-rows:184px minmax(0,1fr)}
   [data-table=spice][data-tv] #rival{grid-auto-flow:row;grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:minmax(0,1fr)}
   [data-table=spice][data-tv] .marketmat{display:grid;grid-template-rows:auto minmax(0,1fr) auto minmax(0,1fr)}
@@ -204,27 +194,91 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
   [data-tv] .exp [data-atlas].comboGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
   [data-tv]:is([data-board="13"],[data-board="123"]) .exp [data-atlas].comboGrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))!important}
 }
-/* The phone: my goods and orders before the map, the other seats only on the shared screen. */
-[data-table=expedition][data-pad] .exp #seats{display:none}
-[data-table=expedition][data-pad] #tvStore{display:grid;gap:3px;margin:4px 0;font-size:13px;line-height:1.3;color:#24473d}
-[data-table=expedition][data-pad] #tvStore span{padding:3px 7px;border-radius:6px;background:#fff8e4;box-shadow:inset 0 1px 2px #0002}
-[data-table=expedition][data-pad] #inventory span{font-size:15px;font-weight:700}
+/* ---- Century, all editions: numbers on the shared screen, the same numbers as keys on the phone ---- */
+[data-tv] :is(#orders,#merchants)>.card{position:relative}
+[data-tv] :is(#orders,#merchants)>.card[data-no]::before,[data-tv] .site strong[data-no]::before{content:attr(data-no);pointer-events:none;box-sizing:border-box;display:inline-grid;place-items:center;border:2px solid #4a2508;border-radius:999px;background:#ffcf4d;color:#2b1404;font:800 24px/1 system-ui,sans-serif;text-shadow:none;box-shadow:0 0 0 2px #fff6dc,0 2px 6px #000b}
+[data-tv] :is(#orders,#merchants)>.card[data-no]::before{position:absolute;z-index:5;left:50%;top:5px;translate:-50%;min-width:36px;height:36px;padding:0 7px}
+[data-tv] .site strong[data-no]::before{min-width:23px;height:20px;margin:0 5px 0 1px;padding:0 4px;font-size:16px;letter-spacing:0;border-width:1px;vertical-align:1px;box-shadow:0 0 0 1px #fff6dc,0 1px 4px #000b}
+[data-tv][data-board="123"] #atlas .site strong{font-size:13px;line-height:1;letter-spacing:-.07em}
+[data-tv][data-board="123"] #atlas .site strong[data-no]::before{min-width:19px;height:16px;margin:0 2px 0 0;padding:0 2px;font-size:13px}
+[data-tv][data-board="123"] #atlas .site{gap:0;padding:1px 2px}[data-tv][data-board="123"] #atlas .site :is(.cardTileEffect,small){font-size:12px;line-height:1.02;letter-spacing:-.03em}
+[data-tv] .comboMap .site strong[data-no]::before{background:#8fd6ff;color:#04233a;border-color:#0b3a5c}
+
+[data-pad] .marketmat,[data-table=expedition][data-pad] .exp :is(#seats,#mixTabs,#workerPool,.nextOrder),html[data-table=expedition][data-pad]:not([data-cards]) .exp #atlas,[data-pad] .exp #atlas .site:not([data-own]),[data-pad][data-picked] #modal .detailFace{display:none!important}
+#tvKeys{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:7px;padding:7px 8px 9px;border:1px solid #92784d;border-radius:10px;background:#0f2d29;color:#f9ecd0}
+#tvKeys h2{margin:0;font:700 15px/1.2 system-ui,sans-serif;color:#ffd985}
+#tvKeys h3{margin:0 0 4px;font:600 13px/1.2 system-ui,sans-serif;color:#d9cfae}
+.tvNos{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
+.tvNos button{min-width:0;min-height:54px;margin:0;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #6d6a50;border-radius:10px;background:#21443d;color:#c9c6ad;box-shadow:none}
+.tvNos b{font:800 23px/1 system-ui,sans-serif}
+.tvNos small{font-size:12px;line-height:1.1;color:inherit;text-align:center;word-break:keep-all}
+.tvNos .can{border:2px solid #fff0c0;background:#ffcf4d;color:#2b1404;box-shadow:0 2px 0 #7c5310}
+.tvGroup.sea .can{background:#8fd6ff;color:#04233a;border-color:#e4f5ff;box-shadow:0 2px 0 #235a7d}
+.tvNos button:active{translate:0 2px;box-shadow:none}
+.tvNos button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.tvMine{margin:0}
+.tvMine>h3{display:flex;align-items:center;gap:5px;margin:0 0 3px;font:600 13px/1.25 system-ui,sans-serif}
+
+/* Century I on the phone: my spices and my cards, all of them in sight */
+[data-table=spice][data-pad] main{display:grid;gap:7px;padding:6px}
+html[data-table=spice][data-pad] main>.caravan{grid-area:1/1;display:flex;flex-direction:column;gap:5px;margin:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 8px}
+html[data-table=spice][data-pad] .caravan>*{flex:none;margin:0}
+html[data-table=spice][data-pad] .caravan .head{width:auto;min-width:0;display:flex;align-items:center;justify-content:space-between}
+html[data-table=spice][data-pad] .caravan #handTitle{display:block;font-size:15px}
+html[data-table=spice][data-pad] .caravan #rest{min-height:44px;font-size:15px}
+html[data-table=spice][data-pad] .caravan #myTable{display:none}
+html[data-table=spice][data-pad] .caravan #bag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+html[data-table=spice][data-pad] .caravan #bag .stock b{font-size:22px}
+html[data-table=spice][data-pad] .caravan #bag .stock small{font-size:12px}
+html[data-table=spice][data-pad] .caravan #bag .cube{width:18px;height:18px}
+html[data-table=spice][data-pad] .caravan #hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;padding:2px;margin:0;overflow:visible;mask:none;-webkit-mask:none}
+html[data-table=spice][data-pad] .caravan #hand>.card{width:auto;max-width:none;min-width:0;height:auto;min-height:0;aspect-ratio:5/6;margin:0;rotate:none;translate:none}
+html[data-table=spice][data-pad] .caravan #hand>p{grid-column:1/-1}
+#tvOwn{display:grid;gap:6px}
+#tvOwn .tvMine>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:5px}
+html[data-table=spice][data-pad] #tvOwn .card{width:auto;min-width:0;min-height:0;height:auto;aspect-ratio:5/6;margin:0;cursor:default}
+#tvOwn .used .card{filter:saturate(.45) brightness(.8)}
 @media (orientation:landscape){
-  [data-table=expedition][data-pad] .exp #expBoard{grid-template:minmax(0,1fr)/clamp(210px,29vw,290px) minmax(0,1fr)}
-  [data-table=expedition][data-pad] .exp #manifest{grid-area:1/1;overflow-y:auto}
-  [data-table=expedition][data-pad] .exp #atlas{grid-area:1/2}
+  [data-table=spice][data-pad] main{grid-template:minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr)}
+  [data-table=spice] #tvKeys{grid-area:1/2}
+  html[data-table=spice][data-pad] .caravan #hand{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:5px}
 }
 @media (orientation:portrait){
-  [data-table=expedition][data-pad] .exp #expBoard{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}
-  [data-table=expedition][data-pad] .exp #manifest{grid-area:1/1;gap:4px 6px;max-height:44dvh;overflow-y:auto}
-  [data-table=expedition][data-pad] .exp #atlas{grid-area:2/1}
-  [data-table=expedition][data-pad] #manifest h2{display:none}
-  [data-table=expedition][data-pad] .exp #manifest :is(#rest,#ledger){flex:1 1 40%}
-  [data-table=expedition][data-pad] #tvStore{order:-1}
-  [data-table=expedition][data-pad] .exp #inventory{order:-2}
-  [data-table=expedition][data-pad] .exp #inventory{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,1fr)}
-  [data-table=expedition][data-pad] #personal{flex:1 1 60%;margin:0}
-  [data-table=expedition][data-pad] #tvStore{flex:1 0 100%;margin:0}
+  [data-table=spice][data-pad] main{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+  [data-table=spice] #tvKeys{grid-area:2/1}
+}
+[data-table=spice] .tvGroup:nth-of-type(1) .tvNos{grid-template-columns:repeat(5,minmax(0,1fr))}
+[data-table=spice] .tvGroup:nth-of-type(2) .tvNos{grid-template-columns:repeat(6,minmax(0,1fr))}
+
+/* The other editions on the phone: my goods, settlers, posts, bonuses and orders, then the numbers */
+[data-table=expedition][data-pad] #tvStore{display:grid;gap:7px;margin:4px 0;color:#24473d}
+[data-table=expedition][data-pad] .tvMine>div{display:flex;flex-wrap:wrap;gap:5px}
+[data-pad] .tvChip{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:7px;background:#fff8e4;box-shadow:inset 0 1px 2px #0002;font-size:14px;font-weight:600}
+[data-pad] .tvPawns{font-size:22px;line-height:1;letter-spacing:1px;color:#1c5a48}[data-pad] .tvPawns i{font-style:normal;color:#24473d40}
+[data-pad] .vpCard small{font-size:12px;line-height:1.2}
+html[data-table=expedition][data-pad] .exp #manifest{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+html[data-table=expedition][data-pad] .exp #manifest>*{flex:none;margin:0;width:auto}
+html[data-table=expedition][data-pad] .exp #manifest :is(h2,#save){display:none}
+html[data-table=expedition][data-pad] .exp #inventory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+html[data-table=expedition][data-pad] .exp #inventory span{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 5px;padding:7px 2px;font-size:16px;font-weight:700}
+html[data-table=expedition][data-pad] .exp #manifest :is(#rest,#ledger){min-height:44px}
+html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;display:grid;grid-template:none/repeat(auto-fill,minmax(92px,1fr));grid-auto-rows:minmax(96px,max-content);align-content:start}
+@media (orientation:landscape){
+  html[data-table=expedition][data-pad] .exp #expBoard{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1.1fr)}
+  html[data-table=expedition][data-pad][data-cards] .exp #expBoard{grid-template:minmax(0,1.25fr) minmax(0,1fr)/minmax(0,1fr) minmax(0,1.1fr)}
+  html[data-table=expedition][data-pad] .exp #manifest{grid-area:1/1}
+  html[data-table=expedition][data-pad] .exp #atlas{grid-area:2/1}
+  [data-table=expedition] #tvKeys{grid-area:1/2/-1/3}
+  [data-table=expedition] .tvNos{grid-template-columns:repeat(auto-fill,minmax(47px,1fr));gap:5px}
+  [data-table=expedition] .tvNos button{min-height:46px}
+}
+@media (orientation:portrait){
+  html[data-table=expedition][data-pad] .exp #expBoard{grid-template:fit-content(46%) minmax(0,1fr)/minmax(0,1fr)}
+  html[data-table=expedition][data-pad][data-cards] .exp #expBoard{grid-template:fit-content(34%) fit-content(28%) minmax(0,1fr)/minmax(0,1fr)}
+  html[data-table=expedition][data-pad] .exp #manifest{grid-area:1/1}
+  html[data-table=expedition][data-pad] .exp #atlas{grid-area:2/1}
+  [data-table=expedition] #tvKeys{grid-area:2/1}
+  [data-table=expedition][data-cards] #tvKeys{grid-area:3/1}
 }
 
 /* ---- Catan ---- */

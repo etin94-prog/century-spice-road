@@ -208,7 +208,7 @@
       g = view.state;
       online = seatOf(view.seat, view.names, view.phones, view.total, view.salt);
       staged();
-      if (g.stagedRefresh && moved) mixTab = "cards";
+      if (game === "expedition" && combo) mixTab = "cards"; // my own cards; the rest of the table is on the shared screen
     }
     shown = { count: view.count, actor: actor(), over: over() };
     openTable();
@@ -257,7 +257,10 @@
   };
   function drawn() {
     root.dataset.seats = String(table().players.length);
-    if (game === "expedition") { root.dataset.board = String(combo || edition); tv ? seaSeats() : myStore(); }
+    const seated = !tv && !catan && online?.seat >= 0; // before its first view a phone has no seat
+    if (game === "expedition") { root.dataset.board = String(combo || edition); tv ? seaSeats() : seated && myStore(); }
+    if (game === "spice" && seated) myCards();
+    if (century) tv ? numberTable() : seated && numberKeys();
     if (!tv && game === "splendor") myShelf();
     if (tv && game === "splendor" && g.mode === "posts") g.players.forEach((p, i) => { $("seats").querySelector('[data-seat="' + i + '"] .seatHead small').textContent = "문장 " + p.posts.length + " · 예약 " + p.held.length; });
     if (catan) {
@@ -309,12 +312,125 @@
     const next = $("personal").querySelector(".nextOrder");
     if (next) { const box = Object.assign(document.createElement("div"), { id: "tvNext" }); box.append(next.cloneNode(true)); $("seats").append(box); }
   }
-  // ... and on the phone what I have won, without opening the inventory.
+  // ---- Century: the shared screen numbers everything that can be taken or visited, and the phone has the numbers only. So
+  // the eyes stay on the shared table, and the phone keeps its room for what is mine.
+  // Every number is used once: orders 1-5 and merchants 6-11 in Century I, the place's own number in the others.
+  const century = game === "spice" || game === "expedition";
+  const orderCount = 5;
+  const plain = (name) => name.replace(/^(\D+?) \d+(?= ·|$)/, "$1"); // the badge already says the number
+  function numberTable() {
+    if (game === "spice") {
+      [...$("orders").children].forEach((e, i) => { e.dataset.no = i + 1; });
+      [...$("merchants").children].forEach((e, i) => { e.dataset.no = orderCount + i + 1; });
+      return;
+    }
+    // In front of the name, not over it: the tiles are small.
+    document.querySelectorAll("#expBoard :is([data-site],[data-island])").forEach((e) => {
+      const name = e.querySelector("strong");
+      name.dataset.no = Number(e.dataset.site ?? e.dataset.island) + 1;
+      if (plain(name.textContent) !== name.textContent) name.textContent = plain(name.textContent);
+    });
+  }
+  // {title, sea, keys: [{no, can, note, name, go}]}: note is what the number costs me, name a place without a card.
+  function keyGroups() {
+    const mine = myTurn() && !g.over;
+    if (game === "spice") {
+      const p = myPlayer(), owned = sum(p.bag);
+      return [
+        { title: "주문 카드", keys: g.orders.map((c, i) => ({ no: i + 1, can: mine && covers(p.bag, c.cost), note: covers(p.bag, c.cost) ? "가능" : "", go: () => start("order", i) })) },
+        { title: "상인 카드", keys: g.market.map((c, i) => ({ no: orderCount + i + 1, can: mine && owned >= i, note: i ? "비용 " + i : "무료", go: () => start("buy", i) })) },
+      ];
+    }
+    const board = combo ? mixPreview() : g, p = myPlayer(), groups = new Map();
+    const put = (title, key, sea) => { if (!groups.has(title)) groups.set(title, { title, sea, keys: [] }); groups.get(title).keys.push(key); };
+    const can = (i) => mine && !!quietly(() => (combo ? mixOptions(board, i) : actionsAt(g, i)).length);
+    const sites = combo ? mixSites({ ...board, turn: mySeat() }) : g.tiles, island = combo === 12 || (edition === 2 && !combo);
+    sites.forEach((t, i) => {
+      if (["reserve", "recover", "play", "route"].includes(t.special) || t.cover) return; // not open yet, or mine
+      const card = t.special === "market" || t.special === "buy";
+      put(t.fort ? "요새" : t.port ? "항구" : card ? "상인 카드" : t.special ? "특별 장소" : island ? "섬" : "장소", {
+        no: i + 1, can: can(i), name: t.special && !card ? t.name : "",
+        note: t.special === "buy" ? (t.slot ? "비용 " + t.slot : "무료") : edition === 3 ? "♟ " + workerCost(p, t) : "",
+        go: () => (combo ? openMix(i) : openSite(i)),
+      });
+    });
+    if (combo === 123) {
+      const reach = new Set(mine ? board.tiles.flatMap((t, i) => (["move", "boatTrade", "postTrade"].includes(t.special) ? quietly(() => mixOptions(board, i).map((c) => c.dest)) || [] : [])) : []);
+      board.islands.forEach((t, i) => put("섬 지도 · 파란 번호", { no: i + 1, can: reach.has(i), go: () => islandMenu(i) }, true));
+    }
+    const order = ["요새", "항구", "상인 카드", "장소", "섬", "특별 장소"];
+    return [...groups.values()].sort((a, b) => (order.indexOf(a.title) + 1 || 9) - (order.indexOf(b.title) + 1 || 9));
+  }
+  let picked = null;
+  function numberKeys() {
+    let box = $("tvKeys");
+    if (!box) {
+      box = Object.assign(document.createElement("section"), { id: "tvKeys" });
+      box.setAttribute("aria-label", "TV 번호로 고르기");
+      document.querySelector("main").append(box);
+    }
+    const top = box.scrollTop;
+    box.replaceChildren(Object.assign(document.createElement("h2"), { textContent: "TV에 적힌 번호" }), ...keyGroups().map(({ title, sea, keys }) => {
+      const group = document.createElement("div"), row = document.createElement("div");
+      group.className = "tvGroup" + (sea ? " sea" : "");
+      row.className = "tvNos";
+      row.append(...keys.map((k) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.key = (sea ? "s" : "") + k.no;
+        b.className = k.can ? "can" : "";
+        b.setAttribute("aria-label", [title, k.no + "번", k.name, k.note, k.can ? "" : "지금은 할 수 없음"].filter(Boolean).join(" "));
+        b.append(Object.assign(document.createElement("b"), { textContent: k.no }));
+        for (const text of [k.name, k.note]) if (text) b.append(Object.assign(document.createElement("small"), { textContent: text }));
+        b.onclick = () => {
+          if (!myTurn() || g.over) return refuseCenturyTurn();
+          picked = k.no;
+          k.go();
+          if (!$("modal").open) picked = null;
+        };
+        return b;
+      }));
+      group.append(Object.assign(document.createElement("h3"), { textContent: title }), row);
+      return group;
+    }));
+    box.scrollTop = top;
+  }
+  // The dialog that follows a number says which one it was; the picture of the card stays on the shared screen.
+  function nameDialogs() {
+    const open = modal;
+    modal = (title, body, ...rest) => {
+      root.toggleAttribute("data-picked", picked !== null);
+      return open(picked === null ? title : picked + "번 · " + plain(title), body, ...rest);
+    };
+    $("modal").addEventListener("close", () => { if (!$("modal").open) picked = null; });
+  }
+  const shelf = (title, html, cls) => (html ? '<section class="tvMine ' + cls + '"><h3>' + title + "</h3><div>" + html + "</div></section>" : "");
+  // Century I: under my hand, the cards I have played and the orders I have won, face up.
+  function myCards() {
+    let box = $("tvOwn");
+    if (!box) { box = Object.assign(document.createElement("div"), { id: "tvOwn" }); document.querySelector(".caravan").append(box); }
+    const p = myPlayer(), small = (c) => '<div class="card">' + window.face(c, "") + "</div>";
+    const coins = (p.gold ? coinToken("gold") + "×" + p.gold + " " : "") + (p.silver ? coinToken("silver") + "×" + p.silver : "");
+    box.innerHTML = shelf("사용한 카드 " + p.used.length + "장 · 휴식하면 돌아옵니다", p.used.map(small).join(""), "used")
+      + shelf("달성한 주문 " + p.won.length + "장 " + coins, p.won.map(small).join(""), "won");
+  }
+  // ... and in the others my settlers, trading posts, bonuses and delivered orders, without opening the inventory.
   function myStore() {
     const p = myPlayer(), box = $("tvStore") || Object.assign(document.createElement("div"), { id: "tvStore" });
     if (!box.isConnected) $("ledger").before(box);
-    const bonuses = p.bonus.map((b) => (combo ? mixBonusName(b) : bonusLabel(b)));
-    box.replaceChildren(...[...(combo ? ["교역소 " + total(p.tracks) + "곳 · 납품 " + p.won.length + "/" + info.goal] : []), ...(bonuses.length ? ["보너스 " + bonuses.join(" · ")] : [])].map((t) => Object.assign(document.createElement("span"), { textContent: t })));
+    const settlers = edition === 3, sails = edition === 2 || combo === 123;
+    const benefit = (c) => (!settlers ? "" : combo && c[2] === 1 ? helpNames[c[3]] + " 장소 · " + info.goods[c[4]] + " +1" : cardBenefit(c));
+    const list = (ids) => ids.map((id) => '<span class="tvChip">' + cardText(id) + "</span>").join("");
+    box.innerHTML = (settlers ? shelf("정착민 " + p.ready + " / " + p.crew + "명", '<span class="tvPawns" aria-hidden="true">' + "♟".repeat(p.ready) + "<i>" + "♟".repeat(Math.max(0, p.crew - p.ready)) + "</i></span>", "crew") : "")
+      + (sails ? shelf("교역소 " + total(p.tracks) + "곳" + (p.boat >= 0 ? " · 배는 " + (p.boat + 1) + "번" : ""), p.tracks.map((n, t) => '<span class="tvChip"><i class="cube s' + t + '"></i>⌂ ' + n + "</span>").join(""), "posts") : "")
+      + shelf("보너스", p.bonus.map((b) => '<span class="tvChip">' + (combo ? mixBonusName(b) : bonusLabel(b)) + "</span>").join(""), "bonus")
+      + shelf("납품한 주문 " + p.won.length + " / " + info.goal, p.won.map((c) => '<span class="vpCard"><b>' + c[1] + "점</b>" + goods(unitBag(c[0])) + (benefit(c) ? "<small>" + benefit(c) + "</small>" : "") + "</span>").join(""), "won")
+      + (combo === 12 ? shelf("사용한 카드", list(p.used), "used") + shelf("항해에 쓴 카드", list(p.discards), "used") : combo ? shelf("수집한 상인", list(p.discards), "used") : "");
+    // Of the table only my own merchants stay on the phone.
+    const own = (e) => combo && /^(play|route)$/.test(mixSites({ ...mixPreview(), turn: mySeat() })[Number(e.dataset.site)]?.special);
+    let any = false;
+    $("atlas").querySelectorAll("[data-site]").forEach((e) => { const keep = own(e); e.toggleAttribute("data-own", !!keep); any ||= keep; });
+    root.toggleAttribute("data-cards", !!any);
   }
   // The island as large as its frame (catan-view.js frameMap); a folded map has no size and is left alone.
   const catanMap = () => frameMap();
@@ -807,7 +923,7 @@
   const api = window.BoardTv = {
     mode, game, fast: params.has("fast"),
     // The page has loaded. A fresh table waits behind the lobby; a phone waits for its first view.
-    ready() { if (!catan) { online = seatOf(-1, ["", "", "", ""], 0, g.players.length, ""); quietly(render); } },
+    ready() { if (century && !tv) nameDialogs(); if (!catan) { online = seatOf(-1, ["", "", "", ""], 0, g.players.length, ""); quietly(render); } },
     // shared screen
     begin, views, actor, over, status, endMotion, moving,
     sound() { catan ? document.querySelector("[data-bgm-toggle]").click() : openPreferences(); },

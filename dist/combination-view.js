@@ -25,7 +25,8 @@ function syncRefresh(room){
 }
 const mixPreview=()=>{if(!mixRefresh)return g;const copy=structuredClone(g);if(refreshMarket(copy,mixRefreshDiscard))return copy;mixRefresh=false;return g;};
 function mixOrigin(i){const n=document.querySelector('#expBoard [data-site="'+i+'"]')||el('atlas');return point(n);}
-function mixTileName(board,t,i){
+function mixTileName(board,t,i){return ['play','route'].includes(t.special)?t.name:tvName(mixPlainName(board,t,i),i);}
+function mixPlainName(board,t,i){
   if(t.port)return '항구 '+(board.ports.indexOf(i)+1);
   if(t.fort)return '요새 '+(i+1);
   if(t.water)return '바다 '+(i+1);
