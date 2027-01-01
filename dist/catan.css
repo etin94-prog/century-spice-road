@@ -249,8 +249,22 @@ aside { box-shadow: var(--tt-edge), var(--tt-shadow); }
 #controls .people .who { flex: 1 1 0; gap: 3px; min-height: 132px; padding: 8px; border-radius: 14px; border-color: #ffffff59; }
 #controls .people .who > b { font-size: 18px; }
 .people .who { flex-direction: column; } .people .whoPiece { width: 74px; height: auto; } .people .ccCard { width: 38px; }
-.rollKey { min-height: 64px; font-size: 19px; font-weight: 800; }
-.rollKey::before { content: "🎲"; margin-right: 8px; font-size: 1.3em; }
+/* The choices of a turn: raised keys with a picture. */
+.actKeys { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 9px 8px; width: 100%; }
+.actKey { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 58px; padding: 4px 8px 7px; border: 2px solid #9cc4b8; border-radius: 13px; background: linear-gradient(#3d7f72, #28594f); box-shadow: inset 0 -5px #17392f, 0 4px 9px #0006; color: #fff; font-size: 16px; line-height: 1.15; font-weight: 800; word-break: keep-all; }
+.actKey > i { flex: none; display: grid; place-items: center; width: 38px; font-size: 26px; font-style: normal; } .actKey > i img { display: block; width: 42px; height: auto; margin: -4px; }
+.actKey:active { translate: 0 3px; box-shadow: inset 0 -2px #17392f; }
+#controls .actKey.active { border-color: #fff; background: linear-gradient(#ffe3a0, #e3b95f); box-shadow: inset 0 -5px #a57a2c, 0 0 0 3px #ffd67780; color: #2b2008; }
+.actKey.endKey { grid-column: 1 / -1; border-color: #ffc0a6; background: linear-gradient(#d4573a, #a23522); box-shadow: inset 0 -5px #6e2013, 0 4px 9px #0006; }
+.actKey.rollKey { grid-column: 1 / -1; min-height: 70px; border-color: #fff3cf; background: linear-gradient(#ffe3a0, #e3b95f); box-shadow: inset 0 -6px #a57a2c, 0 6px 14px #0007; color: #2b2008; font-size: 21px; } .rollKey > i { width: auto; font-size: 1.5em; }
+/* Trading: what leaves me lies on my colour with an arrow away from me, what I get on the other's with an arrow to me. */
+.tradeRow { --seat: #5b6f6a; padding: 5px 9px 4px; border-radius: 12px; border-left: 9px solid var(--seat); background: linear-gradient(90deg, color-mix(in srgb, var(--seat) 48%, #10282a), color-mix(in srgb, var(--seat) 16%, #10282a)); }
+#game .tradeRow h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; color: #fff; }
+.flow { display: inline-flex; align-items: center; gap: 5px; }
+.plate { padding: 1px 9px; border-radius: 8px; border: 1.5px solid #fffc; background: var(--seat, #5b6f6a); color: var(--ink, #fff); font-size: 13px; line-height: 1.45; white-space: nowrap; }
+.flowArrow { flex: none; display: inline-block; width: 30px; height: 20px; background: #ff9b73; clip-path: polygon(0 32%, 52% 32%, 52% 0, 100% 50%, 52% 100%, 52% 68%, 0 68%); } .in > h3 .flowArrow, .recapLine.in .flowArrow { background: #7ff0a4; }
+.recap { display: grid; gap: 5px; padding: 6px 8px; border-radius: 10px; background: #0d2224; } .recapLine { display: flex; align-items: center; gap: 4px; } .recapCards { display: flex; align-items: center; gap: 2px; } .recapCards .mini { width: 26px; flex: none; } .recapCards b { font-size: 15px; } .recap .flowArrow { width: 18px; height: 15px; }
+@media (prefers-reduced-motion: no-preference) { .tradeRow h3 .flowArrow { animation: flowOn .8s ease-in-out infinite alternate; } @keyframes flowOn { to { translate: 5px 0; } } }
 
 .costCard { display: grid; gap: 5px; padding: 8px; border-radius: 12px; background: linear-gradient(#fbf1d6, #ead9b0); color: #2f2415; }
 .costRow { display: grid; grid-template-columns: 50px minmax(66px, auto) minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; min-height: 42px; padding: 2px 8px 2px 4px; border-radius: 8px; background: #fffaf0b3; }

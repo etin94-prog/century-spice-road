@@ -63,6 +63,12 @@ function act(a){
   const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
 }
 function button(txt,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=txt;b.className=cls;b.onclick=fn;return b;}
+const keyArt={road:'road2',village:'village',city:'city',ship:'ship',recruit:'knight',activate:'knight',promote:'knight'},keySign={roll:'🎲',end:'🏁',buy:'🃏',offer:'🤝',bank:'⚓',card:'✨',improve:'🏛️',wall:'🧱',undo:'↩',cancel:'↩'};
+function actionKey(k,seat,fn,cls){
+  const b=button(label[k],fn,'actKey '+cls),art=document.createElement('i');art.setAttribute('aria-hidden','true');
+  if(keyArt[k]){const i=new Image();i.src='art/catan/'+keyArt[k]+'-'+seat+'.webp';i.alt='';art.append(i);}else art.textContent=keySign[k]||'▸';
+  b.prepend(art);return b;
+}
 function optionText([k,x,y,z]){
   switch(k){
     case 'bank':return `${R[x]} ${z}장 → ${R[y]} 1장`;
@@ -133,7 +139,8 @@ function board(interactive){
   const standing=[],stand=(y,text)=>standing.push([y,text]);
   for(const [k,e] of s.edges.entries())if(e.owner>=0){
     const a=P(s.nodes[e.a]),b=P(s.nodes[e.b]),y=(a[1]+b[1])/2;
-    stand(y-4,`<g data-edge="${k}">`+(e.ship?islandRelief.ship((a[0]+b[0])/2,y,e.owner):islandRelief.road(a,b,e.owner,colors[e.owner],angled))+'</g>');
+    // Roads lie flat on the ground: every building, knight and the robber stands over them.
+    stand(y-9999,`<g data-edge="${k}">`+(e.ship?islandRelief.ship((a[0]+b[0])/2,y,e.owner):islandRelief.road(a,b,e.owner,colors[e.owner],angled))+'</g>');
   }
   for(const [k,v] of s.nodes.entries()){
     const [x,y]=P(v);
@@ -151,7 +158,7 @@ function board(interactive){
     for(const {a,index,at:[x,y]} of board.places){
       const [k,n]=a,aimed=same(a,aim),good=best.has(n);
       if(aimed&&(k==='village'||k==='city'))bits.push('<g class="ghost">'+islandRelief.building(x,y,Catan.actor(s),k==='city'||s.mode==='knights'&&s.phase==='setupVillage'&&s.step>=s.players.length)+'</g>');
-      if(aimed&&k==='road'){const e=s.edges[n];bits.push('<g class="ghost">'+islandRelief.road(P(s.nodes[e.a]),P(s.nodes[e.b]),Catan.actor(s),colors[Catan.actor(s)],angled)+'</g>');}
+      if(aimed&&k==='road'){const e=s.edges[n];bits.unshift('<g class="ghost">'+islandRelief.road(P(s.nodes[e.a]),P(s.nodes[e.b]),Catan.actor(s),colors[Catan.actor(s)],angled)+'</g>');}
       if(aimed&&(k==='robber'||k==='pirate'))bits.push('<g class="ghost">'+islandRelief.robber(x-(s.tiles[n].num?17:3),y+10)+'</g>');
       bits.push(`<g role="button" tabindex="0" data-index="${index}"${aimed?' data-aimed':''}${good?' data-good':''} aria-label="${label[k]} ${n+1}번${good?' · 자원이 잘 나오는 자리':''}${aimed?' · 다시 누르면 확정':''}"><circle cx="${x}" cy="${y}" r="15" fill="transparent"/><circle class="spot" cx="${x}" cy="${y}" r="${aimed?15:9}"/>${number&&!aimed?`<text x="${x}" y="${y}" font-size="9">${n+1}</text>`:''}</g>`);
     }
@@ -399,12 +406,15 @@ function render(){
   const incoming=interactive&&s.phase==='offer';
   if(waiting)bar.append(button('내 차례 확인',()=>{waiting=false;render();},'primary'));
   if(over&&!window.BoardTv)bar.append(button('다시 플레이',lobby,'primary'));
-  for(const k of kinds){
-    const group=actions.filter(a=>a[0]===k);
+  // The choices of a turn as large keys with a picture; the one that ends the turn stands apart as the last.
+  const keys=document.createElement('div');keys.className='actKeys';
+  for(const k of [...kinds].sort((a,b)=>(a==='end')-(b==='end'))){
+    const group=actions.filter(a=>a[0]===k),add=(fn,cls='')=>keys.append(actionKey(k,i,fn,cls));
     if(incoming)continue;
-    if(group[0].length===1){bar.append(button(label[k],()=>act(group[0]),k==='roll'?'primary rollKey':''));continue;}
-    if(choosable.length>1)bar.append(button(label[k],()=>{selected=k;aim=cam=null;render();},selected===k?'active':''));
+    if(group[0].length===1){add(()=>act(group[0]),k==='roll'?'primary rollKey':k==='end'?'endKey':'');continue;}
+    if(choosable.length>1)add(()=>{selected=k;aim=cam=null;render();},selected===k?'active':'');
   }
+  if(keys.firstChild)bar.append(keys);
   // Trading has a panel of its own; a phone at a TV table gives it the place of the map (board-tv.js).
   const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
   if(trading&&window.BoardTv?.mode!=='pad'){const panel=document.createElement('section');bar.append(panel);tradePanel(panel);}

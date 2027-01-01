@@ -254,7 +254,7 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 .tvRow{grid-column:1/-1;display:flex;gap:12px;align-items:center;min-height:0}
 .tvRow .ccCard{flex:none;width:40px;margin-top:2px}.tvRow .ccPile small{display:block;margin-top:1px;font-size:12px;line-height:1.1;font-weight:700;color:var(--ink)}
 .tvRow .ccSlot{height:56px}
-.tvFacts{display:flex;flex-wrap:wrap;gap:1px 8px;font-size:14px;line-height:1.35;color:inherit;font-weight:600}
+.tvFacts{min-width:0;flex:1;display:flex;flex-wrap:wrap;gap:1px 8px;font-size:14px;line-height:1.35;color:inherit;font-weight:600}
 #tvDice{position:absolute;left:10px;bottom:10px;z-index:3;display:flex;align-items:center;gap:7px;pointer-events:none}
 #tvDice[hidden]{display:none}
 #tvDice strong{font:700 40px/1 Georgia,serif;color:#fff2c8;text-shadow:0 2px 5px #000}
@@ -274,7 +274,10 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 .tvDie{position:absolute;left:calc(50% - var(--die)/2);top:calc(46% - var(--die)/2);width:var(--die);height:var(--die)}
 .tvDie .shadow{position:absolute;left:-4%;right:-4%;bottom:-24%;height:30%;border-radius:50%;background:radial-gradient(#000b,#0000 70%)}
 .tvDie :is(.tilt,.cube){position:absolute;inset:0;transform-style:preserve-3d}
-.tvDie .tilt{transform:rotateX(-17deg) rotateY(-15deg)}
+/* Seen from high above, as on a real table: the number that counts is the large face on top, a slim side shows below it. */
+.tvDie .tilt{transform:rotateX(23deg) rotateZ(-9deg)}.tvDie.white .tilt{transform:rotateX(23deg) rotateZ(7deg)}
+.tvDie .cube>i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:0;transition:opacity .2s}.tvThrow.still .cube>i:not([data-top])::after{opacity:.5}
+.tvThrow.still .cube>i[data-top]{box-shadow:inset 0 0 0 5px #ffe27a,0 0 26px #ffe27a}
 .tvDie .cube>i{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:13%;border-radius:15%;background:linear-gradient(135deg,#f0503b,#b42a1a);box-shadow:inset 0 0 0 2px #ffffff40,inset 0 0 calc(var(--die)*.18) #0005;backface-visibility:hidden}
 .tvDie.white .cube>i{background:linear-gradient(135deg,#fffdf6,#dcd0b2)}
 .tvDie .cube b{width:74%;height:74%;margin:auto;border-radius:50%;background:#fff6dc;box-shadow:inset 0 2px 3px #0006}.tvDie.white .cube b{background:#2a2018}
@@ -286,13 +289,17 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 .cube>[data-n="5"]{transform:rotateX(-90deg) translateZ(calc(var(--die)/2))}
 .tvSum{position:absolute;left:0;right:0;top:calc(46% + var(--die)*.95);margin:0;display:flex;justify-content:center;align-items:center;gap:14px}
 .tvSum span{padding:3px 12px;border-radius:9px;font-size:20px;font-weight:800}
+.tvSum em{font:800 40px/1 Georgia,serif;color:#fff2c8;text-shadow:0 2px 5px #000}
 .tvSum strong{font:900 62px/1 Georgia,serif;color:#fff2c8;text-shadow:0 3px 0 #5b2f0c,0 0 16px #000}
 .tvFly{position:fixed;left:0;top:0;z-index:20;pointer-events:none;will-change:transform}
 .tvFly svg{display:block;overflow:visible}
 .tvCard{display:block;width:96px;height:134px}.tvGot .tvCard{width:20px;height:28px}
 [data-table=catan][data-tv] #board{will-change:transform}
-.tvCarry{display:grid;justify-items:center;gap:5px;z-index:22}
-.tvCarry small{padding:2px 11px;border-radius:9px;background:#0b1f1c;color:#fff;font:700 17px/1.4 system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
+/* Cards held up over the middle of the map, a row for each way they go. */
+.tvVeil{position:absolute;inset:0;z-index:4;background:#03100eb8;opacity:0;pointer-events:none;will-change:opacity}
+.tvPlate{z-index:21;display:flex;align-items:center;gap:12px;padding:6px 14px;border-radius:14px;background:#0a1c1af2;box-shadow:0 0 0 2px #e6c46d;color:#fff;font-size:22px;font-weight:800;white-space:nowrap}
+.tvPlate b{padding:2px 14px;border-radius:9px;background:var(--seat,#5b6f6a);color:var(--ink,#fff)}.tvPlate .flowArrow{width:44px;height:28px;background:#ffe27a}
+.tvFolk{position:absolute;left:0;top:0;z-index:4;pointer-events:none;will-change:transform}
 /* The land that was rolled, then the buildings on it: two sheets over the map that only fade. */
 .tvGlow{position:absolute;z-index:2;pointer-events:none;opacity:0;will-change:opacity}
 .tvGlow svg{display:block;width:100%;height:100%;overflow:visible}
@@ -300,7 +307,7 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 .tvLit{position:absolute;z-index:3;pointer-events:none;opacity:0;will-change:transform,opacity}.tvLit svg{display:block;overflow:visible}
 #scores>section{position:relative}
 .tvFlash{position:absolute;inset:0;border-radius:inherit;background:#fff;opacity:0;pointer-events:none;will-change:opacity}
-.tvPrizes{display:flex;gap:4px}.tvPrizes .prize{display:flex;align-items:center;gap:4px;padding-right:6px;border-radius:6px;background:#2f2415;color:#ffe9b0;font-size:13px;overflow:hidden}.tvPrizes .prizeArt{width:26px;height:34px;object-fit:cover}.tvPrizes .prizePoints{font-size:13px}
+.tvPrizes{display:flex;flex-wrap:wrap;gap:3px 4px;min-width:0}.tvPrizes .prize{white-space:nowrap}.tvPrizes:has(>:nth-child(2)) .prize .prizePoints{display:none}.tvPrizes .prize{display:flex;align-items:center;gap:4px;padding-right:6px;border-radius:6px;background:#2f2415;color:#ffe9b0;font-size:13px;overflow:hidden}.tvPrizes .prizeArt{width:26px;height:34px;object-fit:cover}.tvPrizes .prizePoints{font-size:13px}
 /* My hand and my choices lead; the island comes forward only when a place must be chosen. */
 [data-table=catan][data-pad] :is(#scores,#expansion,#who){display:none}
 [data-table=catan][data-pad] #game:not([hidden]){display:block;height:100%;min-height:0}
@@ -326,6 +333,9 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#hand{grid-area:3/1}
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#dev{grid-area:4/1/9/2;margin:0;min-height:0}
   [data-table=catan][data-pad]:not([data-place],[data-trade]) #game aside>#controls{grid-area:3/2/9/3;align-self:start;align-content:start}
+  /* Many choices: smaller keys, so that the one that ends the turn stays in sight. */
+  [data-table=catan][data-pad] .actKeys:has(>:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}[data-pad] .actKeys:has(>:nth-child(6)) .actKey{min-height:46px;padding:2px 4px 5px;gap:3px;font-size:13px}[data-pad] .actKeys:has(>:nth-child(6)) .actKey>i{width:24px;font-size:18px}[data-pad] .actKeys:has(>:nth-child(6)) .actKey>i img{width:30px}
+  #tvTrade:has(.tradeSlot:nth-child(8)) .tradeRow h3{width:84px;font-size:12px}#tvTrade:has(.tradeSlot:nth-child(8)) .tradeLess{width:30px;min-height:30px;font-size:19px}
   /* Lying down there is no room for folded lists: the cost card has its key, the record runs on the shared screen. */
   [data-table=catan][data-pad] #game aside>details{display:none}
   /* The whole hand, the development cards too, without scrolling. */
@@ -355,13 +365,12 @@ html[data-table=spice][data-pad] .caravan #rest{white-space:nowrap;width:auto;mi
 [data-table=catan][data-incoming] #controls{display:none!important}
 [data-pad] .tvCosts{min-height:36px;margin-left:auto;padding:2px 9px;white-space:nowrap;border-color:#fff8;background:#0000004d;color:inherit;font-weight:700;font-size:14px}
 [data-pad] #tvMine:not(section){align-items:center}
-[data-pad] .rollKey{width:100%;min-height:104px;border-radius:18px;font-size:27px;box-shadow:inset 0 -6px #a57a2c,0 6px 14px #0007}
-[data-pad] .rollKey:active{translate:0 3px;box-shadow:inset 0 -2px #a57a2c}
+[data-pad] .actKey.rollKey{min-height:104px;border-radius:18px;font-size:27px}
 [data-pad] details .prizes,[data-pad] #costs{display:none}
 @media (orientation:landscape){
   #tvTrade{grid-area:1/1;height:100%;display:grid;grid-template:auto minmax(0,1fr) minmax(0,1fr)/minmax(0,1fr) clamp(150px,23vw,220px);gap:3px 12px;--card:min(84px,calc((100dvh - 104px)*.5*.68))}
   #tvTrade .tradeWho{grid-column:1/-1}#tvTrade .tradeRow{display:flex;align-items:center;gap:8px}
-  #tvTrade .tradeRow h3{flex:none;width:2.6em;white-space:normal;line-height:1.25}
+  #tvTrade .tradeRow h3{flex:none;width:108px;margin:0;flex-direction:column;align-items:flex-start;line-height:1.25}#tvTrade .tradeRow{padding:0 6px}#tvTrade .tradeRow .flow{gap:3px}#tvTrade .tradeRow .plate{max-width:44px;overflow:hidden;text-overflow:ellipsis;padding:1px 5px}#tvTrade .tradeRow .flowArrow{width:22px}#tvTrade .recap .plate{display:none}
   #tvTrade .tradeCards{flex:1;flex-wrap:nowrap}
   #tvTrade .tradeDo{grid-area:2/2/4/3;flex-direction:column;align-items:stretch;justify-content:center;flex-wrap:nowrap}#tvTrade .tradeStatus{flex:none}
   #tvTrade .tradeDo button{min-height:60px;font-size:18px}

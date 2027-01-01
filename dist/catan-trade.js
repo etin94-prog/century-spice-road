@@ -54,7 +54,26 @@ const CatanTrade=(()=>{
     if(chosen&&less){const m=key('−',less,'tradeLess');m.setAttribute('aria-label',names[r]+' 하나 빼기');box.append(m);}
     return box;
   }
-  const shelf=(title,slots)=>{const d=el('div','tradeRow'),h=el('h3','',title),c=el('div','tradeCards');c.append(...slots);d.append(h,c);return d;};
+  // Who hands over to whom: two name plates in the seats' colours and a thick arrow between them.
+  const plate=(s,j,me)=>{const e=el('b','plate',j===me?'나':j==null?'상대':j<0?'은행':s.players[j].name);return j>=0&&j!=null?paint(e,j):e;};
+  const flow=(s,a,b,me)=>{const f=el('span','flow'),arrow=el('i','flowArrow');f.append(plate(s,a,me),arrow,plate(s,b,me));return f;};
+  // One side of the trade: a tray in the colour of the one whose cards they are. out: they leave me.
+  function shelf(s,me,title,out,other,slots){
+    const d=el('div','tradeRow '+(out?'out':'in')),h=el('h3','',title),c=el('div','tradeCards'),j=out?me:other;
+    if(j>=0&&j!=null)paint(d,j);
+    h.append(out?flow(s,me,other,me):flow(s,other,me,me));c.append(...slots);d.append(h,c);return d;
+  }
+  // The whole trade in small cards, as it will happen.
+  function recap(s,me,other,gives,wants){
+    const box=el('span','recap');
+    box.setAttribute('role','img');box.setAttribute('aria-label',say(gives)+' → '+say(wants));
+    for(const [out,bag] of [[true,gives],[false,wants]]){
+      const line=el('span','recapLine '+(out?'out':'in')),cards=el('span','recapCards');
+      bag.forEach((n,r)=>{if(!n)return;const c=CatanCards.resource(r,names[r],null);c.classList.add('mini');cards.append(c);if(n>1)cards.append(el('b','','×'+n));});
+      line.append(...(out?[plate(s,me,me),el('i','flowArrow'),cards,el('i','flowArrow'),plate(s,other,me)]:[plate(s,other,me),el('i','flowArrow'),cards,el('i','flowArrow'),plate(s,me,me)]));box.append(line);
+    }
+    return box;
+  }
   // box: where the panel goes. act(action): plays or sends it. many: several cards on a side are allowed at this table.
   function draw(box,{state:s,me,actions,act,many,pick,leave}){
     box.className='trade';box.setAttribute('aria-label','교환');
@@ -67,7 +86,7 @@ const CatanTrade=(()=>{
       const short=wants.flatMap((n,r)=>n>hand[r]?[names[r]+' '+(n-hand[r])+'장']:[]);
       status.textContent=can?'':short.length?short.join(', ')+'이 모자라 수락할 수 없습니다.':'';
       last.append(yes,key('거절',()=>act(['reject'])),status);
-      box.classList.add('incoming');box.replaceChildren(top,shelf('받는 카드',cards(gives)),shelf('주는 카드',cards(wants)),last);return;
+      box.classList.add('incoming');box.replaceChildren(top,shelf(s,me,'내가 받는 카드',false,s.offer.from,cards(gives)),shelf(s,me,'내가 주는 카드',true,s.offer.from,cards(wants)),last);return;
     }
     t??=fresh(s,pick==='bank'?-1:null);
     const again=()=>draw(box,{state:s,me,actions,act,many,pick,leave}),change=f=>()=>{if(t.sent)return;t.result=null;f();again();};
@@ -90,9 +109,10 @@ const CatanTrade=(()=>{
     const name=t.to>=0&&t.to!=null?s.players[t.to].name:'';
     status.dataset.state=locked?'wait':t.result||'';
     status.textContent=locked?(bank?'교환하는 중…':name+' 님의 답을 기다리는 중…'):t.result==='yes'?'✓ '+name+' 님이 수락했습니다.':t.result==='no'?'✕ '+name+' 님이 거절했습니다.':t.result==='done'?'✓ 은행과 교환했습니다.':
-      t.to==null?'상대를 고르세요.':full?say(t.gives)+' → '+say(t.wants):!sum(t.gives)?'줄 카드를 누르세요.'+(many&&!bank?' 누를 때마다 한 장씩 늘어납니다.':''):'받을 카드를 누르세요.';
+      t.to==null?'상대를 고르세요.':full?'':!sum(t.gives)?'줄 카드를 누르세요.'+(many&&!bank?' 누를 때마다 한 장씩 늘어납니다.':''):'받을 카드를 누르세요.';
+    if(full&&t.to!=null&&!t.result)last.append(recap(s,me,t.to,t.gives,t.wants));
     last.append(go,status);
-    box.replaceChildren(top,shelf('주는 카드',give),shelf('받는 카드',want),last);
+    box.replaceChildren(top,shelf(s,me,'내가 주는 카드',true,t.to,give),shelf(s,me,'내가 받는 카드',false,t.to,want),last);
   }
 
   // ---- The card of building costs every player has, with the two awards ----

@@ -440,18 +440,19 @@
     }
     e.animate([{ opacity: 0, transform: "scale(2.2)" }, { opacity: 1, transform: "scale(.9)", offset: .6 }, { opacity: 1, transform: "none" }], { duration: GameSpeed.ms(230), delay, fill: "both" });
     const beat = (x, a, b) => x?.animate([{ transform: "scale(" + a + ")" }, { transform: "scale(" + b + ")", offset: .35 }, { transform: "scale(" + a + ")" }], { duration: GameSpeed.ms(230) });
-    return { beat: () => { beat(e, 1, 1.4); beat(lit, 1.12, 1.4); }, away: () => { e.remove(); lit?.remove(); } };
+    const people = cheer(v, m.a);
+    return { beat: () => { beat(e, 1, 1.4); beat(lit, 1.12, 1.4); }, away: () => { for (const x of [e, lit, ...people]) x?.remove(); } };
   }
   // Two dice thrown onto the middle of the table: each tumbles on its own way, bounces twice and shows its number.
   const FACING = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
   function throwDice(dice, who, ms) {
-    const box = document.createElement("div"), r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(104, r.height * .21);
+    const box = document.createElement("div"), r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(124, r.height * .25);
     box.className = "tvThrow tvFly pipped";
     box.setAttribute("aria-hidden", "true");
     Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
     box.style.setProperty("--die", size + "px");
     const pips = (n) => "<b></b>".repeat(n);
-    box.innerHTML = '<div class="tvShade"></div>' + dice.map((_, k) => '<div class="tvDie ' + (k ? "white" : "red") + '"><i class="shadow"></i><div class="tilt"><div class="cube">' + [1, 2, 3, 4, 5, 6].map((n) => '<i data-n="' + n + '">' + pips(n) + "</i>").join("") + "</div></div></div>").join("") + '<p class="tvSum"><span></span><strong></strong></p>';
+    box.innerHTML = '<div class="tvShade"></div>' + dice.map((value, k) => '<div class="tvDie ' + (k ? "white" : "red") + '"><i class="shadow"></i><div class="tilt"><div class="cube">' + [1, 2, 3, 4, 5, 6].map((n) => '<i data-n="' + n + '"' + (n === value ? " data-top" : "") + ">" + pips(n) + "</i>").join("") + "</div></div></div>").join("") + '<p class="tvSum"><span></span><em>' + dice.join(" + ") + ' =</em><strong></strong></p>';
     const label = box.querySelector("span"), total = dice[0] + dice[1];
     label.textContent = state.players[who].name;
     label.style.cssText = "background:" + colors[who] + ";color:" + inks[who];
@@ -462,7 +463,7 @@
     run(box.querySelector(".tvShade"), [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
     box.querySelectorAll(".tvDie").forEach((die, k) => {
       const [x, y] = FACING[dice[k]], side = k ? 1 : -1, W = r.width, H = r.height, end = ms * (k ? 1 : .9);
-      const at = (px, lift) => "translate(" + px + "px," + -lift + "px)", rest = side * size * .8;
+      const at = (px, lift) => "translate(" + px + "px," + -lift + "px)", rest = side * size * .72;
       const start = -W * .62 + rest * .6, way = (t) => start + (rest - start) * t;
       run(die, [
         { transform: at(start, H * .3), easing: "cubic-bezier(.4,0,1,.7)" },
@@ -479,28 +480,91 @@
       ], { duration: end });
     });
     run(box.querySelector(".tvSum"), [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "scale(1.15)", offset: .7 }, { opacity: 1, transform: "none" }], { duration: 300, delay: ms });
-    const hold = ms + Math.max(650, GameSpeed.ms(480));
+    wait(ms, () => box.classList.add("still"));
+    const hold = ms + Math.max(700, GameSpeed.ms(600));
     run(box, [{ opacity: 1 }, { opacity: 0 }], { duration: 240, delay: hold });
     wait(hold + 240, () => { motions.forEach((m) => m.cancel()); box.remove(); });
     return { still: ms + 200, gone: hold + 120 };
   }
-  // A card pulled out of one hand, held up for everybody over the map, and put into the top of another.
-  function carry(j, to, r, lane, delay, ms, done) {
-    const a = seatBox(j, true), b = seatBox(to, true), node = Object.assign(document.createElement("div"), { className: "tvFly tvCarry" });
-    node.append(flatCard(r), Object.assign(document.createElement("small"), { textContent: state.players[j].name + " → " + state.players[to].name }));
-    node.style.setProperty("--seat", colors[j]);
-    document.body.append(node);
-    const w = node.offsetWidth / 2, h = node.offsetHeight / 2, [ax, ay] = centre(a), [bx, by] = centre(b), map = document.querySelector(".map").getBoundingClientRect();
-    const beside = map.right <= a.left + 4, out = (x, y) => (beside ? [map.right - w * (1.3 + lane * 2.3), Math.min(innerHeight - h * 1.1, Math.max(h * 1.1, y))] : [x, map.bottom - h * 1.2]);
-    const at = ([x, y], k) => "translate(" + (x - w) + "px," + (y - h) + "px) scale(" + k + ")", [ox, oy] = out(ax, ay), [tx, ty] = out(bx, by);
-    const motion = node.animate([
-      { transform: at([ax, ay], .35), opacity: 0 }, { transform: at([ax, ay - a.height * .55], .45), opacity: 1, offset: .12, easing: "ease-in-out" },
-      { transform: at([ox, oy], 1), offset: .32 }, { transform: at([ox, oy], 1), offset: .48, easing: "ease-in-out" },
-      { transform: at([tx, ty], 1), offset: .74, easing: "ease-in-out" }, { transform: at([bx, by - b.height * .75], .5), offset: .9 }, { transform: at([bx, by], .35) },
-    ], { duration: ms, delay, fill: "both" });
-    const item = { end() { if (!flying.delete(item)) return; motion.cancel(); node.remove(); done?.(); } };
+  // Cards held up over the middle of the map until everybody has seen them, then handed over, as on a real table.
+  // rows: one for each way cards go, all shown together. {from, to: a seat, -1 for the bank, title for the plate's end,
+  // cards: [{r, at: where it comes from, leave(), land()}]}. Returns when the last card has arrived.
+  function showcase(rows, delay, held) {
+    const map = document.querySelector(".map").getBoundingClientRect(), enter = GameSpeed.ms(330), away = GameSpeed.ms(330), most = Math.max(...rows.map((w) => w.cards.length));
+    const stagger = GameSpeed.ms(70), stay = enter + stagger * (most - 1) + held, end = stay + away + stagger * (most - 1), size = Math.min(1.15, map.height * .86 / rows.length / 190);
+    const bank = [map.left + map.width / 2, map.bottom - 20], spot = (j) => (j < 0 ? bank : centre(seatBox(j, true)));
+    rows.forEach((w, n) => {
+      const midX = map.left + map.width / 2, midY = map.top + map.height * (n + .5) / rows.length, y = midY + 22 * size, step = Math.min(106 * size, map.width * .84 / w.cards.length);
+      const plate = Object.assign(document.createElement("div"), { className: "tvFly tvPlate" }), name = (j) => {
+        const b = Object.assign(document.createElement("b"), { textContent: j < 0 ? "은행" : state.players[j].name });
+        if (j >= 0) { b.style.setProperty("--seat", colors[j]); b.style.setProperty("--ink", inks[j]); }
+        return b;
+      };
+      plate.append(...(w.title ? [name(w.to), w.title] : [name(w.from), Object.assign(document.createElement("i"), { className: "flowArrow" }), name(w.to)]));
+      plate.setAttribute("aria-hidden", "true");
+      document.body.append(plate);
+      const px = midX - plate.offsetWidth / 2, py = y - 67 * size - plate.offsetHeight - 8, put = "translate(" + px + "px," + py + "px)";
+      track(plate, [{ opacity: 0, transform: put + " scale(.7)" }, { opacity: 1, transform: put, offset: Math.min(.3, enter / end) }, { opacity: 1, transform: put, offset: stay / end }, { opacity: 0, transform: put }], delay, end);
+      const to = spot(w.to);
+      w.cards.forEach((c, k) => {
+        const node = flatCard(c.r);
+        node.classList.add("tvFly");
+        node.setAttribute("aria-hidden", "true");
+        document.body.append(node);
+        const at = ([x, yy], z) => "translate(" + (x - 48) + "px," + (yy - 67) + "px) scale(" + z + ")", mid = at([midX + (k - (w.cards.length - 1) / 2) * step, y], size), late = k * stagger, [ax, ay] = c.at || spot(w.from);
+        wait(delay + late, () => c.leave?.());
+        track(node, [
+          { transform: at([ax, ay], .25), opacity: 0, easing: "ease-out" }, { transform: at([ax, ay - 18], .45), opacity: 1, offset: enter * .2 / (end - late), easing: "cubic-bezier(.3,0,.2,1)" },
+          { transform: mid, opacity: 1, offset: enter / (end - late) }, { transform: mid, opacity: 1, offset: stay / (end - late), easing: "cubic-bezier(.5,0,.6,1)" },
+          { transform: at(to, .36), opacity: 1, offset: Math.min(1, (stay + away) / (end - late)) }, { transform: at(to, .36), opacity: 0 },
+        ], delay + late, end - late);
+        wait(delay + late + stay + away, () => c.land?.());
+      });
+    });
+    return delay + end;
+  }
+  // An animation that is over, or cut short, takes its node along.
+  function track(node, frames, delay, duration) {
+    const motion = node.animate(frames, { duration, delay, fill: "both" }), item = { end() { if (!flying.delete(item)) return; motion.cancel(); node.remove(); } };
     flying.add(item);
     motion.onfinish = item.end;
+  }
+  // Something dark under the cards, for as long as they are shown.
+  function veil(delay, until) {
+    const e = Object.assign(document.createElement("div"), { className: "tvVeil" });
+    document.querySelector(".map").append(e);
+    track(e, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], delay, until - delay);
+  }
+  // The people of a village that earned something come out and jump. One small drawing for each seat, moved by the
+  // graphics card only.
+  const folk = new Map();
+  function person(j) {
+    if (!folk.has(j)) {
+      const c = Object.assign(document.createElement("canvas"), { width: 48, height: 72 }), x = c.getContext("2d");
+      x.lineCap = "round"; x.lineJoin = "round";
+      const body = (w, color) => {
+        x.strokeStyle = color; x.fillStyle = color;
+        x.lineWidth = w; for (const [a, b] of [[[17, 34], [8, 15]], [[31, 34], [40, 15]], [[20, 54], [17, 66]], [[28, 54], [31, 66]]]) { x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }
+      };
+      body(11, "#1a120b"); x.beginPath(); x.roundRect(13, 27, 22, 30, 8); x.fill(); x.beginPath(); x.arc(24, 17, 11, 0, 7); x.fill();
+      body(6, "#f0c79a"); x.fillStyle = colors[j]; x.beginPath(); x.roundRect(16, 30, 16, 25, 6); x.fill();
+      x.fillStyle = "#f0c79a"; x.beginPath(); x.arc(24, 17, 8, 0, 7); x.fill();
+      x.fillStyle = "#5b3619"; x.beginPath(); x.arc(24, 14, 8, Math.PI, 0); x.fill();
+      folk.set(j, c);
+    }
+    const e = Object.assign(document.createElement("canvas"), { className: "tvFolk", width: 48, height: 72 });
+    e.getContext("2d").drawImage(folk.get(j), 0, 0);
+    return e;
+  }
+  function cheer(v, unit) {
+    const at = nodeAt(v), map = document.querySelector(".map"), r = map.getBoundingClientRect(), h = unit * 19, w = h * 2 / 3;
+    return (v.level > 1 ? [-26, -13, 12, 27] : [-23, 2, 24]).map((dx, k) => {
+      const e = person(v.owner), x = at.x - r.left + dx * unit - w / 2, y = at.y - r.top + (k % 2 ? 19 : 14) * unit - h, put = "translate(" + x + "px," + y + "px)", up = put + " translateY(" + -h * .55 + "px)";
+      e.style.width = w + "px"; e.style.height = h + "px";
+      map.append(e);
+      e.animate([{ transform: put + " scale(1.12,.86)", easing: "cubic-bezier(.2,.7,.4,1)" }, { transform: up + " rotate(" + (k % 2 ? 9 : -9) + "deg)", offset: .5, easing: "cubic-bezier(.6,0,.8,.3)" }, { transform: put + " scale(1.12,.86)" }], { duration: 460 + k * 45, delay: -k * 130, iterations: Infinity });
+      return e;
+    });
   }
   function catanMotion() {
     const s = state, size = (h) => h.reduce((x, y) => x + y, 0), now = {
@@ -559,15 +623,11 @@
       if (from < 0 || to < 0) return;
       gain.forEach((g, j) => { for (const sign = Math.sign(g[r]); g[r] && j !== (sign < 0 ? to : from); g[r] -= sign) { if (sign < 0) { passed.push([j, to, r]); gain[to][r] -= 1; } else { passed.push([from, j, r]); gain[from][r] += 1; } } });
     });
-    const long = Math.max(1500, GameSpeed.ms(1150)), step = Math.min(GameSpeed.ms(300), GameSpeed.ms(1600) / (passed.length || 1));
-    passed.forEach(([j, to, r], k) => {
-      const delay = after + k * step, mark = open ? r : -1;
-      wait(delay + long * .12, () => give[j](-1, mark));
-      carry(j, to, mark, k % 2, delay, long, () => give[to](1, mark));
-      until(delay + long);
-    });
-    // What the island yields is open to everybody: the land lights up, then the buildings beside it, and then every card
-    // leaves its building for its owner, one after the other, from the seat at the top to the one at the bottom.
+    // Both sides of a trade lie in the middle together before they change hands.
+    const rows = [], row = (from, to) => rows.find((w) => w.from === from && w.to === to) || rows[rows.push({ from, to, cards: [] }) - 1];
+    for (const [j, to, r] of passed) row(j, to).cards.push({ r: open ? r : -1, leave: () => give[j](-1, open ? r : -1), land: () => give[to](1, open ? r : -1) });
+    // What the island yields is open to everybody: the land lights up, then the buildings beside it, and then the
+    // cards of one player after the other, from the seat at the top to the one at the bottom, are held up and handed over.
     const yields = [], commodity = { 0: 6, 2: 5, 4: 7 };
     const reap = (k, n, times) => {
       const t = s.tiles[k], owner = s.nodes[n].owner;
@@ -580,23 +640,35 @@
     let dark = null;
     if (chosen.length && mapSvg()) {
       wait(after, () => { dark = lightUp(chosen, 0); }); // made when it is needed: the throw has the first frames for itself
-      after += GameSpeed.ms(620);
+      after += GameSpeed.ms(560);
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => beside.forEach((v) => rings.set(v, ring(v, 0))));
-      if (beside.length) after += GameSpeed.ms(560);
+      if (beside.length) after += GameSpeed.ms(600);
     }
-    const pace = Math.min(GameSpeed.ms(330), GameSpeed.ms(3200) / (yields.length || 1)), flight = GameSpeed.ms(430);
-    let last = -1, at = after;
-    yields.sort((a, b) => a.j - b.j).forEach(({ n, j, r }) => {
-      const v = s.nodes[n], from = nodeAt(v);
-      if (last >= 0) at += pace + (j === last ? 0 : pace * .6);
-      last = j;
-      if (!from) return give[j](1, r);
-      wait(at, () => rings.get(v)?.beat());
-      fly(flatCard(r), [from.x, from.y - 14], centre(seatBox(j, true)), { delay: at - 90, ms: flight, from: .8, to: .38, lift: 50, rise: true, land: () => give[j](1, r) });
-      until(at + flight + 120);
-      after = at + flight + 120;
+    yields.sort((a, b) => a.j - b.j);
+    const takers = new Set(yields.map((y) => y.j)), brisk = [1, 1, .85, .65, .5][takers.size] || .5; // the more who earn, the shorter each is shown
+    for (const j of takers) {
+      const mine = yields.filter((y) => y.j === j), from = after;
+      after = showcase([{ from: -1, to: j, title: "+" + mine.length + "장", cards: mine.map(({ n, r }) => {
+        const v = s.nodes[n], p = nodeAt(v);
+        return { r, at: p && [p.x, p.y], leave: () => rings.get(v)?.beat(), land: () => give[j](1, r) };
+      }) }], after, GameSpeed.ms(430 + 110 * Math.min(4, mine.length)) * brisk);
+      if (!chosen.length) veil(from, after);
+      until(after);
+      after -= GameSpeed.ms(150); // the next one is already on the way
+    }
+    if (yields.length) after += GameSpeed.ms(150);
+    // A trade with the bank, or a gift of it. What is paid for a building only shows as a number.
+    gain.forEach((g, j) => {
+      if (!g.some((n) => n > 0)) return;
+      g.forEach((n, r) => { for (let k = 0; k < Math.abs(n); k++) n < 0 ? row(j, -1).cards.push({ r, leave: () => give[j](-1, r) }) : row(-1, j).cards.push({ r, land: () => give[j](1, r) }); g[r] = 0; });
     });
+    if (rows.length) {
+      const from = after;
+      after = showcase(rows, after, GameSpeed.ms(900));
+      veil(from, after);
+      until(after);
+    }
     if (chosen.length) { until(after); wait(after, () => { dark?.(); rings.forEach((v) => v.away()); }); }
     if (rolled) landAt = start + Math.max(after, end);
     // Everything else comes from the bank or goes back to it: the panel only says how many.
