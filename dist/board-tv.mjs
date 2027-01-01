@@ -9,7 +9,7 @@ const GAMES = {
   century: { name: "센추리", home: "index.html#century", totals: [2, 3, 4], variants: [["1", "Ⅰ 향신료의 길"], ["2", "Ⅱ 동방의 바다"], ["3", "Ⅲ 신대륙의 개척자"], ["12", "Ⅰ+Ⅱ 모래에서 바다로"], ["13", "Ⅰ+Ⅲ 동쪽에서 서쪽으로"], ["123", "Ⅰ+Ⅱ+Ⅲ 세 시대의 교역"]],
     page: (v) => (v === "1" ? "spice.html" : "expedition.html?" + (v.length > 1 ? "combo=" : "edition=") + v), edition: (v) => "century" + v },
   catan: { name: "카탄", home: "index.html#catan", totals: [3, 4], variants: [["classic", "기본 카탄"], ["friendly", "친절한 도둑"], ["ports", "항구왕"], ["sea", "항해자"], ["knights", "도시와 기사"]], page: () => "catan.html", edition: () => "catan" },
-  vegas: { name: "라스베가스", mine: "주사위 굴리기와 선택, 내 지폐는 각자 폰에서 합니다.", home: "vegas.html", totals: [2, 3, 4, 5], phones: 5, variants: [["base", "기본판"]], page: () => "vegas.html", edition: () => "vegas" },
+  vegas: { name: "라스베가스", mine: "주사위 굴리기와 선택, 내 지폐는 각자 폰에서 합니다.", home: "vegas.html", totals: [2, 3, 4, 5], phones: 5, variants: [["base", "기본판"]], page: () => "vegas.html?tv=1", edition: () => "vegas" },
 };
 const game = GAMES[params.get("game")] ? params.get("game") : null, spec = GAMES[game], saveKey = "board-tv-room:" + game;
 const fast = TvRoom.local && params.has("fast");
@@ -74,7 +74,7 @@ function openPage(variant) {
     };
   });
   done.catch((e) => notice(e.message));
-  f.src = page + (page.includes("?") ? "&" : "?") + "tv";
+  f.src = /[?&]tv=1$/.test(page) ? page : page + (page.includes("?") ? "&" : "?") + "tv";
   $("stage").append(f);
   fit();
   opening = { page, done };

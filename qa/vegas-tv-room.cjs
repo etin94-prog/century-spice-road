@@ -4,6 +4,7 @@
 // Checked on the way:
 //   - the TV offers no choice and shows won bills only from the back; a phone gets nobody else's bills and no coming bills,
 //   - the phone's choices are exactly the numbers rolled, its bills are the ones the TV holds for that seat,
+//   - a phone shows its own dice only; they stop, lie, and the numbers to choose from come with "선택하기",
 //   - another seat's view cannot be read and an old revision is refused,
 //   - a reloaded phone sits down again (also the fifth one, which has a room of its own), a reloaded TV goes on,
 //   - every phone ends on the standings, "한 번 더" starts again, no page reports an error.
@@ -95,6 +96,14 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         const page = phones[now.actor], pad = inner(page);
         const ready = pad && await pad.evaluate((n) => BoardTv.status().mine && BoardTv.plan?.count === n && !document.documentElement.hasAttribute("data-sending"), now.count).catch(() => false);
         if (!ready) { await page.waitForTimeout(15); continue; }
+        if (now.phase === "place") {
+          // The dice lie as they stopped, and nothing is asked until the player wants to choose.
+          await pad.locator(".padChoose").waitFor();
+          const lie = await pad.evaluate(() => ({ dice: [...document.querySelectorAll(".padDice .vdSpot")].map((e) => e.dataset.value - 1).sort().join(), roll: game.roll.slice().sort().join(), picks: document.querySelectorAll(".padPick").length, others: document.querySelectorAll(".padSeats").length }));
+          assert.deepEqual([lie.dice, lie.picks, lie.others], [lie.roll, 0, 0]);
+          if (shots && moves < 4) { await shot(page, moves + "-lie-phone" + (now.actor + 1)); await shot(tv, moves + "-lie"); }
+          await pad.locator(".padChoose").tap();
+        }
         const given = await pad.evaluate(() => ({ bills: BoardTv.test.game.players.map((p) => p.bills), deck: BoardTv.test.game.deck.length, shown: [...document.querySelectorAll(".padBills .padBill")].map((e) => e.getAttribute("aria-label")).length, picks: [...document.querySelectorAll(".padPick")].map((e) => e.dataset.face).join() }));
         assert.equal(given.deck, 0);
         given.bills.forEach((b, i) => assert.deepEqual(b, i === now.actor ? now.bills[i] : now.bills[i].map(() => 0)));
@@ -109,9 +118,10 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
         else {
           if (filming || (shots && moves === 3)) { await shot(tv, moves + "-choose"); await shot(page, moves + "-choose-phone" + (now.actor + 1)); }
           await pad.locator(".padPick").nth(moves % Math.max(1, given.picks.split(",").length)).tap();
+          if (shots && moves < 4) for (const ms of [350, 350, 250, 200, 200]) { await tv.waitForTimeout(ms); await shot(tv, moves + "-place" + Date.now()); }
         }
         moves++;
-        if (filming && now.phase === "roll") for (const ms of [500, 500, 700, 900]) { await tv.waitForTimeout(ms); await shot(tv, "2-throw" + Date.now()); }
+        if (filming && now.phase === "roll") for (const ms of [350, 350, 500, 500]) { await tv.waitForTimeout(ms); await shot(tv, "2-throw" + Date.now()); await shot(page, "2-throw-phone" + Date.now()); }
         await tv.waitForFunction((n) => boardTvQA.table.count > n, now.count, { polling: 15, timeout: 8000 });
         if (!shots && !phoneBack && moves > 6 && (want < 5 || now.actor === 4)) {
           phoneBack = true;
