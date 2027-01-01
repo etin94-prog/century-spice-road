@@ -139,7 +139,11 @@ try {
     const r = await run(`await click('continue');let tips=0,fri=false;while(q('.coach')&&tips<9){tips++;fri=fri||/금요일/.test(q('.coach').textContent);await click('coach-ok')}
       const seen=Object.keys(JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).tips||{}).length;
       await click('end');document.body.click();await sleep(500);const v=q('dialog .verdict').textContent;await click('close');await click('reward');
-      const rows=qa('dialog .shop li').length;await click('buy-item');await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');
+      const rows=qa('dialog .shop li').length;
+      const expected=q('dialog [data-act=buy-item]').closest('li').querySelector('.budget').textContent;
+      await click('buy-item');
+      if(expected!=='구매 후 '+q('dialog .note b').textContent)throw Error('구매 후 현금 미리보기 불일치: '+expected);
+      await click('upgrade-open');await click('upgrade');await click('remove-open');await click('remove');
       const pv=qa('dialog [data-act=pivot]').map(b=>b.textContent.trim()+(b.disabled?' 꺼짐':''));await click('pivot');const done=qa('dialog [data-act=pivot]').every(b=>b.disabled)&&/노선 전환 · 완료/.test(q('dialog .shop').textContent);
       const bears=JSON.parse(localStorage.getItem('stock-deck-building-save-v1')).run.deck.filter(c=>c==='bearpush').length;await click('next-week');
       return [/달성/.test(v), rows, q('.when strong').textContent, qa('.items .item').length>=1, qa('.hand .card').length>=5, pv.length, /곰으로 [0-9]+장$/.test(pv[0]), done, bears>=2, tips>=1&&fri, seen===tips]`);

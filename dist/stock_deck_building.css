@@ -1362,3 +1362,110 @@ button.boss-chip>i{box-shadow:0 0 6px #ff977b85;transition:width .24s ease-out}
  .hand:has(.card:nth-child(6):last-child) .card .print-art{max-width:96%}
  .hand:has(.card:nth-child(6):last-child):has(.sel) .card .print-art{left:18px}
 }
+
+/* Engraved editions, market icons and inspection panels */
+.print-art.foil{image-rendering:auto;box-shadow:0 0 0 1px #cbffff,0 0 8px var(--enamel);border-radius:9%}
+.print-art.gold-foil{box-shadow:0 0 0 1px #fff2a6,0 0 0 2px #ad642b,0 0 11px #ffbf49}
+.print-art .engraving{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;opacity:1;pointer-events:none;z-index:1;transform:none}
+.print-art.foil:after{opacity:.68}
+.collector-view .print-art.foil{width:min(69vw,42dvh,300px);box-shadow:0 0 0 2px #ffe69e,0 0 0 5px #18192c,0 0 0 6px var(--enamel),0 8px 32px #090619}
+.collector-view:has(.foil){background:radial-gradient(ellipse at 50% 20%,#5a3967,transparent 63%),linear-gradient(135deg,#132944,#141124);border:1px solid #a58b63}
+:is(.badge-art,.spr-perk,.bulletin-art,.spr-pill){image-rendering:auto;border-radius:18%;box-shadow:inset 0 0 0 1px #fff8c485,0 0 0 1px #20142a,0 2px 0 #020717;vertical-align:middle}
+:is(.news-sheet,.shop,.shop-strip,.perk-choice-card) :is(.badge-art,.spr-perk,.bulletin-art,.spr-pill){outline:1px solid #d6b177;outline-offset:1px}
+.market-art{border:1px solid #b29565;image-rendering:auto;isolation:isolate}
+.legend-grid button .jr-gem{width:clamp(39px,8vw,66px);height:auto;filter:drop-shadow(0 2px 2px #0c1028)}
+.legend-grid button:disabled .jr-gem{filter:grayscale(1);animation:none;opacity:.66}
+.legend-grid button.won{background:linear-gradient(145deg,#3a274a,#16142a);color:#ffe6a7;border:1px solid #d7ac61}
+.constellation.raid-fx .jr-gem{width:min(24vw,114px);height:auto;flex:none}
+.collector-view{gap:9px;box-sizing:border-box}
+.collector-view>b{font:800 15px/1.45 system-ui;color:#ffda87;word-break:keep-all}
+.collector-view>p{font:500 16px/1.55 system-ui;letter-spacing:-.2px;max-width:34em;width:100%;text-align:left;word-break:keep-all;overflow-wrap:anywhere;background:#090e1cc9;padding:9px 12px;box-sizing:border-box;border-radius:6px;color:#f3f6ff}
+.collector-view>p strong{color:#92f7d0}
+.fan-nav button{min-height:44px}
+.fills summary{line-height:1.5;padding:8px 0;min-height:38px}
+.impact-lead{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#edf2fc;font:700 12px/1.3 system-ui;margin:4px 0 1px}
+.impact-lead .print-art{width:27px;height:27px;margin:0}
+.impact-lead b{margin-left:auto;max-width:100%}
+@media(max-height:690px) and (orientation:portrait){
+ .collector-view.fan-zoom .print-art,.collector-view:has(.foil) .print-art.foil{width:min(56vw,31dvh)}
+ .collector-view{padding:10px;gap:7px}
+ .collector-view>p{font-size:15px;line-height:1.48}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .collector-view.fan-zoom .print-art,.collector-view .print-art.foil{width:min(35dvh,160px)}
+ .collector-view>p{font-size:14px;line-height:1.45;padding:6px 8px}
+ .collector-view.fan-zoom{padding:6px;gap:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm-ui) .collector-view .foil .engraving{animation:metal-light 4s ease-in-out infinite}
+}
+@keyframes metal-light{50%{filter:brightness(1.4) drop-shadow(0 0 2px #ffd890)}}
+
+.board{background:linear-gradient(#0b1122ba,#100c22b0),url('./stock_deck_building-board.webp') center/cover #101427}
+.m-report,.m-shop{background:linear-gradient(#13192df5,#121322ee),url('./stock_deck_building-board.webp') center/cover}
+.m-report .sum{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0;padding:8px;border:1px solid #89774f;border-radius:7px;background:#070e20}
+.m-report .sum span{display:grid;gap:3px;text-align:left;font-size:12px;color:#c2d0e7;overflow-wrap:anywhere}
+.m-report .sum b{font:800 clamp(16px,4vw,22px)/1.25 system-ui;font-variant-numeric:tabular-nums}
+.market-list{border:1px solid #414e69;border-radius:6px;background:#111829}
+.market-list summary{cursor:pointer;padding:10px;font:700 13px/1.5 system-ui;color:#e9f0ff}
+.market-list summary b{color:#ffdc8d;float:right}
+.market-list ul{padding:0 10px 10px;font-size:13px}
+.m-report .profit-table{font-size:13px}
+.m-report .items li{gap:6px}
+.m-shop .market-art{padding:26px 12px 8px;background-position:center 42%}
+.m-shop .shop li{background:#151d33;border:1px solid #3b4962;padding:8px;gap:7px}
+.m-shop .shop li:has(button:enabled){border-color:#887449}
+.m-shop .shop li>div strong{font-size:14px;line-height:1.3;color:#fff1ce}
+.m-shop .shop p,.m-shop .note{font-size:13px;line-height:1.4;margin:2px 0;word-break:keep-all;overflow-wrap:anywhere}
+.m-shop .budget{margin:2px 0 0}
+.m-shop .shop .btn{min-height:42px;padding:6px 8px;font-size:13px;color:#ffdc8c}
+.m-shop .shop .btn:disabled{color:#bbbfcc}
+.m-report>.btn.primary{position:sticky;bottom:0;z-index:3;min-height:44px}
+@media(max-width:520px){
+ .m-shop,.m-report{padding:10px;gap:7px}
+ .m-shop .shop li:has(.pivot-btns){display:grid}
+ .m-shop .pivot-btns{display:flex;gap:6px;justify-content:center}
+ .m-shop .shop li>:is(.print-art,.badge-art){width:33px;height:33px;margin:0}
+ .m-shop .shop li{font-size:12px}
+ .m-shop .market-art{font-size:18px}
+ .m-shop .shop li>div strong{font-size:13px}
+ .m-shop .shop .btn{padding:5px 6px}
+ .m-report .close-news{font-size:13px}
+ .m-report .close-news .bulletin-art{width:32px}
+ .m-report .h{margin:2px 0}
+}
+
+@media(max-height:520px) and (orientation:landscape){
+ dialog .collector-view.fan-zoom{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;padding:8px 12px;gap:6px 18px}
+ dialog .collector-view.fan-zoom .print-art{grid-row:1/5;width:min(33dvh,146px)}
+ dialog .collector-view.fan-zoom>b{align-self:end}
+ dialog .collector-view.fan-zoom>p{align-self:start;margin:0}
+}
+
+@media(min-width:760px) and (max-height:520px){
+ dialog[open].m-report:has(.weekly-board){width:min(96vw,910px);display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:row;align-items:start}
+ dialog[open].m-report:has(.weekly-board)>*{grid-column:1}
+ dialog[open].m-report:has(.weekly-board)>.weekly-board{grid-column:2;grid-row:1/5}
+ dialog[open].m-report:has(.weekly-board)>.verdict{grid-column:2;grid-row:5}
+ dialog[open].m-report:has(.weekly-board)>.btn{grid-column:2;grid-row:6}
+}
+@media(min-width:680px){
+ .m-shop .shop{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .m-shop .shop li:has(.pivot-btns){grid-column:1/-1}
+}
+
+.engraving .story{display:none}
+:is(.collector-view,.album-entry,.grid .pick,.perk-choice-card,.draft-cards) .engraving .story{display:inline}
+
+@media (orientation:landscape) and (min-height:620px){
+ .queue-row .engraving .story,.hand .engraving .story{display:inline}
+}
+
+dialog.m-shop[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+.m-shop>.shop{overflow-y:auto;overscroll-behavior:contain;padding:2px;min-height:0;align-content:start;scrollbar-width:thin}
+.m-shop>.btn.primary{min-height:44px}
+@media(orientation:landscape) and (max-height:520px){
+ .m-shop .market-art{padding:5px 12px;font-size:16px}
+ .m-shop .note{font-size:12px}
+ .m-shop .note br{display:none}
+}
