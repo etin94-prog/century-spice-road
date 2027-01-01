@@ -135,7 +135,8 @@ const cardAudio = (() => {
   function tidy(opts) {
     const o = typeof opts === 'number' ? {count: opts} : opts && typeof opts === 'object' ? opts : {};
     return {gain: within(o.gain, 0, 2, 1), pitch: within(o.pitch, -36, 36, 0), delay: within(o.delay, 0, 4, 0),
-      pan: within(o.pan, -1, 1, 0), rate: within(o.rate, .25, 4, 1), count: within(o.count, 1, 4, 1) | 0};
+      pan: within(o.pan, -1, 1, 0), rate: within(o.rate, .25, 4, 1), count: within(o.count, 1, 4, 1) | 0,
+      at: within(o.at, 0, Number.MAX_SAFE_INTEGER, 0)};
   }
   // opts.gain and opts.pan are applied here, so a voice called directly behaves like cue().
   function stage(ctx, out, o) {
@@ -381,11 +382,19 @@ const cardAudio = (() => {
     if (ready) return;
     ready = context.resume().catch(() => {}).finally(() => { ready = null; flush(); });
   }
+  // opts.at asks for a sound at a moment of the page's clock (performance.now), for sounds that belong to a motion.
+  // The two clocks drift apart and the output runs late; the browser knows by how much.
+  function clockOf(at) {
+    const now = performance.now(), out = context.getOutputTimestamp?.();
+    return out?.performanceTime > 0 && Math.abs(now - out.performanceTime) < 300
+      ? out.contextTime + (at - out.performanceTime) / 1000
+      : context.currentTime + (at - now) / 1000;
+  }
   function whenReady(play) {
     if (document.hidden) return;
     if (context?.state === 'running') return play();
     waiting.push({play, at: performance.now()});
-    if (waiting.length > 16) waiting.shift();
+    if (waiting.length > 48) waiting.shift();
   }
 
   // ---- Cues ---------------------------------------------------------------------------------
@@ -404,14 +413,16 @@ const cardAudio = (() => {
     const entry = note(String(kind), o.gain);
     if (!known) entry.unknown = true;
     if (!volume.effects || !o.gain) return false;
-    const due = entry.t + o.delay * 1000, id = kind + '|' + o.pitch;
+    const due = (o.at || entry.t) + o.delay * 1000, id = kind + '|' + o.pitch;
     if (Math.abs(due - recent.get(id)) < 25) return false;
     recent.set(id, due);
     if (recent.size > 400) recent.clear();
     whenReady(() => {
       // An unknown kind still answers, with a quiet tick.
       const voice = voices[known ? kind : 'tick'];
-      const start = context.currentTime + .008 + o.delay;
+      // Too late to belong to what is seen: better not heard at all.
+      if (o.at && performance.now() - due > 120) return;
+      const start = o.at ? Math.max(context.currentTime + .004, clockOf(due)) : context.currentTime + .008 + o.delay;
       sounding = sounding.filter(span => span[1] > context.currentTime);
       const active = sounding.filter(span => span[0] <= start && span[1] > start);
       if (active.length >= 12) return;

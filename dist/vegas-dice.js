@@ -6,7 +6,29 @@
 const VegasDice=(()=>{
   const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const some=(a,b)=>a+Math.random()*(b-a),RAD=Math.PI/180;
-  const knock=(gain,pan=0,rate=1)=>{if(typeof cardAudio!=='undefined'&&cardAudio.voices?.['contact-110'])cardAudio.cue('contact-110',{gain,pan,rate});};
+  // ---- Sound: eight small resin dice ----------------------------------------------------------------------------------------
+  const n=(cut,dur,gain,more)=>({src:'noise',cut,dur,gain,...more}),f=(hz,dur,gain,more)=>({f:hz,dur,gain,...more});
+  const SOUNDS={
+    // one die against another in the hand
+    rattle:{gain:1.5,layers:[n(5200,.006,.16,{q:.7,rand:3}),f(2750,.022,.13,{to:2450,rand:3}),f(4300,.012,.05,{rand:3}),f(1480,.03,.07,{rand:2})]},
+    // they leave the hand: a breath of air and the last rattle
+    throw:{gain:2.6,layers:[n(700,.26,.16,{cutTo:2400,a:.09,q:.7}),n(4600,.006,.12,{rep:4,gap:.03,gapRand:.6,rand:4,fall:.8}),f(2600,.018,.08,{rep:4,gap:.03,gapRand:.6,rand:5,fall:.8})]},
+    // a die falls on the felt: a soft thud of the table under a short click
+    land:{gain:1.5,layers:[n(900,.03,.34,{filter:'lowpass'}),f(210,.1,.3,{to:120}),f(1650,.022,.1,{to:1400,rand:2}),n(3600,.005,.1)]},
+    // it turns over onto its next side, slower and slower
+    tip:{gain:1.5,layers:[n(1500,.014,.2,{filter:'lowpass'}),f(1180,.024,.11,{to:980,rand:1}),f(320,.045,.12,{to:240})]},
+    chosen:{gain:1.8,layers:[f(784,.16,.1,{a:.006}),f(1174.7,.26,.1,{a:.006,at:.08}),f(2349,.14,.025,{at:.08})]},
+    // put on the card of a casino
+    set:{gain:1.4,layers:[n(1300,.016,.26,{filter:'lowpass'}),f(340,.09,.26,{to:270}),f(1900,.02,.1,{to:1700}),f(980,.035,.1)]},
+  };
+  // The phone pad plays them through the page around it, which has the phone's own volume.
+  let bus=null;
+  const play=(name,more)=>{
+    const to=bus||(typeof cardAudio==='undefined'?null:cardAudio);
+    if(!to?.define)return;
+    if(!to.voices['dice-'+name])to.define('dice-'+name,SOUNDS[name]);
+    to.cue('dice-'+name,more);
+  };
   const buzz=ms=>{if(typeof cardAudio!=='undefined'&&cardAudio.haptics===false)return;try{navigator.vibrate?.(ms);}catch{}};
 
   // ---- One die ------------------------------------------------------------------------------------------------------------
@@ -61,7 +83,7 @@ const VegasDice=(()=>{
   }
   // How many dots of the screen one length of this page covers: the shared screen enlarges it.
   function density(){let k=devicePixelRatio||1;try{if(parent!==window&&frameElement)k*=frameElement.getBoundingClientRect().width/innerWidth;}catch{}return Math.max(1,Math.min(3,k));}
-  const ROOM=1.5; // the canvas of a die is this much wider than its edge
+  const ROOM=1.7; // the canvas of a die is this much wider than its edge: a turned one with its shine just fits
   function show(el,extra={}){
     const s=Object.assign(el.vd,extra),W=el.width,g=el.getContext('2d');
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,W);
@@ -89,10 +111,10 @@ const VegasDice=(()=>{
     rest();
     const dice=[...box.querySelectorAll('.vd')].map((el,i)=>({el,ax:some(0,360),ay:some(0,360),vx:some(700,1000)*(i%2?1:-1),vy:some(500,900),p:some(0,6),q:some(0,6)}));
     const now=shaking={box,since:performance.now(),end(){
-      clearInterval(beat);cancelAnimationFrame(frame);
+      clearTimeout(beat);cancelAnimationFrame(frame);box.classList.remove('shaking');
       dice.forEach(d=>{d.el.style.transform='';show(d.el,{ax:0,ay:0});});
     }};
-    let frame=0;
+    let frame=0,beat=0;box.classList.add('shaking');
     const quiet=calm(),step=t=>{
       const s=(t-now.since)/1000;
       for(const d of dice){
@@ -103,10 +125,15 @@ const VegasDice=(()=>{
     };
     const tick=()=>{
       if(!box.isConnected){rest();return;}
-      if(loud){knock(some(.1,.24),some(-.4,.4),some(.85,1.25));buzz(14);}
+      // Never the same twice: now a single click, now two at once.
+      const level=loud===true?1:loud;
+      play('rattle',{gain:some(.3,.85)*level,pan:some(-.4,.4),pitch:some(-4,4)});
+      if(dice.length>2&&Math.random()<.45)play('rattle',{gain:some(.2,.5)*level,pan:some(-.5,.5),pitch:some(-7,2),delay:some(.02,.045)});
+      if(loud===true&&!bus)buzz(14);
       if(quiet)dice.forEach(d=>show(d.el,{value:1+Math.floor(Math.random()*6)}));
+      beat=setTimeout(tick,quiet?95:some(55,115));
     };
-    const beat=setInterval(tick,95);tick();
+    tick();
     if(!quiet)frame=requestAnimationFrame(step);
     return now;
   }
@@ -164,7 +191,7 @@ const VegasDice=(()=>{
     const box=document.createElement('canvas'),k=Math.min(density(),Math.sqrt(2200000/(innerWidth*innerHeight)));
     box.className='vdFly';box.setAttribute('aria-hidden','true');
     box.width=Math.round(innerWidth*k);box.height=Math.round(innerHeight*k);
-    const g=box.getContext('2d');let frame=0,born=0,used=[];
+    const g=box.getContext('2d');let frame=0,last=0,now=0,seen=0,used=[];
     const api={box,end(){cancelAnimationFrame(frame);box.remove();},
       put(d,{x=d.x,y=d.y,z=1,up=0,alpha=1,dim=1,...turn}){
         const size=d.size*z,r=size*1.05;
@@ -175,11 +202,13 @@ const VegasDice=(()=>{
         used.push([(x-r)*k,(y-up-r)*k,2*r*k,2*r*k],[sx-w/2,sy-w*.36,w,w*.72]);
       }};
     const step=t=>{
-      born||=t;
+      // A screen that stumbles loses time, not a piece of the way: nothing ever jumps.
+      if(seen++>1)now+=Math.min(t-last,36);
+      last=t;
       g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
       for(const [a,b,c,d] of used)g.clearRect(a-2,b-2,c+4,d+4);
       used=[];
-      if(each(t-born,api)!==false&&box.isConnected)frame=requestAnimationFrame(step);
+      if(each(now,api)!==false&&box.isConnected)frame=requestAnimationFrame(step);
     };
     (parent||document.fullscreenElement||document.body).append(box);
     frame=requestAnimationFrame(step);
@@ -193,9 +222,11 @@ const VegasDice=(()=>{
 
   let live=null;
   const cut=()=>live?.end();
-  // Height over the table in the course of a throw (0-1): one long flight and ever smaller bounces.
-  const HOPS=[[0,.4,1],[.4,.64,.42],[.64,.79,.15],[.79,.88,.04]];
+  // Height over the table in the course of a throw (0-1): one flight and ever smaller bounces. Then they roll.
+  const HOPS=[[0,.27,1],[.27,.43,.4],[.43,.53,.15],[.53,.59,.05]],ROLLS=.5;
   const height=u=>{for(const [a,b,h] of HOPS)if(u>=a&&u<b){const t=(u-a)/(b-a);return 4*h*t*(1-t);}return 0;};
+  // A rolling cube hangs on its sides and falls over its edges.
+  const tumble=(deg,much)=>deg-much*Math.sin(4*deg*RAD)/4/RAD;
   // spots: the dice as they will lie (lay). from: rects they leave (the hand), or one rect (a seat). area: the table, a
   // rect of the window they may cross. ms: how long they roll. landed(last): called as each one stops.
   // Returns {done, still}: done resolves when all lie; they then are exactly where the spots are.
@@ -205,16 +236,16 @@ const VegasDice=(()=>{
     const order=spots.map((_,i)=>i).sort(()=>Math.random()-.5),dice=lift(spots).map((d,k)=>{
       const r=starts[k]||one,time=ms*(n>1?.72+.28*order.indexOf(k)/(n-1):1),side=Math.random()<.5?-1:1;
       return {...d,time,ax0:r?r.left+r.width/2:area.left+area.width/2,ay0:r?r.top+r.height/2:area.top+area.height,
-        big:Math.max(1.15,Math.min(2.3,area.height*some(.24,.3)/d.size)),small:starts[k]?starts[k].width/d.size:.4,
+        big:Math.max(1.15,Math.min(2.3,area.height*some(.24,.3)/d.size)),small:starts[k]?starts[k].width/ROOM/d.size:.4,
         // Over a point in the open table, then back to where it comes to lie.
         mx:area.left+area.width*(.1+.8*(order.indexOf(k)+Math.random())/n),my:area.top+area.height*some(.25,.55),up:Math.min(area.height*.2,d.size*1.3),
-        spinX:-some(900,1260),spinY:side*some(620,980),knocks:[.4,.64,.79],beat:0,down:false};
+        spinX:-some(1150,1500),spinY:side*some(500,820),knocks:HOPS.map(h=>h[1]),side:null,beat:0,down:false};
     });
     let finish;const done=new Promise(ok=>finish=ok);
     const job={end(){if(live!==job)return;live=null;clearTimeout(late);air.end();finish();}};
-    const late=setTimeout(()=>job.end(),ms+900);
+    const late=setTimeout(()=>job.end(),ms*2+2500);
     live=job;
-    if(typeof cardAudio!=='undefined')cardAudio.cue('roll');
+    play('throw');
     let lying=0;
     const air=sky((t,to)=>{
       for(const d of dice){
@@ -224,11 +255,16 @@ const VegasDice=(()=>{
           if(u<1&&t-d.beat>85){d.beat=t;d.face=1+Math.floor(Math.random()*6);}
           to.put(u<1?{...d,value:d.face||1}:d,{});
         }else{
-          const g=u>=.94?1:1-Math.pow(1-u/.94,2.1),h=height(u),w=(1-g)*(1-g),m=2*g*(1-g),left=u>=.96?0:Math.pow(1-u/.96,1.75);
-          to.put(d,{x:w*d.ax0+m*d.mx+g*g*d.x,y:w*d.ay0+m*d.my+g*g*d.y,up:d.up*h,z:(1+(d.big-1)*Math.min(1,h+m*.9))*(d.small+(1-d.small)*Math.min(1,u/.22)),dim:Math.min(1,u/.15)*(1-.6*h),ax:d.spinX*left,ay:d.spinY*left});
-          if(u>=d.knocks[0]){const at=d.knocks.shift();knock(.62-at*.58,pan,some(.85,1.15));}
+          const g=1-Math.pow(1-u,2.5),h=height(u),w=(1-g)*(1-g),m=2*g*(1-g),much=.72*Math.min(1,Math.max(0,(u-.3)/.3)),ax=tumble(d.spinX*Math.pow(1-u,2),much),ay=d.spinY*Math.pow(Math.max(0,1-u/.72),2);
+          // On its edge a cube stands higher than on its side.
+          const edge=d.size*.16*Math.abs(Math.sin(2*ax*RAD))*(much/.72);
+          to.put(d,{x:w*d.ax0+m*d.mx+g*g*d.x,y:w*d.ay0+m*d.my+g*g*d.y,up:d.up*h+edge,z:(1+(d.big-1)*Math.min(1,h+m*.9))*(d.small+(1-d.small)*Math.min(1,u/.16)),dim:Math.min(1,u/.1)*(1-.6*h),ax,ay});
+          if(u>=d.knocks[0]){const k=HOPS.length-d.knocks.length;d.knocks.shift();play('land',{gain:[.8,.45,.25,.14][k],pan,pitch:some(-3,3)});}
+          const side=Math.round(ax/90);
+          if(u>ROLLS&&d.side!==null&&side!==d.side)play('tip',{gain:.2+.35*u,pan,pitch:some(-2,2)});
+          d.side=side;
         }
-        if(u>=1&&!d.down){d.down=true;lying++;knock(.3,pan,some(.9,1.1));landed?.(lying===n);if(lying===n&&!landed)buzz(30);}
+        if(u>=1&&!d.down){d.down=true;lying++;play('tip',{gain:.5,pan,pitch:some(-4,-1)});landed?.(lying===n);if(lying===n&&!landed)buzz(30);}
       }
       if(lying===n){job.end();return false;}
     },parent);
@@ -241,25 +277,26 @@ const VegasDice=(()=>{
   // Returns how long it takes until the last one lies.
   function carry(old,{value,to,home,wait=0,step=90,ms=620}){
     const mine=old.filter(d=>d.value===value).map((d,i)=>({...d,lit:true,el:to[i],r:to[i]?.getBoundingClientRect(),start:wait+i*step})).filter(d=>d.el),others=old.filter(d=>d.value!==value);
-    const all=calm()?wait:wait+Math.max(360,(mine.length-1)*step+ms);
+    const away=ms*.6,all=calm()?wait:wait+Math.max(away,(mine.length-1)*step+ms);
+    let over=false;const finish=()=>{if(over)return;over=true;air.end();mine.forEach(land);};
     const land=d=>{if(d.down)return;d.down=true;d.el.style.removeProperty('visibility');};
     mine.forEach(d=>{d.el.style.visibility='hidden';});
     const air=sky((t,on)=>{
       for(const d of others){
-        const u=Math.max(0,Math.min(1,(t-wait)/360)),e=u*u;
+        const u=Math.max(0,Math.min(1,(t-wait)/away)),e=u*u;
         if(u<1)on.put(d,{x:d.x+(home.left+home.width/2-d.x)*e,y:d.y+(home.top+home.height/2-d.y)*e,z:1-.75*e,alpha:.45*(1-e)});
       }
       for(const d of mine){
         if(d.down)continue;
-        const u=Math.max(0,Math.min(1,(t-d.start)/(all===wait?1:ms))),e=u*u*(3-2*u),h=4*u*(1-u),x=d.r.left+d.r.width/2,y=d.r.top+d.r.height/2,end=d.r.width/d.size;
-        if(u>=1){land(d);knock(.34,(x/innerWidth-.5)*.8,some(.9,1.1));continue;}
-        on.put(d,{x:d.x+(x-d.x)*e,y:d.y+(y-d.y)*e,up:8*(1-u)+h*Math.min(90,40+Math.hypot(x-d.x,y-d.y)*.16),z:1.14+(end-1.14)*e+h*.16,dim:1-.5*h,ay:-360*(1-e)*(u>0),turn:d.turn*(1-e),lit:u<.9});
+        const u=Math.max(0,Math.min(1,(t-d.start)/(all===wait?1:ms))),e=u*u*(3-2*u),h=4*e*(1-e),x=d.r.left+d.r.width/2,y=d.r.top+d.r.height/2,end=d.r.width/d.size;
+        if(u>=1){land(d);play('set',{gain:.7,pan:(x/innerWidth-.5)*.8,pitch:some(-1.5,1.5)});continue;}
+        on.put(d,{x:d.x+(x-d.x)*e,y:d.y+(y-d.y)*e,up:8*(1-e)+h*Math.min(90,40+Math.hypot(x-d.x,y-d.y)*.16),z:1.14+(end-1.14)*e+h*.16,dim:1-.5*h,ay:-360*(1-e)*(u>0),turn:d.turn*(1-e),lit:u<.9});
       }
-      if(t>all)return false;
+      if(t>all){finish();return false;}
     });
     air.box.classList.add('carry');
-    setTimeout(()=>{air.end();mine.forEach(land);},all+120);
+    setTimeout(finish,all*2+1500);
     return all;
   }
-  return {die,paint,hand,shake,rest,lay,mark,lift,roll,carry,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
+  return {set bus(to){bus=to;},sound:play,die,paint,hand,shake,rest,lay,mark,lift,roll,carry,sky,cut,get busy(){return !!live;},get since(){return shaking?.since||0;},get shaking(){return !!shaking;}};
 })();

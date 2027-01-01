@@ -28,7 +28,7 @@ function schedule(){
   if(MODE){VegasTable.schedule();return;}
   if(online){scheduleVegasRoom();return;}
   if(!game||$('modal').open||!game.turn||!['roll','place'].includes(game.phase))return;
-  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else{const face=Vegas.choose(game);choose(face,()=>{Vegas.place(game,face);changed();},Math.max(200,GameSpeed.ms(300)));return;}changed();},Math.max(moveEnd-performance.now(),GameSpeed.ms(game.phase==='place'?450:700)));
+  timer=setTimeout(()=>{if(game.phase==='roll')Vegas.roll(game);else{const face=Vegas.choose(game);choose(face,()=>{Vegas.place(game,face);changed();},Math.max(200,GameSpeed.ms(420)));return;}changed();},Math.max(moveEnd-performance.now(),GameSpeed.ms(game.phase==='place'?450:700)));
 }
 function results(){
   const rows=Vegas.ranking(game);let rank=0;
@@ -107,27 +107,11 @@ function fillPurse(seat,bills){
   e.setAttribute('aria-label','받은 지폐 '+bills.length+'장');
 }
 const stillMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-// The bills won in this round fly to their owners, casino by casino, and turn face down on the way.
+// The round is settled casino by casino (vegas-pay.js).
 let payEnd=0,drawNo=0;
 function payOut(after){
-  const no=drawNo,held=game.players.map(p=>p.bills.slice()),step=GameSpeed.ms(230),time=Math.max(380,GameSpeed.ms(330));
-  const wins=game.casinos.flatMap((c,f)=>c.winners.map((seat,j)=>({f,seat,j,value:c.notes[j]})));
-  for(const w of wins)held[w.seat].pop();
-  held.forEach((bills,i)=>fillPurse(i,bills));
-  wins.forEach((w,k)=>{
-    const slip=document.querySelectorAll('.casino')[w.f].querySelectorAll('[data-slip]')[w.j].querySelector('.vegas-bill');
-    const from=slip.getBoundingClientRect(),to=document.querySelectorAll('#seats .purse')[w.seat].getBoundingClientRect(),delay=after+250+k*step;
-    const ghost=document.createElement('span'),card=document.createElement('span');
-    ghost.className='billGhost';ghost.setAttribute('aria-hidden','true');
-    Object.assign(ghost.style,{left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px'});
-    card.append(slip.cloneNode(true),billBack());ghost.append(card);
-    (document.fullscreenElement||document.body).append(ghost);
-    const dx=to.left+to.width/2-from.left-from.width/2,dy=to.top+to.height/2-from.top-from.height/2;
-    ghost.animate([{transform:'none'},{transform:'translate('+dx*.35+'px,'+(dy*.35-24)+'px) scale(1.3)',offset:.4},{transform:'translate('+dx+'px,'+dy+'px) scale('+Math.min(1,36/from.width)+')'}],{duration:time,delay,fill:'both',easing:'ease-in-out'});
-    card.animate([{transform:'rotateY(0)'},{transform:'rotateY(0)',offset:.3},{transform:'rotateY(180deg)',offset:.75},{transform:'rotateY(180deg)'}],{duration:time,delay,fill:'both'});
-    setTimeout(()=>{ghost.remove();if(no!==drawNo)return;held[w.seat].push(w.value);fillPurse(w.seat,held[w.seat]);cardAudio.cue('deal',{gain:.7});},delay+time);
-    payEnd=performance.now()+delay+time;
-  });
+  const felt=()=>{const r=$('dice').getBoundingClientRect();return MODE&&r.height>120?r:throwArea();};
+  payEnd=performance.now()+VegasPay.start(game,{after,purse:fillPurse,area:felt});
 }
 // The part of the table in view, where the dice are thrown.
 function throwArea(){
@@ -149,11 +133,11 @@ const keep=(node,sign)=>node&&parts.get(node)===sign;
 function choose(face,go,ms){
   if(choosing||rolling||game?.phase!=='place'||!game.roll.includes(face))return false;
   const at=game,n=game.roll.filter(v=>v===face).length,felt=$('dice');
-  clearTimeout(timer);marked=face;
+  clearTimeout(timer);marked=face;if(MODE)$('status').textContent='';
   VegasDice.mark(felt,face+1);
   document.querySelector('.casino[data-face="'+face+'"]')?.classList.add('aim');$('casinos').classList.add('aiming');
   felt.append(Object.assign(document.createElement('p'),{className:'vdSum',textContent:(face+1)+'번 × '+n}));
-  cardAudio.cue('chip',{gain:.6});
+  VegasDice.sound('chosen');
   const no=choosing=setTimeout(()=>{if(choosing!==no)return;choosing=0;if(at===game)go();},ms);
   return true;
 }
@@ -162,6 +146,7 @@ const rollReady=()=>!MODE&&!online&&!rolling&&game?.phase==='roll'&&!game.turn&&
 function render(){
   const before=lastPhase;
   drawNo++;
+  if(before&&before!==game?.phase)VegasPay.end();
   if(lastPhase==='place' && game?.phase!=='place')cardAudio.cue('chipStack');
   lastPhase=game?.phase;
   if(online){if(!online.initialized)return;game=g.board;}
@@ -218,9 +203,9 @@ function render(){
   felt.querySelectorAll('button').forEach(b=>{b.disabled=rolling;});
   // The engine has already fixed the result; a saved table that is opened again is not thrown again.
   if(fresh){
-    const no=throwNo,own=!MODE&&game.turn===ownSeat(),ms=MODE?GameSpeed.ms(950):GameSpeed.ms(own?800:700)*(1+.25*strength),spots=[...felt.querySelectorAll('.vdSpot')];
+    const no=throwNo,own=!MODE&&game.turn===ownSeat(),ms=MODE?GameSpeed.ms(VegasTable.human(game.turn)?1700:1350):GameSpeed.ms(own?1250:1000)*(1+.25*strength),spots=[...felt.querySelectorAll('.vdSpot')];
     const hand=oldHand.length===game.roll.length&&oldHand[0].width?oldHand:document.querySelectorAll('#seats .seat')[game.turn].getBoundingClientRect();
-    const t=VegasDice.roll({spots,area:throwArea(),from:hand,ms:Math.max(1000,Math.min(2600,ms))});
+    const t=VegasDice.roll({spots,area:throwArea(),from:hand,ms:Math.max(1000,Math.min(6000,ms))});
     strength=0;stillAt=performance.now()+t.still;
     t.done.then(()=>{if(no===throwNo){rolling=false;stillAt=0;render();}});
   }
@@ -229,7 +214,7 @@ function render(){
     const stack=document.querySelectorAll('.casino')[moved.f].querySelectorAll('[data-stack="'+moved.i+'"] .vegas-held'),to=[...stack].slice(-moved.n);
     // A friend's choice arrives with the move already made: it is shown first here.
     const wait=told?0:500;
-    travel=VegasDice.carry(old,{value:moved.f+1,to,home:document.querySelectorAll('#seats .seat')[moved.i].getBoundingClientRect(),wait,step:Math.min(110,GameSpeed.ms(45)),ms:Math.max(280,Math.min(900,GameSpeed.ms(320)))});
+    travel=VegasDice.carry(old,{value:moved.f+1,to,home:document.querySelectorAll('#seats .seat')[moved.i].getBoundingClientRect(),wait,step:Math.min(260,GameSpeed.ms(MODE?90:60)),ms:Math.max(280,Math.min(3000,GameSpeed.ms(MODE?750:560)))});
     moveEnd=performance.now()+travel;
     const hand=felt.querySelector('.vdHand');
     if(hand&&!stillMotion())hand.animate([{opacity:0},{opacity:1}],{duration:220,delay:Math.max(0,travel-220),fill:'backwards'});
@@ -257,7 +242,7 @@ function drawCasino(c,f,qty,active,settled){
   button.onclick=()=>{
     if(choosing)return;
     if(online){if(myTurn())submitOnline({kind:'place',i:f});}
-    else if(!game.turn)choose(f,()=>{Vegas.place(game,f);changed();},260);
+    else if(!game.turn)choose(f,()=>{Vegas.place(game,f);changed();},Math.max(200,GameSpeed.ms(300)));
   };
   button.addEventListener('table-preview',({detail})=>{
     detail.message=outlook(f);
@@ -305,20 +290,20 @@ function drawSeat(p,i){
 }
 // Shake the dice for as long as the button, or the dice themselves, are held; letting go throws them. A touch held this
 // long gives no click, so the release counts; the button's click stays for the keyboard. Let go elsewhere to keep them.
-function holdToShake(area,ready,hand,go,loud=true){
+function holdToShake(area,ready,hand,go,{start,drop}={}){
   let held=null;
   area.addEventListener('pointerdown',e=>{
     const on=e.target.closest('.rollKey,.vdHand');
-    if(!on||e.button||!ready())return;
+    if(!on||e.button||held||!ready())return;
     e.stopPropagation();
     held={on,id:e.pointerId};on.classList.add('held');
-    VegasDice.shake(hand(),loud);
+    VegasDice.shake(hand(),true);start?.();
   });
   const end=e=>{
     if(!held||e.pointerId!==held.id)return;
     const {on}=held,r=on.getBoundingClientRect(),near=e.type==='pointerup'&&e.clientX>r.left-40&&e.clientX<r.right+40&&e.clientY>r.top-40&&e.clientY<r.bottom+40;
     held=null;on.classList.remove('held');
-    if(near&&ready())go(Math.min(1,(performance.now()-(VegasDice.since||performance.now()))/1200));else VegasDice.rest();
+    if(near&&ready())go(Math.min(1,(performance.now()-(VegasDice.since||performance.now()))/1200));else{VegasDice.rest();drop?.();}
   };
   addEventListener('pointerup',end);addEventListener('pointercancel',end);
   area.addEventListener('contextmenu',e=>{if(e.target.closest('.rollKey,.vdHand'))e.preventDefault();});

@@ -63,7 +63,8 @@ const base = process.env.GAME_URL || "http://127.0.0.1:8088/";
     }
     assert(skipped > 20);
     assert(dieTaps > 0);
-    await page.waitForTimeout(4000);
+    await page.waitForFunction(() => !VegasPay.busy, null, { timeout: 20000 });
+    await page.waitForTimeout(800);
     assert.equal(await page.locator(".vdFly, .billGhost").count(), 0);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#seats .purse")].map((e) => parseInt(e.textContent.replace(/^\$+/, ""), 10) || e.textContent)), await page.evaluate(() => game.players.map((p) => p.bills.length)).then((l) => l.map((n) => n || "0장")));
     await page.locator("#action").tap();

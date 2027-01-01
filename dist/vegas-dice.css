@@ -1,5 +1,5 @@
-/* Las Vegas: dice drawn on canvases (vegas-dice.js). --die is the edge of a cube; its canvas is half as wide again. */
-.vd{position:absolute;left:50%;top:50%;width:calc(var(--die)*1.5);height:calc(var(--die)*1.5);margin:calc(var(--die)*-.75) 0 0 calc(var(--die)*-.75);pointer-events:none}
+/* Las Vegas: dice drawn on canvases (vegas-dice.js). --die is the edge of a cube; its canvas is 1.7 times as wide. */
+.vd{position:absolute;left:50%;top:50%;width:calc(var(--die)*1.7);height:calc(var(--die)*1.7);margin:calc(var(--die)*-.85) 0 0 calc(var(--die)*-.85);pointer-events:none}
 /* Dice that lie on the felt where they stopped (lay), and the canvas on which they fly. */
 .vdFelt{position:relative!important;display:block!important}
 .vdSpot,#dice button.vdSpot{position:absolute!important;width:calc(var(--die)*1.16)!important;height:calc(var(--die)*1.2)!important;min-width:0!important;min-height:0!important;margin:calc(var(--die)*-.6) 0 0 calc(var(--die)*-.58)!important;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible!important;line-height:0;opacity:1!important}
@@ -7,7 +7,7 @@
 .vdFly{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9980;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .vdFly.carry{pointer-events:none}
 /* The number that was chosen: its dice rise and shine, the others step back, its casino waits. */
-.vdFelt .vd{transition:transform .22s cubic-bezier(.2,.8,.3,1.25),opacity .2s}.vdFelt .vdShadow{transition:opacity .2s}
+.vdFelt .vd{transition:transform .38s cubic-bezier(.2,.8,.3,1.2),opacity .35s}.vdFelt .vdShadow{transition:opacity .35s}
 .vdSpot.chosen{z-index:2}.vdSpot.chosen .vd{transform:translateY(-8px) scale(1.14)}
 .vdSpot.chosen .vdShadow{left:-45%;top:-30%;width:190%;height:170%;background:radial-gradient(closest-side,#ffd75e,#ffd75e88 50%,#ffd75e00)}
 .vdSpot.left :is(.vd,.vdShadow){opacity:.45}
@@ -19,6 +19,7 @@ html[data-table=vegas] #table #casinos.aiming .casino:not(.aim) .night-mat{outli
 /* My dice in the hand, before a roll. */
 .vdIn{position:relative;display:inline-block;flex:none;width:var(--die);height:var(--die)}
 .vdHand{display:flex;flex-wrap:wrap;align-items:center;gap:calc(var(--die)*.26);touch-action:none}
+html[data-tv] .vdHand{transition:scale .3s cubic-bezier(.2,.8,.3,1.2)}html[data-tv] .vdHand.shaking{scale:1.55}
 html[data-table=vegas] #action.rollKey{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-height:64px;min-width:132px;flex:none;border-radius:16px;font-size:18px;line-height:1.2;box-shadow:0 4px 0 #8a6a35,0 8px 14px #0007}
 #action.rollKey small,.padRoll small{display:block;font-size:12.5px;font-weight:600;opacity:.85}
 #action.rollKey:active,#action.rollKey.held{translate:0 3px;box-shadow:0 1px 0 #8a6a35}
@@ -35,6 +36,12 @@ html[data-table=vegas] #action.rollKey{touch-action:none;-webkit-user-select:non
 .billGhost>span>*{position:absolute!important;inset:0;width:100%!important;height:100%!important;max-width:none!important;margin:0!important;rotate:none!important;backface-visibility:hidden}
 .billGhost>span>.billBack{transform:rotateY(180deg)}
 #casinos em.taken{opacity:.28}
+/* While the round is settled (vegas-pay.js) a casino keeps its bills and its result until its turn is over. */
+#casinos.paying .casino:not(.paid) em.taken{opacity:1}#casinos.paying .casino:not(.paid)>small{visibility:hidden}
+html[data-table=vegas] #table #casinos.paying .casino .vegas-stack,html[data-table=vegas] #table #casinos.paying .tied .vegas-held{opacity:1!important}
+#casinos.paying .tied::before,#casinos.paying .tied::after{display:none!important}
+.payTell{position:fixed;z-index:9990;translate:-50% -50%;margin:0;padding:4px 18px;border-radius:16px;white-space:nowrap;pointer-events:none;background:#150b0af2;color:#ffe9ae;border:2px solid #ffe9ae66;font:800 clamp(16px,3.9vmin,25px)/1.3 system-ui,"Malgun Gothic",sans-serif}
+.payTell[hidden]{display:none}.payTell.winner{border-color:var(--seat);color:#fff;box-shadow:0 0 22px var(--seat)}
 html:has(.rollKey.held,.vdHand.held) .craft-lens{display:none!important}
 /* They arrive by the throw, so the tray has no tumble of its own. */
 html[data-table=vegas] #dice .vegas-die{animation:none}
@@ -45,7 +52,7 @@ html.table-wide[data-shelf=vegas]:not([data-tv]) #table #seats:has(.seat:nth-chi
 html.table-wide[data-shelf=vegas]:not([data-tv]) #table #seats:has(.seat:nth-child(5)) .reserve svg{width:11px;height:12px;margin-right:-2px}
 @media(orientation:portrait){.purse .backs .billBack:nth-child(n+3){display:none}}
 .billGhost .vegas-bill{display:grid!important;place-items:center;overflow:hidden;border-radius:4px;border:2px solid #ede2c0;box-sizing:border-box;background:#f9eccd!important;filter:none!important}
-.billGhost .vegas-bill svg{position:absolute;inset:0;width:100%;height:100%}.billGhost .vegas-bill b{position:relative;padding:0 3px;border-radius:4px;background:#fff4d8ee;color:var(--ink);font:700 16px/1.1 Georgia,serif}
+.billGhost .vegas-bill svg{position:absolute;inset:0;width:100%;height:100%}.billGhost .vegas-bill b{position:absolute!important;inset:auto!important;left:50%!important;top:50%!important;translate:-50% -50%;margin:0!important;padding:0 .2em;border-radius:4px;background:#fff4d8ee;color:var(--ink);font:700 16px/1.1 Georgia,serif}
 /* The ordinary table has a felt of its own size below the seats, so nothing moves between hand, throw and choice. */
 html[data-table=vegas]:not([data-tv]):not([data-pad]) #table{--felt:100px}
 @media(orientation:portrait){html[data-table=vegas]:not([data-tv]):not([data-pad]) #table{--felt:120px}}
