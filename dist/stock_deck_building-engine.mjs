@@ -1,4 +1,4 @@
-import {resolveCampaign, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=26';
+import {resolveCampaign, encounter, rareBasis} from './stock_deck_building-campaign.mjs?v=27';
 // 주식 대난투 — 화면과 무관한 규칙 엔진. 상태는 그대로 JSON으로 저장할 수 있다.
 import {
   ASSETS, CARDS, RELICS, ITEMS, ITEM_LIMIT, DIFFICULTIES, EVENTS, WITCHING, CHARACTERS, WEEK_TARGETS, WEEKS, DAYS,
@@ -322,6 +322,8 @@ export function playCard(st, handIndex, target = null) {
   let msg = c.name, draw = 0, extraStreak = 0;
   const stance = c.stance ?? null;
   const streakN = !stance || id === 'swap' ? st.streak.n : st.streak.stance === stance ? st.streak.n + 1 : 1;
+  const initial = totalAssets(st);
+  const costs = new Map(st.positions.map(p=>[p.id,p.cost]));
   const priorPressure = {...st.pressure};
   const push = (asset, pp, hit = true) => {
     const held = new Set(st.positions.filter((p) => p.kind !== 'ipo').map((p) => p.asset));
@@ -576,8 +578,13 @@ export function playCard(st, handIndex, target = null) {
     default: return { ok: false, msg: '알 수 없는 카드입니다.' };
   }
 
+  credit(st.today.direct??={},id,totalAssets(st)-initial);
+  for(const p of st.positions) {
+    const prior=costs.get(p.id)??0;
+    if(p.cost>prior) credit(p.lots??=prior?{legacy:prior}:{},id,p.cost-prior);
+  }
   if (JSON.stringify(priorPressure) !== JSON.stringify(st.pressure)) {
-    (st.today.flows ??= []).push({ id, pressure: {...st.pressure} });
+    (st.today.flows ??= []).push({ id, pressure: {...st.pressure}, hits: {...st.hits} });
   }
   st.energy -= cost;
   if (up && c.cost === 0 && c.type !== 'flow') draw += 1;
@@ -667,24 +674,24 @@ function settleCombo(run, ids, gain) {
   return { id, rate, bonus, reduced:basis<gain };
 }
 
-export function endDay(st) {
-  if (st.phase !== 'play') return null;
-  const items = [];
-  const note = (text, amount = 0, tone = amount >= 0 ? 'up' : 'down') => items.push({ text, amount: Math.round(amount), tone });
-  const before = totalAssets(st);
-  const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
-  // 시장 자체 등락에 내 수급을 더한다.
-  const moves = {}, pushedBy = {}, cs = combos(st);
-  const candidates = rareCandidates(st, cs);
-  const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
-  for (const a of ASSETS) {
-    const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
-    pushedBy[a.id] = pressureEffect(st, a.id, cs);
-    moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
-  }
-  st.revert = {};
-  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * (DIFFICULTIES[st.difficulty]?.rank>=5 ? 1.5 : 1) * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+function credit(cards,id,n) {
+  cards[id]=(cards[id]??0)+n;
+}
 
+function settlePositions(st,moves,note,thursday,witching) {
+  const sources={}, start=totalAssets(st);
+  function split(p,n) {
+    const lots=Object.entries(p.lots||{});
+    const sum=lots.reduce((s,[,cost])=>s+cost,0);
+    if (!sum) return;
+    let cost=0, used=0;
+    for(const [id,v] of lots){
+      cost+=v;
+      const part=Math.round(n*cost/sum);
+      if(id!=='legacy') credit(sources,id,part-used);
+      used=part;
+    }
+  }
   for (const a of st.assets) {
     a.lastR = moves[a.id];
     a.price = Math.max(1, Math.round(a.price * (1 + moves[a.id])));
@@ -696,7 +703,7 @@ export function endDay(st) {
   let dayPnl = 0;
   let jackpot = false;
   const byPos = [];
-  const gain = (p, x) => { dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
+  const gain = (p, x) => { split(p,x); dayPnl += x; if (Math.round(x)) byPos.push({ label: posLabel(p), pnl: Math.round(x) }); };
   const kinds = new Set(st.positions.map((p) => p.kind + ':' + (p.sub ?? '') + ':' + p.asset + ':' + p.dir));
   for (const p of [...st.positions]) {
     const r = moves[p.asset], price = assetOf(st, p.asset).price, old = p.value;
@@ -711,7 +718,7 @@ export function endDay(st) {
       if (delta > 0 && p.days >= 3 && has(st, 'longterm')) delta += p.value * 0.004;
       if (p.stop) delta = Math.max(delta, -p.value * 0.02);
       p.value = Math.max(0, Math.round(p.value + delta));
-      if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; note('커버드콜 ETF 분배금', d); }
+      if (p.sub === 'cc') { const d = Math.round(p.value * 0.005); st.cash += d; split(p,d); note('커버드콜 ETF 분배금', d); }
     } else if (p.kind === 'lev') {
       let delta = p.value * p.lev * p.dir * r;
       if (delta>0 && p.dir<0 && !p.sub && st.today.bear) {
@@ -772,6 +779,60 @@ export function endDay(st) {
     }
   }
 
+  return {dayPnl,jackpot,byPos,kinds,sources,mark:totalAssets(st)-start};
+}
+
+export function endDay(st) {
+  if (st.phase !== 'play') return null;
+  const items = [];
+  const note = (text, amount = 0, tone = amount >= 0 ? 'up' : 'down') => items.push({ text, amount: Math.round(amount), tone });
+  const before = totalAssets(st);
+  const thursday = st.day === 3, friday = st.day === 4, witching = isWitching(st);
+  // 시장 자체 등락에 내 수급을 더한다.
+  const moves = {}, pushedBy = {}, cs = combos(st);
+  const candidates = rareCandidates(st, cs);
+  const special = st.positions.some(p=>p.kind==='ipo' || p.kind==='opt');
+  for (const a of ASSETS) {
+    const lim = a.index ? INDEX_LIMIT : PRICE_LIMIT;
+    pushedBy[a.id] = pressureEffect(st, a.id, cs);
+    moves[a.id] = clamp(st.moves[a.id] + pushedBy[a.id], -lim, lim);
+  }
+  st.revert = {};
+  if (!st.today.noRevert) for (const [k, v] of Object.entries(st.pressure)) if (v) st.revert[k] = -REVERT * (DIFFICULTIES[st.difficulty]?.rank>=5 ? 1.5 : 1) * pushed(st, k, cs.mult) * (has(st, 'stamina') ? 0.5 : 1);
+
+  // Reprice the same lots with cumulative pressure, keeping closing combos fixed.
+  // Simulations use private RNG state, assets, positions and liquidation counts.
+  const cards = {...st.today.direct};
+  const direct = Object.values(cards).reduce((a,b)=>a+b,0);
+  function preview(pressure, hits, includeStop=true, includeCap=true) {
+    const copy = {...st, pressure, hits, stats:{...st.stats},
+      positions:st.positions.map(p=>({...p, stop:includeStop && p.stop, cap:includeCap && p.cap && {...p.cap}})),
+      assets:st.assets.map(a=>({...a,hist:[]}))};
+    const trial = {};
+    for(const a of ASSETS) {
+      const lim=a.index?INDEX_LIMIT:PRICE_LIMIT;
+      trial[a.id]=clamp(st.moves[a.id]+pressureEffect(copy,a.id,cs),-lim,lim);
+    }
+    return settlePositions(copy,trial,()=>{},thursday,witching);
+  }
+  const flows=st.today.flows || [];
+  const protectedLot=st.positions.some(p=>p.stop);
+  const capped=st.positions.some(p=>p.cap);
+  const base=flows.length||protectedLot||capped ? preview({}, {}, false, false) : null;
+  const covered=capped ? preview({}, {}, false) : base;
+  if(capped) credit(cards,'coveredcall',covered.mark-base.mark);
+  let last=protectedLot ? preview({}, {}) : covered;
+  if(protectedLot) credit(cards,'stoploss',last.mark-covered.mark);
+  for(const f of flows.slice(0,-1)) {
+    const next=preview(f.pressure,f.hits||st.hits);
+    credit(cards,f.id,next.mark-last.mark);
+    last=next;
+  }
+  const actual=settlePositions(st,moves,note,thursday,witching);
+  if(flows.length) credit(cards,flows.at(-1).id,actual.mark-last.mark);
+  for(const [id,n] of Object.entries((base||actual).sources)) credit(cards,id,n);
+  const {dayPnl,jackpot,byPos,kinds}=actual;
+
   if (dayPnl < 0 && kinds.size >= 3 && has(st, 'diversify')) {
     const back = Math.round(-dayPnl * 0.25);
     st.cash += back; note('분산 투자 · 손실 완충', back);
@@ -779,7 +840,7 @@ export function endDay(st) {
   if (st.today.insure && dayPnl < 0) { const back = Math.round(-dayPnl * 0.5); st.cash += back; note('손실 보험', back); }
   if (friday) {
     for (const p of st.positions) {
-      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; note('고배당 ETF 분배금', d); }
+      if (p.kind === 'etf' && p.sub === 'div') { const d = Math.round(p.value * 0.03); st.cash += d; if(p.lots?.divetf) credit(cards,'divetf',d); note('고배당 ETF 분배금', d); }
     }
     if (has(st, 'dividend')) {
       // 레버리지·인버스·곱버스도 ETF이므로 배당 대상이다.
@@ -804,7 +865,9 @@ export function endDay(st) {
   st.stats.days++;
   const total = totalAssets(st);
   st.stats.best = Math.max(st.stats.best, total);
-  const report = { campaign, rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
+  const net=total-before+direct;
+  const attribution={cards,direct,net,other:net-Object.values(cards).reduce((a,b)=>a+b,0)};
+  const report = { attribution, campaign, rarePlay, jackpot, week: st.week, day: st.day, moves, pushed: pushedBy, combos: cs.list, items, byPos, pnl: total - before, total, event: st.event };
   st.log.push({ w: st.week, d: st.day, pnl: report.pnl, total });
   if (st.log.length > 60) st.log.shift();
 

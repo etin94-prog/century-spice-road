@@ -983,4 +983,38 @@ test('Automatic paths share progress, explicit focus overrides and weekly HP gro
   assert.equal(C.weekBoss({week:3}).hp,6);
 });
 
+test('장중 현금, 보유 손익과 상반된 수급의 실제 정산',()=>{
+  const st=fresh(['payday','conviction','bullpush','bearpush'],{semi:.01});
+  for(let i=0;i<4;i++) assert.ok(E.playCard(st,0,'semi').ok);
+  const amount=st.positions[0].value;
+  const r=close(st), {cards,net,other}=r.attribution;
+  assert.equal(cards.payday,200000);
+  assert.equal(cards.conviction,Math.round(amount*.01));
+  assert.ok(cards.bullpush>0 && cards.bearpush<0);
+  assert.equal(net,r.pnl+200000);
+  assert.equal(Object.values(cards).reduce((a,b)=>a+b,0)+other,net);
+  assert.ok('conviction' in close(st).attribution.cards);
+});
+test('커버드콜 프리미엄과 상승 제한 손익, 합산 매수 원가 분배',()=>{
+  const st=fresh(['split','conviction','coveredcall'],{semi:.08});
+  E.playCard(st,0,'semi');
+  const first=st.positions[0].value;
+  E.playCard(st,0,'semi');
+  const p=st.positions[0];
+  E.playCard(st,0,p.id);
+  const cost=p.cost, premium=p.cap.premium;
+  const {cards,net}=close(st).attribution;
+  near(cards.split,first*.08);
+  near(cards.conviction,(cost-first)*.08);
+  near(cards.coveredcall,premium-cost*.07);
+  near(net,premium+cost*.01);
+});
+test('손절매로 막은 손실을 분리한다',()=>{
+  const st=fresh(['conviction','stoploss'],{semi:-.1});
+  E.playCard(st,0,'semi');
+  E.playCard(st,0,st.positions[0].id);
+  const {cards}=close(st).attribution;
+  near(cards.stoploss,-cards.conviction*.8);
+});
+
 console.log(`\n${n} / ${n} PASS`);

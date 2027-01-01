@@ -115,7 +115,7 @@ try {
   });
 
   await step('장 마감 보고서가 뜨고 다음 날로 넘어간다', async () => {
-    const r = await run(`const t0=performance.now();await click('end');await sleep(150);const closing=qa('.tile.closing').length;while(!/장 마감/.test(q('dialog[open] h2')?.textContent??'')&&performance.now()-t0<6000)await sleep(40);window.__closeMs=Math.round(performance.now()-t0);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
+    const r = await run(`const t0=performance.now();await click('end');await sleep(150);const closing=qa('.tile.closing').length;while(!/장 마감/.test(q('dialog[open] h2')?.textContent??'')&&performance.now()-t0<6000)await sleep(40);window.__closeMs=Math.round(performance.now()-t0);if(closing!==7)throw Error('장 마감 연출 없음 '+closing);q('dialog .fills summary').click();if(!q('dialog .fills[open]')?.textContent.includes('합계'))throw Error('손익 상세');const t=q('dialog h2').textContent,m=qa('dialog .moves li').length;await click('close');return [t,m,q('.when strong').textContent]`);
     assert.deepEqual(r, ['1주차 월요일 장 마감', 7, '1주차 화요일']);
     const ms = await run(`return window.__closeMs`);
     console.log(`   장 마감 연출 ${ms}ms (건너뛰면 0.5초 안)`);
@@ -219,7 +219,7 @@ try {
     await run(`await click('continue')`);
   });
 
-  await step('8주차 승리 → 무한 9주차 → 기록 중복 없음', async () => {
+  await step('8주차 승리 · 엔딩 → 무한 9주차 → 기록 중복 없음', async () => {
     await run(`const k='stock-deck-building-save-v1',d=JSON.parse(localStorage.getItem(k));d.run.week=8;d.run.campaign={week:8,xp:[0,0,0],hit:8,daily:0};d.run.day=4;d.run.cash=90000000;d.clears={};localStorage.setItem(k,JSON.stringify(d))`);
     await open('stock_deck_building.html');
     const r = await run(`await click('continue');await click('end');document.body.click();await sleep(500);const b=q('dialog [data-act=close]').textContent;await click('close');
@@ -227,7 +227,7 @@ try {
       if(!q('.recap [data-export]') || !q('.jr-curve'))throw Error('분석 누락');
       if(!q('.duel-end')?.textContent.includes('여의도의 왕관'))throw Error('전용 엔딩 누락');
       const result=[b,t,first,qa('.clears .done').length,q('.records').textContent];
-      await click('endless');await click('reward');await click('next-week');
+      if(q('.cinema').getBoundingClientRect().bottom>q('#modal-title').getBoundingClientRect().top)throw Error('엔딩 겹침');await click('endless');await click('reward');await click('next-week');
       if(!/9주차/.test(q('.when strong').textContent))throw Error('무한 모드 진입 실패');
       await click('menu');await click('giveup');await click('giveup-yes');await click('title');
       if(!/도전 1회/.test(q('.records').textContent))throw Error('중복 집계');
