@@ -6,7 +6,7 @@ const CatanLook = (() => {
   const KEY = "catan-look", sets = (window.CATAN_SETS || []).map((s) => ({ ...s, has: new Set(s.files) }));
   if (!sets.length) sets.push({ id: "now", name: "지금 구성품", files: [], has: new Set() });
   const base = sets[0], groups = { land: "땅과 바다", piece: "말과 건물", port: "항구", card: "카드", life: "움직이는 것들", sound: "효과음" };
-  const groupOf = (name) => (/^(land-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
+  const groupOf = (name) => (/^(land-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
   const find = (id) => sets.find((s) => s.id === id && (s === base || s.files.length));
   let choice = { all: base.id }, box = null;
   const clean = (c) => { const out = { all: find(c?.all) ? c.all : base.id }; for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
@@ -39,6 +39,7 @@ const CatanLook = (() => {
   const voices = {
     land: (t) => [392, 523, 659].forEach((f, i) => note(t + i * .07, f, f, .5, .05)),
     cheer: (t) => [520, 620, 560, 700].forEach((f, i) => note(t + i * .09, f, f * 1.25, .16, .03, "triangle")),
+    grow: (t) => { [0, .11, .22].forEach((d) => air(t + d, .07, .09, 1500, 700)); note(t + .36, 784, 1047, .28, .05, "triangle"); },
     show: (t) => air(t, .32, .05, 700, 2400),
     give: (t) => { note(t, 660, 880, .12, .05); note(t + .07, 990, 990, .2, .035); },
     trade: (t) => { air(t, .3, .05, 900, 2200); note(t + .1, 440, 660, .2, .04, "triangle"); },

@@ -185,6 +185,7 @@ const Catan = (() => {
   function produce(s,total){
     const gold=s.players.map(()=>0);
     const needs=s.bank.map(()=>s.players.map(()=>0));
+    s.tiles.forEach((t,j)=>{if(t.num===total&&j!==s.robber&&t.res>=0)t.grown=(t.grown||0)+1;}); // how often it was rolled: only its looks
     s.tiles.forEach((t,j)=>{if(t.num===total&&j!==s.robber)t.ns.forEach(n=>{const v=s.nodes[n];if(v.owner>=0){if(t.res===8){gold[v.owner]+=v.level;return;}const commodity=s.mode==='knights'&&v.level===2?({0:6,2:5,4:7}[t.res]):null;if(commodity!=null){needs[t.res][v.owner]++;needs[commodity][v.owner]++;}else needs[t.res][v.owner]+=v.level;}});});
     needs.forEach((need,r)=>{
       if(sum(need)<=s.bank[r]||need.filter(Boolean).length===1)need.forEach((n,i)=>transfer(s,i,r,Math.min(s.bank[r],n)));

@@ -141,8 +141,15 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     assert(Math.abs(await figures() - many) <= 5, "figures seen flat: " + await figures() + " of " + many);
     await x.shot("life-flat", "tv");
     await press("입체 보기");
+    // A land the dice chose prospers: its thing is hidden until it has dropped down, then it stays.
+    const grown = await T.evaluate(() => { state.tiles.forEach((t) => { t.grown = 2; }); render(); return document.querySelectorAll(".grown image").length; });
+    assert.equal(grown, await T.evaluate(() => state.tiles.filter((t) => t.res >= 0 && t.num).length));
     const seat = await x.actor();
-    if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]); }
+    if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]);
+      await x.p.waitForFunction(() => tv.hold() === 0, null, { timeout: 45000 });
+      const after = await T.evaluate(() => { const n = state.dice[0] + state.dice[1], lit = state.tiles.filter((t, k) => t.num === n && k !== state.robber && t.res >= 0); return { want: lit.length, three: state.tiles.filter((t) => t.grown === 3).length, big: document.querySelectorAll('.grown [data-grown$="b"]').length, hidden: [...document.querySelectorAll(".grown image")].filter((e) => e.style.visibility === "hidden").length, left: document.querySelectorAll(".tvWork, .tvSpark, .tvWorkName").length }; });
+      assert.deepEqual(after, { want: after.want, three: after.want, big: after.want, hidden: 0, left: 0 });
+    }
   };
   const splendor = async (x) => {
     const pad = x.pads[0];

@@ -53,7 +53,9 @@ for k, text in {'sheep': '걷다가 풀을 뜯는 양', 'corn': '바람에 흔�
     JOBS['life-' + k] = ((1280, 160), 'film', text, ['life-' + k])
 for k, text in {'walker': '걸어가는 마을 사람', 'cheer': '두 팔을 들고 환호하는 마을 사람'}.items():
     JOBS['life-' + k] = ((1280, 160), 'film', text, [f'life-{k}-{s}' for s in range(4)])
-SOUNDS = {'dice': ('주사위가 나무판에 구름', 1.6), 'land': ('나온 땅이 빛남', 1.5), 'cheer': ('마을 사람들의 짧은 환호', 1.5), 'show': ('카드가 떠오름', 1), 'give': ('카드가 손에 들어옴', .8), 'trade': ('교환 성사', 1.5),
+for k, steps in {'wood': ('통나무 더미', '오두막', '제재소'), 'brick': ('벽돌 더미', '가마', '벽돌 공장'), 'wool': ('울타리', '헛간', '큰 목장'), 'grain': ('볏단', '곳간', '풍차'), 'ore': ('광석 수레', '광산 입구', '제련소')}.items():
+    for v, text in enumerate(steps): JOBS[f'grow-{k}-{v + 1}'] = ((160, 160), 'figure', f'주사위로 발전한 땅 {v + 1}단계: {text}', [f'grow-{k}-{v + 1}'])
+SOUNDS = {'grow': ('땅이 발전해 건물이 섬: 망치질 뒤 밝은 소리', 1.5), 'dice': ('주사위가 나무판에 구름', 1.6), 'land': ('나온 땅이 빛남', 1.5), 'cheer': ('마을 사람들의 짧은 환호', 1.5), 'show': ('카드가 떠오름', 1), 'give': ('카드가 손에 들어옴', .8), 'trade': ('교환 성사', 1.5),
           'road': ('도로를 놓음', 1), 'village': ('마을을 놓음', 1), 'city': ('도시를 놓음', 1.5), 'ship': ('배를 띄움', 1.5), 'robber': ('도둑이 움직임', 2), 'recruit': ('기사를 세움', 1.2), 'activate': ('기사가 깨어남', 1.2),
           'life-wood': ('도끼질', 1.5), 'life-brick': ('삽질', 1.5), 'life-wool': ('양 울음', 1.5), 'life-grain': ('벼가 바람에 스침', 1.5), 'life-ore': ('곡괭이질', 1.5)}
 
@@ -176,7 +178,7 @@ def snap(path, name):
     for s, f in enumerate(files):
         pic = turn(done, lambda h: .76 < h < .95, SEATS[s]) if len(files) == 4 else done
         if kind in ('piece', 'figure') and 'no-shadow' not in opts: pic = shaded(pic)
-        (pic.convert('RGB') if kind in ('card', 'full') else pic).save(os.path.join(OUT, f + '.webp'), quality=86, method=6)
+        (pic.convert('RGB') if kind in ('card', 'full') else pic).save(os.path.join(OUT, f + '.part'), 'WEBP', quality=86, method=6); os.replace(os.path.join(OUT, f + '.part'), os.path.join(OUT, f + '.webp'))
     index()
     print('저장:', ', '.join(files))
     bad = [m for f in files for m in problems(f, size, kind, OUT)]
@@ -187,7 +189,8 @@ def snap(path, name):
 def problems(f, size, kind, folder):
     p = os.path.join(folder, f + '.webp')
     if not os.path.exists(p): return [f + ' 없음']
-    i = Image.open(p).convert('RGBA')
+    try: i = Image.open(p).convert('RGBA')
+    except OSError: return [f + ' 파일이 깨짐: 다시 snap 할 것']
     out = [] if i.size == size else [f'{f} 크기 {i.size}, 필요 {size}']
     a = i.getchannel('A')
     n = sum(a.histogram()[201:]) / (i.width * i.height)

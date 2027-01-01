@@ -446,3 +446,7 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 #tvEnd li{display:flex;justify-content:space-between;padding:6px 14px;border-radius:9px;background:#0d2b23;box-shadow:inset 6px 0 var(--seat);font-size:17px}
 #tvEnd li:first-child{background:#5b4a1d}
 #tvEnd button{min-height:46px;margin:3px}
+
+/* Catan: a land that prospers (prosper in board-tv.js) */
+.tvWork{transform-origin:50% 88%}.tvSpark{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:#ffe27a;box-shadow:0 0 6px #ffb92e}
+.tvWorkName{padding:2px 10px;border-radius:999px;background:#3a2403e6;border:2px solid #ffe27a;color:#fff6d2;font-size:clamp(15px,1.5vw,24px);white-space:nowrap}

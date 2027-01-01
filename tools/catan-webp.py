@@ -2,7 +2,7 @@
 import glob, os, re, sys
 from PIL import Image, ImageDraw
 out = os.path.join(os.path.dirname(__file__), '../dist/art/catan')
-WIDTH = {'land': 400, 'city': 260, 'robber': 200, 'village': 200, 'knight': 170, 'ship': 210}
+WIDTH = {'land': 400, 'city': 260, 'robber': 200, 'village': 200, 'knight': 170, 'ship': 210, 'grow': 160}
 
 
 def harbours(ship):
@@ -29,4 +29,5 @@ for f in sorted(glob.glob(sys.argv[1] + '/*.png')):
     if name == 'sea': Image.open(f).convert('RGB').save(os.path.join(out, 'sea.webp'), quality=80, method=6); continue
     if name == 'port': harbours(Image.open(f).convert('RGBA')); continue
     i = Image.open(f).convert('RGBA'); w = WIDTH.get(re.split(r'[-\d]', name)[0], 230)
+    if name.startswith('grow'): room = Image.new('RGBA', (w, w)); room.paste(i.convert('RGBa').resize((w - 10, w - 10), Image.LANCZOS).convert('RGBA'), (5, 5)); room.save(os.path.join(out, name + '.webp'), quality=84, method=6); continue
     i.convert('RGBa').resize((w, round(i.height * w / i.width)), Image.LANCZOS).convert('RGBA').save(os.path.join(out, name + '.webp'), quality=84, method=6)

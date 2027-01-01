@@ -674,6 +674,42 @@
     document.querySelector(".map").append(e);
     track(e, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], delay, until - delay);
   }
+  // A land that came up often enough gets something new: it drops onto its place, in a puff of gold, under its name.
+  // Until then the island shows what was there. Returns what has to be called for that.
+  function prosper(tiles) {
+    const news = tiles.flatMap((t) => {
+      const level = islandRelief.wealth(t), before = islandRelief.wealth({ ...t, grown: t.grown - 1 });
+      const piece = level > before && document.querySelector('#board [data-grown="' + state.tiles.indexOf(t) + (level > 1 ? "b" : "a") + '"]');
+      if (!piece) return [];
+      if (level > 2) piece.setAttribute("href", islandRelief.work(t, 2)); else piece.style.visibility = "hidden";
+      return [{ t, level, piece }];
+    });
+    const show = () => { for (const { t, level, piece } of news) { piece.setAttribute("href", islandRelief.work(t, level)); piece.style.visibility = ""; } };
+    return !news.length ? null : (ms) => {
+      CatanLook.sound("grow");
+      for (const { t, level, piece } of news) {
+        piece.setAttribute("href", islandRelief.work(t, level));
+        piece.style.visibility = ""; // the copy has to be seen
+        const copy = copyOf(piece);
+        if (!copy) continue;
+        piece.style.visibility = "hidden";
+        const { node, r } = copy, at = (dy, a, b) => "translate(" + (r.left - 4) + "px," + (r.top - 4 + dy) + "px) scale(" + a + "," + b + ")", drop = r.height * 1.5, x = r.left + r.width / 2, y = r.top + r.height * .72;
+        node.className = "tvFly tvWork";
+        document.body.append(node);
+        track(node, [{ opacity: 0, transform: at(-drop, .8, 1), easing: "ease-in" }, { opacity: 1, transform: at(-drop * .8, .8, 1), offset: .1, easing: "ease-in" }, { transform: at(0, 1, 1), offset: .34 }, { transform: at(0, 1.35, .72), offset: .42 }, { transform: at(0, .9, 1.22), offset: .54 }, { transform: at(0, 1.1, .94), offset: .66 }, { opacity: 1, transform: at(0, 1, 1), offset: .78 }, { opacity: 1, transform: at(0, 1, 1) }], 0, ms);
+        for (let i = 0; i < 8; i++) {
+          const e = Object.assign(document.createElement("i"), { className: "tvFly tvSpark" }), a = i / 8 * Math.PI * 2, go = (k, z) => "translate(" + (x + Math.cos(a) * r.width * k) + "px," + (y + Math.sin(a) * r.width * k * .6) + "px) scale(" + z + ")";
+          document.body.append(e);
+          track(e, [{ opacity: 0, transform: go(.1, .4) }, { opacity: 0, transform: go(.1, .4), offset: .33 }, { opacity: 1, transform: go(.35, 1), offset: .4 }, { opacity: 0, transform: go(.95, .3), offset: .72 }, { opacity: 0, transform: go(.95, .3) }], 0, ms);
+        }
+        const name = Object.assign(document.createElement("b"), { className: "tvFly tvWorkName", textContent: islandRelief.works[t.res === 8 ? 4 : t.res][level - 1] + "!" });
+        document.body.append(name);
+        const up = (dy) => "translate(" + (x - name.offsetWidth / 2) + "px," + (r.top - name.offsetHeight + dy) + "px)";
+        track(name, [{ opacity: 0, transform: up(10) }, { opacity: 0, transform: up(10), offset: .34 }, { opacity: 1, transform: up(-4), offset: .46 }, { opacity: 1, transform: up(-6), offset: .9 }, { opacity: 0, transform: up(-12) }], 0, ms);
+      }
+      wait(ms, show);
+    };
+  }
   // The people of a village that earned something come out and jump. One small drawing for each seat, moved by the
   // graphics card only.
   const folk = new Map();
@@ -782,9 +818,11 @@
     else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) { s.nodes[n].tiles.forEach((k) => reap(k, n, 1)); after = ms + 90; } });
     const rings = new Map();
     let dark = null;
+    const better = rolled && chosen.length && mapSvg() ? prosper(chosen) : null;
     if (chosen.length && mapSvg()) {
       wait(after, () => { dark = lightUp(chosen, 0); CatanLook.sound("land"); for (const t of chosen) CatanLook.sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
+      if (better) { const ms = Math.max(700, GameSpeed.ms(1250)); wait(after, () => better(ms)); after += ms * .8; until(after + ms * .3); }
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) CatanLook.sound("cheer"); });
       if (beside.length) after += GameSpeed.ms(600);

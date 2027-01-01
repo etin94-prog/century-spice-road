@@ -99,7 +99,16 @@ const islandRelief = (() => {
     if(!shown)return '<rect x="'+(x-25)+'" y="'+(y-8.5)+'" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="'+(x-25)+'" y="'+(y-10)+'" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="'+x+'" y="'+y+'" fill="#fff2bc" font-size="11">'+text+'</text>';
     return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="#e3c98e" stroke-width="1"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
   }
+  // A land the dice chose prospers: after the first, the third and the sixth time it shows a little more. Looks only.
+  // Left the small thing of the first step, right the building of the second, which the third makes larger.
+  const steps=[1,3,6],works=[['통나무 더미','오두막','제재소'],['벽돌 더미','가마','벽돌 공장'],['울타리','헛간','큰 목장'],['볏단','곳간','풍차'],['광석 수레','광산 입구','제련소']];
+  const wealth=t=>pictured&&t.res>=0&&t.num?steps.filter(n=>(t.grown||0)>=n).length:0;
+  const work=(t,step)=>file('grow-'+lands[t.res===8?4:t.res]+'-'+step);
+  function grown(t,k,x,y,angled){
+    const level=wealth(t),[X,Y]=angled?point(x,y):[x,y],put=(step,slot,dx,dy)=>'<image data-grown="'+k+slot+'" href="'+work(t,step)+'" x="'+(X+dx-20.5).toFixed(1)+'" y="'+(Y+dy-27.5).toFixed(1)+'" width="41" height="41"/>';
+    return level?put(1,'a',-24,-12)+(level>1?put(level,'b',23,-13):''):'';
+  }
   // Every picture the table may need, fetched before it is needed.
-  function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,pictured,point,hexagon,preload,rise};
+  function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);if(pictured)for(const l of lands.slice(0,5))for(const n of [1,2,3])new Image().src=file('grow-'+l+'-'+n);}
+  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,work,works,pictured,point,hexagon,preload,rise};
 })();
