@@ -71,7 +71,8 @@ const islandRelief = (() => {
       '<path d="'+walls+'" fill="'+color+'" stroke="#1e2829"/>'+
       '<path d="'+side+'" fill="'+color+'" stroke="#1e2829"/>'+
       '<path d="'+side+'" fill="#161a22" opacity=".43"/>'+
-      '<path class="rel-roof" d="'+roof+'" fill="'+color+'" stroke="#28312d"/>'+
+      // A board theme repaints roofs; in TV mode a roof keeps the colour of its seat.
+      '<path class="rel-roof" d="'+roof+'" fill="'+color+'" stroke="#28312d"'+(window.BoardTv?' style="fill:'+color+';stroke:#28312d"':'')+'/>'+
       '<path d="'+roof+'" fill="#fff8e1" opacity=".22"/>'+
       '<path d="'+(city?'M-15-5L-8-14 0-12 1 0Z M0-12L7-21 10-8Z':'M-12-5L-5-15 0 0Z')+'" fill="#fff0b2" opacity=".44"/><path d="'+(city?'M-12-5L0 0 14-7':'M-10-5L0-1 10-6')+'" fill="none" stroke="#4b2415" stroke-width="1.4"/><path d="M-9-1v4" stroke="#3b2419" stroke-width="2.2"/><path d="M-6 0v4m3-2v4" stroke="#ffe7ad" stroke-width="1" opacity=".8"/>'+
       '<text x="4" y="2" fill="#fff7dc" stroke="#192421" stroke-width="2" paint-order="stroke" font-size="8">'+(owner+1)+'</text></g>';
