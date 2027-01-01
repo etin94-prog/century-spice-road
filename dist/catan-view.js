@@ -145,7 +145,7 @@ function board(interactive){
   let sign=0;
   for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
 ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
-  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled));
+  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled,j));
   // Everything that stands on it, from the back to the front.
   const standing=[],stand=(y,text)=>standing.push([y,text]);
   for(const [k,e] of s.edges.entries())if(e.owner>=0){

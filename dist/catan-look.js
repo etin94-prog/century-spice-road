@@ -4,13 +4,16 @@
 // comes from the first one, so a half-finished set can be played with. Land, pieces, cards ... may come from different sets.
 const CatanLook = (() => {
   const KEY = "catan-look", sets = (window.CATAN_SETS || []).map((s) => ({ ...s, has: new Set(s.files) }));
-  if (!sets.length) sets.push({ id: "now", name: "지금 구성품", files: [], has: new Set() });
+  if (!sets.length) sets.push({ id: "now", name: "입체 구성품", files: [], has: new Set() });
   const base = sets[0], groups = { land: "땅과 바다", piece: "말과 건물", port: "항구", card: "카드", life: "움직이는 것들", sound: "효과음" };
   const groupOf = (name) => (/^(land-|up-|grow-|sea$|token$)/.test(name) ? "land" : /^port-/.test(name) ? "port" : /^(card-|dev-|prize-)/.test(name) ? "card" : /^life-/.test(name) ? "life" : /^snd-/.test(name) ? "sound" : "piece");
   const find = (id) => sets.find((s) => s.id === id && (s === base || s.files.length));
-  let choice = { all: base.id }, box = null;
-  const clean = (c) => { const out = { all: find(c?.all) ? c.all : base.id }; for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
+  let choice, box = null;
+  // The set a table starts with until somebody chooses: the painted one, as soon as it is complete.
+  const first = (find("codex") || base).id;
+  const clean = (c) => { const out = { all: find(c?.all) ? c.all : first }; for (const g in groups) if (find(c?.[g])) out[g] = c[g]; return out; };
   const read = (text) => { try { return clean(JSON.parse(text)); } catch { return clean(); } };
+  choice = clean();
   try { choice = read(localStorage.getItem(KEY)); } catch { /* a private window */ }
   const setFor = (name) => find(choice[groupOf(name)] || choice.all) || base;
   const path = (s, file) => "art/catan" + (s === base ? "" : "-" + s.id) + "/" + file;

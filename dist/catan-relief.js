@@ -59,7 +59,20 @@ const islandRelief = (() => {
     }
     const k=kindOf(t),name=k===6?'gold-0':lands[k]+'-'+(k<5?Math.abs(Math.round(x*7+y*3))%2:0),[,Y]=angled?point(x,y):[x,y];
     const view=angled?'-tilt':'-top';
-    return '<image data-land="'+index+'" href="'+(raised(t,wealth(t),view)||file('land-'+name+view))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>';
+    return '<image data-land="'+index+'" href="'+(raised(t,wealth(t),view)||file('land-'+name+view))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>'+rim(t,x,y,angled,index);
+  }
+  // However many buildings a rich land carries, its edge keeps the colour of what it yields; the edge grows with the steps.
+  const hues=['#2f8f3a','#e0622c','#a6e05a','#f0b92e','#9fb3c8'];
+  function rim(t,x,y,angled,index){
+    const level=wealth(t);if(!level)return '';
+    const d=hexagon(x,y,48.5,angled),w=1.6+level*.35;
+    return '<g data-grown="'+index+'a"><path d="'+d+'" fill="none" stroke="#1a1408" stroke-opacity=".55" stroke-width="'+(w+1.6).toFixed(2)+'" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="'+hues[trade(t)]+'" stroke-width="'+w.toFixed(2)+'" stroke-linejoin="round"/></g>';
+  }
+  // The step of a land as stars under its number: one for each, seen from across the room.
+  function stars(t,X,Y,index){
+    const n=wealth(t);if(!n)return '';
+    const one=(x,y,k)=>'M'+Array.from({length:10},(_,i)=>{const a=(i/5-.5)*Math.PI,q=i%2?k*.45:k;return (x+Math.cos(a)*q).toFixed(1)+' '+(y+Math.sin(a)*q).toFixed(1);}).join('L')+'Z';
+    return '<path class="rel-stars" data-grown="'+index+'b" data-stars="'+n+'" d="'+Array.from({length:n},(_,i)=>one(X+(i-(n-1)/2)*7.4,Y,4.2)).join('')+'" fill="#ffd94a" stroke="#2a1a04" stroke-width="2" paint-order="stroke" stroke-linejoin="round"/>';
   }
   const hexagon=(x,y,size,angled)=>'M'+[[0,-1],[.866,-.5],[.866,.5],[0,1],[-.866,.5],[-.866,-.5]].map(([a,b])=>{const px=x+a*size,py=y+b*size;return (angled?point(px,py):[px,py]).map(v=>v.toFixed(1)).join(' ');}).join('L')+'Z';
   // Shallow water, a beach and the ground all tiles lie on. centres: the land tiles; seas: open water one may sail.
@@ -69,12 +82,12 @@ const islandRelief = (() => {
       line(44,'#4fb6b4',.28)+line(31,'#7fd3c4',.42)+line(21,'#c4ecd2',.55)+line(13,'#8a6540',1,angled?6:2)+line(13,'#efdca6',1)+line(3,'#66702f',1);
   }
   // The number on its disc, and below it the name of the land.
-  function token(t,x,y,name,robbed,angled){
+  function token(t,x,y,name,robbed,angled,index=''){
     const [X,Y0]=angled?point(x,y):[x,y],Y=Y0+(angled?8:9),ry=angled?12.6:15.5,n=6-Math.abs(7-t.num),ink=hot(t)?'#c8231a':'#283632';
     const disc=pictured&&t.num&&CatanLook.picture('token'); // a set may bring a disc of its own
     return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/>'+(disc?'<image href="'+disc+'" x="'+(X-18)+'" y="'+(Y-ry*1.16)+'" width="36" height="'+ry*2.32+'" preserveAspectRatio="none"/>':'<ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>')+''+
       '<text x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
-      '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>';
+      '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>'+stars(t,X,Y+ry+3.6,index);
   }
   // The pieces: what part of its picture stands where. [left, right, below, above] the point it stands on, and board units per picture unit.
   const pieces={village:[-.62,.74,-.42,.78,34],city:[-.84,.96,-.52,1.10,31],road:[-.84,.90,-.66,.80,30],ship:[-.70,.82,-.36,.92,31],knight:[-.42,.62,-.34,.76,33],robber:[-.46,.76,-.36,1.02,38]};

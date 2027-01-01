@@ -111,7 +111,7 @@ const secrets = (seat) => {
         await key("평면 보기").click();
         await key("입체 보기").click();
         await key("구성품").click();
-        await inner(tv).locator(".lookDialog[open] [data-look=now][aria-pressed=true]").waitFor();
+        await inner(tv).locator(".lookDialog[open] [data-look=codex][aria-pressed=true]").waitFor();
         await shot(tv, "2-sets");
         await inner(tv).locator(".lookDialog").getByRole("button", { name: "닫기" }).click();
         await key("속도").click();

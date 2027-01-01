@@ -126,7 +126,7 @@ def shaded(img):
 
 def index(new=None):
     """The list of sets the game reads: every folder with what is in it."""
-    sets = json.loads(re.search(r'= (\[.*\]);', open(LIST, encoding='utf-8').read(), re.S).group(1)) if os.path.exists(LIST) else [{'id': 'now', 'name': '지금 구성품', 'note': '처음부터 들어 있는 그림'}]
+    sets = json.loads(re.search(r'= (\[.*\]);', open(LIST, encoding='utf-8').read(), re.S).group(1)) if os.path.exists(LIST) else [{'id': 'now', 'name': '입체 구성품', 'note': '컴퓨터로 깎은 입체 모형 느낌'}]
     if new:
         old = next((s for s in sets if s['id'] == new['id']), None)
         old.update(new) if old else sets.append(new)
