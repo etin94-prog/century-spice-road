@@ -357,7 +357,7 @@
     if (game === "expedition") { root.dataset.board = String(combo || edition); tv ? seaSeats() : seated && myStore(); }
     if (game === "spice" && seated) myCards();
     if (century) tv ? numberTable() : seated && numberKeys();
-    if (!tv && game === "splendor") myShelf();
+    if (game === "splendor") tv ? numberMarket() : seated && myBoard();
     if (tv && game === "splendor" && g.mode === "posts") g.players.forEach((p, i) => { $("seats").querySelector('[data-seat="' + i + '"] .seatHead small').textContent = "문장 " + p.posts.length + " · 예약 " + p.held.length; });
     if (catan) {
       root.toggleAttribute("data-place", remote.on && locationKinds.includes(selected));
@@ -375,30 +375,162 @@
     else api.onStatus?.(status());
   }
   let telling;
-  // Splendor on the phone: my bought cards lead, in my seat. The cards I reserved lie face up below them and nowhere else,
-  // and take no room before there are any.
-  function myShelf() {
-    let box = $("tvMine");
+  // ---- Splendor: the cards of the market stay on the shared screen, each under a number; the phone has the numbers, laid
+  // out like the market, and my own things. Bank, my gems and my cards share six columns, one for each colour.
+  const wideRow = () => (g.mode === "orient" ? 6 : 4);
+  // Every place of the market from the top row down: {no, id}. id is undefined where the deck ran out.
+  const places = (t, r) => Array.from({ length: wideRow() }, (_, at) => ({ no: r * wideRow() + at + 1, id: at < 4 ? g.market[t][at] : g.market[t + 3][at - 4] }));
+  function numberMarket() {
+    [2, 1, 0].forEach((t, r) => places(t, r).forEach(({ no, id }) => {
+      const e = id === undefined ? null : $("market").querySelector('.card[data-card="' + id + '"]');
+      if (e) e.dataset.no = no;
+    }));
+  }
+  let reserving = false, purse = null;
+  // One coin for the bank, the three places of a choice and my own gems.
+  const coin = (i, n) => gem(i) + "<b>" + n + "</b>";
+  const part = (id, label, tag = "section") => {
+    let box = $(id);
     if (!box) {
-      box = document.createElement("section");
-      box.id = "tvMine";
-      box.setAttribute("aria-label", "내 예약 카드");
-      document.querySelector("main").prepend(box);
+      box = Object.assign(document.createElement(tag), { id });
+      box.setAttribute("aria-label", label);
+      document.querySelector("main").append(box);
     }
-    const p = myPlayer(), head = $("seats").querySelector(".mySeat .seatHead");
-    box.hidden = !p.held.length;
-    box.className = "tvShelf held" + p.held.length;
-    box.innerHTML = p.held.map((id) => {
-      const ready = heldPurchase(id), gold = ready?.pay?.[5];
-      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + (ready ? "구매" + (gold ? " · " + gemNames[5] + " " + gold : "") : myTurn() ? "자원 부족" : "차례 대기") + "</button></div>";
+    return box;
+  };
+  function myBoard() {
+    const p = myPlayer(), total = sum(p.tokens);
+    if (!myTurn()) reserving = false;
+    $("bank").querySelectorAll("[data-bank]").forEach((b) => { const i = Number(b.dataset.bank); b.innerHTML = coin(i, g.bank[i]); b.classList.toggle("none", !g.bank[i]); });
+    if (!$("tvPick")) part("tvPick", "가져올 칩").innerHTML = '<p class="tvHint"></p>';
+    part("tvPurse", "내 칩").innerHTML = '<h3>내 칩<small>' + total + " / 10</small></h3>" + p.tokens.map((n, i) => '<span class="tvCoin' + (n ? "" : " none") + '" data-mine-gem="' + i + '">' + coin(i, n) + "</span>").join("");
+    myPiles(p);
+    myShelf(p);
+    pickHint();
+    marketKeys();
+    handOver(p);
+  }
+  // My bought cards, one column a colour: every card shows its points and gem, the newest lies open on top.
+  function myPiles(p) {
+    const piles = Array.from({ length: 6 }, () => []);
+    for (const id of p.cards) { const c = guildColor(p, id); piles[c < 0 ? 5 : c].push(id); }
+    const print = (id) => { const look = tableTheme.cardLook(id); return (look ? "var(--theme-portrait-" + look.slot + ",none)," : "") + "url(" + guildCardArt(id) + ")"; };
+    const layer = (html, art, j, n) => '<i style="--j:' + j + ";--m:" + Math.max(1, n - 1) + ";background-image:" + art + '">' + html + "</i>";
+    const box = part("tvCards", "내 보석 카드");
+    box.innerHTML = '<button data-all-mine aria-label="내 카드 모두 보기"><strong>' + score(p) + "<small>점</small></strong><small>" + p.cards.length + "장</small>" + (p.posts?.length ? "<small>문장 " + p.posts.length + "</small>" : "") + "</button>" + piles.map((ids, c) => {
+      const nobles = c === 5 ? p.nobles : [], n = ids.length + nobles.length;
+      const cards = nobles.map((id, j) => layer("<b>3</b>", "url(" + noblePortraitArt(id) + ")", j, n)).concat(ids.map((id, j) => layer((catalog[id].vp ? "<b>" + catalog[id].vp + "</b>" : "<span></span>") + (c < 5 ? gem(c) : ""), print(id), nobles.length + j, n))).join("");
+      const label = c === 5 ? (nobles.length ? "귀족 " + nobles.length : "") + (ids.length ? " 특수 " + ids.length : "") : gemNames[c] + " 할인 " + p.bonus[c];
+      return '<span class="tvPile g' + c + (n ? "" : " none") + '" aria-label="' + (label || "귀족 없음") + '"><span class="tvStack">' + cards + "</span><strong>" + (c === 5 ? label.trim() || "귀족" : tokenMark(c) + " " + p.bonus[c]) + "</strong></span>";
     }).join("");
-    if (head) {
-      const nobles = p.nobles.map((n) => '<i title="귀족 3점" style="background-image:url(' + noblePortraitArt(n) + ')"></i>').join("");
-      head.querySelector("small").textContent = "카드 " + p.cards.length + "장 · 모두 보기";
-      if (nobles) head.querySelector("b").insertAdjacentHTML("afterend", '<span class="tvNobles">' + nobles + "</span>");
-    }
-    bind("mine", (id) => cardMenu(id, true, box.querySelector('[data-mine="' + id + '"]').getBoundingClientRect()));
-    bind("buy-mine", (id) => { const a = heldPurchase(id); if (a) prepare(a); });
+    box.onclick = () => inventory(mySeat());
+  }
+  // The cards I reserved: the same printed cards, seen by me alone, until I lay them down.
+  function myShelf(p) {
+    const box = part("tvMine", "내 예약 카드");
+    box.hidden = !p.held.length;
+    box.innerHTML = "<h3>예약<small>" + p.held.length + " / 3</small></h3>" + p.held.map((id) => {
+      const ready = heldPurchase(id), gold = ready?.pay?.[5], short = g.mode ? 0 : payment(p, catalog[id])[5] - p.tokens[5];
+      const text = ready ? (gold ? gemNames[5] + " " + gold + "개로 내리기" : "내리기") : short > 0 ? short + "개 부족" : myTurn() ? "조건 부족" : "차례 대기";
+      return '<div class="tvHeld row">' + card(id, "mine") + '<button data-buy-mine="' + id + '" ' + (ready ? 'class="primary"' : "disabled") + ">" + text + "</button></div>";
+    }).join("");
+    box.querySelectorAll("[data-mine]").forEach((b) => { b.onclick = () => cardMenu(Number(b.dataset.mine), true, b.getBoundingClientRect()); });
+    box.querySelectorAll("[data-buy-mine]").forEach((b) => { b.onclick = () => { const a = heldPurchase(Number(b.dataset.buyMine)); if (a) prepare(a); }; });
+  }
+  // The line between the bank and my gems. The choice itself (takeMenu) opens in the same place.
+  function pickHint() {
+    const line = $("tvPick").querySelector(".tvHint");
+    line.textContent = g.over ? "" : !myTurn() ? "내 차례에 칩을 가져올 수 있습니다" : reserving ? "예약할 번호를 누르세요" + (g.bank[5] ? " · " + gemNames[5] + " 1개를 받습니다" : "") : "칩을 눌러 가져오기 · " + gemNames[5] + "은 카드 예약";
+    if (reserving) line.append(Object.assign(document.createElement("button"), { type: "button", textContent: "취소", onclick: () => reserve(false) }));
+    $("bank").querySelector('[data-bank="5"]').classList.toggle("picked", reserving);
+  }
+  function reserve(on) {
+    reserving = on;
+    pickHint();
+    marketKeys();
+  }
+  function marketKeys() {
+    const box = part("tvKeys", "TV 번호로 카드 고르기"), mine = myTurn(), p = myPlayer(), room = p.held.length < 3;
+    const affordable = (id) => mine && (g.mode ? !!guildTurn(g, { kind: "buy", i: id }, true) : payment(p, catalog[id])[5] <= p.tokens[5]);
+    const key = (name, text, label, can, note, go) => {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: can ? "can" : "", onclick: () => go(b) });
+      b.dataset.key = name;
+      b.setAttribute("aria-label", label);
+      b.append(Object.assign(document.createElement("b"), { textContent: text }));
+      if (note) b.append(Object.assign(document.createElement("small"), { textContent: note }));
+      return b;
+    };
+    const deck = (i) => {
+      const n = g.decks[i].length, b = key("d" + i, ["Ⅰ", "Ⅱ", "Ⅲ"][i % 3], (i > 2 ? "동방 " : "") + ((i % 3) + 1) + "단계 덱 " + n + "장 · 맨 위 카드 예약", reserving && n > 0, (i > 2 ? "동방 " : "덱 ") + n, () => {
+        if (!mine) return refuse(turnNote());
+        if (!room) return refuse("예약은 3장까지입니다.");
+        prepare({ kind: "blind", i });
+      });
+      b.classList.add("deckKey", "tier" + (i % 3));
+      b.disabled = !n;
+      return b;
+    };
+    const place = ({ no, id }) => {
+      if (id === undefined) return Object.assign(key(String(no), "", no + "번 빈자리", false, "", () => {}), { disabled: true });
+      const buy = affordable(id);
+      return key(String(no), no, no + "번 카드" + (buy ? " 구매 가능" : ""), reserving || buy, "", (b) => {
+        // The card rises from its number, in the shape of a card.
+        const r = b.getBoundingClientRect(), h = 84, w = 60;
+        picked = no;
+        cardMenu(id, false, { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h });
+        picked = null;
+        if (!reserving) return;
+        $("buy")?.remove();
+        $("reserve")?.classList.add("primary");
+      });
+    };
+    const rows = document.createElement("div");
+    rows.className = "tvNos";
+    rows.append(...[2, 1, 0].flatMap((t, r) => [deck(t), ...places(t, r).map(place), ...(g.mode === "orient" ? [deck(t + 3)] : [])]));
+    box.classList.toggle("reserving", reserving);
+    box.replaceChildren(Object.assign(document.createElement("h2"), { textContent: reserving ? "예약할 카드의 TV 번호" : "TV에 적힌 카드 번호" }), rows);
+    if (!reserving) box.firstChild.append(Object.assign(document.createElement("small"), { textContent: "노란 번호는 지금 살 수 있는 카드" }));
+  }
+  // What the shared screen has just given or taken moves between the bank and my gems.
+  function handOver(p) {
+    const old = purse;
+    purse = { tokens: p.tokens.slice(), cards: p.cards.length, held: p.held.length, count: plan?.count };
+    if (!old || old.count === purse.count || old.cards > purse.cards || calm()) return;
+    let k = 0;
+    p.tokens.forEach((n, i) => {
+      const bank = $("bank").querySelector('[data-bank="' + i + '"] .gem'), mine = $("tvPurse").querySelector('[data-mine-gem="' + i + '"] .gem');
+      const [from, to] = (n > old.tokens[i] ? [bank, mine] : [mine, bank]).map((e) => e.getBoundingClientRect());
+      for (let j = Math.abs(n - old.tokens[i]); j > 0; j--) {
+        const e = Object.assign(document.createElement("span"), { className: "tvCoin tvCoinFly", innerHTML: gem(i) });
+        e.setAttribute("aria-hidden", "true");
+        Object.assign(e.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px" });
+        document.body.append(e);
+        const end = "translate(" + (to.left - from.left) + "px," + (to.top - from.top) + "px)";
+        const done = () => e.remove();
+        e.animate([{ transform: "none" }, { transform: end }], { duration: pace(420), delay: 70 * k++, easing: "cubic-bezier(.3,.6,.25,1)", fill: "both" }).finished.then(done, done);
+      }
+    });
+    const come = (e) => e?.animate([{ opacity: 0, transform: "translateY(26px) scale(1.1)" }, { opacity: 1, transform: "none" }], { duration: pace(380), easing: "cubic-bezier(.2,.8,.3,1)" });
+    if (purse.held > old.held) come($("tvMine").lastElementChild);
+    if (purse.cards > old.cards) { const c = guildColor(p, p.cards.at(-1)); come($("tvCards").querySelector(".tvPile.g" + (c < 0 ? 5 : c) + " i:last-child")); }
+  }
+  // The page's own steps, put into the phone's places.
+  function splendorSteps() {
+    const open = stage, take = takeMenu, shut = closeTray;
+    stage = (spec) => open(picked === null ? spec : { ...spec, title: "TV " + picked + "번 카드" });
+    const previews = (colours) => $("tvPurse")?.querySelectorAll("[data-mine-gem]").forEach((e) => {
+      const n = colours.filter((c) => c === Number(e.dataset.mineGem)).length;
+      if (n) e.dataset.plus = "+" + n; else delete e.dataset.plus;
+    });
+    takeMenu = (colours) => { if (reserving) reserve(false); take(colours); previews(colours); };
+    closeTray = () => { shut(); previews([]); };
+    placeTray = (t) => { const home = t.classList.contains("dock") ? $("tvPick") : document.body; if (t.parentNode !== home) home.append(t); t.removeAttribute("style"); };
+    // Gold comes with a reserved card: a tap on it asks for the number.
+    goldMenu = () => {
+      if (myPlayer().held.length >= 3) return refuse("예약은 3장까지입니다.");
+      closeTray();
+      reserve(!reserving);
+    };
   }
   // Century II, III and the combinations: each seat's points and posts on the shared screen ...
   const facts = (p) => [expScore(g, p) + "점", "납품 " + p.won.length + "/" + info.goal, ...(edition === 3 && !combo || combo === 13 ? [] : ["⌂ " + total(p.tracks)]), ...(edition === 2 && !combo || combo === 12 ? [] : ["♟ " + p.ready + "/" + p.crew]), ...(combo === 12 ? ["손패 " + p.hand.length] : [])];
@@ -1207,7 +1339,7 @@
   const api = window.BoardTv = {
     mode, game, fast: params.has("fast"),
     // The page has loaded. A fresh table waits behind the lobby; a phone waits for its first view.
-    ready() { if (century && !tv) nameDialogs(); if (!catan) { online = seatOf(-1, ["", "", "", ""], 0, g.players.length, ""); quietly(render); } },
+    ready() { if (century && !tv) nameDialogs(); if (game === "splendor" && !tv) splendorSteps(); if (!catan) { online = seatOf(-1, ["", "", "", ""], 0, g.players.length, ""); quietly(render); } },
     // shared screen
     begin, views, actor, over, status, endMotion, moving,
     // The keys of the bar that belong to this game: [name, what it does].

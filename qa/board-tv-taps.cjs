@@ -224,6 +224,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   };
   const splendor = async (x) => {
     const pad = x.pads[0];
+    // An expansion may ask for more (where a fort goes, which gem comes along) before the move is made.
+    const finish = async (n) => { for (let i = 0; i < 5 && (await x.count()) === n && (await pad.locator("#modal[open]").count()); i++) await pad.locator("#modal #confirm, #modal [data-choice]").first().tap(); await x.moved(n); };
     await x.until(0);
     await x.show("pad0");
     // Three gems by tapping the bank.
@@ -249,8 +251,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.shot("held", "pad0");
     n = await x.count();
     await pad.locator('[data-buy-mine="' + id + '"]').tap();
-    if (await x.count() === n && await pad.locator("#modal[open]").count()) await pad.locator("#modal button.primary").first().tap();
-    await x.moved(n);
+    await finish(n);
     assert.equal(await x.tv.evaluate((id) => g.players[0].cards.some((c) => (c.id ?? c) === id) || !g.players[0].held.includes(id), id), true);
     // Reserving an open card: the shared screen turns it face down and its record does not name it.
     await x.until(0);
@@ -260,6 +261,82 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.moved(n);
     const kept = await x.tv.evaluate(() => { const at = g.log.findIndex((r) => r.actor === 0), id = g.players[0].held.at(-1); return { faces, backs, msg: g.log[at].msg, shown: document.querySelectorAll('[data-card="' + id + '"]').length }; });
     assert.deepEqual([kept.faces, kept.backs, kept.shown, kept.msg], [0, await x.tv.evaluate(() => (matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 1)), 0, "공개 카드 예약"], JSON.stringify(kept));
+    // The phone has the numbers of the market and no card of it; each number means the card that carries it on the TV.
+    await x.until(0);
+    const onTv = await x.tv.evaluate(() => [...document.querySelectorAll("#market .card[data-no]")].map((e) => [e.dataset.no, Number(e.dataset.card)]));
+    assert.equal(onTv.length, await x.tv.evaluate(() => g.market.flat().length));
+    assert.equal(new Set(onTv.map(([no]) => no)).size, onTv.length);
+    assert.equal(await pad.locator("#market .card:visible").count(), 0);
+    await x.show("pad0");
+    for (const [no, id] of onTv) {
+      await pad.locator('#tvKeys [data-key="' + no + '"]').tap();
+      assert.equal(await pad.evaluate(() => stageState.spec.id), id, "number " + no);
+      await pad.locator("#stageCancel").tap();
+      await pad.waitForFunction(() => !document.getElementById("stage"));
+    }
+    // The bank and my gems are the same coins, in the same columns.
+    const coins = await pad.evaluate(() => ["#bank [data-bank] .gem", "#tvPurse .gem"].map((q) => [...document.querySelectorAll(q)].map((e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return [Math.round(r.left), Math.round(r.width), c.backgroundImage]; })));
+    assert.equal(coins[0].length, 6);
+    assert.deepEqual(coins[0], coins[1]);
+    // Gold, then a number: the card comes to my reserved cards with the gold.
+    await x.p.evaluate(() => { const w = document.getElementById("tv").contentWindow; w.eval("g.players[0].held=[];g.players[0].tokens=[1,0,2,0,0,0];g.bank[5]=5;g.market.flat();render()"); push(); });
+    await pad.locator('#bank [data-bank="5"]').tap();
+    await x.shot("gold", "pad0");
+    n = await x.count();
+    const [no, want] = onTv[5];
+    await pad.locator('#tvKeys [data-key="' + no + '"]').tap();
+    assert.equal(await pad.locator("#buy").count(), 0);
+    await x.shot("gold-card", "pad0");
+    await pad.locator("#reserve").tap();
+    if (await pad.evaluate(() => !!g.mode)) await pad.locator("#confirm").tap();
+    await x.moved(n);
+    assert.deepEqual(await x.tv.evaluate(() => [g.players[0].held, g.players[0].tokens[5]]), [[want], 1]);
+    await pad.locator('#tvMine [data-mine="' + want + '"]').waitFor();
+    // A card that can be paid is bought from its number.
+    await x.until(0);
+    const [cheap, bought] = await x.tv.evaluate(() => { const e = [...document.querySelectorAll("#market .row:last-child .card[data-no]")].find((e) => !(g.forts?.[e.dataset.card]?.seat > 0)), c = catalog[Number(e.dataset.card)]; g.players[0].tokens = [...c.cost.slice(0, 5), 0]; return [e.dataset.no, c.id]; });
+    await x.p.evaluate(() => push());
+    n = await x.count();
+    await pad.locator('#tvKeys .can[data-key="' + cheap + '"]').tap();
+    await pad.locator("#buy").tap();
+    await finish(n);
+    assert.equal(await x.tv.evaluate((id) => g.players[0].cards.includes(id), bought), true);
+    if (!(await pad.evaluate(() => g.mode))) {
+      // Two nobles would come: both show their picture, though the nobles themselves lie on the shared screen only.
+      await x.until(0);
+      await x.show("pad0");
+      const first = await x.tv.evaluate(() => { const p = g.players[0], id = g.market[0][0]; p.bonus = [5, 5, 5, 5, 5]; p.tokens = [0, 0, 0, 0, 0, 0]; return [id, g.nobles[0], g.nobles[1]]; });
+      await x.p.evaluate(() => push());
+      n = await x.count();
+      await pad.evaluate((id) => prepare({ kind: "buy", i: id, pay: [0, 0, 0, 0, 0, 0] }), first[0]);
+      const faces = await pad.locator("#stage .lift").evaluateAll((all) => all.map((e) => Math.min(e.offsetWidth, e.offsetHeight)));
+      assert(faces.length > 1 && Math.min(...faces) > 40, "nobles to choose from: " + faces);
+      assert.deepEqual(await pad.locator("[data-noble]").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > innerWidth).length), 0);
+      await x.shot("nobles", "pad0");
+      await pad.locator('[data-noble="' + first[2] + '"]').tap();
+      await x.moved(n);
+      assert.equal(await x.tv.evaluate(() => g.players[0].nobles.at(-1)), first[2]);
+      // Eleven gems: one goes back before the choice is sent.
+      await x.until(0);
+      await x.tv.evaluate(() => { Object.assign(g.players[0], { tokens: [2, 2, 2, 2, 1, 0], bonus: [0, 0, 0, 0, 0] }); g.bank = [4, 4, 4, 4, 4, 5]; });
+      await x.p.evaluate(() => push());
+      n = await x.count();
+      for (const k of [0, 1, 2]) await pad.locator("#bank button").nth(k).tap();
+      await pad.locator("#take").tap();
+      for (const k of [3, 3]) await pad.locator('#gemTray [data-drop="' + k + '"]').tap();
+      await x.shot("drop", "pad0");
+      await pad.locator("#gemTray #confirm").tap();
+      await x.moved(n);
+      assert.deepEqual(await x.tv.evaluate(() => g.players[0].tokens), [3, 3, 3, 0, 1, 0]);
+    }
+    // A long game: many cards over each other, three reserved, and nothing leaves its panel.
+    await x.tv.evaluate(() => { const p = g.players[0]; p.cards = []; p.bonus = [0, 0, 0, 0, 0]; for (const [c, n] of [[0, 2], [1, 7], [2, 4], [3, 1]]) for (const k of catalog.filter((k) => k.color === c && !k.ability).slice(4, 4 + n)) { p.cards.push(k.id); p.bonus[c]++; } p.held = [30, 60, 80]; p.nobles = [1]; p.tokens = [3, 1, 0, 2, 1, 2]; });
+    await x.p.evaluate(() => push());
+    await x.shot("full", "pad0");
+    assert.equal(await pad.evaluate(() => { const e = Object.assign(document.createElement("span"), { className: "tvCoin tvCoinFly" }); document.body.append(e); const at = getComputedStyle(e).position; e.remove(); return at; }), "fixed");
+    const out = await pad.evaluate(() => { const bad = []; for (const i of document.querySelectorAll(".tvStack i")) { const a = i.getBoundingClientRect(), b = i.parentNode.getBoundingClientRect(); if (a.bottom > b.bottom + 1 || a.top < b.top - 1) bad.push("card"); } const m = document.querySelector("main"); if (m.scrollHeight > m.clientHeight + 1) bad.push("scroll " + (m.scrollHeight - m.clientHeight)); document.querySelectorAll("#bank button, .tvHeld button.primary, #tvKeys button").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width < 38 || r.height < 34 || r.bottom > innerHeight + 1) bad.push((e.dataset.key || e.className) + " " + Math.round(r.width) + "x" + Math.round(r.height)); }); return bad; });
+    assert.deepEqual(out, []);
+    await x.shot("tv", "tv");
     // A tap on the shared screen shows a card but never buys, reserves or takes.
     await x.show("tv");
     n = await x.count();
@@ -289,6 +366,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   const jobs = [
     () => table("splendor-portrait", "splendor.html", "base", 4, [390, 760], splendor),
     () => table("splendor-landscape", "splendor.html", "base", 2, [844, 340], splendor, true),
+    () => table("splendor-short", "splendor.html", "forts", 2, [360, 590], splendor),
+    () => table("splendor-low", "splendor.html", "posts", 2, [740, 286], splendor),
     () => table("splendor-orient", "splendor.html", "orient", 3, [360, 690], splendor),
     ...[[390, 760], [740, 310]].map((size, k) => () => table("spice-" + size[0], "spice.html", "1", 3, size, async (x) => {
       await x.until(0);
@@ -479,7 +558,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     () => table("progress", "catan.html", "knights", 3, [390, 760], async (x) => { await x.until(0); await progress(x); }),
   ];
   // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.
-  if (!only) jobs.push(async () => {
+  if (!only || "gem sizes".includes(only)) jobs.push(async () => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" }), p = await context.newPage();
     p.setDefaultTimeout(8000);
     p.on("pageerror", (e) => errors.push("pips: " + e.message));
