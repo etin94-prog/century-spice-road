@@ -147,9 +147,22 @@
   const changed = () => { count += 1; if (live) api.onChange?.(); };
   // Every pause of the table ends here again, whatever ended it.
   if (tv) setInterval(schedule, 300);
+  // Asked for cards that are not there, a player has nothing to decide: the table says no for them, and why.
+  let declined = -1;
+  function decline() {
+    if (!live || declined === count || state?.phase !== "offer" || state.players[state.offer.to].ai || Catan.choices(state).some((a) => a[0] === "accept")) return;
+    const now = (declined = count), { from, to } = state.offer;
+    setTimeout(() => {
+      if (!live || now !== count || !play(["reject"]) || api.fast) return;
+      const map = document.querySelector(".map").getBoundingClientRect(), plate = nameplate(from, to, "자원이 없어 거절"), put = "translate(" + (map.left + (map.width - plate.offsetWidth) / 2) + "px," + (map.top + map.height * .42) + "px)";
+      track(plate, [{ opacity: 0, transform: put + " scale(.8)" }, { opacity: 1, transform: put, offset: .1 }, { opacity: 1, transform: put, offset: .88 }, { opacity: 0, transform: put }], 0, Math.max(1500, GameSpeed.ms(1900)));
+    }, api.fast ? 10 : 350);
+  }
+  if (tv && catan) setInterval(decline, 150);
 
   function begin(next, saved) {
     live = false;
+    if (catan) { shake(false); tossed = null; }
     job = -1;
     plan = next;
     if (!catan) endMotion();
@@ -190,7 +203,82 @@
 
   // ---- One phone -------------------------------------------------------------------------------------------------------
   let shown = null, sending = false, announced = null;
+  // ---- My roll in Catan: two dice over the key. They tumble here and on the shared screen for as long as the key is held;
+  // let go, and both screens throw them. A short tap only sends the roll. The shared screen answers the news of a held key
+  // with the same view again, and only then can the roll follow (a room takes one request at a time).
+  let grip = null, rollAt = 0, inHand = null;
+  const canRoll = () => catan && !grip && !sending && remote?.on && state.phase === "turn" && !state.rolled;
+  function hand() {
+    const keys = document.querySelector(".rollKey")?.parentNode;
+    if (!keys || !remote.on) return;
+    const box = Object.assign(document.createElement("div"), { className: "tvHand tvThrow pipped" });
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = dieHtml(0, 6) + dieHtml(1, 1) + "<strong></strong>";
+    keys.before(box);
+    const size = box.querySelector(".tvDie").offsetWidth;
+    box.querySelectorAll(".tvDie").forEach((die, k) => { die.style.transform = "translate(" + spread(k, size) + "px,0)"; die.querySelector(".cube").style.transform = facing(k ? 1 : 6); });
+    document.querySelector(".rollKey").append(Object.assign(document.createElement("small"), { textContent: "꾹 눌러 흔들고, 손을 떼면 굴러갑니다" }));
+  }
+  function tumbleHand() {
+    const box = document.querySelector(".tvHand");
+    if (!box || inHand?.box === box) return;
+    putDown();
+    const moves = tumble(box, box.querySelector(".tvDie").offsetWidth);
+    const beat = setInterval(() => { if (!box.isConnected) return putDown(); if (grip) parent.TvPadOptions?.feel("tap", "tick"); }, 130);
+    inHand = { box, end() { clearInterval(beat); moves.forEach((m) => m.cancel()); } };
+  }
+  function putDown() { inHand?.end(); inHand = null; }
+  function letGo() {
+    const { end, sent } = grip;
+    clearTimeout(grip.late);
+    grip = null;
+    if (end === "roll") return remote.send(["roll"]);
+    putDown();
+    if (sent) deliver({ shake: 0 });
+  }
+  const answered = () => { if (!grip) return; grip.open = true; if (grip.end) letGo(); };
+  function land({ seat, dice, ms }) {
+    const box = document.querySelector(".tvHand");
+    remote.on = false; // the next view brings the choices
+    if (seat !== remote.me || !box) return;
+    putDown();
+    const size = box.querySelector(".tvDie").offsetWidth, trip = rollAt ? Math.min(600, (performance.now() - rollAt) / 2) : 100, left = quiet() ? 0 : Math.max(450, ms - trip);
+    rollAt = 0;
+    fallFrom(box, size, dice, left, size * .8);
+    setTimeout(() => {
+      if (!box.isConnected) return;
+      box.classList.add("still");
+      box.querySelector("strong").textContent = dice.join(" + ") + " = " + (dice[0] + dice[1]);
+      $("hint").textContent = dice[0] + dice[1] === 7 ? "7이 나왔습니다. 도둑을 옮깁니다." : "TV에서 자원을 나눠 주고 있습니다.";
+      parent.TvPadOptions?.feel("commit", "place");
+    }, left);
+  }
+  if (catan && !tv) {
+    document.addEventListener("pointerdown", (e) => {
+      const on = e.target.closest?.(".rollKey, .tvHand");
+      if (!on || e.button || !canRoll()) return;
+      const mine = grip = { on, id: e.pointerId, sent: false, open: true, end: "" };
+      on.classList.add("held");
+      tumbleHand();
+      mine.timer = setTimeout(async () => { mine.sent = true; mine.open = false; if (!(await api.send({ shake: 1 })) && grip === mine) answered(); }, 160);
+    });
+    const release = (e) => {
+      if (!grip || grip.end || e.pointerId !== grip.id) return;
+      const r = grip.on.getBoundingClientRect(), near = e.type === "pointerup" && e.clientX > r.left - 40 && e.clientX < r.right + 40 && e.clientY > r.top - 40 && e.clientY < r.bottom + 40;
+      grip.on.classList.remove("held");
+      clearTimeout(grip.timer);
+      grip.end = near ? "roll" : "drop";
+      if (grip.open) letGo();
+      else grip.late = setTimeout(answered, 2500); // no answer: try all the same
+    };
+    addEventListener("pointerup", release);
+    addEventListener("pointercancel", release);
+    document.addEventListener("contextmenu", (e) => { if (e.target.closest?.(".rollKey, .tvHand")) e.preventDefault(); });
+  }
   function show(view) {
+    if (catan && shown && view.toss) return land(view.toss);
+    if (catan && grip && shown.count === view.count) { remote.actions = view.actions; return answered(); }
+    if (catan) { grip = null; putDown(); }
     const first = !shown, moved = shown?.count !== view.count, wasMine = shown && !shown.over && shown.actor === view.seat;
     plan = view;
     live = true;
@@ -203,7 +291,7 @@
       state = view.state;
       if (view.look) CatanLook.follow(view.look); // the phone shows the pictures and the slant of the shared screen
       if (view.flat != null) angled = !view.flat;
-      remote = { me: view.seat, on: actor() === view.seat, send: submit, actions: view.actions, drawn };
+      remote = { me: view.seat, on: actor() === view.seat && !view.toss, send: submit, actions: view.actions, drawn };
       if (moved) selected = aim = cam = null;
       waiting = false;
     } else {
@@ -219,7 +307,12 @@
   async function submit(a) {
     if (sending || (catan ? !remote.on : !myTurn())) { if (!catan) game === "splendor" ? refuse(turnNote()) : refuseCenturyTurn(); return; }
     if (!catan && !quietly(() => apply(structuredClone(g), a))) return game === "splendor" ? refuse(refusal(a)) : refuseBoardMove("지금은 할 수 없는 행동입니다. 선택을 다시 확인해 주세요.");
-    if (catan && a[0] === "roll") $("hint").textContent = "TV에서 주사위를 굴리고 있습니다.";
+    if (catan && a[0] === "roll") {
+      if (grip) return; // the click that follows a release
+      $("hint").textContent = "TV에서 주사위를 굴리고 있습니다.";
+      rollAt = performance.now();
+      tumbleHand();
+    }
     await deliver({ a: pack(a) });
   }
   async function deliver(message) {
@@ -231,6 +324,7 @@
     delete root.dataset.sending;
     if (ok || !sending) return;
     sending = false; // refused: the table had already moved on
+    putDown();
     if (!catan && online) online.pending = false;
   }
 
@@ -271,7 +365,7 @@
       catanSeats();
       catanMap();
       if (tv) { catanLife(); catanMotion(); }
-      if (!tv) { catanMine(); catanTrade(); }
+      if (!tv) { catanMine(); catanTrade(); catanNews(); hand(); }
       catanEnd();
     }
     // The bar would give the numbers away while the dice still turn.
@@ -575,23 +669,67 @@
   }
   // Two dice thrown onto the middle of the table: each tumbles on its own way, bounces twice and shows its number.
   const FACING = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
-  function throwDice(dice, who, ms) {
-    const box = document.createElement("div"), r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(124, r.height * .25);
+  const dieHtml = (k, value) => '<div class="tvDie ' + (k ? "white" : "red") + '"><i class="shadow"></i><div class="tilt"><div class="cube">' + [1, 2, 3, 4, 5, 6].map((n) => '<i data-n="' + n + '"' + (n === value ? " data-top" : "") + ">" + "<b></b>".repeat(n) + "</i>").join("") + "</div></div></div>";
+  const facing = (n) => "rotateX(" + FACING[n][0] + "deg) rotateY(" + FACING[n][1] + "deg)", quiet = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const spread = (k, size) => (k ? 1 : -1) * size * .72;
+  // The dice in a hand, on the phone that holds its key down and on the shared screen at the same time.
+  function tumble(box, size) {
+    if (quiet()) return [];
+    return [...box.querySelectorAll(".tvDie")].flatMap((die, k) => {
+      const any = (a, b) => a + Math.random() * (b - a), steps = Array.from({ length: 7 }, () => ({ transform: "translate(" + (spread(k, size) + any(-.16, .16) * size) + "px," + -any(0, .42) * size + "px) rotate(" + any(-20, 20) + "deg)" }));
+      return [die.animate([...steps, steps[0]], { duration: 520 + k * 70, iterations: Infinity }),
+        die.querySelector(".cube").animate([{ transform: "rotateX(0deg) rotateY(0deg)" }, { transform: "rotateX(720deg) rotateY(" + (k ? 360 : -360) + "deg)" }], { duration: 640 + k * 80, iterations: Infinity })];
+    });
+  }
+  // From the hand: up, two bounces on the spot, and over onto the number. Both screens use it, so they end alike.
+  function fallFrom(box, size, dice, ms, high) {
+    return [...box.querySelectorAll(".tvDie")].flatMap((die, k) => {
+      const x = spread(k, size), at = (lift, wide = 1) => "translate(" + x * wide + "px," + -lift + "px)", [a, b] = FACING[dice[k]], options = { duration: ms * (k ? 1 : .9), fill: "both" }, fall = "cubic-bezier(.4,0,1,.7)", rise = "cubic-bezier(0,.4,.6,1)";
+      die.querySelectorAll(".cube > i").forEach((face) => face.toggleAttribute("data-top", +face.dataset.n === dice[k]));
+      if (quiet()) { die.querySelector(".cube").style.transform = facing(dice[k]); die.style.transform = at(0); return []; }
+      return [die.animate([{ transform: at(size * .2), easing: rise }, { transform: at(high, 1.3), offset: .2, easing: fall }, { transform: at(0, 1.1), offset: .42, easing: rise }, { transform: at(high * .4, 1.05), offset: .57, easing: fall }, { transform: at(0), offset: .71, easing: rise }, { transform: at(high * .12), offset: .78, easing: fall }, { transform: at(0), offset: .85 }, { transform: at(0) }], options),
+        die.querySelector(".cube").animate([{ transform: "rotateX(" + (a - 1080) + "deg) rotateY(" + (b + (k ? 720 : -720)) + "deg)", easing: "linear" }, { transform: "rotateX(" + (a - 300) + "deg) rotateY(" + (b + (k ? 210 : -210)) + "deg)", offset: .55, easing: "cubic-bezier(.2,.6,.3,1)" }, { transform: facing(dice[k]), offset: .9 }, { transform: facing(dice[k]) }], options)];
+    });
+  }
+  const overMap = (size, r) => {
+    const box = document.createElement("div");
     box.className = "tvThrow tvFly pipped";
     box.setAttribute("aria-hidden", "true");
     Object.assign(box.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
     box.style.setProperty("--die", size + "px");
-    const pips = (n) => "<b></b>".repeat(n);
-    box.innerHTML = '<div class="tvShade"></div>' + dice.map((value, k) => '<div class="tvDie ' + (k ? "white" : "red") + '"><i class="shadow"></i><div class="tilt"><div class="cube">' + [1, 2, 3, 4, 5, 6].map((n) => '<i data-n="' + n + '"' + (n === value ? " data-top" : "") + ">" + pips(n) + "</i>").join("") + "</div></div></div>").join("") + '<p class="tvSum"><span></span><em>' + dice.join(" + ") + ' =</em><strong></strong></p>';
+    return box;
+  };
+  const seatTag = (label, who) => { label.textContent = state.players[who].name; label.style.cssText = "background:" + colors[who] + ";color:" + inks[who]; };
+  // The shared screen while a phone holds its key down. tossed: a throw the phones have not heard of yet.
+  let shaker = null, tossed = null;
+  function shake(on) {
+    shaker?.();
+    shaker = null;
+    if (!on || api.fast || quiet()) return;
+    const r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(124, r.height * .25), box = overMap(size, r);
+    box.innerHTML = '<div class="tvShade"></div>' + dieHtml(0, 6) + dieHtml(1, 1) + '<p class="tvSum"><span></span></p>';
+    seatTag(box.querySelector("span"), actor());
+    document.body.append(box);
+    const moves = tumble(box, size), rattle = () => window.dispatchEvent(new CustomEvent("island-piece", { detail: "roll" })), beat = setInterval(rattle, 270);
+    rattle();
+    const late = setTimeout(() => shake(false), 30000); // the phone went away with the dice in its hand
+    shaker = () => { clearInterval(beat); clearTimeout(late); moves.forEach((m) => m.cancel()); box.remove(); };
+  }
+  function throwDice(dice, who, ms) {
+    const held = !!shaker;
+    shake(false);
+    tossed = { seat: who, dice: [...dice], ms, at: performance.now() };
+    const r = document.querySelector(".map").getBoundingClientRect(), size = Math.min(124, r.height * .25), box = overMap(size, r);
+    box.innerHTML = '<div class="tvShade"></div>' + dice.map((value, k) => dieHtml(k, value)).join("") + '<p class="tvSum"><span></span><em>' + dice.join(" + ") + ' =</em><strong></strong></p>';
     const label = box.querySelector("span"), total = dice[0] + dice[1];
-    label.textContent = state.players[who].name;
-    label.style.cssText = "background:" + colors[who] + ";color:" + inks[who];
+    seatTag(label, who);
     box.querySelector("strong").textContent = total === 7 ? "7 · 도둑" : total;
     document.body.append(box);
     const motions = [];
     const run = (node, frames, options) => motions.push(node.animate(frames, { duration: ms, fill: "both", ...options }));
-    run(box.querySelector(".tvShade"), [{ opacity: 0 }, { opacity: 1 }], { duration: 220 });
-    box.querySelectorAll(".tvDie").forEach((die, k) => {
+    run(box.querySelector(".tvShade"), [{ opacity: held ? 1 : 0 }, { opacity: 1 }], { duration: 220 });
+    if (held) motions.push(...fallFrom(box, size, dice, ms, r.height * .26));
+    else box.querySelectorAll(".tvDie").forEach((die, k) => {
       const [x, y] = FACING[dice[k]], side = k ? 1 : -1, W = r.width, H = r.height, end = ms * (k ? 1 : .9);
       const at = (px, lift) => "translate(" + px + "px," + -lift + "px)", rest = side * size * .72;
       const start = -W * .62 + rest * .6, way = (t) => start + (rest - start) * t;
@@ -668,11 +806,111 @@
     flying.add(item);
     motion.onfinish = item.end;
   }
+  // Two names with an arrow between them, and a word on what happens.
+  function nameplate(from, to, text) {
+    const plate = Object.assign(document.createElement("div"), { className: "tvFly tvPlate", ariaHidden: "true" }), name = (j) => {
+      const b = Object.assign(document.createElement("b"), { textContent: state.players[j].name });
+      b.style.setProperty("--seat", colors[j]);
+      b.style.setProperty("--ink", inks[j]);
+      return b;
+    };
+    plate.append(name(from), Object.assign(document.createElement("i"), { className: "flowArrow" }), name(to), ...(text ? [text] : []));
+    document.body.append(plate);
+    return plate;
+  }
+  // The robber takes a card: the hand of the victim is fanned out face down in the middle, a hand runs along it and draws
+  // one, which is held up large and then sails to the thief. What it is, only the two phones show.
+  // Returns when it is held up and when it has arrived.
+  function heist(from, to, held, { leave, land }, delay) {
+    const map = document.querySelector(".map").getBoundingClientRect(), beat = (ms) => Math.max(ms * .6, GameSpeed.ms(ms)), n = Math.min(held, 12), pick = Math.floor(Math.random() * n);
+    const spread = beat(620), look = beat(950), lift = beat(420), stay = beat(950), away = beat(620), total = spread + look + lift + stay + away;
+    const x0 = map.left + map.width / 2, y0 = map.top + map.height * .55, k = Math.min(1.25, map.height / 430), step = Math.min(66 * k, map.width * .7 / n), seat = centre(seatBox(from, true)), goal = centre(seatBox(to, true));
+    const put = (x, y, z, turn = 0) => "translate(" + (x - 48) + "px," + (y - 67) + "px) rotate(" + turn + "deg) scale(" + z + ")", at = (ms) => Math.min(1, ms / total);
+    veil(delay, delay + total);
+    wait(delay, () => CatanLook.sound("show"));
+    const plate = nameplate(from, to, ""), px = x0 - plate.offsetWidth / 2, py = y0 - 150 * k - plate.offsetHeight, where = "translate(" + px + "px," + py + "px)";
+    track(plate, [{ opacity: 0, transform: where }, { opacity: 1, transform: where, offset: .1 }, { opacity: 1, transform: where, offset: .84 }, { opacity: 0, transform: where }], delay, total);
+    for (let i = 0; i < n; i++) {
+      const side = i - (n - 1) / 2, x = x0 + side * step, y = y0 + side * side * 1.6 * k, turn = side * Math.min(5, 34 / n), card = flatCard(-1);
+      card.classList.add("tvFly");
+      card.setAttribute("aria-hidden", "true");
+      document.body.append(card);
+      const rest = put(x, y, k, turn), up = put(x, y - 26 * k, k * 1.06, turn), open = [{ opacity: 0, transform: put(...seat, .4) }, { opacity: 1, transform: put(...seat, .4), offset: at(spread * .3 * i / n + 1) }, { opacity: 1, transform: rest, offset: at(spread), easing: "ease-in-out" }];
+      // The choosing hand: a wave along the fan, there and back, that stops at the one it takes.
+      const pass = (t) => at(spread + look * t), hop = .04, along = .45 * (i + .5) / n, back = .5 + .42 * (n - 1 - i) / Math.max(1, n - 1 - pick);
+      const hops = [along, ...(i >= pick ? [back] : [])].flatMap((t) => [[t - hop, rest], [t, up], [t + hop, rest]]).map(([t, transform]) => ({ opacity: 1, transform, offset: pass(Math.max(.002, Math.min(.998, t))) })).sort((f, g) => f.offset - g.offset);
+      const shown = spread + look + lift;
+      track(card, [...open, ...hops, ...(i === pick
+        ? [{ opacity: 1, transform: rest, offset: pass(1), easing: "cubic-bezier(.2,.8,.3,1.1)" }, { opacity: 1, transform: put(x0, y0 - 6, k * 1.75), offset: at(shown) }, { opacity: 1, transform: put(x0, y0 - 14, k * 1.8), offset: at(shown + stay), easing: "cubic-bezier(.5,0,.3,1)" }, { opacity: 1, transform: put(...goal, .36) }]
+        : [{ opacity: 1, transform: rest, offset: pass(1), easing: "ease-in" }, { opacity: 1, transform: put(...seat, .4), offset: at(shown + lift * .3) }, { opacity: 0, transform: put(...seat, .4), offset: at(shown + lift * .3 + 30) }, { opacity: 0, transform: put(...seat, .4) }])], delay, total);
+      if (i === pick) card.style.zIndex = 23;
+    }
+    const shown = delay + spread + look + lift;
+    wait(delay + spread + look, () => { leave(); CatanLook.sound("trade"); });
+    wait(delay + total - 20, () => { land(); CatanLook.sound("give"); });
+    return [shown, delay + total];
+  }
+  // A roll that does not make the land richer still counts: its name and how far it is to the next step.
+  function gleam(t) {
+    const piece = document.querySelector('#board [data-land="' + state.tiles.indexOf(t) + '"]'), level = islandRelief.wealth(t), { steps, works } = islandRelief;
+    if (!piece || !level) return;
+    const r = piece.getBoundingClientRect(), unit = r.width / 115.5, x = r.left + r.width / 2, y = r.top + unit * (angled ? 79.75 : 63.25), ms = Math.max(900, GameSpeed.ms(1250)), add = (tag, name, more = {}) => document.body.appendChild(Object.assign(document.createElement(tag), { className: "tvFly " + name, ariaHidden: "true", ...more }));
+    const done = t.grown - steps[level - 1], need = steps[level] - steps[level - 1], name = add("b", "tvWorkName"), put = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
+    name.append(Object.assign(document.createElement("i"), { textContent: need ? "●".repeat(done) + "○".repeat(need - done) : "✦ " + (done + 1) }), works[t.res === 8 ? 4 : t.res][level - 1]);
+    track(name, [{ opacity: 0, transform: put(8, .7) }, { opacity: 1, transform: put(0, 1.08), offset: .15 }, { opacity: 1, transform: put(0), offset: .85 }, { opacity: 0, transform: put(-6) }], 0, ms);
+    for (let i = 0; i < (need ? 6 : 14); i++) {
+      const e = add("i", "tvSpark"), turn = i * 2.4, far = 20 + (i % 4) * 9, go = (up, z) => "translate(" + (x + Math.cos(turn) * unit * far) + "px," + (y + (Math.sin(turn) * far * .6 - up) * unit) + "px) scale(" + z + ")";
+      track(e, [{ opacity: 0, transform: go(0, .4) }, { opacity: 1, transform: go(22, need ? .9 : 1.3), offset: .35 }, { opacity: 0, transform: go(need ? 42 : 64, .3) }], i * 45, ms * .7);
+    }
+  }
   // Something dark under the cards, for as long as they are shown.
   function veil(delay, until) {
     const e = Object.assign(document.createElement("div"), { className: "tvVeil" });
     document.querySelector(".map").append(e);
     track(e, [{ opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { opacity: 0 }], delay, until - delay);
+  }
+  // A land that came up often enough becomes a richer one: the tile leaves the island, turns over in the air and comes
+  // down new, with a wave of gold, rays and its name. Until then the island shows what was there.
+  function prosper(tiles) {
+    const news = tiles.flatMap((t) => {
+      const level = islandRelief.wealth(t), old = { ...t, grown: t.grown - 1 }, k = state.tiles.indexOf(t), piece = document.querySelector('#board [data-land="' + k + '"]');
+      if (!piece || level === islandRelief.wealth(old)) return [];
+      const next = piece.getAttribute("href"), was = /href="([^"]+)"/.exec(islandRelief.tile(old, 300 + t.x * 55, 277 + t.y * 55, angled))[1];
+      new Image().src = next;
+      piece.setAttribute("href", was);
+      const small = [...document.querySelectorAll('#board [data-grown="' + k + 'a"], #board [data-grown="' + k + 'b"]')];
+      for (const e of small) e.style.visibility = "hidden";
+      return [{ t, level, piece, was, next, small }];
+    });
+    const show = ({ piece, next, small }) => { piece.setAttribute("href", next); for (const e of small) e.style.visibility = ""; };
+    return !news.length ? null : (ms) => {
+      CatanLook.sound("grow");
+      for (const one of news) {
+        const { t, level, piece, was, next } = one, r = piece.getBoundingClientRect(), unit = r.width / 115.5, x = r.left + r.width / 2, y = r.top + unit * (angled ? 79.75 : 63.25);
+        const add = (tag, name, more = {}) => document.body.appendChild(Object.assign(document.createElement(tag), { className: "tvFly " + name, ariaHidden: "true", ...more }));
+        // Rays and a wave under the tile.
+        const rays = add("i", "tvRays"), wave = add("i", "tvWave");
+        for (const e of [rays, wave]) { const d = unit * (e === rays ? 210 : 104); e.style.width = d + "px"; e.style.height = d + "px"; }
+        const mid = (e, k, turn = 0) => "translate(" + (x - parseFloat(e.style.width) / 2) + "px," + (y - parseFloat(e.style.width) / 2) + "px) scaleY(" + (angled ? islandRelief.rise : 1) + ") scale(" + k + ") rotate(" + turn + "deg)";
+        track(rays, [{ opacity: 0, transform: mid(rays, .3) }, { opacity: 1, transform: mid(rays, 1, 20), offset: .3 }, { opacity: .9, transform: mid(rays, 1.1, 60), offset: .7 }, { opacity: 0, transform: mid(rays, .7, 84) }], 0, ms);
+        track(wave, [{ opacity: 0, transform: mid(wave, .5), offset: 0 }, { opacity: 0, transform: mid(wave, .5), offset: .55 }, { opacity: 1, transform: mid(wave, .9), offset: .58 }, { opacity: 0, transform: mid(wave, 2.1), offset: .88 }, { opacity: 0, transform: mid(wave, 2.1) }], 0, ms);
+        // The tile itself: its old face until it stands on edge, its new one from there.
+        const size = { src: was, alt: "" }, a = add("img", "tvTile", size), b = add("img", "tvTile", { ...size, src: next });
+        for (const e of [a, b]) { e.style.width = r.width + "px"; e.style.height = r.height + "px"; }
+        const put = (up, k, side = k) => "translate(" + r.left + "px," + (r.top - up * unit) + "px) scale(" + side + "," + k + ")";
+        track(a, [{ opacity: 1, transform: put(0, 1), easing: "cubic-bezier(.3,0,.3,1)" }, { opacity: 1, transform: put(26, 1.3), offset: .2, easing: "ease-in" }, { opacity: 1, transform: put(40, 1.4, .02), offset: .31 }, { opacity: 0, transform: put(40, 1.4, .02), offset: .312 }, { opacity: 0, transform: put(40, 1.4, .02) }], 0, ms);
+        track(b, [{ opacity: 0, transform: put(40, 1.4, .02) }, { opacity: 0, transform: put(40, 1.4, .02), offset: .309 }, { opacity: 1, transform: put(40, 1.4, .02), offset: .311, easing: "ease-out" }, { opacity: 1, transform: put(34, 1.45), offset: .42, easing: "cubic-bezier(.6,0,.9,.5)" }, { opacity: 1, transform: put(0, 1), offset: .56 }, { opacity: 1, transform: put(0, .93, 1.07), offset: .6 }, { opacity: 1, transform: put(2, 1.05, .98), offset: .67 }, { opacity: 1, transform: put(0, 1), offset: .74 }, { opacity: 1, transform: put(0, 1), offset: .97 }, { opacity: 0, transform: put(0, 1) }], 0, ms);
+        wait(ms * .62, () => show(one));
+        for (let i = 0; i < 12; i++) {
+          const e = add("i", "tvSpark"), turn = i / 12 * Math.PI * 2 + .2, far = 58 + (i % 3) * 16, go = (k, up, z) => "translate(" + (x + Math.cos(turn) * unit * far * k) + "px," + (y + (Math.sin(turn) * far * k * .6 - up) * unit) + "px) scale(" + z + ")";
+          track(e, [{ opacity: 0, transform: go(.5, 0, .4) }, { opacity: 0, transform: go(.5, 0, .4), offset: .55 }, { opacity: 1, transform: go(.8, 20, 1.2), offset: .62 }, { opacity: 1, transform: go(1.05, 24, 1), offset: .7 }, { opacity: 0, transform: go(1.2, 2, .4), offset: .86 }, { opacity: 0, transform: go(1.2, 2, .4) }], 0, ms);
+        }
+        const name = add("b", "tvWorkName");
+        name.append(Object.assign(document.createElement("i"), { textContent: "★".repeat(level) + "☆".repeat(islandRelief.steps.length - level) }), islandRelief.works[t.res === 8 ? 4 : t.res][level - 1]);
+        const up = (dy, k = 1) => "translate(" + (x - name.offsetWidth / 2) + "px," + (y + unit * 36 + dy) + "px) scale(" + k + ")";
+        track(name, [{ opacity: 0, transform: up(8, .6) }, { opacity: 0, transform: up(8, .6), offset: .55 }, { opacity: 1, transform: up(0, 1.15), offset: .64 }, { opacity: 1, transform: up(0), offset: .7 }, { opacity: 1, transform: up(0), offset: .93 }, { opacity: 0, transform: up(-6) }], 0, ms);
+      }
+    };
   }
   // The people of a village that earned something come out and jump. One small drawing for each seat, moved by the
   // graphics card only.
@@ -720,6 +958,7 @@
     CatanLife.calm();
     tellAt = landAt = calmAt = 0;
     const rolled = !was.dice && !!now.dice;
+    if (!rolled) shake(false);
     if (rolled || !now.dice) marks = [];
     paintMarks();
     if (api.fast || matchMedia("(prefers-reduced-motion:reduce)").matches) return;
@@ -769,6 +1008,14 @@
     });
     // Both sides of a trade lie in the middle together before they change hands.
     const rows = [], row = (from, to) => rows.find((w) => w.from === from && w.to === to) || rows[rows.push({ from, to, cards: [] }) - 1];
+    if (passed.length === 1 && ["victim", "robber", "pirate"].includes(was.phase)) {
+      const [[j, to]] = passed, [shown, done] = heist(j, to, size(was.hands[j]), { leave: () => give[j](-1, -1), land: () => give[to](1, -1) }, after);
+      passed.length = 0;
+      wait(after, CatanLife.rest);
+      after = done;
+      landAt = start + shown; // the two phones turn the card over while it is held up
+      until(done);
+    }
     for (const [j, to, r] of passed) row(j, to).cards.push({ r: open ? r : -1, leave: () => give[j](-1, open ? r : -1), land: () => give[to](1, open ? r : -1) });
     // What the island yields is open to everybody: the land lights up, then the buildings beside it, and then the
     // cards of one player after the other, from the seat at the top to the one at the bottom, are held up and handed over.
@@ -782,9 +1029,12 @@
     else if (was.phase === "setupVillage") now.nodes.forEach((v, n) => { if (v !== was.nodes[n] && s.nodes[n].owner >= 0) { s.nodes[n].tiles.forEach((k) => reap(k, n, 1)); after = ms + 90; } });
     const rings = new Map();
     let dark = null;
+    const same = chosen.filter((t) => islandRelief.wealth(t) === islandRelief.wealth({ ...t, grown: t.grown - 1 })), better = rolled && chosen.length && mapSvg() ? prosper(chosen) : null;
     if (chosen.length && mapSvg()) {
       wait(after, () => { dark = lightUp(chosen, 0); CatanLook.sound("land"); for (const t of chosen) CatanLook.sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
+      wait(after - GameSpeed.ms(300), () => same.forEach(gleam));
+      if (better) { const ms = Math.max(800, GameSpeed.ms(1500)); wait(after, () => better(ms)); after += ms; until(after + 60); }
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) CatanLook.sound("cheer"); });
       if (beside.length) after += GameSpeed.ms(600);
@@ -838,9 +1088,33 @@
     const costs = Object.assign(document.createElement("button"), { type: "button", className: "tvCosts", textContent: "비용 카드", onclick: () => CatanTrade.showCosts(state, j) });
     box.replaceChildren(...text.map((t, i) => Object.assign(document.createElement(i ? "span" : "b"), { textContent: t })), costs);
   }
+  // What came into my hand in secret: the card the robber took (the one who lost it sees it too), and a card just drawn.
+  let known = null;
+  function catanNews() {
+    const s = state, me = remote.me, p = s.players[me], sum = (a) => a.reduce((x, y) => x + y, 0), was = known;
+    known = { salt: plan.salt, me, phase: s.phase, hand: p.hand.slice(), fresh: p.fresh.slice(), progress: p.progress?.length || 0, held: s.players.map((q) => sum(q.hand)) };
+    if (!was || was.salt !== known.salt || was.me !== me) return;
+    if (["victim", "robber", "pirate"].includes(was.phase) && s.phase !== "victim") {
+      const change = p.hand.map((n, r) => n - was.hand[r]), r = change.findIndex(Boolean), mine = s.turn === me;
+      const other = mine ? known.held.findIndex((n, j) => j !== me && n < was.held[j]) : s.turn;
+      if (sum(change.map(Math.abs)) === 1 && change[r] === (mine ? 1 : -1) && other >= 0) peek(r, s.players[other].name + (mine ? " 님에게서 가져온 카드" : " 님이 가져간 카드"));
+    }
+    const k = p.fresh.findIndex((n, i) => n > was.fresh[i]);
+    if (k >= 0) CatanTrade.devCard(s, me, k, "방금 뽑은 카드");
+    else if (known.progress > was.progress) CatanTrade.progressCard(p.progress.at(-1), "방금 받은 진보 카드");
+  }
+  function peek(r, text) {
+    document.querySelector(".tvPeek")?.remove();
+    const box = Object.assign(document.createElement("div"), { className: "tvPeek" }), card = CatanCards.resource(r, Catan.resources[r], null);
+    box.setAttribute("role", "status");
+    box.append(Object.assign(document.createElement("b"), { textContent: text }), card);
+    box.onclick = () => box.remove();
+    document.body.append(box);
+    setTimeout(() => box.remove(), 3200);
+  }
   // Trading on the phone takes the place of everything else (catan-trade.js draws it).
   function catanTrade() {
-    const incoming = state.phase === "offer" && remote.on, open = incoming || CatanTrade.open || (remote.on && CatanTrade.KINDS.includes(selected));
+    const incoming = state.phase === "offer" && remote.on && actions.some((a) => a[0] === "accept"), open = incoming || CatanTrade.open || (remote.on && CatanTrade.KINDS.includes(selected));
     let box = $("tvTrade");
     root.toggleAttribute("data-trade", open);
     root.toggleAttribute("data-incoming", incoming);
@@ -948,6 +1222,9 @@
     sound() { catan ? document.querySelector("[data-bgm-toggle]").click() : openPreferences(); },
     // How long the table still keeps a roll to itself; the phones hear of it when the dice lie still.
     hold: () => (catan && !api.fast ? Math.max(0, landAt - performance.now()) : 0),
+    // A phone holds the dice, or has put them down again. What has just been thrown, once, for the phones to throw along.
+    shake(seat, on) { if (catan && live && seat === actor() && state.phase === "turn" && !state.rolled) shake(on); },
+    toss() { const t = tossed; tossed = null; return t && { seat: t.seat, dice: t.dice, ms: Math.max(0, Math.round(t.ms - (performance.now() - t.at))) }; },
     get count() { return count; },
     get plan() { return plan; },
     save: () => JSON.stringify({ plan, s: table() }),

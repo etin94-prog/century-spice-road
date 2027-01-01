@@ -123,11 +123,24 @@ const Catan = (() => {
     return holds(s.players[i].hand,gives)&&gives.every((n,r)=>!n||!wants[r]);
   }
   const legal=(s,a)=>Array.isArray(a)&&(a[0]==='deal'?canDeal(s,a):choices(s).some(c=>c.length===a.length&&c.every((v,i)=>v===a[i])));
+  // A corner that can take a settlement, its roads left aside: free, and every neighbour free too.
+  const roomy=(s,v,n,setup=false)=>!v.knight && (s.mode!=='sea'||v.tiles.some(j=>setup?s.tiles[j].island===0:s.tiles[j].res!==-2)) && v.owner<0 && v.edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0);
+  // Where seat i could settle after one more road (or ship), or else after two: [{node, edges}]. Empty while there is a
+  // place already. Everything in it is open to the whole table: the hand is not looked at.
+  // The empty corners where nobody can ever settle: a village or a city stands on the next one.
+  const closed=s=>s.nodes.flatMap((v,n)=>v.owner<0&&!v.knight&&v.tiles.some(j=>s.tiles[j].res!==-2)&&v.edges.some(j=>s.nodes[other(s.edges[j],n)].owner>=0)?[n]:[]);
+  function openings(s,i){
+    if(s.nodes.some((v,n)=>roomy(s,v,n)&&v.edges.some(j=>s.edges[j].owner===i)))return [];
+    const ways=b=>[...roads(b,i).map(j=>[j,false]),...(s.mode==='sea'?roads(b,i,true).map(j=>[j,true]):[])];
+    const ends=(b,path)=>ways(b).flatMap(([j])=>[s.edges[j].a,s.edges[j].b].filter(n=>roomy(s,s.nodes[n],n)).map(node=>({node,edges:[...path,j]})));
+    const once=list=>list.filter((o,k)=>list.findIndex(q=>q.node===o.node)===k),near=once(ends(s,[]));
+    return near.length?near:once(ways(s).flatMap(([j,ship])=>ends({...s,edges:s.edges.map((e,k)=>k===j?{...e,owner:i,ship}:e)},[j])));
+  }
   function choices(s){
     const i=actor(s),p=s.players[i],a=[];
     const add=(k,...args)=>a.push([k,...args]);
     const villages=setup=>s.nodes.forEach((v,n)=>{
-      if(!v.knight && (s.mode!=='sea'||v.tiles.some(j=>setup?s.tiles[j].island===0:s.tiles[j].res!==-2)) && v.owner<0 && v.edges.every(j=>s.nodes[other(s.edges[j],n)].owner<0) && (setup||v.edges.some(j=>s.edges[j].owner===i))) add('village',n);
+      if(roomy(s,v,n,setup) && (setup||v.edges.some(j=>s.edges[j].owner===i))) add('village',n);
     });
     const ships=()=>s.mode==='sea'?roads(s,i,true).map(j=>['ship',j]):[];
     if(s.phase==='freeRoad'&&s.mode==='knights'&&!roads(s,i).length)return [['cancel']];
@@ -185,6 +198,7 @@ const Catan = (() => {
   function produce(s,total){
     const gold=s.players.map(()=>0);
     const needs=s.bank.map(()=>s.players.map(()=>0));
+    s.tiles.forEach((t,j)=>{if(t.num===total&&j!==s.robber&&t.res>=0)t.grown=(t.grown||0)+1;}); // how often it was rolled: only its looks
     s.tiles.forEach((t,j)=>{if(t.num===total&&j!==s.robber)t.ns.forEach(n=>{const v=s.nodes[n];if(v.owner>=0){if(t.res===8){gold[v.owner]+=v.level;return;}const commodity=s.mode==='knights'&&v.level===2?({0:6,2:5,4:7}[t.res]):null;if(commodity!=null){needs[t.res][v.owner]++;needs[commodity][v.owner]++;}else needs[t.res][v.owner]+=v.level;}});});
     needs.forEach((need,r)=>{
       if(sum(need)<=s.bank[r]||need.filter(Boolean).length===1)need.forEach((n,i)=>transfer(s,i,r,Math.min(s.bank[r],n)));
@@ -254,15 +268,15 @@ const Catan = (() => {
       case 'gain':transfer(s,i,x,1);if(!--s.left||!sum(s.bank))s.phase='turn';break;
       case 'take':s.players.forEach((q,j)=>{if(i!==j){p.hand[x]+=q.hand[x];q.hand[x]=0;}});s.phase='turn';break;
       case 'bank':transfer(s,i,x,-z);transfer(s,i,y,1);note(names[x]+' → '+names[y]);break;
-      case 'offer':s.offer={from:i,to:z,give:x,want:y};s.phase='offer';break;
+      case 'offer':s.offer={from:i,to:z,give:x,want:y};s.offers=(s.offers||0)+1;s.phase='offer';break;
       case 'deal':{
         const gives=bagOf(y,s.bank.length),wants=bagOf(z,s.bank.length);
-        s.offer={from:i,to:x,give:gives.findIndex(Boolean),want:wants.findIndex(Boolean),gives,wants};s.phase='offer';break;
+        s.offer={from:i,to:x,give:gives.findIndex(Boolean),want:wants.findIndex(Boolean),gives,wants};s.offers=(s.offers||0)+1;s.phase='offer';break;
       }
       case 'accept':case 'reject':{
         const {gives,wants}=offerBags(s.offer,p.hand.length),h=s.players[s.offer.from].hand;
         if(k==='accept')gives.forEach((n,r)=>{h[r]+=wants[r]-n;p.hand[r]+=n-wants[r];});
-        note(k==='accept'?'교환 수락':'교환 거절');s.phase='turn';break;
+        note(k==='accept'?'교환 수락':holds(p.hand,wants)?'교환 거절':'자원이 없어 교환 거절');s.phase='turn';break;
       }
       case 'end':
         if(s.mode==='sea'){s.sailed=false;s.edges.forEach(e=>e.newShip=false);}
@@ -514,6 +528,6 @@ const Catan = (() => {
     }catch{return {kind:'invalid'};}
   }
   const names=[...resources,'직물','종이','화폐'];
-  return {readSave,resources:names,target,modes,cards,costs,start,choices,legal,bagCode,offerBags,play,ai,points,actor,longest};
+  return {readSave,resources:names,target,modes,cards,costs,start,choices,openings,closed,legal,bagCode,offerBags,play,ai,points,actor,longest};
 })();
 if(typeof module!=='undefined')module.exports=Catan;

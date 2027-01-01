@@ -70,9 +70,13 @@ function actionKey(k,seat,fn,cls){
   if(keyArt[k]){const i=new Image();i.src=CatanLook.file(keyArt[k]+'-'+seat);i.alt='';art.append(i);}else art.textContent=keySign[k]||'▸';
   b.prepend(art);return b;
 }
+function roadless(s,i){
+  const open=Catan.openings(s,i),way=s.mode==='sea'?'도로나 배를':'도로를';
+  return way+(open.length?' '+open[0].edges.length+'칸':'')+' 더 놓으세요 · 마을끼리는 도로 두 칸 이상 떨어져야 해요';
+}
 function unbuildable(s,i,kinds){
   const h=s.players[i].hand,built=n=>s.nodes.filter(v=>v.owner===i&&v.level===n).length,out=[];
-  if(!kinds.includes('village')&&h[0]&&h[1]&&h[2]&&h[3])out.push(['village',built(1)>=5?'마을 5개를 모두 지었습니다':'지을 자리가 없습니다 · 도로를 더 이으세요']);
+  if(!kinds.includes('village')&&h[0]&&h[1]&&h[2]&&h[3])out.push(['village',built(1)>=5?'마을 5개를 모두 지었습니다':roadless(s,i)]);
   if(!kinds.includes('city')&&h[3]>1&&h[4]>2)out.push(['city',built(2)>=4?'도시 4개를 모두 지었습니다':'도시로 바꿀 마을이 없습니다']);
   return out;
 }
@@ -137,11 +141,11 @@ function board(interactive){
     signs.push([x,y]);
     for(const [w,c] of [[5,'#4b3520'],[3,'#b98d58']])ground.push(`<path d="M${a} L${x},${y} L${b}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`);
   }
-  for(const [,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled));
+  for(const [j,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled,j));
   let sign=0;
   for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
 ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
-  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled));
+  for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled,j));
   // Everything that stands on it, from the back to the front.
   const standing=[],stand=(y,text)=>standing.push([y,text]);
   for(const [k,e] of s.edges.entries())if(e.owner>=0){
@@ -160,6 +164,13 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
     stand(y+4,`<g data-thief="${j}">`+islandRelief.robber(x-(t.num?17:3),y+10)+(j===s.pirate?`<text x="${x}" y="${y+22}" fill="white" stroke="#203733" paint-order="stroke" stroke-width="3" font-size="10">해적</text>`:'')+'</g>');
   }
   const bits=standing.sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+  // Corners next to a village or a city stay empty for the whole game.
+  if(s.phase!=='over')for(const n of Catan.closed(s)){const [x,y]=P(s.nodes[n]);bits.push(`<g class="closed" data-closed="${n}"><circle cx="${x}" cy="${y}" r="5.6"/><path d="M${x-2.3} ${y-2.3}l4.6 4.6m0-4.6l-4.6 4.6"/></g>`);}
+  // Nowhere to settle yet: the corners that one or two more roads would open, as faint houses at the end of dotted roads.
+  const who=Catan.actor(s),open=s.phase==='turn'&&s.rolled&&!s.players[who].ai&&(interactive||window.BoardTv?.mode==='tv')&&(!placing||selected==='road'||selected==='ship')&&s.nodes.filter(v=>v.owner===who&&v.level===1).length<5?Catan.openings(s,who):[];
+  for(const j of new Set(open.flatMap(o=>o.edges))){const a=P(s.nodes[s.edges[j].a]),b=P(s.nodes[s.edges[j].b]);for(const [c,w] of [['#14211e',7],[colors[who],4]])bits.push(`<path class="soon" d="M${a} L${b}" stroke="${c}" stroke-width="${w}"/>`);}
+  for(const {node} of open){const [x,y]=P(s.nodes[node]);bits.push(`<g class="soon" data-soon="${node}"><circle cx="${x}" cy="${y}" r="15" stroke="${colors[who]}"/>`+islandRelief.building(x,y,who,false)+'</g>');}
+  if(open.length)$('hint').append((window.BoardTv?.mode==='pad'&&!placing?' TV의':'')+' 흐린 집은 점선을 따라 '+(s.mode==='sea'?'도로나 배를':'도로를')+' 놓으면 마을을 지을 수 있는 자리입니다.');
   if(placing){
     const best=richest(),number=!careful()||aim;
     for(const {a,index,at:[x,y]} of board.places){
@@ -178,9 +189,9 @@ ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:
   if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
   // Only the part that changed is drawn again: painting the island would cost the frames of whatever moves over it.
   let svg=mapSvg();
-  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
+  if(!svg){$('board').innerHTML='<svg viewBox="'+cameraHome.join(' ')+'" aria-label="카탄 섬 지도">'+islandRelief.defs+'<g class="ground"></g><g class="grown"></g><g class="things"></g></svg>';svg=mapSvg();board.drawn={};}
   svg.setAttribute('class',angled?'angledMap':'');
-  for(const [part,text] of [['ground',ground.join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
+  for(const [part,text] of [['ground',ground.join('')],['grown',land.map(([j,t])=>islandRelief.grown(t,j,...flat(t),angled)).join('')],['things',bits.join('')]])if(board.drawn[part]!==text){svg.querySelector('.'+part).innerHTML=text;board.drawn[part]=text;}
   mapKeys(placing);
 }
 // The keys over the map: settle or leave the aimed place, take the last settlement back, or see the whole island.
@@ -319,6 +330,22 @@ $('board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const t=e.target.close
 // and card faces for choices that name a resource.
 function ccNote(text){const p=document.createElement('p');p.className='ccLabel';p.textContent=text;return p;}
 function ccRow(cls,...cardsIn){const d=document.createElement('div');d.className='ccRow'+(cls?' '+cls:'');d.append(...cardsIn);return d;}
+// A held card opens large with what it does, and is played from there.
+let heldCard=null;
+function openDev(s,seat,k){
+  const move=()=>actions.find(a=>a[0]==='card'&&a[1]===k);
+  CatanTrade.devCard(s,seat,k,'',move()?()=>{const a=move();if(a)act(a);}:null);
+}
+function openProgress(c,idx){
+  const moves=()=>actions.filter(a=>['progress','alchemy'].includes(a[0])&&a[1]===idx);
+  CatanTrade.progressCard(c,'',moves().length?()=>{const all=moves();if(all.length===1)act(all[0]);else if(all.length){selected=all[0][0];heldCard=idx;aim=cam=null;render();}}:null);
+}
+// Development cards that cannot be played now, and why.
+function unplayable(s,i,kinds){
+  const p=s.players[i],held=n=>n.some((v,k)=>v&&k!==1);
+  if(s.mode==='knights'||kinds.includes('card')||!held(p.dev)&&!held(p.fresh))return '';
+  return s.played?'한 차례에 한 장만 쓸 수 있습니다':held(p.dev)?'지금은 놓을 자리나 받을 자원이 없습니다':'이번 차례에 산 카드는 다음 내 차례부터 쓸 수 있습니다';
+}
 function showHand(s,visible,actor,ck){
   const box=$('hand'),dev=$('dev');
   if(visible<0){
@@ -340,18 +367,18 @@ function showHand(s,visible,actor,ck){
       t.append(pips);tracks.append(t);
     });
     const tints=['#d6a83c','#4e9a52','#3f6fb0'];
-    const held=q.progress.map(c=>CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}));
+    const held=q.progress.map((c,idx)=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.trackKinds[c.track],CatanCities.names[c.card],null,{label:CatanCities.tracks[c.track]+' 진보 카드 '+CatanCities.names[c.card]}),()=>openProgress(c,idx)));
     const piles=s.progressDecks.map((d,k)=>CatanCards.pile(d.length,CatanCities.tracks[k]+' 진보 카드 더미',tints[k]));
     // The three draw decks get their own row; the held progress cards form a hand below them.
-    dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
+    dev.replaceChildren(ccNote('도시 개선'),tracks,ccNote('진보 카드'+(held.length?' '+held.length+'장 · 누르면 설명':' · 없음')),ccRow('ccPiles',...piles),...(held.length?[ccRow('',...held)]:[]));
     return;
   }
   const won=CatanTrade.awards(s).filter(k=>s.awards[k]===visible).map(k=>CatanTrade.award(s,k,false));
   const owned=cards.map((c,k)=>{
     const fresh=q.fresh[k],n=q.dev[k]+fresh;
-    return n?CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}):null;
+    return n?CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],c,n,{fresh,label:c+' '+n+'장'+(fresh?' · 이번 차례 구입 '+fresh+'장':'')}),()=>openDev(s,visible,k)):null;
   }).filter(Boolean);
-  dev.replaceChildren(ccNote('발전 카드'+(owned.length?'':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
+  dev.replaceChildren(ccNote('발전 카드'+(owned.length?' · 누르면 설명':' · 없음')),ccRow('',CatanCards.pile(s.deck.length,'발전 카드 더미'),...owned,...won));
 }
 const resourceChoices=['discard','gain','take','gold','loot','gift','water'];
 function cardChoices(select,p){
@@ -423,22 +450,29 @@ function render(){
     const group=actions.filter(a=>a[0]===k),add=(fn,cls='')=>keys.append(actionKey(k,i,fn,cls));
     if(incoming)continue;
     if(group[0].length===1){add(()=>act(group[0]),k==='roll'?'primary rollKey':k==='end'?'endKey':'');continue;}
-    if(choosable.length>1)add(()=>{selected=k;aim=cam=null;render();},selected===k?'active':'');
+    if(k==='card'&&group.length===1){add(()=>openDev(s,i,group[0][1]));continue;}
+    if(choosable.length>1)add(()=>{selected=k;heldCard=aim=cam=null;render();},selected===k?'active':'');
   }
   // The cards for it are there, but the rules do not allow it: a key that says why, instead of none at all.
   if(interactive&&s.phase==='turn'&&kinds.includes('end'))for(const [k,why] of unbuildable(s,i,kinds)){
     const b=actionKey(k,i,null,'');b.disabled=true;b.append(Object.assign(document.createElement('small'),{textContent:why}));
     keys.insertBefore(b,keys.querySelector('.endKey'));
   }
+  const idle=interactive&&s.phase==='turn'?unplayable(s,i,kinds):'';
+  if(idle){const b=actionKey('card',i,null,'');b.disabled=true;b.append(Object.assign(document.createElement('small'),{textContent:idle}));keys.insertBefore(b,keys.querySelector('.endKey'));}
   if(keys.firstChild)bar.append(keys);
   // Trading has a panel of its own; a phone at a TV table gives it the place of the map (board-tv.js).
   const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
   if(trading&&window.BoardTv?.mode!=='pad'){const panel=document.createElement('section');bar.append(panel);tradePanel(panel);}
   const robbed=actions.filter(a=>a[0]==='steal');
   if(robbed.length)bar.append(CatanTrade.victims(s,robbed.map(a=>a[1]),j=>act(['steal',j])));
-  else if(!trading&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
+  else if(selected==='card'){
+    const pick=ccRow('ccPick',...actions.filter(a=>a[0]==='card').map(([,k])=>CatanTrade.telling(CatanCards.emblemCard(CatanCards.devKinds[k],cards[k],null,{label:cards[k]}),()=>openDev(s,i,k))));
+    pick.prepend(ccNote('사용할 카드를 누르세요'));bar.append(pick);
+  }else if(!trading&&selected&&actions.some(a=>a[0]===selected&&a.length>1)){
     const group=document.createElement('div'),select=document.createElement('select');group.className='group';select.setAttribute('aria-label',label[selected]);
-    actions.forEach((a,j)=>{if(a[0]===selected)select.add(new Option(optionText(a),j));});
+    if(!actions.some(a=>a[0]===selected&&a[1]===heldCard))heldCard=null;
+    actions.forEach((a,j)=>{if(a[0]===selected&&(heldCard==null||!['progress','alchemy'].includes(selected)||a[1]===heldCard))select.add(new Option(optionText(a),j));});
     group.append(select,button('선택 확정',()=>act(actions[+select.value])));
     const faces=cardChoices(select,p);if(faces)bar.append(faces);
     // On the island itself the list is only a second way in.

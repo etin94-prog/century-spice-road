@@ -193,7 +193,7 @@
   const boardScripts = async (table) => {
     for (const href of ["tv-pad-cards.css?v=5", "tv-pad-board.css?v=1"]) await loadFile(href);
     $("padSeat").after($("padTurn"));
-    await loadFile("tv-pad-board.js?v=2");
+    await loadFile("tv-pad-board.js?v=3");
     loadSounds(["chamber-sampler.js", "ww-music.js", "game-bgm.js", "card-audio.js?v=tv-pad-2"]);
     await TvPadBoard.open(table, (message) => request(message));
   };

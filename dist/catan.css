@@ -23,6 +23,10 @@
 #board [data-good] text { fill: #fff; }
 /* The place the map has moved to; one more tap there settles it. */
 #board .ghost { opacity: .85; pointer-events: none; }
+#board .soon { pointer-events: none; }
+#board path.soon { fill: none; stroke-linecap: round; stroke-dasharray: .1 8; }
+#board g.soon { opacity: .68; }
+#board g.soon circle { fill: #fff6d266; stroke-width: 2.5; stroke-dasharray: 4 3; }
 #board [data-aimed] .spot { fill: #ffdd7533; stroke: #ffe07a; stroke-width: 3.5; stroke-dasharray: none; }
 .spotList { width: 100%; }
 .spotList summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: #d4e1da; }
@@ -348,3 +352,14 @@ header > a[href^="index.html"] { display: inline-flex; align-items: center; min-
 .lookScene { position: relative; display: block; width: 130px; height: 112px; } .lookScene img { position: absolute; } .lookScene img:nth-child(1) { left: 12px; top: -8px; width: 106px; } .lookScene img:nth-child(2) { left: 0; top: 56px; width: 56px; } .lookScene img:nth-child(3) { right: 2px; top: 38px; width: 50px; }
 .lookMix { margin: 12px 0; } .lookMix summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .lookMix label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 5px 0; } .lookMix select { min-height: 42px; flex: 0 1 260px; font: inherit; }
 .lookDialog > .primary { width: 100%; min-height: 50px; }
+/* Corners where no village can stand: a small dark stone with a cross. */
+#board .closed { pointer-events: none; } #board .closed circle { fill: #2a1512; stroke: #ff9d86; stroke-width: 1.3; } #board .closed path { fill: none; stroke: #ffd9cf; stroke-width: 1.8; stroke-linecap: round; }
+/* A card large in the middle with what it does. */
+.ccDev.tells { cursor: pointer; } .ccDev.tells:focus-visible { outline: 3px solid #ffe27a; outline-offset: 2px; }
+.cardDialog { width: min(600px, 94vw); padding: 14px; } .cardBody { display: grid; grid-template-columns: minmax(104px, 34%) 1fr; gap: 16px; align-items: center; } .cardBody .cardLarge { width: 100%; max-width: min(190px, calc((100dvh - 120px) * .7)); justify-self: center; }
+.cardWords h2 { margin: 2px 0 6px; font-size: 24px; } .cardWords p { margin: 0; font-size: 18px; line-height: 1.5; } .cardWords small { color: #ffe08a; font-size: 15px; font-weight: 700; } .cardWords .cardNote { margin-top: 8px; color: #cfe3d6; font-size: 15px; }
+.cardKeys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-top: 12px; } .cardKeys button:not(.primary) { color: #f7efdf; }
+.cardKeys button { min-height: 52px; font-size: 18px; font-weight: 700; } .cardDialog[open] .cardLarge { animation: cardUp .32s cubic-bezier(.2,.9,.3,1.2) both; } @keyframes cardUp { from { transform: translateY(26px) scale(.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cardDialog[open] .cardLarge { animation: none; } }
+#controls .ccPick .ccNote { grid-column: 1 / -1; margin: 0; }
+.cardKeys .primary { color: #22190a; }

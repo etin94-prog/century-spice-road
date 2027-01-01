@@ -72,13 +72,15 @@ function recordLine(){
   return parts.join(' · ');
 }
 let painted=new Map(),streak=0,refusal;
-cardMotion.tune?.({mix:800,flight:320});
+cardMotion.tune?.({mix:800});
 const buzz=name=>cardAudio.buzz?.(name);
 function outcome(){
   const [mine,...rivals]=Blackjack.gains(g);
   const margin=Blackjack.over(g)&&rivals.length?mine-Math.max(...rivals):g.net;
   return margin>0?'win':margin<0?'loss':'draw';
 }
+const totalOf=card=>card.closest('.hand')?.querySelector('.handTitle strong')||$('dealerScore');
+const verdicts=()=>[$('message'),...document.querySelectorAll('.handMeta > b')];
 // One sound per event: my moves at full level, the AI seats softer, the dealer between.
 // A bust, the hole card, a natural and a payout each have their own voice; a run of
 // winning hands raises the payout a step each time.
@@ -99,36 +101,48 @@ function updateWithAudio(action, act){
     const cards=[0,1].flatMap(i=>rows.map(row=>row?.[i]).filter(Boolean));
     const clearTime=collect.length?cardMotion.collect(collect,$('discard'),$('shoePile').firstElementChild):0;
     const shuffleTime=shuffled?cardMotion.shuffle($('shoePile').firstElementChild,clearTime):0;
-    const duration=cardMotion.deal(cards,{from:$('shoePile'),delay:clearTime+shuffleTime});
+    // A hand's total waits for its second card, the dealer's for the last one that is shown.
+    const shown=$('dealer').children[g.phase==='result'?1:0];
+    const dealing=blackjackDeal.deal(cards,{from:$('shoePile'),delay:clearTime+shuffleTime,hold:i=>{
+      const card=cards[i],hand=card.closest('.hand'),decides=hand?!card.nextElementSibling:card===shown;
+      return [decides&&totalOf(card),...(i===cards.length-1&&g.phase==='result'?verdicts():[])];
+    }});
     if(shuffled)showShuffle(clearTime,shuffleTime);
-    if(g.hands[0]&&Blackjack.score(g.hands[0].cards).total===21)cardAudio.cue('crown',{delay:duration/1000});
-    if(g.phase==='result')playResult(duration);
-    holdOpening(duration);
+    const natural=g.hands[0]&&Blackjack.score(g.hands[0].cards).total===21;
+    holdOpening(dealing.done.then(()=>{
+      if(natural)cardAudio.cue('crown');
+      if(g.phase==='result')playResult();
+    }));
     return true;
   }
-  else if(busts()>bustsBefore)cardAudio.cue('miss',{gain});
+  const bust=busts()>bustsBefore,ends=previousPhase!=='result'&&g.phase==='result';
+  if(bust&&!gained)cardAudio.cue('miss',{gain});
   else if(previousPhase!=='dealer'&&g.phase==='dealer')cardAudio.cue('flick');
   else if(act==='double')cardAudio.cue('chip',{count:2});
   else if(act==='split')cardAudio.cue('slide',{count:2});
   else if(act==='surrender')cardAudio.cue('slide',{gain:.65});
   else if(act==='insure')cardAudio.cue('chip');
   else if(!gained&&g.phase!=='result')cardAudio.cue('knock',{gain:gain*.8});
-  if(previousPhase!=='result'&&g.phase==='result')playResult();
   draw(true);
   if(!['dealer','result'].includes(previousPhase)&&['dealer','result'].includes(g.phase))cardMotion.reveal($('dealer').children[1]);
   const delay=shuffled?cardMotion.shuffle($('shoePile').firstElementChild):0;
   if(shuffled)showShuffle(0,delay);
-  if(gained>0)cardMotion.deal(document.querySelectorAll('.felt .dealIn'),{from:$('shoePile'),gain,delay});
+  // What a card brings (the new total, a bust, the end of the hand) is known when it lies on the table.
+  const after=()=>{if(bust&&gained)cardAudio.cue('miss',{gain});if(ends)playResult();};
+  if(gained>0){
+    const cards=[...document.querySelectorAll('.felt .dealIn')];
+    const landed=blackjackDeal.deal(cards,{from:$('shoePile'),gain,delay,hold:i=>[totalOf(cards[i]),...(ends&&i===cards.length-1?verdicts():[])]}).done.then(after);
+    if(ends)holdOpening(landed);
+  }else after();
   return true;
 }
-function playResult(delay=0){
+function playResult(){
   const result=outcome(),won=g.net>0;
   if(won)streak++;else if(g.net<0)streak=0;
   const pitch=Math.min(streak-1,4)*2;
   stats.bestStreak=Math.max(stats.bestStreak,streak);stats.bestChips=Math.max(stats.bestChips,g.chips);saveStats();
-  if(won)cardAudio.cue('coins',{delay:delay/1000+.12,pitch});
-  const announce=()=>{cardAudio.result(result);if(result!=='draw')buzz(result==='win'?'win':'lose');};
-  if(delay)setTimeout(announce,delay);else announce();
+  if(won)cardAudio.cue('coins',{delay:.12,pitch});
+  cardAudio.result(result);if(result!=='draw')buzz(result==='win'?'win':'lose');
 }
 let opening,noticeTimer,pendingDiscard=[];
 function showShuffle(delay,length){
@@ -138,15 +152,14 @@ function showShuffle(delay,length){
   notice.hidden=false;
   noticeTimer=setTimeout(()=>{notice.hidden=true;},Math.max(GameSpeed.ms(650),delay+length));
 }
-function holdOpening(ms){
-  if(!ms)return;
+function holdOpening(dealt){
   clearTimeout(timer);
   $('controls').inert=true;
-  opening=setTimeout(()=>{
+  opening=dealt.finally(()=>{
     opening=null;
     $('controls').inert=false;
     scheduleDealer();
-  },ms);
+  });
 }
 function scheduleDealer(){
   if(!opening&&['bots','dealer'].includes(g.phase)&&!$('help').open)
@@ -190,25 +203,25 @@ function draw(changed=false){
   }
   document.body.dataset.phase=g.phase;
   $('balance').textContent=g.chips;
-  $('dealer').innerHTML=spread('house',g.dealer.length?g.dealer.map((id,i)=>i===1&&!open?null:id):[]);
+  blackjackDeal.patch($('dealer'),spread('house',g.dealer.length?g.dealer.map((id,i)=>i===1&&!open?null:id):[]));
   const remaining=g.shuffleCount||g.shoe.length||g.round?g.shoe.length:Blackjack.shoeSize;
   const toCut=remaining===Blackjack.shoeSize?remaining-prefs.cut:Blackjack.remainingToCut(g);
-  $('shoePile').innerHTML=cardPile(remaining,'딜러 슈');
+  blackjackDeal.patch($('shoePile'),cardPile(remaining,'딜러 슈'));
   $('shoeLeft').textContent=remaining+'장 남음';
   $('cutLeft').textContent=toCut?'셔플까지 '+toCut+'장':'다음 판 셔플';
   $('shoe').classList.toggle('cutReached',!toCut);
   const atTable=g.dealer.length+g.hands.reduce((n,h)=>n+h.cards.length,0)+g.bots.reduce((n,b)=>n+(b.hand?.cards.length||0),0);
   const discarded=Math.max(0,Blackjack.shoeSize-remaining-atTable);
   $('discard').hidden=discarded===0;
-  $('discard').innerHTML=discarded?cardPile(discarded,'버린 카드')+'<small>버린 카드</small>':'';
+  blackjackDeal.patch($('discard'),discarded?cardPile(discarded,'버린 카드')+'<small>버린 카드</small>':'');
   const house=Blackjack.score(open?g.dealer:g.dealer.slice(0,1));
   $('dealerScore').textContent=g.dealer.length?(house.soft&&house.total<21?'소프트 ':'')+house.total:'';
   function hand(h,title,active,key,bot){
     const value=Blackjack.score(h.cards);
     return '<div class="hand '+(active?'selected':'')+(h.result==='승리'||h.result==='블랙잭'?' winner':'')+'"'+(bot===undefined?'':' data-bot="'+bot+'"')+'><div class="handTitle"><b>'+title+'</b><strong>'+(value.soft&&value.total<21?'<small>소프트 </small>':'')+value.total+'<small>점</small></strong></div><div class="cards">'+spread(key,h.cards)+'</div><div class="handMeta"><span><i class="betChip" aria-hidden="true"></i>'+h.bet+'칩</span>'+(h.result?'<b>'+h.result+'</b>':'')+'</div></div>';
   }
-  $('hands').innerHTML=g.hands.map((h,i)=>hand(h,g.hands.length>1?'내 손패 '+(i+1):'내 손패',g.phase==='play'&&g.index===i,'mine'+i)).join('');
-  $('others').innerHTML=bet?'':g.bots.map((b,i)=>b.hand?hand(b.hand,'AI '+(i+1),g.phase==='bots'&&g.botIndex===i,'bot'+i,i):'<small>AI '+(i+1)+' · '+b.chips+'칩</small>').join('');
+  blackjackDeal.patch($('hands'),g.hands.map((h,i)=>hand(h,g.hands.length>1?'내 손패 '+(i+1):'내 손패',g.phase==='play'&&g.index===i,'mine'+i)).join(''));
+  blackjackDeal.patch($('others'),bet?'':g.bots.map((b,i)=>b.hand?hand(b.hand,'AI '+(i+1),g.phase==='bots'&&g.botIndex===i,'bot'+i,i):'<small>AI '+(i+1)+' · '+b.chips+'칩</small>').join(''));
   painted=nextPaint;
   const finished=end&&Blackjack.over(g),broke=(bet||end)&&g.chips<2;
   let text=bet?'베팅 금액을 선택하세요.':g.phase==='insurance'?'딜러 A · 보험 '+(g.stake/2)+'칩':g.phase==='play'?'내 차례':g.phase==='bots'?'AI '+(g.botIndex+1)+' 차례':g.phase==='dealer'?'딜러 차례':'이번 손 '+(g.net>0?'+':'')+g.net+'칩';

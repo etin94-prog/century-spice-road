@@ -4,7 +4,7 @@ html:is([data-tv],[data-pad])[data-shelf=vegas] body main>header,html[data-pad] 
 
 /* ---- Shared screen: board-tv.mjs gives it a page 560 high and enlarges it. ---- */
 html[data-tv][data-shelf=vegas] body main{display:block!important;width:100%!important;max-width:none!important;min-height:0!important;max-height:none!important;height:100%!important;margin:0!important;padding:0!important}
-html[data-tv][data-shelf=vegas] body main #table:not([hidden]){display:grid!important;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr)!important;gap:0!important;width:100%;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important;padding:6px 18px 10px!important;box-sizing:border-box;--hand-die:38px}
+html[data-tv][data-shelf=vegas] body main #table:not([hidden]){display:grid!important;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr)!important;gap:0!important;width:100%;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important;padding:6px 18px 10px!important;box-sizing:border-box;--hand-die:52px}
 html[data-tv] #table>*{grid-column:1!important;grid-row:auto!important}
 html[data-tv] #table .head{margin:0 0 2px;min-height:26px;font-size:17px;padding-inline:10px}
 html[data-tv] #table #status{font-size:18px;font-weight:700;color:#ffe4a0}
@@ -28,9 +28,12 @@ html[data-tv] #table #seats .seat.active{outline:3px solid var(--seat);backgroun
 html[data-tv] #seats .seat>b{grid-area:1/1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
 html[data-tv] #seats .purse{grid-area:1/2;font-size:15px}html[data-tv] #seats .billBack{width:34px;height:17px}
 html[data-tv] #table #seats .reserve{grid-area:2/1/3/3;flex-wrap:nowrap!important;min-height:18px}
-html[data-tv] #table footer{min-height:66px!important;max-height:none!important;overflow:visible!important;padding:0 8px 2px!important;justify-content:center!important;margin:0!important;position:static!important}
-html[data-tv] #table #dice{padding:4px!important;flex-wrap:nowrap;gap:10px;justify-content:center}
-html[data-tv] #table #dice .vegas-die{width:56px!important;height:56px!important}
+html[data-tv] #table #seats{grid-row:4!important}
+html[data-tv] #table footer{grid-row:3!important;display:block!important;min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:4px 8px!important;margin:0!important;position:static!important}
+html[data-tv] #table footer>div{height:100%;width:100%;max-width:none!important}
+html[data-tv] #table #dice{height:100%;width:100%;max-width:none!important;padding:0!important;box-sizing:border-box;overflow:visible!important}
+html[data-tv] #table #dice:not(.vdFelt){display:grid!important;place-content:center}
+html[data-tv] #table #dice .vdHand{flex-wrap:nowrap}
 @media(orientation:portrait){html[data-tv] main #table #casinos{grid-template-columns:repeat(3,minmax(0,1fr))!important}html[data-tv] #table #seats{flex-wrap:wrap!important}html[data-tv] #table #seats .seat{flex:1 1 30%!important}}
 
 /* ---- The end ---- */
@@ -49,35 +52,36 @@ html[data-pad] #finale li{grid-template-columns:auto minmax(0,1fr) auto;font-siz
 .padBill b{position:relative;z-index:1;padding:0 3px;border-radius:3px;background:#fff4d8ee;color:var(--ink);font:800 calc(var(--bill,92px)*.17)/1.2 Georgia,serif}
 .padBill.new{outline:3px solid #ffd452;outline-offset:1px}
 
-/* ---- The phone ---- */
-#vegasPad{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px;padding:8px;box-sizing:border-box;--hand-die:clamp(38px,12vw,56px);background:linear-gradient(#04071155,#10151e66),url(art/coach-baize.webp) center/cover;font-family:system-ui,"Malgun Gothic",sans-serif}
+/* ---- The phone: my dice and bills, and what to do. ---- */
+#vegasPad{position:fixed;inset:0;display:grid;grid-template:36dvh auto minmax(0,1fr)/minmax(0,1fr);gap:8px;padding:8px;box-sizing:border-box;--hand-die:clamp(40px,13vw,58px);background:linear-gradient(#04071155,#10151e66),url(art/coach-baize.webp) center/cover;font-family:system-ui,"Malgun Gothic",sans-serif}
 #vegasPad h2{margin:0;font-size:18px;line-height:1.3}#vegasPad p{margin:0;font-size:15px;color:#e2dcc6}
-.padMoney{padding:8px 10px;border-radius:12px;background:#10211ee0;border-left:7px solid var(--seat)}
-.padMoney header{border:0;padding:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.padMoney header strong{font:800 23px Georgia,serif;color:#ffe9ae}
-.padBills{display:flex;flex-wrap:wrap;gap:6px;max-height:27dvh;overflow:auto;padding:3px;--bill:clamp(74px,21vw,98px)}
-.padAct{min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;text-align:center}
-.padAct .vdHand{justify-content:center;max-width:calc(var(--hand-die)*5.4);padding:16px 0}
+.padDice{min-height:0;display:flex;flex-direction:column;padding:8px 10px;border-radius:14px;border:2px solid var(--seat);background:radial-gradient(#5a1d1acc,#2b0e10e6)}
+#vegasPad .padDice h2{font-size:15px;color:#ffe9ae}
+.padDice .padFelt{flex:1;min-height:0;display:grid;place-items:center}
+.padDice .vdHand{justify-content:center;max-width:calc(var(--hand-die)*5.2)}
+.padDice.idle .vdHand{opacity:.6}
+#vegasPad .vdFly{z-index:5}
+.padMoney{padding:7px 10px;border-radius:12px;background:#10211ee0;border-left:7px solid var(--seat)}
+.padMoney header{border:0;padding:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}.padMoney header strong{font:800 23px Georgia,serif;color:#ffe9ae}
+.padBills{display:flex;flex-wrap:wrap;gap:6px;max-height:17dvh;overflow:auto;padding:3px;--bill:clamp(70px,20vw,92px)}
+.padAct{min-height:132px;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;text-align:center}
 #vegasPad .padRoll{width:100%;max-width:440px;min-height:112px;border-radius:22px;border:0;background:linear-gradient(#ffe7ae,#dcb25f);color:#2b1c08;font-size:27px;font-weight:900;box-shadow:0 7px 0 #8a6220,0 12px 20px #0008;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#vegasPad .padRoll small{font-size:14px;margin-top:4px}
-#vegasPad .padRoll:is(:active,.held,.sent){translate:0 5px;box-shadow:0 2px 0 #8a6220}
-.padPicks{display:grid;grid-template-columns:1fr;gap:8px;width:100%;max-width:560px}
-#vegasPad .padPick{display:grid;grid-template:auto auto/auto minmax(0,1fr) auto;gap:3px 12px;align-items:center;text-align:left;min-height:68px;padding:7px 12px 7px 8px;border-radius:14px;border:2px solid #ffd783;background:linear-gradient(#3b5a4e,#21382f);color:#fff6df}
-#vegasPad .padPick .no{grid-area:1/1/3/2;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#ffe2a0;color:#2b1c08;font:900 28px Georgia,serif}
-.padPick .dice{grid-area:1/2;display:flex;flex-wrap:wrap;gap:6px;--die:27px;padding-block:2px}
+#vegasPad .padRoll small{display:block;font-size:14px;margin-top:4px}
+#vegasPad .padChoose{background:linear-gradient(#bfeccb,#5fb27d);box-shadow:0 7px 0 #2f6e49,0 12px 20px #0008;touch-action:manipulation}
+#vegasPad .padRoll:is(:active,.held,.sent){translate:0 5px;box-shadow:0 2px 0 #0007}
+.padPicks{display:grid;grid-template-columns:1fr;gap:7px;width:100%;max-width:560px}
+#vegasPad .padPick{display:grid;grid-template:auto auto/auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;min-height:60px;padding:5px 12px 5px 8px;border-radius:14px;border:2px solid #ffd783;background:linear-gradient(#3b5a4e,#21382f);color:#fff6df}
+#vegasPad .padPick .no{grid-area:1/1/3/2;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffe2a0;color:#2b1c08;font:900 27px Georgia,serif}
+.padPick .dice{grid-area:1/2;display:flex;flex-wrap:wrap;gap:4px}.padDie{display:inline-block;width:25px;height:26px;line-height:0;font-size:0;background:none!important}.padDie svg{display:block;width:100%;height:100%}
 .padPick .prize{grid-area:1/3;max-width:132px;font:700 14px/1.25 Georgia,serif;color:#ffe9ae;text-align:right}
 .padPick small{grid-area:2/2/3/4;font-size:14px}
 #vegasPad .padPick.sent{background:#e7c77f;color:#1b140a}html[data-sending] .padPick:not(.sent){opacity:.45}
-.padSeats{display:flex;gap:5px;min-height:0!important;padding:0!important}
-.padSeats span{flex:1 1 0;min-width:0;padding:4px 6px;border-radius:8px;background:#10211ecc;border-top:4px solid var(--seat);display:grid;text-align:center}
-.padSeats span.on{outline:2px solid #ffe08d}.padSeats :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.padSeats b{font-size:13px}
 @media(orientation:landscape){
-  #vegasPad{grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.5fr);--hand-die:clamp(32px,11dvh,46px)}
-  .padMoney{min-height:0;display:flex;flex-direction:column}.padBills{max-height:none;min-height:0;align-content:start;--bill:76px}
-  .padSeats{grid-column:1/-1}
-  .padAct .vdHand{max-width:none;padding:8px 0}#vegasPad .padRoll{min-height:86px}
+  #vegasPad{grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.15fr);--hand-die:clamp(36px,13dvh,54px)}
+  .padDice{grid-area:1/1}.padMoney{grid-area:2/1}.padAct{grid-area:1/2/3/3;min-height:0;gap:6px}
+  .padBills{max-height:20dvh;--bill:66px}
   .padPicks{max-width:none}.padPicks:not([data-n="1"]){grid-template-columns:1fr 1fr}
-  #vegasPad .padPick{min-height:62px;padding:5px 8px 5px 6px;gap:2px 8px}#vegasPad .padPick .no{width:36px;height:36px;font-size:22px}
-  .padPick .dice{--die:20px;gap:4px}.padPick .prize{font-size:12px;max-width:74px}.padPick small{font-size:12px}
-  .padAct{gap:6px}
+  #vegasPad .padPick{min-height:62px;padding:5px 8px 5px 6px;gap:2px 7px}#vegasPad .padPick .no{width:34px;height:34px;font-size:21px}
+  .padPick .dice{gap:2px}.padDie{width:19px;height:20px}.padPick .prize{font-size:12px;max-width:66px}.padPick small{font-size:12px}
 }
 @media(orientation:landscape){html[data-pad] #finale{gap:6px;padding:6px 12px}html[data-pad] #finale h2{font-size:19px}html[data-pad] #finale ol{gap:4px}html[data-pad] #finale li{grid-template-columns:auto minmax(60px,1fr) minmax(0,3fr) auto;padding:4px 10px}html[data-pad] #finale .fan{grid-area:auto;--bill:50px;justify-content:flex-end;flex-wrap:nowrap}html[data-pad] #again{min-height:44px;font-size:16px}}

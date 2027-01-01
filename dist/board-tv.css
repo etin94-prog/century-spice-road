@@ -413,6 +413,14 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 /* Whom the robber visits: everybody at a glance, across the phone. */
 [data-table=catan][data-victim] #game aside{display:flex!important;flex-direction:column;gap:6px}[data-victim] #hand,[data-pad][data-victim] #game aside details{display:none}[data-table=catan][data-pad][data-victim] #game aside #controls{flex:1;display:block;width:100%;min-height:0}[data-victim] #controls .people{height:100%}[data-victim] #controls .people .who{min-height:0;max-height:300px}
 @media (orientation:landscape){[data-place] .tvCosts{display:none}}
+/* My two dice over the key that rolls them (hand in board-tv.js). */
+.tvHand{--die:clamp(60px,25vw,110px);position:relative;flex:0 0 100%;width:100%;height:calc(var(--die)*1.95);overflow:visible;touch-action:none;-webkit-user-select:none;user-select:none;cursor:pointer}
+.tvHand .tvDie{top:34%}
+.tvHand strong{position:absolute;left:0;right:0;top:0;text-align:center;color:#ffe9ae;font-size:22px;line-height:1.1;text-shadow:0 2px 4px #000}
+[data-pad] .rollKey{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-pad] .actKey.rollKey{flex-wrap:wrap;align-content:center;gap:0 10px}[data-pad] .actKey.rollKey small{flex:0 0 100%;margin:0;color:#4a3710;font-size:14px;font-weight:600;letter-spacing:0;opacity:1;text-align:center}
+[data-pad] .rollKey.held{translate:0 3px;filter:brightness(.94)}
+@media (orientation:landscape){.tvHand{--die:clamp(44px,15vh,64px)}}
 /* While the map or the trade is open the bought cards wait behind it. */
 [data-table=catan][data-pad]:is([data-place],[data-trade],[data-victim]) #dev{display:none}
 /* Trading takes the whole phone, so that the cards stay as large as in the hand (catan-trade.js). */
@@ -446,3 +454,15 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 #tvEnd li{display:flex;justify-content:space-between;padding:6px 14px;border-radius:9px;background:#0d2b23;box-shadow:inset 6px 0 var(--seat);font-size:17px}
 #tvEnd li:first-child{background:#5b4a1d}
 #tvEnd button{min-height:46px;margin:3px}
+
+/* Catan: a land that prospers (prosper in board-tv.js) */
+.tvRays{border-radius:50%;background:repeating-conic-gradient(#ffe9a0d9 0 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(closest-side,#000 25%,transparent 96%);mask:radial-gradient(closest-side,#000 25%,transparent 96%)}
+.tvWave{border-radius:50%;border:6px solid #ffe27a;box-shadow:0 0 18px #ffc23e,inset 0 0 18px #ffc23e}
+.tvTile{display:block}
+.tvSpark{width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#ffe27a;box-shadow:0 0 8px #ffb92e}
+.tvWorkName{display:grid;justify-items:center;padding:3px 14px 5px;border-radius:14px;background:#3a2403f2;border:2px solid #ffe27a;color:#fff6d2;font-size:clamp(17px,1.7vw,28px);line-height:1.2;white-space:nowrap}.tvWorkName i{font-style:normal;color:#ffd24d;letter-spacing:2px;font-size:.8em}
+/* The card a robber took, on the phones of the two it concerns. */
+.tvPeek{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:14px;background:#03100ed9;color:#fff;font-size:22px;text-align:center}
+.tvPeek .ccCard{width:min(180px,calc((100dvh - 110px)*.7));animation:tvPeekIn .5s cubic-bezier(.2,.8,.3,1.1) both}
+@keyframes tvPeekIn{from{transform:perspective(700px) rotateY(90deg) scale(.7)}}
+@media (prefers-reduced-motion:reduce){.tvPeek .ccCard{animation:none}}

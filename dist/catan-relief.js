@@ -51,14 +51,28 @@ const islandRelief = (() => {
   const lands=['wood','brick','wool','grain','ore','desert'];
   const kindOf=t=>t.res<0?5:t.res===8?6:t.res;
   // A tile of land. Original boards show the rendered landscape; a board theme keeps its own painting, laid flat.
-  function tile(t,x,y,angled){
+  function tile(t,x,y,angled,index=''){
     if(t.res===-2)return '';
     if(!pictured){
       const kind=t.res===8?4:t.res<0?5:t.res,edge=angled?'<path d="M-45 26L0 52v13l-45-26Z" fill="url(#rel-cliff-lit)"/><path d="M0 52l45-26v13L0 65Z" fill="url(#rel-cliff-shade)"/>':'';
       return '<g transform="'+(angled?flat:'')+' translate('+x+' '+y+')">'+edge+use('tile'+kind,0,0)+detail(kind,x,y)+'</g>';
     }
     const k=kindOf(t),name=k===6?'gold-0':lands[k]+'-'+(k<5?Math.abs(Math.round(x*7+y*3))%2:0),[,Y]=angled?point(x,y):[x,y];
-    return '<image href="'+file('land-'+name+(angled?'-tilt':'-top'))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>';
+    const view=angled?'-tilt':'-top';
+    return '<image data-land="'+index+'" href="'+(raised(t,wealth(t),view)||file('land-'+name+view))+'" x="'+(x-57.75)+'" y="'+(Y-(angled?79.75:63.25))+'" width="115.5" height="126.5"/>'+rim(t,x,y,angled,index);
+  }
+  // However many buildings a rich land carries, its edge keeps the colour of what it yields; the edge grows with the steps.
+  const hues=['#2f8f3a','#e0622c','#a6e05a','#f0b92e','#9fb3c8'];
+  function rim(t,x,y,angled,index){
+    const level=wealth(t);if(!level)return '';
+    const d=hexagon(x,y,48.5,angled),w=1.6+level*.35;
+    return '<g data-grown="'+index+'a"><path d="'+d+'" fill="none" stroke="#1a1408" stroke-opacity=".55" stroke-width="'+(w+1.6).toFixed(2)+'" stroke-linejoin="round"/><path d="'+d+'" fill="none" stroke="'+hues[trade(t)]+'" stroke-width="'+w.toFixed(2)+'" stroke-linejoin="round"/></g>';
+  }
+  // The step of a land as stars under its number: one for each, seen from across the room.
+  function stars(t,X,Y,index){
+    const n=wealth(t);if(!n)return '';
+    const one=(x,y,k)=>'M'+Array.from({length:10},(_,i)=>{const a=(i/5-.5)*Math.PI,q=i%2?k*.45:k;return (x+Math.cos(a)*q).toFixed(1)+' '+(y+Math.sin(a)*q).toFixed(1);}).join('L')+'Z';
+    return '<path class="rel-stars" data-grown="'+index+'b" data-stars="'+n+'" d="'+Array.from({length:n},(_,i)=>one(X+(i-(n-1)/2)*7.4,Y,4.2)).join('')+'" fill="#ffd94a" stroke="#2a1a04" stroke-width="2" paint-order="stroke" stroke-linejoin="round"/>';
   }
   const hexagon=(x,y,size,angled)=>'M'+[[0,-1],[.866,-.5],[.866,.5],[0,1],[-.866,.5],[-.866,-.5]].map(([a,b])=>{const px=x+a*size,py=y+b*size;return (angled?point(px,py):[px,py]).map(v=>v.toFixed(1)).join(' ');}).join('L')+'Z';
   // Shallow water, a beach and the ground all tiles lie on. centres: the land tiles; seas: open water one may sail.
@@ -68,12 +82,12 @@ const islandRelief = (() => {
       line(44,'#4fb6b4',.28)+line(31,'#7fd3c4',.42)+line(21,'#c4ecd2',.55)+line(13,'#8a6540',1,angled?6:2)+line(13,'#efdca6',1)+line(3,'#66702f',1);
   }
   // The number on its disc, and below it the name of the land.
-  function token(t,x,y,name,robbed,angled){
+  function token(t,x,y,name,robbed,angled,index=''){
     const [X,Y0]=angled?point(x,y):[x,y],Y=Y0+(angled?8:9),ry=angled?12.6:15.5,n=6-Math.abs(7-t.num),ink=hot(t)?'#c8231a':'#283632';
     const disc=pictured&&t.num&&CatanLook.picture('token'); // a set may bring a disc of its own
     return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/>'+(disc?'<image href="'+disc+'" x="'+(X-18)+'" y="'+(Y-ry*1.16)+'" width="36" height="'+ry*2.32+'" preserveAspectRatio="none"/>':'<ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>')+''+
       '<text x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
-      '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>';
+      '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>'+stars(t,X,Y+ry+3.6,index);
   }
   // The pieces: what part of its picture stands where. [left, right, below, above] the point it stands on, and board units per picture unit.
   const pieces={village:[-.62,.74,-.42,.78,34],city:[-.84,.96,-.52,1.10,31],road:[-.84,.90,-.66,.80,30],ship:[-.70,.82,-.36,.92,31],knight:[-.42,.62,-.34,.76,33],robber:[-.46,.76,-.36,1.02,38]};
@@ -81,8 +95,9 @@ const islandRelief = (() => {
     const [l,r,b,a,k]=pieces[kind];
     return '<image href="'+file(name)+'" x="'+(x+l*k).toFixed(1)+'" y="'+(y-a*k).toFixed(1)+'" width="'+((r-l)*k).toFixed(1)+'" height="'+((a-b)*k).toFixed(1)+'"/>';
   }
+  // It stands on a plate of its seat's colour, so that no castle of a rich land is taken for it.
   // x, y: where it stands on the screen side of the slant. The seat's number helps where colours do not.
-  const building=(x,y,owner,city)=>'<g class="rel-piece">'+piece(city?'city':'village',(city?'city-':'village-')+owner,x,y+3)+'<text x="'+(x+(city?17:13))+'" y="'+(y+9)+'" fill="#fff" stroke="#151c1c" stroke-width="2.2" paint-order="stroke" font-size="7.5">'+(owner+1)+'</text></g>';
+  const building=(x,y,owner,city)=>'<g class="rel-piece"><ellipse cx="'+x+'" cy="'+(y+4)+'" rx="'+(city?24:19)+'" ry="'+(city?15:12)+'" fill="'+colors[owner]+'" stroke="#fffbe8" stroke-width="2"/>'+piece(city?'city':'village',(city?'city-':'village-')+owner,x,y+3)+'<text x="'+(x+(city?17:13))+'" y="'+(y+9)+'" fill="#fff" stroke="#151c1c" stroke-width="2.2" paint-order="stroke" font-size="7.5">'+(owner+1)+'</text></g>';
   // a, b: the two ends of the edge. The pictures of a road know the three ways an edge runs on the slanted board.
   function road([ax,ay],[bx,by],owner,color,angled){
     const x=(ax+bx)/2,y=(ay+by)/2;
@@ -99,7 +114,26 @@ const islandRelief = (() => {
     if(!shown)return '<rect x="'+(x-25)+'" y="'+(y-8.5)+'" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="'+(x-25)+'" y="'+(y-10)+'" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="'+x+'" y="'+y+'" fill="#fff2bc" font-size="11">'+text+'</text>';
     return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="#e3c98e" stroke-width="1"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
   }
+  // A land the dice chose prospers: after the 1st, 2nd, 4th, 7th, 10th and 14th time it is a richer land. Looks only.
+  const steps=[1,2,4,7,10,14],works=[['벌목장','오두막 마을','제재소','망루 숲마을','숲의 성','황금 숲 궁전'],['벽돌터','가마 마을','벽돌 공장','망루 벽돌 마을','붉은 벽돌 성','황금 벽돌 궁전'],['울타리 목장','헛간 목장','큰 목장','망루 목장','흰 양털 성','황금 목장 궁전'],['볏단 들판','곳간 마을','풍차 마을','망루 밀 마을','들판의 성','황금 들판 궁전'],['광석 수레','광산','제련소','망루 광산 마을','산속의 성','황금 광산 궁전']];
+  const wealth=t=>pictured&&t.res>=0&&t.num?steps.filter(n=>(t.grown||0)>=n).length:0;
+  const trade=t=>t.res===8?4:t.res;
+  // The picture of that land (up-<land>-<step>), if it comes from the same set as the land itself: two hands on one tile
+  // would not fit together. A set without one keeps its land and gets the small works of grown() on it.
+  function raised(t,level,view){
+    if(!level)return '';
+    const land=file('land-'+lands[trade(t)]+'-0'+view),from=f=>f.slice(0,f.lastIndexOf('/'));
+    // A set with fewer steps stays at its richest one.
+    for(let n=level;n;n--){const up=file('up-'+lands[trade(t)]+'-'+n+view);if(from(up)===from(land))return up;}
+    return '';
+  }
+  const work=(t,step)=>file('grow-'+lands[trade(t)]+'-'+step);
+  function grown(t,k,x,y,angled){
+    const level=wealth(t);if(!level||raised(t,level,angled?'-tilt':'-top'))return '';
+    const [X,Y]=angled?point(x,y):[x,y],put=(step,slot,dx,dy)=>'<image data-grown="'+k+slot+'" href="'+work(t,step)+'" x="'+(X+dx-20.5).toFixed(1)+'" y="'+(Y+dy-27.5).toFixed(1)+'" width="41" height="41"/>';
+    return put(1,'a',-24,-12)+(level>1?put(Math.min(3,level),'b',23,-13):'');
+  }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,pictured,point,hexagon,preload,rise};
+  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,grown,wealth,works,steps,pictured,point,hexagon,preload,rise};
 })();

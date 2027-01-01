@@ -20,10 +20,12 @@ async function checkZoom(browser, mode, viewport) {
 
     const board = page.locator('#board svg');
     const overview = await board.getAttribute('viewBox');
-    const press = async (x, y) => { await page.waitForTimeout(350); if (mouse) await page.mouse.click(x, y); else await page.touchscreen.tap(x, y); };
+    // A busy computer takes longer than the 290 ms of the camera: places read on the way are gone when the finger comes.
+    const rest = async () => { await page.waitForTimeout(330); await page.waitForFunction(() => !document.querySelector('#board').getAnimations({ subtree: true }).some(a => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity)); };
+    const press = async (x, y) => { await rest(); if (mouse) await page.mouse.click(x, y); else await page.touchscreen.tap(x, y); };
     // [x, y] of every open place on the screen; the one the map stands at is marked.
     // Read where the places are once the map has come to rest.
-    const places = () => page.waitForTimeout(330).then(() => page.locator('#board [data-index]').evaluateAll(all => all.map(g => { const r = g.querySelector('.spot').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, aimed: 'aimed' in g.dataset, good: 'good' in g.dataset }; })));
+    const places = () => rest().then(() => page.locator('#board [data-index]').evaluateAll(all => all.map(g => { const r = g.querySelector('.spot').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, aimed: 'aimed' in g.dataset, good: 'good' in g.dataset }; })));
     const step = () => page.evaluate(() => state.step + state.phase);
     const first = await places(), start = await step();
     assert.equal(first.filter(p => p.good).length, 3, 'Three rich corners are marked');

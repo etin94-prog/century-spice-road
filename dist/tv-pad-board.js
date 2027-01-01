@@ -18,8 +18,8 @@ const TvPadBoard = (() => {
       frame.onload = () => {
         api = frame.contentWindow.BoardTv;
         if (!api) return bad(Error("게임 화면을 열지 못했습니다. 새로고침해 주세요."));
-        api.send = async (message) => {
-          TvPadOptions.feel("commit", "place");
+        api.send = async (message, quiet) => { // quiet: the page has a sound of its own for it
+          if (!quiet) TvPadOptions.feel("commit", "place");
           const done = await send(message);
           if (!done) say("TV 화면이 바뀌었습니다. 다시 골라 주세요.");
           return done;

@@ -33,13 +33,14 @@ const CatanTrade=(()=>{
   let t=null;
   const size=s=>s.players[0].hand.length,fresh=(s,to=null)=>({to,gives:Array(size(s)).fill(0),wants:Array(size(s)).fill(0),sent:false,result:null});
   const close=()=>{t=null;};
+  const mark=s=>s.log.join('|')+(s.offers||0);
   // The state changed. An offer of mine that came back leaves the panel open with the answer. Returns the choice to show.
   function news(s,me,mine){
     if(!t)return null;
     if(!mine||s.phase!=='turn'){if(s.phase==='offer'&&s.offer.from===me)t.asked=true;else t=null;return null;}
     if(t.sent){
-      if(!t.asked&&t.log===s.log.join('|'))return null; // still on its way
-      t.result=t.to<0?'done':/교환 수락$/.test(s.log[0]||'')?'yes':'no';t.sent=false;
+      if(!t.asked&&t.log===mark(s))return null; // still on its way
+      t.result=t.to<0?'done':/교환 수락$/.test(s.log[0]||'')?'yes':'no';t.poor=t.result==='no'&&/자원이 없어/.test(s.log[0]);t.sent=false;
       if(t.result!=='no'){t.gives.fill(0);t.wants.fill(0);}
       return t.to<0?'bank':'offer';
     }
@@ -105,10 +106,10 @@ const CatanTrade=(()=>{
     const full=sum(t.gives)&&sum(t.wants);let move=null;
     if(full&&bank){const r=t.gives.findIndex(Boolean),w=t.wants.findIndex(Boolean);move=banks.find(a=>a[1]===r&&a[2]===w);}
     else if(full&&t.to!=null)move=sum(t.gives)===1&&sum(t.wants)===1?['offer',t.gives.findIndex(Boolean),t.wants.findIndex(Boolean),t.to]:['deal',t.to,Catan.bagCode(t.gives),Catan.bagCode(t.wants)];
-    const go=key(bank?'교환하기':'교환 제안',()=>{t.sent=true;t.asked=false;t.log=s.log.join('|');t.result=null;again();act(move);},'primary');go.disabled=locked||!move;
+    const go=key(bank?'교환하기':'교환 제안',()=>{t.sent=true;t.asked=false;t.log=mark(s);t.result=null;again();act(move);},'primary');go.disabled=locked||!move;
     const name=t.to>=0&&t.to!=null?s.players[t.to].name:'';
     status.dataset.state=locked?'wait':t.result||'';
-    status.textContent=locked?(bank?'교환하는 중…':name+' 님의 답을 기다리는 중…'):t.result==='yes'?'✓ '+name+' 님이 수락했습니다.':t.result==='no'?'✕ '+name+' 님이 거절했습니다.':t.result==='done'?'✓ 은행과 교환했습니다.':
+    status.textContent=locked?(bank?'교환하는 중…':name+' 님의 답을 기다리는 중…'):t.result==='yes'?'✓ '+name+' 님이 수락했습니다.':t.result==='no'?(t.poor?'✕ '+name+' 님에게 그 자원이 없어 바로 거절되었습니다.':'✕ '+name+' 님이 거절했습니다.'):t.result==='done'?'✓ 은행과 교환했습니다.':
       t.to==null?'상대를 고르세요.':full?'':!sum(t.gives)?'줄 카드를 누르세요.'+(many&&!bank?' 누를 때마다 한 장씩 늘어납니다.':''):'받을 카드를 누르세요.';
     if(full&&t.to!=null&&!t.result)last.append(recap(s,me,t.to,t.gives,t.wants));
     last.append(go,status);
@@ -147,5 +148,64 @@ const CatanTrade=(()=>{
     d.append(el('h2','','건설 비용 카드'),costs(s,me),shut);d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close();};
     document.body.append(d);d.showModal();
   }
-  return {KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get waiting(){return !!t?.sent;}};
+
+  // ---- What a development or progress card does, large in the middle of the screen ----
+  const DOES={
+    knight:'도둑을 다른 땅으로 옮기고, 그 땅 옆에 건물이 있는 사람 한 명에게서 자원 1장을 무작위로 가져옵니다. 사용한 기사가 3장 이상이면서 가장 많으면 최대 기사단 2점을 받습니다.',
+    point:'가지고만 있어도 1점입니다. 따로 사용하지 않고, 다른 사람에게는 게임이 끝날 때 공개됩니다.',
+    road:'도로 2개를 자원 없이 바로 놓습니다.',
+    plenty:'은행에서 원하는 자원 2장을 골라 받습니다. 같은 자원 2장도 됩니다.',
+    monopoly:'자원 한 가지를 말하면 다른 모든 사람이 가진 그 자원을 전부 가져옵니다.',
+    tradeMonopoly:'직물·종이·화폐 중 하나를 고르면 다른 모든 사람에게서 그 상품을 1장씩 받습니다.',
+    resourceMonopoly:'자원 하나를 고르면 다른 모든 사람에게서 그 자원을 최대 2장씩 받습니다.',
+    merchantFleet:'고른 자원이나 상품 하나를 이번 차례 동안 은행과 2:1로 바꿀 수 있습니다.',
+    mining:'내 건물 옆에 있는 산 하나마다 광석 2장을 받습니다.',
+    irrigation:'내 건물 옆에 있는 밭 하나마다 곡물 2장을 받습니다.',
+    engineer:'내 도시 하나에 성벽을 공짜로 세웁니다. 손패 한도가 2장 늘어납니다.',
+    medicine:'광석 2장과 곡물 1장만 내고 마을을 도시로 바꿉니다.',
+    constitution:'바로 공개되는 1점입니다.',printer:'바로 공개되는 1점입니다.',
+    warlord:'내 기사를 모두 공짜로 활성화합니다.',
+    bishop:'도둑을 옮기고, 그 땅 옆에 건물이 있는 사람 모두에게서 1장씩 가져옵니다.',
+    alchemy:'주사위를 굴리기 전에 사용합니다. 두 주사위의 눈을 내가 정합니다.',
+    crane:'상품 1장을 덜 내고 도시를 개선합니다.',
+    invention:'땅 두 곳의 숫자를 서로 바꿉니다. 2, 6, 8, 12는 바꿀 수 없습니다.',
+    roadworks:'도로 2개를 자원 없이 바로 놓습니다.',
+    smith:'내 기사 둘을 공짜로 한 단계씩 올립니다.',
+    harbor:'다른 사람에게 자원 1장을 주고 그 사람의 상품 1장을 받습니다. 한 사람과 한 번씩 할 수 있습니다.',
+    guild:'나보다 점수가 높은 사람의 손패를 보고 2장을 골라 가져옵니다.',
+    merchant:'내 건물 옆 땅에 상인을 놓습니다. 그 땅의 자원을 2:1로 바꿀 수 있고, 상인을 가진 동안 1점입니다.',
+    diplomacy:'끝이 열린 도로 하나를 치웁니다. 내 도로라면 다른 곳에 다시 놓습니다.',
+    spy:'다른 사람의 진보 카드를 보고 1장을 가져옵니다.',
+    intrigue:'내 도로와 이어진 상대 기사 하나를 밀어냅니다.',
+    sabotage:'점수가 나와 같거나 높은 사람은 모두 손패 절반을 버립니다.',
+    treason:'상대 한 명이 기사 하나를 내놓고, 나는 같은 힘의 기사를 놓습니다.',
+    wedding:'나보다 점수가 높은 사람마다 카드 2장을 내게 줍니다.',
+  };
+  // face: a card element. note: whether it can be used now. use: plays it, if it can be.
+  function explain(face,title,text,note='',lead='',use=null){
+    document.querySelector('.cardDialog')?.remove();
+    const d=el('dialog','costDialog cardDialog'),shut=key('닫기',()=>d.close(),'primary'),words=el('div','cardWords');
+    words.append(...(lead?[el('small','',lead)]:[]),el('h2','',title),el('p','',text),...(note?[el('p','cardNote',note)]:[]));
+    face.classList.add('cardLarge');
+    const body=el('div','cardBody');body.append(face,words);
+    const keys=el('div','cardKeys');if(use){shut.className='';keys.append(key('사용하기',()=>{d.close();use();},'primary'));}keys.append(shut);
+    d.append(body,keys);d.onclose=()=>d.remove();d.onclick=e=>{if(e.target===d)d.close();};
+    document.body.append(d);d.showModal();return d;
+  }
+  // A held card that tells what it does when it is touched.
+  function telling(card,show){
+    card.setAttribute('role','button');card.tabIndex=0;card.classList.add('tells');card.setAttribute('aria-label',card.getAttribute('aria-label')+' · 눌러서 설명 보기');
+    card.onclick=show;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show();}};
+    return card;
+  }
+  function devCard(s,j,k,lead='',use=null){
+    const q=s.players[j],kind=CatanCards.devKinds[k],title=Catan.cards[k];
+    const note=k===1?'':q.dev[k]?(s.turn!==j?'내 차례에 사용할 수 있습니다.':s.played?'발전 카드는 한 차례에 한 장만 사용할 수 있습니다. 다음 내 차례에 사용하세요.':use?'지금 사용할 수 있습니다.':s.phase!=='turn'?'지금 하던 일을 먼저 마치세요.':'지금은 놓을 자리나 받을 자원이 없습니다.'):'이번 차례에 산 카드는 다음 내 차례부터 사용할 수 있습니다.';
+    return explain(CatanCards.emblemCard(kind,title,null,{label:title}),title,DOES[kind],note,lead,use);
+  }
+  function progressCard(c,lead='',use=null){
+    const title=CatanCities.names[c.card];
+    return explain(CatanCards.emblemCard(CatanCards.trackKinds[c.track],title,null,{label:title}),title,DOES[c.card],use?'지금 사용할 수 있습니다.':'',lead||CatanCities.tracks[c.track]+' 진보 카드',use);
+  }
+  return {DOES,explain,telling,devCard,progressCard,KINDS,draw,news,refused,close,victims,costs,showCosts,award,awards,say,get open(){return !!t;},get waiting(){return !!t?.sent;}};
 })();
