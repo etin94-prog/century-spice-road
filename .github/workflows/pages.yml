@@ -27,6 +27,8 @@ jobs:
       # it is published as it is. A shared file (wallet.js, card-motion.js, this workflow …),
       # a pull request, a manual run or an unknown last deploy checks every game.
       # Game-only pushes overlay verified files on the last public Pages artifact.
+      # Only one push waits at a time: a newer one cancels it, so a game-only push that was
+      # cancelled in the queue has to be pushed again.
       - name: Decide which games changed since the last deploy
         id: scope
         env:
