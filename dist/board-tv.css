@@ -293,7 +293,7 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 [data-table=catan][data-tv] #game .table{grid-area:2/1;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);margin:0;min-height:0}
 [data-table=catan][data-tv] .map{position:relative;display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
 [data-table=catan][data-tv] #board{flex:1;min-height:0}
-[data-table=catan][data-tv] .mapViewBar{gap:6px;position:absolute;right:4px;top:0;z-index:3}
+[data-table=catan]:is([data-tv],[data-pad]) .mapViewBar{display:none}
 [data-table=catan][data-tv] #scores{grid-area:1/2/3/3;display:grid;align-items:stretch;align-content:stretch;grid-auto-rows:minmax(0,1fr);gap:6px;margin:0;min-height:0}
 /* A seat wears its colour all over: whose piece, whose cards and whose turn read from across the room. */
 #scores>section{display:grid;grid-template:auto minmax(0,1fr)/minmax(58px,1fr) minmax(0,auto) auto;align-items:center;gap:0 8px;min-height:0;padding:6px 10px;border-radius:10px;color:var(--ink);background:linear-gradient(#ffffff1f,#00000052),var(--seat);box-shadow:inset 0 0 0 2px #00000059,0 2px 5px #0006}
@@ -356,7 +356,7 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 .tvFolk{position:absolute;left:0;top:0;z-index:4;pointer-events:none;will-change:transform}
 /* The land that was rolled, then the buildings on it: two sheets over the map that only fade. */
 /* The small life on the island: under the light of a roll and under the cards. */
-.tvLife{position:absolute;inset:0;z-index:1;pointer-events:none;contain:strict}.tvLife canvas{position:absolute;left:0;top:0;will-change:transform}
+.tvLife{position:absolute;inset:0;z-index:1;pointer-events:none;contain:strict}.tvLife>*{position:absolute;left:0;top:0;will-change:transform}.film{overflow:hidden}.film img{display:block;width:800%;height:100%;will-change:transform}
 .tvGlow{position:absolute;z-index:2;pointer-events:none;opacity:0;will-change:opacity}
 .tvGlow svg{display:block;width:100%;height:100%;overflow:visible}
 .tvRing{position:absolute;left:0;top:0;z-index:2;width:calc(var(--d)*1px);height:calc(var(--d)*.72px);margin:calc(var(--d)*-.36px) 0 0 calc(var(--d)*-.5px);border-radius:50%;border:4px solid #fff;outline:4px solid var(--seat);background:radial-gradient(#fff9 10%,#fff0 70%);pointer-events:none;opacity:0;will-change:transform,opacity}
@@ -377,7 +377,7 @@ html[data-table=expedition][data-pad] .exp #atlas{min-height:0;overflow-y:auto;d
 [data-table=catan][data-pad]:not([data-place]) .map{display:none}
 [data-table=catan][data-pad] .map{display:flex;flex-direction:column;position:relative}
 [data-table=catan][data-pad] #board{flex:1;min-height:0;touch-action:none}
-[data-table=catan][data-pad] .mapViewBar{position:absolute;right:2px;top:0;z-index:2}
+
 [data-table=catan][data-pad] #game aside{min-width:0;min-height:0;padding:8px 10px;overflow-y:auto;font-size:14px}
 [data-table=catan][data-pad] #game aside h3{display:none}
 @media (orientation:landscape){

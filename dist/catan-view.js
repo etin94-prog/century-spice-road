@@ -57,7 +57,8 @@ function act(a){
   state.takeBack=true;
   if(!Catan.play(state,a))return;
   if(onlyVictim())Catan.play(state,onlyVictim());
-  if(['village','road','city','ship','roll','recruit','activate'].includes(a[0]))
+  if(a[0]==='robber')CatanLook.sound('robber');
+  if(['village','road','city','ship','roll','recruit','activate'].includes(a[0])&&!CatanLook.sound(a[0]==='roll'?'dice':a[0]))
     window.dispatchEvent(new CustomEvent('island-piece',{detail:a[0]}));
   selected=aim=cam=null;save();
   const next=Catan.actor(state);waiting=!remote&&state.phase!=='over'&&next!==prior&&!state.players[next].ai&&state.players.filter(p=>!p.ai).length>1;render();
@@ -66,8 +67,14 @@ function button(txt,fn,cls=''){const b=document.createElement('button');b.type='
 const keyArt={road:'road2',village:'village',city:'city',ship:'ship',recruit:'knight',activate:'knight',promote:'knight'},keySign={roll:'🎲',end:'🏁',buy:'🃏',offer:'🤝',bank:'⚓',card:'✨',improve:'🏛️',wall:'🧱',undo:'↩',cancel:'↩'};
 function actionKey(k,seat,fn,cls){
   const b=button(label[k],fn,'actKey '+cls),art=document.createElement('i');art.setAttribute('aria-hidden','true');
-  if(keyArt[k]){const i=new Image();i.src='art/catan/'+keyArt[k]+'-'+seat+'.webp';i.alt='';art.append(i);}else art.textContent=keySign[k]||'▸';
+  if(keyArt[k]){const i=new Image();i.src=CatanLook.file(keyArt[k]+'-'+seat);i.alt='';art.append(i);}else art.textContent=keySign[k]||'▸';
   b.prepend(art);return b;
+}
+function unbuildable(s,i,kinds){
+  const h=s.players[i].hand,built=n=>s.nodes.filter(v=>v.owner===i&&v.level===n).length,out=[];
+  if(!kinds.includes('village')&&h[0]&&h[1]&&h[2]&&h[3])out.push(['village',built(1)>=5?'마을 5개를 모두 지었습니다':'지을 자리가 없습니다 · 도로를 더 이으세요']);
+  if(!kinds.includes('city')&&h[3]>1&&h[4]>2)out.push(['city',built(2)>=4?'도시 4개를 모두 지었습니다':'도시로 바꿀 마을이 없습니다']);
+  return out;
 }
 function optionText([k,x,y,z]){
   switch(k){
@@ -133,7 +140,7 @@ function board(interactive){
   for(const [,t] of land)ground.push(islandRelief.tile(t,...flat(t),angled));
   let sign=0;
   for(const e of s.edges)if(e.port!=null){const [x,y]=signs[sign++];
-    ground.push(`<rect x="${x-25}" y="${y-8.5}" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="${x-25}" y="${y-10}" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="${x}" y="${y}" fill="#fff2bc" font-size="11">${e.port<0?'일반 3:1':R[e.port]+' 2:1'}</text>`);}
+ground.push(islandRelief.harbour(x,y,e.port,e.port<0?'일반 3:1':R[e.port]+' 2:1'));}
   for(const [j,t] of land)ground.push(islandRelief.token(t,...flat(t),(s.merchant?.tile===j?'상인 · ':'')+(t.res===8?'금광':R[t.res]||'사막'),s.robber===j,angled));
   // Everything that stands on it, from the back to the front.
   const standing=[],stand=(y,text)=>standing.push([y,text]);
@@ -165,7 +172,7 @@ function board(interactive){
     if(careful())$('hint').append(aim?' 같은 자리를 한 번 더 누르면 확정합니다.':(best.size?' 빨간 자리는 자원이 잘 나오는 곳입니다.':'')+' 지도에서 자리를 두 번 누르면 놓입니다.');
   }
   // The whole island with its harbours and the water around it.
-  const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-22,p[0]+22])],ys=[...edge.map(p=>p[1]),...signs.map(p=>p[1])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
+  const edge=s.nodes.map(P),xs=[...edge.map(p=>p[0]),...signs.flatMap(p=>[p[0]-22,p[0]+22])],ys=[...edge.map(p=>p[1]),...signs.flatMap(p=>islandRelief.pictured?[p[1]-12,p[1]]:[p[1]])],x0=Math.min(...xs)-14,y0=Math.min(...ys)-26;
   cameraHome=[x0,y0,Math.max(...xs)+14-x0,Math.max(...ys)+22-y0].map(Math.round);
   cameraAim=null;
   if(aim&&aimSpot){const [x,y]=P(spotOf(aim)),{fx,fy,w,h}=aimSpot;cameraAim=[x-fx*w,y-fy*h,w,h];}
@@ -418,6 +425,11 @@ function render(){
     if(group[0].length===1){add(()=>act(group[0]),k==='roll'?'primary rollKey':k==='end'?'endKey':'');continue;}
     if(choosable.length>1)add(()=>{selected=k;aim=cam=null;render();},selected===k?'active':'');
   }
+  // The cards for it are there, but the rules do not allow it: a key that says why, instead of none at all.
+  if(interactive&&s.phase==='turn'&&kinds.includes('end'))for(const [k,why] of unbuildable(s,i,kinds)){
+    const b=actionKey(k,i,null,'');b.disabled=true;b.append(Object.assign(document.createElement('small'),{textContent:why}));
+    keys.insertBefore(b,keys.querySelector('.endKey'));
+  }
   if(keys.firstChild)bar.append(keys);
   // Trading has a panel of its own; a phone at a TV table gives it the place of the map (board-tv.js).
   const trading=incoming||interactive&&CatanTrade.KINDS.includes(selected);
@@ -440,4 +452,8 @@ function render(){
   if(!over&&p.ai&&(!window.BoardTv||remote.tv))timer=setTimeout(()=>act(Catan.ai(state)),remote?.tv?remote.pace():GameSpeed.ms(480));
 }
 islandRelief.preload();
+// The set of pictures: chosen on any screen but a phone at a TV table, which follows the shared one.
+CatanLook.dress();
+CatanLook.onChange=()=>{board.drawn={};islandRelief.preload();window.BoardTv?.look?.();if(state&&!$('game').hidden)render();};
+if(window.BoardTv?.mode!=='pad'&&islandRelief.pictured){const b=button('구성품',()=>CatanLook.open());b.id='catanLookKey';mapAngle.before(b);}
 window.BoardTv?.ready();

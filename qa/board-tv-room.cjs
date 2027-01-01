@@ -104,6 +104,22 @@ const secrets = (seat) => {
       for (const page of phones) await page.locator("#padPlay:not([hidden])").waitFor();
       assert.equal(await inner(tv).evaluate(() => [...document.querySelectorAll("b b")].some((b) => /철수/.test(b.textContent))), false);
       await phones[0].locator("#padTurn").filter({ hasText: /차례/ }).waitFor();
+      if (game === "catan") {
+        stage = "bar";
+        // The keys of the island are in the bar above it; a set of pictures is chosen in a window of its own.
+        const key = (name) => tv.getByRole("button", { name, exact: true });
+        await key("평면 보기").click();
+        await key("입체 보기").click();
+        await key("구성품").click();
+        await inner(tv).locator(".lookDialog[open] [data-look=now][aria-pressed=true]").waitFor();
+        await shot(tv, "2-sets");
+        await inner(tv).locator(".lookDialog").getByRole("button", { name: "닫기" }).click();
+        await key("속도").click();
+        await tv.locator("#tvLobby label", { hasText: "카드 보여 주기" }).locator("select").selectOption("1.4");
+        await shot(tv, "2-speed");
+        assert.equal(await inner(tv).evaluate(() => BoardTv.showPace.value), 1.4);
+        await tv.locator("#tvLobby button").last().click();
+      }
       stage = "rules";
       const peek = await phones[0].evaluate(() => new Promise((ok) => {
         TvRoom.watchView(new URLSearchParams(location.search).get("room"), 1, () => ok("read"), () => ok("denied"));

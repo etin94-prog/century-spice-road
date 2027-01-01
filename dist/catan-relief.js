@@ -47,7 +47,7 @@ const islandRelief = (() => {
   // The dots printed under a number: how many of the 36 rolls of two dice give it. 6 and 8 are red.
   const hot=t=>t.num===6||t.num===8;
   const pictured=tableTheme.theme==='original';
-  const file=name=>'art/catan/'+name+'.webp';
+  const file=name=>CatanLook.file(name);
   const lands=['wood','brick','wool','grain','ore','desert'];
   const kindOf=t=>t.res<0?5:t.res===8?6:t.res;
   // A tile of land. Original boards show the rendered landscape; a board theme keeps its own painting, laid flat.
@@ -70,7 +70,8 @@ const islandRelief = (() => {
   // The number on its disc, and below it the name of the land.
   function token(t,x,y,name,robbed,angled){
     const [X,Y0]=angled?point(x,y):[x,y],Y=Y0+(angled?8:9),ry=angled?12.6:15.5,n=6-Math.abs(7-t.num),ink=hot(t)?'#c8231a':'#283632';
-    return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/><ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>'+
+    const disc=pictured&&t.num&&CatanLook.picture('token'); // a set may bring a disc of its own
+    return (t.num?'<g class="rel-token"'+(robbed?' opacity=".62"':'')+'><ellipse cx="'+X+'" cy="'+(Y+4.5)+'" rx="17" ry="'+(ry+1)+'" fill="#10180f" opacity=".35"/>'+(disc?'<image href="'+disc+'" x="'+(X-18)+'" y="'+(Y-ry*1.16)+'" width="36" height="'+ry*2.32+'" preserveAspectRatio="none"/>':'<ellipse cx="'+X+'" cy="'+(Y+2.6)+'" rx="15.5" ry="'+ry+'" fill="#a98652"/><ellipse cx="'+X+'" cy="'+Y+'" rx="15.5" ry="'+ry+'" fill="#fff3d2" stroke="#d9bb80" stroke-width="1.2"/>')+''+
       '<text x="'+X+'" y="'+(Y-2.2)+'" fill="'+ink+'" font-size="17.5">'+t.num+'</text><g fill="'+ink+'">'+Array.from({length:n},(_,i)=>'<circle cx="'+(X+(i-(n-1)/2)*4).toFixed(1)+'" cy="'+(Y+8)+'" r="1.5"/>').join('')+'</g></g>':'')+
       '<text class="rel-name" x="'+X+'" y="'+(Y-(t.num?ry+7:0))+'" fill="#fffbe8" stroke="#26301c" stroke-width="2.6" paint-order="stroke" font-size="9">'+name+'</text>';
   }
@@ -92,7 +93,13 @@ const islandRelief = (() => {
   const ship=(x,y,owner)=>piece('ship','ship-'+owner,x,y+4);
   const knight=(x,y,owner,level,active)=>'<g'+(active?'':' opacity=".82"')+'>'+(active?'<ellipse cx="'+x+'" cy="'+(y+3)+'" rx="14" ry="8.5" fill="none" stroke="#ffe27a" stroke-width="2.5"/>':'')+piece('knight','knight-'+owner,x,y+3)+'<text x="'+x+'" y="'+(y+11)+'" font-size="9.5" fill="'+(active?'#ffe27a':'#fff')+'" stroke="#141d1e" stroke-width="2.6" paint-order="stroke">'+(active?'▲':'△')+level+'</text></g>';
   const robber=(x,y)=>piece('robber','robber',x,y);
+  // A harbour: a moored ship that shows what is traded there (goods: a resource, -1 for everything), and its rate.
+  function harbour(x,y,goods,text){
+    const shown=pictured&&CatanLook.picture('port-'+(goods<0?'any':lands[goods])),w=text.length*5+9;
+    if(!shown)return '<rect x="'+(x-25)+'" y="'+(y-8.5)+'" width="50" height="19" rx="5" fill="#0c2326" opacity=".5"/><rect x="'+(x-25)+'" y="'+(y-10)+'" width="50" height="19" rx="5" fill="#173f45" stroke="#e3c98e" stroke-width="1.2"/><text x="'+x+'" y="'+y+'" fill="#fff2bc" font-size="11">'+text+'</text>';
+    return '<image href="'+shown+'" x="'+(x-27)+'" y="'+(y-37)+'" width="54" height="45"/><rect x="'+(x-w/2)+'" y="'+(y+1.5)+'" width="'+w+'" height="13" rx="4" fill="#173f45" stroke="#e3c98e" stroke-width="1"/><text x="'+x+'" y="'+(y+8.2)+'" fill="#fff2bc" font-size="9.5">'+text+'</text>';
+  }
   // Every picture the table may need, fetched before it is needed.
   function preload(){if(pictured)for(const o of [0,1,2,3])for(const n of ['village-','city-','road0-','road1-','road2-'])new Image().src=file(n+o);}
-  return {defs,tile,coast,token,building,road,ship,knight,robber,point,hexagon,preload,rise};
+  return {defs,tile,coast,token,building,road,ship,knight,robber,harbour,pictured,point,hexagon,preload,rise};
 })();

@@ -76,7 +76,7 @@ jobs:
               for t in gostop.mjs tichu.cjs blackjack.cjs; do node "qa/$t"; done
             elif [ "$CATAN_ONLY" = true ]; then
               # Catan and the TV mode it shares with Splendor and Century (qa/board-tv-taps.cjs plays all three).
-              catan='dist/(catan(-[a-z]+)?\.(html|css|js)|board-tv(-screen)?\.(html|css|m?js)|art/catan/[a-z0-9-]+\.webp)'
+              catan='dist/(catan(-[a-z]+)?\.(html|css|js)|board-tv(-screen)?\.(html|css|m?js)|art/catan(-[a-z]+)?/[a-z0-9-]+\.(webp|mp3|ogg|wav))'
               if [ -z "$changed" ] || grep -qvE "^($catan|qa/(catan|board-tv)(-[a-z]+)+\.cjs|tools/(catan-[a-z]+\.(cjs|py)|deploy-scope\.sh)|\.github/workflows/pages\.yml)$" <<< "$changed"; then
                 echo "::error::Unexpected files in the Catan release."
                 exit 1

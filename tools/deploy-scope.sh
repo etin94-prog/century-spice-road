@@ -56,7 +56,7 @@ else
       dist/art/worldwide/*) on[ww]=1; on[cards]=1; on[rh]=1 ;;
       dist/second*|dist/art/second*|qa/second*|qa/wallgo-*.mjs) on[second]=1 ;;
       dist/salon*|dist/art/salon/*|qa/salon*) on[salon]=1 ;;
-      dist/catan*|dist/art/catan/*|qa/catan*|tools/catan*) on[catan]=1 ;;
+      dist/catan*|dist/art/catan/*|dist/art/catan-*|qa/catan*|tools/catan*) on[catan]=1 ;;
       dist/board-tv*|dist/tv-pad-board*|qa/board-tv*) on[century]=1; on[splendor]=1; on[catan]=1 ;;
       dist/splendor*|dist/art/splendor*|dist/art/guild*|qa/splendor*|qa/guild*|qa/rejoin*) on[splendor]=1 ;;
       dist/expedition*|dist/combination*|dist/spice.html|dist/view.js|dist/table.js|dist/game.js|dist/cards.js|dist/strategy.js|dist/ai-worker.js|qa/rules.cjs|qa/expedition*|qa/combination*|qa/review-mobile.cjs|qa/audit-final.cjs) on[century]=1 ;;
