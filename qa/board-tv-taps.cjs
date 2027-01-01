@@ -119,24 +119,28 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
   };
   // The small life on the shared island: it is there, rests during a throw, goes with its key and follows the slant.
   const life = async (x) => {
-    const T = x.tv, figures = () => T.locator(".tvLife canvas").count(), key = T.locator("#tvLifeKey");
+    const T = x.tv, figures = () => T.locator(".tvLife canvas").count(), tools = () => T.evaluate(() => BoardTv.tools().map((t) => t[0])), press = (name) => T.evaluate((name) => BoardTv.tools().find((t) => t[0] === name)[1](), name);
+    // Nothing to press lies over the map: these keys are in the bar above it.
+    assert.equal(await T.locator(".map button:visible").count(), 0);
+    assert.deepEqual(await tools(), ["움직임 끄기", "평면 보기", "구성품"]);
     for (let i = 0; i < 80 && !(await T.evaluate(() => Catan.choices(state).some((c) => c[0] === "roll"))); i++) await x.p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)), await x.p.waitForTimeout(20);
     await x.show("tv");
     await T.evaluate(() => { BoardTv.fast = false; render(); });
     const many = await figures(), moods = () => T.evaluate(() => [...new Set([...document.querySelectorAll(".tvLife canvas")].flatMap((c) => c.getAnimations()).filter((a) => a.effect.getTiming().iterations === Infinity).map((a) => a.playState))]);
     assert(many > 15 && many < 130, "figures on the island: " + many);
     await x.p.waitForFunction(() => tv.hold() === 0);
-    await key.tap();
+    await press("움직임 끄기");
     assert.equal(await figures(), 0);
-    assert.equal(await key.textContent(), "움직임 끔");
-    await key.tap();
+    await press("움직임 켜기");
     assert.equal(await figures(), many);
     await x.shot("life", "tv");
     const spot = () => T.locator(".tvLife canvas").last().evaluate((c) => c.style.transform), before = await spot();
-    await T.locator("#mapAngle").tap();
+    await press("평면 보기");
     assert.notEqual(await spot(), before);
-    assert.equal(await figures(), many);
+    // Seen flat the sea has other empty places: up to five fish and dolphins may come or go, nobody on land.
+    assert(Math.abs(await figures() - many) <= 5, "figures seen flat: " + await figures() + " of " + many);
     await x.shot("life-flat", "tv");
+    await press("입체 보기");
     const seat = await x.actor();
     if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]); }
   };

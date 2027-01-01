@@ -192,13 +192,23 @@ function paintBar(now) {
   document.body.dataset.actor = at;
   $("barKeys").replaceChildren(
     ...(now.over ? [button("한 번 더", forward, "main")] : phone ? [button("AI가 대신 두기", () => table.auto())] : []), // for a phone that has gone away
-    ...(game === "splendor" ? [pipKeys()] : []), button("QR", showQR), button("소리", () => table.sound()), button("속도", showSpeed), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
+    ...(game === "splendor" ? [pipKeys()] : []), button("QR", showQR), button("소리", () => table.sound()), button("속도", showSpeed), ...(table.tools?.() || []).map(([name, run]) => button(name, () => { run(); paintBar(table.status()); })), ...(document.fullscreenEnabled || document.webkitFullscreenEnabled ? [button(fullNow() ? "창으로" : "전체화면", toggleFull)] : []), button("끝내기", quit));
 }
 // The pace of the dice, the cards and the computer players, also in the middle of a game.
 function showSpeed() {
   const lobby = $("tvLobby"), box = el("div"), keys = el("div", "keys");
   keys.append(button("닫기", () => lobby.close(), "main"));
   GameSpeed.mount(box, { label: "속도", note: "주사위, 자원 나눠 주기, AI 차례의 속도입니다. 바로 적용됩니다." });
+  const show = table?.showPace;
+  if (show) {
+    const label = el("label", "game-speed-option"), pick = el("select"), note = el("small");
+    for (const [v, name] of show.choices) pick.append(new Option(name, v));
+    pick.value = String(show.value);
+    pick.onchange = () => { show.value = +pick.value; };
+    note.textContent = "주사위로 나온 카드와 교환 카드를 가운데에 보여 주고 건네는 시간입니다.";
+    label.append("카드 보여 주기 ", pick, note);
+    box.append(label);
+  }
   lobby.replaceChildren(el("h2", "", "게임 속도"), box, keys);
   if (!lobby.open) lobby.showModal();
 }

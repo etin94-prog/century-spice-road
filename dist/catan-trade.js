@@ -7,7 +7,7 @@ const CatanTrade=(()=>{
   const key=(text,fn,cls='')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;};
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const say=bag=>bag.flatMap((n,r)=>n?[names[r]+' '+n]:[]).join(' · ');
-  const picture=(name,cls)=>{const i=el('img',cls);i.src='art/catan/'+name+'.webp';i.alt='';return i;};
+  const picture=(name,cls)=>{const i=el('img',cls);i.src=CatanLook.file(name);i.alt='';return i;};
   const paint=(e,j)=>{e.style.setProperty('--seat',colors[j]);e.style.setProperty('--ink',inks[j]);return e;};
   // A player as a key: the colour, the name and what everybody can see.
   function person(s,j,fn,facts=true){

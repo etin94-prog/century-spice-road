@@ -184,7 +184,7 @@
     render();
   }
   const views = () => Array.from({ length: plan.phones }, (_, seat) => ({
-    state: redact(seat), count, names: plan.names, phones: plan.phones, total: plan.total, salt: plan.salt,
+    state: redact(seat), count, names: plan.names, phones: plan.phones, total: plan.total, salt: plan.salt, ...(catan ? { look: CatanLook.code, flat: !angled } : {}),
     ...(catan && actor() === seat ? { actions: Catan.choices(state) } : {}),
   }));
 
@@ -201,6 +201,8 @@
     sending = false;
     if (catan) {
       state = view.state;
+      if (view.look) CatanLook.follow(view.look); // the phone shows the pictures and the slant of the shared screen
+      if (view.flat != null) angled = !view.flat;
       remote = { me: view.seat, on: actor() === view.seat, send: submit, actions: view.actions, drawn };
       if (moved) selected = aim = cam = null;
       waiting = false;
@@ -434,17 +436,14 @@
   }
   // The island as large as its frame (catan-view.js frameMap); a folded map has no size and is left alone.
   const catanMap = () => frameMap();
-  // The small life on the island, with a key to switch it off for a TV that finds it hard.
-  let lifeKey = null;
+  // The small life on the island. Its key, the slant and the set of pictures are in the bar above the map (tools).
+  let watching = null;
   function catanLife() {
-    if (!lifeKey) {
-      lifeKey = Object.assign(document.createElement("button"), { type: "button", id: "tvLifeKey", onclick() { CatanLife.on = !CatanLife.on; catanLife(); } });
-      $("mapAngle").before(lifeKey);
+    if (!watching) {
       let later = 0;
-      new ResizeObserver(() => { clearTimeout(later); later = setTimeout(() => { if (live && mapSvg()) catanLife(); }, 200); }).observe($("board"));
+      watching = new ResizeObserver(() => { clearTimeout(later); later = setTimeout(() => { if (live && mapSvg()) catanLife(); }, 200); });
+      watching.observe($("board"));
     }
-    lifeKey.textContent = "움직임 " + (CatanLife.on ? "켬" : "끔");
-    lifeKey.setAttribute("aria-pressed", String(CatanLife.on));
     const m = mapSvg()?.getScreenCTM();
     if (api.fast || !m) return;
     CatanLife.sync({ state, map: document.querySelector(".map"), unit: m.a, salt: plan.salt, colors, late: GameSpeed.ms(480) + 90, to: (x, y) => nodeAt({ x, y }) });
@@ -620,10 +619,15 @@
   // Cards held up over the middle of the map until everybody has seen them, then handed over, as on a real table.
   // rows: one for each way cards go, all shown together. {from, to: a seat, -1 for the bank, title for the plate's end,
   // cards: [{r, at: where it comes from, leave(), land()}]}. Returns when the last card has arrived.
-  function showcase(rows, delay, held) {
-    const map = document.querySelector(".map").getBoundingClientRect(), enter = GameSpeed.ms(330), away = GameSpeed.ms(330), most = Math.max(...rows.map((w) => w.cards.length));
-    const stagger = GameSpeed.ms(70), stay = enter + stagger * (most - 1) + held, end = stay + away + stagger * (most - 1), size = Math.min(1.15, map.height * .86 / rows.length / 190);
+  const showPace = () => { let v = 0; try { v = +localStorage.getItem("catan-show"); } catch { /* a private window */ } return v >= .5 && v <= 2 ? v : 1; };
+  const gentle = (t) => (t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2), settle = (t) => 1 - (1 - t) ** 3;
+  // A way through the air in small even steps: an arc from a to b, its size from ka to kb.
+  const glide = ([ax, ay], [bx, by], ka, kb, lift, ease, put) => Array.from({ length: 15 }, (_, i) => { const t = i / 14, k = ease(t); return { t, transform: put(ax + (bx - ax) * k, ay + (by - ay) * k - Math.sin(Math.PI * k) * lift, ka + (kb - ka) * k) }; });
+  function showcase(rows, delay, brisk = 1) {
+    const map = document.querySelector(".map").getBoundingClientRect(), beat = (ms) => GameSpeed.ms(ms) * showPace() * brisk, most = Math.max(...rows.map((w) => w.cards.length));
+    const enter = beat(440), away = beat(600), stagger = Math.min(beat(130), beat(520) / most), stay = enter + stagger * (most - 1) + beat(620 + 150 * Math.min(5, most)), end = stay + away + stagger * (most - 1), size = Math.min(1.15, map.height * .86 / rows.length / 190);
     const bank = [map.left + map.width / 2, map.bottom - 20], spot = (j) => (j < 0 ? bank : centre(seatBox(j, true)));
+    wait(delay, () => CatanLook.sound(rows.length > 1 ? "trade" : "show"));
     rows.forEach((w, n) => {
       const midX = map.left + map.width / 2, midY = map.top + map.height * (n + .5) / rows.length, y = midY + 22 * size, step = Math.min(106 * size, map.width * .84 / w.cards.length);
       const plate = Object.assign(document.createElement("div"), { className: "tvFly tvPlate" }), name = (j) => {
@@ -635,21 +639,25 @@
       plate.setAttribute("aria-hidden", "true");
       document.body.append(plate);
       const px = midX - plate.offsetWidth / 2, py = y - 67 * size - plate.offsetHeight - 8, put = "translate(" + px + "px," + py + "px)";
-      track(plate, [{ opacity: 0, transform: put + " scale(.7)" }, { opacity: 1, transform: put, offset: Math.min(.3, enter / end) }, { opacity: 1, transform: put, offset: stay / end }, { opacity: 0, transform: put }], delay, end);
+      track(plate, [{ opacity: 0, transform: put + " translateY(12px) scale(.9)", easing: "cubic-bezier(.2,.8,.3,1)" }, { opacity: 1, transform: put, offset: Math.min(.3, enter / end) }, { opacity: 1, transform: put, offset: (stay + away * .35) / end }, { opacity: 0, transform: put, offset: Math.min(1, (stay + away) / end) }, { opacity: 0, transform: put }], delay, end);
       const to = spot(w.to);
       w.cards.forEach((c, k) => {
         const node = flatCard(c.r);
         node.classList.add("tvFly");
         node.setAttribute("aria-hidden", "true");
         document.body.append(node);
-        const at = ([x, yy], z) => "translate(" + (x - 48) + "px," + (yy - 67) + "px) scale(" + z + ")", mid = at([midX + (k - (w.cards.length - 1) / 2) * step, y], size), late = k * stagger, [ax, ay] = c.at || spot(w.from);
+        // It rises from where it was earned, hangs in the middle with the least of a sway, and sails in a wide arc into
+        // the hand of its owner. Every step is of even length, so nothing jerks.
+        const at = (x, yy, z) => "translate(" + (x - 48) + "px," + (yy - 67) + "px) scale(" + z + ")", late = k * stagger, length = end - late, middle = [midX + (k - (w.cards.length - 1) / 2) * step, y], from = c.at || spot(w.from);
+        const rise = glide(from, middle, .25, size, 34, settle, at), go = glide(middle, to, size, .36, 46, gentle, at);
         wait(delay + late, () => c.leave?.());
         track(node, [
-          { transform: at([ax, ay], .25), opacity: 0, easing: "ease-out" }, { transform: at([ax, ay - 18], .45), opacity: 1, offset: enter * .2 / (end - late), easing: "cubic-bezier(.3,0,.2,1)" },
-          { transform: mid, opacity: 1, offset: enter / (end - late) }, { transform: mid, opacity: 1, offset: stay / (end - late), easing: "cubic-bezier(.5,0,.6,1)" },
-          { transform: at(to, .36), opacity: 1, offset: Math.min(1, (stay + away) / (end - late)) }, { transform: at(to, .36), opacity: 0 },
-        ], delay + late, end - late);
-        wait(delay + late + stay + away, () => c.land?.());
+          ...rise.map(({ t, transform }) => ({ transform, opacity: Math.min(1, t * 5), offset: t * enter / length })),
+          { transform: at(middle[0], middle[1] - 5, size * 1.015), opacity: 1, offset: (enter + stay) / 2 / length, easing: "ease-in-out" },
+          ...go.map(({ t, transform }) => ({ transform, opacity: 1, offset: (stay + t * away) / length })),
+          { transform: go.at(-1).transform, opacity: 0, offset: Math.min(1, (stay + away) / length + .0001) }, { transform: go.at(-1).transform, opacity: 0 },
+        ].filter((f, i, all) => !i || f.offset == null || f.offset >= (all[i - 1].offset ?? 0)), delay + late, length);
+        wait(delay + late + stay + away * .97, () => { c.land?.(); CatanLook.sound("give"); });
       });
     });
     return delay + end;
@@ -688,9 +696,12 @@
     return e;
   }
   function cheer(v, unit) {
-    const at = nodeAt(v), map = document.querySelector(".map"), r = map.getBoundingClientRect(), h = unit * 19, w = h * 2 / 3;
+    const at = nodeAt(v), map = document.querySelector(".map"), r = map.getBoundingClientRect(), h0 = unit * 19;
+    let h = h0, w = h0 * 2 / 3;
     return (v.level > 1 ? [-26, -13, 12, 27] : [-23, 2, 24]).map((dx, k) => {
-      const e = person(v.owner), x = at.x - r.left + dx * unit - w / 2, y = at.y - r.top + (k % 2 ? 19 : 14) * unit - h, put = "translate(" + x + "px," + y + "px)", up = put + " translateY(" + -h * .55 + "px)";
+      const f = CatanLife.film("cheer-" + v.owner, unit, 24, 800), e = f ? Object.assign(f.c, { className: "tvFolk film" }) : person(v.owner);
+      if (f) { h = f.h; w = f.w; f.steps.motion.currentTime = k * 210; }
+      const x = at.x - r.left + dx * unit - w / 2, y = at.y - r.top + (k % 2 ? 19 : 14) * unit - h, put = "translate(" + x + "px," + y + "px)", up = put + " translateY(" + -h * .55 + "px)";
       e.style.width = w + "px"; e.style.height = h + "px";
       map.append(e);
       e.animate([{ transform: put + " scale(1.12,.86)", easing: "cubic-bezier(.2,.7,.4,1)" }, { transform: up + " rotate(" + (k % 2 ? 9 : -9) + "deg)", offset: .5, easing: "cubic-bezier(.6,0,.8,.3)" }, { transform: put + " scale(1.12,.86)" }], { duration: 460 + k * 45, delay: -k * 130, iterations: Infinity });
@@ -772,21 +783,21 @@
     const rings = new Map();
     let dark = null;
     if (chosen.length && mapSvg()) {
-      wait(after, () => { dark = lightUp(chosen, 0); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
+      wait(after, () => { dark = lightUp(chosen, 0); CatanLook.sound("land"); for (const t of chosen) CatanLook.sound("life-" + ["wood", "brick", "wool", "grain", "ore"][t.res]); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
-      wait(after, () => beside.forEach((v) => rings.set(v, ring(v, 0))));
+      wait(after, () => { beside.forEach((v) => rings.set(v, ring(v, 0))); if (beside.length) CatanLook.sound("cheer"); });
       if (beside.length) after += GameSpeed.ms(600);
     }
     yields.sort((a, b) => a.j - b.j);
     if (yields.length) wait(after + GameSpeed.ms(200), CatanLife.rest); // everybody looks at the cards now
-    const takers = new Set(yields.map((y) => y.j)), brisk = [1, 1, .85, .65, .5][takers.size] || .5; // the more who earn, the shorter each is shown
+    const takers = new Set(yields.map((y) => y.j)), brisk = [1, 1, .9, .76, .66][takers.size] || .6; // the more who earn, the shorter each is shown
     for (const j of takers) {
       const mine = yields.filter((y) => y.j === j), from = after;
       after = showcase([{ from: -1, to: j, title: "+" + mine.length + "장", cards: mine.map(({ n, r }) => {
         const v = s.nodes[n], p = nodeAt(v);
         return { r, at: p && [p.x, p.y], leave: () => rings.get(v)?.beat(), land: () => give[j](1, r) };
-      }) }], after, GameSpeed.ms(430 + 110 * Math.min(4, mine.length)) * brisk);
+      }) }], after, brisk);
       if (!chosen.length) veil(from, after);
       until(after);
       after -= GameSpeed.ms(150); // the next one is already on the way
@@ -800,7 +811,7 @@
     if (rows.length) {
       const from = after;
       wait(from, CatanLife.rest);
-      after = showcase(rows, after, GameSpeed.ms(900));
+      after = showcase(rows, after);
       veil(from, after);
       until(after);
     }
@@ -915,7 +926,6 @@
 
   // The shared screen has nothing to choose: only cards to look at and dialogs react to a touch.
   if (tv) document.addEventListener("click", (e) => {
-    if (e.target.closest("#tvLifeKey")) return;
     if (e.target.closest("dialog, #stage, #gemTray")) return;
     if (moving() || !live || (over() && !catan) || (catan && !e.target.closest("#mapAngle")) || (game === "expedition" && !e.target.closest("[data-seat]")) || e.target.closest("[data-bank], [data-deck]")) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
@@ -926,6 +936,15 @@
     ready() { if (century && !tv) nameDialogs(); if (!catan) { online = seatOf(-1, ["", "", "", ""], 0, g.players.length, ""); quietly(render); } },
     // shared screen
     begin, views, actor, over, status, endMotion, moving,
+    // The keys of the bar that belong to this game: [name, what it does].
+    tools: () => (!catan || !live ? [] : [
+      ["움직임 " + (CatanLife.on ? "끄기" : "켜기"), () => { CatanLife.on = !CatanLife.on; catanLife(); }],
+      [angled ? "평면 보기" : "입체 보기", () => { angled = !angled; render(); api.onChange?.(); }],
+      ...(islandRelief.pictured ? [["구성품", () => CatanLook.open()]] : []),
+    ]),
+    look() { faces.clear(); if (tv && live) api.onChange?.(); },
+    // How long the cards are held up, beside the speed of everything.
+    showPace: !catan ? null : { choices: [[.55, "짧게"], [.78, "조금 짧게"], [1, "자연스럽게 · 기본"], [1.4, "길게"], [1.9, "아주 길게"]], get value() { return showPace(); }, set value(v) { try { localStorage.setItem("catan-show", String(v)); } catch { /* a private window */ } } },
     sound() { catan ? document.querySelector("[data-bgm-toggle]").click() : openPreferences(); },
     // How long the table still keeps a roll to itself; the phones hear of it when the dice lie still.
     hold: () => (catan && !api.fast ? Math.max(0, landAt - performance.now()) : 0),

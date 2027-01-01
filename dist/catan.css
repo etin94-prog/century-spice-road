@@ -253,6 +253,7 @@ aside { box-shadow: var(--tt-edge), var(--tt-shadow); }
 .actKeys { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 9px 8px; width: 100%; }
 .actKey { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 58px; padding: 4px 8px 7px; border: 2px solid #9cc4b8; border-radius: 13px; background: linear-gradient(#3d7f72, #28594f); box-shadow: inset 0 -5px #17392f, 0 4px 9px #0006; color: #fff; font-size: 16px; line-height: 1.15; font-weight: 800; word-break: keep-all; }
 .actKey > i { flex: none; display: grid; place-items: center; width: 38px; font-size: 26px; font-style: normal; } .actKey > i img { display: block; width: 42px; height: auto; margin: -4px; }
+.actKey:disabled { flex-wrap: wrap; border-color: #7f948e; background: #33504b; box-shadow: none; color: #d8e2dd; opacity: 1; } .actKey:disabled > i { opacity: .55; } .actKey > small { flex-basis: 100%; font-size: 12px; font-weight: 600; line-height: 1.25; color: #ffe0a0; }
 .actKey:active { translate: 0 3px; box-shadow: inset 0 -2px #17392f; }
 #controls .actKey.active { border-color: #fff; background: linear-gradient(#ffe3a0, #e3b95f); box-shadow: inset 0 -5px #a57a2c, 0 0 0 3px #ffd67780; color: #2b2008; }
 .actKey.endKey { grid-column: 1 / -1; border-color: #ffc0a6; background: linear-gradient(#d4573a, #a23522); box-shadow: inset 0 -5px #6e2013, 0 4px 9px #0006; }
@@ -334,3 +335,16 @@ aside { box-shadow: var(--tt-edge), var(--tt-shadow); }
 
 /* The way back to the game list is a full thumb-size key on phones. */
 header > a[href^="index.html"] { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+
+/* ---- Choosing what the table is made of (catan-look.js) ---- */
+.mapViewBar { gap: 6px; }
+.map.seaPicture { background-image: var(--sea); background-size: cover; background-position: center; }
+.lookDialog { width: min(720px, 94vw); max-height: 92dvh; overflow: auto; padding: 16px; border: 2px solid #e3c98e; border-radius: 16px; background: #12312f; color: #fff; } .lookDialog::backdrop { background: #03100ecc; }
+.lookDialog h2 { margin: 0 0 10px; }
+.lookGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.lookDialog .lookCard { display: grid; gap: 3px; justify-items: center; padding: 8px; border: 2px solid #5f8a80; border-radius: 12px; background: #1d4a45; color: #fff; text-align: center; }
+.lookDialog .lookCard[aria-pressed="true"] { border-color: #ffd677; box-shadow: 0 0 0 3px #ffd67766; background: #2b625a; } .lookCard:disabled { opacity: .5; }
+.lookCard b { font-size: 16px; } .lookCard small { font-size: 12.5px; line-height: 1.3; }
+.lookScene { position: relative; display: block; width: 130px; height: 112px; } .lookScene img { position: absolute; } .lookScene img:nth-child(1) { left: 12px; top: -8px; width: 106px; } .lookScene img:nth-child(2) { left: 0; top: 56px; width: 56px; } .lookScene img:nth-child(3) { right: 2px; top: 38px; width: 50px; }
+.lookMix { margin: 12px 0; } .lookMix summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .lookMix label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 5px 0; } .lookMix select { min-height: 42px; flex: 0 1 260px; font: inherit; }
+.lookDialog > .primary { width: 100%; min-height: 50px; }

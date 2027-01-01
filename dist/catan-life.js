@@ -50,6 +50,21 @@ const CatanLife = (() => {
       spot(x, INK, 15.4, 14, 4.3, 2.8); spot(x, "#c65a30", 15.4, 13.9, 3.5, 2.1); spot(x, "#ec8d5c", 14.7, 13, 1.7, .8);
       body(x, 5.4, 15.5, "#e8d9b5", "#8a5a2c");
     } },
+    // Out at sea.
+    fish: { w: 13, h: 8, draw(x) {
+      x.fillStyle = "#12323c"; x.beginPath(); x.ellipse(7.4, 4, 5, 2.7, 0, 0, 7); x.moveTo(3.6, 4); x.lineTo(.2, .8); x.lineTo(1, 4); x.lineTo(.2, 7.2); x.fill();
+      spot(x, "#8fb9c4", 7.5, 4.3, 4.2, 1.9); spot(x, "#e6f4f2", 7.8, 5.1, 3.1, .9); line(x, "#8fb9c4", 1, [3, 4], [1, 2]); line(x, "#8fb9c4", 1, [3, 4], [1, 6]); spot(x, "#0d2027", 10.3, 3.6, .55);
+    } },
+    dolphin: { w: 24, h: 13, draw(x) {
+      const shape = (c, m) => { x.fillStyle = c; x.strokeStyle = c; x.lineWidth = m; x.beginPath(); x.moveTo(1.6, 10.6); x.quadraticCurveTo(5, 7.6, 7.2, 6); x.quadraticCurveTo(12, 1.8, 18.6, 4.6); x.quadraticCurveTo(20.4, 5.6, 22.4, 7); x.quadraticCurveTo(20, 7.9, 18, 8); x.quadraticCurveTo(12, 9.6, 7.4, 8.2); x.quadraticCurveTo(4.6, 9.4, 3.6, 12); x.closePath(); x.fill(); if (m) x.stroke(); x.beginPath(); x.moveTo(10.4, 4); x.lineTo(10, .9); x.lineTo(14, 3.3); x.fill(); if (m) x.stroke(); };
+      shape("#12303d", 1.3); shape("#5f8da3", 0); x.fillStyle = "#d3e6ea"; x.beginPath(); x.moveTo(20.8, 7.1); x.quadraticCurveTo(14, 8.6, 9, 7.6); x.quadraticCurveTo(14, 6.3, 20.8, 7.1); x.fill(); spot(x, "#0c1d25", 18.3, 5.8, .55);
+      line(x, "#47748a", 1.5, [13.4, 7.6], [12, 10.4]);
+    } },
+    gull: { w: 22, h: 10, draw(x) {
+      for (const [c, w] of [["#33474d", 3.1], ["#ffffff", 1.9]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(1.5, 3.6); x.quadraticCurveTo(6.5, 1, 11, 6.2); x.quadraticCurveTo(15.5, 1, 20.5, 3.6); x.stroke(); }
+      spot(x, "#33474d", 11, 6.8, 2.1, 2.5); spot(x, "#fff", 11, 6.7, 1.5, 1.9); spot(x, "#f0a63a", 11, 9, .7, .6);
+      line(x, "#5d6f74", 1.5, [1.5, 3.6], [3.4, 2.8]); line(x, "#5d6f74", 1.5, [20.5, 3.6], [18.6, 2.8]);
+    } },
     axe: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 5], [10, 5]); line(x, "#c08a4c", 1.2, [1.2, 5], [10, 5]); x.fillStyle = INK; x.fillRect(7.6, 3.2, 4, 4.6); x.fillStyle = "#e4ebee"; x.fillRect(8.2, 3.8, 2.8, 3.4); } },
     pick: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 4], [9.6, 4]); line(x, "#c08a4c", 1.2, [1.2, 4], [9.6, 4]); line(x, INK, 2.5, [8.6, .8], [10.2, 4], [8.6, 7.2]); line(x, "#e4ebee", 1.3, [8.6, 1], [10.2, 4], [8.6, 7]); } },
     spade: { w: 12, h: 8, draw(x) { line(x, INK, 2.3, [1.2, 4], [8, 4]); line(x, "#c08a4c", 1.2, [1.2, 4], [8, 4]); spot(x, INK, 9.4, 4, 2.4, 1.9); spot(x, "#c9d3d8", 9.4, 4, 1.8, 1.3); } },
@@ -61,6 +76,16 @@ const CatanLife = (() => {
     a.draw(x);
     c.style.width = a.w * unit + "px"; c.style.height = a.h * unit + "px";
     return { c, w: a.w * unit, h: a.h * unit };
+  }
+
+  // A set of pictures may bring a figure of its own: eight steps of its movement side by side (life-<name>.webp), each
+  // square, the feet on the lower edge. tall: how many units of the map one square measures; ms: the eight steps together.
+  function film(name, unit, tall, ms) {
+    const src = CatanLook.picture("life-" + name);
+    if (!src) return null;
+    const c = document.createElement("div"), i = document.createElement("img"), side = tall * unit;
+    c.className = "film"; c.style.width = c.style.height = side + "px"; i.alt = ""; i.src = src; c.append(i);
+    return { c, w: side, h: side, steps: { c: i, motion: i.animate([{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }], { duration: ms, iterations: Infinity, easing: "steps(8)" }) } };
   }
 
   // ---- Movements ----
@@ -94,7 +119,13 @@ const CatanLife = (() => {
   const chance = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
   function onTile(t, k, at, u) {
-    const made = [];
+    const made = [], filmed = { 0: ["woodcutter", 22, 1500], 1: ["digger", 22, 1600], 2: ["sheep", 17, 1000], 3: ["corn", 18, 2400], 4: ["miner", 22, 1500], 8: ["miner", 22, 1500] }[t.res];
+    const one = () => filmed && film(filmed[0], u, filmed[1], filmed[2]), first = one();
+    if (first) {
+      const spots = t.res === 2 ? [[-29, 6], [25, 25]] : t.res === 3 ? [[-30, 4], [31, 5], [-20, 34]] : [[32, 7]];
+      spots.forEach(([x, y], i) => { const f = i ? one() : first; f.steps.motion.currentTime = chance(k + i * 7) * filmed[2]; made.push(place(f, at(x, y), t.res === 2 ? graze(u) : null, 11000 + chance(k + i * 50) * 4000, chance(k * 3 + i)), f.steps); });
+      return made;
+    }
     if (t.res === 2) [[-29, 5], [25, 24]].forEach(([x, y], i) => made.push(place(picture("sheep", u), at(x, y), graze(u), 11000 + chance(k + i * 50) * 4000, chance(k * 3 + i))));
     else if (t.res === 3) [[-30, 3], [31, 4], [-20, 33]].forEach(([x, y], i) => made.push(place(picture("corn", u), at(x, y), sway, 4200 + chance(k + i * 50) * 1200, chance(k * 3 + i), "50% 100%")));
     else if (trade[t.res]) {
@@ -103,7 +134,34 @@ const CatanLife = (() => {
     }
     return made;
   }
-  const onNode = (v, k, at, u, coat) => (v.level > 1 ? [1, -1] : [chance(k) > .5 ? 1 : -1]).map((side, i) => place(picture("walker", u * .8, coat), at(0, 12 + i * 5), stroll(u, side), 9500 + chance(k + i * 50) * 3500, chance(k * 3 + i)));
+  const onNode = (v, k, at, u, coat) => (v.level > 1 ? [1, -1] : [chance(k) > .5 ? 1 : -1]).flatMap((side, i) => {
+    const f = film("walker-" + v.owner, u, 15, 900);
+    return [place(f || picture("walker", u * .8, coat), at(0, 12 + i * 5), stroll(u, side), 9500 + chance(k + i * 50) * 3500, chance(k * 3 + i)), ...(f ? [f.steps] : [])];
+  });
+
+  // ---- The sea: now and then a fish leaps, a dolphin rises, and gulls cross the sky. Most of the time it is empty. ----
+  const leap = (u, far, high, part, turn) => (put) => {
+    const frames = [{ transform: put(-far * u, 0, " rotate(" + -turn + "deg)"), opacity: 0 }];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; frames.push({ transform: put((t * 2 - 1) * far * u, -Math.sin(Math.PI * t) * high * u, " rotate(" + (t * 2 - 1) * turn + "deg)"), opacity: i % 8 ? 1 : 0, offset: .02 + t * part }); }
+    return [...frames, { transform: put(far * u, 0, " rotate(" + turn + "deg)"), opacity: 0 }];
+  };
+  const soar = (W, drop, back) => (put) => {
+    const frames = [], far = W / 2 + 60;
+    for (let i = 0; i <= 24; i++) frames.push({ transform: put((i / 12 - 1) * far * (back ? -1 : 1), Math.sin(i / 3.2) * drop, " rotate(" + Math.cos(i / 3.2) * 5 + "deg) scaleY(" + (i % 6 < 3 ? (i % 2 ? .62 : 1) : .94) + ")"), offset: i / 24 * .62 });
+    return [...frames, { ...frames.at(-1), offset: 1 }];
+  };
+  function atSea(s, W, H, u, px, k) {
+    const land = s.tiles.filter((t) => t.res !== -2).map(px), ports = s.edges.filter((e) => e.port != null).map((e) => { const a = px(s.nodes[e.a]), b = px(s.nodes[e.b]); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; });
+    const open = [], far = (p, all, d) => all.every((q) => Math.hypot(p.x - q.x, (p.y - q.y) * 1.25) > d * u);
+    for (let i = 0; i < 70; i++) { const p = { x: (.05 + .9 * chance(k + i * 3.1)) * W, y: (.09 + .85 * chance(k + i * 5.7)) * H }; if (far(p, land, 86) && far(p, ports, 62) && far(p, open, 95)) open.push(p); }
+    const made = [];
+    open.slice(0, 5).forEach((p, i) => {
+      const big = i % 3 === 0, name = big ? "dolphin" : "fish", f = film(name, u, big ? 30 : 15, big ? 1500 : 900), ms = (big ? 17000 : 11000) + chance(i + k) * 6000;
+      made.push(place(f || picture(name, u), p, leap(u, big ? 24 : 11, big ? 15 : 12, big ? .13 : .1, 38), ms, .25 + chance(i * 3 + k) * .7), ...(f ? [f.steps] : []));
+    });
+    [[.10, 0], [.9, 1]].forEach(([y, back], i) => { const f = film("gull", u, 20, 900); made.push(place(f || picture("gull", u * .9), { x: W / 2, y: H * y }, soar(W, 9 * u, back && !f), 52000 + i * 9000, .05 + i * .5), ...(f ? [f.steps] : [])); });
+    return made;
+  }
 
   // ---- How lively it is: calm, the rolled land lively, or everything at rest while cards are shown ----
   function pace(item) {
@@ -123,12 +181,13 @@ const CatanLife = (() => {
   function sync({ state: s, map, unit, to, colors, salt, late = 0 }) {
     if (!on || still() || !unit) return clear();
     if (!layer?.isConnected) { clear(); layer = Object.assign(document.createElement("div"), { className: "tvLife" }); layer.setAttribute("aria-hidden", "true"); map.append(layer); }
-    const r = map.getBoundingClientRect(), zero = to(0, 0), one = to(1, 1), where = [salt, unit, zero.x - r.left, zero.y - r.top, one.x - zero.x, one.y - zero.y, devicePixelRatio].map((v) => (typeof v === "number" ? v.toFixed(2) : v)).join();
+    const r = map.getBoundingClientRect(), zero = to(0, 0), one = to(1, 1), where = [salt, unit, zero.x - r.left, zero.y - r.top, one.x - zero.x, one.y - zero.y, devicePixelRatio, CatanLook.code].map((v) => (typeof v === "number" ? v.toFixed(2) : v)).join();
     // dx and dy are units of the map around the place, as it is seen on the screen.
     const around = (v) => { const p = to(v.x, v.y); return (dx, dy) => ({ x: p.x - r.left + dx * unit, y: p.y - r.top + dy * unit }); };
     const wanted = new Map();
     s.tiles.forEach((t, k) => { if (t.res >= 0 && k !== s.robber) wanted.set("t" + k, [where + "/" + t.res, () => onTile(t, k, around(t), unit), k]); });
     s.nodes.forEach((v, k) => { if (v.owner >= 0) wanted.set("n" + k, [where + "/" + v.owner + "/" + v.level, () => onNode(v, k, around(v), unit, colors[v.owner])]); });
+    wanted.set("sea", [where + "/" + r.width.toFixed() + "x" + r.height.toFixed(), () => atSea(s, r.width, r.height, unit, (v) => { const p = to(v.x, v.y); return { x: p.x - r.left, y: p.y - r.top }; }, [...String(salt)].reduce((a, c) => a * 31 % 997 + c.charCodeAt(0), 7))]);
     for (const [id, item] of items) if (wanted.get(id)?.[0] !== item.key) { drop(item); items.delete(id); }
     const fresh = items.size > 0;
     for (const [id, [key, make, tile]] of wanted) {
@@ -140,7 +199,7 @@ const CatanLife = (() => {
     }
   }
   return {
-    sync, calm: () => be("calm"), rest: () => be("rest"), stir: (tiles) => be("stir", tiles),
+    sync, film, art, calm: () => be("calm"), rest: () => be("rest"), stir: (tiles) => be("stir", tiles),
     get on() { return on; }, set on(v) { on = v; try { localStorage.setItem(KEY, v ? "on" : "off"); } catch { /* a private window */ } if (!v) clear(); },
     get count() { return items.size; },
   };

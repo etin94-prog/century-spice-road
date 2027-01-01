@@ -129,6 +129,14 @@ vec2 scene(vec3 p){
     vec3 s=p-vec3(.24,.17,.13);r=pick(r,smin(length(s*vec3(1,1.1,1))-.15,length(s-vec3(0,.16,0))-.05,.07),2.);r=pick(r,length(vec2(length((s-vec3(0,.125,0)).xz)-.055,s.y-.125))-.014,4.);}
   else if(kind==14){p.xz=rot(turn)*p.xz;float w=.17*sqrt(max(0.,1.-p.x*p.x/.30));float d=max(max(abs(p.z)-w*(.55+.9*p.y),abs(p.y-.13)-.13-.10*p.x*p.x),abs(p.x)-.54);r=pick(r,d*.7,0.);r=pick(r,length((p-vec3(.02,.5,0)).xz)-.018+step(.45,abs(p.y-.5)),2.);
     vec3 s=p-vec3(.05,.58,0);float belly=.10*(1.-s.y*s.y*9.);r=pick(r,max(max(abs(s.z-belly)-.014,abs(s.y)-.27),abs(s.x)-.27+.1*s.y)*.6,6.);}
+  // A harbour: a quay on posts with crates and barrels, and a round-bellied merchant ship moored behind it.
+  else if(kind==16){vec3 k=p-vec3(-.02,0,.30);r=pick(r,boxed(k-vec3(0,.15,0),vec3(.60,.035,.16),.012)+.008*smoothstep(.36,.5,abs(fract(k.x*6.)-.5)),2.);
+    vec3 o=vec3(mod(k.x+.55,.275)-.1375,k.y-.06,abs(k.z)-.12);r=pick(r,max(length(o.xz)-.032,abs(o.y)-.16)+max(0.,abs(k.x)-.6)*9.,2.);
+    r=pick(r,boxed(k-vec3(.44,.27,.0),vec3(.09,.09,.09),.012),6.);r=pick(r,max(length(k.xz-vec2(-.46,.02))-.075,abs(k.y-.27)-.095),2.);r=pick(r,max(abs(length(k.xz-vec2(-.46,.02))-.075)-.008,abs(abs(k.y-.27)-.055)-.012),4.);
+    vec3 b=p-vec3(0,0,-.16);b.xz=rot(-.12)*b.xz;float w=.24*sqrt(max(0.,1.-b.x*b.x/.42));float d=max(max(abs(b.z)-w*(.55+.8*b.y),abs(b.y-.15)-.15-.18*b.x*b.x),abs(b.x)-.62);r=pick(r,d*.65,2.);
+    r=pick(r,max(abs(d+.01)-.018,abs(b.y-.27-.18*b.x*b.x)-.022)*.65,4.);r=pick(r,length((b-vec3(0,.66,0)).xz)-.02+step(.60,abs(b.y-.66)),2.);
+    vec3 s=b-vec3(.0,.74,.03);float belly=.13*(1.-s.y*s.y*7.-s.x*s.x*3.);r=pick(r,max(max(abs(s.z-belly)-.014,abs(s.y)-.33),abs(s.x)-.40+.10*s.y)*.55,10.);r=pick(r,boxed(s-vec3(0,.34,0),vec3(.43,.018,.018),.008),2.);
+    vec3 f=b-vec3(.10,1.27,0);r=pick(r,max(max(abs(f.z-.02*sin(f.x*20.))-.008,abs(f.y)-.05*(1.-f.x*3.)),abs(f.x)-.11)*.6,1.);}
   else{float a=length(p.xz);r=pick(r,max((a-mix(.24,.13,smoothstep(.0,.42,p.y)))*.8,abs(p.y-.24)-.24),0.);r=pick(r,max(a-.29,abs(p.y-.04)-.04)-.01,2.);
     vec3 h=p-vec3(0,.60,0);float m=length(h)-.155;r=pick(r,m,7.);r=pick(r,boxed(h-vec3(0,.0,.15),vec3(.10,.016,.02),.004),9.);r=pick(r,max(length(h.yz-vec2(.06,-.02))-.17,abs(h.x)-.025),1.);
     vec3 s=p-vec3(0,.30,.20);r=pick(r,max(length(s.xy*vec2(1,.85))-.135,abs(s.z)-.022),1.);r=pick(r,max(length(s.xy*vec2(1,.85))-.05,abs(s.z)-.036),4.);}
@@ -146,12 +154,25 @@ void main(){
   vec3 n=normalAt(q),c;float gloss=.35,power=34.;int m=int(s.y+.5);float grain=fbm(vec2(q.x*5.+q.z*3.,q.y*38.+q.z*20.));
   if(m==0)c=paint*(.90+.18*grain);else if(m==1)c=mix(paint,vec3(1),.10)*(.92+.16*grain);else if(m==2){c=mix(vec3(.20,.11,.06),vec3(.36,.21,.11),grain);gloss=.15;}
   else if(m==3){c=vec3(1.,.83,.42);gloss=.1;}else if(m==4){c=vec3(.93,.68,.24);gloss=1.1;power=22.;}else if(m==5){c=mix(vec3(.085,.09,.115),vec3(.15,.155,.19),grain);gloss=.55;power=18.;}
-  else if(m==6){c=mix(paint,vec3(1),.18)*(.9+.2*grain);gloss=.1;}else if(m==7){c=vec3(.66,.70,.76);gloss=1.1;power=26.;}else if(m==8){c=paint*.55+.02;}else{c=vec3(.02);gloss=.0;}
+  else if(m==6){c=mix(paint,vec3(1),.18)*(.9+.2*grain);gloss=.1;}else if(m==7){c=vec3(.66,.70,.76);gloss=1.1;power=26.;}else if(m==8){c=paint*.55+.02;}else if(m==10){c=vec3(1);gloss=.0;}else{c=vec3(.02);gloss=.0;}
   float l=shade(q+n*.006),d=max(0.,dot(n,sun)),ao=0.;for(int i=1;i<5;i++){float k=.045*float(i);ao+=(k-scene(q+n*k).x)/k;}ao=clamp(1.-ao*.17,.25,1.);
   vec3 eye=-dir;float sp=pow(max(0.,dot(normalize(sun+eye),n)),power)*gloss*l,edge=pow(1.-max(0.,dot(n,eye)),3.);
   vec3 lit=c*(vec3(1.35,1.27,1.14)*d*l+vec3(.40,.45,.55)*(.55+.45*n.y)*ao+vec3(.12,.09,.06)*ao)+sp+edge*.13*vec3(.8,.9,1.)*ao;
   if(m==3)lit=c*(.80+.35*d*l);
+  if(m==10){c=vec3(.97,.90,.74)*(.93+.12*grain);lit=c*(.70+.10*ao+.16*n.y+.25*d*l);} // a sail lets the light through
   lit=pow(clamp(lit,0.,1.),vec3(.88));color=vec4(lit,1);
+}`;
+// Deep water from high above: slow swell, small crossing waves and a little light from the upper left, calm enough to lie
+// under everything else. Deeper and darker to the edges.
+const sea = lib + `
+float swell(vec2 p){vec2 w=vec2(fbm(p*.9),fbm(p*.9+7.3));return noise(p*vec2(1.3,3.)+w*1.6)*.50+noise(p*vec2(3.4,8.6)+w*3.4)*.20+noise(p*vec2(7.5,20.)+w*6.)*.075+noise(p*vec2(15.,38.)+w*9.)*.028;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/size,p=vec2(mix(box.x,box.y,uv.x),mix(box.z,box.w,uv.y));float e=.012,h=swell(p),hx=swell(p+vec2(e,0)),hy=swell(p+vec2(0,e));
+  vec3 n=normalize(vec3((h-hx)/e*.15,1.,(h-hy)/e*.13));float l=dot(n,normalize(vec3(-.62,.95,.52)));
+  float deep=smoothstep(.35,1.25,length((uv-.5)*vec2(1.9,1.8)))+.35*(fbm(p*.55+3.)-.5);
+  vec3 c=mix(vec3(.125,.42,.46),vec3(.035,.17,.245),clamp(deep,0.,1.));
+  c*=.70+.44*l+.20*(h-.5);c+=vec3(.55,.80,.80)*pow(max(0.,dot(n,normalize(vec3(-.36,1.,.34)))),60.)*.05*smoothstep(.5,.75,h);
+  color=vec4(clamp(c,0.,1.),1.);
 }`;
 // name, shader, kind, [x0,x1,y0,y1] in hexagon radii (or piece units), width in pixels, more
 const jobs = [], names = ['wood', 'brick', 'wool', 'grain', 'ore', 'desert', 'gold'];
@@ -167,6 +188,8 @@ seats.forEach((paint, seat) => {
   add('ship', 14, [-.70, .82, -.36, .92], 720, -.3);
   add('knight', 15, [-.42, .62, -.34, .76], 520);
 });
+jobs.push({ name: 'sea', src: sea, kind: 0, box: [0, 6.4, 0, 4], width: 1600, rise: 1 });
+jobs.push({ name: 'port', src: piece, kind: 16, box: [-.84, .84, -.33, 1.07], width: 960, paint: [.93, .87, .74], turn: 0, rise: .72 });
 jobs.push({ name: 'robber', src: piece, kind: 13, box: [-.46, .76, -.36, 1.02], width: 610, paint: [.10, .10, .13], turn: 0, rise: .72 });
 (async () => {
   fs.mkdirSync(out, { recursive: true });
