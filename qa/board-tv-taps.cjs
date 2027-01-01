@@ -116,6 +116,29 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
     await x.shot("costs", "pad0");
     await a.locator(".costDialog").getByRole("button", { name: "닫기" }).tap();
   };
+  // The small life on the shared island: it is there, rests during a throw, goes with its key and follows the slant.
+  const life = async (x) => {
+    const T = x.tv, figures = () => T.locator(".tvLife canvas").count(), key = T.locator("#tvLifeKey");
+    for (let i = 0; i < 80 && !(await T.evaluate(() => Catan.choices(state).some((c) => c[0] === "roll"))); i++) await x.p.evaluate(() => (tv.actor() < tv.plan.phones ? tv.auto() : 0)), await x.p.waitForTimeout(20);
+    await x.show("tv");
+    await T.evaluate(() => { BoardTv.fast = false; render(); });
+    const many = await figures(), moods = () => T.evaluate(() => [...new Set([...document.querySelectorAll(".tvLife canvas")].flatMap((c) => c.getAnimations()).filter((a) => a.effect.getTiming().iterations === Infinity).map((a) => a.playState))]);
+    assert(many > 15 && many < 130, "figures on the island: " + many);
+    await x.p.waitForFunction(() => tv.hold() === 0);
+    await key.tap();
+    assert.equal(await figures(), 0);
+    assert.equal(await key.textContent(), "움직임 끔");
+    await key.tap();
+    assert.equal(await figures(), many);
+    await x.shot("life", "tv");
+    const spot = () => T.locator(".tvLife canvas").last().evaluate((c) => c.style.transform), before = await spot();
+    await T.locator("#mapAngle").tap();
+    assert.notEqual(await spot(), before);
+    assert.equal(await figures(), many);
+    await x.shot("life-flat", "tv");
+    const seat = await x.actor();
+    if (seat < 2) { await x.p.evaluate((seat) => tv.act(seat, "[roll"), seat); assert.deepEqual(await moods(), ["paused"]); }
+  };
   const splendor = async (x) => {
     const pad = x.pads[0];
     await x.until(0);
@@ -233,6 +256,8 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       // One tap on a rich corner comes closer, the second settles there.
       const spot = pad.locator("#board [data-good]");
       assert.equal(await spot.count(), 3);
+      // A touch whose end never arrived must not make the map deaf.
+      await pad.evaluate(() => $("board").dispatchEvent(new PointerEvent("pointerdown", { pointerId: 99, clientX: 90, clientY: 200, bubbles: true })));
       await spot.first().tap();
       await x.p.waitForTimeout(350);
       assert.equal(await x.count(), n);
@@ -250,6 +275,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
       await refused(x);
       if (mode === "classic") await trade(x);
     }, mode === "classic")),
+    ...["classic", "sea", "knights"].map((mode) => () => table("life-" + mode, "catan.html", mode, 4, [390, 760], life, true)),
   ];
   // The gems printed on Splendor's cards: five sizes from the screen's own keys, remembered, and never cut off by a card.
   jobs.push(async () => {

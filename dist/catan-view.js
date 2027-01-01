@@ -221,7 +221,7 @@ function startGesture(){
 function moveGesture(){
   const g=gesture,now=middle(),svg=mapSvg();
   if(!g||!svg||(!g.two&&!cam&&!aim))return;
-  if(!g.on&&!g.two&&Math.hypot(now.x-g.from.x,now.y-g.from.y)<7)return;
+  if(!g.on&&!g.two&&Math.hypot(now.x-g.from.x,now.y-g.from.y)<12)return;
   const {W,H}=inSight,{home}=g,from=lay(g.view,W,H).k;
   // While it moves the finished drawing is one picture of its own, which only the graphics card pushes around.
   if(!g.on){for(const m of svg.getAnimations())m.finish();svg.classList.add('moving');}
@@ -259,7 +259,11 @@ $('board').addEventListener('error',e=>{
 },true);
 $('board').addEventListener('pointerdown',e=>{
   if(window.BoardTv?.mode==='tv'||e.button>0)return;
-  endGesture();fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});crowd=crowd&&fingers.size>1||fingers.size>1;startGesture();
+  endGesture();
+  // The first finger to touch means that no other one is down. The end of an earlier touch can get lost, when what it
+  // touched was drawn anew under it; remembered for good, that finger would turn every later tap into a pinch.
+  if(e.isPrimary&&fingers.size){fingers.clear();crowd=false;gestureEnd=0;}
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});crowd=crowd&&fingers.size>1||fingers.size>1;startGesture();
 });
 addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});moveGesture();});
 for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>{if(!fingers.has(e.pointerId))return;endGesture();fingers.delete(e.pointerId);if(fingers.size)startGesture();else if(crowd){crowd=false;gestureEnd=performance.now();}});

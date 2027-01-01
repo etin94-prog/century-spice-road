@@ -265,7 +265,7 @@
       root.toggleAttribute("data-victim", !tv && remote.on && state.phase === "victim");
       catanSeats();
       catanMap();
-      if (tv) catanMotion();
+      if (tv) { catanLife(); catanMotion(); }
       if (!tv) { catanMine(); catanTrade(); }
       catanEnd();
     }
@@ -318,6 +318,21 @@
   }
   // The island as large as its frame (catan-view.js frameMap); a folded map has no size and is left alone.
   const catanMap = () => frameMap();
+  // The small life on the island, with a key to switch it off for a TV that finds it hard.
+  let lifeKey = null;
+  function catanLife() {
+    if (!lifeKey) {
+      lifeKey = Object.assign(document.createElement("button"), { type: "button", id: "tvLifeKey", onclick() { CatanLife.on = !CatanLife.on; catanLife(); } });
+      $("mapAngle").before(lifeKey);
+      let later = 0;
+      new ResizeObserver(() => { clearTimeout(later); later = setTimeout(() => { if (live && mapSvg()) catanLife(); }, 200); }).observe($("board"));
+    }
+    lifeKey.textContent = "움직임 " + (CatanLife.on ? "켬" : "끔");
+    lifeKey.setAttribute("aria-pressed", String(CatanLife.on));
+    const m = mapSvg()?.getScreenCTM();
+    if (api.fast || !m) return;
+    CatanLife.sync({ state, map: document.querySelector(".map"), unit: m.a, salt: plan.salt, colors, late: GameSpeed.ms(480) + 90, to: (x, y) => nodeAt({ x, y }) });
+  }
   // ---- What moves on the shared island. Everything flies in a layer of its own, so that only the graphics card is busy. ----
   let island = null;
   const flying = new Set();
@@ -575,6 +590,7 @@
     island = now;
     if (!was || was.salt !== now.salt || was.moves === now.moves) { if (was?.salt !== now.salt) marks = []; else paintMarks(); return; }
     for (const item of [...flying]) item.end();
+    CatanLife.calm();
     tellAt = landAt = calmAt = 0;
     const rolled = !was.dice && !!now.dice;
     if (rolled || !now.dice) marks = [];
@@ -609,6 +625,7 @@
     if (rolled) {
       const corner = $("tvDice"), t = throwDice(s.dice, s.turn, Math.max(900, GameSpeed.ms(1050)));
       corner.style.visibility = "hidden";
+      CatanLife.rest(); // the throw has the screen to itself
       after = t.gone;
       tellAt = start + t.still;
       wait(t.still, () => { corner.style.visibility = ""; });
@@ -639,13 +656,14 @@
     const rings = new Map();
     let dark = null;
     if (chosen.length && mapSvg()) {
-      wait(after, () => { dark = lightUp(chosen, 0); }); // made when it is needed: the throw has the first frames for itself
+      wait(after, () => { dark = lightUp(chosen, 0); CatanLife.stir(chosen.map((t) => s.tiles.indexOf(t))); }); // made when it is needed: the throw has the first frames for itself
       after += GameSpeed.ms(560);
       const beside = s.nodes.filter((v) => v.owner >= 0 && v.tiles.some((k) => chosen.includes(s.tiles[k])));
       wait(after, () => beside.forEach((v) => rings.set(v, ring(v, 0))));
       if (beside.length) after += GameSpeed.ms(600);
     }
     yields.sort((a, b) => a.j - b.j);
+    if (yields.length) wait(after + GameSpeed.ms(200), CatanLife.rest); // everybody looks at the cards now
     const takers = new Set(yields.map((y) => y.j)), brisk = [1, 1, .85, .65, .5][takers.size] || .5; // the more who earn, the shorter each is shown
     for (const j of takers) {
       const mine = yields.filter((y) => y.j === j), from = after;
@@ -665,6 +683,7 @@
     });
     if (rows.length) {
       const from = after;
+      wait(from, CatanLife.rest);
       after = showcase(rows, after, GameSpeed.ms(900));
       veil(from, after);
       until(after);
@@ -674,6 +693,7 @@
     // Everything else comes from the bank or goes back to it: the panel only says how many.
     gain.forEach((g, j) => g.forEach((n, r) => { if (n) wait(after, () => give[j](n, open || was.phase !== "discard" ? r : -1)); }));
     calmAt = start + end;
+    if (end) wait(end, CatanLife.calm);
   }
   // My points and pieces on the phone; the hand and the cards are the page's own.
   const pieces = (j) => {
@@ -779,6 +799,7 @@
 
   // The shared screen has nothing to choose: only cards to look at and dialogs react to a touch.
   if (tv) document.addEventListener("click", (e) => {
+    if (e.target.closest("#tvLifeKey")) return;
     if (e.target.closest("dialog, #stage, #gemTray")) return;
     if (moving() || !live || (over() && !catan) || (catan && !e.target.closest("#mapAngle")) || (game === "expedition" && !e.target.closest("[data-seat]")) || e.target.closest("[data-bank], [data-deck]")) { e.stopImmediatePropagation(); e.preventDefault(); }
   }, true);
